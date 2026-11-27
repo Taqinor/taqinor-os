@@ -1060,3 +1060,28 @@ class LecteursAvalSuite4Test(SimpleTestCase):
         ordinaires = (('Panneau Jinko 710W', 'panneau', 10), ('Onduleur hybride Deye 10kW', None, 20))
         for devis in (_BROUILLON, _avant_la_coupure()):
             self.assertEqual(self._note_tva(devis, *ordinaires), dix_vingt)
+
+    @staticmethod
+    def _soeurs_apres_retouche(devis, *noms_roles):
+        """Les quantités des sœurs ``noms_roles`` quand le vendeur passe 10 « Panneau Jinko » à 12."""
+        from apps.ventes.domain.pipeline import _soeurs_suivent_panneaux_retouches
+        en_base = LecteursAvalSuite3Test._devis_aux_lignes(
+            _devis_taille(devis, 12), _ligne('Panneau Jinko 710W', quantite=10))
+        specs = [{'designation': 'Panneau Jinko 710W', 'quantite': '12'}] + [
+            {'designation': nom, 'quantite': '1', 'role_devis': role or ''} for nom, role in noms_roles]
+        _soeurs_suivent_panneaux_retouches(en_base, specs)
+        return [s['quantite'] for s in specs[1:]]
+
+    def test_2_soeurs_rangees_structure_et_socle_suivent_le_compte(self):
+        """Un rail « K2 CrossRail 44-X » rangé ``structure_alu`` et un « Lest béton 40 kg »
+        rangé ``socle`` suivent 10 → 12 panneaux ; avant la coupure : rien ne bouge, comme
+        hier. « Structure aluminium » / « Socle béton » : inchangés avant comme après."""
+        from apps.ventes.domain.composition import quantites_derivees_du_compte
+        d = quantites_derivees_du_compte(12, 0)
+        suit = [str(d['structure']), str(d['socle'])]
+        ranges = (('Rail K2 CrossRail 44-X', 'structure_alu'), ('Lest béton 40 kg', 'socle'))
+        self.assertEqual(self._soeurs_apres_retouche(_BROUILLON, *ranges), suit)
+        self.assertEqual(self._soeurs_apres_retouche(_avant_la_coupure(), *ranges), ['1', '1'])
+        ordinaires = (('Structure aluminium', None), ('Socle béton', 'socle'))
+        for devis in (_BROUILLON, _avant_la_coupure()):
+            self.assertEqual(self._soeurs_apres_retouche(devis, *ordinaires), suit)

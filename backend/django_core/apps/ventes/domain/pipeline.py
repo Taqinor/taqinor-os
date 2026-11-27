@@ -603,7 +603,7 @@ def _appliquer_preseance_quantite(devis, lignes_in, *, avertissements=None):
         soeurs = [s for s in lignes_in if not (
             deux_options and isinstance(s, dict) and s.get('variante') == 'avec')]
         _reecrire_quantites_soeurs(soeurs, quantite, _affleurants_au_niveau(
-            devis, getattr(devis, 'roof_layout', None)), avertissements=avertissements)
+            devis, getattr(devis, 'roof_layout', None)), avertissements=avertissements, devis=devis)
 
 
 def _dire_ajustement(avertissements, designation, avant, apres, raison):
@@ -633,7 +633,20 @@ def _deux_options(lignes_in):
                for s in lignes_in)
 
 
-def _reecrire_quantites_soeurs(lignes_in, nb_panneaux, affleurants=0, avertissements=None):
+def _categorie_soeur(spec, devis=None):
+    """Lecteurs aval (suite 4) — la catégorie d'une spec sœur : son rôle RANGÉ (``structure_*``
+    → ``structure``) quand ``devis`` le lit (``domain.classe_ligne``), sinon ``classer_produit``
+    comme hier. Le kit de fixation n'a pas de rôle (``core.product_roles.ROLES_DEVIS``)."""
+    from apps.ventes.domain.catalogue import classer_produit
+    from apps.ventes.domain.classe_ligne import role_stocke
+
+    range_ = role_stocke(spec, devis)
+    if range_:
+        return 'structure' if range_.startswith('structure') else range_
+    return classer_produit(spec.get('designation') or '')
+
+
+def _reecrire_quantites_soeurs(lignes_in, nb_panneaux, affleurants=0, avertissements=None, devis=None):
     """QJR4-1 — LES QUANTITÉS SŒURS SUIVENT LE COMPTE DE PANNEAUX RÉÉCRIT.
 
     CE QUI ÉTAIT FAUX. ``_appliquer_preseance_quantite`` ne touchait QUE la
@@ -654,7 +667,6 @@ def _reecrire_quantites_soeurs(lignes_in, nb_panneaux, affleurants=0, avertissem
     commercial a tapée). Lignes de section/note et options non activées :
     hors périmètre, comme pour la dominante.
     """
-    from apps.ventes.domain.catalogue import classer_produit
     from apps.ventes.domain.composition import quantites_derivees_du_compte
 
     derivees = quantites_derivees_du_compte(nb_panneaux, affleurants)  # ACAL927
@@ -668,7 +680,7 @@ def _reecrire_quantites_soeurs(lignes_in, nb_panneaux, affleurants=0, avertissem
             continue
         if spec.get('optionnelle') or spec.get('quantite_manuelle'):
             continue
-        categorie = classer_produit(spec.get('designation') or '')
+        categorie = _categorie_soeur(spec, devis)
         if kit > 0 and 'kit de fixation' in (spec.get('designation') or '').lower():
             categorie, derivees = 'kit', dict(derivees, kit=kit)
         if categorie in derivees:
@@ -710,7 +722,6 @@ def _soeurs_suivent_panneaux_retouches(devis, lignes_in, avertissements=None):
     ``avertissements``. Rien quand le compte de panneaux n'a pas bougé par
     rapport aux lignes en base (un ré-enregistrement à l'identique ne réécrit
     rien) ni sur un devis neuf."""
-    from apps.ventes.domain.catalogue import classer_produit
     if devis is None or getattr(devis, 'pk', None) is None:
         return
     # CI rouge du 25/11 (brouillon C&I recomposé par le moteur : structure « 1 lot » réécrite à
@@ -726,12 +737,12 @@ def _soeurs_suivent_panneaux_retouches(devis, lignes_in, avertissements=None):
             continue
         soeurs = [s for s in lignes_in if isinstance(s, dict)
                   and (s.get('variante') or '') == variante]
-        _reecrire_quantites_soeurs(soeurs, nb, affleurants, avertissements=avertissements)
+        _reecrire_quantites_soeurs(soeurs, nb, affleurants, avertissements=avertissements, devis=devis)
         if avertissements is None:
             continue
         for s in soeurs:
             if (s.get('quantite_manuelle') and not s.get('optionnelle')
-                    and classer_produit(s.get('designation') or '') in ('structure', 'socle')):
+                    and _categorie_soeur(s, devis) in ('structure', 'socle')):
                 avertissements.append(
                     f'« {s.get("designation") or "Ligne"} » : quantité saisie à la main '
                     f'({s.get("quantite")}) gardée pour {nb} panneaux.')
