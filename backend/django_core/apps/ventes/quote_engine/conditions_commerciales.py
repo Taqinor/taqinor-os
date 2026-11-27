@@ -308,7 +308,7 @@ def tranches_echeancier_en_montant(devis):
     return None
 
 
-def tva_note_des_lignes(lignes, taux_defaut, langue=None) -> str:
+def tva_note_des_lignes(lignes, taux_defaut, langue=None, devis=None) -> str:
     """QJR626 — la mention TVA du PDF, dérivée des taux RÉELS des lignes.
 
     * un seul taux ``r`` (ou aucune ligne : taux du devis) →
@@ -326,6 +326,8 @@ def tva_note_des_lignes(lignes, taux_defaut, langue=None) -> str:
     APDF10 — ``langue`` (en/ar) : les mêmes phrases tirées d'``i18n_labels``
     (``tva_*``), mêmes taux ; français (défaut) inchangé à l'octet.
     """
+    from apps.ventes.domain import classe_ligne as _CL
+
     def _t(cle, fr, **valeurs):
         if _i18n.normaliser(langue) == "fr":
             return fr
@@ -342,8 +344,11 @@ def tva_note_des_lignes(lignes, taux_defaut, langue=None) -> str:
             taux = taux_defaut
         taux = float(taux)
         produit_nom = getattr(getattr(li, "produit", None), "nom", "") or ""
-        par_taux.setdefault(taux, []).append(
-            _is_panel(getattr(li, "designation", "") or "", produit_nom))
+        # Lecteurs aval (suite 4) — le rôle RANGÉ d'abord (``devis`` porte la coupure) ;
+        # sans rôle, ou envoyé avant ``COUPURE_CLASSE_PAR_ROLE`` : les mots-clés d'hier.
+        par_taux.setdefault(taux, []).append(_CL.classe_de_ligne(
+            li, _CL.PANNEAU, lambda li=li, n=produit_nom: _is_panel(
+                getattr(li, "designation", "") or "", n), devis=devis))
         # AGR217 — la base légale SAISIE d'une ligne exonérée (une mention
         # par base distincte, dans l'ordre des lignes).
         base = (getattr(li, "tva_base_legale", "") or "").strip()
@@ -957,6 +962,6 @@ def conditions_et_liens(*, _totaux_seuls, devis, etude, lignes, mode, opts,
     # (le builder décide, les gabarits impriment) : plus de texte 10/20 figé
     # qui contredisait un tableau à 20 % partout.
     tva_note = tva_note_des_lignes(lignes, tva_pct,
-                                   langue=opts['langue_sortie'])
+                                   langue=opts['langue_sortie'], devis=devis)
     return (_dates_prevues, _tenant_site, doc_texts, entreprise, links,
             payment_terms, seller, tva_note)

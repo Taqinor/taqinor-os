@@ -1033,3 +1033,30 @@ class LecteursAvalSuite3Test(SimpleTestCase):
         self.assertEqual(self._structure_apres_retouche(_avant_la_coupure(), _NOM_B, 'panneau'), '1')
         for devis in (_BROUILLON, _avant_la_coupure()):
             self.assertEqual(self._structure_apres_retouche(devis, 'Panneau Jinko 710W', None), suit)
+
+
+class LecteursAvalSuite4Test(SimpleTestCase):
+    """Lecteurs aval (suite 4) — les derniers lecteurs laissés aux mots-clés lisent le
+    rôle RANGÉ (``domain.classe_ligne``) ; envoyé avant la coupure : l'expression d'hier."""
+
+    @staticmethod
+    def _note_tva(devis, *noms_roles_taux):
+        from apps.ventes.quote_engine.conditions_commerciales import tva_note_des_lignes
+        lignes = []
+        for nom, role, taux in noms_roles_taux:
+            li = _ligne(nom, role=role, devis=devis)
+            li.taux_tva, li.tva_base_legale = taux, ''
+            lignes.append(li)
+        return tva_note_des_lignes(lignes, 20, devis=devis)
+
+    def test_1_note_tva_du_pdf_lit_le_panneau_range(self):
+        """Cas B à 10 % — « 10 % panneaux · 20 % autres », comme un « Panneau Jinko » ;
+        envoyé avant la coupure : le texte ligne par ligne d'hier, à l'octet."""
+        dix_vingt = 'TVA : 10% panneaux photovoltaïques · 20% autres équipements et prestations'
+        ligne_par_ligne = 'TVA appliquée ligne par ligne : 10 % / 20 % — taux indiqué dans le tableau'
+        abc = ((_NOM_B, 'panneau', 10), (_NOM_C, 'onduleur_hybride', 20), (_NOM_A, 'batterie', 20))
+        self.assertEqual(self._note_tva(_BROUILLON, *abc), dix_vingt)
+        self.assertEqual(self._note_tva(_avant_la_coupure(), *abc), ligne_par_ligne)
+        ordinaires = (('Panneau Jinko 710W', 'panneau', 10), ('Onduleur hybride Deye 10kW', None, 20))
+        for devis in (_BROUILLON, _avant_la_coupure()):
+            self.assertEqual(self._note_tva(devis, *ordinaires), dix_vingt)
