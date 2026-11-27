@@ -137,7 +137,7 @@ class LExempleEstCeQueLeServiceProduitTest(SimpleTestCase):
                     _FauxCalepinage(), produits)
                 self.assertEqual(
                     sorted(servi),
-                    ['calepinage', 'champs_requis', 'kwc_selon_watt', 'modules',
+                    ['calepinage', 'champs_requis', 'kwc_selon_watt', 'module_de_depart', 'modules',
                      'motif_liste_vide', 'panneaux_selon_watt'])
 
     def test_e9_la_taille_de_la_conception_comptee_dans_chaque_puissance_offerte(self):
@@ -219,15 +219,47 @@ class LePanneauParDefautDeLaSocieteDemarreLeCalepinageTest(SimpleTestCase):
         self.assertEqual([e['module']['produitId'] for e in servi['modules']], [4112, 4140])  # favori d'abord
         self.assertTrue(all('par_defaut' not in e for e in servi['modules']))
 
-    def test_rejeu_un_pan_neuf_part_du_panneau_par_defaut_meme_si_la_conception_dit_un_autre_module(self):
-        """D-ACAL-169 (rejeu) — 715 Wc désigné, conception du lead au 710 : le premier module d'un pan NEUF était
-        « CS 710W — module de départ » (le module de la conception en tête). L'atelier pose d'office le premier
-        choisissable (``moduleDeDepart``) : c'est désormais le panneau par défaut utilisable."""
+    def test_rejeu_2_un_pan_neuf_part_du_module_de_la_conception_du_lead(self):
+        """D-ACAL-169 (rejeu 2), cas (i) — 715 Wc désigné, conception du lead au module 4112 : le pan NEUF part du
+        module de la conception (celui que le devis du lead chiffre), pas du panneau par défaut ; servi en tête ET
+        sous ``module_de_depart``, pour que l'atelier ne décide plus selon ses lectures."""
         servi = self._servi(self._produit_715(), [_produit_complet(), self._produit_715()], du_devis='4112')
-        self.assertEqual([e['module']['produitId'] for e in servi['modules']], [4140, 4112])
-        premier = next(e for e in servi['modules'] if e['selectionnable'])
-        self.assertTrue(premier['par_defaut'])
-        self.assertEqual(premier['module']['id'], 'produit-4140')
+        self.assertEqual([e['module']['produitId'] for e in servi['modules']], [4112, 4140])
+        self.assertEqual(servi['module_de_depart'], {'produitId': 4112, 'origine': 'conception', 'explication': None})
+
+    def test_rejeu_2_sans_conception_le_pan_neuf_part_du_panneau_par_defaut(self):
+        """Cas (ii) — aucune conception : le panneau par défaut utilisable, même derrière un favori."""
+        servi = self._servi(self._produit_715(), [_produit_complet(), self._produit_715()])
+        self.assertEqual(servi['module_de_depart'], {'produitId': 4140, 'origine': 'defaut', 'explication': None})
+        self.assertEqual(servi['modules'][0]['module']['produitId'], 4140)
+
+    def test_rejeu_2_sans_conception_ni_defaut_utilisable_la_regle_d_aujourd_hui(self):
+        """Cas (iii) — panneau par défaut grisé (ou absent), aucune conception : le premier sélectionnable (favori)."""
+        incomplet = _FauxProduit(4140, 'Module 715 Wc', _FausseFiche(longueur_mm=2384, largeur_mm=1303))
+        for defaut, produits in ((incomplet, [incomplet, _produit_complet()]), (None, [_produit_complet()])):
+            with self.subTest(defaut=defaut is not None):
+                servi = self._servi(defaut, produits)
+                self.assertEqual(servi['module_de_depart'],
+                                 {'produitId': 4112, 'origine': 'catalogue', 'explication': None})
+                self.assertEqual(servi['modules'][0]['module']['produitId'], 4112)
+
+    def test_rejeu_2_une_conception_au_module_grise_ne_demarre_pas(self):
+        """Le module de la conception n'est retenu que sélectionnable : grisé, le panneau par défaut démarre."""
+        servi = self._servi(self._produit_715(), [_produit_incomplet(), self._produit_715()], du_devis='4130')
+        self.assertEqual(servi['module_de_depart']['origine'], 'defaut')
+
+    def test_rejeu_2_le_depart_ne_depend_pas_de_l_ordre_du_catalogue(self):
+        """La course : quel que soit l'ordre dans lequel le catalogue arrive, le même départ est servi."""
+        produits = [_produit_complet(), self._produit_715()]
+        for du_devis in (None, '4112'):
+            with self.subTest(du_devis=du_devis):
+                departs = {json.dumps(self._servi(self._produit_715(), ordre, du_devis=du_devis)['module_de_depart'])
+                           for ordre in (produits, produits[::-1])}
+                self.assertEqual(len(departs), 1)
+
+    def test_aucun_module_selectionnable_aucun_depart(self):
+        servi = self._servi(self._produit_715(fiche=False), [])
+        self.assertIsNone(servi['module_de_depart'])
 
     def test_rejeu_un_pan_existant_garde_son_module_il_reste_servi_et_choisissable(self):
         """D-ACAL-169 (rejeu) — un pan EXISTANT (ou un calepinage enregistré) cite son module par
