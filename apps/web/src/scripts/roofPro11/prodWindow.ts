@@ -149,6 +149,19 @@ function dateAffichee(d: SpecificDateProfile | null, f: number): SpecificDatePro
   return d && f !== 1 ? { ...d, hourlyKw: d.hourlyKw.map((v) => v * f), dailyKwh: d.dailyKwh * f } : d;
 }
 
+/** Revue 18 (B2) — LE lecteur de la production de la page : la série posée et la date choisie, réduites par
+ *  `facteurDerateAnnuel(ctx)`. Lu par la fenêtre ET par le panneau conso (`consumption.ts`) : un seul chiffre. */
+export function productionDeLaPage(
+  ctx: Pick<Ctx, 'prodScaled' | 'prodSpecificDate' | 'shadeAnnualFactor' | 'horizonAnnualFactor'>,
+): { prod: ScaledProduction | null; date: SpecificDateProfile | null; derate: number } {
+  const derate = facteurDerateAnnuel(ctx);
+  return {
+    prod: ctx.prodScaled ? productionAffichee(ctx.prodScaled, derate) : null,
+    date: dateAffichee(ctx.prodSpecificDate ?? null, derate),
+    derate,
+  };
+}
+
 export function createProdWindow(ctx: Ctx, dom: ProdWindowDom, deps: ProdWindowDeps): ProdWindow {
   const { graphs, renderConsumption, renderLayoutPanel, snapshotActiveAreaResult, renderAreasPanel } = deps;
 
@@ -214,10 +227,10 @@ export function createProdWindow(ctx: Ctx, dom: ProdWindowDom, deps: ProdWindowD
       prodWindowEl.hidden = true;
       return;
     }
-    // Lot 10 — un chiffre par pose : la fenêtre dit la production de la carte (même dérate ombrage × horizon).
-    const derate = facteurDerateAnnuel(ctx);
-    const prod: ScaledProduction = productionAffichee(ctx.prodScaled, derate);
-    const date = dateAffichee(ctx.prodSpecificDate, derate);
+    // Lot 10 — le même dérate ombrage × horizon que la carte, par LE lecteur de la page (revue 18).
+    const page = productionDeLaPage(ctx);
+    const prod = page.prod as ScaledProduction;
+    const date = page.date;
     prodWindowEl.hidden = false;
     const prodScope = ctx.prodScope;
     const prodMonth = ctx.prodMonth;
