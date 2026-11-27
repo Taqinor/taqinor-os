@@ -1085,3 +1085,12 @@ class LecteursAvalSuite4Test(SimpleTestCase):
         ordinaires = (('Structure aluminium', None), ('Socle béton', 'socle'))
         for devis in (_BROUILLON, _avant_la_coupure()):
             self.assertEqual(self._soeurs_apres_retouche(devis, *ordinaires), suit)
+
+    def test_3_le_detail_du_devis_sert_la_coupure_a_l_ecran(self):
+        """``classe_par_role`` (contrat ``devis_classe_par_role.json``) : vrai pour un
+        brouillon, faux pour un devis envoyé avant la coupure — l'écran ne la redérive pas."""
+        from apps.ventes.serializers import DevisSerializer
+        s = DevisSerializer()
+        self.assertTrue(s.fields['classe_par_role'].read_only)
+        self.assertIs(s.get_classe_par_role(_BROUILLON), True)
+        self.assertIs(s.get_classe_par_role(_avant_la_coupure()), False)
