@@ -571,6 +571,7 @@ POSES_AVANT_LEUR_ROUTE = {
 CLES_POSEES_AVANT_LEUR_PRODUCTEUR = {
     'dossiers_reglementaires.json': {'packs_france': 'ACAL238'},
     'site_imagerie.json': {'site_effectif': 'ACAL129'},
+    'calepinage_modules_disponibles.json': {'module_de_depart': 'D-ACAL-169 (rejeu 2)'},
 }
 
 
