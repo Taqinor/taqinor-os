@@ -720,7 +720,7 @@ class LecteursAvalTextesPdfTest(SimpleTestCase):
     def test_le_drapeau_suit_la_coupure(self):
         """Le moteur pose ``classe_par_role`` aux seuls devis que la coupure ouvre
         (un devis envoyé avant reste octet-identique : aucune clé de plus)."""
-        from apps.ventes.quote_engine.builder import _drapeau_classe_par_role
+        from apps.ventes.quote_engine.lignes_classement import _drapeau_classe_par_role
         self.assertEqual(_drapeau_classe_par_role(_BROUILLON), {'classe_par_role': True})
         self.assertEqual(_drapeau_classe_par_role(_avant_la_coupure()), {})
 

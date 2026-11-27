@@ -23,7 +23,7 @@ from . import i18n_labels as _i18n
 # SPL162 — les helpers de CLASSEMENT de ligne vivent dans ``lignes_classement``
 # (move only) ; builder n'importe ici que ceux qu'il utilise lui-même.
 from .lignes_classement import (
-    _LigneArgentPdf, _is_battery,
+    _LigneArgentPdf, _drapeau_classe_par_role, _is_battery,
     _is_hybrid_inverter, _is_offgrid_inverter, _is_panel, _is_reseau_inverter,
     _item_classement, _item_du_devis, _item_marque, _parse_marque,
     kwc_des_lignes, panneaux_et_watt_lu,
@@ -488,14 +488,6 @@ def _avec_regles_pose_reelle(data, pose_reelle, devis=None):
     from .rib_devis_final import drapeaux_rendu  # D-ACAL-102, D-ACAL-111..114 ; T4-U1-009 (RIB sous l'échéancier)
     data.update({"regles_pose_reelle": True} if pose_reelle else {}, **drapeaux_rendu(devis, data))
     return data
-
-
-def _drapeau_classe_par_role(devis):
-    """Lecteurs en aval — ``{"classe_par_role": True}`` quand ce devis classe ses
-    lignes par le rôle rangé (``regles_calcul.classe_par_role_ouverte``), sinon
-    ``{}`` : un devis envoyé avant la coupure reste octet-identique."""
-    from apps.ventes.domain.regles_calcul import classe_par_role_ouverte
-    return {"classe_par_role": True} if classe_par_role_ouverte(devis) else {}
 
 
 def build_quote_data(devis, pdf_options=None) -> dict:
