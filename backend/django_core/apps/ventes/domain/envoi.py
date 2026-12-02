@@ -504,6 +504,11 @@ def geler_document_engage(devis, user, *, statut=None, acceptation=False):
             raise
         from apps.ventes.domain.cycle_vie import AcceptError
         raise AcceptError(exc.message, code='approbation_requise') from exc
+    # Fondateur 02/12/2026 — la batterie du schéma est celle du devis : tant
+    # qu'il est encore un brouillon, l'étude rangée reprend la batterie des
+    # lignes (un envoi ne réenregistre aucune ligne). Ne lève jamais.
+    from apps.ventes.electrical_service import synchroniser_batterie_avant_gel
+    synchroniser_batterie_avant_gel(devis)
     # ACAL1237 — la base de production que le BROUILLON imprime, lue AVANT la bascule.
     from apps.ventes.horaire.productible_pose import CLE_BASE_ENVOI, base_a_ranger_a_l_envoi
     base_envoi = base_a_ranger_a_l_envoi(devis)

@@ -315,6 +315,225 @@ class SchemaElectriqueParOptionTest(SimpleTestCase):
 _TOTAUX = {"sans_batterie": {"ttc": 1}, "avec_batterie": {"ttc": 1}}
 
 
+class BatterieDuSchemaSuitLesLignesTest(SimpleTestCase):
+    """Fondateur 02/12/2026 — « la batterie du schéma est celle du devis ».
+    L'empreinte ne voit que la PRÉSENCE d'une batterie : un brouillon dont la
+    batterie change garde son empreinte ; son ``materiel.batterie`` suit les
+    lignes (rien d'autre), un devis envoyé n'est jamais touché."""
+
+    @staticmethod
+    def _remplacer_batterie(devis, quantite=1):
+        devis.lignes._lignes[3] = _FausseLigne(
+            "Batterie lithium 48,2 kWh", quantite,
+            produit=_batterie("Batterie Dyness 48,2 kWh", kwh="48.2"))
+
+    @staticmethod
+    def _sans_batterie(design):
+        return dict(design, materiel={k: v for k, v in design["materiel"].items() if k != "batterie"})
+
+    def test_brouillon_la_batterie_rangee_suit_la_ligne_remplacee(self):
+        import copy
+        devis = _devis_deux_options_servables()
+        es.build_electrical_design(devis)
+        avant, empreinte = copy.deepcopy(devis.electrical_design), devis.electrical_design_hash
+        self.assertAlmostEqual(avant["materiel"]["batterie"]["kwh"], 15.4)
+        self._remplacer_batterie(devis)
+        # La cause : même panneaux, même onduleur ⇒ même empreinte.
+        self.assertEqual(es.empreinte_entree(devis, es.construire_entree(devis)), empreinte)
+        es.build_electrical_design(devis)
+        apres = devis.electrical_design
+        _presente, designation, _kwh, _v = es._batterie_du_devis(devis)
+        self.assertEqual(apres["materiel"]["batterie"], {
+            "presente": True, "designation": designation, "kwh": 48.2, "v_nominal": 51.2})
+        self.assertIn("Dyness", designation)
+        self.assertEqual(devis.electrical_design_hash, empreinte)
+        # Chaînes, protections, câbles, bordereau, module, onduleur : intacts.
+        self.assertEqual(self._sans_batterie(apres), self._sans_batterie(avant))
+        doc = es.schema_electrique_du_devis(devis)["options"]["avec_batterie"]
+        self.assertEqual(doc["batterie"]["capacite_kwh"], 48.2)
+        self.assertEqual(doc["batterie"]["unites"], 1)
+        # La quantité aussi : 2 unités, 96,4 kWh — sur la page client comme à l'ERP.
+        devis.lignes._lignes[3].quantite = Decimal("2")
+        es.build_electrical_design(devis)
+        self.assertEqual(devis.electrical_design["materiel"]["batterie"]["kwh"], 96.4)
+        public = es.schema_electrique_public(devis, standard=False, option_totals=_TOTAUX)
+        self.assertEqual(public["options"]["avec_batterie"]["batterie"]["capacite_kwh"], 96.4)
+        self.assertEqual(public["options"]["avec_batterie"]["batterie"]["unites"], 2)
+        self.assertEqual(devis.electrical_design_hash, empreinte)
+        # Même batterie : aucune réécriture (idempotence).
+        rangee = devis.electrical_design
+        es.build_electrical_design(devis)
+        self.assertIs(devis.electrical_design, rangee)
+
+    def test_calcul_d_affichage_rien_n_est_ecrit(self):
+        devis = _devis_deux_options_servables()
+        es.build_electrical_design(devis)
+        rangee = devis.electrical_design
+        self._remplacer_batterie(devis)
+        self.assertIs(es.build_electrical_design(devis, persister=False), rangee)
+        self.assertIs(devis.electrical_design, rangee)
+
+    def test_devis_envoye_l_etude_rangee_n_est_jamais_touchee(self):
+        import copy
+        import datetime
+        devis = _devis_deux_options_servables()
+        es.build_electrical_design(devis)
+        devis.statut, devis.date_envoi = "envoye", datetime.datetime(2026, 12, 2, 9, 0)
+        rangee, copie = devis.electrical_design, copy.deepcopy(devis.electrical_design)
+        empreinte = devis.electrical_design_hash
+        self._remplacer_batterie(devis)
+        es.build_electrical_design(devis)
+        es.synchroniser_batterie_avant_gel(devis)
+        self.assertIs(devis.electrical_design, rangee)
+        self.assertEqual(devis.electrical_design, copie)
+        self.assertEqual(devis.electrical_design_hash, empreinte)
+
+    def test_le_chemin_d_envoi_synchronise_un_brouillon_avant_le_gel(self):
+        """Un brouillon envoyé sans qu'aucune ligne ne soit réenregistrée :
+        ``synchroniser_batterie_avant_gel`` (appelée par
+        ``geler_document_engage``) pose la batterie des lignes ; une étude
+        rangée à une AUTRE empreinte n'est pas retouchée."""
+        devis = _devis_deux_options_servables()
+        es.build_electrical_design(devis)
+        empreinte = devis.electrical_design_hash
+        self._remplacer_batterie(devis)
+        es.synchroniser_batterie_avant_gel(devis)
+        self.assertEqual(devis.electrical_design["materiel"]["batterie"]["kwh"], 48.2)
+        self.assertEqual(devis.electrical_design_hash, empreinte)
+        devis.electrical_design_hash = "0" * 64
+        rangee = devis.electrical_design
+        self._remplacer_batterie(devis, quantite=3)
+        es.synchroniser_batterie_avant_gel(devis)
+        self.assertIs(devis.electrical_design, rangee)
+
+
+class SchemaAtsEtCompteurSrmTest(SimpleTestCase):
+    """Fondateur 02/12/2026 (« pour tous les futurs devis ») — le schéma
+    électrique d'un devis OUVERT dessine l'ATS au bout du coffret côté réseau
+    de l'option avec batterie et nomme « Compteur SRM » ; page client, annexe
+    PDF et fiche ERP ; un devis envoyé avant le 02/12 garde son schéma."""
+
+    @staticmethod
+    def _clefs(doc):
+        return [o["clef"] for o in doc["coffret_ac"]["organes"]]
+
+    def test_devis_ouvert_ats_sur_l_option_avec_batterie_et_compteur_srm(self):
+        import datetime
+        brouillon = _devis_deux_options_servables()
+        envoye_le_jour = _devis_deux_options_servables()
+        envoye_le_jour.statut = "envoye"
+        envoye_le_jour.date_envoi = datetime.datetime(2026, 12, 2, 9, 0)
+        for devis in (brouillon, envoye_le_jour):
+            es.build_electrical_design(devis)
+            options = es.schema_electrique_du_devis(devis)["options"]
+            sans, avec = options["sans_batterie"], options["avec_batterie"]
+            self.assertEqual(self._clefs(avec)[-1], "ats")
+            self.assertEqual(avec["coffret_ac"]["organes"][-1]["titre"],
+                             "Inverseur de source automatique (ATS)")
+            self.assertNotIn("ats", self._clefs(sans))               # sans batterie : aucun ATS
+            for doc in (sans, avec):
+                self.assertEqual(doc["reseau"]["titre"], "Compteur SRM")
+            public = es.schema_electrique_public(devis, standard=False, option_totals=_TOTAUX)
+            self.assertEqual(self._clefs(public["options"]["avec_batterie"])[-1], "ats")
+            self.assertEqual(public["options"]["avec_batterie"]["reseau"]["titre"], "Compteur SRM")
+            # Annexe PDF d'un devis ouvert : le schéma EN BLOCS du calepinage
+            # (fondateur 02/12/2026), l'ATS sous son nom court de l'écran.
+            svg = es.rendre_schema_electrique_du_devis(devis, langue="fr", largeur_px=680)
+            self.assertIn('data-dessin="blocs"', svg)
+            self.assertIn("Inverseur ATS", svg)
+            self.assertIn("bascule automatique", svg)
+            self.assertIn("Compteur SRM", svg)
+            self.assertNotIn("Compteur ONEE", svg)
+            en = es.rendre_schema_electrique_du_devis(devis, langue="en")
+            self.assertIn("SRM meter", en)
+            # Nom court du jumeau web, coupé sur deux lignes par le dessin.
+            self.assertIn("ATS transfer", en)
+
+    def test_devis_ouvert_sans_batterie_aucun_ats(self):
+        devis = _FauxDevis(lignes=[
+            _FausseLigne("Panneau PV 710 Wc", 14, produit=_panneau()),
+            _FausseLigne("Onduleur réseau 15kW triphasé", 1, produit=_onduleur_reseau()),
+        ], roof_layout=_roof(14))
+        es.build_electrical_design(devis)
+        sans = es.schema_electrique_du_devis(devis)["options"]["sans_batterie"]
+        self.assertNotIn("ats", self._clefs(sans))
+        self.assertEqual(sans["reseau"]["titre"], "Compteur SRM")
+        self.assertNotIn("ATS", es.rendre_schema_electrique_du_devis(devis))
+
+    def test_devis_envoye_le_1er_decembre_garde_son_schema(self):
+        import datetime
+        from unittest import mock
+        devis = _devis_deux_options_servables()
+        es.build_electrical_design(devis)
+        devis.statut = "envoye"
+        devis.date_envoi = datetime.datetime(2026, 12, 1, 18, 0)
+        options = es.schema_electrique_du_devis(devis)["options"]
+        for doc in options.values():
+            self.assertNotIn("ats", self._clefs(doc))
+            self.assertEqual(doc["reseau"]["titre"], "Compteur ONEE")
+        svg = es.rendre_schema_electrique_du_devis(devis)
+        self.assertIn("Compteur ONEE", svg)
+        self.assertNotIn("ATS", svg)
+        # Le document est celui que rend le composeur sans les options de dessin.
+        with mock.patch.object(es, "_options_de_dessin", return_value={}):
+            self.assertEqual(es.schema_electrique_du_devis(devis)["options"], options)
+            self.assertEqual(es.rendre_schema_electrique_du_devis(devis), svg)
+
+
+class AnnexeSchemaEnBlocsTest(SimpleTestCase):
+    """Fondateur 02/12/2026 (« ajoute-le aussi à l'annexe du PDF ») — l'annexe
+    PV46 d'un devis OUVERT dessine le schéma en blocs du calepinage ; un devis
+    envoyé avant le 02/12 reçoit l'ancien dessin, octet pour octet."""
+
+    def test_devis_ouvert_le_schema_en_blocs_borne_en_hauteur(self):
+        import re
+        devis = _devis_deux_options_servables()
+        es.build_electrical_design(devis)
+        svg = es.rendre_schema_electrique_du_devis(devis, langue="fr", largeur_px=680,
+                                                   hauteur_max_px=400)
+        self.assertIn('data-dessin="blocs"', svg)
+        self.assertIn('data-schema="electrique"', svg)
+        largeur, hauteur = (float(v) for v in re.search(
+            r'width="([\d.]+)" height="([\d.]+)"', svg).groups())
+        self.assertLessEqual(hauteur, 400.0)
+        self.assertLessEqual(largeur, 680.0)
+        self.assertIn("Batterie", svg)
+
+    def test_devis_envoye_le_1er_decembre_l_ancien_dessin_octet_pour_octet(self):
+        import datetime
+        from core.electrique.schema_electrique import rendre_schema_electrique_svg
+        devis = _devis_deux_options_servables()
+        es.build_electrical_design(devis)
+        devis.statut = "envoye"
+        devis.date_envoi = datetime.datetime(2026, 12, 1, 18, 0)
+        doc = es.schema_electrique_du_devis(devis)["options"]["avec_batterie"]
+        attendu = rendre_schema_electrique_svg(doc, "fr", 680)
+        svg = es.rendre_schema_electrique_du_devis(devis, langue="fr", largeur_px=680,
+                                                   hauteur_max_px=400)
+        self.assertEqual(svg, attendu)
+        self.assertNotIn("data-dessin", svg)
+
+    def test_annexes_par_option_suivent_la_meme_porte(self):
+        import datetime
+        from core.electrique.schema_electrique import rendre_schema_electrique_svg
+        devis = _devis_deux_options_servables()
+        es.build_electrical_design(devis)
+        devis.statut, devis.clauses_appliquees = "envoye", []
+        devis.date_envoi = datetime.datetime(2026, 12, 2, 9, 0)      # envoyé le jour de la règle
+        co.figer_conceptions_des_options(devis)
+        ouvertes = es.annexes_par_option(devis, langue="fr", largeur_px=680, hauteur_max_px=400)
+        self.assertEqual(len(ouvertes), 2)
+        for entree in ouvertes:
+            self.assertIn('data-dessin="blocs"', entree["sld_svg"])
+        devis.date_envoi = datetime.datetime(2026, 12, 1, 18, 0)     # envoyé la veille
+        documents = es.schema_electrique_du_devis(devis)["options"]
+        anciennes = es.annexes_par_option(devis, langue="fr", largeur_px=680, hauteur_max_px=400)
+        self.assertEqual(len(anciennes), 2)
+        for entree in anciennes:
+            self.assertEqual(entree["sld_svg"],
+                             rendre_schema_electrique_svg(documents[entree["option"]], "fr", 680))
+
+
 class RevueSchemaElectriqueTest(SimpleTestCase):
     """Revue de la lane B (26/11/2026) — décisions D1/D2/D3 de l'orchestrateur
     (à confirmer) et points 1, 3, 5, 6, 7."""

@@ -892,6 +892,42 @@ class LeDocumentSchemaElectrique(unittest.TestCase):
             motif=attendu["cote_reseau"]["motif"])
         self.assertEqual(doc, attendu)
 
+    def test_02_12_ats_et_titre_du_reseau_eteints_par_defaut(self):
+        """Fondateur 02/12/2026 — les deux options de dessin, éteintes, rendent
+        le document d'avant octet pour octet (le calepinage ne les passe pas)."""
+        for entree in (_hybride_batterie(), _mono_reseau()):
+            self.assertEqual(self._doc(entree, unites_batterie=2),
+                             self._doc(entree, unites_batterie=2, avec_ats=False,
+                                       titre_reseau=None))
+        self.assertEqual(self._doc()["reseau"]["titre"], "Compteur ONEE")
+        self.assertNotIn("ats", [o["clef"] for o in self._doc()["coffret_ac"]["organes"]])
+
+    def test_02_12_l_ats_au_bout_du_coffret_cote_reseau_avec_batterie_seulement(self):
+        from core.electrique.schema_electrique import CLES_DOCUMENT
+        sans_ats = self._doc(unites_batterie=2)
+        doc = self._doc(unites_batterie=2, avec_ats=True)
+        self.assertEqual(tuple(doc), CLES_DOCUMENT)
+        self.assertEqual(doc["coffret_ac"]["organes"][:-1], sans_ats["coffret_ac"]["organes"])
+        self.assertEqual(doc["coffret_ac"]["organes"][-1], {
+            "clef": "ats", "repere": None, "titre": "Inverseur de source automatique (ATS)",
+            "calibre": None, "quantite": 1})
+        # Le reste du document ne bouge pas (aucune protection, aucun calibre ajouté).
+        self.assertEqual(dict(doc, coffret_ac=None), dict(sans_ats, coffret_ac=None))
+        # Sans batterie, ou sans coffret côté réseau calculé : aucun ATS.
+        self.assertEqual(self._doc(_mono_reseau(), avec_ats=True), self._doc(_mono_reseau()))
+        self.assertNotIn("ats", [o["clef"] for o in self._doc(
+            _hybride_batterie(), avec_ats=True, batterie=False)["coffret_ac"]["organes"]])
+        # Niveau standard : même organe (il n'a aucun calibre à masquer).
+        standard = self._doc(unites_batterie=2, avec_ats=True, standard=True)
+        self.assertEqual(standard["coffret_ac"]["organes"][-1]["clef"], "ats")
+
+    def test_02_12_titre_du_bloc_reseau(self):
+        doc = self._doc(titre_reseau="Compteur SRM")
+        self.assertEqual(doc["reseau"], {"titre": "Compteur SRM",
+                                         "detail": self._doc()["reseau"]["detail"]})
+        self.assertIsNone(self._doc(titre_reseau="Compteur SRM",
+                                    cote_reseau={"etat": "hors_reseau"})["reseau"])
+
     def test_aucun_mot_d_argent_ni_dans_le_document_ni_dans_le_dessin(self):
         import json
         from core.electrique.schema_electrique import rendre_schema_electrique_svg
@@ -932,6 +968,42 @@ class LeDessinDuSchemaElectrique(unittest.TestCase):
         for attendu in ("Batterie", "3 unités", "charge /", "décharge", "Liaison batterie"):
             self.assertIn(attendu, textes)
         self.assertNotIn("Batterie", _textes(self._svg(_mono_reseau())))
+
+    def test_02_12_l_ats_et_le_compteur_srm_dessines_dans_les_trois_langues(self):
+        """L'ATS tient dans la carte du coffret côté réseau (deux lignes au plus,
+        sous le dernier organe) ; « Compteur SRM » est traduit ; sans ces
+        options, le dessin d'avant octet pour octet."""
+        from core.electrique import schema_electrique as se
+        espace = "{http://www.w3.org/2000/svg}"
+        attendus = {"fr": (["Inverseur de source", "automatique (ATS)"], "Compteur SRM"),
+                    "en": (["Automatic transfer switch", "(ATS)"], "SRM meter"),
+                    "ar": (["مفتاح تحويل تلقائي (ATS)"], "عداد SRM")}
+        for langue, (ats, compteur) in attendus.items():
+            svg = self._svg(_hybride_batterie(), langue, unites_batterie=2, avec_ats=True,
+                            titre_reseau="Compteur SRM")
+            racine = ET.fromstring(svg)
+            textes = _textes(svg)
+            for ligne in ats:
+                self.assertIn(ligne, textes, langue)
+            self.assertIn(compteur, textes, langue)
+            self.assertNotIn("Compteur ONEE", textes, langue)
+            # La carte du coffret côté réseau (la plus haute boîte de la bande
+            # alternative) contient la dernière ligne de l'ATS.
+            fond_ac = next(r for r in racine.iter(espace + "rect")
+                           if r.attrib.get("fill") == se._FOND_AC)
+            boites = [r for r in racine.iter(espace + "rect") if r.attrib.get("rx")
+                      and float(r.attrib["y"]) > float(fond_ac.attrib["y"])
+                      and float(r.attrib["x"]) < se._X_ONDULEUR]
+            bas_carte = max(float(r.attrib["y"]) + float(r.attrib["height"]) for r in boites)
+            y_ats = max(float(t.attrib["y"]) for t in racine.iter(espace + "text")
+                        if t.text in ats)
+            self.assertLess(y_ats + 4.0, bas_carte, langue)
+            self.assertLessEqual(bas_carte, float(fond_ac.attrib["y"]) + float(
+                fond_ac.attrib["height"]), langue)
+        self.assertEqual(self._svg(_hybride_batterie(), unites_batterie=2),
+                         self._svg(_hybride_batterie(), unites_batterie=2, avec_ats=False,
+                                   titre_reseau=None))
+        self.assertIn("Compteur ONEE", _textes(self._svg(_hybride_batterie(), "en")))
 
     def test_les_reperes_du_document_sont_dans_le_dessin(self):
         svg = self._svg(_mono_reseau())
@@ -1037,6 +1109,211 @@ class LeDessinDuSchemaElectrique(unittest.TestCase):
         self.assertIn("à calculer", _textes(svg))
         self.assertIn("répartition en chaînes non calculée", _textes(svg))
         self.assertEqual(rendre_schema_electrique_svg(None), "")
+
+
+def _doc_blocs(masque=False):
+    """Le document d'un devis réel (DEV-202611-0126, option avec batterie,
+    matériel seulement) : 3 chaînes, 2 organes DC, 3 organes AC, batterie."""
+    calibre = (lambda texte: None if masque else texte)
+    organe = (lambda clef, repere, titre, cal: {"clef": clef, "repere": repere, "titre": titre,
+                                                "calibre": calibre(cal), "quantite": 1})
+    return {
+        "version": 1, "source": "conception_devis", "option": "avec_batterie",
+        "calibres_masques": masque,
+        "panneaux": {"nombre": 29, "module": {"designation": "Canadien Solar 710 Wc", "puissance_wc": 710}},
+        "chaines_reparties": True,
+        "chaines": [{"numero": 1, "couleur_index": 0, "couleur": "rgb(36, 130, 214)", "nb_panneaux": 10,
+                     "onduleur": None, "entree": 1},
+                    {"numero": 2, "couleur_index": 1, "couleur": "rgb(232, 125, 33)", "nb_panneaux": 10,
+                     "onduleur": None, "entree": 1},
+                    {"numero": 3, "couleur_index": 2, "couleur": "rgb(46, 163, 89)", "nb_panneaux": 9,
+                     "onduleur": None, "entree": 2}],
+        "coffret_dc": {"organes": [
+            organe("parafoudre_dc", "PDC1", "Parafoudre DC Type 2", "1000 V DC, In 20 kA, Up ≤ 4 kV"),
+            organe("sectionneur_dc", "QDC1", "Sectionneur DC", "1000 V DC, 37 A")]},
+        "onduleurs": [{"designation": "Deye SUN-20K-SG05LP3-EU-SM2", "puissance_kw": 20, "nombre": 1,
+                       "nb_entrees": 2}],
+        "batterie": {"designation": "Dyness 48,2 kWh", "unites": 3, "capacite_kwh": 48.2,
+                     "tension_v": None if masque else 51.2, "protection": None},
+        "coffret_ac": {"organes": [
+            organe("disjoncteur_ac", "QAC1", "Disjoncteur AC", "32 A / 400 V"),
+            organe("parafoudre_ac", "PAC1", "Parafoudre AC Type 2", "In 20 kA, Up ≤ 1,5 kV"),
+            organe("ddr", "DDR1", "Différentiel type A", "300 mA, 32 A")]},
+        "compteur_production": {"titre": "Compteur de production", "detail": "énergie produite"},
+        "tgbt": {"titre": "TGBT", "detail": "3P + N + T · 400 V"}, "etage_mt": [],
+        "reseau": {"titre": "Compteur ONEE", "detail": "injection / soutirage"},
+        "cote_reseau": {"etat": "calcule", "motif": None},
+        "liaisons": {"dc": {"section_mm2": None if masque else 6, "longueur_m": None if masque else 30},
+                     "ac": {"section_mm2": None if masque else 4, "longueur_m": None if masque else 15}},
+        "terre": True,
+    }
+
+
+def _avec_ats_srm(doc):
+    doc["coffret_ac"]["organes"].append({"clef": "ats", "repere": None,
+                                         "titre": "Inverseur de source automatique (ATS)",
+                                         "calibre": None, "quantite": 1})
+    doc["reseau"]["titre"] = "Compteur SRM"
+    return doc
+
+
+class LeSchemaEnBlocsDeLAnnexe(unittest.TestCase):
+    """Fondateur 02/12/2026 — le schéma EN BLOCS du calepinage, porté pour
+    l'annexe PDF (``core/electrique/schema_blocs_svg``) : la géométrie de
+    l'écran, ses pictogrammes, sans texte « None », fr / en / ar, l'ATS et
+    « Compteur SRM », document masqué sans étiquette de câble."""
+
+    ESPACE = "{http://www.w3.org/2000/svg}"
+
+    def _svg(self, doc, langue="fr", **kwargs):
+        from core.electrique.schema_blocs_svg import rendre_schema_blocs_svg
+        return rendre_schema_blocs_svg(doc, langue, **kwargs)
+
+    def _rects(self, svg):
+        return [tuple(float(r.attrib[k]) for k in ("x", "y", "width", "height"))
+                for r in ET.fromstring(svg).iter(self.ESPACE + "rect")]
+
+    def test_la_geometrie_est_celle_de_l_ecran(self):
+        """Mêmes boîtes que ``SchemaEnBlocs`` sur ce document (relevées sur le
+        dessin de l'ERP) : planche 872 × 624, coffret côté panneaux, onduleur,
+        batterie, coffret côté réseau ; WeasyPrint : ni classe, ni style, ni
+        marker, ni filtre, ni transform."""
+        svg = self._svg(_doc_blocs())
+        racine = ET.fromstring(svg)
+        self.assertEqual(racine.attrib["viewBox"], "0 0 872 624")
+        self.assertEqual(racine.attrib["data-dessin"], "blocs")
+        rects = self._rects(svg)
+        for boite in ((302, 44, 196, 223), (696, 148, 160, 328), (522, 34, 150, 108),
+                      (428, 356, 196, 240), (16, 382, 140, 130), (284, 398, 104, 98),
+                      (188, 415, 64, 64)):
+            self.assertIn(tuple(float(v) for v in boite), rects)
+        for interdit in ("class=", "style", "<marker", "filter", "transform", "<use", "foreignObject"):
+            self.assertNotIn(interdit, svg)
+        textes = _textes(svg)
+        for attendu in ("Chaîne 1 · 10 panneaux", "10 × 710 Wc", "Coffret côté panneaux", "Parafoudre",
+                        "1000 V DC, In", "20 kA, Up ≤ 4 kV", "Onduleur", "20 kW", "Deye",
+                        "SUN-20K-SG05LP3-EU-SM2", "2 entrées : 1 et 2", "continu → alternatif",
+                        "Batterie", "3 unités", "48,2 kWh au total", "51,2 V", "Disjoncteur",
+                        "32 A / 400 V", "Réseau du", "distributeur", "Compteur ONEE", "TGBT",
+                        "Compteur de", "production", "6 mm²", "entrée 2 · 6 mm²", "4 mm²", "15 m",
+                        "Terre : coffrets, onduleur et structure"):
+            self.assertIn(attendu, textes)
+
+    def test_les_pictogrammes_sont_dessines(self):
+        svg = self._svg(_doc_blocs())
+        for trace in ("l10 36",          # pylône du réseau
+                      "s6 5 9 0",        # onde de l'onduleur
+                      "l3 -6 3 6",       # compteur
+                      "l-3 4h4l-3 4",    # parafoudre
+                      "l5 6",            # disjoncteur
+                      "v5M"):            # batterie
+            self.assertIn(trace, svg, trace)
+        self.assertGreaterEqual(svg.count('stroke-linecap="round"'), 10)
+
+    def test_aucun_none_et_tout_champ_peut_etre_nul(self):
+        doc = _doc_blocs()
+        doc["onduleurs"] = [{"designation": None, "puissance_kw": None, "nombre": None, "nb_entrees": None}]
+        doc["batterie"] = {"designation": None, "unites": None, "capacite_kwh": None, "tension_v": None,
+                           "protection": None}
+        doc["panneaux"] = {"nombre": 29, "module": {"designation": None, "puissance_wc": None}}
+        doc["coffret_ac"]["organes"][0].update(titre=None, calibre=None)
+        doc["compteur_production"] = {"titre": None, "detail": None}
+        doc["reseau"] = {"titre": None, "detail": None}
+        doc["liaisons"] = {"dc": None, "ac": None}
+        doc["chaines"][0]["couleur"] = None
+        for langue in ("fr", "en", "ar"):
+            svg = self._svg(doc, langue)
+            ET.fromstring(svg)
+            self.assertNotIn("None", svg, langue)
+            self.assertNotIn("null", svg, langue)
+        self.assertEqual(self._svg(None), "")
+        self.assertEqual(self._svg(dict(doc, onduleurs=[])), "")
+        self.assertEqual(self._svg(dict(doc, chaines=[], chaines_reparties=False,
+                                        panneaux={"nombre": None})), "")
+
+    def test_document_masque_sans_etiquette_de_cable(self):
+        textes = _textes(self._svg(_doc_blocs(masque=True)))
+        self.assertFalse([t for t in textes if "mm²" in t or t.endswith(" m")], textes)
+        self.assertIn("entrée 1", textes)
+        for role in ("protège de la", "foudre", "coupe les panneaux", "calibre : note de"):
+            self.assertIn(role, textes)
+        self.assertNotIn("51,2 V", textes)
+
+    def test_l_ats_et_le_compteur_srm_dans_les_trois_langues(self):
+        attendus = {"fr": ("Inverseur ATS", "bascule automatique", "Compteur SRM"),
+                    # Nom court et rôle du jumeau web (« ATS transfer switch » passe sur deux lignes).
+                    "en": ("ATS transfer", "automatic grid /…", "SRM meter"),
+                    "ar": ("مفتاح التحويل ATS", "تحويل تلقائي بين", "عداد SRM")}
+        for langue, (nom, role, compteur) in attendus.items():
+            svg = self._svg(_avec_ats_srm(_doc_blocs()), langue)
+            textes = [t.strip("\u202b\u202c") for t in _textes(svg)]
+            for attendu in (nom, role, compteur):
+                self.assertIn(attendu, textes, langue)
+            self.assertNotIn("Compteur ONEE", textes, langue)
+            # La carte de l'ATS (quatrième organe) tient dans le coffret, et le
+            # coffret dans la bande côté réseau (qui grandit pour lui).
+            rects = self._rects(svg)
+            coffret = next(r for r in rects if r[0] == 428 and r[2] == 196)
+            carte = max((r for r in rects if r[0] == 440 and r[2] == 172), key=lambda r: r[1])
+            bande = max((r for r in rects if r[0] == 0.5), key=lambda r: r[1])
+            self.assertLessEqual(carte[1] + carte[3], coffret[1] + coffret[3])
+            self.assertLessEqual(coffret[1] + coffret[3], bande[1] + bande[3])
+
+    def test_trois_langues_et_organe_inconnu(self):
+        doc = _doc_blocs()
+        doc["coffret_ac"]["organes"].append({"clef": "contacteur", "repere": "KM1",
+                                             "titre": "Contacteur de délestage", "calibre": None,
+                                             "quantite": 1})
+        for langue, bande in (("fr", "Côté panneaux · courant continu"),
+                              ("en", "Panel side · direct current"),
+                              ("ar", "جهة الألواح · تيار مستمر")):
+            textes = [t.strip("\u202b\u202c") for t in _textes(self._svg(doc, langue))]
+            self.assertIn(bande, textes)
+            # Titre servi de 23 signes (> _NOM_MAX) : sur deux lignes.
+            self.assertIn("Contacteur de", textes, langue)
+            self.assertIn("délestage", textes, langue)
+
+    def test_un_nom_d_organe_long_tient_dans_sa_carte_sans_role_interne(self):
+        """Revue 02/12/2026 — un titre servi long (``organe_dc``, clef inconnue)
+        passe sur deux lignes (``_NOM_MAX`` = ``NOM_MAX`` du jumeau web) et ne
+        sort plus de la carte ; ``organe_dc`` sans calibre n'écrit aucun rôle
+        (« décision société » est un mot de l'ERP, pas du client)."""
+        long_titre = "Coupure d'urgence DC (arrêt rapide)"
+        self.assertEqual(len(long_titre), 35)
+        doc = _doc_blocs()
+        doc["coffret_dc"]["organes"].append({"clef": "organe_dc", "repere": "SOC1", "titre": long_titre,
+                                             "calibre": None, "quantite": 1})
+        doc["coffret_ac"]["organes"].append({"clef": "relais_futur", "repere": "KM1", "titre": long_titre,
+                                             "calibre": None, "quantite": 1})
+        for langue in ("fr", "en", "ar"):
+            svg = self._svg(doc, langue)
+            racine = ET.fromstring(svg)
+            textes = [t.strip("\u202b\u202c") for t in _textes(svg)]
+            self.assertIn("Coupure d'urgence", textes, langue)
+            self.assertIn("DC (arrêt rapide)", textes, langue)
+            self.assertNotIn(long_titre, textes, langue)
+            for interne in ("décision société", "company decision", "قرار الشركة"):
+                self.assertNotIn(interne, svg, langue)
+            cartes = [r for r in racine.iter(self.ESPACE + "rect") if r.attrib.get("width") == "196"]
+            for t in racine.iter(self.ESPACE + "text"):
+                x = float(t.attrib["x"])
+                carte = next((c for c in cartes if float(c.attrib["x"]) + 54 == x
+                              and float(c.attrib["y"]) <= float(t.attrib["y"])
+                              <= float(c.attrib["y"]) + float(c.attrib["height"])), None)
+                if carte is None:
+                    continue
+                # ≈ 0,55 em par signe (gras 14 px, texte 12 px) : jamais au-delà du bord droit.
+                fin = x + len(t.text or "") * float(t.attrib["font-size"]) * 0.55
+                self.assertLessEqual(fin, float(carte.attrib["x"]) + 196, (langue, t.text))
+
+    def test_reduit_en_entier_sous_la_hauteur_bornee(self):
+        svg = self._svg(_doc_blocs(), largeur_px=680, hauteur_max_px=400)
+        racine = ET.fromstring(svg)
+        self.assertEqual(racine.attrib["viewBox"], "0 0 872 624")
+        self.assertEqual(float(racine.attrib["height"]), 400.0)
+        self.assertAlmostEqual(float(racine.attrib["width"]) / 400.0, 872 / 624, places=2)
+        large = ET.fromstring(self._svg(_doc_blocs(), largeur_px=680))
+        self.assertEqual(float(large.attrib["width"]), 680.0)
 
 
 class LeBandeauTientDansLaPlanche(unittest.TestCase):

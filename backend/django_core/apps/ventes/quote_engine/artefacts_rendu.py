@@ -166,6 +166,15 @@ def _sld_svg(devis) -> str:
 #: contenu de la page d'annexe A4 portrait (celle des graphes de la page 2) ;
 #: la hauteur suit le ``viewBox``, jamais déformée.
 SCHEMA_ELECTRIQUE_LARGEUR_PX = 680
+#: Fondateur 02/12/2026 — hauteur AU PLUS du schéma en blocs (devis ouverts) :
+#: le dessin de l'écran (872 px de large, 624 à 690 de haut) tiendrait à
+#: 680 px de large sur 487 à 538 px de haut, ~150 à 200 px de plus que
+#: l'ancien dessin (277 à 368 px) — la nomenclature, dessous, serait coupée
+#: (page A4 de hauteur fixe, ``overflow:hidden``). Le dessin ENTIER est donc
+#: réduit jusqu'à cette hauteur (échelle ≈ 0,58 à 0,64, texte de 12 px ≈ 7 à
+#: 7,7 px, encore plus grand que les 6,2 px de l'ancien dessin) : rien n'est
+#: retiré ni déformé. L'ancien dessin des devis envoyés avant n'est pas touché.
+SCHEMA_ELECTRIQUE_HAUTEUR_MAX_PX = 400
 
 
 def _schema_electrique_svg(devis, data, opts) -> str:
@@ -179,7 +188,8 @@ def _schema_electrique_svg(devis, data, opts) -> str:
                   or "fr")
         return rendre_schema_electrique_du_devis(
             devis, langue=str(langue).strip().lower()[:2],
-            largeur_px=SCHEMA_ELECTRIQUE_LARGEUR_PX) or ""
+            largeur_px=SCHEMA_ELECTRIQUE_LARGEUR_PX,
+            hauteur_max_px=SCHEMA_ELECTRIQUE_HAUTEUR_MAX_PX) or ""
     except Exception:  # noqa: BLE001 — un schéma absent ne casse jamais un devis (D-ENF22-BLE001)
         logger.warning("SCHEL-B4: schéma électrique indisponible pour le devis %s",
                        getattr(devis, "pk", None))
@@ -196,7 +206,8 @@ def _annexes_par_option(devis, data, opts) -> list:
         langue = (data.get("langue_sortie") or (opts or {}).get("langue_sortie")
                   or "fr")
         return annexes_par_option(devis, langue=str(langue).strip().lower()[:2],
-                                  largeur_px=SCHEMA_ELECTRIQUE_LARGEUR_PX)
+                                  largeur_px=SCHEMA_ELECTRIQUE_LARGEUR_PX,
+                                  hauteur_max_px=SCHEMA_ELECTRIQUE_HAUTEUR_MAX_PX)
     except Exception:  # noqa: BLE001 — l'annexe garde sa page unique (D-ENF22-BLE001)
         logger.warning("D-ACAL-166: annexes par option indisponibles pour le devis %s",
                        getattr(devis, "pk", None))
