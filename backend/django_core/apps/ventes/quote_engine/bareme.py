@@ -64,6 +64,8 @@ Fonctions PURES : aucun I/O, aucun ORM, aucun Django (comme ``pricing.py``).
 """
 from __future__ import annotations
 
+import datetime as _dt
+
 from .pricing import (
     TrancheTable,
     _monthly_bill_from_kwh,
@@ -87,8 +89,11 @@ from .montants import arrondi_affichage
 # facture 2025 que le client présente, et savoir de quelle année vient chaque
 # prix qu'on affiche.
 
-#: Millésime appliqué par défaut (l'année en vigueur).
-MILLESIME_COURANT = 2026
+#: Millésime appliqué par défaut (l'année en vigueur). 2027 est une
+#: RECONDUCTION de 2026 (décision fondateur du 02/12/2026) : voir
+#: :data:`MILLESIMES_RECONDUITS` plus bas — mêmes tranches, même TVA, mêmes
+#: lignes fixes, même TPPAN ; aucun chiffre ne bouge.
+MILLESIME_COURANT = 2027
 
 # ── PRIX TTC PAR TRANCHE, AVEC PROVENANCE LIGNE À LIGNE ─────────────────────
 # `PROVENANCE_TRANCHES` documente, pour CHAQUE tranche de CHAQUE millésime,
@@ -159,6 +164,60 @@ TVA_PAR_MILLESIME = {
 MILLESIMES = {
     2026: TRANCHES_2026,
     2025: TRANCHES_2025,
+}
+
+# ── MILLÉSIME 2027 : RECONDUCTION DE 2026 (fondateur, 02/12/2026) ───────────
+# DÉCISION FONDATEUR 02/12/2026 (question interactive, garde AMOT74 rouge
+# depuis le 01/12/2026) : « reconduire 2026 en 2027 » — si aucun nouveau tarif
+# BT résidentiel n'est publié, l'année 2027 prend les MÊMES tranches et la
+# MÊME TVA de 20 %, à confirmer sur la première facture SRM de 2027 ; aucun
+# chiffre de devis ne bouge.
+#
+# VÉRIFICATION DES SOURCES (orchestrateur, 02/12/2026) : aucune décision
+# publiée ne modifie le tarif BT résidentiel ni ses tranches pour 2027.
+# L'ANRE prépare une réforme tarifaire GLOBALE annoncée pour une entrée en
+# vigueur à partir du 1er mars 2027 :
+#   · Le Matin, « Électricité : une refonte en profondeur des tarifs à
+#     l'horizon 2027 » —
+#     https://lematin.ma/economie/electricite-une-refonte-en-profondeur-des-tarifs-a-lhorizon-2027/319858
+#   · Medias24, 22/12/2025 —
+#     https://medias24.com/2025/12/22/reforme-de-la-tarification-de-lelectricite-de-lanre-vers-une-hausse-des-tarifs-en-2027-1601033/
+# La trajectoire de TVA sur l'électricité (14 → 16 → 18 → 20 %) s'est achevée
+# en 2026 (en-tête de cette section) : 20 % reconduit.
+#
+# RECONDUIT, À CONFIRMER SUR LA PREMIÈRE FACTURE SRM DE 2027. Les réserves de
+# 2026 voyagent TELLES QUELLES avec la reconduction, rien n'est tranché par
+# elle : T1-T4 extrapolées (HT constant, non prouvées), T5 PROUVÉE (facture A),
+# T6 = 1,622856 en CONFLIT NON TRANCHÉ (le mécanisme prouvé sur T5 donnerait
+# 1,5958 — journal des divergences ci-dessus), seuil TPPAN à 50 kWh/mois
+# (décision du 30/08/2026), lignes fixes sourcées sur trois factures.
+#
+# MÊME OBJET, PAS UNE COPIE : ``MILLESIMES[2027]`` EST ``TRANCHES_2026`` — une
+# correction de 2026 s'applique d'office à sa reconduction, jamais deux grilles
+# qui divergent en silence. Les lignes fixes (CHARGE_*) et la TPPAN ne
+# dépendent d'aucun millésime : elles sont reconduites par construction.
+MILLESIMES[2027] = TRANCHES_2026
+TVA_PAR_MILLESIME[2027] = dict(TVA_PAR_MILLESIME[2026])
+
+#: Fin de validité de la reconduction 2027. La réforme ANRE est annoncée pour
+#: le 1er mars 2027 : le tarif reconduit ne court donc PAS toute l'année en
+#: silence. La garde ``scripts/check_echeances_reglementaires.py`` (AMOT74)
+#: passe au rouge 30 jours avant cette date — re-sourcer le tarif BT
+#: résidentiel (nouvelle grille publiée, ou nouvelle décision du fondateur)
+#: AVANT la réforme annoncée.
+MILLESIME_2027_RECONDUIT_VALABLE_JUSQUAU = _dt.date(2027, 2, 28)
+
+#: Millésimes RECONDUITS : ``{année: {depuis, valable_jusquau, a_confirmer}}``.
+#: Une année reconduite porte la grille et la TVA de son année d'origine ; un
+#: lecteur qui affiche l'année d'un TAUX (``tarif_ci.tva_energie``) la nomme
+#: sous son année d'origine, comme avant la reconduction — aucun texte ne
+#: change. On retire l'entrée le jour où la grille 2027 est publiée.
+MILLESIMES_RECONDUITS = {
+    2027: {
+        'depuis': 2026,
+        'valable_jusquau': MILLESIME_2027_RECONDUIT_VALABLE_JUSQUAU,
+        'a_confirmer': 'première facture SRM de 2027',
+    },
 }
 
 # ── CHARGES FIXES MENSUELLES (HT) — relevées sur les trois factures ─────────

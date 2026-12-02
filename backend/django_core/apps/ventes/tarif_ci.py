@@ -22,7 +22,7 @@ Aucun accès base, aucun import de modèle. Ne change aucun statut (règle #4).
 from __future__ import annotations
 
 from apps.parametres import tarifs_officiels as officiels
-from apps.ventes.quote_engine.bareme import TVA_PAR_MILLESIME
+from apps.ventes.quote_engine.bareme import MILLESIMES_RECONDUITS, TVA_PAR_MILLESIME
 
 CONTRATS = officiels.CONTRATS
 ORIGINE_FACTURE = 'declare_facture'
@@ -64,7 +64,10 @@ def tva_energie(millesime):
     connus = sorted(a for a in TVA_PAR_MILLESIME if a <= m)
     if not connus:
         return None, None
-    retenu = connus[-1]
+    # Fondateur 02/12/2026 — un millésime RECONDUIT (2027 = 2026) se nomme
+    # sous son année d'origine : même taux, et la mention CEC8 d'un devis déjà
+    # envoyé (« TVA électricité 2026 ») ne change pas d'un mot.
+    retenu = MILLESIMES_RECONDUITS.get(connus[-1], {}).get('depuis', connus[-1])
     return TVA_PAR_MILLESIME[retenu]['energie'], retenu
 
 

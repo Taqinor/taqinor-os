@@ -199,6 +199,19 @@ class SchemaTarifDeclareTest(SimpleTestCase):
         origine = tc.tarif_applicable(declare, regles_origine=True)
         self.assertEqual(origine['tarifs_par_poste'][0]['tarif_kwh_ttc'], 1.18)
 
+    def test_millesime_2027_reconduit_se_nomme_2026(self):
+        """Fondateur 02/12/2026 — 2027 reconduit 2026 (``bareme.MILLESIMES_RECONDUITS``) :
+        une facture datée 2027 garde le taux ET la mention d'avant la reconduction."""
+        self.assertEqual(tc.tva_energie(2027), (0.20, 2026))
+        self.assertEqual(tc.tva_energie(None), (0.20, 2026))
+        declare = {'contrat': 'bt_patente', 'base_tarifs': 'ttc',
+                   'date_facture': '2027-02-01',
+                   'bt': {'tranches': [{'tarif_kwh': 1.2}]}}
+        tarif = tc.tarif_applicable(declare)
+        self.assertEqual(tarif['tva_millesime'], 2026)
+        self.assertIn("TTC tels qu'imprimés", tarif['mention'])
+        self.assertNotIn('2027 ;', tarif['mention'])
+
     def test_cec13_regles_du_devis(self):
         from types import SimpleNamespace
         self.assertEqual(tc.regles_du(None), {'regles_origine': False})

@@ -56,9 +56,55 @@ class MillesimeInconnuTests(SimpleTestCase):
             B.MILLESIMES[2025] = original
 
     def test_les_millesimes_connus_facturent_toujours(self):
-        for millesime in (2025, 2026):
+        for millesime in (2025, 2026, 2027):
             self.assertGreater(
                 B.facture_mad(359, millesime=millesime)['total_mad'], 0.0)
+
+
+class ReconductionMillesime2027Tests(SimpleTestCase):
+    """Fondateur 02/12/2026 — 2027 RECONDUIT 2026 : aucun chiffre ne bouge."""
+
+    def test_2027_est_le_millesime_courant_et_reconduit_2026(self):
+        self.assertEqual(B.MILLESIME_COURANT, 2027)
+        self.assertIs(B.MILLESIMES[2027], B.TRANCHES_2026)
+        self.assertEqual(B.TVA_PAR_MILLESIME[2027], B.TVA_PAR_MILLESIME[2026])
+        self.assertEqual(B.MILLESIMES_RECONDUITS[2027]['depuis'], 2026)
+
+    def test_la_reconduction_expire_avant_la_reforme_anre(self):
+        """Réforme ANRE annoncée pour le 01/03/2027 : la reconduction ne court
+        pas l'année en silence (garde AMOT74 sur ``_VALABLE_JUSQUAU``)."""
+        import datetime
+        self.assertEqual(B.MILLESIME_2027_RECONDUIT_VALABLE_JUSQUAU,
+                         datetime.date(2027, 2, 28))
+        self.assertEqual(B.MILLESIMES_RECONDUITS[2027]['valable_jusquau'],
+                         B.MILLESIME_2027_RECONDUIT_VALABLE_JUSQUAU)
+
+    def test_memes_chiffres_que_2026_sur_une_grille(self):
+        """Facture, inversion, économie, tranche, marche : 2027 == 2026 à
+        l'octet, hors l'année réémise par ``facture_mad``."""
+        for kwh in (0, 37.5, 50, 99.9, 100, 150, 160, 205, 211, 359, 505, 511,
+                    800, 2500):
+            for jours in (28, 30, 31):
+                a = B.facture_mad(kwh, jours=jours, millesime=2026)
+                b = B.facture_mad(kwh, jours=jours, millesime=2027)
+                self.assertEqual(b.pop('millesime'), 2027)
+                a.pop('millesime')
+                self.assertEqual(a, b, (kwh, jours))
+            self.assertEqual(
+                B.tranche_du_kwh_mensuel(kwh, millesime=2026),
+                B.tranche_du_kwh_mensuel(kwh, millesime=2027))
+            self.assertEqual(
+                B.falaise_sous_kwh_mensuel(kwh, millesime=2026),
+                B.falaise_sous_kwh_mensuel(kwh, millesime=2027))
+            self.assertEqual(
+                B.economie_deux_factures_mad(kwh, kwh * 0.4, millesime=2026),
+                B.economie_deux_factures_mad(kwh, kwh * 0.4, millesime=2027))
+        for mad in (0, 39.94, 45, 120, 250, 592.77, 600, 1000, 2500):
+            self.assertEqual(B.kwh_depuis_facture_mad(mad, millesime=2026),
+                             B.kwh_depuis_facture_mad(mad, millesime=2027))
+        self.assertEqual(B.charges_fixes_ttc(2026), B.charges_fixes_ttc(2027))
+        self.assertEqual(B.facture_mad(359)['total_mad'],
+                         B.facture_mad(359, millesime=2026)['total_mad'])
 
 
 class TrancheSansChuteTests(SimpleTestCase):
