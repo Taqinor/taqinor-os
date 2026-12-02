@@ -1094,3 +1094,35 @@ class LecteursAvalSuite4Test(SimpleTestCase):
         self.assertTrue(s.fields['classe_par_role'].read_only)
         self.assertIs(s.get_classe_par_role(_BROUILLON), True)
         self.assertIs(s.get_classe_par_role(_avant_la_coupure()), False)
+
+    @staticmethod
+    def _entrees_payback_conception(devis_reel, nom, role):
+        from decimal import Decimal
+
+        from apps.stock.models import Produit
+        from apps.ventes.conception import valeurs
+        from apps.ventes.models import LigneDevis
+        onduleur = LigneDevis(devis=devis_reel, designation=nom, role_devis=role, type_ligne='produit',
+                              quantite=Decimal('1'), prix_unitaire=Decimal('60000'), remise=Decimal('0'),
+                              taux_tva=Decimal('20'), produit=Produit(nom=nom))
+        resultat = SimpleNamespace(lignes=[onduleur], marche='residentiel', etude_params={})
+        return valeurs._payback(resultat, 'avec', 120000.0, 10000, None)[1]
+
+    def test_5_payback_de_la_conception_provisionne_l_hybride_range(self):
+        """L'hybride « SUN-80K-SG02HP3 » rangé ``onduleur_hybride`` : la conception provisionne
+        son prix TTC (72 000) comme le PDF ; avant la coupure : aucune provision, comme hier.
+        « Onduleur hybride Deye 10kW » : la même provision avant comme après."""
+        from apps.ventes.conception.valeurs import entrees_du_payback
+        from apps.ventes.models import Devis
+
+        def devis(avant):
+            return Devis(pk=42, reference='DEV-LAV-S4', statut='envoye' if avant else 'brouillon',
+                         date_envoi=_avant_la_coupure().date_envoi if avant else None,
+                         regles_calcul=14, remise_globale=0, taux_tva=20)
+        provision = entrees_du_payback(120000.0, 10000, 72000.0, stockage=False)
+        hier = entrees_du_payback(120000.0, 10000, None, stockage=False)
+        self.assertEqual(self._entrees_payback_conception(devis(False), _NOM_C, 'onduleur_hybride'), provision)
+        self.assertEqual(self._entrees_payback_conception(devis(True), _NOM_C, 'onduleur_hybride'), hier)
+        for avant in (False, True):
+            self.assertEqual(self._entrees_payback_conception(
+                devis(avant), 'Onduleur hybride Deye 10kW', ''), provision)
