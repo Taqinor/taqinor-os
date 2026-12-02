@@ -430,11 +430,11 @@ def drapeaux_pdf_2611(devis) -> dict:
 #: devis au niveau :data:`REGLES_POSE_REELLE_2111` (DORMANT) lit la production
 #: de la simulation du calepinage, donc cette perte — seulement une fois ce
 #: niveau rendu courant, jamais un devis déjà envoyé. Date = lendemain du
-#: déploiement du LOT 9 (posée le 26/11 au soir : le lot 9 part après le lot 8,
-#: donc un jour après :data:`COUPURE_TOIT_PLAT` ; à repousser si le lot 9
-#: n'est pas déployé le 28/11 au plus tard). Le tracé n'y remplace que la
+#: déploiement du LOT 9 (posée le 26/11 au soir au 29/11 ; REPOUSSÉE le 02/12 :
+#: le lot 9 n'était ni fusionné ni déployé — à repousser encore si le lot 9
+#: n'est pas déployé le 03/12 au plus tard). Le tracé n'y remplace que la
 #: partie HORIZONTALE de la liaison.
-COUPURE_LIAISON_DC_TRACEE = (2026, 11, 29)
+COUPURE_LIAISON_DC_TRACEE = (2026, 12, 4)
 
 
 def liaison_dc_tracee_ouverte(jour) -> bool:
