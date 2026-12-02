@@ -40,7 +40,7 @@ prix. Le calepinage ne calcule d'ailleurs jamais d'argent (D-CALX 5).
 from __future__ import annotations
 
 from apps.stock.selectors import dimensions_de_pose
-from .module_de_depart import entree_de_depart, module_de_depart
+from .module_de_depart import entree_de_depart, explication_du_depart, module_de_depart
 from .valeurs import nombre
 
 #: Les cotes SANS LESQUELLES on ne sait pas paver : longueur et largeur (la
@@ -274,7 +274,7 @@ def modules_disponibles_du_calepinage(calepinage, produits):
         'champs_requis': list(CHAMPS_REQUIS),
         'motif_liste_vide': motif,
         **_tailles_selon_watt(calepinage, entrees),
-        'module_de_depart': module_de_depart(depart, origine),
+        'module_de_depart': module_de_depart(depart, origine, explication_du_depart(calepinage, entrees, depart)),
     }
 
 

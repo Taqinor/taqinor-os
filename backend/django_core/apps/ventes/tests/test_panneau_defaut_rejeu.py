@@ -126,3 +126,32 @@ class LeDevisAutomatiqueDitPourquoiLeDefautNEstPasRetenu(SimpleTestCase):
         self.assertIn('« %s »' % NOM_715, message)
         self.assertIn('« Onduleur réseau Huawei 5kW Monophasé »', message)
         self.assertIn('22,3 A', message)
+
+
+class LaListeDesPanneauxDitPourquoiLeDepartNEstPasLeDefaut(SimpleTestCase):
+    """D-ACAL-169 (rejeu 2) — ``apps.ventes.services.motif_depart_hors_panneau_par_defaut`` : la phrase que la liste
+    des panneaux du calepinage affiche quand un pan neuf part du module de la conception (710 W) et non du panneau
+    par défaut (715 W). La raison est celle du devis automatique (même sonde, même composition)."""
+
+    def _motif(self, isc, resume=None):
+        from apps.ventes.services import motif_depart_hors_panneau_par_defaut
+        with mock.patch(_RESUME, return_value=resume or _resume()), \
+                mock.patch(_REGLAGES, return_value=_reglages(isc)), \
+                mock.patch('apps.ventes.domain.panneau_ecarte._phase_du_lead', return_value=None):
+            return motif_depart_hors_panneau_par_defaut(SimpleNamespace(pk=1), 5, 710.0)
+
+    def test_incompatible_la_raison_electrique_du_devis_automatique(self):
+        motif = self._motif('22.30')
+        self.assertTrue(motif.startswith(
+            "Module de la conception du lead : 710 W. Le panneau par défaut (715 W) n'est pas retenu : "), motif)
+        self.assertIn('« Onduleur réseau Huawei 5kW Monophasé »', motif)
+        self.assertIn('22,3 A > 22,0 A', motif)
+
+    def test_compatible_la_conception_est_calculee_avec_ce_module(self):
+        from apps.ventes.domain.panneau_ecarte import RAISON_CONCEPTION
+        self.assertEqual(self._motif('18.00'), "Module de la conception du lead : 710 W. Le panneau par défaut "
+                                               "(715 W) n'est pas retenu : %s." % RAISON_CONCEPTION)
+
+    def test_sans_panneau_designe_aucune_phrase(self):
+        aucun = {'produit_id': None, 'nom': None, 'pmax_wc': None, 'source': 'aucun', 'motif': None}
+        self.assertIsNone(self._motif('22.30', resume=aucun))

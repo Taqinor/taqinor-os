@@ -13,7 +13,11 @@ réécrit : la règle ne vaut que pour un pan neuf. Lecture PURE des entrées d�
 """
 from __future__ import annotations
 
-__all__ = ['entree_de_depart', 'module_de_depart']
+import logging
+
+logger = logging.getLogger(__name__)
+
+__all__ = ['entree_de_depart', 'explication_du_depart', 'module_de_depart']
 
 
 def entree_de_depart(entrees, du_devis):
@@ -27,6 +31,27 @@ def entree_de_depart(entrees, du_devis):
         if entree is not None:
             return entree, origine
     return None, None
+
+
+def explication_du_depart(calepinage, entrees, depart):
+    """Pourquoi le départ n'est PAS le panneau qui porte la pastille « Par défaut », ou ``None``.
+
+    Grisé, le panneau par défaut le dit déjà (son ``motif``) ; choisissable mais écarté au profit du module de la
+    conception, la raison est celle du devis automatique (``equipements.motif_depart_hors_panneau_par_defaut``).
+    Une lecture illisible ne casse jamais la liste : pas de phrase plutôt qu'une phrase fausse."""
+    defaut = next((e for e in entrees if e.get('par_defaut')), None)
+    if defaut is None or depart is None or defaut is depart:
+        return None
+    if not defaut['selectionnable']:
+        return defaut['motif']
+    from .equipements import motif_depart_hors_panneau_par_defaut
+
+    try:
+        return motif_depart_hors_panneau_par_defaut(calepinage, depart['module']['pmaxWc'])
+    except Exception:  # noqa: BLE001 — raison illisible : la liste reste servie, sans phrase (D-ENF22-BLE001)
+        logger.warning('D-ACAL-169 : raison du départ illisible pour le calepinage %r',
+                       getattr(calepinage, 'pk', None), exc_info=True)
+        return None
 
 
 def module_de_depart(entree, origine, explication=None):

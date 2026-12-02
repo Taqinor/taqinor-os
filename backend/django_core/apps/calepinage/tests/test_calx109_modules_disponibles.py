@@ -196,10 +196,16 @@ class LePanneauParDefautDeLaSocieteDemarreLeCalepinageTest(SimpleTestCase):
             longueur_mm=2384, largeur_mm=1303, epaisseur_mm=33, poids_kg=Decimal('33'),
             pmax_wc=Decimal('715')) if fiche else None)
 
-    def _servi(self, defaut, produits, du_devis=None, favoris=(4112,)):
+    #: D-ACAL-169 (rejeu 2) — la phrase du devis automatique (ventes, base requise) : doublée ici, sa vraie
+    #: composition est gardée par ``apps.ventes.tests.test_panneau_defaut_rejeu``.
+    MOTIF = 'apps.ventes.services.motif_depart_hors_panneau_par_defaut'
+
+    def _servi(self, defaut, produits, du_devis=None, favoris=(4112,), motif=None):
+        effet = motif if isinstance(motif, Exception) else None
         with mock.patch('apps.calepinage.selectors.parametres_de_societe',
                         return_value={'favoris_materiel': {'modules': list(favoris)}}), \
                 mock.patch(self.SELECTEUR, return_value=defaut), \
+                mock.patch(self.MOTIF, return_value=None if effet else motif, side_effect=effet) as self.motif, \
                 mock.patch('apps.calepinage.services.modules_stock._module_de_la_conception',
                            return_value=du_devis):
             return modules_disponibles_du_calepinage(self._calepinage(), produits)
@@ -239,9 +245,37 @@ class LePanneauParDefautDeLaSocieteDemarreLeCalepinageTest(SimpleTestCase):
         for defaut, produits in ((incomplet, [incomplet, _produit_complet()]), (None, [_produit_complet()])):
             with self.subTest(defaut=defaut is not None):
                 servi = self._servi(defaut, produits)
-                self.assertEqual(servi['module_de_depart'],
-                                 {'produitId': 4112, 'origine': 'catalogue', 'explication': None})
+                self.assertEqual(servi['module_de_depart']['produitId'], 4112)
+                self.assertEqual(servi['module_de_depart']['origine'], 'catalogue')
                 self.assertEqual(servi['modules'][0]['module']['produitId'], 4112)
+                # Grisé, le panneau par défaut dit pourquoi il ne démarre pas : SON motif, servi tel quel.
+                attendu = servi['modules'][1]['motif'] if defaut else None
+                self.assertEqual(servi['module_de_depart']['explication'], attendu)
+
+    def test_rejeu_2_la_liste_dit_pourquoi_le_depart_n_est_pas_le_panneau_par_defaut(self):
+        """Point 2 — conception au 710, 715 désigné et choisissable : ``explication`` est la phrase du devis
+        automatique (``apps.ventes.services.motif_depart_hors_panneau_par_defaut``, appelée avec la puissance du
+        départ), et la réponse ENTIÈRE est l'exemple committé que l'écran lit."""
+        exemple = CONTRAT['exemple_conception_hors_panneau_par_defaut']
+        module_710 = _FauxProduit(4141, 'Module monocristallin 710 Wc (exemple)', _FausseFiche(
+            longueur_mm=2384, largeur_mm=1303, epaisseur_mm=33, poids_kg=Decimal('33'), pmax_wc=Decimal('710')))
+        servi = self._servi(self._produit_715(), [self._produit_715(), module_710], du_devis='4141', favoris=(),
+                            motif=exemple['module_de_depart']['explication'])
+        self.assertEqual(self.motif.call_args.args[1:], (None, 710.0))
+        from apps.calepinage.services.disponibilite_stock import marquer_en_stock
+
+        with mock.patch('apps.stock.selectors_disponibilite.produits_en_stock', return_value={4140}):
+            marquer_en_stock(self._calepinage().company, servi['modules'], lambda e: e['module']['produitId'])
+        for entree in servi['modules']:
+            if entree['module']['produitId'] == 4141:
+                entree['en_stock'] = None  # l'exemple : stock non suivi pour ce module
+        self.assertEqual(servi, exemple)
+
+    def test_rejeu_2_une_raison_illisible_ne_casse_pas_la_liste(self):
+        with self.assertLogs('apps.calepinage.services.module_de_depart', 'WARNING'):
+            servi = self._servi(self._produit_715(), [_produit_complet(), self._produit_715()], du_devis='4112',
+                                motif=RuntimeError('base indisponible'))
+        self.assertEqual(servi['module_de_depart'], {'produitId': 4112, 'origine': 'conception', 'explication': None})
 
     def test_rejeu_2_une_conception_au_module_grise_ne_demarre_pas(self):
         """Le module de la conception n'est retenu que sélectionnable : grisé, le panneau par défaut démarre."""
