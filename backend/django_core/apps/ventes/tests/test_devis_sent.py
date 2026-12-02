@@ -112,6 +112,27 @@ class TestMarkDevisSentService(TestCase):
         self.assertIn('Deye', public['avec_batterie']['onduleurs'][0]['designation'])
         self.assertIsNotNone(public['avec_batterie']['batterie'])
 
+    def test_02_12_l_envoi_pose_la_batterie_des_lignes_sur_l_etude_rangee(self):
+        """Fondateur 02/12/2026 — la batterie du schéma est celle du devis : un
+        brouillon dont l'étude rangée porte une AUTRE batterie (produit remplacé,
+        même empreinte) part avec celle de ses lignes ; empreinte et reste de
+        l'étude inchangés (vrai envoi, base réelle)."""
+        from apps.ventes import electrical_service as es
+        devis = self._devis_deux_options('DEV-ATS-BAT-1')
+        es.build_electrical_design(devis)
+        devis.refresh_from_db()
+        empreinte, juste = devis.electrical_design_hash, devis.electrical_design
+        perimee = dict(juste, materiel=dict(juste['materiel'], batterie=dict(
+            juste['materiel']['batterie'], designation='Ancienne batterie 5 kWh', kwh=5.0)))
+        devis.electrical_design = perimee
+        devis.save(update_fields=['electrical_design'])
+        mark_devis_sent(devis=devis, user=None)
+        devis.refresh_from_db()
+        self.assertEqual(devis.statut, Devis.Statut.ENVOYE)
+        self.assertEqual(devis.electrical_design, juste)
+        self.assertEqual(devis.electrical_design_hash, empreinte)
+        self.assertAlmostEqual(devis.electrical_design['materiel']['batterie']['kwh'], 15.4)
+
     def test_d_acal_158_un_calcul_qui_leve_n_arrete_pas_l_envoi(self):
         from unittest import mock
         from apps.ventes import conceptions_options

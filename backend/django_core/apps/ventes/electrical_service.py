@@ -38,6 +38,7 @@ logger = logging.getLogger(__name__)
 
 __all__ = ["build_electrical_design", "conception_electrique_stockee",
            "rafraichir_conception_electrique_devis",
+           "synchroniser_batterie_avant_gel",
            "rendre_schema_du_devis", "fiches_manquantes_du_devis",
            "motifs_fiche_incomplete", "motifs_non_conformite_du_devis",
            "groupes_protections", "objets_moteur_depuis_contrat",
@@ -929,6 +930,18 @@ def _chaine_conforme(chaine, onduleur):
         and chaine.vmp_chaud_v >= plancher)
 
 
+def bloc_batterie_du_contrat(entree):
+    """``materiel.batterie`` du contrat rangé — LA forme et LES arrondis, pour
+    :func:`projeter_contrat` comme pour :func:`_synchroniser_batterie_rangee`
+    (fondateur 02/12/2026 : la batterie du schéma est celle du devis)."""
+    return {
+        "presente": bool(entree.batterie),
+        "designation": entree.batterie_designation or "",
+        "kwh": _arrondi(entree.batterie_kwh),
+        "v_nominal": _arrondi(entree.batterie_v_nominal),
+    }
+
+
 def projeter_contrat(entree, resultat, source_entree=None):
     """``ResultatElectrique`` → le dict du contrat, clé pour clé.
 
@@ -1026,12 +1039,7 @@ def projeter_contrat(entree, resultat, source_entree=None):
                     entree.onduleur.rendement_euro_pct)
                 if entree.onduleur.rendement_euro_pct else None,
             },
-            "batterie": {
-                "presente": bool(entree.batterie),
-                "designation": entree.batterie_designation or "",
-                "kwh": _arrondi(entree.batterie_kwh),
-                "v_nominal": _arrondi(entree.batterie_v_nominal),
-            },
+            "batterie": bloc_batterie_du_contrat(entree),
         },
         "version_moteur": resultat.version_moteur or "",
         "schema_version": int(resultat.schema_version or 0),
@@ -1216,6 +1224,69 @@ def conception_electrique_stockee(devis):
     return design if isinstance(design, dict) and design else None
 
 
+def _brouillon_jamais_envoye(devis):
+    """Un brouillon que le client n'a jamais reçu (aucune ``date_envoi``)."""
+    return (getattr(devis, "statut", None) in (None, "", "brouillon")
+            and getattr(devis, "date_envoi", None) is None)
+
+
+def _synchroniser_batterie_rangee(devis, stockee, entree):
+    """Fondateur 02/12/2026 — « la batterie du schéma est celle du devis ».
+
+    ``empreinte_entree`` ne retient de la batterie que sa PRÉSENCE : remplacer
+    le produit ou la quantité de batterie d'un brouillon (mêmes panneaux, même
+    onduleur) laisse l'empreinte égale, et l'étude rangée gardait l'ancien
+    ``materiel.batterie`` — le schéma imprimait l'ancienne capacité à côté du
+    nouveau nombre d'unités (25 devis en production). Pour un brouillon JAMAIS
+    envoyé, ce bloc seul est remplacé par celui que l'entrée courante projette
+    (:func:`bloc_batterie_du_contrat`, même forme et mêmes arrondis que
+    :func:`projeter_contrat`) : empreinte, chaînes, protections, câbles et
+    bordereau inchangés, rien n'est recalculé. Un devis envoyé, ou une étude
+    d'un format sans ``materiel``, est rendu tel quel. Rend l'étude rangée."""
+    materiel = stockee.get("materiel")
+    if not _brouillon_jamais_envoye(devis) or not isinstance(materiel, dict):
+        return stockee
+    bloc = bloc_batterie_du_contrat(entree)
+    if materiel.get("batterie") == bloc:
+        return stockee
+    design = dict(stockee, materiel=dict(materiel, batterie=bloc))
+    devis.electrical_design = design
+    if getattr(devis, "pk", None):
+        devis.save(update_fields=["electrical_design"])
+    return design
+
+
+def synchroniser_batterie_avant_gel(devis):
+    """Fondateur 02/12/2026 — le chemin d'ENVOI (``domain.envoi.
+    geler_document_engage``, appelé AVANT que le devis ne quitte le
+    brouillon) : un brouillon peut partir sans qu'aucune ligne ne soit
+    réenregistrée, donc sans repasser par :func:`build_electrical_design`.
+    Même synchronisation que son raccourci d'idempotence, aux mêmes
+    conditions (étude rangée à l'empreinte des entrées courantes). Ne lève
+    jamais : un envoi n'est pas arrêté par le schéma — l'écriture se fait dans
+    un point de sauvegarde, une erreur de base ne gâte pas la transaction de
+    l'envoi."""
+    try:
+        stockee = conception_electrique_stockee(devis)
+        if stockee is None or not _brouillon_jamais_envoye(devis):
+            return stockee
+        entree, source, lie = construire_entree_et_source(devis)
+        if getattr(devis, "electrical_design_hash", None) != empreinte_entree(
+                devis, entree, source if lie else None):
+            return stockee
+        if getattr(devis, "pk", None):
+            from django.db import transaction
+            sauvegarde = transaction.atomic()
+        else:
+            sauvegarde = contextlib.nullcontext()
+        with sauvegarde:
+            return _synchroniser_batterie_rangee(devis, stockee, entree)
+    except Exception:  # noqa: BLE001 — journalisé, l'envoi continue (D-ENF22-BLE001)
+        logger.warning("Batterie de l'étude rangée non synchronisée avant l'envoi de %s",
+                       getattr(devis, "reference", "?"), exc_info=True)
+        return conception_electrique_stockee(devis)
+
+
 def _artefact_rejouable(devis):
     """L'étude rangée du devis, RECALCULÉE UNE FOIS si son format a vieilli.
 
@@ -1358,6 +1429,12 @@ def build_electrical_design(devis, *, overrides=None, persister=True):
     stockee = conception_electrique_stockee(devis)
     hash_range = getattr(devis, "electrical_design_hash", None)
     if stockee is not None and hash_range == empreinte:
+        # Fondateur 02/12/2026 — l'empreinte ne voit de la batterie que sa
+        # PRÉSENCE : un brouillon dont la batterie change (produit, quantité)
+        # garde la même empreinte. Son ``materiel.batterie`` suit les lignes,
+        # rien d'autre n'est recalculé ; un devis envoyé n'est jamais touché.
+        if persister:
+            return _synchroniser_batterie_rangee(devis, stockee, entree)
         return stockee
     # ACAL165 — AUCUNE étude d'un devis déjà ENVOYÉ n'est recalculée par la
     # seule arrivée de la source calepinage : si l'étude rangée correspond
