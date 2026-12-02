@@ -32,6 +32,21 @@ class EcheancesRealesTests(unittest.TestCase):
     def test_rouge_apres_expiration(self):
         self.assertTrue(any("a expire" in e for e in cer.verifier(dt.date(2027, 3, 5))))
 
+    def test_millesime_2027_reconduit_surveille(self):
+        """Fondateur 02/12/2026 : 2027 reconduit 2026 jusqu'à la réforme ANRE
+        annoncée pour le 01/03/2027 — la reconduction a sa propre échéance."""
+        fins = {nom: fin for _rel, nom, fin in cer.echeances()}
+        self.assertEqual(fins["MILLESIME_COURANT"], dt.date(2027, 12, 31))
+        self.assertEqual(fins["MILLESIME_2027_RECONDUIT_VALABLE_JUSQUAU"], dt.date(2027, 2, 28))
+
+    def test_vert_au_02_12_2026(self):
+        self.assertEqual(cer.verifier(dt.date(2026, 12, 2)), [])
+
+    def test_rouge_au_30_01_2027_nomme_la_reconduction(self):
+        erreurs = cer.verifier(dt.date(2027, 1, 30))
+        self.assertTrue(any(e.startswith("MILLESIME_2027_RECONDUIT_VALABLE_JUSQUAU (bareme.py)")
+                            and "28/02/2027" in e for e in erreurs), erreurs)
+
 
 class FixtureTests(unittest.TestCase):
     def _moteur(self, tmp, source):
@@ -57,6 +72,15 @@ class FixtureTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             r = self._moteur(tmp, "import datetime as _dt\nGRILLE_FIN_VALIDITE = _dt.date(2026, 11, 1)\n")
             self.assertEqual(len(cer.verifier(dt.date(2026, 10, 15), r)), 1)
+
+    def test_valable_jusquau_avec_date_importee(self):
+        """``date(...)`` nu (``from datetime import date``) est lu comme ``_dt.date(...)``."""
+        with tempfile.TemporaryDirectory() as tmp:
+            r = self._moteur(tmp, "from datetime import date\nGRILLE_VALABLE_JUSQUAU = date(2027, 2, 28)\n")
+            self.assertEqual(cer.verifier(dt.date(2026, 12, 2), r), [])
+            erreurs = cer.verifier(dt.date(2027, 1, 30), r)
+            self.assertEqual(len(erreurs), 1)
+            self.assertIn("GRILLE_VALABLE_JUSQUAU", erreurs[0])
 
 
 if __name__ == "__main__":

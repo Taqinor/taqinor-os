@@ -10,6 +10,7 @@ import { experimental_AstroContainer as AstroContainer } from 'astro/container';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { hasSldSvg, sldSvgFilename } from '../src/lib/proposition';
 import { choisirSld, parseSchemaElectrique, planSchema } from '../src/lib/schemaElectrique';
+import { couperTexte, designationAffichee, docPourClient, planDepuisDocument } from '../src/lib/schemaEnBlocs';
 import SchemaElectrique from '../src/components/proposition/SchemaElectrique.astro';
 import BarreSoleil from '../src/components/proposition/BarreSoleil.astro';
 import { parseRoofLayout } from '../src/lib/proposition';
@@ -251,6 +252,24 @@ describe('planSchema', () => {
     expect(p.sansDecoupage?.titre.fr).toBe('48 panneaux');
   });
 
+  it('02/12/2026 — ATS et « Compteur SRM » traduits ; « Compteur ONEE » (devis envoyé avant) toujours lu', () => {
+    const d = doc('avec_batterie');
+    d.coffretAc = [...(d.coffretAc ?? []),
+      { clef: 'ats', repere: null, titre: 'Inverseur de source automatique (ATS)', calibre: null, quantite: 1 }];
+    d.reseau = { titre: 'Compteur SRM', detail: 'injection / soutirage' };
+    const p = planSchema(d);
+    const ats = p.coteReseau?.coffretAc?.organes.at(-1)?.texte;
+    expect(ats).toEqual({
+      fr: 'Inverseur de source automatique (ATS)',
+      en: 'Automatic transfer switch (ATS)',
+      ar: 'مفتاح تحويل تلقائي (ATS)',
+    });
+    expect(p.coteReseau?.blocs.find((b) => b.cle === 'reseau')?.titre).toEqual({ fr: 'Compteur SRM', en: 'SRM meter', ar: 'عداد SRM' });
+    const ancien = doc('avec_batterie');
+    ancien.reseau = { titre: 'Compteur ONEE', detail: 'injection / soutirage' };
+    expect(planSchema(ancien).coteReseau?.blocs.find((b) => b.cle === 'reseau')?.titre.en).toBe('ONEE meter');
+  });
+
   it('trois langues pour chaque libellé propre', () => {
     const p = planSchema(doc('avec_batterie'));
     expect(p.chaines[0].titre.en).toBe('String 1 · 12 panels');
@@ -279,24 +298,58 @@ const texteVisible = (html: string) =>
 const panneau = (html: string, cle: string) =>
   html.split('<div class="sch-panel').find((p) => p.includes(`data-sld-option="${cle}"`)) ?? '';
 
-describe('SchemaElectrique.astro — rendu (LOT 6)', () => {
-  it('avec batterie : quatre chaînes et leurs comptes, batterie, organes des deux coffrets', async () => {
-    const p = panneau(await rendreSchema(exemple()), 'avec_batterie');
-    for (const n of [1, 2, 3, 4]) expect(p).toContain(`Chaîne ${n} · 12 panneaux`);
-    expect(p.match(/class="sch-tile[" ]/g)).toHaveLength(48);
-    expect(p).toContain('12 × 715 Wc');
-    expect(p).toContain('Chaîne 3 → entrée 2');
-    expect(p).toContain('Dyness BX51100');
-    expect(p).toContain('3 unités');
-    expect(p).toContain('15,36 kWh au total');
-    expect(p).toContain('51,2 V');
-    expect(p).toContain('F1 · Fusibles gPV · 25 A × 8');
-    expect(p).toContain('QAC1 · Disjoncteur AC · 32 A / 400 V');
-    expect(p).toContain('Coffret côté panneaux');
-    expect(p).toContain('Coffret côté réseau');
+/** Le SVG d'une langue dans le panneau d'une option. */
+const dessin = (html: string, cle: string, lg: string): string => {
+  const p = panneau(html, cle);
+  const i = p.indexOf(`data-chart-lang="${lg}"`);
+  return i < 0 ? '' : p.slice(i, p.indexOf('</svg>', i));
+};
+const tuiles = (svg: string) => svg.match(/class="csch-glyphe[" ]/g)?.length ?? 0;
+
+describe('SchemaElectrique.astro — le dessin en blocs du calepinage (LOT 6, 02/12)', () => {
+  it('avec batterie : chaînes et tuiles, coffrets et organes, onduleur, batterie fléchée, côté réseau, terre', async () => {
+    const html = await rendreSchema(exemple());
+    expect(html).toContain('id="sld-svg-wrap"');
+    const fr = dessin(html, 'avec_batterie', 'fr');
+    for (const n of [1, 2, 3, 4]) expect(fr).toContain(`Chaîne ${n} · 12 panneaux`);
+    expect(tuiles(fr)).toBe(48);
+    for (const t of ['12 × 715 Wc', 'Coffret côté panneaux', 'Fusibles', '25 A', 'Sectionneur', 'Onduleur', '20 kW',
+      'continu → alternatif', '2 entrées : 1 et 2', 'Batterie', 'Dyness BX51100', '3 unités', '15,36 kWh au total', '51,2 V',
+      'Coffret côté réseau', 'Disjoncteur', '32 A / 400 V', 'Compteur de', 'production', 'TGBT', 'Réseau du', 'distributeur',
+      'Compteur ONEE', 'entrée 2 · 6 mm²', '10 mm²', '15 m', 'Terre : coffrets, onduleur et structure',
+      'Côté panneaux · courant continu', 'Côté réseau · courant alternatif']) {
+      expect(fr).toContain(t);
+    }
+    expect(fr).toMatch(/marker-start="url\(#csch-fleche-avec_batterie-fr\)"/);
+    expect(fr).toContain('stroke:rgb(36, 130, 214)');
   });
 
-  it('aucun prix, aucun motif, aucune pastille « à … », aucun texte vendeur', async () => {
+  it('trois langues : un dessin par langue (data-chart-lang), EN/AR cachés au premier rendu, arabe de droite à gauche', async () => {
+    const html = await rendreSchema(exemple());
+    const p = panneau(html, 'avec_batterie');
+    expect(p).toMatch(/data-chart-lang="fr"(?![^>]*hidden)/);
+    expect(p).toMatch(/data-chart-lang="en"[^>]*hidden/);
+    expect(p).toMatch(/data-chart-lang="ar"[^>]*hidden/);
+    const en = dessin(html, 'avec_batterie', 'en');
+    for (const t of ['String 1 · 12 panels', 'Fuses', 'Inverter', 'Battery', 'Panel-side box', 'input 2 · 6 mm²']) expect(en).toContain(t);
+    const ar = dessin(html, 'avec_batterie', 'ar');
+    expect(ar).toContain('المنصهرات');
+    expect(ar).toContain('direction="rtl"');
+    expect(tuiles(en)).toBe(48);
+    expect(tuiles(ar)).toBe(48);
+    // Légende : trois langues portées par data-i18n.
+    expect(p).toContain('data-en="String 1 · input 1"');
+  });
+
+  it('niveau standard : calibres et sections masqués → aucune étiquette de câble, jamais « null », rôle de l’organe', async () => {
+    const html = await rendreSchema(exempleStandard());
+    const fr = dessin(html, 'avec_batterie', 'fr');
+    expect(fr).not.toBe('');
+    expect(fr).not.toMatch(/mm²|null|undefined|NaN/);
+    expect(fr).toContain('protègent chaque');
+  });
+
+  it('aucun prix, aucun motif, aucune pastille « à … », aucun étage moyenne tension', async () => {
     const e = exemple();
     e.options.avec_batterie.cote_reseau.motif = 'MOTIF-VENDEUR-SECRET';
     e.options.avec_batterie.etage_mt = [{ clef: 'poste', titre: 'Poste MT', detail: 'x' }];
@@ -304,42 +357,78 @@ describe('SchemaElectrique.astro — rendu (LOT 6)', () => {
     const txt = texteVisible(html);
     expect(txt).not.toMatch(/MAD|\bDH\b|\bTTC\b|\bHT\b|€|prix/i);
     expect(html).not.toContain('MOTIF-VENDEUR-SECRET');
-    expect(txt).not.toMatch(/à confirmer|à dimensionner|visite technique|non disponible/i);
+    expect(txt).not.toMatch(/à confirmer|à calculer|à dimensionner|visite technique|non disponible/i);
     expect(html).not.toContain('Poste MT');
   });
 
-  it('sans batterie : aucune carte batterie', async () => {
-    const p = panneau(await rendreSchema(exemple(), 'sans_batterie'), 'sans_batterie');
-    expect(p).toContain('Chaîne 2 · 17 panneaux');
-    expect(p).not.toContain('Batterie');
-    expect(p).not.toContain('charge / décharge');
+  it('sans batterie : aucune carte batterie ni flèche', async () => {
+    const fr = dessin(await rendreSchema(exemple(), 'sans_batterie'), 'sans_batterie', 'fr');
+    expect(fr).toContain('Chaîne 2 · 17 panneaux');
+    expect(fr).not.toContain('Batterie');
+    expect(fr).not.toContain('marker');
   });
 
-  it('côté réseau non calculé : cette partie est absente (ni bande, ni coffret, ni compteur)', async () => {
+  it('côté réseau non calculé : aucun bloc côté réseau, ni en creux, ni motif', async () => {
     const e = exemple();
     e.options.avec_batterie.cote_reseau = { etat: 'a_calculer', motif: 'Pas de simulation.' };
     const html = await rendreSchema(e);
-    const p = panneau(html, 'avec_batterie');
-    expect(p).toContain('Côté panneaux');
-    expect(p).not.toContain('Côté réseau · courant alternatif');
-    expect(p).not.toContain('Coffret côté réseau');
-    expect(p).not.toContain('TGBT');
+    const fr = dessin(html, 'avec_batterie', 'fr');
+    expect(fr).toContain('Côté panneaux');
+    for (const t of ['Coffret côté réseau', 'TGBT', 'Compteur', 'à calculer', 'Réseau du']) expect(fr).not.toContain(t);
     expect(html).not.toContain('Pas de simulation.');
   });
 
   it('calculé mais sans coffret AC : pas de boîte vide ni de pastille', async () => {
     const e = exemple();
     e.options.avec_batterie.coffret_ac = null;
-    const p = panneau(await rendreSchema(e), 'avec_batterie');
-    expect(p).not.toContain('Coffret côté réseau');
-    expect(p).toContain('TGBT');
-    expect(texteVisible(p)).not.toMatch(/à dimensionner|à confirmer/);
+    const fr = dessin(await rendreSchema(e), 'avec_batterie', 'fr');
+    expect(fr).not.toContain('Coffret côté réseau');
+    expect(fr).toContain('TGBT');
+    expect(texteVisible(fr)).not.toMatch(/à dimensionner|à confirmer/);
   });
 
-  it('trois langues : organes EN/AR portés par data-en / data-ar', async () => {
-    const p = panneau(await rendreSchema(exemple()), 'avec_batterie');
-    expect(p).toContain('data-en="F1 · gPV fuses · 25 A × 8"');
-    expect(p).toContain('data-ar="F1 · منصهرات gPV · 25 A × 8"');
+  it('inverseur ATS et organe inconnu (4 organes côté réseau) : dessinés, la bande côté réseau s’allonge au lieu de déborder', async () => {
+    const e = exemple();
+    const ac = e.options.avec_batterie.coffret_ac.organes;
+    ac.push({ clef: 'ats', repere: null, titre: 'Inverseur de source automatique (ATS)', calibre: null, quantite: 1 });
+    ac.push({ clef: 'organe_futur', repere: null, titre: 'Relais de découplage', calibre: null, quantite: 1 });
+    const fr = dessin(await rendreSchema(e), 'avec_batterie', 'fr');
+    expect(fr).toContain('Inverseur ATS');
+    expect(fr).toContain('bascule automatique');
+    expect(fr).toContain('Relais de');
+    expect(fr).toContain('découplage');
+    // « Compteur SRM » (bloc réseau d'un devis ouvert) traduit par TITRES_BLOCS dans les dessins EN / AR.
+    e.options.avec_batterie.reseau.titre = 'Compteur SRM';
+    const html = await rendreSchema(e);
+    expect(dessin(html, 'avec_batterie', 'fr')).toContain('Compteur SRM');
+    expect(dessin(html, 'avec_batterie', 'en')).toContain('SRM meter');
+    expect(dessin(html, 'avec_batterie', 'ar')).toContain('عداد');
+    expect(dessin(html, 'avec_batterie', 'ar')).toContain('SRM');
+    expect(dessin(html, 'avec_batterie', 'en')).toContain('ATS transfer');
+    const plan = planDepuisDocument(parseSchemaElectrique(e)!.options.avec_batterie!, 'fr')!;
+    const coffret = plan.blocsAc.find((b) => b.cle === 'coffret_ac')!;
+    expect(coffret.organes!.map((o) => o.clef).slice(-2)).toEqual(['ats', 'organe_futur']);
+    expect(coffret.organes![coffret.organes!.length - 2].picto).toBe('sectionneur');
+    expect(coffret.y + coffret.h).toBeLessThan(plan.terre!.y);
+    expect(plan.terre!.y).toBeLessThan(plan.hauteur);
+    expect(plan.bandes[1].y + plan.bandes[1].h).toBe(plan.hauteur);
+  });
+
+  it('organe_dc sans calibre : son titre servi sur deux lignes, aucun rôle interne chez le client', async () => {
+    const e = exemple();
+    e.options.avec_batterie.coffret_dc.organes.push({
+      clef: 'organe_dc', repere: 'SOC1', titre: "Coupure d'urgence DC (arrêt rapide)", calibre: null, quantite: 1,
+    });
+    for (const lg of ['fr', 'en', 'ar'] as const) {
+      const plan = planDepuisDocument(parseSchemaElectrique(e)!.options.avec_batterie!, lg)!;
+      const organe = plan.coffretDc!.organes!.find((o) => o.clef === 'organe_dc')!;
+      expect(organe.detail).toBe('');
+      expect(organe.nom.length).toBe(2);
+    }
+    const html = await rendreSchema(e);
+    for (const lg of ['fr', 'en', 'ar'] as const) {
+      expect(texteVisible(dessin(html, 'avec_batterie', lg))).not.toMatch(/décision société|company choice|اختيار الشركة/);
+    }
   });
 
   it('option cochée sans document : jamais le schéma de l’autre option, aucune note', async () => {
@@ -349,6 +438,47 @@ describe('SchemaElectrique.astro — rendu (LOT 6)', () => {
     expect(html).not.toContain('data-sld-option="sans_batterie"');
     expect(panneau(html, 'avec_batterie')).toMatch(/hidden/);
     expect(texteVisible(html)).not.toContain('Schéma non disponible');
+  });
+});
+
+describe('schemaEnBlocs — jumeau de planDepuisDocument (géométrie de l’atelier)', () => {
+  const doc = (k: 'sans_batterie' | 'avec_batterie') => parseSchemaElectrique(exemple())!.options[k]!;
+
+  it('quatre chaînes : rangées compactes, coffret, onduleur et batterie aux coordonnées de l’atelier', () => {
+    const p = planDepuisDocument(doc('avec_batterie'))!;
+    expect(p.largeur).toBe(872);
+    expect(p.chaines.map((c) => [c.y, c.ligne])).toEqual([[36, 78], [112, 154], [188, 230], [264, 306]]);
+    expect(p.coffretDc).toMatchObject({ x: 302, y: 44, l: 196, h: 278 });
+    expect(p.bandes).toEqual([
+      { cle: 'dc', y: 0, h: 350, libelle: 'Côté panneaux · courant continu' },
+      { cle: 'ac', y: 374, h: 300, libelle: 'Côté réseau · courant alternatif' },
+    ]);
+    expect(p.onduleur).toMatchObject({ x: 696, y: 148, l: 160, h: 378, puissance: '20 kW' });
+    expect(p.batterie).toMatchObject({ x: 522, y: 34, l: 150 });
+    expect(p.blocsAc.map((b) => [b.cle, b.x])).toEqual([['coffret_ac', 428], ['compteur', 284], ['tgbt', 188], ['reseau', 16]]);
+    expect(p.hauteur).toBe(674);
+  });
+
+  it('couperTexte / designationAffichee : mêmes coupes que l’atelier', () => {
+    expect(couperTexte('Deye SUN-20K-SG05LP3-EU-SM2', 22, 3)).toEqual(['Deye', 'SUN-20K-SG05LP3-EU-SM2']);
+    expect(couperTexte('In 20 kA, Up ≤ 1,5 kV', 19, 2)).toEqual(['In 20 kA, Up ≤', '1,5 kV']);
+    expect(couperTexte('un deux trois quatre cinq', 8, 2)).toEqual(['un deux', 'trois…']);
+    expect(couperTexte(null, 12)).toEqual([]);
+    expect(designationAffichee('Deye Onduleur hybride Deye 20kW')).toBe('Onduleur hybride Deye 20kW');
+  });
+
+  it('sans onduleur servi : aucun dessin (null), jamais un schéma deviné', () => {
+    const d = { ...doc('sans_batterie'), onduleurs: [] };
+    expect(planDepuisDocument(d)).toBeNull();
+  });
+
+  it('docPourClient : un document calculé passe inchangé ; non calculé ou étage MT → rien d’incertain', () => {
+    const d = doc('avec_batterie');
+    expect(docPourClient(d)).toBe(d);
+    const n = docPourClient({ ...d, coteReseau: { etat: 'a_calculer', motif: 'x' } });
+    expect(planDepuisDocument(n)!.blocsAc).toEqual([]);
+    expect(planDepuisDocument(n)!.coteReseauACalculer).toBe(false);
+    expect(docPourClient({ ...d, etageMt: [{ clef: 'p', titre: 'Poste', detail: null }] }).etageMt).toEqual([]);
   });
 });
 
