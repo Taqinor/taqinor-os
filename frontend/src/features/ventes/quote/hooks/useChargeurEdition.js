@@ -91,7 +91,7 @@ export function useChargeurEdition(ctx) {
                      chantier: d.chantier ?? null,
                      layout_stale: d.layout_stale ?? null,
                      // RGEN5 — niveau de règles servi : l'aperçu local suit le PDF.
-                     regles_calcul: d.regles_calcul ?? null,
+                     regles_calcul: d.regles_calcul ?? null, classe_par_role: d.classe_par_role ?? null,
                      // « Batteries au départ » et sa case « une seule batterie » lisent
                      // l'état ENREGISTRÉ du devis (options, banque, prix calculé).
                      etude_params: etudeParamsBatteries(d.etude_params),

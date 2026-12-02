@@ -14,7 +14,7 @@ import {
   appartientAuPanierAvec, appartientAuPanierSans, isBattery, isHybridInverter,
   isOffgridInverter, isPanel, isReseauInverter, texteClassement, _produitDeLigne,
 } from '../../../../features/ventes/calc/classification.js'
-import { batteryKwhFromLines } from '../../../../features/ventes/solar'
+import { batteryKwhFromLines, classeParRole } from '../../../../features/ventes/solar'
 
 //: Délai avant l'appel d'aperçu (la frappe reste instantanée).
 export const DELAI_APERCU_MS = 500
@@ -64,23 +64,27 @@ const idProduit = (l) => (l?.produit ? Number(l.produit) : null)
  *  (`batterie_kwh` : le moteur impose une batterie par produit). Une ligne sans produit
  *  du catalogue n'impose rien (le moteur choisit) ; jamais un produit absent des lignes.
  *  `null` sans panneau. */
-export function compositionDesLignes(lines, option, produits = []) {
+export function compositionDesLignes(lines, option, produits = [], { parRole = false } = {}) {
   const panier = option === 'avec' ? appartientAuPanierAvec : appartientAuPanierSans
   const lignes = (lines || []).filter((l) => panier(l, produits))
   const texte = (l) => texteClassement(l, produits)
-  const panneaux = lignes.filter((l) => isPanel(l?.designation || '', _produitDeLigne(l, produits)?.nom || ''))
+  // Lecteurs aval (suite 4) — `parRole` : le rôle rangé d'abord (`classeParRole`).
+  const est = (l, roles, repli) => classeParRole(l, produits, roles, parRole, repli)
+  const panneaux = lignes.filter((l) => est(l, ['panneau'],
+    () => isPanel(l?.designation || '', _produitDeLigne(l, produits)?.nom || '')))
   const nb = panneaux.reduce((n, l) => n + (parseFloat(l.quantite) || 0), 0)
   if (!(nb > 0)) return null
   const famille = option === 'avec' ? isHybridInverter : isReseauInverter
-  const onduleur = lignes.find((l) => famille(texte(l)) || isOffgridInverter(texte(l)))
+  const roles = [option === 'avec' ? 'onduleur_hybride' : 'onduleur_reseau', 'onduleur_offgrid']
+  const onduleur = lignes.find((l) => est(l, roles, () => famille(texte(l)) || isOffgridInverter(texte(l))))
   const imposes = { nb_panneaux: nb }
   const panneau = panneaux.find(idProduit)
   if (panneau) imposes.panneau_produit_id = idProduit(panneau)
   if (idProduit(onduleur)) imposes.onduleur_produit_id = idProduit(onduleur)
   if (option === 'avec') {
-    const batteries = lignes.filter((l) => isBattery(texte(l)) && l.variante !== 'sans')
+    const batteries = lignes.filter((l) => est(l, ['batterie'], () => isBattery(texte(l))) && l.variante !== 'sans')
     const unique = batteries.length === 1 && (parseFloat(batteries[0].quantite) || 0) === 1
-    const kwh = batteryKwhFromLines(batteries, produits)
+    const kwh = batteryKwhFromLines(batteries, produits, { parRole })
     if (unique && idProduit(batteries[0])) imposes.batterie_produit_id = idProduit(batteries[0])
     else if (kwh > 0) imposes.batterie_kwh = kwh
   }

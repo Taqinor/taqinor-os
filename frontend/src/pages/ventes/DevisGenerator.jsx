@@ -996,7 +996,7 @@ export default function DevisGenerator({
   } = useApercuEtude({
     lines, kwpLignes, kwpAvec, realBillMode, realBillKwh,
     realBillMad, distributeur, baremeSociete, provenanceMois, leadDuDevis, leads,
-    leadId, modeInstallation, clientsConnus, clientId, confirm, editId, fHiver, fEte,
+    leadId, modeInstallation, clientsConnus, clientId, confirm, editId, editDevis, fHiver, fEte,
     sizing, dispatchSizing, produits, monthly, realBillSaisi, distributeurChoisi, consoStockee, totals, showSans, showAvec,
   })
 
