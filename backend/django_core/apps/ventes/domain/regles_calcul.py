@@ -185,6 +185,18 @@ COUPURE_CHAINES_INEGALES = (2026, 11, 27)
 #: le 28/11/2026, comme toutes les coupures du lot 8 — le lot doit être déployé
 #: AVANT cette date (à déplacer avant de déployer s'il glisse).
 COUPURE_PROTECTION_FICHE = (2026, 11, 28)
+#: Fondateur 02/12/2026 (« pour tous les futurs devis ») : le schéma électrique
+#: du devis (page client /proposition, annexe PV46 du PDF, fiche devis de l'ERP)
+#: dessine l'inverseur de source automatique (ATS) dans le coffret côté réseau
+#: d'une option AVEC batterie — TAQINOR câble ses onduleurs hybrides par un ATS
+#: externe — et nomme le compteur du réseau « Compteur SRM », plus « Compteur
+#: ONEE ». Changement de DESSIN seulement (aucune protection, aucun bordereau,
+#: aucune empreinte d'étude). Nouveaux rendus seulement, même mécanique que
+#: :data:`COUPURE_SCHEMA_ELECTRIQUE` (le niveau 15 n'est pas rendu courant).
+#: La coupure est le JOUR de la décision, VOLONTAIREMENT (pas le lendemain) :
+#: les deux devis envoyés ce jour-là au client qui l'a soulevée en profitent.
+#: Un devis envoyé avant garde le schéma qu'il a reçu.
+COUPURE_SCHEMA_ATS_SRM = (2026, 12, 2)
 #: Niveau posé sur un devis neuf (défaut du modèle ``Devis.regles_calcul``).
 REGLES_COURANTES = REGLES_SENSIBILITES_1911
 
@@ -250,6 +262,16 @@ def schema_electrique_ouvert(devis) -> bool:
     électrique ? Voir :data:`COUPURE_SCHEMA_ELECTRIQUE`."""
     return _ouvert_aux_nouveaux_rendus(devis, REGLES_POSE_REELLE_2111,
                                        COUPURE_SCHEMA_ELECTRIQUE)
+
+
+def schema_ats_srm_ouvert(devis) -> bool:
+    """Fondateur 02/12/2026 — le schéma électrique de ce devis dessine-t-il
+    l'ATS (options avec batterie) et le « Compteur SRM » ? Voir
+    :data:`COUPURE_SCHEMA_ATS_SRM`. Pas de drapeau de rendu : le dessin changé
+    (``sld_svg``) entre lui-même dans l'empreinte des données du PDF des seuls
+    devis ouverts."""
+    return _ouvert_aux_nouveaux_rendus(devis, REGLES_POSE_REELLE_2111,
+                                       COUPURE_SCHEMA_ATS_SRM)
 
 
 def chaines_inegales_ouvertes(devis) -> bool:

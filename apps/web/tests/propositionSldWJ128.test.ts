@@ -252,6 +252,24 @@ describe('planSchema', () => {
     expect(p.sansDecoupage?.titre.fr).toBe('48 panneaux');
   });
 
+  it('02/12/2026 — ATS et « Compteur SRM » traduits ; « Compteur ONEE » (devis envoyé avant) toujours lu', () => {
+    const d = doc('avec_batterie');
+    d.coffretAc = [...(d.coffretAc ?? []),
+      { clef: 'ats', repere: null, titre: 'Inverseur de source automatique (ATS)', calibre: null, quantite: 1 }];
+    d.reseau = { titre: 'Compteur SRM', detail: 'injection / soutirage' };
+    const p = planSchema(d);
+    const ats = p.coteReseau?.coffretAc?.organes.at(-1)?.texte;
+    expect(ats).toEqual({
+      fr: 'Inverseur de source automatique (ATS)',
+      en: 'Automatic transfer switch (ATS)',
+      ar: 'مفتاح تحويل تلقائي (ATS)',
+    });
+    expect(p.coteReseau?.blocs.find((b) => b.cle === 'reseau')?.titre).toEqual({ fr: 'Compteur SRM', en: 'SRM meter', ar: 'عداد SRM' });
+    const ancien = doc('avec_batterie');
+    ancien.reseau = { titre: 'Compteur ONEE', detail: 'injection / soutirage' };
+    expect(planSchema(ancien).coteReseau?.blocs.find((b) => b.cle === 'reseau')?.titre.en).toBe('ONEE meter');
+  });
+
   it('trois langues pour chaque libellé propre', () => {
     const p = planSchema(doc('avec_batterie'));
     expect(p.chaines[0].titre.en).toBe('String 1 · 12 panels');

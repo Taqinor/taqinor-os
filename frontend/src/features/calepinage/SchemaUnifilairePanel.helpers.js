@@ -147,7 +147,9 @@ const fini = (v) => typeof v === 'number' && Number.isFinite(v)
 // ACAL1551 — `organe_dc` (`organe_dc#2`…) : un organe côté continu retenu hors chaîne canonique (la coupure
 // d'urgence DC exigée par le dossier) ; son nom est le titre SERVI (sa désignation).
 const DC_ORGANES = ['fusibles', 'parafoudre_dc', 'sectionneur_dc', 'organe_dc']
-const AC_ORGANES = ['disjoncteur_ac', 'parafoudre_ac', 'ddr']
+// `ats` (fondateur 02/12/2026) : l'inverseur de source automatique que le schéma électrique d'un DEVIS ouvert
+// sert à la fin du coffret côté réseau d'une option avec batterie ; le calepinage n'en sert jamais.
+const AC_ORGANES = ['disjoncteur_ac', 'parafoudre_ac', 'ddr', 'ats']
 /* Nom court de l'organe dans son coffret + ce qu'il fait (aucun chiffre). La 2e ligne est le
    calibre SERVI (`sous_titre`) quand il existe ; sinon cette phrase. */
 const ORGANES = {
@@ -158,6 +160,7 @@ const ORGANES = {
   disjoncteur_ac: { nom: 'Disjoncteur', role: 'calibre : note de calcul', picto: 'disjoncteur' },
   parafoudre_ac: { nom: 'Parafoudre', role: 'protège de la foudre', picto: 'parafoudre' },
   ddr: { nom: 'Différentiel', role: 'protège les personnes', picto: 'disjoncteur' },
+  ats: { nom: 'Inverseur ATS', role: 'bascule automatique réseau / secours', picto: 'sectionneur' },
 }
 /* Ce qu'ouvre un clic sur un élément : la section de l'étape Électrique où SA valeur se règle. */
 export const CIBLE_DU_BLOC = {

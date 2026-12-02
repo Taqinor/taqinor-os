@@ -743,6 +743,20 @@ describe('planDepuisDocument — le document schema_electrique (lot 6)', () => {
     expect(plan.largeur).toBeLessThanOrEqual(880)
   })
 
+  it('02/12/2026 — devis ouvert : l\'ATS servi au bout du coffret côté réseau et « Compteur SRM » sont dessinés', () => {
+    const d = doc('avec_batterie')
+    d.coffret_ac.organes.push({ clef: 'ats', repere: null, titre: 'Inverseur de source automatique (ATS)',
+      calibre: null, quantite: 1 })
+    d.reseau = { titre: 'Compteur SRM', detail: 'injection / soutirage' }
+    const plan = planDepuisDocument(d)
+    const coffret = plan.blocsAc.find((b) => b.cle === 'coffret_ac')
+    expect(coffret.organes.at(-1)).toMatchObject({ clef: 'ats', nom: 'Inverseur ATS' })
+    expect(coffret.organes).toHaveLength(d.coffret_ac.organes.length)
+    const blocs = dessiner(plan)
+    for (const texte of ['Inverseur ATS', 'Compteur SRM']) expect(blocs).toHaveTextContent(texte)
+    expect(blocs).not.toHaveTextContent('Compteur ONEE')
+  })
+
   it('sans batterie : aucune carte, aucune liaison, aucune ligne de légende « batterie »', () => {
     const plan = planDepuisDocument(doc('sans_batterie'))
     expect(plan.batterie).toBeUndefined()
