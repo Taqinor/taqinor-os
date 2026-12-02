@@ -650,6 +650,22 @@ describe('W50 — fenêtre de production : scope, cyclage, jour type/date, resca
     expect(document.querySelectorAll('#rp9-prod-graph rect').length).toBe(12);
   }, 60000);
 
+  // Revue 18 (B1) — la carte de la pose et la fenêtre « Production estimée » ne lisent PAS la
+  // même base : la carte = /api/roof-yield (ici 1700 kWh/kWc) × kWc × dérate, la fenêtre =
+  // /api/roof-production (ici Σ fixture = 1550 kWh/kWc) × kWc × le MÊME dérate. Ce test
+  // n'affirme pas qu'elles sont égales : il enregistre l'écart mesuré sur la même fixture
+  // (10 panneaux, 7,2 kWc, dérate 1) — documenté dans docs/audits/l5-calepinage/production-un-chiffre.md.
+  it('carte et fenêtre rendues sur la même fixture : écart mesuré = celui des deux bases', async () => {
+    await mount();
+    const kwhFenetre = Number((txt('rp9-prod-headline').match(/[\d\s  ]+/)?.[0] ?? '0').replace(/[^\d]/g, ''));
+    const fx = perKwcFixture();
+    const kwc = 10 * PANEL_KWC_TEST;
+    expect(txt('rp9-reco-kwc')).toMatch(/7,20/);
+    expect(prod()).toBe(Math.round(1700 * kwc)); // carte : 12 240 kWh/an
+    expect(kwhFenetre).toBe(Math.round(fx.annual * kwc)); // fenêtre : 11 160 kWh/an
+    expect(prod() - kwhFenetre).toBe(1080); // l'écart mesuré, entièrement celui des bases
+  }, 60000);
+
   it('toggle Mois puis Jour change la série (Jour = courbe 24 points)', async () => {
     await mount();
     document.querySelector<HTMLButtonElement>('[data-prod-scope="month"]')!.click();
