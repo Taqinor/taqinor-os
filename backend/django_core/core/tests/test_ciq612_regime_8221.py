@@ -43,19 +43,32 @@ class SeuilsTest(unittest.TestCase):
         self.assertEqual(res['guichet'], 'services_deconcentres_energie')
         self.assertNotIn('ANRE', res['libelle'])
 
-    def test_max_dc_ac(self):
-        res = r.regime_8221(12, 10)
+    def test_puissance_de_l_onduleur_retenue(self):
+        # Décision du fondateur (02/12/2026) : l'onduleur limite la puissance
+        # (12,07 kWc de panneaux derrière un onduleur de 10 kW, BT).
+        res = r.regime_8221(12.07, 10, niveau='BT')
+        self.assertEqual(res['code'], 'declaration_bt')
+        self.assertEqual(res['puissance_retenue_kw'], 10)
+        self.assertEqual(res['base_puissance'], 'puissance_onduleur')
+        self.assertEqual(res['base_puissance'], r.BASE_ONDULEUR)
+        plus = r.regime_8221(9, 12)
+        self.assertEqual(plus['puissance_retenue_kw'], 12)
+        self.assertEqual(plus['code'], 'accord_raccordement')
+
+    def test_sans_onduleur_les_kwc_des_panneaux(self):
+        res = r.regime_8221(12)
         self.assertEqual(res['code'], 'accord_raccordement')
         self.assertEqual(res['puissance_retenue_kw'], 12)
-        self.assertEqual(res['base_puissance'],
-                         'a_confirmer_avec_le_distributeur')
-        self.assertEqual(r.regime_8221(9, 12)['puissance_retenue_kw'], 12)
+        self.assertEqual(res['base_puissance'], r.BASE_PANNEAUX)
+        self.assertEqual(r.regime_8221(None, 10)['base_puissance'],
+                         r.BASE_ONDULEUR)
 
     def test_puissance_inconnue_a_qualifier(self):
         res = r.regime_8221(None, None)
         self.assertTrue(res['a_qualifier'])
         self.assertIsNone(res['code'])
         self.assertNotEqual(res['code'], 'non_concerne')
+        self.assertIsNone(res['base_puissance'])
         self.assertTrue(r.regime_8221('abc')['a_qualifier'])
         self.assertTrue(r.regime_8221(0)['a_qualifier'])
 
@@ -99,8 +112,11 @@ class ContratTest(unittest.TestCase):
         with open(_CONTRAT, encoding='utf-8') as fh:
             contrat = json.load(fh)
         attendu = contrat['exemple']['regime']
-        res = r.regime_8221(150, 140, niveau='BT')
+        # Le dossier sert les kWc du devis (onduleur non transmis) : base
+        # « puissance des panneaux » (décision du fondateur, 02/12/2026).
+        res = r.regime_8221(150, None, niveau='BT')
         self.assertEqual(set(res), set(attendu))
+        self.assertEqual(res['base_puissance'], attendu['base_puissance'])
         self.assertEqual(res['code'], attendu['code'])
         self.assertEqual(res['libelle'], attendu['libelle'])
         self.assertEqual(res['base'], attendu['base'])
@@ -110,6 +126,11 @@ class ContratTest(unittest.TestCase):
         mt = r.regime_8221(1200, None, niveau='MT')
         self.assertEqual(set(mt), set(contrat['exemple_mt']['regime']))
         self.assertEqual(mt['puissance_retenue_kw'], 1200)
+        self.assertEqual(mt['base_puissance'],
+                         contrat['exemple_mt']['regime']['base_puissance'])
+        self.assertEqual(
+            r.forme_regime('accord_raccordement', 150,
+                           base_puissance=r.BASE_PANNEAUX), attendu)
 
 
 class PuretéTest(unittest.TestCase):

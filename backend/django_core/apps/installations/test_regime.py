@@ -55,10 +55,14 @@ class TestSuggestRegimePure(TestCase):
             'a_qualifier')
         self.assertEqual(suggest_regime_8221(None), 'non_concerne')
 
-    def test_max_dc_ac(self):
-        # Puissance retenue = max(kWc DC, kW AC) (noyau CIQ612).
+    def test_puissance_des_onduleurs_retenue(self):
+        # Décision du fondateur (02/12/2026) : la puissance retenue est celle
+        # des onduleurs (kW AC), les kWc seulement à défaut.
         self.assertEqual(suggest_regime_8221(8, kw_ac=12),
                          'accord_raccordement')
+        self.assertEqual(suggest_regime_8221(12.07, kw_ac=10),
+                         'declaration_bt')
+        self.assertEqual(suggest_regime_8221(12), 'accord_raccordement')
 
     def test_mt_sous_seuil_a_qualifier(self):
         self.assertEqual(
@@ -162,8 +166,9 @@ class TestRegimeSuggestionEndpoint(TestCase):
 
     def test_endpoint_kw_ac_et_type(self):
         url = '/api/django/installations/chantiers/regime-suggestion/'
+        # 12 kWc derrière 10 kW d'onduleur : l'onduleur fixe la puissance.
         r = self.api.get(url, {'kwc': '12', 'kw_ac': '10'})
-        self.assertEqual(r.data['code'], 'accord_raccordement')
+        self.assertEqual(r.data['code'], 'declaration_bt')
         r2 = self.api.get(url, {'type_installation': 'industriel'})
         self.assertEqual(r2.data['code'], 'a_qualifier')
         self.assertEqual(r2.data['label'], 'À qualifier')
@@ -317,13 +322,34 @@ class TestRegimeCIQ613(TestCase):
                      'quantite': 2, 'marque': None}]
         inst.save()
         r = self.api.get(f'/api/django/installations/chantiers/{inst.id}/')
-        # max(8 kWc DC, 2 × 6 kW AC) = 12 kW → accord de raccordement.
+        # Onduleurs : 2 × 6 kW AC = 12 kW (prime sur les 8 kWc) → accord.
         self.assertEqual(r.data['regime_suggere']['code'],
                          'accord_raccordement')
 
     def test_residentiel_identique(self):
         devis, _client, _lead = make_accepted_devis(self.company)
         inst, _ = create_installation_from_devis(devis, self.user, self.company)
+        self.assertEqual(inst.regime_8221, 'declaration_bt')
+
+    def test_residentiel_12_kwc_derriere_un_onduleur_de_10_kw_declaration(self):
+        # Décision du fondateur (02/12/2026), tout marché : 12 kWc de panneaux
+        # derrière un onduleur de 10 kW (nomenclature gelée du devis) =
+        # déclaration ; les kWc seuls auraient donné l'accord.
+        from apps.stock.models_fiche_technique import FicheTechnique
+        onduleur = Produit.objects.create(
+            company=self.company, nom='Onduleur réseau 10 kW', sku='OND-0212',
+            prix_vente=Decimal('1000'), quantite_stock=5)
+        FicheTechnique.objects.create(
+            company=self.company, produit=onduleur, type_fiche='onduleur',
+            ond_ac_kw=Decimal('10'))
+        devis, _client, _lead = make_accepted_devis(self.company)
+        devis.etude_params = {'puissance_kwc': 12}
+        devis.save()
+        LigneDevis.objects.create(
+            devis=devis, produit=onduleur, designation=onduleur.nom,
+            quantite=Decimal('1'), prix_unitaire=Decimal('1000'))
+        inst, _ = create_installation_from_devis(devis, self.user, self.company)
+        self.assertEqual(inst.type_installation, 'residentiel')
         self.assertEqual(inst.regime_8221, 'declaration_bt')
 
 

@@ -223,6 +223,15 @@ function guichetRendu(regime) {
   return regime.guichet_statut === 'a_confirmer' ? `${nom} — à confirmer` : nom
 }
 
+// Décision du fondateur (02/12/2026) : la puissance 82-21 est celle de l'onduleur ; le dossier
+// sert les kWc des panneaux tant que l'onduleur n'est pas transmis.
+function textePuissanceRegime(regime) {
+  const p = regime.puissance_retenue_kw
+  if (regime.base_puissance === 'puissance_onduleur') return `Puissance retenue : ${p} kW (onduleur)`
+  if (regime.base_puissance === 'puissance_panneaux') return `Puissance des panneaux : ${p} kWc`
+  return `Puissance retenue : ${p} kW`
+}
+
 function piecesParEtape(pieces) {
   const connues = ETAPES_PIECES.map((e) => e.value)
   const groupes = ETAPES_PIECES.map((e) => ({
@@ -291,11 +300,7 @@ function DossierDetail82({ dossier, onSaved, onClose }) {
           <span className="text-muted-foreground">Base : {regime.base}</span>
           <span className="text-muted-foreground">Guichet : {guichetRendu(regime)}</span>
           {regime.puissance_retenue_kw != null && (
-            <span className="text-muted-foreground">
-              Puissance retenue : {regime.puissance_retenue_kw} kW
-              {regime.base_puissance === 'a_confirmer_avec_le_distributeur'
-                ? ' (base à confirmer avec le distributeur)' : ''}
-            </span>
+            <span className="text-muted-foreground">{textePuissanceRegime(regime)}</span>
           )}
         </section>
       )}
