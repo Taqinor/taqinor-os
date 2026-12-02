@@ -570,6 +570,23 @@ class SchemaElectriqueNouveauxRendusTests(SimpleTestCase):
         self.assertFalse(schema_electrique_ouvert(
             self._devis(statut='accepte', creation=veille)))
 
+    def test_02_12_ats_et_compteur_srm_ouverts_le_jour_meme_de_la_decision(self):
+        """Fondateur 02/12/2026 — l'ATS et « Compteur SRM » : brouillon et envoi
+        DU JOUR de la décision ouverts (les deux devis envoyés ce jour-là au
+        client qui l'a soulevée), envoyé la veille fermé ; niveau courant inchangé."""
+        from apps.ventes.domain import regles_calcul as rc
+        self.assertEqual(rc.COUPURE_SCHEMA_ATS_SRM, (2026, 12, 2))
+        self.assertEqual(rc.REGLES_COURANTES, rc.REGLES_SENSIBILITES_1911)
+        jour = datetime.datetime(2026, 12, 2, 8, 30)
+        veille = datetime.datetime(2026, 12, 1, 18, 0)
+        self.assertTrue(rc.schema_ats_srm_ouvert(None))
+        self.assertTrue(rc.schema_ats_srm_ouvert(self._devis(statut='brouillon')))
+        self.assertTrue(rc.schema_ats_srm_ouvert(self._devis(envoi=jour)))
+        self.assertTrue(rc.schema_ats_srm_ouvert(self._devis(envoi=veille, regles=15)))
+        self.assertFalse(rc.schema_ats_srm_ouvert(self._devis(envoi=veille)))
+        self.assertFalse(rc.schema_ats_srm_ouvert(
+            self._devis(statut='accepte', creation=veille)))
+
     def test_drapeau_seulement_dans_le_cas_ouvert_et_avec_l_annexe(self):
         from apps.ventes.domain.regles_calcul import (
             drapeaux_nouveaux_rendus, drapeaux_schema_electrique)

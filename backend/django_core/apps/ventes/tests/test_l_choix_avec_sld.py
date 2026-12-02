@@ -315,6 +315,74 @@ class SchemaElectriqueParOptionTest(SimpleTestCase):
 _TOTAUX = {"sans_batterie": {"ttc": 1}, "avec_batterie": {"ttc": 1}}
 
 
+class SchemaAtsEtCompteurSrmTest(SimpleTestCase):
+    """Fondateur 02/12/2026 (« pour tous les futurs devis ») — le schéma
+    électrique d'un devis OUVERT dessine l'ATS au bout du coffret côté réseau
+    de l'option avec batterie et nomme « Compteur SRM » ; page client, annexe
+    PDF et fiche ERP ; un devis envoyé avant le 02/12 garde son schéma."""
+
+    @staticmethod
+    def _clefs(doc):
+        return [o["clef"] for o in doc["coffret_ac"]["organes"]]
+
+    def test_devis_ouvert_ats_sur_l_option_avec_batterie_et_compteur_srm(self):
+        import datetime
+        brouillon = _devis_deux_options_servables()
+        envoye_le_jour = _devis_deux_options_servables()
+        envoye_le_jour.statut = "envoye"
+        envoye_le_jour.date_envoi = datetime.datetime(2026, 12, 2, 9, 0)
+        for devis in (brouillon, envoye_le_jour):
+            es.build_electrical_design(devis)
+            options = es.schema_electrique_du_devis(devis)["options"]
+            sans, avec = options["sans_batterie"], options["avec_batterie"]
+            self.assertEqual(self._clefs(avec)[-1], "ats")
+            self.assertEqual(avec["coffret_ac"]["organes"][-1]["titre"],
+                             "Inverseur de source automatique (ATS)")
+            self.assertNotIn("ats", self._clefs(sans))               # sans batterie : aucun ATS
+            for doc in (sans, avec):
+                self.assertEqual(doc["reseau"]["titre"], "Compteur SRM")
+            public = es.schema_electrique_public(devis, standard=False, option_totals=_TOTAUX)
+            self.assertEqual(self._clefs(public["options"]["avec_batterie"])[-1], "ats")
+            self.assertEqual(public["options"]["avec_batterie"]["reseau"]["titre"], "Compteur SRM")
+            svg = es.rendre_schema_electrique_du_devis(devis, langue="fr", largeur_px=680)
+            self.assertIn("automatique (ATS)", svg)
+            self.assertIn("Compteur SRM", svg)
+            self.assertNotIn("Compteur ONEE", svg)
+            en = es.rendre_schema_electrique_du_devis(devis, langue="en")
+            self.assertIn("SRM meter", en)
+            self.assertIn("Automatic transfer switch", en)
+
+    def test_devis_ouvert_sans_batterie_aucun_ats(self):
+        devis = _FauxDevis(lignes=[
+            _FausseLigne("Panneau PV 710 Wc", 14, produit=_panneau()),
+            _FausseLigne("Onduleur réseau 15kW triphasé", 1, produit=_onduleur_reseau()),
+        ], roof_layout=_roof(14))
+        es.build_electrical_design(devis)
+        sans = es.schema_electrique_du_devis(devis)["options"]["sans_batterie"]
+        self.assertNotIn("ats", self._clefs(sans))
+        self.assertEqual(sans["reseau"]["titre"], "Compteur SRM")
+        self.assertNotIn("ATS", es.rendre_schema_electrique_du_devis(devis))
+
+    def test_devis_envoye_le_1er_decembre_garde_son_schema(self):
+        import datetime
+        from unittest import mock
+        devis = _devis_deux_options_servables()
+        es.build_electrical_design(devis)
+        devis.statut = "envoye"
+        devis.date_envoi = datetime.datetime(2026, 12, 1, 18, 0)
+        options = es.schema_electrique_du_devis(devis)["options"]
+        for doc in options.values():
+            self.assertNotIn("ats", self._clefs(doc))
+            self.assertEqual(doc["reseau"]["titre"], "Compteur ONEE")
+        svg = es.rendre_schema_electrique_du_devis(devis)
+        self.assertIn("Compteur ONEE", svg)
+        self.assertNotIn("ATS", svg)
+        # Le document est celui que rend le composeur sans les options de dessin.
+        with mock.patch.object(es, "_options_de_dessin", return_value={}):
+            self.assertEqual(es.schema_electrique_du_devis(devis)["options"], options)
+            self.assertEqual(es.rendre_schema_electrique_du_devis(devis), svg)
+
+
 class RevueSchemaElectriqueTest(SimpleTestCase):
     """Revue de la lane B (26/11/2026) — décisions D1/D2/D3 de l'orchestrateur
     (à confirmer) et points 1, 3, 5, 6, 7."""

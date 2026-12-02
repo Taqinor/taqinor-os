@@ -336,11 +336,17 @@ const TITRES_ORGANES: Record<string, Tri> = {
   disjoncteur_ac: { fr: 'Disjoncteur AC', en: 'AC breaker', ar: 'قاطع AC' },
   parafoudre_ac: { fr: 'Parafoudre AC Type 2', en: 'AC surge arrester Type 2', ar: 'مانع صواعق AC من النوع 2' },
   ddr: { fr: 'Différentiel (DDR)', en: 'Residual-current device', ar: 'قاطع تفاضلي' },
+  // Fondateur 02/12/2026 — l'inverseur de source automatique, servi dans le coffret côté réseau d'une
+  // option avec batterie (devis ouverts seulement).
+  ats: { fr: 'Inverseur de source automatique (ATS)', en: 'Automatic transfer switch (ATS)', ar: 'مفتاح تحويل تلقائي (ATS)' },
 };
 const TITRES_BLOCS: Record<string, Tri> = {
   'Compteur de production': { fr: 'Compteur de production', en: 'Production meter', ar: 'عداد الإنتاج' },
   TGBT: { fr: 'TGBT', en: 'Main LV switchboard (TGBT)', ar: 'اللوحة العامة (TGBT)' },
+  // Gardé : un devis envoyé avant le 02/12/2026 sert toujours « Compteur ONEE ».
   'Compteur ONEE': { fr: 'Compteur ONEE', en: 'ONEE meter', ar: 'عداد ONEE' },
+  // Fondateur 02/12/2026 — le titre servi pour un devis ouvert.
+  'Compteur SRM': { fr: 'Compteur SRM', en: 'SRM meter', ar: 'عداد SRM' },
 };
 const DETAILS_BLOCS: Record<string, Tri> = {
   'énergie produite': { fr: 'énergie produite', en: 'energy produced', ar: 'الطاقة المنتَجة' },

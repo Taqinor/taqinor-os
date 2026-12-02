@@ -1649,7 +1649,27 @@ def _document_de_l_option(devis, variante, imposee, standard):
     entree, resultat = objets
     return document_schema_electrique(
         entree, resultat, option=cle, source=SOURCE_CONCEPTION_DEVIS,
-        standard=standard, unites_batterie=unites, nombre_onduleurs=nombre), origine
+        standard=standard, unites_batterie=unites, nombre_onduleurs=nombre,
+        **_options_de_dessin(devis)), origine
+
+
+#: Fondateur 02/12/2026 — le titre du bloc réseau du schéma électrique d'un
+#: devis ouvert (:func:`_options_de_dessin`) ; un devis envoyé avant garde
+#: « Compteur ONEE » (``core/electrique/schema.py::blocs_du_schema``).
+TITRE_COMPTEUR_RESEAU = "Compteur SRM"
+
+
+def _options_de_dessin(devis):
+    """Fondateur 02/12/2026 — les options de DESSIN du schéma électrique d'un
+    devis : l'ATS (options avec batterie) et « Compteur SRM » pour un devis
+    OUVERT (``regles_calcul.schema_ats_srm_ouvert`` : brouillon jamais envoyé,
+    envoyé depuis la coupure) ; ``{}`` sinon — le document d'un devis envoyé
+    avant, octet pour octet. Page client, annexe PDF et fiche ERP passent
+    toutes par :func:`_document_de_l_option`, donc par ici."""
+    from apps.ventes.domain.regles_calcul import schema_ats_srm_ouvert
+    if not schema_ats_srm_ouvert(devis):
+        return {}
+    return {"avec_ats": True, "titre_reseau": TITRE_COMPTEUR_RESEAU}
 
 
 def _identite_onduleurs(document):

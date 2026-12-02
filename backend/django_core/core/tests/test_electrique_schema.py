@@ -892,6 +892,42 @@ class LeDocumentSchemaElectrique(unittest.TestCase):
             motif=attendu["cote_reseau"]["motif"])
         self.assertEqual(doc, attendu)
 
+    def test_02_12_ats_et_titre_du_reseau_eteints_par_defaut(self):
+        """Fondateur 02/12/2026 — les deux options de dessin, éteintes, rendent
+        le document d'avant octet pour octet (le calepinage ne les passe pas)."""
+        for entree in (_hybride_batterie(), _mono_reseau()):
+            self.assertEqual(self._doc(entree, unites_batterie=2),
+                             self._doc(entree, unites_batterie=2, avec_ats=False,
+                                       titre_reseau=None))
+        self.assertEqual(self._doc()["reseau"]["titre"], "Compteur ONEE")
+        self.assertNotIn("ats", [o["clef"] for o in self._doc()["coffret_ac"]["organes"]])
+
+    def test_02_12_l_ats_au_bout_du_coffret_cote_reseau_avec_batterie_seulement(self):
+        from core.electrique.schema_electrique import CLES_DOCUMENT
+        sans_ats = self._doc(unites_batterie=2)
+        doc = self._doc(unites_batterie=2, avec_ats=True)
+        self.assertEqual(tuple(doc), CLES_DOCUMENT)
+        self.assertEqual(doc["coffret_ac"]["organes"][:-1], sans_ats["coffret_ac"]["organes"])
+        self.assertEqual(doc["coffret_ac"]["organes"][-1], {
+            "clef": "ats", "repere": None, "titre": "Inverseur de source automatique (ATS)",
+            "calibre": None, "quantite": 1})
+        # Le reste du document ne bouge pas (aucune protection, aucun calibre ajouté).
+        self.assertEqual(dict(doc, coffret_ac=None), dict(sans_ats, coffret_ac=None))
+        # Sans batterie, ou sans coffret côté réseau calculé : aucun ATS.
+        self.assertEqual(self._doc(_mono_reseau(), avec_ats=True), self._doc(_mono_reseau()))
+        self.assertNotIn("ats", [o["clef"] for o in self._doc(
+            _hybride_batterie(), avec_ats=True, batterie=False)["coffret_ac"]["organes"]])
+        # Niveau standard : même organe (il n'a aucun calibre à masquer).
+        standard = self._doc(unites_batterie=2, avec_ats=True, standard=True)
+        self.assertEqual(standard["coffret_ac"]["organes"][-1]["clef"], "ats")
+
+    def test_02_12_titre_du_bloc_reseau(self):
+        doc = self._doc(titre_reseau="Compteur SRM")
+        self.assertEqual(doc["reseau"], {"titre": "Compteur SRM",
+                                         "detail": self._doc()["reseau"]["detail"]})
+        self.assertIsNone(self._doc(titre_reseau="Compteur SRM",
+                                    cote_reseau={"etat": "hors_reseau"})["reseau"])
+
     def test_aucun_mot_d_argent_ni_dans_le_document_ni_dans_le_dessin(self):
         import json
         from core.electrique.schema_electrique import rendre_schema_electrique_svg
@@ -932,6 +968,42 @@ class LeDessinDuSchemaElectrique(unittest.TestCase):
         for attendu in ("Batterie", "3 unités", "charge /", "décharge", "Liaison batterie"):
             self.assertIn(attendu, textes)
         self.assertNotIn("Batterie", _textes(self._svg(_mono_reseau())))
+
+    def test_02_12_l_ats_et_le_compteur_srm_dessines_dans_les_trois_langues(self):
+        """L'ATS tient dans la carte du coffret côté réseau (deux lignes au plus,
+        sous le dernier organe) ; « Compteur SRM » est traduit ; sans ces
+        options, le dessin d'avant octet pour octet."""
+        from core.electrique import schema_electrique as se
+        espace = "{http://www.w3.org/2000/svg}"
+        attendus = {"fr": (["Inverseur de source", "automatique (ATS)"], "Compteur SRM"),
+                    "en": (["Automatic transfer switch", "(ATS)"], "SRM meter"),
+                    "ar": (["مفتاح تحويل تلقائي (ATS)"], "عداد SRM")}
+        for langue, (ats, compteur) in attendus.items():
+            svg = self._svg(_hybride_batterie(), langue, unites_batterie=2, avec_ats=True,
+                            titre_reseau="Compteur SRM")
+            racine = ET.fromstring(svg)
+            textes = _textes(svg)
+            for ligne in ats:
+                self.assertIn(ligne, textes, langue)
+            self.assertIn(compteur, textes, langue)
+            self.assertNotIn("Compteur ONEE", textes, langue)
+            # La carte du coffret côté réseau (la plus haute boîte de la bande
+            # alternative) contient la dernière ligne de l'ATS.
+            fond_ac = next(r for r in racine.iter(espace + "rect")
+                           if r.attrib.get("fill") == se._FOND_AC)
+            boites = [r for r in racine.iter(espace + "rect") if r.attrib.get("rx")
+                      and float(r.attrib["y"]) > float(fond_ac.attrib["y"])
+                      and float(r.attrib["x"]) < se._X_ONDULEUR]
+            bas_carte = max(float(r.attrib["y"]) + float(r.attrib["height"]) for r in boites)
+            y_ats = max(float(t.attrib["y"]) for t in racine.iter(espace + "text")
+                        if t.text in ats)
+            self.assertLess(y_ats + 4.0, bas_carte, langue)
+            self.assertLessEqual(bas_carte, float(fond_ac.attrib["y"]) + float(
+                fond_ac.attrib["height"]), langue)
+        self.assertEqual(self._svg(_hybride_batterie(), unites_batterie=2),
+                         self._svg(_hybride_batterie(), unites_batterie=2, avec_ats=False,
+                                   titre_reseau=None))
+        self.assertIn("Compteur ONEE", _textes(self._svg(_hybride_batterie(), "en")))
 
     def test_les_reperes_du_document_sont_dans_le_dessin(self):
         svg = self._svg(_mono_reseau())
