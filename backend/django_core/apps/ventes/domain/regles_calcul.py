@@ -195,7 +195,12 @@ COUPURE_PROTECTION_FICHE = (2026, 11, 28)
 #: :data:`COUPURE_SCHEMA_ELECTRIQUE` (le niveau 15 n'est pas rendu courant).
 #: La coupure est le JOUR de la décision, VOLONTAIREMENT (pas le lendemain) :
 #: les deux devis envoyés ce jour-là au client qui l'a soulevée en profitent.
-#: Un devis envoyé avant garde le schéma qu'il a reçu.
+#: Un devis envoyé avant garde le schéma qu'il a reçu. La même porte
+#: (:func:`schema_ats_srm_ouvert`) choisit le DESSIN de l'annexe PV46 : schéma en
+#: blocs du calepinage pour un devis ouvert, ancien dessin octet pour octet sinon.
+#: À DÉPLOYER LE 02/12/2026 : si le déploiement glisse, reporter cette date au
+#: jour du déploiement — un devis envoyé entre la coupure et le déploiement
+#: changerait de dessin après coup (nouvel ATS, nouveau compteur, schéma en blocs).
 COUPURE_SCHEMA_ATS_SRM = (2026, 12, 2)
 #: Niveau posé sur un devis neuf (défaut du modèle ``Devis.regles_calcul``).
 REGLES_COURANTES = REGLES_SENSIBILITES_1911

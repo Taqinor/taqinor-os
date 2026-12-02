@@ -71,8 +71,9 @@ _ORGANES = {
                       ("protège de la foudre", "protects from lightning", "تحمي من الصواعق")),
     "sectionneur_dc": ("sectionneur", ("Sectionneur", "Disconnector", "قاطع العزل"),
                        ("coupe les panneaux", "isolates the panels", "يفصل الألواح")),
-    "organe_dc": ("sectionneur", None,
-                  ("décision société", "company decision", "قرار الشركة")),
+    # Document CLIENT (annexe PDF) : pas de rôle interne (« décision société »
+    # de l'écran ERP) ; sans calibre servi, aucune seconde ligne.
+    "organe_dc": ("sectionneur", None, ("", "", "")),
     "disjoncteur_ac": ("disjoncteur", ("Disjoncteur", "Circuit breaker", "قاطع التيار"),
                        ("calibre : note de calcul", "rating: design note", "العيار: مذكرة الحساب")),
     "parafoudre_ac": ("parafoudre", ("Parafoudre", "Surge arrester", "مانعة الصواعق"),
@@ -112,6 +113,10 @@ _PICTOS = {
     "reseau": (("path", "M18 2L8 38M18 2l10 36M6 12h24M9 22h18M12 30l12 0M10 22l14 8M26 22l-14 8"),),
     "terre": (("path", "M14 0v8M3 8h22M7 14h14M11 20h6"),),
 }
+# Convention de DESSIN, aucun seuil électrique — décision fondateur 02/12/2026 (l'annexe
+# dessine le schéma du calepinage) : même borne que ``TUILES_MAX`` de
+# frontend/src/features/calepinage/SchemaUnifilairePanel.helpers.js (tuiles dessinées
+# par rangée ; le nombre écrit reste le nombre réel de panneaux).
 _TUILES_MAX = 24
 
 
@@ -220,9 +225,20 @@ def _organes(coffret, clefs, langue):
         titre = str(organe.get("titre") or "").strip()
         nom = noms[_rang(langue)] if noms else (titre or _libelle(famille(organe), langue))
         calibre = str(organe.get("calibre") or "").strip()
-        sortie.append({"nom": nom, "picto": picto,
+        sortie.append({"nom": _nom_en_lignes(nom), "picto": picto,
                        "detail": calibre or (roles[_rang(langue)] if roles else "")})
     return sortie
+
+
+#: Nom d'organe dessiné (``NOM_MAX`` du jumeau web ``apps/web/src/lib/schemaEnBlocs.ts``) :
+#: une ligne (écran ERP) ; un titre servi trop long pour la carte passe sur deux.
+# Convention de DESSIN, aucun seuil électrique — décision fondateur 02/12/2026 (l'annexe
+# dessine le schéma du calepinage) : signes d'un nom de 14 px dans la carte d'organe.
+_NOM_MAX = 17
+
+
+def _nom_en_lignes(nom):
+    return _couper(nom, _NOM_MAX, 2) if len(nom) > _NOM_MAX else [nom]
 
 
 def _titre_bloc(servi, cle, langue):
@@ -534,7 +550,7 @@ _ARABE = re.compile("[؀-ۿ]")
 def _texte(x, y, texte, taille, couleur=_TEXTE_1, poids="400", ancre="start"):
     texte = str(texte)
     if _ARABE.search(texte):
-        texte = "‫%s‬" % texte
+        texte = "\u202b%s\u202c" % texte
     return ('<text x="%s" y="%s" font-size="%s" font-weight="%s" fill="%s" text-anchor="%s">%s</text>'
             % (_n(x), _n(y), _n(taille), poids, couleur, ancre, escape(texte, quote=True)))
 
@@ -631,8 +647,13 @@ def _coffret(titre, boite):
         oy = y + 42 + i * 66
         sortie.append(_rect(x + 12, oy, largeur - 24, 56, 10, _PAPIER))
         sortie.append(_picto(organe["picto"], x + 20, oy + 16))
-        sortie.append(_texte(x + 54, oy + 20, organe["nom"], 14, poids="600"))
-        sortie.append(_lignes(x + 54, oy + 36, _couper(organe["detail"], 19, 2), 14, 12, _TEXTE_2))
+        # Positions du jumeau web (``SchemaEnBlocs.astro::organesDessin``) : nom à
+        # +20 (pas 16) ; un nom sur deux lignes descend le détail d'une ligne et
+        # ne lui en laisse qu'une.
+        noms = organe["nom"]
+        sortie.append(_lignes(x + 54, oy + 20, noms, 16, 14, poids="600"))
+        sortie.append(_lignes(x + 54, oy + 36 + (len(noms) - 1) * 16,
+                              _couper(organe["detail"], 19, 1 if len(noms) > 1 else 2), 14, 12, _TEXTE_2))
     return "".join(sortie)
 
 

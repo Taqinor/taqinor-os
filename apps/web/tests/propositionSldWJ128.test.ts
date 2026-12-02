@@ -414,6 +414,23 @@ describe('SchemaElectrique.astro — le dessin en blocs du calepinage (LOT 6, 02
     expect(plan.bandes[1].y + plan.bandes[1].h).toBe(plan.hauteur);
   });
 
+  it('organe_dc sans calibre : son titre servi sur deux lignes, aucun rôle interne chez le client', async () => {
+    const e = exemple();
+    e.options.avec_batterie.coffret_dc.organes.push({
+      clef: 'organe_dc', repere: 'SOC1', titre: "Coupure d'urgence DC (arrêt rapide)", calibre: null, quantite: 1,
+    });
+    for (const lg of ['fr', 'en', 'ar'] as const) {
+      const plan = planDepuisDocument(parseSchemaElectrique(e)!.options.avec_batterie!, lg)!;
+      const organe = plan.coffretDc!.organes!.find((o) => o.clef === 'organe_dc')!;
+      expect(organe.detail).toBe('');
+      expect(organe.nom.length).toBe(2);
+    }
+    const html = await rendreSchema(e);
+    for (const lg of ['fr', 'en', 'ar'] as const) {
+      expect(texteVisible(dessin(html, 'avec_batterie', lg))).not.toMatch(/décision société|company choice|اختيار الشركة/);
+    }
+  });
+
   it('option cochée sans document : jamais le schéma de l’autre option, aucune note', async () => {
     const e = exemple();
     e.options.sans_batterie = null;

@@ -1245,7 +1245,7 @@ class LeSchemaEnBlocsDeLAnnexe(unittest.TestCase):
                     "ar": ("مفتاح ATS", "تحويل تلقائي شبكة /", "عداد SRM")}
         for langue, (nom, role, compteur) in attendus.items():
             svg = self._svg(_avec_ats_srm(_doc_blocs()), langue)
-            textes = [t.strip("‫‬") for t in _textes(svg)]
+            textes = [t.strip("\u202b\u202c") for t in _textes(svg)]
             for attendu in (nom, role, compteur):
                 self.assertIn(attendu, textes, langue)
             self.assertNotIn("Compteur ONEE", textes, langue)
@@ -1266,9 +1266,44 @@ class LeSchemaEnBlocsDeLAnnexe(unittest.TestCase):
         for langue, bande in (("fr", "Côté panneaux · courant continu"),
                               ("en", "Panel side · direct current"),
                               ("ar", "جهة الألواح · تيار مستمر")):
-            textes = [t.strip("‫‬") for t in _textes(self._svg(doc, langue))]
+            textes = [t.strip("\u202b\u202c") for t in _textes(self._svg(doc, langue))]
             self.assertIn(bande, textes)
-            self.assertIn("Contacteur de délestage", textes, langue)
+            # Titre servi de 23 signes (> _NOM_MAX) : sur deux lignes.
+            self.assertIn("Contacteur de", textes, langue)
+            self.assertIn("délestage", textes, langue)
+
+    def test_un_nom_d_organe_long_tient_dans_sa_carte_sans_role_interne(self):
+        """Revue 02/12/2026 — un titre servi long (``organe_dc``, clef inconnue)
+        passe sur deux lignes (``_NOM_MAX`` = ``NOM_MAX`` du jumeau web) et ne
+        sort plus de la carte ; ``organe_dc`` sans calibre n'écrit aucun rôle
+        (« décision société » est un mot de l'ERP, pas du client)."""
+        long_titre = "Coupure d'urgence DC (arrêt rapide)"
+        self.assertEqual(len(long_titre), 35)
+        doc = _doc_blocs()
+        doc["coffret_dc"]["organes"].append({"clef": "organe_dc", "repere": "SOC1", "titre": long_titre,
+                                             "calibre": None, "quantite": 1})
+        doc["coffret_ac"]["organes"].append({"clef": "relais_futur", "repere": "KM1", "titre": long_titre,
+                                             "calibre": None, "quantite": 1})
+        for langue in ("fr", "en", "ar"):
+            svg = self._svg(doc, langue)
+            racine = ET.fromstring(svg)
+            textes = [t.strip("\u202b\u202c") for t in _textes(svg)]
+            self.assertIn("Coupure d'urgence", textes, langue)
+            self.assertIn("DC (arrêt rapide)", textes, langue)
+            self.assertNotIn(long_titre, textes, langue)
+            for interne in ("décision société", "company decision", "قرار الشركة"):
+                self.assertNotIn(interne, svg, langue)
+            cartes = [r for r in racine.iter(self.ESPACE + "rect") if r.attrib.get("width") == "196"]
+            for t in racine.iter(self.ESPACE + "text"):
+                x = float(t.attrib["x"])
+                carte = next((c for c in cartes if float(c.attrib["x"]) + 54 == x
+                              and float(c.attrib["y"]) <= float(t.attrib["y"])
+                              <= float(c.attrib["y"]) + float(c.attrib["height"])), None)
+                if carte is None:
+                    continue
+                # ≈ 0,55 em par signe (gras 14 px, texte 12 px) : jamais au-delà du bord droit.
+                fin = x + len(t.text or "") * float(t.attrib["font-size"]) * 0.55
+                self.assertLessEqual(fin, float(carte.attrib["x"]) + 196, (langue, t.text))
 
     def test_reduit_en_entier_sous_la_hauteur_bornee(self):
         svg = self._svg(_doc_blocs(), largeur_px=680, hauteur_max_px=400)
