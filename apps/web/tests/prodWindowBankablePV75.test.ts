@@ -352,6 +352,48 @@ describe('prodWindow — même dérate ombrage × horizon que la carte de la pos
     makeProdWindow(ctx).renderProdWindow();
     expect(chiffre('prod-headline')).toBe(makeProd().annualKwh);
   });
+
+  // Revue 18 (B1) — les chemins « Jour » (jour type et date choisie) : tête ET courbe dératées.
+  const DATE_CHOISIE = { month: 0, day: 15, hourlyKw: Array.from({ length: 24 }, (_, h) => (h >= 7 && h <= 18 ? 0.5 : 0)), dailyKwh: 6, yearsAveraged: 10 };
+  // Jour type à 1 kW/h (24 kWh/jour) : la tête arrondie au kWh distingue 24 de 17.
+  const prodJour = (): ScaledProduction => ({ ...makeProd(), typicalDayByMonth: Array.from({ length: 12 }, () => new Array(24).fill(1)) });
+  // La courbe est normalisée sur son propre maximum (aucune graduation en kW) : on lit donc ce
+  // que la fenêtre PASSE au graphe (production et date), pas le SVG.
+  const rendreJour = (extra: Record<string, unknown>) => {
+    setupDom();
+    const ctx = Object.assign(makeCtx(null), { prodScope: 'day', prodScaled: prodJour(), ...extra });
+    const graphs = createGraphs(ctx);
+    const vus: Array<{ prod: ScaledProduction; date: unknown }> = [];
+    const espion = { ...graphs, renderDayGraph: (p: ScaledProduction, d?: unknown) => { vus.push({ prod: p, date: d }); return graphs.renderDayGraph(p, d as never); } };
+    createProdWindow(ctx, makeDom(), { graphs: espion, renderConsumption: () => {}, renderLayoutPanel: () => {}, snapshotActiveAreaResult: () => {}, renderAreasPanel: () => {} }).renderProdWindow();
+    return { tete: document.getElementById('prod-headline')?.textContent ?? '', vu: vus[vus.length - 1] };
+  };
+
+  it('Jour (jour type) : tête et courbe = celles de la production réduite du même facteur', () => {
+    const f = 0.8 * 0.9;
+    const derate = rendreJour({ shadeAnnualFactor: 0.8, horizonAnnualFactor: 0.9 });
+    const attendu = rendreJour({ prodScaled: productionAffichee(prodJour(), f) });
+    const brut = rendreJour({});
+    expect(derate.tete).toBe(attendu.tete);
+    expect(derate.tete).not.toBe(brut.tete);
+    expect(derate.vu.prod.typicalDayByMonth[0]).toEqual(new Array(24).fill(f));
+    expect(derate.vu.date).toBeNull();
+  });
+
+  it('Jour (date choisie) : tête = kWh de la date × facteur, courbe = profil de la date × facteur', () => {
+    const f = 0.8 * 0.9;
+    const derate = rendreJour({ shadeAnnualFactor: 0.8, horizonAnnualFactor: 0.9, prodDay: 15, prodSpecificDate: DATE_CHOISIE });
+    const dateReduite = { ...DATE_CHOISIE, hourlyKw: DATE_CHOISIE.hourlyKw.map((v) => v * f), dailyKwh: DATE_CHOISIE.dailyKwh * f };
+    const attendu = rendreJour({ prodDay: 15, prodSpecificDate: dateReduite });
+    const brut = rendreJour({ prodDay: 15, prodSpecificDate: DATE_CHOISIE });
+    expect(derate.tete).toBe(attendu.tete);
+    expect(derate.tete).not.toBe(brut.tete);
+    expect(derate.vu.date).toEqual(dateReduite);
+    // Facteurs 1 : la date est passée telle quelle.
+    const neutre = rendreJour({ shadeAnnualFactor: 1, horizonAnnualFactor: 1, prodDay: 15, prodSpecificDate: DATE_CHOISIE });
+    expect(neutre.tete).toBe(brut.tete);
+    expect(neutre.vu.date).toBe(DATE_CHOISIE);
+  });
 });
 
 // Revue 18 (B2) — le panneau « Affiner ma consommation » de la même page lit LA production de la fenêtre :
