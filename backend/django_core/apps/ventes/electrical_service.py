@@ -1866,13 +1866,28 @@ def schema_electrique_du_devis(devis, *, standard=False, avec_calepinage=True):
     return {"options": documents, "avis_client": _avis_client(devis, documents, origines)}
 
 
-def rendre_schema_electrique_du_devis(devis, *, langue="fr", largeur_px=None):
+def _rendre_schema_de_l_annexe(devis, document, langue, largeur_px, hauteur_max_px):
+    """Fondateur 02/12/2026 — le dessin de l'annexe PV46 : le schéma EN BLOCS
+    du calepinage (``core/electrique/schema_blocs_svg``) pour un devis OUVERT
+    (``regles_calcul.schema_ats_srm_ouvert`` : brouillon jamais envoyé, envoyé
+    depuis la coupure) ; l'ancien dessin, octet pour octet, pour un devis
+    envoyé avant (``hauteur_max_px`` ne le touche pas)."""
+    from apps.ventes.domain.regles_calcul import schema_ats_srm_ouvert
+    if schema_ats_srm_ouvert(devis):
+        from core.electrique.schema_blocs_svg import rendre_schema_blocs_svg
+        return rendre_schema_blocs_svg(document, langue, largeur_px, hauteur_max_px)
+    from core.electrique.schema_electrique import rendre_schema_electrique_svg
+    return rendre_schema_electrique_svg(document, langue, largeur_px)
+
+
+def rendre_schema_electrique_du_devis(devis, *, langue="fr", largeur_px=None, hauteur_max_px=None):
     """SCHEL-B4 — le SVG du schéma électrique de l'option RANGÉE (celle que
     l'annexe PV46 dessine aujourd'hui), ou ``""``. Comme la planche d'hier
     (PVFCH-ANNEXE), une option sans étude dessinable n'imprime AUCUN schéma —
-    jamais le champ sans découpage sur une pièce technique. Lecture pure."""
-    from core.electrique.schema_electrique import (
-        OPTIONS, SOURCE_LIGNES_DEVIS, rendre_schema_electrique_svg)
+    jamais le champ sans découpage sur une pièce technique. Lecture pure.
+    Dessin : :func:`_rendre_schema_de_l_annexe` (``hauteur_max_px`` : la
+    hauteur au plus du dessin en blocs d'un devis ouvert)."""
+    from core.electrique.schema_electrique import OPTIONS, SOURCE_LIGNES_DEVIS
 
     variante = next((v for v, imposee in _variantes_du_schema(devis) if not imposee), None)
     if variante is None:
@@ -1887,19 +1902,20 @@ def rendre_schema_electrique_du_devis(devis, *, langue="fr", largeur_px=None):
     except _LECTURE_CALEPINAGE_RATEE:
         logger.warning("SCHEL-B4 : chaînes du calepinage illisibles pour %s",
                        getattr(devis, "reference", "?"), exc_info=True)
-    return rendre_schema_electrique_svg(documents[_cle_option(variante)], langue, largeur_px)
+    return _rendre_schema_de_l_annexe(devis, documents[_cle_option(variante)], langue,
+                                      largeur_px, hauteur_max_px)
 
 
-def annexes_par_option(devis, *, langue="fr", largeur_px=None):
+def annexes_par_option(devis, *, langue="fr", largeur_px=None, hauteur_max_px=None):
     """D-ACAL-166 — l'annexe PV46 d'un devis à deux options : une page par
     option, ``[{option, electrical_design, sld_svg}]`` dans l'ordre des options
     (sans, puis avec), SEULEMENT quand le devis porte l'entrée rangée à l'envoi
     (D-ACAL-158) et que les DEUX options ont une conception RANGÉE dessinable
     (D-ACAL-140 : jamais un calcul à la lecture). Sinon ``[]`` : l'annexe reste
     celle d'aujourd'hui, octet pour octet. Chaînes du calepinage par option
-    (D-ACAL-141). Lecture pure, ne lève pas sur une donnée absente."""
-    from core.electrique.schema_electrique import (
-        OPTIONS, SOURCE_LIGNES_DEVIS, rendre_schema_electrique_svg)
+    (D-ACAL-141). Lecture pure, ne lève pas sur une donnée absente. Dessin :
+    :func:`_rendre_schema_de_l_annexe`."""
+    from core.electrique.schema_electrique import OPTIONS, SOURCE_LIGNES_DEVIS
 
     from apps.ventes.conceptions_options import _conceptions_figees
     figees = _conceptions_figees(devis)
@@ -1914,7 +1930,8 @@ def annexes_par_option(devis, *, langue="fr", largeur_px=None):
     if len(rangees) < 2:
         return []
     return [{"option": cle, "electrical_design": designs[cle],
-             "sld_svg": rendre_schema_electrique_svg(documents[cle], langue, largeur_px)}
+             "sld_svg": _rendre_schema_de_l_annexe(devis, documents[cle], langue, largeur_px,
+                                                   hauteur_max_px)}
             for cle in rangees]
 
 

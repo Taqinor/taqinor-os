@@ -436,13 +436,17 @@ class SchemaAtsEtCompteurSrmTest(SimpleTestCase):
             public = es.schema_electrique_public(devis, standard=False, option_totals=_TOTAUX)
             self.assertEqual(self._clefs(public["options"]["avec_batterie"])[-1], "ats")
             self.assertEqual(public["options"]["avec_batterie"]["reseau"]["titre"], "Compteur SRM")
+            # Annexe PDF d'un devis ouvert : le schéma EN BLOCS du calepinage
+            # (fondateur 02/12/2026), l'ATS sous son nom court de l'écran.
             svg = es.rendre_schema_electrique_du_devis(devis, langue="fr", largeur_px=680)
-            self.assertIn("automatique (ATS)", svg)
+            self.assertIn('data-dessin="blocs"', svg)
+            self.assertIn("Inverseur ATS", svg)
+            self.assertIn("bascule automatique", svg)
             self.assertIn("Compteur SRM", svg)
             self.assertNotIn("Compteur ONEE", svg)
             en = es.rendre_schema_electrique_du_devis(devis, langue="en")
             self.assertIn("SRM meter", en)
-            self.assertIn("Automatic transfer switch", en)
+            self.assertIn("ATS switch", en)
 
     def test_devis_ouvert_sans_batterie_aucun_ats(self):
         devis = _FauxDevis(lignes=[
@@ -473,6 +477,60 @@ class SchemaAtsEtCompteurSrmTest(SimpleTestCase):
         with mock.patch.object(es, "_options_de_dessin", return_value={}):
             self.assertEqual(es.schema_electrique_du_devis(devis)["options"], options)
             self.assertEqual(es.rendre_schema_electrique_du_devis(devis), svg)
+
+
+class AnnexeSchemaEnBlocsTest(SimpleTestCase):
+    """Fondateur 02/12/2026 (« ajoute-le aussi à l'annexe du PDF ») — l'annexe
+    PV46 d'un devis OUVERT dessine le schéma en blocs du calepinage ; un devis
+    envoyé avant le 02/12 reçoit l'ancien dessin, octet pour octet."""
+
+    def test_devis_ouvert_le_schema_en_blocs_borne_en_hauteur(self):
+        import re
+        devis = _devis_deux_options_servables()
+        es.build_electrical_design(devis)
+        svg = es.rendre_schema_electrique_du_devis(devis, langue="fr", largeur_px=680,
+                                                   hauteur_max_px=400)
+        self.assertIn('data-dessin="blocs"', svg)
+        self.assertIn('data-schema="electrique"', svg)
+        largeur, hauteur = (float(v) for v in re.search(
+            r'width="([\d.]+)" height="([\d.]+)"', svg).groups())
+        self.assertLessEqual(hauteur, 400.0)
+        self.assertLessEqual(largeur, 680.0)
+        self.assertIn("Batterie", svg)
+
+    def test_devis_envoye_le_1er_decembre_l_ancien_dessin_octet_pour_octet(self):
+        import datetime
+        from core.electrique.schema_electrique import rendre_schema_electrique_svg
+        devis = _devis_deux_options_servables()
+        es.build_electrical_design(devis)
+        devis.statut = "envoye"
+        devis.date_envoi = datetime.datetime(2026, 12, 1, 18, 0)
+        doc = es.schema_electrique_du_devis(devis)["options"]["avec_batterie"]
+        attendu = rendre_schema_electrique_svg(doc, "fr", 680)
+        svg = es.rendre_schema_electrique_du_devis(devis, langue="fr", largeur_px=680,
+                                                   hauteur_max_px=400)
+        self.assertEqual(svg, attendu)
+        self.assertNotIn("data-dessin", svg)
+
+    def test_annexes_par_option_suivent_la_meme_porte(self):
+        import datetime
+        from core.electrique.schema_electrique import rendre_schema_electrique_svg
+        devis = _devis_deux_options_servables()
+        es.build_electrical_design(devis)
+        devis.statut, devis.clauses_appliquees = "envoye", []
+        devis.date_envoi = datetime.datetime(2026, 12, 2, 9, 0)      # envoyé le jour de la règle
+        co.figer_conceptions_des_options(devis)
+        ouvertes = es.annexes_par_option(devis, langue="fr", largeur_px=680, hauteur_max_px=400)
+        self.assertEqual(len(ouvertes), 2)
+        for entree in ouvertes:
+            self.assertIn('data-dessin="blocs"', entree["sld_svg"])
+        devis.date_envoi = datetime.datetime(2026, 12, 1, 18, 0)     # envoyé la veille
+        documents = es.schema_electrique_du_devis(devis)["options"]
+        anciennes = es.annexes_par_option(devis, langue="fr", largeur_px=680, hauteur_max_px=400)
+        self.assertEqual(len(anciennes), 2)
+        for entree in anciennes:
+            self.assertEqual(entree["sld_svg"],
+                             rendre_schema_electrique_svg(documents[entree["option"]], "fr", 680))
 
 
 class RevueSchemaElectriqueTest(SimpleTestCase):
