@@ -8,7 +8,7 @@ import { Badge } from '../../../ui'
 
 const BASES_PUISSANCE = {
   puissance_onduleur: ", celle de l'onduleur",
-  puissance_panneaux: ', celle des panneaux (onduleur non renseigné)',
+  puissance_panneaux: ', celle des panneaux',
 }
 
 function textePuissance(regime) {
@@ -24,8 +24,8 @@ function LigneRegime({ regime }) {
       </p>
     )
   }
-  // Décision du fondateur (02/12/2026) : la puissance retenue est celle de l'onduleur ; les kWc
-  // des panneaux ne la remplacent que tant que l'onduleur n'est pas renseigné.
+  // Décision du fondateur (02/12/2026) : la puissance retenue est la plus petite des deux,
+  // onduleur ou panneaux ; le serveur dit laquelle (`base_puissance`).
   const base = BASES_PUISSANCE[regime.base_puissance] || ''
   return (
     <p className="text-sm" data-testid="acal784-regime">

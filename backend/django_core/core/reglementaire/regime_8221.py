@@ -17,11 +17,12 @@ Textes primaires (lus par la lane de recherche W2 de l'audit du 03/10/2026) :
   à < 5 MW (BT ou MT, chez le distributeur) ; autorisation ≥ 5 MW (MT/HT/THT,
   services déconcentrés de l'énergie après avis technique).
 
-Puissance retenue (décision du fondateur, 02/12/2026) : la puissance AC
-nominale du ou des ONDULEURS (leur somme) — « l'onduleur la limite à 10 kW,
-même avec 29 panneaux » ; base ``puissance_onduleur``. Tant que l'onduleur
-n'est pas connu, la puissance crête des panneaux (kWc DC) la remplace ; base
-``puissance_panneaux``.
+Puissance retenue (décision du fondateur, 02/12/2026) : la PLUS PETITE des
+deux — la puissance AC nominale du ou des onduleurs (leur somme) ou la
+puissance crête des panneaux (kWc DC). « L'onduleur la limite à 10 kW, même
+avec 29 panneaux », et une installation ne délivre pas non plus davantage que
+ses panneaux. La base dit laquelle a été retenue : ``puissance_onduleur`` ou
+``puissance_panneaux``. Quand une seule des deux est connue, c'est elle.
 Le guichet reste « à confirmer » tant que l'arrêté fixant plateforme et
 formulaires (décret art. 25) n'est pas publié. JAMAIS l'ANRE comme guichet.
 
@@ -59,9 +60,10 @@ CODE_HORS_RESEAU = 'declaration_hors_reseau'
 GUICHET_DISTRIBUTEUR = 'distributeur'
 GUICHET_SERVICES_ENERGIE = 'services_deconcentres_energie'
 GUICHET_STATUT = 'a_confirmer'  # arrêté (décret art. 25) non publié
-#: Base de la puissance retenue (décision du fondateur, 02/12/2026).
+#: Base de la puissance retenue (décision du fondateur, 02/12/2026) : celle
+#: des deux puissances qui est la plus petite, ou la seule connue.
 BASE_ONDULEUR = 'puissance_onduleur'    # kW AC nominale des onduleurs
-BASE_PANNEAUX = 'puissance_panneaux'    # kWc DC, onduleur non renseigné
+BASE_PANNEAUX = 'puissance_panneaux'    # kWc DC des panneaux
 
 NIVEAUX = ('BT', 'MT', 'HT', 'THT')
 
@@ -137,10 +139,10 @@ def regime_8221(puissance_dc_kwc=None, puissance_ac_kw=None, niveau=None,
 
     ``puissance_dc_kwc`` / ``puissance_ac_kw`` : puissances TOTALES du site
     (loi 82-21 art. 11 — l'appelant somme les installations). Décision du
-    fondateur (02/12/2026) : la puissance retenue est la puissance AC
-    nominale des onduleurs quand elle est connue (base
-    ``puissance_onduleur``), même si les panneaux font plus de kWc ; sinon
-    les kWc des panneaux la remplacent (base ``puissance_panneaux``).
+    fondateur (02/12/2026) : la puissance retenue est la PLUS PETITE des deux
+    quand les deux sont connues — onduleurs (base ``puissance_onduleur``) ou
+    panneaux (base ``puissance_panneaux``) ; quand une seule est connue,
+    c'est elle.
 
     ``niveau`` : 'BT' | 'MT' | 'HT' | 'THT' | None. La déclaration ne vise que
     la BT : un site non-BT sous le seuil de déclaration n'est couvert par
@@ -159,7 +161,12 @@ def regime_8221(puissance_dc_kwc=None, puissance_ac_kw=None, niveau=None,
     surcharges = surcharges or {}
     dc = _kw(puissance_dc_kwc)
     ac = _kw(puissance_ac_kw)
-    if ac is not None:
+    if ac is not None and dc is not None:
+        # La plus petite des deux : ni plus que les onduleurs, ni plus que
+        # les panneaux (à égalité, l'onduleur est nommé).
+        puissance, base = ((ac, BASE_ONDULEUR) if ac <= dc
+                           else (dc, BASE_PANNEAUX))
+    elif ac is not None:
         puissance, base = ac, BASE_ONDULEUR
     elif dc is not None:
         puissance, base = dc, BASE_PANNEAUX

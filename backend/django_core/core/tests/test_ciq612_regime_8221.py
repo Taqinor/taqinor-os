@@ -43,19 +43,28 @@ class SeuilsTest(unittest.TestCase):
         self.assertEqual(res['guichet'], 'services_deconcentres_energie')
         self.assertNotIn('ANRE', res['libelle'])
 
-    def test_puissance_de_l_onduleur_retenue(self):
-        # Décision du fondateur (02/12/2026) : l'onduleur limite la puissance
-        # (12,07 kWc de panneaux derrière un onduleur de 10 kW, BT).
+    def test_la_plus_petite_des_deux_puissances_est_retenue(self):
+        # Décision du fondateur (02/12/2026) : la plus petite des deux.
+        # 12,07 kWc de panneaux derrière un onduleur de 10 kW, BT : 10 kW.
         res = r.regime_8221(12.07, 10, niveau='BT')
         self.assertEqual(res['code'], 'declaration_bt')
         self.assertEqual(res['puissance_retenue_kw'], 10)
         self.assertEqual(res['base_puissance'], 'puissance_onduleur')
         self.assertEqual(res['base_puissance'], r.BASE_ONDULEUR)
-        plus = r.regime_8221(9, 12)
-        self.assertEqual(plus['puissance_retenue_kw'], 12)
-        self.assertEqual(plus['code'], 'accord_raccordement')
+        # 9 kWc de panneaux sur un onduleur de 12 kW : 9 kW, par les panneaux.
+        moins = r.regime_8221(9, 12)
+        self.assertEqual(moins['puissance_retenue_kw'], 9)
+        self.assertEqual(moins['code'], 'declaration_bt')
+        self.assertEqual(moins['base_puissance'], r.BASE_PANNEAUX)
+        # Les deux au-dessus du seuil : accord, sur la plus petite.
+        grand = r.regime_8221(20.59, 20)
+        self.assertEqual(grand['code'], 'accord_raccordement')
+        self.assertEqual(grand['puissance_retenue_kw'], 20)
+        # À égalité, l'onduleur est nommé.
+        self.assertEqual(r.regime_8221(10, 10)['base_puissance'],
+                         r.BASE_ONDULEUR)
 
-    def test_sans_onduleur_les_kwc_des_panneaux(self):
+    def test_une_seule_puissance_connue_est_retenue(self):
         res = r.regime_8221(12)
         self.assertEqual(res['code'], 'accord_raccordement')
         self.assertEqual(res['puissance_retenue_kw'], 12)

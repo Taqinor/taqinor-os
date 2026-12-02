@@ -227,7 +227,7 @@ class RegimeDuSiteTest(SimpleTestCase):
             hors_reseau=hors_reseau)['regime']
 
     def test_douze_kwc_derriere_un_onduleur_de_dix_kw_publie_la_declaration(self):
-        # Décision du fondateur (02/12/2026) : l'onduleur limite la puissance.
+        # Décision du fondateur (02/12/2026) : la plus petite des deux.
         regime = self._regime(12, 10)
 
         self.assertEqual(regime['code'], 'declaration_bt')
@@ -238,12 +238,15 @@ class RegimeDuSiteTest(SimpleTestCase):
         self.assertTrue(regime['base'].strip())
         self.assertFalse(regime['a_qualifier'])
 
-    def test_la_puissance_retenue_est_celle_de_l_onduleur(self):
+    def test_la_puissance_retenue_est_la_plus_petite_des_deux(self):
+        # 8 kWc de panneaux sur un onduleur de 12 kW : 8 kW, par les panneaux.
         regime = self._regime(8, 12)
-        self.assertEqual(regime['puissance_retenue_kw'], 12)
-        self.assertEqual(regime['code'], 'accord_raccordement')
-        self.assertEqual(regime['base_puissance'], 'puissance_onduleur')
+        self.assertEqual(regime['puissance_retenue_kw'], 8)
+        self.assertEqual(regime['code'], 'declaration_bt')
+        self.assertEqual(regime['base_puissance'], 'puissance_panneaux')
         self.assertEqual(self._regime(12.07, 10)['code'], 'declaration_bt')
+        self.assertEqual(self._regime(20.59, 20)['code'],
+                         'accord_raccordement')
 
     def test_les_exemples_du_contrat_suivent_la_regle(self):
         # L'exemple : onduleur de 8 kW (sa puissance injectée : 8 kVA) ;

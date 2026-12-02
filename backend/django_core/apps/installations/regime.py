@@ -10,8 +10,8 @@ Les trois appelants (création du chantier, ``regime_suggere`` du
 sérialiseur, action ``regime-suggestion``) transmettent la puissance DC
 (kWc), la puissance AC des onduleurs (kW, nomenclature gelée), le niveau de
 tension (CIQ610) et le drapeau hors réseau (AGR602). Décision du fondateur
-(02/12/2026) : le noyau retient la puissance AC des onduleurs quand elle est
-connue, les kWc seulement à défaut.
+(02/12/2026) : le noyau retient la plus petite des deux puissances, celle
+des onduleurs ou celle des panneaux (la seule connue à défaut).
 
 Un chantier ``industriel`` (C&I) dont la puissance est inconnue reçoit
 ``a_qualifier`` (jamais ``non_concerne`` par défaut) ; le gate dossier le
@@ -45,8 +45,8 @@ def suggest_regime_8221(kwc, seuil_declaration=None, seuil_anre=None,
                         type_installation=None):
     """Code régime suggéré (valeur de ``Installation.Regime8221``).
 
-    Fonction pure : délègue au noyau sourcé. ``kw_ac`` (onduleurs) prime sur
-    ``kwc`` quand il est connu (décision du fondateur, 02/12/2026).
+    Fonction pure : délègue au noyau sourcé, qui retient la plus petite de
+    ``kwc`` (panneaux) et ``kw_ac`` (onduleurs) — fondateur, 02/12/2026.
     ``seuil_declaration`` / ``seuil_anre`` = surcharges société (None = seuil
     des textes).
     Puissance inconnue (ou cas non couvert par les textes lus) →

@@ -223,8 +223,8 @@ function guichetRendu(regime) {
   return regime.guichet_statut === 'a_confirmer' ? `${nom} — à confirmer` : nom
 }
 
-// Décision du fondateur (02/12/2026) : la puissance 82-21 est celle de l'onduleur ; le dossier
-// sert les kWc des panneaux tant que l'onduleur n'est pas transmis.
+// Décision du fondateur (02/12/2026) : la puissance 82-21 est la plus petite des deux, onduleur ou
+// panneaux ; le dossier sert les kWc des panneaux du devis et le dit.
 function textePuissanceRegime(regime) {
   const p = regime.puissance_retenue_kw
   if (regime.base_puissance === 'puissance_onduleur') return `Puissance retenue : ${p} kW (onduleur)`

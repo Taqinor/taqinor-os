@@ -902,10 +902,10 @@ def create_installation_from_devis(devis, user, company):
     # surcharges société : kWc DC, kW AC des onduleurs de la nomenclature
     # gelée, niveau de tension (CIQ610), hors réseau. Un chantier C&I à
     # puissance inconnue reçoit « à qualifier ».
-    # Décision du fondateur (02/12/2026) : la puissance retenue est celle des
-    # ONDULEURS (kW AC) pour TOUT marché — 12 kWc de panneaux derrière un
-    # onduleur de 10 kW = déclaration ; les kWc ne servent qu'à défaut
-    # d'onduleur connu.
+    # Décision du fondateur (02/12/2026) : la puissance retenue est la PLUS
+    # PETITE des deux (panneaux, onduleurs) pour TOUT marché — 12 kWc de
+    # panneaux derrière un onduleur de 10 kW = déclaration ; les onduleurs
+    # de la nomenclature sont donc transmis pour chaque chantier.
     from .regime import kw_ac_onduleurs, suggest_for_company
     raccordement_reseau = (
         Installation.RaccordementReseau.HORS_RESEAU
