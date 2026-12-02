@@ -505,3 +505,18 @@ export function planSchema(doc: SchemaDoc): PlanSchema {
     legende: { reseau: coteReseau !== null, batterie: batterie !== null, terre: doc.terre, sections },
   };
 }
+
+// ── Lecture des tables de libellés pour le dessin en blocs (`lib/schemaEnBlocs.ts`) ─────────────
+
+/** Le titre d'un organe dans les trois langues : le français SERVI, EN/AR de la table pour une clef
+    connue (famille avant `#`), sinon le titre servi tel quel (jamais une clef inconnue écartée). */
+export function titreOrganeTri(clef: string, titreServi: string): Tri {
+  const base = TITRES_ORGANES[clef] ?? TITRES_ORGANES[clef.split('#')[0]];
+  return base ? { fr: titreServi, en: base.en, ar: base.ar } : soloTri(titreServi);
+}
+
+/** Le titre d'un bloc côté réseau (« Compteur de production », « Compteur ONEE »…) dans les trois
+    langues ; un titre que la table ne connaît pas reste le titre servi. */
+export function titreBlocTri(titreServi: string): Tri {
+  return TITRES_BLOCS[titreServi] ?? soloTri(titreServi);
+}

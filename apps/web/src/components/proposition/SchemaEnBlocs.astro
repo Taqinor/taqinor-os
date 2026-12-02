@@ -1,0 +1,288 @@
+---
+/**
+ * Le schéma électrique EN BLOCS du calepinage, dessiné en SVG statique sur la page client.
+ *
+ * JUMEAU de `frontend/src/features/calepinage/SchemaUnifilairePanel.jsx::SchemaEnBlocs` (et de ses
+ * sous-blocs `Coffret`, `Onduleur`, `Batterie`, `BlocAc`, `BlocACalculer`, `Lignes`, pictogrammes
+ * `PICTOS` et symbole de terre) et des règles `csch-*` de
+ * `frontend/src/styles/calepinage/53-etape-electrique.css`, avec les jetons CLAIRS de
+ * `49-jetons-v2.css` : mêmes boîtes, liaisons, flèches, tailles de texte et couleurs que l'atelier —
+ * un dessin clair, même sur la page sombre. Le plan vient de
+ * `lib/schemaEnBlocs.ts::planDepuisDocument`. Les gestes de l'atelier (clic vers un réglage, zoom,
+ * édition, exports) ne sont pas portés.
+ *
+ * Arabe : la géométrie reste de gauche à droite ; seule une ligne qui contient de l'arabe s'écrit de
+ * droite à gauche, calée sur le même bord que dans l'atelier.
+ */
+import { couperTexte, type PlanEnBlocs, type PlanOrgane, type Point } from '../../lib/schemaEnBlocs';
+
+interface Props {
+  plan: PlanEnBlocs;
+  /** Identifiant unique de la flèche (plusieurs dessins par page : une option × une langue). */
+  idFleche: string;
+  /** Nom accessible du dessin, dans sa langue. */
+  label: string;
+}
+
+const { plan, idFleche, label } = Astro.props;
+const { largeur, hauteur, bandes, chaines, coffretDc, onduleur: o, blocsAc, liaisons, terre } = plan;
+const xMax = terre ? Math.max(...terre.descentes.map(([x]) => x)) : 0;
+
+type Ancre = 'start' | 'middle' | 'end';
+const ARABE = /[؀-ۿ]/;
+/** Attributs d'une ligne : une ligne arabe s'écrit de droite à gauche sans quitter son bord. */
+const ecrire = (t: string, ancre: Ancre = 'start'): Record<string, string> => {
+  if (ARABE.test(t)) return { direction: 'rtl', 'text-anchor': ancre === 'start' ? 'end' : ancre === 'end' ? 'start' : 'middle' };
+  return ancre === 'start' ? {} : { 'text-anchor': ancre };
+};
+/** Dans une ligne arabe, chaque valeur latine (« 6 mm² », « 48.2 kWh », « ONEE ») est isolée de
+    gauche à droite (LRI … PDI) : sinon l'algorithme bidi écrit « mm² 6 ». */
+const RUN_LATIN = /[A-Za-z0-9][A-Za-z0-9.,²×/+\- ]*[A-Za-z0-9²]|[A-Za-z0-9]/g;
+const isoler = (t: string): string => (ARABE.test(t) ? t.replace(RUN_LATIN, (m) => `⁦${m}⁩`) : t);
+/** `Lignes` de l'atelier : une ligne tous les `pas` pixels. */
+const lignes = (x: number, y: number, ls: string[], pas: number, ancre: Ancre = 'start') =>
+  ls.map((t, i) => ({ x, y: y + i * pas, t: isoler(t), attrs: ecrire(t, ancre) }));
+const pts = (p: Point[]): string => p.map((q) => q.join(',')).join(' ');
+
+/** Les organes d'un coffret, aux positions de `Coffret` (nom à +20, calibre ou rôle à +36, pas 14).
+    Un nom servi sur deux lignes laisse UNE ligne au calibre (organe inconnu de l'atelier seulement). */
+const organesDessin = (x: number, y: number, organes: PlanOrgane[]) =>
+  organes.map((org, i) => {
+    const oy = y + 42 + i * 66;
+    const nom = lignes(x + 54, oy + 20, org.nom, 16);
+    const yDetail = oy + 36 + (org.nom.length - 1) * 16;
+    return { org, oy, nom, detail: lignes(x + 54, yDetail, couperTexte(org.detail, 19, org.nom.length > 1 ? 1 : 2), 14) };
+  });
+
+// Onduleur : pile verticale centrée (pictogramme 64, titre 16, puissance 20, lignes 12, pastille 22).
+const lignesOnd = [...o.designation, ...(o.entrees ? [o.entrees] : [])];
+const total = 88 + (o.puissance ? 28 : 0) + 22 + Math.max(0, lignesOnd.length - 1) * 16 + 10 + 22;
+const icone = o.y + Math.max(16, (o.h - total) / 2);
+const cxO = o.x + o.l / 2;
+const titreO = icone + 88;
+const puissanceO = o.puissance ? titreO + 28 : null;
+const designationO = (puissanceO ?? titreO) + 22;
+const piluleO = designationO + Math.max(0, lignesOnd.length - 1) * 16 + 10;
+
+const coffrets = [
+  ...(coffretDc ? [{ x: coffretDc.x, y: coffretDc.y, l: coffretDc.l, h: coffretDc.h, titre: coffretDc.titre, detail: coffretDc.detail, organes: coffretDc.organes }] : []),
+  ...blocsAc
+    .filter((b) => b.cle === 'coffret_ac' && !b.aCalculer)
+    .map((b) => ({ x: b.x, y: b.y, l: b.l, h: b.h, titre: b.titreCoffret ?? '', detail: null, organes: b.organes ?? [] })),
+].map((c) => ({ ...c, dessin: organesDessin(c.x, c.y, c.organes), lignesDetail: c.detail ? lignes(c.x + 12, c.y + 50, c.detail, 16) : [] }));
+
+const blocsSimples = blocsAc
+  .filter((b) => b.cle !== 'coffret_ac' || b.aCalculer)
+  .map((b) => {
+    const cx = b.x + b.l / 2;
+    const titre = b.titre ?? [];
+    const detail = b.detail ?? [];
+    if (b.aCalculer) {
+      const tot = titre.length * 17 + 18;
+      const y0 = b.y + (b.h - tot) / 2;
+      return { b, cx, y0, creux: true, titre: lignes(cx, y0 + 14, titre, 17, 'middle'), detail: [], mentionY: y0 + titre.length * 17 + 14 };
+    }
+    const ic = b.cle === 'tgbt' || b.aConfirmer ? 0 : 40;
+    const tot = ic + (ic ? 6 : 0) + titre.length * 17 + detail.length * 16;
+    const y0 = b.y + (b.h - tot) / 2;
+    return {
+      b,
+      cx,
+      y0,
+      creux: false,
+      titre: lignes(cx, y0 + ic + (ic ? 6 : 0) + 14, titre, 17, 'middle'),
+      detail: lignes(cx, y0 + ic + (ic ? 6 : 0) + titre.length * 17 + 12, detail, 16, 'middle'),
+      mentionY: b.y + b.h - 15,
+    };
+  });
+const etiquettes = liaisons.flatMap((l) => (l.etiquette ? lignes(l.etiquette.x, l.etiquette.y, l.etiquette.lignes, 16) : []));
+---
+
+<svg
+  width={largeur}
+  height={hauteur}
+  viewBox={`0 0 ${largeur} ${hauteur}`}
+  class="csch-blocs-svg"
+  xmlns="http://www.w3.org/2000/svg"
+  style={`max-width:${largeur}px;min-width:${Math.ceil(largeur * 0.75)}px`}
+  role="img"
+  aria-label={label}
+>
+  {plan.batterie && (
+    <defs>
+      <marker id={idFleche} viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M0 1L10 5L0 9z" class="csch-fleche" />
+      </marker>
+    </defs>
+  )}
+  {bandes.map((b) => (
+    <g>
+      <rect x="0.5" y={b.y + 0.5} width={largeur - 1} height={b.h - 1} rx="10" class="csch-bande" />
+      <text x="16" y={b.y + 22} class="csch-t12 csch-gras csch-attenue" {...ecrire(b.libelle)}>{isoler(b.libelle)}</text>
+    </g>
+  ))}
+  {terre && (
+    <g class="csch-terre">
+      <path d={`M${terre.x1} ${terre.y}H${xMax}`} />
+      {terre.descentes.map(([x, y]) => <path d={`M${x} ${y}V${terre.y}`} />)}
+      <g transform={`translate(${terre.x1 - 14} ${terre.y})`} class="csch-terre-symbole"><path d="M14 0v8M3 8h22M7 14h14M11 20h6" /></g>
+    </g>
+  )}
+  {liaisons.map((l) => (
+    <polyline
+      points={pts(l.points)}
+      class={l.couleur ? 'csch-liaison' : `csch-liaison csch-liaison-ac${l.aCalculer ? ' csch-liaison-creux' : ''}`}
+      style={l.couleur ? `stroke:${l.couleur}` : undefined}
+    />
+  ))}
+  {etiquettes.map((t) => <text x={t.x} y={t.y} class="csch-t12 csch-gras csch-etiquette" {...t.attrs}>{t.t}</text>)}
+  {chaines.map((c) => (
+    <g>
+      <rect x={c.x} y={c.y} width="214" height={c.h} rx="10" class="csch-zone" />
+      <rect x={c.x + 8} y={c.y + 11} width="12" height="12" rx="3" class="csch-couleur" style={c.couleur ? `fill:${c.couleur}` : undefined} />
+      <text x={c.x + 26} y={c.y + 22} class="csch-t14" {...ecrire(c.libelle)}>{isoler(c.libelle)}</text>
+      {Array.from({ length: c.glyphes.n }, (_, i) => (
+        <rect
+          x={c.x + 8 + i * (c.glyphes.l + c.glyphes.gap)}
+          y={c.y + 32}
+          width={c.glyphes.l}
+          height={c.hGlyphe}
+          rx="2"
+          class="csch-glyphe"
+          style={c.couleur ? `fill:${c.couleur}` : undefined}
+        />
+      ))}
+      {c.detail && <text x={c.x + 8} y={c.y + c.yDetail} class="csch-t12 csch-attenue">{c.detail}</text>}
+    </g>
+  ))}
+  {coffrets.map((c) => (
+    <g>
+      <rect x={c.x} y={c.y} width={c.l} height={c.h} rx="10" class="csch-boite" />
+      <text x={c.x + 12} y={c.y + 28} class="csch-t14" {...ecrire(c.titre)}>{isoler(c.titre)}</text>
+      {c.lignesDetail.map((t) => <text x={t.x} y={t.y} class="csch-t12 csch-attenue" {...t.attrs}>{t.t}</text>)}
+      {c.dessin.map(({ org, oy, nom, detail }) => (
+        <g>
+          <rect x={c.x + 12} y={oy} width={c.l - 24} height="56" rx="8" class="csch-organe" />
+          <g transform={`translate(${c.x + 20} ${oy + 16})`} class="csch-picto">
+            {org.picto === 'parafoudre' && (<><rect x="6" y="3" width="12" height="14" rx="1" /><path d="M13 6l-3 4h4l-3 4M12 17v4M8 21h8" /></>)}
+            {org.picto === 'sectionneur' && (<><path d="M3 12h6M15 12h6M9 12l6-5" /><circle cx="9" cy="12" r="1.5" /><circle cx="15" cy="12" r="1.5" /></>)}
+            {org.picto === 'disjoncteur' && (<><path d="M12 2v6M12 16v6M12 8l5 6" /><path d="M9 10h-3M9 13h-3" /></>)}
+            {org.picto === 'fusible' && (<><rect x="4" y="9" width="16" height="6" rx="1" /><path d="M2 12h2M20 12h2M7 12h10" /></>)}
+          </g>
+          {nom.map((t) => <text x={t.x} y={t.y} class="csch-t14" {...t.attrs}>{t.t}</text>)}
+          {detail.map((t) => <text x={t.x} y={t.y} class="csch-t12 csch-attenue" {...t.attrs}>{t.t}</text>)}
+        </g>
+      ))}
+    </g>
+  ))}
+  <g>
+    <rect x={o.x} y={o.y} width={o.l} height={o.h} rx="10" class="csch-boite" />
+    <g transform={`translate(${cxO - 32} ${icone})`} class="csch-picto csch-picto-fin">
+      <rect x="4" y="4" width="56" height="56" rx="4" /><path d="M8 56L56 8" /><path d="M14 18h16M14 24h16" /><path d="M36 46c3-5 6-5 9 0s6 5 9 0" />
+    </g>
+    <text x={cxO} y={titreO} class="csch-t16" {...ecrire(o.titre, 'middle')}>{isoler(o.titre)}</text>
+    {puissanceO !== null && <text x={cxO} y={puissanceO} text-anchor="middle" class="csch-t20">{o.puissance}</text>}
+    {lignes(cxO, designationO, lignesOnd, 16, 'middle').map((t) => <text x={t.x} y={t.y} class="csch-t12 csch-attenue" {...t.attrs}>{t.t}</text>)}
+    <rect x={cxO - 64} y={piluleO} width="128" height="22" rx="11" class="csch-pilule" />
+    <text x={cxO} y={piluleO + 15} class="csch-t12 csch-pilule-texte" {...ecrire(o.pilule, 'middle')}>{isoler(o.pilule)}</text>
+  </g>
+  {plan.batterie && (
+    <>
+      <polyline points={pts(plan.batterie.lien)} class="csch-liaison csch-liaison-batterie" marker-start={`url(#${idFleche})`} marker-end={`url(#${idFleche})`} />
+      <g>
+        <rect x={plan.batterie.x} y={plan.batterie.y} width={plan.batterie.l} height={plan.batterie.h} rx="10" class="csch-boite" />
+        <g transform={`translate(${plan.batterie.x + 12} ${plan.batterie.y + 10})`} class="csch-picto">
+          <rect x="1" y="4" width="20" height="11" rx="2" /><path d="M23 7v5M5 8v3M9 8v3M13 8v3" />
+        </g>
+        <text x={plan.batterie.x + 44} y={plan.batterie.y + 24} class="csch-t14" {...ecrire(plan.batterie.titre)}>{isoler(plan.batterie.titre)}</text>
+        {lignes(plan.batterie.x + 12, plan.batterie.y + 52, plan.batterie.lignes, 16).map((t) => (
+          <text x={t.x} y={t.y} class="csch-t12 csch-attenue" {...t.attrs}>{t.t}</text>
+        ))}
+      </g>
+    </>
+  )}
+  {blocsSimples.map((d) => (
+    <g>
+      <rect x={d.b.x} y={d.b.y} width={d.b.l} height={d.b.h} rx="10" class={d.creux ? 'csch-boite csch-boite-creux' : 'csch-boite'} />
+      {!d.creux && d.b.cle === 'compteur' && (
+        <g transform={`translate(${d.cx - 18} ${d.y0 + 2})`} class="csch-picto csch-picto-fin">
+          <circle cx="18" cy="18" r="15" /><path d="M11 21l3-6 3 6M20 15v6M20 18h5" />
+        </g>
+      )}
+      {!d.creux && d.b.cle === 'reseau' && (
+        <g transform={`translate(${d.cx - 18} ${d.y0})`} class="csch-picto csch-picto-fin">
+          <path d="M18 2L8 38M18 2l10 36M6 12h24M9 22h18M12 30l12 0M10 22l14 8M26 22l-14 8" />
+        </g>
+      )}
+      {d.titre.map((t) => <text x={t.x} y={t.y} class={d.creux ? 'csch-t14 csch-attenue' : 'csch-t14'} {...t.attrs}>{t.t}</text>)}
+      {d.detail.map((t) => <text x={t.x} y={t.y} class="csch-t12 csch-attenue" {...t.attrs}>{t.t}</text>)}
+      {d.creux && <text x={d.cx} y={d.mentionY} class="csch-t12 csch-attenue" {...ecrire(d.b.mention ?? '', 'middle')}>{isoler(d.b.mention ?? '')}</text>}
+      {d.b.aConfirmer && (
+        <>
+          <rect x={d.cx - 46} y={d.b.y + d.b.h - 30} width="92" height="22" rx="11" class="csch-pilule" />
+          <text x={d.cx} y={d.mentionY} class="csch-t12 csch-pilule-texte" {...ecrire(d.b.mention ?? '', 'middle')}>{isoler(d.b.mention ?? '')}</text>
+        </>
+      )}
+    </g>
+  ))}
+  {terre && <text x={terre.x1 + 20} y={terre.y + 19} class="csch-t12 csch-gras csch-etiquette csch-terre-texte" {...ecrire(terre.libelle)}>{isoler(terre.libelle)}</text>}
+</svg>
+
+<style>
+  /* Jetons clairs de l'atelier (`49-jetons-v2.css`) : le dessin reste clair sur la page sombre. */
+  .csch-blocs-svg {
+    --cal-papier: rgb(245 244 240);
+    --cal-surface: rgb(255 255 255);
+    --cal-surface-2: rgb(235 233 226);
+    --cal-texte-1: rgb(12 19 53);
+    --cal-texte-2: rgb(74 80 114);
+    --cal-texte-3: rgb(101 107 140);
+    --cal-filet-fort: rgba(12, 19, 53, 0.14);
+    display: block;
+    width: 100%;
+    height: auto;
+    overflow: visible;
+    direction: ltr;
+  }
+  /* Règles `csch-*` de `53-etape-electrique.css`, telles quelles. */
+  .csch-blocs-svg text {
+    font-family: 'Noto Sans Arabic', 'Hanken Grotesk', ui-sans-serif, system-ui, sans-serif;
+    fill: var(--cal-texte-1);
+  }
+  .csch-blocs-svg .csch-t12 { font-size: 12px; }
+  .csch-blocs-svg .csch-t14 { font-size: 14px; font-weight: 600; }
+  .csch-blocs-svg .csch-t16 { font-size: 16px; font-weight: 600; }
+  .csch-blocs-svg .csch-t20 {
+    font-size: 20px;
+    font-weight: 600;
+    font-family: 'Noto Sans Arabic', 'Archivo', 'Hanken Grotesk', ui-sans-serif, system-ui, sans-serif;
+  }
+  .csch-blocs-svg .csch-gras { font-weight: 600; }
+  .csch-blocs-svg .csch-attenue { fill: var(--cal-texte-2); }
+  .csch-bande { fill: color-mix(in oklch, var(--cal-surface-2) 55%, transparent); stroke: none; rx: 18px; }
+  .csch-boite {
+    fill: var(--cal-surface);
+    stroke: var(--cal-filet-fort);
+    stroke-width: 1;
+    rx: 16px;
+    filter: drop-shadow(0 6px 14px color-mix(in oklch, var(--cal-texte-1) 10%, transparent));
+  }
+  .csch-organe { fill: var(--cal-papier); stroke: none; rx: 10px; }
+  .csch-picto { fill: none; stroke: var(--cal-texte-1); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .csch-picto-fin { stroke-width: 2; }
+  .csch-pilule { fill: var(--cal-surface-2); }
+  .csch-blocs-svg .csch-pilule-texte { fill: var(--cal-texte-2); }
+  .csch-liaison { fill: none; stroke: var(--cal-texte-1); stroke-width: 2.5; }
+  .csch-zone { fill: transparent; stroke: transparent; }
+  .csch-couleur,
+  .csch-glyphe { fill: var(--cal-texte-1); }
+  .csch-glyphe { stroke: var(--cal-texte-1); stroke-width: 2; }
+  .csch-etiquette { paint-order: stroke; stroke: var(--cal-papier); stroke-width: 4px; stroke-linejoin: round; }
+  .csch-terre path { fill: none; stroke: var(--cal-texte-3); stroke-width: 2; stroke-dasharray: 6 4; }
+  .csch-terre .csch-terre-symbole path { stroke-dasharray: none; stroke-linecap: round; }
+  .csch-blocs-svg .csch-terre-texte { fill: var(--cal-texte-2); }
+  .csch-boite.csch-boite-creux { fill: transparent; stroke: var(--cal-texte-3); stroke-width: 1.5; stroke-dasharray: 6 4; filter: none; }
+  .csch-liaison.csch-liaison-creux { stroke: var(--cal-texte-3); stroke-width: 2; stroke-dasharray: 6 4; }
+  .csch-liaison.csch-liaison-batterie { stroke: var(--cal-texte-2); stroke-width: 2; }
+  .csch-fleche { fill: var(--cal-texte-2); }
+</style>

@@ -267,9 +267,12 @@ def schema_electrique_ouvert(devis) -> bool:
 def schema_ats_srm_ouvert(devis) -> bool:
     """Fondateur 02/12/2026 — le schéma électrique de ce devis dessine-t-il
     l'ATS (options avec batterie) et le « Compteur SRM » ? Voir
-    :data:`COUPURE_SCHEMA_ATS_SRM`. Pas de drapeau de rendu : le dessin changé
-    (``sld_svg``) entre lui-même dans l'empreinte des données du PDF des seuls
-    devis ouverts."""
+    :data:`COUPURE_SCHEMA_ATS_SRM`. Choisit AUSSI le dessin de l'annexe PV46
+    (fondateur 02/12/2026) : ouvert, le schéma en blocs du calepinage
+    (``core/electrique/schema_blocs_svg``) ; envoyé avant, l'ancien dessin,
+    octet pour octet (``electrical_service._rendre_schema_de_l_annexe``). Pas
+    de drapeau de rendu : le dessin changé (``sld_svg``) entre lui-même dans
+    l'empreinte des données du PDF des seuls devis ouverts."""
     return _ouvert_aux_nouveaux_rendus(devis, REGLES_POSE_REELLE_2111,
                                        COUPURE_SCHEMA_ATS_SRM)
 
