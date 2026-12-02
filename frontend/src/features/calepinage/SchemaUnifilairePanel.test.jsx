@@ -755,6 +755,26 @@ describe('planDepuisDocument — le document schema_electrique (lot 6)', () => {
     const blocs = dessiner(plan)
     for (const texte of ['Inverseur ATS', 'Compteur SRM']) expect(blocs).toHaveTextContent(texte)
     expect(blocs).not.toHaveTextContent('Compteur ONEE')
+    // Trois organes côté réseau : la bande garde ses 300 px et la terre sa place (rien ne bouge).
+    const ac = plan.bandes.find((b) => b.cle === 'ac')
+    expect(ac.h).toBe(300)
+    expect(plan.terre.y).toBe(ac.y + 267)
+  })
+
+  it('02/12/2026 — quatre organes côté réseau : la bande et la terre descendent, le coffret n\'est jamais coupé', () => {
+    const d = doc('avec_batterie')
+    d.coffret_ac.organes.push(
+      { clef: 'ddr', repere: 'DDR1', titre: 'Différentiel type A', calibre: null, quantite: 1 },
+      { clef: 'ats', repere: null, titre: 'Inverseur de source automatique (ATS)', calibre: null, quantite: 1 },
+    )
+    const plan = planDepuisDocument(d)
+    const coffret = plan.blocsAc.find((b) => b.cle === 'coffret_ac')
+    expect(coffret.organes).toHaveLength(4)
+    const ac = plan.bandes.find((b) => b.cle === 'ac')
+    expect(coffret.y + coffret.h).toBeLessThan(plan.terre.y)
+    expect(plan.terre.y).toBe(coffret.y + coffret.h + 23)
+    expect(ac.y + ac.h).toBe(plan.hauteur)
+    expect(ac.h).toBe(plan.terre.y - ac.y + 33)
   })
 
   it('sans batterie : aucune carte, aucune liaison, aucune ligne de légende « batterie »', () => {

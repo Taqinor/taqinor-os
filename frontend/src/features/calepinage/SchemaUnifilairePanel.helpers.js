@@ -386,11 +386,21 @@ export function planSchemaEnBlocs(schema, resultat) {
   })
   if (organesAc.length) blocsAc[0].organes = organesAc
 
+  // 02/12/2026 — un coffret côté réseau de QUATRE organes ou plus (l'inverseur ATS d'une option avec batterie)
+  // dépassait la bande de 300 px et le bas du dessin était coupé : la bande, la ligne de terre et le dessin
+  // s'allongent alors d'autant. Jusqu'à trois organes, rien ne bouge. Même règle dans le jumeau de la page client
+  // (`apps/web/src/lib/schemaEnBlocs.ts`).
+  const coffretAc = blocsAc.find((b) => b.cle === 'coffret_ac' && !b.aCalculer)
+  const basCoffretAc = coffretAc ? coffretAc.y + coffretAc.h - yAc : 0
+  const allonge = basCoffretAc > 300 - 28
+  const yTerre = allonge ? basCoffretAc + 23 : 267
+  const hAc = allonge ? yTerre + 33 : 300
+
   // Terre : seulement quand le schéma SERVI en trace une (liaison en pointillé du SVG du serveur).
-  const coffrets = [coffretDc, blocsAc.find((b) => b.cle === 'coffret_ac' && !b.aCalculer)].filter(Boolean)
+  const coffrets = [coffretDc, coffretAc].filter(Boolean)
   const terre = /stroke-dasharray/.test(String(schema?.svg ?? ''))
     ? {
-      y: yAc + 267,
+      y: yAc + yTerre,
       x1: 82,
       descentes: [...coffrets.map((c) => [c.x + c.l / 2, c.y + c.h]), [ox + 80, onduleur.y + onduleur.h]],
       libelle: `Terre : ${[coffrets.length ? (coffrets.length > 1 ? 'coffrets' : 'coffret') : null, 'onduleur'].filter(Boolean).join(', ')} et structure`,
@@ -406,10 +416,10 @@ export function planSchemaEnBlocs(schema, resultat) {
   ]
   return {
     largeur,
-    hauteur: yAc + 300,
+    hauteur: yAc + hAc,
     bandes: [
       { cle: 'dc', y: 0, h: hDc, libelle: 'Côté panneaux · courant continu' },
-      { cle: 'ac', y: yAc, h: 300, libelle: 'Côté réseau · courant alternatif' },
+      { cle: 'ac', y: yAc, h: hAc, libelle: 'Côté réseau · courant alternatif' },
     ],
     chaines: rangees,
     coffretDc,

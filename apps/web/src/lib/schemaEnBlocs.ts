@@ -16,7 +16,7 @@
  *    (pictogramme du sectionneur), rangé après les organes connus de son coffret (l'ERP l'omet) ;
  *    un nom qui ne tient pas sur une ligne passe sur deux (le calibre garde alors une ligne) ;
  *  - un coffret côté réseau de quatre organes ou plus (ATS) allonge la bande côté réseau au lieu
- *    de déborder du dessin (l'atelier le coupe) ; jusqu'à trois organes, géométrie identique ;
+ *    de déborder du dessin — règle reportée dans l'atelier le 02/12/2026, les deux jumeaux restent identiques ;
  *  - `docPourClient` : la page client ne dessine RIEN d'incertain (côté réseau non calculé, étage
  *    moyenne tension « à confirmer ») — règle du lot 6, déjà tenue par `planSchema`.
  *
@@ -584,7 +584,7 @@ function planSchemaEnBlocs(e: EntreesGeometrie, lg: Langue): PlanEnBlocs | null 
     blocsAc[0].titreCoffret = T.coffretAc;
   }
 
-  // Ajout du jumeau (l'atelier coupe ce cas) : un coffret côté réseau de QUATRE organes ou plus (ex.
+  // Même règle que l'atelier (02/12/2026) : un coffret côté réseau de QUATRE organes ou plus (ex.
   // l'inverseur ATS d'une option avec batterie) dépasse la bande de 300 px. La bande, la ligne de
   // terre et le dessin s'allongent alors d'autant ; jusqu'à trois organes, rien ne bouge.
   const coffretAc = blocsAc.find((b) => b.cle === 'coffret_ac' && !b.aCalculer);

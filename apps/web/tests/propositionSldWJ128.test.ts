@@ -397,6 +397,14 @@ describe('SchemaElectrique.astro — le dessin en blocs du calepinage (LOT 6, 02
     expect(fr).toContain('bascule automatique');
     expect(fr).toContain('Relais de');
     expect(fr).toContain('découplage');
+    // « Compteur SRM » (bloc réseau d'un devis ouvert) traduit par TITRES_BLOCS dans les dessins EN / AR.
+    e.options.avec_batterie.reseau.titre = 'Compteur SRM';
+    const html = await rendreSchema(e);
+    expect(dessin(html, 'avec_batterie', 'fr')).toContain('Compteur SRM');
+    expect(dessin(html, 'avec_batterie', 'en')).toContain('SRM meter');
+    expect(dessin(html, 'avec_batterie', 'ar')).toContain('عداد');
+    expect(dessin(html, 'avec_batterie', 'ar')).toContain('SRM');
+    expect(dessin(html, 'avec_batterie', 'en')).toContain('ATS transfer');
     const plan = planDepuisDocument(parseSchemaElectrique(e)!.options.avec_batterie!, 'fr')!;
     const coffret = plan.blocsAc.find((b) => b.cle === 'coffret_ac')!;
     expect(coffret.organes!.map((o) => o.clef).slice(-2)).toEqual(['ats', 'organe_futur']);
