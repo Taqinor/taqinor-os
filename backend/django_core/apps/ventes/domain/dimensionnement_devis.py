@@ -407,6 +407,27 @@ def lignes_vendues_de_l_option(devis, variante):
     return filter_lines_for_option(lignes_vendues(devis), option, devis=devis)
 
 
+def _compter_modules_du_devis(devis):
+    """Le NOMBRE de modules batterie des lignes réelles (0 = aucun).
+
+    Lecteurs en aval — une ligne BATTERIE : son rôle RANGÉ d'abord
+    (``domain.classe_ligne.est``, même lecture que la resynchronisation),
+    sinon les mots-clés d'hier. Un compte à 0 sur une batterie au nom muet
+    faisait écrire ``battery: None`` dans la cible d'« Appliquer », et la
+    resynchronisation (qui lit le rôle) SUPPRIMAIT la ligne de batterie."""
+    from apps.ventes.domain.classe_ligne import est
+    from apps.ventes.services import _is_battery
+
+    total = 0
+    # AMOT31 — lignes VENDUES de l'option avec (jamais une optionnelle).
+    for ligne in lignes_vendues(devis, 'avec'):
+        if not est(ligne, _is_battery, lambda li=ligne: _is_battery(
+                getattr(li, 'designation', '') or ''), devis=devis):
+            continue
+        total += int(_num(getattr(ligne, 'quantite', 0)))
+    return total
+
+
 def _lignes_produit_du_devis(devis):
     """Les LIGNES PRODUIT réellement facturées par ce devis, ou ``[]``.
 

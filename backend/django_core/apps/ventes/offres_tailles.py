@@ -1390,6 +1390,7 @@ def _banque_du_devis(contexte, kwc):
     tailles (:func:`_remplissage_ok`) : trois cartes, un seul critère.
     """
     from apps.ventes.dimensionnement import capacite_batterie_des_lignes
+    from apps.ventes.domain.dimensionnement_devis import _compter_modules_du_devis
 
     capacite = _positif(capacite_batterie_des_lignes(contexte.devis))
     if capacite is None:
@@ -1403,28 +1404,6 @@ def _banque_du_devis(contexte, kwc):
         banque['nb_modules'] = modules
         banque['module_kwh'] = round(float(contexte.module_batterie_kwh), 2)
     return banque
-
-
-def _compter_modules_du_devis(devis):
-    """Le NOMBRE de modules batterie des lignes réelles (0 = aucun).
-
-    Lecteurs en aval — une ligne BATTERIE : son rôle RANGÉ d'abord
-    (``domain.classe_ligne.est``, même lecture que la resynchronisation),
-    sinon les mots-clés d'hier. Un compte à 0 sur une batterie au nom muet
-    faisait écrire ``battery: None`` dans la cible d'« Appliquer », et la
-    resynchronisation (qui lit le rôle) SUPPRIMAIT la ligne de batterie."""
-    from apps.ventes.domain.classe_ligne import est
-    from apps.ventes.domain.dimensionnement_devis import lignes_vendues
-    from apps.ventes.services import _is_battery
-
-    total = 0
-    # AMOT31 — lignes VENDUES de l'option avec (jamais une optionnelle).
-    for ligne in lignes_vendues(devis, 'avec'):
-        if not est(ligne, _is_battery, lambda li=ligne: _is_battery(
-                getattr(li, 'designation', '') or ''), devis=devis):
-            continue
-        total += int(_num(getattr(ligne, 'quantite', 0)))
-    return total
 
 
 # ════════════════════════════════════════════════════════════════════════════
@@ -2012,6 +1991,7 @@ def _layout_de_la_taille(devis, contexte, nb_panneaux, modules,
     # des modules de la taille (ou, à défaut, de ceux que le devis vend déjà)
     # quand le module est connu ; sinon une batterie DÉCLARÉE, sans kWh
     # inventé.
+    from apps.ventes.domain.dimensionnement_devis import _compter_modules_du_devis
     nb_modules = int(modules or 0) or int(_compter_modules_du_devis(devis) or 0)
     if nb_modules > 0:
         module_kwh = _num(getattr(contexte, 'module_batterie_kwh', None), 0.0)

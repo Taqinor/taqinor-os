@@ -34,6 +34,7 @@ from rest_framework.test import APIClient
 from apps.crm.models import Client, Lead
 from apps.stock.models import Produit
 from apps.ventes import offres_tailles as ot
+from apps.ventes.domain.dimensionnement_devis import _compter_modules_du_devis
 from apps.ventes.models import Devis, LigneDevis, ShareLink
 
 User = get_user_model()
@@ -232,7 +233,7 @@ class LecteursAvalRoleRangeTaillesTests(SimpleTestCase):
     def test_comptes_de_la_taille_lisent_le_role_range(self):
         devis, _ = self._devis()
         self.assertEqual(ot._compter_panneaux_du_devis(devis), 30)
-        self.assertEqual(ot._compter_modules_du_devis(devis), 2)
+        self.assertEqual(_compter_modules_du_devis(devis), 2)
 
     def test_la_cible_d_appliquer_garde_la_batterie_vendue(self):
         # Le trou d'argent : modules à 0 ⇒ ``battery: None`` ⇒ la
@@ -264,7 +265,7 @@ class LecteursAvalRoleRangeTaillesTests(SimpleTestCase):
     def test_devis_envoye_avant_la_coupure_garde_la_lecture_d_hier(self):
         devis, lignes = self._devis(envoye_avant=True)
         self.assertEqual(ot._compter_panneaux_du_devis(devis), 0)
-        self.assertEqual(ot._compter_modules_du_devis(devis), 0)
+        self.assertEqual(_compter_modules_du_devis(devis), 0)
         with mock.patch('apps.ventes.domain.lignes.porter_quantite') as porter:
             self.assertIsNone(ot._porter_modules_batterie(devis, 5))
         porter.assert_not_called()
