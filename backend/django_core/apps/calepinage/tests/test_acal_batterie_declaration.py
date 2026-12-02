@@ -435,6 +435,23 @@ class SeuilsHorsReseauTest(SimpleTestCase):
         valider_hors_reseau(CONTRAT_ENTREE['exemple_hors_reseau_avance'][
             'hors_reseau'])
 
+    def test_l_ordre_des_seuils_est_un_refus_d_etat(self):
+        """api-fuzz #1573 (OqfKmz) — veille sous l'arrêt, entretien hors de
+        l'intervalle : chaque seuil est conforme au schéma publié, la vue
+        répond 409 ; un seuil hors de 0-100 % reste une faute de forme (400)."""
+        from apps.calepinage.services.hors_reseau_declaration import (
+            valider_hors_reseau,
+        )
+
+        cas = (({'veille_pct': 0, 'entretien_pct': 0, 'arret_pct': 99}, True),
+               ({'veille_pct': 30, 'entretien_pct': 40, 'arret_pct': 10}, True),
+               ({'veille_pct': 101, 'entretien_pct': 20, 'arret_pct': 10}, False))
+        for seuils, etat in cas:
+            with self.subTest(seuils=seuils):
+                with self.assertRaises(EntreeInvalide) as refus:
+                    valider_hors_reseau({'seuils': seuils})
+                self.assertIs(refus.exception.etat, etat)
+
 
 class BatterieDesigneeD_ACAL_157(SimpleTestCase):
     """D-ACAL-157 — désigner une batterie à l'étape Électrique : candidats, drapeau hybride décidé par le SERVEUR,
