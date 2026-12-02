@@ -195,6 +195,8 @@ class ElectriqueActionsMixin:
             introuvable = getattr(refus, 'introuvable', False)
             return Response({refus.champ or 'entree_electrique': str(refus)},
                             status=(status.HTTP_404_NOT_FOUND if introuvable
+                                    else status.HTTP_409_CONFLICT  # ENF11 : règle de paire
+                                    if getattr(refus, 'etat', False)
                                     else status.HTTP_400_BAD_REQUEST))
 
     @extend_schema(responses=forme_du_contrat(
@@ -338,4 +340,6 @@ class ElectriqueActionsMixin:
             introuvable = getattr(refus, 'introuvable', False)
             return Response({refus.champ or 'entree_electrique': str(refus)},
                             status=(status.HTTP_404_NOT_FOUND if introuvable
+                                    else status.HTTP_409_CONFLICT  # ENF11 : règle de paire
+                                    if getattr(refus, 'etat', False)
                                     else status.HTTP_400_BAD_REQUEST))

@@ -378,6 +378,22 @@ class GroupeAppointTest(SimpleTestCase):
                     self._refus(dict(GROUPE, soc_demarrage_pct=demarrage)),
                     'hors_reseau.groupe.soc_demarrage_pct')
 
+    def test_la_regle_entre_deux_champs_est_un_refus_d_etat(self):
+        """api-fuzz #1573 — démarrage ≥ arrêt : chaque champ est conforme au
+        schéma publié, la vue répond 409 ; une faute de FORME reste un 400."""
+        from apps.calepinage.services.hors_reseau_declaration import (
+            valider_hors_reseau,
+        )
+
+        for groupe, etat in ((dict(GROUPE, soc_demarrage_pct=0, soc_arret_pct=0), True),
+                             (dict(GROUPE, soc_demarrage_pct=90), True),
+                             (dict(GROUPE, soc_demarrage_pct=-1), False),
+                             (dict(GROUPE, puissance_kw=0), False)):
+            with self.subTest(groupe=groupe):
+                with self.assertRaises(EntreeInvalide) as refus:
+                    valider_hors_reseau({'actif': True, 'groupe': groupe})
+                self.assertIs(refus.exception.etat, etat)
+
     def test_chaque_faute_nomme_son_champ(self):
         cas = (
             (dict(GROUPE, puissance_kw=0), 'puissance_kw'),
