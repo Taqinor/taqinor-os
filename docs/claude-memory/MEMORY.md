@@ -4,7 +4,7 @@ Importée par CLAUDE.md : chargée par toute session Claude, sur tout poste et t
 Faits durables seulement (décisions fondateur, accords permanents, incidents ouverts) — une entrée = un fichier ci-dessous.
 Ajouter/modifier ici via une PR, comme le reste du dépôt ; ne jamais y mettre de secret (clés, jetons, mots de passe).
 
-- [Prod read access](prod-read-access.md) — standing approval to READ prod data (read-only shell queries) for investigations
+- [Prod read access](prod-read-access.md) — standing approval to READ prod data (read-only shell queries) for investigations ; 02/12/2026 : a data fix Reda asks for in the conversation is applied by Claude itself, never handed back to him
 - [COUV-HOR donut incident](couv-hor-donut-incident.md) — 28 % vs 37 % donut, bills÷1.20; #738 merged, 128 quotes repaired, open items + handoff doc path
 - [Décisions devis C&I 26-27/10](ci-decisions-2610.md) — boulangerie lead 1637 : 1 onduleur d'abord, regard sur paliers suivants, devis préliminaire jamais vide, rien d'incertain ni « C&I » côté client, Installation clé en main, sans/avec batterie Deye BT + Dyness, talon par activité ; 30/10 : banque par la règle marginale (module + panneaux tirés), horizon C&I unique = 10 ans (panneaux et batteries) ; 19/11 : case « Devis final » enregistrée sur le devis, tout marché — visite faite, plus de « préliminaire »
 - [C&I sizing: conso only](ci-autoquote-conso-only.md) — founder decision: C&I sweep uses national-grid conso, keeps old savings model
