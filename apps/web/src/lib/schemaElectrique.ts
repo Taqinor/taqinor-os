@@ -365,14 +365,14 @@ function ligneOrgane(o: SchemaOrgane): LigneOrgane {
 }
 
 /** Accord arabe : singulier, duel, pluriel 3-10, puis singulier accusatif au-delà de 10. */
-function nombreAr(n: number, f: { un: string; deux: string; pluriel: string; plus: string }): string {
+export function nombreAr(n: number, f: { un: string; deux: string; pluriel: string; plus: string }): string {
   if (n === 1) return f.un;
   if (n === 2) return f.deux;
   return n >= 3 && n <= 10 ? `${n} ${f.pluriel}` : `${n} ${f.plus}`;
 }
-const AR_PANNEAU = { un: 'لوح واحد', deux: 'لوحان', pluriel: 'ألواح', plus: 'لوحًا' };
-const AR_UNITE = { un: 'وحدة واحدة', deux: 'وحدتان', pluriel: 'وحدات', plus: 'وحدة' };
-const AR_ENTREE = { un: 'مدخل واحد', deux: 'مدخلان', pluriel: 'مداخل', plus: 'مدخلًا' };
+export const AR_PANNEAU = { un: 'لوح واحد', deux: 'لوحان', pluriel: 'ألواح', plus: 'لوحًا' };
+export const AR_UNITE = { un: 'وحدة واحدة', deux: 'وحدتان', pluriel: 'وحدات', plus: 'وحدة' };
+export const AR_ENTREE = { un: 'مدخل واحد', deux: 'مدخلان', pluriel: 'مداخل', plus: 'مدخلًا' };
 
 function plurielPanneaux(n: number, lg: keyof Tri): string {
   if (lg === 'fr') return `${n} panneau${n > 1 ? 'x' : ''}`;

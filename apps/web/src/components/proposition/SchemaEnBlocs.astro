@@ -31,14 +31,14 @@ const xMax = terre ? Math.max(...terre.descentes.map(([x]) => x)) : 0;
 type Ancre = 'start' | 'middle' | 'end';
 const ARABE = /[؀-ۿ]/;
 /** Attributs d'une ligne : une ligne arabe s'écrit de droite à gauche sans quitter son bord. */
-const ecrire = (t: string, ancre: Ancre = 'start'): Record<string, string> => {
+const ecrire = (t = '', ancre: Ancre = 'start'): Record<string, string> => {
   if (ARABE.test(t)) return { direction: 'rtl', 'text-anchor': ancre === 'start' ? 'end' : ancre === 'end' ? 'start' : 'middle' };
   return ancre === 'start' ? {} : { 'text-anchor': ancre };
 };
 /** Dans une ligne arabe, chaque valeur latine (« 6 mm² », « 48.2 kWh », « ONEE ») est isolée de
     gauche à droite (LRI … PDI) : sinon l'algorithme bidi écrit « mm² 6 ». */
 const RUN_LATIN = /[A-Za-z0-9][A-Za-z0-9.,²×/+\- ]*[A-Za-z0-9²]|[A-Za-z0-9]/g;
-const isoler = (t: string): string => (ARABE.test(t) ? t.replace(RUN_LATIN, (m) => `⁦${m}⁩`) : t);
+const isoler = (t = ''): string => (ARABE.test(t) ? t.replace(RUN_LATIN, (m) => `\u2066${m}\u2069`) : t);
 /** `Lignes` de l'atelier : une ligne tous les `pas` pixels. */
 const lignes = (x: number, y: number, ls: string[], pas: number, ancre: Ancre = 'start') =>
   ls.map((t, i) => ({ x, y: y + i * pas, t: isoler(t), attrs: ecrire(t, ancre) }));

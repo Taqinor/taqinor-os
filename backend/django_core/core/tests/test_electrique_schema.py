@@ -1241,8 +1241,9 @@ class LeSchemaEnBlocsDeLAnnexe(unittest.TestCase):
 
     def test_l_ats_et_le_compteur_srm_dans_les_trois_langues(self):
         attendus = {"fr": ("Inverseur ATS", "bascule automatique", "Compteur SRM"),
-                    "en": ("ATS switch", "automatic grid /", "SRM meter"),
-                    "ar": ("مفتاح ATS", "تحويل تلقائي شبكة /", "عداد SRM")}
+                    # Nom court et rôle du jumeau web (« ATS transfer switch » passe sur deux lignes).
+                    "en": ("ATS transfer", "automatic grid /…", "SRM meter"),
+                    "ar": ("مفتاح التحويل ATS", "تحويل تلقائي بين", "عداد SRM")}
         for langue, (nom, role, compteur) in attendus.items():
             svg = self._svg(_avec_ats_srm(_doc_blocs()), langue)
             textes = [t.strip("\u202b\u202c") for t in _textes(svg)]

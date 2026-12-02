@@ -80,9 +80,10 @@ _ORGANES = {
                       ("protège de la foudre", "protects from lightning", "تحمي من الصواعق")),
     "ddr": ("disjoncteur", ("Différentiel", "RCD", "قاطع تفاضلي"),
             ("protège les personnes", "protects people", "يحمي الأشخاص")),
-    CLEF_ATS: ("sectionneur", ("Inverseur ATS", "ATS switch", "مفتاح ATS"),
-               ("bascule automatique réseau / secours", "automatic grid / backup transfer",
-                "تحويل تلقائي شبكة / احتياطي")),
+    # Mêmes nom court et rôle que le jumeau web (apps/web/src/lib/schemaEnBlocs.ts::LIBELLES).
+    CLEF_ATS: ("sectionneur", ("Inverseur ATS", "ATS transfer switch", "مفتاح التحويل ATS"),
+               ("bascule automatique réseau / secours", "automatic grid / backup switchover",
+                "تحويل تلقائي بين الشبكة والاحتياط")),
 }
 #: Libellés propres au dessin en blocs (fr, en, ar) — les autres viennent de
 #: ``schema_electrique._LIBELLES``.
