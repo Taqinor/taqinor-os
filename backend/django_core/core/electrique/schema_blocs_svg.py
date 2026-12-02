@@ -36,6 +36,7 @@ import math
 import re
 from decimal import ROUND_HALF_UP, Decimal
 from html import escape
+from types import MappingProxyType
 
 from core.electrique.schema_electrique import (
     CLEF_ATS, ETAT_HORS_RESEAU, _couper, _designation_affichee, _libelle,
@@ -64,7 +65,7 @@ _DC_ORGANES = ("fusibles", "parafoudre_dc", "sectionneur_dc", "organe_dc")
 _AC_ORGANES = ("disjoncteur_ac", "parafoudre_ac", "ddr", CLEF_ATS)
 #: ``ORGANES`` de l'écran : pictogramme, nom court (fr, en, ar) — ``None`` :
 #: le titre servi —, ce que fait l'organe (fr, en, ar), écrit faute de calibre.
-_ORGANES = {
+_ORGANES = MappingProxyType({
     "fusibles": ("fusible", ("Fusibles", "Fuses", "صمامات"),
                  ("protègent chaque chaîne", "protect each string", "تحمي كل سلسلة")),
     "parafoudre_dc": ("parafoudre", ("Parafoudre", "Surge arrester", "مانعة الصواعق"),
@@ -84,10 +85,10 @@ _ORGANES = {
     CLEF_ATS: ("sectionneur", ("Inverseur ATS", "ATS transfer switch", "مفتاح التحويل ATS"),
                ("bascule automatique réseau / secours", "automatic grid / backup switchover",
                 "تحويل تلقائي بين الشبكة والاحتياط")),
-}
+})
 #: Libellés propres au dessin en blocs (fr, en, ar) — les autres viennent de
 #: ``schema_electrique._LIBELLES``.
-_MOTS = {
+_MOTS = MappingProxyType({
     "champ": ("Champ", "Array", "الحقل"),
     "compteur": ("Compteur", "Meter", "العداد"),
     "terre_0": ("Terre : onduleur et structure", "Earth: inverter and structure",
@@ -96,12 +97,12 @@ _MOTS = {
                 "الأرضي: العلبة والعاكس والهيكل"),
     "terre_2": ("Terre : coffrets, onduleur et structure", "Earth: boxes, inverter and structure",
                 "الأرضي: العلب والعاكس والهيكل"),
-}
+})
 
 #: ``PICTOS`` de l'écran (tracés de la maquette ``Schema.dc.html``, 24 × 24) et
 #: les grands pictogrammes (onduleur 64, compteur et réseau 36, terre) :
 #: ``("rect", x, y, l, h, rx)``, ``("path", d)``, ``("cercle", cx, cy, r)``.
-_PICTOS = {
+_PICTOS = MappingProxyType({
     "parafoudre": (("rect", 6, 3, 12, 14, 1), ("path", "M13 6l-3 4h4l-3 4M12 17v4M8 21h8")),
     "sectionneur": (("path", "M3 12h6M15 12h6M9 12l6-5"), ("cercle", 9, 12, 1.5),
                     ("cercle", 15, 12, 1.5)),
@@ -113,7 +114,7 @@ _PICTOS = {
     "compteur": (("cercle", 18, 18, 15), ("path", "M11 21l3-6 3 6M20 15v6M20 18h5")),
     "reseau": (("path", "M18 2L8 38M18 2l10 36M6 12h24M9 22h18M12 30l12 0M10 22l14 8M26 22l-14 8"),),
     "terre": (("path", "M14 0v8M3 8h22M7 14h14M11 20h6"),),
-}
+})
 # Convention de DESSIN, aucun seuil électrique — décision fondateur 02/12/2026 (l'annexe
 # dessine le schéma du calepinage) : même borne que ``TUILES_MAX`` de
 # frontend/src/features/calepinage/SchemaUnifilairePanel.helpers.js (tuiles dessinées
@@ -568,7 +569,7 @@ def _trait(points, couleur, epaisseur, tirets=None):
     return sortie + (' stroke-dasharray="%s"/>' % tirets if tirets else "/>")
 
 
-_ARITE = {"M": 2, "L": 2, "T": 2, "H": 1, "V": 1, "C": 6, "S": 4, "Q": 4, "A": 7, "Z": 0}
+_ARITE = MappingProxyType({"M": 2, "L": 2, "T": 2, "H": 1, "V": 1, "C": 6, "S": 4, "Q": 4, "A": 7, "Z": 0})
 _JETONS = re.compile(r"[MLHVCSQTAZmlhvcsqtaz]|-?(?:\d+\.?\d*|\.\d+)")
 
 

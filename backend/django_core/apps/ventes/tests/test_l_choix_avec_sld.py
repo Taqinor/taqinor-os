@@ -446,7 +446,8 @@ class SchemaAtsEtCompteurSrmTest(SimpleTestCase):
             self.assertNotIn("Compteur ONEE", svg)
             en = es.rendre_schema_electrique_du_devis(devis, langue="en")
             self.assertIn("SRM meter", en)
-            self.assertIn("ATS switch", en)
+            # Nom court du jumeau web, coupé sur deux lignes par le dessin.
+            self.assertIn("ATS transfer", en)
 
     def test_devis_ouvert_sans_batterie_aucun_ats(self):
         devis = _FauxDevis(lignes=[
