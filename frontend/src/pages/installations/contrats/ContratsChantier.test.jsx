@@ -34,9 +34,13 @@ const refus = (variante) => ({
   response: { data: exempleContrat('documents', 'acte_contractuel', variante) },
 })
 
-function monter(props = {}) {
+const RESPONSABLE = { role: 'responsable', role_nom: 'Commercial responsable', permissions: [] }
+// Le Directeur : rôle fin portant `journal_activite_voir` (useEstDirecteur).
+const DIRECTEUR = { role: 'admin', role_nom: 'Directeur', permissions: ['journal_activite_voir'] }
+
+function monter(props = {}, auth = RESPONSABLE) {
   const store = configureStore({
-    reducer: { auth: () => ({ role: 'responsable', role_nom: 'Commercial responsable', permissions: [] }) },
+    reducer: { auth: () => auth },
   })
   return render(
     <Provider store={store}>
@@ -245,6 +249,30 @@ describe('Onglet Contrats', () => {
     await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Régénérer l’acte' }))
     expect(documentsApiMock.regenererActe).toHaveBeenCalledWith(d.actes[1].id)
     expect(documentsApiMock.rouvrirActe).not.toHaveBeenCalled()
+  })
+
+  it('passe-outre — un responsable ne voit ni Modifier ni Rouvrir sur un acte signé', async () => {
+    monter()
+    await screen.findByText("Contrat d'installation")
+    const contrat = carte("Contrat d'installation")
+    for (const nom of ['Modifier', 'Rouvrir', 'Régénérer']) {
+      expect(within(contrat).queryByRole('button', { name: nom })).toBeNull()
+    }
+  })
+
+  it('passe-outre — le Directeur voit Modifier, Rouvrir et Régénérer sur un acte signé ; la requête part, le dialogue commun demande', async () => {
+    documentsApiMock.rouvrirActe.mockResolvedValue({ data: {} })
+    const user = userEvent.setup()
+    monter({}, DIRECTEUR)
+    await screen.findByText("Contrat d'installation")
+    const contrat = carte("Contrat d'installation")
+    for (const nom of ['Modifier', 'Rouvrir', 'Régénérer']) {
+      expect(within(contrat).getByRole('button', { name: nom })).toBeInTheDocument()
+    }
+    await user.click(within(contrat).getByRole('button', { name: 'Rouvrir' }))
+    // Pas de confirmation locale : celle du passe-outre vient du refus du serveur.
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(documentsApiMock.rouvrirActe).toHaveBeenCalledWith(dossier().actes[0].id)
   })
 
   it('F16 — l’aperçu s’intitule avec la référence de l’ACTE', async () => {
