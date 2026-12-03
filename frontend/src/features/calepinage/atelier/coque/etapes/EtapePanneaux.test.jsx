@@ -205,6 +205,26 @@ describe('étape Panneaux — panneau de droite', () => {
     expect(within(carte).getAllByRole('option')[2]).not.toHaveTextContent('Par défaut')
   })
 
+  it('D-ACAL-169 (rejeu 2) — un pan neuf ne part pas du panneau par défaut : la carte dit pourquoi, la phrase SERVIE telle quelle', async () => {
+    monterConstructeur()
+    const servi = exempleContrat('calepinage', 'calepinage_modules_disponibles', 'exemple_conception_hors_panneau_par_defaut')
+    calepinageApi.calepinages.modulesDisponibles.mockResolvedValue({ data: servi })
+    rendre()
+    const carte = screen.getByTestId('cal-panneaux-module')
+    await waitFor(() => expect(carte.querySelector('[data-zone="depart-hors-defaut"]')).not.toBeNull())
+    expect(carte.querySelector('[data-zone="depart-hors-defaut"]').textContent).toBe(servi.module_de_depart.explication)
+  })
+
+  it('D-ACAL-169 (rejeu 2) — le départ est le panneau par défaut (explication nulle) : aucune ligne', async () => {
+    monterConstructeur()
+    calepinageApi.calepinages.modulesDisponibles.mockResolvedValue(
+      reponseContrat('calepinage', 'calepinage_modules_disponibles', 'exemple_avec_panneau_par_defaut'))
+    rendre()
+    const carte = screen.getByTestId('cal-panneaux-module')
+    await waitFor(() => expect(calepinageApi.calepinages.modulesDisponibles).toHaveBeenCalled())
+    expect(carte.querySelector('[data-zone="depart-hors-defaut"]')).toBeNull()
+  })
+
   it('lane E9 (T4-X2-001) — module de 710 W pour une conception de 8 × 550 W : la carte dit la puissance et le compte servi, la pose reçoit 6', async () => {
     monterConstructeur({ besoin: '12' })
     document.getElementById('rp9-pan-module-select').value = 'produit-1'

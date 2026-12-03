@@ -65,6 +65,9 @@ export interface ModulesDisponibles {
   modules: ModuleDisponible[];
   champs_requis: string[];
   motif_liste_vide: string | null;
+  /** D-ACAL-169 (rejeu 2) — LE module qu'un pan neuf pose d'office, décidé par le serveur (`origine` :
+   * `conception`, `defaut` ou `catalogue`), et pourquoi ce n'est pas le panneau par défaut (`explication`). */
+  module_de_depart?: { produitId: number | null; origine: string; explication: string | null } | null;
 }
 
 /** Le catalogue tel que l'atelier le tient une fois la réponse lue. */
@@ -75,6 +78,8 @@ export interface CatalogueModules {
   grises: ModuleDisponible[];
   /** Pourquoi la liste choisissable est vide, ou `null`. Texte du SERVEUR, jamais inventé. */
   motifListeVide: string | null;
+  /** D-ACAL-169 (rejeu 2) — l'`id` du module de départ SERVI (`module_de_depart.produitId`), ou absent. */
+  depart?: string | null;
 }
 
 /** Un refus NOMMÉ : le champ fautif et le message affiché sous ce champ. */
@@ -223,9 +228,12 @@ export function lireModulesDisponibles(reponse: unknown): CatalogueModules {
       });
     }
   }
+  const servi = o.module_de_depart && typeof o.module_de_depart === 'object' ? o.module_de_depart.produitId : null;
+  const depart = choisissables.find((m) => servi != null && m.produitId === servi)?.id ?? null;
   return {
     choisissables,
     grises,
+    depart,
     motifListeVide: choisissables.length
       ? null
       : (typeof o.motif_liste_vide === 'string' ? o.motif_liste_vide : null),
@@ -236,11 +244,15 @@ export function lireModulesDisponibles(reponse: unknown): CatalogueModules {
 export const MENTION_MODULE_DE_DEPART = 'module de départ, à confirmer';
 
 /**
- * ACAL913 — le module de DÉPART d'un pan neuf : le premier CHOISISSABLE du catalogue (celui
- * du devis quand sa puissance y figure — les lignes du devis priment), `null` sans catalogue
- * (le 720 Wc de l'atelier reste alors NOMMÉ, comme aujourd'hui).
+ * ACAL913 — le module de DÉPART d'un pan neuf, `null` sans catalogue (le 720 Wc de l'atelier reste
+ * alors NOMMÉ, comme aujourd'hui). D-ACAL-169 (rejeu 2) — le module que le SERVEUR désigne
+ * (`depart` : conception du lead, sinon panneau par défaut, sinon le premier) prime : chaque appelant
+ * pose le même, qu'il passe une puissance ou non. Sans départ servi : celui du devis quand sa
+ * puissance y figure, sinon le premier CHOISISSABLE.
  */
 export function moduleDeDepart(catalogue: CatalogueModules, wattDuDevis?: number | null): ModuleDocument | null {
+  const servi = catalogue.depart ? catalogue.choisissables.find((m) => m.id === catalogue.depart) : undefined;
+  if (servi) return servi;
   const duDevis = wattDuDevis ? catalogue.choisissables.find((m) => m.pmaxWc === wattDuDevis) : undefined;
   return duDevis ?? catalogue.choisissables[0] ?? null;
 }
