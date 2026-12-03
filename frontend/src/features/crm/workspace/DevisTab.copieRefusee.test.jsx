@@ -1,9 +1,9 @@
-import { describe, it, expect, vi, afterEach, beforeAll } from 'vitest'
-import { render, screen, cleanup, waitFor } from '@testing-library/react'
+import { describe, it, expect, vi } from 'vitest'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
-import { initState } from './draftCore'
 import DevisTab from './DevisTab'
+import { leadState, ouvrirEnvoi, installerHooksDevisTab } from '../../../test/devisTabHarness'
 
 /* ACAL1243 — sorti de `DevisTab.test.jsx` (fichier gelé, C20) : presse-papier
    refusé APRÈS l'envoi. Même harnais que ce fichier (mêmes mocks d'API, même
@@ -45,19 +45,7 @@ vi.mock('../../../api/crmApi', () => ({
   },
 }))
 
-beforeAll(() => {
-  if (!window.HTMLElement.prototype.scrollIntoView) window.HTMLElement.prototype.scrollIntoView = () => {}
-})
-afterEach(() => { cleanup(); vi.clearAllMocks() })
 
-const leadState = (leadOverrides = {}) => initState({
-  lead: {
-    id: 7, nom: 'Karim', telephone: '0612345678', whatsapp: '',
-    devis: [], devis_auto: { pret: true, manquants: [], message: null },
-    ...leadOverrides,
-  },
-  mode: 'edit',
-})
 
 function renderTab(props = {}) {
   return render(
@@ -73,11 +61,8 @@ function renderTab(props = {}) {
   )
 }
 
-// ALEA52 — la boîte d'envoi montre les trois canaux d'abord ; « Avancé » replié par défaut.
-const ouvrirEnvoi = async (user, { avance = true } = {}) => {
-  await user.click(screen.getByRole('button', { name: /Envoyer au client/ }))
-  if (avance) await user.click(screen.getByRole('button', { name: /Avancé/ }))
-}
+
+installerHooksDevisTab()
 
 describe('L5 — Page client / WhatsApp / Aperçu interne (par devis, via le dialogue d’envoi)', () => {
   const devis1 = {
