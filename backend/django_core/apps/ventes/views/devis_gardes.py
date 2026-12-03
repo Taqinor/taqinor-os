@@ -47,8 +47,13 @@ def _reponse_non_modifiable(devis, geste, message_statut=None, request=None):
         detail = v['raison_non_modifiable']
     corps = {'detail': detail, 'statut': devis.statut,
              'revision_possible': v['revision_possible']}
-    if request is not None:
-        corps = marquer_refus_edition(corps, devis, request)
+    marque = (marquer_refus_edition(dict(corps), devis, request)
+              if request is not None else corps)
+    if 'passe_outre' in marque:
+        # Clé par clé (littérales) : le contrat des formes (check_api_shapes)
+        # lit toujours ce dictionnaire.
+        corps['passe_outre'] = marque['passe_outre']
+        corps['passe_outre_effet'] = marque.get('passe_outre_effet', '')
     return Response(corps, status=status.HTTP_409_CONFLICT)
 
 
