@@ -106,6 +106,12 @@ jobs:
           LABELS=$(python ../../scripts/ci_shard.py ${{ matrix.shard }} 8)
           python manage.py test $LABELS -v 1 --exclude-tag=pdf --exclude-tag=slow --parallel 4 --keepdb 2>&1 | tee /tmp/rejeu_${{ matrix.shard }}.log || true
           echo "===== RESUME"; grep -E "^(FAIL|ERROR):|^Ran |^OK|^FAILED" /tmp/rejeu_${{ matrix.shard }}.log | sort | uniq -c | head -80
+      - name: Tests etiquetes pdf du dossier contractuel (lane 0 seulement)
+        if: ${{ matrix.shard == 0 }}
+        working-directory: backend/django_core
+        run: |
+          python manage.py test apps.documents.tests.test_contrats_api apps.documents.tests.test_contrats_dossier -v 1 --tag=pdf --parallel 4 --keepdb 2>&1 | tee -a /tmp/rejeu_${{ matrix.shard }}.log || true
+          echo "===== RESUME PDF"; grep -E "^(FAIL|ERROR):|^Ran |^OK|^FAILED" /tmp/rejeu_${{ matrix.shard }}.log | sort | uniq -c | head -80
       - uses: actions/upload-artifact@v4
         if: always()
         with:
