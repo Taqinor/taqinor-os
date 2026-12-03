@@ -15,13 +15,20 @@ version 2).
 
 ## Comment ça marche
 
-- Le gel reste le comportement par défaut, **Directeur compris**. Rien ne change tant qu'il ne le demande pas.
+- Le gel reste le comportement par défaut, **Directeur compris** : sans son oui, rien n'est modifié.
 - Quand un gel refuse un geste à un Directeur, le serveur marque son 409 `passe_outre: "directeur"`.
+- Trois réponses diffèrent pour lui avant même son oui, voulues : une durée de garantie enregistrée sur le
+  certificat alors que le contrat est émis ou signé lui est posée en question (l'équipe l'enregistre sans la
+  porter au contrat) ; un champ gelé d'un chantier clôturé lui revient en 409 marqué (400 pour l'équipe) ; à la
+  remise en brouillon d'une facture, un refus qu'il ne peut pas passer lui est dit en premier.
 - L'écran lui montre alors un seul dialogue, partout le même : la phrase du refus, puis « Passer outre ».
 - Sur son oui, la même requête repart avec l'en-tête `X-Taqinor-Passe-Outre: directeur` et le geste passe.
 - Chaque passe-outre laisse une ligne au journal d'activité : « Passe-outre du directeur : … ».
 - Qui est Directeur : rôle portant `journal_activite_voir` (réservé au Directeur), superuser, ou compte hérité
-  sans rôle fin au palier administrateur. L'Administrateur n'est pas Directeur.
+  sans rôle fin au palier administrateur. L'Administrateur n'est pas Directeur. L'écran, lui, ne connaît pas le
+  superuser (`useEstDirecteur()` lit le rôle) : un superuser rangé sur un autre rôle passe outre côté serveur,
+  mais ne voit pas les gestes offerts au Directeur.
+- Deux refus marqués en même temps se posent l'un après l'autre (une seule question à l'écran).
 
 Code : `backend/django_core/core/passe_outre.py` (seule source : `est_directeur`, `accorde`, `franchir`,
 `refus`, `marquer`, `tracer`) ; `frontend/src/lib/passeOutre.js` + l'intercepteur de `frontend/src/api/axios.js`
@@ -47,6 +54,11 @@ if facture.statut != Facture.Statut.BROUILLON:
   part, le dialogue commun fait le reste. Ne jamais réécrire ce dialogue dans un écran.
 - Test attendu pour chaque garde ouverte : sans en-tête → toujours 409 (marqué pour le Directeur, pas pour les
   autres) ; en-tête + Directeur → passe, ligne au journal ; en-tête + non-Directeur → toujours 409.
+- Le module vit dans `core` (couche de fondation) parce que `apps.ventes` n'a pas le droit d'importer
+  `apps.audit` (contrat `ventes-does-not-import-audit`) : il écrit au journal par `core.audit_registry`. Un test
+  de `ventes` lit le journal par son libellé (`django_apps.get_model('audit', 'AuditLog')`).
+- Un refus NON franchissable garde la phrase de l'équipe en tête et ajoute ce qui retient le geste : sans
+  l'en-tête, la réponse d'hier ne change pour personne.
 
 ## Ce qui ne se passe jamais outre
 
@@ -74,14 +86,18 @@ légal, le journal de stock (une erreur se corrige par un mouvement).
   facture annulée (elle se rétablit en annulant son avoir), immutabilité choisie par la société, facture
   transmise à la DGI.
 - **Devis.** Version en vigueur acceptée, refusée ou expirée : le Directeur la corrige sur place (lignes,
-  en-tête, étude, options, échéancier, valeurs du lead), sans V2 ; elle garde son statut, sa référence et son
-  lien client. Sur un accepté : le chantier, les factures et les actes déjà émis ne changent pas ; le bon de
-  commande et les tranches non facturées suivent le nouveau total ; la signature du client reste celle du
-  contenu signé. Suppression à tout statut tant que rien n'en dépend ; sinon le refus liste ce qui le retient
-  (bon de commande, facture, chantier, signature du client, autre version…), chacun se retirant d'abord par son
-  propre geste. Une version remplacée ou archivée reste de l'histoire, pour tous.
+  lots, en-tête, étude, lignes électriques, reprise des valeurs du lead), sans V2 ; elle garde son statut, sa
+  référence et son lien client. Sur un accepté : le chantier, les factures et les actes déjà émis ne changent
+  pas ; le bon de commande et les tranches non facturées suivent le nouveau total ; la signature du client
+  reste celle du contenu signé (le contrôle de signature dira « contenu changé », et l'exemplaire signé ne se
+  produit plus s'il ne l'avait pas déjà été : le dialogue le dit). Suppression à tout statut tant que rien n'en dépend ; sinon le refus garde la phrase de
+  l'équipe et ajoute, pour le seul Directeur, ce qui retient le devis (bon de commande, facture, chantier,
+  autre version… : chacun se retire d'abord par son propre geste). Refusé à tous : un devis que le client a
+  signé électroniquement (la signature est une preuve, aucun geste ne la supprime). Une version remplacée ou
+  archivée reste de l'histoire, pour tous.
 - **Bons de commande.** Un BC confirmé change de devis ou de client, et un BC se supprime (route ouverte au
-  seul Directeur), tant que rien n'en dépend : livraison, facture, chantier, mouvement de stock.
+  seul Directeur), tant que rien n'en dépend : livraison, facture, chantier, mouvement de stock. Sinon la
+  phrase de l'équipe reste, suivie de ce qui le retient.
 - **Chantiers.** Suppression au-delà de « Planifié », avec ce qui lui appartient (interventions, jalons,
   documents, livraisons…) ; le dialogue l'énumère et dit ce qui reste, détaché. Refusé à tous : du matériel
   sorti du stock pour le chantier et pas revenu (enregistrer le retour de matériel), des équipements du parc
@@ -90,7 +106,17 @@ légal, le journal de stock (une erreur se corrige par un mouvement).
 
 ## Pas encore ouverts (candidats à une seconde vague, même règle)
 
-Suppression d'un ticket SAV ; archivage d'un lead signé ; sortie de « Signé » d'un lead dont la vente a une
-suite réelle ; suppression d'un client qui a des devis ; fiche produit qui a des mouvements ; suppression d'un
-paiement ou d'un avoir seul (ils partent avec leur facture) ; annulation d'un BC livré ; fiche de recette
-verrouillée par un PV signé.
+Sur un devis accepté, refusé ou expiré : resynchroniser depuis le calepinage, appliquer une taille d'offre,
+et l'échéancier d'un refusé ou d'un expiré (celui d'un accepté se modifie déjà). Suppression d'un ticket SAV ;
+archivage d'un lead signé ; sortie de « Signé » d'un lead dont la vente a une suite réelle ; suppression d'un
+client qui a des devis ; fiche produit qui a des mouvements ; suppression d'un paiement ou d'un avoir seul (ils
+partent avec leur facture) ; annulation d'un BC livré ; fiche de recette verrouillée par un PV signé ;
+suppression d'un devis signé électroniquement par le client.
+
+## À savoir
+
+- Une facture payée remise en brouillon puis réémise redevient « payée » : la notification « facture réglée »
+  et l'appel sortant des intégrations partent une seconde fois.
+- La ligne de journal d'un passe-outre s'écrit dans la transaction du geste (factures, chantiers, bons de
+  commande, suppression d'un devis) ; pour l'édition d'un devis elle s'écrit à la réponse, seulement si le
+  geste a abouti.

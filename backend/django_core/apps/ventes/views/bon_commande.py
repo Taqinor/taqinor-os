@@ -358,6 +358,7 @@ class BonCommandeViewSet(OrdreTotalMixin, CompanyScopedModelViewSet):
         devis = serializer.validated_data.get('devis')
         figes = argent_modifie(serializer.instance, serializer.validated_data,
                                BC_CHAMPS_FIGES)
+        trace = None  # le passe-outre accordé, écrit quand le geste aboutit
         if figes and serializer.instance.statut != BonCommande.Statut.EN_ATTENTE:
             # Passe-outre du directeur (03/12/2026) — gel par statut : marqué
             # pour le Directeur, franchi avec l'en-tête. Jamais quand une
@@ -373,19 +374,22 @@ class BonCommandeViewSet(OrdreTotalMixin, CompanyScopedModelViewSet):
                 if dependances:
                     raise _refus_dependances_bc(
                         dependances, phrase, sorted(figes))
-            passe_outre.franchir(
-                {'detail': phrase, 'champs_refuses': sorted(figes)},
-                request=self.request, objet=bc,
-                geste='Changement de %s du bon de commande %s (« %s »)' % (
+            if not passe_outre.accorde(self.request):
+                raise passe_outre.refus(
+                    {'detail': phrase, 'champs_refuses': sorted(figes)},
+                    self.request,
+                    effet='Le bon de commande reprend le total et les lignes '
+                          'de son nouveau devis.')
+            trace = {
+                'geste': 'Changement de %s du bon de commande %s (« %s »)' % (
                     ' et '.join(sorted(figes)), bc.reference,
                     bc.get_statut_display()),
-                changes=[{'field': champ,
-                          'old': str(getattr(getattr(bc, champ), 'pk', '')),
-                          'new': str(getattr(
-                              serializer.validated_data.get(champ), 'pk', ''))}
-                         for champ in sorted(figes)],
-                effet='Le bon de commande reprend le total et les lignes de '
-                      'son nouveau devis.')
+                'changes': [{'field': champ,
+                             'old': str(getattr(getattr(bc, champ), 'pk', '')),
+                             'new': str(getattr(
+                                 serializer.validated_data.get(champ), 'pk',
+                                 ''))}
+                            for champ in sorted(figes)]}
         with transaction.atomic():
             if devis is not None and devis.pk != serializer.instance.devis_id:
                 Devis.objects.select_for_update().filter(pk=devis.pk).first()
@@ -397,6 +401,13 @@ class BonCommandeViewSet(OrdreTotalMixin, CompanyScopedModelViewSet):
                 _exiger_devis_du_bc(
                     serializer.validated_data.get('devis', instance.devis),
                     serializer.validated_data.get('client', instance.client))
+            if trace:
+                # Dans la transaction, après les refus restants : la ligne de
+                # journal n'existe que si le changement a réellement eu lieu.
+                from core import passe_outre
+                passe_outre.tracer(serializer.instance, trace['geste'],
+                                   request=self.request,
+                                   changes=trace['changes'])
             super().perform_update(serializer)  # TenantMixin : société serveur
 
     def destroy(self, request, *args, **kwargs):
@@ -415,14 +426,17 @@ class BonCommandeViewSet(OrdreTotalMixin, CompanyScopedModelViewSet):
         if dependances:
             raise _refus_dependances_bc(dependances, phrase)
         devis_ref = getattr(bc.devis, 'reference', '') if bc.devis_id else ''
-        passe_outre.franchir(
-            {'detail': phrase},
-            request=request, objet=bc, action='delete',
-            geste='Suppression du bon de commande %s (« %s »)' % (
-                bc.reference, bc.get_statut_display()),
-            effet=(f'Le devis {devis_ref} n’a plus de bon de commande.'
-                   if devis_ref else 'Le bon de commande disparaît.'))
-        return super().destroy(request, *args, **kwargs)
+        # Trace et suppression dans UNE transaction : pas de ligne de journal
+        # pour un bon de commande qui existe encore.
+        with transaction.atomic():
+            passe_outre.franchir(
+                {'detail': phrase},
+                request=request, objet=bc, action='delete',
+                geste='Suppression du bon de commande %s (« %s »)' % (
+                    bc.reference, bc.get_statut_display()),
+                effet=(f'Le devis {devis_ref} n’a plus de bon de commande.'
+                       if devis_ref else 'Le bon de commande disparaît.'))
+            return super().destroy(request, *args, **kwargs)
 
     @extend_schema(request=None, responses=BonCommandeSerializer)
     @action(detail=True, methods=['post'], url_path='confirmer',

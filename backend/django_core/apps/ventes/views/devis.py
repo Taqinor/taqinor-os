@@ -475,12 +475,16 @@ class DevisViewSet(OrdreTotalMixin, DevisEditionActionsMixin,
                     corps['detail'], ', '.join(dependances['bloquants'])),
                 'dependances': dependances['bloquants'],
             }, status=status.HTTP_409_CONFLICT)
-        passe_outre.franchir(
-            corps, request=request, objet=devis, action='delete',
-            geste='Suppression du devis %s (« %s »)' % (
-                devis.reference, devis.get_statut_display()),
-            effet=effet_suppression_devis(dependances, devis))
-        return super().destroy(request, *args, **kwargs)
+        # Trace et suppression dans UNE transaction : pas de ligne de journal
+        # pour un devis qui existe encore.
+        from django.db import transaction
+        with transaction.atomic():
+            passe_outre.franchir(
+                corps, request=request, objet=devis, action='delete',
+                geste='Suppression du devis %s (« %s »)' % (
+                    devis.reference, devis.get_statut_display()),
+                effet=effet_suppression_devis(dependances, devis))
+            return super().destroy(request, *args, **kwargs)
 
     def initial(self, request, *args, **kwargs):
         # Passe-outre du directeur (03/12/2026) — ce viewset écrit à sa

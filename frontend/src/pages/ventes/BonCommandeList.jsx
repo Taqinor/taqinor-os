@@ -40,6 +40,7 @@ import { TableauLignes } from '../../ui/TableauDefilant'
 import EnteteVentes from '../../features/ventes/EnteteVentes'
 import { creerSoumission } from '../../lib/soumission'
 import { useEstDirecteur } from '../../hooks/useHasPermission'
+import { estRefusFranchissable } from '../../lib/passeOutre'
 
 const STATUT_DISPLAY = {
   en_attente: 'En attente',
@@ -161,7 +162,10 @@ export default function BonCommandeList() {
       await ventesApi.deleteBonCommande(bc.id)
       dispatch(fetchBonsCommande())
     } catch (err) {
-      setActionError(frenchError(err, 'Suppression impossible. Réessayez.'))
+      // « Annuler » dans le dialogue du passe-outre : un choix, pas une erreur.
+      if (!estRefusFranchissable(err)) {
+        setActionError(frenchError(err, 'Suppression impossible. Réessayez.'))
+      }
     } finally {
       setActionId(null)
     }

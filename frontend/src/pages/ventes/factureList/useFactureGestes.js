@@ -15,6 +15,7 @@ import { errorMessageFrom } from '../../../lib/toast'
 import { toNumber } from '../../../lib/format'
 import { toast } from '../../../ui'
 import { todayLocalIso } from '../../../lib/dateLocale.js'
+import { estRefusFranchissable } from '../../../lib/passeOutre'
 
 // AERR3 — LE point « relire après un geste d'argent » : la liste PUIS les
 // tuiles (lues seulement au montage avant) ; `surEchec(true)` si les tuiles
@@ -61,8 +62,9 @@ export default function useFactureGestes({ dispatch, confirm, lot, relire = () =
   // Passe-outre du directeur (règle fondateur du 03/12/2026) : les gestes gelés
   // lui restent offerts ; le refus du serveur passe par le dialogue commun.
   const estDirecteur = useEstDirecteur()
+  // « Annuler » dans le dialogue du passe-outre : un choix, pas une erreur.
   const erreurServeur = (err, repli) =>
-    toast.error(err?.response?.data?.detail ?? repli)
+    estRefusFranchissable(err) || toast.error(err?.response?.data?.detail ?? repli)
 
   // ZFAC1 — retour au brouillon (référence CONSERVÉE).
   const handleRemettreBrouillon = async (f) => {

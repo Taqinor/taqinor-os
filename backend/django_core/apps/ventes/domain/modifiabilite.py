@@ -204,10 +204,16 @@ def effet_edition_passe_outre(devis):
     facturation calcule les tranches non facturées sur son TTC courant ; le
     sceau de signature n'est jamais réécrit."""
     if getattr(devis, 'statut', None) == _ACCEPTE:
-        return ('Il reste accepté, même référence. Le chantier, les factures '
-                'et les actes déjà émis ne changent pas ; le bon de commande '
-                'et les tranches non facturées suivent le nouveau total, et '
-                'la signature du client reste celle du contenu signé.')
+        effet = ('Il reste accepté, même référence. Le chantier, les factures '
+                 'et les actes déjà émis ne changent pas ; le bon de commande '
+                 'et les tranches non facturées suivent le nouveau total, et '
+                 'la signature du client reste celle du contenu signé.')
+        signature = getattr(devis, 'signature', None)
+        if signature is not None and not signature.signed_pdf_key:
+            # ``pdf_signe._rendre_si_scelle`` : sceau rompu → rendu refusé.
+            effet += (' L’exemplaire signé n’a pas encore été produit : '
+                      'après cette modification, il ne pourra plus l’être.')
+        return effet
     return (f'Il reste « {_libelle_statut(devis)} », même référence et même '
             'lien client.')
 

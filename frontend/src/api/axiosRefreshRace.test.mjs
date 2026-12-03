@@ -212,3 +212,21 @@ test('axios.js : le refus de gel marqué est proposé puis rejoué avec l’en-t
   assert.match(src, /await demanderPasseOutre\(messageDuRefus\(error\), effetDuPasseOutre\(error\)\)/)
   assert.match(src, /return api\(avecPasseOutre\(originalRequest\)\)/)
 })
+
+test('passe-outre : deux questions en vol se suivent, la seconde ne ferme pas la première', async () => {
+  const ouvertes = []
+  const debrancher = brancherDemandePasseOutre(
+    (message) => new Promise((resolve) => { ouvertes.push({ message, resolve }) }))
+  const tour = () => new Promise((r) => setTimeout(r, 0))
+  const un = demanderPasseOutre('Un.')
+  const deux = demanderPasseOutre('Deux.')
+  await tour()
+  assert.deepEqual(ouvertes.map((o) => o.message), ['Un.'])
+  ouvertes[0].resolve(true)
+  assert.equal(await un, true)
+  await tour()
+  assert.deepEqual(ouvertes.map((o) => o.message), ['Un.', 'Deux.'])
+  ouvertes[1].resolve(false)
+  assert.equal(await deux, false)
+  debrancher()
+})

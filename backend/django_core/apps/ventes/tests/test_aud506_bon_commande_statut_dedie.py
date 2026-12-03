@@ -374,6 +374,24 @@ class PasseOutreBonCommandeTests(TestCase):
         self.bc.refresh_from_db()
         self.assertEqual(self.bc.devis_id, self.devis.id)
 
+    def test_passe_outre_accorde_puis_refuse_ne_laisse_aucune_ligne(self):
+        """Le gel est franchi, puis le geste est refusé pour une AUTRE raison
+        (le devis visé porte déjà un bon de commande) : rien ne change, et le
+        journal ne dit pas qu'un passe-outre a eu lieu."""
+        from apps.ventes.domain import facturation_ops
+        BonCommande.objects.create(
+            company=self.company, reference='BC-BCPO-0002',
+            client=self.client_obj, devis=self.d2,
+            statut=BonCommande.Statut.EN_ATTENTE)
+        r = self.directeur.patch(self.url, {'devis': self.d2.id},
+                                 format='json', **ENTETE_PASSE_OUTRE)
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertIn(facturation_ops.MESSAGE_BC_EXISTANT, str(r.data))
+        self.assertNotIn('passe_outre', r.data)
+        self.bc.refresh_from_db()
+        self.assertEqual(self.bc.devis_id, self.devis.id)
+        self.assertFalse(_journal_passe_outre(self.bc.id).exists())
+
     def test_supprimer_quatre_cas(self):
         # Administrateur (palier admin, ``ventes_supprimer``, PAS Directeur) :
         # le 405 d'hier, en-tête ou pas.

@@ -70,15 +70,24 @@ export function brancherDemandePasseOutre(poser) {
   return () => { if (demander === poser) demander = null }
 }
 
-/** Pose la question au Directeur. Sans dialogue branché, ou s'il échoue :
- *  « non » (le refus du serveur tient). */
+// Une question à la fois. Le dialogue commun n'en montre qu'un : posée pendant
+// qu'une autre attend, une seconde question fermait la première sur « non ».
+let file = Promise.resolve()
+
+/** Pose la question au Directeur, après celles déjà en attente. Sans dialogue
+ *  branché, ou s'il échoue : « non » (le refus du serveur tient). */
 export function demanderPasseOutre(message, effet = '') {
-  if (!demander) return Promise.resolve(false)
-  try {
-    return Promise.resolve(demander(message, effet)).then((v) => v === true, () => false)
-  } catch {
-    return Promise.resolve(false)
+  const poser = () => {
+    if (!demander) return false
+    try {
+      return Promise.resolve(demander(message, effet)).then((v) => v === true, () => false)
+    } catch {
+      return false
+    }
   }
+  const reponse = file.then(poser)
+  file = reponse.then(() => undefined)
+  return reponse
 }
 
 /** Pose l'en-tête sur une config axios (rejeu de l'intercepteur, ou écran qui

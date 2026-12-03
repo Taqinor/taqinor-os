@@ -277,6 +277,11 @@ class FactureViewSet(OrdreTotalMixin, FactureCycleActionsMixin,
         # RELUE SOUS VERROU : un DELETE qui croise « Émettre » attend son
         # verrou puis voit la facture émise, numérotée (409, rien d'effacé).
         with transaction.atomic():
+            if instance.devis_id:
+                # Même verrou de vente que l'annulation (vente puis facture) :
+                # deux gestes croisés se suivent, le stock n'est rendu qu'une fois.
+                from apps.ventes.domain.facturation_vente import verrouiller_vente
+                verrouiller_vente(instance.devis)
             instance = Facture.objects.select_for_update().get(pk=instance.pk)
             statut_avant = instance.statut
             gels = []  # les refus de l'équipe, dans leur ordre, mot pour mot
