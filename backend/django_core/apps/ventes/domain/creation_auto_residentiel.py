@@ -342,15 +342,58 @@ def _alerter_suppositions(journal_auto, lead, company, devis):
         'conso_mensuelle_kwh' if source_conso in ('facture_hiver', 'facture_hiver_ete') else None,
         'inclinaison_deg' if not base_de_production(devis) else None,
     ]
-    from apps.ventes.domain.inclinaison_residentielle import plan_du_devis
-    plan = plan_du_devis(devis)
     for champ in filter(None, champs):
+        if champ == 'inclinaison_deg':
+            ligne = alerte_inclinaison(plan_de_la_ligne(devis))
+            if ligne:
+                _ajouter_alerte(journal_auto, ligne['code'], ligne['message'], champ_lead=ligne['champ_lead'])
+            continue
         code, texte = SUPPOSITIONS_RESIDENTIEL[champ]
-        if champ == 'inclinaison_deg' and plan['source'] in TEXTES_INCLINAISON_FICHE:
-            champ, texte = TEXTES_INCLINAISON_FICHE[plan['source']]
-        _ajouter_alerte(journal_auto, code, texte.format(angle=plan['angle_deg'], fiche=plan.get(
-            'inclinaison_fiche_deg')), champ_lead=champ)
+        _ajouter_alerte(journal_auto, code, texte, champ_lead=champ)
     _alerter_ville_de_reference(journal_auto, lead)
+
+
+def plan_de_la_ligne(devis):
+    """Revue du 03/12/2026 (constat 3) — le plan que la ligne d'inclinaison
+    décrit : celui du bloc horaire RANGÉ quand il porte son angle (l'étude
+    que la commerciale voit, la même que :func:`journal_a_jour` suit), sinon
+    celui d'un calcul frais."""
+    from apps.ventes.domain.inclinaison_residentielle import plan_du_bloc, plan_du_devis
+    bloc = (getattr(devis, 'etude_params', None) or {}).get('etude_horaire')
+    if isinstance(bloc, dict) and bloc.get('inclinaison_deg') is not None:
+        return plan_du_bloc(bloc)
+    return plan_du_devis(devis)
+
+
+def alerte_inclinaison(plan):
+    """Revue du 03/12/2026 (constat 3) — LA ligne d'inclinaison du journal pour un
+    plan (celui d'un bloc rangé ou d'un calcul) : ``{code, message, champ_lead}``,
+    ou ``None`` quand la pose réelle sert (rien de supposé sur l'inclinaison).
+    Une seule fabrique, pour la création ET chaque bloc rangé ensuite."""
+    from apps.ventes.domain.inclinaison_residentielle import SOURCE_POSE_REELLE
+    if plan['source'] == SOURCE_POSE_REELLE:
+        return None
+    code, texte = SUPPOSITIONS_RESIDENTIEL['inclinaison_deg']
+    champ = 'inclinaison_deg'
+    if plan['source'] in TEXTES_INCLINAISON_FICHE:
+        champ, texte = TEXTES_INCLINAISON_FICHE[plan['source']]
+    return {'code': code, 'champ_lead': champ,
+            'message': texte.format(angle=plan['angle_deg'], fiche=plan.get('inclinaison_fiche_deg'))}
+
+
+def journal_a_jour(journal, plan):
+    """``journal_auto`` rangé dont la ligne d'inclinaison (code de
+    ``SUPPOSITIONS_RESIDENTIEL['inclinaison_deg']``) décrit ``plan`` — remplacée
+    à sa place, retirée quand la pose réelle sert ; ``None`` sans ligne à suivre
+    ou déjà à jour (aucune écriture)."""
+    code = SUPPOSITIONS_RESIDENTIEL['inclinaison_deg'][0]
+    alertes = list((journal or {}).get('alertes') or [])
+    index = next((i for i, a in enumerate(alertes) if isinstance(a, dict) and a.get('code') == code), None)
+    if index is None:
+        return None
+    ligne = alerte_inclinaison(plan)
+    neuves = alertes[:index] + ([dict(alertes[index], **ligne)] if ligne else []) + alertes[index + 1:]
+    return None if neuves == alertes else dict(journal, alertes=neuves)
 
 
 def _alerter_ville_de_reference(journal_auto, lead):

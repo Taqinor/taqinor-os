@@ -349,6 +349,75 @@ class ReglesCalculTests(SimpleTestCase):
         self.assertEqual(_angle_du_devis_lie(SimpleNamespace(devis=devis())), 30)
         self.assertEqual(_angle_du_devis_lie(SimpleNamespace(devis=None)), 20)
 
+    def test_revue2_constat_3_la_ligne_du_journal_suit_le_bloc_range(self):
+        # Revue 2 du 03/12/2026, constat 3 : la ligne d'inclinaison du journal
+        # (celle que l'écran remontre) était écrite UNE fois, à la création ; un
+        # rafraîchissement (PVGIS revenu, inclinaison de la fiche changée) rangeait
+        # un bloc qui la contredisait. Chaque bloc rangé la réécrit, à sa place.
+        from apps.ventes.domain import etude_schema
+        from apps.ventes.domain import inclinaison_residentielle as IR
+        from apps.ventes.domain.etudes import rafraichir_etude_horaire
+        autre = {'code': 'suppose_presence', 'message': 'Présence supposée.', 'champ_lead': 'occupation_jour'}
+        devis = SimpleNamespace(regles_calcul=14, date_creation=None, statut='brouillon', date_envoi=None,
+                                mode_installation='residentiel', reference='DEV-TEST', etude_params={
+                                    'journal_auto': {'alertes': [autre, {
+                                        'code': 'suppose_30_plein_sud', 'champ_lead': 'inclinaison_deg',
+                                        'message': 'Production calculée à 20° plein sud (supposé) : …'}]}})
+        ecrits = []
+
+        def ecrire(d, *, proprietaire=None, **cles):
+            ecrits.append(sorted(cles))
+            d.etude_params = dict(d.etude_params, **cles)
+
+        def rafraichir(inclinaison, pvgis=lambda angle, *a: True):
+            toit = {'inclinaison_deg': inclinaison, 'type_toiture': 'tuiles', 'ville': 'Bouskoura',
+                    'gps_lat': None, 'gps_lng': None}
+            with mock.patch('apps.crm.selectors.toiture_pour_devis', return_value=toit), \
+                    mock.patch.object(IR, '_pvgis_repond', side_effect=pvgis), \
+                    mock.patch.object(IR, '_base_sert', return_value=False), \
+                    mock.patch.object(IR, 'series_du_plan', return_value=None), \
+                    mock.patch('apps.ventes.domain.entrees.entrees_depuis_devis', return_value=None), \
+                    mock.patch('apps.ventes.etude_horaire.etude_horaire_pour_devis', return_value={'kwc': 12.07}), \
+                    mock.patch.object(etude_schema, 'ecrire', side_effect=ecrire):
+                rafraichir_etude_horaire(devis, kwc=12.07)
+            return devis.etude_params['journal_auto']['alertes']
+        alertes = rafraichir(10, pvgis=lambda angle, *a: angle != 10)  # PVGIS muet à 10°
+        self.assertEqual(alertes[0], autre)
+        self.assertEqual(alertes[1]['champ_lead'], 'inclinaison_deg')
+        self.assertTrue(alertes[1]['message'].startswith('Inclinaison de la fiche (10°) non appliquée'))
+        self.assertEqual(devis.etude_params['etude_horaire']['inclinaison_source'], 'supposee_pvgis_indisponible')
+        alertes = rafraichir(10)  # PVGIS répond : calculée à l'inclinaison de la fiche
+        self.assertEqual(alertes[1]['champ_lead'], 'orientation')
+        self.assertTrue(alertes[1]['message'].startswith('Production calculée à 10° (inclinaison de la fiche)'))
+        alertes = rafraichir(15)  # la fiche change : la ligne suit
+        self.assertTrue(alertes[1]['message'].startswith('Production calculée à 15° (inclinaison de la fiche)'))
+        self.assertEqual([alertes[0], len(alertes)], [autre, 2])
+        del ecrits[:]
+        rafraichir(15)  # déjà à jour : le journal n'est pas réécrit
+        self.assertEqual(ecrits, [['etude_horaire', 'etude_horaire_sans']])
+
+    def test_revue2_constat_4_la_pose_reelle_sert_la_fiche_ne_s_applique_pas(self):
+        # Revue 2 du 03/12/2026, constat 4 : quand la base de la POSE RÉELLE sert,
+        # l'inclinaison de la fiche ne s'applique pas (comportement d'avant) et le
+        # bloc le dit (source ``supposee_pose_reelle``) — aucune ligne au journal.
+        from apps.ventes.domain import inclinaison_residentielle as IR
+        from apps.ventes.domain.creation_auto_residentiel import alerte_inclinaison, journal_a_jour
+        brouillon = SimpleNamespace(regles_calcul=14, date_creation=None, statut='brouillon', date_envoi=None,
+                                    mode_installation='residentiel', etude_params={})
+        toit = {'inclinaison_deg': 10, 'type_toiture': 'tuiles', 'ville': 'Bouskoura', 'gps_lat': None, 'gps_lng': None}
+
+        def plan(base):
+            with mock.patch('apps.crm.selectors.toiture_pour_devis', return_value=toit), \
+                    mock.patch.object(IR, '_pvgis_repond', return_value=True), \
+                    mock.patch('apps.ventes.horaire.productible_pose.base_de_production', return_value=base):
+                return IR.plan_du_devis(brouillon)
+        pose = plan({'production_mensuelle_kwh': [1.0] * 12})
+        self.assertEqual(pose, {'angle_deg': 20, 'source': 'supposee_pose_reelle'})
+        self.assertIsNone(alerte_inclinaison(pose))
+        journal = {'alertes': [{'code': 'suppose_30_plein_sud', 'message': 'x', 'champ_lead': 'orientation'}]}
+        self.assertEqual(journal_a_jour(journal, pose), {'alertes': []})
+        self.assertEqual(plan(None), {'angle_deg': 10, 'source': 'fiche'})
+
     def test_revue2_constat_6_ci_brouillon_seule_la_production_figee_fige_l_angle(self):
         # Revue 2 du 03/12/2026, constat 6 : un brouillon C&I sans production FIGÉE
         # suit la règle du jour (20°), même avec une production d'étude rangée

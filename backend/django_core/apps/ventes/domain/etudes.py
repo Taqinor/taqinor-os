@@ -93,11 +93,28 @@ def rafraichir_etude_horaire(devis, *, kwc=None, batterie_kwh_utile=None,
         # décrit la nouvelle composition et l'autre l'ancienne.
         ecrire(devis, proprietaire=MOTEUR_HORAIRE, etude_horaire=bloc,
                **{CLE_ETUDE_HORAIRE_SANS: bloc_sans})
+        suivre_ligne_inclinaison(devis, bloc)
         return bloc
     except Exception:  # noqa: BLE001 — jamais bloquant pour un devis (D-ENF22-BLE001)
         logger.warning('etude_horaire non rafraîchie sur %s',
                        getattr(devis, 'reference', '?'), exc_info=True)
         return None
+
+
+def suivre_ligne_inclinaison(devis, bloc):
+    """Revue du 03/12/2026 (constat 3) — UNE source de vérité, le bloc rangé : la
+    ligne d'inclinaison du ``journal_auto`` rangé (celle que l'écran remontre)
+    est réécrite à chaque bloc rangé — PVGIS revenu, inclinaison de la fiche
+    changée, repli dit. Sans journal ou sans angle rangé : rien."""
+    from apps.ventes.domain.creation_auto_residentiel import journal_a_jour
+    from apps.ventes.domain.etude_schema import AUTO_DEVIS, ecrire
+    from apps.ventes.domain.inclinaison_residentielle import plan_du_bloc
+    journal = (getattr(devis, 'etude_params', None) or {}).get('journal_auto')
+    if not isinstance(journal, dict) or not isinstance(bloc, dict) or bloc.get('inclinaison_deg') is None:
+        return
+    neuf = journal_a_jour(journal, plan_du_bloc(bloc))
+    if neuf is not None:
+        ecrire(devis, proprietaire=AUTO_DEVIS, journal_auto=neuf)
 
 
 def _bloc_horaire_deja_a_jour(devis, kwc, cle='etude_horaire'):
