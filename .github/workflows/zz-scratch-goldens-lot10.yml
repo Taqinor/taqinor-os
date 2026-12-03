@@ -1,0 +1,176 @@
+# TEMPORAIRE (03/12/2026) - lot 10 du calepinage : regeneration, SUR UN RUNNER, des fichiers de
+# reference que le lot fait bouger pour une raison voulue (cle `classe_par_role`, sources de
+# l'etude C&I sans code de decision, noms complets dans l'historique, ecrans du generateur).
+# Les fichiers regeneres sortent en artefacts ; l'orchestrateur relit leur diff avant de les
+# commiter. Supprime avant la mise en file de la PR.
+name: zz-scratch-goldens-lot10
+
+on:
+  push:
+    branches: [dev-lot10]
+
+concurrency:
+  group: zz-scratch-goldens-lot10
+  cancel-in-progress: true
+
+jobs:
+  ci-image-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image: ${{ steps.tag.outputs.image }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Calculer les etiquettes des images
+        id: tag
+        run: bash .github/ci-image/tag.sh "${{ github.repository }}" >> "$GITHUB_OUTPUT"
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: L'image est-elle deja publiee ?
+        id: exists
+        run: |
+          if docker manifest inspect "${{ steps.tag.outputs.image }}" >/dev/null 2>&1; then
+            echo "backend=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "backend=false" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: docker/setup-buildx-action@v3
+        if: ${{ steps.exists.outputs.backend != 'true' }}
+      - name: Construire et pousser ci-backend si elle manque
+        if: ${{ steps.exists.outputs.backend != 'true' }}
+        uses: docker/build-push-action@v6
+        with:
+          context: backend/django_core
+          file: .github/ci-image/Dockerfile
+          push: true
+          tags: ${{ steps.tag.outputs.image }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          provenance: false
+
+  goldens-backend:
+    needs: ci-image-check
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      packages: read
+    defaults:
+      run:
+        shell: bash
+    container:
+      image: ${{ needs.ci-image-check.outputs.image }}
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+    services:
+      redis:
+        image: mirror.gcr.io/library/redis:7.4-alpine
+        ports:
+          - 6379:6379
+    env:
+      DJANGO_SETTINGS_MODULE: erp_agentique.settings.dev
+      DJANGO_SECRET_KEY: ci-only-secret-key-not-used-in-production
+      DJANGO_DEBUG: 'True'
+      DB_NAME: erp_db
+      DB_USER: erp_user
+      DB_PASSWORD: ci_password
+      DB_HOST: localhost
+      DB_PORT: '5432'
+      REDIS_HOST: redis
+      REDIS_PORT: '6379'
+      MINIO_ENDPOINT: localhost:9000
+      MINIO_ROOT_USER: erp_admin
+      MINIO_ROOT_PASSWORD: erp_minio_password
+      MINIO_BUCKET_PDF: erp-pdf
+      MINIO_BUCKET_UPLOADS: erp-uploads
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/backend-env
+        with:
+          testdb-cache-into: test_erp_db
+          prebuilt-image: 'true'
+          testdb-save: 'false'
+      - name: Regenerer les references backend (UPDATE_GOLDEN=1, un seul processus)
+        working-directory: backend/django_core
+        run: |
+          UPDATE_GOLDEN=1 python manage.py test \
+            apps.ventes.tests.test_moteur_golden_build_quote_data \
+            apps.ventes.tests.test_conception_lead \
+            apps.crm.tests_services_split_scenario \
+            -v 1 --keepdb 2>&1 | tee /tmp/goldens_backend_ecriture.log || true
+          echo "===== RESUME ECRITURE"; grep -E "^(FAIL|ERROR):|^Ran |^OK|^FAILED" /tmp/goldens_backend_ecriture.log | sort | uniq -c | head -60
+      - name: Relire SANS regeneration (les references ecrites doivent passer)
+        working-directory: backend/django_core
+        run: |
+          python manage.py test \
+            apps.ventes.tests.test_moteur_golden_build_quote_data \
+            apps.ventes.tests.test_conception_lead \
+            apps.crm.tests_services_split_scenario \
+            -v 1 --keepdb 2>&1 | tee /tmp/goldens_backend_relecture.log || true
+          echo "===== RESUME RELECTURE"; grep -E "^(FAIL|ERROR):|^Ran |^OK|^FAILED" /tmp/goldens_backend_relecture.log | sort | uniq -c | head -60
+      - name: Rassembler les fichiers changes
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE" || true
+          mkdir -p /tmp/goldens-backend
+          git status --short | tee /tmp/goldens-backend/STATUS.txt
+          git diff --stat | tail -5 | tee -a /tmp/goldens-backend/STATUS.txt
+          { git diff --name-only; git ls-files --others --exclude-standard; } | sort -u > /tmp/goldens-backend/FICHIERS.txt
+          tar -czf /tmp/goldens-backend/fichiers.tgz -T /tmp/goldens-backend/FICHIERS.txt
+          cp /tmp/goldens_backend_ecriture.log /tmp/goldens_backend_relecture.log /tmp/goldens-backend/
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: goldens-backend
+          path: /tmp/goldens-backend/
+          retention-days: 3
+
+  goldens-frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci --prefer-offline --no-audit --no-fund
+      - name: Regenerer les references d'ecran (generateur par -u, ToitureDesign par VITE_UPDATE_GOLDEN=1)
+        working-directory: frontend
+        run: |
+          npx vitest run -u \
+            src/pages/ventes/DevisGeneratorGolden.test.jsx \
+            src/pages/ventes/DevisGeneratorGoldenGestes.test.jsx 2>&1 | tee /tmp/goldens_frontend_ecriture.log || true
+          VITE_UPDATE_GOLDEN=1 npx vitest run \
+            src/pages/ventes/ToitureDesign.golden.test.jsx 2>&1 | tee -a /tmp/goldens_frontend_ecriture.log || true
+          echo "===== RESUME ECRITURE"; grep -E "FAIL|Test Files|Tests |written|updated" /tmp/goldens_frontend_ecriture.log | tail -20
+      - name: Relire SANS regeneration
+        working-directory: frontend
+        run: |
+          npx vitest run \
+            src/pages/ventes/DevisGeneratorGolden.test.jsx \
+            src/pages/ventes/DevisGeneratorGoldenGestes.test.jsx \
+            src/pages/ventes/ToitureDesign.golden.test.jsx 2>&1 | tee /tmp/goldens_frontend_relecture.log || true
+          echo "===== RESUME RELECTURE"; grep -E "FAIL|Test Files|Tests " /tmp/goldens_frontend_relecture.log | tail -20
+      - name: Rassembler les fichiers changes
+        run: |
+          mkdir -p /tmp/goldens-frontend
+          git status --short | tee /tmp/goldens-frontend/STATUS.txt
+          { git diff --name-only; git ls-files --others --exclude-standard; } | sort -u > /tmp/goldens-frontend/FICHIERS.txt
+          tar -czf /tmp/goldens-frontend/fichiers.tgz -T /tmp/goldens-frontend/FICHIERS.txt
+          cp /tmp/goldens_frontend_ecriture.log /tmp/goldens_frontend_relecture.log /tmp/goldens-frontend/
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: goldens-frontend
+          path: /tmp/goldens-frontend/
+          retention-days: 3
