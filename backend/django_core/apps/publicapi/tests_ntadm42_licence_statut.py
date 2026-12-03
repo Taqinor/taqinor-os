@@ -175,9 +175,21 @@ class ProfilLuSansCreationTests(SimpleTestCase):
     """Profil société — le statut de licence public ne crée pas le profil."""
 
     def test_statut_de_licence(self):
-        import inspect
+        from types import SimpleNamespace
+        from unittest import mock
         from apps.publicapi.public_licence_views import PublicLicenceStatutView
-        fonction = PublicLicenceStatutView.get
-        source = inspect.getsource(fonction)
-        self.assertNotIn("CompanyProfile.get(", source)
-        self.assertIn("CompanyProfile.lire(", source)
+        company = SimpleNamespace(pk=9, id=9, nom='Sans Profil')
+        defaut = CompanyProfile(company_id=None, nom=company.nom)
+        requete = SimpleNamespace(auth=SimpleNamespace(company=company))
+        with mock.patch.object(CompanyProfile, 'get',
+                               side_effect=AssertionError('get')) as get, \
+                mock.patch.object(CompanyProfile, 'lire',
+                                  return_value=defaut) as lu, \
+                mock.patch('apps.publicapi.public_licence_views.'
+                           'sieges_utilises', return_value=3):
+            reponse = PublicLicenceStatutView().get(requete)
+        get.assert_not_called()
+        lu.assert_called_once_with(company=company)
+        self.assertEqual(reponse.data, {
+            'plan_code': None, 'modules_inclus': [],
+            'sieges_max': defaut.nb_sieges_max, 'sieges_utilises': 3})

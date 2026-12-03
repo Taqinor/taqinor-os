@@ -126,6 +126,18 @@ class ToucheNeeDeLIssueTests(_Base):
         self.assertIn('Annulation par', note.body)
         self.assertIn(self.acteur.username, note.body)
 
+    def test_lannulation_nomme_lauteur_par_son_nom_complet(self):
+        User.objects.filter(pk=self.acteur.pk).update(
+            first_name='Meryem', last_name='Alaoui')
+        self.acteur.refresh_from_db()
+        etape = self.etapes[0]
+        marquer_etape_relance(
+            etape, self.acteur, RelanceEtape.Statut.FAIT, outcome='non_joint')
+        annuler_touche_relance(etape, self.acteur)
+        note = self.lead.activites.order_by('-created_at', '-pk').first()
+        self.assertIn('Annulation par Meryem Alaoui :', note.body)
+        self.assertNotIn(self.acteur.username, note.body)
+
     def test_une_touche_sautee_sannule_aussi(self):
         etape = self.etapes[0]
         marquer_etape_relance(

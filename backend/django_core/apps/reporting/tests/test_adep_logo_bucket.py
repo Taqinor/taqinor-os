@@ -67,9 +67,35 @@ class ProfilLuSansCreationTests(SimpleTestCase):
     """Profil société — commissions et export PDF lisent le profil sans le créer."""
 
     def test_commissions_et_export_pdf(self):
-        import inspect
+        from types import SimpleNamespace
+        from apps.parametres.models import CompanyProfile
         from apps.reporting import insights, reports
-        for fonction in (insights, reports):
-            source = inspect.getsource(fonction)
-            self.assertNotIn("CompanyProfile.get(", source)
-            self.assertIn("CompanyProfile.lire(", source)
+        company = SimpleNamespace(pk=5, id=5, nom='Sans Profil')
+        defaut = CompanyProfile(company_id=None, nom=company.nom)
+        user = SimpleNamespace(company=company, company_id=5,
+                               is_superuser=False)
+        requete = SimpleNamespace(
+            user=user, query_params={'export': 'pdf'})
+        with mock.patch.object(CompanyProfile, 'get',
+                               side_effect=AssertionError('get')) as get, \
+                mock.patch.object(CompanyProfile, 'lire',
+                                  return_value=defaut) as lu:
+            # Export PDF : le profil lu est celui transmis au rendu.
+            with mock.patch('apps.reporting.report_pdf.render_report_pdf',
+                            return_value=b'%PDF') as rendu, \
+                    mock.patch('apps.reporting.report_pdf.pdf_response',
+                               return_value='pdf') as reponse_pdf:
+                servi = reports._maybe_pdf(requete, 'T', [], 'f.pdf')
+            self.assertEqual(servi, 'pdf')
+            self.assertIs(rendu.call_args.kwargs['company_profile'], defaut)
+            reponse_pdf.assert_called_once()
+            # Commissions : mode société « off » par défaut, aucun plan.
+            with mock.patch('apps.ventes.models.PlanCommission.objects') as pc:
+                pc.filter.return_value.exists.return_value = False
+                reponse = insights.commissions.cls().get(
+                    SimpleNamespace(user=user, query_params={}))
+        get.assert_not_called()
+        self.assertEqual(lu.call_count, 2)
+        self.assertEqual(reponse.data['enabled'], False)
+        self.assertEqual(reponse.data['mode'], defaut.commission_mode)
+        self.assertEqual(reponse.data['rows'], [])
