@@ -4,7 +4,8 @@ facture À TOUT STATUT, avec ce qui en dépend STRICTEMENT.
 Reda : « i want to be able to do everything, and even supress a bill ». Pour
 l'équipe, rien ne change : seul un brouillon « BROUILLON-<id> » sans argent se
 supprime (``FactureViewSet.perform_destroy``). Le Directeur, sur son « Passer
-outre », supprime la facture et ce qui ne vit que par elle.
+outre », supprime la facture et ce qui ne vit que par elle. Vague 2 (fin de
+module) : un paiement seul et un avoir seul, même patron.
 
 Relations qui pointent sur ``Facture`` (inventaire ``_meta``, 03/12/2026) et ce
 que la suppression en fait :
@@ -94,20 +95,33 @@ def _compte(n, singulier, pluriel):
     return f'{n} {singulier if n == 1 else pluriel}'
 
 
-def phrase_numero(facture):
-    """Ce que devient le numéro de la facture supprimée — la vérité de
-    ``numeroter_a_l_emission`` (``create_numbered`` → ``core.numbering.
-    next_reference``) : le prochain numéro est le PLUS HAUT UTILISÉ + 1 du seau
-    de la période courante, sans compteur persistant (``monotonic=False``).
-    Libéré, le plus haut numéro du seau courant est donc REPRIS ; tout autre
-    numéro (plus bas, ou d'une période passée) laisse un trou."""
+#: Les mots de ``phrase_numero`` par type de pièce (clé de ``numbering_config``) :
+#: (pronom, repris par…, réattribué à… de la même période, réattribué à aucun…).
+_PIECES = {
+    'facture': ('Elle', 'la prochaine facture émise', 'une prochaine facture',
+                'aucune facture'),
+    'avoir': ('Il', 'le prochain avoir émis', 'un prochain avoir',
+              'aucun avoir'),
+}
+
+
+def phrase_numero(facture, cle='facture'):
+    """Ce que devient le numéro de la pièce supprimée (une facture, ou un avoir
+    avec ``cle='avoir'``) — la vérité de ``numeroter_a_l_emission`` /
+    ``create_numbered`` (→ ``core.numbering.next_reference``) : le prochain
+    numéro est le PLUS HAUT UTILISÉ + 1 du seau de la période courante, sans
+    compteur persistant (``monotonic=False``). Libéré, le plus haut numéro du
+    seau courant est donc REPRIS ; tout autre numéro (plus bas, ou d'une
+    période passée) laisse un trou."""
     from core.numbering import est_reference_provisoire, next_reference
     from apps.ventes.utils.company_settings import numbering_config
+    pronom, prochaine, une, aucune = _PIECES[cle]
     reference = facture.reference or ''
     if est_reference_provisoire(reference):
-        return "Elle n'a pas de numéro légal : la numérotation n'est pas touchée."
+        return (f"{pronom} n'a pas de numéro légal : la numérotation n'est pas "
+                'touchée.')
     modele = type(facture)
-    cfg = numbering_config(facture.company, 'facture')
+    cfg = numbering_config(facture.company, cle)
     seau = next_reference(
         modele, cfg['prefix'], facture.company, padding=cfg['padding'],
         period=cfg['period']).rsplit('-', 1)[0]
@@ -126,13 +140,11 @@ def phrase_numero(facture):
             if suffixe:
                 autres = max(autres, int(suffixe.group(1)))
         if numero == autres + 1:
-            return (f'Son numéro {reference} sera repris par la prochaine '
-                    'facture émise.')
+            return f'Son numéro {reference} sera repris par {prochaine}.'
         if numero > autres:
             return (f'Son numéro {reference} redeviendra libre : la '
-                    'numérotation le réattribuera à une prochaine facture de '
-                    'la même période.')
-    return (f'Son numéro {reference} ne sera réattribué à aucune facture : '
+                    f'numérotation le réattribuera à {une} de la même période.')
+    return (f'Son numéro {reference} ne sera réattribué à {aucune} : '
             'il laissera un trou dans la numérotation.')
 
 
@@ -279,3 +291,260 @@ def supprimer(facture, inv, *, user, statut_avant):
         raise ConflitEtat(REFUS_PROTEGEE)
     for avance in avances.values():
         _reclasser_avance(avance)
+
+
+# ── Supprimer un PAIEMENT seul (passe-outre du directeur, vague 2) ──────────
+#
+# Relations qui pointent sur ``Paiement`` (inventaire ``_meta``, 03/12/2026) :
+#
+# * PART AVEC LUI : rien (``AffectationPaiement.paiement`` est en CASCADE, mais
+#   une avance ventilée RETIENT la suppression, voir plus bas).
+# * SE DÉTACHENT (SET_NULL) : la retenue à la source saisie avec lui
+#   (``RetenueSubie.paiement`` — elle reste sur la facture et la solde
+#   toujours) ; un lien de paiement ou une tentative de débit par mandat
+#   (jamais atteints : ils retiennent, ci-dessous).
+# * RETIENNENT, pour tous (ce ne sont pas des gels par statut) :
+#   ``LigneRemiseEncaissement.paiement`` (PROTECT, bordereau d'une remise en
+#   banque) ; une avance VENTILÉE sur une facture (``affectations``) ; un
+#   paiement encaissé au PORTAIL client, réglé par un LIEN de paiement en ligne
+#   ou par le DÉBIT d'un mandat (le document du prestataire dirait « payé »
+#   sans paiement : la vérité d'un document) ; une ligne de TROP-PERÇU née d'un
+#   avoir (elle part avec son avoir).
+
+#: La phrase de l'équipe (aujourd'hui : DELETE refusé en 405 pour tous).
+REFUS_PAIEMENT_SEUL = ('Un paiement ne se supprime pas : rejetez-le ou '
+                       'annulez sa saisie.')
+#: La note que ``portail.services`` pose sur un paiement encaissé au portail.
+_NOTE_PORTAIL = 'Paiement encaissé au portail client'
+_NOTE_TROP_PERCU = 'Trop-perçu après avoir '
+
+
+def _date_fr(jour):
+    return f'{jour:%d/%m/%Y}' if jour else ''
+
+
+def _remise_qui_porte(paiement):
+    ligne = paiement.lignes_remise_encaissement.select_related('remise').first()
+    if ligne is None:
+        return None
+    return ligne.remise.reference or f'#{ligne.remise_id}'
+
+
+def blocage_paiement(paiement):
+    """Ce qui retient la suppression du paiement, pour TOUS (``None`` sinon) :
+    une phrase qui dit quoi faire."""
+    remise = _remise_qui_porte(paiement)
+    if remise is not None:
+        return (f'Ce paiement figure sur la remise d\'encaissement {remise} : '
+                'retirez-le d\'abord de cette remise.')
+    note = paiement.note or ''
+    if note.startswith(_NOTE_TROP_PERCU):
+        return (f'Ce paiement est le trop-perçu né de l\'avoir '
+                f'{paiement.reference} : il part avec cet avoir (annulez ou '
+                'supprimez l\'avoir).')
+    if note.startswith(_NOTE_PORTAIL):
+        return ('Ce paiement a été encaissé au portail client : il ne peut pas '
+                'être supprimé. S\'il est erroné, annulez sa saisie.')
+    if paiement.payment_links.exists():
+        return ('Ce paiement a été réglé par un lien de paiement en ligne : il '
+                'ne peut pas être supprimé. S\'il est erroné, annulez sa saisie.')
+    tentative = paiement.tentatives_debit_mandat.first()
+    if tentative is not None:
+        return (f'Ce paiement est le débit du mandat de prélèvement (période '
+                f'{tentative.periode}) : il ne peut pas être supprimé. S\'il est '
+                'erroné, annulez sa saisie.')
+    usage = paiement.affectations.select_related('facture').first()
+    if usage is not None:
+        ref = getattr(usage.facture, 'reference', '') or f'#{usage.facture_id}'
+        return (f'Cette avance est ventilée sur la facture {ref} : elle ne peut '
+                'pas être supprimée. Annulez plutôt sa saisie (la facture en '
+                'sera recalculée).')
+    return None
+
+
+def effet_paiement(paiement):
+    """La conséquence annoncée au Directeur avant son oui."""
+    from apps.facturation.models import Paiement, decomposition_du
+    facture = paiement.facture
+    phrases = [f'Le paiement de {_mad(paiement.montant)} du '
+               f'{_date_fr(paiement.date_paiement)} '
+               f'({paiement.get_mode_display().lower()}) est supprimé.']
+    compte = paiement.statut not in Paiement.STATUTS_NON_COMPTES
+    if facture is None:
+        client = paiement.client
+        phrases.append(
+            f"Cette avance{f' de {client}' if client else ''} n'est ventilée "
+            'sur aucune facture : aucune facture ne change.')
+    elif not compte:
+        phrases.append(
+            f'Il est déjà « {paiement.get_statut_display()} » : il ne comptait '
+            f'plus dans le payé de la facture {facture.reference}, qui ne '
+            'change pas.')
+    elif facture.statut in (facture.Statut.ANNULEE, facture.Statut.BROUILLON):
+        phrases.append(
+            f'La facture {facture.reference} est « '
+            f'{facture.get_statut_display()} » : son statut ne change pas.')
+    else:
+        d = decomposition_du(facture)
+        retire = (Decimal(str(paiement.montant))
+                  + Decimal(str(paiement.escompte_montant or 0)))
+        reste = (d['facture'] + d['notes_debit'] - d['paye'] + retire
+                 - d['retenues'] - d['avoirs'] - d['abandons'])
+        reste = reste if reste > 0 else Decimal('0')
+        avant = facture.get_statut_display()
+        if reste <= Decimal('0.01'):
+            phrases.append(f'La facture {facture.reference} reste soldée '
+                           f'(« {avant} »).')
+        else:
+            phrases.append(
+                f'La facture {facture.reference} (« {avant} » aujourd\'hui) a '
+                f'un reste à payer de {_mad(reste)} : son statut est recalculé '
+                '(« Émise », ou « En retard » si son échéance est passée).')
+    retenues = list(paiement.retenues_subies.all())
+    if retenues:
+        total = sum((Decimal(str(r.montant or 0)) for r in retenues),
+                    Decimal('0'))
+        phrases.append(f'La retenue à la source saisie avec lui ({_mad(total)}) '
+                       'reste sur la facture.')
+    if paiement.numero_recu:
+        phrases.append(f'Sa quittance {paiement.numero_recu} déjà émise ne '
+                       'correspondra plus à aucun paiement.')
+    return ' '.join(phrases)
+
+
+def changements_paiement(paiement):
+    """Les ``changes`` de la ligne de journal (``{field, old, new}``)."""
+    facture = paiement.facture
+    return [
+        {'field': 'montant', 'old': f'{Decimal(str(paiement.montant)):.2f}',
+         'new': None},
+        {'field': 'date_paiement', 'old': str(paiement.date_paiement or ''),
+         'new': None},
+        {'field': 'mode', 'old': paiement.mode, 'new': None},
+        {'field': 'facture',
+         'old': (facture.reference if facture is not None
+                 else f'avance client #{paiement.client_id}'),
+         'new': None},
+    ]
+
+
+def supprimer_paiement(paiement, *, user):
+    """Supprime ``paiement`` (relu sous verrou par l'appelant, comme sa facture)
+    puis redérive le statut de la facture par LE service unique
+    (``recalculer_statut_paiement``, celui du rejet et de l'annulation de
+    saisie). Lève ``ConflitEtat`` si une dépendance protégée est apparue."""
+    from apps.ventes.domain.encaissements import recalculer_statut_paiement
+    facture = paiement.facture
+    try:
+        paiement.delete()
+    except ProtectedError:
+        raise ConflitEtat({'detail': REFUS_PAIEMENT_SEUL})
+    if facture is not None:
+        recalculer_statut_paiement(facture, user=user,
+                                   source='suppression_paiement')
+
+
+# ── Supprimer un AVOIR seul (passe-outre du directeur, vague 2) ─────────────
+#
+# Relations qui pointent sur ``Avoir`` : ``LigneAvoir.avoir`` (CASCADE — PART
+# AVEC LUI). Liens par référence : les deux lignes de TROP-PERÇU de
+# ``crediter_trop_percu_en_avance`` (le paiement négatif sur la facture et
+# l'avance du client, même référence que l'avoir) PARTENT AVEC LUI, sauf si
+# l'avance a été UTILISÉE (RETIENT, pour tous) ou figure sur une remise
+# d'encaissement (RETIENT). Ses effets sont défaits comme à son annulation
+# (``AvoirViewSet._defaire_effets``) : facture contre-passée rétablie, retour
+# re-stocké ressorti par un mouvement, trop-perçu rendu à la facture. Aucun
+# marqueur de transmission DGI n'existe sur un avoir (seul un export local).
+
+#: La phrase de l'équipe (aujourd'hui : DELETE refusé en 405 pour tous).
+REFUS_AVOIR_SEUL = 'Un avoir ne se supprime pas : annulez-le.'
+
+
+def trop_percu_de_avoir(avoir):
+    """Les lignes de trop-perçu nées de ``avoir`` (paiement négatif sur la
+    facture + avance du client), saisies annulées comprises."""
+    from apps.facturation.models import Paiement
+    return list(Paiement.objects.filter(
+        company_id=avoir.company_id, reference=avoir.reference,
+        note__startswith=f'{_NOTE_TROP_PERCU}{avoir.reference}'))
+
+
+def blocage_avoir(avoir, trop_percu, trace):
+    """Ce qui retient la suppression de l'avoir, pour TOUS (``None`` sinon)."""
+    from apps.ventes.models import Facture
+    for ligne in trop_percu:
+        remise = _remise_qui_porte(ligne)
+        if remise is not None:
+            return (f'Le trop-perçu né de cet avoir figure sur la remise '
+                    f'd\'encaissement {remise} : retirez-le d\'abord de cette '
+                    'remise.')
+        if ligne.affectations.exists():
+            return ("L'avance née de cet avoir a été utilisée sur une autre "
+                    'facture : défaites cet usage avant de supprimer l\'avoir.')
+    if (avoir.statut != avoir.Statut.ANNULEE and trace is not None
+            and avoir.facture.statut == Facture.Statut.ANNULEE):
+        ancien = (trace.old_value or '').strip()
+        if not ancien or ancien == Facture.Statut.ANNULEE:
+            return (f'Cet avoir a contre-passé la facture '
+                    f'{avoir.facture.reference}, et son statut antérieur est '
+                    'introuvable : la facture ne peut pas être restaurée.')
+    return None
+
+
+def effet_avoir(avoir, trop_percu, trace):
+    """La conséquence annoncée au Directeur avant son oui."""
+    from apps.facturation.models import Paiement, decomposition_du
+    from apps.ventes.models import Facture
+    facture = avoir.facture
+    phrases = [f"L'avoir {avoir.reference} ({_mad(avoir.total_ttc)}) et ses "
+               'lignes sont supprimés.']
+    if avoir.statut == avoir.Statut.ANNULEE:
+        phrases.append(f'Il est déjà annulé : la facture {facture.reference} '
+                       'ne change pas.')
+    elif trace is not None and facture.statut == Facture.Statut.ANNULEE:
+        ancien = trace.old_value.strip()
+        ancien = dict(Facture.Statut.choices).get(ancien, ancien)
+        phrases.append(f'La facture {facture.reference}, annulée par cet avoir, '
+                       f'est rétablie (« {ancien} »).')
+    else:
+        d = decomposition_du(facture)
+        rendu = sum((-Decimal(str(p.montant)) for p in trop_percu
+                     if p.facture_id and Decimal(str(p.montant)) < 0
+                     and p.statut not in Paiement.STATUTS_NON_COMPTES),
+                    Decimal('0'))
+        reste = (d['facture'] + d['notes_debit'] - d['paye'] - rendu
+                 - d['retenues'] - d['avoirs'] + Decimal(str(avoir.total_ttc))
+                 - d['abandons'])
+        reste = reste if reste > 0 else Decimal('0')
+        phrases.append(f'Le reste à payer de la facture {facture.reference} '
+                       f'passe à {_mad(reste)} : son statut est recalculé.')
+        if avoir.note_debit_id:
+            phrases.append(f'La note de débit {avoir.note_debit.reference} '
+                           'redevient due.')
+        if avoir.restocke:
+            phrases.append('Le matériel remis en stock par ce retour en '
+                           'ressort (mouvement de sortie).')
+    avances = [p for p in trop_percu if p.facture_id is None]
+    if avances:
+        phrases.append(_compte(len(avances), 'avance de trop-perçu née de lui '
+                               'est supprimée', 'avances de trop-perçu nées de '
+                               'lui sont supprimées') + '.')
+    phrases.append(phrase_numero(avoir, 'avoir'))
+    return ' '.join(phrases)
+
+
+def changements_avoir(avoir, trop_percu):
+    """Les ``changes`` de la ligne de journal (``{field, old, new}``)."""
+    lignes = [
+        {'field': 'reference', 'old': avoir.reference, 'new': None},
+        {'field': 'statut', 'old': avoir.statut, 'new': None},
+        {'field': 'total_ttc', 'old': f'{Decimal(str(avoir.total_ttc)):.2f}',
+         'new': None},
+        {'field': 'facture', 'old': avoir.facture.reference, 'new': None},
+    ]
+    if trop_percu:
+        lignes.append({'field': 'trop_percu', 'new': 'supprimés', 'old': ', '.join(
+            f'{p.pk}:{Decimal(str(p.montant)):.2f}' for p in trop_percu)})
+    lignes.append({'field': 'numerotation', 'old': avoir.reference,
+                   'new': phrase_numero(avoir, 'avoir')})
+    return lignes

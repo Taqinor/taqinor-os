@@ -95,6 +95,74 @@ def _refus_dependances_bc(dependances, phrase, champs=None):
     return ConflitEtat(corps)
 
 
+def _stock_sorti_pour_bc(bc):
+    """Passe-outre du directeur (vague 2) — le matériel SORTI pour ce BC et pas
+    encore rentré : ``[(produit_id, nom, quantité > 0)]``, net SORTIE − ENTRÉE
+    sous sa référence (« Livrer » et « Livrer partiellement » posent leurs
+    sorties sous ``bc.reference`` — ``_sortir_reliquat_bc``, ``livrer_partiel``).
+    Lecture par ``stock.selectors``, jamais les modèles stock."""
+    from apps.stock.selectors import mouvements_par_reference
+    from apps.stock.services import (
+        mouvement_type_entree, mouvement_type_sortie)
+    signe = {mouvement_type_sortie(): 1, mouvement_type_entree(): -1}
+    net, noms = {}, {}
+    for m in mouvements_par_reference(bc.company, bc.reference):
+        if m.produit_id and m.type_mouvement in signe:
+            net[m.produit_id] = (net.get(m.produit_id, 0)
+                                 + signe[m.type_mouvement] * m.quantite)
+            noms[m.produit_id] = getattr(m.produit, 'nom', '')
+    return [(pid, noms[pid], qte) for pid, qte in sorted(net.items())
+            if qte > 0]
+
+
+def _chantier_vivant_du_bc(bc):
+    """Le chantier (non annulé) né du devis du BC, ou rattaché au BC, ou None.
+    Sa réservation a été soldée par la livraison (ASTK135) et son matériel est
+    peut-être posé chez le client : aucun service de ``ventes`` ne la rouvre
+    pour un BC, l'annulation d'un BC livré est donc refusée tant qu'il vit."""
+    from apps.installations.selectors import installation_for_devis
+    candidats = []
+    if bc.devis_id:
+        candidats.append(installation_for_devis(bc.devis, company=bc.company))
+    for relation in type(bc)._meta.related_objects:
+        if relation.related_model._meta.model_name == 'installation':
+            candidats.extend(relation.related_model._base_manager.filter(
+                **{relation.field.name: bc}))
+    return next((c for c in candidats
+                 if c is not None and not getattr(c, 'annule', False)), None)
+
+
+def _effet_annulation_bc(bc, sorti):
+    """La conséquence annoncée au Directeur avant son oui."""
+    if not sorti:
+        return ('Le bon de commande passe à « Annulé ». Aucun matériel n’est '
+                'sorti du stock pour lui : le stock ne change pas.')
+    liste = ', '.join(f'{qte} × {nom}' for _pid, nom, qte in sorti[:5])
+    if len(sorti) > 5:
+        liste += f' et {len(sorti) - 5} autre(s) produit(s)'
+    return ('Le bon de commande passe à « Annulé ». Le matériel sorti pour sa '
+            'livraison est rendu au stock par un mouvement d’entrée : '
+            f'{liste}.')
+
+
+def _rendre_stock_bc(bc, sorti, user):
+    """Rend ``sorti`` au stock : une ENTRÉE par produit sous la référence du
+    BC (le journal de stock ne se réécrit jamais, une sortie se corrige par un
+    mouvement — même règle que le retour de stock d'une facture annulée,
+    ASTK262). À appeler dans la transaction de l'appelant (BC verrouillé)."""
+    from apps.stock.services import mouvement_type_entree
+    for pid, _nom, qte in sorti:
+        produit = verrouiller_produit(pid)
+        record_stock_movement(
+            company=bc.company, produit=produit,
+            type_mouvement=mouvement_type_entree(), quantite=qte,
+            quantite_avant=produit.quantite_stock,
+            quantite_apres=produit.quantite_stock + qte,
+            reference=bc.reference,
+            note=f'Retour stock — annulation BC {bc.reference}',
+            created_by=user)
+
+
 def _reserver_stock_bc_actif(company):
     """YDOCF7 — état du toggle société `reserver_stock_bc` (défaut OFF).
 
@@ -752,26 +820,57 @@ class BonCommandeViewSet(OrdreTotalMixin, CompanyScopedModelViewSet):
     def annuler(self, request, pk=None):
         # CI #997 fuzz (24/10) : sans corps, tout refus ci-dessous vient de l'ÉTAT
         # du BC (livré, livraison partielle, facture vivante) : 409, plus 400.
+        from core import passe_outre
         bc = self.get_object()
         with transaction.atomic():
             # ACNC62 (C-ACNC-VER2-100) — BC RELU SOUS VERROU, gardes rejouées :
             # « Créer la facture » / « Livrer partiellement » croisé ⇒ 409.
             bc = BonCommande.objects.select_for_update().get(pk=bc.pk)
+            gel = None
             if bc.statut == BonCommande.Statut.LIVRE:
-                return Response(
-                    {'detail': 'Un BC livré ne peut pas être annulé.'},
-                    status=status.HTTP_409_CONFLICT,
-                )
+                gel = 'Un BC livré ne peut pas être annulé.'
             # AFAC15 (C-AFAC-006) — un BC PARTIELLEMENT livré a déjà sorti du
             # stock : l'annuler laissait des sorties orphelines (aucune extourne).
-            if bc.livraisons.exists():
-                return Response(
-                    {'detail': (
-                        'Ce BC a déjà été livré partiellement : il ne peut plus '
-                        'être annulé (le matériel livré est sorti du stock).'
-                    )},
-                    status=status.HTTP_409_CONFLICT,
-                )
+            elif bc.livraisons.exists():
+                gel = ('Ce BC a déjà été livré partiellement : il ne peut plus '
+                       'être annulé (le matériel livré est sorti du stock).')
+            sorti = trace = None
+            if gel is not None:
+                if not passe_outre.est_directeur(request.user):
+                    return Response({'detail': gel},
+                                    status=status.HTTP_409_CONFLICT)
+                # Passe-outre du directeur (03/12/2026, vague 2) — gel par
+                # statut : le matériel sorti pour le BC est RENDU au stock par
+                # une entrée (``_rendre_stock_bc``). Jamais tant qu'une facture
+                # vivante ou un chantier vivant en dépend (réservation soldée,
+                # matériel posé) : ce refus-là n'est pas franchissable.
+                vivante = (Facture.objects.filter(bon_commande=bc)
+                           .exclude(statut=Facture.Statut.ANNULEE).first())
+                chantier = _chantier_vivant_du_bc(bc)
+                dependances = []
+                if vivante is not None:
+                    dependances.append(f'la facture {vivante.reference} encore '
+                                       'vivante (annulez-la d’abord)')
+                if chantier is not None:
+                    ref = (getattr(chantier, 'reference', '')
+                           or f'#{chantier.pk}')
+                    dependances.append(
+                        f'le chantier {ref} (sa réservation a été soldée par '
+                        'cette livraison ; annulez d’abord le chantier)')
+                if dependances:
+                    raise _refus_dependances_bc(dependances, gel)
+                sorti = _stock_sorti_pour_bc(bc)
+                if not passe_outre.accorde(request):
+                    raise passe_outre.refus(
+                        {'detail': gel}, request,
+                        effet=_effet_annulation_bc(bc, sorti))
+                trace = {
+                    'geste': 'Annulation du bon de commande %s (« %s »)' % (
+                        bc.reference, bc.get_statut_display()),
+                    'changes': [{'field': 'statut', 'old': bc.statut,
+                                 'new': BonCommande.Statut.ANNULE}] + [
+                        {'field': 'stock_rendu', 'old': None,
+                         'new': f'{pid}:{qte}'} for pid, _n, qte in sorti]}
             # AUD118 — UN BC DÉJÀ FACTURÉ NE S'ANNULE PAS EN SILENCE. Le bouton
             # « Facture » est proposé dès `confirme` et le bouton Annuler restait
             # visible tant que le statut n'était ni `livre` ni `annule` : un BC
@@ -793,6 +892,13 @@ class BonCommandeViewSet(OrdreTotalMixin, CompanyScopedModelViewSet):
                     )},
                     status=status.HTTP_409_CONFLICT,
                 )
+            if trace is not None:
+                # Dans la transaction, après les refus restants : le stock est
+                # rendu et la ligne de journal écrite seulement si le BC passe
+                # réellement à « Annulé ».
+                _rendre_stock_bc(bc, sorti, request.user)
+                passe_outre.tracer(bc, trace['geste'], request=request,
+                                   changes=trace['changes'])
             bc.statut = BonCommande.Statut.ANNULE
             bc.save()
             # YDOCF7 — toggle ON : libère la réservation posée à `confirmer`

@@ -8,6 +8,7 @@ import { MemoryRouter } from 'react-router-dom'
    monde sauf le rejeté. */
 
 vi.mock('../../hooks/useHasPermission', () => ({
+  useEstDirecteur: () => false,
   useHasPermission: () => false,
   useHasRole: () => false,
   useIsAdmin: () => false,

@@ -409,3 +409,117 @@ class PasseOutreBonCommandeTests(TestCase):
         self.assertFalse(BonCommande.objects.filter(pk=self.bc.pk).exists())
         self.assertTrue(Devis.objects.filter(pk=self.devis.pk).exists())
         self.assertEqual(_journal_passe_outre(self.bc.pk).count(), 1)
+
+
+class PasseOutreAnnulationBcLivreTests(TestCase):
+    """Vague 2 — « Un BC livré ne peut pas être annulé. » : règle de l'équipe
+    inchangée ; le Directeur passe outre avec l'en-tête, le matériel sorti est
+    rendu au stock par une entrée. Jamais tant qu'une facture vivante ou un
+    chantier vivant dépend du BC."""
+
+    def setUp(self):
+        from apps.roles.permissions_registre import DIRECTEUR_PERMISSIONS
+        self.company = Company.objects.get_or_create(
+            slug='bc-po-livre', defaults={'nom': 'BC Passe-outre livré'})[0]
+        self.directeur = _role_user(self.company, 'bcpol_dir',
+                                    DIRECTEUR_PERMISSIONS)
+        resp = User.objects.create_user(
+            username='bcpol_resp', password='x', role_legacy='responsable',
+            company=self.company)
+        self.responsable = APIClient()
+        self.responsable.credentials(
+            HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(resp)}')
+        self.client_obj = Client.objects.create(
+            company=self.company, nom='Client', prenom='BCPOL',
+            telephone='+212600000712')
+        self.produit = Produit.objects.create(
+            company=self.company, nom='Panneau BCPOL', sku='BCPOL-P',
+            prix_vente=Decimal('1000'), quantite_stock=20,
+            tva=Decimal('20.00'))
+        self.devis = Devis.objects.create(
+            company=self.company, reference='DEV-BCPOL-0001',
+            client=self.client_obj, statut=Devis.Statut.ACCEPTE,
+            taux_tva=Decimal('20.00'))
+        LigneDevis.objects.create(
+            devis=self.devis, produit=self.produit, designation='Panneau',
+            quantite=Decimal('5'), prix_unitaire=Decimal('1000'),
+            taux_tva=Decimal('20.00'))
+        self.bc = BonCommande.objects.create(
+            company=self.company, reference='BC-BCPOL-0001',
+            client=self.client_obj, devis=self.devis,
+            statut=BonCommande.Statut.CONFIRME)
+        base = f'/api/django/ventes/bons-commande/{self.bc.id}'
+        r = self.responsable.post(f'{base}/marquer-livre/')
+        self.assertEqual(r.status_code, 200, r.data)
+        self.url = f'{base}/annuler/'
+
+    def _stock(self):
+        self.produit.refresh_from_db()
+        return self.produit.quantite_stock
+
+    def test_sans_entete_409_marque_pour_le_directeur_seulement(self):
+        self.assertEqual(self._stock(), 15)
+        for entetes in ({}, ENTETE_PASSE_OUTRE):
+            r = self.responsable.post(self.url, **entetes)
+            self.assertEqual(r.status_code, 409, r.data)
+            self.assertEqual(r.data['detail'],
+                             'Un BC livré ne peut pas être annulé.')
+            self.assertNotIn('passe_outre', r.data)
+        r = self.directeur.post(self.url)
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertEqual(r.data['detail'],
+                         'Un BC livré ne peut pas être annulé.')
+        self.assertEqual(r.data['passe_outre'], 'directeur')
+        self.assertIn('5 × Panneau BCPOL', r.data['passe_outre_effet'])
+        self.bc.refresh_from_db()
+        self.assertEqual(self.bc.statut, BonCommande.Statut.LIVRE)
+        self.assertEqual(self._stock(), 15)
+        self.assertFalse(_journal_passe_outre(self.bc.pk).exists())
+
+    def test_entete_directeur_annule_et_rend_le_stock(self):
+        r = self.directeur.post(self.url, **ENTETE_PASSE_OUTRE)
+        self.assertEqual(r.status_code, 200, r.data)
+        self.bc.refresh_from_db()
+        self.assertEqual(self.bc.statut, BonCommande.Statut.ANNULE)
+        self.assertEqual(self._stock(), 20)
+        entrees = MouvementStock.objects.filter(
+            produit=self.produit, reference=self.bc.reference,
+            type_mouvement='entree')
+        self.assertEqual(entrees.count(), 1)
+        self.assertEqual(entrees.get().quantite, 5)
+        ligne = _journal_passe_outre(self.bc.pk).get()
+        champs = {c['field']: c for c in ligne.changes}
+        self.assertEqual(champs['statut']['old'], 'livre')
+        self.assertEqual(champs['statut']['new'], 'annule')
+
+    def test_facture_vivante_bloque_meme_le_directeur(self):
+        from apps.ventes.models import Facture
+        facture = Facture.objects.create(
+            company=self.company, reference='FAC-BCPOL-0001',
+            client=self.client_obj, statut='emise', bon_commande=self.bc,
+            taux_tva=Decimal('20.00'))
+        for entetes in ({}, ENTETE_PASSE_OUTRE):
+            r = self.directeur.post(self.url, **entetes)
+            self.assertEqual(r.status_code, 409, r.data)
+            self.assertTrue(r.data['detail'].startswith(
+                'Un BC livré ne peut pas être annulé.'))
+            self.assertIn(facture.reference, r.data['detail'])
+            self.assertNotIn('passe_outre', r.data)
+        self.bc.refresh_from_db()
+        self.assertEqual(self.bc.statut, BonCommande.Statut.LIVRE)
+        self.assertEqual(self._stock(), 15)
+
+    def test_chantier_vivant_bloque_meme_le_directeur(self):
+        from apps.installations.models import Installation
+        chantier = Installation.objects.create(
+            company=self.company, reference='CHT-BCPOL-0001',
+            client=self.client_obj, devis=self.devis)
+        for entetes in ({}, ENTETE_PASSE_OUTRE):
+            r = self.directeur.post(self.url, **entetes)
+            self.assertEqual(r.status_code, 409, r.data)
+            self.assertIn(chantier.reference, r.data['detail'])
+            self.assertNotIn('passe_outre', r.data)
+        self.bc.refresh_from_db()
+        self.assertEqual(self.bc.statut, BonCommande.Statut.LIVRE)
+        self.assertEqual(self._stock(), 15)
+        self.assertFalse(_journal_passe_outre(self.bc.pk).exists())

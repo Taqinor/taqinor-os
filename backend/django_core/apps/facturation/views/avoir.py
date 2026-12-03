@@ -153,6 +153,118 @@ class AvoirViewSet(OrdreTotalMixin, viewsets.ReadOnlyModelViewSet):
                 created_by=user)
         return None
 
+    @classmethod
+    def _defaire_effets(cls, avoir, user):
+        """Défait les effets d'un avoir ÉMIS (relu sous verrou), partagé par
+        son annulation et sa suppression par le Directeur. Renvoie le motif
+        d'un refus (400 à l'annulation) ou ``None`` ; ``restaurer_facture`` et
+        le trop-perçu lèvent eux-mêmes ``ConflitEtat`` (409)."""
+        # AFAC28 (C-AFAC-025) — un avoir de RETOUR re-stocké a posé une
+        # ENTRÉE de stock : l'annuler la contre-passe (SORTIE miroir,
+        # référence = l'avoir), en premier et avant toute autre écriture ;
+        # refus 400 si les unités sont déjà ressorties.
+        if avoir.restocke:
+            refus = cls._contre_passer_restockage(avoir, user)
+            if refus:
+                return refus
+        trace = cls._trace_contre_passation(avoir)
+        if trace is not None:
+            facture = Facture.objects.get(pk=avoir.facture_id, company_id=avoir.company_id)
+            ancien = (trace.old_value or '').strip()
+            if not ancien or ancien == Facture.Statut.ANNULEE:
+                return (
+                    "Annulation refusée : cet avoir a contre-passé la "
+                    f"facture {facture.reference}, et son statut "
+                    "antérieur est introuvable — la facture ne peut "
+                    "pas être restaurée.")
+            if facture.statut == Facture.Statut.ANNULEE:
+                # AARG63 — LA porte : vente verrouillée, refacturée ou
+                # devis non accepté ⇒ 409 ; AARG2 : l'avance revient.
+                from apps.ventes.domain.annulation_facture import restaurer_facture
+                restaurer_facture(facture, avoir=avoir, trace=trace,
+                                  user=user)
+        # AARG59 — le trop-perçu parti en avance revient à la facture (409
+        # si l'avance a servi), avant tout événement.
+        from apps.ventes.domain.encaissements import rendre_trop_percu_de_avoir
+        rendre_trop_percu_de_avoir(
+            Facture.objects.select_for_update().get(pk=avoir.facture_id),
+            avoir, user=user)
+        return None
+
+    @extend_schema(responses={204: None, 409: D.ErreurDetail})
+    def destroy(self, request, pk=None):
+        """Lecture seule pour l'équipe : un avoir ne se supprime pas, il
+        s'ANNULE — tout compte reçoit le 405 d'hier.
+
+        Passe-outre du directeur (règle fondateur du 03/12/2026) : le Directeur
+        reçoit le refus marqué avec l'effet annoncé ; avec l'en-tête, les effets
+        d'un avoir émis sont défaits comme à son annulation
+        (``_defaire_effets`` : facture contre-passée rétablie, retour ressorti
+        du stock, trop-perçu rendu), puis l'avoir, ses lignes et ses lignes de
+        trop-perçu sont supprimés et la facture redérivée. Jamais quand son
+        avance de trop-perçu a servi ou figure sur une remise, ni quand la
+        facture qu'il a contre-passée ne peut pas être restaurée (409 non
+        marqué, ``suppression.blocage_avoir``)."""
+        from rest_framework.exceptions import MethodNotAllowed
+        from core import passe_outre
+        from core.conflit_etat import ConflitEtat
+        from core.events import avoir_annule
+        from apps.facturation import suppression
+        from apps.ventes.domain.encaissements import recalculer_statut_paiement
+        if not passe_outre.est_directeur(request.user):
+            raise MethodNotAllowed(request.method)
+        avoir = self.get_object()
+        phrase = suppression.REFUS_AVOIR_SEUL
+
+        def impasse(motif):
+            return ConflitEtat({'detail': (
+                f'{phrase} Passe-outre impossible : {motif}')})
+
+        with transaction.atomic():
+            facture = avoir.facture
+            if facture.devis_id:
+                # Même ordre de verrous que la suppression d'une facture.
+                from apps.ventes.domain.facturation_vente import verrouiller_vente
+                verrouiller_vente(facture.devis)
+            Facture.objects.select_for_update().get(pk=facture.pk)
+            avoir = Avoir.objects.select_for_update().select_related(
+                'facture', 'note_debit').get(pk=avoir.pk)
+            trop_percu = suppression.trop_percu_de_avoir(avoir)
+            trace = self._trace_contre_passation(avoir)
+            bloque = suppression.blocage_avoir(avoir, trop_percu, trace)
+            if bloque is not None:  # une impasse : jamais proposée
+                raise impasse(bloque)
+            if not passe_outre.accorde(request):
+                raise passe_outre.refus(
+                    {'detail': phrase}, request,
+                    effet=suppression.effet_avoir(avoir, trop_percu, trace))
+            changes = suppression.changements_avoir(avoir, trop_percu)
+            statut_avant = avoir.get_statut_display()
+            if avoir.statut == Avoir.Statut.EMISE:
+                try:
+                    refus = self._defaire_effets(avoir, request.user)
+                except ConflitEtat as exc:
+                    detail = exc.detail
+                    refus = str(detail.get('detail', detail)
+                                if isinstance(detail, dict) else detail)
+                if refus:
+                    raise impasse(refus)
+                avoir_annule.send(
+                    sender=Avoir, instance=avoir, company=avoir.company)
+            # Dans la transaction, après les refus restants : la ligne de
+            # journal n'existe que si l'avoir disparaît réellement.
+            passe_outre.tracer(
+                avoir, f'Suppression de l\'avoir {avoir.reference} '
+                f'({statut_avant}, facture {facture.reference})',
+                request=request, action='delete', changes=changes)
+            for ligne in suppression.trop_percu_de_avoir(avoir):
+                ligne.delete()
+            avoir.delete()
+            recalculer_statut_paiement(
+                Facture.objects.get(pk=facture.pk, company=facture.company),
+                user=request.user, source='suppression_avoir')
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
     @extend_schema(responses=D.DgiExportXml)
     @action(detail=True, methods=['get'], url_path='dgi-export')
     def dgi_export(self, request, pk=None):
@@ -192,42 +304,13 @@ class AvoirViewSet(OrdreTotalMixin, viewsets.ReadOnlyModelViewSet):
             avoir = Avoir.objects.select_for_update().get(pk=avoir.pk)
             if avoir.statut == Avoir.Statut.ANNULEE:
                 return Response(AvoirSerializer(avoir).data)
-            # AFAC28 (C-AFAC-025) — un avoir de RETOUR re-stocké a posé une
-            # ENTRÉE de stock : l'annuler la contre-passe (SORTIE miroir,
-            # référence = l'avoir), en premier et avant toute autre écriture ;
-            # refus 400 si les unités sont déjà ressorties.
-            if avoir.restocke:
-                refus = self._contre_passer_restockage(avoir, request.user)
-                if refus:
-                    return Response({'detail': refus},
-                                    status=status.HTTP_400_BAD_REQUEST)
-            trace = self._trace_contre_passation(avoir)
-            if trace is not None:
-                facture = Facture.objects.get(pk=avoir.facture_id, company_id=avoir.company_id)
-                ancien = (trace.old_value or '').strip()
-                if not ancien or ancien == Facture.Statut.ANNULEE:
-                    return Response(
-                        {'detail': (
-                            "Annulation refusée : cet avoir a contre-passé la "
-                            f"facture {facture.reference}, et son statut "
-                            "antérieur est introuvable — la facture ne peut "
-                            "pas être restaurée."
-                        )},
-                        status=status.HTTP_400_BAD_REQUEST)
-                if facture.statut == Facture.Statut.ANNULEE:
-                    # AARG63 — LA porte : vente verrouillée, refacturée ou
-                    # devis non accepté ⇒ 409 ; AARG2 : l'avance revient.
-                    from apps.ventes.domain.annulation_facture import restaurer_facture
-                    restaurer_facture(facture, avoir=avoir, trace=trace,
-                                      user=request.user)
-            # AARG59 — le trop-perçu parti en avance revient à la facture (409
-            # si l'avance a servi), avant tout événement.
+            refus = self._defaire_effets(avoir, request.user)
+            if refus:
+                return Response({'detail': refus},
+                                status=status.HTTP_400_BAD_REQUEST)
             from apps.ventes.domain.encaissements import (
-                recalculer_statut_paiement, rendre_trop_percu_de_avoir,
+                recalculer_statut_paiement,
             )
-            rendre_trop_percu_de_avoir(
-                Facture.objects.select_for_update().get(pk=avoir.facture_id),
-                avoir, user=request.user)
             avoir.statut = Avoir.Statut.ANNULEE
             avoir.save(update_fields=['statut'])
             # YLEDG4 — symétrique d'``avoir_cree`` : compta extourne

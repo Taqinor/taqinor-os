@@ -14,6 +14,7 @@ vi.mock('../../api/ventesApi', async () => (await import('../../test/mocksVentes
 // ASEC64 — l'assistant d'import exige `encaisser` ; tout autre droit refusé.
 vi.mock('../../hooks/useHasPermission', async () => ({
   ...(await import('../../test/mocksVentesEcrans.js')).permissionsRefusees(),
+  useEstDirecteur: () => false,
   useHasPermission: (c) => c === 'encaisser',
 }))
 

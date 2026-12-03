@@ -20,6 +20,7 @@ vi.mock('../../api/ventesApi', () => ({
 }))
 // Palier responsable/admin — même garde que le serveur (IsResponsableOrAdmin).
 vi.mock('../../hooks/useHasPermission', () => ({
+  useEstDirecteur: () => false,
   useHasPermission: () => true,
   useHasRole: () => true,
   useIsAdmin: () => true,
