@@ -17,6 +17,7 @@
 // reste sans aucune dépendance à l'exécution, mais les silhouettes
 // d'occupation gardent UNE seule définition (`lib/dayProfiles.ts`).
 // AGQ33/AGQ35 — contenu agricole sans dépendance (étapes, FAQ) : module à part (C20, fichier-mur).
+import { etapesStandard, type NextStep } from './propositionEtapes';
 import { etapesAgricole, objectionFaqAgricole, type SyntheseEtape, type SyntheseNote } from './propositionAgricole';
 import { avenantASigner } from './avenant';
 import type { OccupancyId, SeasonId, ServedProduction } from './dayProfiles';
@@ -132,6 +133,10 @@ export interface ProposalQuote {
    *  absent → l'accroche comparative est masquée, jamais inventée. */
   factures_mensuelles?: number[] | null;
   etude?: Record<string, unknown>;
+  /** Fondateur 03/12/2026 — drapeau des NOUVEAUX rendus (clé ADDITIVE, absente
+   *  sinon) : « Et après ? » commence par la visite technique gratuite, puis la
+   *  signature (`nextSteps`). Absent → la frise d'hier, signature d'abord. */
+  visite_avant_signature?: boolean;
 }
 
 /** Totaux d'options agrégés au niveau racine du contrat. */
@@ -3728,68 +3733,25 @@ export function sellerNote(p: Pick<ProposalResponse, 'seller'>): SellerNote | nu
 
 // ── WJ32 · « Et après ? » — timeline des prochaines étapes ───────────────────
 
-export interface NextStep {
-  id: string;
-  title: string;
-  titleAr: string;
-  /** WJ43 — variante anglaise (segment marocains-du-monde). */
-  titleEn: string;
-  body: string;
-  bodyAr: string;
-  bodyEn: string;
-}
+export type { NextStep } from './propositionEtapes';
 
 /**
- * WJ32 — Les 4 étapes après signature. Les DÉLAIS (48–72 h visite, 7–14 j
- * installation) sont des repères opérationnels standard TAQINOR — libellés
- * comme des fourchettes indicatives, jamais un engagement contractuel daté.
- * Toujours affichée (pas de dépendance à un champ backend) : c'est un
- * processus, pas un chiffre client — rien à masquer.
+ * WJ32 — Les 4 étapes du devis (`propositionEtapes.ts`). Fondateur 03/12/2026 —
+ * `visiteAvantSignature` (lu dans `quote.visite_avant_signature`, drapeau des
+ * NOUVEAUX rendus posé par le serveur, le même que lit le PDF) : la visite
+ * technique, gratuite et sans engagement, PREMIÈRE, puis la signature. Sans le
+ * drapeau : la frise d'hier, au bit près — le client relit ce qu'il a reçu.
  */
-export function nextSteps(mode?: string | null, servies?: ReadonlyArray<SyntheseEtape> | null): NextStep[] {
+export function nextSteps(
+  mode?: string | null,
+  servies?: ReadonlyArray<SyntheseEtape> | null,
+  visiteAvantSignature = false,
+): NextStep[] {
   // AGQ33 (D-AGQ-11) — agricole : 5 étapes SANS délai chiffré, lues dans
   // `synthese_agricole.etapes_suivantes` quand le serveur les sert (AGQ30),
-  // sinon les mêmes textes, locaux. Les trois autres modes gardent la frise
-  // WJ32 inchangée.
+  // sinon les mêmes textes, locaux.
   if (mode === 'agricole') return etapesAgricole(servies);
-  return [
-    {
-      id: 'signature',
-      title: 'Signature',
-      titleAr: 'التوقيع',
-      titleEn: 'Signature',
-      body: 'Vous signez en ligne ci-dessus. Votre conseiller Taqinor confirme la réception dans la journée.',
-      bodyAr: 'توقعون إلكترونياً أعلاه، ويؤكد مستشاركم الاستلام خلال اليوم نفسه.',
-      bodyEn: 'You sign online above. Your Taqinor advisor confirms receipt the same day.',
-    },
-    {
-      id: 'visite',
-      title: 'Visite technique',
-      titleAr: 'الزيارة التقنية',
-      titleEn: 'Technical visit',
-      body: 'Un technicien confirme les mesures sur site sous 48–72 h (délai indicatif).',
-      bodyAr: 'يتحقق فني من القياسات في الموقع خلال 48 إلى 72 ساعة (أجل تقريبي).',
-      bodyEn: 'A technician confirms the on-site measurements within 48–72 h (indicative timeframe).',
-    },
-    {
-      id: 'installation',
-      title: 'Installation',
-      titleAr: 'التركيب',
-      titleEn: 'Installation',
-      body: 'Pose de votre installation par notre équipe, généralement sous 7–14 jours (délai indicatif) selon la disponibilité matériel.',
-      bodyAr: 'تركيب منظومتكم بواسطة فريقنا، عادة خلال 7 إلى 14 يوماً (أجل تقريبي) حسب توفر المعدات.',
-      bodyEn: 'Our team installs your system, typically within 7–14 days (indicative timeframe) depending on equipment availability.',
-    },
-    {
-      id: 'mise-en-service',
-      title: 'Mise en service',
-      titleAr: 'التشغيل',
-      titleEn: 'Commissioning',
-      body: 'Vérification finale, mise en service et remise des documents (garanties, attestations).',
-      bodyAr: 'فحص نهائي، تشغيل المنظومة وتسليم الوثائق (الضمانات والشهادات).',
-      bodyEn: 'Final check, commissioning, and handover of documents (warranties, certificates).',
-    },
-  ];
+  return etapesStandard(visiteAvantSignature);
 }
 
 // ── WJ32 · « Nos hypothèses » — disclosure sourcée, jamais de valeur inventée ─
