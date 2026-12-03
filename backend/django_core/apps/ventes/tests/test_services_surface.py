@@ -236,6 +236,7 @@ SURFACE_PUBLIQUE = (
     "moteur_calepinage_actif",
     # ACAL2019 — le niveau de règles qui fait simuler la pose par le moteur (lu par le calepinage).
     "moteur_simule_la_pose",
+    "motif_depart_hors_panneau_par_defaut",  # D-ACAL-169 (rejeu 2) : lu par l'atelier (modules-disponibles)
     "on_produit_modifie",
     "option_avec_servable",
     "ordonner_par_role",
