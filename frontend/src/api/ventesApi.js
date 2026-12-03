@@ -260,6 +260,14 @@ const ventesApi = {
     api.get(`/ventes/devis/${id}/schema-unifilaire/`, {
       params: { format: 'pdf' }, responseType: 'blob',
     }),
+  // Fondateur 03/12/2026 — le schéma électrique que la PAGE du devis montre
+  // au client (mêmes options, même niveau de détail que son lien), en PDF à
+  // lui envoyer. Aucun montant ; ce n'est pas un PDF de devis (règle #4).
+  // 404 + `detail` quand la page n'en montre aucun.
+  getSchemaElectriqueClientPdf: (id) =>
+    api.get(`/ventes/devis/${id}/schema-unifilaire/`, {
+      params: { format: 'pdf', destinataire: 'client' }, responseType: 'blob',
+    }),
   // PV74/PV76 — étude BANCABLE : lance le calcul (PVGIS par pan) en tâche de
   // fond → 202 + jeton, puis sonder `simulation-status` jusqu'à
   // `{status:'ready', simulation}`. La charge lue reste TOUJOURS

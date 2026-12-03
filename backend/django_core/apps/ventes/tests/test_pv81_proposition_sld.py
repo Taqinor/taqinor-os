@@ -465,6 +465,44 @@ class SchemaElectriquePubliqueTest(MontageDevisElectrique, TestCase):
         self.assertIsNone(doc['batterie'])
         self.assertFalse(doc['calibres_masques'])
 
+    def test_le_fichier_a_envoyer_porte_le_schema_de_la_page(self):
+        """Fondateur 03/12/2026 — ``GET devis/<id>/schema-unifilaire/
+        ?destinataire=client`` (le schéma à envoyer au client qui ne le trouve
+        pas) : SANS simulacre, son enveloppe EST celle que la page sert au lien
+        que le client tient, aux deux niveaux ; rien à envoyer tant qu'aucune
+        étude n'est rangée — et la page se prépare sans erreur dans tous les cas."""
+        from django.contrib.auth import get_user_model
+        from rest_framework.test import APIClient
+
+        api = APIClient()
+        api.force_authenticate(get_user_model().objects.create_user(
+            username="pv81_vendeur", password="x",
+            role_legacy="responsable", company=self.company))
+        url = ("/api/django/ventes/devis/%s/schema-unifilaire/"
+               "?destinataire=client&format=" % self.devis.id)
+        with self.assertNoLogs('apps.ventes.diagram_views', level='WARNING'):
+            vide = api.get(url + "pdf")
+            self.assertEqual(vide.status_code, 404)
+            self.assertIn("Aucun schéma électrique à envoyer", vide.json()["detail"])
+            self._concevoir()
+            for niveau in (ShareLink.NIVEAU_CONFIANCE, ShareLink.NIVEAU_STANDARD):
+                ShareLink.objects.filter(devis=self.devis).delete()
+                page = self._charge(niveau=niveau)['schema_electrique']
+                fichier = api.get(url + "json")
+                self.assertEqual(fichier.status_code, 200)
+                self.assertEqual(fichier.json()['schema_electrique'], page)
+                self.assertTrue(fichier.json()['svg'].startswith('<svg'))
+                self.assertEqual(
+                    page['options']['sans_batterie']['calibres_masques'],
+                    niveau == ShareLink.NIVEAU_STANDARD)
+            # La case « Schéma » décochée retire le schéma de la PAGE, pas du
+            # fichier : ici c'est le vendeur qui choisit de l'envoyer.
+            ShareLink.objects.filter(devis=self.devis).delete()
+            self.assertNotIn('schema_electrique', self._charge(
+                niveau=ShareLink.NIVEAU_STANDARD, sections={'sld': False}))
+            self.assertEqual(
+                api.get(url + "json").json()['schema_electrique'], page)
+
     def test_aucune_cle_hors_contrat_aucun_prix(self):
         self._concevoir()
         bloc = self._charge(niveau=ShareLink.NIVEAU_CONFIANCE)['schema_electrique']

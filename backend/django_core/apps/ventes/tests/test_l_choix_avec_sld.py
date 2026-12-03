@@ -855,3 +855,88 @@ class RevueSchemaElectriqueTest(SimpleTestCase):
                         side_effect=RuntimeError("chemin cassé")):
             with self.assertRaises(RuntimeError):
                 es.schema_electrique_du_devis(devis)
+
+
+class SchemaDeLaPagePourEnvoiTest(SimpleTestCase):
+    """Fondateur 03/12/2026 (« give me and Meryem the possibility to download
+    the schema electric if someone does not find it so we can send it
+    directly ») — ``diagram_views.schema_electrique_de_la_page`` : le schéma
+    que la PAGE du devis montre au client, pour le lui envoyer en fichier.
+    Mêmes options publiées, même niveau de détail que le lien qu'il tient ;
+    la case « Schéma » du lien n'est pas consultée (le vendeur l'envoie)."""
+
+    def _lien(self, niveau):
+        # ``section_servie`` répond NON à tout : une case décochée ne retient rien.
+        return type("FauxLien", (), {
+            "niveau": niveau, "section_servie": lambda self, cle: False})()
+
+    def _page(self, devis, lien, data):
+        from unittest import mock
+        from apps.ventes import diagram_views as dv
+        from apps.ventes import public_views as pv
+        consultee = AssertionError("la case « Schéma » du lien a été consultée")
+        with mock.patch.object(pv, "_data_pour_taille_detail",
+                               return_value=(data, True)) as preparation:
+            with mock.patch.object(pv, "_section_servie", side_effect=consultee):
+                servi = dv.schema_electrique_de_la_page(devis, lien)
+        preparation.assert_called_once_with(devis, lien)
+        return servi
+
+    def test_l_enveloppe_de_la_page_au_niveau_du_lien(self):
+        from apps.ventes.models import ShareLink
+        devis = _devis_deux_options_servables()
+        es.build_electrical_design(devis)
+        data = {"totaux_sans": {"ttc": 1}, "totaux_avec": {"ttc": 1}}
+        servis = {}
+        for niveau, standard in ((ShareLink.NIVEAU_CONFIANCE, False),
+                                 (ShareLink.NIVEAU_STANDARD, True)):
+            servis[niveau] = self._page(devis, self._lien(niveau), data)
+            self.assertEqual(servis[niveau], es.schema_electrique_public(
+                devis, standard=standard, option_totals=_TOTAUX))
+            self.assertEqual(
+                servis[niveau]["options"]["avec_batterie"]["source"], "conception_devis")
+        # Le niveau « standard » retient bien quelque chose : deux enveloppes.
+        self.assertNotEqual(servis[ShareLink.NIVEAU_CONFIANCE],
+                            servis[ShareLink.NIVEAU_STANDARD])
+
+    def test_sans_lien_le_niveau_d_un_lien_neuf(self):
+        """Devis jamais envoyé : le niveau qu'aurait son premier lien (le défaut
+        du champ), jamais le détail complet de la fiche ERP."""
+        from apps.ventes.models import ShareLink
+        devis = _devis_deux_options_servables()
+        es.build_electrical_design(devis)
+        neuf = ShareLink._meta.get_field("niveau").default
+        self.assertEqual(neuf, ShareLink.NIVEAU_STANDARD)
+        servi = self._page(devis, None, {"totaux_sans": None, "totaux_avec": {"ttc": 1}})
+        self.assertEqual(servi, es.schema_electrique_public(
+            devis, standard=True, option_totals=_TOTAUX))
+
+    def test_seules_les_options_publiees_par_la_page(self):
+        """Les totaux viennent de la préparation de la page : une option que la
+        page ne publie pas (totaux à néant) n'a pas de schéma, et sans aucune
+        option publiée il n'y a rien à envoyer."""
+        from unittest import mock
+        from apps.ventes.models import ShareLink
+        devis = _devis_deux_options_servables()
+        es.build_electrical_design(devis)                 # range l'option « avec »
+        lien = self._lien(ShareLink.NIVEAU_CONFIANCE)
+        self.assertIsNone(self._page(
+            devis, lien, {"totaux_sans": {"ttc": 1}, "totaux_avec": None}))
+        self.assertIsNone(self._page(devis, lien, {}))
+        with mock.patch.object(es, "schema_electrique_public",
+                               return_value=None) as public:
+            self._page(devis, lien, {"totaux_sans": {"ttc": 7}, "totaux_avec": None})
+        public.assert_called_once_with(devis, standard=False, option_totals={
+            "sans_batterie": {"ttc": 7}, "avec_batterie": None})
+
+    def test_aucune_cle_d_achat_ne_part_dans_le_fichier(self):
+        from unittest import mock
+        from apps.ventes.models import ShareLink
+        fuite = {"options": {"sans_batterie": {
+            "onduleurs": [{"designation": "Onduleur", "prix_achat": 5}],
+            "marge": 1}, "avec_batterie": None}}
+        with mock.patch.object(es, "schema_electrique_public", return_value=fuite):
+            servi = self._page(_devis_deux_options_servables(),
+                               self._lien(ShareLink.NIVEAU_CONFIANCE), {})
+        self.assertEqual(servi, {"options": {"sans_batterie": {
+            "onduleurs": [{"designation": "Onduleur"}]}, "avec_batterie": None}})

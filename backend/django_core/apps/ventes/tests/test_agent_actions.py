@@ -709,6 +709,15 @@ class CatalogueAssistantTest(TestCase):
         self.assertEqual(resp.data['statut'], 'unique')
         self.assertEqual(resp.data['lignes'][0]['produit_id'], self.panneau.pk)
 
+    def test_panneau_renomme_canadian_solar_garde_sa_priorite(self):
+        # Graphie de la marque (« Canadian ») : le produit renommé passe
+        # toujours devant le Jinko de même puissance.
+        Produit.objects.filter(pk=self.panneau.pk).update(
+            nom='Panneau Canadian Solar 710W')
+        resp = self._get(self.lecture, genre='panneau', wc=710)
+        self.assertEqual(resp.data['statut'], 'unique')
+        self.assertEqual(resp.data['lignes'][0]['produit_id'], self.panneau.pk)
+
     def test_batterie_7_kwh_aucun_nomme_les_tailles_proches(self):
         resp = self._get(self.lecture, genre='batterie', kwh=7)
         self.assertEqual(resp.data['statut'], 'aucun')

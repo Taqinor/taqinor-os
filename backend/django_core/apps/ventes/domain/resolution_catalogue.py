@@ -322,9 +322,10 @@ def resoudre_panneau(company, entrees, *, wc=None, marque=None, gamme=None):
             'Aucun panneau de %s Wc au catalogue.%s' % (
                 _fmt(cible), (' Tailles les plus proches : %s.' % proches)
                 if proches else '')), alertes=alertes)
-    # Même départage que le compositeur : un Canadien Solar passe devant.
+    # Même départage que le compositeur : un Canadian Solar passe devant.
+    from apps.ventes.domain.catalogue import _est_panneau_prioritaire
     canadiens = [e for e in exacts
-                 if 'canadien' in _sans_accents(getattr(e.produit, 'nom', ''))]
+                 if _est_panneau_prioritaire(getattr(e.produit, 'nom', ''))]
     return _conclure(canadiens or exacts, nom_genre='panneaux',
                      alertes=alertes)
 

@@ -109,6 +109,26 @@ mêmes questions.
 - **Assurance dans une réponse client** (Reda, 03/12/2026) : citer la garantie décennale du partenaire pour la
   fixation des structures des panneaux sur le toit ; ne pas parler d'une attestation de responsabilité civile à
   nous.
+- **Dernières décisions sur cette réponse** (Reda, 03/12/2026 après-midi) : les quatre batteries de 5 kWh sont des
+  Dyness DL5.0C (« c'est la DLC 5.0C ») ; la pente de 10° s'explique au client par « les tuiles ont généralement
+  10 degrés » ; le contrat de maintenance de 2 ans s'annonce à 6 000 MAD HT (« met la maintenance à 6000dh HT » ;
+  le produit SUIVI-2A de l'ERP a été mis à 6 000,00 MAD HT en production le même jour, aucune ligne de devis ne
+  le portait) ; aucune comparaison de prix entre l'option du client et
+  un autre de nos devis (« enlève la comparaison entre son option et notre devis ») : une dernière relecture
+  corrige, elle n'ajoute pas d'argument commercial.
+- **Nom du panneau** (Reda, 03/12/2026 : « Oui, corrige ») : la marque s'écrit « Canadian Solar » et le module
+  CS7N-710TB-AG est un TOPBiHiKu7. Fiche PAN-CS-710 corrigée en production (marque, description) et ligne du
+  brouillon DEV-202612-0006. Le NOM du produit ne se renomme qu'après le déploiement du départage aux deux graphies
+  (`domain/catalogue._est_panneau_prioritaire`) : avant, le renommer rendait le choix automatique du panneau
+  ambigu face au Jinko 710 W. Une fiche produit ne se modifie qu'avec un compte Directeur : avec l'accord de Reda,
+  sous son compte. Les devis envoyés gardent la graphie reçue (fiche figée à l'envoi).
+- **Schéma électrique à envoyer au client** (Reda, 03/12/2026 : « give me and meriem the possibility to
+  download the schema electric if someone does not find it so we can send it directly ») : sur la page web du
+  devis, le schéma est replié presque tout en bas, sous le bloc de signature (ligne « Voir le schéma électrique
+  de l'installation ») ; une réponse au client dit où il est SUR LA PAGE, jamais par le PDF. Dans l'ERP, Ventes →
+  Devis → menu de la ligne → Conception électrique → « Schéma pour le client (PDF) » télécharge ce même schéma
+  (mêmes options, même niveau de détail que le lien du client, une planche par option, aucun montant) :
+  `GET /ventes/devis/<id>/schema-unifilaire/?destinataire=client&format=pdf`. Ce n'est pas un PDF de devis.
 
 ## Faits vérifiés sur les textes (relecteur indépendant, 02/12/2026)
 

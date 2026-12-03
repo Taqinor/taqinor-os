@@ -17,10 +17,19 @@ vi.mock('../../api/ventesApi', () => ({
     recalculerConceptionElectrique: vi.fn(),
     getSchemaUnifilaireDevis: vi.fn(),
     getSchemaUnifilairePdf: vi.fn(),
+    getSchemaElectriqueClientPdf: vi.fn(),
   },
+}))
+// Le téléchargement lui-même (lien `a[download]`) n'est pas le sujet : on
+// regarde le fichier remis ; `filenameFromResponse` reste le vrai.
+vi.mock('../../utils/downloadBlob', async (original) => ({
+  ...(await original()),
+  downloadBlob: vi.fn(),
 }))
 
 import ventesApi from '../../api/ventesApi'
+import { downloadBlob } from '../../utils/downloadBlob'
+import { toast } from '../../ui'
 import ConceptionElectrique from './ConceptionElectrique'
 
 const DESIGN = exempleContrat('ventes', 'conception_electrique')
@@ -78,6 +87,45 @@ describe('ConceptionElectrique (PV43)', () => {
     expect(bouton).toBeInTheDocument()
     expect(document.querySelector('[role="img"][aria-label="Schéma unifilaire"] svg'))
       .toBeInTheDocument()
+  })
+
+  it('« Schéma pour le client (PDF) » télécharge le schéma de la page du client, au nom posé par le serveur', async () => {
+    setupResolved()
+    const fichier = new Blob(['%PDF-1.4'], { type: 'application/pdf' })
+    ventesApi.getSchemaElectriqueClientPdf.mockResolvedValue({
+      data: fichier,
+      headers: { 'content-disposition': 'attachment; filename="schema-electrique-DEV-202612-0006.pdf"' },
+    })
+    render(<ConceptionElectrique devisId={616} />)
+
+    await userEvent.click(await screen.findByRole('button', { name: /Schéma pour le client \(PDF\)/ }))
+
+    await waitFor(() => expect(downloadBlob).toHaveBeenCalledTimes(1))
+    expect(ventesApi.getSchemaElectriqueClientPdf).toHaveBeenCalledWith(616)
+    expect(downloadBlob).toHaveBeenCalledWith(fichier, 'schema-electrique-DEV-202612-0006.pdf')
+    // L'ancien croquis technique garde son bouton et son appel à lui.
+    expect(ventesApi.getSchemaUnifilairePdf).not.toHaveBeenCalled()
+  })
+
+  it('« Schéma pour le client (PDF) » dit la raison du serveur quand la page n\'en montre aucun', async () => {
+    setupResolved()
+    const erreur = vi.spyOn(toast, 'error').mockImplementation(() => {})
+    const detail = 'Aucun schéma électrique à envoyer : la page du client n\'en montre pas pour ce devis.'
+    ventesApi.getSchemaElectriqueClientPdf.mockRejectedValue({
+      response: {
+        status: 404,
+        data: new Blob([JSON.stringify({ detail })], { type: 'application/json' }),
+      },
+    })
+    render(<ConceptionElectrique devisId={9} />)
+
+    const bouton = await screen.findByRole('button', { name: /Schéma pour le client \(PDF\)/ })
+    await userEvent.click(bouton)
+
+    await waitFor(() => expect(erreur).toHaveBeenCalledWith(detail))
+    expect(downloadBlob).not.toHaveBeenCalled()
+    await waitFor(() => expect(bouton).not.toBeDisabled())
+    erreur.mockRestore()
   })
 
   it('« Recalculer » envoie les surcharges DC/AC/phases et rafraîchit l\'étude + le schéma', async () => {

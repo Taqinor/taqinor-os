@@ -25,6 +25,7 @@ from apps.ventes.domain.catalogue import (
     _batterie_compatible,
     _batterie_en_stock,
     _est_au_metre,
+    _est_panneau_prioritaire,
     _est_triphase,
     _filtrer_onduleurs_complets,
     _has_price,
@@ -95,8 +96,8 @@ def _choisir_panneau(pool, watt):
             tries.append((w, produit))
     exacts = [c for c in tries if c[0] == int(watt)]
     if exacts:
-        # Même départage qu'à l'écran : un Canadien Solar passe devant.
-        exacts.sort(key=lambda c: 0 if 'canadien' in _sans_accents(
+        # Même départage qu'à l'écran : un Canadian Solar passe devant.
+        exacts.sort(key=lambda c: 0 if _est_panneau_prioritaire(
             getattr(c[1], 'nom', '')) else 1)
         return tries, exacts, exacts[0][1]
     if tries:
