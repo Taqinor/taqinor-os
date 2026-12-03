@@ -6,6 +6,7 @@ import { Icone } from './atelier/coque/primitives'
 import { libelleEtat } from './electrique/etatVerdict'
 import calepinageApi from '../../api/calepinageApi'
 import { toastWarning } from '../../lib/toast'
+import { estRefusFranchissable } from '../../lib/passeOutre'
 import { reviserEtOuvrir } from '../ventes/reviserDevis'
 import {
   LIBELLE_CHAMP, MESSAGE_DEROGATION_RESERVEE, MESSAGE_MOTIF_OBLIGATOIRE,
@@ -217,6 +218,8 @@ function BoutonDevisCalepinage({
     try {
       return await appel()
     } catch (erreur) {
+      // Passe-outre du directeur (vague 2) — « Annuler » dans le dialogue commun : aucun message.
+      if (estRefusFranchissable(erreur)) return null
       const statut = erreur?.response?.status
       const data = erreur?.response?.data
       const electrique = bloquageElectrique(erreur)
@@ -275,6 +278,9 @@ function BoutonDevisCalepinage({
     } catch {
       resultat = false
     }
+    // Passe-outre du directeur (vague 2) — « Annuler » dans le dialogue commun :
+    // rien ne part, et rien ne s'affiche.
+    if (resultat?.passeOutreDecline) return false
     // Recette R2-23 — enregistrée, mais devis lié refusé : le motif du serveur, jamais « non enregistrée ».
     if (resultat?.enregistre === true && resultat.devisModifie === false) {
       setRefus({ champ: 'devis', message: messageDevisNonModifie(resultat.motif, devisLie) })

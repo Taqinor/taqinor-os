@@ -77,6 +77,11 @@ import { chiffrageAvecSimulation, useSimulationFraiche } from '../../features/ca
 import BandeauConceptionRapide from '../../features/calepinage/atelier/BandeauConceptionRapide' // ACAL1007
 import { useDirtyGuard, confirmLeaveIfDirty } from '../../ui/useDirtyGuard'
 import { reviserEtOuvrir } from '../../features/ventes/reviserDevis'
+// Passe-outre du directeur (vague 2, 03/12/2026) — la conception d'un devis figé
+// (accepté, refusé, expiré) reste ouverte au Directeur : le serveur décide, le
+// dialogue commun (`lib/passeOutre.js`) pose la question.
+import { gelFranchissable } from '../../features/ventes/devisStatuts'
+import { avecPasseOutre, estRefusFranchissable } from '../../lib/passeOutre'
 // L-MAP (fondateur 26/08/2026) — le contour dessiné par le client, VISIBLE sur
 // la carte du calepinage 3D (voir ToitClientOverlay.jsx pour le pourquoi).
 import { contourExploitable } from '../../features/crm/workspace/traceToit'
@@ -118,6 +123,16 @@ function AtelierToiture({
   // L2 — confirmation maison (APX17) avant d'écrire un calepinage qui diverge de la
   // cible vendue du devis.
   const { confirm } = useConfirmDialog()
+  // Passe-outre du directeur — même règle que `useEstDirecteur` (rôle fin :
+  // `journal_activite_voir` ; compte hérité : palier admin), lue sur le store
+  // et non par `useSelector` : l'écran reste montable SANS Provider (CAL103).
+  const estDirecteur = useMemo(() => {
+    try {
+      const auth = store.getState()?.auth || {}
+      if (auth.role_nom) return (auth.permissions || []).includes('journal_activite_voir')
+      return auth.role === 'admin'
+    } catch { return false }
+  }, [])
   // PV20 — deux modes sur le MÊME écran. `lead` (défaut) est le flux d'origine,
   // strictement inchangé ; `devis` démarre SUR un devis existant.
   // ACAL37 (D-ACAL-1) — l'ancien mode `devis` n'existe plus comme écrivain : la route
@@ -434,7 +449,12 @@ function AtelierToiture({
   // droit de VOIR (403 sur la porte de résolution) ; aucun brouillon non plus.
   // T4-U4-026 — un catalogue illisible se dit dès l'ouverture (avec « Réessayer »), pas seulement au clic sur Enregistrer.
   const erreurBarre = genError ?? (catalogueIndisponible ? MESSAGE_CATALOGUE_INDISPONIBLE : null)
-  const lectureSeuleContexte = (contexte != null && !contexte.modifiable)
+  // Passe-outre du directeur (vague 2) — le seul gel du devis lié est son statut
+  // (accepté, refusé, expiré) : l'atelier reste ouvert au Directeur, le serveur
+  // marque son refus et le dialogue commun propose « Passer outre ».
+  const gelFranchiParDirecteur = estCalepinage && estDirecteur
+    && gelFranchissable(contexte?.calepinage?.devis_lie)
+  const lectureSeuleContexte = (contexte != null && !contexte.modifiable && !gelFranchiParDirecteur)
     || lectureSeuleImposee
 
   // CALX68 — le planificateur d'écriture du brouillon : démarre une fois le
@@ -688,12 +708,17 @@ function AtelierToiture({
   // (motif = texte du serveur) pour que « Générer / Resynchroniser » le DISENT (BoutonDevis), jamais `false`.
   // ACON80 — la variante qui porte le devis synchronisé (servie par le contexte), ou null.
   const varianteId = paramsContexte ? (contexte?.variante?.id ?? null) : null
-  const resynchroniserDevisLie = async (corps = {}) => {
+  // Passe-outre (vague 2) — `passeOutre` : le Directeur vient de passer outre
+  // l'écriture de la conception de CE geste ; la resynchro repart avec l'en-tête
+  // (une seule question par geste, tracée au journal par le serveur).
+  const resynchroniserDevisLie = async (corps = {}, { passeOutre = false } = {}) => {
     const refus = (motif) => ({ enregistre: true, devisModifie: false, motif })
     if (!devisSynchronise || !calepinageId) return true
     try {
-      const res = await calepinageApi.calepinages.syncDevis(calepinageId,
-        varianteId ? { ...corps, devis: Number(devisSynchronise) } : corps)
+      const charge = varianteId ? { ...corps, devis: Number(devisSynchronise) } : corps
+      const res = await (passeOutre
+        ? calepinageApi.calepinages.syncDevis(calepinageId, charge, avecPasseOutre({}))
+        : calepinageApi.calepinages.syncDevis(calepinageId, charge))
       const donnees = res?.data ?? {}
       setAvertissementsSync(Array.isArray(donnees.avertissements) ? donnees.avertissements : [])
       setBloquageSync(null)
@@ -703,6 +728,8 @@ function AtelierToiture({
     } catch (err) {
       const code = err?.response?.status
       const data = err?.response?.data
+      // Le Directeur a répondu « Annuler » au dialogue commun : aucun message.
+      if (estRefusFranchissable(err)) return { enregistre: true, devisModifie: false, passeOutreDecline: true }
       if (code === 409) {
         const detail = data?.detail || 'Ce devis ne peut plus être resynchronisé.'
         setConflit({ detail, revision_possible: !!data?.revision_possible })
@@ -796,6 +823,7 @@ function AtelierToiture({
       const layout = apiTool.serializeLayout()
       let resultat
       let heureReponse = null
+      let passeOutre = false // vague 2 — l'écriture a été rejouée après « Passer outre »
       try {
         // ACAL23 — l'écriture COMPLÈTE porte If-Match = l'empreinte « document »
         // lue au boot puis remplacée par celle de chaque réponse 2xx.
@@ -807,6 +835,7 @@ function AtelierToiture({
           (relu) => relu != null && empreinteSansVue(relu) === empreinteSansVue(layout)) // la NÔTRE, pas celle d'un autre onglet
         resultat = varianteId ? {} : (res?.data ?? {})
         heureReponse = res?.headers?.date || new Date().toISOString() // ACAL399
+        passeOutre = res?.config?._passeOutre === true
       } catch (err) {
         const code = err?.response?.status
         const data = err?.response?.data
@@ -828,6 +857,8 @@ function AtelierToiture({
           })
           return false
         }
+        // Le Directeur a répondu « Annuler » au dialogue commun : rien n'est écrit, aucun message.
+        if (estRefusFranchissable(err)) return { enregistre: false, passeOutreDecline: true }
         if (code === 409) {
           // Un calepinage dont le devis est parti chez le client : le motif
           // est celui du SERVEUR, jamais reformulé ici (`{detail}` ou le
@@ -873,7 +904,7 @@ function AtelierToiture({
         marquerSceneEnregistree(layout) // ACAL85
         setEnregistreLe(heureReponse) // ACAL399
         await rafraichirContexte() // ACAL83
-        return resynchroniserDevisLie() // ACAL37
+        return resynchroniserDevisLie({}, { passeOutre }) // ACAL37
       }
 
       // L'aperçu de toiture, même patron que les autres modes (best-effort,
@@ -901,7 +932,7 @@ function AtelierToiture({
       marquerSceneEnregistree(layout) // ACAL85
       setEnregistreLe(heureReponse) // ACAL399
       await rafraichirContexte() // ACAL83
-      return resynchroniserDevisLie() // ACAL37
+      return resynchroniserDevisLie({}, { passeOutre }) // ACAL37
     } catch (err) {
       setGenStatus(null)
       // ACAL64 — un document que l'atelier REFUSE d'émettre (pans de même identifiant) porte
@@ -1052,8 +1083,7 @@ function AtelierToiture({
   // AUCUNE référence inventée côté écran (un calepinage neuf s'appelle
   // « Calepinage sans titre » côté serveur, pas ici).
   const calepinageTitre = (contexte?.calepinage?.titre ?? '').trim()
-  const lectureSeule = estCalepinage
-    && ((contexte != null && !contexte.modifiable) || lectureSeuleImposee)
+  const lectureSeule = estCalepinage && lectureSeuleContexte
   const raisonLectureSeule = (contexte?.raison_lecture_seule ?? '').trim()
     || (lectureSeuleImposee ? RAISON_LECTURE_SEULE_DROIT : '')
   const avertissements = Array.isArray(contexte?.avertissements)

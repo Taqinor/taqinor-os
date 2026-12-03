@@ -521,4 +521,44 @@ describe('QJR548 — « Appliquer au devis » recharge l\'écran, et dit avant l
     expect(within(carte).getByTestId('offre-taille-recommande-refus').textContent)
       .toMatch(/Devis accepté : révisez-le/)
   })
+
+  // Passe-outre du directeur (vague 2) — un gel par SEUL statut n'éteint pas
+  // « Appliquer » pour le Directeur ; « Annuler » au dialogue commun : rien.
+  it('Directeur sur un accepté actif : Appliquer reste offert ; Annuler au dialogue → aucun message', async () => {
+    const user = userEvent.setup()
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    ventesApi.getOffresTaillesDevis.mockResolvedValue({ data: BLOC_DEUX_TAILLES })
+    ventesApi.patchOffreTailleConfig.mockResolvedValue({ data: BLOC_DEUX_TAILLES })
+    ventesApi.appliquerOffreTailleAuDevis.mockRejectedValue({
+      response: { status: 409, data: {
+        detail: 'Devis accepté : révisez-le.', revision_possible: true,
+        passe_outre: 'directeur', passe_outre_effet: 'Il reste accepté.' } },
+    })
+    const onDevisRecompose = vi.fn()
+    renderSection({
+      modifiable: false, raisonNonModifiable: 'Devis accepté : révisez-le',
+      devis: { statut: 'accepte', is_active: true }, estDirecteur: true, onDevisRecompose,
+    })
+    await waitFor(() => screen.getByTestId('offres-tailles-cartes'))
+    const carte = await plusUnPanneau(user)
+    const bouton = within(carte).getByTestId('offre-taille-recommande-appliquer')
+    expect(bouton.disabled).toBe(false)
+    expect(within(carte).queryByTestId('offre-taille-recommande-refus')).toBeNull()
+    await user.click(bouton)
+    await waitFor(() => expect(ventesApi.appliquerOffreTailleAuDevis).toHaveBeenCalled())
+    expect(within(carte).queryByText(/Devis accepté : révisez-le/)).toBeNull()
+    expect(onDevisRecompose).not.toHaveBeenCalled()
+  })
+
+  it('même accepté, un autre rôle (ou un devis inactif) garde le bouton éteint', async () => {
+    const user = userEvent.setup()
+    ventesApi.getOffresTaillesDevis.mockResolvedValue({ data: BLOC_DEUX_TAILLES })
+    renderSection({
+      modifiable: false, raisonNonModifiable: 'Devis accepté : révisez-le',
+      devis: { statut: 'accepte', is_active: false }, estDirecteur: true,
+    })
+    await waitFor(() => screen.getByTestId('offres-tailles-cartes'))
+    const carte = await plusUnPanneau(user)
+    expect(within(carte).getByTestId('offre-taille-recommande-appliquer').disabled).toBe(true)
+  })
 })

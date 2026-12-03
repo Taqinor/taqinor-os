@@ -2234,6 +2234,71 @@ class ApiAppliquerTests(_Base):
         devis.refresh_from_db()
         self.assertEqual(devis.statut, 'accepte')
 
+    # ── Passe-outre du directeur (vague 2, 03/12/2026) ────────────────────
+    def _accepte_et_directeur(self, slug):
+        from apps.ventes.tests.test_ydocf2_devis_freeze import make_directeur
+        devis = self._devis(slug)
+        ot.enregistrer_config(devis, 'recommande', {'nb_panneaux': 21})
+        Devis.objects.filter(pk=devis.pk).update(statut='accepte')
+        devis.refresh_from_db()
+        api = APIClient()
+        api.force_authenticate(make_directeur(devis.company, f'dir-{slug}'))
+        return devis, api
+
+    def test_passe_outre_sans_entete_409_marque_pour_le_directeur_seul(self):
+        from apps.ventes.tests.test_ydocf2_devis_freeze import (
+            lignes_passe_outre)
+        devis, api = self._accepte_et_directeur('api-app-po1')
+        with mock.patch.object(ot, '_contexte', side_effect=self._contexte):
+            resp = api.post(self.URL % devis.pk, {'cle': 'recommande'},
+                            format='json')
+            autre = self._api(devis.company).post(
+                self.URL % devis.pk, {'cle': 'recommande'}, format='json')
+        self.assertEqual(resp.status_code, 409, resp.content)
+        self.assertIs(resp.json()['revision_possible'], True)
+        self.assertEqual(resp.json()['passe_outre'], 'directeur')
+        self.assertIn('reste accepté', resp.json()['passe_outre_effet'])
+        self.assertEqual(autre.status_code, 409, autre.content)
+        self.assertEqual(autre.json()['detail'], resp.json()['detail'])
+        self.assertNotIn('passe_outre', autre.json())
+        self.assertNotIn('passe_outre_effet', autre.json())
+        self.assertFalse(lignes_passe_outre(devis.pk).exists())
+
+    def test_passe_outre_directeur_avec_entete_applique_sur_place(self):
+        from apps.ventes.tests.test_ydocf2_devis_freeze import (
+            ENTETE_PASSE_OUTRE, lignes_passe_outre)
+        devis, api = self._accepte_et_directeur('api-app-po2')
+        with mock.patch.object(ot, '_contexte', side_effect=self._contexte):
+            resp = api.post(self.URL % devis.pk, {'cle': 'recommande'},
+                            format='json', **ENTETE_PASSE_OUTRE)
+        self.assertEqual(resp.status_code, 200, resp.content)
+        self.assertEqual(resp.json()['applique']['panneaux'], 21)
+        devis.refresh_from_db()
+        self.assertEqual(devis.statut, 'accepte')
+        self.assertEqual(Devis.objects.filter(
+            company=devis.company).count(), 1)  # aucune V2
+        self.assertEqual(
+            int(devis.lignes.get(designation__startswith='Panneau').quantite),
+            21)
+        self.assertEqual(lignes_passe_outre(devis.pk).count(), 1)
+
+    def test_passe_outre_autre_role_avec_entete_toujours_409(self):
+        from apps.ventes.tests.test_ydocf2_devis_freeze import (
+            ENTETE_PASSE_OUTRE, lignes_passe_outre)
+        devis, _api = self._accepte_et_directeur('api-app-po3')
+        avant = sorted(devis.lignes.values_list('designation', 'quantite'))
+        with mock.patch.object(ot, '_contexte', side_effect=self._contexte):
+            resp = self._api(devis.company).post(
+                self.URL % devis.pk, {'cle': 'recommande'}, format='json',
+                **ENTETE_PASSE_OUTRE)
+        self.assertEqual(resp.status_code, 409, resp.content)
+        self.assertNotIn('passe_outre', resp.json())
+        devis.refresh_from_db()
+        self.assertEqual(
+            sorted(devis.lignes.values_list('designation', 'quantite')),
+            avant)
+        self.assertFalse(lignes_passe_outre(devis.pk).exists())
+
     def test_un_devis_d_une_AUTRE_societe_repond_404_jamais_403(self):
         devis = self._devis('api-app-a')
         autre = self._company('api-app-b')

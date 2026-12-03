@@ -1196,6 +1196,12 @@ def resynchroniser_devis(calepinage, *, user=None,
     from .verrou import est_verrouille
     lie = (variante.devis if variante is not None
            else getattr(calepinage, 'devis', None))
+    if lie is not None:
+        # Passe-outre du directeur (vague 2) — la resynchro d'un devis figé
+        # est franchie à l'entrée du geste (en-tête + Directeur ; jamais un
+        # devis inactif, agricole ou multi-villa) ; sans lui : no-op.
+        from apps.ventes.selectors_calepinage import passe_outre_conception
+        passe_outre_conception(lie)
     if lie is not None and not est_verrouille(calepinage, devis=lie):
         raison = raison_lecture_seule_conception(lie)
         if raison:
@@ -1238,10 +1244,13 @@ def resynchroniser_devis(calepinage, *, user=None,
                           'batterie': _batterie_designee(variante or calepinage)})
     except SyncLayoutError as refus:
         detail = refus.detail + _onduleur_juge(calepinage, devis, refus)
+        donnees = {'detail': detail,
+                   'revision_possible': refus.revision_possible}
+        # Passe-outre du directeur (vague 2) — le gel par statut, marqué pour
+        # le seul Directeur (``{}`` sinon).
+        donnees.update(getattr(refus, 'passe_outre', None) or {})
         raise DevisRefuse(
-            detail, champ='devis', statut=409,
-            donnees={'detail': detail,
-                     'revision_possible': refus.revision_possible}) from refus
+            detail, champ='devis', statut=409, donnees=donnees) from refus
     resultat = dict(resultat or {})
     resultat['electrique'] = _consigner_et_servir(calepinage, garde,
                                                   user=user)

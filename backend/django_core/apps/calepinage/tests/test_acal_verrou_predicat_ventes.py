@@ -173,6 +173,88 @@ class VerrouPredicatVentesTest(BaseApiCalepinage):
         self.assertTrue(contexte.data['modifiable'])
         self.assertEqual(self._poster_layout({'panels': 5}).status_code, 200)
 
+    # ── Passe-outre du directeur (vague 2, 03/12/2026) ────────────────────
+    def _non_directeur(self):
+        """Mêmes droits d'écriture, SANS ``journal_activite_voir`` : il
+        n'est pas Directeur (``core.passe_outre.est_directeur``)."""
+        from apps.roles.models import Role
+        from apps.roles.permissions_registre import DIRECTEUR_PERMISSIONS
+        from django.contrib.auth import get_user_model
+        role = Role.objects.create(
+            company=self.company, nom='Responsable PO', permissions=[
+                c for c in DIRECTEUR_PERMISSIONS
+                if c != 'journal_activite_voir'])
+        user = get_user_model().objects.create_user(
+            username='cal_api_po_resp', password='x', company=self.company,
+            role=role)
+        return self._client(user)
+
+    def _poster_layout_par(self, api, document, **entetes):
+        jeton = empreinte_document(self.calepinage.roof_layout) or ''
+        return api.post(f'{url_detail(self.calepinage.pk)}layout/',
+                        document, format='json', HTTP_IF_MATCH=f'"{jeton}"',
+                        **entetes)
+
+    def test_passe_outre_sans_entete_409_marque_pour_le_directeur_seul(self):
+        from apps.ventes.tests.test_ydocf2_devis_freeze import (
+            lignes_passe_outre)
+        self._statut(Devis.Statut.ACCEPTE)
+        reponse = self._poster_layout({'panels': 4})
+        self.assertEqual(reponse.status_code, 409, reponse.data)
+        self.assertIn('roof_layout', reponse.data)
+        self.assertEqual(reponse.data['passe_outre'], 'directeur')
+        self.assertIn('reste accepté', reponse.data['passe_outre_effet'])
+        self.assertIn('calepinage', reponse.data['passe_outre_effet'])
+        autre = self._poster_layout_par(self._non_directeur(), {'panels': 4})
+        self.assertEqual(autre.status_code, 409, autre.data)
+        self.assertNotIn('passe_outre', autre.data)
+        self.assertNotIn('passe_outre_effet', autre.data)
+        self.assertFalse(lignes_passe_outre(self.devis.pk).exists())
+
+    def test_passe_outre_directeur_avec_entete_ecrit_sur_place(self):
+        from apps.ventes.tests.test_ydocf2_devis_freeze import (
+            ENTETE_PASSE_OUTRE, lignes_passe_outre)
+        for numero, statut in enumerate((Devis.Statut.ACCEPTE,
+                                         Devis.Statut.REFUSE,
+                                         Devis.Statut.EXPIRE)):
+            with self.subTest(statut=statut):
+                self._statut(statut)
+                avant = CalepinageVersion.objects.filter(
+                    calepinage=self.calepinage).count()
+                reponse = self._poster_layout_par(
+                    self.api, {'panels': 4 + numero}, **ENTETE_PASSE_OUTRE)
+                self.assertEqual(reponse.status_code, 200, reponse.data)
+                self.assertEqual(CalepinageVersion.objects.filter(
+                    calepinage=self.calepinage).count(), avant + 1)
+                self.devis.refresh_from_db()
+                self.assertEqual(self.devis.statut, statut)
+                self.assertEqual(Devis.objects.filter(
+                    company=self.company).count(), 1)  # aucune V2
+                self.assertEqual(lignes_passe_outre(self.devis.pk).count(),
+                                 numero + 1)
+
+    def test_passe_outre_autre_role_ou_devis_inactif_toujours_409(self):
+        from apps.ventes.tests.test_ydocf2_devis_freeze import (
+            ENTETE_PASSE_OUTRE, lignes_passe_outre)
+        self._statut(Devis.Statut.ACCEPTE)
+        avant = (self.calepinage.roof_layout, CalepinageVersion.objects
+                 .filter(calepinage=self.calepinage).count())
+        reponse = self._poster_layout_par(
+            self._non_directeur(), {'panels': 4}, **ENTETE_PASSE_OUTRE)
+        self.assertEqual(reponse.status_code, 409, reponse.data)
+        self.assertNotIn('passe_outre', reponse.data)
+        # Un devis inactif (remplacé, archivé) n'est jamais franchi.
+        self._statut(Devis.Statut.ACCEPTE, actif=False)
+        reponse = self._poster_layout_par(self.api, {'panels': 4},
+                                          **ENTETE_PASSE_OUTRE)
+        self.assertEqual(reponse.status_code, 409, reponse.data)
+        self.assertNotIn('passe_outre', reponse.data)
+        self.calepinage.refresh_from_db()
+        self.assertEqual((self.calepinage.roof_layout, CalepinageVersion
+                          .objects.filter(calepinage=self.calepinage)
+                          .count()), avant)
+        self.assertFalse(lignes_passe_outre(self.devis.pk).exists())
+
 
 class MiroirEnvoyeTest(BaseApiCalepinage):
     def setUp(self):
@@ -209,3 +291,38 @@ class MiroirEnvoyeTest(BaseApiCalepinage):
         self.assertEqual(calepinage.roof_layout, _layout(12))
         devis.refresh_from_db()
         self.assertEqual(devis.statut, Devis.Statut.ENVOYE)
+
+    def test_sync_layout_accepte_passe_outre_du_directeur(self):
+        """Passe-outre du directeur (vague 2) — sync-layout d'un devis
+        ACCEPTÉ : sans en-tête 409 marqué ; avec, la conception et le devis
+        sont réécrits sur place (statut inchangé, aucune V2, une ligne au
+        journal)."""
+        from apps.ventes.services import build_devis_from_layout
+        from apps.ventes.tests.test_ydocf2_devis_freeze import (
+            ENTETE_PASSE_OUTRE, lignes_passe_outre)
+
+        devis = build_devis_from_layout(
+            layout=_layout(10), user=self.user, company=self.company,
+            client=self.client_a)
+        calepinage = Calepinage.objects.create(
+            company=self.company, client=self.client_a, devis=devis,
+            roof_layout=_layout(10), titre='Miroir passe-outre')
+        Devis.objects.filter(pk=devis.pk).update(
+            statut=Devis.Statut.ACCEPTE)
+        url = f'/api/django/ventes/devis/{devis.pk}/sync-layout/'
+        reponse = self.api.post(url, _layout(12), format='json',
+                                **en_tete_jeton(devis.pk))
+        self.assertEqual(reponse.status_code, 409, reponse.content)
+        self.assertEqual(reponse.data['passe_outre'], 'directeur')
+        self.assertFalse(lignes_passe_outre(devis.pk).exists())
+        reponse = self.api.post(url, _layout(12), format='json',
+                                **en_tete_jeton(devis.pk),
+                                **ENTETE_PASSE_OUTRE)
+        self.assertEqual(reponse.status_code, 200, reponse.content)
+        calepinage.refresh_from_db()
+        self.assertEqual(calepinage.roof_layout, _layout(12))
+        devis.refresh_from_db()
+        self.assertEqual(devis.statut, Devis.Statut.ACCEPTE)
+        self.assertEqual(Devis.objects.filter(
+            company=self.company).count(), 1)
+        self.assertEqual(lignes_passe_outre(devis.pk).count(), 1)

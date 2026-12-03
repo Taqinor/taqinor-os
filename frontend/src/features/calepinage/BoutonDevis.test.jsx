@@ -513,6 +513,32 @@ describe('BoutonDevis — enregistrer avant le geste (ACAL94)', () => {
     resoudre({ data: { id: 78 } })
     await waitFor(() => expect(navigateMock).toHaveBeenCalledWith('/ventes/devis/78/design'))
   })
+
+  // Passe-outre du directeur (vague 2) — « Annuler » au dialogue commun : rien
+  // ne part, rien ne s'affiche (ni « non enregistrée », ni le motif du refus).
+  it('passe-outre décliné à l’enregistrement : ni sync-devis, ni message', async () => {
+    const enregistrerAvant = vi.fn(async () => ({ enregistre: false, passeOutreDecline: true }))
+    const onRecharger = vi.fn()
+    rendre({ enregistrerAvant, onRecharger })
+    await userEvent.click(await screen.findByTestId('cal-resynchroniser-devis'))
+    await waitFor(() => expect(enregistrerAvant).toHaveBeenCalledTimes(1))
+    expect(calepinageApi.calepinages.syncDevis).not.toHaveBeenCalled()
+    expect(screen.queryByTestId('cal-devis-refus')).toBeNull()
+    expect(onRecharger).not.toHaveBeenCalled()
+  })
+
+  it('passe-outre décliné à la resynchro : aucun refus affiché', async () => {
+    calepinageApi.calepinages.syncDevis.mockRejectedValue({
+      response: { status: 409, data: {
+        detail: 'Devis accepté : révisez-le.', revision_possible: true,
+        passe_outre: 'directeur', passe_outre_effet: 'Il reste accepté.' } },
+    })
+    rendre({ enregistrerAvant: vi.fn(async () => true) })
+    await userEvent.click(await screen.findByTestId('cal-resynchroniser-devis'))
+    await waitFor(() => expect(calepinageApi.calepinages.syncDevis).toHaveBeenCalledTimes(1))
+    expect(screen.queryByTestId('cal-devis-refus')).toBeNull()
+    expect(screen.queryByText(/révisez-le/)).toBeNull()
+  })
 })
 
 /* ACAL171 (D-ACAL-9) — le refus 422 ÉLECTRIQUE et la dérogation. Les corps

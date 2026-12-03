@@ -369,6 +369,24 @@ class CalepinageViewSet(ParsersParActionMixin, PhotosSiteMixin, ReleveTerrainMix
         return self.PERMISSIONS_ECRITURE_PAR_ACTION.get(
             getattr(self, 'action', None), CAL_GERER)
 
+    def initial(self, request, *args, **kwargs):
+        # Passe-outre du directeur (vague 2, 03/12/2026) — ce viewset écrit à
+        # sa réponse la trace des gels de conception franchis (verrou
+        # ``services/verrou.py``, resynchro ``sync-devis``) : sans ce suivi,
+        # aucun gel ne tombe (``ventes.selectors_calepinage``).
+        from apps.ventes.selectors_calepinage import (
+            suivre_passe_outre_conception)
+        suivre_passe_outre_conception(request)
+        super().initial(request, *args, **kwargs)
+
+    def finalize_response(self, request, response, *args, **kwargs):
+        response = super().finalize_response(request, response, *args,
+                                             **kwargs)
+        from apps.ventes.selectors_calepinage import (
+            tracer_passe_outre_conception)
+        tracer_passe_outre_conception(request, response.status_code)
+        return response
+
     def get_permissions(self):
         """``ScopedPermission`` TOUJOURS, + la garde déclarée par l'action.
 

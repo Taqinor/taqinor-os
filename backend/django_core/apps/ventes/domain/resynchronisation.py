@@ -64,6 +64,10 @@ class SyncLayoutError(Exception):
         # T4-X7-007 — ``COUPLE_INCOMPATIBLE`` : le couple panneau/onduleur lui-même est en
         # cause (lu par la porte du calepinage pour nommer le geste qui lève le refus).
         self.code = code
+        # Passe-outre du directeur (vague 2) — les clés ``passe_outre`` /
+        # ``passe_outre_effet`` que les vues AJOUTENT au corps du refus d'un
+        # gel par statut, pour le seul Directeur (``{}`` sinon).
+        self.passe_outre = {}
 
 
 #: T4-X7-007 — code du refus « ce panneau ne se raccorde pas à cet onduleur ».
@@ -74,10 +78,26 @@ def _refus_resynchro(devis):
     """QJR516 — le refus de statut d'une resynchro (geste ``CALEPINAGE``), ou
     ``None`` si le devis se resynchronise. ACAL96 — partagé par
     :func:`reconcilier` (sous verrou) et :func:`ecrire_conception_du_devis`
-    (AVANT d'écrire le calepinage) : un refus n'écrit rien nulle part."""
-    from apps.ventes.domain.modifiabilite import CALEPINAGE, verdict
+    (AVANT d'écrire le calepinage) : un refus n'écrit rien nulle part.
+
+    Passe-outre du directeur (vague 2, 03/12/2026) — le gel par statut d'un
+    devis ACTIF accepté, refusé ou expiré tombe quand le geste de CETTE
+    requête l'a déjà franchi pour ce devis : une conception
+    (``modifiabilite.passe_outre_conception``, accordée à l'entrée du geste —
+    :func:`ecrire_conception_du_devis`, « Resynchroniser le devis » du
+    calepinage — jamais un devis agricole ou multi-villa) ou une taille
+    d'offre. Ce refus ne s'accorde rien lui-même : un autre geste qui
+    resynchronise en passant (« Reprendre les valeurs du lead ») garde la
+    règle de l'équipe. Sinon le refus est celui de l'équipe, marqué
+    ``passe_outre`` pour le seul Directeur (``SyncLayoutError.passe_outre``)."""
+    from apps.ventes.domain.modifiabilite import (
+        CALEPINAGE, TAILLE, gel_par_statut, marques_conception,
+        passe_outre_deja_accorde, verdict)
     v = verdict(devis, CALEPINAGE)
     if v['modifiable']:
+        return None
+    if gel_par_statut(devis) and passe_outre_deja_accorde(
+            devis, (TAILLE, CALEPINAGE)):
         return None
     if not devis.is_active:
         detail = v['raison_non_modifiable'] + '.'
@@ -85,7 +105,9 @@ def _refus_resynchro(devis):
         detail = (
             'Devis « %s » : son calepinage est figé, ce document est '
             'clos.' % devis.get_statut_display())
-    return SyncLayoutError(detail, revision_possible=v['revision_possible'])
+    refus = SyncLayoutError(detail, revision_possible=v['revision_possible'])
+    refus.passe_outre = marques_conception(devis)
+    return refus
 
 
 def _refuser_avant_ecriture(layout, *args, **kwargs):
@@ -1585,6 +1607,12 @@ def ecrire_conception_du_devis(devis, layout, user=None, *,
         SyncLayoutError: devis figé (accepté, refusé, expiré, remplacé).
         ConceptionRefusee: refus du calepinage (statut + corps du module).
     """
+    # Passe-outre du directeur (vague 2) — le geste « changer la conception »
+    # d'un devis figé est franchi ICI, à son entrée (en-tête + Directeur,
+    # devis actif ni agricole ni multi-villa) ; le verrou du calepinage et la
+    # resynchro sous verrou le relisent. Sans lui : no-op.
+    from apps.ventes.domain.modifiabilite import passe_outre_conception
+    passe_outre_conception(devis)
     refus = _refus_resynchro(devis)
     if refus is not None:
         raise refus

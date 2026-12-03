@@ -25,6 +25,10 @@ import {
 } from '../../ui'
 import { useConfirmDialog, toast } from '../../ui/confirm'
 import { formatMAD, formatNumber } from '../../lib/format'
+// Passe-outre du directeur (vague 2, 03/12/2026) — « Appliquer » reste offert
+// au Directeur sur un devis figé par son seul statut ; le serveur décide.
+import { gelFranchissable } from '../../features/ventes/devisStatuts'
+import { estRefusFranchissable } from '../../lib/passeOutre'
 import { groupProduitsByCategory, PRODUCT_CATEGORIES } from '../../features/ventes/solar'
 
 // Bascule partagée par les trois cartes — même patron que la page client
@@ -329,6 +333,12 @@ function TierCard({
  *                                          « Appliquer » désactivé, avec
  *                                          `raisonNonModifiable` affichée.
  * @param {string}        [raisonNonModifiable]
+ * @param {object}        [devis]          Le devis (`statut`, `is_active`) :
+ *                                          pour le Directeur, un gel par seul
+ *                                          statut n'éteint pas « Appliquer »
+ *                                          (passe-outre, dialogue commun).
+ * @param {boolean}       [estDirecteur]   `useEstDirecteur()` lu par la page
+ *                                          (ce composant se monte sans store).
  * @param {function}      [onDevisRecompose] QJR548 — appelé après une
  *                                          recomposition RÉUSSIE du devis
  *                                          (« Recommandé ») : l'écran recharge
@@ -341,12 +351,14 @@ function TierCard({
  */
 export default function DevisOffresTailles({
   devisId, modeInstallation, produits,
-  modifiable, raisonNonModifiable, onDevisRecompose, onDevisEcrit,
+  modifiable, raisonNonModifiable, onDevisRecompose, onDevisEcrit, devis = null,
+  estDirecteur = false,
   // T4-X4-004 — `updated_at` du devis : un enregistrement de l'écran relit les
   // cartes (sinon « Recommandé » décrivait le devis d'AVANT l'enregistrement).
   versionDevis,
 }) {
   const { confirm } = useConfirmDialog()
+  const gelFranchi = estDirecteur && gelFranchissable(devis)
   const actif = Boolean(devisId) && modeInstallation === 'residentiel'
 
   const [loading, setLoading] = useState(false)
@@ -459,6 +471,9 @@ export default function DevisOffresTailles({
       // ses anciennes lignes et annulerait la taille appliquée en silence.
       if (offre.recommande && typeof onDevisRecompose === 'function') onDevisRecompose()
     } catch (err) {
+      // Le Directeur a répondu « Annuler » au dialogue commun : aucun message.
+      // Une configuration déjà passée outre reste enregistrée (son choix).
+      if (estRefusFranchissable(err)) return
       const raw = err?.response?.data
       // `revision_possible` est un DRAPEAU, pas un message : le laisser passer
       // dans `flattenErrors` afficherait « false » comme une erreur au vendeur.
@@ -565,7 +580,7 @@ export default function DevisOffresTailles({
                 onRegenerer={() => regenerer(offre)}
                 saving={tailleEnCours === offre.cle}
                 erreurs={erreursParTaille[offre.cle] || []}
-                refusAppliquer={modifiable === false
+                refusAppliquer={modifiable === false && !gelFranchi
                   ? (raisonNonModifiable || 'Ce devis ne peut plus être modifié — révisez-le pour créer une nouvelle version.')
                   : null}
               />
