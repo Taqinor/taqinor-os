@@ -11,6 +11,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { CheckCircle2, Circle, Lock, ClipboardCheck, PackageCheck } from 'lucide-react'
 import installationsApi from '../../api/installationsApi'
+import { estRefusFranchissable } from '../../lib/passeOutre'
 import {
   Button, Badge, HelpTip, Spinner, Progress, NextActionBanner,
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
@@ -431,6 +432,8 @@ function RecetteDialog({
       if (r.data?.resultat) setResultat(r.data.resultat)
       onSaved?.(r.data)
     } catch (err) {
+      // « Annuler » dans le dialogue du passe-outre (fiche au PV signé) : rien à afficher.
+      if (estRefusFranchissable(err)) return
       const parChamp = erreursParChamp(err?.response?.data)
       if (parChamp) {
         setErreurs(parChamp)
@@ -458,6 +461,7 @@ function RecetteDialog({
       setReleves((p) => [...p, r.data])
       setIv(IV_VIDE)
     } catch (err) {
+      if (estRefusFranchissable(err)) return // « Annuler » du passe-outre
       setErreur(err?.response?.data?.detail || "Le relevé I-V n'a pas pu être ajouté.")
     } finally {
       setIvBusy(false)
@@ -792,7 +796,9 @@ function JalonsBand({ installation }) {
   )
 }
 
-export default function ChantierGateTimeline({ installationId, installation, onAdvanced }) {
+// `estDirecteur` (lu par la fiche chantier, `useEstDirecteur`) : passe-outre du
+// directeur (03/12/2026) — une recette au PV signé reste modifiable par lui seul.
+export default function ChantierGateTimeline({ installationId, installation, onAdvanced, estDirecteur = false }) {
   const [loading, setLoading] = useState(true)
   const [data, setData] = useState(null) // { etape_courante, etapes: [] }
   const [error, setError] = useState(null)
@@ -930,7 +936,7 @@ export default function ChantierGateTimeline({ installationId, installation, onA
         {/* WIR202 — le bouton OUVRE le formulaire ; il ne crée plus une fiche
             vide que rien ne pouvait remplir. Une fiche existante se rouvre
             avec les mêmes essais pour correction. */}
-        {recetteRecord?.verrouillee && !agricole ? (  /* ACSV19 — IEC verrouillée */
+        {recetteRecord?.verrouillee && !agricole && !estDirecteur ? (  /* ACSV19 — IEC verrouillée ; le Directeur passe outre */
           <Badge tone="neutral" className="ml-auto">Recette verrouillée (PV signé)</Badge>
         ) : (<Button
           size="sm"
@@ -946,6 +952,7 @@ export default function ChantierGateTimeline({ installationId, installation, onA
         <RecettePompageDialog
           installationId={installationId}
           record={recetteRecord}
+          estDirecteur={estDirecteur}
           onClose={() => setRecetteOuverte(false)}
           onSaved={(enveloppe) => {
             setRecette(enveloppe)

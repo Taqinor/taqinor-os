@@ -16,7 +16,7 @@ from drf_spectacular.utils import (
 from rest_framework import filters, serializers as drf_serializers, status
 from rest_framework.decorators import action
 from rest_framework.exceptions import (
-    APIException, MethodNotAllowed, NotFound, PermissionDenied, ValidationError,
+    APIException, NotFound, PermissionDenied, ValidationError,
 )
 from rest_framework.response import Response
 
@@ -40,7 +40,7 @@ from apps.ventes.utils.references import create_with_reference
 
 from apps.records.champs_stricts import RegexStricte
 
-from . import activity, services as sav_services
+from . import activity, services as sav_services, suppression_ticket
 from .champs_corps import (
     CORPS_PIECE_RETIREE, QuantitePositive, TexteSansSubstitut, erreurs_nombres_lignes,
     refus_stock_en_conflit,
@@ -989,21 +989,20 @@ class TicketViewSet(IdempotentCreateMixin, CompanyScopedModelViewSet):  # ACNC26
     ]
     ordering = ['-date_creation']
 
-    @extend_schema(exclude=True)
+    @extend_schema(responses=suppression_ticket.REPONSES)
     def destroy(self, request, *args, **kwargs):
-        """ASUP21 — un ticket ne se supprime pas : 405. Hors schéma (api-fuzz
-        #1377) ; ``http_method_names`` ne convient pas : ``pieces/{piece_id}/``
-        sert son propre DELETE."""
-        raise MethodNotAllowed(request.method)
+        """ASUP21 — un ticket ne se supprime pas : 405 pour tout compte. Le
+        Directeur passe outre (03/12/2026, ``suppression_ticket``) ;
+        ``http_method_names`` ne convient pas : ``pieces/{piece_id}/`` sert son
+        propre DELETE."""
+        return suppression_ticket.supprimer_ticket(self, request)
 
     def _allowed_methods(self):
-        """ASUP21 — l'en-tête ``Allow`` de ``tickets/{id}/`` n'annonce plus DELETE
-        (même motif que CalepinageViewSet) ; une sous-route garde le sien."""
-        action_map = getattr(self, 'action_map', None) or {}
-        methodes = super()._allowed_methods()
-        if action_map.get('delete') == 'destroy':
-            methodes = [m for m in methodes if m != 'DELETE']
-        return methodes
+        """ASUP21 — ``Allow`` de ``tickets/{id}/`` : DELETE annoncé au seul
+        Directeur (même motif que CalepinageViewSet) ; une sous-route garde le
+        sien."""
+        return suppression_ticket.methodes_permises(
+            self, super()._allowed_methods())
 
     def get_queryset(self):
         qs = super().get_queryset()

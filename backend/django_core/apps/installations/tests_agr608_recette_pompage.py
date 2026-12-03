@@ -196,3 +196,54 @@ class RecettePompageApiTests(TestCase):
         r = self.api.patch(f'{BASE}/recettes-pompage/{rec.id}/',
                            {'technicien': etranger.id}, format='json')
         self.assertEqual(r.status_code, 400, r.data)
+
+    def test_pv_signe_passe_outre_du_directeur(self):
+        """Passe-outre du directeur (03/12/2026) : le verrou « PV signé » est un
+        gel par statut (le PV signé est figé en GED, il ne relit pas la fiche).
+        Sans en-tête : 409 marqué pour le Directeur, inchangé pour les autres ;
+        en-tête + Directeur : la fiche change, une ligne au journal ; en-tête +
+        autre rôle : réponse d'hier."""
+        from apps.audit.models import AuditLog
+        from apps.roles import permissions_registre as registre
+        from apps.roles.models import Role
+
+        def compte(nom, permissions):
+            role = Role.objects.create(company=self.company, nom=nom,
+                                       est_systeme=True,
+                                       permissions=list(permissions))
+            return auth(User.objects.create_user(
+                username=f'agr608-{nom}-{next(_seq)}', password='x',
+                company=self.company, role=role))
+        directeur = compte('Directeur', registre.DIRECTEUR_PERMISSIONS)
+        administrateur = compte('Administrateur', registre.ADMIN_PERMISSIONS)
+        entete = {'HTTP_X_TAQINOR_PASSE_OUTRE': 'directeur'}
+        lignes = AuditLog.objects.filter(
+            detail__startswith='Passe-outre du directeur')
+        inst = make_installation(self.company)
+        self.api.post(self._url(inst), {}, format='json')
+        rec = RecettePompage.objects.get(installation=inst)
+        inst.signe_le = timezone.now()
+        inst.save(update_fields=['signe_le'])
+        url = f'{BASE}/recettes-pompage/{rec.id}/'
+        corps = {'debit_mesure_m3h': 12.5}
+        r = directeur.patch(url, corps, format='json')
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertIn('verrouillee', r.data)
+        self.assertEqual(r.data['passe_outre'], 'directeur')
+        self.assertIn('PV de réception signé', r.data['passe_outre_effet'])
+        for api, entetes in ((administrateur, {}), (administrateur, entete),
+                             (self.api, entete)):
+            r = api.patch(url, corps, format='json', **entetes)
+            self.assertEqual(r.status_code, 409, r.data)
+            self.assertIn('verrouillee', r.data)
+            self.assertNotIn('passe_outre', r.data)
+        rec.refresh_from_db()
+        self.assertIsNone(rec.debit_mesure_m3h)
+        self.assertFalse(lignes.exists())
+        r = directeur.patch(url, corps, format='json', **entete)
+        self.assertEqual(r.status_code, 200, r.data)
+        rec.refresh_from_db()
+        self.assertEqual(rec.debit_mesure_m3h, 12.5)
+        ligne = lignes.get()
+        self.assertIn(inst.reference, ligne.detail)
+        self.assertEqual(ligne.action, 'update')

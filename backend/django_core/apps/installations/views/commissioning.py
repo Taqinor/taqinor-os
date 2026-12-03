@@ -9,6 +9,7 @@ demandeur.
 from decimal import Decimal
 
 from django.conf import settings
+from django.db import transaction
 from drf_spectacular.utils import OpenApiResponse
 from rest_framework import status
 from rest_framework.decorators import action
@@ -16,6 +17,7 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
 from authentication.permissions import LectureDuModule, IsResponsableOrAdmin
+from core import passe_outre
 from core.conflit_etat import ConflitEtat
 from core.viewsets import CompanyScopedModelViewSet
 from apps.core.destroy_mixins import UsageGuardedDestroyMixin
@@ -31,6 +33,20 @@ from . import _openapi as oa
 
 READ_ACTIONS = ['list', 'retrieve', 'valeurs_attendues']  # ACAL667 : lecture tout rôle
 MESSAGE_RECETTE_IEC_VERROUILLEE = 'Recette IEC 62446-1 verrouillée : le PV de réception est signé.'
+#: Passe-outre du directeur (03/12/2026) — le verrou « PV signé » est un gel PAR
+#: STATUT : le PV signé est figé en GED à la signature (ADOC71, servi tel quel
+#: tant que l'état signé ne change pas), il ne relit pas la fiche.
+EFFET_PV_SIGNE = ('Le PV de réception signé garde les valeurs signées : la fiche '
+                  "dira autre chose que le PV tant qu'il n'est pas refait signer.")
+
+
+def franchir_verrou(request, recette, message, geste, action='update'):
+    """Le refus ``{'verrouillee': …}`` d'une recette au PV signé (inchangé pour
+    l'équipe), marqué pour le Directeur ; avec son en-tête, journalisé."""
+    passe_outre.franchir(
+        {'verrouillee': message}, request=request, objet=recette, action=action,
+        effet=EFFET_PV_SIGNE,
+        geste=f'{geste} du chantier {recette.installation.reference} (PV de réception signé)')
 
 
 @oa.listing(p0=oa.qi('installation'))
@@ -56,14 +72,34 @@ class CommissioningRecordViewSet(oa.JsonOnlyMixin, UsageGuardedDestroyMixin,
         return [IsResponsableOrAdmin()]
 
     def destroy_guard_message(self, record):
+        message = None
         if record.verrouillee:  # ACSV19
-            return MESSAGE_RECETTE_IEC_VERROUILLEE
-        if record.passe:
-            return ("Cette fiche de recette IEC 62446-1 est PASSÉE "
-                    f"({record.get_resultat_display()}) : elle atteste la "
-                    "conformité du chantier et ne peut plus être supprimée. "
-                    "Corrigez son résultat si la recette doit être refaite.")
-        return None
+            message = MESSAGE_RECETTE_IEC_VERROUILLEE
+        elif record.passe:
+            message = ("Cette fiche de recette IEC 62446-1 est PASSÉE "
+                       f"({record.get_resultat_display()}) : elle atteste la "
+                       "conformité du chantier et ne peut plus être supprimée. "
+                       "Corrigez son résultat si la recette doit être refaite.")
+        # Passe-outre du directeur : deux gels PAR STATUT (PV signé, résultat
+        # « passé » que l'équipe lève en corrigeant le résultat). L'équipe garde
+        # le 409 d'hier ; le Directeur reçoit le refus marqué, puis supprime.
+        if message and passe_outre.est_directeur(self.request.user):
+            passe_outre.franchir(
+                {'detail': message}, request=self.request, objet=record,
+                action='delete', effet=(
+                    f'La fiche de recette du chantier {record.installation.reference} '
+                    'et ses relevés I-V seront supprimés ; le statut du chantier ne change pas. '
+                    + (f'Elle atteste la conformité ({record.get_resultat_display()}). '
+                       if record.verrouillee and record.passe else '')
+                    + (EFFET_PV_SIGNE if record.verrouillee else '')).strip(),
+                geste=('Suppression de la fiche de recette IEC 62446-1 du chantier '
+                       f'{record.installation.reference} ({record.get_resultat_display()})'))
+            return None
+        return message
+
+    def destroy(self, request, *args, **kwargs):
+        with transaction.atomic():  # la ligne du passe-outre vit avec la suppression
+            return super().destroy(request, *args, **kwargs)
 
     def get_queryset(self):
         qs = super().get_queryset()
@@ -111,10 +147,12 @@ class CommissioningRecordViewSet(oa.JsonOnlyMixin, UsageGuardedDestroyMixin,
             company=self.request.user.company,
             created_by=self.request.user)
 
+    @transaction.atomic  # la ligne du passe-outre n'existe que si la fiche change
     def perform_update(self, serializer):
         if serializer.instance.verrouillee:  # ACSV19 — PV signé : fiche figée
             # api-fuzz #1377 — refus d'ÉTAT sur un corps conforme : 409 (ENF11).
-            raise ConflitEtat({'verrouillee': MESSAGE_RECETTE_IEC_VERROUILLEE})
+            franchir_verrou(self.request, serializer.instance, MESSAGE_RECETTE_IEC_VERROUILLEE,
+                            'Modification de la fiche de recette IEC 62446-1')
         self._check_installation_tenant(serializer)
         self._check_instrument_etalonnage(serializer)
         serializer.save(company=self.request.user.company)
@@ -126,6 +164,7 @@ class CommissioningRecordViewSet(oa.JsonOnlyMixin, UsageGuardedDestroyMixin,
             "relevé refusé, rien n'est écrit."))})
     @action(detail=True, methods=['post'], url_path='ajouter-iv',
             permission_classes=[IsResponsableOrAdmin])
+    @transaction.atomic  # la ligne du passe-outre n'existe que si le relevé s'écrit
     def ajouter_iv(self, request, pk=None):
         """CH3/FG275 — ajoute un relevé I-V par string à la fiche ; l'écart de
         Pmax (mesuré vs attendu) et le drapeau de défaut sont calculés côté
@@ -133,7 +172,8 @@ class CommissioningRecordViewSet(oa.JsonOnlyMixin, UsageGuardedDestroyMixin,
         from ..services import compute_iv_ecart
         record = self.get_object()
         if record.verrouillee:  # ACSV19 — refus d'état : 409 (ENF11)
-            raise ConflitEtat({'verrouillee': MESSAGE_RECETTE_IEC_VERROUILLEE})
+            franchir_verrou(request, record, MESSAGE_RECETTE_IEC_VERROUILLEE,
+                            "Ajout d'un relevé I-V à la fiche de recette IEC 62446-1")
         serializer = CommissioningIVReadingSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         reading = CommissioningIVReading(
@@ -220,11 +260,13 @@ class RecettePompageViewSet(oa.JsonOnlyMixin, CompanyScopedModelViewSet):
         return Response(recette_pompage_envelope(
             recette.installation, recette, {'request': request}))
 
+    @transaction.atomic  # la ligne du passe-outre n'existe que si la fiche change
     def update(self, request, *args, **kwargs):
         partial = kwargs.pop('partial', False)
         recette = self.get_object()
         if recette.verrouillee:  # PV signé — refus d'état : 409 (ENF11, api-fuzz #1377)
-            raise ConflitEtat({'verrouillee': MESSAGE_RECETTE_VERROUILLEE})
+            franchir_verrou(request, recette, MESSAGE_RECETTE_VERROUILLEE,
+                            'Modification de la recette pompage')
         # AGR609 (a) — la promesse du devis est FIGÉE à la première écriture
         # (une V2 du devis ne réécrit jamais une recette).
         from ..services import figer_promesse_recette

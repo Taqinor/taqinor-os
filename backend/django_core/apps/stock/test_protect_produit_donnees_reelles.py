@@ -261,3 +261,36 @@ class TestForceDeleteRefuseLesDonneesReelles(TestCase):
         self.assertTrue(Produit.objects.filter(pk=self.produit.pk).exists())
         self.assertEqual(
             MouvementStock.objects.filter(produit=self.produit).count(), 2)
+
+    def test_directeur_ne_passe_pas_outre_les_mouvements(self):
+        """Passe-outre du directeur (03/12/2026) — décision figée : des
+        mouvements ne sont PAS un gel par statut. ``MouvementStock.produit``
+        est PROTECT : supprimer la fiche effacerait ou orphelinerait le journal
+        de stock, qui ne se réécrit jamais. Pour un Directeur, avec et sans
+        l'en-tête, le refus reste un 409 NON marqué et rien n'est supprimé."""
+        from apps.roles.models import Role
+        from apps.roles.permissions_registre import DIRECTEUR_PERMISSIONS
+        role = Role.objects.create(
+            company=self.company, nom='Directeur', est_systeme=True,
+            permissions=list(DIRECTEUR_PERMISSIONS))
+        directeur = User.objects.create_user(
+            username='protect_fd_directeur', password='x',
+            company=self.company, role=role)
+        api = APIClient()
+        api.credentials(
+            HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(directeur)}')
+        MouvementStock.objects.create(
+            company=self.company, produit=self.produit,
+            type_mouvement=MouvementStock.TypeMouvement.ENTREE,
+            quantite=2, quantite_avant=0, quantite_apres=2)
+        url = f'/api/django/stock/produits/{self.produit.pk}/force-delete/'
+        for entetes in ({}, {'HTTP_X_TAQINOR_PASSE_OUTRE': 'directeur'}):
+            reponse = api.delete(url, **entetes)
+            self.assertEqual(reponse.status_code, 409, reponse.content)
+            corps = reponse.json()
+            self.assertIn('1 mouvement de stock', corps['detail'])
+            self.assertNotIn('passe_outre', corps)
+            self.assertNotIn('passe_outre_effet', corps)
+        self.assertTrue(Produit.objects.filter(pk=self.produit.pk).exists())
+        self.assertEqual(
+            MouvementStock.objects.filter(produit=self.produit).count(), 1)

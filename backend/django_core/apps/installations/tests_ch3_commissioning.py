@@ -280,3 +280,128 @@ class CommissioningApiTests(TestCase):
         # Le demandeur ne voit jamais la fiche d'une autre société.
         r = self.api.get(f'{BASE}/recettes-commissioning/{rec.id}/')
         self.assertEqual(r.status_code, 404)
+
+
+# ── Le directeur peut tout (règle fondateur du 03/12/2026) ─────────────────
+# Le verrou « PV signé » (ACSV19) et la fiche PASSÉE sont des gels PAR STATUT :
+# le PV signé est figé en GED à la signature (ADOC71), il ne relit pas la
+# fiche. L'équipe garde le 409 d'hier ; le Directeur passe outre.
+
+ENTETE = {'HTTP_X_TAQINOR_PASSE_OUTRE': 'directeur'}
+MSG_VERROU = 'Recette IEC 62446-1 verrouillée : le PV de réception est signé.'
+
+
+def _compte_role(company, nom, permissions):
+    from apps.roles.models import Role
+    role = Role.objects.create(company=company, nom=nom, est_systeme=True,
+                               permissions=list(permissions))
+    return User.objects.create_user(
+        username=f'ch3-{nom}-{next(_seq)}', password='x', company=company,
+        role=role)
+
+
+def _lignes_passe_outre():
+    from apps.audit.models import AuditLog
+    return AuditLog.objects.filter(
+        detail__startswith='Passe-outre du directeur')
+
+
+class RecettePasseOutreTests(TestCase):
+    def setUp(self):
+        from django.utils import timezone
+        from apps.roles import permissions_registre as registre
+        self.company = make_company()
+        self.directeur = _compte_role(
+            self.company, 'Directeur', registre.DIRECTEUR_PERMISSIONS)
+        self.administrateur = _compte_role(
+            self.company, 'Administrateur', registre.ADMIN_PERMISSIONS)
+        self.inst = make_installation(self.company)
+        self.rec = ensure_commissioning_record(self.inst, self.directeur)
+        CommissioningRecord.objects.filter(pk=self.rec.pk).update(
+            **{champ: True for champ in ESSAIS_RECETTE}, resultat='conforme')
+        Installation.objects.filter(pk=self.inst.pk).update(
+            signe_le=timezone.now())
+        self.url = f'{BASE}/recettes-commissioning/{self.rec.id}/'
+        self.iv = {'string_label': 'S1', 'pmax_mesure_w': '990',
+                   'pmax_attendu_w': '1000'}
+
+    def test_sans_entete_409_marque_pour_le_directeur_seulement(self):
+        from .models import CommissioningIVReading
+        api = auth(self.directeur)
+        for r in (api.patch(self.url, {'isolement_ok': False}, format='json'),
+                  api.post(f'{self.url}ajouter-iv/', self.iv, format='json')):
+            self.assertEqual(r.status_code, 409, r.data)
+            self.assertEqual(r.data['verrouillee'], MSG_VERROU)
+            self.assertEqual(r.data['detail'], MSG_VERROU)
+            self.assertEqual(r.data['passe_outre'], 'directeur')
+            self.assertIn('PV de réception signé garde les valeurs signées',
+                          r.data['passe_outre_effet'])
+        r = api.delete(self.url)
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertEqual(r.data['detail'], MSG_VERROU)
+        self.assertEqual(r.data['passe_outre'], 'directeur')
+        api = auth(self.administrateur)
+        r = api.patch(self.url, {'isolement_ok': False}, format='json')
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertEqual(r.data['verrouillee'], MSG_VERROU)
+        self.assertNotIn('passe_outre', r.data)
+        r = api.delete(self.url)
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertEqual(r.data, {'detail': MSG_VERROU})
+        self.rec.refresh_from_db()
+        self.assertTrue(self.rec.isolement_ok)
+        self.assertFalse(CommissioningIVReading.objects.filter(
+            record=self.rec).exists())
+        self.assertFalse(_lignes_passe_outre().exists())
+
+    def test_entete_et_directeur_modifie_ajoute_supprime_et_journalise(self):
+        from .models import CommissioningIVReading
+        api = auth(self.directeur)
+        r = api.patch(self.url, {'isolement_mohm': '3.1'}, format='json',
+                      **ENTETE)
+        self.assertEqual(r.status_code, 200, r.data)
+        self.rec.refresh_from_db()
+        self.assertEqual(self.rec.isolement_mohm, Decimal('3.1'))
+        r = api.post(f'{self.url}ajouter-iv/', self.iv, format='json',
+                     **ENTETE)
+        self.assertEqual(r.status_code, 201, r.data)
+        self.assertTrue(CommissioningIVReading.objects.filter(
+            record=self.rec).exists())
+        r = api.delete(self.url, **ENTETE)
+        self.assertEqual(r.status_code, 204, getattr(r, 'data', None))
+        self.assertFalse(CommissioningRecord.objects.filter(
+            pk=self.rec.pk).exists())
+        lignes = list(_lignes_passe_outre().order_by('id'))
+        self.assertEqual([ligne.action for ligne in lignes],
+                         ['update', 'update', 'delete'])
+        for ligne in lignes:
+            self.assertIn(self.inst.reference, ligne.detail)
+            self.assertEqual(ligne.user, self.directeur)
+
+    def test_entete_et_autre_role_reponse_d_hier(self):
+        api = auth(self.administrateur)
+        r = api.patch(self.url, {'isolement_ok': False}, format='json',
+                      **ENTETE)
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertNotIn('passe_outre', r.data)
+        r = api.delete(self.url, **ENTETE)
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertEqual(r.data, {'detail': MSG_VERROU})
+        self.assertTrue(CommissioningRecord.objects.filter(
+            pk=self.rec.pk).exists())
+        self.assertFalse(_lignes_passe_outre().exists())
+
+    def test_fiche_passee_sans_pv_signe_supprimee_par_le_directeur(self):
+        """Le motif « fiche PASSÉE » est aussi un gel par statut (l'équipe le
+        lève en corrigeant le résultat) : marqué, puis franchi."""
+        Installation.objects.filter(pk=self.inst.pk).update(signe_le=None)
+        r = auth(self.administrateur).delete(self.url)
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertNotIn('passe_outre', r.data)
+        r = auth(self.directeur).delete(self.url)
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertIn('PASSÉE', r.data['detail'])
+        self.assertEqual(r.data['passe_outre'], 'directeur')
+        r = auth(self.directeur).delete(self.url, **ENTETE)
+        self.assertEqual(r.status_code, 204, getattr(r, 'data', None))
+        self.assertEqual(_lignes_passe_outre().get().action, 'delete')
