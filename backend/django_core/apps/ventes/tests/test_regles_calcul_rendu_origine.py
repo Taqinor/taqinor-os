@@ -237,6 +237,11 @@ CLES_HORS_RENDU_ORIGINE = (
     # signature dans « Prochaines étapes ») et son sous-titre : des textes,
     # aucun chiffre ; un brouillon jamais envoyé les porte.
     ('visite_avant_signature',), ('libelles_document', 'res_visite_gratuite'),
+    # Lecteurs aval (lot 10) — drapeau de RENDU du cas ouvert : la classe d'une
+    # ligne lue sur son rôle rangé ; un brouillon jamais envoyé le porte, aucun
+    # chiffre (lignes sans rôle rangé : mots-clés d'hier). Jamais sur un devis
+    # envoyé : le test ci-dessous l'exige à part.
+    ('classe_par_role',),
     ('libelles_document', 'res_facture_recalculee_tranches'),
     ('libelles_document', 'agr_base_besoin_agronomique'),
     # Libellé « suite » des CGV tronquées, ajouté au catalogue sans chiffre.
@@ -509,7 +514,7 @@ class RenduReglesOrigineTests(TestCase):
         from apps.ventes.coherence.contexte import rendu_sans_reseau
         from apps.ventes.quote_engine.builder import build_quote_data
         golden = json.loads(GOLDEN.read_text(encoding='utf-8'))['cas']
-        ecarts = []
+        ecarts, envoyes_reclasses = [], []
         for nom_fx, devis in self._fixtures().items():
             for nom_opt, opts in OPTIONS.items():
                 cle = f'{nom_fx}__{nom_opt}'
@@ -522,7 +527,13 @@ class RenduReglesOrigineTests(TestCase):
                             build_quote_data(frais, dict(opts)))
                     if _empreinte(self, frais, data) != golden.get(cle):
                         ecarts.append(cle)
+                    # Le masque de ``classe_par_role`` ne couvre que les brouillons :
+                    # un devis sorti du brouillon (créé le 01/10, bien avant toute
+                    # coupure) ne porte JAMAIS la clé, quelle que soit sa date.
+                    if frais.statut != 'brouillon' and 'classe_par_role' in data:
+                        envoyes_reclasses.append(cle)
                     transaction.set_rollback(True)
+        self.assertEqual(envoyes_reclasses, [])
         self.assertEqual(len(golden), 18 * len(OPTIONS))
         self.assertEqual(ecarts, [], 'devis aux règles d\'origine rendu '
                                      'autrement qu\'avant #898 : %s' % ecarts)
