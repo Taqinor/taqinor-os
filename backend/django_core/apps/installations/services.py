@@ -1555,56 +1555,6 @@ def quantite_retournable(installation, produit_id):
     return max(sortie - retournee, Decimal('0'))
 
 
-def materiel_sorti_non_retourne(installation):
-    """Le directeur peut tout (règle fondateur du 03/12/2026) — matériel SORTI
-    du stock AU NOM DU CHANTIER et pas encore revenu : ce qui interdit de
-    supprimer le chantier, même au Directeur (le journal de stock garderait
-    des sorties rattachées à un chantier disparu).
-
-    Compte les seules sorties PROPRES au chantier : la consommation terrain
-    F11 validée (``stock_applique``) et la consommation N14 au passage
-    « Installé » (référence + note du chantier), moins les retours de
-    matériel VALIDÉS. Jamais les sorties de la VENTE (BC, facture, livraison
-    sous les références du devis) : elles appartiennent à la vente, qui
-    survit au chantier. Rend ``[(libellé produit, quantité)]`` des seuls
-    soldes > 0, triés par libellé."""
-    from decimal import Decimal
-    from django.db.models import Sum
-    from apps.stock.selectors import mouvements_par_reference
-    from apps.stock.services import mouvement_type_sortie
-    from .models import ConsommationLigne
-    from .models_retour_materiel import RetourMateriel, RetourMaterielLigne
-
-    soldes, libelles = {}, {}
-
-    def _cumuler(lignes, signe):
-        for ligne in lignes:
-            pid = ligne['produit_id']
-            if pid is None:
-                continue
-            libelles[pid] = (ligne.get('produit__sku') or ligne.get('produit__nom')
-                             or str(pid))
-            soldes[pid] = soldes.get(pid, Decimal('0')) + signe * Decimal(
-                str(ligne['total'] or 0))
-
-    champs = ('produit_id', 'produit__sku', 'produit__nom')
-    _cumuler(ConsommationLigne.objects
-             .filter(consommation__intervention__installation=installation,
-                     stock_applique=True)
-             .values(*champs).annotate(total=Sum('quantite_utilisee')), 1)
-    _cumuler(mouvements_par_reference(installation.company,
-                                      installation.reference)
-             .filter(type_mouvement=mouvement_type_sortie(),
-                     note=_note_consommation_n14(installation))
-             .values(*champs).annotate(total=Sum('quantite')), 1)
-    _cumuler(RetourMaterielLigne.objects
-             .filter(retour__installation=installation,
-                     retour__statut=RetourMateriel.Statut.VALIDE)
-             .values(*champs).annotate(total=Sum('quantite')), -1)
-    return sorted(((libelles[pid], qte) for pid, qte in soldes.items()
-                   if qte > 0), key=lambda paire: paire[0])
-
-
 @sous_verrou('retour')
 def valider_retour_materiel(retour, user):
     """YSTCK4 — valide un retour BROUILLON : pour chaque ligne {produit,
