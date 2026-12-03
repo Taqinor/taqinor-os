@@ -28,6 +28,7 @@ import logging
 from datetime import datetime, time
 
 from django.db import transaction
+from django.db.models import F
 from django.utils import timezone
 
 from apps.audit import passe_outre as PO
@@ -145,8 +146,10 @@ def _remettre_en_brouillon(acte, user=None):
     acte.contenu_ar = None
     acte.emis_le = None
     acte.emis_par = None
-    acte.version += 1
+    # Incrément atomique (YDATA16) : la version se compte en base, puis se relit.
+    acte.version = F('version') + 1
     acte.save(update_fields=champs)
+    acte.refresh_from_db(fields=['version'])
     retirer_du_portail(acte)
     return acte
 
