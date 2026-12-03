@@ -222,6 +222,79 @@ class ReglesCalculTests(SimpleTestCase):
         self.assertEqual(empreinte_entrees(EntreesMoteur(**base, angle_deg=30)), hier)
         self.assertNotEqual(empreinte_entrees(EntreesMoteur(**base, angle_deg=20)), hier)
 
+    def test_inclinaison_de_la_fiche_qui_gagne_et_quand(self):
+        # Fondateur 03/12/2026 (« Yes, add it ») — un brouillon résidentiel lit
+        # l'inclinaison TAPÉE sur la fiche quand elle est utilisable ; sinon 20°.
+        # Envoyé avant la coupure : 30° quoi que dise la fiche. Sorti du
+        # brouillon depuis : l'inclinaison RANGÉE dans son étude, jamais la fiche.
+        from datetime import datetime, timedelta, timezone
+
+        from apps.ventes.domain import inclinaison_residentielle as IR
+        from apps.ventes.domain.regles_calcul import COUPURE_INCLINAISON_20
+        apres = datetime(*COUPURE_INCLINAISON_20, 8, 0, tzinfo=timezone.utc)
+        avant = apres - timedelta(days=1)
+
+        def devis(**champs):
+            return SimpleNamespace(**dict({'regles_calcul': 14, 'date_creation': avant, 'statut': 'brouillon',
+                                           'date_envoi': None, 'mode_installation': 'residentiel',
+                                           'etude_params': {}}, **champs))
+
+        def plan(d, inclinaison, toiture='tuiles', pvgis=lambda angle, *a: True):
+            toit = {'inclinaison_deg': inclinaison, 'type_toiture': toiture, 'ville': 'Bouskoura',
+                    'gps_lat': None, 'gps_lng': None}
+            with mock.patch('apps.crm.selectors.toiture_pour_devis', return_value=toit) as lu, \
+                    mock.patch.object(IR, '_pvgis_repond', side_effect=pvgis) as sonde:
+                return IR.plan_du_devis(d), lu.called, sonde.called
+        brouillon = devis()
+        self.assertEqual(plan(brouillon, Decimal('10.00'))[0], {'angle_deg': 10, 'source': 'fiche'})
+        self.assertEqual(plan(brouillon, Decimal('15'), toiture=None)[0], {'angle_deg': 15, 'source': 'fiche'})
+        # Une inclinaison de TABLE sert la table : aucune sonde PVGIS.
+        self.assertEqual(plan(brouillon, 30)[0:3:2], ({'angle_deg': 30, 'source': 'fiche'}, False))
+        for vide, toiture in ((None, 'tuiles'), (Decimal('0.00'), 'tuiles'), (95, 'tuiles'), ('x', None),
+                              (Decimal('10'), 'terrasse_beton')):  # terrasse : panneaux sur châssis
+            self.assertEqual(plan(brouillon, vide, toiture)[0], {'angle_deg': 20, 'source': 'supposee'}, vide)
+        # PVGIS muet à 10° : la supposée a servi, et c'est DIT (jamais 20° « de la fiche »).
+        self.assertEqual(plan(brouillon, 10, pvgis=lambda angle, *a: angle != 10)[0],
+                         {'angle_deg': 20, 'source': 'supposee_pvgis_indisponible', 'inclinaison_fiche_deg': 10})
+        # Envoyé avant la coupure : 30°, la fiche n'est même pas lue.
+        self.assertEqual(plan(devis(statut='envoye', date_envoi=avant), 10)[:2],
+                         ({'angle_deg': 30, 'source': 'supposee'}, False))
+        # Sorti du brouillon depuis : l'angle RANGÉ ; la fiche (modifiée à 25°) n'est pas lue.
+        range_ = devis(statut='envoye', date_envoi=apres,
+                       etude_params={'etude_horaire': {'inclinaison_deg': 10, 'inclinaison_source': 'fiche'}})
+        self.assertEqual(plan(range_, 25)[:2], ({'angle_deg': 10, 'source': 'fiche'}, False))
+        self.assertEqual(plan(devis(statut='accepte', date_envoi=apres), 25)[:2],
+                         ({'angle_deg': 20, 'source': 'supposee'}, False))
+        # Hors champ : le C&I et l'agricole gardent leur propre chemin.
+        for marche in ('commercial', 'industriel', 'agricole'):
+            self.assertEqual(plan(devis(mode_installation=marche), 10)[0], {'angle_deg': 20, 'source': 'supposee'})
+        # Ce que lit la commerciale : l'inclinaison de la fiche, l'orientation supposée.
+        from apps.ventes.domain.creation_auto_residentiel import TEXTES_INCLINAISON_FICHE
+        champ, texte = TEXTES_INCLINAISON_FICHE['fiche']
+        self.assertEqual(champ, 'orientation')
+        self.assertTrue(texte.format(angle=10, fiche=None).startswith(
+            'Production calculée à 10° (inclinaison de la fiche), orientation supposée plein sud'))
+        champ, texte = TEXTES_INCLINAISON_FICHE['supposee_pvgis_indisponible']
+        self.assertEqual(champ, 'inclinaison_deg')
+        self.assertIn('Inclinaison de la fiche (10°) non appliquée', texte.format(angle=20, fiche=10))
+
+    def test_inclinaison_de_la_fiche_rangee_avec_le_bloc_et_dans_l_empreinte(self):
+        # Fondateur 03/12/2026 — le bloc horaire RANGÉ porte l'angle qui a servi et sa
+        # source (un devis sorti du brouillon le relit) ; l'empreinte des entrées porte
+        # l'angle : taper l'inclinaison sur la fiche recalcule un brouillon.
+        from apps.ventes.conception.etudes_lignes import blocs_horaires_des_lignes
+        from apps.ventes.domain.entrees import EntreesMoteur, empreinte_entrees
+        base = dict(conso_kwh_mensuelles=[300.0] * 12, ville='Bouskoura', jour_reference='2026-12-03')
+        self.assertNotEqual(empreinte_entrees(EntreesMoteur(**base, angle_deg=10)),
+                            empreinte_entrees(EntreesMoteur(**base, angle_deg=20)))
+        with mock.patch('apps.ventes.domain.entrees.entrees_depuis_devis', return_value=None), \
+                mock.patch('apps.ventes.etude_horaire.etude_horaire_pour_devis', return_value={'kwc': 12.07}), \
+                mock.patch('apps.ventes.domain.inclinaison_residentielle.plan_du_devis',
+                           return_value={'angle_deg': 10, 'source': 'fiche'}):
+            bloc, sans = blocs_horaires_des_lignes(SimpleNamespace(), kwc=12.07)
+        self.assertEqual((bloc['inclinaison_deg'], bloc['inclinaison_source']), (10, 'fiche'))
+        self.assertIsNone(sans)
+
     def test_visite_avant_signature_nouveaux_rendus_coupure_du_02_12(self):
         # Fondateur 03/12/2026 — la visite technique (gratuite, sans engagement)
         # avant la signature dans « Prochaines étapes » : nouveaux rendus

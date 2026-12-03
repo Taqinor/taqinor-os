@@ -2091,3 +2091,43 @@ class JourReferenceTousLesAppelantsTests(SimpleTestCase):
         self.assertIsNotNone(a)
         self.assertIsNotNone(b)
         self.assertNotEqual(a, b)
+
+
+class InclinaisonDeLaFicheTest(SimpleTestCase):
+    """Fondateur 03/12/2026 (« recalculate his quote with 10 degrees tilt », puis
+    « Yes, add it ») — lead 1768, Bouskoura sans GPS, devis brouillon de 12,07 kWc :
+    à l'inclinaison de la fiche (10°), le productible est demandé à PVGIS au point
+    de la table de Bouskoura et passe par LE moteur (``jours_types_annee``, même
+    dérate) : 18 189,66 kWh/an (19 243,40 à 30°, oracle du moteur de production
+    du 03/12/2026). PVGIS est simulé avec les valeurs relevées ce jour-là."""
+
+    #: PVcalc à 10° plein sud au point de Bouskoura (33.449, -7.657), 03/12/2026.
+    MENSUEL_10 = [95.69, 102.39, 134.85, 150.89, 167.26, 169.8, 181.23, 170.41, 141.09, 121.05, 94.22, 91.16]
+
+    def _pvgis(self, url, timeout=None):
+        if '/PVcalc?' in url:
+            self.assertIn('lat=33.449&lon=-7.657&peakpower=1', url)
+            self.assertIn('angle=10&aspect=0', url)
+            return {'outputs': {'monthly': {'fixed': [{'E_m': v} for v in self.MENSUEL_10]}}}
+        self.assertIn('lat=33.573&lon=-7.59', url)  # le point de la courbe de Bouskoura
+        return {'outputs': {'daily_profile': [{'time': '%02d:00' % h, 'G(i)': 1.0 if 8 <= h <= 17 else 0.0}
+                                              for h in range(24)]}}
+
+    def _production(self, angle):
+        from unittest import mock
+
+        from django.core.cache import cache
+
+        from apps.parametres import pvgis_profils as pp
+        cache.clear()
+        with mock.patch.object(pp, '_appel_pvgis', side_effect=self._pvgis):
+            jours, _avert, _src = EH.jours_types_annee(
+                kwc=12.07, conso_kwh_mensuelles=[900.0] * 12, ville='Bouskoura',
+                jour_reference=date(2026, 12, 3), angle_deg=angle)
+        return round(sum(j['prod_mois_kwh'] for j in jours), 2)
+
+    def test_dix_degres_de_la_fiche_par_pvgis(self):
+        self.assertEqual(self._production(10), 18189.66)
+
+    def test_trente_degres_la_table_sans_reseau(self):
+        self.assertEqual(self._production(30), 19243.4)

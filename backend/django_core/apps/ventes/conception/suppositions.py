@@ -57,9 +57,12 @@ def _valeur_supposee(resultat, alerte):
                 'facture_ete': (resultat.entrees_utilisees.get('facture_hiver') or {}).get('valeur'),
                 # La consommation MENSUELLE retenue (une valeur si les 12 mois sont égaux).
                 'conso_mensuelle_kwh': mensuelles[0] if len(set(mensuelles)) == 1 else (mensuelles or None),
-                # Le plan SUPPOSÉ de la production par ville (``pvgis_profils``, 0 = plein sud ;
-                # 20° depuis le 03/12/2026, celui posé par ``plan_suppose`` sinon).
-                'inclinaison_deg': {'inclinaison_deg': angle_suppose_deg(), 'azimut_deg': PVGIS_ASPECT_DEG},
+                # Le plan de la production (``pvgis_profils``, 0 = plein sud) : celui RANGÉ dans
+                # l'étude (fiche ou supposé, fondateur 03/12/2026), sinon le supposé.
+                'inclinaison_deg': {'inclinaison_deg': bloc.get('inclinaison_deg', angle_suppose_deg()),
+                                    'azimut_deg': PVGIS_ASPECT_DEG},
+                # Inclinaison de la fiche appliquée : seule l'orientation reste supposée.
+                'orientation': {'azimut_deg': PVGIS_ASPECT_DEG},
                 }.get(alerte['champ_lead'])
     etude = params.get('etude_ci') or {}
     hypothese = next((h for h in etude.get('hypotheses') or [] if isinstance(h, dict)

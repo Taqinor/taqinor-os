@@ -90,11 +90,15 @@ def blocs_horaires_des_lignes(devis, lignes=None, *, kwc=None, batterie_kwh_util
     """``(bloc, bloc_sans)`` estampillés ``_empreinte_entrees`` (moitié calcul
     de ``etudes.rafraichir_etude_horaire`` ; entrées lues UNE fois, QJR45)."""
     from apps.ventes.domain.entrees import empreinte_entrees, entrees_depuis_devis
+    from apps.ventes.domain.inclinaison_residentielle import plan_du_devis
     from apps.ventes.etude_horaire import etude_horaire_pour_devis
     devis = avec_lignes(devis, lignes)
     entrees = entrees_depuis_devis(devis)
     empreinte = (empreinte_entrees(entrees)
                  if entrees is not None and entrees.conso_kwh_mensuelles else None)
+    # Fondateur 03/12/2026 — l'inclinaison QUI A SERVI et sa source, rangées avec
+    # le bloc : un devis sorti du brouillon la relit ici, jamais sur la fiche.
+    plan = plan_du_devis(devis)
 
     def _calculer(puissance):
         bloc_calcule = etude_horaire_pour_devis(
@@ -104,6 +108,7 @@ def blocs_horaires_des_lignes(devis, lignes=None, *, kwc=None, batterie_kwh_util
             return None
         bloc_calcule = dict(bloc_calcule)
         bloc_calcule['_empreinte_entrees'] = empreinte
+        bloc_calcule.update(inclinaison_deg=plan['angle_deg'], inclinaison_source=plan['source'])
         return bloc_calcule
 
     return _calculer(kwc), (_calculer(kwc_sans) if kwc_sans else None)

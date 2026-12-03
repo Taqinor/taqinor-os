@@ -43,13 +43,14 @@ def _productible_balayage(company, regles_2710):
 
 
 def _angle_balayage(devis, angle_deg=None):
-    """Fondateur 03/12/2026 — l'inclinaison supposée du balayage : celle
-    donnée par l'appelant, sinon celle du devis balayé (20 ou 30) ; sans
-    devis (lead), ``None`` : le plan du calcul en cours (20°)."""
+    """Fondateur 03/12/2026 — l'inclinaison du balayage : celle donnée par
+    l'appelant (lead : celle de sa fiche), sinon celle du devis balayé
+    (``inclinaison_residentielle.angle_du_devis``) ; ni l'une ni l'autre :
+    ``None``, le plan du calcul en cours (20°)."""
     if angle_deg is not None or devis is None:
         return angle_deg
-    from apps.ventes.domain.regles_calcul import angle_suppose_du_devis
-    return angle_suppose_du_devis(devis)
+    from apps.ventes.domain.inclinaison_residentielle import angle_du_devis
+    return angle_du_devis(devis)
 
 
 def _kwargs_moteur_balayage(devis, entrees):

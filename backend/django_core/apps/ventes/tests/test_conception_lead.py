@@ -1462,22 +1462,35 @@ class MoteurUniqueTests(_emprunt(FigeageDevisAutoTests, 'setUp', '_patcher', '_u
                          ({'x': {}}, {'alertes': [{'code': 'a'}]}, {'materiel': {'onduleur': {'designation': 'O'}}},
                           {'etude_ci': {'bilan': {}}}))
 
-    def test_suppositions_inclinaison_de_la_fiche_non_lue_reste_dite(self):
-        """Relecture ADEV134, point 2 (contesté) : au niveau de règles courant,
-        sans pose servie, la production résidentielle est calculée au plan de
-        ``pvgis_profils`` QUELLE QUE SOIT la pente de la fiche — la taire quand
-        ``inclinaison_deg`` est rempli cacherait un défaut réellement appliqué.
-        Le résultat ne change pas avec la pente déclarée : preuve qu'elle n'est
-        pas lue."""
+    def test_suppositions_inclinaison_de_la_fiche_lue_ou_dite(self):
+        """Fondateur 03/12/2026 (« Yes, add it », remplace ici la relecture ADEV134,
+        point 2) : la production résidentielle d'un lead lit l'inclinaison de sa
+        fiche. (a) PVGIS hors réseau (le setUp le coupe) : 15° ne peut pas être
+        appliqué — la production reste celle à 20° et c'est DIT sur le champ
+        ``inclinaison_deg`` ; (b) PVGIS répond à 15° : la production change, seule
+        l'orientation reste supposée (champ ``orientation``)."""
         from apps.crm.models import Lead
+        from apps.parametres import pvgis_profils as pp
 
         company, lead = self._cas('res_kwh_declare_ete_different')
         sans = self._calculer(company, lead)
         Lead.objects.filter(pk=lead.pk).update(inclinaison_deg=Decimal('15'))
         lead.refresh_from_db()
-        avec = self._calculer(company, lead)
-        self.assertIn('suppose_30_plein_sud', self._suppositions(avec))
-        self.assertEqual(_json(avec.valeurs), _json(sans.valeurs))
+        repli = self._calculer(company, lead)
+        self.assertEqual(self._suppositions(repli)['suppose_30_plein_sud'],
+                         ('inclinaison_deg', {'inclinaison_deg': 20, 'azimut_deg': 0}))
+        self.assertEqual(_json(repli.valeurs), _json(sans.valeurs))
+
+        def pvgis(url, timeout=None):
+            if '/PVcalc?' in url:
+                self.assertIn('angle=15&aspect=0', url)
+                return {'outputs': {'monthly': {'fixed': [{'E_m': 150.0} for _mois in range(12)]}}}
+            return {'outputs': {'daily_profile': [{'time': '%02d:00' % h, 'G(i)': 1.0 if 8 <= h <= 17 else 0.0}
+                                                  for h in range(24)]}}
+        with mock.patch.object(pp, '_appel_pvgis', side_effect=pvgis):
+            avec = self._calculer(company, lead)
+        self.assertEqual(self._suppositions(avec)['suppose_30_plein_sud'], ('orientation', {'azimut_deg': 0}))
+        self.assertNotEqual(_json(avec.valeurs), _json(sans.valeurs))
 
     def test_sans_reglages_societe_aucune_ecriture_meme_resultat(self):
         """Relecture ADEV134, point 4 : une société sans réglages tarifaires

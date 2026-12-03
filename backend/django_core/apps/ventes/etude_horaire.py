@@ -89,7 +89,7 @@ from apps.ventes.courbes_journalieres import (
     profil_suppose,
 )
 from apps.ventes.domain.etude_schema import factures_hiver_ete_saisies
-from apps.ventes.domain.regles_calcul import angle_suppose_du_devis
+from apps.ventes.domain.inclinaison_residentielle import angle_du_devis
 from apps.ventes.horaire.base import (
     _num, publier_base_production, saison_du_mois, serie_de_base_production)
 from apps.ventes.horaire.ombrage import bloc_ombrage, facteur_ombrage, perte_ombrage_du_devis
@@ -2078,7 +2078,7 @@ def _etude_horaire_pour_devis(devis, *, kwc, batterie_kwh_utile, data,
         source_conso=source_conso, detail_conso=detail_conso, jour_reference=jour_reference,
         perte_ombrage_pct=perte_ombrage, base_production=base,
         productible_kwh_kwc=None if base else productible_du_devis(devis),  # CE2E6
-        angle_deg=angle_suppose_du_devis(devis))  # fondateur 03/12/2026
+        angle_deg=angle_du_devis(devis))  # fondateur 03/12/2026 : la fiche, sinon supposée
     if resultat is not None:
         resultat['occupation_source'] = occupation_source
         if perte_ombrage is not None:  # D-RES-2710-1 — perte dite au bloc

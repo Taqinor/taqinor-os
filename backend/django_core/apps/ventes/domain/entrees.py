@@ -27,7 +27,7 @@ import hashlib
 import json
 import logging
 
-from apps.parametres.pvgis_profils import PVGIS_ANGLE_HISTORIQUE_DEG, angle_suppose_deg
+from apps.parametres.pvgis_profils import PVGIS_ANGLE_HISTORIQUE_DEG
 
 logger = logging.getLogger(__name__)
 
@@ -126,9 +126,9 @@ class EntreesMoteur:
     # d'aujourd'hui, empreinte d'avant. Servie, elle remplace productible et
     # ombrage (déjà inclus).
     base_production: object = None
-    # Fondateur 03/12/2026 — l'inclinaison SUPPOSÉE de la production PVGIS
-    # (``regles_calcul.angle_suppose_du_devis`` : 20°, 30° pour un devis envoyé
-    # avant la coupure) ; ``None`` = le plan posé par l'appelant, sinon 20°.
+    # Fondateur 03/12/2026 — l'inclinaison de la production PVGIS
+    # (``inclinaison_residentielle`` : celle de la fiche, sinon 20°, 30° pour un
+    # devis envoyé avant la coupure) ; ``None`` = le plan posé par l'appelant.
     # Entre dans l'empreinte hors du plan historique (30°) seulement.
     angle_deg: object = None
 
@@ -385,9 +385,10 @@ def entrees_depuis_devis(devis, *, contexte=True, jour_reference=None):
 
 
 def _angle_du_devis(devis):
-    """Fondateur 03/12/2026 — l'inclinaison supposée de ce devis (20 ou 30)."""
-    from apps.ventes.domain.regles_calcul import angle_suppose_du_devis
-    return angle_suppose_du_devis(devis)
+    """Fondateur 03/12/2026 — l'inclinaison de ce devis : la fiche (brouillon),
+    l'étude rangée (sorti du brouillon), sinon la supposée (20, 30 envoyé avant)."""
+    from apps.ventes.domain.inclinaison_residentielle import angle_du_devis
+    return angle_du_devis(devis)
 
 
 def _base_production_du_devis(devis):
@@ -547,8 +548,13 @@ def entrees_depuis_lead(lead, company, *, contexte=True, jour_reference=None):
         phase=_phase_du_lead(lead),
         hors_reseau=_hors_reseau_du_lead(lead),
         productible_kwh_kwc=_productible_de_la_societe(company),
-        # Fondateur 03/12/2026 — un lead (devis neuf) : le plan supposé du calcul en cours (20°).
-        angle_deg=angle_suppose_deg())
+        # Fondateur 03/12/2026 — un lead (devis neuf) : l'inclinaison de sa fiche, sinon 20°.
+        angle_deg=_angle_du_lead(lead))
+
+
+def _angle_du_lead(lead):
+    from apps.ventes.domain.inclinaison_residentielle import plan_du_lead
+    return plan_du_lead(lead)['angle_deg']
 
 
 def _productible_de_la_societe(company):

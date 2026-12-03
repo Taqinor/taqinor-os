@@ -299,8 +299,8 @@ def _ajouter_alerte(journal_auto, code, texte, champ_lead=None):
 
 #: ADEV123 — les quatre suppositions du calcul résidentiel, dites avec le
 #: champ de la fiche qui les lève (règle du 17/11/2026). ``{angle}`` : l'inclinaison
-#: SUPPOSÉE du devis (fondateur 03/12/2026 : 20°, 30° pour un devis envoyé avant ;
-#: ``regles_calcul.angle_suppose_du_devis``). Le code ``suppose_30_plein_sud`` reste
+#: du devis (fondateur 03/12/2026 : ``inclinaison_residentielle.plan_du_devis`` — la
+#: fiche, sinon 20°, 30° envoyé avant). Le code ``suppose_30_plein_sud`` reste
 #: (journaux rangés, ``contract_samples/devis_journal_auto.json``) : c'est un nom.
 SUPPOSITIONS_RESIDENTIEL = {
     'occupation_jour': ('suppose_presence', "Présence en journée supposée (profil « présent ») : "
@@ -311,6 +311,17 @@ SUPPOSITIONS_RESIDENTIEL = {
                             "dirhams (barème ONEE) : renseignez « Consommation mensuelle (kWh) » sur la fiche."),
     'inclinaison_deg': ('suppose_30_plein_sud', "Production calculée à {angle}° plein sud (supposé) : "
                         "l'inclinaison et l'orientation de la fiche ne sont pas prises en compte par ce calcul."),
+}
+#: Fondateur 03/12/2026 (« Yes, add it ») — l'inclinaison DE LA FICHE appliquée :
+#: seule l'orientation reste supposée (champ ``orientation``) ; ou PVGIS n'a pas
+#: répondu à cette inclinaison : la supposée a servi, c'est dit (champ
+#: ``inclinaison_deg``). Même code ``suppose_30_plein_sud`` (un nom rangé).
+TEXTES_INCLINAISON_FICHE = {
+    'fiche': ('orientation', "Production calculée à {angle}° (inclinaison de la fiche), orientation supposée "
+                             "plein sud : l'orientation de la fiche n'est pas prise en compte par ce calcul."),
+    'supposee_pvgis_indisponible': (
+        'inclinaison_deg', "Inclinaison de la fiche ({fiche}°) non appliquée : PVGIS n'a pas répondu, production "
+                           "calculée à {angle}° plein sud (supposé) — relancez le calcul du devis."),
 }
 
 
@@ -331,10 +342,14 @@ def _alerter_suppositions(journal_auto, lead, company, devis):
         'conso_mensuelle_kwh' if source_conso in ('facture_hiver', 'facture_hiver_ete') else None,
         'inclinaison_deg' if not base_de_production(devis) else None,
     ]
-    from apps.ventes.domain.regles_calcul import angle_suppose_du_devis
+    from apps.ventes.domain.inclinaison_residentielle import plan_du_devis
+    plan = plan_du_devis(devis)
     for champ in filter(None, champs):
         code, texte = SUPPOSITIONS_RESIDENTIEL[champ]
-        _ajouter_alerte(journal_auto, code, texte.format(angle=angle_suppose_du_devis(devis)), champ_lead=champ)
+        if champ == 'inclinaison_deg' and plan['source'] in TEXTES_INCLINAISON_FICHE:
+            champ, texte = TEXTES_INCLINAISON_FICHE[plan['source']]
+        _ajouter_alerte(journal_auto, code, texte.format(angle=plan['angle_deg'], fiche=plan.get(
+            'inclinaison_fiche_deg')), champ_lead=champ)
     _alerter_ville_de_reference(journal_auto, lead)
 
 

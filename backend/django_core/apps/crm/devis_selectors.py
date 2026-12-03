@@ -101,17 +101,24 @@ def lead_bills_for_devis(devis):
 
 # Champs du profil que le générateur peut pré-remplir (source unique).
 #
-# QJR107 / DÉCISION FONDATEUR D7 (29/08/2026) — `orientation`,
-# `inclinaison_deg` et `ombrage` (+ `ombrage_notes`) NE SONT PAS DU CODE MORT.
-# Une passe de nettoyage les prend facilement pour tels : AUCUN calcul du
-# moteur ne les lit — ni le dimensionnement, ni l'étude horaire, ni le PDF.
-# C'est VOULU et c'est TRANCHÉ : ils sont CRM-SEULEMENT (score du lead +
-# complétude du questionnaire d'appel), et ils ne seront JAMAIS branchés au
-# calcul tant que le fondateur n'aura pas fourni les COEFFICIENTS réels
-# (perte par orientation, par inclinaison, par ombrage). Les brancher sans
-# ces coefficients reviendrait à inventer un facteur de perte — c'est-à-dire
-# à inventer un chiffre montré au client, ce que la règle fondateur interdit
-# sans exception. NE PAS LES SUPPRIMER, NE PAS LES CÂBLER : les laisser ici.
+# QJR107 / DÉCISION FONDATEUR D7 (29/08/2026) — `orientation` et `ombrage`
+# (+ `ombrage_notes`) NE SONT PAS DU CODE MORT. Une passe de nettoyage les
+# prend facilement pour tels : AUCUN calcul du moteur ne les lit — ni le
+# dimensionnement, ni l'étude horaire, ni le PDF. C'est VOULU et c'est
+# TRANCHÉ : ils sont CRM-SEULEMENT (score du lead + complétude du
+# questionnaire d'appel), et ils ne seront JAMAIS branchés au calcul tant que
+# le fondateur n'aura pas fourni les COEFFICIENTS réels (perte par
+# orientation, par ombrage). Les brancher sans ces coefficients reviendrait à
+# inventer un facteur de perte — c'est-à-dire à inventer un chiffre montré au
+# client, ce que la règle fondateur interdit sans exception. NE PAS LES
+# SUPPRIMER, NE PAS LES CÂBLER : les laisser ici.
+#
+# `inclinaison_deg` N'EST PLUS CRM-SEULEMENT (fondateur 03/12/2026 : « recalculate
+# his quote with 10 degrees tilt », puis « Yes, add it ») : l'étude RÉSIDENTIELLE
+# d'un brouillon lit l'inclinaison TAPÉE sur la fiche (:func:`toiture_pour_devis`,
+# ``ventes.domain.inclinaison_residentielle``) et retombe sur l'inclinaison
+# supposée quand elle est vide. Aucun coefficient n'est inventé : PVGIS donne la
+# production À CETTE inclinaison, même source que les tables. Le reste de D7 tient.
 SITE_PROFILE_FIELDS = (
     'facture_hiver', 'facture_ete', 'ete_differente', 'conso_mensuelle_kwh',
     'tranche_onee', 'raccordement', 'regularisation_8221', 'type_installation',
@@ -854,6 +861,19 @@ def site_location_for_devis(devis):
         'gps_lat': None,
         'gps_lng': None,
     }
+
+
+def toiture_pour_devis(devis):
+    """Fondateur 03/12/2026 — la toiture DÉCLARÉE du lead d'un devis, pour
+    l'inclinaison de l'étude résidentielle : ``{'inclinaison_deg',
+    'type_toiture', 'ville', 'gps_lat', 'gps_lng'}`` (mêmes ville et GPS que
+    :func:`site_location_for_devis`), ou ``None`` sans lead. Lecture seule ;
+    aucune valeur fabriquée."""
+    lead = lead_du_devis(devis)
+    if lead is None:
+        return None
+    return {'inclinaison_deg': lead.inclinaison_deg, 'type_toiture': lead.type_toiture,
+            'ville': ville_effective(lead) or None, 'gps_lat': lead.gps_lat, 'gps_lng': lead.gps_lng}
 
 
 #: Valeurs admises pour le profil d'activité PRO, telles que le webhook web les

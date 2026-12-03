@@ -51,7 +51,7 @@ from authentication.permissions import IsAnyRole
 from core.champs_stricts import ChaineStricte, non_blanc
 
 from .dimensionnement import CRITERES
-from .domain.regles_calcul import angle_suppose_du_devis
+from .domain.inclinaison_residentielle import angle_de_l_apercu
 from .horaire.productible_societe import productible_societe
 
 logger = logging.getLogger(__name__)
@@ -655,7 +655,7 @@ def etude_horaire_preview(request):
                 perte_ombrage_pct=None if base else perte_ombrage_du_devis(devis),
                 # CE2E6 — le productible saisi par la société, comme le devis.
                 productible_kwh_kwc=None if base else productible_societe(company, devis),
-                base_production=base, angle_deg=angle_suppose_du_devis(devis), **batterie)
+                base_production=base, angle_deg=angle_de_l_apercu(devis, lead), **batterie)
         if etude is None:
             avertissements.append(
                 'Étude non calculable pour cette taille : localisation du '
@@ -668,7 +668,7 @@ def etude_horaire_preview(request):
             occupation=occupation, equipements=equipements, corps=corps,
             source=source, avertissements=avertissements,
             tranches=tranches, charges_fixes_mad=charges_fixes,
-            angle_deg=angle_suppose_du_devis(devis))  # fondateur 03/12/2026 (sans devis : 20°)
+            angle_deg=angle_de_l_apercu(devis, lead))  # fondateur 03/12/2026 (fiche, sinon 20°)
 
     # T4/L-QA1 — même décomposition mensuelle que le devis enregistré
     # (``services.rafraichir_etude_horaire_devis`` ne l'expose nulle part sur
