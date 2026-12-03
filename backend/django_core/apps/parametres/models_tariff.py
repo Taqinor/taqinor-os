@@ -164,8 +164,10 @@ class TariffSettings(models.Model):
     productible_manuel_kwh_kwc = models.DecimalField(
         max_digits=7, decimal_places=1, default=Decimal('1500.0'))
     # Inclinaison & azimut par défaut des modules (convention founder N65 :
-    # Sud 0 / Est −90 / Ouest +90 / Nord +180). Toiture marocaine usuelle ~30°.
-    inclinaison_defaut_deg = models.PositiveIntegerField(default=30)
+    # Sud 0 / Est −90 / Ouest +90 / Nord +180). Fondateur 03/12/2026 : 20°
+    # (``pvgis_profils.PVGIS_ANGLE_DEG``, l'inclinaison SUPPOSÉE de l'ERP) ;
+    # 30° avant (migration 0149 : seules les lignes restées à 30 passent à 20).
+    inclinaison_defaut_deg = models.PositiveIntegerField(default=20)
     azimut_defaut_deg = models.IntegerField(default=0)
 
     # ── versionnement (incrémenté à chaque modification effective) ──

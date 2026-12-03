@@ -285,19 +285,21 @@ def etude_ci_calculee(devis, preparation, lignes=None, *, entrees=None):
     from apps.ventes.domain.etude_ci import (
         CLE_PRODUCTION_FIGEE, CLE_PRODUCTION_FIGEE_RASANTE, CLE_TAILLE_CREATION, VERSION_MOTEUR,
         _source_production, bloc_etude_ci_stocke, etudier_ci, provenance_lignes_du_devis)
+    from apps.ventes.domain.regles_calcul import plan_suppose_du_devis
     devis = avec_lignes(devis, lignes)
     params, base = preparation['params'], preparation['base']
     corps = dict(entrees or {}, mode=preparation['mode'], taille_explicite_kwc=preparation['kwc'])
-    etude = etudier_ci(
-        preparation['company'], corps,
-        devis=devis, lead=getattr(devis, 'lead', None),
-        production_figee=None if base else params.get(CLE_PRODUCTION_FIGEE),
-        onduleurs_imposes=preparation['onduleurs'] or None,
-        source_production_figee=_source_production(preparation['existant']),
-        option_avec_imposee=preparation['imposee'],
-        production_figee_rasante=params.get(CLE_PRODUCTION_FIGEE_RASANTE),
-        verdict_creation=params.get(CLE_TAILLE_CREATION),
-        provenance_corps=None if entrees else provenance_lignes_du_devis(), base_production=base)
+    with plan_suppose_du_devis(devis):  # fondateur 03/12/2026 : 20° ouvert, 30° envoyé avant
+        etude = etudier_ci(
+            preparation['company'], corps,
+            devis=devis, lead=getattr(devis, 'lead', None),
+            production_figee=None if base else params.get(CLE_PRODUCTION_FIGEE),
+            onduleurs_imposes=preparation['onduleurs'] or None,
+            source_production_figee=_source_production(preparation['existant']),
+            option_avec_imposee=preparation['imposee'],
+            production_figee_rasante=params.get(CLE_PRODUCTION_FIGEE_RASANTE),
+            verdict_creation=params.get(CLE_TAILLE_CREATION),
+            provenance_corps=None if entrees else provenance_lignes_du_devis(), base_production=base)
     if preparation['hyp_base'] and etude.get('bilan') is not None:
         etude['hypotheses'] = list(etude.get('hypotheses') or []) + [preparation['hyp_base']]
     if etude.get('bilan') is None:
@@ -336,7 +338,9 @@ def etude_pompage_des_lignes(devis, lignes=None, *, force=False, sortie=None):
     # AGQ24 — l'étude écrite par le devis automatique est RELUE : jamais deux calculs.
     sortie = sortie or _sortie_precalculee(devis)
     if sortie is None:
-        sortie = etudier_pompage(company, corps, devis=devis, lead=lead, facture=facture)
+        from apps.ventes.domain.regles_calcul import plan_suppose_du_devis
+        with plan_suppose_du_devis(devis):  # fondateur 03/12/2026 : 20° ouvert, 30° envoyé avant
+            sortie = etudier_pompage(company, corps, devis=devis, lead=lead, facture=facture)
     derivees = derivees_de_l_etude(sortie, pvgis_fige=fige or None)
     if derivees.get('production') and not regles_au_moins(devis, REGLES_POSE_REELLE_2111):  # ACAL1201
         derivees['production'] = {k: v for k, v in derivees['production'].items()

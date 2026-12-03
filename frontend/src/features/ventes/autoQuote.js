@@ -242,7 +242,7 @@ export async function createAutoQuote({ lead, discountStr, onAlertes, onResultat
       throw { detail: 'Devis créé sans identifiant — ouvrez-le depuis la liste des devis.' }
     }
     // ADEV123 — les suppositions du calcul résidentiel (présence, été = hiver,
-    // kWh tirés des dirhams, 30° plein sud) partent à l'écran comme celles du C&I.
+    // kWh tirés des dirhams, 20° plein sud depuis le 03/12/2026) partent à l'écran comme celles du C&I.
     if (typeof onAlertes === 'function') {
       const alertes = Array.isArray(reponse.data.alertes) ? reponse.data.alertes : []
       const arrondie = alerteTailleArrondie(cibleKwc, reponse.data) // T4-X1-004 — seule une taille TAPÉE pour ce devis

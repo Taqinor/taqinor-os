@@ -100,8 +100,10 @@ def _etude(devis, scenario, nombre):
     taille = _taille_sans(devis, scenario)
     if taille:
         corps['taille_explicite_kwc'] = taille
-    etude = etudier_ci(devis.company, corps, devis=devis, lead=devis.lead,
-                       provenance_corps=provenance_lignes_du_devis())
+    from .regles_calcul import plan_suppose_du_devis
+    with plan_suppose_du_devis(devis):  # fondateur 03/12/2026 : 20° ouvert, 30° envoyé avant
+        etude = etudier_ci(devis.company, corps, devis=devis, lead=devis.lead,
+                           provenance_corps=provenance_lignes_du_devis())
     refus = refus_devis_auto_ci(etude)
     if refus:
         raise RecompositionBatteriesError(*refus)

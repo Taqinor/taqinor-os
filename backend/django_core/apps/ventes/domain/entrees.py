@@ -27,6 +27,8 @@ import hashlib
 import json
 import logging
 
+from apps.parametres.pvgis_profils import PVGIS_ANGLE_HISTORIQUE_DEG, angle_suppose_deg
+
 logger = logging.getLogger(__name__)
 
 #: QJR43 — VERSION DU MOTEUR D'ENTRÉES. Entre dans l'empreinte : la bouger
@@ -124,6 +126,11 @@ class EntreesMoteur:
     # d'aujourd'hui, empreinte d'avant. Servie, elle remplace productible et
     # ombrage (déjà inclus).
     base_production: object = None
+    # Fondateur 03/12/2026 — l'inclinaison SUPPOSÉE de la production PVGIS
+    # (``regles_calcul.angle_suppose_du_devis`` : 20°, 30° pour un devis envoyé
+    # avant la coupure) ; ``None`` = le plan posé par l'appelant, sinon 20°.
+    # Entre dans l'empreinte hors du plan historique (30°) seulement.
+    angle_deg: object = None
 
     # ── accès mapping en LECTURE SEULE (pont de déplacement, voir docstring) ─
 
@@ -373,7 +380,14 @@ def entrees_depuis_devis(devis, *, contexte=True, jour_reference=None):
         perte_ombrage_pct=_perte_ombrage_du_devis(devis),
         ombrage_balayage=_ombrage_balayage(devis),
         productible_kwh_kwc=_productible_du_devis(devis),
-        base_production=_base_production_du_devis(devis))
+        base_production=_base_production_du_devis(devis),
+        angle_deg=_angle_du_devis(devis))
+
+
+def _angle_du_devis(devis):
+    """Fondateur 03/12/2026 — l'inclinaison supposée de ce devis (20 ou 30)."""
+    from apps.ventes.domain.regles_calcul import angle_suppose_du_devis
+    return angle_suppose_du_devis(devis)
 
 
 def _base_production_du_devis(devis):
@@ -532,7 +546,9 @@ def entrees_depuis_lead(lead, company, *, contexte=True, jour_reference=None):
         # QJR606 — un lead n'a pas de gamme de devis : ``None``.
         phase=_phase_du_lead(lead),
         hors_reseau=_hors_reseau_du_lead(lead),
-        productible_kwh_kwc=_productible_de_la_societe(company))
+        productible_kwh_kwc=_productible_de_la_societe(company),
+        # Fondateur 03/12/2026 — un lead (devis neuf) : le plan supposé du calcul en cours (20°).
+        angle_deg=angle_suppose_deg())
 
 
 def _productible_de_la_societe(company):
@@ -669,6 +685,12 @@ def empreinte_entrees(e):
         # ERR-QJR605 — seulement « vrai » : l'empreinte d'un site raccordé ne
         # change pas, un site isolé ne partage jamais le tableau d'un autre.
         charge['hors_reseau'] = True
+    angle = getattr(e, 'angle_deg', None)
+    if angle is not None and _arrondi(angle, 1) != _arrondi(PVGIS_ANGLE_HISTORIQUE_DEG, 1):
+        # Fondateur 03/12/2026 — hors du plan historique (30°) seulement : un
+        # devis envoyé avant la coupure garde son empreinte (aucun recalcul) ;
+        # un brouillon passe à 20° et son bloc rangé à 30° se périme.
+        charge['angle_suppose_deg'] = _arrondi(angle, 1)
     canonique = json.dumps(charge, sort_keys=True, separators=(',', ':'),
                            default=str, ensure_ascii=False)
     return hashlib.sha256(canonique.encode('utf-8')).hexdigest()

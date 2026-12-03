@@ -1,7 +1,8 @@
 """ACAL2026 (D-ACAL-97 ; Q1 du 23/11/2026, le fondateur : « Same simulation, default
 roof ») — le PLAN PAR DÉFAUT d'un lead sans toit tracé.
 
-Un toit SUPPOSÉ — un seul pan, la pente déclarée du lead sinon 30° (DITE), plein sud
+Un toit SUPPOSÉ — un seul pan, la pente déclarée du lead sinon la pente supposée (DITE :
+20° depuis le 03/12/2026, ``pvgis_profils.angle_suppose_deg``), plein sud
 sauf azimut donné, le kWc demandé au module près — simulé par LA simulation de la pose
 (``simulation.simuler_calepinage``, non modifiée : même cascade de pertes, mêmes quatre
 pertes de départ D-ACAL-82 quand aucune n'est saisie, même ``version_moteur``), sans
@@ -15,11 +16,12 @@ from __future__ import annotations
 
 import re
 
-#: La pente supposée quand le lead n'en déclare aucune (Q1 du 23/11).
-PENTE_SUPPOSEE_DEG = 30.0
 #: Plein sud, convention du document (0 = nord, 180 = sud).
 AZIMUT_SUD_DEG = 180.0
-MESSAGE_PENTE_SUPPOSEE = ('Pente du toit supposée à 30° : renseigner « Inclinaison » sur la fiche du lead '
+#: La pente supposée quand le lead n'en déclare aucune (Q1 du 23/11) est
+#: l'inclinaison SUPPOSÉE de l'ERP (fondateur 03/12/2026 : 20°, plus 30°) :
+#: :func:`pente_supposee_deg`, dite avec sa valeur.
+MESSAGE_PENTE_SUPPOSEE = ('Pente du toit supposée à %g° : renseigner « Inclinaison » sur la fiche du lead '
                           'ou tracer le toit au calepinage.')
 #: L'identifiant du seul pan du toit supposé.
 PAN_SUPPOSE = 'toit-suppose'
@@ -38,6 +40,13 @@ MESSAGE_ETAPE_SANS_FICHE = ('Étape « %s » non appliquée : la fiche technique
 A_TRACER_LE_TOIT = 'tracer le toit au calepinage'
 A_RENSEIGNER_POSE = (A_TRACER_LE_TOIT + ' pour la confirmer ; « Type de toiture » sur la fiche du lead ne la '
                      'change que pour un toit plat (« Terrasse béton » : pose sur châssis)')
+
+
+def pente_supposee_deg():
+    """La pente du toit supposé : l'inclinaison supposée du calcul en cours
+    (``pvgis_profils.angle_suppose_deg`` — 20°, ou celle posée par l'appelant)."""
+    from apps.parametres.pvgis_profils import angle_suppose_deg
+    return float(angle_suppose_deg())
 
 
 def _pose_supposee(type_installation=None, type_toiture=None):
@@ -145,7 +154,7 @@ def simuler_plan_par_defaut(company, lat, lon, kwc, *, pente=None, azimut=AZIMUT
 
     ``lat`` / ``lon`` à ``None`` : le point du lead ``lead_id`` (repère toit, sinon ville de
     référence), lu par la simulation comme pour une pose de ce lead ;
-    ``pente`` : la pente déclarée du lead (``None`` ⇒ 30°, dite dans ``suppositions``) ;
+    ``pente`` : la pente déclarée du lead (``None`` ⇒ :func:`pente_supposee_deg`, dite dans ``suppositions``) ;
     ``pertes`` : postes saisis (``None`` ⇒ aucun : les valeurs de départ de la cascade) ;
     ``produits`` : ``{module, onduleur}`` identifiants produit (le matériel du moteur ;
     un rôle absent garde la résolution du calepinage) ; ``nb_panneaux`` : le compte de la
@@ -171,7 +180,7 @@ def simuler_plan_par_defaut(company, lat, lon, kwc, *, pente=None, azimut=AZIMUT
         materiel = resoudre_materiel(company, imposes, calepinage=pivot)
     nb, watt, watt_document = _taille(kwc, float(((materiel or {}).get('module') or {}).get('pmax_wc') or 0),
                                       nb_panneaux)
-    pente_deg = float(pente) if pente is not None else PENTE_SUPPOSEE_DEG
+    pente_deg = float(pente) if pente is not None else pente_supposee_deg()
     flush, pose_dite = _pose_supposee(type_installation, type_toiture)
     pivot.roof_layout = _document_du_plan(lat, lon, nb, pente_deg=pente_deg, azimut_deg=float(azimut),
                                           watt_document=watt_document, flush=flush)
@@ -187,8 +196,8 @@ def simuler_plan_par_defaut(company, lat, lon, kwc, *, pente=None, azimut=AZIMUT
         'hash_entree': rendu['hash_entree'],
         'complete': (production.get('total') or {}).get('complete') is True,
         'suppositions': ([] if pente is not None else [{
-            'code': 'pente_supposee', 'champ': 'inclinaison_deg', 'valeur': PENTE_SUPPOSEE_DEG,
-            'source': 'defaut', 'message': MESSAGE_PENTE_SUPPOSEE}]) + [pose_dite]
+            'code': 'pente_supposee', 'champ': 'inclinaison_deg', 'valeur': pente_deg,
+            'source': 'defaut', 'message': MESSAGE_PENTE_SUPPOSEE % pente_deg}]) + [pose_dite]
         + _suppositions_du_module(rendu, materiel, nb, watt_document),
         'document': pivot.roof_layout,
     }

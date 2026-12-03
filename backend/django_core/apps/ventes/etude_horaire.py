@@ -89,6 +89,7 @@ from apps.ventes.courbes_journalieres import (
     profil_suppose,
 )
 from apps.ventes.domain.etude_schema import factures_hiver_ete_saisies
+from apps.ventes.domain.regles_calcul import angle_suppose_du_devis
 from apps.ventes.horaire.base import (
     _num, publier_base_production, saison_du_mois, serie_de_base_production)
 from apps.ventes.horaire.ombrage import bloc_ombrage, facteur_ombrage, perte_ombrage_du_devis
@@ -120,8 +121,9 @@ ETUDE_HORAIRE_VERSION = 1
 # 2. PRODUCTION — les vraies formes PVGIS, par saison
 # ════════════════════════════════════════════════════════════════════════════
 
-def _formes_production_par_saison(ville=None, lat=None, lon=None):
+def _formes_production_par_saison(ville=None, lat=None, lon=None, angle_deg=None):
     """``{saison: forme 24 h heure locale}`` + source, ou ``({}, None)``.
+    ``angle_deg`` : le plan supposé (20/30, ``pvgis_profils.angle_de_table``).
 
     Résolution PVGIS déjà en place (live au point GPS → courbe de référence de
     la ville reconnue → RIEN). Aucune cloche synthétique de repli : sans forme
@@ -131,7 +133,7 @@ def _formes_production_par_saison(ville=None, lat=None, lon=None):
     source = None
     for saison in SAISONS:
         resolu = profil_production_journalier(
-            saison=saison, lat=lat, lon=lon, ville=ville)
+            saison=saison, lat=lat, lon=lon, ville=ville, angle_deg=angle_deg)
         if not resolu:
             continue
         forme_utc, source_forme = resolu
@@ -865,8 +867,14 @@ def simuler_batterie_pas_fins(pas, capacite_kwh_utile, *,
 
 def jours_types_annee(*, kwc, conso_kwh_mensuelles, ville=None, lat=None,
                       lon=None, occupation=None, equipements=None,
-                      jour_reference=None, perte_ombrage_pct=None, productible_kwh_kwc=None, base_production=None):
+                      jour_reference=None, perte_ombrage_pct=None, productible_kwh_kwc=None, base_production=None,
+                      angle_deg=None):
     """Les DOUZE JOURS TYPES d'une installation : consommation et production 24 h.
+
+    ``angle_deg`` (fondateur 03/12/2026) : l'inclinaison SUPPOSÉE de la
+    production PVGIS (20°, 30° pour un devis envoyé avant la coupure —
+    ``regles_calcul.angle_suppose_du_devis``) ; ``None`` ⇒ le plan posé par
+    ``pvgis_profils.plan_suppose``, sinon 20°.
 
     SOURCE UNIQUE des courbes horaires du moteur. :func:`calculer_etude_horaire`
     (l'étude complète) et :func:`balayer_stockage_horaire` (le balayage du
@@ -893,11 +901,12 @@ def jours_types_annee(*, kwc, conso_kwh_mensuelles, ville=None, lat=None,
         return None, [], {}
 
     formes, source_prod = _formes_production_par_saison(
-        ville=ville, lat=lat, lon=lon)
+        ville=ville, lat=lat, lon=lon, angle_deg=angle_deg)
     if not formes:
         return None, [], {}
 
-    mensuel = mettre_a_l_echelle(productible_mensuel(ville=ville, lat=lat, lon=lon), productible_kwh_kwc)  # CE2E6
+    mensuel = mettre_a_l_echelle(productible_mensuel(  # CE2E6
+        ville=ville, lat=lat, lon=lon, angle_deg=angle_deg), productible_kwh_kwc)
     mensuel, pertes_incluses = serie_de_base_production(base_production, mensuel)  # ACAL1169 (D-ACAL-36)
     if not mensuel:
         return None, [], {}
@@ -1105,10 +1114,8 @@ def kwargs_moteur_horaire(entrees):
     économie. (``source_conso`` n'en fait pas partie : seul
     ``calculer_etude_horaire`` la prend, l'appelant la passe à part.)
     """
-    lire = getattr(entrees, 'get', None)
-    if lire is None:
-        def lire(cle, defaut=None):
-            return getattr(entrees, cle, defaut)
+    def lire(cle):  # mapping (``get``) ou objet (attribut)
+        return entrees.get(cle) if hasattr(entrees, 'get') else getattr(entrees, cle, None)
     return {
         'conso_kwh_mensuelles': lire('conso_kwh_mensuelles'),
         'ville': lire('ville'),
@@ -1119,6 +1126,8 @@ def kwargs_moteur_horaire(entrees):
         'tranches': lire('tranches'),
         'charges_fixes_mad': lire('charges_fixes_mad'),
         'jour_reference': lire('jour_reference'),
+        # Fondateur 03/12/2026 — le plan supposé des entrées (``None`` : 20°).
+        'angle_deg': lire('angle_deg'),
     }
 
 
@@ -1135,7 +1144,7 @@ def calculer_etude_horaire(*, kwc, conso_kwh_mensuelles,
                            tppan=True, millesime=bareme.MILLESIME_COURANT,
                            source_conso=None, detail_conso=None,
                            jour_reference=None, perte_ombrage_pct=None, productible_kwh_kwc=None,
-                           base_production=None):
+                           base_production=None, angle_deg=None):
     """LE calcul canonique. Renvoie le bloc ``etude_horaire``, ou ``None``.
 
     AMOT30 (C-AMOT-031) — ``tranches`` et ``charges_fixes_mad`` sont
@@ -1209,7 +1218,7 @@ def calculer_etude_horaire(*, kwc, conso_kwh_mensuelles,
         ville=ville, lat=lat, lon=lon,
         occupation=occupation, equipements=equipements,
         jour_reference=jour_reference, perte_ombrage_pct=perte_ombrage_pct, productible_kwh_kwc=productible_kwh_kwc,
-        base_production=base_production)
+        base_production=base_production, angle_deg=angle_deg)
     if jours_types is None:
         return None
     source_prod = sources.get('production')
@@ -1504,7 +1513,7 @@ def balayer_stockage_horaire(*, kwc, conso_kwh_mensuelles, capacites_kwh,
                              tranches=None, charges_fixes_mad=None,
                              tppan=True, millesime=bareme.MILLESIME_COURANT,
                              jour_reference=None, productible_kwh_kwc=None, perte_ombrage_pct=None,
-                             base_production=None):
+                             base_production=None, angle_deg=None):
     """DIM2 — plusieurs capacités de stockage évaluées sur UNE taille de champ.
 
     UN SEUL parcours des douze jours types (:func:`jours_types_annee`) sert
@@ -1567,7 +1576,7 @@ def balayer_stockage_horaire(*, kwc, conso_kwh_mensuelles, capacites_kwh,
         ville=ville, lat=lat, lon=lon,
         occupation=occupation, equipements=equipements,
         jour_reference=jour_reference, productible_kwh_kwc=productible_kwh_kwc, perte_ombrage_pct=perte_ombrage_pct,
-        base_production=base_production)
+        base_production=base_production, angle_deg=angle_deg)
     if not jours_types or len(jours_types) != 12:
         return None
 
@@ -2068,7 +2077,8 @@ def _etude_horaire_pour_devis(devis, *, kwc, batterie_kwh_utile, data,
         tranches=tranches, charges_fixes_mad=charges_fixes,
         source_conso=source_conso, detail_conso=detail_conso, jour_reference=jour_reference,
         perte_ombrage_pct=perte_ombrage, base_production=base,
-        productible_kwh_kwc=None if base else productible_du_devis(devis))  # CE2E6
+        productible_kwh_kwc=None if base else productible_du_devis(devis),  # CE2E6
+        angle_deg=angle_suppose_du_devis(devis))  # fondateur 03/12/2026
     if resultat is not None:
         resultat['occupation_source'] = occupation_source
         if perte_ombrage is not None:  # D-RES-2710-1 — perte dite au bloc

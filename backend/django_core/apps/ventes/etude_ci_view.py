@@ -144,7 +144,9 @@ def etude_ci_preview(request):
         from .conception.etudes_lignes import etude_ci_de_l_ecran
         etude = etude_ci_de_l_ecran(devis, corps['lignes'], entrees, vu=vu)
     if etude is None:
-        etude = etudier_ci(company, entrees, devis=vu, lead=lead)
+        from .domain.regles_calcul import plan_suppose_du_devis
+        with plan_suppose_du_devis(vu):  # fondateur 03/12/2026 : 20° ouvert, 30° envoyé avant
+            etude = etudier_ci(company, entrees, devis=vu, lead=lead)
     return Response({
         'entrees_resolues': etude['entrees_resolues'],
         'niveau_donnees': etude['niveau_donnees'],

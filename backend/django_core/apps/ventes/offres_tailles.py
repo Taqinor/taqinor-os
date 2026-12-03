@@ -659,6 +659,7 @@ class _Contexte:
                 'equipements': self.entrees['equipements'],
                 'tranches': None,
                 'charges_fixes_mad': None,
+                'angle_deg': self.entrees.get('angle_deg'),  # fondateur 03/12/2026 (30° envoyé avant)
             }
         return kwargs_moteur_ombre(self.entrees)  # RSIZ7 : + ombrage
 

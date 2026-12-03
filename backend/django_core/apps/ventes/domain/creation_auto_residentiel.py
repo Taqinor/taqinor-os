@@ -298,7 +298,10 @@ def _ajouter_alerte(journal_auto, code, texte, champ_lead=None):
 
 
 #: ADEV123 — les quatre suppositions du calcul résidentiel, dites avec le
-#: champ de la fiche qui les lève (règle du 17/11/2026).
+#: champ de la fiche qui les lève (règle du 17/11/2026). ``{angle}`` : l'inclinaison
+#: SUPPOSÉE du devis (fondateur 03/12/2026 : 20°, 30° pour un devis envoyé avant ;
+#: ``regles_calcul.angle_suppose_du_devis``). Le code ``suppose_30_plein_sud`` reste
+#: (journaux rangés, ``contract_samples/devis_journal_auto.json``) : c'est un nom.
 SUPPOSITIONS_RESIDENTIEL = {
     'occupation_jour': ('suppose_presence', "Présence en journée supposée (profil « présent ») : "
                         "renseignez « Présence en journée » sur la fiche."),
@@ -306,7 +309,7 @@ SUPPOSITIONS_RESIDENTIEL = {
                     "« Facture été » (et « Été différent ») sur la fiche."),
     'conso_mensuelle_kwh': ('suppose_kwh_depuis_facture', "Consommation estimée à partir de la facture en "
                             "dirhams (barème ONEE) : renseignez « Consommation mensuelle (kWh) » sur la fiche."),
-    'inclinaison_deg': ('suppose_30_plein_sud', "Production calculée à 30° plein sud (supposé) : "
+    'inclinaison_deg': ('suppose_30_plein_sud', "Production calculée à {angle}° plein sud (supposé) : "
                         "l'inclinaison et l'orientation de la fiche ne sont pas prises en compte par ce calcul."),
 }
 
@@ -328,9 +331,10 @@ def _alerter_suppositions(journal_auto, lead, company, devis):
         'conso_mensuelle_kwh' if source_conso in ('facture_hiver', 'facture_hiver_ete') else None,
         'inclinaison_deg' if not base_de_production(devis) else None,
     ]
+    from apps.ventes.domain.regles_calcul import angle_suppose_du_devis
     for champ in filter(None, champs):
         code, texte = SUPPOSITIONS_RESIDENTIEL[champ]
-        _ajouter_alerte(journal_auto, code, texte, champ_lead=champ)
+        _ajouter_alerte(journal_auto, code, texte.format(angle=angle_suppose_du_devis(devis)), champ_lead=champ)
     _alerter_ville_de_reference(journal_auto, lead)
 
 

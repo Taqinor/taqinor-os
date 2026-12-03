@@ -818,7 +818,7 @@ def _echelle_paliers_batterie(devis):
         return []
 
     mensuel = productible_mensuel(ville=entrees['ville'], lat=entrees['lat'],
-                                  lon=entrees['lon'])
+                                  lon=entrees['lon'], angle_deg=entrees.get('angle_deg'))
     if not mensuel:
         return []
     productibles, _source = mensuel
