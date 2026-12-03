@@ -185,8 +185,7 @@ class ReglesCalculTests(SimpleTestCase):
 
         from apps.parametres import pvgis_profils as pp
         from apps.ventes.domain.regles_calcul import (
-            COUPURE_INCLINAISON_20, angle_suppose_du_devis, inclinaison_20_ouverte,
-            plan_suppose_du_devis)
+            COUPURE_INCLINAISON_20, angle_suppose_du_devis, inclinaison_20_ouverte)
         self.assertEqual(COUPURE_INCLINAISON_20, (2026, 12, 3))
         apres = datetime(*COUPURE_INCLINAISON_20, 8, 0, tzinfo=timezone.utc)
         avant = apres - timedelta(days=1)
@@ -201,12 +200,12 @@ class ReglesCalculTests(SimpleTestCase):
         for envoye_avant in (ferme, devis(statut='accepte', date_envoi=None), devis(statut='refuse', date_envoi=avant)):
             self.assertFalse(inclinaison_20_ouverte(envoye_avant))
             self.assertEqual(angle_suppose_du_devis(envoye_avant), 30)
-        with plan_suppose_du_devis(ferme):
+        with pp.plan_suppose(angle_suppose_du_devis(ferme)):
             recu = pp.productible_mensuel(ville='Casablanca')
             forme = pp.profil_production_journalier(saison='hiver', ville='Casablanca')[0]
         self.assertEqual(recu, (pp.PRODUCTIBLE_MENSUEL_VILLE_30['casablanca']['e_m'], 'pvgis_ville:casablanca'))
         self.assertEqual(forme, pp._normaliser_forme(pp.COURBES_REFERENCE_30['casa_atlantique']['jan']))
-        with plan_suppose_du_devis(devis(statut='brouillon', date_envoi=None)):
+        with pp.plan_suppose(angle_suppose_du_devis(devis(statut='brouillon', date_envoi=None))):
             neuf = pp.productible_mensuel(ville='Casablanca')[0]
         self.assertEqual(neuf, pp.PRODUCTIBLE_MENSUEL_VILLE['casablanca']['e_m'])
         self.assertNotEqual(neuf, recu[0])
