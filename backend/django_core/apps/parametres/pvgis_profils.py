@@ -782,6 +782,62 @@ def angle_de_table(angle_deg=None):
     return angle
 
 
+def angle_du_calcul(angle_deg=None):
+    """Fondateur 03/12/2026 (« Yes, add it ») — l'inclinaison d'un calcul :
+    ``None`` ⇒ :func:`angle_suppose_deg` ; sinon un nombre, 0 < angle ≤ 90
+    (``ValueError`` hors de cette plage). Un plan de table (20, 30) lit la
+    table ; tout autre plan (l'inclinaison DÉCLARÉE de la fiche) est demandé
+    à PVGIS au point de référence (:func:`_productible_hors_table`)."""
+    if angle_deg is None:
+        return angle_suppose_deg()
+    angle = int(angle_deg) if float(angle_deg).is_integer() else float(angle_deg)
+    if not 0 < angle <= 90:
+        raise ValueError('inclinaison hors plage : %s°' % angle_deg)
+    return angle
+
+
+def point_de_reference(ville):
+    """Fondateur 03/12/2026 — sans GPS, les DEUX points où la table de la
+    ville a été relevée : ``(cle, (lat, lon) du productible, (lat, lon) de la
+    courbe de son groupe, ancrage normalisé)``, ou ``None`` (ville inconnue).
+    Un plan sans table est demandé à PVGIS EXACTEMENT là : à 30°, il redonne
+    la table (propriété testée)."""
+    reference = ancre_de_reference(ville)
+    if reference is None:
+        return None
+    courbe = COURBES_REFERENCE[PRODUCTIBLE_MENSUEL_VILLE[reference['cle']]['courbe']]
+    return (reference['cle'], (reference['lat'], reference['lon']),
+            (courbe['lat'], courbe['lon']), _normaliser(courbe['ancrage']))
+
+
+def _productible_hors_table(ville, lat, lon, angle):
+    """Le productible à un plan SANS table : PVGIS live au point GPS, sinon au
+    point du productible de la ville de référence ; ``None`` si PVGIS ne répond
+    pas — jamais la table d'un autre plan en silence (l'appelant le dit)."""
+    coords, source = _coordonnees(lat, lon), 'pvgis_live'
+    if coords is None:
+        reference = point_de_reference(ville)
+        if reference is None:
+            return None
+        coords, source = reference[1], 'pvgis_live_ville:%s' % reference[0]
+    valeurs = productible_mensuel_live(coords[0], coords[1], angle_deg=angle)
+    return (list(valeurs), source) if valeurs else None
+
+
+def _forme_hors_table(saison, ville, lat, lon, angle):
+    """La forme horaire à un plan SANS table : PVGIS live au point GPS, sinon
+    au point de la courbe du groupe de la ville (celui de la table) ; ``None``
+    si PVGIS ne répond pas."""
+    coords, source = _coordonnees(lat, lon), 'pvgis_live'
+    if coords is None:
+        reference = point_de_reference(ville)
+        if reference is None:
+            return None
+        coords, source = reference[2], 'pvgis_live_ville:%s' % reference[3]
+    forme = profil_horaire_live(coords[0], coords[1], SAISON_MOIS_PVGIS[saison], angle_deg=angle)
+    return (forme, source) if forme else None
+
+
 @contextlib.contextmanager
 def plan_suppose(angle_deg):
     """Pose (puis RETIRE) l'inclinaison supposée des calculs faits dedans —
@@ -1453,7 +1509,8 @@ def profil_production_journalier(*, saison, lat=None, lon=None, ville=None, angl
     """Forme 24 h UTC de la production + libellé de source, ou ``None``.
 
     ``angle_deg`` : le plan (20 ou 30, :func:`angle_de_table`) — live ET table
-    au même plan ; ``None`` ⇒ l'inclinaison supposée (:func:`angle_suppose_deg`).
+    au même plan ; ``None`` ⇒ l'inclinaison supposée (:func:`angle_suppose_deg`) ;
+    tout autre plan : PVGIS seul (:func:`_forme_hors_table`).
 
     Chaîne de résolution (dans cet ordre) :
 
@@ -1475,7 +1532,9 @@ def profil_production_journalier(*, saison, lat=None, lon=None, ville=None, angl
     """
     if saison not in _SAISON_CLE_FORME:
         return None
-    angle = angle_de_table(angle_deg)
+    angle = angle_du_calcul(angle_deg)
+    if angle not in TABLES_PAR_ANGLE:  # inclinaison de la fiche (03/12/2026) : PVGIS seul
+        return _forme_hors_table(saison, ville, lat, lon, angle)
     courbes = TABLES_PAR_ANGLE[angle][1]
 
     coords = _coordonnees(lat, lon)
@@ -1515,9 +1574,13 @@ def productible_mensuel(ville=None, lat=None, lon=None, *, angle_deg=None):
     point connu (GPS dont le live est indisponible, ou position gazetier de la
     ville — fondateur, 31/08/2026), sinon ``None`` (on omet). La source de
     l'ancre nomme la ville ET la distance : ``pvgis_ville_proche:<cle>~<km>km``.
-    ``angle_deg`` : le plan (20 ou 30), live ET table ; ``None`` ⇒ supposé.
+    ``angle_deg`` : le plan (20 ou 30), live ET table ; ``None`` ⇒ supposé ;
+    tout autre plan (0 < angle ≤ 90, inclinaison de la fiche) : PVGIS seul,
+    :func:`_productible_hors_table`.
     """
-    angle = angle_de_table(angle_deg)
+    angle = angle_du_calcul(angle_deg)
+    if angle not in TABLES_PAR_ANGLE:
+        return _productible_hors_table(ville, lat, lon, angle)
     table = TABLES_PAR_ANGLE[angle][0]
     coords = _coordonnees(lat, lon)
     if coords is not None:

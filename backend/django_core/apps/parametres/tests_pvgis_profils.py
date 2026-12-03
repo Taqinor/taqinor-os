@@ -43,6 +43,19 @@ def _payload_pvcalc(valeurs):
         'fixed': [{'month': i + 1, 'E_m': v} for i, v in enumerate(valeurs)]}}}
 
 
+#: DRcalc à 30° plein sud au point de la courbe « casa_atlantique » (33.573,
+#: -7.59), mois 1/4/7, relevé le 03/12/2026 (parts du jour, UTC) — la propriété
+#: « live au point de la table = table » (PlanSupposeTests).
+FORMES_30_CASABLANCA_RELEVEES = {
+    1: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.02697, 0.07236, 0.11149, 0.13953,
+        0.15099, 0.14741, 0.13606, 0.11071, 0.0762, 0.02828, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+    4: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.00077, 0.01909, 0.04833, 0.07737, 0.10345, 0.12397,
+        0.1358, 0.1348, 0.1243, 0.10388, 0.07439, 0.04183, 0.01202, 0.0, 0.0, 0.0, 0.0, 0.0],
+    7: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.00453, 0.02018, 0.046, 0.07537, 0.10125, 0.1215,
+        0.13258, 0.13205, 0.12176, 0.10275, 0.07513, 0.045, 0.0183, 0.0036, 0.0, 0.0, 0.0, 0.0],
+}
+
+
 class TableReferenceTests(SimpleTestCase):
     """Intégrité du jeu de données committé (32 villes → 10 courbes)."""
 
@@ -544,11 +557,45 @@ class PlanSupposeTests(SimpleTestCase):
         self.assertEqual(pp.angle_suppose_deg(), 20)  # le plan posé est RETIRÉ en sortie
 
     def test_aucune_table_hors_des_deux_plans(self):
-        with self.assertRaises(ValueError):
-            pp.productible_mensuel(ville='Agadir', angle_deg=15)
+        # Fondateur 03/12/2026 (« Yes, add it ») — un plan sans table (inclinaison
+        # de la fiche) va à PVGIS ; hors 0 < angle ≤ 90 : refusé ; plan_suppose
+        # (le plan SUPPOSÉ) n'accepte toujours que 20 ou 30.
+        for hors_plage in (0, -5, 95):
+            with self.assertRaises(ValueError):
+                pp.productible_mensuel(ville='Agadir', angle_deg=hors_plage)
+        with mock.patch.object(pp, '_appel_pvgis', return_value=None):
+            self.assertIsNone(pp.productible_mensuel(ville='Agadir', angle_deg=15))  # jamais la table d'un autre plan
+            self.assertIsNone(pp.profil_production_journalier(saison='ete', ville='Agadir', angle_deg=15))
         with self.assertRaises(ValueError):
             with pp.plan_suppose(25):
                 pass
+
+    def test_hors_table_au_point_de_la_table_a_30_degres_redonne_la_table(self):
+        """Fondateur 03/12/2026 — sans GPS, un plan sans table est demandé à PVGIS
+        aux points où la table de la ville a été relevée : le productible au point
+        de la ville (Bouskoura 33.449, -7.657), les formes au point de la courbe de
+        son groupe (Casablanca 33.573, -7.59). PROPRIÉTÉ : à 30°, ces réponses
+        (relevées le 03/12/2026) redonnent la table — productible identique,
+        formes à moins de 0,0005."""
+        reponses = {'PVcalc': _payload_pvcalc(pp.PRODUCTIBLE_MENSUEL_VILLE_30['bouskoura']['e_m'])}
+        for mois, forme in FORMES_30_CASABLANCA_RELEVEES.items():
+            reponses[mois] = {'outputs': {'daily_profile': [
+                {'time': '%02d:00' % h, 'G(i)': v} for h, v in enumerate(forme)]}}
+
+        def pvgis(url, timeout=None):
+            return reponses['PVcalc'] if '/PVcalc?' in url else reponses[int(url.split('month=')[1].split('&')[0])]
+        with mock.patch.object(pp, '_appel_pvgis', side_effect=pvgis) as reseau:
+            valeurs, source = pp._productible_hors_table('Bouskoura', None, None, 30)
+            self.assertIn('lat=33.449&lon=-7.657', reseau.call_args.args[0])
+            self.assertEqual((valeurs, source), (pp.PRODUCTIBLE_MENSUEL_VILLE_30['bouskoura']['e_m'],
+                                                 'pvgis_live_ville:bouskoura'))
+            for saison, cle in (('hiver', 'jan'), ('mi_saison', 'avr'), ('ete', 'juil')):
+                forme, source = pp._forme_hors_table(saison, 'Bouskoura', None, None, 30)
+                self.assertIn('lat=33.573&lon=-7.59', reseau.call_args.args[0])
+                self.assertEqual(source, 'pvgis_live_ville:casablanca')
+                # La table est le MÊME relevé arrondi à 3 décimales : écart ≤ 0,0005 par heure.
+                table = pp.COURBES_REFERENCE_30['casa_atlantique'][cle]
+                self.assertLessEqual(round(max(abs(a - b) for a, b in zip(forme, table)), 6), 0.0005, saison)
 
     def test_le_live_a_vingt_degres_ne_relit_jamais_le_cache_a_trente(self):
         """Une entrée posée avant le 03/12/2026 (clé SANS suffixe = 30°) n'est
