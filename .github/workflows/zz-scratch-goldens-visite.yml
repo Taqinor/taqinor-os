@@ -1,0 +1,139 @@
+# TEMPORAIRE (03/12/2026) — recapture du golden build_quote_data après la
+# visite technique avant la signature (drapeau visite_avant_signature + libellé
+# res_visite_gratuite), dans l'image CI : Docker local indisponible sur ce
+# poste. Rejoue ensuite les goldens et les comptes de pages. Supprimé avant la PR.
+name: zz-scratch-goldens-visite
+
+on:
+  push:
+    branches: [claude/devis-visite-avant-signature]
+
+concurrency:
+  group: zz-scratch-goldens-visite
+  cancel-in-progress: true
+
+jobs:
+  ci-image-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image: ${{ steps.tag.outputs.image }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Calculer les etiquettes des images
+        id: tag
+        run: bash .github/ci-image/tag.sh "${{ github.repository }}" >> "$GITHUB_OUTPUT"
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: L'image est-elle deja publiee ?
+        id: exists
+        run: |
+          if docker manifest inspect "${{ steps.tag.outputs.image }}" >/dev/null 2>&1; then
+            echo "backend=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "backend=false" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: docker/setup-buildx-action@v3
+        if: ${{ steps.exists.outputs.backend != 'true' }}
+      - name: Construire et pousser ci-backend si elle manque
+        if: ${{ steps.exists.outputs.backend != 'true' }}
+        uses: docker/build-push-action@v6
+        with:
+          context: backend/django_core
+          file: .github/ci-image/Dockerfile
+          push: true
+          tags: ${{ steps.tag.outputs.image }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          provenance: false
+
+  goldens:
+    needs: ci-image-check
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      packages: read
+    defaults:
+      run:
+        shell: bash
+    container:
+      image: ${{ needs.ci-image-check.outputs.image }}
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+    services:
+      redis:
+        image: mirror.gcr.io/library/redis:7.4-alpine
+        ports:
+          - 6379:6379
+    env:
+      DJANGO_SETTINGS_MODULE: erp_agentique.settings.dev
+      DJANGO_SECRET_KEY: ci-only-secret-key-not-used-in-production
+      DJANGO_DEBUG: 'True'
+      DB_NAME: erp_db
+      DB_USER: erp_user
+      DB_PASSWORD: ci_password
+      DB_HOST: localhost
+      DB_PORT: '5432'
+      REDIS_HOST: redis
+      REDIS_PORT: '6379'
+      MINIO_ENDPOINT: localhost:9000
+      MINIO_ROOT_USER: erp_admin
+      MINIO_ROOT_PASSWORD: erp_minio_password
+      MINIO_BUCKET_PDF: erp-pdf
+      MINIO_BUCKET_UPLOADS: erp-uploads
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/backend-env
+        with:
+          testdb-cache-into: test_erp_db
+          prebuilt-image: 'true'
+          testdb-save: 'false'
+      - name: Recapturer le golden build_quote_data (UPDATE_GOLDEN=1)
+        working-directory: backend/django_core
+        run: |
+          UPDATE_GOLDEN=1 python manage.py test \
+            apps.ventes.tests.test_moteur_golden_build_quote_data \
+            -v 1 --keepdb 2>&1 | tee /tmp/capture.log || true
+      - name: Rejouer goldens, etapes et comptes de pages (sans UPDATE_GOLDEN)
+        working-directory: backend/django_core
+        run: |
+          python manage.py test \
+            apps.ventes.tests.test_moteur_golden_build_quote_data \
+            apps.ventes.tests.test_moteur_golden_legacy \
+            apps.ventes.tests.test_regles_calcul_rendu_origine \
+            apps.ventes.tests.test_regles_calcul_nouveaux_rendus \
+            apps.ventes.tests.test_moteur_zero_invention \
+            apps.ventes.tests.test_quote_engine \
+            apps.ventes.tests.test_quote_engine_formats \
+            apps.ventes.tests.test_quote_engine_documents \
+            apps.ventes.tests.test_err114_pagination_page3 \
+            apps.ventes.tests.test_qjr121_page3_tenant_marques \
+            apps.ventes.tests.test_qjr123_garde_economies_page3 \
+            apps.ventes.tests.test_qx46_commercial_quote \
+            apps.ventes.tests.test_pdf_apdf_arabe \
+            apps.ventes.tests.test_split_devis_solar \
+            apps.ventes.tests.test_split_devis_public \
+            apps.ventes.tests.test_split_devis_domaine \
+            -v 1 --keepdb 2>&1 | tee /tmp/rejeu.log || true
+          echo "===== RESUME"
+          tail -40 /tmp/rejeu.log
+      - name: Rassembler les sorties
+        if: always()
+        run: |
+          mkdir -p /tmp/sortie
+          cp -r backend/django_core/apps/ventes/tests/golden/moteur /tmp/sortie/moteur
+          cp /tmp/capture.log /tmp/rejeu.log /tmp/sortie/ 2>/dev/null || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: goldens-visite
+          path: /tmp/sortie/
+          retention-days: 3
