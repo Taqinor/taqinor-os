@@ -535,3 +535,11 @@ def kwc_des_lignes(lignes, nb, watt, devis):
     if devis is not None and regles_au_moins(devis, REGLES_ECARTS_0411):
         return kwc_lu_des_panneaux(lignes)
     return round(nb * watt / 1000, 2)
+
+
+def _drapeau_classe_par_role(devis):
+    """Lecteurs en aval — ``{"classe_par_role": True}`` quand ce devis classe ses
+    lignes par le rôle rangé (``regles_calcul.classe_par_role_ouverte``), sinon
+    ``{}`` : un devis envoyé avant la coupure reste octet-identique."""
+    from apps.ventes.domain.regles_calcul import classe_par_role_ouverte
+    return {"classe_par_role": True} if classe_par_role_ouverte(devis) else {}
