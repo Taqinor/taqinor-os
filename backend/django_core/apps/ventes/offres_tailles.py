@@ -661,7 +661,7 @@ class _Contexte:
                 'charges_fixes_mad': None,
                 'angle_deg': self.entrees.get('angle_deg'),  # fondateur 03/12/2026 (30° envoyé avant)
             }
-        return kwargs_moteur_de_l_etude(self.entrees, self.devis)  # RSIZ7 : + ombrage ; angle rangé
+        return kwargs_moteur_de_l_etude(self.entrees, getattr(self, 'devis', None))  # RSIZ7 : + ombrage ; angle rangé
 
     def composer(self, nb_panneaux, *, avec_batterie, cible_kwh=None):
         """Une composition catalogue RÉELLE, ou ``None`` — jamais une levée.
