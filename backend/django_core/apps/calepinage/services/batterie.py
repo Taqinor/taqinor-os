@@ -114,9 +114,7 @@ class StrategieInvalide(ValueError):
 
     def __init__(self, message, *, champ='', etat=False):
         super().__init__(message)
-        self.champ = champ
-        self.motif = message
-        self.etat = etat
+        self.champ, self.motif, self.etat = champ, message, etat
 
 
 def _hypotheses_de_reference():
