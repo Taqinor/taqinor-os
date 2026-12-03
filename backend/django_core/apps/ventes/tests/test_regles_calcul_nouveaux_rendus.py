@@ -1461,3 +1461,49 @@ class InclinaisonDeLaFicheTest(SimpleTestCase):
 
     def test_trente_degres_la_table_sans_reseau(self):
         self.assertEqual(self._production(30), 19243.4)
+
+    def test_revue2_constat_2_series_rangees_servies_sans_reseau_ni_cache(self):
+        # Revue 2 du 03/12/2026, constat 2 : une étude rangée à 10° relisait PVGIS
+        # (cache 30 j, puis réseau) pour ses courbes, sa production par option et sa
+        # couverture batterie ; PVGIS muet, tout disparaissait. Les séries lues au
+        # calcul sont RANGÉES avec le bloc (``pvgis_au_plan``) et relues d'abord.
+        import json
+        from datetime import date
+
+        from django.core.cache import cache
+
+        from apps.parametres import pvgis_profils as pp
+        from apps.ventes.courbes_journalieres import production_par_saison
+        from apps.ventes.domain import inclinaison_residentielle as IR
+        from apps.ventes.etude_horaire import jours_types_annee
+        from apps.ventes.horaire.public import couverture_batterie_publique
+        commun = dict(kwc=12.07, conso_kwh_mensuelles=[900.0] * 12, ville='Bouskoura', jour_reference=date(2026, 12, 3),
+                      angle_deg=10)
+
+        def servi():
+            mensuel = pp.productible_mensuel(ville='Bouskoura', angle_deg=10)
+            jours = jours_types_annee(**commun)[0]
+            return (mensuel, production_par_saison(12.07, mensuel, 'Bouskoura', None, None, angle_deg=10),
+                    round(sum(j['prod_mois_kwh'] for j in jours), 2),
+                    couverture_batterie_publique(capacite_utile_pack_kwh=5.0, nb_packs_max=2, **commun))
+        self.addCleanup(cache.clear)
+        self.addCleanup(pp._SERIES_RANGEES.clear)
+        cache.clear()
+        with mock.patch.object(pp, '_appel_pvgis', side_effect=self._pvgis):
+            frais = servi()
+            series = json.loads(json.dumps(pp.series_au_plan('Bouskoura', None, None, 10)))  # comme en base
+        self.assertEqual(frais[2], 18189.66)
+        self.assertTrue(frais[1] and frais[3])
+        self.assertIsNone(pp.series_au_plan('Bouskoura', None, None, 20))  # plan de table : rien de plus rangé
+        cache.clear()
+        envoye = SimpleNamespace(regles_calcul=14, statut='envoye', date_envoi=None, date_creation=None,
+                                 mode_installation='residentiel', etude_params={'etude_horaire': {
+                                     'kwc': 12.07, 'inclinaison_deg': 10, 'inclinaison_source': 'fiche',
+                                     'pvgis_au_plan': series}})
+        with mock.patch.object(pp, '_appel_pvgis', return_value=None) as reseau, \
+                mock.patch.object(pp, '_cache_lire', return_value=None):
+            self.assertIsNone(pp.productible_mensuel(ville='Bouskoura', angle_deg=10))  # sans les séries rangées
+            self.assertEqual(IR.angle_de_l_etude(envoye), 10)  # relit l'étude rangée
+            reseau.reset_mock()
+            self.assertEqual(servi(), frais)
+            self.assertFalse(reseau.called)
