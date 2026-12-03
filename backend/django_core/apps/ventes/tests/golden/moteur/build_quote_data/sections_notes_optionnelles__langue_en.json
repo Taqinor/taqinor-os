@@ -1,5 +1,5 @@
 {
-  "sha256": "d9e066d0339dfd4325e658c130042d7336be35a085a6f2ea9fb02a4d8d9ab21c",
+  "sha256": "eec7bbd6dad888ff17a21436e4e6ee8ab6facf5f06fc9fdd9ba648715cf015a1",
   "cles": [
     "ref",
     "date",
@@ -125,7 +125,8 @@
     "options_proposees",
     "lignes_structure",
     "phrases_pdf_2511",
-    "phrases_pdf_2611"
+    "phrases_pdf_2611",
+    "visite_avant_signature"
   ],
   "sharelinks": 0
 }
