@@ -16,6 +16,8 @@ from __future__ import annotations
 
 import re
 
+from ..etapes import ordre_etapes
+
 
 def _link(url: str) -> str:
     """Normalise a bare 'taqinor.ma/...' link into an href."""
@@ -563,25 +565,19 @@ def build(ctx) -> str:
     # Q5 — les délais sont des réglages société et portent « (indicatif) » ;
     # un réglage vidé laisse l'étape sans sous-titre plutôt qu'avec un délai
     # inventé.
-    _signature = (LF(d, "res_signature_devis", "Signature du devis"),
-                  LF(d, "res_plus_acompte", f"+ acompte {acompte}%", pct=acompte))
-    _visite = (LF(d, "res_visite_technique", "Visite technique"),
-               LC(d, "res_delai_sous", delai=_delai_visite) if _delai_visite
-               else "")
-    _etapes_1_2 = (_signature, _visite)
-    if d.get("visite_avant_signature"):
-        # Fondateur 03/12/2026 — nouveaux rendus (``regles_calcul.
-        # COUPURE_VISITE_AVANT_SIGNATURE``) : la visite, gratuite et sans
-        # engagement, AVANT la signature (+ acompte, inchangé). Le délai réglé
-        # reste dessous, sur sa propre ligne, aligné en fin de ligne comme le
-        # reste ; sans drapeau, le bloc est celui d'hier octet pour octet.
-        _sous = LC(d, "res_visite_gratuite") + (
-            f"<br>{_visite[1]}" if _visite[1] else "")
-        _etapes_1_2 = ((_visite[0], '<span style="display:block;'
-                        f'text-align:end;">{_sous}</span>'), _signature)
+    # Fondateur 03/12/2026 — nouveaux rendus (drapeau
+    # ``visite_avant_signature``) : la visite, gratuite et sans engagement,
+    # AVANT la signature (+ acompte, inchangé) ; sans drapeau, les étapes 1
+    # et 2 d'hier, octet pour octet (``etapes.ordre_etapes``).
     steps = [
-        ("1", *_etapes_1_2[0]),
-        ("2", *_etapes_1_2[1]),
+        *((numero, *etape) for numero, etape in zip("12", ordre_etapes(
+            d.get("visite_avant_signature"),
+            (LF(d, "res_signature_devis", "Signature du devis"),
+             LF(d, "res_plus_acompte", f"+ acompte {acompte}%", pct=acompte)),
+            (LF(d, "res_visite_technique", "Visite technique"),
+             LC(d, "res_delai_sous", delai=_delai_visite) if _delai_visite
+             else ""),
+            LC(d, "res_visite_gratuite"), bloc=True))),
         ("3", LF(d, "res_installation", "Installation"),
          LC(d, "res_delai_indicatif", delai=_delai_install)
          if _delai_install else ""),

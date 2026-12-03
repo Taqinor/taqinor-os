@@ -382,8 +382,7 @@ VALID_UNTIL = ""
 # Q5 (fondateur, 20/08/2026) — délais commerciaux INDICATIFS, réglages
 # société. Vides ⇒ le délai n'apparaît nulle part (jamais un littéral
 # codé ici, jamais dans la boîte « Conditions »).
-DELAI_VISITE = ""
-DELAI_INSTALLATION = ""
+DELAI_VISITE = DELAI_INSTALLATION = ""
 # Fondateur 03/12/2026 — « Prochaines étapes » : la visite technique (gratuite,
 # sans engagement) AVANT la signature, nouveaux rendus seulement (drapeau
 # ``visite_avant_signature`` du builder). Défaut False = bloc d'hier.
@@ -2569,20 +2568,15 @@ def page3():
 
     # Q5 — délais des « prochaines étapes » (réglages société, « (indicatif) ») ; réglage vidé
     # ⇒ sous-titre VIDE. Hors de la boîte « Conditions » (lus comme des engagements).
-    _etape_visite = (_L("lg_delai_sous").format(delai=DELAI_VISITE)
-                     if DELAI_VISITE else "")
-    _etape_install = (_L("res_delai_indicatif").format(delai=DELAI_INSTALLATION)
-                      if DELAI_INSTALLATION else "")
     # Fondateur 03/12/2026 — nouveaux rendus (``VISITE_AVANT_SIGNATURE``) : la
     # visite, gratuite et sans engagement (délai réglé dessous), AVANT la
     # signature (+ acompte, inchangé) ; sans drapeau, les étapes 1-2 d'hier.
-    _etapes_1_2 = ((_L("res_signature_devis"), _L("lg_plus_acompte").format(pct=PAY_A)),
-                   (_L("res_visite_technique"), _etape_visite))
-    if VISITE_AVANT_SIGNATURE:
-        _etapes_1_2 = ((_L("res_visite_technique"), _L("res_visite_gratuite")
-                        + (f"<br>{_etape_visite}" if _etape_visite else "")),
-                       _etapes_1_2[0])
-    (_etape1_titre, _etape1_sous), (_etape2_titre, _etape2_sous) = _etapes_1_2
+    from .etapes import ordre_etapes
+    ((_etape1_titre, _etape1_sous), (_etape2_titre, _etape2_sous)), _etape_install = ordre_etapes(
+        VISITE_AVANT_SIGNATURE, (_L("res_signature_devis"), _L("lg_plus_acompte").format(pct=PAY_A)),
+        (_L("res_visite_technique"), _L("lg_delai_sous").format(delai=DELAI_VISITE) if DELAI_VISITE else ""),
+        _L("res_visite_gratuite")), (
+        _L("res_delai_indicatif").format(delai=DELAI_INSTALLATION) if DELAI_INSTALLATION else "")
 
     # "Option choisie" tick-boxes — only shown when both options are presented
     _opt = (
@@ -3810,10 +3804,8 @@ def apply_quote_data(data: dict) -> None:
     _dl = data.get("delais") or {}
     from .residential.theme import delai_doc as _dd  # RPDF : délais dans la langue du document
     DELAI_VISITE, DELAI_INSTALLATION = (_dd(data, (_dl.get(k) or "").strip()) for k in ("visite_technique", "installation"))
-    global VISITE_AVANT_SIGNATURE  # fondateur 03/12/2026 — nouveaux rendus
-    VISITE_AVANT_SIGNATURE = bool(data.get("visite_avant_signature"))
-    global SAVINGS_ESTIMATED, ECONOMIES_SANS_ANCRAGE, RENDUS_2511, UNE_OPTION_SANS_NUMERO, RENDUS_2611  # M10 ; ACAL1033 ; niveau 15 ; D-ACAL-114 ; ACAL1221
-    SAVINGS_ESTIMATED, ECONOMIES_SANS_ANCRAGE, RENDUS_2511, UNE_OPTION_SANS_NUMERO, RENDUS_2611 = bool(data.get("savings_estimated")), _economies_sans_ancrage(data), bool(data.get("regles_pose_reelle") or data.get("phrases_pdf_2511")), bool(data.get("phrases_pdf_2511")) and data.get("scenario") in ("Avec batterie", "Sans batterie"), bool(data.get("phrases_pdf_2611"))
+    global SAVINGS_ESTIMATED, ECONOMIES_SANS_ANCRAGE, RENDUS_2511, UNE_OPTION_SANS_NUMERO, RENDUS_2611, VISITE_AVANT_SIGNATURE  # M10 ; ACAL1033 ; niveau 15 ; D-ACAL-114 ; ACAL1221 ; visite avant signature (03/12/2026)
+    SAVINGS_ESTIMATED, ECONOMIES_SANS_ANCRAGE, RENDUS_2511, UNE_OPTION_SANS_NUMERO, RENDUS_2611, VISITE_AVANT_SIGNATURE = bool(data.get("savings_estimated")), _economies_sans_ancrage(data), bool(data.get("regles_pose_reelle") or data.get("phrases_pdf_2511")), bool(data.get("phrases_pdf_2511")) and data.get("scenario") in ("Avec batterie", "Sans batterie"), bool(data.get("phrases_pdf_2611")), bool(data.get("visite_avant_signature"))
     # XSAL14/XSAL5 — structure (sections/notes) + options proposées (rendu seul,
     # hors totaux). Absents → byte-identique. Escapés à l'ingestion (ERR37).
     global LIGNES_STRUCTURE, OPTIONS_PROPOSEES
