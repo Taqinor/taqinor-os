@@ -1,0 +1,179 @@
+# TEMPORAIRE (03/12/2026) - passe-outre du directeur : rejeu de TOUTE la suite backend en 8 lanes,
+# des tests frontend et regeneration de l'instantane OpenAPI sur un runner, depuis la branche
+# (les lanes lourdes d'une branche claude/* ne tournent sinon qu'a la mise en file). Supprime avant
+# la mise en file de la PR.
+name: zz-scratch-directeur
+
+on:
+  push:
+    branches: [claude/directeur-peut-tout]
+
+concurrency:
+  group: zz-scratch-directeur
+  cancel-in-progress: true
+
+jobs:
+  ci-image-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image: ${{ steps.tag.outputs.image }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Calculer les etiquettes des images
+        id: tag
+        run: bash .github/ci-image/tag.sh "${{ github.repository }}" >> "$GITHUB_OUTPUT"
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: L'image est-elle deja publiee ?
+        id: exists
+        run: |
+          if docker manifest inspect "${{ steps.tag.outputs.image }}" >/dev/null 2>&1; then
+            echo "backend=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "backend=false" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: docker/setup-buildx-action@v3
+        if: ${{ steps.exists.outputs.backend != 'true' }}
+      - name: Construire et pousser ci-backend si elle manque
+        if: ${{ steps.exists.outputs.backend != 'true' }}
+        uses: docker/build-push-action@v6
+        with:
+          context: backend/django_core
+          file: .github/ci-image/Dockerfile
+          push: true
+          tags: ${{ steps.tag.outputs.image }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          provenance: false
+
+  shard:
+    needs: ci-image-check
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7]
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    permissions:
+      contents: read
+      packages: read
+    defaults:
+      run:
+        shell: bash
+    container:
+      image: ${{ needs.ci-image-check.outputs.image }}
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+    services:
+      redis:
+        image: mirror.gcr.io/library/redis:7.4-alpine
+        ports:
+          - 6379:6379
+    env:
+      DJANGO_SETTINGS_MODULE: erp_agentique.settings.dev
+      DJANGO_SECRET_KEY: ci-only-secret-key-not-used-in-production
+      DJANGO_DEBUG: 'True'
+      DB_NAME: erp_db
+      DB_USER: erp_user
+      DB_PASSWORD: ci_password
+      DB_HOST: localhost
+      DB_PORT: '5432'
+      REDIS_HOST: redis
+      REDIS_PORT: '6379'
+      MINIO_ENDPOINT: localhost:9000
+      MINIO_ROOT_USER: erp_admin
+      MINIO_ROOT_PASSWORD: erp_minio_password
+      MINIO_BUCKET_PDF: erp-pdf
+      MINIO_BUCKET_UPLOADS: erp-uploads
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/backend-env
+        with:
+          testdb-cache-into: test_erp_db
+          prebuilt-image: 'true'
+          testdb-save: 'false'
+      - name: Rejouer la lane ${{ matrix.shard }} / 8 (comme la CI)
+        working-directory: backend/django_core
+        run: |
+          LABELS=$(python ../../scripts/ci_shard.py ${{ matrix.shard }} 8)
+          python manage.py test $LABELS -v 1 --exclude-tag=pdf --exclude-tag=slow --parallel 4 --keepdb 2>&1 | tee /tmp/rejeu_${{ matrix.shard }}.log || true
+          echo "===== RESUME"; grep -E "^(FAIL|ERROR):|^Ran |^OK|^FAILED" /tmp/rejeu_${{ matrix.shard }}.log | sort | uniq -c | head -80
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rejeu-${{ matrix.shard }}
+          path: /tmp/rejeu_${{ matrix.shard }}.log
+          retention-days: 3
+  openapi:
+    needs: ci-image-check
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: read
+    defaults:
+      run:
+        shell: bash
+    container:
+      image: ${{ needs.ci-image-check.outputs.image }}
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Regenerer l'instantane OpenAPI
+        env:
+          DJANGO_SETTINGS_MODULE: erp_agentique.settings.dev
+          DJANGO_SECRET_KEY: ci-only-secret-key-not-used-in-production
+          DJANGO_DEBUG: 'True'
+        run: |
+          python scripts/check_openapi_schema.py --write 2>&1 | tail -40 | tee /tmp/openapi_write.log || true
+          git config --global --add safe.directory "$GITHUB_WORKSPACE" || true
+          git status --short | tee /tmp/openapi_status.txt
+          git diff --stat | tee -a /tmp/openapi_status.txt
+          mkdir -p /tmp/openapi && cp docs/openapi-schema.yml /tmp/openapi/ && cp /tmp/openapi_write.log /tmp/openapi_status.txt /tmp/openapi/
+          cp scripts/openapi_schema_allow.txt /tmp/openapi/ 2>/dev/null || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: openapi
+          path: /tmp/openapi/
+          retention-days: 3
+  vitest:
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci --prefer-offline --no-audit --no-fund
+      - name: Tests frontend - lane ${{ matrix.shard }}/4
+        working-directory: frontend
+        run: |
+          VITEST_INCLUDE="$(python3 ../scripts/ci_frontend_shard.py $(( ${{ matrix.shard }} - 1 )) 4)"
+          export VITEST_INCLUDE
+          npm run test:unit -- --maxWorkers=4 2>&1 | tee /tmp/vitest_${{ matrix.shard }}.log || true
+          echo "===== RESUME"; grep -E "FAIL|Test Files|Tests " /tmp/vitest_${{ matrix.shard }}.log | tail -40
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: vitest-${{ matrix.shard }}
+          path: /tmp/vitest_${{ matrix.shard }}.log
+          retention-days: 3
