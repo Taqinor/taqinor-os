@@ -137,7 +137,7 @@ class CourbePlateEtRendementEuropeenTest(unittest.TestCase):
         self.assertEqual(etapes.energie_kwh(par_courbe),
                          etapes.energie_kwh(a_plat))
         self.assertEqual(etapes.energie_kwh(a_plat), 9.6)
-        self.assertIn('valeur UNIQUE', etape['entree']['motif'])
+        self.assertIn('valeur unique', etape['entree']['motif'])
 
 
 class PuissanceContinueEcriteTest(unittest.TestCase):
@@ -194,7 +194,7 @@ class OmissionsNommeesTest(unittest.TestCase):
             SERIE,
             contexte(fiche={'ac_kw': 5.0, 'rendement_par_charge': deux},
                      fiche_module={}))
-        self.assertIn('PAR TENSION', etape['motif_omission'])
+        self.assertIn('par tension', etape['motif_omission'])
 
     def test_la_courbe_de_la_tension_la_plus_proche_est_retenue(self):
         deux = [

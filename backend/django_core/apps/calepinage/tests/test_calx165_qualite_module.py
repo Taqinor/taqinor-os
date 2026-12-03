@@ -253,7 +253,7 @@ class RegleAucuneTest(unittest.TestCase):
                                            regle='aucune'))
 
     def test_l_etape_figure_dans_la_cascade_avec_son_motif(self):
-        self.assertIn('AUCUNE perte de qualité module',
+        self.assertIn('aucune perte de qualité module',
                       self.etape['motif_omission'])
         self.assertIn('societe', self.etape['motif_omission'])
 
@@ -274,7 +274,7 @@ class PlageIncoherenteTest(unittest.TestCase):
     def test_une_borne_haute_sous_la_borne_basse_omet_l_etape(self):
         etape = cascade(contexte_avec(minimum=3, maximum=-3,
                                       regle='quart_pvsyst'))
-        self.assertIn('INFÉRIEURE', etape['motif_omission'])
+        self.assertIn('inférieure', etape['motif_omission'])
         self.assertIsNone(etape['perte_pct'])
 
     def test_aucune_colonne_d_energie_omet_l_etape(self):
