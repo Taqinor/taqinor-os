@@ -455,6 +455,21 @@ class DevisViewSet(OrdreTotalMixin, DevisEditionActionsMixin,
                 status=status.HTTP_409_CONFLICT)
         return super().destroy(request, *args, **kwargs)
 
+    def initial(self, request, *args, **kwargs):
+        # Passe-outre du directeur (03/12/2026) — ce viewset écrit à sa
+        # réponse la trace des gels d'édition franchis
+        # (``domain/modifiabilite.tracer_passe_outre_edition``).
+        from ..domain.modifiabilite import suivre_passe_outre
+        suivre_passe_outre(request)
+        super().initial(request, *args, **kwargs)
+
+    def finalize_response(self, request, response, *args, **kwargs):
+        response = super().finalize_response(request, response, *args,
+                                             **kwargs)
+        from ..domain.modifiabilite import tracer_passe_outre_edition
+        tracer_passe_outre_edition(request, response.status_code)
+        return response
+
     def perform_destroy(self, instance):
         """VNT55 (D-ADEV-1) — supprimer le brouillon de révision V2 réactive
         sa V1 (ADEV16 : quel qu'en soit le statut), dans la même transaction

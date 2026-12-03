@@ -452,7 +452,9 @@ class DevisCalepinageActionsMixin:
         # ADEV58 (C-ADEV-040) — prédicat de modifiabilité (geste ETUDE) : un
         # devis accepté/refusé/expiré ou remplacé ne voit plus son étude
         # RÉÉCRITE (le schéma servi au client d'un accepté est figé).
-        non_modifiable = _refus_modifiabilite(devis, 'ETUDE')
+        # Passe-outre du directeur : écritures seulement (jamais un GET).
+        non_modifiable = _refus_modifiabilite(
+            devis, 'ETUDE', request if request.method != 'GET' else None)
         if request.method == 'GET':
             stockee = conception_electrique_stockee(devis)
             if stockee is not None:
@@ -468,7 +470,7 @@ class DevisCalepinageActionsMixin:
             return Response({'detail': 'Corps JSON objet attendu.'},
                             status=status.HTTP_400_BAD_REQUEST)
         if non_modifiable:
-            return _reponse_non_modifiable(devis, 'ETUDE')
+            return _reponse_non_modifiable(devis, 'ETUDE', request=request)
         from ..domain.modifiabilite import (
             consigner_correction_apres_envoi, _est_envoye)
         from ..domain.verrou_devis import toucher
@@ -529,8 +531,8 @@ class DevisCalepinageActionsMixin:
         devis = self.get_object()  # borné société par get_queryset
         # ADEV58 — même garde que la conception : l'étude bancable d'un devis
         # accepté ou remplacé n'est plus relancée (409).
-        if _refus_modifiabilite(devis, 'ETUDE'):
-            return _reponse_non_modifiable(devis, 'ETUDE')
+        if _refus_modifiabilite(devis, 'ETUDE', request):
+            return _reponse_non_modifiable(devis, 'ETUDE', request=request)
         zones = zones_etude_du_devis(devis)
         if not zones:
             return Response(
@@ -637,11 +639,12 @@ class DevisCalepinageActionsMixin:
         devis = self.get_object()  # borné société par get_queryset
         # QJR516 — le prédicat UNIQUE (domain/modifiabilite, geste BOQ) ;
         # texte et code 409 {'detail'} CONSERVÉS.
-        if _refus_modifiabilite(devis, 'BOQ'):
+        if _refus_modifiabilite(devis, 'BOQ', request):
             return _reponse_non_modifiable(
                 devis, 'BOQ',
                 'Devis « %s » : on ne peut plus y ajouter de lignes. '
-                'Utilisez « Réviser » pour en créer une nouvelle version.')
+                'Utilisez « Réviser » pour en créer une nouvelle version.',
+                request=request)
         design = getattr(devis, 'electrical_design', None)
         if not isinstance(design, dict) or not design.get('bom'):
             # CI #997 fuzz — l'appel est valide, c'est l'ÉTAT du devis (pas
@@ -687,6 +690,10 @@ class DevisCalepinageActionsMixin:
         if request.method == 'GET':
             return Response({'roof_layout': devis.roof_layout})
         # QJR516 — POST gardé (geste ETUDE).
+        # Passe-outre du directeur : NON ouvert ici — l'écriture passe par le
+        # calepinage lié, dont le verrou (``apps.calepinage``) refuse toujours
+        # la conception d'un devis figé ; marquer ce refus promettrait un
+        # passage qui n'aurait pas lieu.
         if _refus_modifiabilite(devis, 'ETUDE'):
             return _reponse_non_modifiable(devis, 'ETUDE')
         # POST — le corps entier est le layout (on accepte aussi un wrapper
@@ -743,8 +750,9 @@ class DevisCalepinageActionsMixin:
         # QJR516 — garde (geste ETUDE) AVANT l'upload MinIO : un devis
         # accepté ne reçoit plus de rendu, et aucun objet n'est écrit.
         devis_garde = self.get_object()
-        if _refus_modifiabilite(devis_garde, 'ETUDE'):
-            return _reponse_non_modifiable(devis_garde, 'ETUDE')
+        if _refus_modifiabilite(devis_garde, 'ETUDE', request):
+            return _reponse_non_modifiable(devis_garde, 'ETUDE',
+                                           request=request)
         upload = request.FILES.get('image') or request.FILES.get('file')
         if upload is None:
             return Response(

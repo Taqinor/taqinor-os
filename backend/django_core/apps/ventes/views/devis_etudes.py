@@ -167,8 +167,8 @@ class DevisEtudesActionsMixin:
         from ..domain.verrou_devis import toucher
 
         devis = self.get_object()
-        if _refus_modifiabilite(devis, 'ETUDE'):
-            return _reponse_non_modifiable(devis, 'ETUDE')
+        if _refus_modifiabilite(devis, 'ETUDE', request):
+            return _reponse_non_modifiable(devis, 'ETUDE', request=request)
         refus = _refus_verrou(devis, request)
         if refus is not None:
             return refus
@@ -241,8 +241,8 @@ class DevisEtudesActionsMixin:
         if request.method == 'GET':
             return Response(self._overrides_reponse(devis))
         # QJR516 — PATCH gardé (geste ETUDE).
-        if _refus_modifiabilite(devis, 'ETUDE'):
-            return _reponse_non_modifiable(devis, 'ETUDE')
+        if _refus_modifiabilite(devis, 'ETUDE', request):
+            return _reponse_non_modifiable(devis, 'ETUDE', request=request)
         # QJR545 — verrou optimiste (jeton optionnel).
         refus = _refus_verrou(devis, request)
         if refus is not None:
@@ -339,8 +339,8 @@ class DevisEtudesActionsMixin:
         if request.method == 'GET':
             return Response({'etude_params': devis.etude_params or {}})
         # QJR516 — PATCH gardé (geste ETUDE).
-        if _refus_modifiabilite(devis, 'ETUDE'):
-            return _reponse_non_modifiable(devis, 'ETUDE')
+        if _refus_modifiabilite(devis, 'ETUDE', request):
+            return _reponse_non_modifiable(devis, 'ETUDE', request=request)
         # QJR545 — verrou optimiste (jeton optionnel, retiré du corps : ce
         # n'est pas une clé d'étude). Réponse littérale : la forme du 409
         # reste lisible par check_api_shapes.
@@ -456,8 +456,8 @@ class DevisEtudesActionsMixin:
 
         devis = self.get_object()
         # QJR516 — geste ETUDE (configuration d'exploration).
-        if _refus_modifiabilite(devis, 'ETUDE'):
-            return _reponse_non_modifiable(devis, 'ETUDE')
+        if _refus_modifiabilite(devis, 'ETUDE', request):
+            return _reponse_non_modifiable(devis, 'ETUDE', request=request)
         serializer = OffreTailleEcritureSerializer(
             data=request.data, context={'company': devis.company})
         serializer.is_valid(raise_exception=True)
@@ -483,8 +483,8 @@ class DevisEtudesActionsMixin:
 
         devis = self.get_object()
         # QJR516 — geste ETUDE.
-        if _refus_modifiabilite(devis, 'ETUDE'):
-            return _reponse_non_modifiable(devis, 'ETUDE')
+        if _refus_modifiabilite(devis, 'ETUDE', request):
+            return _reponse_non_modifiable(devis, 'ETUDE', request=request)
         # QJR545 — verrou optimiste (jeton optionnel).
         refus = _refus_verrou(devis, request)
         if refus is not None:
