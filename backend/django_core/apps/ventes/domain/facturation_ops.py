@@ -176,6 +176,9 @@ def _poser_emise(facture, *, user, source, verifier_credit, statut):
         ) or facture.date_emission + timedelta(days=DEFAULT_ECHEANCE_DAYS)
 
     from ..utils.company_settings import numeroter_a_l_emission
+    from core.numbering import est_reference_provisoire
+    # Passe-outre du directeur : réémission (apps/facturation/reemission.py).
+    reemise = not est_reference_provisoire(facture.reference)
     with transaction.atomic():
         # ATOT27 (D-ATOT-5) — le numéro LÉGAL naît ICI, après tous les refus
         # (un refus ne consomme aucun numéro) et dans la même transaction
@@ -203,6 +206,9 @@ def _poser_emise(facture, *, user, source, verifier_credit, statut):
     from core.events import facture_emise
     facture_emise.send(
         sender=Facture, instance=facture, company=facture.company)
+    if reemise:
+        from apps.facturation.reemission import rederiver_statut_a_la_reemission
+        rederiver_statut_a_la_reemission(facture, user=user)
     logger.info(
         'AUD101: facture %s émise (source=%s, company=%s)',
         facture.reference, source or 'inconnue',

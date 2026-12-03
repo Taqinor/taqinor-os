@@ -474,18 +474,15 @@ def _refuser_si_argent(locked, net_acompte):
         )
 
 
-def _retourner_stock_de_la_vente(locked, statut_avant, user):
-    """ASTK262 (C-ASTK-VER4-060, D-ASTK-VER4-1 = retour_annulation) — rend
-    au stock, par une ENTRÉE sous ``devis.reference``, la sortie de
-    l'émission quand plus aucune facture vivante du devis ne la porte.
-    No-op sans devis, pour un brouillon ou si une autre facture du devis
-    n'est ni brouillon ni annulée ; idempotent (net SORTIE − ENTRÉE)."""
+def stock_a_rendre_de_la_vente(locked, statut_avant):
+    """ASTK262 — ce que :func:`_retourner_stock_de_la_vente` rendrait, sans
+    rien écrire : ``{produit_id: quantité > 0}``. Lu aussi par le passe-outre
+    du directeur (suppression d'une facture) pour annoncer l'effet avant le
+    oui. Vide sans devis, pour un brouillon ou si une autre facture du devis
+    n'est ni brouillon ni annulée."""
     from django.db.models import Sum
     from apps.stock.selectors import mouvements_par_reference
-    from apps.stock.services import (
-        mouvement_type_entree, mouvement_type_sortie, record_stock_movement,
-        verrouiller_produit,
-    )
+    from apps.stock.services import mouvement_type_entree, mouvement_type_sortie
     from ..models import Facture
     devis = locked.devis
     if devis is None or statut_avant == Facture.Statut.BROUILLON or (
@@ -493,25 +490,39 @@ def _retourner_stock_de_la_vente(locked, statut_avant, user):
             .exclude(statut__in=(Facture.Statut.BROUILLON,
                                  Facture.Statut.ANNULEE)).exists()):
         return {}
-    net, rentre = {}, {}
+    net = {}
     for row in (mouvements_par_reference(locked.company, devis.reference)
                 .order_by().values('produit_id', 'type_mouvement')
                 .annotate(t=Sum('quantite'))):
         signe = {mouvement_type_sortie(): 1,
                  mouvement_type_entree(): -1}.get(row['type_mouvement'], 0)
         net[row['produit_id']] = net.get(row['produit_id'], 0) + signe * row['t']
-    for pid, qte in sorted(net.items()):
-        if qte > 0:
-            produit = verrouiller_produit(pid)
-            record_stock_movement(
-                company=locked.company, produit=produit,
-                type_mouvement=mouvement_type_entree(), quantite=qte,
-                quantite_avant=produit.quantite_stock,
-                quantite_apres=produit.quantite_stock + qte,
-                reference=devis.reference,
-                note=f'Retour stock — annulation facture {locked.reference}',
-                created_by=user)
-            rentre[str(pid)] = qte
+    return {pid: qte for pid, qte in net.items() if qte > 0}
+
+
+def _retourner_stock_de_la_vente(locked, statut_avant, user, geste='annulation'):
+    """ASTK262 (C-ASTK-VER4-060, D-ASTK-VER4-1 = retour_annulation) — rend
+    au stock, par une ENTRÉE sous ``devis.reference``, la sortie de
+    l'émission quand plus aucune facture vivante du devis ne la porte.
+    No-op sans devis, pour un brouillon ou si une autre facture du devis
+    n'est ni brouillon ni annulée ; idempotent (net SORTIE − ENTRÉE).
+    ``geste`` : le mot de la note du mouvement (« annulation », ou
+    « suppression » pour le passe-outre du directeur)."""
+    from apps.stock.services import (
+        mouvement_type_entree, record_stock_movement, verrouiller_produit,
+    )
+    rentre = {}
+    for pid, qte in sorted(stock_a_rendre_de_la_vente(locked, statut_avant).items()):
+        produit = verrouiller_produit(pid)
+        record_stock_movement(
+            company=locked.company, produit=produit,
+            type_mouvement=mouvement_type_entree(), quantite=qte,
+            quantite_avant=produit.quantite_stock,
+            quantite_apres=produit.quantite_stock + qte,
+            reference=locked.devis.reference,
+            note=f'Retour stock — {geste} facture {locked.reference}',
+            created_by=user)
+        rentre[str(pid)] = qte
     return rentre
 
 

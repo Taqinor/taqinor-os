@@ -1659,6 +1659,9 @@ class InclinaisonDeLaFicheTest(SimpleTestCase):
         self.addCleanup(cache.clear)
         self.addCleanup(pp._SERIES_RANGEES.clear)
         cache.clear()
+        # La mémoire des séries rangées vit avec le processus : un test joué avant
+        # celui-ci dans la même lane (une étude à 10° relue) a pu la remplir.
+        pp._SERIES_RANGEES.clear()
         with mock.patch.object(pp, '_appel_pvgis', side_effect=self._pvgis):
             frais = servi()
             series = json.loads(json.dumps(pp.series_au_plan('Bouskoura', None, None, 10)))  # comme en base

@@ -39,6 +39,8 @@ import { todayLocalIso } from '../../lib/dateLocale.js'
 import { TableauLignes } from '../../ui/TableauDefilant'
 import EnteteVentes from '../../features/ventes/EnteteVentes'
 import { creerSoumission } from '../../lib/soumission'
+import { useEstDirecteur } from '../../hooks/useHasPermission'
+import { estRefusFranchissable } from '../../lib/passeOutre'
 
 const STATUT_DISPLAY = {
   en_attente: 'En attente',
@@ -62,6 +64,10 @@ export default function BonCommandeList() {
 
   // APX17 — confirmation maison (Radix), jamais la popup du système.
   const { confirm } = useConfirmDialog()
+  // Passe-outre du directeur (03/12/2026) — « Supprimer » un BC n'est offert
+  // qu'au Directeur ; le serveur décide (refus marqué, ou 409 qui liste ce
+  // qui dépend du BC : livraison, facture, chantier, mouvement de stock).
+  const estDirecteur = useEstDirecteur()
 
   const [activeTab, setActiveTab] = useState('tous')
   const [search, setSearch]       = useState('')
@@ -141,6 +147,24 @@ export default function BonCommandeList() {
         if (go) navigate('/ventes/factures')
       } else {
         setActionError(detail || 'Création de la facture impossible. Réessayez.')
+      }
+    } finally {
+      setActionId(null)
+    }
+  }
+
+  // La requête part sans question ici : le serveur répond toujours d'abord par
+  // le refus marqué, et le dialogue commun « Passer outre » pose la seule question.
+  const handleSupprimerBC = async (bc) => {
+    setActionId(bc.id)
+    setActionError('')
+    try {
+      await ventesApi.deleteBonCommande(bc.id)
+      dispatch(fetchBonsCommande())
+    } catch (err) {
+      // « Annuler » dans le dialogue du passe-outre : un choix, pas une erreur.
+      if (!estRefusFranchissable(err)) {
+        setActionError(frenchError(err, 'Suppression impossible. Réessayez.'))
       }
     } finally {
       setActionId(null)
@@ -384,6 +408,12 @@ export default function BonCommandeList() {
                         <Button size="sm" variant="outline" loading={busy}
                                 onClick={() => doAction(annulerBC, bc.id, `Annuler le BC ${bc.reference} ?`)}>
                           Annuler
+                        </Button>
+                      )}
+                      {estDirecteur && (
+                        <Button size="sm" variant="destructive" loading={busy}
+                                onClick={() => handleSupprimerBC(bc)}>
+                          Supprimer
                         </Button>
                       )}
                     </div>

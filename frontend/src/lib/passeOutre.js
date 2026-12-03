@@ -1,0 +1,104 @@
+/* Passe-outre du directeur — règle fondateur du 03/12/2026, moitié écran.
+
+   Reda : « i have had enough of you fixing things that cannot change, for
+   commercials that is good, but not for director. I want to be able to do
+   everything, and even suppress a bill. »
+
+   Un gel par statut (devis accepté, facture émise, acte signé…) reste la
+   règle de l'équipe. Quand le serveur le refuse à un DIRECTEUR, il marque son
+   409 `passe_outre: "directeur"` (`core/passe_outre.py`, seule source de
+   la règle). L'intercepteur de `api/axios.js` lit cette marque, pose la
+   question ci-dessous, et rejoue la même requête avec l'en-tête
+   `X-Taqinor-Passe-Outre: directeur`. Aucun écran n'a donc à écrire ce
+   dialogue : il suffit qu'il laisse partir la requête.
+
+   Module pur, sans React : la couche API ne connaît pas les composants. Le
+   `ConfirmProvider` se BRANCHE ici au montage (même patron que
+   `providers/session-bridge.js`). Tant que rien n'est branché, la réponse est
+   « non » : le refus du serveur reste le refus. */
+
+export const ENTETE_PASSE_OUTRE = 'X-Taqinor-Passe-Outre'
+export const VALEUR_PASSE_OUTRE = 'directeur'
+
+/** Le serveur dit-il que CE refus peut être passé outre par celui qui le
+ *  reçoit ? Jamais deux fois pour la même requête : un rejeu refusé à son tour
+ *  est un vrai refus. */
+export function estRefusFranchissable(error) {
+  return error?.response?.status === 409
+    && error.response.data?.passe_outre === VALEUR_PASSE_OUTRE
+    && !error.config?._passeOutre
+}
+
+/** La phrase du serveur, telle quelle : c'est elle que le Directeur relit
+ *  avant de dire oui. */
+export function messageDuRefus(error) {
+  const detail = error?.response?.data?.detail
+  return typeof detail === 'string' && detail.trim()
+    ? detail.trim()
+    : 'Ce document est figé.'
+}
+
+/** La conséquence annoncée par le serveur (`passe_outre_effet`) : « le contrat
+ *  sera réémis en version 3 », « ses 2 paiements seront supprimés avec elle ».
+ *  Chaîne vide quand le geste n'a pas d'autre effet que lui-même. */
+export function effetDuPasseOutre(error) {
+  const effet = error?.response?.data?.passe_outre_effet
+  return typeof effet === 'string' ? effet.trim() : ''
+}
+
+/** Le texte du dialogue — une seule formulation pour tout l'ERP : la phrase
+ *  du refus, la conséquence si le serveur en annonce une, puis la règle. */
+export function texteDuDialogue(message, effet = '') {
+  return {
+    title: 'Passer outre en tant que directeur ?',
+    description: `${message} ${effet ? `${effet} ` : ''}Ce blocage est la règle `
+      + "de l'équipe : vous pouvez le passer outre. Le geste sera inscrit au "
+      + "journal d'activité.",
+    confirmLabel: 'Passer outre',
+    cancelLabel: 'Annuler',
+    destructive: true,
+  }
+}
+
+let demander = null
+
+/** Branche la question (appelé par `ConfirmProvider`). `poser(message, effet)`
+ *  rend une promesse — vrai si le Directeur a confirmé. Rend la fonction qui
+ *  débranche. */
+export function brancherDemandePasseOutre(poser) {
+  demander = typeof poser === 'function' ? poser : null
+  return () => { if (demander === poser) demander = null }
+}
+
+// Une question à la fois. Le dialogue commun n'en montre qu'un : posée pendant
+// qu'une autre attend, une seconde question fermait la première sur « non ».
+let file = Promise.resolve()
+
+/** Pose la question au Directeur, après celles déjà en attente. Sans dialogue
+ *  branché, ou s'il échoue : « non » (le refus du serveur tient). */
+export function demanderPasseOutre(message, effet = '') {
+  const poser = () => {
+    if (!demander) return false
+    try {
+      return Promise.resolve(demander(message, effet)).then((v) => v === true, () => false)
+    } catch {
+      return false
+    }
+  }
+  const reponse = file.then(poser)
+  file = reponse.then(() => undefined)
+  return reponse
+}
+
+/** Pose l'en-tête sur une config axios (rejeu de l'intercepteur, ou écran qui
+ *  l'envoie d'emblée après sa propre confirmation). Rend la config. */
+export function avecPasseOutre(config = {}) {
+  const entetes = config.headers
+  if (entetes && typeof entetes.set === 'function') {
+    entetes.set(ENTETE_PASSE_OUTRE, VALEUR_PASSE_OUTRE)
+  } else {
+    config.headers = { ...(entetes || {}), [ENTETE_PASSE_OUTRE]: VALEUR_PASSE_OUTRE }
+  }
+  config._passeOutre = true
+  return config
+}

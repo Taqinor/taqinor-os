@@ -69,11 +69,23 @@ const LIBELLE_DUREE_FIGEE = {
   emis: 'Durée en mois (fixée par le contrat émis)',
   signe: 'Durée en mois (fixée par le contrat signé)',
 }
+// Passe-outre du directeur (03/12/2026) : pour lui, les durées restent réglables
+// ici quel que soit le statut du contrat ; le serveur lui annonce, avant son oui,
+// ce que l'enregistrement fait au contrat.
+const AIDE_GARANTIES_DIRECTEUR = {
+  emis: 'Le contrat est émis : une durée modifiée ici lui sera portée, et il sera réémis en version suivante.',
+  signe: 'Le contrat est signé : une durée modifiée ici lui sera portée, et il redeviendra un brouillon à faire signer de nouveau (la version signée reste conservée).',
+}
+// Ce que fait l'enregistrement d'un acte émis ou signé par le Directeur.
+const AIDE_ACTE_DIRECTEUR = {
+  emis: 'Cet acte est émis : en enregistrant, vous passez outre — il sera réémis en version suivante avec vos modifications.',
+  signe: 'Cet acte est signé : en enregistrant, vous passez outre — il redevient un brouillon à faire signer de nouveau ; la version signée et sa preuve restent conservées.',
+}
 
 /** Les champs d'une section. `v` = brouillon courant, `m` = fixe la valeur. */
 function ChampsSection({
   cle, v, m, contenu, titreParDefaut = '', articlesModifies = [], onRetablirArticle,
-  garantiesDuContrat = '',
+  garantiesDuContrat = '', estDirecteur = false,
 }) {
   const langue = useContext(LangueContext)
   const p = `contrats-ed-${cle}`
@@ -163,13 +175,16 @@ function ChampsSection({
         </div>
       ))
     case 'garanties': {
-      // Durées figées : en arabe (réglées en français) ou par un contrat émis / signé.
-      const figeParContrat = LIBELLE_DUREE_FIGEE[garantiesDuContrat]
+      // Durées figées : en arabe (réglées en français) ou par un contrat émis / signé
+      // — sauf pour le Directeur, qui les règle ici quel que soit le contrat.
+      const figeParContrat = estDirecteur ? undefined : LIBELLE_DUREE_FIGEE[garantiesDuContrat]
       const dureeFigee = langue === 'ar' || !!figeParContrat
+      const aide = (estDirecteur && AIDE_GARANTIES_DIRECTEUR[garantiesDuContrat])
+        || AIDE_GARANTIES[garantiesDuContrat]
       return (
         <>
-          {langue !== 'ar' && AIDE_GARANTIES[garantiesDuContrat] && (
-            <p className="contrats-editeur__aide">{AIDE_GARANTIES[garantiesDuContrat]}</p>
+          {langue !== 'ar' && aide && (
+            <p className="contrats-editeur__aide">{aide}</p>
           )}
           {v.map((g, i) => {
             const set = (champ) => (x) => m(v.map((r, j) => (j === i ? { ...r, [champ]: x } : r)))
@@ -316,7 +331,7 @@ function ChampsSection({
 }
 
 export default function ActeEditeur({
-  open, onOpenChange, acteId, onSaved, onApercu,
+  open, onOpenChange, acteId, onSaved, onApercu, estDirecteur = false,
 }) {
   const [acte, setActe] = useState(null)
   const [base, setBase] = useState({})
@@ -362,6 +377,10 @@ export default function ActeEditeur({
   const surcharges = acte ? surchargesModifiees(base, brouillon, sections, langue) : {}
   const modifie = Object.keys(surcharges).length > 0
   const personnalisees = acte?.sections_personnalisees ?? []
+  // Le Directeur modifie aussi un acte émis ou signé (règle du 03/12/2026) : la
+  // requête part, le dialogue commun du passe-outre (api/axios.js) demande.
+  const passeOutre = estDirecteur && (acte?.statut === 'emis' || acte?.statut === 'signe')
+  const modifiable = !!acte?.peut_modifier || passeOutre
 
   const enregistrer = async () => {
     await soumettre(async () => {
@@ -470,14 +489,17 @@ export default function ActeEditeur({
           <p role="status"><Spinner /> Chargement de l’acte…</p>
         )}
 
-        {acte && !chargement && !acte.peut_modifier && (
+        {acte && !chargement && !modifiable && (
           <p className="contrats-acte__erreur" role="alert">
             Cet acte n’est plus modifiable : rouvrez-le pour le modifier.
           </p>
         )}
+        {acte && !chargement && passeOutre && !acte.peut_modifier && (
+          <p className="contrats-editeur__aide" role="note">{AIDE_ACTE_DIRECTEUR[acte.statut]}</p>
+        )}
 
         {acte && !chargement && sections.map((cle) => (
-          <fieldset key={cle} className="contrats-editeur__section" disabled={!acte.peut_modifier || occupe}>
+          <fieldset key={cle} className="contrats-editeur__section" disabled={!modifiable || occupe}>
             <legend>{SECTIONS[cle].libelle}</legend>
             <LangueContext.Provider value={langue}>
               <ChampsSection
@@ -488,6 +510,7 @@ export default function ActeEditeur({
                 titreParDefaut={acte.titre}
                 articlesModifies={acte.articles_personnalises ?? []}
                 garantiesDuContrat={acte.garanties_du_contrat ?? ''}
+                estDirecteur={estDirecteur}
                 onRetablirArticle={(articleCle) => setARetablir({ cle: 'articles', article: articleCle })}
               />
             </LangueContext.Provider>
@@ -544,7 +567,7 @@ export default function ActeEditeur({
           )}
         >
           <Button className="contrats-acte__bouton"
-                  disabled={occupe || chargement || !modifie || !acte?.peut_modifier}
+                  disabled={occupe || chargement || !modifie || !modifiable}
                   onClick={enregistrer}>
             Enregistrer
           </Button>

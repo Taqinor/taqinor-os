@@ -146,6 +146,291 @@ def est_modifiable(devis, geste=ENTETE):
     return verdict(devis, geste)['modifiable']
 
 
+# ── PASSE-OUTRE DU DIRECTEUR (règle fondateur du 03/12/2026) ───────────────
+#
+# Reda : « je veux pouvoir tout faire ». Le gel d'un devis ACTIF accepté,
+# refusé ou expiré est la règle de l'équipe ; pour le Directeur, ce n'est pas
+# une impasse : son refus revient marqué ``passe_outre`` (avec la conséquence,
+# ``passe_outre_effet``) et, rejouée avec l'en-tête, la MÊME écriture suit le
+# chemin normal, sur place, sans V2. Seule source de la règle :
+# ``core/passe_outre.py``. Le prédicat :func:`verdict` (servi à l'écran)
+# ne change pas : il dit la règle de l'équipe.
+#
+# JAMAIS OUVERT : un devis INACTIF (remplacé par une révision, archivé) reste
+# de l'histoire — ses refus ne sont pas marqués et ne se franchissent pas.
+#
+# LA TRACE. Le passe-outre est NOTÉ sur la requête (:func:`passe_outre_edition`)
+# et écrit UNE fois, à la réponse, par :func:`tracer_passe_outre_edition`
+# (``finalize_response`` des vues qui l'ouvrent) : seulement si le geste a
+# réellement abouti (2xx), avec le total TTC avant → après quand il a bougé,
+# et une note au fil d'activité du devis. Une vue qui ne suit pas la trace
+# (``suivre_passe_outre`` jamais appelé) n'ouvre rien : aucun gel ne tombe
+# sans sa ligne de journal.
+
+#: Pseudo-geste des dérivations « Reprendre / Garder les valeurs du lead »
+#: (garde ``devis_fige``) — hors de la table :data:`GESTES`.
+DERIVE = 'DERIVE'
+
+LIBELLES_GESTES = {
+    LIGNES: 'modification des lignes',
+    ENTETE: "modification de l'en-tête",
+    BOQ: 'ajout des lignes électriques',
+    OPTIONS: 'activation d’une option',
+    ETUDE: "modification de l'étude",
+    CALEPINAGE: 'resynchronisation depuis le calepinage',
+    TAILLE: "application d'une taille d'offre",
+    ECHEANCIER: "modification de l'échéancier",
+    DERIVE: 'reprise des valeurs du lead',
+}
+
+#: Attribut posé sur la requête HTTP : ``{devis_pk: {gestes, ttc_avant,
+#: libelle_statut}}`` — les passe-outre accordés, en attente de leur trace.
+_ATTENTE = '_passe_outre_devis'
+#: Attribut posé par une vue qui écrit la trace à sa réponse.
+_SUIVI = '_passe_outre_devis_suivi'
+
+
+def gel_par_statut(devis):
+    """Le refus d'édition de ce devis est-il un GEL PAR STATUT (devis ACTIF
+    accepté / refusé / expiré) — le seul que le Directeur passe outre ?"""
+    return (bool(getattr(devis, 'is_active', True))
+            and getattr(devis, 'statut', None) in STATUTS_CLOS)
+
+
+def effet_edition_passe_outre(devis):
+    """La conséquence, dite au Directeur avant son oui. Lue dans le code :
+    BOM du chantier, lignes de facture et actes émis sont COPIÉS à leur
+    création ; le bon de commande lit les totaux du devis et le plan de
+    facturation calcule les tranches non facturées sur son TTC courant ; le
+    sceau de signature n'est jamais réécrit."""
+    if getattr(devis, 'statut', None) == _ACCEPTE:
+        effet = ('Il reste accepté, même référence. Le chantier, les factures '
+                 'et les actes déjà émis ne changent pas ; le bon de commande '
+                 'et les tranches non facturées suivent le nouveau total, et '
+                 'la signature du client reste celle du contenu signé.')
+        signature = getattr(devis, 'signature', None)
+        if signature is not None and not signature.signed_pdf_key:
+            # ``pdf_signe._rendre_si_scelle`` : sceau rompu → rendu refusé.
+            effet += (' L’exemplaire signé n’a pas encore été produit : '
+                      'après cette modification, il ne pourra plus l’être.')
+        return effet
+    return (f'Il reste « {_libelle_statut(devis)} », même référence et même '
+            'lien client.')
+
+
+def _requete_http(request=None):
+    """La requête Django sous-jacente (DRF ``Request._request``), à défaut
+    celle que le middleware du journal a posée pour ce fil."""
+    if request is None:
+        from core import audit_registry
+        request = audit_registry.current_request()
+    return getattr(request, '_request', request)
+
+
+def suivre_passe_outre(request):
+    """Appelé par une vue qui écrit la trace à sa réponse (son
+    ``initial``) : sans lui, :func:`passe_outre_edition` n'accorde rien."""
+    http = _requete_http(request)
+    if http is not None:
+        setattr(http, _SUIVI, True)
+
+
+def _ttc_ou_none(devis):
+    try:
+        return ttc_du_devis(devis)
+    except Exception:  # noqa: BLE001 — la trace ne bloque jamais (D-ENF22-BLE001)
+        logger.warning('passe-outre : TTC illisible (devis %s)',
+                       getattr(devis, 'pk', '?'), exc_info=True)
+        return None
+
+
+def passe_outre_edition(devis, geste, request=None):
+    """``True`` quand le geste ``geste``, refusé par un gel par statut, est
+    franchi par le Directeur (en-tête + droit) : la garde laisse passer et le
+    passe-outre est NOTÉ pour sa trace. ``False`` partout ailleurs —
+    sans en-tête, pour tout autre compte, sur un devis inactif, ou dans une
+    vue qui ne suit pas la trace. ``request`` : à défaut, celle du fil."""
+    if devis is None or not gel_par_statut(devis):
+        return False
+    from core import passe_outre
+    http = _requete_http(request)
+    if http is None or not getattr(http, _SUIVI, False):
+        return False
+    if not passe_outre.accorde(request if request is not None else http):
+        return False
+    attente = getattr(http, _ATTENTE, None)
+    if attente is None:
+        attente = {}
+        setattr(http, _ATTENTE, attente)
+    entree = attente.get(devis.pk)
+    if entree is None:
+        entree = attente[devis.pk] = {
+            'gestes': [], 'ttc_avant': _ttc_ou_none(devis),
+            'libelle_statut': _libelle_statut(devis)}
+    if geste not in entree['gestes']:
+        entree['gestes'].append(geste)
+    return True
+
+
+def marquer_refus_edition(corps, devis, request=None):
+    """Le corps d'un refus d'édition, marqué ``passe_outre`` (et son effet)
+    pour un Directeur quand le refus est un gel par statut. Inchangé pour tout
+    autre compte, pour un devis inactif, et quand le passe-outre vient déjà
+    d'être accordé (le refus est alors d'une autre nature). Une vue qui ne
+    suit pas la trace ne marque rien : elle n'ouvre rien."""
+    if devis is None or not gel_par_statut(devis):
+        return corps
+    from core import passe_outre
+    http = _requete_http(request)
+    if http is None or not getattr(http, _SUIVI, False):
+        return corps
+    requete = request if request is not None else http
+    if passe_outre.accorde(requete):
+        return corps
+    return passe_outre.marquer(corps, requete,
+                               effet=effet_edition_passe_outre(devis))
+
+
+def tracer_passe_outre_edition(request, status_code):
+    """À la réponse : UNE ligne « Passe-outre du directeur : … » au journal
+    d'activité et une note au fil du devis, par devis dont un gel a été
+    franchi — seulement si la réponse dit que le geste a abouti (2xx). Le
+    total TTC avant → après entre dans ``changes`` quand il a bougé. Jamais
+    bloquant."""
+    http = _requete_http(request)
+    attente = getattr(http, _ATTENTE, None) if http is not None else None
+    if not attente:
+        return
+    setattr(http, _ATTENTE, {})
+    if not (200 <= int(status_code or 0) < 300):
+        return
+    from core import passe_outre
+    from apps.ventes import activity
+    from apps.ventes.models import Devis
+    user = getattr(request, 'user', None)
+    for pk, entree in attente.items():
+        try:
+            devis = Devis.objects.filter(pk=pk).first()
+            if devis is None:
+                continue
+            avant, apres = entree['ttc_avant'], _ttc_ou_none(devis)
+            libelles = [LIBELLES_GESTES.get(g, g) for g in entree['gestes']]
+            geste = "%s d'un devis « %s »" % (
+                ' et '.join(libelles), entree['libelle_statut'])
+            changes = None
+            if avant is not None and apres is not None and avant != apres:
+                changes = [{'field': 'total_ttc', 'old': str(avant),
+                            'new': str(apres)}]
+                geste += f' (total TTC {avant} → {apres})'
+            passe_outre.tracer(devis, geste, request=request, changes=changes)
+            activity.log_devis_note(
+                devis, user if getattr(user, 'is_authenticated', False)
+                else None,
+                f'{passe_outre.PREFIXE_JOURNAL} : {geste}.')
+        except Exception:  # noqa: BLE001 — jamais bloquant (D-ENF22-BLE001)
+            logger.warning('passe-outre : trace non écrite (devis %s)', pk,
+                           exc_info=True)
+
+
+# ── SUPPRIMER UN DEVIS : CE QUI EN DÉPEND (passe-outre, 03/12/2026) ────────
+#
+# Le Directeur supprime un devis à tout statut TANT QUE RIEN N'EN DÉPEND.
+# Lecture GÉNÉRIQUE de tout ce qui pointe vers le devis (``_meta`` — aucun
+# import d'un autre app) : ce qui part avec lui est NOMMÉ (ses parties), ce qui
+# s'en détache sans dommage est DIT, et tout le reste — bon de commande,
+# facture, chantier, signature du client, dossier réglementaire, autre
+# version, et toute relation ajoutée demain — RETIENT la suppression, qui
+# n'est alors pas franchissable : chaque document se retire d'abord par son
+# propre geste. Une suppression ne prend jamais un autre document avec elle et
+# ne détache jamais en silence un chantier ou une facture.
+
+#: Les parties du devis, supprimées avec lui (accessor → libellé).
+PARTIES_DU_DEVIS = {
+    'lignes': 'ses lignes',
+    'lots': 'ses lots',
+    'config_snapshots': 'son historique de configuration',
+    'activites': "son fil d'activité",
+    'email_logs': 'son journal des e-mails',
+    'nudge_logs': 'son journal des relances automatiques',
+    'share_links': 'ses liens de partage (le lien client cessera de marcher)',
+}
+#: Ce qui se détache du devis sans être supprimé (accessor → libellé).
+DETACHES_DU_DEVIS = {
+    'relance_etapes': 'ses étapes de relance perdent leur lien au devis',
+    'calepinages': 'sa conception (calepinage) reste, détachée du devis',
+    'variantes_calepinage': 'ses variantes de calepinage restent, détachées '
+                            'du devis',
+}
+#: Libellés lisibles des dépendances fréquentes (sinon le nom du modèle).
+_LIBELLES_DEPENDANCES = {
+    'bon_commande': ('bon de commande', 'bons de commande'),
+    'factures': ('facture', 'factures'),
+    'lignes_facture_consolidee': ('ligne de facture consolidée',
+                                  'lignes de facture consolidée'),
+    'installations': ('chantier', 'chantiers'),
+    'signature': ('signature électronique du client',
+                  'signatures électroniques du client'),
+    'signatures_archivees': ('signature archivée', 'signatures archivées'),
+    'versions_enfants': ('version ou variante dérivée',
+                         'versions ou variantes dérivées'),
+    'remplace': ('version précédente acceptée',
+                 'versions précédentes acceptées'),
+    'variantes_cpq': ('variante', 'variantes'),
+    'renouvellements': ('renouvellement', 'renouvellements'),
+}
+
+
+def _libelle_dependance(relation, nombre):
+    noms = _LIBELLES_DEPENDANCES.get(relation.get_accessor_name())
+    if noms is None:
+        meta = relation.related_model._meta
+        noms = (str(meta.verbose_name), str(meta.verbose_name_plural))
+    nom = noms[0] if nombre == 1 else noms[1]
+    return f'{nombre} {nom[:1].lower()}{nom[1:]}'
+
+
+def dependances_suppression_devis(devis):
+    """``{bloquants, parties, detaches}`` de la suppression de ``devis`` :
+    listes de libellés français (« 1 facture », « ses lignes »…). Compte les
+    lignes PHYSIQUES (``_base_manager`` : une ligne mise à la corbeille pointe
+    encore vers le devis). ``remplace`` (versions que ce devis remplace) n'est
+    pas bloquant hors accepté : la suppression les réactive
+    (``revision.abandonner_revision``) — c'est dit dans ``detaches``."""
+    bloquants, parties, detaches = [], [], []
+    for relation in type(devis)._meta.related_objects:
+        acces = relation.get_accessor_name()
+        nombre = (relation.related_model._base_manager
+                  .filter(**{relation.field.name: devis}).count())
+        if not nombre:
+            continue
+        if acces in PARTIES_DU_DEVIS:
+            parties.append(PARTIES_DU_DEVIS[acces])
+        elif acces in DETACHES_DU_DEVIS:
+            detaches.append(DETACHES_DU_DEVIS[acces])
+        elif acces == 'remplace' and getattr(devis, 'statut', None) != _ACCEPTE:
+            refs = ', '.join(type(devis)._base_manager.filter(
+                superseded_by=devis).order_by('pk')
+                .values_list('reference', flat=True))
+            detaches.append(f'{refs} redevient la version en vigueur')
+        else:
+            bloquants.append(_libelle_dependance(relation, nombre))
+    return {'bloquants': bloquants, 'parties': parties, 'detaches': detaches}
+
+
+def effet_suppression_devis(dependances, devis=None):
+    """La conséquence d'une suppression, en une phrase (et le lead, quand le
+    devis en a un : aucun abonné ne le change à la suppression)."""
+    morceaux = list(dependances.get('parties') or [])
+    effet = ('Le devis disparaît avec %s.' % ', '.join(morceaux) if morceaux
+             else 'Le devis disparaît.')
+    if dependances.get('detaches'):
+        detaches = ' ; '.join(dependances['detaches'])
+        effet += ' ' + detaches[:1].upper() + detaches[1:] + '.'
+    if getattr(devis, 'lead_id', None):
+        effet += ' Le lead reste à son étape actuelle.'
+    return effet
+
+
 def exiger_modifiable(devis, geste):
     """Lève :class:`DevisNonModifiable` si ``geste`` n'est pas permis."""
     v = verdict(devis, geste)

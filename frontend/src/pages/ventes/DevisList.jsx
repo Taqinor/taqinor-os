@@ -30,7 +30,7 @@ import { useEquipeMembreIds } from '../../hooks/useEquipeMembreIds'
 import { useServerSavedViews } from '../../features/uxviews/useServerSavedViews'
 import { useDelayedLoading } from '../../hooks/useDelayedLoading'
 import { useServerFieldErrors } from '../../hooks/useServerFieldErrors'
-import { useHasPermission, useCanValiderVente, useIsAdminOrResponsable } from '../../hooks/useHasPermission'
+import { useHasPermission, useCanValiderVente, useIsAdminOrResponsable, useEstDirecteur } from '../../hooks/useHasPermission'
 import useDocumentTitle from '../../hooks/useDocumentTitle'
 // VX248 — raccourci d'ACTION sur le devis focalisé (le deep-link ?devis=,
 // même « record focalisé » que la surbrillance de ligne existante).
@@ -130,6 +130,10 @@ export default function DevisList() {
   } = useSelector(s => s.ventes)
   const role = useSelector(s => s.auth.role)
   const canDelete = role === 'admin'  // règle existante : destroy = admin
+  // Passe-outre du directeur (03/12/2026) — le Directeur se voit offrir
+  // « Supprimer » à tout statut ; le serveur décide (refus marqué, dialogue
+  // commun « Passer outre », ou 409 qui liste ce qui dépend du devis).
+  const estDirecteur = useEstDirecteur()
   // QG10 / ADRG11 (D-ADRG-5) — MODIFIER le pourcentage des variantes exige
   // `parametres_modifier` (le backend variante-config renvoie 403 sinon).
   // Les autres rôles voient la valeur par défaut en lecture seule.
@@ -661,7 +665,7 @@ export default function DevisList() {
   const openEdit = (d) => {
     // QJR532 — un devis figé (accepté, remplacé) dit POURQUOI au lieu de
     // sortir en silence ; un envoyé s'ouvre (D-QJR5-1).
-    if (!peutEditerDevis(d)) {
+    if (!peutEditerDevis(d, { estDirecteur })) {
       toast.error(d.raison_non_modifiable
         || 'Ce devis ne peut plus être modifié — révisez-le pour créer une nouvelle version.')
       return
@@ -682,7 +686,8 @@ export default function DevisList() {
   // (AlertDialog Radix), plus par la popup du système. Elle vit ICI plutôt
   // que dans la ligne : une seule définition, un seul libellé.
   const handleDelete = async (d) => {
-    const ok = await confirmDelete({
+    // Directeur, hors brouillon : le dialogue commun du passe-outre (axios) pose la seule question.
+    const ok = (estDirecteur && d.statut !== 'brouillon') || await confirmDelete({
       title: `Supprimer le devis ${d.reference} ?`,
       description: 'Cette action est définitive et irréversible.',
     })
@@ -973,7 +978,7 @@ export default function DevisList() {
     peutNoter, noteBrouillon, ecrireNote, publierNote, noteBusyId,
     suiviOpenId, toggleSuiviPartage, lectureClientCache, canSeeLectureClient,
     conceptionOpenId, setConceptionOpenId, etudeOpenId, setEtudeOpenId,
-    role, canDelete, canValiderVente, canSeePublicite, highlightId,
+    role, canDelete, estDirecteur, canValiderVente, canSeePublicite, highlightId,
     peutCreer, peutModifier, peutPdf,
     deletingId, statutActionId, convertingId, chantierBusy, setFacturerTarget,
     panneauVenteOpenId, setPanneauVenteOpenId,

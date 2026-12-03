@@ -76,6 +76,41 @@ describe('FactureRow — AFAC10 : actions d’encaissement pilotées par le serv
     expect(await screen.findByRole('menuitem', { name: /Remettre en brouillon/ })).toBeInTheDocument()
   })
 
+  // Passe-outre du directeur (règle fondateur du 03/12/2026) : les gestes gelés
+  // par le statut restent offerts au Directeur ; l'équipe ne voit rien changer.
+  it('passe-outre — équipe : facture payée, ni « Remettre en brouillon » ni « Supprimer la facture »', async () => {
+    rendre({ ...CONTRAT.exemple, statut: 'payee' })
+    await userEvent.setup().click(screen.getByRole('button', { name: /Actions/ }))
+    expect(await screen.findByRole('menuitem', { name: /Note de débit/ })).toBeInTheDocument()
+    expect(document.querySelector('[data-testid="remettre-brouillon"]')).toBeNull()
+    expect(document.querySelector('[data-testid="supprimer-facture-directeur"]')).toBeNull()
+  })
+
+  it('passe-outre — Directeur : facture payée, « Remettre en brouillon » et « Supprimer la facture » offerts', async () => {
+    rendre({ ...CONTRAT.exemple, statut: 'payee' }, { estDirecteur: true })
+    await userEvent.setup().click(screen.getByRole('button', { name: /Actions/ }))
+    expect(await screen.findByRole('menuitem', { name: /Remettre en brouillon/ })).toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: /Supprimer la facture/ })).toBeInTheDocument()
+  })
+
+  it('passe-outre — Directeur : une facture annulée garde un menu avec « Supprimer la facture »', async () => {
+    rendre({ ...CONTRAT.exemple, statut: 'annulee' }, { estDirecteur: true })
+    await userEvent.setup().click(screen.getByRole('button', { name: /Actions/ }))
+    expect(await screen.findByRole('menuitem', { name: /Supprimer la facture/ })).toBeInTheDocument()
+  })
+
+  it('passe-outre — équipe : une facture annulée n’a toujours pas de menu', () => {
+    rendre({ ...CONTRAT.exemple, statut: 'annulee' })
+    expect(screen.queryByRole('button', { name: /Actions/ })).toBeNull()
+  })
+
+  it('passe-outre — Directeur : un BROUILLON-<id> garde son seul « Supprimer le brouillon »', async () => {
+    rendre({ ...CONTRAT.exemple, statut: 'brouillon', reference: 'BROUILLON-12' }, { estDirecteur: true })
+    await userEvent.setup().click(screen.getByRole('button', { name: /Actions/ }))
+    expect(await screen.findByRole('menuitem', { name: /Supprimer le brouillon/ })).toBeInTheDocument()
+    expect(document.querySelector('[data-testid="supprimer-facture-directeur"]')).toBeNull()
+  })
+
   it('R5A-N7 — les mentions manquantes sont ÉPELÉES sous le badge, pas seulement comptées', () => {
     rendre({ ...CONTRAT.exemple, mentions_manquantes: ['ICE du client', 'Date de livraison'] })
     expect(screen.getByText('2 mention(s) manquante(s)')).toBeInTheDocument()

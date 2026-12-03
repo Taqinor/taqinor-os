@@ -12,6 +12,7 @@ import { fetchFactures } from '../store/ventesSlice'
 import { openPdfBlob, messageErreurBlob } from '../../../utils/pdfBlob'
 import { aplatirErreurs, bandeau } from './erreursVente'
 import { ouvrirPdfFacture } from './facturePdf'
+import { estRefusFranchissable } from '../../../lib/passeOutre'
 
 const REPLIS = {
   annuler: "Annulation impossible.",
@@ -93,6 +94,8 @@ export function useActionsVente({ onSucces } = {}) {
       if (rafraichirListe) rafraichir()
       return { ok: true, data: res?.data }
     } catch (err) {
+      // « Annuler » dans le dialogue du passe-outre : un choix, pas une erreur.
+      if (estRefusFranchissable(err)) return { ok: false, message: '', code: 'passe_outre_decline' }
       const { message, code } = await lireErreur(err, geste)
       setErreur({ geste, factureId: facture.id, message, code })
       return { ok: false, message, code }

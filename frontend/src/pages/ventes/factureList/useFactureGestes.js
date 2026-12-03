@@ -5,7 +5,7 @@
 // depuis FactureList.jsx ; `lot` = useFactureLot (sélection encaissable).
 import { useRef, useState } from 'react'
 import { useSelector } from 'react-redux'
-import { useHasPermission } from '../../../hooks/useHasPermission'
+import { useEstDirecteur, useHasPermission } from '../../../hooks/useHasPermission'
 import { useServerFieldErrors } from '../../../hooks/useServerFieldErrors'
 import ventesApi from '../../../api/ventesApi'
 import fetchAllPages from '../../../utils/fetchAllPages'
@@ -15,6 +15,7 @@ import { errorMessageFrom } from '../../../lib/toast'
 import { toNumber } from '../../../lib/format'
 import { toast } from '../../../ui'
 import { todayLocalIso } from '../../../lib/dateLocale.js'
+import { estRefusFranchissable } from '../../../lib/passeOutre'
 
 // AERR3 — LE point « relire après un geste d'argent » : la liste PUIS les
 // tuiles (lues seulement au montage avant) ; `surEchec(true)` si les tuiles
@@ -58,12 +59,18 @@ export default function useFactureGestes({ dispatch, confirm, lot, relire = () =
   const peutPdf = roleFin ? viaPdf : canManage
   const peutExporter = roleFin ? viaExport : canManage
   const [wir183Busy, setWir183Busy] = useState(false)
+  // Passe-outre du directeur (règle fondateur du 03/12/2026) : les gestes gelés
+  // lui restent offerts ; le refus du serveur passe par le dialogue commun.
+  const estDirecteur = useEstDirecteur()
+  // « Annuler » dans le dialogue du passe-outre : un choix, pas une erreur.
   const erreurServeur = (err, repli) =>
-    toast.error(err?.response?.data?.detail ?? repli)
+    estRefusFranchissable(err) || toast.error(err?.response?.data?.detail ?? repli)
 
   // ZFAC1 — retour au brouillon (référence CONSERVÉE).
   const handleRemettreBrouillon = async (f) => {
-    const ok = await confirm({
+    // Directeur, facture en retard ou payée : la requête part, le dialogue
+    // commun du passe-outre (axios) pose la seule question.
+    const ok = (estDirecteur && f.statut !== 'emise') || await confirm({
       title: `Remettre la facture ${f.reference} en brouillon ?`,
       description: 'La référence est conservée. Le serveur refuse si un '
         + 'paiement ou un avoir existe, ou si la période comptable est '
@@ -399,6 +406,7 @@ export default function useFactureGestes({ dispatch, confirm, lot, relire = () =
 
   return {
     canManage, peutEncaisser, wir183Busy, handleRemettreBrouillon, handleFacturerPenalites,
+    estDirecteur,
     peutModifier, peutPdf, peutExporter,
     MOTIFS_ABANDON, abandonTarget, setAbandonTarget, abandonMotif, setAbandonMotif,
     openAbandonSolde, handleAbandonnerSolde,

@@ -15,9 +15,22 @@ export const CHANTIER_EN_COURS_STATUTS = [
 export const chantierEnCours = (chantier) =>
   !!chantier && CHANTIER_EN_COURS_STATUTS.includes(chantier.statut)
 
-/** Un devis s'ouvre en Édition complète ssi le serveur le dit modifiable. */
-export const peutEditerDevis = (d) =>
-  !!d && d.modifiable === true && d.is_active !== false
+// Passe-outre du directeur (03/12/2026) — le gel d'un devis EN VIGUEUR
+// accepté, refusé ou expiré est la règle de l'équipe, jamais une impasse pour
+// le Directeur : l'écran ne lui cache ni n'éteint l'édition ; le serveur
+// décide (refus marqué → dialogue commun « Passer outre »). Une version
+// remplacée ou archivée (is_active=false) reste de l'histoire, pour tous.
+export const STATUTS_GEL_PASSE_OUTRE = ['accepte', 'refuse', 'expire']
+
+/** Le gel de ce devis est-il un gel par statut que le Directeur franchit ? */
+export const gelFranchissable = (d) =>
+  !!d && d.is_active !== false && STATUTS_GEL_PASSE_OUTRE.includes(d.statut)
+
+/** Un devis s'ouvre en Édition complète ssi le serveur le dit modifiable
+ *  (ou, pour le Directeur, si son seul gel est un gel par statut). */
+export const peutEditerDevis = (d, { estDirecteur = false } = {}) =>
+  !!d && d.is_active !== false
+  && (d.modifiable === true || (estDirecteur && gelFranchissable(d)))
 
 /** « Réviser » (nouvelle version) ssi le serveur le dit révisable. */
 export const peutReviserDevis = (d) =>

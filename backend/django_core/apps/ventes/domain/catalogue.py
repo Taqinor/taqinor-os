@@ -851,6 +851,18 @@ def _sans_accents(texte):
                    if unicodedata.category(c) != 'Mn')
 
 
+#: Départage des panneaux à wattage égal : le Canadian Solar passe devant. Les
+#: DEUX graphies — le catalogue a longtemps écrit « Canadien Solar » (fiches et
+#: lignes de devis existantes), la marque s'écrit « Canadian Solar ».
+_MARQUEURS_PANNEAU_PRIORITAIRE = ('canadien', 'canadian')
+
+
+def _est_panneau_prioritaire(nom):
+    """Vrai pour un panneau Canadian Solar, quelle que soit la graphie du nom."""
+    texte = _sans_accents(nom)
+    return any(m in texte for m in _MARQUEURS_PANNEAU_PRIORITAIRE)
+
+
 def _arrondi_js(valeur):
     """``Math.round`` de JavaScript : la moitié part VERS LE HAUT.
 
