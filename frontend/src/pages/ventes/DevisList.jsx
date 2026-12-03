@@ -686,7 +686,8 @@ export default function DevisList() {
   // (AlertDialog Radix), plus par la popup du système. Elle vit ICI plutôt
   // que dans la ligne : une seule définition, un seul libellé.
   const handleDelete = async (d) => {
-    const ok = await confirmDelete({
+    // Directeur, hors brouillon : le dialogue commun du passe-outre (axios) pose la seule question.
+    const ok = (estDirecteur && d.statut !== 'brouillon') || await confirmDelete({
       title: `Supprimer le devis ${d.reference} ?`,
       description: 'Cette action est définitive et irréversible.',
     })

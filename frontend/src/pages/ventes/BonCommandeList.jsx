@@ -152,9 +152,9 @@ export default function BonCommandeList() {
     }
   }
 
+  // La requête part sans question ici : le serveur répond toujours d'abord par
+  // le refus marqué, et le dialogue commun « Passer outre » pose la seule question.
   const handleSupprimerBC = async (bc) => {
-    if (!(await confirm({ title: `Supprimer le BC ${bc.reference} ?`,
-      description: 'Le devis lié n’aura plus de bon de commande.', confirmLabel: 'Supprimer' }))) return
     setActionId(bc.id)
     setActionError('')
     try {
