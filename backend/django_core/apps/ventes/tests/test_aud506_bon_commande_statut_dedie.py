@@ -518,6 +518,50 @@ class PasseOutreAnnulationBcLivreTests(TestCase):
         self.assertEqual(entrees.get().quantite, 2)
         self.assertEqual(self._stock(), 17)
 
+    def test_livre_en_partie_meme_trio_et_stock_rendu_une_seule_fois(self):
+        """BC livré EN PARTIE : même gel, même trio ; seul le matériel sorti
+        (2 sur 5) est rendu. Annuler de nouveau le BC déjà annulé ne rend rien
+        et n'écrit pas une seconde ligne au journal."""
+        devis = Devis.objects.create(
+            company=self.company, reference='DEV-BCPOL-0002',
+            client=self.client_obj, statut=Devis.Statut.ACCEPTE,
+            taux_tva=Decimal('20.00'))
+        ligne = LigneDevis.objects.create(
+            devis=devis, produit=self.produit, designation='Panneau',
+            quantite=Decimal('5'), prix_unitaire=Decimal('1000'),
+            taux_tva=Decimal('20.00'))
+        bc = BonCommande.objects.create(
+            company=self.company, reference='BC-BCPOL-0002',
+            client=self.client_obj, devis=devis,
+            statut=BonCommande.Statut.CONFIRME)
+        base = f'/api/django/ventes/bons-commande/{bc.id}'
+        r = self.responsable.post(
+            f'{base}/livrer-partiel/',
+            {'lignes': [{'ligne_devis': ligne.id, 'quantite': '2'}]},
+            format='json')
+        self.assertIn(r.status_code, (200, 201), r.data)
+        self.assertEqual(self._stock(), 13)
+        gel = 'Ce BC a déjà été livré partiellement'
+        for entetes in ({}, ENTETE_PASSE_OUTRE):
+            r = self.responsable.post(f'{base}/annuler/', **entetes)
+            self.assertEqual(r.status_code, 409, r.data)
+            self.assertTrue(r.data['detail'].startswith(gel), r.data)
+            self.assertNotIn('passe_outre', r.data)
+        r = self.directeur.post(f'{base}/annuler/')
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertTrue(r.data['detail'].startswith(gel), r.data)
+        self.assertEqual(r.data['passe_outre'], 'directeur')
+        self.assertIn('2 × Panneau BCPOL', r.data['passe_outre_effet'])
+        self.assertEqual(self._stock(), 13)
+        self.assertFalse(_journal_passe_outre(bc.pk).exists())
+        for _fois in range(2):
+            r = self.directeur.post(f'{base}/annuler/', **ENTETE_PASSE_OUTRE)
+            self.assertEqual(r.status_code, 200, r.data)
+            bc.refresh_from_db()
+            self.assertEqual(bc.statut, BonCommande.Statut.ANNULE)
+            self.assertEqual(self._stock(), 15)
+            self.assertEqual(_journal_passe_outre(bc.pk).count(), 1)
+
     def test_facture_vivante_bloque_meme_le_directeur(self):
         from apps.ventes.models import Facture
         facture = Facture.objects.create(

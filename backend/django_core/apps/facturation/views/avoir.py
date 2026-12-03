@@ -86,11 +86,11 @@ class AvoirViewSet(OrdreTotalMixin, viewsets.ReadOnlyModelViewSet):
         if self.action == 'telecharger_pdf':  # ADRG10 — « Générer PDF »
             return [IsResponsableOrAdmin(), DroitDeLaGrille('ventes_pdf')()]
         if self.action == 'destroy':
-            # Passe-outre du directeur — le palier d'hier (403 sous
-            # responsable, 405 au-dessus : seul le Directeur supprime) et le
-            # droit des gestes d'argent (ADRG79 : jamais le palier seul).
-            from .facture_gardes import PeutEncaisser
-            return [IsResponsableOrAdmin(), PeutEncaisser()]
+            # Passe-outre du directeur — la garde d'hier pour tous (403 sous
+            # responsable, 405 au-dessus) ; le Directeur, seul à agir, doit
+            # porter le droit des gestes d'argent (ADRG79).
+            from .facture_gardes import PeutSupprimerAvoir
+            return [PeutSupprimerAvoir()]
         return [IsResponsableOrAdmin()]
 
     @staticmethod
@@ -205,12 +205,13 @@ class AvoirViewSet(OrdreTotalMixin, viewsets.ReadOnlyModelViewSet):
         Passe-outre du directeur (règle fondateur du 03/12/2026) : le Directeur
         reçoit le refus marqué avec l'effet annoncé ; avec l'en-tête, les effets
         d'un avoir émis sont défaits comme à son annulation
-        (``_defaire_effets`` : facture contre-passée rétablie, retour ressorti
-        du stock, trop-perçu rendu), puis l'avoir, ses lignes et ses lignes de
-        trop-perçu sont supprimés et la facture redérivée. Jamais quand son
-        avance de trop-perçu a servi ou figure sur une remise, ni quand la
-        facture qu'il a contre-passée ne peut pas être restaurée (409 non
-        marqué, ``suppression.blocage_avoir``)."""
+        (``_defaire_effets`` : facture contre-passée rétablie, trop-perçu
+        rendu), puis l'avoir, ses lignes et ses lignes de trop-perçu sont
+        supprimés et la facture redérivée. Jamais quand le journal de stock
+        porte des mouvements sous son numéro (retour remis en stock : il
+        s'annule), quand son avance de trop-perçu a servi ou figure sur une
+        remise, ni quand la facture qu'il a contre-passée ne peut pas être
+        restaurée (409 non marqué, ``suppression.blocage_avoir``)."""
         from rest_framework.exceptions import MethodNotAllowed
         from core import passe_outre
         from core.conflit_etat import ConflitEtat
@@ -233,7 +234,9 @@ class AvoirViewSet(OrdreTotalMixin, viewsets.ReadOnlyModelViewSet):
                 from apps.ventes.domain.facturation_vente import verrouiller_vente
                 verrouiller_vente(facture.devis)
             Facture.objects.select_for_update().get(pk=facture.pk)
-            avoir = Avoir.objects.select_for_update().select_related(
+            # ``of=('self',)`` : ``note_debit`` est nullable, PostgreSQL
+            # refuse FOR UPDATE sur le côté nullable d'une jointure externe.
+            avoir = Avoir.objects.select_for_update(of=('self',)).select_related(
                 'facture', 'note_debit').get(pk=avoir.pk)
             trop_percu = suppression.trop_percu_de_avoir(avoir)
             trace = self._trace_contre_passation(avoir)
@@ -265,6 +268,15 @@ class AvoirViewSet(OrdreTotalMixin, viewsets.ReadOnlyModelViewSet):
                 request=request, action='delete', changes=changes)
             for ligne in suppression.trop_percu_de_avoir(avoir):
                 ligne.delete()
+            if trace is not None:
+                # Son numéro peut être repris par un prochain avoir : la trace
+                # de l'ancienne contre-passation ne doit plus se lire comme la
+                # sienne (``_trace_contre_passation`` cherche ce libellé).
+                from apps.ventes.models import FactureActivity
+                FactureActivity.objects.filter(pk=trace.pk).update(
+                    body=(trace.body or '').replace(
+                        f'avoir miroir {avoir.reference}',
+                        f'avoir miroir supprimé ({avoir.reference})'))
             avoir.delete()
             recalculer_statut_paiement(
                 Facture.objects.get(pk=facture.pk, company=facture.company),

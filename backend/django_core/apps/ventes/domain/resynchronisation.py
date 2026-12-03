@@ -1570,10 +1570,14 @@ class ConceptionRefusee(Exception):
     verrou, devis introuvable) : ``statut`` HTTP et ``corps`` tels que le
     module les rend, propagés mot pour mot par la vue."""
 
-    def __init__(self, statut, corps):
+    def __init__(self, statut, corps, conception_enregistree=False):
         super().__init__(str(corps))
         self.statut = statut
         self.corps = corps
+        #: Le calepinage lié A été écrit avant ce refus (c'est la
+        #: resynchronisation qui refuse) : la conception a bien changé — la
+        #: trace d'un passe-outre accordé est due, refus ou pas.
+        self.conception_enregistree = conception_enregistree
 
 
 def _sans_cles_privees(layout):
@@ -1657,9 +1661,11 @@ def ecrire_conception_du_devis(devis, layout, user=None, *,
     except calepinage_services.DevisRefuse as refus:
         raise ConceptionRefusee(
             refus.statut,
-            refus.donnees or {refus.champ or 'detail': str(refus)}) from None
+            refus.donnees or {refus.champ or 'detail': str(refus)},
+            conception_enregistree=True) from None
     except ValidationError as refus:
-        raise ConceptionRefusee(400, refus.detail) from None
+        raise ConceptionRefusee(
+            400, refus.detail, conception_enregistree=True) from None
 
 
 # ── PONTS M3 : noms hébergés ailleurs ────────────────────────────────────────

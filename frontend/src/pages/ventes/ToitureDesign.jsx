@@ -80,7 +80,6 @@ import { reviserEtOuvrir } from '../../features/ventes/reviserDevis'
 // Passe-outre du directeur (vague 2, 03/12/2026) — la conception d'un devis figé
 // (accepté, refusé, expiré) reste ouverte au Directeur : le serveur décide, le
 // dialogue commun (`lib/passeOutre.js`) pose la question.
-import { gelFranchissable } from '../../features/ventes/devisStatuts'
 import { avecPasseOutre, estRefusFranchissable } from '../../lib/passeOutre'
 // L-MAP (fondateur 26/08/2026) — le contour dessiné par le client, VISIBLE sur
 // la carte du calepinage 3D (voir ToitClientOverlay.jsx pour le pourquoi).
@@ -123,16 +122,6 @@ function AtelierToiture({
   // L2 — confirmation maison (APX17) avant d'écrire un calepinage qui diverge de la
   // cible vendue du devis.
   const { confirm } = useConfirmDialog()
-  // Passe-outre du directeur — même règle que `useEstDirecteur` (rôle fin :
-  // `journal_activite_voir` ; compte hérité : palier admin), lue sur le store
-  // et non par `useSelector` : l'écran reste montable SANS Provider (CAL103).
-  const estDirecteur = useMemo(() => {
-    try {
-      const auth = store.getState()?.auth || {}
-      if (auth.role_nom) return (auth.permissions || []).includes('journal_activite_voir')
-      return auth.role === 'admin'
-    } catch { return false }
-  }, [])
   // PV20 — deux modes sur le MÊME écran. `lead` (défaut) est le flux d'origine,
   // strictement inchangé ; `devis` démarre SUR un devis existant.
   // ACAL37 (D-ACAL-1) — l'ancien mode `devis` n'existe plus comme écrivain : la route
@@ -449,11 +438,12 @@ function AtelierToiture({
   // droit de VOIR (403 sur la porte de résolution) ; aucun brouillon non plus.
   // T4-U4-026 — un catalogue illisible se dit dès l'ouverture (avec « Réessayer »), pas seulement au clic sur Enregistrer.
   const erreurBarre = genError ?? (catalogueIndisponible ? MESSAGE_CATALOGUE_INDISPONIBLE : null)
-  // Passe-outre du directeur (vague 2) — le seul gel du devis lié est son statut
-  // (accepté, refusé, expiré) : l'atelier reste ouvert au Directeur, le serveur
-  // marque son refus et le dialogue commun propose « Passer outre ».
-  const gelFranchiParDirecteur = estCalepinage && estDirecteur
-    && gelFranchissable(contexte?.calepinage?.devis_lie)
+  // Passe-outre du directeur (vague 2) — le serveur dit lui-même si CE compte
+  // franchit le gel de la conception du devis lié (`devis_lie.conception_franchissable` :
+  // Directeur, devis en vigueur accepté/refusé/expiré, ni agricole ni multi-villa) ;
+  // l'atelier reste alors ouvert, le refus marqué propose « Passer outre ».
+  const gelFranchiParDirecteur = estCalepinage
+    && contexte?.calepinage?.devis_lie?.conception_franchissable === true
   const lectureSeuleContexte = (contexte != null && !contexte.modifiable && !gelFranchiParDirecteur)
     || lectureSeuleImposee
 

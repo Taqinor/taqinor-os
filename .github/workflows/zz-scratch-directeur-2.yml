@@ -104,8 +104,11 @@ jobs:
         working-directory: backend/django_core
         run: |
           LABELS=$(python ../../scripts/ci_shard.py ${{ matrix.shard }} 8)
-          python manage.py test $LABELS -v 1 --exclude-tag=pdf --exclude-tag=slow --parallel 4 --keepdb 2>&1 | tee /tmp/rejeu_${{ matrix.shard }}.log || true
+          set +e
+          python manage.py test $LABELS -v 1 --exclude-tag=pdf --exclude-tag=slow --parallel 4 --keepdb 2>&1 | tee /tmp/rejeu_${{ matrix.shard }}.log
+          code=${PIPESTATUS[0]}
           echo "===== RESUME"; grep -E "^(FAIL|ERROR):|^Ran |^OK|^FAILED" /tmp/rejeu_${{ matrix.shard }}.log | sort | uniq -c | head -80
+          exit "$code"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -169,8 +172,11 @@ jobs:
         run: |
           VITEST_INCLUDE="$(python3 ../scripts/ci_frontend_shard.py $(( ${{ matrix.shard }} - 1 )) 4)"
           export VITEST_INCLUDE
-          npm run test:unit -- --maxWorkers=4 2>&1 | tee /tmp/vitest_${{ matrix.shard }}.log || true
+          set +e
+          npm run test:unit -- --maxWorkers=4 2>&1 | tee /tmp/vitest_${{ matrix.shard }}.log
+          code=${PIPESTATUS[0]}
           echo "===== RESUME"; grep -E "FAIL|Test Files|Tests " /tmp/vitest_${{ matrix.shard }}.log | tail -40
+          exit "$code"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

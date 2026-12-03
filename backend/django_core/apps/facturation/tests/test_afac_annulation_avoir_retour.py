@@ -58,10 +58,10 @@ class _FabriquesAfac28(TestCase):
         self.api.credentials(
             HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(self.admin)}')
 
-    def _retour(self):
+    def _retour(self, restocker=True):
         r = self.api.post(
             f'/api/django/ventes/factures/{self.facture.id}/retour-client/',
-            {'motif': 'défaut', 'restocker': True,
+            {'motif': 'défaut', 'restocker': restocker,
              'lignes': [{'produit': self.produit.id, 'quantite': 1}]},
             format='json')
         self.assertEqual(r.status_code, 201, r.data)
@@ -132,7 +132,10 @@ class AnnulationAvoirRetourTests(_FabriquesAfac28):
 
 # ── Passe-outre du directeur, vague 2 (règle fondateur du 03/12/2026) ──────
 # Un avoir ne se supprime pas (il s'annule) : la route DELETE n'existe que pour
-# le Directeur — ici le compte hérité « admin », palier propriétaire.
+# le Directeur — ici le compte hérité « admin », palier propriétaire. Un avoir
+# dont le retour a été REMIS EN STOCK reste pour tous : le journal de stock
+# porte ses mouvements sous son numéro (il s'annule) ; les suppressions
+# ci-dessous portent donc sur un retour NON remis en stock.
 
 ENTETE = {'HTTP_X_TAQINOR_PASSE_OUTRE': 'directeur'}
 
@@ -175,7 +178,7 @@ class SuppressionAvoirDirecteurTests(_FabriquesAfac28):
     def test_sans_entete_409_marque_pour_le_directeur_405_pour_les_autres(self):
         from apps.facturation.suppression import REFUS_AVOIR_SEUL
         from apps.ventes.models import Avoir
-        avoir = self._retour()
+        avoir = self._retour(restocker=False)
         for entetes in ({}, ENTETE):
             r = self.api_resp.delete(self._url(avoir['id']), **entetes)
             self.assertEqual(r.status_code, 405,
@@ -187,14 +190,14 @@ class SuppressionAvoirDirecteurTests(_FabriquesAfac28):
         effet = r.data['passe_outre_effet']
         self.assertIn(avoir['reference'], effet)
         self.assertIn(self.facture.reference, effet)
-        self.assertIn('en ressort', effet)
+        self.assertNotIn('stock', effet)
         self.assertEqual(Avoir.objects.get(pk=avoir['id']).statut, 'emise')
-        self.assertEqual(self._stock(), 11)
+        self.assertEqual(self._stock(), 10)
         self.assertFalse(self._journal(avoir['id']).exists())
 
     def test_entete_directeur_defait_et_supprime(self):
         from apps.ventes.models import Avoir, Facture, LigneAvoir
-        avoir = self._retour()
+        avoir = self._retour(restocker=False)
         # L'avoir couvre toute la facture : elle est « Payée » par lui.
         self.assertEqual(Facture.objects.get(pk=self.facture.pk).statut,
                          'payee')
@@ -204,8 +207,8 @@ class SuppressionAvoirDirecteurTests(_FabriquesAfac28):
         self.assertFalse(LigneAvoir.objects.filter(
             avoir_id=avoir['id']).exists())
         self.assertEqual(self._stock(), 10)
-        self.assertEqual(
-            self._mouvements(avoir['reference'], 'sortie').count(), 1)
+        self.assertFalse(
+            self._mouvements(avoir['reference'], 'sortie').exists())
         facture = Facture.objects.get(pk=self.facture.pk)
         self.assertEqual(facture.statut, 'emise')
         self.assertEqual(facture.montant_du, Decimal('1200.00'))
@@ -218,7 +221,7 @@ class SuppressionAvoirDirecteurTests(_FabriquesAfac28):
     def test_entete_directeur_supprime_le_trop_percu_inutilise(self):
         from apps.ventes.models import Avoir, Facture
         self._payer(self.facture, '1200')
-        avoir = self._retour()
+        avoir = self._retour(restocker=False)
         self.assertEqual(self._trop_percu(avoir['reference']).count(), 2)
         r = self.api.delete(self._url(avoir['id']))
         self.assertEqual(r.status_code, 409, r.data)
@@ -237,7 +240,7 @@ class SuppressionAvoirDirecteurTests(_FabriquesAfac28):
             AffectationPaiement, Avoir, Facture, LigneFacture,
         )
         self._payer(self.facture, '1200')
-        avoir = self._retour()
+        avoir = self._retour(restocker=False)
         avance = self._trop_percu(avoir['reference']).get(facture__isnull=True)
         autre = Facture.objects.create(
             company=self.company, reference=f'FAC-AFAC28-{_nxt()}',
@@ -260,21 +263,22 @@ class SuppressionAvoirDirecteurTests(_FabriquesAfac28):
         self.assertTrue(Avoir.objects.filter(pk=avoir['id']).exists())
         self.assertFalse(self._journal(avoir['id']).exists())
 
-    def test_unites_ressorties_bloque_meme_le_directeur(self):
-        from apps.stock.services import (
-            mouvement_type_sortie, record_stock_movement,
-        )
+    def test_retour_remis_en_stock_bloque_meme_le_directeur(self):
+        """Le journal de stock porte l'entrée du retour sous le numéro de
+        l'avoir : il reste comme pièce (il s'annule), émis comme annulé."""
         from apps.ventes.models import Avoir
         avoir = self._retour()
-        record_stock_movement(
-            company=self.company, produit=self.produit,
-            type_mouvement=mouvement_type_sortie(), quantite=1,
-            quantite_avant=11, quantite_apres=10, reference='VENTE-AFAC28-PO',
-            note='vente', created_by=self.admin)
-        r = self.api.delete(self._url(avoir['id']), **ENTETE)
-        self.assertEqual(r.status_code, 409, r.data)
-        self.assertIn('déjà ressorties du stock', r.data['detail'])
-        self.assertNotIn('passe_outre', r.data)
+        self.assertEqual(self._stock(), 11)
+        for annule in (False, True):
+            if annule:
+                self.assertEqual(self._annuler(avoir['id']).status_code, 200)
+            for entetes in ({}, ENTETE):
+                r = self.api.delete(self._url(avoir['id']), **entetes)
+                self.assertEqual(r.status_code, 409, r.data)
+                self.assertTrue(r.data['detail'].startswith(
+                    'Un avoir ne se supprime pas'))
+                self.assertIn('journal de stock', r.data['detail'])
+                self.assertNotIn('passe_outre', r.data)
         self.assertTrue(Avoir.objects.filter(pk=avoir['id']).exists())
-        self.assertEqual(self._stock(), 10)
+        self.assertEqual(self._stock(), 10)  # ressorti par l'annulation seule
         self.assertFalse(self._journal(avoir['id']).exists())

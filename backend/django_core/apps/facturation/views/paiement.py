@@ -139,6 +139,12 @@ class PaiementViewSet(OrdreTotalMixin, viewsets.ReadOnlyModelViewSet):
         if self.action in ('enregistrer_avance', 'ventiler', 'rejeter',
                            'annuler_saisie', 'reaffecter'):
             return [PeutEncaisser()]
+        if self.action == 'destroy':
+            # Passe-outre du directeur — la garde d'hier pour tous (lecture des
+            # factures, puis le 405) ; le Directeur, seul à agir, doit porter
+            # le droit des gestes d'argent.
+            from .facture_gardes import PeutSupprimerPaiement
+            return [PeutSupprimerPaiement()]
         # AARG12 — lecture de l'argent bornée au module Ventes, comme les factures.
         return [LectureFactures()]
 
@@ -172,7 +178,10 @@ class PaiementViewSet(OrdreTotalMixin, viewsets.ReadOnlyModelViewSet):
                         verrouiller_vente)
                     verrouiller_vente(facture.devis)
                 Facture.objects.select_for_update().get(pk=facture.pk)
-            paiement = Paiement.objects.select_for_update().select_related(
+            # ``of=('self',)`` : facture et client sont nullables (avance),
+            # PostgreSQL refuse FOR UPDATE sur le côté nullable d'une jointure.
+            paiement = Paiement.objects.select_for_update(
+                of=('self',)).select_related(
                 'facture', 'client').get(pk=paiement.pk)
             bloque = suppression.blocage_paiement(paiement)
             if bloque is not None:  # une impasse : jamais proposée

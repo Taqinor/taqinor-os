@@ -407,9 +407,27 @@ def effet_paiement(paiement):
         phrases.append(f'La retenue à la source saisie avec lui ({_mad(total)}) '
                        'reste sur la facture.')
     if paiement.numero_recu:
-        phrases.append(f'Sa quittance {paiement.numero_recu} déjà émise ne '
-                       'correspondra plus à aucun paiement.')
+        phrases.append(_phrase_quittance(paiement))
     return ' '.join(phrases)
+
+
+def _phrase_quittance(paiement):
+    """Ce que devient la quittance déjà émise du paiement supprimé — la vérité
+    d'``assurer_numero_recu`` : le prochain numéro est le PLUS HAUT UTILISÉ + 1
+    de la société, sans compteur persistant. La dernière quittance émise voit
+    donc son numéro REPRIS ; toute autre laisse un trou."""
+    from apps.ventes.utils.references import next_reference
+    numero = paiement.numero_recu
+    phrase = (f'Sa quittance {numero} déjà émise ne correspondra plus à aucun '
+              'paiement')
+    sien = _SUFFIXE.search(numero or '')
+    prochain = _SUFFIXE.search(next_reference(
+        type(paiement), 'REC', paiement.company, period='none',
+        field='numero_recu') or '')
+    if sien and prochain and int(prochain.group(1)) == int(sien.group(1)) + 1:
+        return (f'{phrase}, et son numéro sera repris par la prochaine '
+                'quittance émise : deux quittances porteront ce numéro.')
+    return f'{phrase} ; son numéro ne sera pas réattribué.'
 
 
 def changements_paiement(paiement):
@@ -452,9 +470,11 @@ def supprimer_paiement(paiement, *, user):
 # l'avance du client, même référence que l'avoir) PARTENT AVEC LUI, sauf si
 # l'avance a été UTILISÉE (RETIENT, pour tous) ou figure sur une remise
 # d'encaissement (RETIENT). Ses effets sont défaits comme à son annulation
-# (``AvoirViewSet._defaire_effets``) : facture contre-passée rétablie, retour
-# re-stocké ressorti par un mouvement, trop-perçu rendu à la facture. Aucun
-# marqueur de transmission DGI n'existe sur un avoir (seul un export local).
+# (``AvoirViewSet._defaire_effets``) : facture contre-passée rétablie,
+# trop-perçu rendu à la facture. Un avoir dont le retour a été remis en stock
+# RETIENT, pour tous : le journal de stock porte ses mouvements sous son numéro
+# (``blocage_avoir``) ; il s'annule. Aucun marqueur de transmission DGI
+# n'existe sur un avoir (seul un export local).
 
 #: La phrase de l'équipe (aujourd'hui : DELETE refusé en 405 pour tous).
 REFUS_AVOIR_SEUL = 'Un avoir ne se supprime pas : annulez-le.'
@@ -471,7 +491,16 @@ def trop_percu_de_avoir(avoir):
 
 def blocage_avoir(avoir, trop_percu, trace):
     """Ce qui retient la suppression de l'avoir, pour TOUS (``None`` sinon)."""
+    from apps.stock.selectors import mouvements_par_reference
     from apps.ventes.models import Facture
+    if mouvements_par_reference(avoir.company, avoir.reference).exists():
+        # Le journal de stock ne se passe jamais outre : ses mouvements portent
+        # CE numéro (entrée du retour, sortie de son annulation). L'avoir
+        # supprimé, le numéro serait repris par un autre avoir, dont
+        # l'annulation relirait ces mouvements comme les siens.
+        return ('Le journal de stock porte des mouvements sous son numéro '
+                "(le retour qu'il a remis en stock) : il reste comme pièce, "
+                'annulez-le.')
     for ligne in trop_percu:
         remise = _remise_qui_porte(ligne)
         if remise is not None:
@@ -506,6 +535,10 @@ def effet_avoir(avoir, trop_percu, trace):
         ancien = dict(Facture.Statut.choices).get(ancien, ancien)
         phrases.append(f'La facture {facture.reference}, annulée par cet avoir, '
                        f'est rétablie (« {ancien} »).')
+    elif facture.statut in (Facture.Statut.ANNULEE, Facture.Statut.BROUILLON):
+        phrases.append(f'La facture {facture.reference} est « '
+                       f'{facture.get_statut_display()} » : son statut ne '
+                       'change pas.')
     else:
         d = decomposition_du(facture)
         rendu = sum((-Decimal(str(p.montant)) for p in trop_percu
@@ -521,9 +554,6 @@ def effet_avoir(avoir, trop_percu, trace):
         if avoir.note_debit_id:
             phrases.append(f'La note de débit {avoir.note_debit.reference} '
                            'redevient due.')
-        if avoir.restocke:
-            phrases.append('Le matériel remis en stock par ce retour en '
-                           'ressort (mouvement de sortie).')
     avances = [p for p in trop_percu if p.facture_id is None]
     if avances:
         phrases.append(_compte(len(avances), 'avance de trop-perçu née de lui '

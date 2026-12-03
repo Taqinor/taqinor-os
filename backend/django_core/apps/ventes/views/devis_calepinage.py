@@ -92,6 +92,13 @@ def _ecrire_conception(devis, payload, request):
             corps['passe_outre_effet'] = marque.get('passe_outre_effet', '')
         return Response(corps, status=status.HTTP_409_CONFLICT)
     except ConceptionRefusee as refus:
+        if refus.conception_enregistree:
+            # Passe-outre du directeur — le calepinage du devis figé A été
+            # réécrit, seule sa resynchronisation est refusée : la ligne de
+            # journal est due maintenant (à la réponse elle ne s'écrit que
+            # sur un 2xx ; celle-ci sera un refus). No-op sans passe-outre.
+            from ..domain.modifiabilite import tracer_passe_outre_edition
+            tracer_passe_outre_edition(request, status.HTTP_200_OK)
         return Response(refus.corps, status=(
             status.HTTP_409_CONFLICT if refus.statut in (400, 422)
             else refus.statut))

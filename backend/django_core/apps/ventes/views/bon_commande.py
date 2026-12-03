@@ -843,7 +843,10 @@ class BonCommandeViewSet(OrdreTotalMixin, CompanyScopedModelViewSet):
                 gel = 'Un BC livré ne peut pas être annulé.'
             # AFAC15 (C-AFAC-006) — un BC PARTIELLEMENT livré a déjà sorti du
             # stock : l'annuler laissait des sorties orphelines (aucune extourne).
-            elif bc.livraisons.exists():
+            # Déjà annulé (par un passe-outre) : plus aucun gel, le geste est
+            # sans effet comme pour tout BC annulé — ni stock ni journal rejoués.
+            elif (bc.statut != BonCommande.Statut.ANNULE
+                  and bc.livraisons.exists()):
                 gel = ('Ce BC a déjà été livré partiellement : il ne peut plus '
                        'être annulé (le matériel livré est sorti du stock).')
             sorti = trace = None

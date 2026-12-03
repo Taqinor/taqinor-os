@@ -43,31 +43,38 @@ EFFET_PV_SIGNE = ('Le PV de réception signé garde les valeurs signées : la fi
                   "dira autre chose que le PV tant qu'il n'est pas refait signer.")
 
 
+def garder_le_pv_signe(installation, message, cle='verrouillee'):
+    """Le PV signé doit GARDER les valeurs signées (la vérité d'un document ne
+    se passe jamais outre) : avant toute écriture en passe-outre, il est figé
+    dans les documents (``figer_documents_signes``, idempotent — déjà fait à la
+    signature, sauf panne du stockage ce jour-là) puis on VÉRIFIE qu'il l'est
+    (``pv_signe_est_fige`` : le dépôt avale ses pannes). Pas figé : refus pour
+    tous, rien n'est écrit (l'appelant est dans une transaction, la ligne de
+    journal part avec elle)."""
+    try:
+        from apps.documents import builders
+        builders.figer_documents_signes(installation)
+        fige = builders.pv_signe_est_fige(installation)
+    except Exception:  # noqa: BLE001 — stockage indisponible : refus, jamais un PV réécrit (D-ENF22-BLE001)
+        logger.warning('passe-outre recette : gel du PV signé impossible (chantier %s)',
+                       installation.pk, exc_info=True)
+        fige = False
+    if not fige:
+        raise ConflitEtat({cle: (
+            f"{message} Passe-outre impossible pour l'instant : le PV signé n'a "
+            "pas pu être figé dans les documents (stockage indisponible). "
+            'Réessayez dans un instant.')})
+
+
 def franchir_verrou(request, recette, message, geste, action='update'):
     """Le refus ``{'verrouillee': …}`` d'une recette au PV signé (inchangé pour
-    l'équipe), marqué pour le Directeur ; avec son en-tête, journalisé.
-
-    Le PV signé doit GARDER les valeurs signées (la vérité d'un document ne se
-    passe jamais outre) : il est figé dans les documents AVANT l'écriture
-    (``figer_documents_signes``, idempotent — déjà fait à la signature, sauf
-    panne du stockage ce jour-là : son premier téléchargement aurait alors
-    repris les valeurs corrigées sous la signature du client). Gel impossible :
-    refus pour tous, rien n'est écrit (l'appelant est dans une transaction, la
-    ligne de journal part avec elle)."""
+    l'équipe), marqué pour le Directeur ; avec son en-tête, journalisé, le PV
+    signé gardé tel quel (``garder_le_pv_signe``)."""
     passe_outre.franchir(
         {'verrouillee': message}, request=request, objet=recette, action=action,
         effet=EFFET_PV_SIGNE,
         geste=f'{geste} du chantier {recette.installation.reference} (PV de réception signé)')
-    try:
-        from apps.documents.builders import figer_documents_signes
-        figer_documents_signes(recette.installation)
-    except Exception:  # noqa: BLE001 — stockage indisponible : refus, jamais un PV réécrit (D-ENF22-BLE001)
-        logger.warning('passe-outre recette : gel du PV signé impossible (chantier %s)',
-                       recette.installation_id, exc_info=True)
-        raise ConflitEtat({'verrouillee': (
-            f"{message} Passe-outre impossible pour l'instant : le PV signé n'a "
-            "pas pu être figé dans les documents (stockage indisponible). "
-            'Réessayez dans un instant.')})
+    garder_le_pv_signe(recette.installation, message)
 
 
 @oa.listing(p0=oa.qi('installation'))
@@ -115,6 +122,8 @@ class CommissioningRecordViewSet(oa.JsonOnlyMixin, UsageGuardedDestroyMixin,
                     + (EFFET_PV_SIGNE if record.verrouillee else '')).strip(),
                 geste=('Suppression de la fiche de recette IEC 62446-1 du chantier '
                        f'{record.installation.reference} ({record.get_resultat_display()})'))
+            if record.verrouillee:  # le PV lit la fiche : figé avant qu'elle parte
+                garder_le_pv_signe(record.installation, message, cle='detail')
             return None
         return message
 

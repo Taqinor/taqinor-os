@@ -1021,6 +1021,19 @@ def marques_refus_conception(devis):
     return marques_conception(devis)
 
 
+def conception_franchissable(devis, user):
+    """L'atelier s'ouvre-t-il à ``user`` sur ce devis figé ? ``True`` ssi son
+    seul gel est un gel par statut (devis ACTIF accepté, refusé ou expiré, ni
+    agricole ni multi-villa) ET que ``user`` est Directeur — l'écran lit ce
+    booléen, il ne redéduit jamais la règle."""
+    if devis is None:
+        return False
+    from core import passe_outre
+    from .domain.modifiabilite import conception_hors_statut, gel_par_statut
+    return bool(gel_par_statut(devis) and passe_outre.est_directeur(user)
+                and not conception_hors_statut(devis))
+
+
 def suivre_passe_outre_conception(request):
     """La vue (son ``initial``) écrit à sa réponse la trace des passe-outre
     accordés : sans cet appel, aucun gel ne tombe."""

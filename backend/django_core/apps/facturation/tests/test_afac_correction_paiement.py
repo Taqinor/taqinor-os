@@ -346,6 +346,25 @@ class SuppressionPaiementDirecteurTests(_FabriquesAfac17):
         self.assertEqual(champs['facture']['old'], facture.reference)
         self.assertEqual(champs['date_paiement']['old'], str(date.today()))
 
+    def test_quittance_emise_le_dialogue_dit_ce_que_devient_son_numero(self):
+        """La dernière quittance émise voit son numéro REPRIS par la suivante
+        (plus haut utilisé + 1) ; toute autre laisse un trou."""
+        facture, paiement = self._payee()
+        type(paiement).objects.filter(pk=paiement.pk).update(
+            numero_recu='REC-0007')
+        r = self.api_dir.delete(f'{BASE}/{paiement.id}/')
+        self.assertEqual(r.status_code, 409, r.data)
+        effet = r.data['passe_outre_effet']
+        self.assertIn('Sa quittance REC-0007', effet)
+        self.assertIn('sera repris par la prochaine quittance', effet)
+        autre = self._paiement(self._facture(), montant='100')
+        type(autre).objects.filter(pk=autre.pk).update(numero_recu='REC-0008')
+        r = self.api_dir.delete(f'{BASE}/{paiement.id}/')
+        self.assertEqual(r.status_code, 409, r.data)
+        effet = r.data['passe_outre_effet']
+        self.assertIn('Sa quittance REC-0007', effet)
+        self.assertIn('ne sera pas réattribué', effet)
+
     def test_avance_non_ventilee_supprimee(self):
         from apps.ventes.models import Paiement
         avance = Paiement.objects.create(

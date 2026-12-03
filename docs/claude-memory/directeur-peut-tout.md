@@ -109,25 +109,36 @@ légal, le journal de stock (une erreur se corrige par un mouvement).
   appliquer une taille d'offre, et modifier l'échéancier d'un refusé ou d'un expiré. Même question, même oui
   que l'édition sur place de la vague 1 ; le dialogue ajoute que le calepinage lié est réécrit et que les lignes
   suivent la nouvelle pose. L'ouverture couvre toutes les écritures du calepinage que le verrou du devis
-  refusait (pas seulement le bouton « resynchroniser »). Restent refusés à tous, ce ne sont pas des gels par
+  refusait (pas seulement le bouton « resynchroniser »). L'atelier de conception s'ouvre au Directeur sur ce que
+  le serveur lui dit (`devis_lie.conception_franchissable`), jamais sur une règle recopiée à l'écran. Si le
+  calepinage est réécrit puis que la resynchronisation du devis est refusée (composition électriquement
+  impossible, par exemple), le devis ne bouge pas mais la conception a changé : la ligne de journal est écrite
+  quand même. Restent refusés à tous, ce ne sont pas des gels par
   statut : un devis agricole et un devis à plusieurs villas (leur conception ne se réécrit pas depuis le
   calepinage), une version remplacée ou archivée (de l'histoire), et toutes les règles d'argent de l'échéancier
   (somme des tranches, tranche déjà facturée).
 - **Paiements et avoirs seuls (vague 2).** Ni l'un ni l'autre ne se supprimait pour personne (405). L'équipe
-  garde ce 405 ; le Directeur les supprime. Paiement : le dialogue dit ce que devient la facture (reste à payer,
-  statut recalculé) ; la retenue à la source saisie avec lui reste sur la facture, la quittance déjà émise ne
-  correspondra plus à rien. Refusé à tous : un paiement porté par une remise d'encaissement, encaissé au portail
-  client, réglé par un lien de paiement ou par le débit d'un mandat, une avance ventilée sur une facture
-  (annuler sa saisie), la ligne de trop-perçu née d'un avoir (elle part avec lui). Avoir : ses effets sont défaits
-  par le même code que son annulation (facture contre-passée rétablie, retour remis en stock ressorti par un
-  mouvement, trop-perçu rendu à la facture), puis il est supprimé avec ses lignes ; le dialogue dit ce que
-  devient son numéro. Refusé à tous : une avance de trop-perçu déjà utilisée ou posée sur une remise, une
-  facture contre-passée qui ne peut pas être rétablie, des unités du retour déjà ressorties du stock. La note de
-  débit seule n'est pas ouverte (elle part avec sa facture).
+  garde ce 405 ; le Directeur les supprime, s'il porte lui-même le droit d'encaisser. Paiement : le dialogue dit
+  ce que devient la facture (reste à payer, statut recalculé) ; la retenue à la source saisie avec lui reste sur
+  la facture. Quittance déjà émise : elle ne correspondra plus à aucun paiement, et le dialogue dit ce que
+  devient son numéro (dernière quittance émise : la prochaine reprendra ce numéro, deux quittances le
+  porteront ; sinon il n'est pas réattribué). Choix pris en construisant, à confirmer par Reda : l'autre voie
+  serait de refuser à tous la suppression d'un paiement dont la quittance a été émise. Refusé à tous : un
+  paiement porté par une remise d'encaissement, encaissé au portail client, réglé par un lien de paiement ou par
+  le débit d'un mandat, une avance ventilée sur une facture (annuler sa saisie), la ligne de trop-perçu née d'un
+  avoir (elle part avec lui). Avoir : ses effets sont défaits par le même code que son annulation (facture
+  contre-passée rétablie, trop-perçu rendu à la facture), puis il est supprimé avec ses lignes ; le dialogue dit
+  ce que devient son numéro, et la note « avoir miroir » laissée sur la facture dit qu'il a été supprimé. Refusé
+  à tous : un avoir dont le retour a été remis en stock (le journal de stock porte des mouvements sous son
+  numéro, et ce numéro peut être repris par un autre avoir : il s'annule et reste comme pièce), une avance de
+  trop-perçu déjà utilisée ou posée sur une remise, une facture contre-passée qui ne peut pas être rétablie.
+  Limite connue : ce dernier refus n'est découvert qu'après le oui du Directeur (rien n'est écrit, la phrase dit
+  pourquoi). La note de débit seule n'est pas ouverte (elle part avec sa facture).
 - **Bon de commande livré (vague 2).** Le Directeur l'annule (livré en entier ou en partie) : le matériel sorti
   pour sa livraison est rendu au stock par un mouvement d'entrée, que le dialogue énumère ; ce qu'un retour de
-  matériel du chantier a déjà rendu n'est pas rendu une seconde fois. Refusé à tous : une facture vivante
-  (l'annuler d'abord) et un chantier non annulé (sa réservation a été soldée par la livraison).
+  matériel du chantier a déjà rendu n'est pas rendu une seconde fois, et annuler de nouveau un bon déjà annulé
+  ne rend rien et n'écrit rien. Refusé à tous : une facture vivante (l'annuler d'abord) et un chantier non annulé
+  (sa réservation a été soldée par la livraison).
 - **Tickets SAV (vague 2).** Un ticket ne se supprimait pour personne (405 : il se clôture ou s'annule). L'équipe
   garde ce 405 mot pour mot ; le Directeur le supprime. Le dialogue énumère ce qui part avec lui (fil d'activité,
   checklist, pièces prévues, interventions non réalisées…) et ce qui reste, détaché. Refusé à tous : une facture
@@ -148,9 +159,10 @@ légal, le journal de stock (une erreur se corrige par un mouvement).
   des documents (le coffre partirait avec lui et ses documents, détachés, deviendraient lisibles par tous les
   rôles : un droit de lecture ne se passe jamais outre ; les déplacer ou les supprimer d'abord).
 - **Fiches de recette (vague 2).** Fiche verrouillée par un PV signé : le Directeur la corrige, y ajoute un relevé
-  I-V ou la supprime (fiche pompage comprise). Le PV signé ne change pas : avant d'écrire, le passe-outre range
-  la version signée dans les documents si elle ne l'était pas encore ; si ce rangement échoue (stockage
-  indisponible), le geste est refusé, pour que le PV signé ne soit jamais recalculé avec les valeurs corrigées.
+  I-V ou la supprime (fiche pompage comprise). Le PV signé ne change pas : avant d'écrire ou de supprimer, le
+  passe-outre range la version signée dans les documents si elle ne l'était pas encore, puis vérifie qu'elle y
+  est bien figée et lisible (`documents.builders.pv_signe_est_fige`) ; sinon (stockage indisponible) le geste
+  est refusé à tous, pour que le PV signé ne soit jamais recalculé avec les valeurs corrigées.
   Une fiche « passée » dont le PV n'est pas signé se supprime aussi en passe-outre (pour l'équipe : « une recette
   passée ne se supprime pas »).
 - **Fiches produit (vague 2).** Une fiche qui a des mouvements de stock reste non supprimable pour tous : c'est
@@ -175,7 +187,10 @@ ou gardée pour tous.
 - La ligne de journal d'un passe-outre s'écrit dans la transaction du geste (factures, paiements, avoirs,
   chantiers, bons de commande, tickets, leads, clients, fiches de recette, suppression d'un devis) ; pour
   l'édition d'un devis et pour sa conception (calepinage) elle s'écrit à la réponse, seulement si le geste a
-  abouti.
+  abouti, ou si le calepinage a été réécrit avant un refus de la resynchronisation.
+- Les numéros de document sont « le plus haut utilisé + 1 », sans compteur gardé : supprimer le dernier numéro
+  émis le libère pour le prochain document. Tout ce qui est rangé PAR numéro (mouvements de stock d'un retour,
+  quittance) devient alors ambigu : c'est pourquoi un avoir à mouvements de stock ne se supprime pour personne.
 - Vague 2 : la suppression d'un ticket SAV, d'un paiement seul ou d'un avoir seul n'existe que pour le Directeur
   (405 pour l'équipe, comme hier). Le compte du fuzz est un Directeur : ces routes lui répondent un 409 publié.
 - Supprimer un paiement ne retire pas l'avoir d'écart ou d'escompte créé automatiquement avec lui (comme
