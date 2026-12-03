@@ -233,6 +233,10 @@ CLES_HORS_RENDU_ORIGINE = (
     # schéma électrique (nouveaux rendus seulement), un texte de dessin, aucun
     # chiffre de devis. Posé seulement quand l'annexe est demandée.
     ('schema_electrique_annexe',),
+    # Fondateur 03/12/2026 — drapeau de RENDU du cas ouvert (la visite avant la
+    # signature dans « Prochaines étapes ») et son sous-titre : des textes,
+    # aucun chiffre ; un brouillon jamais envoyé les porte.
+    ('visite_avant_signature',), ('libelles_document', 'res_visite_gratuite'),
     ('libelles_document', 'res_facture_recalculee_tranches'),
     ('libelles_document', 'agr_base_besoin_agronomique'),
     # Libellé « suite » des CGV tronquées, ajouté au catalogue sans chiffre.

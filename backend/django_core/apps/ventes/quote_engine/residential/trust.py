@@ -563,12 +563,25 @@ def build(ctx) -> str:
     # Q5 — les délais sont des réglages société et portent « (indicatif) » ;
     # un réglage vidé laisse l'étape sans sous-titre plutôt qu'avec un délai
     # inventé.
+    _signature = (LF(d, "res_signature_devis", "Signature du devis"),
+                  LF(d, "res_plus_acompte", f"+ acompte {acompte}%", pct=acompte))
+    _visite = (LF(d, "res_visite_technique", "Visite technique"),
+               LC(d, "res_delai_sous", delai=_delai_visite) if _delai_visite
+               else "")
+    _etapes_1_2 = (_signature, _visite)
+    if d.get("visite_avant_signature"):
+        # Fondateur 03/12/2026 — nouveaux rendus (``regles_calcul.
+        # COUPURE_VISITE_AVANT_SIGNATURE``) : la visite, gratuite et sans
+        # engagement, AVANT la signature (+ acompte, inchangé). Le délai réglé
+        # reste dessous, sur sa propre ligne, aligné en fin de ligne comme le
+        # reste ; sans drapeau, le bloc est celui d'hier octet pour octet.
+        _sous = LC(d, "res_visite_gratuite") + (
+            f"<br>{_visite[1]}" if _visite[1] else "")
+        _etapes_1_2 = ((_visite[0], '<span style="display:block;'
+                        f'text-align:end;">{_sous}</span>'), _signature)
     steps = [
-        ("1", LF(d, "res_signature_devis", "Signature du devis"),
-         LF(d, "res_plus_acompte", f"+ acompte {acompte}%", pct=acompte)),
-        ("2", LF(d, "res_visite_technique", "Visite technique"),
-         LC(d, "res_delai_sous", delai=_delai_visite) if _delai_visite
-         else ""),
+        ("1", *_etapes_1_2[0]),
+        ("2", *_etapes_1_2[1]),
         ("3", LF(d, "res_installation", "Installation"),
          LC(d, "res_delai_indicatif", delai=_delai_install)
          if _delai_install else ""),

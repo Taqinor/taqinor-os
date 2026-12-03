@@ -384,6 +384,10 @@ VALID_UNTIL = ""
 # codé ici, jamais dans la boîte « Conditions »).
 DELAI_VISITE = ""
 DELAI_INSTALLATION = ""
+# Fondateur 03/12/2026 — « Prochaines étapes » : la visite technique (gratuite,
+# sans engagement) AVANT la signature, nouveaux rendus seulement (drapeau
+# ``visite_avant_signature`` du builder). Défaut False = bloc d'hier.
+VISITE_AVANT_SIGNATURE = False
 # M10 (audit du 19/08/2026) — le modèle d'économies est-il une ESTIMATION
 # (aucun barème réel du client n'a servi) ? Le builder le calcule depuis
 # toujours (``savings_estimated``) mais AUCUN renderer ne le lisait : le
@@ -2569,6 +2573,16 @@ def page3():
                      if DELAI_VISITE else "")
     _etape_install = (_L("res_delai_indicatif").format(delai=DELAI_INSTALLATION)
                       if DELAI_INSTALLATION else "")
+    # Fondateur 03/12/2026 — nouveaux rendus (``VISITE_AVANT_SIGNATURE``) : la
+    # visite, gratuite et sans engagement (délai réglé dessous), AVANT la
+    # signature (+ acompte, inchangé) ; sans drapeau, les étapes 1-2 d'hier.
+    _etapes_1_2 = ((_L("res_signature_devis"), _L("lg_plus_acompte").format(pct=PAY_A)),
+                   (_L("res_visite_technique"), _etape_visite))
+    if VISITE_AVANT_SIGNATURE:
+        _etapes_1_2 = ((_L("res_visite_technique"), _L("res_visite_gratuite")
+                        + (f"<br>{_etape_visite}" if _etape_visite else "")),
+                       _etapes_1_2[0])
+    (_etape1_titre, _etape1_sous), (_etape2_titre, _etape2_sous) = _etapes_1_2
 
     # "Option choisie" tick-boxes — only shown when both options are presented
     _opt = (
@@ -2781,13 +2795,13 @@ def page3():
       <div style="display:flex;gap:6px;">
         <div style="flex:1;text-align:center;padding:7px 6px;background:white;border-radius:8px;border:1px solid #EAECF0;">
           <div class="serif" style="font-size:36px;font-weight:800;color:{CA};line-height:1.0;">1</div>
-          <div style="font-size:12px;color:{CN};font-weight:700;margin-top:2px;">{_L("res_signature_devis")}</div>
-          <div style="font-size:10px;color:{CG4};margin-top:2px;">{_L("lg_plus_acompte").format(pct=PAY_A)}</div>
+          <div style="font-size:12px;color:{CN};font-weight:700;margin-top:2px;">{_etape1_titre}</div>
+          <div style="font-size:10px;color:{CG4};margin-top:2px;">{_etape1_sous}</div>
         </div>
         <div style="flex:1;text-align:center;padding:7px 6px;background:white;border-radius:8px;border:1px solid #EAECF0;">
           <div class="serif" style="font-size:36px;font-weight:800;color:{CA};line-height:1.0;">2</div>
-          <div style="font-size:12px;color:{CN};font-weight:700;margin-top:2px;">{_L("res_visite_technique")}</div>
-          <div style="font-size:10px;color:{CG4};margin-top:2px;">{_etape_visite}</div>
+          <div style="font-size:12px;color:{CN};font-weight:700;margin-top:2px;">{_etape2_titre}</div>
+          <div style="font-size:10px;color:{CG4};margin-top:2px;">{_etape2_sous}</div>
         </div>
         <div style="flex:1;text-align:center;padding:7px 6px;background:white;border-radius:8px;border:1px solid #EAECF0;">
           <div class="serif" style="font-size:36px;font-weight:800;color:{CA};line-height:1.0;">3</div>
@@ -3796,6 +3810,8 @@ def apply_quote_data(data: dict) -> None:
     _dl = data.get("delais") or {}
     from .residential.theme import delai_doc as _dd  # RPDF : délais dans la langue du document
     DELAI_VISITE, DELAI_INSTALLATION = (_dd(data, (_dl.get(k) or "").strip()) for k in ("visite_technique", "installation"))
+    global VISITE_AVANT_SIGNATURE  # fondateur 03/12/2026 — nouveaux rendus
+    VISITE_AVANT_SIGNATURE = bool(data.get("visite_avant_signature"))
     global SAVINGS_ESTIMATED, ECONOMIES_SANS_ANCRAGE, RENDUS_2511, UNE_OPTION_SANS_NUMERO, RENDUS_2611  # M10 ; ACAL1033 ; niveau 15 ; D-ACAL-114 ; ACAL1221
     SAVINGS_ESTIMATED, ECONOMIES_SANS_ANCRAGE, RENDUS_2511, UNE_OPTION_SANS_NUMERO, RENDUS_2611 = bool(data.get("savings_estimated")), _economies_sans_ancrage(data), bool(data.get("regles_pose_reelle") or data.get("phrases_pdf_2511")), bool(data.get("phrases_pdf_2511")) and data.get("scenario") in ("Avec batterie", "Sans batterie"), bool(data.get("phrases_pdf_2611"))
     # XSAL14/XSAL5 — structure (sections/notes) + options proposées (rendu seul,

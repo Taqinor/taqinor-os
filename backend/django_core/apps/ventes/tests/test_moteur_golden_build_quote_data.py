@@ -103,7 +103,10 @@ ETUDE_AGRICOLE = {
 #: message dit si l'empreinte SANS ces clés égale encore le golden — « egal »
 #: prouve que seule la table des libellés a bougé (aucune valeur du devis).
 #: Vider après la re-capture.
-LIBELLES_AJOUTES_DEPUIS_LA_CAPTURE = ()  # vidée après la re-capture du lot 8 (ACAL1221, runner CI du 26/11/2026)
+#: Fondateur 03/12/2026 — sous-titre de la visite (« Gratuite, sans
+#: engagement ») ; les fixtures BROUILLON non agricoles reçoivent aussi le
+#: drapeau ``visite_avant_signature`` (cas ouvert) : à re-capturer.
+LIBELLES_AJOUTES_DEPUIS_LA_CAPTURE = ('res_visite_gratuite',)
 
 #: Jeux d'options (nom → pdf_options). Les drapeaux ``_embed_*`` sont SERVEUR
 #: (hors liste blanche) : passés ici comme le fait ``generate_premium_devis_pdf``.

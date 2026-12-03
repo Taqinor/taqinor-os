@@ -132,6 +132,10 @@ export interface ProposalQuote {
    *  absent → l'accroche comparative est masquée, jamais inventée. */
   factures_mensuelles?: number[] | null;
   etude?: Record<string, unknown>;
+  /** Fondateur 03/12/2026 — drapeau des NOUVEAUX rendus (clé ADDITIVE, absente
+   *  sinon) : « Et après ? » commence par la visite technique gratuite, puis la
+   *  signature (`nextSteps`). Absent → la frise d'hier, signature d'abord. */
+  visite_avant_signature?: boolean;
 }
 
 /** Totaux d'options agrégés au niveau racine du contrat. */
@@ -3740,18 +3744,51 @@ export interface NextStep {
 }
 
 /**
- * WJ32 — Les 4 étapes après signature. Les DÉLAIS (48–72 h visite, 7–14 j
+ * WJ32 — Les 4 étapes du devis. Les DÉLAIS (48–72 h visite, 7–14 j
  * installation) sont des repères opérationnels standard TAQINOR — libellés
  * comme des fourchettes indicatives, jamais un engagement contractuel daté.
- * Toujours affichée (pas de dépendance à un champ backend) : c'est un
- * processus, pas un chiffre client — rien à masquer.
+ * Toujours affichée : c'est un processus, pas un chiffre client — rien à
+ * masquer.
+ *
+ * Fondateur 03/12/2026 — `visiteAvantSignature` (lu dans
+ * `quote.visite_avant_signature`, drapeau des NOUVEAUX rendus posé par le
+ * serveur, le même que lit le PDF) : la visite technique, gratuite et sans
+ * engagement, PREMIÈRE, puis la signature. Sans le drapeau (devis envoyé
+ * avant la coupure, ou serveur pas encore déployé) : la frise d'hier, au bit
+ * près — le client relit ce qu'il a reçu.
  */
-export function nextSteps(mode?: string | null, servies?: ReadonlyArray<SyntheseEtape> | null): NextStep[] {
+export function nextSteps(
+  mode?: string | null,
+  servies?: ReadonlyArray<SyntheseEtape> | null,
+  visiteAvantSignature = false,
+): NextStep[] {
   // AGQ33 (D-AGQ-11) — agricole : 5 étapes SANS délai chiffré, lues dans
   // `synthese_agricole.etapes_suivantes` quand le serveur les sert (AGQ30),
   // sinon les mêmes textes, locaux. Les trois autres modes gardent la frise
-  // WJ32 inchangée.
+  // WJ32 (visite d'abord pour les nouveaux rendus).
   if (mode === 'agricole') return etapesAgricole(servies);
+  const etapes = etapesWj32();
+  if (!visiteAvantSignature) return etapes;
+  const [signature, visite, ...suite] = etapes;
+  return [
+    {
+      ...visite,
+      body: 'Un technicien prend les mesures sur site, gratuitement et sans engagement, sous 48–72 h (délai indicatif).',
+      bodyAr: 'يأخذ فني القياسات في الموقع مجاناً ودون التزام، خلال 48 إلى 72 ساعة (أجل تقريبي).',
+      bodyEn: 'A technician takes the on-site measurements, free and with no commitment, within 48–72 h (indicative timeframe).',
+    },
+    {
+      ...signature,
+      body: 'Vous signez en ligne ci-dessus une fois que la visite a confirmé le devis. Votre conseiller Taqinor confirme la réception dans la journée.',
+      bodyAr: 'توقعون إلكترونياً أعلاه بعد أن تؤكد الزيارة العرض، ويؤكد مستشاركم الاستلام خلال اليوم نفسه.',
+      bodyEn: 'You sign online above once the visit has confirmed the quote. Your Taqinor advisor confirms receipt the same day.',
+    },
+    ...suite,
+  ];
+}
+
+/** WJ32 — la frise d'hier (signature d'abord), source des deux ordres. */
+function etapesWj32(): NextStep[] {
   return [
     {
       id: 'signature',
