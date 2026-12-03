@@ -1640,6 +1640,15 @@ def _faits_de_garanties(garanties):
              g.get('duree_libelle') or '') for g in garanties]
 
 
+def garanties_du_contrat_changees(contrat, lignes, lecture=None):
+    """Les lignes ou les durées ENREGISTRÉES sur la clôture diffèrent-elles de
+    celles que le contrat porte (son contenu figé s'il est émis ou signé —
+    ce que la clôture affiche) ? Un texte seul changé ne compte pas."""
+    lecture = lecture or Lecture(contrat.chantier)
+    actuelles = lecture.garanties_du_contrat('fr') or []
+    return _faits_de_garanties(actuelles) != _faits_de_garanties(lignes or [])
+
+
 def garanties_portees_au_contrat(contrat, lignes, lecture=None):
     """Les garanties ENREGISTRÉES sur la clôture pendant que le contrat est
     encore un brouillon : la liste à stocker sur le CONTRAT (une garantie par
