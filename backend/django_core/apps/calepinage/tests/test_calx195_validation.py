@@ -483,8 +483,9 @@ class PerteSystemeTest(SimpleTestCase):
         """ACAL1933 — la chaleur des panneaux omise (fiche sans NOCT ni Uc) :
         les deux pourcentages coïncident, mais PVGIS compte une perte que la
         chaîne ne compte pas ⇒ ``egales`` faux et l'étape nommée."""
-        omise = dict(CASCADE_SYSTEME['etapes'][3], kwh_apres=912.38,
-                     perte_kwh=0.0, perte_pct=0.0,
+        # Étape omise : la série ressort inchangée, sa perte se DÉRIVE de ses
+        # kWh (aucun littéral de perte en dur, politique CAL238).
+        omise = dict(_etape_kwh(12, 'thermique', 912.38, 912.38),
                      motif_omission='Ni NOCT ni Uc sur la fiche.')
         cascade = {'total_pct': 11.4, 'etapes_omises': ['thermique'],
                    'etapes': [*CASCADE_SYSTEME['etapes'][:3], omise,
