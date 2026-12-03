@@ -579,7 +579,7 @@ describe('EtapeElectrique — étape guidée de la coque (maquette Électrique)'
   function TemoinUrl() {
     return <p data-testid="temoin-url">{useLocation().search}</p>
   }
-  const rendreEtape = ({ builderApi = null, id = 7, contexte = undefined } = {}) => {
+  const rendreEtape = ({ builderApi = null, id = 7, contexte = undefined, ...atelier } = {}) => {
     const surCarte = document.createElement('div')
     document.body.appendChild(surCarte)
     const coque = { noeuds: { surCarte, panneau: null, pied: null }, prendrePied: () => () => {} }
@@ -588,7 +588,7 @@ describe('EtapeElectrique — étape guidée de la coque (maquette Électrique)'
         <Routes>
           <Route path="/calepinage/:id" element={(
             <ContexteCoque.Provider value={coque}>
-              <EtapeElectrique calepinageId={id} builderApi={api} contexte={contexte} ouvert="verdict-electrique"
+              <EtapeElectrique calepinageId={id} builderApi={api} contexte={contexte} ouvert="verdict-electrique" {...atelier}
                 action={{ libelle: 'Voir les résultats', onClick: () => {} }} />
               <TemoinUrl />
             </ContexteCoque.Provider>
@@ -934,6 +934,72 @@ describe('EtapeElectrique — étape guidée de la coque (maquette Électrique)'
     expect(calepinageApi.calepinages.evaluerElectrique).toHaveBeenCalledWith(7, {})
     expect(alerte).not.toHaveTextContent('module de ce toit')
     expect(alerte).not.toHaveTextContent('pas encore')
+  })
+
+  /* D-ACAL-169 (rejeu 3) — le serveur raccorde le calepinage ENREGISTRÉ : une pose à l'écran non enregistrée est
+     d'abord rangée par l'UNIQUE enregistrement de l'atelier (`enregistrerAvant`, comme « Générer le devis »). */
+  describe('D-ACAL-169 (rejeu 3) — « Raccorder automatiquement » sur une pose non enregistrée', () => {
+    const RIEN = 'Aucun panneau posé sur ce calepinage : il n’y a rien à raccorder.'
+    const SANS_CHAINE = { data: { electrique: { affectation: [], alertes: [RIEN] } } }
+    const VIDE = { manquantes: [], bloquants: [], alertes: [] }
+    const cliquer = (carte) => fireEvent.click(within(carte).getByRole('button', { name: 'Raccorder automatiquement' }))
+
+    it('pose dessinée non enregistrée ⇒ enregistrée AVANT le raccordement, jamais « Aucun panneau posé »', async () => {
+      servirEtape()
+      const enregistrerAvant = vi.fn().mockResolvedValue(true)
+      calepinageApi.calepinages.enregistrerEntreeElectrique.mockResolvedValue({ data: resultat() })
+      const carte = rendreEtape({ enregistrerAvant, aDesRetouches: () => true })
+      cliquer(carte)
+      await waitFor(() => expect(calepinageApi.calepinages.enregistrerEntreeElectrique).toHaveBeenCalled())
+      expect(enregistrerAvant).toHaveBeenCalledWith({ silencieux: true, sansDevis: true })
+      expect(enregistrerAvant.mock.invocationCallOrder[0])
+        .toBeLessThan(calepinageApi.calepinages.enregistrerEntreeElectrique.mock.invocationCallOrder[0])
+      expect(carte).not.toHaveTextContent('Aucun panneau posé')
+    })
+
+    it('enregistrement refusé ⇒ « Enregistrez la pose … » et un bouton, rien n’est raccordé', async () => {
+      servirEtape()
+      const enregistrerAvant = vi.fn().mockResolvedValue(false)
+      const carte = rendreEtape({ enregistrerAvant, aDesRetouches: () => true })
+      cliquer(carte)
+      const alerte = await within(carte).findByRole('alert')
+      expect(alerte).toHaveTextContent('Enregistrez la pose : le raccordement automatique lit le calepinage enregistré.')
+      expect(alerte).not.toHaveTextContent('Aucun panneau posé')
+      expect(calepinageApi.calepinages.enregistrerEntreeElectrique).not.toHaveBeenCalled()
+      fireEvent.click(within(carte).getByRole('button', { name: 'Enregistrer et raccorder' }))
+      await waitFor(() => expect(enregistrerAvant).toHaveBeenCalledTimes(2))
+    })
+
+    it('calepinage enregistré sans panneau ⇒ « Aucun panneau posé », sans enregistrement', async () => {
+      servirEtape()
+      const enregistrerAvant = vi.fn().mockResolvedValue(true)
+      calepinageApi.calepinages.enregistrerEntreeElectrique.mockResolvedValue(SANS_CHAINE)
+      calepinageApi.calepinages.evaluerElectrique.mockResolvedValue({ data: VIDE })
+      const carte = rendreEtape({ enregistrerAvant, aDesRetouches: () => false })
+      cliquer(carte)
+      const alerte = await within(carte).findByRole('alert')
+      await waitFor(() => expect(alerte).toHaveTextContent(RIEN))
+      expect(enregistrerAvant).not.toHaveBeenCalled()
+      expect(alerte).not.toHaveTextContent('tension à vide')
+    })
+
+    it('fiche du module incomplète ⇒ la fiche est nommée et ouverte, jamais la liste brute des champs', async () => {
+      servirEtape()
+      // Fiche incomplète : le serveur s'arrête aux manquantes, sans l'alerte « rien à raccorder » (`sans_chaine.py`).
+      calepinageApi.calepinages.enregistrerEntreeElectrique.mockResolvedValue({ data: { electrique: { affectation: [] } } })
+      calepinageApi.calepinages.evaluerElectrique.mockResolvedValue({ data: {
+        ...VIDE, manquantes: ['module : tension à vide (Voc)', 'module : courant de court-circuit (Isc)'] } })
+      const nom = entree().materiel.module.designation
+      const carte = rendreEtape({ enregistrerAvant: vi.fn().mockResolvedValue(true), aDesRetouches: () => false })
+      cliquer(carte)
+      const alerte = await within(carte).findByRole('alert')
+      await waitFor(() => expect(alerte).toHaveTextContent(`La fiche du module « ${nom} » est incomplète`))
+      expect(alerte).not.toHaveTextContent('tension à vide')
+      expect(alerte).not.toHaveTextContent('court-circuit')
+      expect(alerte).not.toHaveTextContent('Aucun panneau posé')
+      fireEvent.click(within(carte).getByRole('button', { name: 'Ouvrir les fiches équipements' }))
+      expect(new URLSearchParams(screen.getByTestId('temoin-url').textContent).get('onglet')).toBe('fiches')
+    })
   })
 
   /* Item 12 (T4-U4-012, côté écran) — « Raccorder automatiquement » forme des chaînes, mais le serveur les juge hors plage
