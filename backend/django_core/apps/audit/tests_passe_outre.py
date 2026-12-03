@@ -142,6 +142,20 @@ class RefusEtFranchirTests(TestCase):
         # Le corps reçu n'est jamais modifié en place.
         self.assertNotIn('passe_outre', corps)
 
+    def test_effet_annonce_au_directeur_seulement(self):
+        corps = {'detail': 'Cet acte est émis.'}
+        effet = 'Le contrat sera réémis en version 3.'
+        marque = passe_outre.marquer(corps, _requete(self.directeur), effet=effet)
+        self.assertEqual(marque['passe_outre_effet'], effet)
+        self.assertEqual(marque['detail'], 'Cet acte est émis.')
+        equipe = passe_outre.marquer(corps, _requete(self.responsable), effet=effet)
+        self.assertEqual(equipe, corps)
+        with self.assertRaises(ConflitEtat) as refus:
+            passe_outre.franchir(corps, request=_requete(self.directeur),
+                                 objet=self.societe, geste='Essai', effet=effet)
+        self.assertEqual(
+            str(refus.exception.detail['passe_outre_effet']), effet)
+
     def test_refus_d_un_texte_seul(self):
         exc = passe_outre.refus('Document figé.', _requete(self.directeur))
         self.assertIsInstance(exc, ConflitEtat)

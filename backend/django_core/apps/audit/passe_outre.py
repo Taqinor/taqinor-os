@@ -44,6 +44,9 @@ ENTETE = 'X-Taqinor-Passe-Outre'
 VALEUR = 'directeur'
 #: Clé ajoutée au corps d'un refus qu'un Directeur peut passer outre.
 CLE = 'passe_outre'
+#: Clé de la CONSÉQUENCE annoncée au Directeur avant son oui (« le contrat
+#: sera réémis en version 3 », « ses 2 paiements seront supprimés avec elle »).
+CLE_EFFET = 'passe_outre_effet'
 #: Début de la ligne écrite au journal d'activité.
 PREFIXE_JOURNAL = 'Passe-outre du directeur'
 
@@ -94,20 +97,27 @@ def accorde(request=None, user=None):
     return demande(requete) and est_directeur(_utilisateur(requete, user))
 
 
-def marquer(corps, request=None, user=None):
+def marquer(corps, request=None, user=None, effet=None):
     """Le corps d'un refus de gel, marqué ``passe_outre: "directeur"`` quand
     celui qui le reçoit est Directeur — c'est ce que l'écran lit pour lui
-    proposer « Passer outre ». Inchangé pour tout autre compte."""
+    proposer « Passer outre ». Inchangé pour tout autre compte.
+
+    ``effet`` : la conséquence du passe-outre, en une phrase française, relue
+    dans le dialogue après la phrase du refus (``passe_outre_effet``). La
+    phrase du refus, elle, reste celle de l'équipe : on n'y écrit jamais ce
+    que seul le Directeur peut faire."""
     if not isinstance(corps, dict):
         corps = {'detail': corps}
     if est_directeur(_utilisateur(request, user)):
         corps = {**corps, CLE: VALEUR}
+        if effet:
+            corps[CLE_EFFET] = str(effet)
     return corps
 
 
-def refus(corps, request=None, user=None, code=None):
+def refus(corps, request=None, user=None, code=None, effet=None):
     """Le ``ConflitEtat`` (409) d'un gel par statut, marqué pour un Directeur."""
-    return ConflitEtat(marquer(corps, request, user), code)
+    return ConflitEtat(marquer(corps, request, user, effet), code)
 
 
 def tracer(objet, geste, *, request=None, user=None,
@@ -125,14 +135,14 @@ def tracer(objet, geste, *, request=None, user=None,
 
 
 def franchir(corps, *, request=None, user=None, objet=None, geste='',
-             action='update', changes=None, code=None):
+             action='update', changes=None, code=None, effet=None):
     """À appeler là où un GEL PAR STATUT refuse.
 
     Passe-outre accordé → écrit la ligne de journal et rend ``True`` : la
     garde laisse passer. Sinon lève le 409 ``ConflitEtat`` de ``corps``,
-    marqué pour un Directeur."""
+    marqué pour un Directeur (avec ``effet``, la conséquence annoncée)."""
     if not accorde(request, user):
-        raise refus(corps, request, user, code)
+        raise refus(corps, request, user, code, effet)
     tracer(objet, geste, request=request, user=user,
            action=action, changes=changes)
     return True

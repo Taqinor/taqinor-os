@@ -38,6 +38,9 @@ if facture.statut != Facture.Statut.BROUILLON:
         request=self.request, objet=facture, geste="Suppression d'une facture émise")
 ```
 
+- `effet="…"` annonce au Directeur la conséquence du passe-outre (« le contrat sera réémis en version 3 »,
+  « ses 2 paiements seront supprimés avec elle ») : clé `passe_outre_effet`, relue dans le dialogue après la
+  phrase du refus. La phrase du refus reste celle de l'équipe.
 - Une couche service sans requête reçoit de sa vue le booléen `passe_outre.accorde(request)` et appelle
   `passe_outre.tracer(objet, geste, user=user)` elle-même.
 - Côté écran, pour le Directeur (`useEstDirecteur()`), ne plus masquer ni désactiver le geste gelé : la requête

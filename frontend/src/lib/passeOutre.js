@@ -38,12 +38,22 @@ export function messageDuRefus(error) {
     : 'Ce document est figé.'
 }
 
-/** Le texte du dialogue — une seule formulation pour tout l'ERP. */
-export function texteDuDialogue(message) {
+/** La conséquence annoncée par le serveur (`passe_outre_effet`) : « le contrat
+ *  sera réémis en version 3 », « ses 2 paiements seront supprimés avec elle ».
+ *  Chaîne vide quand le geste n'a pas d'autre effet que lui-même. */
+export function effetDuPasseOutre(error) {
+  const effet = error?.response?.data?.passe_outre_effet
+  return typeof effet === 'string' ? effet.trim() : ''
+}
+
+/** Le texte du dialogue — une seule formulation pour tout l'ERP : la phrase
+ *  du refus, la conséquence si le serveur en annonce une, puis la règle. */
+export function texteDuDialogue(message, effet = '') {
   return {
     title: 'Passer outre en tant que directeur ?',
-    description: `${message} Ce blocage est la règle de l'équipe : vous pouvez `
-      + "le passer outre. Le geste sera inscrit au journal d'activité.",
+    description: `${message} ${effet ? `${effet} ` : ''}Ce blocage est la règle `
+      + "de l'équipe : vous pouvez le passer outre. Le geste sera inscrit au "
+      + "journal d'activité.",
     confirmLabel: 'Passer outre',
     cancelLabel: 'Annuler',
     destructive: true,
@@ -52,8 +62,8 @@ export function texteDuDialogue(message) {
 
 let demander = null
 
-/** Branche la question (appelé par `ConfirmProvider`). `poser(message)` rend
- *  une promesse — vrai si le Directeur a confirmé. Rend la fonction qui
+/** Branche la question (appelé par `ConfirmProvider`). `poser(message, effet)`
+ *  rend une promesse — vrai si le Directeur a confirmé. Rend la fonction qui
  *  débranche. */
 export function brancherDemandePasseOutre(poser) {
   demander = typeof poser === 'function' ? poser : null
@@ -62,10 +72,10 @@ export function brancherDemandePasseOutre(poser) {
 
 /** Pose la question au Directeur. Sans dialogue branché, ou s'il échoue :
  *  « non » (le refus du serveur tient). */
-export function demanderPasseOutre(message) {
+export function demanderPasseOutre(message, effet = '') {
   if (!demander) return Promise.resolve(false)
   try {
-    return Promise.resolve(demander(message)).then((v) => v === true, () => false)
+    return Promise.resolve(demander(message, effet)).then((v) => v === true, () => false)
   } catch {
     return Promise.resolve(false)
   }

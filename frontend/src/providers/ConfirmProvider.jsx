@@ -52,7 +52,7 @@ export function ConfirmProvider({ children }) {
   // CE dialogue : un refus de gel marqué par le serveur y est relu, puis la
   // requête est rejouée (`api/axios.js`, `lib/passeOutre.js`).
   useEffect(
-    () => brancherDemandePasseOutre((message) => confirm(texteDuDialogue(message))),
+    () => brancherDemandePasseOutre((message, effet) => confirm(texteDuDialogue(message, effet))),
     [confirm],
   )
 

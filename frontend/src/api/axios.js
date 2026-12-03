@@ -26,7 +26,8 @@ import { signalerErreurRequete } from '../lib/journalProblemes'
 import { noterRequete } from '../lib/tamponDiagnostic'
 // Passe-outre du directeur (03/12/2026) — module pur, branché par ConfirmProvider.
 import {
-  avecPasseOutre, demanderPasseOutre, estRefusFranchissable, messageDuRefus,
+  avecPasseOutre, demanderPasseOutre, effetDuPasseOutre, estRefusFranchissable,
+  messageDuRefus,
 } from '../lib/passeOutre'
 
 const ORIGIN = originFrom(import.meta.env.VITE_API_URL)
@@ -166,11 +167,12 @@ api.interceptors.response.use(
     // Passe-outre du directeur (règle fondateur du 03/12/2026) — un gel par
     // statut que le serveur a marqué `passe_outre: "directeur"` (il ne le fait
     // que pour un Directeur) se PROPOSE au lieu de se subir : la phrase du
-    // refus est relue dans un dialogue, et sur « Passer outre » la MÊME requête
-    // repart avec l'en-tête. Une fois par requête ; un « non » laisse le refus
-    // tel quel, sans second message par-dessus le dialogue.
+    // refus (et la conséquence que le serveur annonce) est relue dans un dialogue,
+    // et sur « Passer outre » la MÊME requête repart avec l'en-tête. Une fois par
+    // requête ; un « non » laisse le refus tel quel, sans second message
+    // par-dessus le dialogue.
     if (estRefusFranchissable(error)) {
-      if (await demanderPasseOutre(messageDuRefus(error))) {
+      if (await demanderPasseOutre(messageDuRefus(error), effetDuPasseOutre(error))) {
         return api(avecPasseOutre(originalRequest))
       }
       return Promise.reject(error)
