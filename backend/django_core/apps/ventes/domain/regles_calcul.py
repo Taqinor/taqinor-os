@@ -427,12 +427,15 @@ INCLINAISON_TOIT_PLAT_SUPPOSEE_DEG = 20
 #: (``pvgis_profils.PVGIS_ANGLE_DEG``, tables relevées à 20°) au lieu de 30°.
 #: Même mécanique que :data:`COUPURE_SCHEMA_ATS_SRM` (le niveau 15 n'est pas
 #: rendu courant) : un brouillon jamais envoyé et tout devis envoyé à partir de
-#: ce jour suivent 20° ; un devis envoyé avant garde 30°. Revue du 03/12/2026
-#: (constat 1) : la date ne décide QUE pour un devis qui n'a AUCUNE production
-#: rangée ; sinon l'angle RANGÉ avec elle décide (absent : 30°) —
-#: ``inclinaison_residentielle`` (étude horaire) et ``inclinaison_etudes`` (C&I,
-#: pompage). Le JOUR de la décision, comme COUPURE_SCHEMA_ATS_SRM.
-COUPURE_INCLINAISON_20 = (2026, 12, 3)
+#: ce jour suivent 20° ; un devis envoyé avant garde 30°. Revues du 03/12/2026 :
+#: la date ne décide QUE pour un devis sorti du brouillon qui n'a AUCUNE
+#: production rangée (5 des 122 devis envoyés en 60 jours) ; sinon l'angle RANGÉ
+#: avec elle décide (un bloc sans angle rangé : 30°) — ``inclinaison_residentielle``
+#: (étude horaire) et ``inclinaison_etudes`` (C&I, pompage). LE LENDEMAIN du
+#: déploiement attendu le 03/12/2026 : un devis sans bloc envoyé le 03/12 AVANT le
+#: déploiement (manuel) garde 30° sur la page de son client. À DÉPLACER au
+#: lendemain du jour réel si le déploiement glisse.
+COUPURE_INCLINAISON_20 = (2026, 12, 4)
 
 
 def inclinaison_20_ouverte(devis) -> bool:

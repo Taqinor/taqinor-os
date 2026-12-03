@@ -186,7 +186,7 @@ class ReglesCalculTests(SimpleTestCase):
         from apps.parametres import pvgis_profils as pp
         from apps.ventes.domain.regles_calcul import (
             COUPURE_INCLINAISON_20, angle_suppose_du_devis, inclinaison_20_ouverte)
-        self.assertEqual(COUPURE_INCLINAISON_20, (2026, 12, 3))
+        self.assertEqual(COUPURE_INCLINAISON_20, (2026, 12, 4))  # lendemain du déploiement (revue 2)
         apres = datetime(*COUPURE_INCLINAISON_20, 8, 0, tzinfo=timezone.utc)
         avant = apres - timedelta(days=1)
 
@@ -197,7 +197,9 @@ class ReglesCalculTests(SimpleTestCase):
                        devis(statut='accepte', date_envoi=None, date_creation=apres), None, SimpleNamespace()):
             self.assertTrue(inclinaison_20_ouverte(ouvert))
             self.assertEqual(angle_suppose_du_devis(ouvert), 20)
-        for envoye_avant in (ferme, devis(statut='accepte', date_envoi=None), devis(statut='refuse', date_envoi=avant)):
+        le_03_au_soir = datetime(2026, 12, 3, 20, 0, tzinfo=timezone.utc)  # revue 2, constat 1 : jour du déploiement
+        for envoye_avant in (ferme, devis(statut='accepte', date_envoi=None), devis(statut='refuse', date_envoi=avant),
+                             devis(statut='envoye', date_envoi=le_03_au_soir)):
             self.assertFalse(inclinaison_20_ouverte(envoye_avant))
             self.assertEqual(angle_suppose_du_devis(envoye_avant), 30)
         with pp.plan_suppose(angle_suppose_du_devis(ferme)):

@@ -145,7 +145,7 @@ def etude_ci_preview(request):
         etude = etude_ci_de_l_ecran(devis, corps['lignes'], entrees, vu=vu)
     if etude is None:
         from .domain.inclinaison_etudes import plan_de_l_etude_ci
-        with plan_de_l_etude_ci(vu):  # 03/12/2026 : l'angle de la production rangée (30° s'il manque)
+        with plan_de_l_etude_ci(vu):  # 03/12/2026 : l'angle de la production rangée (sans angle : 30°)
             etude = etudier_ci(company, entrees, devis=vu, lead=lead)
     return Response({
         'entrees_resolues': etude['entrees_resolues'],
