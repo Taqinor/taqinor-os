@@ -81,16 +81,16 @@ class InclinaisonDefaut20Test(SimpleTestCase):
         import importlib
         from unittest import mock
         mod = importlib.import_module('apps.parametres.migrations.0149_inclinaison_defaut_20')
-        Modele = mock.MagicMock()
-        apps = mock.MagicMock()
-        apps.get_model.return_value = Modele
-        mod._passer_a_20(apps, None)
-        Modele.objects.filter.assert_called_once_with(inclinaison_defaut_deg=30)
-        Modele.objects.filter.return_value.update.assert_called_once_with(inclinaison_defaut_deg=20)
-        Modele.reset_mock()
-        mod._revenir_a_30(apps, None)
-        Modele.objects.filter.assert_called_once_with(inclinaison_defaut_deg=20)
-        Modele.objects.filter.return_value.update.assert_called_once_with(inclinaison_defaut_deg=30)
+        for sens, de, vers in ((mod._passer_a_20, 30, 20), (mod._revenir_a_30, 20, 30)):
+            Modele = mock.MagicMock()
+            Modele.objects.filter.return_value.order_by.return_value.values_list.return_value \
+                .iterator.return_value = iter([4, 9])
+            apps = mock.MagicMock()
+            apps.get_model.return_value = Modele
+            sens(apps, None)
+            self.assertEqual(Modele.objects.filter.call_args_list,
+                             [mock.call(inclinaison_defaut_deg=de), mock.call(pk__in=[4, 9])])
+            Modele.objects.filter.return_value.update.assert_called_once_with(inclinaison_defaut_deg=vers)
 
 
 class BillingModelTest(TestCase):

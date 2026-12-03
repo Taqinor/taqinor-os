@@ -15,7 +15,7 @@ from django.test.utils import CaptureQueriesContext
 
 from apps.calepinage.models import Calepinage
 from apps.calepinage.services import simulation
-from apps.calepinage.services.plan_par_defaut import pente_supposee_deg, simuler_plan_par_defaut
+from apps.calepinage.services.plan_par_defaut import _pente_supposee_deg, simuler_plan_par_defaut
 from apps.calepinage.tests.test_calx5_simulation import MATERIEL, REGLAGES, _ClientRejoue
 from authentication.models import Company
 
@@ -69,8 +69,8 @@ class PlanParDefautTest(TestCase):
 
     def test_pente_non_declaree_supposee_et_dite_pente_declaree_respectee(self):
         suppose = self._plan()
-        self.assertEqual(suppose['pente_deg'], pente_supposee_deg())
-        self.assertEqual(pente_supposee_deg(), 20.0)  # fondateur 03/12/2026 (30° avant)
+        self.assertEqual(suppose['pente_deg'], _pente_supposee_deg())
+        self.assertEqual(_pente_supposee_deg(), 20.0)  # fondateur 03/12/2026 (30° avant)
         # (B1 — les manques de la fiche d'essai, dits à part, ne sont pas le sujet de ce test.)
         self.assertEqual([s['champ'] for s in suppose['suppositions'] if s['code'] != 'fiche_module_incomplete'],
                          ['inclinaison_deg', 'type_toiture'])
@@ -231,8 +231,8 @@ class PenteSupposeeTest(SimpleTestCase):
     def test_pente_supposee_suit_le_plan_et_la_phrase_dit_sa_valeur(self):
         from apps.calepinage.services.plan_par_defaut import MESSAGE_PENTE_SUPPOSEE
         from apps.parametres.pvgis_profils import plan_suppose
-        self.assertEqual(pente_supposee_deg(), 20.0)
+        self.assertEqual(_pente_supposee_deg(), 20.0)
         with plan_suppose(30):
-            self.assertEqual(pente_supposee_deg(), 30.0)
-        self.assertTrue((MESSAGE_PENTE_SUPPOSEE % pente_supposee_deg()).startswith(
+            self.assertEqual(_pente_supposee_deg(), 30.0)
+        self.assertTrue((MESSAGE_PENTE_SUPPOSEE % _pente_supposee_deg()).startswith(
             'Pente du toit supposée à 20° : '))

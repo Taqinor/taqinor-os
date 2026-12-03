@@ -20,7 +20,7 @@ import re
 AZIMUT_SUD_DEG = 180.0
 #: La pente supposée quand le lead n'en déclare aucune (Q1 du 23/11) est
 #: l'inclinaison SUPPOSÉE de l'ERP (fondateur 03/12/2026 : 20°, plus 30°) :
-#: :func:`pente_supposee_deg`, dite avec sa valeur.
+#: :func:`_pente_supposee_deg`, dite avec sa valeur.
 MESSAGE_PENTE_SUPPOSEE = ('Pente du toit supposée à %g° : renseigner « Inclinaison » sur la fiche du lead '
                           'ou tracer le toit au calepinage.')
 #: L'identifiant du seul pan du toit supposé.
@@ -42,7 +42,7 @@ A_RENSEIGNER_POSE = (A_TRACER_LE_TOIT + ' pour la confirmer ; « Type de toiture
                      'change que pour un toit plat (« Terrasse béton » : pose sur châssis)')
 
 
-def pente_supposee_deg():
+def _pente_supposee_deg():
     """La pente du toit supposé : l'inclinaison supposée du calcul en cours
     (``pvgis_profils.angle_suppose_deg`` — 20°, ou celle posée par l'appelant)."""
     from apps.parametres.pvgis_profils import angle_suppose_deg
@@ -154,7 +154,7 @@ def simuler_plan_par_defaut(company, lat, lon, kwc, *, pente=None, azimut=AZIMUT
 
     ``lat`` / ``lon`` à ``None`` : le point du lead ``lead_id`` (repère toit, sinon ville de
     référence), lu par la simulation comme pour une pose de ce lead ;
-    ``pente`` : la pente déclarée du lead (``None`` ⇒ :func:`pente_supposee_deg`, dite dans ``suppositions``) ;
+    ``pente`` : la pente déclarée du lead (``None`` ⇒ :func:`_pente_supposee_deg`, dite dans ``suppositions``) ;
     ``pertes`` : postes saisis (``None`` ⇒ aucun : les valeurs de départ de la cascade) ;
     ``produits`` : ``{module, onduleur}`` identifiants produit (le matériel du moteur ;
     un rôle absent garde la résolution du calepinage) ; ``nb_panneaux`` : le compte de la
@@ -180,7 +180,7 @@ def simuler_plan_par_defaut(company, lat, lon, kwc, *, pente=None, azimut=AZIMUT
         materiel = resoudre_materiel(company, imposes, calepinage=pivot)
     nb, watt, watt_document = _taille(kwc, float(((materiel or {}).get('module') or {}).get('pmax_wc') or 0),
                                       nb_panneaux)
-    pente_deg = float(pente) if pente is not None else pente_supposee_deg()
+    pente_deg = float(pente) if pente is not None else _pente_supposee_deg()
     flush, pose_dite = _pose_supposee(type_installation, type_toiture)
     pivot.roof_layout = _document_du_plan(lat, lon, nb, pente_deg=pente_deg, azimut_deg=float(azimut),
                                           watt_document=watt_document, flush=flush)
