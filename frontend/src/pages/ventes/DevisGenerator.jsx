@@ -2054,7 +2054,6 @@ export default function DevisGenerator({
             déjà chargé pour « Auto-remplir » (pas de second aller-retour). */}
         <DevisOffresTailles devisId={editId} modeInstallation={modeInstallation} produits={produits}
                             modifiable={editDevis?.modifiable} versionDevis={editDevis?.updated_at} devis={editDevis} estDirecteur={estDirecteur}
-                            raisonNonModifiable={editDevis?.raison_non_modifiable}
                             onDevisRecompose={rechargerDevisRecompose}
                             onDevisEcrit={armerJeton} />
 

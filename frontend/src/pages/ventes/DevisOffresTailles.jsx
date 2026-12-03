@@ -332,7 +332,8 @@ function TierCard({
  *                                          serveur (QJR516). `false` ⇒
  *                                          « Appliquer » désactivé, avec
  *                                          `raisonNonModifiable` affichée.
- * @param {string}        [raisonNonModifiable]
+ * @param {string}        [raisonNonModifiable]  À défaut, celle du `devis`
+ *                                          (`raison_non_modifiable`).
  * @param {object}        [devis]          Le devis (`statut`, `is_active`) :
  *                                          pour le Directeur, un gel par seul
  *                                          statut n'éteint pas « Appliquer »
@@ -581,7 +582,7 @@ export default function DevisOffresTailles({
                 saving={tailleEnCours === offre.cle}
                 erreurs={erreursParTaille[offre.cle] || []}
                 refusAppliquer={modifiable === false && !gelFranchi
-                  ? (raisonNonModifiable || 'Ce devis ne peut plus être modifié — révisez-le pour créer une nouvelle version.')
+                  ? (raisonNonModifiable || devis?.raison_non_modifiable || 'Ce devis ne peut plus être modifié — révisez-le pour créer une nouvelle version.')
                   : null}
               />
             ))}
