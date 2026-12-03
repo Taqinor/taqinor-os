@@ -294,7 +294,7 @@ def etude_ci_calculee(devis, preparation, lignes=None, *, entrees=None):
     devis = avec_lignes(devis, lignes)
     params, base = preparation['params'], preparation['base']
     corps = dict(entrees or {}, mode=preparation['mode'], taille_explicite_kwc=preparation['kwc'])
-    with plan_de_l_etude_ci(devis):  # 03/12/2026 : l'angle de la production figée (30° s'il manque)
+    with plan_de_l_etude_ci(devis, sans_figee=bool(base)):  # l'angle de la production figée (rangé, sinon 30°)
         etude = etudier_ci(
             preparation['company'], corps,
             devis=devis, lead=getattr(devis, 'lead', None),

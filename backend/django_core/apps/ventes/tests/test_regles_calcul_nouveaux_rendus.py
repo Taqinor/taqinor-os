@@ -349,6 +349,28 @@ class ReglesCalculTests(SimpleTestCase):
         self.assertEqual(_angle_du_devis_lie(SimpleNamespace(devis=devis())), 30)
         self.assertEqual(_angle_du_devis_lie(SimpleNamespace(devis=None)), 20)
 
+    def test_revue2_constat_6_ci_brouillon_seule_la_production_figee_fige_l_angle(self):
+        # Revue 2 du 03/12/2026, constat 6 : un brouillon C&I sans production FIGÉE
+        # suit la règle du jour (20°), même avec une production d'étude rangée
+        # périmée ; sorti du brouillon, la production rangée décide (absent : 30°) ;
+        # une base de la pose réelle qui remplace la production figée la fait taire.
+        from apps.parametres.pvgis_profils import angle_suppose_deg
+        from apps.ventes.domain.inclinaison_etudes import angle_de_l_etude_ci, plan_de_l_etude_ci
+
+        def devis(statut='brouillon', **params):
+            return SimpleNamespace(regles_calcul=14, statut=statut, date_envoi=None, date_creation=None,
+                                   mode_installation='commercial', etude_params=params)
+        perimee = {'production': {'annuelle_kwh': 1.0}}  # rangée avant le 03/12 : sans angle
+        self.assertEqual(angle_de_l_etude_ci(devis(etude_ci=perimee)), 20)
+        self.assertEqual(angle_de_l_etude_ci(devis('envoye', etude_ci=perimee)), 30)
+        self.assertEqual(angle_de_l_etude_ci(devis('envoye', etude_ci={'production': {
+            'inclinaison_supposee_deg': 20}})), 20)
+        figee = {'inclinaison_supposee_deg': 30}
+        self.assertEqual(angle_de_l_etude_ci(devis(production_figee=figee, etude_ci=perimee)), 30)
+        self.assertEqual(angle_de_l_etude_ci(devis(production_figee=figee), sans_figee=True), 20)
+        with plan_de_l_etude_ci(devis(production_figee=figee), sans_figee=True):
+            self.assertEqual(angle_suppose_deg(), 20)
+
     def test_visite_avant_signature_nouveaux_rendus_coupure_du_02_12(self):
         # Fondateur 03/12/2026 — la visite technique (gratuite, sans engagement)
         # avant la signature dans « Prochaines étapes » : nouveaux rendus
