@@ -7,8 +7,8 @@
    `toitureDesignHarnessCalepinage` et `toitureDesignHarnessNavigation` (si le
    test en a besoin) s'importent AVANT ce module, car il charge l'écran.
    Il n'est pas collecté comme test (pas de suffixe `.test.`). */
-import { vi } from 'vitest'
-import { render } from '@testing-library/react'
+import { vi, beforeEach, afterEach } from 'vitest'
+import { render, cleanup } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import crmApi from '../api/crmApi'
 import ToitureDesign from '../pages/ventes/ToitureDesign'
@@ -82,6 +82,22 @@ export function reinitialiserBoot(extra = {}) {
   serializeLayout.mockReturnValue(LAYOUT)
   snapshot.mockReturnValue(null)
   brancherBoot(extra)
+}
+
+/** Crochets communs des suites du mode calepinage : boot remis à zéro avant chaque cas, nettoyage après. */
+export function installerHooksCalepinage() {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    reinitialiserBoot()
+  })
+  afterEach(() => {
+    cleanup(); vi.clearAllMocks()
+    // ACAL1731 — l'étape où l'on s'arrête est mémorisée par calepinage : aucune fuite d'un cas au suivant.
+    try {
+      Object.keys(window.localStorage).filter((k) => k.startsWith('calepinage.etape.'))
+        .forEach((k) => window.localStorage.removeItem(k))
+    } catch { /* stockage refusé : rien à nettoyer */ }
+  })
 }
 
 /** Boot minimal des câblages CALX : builder réduit à `serializeLayout`/`snapshot`. */

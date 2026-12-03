@@ -50,6 +50,16 @@ export function identityRailMock(boutons = []) {
   }
 }
 
+/** Rail de contexte RÉEL réduit à l'onglet Historique (`TimelineTab` + composer), enfants réseau neutralisés. */
+export async function contextRailTimelineMock() {
+  const { default: TimelineTab } = await import('../features/crm/workspace/TimelineTab')
+  return { default: (p) => (
+    <TimelineTab state={p.state} historique={p.historique} refreshHistorique={p.refreshHistorique}
+      composer={p.state.composer} setComposer={(patch) => p.dispatch({ type: 'SET_COMPOSER', patch })}
+      resetComposer={() => p.dispatch({ type: 'RESET_COMPOSER' })} />
+  ) }
+}
+
 /** `crmApi` pour les suites qui montent les SECTIONS réelles (relance, photo-toit, ville). */
 export function crmApiSections(surcharge = {}) {
   return {

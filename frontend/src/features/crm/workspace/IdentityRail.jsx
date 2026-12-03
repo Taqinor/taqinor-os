@@ -207,7 +207,11 @@ export default function IdentityRail({ state, onAction, users = [], archiveBusy 
     // est pré-ouvert ICI, dans le tap (patron VX48), puis dirigé vers l'atelier.
     // Sans `noopener` (il rendrait null) ; le lien opener est coupé à la main.
     const onglet = window.open('', '_blank')
-    if (onglet) { try { onglet.opener = null } catch { /* sans effet */ } }
+    if (onglet) {
+      try { onglet.opener = null } catch (err) {
+        console.warn('IdentityRail.ouvrirModuleCalepinage : lien opener non coupé (l’onglet s’ouvre quand même)', err)
+      }
+    }
     try {
       const res = await calepinageApi.calepinages.depuisLead(leadId)
       const id = res?.data?.calepinage

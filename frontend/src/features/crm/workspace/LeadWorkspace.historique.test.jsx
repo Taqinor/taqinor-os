@@ -16,14 +16,7 @@ import crmApi from '../../../api/crmApi'
 vi.mock('../../../pages/crm/leads/LeadDevisPanel', () => ({ default: () => null }))
 vi.mock('../../../pages/crm/leads/SigneDialog', () => ({ default: () => null }))
 // Le rail de contexte RÉEL (onglet Historique + composer), enfants réseau neutralisés.
-vi.mock('./ContextRail', async () => {
-  const { default: TimelineTab } = await import('./TimelineTab')
-  return { default: (p) => (
-    <TimelineTab state={p.state} historique={p.historique} refreshHistorique={p.refreshHistorique}
-      composer={p.state.composer} setComposer={(patch) => p.dispatch({ type: 'SET_COMPOSER', patch })}
-      resetComposer={() => p.dispatch({ type: 'RESET_COMPOSER' })} />
-  ) }
-})
+vi.mock('./ContextRail', async () => (await import('../../../test/leadWorkspaceMocks')).contextRailTimelineMock())
 vi.mock('./IdentityRail', () => ({ default: () => <div data-testid="identity-rail" /> }))
 
 vi.mock('../../../api/crmApi', async () => (await import('../../../test/leadWorkspaceMocks')).crmApiLeadWorkspace({

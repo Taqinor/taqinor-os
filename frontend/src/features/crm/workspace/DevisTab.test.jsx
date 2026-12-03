@@ -1,6 +1,6 @@
 import { sansRecommande } from '../../../test/fixtures/offresTailles'
-import { describe, it, expect, vi, afterEach, beforeAll } from 'vitest'
-import { render, screen, cleanup, waitFor, within } from '@testing-library/react'
+import { describe, it, expect, vi } from 'vitest'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { configureStore } from '@reduxjs/toolkit'
@@ -9,6 +9,7 @@ import { initState } from './draftCore'
 import { exempleContrat, documentContrat } from '../../../test/fixtures/contractSamples'
 import { toast } from '../../../ui'
 import DevisTab from './DevisTab'
+import { leadState, ouvrirEnvoi, installerHooksDevisTab } from '../../../test/devisTabHarness'
 import ventesApi from '../../../api/ventesApi'
 import { openPdfBlob } from '../../../utils/pdfBlob'
 import {
@@ -101,19 +102,7 @@ vi.mock('../../../api/crmApi', () => ({
   },
 }))
 
-beforeAll(() => {
-  if (!window.HTMLElement.prototype.scrollIntoView) window.HTMLElement.prototype.scrollIntoView = () => {}
-})
-afterEach(() => { cleanup(); vi.clearAllMocks() })
 
-const leadState = (leadOverrides = {}) => initState({
-  lead: {
-    id: 7, nom: 'Karim', telephone: '0612345678', whatsapp: '',
-    devis: [], devis_auto: { pret: true, manquants: [], message: null },
-    ...leadOverrides,
-  },
-  mode: 'edit',
-})
 
 const waState = (overrides = {}) => ({ selected: [], langue: 'fr', preview: null, ...overrides })
 
@@ -835,13 +824,8 @@ const SECTIONS_SEULES = {
   economies: true, jour_type: true, gammes: true,
 }
 const TOUTES_SECTIONS = { ...SECTIONS_SEULES, taille_eco: true, taille_max: true }
-// ALEA52 — la boîte d'envoi montre les trois canaux d'abord ; niveau, OTP,
-// sections et options 1/2/3 vivent sous « Avancé » (replié par défaut) :
-// `avance` (vrai par défaut) déplie ce panneau pour les tests de réglages.
-const ouvrirEnvoi = async (user, { avance = true } = {}) => {
-  await user.click(screen.getByRole('button', { name: /Envoyer au client/ }))
-  if (avance) await user.click(screen.getByRole('button', { name: /Avancé/ }))
-}
+
+installerHooksDevisTab()
 
 describe('L5 — Page client / WhatsApp / Aperçu interne (par devis, via le dialogue d’envoi)', () => {
   const devis1 = {

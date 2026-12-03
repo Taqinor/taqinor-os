@@ -15,14 +15,7 @@ import crmApi from '../../../api/crmApi'
 vi.mock('../../../pages/crm/leads/LeadDevisPanel', () => ({ default: () => null }))
 vi.mock('../../../pages/crm/leads/SigneDialog', () => ({ default: () => null }))
 // Rail de contexte RÉEL (onglet Historique) : on doit VOIR la ligne relue.
-vi.mock('./ContextRail', async () => {
-  const { default: TimelineTab } = await import('./TimelineTab')
-  return { default: (p) => (
-    <TimelineTab state={p.state} historique={p.historique} refreshHistorique={p.refreshHistorique}
-      composer={p.state.composer} setComposer={(patch) => p.dispatch({ type: 'SET_COMPOSER', patch })}
-      resetComposer={() => p.dispatch({ type: 'RESET_COMPOSER' })} />
-  ) }
-})
+vi.mock('./ContextRail', async () => (await import('../../../test/leadWorkspaceMocks')).contextRailTimelineMock())
 // Le rail capture `onAction` : c'est par lui que « Relance le » écrit
 // (onAction('set-field', { key: 'relance_date', … })).
 let railOnAction = null
