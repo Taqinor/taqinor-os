@@ -3452,7 +3452,7 @@ class RemplirConceptionsTests(_emprunt(FigeageDevisAutoTests, 'setUp', '_patcher
                 self.assertIn('production %s → %s kWh/an (écart %s kWh, %+.1f %%' % (
                     '{:,.0f}'.format(avant).replace(',', ' '), '{:,.0f}'.format(kwc * 1500.0).replace(',', ' '),
                     '{:+,.0f}'.format(ecart).replace(',', ' '), ecart / avant * 100), ligne)
-                self.assertIn('pente supposée 30°' if lead is sans_toit else 'changera : ', ligne)
+                self.assertIn('pente supposée 20°' if lead is sans_toit else 'changera : ', ligne)
                 self.assertIn(', pose supposée affleurante', ligne)  # ACAL2045 : la pose supposée, dite
                 drapeau = ('fiche du module vide : 2 étape(s) de pertes non appliquée(s), puissance prise de '
                            'la conception')

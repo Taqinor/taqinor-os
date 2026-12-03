@@ -174,6 +174,52 @@ class ReglesCalculTests(SimpleTestCase):
             self.assertEqual(drapeaux_pdf_2611(devis(mode, statut='brouillon', date_envoi=None)), {})
         self.assertIn('phrases_pdf_2611', drapeaux_nouveaux_rendus(devis(statut='brouillon', date_envoi=None)))
 
+    def test_inclinaison_20_nouveaux_rendus_un_envoye_garde_30(self):
+        # Fondateur 03/12/2026 (« default tilt 20 instead of 30 ») — un brouillon
+        # jamais envoyé et un devis envoyé dès la coupure supposent 20° ; un devis
+        # envoyé avant garde 30° : sous son plan, la production servie est la table
+        # d'avant À L'OCTET (chiffres reçus par le client).
+        from datetime import datetime, timedelta, timezone
+
+        from apps.parametres import pvgis_profils as pp
+        from apps.ventes.domain.regles_calcul import (
+            COUPURE_INCLINAISON_20, angle_suppose_du_devis, inclinaison_20_ouverte,
+            plan_suppose_du_devis)
+        self.assertEqual(COUPURE_INCLINAISON_20, (2026, 12, 3))
+        apres = datetime(*COUPURE_INCLINAISON_20, 8, 0, tzinfo=timezone.utc)
+        avant = apres - timedelta(days=1)
+
+        def devis(**champs):
+            return SimpleNamespace(**dict({'regles_calcul': 14, 'date_creation': avant}, **champs))
+        ferme = devis(statut='envoye', date_envoi=avant)
+        for ouvert in (devis(statut='brouillon', date_envoi=None), devis(statut='envoye', date_envoi=apres),
+                       devis(statut='accepte', date_envoi=None, date_creation=apres), None, SimpleNamespace()):
+            self.assertTrue(inclinaison_20_ouverte(ouvert))
+            self.assertEqual(angle_suppose_du_devis(ouvert), 20)
+        for envoye_avant in (ferme, devis(statut='accepte', date_envoi=None), devis(statut='refuse', date_envoi=avant)):
+            self.assertFalse(inclinaison_20_ouverte(envoye_avant))
+            self.assertEqual(angle_suppose_du_devis(envoye_avant), 30)
+        with plan_suppose_du_devis(ferme):
+            recu = pp.productible_mensuel(ville='Casablanca')
+            forme = pp.profil_production_journalier(saison='hiver', ville='Casablanca')[0]
+        self.assertEqual(recu, (pp.PRODUCTIBLE_MENSUEL_VILLE_30['casablanca']['e_m'], 'pvgis_ville:casablanca'))
+        self.assertEqual(forme, pp._normaliser_forme(pp.COURBES_REFERENCE_30['casa_atlantique']['jan']))
+        with plan_suppose_du_devis(devis(statut='brouillon', date_envoi=None)):
+            neuf = pp.productible_mensuel(ville='Casablanca')[0]
+        self.assertEqual(neuf, pp.PRODUCTIBLE_MENSUEL_VILLE['casablanca']['e_m'])
+        self.assertNotEqual(neuf, recu[0])
+
+    def test_inclinaison_20_empreinte_des_entrees_un_envoye_ne_recalcule_pas(self):
+        # Fondateur 03/12/2026 — l'inclinaison entre dans l'empreinte des entrées
+        # HORS du plan historique seulement : un devis envoyé avant (30°) garde
+        # son empreinte d'hier (aucun bloc rangé recalculé), un brouillon (20°)
+        # en change (son bloc rangé à 30° se périme, une fois).
+        from apps.ventes.domain.entrees import EntreesMoteur, empreinte_entrees
+        base = dict(conso_kwh_mensuelles=[300.0] * 12, ville='Casablanca', jour_reference='2026-11-20')
+        hier = empreinte_entrees(EntreesMoteur(**base))
+        self.assertEqual(empreinte_entrees(EntreesMoteur(**base, angle_deg=30)), hier)
+        self.assertNotEqual(empreinte_entrees(EntreesMoteur(**base, angle_deg=20)), hier)
+
     def test_t4_v2_010_protection_marche_a_sec_prouvee_par_la_fiche(self):
         # T4-V2-010 — le PDF n'imprime « protection marche à sec » sur la ligne
         # du variateur que si sa fiche la publie ; nouveaux rendus seulement.

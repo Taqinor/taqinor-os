@@ -610,7 +610,12 @@ class TestSuppositionsTuesADEV124(unittest.TestCase):
                          ('estimation', 'estimation'))
         dites = [a for a in alertes_du_journal({'hypotheses': hyp}) if a['champ_lead'] == 'gps_lat']
         self.assertEqual(len(dites), 1)
+        # La phrase dit l'inclinaison RETENUE par l'étude : un bloc sans plan est
+        # d'avant le 03/12/2026 (30°) ; un bloc neuf porte le plan supposé, 20°.
         self.assertIn('30° plein sud', dites[0]['message'])
+        neuf, _alertes = traces_production({'source': 'pvgis', 'inclinaison_deg': 20}, source='table')
+        dites = [a for a in alertes_du_journal({'hypotheses': neuf}) if a['champ_lead'] == 'gps_lat']
+        self.assertIn('20° plein sud', dites[0]['message'])
         # Une pente et un azimut DÉCLARÉS ne sont jamais une supposition.
         hyp, _alertes = traces_production({'source': 'pvgis'}, toit={'pente_deg': 15, 'azimut_deg': 0})
         self.assertEqual({h['statut'] for h in hyp if h['cle'] in ('inclinaison_deg', 'azimut_deg')},

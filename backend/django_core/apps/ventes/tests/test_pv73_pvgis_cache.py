@@ -10,7 +10,7 @@ from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.core.cache import cache as django_cache
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 
 from apps.ventes.etude import (
     _company_settings,
@@ -123,3 +123,26 @@ class TestPV73PvgisCache(TestCase):
         _fetch_tmy(33.57, -7.59)
         tmy_key = 'pvgis:tmy:33.570:-7.590'
         self.assertIsNotNone(tenant_cache.get(None, tmy_key))
+
+
+class InclinaisonParDefautDuDevisTests(SimpleTestCase):
+    """Fondateur 03/12/2026 — l'« Inclinaison par défaut » de la société ne
+    contredit jamais l'inclinaison SUPPOSÉE du moteur pour le même devis : une
+    société restée au défaut (20 depuis la migration 0149, 30 avant) garde 30 sur
+    un devis envoyé avant la coupure ; une valeur réglée autrement reste la sienne."""
+
+    def test_defaut_societe_suit_le_plan_du_devis(self):
+        from datetime import datetime, timezone
+        from types import SimpleNamespace
+
+        from apps.ventes.etude import _inclinaison_par_defaut, _resolved_tilt_azimuth
+        avant = datetime(2026, 12, 2, 9, 0, tzinfo=timezone.utc)
+        envoye = SimpleNamespace(regles_calcul=14, statut='envoye', date_envoi=avant, date_creation=avant)
+        brouillon = SimpleNamespace(regles_calcul=14, statut='brouillon', date_envoi=None, date_creation=avant)
+        au_defaut, reglee = SimpleNamespace(inclinaison_defaut_deg=20), SimpleNamespace(inclinaison_defaut_deg=25)
+        self.assertEqual(_inclinaison_par_defaut(au_defaut, envoye), 30)
+        self.assertEqual(_inclinaison_par_defaut(au_defaut, brouillon), 20)
+        self.assertEqual(_inclinaison_par_defaut(au_defaut, None), 20)
+        self.assertEqual(_inclinaison_par_defaut(reglee, envoye), 25)
+        # Réglage absent : le repli est l'inclinaison supposée (20°), plus 30.
+        self.assertEqual(_resolved_tilt_azimuth(SimpleNamespace(), None, None), (20.0, 0.0))

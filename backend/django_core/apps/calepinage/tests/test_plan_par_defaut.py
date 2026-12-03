@@ -1,5 +1,6 @@
 """ACAL2026 (D-ACAL-97, Q1 du 23/11 : « Same simulation, default roof ») — le plan par
-défaut d'un lead sans toit tracé : un toit SUPPOSÉ (pente du lead ou 30°, plein sud, kWc
+défaut d'un lead sans toit tracé : un toit SUPPOSÉ (pente du lead ou la pente supposée — 20°
+depuis le 03/12/2026 —, plein sud, kWc
 donné) simulé par LA cascade de la pose (``simulation.simuler_calepinage``), rien d'écrit.
 
 Météo rejouée et matériel / réglages injectés (mêmes doubles que
@@ -9,12 +10,12 @@ Run :
     python manage.py test apps.calepinage.tests.test_plan_par_defaut -v2
 """
 from django.db import connection
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from django.test.utils import CaptureQueriesContext
 
 from apps.calepinage.models import Calepinage
 from apps.calepinage.services import simulation
-from apps.calepinage.services.plan_par_defaut import PENTE_SUPPOSEE_DEG, simuler_plan_par_defaut
+from apps.calepinage.services.plan_par_defaut import pente_supposee_deg, simuler_plan_par_defaut
 from apps.calepinage.tests.test_calx5_simulation import MATERIEL, REGLAGES, _ClientRejoue
 from authentication.models import Company
 
@@ -68,12 +69,13 @@ class PlanParDefautTest(TestCase):
 
     def test_pente_non_declaree_supposee_et_dite_pente_declaree_respectee(self):
         suppose = self._plan()
-        self.assertEqual(suppose['pente_deg'], PENTE_SUPPOSEE_DEG)
-        self.assertEqual(PENTE_SUPPOSEE_DEG, 30.0)
+        self.assertEqual(suppose['pente_deg'], pente_supposee_deg())
+        self.assertEqual(pente_supposee_deg(), 20.0)  # fondateur 03/12/2026 (30° avant)
         # (B1 — les manques de la fiche d'essai, dits à part, ne sont pas le sujet de ce test.)
         self.assertEqual([s['champ'] for s in suppose['suppositions'] if s['code'] != 'fiche_module_incomplete'],
                          ['inclinaison_deg', 'type_toiture'])
-        self.assertIn('30°', suppose['suppositions'][0]['message'])
+        self.assertIn('20°', suppose['suppositions'][0]['message'])
+        self.assertEqual(suppose['suppositions'][0]['valeur'], 20.0)
 
         client = _ClientRejoue()
         declaree = self._plan(pente=18, client=client)
@@ -220,3 +222,17 @@ class PlanParDefautTest(TestCase):
         materiel = dict(MATERIEL, module={})
         with self.assertRaises(simulation.SimulationRefusee):
             self._plan(materiel=materiel)
+
+
+class PenteSupposeeTest(SimpleTestCase):
+    """Fondateur 03/12/2026 — la pente du toit supposé est l'inclinaison SUPPOSÉE
+    du calcul en cours (20°, 30° sous le plan d'un devis envoyé avant), dite."""
+
+    def test_pente_supposee_suit_le_plan_et_la_phrase_dit_sa_valeur(self):
+        from apps.calepinage.services.plan_par_defaut import MESSAGE_PENTE_SUPPOSEE
+        from apps.parametres.pvgis_profils import plan_suppose
+        self.assertEqual(pente_supposee_deg(), 20.0)
+        with plan_suppose(30):
+            self.assertEqual(pente_supposee_deg(), 30.0)
+        self.assertTrue((MESSAGE_PENTE_SUPPOSEE % pente_supposee_deg()).startswith(
+            'Pente du toit supposée à 20° : '))

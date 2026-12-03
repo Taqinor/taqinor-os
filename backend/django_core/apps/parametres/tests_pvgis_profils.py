@@ -10,6 +10,11 @@ citées dans ``apps/parametres/pvgis_profils.py`` ::
     https://re.jrc.ec.europa.eu/api/v5_3/DRcalc?lat={lat}&lon={lon}
         &month={1|4|7}&angle=30&aspect=0&global=1&outputformat=json
 
+Fondateur 03/12/2026 — l'inclinaison SUPPOSÉE passe à 20° : les tables
+COURANTES sont le relevé du 03/12/2026 à ``angle=20`` (``pvgis_reference_20``),
+celles à 30° restent sous leur nom explicite (``*_30``) pour les devis envoyés
+avant la coupure. Les épingles ci-dessous disent laquelle elles lisent.
+
 AUCUN test ne touche le réseau : le seul point de sortie
 (``_appel_pvgis``) est mocké partout où le chemin « live » est exercé.
 """
@@ -42,37 +47,50 @@ class TableReferenceTests(SimpleTestCase):
     """Intégrité du jeu de données committé (32 villes → 10 courbes)."""
 
     def test_trente_deux_villes_dix_courbes(self):
-        self.assertEqual(len(pp.PRODUCTIBLE_MENSUEL_VILLE), 32)
-        self.assertEqual(len(pp.COURBES_REFERENCE), 10)
+        for productibles, courbes in pp.TABLES_PAR_ANGLE.values():
+            self.assertEqual(len(productibles), 32)
+            self.assertEqual(len(courbes), 10)
+        # Les deux plans portent EXACTEMENT les mêmes villes, groupes, points.
+        self.assertEqual(set(pp.PRODUCTIBLE_MENSUEL_VILLE), set(pp.PRODUCTIBLE_MENSUEL_VILLE_30))
+        self.assertEqual(set(pp.COURBES_REFERENCE), set(pp.COURBES_REFERENCE_30))
+        for ville, entree in pp.PRODUCTIBLE_MENSUEL_VILLE.items():
+            ancienne = pp.PRODUCTIBLE_MENSUEL_VILLE_30[ville]
+            self.assertEqual((entree['courbe'], entree['lat'], entree['lon']),
+                             (ancienne['courbe'], ancienne['lat'], ancienne['lon']), ville)
 
     def test_chaque_ville_pointe_sur_une_courbe_existante(self):
-        for ville, entree in pp.PRODUCTIBLE_MENSUEL_VILLE.items():
-            self.assertIn(entree['courbe'], pp.COURBES_REFERENCE, ville)
-            self.assertEqual(len(entree['e_m']), 12, ville)
-            self.assertTrue(all(v > 0 for v in entree['e_m']), ville)
+        for productibles, courbes in pp.TABLES_PAR_ANGLE.values():
+            for ville, entree in productibles.items():
+                self.assertIn(entree['courbe'], courbes, ville)
+                self.assertEqual(len(entree['e_m']), 12, ville)
+                self.assertTrue(all(v > 0 for v in entree['e_m']), ville)
 
     def test_somme_des_e_m_egale_le_e_y_pvgis(self):
         # Cohérence interne de la réponse PVcalc : les 12 E_m somment au E_y.
-        for ville, entree in pp.PRODUCTIBLE_MENSUEL_VILLE.items():
-            self.assertAlmostEqual(
-                sum(entree['e_m']), entree['e_y'], delta=1.0, msg=ville)
+        for productibles, _courbes in pp.TABLES_PAR_ANGLE.values():
+            for ville, entree in productibles.items():
+                self.assertAlmostEqual(
+                    sum(entree['e_m']), entree['e_y'], delta=1.0, msg=ville)
 
     def test_chaque_courbe_a_24_valeurs_par_saison(self):
-        for cle, courbe in pp.COURBES_REFERENCE.items():
-            for saison in ('jan', 'avr', 'juil'):
-                self.assertEqual(len(courbe[saison]), 24, (cle, saison))
-                self.assertAlmostEqual(sum(courbe[saison]), 1.0, delta=0.005)
+        for _productibles, courbes in pp.TABLES_PAR_ANGLE.values():
+            for cle, courbe in courbes.items():
+                for saison in ('jan', 'avr', 'juil'):
+                    self.assertEqual(len(courbe[saison]), 24, (cle, saison))
+                    self.assertAlmostEqual(sum(courbe[saison]), 1.0, delta=0.005)
 
     def test_epingle_pic_janvier_casablanca(self):
         """ÉPINGLE PVGIS : part de l'énergie du jour à l'heure de pointe.
 
         DRcalc Casablanca (33.573, -7.59), mois 1 : le pic est à 12 h UTC et
-        vaut 0,151 du total journalier. Toute dérive de plus de 0,002 signale
-        une donnée retouchée à la main.
+        vaut 0,151 du total journalier à 30°, 0,153 à 20° (relevé du
+        03/12/2026). Toute dérive de plus de 0,002 signale une donnée
+        retouchée à la main.
         """
-        forme = pp.COURBES_REFERENCE['casa_atlantique']['jan']
-        self.assertEqual(forme.index(max(forme)), 12)
-        self.assertAlmostEqual(max(forme), 0.151, delta=0.002)
+        for courbes, pic in ((pp.COURBES_REFERENCE_30, 0.151), (pp.COURBES_REFERENCE, 0.153)):
+            forme = courbes['casa_atlantique']['jan']
+            self.assertEqual(forme.index(max(forme)), 12)
+            self.assertAlmostEqual(max(forme), pic, delta=0.002)
 
     def test_epingle_ordre_des_productibles_annuels(self):
         """ÉPINGLE PVGIS : classement E_y (PVcalc, 21/08 + 31/08/2026)."""
@@ -84,14 +102,29 @@ class TableReferenceTests(SimpleTestCase):
             'rabat', 'ifrane', 'fes', 'kenitra', 'meknes', 'larache',
             'tanger', 'beni mellal', 'al hoceima', 'nador', 'tetouan',
         ]
-        obtenu = sorted(pp.PRODUCTIBLE_MENSUEL_VILLE,
-                        key=lambda v: -pp.PRODUCTIBLE_MENSUEL_VILLE[v]['e_y'])
+        obtenu = sorted(pp.PRODUCTIBLE_MENSUEL_VILLE_30,
+                        key=lambda v: -pp.PRODUCTIBLE_MENSUEL_VILLE_30[v]['e_y'])
         self.assertEqual(obtenu, attendu)
-        # Les deux extrêmes, verbatim des relevés (max Dakhla, min Tétouan).
+        # Les deux extrêmes, verbatim des relevés (max Dakhla, min Tétouan) :
+        # à 30° (21/08 + 31/08/2026) puis à 20° (03/12/2026).
         self.assertAlmostEqual(
-            pp.PRODUCTIBLE_MENSUEL_VILLE['dakhla']['e_y'], 1927.71, places=2)
+            pp.PRODUCTIBLE_MENSUEL_VILLE_30['dakhla']['e_y'], 1927.71, places=2)
         self.assertAlmostEqual(
-            pp.PRODUCTIBLE_MENSUEL_VILLE['tetouan']['e_y'], 1585.89, places=2)
+            pp.PRODUCTIBLE_MENSUEL_VILLE_30['tetouan']['e_y'], 1585.89, places=2)
+        self.assertAlmostEqual(
+            pp.PRODUCTIBLE_MENSUEL_VILLE['dakhla']['e_y'], 1929.96, places=2)
+        self.assertAlmostEqual(
+            pp.PRODUCTIBLE_MENSUEL_VILLE['tetouan']['e_y'], 1560.05, places=2)
+
+    def test_epingle_casablanca_a_20_et_30_degres(self):
+        """ÉPINGLE PVGIS (fondateur 03/12/2026) : Casablanca, PVcalc verbatim.
+        À 20° l'hiver baisse et l'été monte (plan plus plat), l'année −1,7 %."""
+        vingt = pp.PRODUCTIBLE_MENSUEL_VILLE['casablanca']
+        trente = pp.PRODUCTIBLE_MENSUEL_VILLE_30['casablanca']
+        self.assertEqual((vingt['e_y'], vingt['e_m'][0], vingt['e_m'][6]), (1689.97, 111.44, 173.48))
+        self.assertEqual((trente['e_y'], trente['e_m'][0], trente['e_m'][6]), (1719.14, 123.73, 165.63))
+        self.assertLess(vingt['e_m'][11], trente['e_m'][11])  # décembre
+        self.assertGreater(vingt['e_m'][5], trente['e_m'][5])  # juin
 
     def test_saisons_couvrent_les_douze_mois_une_seule_fois(self):
         vus = []
@@ -354,7 +387,7 @@ class ChaineResolutionTests(SimpleTestCase):
         url = reseau.call_args[0][0]
         self.assertIn('/DRcalc?', url)
         self.assertIn('month=1', url)
-        self.assertIn('angle=30', url)
+        self.assertIn('angle=20', url)  # le plan supposé (fondateur 03/12/2026)
         self.assertIn('aspect=0', url)
 
     def test_a_saison_ete_demande_le_mois_7(self):
@@ -439,7 +472,7 @@ class CacheTests(SimpleTestCase):
         with mock.patch.object(pp, '_appel_pvgis',
                                return_value=_payload_drcalc(11)):
             pp.profil_horaire_live(33.5, -7.6, 1)
-        cle = 'pvgis:drprofil:33.500:-7.600:1'
+        cle = 'pvgis:drprofil:33.500:-7.600:1:20:0'  # plan supposé 20° (clé suffixée)
         self.assertIsNotNone(tenant_cache.get(None, cle))
         self.assertIsNone(tenant_cache.get(1, cle))
 
@@ -473,11 +506,61 @@ class CacheTests(SimpleTestCase):
             pp.profil_horaire_live(33.5, -7.6, 7, angle_deg=15.0, aspect_deg=-90.0)
         self.assertIn('angle=15&aspect=-90', r.call_args.args[0])
         self.assertIsNotNone(tenant_cache.get(None, 'pvgis:drprofil:33.500:-7.600:7:15:-90'))
-        # Sans plan / plan de référence : l'URL et la clé d'aujourd'hui.
+        # Sans plan : le plan supposé (20° depuis le 03/12/2026) ; la clé SANS
+        # suffixe reste celle du plan historique 30° (les entrées posées avant).
         self.assertEqual(pp._url_pvcalc(33.5, -7.6),
                          pp._url_pvcalc(33.5, -7.6, pp.PVGIS_ANGLE_DEG, pp.PVGIS_ASPECT_DEG))
-        self.assertIn('angle=30&aspect=0', pp._url_pvcalc(33.5, -7.6))
+        self.assertIn('angle=20&aspect=0', pp._url_pvcalc(33.5, -7.6))
         with mock.patch.object(pp, '_appel_pvgis',
                                return_value=_payload_pvcalc([100.0] * 12)):
             pp.productible_mensuel_live(33.5, -7.6, angle_deg=30, aspect_deg=0)
         self.assertIsNotNone(tenant_cache.get(None, 'pvgis:emens:33.500:-7.600'))
+
+
+class PlanSupposeTests(SimpleTestCase):
+    """Fondateur 03/12/2026 — 20° supposés ; 30° pour un devis envoyé avant."""
+
+    def setUp(self):
+        django_cache.clear()
+
+    def test_par_defaut_vingt_degres_les_tables_courantes(self):
+        self.assertEqual((pp.PVGIS_ANGLE_DEG, pp.PVGIS_ANGLE_HISTORIQUE_DEG), (20, 30))
+        self.assertEqual(pp.angle_suppose_deg(), 20)
+        valeurs, source = pp.productible_mensuel(ville='Rabat')
+        self.assertEqual((valeurs, source), (pp.PRODUCTIBLE_MENSUEL_VILLE['rabat']['e_m'], 'pvgis_ville:rabat'))
+        forme, _src = pp.profil_production_journalier(saison='hiver', ville='Rabat')
+        self.assertEqual(forme, pp._normaliser_forme(pp.COURBES_REFERENCE['casa_atlantique']['jan']))
+
+    def test_trente_degres_explicite_ou_pose_sert_la_table_d_avant_a_l_octet(self):
+        explicite, source = pp.productible_mensuel(ville='Agadir', angle_deg=30)
+        with pp.plan_suppose(30):
+            pose, _source = pp.productible_mensuel(ville='Agadir')
+            forme, _src = pp.profil_production_journalier(saison='ete', ville='Agadir')
+            self.assertEqual(pp.angle_suppose_deg(), 30)
+        for valeurs in (explicite, pose):
+            self.assertEqual(valeurs, pp.PRODUCTIBLE_MENSUEL_VILLE_30['agadir']['e_m'])
+        self.assertEqual(source, 'pvgis_ville:agadir')
+        self.assertEqual(forme, pp._normaliser_forme(pp.COURBES_REFERENCE_30['agadir']['juil']))
+        self.assertEqual(pp.angle_suppose_deg(), 20)  # le plan posé est RETIRÉ en sortie
+
+    def test_aucune_table_hors_des_deux_plans(self):
+        with self.assertRaises(ValueError):
+            pp.productible_mensuel(ville='Agadir', angle_deg=15)
+        with self.assertRaises(ValueError):
+            with pp.plan_suppose(25):
+                pass
+
+    def test_le_live_a_vingt_degres_ne_relit_jamais_le_cache_a_trente(self):
+        """Une entrée posée avant le 03/12/2026 (clé SANS suffixe = 30°) n'est
+        jamais servie au plan 20° : 20° a sa propre clé, 30° garde la sienne."""
+        from core import cache as tenant_cache
+        tenant_cache.set(None, 'pvgis:emens:33.500:-7.600', [1.0] * 12, 60)
+        with mock.patch.object(pp, '_appel_pvgis',
+                               return_value=_payload_pvcalc([100.0] * 12)) as reseau:
+            servi, _source = pp.productible_mensuel(lat=33.5, lon=-7.6)
+            self.assertIn('angle=20&aspect=0', reseau.call_args.args[0])
+            with pp.plan_suppose(30):
+                historique, _source = pp.productible_mensuel(lat=33.5, lon=-7.6)
+        self.assertEqual(servi, [100.0] * 12)
+        self.assertEqual(historique, [1.0] * 12)
+        self.assertIsNotNone(tenant_cache.get(None, 'pvgis:emens:33.500:-7.600:20:0'))
