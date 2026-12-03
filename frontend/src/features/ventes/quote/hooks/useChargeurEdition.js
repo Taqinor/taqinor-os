@@ -7,6 +7,7 @@
 import { useEffect, useRef } from 'react'
 import ventesApi from '../../../../api/ventesApi'
 import { peutEditerDevis } from '../../devisStatuts'
+import { useEstDirecteur } from '../../../../hooks/useHasPermission'
 import { toast } from '../../../../ui/confirm'
 import { FENETRE_REFERENCE_MS } from '../ecranDefauts.js'
 import { devisVersEtat } from '../etatDevis'
@@ -47,6 +48,9 @@ export function useChargeurEdition(ctx) {
   // côté serveur (taille d'offre appliquée) : `editLoaded` retient le numéro
   // de chargement déjà servi, `rechargeEdit` en demande un nouveau.
   const editLoaded = useRef(null)
+  // Passe-outre du directeur (03/12/2026) — un accepté / refusé / expiré EN
+  // VIGUEUR s'ouvre pour lui ; chaque écriture lui demande de passer outre.
+  const estDirecteur = useEstDirecteur()
 
 // ── Édition d'un brouillon (?edit=ID) : préremplissage complet ──
   useEffect(() => {
@@ -56,7 +60,7 @@ export function useChargeurEdition(ctx) {
       // QJR532 (D-QJR5-1) — le refus vient du SERVEUR (`modifiable`, QJR516),
       // plus d'une garde « statut !== brouillon » : un envoyé se corrige sur
       // place ; un accepté / remplacé dit pourquoi (raison_non_modifiable).
-      if (!peutEditerDevis(d)) {
+      if (!peutEditerDevis(d, { estDirecteur })) {
         // APX17 — plus de popup du système : un toast d'erreur français,
         // dans le seul Toaster de l'app.
         toast.error(d.raison_non_modifiable

@@ -1445,6 +1445,19 @@ describe('DevisList — QJR639 : pas de « Supprimer » sur un accepté', () => 
       expect(screen.queryByRole('menuitem', { name: /Supprimer/ })).toBeNull()
     })
   }
+
+  // Passe-outre du directeur (03/12/2026) — le Directeur (rôle fin portant
+  // `journal_activite_voir`) se voit offrir « Supprimer » à tout statut sur la
+  // version en vigueur ; le serveur décide.
+  for (const [statut, id] of [['accepte', 76], ['envoye', 77], ['expire', 78]]) {
+    it(`${statut} vu par le Directeur : « Supprimer » est proposé`, async () => {
+      const reference = `DEV-${statut.toUpperCase()}-PO`
+      renderList({ role: 'admin', permissions: ['journal_activite_voir'],
+                   devis: [{ ...base, id, reference, statut }] })
+      await menuDe(reference)
+      expect(screen.getByRole('menuitem', { name: /Supprimer/ })).toBeInTheDocument()
+    })
+  }
 })
 
 // QJR659 (décision fondateur 01/10) — partager le PDF depuis la liste vaut
