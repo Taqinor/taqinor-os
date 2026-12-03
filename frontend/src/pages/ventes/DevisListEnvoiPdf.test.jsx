@@ -91,12 +91,16 @@ describe('T4-X1-003 — un PDF « Devis Final » qui n’arrive pas est suivi pu
     erreur.mockRestore()
   })
 
-  it('un serveur qui ne répond jamais : après 5 min, « Réessayer » et la ligne se referme', async () => {
+  // ACAL1236 — 5 sondages manqués de suite (ici : aucune réponse) arrêtent le suivi
+  // AVANT les 5 minutes ; le message dit l'échec de la vérification, pas du PDF.
+  // (Le cas « le serveur répond mais le PDF n'arrive pas en 5 min » est couvert
+  // par DevisList.test.jsx : « 5 min sans fichier ».)
+  it('un serveur qui ne répond jamais : après 5 sondages manqués, « Réessayer » et la ligne se referme', async () => {
     const erreur = vi.spyOn(toast, 'error')
     const { result } = await lancer(() => new Promise(() => {}))
     await act(async () => { await vi.advanceTimersByTimeAsync(6 * 60 * 1000) })
     expect(erreur).toHaveBeenCalledWith(
-      'DEV-7 : le PDF n’est toujours pas prêt après 5 minutes — la génération n’a pas abouti.',
+      'DEV-7 : la vérification du PDF a échoué — le PDF est peut-être prêt.',
       expect.objectContaining({ action: expect.objectContaining({ label: 'Réessayer' }) }))
     expect(result.current.pdfSuivi[7]).toBe(false)
     erreur.mockRestore()
