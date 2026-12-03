@@ -43,12 +43,17 @@ MOIS_LIBELLES = ('janvier', 'février', 'mars', 'avril', 'mai', 'juin',
 
 
 class HorsReseauInvalide(ValueError):
-    """Une entrée hors-réseau refusée, en français et en NOMMANT le champ."""
+    """Une entrée hors-réseau refusée, en français et en NOMMANT le champ.
 
-    def __init__(self, message, *, champ=''):
+    ``etat`` : chaque valeur est conforme au schéma publié, c'est l'ORDRE
+    entre deux seuils qui refuse — une règle que le schéma ne peut pas dire ;
+    la vue qui enregistre répond alors 409 et non 400 (ENF11)."""
+
+    def __init__(self, message, *, champ='', etat=False):
         super().__init__(message)
         self.champ = champ
         self.motif = message
+        self.etat = etat
 
 
 def _banque_pour_autonomie(*, consommation_journaliere_kwh=None,
@@ -184,12 +189,13 @@ def _seuils_de_protection(seuils):
         raise HorsReseauInvalide(
             f'Le seuil de veille ({lus["veille_pct"]} %) est sous le seuil '
             f'd’arrêt ({lus["arret_pct"]} %) : la veille protège AVANT '
-            'l’arrêt, jamais après.', champ='seuils.veille_pct')
+            'l’arrêt, jamais après.', champ='seuils.veille_pct', etat=True)
     if not lus['arret_pct'] <= lus['entretien_pct'] <= lus['veille_pct']:
         raise HorsReseauInvalide(
             f'Le seuil de recharge d’entretien ({lus["entretien_pct"]} %) doit '
             f'se situer entre l’arrêt ({lus["arret_pct"]} %) et la veille '
-            f'({lus["veille_pct"]} %).', champ='seuils.entretien_pct')
+            f'({lus["veille_pct"]} %).', champ='seuils.entretien_pct',
+            etat=True)
     return lus
 
 

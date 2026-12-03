@@ -1,6 +1,6 @@
 ---
 name: decisions-reponse-client-0212
-description: "Décisions fondateur du 02/12/2026 prises en répondant à un client résidentiel exigeant (lead 1768) : délai SAV, dossier 82-21, ATS externe, prise de terre, fixation tuiles, schéma du calepinage partout, barème 2027 reconduit"
+description: "Décisions fondateur du 02/12/2026 prises en répondant à un client résidentiel exigeant (lead 1768) : délai SAV, dossier 82-21, ATS externe, prise de terre, fixation tuiles, schéma du calepinage partout, barème 2027 reconduit, seuil de 11 kW lu sur la plus petite des deux puissances (panneaux, onduleur)"
 metadata:
   type: project
 ---
@@ -33,6 +33,20 @@ mêmes questions.
 - **Onduleur** : dimensionné sur la borne de recharge du client (borne 20 kW → onduleur 20 kW) et pour pouvoir
   ajouter panneaux et batteries plus tard ; c'est le conseil de la société, qu'on défend. Le client qui demande un
   onduleur plus petit reçoit quand même le devis qu'il demande, avec ses conséquences dites.
+- **Seuil de 11 kW = la plus petite des deux puissances, panneaux ou onduleur** (Reda, 02/12/2026 au soir : « the
+  inverter will make it be 10kw max ! even if we have 29 pannels ! », puis, sur une phrase qui disait « toujours
+  celle de l'onduleur » : « who said the instalation is always worth its inverter ? it is worth the smallest among
+  the inverter and the pannels »). C'est la puissance qu'on déclare. On l'écrit fermement, sans phrase sur une
+  autre lecture du distributeur, et on ne lui repose pas la question. À savoir : un hybride avec batterie peut
+  délivrer la puissance de son onduleur depuis la batterie même avec moins de panneaux ; dit à Reda, règle gardée.
+- **Une option sous 11 kW** (même soir) : l'option intermédiaire est chiffrée avec un hybride de 10 kW (simple
+  déclaration au lieu de l'accord de raccordement, cinq à six mois) et la réponse dit au client pourquoi 10 kW ; les
+  devis à 20 kW restent l'autre voie (borne de recharge servie à 20 kW, extension). Il a gardé 17 panneaux
+  (12,07 kWc).
+- **Hypothèses d'économie** : expliquer, pas affirmer — d'où vient la consommation (factures converties en kWh par
+  le barème), comment elle est répartie heure par heure (profil de présence de la fiche, équipements déclarés) et
+  comment un kWh est valorisé (facture recalculée par tranches, sans puis avec le solaire). Reda a relevé deux fois
+  une phrase posée sans son « pourquoi ».
 - **Ton** : jamais « nous demanderons » ni « nous ferons confirmer » (« it shows we are starters not pro ») ; on
   énonce la position appliquée, sans inventer un fait.
 
@@ -50,7 +64,18 @@ mêmes questions.
 - **Déploiement** : Reda a demandé, pour cette fois, que Claude lance le déploiement après la fusion et vérifie
   (exception ponctuelle à la règle « Claude s'arrête à la fusion »).
 
+- **Régime 82-21 de l'ERP** (« Yes, change it », 02/12/2026 au soir) : le noyau
+  `core/reglementaire/regime_8221.py` retient la PLUS PETITE des deux puissances, panneaux ou onduleurs (plus le
+  maximum) ; quand une seule est connue, c'est elle ; l'écran dit laquelle. 12,07 kWc sur un onduleur de 10 kW =
+  déclaration ; 8 kWc sur un onduleur de 12 kW aussi. Vaut pour tous les marchés, chantier résidentiel compris.
+
 ## Faits vérifiés sur les textes (relecteur indépendant, 02/12/2026)
+
+- Régime de déclaration (décret art. 6 à 10, lu sur le texte arabe, aucune édition française trouvée) : le déclarant
+  dépose auprès du gestionnaire du réseau de distribution ; capacité vérifiée et réservée sous 15 jours, récépissé
+  sous 30 jours ; **les travaux ne commencent qu'après la signature de la convention de raccordement, ici aussi**
+  (art. 8 al. 3) ; à la fin, déclaration d'exploitation sous un mois avec le certificat d'un organisme agréé ; ni
+  étude technique payante ni attestation d'assurance dans ce régime.
 
 - Décret 2-25-100 : déclaration pour une capacité strictement inférieure à 11 kW (récépissé sous 30 jours après
   15 jours de vérification de capacité) ; accord de raccordement de 11 kW à 5 MW ; ni la loi ni le décret ne disent

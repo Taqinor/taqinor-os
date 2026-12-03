@@ -249,6 +249,25 @@ class AffectationManuelleEcriteSansBase(SimpleTestCase):
         _valider_entree(None, dict(saisie, affectation_manuelle=lignes),
                         {'affectation_manuelle': lignes})
 
+    def test_la_forme_publiee_est_celle_que_le_service_accepte(self):
+        """api-fuzz #1573 — l'affectation manuelle est une LISTE (publiée
+        « objet », `{}` était conforme puis refusé) ; un groupe d'appoint
+        ACTIF publie ses quatre grandeurs comme requises."""
+        from apps.calepinage.champs_entree import corps_entree_resserre
+        from apps.calepinage.services.electrique import _valider_entree
+
+        publiees = corps_entree_resserre()['properties']
+        self.assertEqual(publiees['affectation_manuelle']['type'], 'array')
+        saisie = {'temperature_min_c': -5.0, 'temperature_max_c': 70.0}
+        _valider_entree(None, dict(saisie, affectation_manuelle=[]),
+                        {'affectation_manuelle': []})
+        groupe = publiees['hors_reseau']['properties']['groupe']
+        inactif, actif = groupe['anyOf']
+        self.assertEqual(inactif['properties']['actif']['enum'], [False])
+        self.assertEqual(set(actif['required']), {
+            'actif', 'puissance_kw', 'soc_demarrage_pct', 'soc_arret_pct',
+            'heures_max_par_jour'})
+
 
 class EvaluationAChaud(BaseValidation):
     """ACAL615 — un onduleur désigné À CHAUD (``evaluer-electrique``) est

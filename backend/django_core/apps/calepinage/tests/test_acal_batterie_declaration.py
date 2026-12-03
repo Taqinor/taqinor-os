@@ -310,6 +310,26 @@ class SecoursEtCommandeAdmisTest(SimpleTestCase):
         self.assertEqual(refus.exception.champ,
                          'batterie.plafond_effacable_kw')
 
+    def test_les_regles_entre_deux_valeurs_sont_des_refus_d_etat(self):
+        """api-fuzz #1573 — fenêtres qui se recouvrent, pointe sous la
+        puissance continue : chaque valeur est conforme au schéma publié, la
+        vue répond 409 ; une faute de FORME reste un 400."""
+        deux_charges = {'fenetres': {'charge': [{'heures': [1, 2]},
+                                                {'heures': [2, 3]}],
+                                     'decharge': []}}
+        charge_et_decharge = {'fenetres': {'charge': [{'heures': [16]}],
+                                           'decharge': [{'heures': [16, 6]}]}}
+        pointe_sous_continu = {'appareils': [dict(
+            APPAREIL, puissance_continue_kw=2.0, puissance_pointe_kw=1.0)],
+            'duree_secours_h': 4}
+        forme = {'appareils': [dict(APPAREIL)], 'duree_secours_h': 0}
+        for saisie, etat in ((deux_charges, True), (charge_et_decharge, True),
+                             (pointe_sous_continu, True), (forme, False)):
+            with self.subTest(saisie=saisie):
+                with self.assertRaises(EntreeInvalide) as refus:
+                    valider_secours(saisie)
+                self.assertIs(refus.exception.etat, etat)
+
 
 class CoupuresDeclareesTest(SimpleTestCase):
     """ACAL796 — sans base : la forme des coupures, refus nommé."""
@@ -378,6 +398,22 @@ class GroupeAppointTest(SimpleTestCase):
                     self._refus(dict(GROUPE, soc_demarrage_pct=demarrage)),
                     'hors_reseau.groupe.soc_demarrage_pct')
 
+    def test_la_regle_entre_deux_champs_est_un_refus_d_etat(self):
+        """api-fuzz #1573 — démarrage ≥ arrêt : chaque champ est conforme au
+        schéma publié, la vue répond 409 ; une faute de FORME reste un 400."""
+        from apps.calepinage.services.hors_reseau_declaration import (
+            valider_hors_reseau,
+        )
+
+        for groupe, etat in ((dict(GROUPE, soc_demarrage_pct=0, soc_arret_pct=0), True),
+                             (dict(GROUPE, soc_demarrage_pct=90), True),
+                             (dict(GROUPE, soc_demarrage_pct=-1), False),
+                             (dict(GROUPE, puissance_kw=0), False)):
+            with self.subTest(groupe=groupe):
+                with self.assertRaises(EntreeInvalide) as refus:
+                    valider_hors_reseau({'actif': True, 'groupe': groupe})
+                self.assertIs(refus.exception.etat, etat)
+
     def test_chaque_faute_nomme_son_champ(self):
         cas = (
             (dict(GROUPE, puissance_kw=0), 'puissance_kw'),
@@ -418,6 +454,23 @@ class SeuilsHorsReseauTest(SimpleTestCase):
         valider_hors_reseau({'seuils': None})  # null efface
         valider_hors_reseau(CONTRAT_ENTREE['exemple_hors_reseau_avance'][
             'hors_reseau'])
+
+    def test_l_ordre_des_seuils_est_un_refus_d_etat(self):
+        """api-fuzz #1573 (OqfKmz) — veille sous l'arrêt, entretien hors de
+        l'intervalle : chaque seuil est conforme au schéma publié, la vue
+        répond 409 ; un seuil hors de 0-100 % reste une faute de forme (400)."""
+        from apps.calepinage.services.hors_reseau_declaration import (
+            valider_hors_reseau,
+        )
+
+        cas = (({'veille_pct': 0, 'entretien_pct': 0, 'arret_pct': 99}, True),
+               ({'veille_pct': 30, 'entretien_pct': 40, 'arret_pct': 10}, True),
+               ({'veille_pct': 101, 'entretien_pct': 20, 'arret_pct': 10}, False))
+        for seuils, etat in cas:
+            with self.subTest(seuils=seuils):
+                with self.assertRaises(EntreeInvalide) as refus:
+                    valider_hors_reseau({'seuils': seuils})
+                self.assertIs(refus.exception.etat, etat)
 
 
 class BatterieDesigneeD_ACAL_157(SimpleTestCase):
