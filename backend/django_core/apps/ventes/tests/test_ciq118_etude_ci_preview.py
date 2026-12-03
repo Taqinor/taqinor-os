@@ -45,8 +45,8 @@ from apps.ventes.moteur_ci.charge import heures_ouverture_par_mois
 from apps.ventes.moteur_ci.production import (
     CLE_POSE_RASANTE,
     SOURCE_ANGLE_POSE_RASANTE,
-    SOURCE_ANGLE_TOIT_PLAT,
     plan_de_production,
+    source_angle_toit_plat,
 )
 from authentication.models import Company
 from core.electrique.cables import SECTIONS_MM2_CI
@@ -842,7 +842,9 @@ class PoseRasanteR1(_Base):
                                talon={'kw': None, 'part_pct': None, 'inconnu': True})
         data = self.post(corps)
         toit = data['taille']['bornes']['toit']
-        self.assertAlmostEqual(toit['kwc_30'], 21.3, places=2)
+        # Fondateur 03/12/2026 : la contenance « défaut toit plat » est à 20°
+        # (40 modules de 710 Wc, ``contenance_surface_declaree`` ; 30 à 30°).
+        self.assertAlmostEqual(toit['kwc_30'], 28.4, places=2)
         self.assertAlmostEqual(toit['kwc_10'], 35.5, places=2)
         self.assertEqual((toit['kwc'], toit['surface_m2']), (toit['kwc_10'], 200))
         self.assertIn('28/10/2026', toit['source_10'])
@@ -876,14 +878,15 @@ class PoseRasanteR1(_Base):
         data = self.post(corps)
         toit = data['taille']['bornes']['toit']
         self.assertLessEqual(data['taille']['retenue_kwc'], toit['kwc_30'])
-        self.assertEqual(self._hyp(data, 'inclinaison_retenue_deg')['valeur'], 30)
-        self.assertEqual(data['production']['inclinaison_deg'], 30)
-        self.assertEqual(data['production']['inclinaison_source'], SOURCE_ANGLE_TOIT_PLAT)
-        self.assertEqual(self._hyp(data, 'inclinaison_deg')['source'], SOURCE_ANGLE_TOIT_PLAT)
+        # Fondateur 03/12/2026 — le défaut toit plat est l'inclinaison supposée : 20°.
+        self.assertEqual(self._hyp(data, 'inclinaison_retenue_deg')['valeur'], 20)
+        self.assertEqual(data['production']['inclinaison_deg'], 20)
+        self.assertEqual(data['production']['inclinaison_source'], source_angle_toit_plat(20.0))
+        self.assertEqual(self._hyp(data, 'inclinaison_deg')['source'], source_angle_toit_plat(20.0))
         self.assertEqual(self.production.call_args_list[0].kwargs['toit'].get(CLE_POSE_RASANTE), None)
         self.assertIsNone(self._hyp(data, 'taille_limitee_toit'))
         self.assertEqual((data['taille']['inclinaison_retenue_deg'], data['taille']['taille_limitee_toit']),
-                         (30, None))
+                         (20, None))  # étude NEUVE : le défaut toit plat est 20° (03/12/2026)
 
     def test_d_pente_declaree_aucune_bascule(self):
         data = self.post(self._corps(pente_deg=15))

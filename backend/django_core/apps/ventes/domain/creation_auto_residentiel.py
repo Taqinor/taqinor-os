@@ -298,7 +298,10 @@ def _ajouter_alerte(journal_auto, code, texte, champ_lead=None):
 
 
 #: ADEV123 — les quatre suppositions du calcul résidentiel, dites avec le
-#: champ de la fiche qui les lève (règle du 17/11/2026).
+#: champ de la fiche qui les lève (règle du 17/11/2026). ``{angle}`` : l'inclinaison
+#: du devis (fondateur 03/12/2026 : ``inclinaison_residentielle.plan_du_devis`` — la
+#: fiche, sinon 20°, 30° envoyé avant). Le code ``suppose_30_plein_sud`` reste
+#: (journaux rangés, ``contract_samples/devis_journal_auto.json``) : c'est un nom.
 SUPPOSITIONS_RESIDENTIEL = {
     'occupation_jour': ('suppose_presence', "Présence en journée supposée (profil « présent ») : "
                         "renseignez « Présence en journée » sur la fiche."),
@@ -306,8 +309,19 @@ SUPPOSITIONS_RESIDENTIEL = {
                     "« Facture été » (et « Été différent ») sur la fiche."),
     'conso_mensuelle_kwh': ('suppose_kwh_depuis_facture', "Consommation estimée à partir de la facture en "
                             "dirhams (barème ONEE) : renseignez « Consommation mensuelle (kWh) » sur la fiche."),
-    'inclinaison_deg': ('suppose_30_plein_sud', "Production calculée à 30° plein sud (supposé) : "
+    'inclinaison_deg': ('suppose_30_plein_sud', "Production calculée à {angle}° plein sud (supposé) : "
                         "l'inclinaison et l'orientation de la fiche ne sont pas prises en compte par ce calcul."),
+}
+#: Fondateur 03/12/2026 (« Yes, add it ») — l'inclinaison DE LA FICHE appliquée :
+#: seule l'orientation reste supposée (champ ``orientation``) ; ou PVGIS n'a pas
+#: répondu à cette inclinaison : la supposée a servi, c'est dit (champ
+#: ``inclinaison_deg``). Même code ``suppose_30_plein_sud`` (un nom rangé).
+TEXTES_INCLINAISON_FICHE = {
+    'fiche': ('orientation', "Production calculée à {angle}° (inclinaison de la fiche), orientation supposée "
+                             "plein sud : l'orientation de la fiche n'est pas prise en compte par ce calcul."),
+    'supposee_pvgis_indisponible': (
+        'inclinaison_deg', "Inclinaison de la fiche ({fiche}°) non appliquée : PVGIS n'a pas répondu, production "
+                           "calculée à {angle}° plein sud (supposé) — relancez le calcul du devis."),
 }
 
 
@@ -329,9 +343,57 @@ def _alerter_suppositions(journal_auto, lead, company, devis):
         'inclinaison_deg' if not base_de_production(devis) else None,
     ]
     for champ in filter(None, champs):
+        if champ == 'inclinaison_deg':
+            ligne = alerte_inclinaison(plan_de_la_ligne(devis))
+            if ligne:
+                _ajouter_alerte(journal_auto, ligne['code'], ligne['message'], champ_lead=ligne['champ_lead'])
+            continue
         code, texte = SUPPOSITIONS_RESIDENTIEL[champ]
         _ajouter_alerte(journal_auto, code, texte, champ_lead=champ)
     _alerter_ville_de_reference(journal_auto, lead)
+
+
+def plan_de_la_ligne(devis):
+    """Revue du 03/12/2026 (constat 3) — le plan que la ligne d'inclinaison
+    décrit : celui du bloc horaire RANGÉ quand il porte son angle (l'étude
+    que la commerciale voit, la même que :func:`journal_a_jour` suit), sinon
+    celui d'un calcul frais."""
+    from apps.ventes.domain.inclinaison_residentielle import plan_du_bloc, plan_du_devis
+    bloc = (getattr(devis, 'etude_params', None) or {}).get('etude_horaire')
+    if isinstance(bloc, dict) and bloc.get('inclinaison_deg') is not None:
+        return plan_du_bloc(bloc)
+    return plan_du_devis(devis)
+
+
+def alerte_inclinaison(plan):
+    """Revue du 03/12/2026 (constat 3) — LA ligne d'inclinaison du journal pour un
+    plan (celui d'un bloc rangé ou d'un calcul) : ``{code, message, champ_lead}``,
+    ou ``None`` quand la pose réelle sert (rien de supposé sur l'inclinaison).
+    Une seule fabrique, pour la création ET chaque bloc rangé ensuite."""
+    from apps.ventes.domain.inclinaison_residentielle import SOURCE_POSE_REELLE
+    if plan['source'] == SOURCE_POSE_REELLE:
+        return None
+    code, texte = SUPPOSITIONS_RESIDENTIEL['inclinaison_deg']
+    champ = 'inclinaison_deg'
+    if plan['source'] in TEXTES_INCLINAISON_FICHE:
+        champ, texte = TEXTES_INCLINAISON_FICHE[plan['source']]
+    return {'code': code, 'champ_lead': champ,
+            'message': texte.format(angle=plan['angle_deg'], fiche=plan.get('inclinaison_fiche_deg'))}
+
+
+def journal_a_jour(journal, plan):
+    """``journal_auto`` rangé dont la ligne d'inclinaison (code de
+    ``SUPPOSITIONS_RESIDENTIEL['inclinaison_deg']``) décrit ``plan`` — remplacée
+    à sa place, retirée quand la pose réelle sert ; ``None`` sans ligne à suivre
+    ou déjà à jour (aucune écriture)."""
+    code = SUPPOSITIONS_RESIDENTIEL['inclinaison_deg'][0]
+    alertes = list((journal or {}).get('alertes') or [])
+    index = next((i for i, a in enumerate(alertes) if isinstance(a, dict) and a.get('code') == code), None)
+    if index is None:
+        return None
+    ligne = alerte_inclinaison(plan)
+    neuves = alertes[:index] + ([dict(alertes[index], **ligne)] if ligne else []) + alertes[index + 1:]
+    return None if neuves == alertes else dict(journal, alertes=neuves)
 
 
 def _alerter_ville_de_reference(journal_auto, lead):

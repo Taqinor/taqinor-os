@@ -93,7 +93,7 @@ def plan_du_calcul(devis, *, facture, mode_pompe, coordonnees, profils_site):
     """ACAL1201 — ``(plan_irradiation, profils de la pose | None)`` du calcul
     d'eau : forme ``production.plan_irradiation`` du contrat
     ``etude_pompage_preview.json`` (ACAL1198). Sans profils du site : repli."""
-    from apps.parametres.pvgis_profils import PVGIS_ANGLE_DEG, PVGIS_ASPECT_DEG
+    from apps.parametres.pvgis_profils import PVGIS_ASPECT_DEG, angle_suppose_deg
 
     if profils_site is None:
         return {'source': 'repli', 'pans': [], 'plan_reference': None,
@@ -114,7 +114,7 @@ def plan_du_calcul(devis, *, facture, mode_pompe, coordonnees, profils_site):
         return {'source': SOURCE_POSE, 'pans': plan['pans'],
                 'plan_reference': None, 'motif': None}, pose
     return {'source': 'site_reference', 'pans': [], 'motif': motif or None,
-            'plan_reference': {'inclinaison_deg': PVGIS_ANGLE_DEG,
+            'plan_reference': {'inclinaison_deg': angle_suppose_deg(),  # le plan des tables du site
                                'aspect_deg': PVGIS_ASPECT_DEG}}, None
 
 

@@ -42,6 +42,17 @@ def _productible_balayage(company, regles_2710):
     return productible_societe(company)
 
 
+def _angle_balayage(devis, angle_deg=None):
+    """Fondateur 03/12/2026 — l'inclinaison du balayage : celle donnée par
+    l'appelant (lead : celle de sa fiche), sinon celle du devis balayé
+    (``inclinaison_residentielle.angle_du_devis``) ; ni l'une ni l'autre :
+    ``None``, le plan du calcul en cours (20°)."""
+    if angle_deg is not None or devis is None:
+        return angle_deg
+    from apps.ventes.domain.inclinaison_residentielle import angle_du_devis
+    return angle_du_devis(devis)
+
+
 def _kwargs_moteur_balayage(devis, entrees):
     """AMOT30/RSIZ7 — ``(kwargs du moteur horaire, base de la pose réelle)``.
 
@@ -91,7 +102,8 @@ def balayer_tailles(*, company, conso_kwh_mensuelles, tranches,
                     max_panneaux=None, source_conso=None,
                     cible_falaise_kwh_mois=None, jour_reference=None,
                     hors_reseau=False, mppt_paires=1, perte_ombrage_pct=None,
-                    regles_2710=True, devis=None):  # AMOT130 : devis ⇒ bornes batterie à son niveau
+                    regles_2710=True, devis=None,  # AMOT130 : devis ⇒ bornes batterie à son niveau
+                    angle_deg=None):  # fondateur 03/12/2026 : plan supposé (sinon celui du devis)
     """Le TABLEAU complet : une ligne par taille candidate, DEUX dimensions.
 
     ``tranches`` / ``charges_fixes_mad`` sont KEYWORD-REQUIS (QJR46). Ils
@@ -171,7 +183,7 @@ def balayer_tailles(*, company, conso_kwh_mensuelles, tranches,
         sonder_wattage,
     )
 
-    mensuel = productible_mensuel(ville=ville, lat=lat, lon=lon)
+    mensuel = productible_mensuel(ville=ville, lat=lat, lon=lon, angle_deg=_angle_balayage(devis, angle_deg))
     if not mensuel:
         return []
     productibles, _source = mensuel
@@ -221,6 +233,7 @@ def balayer_tailles(*, company, conso_kwh_mensuelles, tranches,
         'jour_reference': jour_reference,
         'perte_ombrage_pct': perte_ombrage_pct,
         'productible_kwh_kwc': _productible_balayage(company, regles_2710),
+        'angle_deg': _angle_balayage(devis, angle_deg),  # fondateur 03/12/2026
     })
 
     # QJR612 — CAD170 RÉELLEMENT APPLIQUÉ (décision fondateur 30/09/2026 :

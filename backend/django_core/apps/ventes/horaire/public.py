@@ -191,7 +191,7 @@ JOURS_TYPES_PUBLICS_MOIS = (1, 4, 7, 11)
 def jours_types_publics(*, kwc, conso_kwh_mensuelles, ville=None, lat=None,
                         lon=None, occupation=None, equipements=None,
                         jour_reference=None, perte_ombrage_pct=None,
-                        base_production=None):
+                        base_production=None, angle_deg=None):
     """T4 (24/08/2026) — les 4 mois « jour type » du payload public
     ``jours_types`` (contrat ``apps/web/src/lib/proposition.ts
     ProposalResponse.jours_types``) : ``{"1"|"4"|"7"|"11": {prod_kw[24],
@@ -226,7 +226,7 @@ def jours_types_publics(*, kwc, conso_kwh_mensuelles, ville=None, lat=None,
             ville=ville, lat=lat, lon=lon,
             occupation=occupation, equipements=equipements,
             jour_reference=jour_reference, perte_ombrage_pct=perte_ombrage_pct,
-            base_production=base_production)  # ACAL999
+            base_production=base_production, angle_deg=angle_deg)  # ACAL999 ; plan du devis (03/12/2026)
         if not jours_types:
             return None
         par_mois = {j['mois']: j for j in jours_types}
@@ -368,7 +368,7 @@ def couverture_batterie_publique(*, kwc, conso_kwh_mensuelles,
                                  batterie_rendement=None,
                                  batterie_rendement_source=None,
                                  jour_reference=None, perte_ombrage_pct=None,
-                                 base_production=None):
+                                 base_production=None, angle_deg=None):
     """COUVBAT (ordre fondateur, 26/08/2026) — CE QUE LE CURSEUR « N BATTERIES »
     DOIT MONTRER : la part de la consommation du client réellement COUVERTE
     (solaire direct + batterie) pour chaque N, heure par heure ET sur l'année,
@@ -452,7 +452,7 @@ def couverture_batterie_publique(*, kwc, conso_kwh_mensuelles,
             ville=ville, lat=lat, lon=lon,
             occupation=occupation, equipements=equipements,
             jour_reference=jour_reference, perte_ombrage_pct=perte_ombrage_pct,
-            base_production=base_production)  # ACAL999
+            base_production=base_production, angle_deg=angle_deg)  # ACAL999 ; plan du devis (03/12/2026)
         if not jours_types or len(jours_types) != 12:
             return None
 
@@ -623,7 +623,7 @@ def couverture_batterie_publique(*, kwc, conso_kwh_mensuelles,
 
 
 def production_annuelle_pour_kwc(kwc, *, ville=None, lat=None, lon=None,
-                                 perte_ombrage_pct=None, base_production=None):
+                                 perte_ombrage_pct=None, base_production=None, angle_deg=None):
     """PACT10 (« deux optimiseurs ») — production ANNUELLE (kWh) pour un
     ``kwc`` DONNÉ, lecture pure, aucune persistance.
 
@@ -643,7 +643,7 @@ def production_annuelle_pour_kwc(kwc, *, ville=None, lat=None, lon=None,
         if kwc_f <= 0:
             return None
         mensuel, incluses = serie_de_base_production(  # ACAL999 : série servie
-            base_production, productible_mensuel(ville=ville, lat=lat, lon=lon))
+            base_production, productible_mensuel(ville=ville, lat=lat, lon=lon, angle_deg=angle_deg))
         if not mensuel:
             return None
         valeurs, _source = mensuel
@@ -659,7 +659,7 @@ def production_annuelle_pour_kwc(kwc, *, ville=None, lat=None, lon=None,
 
 
 def production_journaliere_par_saison(kwc, *, ville=None, lat=None, lon=None,
-                                      facteur=1.0, base_production=None):
+                                      facteur=1.0, base_production=None, angle_deg=None):
     """PACT10 (« deux optimiseurs ») — bloc production PAR SAISON pour un
     ``kwc`` DONNÉ, MÊME FORME que ``courbes_journalieres.production_par_saison`` (celle
     déjà servie sous ``payload.courbes_journalieres.production``) : chaque
@@ -680,12 +680,12 @@ def production_journaliere_par_saison(kwc, *, ville=None, lat=None, lon=None,
         if kwc_f <= 0:
             return {}
         mensuel, incluses = serie_de_base_production(  # ACAL999 : série servie
-            base_production, productible_mensuel(ville=ville, lat=lat, lon=lon))
+            base_production, productible_mensuel(ville=ville, lat=lat, lon=lon, angle_deg=angle_deg))
         if not mensuel:
             return {}
         # QJR611 — une seule boucle : on délègue à courbes_journalieres.
         return production_par_saison(kwc_f, mensuel, ville, lat, lon,
-                                     facteur=1.0 if incluses else facteur)
+                                     facteur=1.0 if incluses else facteur, angle_deg=angle_deg)
     except Exception:  # noqa: BLE001 — un bloc d'affichage ne leve jamais (D-ENF22-BLE001)
         logger.warning(
             'production_journaliere_par_saison indisponible', exc_info=True)

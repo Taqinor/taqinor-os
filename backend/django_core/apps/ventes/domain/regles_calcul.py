@@ -421,6 +421,37 @@ def toit_plat_ouvert(devis) -> bool:
 INCLINAISON_TOIT_PLAT_SUPPOSEE_DEG = 20
 
 
+#: Fondateur 03/12/2026 (« change all my ERP default tilt to 20 degrees instead
+#: of 30 now », « nouveaux rendus seulement ») : partout où l'ERP SUPPOSE une
+#: inclinaison (aucune déclarée ni mesurée), il suppose 20° plein sud
+#: (``pvgis_profils.PVGIS_ANGLE_DEG``, tables relevées à 20°) au lieu de 30°.
+#: Même mécanique que :data:`COUPURE_SCHEMA_ATS_SRM` (le niveau 15 n'est pas
+#: rendu courant) : un brouillon jamais envoyé et tout devis envoyé à partir de
+#: ce jour suivent 20° ; un devis envoyé avant garde 30°. Revues du 03/12/2026 :
+#: la date ne décide QUE pour un devis sorti du brouillon qui n'a AUCUNE
+#: production rangée (5 des 122 devis envoyés en 60 jours) ; sinon l'angle RANGÉ
+#: avec elle décide (un bloc sans angle rangé : 30°) — ``inclinaison_residentielle``
+#: (étude horaire) et ``inclinaison_etudes`` (C&I, pompage). LE LENDEMAIN du
+#: déploiement attendu le 03/12/2026 : un devis sans bloc envoyé le 03/12 AVANT le
+#: déploiement (manuel) garde 30° sur la page de son client. À DÉPLACER au
+#: lendemain du jour réel si le déploiement glisse.
+COUPURE_INCLINAISON_20 = (2026, 12, 4)
+
+
+def inclinaison_20_ouverte(devis) -> bool:
+    """Fondateur 03/12/2026 — ce devis suppose-t-il 20° (et non 30°) ? Voir
+    :data:`COUPURE_INCLINAISON_20`."""
+    return _ouvert_aux_nouveaux_rendus(devis, REGLES_POSE_REELLE_2111,
+                                       COUPURE_INCLINAISON_20)
+
+
+def angle_suppose_du_devis(devis):
+    """L'inclinaison SUPPOSÉE (°) des calculs de ce devis : 20 ouvert, 30
+    envoyé avant :data:`COUPURE_INCLINAISON_20` (``None`` : un aperçu, 20)."""
+    from apps.parametres.pvgis_profils import PVGIS_ANGLE_DEG, PVGIS_ANGLE_HISTORIQUE_DEG
+    return PVGIS_ANGLE_DEG if inclinaison_20_ouverte(devis) else PVGIS_ANGLE_HISTORIQUE_DEG
+
+
 #: Lot 8 (fondateur 26/11/2026, « nouveaux rendus seulement ») — les
 #: corrections du PDF décidées ce jour-là : D-AMOT-9 (UNE économie « avec
 #: batterie » par PDF résidentiel : la facture « avec solaire » de la page 1

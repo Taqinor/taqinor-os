@@ -161,17 +161,33 @@ def _resolved_tilt_azimuth(settings, tilt, azimuth):
     RÉELLEMENT utilisée avant de bâtir la clé, exactement comme le ferait
     ``apps.parametres.pvgis.fetch_productible`` en interne.
     """
-    t = tilt if tilt is not None else getattr(settings, 'inclinaison_defaut_deg', 30)
+    from apps.parametres.pvgis_profils import PVGIS_ANGLE_DEG  # fondateur 03/12/2026 : 20°
+    t = tilt if tilt is not None else getattr(settings, 'inclinaison_defaut_deg', PVGIS_ANGLE_DEG)
     a = azimuth if azimuth is not None else getattr(settings, 'azimut_defaut_deg', 0)
     try:
         t = float(t)
     except (TypeError, ValueError):
-        t = 30.0
+        t = float(PVGIS_ANGLE_DEG)
     try:
         a = float(a)
     except (TypeError, ValueError):
         a = 0.0
     return t, a
+
+
+def _inclinaison_par_defaut(settings, devis):
+    """Fondateur 03/12/2026 — l'« Inclinaison par défaut » de la société pour
+    ce devis, sans désaccord avec l'inclinaison SUPPOSÉE du moteur
+    (``regles_calcul.angle_suppose_du_devis``) : la valeur réglée, sauf une
+    société restée au défaut (20 depuis la migration 0149, 30 avant) sur un
+    devis envoyé avant la coupure — il garde 30, comme il l'a reçu. ``None``
+    (réglage absent, aucun devis) : le repli de :func:`_resolved_tilt_azimuth`."""
+    from apps.parametres.pvgis_profils import PVGIS_ANGLE_DEG
+    valeur = getattr(settings, 'inclinaison_defaut_deg', None)
+    if devis is not None and valeur in (None, PVGIS_ANGLE_DEG):
+        from apps.ventes.domain.regles_calcul import angle_suppose_du_devis
+        return angle_suppose_du_devis(devis)
+    return valeur
 
 
 def _productible_cache_key(lat, lon, tilt, azimuth):
@@ -587,6 +603,8 @@ def _zone_base_production(settings, zone, *, devis=None, index=0,
     lon = zone.get('lon')
     kwc = _num(zone.get('kwc'))
     tilt = zone.get('tilt')
+    if tilt is None:
+        tilt = _inclinaison_par_defaut(settings, devis)
     azimuth = zone.get('azimuth')
     label = zone.get('label') or '?'
 

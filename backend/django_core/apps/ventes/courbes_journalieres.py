@@ -289,7 +289,7 @@ def _occupation(devis, data):
     return OCCUPATION_PRESENCE, SOURCE_DEFAUT_NON_RESIDENTIEL
 
 
-def production_par_saison(kwc, mensuel, ville, lat, lon, facteur=1.0):
+def production_par_saison(kwc, mensuel, ville, lat, lon, facteur=1.0, angle_deg=None):
     """Bloc production par saison, ou ``{}`` si rien n'est servable.
 
     Chaque saison porte ``forme`` (24 parts, HEURE CIVILE MAROCAINE — le
@@ -303,6 +303,8 @@ def production_par_saison(kwc, mensuel, ville, lat, lon, facteur=1.0):
     production par option) y DÉLÈGUE au lieu d'en tenir une copie.
     ``facteur`` : pertes appliquées au productible PVGIS (C-RHOR-004,
     ``horaire.ombrage.facteur_production_saison``) ; 1,0 = chiffre d'origine.
+    ``angle_deg`` : le plan supposé des formes (fondateur 03/12/2026 : 20°, 30°
+    pour un devis envoyé avant la coupure) ; ``None`` ⇒ le plan en cours.
     """
     if kwc is None or not mensuel:
         # Sans puissance kWc connue (M2) ou sans productible, on ne peut donner
@@ -312,7 +314,7 @@ def production_par_saison(kwc, mensuel, ville, lat, lon, facteur=1.0):
     out = {}
     for saison in SAISONS:
         resolu = profil_production_journalier(
-            saison=saison, lat=lat, lon=lon, ville=ville)
+            saison=saison, lat=lat, lon=lon, ville=ville, angle_deg=angle_deg)
         if not resolu:
             continue
         forme_utc, source_forme = resolu
@@ -1337,7 +1339,9 @@ def construire_courbes_journalieres(devis, data, monthly_consumption=None):
         kwc = _nombre(data.get('puissance_kwc'))
         ville_lead, lat, lon = _localisation(devis)
         ville = data.get('client_city') or ville_lead
-        mensuel = productible_mensuel(ville=ville, lat=lat, lon=lon)
+        from apps.ventes.domain.inclinaison_residentielle import angle_de_l_etude
+        angle = angle_de_l_etude(devis)  # 03/12/2026 : l'angle RANGÉ de l'étude (bloc sans angle : 30°)
+        mensuel = productible_mensuel(ville=ville, lat=lat, lon=lon, angle_deg=angle)
 
         from .horaire.base import serie_de_base_production
         from .horaire.ombrage import facteur_production_saison
@@ -1347,7 +1351,7 @@ def construire_courbes_journalieres(devis, data, monthly_consumption=None):
             base_de_production(devis), mensuel)
         production = production_par_saison(
             kwc, mensuel, ville, lat, lon,
-            facteur=1.0 if incluses else facteur_production_saison(devis))
+            facteur=1.0 if incluses else facteur_production_saison(devis), angle_deg=angle)
         equipements = equipements_du_devis(devis)
         consommation = _consommation(monthly_consumption, equipements)
         if not production and not consommation:

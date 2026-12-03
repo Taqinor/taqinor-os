@@ -71,9 +71,9 @@ class ProductionTests(_CourbesBase):
         # C-RHOR-004 (niveau de règles 3) : même derate que le devis.
         attendu *= PRODUCTION_DERATE
         self.assertAlmostEqual(hiver['kwh_jour'], round(attendu, 1), places=6)
-        # Épingle : 10 kWc à Casablanca en hiver ≈ 40,7 kWh/jour (PVcalc),
-        # × PRODUCTION_DERATE ≈ 37,9 kWh/jour.
-        self.assertAlmostEqual(hiver['kwh_jour'], 37.9, delta=0.2)
+        # Épingle : 10 kWc à Casablanca en hiver ≈ 37,0 kWh/jour (PVcalc à 20°,
+        # relevé du 03/12/2026 ; 40,7 à 30°), × PRODUCTION_DERATE ≈ 34,5 kWh/jour.
+        self.assertAlmostEqual(hiver['kwh_jour'], 34.5, delta=0.2)
         # L'été produit plus que l'hiver — sinon la saisonnalité est inversée.
         self.assertGreater(bloc['production']['ete']['kwh_jour'],
                            hiver['kwh_jour'])
