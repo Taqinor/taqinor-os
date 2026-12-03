@@ -567,6 +567,20 @@ class InterventionActivitySerializer(serializers.ModelSerializer):
         return getattr(obj.user, 'username', None)
 
 
+def _valeur_journal(valeur):
+    """Valeur d'un champ pour ``AuditLog.changes`` (JSON) : l'id d'une clé
+    étrangère, le texte d'un décimal."""
+    valeur = getattr(valeur, 'pk', valeur)
+    if valeur is None or isinstance(valeur, (bool, int, str)):
+        return valeur
+    return str(valeur)
+
+
+def _valeur_lisible(valeur):
+    """Valeur d'un champ lue au Directeur (le nom d'un client, « vide »)."""
+    return 'vide' if valeur in (None, '') else str(valeur)
+
+
 class InstallationSerializer(IdInconnu404Mixin, ChampsStrictsEntiersMixin,  # id inconnu → 404 (ENF11)
                              SameCompanyFKSerializerMixin, CustomDataObjetMixin,  # ACSV113
                              serializers.ModelSerializer):
@@ -690,7 +704,7 @@ class InstallationSerializer(IdInconnu404Mixin, ChampsStrictsEntiersMixin,  # id
                 and attrs[champ] != getattr(self.instance, champ)
             }
             if errors:
-                raise serializers.ValidationError(errors)
+                self._franchir_gel_cloture(errors, attrs)
         # CIQ617 — tant qu'un dossier réglementaire existe, le régime et le
         # statut 82-21 du chantier sont un MIROIR en lecture seule : ils se
         # gèrent dans le dossier (``/ventes/dossiers-reglementaires``).
@@ -708,6 +722,45 @@ class InstallationSerializer(IdInconnu404Mixin, ChampsStrictsEntiersMixin,  # id
                     champ: MESSAGE_STATUT_GERE_PAR_DOSSIER
                     for champ in modifies})
         return attrs
+
+    #: Libellés des champs gelés à la clôture (CHT3), lus au Directeur.
+    _LIBELLES_GEL_CLOTURE = {
+        'bom': 'nomenclature', 'puissance_installee_kwc': 'puissance installée (kWc)',
+        'devis': 'devis', 'client': 'client',
+    }
+
+    def _franchir_gel_cloture(self, errors, attrs):
+        """Le directeur peut tout (règle fondateur du 03/12/2026) — le gel
+        CHT3 d'un chantier clôturé est une règle de l'équipe.
+
+        * équipe : le 400 historique, inchangé (par champ) ;
+        * Directeur sans passe-outre : 409 marqué ``passe_outre`` (le
+          dialogue commun lui propose de passer outre), avec en
+          ``passe_outre_effet`` les valeurs avant → après ;
+        * Directeur avec passe-outre : la modification passe ; l'ancien →
+          nouveau est gardé sur le sérialiseur (``passe_outre_gel_cloture``)
+          et inscrit au journal par la vue APRÈS l'écriture, dans la même
+          transaction (rien au journal si l'écriture échoue)."""
+        from apps.audit import passe_outre
+        request = self.context.get('request')
+        if passe_outre.accorde(request):
+            self.passe_outre_gel_cloture = [
+                {'field': champ,
+                 'old': _valeur_journal(getattr(self.instance, champ)),
+                 'new': _valeur_journal(attrs[champ])}
+                for champ in errors]
+            return
+        if passe_outre.est_directeur(getattr(request, 'user', None)):
+            changements = ' ; '.join(
+                f"{self._LIBELLES_GEL_CLOTURE.get(champ, champ)} : "
+                f"{_valeur_lisible(getattr(self.instance, champ))} → "
+                f"{_valeur_lisible(attrs[champ])}"
+                for champ in errors)
+            raise passe_outre.refus(
+                errors, request,
+                effet=(f"Le chantier clôturé {self.instance.reference} sera "
+                       f"modifié — {changements}."))
+        raise serializers.ValidationError(errors)
 
     def get_fields(self):
         fields = super().get_fields()

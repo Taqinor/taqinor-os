@@ -623,6 +623,16 @@ class InstallationViewSet(ChantierAssistantMixin, oa.JsonOnlyMixin, CompanyScope
             serializer.instance.refresh_from_db()
             super().perform_update(serializer)
             inst = serializer.instance
+            # Le directeur peut tout (03/12/2026) — champs gelés d'un chantier
+            # clôturé modifiés sur passe-outre (le sérialiseur l'a accordé) :
+            # une ligne au journal, ancien → nouveau, dans cette transaction.
+            gel_franchi = getattr(serializer, 'passe_outre_gel_cloture', None)
+            if gel_franchi:
+                from apps.audit import passe_outre
+                passe_outre.tracer(
+                    inst, ('Modification des champs gelés du chantier clôturé '
+                           f'{inst.reference}'),
+                    request=self.request, changes=gel_franchi)
             # VX213 (b) — handoff AVAL : réassigner un chantier à un NOUVEAU
             # technicien le notifie (diff pré/post). Best-effort, ne lève
             # jamais ; uniquement sur un vrai changement de titulaire.

@@ -237,3 +237,93 @@ class AnnulationChantierClotureTests(TestCase):
         self.assertIsNone(autre.motif_annulation)
         resa.refresh_from_db()
         self.assertFalse(resa.active)
+
+
+class ChampsGelesPasseOutreTests(TestCase):
+    """Le directeur peut tout (règle fondateur du 03/12/2026) — les champs
+    gelés d'un chantier clôturé (CHT3 : puissance, client) restent refusés à
+    l'équipe (400 historique) ; le Directeur reçoit un 409 marqué
+    ``passe_outre`` et les modifie avec l'en-tête, ligne au journal."""
+
+    ENTETE = {'HTTP_X_TAQINOR_PASSE_OUTRE': 'directeur'}
+
+    def setUp(self):
+        from decimal import Decimal
+        from apps.crm.models import Client
+        self.company = make_company()
+        self.responsable = make_responsable(self.company)
+        self.directeur = make_directeur(self.company)
+        self.client_a = Client.objects.create(
+            company=self.company, nom='Client', prenom='A',
+            email=f'po-a-{next(_seq)}@example.invalid')
+        self.client_b = Client.objects.create(
+            company=self.company, nom='Client', prenom='B',
+            email=f'po-b-{next(_seq)}@example.invalid')
+        self.inst = Installation.objects.create(
+            company=self.company, reference=f'AUD326-PO-{next(_seq)}',
+            client=self.client_a, statut=Installation.Statut.CLOTURE,
+            cloture_verrouillee=True, puissance_installee_kwc=Decimal('6.50'))
+
+    def _patch(self, user, corps, **entete):
+        return auth(user).patch(
+            f'{BASE}/{self.inst.id}/', corps, format='json', **entete)
+
+    @staticmethod
+    def _lignes():
+        from apps.audit.models import AuditLog
+        return AuditLog.objects.filter(
+            detail__startswith='Passe-outre du directeur')
+
+    def test_equipe_refusee_comme_avant_meme_avec_l_entete(self):
+        from decimal import Decimal
+        for entete in ({}, self.ENTETE):
+            with self.subTest(entete=bool(entete)):
+                r = self._patch(self.responsable,
+                                {'puissance_installee_kwc': '7'}, **entete)
+                self.assertEqual(r.status_code, 400, r.data)
+                self.assertIn('Chantier clôturé', str(r.data))
+                self.assertNotIn('passe_outre', r.data)
+        self.inst.refresh_from_db()
+        self.assertEqual(self.inst.puissance_installee_kwc, Decimal('6.50'))
+        self.assertFalse(self._lignes().exists())
+
+    def test_directeur_sans_entete_refus_marque(self):
+        from decimal import Decimal
+        r = self._patch(self.directeur, {'puissance_installee_kwc': '7'})
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertEqual(r.data['passe_outre'], 'directeur')
+        self.assertIn('Chantier clôturé', r.data['detail'])
+        self.assertIn('puissance installée', r.data['passe_outre_effet'])
+        self.assertIn('6.50', r.data['passe_outre_effet'])
+        self.inst.refresh_from_db()
+        self.assertEqual(self.inst.puissance_installee_kwc, Decimal('6.50'))
+        self.assertFalse(self._lignes().exists())
+
+    def test_directeur_avec_entete_modifie_et_journalise(self):
+        from decimal import Decimal
+        r = self._patch(self.directeur,
+                        {'puissance_installee_kwc': '7',
+                         'client': self.client_b.id}, **self.ENTETE)
+        self.assertEqual(r.status_code, 200, r.data)
+        self.inst.refresh_from_db()
+        self.assertEqual(self.inst.puissance_installee_kwc, Decimal('7'))
+        self.assertEqual(self.inst.client_id, self.client_b.id)
+        # Le chantier reste clôturé et verrouillé.
+        self.assertEqual(self.inst.statut, Installation.Statut.CLOTURE)
+        self.assertTrue(self.inst.cloture_verrouillee)
+        ligne = self._lignes().get()
+        self.assertIn(self.inst.reference, ligne.detail)
+        self.assertEqual(ligne.user, self.directeur)
+        changes = {c['field']: c for c in ligne.changes}
+        self.assertEqual(changes['puissance_installee_kwc']['old'], '6.50')
+        self.assertEqual(
+            Decimal(changes['puissance_installee_kwc']['new']), Decimal('7'))
+        self.assertEqual(changes['client']['old'], self.client_a.id)
+        self.assertEqual(changes['client']['new'], self.client_b.id)
+
+    def test_directeur_valeur_inchangee_sans_dialogue(self):
+        """ACHT58 intact : une valeur identique ne déclenche aucun refus."""
+        r = self._patch(self.directeur, {'puissance_installee_kwc': '6.5',
+                                         'notes': 'ok'})
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertFalse(self._lignes().exists())
