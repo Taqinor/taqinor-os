@@ -8207,19 +8207,3 @@ def recommander_demande_achat_bcf_rouvert(bc, *, user=None):
     except Exception:  # noqa: BLE001 — chatter best-effort (D-ENF22-BLE001)
         logger.warning('AAPV85 : note de re-commande non journalisée (DA %s)', da.pk)
     return da
-
-
-def poser_garantie_installation_mois(company_id, installation_id, mois):
-    """Dossier contractuel (03/12/2026) — la durée de la garantie de pose
-    retenue au CONTRAT s'écrit aussi sur le chantier, pour que le SAV compte
-    la même (``garantie_installation_mois``). Portée : la société ; écrit
-    seulement une durée valide qui change. Rend True si le chantier a bougé."""
-    if not mois or isinstance(mois, bool) or not 0 < int(mois) <= 32767:
-        return False
-    chantier = Installation.objects.filter(
-        company_id=company_id, pk=installation_id).first()
-    if chantier is None or chantier.garantie_installation_mois == int(mois):
-        return False
-    chantier.garantie_installation_mois = int(mois)
-    chantier.save(update_fields=['garantie_installation_mois'])
-    return True

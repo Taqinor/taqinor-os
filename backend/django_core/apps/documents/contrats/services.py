@@ -487,8 +487,8 @@ def _poser_duree_au_chantier(contrat, lignes):
     mois = _duree_de_pose(lignes)
     if mois is None:
         return
-    from apps.installations import services as installations_services
-    if installations_services.poser_garantie_installation_mois(
+    from apps.installations import services_garantie
+    if services_garantie.poser_garantie_installation_mois(
             contrat.company_id, contrat.chantier_id, mois):
         contrat.chantier.garantie_installation_mois = mois
 

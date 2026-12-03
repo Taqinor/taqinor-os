@@ -709,6 +709,19 @@ class PasseOutreDirecteurTests(TestCase):
         self.assertEqual(lignes_passe_outre().filter(
             object_id=str(contrat.pk)).count(), 1)
 
+    def test_acte_signe_rouvert_par_le_directeur_protege_le_chantier(self):
+        """Un acte signé rouvert est un brouillon qui garde sa version signée :
+        il protège le chantier comme un acte signé (sa preuve ne part jamais
+        avec lui)."""
+        from django.db.models import ProtectedError
+        acte = figer(self.v.acte(T.CONTRAT), T.SIGNE)
+        r = self.dir.post(ACTE.format(acte.pk) + 'rouvrir/', **PASSE_OUTRE)
+        self.assertEqual((r.status_code, r.data['statut']),
+                         (200, T.BROUILLON), r.data)
+        with self.assertRaisesRegex(ProtectedError, r'ActeContractuel\.chantier'):
+            self.v.chantier.delete()
+        self.assertTrue(ActeContractuel.objects.filter(pk=acte.pk).exists())
+
 
 @tag('pdf')
 class PasseOutreDirecteurPdfTests(TestCase):

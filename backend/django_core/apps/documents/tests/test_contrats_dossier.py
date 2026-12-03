@@ -253,21 +253,6 @@ class SuppressionChantierTests(TestCase):
                 self.assertEqual(ActeContractuel.objects.filter(
                     chantier=chantier).count(), 5)
 
-    def test_acte_signe_rouvert_par_le_directeur_protege_le_chantier(self):
-        """Passe-outre du directeur (03/12/2026) : un acte signé rouvert est
-        un brouillon qui garde sa version signée — il protège le chantier
-        comme un acte signé (sa preuve ne part jamais avec lui)."""
-        from django.db.models import ProtectedError
-        chantier = self._chantier()
-        ActeContractuel.objects.filter(
-            chantier=chantier, type=T.CONTRAT).update(
-                statut=T.BROUILLON, version=2,
-                preuve={T.CLE_VERSIONS_SIGNEES: [{'version': 1}]})
-        with self.assertRaises(ProtectedError):
-            chantier.delete()
-        self.assertEqual(ActeContractuel.objects.filter(
-            chantier=chantier).count(), 5)
-
 
 class MontantsTests(TestCase):
     """Chaque montant d'un contenu égale la vente au centime."""
