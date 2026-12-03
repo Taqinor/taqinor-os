@@ -858,9 +858,14 @@ def _borne_toit(res, devis, module, alertes):
     pose_estimee = not mode_pose
     if pose_estimee:
         mode_pose = _pose_estimee(res)
+    # Revue 2 du 03/12/2026 — un devis aux règles ≤ 2 est d'avant le 27/10, donc
+    # d'avant 20° : sa borne est celle qu'il a imprimée, à 30° (rangé absent = 30°).
+    ancien = devis is not None and not regles_au_moins(devis, REGLES_CORRIGEES_2710)
+    from apps.parametres.pvgis_profils import PVGIS_ANGLE_HISTORIQUE_DEG
+    defaut = float(PVGIS_ANGLE_HISTORIQUE_DEG) if ancien else angle_toit_plat_deg()
     resultat = calepinage_services.contenance_surface_declaree(
         surface, mode_pose=mode_pose, cotes_module_m=cotes,
-        inclinaison_deg=pente if pente is not None else angle_toit_plat_deg(),
+        inclinaison_deg=pente if pente is not None else defaut,
         latitude_deg=_point_du_site(site)[0], puissance_module_wc=pmax)
     if resultat.get('kwc') is None:
         alertes.append(_alerte('contenance_toit_inconnue', 'toit',
@@ -873,7 +878,7 @@ def _borne_toit(res, devis, module, alertes):
     borne = {'kwc': round(float(resultat['kwc']), 2), 'source': source}
     if not bascule_rasante_admissible({'type_pose': mode_pose, 'pente_deg': pente}):
         return borne
-    if devis is not None and not regles_au_moins(devis, REGLES_CORRIGEES_2710):
+    if ancien:
         # R1 (P5) — devis aux règles ≤ 2 : ni bascule rasante, ni borne
         # maximale, ni disparition de « taille au-delà du toit » (devis envoyés
         # intouchés) ; sans devis (aperçu) la règle s'applique.
