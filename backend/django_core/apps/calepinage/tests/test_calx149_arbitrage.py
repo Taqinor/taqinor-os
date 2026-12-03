@@ -74,7 +74,7 @@ class CalculePrimeTest(unittest.TestCase):
         self.assertEqual(ecartee['etape'], 'thermique')
         self.assertEqual(ecartee['pct'], 8.0)
         self.assertEqual(ecartee['source'], 'saisie')
-        self.assertIn('ÉCARTÉ', ecartee['motif'])
+        self.assertIn('écarté', ecartee['motif'])
         self.assertIn('LECTURE', ecartee['motif'].upper())
         self.assertEqual(etape['entree']['champ'], 'temp_coeff_pmax_pct_c',
                          'l’entrée réelle de l’étape reste lisible.')
@@ -161,7 +161,7 @@ class SaisieSansSourceTest(unittest.TestCase):
     def test_le_motif_nomme_le_poste_et_le_manque(self):
         motif = self.par_nom['salissure']['motif_omission']
         self.assertIn('salissure', motif)
-        self.assertIn('SANS SOURCE', motif)
+        self.assertIn('sans source', motif)
 
     def test_un_pourcentage_illisible_ne_s_applique_pas_non_plus(self):
         bloc, par_nom = lancer({'postes_saisis': [
