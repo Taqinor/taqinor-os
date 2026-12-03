@@ -860,7 +860,7 @@ class RevueSchemaElectriqueTest(SimpleTestCase):
 class SchemaDeLaPagePourEnvoiTest(SimpleTestCase):
     """Fondateur 03/12/2026 (« give me and Meryem the possibility to download
     the schema electric if someone does not find it so we can send it
-    directly ») — ``public_views.schema_electrique_de_la_page`` : le schéma
+    directly ») — ``diagram_views.schema_electrique_de_la_page`` : le schéma
     que la PAGE du devis montre au client, pour le lui envoyer en fichier.
     Mêmes options publiées, même niveau de détail que le lien qu'il tient ;
     la case « Schéma » du lien n'est pas consultée (le vendeur l'envoie)."""
@@ -872,12 +872,13 @@ class SchemaDeLaPagePourEnvoiTest(SimpleTestCase):
 
     def _page(self, devis, lien, data):
         from unittest import mock
+        from apps.ventes import diagram_views as dv
         from apps.ventes import public_views as pv
         consultee = AssertionError("la case « Schéma » du lien a été consultée")
         with mock.patch.object(pv, "_data_pour_taille_detail",
                                return_value=(data, True)) as preparation:
             with mock.patch.object(pv, "_section_servie", side_effect=consultee):
-                servi = pv.schema_electrique_de_la_page(devis, lien)
+                servi = dv.schema_electrique_de_la_page(devis, lien)
         preparation.assert_called_once_with(devis, lien)
         return servi
 

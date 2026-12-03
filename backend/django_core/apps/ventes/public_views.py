@@ -1962,28 +1962,6 @@ def _data_pour_taille_detail(devis, link):
     return data, resid
 
 
-def schema_electrique_de_la_page(devis, link):
-    """Fondateur 03/12/2026 (« give me and Meryem the possibility to download
-    the schema electric if someone does not find it so we can send it
-    directly ») — le schéma électrique que la PAGE de ce devis montre au
-    client, pour le lui envoyer en fichier : la même enveloppe que
-    ``_section_sld_publique`` (``schema_electrique_public`` au niveau du lien,
-    options PUBLIÉES lues sur un ``data`` préparé comme la page le prépare),
-    SANS la case « Schéma » du lien — ici c'est le vendeur qui choisit de
-    l'envoyer. Sans lien (devis jamais envoyé) : le niveau d'un lien neuf
-    (``ShareLink.niveau`` par défaut). ``None`` quand la page n'a de schéma
-    pour aucune option. Lecture pure : rien n'est rangé, aucune visite."""
-    from .electrical_service import schema_electrique_public
-    data, _resid = _data_pour_taille_detail(devis, link)
-    niveau = (ShareLink._meta.get_field('niveau').default if link is None
-              else _niveau_lien(link))
-    schema = schema_electrique_public(
-        devis, standard=niveau == ShareLink.NIVEAU_STANDARD, option_totals={
-            'sans_batterie': data.get('totaux_sans'),
-            'avec_batterie': data.get('totaux_avec')})
-    return None if schema is None else _strip_confidential_deep(schema)
-
-
 # YAPIC6 — LA FORME EST DÉCLARÉE, PAS DEVINÉE. Le générateur OpenAPI ne sait
 # rien tirer d'une vue fonction qui rend un dict libre : il émettait
 # l'avertissement NEUF « proposal_taille_detail: unable to guess serializer »,

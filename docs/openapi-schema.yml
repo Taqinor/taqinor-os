@@ -8997,7 +8997,7 @@ query_params:
   get /api/django/ventes/devis/{id}/historique-configuration/: a b
   get /api/django/ventes/devis/{id}/historique/: ordering search
   get /api/django/ventes/devis/{id}/proposal/: devis_final include_calepinage include_etude include_note_calcul langue pdf_mode show_monthly
-  get /api/django/ventes/devis/{id}/schema-unifilaire/: format
+  get /api/django/ventes/devis/{id}/schema-unifilaire/: destinataire format
   get /api/django/ventes/devis/{id}/telecharger-pdf/: demande
   get /api/django/ventes/devis/{id}/variantes/: ordering search
   get /api/django/ventes/dossiers-checklist/: dossier ordering page page_size search
@@ -9847,7 +9847,7 @@ query_params:
   get /api/v1/ventes/devis/{id}/historique-configuration/: a b
   get /api/v1/ventes/devis/{id}/historique/: ordering search
   get /api/v1/ventes/devis/{id}/proposal/: devis_final include_calepinage include_etude include_note_calcul langue pdf_mode show_monthly
-  get /api/v1/ventes/devis/{id}/schema-unifilaire/: format
+  get /api/v1/ventes/devis/{id}/schema-unifilaire/: destinataire format
   get /api/v1/ventes/devis/{id}/telecharger-pdf/: demande
   get /api/v1/ventes/devis/{id}/variantes/: ordering search
   get /api/v1/ventes/dossiers-checklist/: dossier ordering page page_size search

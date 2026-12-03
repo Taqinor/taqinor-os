@@ -42,7 +42,7 @@ _CONTRAT = json.loads(
      / 'schema_electrique.json').read_text(encoding='utf-8'))
 _DEUX_OPTIONS = _CONTRAT['exemple']['schema_electrique']
 _UNE_OPTION = _CONTRAT['exemple_standard']['schema_electrique']
-_PAGE = 'apps.ventes.public_views.schema_electrique_de_la_page'
+_PAGE = 'apps.ventes.diagram_views.schema_electrique_de_la_page'
 
 
 class FormatDePlancheTest(SimpleTestCase):

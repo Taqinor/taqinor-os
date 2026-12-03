@@ -22,7 +22,7 @@ donc elle ne passe évidemment PAS par le moteur de devis premium ni par
 Fondateur 03/12/2026 — ``?destinataire=client`` (« give me and Meryem the
 possibility to download the schema electric if someone does not find it so we
 can send it directly ») : le schéma électrique que la PAGE du devis montre au
-client (``public_views.schema_electrique_de_la_page`` : mêmes options, même
+client (``schema_electrique_de_la_page`` ci-dessous : mêmes options, même
 niveau de détail), dessiné en blocs comme elle, une planche par option, avec
 l'en-tête de la société — un fichier à envoyer tel quel. Aucun montant ; ce
 n'est pas un PDF de devis (``/proposal`` reste le seul chemin, règle #4).
@@ -46,7 +46,7 @@ from rest_framework.settings import api_settings
 
 from authentication.permissions import IsAnyRole
 from core.electrique.schema import FORMAT_A4_PAYSAGE
-from .models import Devis
+from .models import Devis, ShareLink
 from .single_line_diagram import (
     build_single_line_svg,
     normalize_diagram_params,
@@ -186,6 +186,33 @@ _STYLE_CLIENT = (
     '.dessin svg { display: inline-block; }')
 
 
+def schema_electrique_de_la_page(devis, link):
+    """Le schéma électrique que la PAGE de ce devis montre au client, pour le
+    lui envoyer en fichier : la même enveloppe que
+    ``public_views._section_sld_publique`` (``schema_electrique_public`` au
+    niveau du lien, options PUBLIÉES lues sur un ``data`` préparé comme la page
+    le prépare), SANS la case « Schéma » du lien — ici c'est le vendeur qui
+    choisit de l'envoyer. Sans lien (devis jamais envoyé) : le niveau d'un lien
+    neuf (``ShareLink.niveau`` par défaut). ``None`` quand la page n'a de
+    schéma pour aucune option. Lecture pure : rien n'est rangé, aucune visite.
+
+    Vit ici, auprès de son seul appelant (``public_views.py`` est un fichier de
+    plus de 2 000 lignes, qui ne grossit pas) ; ses dépendances de la page sont
+    importées à l'appel."""
+    from .electrical_service import schema_electrique_public
+    from .public.noyau import _niveau_lien, _strip_confidential_deep
+    from .public_views import _data_pour_taille_detail
+
+    data, _resid = _data_pour_taille_detail(devis, link)
+    niveau = (ShareLink._meta.get_field('niveau').default if link is None
+              else _niveau_lien(link))
+    schema = schema_electrique_public(
+        devis, standard=niveau == ShareLink.NIVEAU_STANDARD, option_totals={
+            'sans_batterie': data.get('totaux_sans'),
+            'avec_batterie': data.get('totaux_avec')})
+    return None if schema is None else _strip_confidential_deep(schema)
+
+
 def _planches_du_client(devis):
     """``(planches, enveloppe)`` — ``[{option, svg}]`` : le dessin en blocs de
     chaque option que la page du client montre (l'enveloppe de
@@ -194,9 +221,6 @@ def _planches_du_client(devis):
     — sans jamais en créer un). Lecture pure."""
     from core.electrique.schema_blocs_svg import rendre_schema_blocs_svg
     from core.electrique.schema_electrique import OPTIONS
-    from .models import ShareLink
-    from .public_views import schema_electrique_de_la_page
-
     lien = (ShareLink.objects.filter(devis=devis, revoque_le__isnull=True)
             .order_by('-expires_at').first())
     try:
