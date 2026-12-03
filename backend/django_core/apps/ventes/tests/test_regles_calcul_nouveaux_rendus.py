@@ -121,11 +121,12 @@ class ReglesCalculTests(SimpleTestCase):
             self.assertEqual(drapeaux_phrases_profil(ferme), {})
         from apps.ventes.quote_engine.builder import _avec_regles_pose_reelle
         self.assertEqual(_avec_regles_pose_reelle({}, False, devis(statut='brouillon', date_envoi=None)),
-                         {'phrases_profil_ouvertes': True, 'phrases_pdf_2611': True})
+                         {'phrases_profil_ouvertes': True, 'phrases_pdf_2611': True,
+                          'visite_avant_signature': True})
         self.assertEqual(_avec_regles_pose_reelle({}, False, devis(statut='envoye', date_envoi=avant)), {})
         self.assertEqual(_avec_regles_pose_reelle({}, True, None),
                          {'regles_pose_reelle': True, 'phrases_pdf_2511': True,
-                          'phrases_pdf_2611': True})
+                          'phrases_pdf_2611': True, 'visite_avant_signature': True})
 
     def test_d_acal_111_114_une_coupure_un_predicat_cas_ouvert(self):
         from datetime import datetime, timezone
@@ -150,7 +151,8 @@ class ReglesCalculTests(SimpleTestCase):
             self.assertEqual(drapeaux_pdf_2511(devis(mode, statut='brouillon', date_envoi=None)), {})
         self.assertFalse(phrases_pdf_2511_ouvertes(devis(statut='accepte', date_envoi=avant)))
         self.assertEqual(drapeaux_nouveaux_rendus(devis('industriel', statut='brouillon', date_envoi=None)),
-                         {'phrases_profil_ouvertes': True, 'phrases_pdf_2611': True})
+                         {'phrases_profil_ouvertes': True, 'phrases_pdf_2611': True,
+                          'visite_avant_signature': True})
 
     def test_lot_8_une_coupure_un_drapeau_marches_dont_le_pdf_change(self):
         # Lot 8 (D-AMOT-9, fondateur 26/11/2026) — nouveaux rendus seulement.
@@ -219,6 +221,47 @@ class ReglesCalculTests(SimpleTestCase):
         hier = empreinte_entrees(EntreesMoteur(**base))
         self.assertEqual(empreinte_entrees(EntreesMoteur(**base, angle_deg=30)), hier)
         self.assertNotEqual(empreinte_entrees(EntreesMoteur(**base, angle_deg=20)), hier)
+
+    def test_visite_avant_signature_nouveaux_rendus_coupure_du_02_12(self):
+        # Fondateur 03/12/2026 — la visite technique (gratuite, sans engagement)
+        # avant la signature dans « Prochaines étapes » : nouveaux rendus
+        # seulement, coupure VOLONTAIREMENT le 02/12/2026 (même jour que l'ATS).
+        from datetime import datetime, timezone
+
+        from apps.ventes.domain.regles_calcul import (
+            COUPURE_SCHEMA_ATS_SRM, COUPURE_VISITE_AVANT_SIGNATURE, drapeaux_nouveaux_rendus,
+            drapeaux_visite_avant_signature, visite_avant_signature_ouverte)
+        self.assertEqual(COUPURE_VISITE_AVANT_SIGNATURE, (2026, 12, 2))
+        self.assertEqual(COUPURE_VISITE_AVANT_SIGNATURE, COUPURE_SCHEMA_ATS_SRM)
+        self.assertEqual(REGLES_COURANTES, REGLES_SENSIBILITES_1911)
+        le_01 = datetime(2026, 12, 1, 18, 0, tzinfo=timezone.utc)
+        le_02 = datetime(2026, 12, 2, 8, 30, tzinfo=timezone.utc)
+        creation = datetime(2026, 11, 10, 9, 0, tzinfo=timezone.utc)
+
+        def devis(mode='residentiel', **champs):
+            return SimpleNamespace(**dict({'regles_calcul': 14, 'date_creation': creation,
+                                           'mode_installation': mode}, **champs))
+        brouillon = devis(statut='brouillon', date_envoi=None)
+        envoye_01 = devis(statut='envoye', date_envoi=le_01)
+        envoye_02 = devis(statut='envoye', date_envoi=le_02)
+        # Brouillon jamais envoyé : ouvert ; envoyé le 01/12 : fermé ; le 02/12 : ouvert.
+        self.assertTrue(visite_avant_signature_ouverte(brouillon))
+        self.assertFalse(visite_avant_signature_ouverte(envoye_01))
+        self.assertTrue(visite_avant_signature_ouverte(envoye_02))
+        self.assertFalse(visite_avant_signature_ouverte(devis(statut='accepte', date_envoi=None, date_creation=le_01)))
+        for apercu in (None, SimpleNamespace()):
+            self.assertTrue(visite_avant_signature_ouverte(apercu))
+        # Drapeau de RENDU du seul cas ouvert, pour les marchés dont un support
+        # client change (PDF résidentiel ; page en ligne résidentielle et C&I) ;
+        # l'agricole sert déjà ses propres étapes, visite en tête : jamais.
+        for mode in ('residentiel', '', 'commercial', 'industriel'):
+            for ouvert in (devis(mode, statut='brouillon', date_envoi=None),
+                           devis(mode, statut='envoye', date_envoi=le_02)):
+                self.assertEqual(drapeaux_visite_avant_signature(ouvert), {'visite_avant_signature': True})
+            self.assertEqual(drapeaux_visite_avant_signature(devis(mode, statut='envoye', date_envoi=le_01)), {})
+        self.assertEqual(drapeaux_visite_avant_signature(devis('agricole', statut='brouillon', date_envoi=None)), {})
+        self.assertIn('visite_avant_signature', drapeaux_nouveaux_rendus(brouillon))
+        self.assertNotIn('visite_avant_signature', drapeaux_nouveaux_rendus(envoye_01))
 
     def test_t4_v2_010_protection_marche_a_sec_prouvee_par_la_fiche(self):
         # T4-V2-010 — le PDF n'imprime « protection marche à sec » sur la ligne

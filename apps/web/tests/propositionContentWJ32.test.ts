@@ -160,6 +160,31 @@ describe('WJ32 — nextSteps (« Et après ? »)', () => {
     const visite = nextSteps().find((s) => s.id === 'visite')!;
     expect(visite.body).toMatch(/indicatif/i);
   });
+
+  // Fondateur 03/12/2026 — drapeau des nouveaux rendus `quote.visite_avant_signature`.
+  it('drapeau posé : la visite gratuite d’abord, puis la signature ; pose et mise en service inchangées', () => {
+    const base = nextSteps();
+    for (const mode of ['residentiel', 'commercial', 'industriel', null, undefined]) {
+      const steps = nextSteps(mode, null, true);
+      expect(steps.map((s) => s.id)).toEqual(['visite', 'signature', 'installation', 'mise-en-service']);
+      const [visite, signature] = steps;
+      expect([visite.title, visite.titleEn, visite.titleAr]).toEqual(['Visite technique', 'Technical visit', 'الزيارة التقنية']);
+      expect(visite.body).toMatch(/gratuitement et sans engagement/);
+      expect(visite.body).toMatch(/délai indicatif/);
+      expect(visite.bodyEn).toMatch(/free and with no commitment/);
+      expect(visite.bodyAr).toMatch(/مجاناً ودون التزام/);
+      expect(signature.body).toMatch(/une fois que la visite a confirmé le devis/);
+      expect(signature.bodyEn).toMatch(/once the visit has confirmed the quote/);
+      expect(signature.bodyAr.length).toBeGreaterThan(0);
+      expect(steps.slice(2)).toEqual(base.slice(2));
+    }
+  });
+
+  it('drapeau absent : la frise d’hier au bit près ; l’agricole garde ses étapes servies', () => {
+    expect(nextSteps(null, null, false)).toEqual(nextSteps());
+    expect(nextSteps('residentiel', undefined)).toEqual(nextSteps());
+    expect(nextSteps('agricole', null, true)).toEqual(nextSteps('agricole', null));
+  });
 });
 
 describe('AGQ33 — nextSteps(agricole) : frise sans délai chiffré (D-AGQ-11)', () => {

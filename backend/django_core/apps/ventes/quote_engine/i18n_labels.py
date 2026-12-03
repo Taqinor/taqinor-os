@@ -1567,6 +1567,11 @@ LIBELLES = {
                          'ar': '+ تسبيق {pct}%'},
     'res_visite_technique': {'fr': 'Visite technique',
                              'en': 'Technical visit', 'ar': 'زيارة تقنية'},
+    # Fondateur 03/12/2026 — la visite technique, PREMIÈRE étape des nouveaux
+    # rendus (drapeau ``visite_avant_signature``), avant la signature.
+    'res_visite_gratuite': {'fr': 'Gratuite, sans engagement',
+                            'en': 'Free, no commitment',
+                            'ar': 'مجانية ودون التزام'},
     'res_installation': {'fr': 'Installation', 'en': 'Installation',
                          'ar': 'التركيب'},
     'res_mise_en_service': {'fr': 'Mise en service', 'en': 'Commissioning',
