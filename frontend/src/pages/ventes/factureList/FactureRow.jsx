@@ -100,6 +100,8 @@ export default function FactureRow({ f, ctx }) {
     openAbandonSolde, openRetourClient,
     // ADRG18 - chaque geste suit le code de sa route.
     isAdmin, peutModifier, peutPdf, peutExporter,
+    // Passe-outre du directeur (03/12/2026) - gestes gelés offerts au Directeur.
+    estDirecteur,
   } = ctx
   // VNT46 - gestes de la facture (annuler / supprimer / reçu) : état local de la
   // ligne, erreur rendue SOUS la facture, aucun toast.
@@ -397,8 +399,11 @@ export default function FactureRow({ f, ctx }) {
           )}
           {/* Actions secondaires regroupées : tiennent sans déborder
               sur écran étroit (menu compact « Actions »). */}
+          {/* Passe-outre du directeur : le menu reste ouvert au Directeur sur
+              une facture annulée (« Supprimer la facture », à tout statut). */}
           {(['emise', 'payee', 'en_retard'].includes(f.statut)
-            || (f.statut !== 'payee' && f.statut !== 'annulee')) && (
+            || (f.statut !== 'payee' && f.statut !== 'annulee')
+            || (canManage && estDirecteur)) && (
             <MenuActionsLigne declencheur={
                 <Button size="sm" variant="outline" title="Plus d'actions">
                   <MoreHorizontal /> Actions
@@ -465,7 +470,10 @@ export default function FactureRow({ f, ctx }) {
                 {/* ── WIR183 — les quatre actions de FICHE, jusqu'ici sans
                     aucun point d'entrée (ZFAC1 / XFAC6 / XFAC13 / XPOS7).
                     Gestes d’argent : droit `encaisser` (ASEC64), comme le serveur. ── */}
-                {canManage && peutEncaisser && f.statut === 'emise' && (
+                {/* Passe-outre du directeur (03/12/2026) : aussi en retard ou
+                    payée ; le refus du serveur passe par le dialogue commun. */}
+                {canManage && peutEncaisser && (f.statut === 'emise'
+                  || (estDirecteur && ['en_retard', 'payee'].includes(f.statut))) && (
                   <DropdownMenuItem
                     data-testid="remettre-brouillon"
                     disabled={wir183Busy}
@@ -517,6 +525,21 @@ export default function FactureRow({ f, ctx }) {
                     data-testid="supprimer-brouillon"
                     onClick={() => { actions.effacerErreur(); setSuppOuvert(true) }}>
                     Supprimer le brouillon
+                  </DropdownMenuItem>
+                )}
+                {/* Passe-outre du directeur (règle fondateur du 03/12/2026) : le
+                    Directeur supprime une facture à TOUT statut. La requête part ;
+                    le serveur répond par le refus de l'équipe, marqué, que le
+                    dialogue commun (api/axios.js) lui présente avec ce qui part
+                    avec elle — aucun dialogue propre à cet écran. */}
+                {canManage && estDirecteur
+                  && !(f.statut === 'brouillon'
+                    && String(f.reference || '').startsWith('BROUILLON-')) && (
+                  <DropdownMenuItem
+                    data-testid="supprimer-facture-directeur"
+                    disabled={actions.factureEnVol === f.id}
+                    onClick={() => { actions.effacerErreur(); actions.supprimer(f) }}>
+                    Supprimer la facture
                   </DropdownMenuItem>
                 )}
             </MenuActionsLigne>
