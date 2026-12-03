@@ -73,6 +73,17 @@ def angle_toit_plat_deg():
     return float(angle_suppose_deg())
 
 
+def angle_toit_plat_du_devis(devis):
+    """CI run 1 du 03/12/2026 (R1 P5) — l'inclinaison de la BORNE de toit plat d'un
+    devis : un devis aux règles ≤ 2 est d'avant le 27/10, donc d'avant le passage à
+    20° — 30°, la borne qu'il a imprimée (« angle rangé, absent = 30° ») ; tout
+    autre devis, ou aucun : :func:`angle_toit_plat_deg`."""
+    from apps.ventes.domain.regles_calcul import REGLES_CORRIGEES_2710, regles_au_moins
+    if devis is not None and not regles_au_moins(devis, REGLES_CORRIGEES_2710):
+        return float(PVGIS_ANGLE_HISTORIQUE_DEG)
+    return angle_toit_plat_deg()
+
+
 def source_angle_toit_plat(angle):
     """La phrase CMP5 pour ``angle`` — à 30°, celle d'avant à l'octet."""
     return SOURCE_ANGLE_TOIT_PLAT % (angle, DECISION_ANGLE_SUPPOSE.get(float(angle), '03/12/2026'))

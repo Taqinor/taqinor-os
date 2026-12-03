@@ -847,7 +847,8 @@ def _borne_toit(res, devis, module, alertes):
         return None
     from apps.calepinage import services as calepinage_services
     from apps.ventes.moteur_ci.production import (
-        ANGLE_POSE_RASANTE_DEG, DECISION_ANGLE_SUPPOSE, angle_toit_plat_deg, bascule_rasante_admissible)
+        ANGLE_POSE_RASANTE_DEG, DECISION_ANGLE_SUPPOSE, angle_toit_plat_deg, angle_toit_plat_du_devis,
+        bascule_rasante_admissible)
     module = module or {}
     cotes = None
     if module.get('longueur_mm') and module.get('largeur_mm'):
@@ -858,14 +859,9 @@ def _borne_toit(res, devis, module, alertes):
     pose_estimee = not mode_pose
     if pose_estimee:
         mode_pose = _pose_estimee(res)
-    # Revue 2 du 03/12/2026 — un devis aux règles ≤ 2 est d'avant le 27/10, donc
-    # d'avant 20° : sa borne est celle qu'il a imprimée, à 30° (rangé absent = 30°).
-    ancien = devis is not None and not regles_au_moins(devis, REGLES_CORRIGEES_2710)
-    from apps.parametres.pvgis_profils import PVGIS_ANGLE_HISTORIQUE_DEG
-    defaut = float(PVGIS_ANGLE_HISTORIQUE_DEG) if ancien else angle_toit_plat_deg()
     resultat = calepinage_services.contenance_surface_declaree(
-        surface, mode_pose=mode_pose, cotes_module_m=cotes,
-        inclinaison_deg=pente if pente is not None else defaut,
+        surface, mode_pose=mode_pose, cotes_module_m=cotes,  # règles ≤ 2 : 30°, la borne imprimée
+        inclinaison_deg=pente if pente is not None else angle_toit_plat_du_devis(devis),
         latitude_deg=_point_du_site(site)[0], puissance_module_wc=pmax)
     if resultat.get('kwc') is None:
         alertes.append(_alerte('contenance_toit_inconnue', 'toit',
@@ -878,7 +874,7 @@ def _borne_toit(res, devis, module, alertes):
     borne = {'kwc': round(float(resultat['kwc']), 2), 'source': source}
     if not bascule_rasante_admissible({'type_pose': mode_pose, 'pente_deg': pente}):
         return borne
-    if ancien:
+    if devis is not None and not regles_au_moins(devis, REGLES_CORRIGEES_2710):
         # R1 (P5) — devis aux règles ≤ 2 : ni bascule rasante, ni borne
         # maximale, ni disparition de « taille au-delà du toit » (devis envoyés
         # intouchés) ; sans devis (aperçu) la règle s'applique.
