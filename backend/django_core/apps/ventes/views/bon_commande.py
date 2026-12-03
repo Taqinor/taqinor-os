@@ -100,6 +100,9 @@ def _stock_sorti_pour_bc(bc):
     encore rentré : ``[(produit_id, nom, quantité > 0)]``, net SORTIE − ENTRÉE
     sous sa référence (« Livrer » et « Livrer partiellement » posent leurs
     sorties sous ``bc.reference`` — ``_sortir_reliquat_bc``, ``livrer_partiel``).
+    Jamais deux fois le même matériel : plafonné à ce que la VENTE a encore
+    dehors (``sorties_de_la_vente``) moins ce qu'un retour de matériel de son
+    chantier a déjà rendu (entrée posée sous ``RETOUR-<chantier>``).
     Lecture par ``stock.selectors``, jamais les modèles stock."""
     from apps.stock.selectors import mouvements_par_reference
     from apps.stock.services import (
@@ -111,6 +114,15 @@ def _stock_sorti_pour_bc(bc):
             net[m.produit_id] = (net.get(m.produit_id, 0)
                                  + signe[m.type_mouvement] * m.quantite)
             noms[m.produit_id] = getattr(m.produit, 'nom', '')
+    if bc.devis_id:
+        from apps.installations.selectors_annulation import (
+            retours_valides_de_la_vente)
+        from ..selectors_sorties_vente import sorties_de_la_vente
+        dehors = sorties_de_la_vente(bc.devis_id, bc.company)
+        revenus = retours_valides_de_la_vente(bc.devis_id, bc.company)
+        for pid in net:
+            reste = dehors.get(pid, 0) - revenus.get(pid, 0)
+            net[pid] = min(net[pid], max(0, int(reste)))
     return [(pid, noms[pid], qte) for pid, qte in sorted(net.items())
             if qte > 0]
 
@@ -135,8 +147,8 @@ def _chantier_vivant_du_bc(bc):
 def _effet_annulation_bc(bc, sorti):
     """La conséquence annoncée au Directeur avant son oui."""
     if not sorti:
-        return ('Le bon de commande passe à « Annulé ». Aucun matériel n’est '
-                'sorti du stock pour lui : le stock ne change pas.')
+        return ('Le bon de commande passe à « Annulé ». Aucun matériel sorti '
+                'pour lui ne reste à rendre : le stock ne change pas.')
     liste = ', '.join(f'{qte} × {nom}' for _pid, nom, qte in sorti[:5])
     if len(sorti) > 5:
         liste += f' et {len(sorti) - 5} autre(s) produit(s)'

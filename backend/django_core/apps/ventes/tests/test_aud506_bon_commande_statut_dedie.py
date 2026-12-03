@@ -492,6 +492,32 @@ class PasseOutreAnnulationBcLivreTests(TestCase):
         self.assertEqual(champs['statut']['old'], 'livre')
         self.assertEqual(champs['statut']['new'], 'annule')
 
+    def test_materiel_deja_revenu_par_le_chantier_jamais_rendu_deux_fois(self):
+        """Le matériel livré est déjà revenu par un retour de matériel VALIDÉ
+        du chantier (annulé depuis) : l'annulation du BC ne le rend pas une
+        seconde fois, et le dialogue ne l'annonce pas."""
+        from apps.installations.models import (
+            Installation, RetourMateriel, RetourMaterielLigne)
+        chantier = Installation.objects.create(
+            company=self.company, reference='CHT-BCPOL-0002',
+            client=self.client_obj, devis=self.devis, annule=True)
+        retour = RetourMateriel.objects.create(
+            company=self.company, installation=chantier,
+            statut=RetourMateriel.Statut.VALIDE)
+        RetourMaterielLigne.objects.create(
+            retour=retour, produit=self.produit, quantite=Decimal('3'),
+            stock_applique=True)
+        r = self.directeur.post(self.url)
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertIn('2 × Panneau BCPOL', r.data['passe_outre_effet'])
+        r = self.directeur.post(self.url, **ENTETE_PASSE_OUTRE)
+        self.assertEqual(r.status_code, 200, r.data)
+        entrees = MouvementStock.objects.filter(
+            produit=self.produit, reference=self.bc.reference,
+            type_mouvement='entree')
+        self.assertEqual(entrees.get().quantite, 2)
+        self.assertEqual(self._stock(), 17)
+
     def test_facture_vivante_bloque_meme_le_directeur(self):
         from apps.ventes.models import Facture
         facture = Facture.objects.create(
