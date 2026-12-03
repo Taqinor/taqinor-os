@@ -73,7 +73,7 @@ CATALOGUE = [
     ('Onduleur hybride Deye 15kW Triphasé',    'OND-H-DEY-15T',  'Onduleurs', 36000, 30000, 500, 5),
     ('Onduleur hybride Deye 20kW Triphasé',    'OND-H-DEY-20T',  'Onduleurs', 48000, 42000, 500, 5),
     # ── Panneaux ──
-    ('Panneau Canadien Solar 710W', 'PAN-CS-710', 'Panneaux solaires', 1400, 1200, 1000, 20),
+    ('Panneau Canadian Solar 710W', 'PAN-CS-710', 'Panneaux solaires', 1400, 1200, 1000, 20),
     ('Panneau Jinko 710W',          'PAN-JK-710', 'Panneaux solaires', 1400, 1200, 1000, 20),
     # ── Batteries ──
     # Marque RÉELLE : Dyness (dyness.com). Le catalogue historique écrivait
@@ -806,12 +806,12 @@ FICHES = {
     # ``ARTEFACTS_ONDULEUR_SKUS``) — les 15/20 kW réels (OND-H-DEY-15T/20T,
     # SG05LP3 basse tension) héritent de la fiche commune du groupe ci-dessus.
     'PAN-CS-710': {
-        'marque': 'Canadien Solar',
+        'marque': 'Canadian Solar',
         'garantie': '12 ans produit · 30 ans performance linéaire (87,4 %)',
         # « 710 Wc » → ``pmax_wc`` ; « ≈ −0,29 %/°C » → ``temp_coeff_pmax_pct_c``.
         # Le rendement du MODULE et la dégradation annuelle restent : aucun
         # champ de ``FicheTechnique`` ne les porte.
-        'description': ('Module Canadian Solar TOPHiKu7, cellules N-type TOPCon\n'
+        'description': ('Module Canadian Solar TOPBiHiKu7, cellules N-type TOPCon\n'
                         'Rendement module jusqu\'à ≈ 22,9 %, dégradation ≤ 0,4 %/an\n'
                         'Excellent comportement à haute température\n'
                         'Certifié IEC 61215 / IEC 61730, fabricant Tier 1'),

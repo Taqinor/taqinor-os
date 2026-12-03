@@ -109,6 +109,18 @@ mêmes questions.
 - **Assurance dans une réponse client** (Reda, 03/12/2026) : citer la garantie décennale du partenaire pour la
   fixation des structures des panneaux sur le toit ; ne pas parler d'une attestation de responsabilité civile à
   nous.
+- **Dernières décisions sur cette réponse** (Reda, 03/12/2026 après-midi) : les quatre batteries de 5 kWh sont des
+  Dyness DL5.0C (« c'est la DLC 5.0C ») ; la pente de 10° s'explique au client par « les tuiles ont généralement
+  10 degrés » ; le contrat de maintenance de 2 ans s'annonce à 6 000 MAD HT (« met la maintenance à 6000dh HT » ;
+  le produit de l'ERP vaut encore 4 166,67 HT ce jour-là) ; aucune comparaison de prix entre l'option du client et
+  un autre de nos devis (« enlève la comparaison entre son option et notre devis ») : une dernière relecture
+  corrige, elle n'ajoute pas d'argument commercial.
+- **Nom du panneau** (Reda, 03/12/2026 : « Oui, corrige ») : la marque s'écrit « Canadian Solar » et le module
+  CS7N-710TB-AG est un TOPBiHiKu7. Fiche PAN-CS-710 corrigée en production (marque, description) et ligne du
+  brouillon DEV-202612-0006. Le NOM du produit ne se renomme qu'après le déploiement du départage aux deux graphies
+  (`domain/catalogue._est_panneau_prioritaire`) : avant, le renommer rendait le choix automatique du panneau
+  ambigu face au Jinko 710 W. Une fiche produit ne se modifie qu'avec un compte Directeur : avec l'accord de Reda,
+  sous son compte. Les devis envoyés gardent la graphie reçue (fiche figée à l'envoi).
 
 ## Faits vérifiés sur les textes (relecteur indépendant, 02/12/2026)
 
