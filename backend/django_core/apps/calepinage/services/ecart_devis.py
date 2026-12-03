@@ -29,7 +29,7 @@ MOTIFS_ECART_DEVIS = {
 }
 
 
-def ecart_devis_et_motif(calepinage, p50):
+def _ecart_devis_et_motif(calepinage, p50):
     """``(ecart_devis, ecart_devis_motif)``.
 
     ``ecart_devis`` = ``{devis, reference, production_devis_kwh,
@@ -70,11 +70,11 @@ def ecart_devis_et_motif(calepinage, p50):
 
 def cles_ecart_devis(calepinage, p50):
     """Les deux clés racine du résultat servi (``GET resultat/``)."""
-    ecart, motif = ecart_devis_et_motif(calepinage, p50)
+    ecart, motif = _ecart_devis_et_motif(calepinage, p50)
     return {'ecart_devis': ecart, 'ecart_devis_motif': motif}
 
 
 def _ecart_devis(calepinage, p50):
     """ACAL104 (C-ACAL-101) — l'écart seul, ou ``None`` (voir
-    :func:`ecart_devis_et_motif`)."""
-    return ecart_devis_et_motif(calepinage, p50)[0]
+    :func:`_ecart_devis_et_motif`)."""
+    return _ecart_devis_et_motif(calepinage, p50)[0]
