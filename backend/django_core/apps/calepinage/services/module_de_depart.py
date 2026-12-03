@@ -47,7 +47,8 @@ def explication_du_depart(calepinage, entrees, depart):
     from .equipements import motif_depart_hors_panneau_par_defaut
 
     try:
-        return motif_depart_hors_panneau_par_defaut(calepinage, depart['module']['pmaxWc'])
+        return motif_depart_hors_panneau_par_defaut(calepinage, depart['module']['pmaxWc'],
+                                                    nom_depart=depart['module'].get('libelle'))
     except Exception:  # noqa: BLE001 — raison illisible : la liste reste servie, sans phrase (D-ENF22-BLE001)
         logger.warning('D-ACAL-169 : raison du départ illisible pour le calepinage %r',
                        getattr(calepinage, 'pk', None), exc_info=True)

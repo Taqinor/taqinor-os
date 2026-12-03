@@ -203,6 +203,31 @@ def _inconnu(manquantes, sujet):
 # ═══════════════════════════════════════════════════════════════════════════
 # 1. Panneau ↔ onduleur
 # ═══════════════════════════════════════════════════════════════════════════
+def _refus_structures(n, mod, inv, temperatures):
+    """D-ACAL-169 (rejeu 3) — les BLOQUANTS du noyau pour ``n`` panneaux, en VALEURS et non en phrases :
+    ``[{code, valeur, borne, chaines_sur_entree}]`` (``CalX215`` : code stable du contrôle, chiffre calculé,
+    borne publiée ; pour un courant cumulé, combien de chaînes partagent l'entrée fautive). La même entrée que
+    ``verdicts_chaines`` : qui veut dire le refus à un vendeur le rédige d'ici, jamais du texte du moteur."""
+    from core.electrique.chaines import concevoir_chaines
+    from core.electrique.types import STATUT_BLOQUANT
+    from apps.ventes.solar_design import _entree_electrique_du_dict
+
+    resultat = concevoir_chaines(_entree_electrique_du_dict(
+        mod, inv, n, max(1, int(inv.get('n_mppt') or 1)),
+        temperatures['cold_temp_c'], temperatures['hot_temp_c']))
+    par_entree = {}
+    for chaine in resultat.chaines:
+        par_entree.setdefault(chaine.mppt, []).append(chaine.isc_a)
+
+    def chaines_sur_entree(verdict):
+        if not verdict.code.startswith('CH_ISC') or verdict.valeur is None:
+            return None
+        lots = [len(lot) for lot in par_entree.values() if abs(sum(lot) - verdict.valeur) < 1e-6]
+        return max(lots) if lots else None
+    return [{'code': v.code, 'valeur': v.valeur, 'borne': v.borne, 'chaines_sur_entree': chaines_sur_entree(v)}
+            for v in resultat.verdicts if v.statut == STATUT_BLOQUANT]
+
+
 def _comptes_plausibles(pmax_wc, ac_kw):
     """Nombres de panneaux dont le ratio DC/AC reste plausible pour l'onduleur.
 
@@ -367,7 +392,8 @@ def verdict_panneau_onduleur(panneau, onduleur, froid=None):
         _, n, verdicts = meilleur_bloque
         return _verdict(
             STATUT_INCOMPATIBLE, verdicts['bloquants'],
-            nb_panneaux=None, nb_chaines=None, longueur_chaine=None, detail='')
+            nb_panneaux=None, nb_chaines=None, longueur_chaine=None, detail='',
+            refus=_refus_structures(n, mod, inv, temperatures))
 
     # Aucune configuration testée (ne peut arriver que sur des puissances
     # aberrantes) — on ne prétend pas savoir.
