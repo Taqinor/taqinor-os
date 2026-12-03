@@ -1612,3 +1612,44 @@ class InclinaisonDeLaFicheTest(SimpleTestCase):
             reseau.reset_mock()
             self.assertEqual(servi(), frais)
             self.assertFalse(reseau.called)
+
+
+class InclinaisonDeLaFicheBoutEnBoutTests(TCL._emprunt(TCL.FigeageDevisAutoTests, *TCL._FABRIQUES),
+                                          TCL._emprunt(InclinaisonDeLaFicheTest, 'MENSUEL_10', '_pvgis'), TestCase):
+    """Revue 2 du 03/12/2026, constat 7 — UN parcours en base : lead de Bouskoura sans
+    GPS, toit en tuiles, inclinaison 10° ; seul ``_appel_pvgis`` est doublé (la série à
+    10° relevée le 03/12) ; le brouillon naît par le service normal (``build_devis_auto``).
+    Puis le devis part et la fiche passe à 15° : rien de ce qui est rangé ne bouge."""
+
+    def test_brouillon_a_l_inclinaison_de_la_fiche_puis_envoye_fige(self):
+        from django.utils import timezone
+
+        from apps.parametres import pvgis_profils as pp
+        from apps.ventes.domain import inclinaison_residentielle as IR
+        from apps.ventes.domain.entrees import empreinte_entrees_du_devis
+        from apps.ventes.etude_horaire import etude_horaire_pour_devis
+        from apps.ventes.models import Devis
+        from apps.ventes.services import build_devis_auto
+
+        company, lead = self._residentiel(facture_hiver=Decimal('1800'), ville='Bouskoura',
+                                          type_toiture='tuiles', inclinaison_deg=Decimal('10'))
+        with mock.patch.object(pp, '_appel_pvgis', side_effect=self._pvgis):
+            devis = build_devis_auto(lead=lead, user=self._utilisateur(company), company=company)
+            devis.refresh_from_db()
+            bloc = devis.etude_params['etude_horaire']
+            self.assertEqual((bloc['inclinaison_deg'], bloc['inclinaison_source']), (10, 'fiche'))
+            self.assertEqual(bloc['pvgis_au_plan']['mensuel']['valeurs'], self.MENSUEL_10)
+            # LE moteur, à la puissance du cas (12,07 kWc), sur ce brouillon : l'oracle du 03/12.
+            a_12_07 = etude_horaire_pour_devis(devis, kwc=12.07)
+            avant = (IR.plan_du_devis(devis), IR.angle_de_l_etude(devis), empreinte_entrees_du_devis(devis))
+        self.assertAlmostEqual(a_12_07['annuel']['production_kwh'], 18189.66, delta=0.5)
+        self.assertAlmostEqual(bloc['annuel']['production_kwh'], 18189.66 * bloc['kwc'] / 12.07, delta=1.0)
+        self.assertEqual(avant[:2], ({'angle_deg': 10, 'source': 'fiche'}, 10))
+        Devis.objects.filter(pk=devis.pk).update(statut='envoye', date_envoi=timezone.now())
+        lead.inclinaison_deg = Decimal('15')
+        lead.save(update_fields=['inclinaison_deg'])
+        devis.refresh_from_db()
+        with mock.patch.object(pp, '_appel_pvgis', side_effect=AssertionError('envoyé : jamais relu')):
+            apres = (IR.plan_du_devis(devis), IR.angle_de_l_etude(devis), empreinte_entrees_du_devis(devis))
+        self.assertEqual(apres, avant)
+        self.assertEqual(devis.etude_params['etude_horaire']['inclinaison_deg'], 10)
