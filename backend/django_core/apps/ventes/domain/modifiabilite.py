@@ -326,6 +326,105 @@ def tracer_passe_outre_edition(request, status_code):
                            exc_info=True)
 
 
+# ── SUPPRIMER UN DEVIS : CE QUI EN DÉPEND (passe-outre, 03/12/2026) ────────
+#
+# Le Directeur supprime un devis à tout statut TANT QUE RIEN N'EN DÉPEND.
+# Lecture GÉNÉRIQUE de tout ce qui pointe vers le devis (``_meta`` — aucun
+# import d'un autre app) : ce qui part avec lui est NOMMÉ (ses parties), ce qui
+# s'en détache sans dommage est DIT, et tout le reste — bon de commande,
+# facture, chantier, signature du client, dossier réglementaire, autre
+# version, et toute relation ajoutée demain — RETIENT la suppression, qui
+# n'est alors pas franchissable : chaque document se retire d'abord par son
+# propre geste. Une suppression ne prend jamais un autre document avec elle et
+# ne détache jamais en silence un chantier ou une facture.
+
+#: Les parties du devis, supprimées avec lui (accessor → libellé).
+PARTIES_DU_DEVIS = {
+    'lignes': 'ses lignes',
+    'lots': 'ses lots',
+    'config_snapshots': 'son historique de configuration',
+    'activites': "son fil d'activité",
+    'email_logs': 'son journal des e-mails',
+    'nudge_logs': 'son journal des relances automatiques',
+    'share_links': 'ses liens de partage (le lien client cessera de marcher)',
+}
+#: Ce qui se détache du devis sans être supprimé (accessor → libellé).
+DETACHES_DU_DEVIS = {
+    'relance_etapes': 'ses étapes de relance perdent leur lien au devis',
+    'calepinages': 'sa conception (calepinage) reste, détachée du devis',
+    'variantes_calepinage': 'ses variantes de calepinage restent, détachées '
+                            'du devis',
+}
+#: Libellés lisibles des dépendances fréquentes (sinon le nom du modèle).
+_LIBELLES_DEPENDANCES = {
+    'bon_commande': ('bon de commande', 'bons de commande'),
+    'factures': ('facture', 'factures'),
+    'lignes_facture_consolidee': ('ligne de facture consolidée',
+                                  'lignes de facture consolidée'),
+    'installations': ('chantier', 'chantiers'),
+    'signature': ('signature électronique du client',
+                  'signatures électroniques du client'),
+    'signatures_archivees': ('signature archivée', 'signatures archivées'),
+    'versions_enfants': ('version ou variante dérivée',
+                         'versions ou variantes dérivées'),
+    'remplace': ('version précédente acceptée',
+                 'versions précédentes acceptées'),
+    'variantes_cpq': ('variante', 'variantes'),
+    'renouvellements': ('renouvellement', 'renouvellements'),
+}
+
+
+def _libelle_dependance(relation, nombre):
+    noms = _LIBELLES_DEPENDANCES.get(relation.get_accessor_name())
+    if noms is None:
+        meta = relation.related_model._meta
+        noms = (str(meta.verbose_name), str(meta.verbose_name_plural))
+    nom = noms[0] if nombre == 1 else noms[1]
+    return f'{nombre} {nom[:1].lower()}{nom[1:]}'
+
+
+def dependances_suppression_devis(devis):
+    """``{bloquants, parties, detaches}`` de la suppression de ``devis`` :
+    listes de libellés français (« 1 facture », « ses lignes »…). Compte les
+    lignes PHYSIQUES (``_base_manager`` : une ligne mise à la corbeille pointe
+    encore vers le devis). ``remplace`` (versions que ce devis remplace) n'est
+    pas bloquant hors accepté : la suppression les réactive
+    (``revision.abandonner_revision``) — c'est dit dans ``detaches``."""
+    bloquants, parties, detaches = [], [], []
+    for relation in type(devis)._meta.related_objects:
+        acces = relation.get_accessor_name()
+        nombre = (relation.related_model._base_manager
+                  .filter(**{relation.field.name: devis}).count())
+        if not nombre:
+            continue
+        if acces in PARTIES_DU_DEVIS:
+            parties.append(PARTIES_DU_DEVIS[acces])
+        elif acces in DETACHES_DU_DEVIS:
+            detaches.append(DETACHES_DU_DEVIS[acces])
+        elif acces == 'remplace' and getattr(devis, 'statut', None) != _ACCEPTE:
+            refs = ', '.join(type(devis)._base_manager.filter(
+                superseded_by=devis).order_by('pk')
+                .values_list('reference', flat=True))
+            detaches.append(f'{refs} redevient la version en vigueur')
+        else:
+            bloquants.append(_libelle_dependance(relation, nombre))
+    return {'bloquants': bloquants, 'parties': parties, 'detaches': detaches}
+
+
+def effet_suppression_devis(dependances, devis=None):
+    """La conséquence d'une suppression, en une phrase (et le lead, quand le
+    devis en a un : aucun abonné ne le change à la suppression)."""
+    morceaux = list(dependances.get('parties') or [])
+    effet = ('Le devis disparaît avec %s.' % ', '.join(morceaux) if morceaux
+             else 'Le devis disparaît.')
+    if dependances.get('detaches'):
+        detaches = ' ; '.join(dependances['detaches'])
+        effet += ' ' + detaches[:1].upper() + detaches[1:] + '.'
+    if getattr(devis, 'lead_id', None):
+        effet += ' Le lead reste à son étape actuelle.'
+    return effet
+
+
 def exiger_modifiable(devis, geste):
     """Lève :class:`DevisNonModifiable` si ``geste`` n'est pas permis."""
     v = verdict(devis, geste)

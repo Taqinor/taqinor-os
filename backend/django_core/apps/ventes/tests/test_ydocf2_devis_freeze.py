@@ -382,3 +382,84 @@ class PasseOutreDirecteurDevisTests(TestCase):
                                        format='json', **ENTETE_PASSE_OUTRE)
         self.assertEqual(r.status_code, 200, r.data)
         self.assertEqual(lignes_passe_outre(devis.id).count(), 1)
+
+
+class PasseOutreSuppressionDevisTests(TestCase):
+    """Supprimer un devis non brouillon : règle de l'équipe inchangée ; le
+    Directeur le supprime avec l'en-tête TANT QUE RIEN N'EN DÉPEND."""
+
+    def setUp(self):
+        self.company = make_company('ydocf2-sup', 'YDOCF2 Suppression')
+        self.directeur = make_directeur(self.company, 'ydocf2_sup_dir')
+        self.admin = make_administrateur(self.company, 'ydocf2_sup_adm')
+        self.client_obj = Client.objects.create(
+            company=self.company, nom='Client', prenom='SUP',
+            email='ydocf2sup@example.com', telephone='+212600000093')
+
+    def _devis(self, num, statut, **extra):
+        devis = Devis.objects.create(
+            company=self.company, reference=f'DEV-{MONTH}-{9600 + num}',
+            client=self.client_obj, statut=statut, taux_tva=Decimal('20'),
+            **extra)
+        LigneDevis.objects.create(
+            devis=devis, designation='Prestation', quantite=Decimal('1'),
+            prix_unitaire=Decimal('1000'), remise=Decimal('0'))
+        return devis
+
+    def test_accepte_sans_dependance_quatre_cas(self):
+        devis = self._devis(1, Devis.Statut.ACCEPTE)
+        url = f'/api/django/ventes/devis/{devis.id}/'
+        r = auth(self.admin).delete(url)
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertEqual(
+            r.data['detail'],
+            'Devis accepté : il ne se supprime pas — révisez-le.')
+        self.assertNotIn('passe_outre', r.data)
+        r = auth(self.admin).delete(url, **ENTETE_PASSE_OUTRE)
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertNotIn('passe_outre', r.data)
+        r = auth(self.directeur).delete(url)
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertEqual(r.data['passe_outre'], 'directeur')
+        self.assertIn('ses lignes', r.data['passe_outre_effet'])
+        self.assertTrue(Devis.objects.filter(pk=devis.pk).exists())
+        r = auth(self.directeur).delete(url, **ENTETE_PASSE_OUTRE)
+        self.assertEqual(r.status_code, 204, getattr(r, 'data', None))
+        self.assertFalse(Devis.objects.filter(pk=devis.pk).exists())
+        self.assertEqual(lignes_passe_outre(devis.pk).count(), 1)
+
+    def test_envoye_message_d_equipe_inchange_et_passe_outre(self):
+        devis = self._devis(2, Devis.Statut.ENVOYE)
+        url = f'/api/django/ventes/devis/{devis.id}/'
+        r = auth(self.admin).delete(url)
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertTrue(r.data['detail'].startswith(
+            'Seul un brouillon se supprime'))
+        self.assertNotIn('passe_outre', r.data)
+        r = auth(self.directeur).delete(url, **ENTETE_PASSE_OUTRE)
+        self.assertEqual(r.status_code, 204, getattr(r, 'data', None))
+
+    def test_dependance_liste_et_jamais_franchie(self):
+        from apps.ventes.models import BonCommande
+        devis = self._devis(3, Devis.Statut.ACCEPTE)
+        BonCommande.objects.create(
+            company=self.company, reference='BC-YDOCF2-SUP-1',
+            client=self.client_obj, devis=devis,
+            statut=BonCommande.Statut.EN_ATTENTE)
+        url = f'/api/django/ventes/devis/{devis.id}/'
+        for entetes in ({}, ENTETE_PASSE_OUTRE):
+            r = auth(self.directeur).delete(url, **entetes)
+            self.assertEqual(r.status_code, 409, r.data)
+            self.assertNotIn('passe_outre', r.data)
+            self.assertIn('1 bon de commande', r.data['dependances'])
+        self.assertTrue(Devis.objects.filter(pk=devis.pk).exists())
+        self.assertTrue(BonCommande.objects.filter(devis=devis).exists())
+        self.assertFalse(lignes_passe_outre(devis.pk).exists())
+
+    def test_devis_inactif_jamais_supprime_par_passe_outre(self):
+        devis = self._devis(4, Devis.Statut.ENVOYE, is_active=False)
+        r = auth(self.directeur).delete(
+            f'/api/django/ventes/devis/{devis.id}/', **ENTETE_PASSE_OUTRE)
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertNotIn('passe_outre', r.data)
+        self.assertTrue(Devis.objects.filter(pk=devis.pk).exists())
