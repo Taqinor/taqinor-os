@@ -106,12 +106,17 @@ GRANDEURS_BATTERIE = ('kwh_nominal', 'kwh_usable', 'dod_pct',
 
 
 class StrategieInvalide(ValueError):
-    """Une entrée de stratégie refusée, en français et en NOMMANT le champ."""
+    """Une entrée de stratégie refusée, en français et en NOMMANT le champ.
 
-    def __init__(self, message, *, champ=''):
+    ``etat`` : chaque fenêtre est conforme au schéma publié, c'est le
+    RECOUVREMENT entre deux fenêtres qui refuse — une règle que le schéma ne
+    peut pas dire ; la vue qui enregistre répond alors 409 (ENF11)."""
+
+    def __init__(self, message, *, champ='', etat=False):
         super().__init__(message)
         self.champ = champ
         self.motif = message
+        self.etat = etat
 
 
 def _hypotheses_de_reference():
@@ -331,7 +336,7 @@ def _fenetres_saisies(liste, *, sorte):
             raise StrategieInvalide(
                 f'La fenêtre « {nom} » recouvre une fenêtre de {sorte} '
                 f'précédente (heures {sorted(communes)}) : une heure ne suit '
-                'qu’une seule consigne.', champ=nom)
+                'qu’une seule consigne.', champ=nom, etat=True)
         deja |= heures
         lues.append({'heures': heures, 'soc_cible_pct': soc})
     return lues
@@ -352,7 +357,7 @@ def _fenetres(fenetres, heures_charge, heures_decharge):
             raise StrategieInvalide(
                 'Les mêmes heures sont déclarées en charge ET en décharge '
                 f'({sorted(communes)}) : la batterie ne peut pas faire les '
-                'deux à la fois.', champ='heures_decharge')
+                'deux à la fois.', champ='heures_decharge', etat=True)
         return ([{'heures': charge, 'soc_cible_pct': None}],
                 [{'heures': decharge, 'soc_cible_pct': None}])
     if heures_charge or heures_decharge:
@@ -374,7 +379,7 @@ def _fenetres(fenetres, heures_charge, heures_decharge):
                 f'La fenêtre « fenetres.decharge[{rang}] » recouvre une '
                 f'fenêtre de charge (heures {sorted(communes)}) : la batterie '
                 'ne peut pas faire les deux à la fois.',
-                champ=f'fenetres.decharge[{rang}]')
+                champ=f'fenetres.decharge[{rang}]', etat=True)
     return charge, decharge
 
 
@@ -497,7 +502,7 @@ def reserve_depuis_appareils(appareils, *, duree_h):
             raise StrategieInvalide(
                 f'« {nom} » : la puissance de pointe ({pointe} kW) ne peut '
                 f'pas être inférieure à la puissance continue ({continu} kW).',
-                champ=f'{champ}.puissance_pointe_kw')
+                champ=f'{champ}.puissance_pointe_kw', etat=True)
         if quantite is None or quantite <= 0:
             raise StrategieInvalide(
                 f'« {nom} » : la quantité secourue est à saisir.',

@@ -146,7 +146,15 @@ def _hors_reseau():
                        'puissance_kw': _positif(1e6, strict=True),
                        'soc_demarrage_pct': _positif(100),
                        'soc_arret_pct': _positif(100),
-                       'heures_max_par_jour': _positif(24, strict=True)}}}}
+                       'heures_max_par_jour': _positif(24, strict=True)},
+                   # api-fuzz #1573 — un groupe ACTIF saisit ses quatre
+                   # grandeurs (aucune n'est supposée) ; `{actif: false}` seul
+                   # suffit pour un groupe non utilisé.
+                   'anyOf': [
+                       {'properties': {'actif': {'enum': [False]}}},
+                       {'required': ['actif', 'puissance_kw',
+                                     'soc_demarrage_pct', 'soc_arret_pct',
+                                     'heures_max_par_jour']}]}}}
 
 
 def corps_entree_resserre():
@@ -174,7 +182,10 @@ def corps_entree_resserre():
         'longueur_chaine_forcee': {'type': 'integer', 'minimum': 1,
                                    'maximum': 1000},
         'protections': _VIDE_OBJET, 'terre': _VIDE_OBJET,
-        'exigence_marche': _VIDE_OBJET, 'affectation_manuelle': _VIDE_OBJET,
+        'exigence_marche': _VIDE_OBJET,
+        # api-fuzz #1573 (OqzS1q) — une LISTE de lignes (ACAL1627 la valide à
+        # l'écriture) : publiée « objet », `{}` était conforme puis refusé.
+        'affectation_manuelle': _VIDE_LISTE,
         'polystring': _VIDE_LISTE,
         # Passer outre une alerte exige le droit d'approbation et un code
         # réellement prononcé : liste vide seule annoncée.

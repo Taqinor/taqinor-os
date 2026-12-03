@@ -310,6 +310,26 @@ class SecoursEtCommandeAdmisTest(SimpleTestCase):
         self.assertEqual(refus.exception.champ,
                          'batterie.plafond_effacable_kw')
 
+    def test_les_regles_entre_deux_valeurs_sont_des_refus_d_etat(self):
+        """api-fuzz #1573 — fenêtres qui se recouvrent, pointe sous la
+        puissance continue : chaque valeur est conforme au schéma publié, la
+        vue répond 409 ; une faute de FORME reste un 400."""
+        deux_charges = {'fenetres': {'charge': [{'heures': [1, 2]},
+                                                {'heures': [2, 3]}],
+                                     'decharge': []}}
+        charge_et_decharge = {'fenetres': {'charge': [{'heures': [16]}],
+                                           'decharge': [{'heures': [16, 6]}]}}
+        pointe_sous_continu = {'appareils': [dict(
+            APPAREIL, puissance_continue_kw=2.0, puissance_pointe_kw=1.0)],
+            'duree_secours_h': 4}
+        forme = {'appareils': [dict(APPAREIL)], 'duree_secours_h': 0}
+        for saisie, etat in ((deux_charges, True), (charge_et_decharge, True),
+                             (pointe_sous_continu, True), (forme, False)):
+            with self.subTest(saisie=saisie):
+                with self.assertRaises(EntreeInvalide) as refus:
+                    valider_secours(saisie)
+                self.assertIs(refus.exception.etat, etat)
+
 
 class CoupuresDeclareesTest(SimpleTestCase):
     """ACAL796 — sans base : la forme des coupures, refus nommé."""
