@@ -41,7 +41,7 @@ CHAMPS_ATTENDUS = (
     'tranches', 'charges_fixes_mad', 'jour_reference',
     'phase', 'gamme_nom_devis', 'hors_reseau', 'mppt_paires',
     'perte_ombrage_pct', 'ombrage_balayage', 'productible_kwh_kwc',
-    'base_production',
+    'base_production', 'angle_deg',  # fondateur 03/12/2026 : l'inclinaison du calcul
 )
 
 

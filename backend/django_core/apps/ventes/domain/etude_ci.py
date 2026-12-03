@@ -847,7 +847,8 @@ def _borne_toit(res, devis, module, alertes):
         return None
     from apps.calepinage import services as calepinage_services
     from apps.ventes.moteur_ci.production import (
-        ANGLE_POSE_RASANTE_DEG, DECISION_ANGLE_SUPPOSE, angle_toit_plat_deg, bascule_rasante_admissible)
+        ANGLE_POSE_RASANTE_DEG, DECISION_ANGLE_SUPPOSE, angle_toit_plat_deg, angle_toit_plat_du_devis,
+        bascule_rasante_admissible)
     module = module or {}
     cotes = None
     if module.get('longueur_mm') and module.get('largeur_mm'):
@@ -859,8 +860,8 @@ def _borne_toit(res, devis, module, alertes):
     if pose_estimee:
         mode_pose = _pose_estimee(res)
     resultat = calepinage_services.contenance_surface_declaree(
-        surface, mode_pose=mode_pose, cotes_module_m=cotes,
-        inclinaison_deg=pente if pente is not None else angle_toit_plat_deg(),
+        surface, mode_pose=mode_pose, cotes_module_m=cotes,  # règles ≤ 2 : 30°, la borne imprimée
+        inclinaison_deg=pente if pente is not None else angle_toit_plat_du_devis(devis),
         latitude_deg=_point_du_site(site)[0], puissance_module_wc=pmax)
     if resultat.get('kwc') is None:
         alertes.append(_alerte('contenance_toit_inconnue', 'toit',
