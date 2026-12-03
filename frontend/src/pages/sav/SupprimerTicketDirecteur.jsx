@@ -1,10 +1,7 @@
-import { useState } from 'react'
 import { Button } from '../../ui'
 import savApi from '../../api/savApi'
 import { useEstDirecteur } from '../../hooks/useHasPermission'
-import { toast } from '../../ui/confirm'
-import { frenchError } from '../../lib/frenchError'
-import { estRefusFranchissable } from '../../lib/passeOutre'
+import { useSuppressionDirecteur } from '../../hooks/useSuppressionDirecteur'
 
 /* Le directeur peut tout (règle fondateur du 03/12/2026) — « Supprimer le
    ticket », offert au SEUL Directeur. L'équipe ne voit rien de plus qu'avant
@@ -18,25 +15,12 @@ import { estRefusFranchissable } from '../../lib/passeOutre'
    serveur ; un « Annuler » dans le dialogue du passe-outre ne dit rien. */
 export default function SupprimerTicketDirecteur({ ticket, onDeleted }) {
   const estDirecteur = useEstDirecteur()
-  const [busy, setBusy] = useState(false)
+  const { busy, supprimer: lancer } = useSuppressionDirecteur()
   if (!estDirecteur) return null
 
-  const supprimer = async () => {
-    setBusy(true)
-    try {
-      await savApi.deleteTicket(ticket.id, { suppressErrorToast: true })
-      toast.success(`Ticket ${ticket.reference} supprimé.`)
-      onDeleted?.()
-    } catch (err) {
-      // Le refus resté franchissable = « Annuler » dans le dialogue commun :
-      // le Directeur a choisi de ne pas passer outre, rien à ajouter.
-      if (!estRefusFranchissable(err)) {
-        toast.error(frenchError(err, 'Suppression impossible. Réessayez.'))
-      }
-    } finally {
-      setBusy(false)
-    }
-  }
+  const supprimer = () => lancer(
+    () => savApi.deleteTicket(ticket.id, { suppressErrorToast: true }),
+    `Ticket ${ticket.reference} supprimé.`, onDeleted)
 
   return (
     <Button type="button" variant="destructive" loading={busy} onClick={supprimer}>

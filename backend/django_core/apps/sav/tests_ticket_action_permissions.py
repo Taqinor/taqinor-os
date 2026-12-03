@@ -14,6 +14,7 @@ Le test central lit dynamiquement le ``permission_classes`` déclaré par chaque
 ``get_permissions()``.
 """
 import inspect
+import itertools
 
 from django.test import TestCase
 
@@ -293,6 +294,7 @@ class SuppressionTicketPasseOutreTests(TestCase):
         self.administrateur = compte('Administrateur',
                                      registre.ADMIN_PERMISSIONS)
         self.client_crm = Client.objects.create(company=self.societe, nom='C')
+        self._numeros = itertools.count(1)
 
     def _api(self, user):
         from rest_framework.test import APIClient
@@ -304,7 +306,7 @@ class SuppressionTicketPasseOutreTests(TestCase):
         from apps.sav.models import Ticket, TicketActivity
         ticket = Ticket.objects.create(
             company=self.societe, client=self.client_crm,
-            reference=f'SAV-PO-{Ticket.objects.count() + 1}',
+            reference=f'SAV-PO-{next(self._numeros)}',
             statut='resolu', **champs)
         TicketActivity.objects.create(company=self.societe, ticket=ticket,
                                       kind='note', body='Réglé')
