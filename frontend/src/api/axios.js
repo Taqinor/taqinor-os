@@ -24,6 +24,10 @@ import {
 import { signalerErreurRequete } from '../lib/journalProblemes'
 // COP-D2 — tampon de diagnostic en mémoire (assistant, « Signaler un bug »).
 import { noterRequete } from '../lib/tamponDiagnostic'
+// Passe-outre du directeur (03/12/2026) — module pur, branché par ConfirmProvider.
+import {
+  avecPasseOutre, demanderPasseOutre, estRefusFranchissable, messageDuRefus,
+} from '../lib/passeOutre'
 
 const ORIGIN = originFrom(import.meta.env.VITE_API_URL)
 
@@ -156,6 +160,19 @@ api.interceptors.response.use(
       // s'ouvrir par-dessus une vitrine (son overlay bloque tous les clics).
       noterEcritureRefusee(originalRequest.method)
       emitSessionExpired()
+      return Promise.reject(error)
+    }
+
+    // Passe-outre du directeur (règle fondateur du 03/12/2026) — un gel par
+    // statut que le serveur a marqué `passe_outre: "directeur"` (il ne le fait
+    // que pour un Directeur) se PROPOSE au lieu de se subir : la phrase du
+    // refus est relue dans un dialogue, et sur « Passer outre » la MÊME requête
+    // repart avec l'en-tête. Une fois par requête ; un « non » laisse le refus
+    // tel quel, sans second message par-dessus le dialogue.
+    if (estRefusFranchissable(error)) {
+      if (await demanderPasseOutre(messageDuRefus(error))) {
+        return api(avecPasseOutre(originalRequest))
+      }
       return Promise.reject(error)
     }
 

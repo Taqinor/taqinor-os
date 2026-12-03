@@ -2,12 +2,13 @@
 // `useConfirm()` qui renvoie une fonction `confirm(options) => Promise<boolean>`.
 // Bâti sur la primitive AlertDialog de `@/ui` (pas de fermeture au clic
 // extérieur, choix explicite Annuler / Confirmer). Défauts en français.
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogFooter,
   AlertDialogTitle, AlertDialogDescription, AlertDialogCancel, AlertDialogAction,
 } from '../ui/AlertDialog'
 import { ConfirmContext } from './confirm-context'
+import { brancherDemandePasseOutre, texteDuDialogue } from '../lib/passeOutre'
 
 const DEFAULTS = {
   title: 'Confirmer l’action',
@@ -46,6 +47,14 @@ export function ConfirmProvider({ children }) {
   }, [settle])
 
   const value = useMemo(() => confirm, [confirm])
+
+  // Passe-outre du directeur (03/12/2026) — la couche API pose sa question par
+  // CE dialogue : un refus de gel marqué par le serveur y est relu, puis la
+  // requête est rejouée (`api/axios.js`, `lib/passeOutre.js`).
+  useEffect(
+    () => brancherDemandePasseOutre((message) => confirm(texteDuDialogue(message))),
+    [confirm],
+  )
 
   return (
     <ConfirmContext.Provider value={value}>

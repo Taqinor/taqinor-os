@@ -1,0 +1,85 @@
+/* Passe-outre du directeur — règle fondateur du 03/12/2026, moitié écran.
+
+   Reda : « i have had enough of you fixing things that cannot change, for
+   commercials that is good, but not for director. I want to be able to do
+   everything, and even suppress a bill. »
+
+   Un gel par statut (devis accepté, facture émise, acte signé…) reste la
+   règle de l'équipe. Quand le serveur le refuse à un DIRECTEUR, il marque son
+   409 `passe_outre: "directeur"` (`apps/audit/passe_outre.py`, seule source de
+   la règle). L'intercepteur de `api/axios.js` lit cette marque, pose la
+   question ci-dessous, et rejoue la même requête avec l'en-tête
+   `X-Taqinor-Passe-Outre: directeur`. Aucun écran n'a donc à écrire ce
+   dialogue : il suffit qu'il laisse partir la requête.
+
+   Module pur, sans React : la couche API ne connaît pas les composants. Le
+   `ConfirmProvider` se BRANCHE ici au montage (même patron que
+   `providers/session-bridge.js`). Tant que rien n'est branché, la réponse est
+   « non » : le refus du serveur reste le refus. */
+
+export const ENTETE_PASSE_OUTRE = 'X-Taqinor-Passe-Outre'
+export const VALEUR_PASSE_OUTRE = 'directeur'
+
+/** Le serveur dit-il que CE refus peut être passé outre par celui qui le
+ *  reçoit ? Jamais deux fois pour la même requête : un rejeu refusé à son tour
+ *  est un vrai refus. */
+export function estRefusFranchissable(error) {
+  return error?.response?.status === 409
+    && error.response.data?.passe_outre === VALEUR_PASSE_OUTRE
+    && !error.config?._passeOutre
+}
+
+/** La phrase du serveur, telle quelle : c'est elle que le Directeur relit
+ *  avant de dire oui. */
+export function messageDuRefus(error) {
+  const detail = error?.response?.data?.detail
+  return typeof detail === 'string' && detail.trim()
+    ? detail.trim()
+    : 'Ce document est figé.'
+}
+
+/** Le texte du dialogue — une seule formulation pour tout l'ERP. */
+export function texteDuDialogue(message) {
+  return {
+    title: 'Passer outre en tant que directeur ?',
+    description: `${message} Ce blocage est la règle de l'équipe : vous pouvez `
+      + "le passer outre. Le geste sera inscrit au journal d'activité.",
+    confirmLabel: 'Passer outre',
+    cancelLabel: 'Annuler',
+    destructive: true,
+  }
+}
+
+let demander = null
+
+/** Branche la question (appelé par `ConfirmProvider`). `poser(message)` rend
+ *  une promesse — vrai si le Directeur a confirmé. Rend la fonction qui
+ *  débranche. */
+export function brancherDemandePasseOutre(poser) {
+  demander = typeof poser === 'function' ? poser : null
+  return () => { if (demander === poser) demander = null }
+}
+
+/** Pose la question au Directeur. Sans dialogue branché, ou s'il échoue :
+ *  « non » (le refus du serveur tient). */
+export function demanderPasseOutre(message) {
+  if (!demander) return Promise.resolve(false)
+  try {
+    return Promise.resolve(demander(message)).then((v) => v === true, () => false)
+  } catch {
+    return Promise.resolve(false)
+  }
+}
+
+/** Pose l'en-tête sur une config axios (rejeu de l'intercepteur, ou écran qui
+ *  l'envoie d'emblée après sa propre confirmation). Rend la config. */
+export function avecPasseOutre(config = {}) {
+  const entetes = config.headers
+  if (entetes && typeof entetes.set === 'function') {
+    entetes.set(ENTETE_PASSE_OUTRE, VALEUR_PASSE_OUTRE)
+  } else {
+    config.headers = { ...(entetes || {}), [ENTETE_PASSE_OUTRE]: VALEUR_PASSE_OUTRE }
+  }
+  config._passeOutre = true
+  return config
+}
