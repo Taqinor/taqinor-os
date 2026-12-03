@@ -169,7 +169,7 @@ export default function FactureList() {
   const gestes = useFactureGestes({ dispatch, confirm, lot, relire })
   const {
     canManage, peutEncaisser, wir183Busy, handleRemettreBrouillon, handleFacturerPenalites,
-    peutModifier, peutPdf, peutExporter,
+    peutModifier, peutPdf, peutExporter, estDirecteur,
     openAbandonSolde, openRetourClient, openConsolider, openEncaissementGroupe,
     openAvoirModal, actionId, doAction, demanderAnnulation,
     payeeSecheTarget, setPayeeSecheTarget, payeeSecheMotif, setPayeeSecheMotif, openMarquerPayee,
@@ -427,6 +427,8 @@ export default function FactureList() {
     demanderAnnulation,
     // ADRG18 - gestes de la ligne au code de leur route.
     peutModifier, peutPdf, peutExporter,
+    // Passe-outre du directeur (03/12/2026) : supprimer / remettre en brouillon à tout statut.
+    estDirecteur,
   }
 
   // VX21 — l'en-tête de page reste TOUJOURS visible (chargement, erreur,
