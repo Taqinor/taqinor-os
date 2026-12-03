@@ -85,6 +85,12 @@ class AvoirViewSet(OrdreTotalMixin, viewsets.ReadOnlyModelViewSet):
             return [IsResponsableOrAdmin(), DroitDeLaGrille('ventes_export')()]
         if self.action == 'telecharger_pdf':  # ADRG10 — « Générer PDF »
             return [IsResponsableOrAdmin(), DroitDeLaGrille('ventes_pdf')()]
+        if self.action == 'destroy':
+            # Passe-outre du directeur — le palier d'hier (403 sous
+            # responsable, 405 au-dessus : seul le Directeur supprime) et le
+            # droit des gestes d'argent (ADRG79 : jamais le palier seul).
+            from .facture_gardes import PeutEncaisser
+            return [IsResponsableOrAdmin(), PeutEncaisser()]
         return [IsResponsableOrAdmin()]
 
     @staticmethod

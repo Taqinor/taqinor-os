@@ -104,19 +104,83 @@ légal, le journal de stock (une erreur se corrige par un mouvement).
   rattachés, des actes du dossier contractuel émis ou signés (les rouvrir d'abord). Chantier clôturé : la
   puissance installée et le client se modifient en passe-outre.
 
-## Pas encore ouverts (candidats à une seconde vague, même règle)
+- **Devis figé, suite (vague 2).** Sur la version en vigueur acceptée, refusée ou expirée, le Directeur peut
+  aussi : réécrire la conception (enregistrer le calepinage lié, puis resynchroniser le devis depuis lui),
+  appliquer une taille d'offre, et modifier l'échéancier d'un refusé ou d'un expiré. Même question, même oui
+  que l'édition sur place de la vague 1 ; le dialogue ajoute que le calepinage lié est réécrit et que les lignes
+  suivent la nouvelle pose. L'ouverture couvre toutes les écritures du calepinage que le verrou du devis
+  refusait (pas seulement le bouton « resynchroniser »). Restent refusés à tous, ce ne sont pas des gels par
+  statut : un devis agricole et un devis à plusieurs villas (leur conception ne se réécrit pas depuis le
+  calepinage), une version remplacée ou archivée (de l'histoire), et toutes les règles d'argent de l'échéancier
+  (somme des tranches, tranche déjà facturée).
+- **Paiements et avoirs seuls (vague 2).** Ni l'un ni l'autre ne se supprimait pour personne (405). L'équipe
+  garde ce 405 ; le Directeur les supprime. Paiement : le dialogue dit ce que devient la facture (reste à payer,
+  statut recalculé) ; la retenue à la source saisie avec lui reste sur la facture, la quittance déjà émise ne
+  correspondra plus à rien. Refusé à tous : un paiement porté par une remise d'encaissement, encaissé au portail
+  client, réglé par un lien de paiement ou par le débit d'un mandat, une avance ventilée sur une facture
+  (annuler sa saisie), la ligne de trop-perçu née d'un avoir (elle part avec lui). Avoir : ses effets sont défaits
+  par le même code que son annulation (facture contre-passée rétablie, retour remis en stock ressorti par un
+  mouvement, trop-perçu rendu à la facture), puis il est supprimé avec ses lignes ; le dialogue dit ce que
+  devient son numéro. Refusé à tous : une avance de trop-perçu déjà utilisée ou posée sur une remise, une
+  facture contre-passée qui ne peut pas être rétablie, des unités du retour déjà ressorties du stock. La note de
+  débit seule n'est pas ouverte (elle part avec sa facture).
+- **Bon de commande livré (vague 2).** Le Directeur l'annule (livré en entier ou en partie) : le matériel sorti
+  pour sa livraison est rendu au stock par un mouvement d'entrée, que le dialogue énumère ; ce qu'un retour de
+  matériel du chantier a déjà rendu n'est pas rendu une seconde fois. Refusé à tous : une facture vivante
+  (l'annuler d'abord) et un chantier non annulé (sa réservation a été soldée par la livraison).
+- **Tickets SAV (vague 2).** Un ticket ne se supprimait pour personne (405 : il se clôture ou s'annule). L'équipe
+  garde ce 405 mot pour mot ; le Directeur le supprime. Le dialogue énumère ce qui part avec lui (fil d'activité,
+  checklist, pièces prévues, interventions non réalisées…) et ce qui reste, détaché. Refusé à tous : une facture
+  générée depuis le ticket, des pièces sorties du stock (les retirer du ticket enregistre leur retour), un prêt
+  d'équipement encore chez le client, une intervention réalisée, une réclamation garantie fournisseur ou un
+  retour client en entrepôt.
+- **Leads (vague 2).** Archivage d'un lead signé dont la vente a une suite réelle : le Directeur l'archive, à
+  l'unité comme en lot (les leads sautés du lot lui sont reposés en une question) ; rien d'autre ne change, la
+  vente garde ses documents. Sortie de « Signé » d'un tel lead : reste refusée à tous. Ce n'est pas un gel par
+  statut : le devis resterait accepté avec sa facture, son bon de commande ou son chantier, et revenir à
+  « Signé » retomberait sur « Ce devis est déjà accepté » (le défaut retiré le 08/10). Le Directeur retire
+  d'abord ce qui retient la vente (facture, bon de commande, chantier : ouverts depuis la vague 1), puis le lead
+  sort de « Signé » comme pour tout le monde.
+- **Clients (vague 2).** Un client qui a des devis : le Directeur le supprime avec ses devis dont rien ne dépend
+  (une seule transaction, le dialogue les nomme). Refusé à tous, phrase de l'équipe en tête puis ce qui retient :
+  une facture, un bon de commande, un chantier, un ticket, un contrat, un devis dont quelque chose dépend, un
+  devis signé électroniquement, une version remplacée ou archivée, et un coffre-fort du client qui porte encore
+  des documents (le coffre partirait avec lui et ses documents, détachés, deviendraient lisibles par tous les
+  rôles : un droit de lecture ne se passe jamais outre ; les déplacer ou les supprimer d'abord).
+- **Fiches de recette (vague 2).** Fiche verrouillée par un PV signé : le Directeur la corrige, y ajoute un relevé
+  I-V ou la supprime (fiche pompage comprise). Le PV signé ne change pas : avant d'écrire, le passe-outre range
+  la version signée dans les documents si elle ne l'était pas encore ; si ce rangement échoue (stockage
+  indisponible), le geste est refusé, pour que le PV signé ne soit jamais recalculé avec les valeurs corrigées.
+  Une fiche « passée » dont le PV n'est pas signé se supprime aussi en passe-outre (pour l'équipe : « une recette
+  passée ne se supprime pas »).
+- **Fiches produit (vague 2).** Une fiche qui a des mouvements de stock reste non supprimable pour tous : c'est
+  le journal de stock. Elle s'archive.
 
-Sur un devis accepté, refusé ou expiré : resynchroniser depuis le calepinage, appliquer une taille d'offre,
-et l'échéancier d'un refusé ou d'un expiré (celui d'un accepté se modifie déjà). Suppression d'un ticket SAV ;
-archivage d'un lead signé ; sortie de « Signé » d'un lead dont la vente a une suite réelle ; suppression d'un
-client qui a des devis ; fiche produit qui a des mouvements ; suppression d'un paiement ou d'un avoir seul (ils
-partent avec leur facture) ; annulation d'un BC livré ; fiche de recette verrouillée par un PV signé ;
-suppression d'un devis signé électroniquement par le client.
+## Ce qui reste fermé après la vague 2, et pourquoi
+
+Rien de la liste « pas encore ouverts » de la vague 1 ne reste en attente : chaque garde a été lue, puis ouverte
+ou gardée pour tous.
+
+- Suppression d'un devis que le client a signé électroniquement : la signature est une preuve.
+- Sortie de « Signé » d'un lead dont la vente a une suite réelle : le devis resterait accepté (voir « Leads »).
+- Fiche produit qui a des mouvements : c'est le journal de stock ; elle s'archive.
+- Note de débit seule : elle part avec sa facture.
+- Devis agricole ou à plusieurs villas : conception et taille d'offre ne se réécrivent pas depuis le calepinage.
+- Tout ce que la section « Ce qui ne se passe jamais outre » énumère.
 
 ## À savoir
 
 - Une facture payée remise en brouillon puis réémise redevient « payée » : la notification « facture réglée »
   et l'appel sortant des intégrations partent une seconde fois.
-- La ligne de journal d'un passe-outre s'écrit dans la transaction du geste (factures, chantiers, bons de
-  commande, suppression d'un devis) ; pour l'édition d'un devis elle s'écrit à la réponse, seulement si le
-  geste a abouti.
+- La ligne de journal d'un passe-outre s'écrit dans la transaction du geste (factures, paiements, avoirs,
+  chantiers, bons de commande, tickets, leads, clients, fiches de recette, suppression d'un devis) ; pour
+  l'édition d'un devis et pour sa conception (calepinage) elle s'écrit à la réponse, seulement si le geste a
+  abouti.
+- Vague 2 : la suppression d'un ticket SAV, d'un paiement seul ou d'un avoir seul n'existe que pour le Directeur
+  (405 pour l'équipe, comme hier). Le compte du fuzz est un Directeur : ces routes lui répondent un 409 publié.
+- Supprimer un paiement ne retire pas l'avoir d'écart ou d'escompte créé automatiquement avec lui (comme
+  l'annulation de saisie d'hier) : cet avoir se supprime à part.
+- L'annulation d'une facture qui rend du stock (ASTK262) ne tient pas compte d'un retour de matériel déjà
+  enregistré par le chantier ; l'annulation d'un bon de commande livré, elle, en tient compte. À aligner.
+- Supprimer un client SANS devis emporte déjà son coffre-fort et laisse ses documents hors coffre, pour toute
+  l'équipe (comportement d'avant la vague 2, non modifié ici). À traiter à part.

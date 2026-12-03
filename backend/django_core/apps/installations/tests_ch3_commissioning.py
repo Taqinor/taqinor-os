@@ -378,6 +378,29 @@ class RecettePasseOutreTests(TestCase):
             self.assertIn(self.inst.reference, ligne.detail)
             self.assertEqual(ligne.user, self.directeur)
 
+    def test_pv_signe_fige_avant_l_ecriture_sinon_refus_pour_tous(self):
+        """Le PV signé garde les valeurs signées : il est figé dans les
+        documents AVANT la correction ; si le gel échoue, rien n'est écrit."""
+        from unittest import mock
+        api = auth(self.directeur)
+        cible = 'apps.documents.builders.figer_documents_signes'
+        with mock.patch(cible, side_effect=RuntimeError('stockage')) as gel:
+            r = api.patch(self.url, {'isolement_mohm': '3.1'}, format='json',
+                          **ENTETE)
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertTrue(r.data['verrouillee'].startswith(MSG_VERROU))
+        self.assertIn('figé', r.data['verrouillee'])
+        self.assertNotIn('passe_outre', r.data)
+        gel.assert_called_once()
+        self.rec.refresh_from_db()
+        self.assertNotEqual(self.rec.isolement_mohm, Decimal('3.1'))
+        self.assertFalse(_lignes_passe_outre().exists())
+        with mock.patch(cible, return_value={}) as gel:
+            r = api.patch(self.url, {'isolement_mohm': '3.1'}, format='json',
+                          **ENTETE)
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(gel.call_args.args[0].pk, self.inst.pk)
+
     def test_entete_et_autre_role_reponse_d_hier(self):
         api = auth(self.administrateur)
         r = api.patch(self.url, {'isolement_ok': False}, format='json',

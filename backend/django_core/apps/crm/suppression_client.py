@@ -6,9 +6,11 @@ facture…) répond le 409 d'hier. Ce n'est pas un gel par statut : des document
 dépendent du client. Pour le Directeur seulement :
 
 * quoi que ce soit qui RETIENT le client — une relation protégée (facture, bon
-  de commande, chantier, ticket SAV, contrat, calepinage…) ou un devis qui a
-  lui-même une dépendance — : refus NON franchissable, la phrase de l'équipe en
-  tête, puis ce qui le retient, nommé ; chacun se retire d'abord par son geste ;
+  de commande, chantier, ticket SAV, contrat, calepinage…), un devis qui a
+  lui-même une dépendance, ou un coffre-fort qui porte encore des documents
+  (ils deviendraient lisibles par tous hors du coffre) — : refus NON
+  franchissable, la phrase de l'équipe en tête, puis ce qui le retient, nommé ;
+  chacun se retire d'abord par son geste ;
 * sinon (ses seuls dépendants protégés sont des devis dont RIEN ne dépend) :
   409 marqué ``passe_outre`` ; avec l'en-tête, ses devis sont supprimés par le
   chemin de ``ventes`` (``services.suppression_client``) puis le client, dans
@@ -53,6 +55,19 @@ def _lignes(relation, client):
     return [None] * qs.count()
 
 
+def _coffres_occupes(client):
+    """Un coffre-fort du client qui porte encore des documents le RETIENT : le
+    coffre partirait avec lui et ses documents, détachés, deviendraient
+    lisibles par tous les rôles — un droit de lecture ne se passe jamais
+    outre."""
+    from apps.ged import selectors as ged_selectors
+    return [
+        'coffre-fort « %s » (%d document%s qui deviendrai%s lisible%s par '
+        "tous hors du coffre : déplacez-les ou supprimez-les d'abord)" % (
+            nom, nombre, *(('s', 'ent', 's') if nombre > 1 else ('', 't', '')))
+        for nom, nombre in ged_selectors.coffres_occupes_du_client(client)]
+
+
 def examiner(client):
     """``{retient, partants, part, detache, detaches_devis}`` (lecture seule) :
     ce qui retient la suppression (libellés nommés), les devis qui partent
@@ -73,6 +88,7 @@ def examiner(client):
         else:  # PROTECT et toute autre règle : un document retient le client.
             retient.append(_libelle(relation, lignes))
     devis = ventes_suppression.examiner_devis_du_client(client)
+    retient += _coffres_occupes(client)
     return {'retient': devis['retenus'] + retient,
             'partants': devis['partants'], 'part': part, 'detache': detache,
             'detaches_devis': devis['detaches']}

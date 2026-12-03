@@ -270,3 +270,33 @@ class SuppressionClientPasseOutreApiTests(TestCase):
         self.assertIn('bon de commande', r.data['detail'])
         self._intact()
         self.assertEqual(self._journal().count(), 0)
+
+    def test_coffre_fort_occupe_retient_le_client_pour_tous(self):
+        """Le coffre partirait avec le client et son document, détaché,
+        deviendrait lisible par tous les rôles : un droit de lecture ne se
+        passe jamais outre. Coffre VIDE : il part avec le client."""
+        from apps.ged.models import Cabinet, Coffre, Document, Folder
+        cabinet = Cabinet.objects.create(company=self.company, nom='Cab')
+        dossier = Folder.objects.create(
+            company=self.company, cabinet=cabinet, nom='Racine')
+        coffre = Coffre.objects.create(
+            company=self.company, nom='Coffre Client PO',
+            client=self.client_obj)
+        doc = Document.objects.create(
+            company=self.company, folder=dossier, coffre=coffre,
+            nom='cin.pdf')
+        for entetes in ({}, ENTETE_PASSE_OUTRE):
+            r = self.apis['Directeur'].delete(self.url, **entetes)
+            self.assertEqual(r.status_code, 409, r.data)
+            self.assertNotIn('passe_outre', r.data)
+            self.assertIn('Passe-outre impossible', r.data['detail'])
+            self.assertIn('Coffre Client PO', r.data['detail'])
+            self.assertIn('1 document', r.data['detail'])
+        self._intact()
+        doc.refresh_from_db()
+        self.assertEqual(doc.coffre_id, coffre.pk)
+        self.assertEqual(self._journal().count(), 0)
+        doc.delete()
+        r = self.apis['Directeur'].delete(self.url, **ENTETE_PASSE_OUTRE)
+        self.assertEqual(r.status_code, 204, getattr(r, 'data', r.content))
+        self.assertFalse(Coffre.objects.filter(pk=coffre.pk).exists())

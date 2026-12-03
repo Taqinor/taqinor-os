@@ -6,6 +6,7 @@ gate « Mise en service » (CH2). Multi-tenant : la société est TOUJOURS posé
 côté serveur (jamais lue du corps) ; le queryset est scopé à la société du
 demandeur.
 """
+import logging
 from decimal import Decimal
 
 from django.conf import settings
@@ -31,6 +32,8 @@ from ..serializers_commissioning import (
 )
 from . import _openapi as oa
 
+logger = logging.getLogger(__name__)
+
 READ_ACTIONS = ['list', 'retrieve', 'valeurs_attendues']  # ACAL667 : lecture tout rôle
 MESSAGE_RECETTE_IEC_VERROUILLEE = 'Recette IEC 62446-1 verrouillée : le PV de réception est signé.'
 #: Passe-outre du directeur (03/12/2026) — le verrou « PV signé » est un gel PAR
@@ -42,11 +45,29 @@ EFFET_PV_SIGNE = ('Le PV de réception signé garde les valeurs signées : la fi
 
 def franchir_verrou(request, recette, message, geste, action='update'):
     """Le refus ``{'verrouillee': …}`` d'une recette au PV signé (inchangé pour
-    l'équipe), marqué pour le Directeur ; avec son en-tête, journalisé."""
+    l'équipe), marqué pour le Directeur ; avec son en-tête, journalisé.
+
+    Le PV signé doit GARDER les valeurs signées (la vérité d'un document ne se
+    passe jamais outre) : il est figé dans les documents AVANT l'écriture
+    (``figer_documents_signes``, idempotent — déjà fait à la signature, sauf
+    panne du stockage ce jour-là : son premier téléchargement aurait alors
+    repris les valeurs corrigées sous la signature du client). Gel impossible :
+    refus pour tous, rien n'est écrit (l'appelant est dans une transaction, la
+    ligne de journal part avec elle)."""
     passe_outre.franchir(
         {'verrouillee': message}, request=request, objet=recette, action=action,
         effet=EFFET_PV_SIGNE,
         geste=f'{geste} du chantier {recette.installation.reference} (PV de réception signé)')
+    try:
+        from apps.documents.builders import figer_documents_signes
+        figer_documents_signes(recette.installation)
+    except Exception:  # noqa: BLE001 — stockage indisponible : refus, jamais un PV réécrit (D-ENF22-BLE001)
+        logger.warning('passe-outre recette : gel du PV signé impossible (chantier %s)',
+                       recette.installation_id, exc_info=True)
+        raise ConflitEtat({'verrouillee': (
+            f"{message} Passe-outre impossible pour l'instant : le PV signé n'a "
+            "pas pu être figé dans les documents (stockage indisponible). "
+            'Réessayez dans un instant.')})
 
 
 @oa.listing(p0=oa.qi('installation'))
