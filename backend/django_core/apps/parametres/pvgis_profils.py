@@ -810,32 +810,97 @@ def point_de_reference(ville):
             (courbe['lat'], courbe['lon']), _normaliser(courbe['ancrage']))
 
 
+def _point_hors_table(ville, lat, lon, forme):
+    """``((lat, lon), source)`` où un plan sans table est demandé : le point GPS,
+    sinon le point du productible (``forme`` faux) ou de la courbe du groupe
+    (``forme`` vrai) de la ville de référence ; ``None`` sans lieu connu."""
+    coords = _coordonnees(lat, lon)
+    if coords is not None:
+        return coords, 'pvgis_live'
+    reference = point_de_reference(ville)
+    if reference is None:
+        return None
+    if forme:
+        return reference[2], 'pvgis_live_ville:%s' % reference[3]
+    return reference[1], 'pvgis_live_ville:%s' % reference[0]
+
+
+#: Revue du 03/12/2026 (constat 2) — les séries PVGIS RANGÉES avec une étude faite
+#: à un plan SANS table (``etude_horaire.pvgis_au_plan``), remises en mémoire par
+#: :func:`ranger_series` quand l'étude est relue : ``(angle, lat, lon, quoi)`` →
+#: ``(valeurs, source)``, ``quoi`` = ``'mensuel'`` ou le mois 1/4/7. Une étude
+#: rangée ne dépend donc jamais du cache ni du réseau ; la clé est PHYSIQUE (un
+#: point, un plan), elle ne mélange jamais deux lieux.
+_SERIES_RANGEES = {}
+
+
+def _cle_rangee(angle, coords, quoi):
+    return (float(angle), round(float(coords[0]), 3), round(float(coords[1]), 3), quoi)
+
+
+def ranger_series(series):
+    """Remet en mémoire les séries rangées d'une étude (:func:`series_au_plan`)."""
+    if not isinstance(series, dict) or series.get('angle_deg') is None:
+        return
+    for quoi, bloc in (('mensuel', series.get('mensuel')), ('formes', series.get('formes'))):
+        if not isinstance(bloc, dict) or not bloc.get('point'):
+            continue
+        if quoi == 'mensuel':
+            _SERIES_RANGEES[_cle_rangee(series['angle_deg'], bloc['point'], quoi)] = (
+                list(bloc['valeurs']), bloc['source'])
+            continue
+        for mois in SAISON_MOIS_PVGIS.values():
+            if bloc.get(str(mois)):
+                _SERIES_RANGEES[_cle_rangee(series['angle_deg'], bloc['point'], mois)] = (
+                    list(bloc[str(mois)]), bloc['source'])
+
+
 def _productible_hors_table(ville, lat, lon, angle):
-    """Le productible à un plan SANS table : PVGIS live au point GPS, sinon au
-    point du productible de la ville de référence ; ``None`` si PVGIS ne répond
-    pas — jamais la table d'un autre plan en silence (l'appelant le dit)."""
-    coords, source = _coordonnees(lat, lon), 'pvgis_live'
-    if coords is None:
-        reference = point_de_reference(ville)
-        if reference is None:
-            return None
-        coords, source = reference[1], 'pvgis_live_ville:%s' % reference[0]
-    valeurs = productible_mensuel_live(coords[0], coords[1], angle_deg=angle)
-    return (list(valeurs), source) if valeurs else None
+    """Le productible à un plan SANS table : la série rangée de l'étude si elle
+    est en mémoire, sinon PVGIS live au point (:func:`_point_hors_table`) ;
+    ``None`` si PVGIS ne répond pas — jamais la table d'un autre plan en silence
+    (l'appelant le dit)."""
+    point = _point_hors_table(ville, lat, lon, False)
+    if point is None:
+        return None
+    rangee = _SERIES_RANGEES.get(_cle_rangee(angle, point[0], 'mensuel'))
+    if rangee is not None:
+        return list(rangee[0]), rangee[1]
+    valeurs = productible_mensuel_live(point[0][0], point[0][1], angle_deg=angle)
+    return (list(valeurs), point[1]) if valeurs else None
 
 
 def _forme_hors_table(saison, ville, lat, lon, angle):
-    """La forme horaire à un plan SANS table : PVGIS live au point GPS, sinon
-    au point de la courbe du groupe de la ville (celui de la table) ; ``None``
-    si PVGIS ne répond pas."""
-    coords, source = _coordonnees(lat, lon), 'pvgis_live'
-    if coords is None:
-        reference = point_de_reference(ville)
-        if reference is None:
-            return None
-        coords, source = reference[2], 'pvgis_live_ville:%s' % reference[3]
-    forme = profil_horaire_live(coords[0], coords[1], SAISON_MOIS_PVGIS[saison], angle_deg=angle)
-    return (forme, source) if forme else None
+    """La forme horaire à un plan SANS table : la série rangée si elle est en
+    mémoire, sinon PVGIS live au point ; ``None`` si PVGIS ne répond pas."""
+    point = _point_hors_table(ville, lat, lon, True)
+    if point is None:
+        return None
+    mois = SAISON_MOIS_PVGIS[saison]
+    rangee = _SERIES_RANGEES.get(_cle_rangee(angle, point[0], mois))
+    if rangee is not None:
+        return list(rangee[0]), rangee[1]
+    forme = profil_horaire_live(point[0][0], point[0][1], mois, angle_deg=angle)
+    return (forme, point[1]) if forme else None
+
+
+def series_au_plan(ville, lat, lon, angle):
+    """Les séries PVGIS qu'un calcul à un plan SANS table vient de lire (même
+    point, même cache), à ranger avec son étude ; ``None`` s'il en manque une
+    (ou pour un plan de table : rien à ranger)."""
+    angle = angle_du_calcul(angle)
+    if angle in TABLES_PAR_ANGLE:
+        return None
+    mensuel = _productible_hors_table(ville, lat, lon, angle)
+    point_m, point_f = _point_hors_table(ville, lat, lon, False), _point_hors_table(ville, lat, lon, True)
+    formes = {str(mois): _forme_hors_table(saison, ville, lat, lon, angle)
+              for saison, mois in SAISON_MOIS_PVGIS.items()}
+    if mensuel is None or any(f is None for f in formes.values()):
+        return None
+    return {'angle_deg': angle,
+            'mensuel': {'point': list(point_m[0]), 'valeurs': mensuel[0], 'source': mensuel[1]},
+            'formes': dict({mois: f[0] for mois, f in formes.items()},
+                           point=list(point_f[0]), source=formes['1'][1])}
 
 
 @contextlib.contextmanager

@@ -89,16 +89,30 @@ def etude_horaire_des_lignes(devis, lignes=None, *, kwc, batterie_kwh_utile, dat
 def blocs_horaires_des_lignes(devis, lignes=None, *, kwc=None, batterie_kwh_utile=None, kwc_sans=None):
     """``(bloc, bloc_sans)`` estampillés ``_empreinte_entrees`` (moitié calcul
     de ``etudes.rafraichir_etude_horaire`` ; entrées lues UNE fois, QJR45)."""
-    from apps.ventes.domain.entrees import empreinte_entrees, entrees_depuis_devis
-    from apps.ventes.domain.inclinaison_residentielle import plan_du_devis
-    from apps.ventes.etude_horaire import etude_horaire_pour_devis
+    from apps.ventes.domain.inclinaison_residentielle import plan_du_devis, plan_de_la_passe
     devis = avec_lignes(devis, lignes)
+    # Fondateur 03/12/2026 — l'inclinaison QUI A SERVI et sa source, rangées avec
+    # le bloc : un devis sorti du brouillon la relit ici, jamais sur la fiche. Le
+    # plan est évalué UNE fois pour la passe (entrées, empreinte, moteur, bloc).
+    plan = plan_du_devis(devis)
+    with plan_de_la_passe(devis, plan):
+        return _blocs_au_plan(devis, plan, kwc=kwc, batterie_kwh_utile=batterie_kwh_utile, kwc_sans=kwc_sans)
+
+
+def _blocs_au_plan(devis, plan, *, kwc, batterie_kwh_utile, kwc_sans):
+    from apps.ventes.domain.entrees import empreinte_entrees, entrees_depuis_devis
+    from apps.ventes.domain.inclinaison_residentielle import series_du_plan
+    from apps.ventes.etude_horaire import etude_horaire_pour_devis
     entrees = entrees_depuis_devis(devis)
     empreinte = (empreinte_entrees(entrees)
                  if entrees is not None and entrees.conso_kwh_mensuelles else None)
-    # Fondateur 03/12/2026 — l'inclinaison QUI A SERVI et sa source, rangées avec
-    # le bloc : un devis sorti du brouillon la relit ici, jamais sur la fiche.
-    plan = plan_du_devis(devis)
+    # Revue du 03/12/2026 (constat 2) — un plan SANS table range ses séries PVGIS
+    # avec le bloc : relu, il ne dépend plus ni du cache ni du réseau.
+    rangement = dict(inclinaison_deg=plan['angle_deg'], inclinaison_source=plan['source'],
+                     **{cle: plan[cle] for cle in ('inclinaison_fiche_deg',) if plan.get(cle) is not None})
+    series = series_du_plan(devis, plan)
+    if series:
+        rangement['pvgis_au_plan'] = series
 
     def _calculer(puissance):
         bloc_calcule = etude_horaire_pour_devis(
@@ -106,9 +120,8 @@ def blocs_horaires_des_lignes(devis, lignes=None, *, kwc=None, batterie_kwh_util
             jour_reference=(entrees.jour_reference if entrees else None))
         if bloc_calcule is None:
             return None
-        bloc_calcule = dict(bloc_calcule)
+        bloc_calcule = dict(bloc_calcule, **rangement)
         bloc_calcule['_empreinte_entrees'] = empreinte
-        bloc_calcule.update(inclinaison_deg=plan['angle_deg'], inclinaison_source=plan['source'])
         return bloc_calcule
 
     return _calculer(kwc), (_calculer(kwc_sans) if kwc_sans else None)
@@ -294,7 +307,7 @@ def etude_ci_calculee(devis, preparation, lignes=None, *, entrees=None):
     devis = avec_lignes(devis, lignes)
     params, base = preparation['params'], preparation['base']
     corps = dict(entrees or {}, mode=preparation['mode'], taille_explicite_kwc=preparation['kwc'])
-    with plan_de_l_etude_ci(devis):  # 03/12/2026 : l'angle de la production figée (30° s'il manque)
+    with plan_de_l_etude_ci(devis, sans_figee=bool(base)):  # l'angle de la production figée (rangé, sinon 30°)
         etude = etudier_ci(
             preparation['company'], corps,
             devis=devis, lead=getattr(devis, 'lead', None),
