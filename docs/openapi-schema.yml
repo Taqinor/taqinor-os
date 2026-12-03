@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5336, operations: 8192, components: 4115}
+counts: {paths: 5337, operations: 8193, components: 4117}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -2678,6 +2678,7 @@ operations:
 - post /api/django/public/sav/equipement/{token}/signaler/ -> django_public_sav_equipement_signaler_create
 - get /api/django/public/sav/ticket/{token}/ -> django_public_sav_ticket_retrieve
 - post /api/django/public/sav/ticket/{token}/satisfaction/ -> django_public_sav_ticket_satisfaction_create
+- get /api/django/public/stock/panneau-par-defaut/ -> django_public_stock_panneau_par_defaut_retrieve
 - get /api/django/public/stock/portail-fournisseur/{token}/ -> django_public_stock_portail_fournisseur_retrieve
 - post /api/django/public/stock/portail-fournisseur/{token}/bcf/{bcf_id}/confirmer/ -> django_public_stock_portail_fournisseur_bcf_confirmer_create
 - get /api/django/public/stock/portail-fournisseur/{token}/creneaux-disponibles/ -> django_public_stock_portail_fournisseur_creneaux_disponibles_retrieve
@@ -13372,6 +13373,8 @@ components:
 - StockNiveauxAssistantErreur
 - StockPanneauParDefaut
 - StockPanneauParDefautErreur
+- StockPanneauParDefautSite
+- StockPanneauParDefautSiteSourceEnum
 - StockPanneauParDefautSourceEnum
 - StockPlanChargementAjout
 - StockPlanChargementCapacite
