@@ -2,6 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   toggleId, toggleAll, allVisibleSelected, pruneSelection, bulkResultMessage,
+  rejouerSautsPasseOutre,
 } from './bulk.js'
 
 test('toggleId ajoute puis retire', () => {
@@ -46,4 +47,44 @@ test('bulkResultMessage résume et détaille les ignorés', () => {
 test('bulkResultMessage gère le cas vide', () => {
   assert.equal(bulkResultMessage({ updated: 0, unchanged: 0, skipped: [] }),
     'Aucune modification')
+})
+
+test('rejouerSautsPasseOutre : sans saut marqué, le bilan reste tel quel', async () => {
+  const bilan = { updated: 1, skipped: [{ id: 2, nom: 'B', reason: 'x' }] }
+  let pose = false
+  const r = await rejouerSautsPasseOutre(bilan, {
+    demander: async () => { pose = true; return true },
+    relancer: async () => { throw new Error('jamais') },
+  })
+  assert.equal(r, bilan)
+  assert.equal(pose, false)
+})
+
+test('rejouerSautsPasseOutre : « Annuler » garde les sauts, aucun rejeu', async () => {
+  const bilan = { updated: 0, skipped: [{ id: 2, nom: 'B', reason: 'facture', passe_outre: 'directeur', passe_outre_effet: 'Le lead est archivé.' }] }
+  let question = null
+  const r = await rejouerSautsPasseOutre(bilan, {
+    demander: async (message, effet) => { question = [message, effet]; return false },
+    relancer: async () => { throw new Error('jamais') },
+  })
+  assert.equal(r, bilan)
+  assert.deepEqual(question, ['« B » : facture', 'Le lead est archivé.'])
+})
+
+test('rejouerSautsPasseOutre : « Passer outre » rejoue les seuls sauts marqués', async () => {
+  const bilan = {
+    updated: 1,
+    skipped: [
+      { id: 2, nom: 'B', reason: 'facture', passe_outre: 'directeur' },
+      { id: 3, nom: 'C', reason: 'autre' },
+    ],
+  }
+  let rejoues = null
+  const r = await rejouerSautsPasseOutre(bilan, {
+    demander: async () => true,
+    relancer: async (ids) => { rejoues = ids; return { updated: 1, skipped: [] } },
+  })
+  assert.deepEqual(rejoues, [2])
+  assert.equal(r.updated, 2)
+  assert.deepEqual(r.skipped, [{ id: 3, nom: 'C', reason: 'autre' }])
 })

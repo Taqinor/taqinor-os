@@ -17,8 +17,9 @@ import { downloadBlobInGesture } from '../../../utils/downloadBlob'
 import { filterLeads, EMPTY_FILTERS, archivedParam, CONVERSION_STAGE, devisAccepteReference } from '../../../features/crm/stages'
 import { refusEtape } from '../../../features/crm/raisonsFroid'
 import {
-  toggleId, toggleAll, pruneSelection, bulkResultMessage,
+  toggleId, toggleAll, pruneSelection, bulkResultMessage, rejouerSautsPasseOutre,
 } from '../../../features/crm/bulk'
+import { avecPasseOutre, demanderPasseOutre } from '../../../lib/passeOutre'
 import {
   Button, IconButton, Spinner, FloatingActionButton,
   DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator,
@@ -543,6 +544,15 @@ export default function LeadsPage() {
   // Action en masse : la règle métier (funnel, garde-fous, Historique) vit
   // côté serveur. On rafraîchit, on affiche le bilan et on garde la sélection
   // (élaguée aux leads encore présents par l'effet ci-dessus).
+  // Passe-outre du directeur — archiver un lead signé dont la vente a une
+  // suite : ses sauts marqués se proposent, puis se rejouent avec l'en-tête.
+  const bilanLot = (action, data) => (action === 'archive'
+    ? rejouerSautsPasseOutre(data, {
+      demander: demanderPasseOutre,
+      relancer: async (sautes) => (await crmApi.bulkLeads(
+        { ids: sautes, action }, avecPasseOutre())).data,
+    })
+    : data)
   const runBulk = async (action, params = {}) => {
     if (!visibleSelected.size) return
     const ids = [...visibleSelected]
@@ -557,7 +567,7 @@ export default function LeadsPage() {
         setWaSkipped(data?.skipped ?? [])
         return
       }
-      setBulkMsg(bulkResultMessage(data))
+      setBulkMsg(bulkResultMessage(await bilanLot(action, data)))
       refetch()
       // VX95 — archivage en masse déjà commis serveur : « Annuler » relance
       // l'action inverse (unarchive) sur le même lot d'ids.
