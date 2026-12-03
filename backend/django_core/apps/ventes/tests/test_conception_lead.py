@@ -1086,8 +1086,8 @@ class PipelinePurTests(_emprunt(FigeageDevisAutoTests, 'setUp', '_patcher', '_ut
 
     def _panneaux_du_golden(self, nom):
         golden = json.loads((DOSSIER_FIGEAGE / f'{nom}.json').read_text(encoding='utf-8'))
-        return sum(float(li['quantite']) for li in golden['lignes']
-                   if (li['produit_nom'] or '').startswith('Panneau'))
+        return sum(float(li['quantite']) for li in golden['lignes']  # le champ « sans » (ou commun)
+                   if (li['produit_nom'] or '').startswith('Panneau') and li['variante'] in ('', 'sans'))
 
     def test_decisions_des_trois_marches_sans_aucune_ecriture(self):
         from django.db import connection
@@ -1481,22 +1481,22 @@ class MoteurUniqueTests(_emprunt(FigeageDevisAutoTests, 'setUp', '_patcher', '_u
                          ({'x': {}}, {'alertes': [{'code': 'a'}]}, {'materiel': {'onduleur': {'designation': 'O'}}},
                           {'etude_ci': {'bilan': {}}}))
 
-    def test_suppositions_inclinaison_de_la_fiche_non_lue_reste_dite(self):
-        """Relecture ADEV134, point 2 (contesté) : au niveau de règles courant,
-        sans pose servie, la production résidentielle est calculée au plan de
-        ``pvgis_profils`` QUELLE QUE SOIT la pente de la fiche — la taire quand
-        ``inclinaison_deg`` est rempli cacherait un défaut réellement appliqué.
-        Le résultat ne change pas avec la pente déclarée : preuve qu'elle n'est
-        pas lue."""
+    def test_suppositions_inclinaison_de_la_fiche_hors_reseau_dite(self):
+        """Fondateur 03/12/2026 (« Yes, add it », remplace ici la relecture ADEV134,
+        point 2) : la production résidentielle d'un lead lit l'inclinaison de sa
+        fiche. PVGIS hors réseau (le setUp le coupe) : 15° ne peut pas être
+        appliqué — la production reste celle à 20° et c'est DIT sur le champ
+        ``inclinaison_deg`` (le cas « PVGIS répond » : test_regles_calcul_nouveaux_rendus)."""
         from apps.crm.models import Lead
 
         company, lead = self._cas('res_kwh_declare_ete_different')
         sans = self._calculer(company, lead)
         Lead.objects.filter(pk=lead.pk).update(inclinaison_deg=Decimal('15'))
         lead.refresh_from_db()
-        avec = self._calculer(company, lead)
-        self.assertIn('suppose_30_plein_sud', self._suppositions(avec))
-        self.assertEqual(_json(avec.valeurs), _json(sans.valeurs))
+        repli = self._calculer(company, lead)
+        self.assertEqual(self._suppositions(repli)['suppose_30_plein_sud'],
+                         ('inclinaison_deg', {'inclinaison_deg': 20, 'azimut_deg': 0}))
+        self.assertEqual(_json(repli.valeurs), _json(sans.valeurs))
 
     def test_sans_reglages_societe_aucune_ecriture_meme_resultat(self):
         """Relecture ADEV134, point 4 : une société sans réglages tarifaires
@@ -1533,7 +1533,7 @@ class MoteurUniqueTests(_emprunt(FigeageDevisAutoTests, 'setUp', '_patcher', '_u
         self.assertEqual(dites['supposition_tension'], ('tension_raccordement', 'bt'))
         self.assertEqual(dites['supposition_phases'], ('raccordement', 'tri'))
         self.assertEqual(dites['profil_estime'][0], 'jours_ouverture')
-        self.assertEqual(dites['supposition_inclinaison_deg'], ('gps_lat', 30))
+        self.assertEqual(dites['supposition_inclinaison_deg'], ('gps_lat', 20))  # conception neuve : 20°
 
     def test_suppositions_ci_renseigne_aucune_sur_les_champs_declares(self):
         dites = self._suppositions(self._calculer(*self._ci(
@@ -3430,7 +3430,7 @@ class RemplirConceptionsTests(_emprunt(FigeageDevisAutoTests, 'setUp', '_patcher
             # Le lead pentu : fiche du module VIDE (puissance de la conception, deux étapes omises).
             vide = [{'code': 'puissance_module_de_la_conception'}] + [{'code': 'fiche_module_incomplete'}] * 2
             return {'production_annuelle': kwc * 1500.0,
-                    'suppositions': ([] if kw['pente'] is not None else [{'champ': 'inclinaison_deg'}])
+                    'suppositions': ([] if kw['pente'] is not None else [{'champ': 'inclinaison_deg', 'valeur': 20.}])
                     + [{'code': 'pose_supposee', 'valeur': 'affleurante'}]
                     + (vide if kw['lead_id'] == pentu.pk else [])}
         sortie = io.StringIO()
@@ -3471,7 +3471,7 @@ class RemplirConceptionsTests(_emprunt(FigeageDevisAutoTests, 'setUp', '_patcher
                 self.assertIn('production %s → %s kWh/an (écart %s kWh, %+.1f %%' % (
                     '{:,.0f}'.format(avant).replace(',', ' '), '{:,.0f}'.format(kwc * 1500.0).replace(',', ' '),
                     '{:+,.0f}'.format(ecart).replace(',', ' '), ecart / avant * 100), ligne)
-                self.assertIn('pente supposée 30°' if lead is sans_toit else 'changera : ', ligne)
+                self.assertIn('pente supposée 20°' if lead is sans_toit else 'changera : ', ligne)
                 self.assertIn(', pose supposée affleurante', ligne)  # ACAL2045 : la pose supposée, dite
                 drapeau = ('fiche du module vide : 2 étape(s) de pertes non appliquée(s), puissance prise de '
                            'la conception')

@@ -678,19 +678,10 @@ class InstallationSerializer(IdInconnu404Mixin, ChampsStrictsEntiersMixin,  # id
         # `dossier_statut`/`regime_8221`/`parc_actif`/`mes_*`/notes RESTENT
         # éditables : le dossier 82-21 continue de vivre après la clôture
         # travaux (patron crm/serializers.py:794-803).
-        if self.instance is not None and self.instance.cloture_verrouillee:
-            geles = ('bom', 'puissance_installee_kwc', 'devis', 'client')
-            # ACHT58 — seuls les champs réellement MODIFIÉS sont gelés : un
-            # client qui renvoie la fiche complète avec les mêmes valeurs
-            # (puissance, client, devis, nomenclature) est accepté.
-            errors = {
-                champ: "Chantier clôturé — champ gelé, non modifiable."
-                for champ in geles
-                if champ in attrs
-                and attrs[champ] != getattr(self.instance, champ)
-            }
-            if errors:
-                raise serializers.ValidationError(errors)
+        # Le directeur peut tout (03/12/2026) — le gel et son passe-outre
+        # vivent dans ``serializers_gel_cloture.verifier_gel_cloture``.
+        from .serializers_gel_cloture import verifier_gel_cloture
+        verifier_gel_cloture(self, attrs)
         # CIQ617 — tant qu'un dossier réglementaire existe, le régime et le
         # statut 82-21 du chantier sont un MIROIR en lecture seule : ils se
         # gèrent dans le dossier (``/ventes/dossiers-reglementaires``).

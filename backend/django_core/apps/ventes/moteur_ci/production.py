@@ -26,11 +26,12 @@ from itertools import accumulate
 from apps.parametres.pvgis_profils import (
     JOURS_PAR_MOIS,
     MOIS_PAR_SAISON,
-    PVGIS_ANGLE_DEG,
+    PVGIS_ANGLE_HISTORIQUE_DEG,
     PVGIS_ASPECT_DEG,
     PVGIS_LOSS_PCT,
     SERIE_ANNEE_DEBUT,
     SERIE_ANNEE_FIN,
+    angle_suppose_deg,
 )
 
 #: Mois (1-12) → saison PVGIS, dérivé de ``MOIS_PAR_SAISON`` (même découpage
@@ -54,13 +55,38 @@ MESSAGE_A_CONFIRMER = 'production à confirmer au calepinage'
 #: cas le MOINS favorable est retenu.
 MONTAGE_PVGIS_DE_LA_POSE = {'toiture_inclinee': 'building', 'bac_acier': 'building'}
 #: CMP5 — décision fondateur du 27/10/2026 (Reda, D-CMP-4=c) : un toit plat
-#: (lesté ou fixé) sans inclinaison déclarée garde 30° plein sud ;
+#: (lesté ou fixé) sans inclinaison déclarée garde l'inclinaison SUPPOSÉE
+#: plein sud (30° alors ; 20° depuis le 03/12/2026, ``angle_suppose_deg``) ;
 #: l'inclinaison réelle des panneaux se saisit dans le générateur (étude C&I,
 #: ``toit.pente_deg``) et passe alors devant ce défaut.
 POSES_TOIT_PLAT = frozenset({'toit_plat_leste', 'toit_plat_fixe'})
-ANGLE_TOIT_PLAT_DEG = float(PVGIS_ANGLE_DEG)
-SOURCE_ANGLE_TOIT_PLAT = ('toit plat sans inclinaison déclarée : 30° (décision fondateur du '
-                          '27/10/2026), modifiable dans le générateur')
+SOURCE_ANGLE_TOIT_PLAT = ('toit plat sans inclinaison déclarée : %g° (décision fondateur du '
+                          '%s), modifiable dans le générateur')
+#: La décision qui a posé chaque inclinaison supposée (la phrase la nomme).
+DECISION_ANGLE_SUPPOSE = {float(PVGIS_ANGLE_HISTORIQUE_DEG): '27/10/2026', 20.0: '03/12/2026'}
+
+
+def angle_toit_plat_deg():
+    """CMP5 — l'inclinaison d'un toit plat sans pente déclarée : celle SUPPOSÉE
+    du calcul en cours (``pvgis_profils.angle_suppose_deg`` : 20°, 30° pour un
+    devis envoyé avant le 03/12/2026)."""
+    return float(angle_suppose_deg())
+
+
+def angle_toit_plat_du_devis(regles_corrigees):
+    """CI run 1 du 03/12/2026 (R1 P5) — l'inclinaison de la BORNE de toit plat d'un
+    devis : un devis aux règles ≤ 2 (``regles_corrigees`` faux) est d'avant le
+    27/10, donc d'avant le passage à 20° — 30°, la borne qu'il a imprimée (« angle
+    rangé, absent = 30° ») ; tout autre devis, ou aucun : :func:`angle_toit_plat_deg`.
+    L'appelant lit le niveau de règles : ce module reste pur (aucun import du domaine)."""
+    return angle_toit_plat_deg() if regles_corrigees else float(PVGIS_ANGLE_HISTORIQUE_DEG)
+
+
+def source_angle_toit_plat(angle):
+    """La phrase CMP5 pour ``angle`` — à 30°, celle d'avant à l'octet."""
+    return SOURCE_ANGLE_TOIT_PLAT % (angle, DECISION_ANGLE_SUPPOSE.get(float(angle), '03/12/2026'))
+
+
 #: R1 — décision fondateur du 28/10/2026 : 30° reste le défaut ; quand la
 #: taille retenue par l'économie ne tient pas sur le toit à 30°, les tables
 #: passent en pose RASANTE 10° (densité maximale) pour la loger. Le
@@ -142,14 +168,16 @@ def traces_production(production, *, source=None, toit=None):
     pente = toit.get('pente_deg')
     azimut = toit.get('azimut_deg')
     serie = production.get('serie_horaire') or None
-    angle = production.get('inclinaison_deg', PVGIS_ANGLE_DEG)
+    # Un bloc sans plan est d'avant le 03/12/2026 : calculé à 30°.
+    angle = production.get('inclinaison_deg', PVGIS_ANGLE_HISTORIQUE_DEG)
+    table = angle_suppose_deg()  # le plan des tables du calcul en cours (20°, ou 30° envoyé avant)
     aspect = production.get('azimut_deg', PVGIS_ASPECT_DEG)
     # CMP5 — la source de l'angle voyage avec le bloc (pose estimée comprise).
     defaut_angle = production.get('inclinaison_source') or 'pvgis_profils.PVGIS_ANGLE_DEG'
     for cle, valeur, declare, defaut in (('inclinaison_deg', angle, pente, defaut_angle),
                                          ('azimut_deg', aspect, azimut, 'pvgis_profils.PVGIS_ASPECT_DEG')):
         # R1 (P4) — une valeur DÉCLARÉE est celle servie, série ou repli.
-        # ADEV124 — non déclarée, elle est SUPPOSÉE, repli compris (30° plein sud).
+        # ADEV124 — non déclarée, elle est SUPPOSÉE, repli compris (plein sud).
         lu = declare is not None
         hypotheses.append({'cle': cle, 'valeur': valeur, 'source': 'toit déclaré' if lu else defaut,
                            'statut': 'source' if lu else 'estimation'})
@@ -165,12 +193,12 @@ def traces_production(production, *, source=None, toit=None):
                        'statut': 'estimation',
                        'source': 'série horaire PVGIS indisponible (coordonnées GPS absentes, PVGIS '
                                  'injoignable ou production figée sans série) : repli sur 12 journées '
-                                 'moyennes PVGIS (30° plein sud) × types de jour'})
-    # R1 (P4) — UNE règle : sur le repli (journées moyennes à 30° plein sud),
+                                 'moyennes PVGIS (%g° plein sud) × types de jour' % table})
+    # R1 (P4) — UNE règle : sur le repli (journées moyennes au plan des tables),
     # tout plan servi hors de la table (pente déclarée, pose rasante) est dit
     # « non pris en compte » ; une production figée d'avant garde son alerte.
     repli_hors_table = serie is None and (
-        _num(angle) != _num(PVGIS_ANGLE_DEG) or _num(aspect) != _num(PVGIS_ASPECT_DEG))
+        _num(angle) != _num(table) or _num(aspect) != _num(PVGIS_ASPECT_DEG))
     orientation_differente = repli_hors_table or (
         (pente is not None and _num(pente) != _num(angle))
         or (azimut is not None and _num(azimut) != _num(aspect)))
@@ -211,8 +239,9 @@ def plan_de_production(toit):
         if toit.get(CLE_POSE_RASANTE):
             pente, source_angle = ANGLE_POSE_RASANTE_DEG, SOURCE_ANGLE_POSE_RASANTE
         else:
-            pente, source_angle = ANGLE_TOIT_PLAT_DEG, SOURCE_ANGLE_TOIT_PLAT
-    return {'angle_deg': PVGIS_ANGLE_DEG if pente is None else _num(pente),
+            pente = angle_toit_plat_deg()
+            source_angle = source_angle_toit_plat(pente)
+    return {'angle_deg': angle_suppose_deg() if pente is None else _num(pente),
             'source_angle': source_angle,
             'aspect_deg': PVGIS_ASPECT_DEG if azimut is None else _num(azimut),
             'montage': MONTAGE_PVGIS_DE_LA_POSE.get(toit.get('type_pose'), 'free')}
@@ -317,6 +346,9 @@ def bloc_production_ci(*, productible_mensuel, formes_saison, derate, coordonnee
                         for m in par_mois],
         'methode_autoconso': METHODE_8760 if depuis_serie else METHODE_JOURNEES_MOYENNES,
         'serie_horaire': None,
+        # 03/12/2026 — le plan des tables de CE calcul (20°, ou 30°) : tout ce qui se
+        # calcule à côté de cette production, une fois figée, le relit (inclinaison_etudes).
+        'inclinaison_supposee_deg': angle_suppose_deg(),
     }
     # R1 — la source de l'angle (défaut toit plat, pose rasante) voyage avec
     # le bloc, série ou repli ; ``None`` pour la table ou une pente déclarée.

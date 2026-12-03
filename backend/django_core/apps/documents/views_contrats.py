@@ -23,6 +23,7 @@ from rest_framework.permissions import SAFE_METHODS, BasePermission
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from core import passe_outre
 from apps.roles.permissions import DroitDeLaGrille
 from authentication.permissions import IsResponsableOrAdmin
 from core.conflit_etat import ConflitEtat
@@ -119,8 +120,15 @@ class _ActePortee:
         super().check_permissions(request)
 
 
-def _erreur(exc):
-    return _refus(exc.code, exc.detail, exc.statut_http)
+def _erreur(exc, request=None):
+    """Le refus servi ``{detail, code}``. Un gel par statut que le Directeur
+    peut passer outre (``exc.effet``) revient marqué pour lui
+    (``passe_outre`` + ``passe_outre_effet``, règle du 03/12/2026) ;
+    inchangé pour tout autre compte."""
+    corps = {'detail': exc.detail, 'code': exc.code}
+    if getattr(exc, 'effet', None) and request is not None:
+        corps = passe_outre.marquer(corps, request, effet=exc.effet)
+    return Response(corps, status=exc.statut_http)
 
 
 class _RequeteEcriture:
@@ -215,10 +223,13 @@ class ActeDetailView(_ActePortee, APIView):
         langue = corps.validated_data['langue']
         try:
             acte = services.modifier(acte, corps.validated_data['surcharges'],
-                                     request.user, langue)
+                                     request.user, langue,
+                                     passe_outre=passe_outre.accorde(request))
         except services.ErreurActe as exc:
-            return _erreur(exc)
-        return _detail(acte, langue, request=request)
+            return _erreur(exc, request)
+        return _detail(acte, langue,
+                       getattr(acte, 'avertissements_depot', None),
+                       request=request)
 
 
 class ActePdfView(_ActePortee, APIView):
@@ -242,13 +253,13 @@ class ActePdfView(_ActePortee, APIView):
         return reponse
 
 
-def _emission(request, acte, geste):
+def _emission(request, acte, geste, **options):
     """Un geste qui (ré)émet un acte : son détail avec les avertissements du
     dépôt, ou le refus servi ``{detail, code}``."""
     try:
-        acte, avertissements = geste(acte, request.user)
+        acte, avertissements = geste(acte, request.user, **options)
     except services.ErreurActe as exc:
-        return _erreur(exc)
+        return _erreur(exc, request)
     return _detail(acte, avertissements=avertissements, request=request)
 
 
@@ -263,25 +274,29 @@ class ActeEmettreView(_ActeVue):
 
 class ActeRegenererView(_ActeVue):
     """Refait un acte émis non signé avec les textes et les données du jour
-    (nouvelle version), sans repasser par le brouillon."""
+    (nouvelle version), sans repasser par le brouillon (signé : passe-outre
+    du directeur)."""
 
     @extend_schema(request=None,
                    responses={200: DetailActeSerializer, **_ERREURS})
     def post(self, request, pk):
-        return _emission(request, self.acte, services.regenerer)
+        return _emission(request, self.acte, services.regenerer,
+                         passe_outre=passe_outre.accorde(request))
 
 
 class ActeRouvrirView(_ActeVue):
-    """Retour au brouillon d'un acte émis non signé."""
+    """Retour au brouillon d'un acte émis non signé (signé : passe-outre
+    du directeur, version signée conservée)."""
 
     @extend_schema(request=None,
                    responses={200: DetailActeSerializer, **_ERREURS})
     def post(self, request, pk):
         acte = self.acte
         try:
-            acte = services.rouvrir(acte, request.user)
+            acte = services.rouvrir(acte, request.user,
+                                    passe_outre=passe_outre.accorde(request))
         except services.ErreurActe as exc:
-            return _erreur(exc)
+            return _erreur(exc, request)
         return _detail(acte, request=request)
 
 
@@ -309,7 +324,7 @@ class ActeSignerView(_ActeVue):
                 acte, user=request.user, ip=_ip(request), agent=_agent(request),
                 **corps.validated_data)
         except services.ErreurActe as exc:
-            return _erreur(exc)
+            return _erreur(exc, request)
         return _detail(acte, avertissements=avertissements,
                        request=request)
 
@@ -331,7 +346,7 @@ class ActeMarquerSigneView(_ActeVue):
                 signe_le=signe_le.isoformat() if signe_le else None,
                 user=request.user, ip=_ip(request), agent=_agent(request))
         except services.ErreurActe as exc:
-            return _erreur(exc)
+            return _erreur(exc, request)
         return _detail(acte, avertissements=avertissements,
                        request=request)
 

@@ -101,9 +101,11 @@ def _etude(devis, scenario, nombre):
     if taille:
         corps['taille_explicite_kwc'] = taille
     # ACAL1226 — la taille issue du verdict de création est dite « calculée à la création ».
-    etude = etudier_ci(devis.company, corps, devis=devis, lead=devis.lead,
-                       provenance_corps=provenance_lignes_du_devis(),
-                       verdict_creation=(devis.etude_params or {}).get(CLE_TAILLE_CREATION))
+    from .inclinaison_etudes import plan_de_l_etude_ci
+    with plan_de_l_etude_ci(devis):  # 03/12/2026 : l'angle de la production rangée (sans angle : 30°)
+        etude = etudier_ci(devis.company, corps, devis=devis, lead=devis.lead,
+                           provenance_corps=provenance_lignes_du_devis(),
+                           verdict_creation=(devis.etude_params or {}).get(CLE_TAILLE_CREATION))
     refus = refus_devis_auto_ci(etude)
     if refus:
         raise RecompositionBatteriesError(*refus)

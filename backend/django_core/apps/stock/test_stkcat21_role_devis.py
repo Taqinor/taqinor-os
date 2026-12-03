@@ -568,8 +568,10 @@ class TestPanneauParDefautApi(TestCase):
                                       pmax_wc=Decimal('715'))
         rep = self._definir(contradictoire)
         self.assertEqual(rep.status_code, 400, rep.content)
+        # Le REFUS (POST) dit la phrase de `erreurs_400` du contrat, valeurs de CE produit (nom 710 W, fiche 715 Wc).
         self.assertEqual(rep.json()['panneau_par_defaut'],
-                         [_CONTRAT_PANNEAU['exemple_watt_contradictoire']['motif']])
+                         ['Le nom de ce produit dit 710 W et sa fiche technique 715 Wc : '
+                          "corrigez l'un des deux, puis désignez-le."])
         self.assertEqual(self._drapeaux(), set())
 
     def test_nom_modifie_apres_designation_rend_none(self):
@@ -578,7 +580,12 @@ class TestPanneauParDefautApi(TestCase):
         self.assertIsNone(spd.panneau_par_defaut(self.company))
         self.assertIsNone(spd.watt_panneau_par_defaut(self.company))
         rep = self._api('Technicien').get(self.URL_LECTURE)
-        self.assertEqual(rep.json(), _CONTRAT_PANNEAU['exemple_watt_contradictoire'])
+        # Même forme que l'exemple du contrat ; le motif nomme le produit DE CE TEST (l'exemple en nomme un autre).
+        attendu = dict(_CONTRAT_PANNEAU['exemple_watt_contradictoire'])
+        attendu['motif'] = ("Le panneau désigné « Panneau Canadian Solar 710 W » n'est pas utilisable : son nom dit "
+                            "710 W et sa fiche technique 715 Wc. Corrigez l'un des deux ; d'ici là, les choix "
+                            "automatiques gardent leur règle d'aujourd'hui.")
+        self.assertEqual(rep.json(), attendu)
 
     def test_selecteur_archive_apres_designation_rend_none(self):
         self._definir(self.p715)

@@ -8,7 +8,7 @@ le repli PVGIS hors-ligne (aucun accès réseau), et les endpoints (company pos�
 côté serveur, versionnement, écriture réservée à l'admin)."""
 from decimal import Decimal
 
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from django.contrib.auth import get_user_model
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
@@ -67,6 +67,32 @@ class TariffSettingsModelTest(TestCase):
 
 
 # ── Modèle de facturation ONEE ────────────────────────────────────────────────
+class InclinaisonDefaut20Test(SimpleTestCase):
+    """Fondateur 03/12/2026 — l'« Inclinaison par défaut » passe à 20° : défaut du
+    modèle = ``pvgis_profils.PVGIS_ANGLE_DEG`` ; la migration 0149 ne déplace que
+    les lignes restées à l'ancien défaut (30), et revient en arrière."""
+
+    def test_defaut_du_modele_egal_a_l_inclinaison_supposee(self):
+        from apps.parametres.pvgis_profils import PVGIS_ANGLE_DEG
+        self.assertEqual(TariffSettings._meta.get_field('inclinaison_defaut_deg').default, PVGIS_ANGLE_DEG)
+        self.assertEqual(PVGIS_ANGLE_DEG, 20)
+
+    def test_migration_0149_ne_deplace_que_l_ancien_defaut_et_revient(self):
+        import importlib
+        from unittest import mock
+        mod = importlib.import_module('apps.parametres.migrations.0149_inclinaison_defaut_20')
+        for sens, de, vers in ((mod._passer_a_20, 30, 20), (mod._revenir_a_30, 20, 30)):
+            Modele = mock.MagicMock()
+            Modele.objects.filter.return_value.order_by.return_value.values_list.return_value \
+                .iterator.return_value = iter([4, 9])
+            apps = mock.MagicMock()
+            apps.get_model.return_value = Modele
+            sens(apps, None)
+            self.assertEqual(Modele.objects.filter.call_args_list,
+                             [mock.call(inclinaison_defaut_deg=de), mock.call(pk__in=[4, 9])])
+            Modele.objects.filter.return_value.update.assert_called_once_with(inclinaison_defaut_deg=vers)
+
+
 class BillingModelTest(TestCase):
     def setUp(self):
         self.s = TariffSettings.get(company=_company())

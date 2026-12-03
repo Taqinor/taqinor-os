@@ -6,6 +6,7 @@
 import { useEffect, useState } from 'react'
 import { Button, Spinner, toast } from '../../../ui'
 import documentsApi from '../../../api/documentsApi'
+import { useEstDirecteur } from '../../../hooks/useHasPermission'
 import { downloadBlob } from '../../../utils/downloadBlob'
 import ActeEtape from './ActeEtape'
 import ActeEditeur from './ActeEditeur'
@@ -26,6 +27,9 @@ export default function ContratsChantier({
   installation, ouvrirApercu, rechargerApercu,
 }) {
   const chantierId = installation?.id
+  // Passe-outre du directeur (03/12/2026) : il voit les gestes qu'un statut
+  // gèle ; le serveur refuse, le dialogue commun (api/axios.js) lui demande.
+  const estDirecteur = useEstDirecteur()
   const [dossier, setDossier] = useState(null)
   const [etat, setEtat] = useState('chargement') // chargement | pret | erreur
   const [erreurChargement, setErreurChargement] = useState('')
@@ -114,12 +118,17 @@ export default function ContratsChantier({
 
   const surAction = (nom, acte) => {
     effacerErreur(acte.id)
+    // Acte SIGNÉ (seul le Directeur voit ces gestes) : la requête part
+    // directement — le dialogue commun du passe-outre annonce ce qu'elle fait.
+    const signe = acte.statut === 'signe'
     if (nom === 'apercu') apercu(acte)
     else if (nom === 'telecharger') telecharger(acte)
     else if (nom === 'modifier') setAModifier(acte)
     else if (nom === 'emettre') setAEmettre(acte)
     else if (nom === 'signer') setASigner(acte)
     else if (nom === 'papier') setSurPapier(acte)
+    else if (nom === 'rouvrir' && signe) executer(acte, () => documentsApi.rouvrirActe(acte.id), 'Acte rouvert : il redevient un brouillon à faire signer.')
+    else if (nom === 'regenerer' && signe) executer(acte, () => documentsApi.regenererActe(acte.id), 'Acte régénéré : nouvelle version émise, à faire signer.')
     else if (nom === 'rouvrir') setARouvrir(acte)
     else if (nom === 'regenerer') setARegenerer(acte)
   }
@@ -271,6 +280,7 @@ export default function ContratsChantier({
                       erreur={erreurs[acte.id]}
                       onAction={surAction}
                       enVariante={variantes}
+                      estDirecteur={estDirecteur}
                     />
                   ))}
                 </div>
@@ -337,6 +347,7 @@ export default function ContratsChantier({
           onOpenChange={(o) => { if (!o) setAModifier(null) }}
           onSaved={() => { recharger(); rechargerApercu?.() }}
           onApercu={(langue) => apercu(aModifier, langue)}
+          estDirecteur={estDirecteur}
         />
       )}
     </div>

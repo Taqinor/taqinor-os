@@ -6,24 +6,29 @@ import {
 } from './outils'
 
 export default function ActeEtape({
-  acte, occupe, erreur, onAction, enVariante = false,
+  acte, occupe, erreur, onAction, enVariante = false, estDirecteur = false,
 }) {
   const annule = acte.statut === 'annule'
-  // Les gestes d'écriture suivent UNIQUEMENT les `peut_*` du serveur (rôle, droit,
-  // état de l'acte, chantier annulé) : aucun drapeau local ne les décide.
+  // Les gestes d'écriture suivent les `peut_*` du serveur (rôle, droit, état de
+  // l'acte, chantier annulé) — la règle de l'équipe. Seule exception : le
+  // Directeur (règle du 03/12/2026) voit aussi les gestes qu'un statut gèle
+  // (modifier un acte émis ou signé, rouvrir ou régénérer un acte signé) ; la
+  // requête part, et le dialogue commun du passe-outre (api/axios.js) demande.
   const principal = actionPrincipale(acte)
   // Une version écartée (la jumelle d'une livraison déjà émise ou signée) ne
   // propose que l'aperçu : aucun geste d'écriture, aucun avertissement périmé.
   const ecarte = !!acte.ecarte
+  const directeurFige = estDirecteur && (acte.statut === 'emis' || acte.statut === 'signe')
+  const directeurSigne = estDirecteur && acte.statut === 'signe'
   const gestes = [
     ['apercu', true, 'outline'],
-    ['modifier', !ecarte && acte.peut_modifier, 'outline'],
+    ['modifier', !ecarte && (acte.peut_modifier || directeurFige), 'outline'],
     ['emettre', !ecarte && acte.peut_emettre, principal === 'emettre' ? 'default' : 'outline'],
     ['signer', !ecarte && acte.peut_signer, principal === 'signer' ? 'default' : 'outline'],
     ['papier', !ecarte && acte.peut_signer, 'outline'],
     // Régénérer = rouvrir + émettre en un geste : même droit, même état.
-    ['regenerer', !ecarte && acte.peut_rouvrir, 'outline'],
-    ['rouvrir', !ecarte && acte.peut_rouvrir, 'outline'],
+    ['regenerer', !ecarte && (acte.peut_rouvrir || directeurSigne), 'outline'],
+    ['rouvrir', !ecarte && (acte.peut_rouvrir || directeurSigne), 'outline'],
     ['telecharger', !ecarte, 'ghost'],
   ].filter(([, visible]) => visible)
 

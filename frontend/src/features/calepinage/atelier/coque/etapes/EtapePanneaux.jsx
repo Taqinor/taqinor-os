@@ -105,6 +105,8 @@ function useServi(calepinageId, enregistreLe, servi = null, attendre = false) {
     tailleSouhaitee: facture.tailleSouhaitee, // R6-N4
     factureSaisie: facture.factureSaisie,
     entrees: Array.isArray(catalogue?.modules) ? catalogue.modules : [],
+    // D-ACAL-169 (rejeu 2) — pourquoi un pan neuf ne part pas du panneau « Par défaut » : la phrase servie, telle quelle.
+    departExplication: catalogue?.module_de_depart?.explication ?? null,
     // Lane E9 — la taille de la conception comptée dans chaque puissance de la liste (`modules-disponibles/`).
     panneauxSelonWatt: catalogue?.panneaux_selon_watt ?? {},
     kwcSelonWatt: catalogue?.kwc_selon_watt ?? {}, // T4-X8-011 — le kWc de ce compte dans ce module, servi
@@ -142,7 +144,7 @@ function moduleAffiche(module, fiches, servis) {
   }
 }
 
-function ChoixModule({ etat, entrees, servis, lectureSeule, g }) {
+function ChoixModule({ etat, entrees, servis, lectureSeule, g, departExplication = null }) {
   const [ouvert, setOuvert] = useState(false)
   const { module } = etat
   const fiches = new Map(entrees.map((e) => [e.module.id, e]))
@@ -197,6 +199,7 @@ function ChoixModule({ etat, entrees, servis, lectureSeule, g }) {
         )}
       </div>
       {affiche.noteEtude && <p className="cal-pan-note" data-zone="module-etude">{affiche.noteEtude}</p>}
+      {departExplication && <p className="cal-pan-note" data-zone="depart-hors-defaut">{departExplication}</p>}
       {affiche.aucun && !lectureSeule && (
         <p className="cal-pan-note" data-zone="aucun-module">Choisissez le panneau de ce toit dans la liste.</p>
       )}
@@ -628,7 +631,8 @@ export default function EtapePanneaux({
   }
   return (
     <div className="cal-pan">
-      <ChoixModule etat={etat} entrees={servi.entrees} servis={servi.servis} lectureSeule={lectureSeule} g={g} />
+      <ChoixModule etat={etat} entrees={servi.entrees} servis={servi.servis} lectureSeule={lectureSeule} g={g}
+        departExplication={servi.departExplication} />
       <CombienDePanneaux etat={etat} servi={servi} lectureSeule={lectureSeule} g={gestesEcran} />
       <RetirerUnPanneau etat={etat} lectureSeule={lectureSeule} g={g} />
       <section className="cal-pan-section">

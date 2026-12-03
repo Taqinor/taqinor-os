@@ -30,7 +30,7 @@ Run :
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
@@ -878,3 +878,20 @@ class LePanneauParDefautDecideLesChoixAutomatiques(_Base):
         avant = taille()
         self.designer()
         self.assertEqual(taille(), avant)
+
+
+class DepartagePanneauDeuxGraphiesTest(SimpleTestCase):
+    """À wattage égal le Canadian Solar passe devant, que le catalogue écrive
+    « Canadien Solar » (graphie historique) ou « Canadian Solar » (la marque) :
+    renommer le produit ne lui fait pas perdre sa priorité."""
+
+    def test_les_deux_graphies_passent_devant_un_autre_710(self):
+        from types import SimpleNamespace
+        from apps.ventes.domain.composition_residentielle import _choisir_panneau
+        jinko = SimpleNamespace(nom='Panneau Jinko 710W')
+        for nom in ('Panneau Canadien Solar 710W', 'Panneau Canadian Solar 710W'):
+            with self.subTest(nom=nom):
+                canadian = SimpleNamespace(nom=nom)
+                _tries, exacts, panneau = _choisir_panneau([jinko, canadian], 710)
+                self.assertEqual(len(exacts), 2)
+                self.assertIs(panneau, canadian)

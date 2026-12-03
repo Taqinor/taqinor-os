@@ -215,6 +215,40 @@ describe('Éditeur d’un acte', () => {
     },
   )
 
+  it.each([['emis', /réémis en version suivante/], ['signe', /à faire signer de nouveau/]])(
+    'passe-outre du directeur — clôture, contrat %s : la durée se tape quand même et part au serveur',
+    async (origine, effet) => {
+      const detail = cloture(origine)
+      documentsApiMock.acte.mockResolvedValue({ data: detail })
+      documentsApiMock.modifierActe.mockResolvedValue({ data: detail })
+      const user = userEvent.setup()
+      monter({ estDirecteur: true })
+      const garanties = await screen.findByRole('group', { name: 'Garanties' })
+      expect(garanties.textContent).toMatch(effet)
+      const i = detail.contenu.garanties.findIndex((g) => g.cle === 'installation')
+      const duree = within(garanties).getAllByLabelText('Durée en mois')[i]
+      await user.clear(duree)
+      await user.type(duree, '36')
+      await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
+      const envoye = documentsApiMock.modifierActe.mock.calls[0][1]
+      expect(envoye.garanties[i]).toMatchObject({ cle: 'installation', duree_mois: 36 })
+    },
+  )
+
+  it('passe-outre du directeur — un acte émis reste modifiable pour lui, figé pour l’équipe', async () => {
+    const emis = { ...acte(), statut: 'emis', peut_modifier: false }
+    documentsApiMock.acte.mockResolvedValue({ data: emis })
+    const user = userEvent.setup()
+    monter()
+    await screen.findByText(/n’est plus modifiable/)
+    cleanup()
+    monter({ estDirecteur: true })
+    expect(await screen.findByText(/il sera réémis en version suivante/)).toBeInTheDocument()
+    expect(screen.queryByText(/n’est plus modifiable/)).toBeNull()
+    await salir(user)
+    expect(screen.getByRole('button', { name: 'Enregistrer' })).toBeEnabled()
+  })
+
   it('demande confirmation avant de changer de langue avec des modifications en cours', async () => {
     const user = userEvent.setup()
     monter()

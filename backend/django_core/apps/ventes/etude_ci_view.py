@@ -147,8 +147,10 @@ def etude_ci_preview(request):
         # ACAL1226 (revue-7) — un brouillon né du balayage garde son verdict de
         # création (taille « calculée à la création », pas « saisie ») ; un devis
         # à naître n'en a pas (None).
-        etude = etudier_ci(company, entrees, devis=vu, lead=lead, verdict_creation=(
-            getattr(vu or devis, 'etude_params', None) or {}).get(CLE_TAILLE_CREATION))
+        from .domain.inclinaison_etudes import plan_de_l_etude_ci
+        with plan_de_l_etude_ci(vu):  # 03/12/2026 : l'angle de la production rangée (sans angle : 30°)
+            etude = etudier_ci(company, entrees, devis=vu, lead=lead, verdict_creation=(
+                getattr(vu or devis, 'etude_params', None) or {}).get(CLE_TAILLE_CREATION))
     return Response({
         'entrees_resolues': etude['entrees_resolues'],
         'niveau_donnees': etude['niveau_donnees'],

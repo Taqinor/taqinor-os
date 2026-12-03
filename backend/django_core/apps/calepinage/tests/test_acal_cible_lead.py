@@ -72,10 +72,12 @@ class CibleDuLeadTest(BaseApiCalepinage):
         devis = build_devis_auto(lead=lead, user=self.user,
                                  company=self.company)
         # Même lecture que ``ventes/tests/test_devis_auto`` : la ligne
-        # panneau du devis automatique.
+        # panneau du devis automatique — celle de l'OPTION que la conception
+        # retient (deux options aux champs divergents depuis le 03/12/2026 :
+        # 11 panneaux « sans », 15 « avec » ; la première ligne est « sans »).
         panneaux_devis = int(next(
             li for li in devis.lignes.all()
-            if 'Panneau' in li.designation).quantite)
+            if 'Panneau' in li.designation and li.variante in ('', cible['option'])).quantite)
         self.assertGreater(panneaux_devis, 0)
         self.assertEqual(cible['panneaux'], panneaux_devis)
         self.assertEqual(cible['kwc'],

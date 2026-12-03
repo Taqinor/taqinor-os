@@ -53,6 +53,8 @@ class DossierRegimePiecesTest(TestCase):
         self.assertEqual(regime['guichet'], 'distributeur')
         self.assertEqual(regime['guichet_statut'], 'a_confirmer')
         self.assertEqual(regime['puissance_retenue_kw'], 150)
+        # kWc du devis = puissance des panneaux (fondateur, 02/12/2026).
+        self.assertEqual(regime['base_puissance'], 'puissance_panneaux')
         self.assertFalse(regime['a_qualifier'])
 
     def test_regime_a_qualifier_sans_code_ni_guichet(self):

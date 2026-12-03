@@ -80,4 +80,7 @@ def _valider_seuils(seuils, refuser):
     try:
         _seuils_de_protection(seuils)
     except HorsReseauInvalide as refus:
-        refuser(refus.motif, 'hors_reseau.%s' % (refus.champ or 'seuils'))
+        # L'ordre entre deux seuils est un refus d'état (409) : le schéma
+        # publié ne peut pas le dire (api-fuzz #1573, constat OqfKmz).
+        refuser(refus.motif, 'hors_reseau.%s' % (refus.champ or 'seuils'),
+                etat=getattr(refus, 'etat', False))

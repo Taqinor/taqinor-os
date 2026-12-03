@@ -24,7 +24,7 @@ const installationsApi = {
   getPlanPose: (id) => api.get(`/installations/chantiers/${id}/plan-pose/`),
   createInstallation: (data) => api.post('/installations/chantiers/', data),
   updateInstallation: (id, data) => api.patch(`/installations/chantiers/${id}/`, data),
-  deleteInstallation: (id) => api.delete(`/installations/chantiers/${id}/`),
+  deleteInstallation: (id, config) => api.delete(`/installations/chantiers/${id}/`, config),
   createFromDevis: (devisId) =>
     api.post('/installations/chantiers/creer-depuis-devis/', { devis: devisId }),
   getHistorique: (id) => api.get(`/installations/chantiers/${id}/historique/`),

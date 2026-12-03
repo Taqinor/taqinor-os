@@ -820,8 +820,9 @@ def _borne_toit(res, devis, module, alertes):
     if surface is None:
         return None
     from apps.calepinage import services as calepinage_services
-    from apps.parametres.pvgis_profils import PVGIS_ANGLE_DEG
-    from apps.ventes.moteur_ci.production import ANGLE_POSE_RASANTE_DEG, bascule_rasante_admissible
+    from apps.ventes.moteur_ci.production import (
+        ANGLE_POSE_RASANTE_DEG, DECISION_ANGLE_SUPPOSE, angle_toit_plat_deg, angle_toit_plat_du_devis,
+        bascule_rasante_admissible)
     module = module or {}
     cotes = None
     if module.get('longueur_mm') and module.get('largeur_mm'):
@@ -833,8 +834,8 @@ def _borne_toit(res, devis, module, alertes):
     if pose_estimee:
         mode_pose = _pose_estimee(res)
     resultat = calepinage_services.contenance_surface_declaree(
-        surface, mode_pose=mode_pose, cotes_module_m=cotes,
-        inclinaison_deg=pente if pente is not None else PVGIS_ANGLE_DEG,
+        surface, mode_pose=mode_pose, cotes_module_m=cotes, inclinaison_deg=pente if pente is not None
+        else angle_toit_plat_du_devis(devis is None or regles_au_moins(devis, REGLES_CORRIGEES_2710)),
         latitude_deg=_point_du_site(site)[0], puissance_module_wc=pmax)
     if resultat.get('kwc') is None:
         alertes.append(_alerte('contenance_toit_inconnue', 'toit',
@@ -864,8 +865,8 @@ def _borne_toit(res, devis, module, alertes):
     kwc_30, kwc_10 = borne['kwc'], round(float(rasante['kwc']), 2)
     borne.update({
         'kwc': max(kwc_30, kwc_10), 'kwc_30': kwc_30, 'kwc_10': kwc_10, 'surface_m2': surface,
-        'source_30': ('tables à %g° sur la surface déclarée (défaut toit plat, décision '
-                      'fondateur du 27/10/2026)' % PVGIS_ANGLE_DEG),
+        'source_30': ('tables à %g° sur la surface déclarée (défaut toit plat, décision fondateur du %s)'
+                      % (angle_toit_plat_deg(), DECISION_ANGLE_SUPPOSE[angle_toit_plat_deg()])),
         'source_10': ('tables jointives en pose rasante %g° sur la surface déclarée (décision '
                       'fondateur du 28/10/2026)' % ANGLE_POSE_RASANTE_DEG),
     })

@@ -1,5 +1,5 @@
 {
-  "sha256": "c66d16a746a913e5e5749cd4ce50dc1e93a015b7fa30b3d87a5ee4747f79f7ae",
+  "sha256": "77deece2da30b80d34fed96fc9260dc45903484cd808fd694ebd586ed71625f1",
   "cles": [
     "ref",
     "date",
@@ -124,7 +124,8 @@
     "montants_tranches",
     "economie_ci",
     "jalons_paiement",
-    "phrases_profil_ouvertes"
+    "phrases_profil_ouvertes",
+    "visite_avant_signature"
   ],
   "sharelinks": 0
 }

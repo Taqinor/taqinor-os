@@ -40,6 +40,7 @@ prix. Le calepinage ne calcule d'ailleurs jamais d'argent (D-CALX 5).
 from __future__ import annotations
 
 from apps.stock.selectors import dimensions_de_pose
+from .module_de_depart import entree_de_depart, explication_du_depart, module_de_depart
 from .valeurs import nombre
 
 #: Les cotes SANS LESQUELLES on ne sait pas paver : longueur et largeur (la
@@ -236,10 +237,8 @@ def modules_disponibles_du_calepinage(calepinage, produits):
     """
     entrees = [_entree_module(produit) for produit in (produits or [])]
     fiches_du_catalogue = len(entrees)
-    # D-ACAL-169 (rejeu) — le panneau par défaut UTILISABLE de la société passe EN TÊTE, devant le module de la
-    # conception et les favoris : c'est lui que l'atelier pose d'office sur un pan NEUF (« 715 partout »). Un pan
-    # existant cite son module par ``moduleId`` : ce module reste servi et choisissable, rien n'est réécrit.
-    # Grisé (fiche incomplète), il est listé et dit pourquoi ; l'ordre d'aujourd'hui reste.
+    # D-ACAL-169 — le panneau par défaut de la société est marqué (``par_defaut``) ; grisé (fiche incomplète), il
+    # est listé et dit pourquoi. Un pan existant cite son module par ``moduleId`` : rien n'est réécrit.
     defaut = _panneau_par_defaut(calepinage)
     if defaut is not None:
         _marquer_le_panneau_par_defaut(entrees, defaut)
@@ -252,17 +251,16 @@ def modules_disponibles_du_calepinage(calepinage, produits):
             for position, identifiant in enumerate(favoris)}
     for entree in entrees:
         entree['favori'] = str(entree['module']['produitId']) in rang
-    # Rejeu T3-VAGUEC2 + ACAL2025 — le module de la CONCEPTION passe devant les
-    # favoris (derrière le seul panneau par défaut utilisable, D-ACAL-169 rejeu).
-    # L'atelier pose d'office le premier module du catalogue (``moduleDeDepart``) :
-    # jamais un module d'essai de même puissance. Le choisir autrement reste un
-    # geste de l'atelier.
+    # Rejeu T3-VAGUEC2 + ACAL2025 — le module de la CONCEPTION passe devant les favoris. D-ACAL-169 (rejeu 2) —
+    # le module qu'un pan NEUF pose d'office est décidé par UNE règle (``entree_de_depart`` : conception, sinon
+    # panneau par défaut, sinon le premier), servi sous ``module_de_depart`` ET en tête de la liste.
     du_devis = _module_de_la_conception(calepinage)
     entrees.sort(key=lambda entree: (
-        0 if entree.get('par_defaut') and entree['selectionnable'] else 1,
         0 if du_devis is not None and str(entree['module']['produitId']) == du_devis else 1,
         0 if entree['favori'] else 1,
         rang.get(str(entree['module']['produitId']), 0)))
+    depart, origine = entree_de_depart(entrees, du_devis)
+    entrees.sort(key=lambda entree: 0 if entree is depart else 1)
     selectionnables = [entree for entree in entrees if entree['selectionnable']]
     if selectionnables:
         motif = None
@@ -276,6 +274,7 @@ def modules_disponibles_du_calepinage(calepinage, produits):
         'champs_requis': list(CHAMPS_REQUIS),
         'motif_liste_vide': motif,
         **_tailles_selon_watt(calepinage, entrees),
+        'module_de_depart': module_de_depart(depart, origine, explication_du_depart(calepinage, entrees, depart)),
     }
 
 

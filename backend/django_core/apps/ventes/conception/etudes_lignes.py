@@ -89,12 +89,30 @@ def etude_horaire_des_lignes(devis, lignes=None, *, kwc, batterie_kwh_utile, dat
 def blocs_horaires_des_lignes(devis, lignes=None, *, kwc=None, batterie_kwh_utile=None, kwc_sans=None):
     """``(bloc, bloc_sans)`` estampillés ``_empreinte_entrees`` (moitié calcul
     de ``etudes.rafraichir_etude_horaire`` ; entrées lues UNE fois, QJR45)."""
-    from apps.ventes.domain.entrees import empreinte_entrees, entrees_depuis_devis
-    from apps.ventes.etude_horaire import etude_horaire_pour_devis
+    from apps.ventes.domain.inclinaison_residentielle import plan_du_devis, plan_de_la_passe
     devis = avec_lignes(devis, lignes)
+    # Fondateur 03/12/2026 — l'inclinaison QUI A SERVI et sa source, rangées avec
+    # le bloc : un devis sorti du brouillon la relit ici, jamais sur la fiche. Le
+    # plan est évalué UNE fois pour la passe (entrées, empreinte, moteur, bloc).
+    plan = plan_du_devis(devis)
+    with plan_de_la_passe(devis, plan):
+        return _blocs_au_plan(devis, plan, kwc=kwc, batterie_kwh_utile=batterie_kwh_utile, kwc_sans=kwc_sans)
+
+
+def _blocs_au_plan(devis, plan, *, kwc, batterie_kwh_utile, kwc_sans):
+    from apps.ventes.domain.entrees import empreinte_entrees, entrees_depuis_devis
+    from apps.ventes.domain.inclinaison_residentielle import series_du_plan
+    from apps.ventes.etude_horaire import etude_horaire_pour_devis
     entrees = entrees_depuis_devis(devis)
     empreinte = (empreinte_entrees(entrees)
                  if entrees is not None and entrees.conso_kwh_mensuelles else None)
+    # Revue du 03/12/2026 (constat 2) — un plan SANS table range ses séries PVGIS
+    # avec le bloc : relu, il ne dépend plus ni du cache ni du réseau.
+    rangement = dict(inclinaison_deg=plan['angle_deg'], inclinaison_source=plan['source'],
+                     **{cle: plan[cle] for cle in ('inclinaison_fiche_deg',) if plan.get(cle) is not None})
+    series = series_du_plan(devis, plan)
+    if series:
+        rangement['pvgis_au_plan'] = series
 
     def _calculer(puissance):
         bloc_calcule = etude_horaire_pour_devis(
@@ -102,7 +120,7 @@ def blocs_horaires_des_lignes(devis, lignes=None, *, kwc=None, batterie_kwh_util
             jour_reference=(entrees.jour_reference if entrees else None))
         if bloc_calcule is None:
             return None
-        bloc_calcule = dict(bloc_calcule)
+        bloc_calcule = dict(bloc_calcule, **rangement)
         bloc_calcule['_empreinte_entrees'] = empreinte
         return bloc_calcule
 
@@ -285,19 +303,21 @@ def etude_ci_calculee(devis, preparation, lignes=None, *, entrees=None):
     from apps.ventes.domain.etude_ci import (
         CLE_PRODUCTION_FIGEE, CLE_PRODUCTION_FIGEE_RASANTE, CLE_TAILLE_CREATION, VERSION_MOTEUR,
         _source_production, bloc_etude_ci_stocke, etudier_ci, provenance_lignes_du_devis)
+    from apps.ventes.domain.inclinaison_etudes import plan_de_l_etude_ci
     devis = avec_lignes(devis, lignes)
     params, base = preparation['params'], preparation['base']
     corps = dict(entrees or {}, mode=preparation['mode'], taille_explicite_kwc=preparation['kwc'])
-    etude = etudier_ci(
-        preparation['company'], corps,
-        devis=devis, lead=getattr(devis, 'lead', None),
-        production_figee=None if base else params.get(CLE_PRODUCTION_FIGEE),
-        onduleurs_imposes=preparation['onduleurs'] or None,
-        source_production_figee=_source_production(preparation['existant']),
-        option_avec_imposee=preparation['imposee'],
-        production_figee_rasante=params.get(CLE_PRODUCTION_FIGEE_RASANTE),
-        verdict_creation=params.get(CLE_TAILLE_CREATION),
-        provenance_corps=None if entrees else provenance_lignes_du_devis(), base_production=base)
+    with plan_de_l_etude_ci(devis, sans_figee=bool(base)):  # l'angle de la production figée (rangé, sinon 30°)
+        etude = etudier_ci(
+            preparation['company'], corps,
+            devis=devis, lead=getattr(devis, 'lead', None),
+            production_figee=None if base else params.get(CLE_PRODUCTION_FIGEE),
+            onduleurs_imposes=preparation['onduleurs'] or None,
+            source_production_figee=_source_production(preparation['existant']),
+            option_avec_imposee=preparation['imposee'],
+            production_figee_rasante=params.get(CLE_PRODUCTION_FIGEE_RASANTE),
+            verdict_creation=params.get(CLE_TAILLE_CREATION),
+            provenance_corps=None if entrees else provenance_lignes_du_devis(), base_production=base)
     if preparation['hyp_base'] and etude.get('bilan') is not None:
         etude['hypotheses'] = list(etude.get('hypotheses') or []) + [preparation['hyp_base']]
     if etude.get('bilan') is None:
@@ -336,7 +356,9 @@ def etude_pompage_des_lignes(devis, lignes=None, *, force=False, sortie=None):
     # AGQ24 — l'étude écrite par le devis automatique est RELUE : jamais deux calculs.
     sortie = sortie or _sortie_precalculee(devis)
     if sortie is None:
-        sortie = etudier_pompage(company, corps, devis=devis, lead=lead, facture=facture)
+        from apps.ventes.domain.inclinaison_etudes import plan_de_l_etude_pompage
+        with plan_de_l_etude_pompage(devis, recalcul=True):  # 03/12/2026 : brouillon 20°, sinon l'angle rangé
+            sortie = etudier_pompage(company, corps, devis=devis, lead=lead, facture=facture)
     derivees = derivees_de_l_etude(sortie, pvgis_fige=fige or None)
     if derivees.get('production') and not regles_au_moins(devis, REGLES_POSE_REELLE_2111):  # ACAL1201
         derivees['production'] = {k: v for k, v in derivees['production'].items()

@@ -654,7 +654,7 @@ class _Contexte:
         # AMOT30 — LE constructeur unique : barème société, charges fixes et
         # jour de référence compris (la carte Éco était chiffrée au barème
         # NATIONAL pendant que le devis l'était à celui de la société).
-        from apps.ventes.domain.entrees import kwargs_moteur_ombre
+        from apps.ventes.domain.entrees import kwargs_moteur_de_l_etude
         if not getattr(self, 'corrige', True):
             # Règles d'origine : les arguments d'hier (grille nationale, sans
             # charges fixes ni jour de référence).
@@ -667,8 +667,9 @@ class _Contexte:
                 'equipements': self.entrees['equipements'],
                 'tranches': None,
                 'charges_fixes_mad': None,
+                'angle_deg': self.entrees.get('angle_deg'),  # fondateur 03/12/2026 (30° envoyé avant)
             }
-        return kwargs_moteur_ombre(self.entrees)  # RSIZ7 : + ombrage
+        return kwargs_moteur_de_l_etude(self.entrees, getattr(self, 'devis', None))  # RSIZ7 : + ombrage ; angle rangé
 
     def composer(self, nb_panneaux, *, avec_batterie, cible_kwh=None):
         """Une composition catalogue RÉELLE, ou ``None`` — jamais une levée.

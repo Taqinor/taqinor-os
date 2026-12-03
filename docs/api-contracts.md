@@ -619,7 +619,7 @@
 - frontend/src/api/ventesApi.js :: partagePdfDevis -> /api/django/ventes/devis/<>/pdf-partage
     devis_statut:inconnu
 - frontend/src/api/ventesApi.js :: patchEtudeParams -> /api/django/ventes/devis/<>/etude-params
-    code:inconnu, detail:inconnu, etude_params:inconnu, field:texte, par_vous:inconnu, revision_possible:inconnu, statut:inconnu, updated_at:inconnu, updated_by_nom:inconnu
+    code:inconnu, detail:inconnu, etude_params:inconnu, field:texte, par_vous:inconnu, passe_outre:inconnu, passe_outre_effet:inconnu, revision_possible:inconnu, statut:inconnu, updated_at:inconnu, updated_by_nom:inconnu
 - frontend/src/api/ventesApi.js :: pdfAPartagerDevis -> /api/django/ventes/devis/<>/pdf-partage
     devis_statut:inconnu
 - frontend/src/api/ventesApi.js :: postEtudeHorairePreview -> /api/django/ventes/etude-horaire/preview
@@ -635,7 +635,7 @@
 - frontend/src/api/ventesApi.js :: shareLinkDevis -> /api/django/ventes/devis/<>/share-link
     detail:inconnu, gamme:inconnu, niveau:inconnu, otp_lecture:inconnu, path:inconnu, path_interne:inconnu, sections:objet, token:inconnu, token_interne:inconnu
 - frontend/src/api/ventesApi.js :: simulerEtudeDevis -> /api/django/ventes/devis/<>/simuler
-    detail:inconnu, job_id:inconnu, revision_possible:inconnu, status:texte, status_url:inconnu, statut:inconnu, zones:nombre
+    detail:inconnu, job_id:inconnu, passe_outre:inconnu, passe_outre_effet:inconnu, revision_possible:inconnu, status:texte, status_url:inconnu, statut:inconnu, zones:nombre
 - frontend/src/api/ventesApi.js :: superiorContactStatus -> /api/django/ventes/devis/<>/superior-contact-status
     requested:booleen, requested_at:inconnu, seen:booleen, seen_by:inconnu
 - frontend/src/api/ventesApi.js :: whatsappDevis -> /api/django/ventes/devis/<>/whatsapp

@@ -35,8 +35,9 @@ def _lire(groupe, cle, refuser, plage):
 
 
 def valider_groupe(groupe, refuser):
-    """``refuser(motif, champ)`` est appelée sur la première faute ; ``None``
-    et ``{actif: false}`` sont acceptés (le groupe n'est alors pas utilisé)."""
+    """``refuser(motif, champ)`` est appelée sur la première faute
+    (``etat=True`` pour la règle entre deux champs) ; ``None`` et
+    ``{actif: false}`` sont acceptés (le groupe n'est alors pas utilisé)."""
     if groupe is None:
         return
     if not isinstance(groupe, dict):
@@ -65,10 +66,12 @@ def valider_groupe(groupe, refuser):
             refuser("« %s » : un pourcentage de 0 à 100 (reçu : « %s »)."
                     % (cle, valeur), 'hors_reseau.groupe.%s' % cle)
     if demarrage >= arret:
+        # Règle ENTRE deux champs, chacun conforme au schéma publié : refus
+        # d'état (409), jamais un 400 sur un corps conforme (api-fuzz #1573).
         refuser("« soc_demarrage_pct » (%s %%) doit être strictement sous "
                 "« soc_arret_pct » (%s %%) : le groupe démarre batterie "
                 "basse et s'arrête batterie rechargée." % (demarrage, arret),
-                'hors_reseau.groupe.soc_demarrage_pct')
+                'hors_reseau.groupe.soc_demarrage_pct', etat=True)
     heures = _lire(groupe, 'heures_max_par_jour', refuser, 'au-dessus de 0 '
                    "et jusqu'à 24 h")
     if not 0 < heures <= HEURES_PAR_JOUR_MAX:

@@ -260,6 +260,14 @@ const ventesApi = {
     api.get(`/ventes/devis/${id}/schema-unifilaire/`, {
       params: { format: 'pdf' }, responseType: 'blob',
     }),
+  // Fondateur 03/12/2026 — le schéma électrique que la PAGE du devis montre
+  // au client (mêmes options, même niveau de détail que son lien), en PDF à
+  // lui envoyer. Aucun montant ; ce n'est pas un PDF de devis (règle #4).
+  // 404 + `detail` quand la page n'en montre aucun.
+  getSchemaElectriqueClientPdf: (id) =>
+    api.get(`/ventes/devis/${id}/schema-unifilaire/`, {
+      params: { format: 'pdf', destinataire: 'client' }, responseType: 'blob',
+    }),
   // PV74/PV76 — étude BANCABLE : lance le calcul (PVGIS par pan) en tâche de
   // fond → 202 + jeton, puis sonder `simulation-status` jusqu'à
   // `{status:'ready', simulation}`. La charge lue reste TOUJOURS
@@ -437,6 +445,9 @@ const ventesApi = {
   // XSAL12 — livraison partielle : { lignes: [{ligne_devis, quantite}], date_livraison?, note? }.
   livrerPartielBC: (id, data) => api.post(`/ventes/bons-commande/${id}/livrer-partiel/`, data),
   annulerBC: (id) => api.post(`/ventes/bons-commande/${id}/annuler/`),
+  // Passe-outre du directeur (03/12/2026) — DELETE ouvert au Directeur seul
+  // (405 pour tout autre compte) ; refus marqué → dialogue « Passer outre ».
+  deleteBonCommande: (id) => api.delete(`/ventes/bons-commande/${id}/`),
   creerFactureBC: (id) => api.post(`/ventes/bons-commande/${id}/creer-facture/`),
   // ZSAL8 — PDF imprimable du bon de commande (blob, aperçu/téléchargement inline).
   getBonCommandePdf: (id) => api.get(`/ventes/bons-commande/${id}/pdf/`, { responseType: 'blob' }),

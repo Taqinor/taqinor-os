@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5336, operations: 8190, components: 4115}
+counts: {paths: 5336, operations: 8192, components: 4115}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -3769,6 +3769,7 @@ operations:
 - get /api/django/ventes/balance-agee/ -> django_ventes_balance_agee_list
 - get /api/django/ventes/bons-commande/ -> django_ventes_bons_commande_list
 - post /api/django/ventes/bons-commande/ -> django_ventes_bons_commande_create
+- delete /api/django/ventes/bons-commande/{id}/ -> django_ventes_bons_commande_destroy
 - get /api/django/ventes/bons-commande/{id}/ -> django_ventes_bons_commande_retrieve
 - patch /api/django/ventes/bons-commande/{id}/ -> django_ventes_bons_commande_partial_update
 - put /api/django/ventes/bons-commande/{id}/ -> django_ventes_bons_commande_update
@@ -7868,6 +7869,7 @@ operations:
 - get /api/v1/ventes/balance-agee/ -> v1_ventes_balance_agee_list
 - get /api/v1/ventes/bons-commande/ -> v1_ventes_bons_commande_list
 - post /api/v1/ventes/bons-commande/ -> v1_ventes_bons_commande_create
+- delete /api/v1/ventes/bons-commande/{id}/ -> v1_ventes_bons_commande_destroy
 - get /api/v1/ventes/bons-commande/{id}/ -> v1_ventes_bons_commande_retrieve
 - patch /api/v1/ventes/bons-commande/{id}/ -> v1_ventes_bons_commande_partial_update
 - put /api/v1/ventes/bons-commande/{id}/ -> v1_ventes_bons_commande_update
@@ -9006,7 +9008,7 @@ query_params:
   get /api/django/ventes/devis/{id}/historique-configuration/: a b
   get /api/django/ventes/devis/{id}/historique/: ordering search
   get /api/django/ventes/devis/{id}/proposal/: devis_final include_calepinage include_etude include_note_calcul langue pdf_mode show_monthly
-  get /api/django/ventes/devis/{id}/schema-unifilaire/: format
+  get /api/django/ventes/devis/{id}/schema-unifilaire/: destinataire format
   get /api/django/ventes/devis/{id}/telecharger-pdf/: demande
   get /api/django/ventes/devis/{id}/variantes/: ordering search
   get /api/django/ventes/dossiers-checklist/: dossier ordering page page_size search
@@ -9857,7 +9859,7 @@ query_params:
   get /api/v1/ventes/devis/{id}/historique-configuration/: a b
   get /api/v1/ventes/devis/{id}/historique/: ordering search
   get /api/v1/ventes/devis/{id}/proposal/: devis_final include_calepinage include_etude include_note_calcul langue pdf_mode show_monthly
-  get /api/v1/ventes/devis/{id}/schema-unifilaire/: format
+  get /api/v1/ventes/devis/{id}/schema-unifilaire/: destinataire format
   get /api/v1/ventes/devis/{id}/telecharger-pdf/: demande
   get /api/v1/ventes/devis/{id}/variantes/: ordering search
   get /api/v1/ventes/dossiers-checklist/: dossier ordering page page_size search

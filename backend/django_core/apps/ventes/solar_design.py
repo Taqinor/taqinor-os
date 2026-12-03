@@ -921,7 +921,7 @@ def optimize_orientation(settings, lat, lon, *, peakpower_kwc=1.0,
     tilts = _frange(*tilt_range)
     azimuths = _frange(*azimuth_range)
 
-    default_tilt = int(getattr(settings, "inclinaison_defaut_deg", 30) or 30)
+    default_tilt = int(getattr(settings, "inclinaison_defaut_deg", 20) or 20)  # = PVGIS_ANGLE_DEG (03/12/2026)
     default_azimuth = int(getattr(settings, "azimut_defaut_deg", 0) or 0)
 
     grid = []

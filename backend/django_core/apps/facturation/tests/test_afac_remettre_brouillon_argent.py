@@ -115,3 +115,135 @@ class RemettreBrouillonArgentTests(TestCase):
             self.assertTrue(pub.data['expire'])
         else:
             self.assertEqual(pub.status_code, 404)
+
+
+# ── Passe-outre du directeur (règle fondateur du 03/12/2026) ──────────────
+# Pour CORRIGER une facture, le Directeur la remet en brouillon à tout statut
+# vivant, argent compris : les refus restent ceux de l'équipe, marqués pour
+# lui ; sur l'en-tête, la facture redevient brouillon avec ses paiements, et
+# sa réémission garde le numéro et redérive le statut de son reste dû.
+
+ENTETE = {'HTTP_X_TAQINOR_PASSE_OUTRE': 'directeur'}
+REFUS_STATUT = ('Seule une facture émise (sans paiement ni avoir) peut être '
+                'remise en brouillon.')
+
+
+class PasseOutreRemettreBrouillonTests(TestCase):
+    def setUp(self):
+        from apps.crm.models import Client
+        from apps.roles.models import Role
+        from apps.roles.permissions_registre import (
+            DIRECTEUR_PERMISSIONS, RESPONSABLE_PERMISSIONS,
+        )
+        from authentication.models import Company
+        self.company = Company.objects.create(
+            nom='AFAC11 Passe-outre', slug=f'afac11-po-{_nxt()}')
+        role_dir = Role.objects.create(
+            company=self.company, nom=f'Directeur {_nxt()}', est_systeme=True,
+            permissions=list(DIRECTEUR_PERMISSIONS))
+        self.directeur = User.objects.create_user(
+            username=f'afac11_po_dir_{_nxt()}', password='x',
+            company=self.company)
+        self.directeur.role = role_dir
+        self.directeur.save(update_fields=['role'])
+        # Le Responsable porte ``encaisser`` : la route lui est ouverte, seul
+        # le gel lui répond.
+        role_resp = Role.objects.create(
+            company=self.company, nom=f'Responsable {_nxt()}',
+            permissions=list(RESPONSABLE_PERMISSIONS) + ['encaisser'])
+        self.responsable = User.objects.create_user(
+            username=f'afac11_po_resp_{_nxt()}', password='x',
+            company=self.company)
+        self.responsable.role = role_resp
+        self.responsable.save(update_fields=['role'])
+        self.client_obj = Client.objects.create(
+            company=self.company, nom='Payée', prenom='AFAC11',
+            email=f'afac11-po-{_nxt()}@example.invalid')
+        from apps.ventes.models import Facture, Paiement
+        ttc = Decimal('50000')
+        self.facture = Facture.objects.create(
+            company=self.company, reference=f'FAC-AFAC11PO-{_nxt():04d}',
+            client=self.client_obj, statut='payee', taux_tva=Decimal('20'),
+            libelle='Installation solaire',
+            montant_ht=ttc / Decimal('1.2'), montant_tva=ttc / Decimal('6'),
+            montant_ttc=ttc)
+        self.paiement = Paiement.objects.create(
+            company=self.company, facture=self.facture, montant=ttc,
+            date_paiement=date(2026, 11, 2), mode='virement')
+
+    def _api(self, user):
+        api = APIClient()
+        api.credentials(HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(user)}')
+        return api
+
+    def _remettre(self, user, **extra):
+        return self._api(user).post(
+            f'/api/django/ventes/factures/{self.facture.id}/remettre-brouillon/',
+            {}, format='json', **extra)
+
+    def _journal(self):
+        from apps.audit.models import AuditLog
+        return AuditLog.objects.filter(
+            object_id=str(self.facture.pk),
+            detail__startswith='Passe-outre du directeur')
+
+    def test_sans_entete_409_marque_pour_le_directeur_seulement(self):
+        r = self._remettre(self.directeur)
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertEqual(r.data['detail'], REFUS_STATUT)
+        self.assertEqual(r.data['passe_outre'], 'directeur')
+        self.assertIn('paiements 50000.00 MAD', r.data['passe_outre_effet'])
+        self.assertIn('reste attaché', r.data['passe_outre_effet'])
+        self.assertIn(self.facture.reference, r.data['passe_outre_effet'])
+        r = self._remettre(self.responsable)
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertEqual(r.data, {'detail': REFUS_STATUT})
+        self.facture.refresh_from_db()
+        self.assertEqual(self.facture.statut, 'payee')
+        self.assertFalse(self._journal().exists())
+
+    def test_entete_responsable_reste_409(self):
+        r = self._remettre(self.responsable, **ENTETE)
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertEqual(r.data, {'detail': REFUS_STATUT})
+        self.facture.refresh_from_db()
+        self.assertEqual(self.facture.statut, 'payee')
+        self.assertFalse(self._journal().exists())
+
+    def test_entete_directeur_remet_en_brouillon_puis_reemet_payee(self):
+        reference = self.facture.reference
+        r = self._remettre(self.directeur, **ENTETE)
+        self.assertEqual(r.status_code, 200, r.data)
+        self.facture.refresh_from_db()
+        self.assertEqual(self.facture.statut, 'brouillon')
+        self.assertEqual(self.facture.reference, reference)
+        # Les paiements restent attachés : rien n'est perdu.
+        self.assertEqual(list(self.facture.paiements.values_list('pk', flat=True)),
+                         [self.paiement.pk])
+        self.assertEqual(self._journal().count(), 1)
+        # Réémise : même numéro, statut redérivé de son reste dû (payée).
+        r = self._api(self.directeur).post(
+            f'/api/django/ventes/factures/{self.facture.id}/emettre/',
+            {}, format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        self.facture.refresh_from_db()
+        self.assertEqual(self.facture.reference, reference)
+        self.assertEqual(self.facture.statut, 'payee')
+        self.assertEqual(self.facture.montant_paye, Decimal('50000'))
+        self.assertEqual(self.facture.montant_du, Decimal('0'))
+
+    def test_immutabilite_societe_jamais_proposee(self):
+        """XFAC24 est un réglage de la société, pas un gel par statut : il
+        tient pour le Directeur, en-tête compris, et ne lui est pas proposé."""
+        from apps.parametres.models import CompanyProfile
+        profile = CompanyProfile.get(company=self.company)
+        profile.factures_immuables = True
+        profile.save(update_fields=['factures_immuables'])
+        for extra in ({}, ENTETE):
+            r = self._remettre(self.directeur, **extra)
+            self.assertEqual(r.status_code, 409, r.data)
+            self.assertIn('Facture immuable', r.data['detail'])
+            self.assertNotIn('passe_outre', r.data)
+        self.facture.refresh_from_db()
+        self.assertEqual(self.facture.statut, 'payee')
+        self.assertFalse(self._journal().exists())

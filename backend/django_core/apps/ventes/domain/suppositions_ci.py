@@ -82,7 +82,9 @@ HYPOTHESES_ESTIMEES = {
 
 #: ADEV124 — sur le repli sans série horaire, inclinaison et orientation sont
 #: levées par le point GPS du chantier (une seule ligne, dédoublonnée par champ).
-_MESSAGE_REPLI = ('Inclinaison et orientation supposées à 30° plein sud : sans point GPS du '
+#: ``{inclinaison}`` : l'inclinaison que l'étude a RETENUE (son hypothèse
+#: ``inclinaison_deg`` : 20° depuis le 03/12/2026, 30° pour un devis envoyé avant).
+_MESSAGE_REPLI = ('Inclinaison et orientation supposées à {inclinaison}° plein sud : sans point GPS du '
                   'chantier, la production suit 12 journées moyennes. Posez le point GPS pour '
                   'la calculer heure par heure.')
 HYPOTHESES_REPLI = {'inclinaison_deg': ('gps_lat', _MESSAGE_REPLI),
@@ -231,10 +233,12 @@ def alertes_pour_la_commerciale(etude):
             champs_dits.add(champ)
         alertes.append(alerte)
     hypotheses = etude.get('hypotheses') or []
-    # ADEV124 — sur le repli (12 journées moyennes à 30° plein sud), c'est le
+    # ADEV124 — sur le repli (12 journées moyennes plein sud), c'est le
     # point GPS qui lève la supposition d'inclinaison et d'orientation.
     repli = any(h.get('cle') == 'methode_autoconsommation' and h.get('valeur') == METHODE_JOURNEES_MOYENNES
                 for h in hypotheses if isinstance(h, dict))
+    inclinaison = _nombre(next((h.get('valeur') for h in hypotheses if isinstance(h, dict)
+                                and h.get('cle') == 'inclinaison_deg'), None))
     for hypothese in hypotheses:
         regle = ((HYPOTHESES_REPLI if repli else {}).get(hypothese.get('cle'))
                  or HYPOTHESES_ESTIMEES.get(hypothese.get('cle')))
@@ -247,7 +251,8 @@ def alertes_pour_la_commerciale(etude):
             'champ_lead': champ, 'niveau': 'alerte', 'interne': True,
             'message': gabarit.format(valeur=_nombre(hypothese.get('valeur')),
                                       origine=_origine(hypothese.get('source')),
-                                      libelle=LIBELLES_SUPPOSES.get(hypothese.get('valeur'), ''))})
+                                      libelle=LIBELLES_SUPPOSES.get(hypothese.get('valeur'), ''),
+                                      inclinaison=inclinaison)})
     return alertes
 
 

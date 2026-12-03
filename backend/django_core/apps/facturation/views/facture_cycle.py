@@ -28,6 +28,27 @@ from .facture_gardes import PeutEncaisser
 PEUT_ANNULER = [IsAdminOrResponsableTier, IsResponsableOrAdmin]
 
 
+def _effet_remise_brouillon(facture, argent, envoyee):
+    """Passe-outre du directeur — ce que devient la facture remise en
+    brouillon, annoncé avant son oui (``passe_outre_effet``)."""
+    from decimal import Decimal
+    phrases = []
+    if argent:
+        phrases.append(f"L'argent déjà rattaché ({argent}) reste attaché à la "
+                       'facture.')
+    phrases.append(f'Elle garde son numéro {facture.reference} ; à sa '
+                   'réémission, son statut sera recalculé d\'après ce qui est '
+                   'payé.')
+    if facture.statut == Facture.Statut.PAYEE and (
+            facture.montant_du > Decimal('0.01')):
+        phrases.append('Marquée payée sans encaissement enregistré, elle '
+                       'redeviendra « émise » à sa réémission.')
+    if envoyee:
+        phrases.append('Le client a déjà reçu cette facture : la version '
+                       'corrigée portera le même numéro.')
+    return ' '.join(phrases)
+
+
 class FactureCycleActionsMixin:
     """Le cycle de vie d'une facture : émission, retour en brouillon,
     solde manuel, annulation et TTC d'un brouillon de tranche."""
@@ -89,74 +110,95 @@ class FactureCycleActionsMixin:
         de paiement actif est RÉVOQUÉ : le client ne peut plus payer une
         facture en cours d'édition. Le numéro/référence est CONSERVÉ (pas de
         renumérotation) — seul le statut change. (Aucun contrôle de période
-        comptable n'est fait ici — YLEDG3 hors périmètre.)"""
+        comptable n'est fait ici — YLEDG3 hors périmètre.)
+
+        Passe-outre du directeur (règle fondateur du 03/12/2026) — pour
+        CORRIGER une facture, le Directeur la remet en brouillon à tout statut
+        vivant (émise, en retard, payée), argent rattaché compris : ces refus
+        reviennent marqués ``passe_outre`` et l'en-tête les lève (ligne au
+        journal). Les paiements restent attachés ; à la réémission, le numéro
+        est gardé et le statut recalculé d'après eux (``emettre_facture``).
+        Restent fermés pour tous : brouillon (rien à remettre), annulée (elle
+        se rétablit en annulant son avoir de contre-passation), immutabilité
+        société (XFAC24) et facture transmise à la DGI."""
         from django.db import transaction
 
+        from core import passe_outre
         from apps.ventes.domain.encaissements import (
             argent_rattache, decrire_argent_rattache, revoquer_lien_paiement,
         )
         facture = self.get_object()
         with transaction.atomic():
             facture = Facture.objects.select_for_update().get(pk=facture.pk)
+            # Les refus de l'équipe, dans leur ordre et mot pour mot ; le
+            # booléen dit si c'est un gel par statut (franchissable).
+            refus = []
             if facture.statut != Facture.Statut.EMISE:
-                return Response(
-                    {'detail': (
-                        'Seule une facture émise (sans paiement ni avoir) peut '
-                        'être remise en brouillon.'
-                    )},
-                    status=status.HTTP_409_CONFLICT,
-                )
+                refus.append(({'detail': (
+                    'Seule une facture émise (sans paiement ni avoir) peut '
+                    'être remise en brouillon.'
+                )}, facture.statut in (Facture.Statut.EN_RETARD,
+                                       Facture.Statut.PAYEE)))
             if facture.paiements.exists():
-                return Response(
-                    {'detail': (
-                        'Impossible : cette facture a déjà au moins un '
-                        'paiement enregistré.'
-                    )},
-                    status=status.HTTP_409_CONFLICT,
-                )
+                refus.append(({'detail': (
+                    'Impossible : cette facture a déjà au moins un '
+                    'paiement enregistré.'
+                )}, True))
             if facture.avoirs.exclude(statut=Avoir.Statut.ANNULEE).exists():
-                return Response(
-                    {'detail': (
-                        'Impossible : cette facture a un avoir actif.'
-                    )},
-                    status=status.HTTP_409_CONFLICT,
-                )
+                refus.append(({'detail': (
+                    'Impossible : cette facture a un avoir actif.'
+                )}, True))
             argent = decrire_argent_rattache(argent_rattache(facture))
             if argent:
-                return Response(
-                    {'detail': (
-                        'Impossible de remettre en brouillon : de l\'argent '
-                        f'est rattaché à cette facture ({argent}). Corrigez '
-                        'par un avoir ou une note de débit.'
-                    )},
-                    status=status.HTTP_409_CONFLICT,
-                )
+                refus.append(({'detail': (
+                    'Impossible de remettre en brouillon : de l\'argent '
+                    f'est rattaché à cette facture ({argent}). Corrigez '
+                    'par un avoir ou une note de débit.'
+                )}, True))
             from apps.parametres.models import CompanyProfile
             profile = CompanyProfile.lire(company=facture.company)
             if getattr(profile, 'factures_immuables', False):
-                return Response(
-                    {'detail': (
-                        "Facture immuable : l'immutabilité (XFAC24) est activée "
-                        "pour cette société — corrigez par un avoir puis une "
-                        "nouvelle facture."
-                    )},
-                    status=status.HTTP_409_CONFLICT,
-                )
+                refus.append(({'detail': (
+                    "Facture immuable : l'immutabilité (XFAC24) est activée "
+                    "pour cette société — corrigez par un avoir puis une "
+                    "nouvelle facture."
+                )}, False))
             # AARG23 (D-AARG-4 = garder_date) — envoyée au client ou passée à
             # la DGI : le retour en brouillon est fermé.
             # ADRG101 — un lien WhatsApp généré (trace ``log_facture_whatsapp``) aussi.
-            if (facture.dgi_statut != Facture.DgiStatut.A_TRANSMETTRE
-                    or EmailLog.objects.filter(
-                        facture=facture, direction=EmailLog.Direction.SORTANT,
-                        statut=EmailLog.Statut.ENVOYE).exists()
-                    or facture.activites.filter(
-                        kind=FactureActivity.Kind.NOTE,
-                        body__startswith='Lien WhatsApp').exists()):
-                return Response(
-                    {'detail': 'Facture déjà envoyée au client : corrigez par '
-                               'un avoir.'},
-                    status=status.HTTP_409_CONFLICT,
-                )
+            transmise_dgi = facture.dgi_statut != Facture.DgiStatut.A_TRANSMETTRE
+            envoyee = (
+                EmailLog.objects.filter(
+                    facture=facture, direction=EmailLog.Direction.SORTANT,
+                    statut=EmailLog.Statut.ENVOYE).exists()
+                or facture.activites.filter(
+                    kind=FactureActivity.Kind.NOTE,
+                    body__startswith='Lien WhatsApp').exists())
+            if transmise_dgi or envoyee:
+                refus.append(({'detail': 'Facture déjà envoyée au client : corrigez par '
+                                         'un avoir.'}, not transmise_dgi))
+            if refus:
+                durs = [corps for corps, franchissable in refus if not franchissable]
+                directeur = passe_outre.est_directeur(request.user)
+                if directeur and durs:
+                    # Une impasse n'est jamais proposée au Directeur : il lit
+                    # le refus qui tient vraiment.
+                    return Response(durs[0], status=status.HTTP_409_CONFLICT)
+                if not passe_outre.accorde(request):
+                    # Équipe : le premier refus, tel quel ; Directeur : marqué.
+                    return Response(passe_outre.marquer(
+                        refus[0][0], request, effet=(
+                            _effet_remise_brouillon(facture, argent, envoyee)
+                            if directeur else None)),
+                        status=status.HTTP_409_CONFLICT)
+                passe_outre.tracer(
+                    facture, request=request,
+                    geste=(f'Remise en brouillon de la facture {facture.reference} '
+                           f'({facture.get_statut_display()})'),
+                    changes=[{'field': 'statut', 'old': facture.statut,
+                              'new': Facture.Statut.BROUILLON},
+                             {'field': 'argent_rattache', 'old': argent or '',
+                              'new': argent or ''}])
             ancien = facture.statut
             facture.statut = Facture.Statut.BROUILLON
             # AARG27 — jamais envoyée (refus ci-dessus) : la réémission re-fige
