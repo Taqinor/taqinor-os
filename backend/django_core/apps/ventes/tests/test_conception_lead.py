@@ -1067,8 +1067,8 @@ class PipelinePurTests(_emprunt(FigeageDevisAutoTests, 'setUp', '_patcher', '_ut
 
     def _panneaux_du_golden(self, nom):
         golden = json.loads((DOSSIER_FIGEAGE / f'{nom}.json').read_text(encoding='utf-8'))
-        return sum(float(li['quantite']) for li in golden['lignes']
-                   if (li['produit_nom'] or '').startswith('Panneau'))
+        return sum(float(li['quantite']) for li in golden['lignes']  # le champ « sans » (ou commun)
+                   if (li['produit_nom'] or '').startswith('Panneau') and li['variante'] in ('', 'sans'))
 
     def test_decisions_des_trois_marches_sans_aucune_ecriture(self):
         from django.db import connection
@@ -1514,7 +1514,7 @@ class MoteurUniqueTests(_emprunt(FigeageDevisAutoTests, 'setUp', '_patcher', '_u
         self.assertEqual(dites['supposition_tension'], ('tension_raccordement', 'bt'))
         self.assertEqual(dites['supposition_phases'], ('raccordement', 'tri'))
         self.assertEqual(dites['profil_estime'][0], 'jours_ouverture')
-        self.assertEqual(dites['supposition_inclinaison_deg'], ('gps_lat', 30))
+        self.assertEqual(dites['supposition_inclinaison_deg'], ('gps_lat', 20))  # conception neuve : 20°
 
     def test_suppositions_ci_renseigne_aucune_sur_les_champs_declares(self):
         dites = self._suppositions(self._calculer(*self._ci(
@@ -3411,7 +3411,7 @@ class RemplirConceptionsTests(_emprunt(FigeageDevisAutoTests, 'setUp', '_patcher
             # Le lead pentu : fiche du module VIDE (puissance de la conception, deux étapes omises).
             vide = [{'code': 'puissance_module_de_la_conception'}] + [{'code': 'fiche_module_incomplete'}] * 2
             return {'production_annuelle': kwc * 1500.0,
-                    'suppositions': ([] if kw['pente'] is not None else [{'champ': 'inclinaison_deg'}])
+                    'suppositions': ([] if kw['pente'] is not None else [{'champ': 'inclinaison_deg', 'valeur': 20.}])
                     + [{'code': 'pose_supposee', 'valeur': 'affleurante'}]
                     + (vide if kw['lead_id'] == pentu.pk else [])}
         sortie = io.StringIO()

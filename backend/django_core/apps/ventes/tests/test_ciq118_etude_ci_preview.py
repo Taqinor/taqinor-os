@@ -886,7 +886,7 @@ class PoseRasanteR1(_Base):
         self.assertEqual(self.production.call_args_list[0].kwargs['toit'].get(CLE_POSE_RASANTE), None)
         self.assertIsNone(self._hyp(data, 'taille_limitee_toit'))
         self.assertEqual((data['taille']['inclinaison_retenue_deg'], data['taille']['taille_limitee_toit']),
-                         (30, None))
+                         (20, None))  # étude NEUVE : le défaut toit plat est 20° (03/12/2026)
 
     def test_d_pente_declaree_aucune_bascule(self):
         data = self.post(self._corps(pente_deg=15))
