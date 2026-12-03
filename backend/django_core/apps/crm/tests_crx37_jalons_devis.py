@@ -104,11 +104,11 @@ class JalonsDevisContratTests(TestCase):
         """ACAL1235 — « Devis signé » sert le nom de l'utilisateur qui a fait
         accepter le devis ; sans acteur connu, null (jamais « ? »)."""
         from apps.ventes.activity import log_devis_acceptance
-        sans = {l['kind']: l['user_nom'] for l in self._resultats()['results']}
+        sans = {ligne["kind"]: ligne["user_nom"] for ligne in self._resultats()['results']}
         self.assertIsNone(sans['devis_signed'])
         log_devis_acceptance(self.devis, self.user, '',
                              self.devis.date_acceptation)
-        lignes = {l['kind']: l['user_nom'] for l in self._resultats()['results']}
+        lignes = {ligne["kind"]: ligne["user_nom"] for ligne in self._resultats()['results']}
         self.assertEqual(lignes['devis_signed'], 'resp_crx37')
         self.assertIsNone(lignes['devis_sent'])
 

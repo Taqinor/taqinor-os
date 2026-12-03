@@ -61,6 +61,19 @@ class XFAC7PreEcheanceTests(TestCase):
         self.assertEqual(logs.count(), 1)
         self.assertTrue(logs.first().reference.endswith('::pre_echeance'))
 
+    def test_sans_profil_le_rappel_part_sans_creer_le_profil(self):
+        """Profil société — le balayage LIT le profil (``lire``) : une société
+        sans profil reçoit le rappel au délai par défaut, sans ligne créée."""
+        from unittest import mock
+        CompanyProfile.objects.filter(company=self.company).delete()
+        with mock.patch.object(CompanyProfile, 'lire',
+                               wraps=CompanyProfile.lire) as lu:
+            sent = pre_echeance_reminders()
+        self.assertEqual(sent, 1)
+        lu.assert_any_call(company=self.company)
+        self.assertFalse(
+            CompanyProfile.objects.filter(company=self.company).exists())
+
     def test_never_sends_twice(self):
         pre_echeance_reminders()
         sent2 = pre_echeance_reminders()

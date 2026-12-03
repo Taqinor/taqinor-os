@@ -223,12 +223,9 @@ class TestLecturesProfilSansCreation(SimpleTestCase):
                                       side_effect=AssertionError(nom)) as get, \
                     mock.patch.object(CompanyProfile, 'lire',
                                       return_value=defaut) as lu:
-                try:
-                    lire()
-                except AssertionError:
-                    raise
-                except Exception:  # noqa: BLE001 — seul l'accès au profil compte
-                    pass
+                # Aucune lecture ne lève sur le profil par défaut : une
+                # exception ici est un défaut, jamais un bruit à taire.
+                lire()
                 get.assert_not_called()
                 self.assertTrue(lu.called, nom)
 
@@ -260,10 +257,7 @@ class TestLecturesProfilSansLigne(TestCase):
         CompanyProfile.objects.filter(company=company).delete()
         for nom, lire in _lectures_profil_installations(company).items():
             with self.subTest(nom):
-                try:
-                    lire()
-                except Exception:  # noqa: BLE001 — seul l'accès au profil compte
-                    pass
+                lire()
                 self.assertFalse(
                     CompanyProfile.objects.filter(company=company).exists(),
                     nom)
