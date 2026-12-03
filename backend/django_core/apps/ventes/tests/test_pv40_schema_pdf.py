@@ -168,6 +168,9 @@ class SchemaPdfEndpointTest(TestCase):
         self.assertEqual(js.data["params"]["n_panneaux"], 20)
 
     # --- fondateur 03/12/2026 : le schéma de la page du client, en fichier ----
+    # La page est simulée ici (forme du fichier, liens, erreurs) ; la preuve SANS
+    # simulacre « le fichier porte le schéma de la page » vit avec le montage
+    # d'un devis complet, dans ``test_pv81_proposition_sld``.
 
     def _client_url(self, devis, format_demande="pdf"):
         return ("/api/django/ventes/devis/%s/schema-unifilaire/"
@@ -257,24 +260,12 @@ class SchemaPdfEndpointTest(TestCase):
         devis = self._make_devis(self.company)
         cassee = mock.patch(_PAGE, side_effect=RuntimeError("page cassée"))
         with cassee, self.assertLogs('apps.ventes.diagram_views',
-                                     level='ERROR') as journal:
+                                     level='WARNING') as journal:
             with mock.patch('core.pdf.render_pdf',
                             return_value=_FAUX_PDF) as rendu:
                 resp = self.api.get(self._client_url(devis))
         self._assert_rien_a_envoyer(resp, rendu)
         self.assertIn("devis %s" % devis.pk, journal.output[0])
-
-    def test_client_devis_sans_etude_rangee_404_par_le_vrai_chemin(self):
-        """Aucun simulacre de la page : un devis sans étude électrique rangée
-        n'a pas de schéma sur sa page, donc rien à envoyer."""
-        devis = self._make_devis(self.company)
-        # ``assertNoLogs`` : la page se prépare sans erreur (le 404 vient bien
-        # de « aucune étude rangée », pas du repli sur une page cassée).
-        with mock.patch('core.pdf.render_pdf',
-                        return_value=_FAUX_PDF) as rendu, \
-                self.assertNoLogs('apps.ventes.diagram_views', level='ERROR'):
-            resp = self.api.get(self._client_url(devis))
-        self._assert_rien_a_envoyer(resp, rendu)
 
     def test_client_scope_societe(self):
         devis = self._make_devis(self.other)

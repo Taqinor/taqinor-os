@@ -226,9 +226,9 @@ def _planches_du_client(devis):
     try:
         enveloppe = schema_electrique_de_la_page(devis, lien)
     except Exception:  # noqa: BLE001 — comme la page (« Proposition indisponible ») : 404, jamais 500 (D-ENF22-BLE001)
-        logger.exception(
+        logger.warning(
             "Schéma électrique du client indisponible pour le devis %s",
-            getattr(devis, "pk", None))
+            getattr(devis, "pk", None), exc_info=True)
         enveloppe = None
     enveloppe = enveloppe or {"options": {}}
     planches = []
