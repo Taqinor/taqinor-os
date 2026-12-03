@@ -355,7 +355,9 @@ class TestLeadActivity(TestCase):
         self.assertEqual(acts.count(), 2)
         act = acts.get(kind='creation')
         self.assertEqual(act.user_id, self.user.id)
-        self.assertIn('chatter_user', act.body)
+        # Décision du fondateur (27/11) : l'historique nomme la personne par
+        # son nom complet (fixture « Chat » « Teur »), jamais par son login.
+        self.assertEqual(act.body, 'Lead créé par Chat Teur')
         self.assertEqual(act.company_id, self.company.id)
         refus = acts.get(kind='note')
         self.assertIsNone(refus.user_id)
