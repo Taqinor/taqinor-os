@@ -62,7 +62,7 @@ export const PROFIL_CI_VIDE = Object.freeze({
   typePose: '',
   surfaceUtile: '',
   // CMP5 / R1 — l'inclinaison réelle des panneaux (toit plat) : saisie, elle
-  // l'emporte sur le défaut 30° et sur le basculement rasante du moteur.
+  // l'emporte sur le défaut supposé (20°) et sur le basculement rasante du moteur.
   penteDeg: '',
   longueurAcM: '',
   longueurDcM: '',

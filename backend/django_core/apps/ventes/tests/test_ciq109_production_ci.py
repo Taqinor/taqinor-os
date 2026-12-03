@@ -14,6 +14,7 @@ from apps.parametres.pvgis_profils import (
     PVGIS_ANGLE_DEG,
     PVGIS_ASPECT_DEG,
     SAISONS,
+    plan_suppose,
     productible_mensuel,
     profil_production_journalier,
     vers_heure_locale,
@@ -21,16 +22,17 @@ from apps.parametres.pvgis_profils import (
 from apps.ventes.moteur_ci import production as module_production
 from apps.ventes.moteur_ci.production import (
     ANGLE_POSE_RASANTE_DEG,
-    ANGLE_TOIT_PLAT_DEG,
     CLE_POSE_RASANTE,
     MESSAGE_ORIENTATION,
     SOURCE_ANGLE_POSE_RASANTE,
-    SOURCE_ANGLE_TOIT_PLAT,
+    angle_toit_plat_deg,
     bascule_rasante_admissible,
     bloc_production_ci,
     plan_de_production,
     production_jours_types,
+    source_angle_toit_plat,
     toit_rasant,
+    traces_production,
 )
 from apps.ventes.quote_engine.pricing import PRODUCTION_DERATE
 
@@ -111,8 +113,8 @@ class TestProductionCI(unittest.TestCase):
 
     def test_r1_p4_repli_sert_le_plan_declare_ou_rasant_et_l_alerte(self):
         # R1 (P4, arbitrage coordinatrice 28/10/2026) — sans série horaire, le
-        # bloc sert le plan du toit (pente déclarée, défaut 30° toit plat, pose
-        # rasante), la production reste la table 30° plein sud : UNE règle,
+        # bloc sert le plan du toit (pente déclarée, défaut toit plat, pose
+        # rasante), la production reste la table plein sud : UNE règle,
         # l'alerte « orientation non prise en compte » pour tout plan hors table.
         reference, _h, _a = _bloc('Casablanca')
         declare, _h, alertes = _bloc('Casablanca', toit={'type_pose': 'toit_plat_leste', 'pente_deg': 10})
@@ -131,7 +133,7 @@ class TestProductionCI(unittest.TestCase):
                          SOURCE_ANGLE_POSE_RASANTE)
         defaut, _h, alertes = _bloc('Casablanca', toit=toit)
         self.assertEqual((defaut['inclinaison_deg'], defaut['inclinaison_source']),
-                         (ANGLE_TOIT_PLAT_DEG, SOURCE_ANGLE_TOIT_PLAT))
+                         (angle_toit_plat_deg(), source_angle_toit_plat(angle_toit_plat_deg())))
         self.assertNotIn('orientation_non_prise_en_compte', {a['code'] for a in alertes})
 
     def test_bac_acier_sans_calepinage_a_confirmer(self):
@@ -174,15 +176,28 @@ class TestPariteResidentiel(unittest.TestCase):
 
 class TestPlanToitPlat(unittest.TestCase):
     """CMP5 (D-CMP-4=c, fondateur 27/10/2026) — toit plat sans inclinaison
-    déclarée : 30° ; l'inclinaison saisie dans le générateur passe devant."""
+    déclarée : l'inclinaison SUPPOSÉE (20° depuis le 03/12/2026, 30° pour un
+    devis envoyé avant) ; l'inclinaison saisie dans le générateur passe devant."""
 
-    def test_toit_plat_sans_pente_trente_degres_source_dite(self):
+    def test_toit_plat_sans_pente_vingt_degres_source_dite(self):
         for pose in ('toit_plat_leste', 'toit_plat_fixe'):
             plan = plan_de_production({'type_pose': pose})
-            self.assertEqual(plan['angle_deg'], ANGLE_TOIT_PLAT_DEG)
-            self.assertEqual(plan['angle_deg'], 30.0)
+            self.assertEqual(plan['angle_deg'], angle_toit_plat_deg())
+            self.assertEqual(plan['angle_deg'], 20.0)
             self.assertEqual(plan['angle_deg'], PVGIS_ANGLE_DEG)
-            self.assertIn('modifiable dans le générateur', plan['source_angle'])
+            self.assertEqual(plan['source_angle'], 'toit plat sans inclinaison déclarée : 20° (décision '
+                                                   'fondateur du 03/12/2026), modifiable dans le générateur')
+
+    def test_devis_envoye_avant_garde_trente_degres_et_sa_phrase_a_l_octet(self):
+        # Fondateur 03/12/2026 — « nouveaux rendus seulement » : sous le plan
+        # d'un devis envoyé avant la coupure, la phrase CMP5 d'avant à l'octet.
+        with plan_suppose(30):
+            plan = plan_de_production({'type_pose': 'toit_plat_leste'})
+            hors_table = plan_de_production({'type_pose': 'toiture_inclinee'})
+        self.assertEqual((plan['angle_deg'], plan['source_angle']), (
+            30.0, 'toit plat sans inclinaison déclarée : 30° (décision fondateur du 27/10/2026), '
+                  'modifiable dans le générateur'))
+        self.assertEqual(hors_table['angle_deg'], 30)
 
     def test_toit_plat_inclinaison_saisie_dix_degres(self):
         plan = plan_de_production({'type_pose': 'toit_plat_leste', 'pente_deg': 10})
@@ -211,9 +226,9 @@ class TestPlanToitPlat(unittest.TestCase):
             self.assertEqual(plan['source_angle'], SOURCE_ANGLE_POSE_RASANTE)
             self.assertIn('28/10/2026', plan['source_angle'])
             self.assertIn('modifiable dans le générateur', plan['source_angle'])
-        # Sans marqueur, le défaut 30° du 27/10 reste.
+        # Sans marqueur, le défaut supposé (CMP5) reste.
         self.assertEqual(plan_de_production({'type_pose': 'toit_plat_leste'})['angle_deg'],
-                         ANGLE_TOIT_PLAT_DEG)
+                         angle_toit_plat_deg())
 
     def test_r1_pente_declaree_ou_autre_pose_jamais_rasante(self):
         # (d) — une pente DÉCLARÉE l'emporte toujours ; le marqueur seul ne
@@ -227,6 +242,39 @@ class TestPlanToitPlat(unittest.TestCase):
         self.assertEqual((plan['angle_deg'], plan['source_angle']), (15.0, None))
         plan = plan_de_production({'type_pose': 'bac_acier', CLE_POSE_RASANTE: True})
         self.assertEqual((plan['angle_deg'], plan['source_angle']), (PVGIS_ANGLE_DEG, None))
+
+
+class TestRevueConstat2ProductionFigee(unittest.TestCase):
+    """Revue du 03/12/2026, constat 2 (C&I) : un ré-examen reprend une
+    ``production_figee`` à 30° pendant que la contenance du toit plat, les phrases
+    et l'alerte « orientation » se calculaient à 20°. Tout ce qui se calcule à
+    côté d'une production figée prend SON angle (absent = 30°) ; une production
+    neuve range l'angle qu'elle a pris."""
+
+    def test_a_cote_d_une_production_figee_d_avant_tout_est_a_30(self):
+        from types import SimpleNamespace
+
+        from apps.ventes.domain.inclinaison_etudes import angle_de_l_etude_ci, plan_de_l_etude_ci
+        figee = {'source': 'pvgis', 'inclinaison_deg': 30, 'azimut_deg': 0}  # rangée avant : sans angle supposé
+        devis = SimpleNamespace(regles_calcul=14, statut='brouillon', date_envoi=None, date_creation=None,
+                                mode_installation='commercial', etude_params={'production_figee': figee})
+        self.assertEqual(angle_de_l_etude_ci(devis), 30)
+        with plan_de_l_etude_ci(devis):
+            hyp, alertes = traces_production(figee, source='pvgis_ville:casablanca', toit={})
+            self.assertEqual(angle_toit_plat_deg(), 30.0)
+        self.assertNotIn('orientation_non_prise_en_compte', {a['code'] for a in alertes})
+        methode = next(h for h in hyp if h['cle'] == 'methode_autoconsommation')
+        self.assertIn('(30° plein sud)', methode['source'])
+        # Sans production figée : la règle du jour (brouillon : 20°).
+        self.assertEqual(angle_de_l_etude_ci(SimpleNamespace(statut='brouillon', date_envoi=None,
+                                                             etude_params={})), 20)
+
+    def test_une_production_neuve_range_son_angle(self):
+        production, _h, _a = _bloc('Casablanca')
+        self.assertEqual(production['inclinaison_supposee_deg'], 20)
+        with plan_suppose(30):
+            production, _h, _a = _bloc('Casablanca')
+        self.assertEqual(production['inclinaison_supposee_deg'], 30)
 
 
 class TestBaseDeLaPoseCI(unittest.TestCase):

@@ -201,7 +201,7 @@ def production_du_plan_par_defaut(company, lead, kwc, produits, nb_panneaux=None
     """ADEV154 / ACAL2026 — la production du PLAN PAR DÉFAUT d'un lead sans toit tracé
     (``calepinage/services/plan_par_defaut.py``, sans écriture) : ``kwc`` du moteur, son
     matériel (``{module, onduleur}`` : identifiants produit), le point du lead et sa pente
-    déclarée (``Lead.inclinaison_deg``, sinon 30° dite) ; ``nb_panneaux`` : le compte de la
+    déclarée (``Lead.inclinaison_deg``, sinon la pente supposée — 20° — dite) ; ``nb_panneaux`` : le compte de la
     conception, qui pose le plan à SA taille quand la fiche du module ne porte aucune
     puissance (correction d'ACAL2026). Une simulation refusée rend ``{refus: <motif
     nommé>}`` (aucun autre fichier de ventes n'importe le calepinage)."""

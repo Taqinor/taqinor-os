@@ -202,6 +202,24 @@ COUPURE_PROTECTION_FICHE = (2026, 11, 28)
 #: jour du déploiement — un devis envoyé entre la coupure et le déploiement
 #: changerait de dessin après coup (nouvel ATS, nouveau compteur, schéma en blocs).
 COUPURE_SCHEMA_ATS_SRM = (2026, 12, 2)
+#: Fondateur 03/12/2026 (« change the acompte before visit in the erp
+#: quotes ») : le bloc « Prochaines étapes » du devis annonce la VISITE
+#: TECHNIQUE, gratuite et sans engagement, AVANT la signature (+ acompte) —
+#: le vrai parcours de la société, celui que dit le site. Nouveaux rendus
+#: seulement, même mécanique que :data:`COUPURE_SCHEMA_ATS_SRM` (le niveau 15
+#: n'est pas rendu courant). La coupure est VOLONTAIREMENT le 02/12/2026, le
+#: même jour que :data:`COUPURE_SCHEMA_ATS_SRM` : les devis envoyés ce jour-là
+#: au client qui l'a soulevée impriment aussi la visite d'abord. Un devis
+#: envoyé avant garde ses étapes. À reporter au jour du déploiement si le
+#: déploiement glisse.
+COUPURE_VISITE_AVANT_SIGNATURE = (2026, 12, 2)
+#: Les marchés dont rien de client ne change avec
+#: :data:`COUPURE_VISITE_AVANT_SIGNATURE` (leur charge utile ne reçoit pas le
+#: drapeau) : l'agricole, dont le PDF et la page en ligne servent déjà leurs
+#: propres étapes, visite du point d'eau en tête (AGQ30). Le commercial et
+#: l'industriel le reçoivent : leur PDF annonce déjà la visite d'abord
+#: (AMOT92), mais leur page en ligne (``nextSteps``) commençait par la signature.
+MARCHES_HORS_VISITE_AVANT_SIGNATURE = ('agricole',)
 #: Niveau posé sur un devis neuf (défaut du modèle ``Devis.regles_calcul``).
 REGLES_COURANTES = REGLES_SENSIBILITES_1911
 
@@ -282,6 +300,26 @@ def schema_ats_srm_ouvert(devis) -> bool:
                                        COUPURE_SCHEMA_ATS_SRM)
 
 
+def visite_avant_signature_ouverte(devis) -> bool:
+    """Fondateur 03/12/2026 — les « Prochaines étapes » de ce devis
+    annoncent-elles la visite technique (gratuite, sans engagement) avant la
+    signature ? Voir :data:`COUPURE_VISITE_AVANT_SIGNATURE`."""
+    return _ouvert_aux_nouveaux_rendus(devis, REGLES_POSE_REELLE_2111,
+                                       COUPURE_VISITE_AVANT_SIGNATURE)
+
+
+def drapeaux_visite_avant_signature(devis) -> dict:
+    """Fondateur 03/12/2026 — drapeau de RENDU du cas OUVERT :
+    ``{'visite_avant_signature': True}`` pour un devis dont les étapes changent
+    (marché hors :data:`MARCHES_HORS_VISITE_AVANT_SIGNATURE`), ``{}`` sinon :
+    la charge utile d'un devis envoyé avant la coupure ne bouge pas d'un octet,
+    et le PDF comme la page en ligne gardent alors l'ordre d'hier."""
+    marche = (getattr(devis, 'mode_installation', None) or '').strip().lower()
+    if marche not in MARCHES_HORS_VISITE_AVANT_SIGNATURE and visite_avant_signature_ouverte(devis):
+        return {'visite_avant_signature': True}
+    return {}
+
+
 def chaines_inegales_ouvertes(devis) -> bool:
     """D-ACAL-139 — l'étude électrique de ce devis peut-elle câbler des chaînes
     inégales entre entrées MPPT ? Voir :data:`COUPURE_CHAINES_INEGALES`. Hors
@@ -309,11 +347,13 @@ def drapeaux_schema_electrique(devis) -> dict:
 
 def drapeaux_nouveaux_rendus(devis, *, annexe=False) -> dict:
     """Les drapeaux de rendu « nouveaux rendus seulement » posés par le builder
-    (D-ACAL-102, D-ACAL-111 à 114, lot 8 : :func:`drapeaux_pdf_2611`) : cas
+    (D-ACAL-102, D-ACAL-111 à 114, lot 8 : :func:`drapeaux_pdf_2611`,
+    fondateur 03/12/2026 : :func:`drapeaux_visite_avant_signature`) : cas
     OUVERT seulement. ``annexe`` (SCHEL-B4) ajoute celui de l'annexe
     technique ; le builder ne le passe pas (l'annexe pose le sien elle-même),
     sa charge reste donc identique."""
     return {**drapeaux_phrases_profil(devis), **drapeaux_pdf_2511(devis), **drapeaux_pdf_2611(devis),
+            **drapeaux_visite_avant_signature(devis),
             **(drapeaux_schema_electrique(devis) if annexe else {})}
 
 
@@ -379,6 +419,37 @@ def toit_plat_ouvert(devis) -> bool:
 #: défaut » de la société (30°), ni 10°. Lu par la lecture corrigée
 #: (``geometrie.extract_roof_config(toit_plat_corrige=True)``), création et resynchro d'un devis ouvert.
 INCLINAISON_TOIT_PLAT_SUPPOSEE_DEG = 20
+
+
+#: Fondateur 03/12/2026 (« change all my ERP default tilt to 20 degrees instead
+#: of 30 now », « nouveaux rendus seulement ») : partout où l'ERP SUPPOSE une
+#: inclinaison (aucune déclarée ni mesurée), il suppose 20° plein sud
+#: (``pvgis_profils.PVGIS_ANGLE_DEG``, tables relevées à 20°) au lieu de 30°.
+#: Même mécanique que :data:`COUPURE_SCHEMA_ATS_SRM` (le niveau 15 n'est pas
+#: rendu courant) : un brouillon jamais envoyé et tout devis envoyé à partir de
+#: ce jour suivent 20° ; un devis envoyé avant garde 30°. Revues du 03/12/2026 :
+#: la date ne décide QUE pour un devis sorti du brouillon qui n'a AUCUNE
+#: production rangée (5 des 122 devis envoyés en 60 jours) ; sinon l'angle RANGÉ
+#: avec elle décide (un bloc sans angle rangé : 30°) — ``inclinaison_residentielle``
+#: (étude horaire) et ``inclinaison_etudes`` (C&I, pompage). LE LENDEMAIN du
+#: déploiement attendu le 03/12/2026 : un devis sans bloc envoyé le 03/12 AVANT le
+#: déploiement (manuel) garde 30° sur la page de son client. À DÉPLACER au
+#: lendemain du jour réel si le déploiement glisse.
+COUPURE_INCLINAISON_20 = (2026, 12, 4)
+
+
+def inclinaison_20_ouverte(devis) -> bool:
+    """Fondateur 03/12/2026 — ce devis suppose-t-il 20° (et non 30°) ? Voir
+    :data:`COUPURE_INCLINAISON_20`."""
+    return _ouvert_aux_nouveaux_rendus(devis, REGLES_POSE_REELLE_2111,
+                                       COUPURE_INCLINAISON_20)
+
+
+def angle_suppose_du_devis(devis):
+    """L'inclinaison SUPPOSÉE (°) des calculs de ce devis : 20 ouvert, 30
+    envoyé avant :data:`COUPURE_INCLINAISON_20` (``None`` : un aperçu, 20)."""
+    from apps.parametres.pvgis_profils import PVGIS_ANGLE_DEG, PVGIS_ANGLE_HISTORIQUE_DEG
+    return PVGIS_ANGLE_DEG if inclinaison_20_ouverte(devis) else PVGIS_ANGLE_HISTORIQUE_DEG
 
 
 #: Lot 8 (fondateur 26/11/2026, « nouveaux rendus seulement ») — les

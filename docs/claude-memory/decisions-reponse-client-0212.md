@@ -1,6 +1,6 @@
 ---
 name: decisions-reponse-client-0212
-description: "Décisions fondateur du 02/12/2026 prises en répondant à un client résidentiel exigeant (lead 1768) : délai SAV, dossier 82-21, ATS externe, prise de terre, fixation tuiles, schéma du calepinage partout, barème 2027 reconduit"
+description: "Décisions fondateur du 02/12/2026 prises en répondant à un client résidentiel exigeant (lead 1768) : délai SAV, dossier 82-21, ATS externe, prise de terre, fixation tuiles, schéma du calepinage partout, barème 2027 reconduit, seuil de 11 kW lu sur la plus petite des deux puissances (panneaux, onduleur)"
 metadata:
   type: project
 ---
@@ -28,13 +28,41 @@ mêmes questions.
   batterie. Ne jamais écrire que l'onduleur bascule seul et qu'aucun ATS n'est nécessaire.
 - **Inclus sans supplément** : module Wi-Fi de suivi du Deye ; en option, contrat de deux ans (suivi journalier et
   visite annuelle) à 5 000 MAD TTC. NON confirmé, à ne pas écrire : section du câble de batterie et protection DC.
-- **Fixation sur tuiles** : 600 MAD HT par panneau (ligne « Kit de fixation toiture inclinée », prix saisi sur la
-  ligne ; le produit n'a pas de prix au catalogue).
+- **Fixation sur tuiles** : 720 MAD HT par panneau depuis le 03/12/2026 (600 la veille ; ligne « Kit de fixation
+  toiture inclinée », prix saisi sur la ligne ; le produit n'a pas de prix au catalogue). Reda, 03/12 : « for tuiles
+  we generally use external partners for the fixing on the roof that offer 10 years warranty. and this will be
+  mentionned in the final quote after visit » — on écrit « nous la confions en général à un partenaire spécialisé,
+  qui la garantit 10 ans ; le devis définitif, établi après la visite, le précisera ».
 - **Onduleur** : dimensionné sur la borne de recharge du client (borne 20 kW → onduleur 20 kW) et pour pouvoir
   ajouter panneaux et batteries plus tard ; c'est le conseil de la société, qu'on défend. Le client qui demande un
   onduleur plus petit reçoit quand même le devis qu'il demande, avec ses conséquences dites.
+- **Seuil de 11 kW = la plus petite des deux puissances, panneaux ou onduleur** (Reda, 02/12/2026 au soir : « the
+  inverter will make it be 10kw max ! even if we have 29 pannels ! », puis, sur une phrase qui disait « toujours
+  celle de l'onduleur » : « who said the instalation is always worth its inverter ? it is worth the smallest among
+  the inverter and the pannels »). C'est la puissance qu'on déclare. On l'écrit fermement, sans phrase sur une
+  autre lecture du distributeur, et on ne lui repose pas la question. À savoir : un hybride avec batterie peut
+  délivrer la puissance de son onduleur depuis la batterie même avec moins de panneaux ; dit à Reda, règle gardée.
+- **Une option sous 11 kW** (même soir) : l'option intermédiaire est chiffrée avec un hybride de 10 kW (simple
+  déclaration au lieu de l'accord de raccordement, cinq à six mois) et la réponse dit au client pourquoi 10 kW ; les
+  devis à 20 kW restent l'autre voie (borne de recharge servie à 20 kW, extension). Il a gardé 17 panneaux
+  (12,07 kWc).
+- **Hypothèses d'économie** : expliquer, pas affirmer — d'où vient la consommation (factures converties en kWh par
+  le barème), comment elle est répartie heure par heure (profil de présence de la fiche, équipements déclarés) et
+  comment un kWh est valorisé (facture recalculée par tranches, sans puis avec le solaire). Reda a relevé deux fois
+  une phrase posée sans son « pourquoi ».
 - **Ton** : jamais « nous demanderons » ni « nous ferons confirmer » (« it shows we are starters not pro ») ; on
   énonce la position appliquée, sans inventer un fait.
+
+- **Un seul texte fini** (Reda, 03/12/2026, après six corrections de suite : « i should not keep saying this to
+  you ? reread it carefully with the highest effort and make sure it is perfect ») : chaque remarque devient une
+  règle appliquée à TOUT le texte ; relecture en client contre chacune de ses demandes ; chaque chiffre relu dans
+  l'ERP (« the prices, dont search them in the net, find the values we use in our ERP today ») ; un relecteur neuf ;
+  réponse courte, facile à lire. Rien à demander au client (pas de photos) : on propose la visite ; ses douze
+  factures affinent une estimation « qui restera toujours une estimation ».
+- **Batteries de l'option demandée** (Reda, 03/12/2026) : « 4 batteries 5kwh as he asked for » — le brouillon
+  DEV-202612-0006 porte 4 × Dyness 5 kWh (137 200 MAD TTC), plus la PowerBrick 16 kWh.
+- **Inclinaison** : l'étude rapide du devis suppose 30° plein sud (réglage fixe) ; une autre pente n'est prise que
+  par le calepinage, une fois le toit tracé.
 
 ## Ce qui change dans le produit (PR #1572)
 
@@ -50,7 +78,45 @@ mêmes questions.
 - **Déploiement** : Reda a demandé, pour cette fois, que Claude lance le déploiement après la fusion et vérifie
   (exception ponctuelle à la règle « Claude s'arrête à la fusion »).
 
+- **Régime 82-21 de l'ERP** (« Yes, change it », 02/12/2026 au soir) : le noyau
+  `core/reglementaire/regime_8221.py` retient la PLUS PETITE des deux puissances, panneaux ou onduleurs (plus le
+  maximum) ; quand une seule est connue, c'est elle ; l'écran dit laquelle. 12,07 kWc sur un onduleur de 10 kW =
+  déclaration ; 8 kWc sur un onduleur de 12 kW aussi. Vaut pour tous les marchés, chantier résidentiel compris.
+
+- **Visite avant signature sur les devis** (Reda, 03/12/2026 : « change the acompte before visit in the erp
+  quotes ») : le bloc « Prochaines étapes » des devis résidentiels (PDF, page en ligne) annonce la visite
+  technique, « gratuite, sans engagement », AVANT la signature et l'acompte ; nouveaux rendus seulement
+  (`COUPURE_VISITE_AVANT_SIGNATURE = (2026, 12, 2)`, les devis envoyés le 02/12 en profitent). Les devis commerce,
+  industrie et pompage annonçaient déjà la visite d'abord.
+
+- **Inclinaison supposée : 20° au lieu de 30°** (Reda, 03/12/2026 : « change all my ERP default tilt to 20 degrees
+  instead of 30 now ») : partout où l'ERP SUPPOSE une inclinaison (aucune déclarée ni mesurée), 20° plein sud, sur
+  des tables PVGIS relevées à 20° (`apps/parametres/pvgis_reference_20.py`) ; réglage société
+  `inclinaison_defaut_deg` à 20. Mesuré le jour même : −1,6 % de production annuelle en moyenne sur les 32 villes
+  (Casablanca −1,7 %), davantage l'été, moins l'hiver. Le site public garde ses propres hypothèses (10 à 15°).
+- **L'angle RANGÉ avec l'étude décide, jamais la date d'envoi** (relecture indépendante du 03/12/2026) : chaque
+  production rangée porte l'angle qui l'a calculée ; un bloc sans angle date d'avant et vaut 30° ; tout ce qui
+  s'affiche à côté d'une étude (page en ligne, courbes, cartes de tailles) lit cet angle, brouillons compris ;
+  seul un calcul NEUF prend la règle du jour. Un devis sorti du brouillon ne relit jamais la fiche. Le C&I suit
+  l'angle de sa production figée, le pompage celui de son étude rangée.
+- **La pente de la fiche est lue par l'étude résidentielle** (Reda, 03/12/2026 : « recalculate his quote with 10
+  degrees tilt », puis « Yes, add it ») : « Inclinaison / pente (°) » saisie sur la fiche du lead (0 < pente ≤ 90,
+  hors terrasse béton où les panneaux sont sur châssis) ⇒ l'étude rapide résidentielle demande à PVGIS la
+  production à cette pente ; vide ⇒ 20°. PVGIS muet ⇒ 20° et l'alerte du devis le dit. Remplace, pour la PENTE
+  seulement, la décision D7 du 29/08/2026 (« CRM seulement ») : aucun coefficient inventé. Orientation et ombrage
+  restent hors du calcul rapide. Lead 1768 à 10° : production −5,5 %, économies −1,9 % (18 190 kWh, 26 405 MAD/an,
+  5,3 ans au lieu de 19 243 kWh, 26 910 MAD, 5,2 ans).
+- **Assurance dans une réponse client** (Reda, 03/12/2026) : citer la garantie décennale du partenaire pour la
+  fixation des structures des panneaux sur le toit ; ne pas parler d'une attestation de responsabilité civile à
+  nous.
+
 ## Faits vérifiés sur les textes (relecteur indépendant, 02/12/2026)
+
+- Régime de déclaration (décret art. 6 à 10, lu sur le texte arabe, aucune édition française trouvée) : le déclarant
+  dépose auprès du gestionnaire du réseau de distribution ; capacité vérifiée et réservée sous 15 jours, récépissé
+  sous 30 jours ; **les travaux ne commencent qu'après la signature de la convention de raccordement, ici aussi**
+  (art. 8 al. 3) ; à la fin, déclaration d'exploitation sous un mois avec le certificat d'un organisme agréé ; ni
+  étude technique payante ni attestation d'assurance dans ce régime.
 
 - Décret 2-25-100 : déclaration pour une capacité strictement inférieure à 11 kW (récépissé sous 30 jours après
   15 jours de vérification de capacité) ; accord de raccordement de 11 kW à 5 MW ; ni la loi ni le décret ne disent

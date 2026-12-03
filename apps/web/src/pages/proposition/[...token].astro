@@ -2140,7 +2140,9 @@ const estPreVisite = ok && !heroHasRealPrice;
 
 // AGQ33 (D-AGQ-11) — agricole : les étapes servies (AGQ30), sans délai chiffré.
 // Devis final C&I (visite faite, `synthese_ci.devis_final`) : la visite technique n’est plus annoncée.
-const steps = nextSteps(installMode, synth?.etapesSuivantes ?? null)
+// Fondateur 03/12/2026 — nouveaux rendus (`quote.visite_avant_signature`, le
+// drapeau que lit aussi le PDF) : la visite gratuite d'abord, puis la signature.
+const steps = nextSteps(installMode, synth?.etapesSuivantes ?? null, data?.quote?.visite_avant_signature === true)
   .filter((st) => !(isAutoconso && ci?.devisFinal && st.id === 'visite'));
 const assumptions = ok ? proposalAssumptions(data!) : [];
 // (fondateur 2026-08-18) « Suivi de production via l'application de votre
@@ -7196,6 +7198,9 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
             </li>
           ))}
         </ol>
+        {/* Fondateur 03/12/2026 — visite d'abord (nouveaux rendus,
+            `steps[0].id === 'visite'`) : la suite annoncée est la signature,
+            la pose, la mise en service. */}
         {steps.length > 1 && (
           <details class="prop-fold mt-4">
             {isAgricole ? (
@@ -7206,6 +7211,11 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
               data-fr="Et ensuite : pose, mise en service"
               data-en="And then: installation, commissioning"
               data-ar="ثم: التركيب، التشغيل">Et ensuite : pose, mise en service</summary>
+            ) : steps[0]?.id === 'visite' ? (
+            <summary class="prop-fold-summary cursor-pointer list-none marker:hidden [&::-webkit-details-marker]:hidden" data-i18n
+              data-fr="Et ensuite : signature, pose, mise en service"
+              data-en="And then: signature, installation, commissioning"
+              data-ar="ثم: التوقيع، التركيب، التشغيل">Et ensuite : signature, pose, mise en service</summary>
             ) : (
             <summary class="prop-fold-summary cursor-pointer list-none marker:hidden [&::-webkit-details-marker]:hidden" data-i18n
               data-fr="Et ensuite : visite technique, pose, mise en service"

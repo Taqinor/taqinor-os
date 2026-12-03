@@ -705,6 +705,7 @@
     "production": {
       "source": "pvgis",
       "inclinaison_source": null,
+      "inclinaison_supposee_deg": 20,
       "coordonnees_figees": {
         "lat": 31.63,
         "lon": -8.01,
@@ -2330,6 +2331,7 @@
     "production": {
       "source": "pvgis",
       "inclinaison_source": null,
+      "inclinaison_supposee_deg": 20,
       "coordonnees_figees": {
         "lat": 31.63,
         "lon": -8.01,

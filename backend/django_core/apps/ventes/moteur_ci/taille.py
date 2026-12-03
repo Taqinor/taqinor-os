@@ -43,7 +43,7 @@ from decimal import Decimal, InvalidOperation
 from apps.ventes.dimensionnement import point_depart_meilleur_payback, ratio_pas_marginal
 from apps.ventes.moteur_ci.autoconso import bilan_horaire
 from apps.ventes.moteur_ci.composition import prix_palier_ht
-from apps.ventes.moteur_ci.production import ANGLE_POSE_RASANTE_DEG, ANGLE_TOIT_PLAT_DEG
+from apps.ventes.moteur_ci.production import ANGLE_POSE_RASANTE_DEG, angle_toit_plat_deg
 
 PAS_KWC = 5
 #: Fondateur 30/10/2026 (boulangerie, lead 1637) — UN horizon marginal C&I pour
@@ -276,7 +276,7 @@ def inclinaison_pose(kwc, bornes_pub):
     kwc_30, kwc_10 = contenances_toit(bornes_pub)
     if kwc_30 is None or kwc_10 is None:
         return None
-    return ANGLE_POSE_RASANTE_DEG if pose_rasante(kwc, kwc_30, kwc_10) else ANGLE_TOIT_PLAT_DEG
+    return ANGLE_POSE_RASANTE_DEG if pose_rasante(kwc, kwc_30, kwc_10) else angle_toit_plat_deg()
 
 
 _contenances, _pose_rasante = contenances_toit, pose_rasante
@@ -296,7 +296,7 @@ def _hypotheses_toit(e, bornes_pub, raison, hypotheses, limite=None):
     if angle == ANGLE_POSE_RASANTE_DEG:
         source = ('toit plat sans pente déclarée : %g kWc ne tiennent pas à %g° (%g kWc), '
                   'logés en pose rasante %g° (%g kWc) — %s'
-                  % (e['kwc'], ANGLE_TOIT_PLAT_DEG, kwc_30, angle, kwc_10, SOURCE_RASANTE))
+                  % (e['kwc'], angle_toit_plat_deg(), kwc_30, angle, kwc_10, SOURCE_RASANTE))
     else:
         source = ('toit plat sans pente déclarée : %g kWc tiennent à %g° (%g kWc) — pose '
                   'rasante %g° (%g kWc) non requise, %s'

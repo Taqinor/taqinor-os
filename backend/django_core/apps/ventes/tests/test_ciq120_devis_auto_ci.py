@@ -220,7 +220,8 @@ class DevisAutoCITests(_Base):
         verdict = devis.etude_params[etude_ci.CLE_TAILLE_CREATION]
         self.assertEqual((verdict['raison_arret'], verdict['inclinaison_retenue_deg']), ('toit', 10))
         self.assertEqual((verdict['retenue_kwc'], verdict['nb_panneaux']), (40.47, 57))
-        self.assertEqual((verdict['toit']['kwc_30'], verdict['toit']['kwc_10']), (21.3, 42.6))
+        # Devis NEUF (03/12/2026) : contenance défaut toit plat à 20° = 40 × 710 Wc = 28,4 kWc (30 à 30°).
+        self.assertEqual((verdict['toit']['kwc_30'], verdict['toit']['kwc_10']), (28.4, 42.6))
         phrase = 'taille limitée par le toit : 220 m² déclarés → 40.47 kWc en pose rasante'
         self.assertEqual(verdict['taille_limitee_toit'], phrase)
         taille = devis.etude_params['etude_ci']['taille']
@@ -744,7 +745,7 @@ class OptionBatterieCITests(_Base):
 
     def test_r1_b2_option_avec_des_lignes_dans_sa_pose_serie_rasante_figee(self):
         # R1 (B2, arbitrage coordinatrice) — l'option « avec » STOCKÉE (lignes,
-        # rafraîchisseur) porte la pose qui LA loge ; quand « sans » reste à 30°
+        # rafraîchisseur) porte la pose qui LA loge ; quand « sans » reste au défaut (20°)
         # et « avec » passe en rasante, la série rasante est FIGÉE avec le devis
         # (`production_figee_rasante`) et un rafraîchissement forcé ne rappelle
         # pas PVGIS ; chaque option est une installation à part.
@@ -759,11 +760,12 @@ class OptionBatterieCITests(_Base):
         params = devis.etude_params
         sans, avec = params['etude_ci']['taille'], params['etude_ci']['option_avec']
         toit = sans['bornes']['toit']
-        self.assertEqual((toit['kwc_30'], toit['kwc_10']), (21.3, 42.6))
-        self.assertIn(sans['inclinaison_retenue_deg'], (30, 10))
-        attendu = 10 if avec['kwc'] > toit['kwc_30'] else 30
+        # Devis NEUF (03/12/2026) : défaut toit plat 20° — 40 × 710 Wc = 28,4 kWc (30 modules à 30°).
+        self.assertEqual((toit['kwc_30'], toit['kwc_10']), (28.4, 42.6))
+        self.assertIn(sans['inclinaison_retenue_deg'], (20, 10))
+        attendu = 10 if avec['kwc'] > toit['kwc_30'] else 20
         self.assertEqual(avec['inclinaison_retenue_deg'], attendu)
-        rasante_figee = sans['inclinaison_retenue_deg'] == 30 and attendu == 10
+        rasante_figee = sans['inclinaison_retenue_deg'] == 20 and attendu == 10
         self.assertEqual('production_figee_rasante' in params, rasante_figee)
         if rasante_figee:
             self.assertEqual(params['production_figee_rasante']['inclinaison_deg'], 10)

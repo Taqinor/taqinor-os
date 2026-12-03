@@ -99,5 +99,5 @@ def valider_secours(saisie):
                         saisie.get('plafond_effacable_kw'))
     except StrategieInvalide as refus:
         champ = 'duree_secours_h' if refus.champ == 'duree_h' else refus.champ
-        raise EntreeInvalide(refus.motif,
-                             champ='batterie.%s' % champ) from refus
+        raise EntreeInvalide(refus.motif, champ='batterie.%s' % champ,
+                             etat=getattr(refus, 'etat', False)) from refus

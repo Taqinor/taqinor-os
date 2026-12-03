@@ -34,6 +34,9 @@ _RESIDENTIEL = _LIEU + (
     'facture_hiver', 'facture_ete', 'ete_differente', 'conso_mensuelle_kwh',
     'occupation_jour', 'raccordement', 'distributeur', 'roof_outline',
     'structure_pref', 'structure_produit',
+    # Fondateur 03/12/2026 — l'inclinaison de la fiche (et la toiture, qui dit si
+    # elle s'applique) entre dans la production (``inclinaison_residentielle``).
+    'type_toiture', 'inclinaison_deg',
     # Équipements (``crm.selectors.equipements_pour_lead``).
     'equip_piscine', 'equip_piscine_pompe_kw', 'equip_piscine_heures_jour',
     'equip_piscine_creneau', 'equip_voiture_electrique', 'equip_ve_km_semaine',

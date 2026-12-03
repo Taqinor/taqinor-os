@@ -41,7 +41,7 @@ les 10 leads sur la sortie d'erreur.
 ``--ecarts-sans-toit`` (ADEV154, LECTURE SEULE, même boucle que ``--ecarts``) : pour chaque
 lead SANS toit tracé et chaque option de sa conception (rangée, sinon calculée), la production
 d'aujourd'hui (enveloppe de pertes de 20 %) contre celle du PLAN PAR DÉFAUT (ACAL2026 : toit
-supposé à la pente du lead ou 30°, plein sud, même kWc et même matériel que l'option, simulé
+supposé à la pente du lead ou la pente supposée (20°), plein sud, même kWc et même matériel que l'option, simulé
 par la cascade de la pose ; fiche du module sans puissance : au compte de l'option), le
 rendement avant → après en kWh/kWc, écart en kWh et en %, « changera » ; en tête les COMPTES
 (leads listés, lignes simulées, non simulées par motif, leads refusés par motif) puis l'écart
@@ -379,8 +379,9 @@ def _ecarts_du_plan_par_defaut(lead, company):
         options.append({'option': option, 'kwc': kwc, 'avant': valeur('production_annuelle'),
                         'apres': plan.get('production_annuelle'), 'kwc_plan': plan.get('kwc') or kwc,
                         'refus': plan.get('refus'),
-                        'pente_supposee': any(s.get('champ') == 'inclinaison_deg'
-                                              for s in plan.get('suppositions') or ()),
+                        # La pente SUPPOSÉE retenue (dite avec sa valeur), ``None`` si déclarée.
+                        'pente_supposee': next((s.get('valeur') for s in plan.get('suppositions') or ()
+                                                if s.get('champ') == 'inclinaison_deg'), None),
                         'pose_supposee': next((s.get('valeur') for s in plan.get('suppositions') or ()
                                                if s.get('code') == 'pose_supposee'), None),
                         **_fiche_du_module(plan.get('suppositions') or ())})
@@ -429,7 +430,7 @@ def _ligne_option(lead, o):
     if avant is None or apres is None:
         return tete + ' (écart —) ; changera : —', None
     kwh, pct = apres - avant, ((apres - avant) / avant * 100 if avant else 0.0)
-    supposee = ((', pente supposée 30°' if o['pente_supposee'] else '')
+    supposee = ((', pente supposée %g°' % o['pente_supposee'] if o['pente_supposee'] else '')
                 + (f', pose supposée {o["pose_supposee"]}' if o.get('pose_supposee') else '') + _drapeau_fiche(o))
     return (tete + f' (écart {_signe(kwh)} kWh, {pct:+.1f} %{supposee}) ; '
             f'changera : {"oui" if round(apres) != round(avant) else "non"}',

@@ -230,7 +230,7 @@ const LIBELLES_DETAIL_LEAD = {
 export const libelleProvenance = creerLibelleProvenance(LIBELLES_ORIGINE, LIBELLES_DETAIL_LEAD)
 
 // R1 (fondateur 28/10/2026) — pose rasante du moteur C&I
-// (`moteur_ci/production.py` : ANGLE_POSE_RASANTE_DEG) ; 30° reste le défaut.
+// (`moteur_ci/production.py` : ANGLE_POSE_RASANTE_DEG) ; l'inclinaison supposée (20° depuis le 03/12/2026) reste le défaut.
 const ANGLE_POSE_RASANTE_DEG = 10
 
 /**

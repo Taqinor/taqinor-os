@@ -76,13 +76,13 @@
       "source": "lead — facture d'électricité du 12/03/2026"
     },
     "regime": {
-      "code": "accord_raccordement",
-      "libelle": "Accord de raccordement",
-      "base": "loi 82-21 art. 4 ; décret 2.25.100 art. 5, 11",
+      "code": "declaration_bt",
+      "libelle": "Déclaration",
+      "base": "loi 82-21 art. 2-6 ; décret 2.25.100 art. 5",
       "guichet": "distributeur",
       "guichet_statut": "a_confirmer",
-      "puissance_retenue_kw": 12,
-      "base_puissance": "a_confirmer_avec_le_distributeur",
+      "puissance_retenue_kw": 8,
+      "base_puissance": "puissance_onduleur",
       "a_qualifier": false
     },
     "injection": {
@@ -167,13 +167,13 @@
     ],
     "proposition_lead": null,
     "regime": {
-      "code": "accord_raccordement",
-      "libelle": "Accord de raccordement",
-      "base": "loi 82-21 art. 4 ; décret 2.25.100 art. 5, 11",
+      "code": "declaration_bt",
+      "libelle": "Déclaration",
+      "base": "loi 82-21 art. 2-6 ; décret 2.25.100 art. 5",
       "guichet": "distributeur",
       "guichet_statut": "a_confirmer",
-      "puissance_retenue_kw": 12,
-      "base_puissance": "a_confirmer_avec_le_distributeur",
+      "puissance_retenue_kw": 1.1,
+      "base_puissance": "puissance_onduleur",
       "a_qualifier": false
     },
     "injection": {
@@ -264,7 +264,7 @@
       "guichet": null,
       "guichet_statut": "a_confirmer",
       "puissance_retenue_kw": null,
-      "base_puissance": "a_confirmer_avec_le_distributeur",
+      "base_puissance": null,
       "a_qualifier": true
     },
     "injection": null,

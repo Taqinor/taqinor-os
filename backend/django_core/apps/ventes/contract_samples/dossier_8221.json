@@ -2,7 +2,7 @@
   "endpoint": "GET /api/django/ventes/dossiers-reglementaires/<int:pk>/",
   "forme_serveur": "partielle",
   "forme_serveur_provisoire": "Les cles `regime`, `niveaux`, `pieces` et `resume` sont AJOUTEES par les taches backend du Groupe CIQ qui consomment ce contrat ; la tache qui sert une cle remet `forme_serveur: complete` une fois la vue lisible statiquement.",
-  "pourquoi": "CIQ12 (Groupe CIQ, audit L3 du 03/10/2026 ; D-CIQ-4, D-CIQ-6, D-CIQ-18) — CONTRAT D'ABORD (PACT10), pose SEUL sur `main`. Aujourd'hui deux etats du meme dossier 82-21 ne se parlent pas : `RegulatoryDossier` (ventes/models_regulatory.py:64-133, 7 statuts, FK chaine optionnelle `chantier` l.85-88) et `Installation.regime_8221/dossier_statut` (installations/models_installation.py:180-204), seuls lus par le gate (installations/services.py:1468-1477), la preparation (:1260) et le pack (:1927-1942). Le regime vient des seuls kWc (installations/regime.py:1-36) ; les pieces n'ont aucune source (ventes/regulatory_docs.py:25-62). Ce fichier fige : (1) `regime` sourcee — loi 82-21 art. 2-6 (BO 7400) et decret 2.25.100 (BO 7489 du 09/03/2026, en vigueur le 09/06/2026, art. 5, 11, 18) : declaration < 11 kW ; accord de raccordement de 11 kW a < 5 MW (BT ou MT, chez le distributeur) ; autorisation >= 5 MW (services deconcentres de l'energie, apres avis technique) ; (2) `niveaux` ; (3) `pieces` par etape avec sa source ; (4) `resume`, le statut UNIQUE servi au chantier (propriete : le dossier ; `source: saisie_chantier` seulement tant qu'aucun dossier n'est lie). REGLES ECRITES : le contrat n'ecrit AUCUN montant, AUCUN delai promis au client, jamais l'ANRE comme guichet ; `non_concerne` n'est JAMAIS le defaut d'un site C&I (puissance inconnue = `a_qualifier` vrai) ; `guichet_statut: a_confirmer` tant qu'un arrete (plateforme et formulaires, decret art. 25) n'est pas publie ; la puissance retenue = max(kWc DC, kW AC des onduleurs) avec `base_puissance: a_confirmer_avec_le_distributeur` (unite non precisee par les textes) ; les pieces marquees « a confirmer » restent affichees comme telles, jamais presentees comme certaines. Les valeurs de l'exemple sont ILLUSTRATIVES (saisies), jamais des defauts. `exemple` = accord de raccordement d'un site commercial BT ; `exemple_mt` = site MT.",
+  "pourquoi": "CIQ12 (Groupe CIQ, audit L3 du 03/10/2026 ; D-CIQ-4, D-CIQ-6, D-CIQ-18) — CONTRAT D'ABORD (PACT10), pose SEUL sur `main`. Aujourd'hui deux etats du meme dossier 82-21 ne se parlent pas : `RegulatoryDossier` (ventes/models_regulatory.py:64-133, 7 statuts, FK chaine optionnelle `chantier` l.85-88) et `Installation.regime_8221/dossier_statut` (installations/models_installation.py:180-204), seuls lus par le gate (installations/services.py:1468-1477), la preparation (:1260) et le pack (:1927-1942). Le regime vient des seuls kWc (installations/regime.py:1-36) ; les pieces n'ont aucune source (ventes/regulatory_docs.py:25-62). Ce fichier fige : (1) `regime` sourcee — loi 82-21 art. 2-6 (BO 7400) et decret 2.25.100 (BO 7489 du 09/03/2026, en vigueur le 09/06/2026, art. 5, 11, 18) : declaration < 11 kW ; accord de raccordement de 11 kW a < 5 MW (BT ou MT, chez le distributeur) ; autorisation >= 5 MW (services deconcentres de l'energie, apres avis technique) ; (2) `niveaux` ; (3) `pieces` par etape avec sa source ; (4) `resume`, le statut UNIQUE servi au chantier (propriete : le dossier ; `source: saisie_chantier` seulement tant qu'aucun dossier n'est lie). REGLES ECRITES : le contrat n'ecrit AUCUN montant, AUCUN delai promis au client, jamais l'ANRE comme guichet ; `non_concerne` n'est JAMAIS le defaut d'un site C&I (puissance inconnue = `a_qualifier` vrai) ; `guichet_statut: a_confirmer` tant qu'un arrete (plateforme et formulaires, decret art. 25) n'est pas publie ; la puissance retenue = kW AC des onduleurs (`base_puissance: puissance_onduleur`), les kWc des panneaux a defaut d'onduleur connu (`base_puissance: puissance_panneaux`), decision du fondateur du 02/12/2026 ; le dossier sert les kWc du devis, donc `puissance_panneaux` ; les pieces marquees « a confirmer » restent affichees comme telles, jamais presentees comme certaines. Les valeurs de l'exemple sont ILLUSTRATIVES (saisies), jamais des defauts. `exemple` = accord de raccordement d'un site commercial BT ; `exemple_mt` = site MT.",
   "exemple": {
     "id": 57,
     "regime": {
@@ -12,7 +12,7 @@
       "guichet": "distributeur",
       "guichet_statut": "a_confirmer",
       "puissance_retenue_kw": 150,
-      "base_puissance": "a_confirmer_avec_le_distributeur",
+      "base_puissance": "puissance_panneaux",
       "a_qualifier": false
     },
     "niveaux": [
@@ -170,7 +170,7 @@
       "guichet": "distributeur",
       "guichet_statut": "a_confirmer",
       "puissance_retenue_kw": 1200,
-      "base_puissance": "a_confirmer_avec_le_distributeur",
+      "base_puissance": "puissance_panneaux",
       "a_qualifier": false
     },
     "niveau": "MT",

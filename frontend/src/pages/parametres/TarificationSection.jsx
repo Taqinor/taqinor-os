@@ -85,7 +85,7 @@ export default function TarificationSection() {
           pertes_systeme_pct: d.pertes_systeme_pct ?? '20.00',
           pvgis_actif: d.pvgis_actif ?? true,
           productible_manuel_kwh_kwc: d.productible_manuel_kwh_kwc ?? '1500.0',
-          inclinaison_defaut_deg: d.inclinaison_defaut_deg ?? 30,
+          inclinaison_defaut_deg: d.inclinaison_defaut_deg ?? 20, // fondateur 03/12/2026 : 20° (défaut du modèle)
           azimut_defaut_deg: d.azimut_defaut_deg ?? 0,
           // Charges fixes d'abonnement : vide = non déclarées (jamais 0 inventé).
           redevance_compteur_mad_mois: d.redevance_compteur_mad_mois ?? '',

@@ -110,10 +110,16 @@ class BuildDevisAutoServiceTest(TestCase):
                      if 'Panneau' in li.designation)
         self.assertEqual(int(panel.quantite), attendu)
         # La règle historique aurait dit 16 panneaux de 710 Wc : le devis ne
-        # doit surtout pas être tombé là-dessus par hasard.
+        # doit surtout pas être tombé là-dessus par hasard. Deux options aux
+        # champs divergents (le moteur recommande un champ « avec » à part —
+        # 15 panneaux contre 11 à 20°, 03/12/2026) : le kWc d'un devis est celui
+        # de l'option AVEC (QJR410, ``scenario._lignes_du_kwc``), celle du moteur.
+        from apps.ventes import services
+        avec = domaine_taille._panneaux_dimensionnement_horaire(
+            lead=lead, company=self.company, phase=services.phase_client_pour_dimensionnement(lead))[3]
         self.assertEqual(
             float(devis.etude_params['puissance_kwc']),
-            round(attendu * watt / 1000, 2))
+            round(((avec or {}).get('nb_panneaux') or attendu) * watt / 1000, 2))
         # U2 (fondateur 20/08/2026) — le lead ne dit rien de la batterie, donc
         # le devis propose LES DEUX options (et non plus le réseau seul).
         desigs = [li.designation for li in devis.lignes.all()]

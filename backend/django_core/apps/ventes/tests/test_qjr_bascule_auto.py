@@ -460,7 +460,7 @@ class LeDevisAutoDitSesSuppositions(_BaseAuto):
         self.assertEqual(set(par_champ), {'occupation_jour', 'facture_ete',
                                           'conso_mensuelle_kwh', 'inclinaison_deg'})
         self.assertEqual(par_champ['occupation_jour']['code'], 'suppose_presence')
-        self.assertIn('30° plein sud', par_champ['inclinaison_deg']['message'])
+        self.assertIn('20° plein sud', par_champ['inclinaison_deg']['message'])  # fondateur 03/12/2026
         # Aucun chiffre ne change : mêmes lignes que sans journal.
         temoin = build_devis_auto(lead=self._lead(facture_hiver=Decimal('600'),
                                                   email='temoin-adev123@example.com'),
