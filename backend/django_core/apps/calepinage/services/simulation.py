@@ -69,7 +69,7 @@ from .pvgis_serie import (
 )
 from . import irradiation_mensuelle as _irr
 from . import (etapes as _etapes, production_parties as _parties,
-              transposition as _transposition)
+               transposition as _transposition)
 from .a_renseigner import construire as construire_a_renseigner
 from .bifacial_sheds import CLE_HORIZONTALE_LEGALE
 from .horizon import profil_depuis_document
