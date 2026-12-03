@@ -340,13 +340,15 @@ class InstallationViewSet(ChantierAssistantMixin, oa.JsonOnlyMixin, CompanyScope
         sans trace ni restauration possible. Le patron est celui de
         `UsageGuardedDestroyMixin` (409 + message FR) ; la ligne AuditLog est
         déjà posée par le signal générique (`Installation` est dans
-        `apps.audit.signals.TRACKED_MODELS`), on ne la double donc pas."""
+        `apps.audit.signals.TRACKED_MODELS`), on ne la double donc pas.
+
+        Le directeur peut tout (03/12/2026) — passe-outre du seuil et refus
+        non franchissables : ``suppression_chantier.supprimer_chantier``."""
+        from ..suppression_chantier import supprimer_chantier
         inst = self.get_object()
-        raison = raison_blocage_suppression_chantier(inst)
-        if raison:
-            return Response({'detail': raison},
-                            status=status.HTTP_409_CONFLICT)
-        return super().destroy(request, *args, **kwargs)
+        supprimer_chantier(inst, request, raison_blocage_suppression_chantier(inst),
+                           self.perform_destroy)
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
     def perform_create(self, serializer):
         # CAD177 — la référence est attribuée côté serveur (`CHT-…`, même
@@ -421,6 +423,16 @@ class InstallationViewSet(ChantierAssistantMixin, oa.JsonOnlyMixin, CompanyScope
             serializer.instance.refresh_from_db()
             super().perform_update(serializer)
             inst = serializer.instance
+            # Le directeur peut tout (03/12/2026) — champs gelés d'un chantier
+            # clôturé modifiés sur passe-outre (le sérialiseur l'a accordé) :
+            # une ligne au journal, ancien → nouveau, dans cette transaction.
+            gel_franchi = getattr(serializer, 'passe_outre_gel_cloture', None)
+            if gel_franchi:
+                from core import passe_outre
+                passe_outre.tracer(
+                    inst, ('Modification des champs gelés du chantier clôturé '
+                           f'{inst.reference}'),
+                    request=self.request, changes=gel_franchi)
             # VX213 (b) — handoff AVAL : réassigner un chantier à un NOUVEAU
             # technicien le notifie (diff pré/post). Best-effort, ne lève
             # jamais ; uniquement sur un vrai changement de titulaire.

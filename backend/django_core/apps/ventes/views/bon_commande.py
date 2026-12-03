@@ -54,6 +54,47 @@ def _exiger_devis_du_bc(devis, client):
             'Le client du bon de commande doit être celui du devis.')
 
 
+def _dependances_bc(bc):
+    """Passe-outre du directeur (03/12/2026) — ce qui DÉPEND d'un bon de
+    commande et retient sa suppression ou son changement de devis : tout ce
+    qui pointe vers lui (livraisons, facture, chantier — lecture générique
+    ``_meta``, aucun import d'un autre app), ses mouvements de stock (par sa
+    référence, ``stock.selectors``) et une livraison sans trace (« Livré »).
+    Libellés français (« 1 facture »…) ; liste vide = rien n'en dépend. Ce
+    n'est PAS un gel par statut : jamais franchissable."""
+    from apps.stock.selectors import mouvements_par_reference
+    dependances = []
+    for relation in type(bc)._meta.related_objects:
+        nombre = (relation.related_model._base_manager
+                  .filter(**{relation.field.name: bc}).count())
+        if nombre:
+            meta = relation.related_model._meta
+            nom = str(meta.verbose_name if nombre == 1
+                      else meta.verbose_name_plural)
+            dependances.append(f'{nombre} {nom[:1].lower()}{nom[1:]}')
+    mouvements = mouvements_par_reference(bc.company, bc.reference).count()
+    if mouvements:
+        dependances.append('%d mouvement%s de stock' % (
+            mouvements, 's' if mouvements > 1 else ''))
+    if bc.statut == BonCommande.Statut.LIVRE and not dependances:
+        dependances.append('sa livraison (statut « Livré »)')
+    return dependances
+
+
+def _refus_dependances_bc(dependances, phrase, champs=None):
+    """Le 409 NON franchissable : ``phrase`` (celle de l'équipe, inchangée),
+    puis ce qui retient le bon de commande — ajouté pour le seul Directeur."""
+    from core.conflit_etat import ConflitEtat
+    corps = {
+        'detail': ('%s Passe-outre impossible tant que ceci en dépend : '
+                   '%s.') % (phrase, ', '.join(dependances)),
+        'dependances': dependances,
+    }
+    if champs:
+        corps['champs_refuses'] = champs
+    return ConflitEtat(corps)
+
+
 def _reserver_stock_bc_actif(company):
     """YDOCF7 — état du toggle société `reserver_stock_bc` (défaut OFF).
 
@@ -180,7 +221,10 @@ class BonCommandeViewSet(OrdreTotalMixin, CompanyScopedModelViewSet):
     parser_classes = [JSONParser]  # ENF11/D2 : aucun envoi de fichier
     # ASUP19 — aucun DELETE : un BC (confirmé, livré, facturé) ne s'efface pas
     # (livraisons en cascade, liens facture/chantier perdus) ; il s'ANNULE.
-    http_method_names = ['get', 'post', 'put', 'patch', 'head', 'options']
+    # Passe-outre du directeur (03/12/2026) — la route DELETE existe pour LUI
+    # seul (``destroy``) : tout autre compte reçoit le 405 d'hier, mot pour mot.
+    http_method_names = ['get', 'post', 'put', 'patch', 'delete', 'head',
+                         'options']
     # ARC5 — sweep TenantMixin : base transverse unique (CompanyScopedModelViewSet
     # = TenantMixin + ModelViewSet). get_queryset/perform_create/get_permissions
     # SURCHARGENT la base : le scoping société et la matrice 401/403/404 restent
@@ -314,11 +358,38 @@ class BonCommandeViewSet(OrdreTotalMixin, CompanyScopedModelViewSet):
         devis = serializer.validated_data.get('devis')
         figes = argent_modifie(serializer.instance, serializer.validated_data,
                                BC_CHAMPS_FIGES)
+        trace = None  # le passe-outre accordé, écrit quand le geste aboutit
         if figes and serializer.instance.statut != BonCommande.Statut.EN_ATTENTE:
-            raise ConflitEtat({
-                'detail': 'Un bon de commande confirmé ne change plus de '
-                          'devis ni de client.',
-                'champs_refuses': sorted(figes)})
+            # Passe-outre du directeur (03/12/2026) — gel par statut : marqué
+            # pour le Directeur, franchi avec l'en-tête. Jamais quand une
+            # livraison, une facture, un chantier ou un mouvement de stock
+            # dépend du BC (ses livraisons visent les lignes de l'ancien
+            # devis) : ce refus-là n'est pas franchissable.
+            from core import passe_outre
+            bc = serializer.instance
+            phrase = ('Un bon de commande confirmé ne change plus de devis '
+                      'ni de client.')
+            if passe_outre.est_directeur(self.request.user):
+                dependances = _dependances_bc(bc)
+                if dependances:
+                    raise _refus_dependances_bc(
+                        dependances, phrase, sorted(figes))
+            if not passe_outre.accorde(self.request):
+                raise passe_outre.refus(
+                    {'detail': phrase, 'champs_refuses': sorted(figes)},
+                    self.request,
+                    effet='Le bon de commande reprend le total et les lignes '
+                          'de son nouveau devis.')
+            trace = {
+                'geste': 'Changement de %s du bon de commande %s (« %s »)' % (
+                    ' et '.join(sorted(figes)), bc.reference,
+                    bc.get_statut_display()),
+                'changes': [{'field': champ,
+                             'old': str(getattr(getattr(bc, champ), 'pk', '')),
+                             'new': str(getattr(
+                                 serializer.validated_data.get(champ), 'pk',
+                                 ''))}
+                            for champ in sorted(figes)]}
         with transaction.atomic():
             if devis is not None and devis.pk != serializer.instance.devis_id:
                 Devis.objects.select_for_update().filter(pk=devis.pk).first()
@@ -330,7 +401,42 @@ class BonCommandeViewSet(OrdreTotalMixin, CompanyScopedModelViewSet):
                 _exiger_devis_du_bc(
                     serializer.validated_data.get('devis', instance.devis),
                     serializer.validated_data.get('client', instance.client))
+            if trace:
+                # Dans la transaction, après les refus restants : la ligne de
+                # journal n'existe que si le changement a réellement eu lieu.
+                from core import passe_outre
+                passe_outre.tracer(serializer.instance, trace['geste'],
+                                   request=self.request,
+                                   changes=trace['changes'])
             super().perform_update(serializer)  # TenantMixin : société serveur
+
+    def destroy(self, request, *args, **kwargs):
+        """ASUP19 — un bon de commande ne se supprime pas : il s'ANNULE. Tout
+        compte reçoit le 405 d'hier. Passe-outre du directeur (03/12/2026) :
+        le Directeur reçoit le refus marqué et, avec l'en-tête, supprime le BC
+        tant que rien n'en dépend (livraison, facture, chantier, mouvement de
+        stock — sinon 409 qui les liste, jamais franchissable)."""
+        from rest_framework.exceptions import MethodNotAllowed
+        from core import passe_outre
+        if not passe_outre.est_directeur(request.user):
+            raise MethodNotAllowed(request.method)
+        bc = self.get_object()
+        phrase = 'Un bon de commande ne se supprime pas : annulez-le.'
+        dependances = _dependances_bc(bc)
+        if dependances:
+            raise _refus_dependances_bc(dependances, phrase)
+        devis_ref = getattr(bc.devis, 'reference', '') if bc.devis_id else ''
+        # Trace et suppression dans UNE transaction : pas de ligne de journal
+        # pour un bon de commande qui existe encore.
+        with transaction.atomic():
+            passe_outre.franchir(
+                {'detail': phrase},
+                request=request, objet=bc, action='delete',
+                geste='Suppression du bon de commande %s (« %s »)' % (
+                    bc.reference, bc.get_statut_display()),
+                effet=(f'Le devis {devis_ref} n’a plus de bon de commande.'
+                       if devis_ref else 'Le bon de commande disparaît.'))
+            return super().destroy(request, *args, **kwargs)
 
     @extend_schema(request=None, responses=BonCommandeSerializer)
     @action(detail=True, methods=['post'], url_path='confirmer',

@@ -116,6 +116,11 @@ CLES_GARANTIE = ('cle', 'designation', 'duree_mois', 'duree_libelle',
                  'garant', 'detail', 'fin')
 CLES_CONSEIL = ('rubrique', 'titre', 'texte')
 
+#: Passe-outre du directeur (03/12/2026) : un acte signé rouvert garde dans
+#: ``preuve[CLE_VERSIONS_SIGNEES]`` chacune de ses versions signées (preuve,
+#: signataire, contenu figé) — jamais perdues.
+CLE_VERSIONS_SIGNEES = 'versions_signees'
+
 #: Défauts décidés par Reda (conception § 9) et choix C5.
 DELAI_EXECUTION_DEFAUT_JOURS = 30
 GARANTIE_INSTALLATION_DEFAUT_MOIS = 24

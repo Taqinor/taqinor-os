@@ -306,3 +306,213 @@ class TestPaiementProtege(TestCase):
             facture.delete()
         self.assertTrue(Facture.objects.filter(pk=facture.pk).exists())
         self.assertTrue(Paiement.objects.filter(pk=paiement.pk).exists())
+
+
+# ── Passe-outre du directeur (règle fondateur du 03/12/2026) ──────────────
+# « I want to be able to do everything, and even suppress a bill. » Les quatre
+# refus de ``perform_destroy`` sont des gels par statut : pour le Directeur
+# ils reviennent marqués ``passe_outre`` (avec l'effet annoncé) ; sur
+# l'en-tête, la facture part AVEC ce qui en dépend, et rien d'autre.
+
+ENTETE = {'HTTP_X_TAQINOR_PASSE_OUTRE': 'directeur'}
+PREFIXE_JOURNAL = 'Passe-outre du directeur'
+
+
+class TestPasseOutreSuppressionFacture(TestCase):
+    def setUp(self):
+        from apps.roles.models import Role
+        from apps.roles.permissions_registre import (
+            DIRECTEUR_PERMISSIONS, RESPONSABLE_PERMISSIONS,
+        )
+        self.company, _ = Company.objects.get_or_create(
+            slug='aud103-po-co', defaults={'nom': 'AUD103 Passe-outre'})
+        # Directeur : rôle fin (patron ``make_directeur``, AUD326).
+        role_dir = Role.objects.create(
+            company=self.company, nom=f'Directeur {_nxt()}', est_systeme=True,
+            permissions=list(DIRECTEUR_PERMISSIONS))
+        self.directeur = User.objects.create_user(
+            username=f'aud103_po_dir_{_nxt()}', password='x',
+            company=self.company)
+        self.directeur.role = role_dir
+        self.directeur.save(update_fields=['role'])
+        role_resp = Role.objects.create(
+            company=self.company, nom=f'Responsable {_nxt()}',
+            permissions=list(RESPONSABLE_PERMISSIONS))
+        self.responsable = User.objects.create_user(
+            username=f'aud103_po_resp_{_nxt()}', password='x',
+            company=self.company)
+        self.responsable.role = role_resp
+        self.responsable.save(update_fields=['role'])
+        self.api_dir = _auth(self.directeur)
+        self.api_resp = _auth(self.responsable)
+        self.client_obj = Client.objects.create(
+            company=self.company, nom='AUD103', prenom='Passe-outre',
+            email='aud103-po@example.com', telephone='+212600000113')
+        self.produit = Produit.objects.create(
+            company=self.company, nom='Onduleur', sku=f'AUD103-PO-{_nxt()}',
+            prix_vente=Decimal('5000'), quantite_stock=10)
+
+    def _facture(self, statut=Facture.Statut.EMISE, reference=None):
+        facture = Facture.objects.create(
+            company=self.company, client=self.client_obj, statut=statut,
+            reference=(f'FAC-AUD103PO-{_nxt():04d}' if reference is None
+                       else reference),
+            taux_tva=Decimal('20'))
+        LigneFacture.objects.create(
+            facture=facture, produit=self.produit, designation='Onduleur',
+            quantite=Decimal('1'), prix_unitaire=Decimal('5000'),
+            taux_tva=Decimal('20'))
+        return facture
+
+    def _paiement(self, facture, montant):
+        return Paiement.objects.create(
+            company=self.company, facture=facture, montant=Decimal(montant),
+            date_paiement=date(2026, 11, 2), mode='virement')
+
+    def _avoir(self, facture):
+        return Avoir.objects.create(
+            company=self.company, reference=f'AVO-AUD103PO-{_nxt()}',
+            facture=facture, client=self.client_obj,
+            statut=Avoir.Statut.EMISE, taux_tva=Decimal('20'),
+            montant_ht=Decimal('100'), montant_tva=Decimal('20'),
+            montant_ttc=Decimal('120'))
+
+    def _url(self, facture):
+        return f'/api/django/ventes/factures/{facture.id}/'
+
+    def _journal(self, facture_pk):
+        from django.apps import apps as django_apps
+        AuditLog = django_apps.get_model('audit', 'AuditLog')
+        return AuditLog.objects.filter(
+            object_id=str(facture_pk), detail__startswith=PREFIXE_JOURNAL)
+
+    def test_sans_entete_409_marque_pour_le_directeur_seulement(self):
+        from apps.facturation.suppression import REFUS_NON_BROUILLON
+        facture = self._facture()
+        self._paiement(facture, '1000')
+        self._paiement(facture, '2000')
+        self._avoir(facture)
+        r = self.api_dir.delete(self._url(facture))
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertEqual(r.data['detail'], REFUS_NON_BROUILLON['detail'])
+        self.assertEqual(r.data['passe_outre'], 'directeur')
+        self.assertIn('2 paiements', r.data['passe_outre_effet'])
+        self.assertIn('1 avoir seront supprimés avec elle.',
+                      r.data['passe_outre_effet'])
+        self.assertIn('laissera un trou', r.data['passe_outre_effet'])
+        r = self.api_resp.delete(self._url(facture))
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertEqual(r.data['detail'], REFUS_NON_BROUILLON['detail'])
+        self.assertNotIn('passe_outre', r.data)
+        self.assertNotIn('passe_outre_effet', r.data)
+        self.assertTrue(Facture.objects.filter(pk=facture.pk).exists())
+        self.assertEqual(facture.paiements.count(), 2)
+        self.assertFalse(self._journal(facture.pk).exists())
+
+    def test_entete_responsable_reste_409(self):
+        facture = self._facture()
+        self._paiement(facture, '1000')
+        r = self.api_resp.delete(self._url(facture), **ENTETE)
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertNotIn('passe_outre', r.data)
+        self.assertTrue(Facture.objects.filter(pk=facture.pk).exists())
+        self.assertEqual(facture.paiements.count(), 1)
+        self.assertFalse(self._journal(facture.pk).exists())
+
+    def test_entete_directeur_supprime_la_facture_et_ses_dependances(self):
+        from apps.ventes.models import AffectationPaiement, NoteDebit
+        facture = self._facture(statut=Facture.Statut.PAYEE)
+        p1 = self._paiement(facture, '1000')
+        p2 = self._paiement(facture, '2000')
+        avoir = self._avoir(facture)
+        note = NoteDebit.objects.create(
+            company=self.company, reference=f'ND-AUD103PO-{_nxt()}',
+            facture=facture, client=self.client_obj, statut='emise',
+            motif='Complément', montant_ht=Decimal('100'),
+            montant_tva=Decimal('20'), montant_ttc=Decimal('120'))
+        # Une avance du client ventilée sur elle : détachée, jamais supprimée.
+        avance = Paiement.objects.create(
+            company=self.company, facture=None, client=self.client_obj,
+            montant=Decimal('500'), date_paiement=date(2026, 11, 3),
+            mode='virement',
+            statut_affectation=Paiement.StatutAffectation.AFFECTE)
+        AffectationPaiement.objects.create(
+            company=self.company, paiement=avance, facture=facture,
+            montant=Decimal('500'))
+        # Une AUTRE facture du même client, et son paiement : intactes.
+        autre = self._facture()
+        p_autre = self._paiement(autre, '700')
+        reference, pk = facture.reference, facture.pk
+
+        r = self.api_dir.delete(self._url(facture), **ENTETE)
+        self.assertEqual(r.status_code, 204, getattr(r, 'data', r))
+        self.assertFalse(Facture.objects.filter(pk=pk).exists())
+        self.assertFalse(Paiement.objects.filter(pk__in=[p1.pk, p2.pk]).exists())
+        self.assertFalse(Avoir.objects.filter(pk=avoir.pk).exists())
+        self.assertFalse(NoteDebit.objects.filter(pk=note.pk).exists())
+        self.assertFalse(LigneFacture.objects.filter(facture_id=pk).exists())
+        # Rien d'autre : l'autre facture, son paiement, l'avance du client.
+        self.assertTrue(Facture.objects.filter(pk=autre.pk).exists())
+        self.assertTrue(Paiement.objects.filter(pk=p_autre.pk).exists())
+        avance.refresh_from_db()
+        self.assertFalse(avance.affectations.exists())
+        self.assertEqual(avance.statut_affectation,
+                         Paiement.StatutAffectation.NON_AFFECTE)
+        # Une seule ligne de journal, qui dit ce qui est parti.
+        ligne = self._journal(pk).get()
+        self.assertEqual(ligne.action, 'delete')
+        self.assertIn(reference, ligne.detail)
+        champs = {c['field']: c for c in ligne.changes}
+        self.assertEqual(champs['reference']['old'], reference)
+        self.assertEqual(champs['statut']['old'], Facture.Statut.PAYEE)
+        self.assertEqual(champs['paiements']['old'], '2 (3000.00 MAD)')
+        self.assertEqual(champs['avoirs']['old'], avoir.reference)
+        self.assertEqual(champs['notes_debit']['old'], note.reference)
+        self.assertIn('total_ttc', champs)
+
+    def test_numero_le_plus_haut_de_la_serie_est_repris(self):
+        """L'effet dit la vérité de ``numeroter_a_l_emission`` : le plus haut
+        numéro du seau courant, libéré, est celui que la série redonne."""
+        from core.numbering import next_reference
+        reference = next_reference(Facture, 'FAC', self.company)
+        facture = self._facture(reference=reference)
+        r = self.api_dir.delete(self._url(facture))
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertIn(f'Son numéro {reference} sera repris par la prochaine '
+                      'facture émise.', r.data['passe_outre_effet'])
+        r = self.api_dir.delete(self._url(facture), **ENTETE)
+        self.assertEqual(r.status_code, 204, getattr(r, 'data', r))
+        self.assertEqual(next_reference(Facture, 'FAC', self.company),
+                         reference)
+
+    def test_brouillon_provisoire_sans_dependance_inchange(self):
+        """Le cas de l'équipe ne passe par aucun passe-outre : pas de
+        journal « Passe-outre », même avec l'en-tête."""
+        facture = Facture.objects.create(
+            company=self.company, client=self.client_obj, reference='',
+            statut=Facture.Statut.BROUILLON, taux_tva=Decimal('20'))
+        r = self.api_dir.delete(self._url(facture), **ENTETE)
+        self.assertEqual(r.status_code, 204, getattr(r, 'data', r))
+        self.assertFalse(self._journal(facture.pk).exists())
+
+    def test_paiement_sur_une_remise_bloque_meme_le_directeur(self):
+        """Une remise d'encaissement est un AUTRE document (bordereau de
+        plusieurs encaissements) : jamais modifiée par ce passe-outre."""
+        from apps.ventes.models import (
+            LigneRemiseEncaissement, RemiseEncaissement,
+        )
+        facture = self._facture()
+        paiement = self._paiement(facture, '1000')
+        remise = RemiseEncaissement.objects.create(
+            company=self.company, technicien=self.responsable,
+            reference=f'REM-AUD103PO-{_nxt()}', date_collecte=date(2026, 11, 2),
+            montant_declare=Decimal('1000'))
+        LigneRemiseEncaissement.objects.create(remise=remise, paiement=paiement)
+        for extra in ({}, ENTETE):
+            r = self.api_dir.delete(self._url(facture), **extra)
+            self.assertEqual(r.status_code, 409, r.data)
+            self.assertIn(remise.reference, r.data['detail'])
+            self.assertNotIn('passe_outre', r.data)
+        self.assertTrue(Facture.objects.filter(pk=facture.pk).exists())
+        self.assertTrue(Paiement.objects.filter(pk=paiement.pk).exists())
+        self.assertFalse(self._journal(facture.pk).exists())

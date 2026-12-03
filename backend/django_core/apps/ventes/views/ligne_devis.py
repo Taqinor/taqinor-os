@@ -133,6 +133,19 @@ class LigneDevisViewSet(SansMontantsVenteMixin, CompanyScopedModelViewSet):
             return qs
         return qs.none()
 
+    def initial(self, request, *args, **kwargs):
+        # Passe-outre du directeur — cette vue écrit la trace à sa réponse.
+        from ..domain.modifiabilite import suivre_passe_outre
+        suivre_passe_outre(request)
+        super().initial(request, *args, **kwargs)
+
+    def finalize_response(self, request, response, *args, **kwargs):
+        response = super().finalize_response(request, response, *args,
+                                             **kwargs)
+        from ..domain.modifiabilite import tracer_passe_outre_edition
+        tracer_passe_outre_edition(request, response.status_code)
+        return response
+
     def get_permissions(self):
         if self.action in READ_ACTIONS:
             return [LectureDuModule()]  # APFS108
@@ -174,14 +187,23 @@ class LigneDevisViewSet(SansMontantsVenteMixin, CompanyScopedModelViewSet):
         # corps {'devis'} et son texte CONSERVÉS pour un devis clos ; un devis
         # remplacé/archivé reçoit la raison du prédicat. ENF11 : c'est l'ÉTAT
         # du devis qui s'oppose (la requête est valide) — 409, plus 400.
-        from ..domain.modifiabilite import LIGNES, verdict
+        #
+        # Passe-outre du directeur (03/12/2026) — le gel d'un devis ACTIF
+        # accepté / refusé / expiré est marqué pour un Directeur et franchi
+        # avec l'en-tête : la ligne s'écrit par le chemin normal (re-tarif,
+        # échéancier re-basé). Un devis remplacé ou archivé : jamais.
+        from ..domain.modifiabilite import (
+            LIGNES, marquer_refus_edition, passe_outre_edition, verdict)
         if devis is None:
             return
         v = verdict(devis, LIGNES)
         if not v['modifiable']:
-            raise ConflitEtat({'devis': (
+            if passe_outre_edition(devis, LIGNES, self.request):
+                return
+            raise ConflitEtat(marquer_refus_edition({'devis': (
                 'Devis figé — révisez-le (reviser) pour le modifier.'
-                if devis.is_active else v['raison_non_modifiable'])})
+                if devis.is_active else v['raison_non_modifiable'])},
+                devis, self.request))
 
     def _check_devis_inchange(self, serializer):
         """QJR516 — une ligne ne CHANGE jamais de devis : ``PATCH {devis}``

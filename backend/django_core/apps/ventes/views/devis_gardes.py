@@ -16,30 +16,45 @@ from rest_framework import status
 from rest_framework.response import Response
 
 
-def _refus_modifiabilite(devis, geste):
+def _refus_modifiabilite(devis, geste, request=None):
     """QJR516 — la garde d'édition UNIQUE des vues : ``True`` si le geste
     est REFUSÉ sur ce devis (prédicat ``domain/modifiabilite``). L'appelant
     répond alors ``_reponse_non_modifiable`` (409). Lit le statut, ne
-    l'écrit jamais (règle #4)."""
-    from ..domain.modifiabilite import est_modifiable
-    return not est_modifiable(devis, geste)
+    l'écrit jamais (règle #4).
+
+    Passe-outre du directeur (03/12/2026) — avec ``request`` (écritures
+    seulement), un gel par statut d'un devis ACTIF franchi par le Directeur
+    (en-tête) n'est plus un refus : le geste suit son chemin normal et sa
+    trace est écrite à la réponse. Sans ``request`` : la règle de l'équipe."""
+    from ..domain.modifiabilite import est_modifiable, passe_outre_edition
+    if est_modifiable(devis, geste):
+        return False
+    return not (request is not None
+                and passe_outre_edition(devis, geste, request))
 
 
-def _reponse_non_modifiable(devis, geste, message_statut=None):
+def _reponse_non_modifiable(devis, geste, message_statut=None, request=None):
     """QJR516 — la réponse 409 ``{detail, statut, revision_possible}`` d'un
     geste refusé. ``message_statut`` (avec ``%s`` = statut affiché) conserve
     le texte historique d'une garde existante pour un devis ACTIF ; un devis
-    remplacé ou archivé reçoit la raison du prédicat."""
-    from ..domain.modifiabilite import verdict
+    remplacé ou archivé reçoit la raison du prédicat. Avec ``request``, le
+    refus d'un gel par statut est marqué ``passe_outre`` pour un Directeur."""
+    from ..domain.modifiabilite import marquer_refus_edition, verdict
     v = verdict(devis, geste)
     if message_statut and devis.is_active:
         detail = message_statut % devis.get_statut_display()
     else:
         detail = v['raison_non_modifiable']
-    return Response(
-        {'detail': detail, 'statut': devis.statut,
-         'revision_possible': v['revision_possible']},
-        status=status.HTTP_409_CONFLICT)
+    corps = {'detail': detail, 'statut': devis.statut,
+             'revision_possible': v['revision_possible']}
+    marque = (marquer_refus_edition(dict(corps), devis, request)
+              if request is not None else corps)
+    if 'passe_outre' in marque:
+        # Clé par clé (littérales) : le contrat des formes (check_api_shapes)
+        # lit toujours ce dictionnaire.
+        corps['passe_outre'] = marque['passe_outre']
+        corps['passe_outre_effet'] = marque.get('passe_outre_effet', '')
+    return Response(corps, status=status.HTTP_409_CONFLICT)
 
 
 def _refus_verrou(devis, request):

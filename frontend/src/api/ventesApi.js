@@ -445,6 +445,9 @@ const ventesApi = {
   // XSAL12 — livraison partielle : { lignes: [{ligne_devis, quantite}], date_livraison?, note? }.
   livrerPartielBC: (id, data) => api.post(`/ventes/bons-commande/${id}/livrer-partiel/`, data),
   annulerBC: (id) => api.post(`/ventes/bons-commande/${id}/annuler/`),
+  // Passe-outre du directeur (03/12/2026) — DELETE ouvert au Directeur seul
+  // (405 pour tout autre compte) ; refus marqué → dialogue « Passer outre ».
+  deleteBonCommande: (id) => api.delete(`/ventes/bons-commande/${id}/`),
   creerFactureBC: (id) => api.post(`/ventes/bons-commande/${id}/creer-facture/`),
   // ZSAL8 — PDF imprimable du bon de commande (blob, aperçu/téléchargement inline).
   getBonCommandePdf: (id) => api.get(`/ventes/bons-commande/${id}/pdf/`, { responseType: 'blob' }),

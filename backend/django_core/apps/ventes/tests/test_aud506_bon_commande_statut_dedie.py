@@ -245,8 +245,11 @@ class ConvertirEnBcTests(TestCase):
         self.assertEqual(r.status_code, 200, r.data)
 
     def test_delete_bon_commande_refuse_405(self):
-        """ASUP19 — aucun DELETE de BC (même pour un Directeur, rôle livré) :
-        405, le BC et le lien de sa facture émise restent intacts."""
+        """ASUP19 — un BC facturé ne s'efface pas : le BC et le lien de sa
+        facture émise restent intacts. Passe-outre du directeur (03/12/2026)
+        — la route DELETE existe pour le Directeur seul (les autres comptes
+        gardent le 405, ``PasseOutreBonCommandeTests``) ; une facture en
+        dépend : 409 qui la LISTE, jamais franchissable, en-tête ou pas."""
         from apps.roles.models import Role
         from apps.roles.permissions_registre import CANONICAL_SYSTEM_ROLES
         from apps.ventes.models import Facture
@@ -261,9 +264,148 @@ class ConvertirEnBcTests(TestCase):
         facture = Facture.objects.create(
             company=self.company, client=self.client_obj, reference='FAC-ASUP19-0001',
             statut=Facture.Statut.EMISE, bon_commande=bc, montant_ttc=Decimal('1200'))
-        r = api.delete(f'/api/django/ventes/bons-commande/{bc.id}/')
-        self.assertEqual(r.status_code, 405, getattr(r, 'data', r.content))
+        for entetes in ({}, {'HTTP_X_TAQINOR_PASSE_OUTRE': 'directeur'}):
+            r = api.delete(f'/api/django/ventes/bons-commande/{bc.id}/',
+                           **entetes)
+            self.assertEqual(r.status_code, 409, getattr(r, 'data', r.content))
+            self.assertIn('1 facture', r.data['dependances'])
+            self.assertNotIn('passe_outre', r.data)
         self.assertTrue(BonCommande.objects.filter(pk=bc.pk).exists())
         facture.refresh_from_db()
         self.assertEqual(facture.bon_commande_id, bc.pk)
         self.assertEqual(self.api.get(f'/api/django/ventes/bons-commande/{bc.id}/').status_code, 200)
+
+
+# ── Passe-outre du directeur (règle fondateur du 03/12/2026) ───────────────
+
+ENTETE_PASSE_OUTRE = {'HTTP_X_TAQINOR_PASSE_OUTRE': 'directeur'}
+
+
+def _role_user(company, username, permissions):
+    from apps.roles.models import Role
+    role = Role.objects.create(company=company, nom=f'Rôle {username}',
+                               est_systeme=True, permissions=list(permissions))
+    user = User.objects.create_user(username=username, password='x',
+                                    company=company)
+    user.role = role
+    user.save(update_fields=['role'])
+    api = APIClient()
+    api.credentials(HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(user)}')
+    return api
+
+
+def _journal_passe_outre(objet_id):
+    from django.apps import apps as django_apps
+    AuditLog = django_apps.get_model('audit', 'AuditLog')
+    return AuditLog.objects.filter(
+        object_id=str(objet_id),
+        detail__startswith='Passe-outre du directeur')
+
+
+class PasseOutreBonCommandeTests(TestCase):
+    """BC confirmé : changer de devis / client, et supprimer. Règle de
+    l'équipe inchangée ; le Directeur passe outre avec l'en-tête tant que
+    rien ne dépend du BC (livraison, facture, chantier, mouvement de stock)."""
+
+    def setUp(self):
+        from apps.roles.permissions_registre import (
+            ADMIN_PERMISSIONS, DIRECTEUR_PERMISSIONS)
+        self.company = Company.objects.get_or_create(
+            slug='bc-passe-outre', defaults={'nom': 'BC Passe-outre'})[0]
+        self.directeur = _role_user(self.company, 'bcpo_dir',
+                                    DIRECTEUR_PERMISSIONS)
+        self.admin = _role_user(self.company, 'bcpo_adm', ADMIN_PERMISSIONS)
+        resp = User.objects.create_user(
+            username='bcpo_resp', password='x', role_legacy='responsable',
+            company=self.company)
+        self.responsable = APIClient()
+        self.responsable.credentials(
+            HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(resp)}')
+        self.client_obj = Client.objects.create(
+            company=self.company, nom='Client', prenom='BCPO',
+            telephone='+212600000711')
+        self.devis = Devis.objects.create(
+            company=self.company, reference='DEV-BCPO-0001',
+            client=self.client_obj, statut=Devis.Statut.ACCEPTE,
+            taux_tva=Decimal('20.00'))
+        self.d2 = Devis.objects.create(
+            company=self.company, reference='DEV-BCPO-0002',
+            client=self.client_obj, statut=Devis.Statut.ACCEPTE,
+            taux_tva=Decimal('20.00'))
+        self.bc = BonCommande.objects.create(
+            company=self.company, reference='BC-BCPO-0001',
+            client=self.client_obj, devis=self.devis,
+            statut=BonCommande.Statut.CONFIRME)
+        self.url = f'/api/django/ventes/bons-commande/{self.bc.id}/'
+
+    def test_changer_de_devis_quatre_cas(self):
+        r = self.directeur.patch(self.url, {'devis': self.d2.id},
+                                 format='json')
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertEqual(r.data['passe_outre'], 'directeur')
+        self.assertEqual(r.data['champs_refuses'], ['devis'])
+        r = self.responsable.patch(self.url, {'devis': self.d2.id},
+                                   format='json')
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertNotIn('passe_outre', r.data)
+        r = self.responsable.patch(self.url, {'devis': self.d2.id},
+                                   format='json', **ENTETE_PASSE_OUTRE)
+        self.assertEqual(r.status_code, 409, r.data)
+        self.bc.refresh_from_db()
+        self.assertEqual(self.bc.devis_id, self.devis.id)
+        r = self.directeur.patch(self.url, {'devis': self.d2.id},
+                                 format='json', **ENTETE_PASSE_OUTRE)
+        self.assertEqual(r.status_code, 200, r.data)
+        self.bc.refresh_from_db()
+        self.assertEqual(self.bc.devis_id, self.d2.id)
+        self.assertEqual(_journal_passe_outre(self.bc.id).count(), 1)
+
+    def test_changer_de_devis_avec_livraison_jamais_franchi(self):
+        from datetime import date
+        from apps.ventes.models_facturation import LivraisonBC
+        LivraisonBC.objects.create(company=self.company, bon_commande=self.bc,
+                                   date_livraison=date.today())
+        for entetes in ({}, ENTETE_PASSE_OUTRE):
+            r = self.directeur.patch(self.url, {'devis': self.d2.id},
+                                     format='json', **entetes)
+            self.assertEqual(r.status_code, 409, r.data)
+            self.assertNotIn('passe_outre', r.data)
+            self.assertTrue(r.data['dependances'])
+        self.bc.refresh_from_db()
+        self.assertEqual(self.bc.devis_id, self.devis.id)
+
+    def test_passe_outre_accorde_puis_refuse_ne_laisse_aucune_ligne(self):
+        """Le gel est franchi, puis le geste est refusé pour une AUTRE raison
+        (le devis visé porte déjà un bon de commande) : rien ne change, et le
+        journal ne dit pas qu'un passe-outre a eu lieu."""
+        from apps.ventes.domain import facturation_ops
+        BonCommande.objects.create(
+            company=self.company, reference='BC-BCPO-0002',
+            client=self.client_obj, devis=self.d2,
+            statut=BonCommande.Statut.EN_ATTENTE)
+        r = self.directeur.patch(self.url, {'devis': self.d2.id},
+                                 format='json', **ENTETE_PASSE_OUTRE)
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertIn(facturation_ops.MESSAGE_BC_EXISTANT, str(r.data))
+        self.assertNotIn('passe_outre', r.data)
+        self.bc.refresh_from_db()
+        self.assertEqual(self.bc.devis_id, self.devis.id)
+        self.assertFalse(_journal_passe_outre(self.bc.id).exists())
+
+    def test_supprimer_quatre_cas(self):
+        # Administrateur (palier admin, ``ventes_supprimer``, PAS Directeur) :
+        # le 405 d'hier, en-tête ou pas.
+        for entetes in ({}, ENTETE_PASSE_OUTRE):
+            r = self.admin.delete(self.url, **entetes)
+            self.assertEqual(r.status_code, 405,
+                             getattr(r, 'data', r.content))
+        r = self.directeur.delete(self.url)
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertEqual(r.data['passe_outre'], 'directeur')
+        self.assertIn('DEV-BCPO-0001', r.data['passe_outre_effet'])
+        self.assertTrue(BonCommande.objects.filter(pk=self.bc.pk).exists())
+        r = self.directeur.delete(self.url, **ENTETE_PASSE_OUTRE)
+        self.assertEqual(r.status_code, 204, getattr(r, 'data', r.content))
+        self.assertFalse(BonCommande.objects.filter(pk=self.bc.pk).exists())
+        self.assertTrue(Devis.objects.filter(pk=self.devis.pk).exists())
+        self.assertEqual(_journal_passe_outre(self.bc.pk).count(), 1)
