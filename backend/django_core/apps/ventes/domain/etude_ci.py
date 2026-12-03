@@ -860,8 +860,8 @@ def _borne_toit(res, devis, module, alertes):
     if pose_estimee:
         mode_pose = _pose_estimee(res)
     resultat = calepinage_services.contenance_surface_declaree(
-        surface, mode_pose=mode_pose, cotes_module_m=cotes,  # règles ≤ 2 : 30°, la borne imprimée
-        inclinaison_deg=pente if pente is not None else angle_toit_plat_du_devis(devis),
+        surface, mode_pose=mode_pose, cotes_module_m=cotes, inclinaison_deg=pente if pente is not None
+        else angle_toit_plat_du_devis(devis is None or regles_au_moins(devis, REGLES_CORRIGEES_2710)),
         latitude_deg=_point_du_site(site)[0], puissance_module_wc=pmax)
     if resultat.get('kwc') is None:
         alertes.append(_alerte('contenance_toit_inconnue', 'toit',

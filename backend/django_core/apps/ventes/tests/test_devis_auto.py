@@ -119,7 +119,7 @@ class BuildDevisAutoServiceTest(TestCase):
             lead=lead, company=self.company, phase=services.phase_client_pour_dimensionnement(lead))[3]
         self.assertEqual(
             float(devis.etude_params['puissance_kwc']),
-            round(((avec or {}).get('panneaux') or attendu) * watt / 1000, 2))
+            round(((avec or {}).get('nb_panneaux') or attendu) * watt / 1000, 2))
         # U2 (fondateur 20/08/2026) — le lead ne dit rien de la batterie, donc
         # le devis propose LES DEUX options (et non plus le réseau seul).
         desigs = [li.designation for li in devis.lignes.all()]
