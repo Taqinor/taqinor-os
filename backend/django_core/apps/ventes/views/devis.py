@@ -447,8 +447,9 @@ class DevisViewSet(OrdreTotalMixin, DevisEditionActionsMixin,
         l'équipe. Le Directeur supprime un devis ACTIF à tout statut TANT QUE
         RIEN N'EN DÉPEND (``dependances_suppression_devis`` : bon de commande,
         facture, chantier, signature du client, dossier, autre version…) :
-        sinon 409 qui LISTE ce qui le retient, jamais franchissable — chaque
-        document se retire d'abord par son propre geste. Un devis remplacé ou
+        sinon 409 qui garde la phrase de l'équipe et LISTE ce qui le retient,
+        jamais franchissable (un bon de commande, une facture ou un chantier
+        se retire d'abord par son propre geste). Un devis remplacé ou
         archivé reste de l'histoire (refus inchangé, non marqué)."""
         devis = self.get_object()
         if devis.statut == Devis.Statut.BROUILLON:
@@ -466,12 +467,12 @@ class DevisViewSet(OrdreTotalMixin, DevisEditionActionsMixin,
             dependances_suppression_devis, effet_suppression_devis)
         dependances = dependances_suppression_devis(devis)
         if dependances['bloquants']:
+            # La phrase de l'équipe reste en tête (inchangée, Directeur
+            # compris) ; ce qui retient le devis s'y ajoute pour lui seul.
             return Response({
-                'detail': ('Ce devis ne se supprime pas : %s en dépend%s. '
-                           'Retirez-les d’abord, chacun par son propre '
-                           'geste.') % (
-                    ', '.join(dependances['bloquants']),
-                    'ent' if len(dependances['bloquants']) > 1 else ''),
+                'detail': ('%s Passe-outre impossible tant que ceci en '
+                           'dépend : %s.') % (
+                    corps['detail'], ', '.join(dependances['bloquants'])),
                 'dependances': dependances['bloquants'],
             }, status=status.HTTP_409_CONFLICT)
         passe_outre.franchir(

@@ -183,3 +183,31 @@ jobs:
           name: vitest-${{ matrix.shard }}
           path: /tmp/vitest_${{ matrix.shard }}.log
           retention-days: 3
+  golden:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci --prefer-offline --no-audit --no-fund
+      - name: Recaler la capture de reference de FactureList (nouveau geste du directeur)
+        working-directory: frontend
+        run: |
+          npx vitest run src/pages/ventes/FactureList.golden.test.jsx -u 2>&1 | tail -25 | tee /tmp/golden_update.log || true
+          git status --short | tee /tmp/golden_status.txt
+          git diff --stat | tee -a /tmp/golden_status.txt
+          echo "===== RELECTURE sans mise a jour"
+          CI=true npx vitest run src/pages/ventes/FactureList.golden.test.jsx 2>&1 | tail -12 | tee /tmp/golden_verif.log || true
+          mkdir -p /tmp/golden && cp -r src/pages/ventes/factureList/__golden__ /tmp/golden/ && cp /tmp/golden_update.log /tmp/golden_status.txt /tmp/golden_verif.log /tmp/golden/
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: golden
+          path: /tmp/golden/
+          retention-days: 3

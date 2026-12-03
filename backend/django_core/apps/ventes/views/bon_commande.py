@@ -81,14 +81,13 @@ def _dependances_bc(bc):
     return dependances
 
 
-def _refus_dependances_bc(dependances, geste, champs=None):
-    """Le 409 NON franchissable qui liste ce qui retient ``geste``."""
+def _refus_dependances_bc(dependances, phrase, champs=None):
+    """Le 409 NON franchissable : ``phrase`` (celle de l'équipe, inchangée),
+    puis ce qui retient le bon de commande — ajouté pour le seul Directeur."""
     from core.conflit_etat import ConflitEtat
     corps = {
-        'detail': ('Ce bon de commande ne peut pas %s : %s en dépend%s. '
-                   'Retirez-les d’abord, chacun par son propre geste.') % (
-            geste, ', '.join(dependances),
-            'ent' if len(dependances) > 1 else ''),
+        'detail': ('%s Passe-outre impossible tant que ceci en dépend : '
+                   '%s.') % (phrase, ', '.join(dependances)),
         'dependances': dependances,
     }
     if champs:
@@ -367,16 +366,15 @@ class BonCommandeViewSet(OrdreTotalMixin, CompanyScopedModelViewSet):
             # devis) : ce refus-là n'est pas franchissable.
             from core import passe_outre
             bc = serializer.instance
+            phrase = ('Un bon de commande confirmé ne change plus de devis '
+                      'ni de client.')
             if passe_outre.est_directeur(self.request.user):
                 dependances = _dependances_bc(bc)
                 if dependances:
                     raise _refus_dependances_bc(
-                        dependances, 'changer de devis ni de client',
-                        sorted(figes))
+                        dependances, phrase, sorted(figes))
             passe_outre.franchir(
-                {'detail': 'Un bon de commande confirmé ne change plus de '
-                           'devis ni de client.',
-                 'champs_refuses': sorted(figes)},
+                {'detail': phrase, 'champs_refuses': sorted(figes)},
                 request=self.request, objet=bc,
                 geste='Changement de %s du bon de commande %s (« %s »)' % (
                     ' et '.join(sorted(figes)), bc.reference,
@@ -412,13 +410,13 @@ class BonCommandeViewSet(OrdreTotalMixin, CompanyScopedModelViewSet):
         if not passe_outre.est_directeur(request.user):
             raise MethodNotAllowed(request.method)
         bc = self.get_object()
+        phrase = 'Un bon de commande ne se supprime pas : annulez-le.'
         dependances = _dependances_bc(bc)
         if dependances:
-            raise _refus_dependances_bc(dependances, 'être supprimé')
+            raise _refus_dependances_bc(dependances, phrase)
         devis_ref = getattr(bc.devis, 'reference', '') if bc.devis_id else ''
         passe_outre.franchir(
-            {'detail': 'Un bon de commande ne se supprime pas : '
-                       'annulez-le.'},
+            {'detail': phrase},
             request=request, objet=bc, action='delete',
             geste='Suppression du bon de commande %s (« %s »)' % (
                 bc.reference, bc.get_statut_display()),

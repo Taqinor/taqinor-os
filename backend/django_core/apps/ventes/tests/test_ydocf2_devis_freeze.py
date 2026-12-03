@@ -375,11 +375,11 @@ class PasseOutreDirecteurDevisTests(TestCase):
     def test_etude_params_accepte_avec_entete(self):
         devis = self._devis(10, Devis.Statut.ACCEPTE)
         url = f'/api/django/ventes/devis/{devis.id}/etude-params/'
-        r = auth(self.directeur).patch(url, {'note_interne': 'x'},
+        r = auth(self.directeur).patch(url, {'recommended_option': 'Sans batterie'},
                                        format='json')
         self.assertEqual(r.status_code, 409, r.data)
         self.assertEqual(r.data['passe_outre'], 'directeur')
-        r = auth(self.directeur).patch(url, {'note_interne': 'x'},
+        r = auth(self.directeur).patch(url, {'recommended_option': 'Sans batterie'},
                                        format='json', **ENTETE_PASSE_OUTRE)
         self.assertEqual(r.status_code, 200, r.data)
         self.assertEqual(lignes_passe_outre(devis.id).count(), 1)
