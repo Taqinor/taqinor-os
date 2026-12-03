@@ -507,7 +507,17 @@ def rafraichir_etudes_du_devis(devis, *, force=False):
         rafraichir_profils_comparatifs_devis)
     from apps.ventes.electrical_service import (
         rafraichir_conception_electrique_devis)
+    from apps.ventes.domain.inclinaison_residentielle import plan_de_la_passe, plan_du_devis
 
+    # Revue 2 du 03/12/2026 (constat 5) — UN plan d'inclinaison pour les études
+    # de la passe : bloc horaire, dimensionnement et profils comparatifs ne
+    # peuvent plus diverger si PVGIS change d'avis entre deux calculs.
+    with plan_de_la_passe(devis, plan_du_devis(devis)):
+        return _quatre_etudes(devis, force, rafraichir_profils_comparatifs_devis,
+                              rafraichir_conception_electrique_devis)
+
+
+def _quatre_etudes(devis, force, rafraichir_profils_comparatifs_devis, rafraichir_conception_electrique_devis):
     return {
         'etude_horaire': rafraichir_etude_horaire_devis(devis, force=force),
         'dimensionnement': rafraichir_dimensionnement_devis(devis,

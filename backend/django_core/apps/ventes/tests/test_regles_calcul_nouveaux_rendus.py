@@ -418,6 +418,42 @@ class ReglesCalculTests(SimpleTestCase):
         self.assertEqual(journal_a_jour(journal, pose), {'alertes': []})
         self.assertEqual(plan(None), {'angle_deg': 10, 'source': 'fiche'})
 
+    def test_revue2_constat_5_une_passe_d_etudes_un_seul_plan(self):
+        # Revue 2 du 03/12/2026, constat 5 : chaque étude de la passe (bloc horaire,
+        # dimensionnement, profils comparatifs…) relisait la fiche et re-sondait
+        # PVGIS ; une réponse qui change en cours de passe rangeait un bloc à 10° et
+        # un dimensionnement à 20°. La passe pose UN plan, relu par toutes.
+        from apps.ventes.domain import etudes
+        from apps.ventes.domain import inclinaison_residentielle as IR
+        devis = SimpleNamespace(regles_calcul=14, date_creation=None, statut='brouillon', date_envoi=None,
+                                mode_installation='residentiel', etude_params={}, reference='DEV-TEST')
+        toit = {'inclinaison_deg': 10, 'type_toiture': 'tuiles', 'ville': 'Bouskoura', 'gps_lat': None, 'gps_lng': None}
+        sondes_a_10 = []
+
+        def pvgis(angle, *_a):  # à 10° : PVGIS répond une fois, puis se tait ; la table répond
+            if angle != 10:
+                return True
+            sondes_a_10.append(angle)
+            return len(sondes_a_10) == 1
+        vus = []
+
+        def etude(d, **_kw):
+            vus.append(IR.angle_du_devis(d))
+        cibles = [mock.patch.object(etudes, nom, side_effect=etude) for nom in (
+            'rafraichir_etude_horaire_devis', 'rafraichir_dimensionnement_devis', '_rafraichir_etude_ci',
+            '_rafraichir_etude_pompage')] + [mock.patch(nom, side_effect=etude) for nom in (
+                'apps.ventes.profils_comparatifs.rafraichir_profils_comparatifs_devis',
+                'apps.ventes.electrical_service.rafraichir_conception_electrique_devis')]
+        with mock.patch('apps.crm.selectors.toiture_pour_devis', return_value=toit), \
+                mock.patch.object(IR, '_pvgis_repond', side_effect=pvgis), \
+                mock.patch.object(IR, '_base_sert', return_value=False):
+            for cible in cibles:
+                cible.start()
+                self.addCleanup(cible.stop)
+            etudes.rafraichir_etudes_du_devis(devis)
+        self.assertEqual(vus, [10] * 6)
+        self.assertNotIn(IR.ATTRIBUT_PASSE, vars(devis))  # retiré après la passe
+
     def test_revue2_constat_6_ci_brouillon_seule_la_production_figee_fige_l_angle(self):
         # Revue 2 du 03/12/2026, constat 6 : un brouillon C&I sans production FIGÉE
         # suit la règle du jour (20°), même avec une production d'étude rangée
