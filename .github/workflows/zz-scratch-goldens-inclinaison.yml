@@ -1,0 +1,154 @@
+# TEMPORAIRE (03/12/2026) - recapture des goldens apres l'inclinaison supposee a 20 degres et la
+# pente de la fiche lue par l'etude residentielle, puis rejeu de TOUTE la suite backend sur un runner
+# (Docker local indisponible sur ce poste). Supprime avant la PR.
+name: zz-scratch-goldens-inclinaison
+
+on:
+  push:
+    branches: [claude/inclinaison-20-pente-fiche]
+
+concurrency:
+  group: zz-scratch-goldens-inclinaison
+  cancel-in-progress: true
+
+jobs:
+  ci-image-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image: ${{ steps.tag.outputs.image }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Calculer les etiquettes des images
+        id: tag
+        run: bash .github/ci-image/tag.sh "${{ github.repository }}" >> "$GITHUB_OUTPUT"
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: L'image est-elle deja publiee ?
+        id: exists
+        run: |
+          if docker manifest inspect "${{ steps.tag.outputs.image }}" >/dev/null 2>&1; then
+            echo "backend=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "backend=false" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: docker/setup-buildx-action@v3
+        if: ${{ steps.exists.outputs.backend != 'true' }}
+      - name: Construire et pousser ci-backend si elle manque
+        if: ${{ steps.exists.outputs.backend != 'true' }}
+        uses: docker/build-push-action@v6
+        with:
+          context: backend/django_core
+          file: .github/ci-image/Dockerfile
+          push: true
+          tags: ${{ steps.tag.outputs.image }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          provenance: false
+
+  goldens:
+    needs: ci-image-check
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    permissions:
+      contents: read
+      packages: read
+    defaults:
+      run:
+        shell: bash
+    container:
+      image: ${{ needs.ci-image-check.outputs.image }}
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+    services:
+      redis:
+        image: mirror.gcr.io/library/redis:7.4-alpine
+        ports:
+          - 6379:6379
+    env:
+      DJANGO_SETTINGS_MODULE: erp_agentique.settings.dev
+      DJANGO_SECRET_KEY: ci-only-secret-key-not-used-in-production
+      DJANGO_DEBUG: 'True'
+      DB_NAME: erp_db
+      DB_USER: erp_user
+      DB_PASSWORD: ci_password
+      DB_HOST: localhost
+      DB_PORT: '5432'
+      REDIS_HOST: redis
+      REDIS_PORT: '6379'
+      MINIO_ENDPOINT: localhost:9000
+      MINIO_ROOT_USER: erp_admin
+      MINIO_ROOT_PASSWORD: erp_minio_password
+      MINIO_BUCKET_PDF: erp-pdf
+      MINIO_BUCKET_UPLOADS: erp-uploads
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/backend-env
+        with:
+          testdb-cache-into: test_erp_db
+          prebuilt-image: 'true'
+          testdb-save: 'false'
+      - name: Avant capture - quels goldens sont rouges ?
+        working-directory: backend/django_core
+        run: |
+          python manage.py test \
+            apps.ventes.tests.test_split_devis_horaire \
+            apps.ventes.tests.test_split_devis_public \
+            apps.ventes.tests.test_split_devis_domaine \
+            apps.ventes.tests.test_split_devis_solar \
+            apps.ventes.tests.test_conception_lead \
+            apps.ventes.tests.test_regles_calcul_rendu_origine \
+            apps.ventes.tests.test_moteur_golden_build_quote_data \
+            apps.ventes.tests.test_moteur_golden_legacy \
+            apps.ventes.tests.test_moteur_golden_options_pdf \
+            -v 1 --keepdb --parallel 4 2>&1 | tee /tmp/avant.log || true
+          echo "===== RESUME AVANT"; grep -E "^(FAIL|ERROR):|^Ran |^OK|^FAILED" /tmp/avant.log | sort | uniq -c | head -80
+      - name: Recapturer les goldens de comportement (SPLIT_GOLDEN_CAPTURE=1)
+        working-directory: backend/django_core
+        run: |
+          SPLIT_GOLDEN_CAPTURE=1 python manage.py test \
+            apps.ventes.tests.test_split_devis_horaire \
+            apps.ventes.tests.test_split_devis_public \
+            apps.ventes.tests.test_split_devis_domaine \
+            -v 1 --keepdb 2>&1 | tee /tmp/capture_split.log || true
+      - name: Recapturer les goldens de conception (UPDATE_GOLDEN=1)
+        working-directory: backend/django_core
+        run: |
+          UPDATE_GOLDEN=1 python manage.py test \
+            apps.ventes.tests.test_conception_lead \
+            -v 1 --keepdb 2>&1 | tee /tmp/capture_conception.log || true
+      - name: Ce que la capture a change
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE" || true
+          git status --short | tee /tmp/git_status.txt
+          git diff --stat | tee /tmp/git_diffstat.txt
+          git diff > /tmp/goldens.diff || true
+      - name: Rejouer TOUTE la suite backend (comme la CI, sans pdf ni slow)
+        working-directory: backend/django_core
+        run: |
+          python manage.py test -v 1 --exclude-tag=pdf --exclude-tag=slow --parallel 4 --keepdb 2>&1 | tee /tmp/rejeu.log || true
+          echo "===== RESUME REJEU"; grep -E "^(FAIL|ERROR):|^Ran |^OK|^FAILED" /tmp/rejeu.log | sort | uniq -c | head -120
+      - name: Rejouer les tests etiquetes pdf (surface nocturne)
+        working-directory: backend/django_core
+        run: |
+          python manage.py test -v 1 --tag=pdf --parallel 4 --keepdb 2>&1 | tee /tmp/rejeu_pdf.log || true
+          echo "===== RESUME PDF"; grep -E "^(FAIL|ERROR):|^Ran |^OK|^FAILED" /tmp/rejeu_pdf.log | sort | uniq -c | head -120
+      - name: Rassembler les sorties
+        if: always()
+        run: |
+          mkdir -p /tmp/sortie
+          cp -r backend/django_core/apps/ventes/tests/golden /tmp/sortie/golden
+          cp /tmp/*.log /tmp/git_status.txt /tmp/git_diffstat.txt /tmp/goldens.diff /tmp/sortie/ 2>/dev/null || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: goldens-inclinaison
+          path: /tmp/sortie/
+          retention-days: 3
