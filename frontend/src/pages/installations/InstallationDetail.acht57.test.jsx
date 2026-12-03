@@ -56,6 +56,11 @@ vi.mock('../../api/crmApi', async () => (await import('../../test/selectNatif'))
 vi.mock('../../api/ventesApi', async () => (await import('../../test/selectNatif')).ventesApiMock)
 
 const renderDetail = (row) => renderInstallationDetail({ ...row })
+// Passe-outre du directeur (03/12/2026) — `useEstDirecteur` : rôle fin portant
+// `journal_activite_voir` ; l'Administrateur à rôle fin ne l'est pas.
+const CODES_CHANTIER = ['installation_gerer', 'intervention_gerer', 'equipement_gerer']
+const AUTH_EQUIPE = { role: 'admin', role_nom: 'Administrateur', permissions: CODES_CHANTIER }
+const AUTH_DIRECTEUR = { role: 'admin', role_nom: 'Directeur', permissions: [...CODES_CHANTIER, 'journal_activite_voir'] }
 
 beforeEach(() => {
   db[1] = { id: 1, reference: 'CH-1', statut: 'materiel_commande', annule: false, notes: '' }
@@ -106,13 +111,23 @@ describe('InstallationDetail — ACHT57 diff + resynchronisation', () => {
 
   it('chantier clôturé : champ gelé grisé et enregistrement réussi', async () => {
     const user = userEvent.setup()
-    renderDetail(db[3])
+    // Passe-outre (03/12/2026) : un compte hérité « admin » est Directeur ; le
+    // gel de l'ÉQUIPE se vérifie avec un Administrateur à rôle fin.
+    renderInstallationDetail({ ...db[3] }, AUTH_EQUIPE)
     expect(await screen.findByLabelText('Puissance installée (kWc)')).toBeDisabled()
+    expect(screen.queryByRole('button', { name: 'Supprimer le chantier' })).toBeNull()
     await user.type(screen.getByLabelText('Notes'), 'Clos')
     await user.click(screen.getByRole('button', { name: 'Mettre à jour' }))
     await waitFor(() => expect(db[3].notes).toBe('Clos'))
     expect(db[3].puissance_installee_kwc).toBe(6.5)
     expect(screen.queryByText(/Champ gelé/)).toBeNull()
+  })
+
+  it('chantier clôturé, Directeur : champ gelé modifiable (note) et suppression offerte', async () => {
+    renderInstallationDetail({ ...db[3] }, AUTH_DIRECTEUR)
+    expect(await screen.findByLabelText('Puissance installée (kWc)')).toBeEnabled()
+    expect(screen.getByText(/Chantier clôturé : modifiable par vous seul/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Supprimer le chantier' })).toBeInTheDocument()
   })
 
   // ACHT102 — le formulaire « mise en service » suit le serveur comme `fields`.
