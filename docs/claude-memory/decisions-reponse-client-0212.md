@@ -89,6 +89,27 @@ mêmes questions.
   (`COUPURE_VISITE_AVANT_SIGNATURE = (2026, 12, 2)`, les devis envoyés le 02/12 en profitent). Les devis commerce,
   industrie et pompage annonçaient déjà la visite d'abord.
 
+- **Inclinaison supposée : 20° au lieu de 30°** (Reda, 03/12/2026 : « change all my ERP default tilt to 20 degrees
+  instead of 30 now ») : partout où l'ERP SUPPOSE une inclinaison (aucune déclarée ni mesurée), 20° plein sud, sur
+  des tables PVGIS relevées à 20° (`apps/parametres/pvgis_reference_20.py`) ; réglage société
+  `inclinaison_defaut_deg` à 20. Mesuré le jour même : −1,6 % de production annuelle en moyenne sur les 32 villes
+  (Casablanca −1,7 %), davantage l'été, moins l'hiver. Le site public garde ses propres hypothèses (10 à 15°).
+- **L'angle RANGÉ avec l'étude décide, jamais la date d'envoi** (relecture indépendante du 03/12/2026) : chaque
+  production rangée porte l'angle qui l'a calculée ; un bloc sans angle date d'avant et vaut 30° ; tout ce qui
+  s'affiche à côté d'une étude (page en ligne, courbes, cartes de tailles) lit cet angle, brouillons compris ;
+  seul un calcul NEUF prend la règle du jour. Un devis sorti du brouillon ne relit jamais la fiche. Le C&I suit
+  l'angle de sa production figée, le pompage celui de son étude rangée.
+- **La pente de la fiche est lue par l'étude résidentielle** (Reda, 03/12/2026 : « recalculate his quote with 10
+  degrees tilt », puis « Yes, add it ») : « Inclinaison / pente (°) » saisie sur la fiche du lead (0 < pente ≤ 90,
+  hors terrasse béton où les panneaux sont sur châssis) ⇒ l'étude rapide résidentielle demande à PVGIS la
+  production à cette pente ; vide ⇒ 20°. PVGIS muet ⇒ 20° et l'alerte du devis le dit. Remplace, pour la PENTE
+  seulement, la décision D7 du 29/08/2026 (« CRM seulement ») : aucun coefficient inventé. Orientation et ombrage
+  restent hors du calcul rapide. Lead 1768 à 10° : production −5,5 %, économies −1,9 % (18 190 kWh, 26 405 MAD/an,
+  5,3 ans au lieu de 19 243 kWh, 26 910 MAD, 5,2 ans).
+- **Assurance dans une réponse client** (Reda, 03/12/2026) : citer la garantie décennale du partenaire pour la
+  fixation des structures des panneaux sur le toit ; ne pas parler d'une attestation de responsabilité civile à
+  nous.
+
 ## Faits vérifiés sur les textes (relecteur indépendant, 02/12/2026)
 
 - Régime de déclaration (décret art. 6 à 10, lu sur le texte arabe, aucune édition française trouvée) : le déclarant
