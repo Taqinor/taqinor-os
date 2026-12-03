@@ -39,6 +39,7 @@ import { todayLocalIso } from '../../lib/dateLocale.js'
 import { TableauLignes } from '../../ui/TableauDefilant'
 import EnteteVentes from '../../features/ventes/EnteteVentes'
 import { creerSoumission } from '../../lib/soumission'
+import { useEstDirecteur } from '../../hooks/useHasPermission'
 
 const STATUT_DISPLAY = {
   en_attente: 'En attente',
@@ -62,6 +63,10 @@ export default function BonCommandeList() {
 
   // APX17 — confirmation maison (Radix), jamais la popup du système.
   const { confirm } = useConfirmDialog()
+  // Passe-outre du directeur (03/12/2026) — « Supprimer » un BC n'est offert
+  // qu'au Directeur ; le serveur décide (refus marqué, ou 409 qui liste ce
+  // qui dépend du BC : livraison, facture, chantier, mouvement de stock).
+  const estDirecteur = useEstDirecteur()
 
   const [activeTab, setActiveTab] = useState('tous')
   const [search, setSearch]       = useState('')
@@ -142,6 +147,21 @@ export default function BonCommandeList() {
       } else {
         setActionError(detail || 'Création de la facture impossible. Réessayez.')
       }
+    } finally {
+      setActionId(null)
+    }
+  }
+
+  const handleSupprimerBC = async (bc) => {
+    if (!(await confirm({ title: `Supprimer le BC ${bc.reference} ?`,
+      description: 'Le devis lié n’aura plus de bon de commande.', confirmLabel: 'Supprimer' }))) return
+    setActionId(bc.id)
+    setActionError('')
+    try {
+      await ventesApi.deleteBonCommande(bc.id)
+      dispatch(fetchBonsCommande())
+    } catch (err) {
+      setActionError(frenchError(err, 'Suppression impossible. Réessayez.'))
     } finally {
       setActionId(null)
     }
@@ -384,6 +404,12 @@ export default function BonCommandeList() {
                         <Button size="sm" variant="outline" loading={busy}
                                 onClick={() => doAction(annulerBC, bc.id, `Annuler le BC ${bc.reference} ?`)}>
                           Annuler
+                        </Button>
+                      )}
+                      {estDirecteur && (
+                        <Button size="sm" variant="destructive" loading={busy}
+                                onClick={() => handleSupprimerBC(bc)}>
+                          Supprimer
                         </Button>
                       )}
                     </div>

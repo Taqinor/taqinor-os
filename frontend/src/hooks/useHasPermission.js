@@ -78,9 +78,10 @@ export function useCanLireFiabilite() {
 // « Passer outre » (`lib/passeOutre.js`) fait le reste. Jamais une garde : le
 // serveur décide.
 export function useEstDirecteur() {
-  const permissions = useSelector((s) => s.auth.permissions) || []
-  const roleNom = useSelector((s) => s.auth.role_nom)
-  const role = useSelector((s) => s.auth.role)
+  // `?.` : un écran monté sans tranche `auth` (bancs de test) lit « pas Directeur ».
+  const permissions = useSelector((s) => s.auth?.permissions) || []
+  const roleNom = useSelector((s) => s.auth?.role_nom)
+  const role = useSelector((s) => s.auth?.role)
   if (roleNom) return permissions.includes('journal_activite_voir')
   return role === 'admin'
 }

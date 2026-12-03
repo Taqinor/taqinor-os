@@ -6,7 +6,8 @@
 // nommées une par une, jamais de spread.
 import DevisPresetPanel from '../DevisPresetPanel'
 import HistoriqueConfiguration from '../../../features/ventes/HistoriqueConfiguration'
-import { peutEditerDevis } from '../../../features/ventes/devisStatuts'
+import { peutEditerDevis, gelFranchissable, libelleStatutDevis } from '../../../features/ventes/devisStatuts'
+import { useEstDirecteur } from '../../../hooks/useHasPermission'
 import { Card, CardContent } from '../../../ui'
 import BadgePerime from '../../../features/calepinage/BadgePerime'
 import BlocCalepinageDevis from '../../../features/ventes/BlocCalepinageDevis'
@@ -18,8 +19,20 @@ export default function BlocsEditionComplete({
   editDevis, rechargerDevisRecompose, handlePresetApplied, enregistrerAvantModele,
   versionHistorique, revenirAVersion,
 }) {
+  // Passe-outre du directeur (03/12/2026) — BOQ électrique et lots restent
+  // ouverts au Directeur sur un accepté / refusé / expiré en vigueur, et une
+  // note courte lui dit le statut du devis qu'il modifie sur place.
+  const estDirecteur = useEstDirecteur()
+  const passeOutre = estDirecteur && editDevis?.modifiable !== true && gelFranchissable(editDevis)
   return (
     <>
+      {passeOutre && (
+        <p data-testid="devis-passe-outre-note" role="status"
+           className="rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-warning">
+          Devis « {libelleStatutDevis(editDevis.statut)} » : vous le modifiez sur place en tant que
+          Directeur — chaque enregistrement vous demandera de passer outre.
+        </p>
+      )}
       {/* VX18 — modèles de devis : appliquer un modèle remplace les lignes.
           APX16 — le panneau n'apparaissait QU'EN ÉDITION : on ne pouvait pas
           partir d'un modèle pour créer un devis, ce qui est pourtant le
@@ -50,8 +63,8 @@ export default function BlocsEditionComplete({
             <BadgePerime layoutStale={editDevis.layout_stale}
               layoutNbPanneaux={editDevis.layout_nb_panneaux} />
             <BlocCalepinageDevis devisId={editDevis.id} />
-            <AjouterBoqElectrique devisId={editDevis.id} modifiable={peutEditerDevis(editDevis)} onAjoute={rechargerDevisRecompose} />
-            <LotsMultiSites devisId={editDevis.id} modifiable={peutEditerDevis(editDevis)} onChange={rechargerDevisRecompose} />
+            <AjouterBoqElectrique devisId={editDevis.id} modifiable={peutEditerDevis(editDevis, { estDirecteur })} onAjoute={rechargerDevisRecompose} />
+            <LotsMultiSites devisId={editDevis.id} modifiable={peutEditerDevis(editDevis, { estDirecteur })} onChange={rechargerDevisRecompose} />
             <div>
               <p className="mb-2 text-sm font-semibold text-foreground">Pièces jointes</p>
               <AttachmentsPanel model="ventes.devis" id={editDevis.id} />

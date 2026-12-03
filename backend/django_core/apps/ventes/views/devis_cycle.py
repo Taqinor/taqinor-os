@@ -179,19 +179,26 @@ class DevisCycleActionsMixin:
         })
 
     @staticmethod
-    def _refus_derive_fige(devis):
+    def _refus_derive_fige(devis, request=None):
         """QJR588 — accepté / refusé / expiré / remplacé : 409 (CI #997
         fuzz : refus d'ÉTAT, corps inchangé) ``{detail, code: 'devis_fige'}``
-        (garde QJR516, statut LU)."""
+        (garde QJR516, statut LU). Passe-outre du directeur (03/12/2026) :
+        avec ``request``, le gel d'un devis ACTIF clos est marqué pour un
+        Directeur et franchi avec l'en-tête (jamais un devis remplacé)."""
         from ..domain.modifiabilite import (
-            LIGNES, DevisNonModifiable, exiger_modifiable)
+            DERIVE, LIGNES, DevisNonModifiable, exiger_modifiable,
+            marquer_refus_edition, passe_outre_edition)
         try:
             exiger_modifiable(devis, LIGNES)
         except DevisNonModifiable:
-            return Response(
-                {'detail': 'Devis figé — révisez-le (reviser) pour le '
-                           'modifier.', 'code': 'devis_fige'},
-                status=status.HTTP_409_CONFLICT)
+            if request is not None and passe_outre_edition(
+                    devis, DERIVE, request):
+                return None
+            corps = {'detail': 'Devis figé — révisez-le (reviser) pour le '
+                               'modifier.', 'code': 'devis_fige'}
+            if request is not None:
+                corps = marquer_refus_edition(corps, devis, request)
+            return Response(corps, status=status.HTTP_409_CONFLICT)
         return None
 
     @extend_schema(request=None,
@@ -207,7 +214,7 @@ class DevisCycleActionsMixin:
         sur place (envoyé : correction tracée) ; figé → 409 ``devis_fige``."""
         from ..domain.pipeline import reappliquer_lead
         devis = self.get_object()  # borné société
-        refus = self._refus_derive_fige(devis)
+        refus = self._refus_derive_fige(devis, request)
         if refus is not None:
             return refus
         resultat = reappliquer_lead(devis, user=request.user,
@@ -225,7 +232,7 @@ class DevisCycleActionsMixin:
         études octet-identiques). Figé → 409 ``devis_fige``."""
         from ..domain.pipeline import restamper_provenance
         devis = self.get_object()
-        refus = self._refus_derive_fige(devis)
+        refus = self._refus_derive_fige(devis, request)
         if refus is not None:
             return refus
         restamper_provenance(devis)
@@ -712,8 +719,9 @@ class DevisCycleActionsMixin:
         devis = self.get_object()
         if request.method == 'POST':
             # QJR516 — rattacher des lignes à un lot est une édition de LIGNES.
-            if _refus_modifiabilite(devis, 'LIGNES'):
-                return _reponse_non_modifiable(devis, 'LIGNES')
+            if _refus_modifiabilite(devis, 'LIGNES', request):
+                return _reponse_non_modifiable(devis, 'LIGNES',
+                                               request=request)
             # QJR648 — l'entrée est VALIDÉE avant toute écriture (un « ordre »
             # ou des « lignes » non numériques répondaient 500) et la création
             # + le rattachement tiennent dans UNE transaction : jamais de lot

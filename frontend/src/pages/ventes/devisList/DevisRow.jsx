@@ -95,7 +95,7 @@ export default function DevisRow({ d, ctx }) {
     conceptionOpenId, setConceptionOpenId,
     etudeOpenId, setEtudeOpenId,
     navigate, dispatch,
-    role, canDelete, canValiderVente, canSeePublicite, highlightId,
+    role, canDelete, estDirecteur = false, canValiderVente, canSeePublicite, highlightId,
     peutCreer = true, peutModifier = true, peutPdf = true,
     deletingId, statutActionId, superieurBusyId, superieurStatus, shareBusyId, previewingId,
     pdfGenerating, pdfDownloading, pdfSlowPoll, pdfSuivi, convertingId, chantierBusy, setFacturerTarget,
@@ -595,7 +595,7 @@ export default function DevisRow({ d, ctx }) {
           }>
               <DropdownMenuLabel>Plus d'actions</DropdownMenuLabel>
               {peutModifier && <DropdownMenuItem
-                disabled={!peutEditerDevis(d)}
+                disabled={!peutEditerDevis(d, { estDirecteur })}
                 onSelect={() => openEdit(d)}
               >
                 Éditer
@@ -828,8 +828,11 @@ export default function DevisRow({ d, ctx }) {
                 </DropdownMenuItem>
               )}
               {/* QJR639/QJR661 — seul un brouillon se supprime ; tout autre
-                  statut s'archive (409 serveur « archivez-le »). */}
-              {canDelete && d.statut === 'brouillon' && (
+                  statut s'archive (409 serveur « archivez-le »). Passe-outre
+                  du directeur (03/12/2026) : le Directeur se voit offrir
+                  « Supprimer » à tout statut sur la version en vigueur. */}
+              {((canDelete && d.statut === 'brouillon')
+                || (estDirecteur && d.is_active !== false)) && (
                 <DropdownMenuItem
                   destructive
                   disabled={deletingId === d.id}
