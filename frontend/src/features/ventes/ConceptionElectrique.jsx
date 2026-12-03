@@ -6,8 +6,8 @@ import {
   SelectTrigger, SelectValue, Spinner, toast,
 } from '../../ui'
 import { frenchError } from '../../lib/frenchError'
-import { openPdfBlob } from '../../utils/pdfBlob'
-import { filenameFromResponse } from '../../utils/downloadBlob'
+import { messageErreurBlob, openPdfBlob } from '../../utils/pdfBlob'
+import { downloadBlob, filenameFromResponse } from '../../utils/downloadBlob'
 // VX120 — même garde que le QR TOTP : un SVG rendu CÔTÉ SERVEUR (planche
 // PV40 `schema_unifilaire_devis`) ne s'injecte QUE si `isTrustedSvg` le juge
 // sûr (aucun `<script`, gestionnaire `on...=`, ou `javascript:`).
@@ -110,6 +110,7 @@ export default function ConceptionElectrique({ devisId }) {
   const [schemaElectrique, setSchemaElectrique] = useState(null)
   const [svgLoading, setSvgLoading] = useState(false)
   const [pdfBusy, setPdfBusy] = useState(false)
+  const [clientPdfBusy, setClientPdfBusy] = useState(false)
   const [dcM, setDcM] = useState('')
   const [acM, setAcM] = useState(String(AC_M_DEFAUT))
   const [phases, setPhases] = useState('1')
@@ -191,6 +192,26 @@ export default function ConceptionElectrique({ devisId }) {
       toast.error('PDF du schéma unifilaire indisponible.')
     } finally {
       setPdfBusy(false)
+    }
+  }
+
+  // Fondateur 03/12/2026 (« give me and Meryem the possibility to download
+  // the schema electric if someone does not find it so we can send it
+  // directly ») — le schéma que la PAGE du devis montre au client, en un
+  // fichier à lui envoyer : mêmes options, même niveau de détail que son
+  // lien. Le serveur dit pourquoi quand la page n'en montre aucun.
+  const handleSchemaPourLeClient = async () => {
+    setClientPdfBusy(true)
+    try {
+      const res = await ventesApi.getSchemaElectriqueClientPdf(devisId)
+      downloadBlob(res.data, filenameFromResponse(res, `schema-electrique-${devisId}.pdf`))
+    } catch (err) {
+      toast.error(await messageErreurBlob(err, {
+        fallback: 'Schéma pour le client indisponible.',
+        forbidden: 'Accès refusé : vous n\'avez pas la permission de télécharger ce schéma.',
+      }))
+    } finally {
+      setClientPdfBusy(false)
     }
   }
 
@@ -300,10 +321,20 @@ export default function ConceptionElectrique({ devisId }) {
       <div>
         <div className="mb-1.5 flex items-center justify-between gap-2">
           <p className="text-xs font-medium text-muted-foreground">Schéma électrique</p>
-          <Button size="sm" variant="outline" onClick={handleTelechargerPdf} disabled={pdfBusy}>
-            {pdfBusy ? <Spinner className="size-3.5" /> : <Download className="size-3.5" aria-hidden="true" />}
-            Télécharger le PDF
-          </Button>
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <Button
+              size="sm" variant="outline" onClick={handleSchemaPourLeClient}
+              disabled={clientPdfBusy}
+              title="Le schéma de la page du client, en PDF à lui envoyer"
+            >
+              {clientPdfBusy ? <Spinner className="size-3.5" /> : <Download className="size-3.5" aria-hidden="true" />}
+              Schéma pour le client (PDF)
+            </Button>
+            <Button size="sm" variant="outline" onClick={handleTelechargerPdf} disabled={pdfBusy}>
+              {pdfBusy ? <Spinner className="size-3.5" /> : <Download className="size-3.5" aria-hidden="true" />}
+              Télécharger le PDF
+            </Button>
+          </div>
         </div>
         {svgLoading ? (
           <p className="text-xs text-muted-foreground">Chargement du schéma…</p>

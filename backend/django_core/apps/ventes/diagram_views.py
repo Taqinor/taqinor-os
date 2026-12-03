@@ -30,6 +30,7 @@ n'est pas un PDF de devis (``/proposal`` reste le seul chemin, règle #4).
 from drf_spectacular.utils import extend_schema
 from . import openapi_shapes as SH
 from .openapi_params import choix_requete, qstr
+import logging
 import re
 
 from html import escape
@@ -51,6 +52,9 @@ from .single_line_diagram import (
     normalize_diagram_params,
     diagram_params_from_devis,
 )
+
+
+logger = logging.getLogger(__name__)
 
 
 class PdfRenderer(BaseRenderer):
@@ -195,7 +199,14 @@ def _planches_du_client(devis):
 
     lien = (ShareLink.objects.filter(devis=devis, revoque_le__isnull=True)
             .order_by('-expires_at').first())
-    enveloppe = schema_electrique_de_la_page(devis, lien) or {"options": {}}
+    try:
+        enveloppe = schema_electrique_de_la_page(devis, lien)
+    except Exception:  # noqa: BLE001 — comme la page (« Proposition indisponible ») : 404, jamais 500 (D-ENF22-BLE001)
+        logger.exception(
+            "Schéma électrique du client indisponible pour le devis %s",
+            getattr(devis, "pk", None))
+        enveloppe = None
+    enveloppe = enveloppe or {"options": {}}
     planches = []
     for cle in OPTIONS:
         svg = rendre_schema_blocs_svg(
