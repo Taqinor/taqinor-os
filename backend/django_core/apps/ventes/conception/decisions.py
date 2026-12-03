@@ -174,6 +174,9 @@ def _motif_defaut_non_retenu(company, auto, watt, phase):
     except Exception:  # noqa: BLE001 — sonde illisible : la phrase sans la raison électrique (D-ENF22-BLE001)
         logger.warning('D-ACAL-169 : raison du panneau par défaut illisible pour %r', company, exc_info=True)
         raison = None
+    if isinstance(raison, dict):  # rejeu 3 — LA phrase de la liste des panneaux, même fonction
+        from apps.ventes.domain.panneau_ecarte import phrase_panneau_ecarte
+        return phrase_panneau_ecarte(raison)
     if not raison:
         valeur = float(watt)
         raison = "l'étude de ce lead est dimensionnée en panneaux de %s W" % (

@@ -317,12 +317,12 @@ MOTIF_CATALOGUE = _taille.MOTIF_CATALOGUE
 MOTIF_MOTEUR_INDISPONIBLE = _taille.MOTIF_MOTEUR_INDISPONIBLE
 
 
-def motif_depart_hors_panneau_par_defaut(company, lead_id, watt_depart):
+def motif_depart_hors_panneau_par_defaut(company, lead_id, watt_depart, nom_depart=None):
     """D-ACAL-169 (rejeu 2) — pourquoi un pan neuf part du module de la conception du lead et non du panneau par
     défaut : la raison du devis automatique (``domain/panneau_ecarte``), lue par l'atelier (modules-disponibles)."""
     from apps.ventes.domain.panneau_ecarte import motif_depart_hors_panneau_par_defaut as motif
 
-    return motif(company, lead_id, watt_depart)
+    return motif(company, lead_id, watt_depart, nom_depart=nom_depart)
 
 
 # ═══════════════════════════════════════════════════════════════════════════
