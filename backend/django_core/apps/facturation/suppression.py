@@ -260,11 +260,12 @@ def changements(facture, inv):
 def supprimer(facture, inv, *, user, statut_avant):
     """Supprime ``facture`` (relue sous verrou par l'appelant) avec ce qui en
     dépend. Les dépendances PROTECT d'abord (avoirs avant leurs notes de débit,
-    qu'ils référencent), puis la facture ; l'avance ventilée est redérivée."""
+    qu'ils référencent), puis la facture ; l'avance ventilée est redérivée.
+    Les deux effets sont ceux de l'annulation (même module, mêmes règles)."""
     from apps.ventes.domain.annulation_facture import (
-        reclasser_avance, retourner_stock_de_la_vente,
+        _reclasser_avance, _retourner_stock_de_la_vente,
     )
-    retourner_stock_de_la_vente(facture, statut_avant, user, geste='suppression')
+    _retourner_stock_de_la_vente(facture, statut_avant, user, geste='suppression')
     avances = {a.paiement_id: a.paiement for a in inv['affectations']}
     try:
         for avance in inv['avances_nees']:
@@ -277,4 +278,4 @@ def supprimer(facture, inv, *, user, statut_avant):
     except ProtectedError:
         raise ConflitEtat(REFUS_PROTEGEE)
     for avance in avances.values():
-        reclasser_avance(avance)
+        _reclasser_avance(avance)

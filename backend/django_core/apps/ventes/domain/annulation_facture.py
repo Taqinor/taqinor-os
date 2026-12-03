@@ -289,11 +289,6 @@ def _reclasser_avance(paiement):
         paiement.save(update_fields=['statut_affectation'])
 
 
-#: Passe-outre du directeur (03/12/2026) — une avance ventilée sur une
-#: facture SUPPRIMÉE retrouve son disponible : même redérivation.
-reclasser_avance = _reclasser_avance
-
-
 def _garder_en_avance(locked, paiements, net_acompte, user):
     """VNT12 — directive ``garder_en_avance`` : les paiements comptés de la
     facture sont DÉTACHÉS et deviennent une avance client non affectée
@@ -529,12 +524,6 @@ def _retourner_stock_de_la_vente(locked, statut_avant, user, geste='annulation')
             created_by=user)
         rentre[str(pid)] = qte
     return rentre
-
-
-#: Passe-outre du directeur (03/12/2026) — noms publics des deux effets que la
-#: suppression d'une facture partage avec son annulation (``apps.facturation.
-#: suppression``) : rendre le stock de la vente, redériver une avance.
-retourner_stock_de_la_vente = _retourner_stock_de_la_vente
 
 
 def annuler_facture(facture, *, user, directive=None, motif=''):

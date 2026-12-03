@@ -177,8 +177,7 @@ def _poser_emise(facture, *, user, source, verifier_credit, statut):
 
     from ..utils.company_settings import numeroter_a_l_emission
     from core.numbering import est_reference_provisoire
-    # Passe-outre du directeur (03/12/2026) — RÉÉMISSION (numéro légal déjà
-    # posé, facture remise en brouillon) : relu AVANT la numérotation.
+    # Passe-outre du directeur : réémission (apps/facturation/reemission.py).
     reemise = not est_reference_provisoire(facture.reference)
     with transaction.atomic():
         # ATOT27 (D-ATOT-5) — le numéro LÉGAL naît ICI, après tous les refus
@@ -208,16 +207,8 @@ def _poser_emise(facture, *, user, source, verifier_credit, statut):
     facture_emise.send(
         sender=Facture, instance=facture, company=facture.company)
     if reemise:
-        # Passe-outre du directeur — une facture remise en brouillon AVEC son
-        # argent (paiements, avances ventilées, avoirs, notes de débit,
-        # retenues, abandon) le retrouve à la réémission : son statut est
-        # redérivé de son reste dû par LE service unique (ATOT8), jamais posé
-        # ici. L'équipe ne remet en brouillon qu'une facture sans argent :
-        # pour elle rien ne change (ÉMISE).
-        from .encaissements import argent_rattache, recalculer_statut_paiement
-        if any(argent_rattache(facture).values()) or (
-                facture.abandons_creance.exists()):
-            recalculer_statut_paiement(facture, user=user, source='reemission')
+        from apps.facturation.reemission import rederiver_statut_a_la_reemission
+        rederiver_statut_a_la_reemission(facture, user=user)
     logger.info(
         'AUD101: facture %s émise (source=%s, company=%s)',
         facture.reference, source or 'inconnue',
