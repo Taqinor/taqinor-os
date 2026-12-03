@@ -197,7 +197,7 @@ class LePanneauParDefautDeLaSocieteDemarreLeCalepinageTest(SimpleTestCase):
             pmax_wc=Decimal('715')) if fiche else None)
 
     #: D-ACAL-169 (rejeu 2) — la phrase du devis automatique (ventes, base requise) : doublée ici, sa vraie
-    #: composition est gardée par ``apps.ventes.tests.test_panneau_defaut_rejeu``.
+    #: composition est gardée par ``apps.ventes.tests.test_watt_defauts_uniques`` (classes D-ACAL-169 rejeu).
     MOTIF = 'apps.ventes.services.motif_depart_hors_panneau_par_defaut'
 
     def _servi(self, defaut, produits, du_devis=None, favoris=(4112,), motif=None):
