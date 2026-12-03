@@ -9,6 +9,16 @@ Garanties tenues : la société vient toujours du chantier (jamais d'une
 requête) ; un acte n'est jamais supprimé ; un acte signé garde sa preuve ; le
 dépôt en GED et le partage au portail sont best-effort (journalisés) — leur
 panne ne fait jamais perdre une émission ni une signature.
+
+Passe-outre du directeur (règle fondateur du 03/12/2026,
+``apps/audit/passe_outre.py``) : un acte émis ou signé reste figé pour
+l'équipe ; le Directeur peut le modifier (émis : réémis dans le même geste ;
+signé : rouvert, à faire signer de nouveau), rouvrir ou régénérer un acte
+signé, et porter au contrat émis ou signé une durée de garantie tapée sur le
+certificat. La vue passe ``passe_outre=passe_outre.accorde(request)`` ; un
+refus franchissable porte ``effet`` (la conséquence annoncée). Une version
+signée n'est jamais perdue : elle passe à ``preuve['versions_signees']`` et
+ses PDF restent en GED.
 """
 import base64
 import binascii
@@ -19,6 +29,8 @@ from datetime import datetime, time
 
 from django.db import transaction
 from django.utils import timezone
+
+from apps.audit import passe_outre as PO
 
 from . import contenu as K
 from . import gabarits as G
@@ -32,13 +44,111 @@ PREFIXE_SIGNATURE = 'data:image/png;base64,'
 
 class ErreurActe(Exception):
     """Refus d'un geste sur un acte : ``code`` du contrat d'API, ``detail``
-    français, ``statut_http`` (409 refus d'état, 400 corps invalide)."""
+    français, ``statut_http`` (409 refus d'état, 400 corps invalide).
 
-    def __init__(self, code, detail, statut_http=409):
+    ``effet`` : posé seulement sur un GEL PAR STATUT que le Directeur peut
+    passer outre — la conséquence de son passe-outre, relue dans le dialogue
+    commun (la vue marque alors le refus pour un Directeur)."""
+
+    def __init__(self, code, detail, statut_http=409, effet=None):
         super().__init__(detail)
         self.code = code
         self.detail = detail
         self.statut_http = statut_http
+        self.effet = effet
+
+
+# ── Passe-outre du directeur ────────────────────────────────────────────────
+
+#: Conséquence annoncée quand un acte SIGNÉ redevient un brouillon.
+EFFET_REOUVERTURE_SIGNE = ("L'acte redevient un brouillon à faire signer de "
+                           "nouveau ; la version signée et sa preuve restent "
+                           "conservées.")
+
+
+def _effet_reemission(acte):
+    return (f"L'acte sera réémis (version {acte.version + 1}) avec vos "
+            f"modifications.")
+
+
+def _effet_modification(acte):
+    """Ce que fait le passe-outre d'une modification d'acte émis ou signé."""
+    if acte.statut == T.SIGNE:
+        return EFFET_REOUVERTURE_SIGNE
+    return _effet_reemission(acte)
+
+
+def _effet_garanties_au_contrat(contrat):
+    if contrat.statut == T.SIGNE:
+        return ("La garantie sera portée au contrat signé, qui redevient un "
+                "brouillon à faire signer de nouveau ; sa version signée et "
+                "sa preuve restent conservées.")
+    return (f"La garantie sera portée au contrat, réémis en version "
+            f"{contrat.version + 1}.")
+
+
+def _tracer(acte, geste, user=None):
+    """Ligne « Passe-outre du directeur : … » au journal d'activité."""
+    PO.tracer(acte, f'{geste} — {acte.reference or T.TITRES[acte.type]}',
+              user=user if getattr(user, 'pk', None) else None)
+
+
+def _iso(valeur):
+    return valeur.isoformat() if valeur is not None else None
+
+
+def _archiver_version_signee(acte, user=None):
+    """La version SIGNÉE de ``acte`` (preuve, signataire, date, mode, contenus
+    figés — l'image de la signature y est, ``signatures.client.image`` — et
+    les documents GED qui portent ses PDF) ajoutée à l'historique
+    ``preuve['versions_signees']``. Rend la nouvelle ``preuve`` de l'acte
+    rouvert : rien que cet historique. Les PDF signés restent en GED (le dépôt
+    suivant ajoute une version, il n'écrase rien)."""
+    preuve = dict(acte.preuve or {})
+    historique = list(preuve.pop(T.CLE_VERSIONS_SIGNEES, None) or [])
+    documents = {}
+    for langue in T.LANGUES:
+        document = document_ged(acte, langue)
+        if document is not None:
+            documents[langue] = document.pk
+    historique.append({
+        'version': acte.version,
+        'signe_le': _iso(acte.signe_le),
+        'signataire_nom': acte.signataire_nom or '',
+        'mode_signature': acte.mode_signature or '',
+        'emis_le': _iso(acte.emis_le),
+        'preuve': preuve,
+        'contenu': acte.contenu,
+        'contenu_ar': acte.contenu_ar,
+        'documents_ged': documents,
+        'rouvert_le': timezone.now().isoformat(),
+        'rouvert_par_id': getattr(user, 'pk', None),
+    })
+    return {T.CLE_VERSIONS_SIGNEES: historique}
+
+
+def _remettre_en_brouillon(acte, user=None):
+    """Émis ou signé → brouillon (acte verrouillé) ; ``version + 1`` à la
+    prochaine émission. Un acte signé archive d'abord sa version signée."""
+    champs = ['statut', 'contenu', 'contenu_ar', 'emis_le', 'emis_par',
+              'version', 'updated_at']
+    if acte.statut == T.SIGNE:
+        acte.preuve = _archiver_version_signee(acte, user)
+        acte.signe_le = None
+        acte.signataire_nom = ''
+        acte.signature_client = ''
+        acte.mode_signature = ''
+        champs += ['preuve', 'signe_le', 'signataire_nom',
+                   'signature_client', 'mode_signature']
+    acte.statut = T.BROUILLON
+    acte.contenu = None
+    acte.contenu_ar = None
+    acte.emis_le = None
+    acte.emis_par = None
+    acte.version += 1
+    acte.save(update_fields=champs)
+    retirer_du_portail(acte)
+    return acte
 
 
 def _modele_acte():
@@ -216,43 +326,111 @@ def motif_refus_emission(acte, lecture, *, jumelle=None):
 
 # ── Modifier ────────────────────────────────────────────────────────────────
 
-def modifier(acte, surcharges, user=None, langue='fr'):
+def modifier(acte, surcharges, user=None, langue='fr', passe_outre=False):
     """Applique des personnalisations à un BROUILLON : chaque section reçue
     remplace la sienne, ``None`` la remet au défaut. Les articles et le quitus
     reçus sont la liste que l'écran affichait, corrigée : la correction est
     rejouée sur les gabarits de ce qui était affiché
     (``contenu.personnaliser``), pour qu'un texte corrigé ne fige jamais une
-    valeur de la vente et qu'un article non touché suive les options."""
+    valeur de la vente et qu'un article non touché suive les options.
+
+    Passe-outre du directeur (``passe_outre`` accordé par la vue) : un acte
+    ÉMIS est modifié puis réémis dans la même transaction (tout ou rien : une
+    ré-émission refusée ne change rien et rend sa raison) ; un acte SIGNÉ est
+    rouvert (version signée conservée) et reste un brouillon à faire signer.
+    Sur la clôture, des durées de garantie qui diffèrent de celles d'un
+    contrat émis ou signé sont, pour le Directeur, un gel à passer outre :
+    accordé, elles sont portées au contrat — réémis s'il était émis, rouvert
+    s'il était signé. Pour l'équipe rien ne change (le contrat émis ou signé
+    garde ses durées, en silence). Rend l'acte ; ``acte.avertissements_depot``
+    porte les avertissements d'une ré-émission."""
     try:
         propre = G.valider_surcharges(acte.type, surcharges, langue)
     except G.ContenuInvalide as exc:
         raise ErreurActe(T.CODE_CONTENU_INVALIDE, str(exc), 400)
     garanties = propre.get('garanties') if langue == 'fr' else None
+    avertissements = []
     with transaction.atomic():
         # Le contrat AVANT l'acte (ordre de création du dossier) : deux
         # enregistrements ne se croisent jamais sur leurs verrous.
-        contrat = (_contrat_brouillon(acte) if acte.type == T.CLOTURE
+        contrat = (_contrat_du_chantier(acte) if acte.type == T.CLOTURE
                    and isinstance(garanties, list) else None)
         acte = _verrouiller(acte)
         _garde_chantier(acte)
-        _garde_brouillon(acte)
+        contrat_gele = (contrat is not None
+                        and contrat.statut in (T.EMIS, T.SIGNE)
+                        and PO.est_directeur(user)
+                        and K.garanties_du_contrat_changees(contrat,
+                                                            garanties))
+        _franchir_gels_modification(acte, contrat if contrat_gele else None,
+                                    passe_outre)
+        reemettre = acte.statut == T.EMIS
+        if acte.statut != T.BROUILLON:
+            _tracer(acte, "Modification d'un acte "
+                    + ('signé (rouvert)' if acte.statut == T.SIGNE
+                       else 'émis (réémis)'), user)
+            _remettre_en_brouillon(acte, user)
         champ = 'surcharges_ar' if langue == 'ar' else 'surcharges'
         setattr(acte, champ, K.personnaliser(acte, propre, langue))
         acte.save(update_fields=[champ, 'updated_at'])
-        if contrat is not None:
+        if contrat is not None and contrat.statut == T.BROUILLON:
             _porter_garanties_au_contrat(contrat, garanties)
+        elif contrat_gele:
+            avertissements += _porter_garanties_au_contrat_fige(
+                contrat, garanties, user)
+        elif acte.type == T.CONTRAT and isinstance(garanties, list):
+            _poser_duree_au_chantier(acte, garanties)
+        if reemettre:
+            acte, depot = emettre(acte, user)
+            avertissements += depot
+    acte.avertissements_depot = avertissements
     return acte
+
+
+def _franchir_gels_modification(acte, contrat_gele, passe_outre):
+    """Les gels par statut d'une modification : l'acte émis ou signé, et le
+    contrat émis ou signé dont la clôture change les durées (Directeur
+    seulement). Sans passe-outre, le 409 de l'équipe — la conséquence de
+    TOUT le geste annoncée au Directeur ; accordé, rien n'est levé."""
+    if passe_outre:
+        return
+    effets = []
+    if acte.statut != T.BROUILLON:
+        effets.append(_effet_modification(acte))
+    if contrat_gele is not None:
+        effets.append(_effet_garanties_au_contrat(contrat_gele))
+    effet = ' '.join(effets)
+    if acte.statut == T.SIGNE:
+        raise ErreurActe(T.CODE_DEJA_SIGNE, 'Cet acte est déjà signé.',
+                         effet=effet)
+    if acte.statut != T.BROUILLON:
+        raise ErreurActe(T.CODE_ACTE_FIGE,
+                         'Cet acte est émis : rouvrez-le pour le modifier.',
+                         effet=effet)
+    if contrat_gele is not None:
+        etat = 'signé' if contrat_gele.statut == T.SIGNE else 'émis'
+        raise ErreurActe(
+            T.CODE_DEJA_SIGNE if contrat_gele.statut == T.SIGNE
+            else T.CODE_ACTE_FIGE,
+            f'Le contrat est {etat} : les durées de garantie ne se règlent '
+            f'plus sur le certificat.', effet=effet)
+
+
+def _contrat_du_chantier(acte):
+    """Le CONTRAT du chantier de ``acte``, verrouillé, quel que soit son
+    statut ; None sans contrat (ou annulé)."""
+    return (_modele_acte().objects.select_for_update(of=('self',))
+            .select_related('chantier', 'chantier__devis',
+                            'chantier__client', 'chantier__company')
+            .filter(company=acte.company_id, chantier=acte.chantier_id,
+                    type=T.CONTRAT)
+            .exclude(statut=T.ANNULE).order_by('pk').first())
 
 
 def _contrat_brouillon(acte):
     """Le CONTRAT du chantier de ``acte``, verrouillé, tant qu'il est un
     brouillon ; None sans contrat ou s'il est émis, signé ou annulé."""
-    contrat = (_modele_acte().objects.select_for_update(of=('self',))
-               .select_related('chantier', 'chantier__devis',
-                               'chantier__client', 'chantier__company')
-               .filter(company=acte.company_id, chantier=acte.chantier_id,
-                       type=T.CONTRAT)
-               .exclude(statut=T.ANNULE).order_by('pk').first())
+    contrat = _contrat_du_chantier(acte)
     if contrat is None or contrat.statut != T.BROUILLON:
         return None
     return contrat
@@ -261,12 +439,58 @@ def _contrat_brouillon(acte):
 def _porter_garanties_au_contrat(contrat, garanties):
     """Une garantie par chantier : les lignes et les durées enregistrées sur
     la clôture deviennent celles du contrat encore brouillon (la clôture les
-    lit sur lui — sans cela 36 mois tapés revenaient à 24 à l'écran)."""
+    lit sur lui — sans cela 36 mois tapés revenaient à 24 à l'écran). La
+    durée de pose retenue s'écrit aussi sur le chantier (le SAV compte la
+    même)."""
     lignes = K.garanties_portees_au_contrat(contrat, garanties)
     if lignes is None:
         return
     contrat.surcharges = dict(contrat.surcharges or {}, garanties=lignes)
     contrat.save(update_fields=['surcharges', 'updated_at'])
+    _poser_duree_au_chantier(contrat, lignes)
+
+
+def _porter_garanties_au_contrat_fige(contrat, garanties, user=None):
+    """Passe-outre du directeur accordé : le contrat émis ou signé
+    (verrouillé) reçoit les durées de la clôture — émis : rouvert, porté,
+    réémis (version suivante) ; signé : rouvert (version signée conservée),
+    porté, laissé brouillon à faire signer. Une ré-émission refusée lève
+    ``ErreurActe`` : la transaction de l'appelant défait tout. Rend les
+    avertissements du dépôt."""
+    reemettre = contrat.statut == T.EMIS
+    _tracer(contrat, 'Durée de garantie du certificat portée au contrat '
+            + ('signé (rouvert)' if contrat.statut == T.SIGNE
+               else 'émis (réémis)'), user)
+    _remettre_en_brouillon(contrat, user)
+    _porter_garanties_au_contrat(contrat, garanties)
+    if not reemettre:
+        return []
+    _contrat, avertissements = emettre(contrat, user)
+    return avertissements
+
+
+def _duree_de_pose(lignes):
+    """Les mois de la ligne ``installation`` d'une liste de garanties, ou
+    None (ligne absente, durée non chiffrée)."""
+    for g in lignes or []:
+        if isinstance(g, dict) and g.get('cle') == 'installation':
+            mois = g.get('duree_mois')
+            return mois if isinstance(mois, int) and mois > 0 else None
+    return None
+
+
+def _poser_duree_au_chantier(contrat, lignes):
+    """La durée de pose du CONTRAT écrite sur le chantier
+    (``Installation.garantie_installation_mois``, lu par le SAV et par
+    ``contenu._garantie_installation``) : contrat, certificat et chantier
+    disent la même."""
+    mois = _duree_de_pose(lignes)
+    if mois is None:
+        return
+    from apps.installations import services as installations_services
+    if installations_services.poser_garantie_installation_mois(
+            contrat.company_id, contrat.chantier_id, mois):
+        contrat.chantier.garantie_installation_mois = mois
 
 
 # ── Émettre / rouvrir ───────────────────────────────────────────────────────
@@ -311,45 +535,55 @@ def emettre(acte, user=None):
     return acte, deposer_pdfs(acte, user)
 
 
-def rouvrir(acte, user=None):
-    """Émis (non signé) → brouillon ; la ré-émission portera ``version + 1``."""
+def rouvrir(acte, user=None, passe_outre=False,
+            geste="Réouverture d'un acte signé"):
+    """Émis (non signé) → brouillon ; la ré-émission portera ``version + 1``.
+
+    Signé : refusé à l'équipe ; passe-outre du directeur accordé → rouvert
+    lui aussi, sa version signée et sa preuve conservées
+    (``preuve['versions_signees']``), à faire signer de nouveau."""
     from ..models import ActeContractuel
     with transaction.atomic():
         acte = (ActeContractuel.objects.select_for_update(of=('self',))
                 .select_related('chantier').get(pk=acte.pk))
         _garde_chantier(acte)
         if acte.statut == T.SIGNE:
-            raise ErreurActe(T.CODE_DEJA_SIGNE,
-                             'Cet acte est signé : il ne se rouvre pas.')
-        if acte.statut != T.EMIS:
+            if not passe_outre:
+                raise ErreurActe(T.CODE_DEJA_SIGNE,
+                                 'Cet acte est signé : il ne se rouvre pas.',
+                                 effet=EFFET_REOUVERTURE_SIGNE)
+            _tracer(acte, geste, user)
+        elif acte.statut != T.EMIS:
             raise ErreurActe(T.CODE_ETAT, "Cet acte n'est pas émis.")
-        acte.statut = T.BROUILLON
-        acte.contenu = None
-        acte.contenu_ar = None
-        acte.emis_le = None
-        acte.emis_par = None
-        acte.version += 1
-        acte.save(update_fields=['statut', 'contenu', 'contenu_ar', 'emis_le',
-                                 'emis_par', 'version', 'updated_at'])
-        retirer_du_portail(acte)
+        _remettre_en_brouillon(acte, user)
     return acte
 
 
-def regenerer(acte, user=None):
+def regenerer(acte, user=None, passe_outre=False):
     """Émis (non signé) → émis de nouveau, en UN geste : le contenu figé et
     les PDF sont refaits avec les textes et les données d'aujourd'hui
     (``version + 1``), sans passer par le brouillon à l'écran. Tout ou rien :
     si la ré-émission est refusée (montant figé, paiement manquant, devis
     absent…), l'acte émis reste exactement ce qu'il était. Rend
-    ``(acte, avertissements)``."""
+    ``(acte, avertissements)``.
+
+    Signé : refusé à l'équipe ; passe-outre du directeur accordé → rouvert
+    (version signée conservée) puis réémis, à faire signer de nouveau."""
+    version = acte.version
     try:
         with transaction.atomic():
-            return emettre(rouvrir(acte, user), user)
+            return emettre(rouvrir(acte, user, passe_outre=passe_outre,
+                                   geste="Régénération d'un acte signé"),
+                           user)
     except ErreurActe as exc:
         if exc.code == T.CODE_DEJA_SIGNE:
-            raise ErreurActe(T.CODE_DEJA_SIGNE,
-                             'Cet acte est signé : il ne se régénère '
-                             'pas.') from exc
+            raise ErreurActe(
+                T.CODE_DEJA_SIGNE,
+                'Cet acte est signé : il ne se régénère pas.',
+                effet=(f"L'acte est refait avec les textes et les données "
+                       f"du jour et réémis (version {version + 1}), à faire "
+                       f"signer de nouveau ; la version signée et sa preuve "
+                       f"restent conservées.")) from exc
         raise
 
 
@@ -419,12 +653,16 @@ def _poser_signature(acte, *, nom, image, mode, signe_le, user, ip, agent,
     acte.signataire_nom = nom
     acte.signature_client = image or ''
     acte.mode_signature = mode
+    # Les versions signées d'avant une réouverture par le Directeur restent.
+    anciennes = (acte.preuve or {}).get(T.CLE_VERSIONS_SIGNEES)
     acte.preuve = {
         'empreinte_sha256': sha, 'empreinte_sha256_ar': sha_ar,
         'ip': (ip or '')[:64], 'agent': (agent or '')[:300],
         'utilisateur_id': getattr(user, 'pk', None), 'mode': mode,
         'enregistre_le': timezone.now().isoformat(),
     }
+    if anciennes:
+        acte.preuve[T.CLE_VERSIONS_SIGNEES] = anciennes
     acte.save(update_fields=[
         'contenu', 'contenu_ar', 'statut', 'signe_le', 'signataire_nom',
         'signature_client', 'mode_signature', 'preuve', 'updated_at'])

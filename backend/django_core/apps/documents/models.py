@@ -29,7 +29,11 @@ def proteger_actes_engages(collector, field, sub_objs, using):
     suppression du chantier (comme ``PROTECT``) ; des brouillons ou des actes
     annulés sont supprimés avec lui (comme ``CASCADE``). Fonction de module :
     la migration la référence."""
-    engages = [a for a in sub_objs if a.statut in STATUTS_ENGAGES]
+    # Un acte signé rouvert par le Directeur (brouillon) garde ses versions
+    # signées dans ``preuve`` : il protège le chantier comme un acte signé.
+    from .contrats.types import CLE_VERSIONS_SIGNEES
+    engages = [a for a in sub_objs if a.statut in STATUTS_ENGAGES
+               or (a.preuve or {}).get(CLE_VERSIONS_SIGNEES)]
     if engages:
         raise ProtectedError(
             'Ce chantier porte des actes du dossier contractuel émis ou '

@@ -11,10 +11,12 @@ from datetime import date
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase, tag
+from django.utils import timezone
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
 from apps.documents.contrats import contenu as K
+from apps.documents.contrats import services as S
 from apps.documents.contrats import types as T
 from apps.documents.models import ActeContractuel
 from apps.documents.tests.test_contrats_dossier import (
@@ -401,6 +403,16 @@ class ApiContratsTests(TestCase):
             self.assertNotIn('installation', [
                 g['cle'] for g in self._detail(acte)['contenu']['garanties']])
 
+    def test_duree_portee_au_contrat_brouillon_ecrite_sur_le_chantier(self):
+        """La durée de pose portée au contrat s'écrit aussi sur le chantier
+        (le SAV compte la même) — quel que soit le rôle."""
+        r = self._patch(self.v.acte(T.CLOTURE), {
+            'garanties': self._garanties_cloture(duree_mois=36)})
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(Installation.objects.get(
+            pk=self.v.chantier.pk).garantie_installation_mois, 36)
+        self.assertEqual(self._pose(self.v.acte(T.CONTRAT))['duree_mois'], 36)
+
     def test_texte_seul_sur_la_cloture_ne_touche_pas_le_contrat(self):
         r = self._patch(self.v.acte(T.CLOTURE), {
             'garanties': self._garanties_cloture(detail='Pose et câblage.')})
@@ -422,6 +434,9 @@ class ApiContratsTests(TestCase):
         self.assertEqual((pose['duree_mois'], pose['detail']),
                          (24, 'Pose et câblage.'))
         self.assertEqual(self.v.acte(T.CONTRAT).surcharges, {})
+        # Règle de l'équipe : le chantier ne bouge pas non plus.
+        self.assertIsNone(Installation.objects.get(
+            pk=self.v.chantier.pk).garantie_installation_mois)
         ActeContractuel.objects.filter(pk=contrat.pk).update(statut=T.SIGNE)
         self.assertEqual(self._detail(cloture)['garanties_du_contrat'],
                          T.SIGNE)
@@ -495,6 +510,305 @@ class ApiContratsTests(TestCase):
         self.assertEqual(ActeContractuel.objects.filter(
             chantier=chantier).count(), 5)
         self.assertFalse(any(a['peut_emettre'] for a in r.data['actes']))
+
+
+#: En-tête que l'écran pose quand le Directeur a confirmé « Passer outre ».
+PASSE_OUTRE = {'HTTP_X_TAQINOR_PASSE_OUTRE': 'directeur'}
+
+
+def directeur_de(company):
+    """Le Directeur de la société : rôle fin portant ``DIRECTEUR_PERMISSIONS``
+    (même patron que ``installations.tests_aud326_cloture_gelee``)."""
+    from apps.roles.permissions_registre import DIRECTEUR_PERMISSIONS
+    role = Role.objects.create(company=company, nom='Directeur',
+                               est_systeme=True,
+                               permissions=list(DIRECTEUR_PERMISSIONS))
+    user = User.objects.create_user(username=f'ctr-po-dir-{company.pk}',
+                                    password='x', company=company)
+    user.role = role
+    user.save(update_fields=['role'])
+    return user
+
+
+def figer(acte, statut, **champs):
+    """Fige ``acte`` (émis ou signé) sans rendu PDF : son contenu vivant."""
+    if statut == T.SIGNE:
+        champs = {'signataire_nom': 'Youssef EXEMPLE', 'mode_signature': 'papier',
+                  'signe_le': timezone.now(),
+                  'preuve': {'empreinte_sha256': 'a' * 64, 'mode': 'papier'},
+                  **champs}
+    ActeContractuel.objects.filter(pk=acte.pk).update(
+        statut=statut, contenu=K.construire_contenu(acte),
+        contenu_ar=K.construire_contenu(acte, 'ar'), emis_le=timezone.now(),
+        **champs)
+    return ActeContractuel.objects.get(pk=acte.pk)
+
+
+def lignes_passe_outre():
+    from apps.audit.models import AuditLog
+    from apps.audit.passe_outre import PREFIXE_JOURNAL
+    return AuditLog.objects.filter(detail__startswith=PREFIXE_JOURNAL)
+
+
+class PasseOutreDirecteurTests(TestCase):
+    """Règle fondateur du 03/12/2026 : un acte émis ou signé reste figé pour
+    l'équipe ; le Directeur passe outre (en-tête) et le geste est journalisé.
+    Sans en-tête : 409, marqué pour le Directeur seulement ; en-tête d'un
+    Responsable : 409 inchangé."""
+
+    def setUp(self):
+        self.v = Vente(self)
+        self.api = api(self.v.user)  # Responsable (rôle hérité)
+        self.dir = api(directeur_de(self.v.company))
+
+    def _patch(self, acte, surcharges, client, **extra):
+        return client.patch(ACTE.format(acte.pk), {'surcharges': surcharges},
+                            format='json', **extra)
+
+    def _pose(self, acte):
+        r = self.api.get(ACTE.format(acte.pk))
+        return next(g for g in r.data['contenu']['garanties']
+                    if g['cle'] == 'installation')
+
+    def _garanties_cloture(self, **pose):
+        r = self.api.get(ACTE.format(self.v.acte(T.CLOTURE).pk))
+        return [dict(g, **pose) if g['cle'] == 'installation' else g
+                for g in r.data['contenu']['garanties']]
+
+    def test_rouvrir_signe_refus_marque_pour_le_directeur_seul(self):
+        acte = figer(self.v.acte(T.CONTRAT), T.SIGNE)
+        url = ACTE.format(acte.pk) + 'rouvrir/'
+        r = self.api.post(url)
+        self.assertEqual((r.status_code, r.data['code']),
+                         (409, T.CODE_DEJA_SIGNE))
+        self.assertNotIn('passe_outre', r.data)
+        r = self.dir.post(url)
+        self.assertEqual((r.status_code, r.data['code']),
+                         (409, T.CODE_DEJA_SIGNE))
+        self.assertEqual(r.data['detail'],
+                         'Cet acte est signé : il ne se rouvre pas.')
+        self.assertEqual(r.data['passe_outre'], 'directeur')
+        self.assertEqual(r.data['passe_outre_effet'],
+                         S.EFFET_REOUVERTURE_SIGNE)
+        r = self.api.post(url, **PASSE_OUTRE)
+        self.assertEqual(r.status_code, 409)
+        self.assertNotIn('passe_outre', r.data)
+        self.assertEqual(self.v.acte(T.CONTRAT).statut, T.SIGNE)
+        self.assertFalse(lignes_passe_outre().exists())
+
+    def test_rouvrir_signe_passe_outre_garde_la_version_signee(self):
+        acte = figer(self.v.acte(T.CONTRAT), T.SIGNE)
+        signe = acte.contenu
+        r = self.dir.post(ACTE.format(acte.pk) + 'rouvrir/', **PASSE_OUTRE)
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual((r.data['statut'], r.data['version']),
+                         (T.BROUILLON, 2))
+        acte = self.v.acte(T.CONTRAT)
+        self.assertEqual((acte.signataire_nom, acte.signe_le), ('', None))
+        versions = acte.preuve[T.CLE_VERSIONS_SIGNEES]
+        self.assertEqual(len(versions), 1)
+        self.assertEqual(versions[0]['version'], 1)
+        self.assertEqual(versions[0]['signataire_nom'], 'Youssef EXEMPLE')
+        self.assertEqual(versions[0]['preuve']['empreinte_sha256'], 'a' * 64)
+        self.assertEqual(versions[0]['contenu'], signe)
+        self.assertEqual(lignes_passe_outre().filter(
+            object_id=str(acte.pk)).count(), 1)
+
+    def test_modifier_emis_refus_annonce_la_version_suivante(self):
+        acte = figer(self.v.acte(T.CONTRAT), T.EMIS)
+        corps = {'conditions_particulieres': 'Accès terrasse.'}
+        r = self._patch(acte, corps, self.api)
+        self.assertEqual((r.status_code, r.data['code']),
+                         (409, T.CODE_ACTE_FIGE))
+        self.assertNotIn('passe_outre', r.data)
+        r = self._patch(acte, corps, self.dir)
+        self.assertEqual((r.status_code, r.data['code']),
+                         (409, T.CODE_ACTE_FIGE))
+        self.assertEqual(r.data['passe_outre'], 'directeur')
+        self.assertEqual(r.data['passe_outre_effet'],
+                         "L'acte sera réémis (version 2) avec vos "
+                         "modifications.")
+        r = self._patch(acte, corps, self.api, **PASSE_OUTRE)
+        self.assertEqual(r.status_code, 409)
+        self.assertNotIn('passe_outre', r.data)
+        acte = self.v.acte(T.CONTRAT)
+        self.assertEqual((acte.statut, acte.version, acte.surcharges),
+                         (T.EMIS, 1, {}))
+        self.assertFalse(lignes_passe_outre().exists())
+
+    def test_modifier_signe_passe_outre_rouvre_avec_la_modification(self):
+        acte = figer(self.v.acte(T.CONTRAT), T.SIGNE)
+        corps = {'conditions_particulieres': 'Accès terrasse.'}
+        r = self._patch(acte, corps, self.dir)
+        self.assertEqual((r.status_code, r.data['code']),
+                         (409, T.CODE_DEJA_SIGNE))
+        self.assertEqual(r.data['passe_outre_effet'],
+                         S.EFFET_REOUVERTURE_SIGNE)
+        r = self._patch(acte, corps, self.api, **PASSE_OUTRE)
+        self.assertEqual(r.status_code, 409)
+        self.assertNotIn('passe_outre', r.data)
+        r = self._patch(acte, corps, self.dir, **PASSE_OUTRE)
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual((r.data['statut'], r.data['version']),
+                         (T.BROUILLON, 2))
+        self.assertEqual(r.data['contenu']['conditions_particulieres'],
+                         'Accès terrasse.')
+        acte = self.v.acte(T.CONTRAT)
+        self.assertEqual(len(acte.preuve[T.CLE_VERSIONS_SIGNEES]), 1)
+        self.assertEqual(lignes_passe_outre().count(), 1)
+
+    def test_cloture_durees_contrat_emis_refus_directeur_seul(self):
+        contrat = figer(self.v.acte(T.CONTRAT), T.EMIS)
+        cloture = self.v.acte(T.CLOTURE)
+        corps = {'garanties': self._garanties_cloture(duree_mois=36)}
+        # L'équipe : comme avant, en-tête ou non — enregistré, contrat intact.
+        for extra in ({}, PASSE_OUTRE):
+            with self.subTest(responsable=extra):
+                r = self._patch(cloture, corps, self.api, **extra)
+                self.assertEqual(r.status_code, 200, r.data)
+                self.assertEqual(self._pose(cloture)['duree_mois'], 24)
+        r = self._patch(cloture, corps, self.dir)
+        self.assertEqual((r.status_code, r.data['code']),
+                         (409, T.CODE_ACTE_FIGE))
+        self.assertEqual(r.data['detail'],
+                         'Le contrat est émis : les durées de garantie ne se '
+                         'règlent plus sur le certificat.')
+        self.assertEqual(r.data['passe_outre'], 'directeur')
+        self.assertEqual(r.data['passe_outre_effet'],
+                         'La garantie sera portée au contrat, réémis en '
+                         'version 2.')
+        contrat.refresh_from_db()
+        self.assertEqual((contrat.statut, contrat.version, contrat.surcharges),
+                         (T.EMIS, 1, {}))
+        self.assertIsNone(Installation.objects.get(
+            pk=self.v.chantier.pk).garantie_installation_mois)
+        # Un texte seul ne change aucune durée : rien à passer outre.
+        r = self._patch(cloture, {'garanties': self._garanties_cloture(
+            detail='Pose et câblage.')}, self.dir)
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertFalse(lignes_passe_outre().exists())
+
+    def test_cloture_durees_contrat_signe_passe_outre_rouvre_le_contrat(self):
+        figer(self.v.acte(T.CONTRAT), T.SIGNE)
+        cloture = self.v.acte(T.CLOTURE)
+        corps = {'garanties': self._garanties_cloture(duree_mois=36)}
+        r = self._patch(cloture, corps, self.dir)
+        self.assertEqual((r.status_code, r.data['code']),
+                         (409, T.CODE_DEJA_SIGNE))
+        self.assertIn('redevient un brouillon', r.data['passe_outre_effet'])
+        r = self._patch(cloture, corps, self.dir, **PASSE_OUTRE)
+        self.assertEqual(r.status_code, 200, r.data)
+        contrat = self.v.acte(T.CONTRAT)
+        self.assertEqual((contrat.statut, contrat.version),
+                         (T.BROUILLON, 2))
+        self.assertEqual(len(contrat.preuve[T.CLE_VERSIONS_SIGNEES]), 1)
+        self.assertEqual(self._pose(contrat)['duree_mois'], 36)
+        self.assertEqual(self._pose(cloture)['duree_mois'], 36)
+        self.assertEqual(Installation.objects.get(
+            pk=self.v.chantier.pk).garantie_installation_mois, 36)
+        self.assertEqual(lignes_passe_outre().filter(
+            object_id=str(contrat.pk)).count(), 1)
+
+
+@tag('pdf')
+class PasseOutreDirecteurPdfTests(TestCase):
+    """Les passe-outre qui RÉÉMETTENT (rendu WeasyPrint réel, GED de test) —
+    palier « pdf »."""
+
+    def setUp(self):
+        self.v = Vente(self)
+        self.api = api(self.v.user)
+        self.dir = api(directeur_de(self.v.company))
+
+    def _pose(self, acte):
+        r = self.api.get(ACTE.format(acte.pk))
+        return next(g for g in r.data['contenu']['garanties']
+                    if g['cle'] == 'installation')
+
+    def test_modifier_emis_passe_outre_reemis_tout_ou_rien(self):
+        acte = self.v.acte(T.CONTRAT)
+        self.assertEqual(self.api.post(
+            ACTE.format(acte.pk) + 'emettre/').status_code, 200)
+        r = self.dir.patch(ACTE.format(acte.pk), {'surcharges': {
+            'conditions_particulieres': 'Accès terrasse.'}}, format='json',
+            **PASSE_OUTRE)
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual((r.data['statut'], r.data['version']), (T.EMIS, 2))
+        reemis = self.v.acte(T.CONTRAT)
+        self.assertEqual(reemis.contenu['conditions_particulieres'],
+                         'Accès terrasse.')
+        self.assertEqual(lignes_passe_outre().count(), 1)
+        # Tout ou rien : une ré-émission refusée ne change rien, sa raison
+        # revient.
+        Installation.objects.filter(pk=self.v.chantier.pk).update(devis=None)
+        r = self.dir.patch(ACTE.format(acte.pk), {'surcharges': {
+            'conditions_particulieres': 'Autre.'}}, format='json',
+            **PASSE_OUTRE)
+        self.assertEqual((r.status_code, r.data['code']),
+                         (409, T.CODE_SANS_DEVIS))
+        reste = self.v.acte(T.CONTRAT)
+        self.assertEqual((reste.statut, reste.version), (T.EMIS, 2))
+        self.assertEqual(reste.contenu, reemis.contenu)
+        self.assertEqual(reste.surcharges, reemis.surcharges)
+        self.assertEqual(lignes_passe_outre().count(), 1)
+
+    def test_regenerer_signe_passe_outre(self):
+        from apps.ged import services as ged_services
+        acte = self.v.acte(T.CONTRAT)
+        self.assertEqual(self.api.post(
+            ACTE.format(acte.pk) + 'emettre/').status_code, 200)
+        self.assertEqual(self.api.post(
+            ACTE.format(acte.pk) + 'marquer-signe/',
+            {'signataire_nom': 'Youssef EXEMPLE'},
+            format='json').status_code, 200)
+        url = ACTE.format(acte.pk) + 'regenerer/'
+        r = self.dir.post(url)
+        self.assertEqual((r.status_code, r.data['code']),
+                         (409, T.CODE_DEJA_SIGNE))
+        self.assertIn('(version 2)', r.data['passe_outre_effet'])
+        r = self.api.post(url, **PASSE_OUTRE)
+        self.assertEqual(r.status_code, 409)
+        self.assertNotIn('passe_outre', r.data)
+        r = self.dir.post(url, **PASSE_OUTRE)
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual((r.data['statut'], r.data['version']), (T.EMIS, 2))
+        acte = self.v.acte(T.CONTRAT)
+        signee = acte.preuve[T.CLE_VERSIONS_SIGNEES][0]
+        self.assertEqual((signee['version'], signee['mode_signature']),
+                         (1, 'papier'))
+        self.assertEqual(len(signee['preuve']['empreinte_sha256']), 64)
+        # Le PDF signé reste en GED (le document qui le porte existe toujours).
+        self.assertTrue(signee['documents_ged'])
+        for langue, pk in signee['documents_ged'].items():
+            with self.subTest(langue=langue):
+                document = ged_services.find_document_by_source(
+                    self.v.company, source_type=S.source_ged(acte, langue),
+                    source_id=acte.pk)
+                self.assertEqual(document.pk, pk)
+        self.assertEqual(lignes_passe_outre().count(), 1)
+
+    def test_cloture_durees_contrat_emis_passe_outre_reemet_le_contrat(self):
+        contrat = self.v.acte(T.CONTRAT)
+        self.assertEqual(self.api.post(
+            ACTE.format(contrat.pk) + 'emettre/').status_code, 200)
+        cloture = self.v.acte(T.CLOTURE)
+        r = self.api.get(ACTE.format(cloture.pk))
+        lignes = [dict(g, duree_mois=36) if g['cle'] == 'installation' else g
+                  for g in r.data['contenu']['garanties']]
+        r = self.dir.patch(ACTE.format(cloture.pk),
+                           {'surcharges': {'garanties': lignes}},
+                           format='json', **PASSE_OUTRE)
+        self.assertEqual(r.status_code, 200, r.data)
+        contrat = self.v.acte(T.CONTRAT)
+        self.assertEqual((contrat.statut, contrat.version), (T.EMIS, 2))
+        fige = next(g for g in contrat.contenu['garanties']
+                    if g['cle'] == 'installation')
+        self.assertEqual(fige['duree_mois'], 36)
+        self.assertEqual(self._pose(cloture)['duree_mois'], 36)
+        self.assertEqual(Installation.objects.get(
+            pk=self.v.chantier.pk).garantie_installation_mois, 36)
+        self.assertEqual(lignes_passe_outre().filter(
+            object_id=str(contrat.pk)).count(), 1)
 
 
 @tag('pdf')
