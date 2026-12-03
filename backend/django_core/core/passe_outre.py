@@ -13,7 +13,7 @@ ligne au journal d'activité.
 
 Ce module est l'UNIQUE source de cette règle. Une garde de gel s'écrit ::
 
-    from apps.audit import passe_outre
+    from core import passe_outre
 
     if facture.statut != Facture.Statut.BROUILLON:
         passe_outre.franchir(
@@ -34,9 +34,8 @@ Ce qui ne se passe JAMAIS outre, parce que ce ne sont pas des gels par statut :
 le cloisonnement par société, les droits de lecture, la vérité d'un document
 (montants d'un acte, paiement supposé) et l'unicité d'un numéro légal.
 """
+from core import audit_registry
 from core.conflit_etat import ConflitEtat
-
-from . import recorder
 
 #: En-tête que l'écran pose quand le Directeur a confirmé « Passer outre ».
 ENTETE = 'X-Taqinor-Passe-Outre'
@@ -68,7 +67,7 @@ def est_directeur(user):
 
 
 def _requete(request=None):
-    return request if request is not None else recorder.current_request()
+    return request if request is not None else audit_registry.current_request()
 
 
 def _utilisateur(request=None, user=None):
@@ -128,7 +127,7 @@ def tracer(objet, geste, *, request=None, user=None,
     acteur = _utilisateur(request, user)
     # Sans acteur connu ici, le journal le résout lui-même depuis la requête.
     qui = {} if acteur is None else {'user': acteur}
-    recorder.record(
+    audit_registry.record(
         action, instance=objet,
         detail=f'{PREFIXE_JOURNAL} : {geste}'.strip(),
         changes=changes, **qui)

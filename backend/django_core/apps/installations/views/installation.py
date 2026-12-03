@@ -428,7 +428,7 @@ class InstallationViewSet(ChantierAssistantMixin, oa.JsonOnlyMixin, CompanyScope
             # une ligne au journal, ancien → nouveau, dans cette transaction.
             gel_franchi = getattr(serializer, 'passe_outre_gel_cloture', None)
             if gel_franchi:
-                from apps.audit import passe_outre
+                from core import passe_outre
                 passe_outre.tracer(
                     inst, ('Modification des champs gelés du chantier clôturé '
                            f'{inst.reference}'),

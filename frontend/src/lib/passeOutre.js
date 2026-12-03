@@ -6,7 +6,7 @@
 
    Un gel par statut (devis accepté, facture émise, acte signé…) reste la
    règle de l'équipe. Quand le serveur le refuse à un DIRECTEUR, il marque son
-   409 `passe_outre: "directeur"` (`apps/audit/passe_outre.py`, seule source de
+   409 `passe_outre: "directeur"` (`core/passe_outre.py`, seule source de
    la règle). L'intercepteur de `api/axios.js` lit cette marque, pose la
    question ci-dessous, et rejoue la même requête avec l'en-tête
    `X-Taqinor-Passe-Outre: directeur`. Aucun écran n'a donc à écrire ce

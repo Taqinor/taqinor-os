@@ -3,7 +3,7 @@
 
 Le seuil AUD304 (``views.installation.raison_blocage_suppression_chantier`` :
 pas de suppression au-delà de « Planifié ») est un gel PAR STATUT : une règle
-de l'équipe, que le Directeur passe outre (``apps.audit.passe_outre``). Son
+de l'équipe, que le Directeur passe outre (``core.passe_outre``). Son
 refus lui revient marqué, avec en ``passe_outre_effet`` ce qui disparaît avec
 le chantier ; sur son oui (en-tête), le chantier est supprimé par le même
 chemin que pour les premières étapes, et le passe-outre est inscrit au journal
@@ -209,7 +209,7 @@ def supprimer_chantier(inst, request, raison, supprimer):
     chantier (``ProtectedError``) est nommé dans le refus, à toute étape."""
     from django.db import transaction
     from django.db.models import ProtectedError
-    from apps.audit import passe_outre
+    from core import passe_outre
     from core.conflit_etat import ConflitEtat
 
     effet = None

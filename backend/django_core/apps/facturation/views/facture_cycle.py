@@ -123,7 +123,7 @@ class FactureCycleActionsMixin:
         société (XFAC24) et facture transmise à la DGI."""
         from django.db import transaction
 
-        from apps.audit import passe_outre
+        from core import passe_outre
         from apps.ventes.domain.encaissements import (
             argent_rattache, decrire_argent_rattache, revoquer_lien_paiement,
         )

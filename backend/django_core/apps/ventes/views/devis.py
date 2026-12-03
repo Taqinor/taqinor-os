@@ -459,7 +459,7 @@ class DevisViewSet(OrdreTotalMixin, DevisEditionActionsMixin,
         else:
             corps = {'detail': 'Seul un brouillon se supprime : '
                                'archivez-le (désactivation) ou révisez-le.'}
-        from apps.audit import passe_outre
+        from core import passe_outre
         if not (devis.is_active and passe_outre.est_directeur(request.user)):
             return Response(corps, status=status.HTTP_409_CONFLICT)
         from ..domain.modifiabilite import (

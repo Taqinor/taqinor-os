@@ -23,7 +23,7 @@ from apps.roles.permissions_registre import (
     ADMIN_PERMISSIONS,
 )
 from apps.crm.models import Client, Lead
-from apps.audit import passe_outre
+from core import passe_outre
 from apps.audit.models import AuditLog
 from core.conflit_etat import ConflitEtat
 
@@ -472,7 +472,7 @@ class TestFournisseurAuditTrail(AuditBase):
 
 
 # ── Passe-outre du directeur (règle fondateur du 03/12/2026) ────────────────
-# Le module commun ``apps/audit/passe_outre.py`` : qui est Directeur, quand le
+# Le module commun ``core/passe_outre.py`` : qui est Directeur, quand le
 # passe-outre est accordé (en-tête ET Directeur), le refus marqué pour un
 # Directeur seulement, et la ligne laissée au journal d'activité.
 

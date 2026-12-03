@@ -546,7 +546,7 @@ def figer(acte, statut, **champs):
 
 def lignes_passe_outre():
     from apps.audit.models import AuditLog
-    from apps.audit.passe_outre import PREFIXE_JOURNAL
+    from core.passe_outre import PREFIXE_JOURNAL
     return AuditLog.objects.filter(detail__startswith=PREFIXE_JOURNAL)
 
 

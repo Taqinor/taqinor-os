@@ -365,7 +365,7 @@ class BonCommandeViewSet(OrdreTotalMixin, CompanyScopedModelViewSet):
             # livraison, une facture, un chantier ou un mouvement de stock
             # dépend du BC (ses livraisons visent les lignes de l'ancien
             # devis) : ce refus-là n'est pas franchissable.
-            from apps.audit import passe_outre
+            from core import passe_outre
             bc = serializer.instance
             if passe_outre.est_directeur(self.request.user):
                 dependances = _dependances_bc(bc)
@@ -408,7 +408,7 @@ class BonCommandeViewSet(OrdreTotalMixin, CompanyScopedModelViewSet):
         tant que rien n'en dépend (livraison, facture, chantier, mouvement de
         stock — sinon 409 qui les liste, jamais franchissable)."""
         from rest_framework.exceptions import MethodNotAllowed
-        from apps.audit import passe_outre
+        from core import passe_outre
         if not passe_outre.est_directeur(request.user):
             raise MethodNotAllowed(request.method)
         bc = self.get_object()

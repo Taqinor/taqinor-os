@@ -295,7 +295,8 @@ def _role_user(company, username, permissions):
 
 
 def _journal_passe_outre(objet_id):
-    from apps.audit.models import AuditLog
+    from django.apps import apps as django_apps
+    AuditLog = django_apps.get_model('audit', 'AuditLog')
     return AuditLog.objects.filter(
         object_id=str(objet_id),
         detail__startswith='Passe-outre du directeur')

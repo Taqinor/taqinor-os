@@ -267,7 +267,7 @@ class FactureViewSet(OrdreTotalMixin, FactureCycleActionsMixin,
         """
         from django.db import transaction
         from django.db.models import ProtectedError
-        from apps.audit import passe_outre
+        from core import passe_outre
         from apps.facturation import suppression
         from core.numbering import est_reference_provisoire
 

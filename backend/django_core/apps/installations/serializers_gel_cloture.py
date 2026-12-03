@@ -48,7 +48,7 @@ def verifier_gel_cloture(serializer, attrs):
     clôture verrouillée, ni quand aucun champ gelé ne CHANGE (ACHT58 : un
     client qui renvoie la fiche complète avec les mêmes valeurs est
     accepté)."""
-    from apps.audit import passe_outre
+    from core import passe_outre
     instance = serializer.instance
     if instance is None or not instance.cloture_verrouillee:
         return

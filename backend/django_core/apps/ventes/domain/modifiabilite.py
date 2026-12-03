@@ -153,7 +153,7 @@ def est_modifiable(devis, geste=ENTETE):
 # une impasse : son refus revient marqué ``passe_outre`` (avec la conséquence,
 # ``passe_outre_effet``) et, rejouée avec l'en-tête, la MÊME écriture suit le
 # chemin normal, sur place, sans V2. Seule source de la règle :
-# ``apps/audit/passe_outre.py``. Le prédicat :func:`verdict` (servi à l'écran)
+# ``core/passe_outre.py``. Le prédicat :func:`verdict` (servi à l'écran)
 # ne change pas : il dit la règle de l'équipe.
 #
 # JAMAIS OUVERT : un devis INACTIF (remplacé par une révision, archivé) reste
@@ -216,8 +216,8 @@ def _requete_http(request=None):
     """La requête Django sous-jacente (DRF ``Request._request``), à défaut
     celle que le middleware du journal a posée pour ce fil."""
     if request is None:
-        from apps.audit import recorder
-        request = recorder.current_request()
+        from core import audit_registry
+        request = audit_registry.current_request()
     return getattr(request, '_request', request)
 
 
@@ -246,7 +246,7 @@ def passe_outre_edition(devis, geste, request=None):
     vue qui ne suit pas la trace. ``request`` : à défaut, celle du fil."""
     if devis is None or not gel_par_statut(devis):
         return False
-    from apps.audit import passe_outre
+    from core import passe_outre
     http = _requete_http(request)
     if http is None or not getattr(http, _SUIVI, False):
         return False
@@ -274,7 +274,7 @@ def marquer_refus_edition(corps, devis, request=None):
     suit pas la trace ne marque rien : elle n'ouvre rien."""
     if devis is None or not gel_par_statut(devis):
         return corps
-    from apps.audit import passe_outre
+    from core import passe_outre
     http = _requete_http(request)
     if http is None or not getattr(http, _SUIVI, False):
         return corps
@@ -298,7 +298,7 @@ def tracer_passe_outre_edition(request, status_code):
     setattr(http, _ATTENTE, {})
     if not (200 <= int(status_code or 0) < 300):
         return
-    from apps.audit import passe_outre
+    from core import passe_outre
     from apps.ventes import activity
     from apps.ventes.models import Devis
     user = getattr(request, 'user', None)

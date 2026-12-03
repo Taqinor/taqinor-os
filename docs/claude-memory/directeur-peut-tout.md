@@ -23,14 +23,14 @@ version 2).
 - Qui est Directeur : rôle portant `journal_activite_voir` (réservé au Directeur), superuser, ou compte hérité
   sans rôle fin au palier administrateur. L'Administrateur n'est pas Directeur.
 
-Code : `backend/django_core/apps/audit/passe_outre.py` (seule source : `est_directeur`, `accorde`, `franchir`,
+Code : `backend/django_core/core/passe_outre.py` (seule source : `est_directeur`, `accorde`, `franchir`,
 `refus`, `marquer`, `tracer`) ; `frontend/src/lib/passeOutre.js` + l'intercepteur de `frontend/src/api/axios.js`
 + `ConfirmProvider` ; `useEstDirecteur()` dans `frontend/src/hooks/useHasPermission.js`.
 
 ## Écrire une garde de gel
 
 ```python
-from apps.audit import passe_outre
+from core import passe_outre
 
 if facture.statut != Facture.Statut.BROUILLON:
     passe_outre.franchir(

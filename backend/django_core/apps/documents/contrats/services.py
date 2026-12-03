@@ -11,7 +11,7 @@ dépôt en GED et le partage au portail sont best-effort (journalisés) — leur
 panne ne fait jamais perdre une émission ni une signature.
 
 Passe-outre du directeur (règle fondateur du 03/12/2026,
-``apps/audit/passe_outre.py``) : un acte émis ou signé reste figé pour
+``core/passe_outre.py``) : un acte émis ou signé reste figé pour
 l'équipe ; le Directeur peut le modifier (émis : réémis dans le même geste ;
 signé : rouvert, à faire signer de nouveau), rouvrir ou régénérer un acte
 signé, et porter au contrat émis ou signé une durée de garantie tapée sur le
@@ -31,7 +31,7 @@ from django.db import transaction
 from django.db.models import F
 from django.utils import timezone
 
-from apps.audit import passe_outre as PO
+from core import passe_outre as PO
 
 from . import contenu as K
 from . import gabarits as G

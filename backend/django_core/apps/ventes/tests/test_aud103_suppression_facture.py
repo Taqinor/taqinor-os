@@ -381,7 +381,8 @@ class TestPasseOutreSuppressionFacture(TestCase):
         return f'/api/django/ventes/factures/{facture.id}/'
 
     def _journal(self, facture_pk):
-        from apps.audit.models import AuditLog
+        from django.apps import apps as django_apps
+        AuditLog = django_apps.get_model('audit', 'AuditLog')
         return AuditLog.objects.filter(
             object_id=str(facture_pk), detail__startswith=PREFIXE_JOURNAL)
 

@@ -4,6 +4,8 @@ import installationsApi from '../../api/installationsApi'
 import { useEstDirecteur } from '../../hooks/useHasPermission'
 import { toast, useConfirmDialog } from '../../ui/confirm'
 import { canonicalStatus } from '../../features/installations/statuses'
+import { frenchError } from '../../lib/frenchError'
+import { estRefusFranchissable } from '../../lib/passeOutre'
 
 /* Le directeur peut tout (règle fondateur du 03/12/2026) — « Supprimer le
    chantier », offert au SEUL Directeur, à toute étape. L'équipe ne voit rien
@@ -15,7 +17,8 @@ import { canonicalStatus } from '../../features/installations/statuses'
    dialogue COMMUN (intercepteur de `api/axios.js`) relit le refus et ce qui
    disparaît avec le chantier avant « Passer outre » — jamais réécrit ici.
    Un refus non franchissable (matériel sorti, équipements du parc, actes
-   engagés) s'affiche par le toast global, comme toute erreur. */
+   engagés) est dit ici, par la phrase du serveur ; un « Annuler » dans le
+   dialogue du passe-outre ne dit rien de plus. */
 
 // Étapes où la suppression est permise à l'équipe (miroir AUD304 côté serveur :
 // `views/installation.py::_STATUTS_SUPPRESSION_AUTORISEE`) — n'ouvre ni ne ferme
@@ -37,12 +40,15 @@ export default function SupprimerChantierDirecteur({ installation, onDeleted }) 
     }))) return
     setBusy(true)
     try {
-      await installationsApi.deleteInstallation(installation.id)
+      await installationsApi.deleteInstallation(installation.id, { suppressErrorToast: true })
       toast.success(`Chantier ${installation.reference} supprimé.`)
       onDeleted?.()
-    } catch {
-      // Refus (ou « Annuler » dans le dialogue du passe-outre) : le toast
-      // global l'a déjà dit, ou le Directeur a choisi de ne pas passer outre.
+    } catch (err) {
+      // Le refus resté franchissable = « Annuler » dans le dialogue commun :
+      // le Directeur a choisi de ne pas passer outre, rien à ajouter.
+      if (!estRefusFranchissable(err)) {
+        toast.error(frenchError(err, 'Suppression impossible. Réessayez.'))
+      }
     } finally {
       setBusy(false)
     }
