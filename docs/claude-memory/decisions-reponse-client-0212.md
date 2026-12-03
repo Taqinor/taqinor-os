@@ -28,8 +28,11 @@ mêmes questions.
   batterie. Ne jamais écrire que l'onduleur bascule seul et qu'aucun ATS n'est nécessaire.
 - **Inclus sans supplément** : module Wi-Fi de suivi du Deye ; en option, contrat de deux ans (suivi journalier et
   visite annuelle) à 5 000 MAD TTC. NON confirmé, à ne pas écrire : section du câble de batterie et protection DC.
-- **Fixation sur tuiles** : 600 MAD HT par panneau (ligne « Kit de fixation toiture inclinée », prix saisi sur la
-  ligne ; le produit n'a pas de prix au catalogue).
+- **Fixation sur tuiles** : 720 MAD HT par panneau depuis le 03/12/2026 (600 la veille ; ligne « Kit de fixation
+  toiture inclinée », prix saisi sur la ligne ; le produit n'a pas de prix au catalogue). Reda, 03/12 : « for tuiles
+  we generally use external partners for the fixing on the roof that offer 10 years warranty. and this will be
+  mentionned in the final quote after visit » — on écrit « nous la confions en général à un partenaire spécialisé,
+  qui la garantit 10 ans ; le devis définitif, établi après la visite, le précisera ».
 - **Onduleur** : dimensionné sur la borne de recharge du client (borne 20 kW → onduleur 20 kW) et pour pouvoir
   ajouter panneaux et batteries plus tard ; c'est le conseil de la société, qu'on défend. Le client qui demande un
   onduleur plus petit reçoit quand même le devis qu'il demande, avec ses conséquences dites.
@@ -50,6 +53,17 @@ mêmes questions.
 - **Ton** : jamais « nous demanderons » ni « nous ferons confirmer » (« it shows we are starters not pro ») ; on
   énonce la position appliquée, sans inventer un fait.
 
+- **Un seul texte fini** (Reda, 03/12/2026, après six corrections de suite : « i should not keep saying this to
+  you ? reread it carefully with the highest effort and make sure it is perfect ») : chaque remarque devient une
+  règle appliquée à TOUT le texte ; relecture en client contre chacune de ses demandes ; chaque chiffre relu dans
+  l'ERP (« the prices, dont search them in the net, find the values we use in our ERP today ») ; un relecteur neuf ;
+  réponse courte, facile à lire. Rien à demander au client (pas de photos) : on propose la visite ; ses douze
+  factures affinent une estimation « qui restera toujours une estimation ».
+- **Batteries de l'option demandée** (Reda, 03/12/2026) : « 4 batteries 5kwh as he asked for » — le brouillon
+  DEV-202612-0006 porte 4 × Dyness 5 kWh (137 200 MAD TTC), plus la PowerBrick 16 kWh.
+- **Inclinaison** : l'étude rapide du devis suppose 30° plein sud (réglage fixe) ; une autre pente n'est prise que
+  par le calepinage, une fois le toit tracé.
+
 ## Ce qui change dans le produit (PR #1572)
 
 - **Schéma électrique** : Reda veut « exactement celui du calepinage » (dessin en blocs avec pictogrammes) partout
@@ -68,6 +82,12 @@ mêmes questions.
   `core/reglementaire/regime_8221.py` retient la PLUS PETITE des deux puissances, panneaux ou onduleurs (plus le
   maximum) ; quand une seule est connue, c'est elle ; l'écran dit laquelle. 12,07 kWc sur un onduleur de 10 kW =
   déclaration ; 8 kWc sur un onduleur de 12 kW aussi. Vaut pour tous les marchés, chantier résidentiel compris.
+
+- **Visite avant signature sur les devis** (Reda, 03/12/2026 : « change the acompte before visit in the erp
+  quotes ») : le bloc « Prochaines étapes » des devis résidentiels (PDF, page en ligne) annonce la visite
+  technique, « gratuite, sans engagement », AVANT la signature et l'acompte ; nouveaux rendus seulement
+  (`COUPURE_VISITE_AVANT_SIGNATURE = (2026, 12, 2)`, les devis envoyés le 02/12 en profitent). Les devis commerce,
+  industrie et pompage annonçaient déjà la visite d'abord.
 
 ## Faits vérifiés sur les textes (relecteur indépendant, 02/12/2026)
 
