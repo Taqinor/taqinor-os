@@ -100,8 +100,8 @@ def _etude(devis, scenario, nombre):
     taille = _taille_sans(devis, scenario)
     if taille:
         corps['taille_explicite_kwc'] = taille
-    from .regles_calcul import plan_suppose_du_devis
-    with plan_suppose_du_devis(devis):  # fondateur 03/12/2026 : 20° ouvert, 30° envoyé avant
+    from .inclinaison_etudes import plan_de_l_etude_ci
+    with plan_de_l_etude_ci(devis):  # 03/12/2026 : l'angle de la production rangée (30° s'il manque)
         etude = etudier_ci(devis.company, corps, devis=devis, lead=devis.lead,
                            provenance_corps=provenance_lignes_du_devis())
     refus = refus_devis_auto_ci(etude)

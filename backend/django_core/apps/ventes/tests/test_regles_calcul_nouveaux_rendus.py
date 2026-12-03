@@ -295,6 +295,59 @@ class ReglesCalculTests(SimpleTestCase):
         self.assertEqual((bloc['inclinaison_deg'], bloc['inclinaison_source']), (10, 'fiche'))
         self.assertIsNone(sans)
 
+    def test_revue_constat_1_l_angle_range_decide_jamais_la_date_d_envoi(self):
+        # Revue du 03/12/2026, constat 1 : un devis envoyé LE 03/12 avant le
+        # déploiement (bloc calculé à l'ancienne, sans angle rangé) restait ouvert à
+        # 20° par la date de coupure. L'angle RANGÉ décide : absent = 30°, pour le
+        # calcul frais, pour ce qui s'affiche à côté et pour l'empreinte.
+        from datetime import datetime, timezone
+
+        from apps.ventes.domain import inclinaison_residentielle as IR
+        from apps.ventes.domain.entrees import EntreesMoteur, empreinte_entrees
+        le_03 = datetime(2026, 12, 3, 9, 0, tzinfo=timezone.utc)
+        ancien_bloc = {'etude_horaire': {'kwc': 6.0}}
+
+        def devis(**champs):
+            return SimpleNamespace(**dict({'regles_calcul': 14, 'date_creation': le_03, 'statut': 'brouillon',
+                                           'date_envoi': None, 'mode_installation': 'residentiel',
+                                           'etude_params': ancien_bloc}, **champs))
+        toit = {'inclinaison_deg': None, 'type_toiture': None, 'ville': 'Rabat', 'gps_lat': None, 'gps_lng': None}
+        envoye_le_03 = devis(statut='envoye', date_envoi=le_03)
+        with mock.patch('apps.crm.selectors.toiture_pour_devis', return_value=toit):
+            self.assertEqual(IR.plan_du_devis(envoye_le_03), {'angle_deg': 30, 'source': 'supposee'})
+            self.assertEqual(IR.angle_de_l_etude(envoye_le_03), 30)
+            # Le brouillon au bloc d'avant : affiché à 30° à côté de son étude, recalculé à 20°.
+            self.assertEqual(IR.angle_de_l_etude(devis()), 30)
+            self.assertEqual(IR.angle_du_devis(devis()), 20)
+            # Le même brouillon recalculé (bloc rangé à 20°) : tout s'affiche à 20°.
+            self.assertEqual(IR.angle_de_l_etude(devis(etude_params={'etude_horaire': {
+                'kwc': 6.0, 'inclinaison_deg': 20, 'inclinaison_source': 'supposee'}})), 20)
+        base = dict(conso_kwh_mensuelles=[300.0] * 12, ville='Rabat', jour_reference='2026-12-03')
+        with mock.patch('apps.crm.selectors.toiture_pour_devis', return_value=toit):
+            angle = IR.plan_du_devis(envoye_le_03)['angle_deg']
+        self.assertEqual(empreinte_entrees(EntreesMoteur(**base, angle_deg=angle)),
+                         empreinte_entrees(EntreesMoteur(**base)))  # aucun bloc rangé ne se périme
+
+    def test_revue_constat_2b_l_etude_de_pompage_suit_son_angle_range(self):
+        # Revue du 03/12/2026, constat 2 (agricole) : le rendu (economie_pompage)
+        # relançait l'étude à 20° à côté d'une étude rangée à 30°. Le rendu suit
+        # l'angle rangé (absent = 30°) ; un brouillon RECALCULÉ prend la règle du jour.
+        from apps.ventes.domain.inclinaison_etudes import angle_de_l_etude_pompage
+
+        def devis(statut='brouillon', **production):
+            production = dict({'m3_jour_mois': []}, **production)
+            return SimpleNamespace(regles_calcul=14, statut=statut, date_envoi=None, mode_installation='agricole',
+                                   date_creation=None, etude_params={'production': production})
+        self.assertEqual(angle_de_l_etude_pompage(devis()), 30)
+        self.assertEqual(angle_de_l_etude_pompage(devis(inclinaison_supposee_deg=20)), 20)
+        self.assertEqual(angle_de_l_etude_pompage(devis(), recalcul=True), 20)
+        self.assertEqual(angle_de_l_etude_pompage(devis('envoye'), recalcul=True), 30)
+        self.assertEqual(angle_de_l_etude_pompage(None), 20)
+        # Constat 5 — le calepinage de pompage d'un devis lié suit la même étude rangée.
+        from apps.calepinage.views.pompage import _angle_du_devis_lie
+        self.assertEqual(_angle_du_devis_lie(SimpleNamespace(devis=devis())), 30)
+        self.assertEqual(_angle_du_devis_lie(SimpleNamespace(devis=None)), 20)
+
     def test_visite_avant_signature_nouveaux_rendus_coupure_du_02_12(self):
         # Fondateur 03/12/2026 — la visite technique (gratuite, sans engagement)
         # avant la signature dans « Prochaines étapes » : nouveaux rendus

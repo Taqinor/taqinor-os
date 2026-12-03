@@ -817,8 +817,9 @@ def _echelle_paliers_batterie(devis):
     if conso_annuelle <= 0:
         return []
 
+    from apps.ventes.domain.inclinaison_residentielle import angle_de_l_etude
     mensuel = productible_mensuel(ville=entrees['ville'], lat=entrees['lat'],
-                                  lon=entrees['lon'], angle_deg=entrees.get('angle_deg'))
+                                  lon=entrees['lon'], angle_deg=angle_de_l_etude(devis))
     if not mensuel:
         return []
     productibles, _source = mensuel
@@ -907,9 +908,9 @@ def _echelle_paliers_batterie(devis):
     if not cibles:
         return []
 
-    from apps.ventes.domain.entrees import kwargs_moteur_ombre
-    etude_kwargs = dict(kwargs_moteur_ombre(entrees),
-                        conso_kwh_mensuelles=conso)  # RSIZ7 : + ombrage
+    from apps.ventes.domain.entrees import kwargs_moteur_de_l_etude
+    etude_kwargs = dict(kwargs_moteur_de_l_etude(entrees, devis),
+                        conso_kwh_mensuelles=conso)  # RSIZ7 : + ombrage ; angle rangé (03/12/2026)
 
     sondes = {}
 

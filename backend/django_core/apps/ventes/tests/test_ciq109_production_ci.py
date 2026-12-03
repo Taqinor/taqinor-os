@@ -32,6 +32,7 @@ from apps.ventes.moteur_ci.production import (
     production_jours_types,
     source_angle_toit_plat,
     toit_rasant,
+    traces_production,
 )
 from apps.ventes.quote_engine.pricing import PRODUCTION_DERATE
 
@@ -241,6 +242,39 @@ class TestPlanToitPlat(unittest.TestCase):
         self.assertEqual((plan['angle_deg'], plan['source_angle']), (15.0, None))
         plan = plan_de_production({'type_pose': 'bac_acier', CLE_POSE_RASANTE: True})
         self.assertEqual((plan['angle_deg'], plan['source_angle']), (PVGIS_ANGLE_DEG, None))
+
+
+class TestRevueConstat2ProductionFigee(unittest.TestCase):
+    """Revue du 03/12/2026, constat 2 (C&I) : un ré-examen reprend une
+    ``production_figee`` à 30° pendant que la contenance du toit plat, les phrases
+    et l'alerte « orientation » se calculaient à 20°. Tout ce qui se calcule à
+    côté d'une production figée prend SON angle (absent = 30°) ; une production
+    neuve range l'angle qu'elle a pris."""
+
+    def test_a_cote_d_une_production_figee_d_avant_tout_est_a_30(self):
+        from types import SimpleNamespace
+
+        from apps.ventes.domain.inclinaison_etudes import angle_de_l_etude_ci, plan_de_l_etude_ci
+        figee = {'source': 'pvgis', 'inclinaison_deg': 30, 'azimut_deg': 0}  # rangée avant : sans angle supposé
+        devis = SimpleNamespace(regles_calcul=14, statut='brouillon', date_envoi=None, date_creation=None,
+                                mode_installation='commercial', etude_params={'production_figee': figee})
+        self.assertEqual(angle_de_l_etude_ci(devis), 30)
+        with plan_de_l_etude_ci(devis):
+            hyp, alertes = traces_production(figee, source='pvgis_ville:casablanca', toit={})
+            self.assertEqual(angle_toit_plat_deg(), 30.0)
+        self.assertNotIn('orientation_non_prise_en_compte', {a['code'] for a in alertes})
+        methode = next(h for h in hyp if h['cle'] == 'methode_autoconsommation')
+        self.assertIn('(30° plein sud)', methode['source'])
+        # Sans production figée : la règle du jour (brouillon : 20°).
+        self.assertEqual(angle_de_l_etude_ci(SimpleNamespace(statut='brouillon', date_envoi=None,
+                                                             etude_params={})), 20)
+
+    def test_une_production_neuve_range_son_angle(self):
+        production, _h, _a = _bloc('Casablanca')
+        self.assertEqual(production['inclinaison_supposee_deg'], 20)
+        with plan_suppose(30):
+            production, _h, _a = _bloc('Casablanca')
+        self.assertEqual(production['inclinaison_supposee_deg'], 30)
 
 
 class TestBaseDeLaPoseCI(unittest.TestCase):

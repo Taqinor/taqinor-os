@@ -467,6 +467,15 @@ def kwargs_moteur_ombre(entrees):
     return kwargs
 
 
+def kwargs_moteur_de_l_etude(entrees, devis):
+    """:func:`kwargs_moteur_ombre` à l'inclinaison RANGÉE de l'étude du devis
+    (``inclinaison_residentielle.angle_de_l_etude``) : les cartes de tailles et
+    l'échelle de paliers s'affichent à côté de l'étude, jamais à un autre angle
+    qu'elle — l'empreinte, elle, garde l'angle d'un calcul frais (03/12/2026)."""
+    from apps.ventes.domain.inclinaison_residentielle import angle_de_l_etude
+    return dict(kwargs_moteur_ombre(entrees), angle_deg=angle_de_l_etude(devis))
+
+
 def _phase_du_lead(lead):
     from apps.ventes.compatibilites import normaliser_phase
     return normaliser_phase(getattr(lead, 'raccordement', None))

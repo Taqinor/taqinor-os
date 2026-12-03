@@ -8,16 +8,23 @@ et retombe sur l'inclinaison SUPPOSÉE quand elle est vide
 ``COUPURE_INCLINAISON_20``). Aucun coefficient : PVGIS donne la production à
 cette inclinaison, même source que les tables (``pvgis_profils``).
 
-QUI GAGNE, dans cet ordre (:func:`plan_du_devis`) :
+L'INVARIANT (revue indépendante du 03/12/2026, constats 1 et 2) : l'inclinaison
+d'un devis est celle RANGÉE dans son bloc d'étude horaire
+(``etude_horaire.inclinaison_deg`` / ``inclinaison_source``, posées par
+``conception.etudes_lignes.blocs_horaires_des_lignes``) ; un bloc SANS angle rangé
+a été calculé avant ce changement : 30°. Jamais la date d'envoi pour un devis qui
+a un bloc (un devis envoyé le 03/12 avant le déploiement garde 30°).
 
-1. devis sorti du brouillon AVANT la coupure : 30°, quoi que dise la fiche ;
-2. devis sorti du brouillon depuis : l'inclinaison RANGÉE dans son étude
-   horaire (``etude_horaire.inclinaison_deg`` / ``inclinaison_source``, posées
-   par ``conception.etudes_lignes.blocs_horaires_des_lignes``) — une fiche
-   modifiée après l'envoi ne bouge plus le devis ; sans bloc rangé : supposée ;
-3. brouillon (et lead, :func:`plan_du_lead`) : l'inclinaison de la fiche
-   quand elle est UTILISABLE (:func:`inclinaison_declaree`) ;
-4. sinon la supposée.
+* :func:`angle_de_l_etude` — ce qui s'affiche À CÔTÉ de l'étude rangée (page
+  publique, courbes, cartes de tailles, échelle de paliers) : l'angle rangé,
+  brouillon compris ; sans bloc : :func:`plan_du_devis`.
+* :func:`plan_du_devis` — un calcul FRAIS (l'étude elle-même, ses entrées et
+  leur empreinte, le balayage, l'aperçu) : sorti du brouillon, l'angle rangé
+  (un devis corrigé après l'envoi le garde ; sans bloc : la date de coupure,
+  ``regles_calcul.angle_suppose_du_devis``) ; brouillon (et lead,
+  :func:`plan_du_lead`) : l'inclinaison de la fiche UTILISABLE
+  (:func:`inclinaison_declaree`), sinon 20°. Un brouillon dont le bloc rangé
+  est à l'ancien angle change d'empreinte et se recalcule, puis range le neuf.
 
 Une inclinaison de la fiche sans table (10°, 15°…) est demandée à PVGIS ; s'il
 ne répond pas, la supposée sert et c'est DIT (source ``SOURCE_REPLI_PVGIS``,
@@ -101,24 +108,28 @@ def a_quitte_le_brouillon(devis):
             or getattr(devis, 'statut', None) not in (None, '', 'brouillon'))
 
 
-def plan_range(devis, angle_suppose):
-    """Le plan RANGÉ dans l'étude horaire d'un devis, sinon la supposée."""
-    bloc = (getattr(devis, 'etude_params', None) or {}).get('etude_horaire') or {}
-    if bloc.get('inclinaison_deg') is not None:
-        return _plan(bloc['inclinaison_deg'], bloc.get('inclinaison_source') or SOURCE_SUPPOSEE)
-    return _plan(angle_suppose, SOURCE_SUPPOSEE)
+def plan_range(devis):
+    """Le plan RANGÉ dans l'étude horaire d'un devis ; un bloc sans angle rangé
+    (calculé avant le 03/12/2026) : 30° ; aucun bloc : ``None``."""
+    from apps.parametres.pvgis_profils import PVGIS_ANGLE_HISTORIQUE_DEG
+    bloc = (getattr(devis, 'etude_params', None) or {}).get('etude_horaire')
+    if not isinstance(bloc, dict) or not bloc:
+        return None
+    if bloc.get('inclinaison_deg') is None:
+        return _plan(PVGIS_ANGLE_HISTORIQUE_DEG, SOURCE_SUPPOSEE)
+    return _plan(bloc['inclinaison_deg'], bloc.get('inclinaison_source') or SOURCE_SUPPOSEE)
 
 
 def plan_du_devis(devis):
-    """LE plan d'un devis résidentiel (voir la docstring du module) ; ``None``
-    (aperçu sans devis) ou marché hors champ : la supposée."""
-    from .regles_calcul import angle_suppose_du_devis, inclinaison_20_ouverte
+    """Le plan d'un calcul FRAIS d'un devis résidentiel (docstring du module) ;
+    ``None`` (aperçu sans devis) ou marché hors champ : la supposée."""
+    from .regles_calcul import angle_suppose_du_devis
     angle = angle_suppose_du_devis(devis)
     marche = (getattr(devis, 'mode_installation', None) or '').strip().lower()
-    if devis is None or marche in MARCHES_HORS_CHAMP or not inclinaison_20_ouverte(devis):
+    if devis is None or marche in MARCHES_HORS_CHAMP:
         return _plan(angle, SOURCE_SUPPOSEE)
     if a_quitte_le_brouillon(devis):
-        return plan_range(devis, angle)
+        return plan_range(devis) or _plan(angle, SOURCE_SUPPOSEE)
     try:
         from apps.crm.selectors import toiture_pour_devis
         toit = toiture_pour_devis(devis)
@@ -132,8 +143,16 @@ def plan_du_devis(devis):
 
 
 def angle_du_devis(devis):
-    """L'inclinaison (°) des calculs résidentiels de ce devis (:func:`plan_du_devis`)."""
+    """L'inclinaison (°) d'un calcul FRAIS de ce devis (:func:`plan_du_devis`)."""
     return plan_du_devis(devis)['angle_deg']
+
+
+def angle_de_l_etude(devis):
+    """L'inclinaison (°) de ce qui s'affiche à côté de l'étude RANGÉE : l'angle
+    rangé (30° s'il manque), brouillon compris ; sans bloc : :func:`angle_du_devis`."""
+    marche = (getattr(devis, 'mode_installation', None) or '').strip().lower()
+    range_ = plan_range(devis) if devis is not None and marche not in MARCHES_HORS_CHAMP else None
+    return (range_ or plan_du_devis(devis))['angle_deg']
 
 
 def angle_de_l_apercu(devis=None, lead=None):

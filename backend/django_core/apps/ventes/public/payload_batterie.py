@@ -9,7 +9,7 @@ relatifs locaux change), prouvé par ``tests/golden/split_pv_batterie.json``.
 import logging
 import math
 
-from ..domain.inclinaison_residentielle import angle_du_devis
+from ..domain.inclinaison_residentielle import angle_de_l_etude
 from .payload_horaire import _jour_reference_publique, _profil_horaire_pour_devis
 
 # Même émetteur de journal qu'avant le déplacement (filtres et tests inchangés).
@@ -531,7 +531,7 @@ def _couverture_batterie_publique(devis, data, est_residentiel, balayage):
             jour_reference=_jour_reference_publique(devis),
             perte_ombrage_pct=perte_ombrage_du_devis(devis),
             base_production=base_de_production(devis),  # ACAL999
-            angle_deg=angle_du_devis(devis))  # fondateur 03/12/2026
+            angle_deg=angle_de_l_etude(devis))  # 03/12/2026 : l'angle rangé de l'étude
     except Exception:  # noqa: BLE001 — voir _economies_mensuelles_publiques (D-ENF22-BLE001)
         logger.warning('couverture_batterie indisponible', exc_info=True)
         return None

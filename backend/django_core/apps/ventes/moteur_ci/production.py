@@ -337,6 +337,9 @@ def bloc_production_ci(*, productible_mensuel, formes_saison, derate, coordonnee
                         for m in par_mois],
         'methode_autoconso': METHODE_8760 if depuis_serie else METHODE_JOURNEES_MOYENNES,
         'serie_horaire': None,
+        # 03/12/2026 — le plan des tables de CE calcul (20°, ou 30°) : tout ce qui se
+        # calcule à côté de cette production, une fois figée, le relit (inclinaison_etudes).
+        'inclinaison_supposee_deg': angle_suppose_deg(),
     }
     # R1 — la source de l'angle (défaut toit plat, pose rasante) voyage avec
     # le bloc, série ou repli ; ``None`` pour la table ou une pente déclarée.

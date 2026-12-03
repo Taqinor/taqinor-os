@@ -1339,8 +1339,8 @@ def construire_courbes_journalieres(devis, data, monthly_consumption=None):
         kwc = _nombre(data.get('puissance_kwc'))
         ville_lead, lat, lon = _localisation(devis)
         ville = data.get('client_city') or ville_lead
-        from apps.ventes.domain.inclinaison_residentielle import angle_du_devis
-        angle = angle_du_devis(devis)  # fondateur 03/12/2026 : la fiche, sinon 20° (30° envoyé avant)
+        from apps.ventes.domain.inclinaison_residentielle import angle_de_l_etude
+        angle = angle_de_l_etude(devis)  # 03/12/2026 : l'angle RANGÉ de l'étude (30° s'il manque)
         mensuel = productible_mensuel(ville=ville, lat=lat, lon=lon, angle_deg=angle)
 
         from .horaire.base import serie_de_base_production

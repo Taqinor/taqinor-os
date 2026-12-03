@@ -9,7 +9,7 @@ prouvé par ``tests/golden/split_pv_horaire.json``.
 """
 import logging
 
-from ..domain.inclinaison_residentielle import angle_du_devis
+from ..domain.inclinaison_residentielle import angle_de_l_etude
 from ..models import ShareLink
 
 # Même émetteur de journal qu'avant le déplacement (filtres et tests inchangés).
@@ -278,7 +278,7 @@ def _jours_types_publique(devis):
             jour_reference=_jour_reference_publique(devis),
             perte_ombrage_pct=perte_ombrage_du_devis(devis),
             base_production=base_de_production(devis),  # ACAL999
-            angle_deg=angle_du_devis(devis))  # fondateur 03/12/2026
+            angle_deg=angle_de_l_etude(devis))  # 03/12/2026 : l'angle rangé de l'étude
     except Exception:  # noqa: BLE001 — voir _economies_mensuelles_publiques (D-ENF22-BLE001)
         logger.warning('jours_types indisponible', exc_info=True)
         return None
@@ -386,7 +386,7 @@ def _dimensionnement_options_publique(devis, data):
         ville, lat, lon = _localisation_pour_moteur_horaire(devis, data)
         perte = perte_ombrage_du_devis(devis)
         base = base_de_production(devis)  # ACAL999
-        angle = angle_du_devis(devis)  # fondateur 03/12/2026
+        angle = angle_de_l_etude(devis)  # 03/12/2026 : l'angle rangé de l'étude
         sans['production_annuelle_kwh'] = production_annuelle_pour_kwc(
             sans['puissance_kwc'], ville=ville, lat=lat, lon=lon,
             perte_ombrage_pct=perte, base_production=base, angle_deg=angle)
@@ -422,7 +422,7 @@ def _production_par_option_publique(devis, data, dimensionnement_options):
         ville, lat, lon = _localisation_pour_moteur_horaire(devis, data)
         facteur = facteur_production_saison(devis)
         base = base_de_production(devis)  # ACAL999
-        angle = angle_du_devis(devis)  # fondateur 03/12/2026
+        angle = angle_de_l_etude(devis)  # 03/12/2026 : l'angle rangé de l'étude
         sans_kwc = (dimensionnement_options.get('sans') or {}).get('puissance_kwc')
         if sans_kwc:
             resultat['sans'] = production_journaliere_par_saison(

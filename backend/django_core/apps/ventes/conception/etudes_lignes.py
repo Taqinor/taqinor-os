@@ -290,11 +290,11 @@ def etude_ci_calculee(devis, preparation, lignes=None, *, entrees=None):
     from apps.ventes.domain.etude_ci import (
         CLE_PRODUCTION_FIGEE, CLE_PRODUCTION_FIGEE_RASANTE, CLE_TAILLE_CREATION, VERSION_MOTEUR,
         _source_production, bloc_etude_ci_stocke, etudier_ci, provenance_lignes_du_devis)
-    from apps.ventes.domain.regles_calcul import plan_suppose_du_devis
+    from apps.ventes.domain.inclinaison_etudes import plan_de_l_etude_ci
     devis = avec_lignes(devis, lignes)
     params, base = preparation['params'], preparation['base']
     corps = dict(entrees or {}, mode=preparation['mode'], taille_explicite_kwc=preparation['kwc'])
-    with plan_suppose_du_devis(devis):  # fondateur 03/12/2026 : 20° ouvert, 30° envoyé avant
+    with plan_de_l_etude_ci(devis):  # 03/12/2026 : l'angle de la production figée (30° s'il manque)
         etude = etudier_ci(
             preparation['company'], corps,
             devis=devis, lead=getattr(devis, 'lead', None),
@@ -343,8 +343,8 @@ def etude_pompage_des_lignes(devis, lignes=None, *, force=False, sortie=None):
     # AGQ24 — l'étude écrite par le devis automatique est RELUE : jamais deux calculs.
     sortie = sortie or _sortie_precalculee(devis)
     if sortie is None:
-        from apps.ventes.domain.regles_calcul import plan_suppose_du_devis
-        with plan_suppose_du_devis(devis):  # fondateur 03/12/2026 : 20° ouvert, 30° envoyé avant
+        from apps.ventes.domain.inclinaison_etudes import plan_de_l_etude_pompage
+        with plan_de_l_etude_pompage(devis, recalcul=True):  # 03/12/2026 : brouillon 20°, sinon l'angle rangé
             sortie = etudier_pompage(company, corps, devis=devis, lead=lead, facture=facture)
     derivees = derivees_de_l_etude(sortie, pvgis_fige=fige or None)
     if derivees.get('production') and not regles_au_moins(devis, REGLES_POSE_REELLE_2111):  # ACAL1201

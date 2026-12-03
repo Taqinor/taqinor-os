@@ -1498,8 +1498,8 @@ def economie_pompage_pour_devis(devis_id, company):
     regles_2710 = regles_au_moins(devis, REGLES_CORRIGEES_2710)
     facture = (facture_du_devis(devis, lire_catalogue(company))
                if regles_2710 else None)
-    from .domain.regles_calcul import plan_suppose_du_devis
-    with plan_suppose_du_devis(devis):  # fondateur 03/12/2026 : 20° ouvert, 30° envoyé avant
+    from .domain.inclinaison_etudes import plan_de_l_etude_pompage
+    with plan_de_l_etude_pompage(devis):  # 03/12/2026 : l'angle de l'étude de pompage rangée
         sortie_etude = etudier_pompage(company, {}, devis=devis, facture=facture)
     return economie_pompage_depuis(company, saisies,
                                    sortie_etude=sortie_etude,
