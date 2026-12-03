@@ -2166,11 +2166,11 @@ def _alertes_nommees(conception):
     """Les ALERTES (production dégradée) — jamais confondues avec un bloquant.
 
     Écrêtage sur l'Imp d'entrée, MPPT hors plage en été, pans qui partagent
-    une entrée : ça s'installe, ça produit moins. Le bandeau ne doit pas
-    mélanger « ça casse » et « ça produit moins ».
+    une entrée : ça s'installe, ça produit moins. Sans résultat : sans_chaine.
     """
+    from .sans_chaine import alertes_sans_chaine
     if conception.fiche_incomplete or conception.resultat is None:
-        return ()
+        return alertes_sans_chaine(conception)
     bloquants = set(bloquants_nommes(conception))
     return tuple(message for message in conception.alertes
                  if message not in bloquants)
