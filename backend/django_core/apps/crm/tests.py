@@ -898,6 +898,18 @@ class TestLeadLanguePreferee(TestCase):
         self.assertIn('FR-MARKER', resp.data['message'])
         self.assertNotIn('DARIJA-MARKER', resp.data['message'])
 
+    def test_whatsapp_trace_le_nom_complet_dans_l_historique(self):
+        # Base requise (CI) : la note du chatter nomme la personne, pas son login.
+        User.objects.filter(pk=self.user.pk).update(first_name='Meryem', last_name='Alaoui')
+        resp = self.api.post(
+            f'/api/django/crm/leads/{self.lead.id}/whatsapp-devis/',
+            {'devis_ids': [self.devis.id]}, format='json')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        corps = [a.body for a in self.lead.activites.filter(body__startswith='Lien WhatsApp')]
+        self.assertEqual(len(corps), 1)
+        self.assertIn('par Meryem Alaoui.', corps[0])
+        self.assertNotIn('langpref_resp', corps[0])
+
     def test_whatsapp_falls_back_to_fr_without_preference(self):
         # Lead sans langue préférée et requête sans langue → défaut FR.
         self.lead.langue_preferee = None
@@ -1365,21 +1377,19 @@ class HistoriqueNomCompletTests(__import__("django.test", fromlist=["x"]).Simple
             visites_views._noter_rdv(U(), self._user(), 'RDV déplacé')
         self.assertEqual(note.call_args.args[2], 'RDV déplacé (par Meryem Alaoui).')
 
-    def test_aucun_login_dans_les_autres_textes_d_historique(self):
-        """Chemins profonds (base requise pour les exécuter) : garde de source."""
-        import pathlib
-        dossier = pathlib.Path(__file__).parent
-        motifs = {
-            'fiche_bulk.py': ["par {getattr(user, 'username', '?')}\"", "par {getattr(user, 'username', '?')}'"],
-            'devis_views.py': ['par {getattr(request.user, "username", "?")}'],
-            'cadence_touche.py': ["qui = getattr(user, 'username'"],
-            'leads_fusion.py': ['par {getattr(user, "username", "?")}'],
-            'receivers.py': ["qui = getattr(user, 'username'"],
-        }
-        for fichier, interdits in motifs.items():
-            source = (dossier / fichier).read_text(encoding='utf-8')
-            for interdit in interdits:
-                self.assertNotIn(interdit, source, fichier)
+    def test_annulation_d_acceptation_nomme_l_acteur(self):
+        from types import SimpleNamespace as U
+        from unittest import mock
+        from apps.crm import activity, receivers
+        devis = U(company=U(), lead_id=3, client_id=None, pk=9, reference='DEV-1')
+        with mock.patch('apps.ventes.selectors.devis_acceptes_actifs', return_value=[1]), \
+                mock.patch.object(receivers.Lead, 'objects') as leads, \
+                mock.patch('apps.crm.models.Parrainage.objects'), \
+                mock.patch.object(activity, 'log_note') as note:
+            leads.filter.return_value.first.return_value = U()
+            receivers._defaire_acceptation_on_acceptation_annulee(None, devis, self._user())
+        self.assertIn('annulée par Meryem Alaoui', note.call_args.args[2])
+        self.assertNotIn('meryem.a', note.call_args.args[2])
 
     def test_nom_affichable_responsable(self):
         from apps.crm.serializers import nom_affichable_responsable
