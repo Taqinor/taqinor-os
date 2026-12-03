@@ -58,15 +58,39 @@ légal, le journal de stock (une erreur se corrige par un mouvement).
 ## Décisions par document (03/12/2026, prises en construisant, à confirmer par Reda)
 
 - **Dossier contractuel.** Acte émis : le Directeur le modifie et il est réémis dans le même geste (version
-  suivante). Acte signé : le Directeur peut le rouvrir ; il redevient un brouillon à faire signer de nouveau,
-  la version signée et sa preuve restent conservées. Une durée de garantie tapée sur le certificat est portée
-  au contrat quel que soit son statut (contrat émis : réémis ; contrat signé : le rouvrir d'abord). La durée
-  de pose retenue s'écrit aussi sur le chantier, pour que le SAV compte la même.
-- **Factures.** Le Directeur supprime une facture à tout statut, avec ce qui en dépend (paiements, avoirs,
-  notes de débit), après le dialogue qui les liste. Il peut aussi la remettre en brouillon à tout statut pour
-  la corriger. Avertissement donné à Reda : une facture émise s'annule normalement par un avoir ; la supprimer
-  laisse un trou dans la numérotation ou rend son numéro à la facture suivante.
-- **Devis.** Accepté, refusé ou expiré : le Directeur le modifie sur place, sans V2. Il le supprime à tout
-  statut tant que rien n'en dépend ; sinon le refus liste ce qui le retient.
-- **Bons de commande, chantiers.** Les gels par statut (BC confirmé, chantier au-delà de « Planifié »,
-  champs d'un chantier clôturé) se passent outre de la même façon.
+  suivante). Acte signé : il le rouvre, le régénère ou le modifie ; l'acte redevient un brouillon à faire signer
+  de nouveau, chaque version signée et sa preuve restent rangées dans l'acte (`preuve['versions_signees']`) et
+  protègent toujours le chantier contre la suppression. Une durée de garantie tapée sur le certificat est portée
+  au contrat quel que soit son statut (émis : réémis ; signé : rouvert, à refaire signer). La durée de pose
+  retenue s'écrit aussi sur le chantier, pour que le SAV compte la même.
+- **Factures.** Suppression à tout statut, avec ce qui ne vit que par elle (paiements, avoirs, notes de débit,
+  avances de trop-perçu nées de ses avoirs) ; les avances du client ventilées sur elle redeviennent
+  disponibles, le stock sorti pour la vente est rendu. Le dialogue annonce ce qui part et ce que devient le
+  numéro : le plus haut numéro du mois est repris par la prochaine facture, tout autre laisse un trou.
+  Refusé à tous, Directeur compris : un paiement porté par une remise d'encaissement (le retirer d'abord de la
+  remise), un paiement du portail client, une avance de trop-perçu déjà utilisée sur une autre facture.
+  Remise en brouillon : aussi une facture en retard ou payée, argent compris, et une facture déjà envoyée au
+  client ; elle garde son numéro et ses paiements, son statut est recalculé à la réémission. Restent fermés :
+  facture annulée (elle se rétablit en annulant son avoir), immutabilité choisie par la société, facture
+  transmise à la DGI.
+- **Devis.** Version en vigueur acceptée, refusée ou expirée : le Directeur la corrige sur place (lignes,
+  en-tête, étude, options, échéancier, valeurs du lead), sans V2 ; elle garde son statut, sa référence et son
+  lien client. Sur un accepté : le chantier, les factures et les actes déjà émis ne changent pas ; le bon de
+  commande et les tranches non facturées suivent le nouveau total ; la signature du client reste celle du
+  contenu signé. Suppression à tout statut tant que rien n'en dépend ; sinon le refus liste ce qui le retient
+  (bon de commande, facture, chantier, signature du client, autre version…), chacun se retirant d'abord par son
+  propre geste. Une version remplacée ou archivée reste de l'histoire, pour tous.
+- **Bons de commande.** Un BC confirmé change de devis ou de client, et un BC se supprime (route ouverte au
+  seul Directeur), tant que rien n'en dépend : livraison, facture, chantier, mouvement de stock.
+- **Chantiers.** Suppression au-delà de « Planifié », avec ce qui lui appartient (interventions, jalons,
+  documents, livraisons…) ; le dialogue l'énumère et dit ce qui reste, détaché. Refusé à tous : du matériel
+  sorti du stock pour le chantier et pas revenu (enregistrer le retour de matériel), des équipements du parc
+  rattachés, des actes du dossier contractuel émis ou signés (les rouvrir d'abord). Chantier clôturé : la
+  puissance installée et le client se modifient en passe-outre.
+
+## Pas encore ouverts (candidats à une seconde vague, même règle)
+
+Suppression d'un ticket SAV ; archivage d'un lead signé ; sortie de « Signé » d'un lead dont la vente a une
+suite réelle ; suppression d'un client qui a des devis ; fiche produit qui a des mouvements ; suppression d'un
+paiement ou d'un avoir seul (ils partent avec leur facture) ; annulation d'un BC livré ; fiche de recette
+verrouillée par un PV signé.
