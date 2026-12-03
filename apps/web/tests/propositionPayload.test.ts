@@ -451,6 +451,7 @@ const NON_LU: Readonly<Record<string, string>> = {
   'quote.totaux_avec.tva_par_taux[]': 'ATOT26 — même ventilation de la TVA pour l’option avec batterie ; lue par ATOT34 (WEB_PLAN), pas encore par le lecteur typé.',
   'quote.roi_s_jamais': 'CPRS (contrat d’abord PACT10) — vrai quand le cumul 25 ans de l’option sans batterie ne croise jamais zéro (« Non rentabilisé sur 25 ans » au PDF) ; servi par le serveur, null en C&I et agricole ; la page le lira (RWEB) et le rangera alors dans CLES_LUES.',
   'quote.roi_a_jamais': 'CPRS (contrat d’abord PACT10) — même drapeau « jamais rentabilisé sur 25 ans » pour l’option avec batterie ; servi par le serveur, lu par la page avec RWEB, pas encore par le lecteur typé.',
+  'quote.visite_avant_signature': 'Fondateur 03/12/2026 — drapeau des NOUVEAUX rendus (`regles_calcul.COUPURE_VISITE_AVANT_SIGNATURE`) : vrai quand la frise « Et après ? » annonce la visite technique gratuite AVANT la signature ; lu par le frontmatter (`nextSteps(…, data?.quote?.visite_avant_signature === true)`, `lib/propositionEtapes.ts`), jamais par le lecteur typé ; garde propre : tests/propositionContentWJ32.test.ts.',
   'quote.sans_items[]': 'Lignes du devis en niveau `standard` (kit agrégé) : rendues par le frontmatter depuis le dict interne du moteur, jamais par le lecteur typé.',
   'quote.avec_items[]': 'FIX-WEB A — lignes de l’option avec batterie, `garantie_mois` compris : lues par `optionItems` puis `garantieBatterieAns` (bloc « garanties » de la page), jamais par le lecteur typé.',
 
@@ -646,6 +647,8 @@ const NON_LU_DOCUMENTATION: Readonly<Record<string, string>> = {
   'notes.roof_image_url_acal314': 'Note de contrat : `roof_image_url` est un chemin RELATIF servi par Django derrière le jeton (jamais l’hôte interne du magasin) — documentation ; la valeur est lue via `roof_image_url`.',
   // AGR4 (contrat d'abord PACT10, 03/10/2026)
   'notes.agricole_agr4': 'Note de contrat : pourquoi `exemple_agricole` est un FRAGMENT posé avant ses deux moitiés (AGR4, PACT10) — documentation.',
+  // Fondateur 03/12/2026 — visite technique avant la signature
+  'notes.visite_avant_signature_0312': 'Note de contrat : `quote.visite_avant_signature`, drapeau de rendu des nouveaux devis (visite gratuite avant la signature dans « Prochaines étapes ») — documentation.',
   // ACAL18 (contrat d'abord PACT10, 05/10/2026)
   'pourquoi_roof_layout_riche': 'Note de contrat : pourquoi `exemple_roof_layout_riche` est un FRAGMENT (géométrie seule, jamais un prix) posé avant son émetteur D08-T21/T22 (ACAL18, PACT10) — documentation.',
 };
