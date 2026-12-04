@@ -217,6 +217,11 @@ jobs:
       # backend, fuzz PR, vitest, e2e) sont alors REPORTEES au run
       # `merge_group`, seul gate complet ; les gardes rapides tournent toujours.
       allege: ${{ steps.detect.outputs.allege }}
+      # APRES-FILE (fondateur, 04/12/2026) : 'true' ssi ce run est le `push`
+      # sur `main` d'un commit que la merge queue vient de passer au vert. Les
+      # lanes lourdes sont sautees (toutes les surfaces a false) ; seul
+      # `backend-testdb` tourne encore, quand le dump de `main` est a ecrire.
+      cache_seul: ${{ steps.detect.outputs.cache_seul }}
       # WOW8-ONCE — 'true' ssi un dump EXACT existe deja pour l'ensemble de
       # migrations courant (cf. le job `backend-testdb`).
       testdb_hit: ${{ steps.testdb.outputs.cache-hit }}
@@ -247,6 +252,7 @@ jobs:
           MG_HEAD: ${{ github.event.merge_group.head_sha }}
           MG_HEAD_REF: ${{ github.event.merge_group.head_ref }}
           PR_HEAD_REF: ${{ github.head_ref }}
+          REF: ${{ github.ref }}
           REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -424,6 +430,38 @@ jobs:
             echo "Merge queue : resultat repris du run PR ${reused_run} (meme arbre) - lanes lourdes sautees." | tee -a "$GITHUB_STEP_SUMMARY"
           fi
 
+          # APRES-FILE (fondateur, 04/12/2026) — LE RUN `push` DE `main` NE
+          # REJOUE PAS CE QUE LA FILE VIENT DE VALIDER. La merge queue est le
+          # seul gate : elle avance `main` sur le commit MEME qu'elle a teste,
+          # et ce `push` relancait tout le gate sur ce commit, pour un resultat
+          # que personne ne lit (mesure du 04/12 : 40 runs `push` sur 40, dont 7
+          # rouges sur du bruit ; 17 % des minutes de CI). Le script prouve : un
+          # run `merge_group` de ci.yml, vert, sur CE sha. Prouve -> toutes les
+          # surfaces a false, comme la reprise ci-dessus. Le moindre doute (push
+          # direct, API, run de la file pas fini a temps) -> rien ne change.
+          # DEUX CHOSES RESTENT A ECRIRE DEPUIS `main` (les caches des runs
+          # `merge_group` et `pull_request` ne sont lisibles que de leur propre
+          # ref) : (1) le dump de base de test — `backend-testdb` tourne encore
+          # quand la cle exacte manque (`cache_seul`, voir son `if`) ; (2) les
+          # caches npm/pip, dont la cle suit les manifestes de dependances — si
+          # l'un d'eux a bouge, RIEN n'est saute : le run complet les ecrit.
+          cache_seul=false
+          valide_par=""
+          if [ "$EVENT_NAME" = "push" ] && [ "$REF" = "refs/heads/main" ] && [ "$run_all" = false ]; then
+            if grep -qE '(^|/)(package(-lock)?\.json|requirements[^/]*\.txt)$' <<< "$changed"; then
+              echo "Push sur main : un manifeste de dependances a change - run complet (il ecrit les caches npm/pip de main)."
+            else
+              valide_par="$(python3 scripts/ci_push_apres_file.py --repo "$REPO" --sha "$PUSH_AFTER" || true)"
+            fi
+          fi
+          if [ -n "$valide_par" ]; then
+            backend=false; frontend=false; web=false; yanbow=false; fastapi=false; code=false
+            deps=false; images_prod=false
+            fuzz_owners=""
+            cache_seul=true
+            echo "Push sur main : commit deja valide par la file (run ${valide_par}) - lanes lourdes sautees, seul le dump de base de test de main reste a ecrire s'il manque." | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+
           # CI-UNE (fondateur, 27/10/2026 — « une seule CI par PR ») : un run
           # `pull_request` d'une branche `claude/*` est ALLEGE — les lanes
           # lourdes sont reportees au run `merge_group` (seul gate complet) ;
@@ -447,6 +485,7 @@ jobs:
             echo "fuzz_owners=$fuzz_owners"
             echo "reused_run=$reused_run"
             echo "allege=$allege"
+            echo "cache_seul=$cache_seul"
             echo "deps=$deps"
             echo "images_prod=$images_prod"
           } >> "$GITHUB_OUTPUT"
@@ -1100,7 +1139,11 @@ jobs:
   # ---------------------------------------------------------------------------
   backend-testdb:
     needs: [changes, ci-image-check]
-    if: ${{ (needs.changes.outputs.backend == 'true' || needs.changes.outputs.code == 'true') && needs.changes.outputs.testdb_hit != 'true' && needs.changes.outputs.allege != 'true' }}
+    # APRES-FILE (04/12/2026) — `cache_seul` : sur le `push` de `main` d'un commit
+    # deja valide par la file, les surfaces sont a false mais ce job reste le
+    # seul ecrivain durable du dump (portee de cache de `main`) : il tourne
+    # encore si la cle exacte manque, sinon chaque PR suivante repaierait le delta.
+    if: ${{ (needs.changes.outputs.backend == 'true' || needs.changes.outputs.code == 'true' || needs.changes.outputs.cache_seul == 'true') && needs.changes.outputs.testdb_hit != 'true' && needs.changes.outputs.allege != 'true' }}
     runs-on: ubuntu-latest
     # Replay froid complet possible ici (c'est precisement ce que ce job
     # absorbe a la place des lanes) : meme plafond que les shards.
