@@ -457,7 +457,7 @@ def _mensuel(sortie, mensuel_pvgis, annees=1):
     return lignes
 
 
-def perte_systeme(cascade):
+def _perte_systeme(cascade):
     """ACAL1606 — ``(pct, exclues)`` : la perte de la cascade SANS les étapes
     de :data:`ETAPES_MODELISEES_PAR_PVGIS` (produit des ``kwh_apres /
     kwh_avant`` des autres étapes appliquées, au dixième comme
@@ -484,7 +484,7 @@ def _pertes_totales(cascade, mesure_pvgis):
     """Les deux pertes SYSTÈME (celle de la chaîne hors étapes que PVGIS
     modélise, celle que PVGIS dit avoir appliquée), si elles sont égales à
     l'arrondi près, la perte de la cascade entière et les étapes retirées."""
-    chaine, exclues = perte_systeme(cascade)
+    chaine, exclues = _perte_systeme(cascade)
     pvgis = mesure_pvgis.get('loss_pct')
     # ACAL1933 — une étape que PVGIS calcule, OMISE chez nous PAR CHOIX pour
     # ce calepinage (donnée absente) : pas d'égalité. Les étapes TOUJOURS
@@ -640,7 +640,7 @@ def reponse_pvcalculation(client, plan, site, decision, cascade, kwc,
 
     ``ecart_vs_pvcalc`` compare notre chaîne à la production que PVGIS calcule
     lui-même. ACAL1606 — la perte plate envoyée est la perte SYSTÈME de la
-    cascade (``validation.perte_systeme`` : sans réflexion, température,
+    cascade (``validation._perte_systeme`` : sans réflexion, température,
     faible éclairement ni spectre, que PVGIS calcule lui-même — les envoyer
     les compterait deux fois).
 
@@ -648,7 +648,7 @@ def reponse_pvcalculation(client, plan, site, decision, cascade, kwc,
     d'années absente en mode année type) ou que PVGIS ne répond pas : le bloc
     ``validation`` est alors publié SANS écart, avec son motif.
     """
-    total_pct = _flottant(perte_systeme(cascade)[0])
+    total_pct = _flottant(_perte_systeme(cascade)[0])
     debut, fin = (decision['fenetre_annees'] or (None, None))
     if total_pct is None or debut is None or fin is None or not kwc:
         return None
