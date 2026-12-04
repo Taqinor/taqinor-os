@@ -7,6 +7,13 @@
     "additif": "Une clé ajoutée ; aucune clé existante n'est retirée ni renommée. L'instantané OpenAPI bouge (un champ booléen en lecture seule).",
     "interdit": "Aucun prix d'achat, aucun chiffre : un booléen de règle."
   },
+  "exemple": {
+    "id": 412,
+    "reference": "DEV-202611-0011",
+    "statut": "brouillon",
+    "date_envoi": null,
+    "classe_par_role": true
+  },
   "exemple_brouillon": {
     "id": 412,
     "reference": "DEV-202611-0011",
