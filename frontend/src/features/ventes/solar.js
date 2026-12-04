@@ -6,8 +6,17 @@
 
 import { formatMAD } from '../../lib/format.js'
 import {
-  _norm, _produitDeLigne, classifyProduct, isBattery, isPanel, parseKwh, parseWatt, texteClassement,
+  _norm, _produitDeLigne, classifyProduct, isBattery, isPanel, parseKwh, parseWatt, roleLigneOuProduit,
+  texteClassement,
 } from './calc/classification.js'
+
+// Lecteurs aval (suite 4) — `parRole` (devis ouvert : `classe_par_role` servi, ou nouveau
+// devis) : le rôle rangé de la ligne, sinon celui de son produit, décide ; sans rôle, ou
+// devis envoyé avant la coupure : les mots-clés d'hier (`repli`).
+export function classeParRole(l, produits, roles, parRole, repli) {
+  const r = parRole ? roleLigneOuProduit(l, produits) : null
+  return r ? roles.includes(r) : repli()
+}
 
 // AGEN13 (D-ACAL-97) — l'irradiance GHI, le rendement global et le tarif du kWh
 // de l'écran sont RETIRÉS : production et économies viennent du moteur unique
@@ -337,10 +346,10 @@ export function htFromTtc(ttc, tauxTva = TVA_STANDARD_DEFAUT) {
 // lisible contribuait un défaut FABRIQUÉ de 5,0 kWh (jamais dérivé d'aucune
 // donnée réelle). Elle contribue désormais 0 — voir `batteryCapaciteInconnue`
 // ci-dessous pour SIGNALER ce cas à l'écran plutôt que de le taire.
-export function batteryKwhFromLines(lines, produits) {
+export function batteryKwhFromLines(lines, produits, { parRole = false } = {}) {
   return lines.reduce((sum, l) => {
     const t = texteClassement(l, produits)
-    if (!isBattery(t)) return sum
+    if (!classeParRole(l, produits, ['batterie'], parRole, () => isBattery(t))) return sum
     // L-2OPT — une ligne taguée 'sans' (voir fusionnerVariantes) porte une
     // quantité issue de la composition SANS batterie, jamais destinée à
     // compter dans quelque capacité que ce soit ; sans tag (comportement

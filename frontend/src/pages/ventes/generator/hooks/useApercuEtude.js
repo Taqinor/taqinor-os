@@ -32,7 +32,7 @@ export function useApercuEtude(ctx) {
     realBillMad, distributeur, baremeSociete, provenanceMois, leadDuDevis, leads,
     leadId, modeInstallation, clientsConnus, clientId, confirm, fHiver, fEte,
     sizing, dispatchSizing, produits, monthly, realBillSaisi, distributeurChoisi, consoStockee, totals,
-    showSans, showAvec,
+    showSans, showAvec, editId, editDevis,
   } = ctx
 
   // La capacité batterie se juge sur des lignes DIFFÉRÉES (la frappe reste instantanée).
@@ -155,9 +155,12 @@ export function useApercuEtude(ctx) {
   // E7d — la composition des LIGNES par option montrée (compte, panneau, onduleur,
   // batterie) : la conception servie doit la porter ; sinon l'aperçu est redemandé en
   // l'imposant (une option par aperçu chez le moteur).
+  // Lecteurs aval (suite 4) — un nouveau devis, ou un devis dont le détail sert
+  // `classe_par_role` vrai, classe ses lignes par le rôle rangé ; sinon les mots-clés.
+  const parRole = { parRole: !editId || editDevis?.classe_par_role === true }
   const composition = modeInstallation === 'residentiel' ? {
-    sans: showSans ? compositionDesLignes(lines, 'sans', produits) : null,
-    avec: showAvec ? compositionDesLignes(lines, 'avec', produits) : null,
+    sans: showSans ? compositionDesLignes(lines, 'sans', produits, parRole) : null,
+    avec: showAvec ? compositionDesLignes(lines, 'avec', produits, parRole) : null,
     deux: Boolean(showSans && showAvec),
   } : null
   const conceptionEcran = useConceptionEcran({ leadId, corps: corpsConception, composition })

@@ -754,6 +754,13 @@ class DevisSerializer(SameCompanyFKSerializerMixin, TiersPayeurValidationMixin,
     def get_revision_possible(self, obj) -> bool:
         return self._verdict_modifiabilite(obj)['revision_possible']
 
+    # Lecteurs aval (suite 4, contrat ``devis_classe_par_role.json``) — l'écran lit la coupure.
+    classe_par_role = serializers.SerializerMethodField()
+
+    def get_classe_par_role(self, obj) -> bool:
+        from .domain.regles_calcul import classe_par_role_ouverte
+        return classe_par_role_ouverte(obj)
+
     @extend_schema_field(serializers.CharField(allow_null=True))
     def get_superseded_by_ref(self, obj):
         return obj.superseded_by.reference if obj.superseded_by_id else None

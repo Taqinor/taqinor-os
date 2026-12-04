@@ -44,3 +44,18 @@ test('RGEN5 economieAvecNette : déduction unique, jamais hors niveau 3', async 
   assert.deepEqual(detail.map(d => d.eco_avec), [5700, 3800])
 })
 
+// Lecteurs aval (suite 4) — `parRole` (devis ouvert : `classe_par_role` servi, ou
+// nouveau devis) : la batterie RANGÉE « Deye BOS-B Pro-A3 16 kWh » compte ses 16 kWh ;
+// sans drapeau (devis envoyé avant la coupure) : les mots-clés d'hier. Une batterie
+// nommée « Batterie » : la même capacité avec ou sans drapeau.
+test('suite 4 — la capacité lit la batterie rangée, les mots-clés avant la coupure', () => {
+  const rangee = [{ designation: 'Deye BOS-B Pro-A3 16 kWh', quantite: 2, role_devis: 'batterie' }]
+  const hier = batteryKwhFromLines(rangee, [])
+  assert.equal(batteryKwhFromLines(rangee, [], { parRole: true }), 32)
+  assert.equal(batteryKwhFromLines(rangee, [], { parRole: false }), hier)
+  assert.equal(hier, 0)
+  const ordinaire = [{ designation: 'Batterie Lithium Pylontech 5kWh', quantite: 2, role_devis: '' }]
+  assert.equal(batteryKwhFromLines(ordinaire, [], { parRole: true }), 10)
+  assert.equal(batteryKwhFromLines(ordinaire, []), 10)
+})
+

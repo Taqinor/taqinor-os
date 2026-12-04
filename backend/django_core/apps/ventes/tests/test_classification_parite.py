@@ -1033,3 +1033,96 @@ class LecteursAvalSuite3Test(SimpleTestCase):
         self.assertEqual(self._structure_apres_retouche(_avant_la_coupure(), _NOM_B, 'panneau'), '1')
         for devis in (_BROUILLON, _avant_la_coupure()):
             self.assertEqual(self._structure_apres_retouche(devis, 'Panneau Jinko 710W', None), suit)
+
+
+class LecteursAvalSuite4Test(SimpleTestCase):
+    """Lecteurs aval (suite 4) — les derniers lecteurs laissés aux mots-clés lisent le
+    rôle RANGÉ (``domain.classe_ligne``) ; envoyé avant la coupure : l'expression d'hier."""
+
+    @staticmethod
+    def _note_tva(devis, *noms_roles_taux):
+        from apps.ventes.quote_engine.conditions_commerciales import tva_note_des_lignes
+        lignes = []
+        for nom, role, taux in noms_roles_taux:
+            li = _ligne(nom, role=role, devis=devis)
+            li.taux_tva, li.tva_base_legale = taux, ''
+            lignes.append(li)
+        return tva_note_des_lignes(lignes, 20, devis=devis)
+
+    def test_1_note_tva_du_pdf_lit_le_panneau_range(self):
+        """Cas B à 10 % — « 10 % panneaux · 20 % autres », comme un « Panneau Jinko » ;
+        envoyé avant la coupure : le texte ligne par ligne d'hier, à l'octet."""
+        dix_vingt = 'TVA : 10% panneaux photovoltaïques · 20% autres équipements et prestations'
+        ligne_par_ligne = 'TVA appliquée ligne par ligne : 10 % / 20 % — taux indiqué dans le tableau'
+        abc = ((_NOM_B, 'panneau', 10), (_NOM_C, 'onduleur_hybride', 20), (_NOM_A, 'batterie', 20))
+        self.assertEqual(self._note_tva(_BROUILLON, *abc), dix_vingt)
+        self.assertEqual(self._note_tva(_avant_la_coupure(), *abc), ligne_par_ligne)
+        ordinaires = (('Panneau Jinko 710W', 'panneau', 10), ('Onduleur hybride Deye 10kW', None, 20))
+        for devis in (_BROUILLON, _avant_la_coupure()):
+            self.assertEqual(self._note_tva(devis, *ordinaires), dix_vingt)
+
+    @staticmethod
+    def _soeurs_apres_retouche(devis, *noms_roles):
+        """Les quantités des sœurs ``noms_roles`` quand le vendeur passe 10 « Panneau Jinko » à 12."""
+        from apps.ventes.domain.pipeline import _soeurs_suivent_panneaux_retouches
+        en_base = LecteursAvalSuite3Test._devis_aux_lignes(
+            _devis_taille(devis, 12), _ligne('Panneau Jinko 710W', quantite=10))
+        specs = [{'designation': 'Panneau Jinko 710W', 'quantite': '12'}] + [
+            {'designation': nom, 'quantite': '1', 'role_devis': role or ''} for nom, role in noms_roles]
+        _soeurs_suivent_panneaux_retouches(en_base, specs)
+        return [s['quantite'] for s in specs[1:]]
+
+    def test_2_soeurs_rangees_structure_et_socle_suivent_le_compte(self):
+        """Un rail « K2 CrossRail 44-X » rangé ``structure_alu`` et un « Lest béton 40 kg »
+        rangé ``socle`` suivent 10 → 12 panneaux ; avant la coupure : rien ne bouge, comme
+        hier. « Structure aluminium » / « Socle béton » : inchangés avant comme après."""
+        from apps.ventes.domain.composition import quantites_derivees_du_compte
+        d = quantites_derivees_du_compte(12, 0)
+        suit = [str(d['structure']), str(d['socle'])]
+        ranges = (('Rail K2 CrossRail 44-X', 'structure_alu'), ('Lest béton 40 kg', 'socle'))
+        self.assertEqual(self._soeurs_apres_retouche(_BROUILLON, *ranges), suit)
+        self.assertEqual(self._soeurs_apres_retouche(_avant_la_coupure(), *ranges), ['1', '1'])
+        ordinaires = (('Structure aluminium', None), ('Socle béton', 'socle'))
+        for devis in (_BROUILLON, _avant_la_coupure()):
+            self.assertEqual(self._soeurs_apres_retouche(devis, *ordinaires), suit)
+
+    def test_3_le_detail_du_devis_sert_la_coupure_a_l_ecran(self):
+        """``classe_par_role`` (contrat ``devis_classe_par_role.json``) : vrai pour un
+        brouillon, faux pour un devis envoyé avant la coupure — l'écran ne la redérive pas."""
+        from apps.ventes.serializers import DevisSerializer
+        s = DevisSerializer()
+        self.assertTrue(s.fields['classe_par_role'].read_only)
+        self.assertIs(s.get_classe_par_role(_BROUILLON), True)
+        self.assertIs(s.get_classe_par_role(_avant_la_coupure()), False)
+
+    @staticmethod
+    def _entrees_payback_conception(devis_reel, nom, role):
+        from decimal import Decimal
+
+        from apps.stock.models import Produit
+        from apps.ventes.conception import valeurs
+        from apps.ventes.models import LigneDevis
+        onduleur = LigneDevis(devis=devis_reel, designation=nom, role_devis=role, type_ligne='produit',
+                              quantite=Decimal('1'), prix_unitaire=Decimal('60000'), remise=Decimal('0'),
+                              taux_tva=Decimal('20'), produit=Produit(nom=nom))
+        resultat = SimpleNamespace(lignes=[onduleur], marche='residentiel', etude_params={})
+        return valeurs._payback(resultat, 'avec', 120000.0, 10000, None)[1]
+
+    def test_5_payback_de_la_conception_provisionne_l_hybride_range(self):
+        """L'hybride « SUN-80K-SG02HP3 » rangé ``onduleur_hybride`` : la conception provisionne
+        son prix TTC (72 000) comme le PDF ; avant la coupure : aucune provision, comme hier.
+        « Onduleur hybride Deye 10kW » : la même provision avant comme après."""
+        from apps.ventes.conception.valeurs import entrees_du_payback
+        from apps.ventes.models import Devis
+
+        def devis(avant):
+            return Devis(pk=42, reference='DEV-LAV-S4', statut='envoye' if avant else 'brouillon',
+                         date_envoi=_avant_la_coupure().date_envoi if avant else None,
+                         regles_calcul=14, remise_globale=0, taux_tva=20)
+        provision = entrees_du_payback(120000.0, 10000, 72000.0, stockage=False)
+        hier = entrees_du_payback(120000.0, 10000, None, stockage=False)
+        self.assertEqual(self._entrees_payback_conception(devis(False), _NOM_C, 'onduleur_hybride'), provision)
+        self.assertEqual(self._entrees_payback_conception(devis(True), _NOM_C, 'onduleur_hybride'), hier)
+        for avant in (False, True):
+            self.assertEqual(self._entrees_payback_conception(
+                devis(avant), 'Onduleur hybride Deye 10kW', ''), provision)

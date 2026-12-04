@@ -120,8 +120,12 @@ def _payback(resultat, option, investissement, economie, company):
         lignes = filter_lines_for_option(lignes, AVEC_BATTERIE if option == 'avec' else SANS_BATTERIE, devis=devis)
     portees = [li for li in lignes if li.type_ligne == 'produit']
     remise = float(getattr(devis, 'remise_globale', 0) or 0)
+    from apps.ventes.domain.classe_ligne import role_de_ligne
+    # Lecteurs aval (suite 4) — le rôle RANGÉ d'abord, comme ``selectors_conception._payback_servi``
+    # et le PDF ; devis envoyé avant ``COUPURE_CLASSE_PAR_ROLE`` : le classifieur d'hier.
     cout = offres_tailles._cout_onduleur_ttc(
-        portees, [classer_produit(getattr(li.produit, 'nom', '') or li.designation) for li in portees],
+        portees, [role_de_ligne(li, lambda li=li: classer_produit(
+            getattr(li.produit, 'nom', '') or li.designation), devis=devis) for li in portees],
         1 - remise / 100, getattr(devis, 'taux_tva', None), company, devis)
     horaire = {'part_batterie': 0} if resultat.marche == 'residentiel' else {}
     annees = payback_publiable(investissement, economie, stockage=option == 'avec', cout_onduleur_ttc=cout,
