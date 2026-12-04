@@ -73,7 +73,7 @@ describe('LW43 — LeadWorkspace : garde d’identité sur le fetch historique',
       return Promise.resolve({ data: [] })
     })
     const { rerender } = render(wrap(LEAD_A))
-    await waitFor(() => expect(api.get).toHaveBeenCalledWith('/crm/leads/1/historique/'))
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith('/crm/leads/1/historique/', { suppressErrorToast: true }))
 
     // Navigue vers B AVANT que la réponse de A n'arrive : B déclenche SON
     // PROPRE /historique/, qui se peint normalement.

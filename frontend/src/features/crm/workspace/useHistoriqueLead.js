@@ -30,7 +30,8 @@ export default function useHistoriqueLead(leadId, mode) {
     if (vol) { if (rejouable) vol.rejouer = true; return }
     const etat = { rejouer: false }
     enVol.current.set(id, etat)
-    api.get(`/crm/leads/${id}/historique/`)
+    // ACAL1243 — lecture d'arrière-plan (ouverture, focus, sondage) : un échec se tait, comme `getLead` dans useLeadDraft.
+    api.get(`/crm/leads/${id}/historique/`, { suppressErrorToast: true })
       .then((r) => {
         if (idRef.current !== id || !Array.isArray(r?.data)) return
         const signature = JSON.stringify(r.data)

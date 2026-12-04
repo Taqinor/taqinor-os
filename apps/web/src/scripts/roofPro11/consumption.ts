@@ -84,6 +84,10 @@ const CLASSES_TARIFAIRES: ReadonlyArray<[string, string]> = [
   ['residentiel', 'Résidentiel'], ['force_motrice', 'Force motrice'], ['agricole', 'Agricole'],
 ];
 
+/** Les économies de la synthèse : `fmtSavings` porte déjà « MAD » (jamais « MAD MAD ») ; « — » sans conso. */
+export const texteEconomies = (annualConsKwh: number, s: { low: number; high: number }): string =>
+  (annualConsKwh > 0 ? fmtSavings(s.low, s.high) : '—');
+
 /** ACAL311 — traduit la réponse servie en hydratation, par les MÊMES lecteurs que le boot
  *  (`deserializeConsumptionFromLayout` + la provenance de `lireCouchesDocument`). `null`
  *  quand le serveur n'a rien pu convertir (`consumption: null`). PURE. */
@@ -540,7 +544,7 @@ export function createConsumption(ctx: Ctx, dom: ConsumptionDom, deps: Consumpti
 
     if (consTotalEl) consTotalEl.textContent = `${fmt1(dailyTotal)} kWh`;
     if (consSelfEl) consSelfEl.textContent = `${fmt1(summary.selfDailyAvgKwh)} kWh/j`;
-    if (consSavingsEl) consSavingsEl.textContent = summary.annualConsKwh > 0 ? fmtSavings(summary.savings.low, summary.savings.high) + ' MAD' : '—';
+    if (consSavingsEl) consSavingsEl.textContent = texteEconomies(summary.annualConsKwh, summary.savings);
     if (consBattEl) consBattEl.textContent = summary.batteries > 0 ? `${summary.batteries} × 6 kWh` : 'aucune';
 
     renderBatteryPayback(summary.batteries, summary.savings);
@@ -583,7 +587,7 @@ export function createConsumption(ctx: Ctx, dom: ConsumptionDom, deps: Consumpti
     const summary = annualSummary(); // W82 — intégrale annuelle, invariante au mois affiché
     if (consTotalEl) consTotalEl.textContent = `${fmt1(dailyTotal)} kWh`;
     if (consSelfEl) consSelfEl.textContent = `${fmt1(summary.selfDailyAvgKwh)} kWh/j`;
-    if (consSavingsEl) consSavingsEl.textContent = summary.annualConsKwh > 0 ? fmtSavings(summary.savings.low, summary.savings.high) + ' MAD' : '—';
+    if (consSavingsEl) consSavingsEl.textContent = texteEconomies(summary.annualConsKwh, summary.savings);
     if (consBattEl) consBattEl.textContent = summary.batteries > 0 ? `${summary.batteries} × 6 kWh` : 'aucune';
     renderBatteryPayback(summary.batteries, summary.savings);
     renderMonthlyChart(summary.perMonthSelfKwh);

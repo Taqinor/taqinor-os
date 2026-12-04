@@ -474,6 +474,32 @@ class PompeExistanteSansKwPlaqueTests(SimpleTestCase):
                         if ligne['cle'] == 'panneaux')
         self.assertEqual(panneaux['quantite'], data['champ']['nb_panneaux'])
 
+    def test_acal1259_debit_declare_production_sur_le_kw_derive_des_cv(self):
+        """ACAL1259 — 7 CV + 12 m³/h DÉCLARÉS, aperçu (nouveau rendu) : la
+        production est servie, « estimation sur débit déclaré », étiquetée
+        « dérivée des CV » ; le variateur reste non choisi (kW à relever)."""
+        data = self._etude()
+        self.assertIsNotNone(data['production'])
+        self.assertEqual(data['production']['mode'], 'debit_declare')
+        self.assertTrue(any('dérivée des CV' in e
+                            for e in data['production']['etiquettes']))
+        self.assertIsNone(data['variateur']['produit'])
+        self.assertNotIn('production_omise',
+                         [a['code'] for a in data['alertes']])
+
+    def test_acal1259_devis_envoye_avant_la_coupure_garde_son_etude(self):
+        """ACAL1259 — coupure fermée (devis envoyé avant le 06/12/2026) : la
+        production reste omise comme avant ; seule la cause dite est vraie."""
+        from apps.ventes.domain import regles_calcul
+        with mock.patch.object(regles_calcul,
+                               'kw_derive_pompe_existante_ouvert',
+                               return_value=False):
+            data = self._etude()
+        self.assertIsNone(data['production'])
+        message = [a['message'] for a in data['alertes']
+                   if a['code'] == 'production_omise'][0]
+        self.assertNotIn('ni débit déclaré', message)
+
     def test_agm5_heures_superieures_a_24_alerte_besoin_tel_que_saisi(self):
         """AGM5 — 30 h/jour : alerte qui nomme le champ, jamais un refus ni
         un rognage (le besoin reste débit × heures saisies)."""

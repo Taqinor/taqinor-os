@@ -12,6 +12,7 @@ import { MemoryRouter } from 'react-router-dom'
 import authReducer from '../../../features/auth/store/authSlice'
 import ventesReducer from '../../../features/ventes/store/ventesSlice'
 import PanneauAgricole from './PanneauAgricole'
+import { formatNumber } from '../../../lib/format'
 import CarteCreation from './CarteCreation'
 import { ECO_POMPAGE_VIDE } from '../../../features/ventes/quote/etudeMarcheBloc'
 import { documentContrat, exempleContrat } from '../../../test/fixtures/contractSamples'
@@ -128,6 +129,28 @@ describe('panneau agricole — formulaire neuf', () => {
       pompageSaisie={poserSaisie(POMPAGE_SAISIE_VIDE, 'mode_pompe', 'existante')} />)
     expect(screen.getByTestId('bloc-plaque')).toBeTruthy()
     expect(document.getElementById('gen-pompecv')).toBeTruthy()
+  })
+
+  // ACAL1260 — CV seul déclaré : le kW de plaque DÉRIVÉ par le serveur se lit
+  // sous le champ, marqué « dérivé », sans jamais devenir une saisie.
+  it('pompe existante, CV seul : le kW dérivé des CV se lit, marqué dérivé, champ laissé vide', () => {
+    const donnees = { pompe: { mode: 'existante', kw: null, kw_derive: 5.5, source_kw: 'cv' } }
+    render(<PanneauAgricole {...PROPS_VIDES} pompeCv="7.5"
+      pompageSaisie={poserSaisie(POMPAGE_SAISIE_VIDE, 'mode_pompe', 'existante')}
+      apercuPompage={{ donnees }} />)
+    const note = screen.getByTestId('plaque-kw-derive')
+    expect(note.textContent).toContain(formatNumber(5.5))
+    expect(note.textContent).toMatch(/dérivé/)
+    expect(note.textContent).toMatch(/relever sur la plaque/)
+    expect(document.getElementById('gen-plaque-kw').value).toBe('')
+    expect(document.getElementById('gen-plaque-kw').getAttribute('placeholder')).toContain(formatNumber(5.5))
+  })
+
+  it('pompe existante, kW de plaque saisi : aucune note de kW dérivé', () => {
+    const donnees = { pompe: { mode: 'existante', kw: 4, kw_derive: null, source_kw: 'plaque' } }
+    const saisie = poserSaisie(poserSaisie(POMPAGE_SAISIE_VIDE, 'mode_pompe', 'existante'), 'plaque.kw', '4')
+    render(<PanneauAgricole {...PROPS_VIDES} pompageSaisie={saisie} apercuPompage={{ donnees }} />)
+    expect(screen.queryByTestId('plaque-kw-derive')).toBeNull()
   })
 
   it('pompe neuve : le CV est retiré des entrées', () => {
