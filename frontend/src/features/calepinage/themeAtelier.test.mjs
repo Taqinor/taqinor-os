@@ -339,3 +339,14 @@ test('ACAL1276 : à 820 px les grappes de droite de l’en-tête ne rétrécisse
   assert.ok(droite, 'règle .header-right du palier tablette absente')
   assert.equal(declarations(droite.corps).flex, '0 0 auto')
 })
+
+test('ACAL1808 : au doigt, consignes sous la carte d’adresse et boutons du tracé au-dessus de la barre d’outils', () => {
+  const src = feuille('calepinage/56-coque-responsive.css')
+  const tel = src.slice(src.indexOf('@media (max-width: 639px)'))
+  const vide = regles(tel).find((r) => r.sel === ".rp9-host.cal-coque[data-avance='0'] #rp9-etat-vide")
+  assert.ok(vide && /top:\s*80px/.test(vide.corps), 'consigne #rp9-etat-vide sous la carte d’adresse')
+  const adresse = regles(tel).find((r) => /#rp9-search$/.test(r.sel) && /sans-toit/.test(r.sel))
+  assert.ok(adresse && declarations(adresse.corps)['flex-direction'] === 'row', 'carte d’adresse sur une rangée')
+  const finir = regles(tel).find((r) => /has\(> #rp9-finish\)/.test(r.sel))
+  assert.ok(finir && /var\(--cal-tiroir\)/.test(finir.corps), '« Terminer le tracé » au-dessus du tiroir et de la barre d’outils')
+})
