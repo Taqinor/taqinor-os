@@ -123,7 +123,7 @@ export const ECRANS_ETAPE = {
     titre: 'Le toit',
     cadre: CADRES.CARTE,
     onglets: ['pente'],
-    composant: lazy(() => import('./coque/etapes/EtapeToit')),
+    composant: lazy(() => import('./panneauxAtelier').then((m) => ({ default: m.P_EtapeToit }))),
   },
   panneaux: {
     ouverture: 'fiches',
@@ -131,7 +131,7 @@ export const ECRANS_ETAPE = {
     titre: 'Les panneaux',
     cadre: CADRES.CARTE,
     onglets: ['fiches'],
-    composant: lazy(() => import('./coque/etapes/EtapePanneaux')),
+    composant: lazy(() => import('./panneauxAtelier').then((m) => ({ default: m.P_EtapePanneaux }))),
   },
   // Coque — le schéma électrique : sous-écran de l'étape Électrique, au centre avec le panneau.
   schema: {
@@ -140,7 +140,7 @@ export const ECRANS_ETAPE = {
     titre: 'Le schéma électrique',
     cadre: CADRES.PLEIN_PANNEAU,
     onglets: ['schema'],
-    composant: lazy(() => import('./coque/etapes/EtapeSchema')),
+    composant: lazy(() => import('./panneauxAtelier').then((m) => ({ default: m.P_EtapeSchema }))),
   },
   electrique: {
     titre: 'Le raccordement',
@@ -149,7 +149,7 @@ export const ECRANS_ETAPE = {
     libelle: 'Électrique — synthèse',
     onglets: ['equipements-electriques', 'cheminement-cables', 'raccordement', 'verdict-electrique',
       'materiel-electrique', 'saisies-electriques', 'decisions-electriques', 'controle-chaine'],
-    composant: lazy(() => import('../electrique/EtapeElectrique')),
+    composant: lazy(() => import('./panneauxAtelier').then((m) => ({ default: m.P_EtapeElectrique }))),
   },
   // ACAL396 — Résultats : le diagramme ET l'édition d'un poste dans un seul
   // panneau ; `postes-pertes` y devient un alias expert de `pertes`.
@@ -159,7 +159,7 @@ export const ECRANS_ETAPE = {
     ouverture: 'pertes',
     libelle: 'Pertes',
     onglets: ['pertes', 'postes-pertes'],
-    composant: lazy(() => import('./PanneauPertesUnifie')),
+    composant: lazy(() => import('./panneauxAtelier').then((m) => ({ default: m.P_PanneauPertesUnifie }))),
   },
   // ACAL867 — Documents : écran de FIN de parcours (« Prêt à envoyer ? », « Générer le devis », documents).
   documents: {
@@ -168,7 +168,7 @@ export const ECRANS_ETAPE = {
     ouverture: 'documents',
     libelle: 'Documents',
     onglets: ['documents'],
-    composant: lazy(() => import('../documents/EtapeDocuments')),
+    composant: lazy(() => import('./panneauxAtelier').then((m) => ({ default: m.P_EtapeDocuments }))),
   },
 }
 

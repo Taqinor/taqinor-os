@@ -44,62 +44,62 @@ export const PARAM_ONGLET = 'onglet'
 
 /* APPEND-ONLY : on ajoute EN FIN, une ligne par panneau, `// CALX<id>` compris. */
 export const ONGLETS = [
-  { cle: 'plan', libelle: 'Plan importé', groupe: 'Site', ordre: 10, composant: lazy(() => import('../PlanImporteCalage')) }, // CALX1
-  { cle: 'pente', libelle: 'Pente', groupe: 'Site', ordre: 20, composant: lazy(() => import('../SaisiePente')) }, // CALX1
-  { cle: 'terrain', libelle: 'Terrain', groupe: 'Site', ordre: 30, composant: lazy(() => import('../ModeTerrain')) }, // CALX1
-  { cle: 'ombriere', libelle: 'Ombrière', groupe: 'Site', ordre: 40, composant: lazy(() => import('../Ombriere')) }, // CALX1
-  { cle: 'horizon', libelle: 'Horizon lointain', groupe: 'Site', ordre: 50, composant: lazy(() => import('../HorizonPanel')) }, // CALX1
-  { cle: 'course-soleil', libelle: 'Course du soleil', groupe: 'Site', ordre: 60, composant: lazy(() => import('../CourseSoleil')) }, // CALX1
-  { cle: 'fiches', libelle: 'Fiches équipements', groupe: 'Système', ordre: 70, composant: lazy(() => import('../equipements/FichesIncompletes')) }, // CALX1
-  { cle: 'affectation', libelle: 'Affectation des chaînes', groupe: 'Système', ordre: 80, composant: lazy(() => import('../plan/AffectationChaines')) }, // CALX1
-  { cle: 'schema', libelle: 'Schéma unifilaire', groupe: 'Système', ordre: 90, composant: lazy(() => import('../SchemaUnifilairePanel')) }, // CALX1
-  { cle: 'pompage', libelle: 'Pompage', groupe: 'Système', ordre: 100, composant: lazy(() => import('../pompage/PompagePanel')) }, // CALX1
-  { cle: 'production', libelle: 'Production', groupe: 'Résultats', ordre: 110, composant: lazy(() => import('../production/PanneauProduction')) }, // CALX1
-  { cle: 'pertes', libelle: 'Pertes', groupe: 'Résultats', ordre: 120, composant: lazy(() => import('../production/DiagrammePertes')) }, // CALX1
-  { cle: 'dossiers', libelle: 'Dossiers réglementaires', groupe: 'Dossiers', ordre: 130, composant: lazy(() => import('../DossiersReglementaires')) }, // CALX1
-  { cle: 'documents', libelle: 'Documents', groupe: 'Dossiers', ordre: 140, composant: lazy(() => import('../documents/PanneauDocuments')) }, // CALX19
+  { cle: 'plan', libelle: 'Plan importé', groupe: 'Site', ordre: 10, composant: lazy(() => import('./panneauxAtelier').then((m) => ({ default: m.P_PlanImporteCalage }))) }, // CALX1
+  { cle: 'pente', libelle: 'Pente', groupe: 'Site', ordre: 20, composant: lazy(() => import('./panneauxAtelier').then((m) => ({ default: m.P_SaisiePente }))) }, // CALX1
+  { cle: 'terrain', libelle: 'Terrain', groupe: 'Site', ordre: 30, composant: lazy(() => import('./panneauxAtelier').then((m) => ({ default: m.P_ModeTerrain }))) }, // CALX1
+  { cle: 'ombriere', libelle: 'Ombrière', groupe: 'Site', ordre: 40, composant: lazy(() => import('./panneauxAtelier').then((m) => ({ default: m.P_Ombriere }))) }, // CALX1
+  { cle: 'horizon', libelle: 'Horizon lointain', groupe: 'Site', ordre: 50, composant: lazy(() => import('./panneauxAtelier').then((m) => ({ default: m.P_HorizonPanel }))) }, // CALX1
+  { cle: 'course-soleil', libelle: 'Course du soleil', groupe: 'Site', ordre: 60, composant: lazy(() => import('./panneauxAtelier').then((m) => ({ default: m.P_CourseSoleil }))) }, // CALX1
+  { cle: 'fiches', libelle: 'Fiches équipements', groupe: 'Système', ordre: 70, composant: lazy(() => import('./panneauxAtelier').then((m) => ({ default: m.P_FichesIncompletes }))) }, // CALX1
+  { cle: 'affectation', libelle: 'Affectation des chaînes', groupe: 'Système', ordre: 80, composant: lazy(() => import('./panneauxAtelier').then((m) => ({ default: m.P_AffectationChaines }))) }, // CALX1
+  { cle: 'schema', libelle: 'Schéma unifilaire', groupe: 'Système', ordre: 90, composant: lazy(() => import('./panneauxAtelier').then((m) => ({ default: m.P_SchemaUnifilairePanel }))) }, // CALX1
+  { cle: 'pompage', libelle: 'Pompage', groupe: 'Système', ordre: 100, composant: lazy(() => import('./panneauxAtelier').then((m) => ({ default: m.P_PompagePanel }))) }, // CALX1
+  { cle: 'production', libelle: 'Production', groupe: 'Résultats', ordre: 110, composant: lazy(() => import('./panneauxAtelier').then((m) => ({ default: m.P_PanneauProduction }))) }, // CALX1
+  { cle: 'pertes', libelle: 'Pertes', groupe: 'Résultats', ordre: 120, composant: lazy(() => import('./panneauxAtelier').then((m) => ({ default: m.P_DiagrammePertes }))) }, // CALX1
+  { cle: 'dossiers', libelle: 'Dossiers réglementaires', groupe: 'Dossiers', ordre: 130, composant: lazy(() => import('./panneauxAtelier').then((m) => ({ default: m.P_DossiersReglementaires }))) }, // CALX1
+  { cle: 'documents', libelle: 'Documents', groupe: 'Dossiers', ordre: 140, composant: lazy(() => import('./panneauxAtelier').then((m) => ({ default: m.P_PanneauDocuments }))) }, // CALX19
 
-  { cle: 'postes-pertes', libelle: 'Postes de pertes', groupe: 'Résultats', ordre: 150, composant: lazy(() => import('./PanneauPertes')) }, // CALX18
-  { cle: 'releve', libelle: 'Relevé terrain', groupe: 'Site', ordre: 160, composant: lazy(() => import('./PanneauReleve')) }, // CALX25
+  { cle: 'postes-pertes', libelle: 'Postes de pertes', groupe: 'Résultats', ordre: 150, composant: lazy(() => import('./panneauxAtelier').then((m) => ({ default: m.P_PanneauPertes }))) }, // CALX18
+  { cle: 'releve', libelle: 'Relevé terrain', groupe: 'Site', ordre: 160, composant: lazy(() => import('./panneauxAtelier').then((m) => ({ default: m.P_PanneauReleve }))) }, // CALX25
 
-  { cle: 'activite', libelle: 'Activité', groupe: 'Dossiers', ordre: 170, composant: lazy(() => import('./PanneauActivite')) }, // CALX31
-  { cle: 'versions', libelle: 'Versions', groupe: 'Dossiers', ordre: 180, composant: lazy(() => import('./PanneauVersions')) }, // CALX36
+  { cle: 'activite', libelle: 'Activité', groupe: 'Dossiers', ordre: 170, composant: lazy(() => import('./panneauxAtelier').then((m) => ({ default: m.P_PanneauActivite }))) }, // CALX31
+  { cle: 'versions', libelle: 'Versions', groupe: 'Dossiers', ordre: 180, composant: lazy(() => import('./panneauxAtelier').then((m) => ({ default: m.P_PanneauVersions }))) }, // CALX36
 
-  { cle: 'masse-lestage', libelle: 'Masse & lestage', groupe: 'Système', ordre: 190, composant: lazy(() => import('./PanneauMasseLestage')) }, // CALX17
+  { cle: 'masse-lestage', libelle: 'Masse & lestage', groupe: 'Système', ordre: 190, composant: lazy(() => import('./panneauxAtelier').then((m) => ({ default: m.P_PanneauMasseLestage }))) }, // CALX17
 
-  { cle: 'series', libelle: 'Séries', groupe: 'Résultats', ordre: 200, composant: lazy(() => import('./PanneauSeries')) }, // CALX6
+  { cle: 'series', libelle: 'Séries', groupe: 'Résultats', ordre: 200, composant: lazy(() => import('./panneauxAtelier').then((m) => ({ default: m.P_PanneauSeries }))) }, // CALX6
 
-  { cle: 'batterie', libelle: 'Batterie', groupe: 'Résultats', ordre: 210, composant: lazy(() => import('./PanneauBatterie')) }, // CALX14
+  { cle: 'batterie', libelle: 'Batterie', groupe: 'Résultats', ordre: 210, composant: lazy(() => import('./panneauxAtelier').then((m) => ({ default: m.P_PanneauBatterie }))) }, // CALX14
 
-  { cle: 'equipements-electriques', libelle: 'Équipements électriques', groupe: 'Système', ordre: 220, composant: lazy(() => import('../electrique/EquipementsElectriques')) }, // CALX222
-  { cle: 'cheminement-cables', libelle: 'Cheminement & câbles', groupe: 'Système', ordre: 230, composant: lazy(() => import('../electrique/CheminementCables')) }, // CALX229
-  { cle: 'raccordement', libelle: 'Raccordement réseau', groupe: 'Système', ordre: 240, composant: lazy(() => import('../electrique/Raccordement')) }, // CALX244
+  { cle: 'equipements-electriques', libelle: 'Équipements électriques', groupe: 'Système', ordre: 220, composant: lazy(() => import('./panneauxAtelier').then((m) => ({ default: m.P_EquipementsElectriques }))) }, // CALX222
+  { cle: 'cheminement-cables', libelle: 'Cheminement & câbles', groupe: 'Système', ordre: 230, composant: lazy(() => import('./panneauxAtelier').then((m) => ({ default: m.P_CheminementCables }))) }, // CALX229
+  { cle: 'raccordement', libelle: 'Raccordement réseau', groupe: 'Système', ordre: 240, composant: lazy(() => import('./panneauxAtelier').then((m) => ({ default: m.P_Raccordement }))) }, // CALX244
 
-  { cle: 'coupe', libelle: 'Coupe', groupe: 'Site', ordre: 65, composant: lazy(() => import('./OngletCoupeRangees')) }, // CALX121
+  { cle: 'coupe', libelle: 'Coupe', groupe: 'Site', ordre: 65, composant: lazy(() => import('./panneauxAtelier').then((m) => ({ default: m.P_OngletCoupeRangees }))) }, // CALX121
 
-  { cle: 'verdict-electrique', libelle: 'Verdict électrique', groupe: 'Système', ordre: 250, composant: lazy(() => import('../electrique/VerdictElectrique')) }, // CALX249
+  { cle: 'verdict-electrique', libelle: 'Verdict électrique', groupe: 'Système', ordre: 250, composant: lazy(() => import('./panneauxAtelier').then((m) => ({ default: m.P_VerdictElectrique }))) }, // CALX249
 
-  { cle: 'economie', libelle: 'Économie', groupe: 'Résultats', ordre: 260, composant: lazy(() => import('../economie/PanneauEconomie')) }, // CALX289
+  { cle: 'economie', libelle: 'Économie', groupe: 'Résultats', ordre: 260, composant: lazy(() => import('./panneauxAtelier').then((m) => ({ default: m.P_PanneauEconomie }))) }, // CALX289
 
-  { cle: 'approbation', libelle: 'Approbation', groupe: 'Dossiers', ordre: 271, composant: lazy(() => import('./Approbation')) }, // CALX349 (ordre 271 : 270 collisionnait avec « projet » CALX371, fold M5)
+  { cle: 'approbation', libelle: 'Approbation', groupe: 'Dossiers', ordre: 271, composant: lazy(() => import('./panneauxAtelier').then((m) => ({ default: m.P_Approbation }))) }, // CALX349 (ordre 271 : 270 collisionnait avec « projet » CALX371, fold M5)
 
-  { cle: 'fixation', libelle: 'Fixation', groupe: 'Système', ordre: 195, composant: lazy(() => import('./Fixation')) }, // CALX360
-  { cle: 'reprise-visite', libelle: 'Reprise de la visite', groupe: 'Site', ordre: 165, composant: lazy(() => import('./RepriseVisite')) }, // CALX365
-  { cle: 'pose-reelle', libelle: 'Pose réelle', groupe: 'Dossiers', ordre: 186, composant: lazy(() => import('./PoseReelle')) }, // CALX367 (ordre 186 : 185 collisionnait avec « diff-versions » CALX346, fold M5)
-  { cle: 'projet', libelle: 'Projet', groupe: 'Dossiers', ordre: 270, composant: lazy(() => import('./PanneauProjet')) }, // CALX371
+  { cle: 'fixation', libelle: 'Fixation', groupe: 'Système', ordre: 195, composant: lazy(() => import('./panneauxAtelier').then((m) => ({ default: m.P_Fixation }))) }, // CALX360
+  { cle: 'reprise-visite', libelle: 'Reprise de la visite', groupe: 'Site', ordre: 165, composant: lazy(() => import('./panneauxAtelier').then((m) => ({ default: m.P_RepriseVisite }))) }, // CALX365
+  { cle: 'pose-reelle', libelle: 'Pose réelle', groupe: 'Dossiers', ordre: 186, composant: lazy(() => import('./panneauxAtelier').then((m) => ({ default: m.P_PoseReelle }))) }, // CALX367 (ordre 186 : 185 collisionnait avec « diff-versions » CALX346, fold M5)
+  { cle: 'projet', libelle: 'Projet', groupe: 'Dossiers', ordre: 270, composant: lazy(() => import('./panneauxAtelier').then((m) => ({ default: m.P_PanneauProjet }))) }, // CALX371
 
-  { cle: 'diff-versions', libelle: 'Comparer les versions', groupe: 'Dossiers', ordre: 185, composant: lazy(() => import('./DiffVersions')) }, // CALX346
+  { cle: 'diff-versions', libelle: 'Comparer les versions', groupe: 'Dossiers', ordre: 185, composant: lazy(() => import('./panneauxAtelier').then((m) => ({ default: m.P_DiffVersions }))) }, // CALX346
 
-  { cle: 'materiel-electrique', libelle: 'Matériel électrique', groupe: 'Système', ordre: 215, composant: lazy(() => import('../electrique/MaterielElectrique')) }, // ACAL149
-  { cle: 'saisies-electriques', libelle: 'Saisies électriques', groupe: 'Système', ordre: 216, composant: lazy(() => import('../electrique/SaisiesElectriques')) }, // ACAL153
-  { cle: 'decisions-electriques', libelle: 'Décisions électriques', groupe: 'Système', ordre: 217, composant: lazy(() => import('../electrique/DecisionsElectriques')) }, // ACAL154
-  { cle: 'variantes', libelle: 'Comparer les variantes', groupe: 'Résultats', ordre: 205, composant: lazy(() => import('../VariantesCompare')) }, // ACAL409
-  { cle: 'photos', libelle: 'Photos du site', groupe: 'Site', ordre: 167, composant: lazy(() => import('../PhotoSiteCalage')) }, // ACAL409
-  { cle: 'optimiser', libelle: 'Optimiser', groupe: 'Résultats', ordre: 265, composant: lazy(() => import('./PanneauOptimiser')) }, // ACAL469
-  { cle: 'detection-toit', libelle: 'Détection du toit', groupe: 'Site', ordre: 66, composant: lazy(() => import('./PanneauDetectionToit')) }, // ACAL488
-  { cle: 'controle-chaine', libelle: 'Contrôle rapide d’une chaîne', groupe: 'Système', ordre: 218, composant: lazy(() => import('../electrique/ControleChaine')) }, // ACAL628
-  { cle: 'consommation-mesuree', libelle: 'Consommation mesurée', groupe: 'Résultats', ordre: 289, composant: lazy(() => import('./EcartMesures')) }, // ACAL847
-  { cle: 'livre-prevu', libelle: 'Livré et prévu', groupe: 'Résultats', ordre: 290, composant: lazy(() => import('./ProductionMesuree')) }, // ACAL888
+  { cle: 'materiel-electrique', libelle: 'Matériel électrique', groupe: 'Système', ordre: 215, composant: lazy(() => import('./panneauxAtelier').then((m) => ({ default: m.P_MaterielElectrique }))) }, // ACAL149
+  { cle: 'saisies-electriques', libelle: 'Saisies électriques', groupe: 'Système', ordre: 216, composant: lazy(() => import('./panneauxAtelier').then((m) => ({ default: m.P_SaisiesElectriques }))) }, // ACAL153
+  { cle: 'decisions-electriques', libelle: 'Décisions électriques', groupe: 'Système', ordre: 217, composant: lazy(() => import('./panneauxAtelier').then((m) => ({ default: m.P_DecisionsElectriques }))) }, // ACAL154
+  { cle: 'variantes', libelle: 'Comparer les variantes', groupe: 'Résultats', ordre: 205, composant: lazy(() => import('./panneauxAtelier').then((m) => ({ default: m.P_VariantesCompare }))) }, // ACAL409
+  { cle: 'photos', libelle: 'Photos du site', groupe: 'Site', ordre: 167, composant: lazy(() => import('./panneauxAtelier').then((m) => ({ default: m.P_PhotoSiteCalage }))) }, // ACAL409
+  { cle: 'optimiser', libelle: 'Optimiser', groupe: 'Résultats', ordre: 265, composant: lazy(() => import('./panneauxAtelier').then((m) => ({ default: m.P_PanneauOptimiser }))) }, // ACAL469
+  { cle: 'detection-toit', libelle: 'Détection du toit', groupe: 'Site', ordre: 66, composant: lazy(() => import('./panneauxAtelier').then((m) => ({ default: m.P_PanneauDetectionToit }))) }, // ACAL488
+  { cle: 'controle-chaine', libelle: 'Contrôle rapide d’une chaîne', groupe: 'Système', ordre: 218, composant: lazy(() => import('./panneauxAtelier').then((m) => ({ default: m.P_ControleChaine }))) }, // ACAL628
+  { cle: 'consommation-mesuree', libelle: 'Consommation mesurée', groupe: 'Résultats', ordre: 289, composant: lazy(() => import('./panneauxAtelier').then((m) => ({ default: m.P_EcartMesures }))) }, // ACAL847
+  { cle: 'livre-prevu', libelle: 'Livré et prévu', groupe: 'Résultats', ordre: 290, composant: lazy(() => import('./panneauxAtelier').then((m) => ({ default: m.P_ProductionMesuree }))) }, // ACAL888
 ]
 
 /**

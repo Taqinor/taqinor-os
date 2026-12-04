@@ -292,7 +292,11 @@ const PER_CHUNK_BUDGET_KB = 350
 // mesuré en fin de lot ; la fusion des petits morceaux du calepinage (≈ −16 Ko mesurés) reste la tâche de réduction.
 // Budget : mesure arrondie aux 5 Ko, sans marge : 4235 -> 4245. Dernier run du lot avant la fusion (tête ecea1ad97,
 // main refusionné deux fois entre-temps : passe-outre du directeur vague 2, acte par WhatsApp) : 4 245,3 Ko -> 4250.
-const TOTAL_BUDGET_KB = 4250
+// 04/12/2026 (lot 11, D-ACAL-177 : fusion des petits morceaux du calepinage) : mesuré en local 4 205,9 Ko -> 4 141,3 Ko
+// (-64,6 Ko, 710 -> 617 chunks), aucune dépendance ajoutée. Le runner mesure ~39 Ko de plus que le local (4 245,3 contre
+// 4 205,9 au même état) : estimé ~4 181 sur le runner, plafond arrondi aux 5 Ko + 5 : 4250 -> 4190. À reserrer à la
+// première mesure du runner.
+const TOTAL_BUDGET_KB = 4190
 const VENDOR_CHUNK_BUDGETS_KB = {
   recharts: 450,
   'pdfjs-dist': 450,
@@ -427,7 +431,9 @@ const MODULEPRELOAD_ALLOWLIST = new Set([
 // routes lazy neuves — même classe #85, croissance une-route-un-chunk).
 // 20/09/2026 : 845 -> 865 (mesure réelle 863 sur dev-cal-3, lot 3 Calepinage — chaque écran contextuel
 // du module est un chunk lazy, jamais préchargé sur /login).
-export const MAX_CHUNK_COUNT = 865
+// 04/12/2026 (lot 11, D-ACAL-177) : 865 -> 630. Les panneaux de l'atelier de calepinage passent par un seul
+// module (`atelier/panneauxAtelier.js`) au lieu d'un `import()` chacun : 710 -> 617 chunks mesurés en local.
+export const MAX_CHUNK_COUNT = 630
 
 // Extrait les `<link rel="modulepreload" href="...">` de `dist/index.html` et
 // signale tout vendor lourd nommé qui s'y trouve (hors allowlist). Silencieux
