@@ -417,10 +417,14 @@ def toit_plat_ouvert(devis) -> bool:
 #: et à sa fiche avant son nom ») : le moteur PDF, le noyau des paniers, l'étude
 #: électrique et les lectures de lignes classent une ligne par le rôle déclaré
 #: de son produit, puis sa fiche, puis les mots-clés (``domain.classe_ligne``).
-#: « Nouveaux rendus seulement » : même mécanique et même date que
-#: :data:`COUPURE_TOIT_PLAT` (le niveau 15 n'est pas rendu courant) ; un devis
-#: envoyé avant garde le classement par les mots-clés qu'il a reçu.
-COUPURE_CLASSE_PAR_ROLE = (2026, 11, 28)
+#: « Nouveaux rendus seulement » : même mécanique que :data:`COUPURE_TOIT_PLAT`
+#: (le niveau 15 n'est pas rendu courant) ; un devis envoyé avant garde le
+#: classement par les mots-clés qu'il a reçu. Date = lendemain du déploiement du
+#: LOT 10 (posée d'abord au 28/11 avec le toit plat ; REPOUSSÉE le 04/12 : le lot
+#: 10 n'était ni fusionné ni déployé, et un devis envoyé entre le 28/11 et son
+#: déploiement aurait été relu par rôle après coup — à repousser encore si le
+#: lot 10 n'est pas déployé le 04/12 au plus tard).
+COUPURE_CLASSE_PAR_ROLE = (2026, 12, 5)
 
 
 def classe_par_role_ouverte(devis) -> bool:

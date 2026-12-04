@@ -178,12 +178,12 @@ class ReglesCalculTests(SimpleTestCase):
 
     def test_lecteurs_aval_role_fiche_nouveaux_rendus_seulement(self):
         # Lecteurs en aval (fondateur 24/11/2026) — la classe d'une ligne par le
-        # rôle et la fiche du produit : même littéral que la coupure du toit plat.
+        # rôle et la fiche du produit : coupure du LOT 10, postérieure à celle du toit plat.
         from datetime import datetime, time, timedelta, timezone
 
         from apps.ventes.domain.regles_calcul import (
             COUPURE_CLASSE_PAR_ROLE, COUPURE_TOIT_PLAT, classe_par_role_ouverte)
-        self.assertEqual(COUPURE_CLASSE_PAR_ROLE, COUPURE_TOIT_PLAT)
+        self.assertGreater(COUPURE_CLASSE_PAR_ROLE, COUPURE_TOIT_PLAT)
         coupure = datetime.combine(datetime(*COUPURE_CLASSE_PAR_ROLE), time(8), tzinfo=timezone.utc)
         avant = coupure - timedelta(days=1)
 
