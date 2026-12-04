@@ -144,12 +144,14 @@ describe('ACAL1331 — la taille de la cible posée d’elle-même sur un calepi
     const src = readFileSync(fileURLToPath(new URL('../roof-tool-pro11.ts', import.meta.url)), 'utf8').replace(/\r\n/g, '\n');
     const debut = src.indexOf('function applyDevisHydration(');
     const corps = src.slice(debut, src.indexOf('\n  }\n', debut));
-    // chaque sortie du boot (pose relue, contour, épingle, RIEN) passe par l'imposition de la cible servie
-    const sorties = [...corps.matchAll(/\n {4}(?:if \([^\n]*\) \{|return false;)/g)].map((m) => m.index!);
-    const finale = corps.lastIndexOf('\n    return false;');
+    // la sortie « ni pose, ni contour, ni épingle » (dernier `return` du corps) impose la cible servie avant de rendre faux,
+    // que ce soit en deux instructions ou en expression virgule (forme libre : seul l’ordre imposition puis faux compte)
+    const finale = corps.lastIndexOf('return ');
     expect(finale).toBeGreaterThan(0);
-    const depuisDerniereBranche = corps.slice(Math.max(...sorties.filter((i) => i < finale)), finale);
-    expect(depuisDerniereBranche).toMatch(/\n {4}\}\n[\s\S]*imposeTarget\(\);/);
+    const avant = corps.slice(0, finale);
+    const sortie = corps.slice(finale).split(';')[0];
+    const impose = /imposeTarget\(\)\s*,\s*false/.test(sortie) || (/^return\s+false/.test(sortie) && /imposeTarget\(\);\s*$/.test(avant));
+    expect(impose).toBe(true);
     // le toit dessiné ensuite part de l'état imposé (`hydrateFromDevis` de la cible servie, comme `imposeTarget`)
     const a = fermer(12, 8, ERP('factures'));
     try {

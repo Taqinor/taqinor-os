@@ -347,7 +347,8 @@ _DECALAGES_ESSAYES = (0.0, -7.0, 7.0, -14.0, 14.0)
 
 
 def _boite_de_texte(x, y, corps, nombre_de_caracteres, ancre='start'):
-    """La boîte (x0, y0, x1, y1) d'un texte horizontal : largeur ≈ 0,6 × corps par caractère (mêmes mesures que les gardes)."""
+    """La boîte (x0, y0, x1, y1) d'un texte horizontal : largeur ≈ 0,6 × corps par caractère
+    (mêmes mesures que les gardes)."""
     largeur = 0.6 * corps * nombre_de_caracteres
     debut = {'start': 0.0, 'middle': -largeur / 2.0, 'end': -largeur}[ancre]
     return (x + debut, y - corps, x + debut + largeur, y)
@@ -396,7 +397,9 @@ def _cote_verticale_hors_des_numeros(trace, lx, ly, numeros):
     """Lot 11 — le texte tourné d'une cote nord / sud, plus long que la cote quand la marge est faible, passait sur le
     numéro d'un module : on essaie ``_DECALAGES_LATERAUX`` (même décalage pour le texte et la lettre) ; sans place
     libre, la pose d'origine est gardée."""
-    texte = re.search(r'<text x="([^"]*)" y="([^"]*)"([^>]*)transform="rotate\(-90 ([^ ]*) ([^)]*)\)">([^<]*)</text>', trace)
+    texte = re.search(
+        r'<text x="([^"]*)" y="([^"]*)"([^>]*)transform="rotate\(-90 ([^ ]*) ([^)]*)\)">([^<]*)</text>',
+        trace)
     if texte is None:
         return trace, lx
     vx, vy = float(texte.group(1)), float(texte.group(2))
