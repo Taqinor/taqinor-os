@@ -136,6 +136,19 @@ class TempsDepasseSurServiceMeteoTest(SimpleTestCase):
         self.assertEqual(tasks._echec_inattendu(self._limite_pendant(calcul), balayage=True)[1],
                          tasks.MOTIF_BALAYAGE_TEMPS_DEPASSE)
 
+    def test_la_tache_simuler_porte_sa_limite_propre_et_le_motif_la_cite(self):
+        from apps.calepinage import tasks
+
+        tache = tasks.simuler_calepinage
+        self.assertEqual(tache.soft_time_limit, tasks.LIMITE_DOUCE_SIMULATION_S)
+        self.assertEqual(tache.time_limit, tasks.LIMITE_DURE_SIMULATION_S)
+        self.assertEqual((tache.soft_time_limit, tache.time_limit), (170, 180))
+        duree = tasks.DUREE_ALLOUEE_TEXTE
+        for motif in (tasks.MOTIF_TEMPS_DEPASSE,
+                      tasks.MOTIF_TEMPS_DEPASSE_SERVICE_METEO):
+            self.assertIn(duree, motif)
+            self.assertNotIn('2 minutes', motif)
+
 
 class ManquantsDeSimulationTest(SimpleTestCase):
     """ACAL940 — TOUS les manques en une fois, dans l'ordre des contrôles.
