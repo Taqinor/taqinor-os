@@ -43,6 +43,8 @@ function lireFigures() {
     couverturePct: couverture ? entierDe(couverture) : null,
     // T4-X9-006 — la phrase des deux tailles, dite par le constructeur sous ses cartes (`tailleConception.ts`), ou `null`.
     tailles: valeurOuNull(texteDe('rp9-reco-tailles')),
+    // Lot 11 — « N panneaux posés ne sont raccordés à aucune chaîne … », dite par la carte de pose (`chiffresVariante.ts`) ; `null` quand tous sont raccordés.
+    nonRaccordes: valeurOuNull(texteDe('rp9-reco-non-raccordes')),
   }
 }
 

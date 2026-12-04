@@ -533,13 +533,16 @@ function PuceResume({ figures, publiee, site = null, aRefaire = false, partDeLaC
     ? `La simulation dit ${kwh(incomplete.p50)} (résultat incomplet : borne haute)${incomplete.nonRaccordes > 0
       ? ` ; ${incomplete.nonRaccordes} panneau${incomplete.nonRaccordes > 1 ? 'x' : ''} posé${incomplete.nonRaccordes > 1 ? 's' : ''} non raccordé${incomplete.nonRaccordes > 1 ? 's' : ''} : l’estimation ci-dessus ne compte que les panneaux raccordés.` : '.'}`
     : null
-  if (lus.length === 0 && !phrase && !aRefaireTexte && !incompleteTexte) return null
+  // Lot 11 — des panneaux posés sans chaîne : la phrase de la carte de pose, telle qu'elle la dit (jamais recalculée).
+  const nonRaccordesTexte = publiee ? null : figures.nonRaccordes
+  if (lus.length === 0 && !phrase && !aRefaireTexte && !incompleteTexte && !nonRaccordesTexte) return null
   return (
     <CarteFlottante className="cal-pan-puce" data-testid="cal-sur-carte-resume">
       {lus.map(([libelle, valeur, aide]) => (
         <Indicateur key={libelle} libelle={aide ? <>{libelle}{aide}</> : libelle} valeur={<ValeurUnite texte={valeur} />} />
       ))}
       {phrase && <p className="cal-pan-puce-phrase">{phrase}</p>}
+      {nonRaccordesTexte && <p className="cal-pan-puce-phrase" data-testid="cal-puce-non-raccordes">{nonRaccordesTexte}</p>}
       {aRefaireTexte && <p className="cal-pan-puce-phrase">{aRefaireTexte}</p>}
       {incompleteTexte && <p className="cal-pan-puce-phrase" data-testid="cal-puce-simulation-incomplete">{incompleteTexte}</p>}
     </CarteFlottante>
