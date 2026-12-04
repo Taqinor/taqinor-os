@@ -9,7 +9,7 @@ const api = vi.hoisted(() => ({ economieCiPreview: vi.fn() }))
 vi.mock('../../../api/ventesApi', () => ({ default: api }))
 
 import CarteEconomieCi from './CarteEconomieCi'
-import { useApercuEconomieCi } from '../../../features/ventes/quote/hooks/useApercuEconomieCi'
+import { useApercuEconomieCi, lignesEconomieCi } from '../../../features/ventes/quote/hooks/useApercuEconomieCi'
 import { saisiesEconomieCi, ECO_CI_VIDE } from '../../../features/ventes/quote/etudeMarcheBloc'
 import { ecoCiDepuisSaisies } from '../../../features/ventes/quote/reouverture'
 import { documentContrat, exempleContrat } from '../../../test/fixtures/contractSamples'
@@ -203,3 +203,15 @@ describe('CIQ224 — VoletInterneEconomieCi', () => {
   })
 })
 
+
+describe('Lot 11 — les lignes envoyées à l’aperçu C&I sont NETTES de la remise de ligne (comme le PDF)', () => {
+  it('une remise de ligne de 10 % baisse le HT et le TTC transmis', () => {
+    const [l] = lignesEconomieCi([{ produit: 1, quantite: 2, taux_tva: 20, prix_unit_ttc: 120, remise: 10 }])
+    expect(l.totaux.ttc).toBeCloseTo(216, 2)
+    expect(l.totaux.ht).toBeCloseTo(180, 2)
+  })
+  it('sans remise de ligne, rien ne change', () => {
+    const [l] = lignesEconomieCi([{ produit: 1, quantite: 2, taux_tva: 20, prix_unit_ttc: 120 }])
+    expect(l.totaux.ttc).toBeCloseTo(240, 2)
+  })
+})
