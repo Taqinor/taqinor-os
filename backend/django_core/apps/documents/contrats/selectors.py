@@ -202,3 +202,42 @@ def acte_du_lien_public(acte_id):
     if acte is None or not L.envoyable(acte):
         return None
     return acte
+
+
+#: Le titre imprimé en tête du PDF de chaque acte (clé de ``rendu/libelles``).
+_TITRES_IMPRIMES = {T.CONTRAT: 'h1_contrat', T.LIVRAISON: 'h1_livraison',
+                    T.RECEPTION: 'h1_reception', T.CLOTURE: 'h1_cloture'}
+
+
+def etat_public(acte, langue):
+    """Ce que la page publique affiche autour du PDF de l'acte, dans la
+    langue du lien (forme : contract_samples/acte_public.json). Lecture
+    pure, depuis le contenu FIGÉ : rien du chantier vivant, rien d'interne.
+
+    ``empreinte`` : celle du document que le client lit — le contenu figé
+    tant que l'acte est émis, puis celle que la preuve a gardée à la
+    signature (le contenu porte ensuite la signature)."""
+    from .rendu.libelles import libelle
+    from .services import empreinte
+    contenu = (acte.contenu_ar if langue == 'ar' else acte.contenu) or {}
+    societe = contenu.get('societe') or {}
+    client = contenu.get('client') or {}
+    cle = 'empreinte_sha256_ar' if langue == 'ar' else 'empreinte_sha256'
+    lue = ((acte.preuve or {}).get(cle) or '' if acte.statut == T.SIGNE
+           else empreinte(contenu))
+    return {
+        'type': acte.type,
+        'titre': (contenu.get('titre')
+                  or libelle(_TITRES_IMPRIMES[acte.type], langue)),
+        'reference': acte.reference,
+        'version': acte.version,
+        'langue': langue,
+        'statut': acte.statut,
+        'societe': societe.get('nom_court') or societe.get('nom') or '',
+        'client': client.get('nom_complet') or '',
+        'signable': L.signable_a_distance(acte),
+        'empreinte': lue,
+        'signe_le': _iso_dt(acte.signe_le),
+        'signataire_nom': acte.signataire_nom or '',
+        'mode_signature': acte.mode_signature or '',
+    }

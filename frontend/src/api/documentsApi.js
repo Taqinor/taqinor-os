@@ -40,7 +40,9 @@ const documentsApi = {
   marquerActeSigne: (id, corps) => api.post(`/documents/actes/${id}/marquer-signe/`, corps),
   enregistrerModeleActe: (id) => api.post(`/documents/actes/${id}/modele/`),
   // Remettre un acte émis ou signé au client par WhatsApp : le serveur n'envoie
-  // rien, il rend { wa_url, phone, message, url } (url = lien public du PDF).
+  // rien, il rend { wa_url, phone, message, url, signable } — url = la page
+  // publique /acte/<jeton> ; signable = le client peut y signer.
+  // (les appels de la page publique elle-même : api/actePublicApi.js)
   whatsappActe: (id, langue = 'fr') => api.post(`/documents/actes/${id}/whatsapp/`, { langue }),
 }
 

@@ -18,6 +18,13 @@ import {
   actionPrincipale, detailErreur, formaterDh, grouperParRang, idTitreActe,
 } from './outils'
 
+// Ce que le lien WhatsApp permet au client, dit AVANT d'ouvrir WhatsApp.
+const DESCRIPTION_WA_A_SIGNER = 'Rien n’est encore envoyé : vérifiez le texte, puis ouvrez WhatsApp. '
+  + 'Le lien ouvre l’acte sans compte, pendant 30 jours : le client le lit, puis le signe sur son '
+  + 'téléphone (son nom, sa signature au doigt). Il ne montre plus rien si l’acte est rouvert.'
+const DESCRIPTION_WA_REMIS = 'Rien n’est encore envoyé : vérifiez le texte, puis ouvrez WhatsApp. '
+  + 'Le lien ouvre l’acte sans compte, pendant 30 jours ; il ne montre plus rien si l’acte est rouvert.'
+
 function nomFichier(acte, langue = 'fr') {
   const variante = acte.variante ? `-${acte.variante}` : ''
   const suffixe = langue === 'ar' ? '-ar' : ''
@@ -118,8 +125,9 @@ export default function ContratsChantier({
     }
   }
 
-  // Envoyer par WhatsApp : le serveur prépare le message et le lien public du
-  // PDF (langue des documents choisie) ; rien ne part avant « Ouvrir WhatsApp ».
+  // Envoyer par WhatsApp : le serveur prépare le message et le lien public de
+  // l'acte (langue des documents choisie) ; rien ne part avant « Ouvrir
+  // WhatsApp ». `signable` (serveur) : le client peut signer depuis ce lien.
   const preparerWhatsApp = async (acte) => {
     setOccupe(acte.id)
     effacerErreur(acte.id)
@@ -128,6 +136,7 @@ export default function ContratsChantier({
       setWaApercu({
         reference: acte.reference, message: data?.message ?? '',
         url: data?.url ?? '', wa_url: data?.wa_url ?? '',
+        signable: !!data?.signable,
       })
     } catch (err) {
       noterErreur(acte.id, await detailErreur(err))
@@ -354,8 +363,8 @@ export default function ContratsChantier({
 
       <ApercuWhatsAppDialog
         apercu={waApercu}
-        titre={<>Envoyer par WhatsApp — {waApercu?.reference}</>}
-        description="Rien n’est encore envoyé : vérifiez le texte, puis ouvrez WhatsApp. Le lien ouvre le PDF de l’acte sans compte, pendant 30 jours ; il ne montre plus rien si l’acte est rouvert."
+        titre={<>{waApercu?.signable ? 'Faire signer' : 'Envoyer'} par WhatsApp — {waApercu?.reference}</>}
+        description={waApercu?.signable ? DESCRIPTION_WA_A_SIGNER : DESCRIPTION_WA_REMIS}
         onFermer={() => setWaApercu(null)}
         onOuvrir={ouvrirWhatsApp}
       />

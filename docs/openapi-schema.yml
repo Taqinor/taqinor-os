@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5340, operations: 8206, components: 4120}
+counts: {paths: 5342, operations: 8208, components: 4122}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -2657,6 +2657,8 @@ operations:
 - get /api/django/public/bcf/{token}/ -> django_public_bcf_retrieve
 - get /api/django/public/document/{token}/ -> django_public_document_retrieve
 - get /api/django/public/documents/acte/{token}/ -> django_public_documents_acte_retrieve
+- get /api/django/public/documents/acte/{token}/etat/ -> django_public_documents_acte_etat_retrieve
+- post /api/django/public/documents/acte/{token}/signer/ -> django_public_documents_acte_signer_create
 - get /api/django/public/installations/intervention-rapport/{token}/ -> django_public_installations_intervention_rapport_retrieve
 - get /api/django/public/installations/intervention-rapport/{token}/pdf/ -> django_public_installations_intervention_rapport_pdf_retrieve
 - get /api/django/public/installations/intervention-rapport/{token}/photo/{att_id}/ -> django_public_installations_intervention_rapport_photo_retrieve
@@ -10731,6 +10733,7 @@ components:
 - CorbeilleRestauree
 - CoreDetail
 - CorpsMarquerSigneRequest
+- CorpsSignerPublicRequest
 - CorpsSignerRequest
 - CorpsWhatsappRequest
 - CosPhiSourceEnum
@@ -11182,6 +11185,7 @@ components:
 - EtapeOrdre
 - EtapePlanActivite
 - EtapePlanActiviteRequest
+- EtatActePublic
 - EtatConstateEnum
 - EtatEssaiRecetteEnum
 - EtatSysteme

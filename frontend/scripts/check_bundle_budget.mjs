@@ -292,11 +292,21 @@ const PER_CHUNK_BUDGET_KB = 350
 // mesuré en fin de lot ; la fusion des petits morceaux du calepinage (≈ −16 Ko mesurés) reste la tâche de réduction.
 // Budget : mesure arrondie aux 5 Ko, sans marge : 4235 -> 4245. Dernier run du lot avant la fusion (tête ecea1ad97,
 // main refusionné deux fois entre-temps : passe-outre du directeur vague 2, acte par WhatsApp) : 4 245,3 Ko -> 4250.
+// 04/12/2026 (signature à distance d'un acte, demande du fondateur : page publique `/acte/<jeton>` où le client lit
+// et signe sur son téléphone, en français ou en arabe) : mesuré 4 250,2 Ko gzip sur le runner (job « poids » du run
+// 47364869903), soit 5,0 Ko de plus que main (4 245,2 Ko, run 47352101360) : la page et ses textes dans les deux
+// langues (4,0 Ko), le pavé de signature devenu un morceau partagé entre l'ERP et la page (1,2 Ko, il était fondu
+// dans la fiche chantier), l'affichage « Signé à distance » de l'ERP. Aucune dépendance npm ajoutée (diff
+// package.json vide), aucune icône ni aide neuve (toutes déjà embarquées), 713 chunks (plafond 865), aucun autre
+// plafond dépassé. Règle du 04/12 (D-ACAL-177) appliquée telle quelle : mesure arrondie aux 5 Ko, sans marge :
+// 4250 -> 4255. À CONFIRMER par le fondateur (le dépassement mesuré est de 0,2 Ko).
 // 04/12/2026 (lot 11, D-ACAL-177 : fusion des petits morceaux du calepinage) : mesuré en local 4 205,9 Ko -> 4 141,3 Ko
 // (-64,6 Ko, 710 -> 617 chunks), aucune dépendance ajoutée. Le runner mesure ~39 Ko de plus que le local (4 245,3 contre
 // 4 205,9 au même état) : estimé ~4 181 sur le runner, plafond arrondi aux 5 Ko + 5 : 4250 -> 4190. À reserrer à la
 // première mesure du runner.
-const TOTAL_BUDGET_KB = 4190
+// Fusion des deux (lot 11 + signature à distance, +5,0 Ko mesurés sur le runner) : 4190 + 5 = 4195. À reserrer à la
+// première mesure du runner.
+const TOTAL_BUDGET_KB = 4195
 const VENDOR_CHUNK_BUDGETS_KB = {
   recharts: 450,
   'pdfjs-dist': 450,
