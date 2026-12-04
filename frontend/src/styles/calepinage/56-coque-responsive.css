@@ -436,12 +436,26 @@
    zone (« De la consommation » sous le pli, comme au téléphone), la pile de zoom passe dessous ; la légende se pose
    au-dessus du lecteur du soleil, qui tient la largeur de la zone (curseur élastique). Rien ne passe sous le panneau. */
 @media (min-width: 640px) and (max-width: 1023px) {
+  /* Lot 11 (rejeu R1a) — la puce tient la zone : à 16 px de chaque bord (jamais poussée à 328 px par la bulle, qui prend
+     la zone : la puce se tait le temps de la bulle, comme au téléphone), libellés sur plusieurs lignes, chiffres entiers. */
   .cal-coque[data-expert='0'] .cal-coque-sur-carte :is(.cal-sur-carte-resume, .cal-pan-puce) {
-    right: 16px; width: auto; max-width: none; justify-content: space-between;
+    left: 16px; right: 16px; width: auto; max-width: none; height: auto; justify-content: space-between; white-space: normal;
   }
   .cal-coque[data-expert='0'] .cal-coque-sur-carte :is(.cal-sur-carte-resume, .cal-pan-puce) > * { flex: 1 1 auto; min-width: 0; }
   .cal-coque[data-expert='0'] .cal-coque-sur-carte .cal-pan-puce > :nth-child(n + 4) { display: none; }
   .cal-coque[data-expert='0'] .cal-coque-sur-carte :is(.cal-sur-carte-resume, .cal-pan-puce) .cal-indicateur { padding: 0 10px; min-width: 0; }
+  .cal-coque[data-expert='0'] .cal-coque-sur-carte :is(.cal-sur-carte-resume, .cal-pan-puce) .cal-indicateur-valeur { white-space: nowrap; }
+  .cal-coque[data-expert='0'] .cal-coque-sur-carte:has(.cal-toit-bulle) .cal-sur-carte-resume { display: none; }
+  /* La barre d'outils du plan (≈ 440 px) passait sous le rail et sous le panneau : bornée à la zone (16 px de chaque
+     bord, centrée), elle défile ; Plan / 3D en tête comme au téléphone (T4-X8-009, ordre visuel seul). Le repère
+     « Soleil » (posé à 50 % + 228 px, donc sous le panneau) se range au-dessus d'elle, à gauche. */
+  .cal-coque .cal-coque-sur-carte .cal-barre-outils-carte {
+    left: 16px; right: 16px; width: fit-content; max-width: calc(100% - 32px); margin: 0 auto; transform: none; overflow-x: auto;
+  }
+  .cal-coque .cal-barre-outils-carte > [role='group'] { order: -2; flex-shrink: 0; }
+  .cal-coque .cal-barre-outils-carte > .cal-barre-outils-separateur:last-of-type { order: -1; }
+  .cal-coque .cal-barre-outils-carte > :not([role='group'], .cal-barre-outils-separateur) { flex-shrink: 0; }
+  .cal-coque .cal-coque-sur-carte .cal-toit-soleil { left: 16px; bottom: calc(28px + 56px + 12px); }
   .cal-coque[data-avance='0'] .maplibregl-ctrl-top-right { top: calc(var(--cal-libre-haut) + 74px); }
   .rp9-host.cal-coque[data-avance='0'] .rp9-chip.rp9-carte-puce.cal-carte-plein-ecran { top: calc(var(--cal-libre-haut) + 74px + 89px); }
   .cal-coque .cal-carte-soleil .cal-pan-legende { bottom: calc(28px + 56px + 12px); }

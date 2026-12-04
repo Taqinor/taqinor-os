@@ -185,6 +185,25 @@ describe('CALX3 — composerEntreeMoteur', () => {
     expect((composerEntreeMoteur(auto) as DocumentMoteur).engagements).toEqual([]);
   });
 
+  // Lot 11 (rejeu R1a) — « Remplir automatiquement » sur un toit à 2 pans ⇒ HTTP 409 : le serveur
+  // (moteur_io.affectations_du_document) exige `affectations` dès 2 surfaces, même sans obstacle.
+  it('plusieurs pans : chaque surface déclare ses obstacles (`affectations`), chaque obstacle une seule fois', () => {
+    const s = scene();
+    const panB = { id: 'PAN-B', label: 'Pan B', vertices: CARRE.map(([lng, lat]) => [lng, lat + 0.0002] as LngLat), pitchDeg: 0, facingAzimuthDeg: 180 };
+    const deuxPans = composerEntreeMoteur({ ...s, pans: [s.pans[0], panB] }) as DocumentMoteur;
+    expect(deuxPans.surfaces.map((x) => x.repere)).toEqual(['PAN-A', 'PAN-B']);
+    expect(deuxPans.affectations).toEqual({ 'PAN-A': ['obs-1'], 'PAN-B': [] });
+    const affectes = Object.values(deuxPans.affectations).flat();
+    expect(affectes.sort()).toEqual(deuxPans.obstacles.map((o) => o.repere).sort());
+    // sans aucun obstacle : la clé est là quand même, une liste vide par pan
+    const nus = composerEntreeMoteur({ ...s, pans: [{ ...s.pans[0], obstacles: [] }, panB] }) as DocumentMoteur;
+    expect(nus.affectations).toEqual({ 'PAN-A': [], 'PAN-B': [] });
+    // un obstacle sans id prend le repère composé par le document, et lui seul
+    const sansId = composerEntreeMoteur({ ...s, pans: [s.pans[0], { ...panB, obstacles: [{ ...s.pans[0].obstacles![0], id: '', centerLat: 33.55025 }] }] }) as DocumentMoteur;
+    expect(sansId.affectations['PAN-B']).toEqual(['PAN-B-OBS1']);
+    expect(sansId.obstacles.map((o) => o.repere)).toEqual(['obs-1', 'PAN-B-OBS1']);
+  });
+
   it('un tracé vide produit null', () => {
     expect(composerEntreeMoteur(scene({ pans: [] }))).toBeNull();
     expect(

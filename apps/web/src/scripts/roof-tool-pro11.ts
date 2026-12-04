@@ -2140,6 +2140,9 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
       setStatus('Devis chargé — tracez le contour du toit pour lancer le calcul.');
       return true;
     }
+    // Lot 11 (ACAL1331/ACAL1448) — ni pose, ni contour, ni épingle (lead sans position) : la cible servie s'impose
+    // quand même, sinon le premier toit dessiné ensuite se remplissait au maximum (`neededAuto` resté vrai).
+    imposeTarget();
     return false;
   }
 
