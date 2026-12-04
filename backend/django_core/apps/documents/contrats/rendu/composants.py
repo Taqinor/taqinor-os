@@ -671,10 +671,39 @@ def _boite_signature(libelle_boite, qui, mention, signature=None, langue='fr',
     return f'<div class="cellule"><div class="boite">{interieur}</div></div>'
 
 
+def _boite_societe(contenu, langue):
+    """Le cadre de la société : rien à y signer ni à y cacheter à la main
+    (fondateur, 04/12/2026 : « un document qui n'a besoin de rien »). Il se
+    remplit seul, AU RENDU, depuis ce que le contenu figé porte déjà — un acte
+    émis ou signé avant ce changement sort donc complet sans être ré-émis :
+    le signataire nommé, la date du document, la phrase d'émission
+    électronique. Brouillon : « document non émis », aucune validation.
+    Deux blocs (qui, puis l'émission) : empilés à côté du cadre du client,
+    côte à côte dans le cadre seul du quitus."""
+    societe = contenu.get('societe') or {}
+    nom = societe.get('nom_court') or societe.get('nom') or ''
+    qui = (f'<div class="identite"><div class="lbl">'
+           f'{esc(libelle("pour_societe", langue, nom=nom))}</div>'
+           f'<div class="qui">'
+           f'{esc(societe.get("representant") or societe.get("nom"))}</div>'
+           f'</div>')
+    if contenu.get('brouillon'):
+        emission = (f'<div class="mention">'
+                    f'{esc(libelle("filigrane_projet", langue))}</div>')
+    else:
+        quand = date_longue(contenu.get('date_document'), langue)
+        sceau = (libelle('emis_le', langue, date=esc(quand)) if quand
+                 else libelle('emis', langue))
+        emission = (f'<div class="sceau">{sceau}</div><div class="preuve">'
+                    f'{libelle("emis_sans_cachet", langue, nom=esc(nom))}'
+                    f'</div>')
+    return (f'<div class="cellule"><div class="boite">{qui}'
+            f'<div class="emission">{emission}</div></div></div>')
+
+
 def signatures(contenu, *, mention_client, client_signe=True,
                exemplaires=True):
     langue = langue_de(contenu)
-    societe = contenu.get('societe') or {}
     client = contenu.get('client') or {}
     sig = contenu.get('signatures') or {}
     lieu = esc(contenu.get('lieu')) or '<span class="trou">&nbsp;</span>'
@@ -693,26 +722,28 @@ def signatures(contenu, *, mention_client, client_signe=True,
         entreprise = client.get('type') == 'entreprise'
         ident = ((_ice(client, langue), _represente(client, langue))
                  if entreprise else _cin(client, langue))
+        # Avant la signature, le cadre dit ce que vaut la signature et
+        # comment elle se donne (en ligne ou sur place) : plus aucune mention
+        # à écrire à la main.
+        mention = (f'{mention_client} {libelle("comment_signer", langue)}'
+                   if mention_client else '')
         boites.append(_boite_signature(
             libelle('le_client', langue), client.get('nom_complet'),
-            mention_client, sig.get('client'), langue, ident,
+            mention, sig.get('client'), langue, ident,
             signataire=client.get('representant') if entreprise else ''))
-    boites.append(_boite_signature(
-        libelle('pour_societe', langue,
-                nom=societe.get('nom_court') or societe.get('nom') or ''),
-        societe.get('representant') or societe.get('nom'),
-        libelle('signature_cachet', langue), sig.get('societe'), langue))
-    classe = 'sig'
-    if not client_signe:
-        classe = 'sig seule'
-        boites.append('<div class="cellule"></div>')
+    boites.append(_boite_societe(contenu, langue))
+    # Le cadre seul (quitus) prend toute la largeur : la société à gauche,
+    # son émission à droite, dans la hauteur de l'ancien cadre à signer.
+    classe = 'sig' if client_signe else 'sig seule'
     return (f'<div class="signatures"><p class="fait-a">{fait}.</p>'
             f'<div class="{classe}">{"".join(boites)}</div></div>')
 
 
 # ── Pied ────────────────────────────────────────────────────────────────────
 
-def pied(contenu, *, paraphes=True):
+def pied(contenu):
+    """Identité légale, référence, pagination. Plus de cases de paraphe
+    (04/12/2026) : un acte émis par voie électronique ne se paraphe pas."""
     langue = langue_de(contenu)
     societe = contenu.get('societe') or {}
     tete = ' '.join(x for x in (
@@ -729,17 +760,9 @@ def pied(contenu, *, paraphes=True):
         esc(societe.get('adresse') or ''),
         ligne(societe.get('telephone'), societe.get('email'),
               societe.get('site_web'))) if x]
-    bloc_paraphes = ''
-    if paraphes:
-        bloc_paraphes = (
-            '<div class="paraphes">'
-            f'<div class="paraphe"><span>{libelle("paraphe_client", langue)}'
-            '</span><i></i></div>'
-            f'<div class="paraphe"><span>{libelle("paraphe_societe", langue)}'
-            '</span><i></i></div></div>')
     return (f'<div class="pied"><div class="pied-in"><div class="pied-legal">'
             f'{"<br>".join(lignes_legales)}'
-            f'</div><div class="pied-droite">{bloc_paraphes}'
+            f'</div><div class="pied-droite">'
             f'<div class="folio"><b>{esc(contenu.get("reference"))}</b>'
             f'<i></i></div>'
             f'</div></div></div>')

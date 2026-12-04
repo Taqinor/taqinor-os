@@ -368,7 +368,9 @@ class ActeModeleView(_ActePortee, APIView):
 class ActeWhatsappView(_ActeVue):
     """Remettre un acte émis ou signé au client par WhatsApp. N'envoie
     RIEN : rend le message pré-rempli et son lien ``wa.me`` ; le lien du
-    message ouvre le PDF de l'acte sans compte (``liens.DUREE_JOURS`` jours).
+    message ouvre la page publique de l'acte, sans compte
+    (``liens.DUREE_JOURS`` jours) : le client y lit le PDF et, si l'acte est
+    émis et signable à distance, le signe (``public_views``).
     Mêmes droits que les autres gestes d'un acte (qui émet un acte le remet) :
     le geste écrit une ligne à l'historique du chantier."""
 
@@ -396,7 +398,7 @@ class ActeWhatsappView(_ActeVue):
                 T.CODE_SANS_TELEPHONE,
                 "Le client n'a pas de numéro de téléphone valide : "
                 "complétez sa fiche.", status.HTTP_409_CONFLICT)
-        url = public_url(liens.CHEMIN_PUBLIC.format(
+        url = public_url(liens.CHEMIN_PAGE.format(
             jeton=liens.jeton_public(acte, langue)), request)
         message = liens.message_whatsapp(acte, langue, url)
         # Trace au journal du chantier : qui a préparé l'envoi de quel acte.
@@ -406,4 +408,5 @@ class ActeWhatsappView(_ActeVue):
             f'Lien WhatsApp préparé pour {acte.reference or T.TITRES[acte.type]}'
             f' ({T.TITRES[acte.type]}, version {acte.version}).')
         return Response({'wa_url': build_wa_url(telephone, message),
-                         'phone': telephone, 'message': message, 'url': url})
+                         'phone': telephone, 'message': message, 'url': url,
+                         'signable': liens.signable_a_distance(acte)})

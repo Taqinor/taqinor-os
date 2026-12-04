@@ -1,0 +1,93 @@
+{
+  "endpoint": "GET /api/django/public/documents/acte/<str:token>/etat/",
+  "endpoints": {
+    "PAGE /acte/<jeton>": "page publique de l'ERP, sans compte ni menu : le client y lit l'acte que nomme le jeton du lien reçu par WhatsApp et, si l'acte est signable, le signe. C'est l'adresse que porte le message préparé par POST /api/django/documents/actes/<int:pk>/whatsapp/ (clé url).",
+    "GET /api/django/public/documents/acte/<str:token>/etat/": "sans compte : l'exemple ci-dessous — ce que la page affiche autour du PDF ; lecture pure, rien n'est écrit",
+    "GET /api/django/public/documents/acte/<str:token>/": "sans compte : le PDF (application/pdf) en vigueur de l'acte — émis, puis signé une fois la signature posée ; lecture pure, rien n'est écrit",
+    "POST /api/django/public/documents/acte/<str:token>/signer/": "sans compte : corps_signer ; pose la signature du client sur un acte émis ; rend l'état (exemple_signe) ; 400 contenu_invalide, 409 deja_signe | document_modifie | etat_invalide"
+  },
+  "pourquoi": "Le fondateur (04/12/2026) : le client signe depuis le lien reçu par WhatsApp, sur son téléphone, sans compte. Ses trois décisions : nom tapé + signature tracée au doigt + case « j'ai lu » (pas de code par SMS) ; le contrat, la livraison et la réception se signent ainsi, jamais le quitus ; un seul lien de 30 jours pour lire et signer.",
+  "corps_signer": {
+    "signataire_nom": "Youssef EL EXEMPLE",
+    "signature_client": "data:image/png;base64,iVBORw0KGgo=",
+    "consentement": true,
+    "empreinte": "9f2c41d6a0b7e35c8d14f6a2b90c7e53d1a8f04b6c2e97a53b0d4f81c6e2a79b"
+  },
+  "exemple": {
+    "type": "contrat_installation",
+    "titre": "Contrat d'installation photovoltaïque",
+    "reference": "CTR-2026-11-0007",
+    "version": 1,
+    "langue": "fr",
+    "statut": "emis",
+    "societe": "TAQINOR",
+    "client": "M. Youssef EL EXEMPLE",
+    "signable": true,
+    "empreinte": "9f2c41d6a0b7e35c8d14f6a2b90c7e53d1a8f04b6c2e97a53b0d4f81c6e2a79b",
+    "signe_le": null,
+    "signataire_nom": "",
+    "mode_signature": ""
+  },
+  "exemple_signe": {
+    "type": "contrat_installation",
+    "titre": "Contrat d'installation photovoltaïque",
+    "reference": "CTR-2026-11-0007",
+    "version": 1,
+    "langue": "fr",
+    "statut": "signe",
+    "societe": "TAQINOR",
+    "client": "M. Youssef EL EXEMPLE",
+    "signable": false,
+    "empreinte": "9f2c41d6a0b7e35c8d14f6a2b90c7e53d1a8f04b6c2e97a53b0d4f81c6e2a79b",
+    "signe_le": "2026-12-04T09:32:11.482913Z",
+    "signataire_nom": "Youssef EL EXEMPLE",
+    "mode_signature": "distance"
+  },
+  "exemple_quitus": {
+    "type": "cloture_garanties",
+    "titre": "Quitus et certificat de garantie",
+    "reference": "CLO-2026-12-0003",
+    "version": 1,
+    "langue": "fr",
+    "statut": "emis",
+    "societe": "TAQINOR",
+    "client": "M. Youssef EL EXEMPLE",
+    "signable": false,
+    "empreinte": "4b1e7a90c35d2f68a1c07e94b3d5f2086e9a1c47d3b05f82e6a4c9170d8b2e35",
+    "signe_le": null,
+    "signataire_nom": "",
+    "mode_signature": ""
+  },
+  "exemple_404": {
+    "detail": "Ce lien de partage a expiré ou n'est plus valide. Merci de demander un nouveau lien à votre installateur pour consulter votre document."
+  },
+  "exemple_400_contenu_invalide": {
+    "detail": "Cochez la case « J'ai lu ce document » pour signer.",
+    "code": "contenu_invalide"
+  },
+  "exemple_409_deja_signe": {
+    "detail": "Ce document est déjà signé.",
+    "code": "deja_signe"
+  },
+  "exemple_409_document_modifie": {
+    "detail": "Ce document a été mis à jour depuis votre lecture : rechargez la page, relisez-le, puis signez.",
+    "code": "document_modifie"
+  },
+  "exemple_409_etat_invalide": {
+    "detail": "Ce document vous est remis : il ne se signe pas.",
+    "code": "etat_invalide"
+  },
+  "regles": [
+    "Le jeton est celui du lien préparé par whatsapp/ : il nomme UN acte et UNE langue et vit 30 jours. Le même lien sert à lire et à signer ; aucune table, aucun second jeton.",
+    "Tout refus qui tient au lien répond le MÊME 404 {detail} neutre (exemple_404), sur les trois routes : jeton absent, altéré ou expiré, acte rouvert (brouillon) ou annulé, chantier annulé. Rien n'y distingue un cas de l'autre.",
+    "Un GET n'écrit rien : ni l'état ni le PDF ne déposent de fichier, ne tracent de ligne, ne changent l'acte.",
+    "signable = l'acte est émis, son chantier n'est pas annulé, et son type est contrat_installation, pv_livraison ou pv_reception. Le quitus (cloture_garanties) n'est jamais signable : il se remet au client. Un acte signé ne l'est plus.",
+    "titre = le titre imprimé en tête du PDF, dans la langue du lien. societe et client = les noms que porte l'acte figé. langue = fr | ar : la page s'affiche dans cette langue (ar : de droite à gauche).",
+    "empreinte = l'empreinte SHA-256 du document lu : celle du contenu figé dans la langue du lien tant que l'acte est émis, puis celle que la preuve a enregistrée à la signature. La page la renvoie telle quelle dans corps_signer.empreinte : si l'acte a été refait entre la lecture et la signature (régénéré, rouvert puis ré-émis), signer/ répond 409 document_modifie et rien n'est signé.",
+    "signer/ : signataire_nom = le nom que le client tape (obligatoire, 150 caractères au plus, jamais pré-rempli) ; signature_client = la signature tracée, image PNG en data-URL ; consentement = true obligatoire (la case « J'ai lu ce document et je le signe ») ; sinon 400 contenu_invalide et rien n'est signé. Un corps mal formé (pas un objet, mauvais types) répond 400, jamais 500.",
+    "signer/ réussi : l'acte passe à signe avec mode_signature = distance, exactement comme une signature sur place (même fonction serveur) : la signature est portée sur les deux PDF (français et arabe), re-déposés. La preuve garde l'empreinte des deux contenus, l'adresse IP, l'appareil (agent), l'horodatage, la langue lue, l'empreinte lue et le consentement ; utilisateur_id y est null (aucun compte). Une ligne « signé à distance par <nom> » est écrite à l'historique du chantier. La réponse est l'état après signature (exemple_signe).",
+    "signer/ sur un acte déjà signé répond 409 deja_signe (la page recharge l'état et montre la signature en place) ; sur un quitus, 409 etat_invalide.",
+    "mode_signature ∈ \"\" | sur_place | papier | distance. signe_le = null tant que l'acte n'est pas signé, puis l'horodatage ISO.",
+    "Les trois routes sont limitées en débit par adresse IP et par jeton (429 au-delà), ne sont jamais indexées (X-Robots-Tag) ni mises en cache partagé (Cache-Control: private, no-store)."
+  ]
+}

@@ -3,8 +3,7 @@
 Même famille visuelle que le devis (bleu nuit, or, DM Serif Display / DM Sans),
 mais une mise en page de TEXTE : pages qui s'enchaînent (le devis, lui, pose
 des pages fixes), titre d'article en marge, colonne de lecture d'une
-soixantaine de signes, pied répété avec l'identité légale, la pagination et
-les paraphes.
+soixantaine de signes, pied répété avec l'identité légale et la pagination.
 
 Règles tenues (sources : docs/contrats/conception.md § Mise en page) :
 - corps 10,5 pt, interligne 1,55, aligné à gauche, jamais justifié ;
@@ -36,7 +35,7 @@ LAVIS_OR = '#FDF6E7'
 VERT = '#0F6630'
 VERT_FOND = '#E9F5EE'
 PAPIER = '#FFFFFF'
-# Bordures qui doivent se voir en photocopie (paraphes, cadres de signature,
+# Bordures qui doivent se voir en photocopie (cadres de signature,
 # lignes à remplir, pastille « À venir ») : contraste ≥ 3:1 sur le blanc.
 TRAIT = '#8A93A1'
 
@@ -126,7 +125,7 @@ body{background:__PAPIER__}
 strong,b{font-weight:700;color:__NAVY__}
 .nb{white-space:nowrap}
 
-/* ── Pied répété : identité légale, pagination, paraphes ── */
+/* ── Pied répété : identité légale, pagination ── */
 .pied{position:running(pied);padding:0 20mm;font-size:6.5pt;line-height:1.45;
   color:__GRIS__}
 .pied-in{border-top:.6pt solid __FILET__;padding-top:2.6mm;display:flex;
@@ -134,12 +133,6 @@ strong,b{font-weight:700;color:__NAVY__}
 .pied-legal{flex:1;padding-right:6mm}
 .pied-legal b{color:__NAVY__;font-weight:700;letter-spacing:.04em;font-size:6.9pt}
 .pied-droite{display:flex;align-items:flex-start}
-.paraphes{display:flex;align-items:flex-start;margin-right:5mm}
-.paraphes span{display:block;font-size:6pt;letter-spacing:.08em;
-  text-transform:uppercase;color:__GRIS__;text-align:center;margin-bottom:.8mm}
-.paraphe{width:12.5mm;margin-left:2mm}
-.paraphe i{display:block;height:8.4mm;border:.7pt solid __TRAIT__;
-  border-radius:1.2mm;background:__PAPIER__}
 .folio{text-align:right;white-space:nowrap;color:__GRIS__;font-size:7.2pt;
   line-height:1.5;padding-top:2.2mm}
 .folio b{display:block;color:__NAVY__;font-weight:700;font-size:7.6pt;
@@ -412,7 +405,14 @@ body.cloture .conseil p{line-height:1.45}
 body.cloture .journee{margin:1.6mm 0 3.6mm}
 body.cloture .article.plein{padding-left:0}
 body.cloture td{padding-top:1.5mm;padding-bottom:1.5mm}
-.sig.seule .boite{height:27mm}
+/* Le cadre seul (quitus) : toute la largeur, la société à gauche et son
+   émission à droite — même hauteur que l'ancien cadre à signer, la
+   pagination de la clôture ne bouge pas. */
+.sig.seule .cellule{width:100%;padding:0}
+.sig.seule .boite{height:27mm;display:flex;align-items:flex-start}
+.sig.seule .identite{flex:0 0 40%}
+.sig.seule .emission{flex:1}
+.sig.seule .emission .sceau,.sig.seule .emission .mention{margin-top:0}
 body.cloture .signatures{margin-top:4mm}
 body.cloture .titre{padding:6.5mm 0 2mm}
 body.cloture h2{margin:4.8mm 0 2.4mm}
@@ -457,9 +457,6 @@ strong .ltr,b .ltr{font-weight:700}
 .pied{font-size:7pt;line-height:1.6}
 .pied-legal{padding-right:0;padding-left:6mm}
 .pied-legal b{font-size:7.4pt}
-.paraphes{margin-right:0;margin-left:5mm}
-.paraphes span{font-family:__AR_LIBELLE__;font-size:6.4pt}
-.paraphe{margin-left:0;margin-right:2mm}
 .folio{text-align:left}
 .folio i::after{content:"صفحة " counter(page) " من " counter(pages)}
 .folio i{font-family:__AR_LIBELLE__}

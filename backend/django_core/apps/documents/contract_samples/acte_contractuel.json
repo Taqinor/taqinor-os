@@ -10,8 +10,8 @@
     "POST /api/django/documents/actes/<int:pk>/signer/": "corps_signer ; signature tracée sur place ; rend le détail",
     "POST /api/django/documents/actes/<int:pk>/marquer-signe/": "corps_marquer_signe ; signature sur papier ; rend le détail",
     "POST /api/django/documents/actes/<int:pk>/modele/": "enregistre les sections texte de l'acte comme modèle de la société (Directeur) ; rend {detail}",
-    "POST /api/django/documents/actes/<int:pk>/whatsapp/": "corps_whatsapp ; prépare la remise de l'acte au client par WhatsApp (le serveur n'envoie rien) ; rend exemple_whatsapp ; 409 etat_invalide sur un brouillon ou un acte annulé, sans_telephone si le client n'a pas de numéro valide, chantier_annule ; mêmes droits que les autres gestes d'écriture d'un acte (peut_envoyer)",
-    "GET /api/django/public/documents/acte/<str:token>/": "sans compte : le PDF (application/pdf) en vigueur de l'acte que nomme le jeton du lien préparé par whatsapp/ (un acte, une langue, 30 jours) ; 404 {detail} neutre si le jeton est altéré ou expiré, si l'acte est rouvert ou annulé, ou si le chantier est annulé"
+    "POST /api/django/documents/actes/<int:pk>/whatsapp/": "corps_whatsapp ; prépare la remise de l'acte au client par WhatsApp (le serveur n'envoie rien) ; rend exemple_whatsapp, dont le lien ouvre la page publique /acte/<jeton> où le client lit l'acte et, s'il est émis et signable à distance, le signe (acte_public.json) ; 409 etat_invalide sur un brouillon ou un acte annulé, sans_telephone si le client n'a pas de numéro valide, chantier_annule ; mêmes droits que les autres gestes d'écriture d'un acte (peut_envoyer)",
+    "GET /api/django/public/documents/acte/<str:token>/": "sans compte : le PDF (application/pdf) en vigueur de l'acte que nomme le jeton du lien préparé par whatsapp/ (un acte, une langue, 30 jours) ; 404 {detail} neutre si le jeton est altéré ou expiré, si l'acte est rouvert ou annulé, ou si le chantier est annulé ; la page publique, l'état et la signature à distance du même jeton : acte_public.json"
   },
   "pourquoi": "Un acte du dossier contractuel et son CONTENU : le dictionnaire que l'écran modifie et que le PDF imprime, à l'identique. Pour un brouillon le contenu est recalculé à chaque lecture (données vivantes de la vente + modèle de la société + personnalisations de l'acte) ; à l'émission il est figé avec le PDF. Aucun montant n'est modifiable ici : l'échéancier se corrige sur la vente (PUT ventes/devis/<id>/echeancier/), l'acte n'en personnalise que les mots (echeancier_textes).",
   "corps_patch": {
@@ -56,8 +56,9 @@
   "exemple_whatsapp": {
     "wa_url": "https://wa.me/212600000001?text=Bonjour%20M.%20Youssef%20EL%20EXEMPLE%2C",
     "phone": "+212600000001",
-    "message": "Bonjour M. Youssef EL EXEMPLE,\n\nVoici votre document « Contrat d'installation » (réf. CTR-2026-11-0007) :\nhttps://erp.exemple.ma/api/django/public/documents/acte/eyJhIjozMSwibCI6ImZyIn0.1tExEm.pLe-JeTon_dExemple/\n\nCe lien reste valable 30 jours : pensez à enregistrer le document.\n\nTAQINOR",
-    "url": "https://erp.exemple.ma/api/django/public/documents/acte/eyJhIjozMSwibCI6ImZyIn0.1tExEm.pLe-JeTon_dExemple/"
+    "message": "Bonjour M. Youssef EL EXEMPLE,\n\nVoici votre document « Contrat d'installation » (réf. CTR-2026-11-0007), à lire et à signer en ligne :\nhttps://erp.exemple.ma/acte/eyJhIjozMSwibCI6ImZyIn0.1tExEm.pLe-JeTon_dExemple\n\nCe lien reste valable 30 jours.\n\nTAQINOR",
+    "url": "https://erp.exemple.ma/acte/eyJhIjozMSwibCI6ImZyIn0.1tExEm.pLe-JeTon_dExemple",
+    "signable": true
   },
   "exemple": {
     "id": 31,
@@ -419,7 +420,7 @@
           "cle": "dispositions_finales",
           "titre": "Modifications et exemplaires",
           "paragraphes": [
-            "Toute modification du contrat fait l'objet d'un avenant écrit, signé des deux parties. Le contrat est établi en deux exemplaires originaux, un pour chaque partie.",
+            "Toute modification du contrat fait l'objet d'un avenant écrit, signé des deux parties. Le contrat est établi sous forme électronique ; chaque partie en conserve un exemplaire.",
             "Le contrat est accompagné de sa traduction en arabe, remise en même temps (loi n° 31-08, article 206). En cas de différence entre les deux textes, l'interprétation la plus favorable au Client s'applique (article 9 de la même loi)."
           ]
         }
@@ -1604,6 +1605,7 @@
     "garanties_du_contrat (détail) : d'où viennent les lignes et les durées de garantie de l'acte — \"\" : l'acte règle les siennes (le contrat, ou une clôture sans contrat) ; sinon le statut du CONTRAT dont la clôture les reprend : brouillon (lignes et durées enregistrées sur la clôture sont portées au contrat : une garantie par chantier), emis ou signe (lecture seule à l'écran : seuls les textes de la clôture se modifient). Sur un acte autre que le contrat, options.reserve_propriete est celle du contrat (reçue, elle est ignorée : l'écran la montre en lecture seule).",
     "avertissements signale une section de texte personnalisée en français dont la traduction arabe est restée au texte par défaut.",
     "À l'émission, l'acte français ET sa traduction arabe sont figés et déposés ; la signature est portée sur les deux PDF.",
-    "peut_envoyer (résumé et détail) = l'acte est émis ou signé, son chantier n'est pas annulé, et l'utilisateur a les droits d'écriture des actes. whatsapp/ n'envoie rien : l'écran montre exemple_whatsapp.message, puis ouvre wa_url. Le lien (url) sert la version en vigueur de l'acte tant qu'il reste émis ou signé ; rouvert, il ne montre plus rien. Une ligne est écrite à l'historique du chantier."
+    "peut_envoyer (résumé et détail) = l'acte est émis ou signé, son chantier n'est pas annulé, et l'utilisateur a les droits d'écriture des actes. whatsapp/ n'envoie rien : l'écran montre exemple_whatsapp.message, puis ouvre wa_url. Le lien (url) ouvre la page publique /acte/<jeton> : elle montre la version en vigueur de l'acte tant qu'il reste émis ou signé ; rouvert, elle ne montre plus rien. Une ligne est écrite à l'historique du chantier.",
+    "exemple_whatsapp.signable = le client peut signer depuis ce lien : l'acte est émis et son type est contrat_installation, pv_livraison ou pv_reception (jamais le quitus). Le message le dit alors (« à lire et à signer en ligne ») ; sinon il remet le document (« pensez à enregistrer le document »). Signé à distance, l'acte porte mode_signature = distance, signe_le et signataire_nom (le nom tapé par le client) : l'écran affiche « Signé à distance le … par … ». mode_signature ∈ \"\" | sur_place | papier | distance."
   ]
 }

@@ -28,7 +28,7 @@ Niveaux : **P** = lu dans le texte officiel ; **S** = source secondaire (cabinet
 | Une installation clé en main avec fourniture du matériel est un louage d'ouvrage | DOC art. 723, 759-760 | P | objet du contrat |
 | Au-delà de 10 000 DH, la preuve se fait par écrit ; l'écrit électronique vaut le papier si le signataire est identifié et l'intégrité conservée | DOC art. 443, 417-1 | P | un acte écrit à chaque étape, PDF figé + empreinte |
 | Clauses claires ; le doute profite au consommateur | 31-08 art. 9 | P | rédaction en français simple |
-| Un exemplaire remis au consommateur | 31-08 art. 8 | P | « deux exemplaires originaux » |
+| Un exemplaire remis au consommateur | 31-08 art. 8 | P | « chaque partie en conservant un exemplaire » : le PDF est remis par lien et sur l'espace du client (avant le 04/12/2026 : « deux exemplaires originaux ») — **§ 4 point 17** |
 | **Un contrat rédigé en langue étrangère est accompagné d'une traduction arabe** | 31-08 art. 206 | P | **pas encore fait — § 4 point 1** |
 | Prix affiché toutes taxes comprises | 31-08 art. 5 | P | prix TTC, HT et TVA en détail |
 | Au-delà de 3 000 DH, une **date limite d'exécution** écrite est obligatoire ; dépassée de plus de 7 jours hors force majeure, le consommateur peut résoudre dans les 5 jours suivants ; remboursement sous 7 jours | 31-08 art. 12-14, décret art. 28 | P | carte « Terminé au plus tard le », article Délais |
@@ -46,7 +46,7 @@ Niveaux : **P** = lu dans le texte officiel ; **S** = source secondaire (cabinet
 | Le prix n'est dû qu'après l'ouvrage accompli, sauf paiement par fractions convenu | DOC art. 775 | P | tranches écrites au contrat, solde exigible à la réception |
 | Le locateur d'ouvrage garantit les défauts de son travail ; clause contraire nulle | DOC art. 767, 772 | P | garantie d'installation |
 | Signature électronique simple recevable ; fiabilité présumée seulement pour la signature qualifiée | 43-20 art. 2-7 ; DOC art. 417-2, 417-3 | P | signature tracée = signature simple + piste de preuve (empreinte, IP, date) ; papier toujours possible |
-| Signature manuscrite de la main de la partie, au bas de l'acte ; le cachet seul ne vaut pas | DOC art. 426 | P | blocs de signature en fin d'acte |
+| Signature manuscrite de la main de la partie, au bas de l'acte ; le cachet seul ne vaut pas | DOC art. 426 | P | blocs de signature en fin d'acte ; depuis le 04/12/2026 la société ne signe ni ne cachette à la main, son cadre porte une mention d'émission électronique — **§ 4 point 17** |
 | Information de la personne dont on collecte les données | 09-08 art. 5 | P | article Données personnelles (référence CNDP : champ à remplir) |
 | Déclaration au gestionnaire du réseau avant travaux (basse tension sous le seuil) ou accord de raccordement ; compteur intelligent posé par le gestionnaire ; déclaration à la charge de l'autoproducteur | 82-21 art. 3-5, 17-19 | P (seuil 11 kW : S) | article Démarches : le Client mandate la société pour préparer le dossier |
 | Documentation à remettre : données du système, schéma unifilaire, fiches techniques, mode d'emploi, garanties, résultats d'essais | IEC 62446-1 § 4 | P | liste de remise (acte 4, dossier de remise existant) |
@@ -95,3 +95,18 @@ imprimés ne portent **aucun chiffre** (ni pourcentage, ni kilowattheure, ni heu
     démarches et qui les supporte, disponibilité des pièces — § 2 ci-dessus). Les actes ne les portent plus, à la
     demande de Reda : dire si un certificat réduit au tableau des durées, aux exclusions et à la garantie légale
     suffit, ou ce qu'il faut y remettre au minimum.
+17. **Acte émis par voie électronique, sans signature manuscrite ni cachet de la société (demande de Reda du
+    04/12/2026).** Phrases imprimées par le rendu, à valider ou à corriger :
+    - cadre de la société : « Émis électroniquement le <date> » et « Ce document engage <société> sans signature
+      manuscrite ni cachet. » (arabe : « صدر إلكترونيًا بتاريخ … » et « تُلزِم هذه الوثيقة … دون توقيع بخط اليد
+      ولا خاتم. ») — l'émission par l'ERP, datée et journalisée, vaut-elle engagement de la société au regard de
+      l'article 426 du DOC et de la loi 43-20 (signature électronique simple) ?
+    - cadre du client : la formule est imprimée et non plus manuscrite (« Lu et approuvé, bon pour accord. »,
+      « Reçu le matériel ci-dessus. », « Lu et approuvé, bon pour réception. »), suivie de « Signature en ligne,
+      depuis le lien reçu, ou sur place. » (arabe : « يتم التوقيع عبر الرابط المتوصَّل به، أو بعين المكان. ») ;
+    - « Fait à …, le …, chaque partie en conservant un exemplaire » et, dans l'article « Modifications et
+      exemplaires », « Le contrat est établi sous forme électronique ; chaque partie en conserve un exemplaire. »
+      (arabe : « ويحتفظ كل طرف بنسخة منه » ; « ويُحرَّر العقد في صيغة إلكترونية، ويحتفظ كل طرف بنسخة منه. ») — la
+      remise d'un exemplaire au consommateur (31-08 art. 8) est-elle satisfaite par le PDF remis par lien ?
+    - les cases de paraphe en bas de chaque page sont retirées.
+    Les phrases arabes sont aussi à faire relire par un arabophone.

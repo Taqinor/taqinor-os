@@ -642,6 +642,7 @@ owners:
       - backend/django_core/apps/portail/**
       - backend/django_core/apps/ventes/selectors_portail.py
       - backend/django_core/templates/pdf/document_*
+      - frontend/src/api/actePublicApi*
       - frontend/src/api/documentsApi*
       - frontend/src/api/gedApi*
       - frontend/src/api/portailApi*

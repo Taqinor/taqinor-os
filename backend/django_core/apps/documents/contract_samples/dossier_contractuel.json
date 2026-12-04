@@ -288,6 +288,7 @@
     "ecarte = vrai pour la variante de livraison dont la jumelle est émise ou signée.",
     "prochaine_action = le premier acte non terminé dans l'ordre des rangs, null quand tout est fait ou que le chantier est annulé.",
     "Montants en chaîne décimale « 98500.00 » (jamais un nombre flottant) ; null quand le chantier n'a pas de devis.",
-    "peut_envoyer = vrai pour un acte émis ou signé d'un chantier non annulé, quand l'utilisateur a les droits d'écriture des actes (ceux du geste « Émettre ») : le geste « Envoyer par WhatsApp » (acte_contractuel.json, exemple_whatsapp)."
+    "peut_envoyer = vrai pour un acte émis ou signé d'un chantier non annulé, quand l'utilisateur a les droits d'écriture des actes (ceux du geste « Émettre ») : le geste « Envoyer par WhatsApp » (acte_contractuel.json, exemple_whatsapp), libellé « Faire signer par WhatsApp » tant que peut_signer est vrai (le client signe depuis le lien : acte_public.json).",
+    "mode_signature ∈ \"\" | sur_place | papier | distance ; distance = signé par le client depuis le lien public, signataire_nom = le nom qu'il a tapé."
   ]
 }

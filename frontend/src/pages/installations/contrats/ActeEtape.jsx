@@ -2,7 +2,7 @@
 // MOTS, avertissements du serveur et les gestes que le serveur autorise.
 import { Badge, Button } from '../../../ui'
 import {
-  actionPrincipale, idTitreActe, LIBELLE_ACTION, libelleStatut, tonStatut,
+  actionPrincipale, idTitreActe, libelleAction, libelleStatut, tonStatut,
 } from './outils'
 
 export default function ActeEtape({
@@ -29,7 +29,8 @@ export default function ActeEtape({
     // Régénérer = rouvrir + émettre en un geste : même droit, même état.
     ['regenerer', !ecarte && (acte.peut_rouvrir || directeurSigne), 'outline'],
     ['rouvrir', !ecarte && (acte.peut_rouvrir || directeurSigne), 'outline'],
-    // Remettre l'acte au client sans l'imprimer (acte émis ou signé).
+    // Remettre l'acte au client sans l'imprimer (acte émis ou signé) ; émis,
+    // le client le signe depuis le lien (« Faire signer par WhatsApp »).
     ['whatsapp', !ecarte && acte.peut_envoyer, 'outline'],
     ['telecharger', !ecarte, 'ghost'],
   ].filter(([, visible]) => visible)
@@ -77,7 +78,7 @@ export default function ActeEtape({
               aria-describedby={idTitreActe(acte)}
               onClick={() => onAction(nom, acte)}
             >
-              {LIBELLE_ACTION[nom]}
+              {libelleAction(nom, acte)}
             </Button>
           ))}
         </div>

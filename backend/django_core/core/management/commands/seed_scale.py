@@ -33,7 +33,9 @@ def _concrete_required_fields(model, societe=False):
     (``crm.Lead``, ``ventes.Devis``) : n'étant pas « requis », il restait vide,
     les lignes n'appartenaient à AUCUNE société et le compte de charge lisait
     des listes vides (k6 rouge chaque nuit du 11/11 au 04/12/2026 : « Base
-    vide pour le compte de charge »)."""
+    vide pour le compte de charge »). La règle descend aux PARENTS créés pour
+    les FK requises (``Devis.client`` → ``crm.Client``, même FK nullable) :
+    sans cela la liste des clients du compte de charge restait vide."""
     out = []
     for f in model._meta.get_fields():
         # M2M : jamais valorisé à la création (assignation directe interdite —
@@ -207,7 +209,7 @@ class Command(BaseCommand):
                     pools[tlabel] = existing
                     continue
                 seed(tlabel, min(count, 200),
-                     seeding=seeding | {label})
+                     seeding=seeding | {label}, societe=societe)
 
             created_pks = []
             buf = []

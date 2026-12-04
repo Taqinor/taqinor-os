@@ -1,22 +1,42 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, cleanup, waitFor } from '@testing-library/react'
+// Signature d'un acte, sous ses trois formes : sur place, sur papier, et à
+// distance par le client (page publique /acte/:token) — puis le vrai pavé de
+// signature. Les charges utiles viennent TOUTES des exemples du contrat
+// (apps/documents/contract_samples/*.json), jamais d'un mock écrit à la main.
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest'
+import { render, screen, cleanup, waitFor, fireEvent, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { exempleContrat, documentContrat } from '../../../test/fixtures/contractSamples'
 
-const { documentsApiMock } = vi.hoisted(() => ({
+const { documentsApiMock, apiMock, telechargement } = vi.hoisted(() => ({
   documentsApiMock: { acte: vi.fn(), signerActe: vi.fn(), marquerActeSigne: vi.fn() },
+  apiMock: { etatActePublic: vi.fn(), pdfActePublic: vi.fn(), signerActePublic: vi.fn() },
+  telechargement: vi.fn(),
 }))
 vi.mock('../../../api/documentsApi', () => ({ default: documentsApiMock }))
+vi.mock('../../../api/actePublicApi', () => ({ default: apiMock }))
+vi.mock('../../../utils/downloadBlob', () => ({ downloadBlob: telechargement }))
+vi.mock('../../../features/ventes/PdfCanvas', () => ({
+  default: ({ onError }) => (
+    <button type="button" onClick={() => onError?.(new Error('pdf.js'))}>
+      Document affiché
+    </button>
+  ),
+}))
+// Le pavé simulé : un clic = un tracé. La page publique lui passe ses textes
+// (`libelles`) ; les dialogues de l'ERP, non.
 vi.mock('../../../features/installations/SignaturePad', () => ({
-  default: ({ onChange }) => (
+  default: ({ onChange, libelles }) => (
     <button type="button" onClick={() => onChange('data:image/png;base64,AAAA')}>
-      Simuler un tracé
+      {libelles?.zone ?? 'Simuler un tracé'}
     </button>
   ),
 }))
 
 import SignatureActeDialog from './SignatureActeDialog'
 import SignaturePapierDialog from './SignaturePapierDialog'
+import ActePublicPage from './ActePublicPage'
+import { LIEN_MORT, TEXTES } from './actePublicTextes'
 
 const ACTE = { id: 31, titre: 'Contrat d\'installation' }
 
@@ -77,5 +97,319 @@ describe('Signature d’un acte', () => {
       Object.keys(documentContrat('documents', 'acte_contractuel').corps_marquer_signe).sort(),
     )
     expect(corps.signe_le).toBe('2026-11-24')
+  })
+})
+
+const JETON = 'eyJhIjozMSwibCI6ImZyIn0.1tExEm.pLe-JeTon_dExemple'
+const PDF = new Blob(['%PDF-1.7'], { type: 'application/pdf' })
+const etat = (variante = 'exemple') => structuredClone(exempleContrat('documents', 'acte_public', variante))
+// L'heure suit les données de fuseau de l'appareil (Africa/Casablanca, 09:32 UTC) :
+// le test fige la forme — date, « à HH:MM », nom — pas le décalage du jour.
+const SIGNE_LE = /Document signé le 4 décembre 2026 à (09|10):32 par Youssef EL EXEMPLE\./
+const refusPublic = (variante, status) => ({
+  response: { status, data: exempleContrat('documents', 'acte_public', variante) },
+})
+
+function monter() {
+  return render(
+    <MemoryRouter initialEntries={[`/acte/${JETON}`]}>
+      <Routes>
+        <Route path="/acte/:token" element={<ActePublicPage />} />
+      </Routes>
+    </MemoryRouter>,
+  )
+}
+
+// Remplit le formulaire comme le client : nom, tracé, case « j'ai lu ».
+async function remplir(user, t = TEXTES.fr) {
+  await user.type(await screen.findByLabelText(t.nom), 'Youssef EL EXEMPLE')
+  await user.click(screen.getByRole('button', { name: t.zoneSignature }))
+  await user.click(screen.getByRole('checkbox', { name: t.consentement }))
+}
+
+describe('Signature à distance : la page publique d’un acte', () => {
+  beforeEach(() => {
+    apiMock.etatActePublic.mockResolvedValue({ data: etat() })
+    apiMock.pdfActePublic.mockResolvedValue({ data: PDF })
+  })
+
+  it('acte émis : montre le document du serveur et le formulaire de signature', async () => {
+    monter()
+    expect(await screen.findByRole('heading', { level: 1, name: etat().titre })).toBeInTheDocument()
+    expect(screen.getByText('TAQINOR')).toBeInTheDocument()
+    expect(screen.getByText('Réf. CTR-2026-11-0007 · Document établi pour M. Youssef EL EXEMPLE')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Document affiché' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Signer ce document' })).toBeInTheDocument()
+    expect(apiMock.etatActePublic).toHaveBeenCalledWith(JETON)
+    expect(apiMock.pdfActePublic).toHaveBeenCalledWith(JETON)
+    expect(screen.getByRole('main')).toHaveAttribute('dir', 'ltr')
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: /Télécharger le PDF/ }))
+    expect(telechargement).toHaveBeenCalledWith(PDF, 'CTR-2026-11-0007.pdf')
+  })
+
+  it('signer : envoie exactement les clés de corps_signer, avec l’empreinte servie', async () => {
+    apiMock.signerActePublic.mockResolvedValue({ data: etat('exemple_signe') })
+    const user = userEvent.setup()
+    monter()
+    await remplir(user)
+    // Une fois signé, le lien relu sert l'acte signé.
+    apiMock.etatActePublic.mockResolvedValue({ data: etat('exemple_signe') })
+    await user.click(screen.getByRole('button', { name: /Signer le document/ }))
+    await waitFor(() => expect(apiMock.signerActePublic).toHaveBeenCalledTimes(1))
+    const [jeton, corps] = apiMock.signerActePublic.mock.calls[0]
+    expect(jeton).toBe(JETON)
+    expect(Object.keys(corps).sort()).toEqual(
+      Object.keys(documentContrat('documents', 'acte_public').corps_signer).sort(),
+    )
+    expect(corps).toEqual({
+      signataire_nom: 'Youssef EL EXEMPLE',
+      signature_client: 'data:image/png;base64,AAAA',
+      consentement: true,
+      empreinte: etat().empreinte,
+    })
+    // Le serveur répond l'acte signé : bandeau, remerciement, plus de formulaire,
+    // et le même lien est relu (il sert désormais le PDF signé).
+    expect(await screen.findByText(SIGNE_LE)).toBeInTheDocument()
+    expect(screen.getByText(TEXTES.fr.modes.distance)).toBeInTheDocument()
+    expect(screen.getByText(TEXTES.fr.merci)).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Signer ce document' })).toBeNull()
+    await waitFor(() => expect(apiMock.pdfActePublic).toHaveBeenCalledTimes(2))
+  })
+
+  it('ne signe rien tant qu’il manque le nom, le tracé ou la case', async () => {
+    const user = userEvent.setup()
+    monter()
+    const bouton = await screen.findByRole('button', { name: /Signer le document/ })
+    await user.click(bouton)
+    expect(screen.getByRole('alert')).toHaveTextContent(TEXTES.fr.manqueNom)
+    await user.type(screen.getByLabelText(TEXTES.fr.nom), 'Youssef EL EXEMPLE')
+    await user.click(bouton)
+    expect(screen.getByRole('alert')).toHaveTextContent(TEXTES.fr.manqueSignature)
+    await user.click(screen.getByRole('button', { name: TEXTES.fr.zoneSignature }))
+    await user.click(bouton)
+    expect(screen.getByRole('alert')).toHaveTextContent(TEXTES.fr.manqueConsentement)
+    expect(apiMock.signerActePublic).not.toHaveBeenCalled()
+  })
+
+  it('acte déjà signé : dit quand, par qui et comment, sans formulaire', async () => {
+    apiMock.etatActePublic.mockResolvedValue({ data: etat('exemple_signe') })
+    monter()
+    expect(await screen.findByRole('status')).toHaveTextContent(SIGNE_LE)
+    expect(screen.getByText(TEXTES.fr.modes.distance)).toBeInTheDocument()
+    expect(screen.queryByText(TEXTES.fr.merci)).toBeNull()
+    expect(await screen.findByRole('button', { name: /Télécharger le PDF/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Signer le document/ })).toBeNull()
+    expect(screen.queryByText(TEXTES.fr.remis)).toBeNull()
+  })
+
+  it('quitus : le document est remis, il ne se signe pas', async () => {
+    apiMock.etatActePublic.mockResolvedValue({ data: etat('exemple_quitus') })
+    monter()
+    expect(await screen.findByText(TEXTES.fr.remis)).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Document affiché' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Signer le document/ })).toBeNull()
+  })
+
+  it('lien refusé (404) : le même message dans les deux langues, rien d’autre', async () => {
+    apiMock.etatActePublic.mockRejectedValue(refusPublic('exemple_404', 404))
+    monter()
+    const alerte = await screen.findByRole('alert')
+    expect(alerte).toHaveTextContent(LIEN_MORT.fr)
+    expect(alerte).toHaveTextContent(LIEN_MORT.ar)
+    expect(apiMock.pdfActePublic).not.toHaveBeenCalled()
+    expect(screen.queryByRole('button')).toBeNull()
+  })
+
+  it('serveur injoignable : « Recharger » relit le lien', async () => {
+    apiMock.etatActePublic.mockRejectedValueOnce(new Error('Network Error'))
+    const user = userEvent.setup()
+    monter()
+    expect(await screen.findByRole('alert')).toHaveTextContent(TEXTES.fr.panne)
+    await user.click(screen.getByRole('button', { name: 'Recharger' }))
+    expect(await screen.findByRole('heading', { level: 1, name: etat().titre })).toBeInTheDocument()
+    expect(apiMock.etatActePublic).toHaveBeenCalledTimes(2)
+  })
+
+  it('PDF non chargé : pas de formulaire — on ne signe que ce qu’on a pu lire', async () => {
+    apiMock.pdfActePublic.mockRejectedValue(new Error('Network Error'))
+    monter()
+    expect(await screen.findByRole('alert')).toHaveTextContent(TEXTES.fr.panne)
+    expect(screen.getByRole('heading', { level: 1, name: etat().titre })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Signer le document/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Télécharger le PDF/ })).toBeNull()
+  })
+
+  it('aperçu impossible sur l’appareil : le téléchargement et la signature restent', async () => {
+    const user = userEvent.setup()
+    monter()
+    await user.click(await screen.findByRole('button', { name: 'Document affiché' }))
+    expect(screen.getByRole('alert')).toHaveTextContent(TEXTES.fr.apercuIndisponible)
+    expect(screen.getByRole('button', { name: /Télécharger le PDF/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Signer le document/ })).toBeInTheDocument()
+  })
+
+  it('409 déjà signé : la page relit le lien et montre la signature posée', async () => {
+    apiMock.signerActePublic.mockRejectedValue(refusPublic('exemple_409_deja_signe', 409))
+    const user = userEvent.setup()
+    monter()
+    await remplir(user)
+    apiMock.etatActePublic.mockResolvedValue({ data: etat('exemple_signe') })
+    await user.click(screen.getByRole('button', { name: /Signer le document/ }))
+    expect(await screen.findByRole('status')).toHaveTextContent(/Document signé le/)
+    expect(screen.queryByText(TEXTES.fr.merci)).toBeNull()
+    expect(screen.queryByRole('button', { name: /Signer le document/ })).toBeNull()
+  })
+
+  it('409 document refait : rien ne se signe tant que le nouveau document n’est pas à l’écran', async () => {
+    apiMock.signerActePublic.mockRejectedValue(refusPublic('exemple_409_document_modifie', 409))
+    const user = userEvent.setup()
+    monter()
+    await remplir(user)
+    const refait = { ...etat(), version: 2, empreinte: 'b'.repeat(64) }
+    apiMock.etatActePublic.mockResolvedValue({ data: refait })
+    // Le nouveau PDF met du temps à arriver (le serveur le refait).
+    let livrer
+    apiMock.pdfActePublic.mockImplementationOnce(() => new Promise((resolve) => { livrer = resolve }))
+    await user.click(screen.getByRole('button', { name: /Signer le document/ }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(TEXTES.fr.modifie)
+    await waitFor(() => expect(apiMock.pdfActePublic).toHaveBeenCalledTimes(2))
+    // L'état relu porte déjà la nouvelle empreinte : l'ancien document n'est plus
+    // affiché et le formulaire a disparu — on ne signe pas ce qu'on n'a pas lu.
+    expect(screen.queryByRole('button', { name: 'Document affiché' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Signer le document/ })).toBeNull()
+    await act(async () => { livrer({ data: PDF }) })
+    // Le nouveau document est là : formulaire neuf, tout est à refaire dessus.
+    expect(await screen.findByRole('button', { name: 'Document affiché' })).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent(TEXTES.fr.modifie)
+    expect(screen.getByLabelText(TEXTES.fr.nom)).toHaveValue('')
+    expect(screen.getByRole('checkbox', { name: TEXTES.fr.consentement })).not.toBeChecked()
+    // La signature suivante porte l'empreinte du document relu.
+    apiMock.signerActePublic.mockResolvedValue({ data: etat('exemple_signe') })
+    await remplir(user)
+    apiMock.etatActePublic.mockResolvedValue({ data: etat('exemple_signe') })
+    await user.click(screen.getByRole('button', { name: /Signer le document/ }))
+    await waitFor(() => expect(apiMock.signerActePublic).toHaveBeenCalledTimes(2))
+    expect(apiMock.signerActePublic.mock.calls[1][1].empreinte).toBe(refait.empreinte)
+    // Signé : l'avis « document mis à jour » n'a plus lieu d'être.
+    expect(await screen.findByRole('status')).toHaveTextContent(SIGNE_LE)
+    expect(screen.queryByText(TEXTES.fr.modifie)).toBeNull()
+  })
+
+  it('refus du serveur sans relecture : 400, 429 et réseau gardent le formulaire', async () => {
+    const user = userEvent.setup()
+    monter()
+    await remplir(user)
+    const bouton = screen.getByRole('button', { name: /Signer le document/ })
+    apiMock.signerActePublic.mockRejectedValueOnce(refusPublic('exemple_400_contenu_invalide', 400))
+    await user.click(bouton)
+    expect(await screen.findByRole('alert')).toHaveTextContent(TEXTES.fr.aVerifier)
+    apiMock.signerActePublic.mockRejectedValueOnce({ response: { status: 429, data: {} } })
+    await user.click(bouton)
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(TEXTES.fr.tropDeTentatives))
+    apiMock.signerActePublic.mockRejectedValueOnce(new Error('Network Error'))
+    await user.click(bouton)
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(TEXTES.fr.reseau))
+    expect(apiMock.etatActePublic).toHaveBeenCalledTimes(1)
+    expect(screen.getByLabelText(TEXTES.fr.nom)).toHaveValue('Youssef EL EXEMPLE')
+  })
+
+  it('lien arabe : page de droite à gauche, textes et pavé de signature en arabe', async () => {
+    apiMock.etatActePublic.mockResolvedValue({ data: { ...etat(), langue: 'ar' } })
+    const signe = { ...etat('exemple_signe'), langue: 'ar' }
+    apiMock.signerActePublic.mockResolvedValue({ data: signe })
+    const user = userEvent.setup()
+    monter()
+    await remplir(user, TEXTES.ar)
+    apiMock.etatActePublic.mockResolvedValue({ data: signe })
+    expect(screen.getByRole('main')).toHaveAttribute('dir', 'rtl')
+    expect(screen.getByRole('main')).toHaveAttribute('lang', 'ar')
+    // Le PDF se dessine dans un cadre de gauche à droite, même sur la page arabe
+    // (sinon ses lettres sortent mal espacées — vu dans un vrai navigateur).
+    expect(screen.getByRole('button', { name: 'Document affiché' }).parentElement).toHaveAttribute('dir', 'ltr')
+    await user.click(screen.getByRole('button', { name: new RegExp(TEXTES.ar.telecharger.replace(/[()]/g, '\\$&')) }))
+    expect(telechargement).toHaveBeenCalledWith(PDF, 'CTR-2026-11-0007-ar.pdf')
+    await user.click(screen.getByRole('button', { name: new RegExp(TEXTES.ar.bouton) }))
+    expect(await screen.findByText(TEXTES.ar.merci)).toBeInTheDocument()
+    expect(screen.getByText(TEXTES.ar.modes.distance)).toBeInTheDocument()
+  })
+})
+
+const TRACE = 'data:image/png;base64,AAAA'
+function tracer(zone) {
+  fireEvent.pointerDown(zone, { clientX: 20, clientY: 40, pointerId: 1 })
+  fireEvent.pointerMove(zone, { clientX: 120, clientY: 90, pointerId: 1 })
+  fireEvent.pointerUp(zone, { clientX: 120, clientY: 90, pointerId: 1 })
+}
+const redimensionner = () => act(() => { window.dispatchEvent(new Event('resize')) })
+
+describe('Le vrai pavé de signature (SignaturePad)', () => {
+  let SignaturePad
+  let cadre
+  let espions
+  beforeAll(async () => {
+    SignaturePad = (await vi.importActual('../../../features/installations/SignaturePad')).default
+  })
+  beforeEach(() => {
+    cadre = { width: 320, height: 180 }
+    espions = [
+      vi.spyOn(HTMLCanvasElement.prototype, 'getBoundingClientRect').mockImplementation(
+        () => ({ left: 0, top: 0, right: cadre.width, bottom: cadre.height, x: 0, y: 0, ...cadre }),
+      ),
+      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => ({
+        scale: vi.fn(), beginPath: vi.fn(), moveTo: vi.fn(), lineTo: vi.fn(),
+        stroke: vi.fn(), clearRect: vi.fn(),
+      })),
+      vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue(TRACE),
+    ]
+  })
+  afterEach(() => espions.forEach((e) => e.mockRestore()))
+
+  it('remonte le tracé au parent, puis le garde quand la fenêtre bouge sans changer le cadre', () => {
+    const onChange = vi.fn()
+    render(<SignaturePad onChange={onChange} height={180} />)
+    const zone = screen.getByRole('img', { name: /Zone de signature/ })
+    expect(screen.getByText(/Signature vide/)).toBeInTheDocument()
+    tracer(zone)
+    expect(onChange).toHaveBeenLastCalledWith(TRACE)
+    const largeur = zone.width
+    // Barre d'adresse repliée, clavier ouvert : `resize` part, le cadre est le même.
+    redimensionner()
+    redimensionner()
+    expect(zone.width).toBe(largeur)
+    expect(onChange).toHaveBeenCalledTimes(1)
+    expect(screen.queryByText(/Signature vide/)).toBeNull()
+    expect(screen.getByRole('button', { name: 'Effacer' })).toBeEnabled()
+  })
+
+  it('cadre réellement redimensionné (téléphone tourné) : le tracé perdu est rendu au parent', () => {
+    const onChange = vi.fn()
+    render(<SignaturePad onChange={onChange} height={180} />)
+    const zone = screen.getByRole('img', { name: /Zone de signature/ })
+    tracer(zone)
+    cadre = { width: 640, height: 180 }
+    redimensionner()
+    expect(zone.width).toBe(640 * (window.devicePixelRatio || 1))
+    expect(onChange).toHaveBeenLastCalledWith(null)
+    expect(screen.getByText(/Signature vide/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Effacer' })).toBeDisabled()
+  })
+
+  it('« Effacer » vide le cadre et le dit au parent', () => {
+    const onChange = vi.fn()
+    render(<SignaturePad onChange={onChange} />)
+    tracer(screen.getByRole('img', { name: /Zone de signature/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Effacer' }))
+    expect(onChange).toHaveBeenLastCalledWith(null)
+    expect(screen.getByText(/Signature vide/)).toBeInTheDocument()
+  })
+
+  it('libelles : les trois textes du pavé se remplacent (page publique en arabe)', () => {
+    render(
+      <SignaturePad onChange={vi.fn()} libelles={{ zone: 'إطار التوقيع', effacer: 'مسح', vide: 'الإطار فارغ.' }} />,
+    )
+    expect(screen.getByRole('img', { name: 'إطار التوقيع' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'مسح' })).toBeInTheDocument()
+    expect(screen.getByText('الإطار فارغ.')).toBeInTheDocument()
   })
 })

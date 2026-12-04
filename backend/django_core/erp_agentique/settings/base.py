@@ -502,12 +502,31 @@ DATABASES = {
         # `core.db_guards.statement_timeout()` (SET LOCAL). Les dumps/restores
         # passent par pg_dump/pg_restore (subprocess) et ne sont donc PAS
         # soumis à cette OPTION — aucun risque de les tronquer.
+        #
+        # `jit=off` (mesuré le 04/12/2026), dans la même option. Postgres
+        # « compile » avant de l'exécuter toute requête dont le coût ESTIMÉ
+        # dépasse 100 000. Celle de la liste des leads (≈ 300 colonnes, des
+        # sous-requêtes par ligne) franchit ce seuil dès la page 7 de 50, et la
+        # compilation coûte plus cher que la requête : en production 457 ms
+        # avec, 69 ms sans (page 7), 549 → 156 ms (page 15), 471 → 97 ms (page 4
+        # de 200) — soit ~0,4 s perdue sur 9 des 15 pages que l'écran des leads
+        # charge à chaque ouverture. Au-delà d'un coût de 500 000 (≈ 1 700 leads
+        # dans la liste en production, 708 ce jour-là) Postgres ajoute
+        # l'optimisation complète : ~4 s PAR page, mesuré sur la base de charge
+        # à 5 000 leads (page 100 seule : 4 064 ms, run 47371887764). C'est ce
+        # qui tenait le test de charge hebdomadaire au rouge : à 20
+        # utilisateurs, processeur à 100 % et p95 de 14 000 ms avec ; processeur
+        # à ~25 %, p95 de 430 ms et 0 échec sur 2 909 requêtes sans (run
+        # 47375354272). La compilation ne sert qu'aux longues requêtes
+        # analytiques ; un traitement qui en a besoin la rallume pour lui seul
+        # (`SET LOCAL jit = on`).
         'OPTIONS': {
             'options': (
                 f"-c statement_timeout="
                 f"{int(os.environ.get('DB_STATEMENT_TIMEOUT_MS', '30000'))}"
-            ),
-        } if int(os.environ.get('DB_STATEMENT_TIMEOUT_MS', '30000')) > 0 else {},
+                " -c jit=off"
+            ) if int(os.environ.get('DB_STATEMENT_TIMEOUT_MS', '30000')) > 0 else '-c jit=off',
+        },
     }
 }
 

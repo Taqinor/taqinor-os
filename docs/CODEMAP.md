@@ -1,7 +1,7 @@
 # CODEMAP — TAQINOR OS
 
 Generated from commit `dev-qah1-20260928` on 2026-09-28, regenerated from source by SOLMVP51 for the **MVP solaire** perimeter (Groupe SOLMVP: 47 backend apps left the code as migration shells, 36 frontend feature folders moved to `frontend/parked/`).
-Structure fingerprint: 20a4e7d9eb1bc46263c162883ddaa9db834853b2eff8bec8b36b6e7495d285ad
+Structure fingerprint: 875515b6a65712ff9d2757505360762c3229568c94a5ebcb1d06e2f58fc1860d
 Plan fingerprint: c879c82382546b15dde3c4995d42dc8102cbfba3c35b8286175cd6839a3dd098
 
 
@@ -233,7 +233,7 @@ Model counts are the real class count across `models*.py`/`models/`.
 | `outillage` | `outillage/` | 3 | Durable tools and loans (`Outillage`, `KitOutillage`). |
 | `sav` | `sav/` | 32 | Equipment registry (`Equipement`, warranty clock), tickets + SLA, `ContratMaintenance`, worksheets, `Probleme`, `KbArticle`, `AlarmeOnduleur`. |
 | `monitoring` | `monitoring/` | 9 | Production supervision: `ProductionReading`, `UnderperformanceFlag`, `SlaDisponibilite`, `CertificatCarbone`. Swappable provider, no-op by default. |
-| `documents` | `documents/` | 2 | Field-execution PDFs (PV de réception, bon de livraison, attestation, dossier de remise — no models) **+ dossier contractuel (24/11/2026)** : `ActeContractuel`, `ModeleActe` ; `contrats/` (`contenu.py`, `gabarits.py`, `services.py`, `textes.py` / `textes_ar.py`, `rendu/`) ; routes `documents/chantiers/<id>/contrats/` et `documents/actes/<id>/…` (détail, pdf, emettre, rouvrir, regenerer, signer, marquer-signe, modele, whatsapp) ; **remise par WhatsApp (04/12/2026)** : `contrats/liens.py` (jeton signé d'un acte et d'une langue, 30 jours, sans table ; message `wa.me` — le serveur n'envoie rien), lien public sans compte `public/documents/acte/<token>/` (`public_urls.py`, `public_views.py` : PDF en vigueur d'un acte émis ou signé, 404 neutre sinon) ; écran : onglet « Contrats » de la fiche chantier (`pages/installations/contrats/`). |
+| `documents` | `documents/` | 2 | Field-execution PDFs (PV de réception, bon de livraison, attestation, dossier de remise — no models) **+ dossier contractuel (24/11/2026)** : `ActeContractuel`, `ModeleActe` ; `contrats/` (`contenu.py`, `gabarits.py`, `services.py`, `textes.py` / `textes_ar.py`, `rendu/`) ; routes `documents/chantiers/<id>/contrats/` et `documents/actes/<id>/…` (détail, pdf, emettre, rouvrir, regenerer, signer, marquer-signe, modele, whatsapp) ; **remise par WhatsApp (04/12/2026)** : `contrats/liens.py` (jeton signé d'un acte et d'une langue, 30 jours, sans table ; message `wa.me` — le serveur n'envoie rien), lien public sans compte `public/documents/acte/<token>/` (`public_urls.py`, `public_views.py` : PDF en vigueur d'un acte émis ou signé, 404 neutre sinon) ; **signature à distance (04/12/2026)** : `public/documents/acte/<token>/etat/` (ce que la page affiche, aucune écriture) et `…/signer/` (nom tapé, signature tracée, case « j'ai lu », empreinte du document lu — `services.signer_a_distance`, mode `distance`, contrat / livraison / réception, jamais le quitus ; 409 si déjà signé ou refait), page publique `/acte/:token` (`pages/installations/contrats/ActePublicPage.jsx`, français ou arabe), contrat `contract_samples/acte_public.json` ; écran : onglet « Contrats » de la fiche chantier (`pages/installations/contrats/`). |
 | `ged` | `ged/` | 44 | Document management: `Cabinet`/`Folder`/`Document`/`DocumentVersion`, ACL, retention/legal hold, signature requests, public deposits, `Coffre`, `PieceJointeImportee` (ACEL61 — pièces jointes déjà importées, jamais réimportées). |
 | `portail` | `portail/` | 8 | Client self-service: quotes/invoices/deliveries, e-signature acceptance, online payment, site timeline. **Never financial detail beyond its own scope** (NTPRT14). GED links kept (SOLMVP16b). Demandes portail : `demandes-ticket-portail/<id>/refuser/` (refus motivé, `motif_refus`, ASOC98), résolues au ticket résolu (ASOC44). |
 | `adsengine` | `adsengine/` | 47 | Meta Ads engine: mirrors, propose->approve->apply, creative library, experiments, guardrails, `AssumptionNode` tree. **`installable: True`** (SOLMVP17 — the toggle now gates its API). Campaign creation is always PAUSED (rule #3). `actions/<id>/desapprouver/` (`desapprobation.py`, AERR24). |
@@ -489,7 +489,7 @@ Core routes are declared in `router/index.jsx`; every module's routes come from 
 **Core (`router/index.jsx`)** — public: `/`, `/landing`, `/login`, `/register`, `/ui`,
 `/403`, `*`; public tokenized: `/rdv/:token`, `/salle-vente/:token`,
 `/ged/signature|signataire|depot|partage/:token`, `/e/:token`, `/suivi/:token`,
-`/intervention/:token`, `/intervention-rapport/:token`; `/mot-de-passe` (APFS102 — rotation forcée du mot de passe d'un compte INTERNE, sans coquille ERP); portals: `/portail/client`
+`/intervention/:token`, `/intervention-rapport/:token`, `/acte/:token` (acte du dossier contractuel : lire et signer) ; `/mot-de-passe` (APFS102 — rotation forcée du mot de passe d'un compte INTERNE, sans coquille ERP); portals: `/portail/client`
 (+`/devis`, `/factures`, `/livraisons`, `/chantiers`, `/mot-de-passe`),
 `/portail/fournisseur` (+`/commandes`), `/portail/partenaire` (+`/affaires`,
 `/commissions`); authenticated shell: `/apps` (HomeMenu — the front door),

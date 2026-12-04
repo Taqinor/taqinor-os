@@ -35,8 +35,9 @@ BACKEND = Path("backend") / "django_core"
 SOUS_DOSSIERS = ("apps", "core")
 BASELINE = ROOT / "scripts" / "liens_client_absolus_allow.txt"
 # Préfixes littéraux d'un lien client public (constante de la garde).
-# ASOC26 — `/suivi/<jeton>` (page client du ticket SAV) en est une.
-ROUTES_CLIENT = ("/api/django/public/", "/suivi/")
+# ASOC26 — `/suivi/<jeton>` (page client du ticket SAV) en est une ; de même
+# `/acte/<jeton>` (page où le client lit et signe un acte du dossier contractuel).
+ROUTES_CLIENT = ("/api/django/public/", "/suivi/", "/acte/")
 # Constructeurs d'URL absolue : un lien est correct s'il est leur argument direct.
 CONSTRUCTEURS = {"_public_url", "build_absolute_uri", "public_url"}
 IGNORES = {"migrations", "tests", "test", "node_modules", "__pycache__"}

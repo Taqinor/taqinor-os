@@ -142,7 +142,7 @@ quand), le détail ensuite, les clauses de risque à la fin, la signature en der
 
 Même famille que le devis (bleu nuit `#1A2B4A`, or `#F5A623`, DM Serif Display / DM Sans, logo société), mais une
 mise en page de texte : pages qui s'enchaînent, titre d'article en marge, colonne de lecture d'une soixantaine de
-signes, corps 10,2 à 10,5 pt aligné à gauche, pied répété (identité légale, référence, pagination, paraphes), parcours
+signes, corps 10,2 à 10,5 pt aligné à gauche, pied répété (identité légale, référence, pagination — plus de cases de paraphe depuis le 04/12/2026), parcours
 des quatre actes sous l'en-tête, motif khatam dans l'en-tête et en puce des intertitres. Aucun texte en or sur blanc
 (contraste) ; aucun état porté par la seule couleur (photocopie). Pagination de référence, données d'exemple :
 contrat 6 pages, procès-verbaux 2 pages, clôture 4 pages.
@@ -205,6 +205,34 @@ existant ; le catalogue réel les range en prestations (D-APDF-4).
   Décision : tant que le contrat est un brouillon, une durée ou une ligne de garantie enregistrée sur le certificat
   est portée au contrat (les deux actes disent la même chose) ; contrat émis ou signé, elle s'affiche sur le
   certificat sans se modifier, avec sa raison. Écarté : interdire la saisie sur le certificat et renvoyer au contrat.
+
+- **04/12/2026 — un acte qui n'a besoin de rien.** Reda, après avoir envoyé un contrat par WhatsApp : « le contrat a
+  encore l'emplacement pour signer et mettre le cachet TAQINOR, donc je dois encore l'imprimer, cacheter et signer…
+  je veux un document qui n'a besoin de rien » ; sur le cachet : « si tu ne l'as pas, ne rajoute rien ». Depuis :
+  - **Cadre de la société** (`rendu/composants.py::_boite_societe`) : rien à signer ni à cacheter à la main. Sur un
+    acte émis ou signé il se remplit seul — le signataire nommé (`societe.representant`), « Émis électroniquement le
+    <date du document> », « Ce document engage <société> sans signature manuscrite ni cachet. ». Sur un brouillon :
+    « PROJET — document non émis », aucune validation. Le libellé « Signature et cachet » n'existe plus.
+  - **Cadre du client** : la formule que sa signature vaut est IMPRIMÉE (« Lu et approuvé, bon pour accord. »,
+    « Reçu le matériel ci-dessus. », « Lu et approuvé, bon pour réception. »), suivie de « Signature en ligne, depuis
+    le lien reçu, ou sur place. » : plus de mention à écrire à la main. Une fois signé, le cadre porte la trace, la
+    date et la preuve, comme avant. La signature sur place et « signé sur papier » restent possibles.
+  - **Exemplaires** : « Fait à …, le …, chaque partie en conservant un exemplaire » remplace « en deux exemplaires
+    originaux » ; l'article « Modifications et exemplaires » des NOUVEAUX contrats dit « établi sous forme
+    électronique ; chaque partie en conserve un exemplaire » (un contrat déjà émis garde son article figé).
+  - **Paraphes** : les deux cases du pied de page (« Client », « Société ») sont retirées.
+  - **Les actes déjà émis ou signés sortent complets sans être ré-émis.** Tout est résolu AU RENDU depuis le contenu
+    figé, qui ne bouge pas (ni l'empreinte signée). `rendu.NIVEAU_RENDU` (2) est rangé dans la marque du PDF en GED ;
+    un PDF rangé à un niveau dépassé n'est plus servi (`services.document_a_jour`) : la route authentifiée le refait
+    et le range, le lien public le re-rend sans rien écrire, et `manage.py rafraichir_pdfs_actes` — lancée à chaque
+    déploiement par `scripts/auto-deploy.sh`, en best-effort — refait d'un coup les PDF rangés périmés (GED et espace
+    du client). **Tout changement du rendu qui doit atteindre les actes déjà rangés augmente `NIVEAU_RENDU`.**
+    Un dépôt que la GED refuse sans lever (rétention légale, signature en attente sur le document rangé) n'est
+    jamais marqué à jour (`services._deposer_langue`) : l'acte reste servi par le rendu de son contenu figé, le
+    refus est compté par la commande, et le dépôt reprend dès que le refus est levé.
+  - Choix de conception pris sans question, à confirmer par Reda : les cases de paraphe retirées ; les formulations
+    ci-dessus. Phrases nouvelles, en français et en arabe, à faire relire par le juriste et par un arabophone
+    (`juridique.md` § 4, point 17). Aucune image de cachet n'est ajoutée.
 
 **Retraits demandés par Reda après lecture du contrat sur la production (24/11/2026)** — ne pas les remettre :
 - article « Objet » : plus de « si deux lignes se contredisent, les conditions particulières l'emportent… » ; il

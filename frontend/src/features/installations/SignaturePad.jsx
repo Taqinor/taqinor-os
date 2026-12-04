@@ -13,11 +13,25 @@ import { Eraser } from 'lucide-react'
 import { Button } from '../../ui'
 import { hapticTap } from '../../lib/haptics'
 
-export default function SignaturePad({ onChange, className = '', height = 160 }) {
+// `libelles` (facultatif) : { zone, effacer, vide } — les trois textes du
+// composant, pour une page qui ne parle pas français (page publique d'un acte
+// envoyée en arabe). Sans lui, les textes français ci-dessous.
+const LIBELLES = {
+  zone: 'Zone de signature — tracez avec la souris ou le doigt',
+  effacer: 'Effacer',
+  vide: 'Signature vide — tracez dans la zone ci-dessus.',
+}
+
+export default function SignaturePad({ onChange, className = '', height = 160, libelles }) {
+  const textes = { ...LIBELLES, ...libelles }
   const canvasRef = useRef(null)
   const drawingRef = useRef(false)
   const emptyRef = useRef(true)
+  const pretRef = useRef(false)
+  const onChangeRef = useRef(onChange)
   const [empty, setEmpty] = useState(true)
+
+  useEffect(() => { onChangeRef.current = onChange })
 
   const ctx = useCallback(() => canvasRef.current?.getContext('2d') ?? null, [])
 
@@ -26,8 +40,22 @@ export default function SignaturePad({ onChange, className = '', height = 160 })
     if (!canvas) return
     const ratio = window.devicePixelRatio || 1
     const rect = canvas.getBoundingClientRect()
-    canvas.width = Math.max(1, Math.round(rect.width * ratio))
-    canvas.height = Math.max(1, Math.round(rect.height * ratio))
+    const largeur = Math.max(1, Math.round(rect.width * ratio))
+    const hauteur = Math.max(1, Math.round(rect.height * ratio))
+    // Redimensionner un canvas l'EFFACE. Sur téléphone, `resize` part aussi
+    // quand la barre d'adresse se replie au défilement ou que le clavier
+    // s'ouvre, sans que le cadre change : on garde alors le tracé.
+    if (pretRef.current && canvas.width === largeur && canvas.height === hauteur) return
+    canvas.width = largeur
+    canvas.height = hauteur
+    // Le cadre a vraiment changé (téléphone tourné) : le tracé est perdu, on le
+    // dit — jamais un cadre vide à l'écran avec une signature encore retenue.
+    if (pretRef.current && !emptyRef.current) {
+      emptyRef.current = true
+      setEmpty(true)
+      onChangeRef.current?.(null)
+    }
+    pretRef.current = true
     const c = ctx()
     if (c) {
       c.scale(ratio, ratio)
@@ -95,7 +123,7 @@ export default function SignaturePad({ onChange, className = '', height = 160 })
       <canvas
         ref={canvasRef}
         role="img"
-        aria-label="Zone de signature — tracez avec la souris ou le doigt"
+        aria-label={textes.zone}
         style={{ height, touchAction: 'none' }}
         className="w-full cursor-crosshair rounded-xl border border-border bg-white"
         onPointerDown={start}
@@ -105,11 +133,11 @@ export default function SignaturePad({ onChange, className = '', height = 160 })
       />
       <div className="flex items-center gap-2">
         <Button type="button" size="sm" variant="outline" onClick={clear} disabled={empty}>
-          <Eraser className="size-4" aria-hidden="true" /> Effacer
+          <Eraser className="size-4" aria-hidden="true" /> {textes.effacer}
         </Button>
         {empty && (
           <span className="text-xs text-muted-foreground">
-            Signature vide — tracez dans la zone ci-dessus.
+            {textes.vide}
           </span>
         )}
       </div>
