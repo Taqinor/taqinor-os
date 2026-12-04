@@ -159,6 +159,9 @@ import {
   // COUVBAT (ordre fondateur, 26/08/2026) — la couverture RÉELLE de la
   // consommation, cran par cran, et le repère « autonomie complète ».
   batteryCoverageInfo,
+  batteryDisplayCapacity,
+  palierCapaciteAffichee,
+  explicationPanneauxAjoutes,
   type BatteryCoverageInfo,
   estimationConsoAffichable,
   proposalJoursTypes,
@@ -763,6 +766,8 @@ const battTiersForClient = battTiers.map((t) => ({
   paybackI18n: t.retenu ? battTierRealPaybackI18n : libellesRetour(t.paybackAnnees),
   ok: t.remplissageOk,
   retenu: t.retenu,
+  // 04/12/2026 (fondateur) — pourquoi des panneaux en plus (toit, onduleur) ; `null` = aucun ajouté.
+  explication: t.retenu ? null : explicationPanneauxAjoutes(t),
 }));
 const battTiersAnyDisabled = battTiers.some((t) => !t.remplissageOk);
 const battTierInitialIdx = battTierRetenu ? battTiers.indexOf(battTierRetenu) : 0;
@@ -1066,14 +1071,14 @@ const batteryUnitCapacityKwh =
 // utile de 4,6 kWh arrondie à « 5 » mentirait sur le module du devis) et sans
 // quand il n'en a pas. Un seul libellé pour les DEUX endroits qui l'affichent
 // (l'en-tête du curseur et le repère d'autonomie), sinon ils divergeraient.
-const batteryUnitCapacityLabel = formatNumber(
-  batteryUnitCapacityKwh, Number.isInteger(batteryUnitCapacityKwh) ? 0 : 1);
-// « utiles » — mais SEULEMENT quand le chiffre EST la capacité utile servie
-// (règle CAPUTIL). Sans le mot, « 2 × 4,6 kWh » à côté d'une ligne de devis
-// qui dit « Batterie 5 kWh » se lit comme une erreur ; avec le mot sur un
-// chiffre NOMINAL (repli sur la désignation), ce serait un faux. On ne
-// l'affiche donc que là où il est vrai.
-const batteryCapacityIsUsable = batteryCoverage?.capaciteUtilePackKwh != null;
+// 04/12/2026 (fondateur) — le client PAIE 5,12 kWh : le libellé affiche le
+// NOMINAL de la fiche (5,12 / N × 5,12), plus « 4,6 kWh utiles ». AFFICHAGE
+// SEUL : `batteryUnitCapacityKwh` (utile) continue d'alimenter le simulateur et
+// tout calcul d'énergie. Nominal non servi ⇒ libellé utile d'avant, mot
+// « utiles » seulement quand ce chiffre EST l'utile servi (règle CAPUTIL).
+const batteryDisplay = batteryDisplayCapacity(batteryCoverage, batteryUnitCapacityKwh);
+const batteryUnitCapacityLabel = formatNumber(batteryDisplay.kwh, batteryDisplay.digits);
+const batteryCapacityIsUsable = batteryDisplay.isUsable;
 // WJ128 (finding 3) — DISSOCIE « capacité connue » de « prix réel ». Une
 // ligne batterie du devis qui matche `BATTERY_KEYWORDS` sans porter ni réf
 // catalogue (BAT-DEY-5/10) ni « N kWh » lisible, ET pour laquelle ni la
@@ -1105,6 +1110,8 @@ const batteryCapacityKnown =
 // son comportement d'aujourd'hui, sans raccourci.
 const battTiersPourCurseur = battTiersForClient.map((t, i) => ({
   ...t,
+  // 04/12/2026 (fondateur) — le libellé CLIENT du palier (nominal payé) ; `kwh` reste la clé d'appariement.
+  libelleKwh: (() => { const c = palierCapaciteAffichee(battTiers[i], batteryCoverage); return formatNumber(c.kwh, c.digits); })(),
   units:
     batteryUnitCapacityKwh === 5 ? (battTiers[i]?.nbBatteries5 ?? null)
       : batteryUnitCapacityKwh === 10 ? (battTiers[i]?.nbBatteries10 ?? null)
@@ -4849,7 +4856,7 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
                           style={t.retenu ? 'background: var(--color-brass-400); color: var(--color-nuit); border-color: var(--color-brass-400)' : undefined}
                           title={!t.remplissageOk ? 'Ne se remplirait pas tous les jours avec votre toit' : undefined}
                         >
-                          <span dir="ltr">{formatNumber(t.capaciteKwh, 1)} kWh</span>
+                          <span dir="ltr">{(() => { const c = palierCapaciteAffichee(t, batteryCoverage); return formatNumber(c.kwh, c.digits); })()} kWh</span>
                         </button>
                       ))}
                     </div>
@@ -4876,6 +4883,12 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
                           {battTierInitialClient?.panneaux != null && battTierInitialClient?.kwc != null ? ' · ' : ''}
                           {battTierInitialClient?.kwc != null ? `${formatNumber(battTierInitialClient.kwc, 2)} kWc` : ''}
                         </span>
+                      </p>
+                      <p id="batt-tier-explication" class="mt-1 text-xs text-lune-soft"
+                        hidden={!battTierInitialClient?.explication}
+                        data-fr={battTierInitialClient?.explication?.fr} data-en={battTierInitialClient?.explication?.en}
+                        data-ar={battTierInitialClient?.explication?.ar}>
+                        {battTierInitialClient?.explication?.fr ?? ''}
                       </p>
                       <p id="batt-tier-prix-line" class="mt-1 flex flex-wrap items-baseline gap-x-1" hidden={battTierInitialClient?.prix == null}>
                         <span class="text-lune-soft" data-i18n data-fr="Prix pour cette taille :" data-en="Price for this size:" data-ar="السعر لهذا الحجم:">Prix pour cette taille :</span>
@@ -9485,6 +9498,10 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
        *  serveur au calibre que le curseur compte. `null`/absent ⇒ aucun
        *  raccourci vers le curseur (la pilule garde son comportement seul). */
       units?: number | null;
+      /** 04/12/2026 — pourquoi des panneaux en plus ; `null` = aucun ajouté. */
+      explication?: { fr: string; en: string; ar: string } | null;
+      /** 04/12/2026 — le libellé client du palier (capacité nominale payée). */
+      libelleKwh?: string;
     }
     let tiers: ClientTier[] = [];
     try {
@@ -9510,6 +9527,10 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
     let pbCourant: Record<PbLang, string> | null = paybackEl?.dataset.fr ? { fr: paybackEl.dataset.fr, en: paybackEl.dataset.en ?? '', ar: paybackEl.dataset.ar ?? '' } : null;
     const pbWin = window as unknown as { __propCurrentLang?: () => PbLang; __propRegisterBusyLabel?: (fn: (l: PbLang) => void) => void };
     pbWin.__propRegisterBusyLabel?.((l) => { if (paybackEl) paybackEl.textContent = pbCourant ? pbCourant[l] : ''; });
+    const explicationEl = document.getElementById('batt-tier-explication');
+    let explicationCourante: Record<PbLang, string> | null = explicationEl?.dataset.fr
+      ? { fr: explicationEl.dataset.fr, en: explicationEl.dataset.en ?? '', ar: explicationEl.dataset.ar ?? '' } : null;
+    pbWin.__propRegisterBusyLabel?.((l) => { if (explicationEl) explicationEl.textContent = explicationCourante ? explicationCourante[l] : ''; });
     const disabledNote = document.getElementById('batt-tier-disabled-note');
     const interestEl = document.getElementById('batt-tier-interest');
     const requestBtn = document.getElementById('batt-tier-request') as HTMLButtonElement | null;
@@ -9538,6 +9559,11 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
         pbCourant = pb ?? null;
         paybackEl.textContent = pb ? pb[pbWin.__propCurrentLang?.() ?? 'fr'] : '';
         paybackLine.hidden = !pb;
+      }
+      if (explicationEl) {
+        explicationCourante = tier.explication ?? null;
+        explicationEl.textContent = explicationCourante ? explicationCourante[pbWin.__propCurrentLang?.() ?? 'fr'] : '';
+        explicationEl.hidden = !explicationCourante;
       }
       if (disabledNote) disabledNote.hidden = tier.ok;
       if (interestEl) interestEl.hidden = tier.retenu;
@@ -9586,7 +9612,7 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
       battKindBtn?.click();
       if (detailEl) {
         const panneauxTxt = tier?.panneaux != null ? ` (${formatNumber(tier.panneaux)} panneaux)` : '';
-        detailEl.value = `Je souhaite l'option avec ${formatNumber(kwh, 1)} kWh de batterie${panneauxTxt}`;
+        detailEl.value = `Je souhaite l'option avec ${tier?.libelleKwh ?? formatNumber(kwh, 1)} kWh de batterie${panneauxTxt}`;
       }
       revisionSection?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       detailEl?.focus();

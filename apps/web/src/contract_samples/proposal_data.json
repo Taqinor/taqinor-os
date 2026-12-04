@@ -210,6 +210,7 @@
     ],
     "couverture_batterie": {
       "capacite_utile_pack_kwh": 4.6,
+      "capacite_nominale_pack_kwh": 5.12,
       "rendement": 0.9,
       "conso_annuelle_kwh": 10289.0,
       "mois_jours_types": [1, 4, 7, 11],

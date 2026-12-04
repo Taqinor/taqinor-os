@@ -306,6 +306,16 @@ class CouvertureBatteriePubliqueTests(SimpleTestCase):
             self.assertAlmostEqual(pas['capacite_kwh'],
                                    pas['nb_packs'] * CAP_PACK, places=2)
 
+    def test_le_nominal_de_la_fiche_est_publie_pour_l_affichage_seul(self):
+        """04/12/2026 — le client paie 5,12 kWh : le bloc publie le nominal de
+        la banque à côté de l'utile ; l'énergie simulée reste celle de l'utile."""
+        sans = _bloc()
+        avec = _bloc(puissances_par_pack={'capacite_nominale_pack_kwh': 5.12})
+        self.assertNotIn('capacite_nominale_pack_kwh', sans)
+        self.assertEqual(avec['capacite_nominale_pack_kwh'], 5.12)
+        self.assertEqual(avec['capacite_utile_pack_kwh'], CAP_PACK)
+        self.assertEqual(avec['pas'], sans['pas'])
+
     def test_autonomie_complete_est_le_plafond_de_deficit_du_moteur(self):
         """MÊME formule que ``balayer_stockage_horaire.plafond_deficit_kwh`` :
         déficit du jour type le plus gourmand ÷ rendement, arrondi au pack

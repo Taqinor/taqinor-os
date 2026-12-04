@@ -112,6 +112,18 @@ class EchelleaPaliersBatteriePubliqueTests(SimpleTestCase):
                 None, {'avec_ok': True}, True)
         self.assertEqual(set(bloc[0]), _CLES_CONTRAT_PALIER)
 
+    def test_page_client_fige_le_champ_vendu_et_ancre_sur_le_ttc_avec(self):
+        """Fondateur 04/12/2026 — la page client demande l'échelle avec le
+        champ VENDU en plancher (``plancher_vendu``), prix ancré sur le TTC de
+        l'option « avec » servi."""
+        with mock.patch('apps.ventes.dimensionnement.echelle_paliers_batterie',
+                        return_value=[_PALIER_EXEMPLE], create=True) as moteur:
+            _echelle_paliers_batterie_publique(
+                None, {'avec_ok': True, 'totaux_avec': {'ttc': 148655.0}},
+                True)
+        moteur.assert_called_once_with(
+            None, plancher_vendu=True, ttc_offert=148655.0)
+
     def test_aucun_prix_achat_ni_marge_dans_le_rendu(self):
         """RULE #4 — même si le moteur en portait un par mégarde, cette
         fonction ne recopie que ce que la lane P2-A renvoie ; ce test épingle

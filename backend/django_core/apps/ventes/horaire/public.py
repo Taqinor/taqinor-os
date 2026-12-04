@@ -604,8 +604,16 @@ def couverture_batterie_publique(*, kwc, conso_kwh_mensuelles,
             'dans_le_curseur': bool(nb_packs_autonomie <= n_max),
         }
 
+        # Affichage client seul (04/12/2026) : le nominal payé par le client,
+        # lu dans la banque du devis ; aucun calcul d'énergie ne le lit. Clé
+        # ABSENTE (jamais un null) quand la fiche ne le publie pas : la page
+        # retombe alors sur le libellé utile d'avant.
+        nominal_pack = _num((puissances_par_pack or {}).get(
+            'capacite_nominale_pack_kwh'))
         return {
             'capacite_utile_pack_kwh': round(capacite_pack, 3),
+            **({'capacite_nominale_pack_kwh': round(nominal_pack, 3)}
+               if nominal_pack > 0 else {}),
             # QJR412 — CE rendement (fiche quand elle le prouve, hypothèse
             # étiquetée sinon) : jamais plus un 0,90 muet présenté comme la
             # batterie vendue.

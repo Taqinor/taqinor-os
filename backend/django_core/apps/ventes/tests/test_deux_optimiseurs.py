@@ -33,6 +33,7 @@ Run :
     DB_NAME=erp_ventes python manage.py test \
         apps.ventes.tests.test_deux_optimiseurs -v 2
 """
+import types
 from decimal import Decimal
 from unittest.mock import patch
 
@@ -1620,3 +1621,180 @@ class LEchelleDePaliersBatterie(_Base):
                           side_effect=RuntimeError('moteur en panne')):
             self.assertEqual(
                 dimensionnement.echelle_paliers_batterie(devis), [])
+
+    # ── Fondateur 04/12/2026 — page client : le champ vendu est un PLANCHER ──
+    def _devis_vendu(self, email, panneaux):
+        devis = self._devis_residentiel(email=email)
+        for sku, designation, quantite, prix in (
+                ('PAN550', 'Panneau Jinko 550W', panneaux, '1100'),
+                ('ONDH5', 'Onduleur hybride Deye 5kW Monophasé', 1, '17000'),
+                ('BAT5', 'Batterie Dyness 5 kWh', 1, '16000')):
+            if quantite:
+                LigneDevis.objects.create(
+                    devis=devis, produit=self.produits[sku],
+                    designation=designation, quantite=Decimal(quantite),
+                    prix_unitaire=Decimal(prix))
+        return devis
+
+    def test_page_client_jamais_moins_de_panneaux_que_le_devis(self):
+        """Le défaut vu par le fondateur (16 → 15 en ajoutant une batterie) :
+        sur la page client, aucun palier n'a moins de panneaux que le devis,
+        alors que l'échelle interne (re-dimensionnement libre) en propose
+        moins sur ce même devis. Le palier vendu = le devis, au TTC près."""
+        vendus = 16
+        ttc = 100000.0
+        devis = self._devis_vendu('plancher-ech@example.com', vendus)
+        libre = dimensionnement.echelle_paliers_batterie(devis)
+        self.assertTrue(
+            any(p['nb_panneaux'] < vendus for p in libre),
+            'la fixture ne reproduit plus le cas « moins de panneaux » : %s'
+            % [p['nb_panneaux'] for p in libre])
+
+        echelle = dimensionnement.echelle_paliers_batterie(
+            devis, plancher_vendu=True, ttc_offert=ttc)
+        self.assertTrue(echelle, 'aucun palier sur le champ vendu')
+        for palier in echelle:
+            self.assertEqual(set(palier), CLES_PALIER_ECHELLE | CLES_PAGE_CLIENT,
+                             palier)
+            self.assertGreaterEqual(palier['nb_panneaux'], vendus, palier)
+            self.assertEqual(palier['panneaux_ajoutes'],
+                             palier['nb_panneaux'] - vendus, palier)
+            self.assertIsInstance(palier['remplissage_ok'], bool)
+            self.assertIsNone(palier['toit_accueille'], palier)  # sans calepinage
+        retenus = [p for p in echelle if p['retenu']]
+        self.assertEqual(len(retenus), 1, echelle)
+        self.assertEqual(retenus[0]['nb_panneaux'], vendus)
+        self.assertEqual(retenus[0]['prix_ttc'], ttc)
+        self.assertIs(retenus[0]['onduleur_conserve'], True)
+
+        # Sans panneau ajouté, seul l'écart de modules batterie est chiffré.
+        facteur = dimensionnement_devis.facteur_remise_du_devis(devis)
+        module_ttc = 16000 * dimensionnement._facteur_ttc_ligne(
+            self.produits['BAT5'], 'Batterie Dyness 5 kWh', devis.taux_tva,
+            self.company)
+        for palier in echelle:
+            if palier['panneaux_ajoutes'] == 0:
+                attendu = ttc + facteur * (palier['nb_modules'] - 1) * module_ttc
+                self.assertAlmostEqual(palier['prix_ttc'], attendu, delta=1.0,
+                                       msg=palier)
+
+    def test_page_client_sans_panneau_vendu_lisible_rend_une_liste_vide(self):
+        """Champ vendu illisible ⇒ rien à prendre pour plancher : liste vide,
+        jamais un champ inventé."""
+        devis = self._devis_vendu('plancher-vide@example.com', 0)
+        self.assertEqual(dimensionnement.echelle_paliers_batterie(
+            devis, plancher_vendu=True, ttc_offert=100000.0), [])
+
+
+#: Clés que la PAGE CLIENT ajoute à chaque palier (fondateur 04/12/2026).
+CLES_PAGE_CLIENT = {'panneaux_ajoutes', 'toit_accueille', 'onduleur_conserve',
+                    'onduleur_propose'}
+
+
+class EchellePlancherVenduTests(SimpleTestCase):
+    """``_echelle_plancher_vendu`` sur des sondes DOUBLURES : le champ vendu
+    est un plancher, le toit et l'onduleur sont dits, le prix est ancré sur le
+    TTC du devis (fondateur 04/12/2026)."""
+
+    PRIX_MODULE = 19200.0     # catalogue TTC d'un module 5 kWh
+    PAR_PANNEAU = 1500.0      # panneau + ce qui se chiffre au panneau
+    ONDULEUR_VENDU = 20400.0  # TTC brut de l'onduleur des lignes vendues
+
+    def _ctx(self, besoins, *, contenance=None, max_champ=40,
+             borne_sans_toit=40, kw_vendu=8.0, vendus=16):
+        modules = {4.6: 1, 9.2: 2, 13.8: 3}
+
+        def entree(cible, n):
+            batterie = modules[cible] * self.PRIX_MODULE
+            onduleur = 20400.0 if n <= 20 else 30000.0
+            reste = 10000.0 + n * self.PAR_PANNEAU
+            return {'capacite_kwh': cible,
+                    'couts': {'batterie': batterie, 'onduleur': onduleur,
+                              'total': batterie + onduleur + reste},
+                    'vue': {'onduleur': 'Onduleur hybride 12kW',
+                            'onduleur_quantite': 1}}
+
+        def champ_minimal(cible, depart):
+            besoin = besoins.get(cible)
+            if besoin is None or max(besoin, depart) > max_champ:
+                return None
+            return max(besoin, depart)
+
+        def remplit(n, cible):
+            besoin = besoins.get(cible)
+            return besoin is not None and n >= besoin
+
+        def rendu(e, panneaux, ok, prix=None, extra=None):
+            palier = {'capacite_kwh': e['capacite_kwh'], 'nb_panneaux': panneaux,
+                      'prix_ttc': prix, 'remplissage_ok': ok,
+                      'retenu': abs(e['capacite_kwh'] - 4.6) < 0.05}
+            palier.update(extra or {})
+            return palier
+
+        return types.SimpleNamespace(
+            cibles=sorted(besoins),
+            par_cible=lambda n: {c: entree(c, n) for c in besoins},
+            remplit=remplit, champ_minimal=champ_minimal, rendu=rendu,
+            panneaux_vendus=vendus, watt_champ=550.0, max_champ=max_champ,
+            borne_sans_toit=borne_sans_toit, contenance=contenance,
+            capacite_retenue=4.6, facteur=0.9, ttc_offert=100000.0,
+            vendu={'batterie_ttc': self.PRIX_MODULE,
+                   'onduleur_ttc': self.ONDULEUR_VENDU, 'kw': kw_vendu})
+
+    def test_un_besoin_sous_le_vendu_garde_le_vendu(self):
+        """(a) 16 vendus, la banque suivante se remplirait avec 15 : 16."""
+        echelle = dimensionnement_devis._echelle_plancher_vendu(
+            self._ctx({4.6: 12, 9.2: 15}))
+        self.assertEqual([p['nb_panneaux'] for p in echelle], [16, 16])
+        self.assertEqual([p['panneaux_ajoutes'] for p in echelle], [0, 0])
+        self.assertEqual(echelle[0]['prix_ttc'], 100000.0)
+        # 0,9 × un module de plus, rien d'autre.
+        self.assertAlmostEqual(echelle[1]['prix_ttc'], 100000.0 + 0.9 * self.PRIX_MODULE,
+                               delta=0.5)
+
+    def test_panneau_ajoute_toit_et_onduleur_dits_prix_de_l_ecart(self):
+        """(b) +1 panneau : le toit mesuré l'accueille, l'onduleur vendu
+        (8 kW ≥ 80 % de 17 × 550 W) est conservé ; (c) +6 : l'onduleur ne
+        suffit plus, l'onduleur de la composition est proposé et chiffré."""
+        echelle = dimensionnement_devis._echelle_plancher_vendu(
+            self._ctx({4.6: 12, 9.2: 17, 13.8: 22}, contenance=30))
+        vendu, plus_un, plus_six = echelle
+        self.assertEqual((vendu['nb_panneaux'], vendu['prix_ttc']), (16, 100000.0))
+        self.assertIs(vendu['onduleur_conserve'], True)
+        self.assertIs(vendu['toit_accueille'], True)
+
+        self.assertEqual(plus_un['panneaux_ajoutes'], 1)
+        self.assertIs(plus_un['toit_accueille'], True)
+        self.assertIs(plus_un['onduleur_conserve'], True)
+        self.assertIsNone(plus_un['onduleur_propose'])
+        self.assertTrue(plus_un['remplissage_ok'])
+        self.assertAlmostEqual(plus_un['prix_ttc'],
+                               100000.0 + 0.9 * (self.PRIX_MODULE + self.PAR_PANNEAU),
+                               delta=0.5)
+
+        self.assertEqual(plus_six['panneaux_ajoutes'], 6)
+        self.assertIs(plus_six['onduleur_conserve'], False)
+        self.assertEqual(plus_six['onduleur_propose'], 'Onduleur hybride 12kW')
+        ecart = (2 * self.PRIX_MODULE + 6 * self.PAR_PANNEAU
+                 + (30000.0 - self.ONDULEUR_VENDU))
+        self.assertAlmostEqual(plus_six['prix_ttc'], 100000.0 + 0.9 * ecart, delta=0.5)
+
+    def test_le_toit_trop_petit_plafonne_et_le_dit(self):
+        """(d) le toit mesuré tient 18 panneaux, la banque en demande 25 :
+        palier montré à 18, ne se remplit pas, ``toit_accueille`` faux, puis
+        l'échelle s'arrête."""
+        echelle = dimensionnement_devis._echelle_plancher_vendu(self._ctx(
+            {4.6: 12, 9.2: 25, 13.8: 30}, contenance=18, max_champ=18))
+        self.assertEqual(len(echelle), 2)
+        plafonne = echelle[1]
+        self.assertEqual(plafonne['nb_panneaux'], 18)
+        self.assertEqual(plafonne['panneaux_ajoutes'], 2)
+        self.assertFalse(plafonne['remplissage_ok'])
+        self.assertIs(plafonne['toit_accueille'], False)
+
+    def test_puissance_onduleur_illisible_ne_s_invente_pas(self):
+        echelle = dimensionnement_devis._echelle_plancher_vendu(
+            self._ctx({4.6: 12, 9.2: 17}, kw_vendu=None))
+        self.assertIs(echelle[0]['onduleur_conserve'], True)  # rien d'ajouté
+        self.assertIsNone(echelle[1]['onduleur_conserve'])
+        self.assertIsNone(echelle[1]['toit_accueille'])       # sans calepinage
