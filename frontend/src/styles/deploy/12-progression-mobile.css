@@ -534,6 +534,9 @@
 @media (min-width: 769px) and (max-width: 900px) {
   .header-left { min-width: 0; flex-shrink: 1; }
   .header-heading { min-width: 0; overflow: hidden; }
+  /* Les icônes de droite ne rétrécissent plus (`.header-right` : flex 1, min-width 0) : c'est le titre qui cède et
+     s'abrège, sinon les grappes se superposaient (icônes, drapeau, cloches). */
+  .header-right { flex: 0 0 auto; }
   .header-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .header-cmdk-kbd,
   .header-user-name,

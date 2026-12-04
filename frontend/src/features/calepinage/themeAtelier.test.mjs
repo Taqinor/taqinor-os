@@ -323,3 +323,19 @@ test('ACAL1977 : #rp9-map de la coque lit --cal-carte-fond', () => {
   assert.ok(r, 'règle `.cal-coque #rp9-map` absente')
   assert.match(r.corps, /background-color:\s*var\(--cal-carte-fond\)/)
 })
+
+/* Défauts d'écran prouvés en direct (preuves T5, 05/12/2026) : règles de feuille figées. */
+const feuille = (chemin) => readFileSync(new URL(`../../styles/${chemin}`, import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+const valeursFeuille = (src, selecteur) => Object.assign(
+  {}, ...regles(src).filter((r) => r.sel === selecteur).map((r) => declarations(r.corps)),
+)
+
+test('ACAL1276 : à 820 px les grappes de droite de l’en-tête ne rétrécissent pas (le titre cède)', () => {
+  const src = feuille('deploy/12-progression-mobile.css')
+  const i = src.indexOf('@media (min-width: 769px) and (max-width: 900px)')
+  assert.ok(i >= 0, 'palier tablette absent')
+  const bloc = src.slice(i)
+  const droite = regles(bloc.slice(bloc.indexOf('{') + 1)).find((r) => r.sel === '.header-right')
+  assert.ok(droite, 'règle .header-right du palier tablette absente')
+  assert.equal(declarations(droite.corps).flex, '0 0 auto')
+})
