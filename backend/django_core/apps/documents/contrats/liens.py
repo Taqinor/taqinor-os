@@ -1,0 +1,102 @@
+"""Remettre un acte au client par WhatsApp : lien public vers son PDF.
+
+Demande du fondateur (04/12/2026) : ne plus imprimer un acte pour le porter
+au client. Le geste n'envoie RIEN : il prépare un message ``wa.me`` (même
+patron que la facture) dont le lien ouvre le PDF de l'acte, sans compte.
+
+Le jeton est signé (``django.core.signing``, sel propre à ce module) et ne
+nomme qu'UN acte et une langue ; il vit ``DUREE_JOURS`` jours. Aucune table :
+le lien suit l'acte. Il sert la version EN VIGUEUR tant que l'acte est émis ou
+signé, et plus rien dès que l'acte est rouvert (brouillon) ou annulé, ou que
+son chantier est annulé.
+"""
+from django.core import signing
+
+from . import types as T
+
+_SEL = 'documents.contrats.lien-public'
+DUREE_JOURS = 30
+_AGE_MAX_S = DUREE_JOURS * 24 * 3600
+
+#: Un acte se remet au client une fois émis (ou signé) : jamais un brouillon,
+#: qui porte la mention PROJET.
+STATUTS_ENVOYABLES = (T.EMIS, T.SIGNE)
+
+#: Chemin public du PDF (monté par ``erp_agentique/urls.py``).
+CHEMIN_PUBLIC = '/api/django/public/documents/acte/{jeton}/'
+
+_MESSAGES = {
+    'fr': ('{salut}\n\n'
+           'Voici votre document « {titre} » (réf. {reference}) :\n{lien}\n\n'
+           'Ce lien reste valable {jours} jours : pensez à enregistrer le '
+           'document.\n\n{marque}'),
+    'ar': ('{salut}\n\n'
+           'تجدون وثيقتكم (المرجع {reference}) في الرابط التالي:\n{lien}\n\n'
+           'يبقى هذا الرابط صالحا لمدة {jours} يوما، يُستحسن حفظ الوثيقة.'
+           '\n\n{marque}'),
+}
+_SALUTS = {'fr': ('Bonjour {nom},', 'Bonjour,'),
+           'ar': ('السلام عليكم {nom}،', 'السلام عليكم،')}
+
+
+def envoyable(acte):
+    """L'acte peut-il être remis au client ? Émis ou signé, chantier vivant."""
+    return acte.statut in STATUTS_ENVOYABLES and not acte.chantier.annule
+
+
+def jeton_public(acte, langue=T.LANGUE_DEFAUT):
+    """Jeton du lien public de ``acte`` dans ``langue``."""
+    brut = signing.dumps({'a': acte.pk, 'l': langue}, salt=_SEL)
+    # ``:`` (séparateur de django.core.signing) → ``.`` : le jeton reste un
+    # seul segment d'URL, rendu cliquable en entier par les messageries. Le
+    # corps, l'horodatage et la signature n'emploient jamais de point.
+    return brut.replace(':', '.')
+
+
+def lire_jeton(jeton):
+    """``(id de l'acte, langue)`` d'un jeton valide, sinon ``None`` (absent,
+    altéré, expiré, de forme inattendue). Jamais d'exception : un jeton est
+    une entrée non fiable."""
+    try:
+        donnees = signing.loads(str(jeton or '').replace('.', ':'),
+                                salt=_SEL, max_age=_AGE_MAX_S)
+        acte_id, langue = int(donnees['a']), donnees['l']
+    except (signing.BadSignature, KeyError, TypeError, ValueError):
+        return None
+    if langue not in T.LANGUES:
+        return None
+    return acte_id, langue
+
+
+def telephone_du_client(chantier):
+    """Numéro auquel écrire : le premier numéro EXPLOITABLE parmi celui du
+    devis de la vente (WhatsApp du lead, puis téléphone) et le téléphone de
+    la fiche client ; ``''`` si aucun ne l'est. Un numéro mal saisi sur le
+    lead ne cache donc pas le bon numéro de la fiche client."""
+    from apps.ventes.utils.phone import normalize_phone_e164
+    candidats = []
+    devis = getattr(chantier, 'devis', None)
+    if devis is not None:
+        from apps.ventes.utils.whatsapp import devis_recipient_phone
+        candidats.append(devis_recipient_phone(devis))
+    client = getattr(chantier, 'client', None)
+    candidats.append(getattr(client, 'telephone', '') if client else '')
+    for numero in candidats:
+        if numero and normalize_phone_e164(numero):
+            return numero
+    return ''
+
+
+def message_whatsapp(acte, langue, lien):
+    """Le texte pré-rempli : salutation, document, lien, durée, société."""
+    from apps.ventes.utils.whatsapp import marque_societe
+
+    from .contenu import _bloc_client
+    client = _bloc_client(acte.chantier)
+    # Client société : la raison sociale n'est pas une personne à saluer.
+    nom = client['nom_complet'] if client['type'] == 'particulier' else ''
+    avec_nom, sans_nom = _SALUTS[langue]
+    return _MESSAGES[langue].format(
+        salut=avec_nom.format(nom=nom) if nom else sans_nom,
+        titre=T.TITRES[acte.type], reference=acte.reference, lien=lien,
+        jours=DUREE_JOURS, marque=marque_societe(acte.company)).strip()

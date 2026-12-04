@@ -9,7 +9,9 @@
     "POST /api/django/documents/actes/<int:pk>/regenerer/": "refait un acte émis non signé avec les textes et les données du jour (version suivante), tout ou rien ; rend le détail ; 409 etat_invalide sur un brouillon, deja_signe sur un acte signé",
     "POST /api/django/documents/actes/<int:pk>/signer/": "corps_signer ; signature tracée sur place ; rend le détail",
     "POST /api/django/documents/actes/<int:pk>/marquer-signe/": "corps_marquer_signe ; signature sur papier ; rend le détail",
-    "POST /api/django/documents/actes/<int:pk>/modele/": "enregistre les sections texte de l'acte comme modèle de la société (Directeur) ; rend {detail}"
+    "POST /api/django/documents/actes/<int:pk>/modele/": "enregistre les sections texte de l'acte comme modèle de la société (Directeur) ; rend {detail}",
+    "POST /api/django/documents/actes/<int:pk>/whatsapp/": "corps_whatsapp ; prépare la remise de l'acte au client par WhatsApp (le serveur n'envoie rien) ; rend exemple_whatsapp ; 409 etat_invalide sur un brouillon ou un acte annulé, sans_telephone si le client n'a pas de numéro valide, chantier_annule ; mêmes droits que les autres gestes d'écriture d'un acte (peut_envoyer)",
+    "GET /api/django/public/documents/acte/<str:token>/": "sans compte : le PDF (application/pdf) en vigueur de l'acte que nomme le jeton du lien préparé par whatsapp/ (un acte, une langue, 30 jours) ; 404 {detail} neutre si le jeton est altéré ou expiré, si l'acte est rouvert ou annulé, ou si le chantier est annulé"
   },
   "pourquoi": "Un acte du dossier contractuel et son CONTENU : le dictionnaire que l'écran modifie et que le PDF imprime, à l'identique. Pour un brouillon le contenu est recalculé à chaque lecture (données vivantes de la vente + modèle de la société + personnalisations de l'acte) ; à l'émission il est figé avec le PDF. Aucun montant n'est modifiable ici : l'échéancier se corrige sur la vente (PUT ventes/devis/<id>/echeancier/), l'acte n'en personnalise que les mots (echeancier_textes).",
   "corps_patch": {
@@ -48,6 +50,15 @@
     "signataire_nom": "Youssef EL EXEMPLE",
     "signe_le": "2026-11-24"
   },
+  "corps_whatsapp": {
+    "langue": "fr"
+  },
+  "exemple_whatsapp": {
+    "wa_url": "https://wa.me/212600000001?text=Bonjour%20M.%20Youssef%20EL%20EXEMPLE%2C",
+    "phone": "+212600000001",
+    "message": "Bonjour M. Youssef EL EXEMPLE,\n\nVoici votre document « Contrat d'installation » (réf. CTR-2026-11-0007) :\nhttps://erp.exemple.ma/api/django/public/documents/acte/eyJhIjozMSwibCI6ImZyIn0.1tExEm.pLe-JeTon_dExemple/\n\nCe lien reste valable 30 jours : pensez à enregistrer le document.\n\nTAQINOR",
+    "url": "https://erp.exemple.ma/api/django/public/documents/acte/eyJhIjozMSwibCI6ImZyIn0.1tExEm.pLe-JeTon_dExemple/"
+  },
   "exemple": {
     "id": 31,
     "type": "contrat_installation",
@@ -68,6 +79,7 @@
     "peut_emettre": true,
     "peut_signer": false,
     "peut_rouvrir": false,
+    "peut_envoyer": false,
     "peut_enregistrer_modele": false,
     "document_ged_id": null,
     "chantier": {
@@ -444,6 +456,7 @@
     "peut_emettre": true,
     "peut_signer": false,
     "peut_rouvrir": false,
+    "peut_envoyer": false,
     "peut_enregistrer_modele": false,
     "document_ged_id": null,
     "chantier": {
@@ -692,6 +705,7 @@
     "peut_emettre": true,
     "peut_signer": false,
     "peut_rouvrir": false,
+    "peut_envoyer": false,
     "peut_enregistrer_modele": false,
     "document_ged_id": null,
     "chantier": {
@@ -938,6 +952,7 @@
     "peut_emettre": true,
     "peut_signer": false,
     "peut_rouvrir": false,
+    "peut_envoyer": false,
     "peut_enregistrer_modele": false,
     "document_ged_id": null,
     "chantier": {
@@ -1189,6 +1204,7 @@
     "peut_emettre": false,
     "peut_signer": false,
     "peut_rouvrir": false,
+    "peut_envoyer": false,
     "peut_enregistrer_modele": false,
     "document_ged_id": null,
     "chantier": {
@@ -1564,6 +1580,14 @@
     "detail": "L'article « Paiement » cite 29 550,00 DH : ce montant n'est plus celui de la vente. Corrigez ce texte ou remettez-le par défaut avant d'émettre.",
     "code": "montant_fige"
   },
+  "exemple_409_sans_telephone": {
+    "detail": "Le client n'a pas de numéro de téléphone valide : complétez sa fiche.",
+    "code": "sans_telephone"
+  },
+  "exemple_409_envoi_brouillon": {
+    "detail": "Émettez l'acte avant de l'envoyer : un brouillon porte la mention PROJET.",
+    "code": "etat_invalide"
+  },
   "exemple_400_contenu_invalide": {
     "detail": "Section inconnue : montants.",
     "code": "contenu_invalide"
@@ -1579,6 +1603,7 @@
     "contenu.reserves = liste de chaînes (une réserve par ligne) ; une ligne de garanties ajoutée arrive avec cle vide : le serveur lui en donne une ; contenu.options.delai_execution_jours fixe delais.date_limite quand celle-ci n'est pas personnalisée.",
     "garanties_du_contrat (détail) : d'où viennent les lignes et les durées de garantie de l'acte — \"\" : l'acte règle les siennes (le contrat, ou une clôture sans contrat) ; sinon le statut du CONTRAT dont la clôture les reprend : brouillon (lignes et durées enregistrées sur la clôture sont portées au contrat : une garantie par chantier), emis ou signe (lecture seule à l'écran : seuls les textes de la clôture se modifient). Sur un acte autre que le contrat, options.reserve_propriete est celle du contrat (reçue, elle est ignorée : l'écran la montre en lecture seule).",
     "avertissements signale une section de texte personnalisée en français dont la traduction arabe est restée au texte par défaut.",
-    "À l'émission, l'acte français ET sa traduction arabe sont figés et déposés ; la signature est portée sur les deux PDF."
+    "À l'émission, l'acte français ET sa traduction arabe sont figés et déposés ; la signature est portée sur les deux PDF.",
+    "peut_envoyer (résumé et détail) = l'acte est émis ou signé, son chantier n'est pas annulé, et l'utilisateur a les droits d'écriture des actes. whatsapp/ n'envoie rien : l'écran montre exemple_whatsapp.message, puis ouvre wa_url. Le lien (url) sert la version en vigueur de l'acte tant qu'il reste émis ou signé ; rouvert, il ne montre plus rien. Une ligne est écrite à l'historique du chantier."
   ]
 }

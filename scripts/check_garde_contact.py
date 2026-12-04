@@ -115,6 +115,8 @@ LISTE_BLANCHE: dict[str, str] = {
     "backend/django_core/apps/ventes/views/devis_envoi.py::DevisEnvoiActionsMixin.whatsapp::wa.me": _AMONT_DEVIS,
     "backend/django_core/apps/facturation/views/facture_documents.py::FactureDocumentsActionsMixin.whatsapp::wa.me":
         _TRANSACTIONNEL,
+    # Remise d'un acte du dossier contractuel (contrat, livraison, reception, quitus) a un client sous contrat.
+    "backend/django_core/apps/documents/views_contrats.py::ActeWhatsappView.post::wa.me": _TRANSACTIONNEL,
 }
 
 GENRE_TOUCHE, GENRE_WAME, GENRE_MAIL = "touche", "wa.me", "email"

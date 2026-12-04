@@ -810,10 +810,12 @@ def document_a_jour(document, acte, contenu):
             and marque.get('acte_statut') == acte.statut)
 
 
-def pdf_de_l_acte(acte, langue='fr'):
+def pdf_de_l_acte(acte, langue='fr', deposer=True):
     """Octets PDF servis. Acte émis ou signé : le PDF rangé en GED s'il est
     bien celui du contenu figé ; sinon (dépôt raté, stockage muet) le contenu
-    figé est re-rendu et le dépôt retenté. Brouillon : le rendu vivant."""
+    figé est re-rendu et le dépôt retenté. Brouillon : le rendu vivant.
+    ``deposer=False`` (lien public, lecture sans compte) : rien n'est écrit,
+    le contenu figé est seulement re-rendu."""
     from .rendu import pdf_de
     contenu = (acte.contenu_ar if langue == 'ar' else acte.contenu) \
         if acte.statut in (T.EMIS, T.SIGNE) else None
@@ -831,7 +833,8 @@ def pdf_de_l_acte(acte, langue='fr'):
         if octets:
             return octets
     pdf = pdf_de(contenu)
-    if document is None or not document_a_jour(document, acte, contenu):
+    if deposer and (document is None
+                    or not document_a_jour(document, acte, contenu)):
         _deposer_langue(acte, langue, contenu, pdf)
     return pdf
 

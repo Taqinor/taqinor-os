@@ -8,6 +8,7 @@ import { Button, Spinner, toast } from '../../../ui'
 import documentsApi from '../../../api/documentsApi'
 import { useEstDirecteur } from '../../../hooks/useHasPermission'
 import { downloadBlob } from '../../../utils/downloadBlob'
+import ApercuWhatsAppDialog from '../../../components/ApercuWhatsAppDialog'
 import ActeEtape from './ActeEtape'
 import ActeEditeur from './ActeEditeur'
 import Confirmation from './Confirmation'
@@ -42,7 +43,8 @@ export default function ContratsChantier({
   const [aSigner, setASigner] = useState(null)
   const [surPapier, setSurPapier] = useState(null)
   const [aModifier, setAModifier] = useState(null)
-  const [langueApercu, setLangueApercu] = useState('fr') // Aperçu / Télécharger
+  const [langueApercu, setLangueApercu] = useState('fr') // Aperçu / Télécharger / Envoyer
+  const [waApercu, setWaApercu] = useState(null) // message WhatsApp prêt à partir
 
   useEffect(() => {
     if (!chantierId) return undefined
@@ -116,6 +118,31 @@ export default function ContratsChantier({
     }
   }
 
+  // Envoyer par WhatsApp : le serveur prépare le message et le lien public du
+  // PDF (langue des documents choisie) ; rien ne part avant « Ouvrir WhatsApp ».
+  const preparerWhatsApp = async (acte) => {
+    setOccupe(acte.id)
+    effacerErreur(acte.id)
+    try {
+      const { data } = await documentsApi.whatsappActe(acte.id, langueApercu)
+      setWaApercu({
+        reference: acte.reference, message: data?.message ?? '',
+        url: data?.url ?? '', wa_url: data?.wa_url ?? '',
+      })
+    } catch (err) {
+      noterErreur(acte.id, await detailErreur(err))
+    } finally {
+      setOccupe(null)
+    }
+  }
+
+  // Ouverture dans le geste même du clic (Safari iOS bloque un window.open
+  // lancé après une attente).
+  const ouvrirWhatsApp = () => {
+    if (waApercu?.wa_url) window.open(waApercu.wa_url, '_blank', 'noopener')
+    setWaApercu(null)
+  }
+
   const surAction = (nom, acte) => {
     effacerErreur(acte.id)
     // Acte SIGNÉ (seul le Directeur voit ces gestes) : la requête part
@@ -123,6 +150,7 @@ export default function ContratsChantier({
     const signe = acte.statut === 'signe'
     if (nom === 'apercu') apercu(acte)
     else if (nom === 'telecharger') telecharger(acte)
+    else if (nom === 'whatsapp') preparerWhatsApp(acte)
     else if (nom === 'modifier') setAModifier(acte)
     else if (nom === 'emettre') setAEmettre(acte)
     else if (nom === 'signer') setASigner(acte)
@@ -322,6 +350,14 @@ export default function ContratsChantier({
         destructif={false}
         onRester={() => setARegenerer(null)}
         onConfirmer={confirmerRegeneration}
+      />
+
+      <ApercuWhatsAppDialog
+        apercu={waApercu}
+        titre={<>Envoyer par WhatsApp — {waApercu?.reference}</>}
+        description="Rien n’est encore envoyé : vérifiez le texte, puis ouvrez WhatsApp. Le lien ouvre le PDF de l’acte sans compte, pendant 30 jours ; il ne montre plus rien si l’acte est rouvert."
+        onFermer={() => setWaApercu(null)}
+        onOuvrir={ouvrirWhatsApp}
       />
 
       {aSigner && (

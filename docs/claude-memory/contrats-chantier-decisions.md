@@ -75,6 +75,15 @@ bien terminés, signé par le client (protection si le solde n'est pas payé), (
   (`synchroniser_identite_client`, jamais une fiche divergée ni un ICE différent sans « Mettre à jour la fiche
   client »). Un client entreprise reçoit le contrat « professionnel » (option `consommateur` à faux).
 
+- **Remise par WhatsApp, cachet (04/12/2026)** : Reda ne veut plus imprimer un acte pour le porter au client
+  (« je dois l'imprimer, la remplir, la signer et la lui ramener à El Jadida ??? mets-moi une option d'envoi par
+  WhatsApp »). Tout acte émis ou signé porte « Envoyer par WhatsApp » : aperçu du message, puis WhatsApp sur le
+  numéro du client ; le lien ouvre le PDF sans compte pendant 30 jours et ne montre plus rien si l'acte est rouvert
+  ou le chantier annulé ; le serveur n'envoie rien (`contrats/liens.py`, `public_views.py`). Il a aussi demandé
+  d'ajouter « le cachet de TAQINOR » si on l'avait, sinon de ne rien ajouter : aucune image de cachet n'existe dans
+  le dépôt, la mémoire ni OneDrive, donc rien n'est ajouté. Le poser le jour où Reda en fournit une image nette
+  (case « Signature et cachet » de `rendu/composants.py::signatures`). Signer à distance par lien n'est pas construit.
+
 **Why :** Reda a des soldes impayés sur des chantiers posés (≈ 50 090 DH au 23/11) ; son avocat lui a dit de faire
 signer la bonne exécution des travaux.
 

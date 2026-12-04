@@ -136,5 +136,6 @@ export const LIBELLE_ACTION = {
   papier: 'Signé sur papier',
   regenerer: 'Régénérer',
   rouvrir: 'Rouvrir',
+  whatsapp: 'Envoyer par WhatsApp',
   telecharger: 'Télécharger',
 }

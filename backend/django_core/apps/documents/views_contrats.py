@@ -28,12 +28,13 @@ from apps.roles.permissions import DroitDeLaGrille
 from authentication.permissions import IsResponsableOrAdmin
 from core.conflit_etat import ConflitEtat
 
-from .contrats import selectors, services
+from .contrats import liens, selectors, services
 from .contrats import types as T
 from .serializers_contrats import (
     CorpsMarquerSigneSerializer, CorpsPatchSerializer, CorpsSignerSerializer,
-    DetailActeSerializer, DossierContractuelSerializer, ErreurActeSerializer,
-    ModeleActeReponseSerializer, RefusActeSerializer,
+    CorpsWhatsappSerializer, DetailActeSerializer,
+    DossierContractuelSerializer, EnvoiWhatsappSerializer,
+    ErreurActeSerializer, ModeleActeReponseSerializer, RefusActeSerializer,
 )
 from .views import LectureChantiersOuVentes, _get_chantier_or_404
 
@@ -362,3 +363,47 @@ class ActeModeleView(_ActePortee, APIView):
         acte = self.acte
         return Response({'detail': services.enregistrer_modele(
             acte, request.user)})
+
+
+class ActeWhatsappView(_ActeVue):
+    """Remettre un acte émis ou signé au client par WhatsApp. N'envoie
+    RIEN : rend le message pré-rempli et son lien ``wa.me`` ; le lien du
+    message ouvre le PDF de l'acte sans compte (``liens.DUREE_JOURS`` jours).
+    Mêmes droits que les autres gestes d'un acte (qui émet un acte le remet) :
+    le geste écrit une ligne à l'historique du chantier."""
+
+    @extend_schema(request=CorpsWhatsappSerializer,
+                   responses={200: EnvoiWhatsappSerializer, **_ERREURS})
+    def post(self, request, pk):
+        from apps.ventes.domain.encaissements import public_url
+        from apps.ventes.utils.whatsapp import build_wa_url
+        corps = CorpsWhatsappSerializer(data=request.data)
+        if not corps.is_valid():
+            return _corps_invalide(corps)
+        acte = self.acte
+        langue = corps.validated_data['langue']
+        if not liens.envoyable(acte):
+            return _refus(
+                T.CODE_ETAT,
+                "Émettez l'acte avant de l'envoyer : un brouillon porte la "
+                "mention PROJET." if acte.statut == T.BROUILLON
+                else "Cet acte est annulé : il ne s'envoie pas.",
+                status.HTTP_409_CONFLICT)
+        telephone = liens.telephone_du_client(acte.chantier)
+        if not telephone:
+            # Le numéro vient de la fiche, pas du corps : refus d'état (409).
+            return _refus(
+                T.CODE_SANS_TELEPHONE,
+                "Le client n'a pas de numéro de téléphone valide : "
+                "complétez sa fiche.", status.HTTP_409_CONFLICT)
+        url = public_url(liens.CHEMIN_PUBLIC.format(
+            jeton=liens.jeton_public(acte, langue)), request)
+        message = liens.message_whatsapp(acte, langue, url)
+        # Trace au journal du chantier : qui a préparé l'envoi de quel acte.
+        from apps.installations import activity
+        activity.log_note(
+            acte.chantier, request.user,
+            f'Lien WhatsApp préparé pour {acte.reference or T.TITRES[acte.type]}'
+            f' ({T.TITRES[acte.type]}, version {acte.version}).')
+        return Response({'wa_url': build_wa_url(telephone, message),
+                         'phone': telephone, 'message': message, 'url': url})
