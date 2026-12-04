@@ -37,8 +37,10 @@ describe('BandeauAlertes — « module absent du catalogue » au ton « À régl
     expect(screen.queryByTestId('cal-a-regler-module')).toBeNull()
     await t.ecrire(MOTIF)
     const ligne = screen.getByTestId('cal-a-regler-module')
-    expect(ligne.textContent).not.toContain('À régler') // aucune lecture servie ne le compte : une information, pas un « À régler »
-    expect(ligne.textContent).toContain('Module retiré du catalogue — choisissez-en un')
+    // Rejeu R5b : la lecture servie ne liste pas le point, le bandeau était pourtant caché (display:none, ton « info »).
+    expect(ligne.getAttribute('role')).toBe('alert') // la CSS repliée ne garde visible que `role=alert` (bande 50-coque-atelier)
+    expect(ligne.getAttribute('data-ton')).toBe('a-regler')
+    expect(ligne.textContent).toContain('À régler')
     expect(ligne.textContent).toContain(MOTIF)
     fireEvent.click(screen.getByRole('button', { name: /choisir un module/i }))
     expect(t.surEtape).toHaveBeenCalledTimes(1) // mène à l'étape Panneaux, où se choisit le module

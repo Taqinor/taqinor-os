@@ -304,6 +304,32 @@ class LimitesConnuesTest(unittest.TestCase):
         self.assertIn('Non calculé', html)
 
 
+class AucuneCleBruteDansLesCoefficientsTest(unittest.TestCase):
+    """ACAL1716 — garde de classe : chaque coefficient que l'annexe peut imprimer a un libellé en mots."""
+
+    def _html_servi(self):
+        from apps.calepinage.services.norme import coefficients_publies
+        servis, _ = coefficients_publies(None)  # la forme réellement servie dans resultat['norme']
+        resultat = {'norme': {'applicable': True, 'coefficients': servis}}
+        return servis, html_de_section(contexte(resultat))
+
+    def test_toute_cle_imprimable_sort_en_mots(self):
+        from apps.calepinage.services.norme import COEFFICIENTS
+        servis, html = self._html_servi()
+        from apps.calepinage.services.rapport.annexe_hypotheses import LIBELLES_COEFFICIENTS
+        self.assertEqual(set(servis), {c[0] for c in COEFFICIENTS})
+        self.assertFalse(set(servis) - set(LIBELLES_COEFFICIENTS), 'clé publiée sans libellé en mots')
+        for cle in servis:
+            self.assertNotIn(cle, html, 'clé brute imprimée : %s' % cle)
+        for cle in ('chute_ac_cible_pct', 'coeff_isc_dimensionnement', 'section_min_dc_mm2'):
+            self.assertIn(cle, servis)
+
+    def test_une_cle_inconnue_ne_sort_jamais_brute(self):
+        resultat = {'norme': {'applicable': True, 'coefficients': {
+            'coeff_inventé_xyz': {'valeur': 1.5, 'reference': 'r', 'source': 'societe'}}}}
+        self.assertNotIn('coeff_inventé_xyz', html_de_section(contexte(resultat)))
+
+
 class DansLeRapportTest(unittest.TestCase):
     def test_la_section_passe_par_ce_redacteur_et_sa_feuille_est_en_tete(self):
         rapport = construire_rapport(
