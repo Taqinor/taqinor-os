@@ -290,8 +290,9 @@ const PER_CHUNK_BUDGET_KB = 350
 // fichier de test en production, aucune dépendance npm ajoutée. Cette garde SOMME tous les morceaux : charger un
 // panneau à la demande ne la fait pas baisser. Décision du fondateur du 04/12/2026 (D-ACAL-177) : regeler au poids
 // mesuré en fin de lot ; la fusion des petits morceaux du calepinage (≈ −16 Ko mesurés) reste la tâche de réduction.
-// Budget : mesure arrondie aux 5 Ko, sans marge : 4235 -> 4245 (à relire sur le dernier run du lot avant la fusion).
-const TOTAL_BUDGET_KB = 4245
+// Budget : mesure arrondie aux 5 Ko, sans marge : 4235 -> 4245. Dernier run du lot avant la fusion (tête ecea1ad97,
+// main refusionné deux fois entre-temps : passe-outre du directeur vague 2, acte par WhatsApp) : 4 245,3 Ko -> 4250.
+const TOTAL_BUDGET_KB = 4250
 const VENDOR_CHUNK_BUDGETS_KB = {
   recharts: 450,
   'pdfjs-dist': 450,
