@@ -707,6 +707,13 @@ describe('Relecture E6 M2 — `geometry.poseManuelle` écrite à l’export (lue
     expect(marque(ctx)).toBe(false);
   });
 
+  it('ACAL1916 — un pan jamais pavé (aucun panneau posé, aucune édition) n’émet AUCUNE géométrie vide', () => {
+    const ctx = makeCtx([zone('z1', { renderPlan: { ...(planDe(6) as object), count: 0 } as unknown as AreaRecord['renderPlan'] })]);
+    expect(serializeLayout(ctx).zones[0].geometry).toBeUndefined();
+    Object.assign(ctx, occupation(6, [])); // retiré à la main : une édition, la géométrie vide est alors voulue
+    expect(serializeLayout(ctx).zones[0].geometry?.count).toBe(0);
+  });
+
   it('un panneau retiré ou déplacé à la main, ou un placement libre : true', () => {
     const ctx = makeCtx([zone('z1', { renderPlan: planDe(6) })]);
     Object.assign(ctx, occupation(6, [0, 1, 2, 3, 5]));

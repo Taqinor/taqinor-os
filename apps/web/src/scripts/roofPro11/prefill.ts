@@ -963,7 +963,11 @@ export function serializeLayout(ctx: Ctx, billKwh: number | null = null, meta?: 
             count: ctx.layoutOptimalCount,
           }
         : null;
-    if (g && g.grid.panels.length) {
+    // ACAL1916 — un pan jamais pavé (aucun panneau posé, aucune édition à la main) n'émet pas une géométrie VIDE : choisir ce pan
+    // dans la liste ne doit pas ajouter au document une clé que l'enregistrement n'avait pas (« modifié » à tort).
+    const jamaisPave = !!g && Math.round(g.count) < 1 && !(isActive && ctx.freeMode && ctx.freeState)
+      && !(isActive && ctx.layoutState && ctx.layoutState.cells.length === g.grid.panels.length);
+    if (g && g.grid.panels.length && !jamaisPave) {
       // PV27 — les panneaux exportés sont les cellules RÉELLEMENT OCCUPÉES, pas les
       // `count` premières du pavage. L'ancien `slice(0, count)` était un mensonge dès que
       // la disposition avait été éditée à la main : retirer le panneau nº12 et en garder

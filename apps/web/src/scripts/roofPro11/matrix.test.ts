@@ -269,3 +269,15 @@ describe('ACAL1918 — aucune ligne en double ; le nombre annoncé égale le nom
     expect(ctx.matrixResult!.winner.placedCount).toBe(5);
   });
 });
+
+describe('ACAL1916b — le filtre annonce le nombre de lignes réellement montrées', () => {
+  it('« Toutes les orientations (N configs) » égale le nombre de lignes du tableau', () => {
+    document.body.innerHTML =
+      '<select id="rp9-matrix-filter"></select><div id="rp9-compare-wrap" hidden><table><tbody id="rp9-compare"></tbody></table></div>';
+    const ctx = { ...makeCtx(), matrixResult: null } as unknown as Ctx;
+    matrice(ctx).recomputeMatrix();
+    const lignes = document.querySelectorAll('#rp9-compare tr').length;
+    const libelle = document.querySelector('#rp9-matrix-filter option[value="all"]')!.textContent ?? '';
+    expect(libelle).toContain(`(${lignes} configs)`);
+  });
+});

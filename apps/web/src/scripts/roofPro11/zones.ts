@@ -171,6 +171,11 @@ export function motifPasDuplication(pasM: number): string | null {
   return null;
 }
 
+/** ACAL1916c — le motif n'est AFFICHÉ qu'après un geste ; au repos : rien (le bouton reste inactif). */
+export function motifAffichePasDuplication(pasM: number, geste: boolean): string {
+  return geste ? (motifPasDuplication(pasM) ?? '') : '';
+}
+
 const REGLAGES_PHYSIQUES_COPIES = ['pitchSource', 'coupuresPavage', 'porteeEntrePieds', 'chassis'] as const;
 
 /** Les réglages saisis du pan qu'une copie garde (clone profond ; clé absente = clé absente). */
@@ -1038,10 +1043,10 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
   const dupMotifEl = document.getElementById('rp9-pan-dup-motif');
 
   /** CALX98 — le bouton suit le pas saisi : inactif tant qu'il manque, motif affiché. */
-  function syncDuplicateButton() {
-    const motif = motifPasDuplication(nombreSaisi(dupPasEl?.value));
-    if (dupBtnEl) dupBtnEl.disabled = motif != null;
-    if (dupMotifEl) dupMotifEl.textContent = motif ?? '';
+  function syncDuplicateButton(geste = false) {
+    const pas = nombreSaisi(dupPasEl?.value);
+    if (dupBtnEl) dupBtnEl.disabled = motifPasDuplication(pas) != null;
+    if (dupMotifEl) dupMotifEl.textContent = motifAffichePasDuplication(pas, geste === true); // ACAL1916c — jamais au repos
   }
 
   function dupliquerPanActif(pasM: number): boolean {
@@ -1064,14 +1069,14 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
     return true;
   }
 
-  dupPasEl?.addEventListener('input', syncDuplicateButton);
-  dupPasEl?.addEventListener('change', syncDuplicateButton);
+  dupPasEl?.addEventListener('input', () => syncDuplicateButton(true));
+  dupPasEl?.addEventListener('change', () => syncDuplicateButton(true));
   duplicatePanelEl?.addEventListener('click', (e) => {
     if ((e.target as HTMLElement).closest<HTMLElement>('#rp9-pan-dup')) {
       dupliquerPanActif(nombreSaisi(dupPasEl?.value));
     }
   });
-  syncDuplicateButton(); // état initial : champ vide ⇒ bouton inactif + motif affiché
+  syncDuplicateButton(); // état initial : champ vide ⇒ bouton inactif, motif tu jusqu'au premier geste
 
   // ————————————————————————————————————————————————————————————————————
   // CALX109/CALX110 câblage — LE SÉLECTEUR DE MODULE DU PAN ACTIF

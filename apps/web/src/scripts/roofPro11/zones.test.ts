@@ -32,6 +32,7 @@ import {
   redimensionnerPan,
   dupliquerPan,
   motifPasDuplication,
+  motifAffichePasDuplication,
   idZoneCopie,
   prochainId, // ACAL64
   tousLesObstacles, // ACAL64
@@ -324,6 +325,16 @@ describe('CALX98 — motifPasDuplication : aucun décalage supposé', () => {
   it('un pas saisi > 0 lève l’empêchement', () => {
     expect(motifPasDuplication(5)).toBeNull();
     expect(motifPasDuplication(0.5)).toBeNull();
+  });
+});
+
+describe('ACAL1916c — le refus de duplication ne s’affiche qu’après un geste', () => {
+  it('au repos (aucun geste) : aucun message, même avec un pas absent', () => {
+    expect(motifAffichePasDuplication(Number.NaN, false)).toBe('');
+  });
+  it('après un geste : le motif s’affiche ; un pas valide n’affiche rien', () => {
+    expect(motifAffichePasDuplication(Number.NaN, true)).toContain('Saisissez le décalage');
+    expect(motifAffichePasDuplication(5, true)).toBe('');
   });
 });
 
