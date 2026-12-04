@@ -1034,3 +1034,38 @@ class AnnexeEtValidationSansCleBruteTest(unittest.TestCase):
         html = html_de_section({'resultat': {}})
         for code in ('thermique', 'ohmique_ac'):
             self.assertNotIn(code, html)
+
+
+class PompageSansSimulationTest(unittest.TestCase):
+    """D-ACAL-178 (04/12/2026) - le rapport d'un POMPAGE se rend sans
+    simulation : plan de pose et panneaux dits, production, economies, pertes
+    et pages electriques OMISES (jamais un zero a la place)."""
+
+    SERVI = {'simule': False, 'pose': {'kwc': 5.4, 'total_modules': 10,
+                                       'pans': [{'nom': 'Pan 1'}]}}
+
+    def _rapport(self):
+        return rapport(resultat=copy.deepcopy(self.SERVI), pompage=True)
+
+    def test_les_pages_de_production_et_d_electricite_sont_omises(self):
+        codes = [s['code'] for s in self._rapport()['sections']]
+        for omis in ('production', 'autoconsommation', 'validation',
+                     'site_meteo', 'pertes', 'ombrage', 'electrique',
+                     'nomenclature', 'preuve'):
+            self.assertNotIn(omis, codes)
+        for gardee in ('garde', 'synthese', 'systeme'):
+            self.assertIn(gardee, codes)
+
+    def test_la_synthese_est_disponible_sans_ligne_de_production(self):
+        rapport_ = self._rapport()
+        sections = {s['code']: s for s in rapport_['sections']}
+        self.assertTrue(sections['synthese']['disponible'],
+                        sections['synthese']['manque'])
+        html = html_de_rapport(rapport_)
+        self.assertNotIn('Pertes totales', html)
+        self.assertNotIn('Production annuelle', html)
+
+    def test_un_autre_calepinage_garde_ses_pages_de_production(self):
+        codes = [s['code'] for s in rapport(pompage=False)['sections']]
+        for gardee in ('production', 'pertes', 'electrique'):
+            self.assertIn(gardee, codes)

@@ -6678,3 +6678,14 @@ decisions:
     date: "2026-12-04"
     source: "fondateur, question de fin de tour du 04/12/2026 (réponse « Re-freeze at new value », option recommandée) ; constat de la lane lot10/poids-pages : la garde frontend/scripts/check_bundle_budget.mjs somme tous les morceaux, charger à la demande ne la fait pas baisser ; main 4 225,9 Ko, lot 10 4 242,0 Ko sur le runner. Conséquence pour le code : TOTAL_BUDGET_KB passe de 4235 à 4245, à relire sur le dernier run du lot ; le cliquet ne remonte plus ensuite"
     taches: [ACAL1352]
+  - id: D-ACAL-178
+    question: "Le rapport de calepinage d'un pompage ne se télécharge pas : il exige une simulation de production qu'un pompage (panneaux, pompe, variateur ; ni onduleur ni batterie) ne peut pas produire. Que faire ?"
+    options:
+      - cle: sans_simulation
+        texte: "Le rapport se télécharge pour un pompage SANS simulation : plan de pose, panneaux, câblage ; les pages et blocs de production électrique et d'économies sont OMIS (jamais un chiffre inventé, jamais un zéro à la place) ; les autres calepinages gardent la simulation exigée"
+      - cle: exiger_la_simulation
+        texte: "Garder l'exigence : pas de rapport pour un pompage"
+    reponse: sans_simulation
+    date: "2026-12-04"
+    source: "fondateur, 04/12/2026 ; lot 11 lane pompage. Conséquence pour le code : services/documents inventaire_des_documents et services/rapport (resultat_du_rapport, construire_rapport) servent le rapport d'un pompage sans simulation ; le parcours « prêt à envoyer » ne demande ni onduleur ni simulation à un pompage"
+    taches: []
