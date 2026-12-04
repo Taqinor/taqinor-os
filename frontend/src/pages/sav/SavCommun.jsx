@@ -12,6 +12,9 @@ import {
 } from '../../ui'
 import { TICKET_TYPES } from '../../features/sav/ticketStatuses'
 
+// Passe-outre du directeur (03/12/2026) — « Supprimer le ticket », au seul Directeur.
+export { default as SupprimerTicketDirecteur } from './SupprimerTicketDirecteur'
+
 /** Section repliable (ouverte par défaut) à titre et icône. */
 export function CollapsibleSection({ icon: Icon, title, children }) {
   return (

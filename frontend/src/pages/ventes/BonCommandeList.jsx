@@ -114,7 +114,12 @@ export default function BonCommandeList() {
     try {
       await dispatch(thunk(id)).unwrap()
     } catch (err) {
-      setActionError(frenchError(err, "L'action a échoué. Réessayez."))
+      // Les thunks rejettent avec le CORPS de la réponse : un refus encore
+      // marqué `passe_outre` est un « Annuler » du Directeur dans le dialogue
+      // commun du passe-outre — un choix, pas une erreur.
+      if (err?.passe_outre !== 'directeur') {
+        setActionError(frenchError(err, "L'action a échoué. Réessayez."))
+      }
     } finally {
       setActionId(null)
     }
@@ -407,6 +412,16 @@ export default function BonCommandeList() {
                         && !bc.facture_active && (
                         <Button size="sm" variant="outline" loading={busy}
                                 onClick={() => doAction(annulerBC, bc.id, `Annuler le BC ${bc.reference} ?`)}>
+                          Annuler
+                        </Button>
+                      )}
+                      {/* Passe-outre du directeur (03/12/2026) — un BC livré
+                          s'annule pour le SEUL Directeur, matériel rendu au
+                          stock. Aucune question ici : le serveur répond par le
+                          refus marqué et le dialogue commun dit l'effet. */}
+                      {estDirecteur && bc.statut === 'livre' && !bc.facture_active && (
+                        <Button size="sm" variant="outline" loading={busy}
+                                onClick={() => doAction(annulerBC, bc.id)}>
                           Annuler
                         </Button>
                       )}

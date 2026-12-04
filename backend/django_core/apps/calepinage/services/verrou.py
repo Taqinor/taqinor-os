@@ -45,8 +45,14 @@ class VerrouilleRefuse(APIException):
     status_code = 409
     default_code = 'calepinage_verrouille'
 
-    def __init__(self, message, *, champ='calepinage'):
-        super().__init__({champ: [message]})
+    def __init__(self, message, *, champ='calepinage', marques=None):
+        corps = {champ: [message]}
+        if marques and 'passe_outre' in marques:
+            # Passe-outre du directeur (vague 2) — pour le seul Directeur, le
+            # refus porte aussi sa phrase en ``detail`` (relue dans le
+            # dialogue commun) et la marque ; inchangé pour tout autre compte.
+            corps.update({'detail': message, **marques})
+        super().__init__(corps)
 
 
 def _devis_lie(calepinage):
@@ -90,10 +96,21 @@ def verifier_ecriture_autorisee(calepinage, champ='roof_layout', *,
         raise VerrouilleRefuse(MESSAGE_ARCHIVE, champ='calepinage')
     verdict = _verdict_verrou(calepinage, devis)
     if verdict is not None and not verdict.get('modifiable', True):
+        # Passe-outre du directeur (vague 2, 03/12/2026) — le gel PAR STATUT
+        # d'un devis lié ACTIF accepté, refusé ou expiré est la règle de
+        # l'équipe : le Directeur le franchit (en-tête, vue qui suit la
+        # trace) — jamais un devis remplacé ou archivé, agricole ou
+        # multi-villa (``ventes.domain.modifiabilite.passe_outre_conception``).
+        from apps.ventes.selectors_calepinage import (
+            marques_refus_conception, passe_outre_conception)
+
+        lie = devis if devis is not None else _devis_lie(calepinage)
+        if passe_outre_conception(lie):
+            return
         raise VerrouilleRefuse(
             verdict.get('raison_non_modifiable')
             or 'Devis lié figé : révisez-le (nouvelle version).',
-            champ=champ)
+            champ=champ, marques=marques_refus_conception(lie))
     if verdict is not None:  # ACAL373 — agricole / multi-villa : la raison de l'écran
         from apps.ventes.selectors_calepinage import (
             raison_lecture_seule_conception)

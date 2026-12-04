@@ -623,6 +623,13 @@ const ListRow = memo(function ListRow({
 // AERR113 — « prénom nom » du lead, pour nommer les confirmations.
 const nomLead = (lead) => `${lead.prenom ?? ''} ${lead.nom ?? ''}`.trim() || 'ce lead'
 
+// Passe-outre du directeur : « Annuler » dans le dialogue commun est un choix,
+// pas un échec — le refus marqué est rendu comme un refus serveur déjà dit
+// (pas de second toast par `mutateWithUndo`) ; tout autre rejet passe tel quel.
+function refusDejaDit(err) {
+  throw err?.passe_outre ? { response: { status: 409, data: err } } : err
+}
+
 export default function ListView({
   leads, onOpenLead, onAutoQuote, onRefetch, users = [], onReassign,
   selected = new Set(), onToggleSelect, onToggleAll, onInlineSave, onMarkPerdu,
@@ -794,7 +801,7 @@ export default function ListView({
         kind: 'lead_archive',
         message: 'Lead archivé.',
         description: nom,
-        apply: () => dispatch(archiveLead(lead.id)).unwrap(),
+        apply: () => dispatch(archiveLead(lead.id)).unwrap().catch(refusDejaDit),
         revert: () => dispatch(restoreLead(lead.id)).unwrap(),
         errorMessage: "L'archivage a échoué — réessayez.",
       })

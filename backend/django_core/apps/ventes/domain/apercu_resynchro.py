@@ -110,12 +110,14 @@ def apercu_de_resynchronisation(devis, layout, user=None, *, designations=None):
 
     Raises:
         SyncLayoutError: le refus de la resynchronisation réelle (statut, document), TEL QUEL — le
-            point de sauvegarde est alors annulé par ``atomic`` lui-même.
+            point de sauvegarde est alors annulé par ``atomic`` lui-même. Le refus de STATUT d'un devis
+            accepté, refusé ou expiré ne tombe que pour le Directeur qui l'a passé outre (en-tête).
     """
     from django.db import transaction
 
     from apps.ventes.models import Devis
 
+    from .modifiabilite import apercu_conception_franchi
     from .resynchronisation import sync_devis_from_layout
 
     jeton = jeton_de_resynchronisation(devis, layout, designations)  # AVANT de jouer : les entrées lues
@@ -124,7 +126,9 @@ def apercu_de_resynchronisation(devis, layout, user=None, *, designations=None):
     traces_avant = _traces_de_correction(devis.pk)
     jeu = {}
     try:
-        with transaction.atomic():
+        # Passe-outre du directeur (vague 2) — l'aperçu d'un devis figé par son statut se joue quand le Directeur
+        # l'a passé outre (en-tête) ; rien n'est écrit, donc aucune trace : elle est celle de la confirmation.
+        with apercu_conception_franchi(devis), transaction.atomic():
             frais = Devis.objects.get(pk=devis.pk)  # jamais l'instance de l'appelant : elle serait recalée
             jeu['resultat'] = dict(sync_devis_from_layout(frais, layout, user, designations=designations) or {})
             jeu['apres'] = _photo(Devis.objects.get(pk=devis.pk))

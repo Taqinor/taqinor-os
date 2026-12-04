@@ -46,22 +46,45 @@ _PRIORITES = {'basse', 'normale', 'haute'}
 BULK_ADMIN_ONLY = {'delete'}
 
 
+def _effet_archivage_signe(retenus):
+    """Passe-outre du directeur — la conséquence d'archiver un lead signé dont
+    la vente a une suite réelle (``retenus`` : ``[(référence, raison)]``)."""
+    ventes = ' ; '.join(
+        'le devis %s reste accepté avec sa suite (%s)' % (
+            ref, raison.split('. ')[0].rstrip('.'))
+        for ref, raison in retenus)
+    return (f'Le lead est archivé : {ventes}. Aucun document ne change. Tant '
+            "qu'il est archivé, il ne compte plus parmi les leads signés ; il "
+            'se désarchive à tout moment.')
+
+
 def archiver_lead(lead, user, *, note=None):
     """ACVI24 — L'archivage (fiche et lot) : écriture et chatter dans la même
     transaction (ALEA30), puis le rendez-vous de visite en attente annulé.
     ASUP48 (D-ASUP-6 = refuser) — un lead SIGNÉ dont un devis en vigueur a une
     suite réelle (facture, BC, chantier avancé) : 409 nommé, rien d'écrit —
-    la même raison que la sortie de « Signé »."""
+    la même raison que la sortie de « Signé ».
+
+    Passe-outre du directeur (03/12/2026) — c'est un gel par statut :
+    l'archivage est réversible et ne touche aucun document. Avec l'en-tête,
+    le Directeur archive quand même (une ligne au journal, dans la
+    transaction) ; le devis accepté et sa suite ne changent pas."""
     from django.db import transaction
 
+    from core import passe_outre
     from .portee_selectors import est_lead_signe
+    retenus = []
     if est_lead_signe(lead):
         from apps.ventes.selectors import devis_signes_en_vigueur
         from apps.ventes.services import raison_blocage_annulation_acceptation
         for devis in devis_signes_en_vigueur(lead.company, lead_ids=[lead.pk]):
             raison = raison_blocage_annulation_acceptation(devis)
             if raison:
-                raise ConflitEtat(f"Impossible d'archiver ce lead signé : {raison}")
+                retenus.append((devis.reference, raison))
+    if retenus and not passe_outre.accorde(user=user):
+        raise passe_outre.refus(
+            {'detail': f"Impossible d'archiver ce lead signé : {retenus[0][1]}"},
+            user=user, effet=_effet_archivage_signe(retenus))
     lead.is_archived = True
     lead.archived_by = user
     lead.archived_at = timezone.now()
@@ -71,8 +94,25 @@ def archiver_lead(lead, user, *, note=None):
             activity.log_bulk_note(lead, user, note)
         else:
             activity.log_archive(lead, user)
+        if retenus:
+            passe_outre.tracer(lead, "Archivage du lead signé %s (vente : %s)" % (
+                lead, ', '.join(ref for ref, _ in retenus)), user=user)
     annuler_rendez_vous_sur_arret(lead, user, cause='le lead est archivé')
     return lead
+
+
+def _sauter_archivage(skip, skipped, lead, detail):
+    """ASUP48 — le lead signé à suite réelle est sauté avec sa raison. Pour le
+    seul Directeur (passe-outre, 03/12/2026), le saut porte la marque
+    ``passe_outre`` et sa conséquence : l'écran lui propose de rejouer le lot
+    de ces leads avec l'en-tête. Inchangé pour tout autre compte."""
+    if not isinstance(detail, dict):
+        skip(lead, str(detail))
+        return
+    skip(lead, str(detail.get('detail', '')))
+    if detail.get('passe_outre'):
+        skipped[-1]['passe_outre'] = str(detail['passe_outre'])
+        skipped[-1]['passe_outre_effet'] = str(detail.get('passe_outre_effet', ''))
 
 
 class ReferenceInconnue(ValueError):
@@ -612,7 +652,7 @@ def apply_bulk_action(*, company, user, lead_ids, op, params, queryset=None):
                         lead, user,
                         note=f"Lead archivé en masse par {nom_affiche(user) or '?'}")
                 except ConflitEtat as exc:  # ASUP48 — signé à suite réelle : sauté
-                    skip(lead, str(exc.detail))
+                    _sauter_archivage(skip, skipped, lead, exc.detail)
                     continue
                 updated += 1
 

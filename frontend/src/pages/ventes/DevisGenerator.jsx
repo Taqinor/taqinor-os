@@ -76,7 +76,7 @@ import {
 // QJR589 / STKCAT10 — `BandeauDeriveLead` et `StructureSelector` sont partis
 // avec la carte « Paramètres Techniques » (SPL55).
 import { structuresEligibles } from '../../features/stock/structures'
-import { useCanCreateProduit } from '../../hooks/useHasPermission'
+import { useCanCreateProduit, useEstDirecteur } from '../../hooks/useHasPermission'
 import useKeyboardAwareScroll from '../../hooks/useKeyboardAwareScroll'
 import { usePasteClean, parsePastedAmount } from '../../hooks/usePasteClean'
 import {
@@ -290,6 +290,7 @@ export default function DevisGenerator({
   // pour tout autre rôle la désignation est en lecture seule (verrouillée au
   // nom du produit lié). Le backend reste la seule garde qui compte.
   const canRenameLine = useCanCreateProduit()
+  const estDirecteur = useEstDirecteur() // passe-outre : « Appliquer » d'une taille
   // VX51 — un champ bas de page ne doit plus rester caché sous le clavier iOS.
   useKeyboardAwareScroll()
   // Dialogue « renommer ici seulement » vs « créer un nouveau produit ».
@@ -2052,8 +2053,7 @@ export default function DevisGenerator({
             modifiabilité servi (QJR516). `produits` réutilise le catalogue
             déjà chargé pour « Auto-remplir » (pas de second aller-retour). */}
         <DevisOffresTailles devisId={editId} modeInstallation={modeInstallation} produits={produits}
-                            modifiable={editDevis?.modifiable} versionDevis={editDevis?.updated_at}
-                            raisonNonModifiable={editDevis?.raison_non_modifiable}
+                            modifiable={editDevis?.modifiable} versionDevis={editDevis?.updated_at} devis={editDevis} estDirecteur={estDirecteur}
                             onDevisRecompose={rechargerDevisRecompose}
                             onDevisEcrit={armerJeton} />
 

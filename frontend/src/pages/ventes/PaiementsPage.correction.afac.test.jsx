@@ -21,6 +21,7 @@ vi.mock('../../api/ventesApi', () => ({
   },
 }))
 vi.mock('../../hooks/useHasPermission', () => ({
+  useEstDirecteur: () => false,
   useHasPermission: () => true,
   useHasRole: () => true,
   useIsAdmin: () => true,

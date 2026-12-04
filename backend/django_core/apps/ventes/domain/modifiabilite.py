@@ -1,3 +1,4 @@
+import contextlib
 import logging
 
 logger = logging.getLogger(__name__)
@@ -177,7 +178,7 @@ LIBELLES_GESTES = {
     BOQ: 'ajout des lignes électriques',
     OPTIONS: 'activation d’une option',
     ETUDE: "modification de l'étude",
-    CALEPINAGE: 'resynchronisation depuis le calepinage',
+    CALEPINAGE: 'modification de la conception (calepinage)',
     TAILLE: "application d'une taille d'offre",
     ECHEANCIER: "modification de l'échéancier",
     DERIVE: 'reprise des valeurs du lead',
@@ -272,12 +273,13 @@ def passe_outre_edition(devis, geste, request=None):
     return True
 
 
-def marquer_refus_edition(corps, devis, request=None):
+def marquer_refus_edition(corps, devis, request=None, effet=None):
     """Le corps d'un refus d'édition, marqué ``passe_outre`` (et son effet)
     pour un Directeur quand le refus est un gel par statut. Inchangé pour tout
     autre compte, pour un devis inactif, et quand le passe-outre vient déjà
     d'être accordé (le refus est alors d'une autre nature). Une vue qui ne
-    suit pas la trace ne marque rien : elle n'ouvre rien."""
+    suit pas la trace ne marque rien : elle n'ouvre rien. ``effet`` : la
+    conséquence annoncée, à défaut :func:`effet_edition_passe_outre`."""
     if devis is None or not gel_par_statut(devis):
         return corps
     from core import passe_outre
@@ -287,22 +289,148 @@ def marquer_refus_edition(corps, devis, request=None):
     requete = request if request is not None else http
     if passe_outre.accorde(requete):
         return corps
-    return passe_outre.marquer(corps, requete,
-                               effet=effet_edition_passe_outre(devis))
+    return passe_outre.marquer(
+        corps, requete,
+        effet=effet if effet else effet_edition_passe_outre(devis))
 
 
-def tracer_passe_outre_edition(request, status_code):
+def passe_outre_deja_accorde(devis, gestes, request=None):
+    """Un passe-outre d'un des ``gestes`` a-t-il DÉJÀ été accordé à cette
+    requête pour ce devis (:func:`passe_outre_edition`) ? Les couches
+    profondes d'un geste franchi (la resynchronisation sous verrou d'une
+    taille d'offre ou d'une conception) le relisent au lieu de redemander :
+    une seule trace par geste, et rien qui s'ouvre sans lui."""
+    if devis is None or not gel_par_statut(devis):
+        return False
+    http = _requete_http(request)
+    attente = getattr(http, _ATTENTE, None) if http is not None else None
+    entree = (attente or {}).get(getattr(devis, 'pk', None))
+    return bool(entree) and any(g in entree['gestes'] for g in gestes)
+
+
+# ── PASSE-OUTRE DE LA CONCEPTION (calepinage lié d'un devis figé) ──────────
+#
+# Vague 2 (03/12/2026) — sur un devis ACTIF accepté, refusé ou expiré, le
+# Directeur change la conception : le calepinage lié s'écrit (verrou de
+# ``apps.calepinage``) et le devis se resynchronise sur place, sans V2, son
+# statut intouché. Deux refus ne sont PAS des gels par statut et restent pour
+# tous : un devis agricole (pompage) et un devis multi-villa — l'écran 3D ne
+# les conçoit pas (:func:`conception_hors_statut`).
+
+#: Les deux raisons de lecture seule de la conception qui ne viennent pas du
+#: statut (textes de l'écran 3D, ACAL373 — repris par
+#: ``selectors_calepinage.raison_lecture_seule_conception``).
+RAISON_CONCEPTION_AGRICOLE = (
+    'Devis agricole (pompage) — le calepinage de toiture ne '
+    's\'applique pas.')
+RAISON_CONCEPTION_MULTI_VILLA = (
+    'Devis multi-villa : chaque villa porte son propre '
+    'calepinage — cet écran ne peut pas en modifier une seule.')
+
+
+def conception_hors_statut(devis):
+    """La raison de lecture seule de la conception qui NE vient PAS du
+    statut (agricole, multi-villa), ``''`` sinon — jamais franchissable."""
+    from apps.ventes.models import Devis, LigneDevis
+    if getattr(devis, 'mode_installation', None) == \
+            Devis.ModeInstallation.AGRICOLE:
+        return RAISON_CONCEPTION_AGRICOLE
+    if LigneDevis.objects.filter(devis_id=getattr(devis, 'pk', None),
+                                 groupe_index__gte=1).exists():
+        return RAISON_CONCEPTION_MULTI_VILLA
+    return ''
+
+
+def effet_conception_passe_outre(devis):
+    """La conséquence d'un passe-outre de la conception : celle de l'édition,
+    plus la réécriture du calepinage lié et des lignes qui en suivent."""
+    return (effet_edition_passe_outre(devis)
+            + ' Sa conception (le calepinage lié) est réécrite, et ses lignes '
+              'suivent la nouvelle pose à la resynchronisation.')
+
+
+def passe_outre_conception(devis, request=None):
+    """``True`` quand la conception de ce devis figé est franchie par le
+    Directeur (geste ``CALEPINAGE``, noté pour sa trace) — jamais pour un
+    devis inactif, agricole ou multi-villa, ni hors d'une vue qui suit la
+    trace. Déjà accordé à cette requête : relu, pas redemandé."""
+    if devis is None or not gel_par_statut(devis) \
+            or conception_hors_statut(devis):
+        return False
+    return (passe_outre_deja_accorde(devis, (CALEPINAGE,), request)
+            or passe_outre_edition(devis, CALEPINAGE, request))
+
+
+def marques_conception(devis, request=None):
+    """Les clés ``passe_outre`` / ``passe_outre_effet`` à AJOUTER au refus
+    d'une écriture de conception (``{}`` pour tout autre compte, un devis
+    inactif, agricole ou multi-villa, ou une vue qui ne suit pas la trace)."""
+    if devis is None or not gel_par_statut(devis) \
+            or conception_hors_statut(devis):
+        return {}
+    marque = marquer_refus_edition({}, devis, request,
+                                   effet=effet_conception_passe_outre(devis))
+    return {cle: marque[cle] for cle in ('passe_outre', 'passe_outre_effet')
+            if cle in marque}
+
+
+#: Attribut posé sur la requête HTTP le temps d'un APERÇU : les devis dont le
+#: gel par statut est levé pour un calcul joué puis annulé (jamais de trace).
+_APERCU = '_passe_outre_devis_apercu'
+
+
+@contextlib.contextmanager
+def apercu_conception_franchi(devis, request=None):
+    """Le temps d'un APERÇU de resynchronisation (jouée puis annulée : rien
+    n'est écrit), le gel par statut de la conception de ce devis tombe quand
+    le Directeur l'a passé outre (en-tête + droit) — SANS trace : la ligne au
+    journal est celle de l'écriture (``sync-devis``), jamais d'une lecture.
+    Sans l'en-tête, pour tout autre compte, un devis inactif, agricole ou
+    multi-villa, et hors d'une requête HTTP : sans effet, le refus est celui
+    de l'équipe (marqué pour le seul Directeur)."""
+    from core import passe_outre
+    http = _requete_http(request)
+    if (devis is None or http is None or not gel_par_statut(devis)
+            or conception_hors_statut(devis)
+            or not passe_outre.accorde(
+                request if request is not None else http)):
+        yield False
+        return
+    leves = getattr(http, _APERCU, None)
+    if leves is None:
+        leves = set()
+        setattr(http, _APERCU, leves)
+    deja_leve = devis.pk in leves
+    leves.add(devis.pk)
+    try:
+        yield True
+    finally:
+        if not deja_leve:
+            leves.discard(devis.pk)
+
+
+def apercu_en_cours(devis, request=None):
+    """Le gel par statut de ce devis est-il levé pour l'aperçu EN COURS
+    (:func:`apercu_conception_franchi`) ? Lu par le refus de la resynchro."""
+    http = _requete_http(request)
+    leves = getattr(http, _APERCU, None) if http is not None else None
+    return bool(leves) and getattr(devis, 'pk', None) in leves
+
+
+def tracer_passe_outre_edition(request, status_code, *, rien_ecrit=False):
     """À la réponse : UNE ligne « Passe-outre du directeur : … » au journal
     d'activité et une note au fil du devis, par devis dont un gel a été
     franchi — seulement si la réponse dit que le geste a abouti (2xx). Le
     total TTC avant → après entre dans ``changes`` quand il a bougé. Jamais
-    bloquant."""
+    bloquant. ``rien_ecrit`` : la réponse dit que le geste n'a RIEN changé
+    (document identique) — le journal note ce qui a été modifié, jamais une
+    question posée : aucune ligne."""
     http = _requete_http(request)
     attente = getattr(http, _ATTENTE, None) if http is not None else None
     if not attente:
         return
     setattr(http, _ATTENTE, {})
-    if not (200 <= int(status_code or 0) < 300):
+    if rien_ecrit or not (200 <= int(status_code or 0) < 300):
         return
     from core import passe_outre
     from apps.ventes import activity
@@ -644,7 +772,8 @@ def _exiger_couvertes_inchangees(plan, tranches, figer_brouillons):
             tranche={'cle': t['cle'], 'libelle': t['libelle']})
 
 
-def controler_echeancier_vente(devis, entries, *, figer_brouillons=True):
+def controler_echeancier_vente(devis, entries, *, figer_brouillons=True,
+                               passe_outre=False):
     """VNT25 — LE contrôle du geste ÉCHÉANCIER (lecture seule). Rend les
     entrées À ÉCRIRE dans ``Devis.echeancier`` (forme stockée ; hors tout-%
     la dernière devient le reste en MAD). Lève :class:`DevisNonModifiable`
@@ -652,11 +781,17 @@ def controler_echeancier_vente(devis, entries, *, figer_brouillons=True):
     ``echeancier_invalide`` / ``somme_invalide``, 409 ``tranche_facturee``).
     ``figer_brouillons=False`` : l'écrivain d'acompte (VNT28) qui édite son
     propre brouillon dans le même geste. Sur un accepté, l'écrivain trace par
-    ``consigner_correction_apres_envoi(..., apres_acceptation=True)``."""
+    ``consigner_correction_apres_envoi(..., apres_acceptation=True)``.
+
+    Passe-outre du directeur (vague 2) — ``passe_outre=True`` (la vue l'a
+    accordé, :func:`passe_outre_edition`) lève le seul gel PAR STATUT d'un
+    devis ACTIF refusé ou expiré, relu ici sous le verrou de la chaîne. La
+    règle d'argent et les tranches couvertes restent pour tous."""
     from apps.ventes.utils.echeancier import (
         UNITE_MONTANT, UNITE_PCT, EcheancierInvalide, valider_echeancier)
     from apps.ventes.vente_facturation import plan_facturation
-    exiger_modifiable(devis, ECHEANCIER)
+    if not (passe_outre and gel_par_statut(devis)):
+        exiger_modifiable(devis, ECHEANCIER)
     entrees = [_entree_stockee(e) for e in (entries or [])]
     try:
         tranches = valider_echeancier(entrees, controler_somme=False)

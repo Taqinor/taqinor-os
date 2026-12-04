@@ -1262,8 +1262,10 @@ def _refus_de_resynchro(calepinage, devis, refus):
     """Le ``SyncLayoutError`` de ventes traduit en 409 du pont (``revision_possible`` compris),
     l'onduleur jugé nommé (E6e) — le même pour la resynchro et son aperçu."""
     detail = refus.detail + _onduleur_juge(calepinage, devis, refus)
+    # Passe-outre du directeur (vague 2) — le gel par statut, marqué pour le seul Directeur (``{}`` sinon).
     return DevisRefuse(detail, champ='devis', statut=409,
-                       donnees={'detail': detail, 'revision_possible': refus.revision_possible})
+                       donnees={'detail': detail, 'revision_possible': refus.revision_possible,
+                                **(getattr(refus, 'passe_outre', None) or {})})
 
 
 def resynchroniser_devis(calepinage, *, user=None,
@@ -1302,6 +1304,11 @@ def resynchroniser_devis(calepinage, *, user=None,
         SyncLayoutError, resynchroniser_conception)
 
     variante, layout = _avant_resynchro(calepinage, devis_id)
+    # Passe-outre du directeur (vague 2) — la resynchro RÉELLE d'un devis figé est franchie à son entrée
+    # (en-tête + Directeur ; jamais un devis inactif, agricole ou multi-villa) ; sans lui : no-op.
+    # Jamais dans ``_avant_resynchro`` : l'aperçu la partage et n'écrit rien (aucune trace à poser).
+    from apps.ventes.selectors_calepinage import passe_outre_conception
+    passe_outre_conception(variante.devis if variante is not None else getattr(calepinage, 'devis', None))
     # ACAL170 — même cliquet électrique que la génération, AVANT toute
     # écriture (un devis ENVOYÉ suit le même refus).
     garde = _garde_electrique(calepinage, derogation_electrique, user,

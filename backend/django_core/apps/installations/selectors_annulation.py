@@ -1,5 +1,7 @@
-"""Sélecteur cross-app : le blocage d'une annulation d'acceptation par le chantier
-(module à part : ``selectors.py`` est un fichier mur, garde C20)."""
+"""Sélecteurs cross-app des annulations : le blocage d'une annulation
+d'acceptation par le chantier, et le matériel d'une vente déjà revenu au stock
+par un retour de chantier (module à part : ``selectors.py`` est un fichier mur,
+garde C20)."""
 
 
 def blocage_annulation_acceptation(devis_id, company):
@@ -41,3 +43,22 @@ def blocage_annulation_acceptation(devis_id, company):
                 return (f"le bon de commande fournisseur {bon['reference']} "
                         f"est {etat} : annulez-le d'abord.")
     return None
+
+
+def retours_valides_de_la_vente(devis_id, company):
+    """Passe-outre du directeur (vague 2, annulation d'un bon de commande
+    livré) — ``{produit_id: Decimal}`` : le matériel de la vente DÉJÀ REVENU au
+    stock par un retour de matériel VALIDÉ sur un chantier né du devis
+    (chantier annulé compris ; l'entrée est posée sous ``RETOUR-<chantier>``,
+    hors des références de la vente). Qui rend le stock d'une vente le déduit,
+    pour ne jamais rendre deux fois le même matériel. Lecture seule, bornée à
+    ``company``."""
+    from django.db.models import Sum
+    from .models_retour_materiel import RetourMateriel, RetourMaterielLigne
+    qs = RetourMaterielLigne.objects.filter(
+        retour__installation__devis_id=devis_id, produit_id__isnull=False,
+        retour__statut=RetourMateriel.Statut.VALIDE)
+    if company is not None:
+        qs = qs.filter(retour__installation__company=company)
+    return dict(qs.order_by().values_list('produit_id')
+                .annotate(total=Sum('quantite')))

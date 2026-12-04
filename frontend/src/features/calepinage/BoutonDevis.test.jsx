@@ -29,7 +29,7 @@ import calepinageApi from '../../api/calepinageApi'
 import ventesApi from '../../api/ventesApi'
 import BoutonDevis, {
   MESSAGE_APERCU_FERME, MESSAGE_APERCU_RELU, MESSAGE_BROUILLON_MIS_A_JOUR, MESSAGE_RIEN_A_CHANGER,
-  MESSAGE_VERIFICATION_A_LA_CONFIRMATION,
+  MESSAGE_FIGE_MODIFIE, MESSAGE_VERIFICATION_A_LA_CONFIRMATION,
 } from './BoutonDevis'
 import { ecouterDevisGenere, oublierIssuesDevis } from './atelier/contexteAtelier'
 
@@ -544,6 +544,90 @@ describe('BoutonDevis — enregistrer avant le geste (ACAL94)', () => {
     await waitFor(() => expect(ventesApi.reviserDevis).toHaveBeenCalledWith(DETAIL.devis.id))
     resoudre({ data: { id: 78 } })
     await waitFor(() => expect(navigateMock).toHaveBeenCalledWith('/ventes/devis/78/design'))
+  })
+
+  // Passe-outre du directeur (vague 2) — « Annuler » au dialogue commun : rien
+  // ne part, rien ne s'affiche (ni « non enregistrée », ni le motif du refus).
+  it('passe-outre décliné à l’enregistrement : ni sync-devis, ni message', async () => {
+    const enregistrerAvant = vi.fn(async () => ({ enregistre: false, passeOutreDecline: true }))
+    const onRecharger = vi.fn()
+    rendre({ enregistrerAvant, onRecharger })
+    await userEvent.click(await screen.findByTestId('cal-resynchroniser-devis'))
+    await waitFor(() => expect(enregistrerAvant).toHaveBeenCalledTimes(1))
+    expect(calepinageApi.calepinages.syncDevis).not.toHaveBeenCalled()
+    expect(screen.queryByTestId('cal-devis-refus')).toBeNull()
+    expect(onRecharger).not.toHaveBeenCalled()
+  })
+
+  it('passe-outre décliné à la resynchro : aucun refus affiché', async () => {
+    calepinageApi.calepinages.syncDevis.mockRejectedValue({
+      response: { status: 409, data: {
+        detail: 'Devis accepté : révisez-le.', revision_possible: true,
+        passe_outre: 'directeur', passe_outre_effet: 'Il reste accepté.' } },
+    })
+    rendre({ enregistrerAvant: vi.fn(async () => true) })
+    await resynchroniserEtConfirmer() // ACAL1320 — sync-devis ne part qu'à la confirmation de la carte
+    await waitFor(() => expect(calepinageApi.calepinages.syncDevis).toHaveBeenCalledTimes(1))
+    expect(screen.queryByTestId('cal-devis-refus')).toBeNull()
+    expect(screen.queryByText(/révisez-le/)).toBeNull()
+  })
+
+  // Vague 2 + ACAL1320 — l'aperçu d'un devis figé répond le même refus marqué que `sync-devis` : le dialogue commun
+  // (intercepteur) pose la question ; un « non » ne montre ni carte ni refus, et rien ne part ensuite.
+  it('passe-outre décliné à l’aperçu : ni carte, ni refus, ni sync-devis', async () => {
+    calepinageApi.calepinages.apercuResync.mockRejectedValue({
+      response: { status: 409, data: {
+        detail: 'Devis « Accepté » : son calepinage est figé, ce document est clos.', revision_possible: true,
+        passe_outre: 'directeur', passe_outre_effet: 'Il reste accepté.' } },
+    })
+    rendre({ enregistrerAvant: vi.fn(async () => true) })
+    await userEvent.click(await screen.findByTestId('cal-resynchroniser-devis'))
+    await waitFor(() => expect(calepinageApi.calepinages.apercuResync).toHaveBeenCalledTimes(1))
+    expect(screen.queryByTestId('cal-devis-resync-apercu')).toBeNull()
+    expect(screen.queryByTestId('cal-devis-refus')).toBeNull()
+    expect(screen.queryByText(/ce document est clos/)).toBeNull()
+    expect(calepinageApi.calepinages.syncDevis).not.toHaveBeenCalled()
+  })
+
+  const SYNC_OK = { data: { inchange: false, lignes_ajoutees: 0, avertissements: [] } }
+  const enTete = (config) => config?.headers?.['X-Taqinor-Passe-Outre']
+
+  it('aperçu passé outre : la carte dit ce que devient le devis accepté, la confirmation porte l’en-tête', async () => {
+    // L'intercepteur a rejoué l'aperçu après « Passer outre » : la réponse le dit (`config._passeOutre`).
+    calepinageApi.calepinages.apercuResync.mockResolvedValue({
+      data: { ...APERCU_RESYNC, statut: 'accepte', corrige_apres_envoi: false }, config: { _passeOutre: true } })
+    calepinageApi.calepinages.syncDevis.mockResolvedValue(SYNC_OK)
+    rendre({ enregistrerAvant: vi.fn(async () => true), onRecharger: vi.fn() })
+    await userEvent.click(await screen.findByTestId('cal-resynchroniser-devis'))
+    expect(await screen.findByTestId('cal-devis-resync-apercu')).toHaveTextContent(`Ce devis est accepté : ${MESSAGE_FIGE_MODIFIE}`)
+    expect(screen.getByTestId('cal-devis-resync-apercu')).not.toHaveTextContent(MESSAGE_BROUILLON_MIS_A_JOUR)
+    // L'écran, lui, a envoyé l'aperçu SANS l'en-tête : la question appartient au dialogue commun.
+    expect(enTete(calepinageApi.calepinages.apercuResync.mock.calls[0][1])).toBeUndefined()
+    await userEvent.click(screen.getByTestId('cal-devis-resync-confirmer'))
+    await waitFor(() => expect(calepinageApi.calepinages.syncDevis).toHaveBeenCalledTimes(1))
+    const [, corps, config] = calepinageApi.calepinages.syncDevis.mock.calls[0]
+    expect(corps).toMatchObject({ apercu_confirme: true, jeton_apercu: APERCU_RESYNC.jeton })
+    expect(enTete(config)).toBe('directeur') // une seule question par geste
+  })
+
+  it('enregistrement passé outre : l’aperçu puis sa confirmation portent l’en-tête', async () => {
+    const enregistrerAvant = vi.fn(async () => ({ enregistre: true, passeOutre: true }))
+    calepinageApi.calepinages.syncDevis.mockResolvedValue(SYNC_OK)
+    rendre({ enregistrerAvant, onRecharger: vi.fn() })
+    await resynchroniserEtConfirmer()
+    await waitFor(() => expect(calepinageApi.calepinages.syncDevis).toHaveBeenCalledTimes(1))
+    expect(enregistrerAvant).toHaveBeenCalledWith({ silencieux: true, sansDevis: true })
+    expect(enTete(calepinageApi.calepinages.apercuResync.mock.calls[0][1])).toBe('directeur')
+    expect(enTete(calepinageApi.calepinages.syncDevis.mock.calls[0][2])).toBe('directeur')
+  })
+
+  it('sans passe-outre : ni l’aperçu ni la confirmation ne portent l’en-tête', async () => {
+    calepinageApi.calepinages.syncDevis.mockResolvedValue(SYNC_OK)
+    rendre({ enregistrerAvant: vi.fn(async () => true), onRecharger: vi.fn() })
+    await resynchroniserEtConfirmer()
+    await waitFor(() => expect(calepinageApi.calepinages.syncDevis).toHaveBeenCalledTimes(1))
+    expect(enTete(calepinageApi.calepinages.apercuResync.mock.calls[0][1])).toBeUndefined()
+    expect(enTete(calepinageApi.calepinages.syncDevis.mock.calls[0][2])).toBeUndefined()
   })
 })
 

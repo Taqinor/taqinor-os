@@ -119,6 +119,23 @@ class DocumentsSignesFigesTests(TestCase):
             self.assertIsNone(builders._octets_en_vigueur(document))
         lu.assert_not_called()
 
+    def test_pv_signe_est_fige_seulement_quand_le_gel_a_abouti(self):
+        """Passe-outre du directeur (03/12/2026) — ``pv_signe_est_fige`` :
+        vrai sans signature rangée (rien à figer) ; faux tant que le dépôt n'a
+        pas abouti (``_deposer_fige`` avale la panne de stockage) ; vrai une
+        fois figé, et il le reste quand le chantier change ensuite."""
+        self.assertTrue(builders.pv_signe_est_fige(self.chantier))
+        self._signer()
+        self.assertFalse(builders.pv_signe_est_fige(self.chantier))
+        with patch('apps.ged.services.deposit_document',
+                   side_effect=OSError('stockage indisponible')):
+            builders.figer_documents_signes(self.chantier)
+        self.assertFalse(builders.pv_signe_est_fige(self.chantier))
+        builders.figer_documents_signes(self.chantier)
+        self.assertTrue(builders.pv_signe_est_fige(self.chantier))
+        self._modifier_chantier()
+        self.assertTrue(builders.pv_signe_est_fige(self.chantier))
+
     def test_pv_signe_identique_apres_modification_du_chantier(self):
         self._signer()
         builders.figer_documents_signes(self.chantier)

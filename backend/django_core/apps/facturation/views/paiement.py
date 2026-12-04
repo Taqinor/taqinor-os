@@ -139,8 +139,65 @@ class PaiementViewSet(OrdreTotalMixin, viewsets.ReadOnlyModelViewSet):
         if self.action in ('enregistrer_avance', 'ventiler', 'rejeter',
                            'annuler_saisie', 'reaffecter'):
             return [PeutEncaisser()]
+        if self.action == 'destroy':
+            # Passe-outre du directeur — la garde d'hier pour tous (lecture des
+            # factures, puis le 405) ; le Directeur, seul à agir, doit porter
+            # le droit des gestes d'argent.
+            from .facture_gardes import PeutSupprimerPaiement
+            return [PeutSupprimerPaiement()]
         # AARG12 — lecture de l'argent bornée au module Ventes, comme les factures.
         return [LectureFactures()]
+
+    @extend_schema(responses={204: None, 409: D.ErreurDetail})
+    def destroy(self, request, pk=None):
+        """Lecture seule pour l'équipe : un paiement ne se supprime pas (il se
+        REJETTE ou sa saisie s'ANNULE), tout compte reçoit le 405 d'hier.
+
+        Passe-outre du directeur (règle fondateur du 03/12/2026) : le Directeur
+        reçoit le refus marqué, avec l'effet annoncé (reste à payer de la
+        facture, statut recalculé) ; avec l'en-tête, le paiement est supprimé et
+        la facture redérivée (``recalculer_statut_paiement``). Jamais quand le
+        paiement est sur une remise d'encaissement, vient du portail client, d'un
+        lien de paiement ou d'un mandat, est le trop-perçu d'un avoir, ou est une
+        avance ventilée (``suppression.blocage_paiement`` — 409 non marqué)."""
+        from django.db import transaction
+        from rest_framework.exceptions import MethodNotAllowed
+        from core import passe_outre
+        from apps.facturation import suppression
+        if not passe_outre.est_directeur(request.user):
+            raise MethodNotAllowed(request.method)
+        paiement = self.get_object()
+        phrase = suppression.REFUS_PAIEMENT_SEUL
+        with transaction.atomic():
+            facture = paiement.facture
+            if facture is not None:
+                # Même ordre de verrous que la suppression d'une facture :
+                # la vente, puis la facture, puis le paiement.
+                if facture.devis_id:
+                    from apps.ventes.domain.facturation_vente import (
+                        verrouiller_vente)
+                    verrouiller_vente(facture.devis)
+                Facture.objects.select_for_update().get(pk=facture.pk)
+            # ``of=('self',)`` : facture et client sont nullables (avance),
+            # PostgreSQL refuse FOR UPDATE sur le côté nullable d'une jointure.
+            paiement = Paiement.objects.select_for_update(
+                of=('self',)).select_related(
+                'facture', 'client').get(pk=paiement.pk)
+            bloque = suppression.blocage_paiement(paiement)
+            if bloque is not None:  # une impasse : jamais proposée
+                raise ConflitEtat({'detail': (
+                    f'{phrase} Passe-outre impossible : {bloque}')})
+            cible = (paiement.facture.reference if paiement.facture_id
+                     else 'avance client')
+            passe_outre.franchir(
+                {'detail': phrase}, request=request, objet=paiement,
+                action='delete',
+                geste=(f'Suppression du paiement de {paiement.montant} MAD du '
+                       f'{paiement.date_paiement} ({cible})'),
+                changes=suppression.changements_paiement(paiement),
+                effet=suppression.effet_paiement(paiement))
+            suppression.supprimer_paiement(paiement, user=request.user)
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
     @extend_schema(request=D.RejeterPaiementRequest,
                    responses=PaiementSerializer)

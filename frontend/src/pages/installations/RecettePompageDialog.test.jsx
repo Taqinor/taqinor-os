@@ -170,6 +170,13 @@ describe('RecettePompageDialog — AGR613', () => {
     expect(screen.queryByRole('button', { name: /Enregistrer la fiche/ })).not.toBeInTheDocument()
     expect(screen.getByLabelText('HMT mesurée (m)')).toBeDisabled()
   })
+
+  it('verrouillée + Directeur → modifiable (passe-outre, 03/12/2026)', () => {
+    ouvrir({ ...EXEMPLE.record, verrouillee: true }, { estDirecteur: true })
+    expect(screen.getByRole('button', { name: /Enregistrer la fiche/ })).toBeInTheDocument()
+    expect(screen.getByLabelText('HMT mesurée (m)')).not.toBeDisabled()
+    expect(screen.getByText(/modifiable par vous seul/)).toBeInTheDocument()
+  })
 })
 
 // AERR38 — mesure saisie non enregistrée : Échap demande avant de fermer.

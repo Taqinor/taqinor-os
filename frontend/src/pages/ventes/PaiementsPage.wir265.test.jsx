@@ -22,6 +22,7 @@ vi.mock('../../api/ventesApi', () => ({
 // ASEC64 — l'import est un geste d'argent : droit `encaisser` (bascule par test).
 const droits = vi.hoisted(() => ({ encaisser: true }))
 vi.mock('../../hooks/useHasPermission', () => ({
+  useEstDirecteur: () => false,
   useHasPermission: (c) => c === 'encaisser' && droits.encaisser,
   useHasRole: () => false,
   useIsAdmin: () => false,

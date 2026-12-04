@@ -175,7 +175,8 @@ const crmApi = {
   getAssignableUsers: (params) => api.get('/crm/assignable-users/', { params }),
   // Actions EN MASSE sur une sélection de leads (liste + kanban). Le corps
   // porte {ids, action, …paramètres} ; la règle métier vit côté serveur.
-  bulkLeads: (payload) => api.post('/crm/leads/bulk/', payload),
+  // Passe-outre du directeur : `config` porte l'en-tête au rejeu d'un lot.
+  bulkLeads: (payload, config) => api.post('/crm/leads/bulk/', payload, config),
   // « Déléguer mes dossiers » (17/11/2026) — contrat `lead_deleguer.json` :
   // GET = l'aperçu (dossiers / étapes ouvertes / en retard), POST = l'écriture.
   apercuDelegation: (params) => api.get('/crm/leads/deleguer/', { params }),

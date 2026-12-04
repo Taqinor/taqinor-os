@@ -1800,7 +1800,8 @@ def appliquer_au_devis(devis, cle, *, utilisateur=None):
     from django.db import transaction
 
     from apps.ventes.domain.modifiabilite import (
-        TAILLE, debut_de_geste_devis, fin_de_geste_devis, verdict)
+        TAILLE, debut_de_geste_devis, fin_de_geste_devis,
+        passe_outre_deja_accorde, verdict)
     from apps.ventes.domain.pipeline import (
         MODE_RECONCILIER, ORIGINE_RESYNCHRONISATION, IntentionDevis, appliquer)
     from apps.ventes.models import DevisActivity
@@ -1810,8 +1811,11 @@ def appliquer_au_devis(devis, cle, *, utilisateur=None):
     # QJR557 — la garde de statut du GESTE TAILLE, lue AVANT tout calcul
     # (règle #4 : lue, jamais écrite). Même refus 400 que la resynchro qui
     # suit (``ApplicationImpossible`` + ``revision_possible``).
+    # Passe-outre du directeur (vague 2) — accordé par la vue
+    # (``offres-tailles/appliquer``) : relu ici, jamais accordé ici.
     garde = verdict(devis, TAILLE)
-    if not garde['modifiable']:
+    if not garde['modifiable'] and not passe_outre_deja_accorde(
+            devis, (TAILLE,)):
         raise ApplicationImpossible(
             garde['raison_non_modifiable'] + '.',
             revision_possible=garde['revision_possible'])

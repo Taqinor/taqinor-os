@@ -1,11 +1,9 @@
-import { useState } from 'react'
 import { Button } from '../../ui'
 import installationsApi from '../../api/installationsApi'
 import { useEstDirecteur } from '../../hooks/useHasPermission'
-import { toast, useConfirmDialog } from '../../ui/confirm'
+import { useSuppressionDirecteur } from '../../hooks/useSuppressionDirecteur'
+import { useConfirmDialog } from '../../ui/confirm'
 import { canonicalStatus } from '../../features/installations/statuses'
-import { frenchError } from '../../lib/frenchError'
-import { estRefusFranchissable } from '../../lib/passeOutre'
 
 /* Le directeur peut tout (règle fondateur du 03/12/2026) — « Supprimer le
    chantier », offert au SEUL Directeur, à toute étape. L'équipe ne voit rien
@@ -28,7 +26,7 @@ const ETAPES_SANS_GEL = ['signe', 'materiel_commande', 'planifie']
 export default function SupprimerChantierDirecteur({ installation, onDeleted }) {
   const estDirecteur = useEstDirecteur()
   const { confirm } = useConfirmDialog()
-  const [busy, setBusy] = useState(false)
+  const { busy, supprimer: lancer } = useSuppressionDirecteur()
   if (!estDirecteur) return null
 
   const supprimer = async () => {
@@ -38,20 +36,9 @@ export default function SupprimerChantierDirecteur({ installation, onDeleted }) 
       description: 'Ses interventions, jalons et documents sont supprimés avec lui.',
       confirmLabel: 'Supprimer',
     }))) return
-    setBusy(true)
-    try {
-      await installationsApi.deleteInstallation(installation.id, { suppressErrorToast: true })
-      toast.success(`Chantier ${installation.reference} supprimé.`)
-      onDeleted?.()
-    } catch (err) {
-      // Le refus resté franchissable = « Annuler » dans le dialogue commun :
-      // le Directeur a choisi de ne pas passer outre, rien à ajouter.
-      if (!estRefusFranchissable(err)) {
-        toast.error(frenchError(err, 'Suppression impossible. Réessayez.'))
-      }
-    } finally {
-      setBusy(false)
-    }
+    await lancer(
+      () => installationsApi.deleteInstallation(installation.id, { suppressErrorToast: true }),
+      `Chantier ${installation.reference} supprimé.`, onDeleted)
   }
 
   return (
