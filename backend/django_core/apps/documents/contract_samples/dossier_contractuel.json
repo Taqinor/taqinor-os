@@ -39,6 +39,7 @@
         "peut_emettre": false,
         "peut_signer": false,
         "peut_rouvrir": false,
+        "peut_envoyer": true,
         "document_ged_id": 412
       },
       {
@@ -63,6 +64,7 @@
         "peut_emettre": true,
         "peut_signer": false,
         "peut_rouvrir": false,
+        "peut_envoyer": false,
         "document_ged_id": null
       },
       {
@@ -87,6 +89,7 @@
         "peut_emettre": true,
         "peut_signer": false,
         "peut_rouvrir": false,
+        "peut_envoyer": false,
         "document_ged_id": null
       },
       {
@@ -109,6 +112,7 @@
         "peut_emettre": true,
         "peut_signer": false,
         "peut_rouvrir": false,
+        "peut_envoyer": false,
         "document_ged_id": null
       },
       {
@@ -133,6 +137,7 @@
         "peut_emettre": false,
         "peut_signer": false,
         "peut_rouvrir": false,
+        "peut_envoyer": false,
         "document_ged_id": null
       }
     ]
@@ -173,6 +178,7 @@
         "peut_emettre": false,
         "peut_signer": false,
         "peut_rouvrir": false,
+        "peut_envoyer": false,
         "document_ged_id": null
       },
       {
@@ -197,6 +203,7 @@
         "peut_emettre": false,
         "peut_signer": false,
         "peut_rouvrir": false,
+        "peut_envoyer": false,
         "document_ged_id": null
       },
       {
@@ -221,6 +228,7 @@
         "peut_emettre": false,
         "peut_signer": false,
         "peut_rouvrir": false,
+        "peut_envoyer": false,
         "document_ged_id": null
       },
       {
@@ -245,6 +253,7 @@
         "peut_emettre": false,
         "peut_signer": false,
         "peut_rouvrir": false,
+        "peut_envoyer": false,
         "document_ged_id": null
       },
       {
@@ -269,6 +278,7 @@
         "peut_emettre": false,
         "peut_signer": false,
         "peut_rouvrir": false,
+        "peut_envoyer": false,
         "document_ged_id": null
       }
     ]
@@ -277,6 +287,7 @@
     "statut ∈ brouillon | emis | signe | annule ; l'acte 4 (cloture_garanties) s'arrête à « emis » (remis au client).",
     "ecarte = vrai pour la variante de livraison dont la jumelle est émise ou signée.",
     "prochaine_action = le premier acte non terminé dans l'ordre des rangs, null quand tout est fait ou que le chantier est annulé.",
-    "Montants en chaîne décimale « 98500.00 » (jamais un nombre flottant) ; null quand le chantier n'a pas de devis."
+    "Montants en chaîne décimale « 98500.00 » (jamais un nombre flottant) ; null quand le chantier n'a pas de devis.",
+    "peut_envoyer = vrai pour un acte émis ou signé d'un chantier non annulé, quand l'utilisateur a les droits d'écriture des actes (ceux du geste « Émettre ») : le geste « Envoyer par WhatsApp » (acte_contractuel.json, exemple_whatsapp)."
   ]
 }

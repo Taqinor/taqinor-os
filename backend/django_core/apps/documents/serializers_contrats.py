@@ -60,6 +60,7 @@ class ResumeActeSerializer(serializers.Serializer):
     peut_emettre = serializers.BooleanField()
     peut_signer = serializers.BooleanField()
     peut_rouvrir = serializers.BooleanField()
+    peut_envoyer = serializers.BooleanField()
     document_ged_id = serializers.IntegerField(allow_null=True)
 
 
@@ -133,6 +134,15 @@ class ModeleActeReponseSerializer(serializers.Serializer):
     detail = serializers.CharField()
 
 
+class EnvoiWhatsappSerializer(serializers.Serializer):
+    """Le message prêt à partir (rien n'est envoyé) : ``wa_url`` ouvre
+    WhatsApp sur le numéro du client, ``url`` est le lien public du PDF."""
+    wa_url = serializers.CharField()
+    phone = serializers.CharField()
+    message = serializers.CharField()
+    url = serializers.CharField()
+
+
 # ── Corps reçus ─────────────────────────────────────────────────────────────
 
 class CorpsPatchSerializer(serializers.Serializer):
@@ -154,3 +164,9 @@ class CorpsSignerSerializer(serializers.Serializer):
 class CorpsMarquerSigneSerializer(serializers.Serializer):
     signataire_nom = serializers.CharField(max_length=150)
     signe_le = serializers.DateField(required=False, allow_null=True)
+
+
+class CorpsWhatsappSerializer(serializers.Serializer):
+    """``{langue}`` : la langue du PDF remis et du message (défaut fr)."""
+    langue = serializers.ChoiceField(choices=T.LANGUES, required=False,
+                                     default=T.LANGUE_DEFAUT)

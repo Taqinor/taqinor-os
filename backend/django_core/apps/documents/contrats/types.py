@@ -142,3 +142,5 @@ CODE_ETAT = 'etat_invalide'
 CODE_MONTANT_FIGE = 'montant_fige'
 #: Variante « tranche réglée » sans les encaissements qu'elle affirme (409).
 CODE_PAIEMENT_NON_ENREGISTRE = 'paiement_non_enregistre'
+#: Envoi par WhatsApp : la fiche du client ne porte aucun numéro utilisable (409).
+CODE_SANS_TELEPHONE = 'sans_telephone'

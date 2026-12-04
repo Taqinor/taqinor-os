@@ -20,6 +20,7 @@ const { documentsApiMock } = vi.hoisted(() => ({
     signerActe: vi.fn(),
     marquerActeSigne: vi.fn(),
     enregistrerModeleActe: vi.fn(),
+    whatsappActe: vi.fn(),
   },
 }))
 vi.mock('../../../api/documentsApi', () => ({ default: documentsApiMock }))
@@ -134,6 +135,7 @@ describe('Onglet Contrats', () => {
   const sansDroits = (d) => {
     d.actes = d.actes.map((a) => ({
       ...a, peut_modifier: false, peut_emettre: false, peut_signer: false, peut_rouvrir: false,
+      peut_envoyer: false,
     }))
     return d
   }
@@ -144,6 +146,7 @@ describe('Onglet Contrats', () => {
     monter()
     await screen.findByText("Contrat d'installation")
     for (const nom of GESTES_ECRITURE) expect(screen.queryByRole('button', { name: nom })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Envoyer par WhatsApp' })).toBeNull()
     expect(screen.getAllByRole('button', { name: 'Aperçu (PDF)' })).toHaveLength(5)
   })
 
@@ -283,5 +286,61 @@ describe('Onglet Contrats', () => {
     const acte = dossier().actes.find((a) => a.titre === 'Réception des travaux')
     await user.click(within(carte('Réception des travaux')).getByRole('button', { name: 'Aperçu (PDF)' }))
     expect(ouvrirApercu.mock.calls[0][0]).toBe(`${acte.titre} — ${acte.reference} (brouillon — mention PROJET)`)
+  })
+
+  describe('Envoyer par WhatsApp', () => {
+    const envoi = () => exempleContrat('documents', 'acte_contractuel', 'exemple_whatsapp')
+    let ouvrir
+    beforeEach(() => {
+      ouvrir = vi.spyOn(window, 'open').mockImplementation(() => null)
+      documentsApiMock.whatsappActe.mockResolvedValue({ data: envoi() })
+    })
+    afterEach(() => ouvrir.mockRestore())
+
+    it('le geste suit peut_envoyer : offert sur l’acte signé, jamais sur un brouillon', async () => {
+      monter()
+      await screen.findByText("Contrat d'installation")
+      expect(within(carte("Contrat d'installation")).getByRole('button', { name: 'Envoyer par WhatsApp' })).toBeInTheDocument()
+      expect(screen.getAllByRole('button', { name: 'Envoyer par WhatsApp' })).toHaveLength(1)
+      expect(within(carte('Réception des travaux')).queryByRole('button', { name: 'Envoyer par WhatsApp' })).toBeNull()
+    })
+
+    it('montre le message du serveur, puis n’ouvre WhatsApp qu’au clic « Ouvrir WhatsApp »', async () => {
+      const user = userEvent.setup()
+      monter()
+      await screen.findByText("Contrat d'installation")
+      const contrat = dossier().actes[0]
+      await user.click(within(carte(contrat.titre)).getByRole('button', { name: 'Envoyer par WhatsApp' }))
+      expect(documentsApiMock.whatsappActe).toHaveBeenCalledWith(contrat.id, 'fr')
+      const boite = await screen.findByRole('dialog')
+      expect(within(boite).getByText(`Envoyer par WhatsApp — ${contrat.reference}`)).toBeInTheDocument()
+      expect(within(boite).getByText(/Rien n’est encore envoyé/)).toBeInTheDocument()
+      expect(within(boite).getByText(/Voici votre document/)).toHaveTextContent(envoi().url)
+      expect(ouvrir).not.toHaveBeenCalled()
+      await user.click(within(boite).getByRole('button', { name: 'Ouvrir WhatsApp' }))
+      expect(ouvrir).toHaveBeenCalledWith(envoi().wa_url, '_blank', 'noopener')
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    })
+
+    it('demande le lien dans la langue choisie pour les documents', async () => {
+      const user = userEvent.setup()
+      monter()
+      await screen.findByText("Contrat d'installation")
+      await user.click(screen.getByRole('button', { name: 'العربية' }))
+      await user.click(within(carte("Contrat d'installation")).getByRole('button', { name: 'Envoyer par WhatsApp' }))
+      expect(documentsApiMock.whatsappActe).toHaveBeenCalledWith(dossier().actes[0].id, 'ar')
+    })
+
+    it('client sans numéro : le refus du serveur s’affiche sur l’acte, rien ne s’ouvre', async () => {
+      documentsApiMock.whatsappActe.mockRejectedValue(refus('exemple_409_sans_telephone'))
+      const user = userEvent.setup()
+      monter()
+      await screen.findByText("Contrat d'installation")
+      await user.click(within(carte("Contrat d'installation")).getByRole('button', { name: 'Envoyer par WhatsApp' }))
+      const alerte = await within(carte("Contrat d'installation")).findByRole('alert')
+      expect(alerte).toHaveTextContent(exempleContrat('documents', 'acte_contractuel', 'exemple_409_sans_telephone').detail)
+      expect(screen.queryByRole('dialog')).toBeNull()
+      expect(ouvrir).not.toHaveBeenCalled()
+    })
   })
 })
