@@ -176,6 +176,7 @@ frontend/src/features/adsengine/adsengineApi.contractGuard.pub115.test.mjs  # AT
 frontend/src/features/calepinage/__tests__/panneau_calques.test.jsx  # ATST53 stock gele
 frontend/src/features/calepinage/budget.test.mjs  # ATST53 stock gele
 frontend/src/features/calepinage/documents/exportProjet.test.mjs  # ATST53 stock gele
+frontend/src/features/calepinage/themeAtelier.test.mjs  # ACAL1977 (2026-12-04) lit des feuilles CSS, non executables sous node --test
 frontend/src/features/ged/GedNavigatorDataTable.test.mjs  # ATST53 stock gele
 frontend/src/features/ged/GedSearchDataTable.test.mjs  # ATST53 stock gele
 frontend/src/features/installations/TourneeStopsDedup.test.mjs  # ATST53 stock gele
