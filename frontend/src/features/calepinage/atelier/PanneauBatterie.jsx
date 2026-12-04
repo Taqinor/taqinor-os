@@ -136,6 +136,7 @@ function DeclarationBatterie({ id, onRelancer, reserve = null, secours = null, s
     .then((res) => {
       const lue = res?.data?.entree ?? {}
       setEntree(lue)
+      setAvertissements(avertissementsDeclaration(res)) // ACAL1667 — l'avertissement servi se relit à la réouverture
       setEtat(garderMasques(depuisEntree(lue), garder)) // ACAL1666 — les champs masqués survivent à la relecture
     })
     .catch(() => { setEntree({}); setEtat(depuisEntree({})) }), [id])

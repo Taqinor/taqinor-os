@@ -1051,6 +1051,15 @@ describe('PanneauBatterie — champs lisibles et refus en mots (ACAL1644)', () =
     expect(screen.getByTestId('acal167-avertissements')).not.toHaveTextContent('sans rapport')
   })
 
+  it('ACAL1667 — à la réouverture, l’avertissement servi par le GET (forme du contrat) se lit sans réenregistrer', async () => {
+    const AVIS = 'Le groupe démarre sous le seuil de veille : il ne tournera jamais (démarrage à 20 %, veille à 30 %).'
+    calepinageApi.calepinages.entreeElectrique.mockResolvedValue({ data: { ...VIDE, avertissements: [AVIS] } })
+    rendreExpert()
+    await screen.findByTestId('acal167-declaration')
+    expect(await screen.findByTestId('acal167-avertissements')).toHaveTextContent(AVIS)
+    expect(calepinageApi.calepinages.enregistrerEntreeElectrique).not.toHaveBeenCalled()
+  })
+
   it('ACAL1668 — sans devis lié, la liste des batteries du stock (celle du comparateur) pose batterie.produit', async () => {
     const donnees = donneesSimulees()
     const stock = donnees.batterie.capacites_candidates.capacites_stock
