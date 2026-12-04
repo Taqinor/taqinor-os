@@ -204,7 +204,7 @@ function LigneSansSource({ sansSource }) {
   )
 }
 
-export default function DemarrageRapide({ reglages, peutApprouver, onChange, autonome }) {
+export default function DemarrageRapide({ reglages, peutApprouver, onChange, autonome, onLecture }) {
   const [profil, setProfil] = useState(null)
   const [erreur, setErreur] = useState(null)
   // La LECTURE du profil (≈ 8 s sous charge) : en cours tant que ni profil ni échec ; l'échec a sa place dans le tableau.
@@ -246,6 +246,10 @@ export default function DemarrageRapide({ reglages, peutApprouver, onChange, aut
     return () => { annule = true }
   }, [lecture])
   const relire = () => { setEchecLecture(false); setProfil(null); setLecture((n) => n + 1) }
+  // ACAL1737 — la page qui nous porte sait quand la carte a pris sa hauteur (profil lu OU échec) : un défilement vers
+  // une ancre placée plus bas ne part qu'ensuite, sinon la carte grandit après lui et repousse la section hors écran.
+  const lectureFinie = profil !== null || echecLecture
+  useEffect(() => { if (lectureFinie) onLecture?.() }, [lectureFinie, onLecture])
 
   // Seul sur sa route : la page est une colonne qui remplit la fenêtre (titre, tableau qui défile dans sa carte,
   // pied collé en bas — maquette), quelle que soit la hauteur de la fenêtre.
