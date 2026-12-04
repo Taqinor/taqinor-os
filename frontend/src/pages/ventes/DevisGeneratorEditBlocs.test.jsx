@@ -181,6 +181,24 @@ describe('ACAL1205 —Auto-remplir attend l\'étude horaire (taille « avec batt
     expect(composerDevis.mock.calls[0][0].dimensionnement_avec).toMatchObject({ nb_panneaux: 8, kwc: 5.68 })
   })
 
+  // Trace T6 — lead AVEC factures : `LEAD_APPLIQUE` pose `attenteMoteur` (le moteur serveur n'a pas encore
+  // rendu la taille), `nbPanneaux` est vide donc `kwp` vaut 0 : le premier clic ne doit JAMAIS dire « Aucune taille ».
+  it('lead à factures, moteur encore attendu (kwp 0) ⇒ « en cours », jamais « Aucune taille » ; la taille arrivée, le même clic compose', async () => {
+    const { etat, composerDevis, ctx, monte } = await bancAutoFill()
+    const attente = { nbPanneaux: '', attenteMoteur: true, touche: {} }
+    const { result, rerender } = monte(ctx({ kwp: 0, selectedLead: { id: 7, facture_hiver: '1200' }, sizing: attente }))
+    await act(async () => { await result.current.handleAutoFill() })
+    expect(composerDevis).not.toHaveBeenCalled()
+    expect(etat.erreurs.autofill).toMatch(/Dimensionnement en cours/)
+    expect(JSON.stringify(etat.erreurs.autofill)).not.toMatch(/Aucune taille/)
+    await act(async () => {
+      rerender(ctx({ kwp: 4.26, selectedLead: { id: 7, facture_hiver: '1200' }, sizing: { nbPanneaux: '6', attenteMoteur: false, touche: {} } }))
+    })
+    await waitFor(() => expect(etat.erreurs.autofill).toMatch(/Dimensionnement prêt/))
+    await act(async () => { await result.current.handleAutoFill() })
+    expect(composerDevis).toHaveBeenCalledTimes(1)
+  })
+
   // Revue 4 — `chargement` repasse à vrai à CHAQUE changement des lignes (clé de l'aperçu = leur TTC) alors que
   // l'étude est déjà là : Auto-remplir, « Appliquer cette taille » et « Recalculer » (compteur de composition) composent.
   const etude = { dimensionnement: {
