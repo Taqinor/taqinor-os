@@ -578,7 +578,7 @@ class SchemaElectriqueNouveauxRendusTests(SimpleTestCase):
     def test_coupure_et_niveau_courant(self):
         from apps.ventes.domain import regles_calcul as rc
         self.assertEqual(rc.COUPURE_SCHEMA_ELECTRIQUE, (2026, 11, 27))
-        self.assertEqual(rc.REGLES_COURANTES, rc.REGLES_SENSIBILITES_1911)
+        self.assertEqual(rc.REGLES_COURANTES, rc.REGLES_POSE_REELLE_2111)  # bascule 15 (lot 12)
 
     def test_ouvert_aux_brouillons_et_aux_envois_depuis_la_coupure(self):
         from apps.ventes.domain.regles_calcul import schema_electrique_ouvert
@@ -597,7 +597,7 @@ class SchemaElectriqueNouveauxRendusTests(SimpleTestCase):
         client qui l'a soulevée), envoyé la veille fermé ; niveau courant inchangé."""
         from apps.ventes.domain import regles_calcul as rc
         self.assertEqual(rc.COUPURE_SCHEMA_ATS_SRM, (2026, 12, 2))
-        self.assertEqual(rc.REGLES_COURANTES, rc.REGLES_SENSIBILITES_1911)
+        self.assertEqual(rc.REGLES_COURANTES, rc.REGLES_POSE_REELLE_2111)  # bascule 15 (lot 12)
         jour = datetime.datetime(2026, 12, 2, 8, 30)
         veille = datetime.datetime(2026, 12, 1, 18, 0)
         self.assertTrue(rc.schema_ats_srm_ouvert(None))
@@ -664,7 +664,7 @@ class ToitPlatNouveauxRendusTests(SimpleTestCase):
     def test_coupure_et_niveau_courant(self):
         from apps.ventes.domain import regles_calcul as rc
         self.assertEqual(rc.COUPURE_TOIT_PLAT, (2026, 11, 28))
-        self.assertEqual(rc.REGLES_COURANTES, 14)
+        self.assertEqual(rc.REGLES_COURANTES, 15)  # bascule 15 (lot 12)
 
     def test_ouvert_aux_brouillons_et_aux_envois_depuis_la_coupure(self):
         from apps.ventes.domain.regles_calcul import toit_plat_ouvert

@@ -1498,11 +1498,11 @@ class MoteurSansToitPlanParDefautTests(TCL._emprunt(TCL.FigeageDevisAutoTests, *
     def test_niveau_courant_identique_avec_et_sans_le_plan(self):
         from apps.ventes.domain import regles_calcul as RC
 
-        self.assertEqual(RC.REGLES_COURANTES, RC.REGLES_SENSIBILITES_1911)  # le niveau 15 reste dormant
+        quatorze = RC.REGLES_SENSIBILITES_1911  # bascule 15 : le niveau 14 joué explicitement
         company, lead = self._cas('res_facture_dirhams')
-        resultat, simule = self._calculer(company, lead)
+        resultat, simule = self._calculer(company, lead, niveau=quatorze)
         simule.assert_not_called()  # mutant « ouvrir le plan au niveau 14 » : rouge
-        sans, _s = self._calculer(company, lead, ouvert=False)
+        sans, _s = self._calculer(company, lead, niveau=quatorze, ouvert=False)
         self.assertEqual(TCL._json(resultat.sortie()), TCL._json(sans.sortie()))
         self.assertEqual(TCL._json(resultat.etude_params), TCL._json(sans.etude_params))
         self.assertNotIn('production_plan_par_defaut', resultat.absents)

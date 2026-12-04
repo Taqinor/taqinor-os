@@ -311,12 +311,12 @@ class UneSeuleEconomieAvecBatterieTests(SimpleTestCase):
         from types import SimpleNamespace
 
         from apps.ventes.domain.regles_calcul import (
-            REGLES_COURANTES, REGLES_ORIGINE, REGLES_SENSIBILITES_1911)
+            REGLES_COURANTES, REGLES_ORIGINE, REGLES_POSE_REELLE_2111)
         from apps.ventes.quote_engine.etude_restitution import economie_unique_ouverte
         from apps.ventes.quote_engine.residential import sample_data
         from apps.ventes.quote_engine.residential.renderer import synthese_economies
         # Le drapeau historique lu par la page 1 est celui du niveau courant.
-        self.assertEqual(REGLES_COURANTES, REGLES_SENSIBILITES_1911)
+        self.assertEqual(REGLES_COURANTES, REGLES_POSE_REELLE_2111)  # bascule 15 (lot 12)
         brouillon = dict(statut='brouillon', date_envoi=None, date_creation=None,
                          mode_installation='residentiel')
         ancien = SimpleNamespace(regles_calcul=REGLES_ORIGINE, **brouillon)
