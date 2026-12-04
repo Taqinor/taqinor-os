@@ -54,6 +54,7 @@ import { type Obstacle } from '../../lib/obstacles';
 import { CALQUE_CONTOUR, CALQUE_COTES, cotesDesAretes, monterCotesAretes, texteCote } from './cotesAretes'; // ACAL1328, ACAL2042
 import { CALQUES_EDITION, poserEtapeAtelier, poserPresentation } from './presentationCarte'; // ACAL1328 ; suites v2 — l'étape
 import { peindreBande, phraseTaillesDuChiffrage, texteEconomie, texteTotalProduction } from './affichageErp'; // ACAL1612, T4-X9-007
+import { partRaccordeeTotale } from './chiffresVariante'; // lot 11
 import { type CardData } from './types'; // ACAL1612
 
 const A: LngLat = [-7.6, 33.5];
@@ -1295,6 +1296,18 @@ describe('ACAL1612 — bande sans taux inventé ; Total qui nomme la simulation'
     expect(texteTotalProduction(4362, 3.6, true, { ...(SERVI as object), ...sim } as never)).toBe(
       `${(5000).toLocaleString('fr-FR')} kWh/an · simulation : ${(5131).toLocaleString('fr-FR')} kWh/an (écart − 3 %)`);
     expect(texteTotalProduction(4362, 3.6, false, sim as never)).toBe(`${(4362).toLocaleString('fr-FR')} kWh/an`); // site public : le texte d'avant
+  });
+  it('lot 11 — Total ERP : la production servie (au kWc de TOUS les posés) ne compte que la part raccordée de la toiture', () => {
+    const coloration = (raccordes: number[]) => ({
+      colorByModule: new Map(['z1#1', 'z1#2', 'z2#1', 'z2#2', 'z2#3'].map((id) => [id, 0])),
+      labelByModule: new Map(raccordes.map((i) => [['z1#1', 'z1#2', 'z2#1', 'z2#2', 'z2#3'][i], 'chaîne 1'])),
+    });
+    expect(partRaccordeeTotale(coloration([0, 1, 2, 3]))).toBe(0.8);
+    expect(partRaccordeeTotale(coloration([]))).toBeNull(); // aucune chaîne : rien à ramener
+    expect(partRaccordeeTotale(null)).toBeNull();
+    expect(texteTotalProduction(4362, 3.6, true, SERVI, 0.8)).toBe(`${(4000).toLocaleString('fr-FR')} kWh/an`);
+    expect(texteTotalProduction(4362, 3.6, true, SERVI, 1)).toBe(texteTotalProduction(4362, 3.6, true, SERVI));
+    expect(texteTotalProduction(4362, 3.6, false, null, 0.8)).toBe(`${(4362).toLocaleString('fr-FR')} kWh/an`); // site public inchangé
   });
 });
 

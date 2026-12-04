@@ -21,19 +21,25 @@ export function partRaccordeeDuPan(
   return r && r.nommes > 0 && r.raccordes > 0 ? r.raccordes / r.nommes : null;
 }
 
-type ColorationServie = { colorByModule: ReadonlyMap<string, unknown>; labelByModule: ReadonlyMap<string, string> };
+/** Lot 11 (production) — la même part, sur TOUTE la toiture (le Total) : modules raccordés ÷ modules nommés, tous pans. */
+export function partRaccordeeTotale(coloration: ColorationServie | null | undefined): number | null {
+  const r = raccordementServi(coloration, null);
+  return r && r.nommes > 0 && r.raccordes > 0 ? r.raccordes / r.nommes : null;
+}
+
+type ColorationServie ={ colorByModule: ReadonlyMap<string, unknown>; labelByModule: ReadonlyMap<string, string> };
 
 /** Lot 11 (production) — les modules d'un pan que la table d'affectation SERVIE nomme, et ceux qu'une chaîne raccorde.
- *  `null` sans table. Même lecture que `partRaccordeeDuPan` (modules `<pan>#<n>`). */
+ *  `null` sans table. Même lecture que `partRaccordeeDuPan` (modules `<pan>#<n>`) ; `clePan` nul : tous les pans. */
 export function raccordementServi(
   coloration: ColorationServie | null | undefined,
-  clePan: string,
+  clePan: string | null,
 ): { nommes: number; raccordes: number } | null {
   if (!coloration) return null;
   let nommes = 0;
   let raccordes = 0;
   for (const id of coloration.colorByModule.keys()) {
-    if (!id.startsWith(`${clePan}#`)) continue;
+    if (clePan != null && !id.startsWith(`${clePan}#`)) continue;
     nommes += 1;
     if (coloration.labelByModule.has(id)) raccordes += 1;
   }

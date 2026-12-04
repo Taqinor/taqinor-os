@@ -173,10 +173,11 @@ export function productionServie(chiffrage: ChiffrageAtelier | null | undefined,
 
 /** ACAL1418 — le Total « Production estimée » : la production SERVIE à kWc égal (comme la carte), sinon l'estimation du
  *  navigateur, DITE « estimation » dans l'ERP. Site public (`erp` faux) : le texte d'avant. */
-export function texteTotalProduction(annualKwh: number, kwc: number | null, erp: boolean, chiffrage: ChiffrageAtelier | null | undefined): string {
+export function texteTotalProduction(annualKwh: number, kwc: number | null, erp: boolean, chiffrage: ChiffrageAtelier | null | undefined, part: number | null = null): string {
   if (!erp) return annualKwh > 0 ? `${fmt(Math.round(annualKwh))} kWh/an` : '—';
   if (estPompage(chiffrage)) return '—'; // ACAL1268
-  const servie = productionServie(chiffrage, kwc);
+  const brute = productionServie(chiffrage, kwc); // lot 11 — servie au kWc de TOUS les posés : ramenée à la part raccordée
+  const servie = brute == null ? null : brute * (part ?? 1);
   if (servie != null) return `${fmt(Math.round(servie))} kWh/an${texteSimulation(servie, chiffrage)}`;
   // ACAL2022 (T4-X2-006) — une simulation à jour existe : l'estimation de l'atelier n'est plus montrée à côté d'elle.
   const p50 = p50ADate(chiffrage);
