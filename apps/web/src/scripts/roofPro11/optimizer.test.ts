@@ -1302,6 +1302,27 @@ describe('R2-16/17 — carte de résultat : production, bande, estimation, pose 
     expect(huit).toBeLessThan(tous);
   });
 
+  // Lot 11 (production) — ERP : la production SERVIE (conception au kWc de la pose) comptait aussi les panneaux posés
+  // qu'aucune chaîne ne raccorde (ACAL1914 n'appliquait la part raccordée qu'à l'estimation du navigateur). Un panneau non
+  // raccordé ne produit rien : la carte et sa bande « Année 1 » comptent les seuls raccordés et disent combien sont laissés de côté.
+  it('lot 11 — ERP : la production servie de la carte ne compte que les panneaux raccordés et dit combien sont laissés de côté', () => {
+    const table = (n: number, raccordes: number) => {
+      const colorByModule = new Map<string, unknown>(); const labelByModule = new Map<string, string>();
+      for (let i = 1; i <= n; i++) { colorByModule.set(`z1#${i}`, [0, 0, 0]); if (i <= raccordes) labelByModule.set(`z1#${i}`, 'chaîne 1'); }
+      return { colorByModule, labelByModule, legend: [] };
+    };
+    const tous = erp(servi(), { activeAreaId: 'z1', affectationColoration: table(10, 10) });
+    const huit = erp(servi(), { activeAreaId: 'z1', affectationColoration: table(10, 8) });
+    try {
+      expect(tous.t('rp9-reco-prod')).toBe(`${fmt(12345)} kWh/an`); // tous raccordés : le chiffre servi, tel quel
+      expect(tous.doc.getElementById('rp9-reco-non-raccordes')).toBeNull();
+      expect(huit.t('rp9-reco-prod')).toBe(`${fmt(Math.round((12345 * 8) / 10))} kWh/an`); // la conception, au prorata des 8 raccordés
+      expect(huit.t('rp9-reco-non-raccordes')).toBe('2 panneaux posés ne sont raccordés à aucune chaîne : la production ne compte que les 8 panneaux raccordés.');
+      expect(huit.t('rp9-reco-band')).toContain(`Année 1 ~${fmt(Math.round((12345 * 8) / 10))} kWh/an`);
+      expect(huit.t('rp9-reco-band')).not.toMatch(MAD); // l'économie servie compte les 10 posés : jamais montrée à côté
+    } finally { tous.fin(); huit.fin(); }
+  });
+
   it('PRODUCTION : la production SERVIE à kWc égal ; l’estimation sinon (jamais une valeur servie pour un autre kWc)', () => {
     const base = erp(null);
     const estimation = base.t('rp9-reco-prod');

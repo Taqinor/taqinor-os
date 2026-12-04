@@ -9,7 +9,9 @@
 //   2. Présent → la ligne + la cascade apparaissent, avec les bons chiffres/libellés
 //      FR, et un second rendu ne les duplique pas (idempotent).
 import { describe, expect, it } from 'vitest';
-import { createProdWindow, type ProdWindowDom } from '../src/scripts/roofPro11/prodWindow';
+import { createProdWindow, productionAffichee, type ProdWindowDom } from '../src/scripts/roofPro11/prodWindow';
+import { createConsumption, type ConsumptionDom } from '../src/scripts/roofPro11/consumption';
+import { emptyCurve } from '../src/lib/applianceConsumption';
 import { createGraphs } from '../src/scripts/roofPro11/graphs';
 import type { Ctx } from '../src/scripts/roofPro11/context';
 import type { BankableProduction } from '../src/scripts/roofPro11/types';
@@ -316,5 +318,124 @@ describe('prodWindow — kWc du module désigné du pan, comme le bandeau', () =
     const ctx = ctxAvec('produit-7', { prodPerKwc: fallbackPerKwc(), prodPlaneKey: '33.5000,-7.6000,10,0,free' });
     createProdWindow(ctx, makeDom(), deps(ctx)).updateProductionWindow(cfg);
     expect(ctx.prodScaled?.placedKwc).toBeCloseTo(3.55, 9);
+  });
+});
+
+// Lot 10 (production-un-chiffre) — la fenêtre « Production estimée » et la carte de la pose
+// (`optimizer.ts::renderConfig`) disent la MÊME production : le dérate ombrage × horizon de
+// `facteurDerateAnnuel` s'applique aux deux, jamais à la carte seule.
+describe('prodWindow — même dérate ombrage × horizon que la carte de la pose', () => {
+  const chiffre = (id: string): number =>
+    Number((document.getElementById(id)?.textContent ?? '').replace(/[^\d]/g, ''));
+
+  it('ombrage 0,8 × horizon 0,9 : têtes de l’année et du mois réduites de 28 %', async () => {
+    const { facteurDerateAnnuel } = await import('../src/scripts/roofPro11/optimizer');
+    setupDom();
+    const ctx = Object.assign(makeCtx(null), { shadeAnnualFactor: 0.8, horizonAnnualFactor: 0.9 });
+    const brut = makeProd().annualKwh;
+    expect(facteurDerateAnnuel(ctx)).toBeCloseTo(0.72, 12);
+    const pw = makeProdWindow(ctx);
+
+    pw.renderProdWindow();
+    expect(chiffre('prod-headline')).toBe(Math.round(brut * facteurDerateAnnuel(ctx)));
+    // La production rangée du contexte (lue par la conso) n'est pas touchée.
+    expect(ctx.prodScaled?.annualKwh).toBe(brut);
+
+    ctx.prodScope = 'month';
+    pw.renderProdWindow();
+    expect(chiffre('prod-headline')).toBe(Math.round(makeProd().monthlyKwh[0] * 0.72));
+  });
+
+  it('sans ombrage ni horizon (facteurs 1) : rendu inchangé', () => {
+    setupDom();
+    const ctx = Object.assign(makeCtx(null), { shadeAnnualFactor: 1, horizonAnnualFactor: 1 });
+    makeProdWindow(ctx).renderProdWindow();
+    expect(chiffre('prod-headline')).toBe(makeProd().annualKwh);
+  });
+
+  // Revue 18 (B1) — les chemins « Jour » (jour type et date choisie) : tête ET courbe dératées.
+  const DATE_CHOISIE = { month: 0, day: 15, hourlyKw: Array.from({ length: 24 }, (_, h) => (h >= 7 && h <= 18 ? 0.5 : 0)), dailyKwh: 6, yearsAveraged: 10 };
+  // Jour type à 1 kW/h (24 kWh/jour) : la tête arrondie au kWh distingue 24 de 17.
+  const prodJour = (): ScaledProduction => ({ ...makeProd(), typicalDayByMonth: Array.from({ length: 12 }, () => new Array(24).fill(1)) });
+  // La courbe est normalisée sur son propre maximum (aucune graduation en kW) : on lit donc ce
+  // que la fenêtre PASSE au graphe (production et date), pas le SVG.
+  const rendreJour = (extra: Record<string, unknown>) => {
+    setupDom();
+    const ctx = Object.assign(makeCtx(null), { prodScope: 'day', prodScaled: prodJour(), ...extra });
+    const graphs = createGraphs(ctx);
+    const vus: Array<{ prod: ScaledProduction; date: unknown }> = [];
+    const espion = { ...graphs, renderDayGraph: (p: ScaledProduction, d?: unknown) => { vus.push({ prod: p, date: d }); return graphs.renderDayGraph(p, d as never); } };
+    createProdWindow(ctx, makeDom(), { graphs: espion, renderConsumption: () => {}, renderLayoutPanel: () => {}, snapshotActiveAreaResult: () => {}, renderAreasPanel: () => {} }).renderProdWindow();
+    return { tete: document.getElementById('prod-headline')?.textContent ?? '', vu: vus[vus.length - 1] };
+  };
+
+  it('Jour (jour type) : tête et courbe = celles de la production réduite du même facteur', () => {
+    const f = 0.8 * 0.9;
+    const derate = rendreJour({ shadeAnnualFactor: 0.8, horizonAnnualFactor: 0.9 });
+    const attendu = rendreJour({ prodScaled: productionAffichee(prodJour(), f) });
+    const brut = rendreJour({});
+    expect(derate.tete).toBe(attendu.tete);
+    expect(derate.tete).not.toBe(brut.tete);
+    expect(derate.vu.prod.typicalDayByMonth[0]).toEqual(new Array(24).fill(f));
+    expect(derate.vu.date).toBeNull();
+  });
+
+  it('Jour (date choisie) : tête = kWh de la date × facteur, courbe = profil de la date × facteur', () => {
+    const f = 0.8 * 0.9;
+    const derate = rendreJour({ shadeAnnualFactor: 0.8, horizonAnnualFactor: 0.9, prodDay: 15, prodSpecificDate: DATE_CHOISIE });
+    const dateReduite = { ...DATE_CHOISIE, hourlyKw: DATE_CHOISIE.hourlyKw.map((v) => v * f), dailyKwh: DATE_CHOISIE.dailyKwh * f };
+    const attendu = rendreJour({ prodDay: 15, prodSpecificDate: dateReduite });
+    const brut = rendreJour({ prodDay: 15, prodSpecificDate: DATE_CHOISIE });
+    expect(derate.tete).toBe(attendu.tete);
+    expect(derate.tete).not.toBe(brut.tete);
+    expect(derate.vu.date).toEqual(dateReduite);
+    // Facteurs 1 : la date est passée telle quelle.
+    const neutre = rendreJour({ shadeAnnualFactor: 1, horizonAnnualFactor: 1, prodDay: 15, prodSpecificDate: DATE_CHOISIE });
+    expect(neutre.tete).toBe(brut.tete);
+    expect(neutre.vu.date).toBe(DATE_CHOISIE);
+  });
+});
+
+// Revue 18 (B2) — le panneau « Affiner ma consommation » de la même page lit LA production de la fenêtre :
+// sa courbe, son autoconsommation et ses économies partent de la série réduite (`productionDeLaPage`),
+// jamais de `ctx.prodScaled` brut. Vrai `createConsumption`, vrai rendu DOM.
+describe('consommation — même production que la fenêtre (dérate ombrage × horizon)', () => {
+  const DATE = { month: 6, day: 15, hourlyKw: Array.from({ length: 24 }, (_, h) => (h >= 7 && h <= 18 ? 0.5 : 0)), dailyKwh: 6, yearsAveraged: 10 };
+
+  function monterConso(extra: Record<string, unknown>) {
+    document.body.innerHTML = '';
+    const el = (id: string) => { const e = document.createElement('div'); e.id = id; document.body.appendChild(e); return e; };
+    const dom = new Proxy({ consWindowEl: el('cw'), consSelfEl: el('cself'), consSavingsEl: el('csav'), consGraphEl: el('cgraph'), consMonthlyChartEl: el('cmois') } as Partial<ConsumptionDom>,
+      { get: (t, k) => (t as Record<string | symbol, unknown>)[k] ?? null }) as ConsumptionDom;
+    const ctx = {
+      centroidLat: 33.57, neededPanels: 0, neededAuto: true, consMode: true, consCurve: emptyCurve(), consHandEdited: false,
+      consAppliances: [], consDailyTarget: 0, consApplCounter: 0, consSeasonal: false, consSummerFactor: 1, consWinterFactor: 1,
+      prodMonth: 5, prodPanels: 20, prodScaled: makeProd(), prodSpecificDate: null, opts: { reducedMotion: true }, ...extra,
+    } as unknown as Ctx;
+    const cons = createConsumption(ctx, dom, { renderActive: () => undefined, clampNeeded: (n) => n, monthlyBill: () => 1500, fmt1: (n) => n.toFixed(1) });
+    cons.renderConsumption();
+    const figures = ['cself', 'csav', 'cgraph', 'cmois'].map((id) => document.getElementById(id)?.innerHTML ?? '');
+    return { cons, figures };
+  }
+
+  it('ombrage 0,8 × horizon 0,9 : courbe, autoconsommation et économies = celles de la production de la fenêtre', () => {
+    const derate = { shadeAnnualFactor: 0.8, horizonAnnualFactor: 0.9 };
+    const reduite = monterConso(derate);
+    expect(reduite.cons.productionHourly()).toEqual(makeProd().typicalDayByMonth[5].map((v) => v * (0.8 * 0.9)));
+    // Mêmes chiffres qu'un panneau qui recevrait directement la série affichée par la fenêtre.
+    const commeLaFenetre = monterConso({ prodScaled: productionAffichee(makeProd(), 0.8 * 0.9) });
+    expect(reduite.figures).toEqual(commeLaFenetre.figures);
+    expect(reduite.figures).not.toEqual(monterConso({}).figures);
+  });
+
+  it('date choisie : la courbe du panneau = le profil de la date réduit du même facteur', () => {
+    const { cons } = monterConso({ shadeAnnualFactor: 0.8, horizonAnnualFactor: 0.9, prodSpecificDate: DATE });
+    expect(cons.productionHourly()).toEqual(DATE.hourlyKw.map((v) => v * (0.8 * 0.9)));
+  });
+
+  it('sans ombrage ni horizon (facteurs 1) : chaque chiffre est identique au rendu sans facteur', () => {
+    const neutre = monterConso({ shadeAnnualFactor: 1, horizonAnnualFactor: 1 });
+    expect(neutre.cons.productionHourly()).toEqual(makeProd().typicalDayByMonth[5]);
+    expect(neutre.figures).toEqual(monterConso({}).figures);
   });
 });

@@ -42,6 +42,7 @@ import { annualSavingsMad, billToAnnualKwh, neededPanelsForTarget, tariffForCity
 import { fmtSavings } from '../../lib/productionWindow';
 import { fmt as fmtInt, esc } from './dom';
 import { type Ctx } from './context';
+import { productionDeLaPage } from './prodWindow'; // revue 18 — la production de la fenêtre, dérate compris
 import { appliquerHydratationAuCtx, type HydratationAtelier } from './hydratation'; // ACAL311
 import { deserializeConsumptionFromLayout, lireCouchesDocument } from './prefill'; // ACAL311
 import { monterChargesAvenir, releireCharges } from './chargesAvenir'; import { modeExpertActif } from './orientationOmbre'; // ACAL780
@@ -200,9 +201,8 @@ export function createConsumption(ctx: Ctx, dom: ConsumptionDom, deps: Consumpti
    *  Source = la même production PVGIS que la fenêtre (jour-type du mois sélectionné,
    *  ou la date précise). Vide si aucun plan n'est calculé. */
   function productionHourly(): HourlyCurve {
-    const prodScaled = ctx.prodScaled;
+    const { prod: prodScaled, date: prodSpecificDate } = productionDeLaPage(ctx); // revue 18 — celle de la fenêtre
     if (!prodScaled) return emptyCurve();
-    const prodSpecificDate = ctx.prodSpecificDate;
     if (prodSpecificDate && Array.isArray(prodSpecificDate.hourlyKw) && prodSpecificDate.hourlyKw.length === HOURS_PER_DAY) {
       return prodSpecificDate.hourlyKw.map((v) => (Number.isFinite(v) && v > 0 ? v : 0));
     }
@@ -215,7 +215,7 @@ export function createConsumption(ctx: Ctx, dom: ConsumptionDom, deps: Consumpti
    *  source de l'INTÉGRALE ANNUELLE (W82) : économies/autoconso/batterie qui ne dépendent
    *  PAS du mois affiché. Vide (12 × 0) tant qu'aucun plan de production n'existe. */
   function typicalDayByMonth(): HourlyCurve[] {
-    const prodScaled = ctx.prodScaled;
+    const prodScaled = productionDeLaPage(ctx).prod; // revue 18 — celle de la fenêtre
     if (!prodScaled || !Array.isArray(prodScaled.typicalDayByMonth)) {
       return Array.from({ length: MONTHS_PER_YEAR }, () => emptyCurve());
     }

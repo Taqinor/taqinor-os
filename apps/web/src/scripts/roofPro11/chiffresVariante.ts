@@ -14,18 +14,60 @@ export interface ChiffresPose { count: number; kwc: number | null; watt: number 
  * sans module nommé pour ce pan, ou tant qu'AUCUNE chaîne n'est formée ; 1 quand tous sont raccordés. Les modules sont `<pan>#<n>`.
  */
 export function partRaccordeeDuPan(
-  coloration: { colorByModule: ReadonlyMap<string, unknown>; labelByModule: ReadonlyMap<string, string> } | null | undefined,
+  coloration: ColorationServie | null | undefined,
   clePan: string | null | undefined,
 ): number | null {
-  if (!coloration || !clePan) return null;
+  const r = clePan ? raccordementServi(coloration, clePan) : null;
+  return r && r.nommes > 0 && r.raccordes > 0 ? r.raccordes / r.nommes : null;
+}
+
+/** Lot 11 (production) — la même part, sur TOUTE la toiture (le Total) : modules raccordés ÷ modules nommés, tous pans. */
+export function partRaccordeeTotale(coloration: ColorationServie | null | undefined): number | null {
+  const r = raccordementServi(coloration, null);
+  return r && r.nommes > 0 && r.raccordes > 0 ? r.raccordes / r.nommes : null;
+}
+
+type ColorationServie ={ colorByModule: ReadonlyMap<string, unknown>; labelByModule: ReadonlyMap<string, string> };
+
+/** Lot 11 (production) — les modules d'un pan que la table d'affectation SERVIE nomme, et ceux qu'une chaîne raccorde.
+ *  `null` sans table. Même lecture que `partRaccordeeDuPan` (modules `<pan>#<n>`) ; `clePan` nul : tous les pans. */
+export function raccordementServi(
+  coloration: ColorationServie | null | undefined,
+  clePan: string | null,
+): { nommes: number; raccordes: number } | null {
+  if (!coloration) return null;
   let nommes = 0;
   let raccordes = 0;
   for (const id of coloration.colorByModule.keys()) {
-    if (!id.startsWith(`${clePan}#`)) continue;
+    if (clePan != null && !id.startsWith(`${clePan}#`)) continue;
     nommes += 1;
     if (coloration.labelByModule.has(id)) raccordes += 1;
   }
-  return nommes > 0 && raccordes > 0 ? raccordes / nommes : null;
+  return { nommes, raccordes };
+}
+
+/** Lot 11 (production) — la phrase des panneaux laissés de côté, ou `''` : dite seulement quand une chaîne existe
+ *  (la part raccordée s'applique alors, `partRaccordeeDuPan`) et que des modules du pan n'en ont aucune. */
+export function phraseNonRaccordes(r: { nommes: number; raccordes: number } | null | undefined): string {
+  if (!r || r.raccordes <= 0 || r.nommes <= r.raccordes) return '';
+  const n = r.nommes - r.raccordes;
+  const pl = (k: number, s: string, p: string) => (k > 1 ? p : s);
+  return `${n} ${pl(n, 'panneau posé n’est raccordé', 'panneaux posés ne sont raccordés')} à aucune chaîne : `
+    + `la production ne compte que ${pl(r.raccordes, 'le panneau raccordé', `les ${r.raccordes} panneaux raccordés`)}.`;
+}
+
+/** Lot 11 (production) — peint (ou retire) la phrase des non raccordés sous `apres` (`#rp9-reco-non-raccordes`, lue par l'ERP). */
+export function peindreNonRaccordes(apres: Element | null | undefined, texte: string): void {
+  if (typeof document === 'undefined') return;
+  let el = document.getElementById('rp9-reco-non-raccordes');
+  if (!texte || !apres) return void el?.remove();
+  if (!el) {
+    el = document.createElement('p');
+    el.id = 'rp9-reco-non-raccordes';
+    el.className = 'mt-2 text-xs text-foreground';
+  }
+  if (el.previousElementSibling !== apres) apres.insertAdjacentElement('afterend', el);
+  el.textContent = texte;
 }
 
 /** Les chiffres de la pose : kWc au module CHOISI du pan (le défaut sans choix), production SERVIE quand elle l'est
@@ -34,15 +76,18 @@ export function chiffresDeLaPose(
   d: { count: number; kwc: number; annualKwh: number },
   choisi: ModuleDocument | null,
   prodServie: (kwc: number | null) => number | null,
-  partRaccordee: number | null = null, // ACAL1914 — l'estimation ne compte que la part RACCORDÉE du pan (`partRaccordeeDuPan`), jamais la servie
+  // ACAL1914 — la production ne compte que la part RACCORDÉE du pan (`partRaccordeeDuPan`) ; lot 11 : la servie aussi
+  // (elle est calculée au kWc de TOUS les posés : un panneau non raccordé ne produit rien).
+  partRaccordee: number | null = null,
 ): ChiffresPose {
   const kwc = choisi ? kwcDuPan(d.count, choisi) : d.kwc;
   const servie = prodServie(kwc);
+  const base = servie != null ? servie : d.annualKwh > 0 ? d.annualKwh : null;
   return {
     count: d.count,
     kwc,
     watt: (choisi ?? MODULE_PAR_DEFAUT_ATELIER).pmaxWc,
-    annualKwh: servie != null ? servie : d.annualKwh > 0 ? d.annualKwh * (partRaccordee ?? 1) : null,
+    annualKwh: base == null ? null : base * (partRaccordee ?? 1),
     estimee: servie == null && d.annualKwh > 0, // T4-X2-006 — la production est l'estimation du navigateur
   };
 }
