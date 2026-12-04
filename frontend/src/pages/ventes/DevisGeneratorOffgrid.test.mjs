@@ -23,12 +23,14 @@ import assert from 'node:assert/strict'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 import { lireSourceGenerateur } from './DevisGeneratorSource.js'
+import { equipementSolaireDesLignes } from '../../features/ventes/quote/gardeComposition.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const gen = lireSourceGenerateur()
 
-test('contrôle « Raccordement » : deux choix, id stable, importe isOffgridInverter', () => {
-  assert.match(gen, /isHybridInverter, isReseauInverter, isOffgridInverter, isPanel, isPompe,/)
+test('contrôle « Raccordement » : deux choix, id stable, importe la garde de composition', () => {
+  // Lot 11 : la classification onduleur vit dans `gardeComposition.js` (testée par comportement ci-dessous).
+  assert.match(gen, /equipementSolaireDesLignes/)
   assert.match(gen, /<Label htmlFor="gen-raccordement">Raccordement<\/Label>/)
   assert.match(gen, /<SelectTrigger id="gen-raccordement">/)
   assert.match(gen, /<SelectItem value="reseau">Raccordé au réseau<\/SelectItem>/)
@@ -71,8 +73,13 @@ test('dry-run serveur : `hors_reseau: true` envoyé quand horsReseau est actif, 
 })
 
 test('validate() : un onduleur hors réseau compte comme onduleur (devis hors réseau enregistrable seul)', () => {
-  assert.match(gen,
-    /const hasInverter = has\(d => isReseauInverter\(d\) \|\| isHybridInverter\(d\) \|\| isOffgridInverter\(d\)\)/)
+  // Comportement (la garde de `validate()` : `equipementSolaireDesLignes`), pas une regex sur le source.
+  const offgrid = [{ produit: 1, designation: 'Onduleur hors réseau 5 kW' }]
+  assert.equal(equipementSolaireDesLignes(offgrid, []).hasInverter, true)
+  const offgridRole = [{ produit: 2, designation: 'Coffret Beta', role_devis: 'onduleur_offgrid' }]
+  assert.equal(equipementSolaireDesLignes(offgridRole, []).hasInverter, true)
+  const accessoire = [{ produit: 3, designation: 'Câble solaire 6 mm²', role_devis: 'accessoires' }]
+  assert.equal(equipementSolaireDesLignes(accessoire, []).hasInverter, false)
 })
 
 test('brouillon local : horsReseau est sauvegardé/restauré comme accessoiresOnly (même patron d\'état)', () => {
