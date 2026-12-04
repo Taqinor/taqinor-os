@@ -41,6 +41,13 @@ export function consigneTrace(
     : `${libelle} — tracez le contour de cette nouvelle zone (double-cliquez pour fermer).`;
 }
 
+/** ACAL1808 — après 3 coins, la consigne de fermeture : au doigt, « Terminer le tracé » (pas de double-clic). */
+export function consigneFermeture(texteSouris: string): string {
+  return pointeurTactile(typeof window === 'undefined' ? undefined : window)
+    ? 'Touchez « Terminer le tracé » pour fermer le toit et lancer le calcul.'
+    : texteSouris;
+}
+
 /** Le texte de la carte pour l'état du tracé, ou null quand elle doit disparaître. */
 export function texteEtatVide(sommets: number, ferme: boolean, tactile = false): string | null {
   if (ferme) return null;
