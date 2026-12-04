@@ -990,6 +990,21 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
     expect(documentDe('exemple', 'plan_cablage').manque[0].libelle).toBe('Schéma unifilaire (chaînage électrique)')
   })
 
+  it('N2 : la carte « Schéma électrique » d’un pompage est « sans objet », jamais « Il manque » ni un bouton de téléchargement actif', async () => {
+    servir()
+    const motif = "Un pompage n'a pas de schéma d'onduleur : il n'y a ni schéma unifilaire ni plan de câblage à produire."
+    const servi = reponseContrat(APP, NOM, 'exemple')
+    // La forme que le serveur sert pour un pompage (vérifiée sur `inventaire_des_documents`) : indisponible, manque vide.
+    servi.data.documents = servi.data.documents.map((d) => (d.code === 'plan_cablage'
+      ? { ...d, disponible: false, manque: [], motif_indisponible: motif } : d))
+    calepinageApi.calepinages.documents.mockResolvedValue(servi)
+    monter()
+    await screen.findByTestId('cal-docs-liste')
+    expect(screen.getByTestId('cal-docs-pastille-schema')).toHaveTextContent('Sans objet pour ce projet')
+    expect(screen.getByTestId('cal-docs-motif-schema')).toHaveTextContent(motif)
+    expect(screen.getByTestId('cal-docs-telecharger-schema')).toBeDisabled()
+  })
+
   it('ACAL1726 : une pièce à aperçu HTML montre sa première page réelle (cadre isolé) ; sinon le modèle de page, dit comme tel', async () => {
     servir()
     calepinageApi.calepinages.apercuDocument.mockResolvedValue({ data: '<html><body><h1>Rapport servi</h1></body></html>' })
