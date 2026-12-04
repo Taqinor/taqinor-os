@@ -49,7 +49,7 @@ from core.electrique.types import (
     COEFFICIENTS_TEMPERATURE, EntreeElectrique, GroupePan, SpecModule,
     SpecOnduleur, fr, fr_v,
 )
-from .libelle_materiel import libelle_marque_nom  # noqa: F401 (réexporté : electrique, tests)
+from .libelle_materiel import libelle_marque_nom
 from .valeurs import nombre as _nombre
 
 __all__ = [
