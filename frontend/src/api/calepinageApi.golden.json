@@ -666,7 +666,9 @@
   "calepinages.genererDevis": [
     {
       "config": {
-        "k": 1
+        "k": 1,
+        "silencieuxExpiration": true,
+        "timeout": 120000
       },
       "data": 3,
       "url": "/calepinage/calepinages/7/generer-devis/",
