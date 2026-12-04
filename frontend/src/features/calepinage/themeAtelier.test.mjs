@@ -362,7 +362,8 @@ test('ACAL1819 : au téléphone « Comparer » / « Filtres » sont sur la rang�
 })
 
 test('ACAL1825 : « Nouveau calepinage » de la liste = bouton doré v2 (46 px, rayon 13, texte bleu nuit, graisse 700, ombre dorée)', () => {
-  const a = valeursFeuille(feuille('calepinage/57-liste.css'), '.cliste .cliste-action')
+  const bureau = feuille('calepinage/57-liste.css').split('@media (max-width: 639px)')[0] // le téléphone (44 × 44) est ACAL1819
+  const a = valeursFeuille(bureau, '.cliste .cliste-action')
   assert.equal(a.height, '46px')
   assert.equal(a['border-radius'], '13px')
   assert.equal(a['font-weight'], '700')
