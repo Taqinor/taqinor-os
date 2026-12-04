@@ -1036,7 +1036,12 @@ describe('« Affiner ma consommation » — les quatre tuiles chiffrées ne se c
     const bandeau = hote.querySelector('#rp9-cons-panel > dl')
     expect(bandeau.children).toHaveLength(4)
     expect(getComputedStyle(bandeau).getPropertyValue('grid-template-columns').trim()).toMatch(/^repeat\(2,/)
-    for (const libelle of bandeau.querySelectorAll('dt')) expect(getComputedStyle(libelle).overflowWrap).toBe('anywhere')
+    // Mot coupé « AUTOCONSOMMAT / ION » : jamais de coupe n'importe où dans un mot ; au pire un trait d'union (fr).
+    for (const libelle of bandeau.querySelectorAll('dt')) expect(getComputedStyle(libelle).overflowWrap).not.toBe('anywhere')
+    const regle = readFileSync(resolve(process.cwd(), 'src/styles/roofbuilder.css'), 'utf8')
+      .match(/#rp9-cons-panel > dl dt \{[^}]*\}/)[0]
+    expect(regle).not.toMatch(/overflow-wrap:\s*(anywhere|break-word)/)
+    expect(regle).toMatch(/hyphens:\s*auto/)
   })
 })
 
