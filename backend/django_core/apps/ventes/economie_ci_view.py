@@ -48,16 +48,21 @@ def _nombre(valeur):
     return None if valeur is None or isinstance(valeur, bool) else fini(valeur)
 
 
-def lignes_ecran(company, lignes, produits=None):
+def lignes_ecran(company, lignes, produits=None, remise_globale=0):
     """``(investissement {ht, ttc}, lignes)`` depuis les lignes de l'écran.
 
     Montants = totaux CLIENT transmis ; rôle onduleur / O&M lus sur le
     produit DE la société (jamais son prix d'achat). ``produits`` (AMOT99) :
-    liste facultative qui reçoit les produits des lignes non optionnelles."""
+    liste facultative qui reçoit les produits des lignes non optionnelles.
+    ``remise_globale`` (% de l'en-tête du devis) : appliquée ICI, comme
+    ``economie_ci.lignes_pour_economie_ci`` que lit le PDF — l'aperçu et le
+    document partent du même prix net (lot 11)."""
     from apps.stock.selectors import get_produit_scoped
 
     from .economie_ci import _est_onduleur, _est_panneau
 
+    taux = _nombre(remise_globale) or 0.0
+    facteur = 1.0 - min(max(taux, 0.0), 100.0) / 100.0
     sorties = []
     ht_total = ttc_total = 0.0
     for ligne in lignes if isinstance(lignes, list) else []:
@@ -66,6 +71,8 @@ def lignes_ecran(company, lignes, produits=None):
         totaux = ligne.get('totaux') if isinstance(ligne.get('totaux'),
                                                    dict) else {}
         ht, ttc = _nombre(totaux.get('ht')), _nombre(totaux.get('ttc'))
+        ht = None if ht is None else round(ht * facteur, 2)
+        ttc = None if ttc is None else round(ttc * facteur, 2)
         produit = None
         try:
             if ligne.get('produit') not in (None, ''):
@@ -119,8 +126,9 @@ def economie_ci_preview(request):
     sortie = corps.get('sortie_etude_ci')
     saisies = corps.get('saisies')
     produits = []
-    investissement, lignes = lignes_ecran(company, corps.get('lignes'),
-                                          produits)
+    investissement, lignes = lignes_ecran(
+        company, corps.get('lignes'), produits,
+        remise_globale=corps.get('remise_globale'))
     sortie = sortie if isinstance(sortie, dict) else {}
     mode = _mode(sortie)
     # AMOT99 — la courbe de garantie de la fiche module, comme le document.

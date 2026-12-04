@@ -210,6 +210,18 @@ class LignesEcranTest(SimpleTestCase):
         self.assertEqual([a['code'] for a in opt.alertes_om(lignes)],
                          ['om_quantite'])
 
+    def test_lot11_la_remise_globale_de_l_ecran_reduit_l_investissement(self):
+        """Lot 11 — l'aperçu applique la remise globale comme le PDF
+        (``lignes_pour_economie_ci``) : investissement et lignes nets."""
+        from apps.ventes.economie_ci_view import lignes_ecran
+        brutes = [{'designation': 'Lot', 'quantite': 1,
+                   'totaux': {'ht': 1000, 'ttc': 1200}}]
+        inv, lignes = lignes_ecran(None, brutes, remise_globale=10)
+        self.assertEqual(inv, {'ht': 900.0, 'ttc': 1080.0})
+        self.assertEqual((lignes[0]['ht'], lignes[0]['ttc']), (900.0, 1080.0))
+        inv0, _l = lignes_ecran(None, brutes)
+        self.assertEqual(inv0, {'ht': 1000.0, 'ttc': 1200.0})
+
 
 class _BaseDevis(TestCase):
     @classmethod
