@@ -338,6 +338,7 @@ TOTAUX_ALL = None              # totaux canoniques toutes-lignes (one-page)
 # AGR313 — la synthèse agricole (``agricole/synthese.synthese_agricole``) : la
 # MÊME fonction que le document de 3 pages et /proposition. None hors agricole.
 SYNTHESE_AGRICOLE = None
+PDF_LOT10_NEUF = False  # ACAL1217 (reprise) : drapeau du builder, étude vide rendue corrigée
 # CIQ210 (complément) — les chiffres-clés C&I (``ci.synthese.chiffres_cles``
 # sur ``synthese_ci``) : la MÊME projection que la couverture du document
 # complet et /proposition. None hors commercial/industriel.
@@ -3540,7 +3541,7 @@ def apply_quote_data(data: dict) -> None:
     global FACTURES_M
     global SCENARIO, RECOMMENDED, SHOW_MONTHLY
     global DEVIS_FINAL
-    global TVA_PCT, MODE_INSTALLATION, ETUDE, INCLUDE_ETUDE
+    global TVA_PCT, MODE_INSTALLATION, ETUDE, INCLUDE_ETUDE, PDF_LOT10_NEUF
     # PV46 — annexe technique (schéma unifilaire + nomenclature). Même patron
     # de global que INCLUDE_ETUDE, mêmes défauts inertes : sans les clés du
     # builder, la page n'existe pas et le PDF est byte-identique.
@@ -3627,6 +3628,7 @@ def apply_quote_data(data: dict) -> None:
                            else data["taux_tva"])
     MODE_INSTALLATION = data.get("mode_installation", "") or ""
     ETUDE          = data.get("etude") or {}
+    PDF_LOT10_NEUF = bool(data.get("pdf_lot10_neuf"))  # ACAL1217 (reprise)
     # AGR313 — le une-page agricole lit ses cartes dans la synthèse agricole
     # (mêmes valeurs, mêmes omissions que le 3 pages et la page en ligne),
     # plus dans ``ETUDE`` (un troisième chemin qui pouvait diverger).
