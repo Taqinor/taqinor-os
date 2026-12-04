@@ -317,6 +317,14 @@ MOTIF_CATALOGUE = _taille.MOTIF_CATALOGUE
 MOTIF_MOTEUR_INDISPONIBLE = _taille.MOTIF_MOTEUR_INDISPONIBLE
 
 
+def motif_depart_hors_panneau_par_defaut(company, lead_id, watt_depart, nom_depart=None):
+    """D-ACAL-169 (rejeu 2) — pourquoi un pan neuf part du module de la conception du lead et non du panneau par
+    défaut : la raison du devis automatique (``domain/panneau_ecarte``), lue par l'atelier (modules-disponibles)."""
+    from apps.ventes.domain.panneau_ecarte import motif_depart_hors_panneau_par_defaut as motif
+
+    return motif(company, lead_id, watt_depart, nom_depart=nom_depart)
+
+
 # ═══════════════════════════════════════════════════════════════════════════
 # RÉ-EXPORTS — QJR75 (2/2) : études → ``domain/etudes.py``
 # ═══════════════════════════════════════════════════════════════════════════
@@ -444,6 +452,31 @@ from apps.ventes.domain import resynchronisation as _resynchronisation  # noqa: 
 SyncLayoutError = _resynchronisation.SyncLayoutError
 sync_devis_from_layout = _resynchronisation.sync_devis_from_layout
 resynchroniser_conception = _resynchronisation.resynchroniser_conception
+
+
+def apercu_de_resynchronisation(devis, layout, user=None, *, designations=None):
+    """ACAL1320 (D-ACAL-73) — ce que :func:`sync_devis_from_layout` changerait au devis, la
+    resynchronisation réelle jouée puis annulée (``domain/apercu_resynchro.py``) ; rien d'écrit."""
+    from apps.ventes.domain import apercu_resynchro
+
+    return apercu_resynchro.apercu_de_resynchronisation(devis, layout, user, designations=designations)
+
+
+def jeton_de_resynchronisation(devis, layout, designations=None):
+    """Revue du 26/11 — l'empreinte des entrées d'une resynchronisation (``domain/apercu_resynchro``) :
+    celle que l'aperçu a lue, recalculée à la confirmation (différente ⇒ 409 ``apercu_perime``)."""
+    from apps.ventes.domain import apercu_resynchro
+
+    return apercu_resynchro.jeton_de_resynchronisation(devis, layout, designations)
+
+
+def avertissements_sans_montant(avertissements):
+    """Revue du 26/11 (D-ACAL-106/165) — les avertissements d'une resynchronisation pour qui ne lit pas
+    les devis : chaque phrase qui porte un montant de vente servie sous sa forme sans montant
+    (``domain/lignes.AvertissementChiffre``)."""
+    from apps.ventes.domain import lignes
+
+    return lignes.avertissements_sans_montant(avertissements)
 
 
 # ═════════════════════════════════════════════════════════════════════════
@@ -599,6 +632,7 @@ __all__ = [
     'build_devis_auto',
     'build_devis_from_layout',
     'panneaux_pour_la_meme_puissance',
+    'motif_depart_hors_panneau_par_defaut',
     'calculer_date_echeance',
     'capturer_configuration_devis',
     'carte_marques_composition',

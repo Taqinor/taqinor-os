@@ -17,7 +17,7 @@ import ConfigurationsOnduleur from './ConfigurationsOnduleur'
 import DevisRetenu from './DevisRetenu'
 import { refusParChamp } from './entreeElectrique'
 import { ROLES, libelleChampManquant } from './MaterielElectrique.helpers'
-import { CASE_CABLE, casesPastille, chainesServies, libelleChaine } from './resumeRaccordement'
+import { CASE_CABLE, casesPastille, chainesServies, libelleChaine, provenanceLiaisonDc } from './resumeRaccordement'
 import { useOnduleurSurCarte } from './onduleurSurCarte'
 
 /* ============================================================================
@@ -169,7 +169,7 @@ function CarteOnduleur({ id, entree, configs, resultat, lectureSeule, onApplique
     colore), la barre d'actions du bas. */
 function CalquesCarte({
   id, resultat, couleursDessinees, lectureSeule, nonEnregistre = false, onRaccorde, onModifier, builderApi = null,
-  enregistreLe = null, nombreOnduleurs = 1, resultatAJour = true,
+  enregistreLe = null, nombreOnduleurs = 1, resultatAJour = true, atelier = {},
 }) {
   // ACAL1317 — l'onduleur posé sur la carte (document), ses gestes et la provenance du tracé de son câble.
   const onduleur = useOnduleurSurCarte({
@@ -177,7 +177,11 @@ function CalquesCarte({
   })
   // Après un geste sur l'onduleur, la longueur servie est celle de l'ANCIEN tracé tant que l'atelier n'est pas
   // enregistré ET relu : elle n'est pas montrée (« à mesurer à l'enregistrement »), jamais un ancien chiffre.
-  const cases = casesPastille(resultat, { cableEnAttente: onduleur.aGeste && (onduleur.aEnregistrer || !resultatAJour) })
+  const cableEnAttente = onduleur.aGeste && (onduleur.aEnregistrer || !resultatAJour)
+  const cases = casesPastille(resultat, { cableEnAttente })
+  // Liaison DC tracée (suite ACAL1317) — la longueur DC que la simulation COMPTE, ses parts et leur source : retenue,
+  // comme la longueur, tant que le geste sur l'onduleur n'est pas enregistré et relu (elle décrirait l'ancien tracé).
+  const liaisonComptee = cableEnAttente ? null : provenanceLiaisonDc(resultat)
   const chaines = couleursDessinees ? chainesServies(resultat).filter((c) => c.couleur) : []
   const manuelles = (resultat?.electrique?.affectation ?? []).some((l) => l?.source === 'affectation manuelle')
   return (
@@ -190,6 +194,9 @@ function CalquesCarte({
               <Indicateur libelle={c.libelle} valeur={c.valeur} />
               {c.libelle === CASE_CABLE && onduleur.provenance && (
                 <span className="cal-indicateur-libelle" data-testid="cal-elec-cable-provenance">{onduleur.provenance}</span>
+              )}
+              {c.libelle === CASE_CABLE && liaisonComptee && (
+                <span className="cal-indicateur-libelle" data-testid="cal-elec-cable-simulation">{liaisonComptee}</span>
               )}
             </div>
           ))}
@@ -207,7 +214,7 @@ function CalquesCarte({
         </CarteFlottante>
       )}
       <BarreRaccordement calepinageId={id} manuelles={manuelles} nonEnregistre={nonEnregistre} lectureSeule={lectureSeule}
-        onRaccorde={onRaccorde} onModifier={onModifier} onduleur={onduleur} />
+        onRaccorde={onRaccorde} onModifier={onModifier} onduleur={onduleur} {...atelier} />
     </SurCarte>
   )
 }
@@ -216,7 +223,7 @@ export default function EtapeElectrique(props) {
   // Reçus de la coque, non relayés aux sections (le pied « Voir les résultats → » est celui de la coque).
   const {
     parcours: _parcours, action: _action, enregistreLe = null, actionDevis: _actionDevis,
-    ouvert = null, ...propsDuRail
+    ouvert = null, enregistrerAvant = null, aDesRetouches = null, ...propsDuRail
   } = props
   const id = propsDuRail.calepinageId
   const { builderApi = null, lectureSeule = false } = propsDuRail
@@ -245,9 +252,9 @@ export default function EtapeElectrique(props) {
     if (peutColorer && Array.isArray(lignes)) builderApi.setAffectationChaines(lignes, 'chaine')
   }, [peutColorer, builderApi, lignes])
 
-  const ouvrirSchema = () => {
+  const ouvrirOnglet = (onglet) => {
     const suivants = new URLSearchParams(parametres)
-    suivants.set(PARAM_ONGLET, 'schema')
+    suivants.set(PARAM_ONGLET, onglet)
     suivants.delete(PARAM_CHAMP)
     setParametres(suivants)
   }
@@ -278,7 +285,8 @@ export default function EtapeElectrique(props) {
   const calques = (
     <CalquesCarte id={id} resultat={resultat} couleursDessinees={peutColorer} lectureSeule={lectureSeule} nonEnregistre={editeur && editeurModifie}
       onRaccorde={relire} onModifier={() => setEditeur(true)} builderApi={builderApi} enregistreLe={enregistreLe}
-      nombreOnduleurs={entree?.entree?.nombre_onduleurs ?? 1} resultatAJour={resultatAJour} />
+      nombreOnduleurs={entree?.entree?.nombre_onduleurs ?? 1} resultatAJour={resultatAJour}
+      atelier={{ enregistrerAvant, aDesRetouches, onOuvrirFiches: () => ouvrirOnglet('fiches') }} />
   )
 
   // ACAL1268 (D-ACAL-66 = outil_pose) — un pompage n'a ni onduleur ni batterie ni raccordement au réseau : l'étape ne les
@@ -328,7 +336,7 @@ export default function EtapeElectrique(props) {
           <span className="cel-schema-titre">Schéma électrique</span>
           <span className="cel-schema-detail">Dessiné tout seul à partir du raccordement</span>
         </span>
-        <button type="button" className="cel-bouton-contour" onClick={ouvrirSchema}>Voir</button>
+        <button type="button" className="cel-bouton-contour" onClick={() => ouvrirOnglet('schema')}>Voir</button>
       </section>
       <Accordion type="multiple" className="cel-avances" value={avances} onValueChange={setAvances}>
         <AccordionItem value="avances" data-testid="cal-electrique-avances">

@@ -315,6 +315,24 @@ def borne_dc_ac_devis(mode_installation=None):
     return borne_dc_ac_du_moteur_devis(mode_installation)
 
 
+def liaison_dc_tracee_ouverte(jour=None):
+    """Liaison DC tracée (suite ACAL1317) — la coupure du tracé DC du plan, lue par la
+    porte ``apps.ventes.selectors_calepinage.liaison_dc_tracee_ouverte`` (cliquet
+    ACAL1009 : ``services/cables.py`` passe par ici)."""
+    from apps.ventes.selectors_calepinage import liaison_dc_tracee_ouverte as ouverte
+
+    return ouverte(jour)
+
+
+def pans_du_document(document):
+    """D-ACAL-169 — les pans d'un document de pose, lus par la porte
+    ``apps.ventes.services.pans_du_document`` (cliquet ACAL1009 :
+    ``services/suivi_module_pose.py`` passe par ici)."""
+    from apps.ventes.services import pans_du_document as lire
+
+    return lire(document)
+
+
 def _devis_lie(calepinage):
     """Le devis lié au calepinage, borné à SA société — ou ``None``."""
     devis_id = getattr(calepinage, 'devis_id', None)
@@ -390,6 +408,15 @@ def panneaux_pour_la_meme_puissance(kwc, watt):
     from apps.ventes.services import panneaux_pour_la_meme_puissance as regle
 
     return regle(kwc, watt)
+
+
+def motif_depart_hors_panneau_par_defaut(calepinage, watt_depart, nom_depart=None):
+    """D-ACAL-169 (rejeu 2) — la phrase du devis automatique qui dit pourquoi le pan neuf ne part pas du panneau
+    par défaut (``apps.ventes.services.motif_depart_hors_panneau_par_defaut``), passée par ce module déjà
+    importateur de ventes : aucun importateur de plus (cliquet ``test_imports_croises_ventes``)."""
+    from apps.ventes.services import motif_depart_hors_panneau_par_defaut as motif
+
+    return motif(calepinage.company, getattr(calepinage, 'lead_id', None), watt_depart, nom_depart=nom_depart)
 
 
 def composition_a_blanc():
