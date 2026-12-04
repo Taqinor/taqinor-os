@@ -19,6 +19,7 @@ export const prerender = false;
 import Layout from '../../layouts/Layout.astro';
 import OtpLectureForm from '../../components/OtpLectureForm.astro';
 import ChainePrix from '../../components/proposition/ChainePrix.astro';
+import OnduleurEcretage from '../../components/proposition/OnduleurEcretage.astro';
 import { avenantASigner } from '../../lib/avenant';
 import BandeauAvenant from '../../components/proposition/BandeauAvenant.astro';
 // LOT 6 (SCHEL-W2) — schéma électrique du devis (remplace le schéma unifilaire quand le backend le sert).
@@ -4962,6 +4963,7 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
                   <ChainePrix totaux={totaux} option={figOption(opt)} />
                   </details>
                 )}
+                <OnduleurEcretage data={data} option={figOption(opt)} />
               </article>
             );
           })}

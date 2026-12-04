@@ -1,0 +1,48 @@
+{
+  "endpoint": "GET /api/django/public/proposal/<token>/data/",
+  "forme_serveur": "partielle",
+  "pourquoi": "Fondateur 04/12/2026 (D1, D3) — clé ``onduleur_ecretage`` : l'onduleur VENDU jugé par l'écrêtage de la SIMULATION du calepinage, calculé avec l'onduleur des LIGNES du devis (jamais la règle des 80 %). Une entrée par option qui vend UN modèle d'onduleur ('avec' / 'sans'). Source : ``apps.ventes.public.payload_onduleur.onduleur_ecretage_public``, qui LIT le bloc rangé ``etude_params.onduleur_ecretage`` (job Celery ``ventes.calculer_ecretage_onduleur``) seulement si son empreinte (calepinage, simulation, lignes onduleur, panneaux, remise) est celle d'aujourd'hui. Clé ABSENTE sans donnée fraîche ; une option sans donnée est omise.",
+  "notes": {
+    "afficher": "bool — perte_pct >= 1 (D3). Faux : la page ne montre pas le bloc « onduleur supérieur ».",
+    "perte_pct": "float — part de l'énergie perdue par écrêtage avec l'onduleur vendu, au champ de l'option (%).",
+    "perte_kwh_an": "float — kWh/an perdus par écrêtage (année moyenne de la fenêtre météo).",
+    "vendu": "{designation, kw, quantite} — l'onduleur des lignes de l'option.",
+    "superieur": "{designation, kw, surcout_ttc} | null — le modèle suivant du catalogue (même famille hybride/réseau, même phase, plus petit kW au-dessus, tarifé). surcout_ttc = facteur de remise du devis × (quantité × TTC catalogue du supérieur − TTC brut des lignes onduleur vendues), au dirham. null : aucun modèle supérieur tarifé.",
+    "gain_kwh_an": "float | null — kWh/an récupérés en passant au supérieur (perte vendu − perte supérieur).",
+    "gain_mad_an": "float | null — DH/an : l'étude horaire du devis REJOUÉE avec la production augmentée des kWh récupérés (jamais kWh × prix plein : kWh de midi, surtout injectés). null hors résidentiel.",
+    "payback_surcout_annees": "float | null — retour du surcoût (``pricing.payback_publiable``) ; null si non chiffrable.",
+    "payback_installation_annees": "float | null — le retour de l'option tel que déjà publié au client (``quote.roi_s`` / ``roi_a``).",
+    "recommande": "bool — vrai SEULEMENT si payback_surcout_annees < payback_installation_annees.",
+    "jamais": "Aucun prix d'achat, aucune marge, aucun identifiant produit."
+  },
+  "exemple": {
+    "onduleur_ecretage": {
+      "avec": {
+        "option": "avec",
+        "afficher": true,
+        "perte_pct": 3.4,
+        "perte_kwh_an": 680.0,
+        "vendu": {"designation": "Onduleur hybride Deye 10kW Monophasé", "kw": 10.0, "quantite": 1},
+        "superieur": {"designation": "Onduleur hybride Deye 12kW Monophasé", "kw": 12.0, "surcout_ttc": 4200.0},
+        "gain_kwh_an": 610.0,
+        "gain_mad_an": 310.0,
+        "payback_surcout_annees": 13.9,
+        "payback_installation_annees": 6.2,
+        "recommande": false
+      },
+      "sans": {
+        "option": "sans",
+        "afficher": false,
+        "perte_pct": 0.2,
+        "perte_kwh_an": 41.0,
+        "vendu": {"designation": "Onduleur réseau Huawei 15kW Triphasé", "kw": 15.0, "quantite": 1},
+        "superieur": null,
+        "gain_kwh_an": null,
+        "gain_mad_an": null,
+        "payback_surcout_annees": null,
+        "payback_installation_annees": 4.8,
+        "recommande": false
+      }
+    }
+  }
+}
