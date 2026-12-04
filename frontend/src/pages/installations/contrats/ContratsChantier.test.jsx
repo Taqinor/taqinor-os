@@ -70,6 +70,17 @@ describe('Onglet Contrats', () => {
     expect(documentsApiMock.dossierContrats).toHaveBeenCalledWith(12)
   })
 
+  it('acte signé à distance : le statut dit comment, quand et par qui', async () => {
+    const d = dossier()
+    d.actes[0] = { ...d.actes[0], mode_signature: 'distance' }
+    documentsApiMock.dossierContrats.mockResolvedValue({ data: d })
+    monter()
+    await screen.findByText("Contrat d'installation")
+    expect(within(carte("Contrat d'installation")).getByText(
+      'Signé à distance le 24/11/2026 à 18:40 par Youssef EL EXEMPLE',
+    )).toBeInTheDocument()
+  })
+
   it('affiche prix, réglé, reste et la prochaine action du serveur', async () => {
     monter()
     await screen.findByText(/Prochaine action/)
@@ -313,13 +324,45 @@ describe('Onglet Contrats', () => {
       await user.click(within(carte(contrat.titre)).getByRole('button', { name: 'Envoyer par WhatsApp' }))
       expect(documentsApiMock.whatsappActe).toHaveBeenCalledWith(contrat.id, 'fr')
       const boite = await screen.findByRole('dialog')
-      expect(within(boite).getByText(`Envoyer par WhatsApp — ${contrat.reference}`)).toBeInTheDocument()
-      expect(within(boite).getByText(/Rien n’est encore envoyé/)).toBeInTheDocument()
+      // L'exemple du contrat est signable : le dialogue dit que le client signe.
+      expect(envoi().signable).toBe(true)
+      expect(within(boite).getByText(`Faire signer par WhatsApp — ${contrat.reference}`)).toBeInTheDocument()
+      expect(within(boite).getByText(/Rien n’est encore envoyé.*le signe sur son téléphone/)).toBeInTheDocument()
       expect(within(boite).getByText(/Voici votre document/)).toHaveTextContent(envoi().url)
       expect(ouvrir).not.toHaveBeenCalled()
       await user.click(within(boite).getByRole('button', { name: 'Ouvrir WhatsApp' }))
       expect(ouvrir).toHaveBeenCalledWith(envoi().wa_url, '_blank', 'noopener')
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    })
+
+    it('acte non signable depuis le lien (signé, quitus) : le dialogue remet le document', async () => {
+      documentsApiMock.whatsappActe.mockResolvedValue({ data: { ...envoi(), signable: false } })
+      const user = userEvent.setup()
+      monter()
+      await screen.findByText("Contrat d'installation")
+      const contrat = dossier().actes[0]
+      await user.click(within(carte(contrat.titre)).getByRole('button', { name: 'Envoyer par WhatsApp' }))
+      const boite = await screen.findByRole('dialog')
+      expect(within(boite).getByText(`Envoyer par WhatsApp — ${contrat.reference}`)).toBeInTheDocument()
+      expect(within(boite).getByText(/Rien n’est encore envoyé/)).not.toHaveTextContent(/signe/)
+    })
+
+    it('acte émis à faire signer : le geste s’appelle « Faire signer par WhatsApp »', async () => {
+      const d = dossier()
+      d.actes[1] = {
+        ...d.actes[1], statut: 'emis', emis_le: '2026-12-15T09:00:00Z',
+        peut_emettre: false, peut_signer: true, peut_envoyer: true,
+      }
+      documentsApiMock.dossierContrats.mockResolvedValue({ data: d })
+      const user = userEvent.setup()
+      monter()
+      await screen.findByText("Contrat d'installation")
+      const livraison = carte(d.actes[1].titre)
+      expect(within(livraison).queryByRole('button', { name: 'Envoyer par WhatsApp' })).toBeNull()
+      // L'acte déjà signé garde « Envoyer » : le lien ne fait plus que le remettre.
+      expect(within(carte("Contrat d'installation")).getByRole('button', { name: 'Envoyer par WhatsApp' })).toBeInTheDocument()
+      await user.click(within(livraison).getByRole('button', { name: 'Faire signer par WhatsApp' }))
+      expect(documentsApiMock.whatsappActe).toHaveBeenCalledWith(d.actes[1].id, 'fr')
     })
 
     it('demande le lien dans la langue choisie pour les documents', async () => {

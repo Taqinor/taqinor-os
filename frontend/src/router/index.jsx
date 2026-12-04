@@ -62,6 +62,8 @@ const UIShowcase = lazy(() => import('../pages/ui/UIShowcase'))
 const PublicBookingPage = lazy(() => import('../pages/crm/PublicBookingPage'))
 // AFAC26 — page publique « Payer » (lien de paiement tokenisé, sans login ni layout ERP).
 const PagePaiementPublic = lazy(() => import('../pages/ventes/factureList/PagePaiementPublic'))
+// Acte du dossier contractuel reçu par WhatsApp : le client le lit et le signe (sans login ni layout ERP).
+const ActePublicPage = lazy(() => import('../pages/installations/contrats/ActePublicPage'))
 // ASTK219 — kiosque de quai public (check-in chauffeur par code, sans login).
 const KiosqueQuaiPage = lazy(() => import('../pages/stock/KiosqueQuaiPage'))
 // ASTK223 — solde public du dépositaire 3PL (sans login).
@@ -463,6 +465,8 @@ const router = createBrowserRouter([
   { path: '/rdv/:token', element: <RouteErrorBoundary><Suspense fallback={<Fallback />}><PublicBookingPage /></Suspense></RouteErrorBoundary> },
   // AFAC26 — page client « Payer » (URL absolue du lien de paiement, AFAC21).
   { path: '/payer/:token', element: <RouteErrorBoundary><Suspense fallback={<Fallback />}><PagePaiementPublic /></Suspense></RouteErrorBoundary> },
+  // Lien d'un acte du dossier contractuel (message WhatsApp) : lire et signer, sans login ni layout ERP.
+  { path: '/acte/:token', element: <RouteErrorBoundary><Suspense fallback={<Fallback />}><ActePublicPage /></Suspense></RouteErrorBoundary> },
   // ASTK219 — kiosque de quai public (sans login, sans layout ERP).
   { path: '/quai/checkin', element: <RouteErrorBoundary><Suspense fallback={<Fallback />}><KiosqueQuaiPage /></Suspense></RouteErrorBoundary> },
   // ASTK223 — solde du dépositaire 3PL par lien (sans login, sans layout ERP).

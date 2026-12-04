@@ -13,7 +13,17 @@ import { Eraser } from 'lucide-react'
 import { Button } from '../../ui'
 import { hapticTap } from '../../lib/haptics'
 
-export default function SignaturePad({ onChange, className = '', height = 160 }) {
+// `libelles` (facultatif) : { zone, effacer, vide } — les trois textes du
+// composant, pour une page qui ne parle pas français (page publique d'un acte
+// envoyée en arabe). Sans lui, les textes français ci-dessous.
+const LIBELLES = {
+  zone: 'Zone de signature — tracez avec la souris ou le doigt',
+  effacer: 'Effacer',
+  vide: 'Signature vide — tracez dans la zone ci-dessus.',
+}
+
+export default function SignaturePad({ onChange, className = '', height = 160, libelles }) {
+  const textes = { ...LIBELLES, ...libelles }
   const canvasRef = useRef(null)
   const drawingRef = useRef(false)
   const emptyRef = useRef(true)
@@ -95,7 +105,7 @@ export default function SignaturePad({ onChange, className = '', height = 160 })
       <canvas
         ref={canvasRef}
         role="img"
-        aria-label="Zone de signature — tracez avec la souris ou le doigt"
+        aria-label={textes.zone}
         style={{ height, touchAction: 'none' }}
         className="w-full cursor-crosshair rounded-xl border border-border bg-white"
         onPointerDown={start}
@@ -105,11 +115,11 @@ export default function SignaturePad({ onChange, className = '', height = 160 })
       />
       <div className="flex items-center gap-2">
         <Button type="button" size="sm" variant="outline" onClick={clear} disabled={empty}>
-          <Eraser className="size-4" aria-hidden="true" /> Effacer
+          <Eraser className="size-4" aria-hidden="true" /> {textes.effacer}
         </Button>
         {empty && (
           <span className="text-xs text-muted-foreground">
-            Signature vide — tracez dans la zone ci-dessus.
+            {textes.vide}
           </span>
         )}
       </div>
