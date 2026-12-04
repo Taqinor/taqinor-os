@@ -103,6 +103,13 @@ jobs:
           testdb-cache-into: erp_db
           prebuilt-image: 'true'
 
+      # Le detecteur N+1 `nplusone` est un outil de DEVELOPPEMENT : settings.dev
+      # l'active des que le paquet est installe, et l'image CI porte
+      # requirements-dev.txt. Il instrumente chaque lecture de l'ORM (profil du
+      # 04/12/2026, liste des devis : 55 550 signaux pour 10 requetes). La
+      # production ne l'a pas (requirements.txt) : on mesure sans lui.
+      - name: Sans le detecteur N+1 de developpement (absent de la production)
+        run: pip uninstall -y nplusone
       - name: Migrate + charge user + seed_scale (réduit)
         working-directory: backend/django_core
         run: |
