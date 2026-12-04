@@ -22,6 +22,15 @@ export function dateCourte(valeur) {
   }).format(d)
 }
 
+/** Horodatage ISO → « 10:32 » (heure du Maroc). */
+export function heureCourte(valeur) {
+  const d = new Date(valeur)
+  if (!valeur || Number.isNaN(d.getTime())) return ''
+  return new Intl.DateTimeFormat('fr-FR', {
+    hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Casablanca',
+  }).format(d)
+}
+
 /** Date ISO (« 2037-01-23 ») → forme lisible dans la langue (affichage seul, rien n'est recalculé). */
 export function dateLisible(iso, langue = 'fr') {
   if (!iso) return ''
@@ -50,6 +59,12 @@ export function libelleStatut(acte) {
       return `Émis le ${dateCourte(acte.emis_le)}`
     case 'signe': {
       const par = acte.signataire_nom ? ` par ${acte.signataire_nom}` : ''
+      // Signé par le client depuis le lien WhatsApp, sans personne sur place :
+      // l'écran le dit, avec l'heure.
+      if (acte.mode_signature === 'distance') {
+        const heure = heureCourte(acte.signe_le)
+        return `Signé à distance le ${dateCourte(acte.signe_le)}${heure ? ` à ${heure}` : ''}${par}`
+      }
       const papier = acte.mode_signature === 'papier' ? ' (sur papier)' : ''
       return `Signé le ${dateCourte(acte.signe_le)}${par}${papier}`
     }
@@ -138,4 +153,11 @@ export const LIBELLE_ACTION = {
   rouvrir: 'Rouvrir',
   whatsapp: 'Envoyer par WhatsApp',
   telecharger: 'Télécharger',
+}
+
+/** Le libellé d'un geste sur CET acte. Un acte qui attend la signature du
+ *  client part « à faire signer » : le lien WhatsApp permet de le signer. */
+export function libelleAction(nom, acte) {
+  if (nom === 'whatsapp' && acte?.peut_signer) return 'Faire signer par WhatsApp'
+  return LIBELLE_ACTION[nom]
 }

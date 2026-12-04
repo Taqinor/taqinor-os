@@ -1,12 +1,20 @@
-"""Lien public du PDF d'un acte du dossier contractuel — sans compte.
+"""Lien public d'un acte du dossier contractuel — sans compte.
 
 Le client ouvre le lien reçu par WhatsApp (``views_contrats.ActeWhatsappView``)
-et lit son acte. Le jeton est signé par ce serveur pour UN acte et une langue
-(``contrats/liens.py``) ; tout le reste répond le même 404, sans rien révéler :
-jeton altéré ou expiré, acte rouvert ou annulé, chantier annulé.
+sur la page publique ``/acte/<jeton>`` : il y lit son acte et, si l'acte est
+émis et signable à distance, le signe (fondateur, 04/12/2026 ; contrat :
+contract_samples/acte_public.json). Le jeton est signé par ce serveur pour UN
+acte et une langue (``contrats/liens.py``) ; tout refus qui tient au lien
+répond le même 404, sans rien révéler : jeton altéré ou expiré, acte rouvert
+ou annulé, chantier annulé.
 
-Lecture pure : rien n'est écrit (``pdf_de_l_acte(deposer=False)``).
+Les deux GET sont des lectures pures : rien n'est écrit
+(``pdf_de_l_acte(deposer=False)``). Seul ``signer/`` écrit, par la même
+fonction que la signature sur place (``services._poser_signature``).
 """
+import logging
+
+from django.db import transaction
 from django.http import HttpResponse
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
@@ -20,10 +28,33 @@ from apps.ventes.public.noyau import (
 )
 
 from .contrats import liens, selectors, services
+from .contrats import types as T
+from .serializers_contrats import (
+    CorpsSignerPublicSerializer, ErreurActeSerializer,
+    EtatActePublicSerializer, RefusActeSerializer,
+)
+from .views_contrats import _agent, _corps_invalide, _ip, _refus
+
+logger = logging.getLogger(__name__)
 
 
-class ActePublicPdfView(APIView):
-    """Le PDF en vigueur d'un acte émis ou signé, derrière son jeton."""
+def _acte_du_jeton(token):
+    """``(acte, langue)`` que nomme le jeton, ou ``(None, None)`` quand le
+    lien ne montre plus rien."""
+    lu = liens.lire_jeton(token)
+    acte = selectors.acte_du_lien_public(lu[0]) if lu else None
+    return (acte, lu[1]) if acte is not None else (None, None)
+
+
+def _lien_mort():
+    """Le 404 neutre, identique pour chaque cause."""
+    return Response({'detail': LINK_EXPIRED_MESSAGE},
+                    status=status.HTTP_404_NOT_FOUND)
+
+
+class _VueDuLienPublic(APIView):
+    """Socle des routes du lien : sans compte, débit limité par IP et par
+    jeton, réponses jamais indexées ni mises en cache partagé."""
     permission_classes = [AllowAny]
     authentication_classes = []
     throttle_classes = [PublicLinkRateThrottle]
@@ -37,17 +68,81 @@ class ActePublicPdfView(APIView):
         response['X-Content-Type-Options'] = 'nosniff'
         return response
 
+
+class ActePublicPdfView(_VueDuLienPublic):
+    """Le PDF en vigueur d'un acte émis ou signé, derrière son jeton."""
+
     @extend_schema(responses={(200, 'application/pdf'): OpenApiTypes.BINARY})
     def get(self, request, token):
-        lu = liens.lire_jeton(token)
-        acte = selectors.acte_du_lien_public(lu[0]) if lu else None
+        acte, langue = _acte_du_jeton(token)
         if acte is None:
-            return Response({'detail': LINK_EXPIRED_MESSAGE},
-                            status=status.HTTP_404_NOT_FOUND)
-        langue = lu[1]
+            return _lien_mort()
         pdf = services.pdf_de_l_acte(acte, langue, deposer=False)
         nom = (acte.reference or f'acte-{acte.pk}') + (
             '-ar' if langue == 'ar' else '')
         reponse = HttpResponse(pdf, content_type='application/pdf')
         reponse['Content-Disposition'] = f'inline; filename="{nom}.pdf"'
         return reponse
+
+
+class ActePublicEtatView(_VueDuLienPublic):
+    """Ce que la page publique affiche autour du PDF : le titre, la
+    référence, les parties, et si le client peut signer."""
+
+    @extend_schema(responses={200: EtatActePublicSerializer})
+    def get(self, request, token):
+        acte, langue = _acte_du_jeton(token)
+        if acte is None:
+            return _lien_mort()
+        return Response(selectors.etat_public(acte, langue))
+
+
+class ActePublicSignerView(_VueDuLienPublic):
+    """Le client signe son acte depuis le lien : nom tapé, signature tracée,
+    case « j'ai lu » cochée. Rend l'état après signature."""
+
+    @extend_schema(request=CorpsSignerPublicSerializer,
+                   responses={200: EtatActePublicSerializer,
+                              400: ErreurActeSerializer,
+                              409: RefusActeSerializer})
+    def post(self, request, token):
+        acte, langue = _acte_du_jeton(token)
+        if acte is None:
+            return _lien_mort()
+        corps = CorpsSignerPublicSerializer(data=request.data)
+        if not corps.is_valid():
+            return _corps_invalide(corps)
+        valide = corps.validated_data
+        if not valide['consentement']:
+            return _refus(T.CODE_CONTENU_INVALIDE,
+                          "Cochez la case « J'ai lu ce document » pour signer.")
+        try:
+            acte, _avertissements = services.signer_a_distance(
+                acte, signature_client=valide['signature_client'],
+                signataire_nom=valide['signataire_nom'], langue=langue,
+                empreinte_lue=valide['empreinte'], ip=_ip(request),
+                agent=_agent(request))
+        except services.LienPublicMort:
+            return _lien_mort()
+        except services.ErreurActe as exc:
+            return _refus(exc.code, exc.detail, exc.statut_http)
+        _tracer_au_chantier(acte)
+        return Response(selectors.etat_public(acte, langue))
+
+
+def _tracer_au_chantier(acte):
+    """Une ligne à l'historique du chantier : quel acte, signé par qui. Sans
+    auteur : le client n'a pas de compte."""
+    from apps.installations import activity
+    try:
+        with transaction.atomic():
+            activity.log_note(
+                acte.chantier, None,
+                f'{acte.reference or T.TITRES[acte.type]} '
+                f'({T.TITRES[acte.type]}, version {acte.version}) signé à '
+                f'distance par {acte.signataire_nom}, depuis le lien envoyé '
+                f'par WhatsApp.')
+    except Exception:  # noqa: BLE001 — la signature est déjà enregistrée
+        # Le client ne reçoit pas une erreur pour un document bien signé.
+        logger.warning("contrats : ligne d'historique non posée (acte %s)",
+                       acte.pk, exc_info=True)

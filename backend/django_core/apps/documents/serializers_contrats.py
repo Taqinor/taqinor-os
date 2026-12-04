@@ -136,11 +136,32 @@ class ModeleActeReponseSerializer(serializers.Serializer):
 
 class EnvoiWhatsappSerializer(serializers.Serializer):
     """Le message prêt à partir (rien n'est envoyé) : ``wa_url`` ouvre
-    WhatsApp sur le numéro du client, ``url`` est le lien public du PDF."""
+    WhatsApp sur le numéro du client, ``url`` est le lien de la page publique
+    de l'acte ; ``signable`` : le client peut y signer."""
     wa_url = serializers.CharField()
     phone = serializers.CharField()
     message = serializers.CharField()
     url = serializers.CharField()
+    signable = serializers.BooleanField()
+
+
+class EtatActePublicSerializer(serializers.Serializer):
+    """Ce que la page publique affiche autour du PDF d'un acte (sans compte) —
+    contract_samples/acte_public.json."""
+    type = serializers.ChoiceField(choices=T.TYPES)
+    titre = serializers.CharField()
+    reference = serializers.CharField(allow_blank=True)
+    version = serializers.IntegerField()
+    langue = serializers.ChoiceField(choices=T.LANGUES)
+    #: Seuls ``emis`` et ``signe`` sont servis (tout autre état = 404 neutre).
+    statut = serializers.ChoiceField(choices=T.STATUTS)
+    societe = serializers.CharField(allow_blank=True)
+    client = serializers.CharField(allow_blank=True)
+    signable = serializers.BooleanField()
+    empreinte = serializers.CharField(allow_blank=True)
+    signe_le = serializers.DateTimeField(allow_null=True)
+    signataire_nom = serializers.CharField(allow_blank=True)
+    mode_signature = serializers.CharField(allow_blank=True)
 
 
 # ── Corps reçus ─────────────────────────────────────────────────────────────
@@ -164,6 +185,16 @@ class CorpsSignerSerializer(serializers.Serializer):
 class CorpsMarquerSigneSerializer(serializers.Serializer):
     signataire_nom = serializers.CharField(max_length=150)
     signe_le = serializers.DateField(required=False, allow_null=True)
+
+
+class CorpsSignerPublicSerializer(serializers.Serializer):
+    """Signature du client depuis le lien public : le nom qu'il tape, sa
+    signature tracée, la case « j'ai lu » cochée, et l'empreinte du document
+    que sa page affichait (``etat/``)."""
+    signataire_nom = serializers.CharField(max_length=150)
+    signature_client = serializers.CharField(max_length=1_000_000)
+    consentement = serializers.BooleanField()
+    empreinte = serializers.CharField(max_length=64)
 
 
 class CorpsWhatsappSerializer(serializers.Serializer):

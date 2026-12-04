@@ -1,8 +1,11 @@
-"""Remettre un acte au client par WhatsApp : lien public vers son PDF.
+"""Remettre un acte au client par WhatsApp : lien public pour le lire et,
+s'il est signable, le signer.
 
 Demande du fondateur (04/12/2026) : ne plus imprimer un acte pour le porter
 au client. Le geste n'envoie RIEN : il prépare un message ``wa.me`` (même
-patron que la facture) dont le lien ouvre le PDF de l'acte, sans compte.
+patron que la facture) dont le lien ouvre la page publique de l'acte, sans
+compte : le client y lit le PDF et, pour un acte émis signable à distance
+(``signable_a_distance``), y trace sa signature.
 
 Le jeton est signé (``django.core.signing``, sel propre à ce module) et ne
 nomme qu'UN acte et une langue ; il vit ``DUREE_JOURS`` jours. Aucune table :
@@ -24,6 +27,9 @@ STATUTS_ENVOYABLES = (T.EMIS, T.SIGNE)
 
 #: Chemin public du PDF (monté par ``erp_agentique/urls.py``).
 CHEMIN_PUBLIC = '/api/django/public/documents/acte/{jeton}/'
+#: Page publique de l'ERP (route React ``/acte/:token``, sans compte) : le
+#: lien du message. Elle lit l'état et le PDF par les routes publiques.
+CHEMIN_PAGE = '/acte/{jeton}'
 
 _MESSAGES = {
     'fr': ('{salut}\n\n'
@@ -35,6 +41,17 @@ _MESSAGES = {
            'يبقى هذا الرابط صالحا لمدة {jours} يوما، يُستحسن حفظ الوثيقة.'
            '\n\n{marque}'),
 }
+#: L'acte attend la signature du client : le message le dit.
+_MESSAGES_A_SIGNER = {
+    'fr': ('{salut}\n\n'
+           'Voici votre document « {titre} » (réf. {reference}), à lire et '
+           'à signer en ligne :\n{lien}\n\n'
+           'Ce lien reste valable {jours} jours.\n\n{marque}'),
+    'ar': ('{salut}\n\n'
+           'تجدون وثيقتكم (المرجع {reference}) في الرابط التالي، ويمكنكم '
+           'قراءتها وتوقيعها مباشرة:\n{lien}\n\n'
+           'يبقى هذا الرابط صالحا لمدة {jours} يوما.\n\n{marque}'),
+}
 _SALUTS = {'fr': ('Bonjour {nom},', 'Bonjour,'),
            'ar': ('السلام عليكم {nom}،', 'السلام عليكم،')}
 
@@ -42,6 +59,14 @@ _SALUTS = {'fr': ('Bonjour {nom},', 'Bonjour,'),
 def envoyable(acte):
     """L'acte peut-il être remis au client ? Émis ou signé, chantier vivant."""
     return acte.statut in STATUTS_ENVOYABLES and not acte.chantier.annule
+
+
+def signable_a_distance(acte):
+    """Le client peut-il signer cet acte depuis son lien ? Émis (ni
+    brouillon, ni déjà signé), chantier vivant, et l'un des trois actes qui
+    se signent — jamais le quitus."""
+    return (acte.statut == T.EMIS and not acte.chantier.annule
+            and acte.type in T.TYPES_SIGNABLES_A_DISTANCE)
 
 
 def jeton_public(acte, langue=T.LANGUE_DEFAUT):
@@ -88,7 +113,8 @@ def telephone_du_client(chantier):
 
 
 def message_whatsapp(acte, langue, lien):
-    """Le texte pré-rempli : salutation, document, lien, durée, société."""
+    """Le texte pré-rempli : salutation, document, lien, durée, société.
+    Un acte que le client peut signer depuis le lien le dit."""
     from apps.ventes.utils.whatsapp import marque_societe
 
     from .contenu import _bloc_client
@@ -96,7 +122,8 @@ def message_whatsapp(acte, langue, lien):
     # Client société : la raison sociale n'est pas une personne à saluer.
     nom = client['nom_complet'] if client['type'] == 'particulier' else ''
     avec_nom, sans_nom = _SALUTS[langue]
-    return _MESSAGES[langue].format(
+    modeles = _MESSAGES_A_SIGNER if signable_a_distance(acte) else _MESSAGES
+    return modeles[langue].format(
         salut=avec_nom.format(nom=nom) if nom else sans_nom,
         titre=T.TITRES[acte.type], reference=acte.reference, lien=lien,
         jours=DUREE_JOURS, marque=marque_societe(acte.company)).strip()
