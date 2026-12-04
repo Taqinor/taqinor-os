@@ -289,7 +289,8 @@ const notifsTaches = async () => (await notificationsDe()).filter((n) => n.type.
 /** La cloche de l'en-tête : ouverte, rend son panneau. */
 async function cloche(p) {
   // la cloche de Tâches dit « Notifications : {n} » (axe-core 4.14 : le chiffre visible est un mot du nom lu)
-  const bouton = p.getByRole('button', { name: /^Notifications : \d+$/ })
+  // portée `.tch` : la cloche de l'ERP porte désormais le même nom (« Notifications : {n} »)
+  const bouton = p.locator('.tch').getByRole('button', { name: /^Notifications : \d+$/ })
   await expect(bouton, 'la cloche de l\'en-tête').toBeVisible({ timeout: 30_000 })
   await bouton.click()
   const panneau = p.locator('.nb-panel')

@@ -48,6 +48,29 @@ class SeedScaleCreationTests(TestCase):
         self.assertEqual(
             Company.objects.filter(nom__startswith='[SEED_SCALE]').count(), 2)
 
+    def test_leads_et_devis_appartiennent_a_la_societe_du_tag(self):
+        """Le FK ``company`` de Lead et de Devis est NULLABLE : jamais valorisé,
+        les lignes semées n'appartenaient à aucune société et le compte de
+        charge lisait une liste vide (k6 : « Base vide pour le compte de
+        charge », rouge chaque nuit du 11/11 au 04/12/2026)."""
+        from django.apps import apps as django_apps
+        Lead = django_apps.get_model('crm', 'Lead')
+        Devis = django_apps.get_model('ventes', 'Devis')
+        args = ('seed_scale', '--companies', '1', '--users', '0',
+                '--leads', '5', '--devis', '5', '--lignes', '0',
+                '--mouvements', '0')
+        call_command(*args, stdout=StringIO())
+        co = Company.objects.get(nom__startswith='[SEED_SCALE]')
+        self.assertEqual(Lead.objects.filter(company=co).count(), 5)
+        self.assertEqual(Devis.objects.filter(company=co).count(), 5)
+        self.assertFalse(Lead.objects.filter(company__isnull=True).exists())
+        # Relance : ``(company, reference)`` est unique — les devis du second
+        # lancement s'ajoutent au lieu de retomber sur « réutilisation existant ».
+        sortie = StringIO()
+        call_command(*args, stdout=sortie)
+        self.assertNotIn('collision', sortie.getvalue())
+        self.assertEqual(Devis.objects.filter(company=co).count(), 10)
+
     def test_missing_faker_raises(self):
         with mock.patch.dict('sys.modules', {'faker': None}):
             with self.assertRaises(CommandError):

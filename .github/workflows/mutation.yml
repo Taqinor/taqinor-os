@@ -52,7 +52,12 @@ on:
 
 jobs:
   mutation-score:
-    runs-on: ubuntu-latest
+    # 04/12/2026 — image FIGÉE : `ubuntu-latest` est passé à ubuntu-26.04 le
+    # 15/11/2026, où `libgdk-pixbuf2.0-0` et `libxmlsec1-openssl` n'existent
+    # plus (« has no installation candidate ») : 19 nuits rouges à l'étape apt,
+    # aucune mutation jouée. 24.04 est l'image sur laquelle la liste ci-dessous
+    # passait (dernier vert : 14/11).
+    runs-on: ubuntu-24.04
     # Bounded (QAH5 deepened): the targeted scope is small (7 files, ~360
     # tests per mutant re-run) but mutation testing is O(mutants x test run)
     # — a sensible ceiling so a runaway mutant count/hang doesn't tie up a

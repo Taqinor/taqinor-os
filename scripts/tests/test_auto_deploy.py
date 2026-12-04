@@ -38,6 +38,9 @@ case "$a" in
  "curl "*) if [ -n "${HEALTH_BODY+x}" ]; then printf '%s' "$HEALTH_BODY"; else
    printf '{"status": "ready", "dernier_demarrage": {"ts": 1.5, "sha": "%s"}}' "$(cat "$BANC/origin")"; fi;;
  *pending_restart*) echo "${PENDING_RESTART-0}";;
+ *" ps -q "*) s="${a##* }"; g=0  # identifiant de conteneur : change à chaque `up -d` pour les services de RECREES
+   case " ${RECREES-} " in *" $s "*) g=$(grep -c " up -d" "$BANC/calls.log");; esac
+   [ -n "${SANS_ID-}" ] || echo "id-$s-$g";;  # SANS_ID : `ps -q` ne rend rien (illisible)
 esac
 if [ -n "${FAIL:-}" ] && echo "$a" | grep -qE "$FAIL"; then exit 1; fi
 exit 0
@@ -403,6 +406,43 @@ class AutoDeployTests(unittest.TestCase):
         banc = self.banc("pgconf_gros", changes="backend/db/postgresql.conf\n" + gros)
         self.assertEqual(banc.jouer()[0], 0, banc.journal)
         self.assertIsNotNone(banc.index(r"exec -T db sh -c psql .*SELECT pg_reload_conf\(\)"))
+
+    def test_restart_epargne_les_services_que_up_vient_de_recreer(self):
+        """04/12/2026 — `up -d` recrée les 4 services Django à chaque commit (DEPLOYED_SHA) : les redémarrer
+        aussitôt coûtait 201 s par deploy (Celery ignore SIGTERM tant qu'il démarre, Docker attendait tout le
+        `stop_grace_period`). Seul ce que `up -d` n'a PAS recréé est redémarré ; identifiant inchangé ou
+        illisible = redémarré, comme avant."""
+        quatre = "django_core celery_worker celery_worker_interactive celery_beat"
+        banc = self.banc(changes=LOT_ECRAN_API)
+        rc, sortie = banc.jouer(RECREES=quatre)
+        self.assertEqual(rc, 0, sortie + banc.journal)
+        i_up = banc.index(r"prod\.yml up -d --remove-orphans$")
+        photo = [a for a in banc.appels[:i_up] if " ps -q " in a]
+        self.assertEqual([a.split()[-1] for a in photo], (quatre + " fastapi_ia").split(), photo)
+        self.assertIsNotNone(banc.index(r"prod\.yml restart fastapi_ia$"), banc.appels)
+        self.assertEqual(banc.compte(r" restart .*(django_core|celery)"), 0, banc.appels)
+        self.assertIn("— OK", banc.journal)
+        # Les cinq recréés (image de fastapi_ia reconstruite aussi) : plus aucun restart backend.
+        banc = self.banc("cinq", changes=LOT_ECRAN_API)
+        rc, sortie = banc.jouer(RECREES=quatre + " fastapi_ia")
+        self.assertEqual(rc, 0, sortie + banc.journal)
+        self.assertEqual(banc.compte(r" restart .*(django_core|celery|fastapi_ia)"), 0, banc.appels)
+        # Aucun recréé (même commit rejoué) : les cinq sont redémarrés.
+        banc = self.banc("aucun", changes=LOT_ECRAN_API)
+        self.assertEqual(banc.jouer()[0], 0, banc.journal)
+        self.assertIsNotNone(banc.index(
+            r"prod\.yml restart django_core celery_worker celery_worker_interactive celery_beat fastapi_ia$"))
+        # Identifiants illisibles (`ps -q` en échec, sortie vide) : le doute redémarre tout.
+        banc = self.banc("illisible", changes=LOT_ECRAN_API)
+        self.assertEqual(banc.jouer(RECREES=quatre, SANS_ID="1", FAIL=" ps -q ")[0], 0, banc.journal)
+        self.assertIsNotNone(banc.index(r"prod\.yml restart django_core .* fastapi_ia$"), banc.appels)
+        # Retour arrière : même règle, nginx toujours redémarré.
+        banc = self.banc("retour", changes=LOT_ECRAN_API)
+        self.assertNotEqual(banc.jouer(RECREES=quatre, HEALTH="")[0], 0)
+        i_sain = banc.index(f"^git reset --hard {A}$")
+        self.assertTrue(any(re.search(r"prod\.yml restart fastapi_ia nginx$", a)
+                            for a in banc.appels[i_sain:]), banc.appels[i_sain:])
+        self.assertIn(f"ROLLBACK vers {A[:9]} effectué", banc.journal)
 
     def test_commit_deploye_passe_aux_conteneurs(self):
         """ADCG19 — `up -d` reçoit DEPLOYED_SHA = B ; le compose prod le passe aux 4 services."""

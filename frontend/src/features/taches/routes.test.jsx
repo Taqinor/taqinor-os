@@ -385,7 +385,7 @@ function poserEnteteErp({ notifications = 0 } = {}) {
   const main = document.createElement('div')
   main.className = 'layout-main'
   main.innerHTML = `<header class="header"><button type="button" class="header-menu-btn" aria-label="Ouvrir le menu"></button>
-    <div class="nb-wrap"><button type="button" class="nb-btn" aria-label="Notifications (${notifications})"></button></div></header>`
+    <div class="nb-wrap"><button type="button" class="nb-btn" aria-label="Notifications : ${notifications}"></button></div></header>`
   document.body.appendChild(main)
   const menu = vi.fn()
   const cloche = vi.fn()
@@ -415,10 +415,10 @@ describe('R2-080 — sur iPhone, la rangée du haut de Tâches remplace la barre
     await act(async () => { cloche.click() })
     expect(erp.cloche).toHaveBeenCalledTimes(1)
     // le compteur suit celui de l'ERP
-    await act(async () => { erp.boutonCloche.setAttribute('aria-label', 'Notifications (5)') })
+    await act(async () => { erp.boutonCloche.setAttribute('aria-label', 'Notifications : 5') })
     expect(within(coquille).getByRole('button', { name: 'Notifications : 5' })).toBeInTheDocument()
     // au-delà de 99, le nom lu dit ce que la pastille écrit (« 99+ ») : jamais un nom qui contredit le texte visible
-    await act(async () => { erp.boutonCloche.setAttribute('aria-label', 'Notifications (120)') })
+    await act(async () => { erp.boutonCloche.setAttribute('aria-label', 'Notifications : 99+') })
     expect(within(coquille).getByRole('button', { name: 'Notifications : 99+' })).toHaveTextContent('99+')
   })
 

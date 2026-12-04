@@ -47,7 +47,10 @@ jobs:
           --health-timeout 5s
           --health-retries 10
       redis:
-        image: public.ecr.aws/docker/library/redis:7
+        # 04/12/2026 — miroir GCR, comme ci.yml : le 30/11 le tirage depuis
+        # public.ecr.aws a répondu trois fois « toomanyrequests », le conteneur
+        # n'a jamais démarré et le run a fini rouge sans avoir rien mesuré.
+        image: mirror.gcr.io/library/redis:7.4-alpine
         ports:
           - 6379:6379
     env:
