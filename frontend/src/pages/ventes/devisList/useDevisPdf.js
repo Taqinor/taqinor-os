@@ -21,6 +21,7 @@ import { echeancierAvecAcompte } from '../../../features/ventes/echeancierEditio
 import {
   isReseauInverter, isHybridInverter, isOffgridInverter, texteClassement,
 } from '../../../features/ventes/calc/classification.js'
+import { classeParRole } from '../../../features/ventes/solar.js'
 import { frenchError } from './devisListHelpers.js'
 
 // T4-X4-005 — le devis porte-t-il des données d'étude ? La ligne LÉGÈRE de la
@@ -153,10 +154,15 @@ export function useDevisPdf({ dispatch, devis, selectedIds, setSelectedIds }) {
   const devisSansOnduleurClasse = (d) =>
     d?.mode_installation !== 'agricole'
     // AGNR36 — désignation + nom du produit servi sur la ligne (`produit_nom`).
-    && !(d?.lignes ?? []).some((l) => {
-      const t = texteClassement(l)
-      return isReseauInverter(t) || isHybridInverter(t) || isOffgridInverter(t)
-    })
+    // Lot 11 — le rôle déclaré gagne quand le serveur classe le devis par rôle
+    // (`classe_par_role`) ; sinon (devis d'avant la coupure, envoyé compris) les
+    // mots-clés d'hier : le format proposé d'un devis envoyé ne bouge pas.
+    && !(d?.lignes ?? []).some((l) => classeParRole(
+      l, [], ['onduleur_reseau', 'onduleur_hybride', 'onduleur_offgrid'], d?.classe_par_role === true,
+      () => {
+        const t = texteClassement(l)
+        return isReseauInverter(t) || isHybridInverter(t) || isOffgridInverter(t)
+      }))
 
   const openPdfModal = (d) => {
     setBatchPdf(false)
