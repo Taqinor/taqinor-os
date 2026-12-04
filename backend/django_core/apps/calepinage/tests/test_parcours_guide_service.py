@@ -161,9 +161,10 @@ class ManqueRegroupeTest(unittest.TestCase):
                 '2,27 pour 1,35 au plus (règle du devis)'),
             ctl('norme', 'Norme', 'Aucune norme choisie')])
         ratio, norme = lignes
+        # Rejeu L11 C5 — la MÊME phrase que l'écran « Prêt à envoyer ? » (ratio_devis).
         self.assertEqual(
             ratio['message'],
-            'Puissance des panneaux face à l’onduleur (kWc des panneaux '
+            'Rapport de puissance (kWc des panneaux '
             '÷ kW de l’onduleur) : 2,27 pour 1,35 au plus (règle du devis)')
         self.assertEqual(norme['message'], 'Aucune norme choisie')
 

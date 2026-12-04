@@ -50,18 +50,19 @@ def _classer(message):
     return 'divers', 'resultats', 'production', '', 'info'
 
 
-#: Lot 11 - l'unité du seul contrôle dont la valeur est un rapport.
-_UNITES = {'ratio_dc_ac': ' (kWc des panneaux ÷ kW de l’onduleur)'}
-
-
 def _message_du_controle(c):
     """Le texte d'une ligne : un message qui COMMENCE par un chiffre nu
-    (« 2,27 pour 1,35 au plus ») est précédé du libellé du contrôle et de
-    son unité — jamais une valeur sans dire de quelle grandeur."""
+    (« 2,27 pour 1,35 au plus ») est précédé du libellé du contrôle — jamais une
+    valeur sans dire de quelle grandeur. Le ratio : LA phrase de ``ratio_devis``
+    (rejeu L11 C5), la même que celle de « Prêt à envoyer ? »."""
+    from .ratio_devis import phrase_du_ratio
+
     texte = c.get('cause') or c['valeur_texte']
     libelle = c.get('libelle')
+    if c['code'] == 'ratio_dc_ac' and not c.get('cause'):
+        return phrase_du_ratio(texte)
     if libelle and isinstance(texte, str) and texte[:1].isdigit():
-        return '%s%s : %s' % (libelle, _UNITES.get(c['code'], ''), texte)
+        return '%s : %s' % (libelle, texte)
     return texte
 
 
