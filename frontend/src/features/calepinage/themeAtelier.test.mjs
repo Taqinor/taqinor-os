@@ -99,6 +99,7 @@ const JETONS_V2 = {
   '--cal-ombre-posee': ['0 8px 24px rgba(12,19,53,0.07),0 1px 2px rgba(12,19,53,0.06)', 'differente'],
   '--cal-ombre-flottante': ['0 10px 34px rgba(12,19,53,0.16),0 1px 3px rgba(12,19,53,0.08)', 'differente'],
   '--cal-ombre-panneau': ['0 18px 48px rgba(12,19,53,0.22),0 2px 6px rgba(12,19,53,0.08)', 'differente'],
+  '--cal-carte-fond': ['#eef1f8', 'differente'], // ACAL1977 — fond neutre de la carte sans imagerie : nuit au sombre
   '--cal-rayon-champ': ['8px', null],
   '--cal-rayon-bouton': ['11px', null],
   '--cal-rayon-tuile': ['12px', null],
@@ -312,4 +313,13 @@ test('R8-N3 / R8-N8 : message de la barre à largeur réelle, légende bornée e
   const l = declarations(legende.corps)
   assert.ok(l['max-height'], '.cel-legende doit avoir un max-height')
   assert.equal(l['overflow-y'], 'auto')
+})
+
+/* ACAL1977 — `#rp9-map` (classe `bg-muted` posée par BuilderCarte, figée au golden) lit le jeton de fond de carte dans la
+   coque : sans cette règle le fond neutre reste une plaque claire sous la coque sombre. */
+test('ACAL1977 : #rp9-map de la coque lit --cal-carte-fond', () => {
+  const src = readFileSync(new URL('../../styles/calepinage/50-coque-atelier.css', import.meta.url), 'utf8')
+  const r = regles(src.replace(/\/\*[\s\S]*?\*\//g, '')).find((x) => x.sel === '.cal-coque #rp9-map')
+  assert.ok(r, 'règle `.cal-coque #rp9-map` absente')
+  assert.match(r.corps, /background-color:\s*var\(--cal-carte-fond\)/)
 })
