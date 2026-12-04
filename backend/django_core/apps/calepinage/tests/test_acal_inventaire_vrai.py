@@ -312,3 +312,49 @@ class PompageSansSimulationInventaireTest(SansBase, SimpleTestCase):
     def test_sans_pompage_la_simulation_reste_exigee(self):
         carte = self._rapport_etude(pompage=False)
         self.assertFalse(carte['disponible'])
+
+    def _plan_cablage(self, *, pompage):
+        pivot = PivotSansBase(copy.deepcopy(LAYOUT_SIMULABLE),
+                              resultat={'entree_electrique': {}})
+        with mock.patch('apps.calepinage.services.rapport.est_pompage',
+                        return_value=pompage):
+            return _par_code(pivot)['plan_cablage']
+
+    def test_pompage_schema_electrique_sans_objet_jamais_un_manque_vers_un_409(self):
+        """N2 (lot 11) - un pompage n'a pas d'onduleur : la carte « Schema
+        electrique » ne promet ni « Il manque : Schema unifilaire » ni un clic
+        qui mene a un 409. Listee, indisponible, SANS entree ``manque`` (la
+        pastille dit « Sans objet »), et le motif le dit en mots."""
+        carte = self._plan_cablage(pompage=True)
+        self.assertFalse(carte['disponible'])
+        self.assertEqual(carte['manque'], [])
+        self.assertEqual(carte['motif_indisponible'],
+                         "Un pompage n'a pas de schéma d'onduleur : il n'y a "
+                         "ni schéma unifilaire ni plan de câblage à produire.")
+
+    def test_hors_pompage_le_manque_du_chainage_reste_nomme(self):
+        pivot = PivotSansBase(copy.deepcopy(LAYOUT_SIMULABLE),
+                              resultat={'entree_electrique': {}})
+        with patch_materiel() as materiel, mock.patch(
+                'apps.calepinage.services.rapport.est_pompage',
+                return_value=False):
+            materiel.return_value = {
+                'module': {}, 'onduleur': {}, 'optimiseur': None,
+                'designations': {'module': '', 'onduleur': '',
+                                 'optimiseur': ''},
+                'absents': ('module PV non désigné',)}
+            carte = {d['code']: d for d in inventaire_des_documents(
+                pivot)['documents']}['plan_cablage']
+        self.assertFalse(carte['disponible'])
+        self.assertEqual([m['champ'] for m in carte['manque']],
+                         ['electrique.chainage'])
+
+    def test_pompage_avec_chainage_servi_reste_sans_objet(self):
+        """Meme avec un chainage servi (forme reelle ``calepinage_simule_reel``)
+        : le schema unifilaire livre par la carte exige un onduleur."""
+        pivot = calepinage_simule_reel()
+        with mock.patch('apps.calepinage.services.rapport.est_pompage',
+                        return_value=True):
+            carte = _par_code(pivot)['plan_cablage']
+        self.assertFalse(carte['disponible'])
+        self.assertEqual(carte['manque'], [])
