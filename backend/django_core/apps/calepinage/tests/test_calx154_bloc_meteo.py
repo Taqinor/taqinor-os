@@ -558,6 +558,28 @@ class NasaPowerDansLaSimulationTest(unittest.TestCase):
         self.assertIsNone(bloc['ecart_pct'])
         self.assertEqual(len(transport.urls), 1)
 
+    def test_lot11_duree_chaque_demande_bornee_au_reste_du_delai_total(self):
+        """Lot 11 (durée) — mesuré le 04/12/2026 : 10 demandes de 3,8 à 7 s ne tiennent jamais
+        dans le délai total, et la dernière pouvait le dépasser de tout son délai propre. Chaque
+        demande part désormais au plus avec le temps qui RESTE ; le total reste court (≤ 20 s)."""
+        from unittest import mock
+
+        from apps.calepinage.services import nasa_power
+        transport = _TransportNasaParAnnee(self._deux_annees(210.0))
+        client = _client_nasa(transport)  # le cache lit l'horloge réelle, pas celle du test
+        lectures = []
+
+        def horloge():  # départ et 1re année à 0 s, puis 5 s avant la fin du délai total
+            lectures.append(None)
+            return 0.0 if len(lectures) <= 2 else nasa_power.DELAI_TOTAL_S - 5.0
+
+        with mock.patch('time.monotonic', horloge):
+            bloc = client.comparaison_horizontale(
+                lat=33.5, lon=-7.6, annee_debut=2019, annee_fin=2020, ghi_pvgis_kwh_m2=1850.0)
+        self.assertLessEqual(nasa_power.DELAI_TOTAL_S, 20)
+        self.assertEqual([delai for _url, delai in transport.urls], [nasa_power.TIMEOUT_S, 5.0])
+        self.assertEqual(bloc['annees'], [2019, 2020])
+
     def test_un_transport_de_test_ne_recoit_jamais_d_url_nasa(self):
         contrat = json.loads((ECHANTILLONS / 'calepinage_meteo.json').read_text(encoding='utf-8'))
         transport = _TransportNasa(self._deux_annees(210.0))

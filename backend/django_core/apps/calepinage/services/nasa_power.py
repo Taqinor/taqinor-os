@@ -57,8 +57,10 @@ PARAMETRES = {
 }
 
 #: ACAL2043 — délai TOTAL d'une comparaison (une demande par année) : au-delà, la comparaison
-#: est omise avec son motif, jamais la simulation retenue.
-DELAI_TOTAL_S = 30
+#: est omise avec son motif, jamais la simulation retenue. Lot 11 (durée) — mesuré le
+#: 04/12/2026 : une demande annuelle prend 3,8 à 7 s, dix ne tiennent jamais dans 30 s ; le
+#: délai est ramené à 20 s et CHAQUE demande part au plus avec le temps qui reste.
+DELAI_TOTAL_S = 20
 
 #: Heures d'une année complète (non bissextile, bissextile).
 HEURES_PAR_AN = (8760, 8784)
@@ -83,7 +85,7 @@ class ClientNasaPower:
         self.cache = cache if cache is not None else _CACHE_PARTAGE
         self.urls_appelees = []
 
-    def serie_horizontale(self, lat, lon, annee_debut, annee_fin, *, obtenue_le=None):
+    def serie_horizontale(self, lat, lon, annee_debut, annee_fin, *, obtenue_le=None, timeout_s=None):
         """La série HORIZONTALE horaire (UTC) des années demandées.
 
         Returns:
@@ -103,7 +105,7 @@ class ClientNasaPower:
             'format': 'JSON', 'time-standard': 'UTC',
         }
         url = f'{self.racine}?{urllib.parse.urlencode(params, safe=",")}'
-        charge = self._charge(url, params)
+        charge = self._charge(url, params, timeout_s)
         valeurs = ((charge.get('properties') or {}).get('parameter') or {})
         manquant = nombre((charge.get('header') or {}).get('fill_value'))
         horodatages = sorted(valeurs.get('ALLSKY_SFC_SW_DWN') or {})
@@ -128,7 +130,8 @@ class ClientNasaPower:
             },
         }
 
-    def comparaison_horizontale(self, *, lat, lon, annee_debut, annee_fin, ghi_pvgis_kwh_m2):
+    def comparaison_horizontale(self, *, lat, lon, annee_debut, annee_fin, ghi_pvgis_kwh_m2,
+                                delai_total_s=None):
         """L'irradiation horizontale annuelle de NASA POWER À CÔTÉ de celle de PVGIS.
 
         PVGIS reste la source du chiffre (``source_du_chiffre``). Ne lève JAMAIS :
@@ -139,7 +142,8 @@ class ClientNasaPower:
                 'irradiation_horizontale_kwh_m2': {'pvgis': nombre(ghi_pvgis_kwh_m2), 'nasa_power': None},
                 'ecart_pct': None, 'annees': [], 'meteo': None, 'motif': ''}
         try:
-            serie = self._series_annuelles(lat, lon, int(annee_debut), int(annee_fin))
+            serie = self._series_annuelles(lat, lon, int(annee_debut), int(annee_fin),
+                                           delai_total_s=delai_total_s)
         except (NasaPowerIndisponible, TypeError, ValueError) as refus:
             logger.info('NASA POWER : comparaison omise (%s)', refus)
             bloc['motif'] = getattr(refus, 'motif', None) or f'Entrée illisible : {refus}'
@@ -164,32 +168,37 @@ class ClientNasaPower:
         bloc['ecart_pct'] = round((nasa - pvgis) / pvgis * 100.0, 2)
         return bloc
 
-    def _series_annuelles(self, lat, lon, annee_debut, annee_fin):
+    def _series_annuelles(self, lat, lon, annee_debut, annee_fin, *, delai_total_s=None):
         """ACAL2043 — la série des années demandées, UNE demande par année (chacune en cache) :
         le service refuse en HTTP 422 une demande horaire JSON de plus d'un an (mesuré le
-        25/11/2026 : 2022 seule ⇒ 200, 2014-2023 ⇒ 422). Délai total borné (:data:`DELAI_TOTAL_S`)."""
+        25/11/2026 : 2022 seule ⇒ 200, 2014-2023 ⇒ 422). Délai total borné (:data:`DELAI_TOTAL_S`,
+        ou ``delai_total_s`` plus court que passe la simulation) ; Lot 11 — chaque demande part au
+        plus avec le temps qui RESTE, la dernière ne déborde donc plus de son délai propre."""
         import time
 
+        delai = DELAI_TOTAL_S if delai_total_s is None else min(DELAI_TOTAL_S, delai_total_s)
         depart, points, meteo = time.monotonic(), [], None
         for annee in range(annee_debut, annee_fin + 1):
-            if time.monotonic() - depart > DELAI_TOTAL_S:
+            restant = delai - (time.monotonic() - depart)
+            if restant <= 0:
                 raise NasaPowerIndisponible(
-                    f'NASA POWER n’a pas répondu à temps (plus de {DELAI_TOTAL_S} s pour '
+                    f'NASA POWER n’a pas répondu à temps (plus de {round(delai)} s pour '
                     f'{annee_fin - annee_debut + 1} années) : la comparaison météo est omise.')
-            serie = self.serie_horizontale(lat, lon, annee, annee)
+            serie = self.serie_horizontale(lat, lon, annee, annee,
+                                           timeout_s=min(self.timeout_s, restant))
             points.extend(serie['points'])
             meteo = meteo or serie['meteo']
         return {'points': points, 'meteo': meteo}
 
     # ── l'appel ─────────────────────────────────────────────────────────
-    def _charge(self, url, params):
+    def _charge(self, url, params, timeout_s=None):
         cle = cle_de_cache('nasa_power', params)
         en_cache = self.cache.lire(cle)
         if en_cache is not None:
             return en_cache
         self.urls_appelees.append(url)
         try:
-            statut, corps = self.transport(url, self.timeout_s)
+            statut, corps = self.transport(url, self.timeout_s if timeout_s is None else timeout_s)
         except (urllib.error.URLError, TimeoutError, OSError) as erreur:
             raise NasaPowerIndisponible(
                 f'NASA POWER est injoignable ({type(erreur).__name__}) : la comparaison '
