@@ -492,6 +492,17 @@ class ClientPvgis:
         #: publiée.
         self.urls_appelees = []
 
+    def borne(self, timeout_s):
+        """Lot 11 (durée) — le client d'une demande FACULTATIVE (comparaison) : MÊMES
+        transport, cache, cadence et journal d'URL, mais UNE seule tentative (aucune reprise
+        sur 529) et un délai jamais plus long que ``timeout_s`` ni que celui de ce client."""
+        import copy
+
+        client = copy.copy(self)
+        client.timeout_s = min(float(self.timeout_s), float(timeout_s))
+        client.retentatives_529 = 0
+        return client
+
     # ── construction de la requête ──────────────────────────────────────
     def construire_url(self, service, params):
         """L'URL EXACTE d'un appel — la seule façon d'en fabriquer une ici."""

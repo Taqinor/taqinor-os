@@ -665,6 +665,40 @@ class ChaineReelleTest(SimpleTestCase):
         self.assertIsNone(premier['p_w'])
 
 
+class DureeDeLaSimulationTest(SimpleTestCase):
+    """Lot 11 (durée) — mesuré le 04/12/2026 sur la pile de revue : 111 à 122 s pour un pan de
+    16 modules, 2 échecs sur 4 à la limite de 120 s, tous dans une demande FACULTATIVE."""
+
+    def test_les_comparaisons_facultatives_recoivent_l_echeance(self):
+        import time
+
+        from apps.calepinage.services import meteo_comparee, simulation
+
+        vus = {}
+
+        def espion(nom, vraie):
+            def appel(*args, **kwargs):
+                vus[nom] = kwargs.get('echeance')
+                return vraie(*args, **kwargs)
+            return appel
+
+        depart = time.monotonic()
+        with mock.patch.object(meteo_comparee, 'comparer_bases',
+                               espion('bases', meteo_comparee.comparer_bases)), \
+                mock.patch.object(meteo_comparee, 'comparer_nasa_power',
+                                  espion('nasa', meteo_comparee.comparer_nasa_power)), \
+                mock.patch.object(simulation, '_reponse_pvcalculation',
+                                  espion('pvcalc', simulation._reponse_pvcalculation)):
+            _simuler()
+        self.assertLessEqual(simulation.ECHEANCE_APPELS_FACULTATIFS_S, 90)
+        self.assertEqual(sorted(vus), ['bases', 'nasa', 'pvcalc'])
+        for nom, echeance in vus.items():
+            self.assertIsNotNone(echeance, nom)
+            self.assertTrue(
+                depart < echeance <= time.monotonic()
+                + simulation.ECHEANCE_APPELS_FACULTATIFS_S, nom)
+
+
 class FraicheurTest(SimpleTestCase):
     """``forcer=False`` et empreinte inchangée ⇒ aucun recalcul."""
 

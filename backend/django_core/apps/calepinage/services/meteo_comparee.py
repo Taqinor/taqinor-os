@@ -11,14 +11,15 @@ publiée avec son motif, jamais une simulation arrêtée.
 from __future__ import annotations
 
 import logging
+import time
 
 from .valeurs import nombre
 
 logger = logging.getLogger(__name__)
 
 __all__ = ['MOTIF_FICHIER', 'MOTIF_ANNEES', 'MOTIF_NASA_FENETRE',
-           'MOTIF_NASA_FICHIER', 'MOTIF_NASA_HORS_RESEAU', 'comparer_bases',
-           'comparer_nasa_power']
+           'MOTIF_NASA_FICHIER', 'MOTIF_NASA_HORS_RESEAU', 'MOTIF_PLUS_LE_TEMPS',
+           'comparer_bases', 'comparer_nasa_power']
 
 MOTIF_FICHIER = ("La météo vient d'un fichier déposé : aucune autre base "
                  "PVGIS ne lui est comparée.")
@@ -32,6 +33,19 @@ MOTIF_NASA_HORS_RESEAU = ("NASA POWER n'a pas été interrogé (aucun accès "
                           "réseau pour ce calcul) : PVGIS reste la seule source.")
 MOTIF_NASA_ECHEC = ("La comparaison à NASA POWER a échoué : elle est omise, "
                     "PVGIS reste la source.")
+#: Lot 11 (durée) — une comparaison FACULTATIVE ne retient jamais la simulation.
+MOTIF_PLUS_LE_TEMPS = ("Comparaison omise : les services météo ont répondu "
+                       "lentement et la simulation n'attend pas une comparaison "
+                       "facultative. PVGIS reste la source du chiffre.")
+
+#: En dessous de ce temps restant avant l'échéance, une comparaison n'est pas
+#: demandée du tout : elle n'aurait pas le temps d'aboutir.
+RESTE_MINIMUM_S = 3.0
+
+
+def _temps_restant(echeance):
+    """Les secondes avant ``echeance`` (horloge ``time.monotonic``), ``None`` sans échéance."""
+    return None if echeance is None else echeance - time.monotonic()
 
 
 def _ecart_pct(principale, comparee):
@@ -88,9 +102,14 @@ def _bloc_comparaison(principale, comparee, *, base_principale, base_comparee,
     return bloc
 
 
-def comparer_bases(client, plan, decision, document, fichier, compteur):
+def comparer_bases(client, plan, decision, document, fichier, compteur,
+                   echeance=None):
     """Les deux séries du pan de référence (la principale relue en cache, la
-    comparée : UN appel de plus, compté), puis :func:`_bloc_comparaison`."""
+    comparée : UN appel de plus, compté), puis :func:`_bloc_comparaison`.
+
+    Lot 11 (durée) — ``echeance`` (``time.monotonic``) : passée, la comparaison
+    est omise sans appel ; avant, l'autre base part par ``client.borne`` (une
+    tentative, au plus le temps qui reste)."""
     from .horizon import profil_depuis_document
     from .pvgis_serie import (
         BASE_PAR_DEFAUT, BASES_RAYONNEMENT, EntreeInvalide, PvgisIndisponible,
@@ -100,6 +119,14 @@ def comparer_bases(client, plan, decision, document, fichier, compteur):
     if fichier is not None:
         return _bloc_comparaison(None, None, base_principale=BASE_PAR_DEFAUT,
                                  base_comparee=autre, motif=MOTIF_FICHIER)
+    restant = _temps_restant(echeance)
+    if restant is not None and restant < RESTE_MINIMUM_S:
+        logger.info('Comparaison de bases omise : échéance de la simulation atteinte')
+        return _bloc_comparaison(None, None, base_principale=BASE_PAR_DEFAUT,
+                                 base_comparee=autre, motif=MOTIF_PLUS_LE_TEMPS)
+    borne = getattr(client, 'borne', None)
+    client_compare = (borne(restant) if restant is not None and callable(borne)
+                      else client)
     debut, fin = (decision.get('fenetre_annees') or (None, None))
     demande = dict(
         lat=plan.get('lat'), lon=plan.get('lon'),
@@ -110,7 +137,7 @@ def comparer_bases(client, plan, decision, document, fichier, compteur):
             if isinstance(document, dict) else None))
     try:
         principale = client.serie_irradiance(base=BASE_PAR_DEFAUT, **demande)
-        comparee = client.serie_irradiance(base=autre, **demande)
+        comparee = client_compare.serie_irradiance(base=autre, **demande)
     except (EntreeInvalide, PvgisIndisponible) as refus:
         return _bloc_comparaison(None, None, base_principale=BASE_PAR_DEFAUT,
                                  base_comparee=autre, motif=str(refus))
@@ -150,12 +177,15 @@ def _client_nasa(client):
     return None
 
 
-def comparer_nasa_power(client, plan, decision, fichier, gain_inclinaison):
+def comparer_nasa_power(client, plan, decision, fichier, gain_inclinaison,
+                        echeance=None):
     """ACAL746 (D-ACAL-81) — ``meteo.comparaison_nasa_power`` : l'irradiation
     HORIZONTALE annuelle de NASA POWER à côté de celle de PVGIS
     (``production.gain_inclinaison.ghi_annuel_kwh_m2``, même fenêtre
     d'années). PVGIS reste la source du chiffre (un seul chiffre par valeur).
-    Ne lève JAMAIS : la simulation n'échoue pas à cause de NASA POWER."""
+    Ne lève JAMAIS : la simulation n'échoue pas à cause de NASA POWER.
+    Lot 11 (durée) — ``echeance`` passée : omise sans appel ; avant, son délai
+    total ne dépasse jamais le temps qui reste."""
     ghi_pvgis = (gain_inclinaison.get('ghi_annuel_kwh_m2')
                  if isinstance(gain_inclinaison, dict) else None)
     if fichier is not None:
@@ -163,13 +193,18 @@ def comparer_nasa_power(client, plan, decision, fichier, gain_inclinaison):
     debut, fin = ((decision or {}).get('fenetre_annees') or (None, None))
     if debut is None or fin is None:
         return _bloc_nasa_omis(ghi_pvgis, MOTIF_NASA_FENETRE)
+    restant = _temps_restant(echeance)
+    if restant is not None and restant < RESTE_MINIMUM_S:
+        logger.info('NASA POWER : comparaison omise (échéance de la simulation atteinte)')
+        return _bloc_nasa_omis(ghi_pvgis, MOTIF_PLUS_LE_TEMPS)
     try:
         nasa = _client_nasa(client)
         if nasa is None:
             return _bloc_nasa_omis(ghi_pvgis, MOTIF_NASA_HORS_RESEAU)
+        delai = {} if restant is None else {'delai_total_s': restant}
         return nasa.comparaison_horizontale(
             lat=plan.get('lat'), lon=plan.get('lon'), annee_debut=debut,
-            annee_fin=fin, ghi_pvgis_kwh_m2=ghi_pvgis)
+            annee_fin=fin, ghi_pvgis_kwh_m2=ghi_pvgis, **delai)
     except Exception:  # noqa: BLE001 — une comparaison ne fait jamais échouer la simulation (D-ENF22-BLE001)
         logger.exception('ACAL746 : comparaison NASA POWER en échec')
         return _bloc_nasa_omis(ghi_pvgis, MOTIF_NASA_ECHEC)

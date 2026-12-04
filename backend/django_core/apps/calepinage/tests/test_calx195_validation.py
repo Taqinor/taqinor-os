@@ -451,6 +451,37 @@ class PerteSystemeTest(SimpleTestCase):
         self.assertAlmostEqual(float(client.envois[0]['loss']), 6.8,
                                delta=0.05)
 
+    def test_lot11_duree_pvcalc_borne_et_omis_apres_l_echeance(self):
+        """Lot 11 (durée) — mesuré le 04/12/2026 : 3 échecs sur 4 tombent dans cette demande
+        FACULTATIVE. Passé l'échéance elle est omise sans appel (écart publié sans mesure) ;
+        avant, elle part par un client borné au temps qui reste."""
+        import time
+
+        from apps.calepinage.services import simulation
+
+        class ClientBorne(_ClientPvcalc):
+            def __init__(self):
+                super().__init__()
+                self.delais = []
+
+            def borne(self, timeout_s):
+                self.delais.append(timeout_s)
+                return self
+
+        entrees = ({'inclinaison_deg': 30.0, 'azimut_pvgis_deg': 0.0},
+                   {'lat': 33.5, 'lon': -7.6}, {'fenetre_annees': (2020, 2020)},
+                   CASCADE_SYSTEME, 2.84)
+        tard = ClientBorne()
+        self.assertIsNone(simulation._reponse_pvcalculation(
+            tard, *entrees, echeance=time.monotonic() - 1.0))
+        self.assertEqual((tard.envois, tard.delais), ([], []))
+        client = ClientBorne()
+        simulation._reponse_pvcalculation(
+            client, *entrees, echeance=time.monotonic() + 12.0)
+        self.assertEqual(len(client.envois), 1)
+        self.assertEqual(len(client.delais), 1)
+        self.assertTrue(10.0 < client.delais[0] <= 12.0)
+
     def test_les_pertes_totales_publient_la_perte_systeme_et_ses_exclues(self):
         pertes = v._pertes_totales(CASCADE_SYSTEME, {'loss_pct': 6.8})
         self.assertAlmostEqual(pertes['chaine_pct'], 6.8, delta=0.05)

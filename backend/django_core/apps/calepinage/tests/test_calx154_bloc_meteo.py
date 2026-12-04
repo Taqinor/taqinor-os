@@ -327,6 +327,69 @@ class ComparaisonDeBasesTest(unittest.TestCase):
         self.assertIsNone(fichier['ecart_pct'])
         self.assertTrue(fichier['motif'])
 
+    def test_lot11_duree_autre_base_une_tentative_au_temps_restant(self):
+        """Lot 11 (durée) — la base comparée (ERA5) est FACULTATIVE : passé l'échéance de la
+        simulation elle est omise SANS appel ; avant, elle part par un client BORNÉ (une seule
+        tentative, au plus le temps qui reste) ; la principale reste lue par le client de la chaîne."""
+        import time
+
+        from apps.calepinage.services.meteo_comparee import MOTIF_PLUS_LE_TEMPS, comparer_bases
+
+        class Client:
+            def __init__(self, nom='chaine', journal=None):
+                self.nom, self.delais = nom, []
+                self.journal = journal if journal is not None else []
+
+            def borne(self, timeout_s):
+                self.delais.append(timeout_s)
+                return Client('borne', self.journal)
+
+            def serie_irradiance(self, *, base, **_demande):
+                self.journal.append((self.nom, base))
+                return _reponse_mensuelle(
+                    ComparaisonDeBasesTest.PRINCIPALE if base == 'PVGIS-SARAH3'
+                    else ComparaisonDeBasesTest.COMPAREE)
+
+        plan = {'lat': 33.57, 'lon': -7.59, 'inclinaison_deg': 30,
+                'azimut_pvgis_deg': 0}
+        decision = {'fenetre_annees': (2019, 2020)}
+        tard = Client()
+        bloc = comparer_bases(tard, plan, decision, {}, None, {'appels': 0},
+                              echeance=time.monotonic() - 1.0)
+        self.assertEqual(tard.journal, [])
+        self.assertEqual(bloc['motif'], MOTIF_PLUS_LE_TEMPS)
+        self.assertIsNone(bloc['ecart_pct'])
+        client = Client()
+        bloc = comparer_bases(client, plan, decision, {}, None, {'appels': 0},
+                              echeance=time.monotonic() + 12.0)
+        self.assertEqual(client.journal, [('chaine', 'PVGIS-SARAH3'),
+                                          ('borne', 'PVGIS-ERA5')])
+        self.assertEqual(len(client.delais), 1)
+        self.assertTrue(10.0 < client.delais[0] <= 12.0)
+        self.assertIsNotNone(bloc['ecart_pct'])
+
+    def test_lot11_duree_client_borne_une_tentative_meme_cache(self):
+        """Le client borné partage cache, cadence et journal d'URL ; il n'essaie qu'UNE fois
+        (jamais de reprise sur 529) et jamais au-delà du délai du client d'origine."""
+        from apps.calepinage.services.pvgis_serie import PvgisIndisponible
+
+        delais, sommes = [], []
+
+        def transport(url, timeout_s):
+            delais.append(timeout_s)
+            return 529, ''
+
+        client = ClientPvgis(transport, cache=_Cache(), dormir=sommes.append)
+        borne = client.borne(5.0)
+        self.assertIs(borne.cache, client.cache)
+        self.assertIs(borne.limiteur, client.limiteur)
+        self.assertIs(borne.urls_appelees, client.urls_appelees)
+        with self.assertRaises(PvgisIndisponible):
+            borne._appeler('seriescalc', {'lat': 33.5})
+        self.assertEqual((delais, sommes), ([5.0], []))
+        self.assertEqual(client.borne(600.0).timeout_s, client.timeout_s)
+        self.assertEqual(client.retentatives_529, 3)
+
     def test_contrat_porte_le_bloc(self):
         contrat = json.loads((ECHANTILLONS / 'calepinage_meteo.json')
                              .read_text(encoding='utf-8'))
@@ -578,6 +641,26 @@ class NasaPowerDansLaSimulationTest(unittest.TestCase):
                 lat=33.5, lon=-7.6, annee_debut=2019, annee_fin=2020, ghi_pvgis_kwh_m2=1850.0)
         self.assertLessEqual(nasa_power.DELAI_TOTAL_S, 20)
         self.assertEqual([delai for _url, delai in transport.urls], [nasa_power.TIMEOUT_S, 5.0])
+        self.assertEqual(bloc['annees'], [2019, 2020])
+
+    def test_lot11_duree_nasa_omise_sans_appel_apres_l_echeance(self):
+        """Lot 11 (durée) — passé l'échéance de la simulation, NASA POWER est omise SANS appel ;
+        avant, son délai total ne dépasse jamais le temps qui reste."""
+        import time
+
+        from apps.calepinage.services.meteo_comparee import MOTIF_PLUS_LE_TEMPS, comparer_nasa_power
+        transport = _TransportNasaParAnnee(self._deux_annees(210.0))
+        client = self._client_pvgis(client_nasa_power=_client_nasa(transport))
+        plan, decision = {'lat': 33.5, 'lon': -7.6}, {'fenetre_annees': (2019, 2020)}
+        bloc = comparer_nasa_power(client, plan, decision, None, {'ghi_annuel_kwh_m2': 1850.0},
+                                   echeance=time.monotonic() - 1.0)
+        self.assertEqual(transport.urls, [])
+        self.assertEqual(bloc['motif'], MOTIF_PLUS_LE_TEMPS)
+        self.assertIsNone(bloc['irradiation_horizontale_kwh_m2']['nasa_power'])
+        bloc = comparer_nasa_power(client, plan, decision, None, {'ghi_annuel_kwh_m2': 1850.0},
+                                   echeance=time.monotonic() + 8.0)
+        self.assertEqual(len(transport.urls), 2)
+        self.assertTrue(all(delai <= 8.0 for _url, delai in transport.urls))
         self.assertEqual(bloc['annees'], [2019, 2020])
 
     def test_un_transport_de_test_ne_recoit_jamais_d_url_nasa(self):

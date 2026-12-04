@@ -1121,7 +1121,17 @@ def _plan_avec_le_site(plan, site):
 # L'ÉCART CONTRE PVGIS (CALX195) — la réponse BRUTE ``pvcalculation=1``
 # ═══════════════════════════════════════════════════════════════════════════
 
-def _reponse_pvcalculation(client, plan, site, decision, cascade, kwc):
+#: Lot 11 (durée) — mesuré le 04/12/2026 sur la pile de revue : 111 à 122 s pour
+#: un pan de 16 modules (limite douce 120 s), les échecs tombant dans une demande
+#: FACULTATIVE (PVcalc) ou après. Passé ce délai depuis le départ, les
+#: comparaisons facultatives (base ERA5, NASA POWER, PVcalc) sont omises avec
+#: leur motif ; avant, chacune part UNE fois, au plus le temps qui reste. Aucun
+#: chiffre de production n'en dépend.
+ECHEANCE_APPELS_FACULTATIFS_S = 90
+
+
+def _reponse_pvcalculation(client, plan, site, decision, cascade, kwc,
+                           echeance=None):
     """La réponse PVGIS BRUTE du même plan, à PERTES SYSTÈME ÉGALES, ou ``None``.
 
     ``ecart_vs_pvcalc`` compare notre chaîne à la production que PVGIS calcule
@@ -1140,6 +1150,16 @@ def _reponse_pvcalculation(client, plan, site, decision, cascade, kwc):
     debut, fin = (decision['fenetre_annees'] or (None, None))
     if total_pct is None or debut is None or fin is None or not kwc:
         return None
+    if echeance is not None:
+        # Lot 11 (durée) — demande FACULTATIVE : jamais au-delà de l'échéance.
+        from .meteo_comparee import RESTE_MINIMUM_S
+
+        restant = echeance - time.monotonic()
+        if restant < RESTE_MINIMUM_S:
+            logger.info('Écart PVcalc omis : échéance de la simulation atteinte')
+            return None
+        borne = getattr(client, 'borne', None)
+        client = borne(restant) if callable(borne) else client
     appeler = getattr(client, '_appeler', None)
     parametres_communs = getattr(client, '_params_communs', None)
     if not callable(appeler) or not callable(parametres_communs):
@@ -1381,7 +1401,8 @@ def _annoter_cascade(blocs, cascade, contexte):
 
 
 def _appels_complementaires_pvgis(blocs, client, reference, decision,
-                                  fichier, compteur, document=None):
+                                  fichier, compteur, document=None,
+                                  echeance=None):
     """Les requêtes PVGIS posées APRÈS la chaîne, puis le compteur d'appels
     RÉELS : l'ordonnanceur compte ses demandes, le fournisseur compte ce qui
     est réellement parti sur le réseau."""
@@ -1389,9 +1410,11 @@ def _appels_complementaires_pvgis(blocs, client, reference, decision,
     blocs['production']['gain_inclinaison'] = _gain_inclinaison.demander(
         client, reference, decision, fichier, compteur, blocs['production'])
     blocs['meteo']['comparaison_base'] = meteo_comparee.comparer_bases(
-        client, reference, decision, document, fichier, compteur)
+        client, reference, decision, document, fichier, compteur,
+        echeance=echeance)
     blocs['meteo']['comparaison_nasa_power'] = meteo_comparee.comparer_nasa_power(  # ACAL746, ne lève jamais
-        client, reference, decision, fichier, blocs['production']['gain_inclinaison'])
+        client, reference, decision, fichier, blocs['production']['gain_inclinaison'],
+        echeance=echeance)
     blocs['meteo']['appels_pvgis'] = compteur['appels']
 
 
@@ -1456,6 +1479,7 @@ def simuler_calepinage(calepinage, *, forcer=False, client=None,
             champ fautif est nommé, jamais un refus générique.
     """
     depart = time.monotonic()
+    echeance = depart + ECHEANCE_APPELS_FACULTATIFS_S  # Lot 11 (durée)
     if variante is not None and not isinstance(
             getattr(variante, 'roof_layout', None), dict):
         raise SimulationRefusee(
@@ -1554,7 +1578,8 @@ def simuler_calepinage(calepinage, *, forcer=False, client=None,
         _ajouter_avertissement(blocs, texte)
     _ranger_la_tete_des_avertissements(blocs, entete, meta['non_raccordes'])
     _appels_complementaires_pvgis(blocs, client, reference, decision,
-                                  fichier, compteur, meta['document'])
+                                  fichier, compteur, meta['document'],
+                                  echeance=echeance)
     identite = _relayer_fichier_meteo(blocs['meteo'], fichier, provenance)
 
     # 3. LA SIMULATION MODULE PAR MODULE (CALX182).
@@ -1633,7 +1658,8 @@ def simuler_calepinage(calepinage, *, forcer=False, client=None,
         # ACAL53 — PVcalc décrit UN plan : des pans d'orientations
         # différentes ne s'y comparent pas (écart publié sans mesure).
         reponse_pvgis = _reponse_pvcalculation(
-            client, reference, site, decision, cascade, meta['kwc'])
+            client, reference, site, decision, cascade, meta['kwc'],
+            echeance=echeance)
     blocs['validation'] = ecart_vs_pvcalc(
         serie_reference, contexte, reponse_pvgis, kwc=meta['kwc'],
         maintenant=maintenant, sortie=serie_production, cascade=cascade)
