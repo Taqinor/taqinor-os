@@ -5,6 +5,7 @@
 // l'écran ne recalcule ni écart ni verdict. Aucun prix ici.
 import { useState } from 'react'
 import installationsApi from '../../api/installationsApi'
+import { estRefusFranchissable } from '../../lib/passeOutre'
 import { RECETTE_TRI_ETAT, RECETTE_RESULTATS } from '../../features/installations/statuses'
 import {
   Button, Badge,
@@ -189,7 +190,7 @@ function Comparaison({ comparaison }) {
 }
 
 export default function RecettePompageDialog({
-  installationId, record: recordInitial, onClose, onSaved,
+  installationId, record: recordInitial, onClose, onSaved, estDirecteur = false,
 }) {
   const [record, setRecord] = useState(recordInitial ?? null)
   const [etat, setEtat] = useState(() => etatDepuisRecord(recordInitial))
@@ -201,6 +202,9 @@ export default function RecettePompageDialog({
   const [erreurs, setErreurs] = useState({ champs: {}, general: null })
 
   const verrouillee = Boolean(record?.verrouillee)
+  // Passe-outre du directeur (03/12/2026) : le Directeur garde la main sur une
+  // fiche verrouillée — le serveur lui demande confirmation (dialogue commun).
+  const lectureSeule = verrouillee && !estDirecteur
   const comparaison = record?.comparaison ?? null
   const commentaireRequis = Boolean(comparaison?.commentaire_requis)
   const champ = (cle) => (valeur) => setEtat((p) => ({ ...p, [cle]: valeur }))
@@ -221,14 +225,15 @@ export default function RecettePompageDialog({
       setEtatEnregistre(etat)
       onSaved?.(r.data)
     } catch (err) {
-      setErreurs(erreursDepuis(err))
+      // « Annuler » dans le dialogue du passe-outre : rien à afficher.
+      if (!estRefusFranchissable(err)) setErreurs(erreursDepuis(err))
     } finally {
       setBusy(false)
     }
   }
 
   // Lecture seule : aucun bouton d'écriture quand la fiche est verrouillée.
-  const boutonEnregistrer = verrouillee ? null : (
+  const boutonEnregistrer = lectureSeule ? null : (
     <Button type="button" loading={busy} onClick={enregistrer}>
       Enregistrer la fiche
     </Button>
@@ -242,14 +247,15 @@ export default function RecettePompageDialog({
           <DialogDescription>
             Essai de mise en service de la pompe. Un champ laissé vide reste
             « non renseigné » — jamais présumé conforme.
-            {verrouillee && ' Fiche verrouillée : le PV de réception est signé, lecture seule.'}
+            {lectureSeule && ' Fiche verrouillée : le PV de réception est signé, lecture seule.'}
+            {verrouillee && estDirecteur && ' Fiche verrouillée : le PV de réception est signé ; modifiable par vous seul, en passe-outre inscrit au journal.'}
           </DialogDescription>
         </DialogHeader>
 
         {/* Les nombres tapés ne sont NI rognés NI rejetés : `noValidate`,
             chaque champ numérique en `step="any"`. */}
         <form noValidate className="flex flex-col gap-5" onSubmit={(e) => e.preventDefault()}>
-          <fieldset disabled={verrouillee} className="flex flex-col gap-5 border-0 p-0">
+          <fieldset disabled={lectureSeule} className="flex flex-col gap-5 border-0 p-0">
             <div className="grid gap-3 sm:grid-cols-3">
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor={idChamp('date_essai')}>Date d’essai</Label>

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { Ban, Upload, Wallet, Undo2, Shuffle } from 'lucide-react'
+import { Ban, Upload, Wallet, Undo2, Shuffle, Trash2 } from 'lucide-react'
 import ventesApi from '../../api/ventesApi'
 // AFAC18 — gestes de correction d'un paiement (réaffecter / annuler la saisie) :
 // client `api` partagé, comme RemisesEncaissementPage (aucune méthode ventesApi neuve).
@@ -15,7 +15,9 @@ import {
 import { Table } from '../reporting/Table'
 // AUD132 — le rejet est une écriture réservée au palier responsable/admin
 // (même garde que le serveur : `get_permissions` → IsResponsableOrAdmin).
-import { useHasPermission } from '../../hooks/useHasPermission'
+import { useEstDirecteur, useHasPermission } from '../../hooks/useHasPermission'
+import { frenchError } from '../../lib/frenchError'
+import { estRefusFranchissable } from '../../lib/passeOutre'
 // APX11 — en-tête unique VX28 + accent de module (identité Ventes).
 import { AlerteErreur } from '../../ui/AlertesServeur'
 import { TableauLignes } from '../../ui/TableauDefilant'
@@ -118,6 +120,8 @@ export default function PaiementsPage() {
   const navigate = useNavigate()
   // ASEC64 — import, rejet, réaffectation, annulation de saisie : `encaisser`.
   const peutEncaisser = useHasPermission('encaisser')
+  // Passe-outre du directeur (03/12/2026) — « Supprimer » un paiement seul.
+  const estDirecteur = useEstDirecteur()
   const importOuvert = peutEncaisser && location.pathname.endsWith('/import-releve')
   const [fichier, setFichier] = useState(null)
   const [apercu, setApercu] = useState(null)
@@ -315,6 +319,27 @@ export default function PaiementsPage() {
     } catch (err) {
       setAnnulErreur(err?.response?.data?.detail || 'L’annulation a échoué. Réessayez.')
     } finally { setAnnulBusy(false) }
+  }
+
+  /* Passe-outre du directeur (règle fondateur du 03/12/2026) — « Supprimer »,
+     offert au SEUL Directeur. La requête part sans question : le serveur
+     répond par le refus marqué et le dialogue COMMUN (axios) relit ce qui
+     change sur la facture avant « Passer outre ». Un refus non franchissable
+     (remise d'encaissement, portail, avance ventilée…) est dit ici ; un
+     « Annuler » dans le dialogue ne dit rien. */
+  const [suppBusy, setSuppBusy] = useState(null)
+  const [suppErreur, setSuppErreur] = useState('')
+  const supprimerPaiement = async (p) => {
+    setSuppBusy(p.id); setSuppErreur('')
+    try {
+      await ventesApi.deletePaiement(p.id)
+      setLoading(true)
+      await chargerPaiements()
+    } catch (err) {
+      if (!estRefusFranchissable(err)) {
+        setSuppErreur(frenchError(err, 'Suppression du paiement impossible. Réessayez.'))
+      }
+    } finally { setSuppBusy(null) }
   }
 
   return (
@@ -523,6 +548,8 @@ export default function PaiementsPage() {
         </div>
       )}
 
+      {suppErreur && <div className="mb-3"><AlerteErreur error={suppErreur} /></div>}
+
       {/* AERR1 — une relecture ratée garde les lignes : « Liste pas à jour » + Réessayer. */}
       {error && (
         <div role="status" data-testid="paiements-pas-a-jour" className="mb-3 flex flex-wrap items-center gap-2 rounded border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
@@ -637,8 +664,9 @@ export default function PaiementsPage() {
                   key: 'actions',
                   header: '',
                   align: 'right',
-                  cell: (p) => (peutEncaisser && !estNonCompte(p) ? (
+                  cell: (p) => ((peutEncaisser && !estNonCompte(p)) || estDirecteur ? (
                     <div className="flex flex-wrap justify-end gap-1">
+                      {peutEncaisser && !estNonCompte(p) && (<>
                       <Button size="sm" variant="outline"
                               onClick={() => ouvrirRejet(p)}
                               title="Chèque impayé / virement rejeté">
@@ -654,6 +682,16 @@ export default function PaiementsPage() {
                               title="Erreur de saisie : le paiement sort du payé">
                         <Undo2 className="size-4" /> Annuler (erreur de saisie)
                       </Button>
+                      </>)}
+                      {estDirecteur && (
+                        <Button size="sm" variant="outline"
+                                className="border-destructive/40 text-destructive hover:bg-destructive/10"
+                                loading={suppBusy === p.id}
+                                onClick={() => supprimerPaiement(p)}
+                                title="Supprimer ce paiement (directeur)">
+                          <Trash2 className="size-4" /> Supprimer
+                        </Button>
+                      )}
                     </div>
                   ) : null),
                 },

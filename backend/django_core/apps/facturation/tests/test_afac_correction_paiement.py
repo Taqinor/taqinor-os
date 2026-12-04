@@ -37,7 +37,10 @@ def _nxt():
     return _CTR[0]
 
 
-class CorrectionPaiementTests(TestCase):
+class _FabriquesAfac17(TestCase):
+    """Société, client, responsable et fabriques — sans test : partagé par
+    la correction (AFAC17) et la suppression par le Directeur."""
+
     def setUp(self):
         from apps.crm.models import Client
         from authentication.models import Company
@@ -76,6 +79,9 @@ class CorrectionPaiementTests(TestCase):
 
     def _relire(self, obj):
         return type(obj).objects.get(pk=obj.pk)
+
+
+class CorrectionPaiementTests(_FabriquesAfac17):
 
     # ── réaffecter ──────────────────────────────────────────────────────
     def test_reaffecter_meme_client(self):
@@ -252,3 +258,192 @@ class CorrectionPaiementTests(TestCase):
         p = self._relire(p)
         self.assertEqual(p.facture_id, a.id)
         self.assertEqual(p.statut, 'encaisse')
+
+
+# ── Passe-outre du directeur, vague 2 (règle fondateur du 03/12/2026) ──────
+# Un paiement ne se supprime pas (il se rejette ou sa saisie s'annule) : la
+# route DELETE n'existe que pour le Directeur, qui passe outre avec l'en-tête.
+
+ENTETE = {'HTTP_X_TAQINOR_PASSE_OUTRE': 'directeur'}
+
+
+def _api_role(company, permissions):
+    from apps.roles.models import Role
+    n = _nxt()
+    role = Role.objects.create(company=company, nom=f'Rôle po {n}',
+                               est_systeme=True, permissions=list(permissions))
+    user = User.objects.create_user(username=f'afac17_po_{n}', password='x',
+                                    company=company)
+    user.role = role
+    user.save(update_fields=['role'])
+    api = APIClient()
+    api.credentials(HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(user)}')
+    return api
+
+
+def _journal(objet_id):
+    from django.apps import apps as django_apps
+    AuditLog = django_apps.get_model('audit', 'AuditLog')
+    return AuditLog.objects.filter(
+        object_id=str(objet_id), detail__startswith='Passe-outre du directeur')
+
+
+class SuppressionPaiementDirecteurTests(_FabriquesAfac17):
+    """DELETE paiements/<id>/ : 405 pour tout compte non Directeur ; 409
+    marqué sans l'en-tête ; suppression + statut recalculé avec l'en-tête."""
+
+    def setUp(self):
+        from apps.roles.permissions_registre import (
+            ADMIN_PERMISSIONS, DIRECTEUR_PERMISSIONS)
+        super().setUp()
+        self.api_dir = _api_role(self.company, DIRECTEUR_PERMISSIONS)
+        self.api_adm = _api_role(self.company, ADMIN_PERMISSIONS)
+
+    def _payee(self):
+        from apps.ventes.domain.encaissements import recalculer_statut_paiement
+        facture = self._facture()
+        paiement = self._paiement(facture, montant='12000')
+        recalculer_statut_paiement(facture)
+        self.assertEqual(self._relire(facture).statut, 'payee')
+        return facture, paiement
+
+    def test_sans_entete_409_marque_pour_le_directeur_405_pour_les_autres(self):
+        from apps.facturation.suppression import REFUS_PAIEMENT_SEUL
+        facture, paiement = self._payee()
+        # Responsable et Administrateur (pas Directeur) : le 405 d'hier,
+        # en-tête ou pas.
+        for api in (self.api, self.api_adm):
+            for entetes in ({}, ENTETE):
+                r = api.delete(f'{BASE}/{paiement.id}/', **entetes)
+                self.assertEqual(r.status_code, 405,
+                                 getattr(r, 'data', r.content))
+        r = self.api_dir.delete(f'{BASE}/{paiement.id}/')
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertEqual(r.data['detail'], REFUS_PAIEMENT_SEUL)
+        self.assertEqual(r.data['passe_outre'], 'directeur')
+        effet = r.data['passe_outre_effet']
+        self.assertIn(facture.reference, effet)
+        self.assertIn('« Payée » aujourd\'hui', effet)
+        self.assertIn('son statut est recalculé', effet)
+        self.assertTrue(type(paiement).objects.filter(pk=paiement.pk).exists())
+        self.assertEqual(self._relire(facture).statut, 'payee')
+        self.assertFalse(_journal(paiement.pk).exists())
+
+    def test_directeur_sans_droit_d_encaisser_403_qui_dit_ce_qui_manque(self):
+        """Le seul compte qui agit doit porter le droit des gestes d'argent :
+        un rôle Directeur privé de ``encaisser`` est refusé, en-tête ou pas,
+        par un 403 qui nomme le droit manquant ; rien n'est supprimé."""
+        from apps.roles.permissions_registre import DIRECTEUR_PERMISSIONS
+        _facture, paiement = self._payee()
+        api = _api_role(self.company, [
+            code for code in DIRECTEUR_PERMISSIONS if code != 'encaisser'])
+        for entetes in ({}, ENTETE):
+            r = api.delete(f'{BASE}/{paiement.id}/', **entetes)
+            self.assertEqual(r.status_code, 403, getattr(r, 'data', r.content))
+            self.assertIn("droit d'encaissement", str(r.data))
+        self.assertTrue(type(paiement).objects.filter(pk=paiement.pk).exists())
+        self.assertFalse(_journal(paiement.pk).exists())
+
+    def test_entete_directeur_supprime_et_recalcule_la_facture(self):
+        facture, paiement = self._payee()
+        pk = paiement.pk
+        r = self.api_dir.delete(f'{BASE}/{pk}/', **ENTETE)
+        self.assertEqual(r.status_code, 204, getattr(r, 'data', r.content))
+        self.assertFalse(type(paiement).objects.filter(pk=pk).exists())
+        facture = self._relire(facture)
+        self.assertEqual(facture.statut, 'emise')
+        self.assertEqual(facture.montant_du, Decimal('12000.00'))
+        ligne = _journal(pk).get()
+        self.assertEqual(ligne.action, 'delete')
+        champs = {c['field']: c for c in ligne.changes}
+        self.assertEqual(champs['montant']['old'], '12000.00')
+        self.assertEqual(champs['mode']['old'], 'virement')
+        self.assertEqual(champs['facture']['old'], facture.reference)
+        self.assertEqual(champs['date_paiement']['old'], str(date.today()))
+
+    def test_quittance_emise_le_dialogue_dit_ce_que_devient_son_numero(self):
+        """La dernière quittance émise voit son numéro REPRIS par la suivante
+        (plus haut utilisé + 1) ; toute autre laisse un trou."""
+        facture, paiement = self._payee()
+        type(paiement).objects.filter(pk=paiement.pk).update(
+            numero_recu='REC-0007')
+        r = self.api_dir.delete(f'{BASE}/{paiement.id}/')
+        self.assertEqual(r.status_code, 409, r.data)
+        effet = r.data['passe_outre_effet']
+        self.assertIn('Sa quittance REC-0007', effet)
+        self.assertIn('sera repris par une prochaine quittance', effet)
+        autre = self._paiement(self._facture(), montant='100')
+        type(autre).objects.filter(pk=autre.pk).update(numero_recu='REC-0008')
+        r = self.api_dir.delete(f'{BASE}/{paiement.id}/')
+        self.assertEqual(r.status_code, 409, r.data)
+        effet = r.data['passe_outre_effet']
+        self.assertIn('Sa quittance REC-0007', effet)
+        self.assertIn('ne sera pas réattribué', effet)
+
+    def test_avance_non_ventilee_supprimee(self):
+        from apps.ventes.models import Paiement
+        avance = Paiement.objects.create(
+            company=self.company, facture=None, client=self.client_obj,
+            montant=Decimal('800'), date_paiement=date.today(),
+            mode='especes',
+            statut_affectation=Paiement.StatutAffectation.NON_AFFECTE)
+        r = self.api_dir.delete(f'{BASE}/{avance.id}/')
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertIn('aucune facture ne change', r.data['passe_outre_effet'])
+        r = self.api_dir.delete(f'{BASE}/{avance.id}/', **ENTETE)
+        self.assertEqual(r.status_code, 204, getattr(r, 'data', r.content))
+        self.assertFalse(Paiement.objects.filter(pk=avance.pk).exists())
+
+    def test_remise_d_encaissement_bloque_meme_le_directeur(self):
+        from apps.ventes.models import (
+            LigneRemiseEncaissement, RemiseEncaissement,
+        )
+        facture = self._facture()
+        p = self._paiement(facture, mode='especes')
+        remise = RemiseEncaissement.objects.create(
+            company=self.company, technicien=self.user,
+            reference=f'REM-AFAC17PO-{_nxt()}', date_collecte=date.today(),
+            montant_declare=Decimal('5000'), created_by=self.user)
+        LigneRemiseEncaissement.objects.create(remise=remise, paiement=p)
+        for entetes in ({}, ENTETE):
+            r = self.api_dir.delete(f'{BASE}/{p.id}/', **entetes)
+            self.assertEqual(r.status_code, 409, r.data)
+            self.assertTrue(r.data['detail'].startswith(
+                'Un paiement ne se supprime pas'))
+            self.assertIn(remise.reference, r.data['detail'])
+            self.assertNotIn('passe_outre', r.data)
+        self.assertTrue(type(p).objects.filter(pk=p.pk).exists())
+        self.assertFalse(_journal(p.pk).exists())
+
+    def test_avance_ventilee_bloque_meme_le_directeur(self):
+        from apps.ventes.models import AffectationPaiement, Paiement
+        facture = self._facture()
+        avance = Paiement.objects.create(
+            company=self.company, facture=None, client=self.client_obj,
+            montant=Decimal('500'), date_paiement=date.today(),
+            mode='virement',
+            statut_affectation=Paiement.StatutAffectation.AFFECTE)
+        AffectationPaiement.objects.create(
+            company=self.company, paiement=avance, facture=facture,
+            montant=Decimal('500'))
+        for entetes in ({}, ENTETE):
+            r = self.api_dir.delete(f'{BASE}/{avance.id}/', **entetes)
+            self.assertEqual(r.status_code, 409, r.data)
+            self.assertIn(facture.reference, r.data['detail'])
+            self.assertIn('annulez plutôt sa saisie', r.data['detail'].lower())
+            self.assertNotIn('passe_outre', r.data)
+        self.assertTrue(Paiement.objects.filter(pk=avance.pk).exists())
+
+    def test_paiement_du_portail_bloque_meme_le_directeur(self):
+        from apps.ventes.models import Paiement
+        facture = self._facture()
+        p = Paiement.objects.create(
+            company=self.company, facture=facture, montant=Decimal('1000'),
+            date_paiement=date.today(), mode='carte',
+            note='Paiement encaissé au portail client.')
+        for entetes in ({}, ENTETE):
+            r = self.api_dir.delete(f'{BASE}/{p.id}/', **entetes)
+            self.assertEqual(r.status_code, 409, r.data)
+            self.assertIn('portail client', r.data['detail'])
+            self.assertNotIn('passe_outre', r.data)
+        self.assertTrue(Paiement.objects.filter(pk=p.pk).exists())

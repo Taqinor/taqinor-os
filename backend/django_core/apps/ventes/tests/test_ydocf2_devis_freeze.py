@@ -464,3 +464,88 @@ class PasseOutreSuppressionDevisTests(TestCase):
         self.assertEqual(r.status_code, 409, r.data)
         self.assertNotIn('passe_outre', r.data)
         self.assertTrue(Devis.objects.filter(pk=devis.pk).exists())
+
+
+# ── Passe-outre du directeur, vague 2 : appliquer une taille d'offre ────────
+# La route ``offres-tailles/appliquer`` sur un devis figé par son statut. Ces
+# tests vivent ici, avec ceux du gel d'un devis : le module de test des tailles
+# est un fichier mur (il ne grossit pas).
+from types import SimpleNamespace  # noqa: E402
+from unittest import mock  # noqa: E402
+
+from apps.ventes import offres_tailles as ot  # noqa: E402
+from apps.ventes.tests.test_offres_tailles import (  # noqa: E402
+    _Base as _FabriquesOffres)
+
+
+class PasseOutreTailleOffreTests(_FabriquesOffres):
+    """« Appliquer » une taille sur un devis accepté : règle de l'équipe
+    inchangée ; le Directeur passe outre avec l'en-tête, sur place, sans V2."""
+
+    URL = '/api/django/ventes/devis/%s/offres-tailles/appliquer/'
+
+    def _api(self, company):
+        api = APIClient()
+        api.force_authenticate(self._user(company))
+        return api
+
+    def _contexte(self, devis):
+        return SimpleNamespace(panel_watt=710.0,
+                               entrees={'company': devis.company})
+
+    def _accepte_et_directeur(self, slug):
+        devis = self._devis(slug)
+        ot.enregistrer_config(devis, 'recommande', {'nb_panneaux': 21})
+        Devis.objects.filter(pk=devis.pk).update(statut='accepte')
+        devis.refresh_from_db()
+        api = APIClient()
+        api.force_authenticate(make_directeur(devis.company, f'dir-{slug}'))
+        return devis, api
+
+    def test_passe_outre_sans_entete_409_marque_pour_le_directeur_seul(self):
+        devis, api = self._accepte_et_directeur('api-app-po1')
+        with mock.patch.object(ot, '_contexte', side_effect=self._contexte):
+            resp = api.post(self.URL % devis.pk, {'cle': 'recommande'},
+                            format='json')
+            autre = self._api(devis.company).post(
+                self.URL % devis.pk, {'cle': 'recommande'}, format='json')
+        self.assertEqual(resp.status_code, 409, resp.content)
+        self.assertIs(resp.json()['revision_possible'], True)
+        self.assertEqual(resp.json()['passe_outre'], 'directeur')
+        self.assertIn('reste accepté', resp.json()['passe_outre_effet'])
+        self.assertEqual(autre.status_code, 409, autre.content)
+        self.assertEqual(autre.json()['detail'], resp.json()['detail'])
+        self.assertNotIn('passe_outre', autre.json())
+        self.assertNotIn('passe_outre_effet', autre.json())
+        self.assertFalse(lignes_passe_outre(devis.pk).exists())
+
+    def test_passe_outre_directeur_avec_entete_applique_sur_place(self):
+        devis, api = self._accepte_et_directeur('api-app-po2')
+        with mock.patch.object(ot, '_contexte', side_effect=self._contexte):
+            resp = api.post(self.URL % devis.pk, {'cle': 'recommande'},
+                            format='json', **ENTETE_PASSE_OUTRE)
+        self.assertEqual(resp.status_code, 200, resp.content)
+        self.assertEqual(resp.json()['applique']['panneaux'], 21)
+        devis.refresh_from_db()
+        self.assertEqual(devis.statut, 'accepte')
+        self.assertEqual(Devis.objects.filter(
+            company=devis.company).count(), 1)  # aucune V2
+        self.assertEqual(
+            int(devis.lignes.get(designation__startswith='Panneau').quantite),
+            21)
+        self.assertEqual(lignes_passe_outre(devis.pk).count(), 1)
+
+    def test_passe_outre_autre_role_avec_entete_toujours_409(self):
+        devis, _api = self._accepte_et_directeur('api-app-po3')
+        avant = sorted(devis.lignes.values_list('designation', 'quantite'))
+        with mock.patch.object(ot, '_contexte', side_effect=self._contexte):
+            resp = self._api(devis.company).post(
+                self.URL % devis.pk, {'cle': 'recommande'}, format='json',
+                **ENTETE_PASSE_OUTRE)
+        self.assertEqual(resp.status_code, 409, resp.content)
+        self.assertNotIn('passe_outre', resp.json())
+        devis.refresh_from_db()
+        self.assertEqual(
+            sorted(devis.lignes.values_list('designation', 'quantite')),
+            avant)
+        self.assertFalse(lignes_passe_outre(devis.pk).exists())

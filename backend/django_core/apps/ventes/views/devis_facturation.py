@@ -436,9 +436,19 @@ class DevisFacturationActionsMixin:
             return Response({'detail': refus_forme,
                              'code': 'echeancier_invalide'},
                             status=status.HTTP_400_BAD_REQUEST)
+        # Passe-outre du directeur (vague 2, 03/12/2026) — l'échéancier d'un
+        # devis ACTIF refusé ou expiré est gelé pour l'équipe ; le Directeur
+        # le franchit (en-tête). La règle d'argent et une tranche déjà
+        # facturée restent refusées à tous.
+        from ..domain.modifiabilite import (
+            ECHEANCIER, est_modifiable, marquer_refus_edition,
+            passe_outre_edition)
+        passe = (not est_modifiable(devis, ECHEANCIER)
+                 and passe_outre_edition(devis, ECHEANCIER, request))
         try:
             devis = modifier_echeancier_vente(devis, tranches,
-                                              user=request.user)
+                                              user=request.user,
+                                              passe_outre=passe)
         except FacturationVenteRefusee as exc:
             # ENF11 — la forme est celle du schéma publié (contrôlée
             # ci-dessus) : tout 400 restant (somme ≠ prix convenu, total ≠
@@ -446,7 +456,17 @@ class DevisFacturationActionsMixin:
             statut = (status.HTTP_409_CONFLICT
                       if exc.status == status.HTTP_400_BAD_REQUEST
                       else exc.status)
-            return Response(exc.corps, status=statut)
+            corps = exc.corps
+            if 'statut' in corps and 'code' not in corps:
+                # Le refus de statut (``DevisNonModifiable``), marqué pour le
+                # seul Directeur (clés littérales : contrat des formes).
+                marque = marquer_refus_edition(dict(corps), devis, request)
+                if 'passe_outre' in marque:
+                    corps = dict(corps)
+                    corps['passe_outre'] = marque['passe_outre']
+                    corps['passe_outre_effet'] = marque.get(
+                        'passe_outre_effet', '')
+            return Response(corps, status=statut)
         return Response(
             DevisSerializer(devis, context={'request': request}).data)
 

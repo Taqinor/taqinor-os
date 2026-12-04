@@ -59,6 +59,27 @@ describe('ToitureDesign — Réviser depuis la lecture seule (ACAL93)', () => {
     expect(navigateMock).toHaveBeenCalledWith('/ventes/devis/913/design')
   })
 
+  it('passe-outre : le serveur dit la conception franchissable → atelier ouvert, sans bandeau', async () => {
+    // Le contrat sert `conception_franchissable: false` (compte non Directeur) ;
+    // l'écran lit CE booléen du serveur, jamais une règle redéduite du statut.
+    expect(CTX_ACCEPTE.calepinage.devis_lie.conception_franchissable).toBe(false)
+    calepinageApi.calepinages.designContext.mockResolvedValue({
+      data: {
+        ...CTX_ACCEPTE, carte: CTX.carte,
+        calepinage: {
+          ...CTX_ACCEPTE.calepinage,
+          devis_lie: { ...CTX_ACCEPTE.calepinage.devis_lie, conception_franchissable: true },
+        },
+      },
+    })
+    rendreCalepinage(CTX_ACCEPTE.calepinage.id)
+    await waitFor(() => expect(initRoofToolPro8).toHaveBeenCalled())
+    expect(await screen.findByRole('heading', { level: 1 }))
+      .toHaveTextContent(CTX_ACCEPTE.calepinage.titre)
+    expect(screen.queryByTestId('pv20-lecture-seule')).toBeNull()
+    expect(screen.queryByTestId('acal-reviser-lecture-seule')).toBeNull()
+  })
+
   it('révision impossible : aucun bouton Réviser dans le bandeau', async () => {
     calepinageApi.calepinages.designContext.mockResolvedValue({
       data: { ...CTX_ACCEPTE, carte: CTX.carte, revision_possible: false },

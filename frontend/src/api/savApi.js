@@ -51,7 +51,7 @@ const savApi = {
   getTicket: (id) => api.get(`/sav/tickets/${id}/`),
   createTicket: (data) => api.post('/sav/tickets/', data),
   updateTicket: (id, data) => api.patch(`/sav/tickets/${id}/`, data),
-  deleteTicket: (id) => api.delete(`/sav/tickets/${id}/`),
+  deleteTicket: (id, config) => api.delete(`/sav/tickets/${id}/`, config), // passe-outre du directeur (03/12/2026)
   getTicketHistorique: (id) => api.get(`/sav/tickets/${id}/historique/`),
   noterTicket: (id, body) => api.post(`/sav/tickets/${id}/noter/`, { body }),
   // XSAV23 — insère une réponse type (macro) en un clic ; body reste

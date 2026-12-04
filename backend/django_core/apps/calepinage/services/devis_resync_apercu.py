@@ -5,8 +5,10 @@ jouée puis annulée par ``ventes`` (``apps.ventes.services.apercu_de_resynchron
 MÊMES entrées que ``devis.resynchroniser_devis`` (``_avant_resynchro``, ``_devis_a_resynchroniser``,
 ``_designations_de`` : feu vert, variante, lecture seule, sélection de surfaces, désignations).
 Son refus de statut est le même 409 (``_refus_de_resynchro``) : un devis accepté, refusé ou expiré
-se révise, l'aperçu ne l'ouvre pas. Le verdict électrique n'est pas jugé ici : il l'est à la
-confirmation, par ``sync-devis``. Contrat : ``contract_samples/calepinage_apercu_resync.json``.
+se révise, l'aperçu ne l'ouvre pas — sauf pour le Directeur qui a passé outre (en-tête, vague 2 du
+03/12/2026) : l'aperçu se joue alors sans rien écrire ni tracer, la ligne au journal est celle de la
+confirmation. Le verdict électrique n'est pas jugé ici : il l'est à la confirmation, par
+``sync-devis``. Contrat : ``contract_samples/calepinage_apercu_resync.json``.
 """
 from __future__ import annotations
 

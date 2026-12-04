@@ -1388,7 +1388,7 @@ export default function InstallationDetail({ installation, onClose, onSaved }) {
                 fiche n'empile plus deux timelines redondantes. ── */}
             <Section icon={Milestone} title="Parcours & jalons">
               <ChantierGateTimeline installationId={id} installation={current}
-                                    onAdvanced={refreshInstallation} />
+                                    onAdvanced={refreshInstallation} estDirecteur={estDirecteur} />
             </Section>
             {/* ── Checklist d'exécution (N4/N9) ── */}
             <Section icon={ClipboardList} title="Checklist d'exécution">

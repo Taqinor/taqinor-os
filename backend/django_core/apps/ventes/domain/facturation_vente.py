@@ -766,7 +766,7 @@ def retirer_acompte_automatique(devis, *, user):
 
 # ── VNT66 — réécrire l'échéancier d'une vente (contrat devis_echeancier.json) ─
 
-def modifier_echeancier_vente(devis, tranches, *, user):
+def modifier_echeancier_vente(devis, tranches, *, user, passe_outre=False):
     """VNT66 — ``PUT devis/<id>/echeancier/`` : REMPLACE le plan de tranches
     du devis (brouillon, envoyé ou ACCEPTÉ) par LE geste ÉCHÉANCIER de VNT25
     (``modifiabilite.controler_echeancier_vente`` : Σ des tranches non
@@ -778,6 +778,11 @@ def modifier_echeancier_vente(devis, tranches, *, user):
     ``echeancier_invalide`` / ``somme_invalide``, 409 ``tranche_facturee``
     + ``tranche``, 409 devis hors jeu ``{detail, statut,
     revision_possible}``). Rend le devis relu. Aucun statut écrit (règle #4).
+
+    ``passe_outre`` (vague 2, 03/12/2026) : la vue a accordé au Directeur le
+    passe-outre du gel par statut d'un refusé / expiré
+    (``modifiabilite.passe_outre_edition``) ; la règle d'argent et les
+    tranches couvertes restent pour tous.
     """
     from apps.ventes.models import Devis
     from .modifiabilite import (
@@ -786,7 +791,8 @@ def modifier_echeancier_vente(devis, tranches, *, user):
     with transaction.atomic():
         devis = next(d for d in verrouiller_vente(devis) if d.pk == devis.pk)
         try:
-            entrees = controler_echeancier_vente(devis, tranches)
+            entrees = controler_echeancier_vente(devis, tranches,
+                                                 passe_outre=passe_outre)
         except DevisNonModifiable as exc:
             raise FacturationVenteRefusee(
                 exc.detail, status=409, statut=exc.statut,

@@ -873,3 +873,70 @@ class ApiEcheancierVente(TestCase):
         self.assertEqual(r.data['tranche']['cle'], 'acompte')
         devis.refresh_from_db()
         self.assertEqual(devis.echeancier, ECHEANCIER_30_60_10)
+
+    # ── Passe-outre du directeur (vague 2, 03/12/2026) ────────────────────
+    def _put_entetes(self, devis, tranches, user, **entetes):
+        return self._api(user).put(
+            f'/api/django/ventes/devis/{devis.id}/echeancier/',
+            {'tranches': tranches}, format='json', **entetes)
+
+    def test_passe_outre_refuse_sans_entete_409_marque_pour_le_directeur(self):
+        from apps.ventes.tests.test_ydocf2_devis_freeze import (
+            lignes_passe_outre, make_directeur)
+        directeur = make_directeur(self.company, 'echeancier_po_dir1')
+        devis = self._388('DEV-PO-ECH-1', statut='refuse')
+        r = self._put_entetes(devis, ACOMPTE_LIBRE_15000, directeur)
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertEqual(r.data['statut'], 'refuse')
+        self.assertEqual(r.data['passe_outre'], 'directeur')
+        self.assertTrue(r.data['passe_outre_effet'])
+        autre = self._put(devis, ACOMPTE_LIBRE_15000)
+        self.assertEqual(autre.status_code, 409, autre.data)
+        self.assertEqual(autre.data['detail'], r.data['detail'])
+        self.assertNotIn('passe_outre', autre.data)
+        self.assertNotIn('passe_outre_effet', autre.data)
+        devis.refresh_from_db()
+        self.assertEqual(devis.echeancier, ECHEANCIER_30_60_10)
+        self.assertFalse(lignes_passe_outre(devis.pk).exists())
+
+    def test_passe_outre_directeur_avec_entete_reecrit_refuse_et_expire(self):
+        from apps.ventes.tests.test_ydocf2_devis_freeze import (
+            ENTETE_PASSE_OUTRE, lignes_passe_outre, make_directeur)
+        directeur = make_directeur(self.company, 'echeancier_po_dir2')
+        for statut in ('refuse', 'expire'):
+            with self.subTest(statut=statut):
+                devis = self._388(f'DEV-PO-ECH-2{statut}', statut=statut)
+                r = self._put_entetes(devis, ACOMPTE_LIBRE_15000, directeur,
+                                      **ENTETE_PASSE_OUTRE)
+                self.assertEqual(r.status_code, 200, r.data)
+                devis.refresh_from_db()
+                self.assertEqual(
+                    [(e['type'], e['unite']) for e in devis.echeancier],
+                    [('acompte', 'montant'), ('materiel', 'pct'),
+                     ('solde', 'montant')])
+                self.assertEqual(devis.statut, statut)
+                self.assertEqual(lignes_passe_outre(devis.pk).count(), 1)
+        # La règle d'argent reste pour tous, même avec l'en-tête.
+        devis = self._388('DEV-PO-ECH-2somme', statut='refuse')
+        r = self._put_entetes(devis, [
+            {'cle': 'acompte', 'libelle': 'A', 'unite': 'montant',
+             'valeur': '49000.00'},
+            {'cle': 'solde', 'libelle': 'S', 'unite': 'pct',
+             'valeur': '10.00'}], directeur, **ENTETE_PASSE_OUTRE)
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertEqual(r.data['code'], 'somme_invalide')
+        self.assertNotIn('passe_outre', r.data)
+        self.assertFalse(lignes_passe_outre(devis.pk).exists())
+
+    def test_passe_outre_autre_role_avec_entete_toujours_409(self):
+        from apps.ventes.tests.test_ydocf2_devis_freeze import (
+            ENTETE_PASSE_OUTRE, lignes_passe_outre)
+        devis = self._388('DEV-PO-ECH-3', statut='expire')
+        r = self._put_entetes(devis, ACOMPTE_LIBRE_15000, self.user,
+                              **ENTETE_PASSE_OUTRE)
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertEqual(r.data['statut'], 'expire')
+        self.assertNotIn('passe_outre', r.data)
+        devis.refresh_from_db()
+        self.assertEqual(devis.echeancier, ECHEANCIER_30_60_10)
+        self.assertFalse(lignes_passe_outre(devis.pk).exists())
