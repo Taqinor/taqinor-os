@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5336, operations: 8192, components: 4115}
+counts: {paths: 5339, operations: 8195, components: 4117}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -1292,6 +1292,7 @@ operations:
 - post /api/django/documents/actes/{id}/regenerer/ -> django_documents_actes_regenerer_create
 - post /api/django/documents/actes/{id}/rouvrir/ -> django_documents_actes_rouvrir_create
 - post /api/django/documents/actes/{id}/signer/ -> django_documents_actes_signer_create
+- post /api/django/documents/actes/{id}/whatsapp/ -> django_documents_actes_whatsapp_create
 - get /api/django/documents/chantiers/{id}/attestation/ -> django_documents_chantiers_attestation_retrieve
 - get /api/django/documents/chantiers/{id}/bon-livraison/ -> django_documents_chantiers_bon_livraison_retrieve
 - get /api/django/documents/chantiers/{id}/contrats/ -> django_documents_chantiers_contrats_retrieve
@@ -2653,6 +2654,7 @@ operations:
 - get /api/django/portail/partenaire/tableau-de-bord/ -> django_portail_partenaire_tableau_de_bord_retrieve
 - get /api/django/public/bcf/{token}/ -> django_public_bcf_retrieve
 - get /api/django/public/document/{token}/ -> django_public_document_retrieve
+- get /api/django/public/documents/acte/{token}/ -> django_public_documents_acte_retrieve
 - get /api/django/public/installations/intervention-rapport/{token}/ -> django_public_installations_intervention_rapport_retrieve
 - get /api/django/public/installations/intervention-rapport/{token}/pdf/ -> django_public_installations_intervention_rapport_pdf_retrieve
 - get /api/django/public/installations/intervention-rapport/{token}/photo/{att_id}/ -> django_public_installations_intervention_rapport_photo_retrieve
@@ -5429,6 +5431,7 @@ operations:
 - post /api/v1/documents/actes/{id}/regenerer/ -> v1_documents_actes_regenerer_create
 - post /api/v1/documents/actes/{id}/rouvrir/ -> v1_documents_actes_rouvrir_create
 - post /api/v1/documents/actes/{id}/signer/ -> v1_documents_actes_signer_create
+- post /api/v1/documents/actes/{id}/whatsapp/ -> v1_documents_actes_whatsapp_create
 - get /api/v1/documents/chantiers/{id}/attestation/ -> v1_documents_chantiers_attestation_retrieve
 - get /api/v1/documents/chantiers/{id}/bon-livraison/ -> v1_documents_chantiers_bon_livraison_retrieve
 - get /api/v1/documents/chantiers/{id}/contrats/ -> v1_documents_chantiers_contrats_retrieve
@@ -10718,6 +10721,7 @@ components:
 - CoreDetail
 - CorpsMarquerSigneRequest
 - CorpsSignerRequest
+- CorpsWhatsappRequest
 - CosPhiSourceEnum
 - CoteAcDcEnum
 - CouvertureEnum
@@ -11136,6 +11140,7 @@ components:
 - EnvironnementEnum
 - EnvoiRapport
 - EnvoiRapportStatutEnum
+- EnvoiWhatsapp
 - EquipChauffeEauCreneauEnum
 - EquipVeCreneauEnum
 - EquipVeStatutEnum
