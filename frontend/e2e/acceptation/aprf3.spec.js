@@ -64,7 +64,7 @@ sortie(os.environ.get('NTPLT30_EXPORT_ROW_THRESHOLD'))`)
   expect(lien).not.toMatch(/minio|9000|X-Amz/i)
   // Le geste : la cloche → la notification → téléchargement (chargement complet du navigateur).
   await page.goto('/stock/mouvements')
-  await page.getByRole('button', { name: /^Notifications \(/ }).click()
+  await page.getByRole('button', { name: /^Notifications : / }).click()
   const item = page.getByText('Export des mouvements de stock prêt').first()
   await expect(item).toBeVisible({ timeout: 30_000 })
   const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 60_000 }), item.click()])

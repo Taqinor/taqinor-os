@@ -835,9 +835,11 @@ export default function IdentityRail({ state, onAction, users = [], archiveBusy 
           onClick={() => onAction('open-devis', 'auto')}
           title={devisReady ? 'Créer le devis automatique (affiché ici)' : devisNotReadyMsg}
           // Nom accessible CANONIQUE — le libellé visuel est raccourci pour le
-          // rail de 288px, mais le contrat e2e/lecteur d'écran reste
+          // rail de 288px, mais le contrat e2e/lecteur d'écran garde
           // « Devis automatique » (classe de bug #29 : dérive de nom accessible).
-          aria-label="Devis automatique"
+          // Il COMMENCE par le libellé affiché : axe-core 4.14 compare par mots
+          // entiers, « auto » n'est pas « automatique » (label-content-name-mismatch).
+          aria-label="Devis auto — Devis automatique"
         >
           ⚡ Devis auto
         </Button>

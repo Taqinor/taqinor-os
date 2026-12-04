@@ -298,9 +298,37 @@ fi
 
 # ADCG19 — le commit servi rejoint l'environnement des services Django
 # (core/health.py::sha_deploye -> health/ready `dernier_demarrage.sha`). La
-# valeur change à chaque commit : `up -d` recrée ces quatre services (le restart
-# RESTART_BACKEND plus bas devient redondant, gardé).
+# valeur change à chaque commit : `up -d` recrée ces quatre services ; le restart
+# RESTART_BACKEND plus bas ne redémarre donc que ce qui n'a PAS été recréé.
 export DEPLOYED_SHA="$NEW"
+
+# ── PHOTO DES CONTENEURS AVANT `up -d` (04/12/2026) ─────────────────────────
+# Un service dont l'identifiant de conteneur change à `up -d` vient d'être
+# RECRÉÉ : processus neuf, code neuf. Le redémarrer quelques secondes plus tard
+# ne livre rien et coûtait 201 s à CHAQUE deploy (51 sur 51 depuis le 13/11,
+# journal du serveur) : dans les trois conteneurs Celery le premier processus
+# est Celery lui-même, Linux ignore SIGTERM tant qu'il n'a pas posé son
+# gestionnaire (fin du démarrage, ~28 s en production), et le signal de ce
+# restart arrivait ~17 s après la création — Docker attendait donc tout le
+# `stop_grace_period` (200 s) puis tuait un worker qui avait accepté des
+# tâches entre-temps (au moins 34 le 04/12). Reproduit en local sur des
+# conteneurs jetables. Les 13 deploys du 13/11 au 04/12 sans ce restart (image
+# du frontend seule reconstruite) ont tous fini « OK ».
+SERVICES_BACKEND="django_core celery_worker celery_worker_interactive celery_beat fastapi_ia"
+id_conteneur() { { $COMPOSE ps -q "$1" 2>/dev/null || true; } | head -n1; }
+photo_conteneurs() { local s; for s in $SERVICES_BACKEND; do echo "$s=$(id_conteneur "$s")"; done; }
+# Les services backend que `up -d` n'a PAS recréés depuis la photo donnée :
+# identifiant inchangé, ou illisible — le doute redémarre, comme avant.
+non_recrees() {
+  local s avant apres
+  for s in $SERVICES_BACKEND; do
+    avant=$(printf '%s\n' "$1" | sed -n "s/^$s=//p")
+    apres=$(id_conteneur "$s")
+    if [ -z "$apres" ] || [ "$apres" = "$avant" ]; then printf '%s ' "$s"; fi
+  done
+}
+PHOTO=""
+[ "$ok" != "1" ] || PHOTO=$(photo_conteneurs)
 etape up
 if [ "$ok" = "1" ]; then
   $COMPOSE up -d --remove-orphans || ok=0
@@ -341,8 +369,13 @@ elif [ "$TOUT" != "1" ] && [ "$BACKEND_TOUCHE" = "1" ] \
 fi
 etape restart
 if [ "$ok" = "1" ] && [ "$RESTART_BACKEND" = "1" ]; then
-  $COMPOSE restart django_core celery_worker celery_worker_interactive \
-                   celery_beat fastapi_ia || ok=0
+  # Seuls les services que `up -d` n'a pas recréés (voir la photo plus haut) :
+  # d'ordinaire `fastapi_ia` seul, qui ne porte pas DEPLOYED_SHA.
+  A_REDEMARRER=$(non_recrees "$PHOTO")
+  if [ -n "$A_REDEMARRER" ]; then
+    # shellcheck disable=SC2086
+    $COMPOSE restart $A_REDEMARRER || ok=0
+  fi
 fi
 
 # D-27/11-7 — range le total affiché des devis (cache de l'en-tête de la liste :
@@ -525,9 +558,11 @@ else
     # ADCG107 — reset/reconstruction en échec : rien n'est relancé (image neuve + code
     # ancien = état mélangé) ; sinon Caddy recharge la config revenue (validée, ADCG8).
     if [ "$rb" = "1" ]; then
+      # Même règle qu'à l'aller : on ne redémarre pas ce que `up -d` vient de recréer.
+      PHOTO_RB=$(photo_conteneurs)
       $COMPOSE up -d --remove-orphans || rb=0
-      $COMPOSE restart django_core celery_worker celery_worker_interactive \
-                       celery_beat fastapi_ia nginx || rb=0
+      # shellcheck disable=SC2046
+      $COMPOSE restart $(non_recrees "$PHOTO_RB") nginx || rb=0
       if $COMPOSE exec -T caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile; then
         $COMPOSE exec -T caddy caddy reload --config /etc/caddy/Caddyfile || rb=0
       else

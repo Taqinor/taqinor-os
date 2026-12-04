@@ -28,7 +28,8 @@ export default function LanguageSwitcher() {
           <button
             type="button"
             className="nb-btn header-lang-btn"
-            aria-label={t('lang.switcher')}
+            // le nom lu contient le code affiché (« FR ») : aria-hidden ne le retire pas du texte visible (axe 4.14)
+            aria-label={`${t('lang.switcher')} : ${SHORT[locale]}`}
             title={t('lang.switcher')}
             data-testid="lang-switcher"
           >

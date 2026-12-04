@@ -450,14 +450,14 @@ sortie(dict(vieilles=[n.pk for n in vieilles], recentes=[n.pk for n in recentes]
       const d = await lireJson(await p.request.get(`${API}/reporting/notifications/`, T), 'alertes dérivées de la cloche')
       return d.total ?? 0
     }
-    const cloche = p.getByRole('button', { name: /^Notifications \(\d+\)$/ }).first()
-    const nombre = async () => Number((await cloche.getAttribute('aria-label')).match(/\((\d+)\)/)[1])
+    const cloche = p.getByRole('button', { name: /^Notifications : \d+\+?$/ }).first()
+    const nombre = async () => Number((await cloche.getAttribute('aria-label')).match(/(\d+)\+?$/)[1])
     const panneau = p.locator('.nb-panel')
     const recentes = panneau.locator('.nb-item').filter({ hasText: `ASUP43 récente` })
     await p.goto('/apps')
     const base = await derive()
     await expect(cloche, 'cloche : alertes dérivées + 3 non lues récentes (les 12 archivées ignorées)')
-      .toHaveAttribute('aria-label', `Notifications (${base + 3})`, { timeout: 60_000 })
+      .toHaveAttribute('aria-label', `Notifications : ${base + 3}`, { timeout: 60_000 })
     await cloche.click()
     await expect(recentes, 'liste : les 3 récentes').toHaveCount(3, { timeout: 30_000 })
     await expect(panneau.locator('.nb-item.nb-item-unread').filter({ hasText: 'ASUP43 récente' }), 'liste : 3 non lues').toHaveCount(3)
@@ -477,13 +477,13 @@ sortie(dict(vieilles=[n.pk for n in vieilles], recentes=[n.pk for n in recentes]
       .toEqual(expect.arrayContaining([expect.stringContaining(`${nl.length} marqué${nl.length > 1 ? 's' : ''} lu.`)]))
     // Observé (run 3, hors clause) : « Tout marquer lu » vide la liste tout de suite mais la cloche ne redescend qu'au
     // sondage suivant de `unread-count` (toutes les 30 s, NotificationBell.jsx) — d'où une attente couvrant ce sondage.
-    await expect(cloche).toHaveAttribute('aria-label', `Notifications (${base})`, { timeout: 45_000 })
+    await expect(cloche).toHaveAttribute('aria-label', `Notifications : ${base}`, { timeout: 45_000 })
     const lu = await py(`from apps.notifications.models import Notification
 sortie([Notification.objects.filter(pk__in=${J(ids.vieilles)}, read=False, archived=True).count(), Notification.objects.filter(pk__in=${J(ids.recentes)}, read=True).count()])`)
     expect(lu, 'en base : 12 archivées non lues intouchées, 3 récentes lues').toEqual([12, 3])
     // Persistance : recharger — la cloche ne remonte pas, la liste ne montre plus de non lue du jeu.
     await p.reload()
-    await expect(cloche, 'après rechargement : cloche = alertes dérivées seules').toHaveAttribute('aria-label', `Notifications (${await derive()})`, { timeout: 60_000 })
+    await expect(cloche, 'après rechargement : cloche = alertes dérivées seules').toHaveAttribute('aria-label', `Notifications : ${await derive()}`, { timeout: 60_000 })
     await cloche.click()
     await expect(recentes, 'après rechargement : les 3 toujours listées').toHaveCount(3, { timeout: 30_000 })
     await expect(panneau.locator('.nb-item.nb-item-unread').filter({ hasText: 'ASUP43' }), 'après rechargement : 0 non lue du jeu').toHaveCount(0)

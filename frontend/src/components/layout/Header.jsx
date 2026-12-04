@@ -198,7 +198,7 @@ export default function Header({ onMenu }) {
           {/* Déclencheur ⌘K — visible quand la barre de recherche est masquée
               (mobile) et toujours utilisable comme raccourci palette. */}
           <button type="button" className="header-cmdk" onClick={fireCommandPalette}
-                  aria-label="Recherche et commandes (⌘K)" title="Recherche et commandes (⌘K)">
+                  aria-label="Recherche et commandes ⌘K" title="Recherche et commandes ⌘K">
             <Search size={16} aria-hidden="true" />
             <kbd className="header-cmdk-kbd">⌘K</kbd>
           </button>
@@ -258,11 +258,15 @@ export default function Header({ onMenu }) {
           <ThemeToggle className="hidden md:flex" />
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <button type="button" className="header-usermenu-trigger" aria-label="Menu utilisateur">
+              {/* Le nom lu COMMENCE par ce qui est écrit sur le bouton (initiales, puis nom) : axe-core 4.14
+                  compare par mots entiers (label-content-name-mismatch). L'espace en tête du nom sépare les deux
+                  textes pour le lecteur ; il n'est pas rendu (début de ligne). */}
+              <button type="button" className="header-usermenu-trigger"
+                      aria-label={`${initials(username) || 'U'} ${username} — Menu utilisateur`}>
                 <Avatar className="header-user-avatar-rt">
                   <AvatarFallback className="text-white">{initials(username) || 'U'}</AvatarFallback>
                 </Avatar>
-                <span className="header-user-name">{username}</span>
+                <span className="header-user-name">{` ${username}`}</span>
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="header-usermenu">

@@ -29,7 +29,9 @@ from django.test import SimpleTestCase
 User = get_user_model()
 
 # Prix d'achat distinctif (jamais public) — on vérifie qu'il ne fuite JAMAIS.
-SECRET_PRIX_ACHAT = Decimal('1337')
+# 04/12/2026 — sept chiffres : « 1337 » se retrouvait par hasard dans le PDF
+# (`/Length 1337` d'un flux compressé) et rougissait la nuit (14/11, 24/11, 04/12).
+SECRET_PRIX_ACHAT = Decimal('7654321')
 
 
 def make_company(slug='n106-co', nom='N106 Co'):
@@ -132,7 +134,7 @@ class TestLettreRelancePremium(_Base):
         facture = self._facture()
         for niveau in (1, 2, 3):
             pdf = render_lettre_relance_pdf(facture, niveau)
-            self.assertNotIn(b'1337', pdf)
+            self.assertNotIn(b'7654321', pdf)
             self.assertNotIn(b'prix_achat', pdf)
 
     def test_endpoint_levels_and_scope(self):
@@ -375,10 +377,10 @@ class TestFicheRemisePremium(_Base):
                 'puissance_kwc': chantier.puissance_installee_kwc}
         html = build_fiche_remise_html(ctx, client, info, composants)
         self.assertIn('Garantie 10 ans constructeur', html)
-        self.assertNotIn('1337', html)
+        self.assertNotIn('7654321', html)
         self.assertNotIn('prix_achat', html)
         pdf = render_fiche_remise_pdf(chantier)
-        self.assertNotIn(b'1337', pdf)
+        self.assertNotIn(b'7654321', pdf)
         self.assertNotIn(b'prix_achat', pdf)
 
     def test_endpoint_and_scope(self):

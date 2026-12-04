@@ -35,7 +35,7 @@
 // GRAINE FIXE (jamais `Math.random`) : chaque écran reçoit une graine dérivée
 // DÉTERMINISTE de son chemin (voir `grainePourRoute`) — un run est rejouable
 // à l'identique, et un échec rapporte l'écran ET la graine exacte qui l'a
-// provoqué (rejouable seule via `MONKEY_ROUTE`/`MONKEY_GRAINE`, voir plus bas).
+// provoqué.
 import { expect } from '@playwright/test'
 import { createRequire } from 'node:module'
 import { setTimeout as attendre } from 'node:timers/promises'
@@ -178,9 +178,15 @@ async function armerGremlins(page) {
 /**
  * Lâche gremlins.js sur l'écran déjà ouvert, pendant `dureeMs`, avec la
  * `graine` donnée (Chance.js interne à gremlins — un run rejouable à
- * l'identique). Stratégie `allTogether` : durée EXACTE et prévisible
- * (`nb * delay`), contrairement à la stratégie `distribution` par défaut
- * (courbe calme-tempête-calme, moins prévisible pour un budget par écran).
+ * l'identique). Stratégie `allTogether` (vagues régulières, contrairement à
+ * la courbe calme-tempête-calme de `distribution`), ARRÊTÉE À L'HORLOGE : sa
+ * durée réelle vaut `nb × (delay + coût d'une vague)`, pas `nb × delay` —
+ * sur un écran lourd (plus de ~120 ms par vague) elle dépassait le garde-fou
+ * de `lacherGremlins` sans que rien ne soit gelé, et un écran LENT était
+ * consigné « gremlins sans retour » (1 à 5 modules par nuit, du 20/11 au
+ * 04/12/2026). Une sentinelle jouée à chaque vague appelle `horde.stop()`
+ * une fois `dureeMs` écoulé : la horde finit à `dureeMs` plus une vague, et
+ * le garde-fou ne tire plus que sur un vrai gel de plus de 20 s.
  * Espèces d'interaction seulement (clicker/toucher/formFiller/scroller/
  * typer) + la seule mogwai `alert()` (neutralise `window.alert/confirm/
  * prompt` — jamais `gizmo`, qui arrêterait la horde après 10 erreurs : on
@@ -210,7 +216,14 @@ async function evaluerGremlins(page, { dureeMs, graine }) {
   await page.evaluate(
     async ({ dureeMs, graine, delai }) => {
       const nb = Math.max(20, Math.round(dureeMs / delai))
-      const horde = window.gremlins.createHorde({
+      const fin = performance.now() + dureeMs
+      let horde = null
+      // Sentinelle d'horloge : jouée à chaque vague avec les espèces, elle
+      // arrête la horde une fois le budget de temps écoulé.
+      const horloge = () => () => {
+        if (performance.now() >= fin) horde.stop()
+      }
+      horde = window.gremlins.createHorde({
         randomizer: new window.gremlins.Chance(graine),
         species: [
           window.gremlins.species.clicker(),
@@ -218,6 +231,7 @@ async function evaluerGremlins(page, { dureeMs, graine }) {
           window.gremlins.species.formFiller(),
           window.gremlins.species.scroller(),
           window.gremlins.species.typer(),
+          horloge,
         ],
         mogwais: [window.gremlins.mogwais.alert()],
         strategies: [window.gremlins.strategies.allTogether({ nb, delay: delai })],
@@ -288,7 +302,24 @@ for (const [module, chemins] of PAR_MODULE) {
         // tort. On rétablit la session (API) avant d'ouvrir l'écran suivant.
         await assurerSessionPage(page)
 
-        await page.goto(chemin, { waitUntil: 'domcontentloaded' })
+        try {
+          await page.goto(chemin, { waitUntil: 'domcontentloaded' })
+        } catch (err) {
+          // Une navigation encore en vol (dernier clic des gremlins sur
+          // l'écran précédent, redirection) a coupé celle-ci : ce n'est pas
+          // un défaut de l'écran visé, mais l'erreur tuait le test du module
+          // ENTIER (16 écrans jamais secoués, nuits du 03/12 et du 04/12/2026).
+          // On la laisse finir, puis on rouvre l'écran ; une seconde coupure
+          // devient un constat nommé de CET écran.
+          if (!/interrupted by another navigation/i.test(err.message)) throw err
+          await page.waitForLoadState('domcontentloaded').catch(() => {})
+          try {
+            await page.goto(chemin, { waitUntil: 'domcontentloaded' })
+          } catch (err2) {
+            consigner(`écran jamais ouvert, navigation coupée deux fois : ${err2.message}`)
+            continue
+          }
+        }
 
         // Même attente que la fumée PACT8 : la coquille authentifiée
         // (`.header-title`) ou l'écran de récupération, jamais `networkidle`
