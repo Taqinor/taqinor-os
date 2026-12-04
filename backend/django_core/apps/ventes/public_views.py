@@ -1820,7 +1820,7 @@ def proposal_data(request, token):
         # apps/ventes/contract_samples/calepinage_options.json.
         if (_calepinage_options := _calepinage_options_publique(
                 devis, _offres_tailles, _roof_layout_public,
-                _sld_public is not None, _resid_public)) is not None: payload['calepinage_options'] = _calepinage_options  # noqa: E701
+                _sld_public is not None, _resid_public)) is not None: payload['calepinage_options'] = _calepinage_options  # noqa: E701,E501
         # D-ACAL-132 (lot 6) — la visionneuse au soleil : liens « confiance » au
         # calepinage servi seulement, clé ABSENTE sinon (contrat
         # ``visionneuse_soleil.json``). Une ligne logique (E701) : la fonction-mur
