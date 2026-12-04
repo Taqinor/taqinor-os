@@ -1,0 +1,4 @@
+{
+ "repro": false,
+ "observe": "drill : exception propagée=True, statut final=echec ; dump : statut=echec (pg_dump: exception: ) ; limite souple globale=120s ; mots-clés des décorateurs={'dump_database_task': ['name', 'soft_time_limit', 'time_limit'], 'restore_drill_task': ['name', 'soft_time_limit', 'time_limit']} ; marge mesurée prod drill 49-68 s → 52-71 s"
+}

@@ -1,0 +1,4 @@
+{
+ "repro": false,
+ "observe": "healthcheck non exécuté : rc=127, rollback=False, statut lu vide=False ; showmigrations en échec : rc=127, UNAPPLIED=0=False ; overall_status(broker+beat dégradés)=degraded ; IGNORE_EXCEPTIONS=True, _check_cache Redis mort=degraded, agrégat=degraded"
+}
