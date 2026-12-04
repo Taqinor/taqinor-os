@@ -768,10 +768,10 @@ class CotesDeRiveSansChevauchementTest(SimpleTestCase):
     """ACAL1935 — sur la page d'un pan, ni une cote de rive ni sa lettre N/E/S/O n'en recoupe une autre, et
     aucun texte ne sort de la feuille (x ≥ 0) : « 0,00 m » tourné coupé à x = −1,8, « 0,82 m » sur le E."""
 
-    def feuille(self, centres):
+    def feuille(self, centres, pose='portrait'):
         from apps.calepinage.services.planche_pan import _feuille_de_pan
 
-        pan = pan_de_10_sur_6('portrait')
+        pan = pan_de_10_sur_6(pose)
         modules = [dict(m, pan='z1', chaine=None, couleur=None, rang=None, module='z1#%d' % (i + 1))
                    for i, m in enumerate(modules_aux_marges(pan, centres))]
         return _feuille_de_pan(pan, modules, [], [pan], '', [])
@@ -793,6 +793,20 @@ class CotesDeRiveSansChevauchementTest(SimpleTestCase):
 
     def test_champ_aux_marges_ordinaires(self):
         self.verifier(self.feuille(CENTRES_AUX_MARGES))
+
+    def test_aucune_cote_ni_lettre_sur_la_legende_ou_la_rose(self):
+        """Lot 11 — un champ collé à l'est du dessin : la lettre E de la cote
+        ne passe pas dans la colonne de légende (x ≥ 214) où elle recouvrait
+        « S : 1,67 m » ; aucune cote ni lettre N/E/S/O ne recoupe un texte
+        hors du dessin (légende, rose des vents, pied)."""
+        svg = self.feuille([(4.56, 2.22), (1.15, 4.74), (9.13, 4.97)], 'landscape')
+        cotes = [b for g in re.findall(r'<g data-cote="\w">.*?</g>', svg)
+                 for b in boites_de_textes(g)]
+        for a in cotes:
+            for b in boites_de_textes(svg):
+                if b in cotes or b[4].isdigit():
+                    continue
+                self.assertFalse(a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3], (a, b))
 
 
 class EncartFixationDuPanTest(SimpleTestCase):
