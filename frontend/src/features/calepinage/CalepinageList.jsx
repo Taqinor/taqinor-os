@@ -447,7 +447,7 @@ export default function CalepinageList() {
       </div>
         {/* « Comparer » et « Filtres » : deux vraies fonctions hors maquette — discrètes (pictogramme seul,
             le libellé se lit à voix haute et en infobulle), la recherche et « Nouveau calepinage » dominent. */}
-        <span className="ml-auto flex items-center gap-1">
+        <span className="cliste-outils ml-auto flex items-center gap-1">
           <Button type="button" variant="ghost" className={calme(modeComparaison)}
             title="Comparer" aria-pressed={modeComparaison}
             onClick={() => (modeComparaison ? quitterComparaison() : setModeComparaison(true))}

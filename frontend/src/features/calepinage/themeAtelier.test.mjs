@@ -350,3 +350,13 @@ test('ACAL1808 : au doigt, consignes sous la carte d’adresse et boutons du tra
   const finir = regles(tel).find((r) => /has\(> #rp9-finish\)/.test(r.sel))
   assert.ok(finir && /var\(--cal-tiroir\)/.test(finir.corps), '« Terminer le tracé » au-dessus du tiroir et de la barre d’outils')
 })
+
+test('ACAL1819 : au téléphone « Comparer » / « Filtres » sont sur la rangée de la recherche (44 × 44)', () => {
+  const src = feuille('calepinage/57-liste.css')
+  const tel = src.slice(src.indexOf('@media (max-width: 639px)'))
+  const outils = valeursFeuille(tel, '.cliste .cliste-outils')
+  assert.equal(outils.position, 'absolute')
+  assert.equal(outils.right, '0')
+  assert.equal(valeursFeuille(tel, '.cliste .cliste-outils > button').width, '44px')
+  assert.match(valeursFeuille(tel, '.cliste .cliste-recherche').width, /^calc\(100% - \d+px\)$/)
+})
