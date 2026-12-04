@@ -333,9 +333,26 @@ class SuppressionTicketPasseOutreTests(TestCase):
         r = self._api(self.administrateur).delete(url)
         self.assertEqual(r.status_code, 405, r.content[:300])
         self.assertNotIn('passe_outre', r.data)
-        self.assertNotIn('DELETE', r['Allow'])
         self.assertTrue(Ticket.objects.filter(pk=ticket.pk).exists())
         self.assertFalse(self._lignes().exists())
+
+    def test_jeton_refuse_401_jamais_500(self):
+        """Un jeton invalide ou expiré répond 401 sur toute route des tickets
+        (liste, fiche, suppression, sous-route). DRF compose l'en-tête
+        ``Allow`` AVANT d'authentifier, hors de son ``try`` : y lire
+        l'utilisateur changeait ce 401 en 500 (fuzz de la file, 04/12/2026)."""
+        from rest_framework.test import APIClient
+        ticket = self._ticket()
+        api = APIClient()
+        api.raise_request_exception = False
+        api.credentials(HTTP_AUTHORIZATION='Bearer pas-un-jeton')
+        base = '/api/django/sav/tickets/'
+        for methode, url in (('get', base), ('get', f'{base}{ticket.pk}/'),
+                             ('delete', f'{base}{ticket.pk}/'),
+                             ('get', f'{base}{ticket.pk}/historique/')):
+            with self.subTest(methode=methode, url=url):
+                r = getattr(api, methode)(url)
+                self.assertEqual(r.status_code, 401, r.content[:200])
 
     def test_entete_et_directeur_supprime_et_journalise(self):
         from decimal import Decimal

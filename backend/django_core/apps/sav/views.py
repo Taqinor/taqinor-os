@@ -994,15 +994,10 @@ class TicketViewSet(IdempotentCreateMixin, CompanyScopedModelViewSet):  # ACNC26
         """ASUP21 — un ticket ne se supprime pas : 405 pour tout compte. Le
         Directeur passe outre (03/12/2026, ``suppression_ticket``) ;
         ``http_method_names`` ne convient pas : ``pieces/{piece_id}/`` sert son
-        propre DELETE."""
+        propre DELETE. La route est désormais au schéma : ``Allow`` l'annonce
+        à tous (DRF le compose AVANT d'authentifier, hors de son ``try`` — y
+        lire ``request.user`` changeait tout jeton refusé en 500)."""
         return suppression_ticket.supprimer_ticket(self, request)
-
-    def _allowed_methods(self):
-        """ASUP21 — ``Allow`` de ``tickets/{id}/`` : DELETE annoncé au seul
-        Directeur (même motif que CalepinageViewSet) ; une sous-route garde le
-        sien."""
-        return suppression_ticket.methodes_permises(
-            self, super()._allowed_methods())
 
     def get_queryset(self):
         qs = super().get_queryset()

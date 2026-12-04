@@ -146,16 +146,6 @@ def effet_suppression_ticket(ticket):
                     'les mouvements déjà passés restent au journal de stock.')
 
 
-def methodes_permises(vue, methodes):
-    """ASUP21 — l'en-tête ``Allow`` de ``tickets/{id}/`` n'annonce DELETE
-    qu'au Directeur ; une sous-route (``pieces/{piece_id}/``) garde le sien."""
-    action_map = getattr(vue, 'action_map', None) or {}
-    user = getattr(getattr(vue, 'request', None), 'user', None)
-    if action_map.get('delete') != 'destroy' or passe_outre.est_directeur(user):
-        return methodes
-    return [m for m in methodes if m != 'DELETE']
-
-
 def supprimer_ticket(vue, request):
     """Le ``destroy`` de ``TicketViewSet``. Tout autre compte que le Directeur
     reçoit le 405 d'hier, mot pour mot. Le Directeur : 409 non marqué si
