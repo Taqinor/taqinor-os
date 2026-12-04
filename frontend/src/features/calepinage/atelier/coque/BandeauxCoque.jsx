@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
 import { BuilderStatut } from '../BuilderPose'
-import { usePointARegler } from '../../commun/lecturePretAEnvoyer'
 
 /* ============================================================================
    COQUE — CE QUI CONCERNE LE CALEPINAGE ENTIER, HORS DU PANNEAU D'ÉTAPE.
@@ -87,12 +86,12 @@ function useMotifARegler(ref) {
   return motif
 }
 
-/* ACAL1980 (revue) — la bande ne dit « À régler » que si la lecture servie « Prêt à envoyer ? » liste AUSSI le point
-   (code `materiel_designe`) : le rail compte sur la même liste. Sinon c'est une information qu'on peut traiter, dite
-   comme telle, pour que la bande et le rail ne se contredisent pas. Un catalogue illisible n'est jamais « À régler » :
-   le module n'est pas retiré, il n'a pas pu être vérifié. */
-function LigneModule({ motif, calepinageId, bande }) {
-  const compte = usePointARegler(calepinageId, 'materiel_designe')
+/* ACAL1980 (rejeu R5b) — un module retiré du catalogue est toujours « À régler » (le pan ne peut pas être calculé), que la
+   lecture « Prêt à envoyer ? » le liste déjà ou pas : le ton « info » le rendait muet. La ligne porte `role="alert"` : la
+   bande repliée ne garde visible que la première ligne et les `role=alert` (50-coque-atelier.css), sinon elle était
+   `display:none` derrière « Site non localisé ». Un catalogue illisible n'est jamais « À régler » : le module n'est pas
+   retiré, il n'a pas pu être vérifié. */
+function LigneModule({ motif, bande }) {
   if (motif.code === 'catalogue-illisible') {
     const coque = () => bande.current?.closest?.('.cal-coque')
     const reessayer = () => coque()?.querySelector?.('[data-testid="cal-reessayer-lecture"]')?.click()
@@ -106,8 +105,8 @@ function LigneModule({ motif, calepinageId, bande }) {
   }
   const allerAuxPanneaux = () => bande.current?.closest?.('.cal-coque')?.querySelector?.('[data-testid="cal-etape-panneaux"]')?.click()
   return (
-    <div className="cal-alerte-entiere" data-testid="cal-a-regler-module" data-ton={compte ? 'a-regler' : 'info'}>
-      <p><strong>{compte ? 'À régler' : 'Module retiré du catalogue — choisissez-en un'}</strong></p>
+    <div className="cal-alerte-entiere" data-testid="cal-a-regler-module" data-ton="a-regler" role="alert">
+      <p><strong>À régler</strong></p>
       <p>{motif.texte}</p>
       <div>
         <button type="button" onClick={allerAuxPanneaux}>Choisir un module</button>
@@ -116,7 +115,7 @@ function LigneModule({ motif, calepinageId, bande }) {
   )
 }
 
-export function BandeauAlertes({ children, cache = false, calepinageId = null }) {
+export function BandeauAlertes({ children, cache = false }) {
   const [deplie, setDeplie] = useState(false)
   const bande = useRef(null)
   usePublierHauteurAlertes(bande)
@@ -127,7 +126,7 @@ export function BandeauAlertes({ children, cache = false, calepinageId = null })
       <div className="cal-coque-alertes-contenu">
         {children}
         {motifARegler && (
-          <LigneModule motif={motifARegler} calepinageId={calepinageId} bande={bande} />
+          <LigneModule motif={motifARegler} bande={bande} />
         )}
       </div>
       {(aDeplier || deplie) && (
