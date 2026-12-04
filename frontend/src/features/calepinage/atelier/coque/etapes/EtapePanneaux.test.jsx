@@ -462,6 +462,38 @@ describe('étape Panneaux — panneau de droite', () => {
     }
   })
 
+  /* ACAL1331 (preuves T3) — lead sans position : la cible des factures arrive APRÈS le premier rendu (calcul fini). La pose de
+     départ « le plus de panneaux » suit alors la facture ; un choix fait À LA MAIN n'est jamais remplacé. */
+  it('ACAL1331 — la cible arrive après le premier rendu : la pose de départ suit la facture', async () => {
+    monterConstructeur({ besoin: '400', lePlus: true, panneaux: '30 × 715 W', kwc: '21,45 kWc' })
+    servir()
+    calepinageApi.calepinages.cibleFactures.mockResolvedValue(
+      reponseContrat('calepinage', 'calepinage_cible_factures', 'exemple_en_cours'))
+    rendre()
+    await screen.findByText(/La conception du lead est en cours de calcul/)
+    expect(document.getElementById('rp9-need-input').value).toBe('400')
+    calepinageApi.calepinages.cibleFactures.mockResolvedValue({ data: {
+      cible_factures: { panneaux: 6, kwc: 4.29, module_wc: 715 }, refus: '', calcul_en_cours: false } })
+    fireEvent.click(screen.getByTestId('cal-panneaux-actualiser-conception'))
+    await waitFor(() => expect(screen.getByTestId('cal-panneaux-option-facture')).toHaveTextContent('6 panneaux'))
+    await waitFor(() => expect(document.getElementById('rp9-need-input').value).toBe('6'))
+  })
+
+  it('ACAL1331 — un choix fait à la main avant l’arrivée de la cible n’est jamais remplacé', async () => {
+    monterConstructeur({ besoin: '400', lePlus: true, panneaux: '30 × 715 W', kwc: '21,45 kWc' })
+    servir()
+    calepinageApi.calepinages.cibleFactures.mockResolvedValue(
+      reponseContrat('calepinage', 'calepinage_cible_factures', 'exemple_en_cours'))
+    rendre()
+    await screen.findByText(/La conception du lead est en cours de calcul/)
+    fireEvent.click(screen.getByTestId('cal-panneaux-option-max'))
+    calepinageApi.calepinages.cibleFactures.mockResolvedValue({ data: {
+      cible_factures: { panneaux: 6, kwc: 4.29, module_wc: 715 }, refus: '', calcul_en_cours: false } })
+    fireEvent.click(screen.getByTestId('cal-panneaux-actualiser-conception'))
+    await waitFor(() => expect(screen.getByTestId('cal-panneaux-option-facture')).toHaveTextContent('6 panneaux'))
+    expect(document.getElementById('rp9-need-input').value).toBe('400')
+  })
+
   it('Critique ACAL1517 — facture ABSENTE : le refus servi est dit ET le lien « Renseigner la facture du lead » reste là', async () => {
     servir()
     calepinageApi.calepinages.designContext.mockResolvedValue({
