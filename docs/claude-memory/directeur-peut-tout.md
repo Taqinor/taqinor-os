@@ -118,11 +118,12 @@ légal, le journal de stock (une erreur se corrige par un mouvement).
   calepinage), une version remplacée ou archivée (de l'histoire), et toutes les règles d'argent de l'échéancier
   (somme des tranches, tranche déjà facturée).
 - **Paiements et avoirs seuls (vague 2).** Ni l'un ni l'autre ne se supprimait pour personne (405). L'équipe
-  garde ce 405 ; le Directeur les supprime, s'il porte lui-même le droit d'encaisser. Paiement : le dialogue dit
-  ce que devient la facture (reste à payer, statut recalculé) ; la retenue à la source saisie avec lui reste sur
-  la facture. Quittance déjà émise : elle ne correspondra plus à aucun paiement, et le dialogue dit ce que
-  devient son numéro (dernière quittance émise : la prochaine reprendra ce numéro, deux quittances le
-  porteront ; sinon il n'est pas réattribué). Choix pris en construisant, à confirmer par Reda : l'autre voie
+  garde ce 405 ; le Directeur les supprime, s'il porte lui-même le droit d'encaisser (sinon un 403 qui nomme ce
+  droit). Paiement : le dialogue dit ce que devient la facture (reste à payer, statut recalculé) ; la retenue à
+  la source saisie avec lui reste sur la facture. Quittance déjà émise : elle ne correspondra plus à aucun
+  paiement, et le dialogue dit ce que devient son numéro (plus haut numéro émis : une prochaine quittance le
+  reprendra, deux quittances le porteront ; sinon il n'est pas réattribué). Choix pris en construisant, à
+  confirmer par Reda : l'autre voie
   serait de refuser à tous la suppression d'un paiement dont la quittance a été émise. Refusé à tous : un
   paiement porté par une remise d'encaissement, encaissé au portail client, réglé par un lien de paiement ou par
   le débit d'un mandat, une avance ventilée sur une facture (annuler sa saisie), la ligne de trop-perçu née d'un
