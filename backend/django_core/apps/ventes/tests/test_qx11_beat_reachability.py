@@ -46,6 +46,9 @@ ON_DEMAND_ALLOWLIST = {
     # ADEV147 (relecture E4 M2) — suivi des brouillons d'un lead, mis en file
     # après chaque version rangée de sa conception ; jamais périodique.
     'ventes.suivre_la_conception',
+    # Fondateur 04/12/2026 (D1) — écrêtage de l'onduleur vendu, mis en file après un
+    # changement de lignes ou une simulation enregistrée ; jamais périodique.
+    'ventes.calculer_ecretage_onduleur',
     # ENG18 — génération de variantes créatives : déclenchée à la demande
     # depuis la bibliothèque créative (jamais périodique).
     'adsengine.generate_creative_variants',

@@ -503,7 +503,11 @@ class ContratCouvertureBatterieTests(SimpleTestCase):
         self.assertIn('couverture_batterie', self.contrat['exemple'])
 
     def test_cles_de_premier_niveau_identiques_au_moteur(self):
-        self.assertEqual(set(_bloc()), set(self.exemple))
+        # 04/12/2026 — `capacite_nominale_pack_kwh` (affichage client) n'est émise
+        # que si la banque du devis la porte : l'exemple du contrat la montre.
+        nominal = {'capacite_nominale_pack_kwh': 5.12}
+        self.assertEqual(set(_bloc(puissances_par_pack=nominal)), set(self.exemple))
+        self.assertNotIn('capacite_nominale_pack_kwh', _bloc())
 
     def test_cles_d_un_cran_identiques_au_moteur(self):
         self.assertEqual(set(_bloc()['pas'][0]), set(self.exemple['pas'][0]))
