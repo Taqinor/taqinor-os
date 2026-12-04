@@ -18,6 +18,8 @@ existe ou non**. Trois écarts DÉRIVÉS ici, tous vérifiés :
 
 Tests purs — aucune base, aucun réseau.
 """
+from unittest import mock
+
 from django.test import SimpleTestCase
 
 from apps.ventes.quote_engine import bareme as B
@@ -269,6 +271,26 @@ class UneSeuleEconomieAvecBatterieTests(SimpleTestCase):
         self.assertTrue(economie_unique_ouverte(devis(regles_calcul=REGLES_POSE_REELLE_2111,
                                                       statut='envoye', date_envoi=avant)))
 
+    def test_bascule_15_un_envoye_au_14_garde_l_economie_unique(self):
+        """Bascule 15 (lot 12) — le seuil d'``economie_unique_ouverte`` est le
+        niveau qui l'a introduite (14, ACAL1218 2bf504e9a), pas le niveau
+        courant : un devis ENVOYÉ au 14 après la coupure du 26/11 garde
+        l'exemple qu'il a reçu, le courant fût-il passé à 15."""
+        from datetime import datetime, time, timedelta, timezone
+        from types import SimpleNamespace
+
+        from apps.ventes.domain import regles_calcul as RC
+        from apps.ventes.quote_engine.etude_restitution import economie_unique_ouverte
+        coupure = datetime.combine(datetime(*RC.COUPURE_PDF_2611), time(9), tzinfo=timezone.utc)
+        envoye = SimpleNamespace(regles_calcul=14, statut='envoye', date_envoi=coupure + timedelta(days=1),
+                                 date_creation=coupure - timedelta(days=3), mode_installation='residentiel')
+        ancien = SimpleNamespace(regles_calcul=13, statut='brouillon', date_envoi=None,
+                                 date_creation=coupure, mode_installation='residentiel')
+        for courant in (RC.REGLES_SENSIBILITES_1911, RC.REGLES_POSE_REELLE_2111):
+            with mock.patch.object(RC, 'REGLES_COURANTES', courant):
+                self.assertTrue(economie_unique_ouverte(envoye), courant)
+                self.assertFalse(economie_unique_ouverte(ancien), courant)
+
     def test_la_page_1_dit_la_meme_economie(self):
         from apps.ventes.quote_engine.residential import sample_data
         from apps.ventes.quote_engine.residential.renderer import synthese_economies
@@ -289,12 +311,12 @@ class UneSeuleEconomieAvecBatterieTests(SimpleTestCase):
         from types import SimpleNamespace
 
         from apps.ventes.domain.regles_calcul import (
-            REGLES_COURANTES, REGLES_ORIGINE, REGLES_SENSIBILITES_1911)
+            REGLES_COURANTES, REGLES_ORIGINE, REGLES_POSE_REELLE_2111)
         from apps.ventes.quote_engine.etude_restitution import economie_unique_ouverte
         from apps.ventes.quote_engine.residential import sample_data
         from apps.ventes.quote_engine.residential.renderer import synthese_economies
         # Le drapeau historique lu par la page 1 est celui du niveau courant.
-        self.assertEqual(REGLES_COURANTES, REGLES_SENSIBILITES_1911)
+        self.assertEqual(REGLES_COURANTES, REGLES_POSE_REELLE_2111)  # bascule 15 (lot 12)
         brouillon = dict(statut='brouillon', date_envoi=None, date_creation=None,
                          mode_installation='residentiel')
         ancien = SimpleNamespace(regles_calcul=REGLES_ORIGINE, **brouillon)
