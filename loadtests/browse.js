@@ -21,6 +21,12 @@ export const options = {
   thresholds: PERCENTILE_THRESHOLDS,
 };
 
+const LISTES = [
+  ['leads', '/api/django/crm/leads/'],
+  ['devis', '/api/django/ventes/devis/'],
+  ['clients', '/api/django/crm/clients/'],
+];
+
 export function setup() {
   const token = login();
   // ENF12 — sans jeton, plus de passe « verte » vide : l'ancien `return` dans
@@ -29,9 +35,13 @@ export function setup() {
     throw new Error('Connexion k6 impossible (compte de charge absent ?)');
   }
   // ADCG73 — mesurer une base PEUPLÉE : la société du compte de charge doit avoir des leads.
-  const leads = http.get(`${BASE_URL}/api/django/crm/leads/`, authHeaders(token));
-  if (leads.status !== 200 || !(leads.json('count') > 0)) {
-    throw new Error(`Base vide pour le compte de charge (leads ${leads.status}) : seed_scale absent ?`);
+  // 04/12/2026 — la garde couvre les TROIS listes mesurées : les clients semés n'appartenaient à
+  // aucune société, 35 % du trafic mesurait une liste vide (52 octets) sans que rien ne le dise.
+  for (const [nom, chemin] of LISTES) {
+    const liste = http.get(`${BASE_URL}${chemin}`, authHeaders(token));
+    if (liste.status !== 200 || !(liste.json('count') > 0)) {
+      throw new Error(`Base vide pour le compte de charge (${nom} ${liste.status}) : seed_scale absent ?`);
+    }
   }
   return { token };
 }

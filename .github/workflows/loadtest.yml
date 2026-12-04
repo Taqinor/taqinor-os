@@ -13,28 +13,61 @@ name: loadtest smoke (k6)
 # /token/ ne renvoie plus le jeton dans le corps, donc 0 requête métier
 # mesurée. Désormais : compte de charge créé (scripts/load/creer_compte_charge.py),
 # jeton relayé du cookie, et setup() échoue franchement sans connexion.
+#
+# 04/12/2026 — DEUX DEFAUTS DU HARNAIS, mesures sur un runner (meme base, meme
+# script, run 47357767719) :
+#   * `manage.py runserver` (UN processus) sous 20 utilisateurs : p95 = 4,19 s,
+#     6,7 req/s. La commande de PRODUCTION (docker-compose.prod.yml : gunicorn,
+#     3 workers x 4 threads, --preload) est donc celle que ce job lance ; avec
+#     gunicorn 4 workers la meme passe donnait p95 = 618 ms, 14 req/s.
+#     Le rouge du 04/12 (p95 982 ms > 800 ms) mesurait le serveur de
+#     developpement, pas l'application.
+#   * `migrate` a froid sur une base vide : 84 min par nuit avant la premiere
+#     requete mesuree. Le job tourne dans l'image CI et restaure le dump de la
+#     base de test (`backend-env`, comme `e2e-full` de release-verify) :
+#     15 s sur un cache present, les seules migrations nouvelles sinon.
+# L'image CI est publiee par ci.yml a chaque push sur `main` et, si elle
+# manquait, construite par release-verify (03:00 UTC, avant ce job) : ici on
+# ne fait que calculer son etiquette — un pull refuse echoue franchement.
 on:
   workflow_dispatch: {}
   schedule:
     - cron: '0 4 * * *'   # nightly, after the mutation job
 
+permissions:
+  contents: read
+  packages: read
+
 jobs:
-  k6-smoke:
+  images:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      image: ${{ steps.tag.outputs.image }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: tag
+        run: bash .github/ci-image/tag.sh "${{ github.repository }}" >> "$GITHUB_OUTPUT"
+
+  k6-smoke:
+    needs: images
+    runs-on: ubuntu-latest
+    # Cache present : ~6 min. Cache totalement absent : `backend-env` rejoue
+    # toutes les migrations (~85 min) — le plafond couvre ce cas.
+    timeout-minutes: 150
+    defaults:
+      run:
+        shell: bash
+    container:
+      image: ${{ needs.images.outputs.image }}
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
     services:
-      postgres:
-        image: mirror.gcr.io/pgvector/pgvector:pg16
-        env:
-          POSTGRES_DB: erp_db
-          POSTGRES_USER: erp_user
-          POSTGRES_PASSWORD: ci_password
+      redis:
+        image: mirror.gcr.io/library/redis:7.4-alpine
         ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U erp_user"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
+          - 6379:6379
     env:
       DJANGO_SETTINGS_MODULE: erp_agentique.settings.dev
       DJANGO_SECRET_KEY: ci-only-secret-key-not-used-in-production
@@ -44,41 +77,58 @@ jobs:
       DB_PASSWORD: ci_password
       DB_HOST: localhost
       DB_PORT: '5432'
+      REDIS_HOST: redis
+      REDIS_PORT: '6379'
+      MINIO_ENDPOINT: localhost:9000
+      MINIO_ROOT_USER: erp_admin
+      MINIO_ROOT_PASSWORD: erp_minio_password
+      MINIO_BUCKET_PDF: erp-pdf
+      MINIO_BUCKET_UPLOADS: erp-uploads
+      LOGIN_RATE_LIMIT: '1000/minute'
+      TENANT_RATE_LIMIT: '0'
       LOAD_USERNAME: loadtest
       LOAD_PASSWORD: loadtest-password-not-secret
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      # Python, requirements.txt et requirements-dev.txt (Faker) sont dans
+      # l'image CI ; Postgres et MinIO sont lances par `backend-env`.
+      - uses: ./.github/actions/backend-env
         with:
-          python-version: '3.11'
-      - name: Install backend dependencies
-        working-directory: backend/django_core
-        # ADCG73 — Faker (épinglé dans requirements-dev.txt) pour seed_scale.
-        run: |
-          pip install -r requirements.txt
-          pip install "$(grep -E '^Faker==' requirements-dev.txt)"
-      - name: Migrate + run Django dev server in the background
+          testdb-cache-into: erp_db
+          prebuilt-image: 'true'
+      # Le detecteur N+1 `nplusone` est un outil de DEVELOPPEMENT : settings.dev
+      # l'active des que le paquet est installe, et l'image CI porte
+      # requirements-dev.txt. Il instrumente chaque lecture de l'ORM (profil du
+      # 04/12/2026, liste des devis : 55 550 signaux pour 10 requetes). La
+      # production ne l'a pas (requirements.txt) : on mesure sans lui.
+      - name: Sans le detecteur N+1 de developpement (absent de la production)
+        run: pip uninstall -y nplusone
+      - name: Migrate + compte de charge + seed_scale
         working-directory: backend/django_core
         run: |
           python manage.py migrate --noinput
           python ../../scripts/load/creer_compte_charge.py
-          # ADCG73 — base PEUPLÉE, bornée à la société du compte de charge
-          # (`[CHARGE] Load smoke` : seed_scale réutilise les sociétés de son tag).
+          # ADCG73 — base PEUPLEE, bornee a la societe du compte de charge
+          # (`[CHARGE] Load smoke` : seed_scale reutilise les societes de son tag).
           python manage.py seed_scale --tag CHARGE --companies 1 --users 2 \
             --leads 300 --devis 60 --lignes 300 --mouvements 100 --force-je-sais
-          nohup python manage.py runserver 0.0.0.0:8000 > server.log 2>&1 &
-          for i in $(seq 1 30); do
-            if curl -sf http://localhost:8000/api/django/token/ -o /dev/null -w '%{http_code}' | grep -qE '^[24]'; then
-              echo "Django prêt"; break
-            fi
-            echo "Attente Django ($i)…"; sleep 1
+      - name: Serveur — la commande de production (gunicorn, 3 workers x 4 threads)
+        working-directory: backend/django_core
+        run: |
+          nohup gunicorn erp_agentique.wsgi:application --bind 127.0.0.1:8000 \
+            --workers 3 --threads 4 --preload --timeout 120 > server.log 2>&1 &
+          for i in $(seq 1 60); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/api/django/token/ || true)
+            case "$code" in 2*|4*) echo "Django pret ($code)"; exit 0;; esac
+            echo "Attente Django ($i)"; sleep 1
           done
+          echo "Django indisponible"; tail -50 server.log; exit 1
       - name: Install k6
         run: |
           curl -sL https://github.com/grafana/k6/releases/download/v0.52.0/k6-v0.52.0-linux-amd64.tar.gz | tar xz
-          sudo mv k6-v0.52.0-linux-amd64/k6 /usr/local/bin/k6
+          mv k6-v0.52.0-linux-amd64/k6 /usr/local/bin/k6
       - name: Run k6 smoke (critical read path — short duration)
         run: |
-          k6 run -e BASE_URL=http://localhost:8000 \
+          k6 run -e BASE_URL=http://127.0.0.1:8000 \
             -e LOGIN_USER="$LOAD_USERNAME" -e LOGIN_PASSWORD="$LOAD_PASSWORD" \
             loadtests/browse.js
