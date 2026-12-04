@@ -7,7 +7,7 @@ import { formatNumber, formatPercent } from '../../../lib/format'
 import { Button, Card, Checkbox, Input, Label, Spinner, Stat } from '../../../ui'
 import { refusParChamp } from '../electrique/entreeElectrique'
 import { BoutonCalculer } from '../production/PanneauProduction'
-import { CHAMPS_BATTERIE, STRATEGIES, corpsDeclaration, depuisEntree, refusEnMots } from './PanneauBatterie.helpers'
+import { CHAMPS_BATTERIE, STRATEGIES, avertissementsDeclaration, bandeauRefus, corpsDeclaration, depuisEntree, garderMasques, refusEnMots } from './PanneauBatterie.helpers'
 import { MotifAbsence } from '../MotifAbsence'
 import SemaineBatterie from './SemaineBatterie'
 import Pourquoi from '../commun/Pourquoi'
@@ -130,11 +130,13 @@ function DeclarationBatterie({ id, onRelancer, reserve = null, secours = null, s
   const [enCours, setEnCours] = useState(false)
   const expert = useExpertParUrl()
 
-  const lire = useCallback(() => Promise.resolve(calepinageApi.calepinages.entreeElectrique(id))
+  const [avertissements, setAvertissements] = useState([])
+
+  const lire = useCallback((garder = null) => Promise.resolve(calepinageApi.calepinages.entreeElectrique(id))
     .then((res) => {
       const lue = res?.data?.entree ?? {}
       setEntree(lue)
-      setEtat(depuisEntree(lue))
+      setEtat(garderMasques(depuisEntree(lue), garder)) // ACAL1666 — les champs masqués survivent à la relecture
     })
     .catch(() => { setEntree({}); setEtat(depuisEntree({})) }), [id])
 
@@ -148,15 +150,18 @@ function DeclarationBatterie({ id, onRelancer, reserve = null, secours = null, s
     setEnCours(true)
     setErreurs({})
     setMessage(null)
-    calepinageApi.calepinages.enregistrerEntreeElectrique(id, corpsDeclaration(etat, entree))
-      .then(() => lire())
+    setAvertissements([])
+    let reponse = null
+    calepinageApi.calepinages.enregistrerEntreeElectrique(id, corpsDeclaration(etat, entree), { suppressErrorToast: true })
+      .then((res) => { reponse = res; return lire(etat) })
       .then(() => {
+        setAvertissements(avertissementsDeclaration(reponse))
         setMessage('Déclaration enregistrée.')
         if (relancer) onRelancer?.()
       })
       .catch((err) => {
         const parChamp = refusParChamp(err?.response?.data)
-        setErreurs(Object.keys(parChamp).length ? refusEnMots(parChamp, etat) : { declaration: 'Déclaration non enregistrée : le serveur n’a pas accepté la saisie.' })
+        setErreurs(Object.keys(parChamp).length ? { ...refusEnMots(parChamp, etat), declaration: bandeauRefus(parChamp) } : { declaration: 'Déclaration non enregistrée : le serveur n’a pas accepté la saisie.' })
       })
       .finally(() => setEnCours(false))
   }
@@ -266,6 +271,11 @@ function DeclarationBatterie({ id, onRelancer, reserve = null, secours = null, s
         </Button>
       </div>
       {message ? <p className="text-xs text-muted-foreground" role="status" data-testid="acal167-message">{message}</p> : null}
+      {avertissements.length > 0 && (
+        <ul className="list-disc pl-5 text-xs text-warning" role="status" data-testid="acal167-avertissements">
+          {avertissements.map((a) => <li key={a}>{a}</li>)}
+        </ul>
+      )}
     </form>
   )
 }

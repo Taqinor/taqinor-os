@@ -214,3 +214,35 @@ export function refusEnMots(parChamp, etat) {
     return [cle, reste !== texte ? `${libelle} : ${reste}` : texte]
   }))
 }
+
+/** ACAL1666 — la relecture rend la déclaration RANGÉE (seule la stratégie retenue est au stock) : les champs
+ *  d'une autre stratégie, gardés à l'écran avant l'enregistrement, ne sont pas écrasés par la relecture. */
+export function garderMasques(relu, avant) {
+  if (!avant) return relu
+  const garde = { ...relu }
+  if (relu.strategie !== 'backup') {
+    garde.appareils = avant.appareils
+    garde.duree_secours_h = avant.duree_secours_h
+    garde.coupures = avant.coupures
+  }
+  if (relu.strategie !== 'decalage') garde.fenetres = avant.fenetres
+  if (relu.strategie !== 'peak_shaving') {
+    garde.part_effacable_pct = avant.part_effacable_pct
+    garde.plafond_effacable_kw = avant.plafond_effacable_kw
+  }
+  return garde
+}
+
+/** ACAL1667 — l'avertissement « groupe sous la veille » porté par la réponse de l'enregistrement (`avertissements`). */
+export function avertissementsDeclaration(reponse) {
+  const liste = reponse?.data?.avertissements
+  return Array.isArray(liste) ? liste.filter((a) => /groupe démarre sous le seuil de veille/.test(String(a))) : []
+}
+
+/** ACAL1644 — le bandeau nomme le ou les champs refusés, en mots. */
+export function bandeauRefus(parChamp) {
+  const noms = [...new Set(Object.keys(parChamp).map(libelleDuChemin).filter(Boolean))]
+  return noms.length
+    ? `Déclaration non enregistrée : à corriger — ${noms.join(', ')}.`
+    : 'Déclaration non enregistrée : un champ est refusé, il est signalé en rouge.'
+}

@@ -1281,10 +1281,16 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
    *  crochet attendu côté scene3d.ts/roof-tool-pro11.ts, hors périmètre de cette tâche. */
   function moduleShadeTooltip(cellIndex: number): string | null {
     const readings = moduleShadeReadings();
+    // ACAL1641 — la chaîne se dit AVEC ou SANS obstruction saisie (plus de sortie avant elle).
+    const aire = ctx.areas.find((a) => a.id === ctx.activeAreaId);
+    const id = identifiantsModulesParCellule(ctx.activePanelCellIndex ?? [], clePanAffectation(aire, ctx.activeAreaId))[cellIndex]; // ACAL1947 — la clé de la coloration
+    // Une ligne SERVIE sans chaîne = module « non raccordé » ; module absent de la table (ou table non servie) : rien dit.
+    const servi = ctx.affectationColoration;
+    const chaine = id && servi ? servi.labelByModule?.get(id) ?? (servi.colorByModule?.has(id) ? 'non raccordé' : null) : null;
     if (!readings) {
-      return hasShadeSources()
+      return teteInfoBulleModule(null, chaine) + (hasShadeSources()
         ? 'Ombrage : non calculé (aucun module posé sur ce pan).'
-        : 'Ombrage : non renseigné — aucune obstruction n’a été saisie.';
+        : 'Ombrage : non renseigné — aucune obstruction n’a été saisie.');
     }
     const r = cellIndex >= 0 && cellIndex < readings.length ? readings[cellIndex] : null;
     if (!r) return null;
@@ -1292,11 +1298,6 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
       ? `Ombrage : ${r.maskedHours} heure(s) sur 288 masquée(s) par une obstruction, dès ${HEATMAP_MONTH_LABELS[r.firstMonthIndex]}.`
       : 'Ombrage : aucune heure masquée pour ce module.';
     // ACAL729 — accès annuel du module et sa chaîne (table servie), en TÊTE ; rien d'inventé sinon.
-    const aire = ctx.areas.find((a) => a.id === ctx.activeAreaId);
-    const id = identifiantsModulesParCellule(ctx.activePanelCellIndex ?? [], clePanAffectation(aire, ctx.activeAreaId))[cellIndex]; // ACAL1947 — la clé de la coloration
-    // ACAL1641 — une ligne SERVIE sans chaîne = module « non raccordé » ; module absent de la table (ou table non servie) : rien dit.
-    const servi = ctx.affectationColoration;
-    const chaine = id && servi ? servi.labelByModule?.get(id) ?? (servi.colorByModule?.has(id) ? 'non raccordé' : null) : null;
     return teteInfoBulleModule(accesAnnuelDuModule(cellIndex), chaine) + ombrage;
   }
 

@@ -756,6 +756,24 @@ describe('ACAL1947 — info-bulle d’un module d’un pan au libellé ≠ ident
     expect(ui.moduleShadeTooltip(0)).toContain('chaîne 2');
   });
 
+  // ACAL1641 — sans aucune obstruction saisie, la chaîne du module se dit quand même (pas de sortie précoce).
+  it('aucune obstruction saisie, module z1#1 en chaîne 2 ⇒ l’info-bulle dit « chaîne 2 »', () => {
+    document.body.innerHTML = '';
+    const zone = { id: 'z1', label: 'Zone 1', vertices: [], obstacles: [], buildingId: null };
+    const ctx = {
+      areas: [zone], activeAreaId: 'z1', vertices: [[-7.6, 33.5], [-7.5999, 33.5], [-7.5999, 33.5001]], closed: true,
+      obstacles: [], batiments: [], shadeObstructions: [], environment: [], activeArea: () => zone, pushWorkshopHistory: () => {},
+      centroid: [-7.6, 33.5], centroidLat: 33.5, prodPerKwc: null, shadeFactors: null,
+      layoutPlan: { grid: { panels: [{ cx: 0, cy: 0 }], kwc: 0.5 } }, activePanelCellIndex: [0],
+      affectationColoration: buildAffectationColoring([{ module: 'z1#1', chaine: 2, mppt: 1 }], 'chaine'),
+    } as unknown as Ctx;
+    const map = new Proxy({}, { get: () => () => undefined }) as never;
+    const ui = createShadingUi(ctx, { map, setStatus: () => {}, recalcDisplays: () => {}, applyHeatmap: () => {} });
+    const t = ui.moduleShadeTooltip(0);
+    expect(t).toContain('chaîne 2');
+    expect(t).toContain('non renseigné');
+  });
+
   // R3 (visuel lot 7) — le module porte n = 2236 au document : la ligne servie est `z1#2236`, pas `z1#1`.
   it('module numéroté 2236 au document, ligne servie z1#2236 en chaîne 3 ⇒ l’info-bulle dit « chaîne 3 »', () => {
     document.body.innerHTML = '';

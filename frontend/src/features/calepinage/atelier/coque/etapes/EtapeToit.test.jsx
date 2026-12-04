@@ -250,6 +250,28 @@ describe('Étape Toit — « Pente et orientation »', () => {
     expect(within(screen.getByTestId('cal-toit-pente-carte')).getByRole('status')).toHaveTextContent('Pente enregistrée sur le pan « Pan 1 ».')
   })
 
+  it('ACAL1735 — la pente confirmée vaut aussi pour le pan voisin de la même découpe (même pente, sans source), pas pour un pan à l’écart', async () => {
+    const A = [[-7.6, 33.5], [-7.599, 33.5], [-7.599, 33.501], [-7.6, 33.501]]
+    const B = [[-7.599, 33.5], [-7.598, 33.5], [-7.598, 33.501], [-7.599, 33.501]] // partage l'arête du faîtage avec A
+    const LOIN = [[-7.5, 33.4], [-7.499, 33.4], [-7.499, 33.401], [-7.5, 33.401]]
+    const zones = [{ ...ZONE, vertices: A }, { ...ZONE, id: 'area-2', label: 'Pan 2', vertices: B }, { ...ZONE, id: 'area-3', label: 'Pan 3', vertices: LOIN }]
+    layout.mockResolvedValue({ data: { roof_layout: { zones }, empreinte_document: 'jeton-1' } })
+    let jeton = 1
+    enregistrerSectionLayout.mockImplementation(async (_id, corps) => {
+      zones.forEach((z, i) => { if (z.id === corps.zone_id) zones[i] = { ...z, ...corps.champs } })
+      jeton += 1
+      return { data: { empreinte_document: `jeton-${jeton}`, roof_layout: { zones: zones.map((z) => ({ ...z })) } } }
+    })
+    rendre()
+    await waitFor(() => expect(screen.getByText('22° · face sud')).toBeInTheDocument())
+    fireEvent.click(screen.getByTestId('cal-toit-pente-confirmer'))
+    await waitFor(() => expect(enregistrerSectionLayout).toHaveBeenCalledTimes(2))
+    expect(enregistrerSectionLayout.mock.calls.map((c) => c[1].zone_id)).toEqual(['area-1', 'area-2'])
+    expect(enregistrerSectionLayout.mock.calls[1][1]).toEqual({
+      cle: 'zones', zone_id: 'area-2', champs: { pitchDeg: 22, pitchSource: { mode: 'degres', degres: 22 } }, base_empreinte: 'jeton-2',
+    })
+  })
+
   it('« Je ne la connais pas » : rien n’est écrit, la valeur reste « À confirmer », la visite la vérifiera', async () => {
     rendre()
     await waitFor(() => expect(screen.getByText('22° · face sud')).toBeInTheDocument())

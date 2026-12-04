@@ -180,8 +180,9 @@ const calepinageApi = {
        longueurs/températures sont SAISIES ; la réponse est le `resultat`
        recalculé. CAL234 y fait voyager `affectation_manuelle` : c'est LÀ, et
        là seulement, qu'une affectation faite à la main est ENREGISTRÉE. */
-    enregistrerEntreeElectrique: (id, corps) =>
-      api.post(`${pivot(id)}entree-electrique/`, corps),
+    // ACAL1644 — `config` (ex. `{ suppressErrorToast: true }`) : l'écran qui dit le refus sous le champ coupe le toast global.
+    enregistrerEntreeElectrique: (id, corps, config) =>
+      api.post(`${pivot(id)}entree-electrique/`, corps, config),
 
     /* CAL128 — le VERDICT à chaud, sans rien persister (garde en lecture).
        CAL234 : l'atelier y envoie l'affectation PROPOSÉE sous la MÊME clé
