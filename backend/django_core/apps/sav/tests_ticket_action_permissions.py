@@ -14,6 +14,7 @@ Le test central lit dynamiquement le ``permission_classes`` déclaré par chaque
 ``get_permissions()``.
 """
 import inspect
+import itertools
 
 from django.test import TestCase
 
@@ -115,9 +116,13 @@ class TicketActionPermissionTierTests(TestCase):
         activites = TicketActivity.objects.filter(ticket=ticket).count()
         contrat = ContratMaintenance.objects.create(
             company=societe, client=client, date_debut=datetime.date(2026, 1, 1))
-        for url in (f'/api/django/sav/tickets/{ticket.pk}/',
-                    f'/api/django/sav/contrats-maintenance/{contrat.pk}/'):
-            self.assertEqual(api.delete(url).status_code, 405, url)
+        r = api.delete(f'/api/django/sav/contrats-maintenance/{contrat.pk}/')
+        self.assertEqual(r.status_code, 405)
+        # Passe-outre du directeur (03/12/2026) : sans l'en-tête, son refus
+        # devient un 409 marqué — et rien n'est détruit non plus.
+        r = api.delete(f'/api/django/sav/tickets/{ticket.pk}/')
+        self.assertEqual(r.status_code, 409, r.content[:200])
+        self.assertEqual(r.data['passe_outre'], 'directeur')
         self.assertTrue(Ticket.objects.filter(pk=ticket.pk).exists())
         self.assertEqual(
             TicketActivity.objects.filter(ticket=ticket).count(), activites)
@@ -258,3 +263,168 @@ class TicketActionPermissionTierTests(TestCase):
 
 def _api_post(api, url, corps):
     return api.post(url, corps, format='json')
+
+
+# ── Le directeur peut tout (règle fondateur du 03/12/2026) ─────────────────
+# ASUP21 reste la règle de l'équipe (405, mot pour mot). Le Directeur reçoit
+# un 409 marqué et, avec l'en-tête, supprime le ticket ; une facture générée,
+# une pièce sortie du stock (…) le retiennent pour tous.
+
+ENTETE = {'HTTP_X_TAQINOR_PASSE_OUTRE': 'directeur'}
+
+
+class SuppressionTicketPasseOutreTests(TestCase):
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+        from apps.crm.models import Client
+        from apps.roles import permissions_registre as registre
+        from apps.roles.models import Role
+        from authentication.models import Company
+        self.societe = Company.objects.create(nom='PO-SAV', slug='po-sav')
+        User = get_user_model()
+
+        def compte(nom, permissions):
+            role = Role.objects.create(company=self.societe, nom=nom,
+                                       est_systeme=True,
+                                       permissions=list(permissions))
+            return User.objects.create_user(
+                username=f'po-sav-{nom}', password='x', company=self.societe,
+                role=role)
+        self.directeur = compte('Directeur', registre.DIRECTEUR_PERMISSIONS)
+        self.administrateur = compte('Administrateur',
+                                     registre.ADMIN_PERMISSIONS)
+        self.client_crm = Client.objects.create(company=self.societe, nom='C')
+        self._numeros = itertools.count(1)
+
+    def _api(self, user):
+        from rest_framework.test import APIClient
+        api = APIClient()
+        api.force_authenticate(user)
+        return api
+
+    def _ticket(self, **champs):
+        from apps.sav.models import Ticket, TicketActivity
+        ticket = Ticket.objects.create(
+            company=self.societe, client=self.client_crm,
+            reference=f'SAV-PO-{next(self._numeros)}',
+            statut='resolu', **champs)
+        TicketActivity.objects.create(company=self.societe, ticket=ticket,
+                                      kind='note', body='Réglé')
+        return ticket
+
+    @staticmethod
+    def _lignes():
+        from apps.audit.models import AuditLog
+        return AuditLog.objects.filter(
+            detail__startswith='Passe-outre du directeur')
+
+    def test_sans_entete_409_marque_pour_le_directeur_405_pour_les_autres(self):
+        from apps.sav.models import Ticket
+        ticket = self._ticket()
+        url = f'/api/django/sav/tickets/{ticket.pk}/'
+        r = self._api(self.directeur).delete(url)
+        self.assertEqual(r.status_code, 409, r.content[:300])
+        self.assertEqual(
+            r.data['detail'],
+            'Un ticket ne se supprime pas : clôturez-le ou annulez-le.')
+        self.assertEqual(r.data['passe_outre'], 'directeur')
+        self.assertIn(ticket.reference, r.data['passe_outre_effet'])
+        self.assertIn("du fil d'activité", r.data['passe_outre_effet'])
+        r = self._api(self.administrateur).delete(url)
+        self.assertEqual(r.status_code, 405, r.content[:300])
+        self.assertNotIn('passe_outre', r.data)
+        self.assertTrue(Ticket.objects.filter(pk=ticket.pk).exists())
+        self.assertFalse(self._lignes().exists())
+
+    def test_jeton_refuse_401_jamais_500(self):
+        """Un jeton invalide ou expiré répond 401 sur toute route des tickets
+        (liste, fiche, suppression, sous-route). DRF compose l'en-tête
+        ``Allow`` AVANT d'authentifier, hors de son ``try`` : y lire
+        l'utilisateur changeait ce 401 en 500 (fuzz de la file, 04/12/2026)."""
+        from rest_framework.test import APIClient
+        ticket = self._ticket()
+        api = APIClient()
+        api.raise_request_exception = False
+        api.credentials(HTTP_AUTHORIZATION='Bearer pas-un-jeton')
+        base = '/api/django/sav/tickets/'
+        for methode, url in (('get', base), ('get', f'{base}{ticket.pk}/'),
+                             ('delete', f'{base}{ticket.pk}/'),
+                             ('get', f'{base}{ticket.pk}/historique/')):
+            with self.subTest(methode=methode, url=url):
+                r = getattr(api, methode)(url)
+                self.assertEqual(r.status_code, 401, r.content[:200])
+
+    def test_entete_et_directeur_supprime_et_journalise(self):
+        from decimal import Decimal
+        from apps.sav.models import (
+            PieceConsommee, Ticket, TicketActivity, TicketFollower,
+        )
+        from apps.stock.models import Produit
+        ticket = self._ticket()
+        TicketFollower.objects.get_or_create(
+            ticket=ticket, user=self.administrateur,
+            defaults={'company': self.societe})
+        produit = Produit.objects.create(
+            company=self.societe, nom='Fusible', sku='FUS-PO-SAV',
+            prix_vente=Decimal('10'), quantite_stock=Decimal('3'))
+        prevue = PieceConsommee.objects.create(
+            company=self.societe, ticket=ticket, produit=produit,
+            quantite=Decimal('1'), stock_decremente=False)
+        r = self._api(self.directeur).delete(
+            f'/api/django/sav/tickets/{ticket.pk}/', **ENTETE)
+        self.assertEqual(r.status_code, 204, getattr(r, 'data', None))
+        self.assertFalse(Ticket.objects.filter(pk=ticket.pk).exists())
+        self.assertFalse(TicketActivity.objects.filter(ticket_id=ticket.pk).exists())
+        self.assertFalse(TicketFollower.objects.filter(ticket_id=ticket.pk).exists())
+        self.assertFalse(PieceConsommee.objects.filter(pk=prevue.pk).exists())
+        produit.refresh_from_db()
+        self.assertEqual(produit.quantite_stock, Decimal('3'))
+        ligne = self._lignes().get()
+        self.assertIn(ticket.reference, ligne.detail)
+        self.assertEqual(ligne.action, 'delete')
+        self.assertEqual(ligne.user, self.directeur)
+
+    def test_entete_et_autre_role_toujours_405(self):
+        from apps.sav.models import Ticket
+        ticket = self._ticket()
+        r = self._api(self.administrateur).delete(
+            f'/api/django/sav/tickets/{ticket.pk}/', **ENTETE)
+        self.assertEqual(r.status_code, 405, r.content[:300])
+        self.assertNotIn('passe_outre', r.data)
+        self.assertTrue(Ticket.objects.filter(pk=ticket.pk).exists())
+        self.assertFalse(self._lignes().exists())
+
+    def test_facture_generee_retient_le_ticket_pour_tous(self):
+        from apps.sav.models import Ticket
+        ticket = self._ticket(facture_id_ext=987654)
+        for entetes in ({}, ENTETE):
+            r = self._api(self.directeur).delete(
+                f'/api/django/sav/tickets/{ticket.pk}/', **entetes)
+            self.assertEqual(r.status_code, 409, r.content[:300])
+            self.assertNotIn('passe_outre', r.data)
+            self.assertTrue(r.data['detail'].startswith(
+                'Un ticket ne se supprime pas : clôturez-le ou annulez-le. '
+                'Passe-outre impossible tant que ceci en dépend : '))
+            self.assertIn('la facture n°987654', r.data['detail'])
+        self.assertTrue(Ticket.objects.filter(pk=ticket.pk).exists())
+        self.assertFalse(self._lignes().exists())
+
+    def test_piece_sortie_du_stock_retient_le_ticket_pour_tous(self):
+        from decimal import Decimal
+        from apps.sav.models import PieceConsommee, Ticket
+        from apps.stock.models import Produit
+        ticket = self._ticket()
+        produit = Produit.objects.create(
+            company=self.societe, nom='Onduleur', sku='OND-PO-SAV',
+            prix_vente=Decimal('5000'), quantite_stock=Decimal('4'))
+        sortie = PieceConsommee.objects.create(
+            company=self.societe, ticket=ticket, produit=produit,
+            quantite=Decimal('1'), stock_decremente=True)
+        r = self._api(self.directeur).delete(
+            f'/api/django/sav/tickets/{ticket.pk}/', **ENTETE)
+        self.assertEqual(r.status_code, 409, r.content[:300])
+        self.assertNotIn('passe_outre', r.data)
+        self.assertIn('1 pièce sortie du stock', r.data['detail'])
+        self.assertTrue(Ticket.objects.filter(pk=ticket.pk).exists())
+        self.assertTrue(PieceConsommee.objects.filter(pk=sortie.pk).exists())
+        self.assertFalse(self._lignes().exists())

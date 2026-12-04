@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5336, operations: 8192, components: 4115}
+counts: {paths: 5336, operations: 8202, components: 4116}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -1310,6 +1310,7 @@ operations:
 - get /api/django/entites/entites/{id}/historique/ -> django_entites_entites_historique_list
 - post /api/django/entites/entites/{id}/noter/ -> django_entites_entites_noter_create
 - get /api/django/facturation/avoirs/ -> django_facturation_avoirs_list
+- delete /api/django/facturation/avoirs/{id}/ -> django_facturation_avoirs_destroy
 - get /api/django/facturation/avoirs/{id}/ -> django_facturation_avoirs_retrieve
 - post /api/django/facturation/avoirs/{id}/annuler/ -> django_facturation_avoirs_annuler_create
 - get /api/django/facturation/avoirs/{id}/dgi-export/ -> django_facturation_avoirs_dgi_export_retrieve
@@ -1383,6 +1384,7 @@ operations:
 - post /api/django/facturation/paiements/enregistrer-avance/ -> django_facturation_paiements_enregistrer_avance_create
 - post /api/django/facturation/paiements/factures/{facture_id}/paiement-avec-retenue/ -> django_facturation_paiements_factures_paiement_avec_retenue_create
 - post /api/django/facturation/paiements/retenues/{retenue_id}/attestation-recue/ -> django_facturation_paiements_retenues_attestation_recue_create
+- delete /api/django/facturation/paiements/{id}/ -> django_facturation_paiements_destroy
 - get /api/django/facturation/paiements/{id}/ -> django_facturation_paiements_retrieve
 - post /api/django/facturation/paiements/{id}/annuler-saisie/ -> django_facturation_paiements_annuler_saisie_create
 - post /api/django/facturation/paiements/{id}/envoyer-recu/ -> django_facturation_paiements_envoyer_recu_create
@@ -3006,6 +3008,7 @@ operations:
 - post /api/django/sav/tickets/ -> django_sav_tickets_create
 - post /api/django/sav/tickets/actions-groupees/ -> django_sav_tickets_actions_groupees_create
 - get /api/django/sav/tickets/file-action/ -> django_sav_tickets_file_action_retrieve
+- delete /api/django/sav/tickets/{id}/ -> django_sav_tickets_destroy
 - get /api/django/sav/tickets/{id}/ -> django_sav_tickets_retrieve
 - patch /api/django/sav/tickets/{id}/ -> django_sav_tickets_partial_update
 - put /api/django/sav/tickets/{id}/ -> django_sav_tickets_update
@@ -3762,6 +3765,7 @@ operations:
 - patch /api/django/ventes/attestations-re/{id}/ -> django_ventes_attestations_re_partial_update
 - put /api/django/ventes/attestations-re/{id}/ -> django_ventes_attestations_re_update
 - get /api/django/ventes/avoirs/ -> django_ventes_avoirs_list
+- delete /api/django/ventes/avoirs/{id}/ -> django_ventes_avoirs_destroy
 - get /api/django/ventes/avoirs/{id}/ -> django_ventes_avoirs_retrieve
 - post /api/django/ventes/avoirs/{id}/annuler/ -> django_ventes_avoirs_annuler_create
 - get /api/django/ventes/avoirs/{id}/dgi-export/ -> django_ventes_avoirs_dgi_export_retrieve
@@ -4009,6 +4013,7 @@ operations:
 - post /api/django/ventes/paiements/import-releve/commit/ -> django_ventes_paiements_import_releve_commit_create
 - post /api/django/ventes/paiements/import-releve/dry-run/ -> django_ventes_paiements_import_releve_dry_run_create
 - post /api/django/ventes/paiements/retenues/{retenue_id}/attestation-recue/ -> django_ventes_paiements_retenues_attestation_recue_create
+- delete /api/django/ventes/paiements/{id}/ -> django_ventes_paiements_destroy
 - get /api/django/ventes/paiements/{id}/ -> django_ventes_paiements_retrieve
 - post /api/django/ventes/paiements/{id}/annuler-saisie/ -> django_ventes_paiements_annuler_saisie_create
 - post /api/django/ventes/paiements/{id}/envoyer-recu/ -> django_ventes_paiements_envoyer_recu_create
@@ -5447,6 +5452,7 @@ operations:
 - get /api/v1/entites/entites/{id}/historique/ -> v1_entites_entites_historique_list
 - post /api/v1/entites/entites/{id}/noter/ -> v1_entites_entites_noter_create
 - get /api/v1/facturation/avoirs/ -> v1_facturation_avoirs_list
+- delete /api/v1/facturation/avoirs/{id}/ -> v1_facturation_avoirs_destroy
 - get /api/v1/facturation/avoirs/{id}/ -> v1_facturation_avoirs_retrieve
 - post /api/v1/facturation/avoirs/{id}/annuler/ -> v1_facturation_avoirs_annuler_create
 - get /api/v1/facturation/avoirs/{id}/dgi-export/ -> v1_facturation_avoirs_dgi_export_retrieve
@@ -5520,6 +5526,7 @@ operations:
 - post /api/v1/facturation/paiements/enregistrer-avance/ -> v1_facturation_paiements_enregistrer_avance_create
 - post /api/v1/facturation/paiements/factures/{facture_id}/paiement-avec-retenue/ -> v1_facturation_paiements_factures_paiement_avec_retenue_create
 - post /api/v1/facturation/paiements/retenues/{retenue_id}/attestation-recue/ -> v1_facturation_paiements_retenues_attestation_recue_create
+- delete /api/v1/facturation/paiements/{id}/ -> v1_facturation_paiements_destroy
 - get /api/v1/facturation/paiements/{id}/ -> v1_facturation_paiements_retrieve
 - post /api/v1/facturation/paiements/{id}/annuler-saisie/ -> v1_facturation_paiements_annuler_saisie_create
 - post /api/v1/facturation/paiements/{id}/envoyer-recu/ -> v1_facturation_paiements_envoyer_recu_create
@@ -7109,6 +7116,7 @@ operations:
 - post /api/v1/sav/tickets/ -> v1_sav_tickets_create
 - post /api/v1/sav/tickets/actions-groupees/ -> v1_sav_tickets_actions_groupees_create
 - get /api/v1/sav/tickets/file-action/ -> v1_sav_tickets_file_action_retrieve
+- delete /api/v1/sav/tickets/{id}/ -> v1_sav_tickets_destroy
 - get /api/v1/sav/tickets/{id}/ -> v1_sav_tickets_retrieve
 - patch /api/v1/sav/tickets/{id}/ -> v1_sav_tickets_partial_update
 - put /api/v1/sav/tickets/{id}/ -> v1_sav_tickets_update
@@ -7862,6 +7870,7 @@ operations:
 - patch /api/v1/ventes/attestations-re/{id}/ -> v1_ventes_attestations_re_partial_update
 - put /api/v1/ventes/attestations-re/{id}/ -> v1_ventes_attestations_re_update
 - get /api/v1/ventes/avoirs/ -> v1_ventes_avoirs_list
+- delete /api/v1/ventes/avoirs/{id}/ -> v1_ventes_avoirs_destroy
 - get /api/v1/ventes/avoirs/{id}/ -> v1_ventes_avoirs_retrieve
 - post /api/v1/ventes/avoirs/{id}/annuler/ -> v1_ventes_avoirs_annuler_create
 - get /api/v1/ventes/avoirs/{id}/dgi-export/ -> v1_ventes_avoirs_dgi_export_retrieve
@@ -8109,6 +8118,7 @@ operations:
 - post /api/v1/ventes/paiements/import-releve/commit/ -> v1_ventes_paiements_import_releve_commit_create
 - post /api/v1/ventes/paiements/import-releve/dry-run/ -> v1_ventes_paiements_import_releve_dry_run_create
 - post /api/v1/ventes/paiements/retenues/{retenue_id}/attestation-recue/ -> v1_ventes_paiements_retenues_attestation_recue_create
+- delete /api/v1/ventes/paiements/{id}/ -> v1_ventes_paiements_destroy
 - get /api/v1/ventes/paiements/{id}/ -> v1_ventes_paiements_retrieve
 - post /api/v1/ventes/paiements/{id}/annuler-saisie/ -> v1_ventes_paiements_annuler_saisie_create
 - post /api/v1/ventes/paiements/{id}/envoyer-recu/ -> v1_ventes_paiements_envoyer_recu_create
@@ -13239,6 +13249,7 @@ components:
 - SavSlaSettings
 - SavSlaSettingsRequest
 - SavSuivreReponse
+- SavTicketSuppressionRefus
 - SavWorksheetInitRequeteRequest
 - SavWorksheetRefus
 - SavedQuery

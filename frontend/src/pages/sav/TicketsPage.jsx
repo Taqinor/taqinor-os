@@ -96,7 +96,7 @@ import {
   parseBulkResult, ticketSlaEcheance, ticketSlaTri,
 } from './ticketsLogique'
 import { TicketCalendarView } from './TicketCalendarView'
-import { BandeauListePasAJour, BoutonExportExcel, ChampTypeTicket, CollapsibleSection, ErreurChargement, OptionsEquipement, SqueletteListe, ScannerQrPleinEcran } from './SavCommun'
+import { BandeauListePasAJour, BoutonExportExcel, ChampTypeTicket, CollapsibleSection, ErreurChargement, OptionsEquipement, SqueletteListe, ScannerQrPleinEcran, SupprimerTicketDirecteur } from './SavCommun'
 import { useServerSavedViews } from '../../features/uxviews/useServerSavedViews'
 import ViewsManagerPopover from '../../features/uxviews/ViewsManagerPopover'
 import useDocumentTitle from '../../hooks/useDocumentTitle'
@@ -1402,10 +1402,9 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
 
         <FormActions sticky={false} className="sm:flex-wrap" data-testid="ticket-actions">
           {!current.annule && peutGerer && (
-            <Button type="button" variant="destructive" className="mr-auto" onClick={() => setAnnulerOpen(true)}>
-              <Trash2 /> Annuler le ticket
-            </Button>
+            <Button type="button" variant="destructive" className="mr-auto" onClick={() => setAnnulerOpen(true)}><Trash2 /> Annuler le ticket</Button>
           )}
+          <SupprimerTicketDirecteur ticket={current} onDeleted={() => { onClose?.(); onSaved?.() }} />
           {/* XSAV3 — devis de réparation hors garantie (refusé côté serveur
               si le ticket est sous garantie calculée). */}
           {peutGerer && peutVentes && current.sous_garantie_effectif !== 'oui' && (

@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useHasPermission, useIsAdmin } from '../../hooks/useHasPermission'
+import { useEstDirecteur, useHasPermission, useIsAdmin } from '../../hooks/useHasPermission'
 import { FileX2, FileText, Search } from 'lucide-react'
 import ventesApi from '../../api/ventesApi'
 import fetchAllPages from '../../utils/fetchAllPages'
 import { frenchError } from '../../lib/frenchError'
+import { estRefusFranchissable } from '../../lib/passeOutre'
 import { openPdfBlob } from '../../utils/pdfBlob'
 import {
   Button, Badge, StatusPill, Card, EmptyState, Spinner, Input,
@@ -26,6 +27,8 @@ const STATUT_TABS = [
 
 export default function AvoirsPage() {
   const isAdmin = useIsAdmin()
+  // Passe-outre du directeur (03/12/2026) — « Supprimer » un avoir seul.
+  const estDirecteur = useEstDirecteur()
   const peutPdf = useHasPermission('ventes_pdf')  // ADRG18 — code de la route PDF
   const navigate = useNavigate()
   const [avoirs, setAvoirs] = useState([])
@@ -62,6 +65,24 @@ export default function AvoirsPage() {
       load()
     } catch (err) {
       setActionError(frenchError(err, `Annulation de l'avoir ${a.reference} impossible. Réessayez.`))
+    }
+  }
+
+  /* Passe-outre du directeur (règle fondateur du 03/12/2026) — la requête
+     part sans question : le serveur répond par le refus marqué, et le dialogue
+     COMMUN (axios) relit ce que la suppression défait (facture, stock,
+     trop-perçu, numéro) avant « Passer outre ». Un refus non franchissable
+     (avance de trop-perçu utilisée…) est dit ici ; un « Annuler » dans le
+     dialogue ne dit rien. */
+  const supprimer = async (a) => {
+    setActionError('')
+    try {
+      await ventesApi.deleteAvoir(a.id)
+      load()
+    } catch (err) {
+      if (!estRefusFranchissable(err)) {
+        setActionError(frenchError(err, `Suppression de l'avoir ${a.reference} impossible. Réessayez.`))
+      }
     }
   }
 
@@ -184,6 +205,12 @@ export default function AvoirsPage() {
                           </AlertDialogFooter>
                         </AlertDialogContent>
                       </AlertDialog>
+                    )}
+                    {estDirecteur && (
+                      <Button size="sm" variant="outline" className="border-destructive/40 text-destructive hover:bg-destructive/10"
+                              onClick={() => supprimer(a)}>
+                        Supprimer
+                      </Button>
                     )}
                   </div>
                 ),

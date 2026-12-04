@@ -553,6 +553,9 @@ const ventesApi = {
   // facture rouvre et les relances se ré-arment. Rôle responsable/admin.
   rejeterPaiement: (id, payload) =>
     api.post(`/ventes/paiements/${id}/rejeter/`, payload),
+  // Passe-outre du directeur (03/12/2026) — supprimer un paiement seul : 405
+  // pour l'équipe, refus marqué pour le Directeur (dialogue commun d'axios).
+  deletePaiement: (id) => api.delete(`/ventes/paiements/${id}/`),
 
   // ── WIR265/FG42 — Import d'un relevé bancaire (dry-run puis commit) ──────
   // Le couple d'endpoints multipart existait et testé depuis FG42, SANS aucun
@@ -578,6 +581,8 @@ const ventesApi = {
   creerAvoir: (factureId, data) => api.post(`/ventes/factures/${factureId}/creer-avoir/`, data),
   getAvoirs: (params) => api.get('/ventes/avoirs/', { params }),
   annulerAvoir: (id) => api.post(`/ventes/avoirs/${id}/annuler/`),
+  // Passe-outre du directeur (03/12/2026) — supprimer un avoir seul (même patron).
+  deleteAvoir: (id) => api.delete(`/ventes/avoirs/${id}/`),
   telechargerAvoirPdf: (id) => api.get(`/ventes/avoirs/${id}/telecharger-pdf/`, { responseType: 'blob' }),
 
   // Recouvrement (vue/consigne/impression — jamais d'envoi)

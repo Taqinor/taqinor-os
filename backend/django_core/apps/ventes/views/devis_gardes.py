@@ -33,12 +33,16 @@ def _refus_modifiabilite(devis, geste, request=None):
                 and passe_outre_edition(devis, geste, request))
 
 
-def _reponse_non_modifiable(devis, geste, message_statut=None, request=None):
+def _reponse_non_modifiable(devis, geste, message_statut=None, request=None,
+                            marques=None):
     """QJR516 — la réponse 409 ``{detail, statut, revision_possible}`` d'un
     geste refusé. ``message_statut`` (avec ``%s`` = statut affiché) conserve
     le texte historique d'une garde existante pour un devis ACTIF ; un devis
     remplacé ou archivé reçoit la raison du prédicat. Avec ``request``, le
-    refus d'un gel par statut est marqué ``passe_outre`` pour un Directeur."""
+    refus d'un gel par statut est marqué ``passe_outre`` pour un Directeur.
+    ``marques`` (vague 2) : les clés de passe-outre déjà calculées par la
+    garde (conception d'un devis figé) — elles remplacent le marquage par
+    défaut."""
     from ..domain.modifiabilite import marquer_refus_edition, verdict
     v = verdict(devis, geste)
     if message_statut and devis.is_active:
@@ -47,8 +51,12 @@ def _reponse_non_modifiable(devis, geste, message_statut=None, request=None):
         detail = v['raison_non_modifiable']
     corps = {'detail': detail, 'statut': devis.statut,
              'revision_possible': v['revision_possible']}
-    marque = (marquer_refus_edition(dict(corps), devis, request)
-              if request is not None else corps)
+    if marques is not None:
+        marque = marques
+    elif request is not None:
+        marque = marquer_refus_edition(dict(corps), devis, request)
+    else:
+        marque = corps
     if 'passe_outre' in marque:
         # Clé par clé (littérales) : le contrat des formes (check_api_shapes)
         # lit toujours ce dictionnaire.

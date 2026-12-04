@@ -1400,6 +1400,25 @@ def figer_documents_signes(chantier, maintenant=None):
     return figes
 
 
+def pv_signe_est_fige(chantier):
+    """Passe-outre du directeur (03/12/2026) — ``True`` quand rien ne peut
+    réécrire le PV de réception SIGNÉ : aucune signature du client rangée sur
+    le chantier (rien à figer), ou PV figé en GED sous l'état signé courant ET
+    relisible (la version que ``_servir_signe`` sert telle quelle). ``False`` :
+    jamais figé (``_deposer_fige`` avale la panne de stockage), gel d'un état
+    signé antérieur, ou octets illisibles (re-rendu de secours)."""
+    if not getattr(chantier, 'signature_client', None):
+        return True
+    document = _document_ged(chantier, SOURCE_PV_RECEPTION)
+    if document is None:
+        return False
+    meta = document.custom_data or {}
+    if (meta.get(EMPREINTE_GEL_KEY)
+            or meta.get(EMPREINTE_KEY)) != empreinte_etat_signe(chantier):
+        return False
+    return bool(_octets_en_vigueur(document))
+
+
 def attestation_pour_client(chantier, attestation_type, regenerer=False):
     """ADOC70 — attestation figée à sa PREMIÈRE émission (datée de cette
     émission) puis servie telle quelle ; ``regenerer=True`` (réservé aux

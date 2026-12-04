@@ -369,6 +369,19 @@ class CalepinageViewSet(ParsersParActionMixin, PhotosSiteMixin, ReleveTerrainMix
         return self.PERMISSIONS_ECRITURE_PAR_ACTION.get(
             getattr(self, 'action', None), CAL_GERER)
 
+    def initial(self, request, *args, **kwargs):
+        # Passe-outre du directeur (vague 2, 03/12/2026) — sans ce suivi, aucun gel de conception ne tombe ; la trace
+        # des gels franchis (verrou, ``sync-devis``) s'écrit à la réponse (``ventes.selectors_calepinage``).
+        from apps.ventes.selectors_calepinage import suivre_passe_outre_conception
+        suivre_passe_outre_conception(request)
+        super().initial(request, *args, **kwargs)
+
+    def finalize_response(self, request, response, *args, **kwargs):
+        from apps.ventes.selectors_calepinage import tracer_passe_outre_conception
+        response = super().finalize_response(request, response, *args, **kwargs)
+        tracer_passe_outre_conception(request, response)
+        return response
+
     def get_permissions(self):
         """``ScopedPermission`` TOUJOURS, + la garde déclarée par l'action.
 
@@ -1352,7 +1365,7 @@ def contexte_conception(calepinage, request=None):
             'site_de_repli_point': point_de_repli(geo),
             # ACAL36 — le devis lié tel que le contexte ventes le décrit
             # ({id, reference, statut, client_nom}), ou ``None``.
-            'devis_lie': _devis_lie_resume(contexte_devis),
+            'devis_lie': _devis_lie_resume(contexte_devis, devis, getattr(request, 'user', None)),
         },
         'geometrie': geometrie,
         'cible': cible,
@@ -1422,14 +1435,15 @@ def _revision_possible(devis):
     return bool(devis_modifiabilite(devis).get('revision_possible'))
 
 
-def _devis_lie_resume(contexte_devis):
-    """ACAL36 — ``{id, reference, statut, client_nom}`` du devis lié, ou
-    ``None`` — repris du contexte ventes, jamais recomposé ici."""
+def _devis_lie_resume(contexte_devis, devis=None, user=None):
+    """ACAL36 — ``{id, reference, statut, client_nom}`` du devis lié, ou ``None`` — repris du contexte ventes, jamais
+    recomposé ici. Passe-outre (vague 2) : ``conception_franchissable``, LU sur ventes pour ce compte."""
+    from apps.ventes.selectors_calepinage import conception_franchissable
     bloc = (contexte_devis or {}).get('devis') if contexte_devis else None
     if not isinstance(bloc, dict):
         return None
-    return {cle: bloc.get(cle)
-            for cle in ('id', 'reference', 'statut', 'client_nom')}
+    return {**{cle: bloc.get(cle) for cle in ('id', 'reference', 'statut', 'client_nom')},
+            'conception_franchissable': conception_franchissable(devis, user)}
 
 
 #: ACAL250 — ``geometrie.source_repere`` (contrat) depuis la source de

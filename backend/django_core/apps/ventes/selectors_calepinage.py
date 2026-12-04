@@ -997,7 +997,9 @@ def raison_lecture_seule_conception(devis):
     modifiable) : UNE règle (``devis_concevables``, QJR636), les branches la
     NOMMENT. Lue par l'écran (``contexte_conception_devis``) ET par la porte
     d'écriture du calepinage (``verrou.verifier_ecriture_autorisee``)."""
-    from .domain.modifiabilite import CALEPINAGE, verdict as _verdict
+    from .domain.modifiabilite import (
+        CALEPINAGE, RAISON_CONCEPTION_MULTI_VILLA, conception_hors_statut,
+        verdict as _verdict)
     from .models import Devis
     if devis_concevables(Devis.objects.filter(pk=devis.pk)).exists():
         return ''
@@ -1005,11 +1007,61 @@ def raison_lecture_seule_conception(devis):
         return ('Devis « %s » : le calepinage n\'est plus modifiable. Utilisez '
                 '« Réviser » pour en créer une nouvelle version.'
                 % devis.get_statut_display())
-    if devis.mode_installation == Devis.ModeInstallation.AGRICOLE:
-        return ('Devis agricole (pompage) — le calepinage de toiture ne '
-                's\'applique pas.')
-    return ('Devis multi-villa : chaque villa porte son propre '
-            'calepinage — cet écran ne peut pas en modifier une seule.')
+    return conception_hors_statut(devis) or RAISON_CONCEPTION_MULTI_VILLA
+
+
+# ── Passe-outre du directeur sur la conception (vague 2, 03/12/2026) ───────
+# Les ponts de ``apps.calepinage`` vers la règle de ventes
+# (``domain/modifiabilite``) : son verrou et sa resynchro les lisent, sa vue
+# suit la trace. Aucun n'écrit de donnée métier ; la trace (une ligne au
+# journal, une note au fil du devis) n'est écrite qu'à la réponse, si le geste
+# a abouti.
+
+def passe_outre_conception(devis):
+    """``True`` quand le Directeur franchit le gel par statut de la
+    conception de ce devis (en-tête, devis actif, ni agricole ni
+    multi-villa, vue qui suit la trace) — noté pour sa trace."""
+    from .domain.modifiabilite import passe_outre_conception as _franchie
+    return _franchie(devis)
+
+
+def marques_refus_conception(devis):
+    """Les clés ``passe_outre`` / ``passe_outre_effet`` à ajouter au refus
+    d'une écriture de conception, ``{}`` hors Directeur ou hors gel."""
+    from .domain.modifiabilite import marques_conception
+    return marques_conception(devis)
+
+
+def conception_franchissable(devis, user):
+    """L'atelier s'ouvre-t-il à ``user`` sur ce devis figé ? ``True`` ssi son
+    seul gel est un gel par statut (devis ACTIF accepté, refusé ou expiré, ni
+    agricole ni multi-villa) ET que ``user`` est Directeur — l'écran lit ce
+    booléen, il ne redéduit jamais la règle."""
+    if devis is None:
+        return False
+    from core import passe_outre
+    from .domain.modifiabilite import conception_hors_statut, gel_par_statut
+    return bool(gel_par_statut(devis) and passe_outre.est_directeur(user)
+                and not conception_hors_statut(devis))
+
+
+def suivre_passe_outre_conception(request):
+    """La vue (son ``initial``) écrit à sa réponse la trace des passe-outre
+    accordés : sans cet appel, aucun gel ne tombe."""
+    from .domain.modifiabilite import suivre_passe_outre
+    suivre_passe_outre(request)
+
+
+def tracer_passe_outre_conception(request, reponse):
+    """À la réponse (``finalize_response``) : la ligne « Passe-outre du
+    directeur : … » de chaque devis franchi, seulement sur un 2xx — et jamais
+    quand la réponse dit ``inchange`` (conception identique réenregistrée,
+    resynchronisation sans écart) : rien n'a été modifié, rien n'est noté."""
+    from .domain.modifiabilite import tracer_passe_outre_edition
+    donnees = getattr(reponse, 'data', None)
+    tracer_passe_outre_edition(
+        request, reponse.status_code,
+        rien_ecrit=isinstance(donnees, dict) and donnees.get('inchange') is True)
 
 
 def contexte_conception_devis(devis, company):

@@ -118,6 +118,20 @@ describe('Resynchro du devis lié refusée — motif serveur décodé', () => {
     expect(calepinageApi.calepinages.syncDevis).not.toHaveBeenCalled()
   })
 
+  // Passe-outre du directeur (vague 2) — même règle pour un devis ACCEPTÉ dont le Directeur a passé outre le gel :
+  // l'enregistrement rejoué après « Passer outre » range la conception, jamais il ne corrige le devis lui-même.
+  it('Passe-outre — devis accepté : l’enregistrement passé outre ne corrige pas le devis, l’écran renvoie à « Resynchroniser »', async () => {
+    const lie = { ...CTX.calepinage.devis_lie, statut: 'accepte', conception_franchissable: true }
+    calepinageApi.calepinages.designContext.mockResolvedValue(
+      { data: { ...CTX, calepinage: { ...CTX.calepinage, devis_lie: lie } } })
+    calepinageApi.calepinages.enregistrerLayoutCalepinageConditionnel.mockResolvedValue(
+      { data: { inchange: false, version: 4, empreinte_document: 'b'.repeat(64) }, config: { _passeOutre: true } })
+    await enregistrer()
+    await waitFor(() => expect(calepinageApi.calepinages.enregistrerLayoutCalepinageConditionnel).toHaveBeenCalledTimes(1))
+    expect(await screen.findByText(/Le devis accepté n’est pas modifié par l’enregistrement/)).toBeInTheDocument()
+    expect(calepinageApi.calepinages.syncDevis).not.toHaveBeenCalled()
+  })
+
   // D-ACAL-73 — devis ENVOYÉ : l'écran DIT avant d'agir que le devis reçu par le client sera corrigé, puis
   // seulement « Corriger le devis envoyé » écrit (sync-devis).
   it('ACAL1320 — devis envoyé : l’aperçu dit la correction avant d’agir, sync-devis seulement à la confirmation', async () => {

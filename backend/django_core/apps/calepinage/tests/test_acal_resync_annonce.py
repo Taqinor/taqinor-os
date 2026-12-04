@@ -181,6 +181,58 @@ class ResyncAnnonceTest(BaseApiCalepinage):
         etranger = Calepinage.objects.create(company=self.autre, lead_id=self.lead.pk, titre='Autre')
         self.assertEqual(self.api.get(f'{url_detail(etranger.pk)}apercu-resync/').status_code, 404)
 
+    def test_passe_outre_apercu_joue_sans_trace_puis_confirmation_tracee(self):
+        """Passe-outre du directeur (vague 2) et aperçu d'un devis ACCEPTÉ. Sans en-tête : le 409 de l'équipe,
+        marqué pour le seul Directeur (le MÊME corps que ``sync-devis``). En-tête + autre rôle : inchangé.
+        En-tête + Directeur : l'aperçu se joue, RIEN n'est écrit et AUCUNE ligne au journal (une lecture ne se
+        trace pas). La confirmation (``sync-devis``, jeton de l'aperçu) garde le trio : sans en-tête 409 marqué,
+        avec l'en-tête elle écrit ce que l'aperçu annonçait, le devis reste accepté, UNE ligne au journal."""
+        from apps.ventes.models import Devis
+        from apps.ventes.tests.test_ydocf2_devis_freeze import (
+            ENTETE_PASSE_OUTRE, lignes_passe_outre, make_administrateur)
+
+        modifie = copy.deepcopy(TOIT)
+        modifie['result']['panels'] = 14
+        enregistrer_layout(self.calepinage, modifie, user=self.user)
+        self.calepinage.refresh_from_db()
+        pk = self.calepinage.devis_id
+        Devis.objects.filter(pk=pk).update(statut='accepte')
+        avant = self._etat_ecrit()
+        admin = self._client(make_administrateur(self.company, 'apercu_po_admin'))
+
+        sans = self._apercu_resync()
+        self.assertEqual(sans.status_code, 409, sans.data)
+        self.assertEqual(sans.data['passe_outre'], 'directeur')
+        self.assertIn('reste accepté', sans.data['passe_outre_effet'])
+        for entetes in ({}, ENTETE_PASSE_OUTRE):
+            with self.subTest(administrateur=True, entetes=entetes):
+                refus = admin.get(f'{self.base}apercu-resync/', **entetes)
+                self.assertEqual(refus.status_code, 409, refus.data)
+                self.assertNotIn('passe_outre', refus.data)
+                self.assertEqual(refus.data['detail'], sans.data['detail'])
+
+        apercu = self.api.get(f'{self.base}apercu-resync/', **ENTETE_PASSE_OUTRE)
+        self.assertEqual(apercu.status_code, 200, apercu.data)
+        self.assertEqual((apercu.data['inchange'], apercu.data['statut']), (False, 'accepte'))
+        panneaux = [c for c in apercu.data['changements'] if c['designation_apres'].startswith('Panneau')]
+        self.assertEqual([c['quantite_apres'] for c in panneaux], ['14.00'], apercu.data)
+        self.assertEqual(self._etat_ecrit(), avant)  # rien d'écrit : ni devis, ni lignes, ni fil du devis
+        self.assertFalse(lignes_passe_outre(pk).exists())  # … ni ligne au journal
+        self.assertEqual(self.emissions, [])
+
+        corps = {'apercu_confirme': True, 'jeton_apercu': apercu.data['jeton']}
+        refus = self.api.post(f'{self.base}sync-devis/', corps, format='json')
+        self.assertEqual(refus.status_code, 409, refus.data)
+        self.assertEqual(refus.data['passe_outre'], 'directeur')
+        self.assertEqual(self._etat_ecrit()['lignes'], avant['lignes'])
+        self.assertFalse(lignes_passe_outre(pk).exists())
+        reel = self.api.post(f'{self.base}sync-devis/', corps, format='json', **ENTETE_PASSE_OUTRE)
+        self.assertEqual(reel.status_code, 200, reel.data)
+        devis = Devis.objects.get(pk=pk)
+        self.assertEqual(devis.statut, 'accepte')
+        self.assertEqual(str(devis.total_ttc.quantize(Decimal('0.01'))), apercu.data['totaux']['apres']['ttc'])
+        self.assertEqual(lignes_passe_outre(pk).count(), 1)
+
     def test_acal1320_sans_lecture_des_devis_ni_reference_ni_montant(self):
         """D-ACAL-106 — un compte qui gère le calepinage sans lire les devis : mêmes clés, aucune
         référence, aucun montant, aucun total ; la désignation et la quantité restent."""

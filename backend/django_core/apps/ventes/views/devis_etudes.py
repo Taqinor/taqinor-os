@@ -537,6 +537,25 @@ class DevisEtudesActionsMixin:
         refus = _refus_verrou(devis, request)
         if refus is not None:
             return refus
+        # Passe-outre du directeur (vague 2, 03/12/2026) — le gel par statut
+        # du geste TAILLE (devis ACTIF accepté, refusé ou expiré) est la règle
+        # de l'équipe : le Directeur le franchit (en-tête) et la taille suit
+        # son chemin normal (``appliquer_au_devis`` et sa resynchro relisent
+        # le passe-outre accordé). Sans en-tête, la réponse d'hier : même 409
+        # ``{detail, revision_possible}``, marqué pour le seul Directeur.
+        from ..domain.modifiabilite import (
+            TAILLE, marquer_refus_edition, passe_outre_edition, verdict)
+        garde = verdict(devis, TAILLE)
+        if not garde['modifiable'] and not passe_outre_edition(
+                devis, TAILLE, request):
+            corps = {'detail': garde['raison_non_modifiable'] + '.',
+                     'revision_possible': bool(garde['revision_possible'])}
+            marque = marquer_refus_edition(dict(corps), devis, request)
+            if 'passe_outre' in marque:
+                corps['passe_outre'] = marque['passe_outre']
+                corps['passe_outre_effet'] = marque.get(
+                    'passe_outre_effet', '')
+            return Response(corps, status=status.HTTP_409_CONFLICT)
         from ..domain.modifiabilite import (
             rebaser_echeancier_ou_409, ttc_du_devis)
         ttc_avant = ttc_du_devis(devis)

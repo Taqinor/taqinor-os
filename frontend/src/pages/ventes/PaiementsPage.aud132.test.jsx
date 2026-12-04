@@ -24,6 +24,8 @@ vi.mock('../../hooks/useHasPermission', () => ({
   useHasRole: () => true,
   useIsAdmin: () => true,
   useIsAdminOrResponsable: () => true,
+  // Le geste « Supprimer » du Directeur (passe-outre) n'est pas ce que ce test regarde.
+  useEstDirecteur: () => false,
 }))
 import ventesApi from '../../api/ventesApi'
 import PaiementsPage from './PaiementsPage'

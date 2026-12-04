@@ -193,6 +193,24 @@ def documents_in_coffre(coffre):
     return Document.objects.filter(company=coffre.company, coffre=coffre)
 
 
+def coffres_occupes_du_client(client):
+    """Coffres-forts du client qui portent encore des documents, corbeille
+    comprise — ``[(nom du coffre, nombre de documents)]``.
+
+    Supprimer le client emporte ses coffres (``Coffre.client`` en cascade) et
+    laisserait leurs documents HORS coffre (``Document.coffre`` détaché), donc
+    lisibles par tous les rôles (couche 1 de la visibilité : ``coffre__isnull``)
+    : un droit de lecture élargi, que la suppression d'un client n'accorde pas.
+    """
+    from django.db.models import Count
+    return list(
+        Document._base_manager
+        .filter(company_id=client.company_id, coffre__client_id=client.pk)
+        .values_list('coffre__nom')
+        .annotate(nombre=Count('pk'))
+        .order_by('coffre__nom'))
+
+
 def search_documents(user, query):
     """GED11 — Recherche plein-texte Postgres (SearchVector + GIN) avec ACL.
 

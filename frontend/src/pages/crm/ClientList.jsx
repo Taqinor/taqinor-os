@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Pencil, FileText, Trash2, Upload, Plus, FilePlus } from 'lucide-react'
-import { useIsAdmin } from '../../hooks/useHasPermission'
+import { useEstDirecteur, useIsAdmin } from '../../hooks/useHasPermission'
 import { fetchClients, deleteClient, updateClient } from '../../features/crm/store/crmSlice'
 import ventesApi from '../../api/ventesApi'
 import crmApi from '../../api/crmApi'
@@ -49,6 +49,9 @@ export default function ClientList() {
   const [searchParams, setSearchParams] = useSearchParams()
   const { clients, loading, error } = useSelector(s => s.crm)
   const isAdmin = useIsAdmin()
+  // Passe-outre du directeur (03/12/2026) : un client qui a des devis lui reste
+  // supprimable ; le refus du serveur passe par le dialogue commun.
+  const estDirecteur = useEstDirecteur()
   const { confirmDelete } = useConfirmDialog()
   // Squelette différé : on n'affiche le chargement que s'il dure (anti-flash).
   const { showSkeleton } = useDelayedLoading(loading)
@@ -142,7 +145,9 @@ export default function ClientList() {
       toast.success('Client supprimé.')
     } catch (err) {
       // Message serveur en clair (ex. client protégé par ses devis) —
-      // jamais de JSON brut ni d'échec silencieux.
+      // jamais de JSON brut ni d'échec silencieux. « Annuler » dans le
+      // dialogue du passe-outre (refus marqué) : un choix, pas une erreur.
+      if (err?.passe_outre) return
       toast.error(err?.detail
         ?? 'Suppression impossible — réessayez ou contactez l\'administrateur.')
     } finally {
@@ -154,7 +159,7 @@ export default function ClientList() {
   // (devis_count===0). Les clients protégés par un devis sont ignorés avec un
   // message FR clair — jamais d'orphelinage de pièces financières.
   const bulkDelete = async (rows, _keys, clear) => {
-    const supprimables = rows.filter((c) => (c.devis_count ?? 0) === 0)
+    const supprimables = estDirecteur ? rows : rows.filter((c) => (c.devis_count ?? 0) === 0)
     const proteges = rows.length - supprimables.length
     if (!supprimables.length) {
       toast.error('Aucun client supprimable : tous les clients sélectionnés ont '
@@ -165,14 +170,14 @@ export default function ClientList() {
       ? `${proteges} client(s) avec devis seront ignorés (protégés).`
       : 'Cette action est irréversible.'
     const ok = await confirmDelete({
-      title: `Supprimer ${supprimables.length} client(s) sans devis ?`,
+      title: estDirecteur ? `Supprimer ${supprimables.length} client(s) ?` : `Supprimer ${supprimables.length} client(s) sans devis ?`,
       description,
     })
     if (!ok) return
     let done = 0
     let echecs = 0
     for (const c of supprimables) {
-      try { await dispatch(deleteClient(c.id)).unwrap(); done += 1 } catch { echecs += 1 }
+      try { await dispatch(deleteClient(c.id)).unwrap(); done += 1 } catch (err) { if (!err?.passe_outre) echecs += 1 }
     }
     toast.success(`${done} client(s) supprimé(s).`)
     if (echecs) toast.error(`${echecs} client(s) non supprimé(s).`)
@@ -468,7 +473,7 @@ export default function ClientList() {
               buildCopyTSVAction({ rows, filteredRows: rows, columns }),
               {
                 id: 'bulk-delete',
-                label: 'Supprimer (sans devis)',
+                label: estDirecteur ? 'Supprimer' : 'Supprimer (sans devis)',
                 icon: Trash2,
                 destructive: true,
                 onClick: () => bulkDelete(rows, _keys, clear),

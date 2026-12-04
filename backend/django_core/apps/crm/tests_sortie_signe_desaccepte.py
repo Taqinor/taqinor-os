@@ -414,3 +414,130 @@ class TestSortieSigneMultiTenant(SortieSigneBase):
         self.assertEqual(
             [d.pk for d in devis_acceptes_actifs(
                 self.company, lead_id=lead.pk)], [devis.pk])
+
+
+# ── Passe-outre du directeur (règle fondateur du 03/12/2026) ───────────────
+
+ENTETE_PASSE_OUTRE = {'HTTP_X_TAQINOR_PASSE_OUTRE': 'directeur'}
+
+
+class TestPasseOutreLeadSigne(SortieSigneBase):
+    """Archiver un lead signé dont la vente a une suite réelle = gel par
+    statut, franchissable par le seul Directeur (l'archivage est réversible et
+    ne touche aucun document). Sortir de « Signé » un tel lead reste refusé à
+    TOUS : la dés-acceptation du devis dont un document dépend est une
+    dépendance, pas un gel (et le lead ne pourrait plus revenir en
+    « Signé » par l'écran : l'acceptation répond « déjà accepté »)."""
+
+    def setUp(self):
+        super().setUp()
+        from apps.roles.models import Role
+        from apps.roles.permissions_registre import (
+            ADMIN_PERMISSIONS, DIRECTEUR_PERMISSIONS)
+        self.apis = {}
+        for nom, perms in (('Directeur', DIRECTEUR_PERMISSIONS),
+                           ('Administrateur', ADMIN_PERMISSIONS)):
+            role = Role.objects.create(
+                company=self.company, nom=nom, est_systeme=True,
+                permissions=list(perms))
+            self.apis[nom] = auth(User.objects.create_user(
+                username=f'po_signe_{nom.lower()}', password='x',
+                company=self.company, role=role))
+        self.lead, self.devis = self._lead_et_devis()
+        self._accepter(self.devis)
+        self.facture = Facture.objects.create(
+            company=self.company, reference=f'FAC-{MONTH}-8890',
+            devis=self.devis, client=self.client_obj,
+            statut=Facture.Statut.EMISE, type_facture='acompte',
+            montant_ht=Decimal('1000'), montant_tva=Decimal('200'),
+            montant_ttc=Decimal('1200'), created_by=self.user)
+
+    def _journal(self, lead):
+        from django.apps import apps as django_apps
+        AuditLog = django_apps.get_model('audit', 'AuditLog')
+        return AuditLog.objects.filter(
+            object_id=str(lead.pk),
+            detail__startswith='Passe-outre du directeur')
+
+    def _archiver(self, api, **entetes):
+        return api.post(f'/api/django/crm/leads/{self.lead.id}/archiver/', {},
+                        format='json', **entetes)
+
+    def test_archiver_sans_entete_409_marque_pour_le_seul_directeur(self):
+        r = self._archiver(self.apis['Directeur'])
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertIn("Impossible d'archiver ce lead signé", r.data['detail'])
+        self.assertEqual(r.data['passe_outre'], 'directeur')
+        self.assertIn(self.devis.reference, r.data['passe_outre_effet'])
+        self.assertIn(self.facture.reference, r.data['passe_outre_effet'])
+        r = self._archiver(self.api)
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertNotIn('passe_outre', r.data)
+        self.lead.refresh_from_db()
+        self.assertFalse(self.lead.is_archived)
+        self.assertEqual(self._journal(self.lead).count(), 0)
+
+    def test_archiver_entete_directeur_passe_vente_intacte_journal(self):
+        r = self._archiver(self.apis['Directeur'], **ENTETE_PASSE_OUTRE)
+        self.assertEqual(r.status_code, 200, r.data)
+        self.lead.refresh_from_db()
+        self.devis.refresh_from_db()
+        self.facture.refresh_from_db()
+        self.assertTrue(self.lead.is_archived)
+        self.assertEqual(self.lead.stage, stages.SIGNED)
+        self.assertEqual(self.devis.statut, Devis.Statut.ACCEPTE)
+        self.assertEqual(self.facture.statut, Facture.Statut.EMISE)
+        self.assertFalse(Installation.objects.get(devis=self.devis).annule)
+        self.assertEqual(self._journal(self.lead).count(), 1)
+
+    def test_archiver_entete_autre_role_409_inchange(self):
+        for api in (self.apis['Administrateur'], self.api):
+            r = self._archiver(api, **ENTETE_PASSE_OUTRE)
+            self.assertEqual(r.status_code, 409, r.data)
+            self.assertNotIn('passe_outre', r.data)
+        self.lead.refresh_from_db()
+        self.assertFalse(self.lead.is_archived)
+        self.assertEqual(self._journal(self.lead).count(), 0)
+
+    def test_archive_en_masse_saut_marque_puis_rejeu_directeur(self):
+        corps = {'action': 'archive', 'ids': [self.lead.id]}
+        r = self.api.post('/api/django/crm/leads/bulk/', corps, format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(r.data['updated'], 0)
+        self.assertNotIn('passe_outre', r.data['skipped'][0])
+        r = self.apis['Directeur'].post('/api/django/crm/leads/bulk/', corps,
+                                        format='json')
+        self.assertEqual(r.data['updated'], 0)
+        saut = r.data['skipped'][0]
+        self.assertIn("Impossible d'archiver", saut['reason'])
+        self.assertEqual(saut['passe_outre'], 'directeur')
+        self.assertIn(self.devis.reference, saut['passe_outre_effet'])
+        r = self.apis['Administrateur'].post(
+            '/api/django/crm/leads/bulk/', corps, format='json',
+            **ENTETE_PASSE_OUTRE)
+        self.assertEqual(r.data['updated'], 0)
+        r = self.apis['Directeur'].post('/api/django/crm/leads/bulk/', corps,
+                                        format='json', **ENTETE_PASSE_OUTRE)
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(r.data['updated'], 1)
+        self.assertEqual(r.data['skipped'], [])
+        self.lead.refresh_from_db()
+        self.devis.refresh_from_db()
+        self.assertTrue(self.lead.is_archived)
+        self.assertEqual(self.devis.statut, Devis.Statut.ACCEPTE)
+        self.assertEqual(self._journal(self.lead).count(), 1)
+
+    def test_sortie_signe_a_suite_reelle_refusee_a_tous_non_marquee(self):
+        for api in (self.apis['Directeur'], self.api):
+            for entetes in ({}, ENTETE_PASSE_OUTRE):
+                r = api.patch(
+                    f'/api/django/crm/leads/{self.lead.id}/',
+                    {'stage': stages.FOLLOW_UP, 'confirme_recul': True},
+                    format='json', **entetes)
+                self.assertEqual(r.status_code, 409, r.data)
+                self.assertIn(self.facture.reference, r.data['detail'])
+                self.assertNotIn('passe_outre', r.data)
+        self.lead.refresh_from_db()
+        self.devis.refresh_from_db()
+        self.assertEqual(self.lead.stage, stages.SIGNED)
+        self.assertEqual(self.devis.statut, Devis.Statut.ACCEPTE)

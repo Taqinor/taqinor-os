@@ -7,6 +7,7 @@ import { libelleEtat } from './electrique/etatVerdict'
 import calepinageApi from '../../api/calepinageApi'
 import { formatMAD, formatNumber } from '../../lib/format'
 import { toastWarning } from '../../lib/toast'
+import { avecPasseOutre, estRefusFranchissable } from '../../lib/passeOutre'
 import { reviserEtOuvrir } from '../ventes/reviserDevis'
 import {
   LIBELLE_CHAMP, MESSAGE_DEROGATION_RESERVEE, MESSAGE_MOTIF_OBLIGATOIRE,
@@ -134,6 +135,11 @@ export const MESSAGE_ENVOYE_CORRIGE = 'Ce devis a déjà été envoyé au client
 export const MESSAGE_ENVOYE_INVISIBLE = 'Ce devis a déjà été envoyé au client : ce qu’il voit ne change pas ; le devis '
   + 'suit la conception.'
 export const MESSAGE_BROUILLON_MIS_A_JOUR = 'Le devis brouillon sera mis à jour.'
+/* Passe-outre du directeur (vague 2) — l'aperçu d'un devis accepté, refusé ou expiré n'est servi qu'au Directeur
+   qui a passé outre : la carte dit ce que la confirmation fera de ce devis. */
+const LIBELLES_FIGES = { accepte: 'accepté', refuse: 'refusé', expire: 'expiré' }
+export const MESSAGE_FIGE_MODIFIE = 'il sera modifié sur place, sans nouvelle version, et restera dans cet état. '
+  + 'Le passe-outre sera noté au journal.'
 /* Revue du 26/11 — la confirmation est liée à l'aperçu (jeton) et la vérification électrique se fait à ce moment-là. */
 export const MESSAGE_VERIFICATION_A_LA_CONFIRMATION = 'La vérification électrique se fait à la confirmation : si elle '
   + 'bloque, rien n’est écrit et l’écran dit pourquoi.'
@@ -145,6 +151,7 @@ const DELAI_SURVEILLANCE_RETOUCHES_MS = 500
 
 function phraseStatutApercu(apercu) {
   if (apercu?.statut === 'envoye') return apercu.corrige_apres_envoi ? MESSAGE_ENVOYE_CORRIGE : MESSAGE_ENVOYE_INVISIBLE
+  if (LIBELLES_FIGES[apercu?.statut]) return `Ce devis est ${LIBELLES_FIGES[apercu.statut]} : ${MESSAGE_FIGE_MODIFIE}`
   return MESSAGE_BROUILLON_MIS_A_JOUR
 }
 
@@ -252,6 +259,9 @@ function BoutonDevisCalepinage({
   const [avisApercu, setAvisApercu] = useState(null) // revue du 26/11 — pourquoi l'aperçu a été relu
   const [apercuFerme, setApercuFerme] = useState(false) // la carte fermée par une retouche de la scène
   const apercuPerime = useRef(false) // le dernier sync-devis a répondu 409 `apercu_perime`
+  // Passe-outre du directeur (vague 2) — le Directeur a passé outre dans CE geste (enregistrement de la scène ou
+  // aperçu) : l'aperçu puis sa confirmation portent l'en-tête, sans reposer la question.
+  const passeOutreGeste = useRef(false)
   // Revue du 26/11 — la carte se ferme dès que la scène est retouchée (`aDesRetouches`) : son aperçu ne
   // décrirait plus ce qui serait écrit ; « Resynchroniser le devis » le relit (enregistré d'abord).
   useEffect(() => {
@@ -323,6 +333,8 @@ function BoutonDevisCalepinage({
     try {
       return await appel()
     } catch (erreur) {
+      // Passe-outre du directeur (vague 2) — « Annuler » dans le dialogue commun : aucun message.
+      if (estRefusFranchissable(erreur)) return null
       const statut = erreur?.response?.status
       const data = erreur?.response?.data
       const electrique = bloquageElectrique(erreur)
@@ -378,6 +390,7 @@ function BoutonDevisCalepinage({
   // ACAL1320 — `sansDevis` (resynchroniser) : l'enregistrement ne touche pas au devis lié (la route devis le
   // resynchronisait en même temps) ; le devis attend l'aperçu et la confirmation.
   const enregistrerDabord = async ({ sansDevis = false } = {}) => {
+    passeOutreGeste.current = false
     if (typeof enregistrerAvant !== 'function') return true
     setRefus(null)
     setConflit(null)
@@ -389,6 +402,10 @@ function BoutonDevisCalepinage({
     } catch {
       resultat = false
     }
+    // Passe-outre du directeur (vague 2) — « Annuler » dans le dialogue commun :
+    // rien ne part, et rien ne s'affiche.
+    if (resultat?.passeOutreDecline) return false
+    passeOutreGeste.current = resultat?.passeOutre === true
     // Recette R2-23 — enregistrée, mais devis lié refusé : le motif du serveur, jamais « non enregistrée ».
     if (resultat?.enregistre === true && resultat.devisModifie === false) {
       setRefus({ champ: 'devis', message: messageDevisNonModifie(resultat.motif, devisLie) })
@@ -458,9 +475,11 @@ function BoutonDevisCalepinage({
     setApercuFerme(false)
     if (!(await enregistrerDabord({ sansDevis: true }))) return
     const params = selection.surfaces_chiffrees ? { surfaces: selection.surfaces_chiffrees.join(',') } : null
+    const config = params ? { params, suppressErrorToast: true } : { suppressErrorToast: true }
     const res = await executer(() => calepinageApi.calepinages.apercuResync(calepinageId,
-      params ? { params, suppressErrorToast: true } : { suppressErrorToast: true }))
+      passeOutreGeste.current ? avecPasseOutre(config) : config))
     if (!res) return
+    if (res.config?._passeOutre === true) passeOutreGeste.current = true // « Passer outre » répondu sur l'aperçu
     const data = res.data ?? {}
     if (data.inchange) {
       setRetour({ messages: messagesDuServeur(data, ['avertissements']), manquantes: [], etatTitre: null, lignes: null,
@@ -481,8 +500,11 @@ function BoutonDevisCalepinage({
     dernierCorpsSync.current = confirmation
     if (!corps.derogation_electrique) setBloquage({ geste: 'sync' })
     apercuPerime.current = false
+    // Vague 2 — la confirmation d'un aperçu passé outre porte l'en-tête (la question a déjà été posée dans ce geste).
+    const config = corps.apercu_confirme && passeOutreGeste.current
+      ? avecPasseOutre({ suppressErrorToast: true }) : { suppressErrorToast: true }
     const res = await executer(
-      () => calepinageApi.calepinages.syncDevis(calepinageId, { ...selection, ...corps }, { suppressErrorToast: true }))
+      () => calepinageApi.calepinages.syncDevis(calepinageId, { ...selection, ...corps }, config))
     if (!res && apercuPerime.current) {
       apercuPerime.current = false
       setBloquage(null)

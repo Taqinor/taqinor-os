@@ -82,11 +82,23 @@ def _ecrire_conception(devis, payload, request):
         resultat = ecrire_conception_du_devis(
             devis, payload, request.user, base_empreinte=base)
     except SyncLayoutError as exc:
-        return Response(
-            {'detail': exc.detail,
-             'revision_possible': exc.revision_possible},
-            status=status.HTTP_409_CONFLICT)
+        corps = {'detail': exc.detail,
+                 'revision_possible': exc.revision_possible}
+        # Passe-outre du directeur (vague 2) — le gel par statut, marqué pour
+        # le seul Directeur (clés littérales : contrat des formes).
+        marque = getattr(exc, 'passe_outre', None) or {}
+        if 'passe_outre' in marque:
+            corps['passe_outre'] = marque['passe_outre']
+            corps['passe_outre_effet'] = marque.get('passe_outre_effet', '')
+        return Response(corps, status=status.HTTP_409_CONFLICT)
     except ConceptionRefusee as refus:
+        if refus.conception_enregistree:
+            # Passe-outre du directeur — le calepinage du devis figé A été
+            # réécrit, seule sa resynchronisation est refusée : la ligne de
+            # journal est due maintenant (à la réponse elle ne s'écrit que
+            # sur un 2xx ; celle-ci sera un refus). No-op sans passe-outre.
+            from ..domain.modifiabilite import tracer_passe_outre_edition
+            tracer_passe_outre_edition(request, status.HTTP_200_OK)
         return Response(refus.corps, status=(
             status.HTTP_409_CONFLICT if refus.statut in (400, 422)
             else refus.statut))
@@ -690,12 +702,17 @@ class DevisCalepinageActionsMixin:
         if request.method == 'GET':
             return Response({'roof_layout': devis.roof_layout})
         # QJR516 — POST gardé (geste ETUDE).
-        # Passe-outre du directeur : NON ouvert ici — l'écriture passe par le
-        # calepinage lié, dont le verrou (``apps.calepinage``) refuse toujours
-        # la conception d'un devis figé ; marquer ce refus promettrait un
-        # passage qui n'aurait pas lieu.
+        # Passe-outre du directeur (vague 2) — l'écriture passe par le
+        # calepinage lié : la garde est celle de la CONCEPTION
+        # (``modifiabilite.passe_outre_conception`` — jamais un devis inactif,
+        # agricole ou multi-villa), que le verrou du calepinage et la resynchro
+        # relisent ensuite. Le refus de l'équipe ne change pas.
         if _refus_modifiabilite(devis, 'ETUDE'):
-            return _reponse_non_modifiable(devis, 'ETUDE')
+            from ..domain.modifiabilite import (
+                marques_conception, passe_outre_conception)
+            if not passe_outre_conception(devis, request):
+                return _reponse_non_modifiable(
+                    devis, 'ETUDE', marques=marques_conception(devis, request))
         # POST — le corps entier est le layout (on accepte aussi un wrapper
         # {"roof_layout": …} pour rester souple côté front).
         payload = request.data

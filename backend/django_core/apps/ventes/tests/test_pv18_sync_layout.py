@@ -1238,6 +1238,35 @@ class TestSyncRefuseUneCompositionImpossible(TestCase):
         self.assertFalse(devis.layout_hash)
         self.assertEqual(devis.statut, Devis.Statut.BROUILLON)
 
+    def test_passe_outre_conception_ecrite_resynchro_refusee_trace_due(self):
+        """Passe-outre du directeur (vague 2) — devis ACCEPTÉ, en-tête +
+        Directeur : le calepinage lié est réécrit, PUIS la resynchronisation
+        refuse le couple impossible. La réponse reste le 409 de tous et le
+        devis ne bouge pas, mais la conception d'un devis figé A changé :
+        UNE ligne au journal, refus ou pas."""
+        from apps.calepinage.selectors import calepinage_du_devis
+        from apps.ventes.tests.test_ydocf2_devis_freeze import (
+            ENTETE_PASSE_OUTRE, auth, lignes_passe_outre, make_directeur)
+        devis = self._devis(panneaux=12)
+        Devis.objects.filter(pk=devis.pk).update(statut=Devis.Statut.ACCEPTE)
+        directeur = auth(make_directeur(self.company, 'dev16_directeur'))
+        resp = directeur.post(
+            f'/api/django/ventes/devis/{devis.id}/sync-layout/',
+            self._layout_25(), format='json',
+            **en_tete_jeton(devis.id), **ENTETE_PASSE_OUTRE)
+        self.assertEqual(resp.status_code, 409, resp.content)
+        self.assertIn('25 panneaux', resp.data['detail'])
+        self.assertNotIn('passe_outre', resp.data)
+        calepinage = calepinage_du_devis(devis.pk, self.company)
+        self.assertIsNotNone(calepinage)
+        self.assertEqual(calepinage.roof_layout['result']['panels'], 25)
+        self.assertEqual(
+            int(devis.lignes.get(
+                designation='Panneau Canadien Solar 710W').quantite), 12)
+        devis.refresh_from_db()
+        self.assertEqual(devis.statut, Devis.Statut.ACCEPTE)
+        self.assertEqual(lignes_passe_outre(devis.pk).count(), 1)
+
     def test_une_fiche_muette_ne_refuse_rien(self):
         """Règle fondateur 21/08/2026 — on ne bloque JAMAIS sur un chiffre que
         le constructeur n'a pas écrit. Sans borne d'Isc publiée, la resynchro

@@ -1018,17 +1018,10 @@ class ClientViewSet(CompanyScopedModelViewSet):
             client, context={'request': request}).data)
 
     def destroy(self, request, *args, **kwargs):
-        # Un client avec des devis est PROTÉGÉ (pas de cascade) : message
-        # français clair au lieu d'un 500 silencieux.
-        from django.db.models import ProtectedError
-        try:
-            return super().destroy(request, *args, **kwargs)
-        except ProtectedError:
-            return Response(
-                {'detail': "Ce client a des devis liés — supprimez ou "
-                           "réassignez ses devis d'abord."},
-                status=status.HTTP_409_CONFLICT,
-            )
+        # Client protégé (devis…) : 409 clair ; passe-outre du directeur
+        # (03/12/2026) dans ``suppression_client``.
+        from .suppression_client import detruire_client
+        return detruire_client(self, request, super().destroy, *args, **kwargs)
 
     @extend_schema(parameters=[sd.param_entier_ou_vide('seuil', 'Inactivité en jours (défaut 90).')], responses=sd.OBJ)
     @action(detail=False, methods=['get'], url_path='dormants',
