@@ -734,13 +734,14 @@ def _scenario_ecretage(annees):
     (``publier_a_l_annee_moyenne``) : une année vaut 1 514 kWh écrêtés sur
     200 000 kWh et 87 h ; N années identiques en valent N fois plus."""
     avant, ecrete, heures = 200000.0 * annees, 1514.0 * annees, 87 * annees
+    part = round(100.0 * ecrete / avant, 3)  # calculee des entrees du scenario
     etape = {
         'etape': 'ecretage', 'kwh_avant': avant,
-        'kwh_apres': avant - ecrete, 'perte_kwh': ecrete, 'perte_pct': 0.757,
+        'kwh_apres': avant - ecrete, 'perte_kwh': ecrete, 'perte_pct': part,
         'entree': {'distribution': {
             'borne_kw': 5.0, 'energie_totale_kwh': avant,
             'energie_ecretee_kwh': ecrete, 'heures_ecretees': heures,
-            'part_ecretee_pct': 0.757,
+            'part_ecretee_pct': part,
             'classes': [{'de_kw': 0.0, 'a_kw': 5.0,
                          'energie_kwh': avant * 0.75},
                         {'de_kw': 5.0, 'a_kw': 7.5,

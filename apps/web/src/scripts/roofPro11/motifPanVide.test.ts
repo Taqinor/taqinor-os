@@ -6,6 +6,7 @@ import { packConfig } from '../../lib/estimatorBrainV2';
 import { anneauPosableParArete } from '../../lib/estimatorBrainV7';
 import { cotesDePavage } from '../../lib/roofPro2';
 import type { LngLat } from '../../lib/roof';
+import { STATUT_PAN_TROP_PETIT, statutSurfaceTropPetite } from './statutPanVide';
 import { causeDuPanVide, contourPanENU, mesurerPanVide, retraitApplique } from './motifPanVide';
 
 const MODULE = cotesDePavage(undefined);
@@ -59,5 +60,17 @@ describe('ACAL1966 — pan vide, anneau posable et retraits d\'arête', () => {
     const m = causeDuPanVide(mesurerPanVide(pack, grille, retraitApplique(undefined, 0.8), MODULE, null, [[0, 0], [3, 0], [3, 1.5], [0, 1.5]]));
     expect(m.message).toBe('Aucun module : aucun anneau posable — le retrait de rive (0,80 m de chaque côté) ne laisse aucune surface sur ce pan de 1,50 m de large');
     expect(m.mesures).toMatchObject({ retraitM: 0.8, largeurPanM: 1.5, largeurUtileM: 0 });
+  });
+});
+
+describe('ACAL1966 — statutSurfaceTropPetite', () => {
+  it('pan 3 × 1,5 m, retrait 0,8 m : la pastille cite la cause mesurée et la largeur', () => {
+    const s = statutSurfaceTropPetite('p1', [pt(0, 0), pt(3, 0), pt(3, 1.5), pt(0, 1.5)], LAT, 0.8);
+    expect(s).toContain('Aucun module : le retrait de rive');
+    expect(s).toContain('1,50 m de large');
+    expect(s).not.toBe(STATUT_PAN_TROP_PETIT);
+  });
+  it('contour dégénéré : la phrase générique, aucune cause inventée', () => {
+    expect(statutSurfaceTropPetite('p1', [pt(0, 0), pt(1, 0)], LAT, 0.8)).toBe(STATUT_PAN_TROP_PETIT);
   });
 });
