@@ -64,6 +64,10 @@ import {
 import LIBELLES_CODES from './libellesCodesVerdict.json'
 import { provenanceLiaisonDc } from './resumeRaccordement'
 
+/* D-ACAL-177 : tous les panneaux de l'atelier vivent dans UN module (un seul chunk en production). Sous vitest, sa
+   première transformation (une soixantaine de panneaux) dépasse le délai d'un `findBy` : on la paie ici, une fois. */
+await import('../atelier/panneauxAtelier')
+
 /** Un motif, dans la forme EXACTE de `_motif_publication` — quatre clés. */
 const motif = (code, statut, libelle, source = '') => ({
   code, statut, libelle, source,
