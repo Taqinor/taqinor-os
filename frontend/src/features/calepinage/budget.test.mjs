@@ -160,10 +160,12 @@ test('CAL224 — chaque onglet NEUF de l’atelier est LAZY dans le registre `on
     join(FRONTEND_ROOT, 'src', 'features', 'calepinage', 'atelier', 'onglets.js'),
     'utf8')
   for (const nom of CHUNKS_ATELIER_ONGLETS) {
+    // D-ACAL-177 : les panneaux passent par le module unique `panneauxAtelier`
+    // (réexports `P_<Nom>`), toujours derrière `lazy(() => import(...))`.
     const motif = new RegExp(
-      `composant: lazy\\(\\(\\) => import\\('[./\\w-]*${nom}'\\)\\)`)
+      `composant: lazy\\(\\(\\) => import\\('\\./panneauxAtelier'\\)\\.then\\(\\(m\\) => \\(\\{ default: m\\.P_${nom} \\}\\)\\)\\)`)
     assert.match(registre, motif,
-      `${nom} doit être déclaré \`composant: lazy(() => import(...))\` dans `
+      `${nom} doit être déclaré \`composant: lazy(() => import('./panneauxAtelier').then(...))\` dans `
       + 'atelier/onglets.js — un import statique grossirait le chunk du '
       + 'rail pour un onglet que la session n\u2019a pas ouvert.')
   }
