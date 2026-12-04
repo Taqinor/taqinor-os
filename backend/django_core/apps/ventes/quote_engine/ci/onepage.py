@@ -20,10 +20,26 @@ logger = logging.getLogger(__name__)
 DRAPEAU_PDF_HISTORIQUE_LOT10 = "regles_pdf_historique_lot10"
 
 
-def pdf_historique_lot10(etude):
+#: ACAL1217 (reprise) — coupure datée des nouveaux rendus pour une ÉTUDE VIDE (brouillon sans
+#: ligne) : un devis déjà envoyé avant ce jour garde le brut reçu ; brouillon ou envoi dès ce jour : corrigé.
+COUPURE_PDF_LOT10 = (2026, 12, 6)
+
+
+def drapeaux_pdf_lot10(devis):
+    """``{'pdf_lot10_neuf': True}`` quand ce devis est rendu avec le texte corrigé même à étude vide
+    (même mécanique que ``regles_calcul._ouvert_aux_nouveaux_rendus``), ``{}`` sinon."""
+    from apps.ventes.domain.regles_calcul import REGLES_POSE_REELLE_2111, _ouvert_aux_nouveaux_rendus
+    ouvert = _ouvert_aux_nouveaux_rendus(devis, REGLES_POSE_REELLE_2111, COUPURE_PDF_LOT10)
+    return {"pdf_lot10_neuf": True} if ouvert else {}
+
+
+def pdf_historique_lot10(etude, neuf=False):
     """Rendre le texte d'AVANT le lot 10 ? Vrai pour un devis marqué par la
     migration 0164 et pour une étude vide (la migration n'y écrit rien : un
-    envoyé sans étude garde lui aussi le texte reçu, à l'octet)."""
+    envoyé sans étude garde lui aussi le texte reçu, à l'octet) — sauf ``neuf``
+    (drapeau :func:`drapeaux_pdf_lot10` : brouillon ou envoi après la coupure)."""
+    if neuf and isinstance(etude, dict) and not etude:
+        return False
     return not isinstance(etude, dict) or not etude or bool(etude.get(DRAPEAU_PDF_HISTORIQUE_LOT10))
 
 

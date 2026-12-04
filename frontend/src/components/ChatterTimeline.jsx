@@ -278,7 +278,10 @@ export default function ChatterTimeline({
     ].filter(Boolean).join(' ')
     return (
       <div key={item.id} className={classes}>
-        <Avatar name={item.user_nom} size={24} />
+        {/* ACAL1235 — sans auteur connu, aucun avatar « ? » : un blanc de même largeur garde l'alignement. */}
+        {item.user_nom
+          ? <Avatar name={item.user_nom} size={24} />
+          : <span aria-hidden="true" style={{ width: 24, height: 24, flex: 'none' }} />}
         <div className="chatter-item-body">
           {isAutoLog && <Pencil size={11} className="chatter-autolog-icon" aria-hidden="true" />}
           {pinned && item.pinned && (
