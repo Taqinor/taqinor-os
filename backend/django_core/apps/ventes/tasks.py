@@ -982,3 +982,18 @@ def task_suivre_la_conception(company_id, lead_id):
     from .conception.receivers import executer_suivi
 
     return executer_suivi(company_id, lead_id)
+
+
+# Fondateur 04/12/2026 (D1) — l'écrêtage de l'onduleur VENDU, simulé à blanc sur
+# le calepinage du devis (``domain/ecretage_onduleur``) : mis en file après un
+# changement de lignes (``etudes._quatre_etudes``) ou une simulation enregistrée
+# (``receivers``, ``calepinage_simule``). Aucun retry : l'empreinte empêche de
+# servir un bloc périmé, et la commande ``calculer_ecretage_onduleur`` rattrape.
+@shared_task(name='ventes.calculer_ecretage_onduleur', acks_late=True,
+             soft_time_limit=600, time_limit=660)
+def task_calculer_ecretage_onduleur(devis_id, company_id):
+    """Calcule et range ``etude_params.onduleur_ecretage`` du devis."""
+    from .domain.ecretage_onduleur import executer
+
+    bloc = executer(devis_id, company_id)
+    return bool(bloc)

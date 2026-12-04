@@ -86,6 +86,7 @@
               "nb_modules": 2,
               "module_kwh": 5.0,
               "capacite_utile_kwh": 9.0,
+              "capacite_nominale_kwh": 10.24,
               "remplissage_ok": true
             },
             "materiel": [
@@ -156,6 +157,7 @@
               "nb_modules": 3,
               "module_kwh": 5.0,
               "capacite_utile_kwh": 13.5,
+              "capacite_nominale_kwh": 15.36,
               "remplissage_ok": true
             },
             "materiel": [
@@ -225,6 +227,7 @@
               "nb_modules": 6,
               "module_kwh": 5.0,
               "capacite_utile_kwh": 27.0,
+              "capacite_nominale_kwh": 30.72,
               "remplissage_ok": true
             },
             "familles": ["batterie", "onduleur", "panneau"],

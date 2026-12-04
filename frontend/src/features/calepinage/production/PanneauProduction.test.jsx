@@ -38,7 +38,7 @@ vi.mock('../../../hooks/useHasPermission', () => ({
 }))
 
 import calepinageApi from '../../../api/calepinageApi'
-import PanneauProduction from './PanneauProduction'
+import PanneauProduction, { BoutonCalculer, MOTIF_POSE_NON_ENREGISTREE } from './PanneauProduction'
 import PiedResultats from './PiedResultats'
 import { NoteValeursPubliees } from './LigneValeursPubliees'
 import ReglagesSimulation from '../reglages/ReglagesSimulation'
@@ -1671,5 +1671,47 @@ describe('ACAL1958 — gabarit du bouton de pied de l’étape Résultats', () =
     const m = mesures(complet)
     expect(m.phrase).toMatch(/^Année basse|^Dans \d+ ans/)
     expect([m.largeur, m.hauteur]).toEqual(['330px', '104px'])
+  })
+})
+
+/* DEV-202612-0012 (04/12) — 16 panneaux posés à l'écran, jamais enregistrés : le serveur, qui ne simule que la pose
+   enregistrée, refusait « aucun pan … ne porte des modules ». Le bouton range d'abord la pose, puis simule. */
+describe('BoutonCalculer — pose non enregistrée', () => {
+  const accuse = exempleContrat('calepinage', 'calepinage_simulation', 'exemple_accepte')
+  const vide = exempleContrat('calepinage', 'calepinage_resultat', 'exemple_vide')
+  const rendreBouton = (props) => render(
+    <MemoryRouter><BoutonCalculer calepinageId={1} data={vide} intervalleMs={5} {...props} /></MemoryRouter>,
+  )
+
+  it('des retouches : la pose est enregistrée (sans toucher au devis) AVANT la simulation', async () => {
+    const ordre = []
+    const enregistrerAvant = vi.fn(async (options) => { ordre.push(['enregistrer', options]); return true })
+    calepinageApi.calepinages.simuler.mockImplementation(async (id) => { ordre.push(['simuler', id]); return { data: accuse } })
+    calepinageApi.moteur.resultat.mockResolvedValue({ data: { ...accuse, statut: 'running' } })
+    rendreBouton({ enregistrerAvant, aDesRetouches: () => true })
+
+    fireEvent.click(screen.getByTestId('calx48-lancer-bouton'))
+    await waitFor(() => expect(calepinageApi.calepinages.simuler).toHaveBeenCalledWith(1))
+    expect(ordre).toEqual([['enregistrer', { silencieux: true, sansDevis: true }], ['simuler', 1]])
+  })
+
+  it('enregistrement refusé : rien n’est simulé et la cause est dite', async () => {
+    const enregistrerAvant = vi.fn(async () => false)
+    rendreBouton({ enregistrerAvant, aDesRetouches: () => true })
+
+    fireEvent.click(screen.getByTestId('calx48-lancer-bouton'))
+    expect(await screen.findByTestId('calx48-refus')).toHaveTextContent(MOTIF_POSE_NON_ENREGISTREE)
+    expect(calepinageApi.calepinages.simuler).not.toHaveBeenCalled()
+  })
+
+  it('aucune retouche : aucun enregistrement, la simulation part directement', async () => {
+    const enregistrerAvant = vi.fn(async () => true)
+    calepinageApi.calepinages.simuler.mockResolvedValue({ data: accuse })
+    calepinageApi.moteur.resultat.mockResolvedValue({ data: { ...accuse, statut: 'running' } })
+    rendreBouton({ enregistrerAvant, aDesRetouches: () => false })
+
+    fireEvent.click(screen.getByTestId('calx48-lancer-bouton'))
+    await waitFor(() => expect(calepinageApi.calepinages.simuler).toHaveBeenCalledWith(1))
+    expect(enregistrerAvant).not.toHaveBeenCalled()
   })
 })

@@ -134,12 +134,17 @@ function LienHorsReglages({ calepinageId, champ, cible = null }) {
   )
 }
 
+export const MOTIF_POSE_NON_ENREGISTREE = (
+  'Les modifications du calepinage ne sont pas enregistrées : la simulation lit la version enregistrée. '
+  + 'Cliquez sur « Enregistrer le calepinage », puis relancez la simulation.')
+
 export function BoutonCalculer({
   calepinageId, data = null, avertissements = [], manque = [], intervalleMs = 2000, onTermine,
-  declenchement = 0, variante = 'defaut',
+  declenchement = 0, variante = 'defaut', enregistrerAvant = null, aDesRetouches = null,
 }) {
   const peutGerer = useHasPermission('calepinage_gerer')
   const [refus, setRefus] = useState(null)
+  const [rangement, setRangement] = useState(false) // la pose à l'écran est en cours d'enregistrement
   // ACAL345 — le suivi du job de fond est l'UNIQUE copie partagée avec le
   // remplissage automatique (`useSuiviJob`).
   const suiviJob = useSuiviJob({
@@ -165,9 +170,33 @@ export function BoutonCalculer({
 
   const etat = etatCalcul(data)
 
+  // Le serveur ne simule que la pose ENREGISTRÉE : des panneaux posés à l'écran mais pas encore enregistrés lui sont
+  // invisibles (« aucun pan … ne porte des modules », DEV-202612-0012 le 04/12). La pose est donc rangée d'abord par
+  // l'UNIQUE enregistrement de l'atelier (`enregistrerAvant`, comme « Raccorder automatiquement »), sans toucher au
+  // devis lié ; `false` = rien n'est simulé et la cause est dite.
+  const aRanger = () => {
+    try { return typeof aDesRetouches === 'function' && !!aDesRetouches() } catch { return false }
+  }
+  const rangerLaPose = async () => {
+    if (typeof enregistrerAvant !== 'function') return false
+    setRangement(true)
+    try { return (await enregistrerAvant({ silencieux: true, sansDevis: true })) !== false } catch { return false } finally {
+      setRangement(false)
+    }
+  }
+
   const lancer = (forcerDemande = false) => {
     if (!calepinageId) return
     setRefus(null)
+    // Rien à ranger : la simulation part au clic même (aucune attente ajoutée).
+    if (!aRanger()) { simuler(forcerDemande); return }
+    rangerLaPose().then((range) => {
+      if (range) simuler(forcerDemande)
+      else setRefus({ champ: '', motif: MOTIF_POSE_NON_ENREGISTREE })
+    })
+  }
+
+  const simuler = (forcerDemande) => {
     const forcer = forcerDemande || etat === 'frais'
     const appel = forcer
       ? calepinageApi.calepinages.simuler(calepinageId, { forcer: true })
@@ -207,21 +236,21 @@ export function BoutonCalculer({
   return (
     <div className="flex flex-col gap-2" data-testid="calx48-lancer">
       {variante === 'carte' ? (
-        <button type="button" onClick={() => lancer()} disabled={enCours || !calepinageId}
+        <button type="button" onClick={() => lancer()} disabled={enCours || rangement || !calepinageId}
           data-testid="calx48-lancer-bouton" data-etat={etat} className="cal-res-cta w-fit disabled:opacity-60">
-          {enCours ? 'Simulation en cours…' : libelleBouton(etat, data?.motif)}
+          {rangement ? 'Enregistrement du calepinage…' : enCours ? 'Simulation en cours…' : libelleBouton(etat, data?.motif)}
         </button>
       ) : (
         <Button
           type="button"
           size="sm"
           onClick={() => lancer()}
-          disabled={enCours || !calepinageId}
+          disabled={enCours || rangement || !calepinageId}
           data-testid="calx48-lancer-bouton"
           data-etat={etat}
           className="w-fit"
         >
-          {enCours ? 'Simulation en cours…' : libelleBouton(etat, data?.motif)}
+          {rangement ? 'Enregistrement du calepinage…' : enCours ? 'Simulation en cours…' : libelleBouton(etat, data?.motif)}
         </Button>
       )}
 

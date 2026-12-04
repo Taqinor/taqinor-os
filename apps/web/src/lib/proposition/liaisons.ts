@@ -33,6 +33,7 @@
  * types, et la bascule de l'îlot (QJW9) consomme les deux tables.
  */
 
+import { banqueNominale } from '../offresTailles';
 import { dasharrayDonut, type TailleDetail } from '../tailleDetail';
 import { formatMAD, formatNumber, formatPayback, formatPercent } from '../proposition';
 
@@ -326,11 +327,20 @@ export const PROFONDS: readonly Liaison<TailleDetail | null>[] = [
       const b = detail?.carte?.batterie ?? null;
       if (!b) return null;
       const morceaux: string[] = [];
-      if (b.nbModules !== null && b.moduleKwh !== null) {
-        morceaux.push(`${formatNumber(b.nbModules)} × ${formatNumber(b.moduleKwh, 1)} kWh`);
-      }
-      if (b.capaciteUtileKwh !== null) {
-        morceaux.push(`${formatNumber(b.capaciteUtileKwh, 1)} kWh utiles`);
+      // 04/12/2026 — le client lit le NOMINAL de la fiche (« 6 × 5,12 kWh · 30,72 kWh »),
+      // sans « utiles » ; nominal non servi ⇒ libellé d'avant.
+      const nominal = banqueNominale(b);
+      if (nominal) {
+        // (`nominal` ne sert que de garde : chaque chiffre s'écrit depuis `b`, le servi.)
+        morceaux.push(`${formatNumber(b.nbModules!)} × ${formatNumber(b.capaciteNominaleKwh! / b.nbModules!, 2)} kWh`);
+        morceaux.push(`${formatNumber(b.capaciteNominaleKwh!, 2)} kWh`);
+      } else {
+        if (b.nbModules !== null && b.moduleKwh !== null) {
+          morceaux.push(`${formatNumber(b.nbModules)} × ${formatNumber(b.moduleKwh, 1)} kWh`);
+        }
+        if (b.capaciteUtileKwh !== null) {
+          morceaux.push(`${formatNumber(b.capaciteUtileKwh, 1)} kWh utiles`);
+        }
       }
       return morceaux.length ? `Batterie · ${morceaux.join(' · ')}` : null;
     },

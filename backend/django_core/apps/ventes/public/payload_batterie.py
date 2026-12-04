@@ -371,6 +371,11 @@ def _echelle_paliers_batterie_publique(devis, data, est_residentiel):
     kWh…) qu'un devis résidentiel « avec batterie » peut proposer, chacun
     avec son propre nb panneaux/kWc/prix TTC/économies annuelles/payback
     (contrat ``apps/ventes/contract_samples/paliers_batterie.json``).
+    Fondateur 04/12/2026 (``plancher_vendu=True``) : jamais moins de panneaux
+    que le devis ; une banque plus grande peut en ajouter pour se remplir, et
+    chaque palier dit ``panneaux_ajoutes`` / ``toit_accueille`` /
+    ``onduleur_conserve`` / ``onduleur_propose`` ; prix = TTC de l'option
+    « avec » + écart des seules lignes qui changent.
 
     SOURCE DE VÉRITÉ (lane P2-A, parallèle, FICHIER DISJOINT) :
     ``apps.ventes.dimensionnement.echelle_paliers_batterie(devis)``, une
@@ -406,7 +411,11 @@ def _echelle_paliers_batterie_publique(devis, data, est_residentiel):
         fonction = getattr(dimensionnement, 'echelle_paliers_batterie', None)
         if fonction is None:
             return None
-        paliers = fonction(devis)
+        # Fondateur 04/12/2026 — page client : le champ vendu est un plancher,
+        # prix ancré sur le TTC de l'option « avec » (``plancher_vendu``).
+        paliers = fonction(
+            devis, plancher_vendu=True,
+            ttc_offert=(data.get('totaux_avec') or {}).get('ttc'))
         return list(paliers) if paliers else []
     except Exception:  # noqa: BLE001 — journalisé, dégradation propre (D-ENF22-BLE001)
         logger.warning('paliers_batterie indisponible', exc_info=True)

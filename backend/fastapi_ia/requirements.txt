@@ -1,5 +1,8 @@
 # Core
 fastapi==0.162.1
+# 04/12/2026 — opentelemetry-api 1.46.0 a changé la signature de _logs.get_logger : la télémétrie native
+# de fastapi 0.162.1 lève TypeError à chaque requête (fastapi-security rouge). Retirer quand fastapi suit.
+opentelemetry-api<1.46
 uvicorn[standard]==0.54.0
 pydantic==2.14.3
 python-multipart==0.0.33

@@ -1,0 +1,358 @@
+"""L'écrêtage de l'onduleur VENDU, rangé sur le devis (fondateur 04/12/2026).
+
+D1 — jamais la règle des 80 % sur la page client : l'onduleur se juge par
+l'écrêtage de la SIMULATION du calepinage, calculé avec l'onduleur des
+LIGNES du devis (option par option), même si le calepinage n'en désigne
+aucun. D2 — l'échelle des batteries lit ce bloc pour dire si l'onduleur
+vendu tient un champ agrandi (≤ 2 %). D3 — la page client propose le modèle
+supérieur quand la perte atteint 1 %.
+
+LE CALCUL (job Celery ``ventes.calculer_ecretage_onduleur``, jamais dans une
+requête) : pour chaque option qui vend UN modèle d'onduleur,
+  (a) simulation à blanc du calepinage avec l'onduleur vendu (kW × quantité) ;
+  (b) idem avec le modèle SUPÉRIEUR (même famille hybride/réseau, même phase,
+      plus petit kW au-dessus, tarifé, catalogue de la société) ;
+  (c) champ agrandi / champ de l'option ≠ champ simulé : l'histogramme de
+      puissance de (a) mis à l'échelle (``calepinage.services.ecretage_devis``).
+Le gain en dirhams REJOUE l'étude horaire du devis avec la production
+augmentée des kWh récupérés (les kWh écrêtés sont de midi, surtout injectés :
+jamais valorisés au prix plein du kWh) — résidentiel seulement ; ailleurs le
+gain reste ``None`` et rien n'est recommandé.
+
+L'EMPREINTE (calepinage, simulation, lignes onduleur, panneaux, remise) est
+rangée avec le bloc : une lecture qui ne la retrouve pas ne sert RIEN.
+Aucun statut, aucune ligne, aucun total n'est touché (règle #4).
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import logging
+
+logger = logging.getLogger(__name__)
+
+CLE = 'onduleur_ecretage'
+VERSION = 1
+#: D3 — le bloc « onduleur supérieur » n'est montré qu'à partir de 1 %.
+SEUIL_AFFICHAGE_PCT = 1.0
+#: D2 — un palier garde l'onduleur vendu tant que l'écrêtage ≤ 2 %.
+SEUIL_PALIER_PCT = 2.0
+#: Écart de kWc sous lequel le champ simulé EST celui de l'option.
+TOLERANCE_ECHELLE = 0.01
+
+
+def _num(valeur, defaut=0.0):
+    try:
+        return float(valeur)
+    except (TypeError, ValueError):
+        return defaut
+
+
+def _options_du_devis(devis):
+    from apps.ventes.domain.dimensionnement_devis import (
+        capacite_batterie_des_lignes)
+    from apps.ventes.utils.options import has_two_options
+    if has_two_options(devis):
+        return ('avec', 'sans')
+    return ('avec',) if capacite_batterie_des_lignes(devis) else ('sans',)
+
+
+def onduleur_de_l_option(devis, option):
+    """L'onduleur VENDU par l'option : ``{produit_id, designation, kw,
+    quantite, prix_unitaire, ttc_brut, hybride, triphase}`` ou ``None``
+    (aucun, plusieurs modèles, puissance ou produit illisible)."""
+    from apps.ventes.compatibilites import est_triphase_produit
+    from apps.ventes.dimensionnement import _facteur_ttc_ligne
+    from apps.ventes.domain.catalogue import _parse_kw
+    from apps.ventes.domain.classe_ligne import est
+    from apps.ventes.domain.dimensionnement_devis import lignes_vendues_de_l_option
+    from apps.ventes.solar_classification import is_any_inverter, is_hybrid_inverter
+
+    onduleurs = []
+    for ligne in lignes_vendues_de_l_option(devis, option):
+        designation = getattr(ligne, 'designation', '') or ''
+        if est(ligne, is_any_inverter, lambda d=designation: is_any_inverter(d), devis=devis):
+            onduleurs.append(ligne)
+    produits = {getattr(ligne, 'produit_id', None) for ligne in onduleurs}
+    if len(produits) != 1 or None in produits:
+        return None
+    produit = onduleurs[0].produit
+    designation = onduleurs[0].designation or produit.nom
+    kw = _parse_kw(designation) or _parse_kw(getattr(produit, 'nom', ''))
+    quantite = int(sum(_num(ligne.quantite) for ligne in onduleurs))
+    if not kw or quantite <= 0:
+        return None
+    ttc = sum(_num(ligne.quantite) * _num(ligne.prix_unitaire) * _facteur_ttc_ligne(
+        produit, designation, devis.taux_tva, devis.company) for ligne in onduleurs)
+    return {'produit_id': produit.pk, 'designation': designation, 'kw': kw,
+            'quantite': quantite, 'prix_unitaire': str(onduleurs[0].prix_unitaire),
+            'ttc_brut': round(ttc, 2),
+            'hybride': bool(is_hybrid_inverter(designation) or is_hybrid_inverter(produit.nom)),
+            'triphase': bool(est_triphase_produit(produit))}
+
+
+def onduleur_superieur(devis, vendu):
+    """D3 — le modèle SUPÉRIEUR : même famille, même phase, plus petit kW
+    strictement au-dessus du kW vendu, tarifé, contrat complet, jamais un
+    micro-onduleur ; à kW égal le moins cher. ``{produit_id, designation, kw,
+    prix_ttc}`` (TTC catalogue unitaire, avant remise) ou ``None``."""
+    from decimal import Decimal
+
+    from apps.stock.selectors import produits_qs
+    from apps.ventes.compatibilites import est_triphase_produit
+    from apps.ventes.dimensionnement import _facteur_ttc_ligne
+    from apps.ventes.domain.catalogue import (
+        _filtrer_onduleurs_complets, _has_price, _parse_kw, _pas_micro_onduleur)
+    from apps.ventes.solar_classification import is_hybrid_inverter, is_reseau_inverter
+    from django.db.models import Q
+
+    famille = is_hybrid_inverter if vendu['hybride'] else is_reseau_inverter
+    qs = (produits_qs().filter(Q(company=devis.company) | Q(company__isnull=True),
+                               is_archived=False).select_related('fiche_technique'))
+    candidats = _filtrer_onduleurs_complets(
+        [p for p in qs if famille(p.nom) and _has_price(p) and _pas_micro_onduleur(p)
+         and bool(est_triphase_produit(p)) == vendu['triphase']])
+    plus_grands = [(_parse_kw(p.nom), Decimal(p.prix_vente), p.pk, p) for p in candidats
+                   if (_parse_kw(p.nom) or 0) > vendu['kw'] + 1e-9]
+    if not plus_grands:
+        return None
+    kw, _prix, _pk, produit = min(plus_grands, key=lambda c: (c[0], c[1], c[2]))
+    ttc = float(produit.prix_vente) * _facteur_ttc_ligne(
+        produit, produit.nom, devis.taux_tva, devis.company)
+    return {'produit_id': produit.pk, 'designation': produit.nom, 'kw': kw,
+            'prix_ttc': round(ttc, 2)}
+
+
+def _champ_de_l_option(devis, option):
+    from apps.ventes.domain.dimensionnement_devis import lignes_vendues_de_l_option
+    from apps.ventes.quote_engine.lignes_classement import panneaux_et_watt_lu
+    panneaux, watt = panneaux_et_watt_lu(lignes_vendues_de_l_option(devis, option))
+    return int(panneaux or 0), _num(watt)
+
+
+def empreinte(devis, conception=None):
+    """L'empreinte de tout ce qui décide du bloc, ou ``None`` sans
+    conception simulée. ``conception`` : ``empreinte_simulation_du_devis``."""
+    from apps.calepinage.selectors_devis import empreinte_simulation_du_devis
+    from apps.ventes.domain.dimensionnement_devis import facteur_remise_du_devis
+
+    if conception is None:
+        conception = empreinte_simulation_du_devis(devis.pk, devis.company)
+    if conception is None:
+        return None
+    options = {}
+    for option in _options_du_devis(devis):
+        vendu = onduleur_de_l_option(devis, option)
+        panneaux, watt = _champ_de_l_option(devis, option)
+        options[option] = [vendu and vendu['produit_id'], vendu and vendu['quantite'],
+                           vendu and vendu['prix_unitaire'], panneaux, watt]
+    brut = json.dumps({'v': VERSION, 'layout': conception['layout_hash'],
+                       'simulation': conception['hash_simulation'], 'options': options,
+                       'remise': '%.6f' % facteur_remise_du_devis(devis)},
+                      sort_keys=True, default=str)
+    return hashlib.sha256(brut.encode('utf-8')).hexdigest()
+
+
+def bloc_frais(devis):
+    """Le bloc rangé SEULEMENT si son empreinte est celle d'aujourd'hui."""
+    bloc = (getattr(devis, 'etude_params', None) or {}).get(CLE)
+    if not isinstance(bloc, dict) or not bloc.get('empreinte'):
+        return None
+    try:
+        return bloc if bloc['empreinte'] == empreinte(devis) else None
+    except Exception:  # noqa: BLE001 — une lecture ne casse jamais une page (D-ENF22-BLE001)
+        logger.warning('empreinte écrêtage illisible sur %s',
+                       getattr(devis, 'reference', '?'), exc_info=True)
+        return None
+
+
+def ecretage_au_champ(option_bloc, kwc):
+    """``{pct, kwh_an}`` de l'onduleur vendu à ``kwc`` (histogramme mis à
+    l'échelle ; le résultat de la simulation tel quel au champ simulé)."""
+    from apps.calepinage.services.ecretage_devis import ecretage_mis_a_l_echelle
+    simule = (option_bloc or {}).get('vendu') or {}
+    kwc_simule = _num((option_bloc or {}).get('kwc_calepinage'))
+    if kwc_simule <= 0 or not kwc or kwc <= 0:
+        return None
+    facteur = float(kwc) / kwc_simule
+    if abs(facteur - 1.0) < TOLERANCE_ECHELLE and simule.get('pct') is not None:
+        return {'pct': simule['pct'], 'kwh_an': simule.get('kwh_an')}
+    return ecretage_mis_a_l_echelle(option_bloc.get('histogramme'), facteur)
+
+
+# ── LE CALCUL (job Celery et commande de gestion — jamais une requête) ──────
+
+def _gain_mad(devis, option, kwh_recuperes):
+    """D3 — DH/an : l'étude horaire du devis REJOUÉE avec la production
+    augmentée des kWh récupérés (le champ de l'option à kWc × (1 + ΔkWh ÷
+    production)), moins l'étude telle qu'elle est. Résidentiel seulement."""
+    if (getattr(devis, 'mode_installation', '') or '').strip().lower() != 'residentiel':
+        return None
+    if not kwh_recuperes or kwh_recuperes <= 0:
+        return 0.0
+    from apps.ventes.conception.etudes_lignes import blocs_horaires_des_lignes
+    from apps.ventes.domain.etudes import puissances_etude_horaire
+
+    kwc, kwc_sans = puissances_etude_horaire(devis)
+    kwc = kwc_sans if option == 'sans' and kwc_sans else kwc
+    cle = 'economie_avec_mad' if option == 'avec' else 'economie_sans_mad'
+    base = ((blocs_horaires_des_lignes(devis, kwc=kwc)[0] or {}).get('annuel') or {})
+    production = _num(base.get('production_kwh'))
+    if not kwc or production <= 0 or base.get(cle) is None:
+        return None
+    plus = ((blocs_horaires_des_lignes(
+        devis, kwc=kwc * (1.0 + kwh_recuperes / production))[0] or {}).get('annuel') or {})
+    if plus.get(cle) is None:
+        return None
+    return round(max(0.0, _num(plus[cle]) - _num(base[cle])), 0)
+
+
+def _au_dirham(montant):
+    from decimal import ROUND_HALF_UP, Decimal
+    return float(Decimal(str(montant)).quantize(Decimal('1'), rounding=ROUND_HALF_UP))
+
+
+def _ecretage_superieur(devis, option, vendu, superieur, bloc, imposer):
+    """(b) — l'écrêtage du modèle supérieur au champ de l'option, son surcoût
+    TTC remisé, les kWh récupérés et leur gain en dirhams."""
+    from apps.calepinage.services.ecretage_devis import (
+        EcretageIndisponible, ecretage_mis_a_l_echelle)
+    from apps.ventes.domain.dimensionnement_devis import facteur_remise_du_devis
+
+    facteur = bloc['kwc_option'] / bloc['kwc_calepinage']
+    ecretage, methode = None, 'histogramme'
+    if abs(facteur - 1.0) < TOLERANCE_ECHELLE:
+        try:
+            simule = imposer(superieur['produit_id'], superieur['kw'])
+            ecretage, methode = {'pct': simule['pct'], 'kwh_an': simule['kwh_an']}, 'simulation'
+        except EcretageIndisponible:
+            logger.info('écrêtage du modèle supérieur : simulation refusée, histogramme')
+    if ecretage is None:
+        ecretage = ecretage_mis_a_l_echelle(
+            bloc['histogramme'], facteur, borne_kw=superieur['kw'] * vendu['quantite'])
+    perte = _num((bloc.get('au_champ') or {}).get('kwh_an'))
+    recuperes = (round(max(0.0, perte - _num(ecretage['kwh_an'])), 1)
+                 if ecretage is not None else None)
+    # Le surcoût suit la convention de ``paliers_plancher_vendu.prix_ancre_sur_le_devis`` : facteur
+    # de remise du devis × écart CATALOGUE, arrondi au dirham (moitié en haut).
+    ecart = superieur['prix_ttc'] * vendu['quantite'] - vendu['ttc_brut']
+    surcout = _au_dirham(facteur_remise_du_devis(devis) * ecart)
+    return dict(superieur, ecretage=ecretage, methode=methode, surcout_ttc=surcout,
+                kwh_recuperes_an=recuperes,
+                gain_mad_an=(_gain_mad(devis, option, recuperes) if recuperes is not None else None))
+
+
+def _ecretage_option(devis, conception, option, *, client=None, simuler=None):
+    """(a)+(b) pour une option : le bloc rangé (voir le contrat
+    ``contract_samples/onduleur_ecretage.json``, clé ``stocke``)."""
+    from apps.calepinage.services.ecretage_devis import (
+        EcretageIndisponible, ecretage_onduleur_impose)
+
+    vendu = onduleur_de_l_option(devis, option)
+    if vendu is None:
+        return {'motif': "aucun modèle d'onduleur unique et lisible sur l'option"}
+    panneaux, watt = _champ_de_l_option(devis, option)
+
+    def imposer(produit_id, kw):
+        return ecretage_onduleur_impose(
+            conception['calepinage'], produit_id=produit_id,
+            ac_kw_total=kw * vendu['quantite'], variante=conception['variante'],
+            client=client, simuler=simuler)
+
+    onduleur = {cle: vendu[cle] for cle in ('produit_id', 'designation', 'kw', 'quantite')}
+    try:
+        simule = imposer(vendu['produit_id'], vendu['kw'])
+    except EcretageIndisponible as exc:
+        return {'onduleur': onduleur, 'motif': str(exc)}
+    bloc = {'onduleur': onduleur, 'panneaux': panneaux,
+            'kwc_option': round(panneaux * watt / 1000.0, 3) or simule['kwc'],
+            'kwc_calepinage': simule['kwc'], 'histogramme': simule['histogramme'],
+            'vendu': {cle: simule[cle] for cle in ('pct', 'kwh_an', 'recupere_batterie_kwh')},
+            'superieur': None, 'motif': ''}
+    bloc['au_champ'] = ecretage_au_champ(bloc, bloc['kwc_option'])
+    superieur = onduleur_superieur(devis, vendu)
+    if superieur is not None:
+        bloc['superieur'] = _ecretage_superieur(devis, option, vendu, superieur, bloc, imposer)
+    return bloc
+
+
+def calculer_et_ranger(devis, *, client=None, simuler=None):
+    """Calcule le bloc et le range (``etude_schema``, propriétaire
+    ``MOTEUR_ECRETAGE``). Sans conception simulée, la clé est RETIRÉE (Z2).
+    Rend le bloc rangé, ou ``None``."""
+    from django.utils import timezone
+
+    from apps.calepinage.selectors_devis import empreinte_simulation_du_devis
+
+    conception = empreinte_simulation_du_devis(devis.pk, devis.company)
+    bloc = None
+    if conception is not None:
+        bloc = {'version': VERSION, 'empreinte': empreinte(devis, conception),
+                'calcule_le': timezone.now().isoformat(),
+                'options': {option: _ecretage_option(devis, conception, option,
+                                                     client=client, simuler=simuler)
+                            for option in _options_du_devis(devis)}}
+    ranger(devis.pk, bloc)
+    return bloc
+
+
+def ranger(devis_id, bloc):
+    """Range ``bloc`` sous :data:`CLE`, relu sous verrou ; ``update_fields``
+    limité à ``etude_params`` : ni statut ni jeton d'édition (règle #4)."""
+    from django.db import transaction
+
+    from apps.ventes.domain.etude_schema import MOTEUR_ECRETAGE, appliquer
+    from apps.ventes.models import Devis
+
+    with transaction.atomic():
+        devis = Devis.objects.select_for_update().filter(pk=devis_id).first()
+        if devis is None:
+            return None
+        if bloc is None and CLE not in (devis.etude_params or {}):
+            return devis
+        appliquer(devis, proprietaire=MOTEUR_ECRETAGE, **{CLE: bloc})
+        devis.save(update_fields=['etude_params'])
+    return devis
+
+
+#: Le marqueur de cache qui regroupe les demandes rapprochées (s).
+DUREE_MARQUEUR_S = 120
+
+
+def mettre_en_file(devis_id, company_id):
+    """Met UN job en file après la transaction (regroupé par devis). Ne lève
+    jamais : un échec est rattrapé par l'empreinte (rien de périmé n'est
+    servi) et par la commande ``calculer_ecretage_onduleur``."""
+    from django.core.cache import cache
+    from django.db import transaction
+
+    def lancer():
+        cle = 'ventes:ecretage_onduleur:%s' % devis_id
+        try:
+            if not cache.add(cle, 1, DUREE_MARQUEUR_S):
+                return
+            from apps.ventes.tasks import task_calculer_ecretage_onduleur
+            task_calculer_ecretage_onduleur.apply_async(
+                kwargs={'devis_id': devis_id, 'company_id': company_id},
+                countdown=5, retry=False)
+        except Exception:  # noqa: BLE001 — jamais bloquant (D-ENF22-BLE001)
+            cache.delete(cle)
+            logger.warning('écrêtage onduleur non mis en file (devis %s)', devis_id, exc_info=True)
+
+    try:
+        transaction.on_commit(lancer)
+    except Exception:  # noqa: BLE001 — jamais bloquant (D-ENF22-BLE001)
+        logger.warning('écrêtage onduleur : on_commit indisponible', exc_info=True)
+
+
+def executer(devis_id, company_id):
+    """Corps du job : relit le devis borné société, calcule, range."""
+    from django.core.cache import cache
+
+    from apps.ventes.models import Devis
+
+    cache.delete('ventes:ecretage_onduleur:%s' % devis_id)
+    devis = Devis.objects.filter(pk=devis_id, company_id=company_id).first()
+    if devis is None:
+        return None
+    return calculer_et_ranger(devis)

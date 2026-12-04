@@ -1,4 +1,4 @@
-// COUVBAT (ordre fondateur, 26/08/2026) — LE CURSEUR « N BATTERIES » DIT ENFIN
+﻿// COUVBAT (ordre fondateur, 26/08/2026) — LE CURSEUR « N BATTERIES » DIT ENFIN
 // CE QU'IL COUVRE, ET JUSQU'OÙ ON POURRAIT ALLER.
 //
 // Deux promesses, et une seule source pour chacune :
@@ -16,7 +16,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { batteryCoverageInfo, type ProposalResponse } from '../src/lib/proposition';
+import { batteryCoverageInfo, batteryDisplayCapacity, type ProposalResponse } from '../src/lib/proposition';
 import { lirePageProposition } from './astroBlocsHelper';
 
 const read = (rel: string): string =>
@@ -48,6 +48,24 @@ describe('COUVBAT — batteryCoverageInfo lit le contrat PARTAGÉ, sans rien inv
     expect(batteryCoverageInfo(p({ pas: SERVI.pas }))).toBeNull();
     expect(batteryCoverageInfo(p({ capacite_utile_pack_kwh: 0, pas: SERVI.pas }))).toBeNull();
     expect(batteryCoverageInfo(p({ capacite_utile_pack_kwh: 5, pas: [] }))).toBeNull();
+  });
+
+  it('04/12/2026 — le client lit le NOMINAL (5,12), le moteur garde l’UTILE (4,6)', () => {
+    const info = batteryCoverageInfo(p(SERVI))!;
+    expect(info.capaciteNominalePackKwh).toBe(5.12);
+    expect(info.capaciteUtilePackKwh).toBe(4.6);
+    // Libellé : nominal à deux décimales, sans le mot « utiles ».
+    expect(batteryDisplayCapacity(info, info.capaciteUtilePackKwh))
+      .toEqual({ kwh: 5.12, digits: 2, isUsable: false });
+    // Nominal non servi ⇒ libellé d'avant (utile, avec « utiles »).
+    const sansNominal = batteryCoverageInfo(
+      p({ ...SERVI, capacite_nominale_pack_kwh: undefined }))!;
+    expect(sansNominal.capaciteNominalePackKwh).toBeNull();
+    expect(batteryDisplayCapacity(sansNominal, sansNominal.capaciteUtilePackKwh))
+      .toEqual({ kwh: 4.6, digits: 1, isUsable: true });
+    // La page garde l'utile pour le simulateur (affichage seul).
+    expect(CODE).toMatch(/capacityPerUnit: batteryUnitCapacityKwh/);
+    expect(CODE).toMatch(/batteryDisplayCapacity\(batteryCoverage, batteryUnitCapacityKwh\)/);
   });
 
   it('recopie les crans du serveur — jamais un chiffre recalculé', () => {

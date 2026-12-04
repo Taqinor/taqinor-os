@@ -76,11 +76,28 @@ def capacite_batterie_du_devis(devis, option='avec'):
         return None
 
 
+def capacite_nominale_batterie(produit):
+    """Capacité NOMINALE (kWh) d'une batterie, lue sur la fiche (``kwh_nominal``)
+    — la capacité que le client PAIE et que la page lui AFFICHE (décision
+    fondateur 04/12/2026 : 5,12 kWh, pas les 4,6 kWh utiles). Affichage seul :
+    aucun calcul d'énergie ne la lit. ``None`` quand la fiche ne la publie pas —
+    jamais dérivée de l'utile ÷ DoD (4,6 ÷ 0,9 donnerait 5,11, pas 5,12)."""
+    if produit is None:
+        return None
+    try:
+        from apps.stock.selectors import specs_for_produit
+        nominal = (specs_for_produit(produit) or {}).get('kwh_nominal')
+        return float(nominal) if nominal and float(nominal) > 0 else None
+    except Exception:  # noqa: BLE001 — fiche illisible ⇒ pas de nominal (D-ENF22-BLE001)
+        logger.warning('capacité nominale batterie illisible', exc_info=True)
+        return None
+
+
 def banque_batterie_du_devis(devis, option='avec'):
     """COUVBAT — la BANQUE de batteries d'UNE option de ce devis, pack par pack.
 
     Renvoie ``{nb_packs, capacite_utile_totale_kwh, capacite_utile_pack_kwh,
-    pack_decharge_kw, pack_charge_kw, ond_decharge_kw, ond_charge_kw}``, ou
+    capacite_nominale_pack_kwh (affichage), pack_decharge_kw, pack_charge_kw, ond_decharge_kw, ond_charge_kw}``, ou
     ``None`` quand cette option ne porte AUCUNE ligne batterie (« pas de
     stockage » — jamais un pack de capacité nulle).
 
@@ -121,6 +138,8 @@ def banque_batterie_du_devis(devis, option='avec'):
         from apps.ventes.domain.classe_ligne import role_de_ligne  # rôle RANGÉ, puis mots-clés
         nb_packs = 0.0
         capacite_totale = 0.0
+        nominal_total = 0.0
+        nominal_complet = True
         for ligne in devis.lignes.all():
             if not ligne_dans_option(ligne, option):
                 continue
@@ -131,6 +150,11 @@ def banque_batterie_du_devis(devis, option='avec'):
             if quantite <= 0:
                 continue
             nb_packs += quantite
+            nominal = capacite_nominale_batterie(getattr(ligne, 'produit', None))
+            if nominal:
+                nominal_total += nominal * quantite
+            else:
+                nominal_complet = False
             kwh = capacite_utile_batterie(
                 getattr(ligne, 'produit', None), designation)
             if kwh:
@@ -150,6 +174,11 @@ def banque_batterie_du_devis(devis, option='avec'):
             'nb_packs': packs,
             'capacite_utile_totale_kwh': capacite_totale,
             'capacite_utile_pack_kwh': capacite_totale / packs,
+            # Affichage client seul (04/12/2026) : nominal de la fiche, ``None``
+            # dès qu'une ligne batterie n'en publie pas.
+            'capacite_nominale_pack_kwh': (
+                nominal_total / nb_packs if nominal_complet and nominal_total > 0
+                else None),
             'pack_decharge_kw': _par_pack('packs_decharge_kw'),
             'pack_charge_kw': _par_pack('packs_charge_kw'),
             'ond_decharge_kw': (float(puissances['ond_decharge_kw'])

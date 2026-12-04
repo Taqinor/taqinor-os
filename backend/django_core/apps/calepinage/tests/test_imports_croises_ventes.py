@@ -31,7 +31,11 @@ PLAFONDS = {
     # ``calepinage.selectors_devis.froid_dimensionnement_au_point`` (porte selectors).
     # ACAL2016 : +1 — ``ventes/conception/porte_calepinage.py``, LA seule porte du moteur
     # unique vers le calepinage (``services.ratio_devis``, ``selectors``) : portes seulement.
-    ('ventes', 'calepinage'): (23, 1),
+    # Fondateur 04/12/2026 (D1) : +2 — l'écrêtage de l'onduleur vendu :
+    # ``ventes/domain/ecretage_onduleur.py`` (``selectors_devis``,
+    # ``services.ecretage_devis``) et ``ventes/receivers.py`` (abonné à
+    # ``calepinage_simule``, ``selectors_devis.devis_ids_du_calepinage``) : portes seulement.
+    ('ventes', 'calepinage'): (25, 1),
     # Compte MESURÉ sur l'arbre de la vague 2 (+4, tous par les portes
     # selectors*/services*) : ACAL997 ``selectors_devis.py`` (relit
     # ``ventes.selectors``/``selectors_calepinage`` pour la fraîcheur de la

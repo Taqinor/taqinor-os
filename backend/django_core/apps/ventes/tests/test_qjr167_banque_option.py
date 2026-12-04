@@ -16,6 +16,7 @@ seulement sur la valeur retournée — exactement le même patron que
 ``test_qjr140_capacite_batterie_option.py``.
 """
 from decimal import Decimal
+from unittest import mock
 
 from django.test import TestCase
 
@@ -115,6 +116,24 @@ class BanqueParOptionTests(TestCase):
         self.assertEqual(avec['nb_packs'], 3)
         self.assertEqual(sans['capacite_utile_totale_kwh'], 5.0)
         self.assertEqual(sans['nb_packs'], 1)
+
+    def test_le_nominal_de_la_fiche_est_servi_a_cote_de_l_utile(self):
+        """04/12/2026 — affichage client : 5,12 kWh nominal (jamais 5,11 dérivé
+        de 4,6 ÷ 0,9) ; l'utile (4,6) reste ce que lit le moteur."""
+        self._ligne('Batterie Dyness DL5.0C', '2', '', 'Q167-NOM')
+        fiche = {'kwh_nominal': 5.12, 'kwh_usable': 4.6, 'dod_pct': 90}
+        with mock.patch('apps.stock.selectors.specs_for_produit',
+                        return_value=fiche):
+            banque = banque_batterie_du_devis(self.devis, 'avec')
+        self.assertEqual(banque['capacite_nominale_pack_kwh'], 5.12)
+        self.assertAlmostEqual(banque['capacite_utile_pack_kwh'], 4.6, places=6)
+
+    def test_sans_nominal_sur_la_fiche_la_cle_vaut_None(self):
+        self._ligne('Batterie LiFePO4 5 kWh', '2', '', 'Q167-NONOM')
+        with mock.patch('apps.stock.selectors.specs_for_produit',
+                        return_value={'kwh_usable': 4.6}):
+            banque = banque_batterie_du_devis(self.devis, 'avec')
+        self.assertIsNone(banque['capacite_nominale_pack_kwh'])
 
     def test_lignes_illisibles_ne_levent_jamais(self):
         class _DevisCasse:

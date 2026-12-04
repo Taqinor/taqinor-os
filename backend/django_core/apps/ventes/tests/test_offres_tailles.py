@@ -880,8 +880,10 @@ class ContratTests(SimpleTestCase):
             declarees |= set((offre.get('avec') or {}).get('batterie') or {})
         self.assertEqual(
             declarees,
+            # Fondateur 04/12/2026 : + `capacite_nominale_kwh` (affichage client,
+            # `offres_tailles_nominal`), absente quand la fiche ne la publie pas.
             {'nb_modules', 'module_kwh', 'capacite_utile_kwh',
-             'remplissage_ok'})
+             'capacite_nominale_kwh', 'remplissage_ok'})
 
     def test_aucune_autonomie_en_HEURES_n_est_promise(self):
         # Le moteur n'en calcule aucune : `couverture_batterie_publique`

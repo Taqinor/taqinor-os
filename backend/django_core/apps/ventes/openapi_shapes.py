@@ -519,6 +519,9 @@ ProposalDataResponse = _ser('PublicProposalData', {
     # D-ACAL-132 (lot 6) — additive : liens « confiance » au calepinage servi
     # seulement (contrat ``contract_samples/visionneuse_soleil.json``).
     'visionneuse_soleil': s.DictField(required=False),
+    # Fondateur 04/12/2026 (D3) — additive : écrêtage de l'onduleur vendu par
+    # option (contrat ``contract_samples/onduleur_ecretage.json``).
+    'onduleur_ecretage': s.DictField(**_souple()),
     'parametres_site': s.DictField(**_souple()),
     'acompte': s.DictField(**_souple()),
     'date_validite': s.CharField(**_souple(allow_blank=True)),

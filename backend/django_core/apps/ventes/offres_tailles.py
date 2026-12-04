@@ -77,6 +77,7 @@ from django.utils import timezone
 
 # D-ENF-ARRONDI-PDF (30/10/2026) — MÊME arrondi d'affichage que le moteur (moitié vers le haut, niveau 6).
 from .quote_engine.montants import arrondi_affichage
+from .offres_tailles_nominal import poser_nominal_composition, poser_nominal_du_devis
 
 logger = logging.getLogger(__name__)
 
@@ -138,7 +139,7 @@ CHAMPS_DERIVES = (
     'prix_ttc', 'prix_par_kwc_ttc', 'economie_annuelle_mad', 'payback_annees',
     'couverture_pct', 'taux_autoconsommation_pct', 'production_annuelle_kwh',
     'economies_cumulees_25_ans_mad', 'puissance_kwc', 'capacite_utile_kwh',
-    'batterie', 'materiel', 'familles', 'familles_diff', 'toit_ok',
+    'capacite_nominale_kwh', 'batterie', 'materiel', 'familles', 'familles_diff', 'toit_ok',
     'est_le_devis', 'recommande', 'titre',
 )
 
@@ -1037,7 +1038,7 @@ def _carte_moteur(contexte, nb_panneaux, config=None, *, avec_servable=True,
                                                bornes),
                 substitutions=substitutions)
             if banque:
-                carte['batterie'] = banque
+                carte['batterie'] = poser_nominal_composition(banque, lignes, substitutions)
         roles = list(getattr(lignes, 'roles', ()) or ())
         materiel = _materiel_de_composition(lignes, roles, substitutions)
         if materiel:
@@ -1333,9 +1334,8 @@ def _carte_du_devis(contexte, data, variante):
         carte['economies_cumulees_25_ans_mad'] = cumul
 
     if variante == 'avec':
-        banque = _banque_du_devis(contexte, kwc)
-        if banque:
-            carte['batterie'] = banque
+        if banque := _banque_du_devis(contexte, kwc):
+            carte['batterie'] = poser_nominal_du_devis(banque, contexte.devis)
     materiel, tout_classe = _materiel_du_devis(contexte.devis, variante)
     if materiel:
         carte['materiel'] = materiel

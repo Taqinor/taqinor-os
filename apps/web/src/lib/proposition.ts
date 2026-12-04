@@ -507,6 +507,11 @@ export interface ProposalResponse {
     capacite_kwh?: number | null;
     nb_batteries_5?: number | null;
     nb_batteries_10?: number | null;
+    nb_modules?: number | null;
+    panneaux_ajoutes?: number | null;
+    toit_accueille?: boolean | null;
+    onduleur_conserve?: boolean | null;
+    onduleur_propose?: string | null;
     nb_panneaux?: number | null;
     puissance_kwc?: number | null;
     prix_ttc?: number | null;
@@ -565,6 +570,7 @@ export interface ProposalResponse {
    */
   couverture_batterie?: {
     capacite_utile_pack_kwh?: unknown;
+    capacite_nominale_pack_kwh?: unknown;
     rendement?: unknown;
     conso_annuelle_kwh?: unknown;
     mois_jours_types?: unknown;
@@ -4548,6 +4554,10 @@ export interface TarifBracketStory {
   residuelKwhMois: number | null;
 }
 
+// Paliers de batterie de la page client et libellés de capacité (nominale payée, fondateur 04/12/2026) : module à part.
+export { paliersBatterie, palierBatterieRetenu, batteryDisplayCapacity, explicationPanneauxAjoutes, palierCapaciteAffichee } from './paliersBatterieClient';
+export type { PalierBatterie } from './paliersBatterieClient';
+
 function finiteOrNull(v: unknown): number | null {
   return typeof v === 'number' && Number.isFinite(v) ? v : null;
 }
@@ -4664,73 +4674,6 @@ export function storageSweepInfo(
   return { paliers, refuse };
 }
 
-// ── P2-C (ordre fondateur 25/08/2026, soir) — SÉLECTEUR DE PALIERS BATTERIE ──
-// « add more than just 2 batteries in the web page battery option ; extra
-// batteries might add extra panels with extra cost, that is still fine ».
-// CONTRAT PROPRE `paliers_batterie` (racine du payload), servi par une lane
-// backend parallèle — distinct de `balayage_stockage` ci-dessus qui alimente
-// le simulateur à curseur ailleurs sur la page.
-
-/**
- * Un palier de capacité batterie du sélecteur public, sanitisé champ par
- * champ : toute valeur non numérique finie devient `null` — jamais un défaut
- * fabriqué. `capaciteKwh` est le seul champ requis (c'est ce qui nomme la
- * pilule) ; un palier sans capacité lisible est ignoré par `paliersBatterie`.
- */
-export interface PalierBatterie {
-  capaciteKwh: number;
-  nbBatteries5: number | null;
-  nbBatteries10: number | null;
-  nbPanneaux: number | null;
-  puissanceKwc: number | null;
-  prixTtc: number | null;
-  economiesAnnuelles: number | null;
-  paybackAnnees: number | null;
-  /** `false` UNIQUEMENT quand le moteur l'affirme explicitement — absent/`true` ⇒ palier servable. */
-  remplissageOk: boolean;
-  /** `true` UNIQUEMENT quand le moteur l'affirme explicitement — c'est le palier du devis réel. */
-  retenu: boolean;
-}
-
-/**
- * Les paliers de capacité batterie du sélecteur public (carte « Avec
- * batterie », section #options). Liste VIDE quand la clé `paliers_batterie`
- * est absente, n'est pas un tableau, ou qu'aucune entrée n'a de
- * `capacite_kwh` lisible — le sélecteur ne rend alors RIEN, la carte reste
- * strictement celle d'aujourd'hui.
- */
-export function paliersBatterie(
-  p: Pick<ProposalResponse, 'paliers_batterie'>,
-): PalierBatterie[] {
-  const raw = p?.paliers_batterie;
-  if (!Array.isArray(raw)) return [];
-  const out: PalierBatterie[] = [];
-  for (const entry of raw) {
-    if (!entry || typeof entry !== 'object') continue;
-    const capaciteKwh = finiteOrNull(entry.capacite_kwh);
-    if (capaciteKwh === null) continue;
-    out.push({
-      capaciteKwh,
-      nbBatteries5: finiteOrNull(entry.nb_batteries_5),
-      nbBatteries10: finiteOrNull(entry.nb_batteries_10),
-      nbPanneaux: finiteOrNull(entry.nb_panneaux),
-      puissanceKwc: finiteOrNull(entry.puissance_kwc),
-      prixTtc: finiteOrNull(entry.prix_ttc),
-      economiesAnnuelles: finiteOrNull(entry.economies_annuelles),
-      paybackAnnees: finiteOrNull(entry.payback_annees),
-      remplissageOk: entry.remplissage_ok !== false,
-      retenu: entry.retenu === true,
-    });
-  }
-  return out;
-}
-
-/** Le palier RETENU pour ce devis — ses chiffres restent ceux du document
- *  officiel, jamais recalculés. `null` quand aucun palier n'est marqué `retenu`
- *  (repli honnête : le sélecteur n'affiche alors aucune pré-sélection « retenue »). */
-export function palierBatterieRetenu(paliers: PalierBatterie[]): PalierBatterie | null {
-  return paliers.find((palier) => palier.retenu) ?? null;
-}
 
 /** Libellés FR des ajouts d'estimation de consommation — mêmes clés que le
  *  moteur horaire interne (chauffe-eau/VE/clim/piscine). */
@@ -4896,6 +4839,11 @@ export interface BatteryFullAutonomy {
 export interface BatteryCoverageInfo {
   /** Capacité UTILE d'un pack DU DEVIS (règle CAPUTIL) — jamais un catalogue. */
   capaciteUtilePackKwh: number;
+  /** Capacité NOMINALE d'un pack (fiche `kwh_nominal`, ex. 5,12) — celle que le
+   *  client PAIE et que la page AFFICHE (décision fondateur 04/12/2026).
+   *  AFFICHAGE SEUL : toute énergie se calcule avec `capaciteUtilePackKwh`.
+   *  `null` quand la fiche ne la publie pas. */
+  capaciteNominalePackKwh: number | null;
   consoAnnuelleKwh: number | null;
   nbPacksMax: number;
   pas: BatteryCoverageStep[];
@@ -4979,6 +4927,10 @@ export function batteryCoverageInfo(
   }
   return {
     capaciteUtilePackKwh: packKwh,
+    capaciteNominalePackKwh: (() => {
+      const nominal = finiteOrNull(b.capacite_nominale_pack_kwh);
+      return nominal !== null && nominal > 0 ? nominal : null;
+    })(),
     consoAnnuelleKwh: finiteOrNull(b.conso_annuelle_kwh),
     nbPacksMax: Math.trunc(
       finiteOrNull(b.nb_packs_max) ?? pas[pas.length - 1].nbPacks),
