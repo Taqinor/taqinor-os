@@ -29,10 +29,11 @@ function RailVertical({ calepinageId, etapeActive, etats, manque, onChoisir, ava
     <nav aria-label="Étapes" data-testid="cal-rail-etapes" className="cal-rail" hidden={cache || undefined}>
       {ETAPES.map((etape) => {
         const nPret = pret?.[etape.cle]
-        const etat = nPret > 0 && etats[etape.cle] === 'fait' ? 'en_cours' : etats[etape.cle]
         const actif = etape.cle === etapeActive
         const aRegler = etape.cle === 'resultats' && refus.length > 0 ? refus.length
           : typeof nPret === 'number' ? nPret : aReglerDeLEtape(manque, etape.cle)
+        // Lot 11 — UN seul état, calculé ici : le compte « N à régler » affiché décide aussi de l'état (jamais « fait » + « N à régler »).
+        const etat = aRegler > 0 && etats[etape.cle] === 'fait' ? 'en_cours' : etats[etape.cle]
         return (
           <button key={etape.cle} type="button" data-testid={`cal-etape-${etape.cle}`}
             data-etat={etat ?? ''} aria-current={actif ? 'step' : undefined}
