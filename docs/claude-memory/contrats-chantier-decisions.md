@@ -93,6 +93,8 @@ bien terminés, signé par le client (protection si le solde n'est pas payé), (
   relire. L'écran affiche « Signé à distance le … à … par … », et le geste s'appelle « Faire signer par WhatsApp »
   tant que l'acte attend la signature. Contrat : `contract_samples/acte_public.json`. Pas construit : prévenir le
   responsable du chantier quand le client signe (une ligne est posée dans l'historique du chantier, sans notification).
+  Choix pris seul, à confirmer par Reda : le plafond du poids des pages est passé de 4 250 à 4 255 Ko (la page pèse
+  5,0 Ko, il restait 4,8 Ko ; règle D-ACAL-177 appliquée telle quelle, mesure du runner arrondie aux 5 Ko, sans marge).
 
 **Why :** Reda a des soldes impayés sur des chantiers posés (≈ 50 090 DH au 23/11) ; son avocat lui a dit de faire
 signer la bonne exécution des travaux.
