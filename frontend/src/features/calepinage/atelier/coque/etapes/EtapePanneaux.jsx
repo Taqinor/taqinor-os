@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { couleurAccesActive } from '@rooflib/shadingEngine'
 import { MODULE_PAR_DEFAUT_ATELIER } from '@roofpro/moduleSelect'
@@ -255,6 +255,23 @@ function CombienDePanneaux({ etat, servi, lectureSeule, g }) {
   // La part de la consommation de la carte « Couvrir la facture » : lue sur le constructeur tant que cette taille est
   // posée, gardée pour cette taille et ce module quand une autre carte est choisie (jamais déduite d'une autre pose).
   const partLue = factureChoisie && cible && figures.panneaux === cible.panneaux ? part(figures) : null
+  // ACAL1331 — lead sans position : la cible des factures arrive APRÈS le premier rendu (le calcul de la conception finit
+  // plus tard). La pose de départ (« le plus de panneaux ») suit alors la facture, UNE fois ; un choix fait à la main
+  // (carte « Le plus de panneaux », retrait d'un panneau → la pose n'est plus « le plus ») n'est jamais remplacé.
+  const calculVu = useRef(false)
+  const aLaMain = useRef(false)
+  const calculEnCours = servi.facture.calculEnCours
+  const cibleServie = cible?.panneaux
+  const departEditable = Boolean(besoin?.editable)
+  useEffect(() => {
+    if (calculEnCours) calculVu.current = true
+    if (!calculVu.current || aLaMain.current || lectureSeule) return
+    if (cibleServie > 0 && departEditable && etat.max) {
+      aLaMain.current = true
+      g.besoin(cibleServie)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [calculEnCours, cibleServie, departEditable, etat.max, lectureSeule])
   const [gardee, setGardee] = useState(null)
   if (partLue && (gardee?.pour !== cible.panneaux || gardee.watt !== figures.watt || gardee.texte !== partLue)) {
     setGardee({ pour: cible.panneaux, watt: figures.watt, texte: partLue })
@@ -358,7 +375,7 @@ function CombienDePanneaux({ etat, servi, lectureSeule, g }) {
         </p>
       )}
       <button type="button" className="cal-pan-option-pose" aria-pressed={max}
-        disabled={lectureSeule || !besoin} onClick={() => { if (!max) g.besoin(BESOIN_MAX) }} data-testid="cal-panneaux-option-max">
+        disabled={lectureSeule || !besoin} onClick={() => { aLaMain.current = true; if (!max) g.besoin(BESOIN_MAX) }} data-testid="cal-panneaux-option-max">
         <span className="cal-pan-option-nom">Le plus de panneaux</span>
         {ligneMax && <span className="cal-pan-option-ligne"><Ligne texte={ligneMax} /></span>}
       </button>

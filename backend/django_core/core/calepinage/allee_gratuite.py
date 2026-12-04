@@ -82,6 +82,14 @@ def chercher_allee_gratuite(surface, parametres, obstacles=(), zones=(),
     haut = allee_max_m if allee_max_m is not None else (ymax - _ymin)
     bas = parametres.allee_m
 
+    if cible == 0 or haut <= bas:
+        # Aucun module posable, ou bande utile vide (retraits >= largeur) :
+        # pas d'allée gratuite à chercher, et ``haut`` serait négatif.
+        return ResultatAlleeGratuite(
+            compte_reference=cible, allee_min_m=bas, allee_max_m=bas,
+            allee_publiable_m=bas, compte_publiable=cible,
+            rangees=tuple(reference.rangees), bascule_verifiee=True)
+
     if _compte(surface, parametres, haut, obstacles, zones).modules >= cible:
         borne = haut
     else:
