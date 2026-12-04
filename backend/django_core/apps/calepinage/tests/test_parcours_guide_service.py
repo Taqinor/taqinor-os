@@ -9,6 +9,8 @@ Run :
 """
 from __future__ import annotations
 
+import contextlib
+
 import json
 import pathlib
 import unittest
@@ -254,9 +256,17 @@ class PompageDansLeRailTest(unittest.TestCase):
         calepinage = mock.Mock(roof_layout={'zones': []}, devis_id=None)
         servi = {'pose': {'total_modules': 12},
                  'avertissements': ['onduleur non désigné : le dimensionnement électrique est OMIS']}
-        with mock.patch('apps.calepinage.selectors.resultat_servi', return_value=servi),                 mock.patch('apps.calepinage.services.electrique.evaluation_electrique',
-                           side_effect=AssertionError("pas d'onduleur à évaluer pour un pompage")),                 mock.patch('apps.calepinage.services.layout.layout_decrit_une_geometrie', return_value=True),                 mock.patch('apps.calepinage.services.pret_a_envoyer._pompage', return_value=True),                 mock.patch('apps.calepinage.services.pret_a_envoyer.agreger',
-                           return_value={'controles': []}):
+        patches = [
+            mock.patch('apps.calepinage.selectors.resultat_servi', return_value=servi),
+            mock.patch('apps.calepinage.services.electrique.evaluation_electrique',
+                       side_effect=AssertionError("pas d'onduleur à évaluer pour un pompage")),
+            mock.patch('apps.calepinage.services.layout.layout_decrit_une_geometrie', return_value=True),
+            mock.patch('apps.calepinage.services.pret_a_envoyer._pompage', return_value=True),
+            mock.patch('apps.calepinage.services.pret_a_envoyer.agreger', return_value={'controles': []}),
+        ]
+        with contextlib.ExitStack() as pile:
+            for patch in patches:
+                pile.enter_context(patch)
             etat = parcours_guide.etat_du_parcours(calepinage)
         electrique = {e['cle']: e['etat'] for e in etat['etapes']}['electrique']
         self.assertEqual(electrique, 'fait')

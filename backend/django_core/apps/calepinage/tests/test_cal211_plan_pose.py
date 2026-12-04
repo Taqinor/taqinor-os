@@ -808,9 +808,9 @@ class CotesDeRiveSansChevauchementTest(SimpleTestCase):
                     continue
                 self.assertFalse(a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3], (a, b))
 
-
     def feuille_large(self, largeur, hauteur, pose, centres):
-        """Un grand pan (échelle de feuille réduite) : mêmes modules que ``feuille``, pan de ``largeur`` × ``hauteur`` m."""
+        """Un grand pan (échelle de feuille réduite) : mêmes modules que ``feuille``,
+        pan de ``largeur`` × ``hauteur`` m."""
         from apps.calepinage.services.planche_pan import _feuille_de_pan
 
         pan = pan_de_10_sur_6(pose)
