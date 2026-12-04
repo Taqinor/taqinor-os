@@ -94,3 +94,49 @@ class RatioEcretageTest(SimpleTestCase):
         self.assertIsNone(servi['ratio_dc_ac']['ecretage_pct'])
         self.assertEqual(servi['ratio_dc_ac']['ecretage_methode'],
                          MOTIF_ECRETAGE_SANS_SERIE)
+
+
+class EcretageOnduleurImposeTest(SimpleTestCase):
+    """Fondateur 04/12/2026 (D1) — l'écrêtage d'un onduleur IMPOSÉ (celui
+    des lignes du devis), par une simulation À BLANC, et sa mise à l'échelle
+    d'un champ agrandi (``services.ecretage_devis``)."""
+
+    def _impose(self, ac_kw):
+        from unittest import mock
+
+        from apps.calepinage.services import ecretage_devis
+
+        pivot = _Calepinage(layout=copy.deepcopy(LAYOUT))
+
+        def simuler(cal, **kwargs):
+            kwargs.pop('client', None)
+            return simuler_calepinage(cal, client=_ClientParOrientation(1000.0),
+                                      reglages=REGLAGES, **kwargs)
+
+        with mock.patch.object(ecretage_devis, 'materiel_onduleur_impose',
+                               return_value=(_materiel(ac_kw), 9.0)):
+            sortie = ecretage_devis.ecretage_onduleur_impose(
+                pivot, produit_id=1, ac_kw_total=ac_kw, simuler=simuler)
+        self.assertIsNone(pivot.resultat)  # à blanc : rien d'écrit
+        return sortie
+
+    def test_lit_l_etape_de_la_simulation_a_blanc(self):
+        sortie = self._impose(5.0)
+        self.assertGreater(sortie['pct'], 0.0)
+        self.assertGreater(sortie['kwh_an'], 0.0)
+        self.assertEqual(sortie['kwc'], 9.0)
+        self.assertTrue(sortie['histogramme']['classes'])
+        self.assertLess(self._impose(8.0)['pct'], sortie['pct'])
+
+    def test_mise_a_l_echelle_de_l_histogramme(self):
+        from apps.calepinage.services.ecretage_devis import ecretage_mis_a_l_echelle
+
+        sortie = self._impose(5.0)
+        meme = ecretage_mis_a_l_echelle(sortie['histogramme'], 1.0)
+        # Approximation par milieu de classe : proche du calcul heure par heure.
+        self.assertAlmostEqual(meme['pct'], sortie['pct'], delta=1.0)
+        plus = ecretage_mis_a_l_echelle(sortie['histogramme'], 1.3)
+        self.assertGreater(plus['pct'], meme['pct'])
+        superieur = ecretage_mis_a_l_echelle(sortie['histogramme'], 1.0, borne_kw=8.0)
+        self.assertLess(superieur['kwh_an'], meme['kwh_an'])
+        self.assertIsNone(ecretage_mis_a_l_echelle({}, 1.0))

@@ -704,7 +704,7 @@ def echelle_paliers_batterie(devis, *, plancher_vendu=False, ttc_offert=None):
     banque vendue garde le champ vendu tel quel ; une banque plus grande prend
     ``max(vendu, champ_minimal)``. Chaque palier porte en plus
     ``panneaux_ajoutes``, ``toit_accueille``, ``onduleur_conserve`` et
-    ``onduleur_propose`` (:func:`_echelle_plancher_vendu`) et son prix est
+    ``onduleur_propose`` (``paliers_plancher_vendu``, D2 : écrêtage simulé) et son prix est
     ancré sur ``ttc_offert`` (TTC de l'option « avec » servi au client) : seul
     l'ÉCART de lignes (batteries, panneaux ajoutés avec ce qui se chiffre au
     panneau, onduleur quand il change) est ajouté, remisé comme le devis.
@@ -833,101 +833,6 @@ def _borne_champ_echelle(devis, panneaux_parite):
     return min(plafond, int(math.ceil(panneaux_parite * FACTEUR_MAX_FALAISE)))
 
 
-def _champ_vendu_du_devis(devis):
-    """``(panneaux, watt)`` du champ VENDU par l'option « avec » de ce devis,
-    ou ``(None, None)``. Lecture ``panneaux_et_watt_lu`` (celle du moteur de
-    devis) sur :func:`lignes_vendues_de_l_option` — jamais une seconde
-    dérivation ; ``watt`` ``None`` quand il est illisible."""
-    try:
-        from apps.ventes.quote_engine.lignes_classement import panneaux_et_watt_lu
-        panneaux, watt = panneaux_et_watt_lu(lignes_vendues_de_l_option(devis, 'avec'))
-    except Exception:  # noqa: BLE001 — un aperçu ne casse jamais un écran (D-ENF22-BLE001)
-        logger.warning('champ vendu illisible sur %s',
-                       getattr(devis, 'reference', '?'), exc_info=True)
-        return None, None
-    panneaux = int(panneaux or 0)
-    watt = _num(watt)
-    return (panneaux if panneaux > 0 else None), (watt if watt > 0 else None)
-
-
-def _couts_composition(lignes, taux_tva, company=None):
-    """Coûts TTC CATALOGUE d'une composition, par rôle : ``batterie``,
-    ``onduleur`` (rôles ``core.product_roles.est_onduleur_devis``) et
-    ``total`` — TVA de la ligne (``_facteur_ttc_ligne``), la même que
-    ``_lire_composition``."""
-    from apps.ventes.dimensionnement import _facteur_ttc_ligne
-    from core.product_roles import est_onduleur_devis
-    roles = list(getattr(lignes, 'roles', ()) or ())
-    couts = {'batterie': 0.0, 'onduleur': 0.0, 'total': 0.0}
-    for index, ligne in enumerate(lignes or ()):
-        role = roles[index] if index < len(roles) else None
-        montant = (_num(getattr(ligne, 'quantite', 0))
-                   * _num(getattr(ligne, 'prix_unitaire', 0))
-                   * _facteur_ttc_ligne(getattr(ligne, 'produit', None),
-                                        getattr(ligne, 'designation', '') or '',
-                                        taux_tva, company))
-        couts['total'] += montant
-        if role == 'batterie':
-            couts['batterie'] += montant
-        elif est_onduleur_devis(role):
-            couts['onduleur'] += montant
-    return {cle: round(valeur, 2) for cle, valeur in couts.items()}
-
-
-def _equipement_vendu(devis, taux_tva):
-    """Ce que l'option « avec » VEND, lu sur ses lignes : coûts TTC BRUTS
-    (quantité × P.U. × TVA de la ligne, avant remise) des batteries et des
-    onduleurs, et la puissance onduleur TOTALE (kW du nom × quantité, la
-    lecture de ``_lire_composition``) — ``kw`` ``None`` si illisible."""
-    from apps.ventes.dimensionnement import _facteur_ttc_ligne
-    from apps.ventes.domain.catalogue import _parse_kw
-    from apps.ventes.domain.classe_ligne import est
-    from apps.ventes.solar_classification import is_any_inverter, is_battery
-    vendu = {'batterie_ttc': 0.0, 'onduleur_ttc': 0.0, 'kw': 0.0}
-    kw_lisible = True
-    for ligne in lignes_vendues_de_l_option(devis, 'avec'):
-        designation = getattr(ligne, 'designation', '') or ''
-        montant = (_num(ligne.quantite) * _num(ligne.prix_unitaire)
-                   * _facteur_ttc_ligne(getattr(ligne, 'produit', None), designation,
-                                        taux_tva, getattr(devis, 'company', None)))
-        # L'onduleur d'abord : « Onduleur hybride … compatible batterie » est
-        # aussi lu batterie par ``is_battery`` (mots-clés).
-        if est(ligne, is_any_inverter, lambda d=designation: is_any_inverter(d), devis=devis):
-            vendu['onduleur_ttc'] += montant
-            kw = _parse_kw(designation)
-            if kw:
-                vendu['kw'] += kw * _num(ligne.quantite)
-            else:
-                kw_lisible = False
-        elif est(ligne, is_battery, lambda d=designation: is_battery(d), devis=devis):
-            vendu['batterie_ttc'] += montant
-    vendu = {cle: round(valeur, 2) for cle, valeur in vendu.items()}
-    if not kw_lisible or vendu['kw'] <= 0:
-        vendu['kw'] = None
-    return vendu
-
-
-def _prix_ancre_sur_le_devis(ttc_offert, facteur, ecart_catalogue):
-    """Fondateur 04/12/2026 — prix d'un palier de la page client : le TTC de
-    l'option « avec » + facteur de remise du devis × écart CATALOGUE des seules
-    lignes qui changent, arrondi au dirham (moitié vers le haut) — la formule
-    de ``public.payload_batterie._ancrer_paliers_sur_le_devis`` pour le
-    curseur. Écart nul ⇒ le TTC tel quel. ``None`` si le TTC est illisible ou
-    si le prix ne serait pas strictement positif."""
-    from decimal import ROUND_HALF_UP, Decimal
-    try:
-        total = float(ttc_offert)
-    except (TypeError, ValueError):
-        return None
-    if not math.isfinite(total) or total <= 0:
-        return None
-    if abs(_num(ecart_catalogue)) < 0.005:
-        return total
-    prix = float(Decimal(str(total + float(facteur or 1.0) * _num(ecart_catalogue))
-                         ).quantize(Decimal('1'), rounding=ROUND_HALF_UP))
-    return prix if prix > 0 else None
-
-
 def _echelle_paliers_batterie(devis, plancher_vendu=False, ttc_offert=None):
     """Le calcul de :func:`echelle_paliers_batterie`, sans son filet."""
     from apps.ventes.domain.regles_calcul import calcul_corrige
@@ -988,14 +893,11 @@ def _echelle_paliers_batterie(devis, plancher_vendu=False, ttc_offert=None):
     taux_tva = sonde_devis.taux_tva
     # Fondateur 04/12/2026 — page client : le champ VENDU est un plancher.
     # Le wattage du champ (kWc simulé et publié) est celui LU sur les lignes ;
-    # le wattage catalogue ne sert qu'à composer.
-    watt_champ = panel_watt
-    panneaux_vendus = None
-    if plancher_vendu:
-        panneaux_vendus, watt_vendu = _champ_vendu_du_devis(devis)
-        if panneaux_vendus is None:
-            return []
-        watt_champ = watt_vendu or panel_watt
+    # le wattage catalogue ne sert qu'à composer (``paliers_plancher_vendu``).
+    from apps.ventes.domain import paliers_plancher_vendu as _plancher
+    if (champ_vendu := _plancher.champ_plancher(devis, plancher_vendu, panel_watt)) is None:
+        return []
+    panneaux_vendus, watt_champ = champ_vendu
 
     def composer(panneaux, kwc, cible, journal):
         """Une composition catalogue AVEC batterie, ou ``None`` — jamais une
@@ -1018,8 +920,7 @@ def _echelle_paliers_batterie(devis, plancher_vendu=False, ttc_offert=None):
     max_champ = _borne_champ_echelle(devis, panneaux_parite)
     # Page client : la borne SANS toit, pour dire si c'est le toit qui arrête
     # un palier ; jamais sous le champ vendu.
-    borne_sans_toit = (max(max_champ, panneaux_vendus)
-                       if panneaux_vendus is not None else max_champ)
+    borne_sans_toit = max(max_champ, panneaux_vendus or 0)
     # LA BORNE DE TOIT EST LA CONTENANCE, PAS LE DESSIN (fondateur, 26/08/2026).
     #
     # Elle valait ``plafond_toit_du_devis``, c'est-à-dire le nombre de panneaux
@@ -1040,9 +941,7 @@ def _echelle_paliers_batterie(devis, plancher_vendu=False, ttc_offert=None):
     contenance_toit = contenance_toit_du_devis(devis)
     if contenance_toit:
         max_champ = min(max_champ, int(contenance_toit))
-    max_champ = max(1, max_champ)
-    if panneaux_vendus is not None:
-        max_champ = max(max_champ, panneaux_vendus)  # jamais sous le vendu
+    max_champ = max(1, max_champ, panneaux_vendus or 0)  # jamais sous le vendu
 
     # ── L'ÉCHELLE DES CAPACITÉS, DÉRIVÉE DU CATALOGUE ────────────────────────
     kwc_max = max_champ * panel_watt / 1000.0
@@ -1093,8 +992,7 @@ def _echelle_paliers_batterie(devis, plancher_vendu=False, ttc_offert=None):
                 continue
             reels[cible] = capacite
             vues[cible] = vue
-            batteries[cible] = _couts_composition(lignes, taux_tva,
-                                                  sonde_devis.company)
+            batteries[cible] = _plancher.couts_composition(lignes, taux_tva, sonde_devis.company)
             puissances = puissances_batterie_des_lignes(  # AMOT128 : niveau du devis
                 lignes, roles=getattr(lignes, 'roles', None), devis=devis)
             bornes[capacite] = {
@@ -1162,21 +1060,20 @@ def _echelle_paliers_batterie(devis, plancher_vendu=False, ttc_offert=None):
         """Un palier de l'échelle, au format EXACT du contrat. ``prix`` : le
         prix ancré sur le devis de la page client (fondateur 04/12/2026), qui
         remplace le prix de la composition complète ; ``extra`` : les clés que
-        la page client ajoute (:func:`_echelle_plancher_vendu`)."""
+        la page client ajoute (``paliers_plancher_vendu``)."""
         vue, palier = entree['vue'], entree['palier']
         capacite = round(_num(entree['capacite_kwh']), 2)
         # MÊME base de prix que la carte du devis : la composition catalogue
         # est brute, le devis est remisé. Sans ce facteur, l'écart entre deux
         # pilules d'un devis remisé était faux (bases mélangées).
         # AMOT59 — LE prix de vente partagé (remise du devis + palier).
-        if prix is not None:
-            cout = prix
-        elif _corrige:
+        if _corrige:
             cout = prix_client_composition(vue.get('cout_ttc'), devis,
                                            facteur=facteur_remise) or 0.0
         else:
             # Règles d'origine (avant AMOT59) : coût × remise, sans palier.
             cout = float(quantize_mad(_num(vue.get('cout_ttc')) * facteur_remise))
+        cout = prix if prix is not None else cout  # page client : prix ancré sur le devis
         economie = round(_num(palier['economie_mad']), 2)
         cinq, dix = _compter_modules_batterie(vue.get('lignes'))
         # A1 (revue adversariale Fable, 26/08/2026) — GÉNÉRALISATION additive :
@@ -1186,7 +1083,7 @@ def _echelle_paliers_batterie(devis, plancher_vendu=False, ttc_offert=None):
         # anciennes clés ne bougent pas (rétrocompatibilité contrat PACT10).
         nb_modules, module_kwh = _compter_modules_batterie_generique(
             vue.get('lignes'))
-        palier_rendu = {
+        return {
             'capacite_kwh': capacite,
             'nb_batteries_5': cinq,
             'nb_batteries_10': dix,
@@ -1210,24 +1107,20 @@ def _echelle_paliers_batterie(devis, plancher_vendu=False, ttc_offert=None):
             'remplissage_ok': bool(remplissage_ok),
             'retenu': bool(capacite_retenue is not None
                            and abs(capacite - _num(capacite_retenue)) < 0.05),
+            **(extra or {}),
         }
-        if extra:
-            palier_rendu.update(extra)
-        return palier_rendu
 
     if panneaux_vendus is not None:
-        import types
-        return _echelle_plancher_vendu(types.SimpleNamespace(
-            cibles=cibles,
-            par_cible=lambda n: (sonder(n) or {}).get('par_cible') or {},
-            remplit=remplit, champ_minimal=champ_minimal, rendu=rendu,
-            panneaux_vendus=panneaux_vendus, watt_champ=watt_champ,
-            max_champ=max_champ, borne_sans_toit=borne_sans_toit,
-            contenance=(int(contenance_toit) if contenance_toit else None),
-            capacite_retenue=capacite_retenue, facteur=facteur_remise,
-            ttc_offert=ttc_offert,
-            vendu=_equipement_vendu(devis, taux_tva)))
+        return _plancher.echelle_plancher_vendu(_plancher.contexte_plancher(
+            devis, (cibles, sonder, remplit, champ_minimal, rendu),
+            (panneaux_vendus, watt_champ, max_champ, borne_sans_toit, contenance_toit),
+            (capacite_retenue, facteur_remise, ttc_offert, taux_tva)))
+    return _echelle_libre(cibles, sonder, champ_minimal, rendu, max_champ)
 
+
+def _echelle_libre(cibles, sonder, champ_minimal, rendu, max_champ):
+    """L'échelle INTERNE (re-dimensionnement libre) de
+    :func:`_echelle_paliers_batterie` — sortie telle quelle de sa fin (C20)."""
     echelle = []
     capacites_vues = set()
     depart = 1
@@ -1266,154 +1159,6 @@ def _echelle_paliers_batterie(devis, plancher_vendu=False, ttc_offert=None):
         elif len(echelle) >= MAX_PALIERS_ECHELLE + 1:
             # Aucun palier retenu (le moteur n'a désigné aucun optimum avec) :
             # l'écran reste tout de même borné.
-            break
-    return echelle
-
-
-def _toit_accueille(panneaux, contenance):
-    """``True``/``False`` : ce champ tient-il dans la contenance MESURÉE du
-    toit ? ``None`` sans contenance connue — jamais inventé."""
-    if not contenance:
-        return None
-    return int(panneaux) <= int(contenance)
-
-
-def _echelle_plancher_vendu(ctx):
-    """Fondateur 04/12/2026 — l'échelle de la PAGE CLIENT, champ vendu en
-    plancher. ``ctx`` porte les sondes de :func:`_echelle_paliers_batterie`
-    (``par_cible(n)``, ``remplit``, ``champ_minimal``, ``rendu``) et les
-    lectures du devis (``panneaux_vendus``, ``watt_champ``, ``max_champ``,
-    ``borne_sans_toit``, ``contenance``, ``capacite_retenue``, ``facteur``,
-    ``ttc_offert``, ``vendu`` = :func:`_equipement_vendu`).
-
-    PANNEAUX. Banque ≤ banque vendue : le champ vendu, tel quel (le palier
-    retenu reste exactement le devis). Banque plus grande :
-    ``max(vendu, champ_minimal)`` — la règle « chaque batterie se remplit »,
-    jamais sous le vendu. Si même le champ maximal ne remplit pas, le palier
-    est montré au champ maximal, ``remplissage_ok`` faux, puis l'échelle
-    s'arrête (comme l'échelle historique).
-
-    CLÉS AJOUTÉES. ``panneaux_ajoutes`` (≥ 0) ; ``toit_accueille`` (le champ
-    tient dans la contenance mesurée ; ``False`` aussi quand c'est le toit qui
-    empêche de remplir la banque ; ``None`` sans calepinage mesuré) ;
-    ``onduleur_conserve`` (la règle des 80 % du fondateur,
-    ``dimensionnement.RATIO_ONDULEUR_MIN`` : kW onduleur vendu ≥ 80 % du kWc
-    du palier ; ``None`` si la puissance vendue est illisible ; toujours vrai
-    sans panneau ajouté) ; ``onduleur_propose`` (désignation de l'onduleur
-    que la composition du palier retient, seulement quand il n'est pas
-    conservé).
-
-    PRIX. ``ttc_offert`` + facteur × écart CATALOGUE : batteries du palier −
-    batteries de référence (palier retenu, sinon lignes vendues) ; avec des
-    panneaux ajoutés, + l'écart de ce qui n'est ni batterie ni onduleur entre
-    la composition du palier et celle de référence au champ vendu (panneaux,
-    structure, pose et accessoires au panneau) ; onduleur non conservé, +
-    onduleur de la composition − onduleur vendu. TTC illisible ⇒ prix de la
-    composition (repli d'avant)."""
-    from apps.ventes.dimensionnement import RATIO_ONDULEUR_MIN
-
-    vendus = ctx.panneaux_vendus
-    retenue = ctx.capacite_retenue
-    au_vendu = ctx.par_cible(vendus)
-
-    choisis = []  # (entree, panneaux, remplissage_ok, toit)
-    capacites_vues = set()
-    depart = vendus
-    for cible in ctx.cibles:
-        arret = False
-        entree_vendu = au_vendu.get(cible)
-        if (retenue is not None and entree_vendu is not None
-                and _num(entree_vendu['capacite_kwh']) <= _num(retenue) + 0.05):
-            panneaux = vendus
-            remplit = ctx.remplit(panneaux, cible) is True
-            toit = _toit_accueille(panneaux, ctx.contenance)
-        else:
-            besoin = ctx.champ_minimal(cible, depart)
-            if besoin is None:
-                arret = True
-                panneaux = ctx.max_champ
-                remplit = False
-                toit = _toit_accueille(panneaux, ctx.contenance)
-                if (ctx.contenance and ctx.borne_sans_toit > ctx.max_champ
-                        and ctx.remplit(ctx.borne_sans_toit, cible) is True):
-                    toit = False  # le toit, et lui seul, empêche de remplir
-            else:
-                panneaux = max(vendus, int(besoin))
-                depart = panneaux
-                remplit = ctx.remplit(panneaux, cible) is True
-                toit = _toit_accueille(panneaux, ctx.contenance)
-        entree = ctx.par_cible(panneaux).get(cible)
-        if entree is None:
-            if arret:
-                break
-            continue
-        capacite = round(_num(entree['capacite_kwh']), 2)
-        if capacite not in capacites_vues:
-            capacites_vues.add(capacite)
-            choisis.append((entree, panneaux, remplit, toit))
-        if arret:
-            break
-    if not choisis:
-        return []
-
-    def est_retenu(entree):
-        return bool(retenue is not None and abs(
-            round(_num(entree['capacite_kwh']), 2) - _num(retenue)) < 0.05)
-
-    vendu = ctx.vendu or {}
-    retenus = [e for e, n, _r, _t in choisis if est_retenu(e) and n == vendus]
-    reference = retenus[0] if retenus else next(iter(au_vendu.values()), None)
-    batterie_ref = (retenus[0]['couts']['batterie'] if retenus
-                    else _num(vendu.get('batterie_ttc')))
-    reste_ref = (None if reference is None else
-                 reference['couts']['total'] - reference['couts']['batterie']
-                 - reference['couts']['onduleur'])
-    kw_vendu = vendu.get('kw')
-
-    echelle = []
-    apres_retenu = 0
-    for entree, panneaux, remplit, toit in choisis:
-        couts = entree['couts']
-        ajoutes = max(0, int(panneaux) - int(vendus))
-        if ajoutes == 0:
-            conserve = True
-        elif kw_vendu is None:
-            conserve = None
-        else:
-            kwc = panneaux * ctx.watt_champ / 1000.0
-            conserve = kw_vendu >= RATIO_ONDULEUR_MIN * kwc - 1e-9
-        ecart = couts['batterie'] - batterie_ref
-        prix_ok = True
-        if ajoutes > 0:
-            if reste_ref is None:
-                prix_ok = False
-            else:
-                ecart += (couts['total'] - couts['batterie']
-                          - couts['onduleur']) - reste_ref
-        if conserve is False:
-            ecart += couts['onduleur'] - _num(vendu.get('onduleur_ttc'))
-        propose = None
-        if conserve is False:
-            vue = entree.get('vue') or {}
-            quantite = int(_num(vue.get('onduleur_quantite')))
-            propose = vue.get('onduleur')
-            if propose and quantite > 1:
-                propose = '%d × %s' % (quantite, propose)
-        palier = ctx.rendu(
-            entree, panneaux, remplit,
-            prix=(_prix_ancre_sur_le_devis(ctx.ttc_offert, ctx.facteur, ecart)
-                  if prix_ok else None),
-            extra={'panneaux_ajoutes': ajoutes, 'toit_accueille': toit,
-                   'onduleur_conserve': conserve,
-                   'onduleur_propose': propose})
-        echelle.append(palier)
-        if palier['retenu']:
-            apres_retenu = 0
-        elif any(p['retenu'] for p in echelle):
-            apres_retenu += 1
-            if apres_retenu >= MAX_PALIERS_ECHELLE:
-                break
-        elif len(echelle) >= MAX_PALIERS_ECHELLE + 1:
             break
     return echelle
 

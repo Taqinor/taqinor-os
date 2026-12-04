@@ -59,7 +59,7 @@ from .public.payload_horaire import (
 from .public.payload_variantes import (
     _gammes_public, _remplace_par_public, _variant_summaries,
 )
-from .public.visionneuse_soleil import visionneuse_soleil_publique
+from .public.blocs_calepinage import poser_blocs_calepinage
 from .quote_engine import clean_pdf_options, generate_premium_devis_pdf
 from .utils.anticopie import (
     LIBELLE_KIT as _LIBELLE_KIT,
@@ -1821,12 +1821,11 @@ def proposal_data(request, token):
                 devis, _offres_tailles, _roof_layout_public,
                 _sld_public is not None, _resid_public)) is not None:
             payload['calepinage_options'] = _calepinage_options
-        # D-ACAL-132 (lot 6) — la visionneuse au soleil : liens « confiance » au
-        # calepinage servi seulement, clé ABSENTE sinon (contrat
-        # ``visionneuse_soleil.json``). Une ligne logique (E701) : la fonction-mur
-        # ne grossit pas (C20) ; le bloc du dessus en rend une par son walrus.
-        if (_soleil := visionneuse_soleil_publique(
-                devis, _roof_layout_public, niveau)) is not None: payload['visionneuse_soleil'] = _soleil  # noqa: E701
+        # D-ACAL-132 (lot 6) — la visionneuse au soleil ; fondateur 04/12/2026 (D3) —
+        # l'écrêtage de l'onduleur vendu, avec le bloc d'économies. Clés ABSENTES sans
+        # donnée (contrats ``visionneuse_soleil.json``, ``onduleur_ecretage.json``).
+        poser_blocs_calepinage(payload, devis, data, _roof_layout_public, niveau,
+                               _section_servie(link, 'economies'))
         # AUDIT #23 — `parametres_site` : l'annexe « paramètres du site »
         # (orientation/inclinaison du pan principal, source d'irradiation
         # NOMMÉE, résumé des chaînes déjà publiques, ombrage seulement s'il a

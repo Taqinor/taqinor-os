@@ -237,6 +237,7 @@
       "max": {"origine": "derive", "nb_panneaux_dessines": 20, "plafonne": true}
     },
     "visionneuse_soleil": {"version": 1, "zones": [{"index": 0, "id": "zone-1", "acces": [0.981, 0.874, null], "calcule_le": "2026-11-20T09:14:05.000Z"}], "environnement": [{"kind": "arbre", "centerLng": -7.6195, "centerLat": 33.5741, "heightM": 7.5, "crownDiameterM": 5, "evergreen": true}], "instant_choisi": null},
+    "onduleur_ecretage": {"avec": {"option": "avec", "afficher": true, "perte_pct": 3.4, "perte_kwh_an": 680.0, "vendu": {"designation": "Onduleur hybride Deye 10kW Monophasé", "kw": 10.0, "quantite": 1}, "superieur": {"designation": "Onduleur hybride Deye 12kW Monophasé", "kw": 12.0, "surcout_ttc": 4200.0}, "gain_kwh_an": 610.0, "gain_mad_an": 310.0, "payback_surcout_annees": 13.9, "payback_installation_annees": 6.2, "recommande": false}, "sans": {"option": "sans", "afficher": false, "perte_pct": 0.2, "perte_kwh_an": 41.0, "vendu": {"designation": "Onduleur réseau Huawei 15kW Triphasé", "kw": 15.0, "quantite": 1}, "superieur": null, "gain_kwh_an": null, "gain_mad_an": null, "payback_surcout_annees": null, "payback_installation_annees": 4.8, "recommande": false}},
     "parametres_site": {
       "orientation": "Sud", "inclinaison_deg": 30, "source_irradiation": "PVGIS"
     },

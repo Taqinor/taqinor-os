@@ -56,7 +56,7 @@ from apps.ventes.tests.test_split_devis_domaine import module_de
 # appellent entre eux. `apps.ventes.dimensionnement` ne fait que les
 # ré-exporter par un import de niveau module — un cliché, qu'un patch ne
 # traverse pas.
-from apps.ventes.domain import dimensionnement_devis
+from apps.ventes.domain import dimensionnement_devis, paliers_plancher_vendu
 from apps.ventes.models import Devis, LigneDevis
 from apps.ventes.utils.options import (
     AVEC_BATTERIE, SANS_BATTERIE, filter_lines_for_option, option_lines,
@@ -1692,16 +1692,24 @@ CLES_PAGE_CLIENT = {'panneaux_ajoutes', 'toit_accueille', 'onduleur_conserve',
 
 
 class EchellePlancherVenduTests(SimpleTestCase):
-    """``_echelle_plancher_vendu`` sur des sondes DOUBLURES : le champ vendu
-    est un plancher, le toit et l'onduleur sont dits, le prix est ancré sur le
-    TTC du devis (fondateur 04/12/2026)."""
+    """``paliers_plancher_vendu.echelle_plancher_vendu`` sur des sondes
+    DOUBLURES : le champ vendu est un plancher, le toit est dit, l'onduleur se
+    juge par l'ÉCRÊTAGE SIMULÉ (D2, jamais la règle des 80 %), le prix est
+    ancré sur le TTC du devis (fondateur 04/12/2026)."""
 
     PRIX_MODULE = 19200.0     # catalogue TTC d'un module 5 kWh
     PAR_PANNEAU = 1500.0      # panneau + ce qui se chiffre au panneau
     ONDULEUR_VENDU = 20400.0  # TTC brut de l'onduleur des lignes vendues
+    SUPERIEUR = {'designation': 'Onduleur hybride Deye 12kW', 'prix_ttc': 26000.0,
+                 'quantite': 1}
+
+    @staticmethod
+    def _ecretage(table):
+        """pct d'écrêtage par nombre de panneaux (550 W)."""
+        return lambda kwc: table.get(int(round(kwc * 1000 / 550.0)))
 
     def _ctx(self, besoins, *, contenance=None, max_champ=40,
-             borne_sans_toit=40, kw_vendu=8.0, vendus=16):
+             borne_sans_toit=40, ecretage=None, superieur=None, vendus=16):
         modules = {4.6: 1, 9.2: 2, 13.8: 3}
 
         def entree(cible, n):
@@ -1739,11 +1747,12 @@ class EchellePlancherVenduTests(SimpleTestCase):
             borne_sans_toit=borne_sans_toit, contenance=contenance,
             capacite_retenue=4.6, facteur=0.9, ttc_offert=100000.0,
             vendu={'batterie_ttc': self.PRIX_MODULE,
-                   'onduleur_ttc': self.ONDULEUR_VENDU, 'kw': kw_vendu})
+                   'onduleur_ttc': self.ONDULEUR_VENDU},
+            ecretage=ecretage, superieur=superieur)
 
     def test_un_besoin_sous_le_vendu_garde_le_vendu(self):
         """(a) 16 vendus, la banque suivante se remplirait avec 15 : 16."""
-        echelle = dimensionnement_devis._echelle_plancher_vendu(
+        echelle = paliers_plancher_vendu.echelle_plancher_vendu(
             self._ctx({4.6: 12, 9.2: 15}))
         self.assertEqual([p['nb_panneaux'] for p in echelle], [16, 16])
         self.assertEqual([p['panneaux_ajoutes'] for p in echelle], [0, 0])
@@ -1752,38 +1761,64 @@ class EchellePlancherVenduTests(SimpleTestCase):
         self.assertAlmostEqual(echelle[1]['prix_ttc'], 100000.0 + 0.9 * self.PRIX_MODULE,
                                delta=0.5)
 
-    def test_panneau_ajoute_toit_et_onduleur_dits_prix_de_l_ecart(self):
-        """(b) +1 panneau : le toit mesuré l'accueille, l'onduleur vendu
-        (8 kW ≥ 80 % de 17 × 550 W) est conservé ; (c) +6 : l'onduleur ne
-        suffit plus, l'onduleur de la composition est proposé et chiffré."""
-        echelle = dimensionnement_devis._echelle_plancher_vendu(
-            self._ctx({4.6: 12, 9.2: 17, 13.8: 22}, contenance=30))
+    def test_ecretage_sous_2_pct_garde_au_dessus_propose_le_superieur(self):
+        """D2 — +1 panneau : écrêtage simulé 0,5 % ≤ 2 % ⇒ onduleur conservé ;
+        +6 : 3 % > 2 % ⇒ le modèle SUPÉRIEUR est proposé et son écart chiffré
+        (jamais l'onduleur de la composition)."""
+        echelle = paliers_plancher_vendu.echelle_plancher_vendu(self._ctx(
+            {4.6: 12, 9.2: 17, 13.8: 22}, contenance=30,
+            ecretage=self._ecretage({16: 0.2, 17: 0.5, 22: 3.0}), superieur=self.SUPERIEUR))
         vendu, plus_un, plus_six = echelle
         self.assertEqual((vendu['nb_panneaux'], vendu['prix_ttc']), (16, 100000.0))
         self.assertIs(vendu['onduleur_conserve'], True)
         self.assertIs(vendu['toit_accueille'], True)
 
         self.assertEqual(plus_un['panneaux_ajoutes'], 1)
-        self.assertIs(plus_un['toit_accueille'], True)
         self.assertIs(plus_un['onduleur_conserve'], True)
         self.assertIsNone(plus_un['onduleur_propose'])
-        self.assertTrue(plus_un['remplissage_ok'])
         self.assertAlmostEqual(plus_un['prix_ttc'],
                                100000.0 + 0.9 * (self.PRIX_MODULE + self.PAR_PANNEAU),
                                delta=0.5)
 
         self.assertEqual(plus_six['panneaux_ajoutes'], 6)
         self.assertIs(plus_six['onduleur_conserve'], False)
-        self.assertEqual(plus_six['onduleur_propose'], 'Onduleur hybride 12kW')
+        self.assertEqual(plus_six['onduleur_propose'], 'Onduleur hybride Deye 12kW')
         ecart = (2 * self.PRIX_MODULE + 6 * self.PAR_PANNEAU
-                 + (30000.0 - self.ONDULEUR_VENDU))
+                 + (26000.0 - self.ONDULEUR_VENDU))
         self.assertAlmostEqual(plus_six['prix_ttc'], 100000.0 + 0.9 * ecart, delta=0.5)
+
+    def test_au_dela_de_2_pct_sans_superieur_tarife_pas_de_prix(self):
+        echelle = paliers_plancher_vendu.echelle_plancher_vendu(self._ctx(
+            {4.6: 12, 9.2: 22}, ecretage=self._ecretage({22: 2.5})))
+        self.assertIs(echelle[1]['onduleur_conserve'], False)
+        self.assertIsNone(echelle[1]['onduleur_propose'])
+        self.assertIsNone(echelle[1]['prix_ttc'])
+
+    def test_sans_donnee_d_ecretage_aucun_changement_d_onduleur(self):
+        """D2 — aucune donnée : ``None``, et l'onduleur plus cher de la
+        composition (30 000 au-delà de 20 panneaux) n'est PAS chiffré."""
+        echelle = paliers_plancher_vendu.echelle_plancher_vendu(
+            self._ctx({4.6: 12, 9.2: 22}, superieur=self.SUPERIEUR))
+        self.assertIs(echelle[0]['onduleur_conserve'], True)  # rien d'ajouté
+        self.assertIsNone(echelle[1]['onduleur_conserve'])
+        self.assertIsNone(echelle[1]['onduleur_propose'])
+        self.assertIsNone(echelle[1]['toit_accueille'])       # sans calepinage
+        ecart = self.PRIX_MODULE + 6 * self.PAR_PANNEAU
+        self.assertAlmostEqual(echelle[1]['prix_ttc'], 100000.0 + 0.9 * ecart, delta=0.5)
+
+    def test_jamais_la_regle_des_80_pct(self):
+        """Un onduleur vendu bien sous 80 % du kWc du palier, mais un écrêtage
+        simulé de 1 % : conservé (la règle des 80 % l'aurait remplacé)."""
+        echelle = paliers_plancher_vendu.echelle_plancher_vendu(self._ctx(
+            {4.6: 12, 9.2: 30}, ecretage=self._ecretage({30: 1.0}), superieur=self.SUPERIEUR))
+        self.assertEqual(echelle[1]['nb_panneaux'], 30)
+        self.assertIs(echelle[1]['onduleur_conserve'], True)
 
     def test_le_toit_trop_petit_plafonne_et_le_dit(self):
         """(d) le toit mesuré tient 18 panneaux, la banque en demande 25 :
         palier montré à 18, ne se remplit pas, ``toit_accueille`` faux, puis
         l'échelle s'arrête."""
-        echelle = dimensionnement_devis._echelle_plancher_vendu(self._ctx(
+        echelle = paliers_plancher_vendu.echelle_plancher_vendu(self._ctx(
             {4.6: 12, 9.2: 25, 13.8: 30}, contenance=18, max_champ=18))
         self.assertEqual(len(echelle), 2)
         plafonne = echelle[1]
@@ -1791,10 +1826,3 @@ class EchellePlancherVenduTests(SimpleTestCase):
         self.assertEqual(plafonne['panneaux_ajoutes'], 2)
         self.assertFalse(plafonne['remplissage_ok'])
         self.assertIs(plafonne['toit_accueille'], False)
-
-    def test_puissance_onduleur_illisible_ne_s_invente_pas(self):
-        echelle = dimensionnement_devis._echelle_plancher_vendu(
-            self._ctx({4.6: 12, 9.2: 17}, kw_vendu=None))
-        self.assertIs(echelle[0]['onduleur_conserve'], True)  # rien d'ajouté
-        self.assertIsNone(echelle[1]['onduleur_conserve'])
-        self.assertIsNone(echelle[1]['toit_accueille'])       # sans calepinage
