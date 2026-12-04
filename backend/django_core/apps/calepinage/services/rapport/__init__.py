@@ -518,7 +518,7 @@ def construire_rapport(calepinage, *, langue=None, sections=None,
             continue
         if pompage and section['code'] in SECTIONS_SANS_OBJET_POMPAGE:
             continue  # décision fondateur 6 — sans objet pour une pompe
-        if pompage and sans_sim and section['code']                 in SECTIONS_SANS_OBJET_POMPAGE_SANS_SIMULATION:
+        if pompage and sans_sim and section['code'] in SECTIONS_SANS_OBJET_POMPAGE_SANS_SIMULATION:
             continue  # D-ACAL-178 — rien à imprimer sans simulation
         manque = entrees_manquantes(resultat, section)
         if pompage:  # la synthèse d'une pompe ne lit jamais la production

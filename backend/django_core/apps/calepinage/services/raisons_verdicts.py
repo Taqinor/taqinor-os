@@ -52,4 +52,5 @@ def textes_du_verdict(code, valeur, borne, sens, unite, conforme, grandeur=None)
     mesure, borne_dite = '%s %s' % (fr(valeur, 1), unite), '%s %s' % (fr(borne, 1), unite)
     detail = ('%s %s %s' % (mesure, 'sous' if sens == 'sous' else 'au-dessus de', borne_dite) if conforme
               else '%s %s la borne de fiche %s' % (mesure, 'au-dessus de' if sens == 'sous' else 'sous', borne_dite))
-    return {'detail': detail, 'raison': None if conforme else _raison_du_verdict(code, valeur, borne, sens, unite, grandeur)}
+    raison = None if conforme else _raison_du_verdict(code, valeur, borne, sens, unite, grandeur)
+    return {'detail': detail, 'raison': raison}
