@@ -414,8 +414,9 @@ def effet_paiement(paiement):
 def _phrase_quittance(paiement):
     """Ce que devient la quittance déjà émise du paiement supprimé — la vérité
     d'``assurer_numero_recu`` : le prochain numéro est le PLUS HAUT UTILISÉ + 1
-    de la société, sans compteur persistant. La dernière quittance émise voit
-    donc son numéro REPRIS ; toute autre laisse un trou."""
+    de la société, sans compteur persistant. Le plus haut numéro émis sera
+    donc REPRIS (par la prochaine quittance, ou plus tard si un numéro plus bas
+    est déjà libre) ; tout autre laisse un trou."""
     from apps.ventes.utils.references import next_reference
     numero = paiement.numero_recu
     phrase = (f'Sa quittance {numero} déjà émise ne correspondra plus à aucun '
@@ -425,8 +426,8 @@ def _phrase_quittance(paiement):
         type(paiement), 'REC', paiement.company, period='none',
         field='numero_recu') or '')
     if sien and prochain and int(prochain.group(1)) == int(sien.group(1)) + 1:
-        return (f'{phrase}, et son numéro sera repris par la prochaine '
-                'quittance émise : deux quittances porteront ce numéro.')
+        return (f'{phrase}, et son numéro sera repris par une prochaine '
+                'quittance : deux quittances porteront ce numéro.')
     return f'{phrase} ; son numéro ne sera pas réattribué.'
 
 
@@ -551,9 +552,9 @@ def effet_avoir(avoir, trop_percu, trace):
         reste = reste if reste > 0 else Decimal('0')
         phrases.append(f'Le reste à payer de la facture {facture.reference} '
                        f'passe à {_mad(reste)} : son statut est recalculé.')
-        if avoir.note_debit_id:
-            phrases.append(f'La note de débit {avoir.note_debit.reference} '
-                           'redevient due.')
+    if avoir.statut != avoir.Statut.ANNULEE and avoir.note_debit_id:
+        phrases.append(f'La note de débit {avoir.note_debit.reference} '
+                       'redevient due.')
     avances = [p for p in trop_percu if p.facture_id is None]
     if avances:
         phrases.append(_compte(len(avances), 'avance de trop-perçu née de lui '

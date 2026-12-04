@@ -386,7 +386,8 @@ class RecettePasseOutreTests(TestCase):
         api = auth(self.directeur)
         gel = 'apps.documents.builders.figer_documents_signes'
         fige = 'apps.documents.builders.pv_signe_est_fige'
-        with mock.patch(gel, return_value={}) as appel,                 mock.patch(fige, return_value=False):
+        with (mock.patch(gel, return_value={}) as appel,
+              mock.patch(fige, return_value=False)):
             r = api.patch(self.url, {'isolement_mohm': '3.1'}, format='json',
                           **ENTETE)
             suppression = api.delete(self.url, **ENTETE)
@@ -401,7 +402,8 @@ class RecettePasseOutreTests(TestCase):
         self.rec.refresh_from_db()  # toujours là, inchangée
         self.assertNotEqual(self.rec.isolement_mohm, Decimal('3.1'))
         self.assertFalse(_lignes_passe_outre().exists())
-        with mock.patch(gel, return_value={}),                 mock.patch(fige, return_value=True):
+        with (mock.patch(gel, return_value={}),
+              mock.patch(fige, return_value=True)):
             r = api.patch(self.url, {'isolement_mohm': '3.1'}, format='json',
                           **ENTETE)
         self.assertEqual(r.status_code, 200, r.data)

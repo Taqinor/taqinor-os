@@ -329,6 +329,21 @@ class SuppressionPaiementDirecteurTests(_FabriquesAfac17):
         self.assertEqual(self._relire(facture).statut, 'payee')
         self.assertFalse(_journal(paiement.pk).exists())
 
+    def test_directeur_sans_droit_d_encaisser_403_qui_dit_ce_qui_manque(self):
+        """Le seul compte qui agit doit porter le droit des gestes d'argent :
+        un rôle Directeur privé de ``encaisser`` est refusé, en-tête ou pas,
+        par un 403 qui nomme le droit manquant ; rien n'est supprimé."""
+        from apps.roles.permissions_registre import DIRECTEUR_PERMISSIONS
+        _facture, paiement = self._payee()
+        api = _api_role(self.company, [
+            code for code in DIRECTEUR_PERMISSIONS if code != 'encaisser'])
+        for entetes in ({}, ENTETE):
+            r = api.delete(f'{BASE}/{paiement.id}/', **entetes)
+            self.assertEqual(r.status_code, 403, getattr(r, 'data', r.content))
+            self.assertIn("droit d'encaissement", str(r.data))
+        self.assertTrue(type(paiement).objects.filter(pk=paiement.pk).exists())
+        self.assertFalse(_journal(paiement.pk).exists())
+
     def test_entete_directeur_supprime_et_recalcule_la_facture(self):
         facture, paiement = self._payee()
         pk = paiement.pk
@@ -356,7 +371,7 @@ class SuppressionPaiementDirecteurTests(_FabriquesAfac17):
         self.assertEqual(r.status_code, 409, r.data)
         effet = r.data['passe_outre_effet']
         self.assertIn('Sa quittance REC-0007', effet)
-        self.assertIn('sera repris par la prochaine quittance', effet)
+        self.assertIn('sera repris par une prochaine quittance', effet)
         autre = self._paiement(self._facture(), montant='100')
         type(autre).objects.filter(pk=autre.pk).update(numero_recu='REC-0008')
         r = self.api_dir.delete(f'{BASE}/{paiement.id}/')

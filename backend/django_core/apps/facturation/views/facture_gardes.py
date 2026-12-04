@@ -31,8 +31,13 @@ class _SeulLeDirecteurAgit:
         if not super().has_permission(request, view):
             return False
         from core import passe_outre
-        return (not passe_outre.est_directeur(request.user)
-                or PeutEncaisser().has_permission(request, view))
+        if (passe_outre.est_directeur(request.user)
+                and not PeutEncaisser().has_permission(request, view)):
+            # Le 403 dit ce qui manque (instance par requête : sans effet sur
+            # le message de la garde d'hier).
+            self.message = MOTIF_SANS_ENCAISSER
+            return False
+        return True
 
 
 class PeutSupprimerAvoir(_SeulLeDirecteurAgit, IsResponsableOrAdmin):
