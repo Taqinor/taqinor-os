@@ -117,6 +117,18 @@ légal, le journal de stock (une erreur se corrige par un mouvement).
   statut : un devis agricole et un devis à plusieurs villas (leur conception ne se réécrit pas depuis le
   calepinage), une version remplacée ou archivée (de l'histoire), et toutes les règles d'argent de l'échéancier
   (somme des tranches, tranche déjà facturée).
+  Aperçu avant « Resynchroniser le devis » (arrivé sur `main` le 04/12, pendant la vague 2) : l'aperçu d'un devis
+  figé répond le même 409 que la resynchronisation, marqué pour le seul Directeur ; après son oui il se joue sans
+  rien écrire et sans ligne au journal (une lecture ne se trace pas), la ligne s'écrit à la confirmation. La
+  question n'est posée qu'une fois par geste : le oui donné à l'enregistrement du calepinage ou à l'aperçu est
+  porté jusqu'à la confirmation, et la carte dit que le devis sera modifié sur place et restera dans son état.
+  Comme pour un devis envoyé, un devis figé n'est jamais corrigé par « Enregistrer » ou « Vérifier » : après le
+  oui du Directeur la conception est rangée, et l'écran renvoie à « Resynchroniser le devis », qui montre ce qui
+  change avant d'écrire. Un enregistrement ou une resynchronisation qui ne change rien (réponse `inchange`) ne
+  laisse aucune ligne au journal : il note ce qui a été modifié, pas la question posée. Après un aperçu périmé
+  (le devis a bougé entre l'aperçu et la confirmation), le geste recommence, question comprise.
+  Sur un devis accepté, refusé ou expiré, l'onduleur et la batterie désignés à l'étape Électrique ne sont pas
+  appliqués (règle de l'aperçu : brouillon et envoyé seulement). Choix pris en fusionnant, à confirmer par Reda.
 - **Paiements et avoirs seuls (vague 2).** Ni l'un ni l'autre ne se supprimait pour personne (405). L'équipe
   garde ce 405 ; le Directeur les supprime, s'il porte lui-même le droit d'encaisser (sinon un 403 qui nomme ce
   droit). Paiement : le dialogue dit ce que devient la facture (reste à payer, statut recalculé) ; la retenue à
@@ -188,7 +200,8 @@ ou gardée pour tous.
 - La ligne de journal d'un passe-outre s'écrit dans la transaction du geste (factures, paiements, avoirs,
   chantiers, bons de commande, tickets, leads, clients, fiches de recette, suppression d'un devis) ; pour
   l'édition d'un devis et pour sa conception (calepinage) elle s'écrit à la réponse, seulement si le geste a
-  abouti, ou si le calepinage a été réécrit avant un refus de la resynchronisation.
+  abouti, ou si le calepinage a été réécrit avant un refus de la resynchronisation — et jamais quand la réponse
+  du calepinage dit `inchange` (`selectors_calepinage.tracer_passe_outre_conception`).
 - Les numéros de document sont « le plus haut utilisé + 1 », sans compteur gardé : supprimer le dernier numéro
   émis le libère pour le prochain document. Tout ce qui est rangé PAR numéro (mouvements de stock d'un retour,
   quittance) devient alors ambigu : c'est pourquoi un avoir à mouvements de stock ne se supprime pour personne.
@@ -198,6 +211,10 @@ ou gardée pour tous.
 - Ne jamais lire `request.user` pour composer `Allow` (`_allowed_methods`, `dispatch`) : DRF compose cet en-tête
   avant d'authentifier, hors de son `try`. Le faire changeait tout jeton refusé en 500 au lieu de 401, sur toutes
   les routes de la vue (trouvé le 04/12 par le fuzz d'API de la file de fusion, jamais par les tests de la PR).
+- Un passe-outre s'accorde dans le geste qui écrit, jamais dans un code que son aperçu partage : à la fusion du
+  04/12, l'accord vivait dans l'entrée commune de la resynchronisation et de son aperçu, et un aperçu aurait
+  écrit une ligne au journal sans rien modifier (aucun conflit git ne le signalait). Un aperçu lève le gel sans
+  trace (`apercu_conception_franchi`).
 - Supprimer un paiement ne retire pas l'avoir d'écart ou d'escompte créé automatiquement avec lui (comme
   l'annulation de saisie d'hier) : cet avoir se supprime à part.
 - L'annulation d'une facture qui rend du stock (ASTK262) ne tient pas compte d'un retour de matériel déjà

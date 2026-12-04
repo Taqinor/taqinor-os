@@ -379,7 +379,7 @@ class CalepinageViewSet(ParsersParActionMixin, PhotosSiteMixin, ReleveTerrainMix
     def finalize_response(self, request, response, *args, **kwargs):
         from apps.ventes.selectors_calepinage import tracer_passe_outre_conception
         response = super().finalize_response(request, response, *args, **kwargs)
-        tracer_passe_outre_conception(request, response.status_code)
+        tracer_passe_outre_conception(request, response)
         return response
 
     def get_permissions(self):

@@ -1052,11 +1052,16 @@ def suivre_passe_outre_conception(request):
     suivre_passe_outre(request)
 
 
-def tracer_passe_outre_conception(request, status_code):
+def tracer_passe_outre_conception(request, reponse):
     """À la réponse (``finalize_response``) : la ligne « Passe-outre du
-    directeur : … » de chaque devis franchi, seulement sur un 2xx."""
+    directeur : … » de chaque devis franchi, seulement sur un 2xx — et jamais
+    quand la réponse dit ``inchange`` (conception identique réenregistrée,
+    resynchronisation sans écart) : rien n'a été modifié, rien n'est noté."""
     from .domain.modifiabilite import tracer_passe_outre_edition
-    tracer_passe_outre_edition(request, status_code)
+    donnees = getattr(reponse, 'data', None)
+    tracer_passe_outre_edition(
+        request, reponse.status_code,
+        rien_ecrit=isinstance(donnees, dict) and donnees.get('inchange') is True)
 
 
 def contexte_conception_devis(devis, company):

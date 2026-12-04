@@ -400,11 +400,13 @@ def apercu_conception_franchi(devis, request=None):
     if leves is None:
         leves = set()
         setattr(http, _APERCU, leves)
+    deja_leve = devis.pk in leves
     leves.add(devis.pk)
     try:
         yield True
     finally:
-        leves.discard(devis.pk)
+        if not deja_leve:
+            leves.discard(devis.pk)
 
 
 def apercu_en_cours(devis, request=None):
@@ -415,18 +417,20 @@ def apercu_en_cours(devis, request=None):
     return bool(leves) and getattr(devis, 'pk', None) in leves
 
 
-def tracer_passe_outre_edition(request, status_code):
+def tracer_passe_outre_edition(request, status_code, *, rien_ecrit=False):
     """À la réponse : UNE ligne « Passe-outre du directeur : … » au journal
     d'activité et une note au fil du devis, par devis dont un gel a été
     franchi — seulement si la réponse dit que le geste a abouti (2xx). Le
     total TTC avant → après entre dans ``changes`` quand il a bougé. Jamais
-    bloquant."""
+    bloquant. ``rien_ecrit`` : la réponse dit que le geste n'a RIEN changé
+    (document identique) — le journal note ce qui a été modifié, jamais une
+    question posée : aucune ligne."""
     http = _requete_http(request)
     attente = getattr(http, _ATTENTE, None) if http is not None else None
     if not attente:
         return
     setattr(http, _ATTENTE, {})
-    if not (200 <= int(status_code or 0) < 300):
+    if rien_ecrit or not (200 <= int(status_code or 0) < 300):
         return
     from core import passe_outre
     from apps.ventes import activity

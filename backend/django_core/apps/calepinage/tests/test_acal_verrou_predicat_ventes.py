@@ -232,6 +232,16 @@ class VerrouPredicatVentesTest(BaseApiCalepinage):
                     company=self.company).count(), 1)  # aucune V2
                 self.assertEqual(lignes_passe_outre(self.devis.pk).count(),
                                  numero + 1)
+        # Le MÊME document renvoyé avec l'en-tête (« Resynchroniser le devis »
+        # enregistre toujours d'abord) : rien n'est modifié, rien n'est noté.
+        self.calepinage.refresh_from_db()
+        identique = self._poster_layout_par(self.api, {'panels': 6},
+                                            **ENTETE_PASSE_OUTRE)
+        self.assertEqual(identique.status_code, 200, identique.data)
+        self.assertIs(identique.data['inchange'], True)
+        self.assertEqual(CalepinageVersion.objects.filter(
+            calepinage=self.calepinage).count(), avant + 1)
+        self.assertEqual(lignes_passe_outre(self.devis.pk).count(), 3)
 
     def test_passe_outre_autre_role_ou_devis_inactif_toujours_409(self):
         from apps.ventes.tests.test_ydocf2_devis_freeze import (
@@ -490,6 +500,14 @@ class MiroirEnvoyeTest(BaseApiCalepinage):
         self.assertEqual(devis.statut, Devis.Statut.ACCEPTE)
         self.assertEqual(Devis.objects.filter(
             company=self.company).count(), 1)
+        self.assertEqual(lignes_passe_outre(devis.pk).count(), 1)
+        # Resynchronisé de nouveau, sans écart : rien n'est modifié, donc
+        # rien de plus au journal (il note ce qui change, pas la question).
+        lignes_apres = self._lignes(devis)
+        reponse = self.api.post(url, {}, format='json', **ENTETE_PASSE_OUTRE)
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        self.assertIs(reponse.data['inchange'], True)
+        self.assertEqual(self._lignes(devis), lignes_apres)
         self.assertEqual(lignes_passe_outre(devis.pk).count(), 1)
 
     def test_layout_ventes_accepte_trio_du_passe_outre(self):
