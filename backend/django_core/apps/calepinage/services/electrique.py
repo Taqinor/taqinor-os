@@ -53,9 +53,9 @@ from .chaine_la_plus_faible import _chaine_la_plus_faible  # ACAL646 — extrait
 # ``check_services_appeles``).
 from . import bordereau_calepinage as _module_bordereau  # ACAL632
 from . import validation_transformateur as _validation_transformateur  # ACAL642
-from . import validation_batterie as _validation_batterie  # ACAL633
-from . import batterie_declaration as _batterie_declaration  # ACAL786
 from . import (agregation_electrique as _agregation_electrique,  # ACAL1623 (revue lot 6)
+               validation_batterie as _validation_batterie,  # ACAL633
+               batterie_declaration as _batterie_declaration,  # ACAL786
                hors_reseau_declaration as _hors_reseau_declaration,  # ACAL790
                pret_a_envoyer as _pret_a_envoyer,  # H5 — une_fois_par_lecture
                simulation_auto as _simulation_auto,  # ACAL1987
