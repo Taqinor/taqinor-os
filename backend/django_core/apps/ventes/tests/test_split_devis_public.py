@@ -252,6 +252,18 @@ class ComportementPublicTests(TestCase):
         return self.http.get(f'/api/django/public/proposal/{lien.token}/data/')
 
     def _scenarios(self):
+        from apps.ventes.models import Devis
+        # Bascule 15 : ``make_devis`` crée des devis ENVOYÉS, datés du jour de
+        # capture (avant le go) ; en base ils restent au niveau 14 (migration
+        # 0165 : seuls les brouillons jamais envoyés montent). Le défaut du
+        # modèle (15) est posé ici à 14 : le golden est celui de ce niveau.
+        _creer = make_devis
+
+        def make_devis(*args, **kwargs):  # noqa: N802 — masque l'import, même nom
+            devis = _creer(*args, **kwargs)
+            Devis.objects.filter(pk=devis.pk).update(regles_calcul=14)
+            devis.regles_calcul = 14
+            return devis
         res = {}
         devis = make_devis(self.company, self.user, self.client_obj,
                            'DEV-SPLPV-0001')
