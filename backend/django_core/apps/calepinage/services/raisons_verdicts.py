@@ -23,7 +23,12 @@ _RAISONS = {
 }
 
 
-def _raison_du_verdict(code, valeur, borne, sens, unite):
+#: Lot 11 - la grandeur de courant réellement comparée (en mots, sans sigle) :
+#: le verdict compare tantôt l'Isc (publié dépassé), tantôt l'Imp.
+GRANDEURS_COURANT = {'isc': 'de court-circuit des panneaux', 'imp': 'de fonctionnement des panneaux'}
+
+
+def _raison_du_verdict(code, valeur, borne, sens, unite, grandeur=None):
     """La phrase du dépassement de ``code`` (``valeur`` contre ``borne``, en ``unite``), ou
     ``None`` pour un code sans phrase ou un sens inattendu."""
     from core.electrique.types import fr
@@ -32,10 +37,13 @@ def _raison_du_verdict(code, valeur, borne, sens, unite):
     modele = haut if sens == 'sous' else bas
     if modele is None:
         return None
-    return modele.format(v='%s %s' % (fr(valeur, 1), unite), b='%s %s' % (fr(borne, 1), unite))
+    phrase = modele.format(v='%s %s' % (fr(valeur, 1), unite), b='%s %s' % (fr(borne, 1), unite))
+    if code == 'courant_par_entree_mppt' and grandeur in GRANDEURS_COURANT:
+        phrase = phrase.replace('le courant des panneaux', 'le courant ' + GRANDEURS_COURANT[grandeur], 1)
+    return phrase
 
 
-def textes_du_verdict(code, valeur, borne, sens, unite, conforme):
+def textes_du_verdict(code, valeur, borne, sens, unite, conforme, grandeur=None):
     """``{detail, raison}`` d'un verdict à borne publiée : le détail mesuré que lit l'installateur
     (phrase d'avant, inchangée) et la raison courte (``None`` quand le contrôle passe). Vit ici :
     ``electrique.py`` (plus de 2 000 lignes) ne grossit pas."""
@@ -44,4 +52,4 @@ def textes_du_verdict(code, valeur, borne, sens, unite, conforme):
     mesure, borne_dite = '%s %s' % (fr(valeur, 1), unite), '%s %s' % (fr(borne, 1), unite)
     detail = ('%s %s %s' % (mesure, 'sous' if sens == 'sous' else 'au-dessus de', borne_dite) if conforme
               else '%s %s la borne de fiche %s' % (mesure, 'au-dessus de' if sens == 'sous' else 'sous', borne_dite))
-    return {'detail': detail, 'raison': None if conforme else _raison_du_verdict(code, valeur, borne, sens, unite)}
+    return {'detail': detail, 'raison': None if conforme else _raison_du_verdict(code, valeur, borne, sens, unite, grandeur)}

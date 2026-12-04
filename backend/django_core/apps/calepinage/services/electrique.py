@@ -3694,6 +3694,7 @@ def _verdicts_electriques(conception, optimiseur_specs=None,
         isc_cumule if depasse_isc else imp_cumule,
         float(isc_publie) if depasse_isc else onduleur.i_max_mppt_a,
         'sous', bloquant=depasse_isc, unite='A',
+        grandeur='isc' if depasse_isc else 'imp',  # Lot 11 - la phrase dit laquelle des deux est comparée
         # Un courant ne se contrôle À AUCUNE température : les trois clés
         # restent présentes et NEUTRES plutôt que de citer un chiffre qui
         # n'a servi à rien ici.
@@ -3906,7 +3907,7 @@ def _bloc_temperature(temperatures, temperature_c=None):
 
 
 def _verdict(code, libelle, valeur, borne, sens, *, bloquant, unite,
-             temperatures=None, temperature_c=None):
+             temperatures=None, temperature_c=None, grandeur=None):
     """Un verdict de tension/courant — ``conforme: null`` si la borne manque.
 
     CALX214 — un contrôle évalué À UNE TEMPÉRATURE la publie dans un CHAMP
@@ -3924,5 +3925,5 @@ def _verdict(code, libelle, valeur, borne, sens, *, bloquant, unite,
                 else valeur >= borne_publiee - 1e-9)
     return {
         'code': code, 'libelle': libelle, 'conforme': conforme, 'bloquant': bloquant, 'source': 'fiche',
-        **textes_du_verdict(code, valeur, borne_publiee, sens, unite, conforme), **temperature,
+        **textes_du_verdict(code, valeur, borne_publiee, sens, unite, conforme, grandeur), **temperature,
     }
