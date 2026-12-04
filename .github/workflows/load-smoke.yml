@@ -14,6 +14,14 @@ name: load smoke (Locust, opt-in)
 #   * Locust échoue sur toute requête en échec (code de sortie natif 1) ;
 #   * p95 agrégé ≤ 1000 ms (2× le seuil LISTE 500 ms de docs/load-testing.md) ;
 #   * CSV ou ligne Aggregated absents = ÉCHEC (la passe n'a pas tourné).
+#
+# 04/12/2026 — meme reparation que loadtest.yml (mesures dans son en-tete) :
+# le serveur est la commande de PRODUCTION (gunicorn, 3 workers x 4 threads,
+# --preload) et non plus `manage.py runserver` (un seul processus : p95 de
+# 4,19 s sous 20 utilisateurs, mesure du 04/12), et la base vient du dump de
+# la base de test restaure par `backend-env` dans l'image CI (15 s au lieu de
+# ~85 min de migrations a froid). L'image CI porte deja WeasyPrint, MinIO et
+# requirements-dev.txt (Faker, Locust) : plus d'installation a la main.
 
 on:
   workflow_dispatch:
@@ -26,30 +34,35 @@ on:
 
 permissions:
   contents: read
+  packages: read
 
 jobs:
+  images:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      image: ${{ steps.tag.outputs.image }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: tag
+        run: bash .github/ci-image/tag.sh "${{ github.repository }}" >> "$GITHUB_OUTPUT"
+
   load-smoke:
-    # ADCG117 (15/11/2026) — 24.04 épinglé : les paquets système de WeasyPrint ci-dessous y portent ces noms
-    # (ubuntu-latest est passé à 26.04, noms renommés — vu au rejeu ADCG116).
-    runs-on: ubuntu-24.04
+    needs: images
+    runs-on: ubuntu-latest
+    # Cache present : ~20 min. Cache totalement absent : `backend-env` rejoue
+    # toutes les migrations (~85 min) — le plafond couvre ce cas.
+    timeout-minutes: 180
+    defaults:
+      run:
+        shell: bash
+    container:
+      image: ${{ needs.images.outputs.image }}
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
     services:
-      postgres:
-        image: mirror.gcr.io/pgvector/pgvector:pg16
-        env:
-          POSTGRES_DB: erp_db
-          POSTGRES_USER: erp_user
-          POSTGRES_PASSWORD: ci_password
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U erp_user"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
       redis:
-        # 04/12/2026 — miroir GCR, comme ci.yml : le 30/11 le tirage depuis
-        # public.ecr.aws a répondu trois fois « toomanyrequests », le conteneur
-        # n'a jamais démarré et le run a fini rouge sans avoir rien mesuré.
         image: mirror.gcr.io/library/redis:7.4-alpine
         ports:
           - 6379:6379
@@ -62,11 +75,10 @@ jobs:
       DB_PASSWORD: ci_password
       DB_HOST: localhost
       DB_PORT: '5432'
-      REDIS_URL: redis://localhost:6379/0
-      # ADCG117 (15/11) — les réglages lisent REDIS_HOST/REDIS_PORT (défaut `redis`, introuvable ici :
-      # 6 201 ConnectionError au run 43670968244) et `/proposal` range l'aperçu PDF dans MinIO
-      # (`minio:9000` par défaut : 156/156 en 500). Mêmes valeurs que les jobs backend de ci.yml.
-      REDIS_HOST: localhost
+      # ADCG117 (15/11) — sans Redis joignable : 6 201 ConnectionError (run 43670968244) ; sans MinIO,
+      # `/proposal` (apercu PDF range dans MinIO) : 156/156 en 500. Job conteneurise : Redis s'atteint
+      # par son NOM de service, MinIO est lance par `backend-env` dans le conteneur.
+      REDIS_HOST: redis
       REDIS_PORT: '6379'
       MINIO_ENDPOINT: localhost:9000
       MINIO_ROOT_USER: erp_admin
@@ -74,57 +86,22 @@ jobs:
       MINIO_BUCKET_PDF: erp-pdf
       MINIO_BUCKET_UPLOADS: erp-uploads
       # ADCG117 — Redis joignable, le limiteur de connexion mord enfin : 20 utilisateurs virtuels qui se
-      # connectent ensemble prenaient 429 (16/20 au run 43679878813) puis 401 partout. Mêmes valeurs que les
-      # workflows d'acceptation (un seul compte de charge, aucune société tierce à protéger ici).
+      # connectent ensemble prenaient 429 (16/20 au run 43679878813) puis 401 partout. Memes valeurs que les
+      # workflows d'acceptation (un seul compte de charge, aucune societe tierce a proteger ici).
       LOGIN_RATE_LIMIT: '1000/minute'
       TENANT_RATE_LIMIT: '0'
-      PYTHONPATH: ${{ github.workspace }}   # STAGES.py (racine du dépôt) importable
+      PYTHONPATH: ${{ github.workspace }}   # STAGES.py (racine du depot) importable
       LOCUST_USER: charge
       LOCUST_PASSWORD: charge-password-not-secret
       LOAD_USERNAME: charge
       LOAD_PASSWORD: charge-password-not-secret
-      P95_LIMIT_MS: '1000'   # 2× le seuil LISTE documenté (500 ms)
+      P95_LIMIT_MS: '1000'   # 2x le seuil LISTE documente (500 ms)
     steps:
       - uses: actions/checkout@v4
-      # ADCG117 — `/proposal` rend le PDF par WeasyPrint : sans pango/harfbuzz le rendu tombe en 500
-      # (190/190 au run 43664234819). Mêmes bibliothèques que l'image CI (.github/ci-image/Dockerfile).
-      # ADCG117 — MinIO : Docker Hub `minio/minio` n'existe plus (« pull access denied », run 43679719669) ;
-      # mêmes binaires que l'image CI (.github/ci-image/Dockerfile : archive gelée bitnamilegacy), lancés en natif
-      # comme le chemin pré-construit de .github/actions/backend-env (sonde `ready`, buckets).
-      - name: MinIO (aperçus PDF de /proposal)
-        run: |
-          docker create --name minio-src bitnamilegacy/minio:2025.1.20-debian-12-r0 >/dev/null
-          sudo docker cp minio-src:/opt/bitnami/minio/bin/minio /usr/local/bin/minio
-          sudo docker cp minio-src:/opt/bitnami/minio-client/bin/mc /usr/local/bin/mc
-          docker rm minio-src >/dev/null
-          sudo chmod +x /usr/local/bin/minio /usr/local/bin/mc
-          mkdir -p /tmp/minio-data
-          MINIO_ROOT_USER=erp_admin MINIO_ROOT_PASSWORD=erp_minio_password \
-            nohup minio server /tmp/minio-data --address ':9000' > /tmp/minio.log 2>&1 &
-          for i in $(seq 1 120); do
-            if curl -sf http://localhost:9000/minio/health/ready; then echo "MinIO prêt"; break; fi
-            sleep 0.25
-            if [ "$i" = "120" ]; then echo "MinIO indisponible"; tail -50 /tmp/minio.log; exit 1; fi
-          done
-          for i in $(seq 1 20); do
-            if mc alias set local http://localhost:9000 erp_admin erp_minio_password; then break; fi
-            sleep 0.5
-            if [ "$i" = "20" ]; then echo "MinIO n'accepte pas l'alias mc"; exit 1; fi
-          done
-          mc mb -p local/erp-pdf local/erp-uploads
-      - name: Bibliothèques système de WeasyPrint
-        run: |
-          sudo apt-get update -q
-          sudo apt-get install -y --no-install-recommends libpango-1.0-0 libpangoft2-1.0-0 \
-            libpangocairo-1.0-0 libharfbuzz0b libharfbuzz-subset0 libcairo2 shared-mime-info fonts-liberation
-      - uses: actions/setup-python@v5
+      - uses: ./.github/actions/backend-env
         with:
-          python-version: '3.11'
-      - name: Install backend + dev deps (Faker, Locust)
-        working-directory: backend/django_core
-        run: |
-          pip install -r requirements.txt
-          pip install -r requirements-dev.txt
+          testdb-cache-into: erp_db
+          prebuilt-image: 'true'
 
       - name: Migrate + charge user + seed_scale (réduit)
         working-directory: backend/django_core
@@ -135,22 +112,23 @@ jobs:
             --leads 5000 --devis 500 --lignes 5000 --mouvements 5000 \
             --force-je-sais
 
-      - name: Run Django server (background)
+      - name: Serveur — la commande de production (gunicorn, 3 workers x 4 threads)
         working-directory: backend/django_core
         run: |
-          nohup python manage.py runserver 0.0.0.0:8000 > server.log 2>&1 &
-          for i in $(seq 1 30); do
-            code=$(curl -s -o /dev/null -w '%{http_code}' \
-              http://localhost:8000/api/django/token/ || echo 000)
-            case "$code" in 2*|4*) echo "Django prêt ($code)"; break;; esac
-            echo "Attente Django ($i)…"; sleep 1
+          nohup gunicorn erp_agentique.wsgi:application --bind 127.0.0.1:8000 \
+            --workers 3 --threads 4 --preload --timeout 120 > server.log 2>&1 &
+          for i in $(seq 1 60); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/api/django/token/ || true)
+            case "$code" in 2*|4*) echo "Django pret ($code)"; exit 0;; esac
+            echo "Attente Django ($i)"; sleep 1
           done
+          echo "Django indisponible"; tail -50 server.log; exit 1
 
       - name: Locust headless (~10 min)
         working-directory: backend/django_core
         run: |
           locust -f ../../load/locustfile.py \
-            --host http://localhost:8000 \
+            --host http://127.0.0.1:8000 \
             --headless -u 20 -r 2 \
             --run-time "${{ github.event.inputs.run_time || '10m' }}" \
             --html ../../locust-report.html \
