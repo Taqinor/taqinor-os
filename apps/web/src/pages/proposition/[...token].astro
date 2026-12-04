@@ -329,6 +329,7 @@ import {
   dessinDeLOption,
   sldDecritLOption,
   parametresSite,
+  banqueNominale,
   type OffreTaille,
   type OffreVariante,
 } from '../../lib/offresTailles';
@@ -2058,6 +2059,9 @@ function libelleBancTaille(v: OffreVariante | null): string {
   const b = v?.batterie;
   if (!b) return '';
   const n = formatNumber(b.nbModules);
+  // 04/12/2026 — nominal de la fiche (« 2 × 5,12 kWh »), repli sur le module d'avant.
+  const nominal = banqueNominale(b);
+  if (nominal) return n + ' × ' + formatNumber(nominal.moduleKwh, 2) + ' kWh';
   if (b.moduleKwh === null) return n;
   return n + ' × ' + formatNumber(b.moduleKwh, Number.isInteger(b.moduleKwh) ? 0 : 1) + ' kWh';
 }
@@ -5243,7 +5247,11 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
                             <p class="mt-3 rounded-lg border border-white/10 bg-nuit-800/40 px-3 py-2 text-xs text-lune-soft">
                               <span data-i18n data-fr="Batterie :" data-en="Battery:" data-ar="البطارية:">Batterie :</span>
                               <span class="ms-1 font-semibold text-brass-300" dir="ltr">{libelleBancTaille(va)}</span>
-                              {va.batterie.capaciteUtileKwh !== null && (
+                              {banqueNominale(va.batterie) ? (
+                                <span class="ms-1 text-lune-faint" dir="ltr">
+                                  ({formatNumber(banqueNominale(va.batterie)!.totalKwh, 2)} kWh)
+                                </span>
+                              ) : va.batterie.capaciteUtileKwh !== null && (
                                 <span class="ms-1 text-lune-faint" dir="ltr">
                                   ({formatNumber(va.batterie.capaciteUtileKwh, Number.isInteger(va.batterie.capaciteUtileKwh) ? 0 : 1)} kWh <span data-i18n data-fr="utiles" data-en="usable" data-ar="قابلة للاستعمال">utiles</span>)
                                 </span>

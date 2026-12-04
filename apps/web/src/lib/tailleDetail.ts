@@ -104,6 +104,8 @@ export interface DetailBatterie {
   nbModules: number | null;
   moduleKwh: number | null;
   capaciteUtileKwh: number | null;
+  /** Nominal servi (affichage client seul) — voir `banqueNominale`. */
+  capaciteNominaleKwh: number | null;
   /** `false` UNIQUEMENT quand le moteur l'affirme — absent ⇒ `null`. */
   remplissageOk: boolean | null;
 }
@@ -144,6 +146,7 @@ function lireBatterie(brut: unknown): DetailBatterie | null {
     nbModules: nombre(b.nb_modules),
     moduleKwh: nombre(b.module_kwh),
     capaciteUtileKwh: nombre(b.capacite_utile_kwh),
+    capaciteNominaleKwh: nombre(b.capacite_nominale_kwh),
     remplissageOk: typeof b.remplissage_ok === 'boolean' ? b.remplissage_ok : null,
   };
 }

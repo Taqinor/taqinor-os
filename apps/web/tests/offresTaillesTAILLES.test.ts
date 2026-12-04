@@ -31,6 +31,7 @@ import {
   dessinDeLOption,
   sldDecritLOption,
   parametresSite,
+  banqueNominale,
 } from '../src/lib/offresTailles';
 import { lirePageProposition } from './astroBlocsHelper';
 
@@ -123,6 +124,13 @@ describe('offresTailles — lit le contrat, ne calcule rien', () => {
     expect(v.economiesCumulees25AnsMad).toBe(servi.avec.economies_cumulees_25_ans_mad);
     expect(v.couverturePct).toBe(servi.avec.couverture_pct);
     expect(v.batterie!.capaciteUtileKwh).toBe(servi.avec.batterie.capacite_utile_kwh);
+    expect(v.batterie!.capaciteNominaleKwh).toBe(servi.avec.batterie.capacite_nominale_kwh);
+    // Le client lit « N × nominal » et le total nominal — jamais l'utile.
+    expect(banqueNominale(v.batterie)).toEqual({
+      nbModules: servi.avec.batterie.nb_modules, moduleKwh: 5.12,
+      totalKwh: servi.avec.batterie.capacite_nominale_kwh,
+    });
+    expect(banqueNominale({ nbModules: 2, capaciteNominaleKwh: null })).toBeNull();
   });
 
   it('sans option batterie servie : aucune bascule (avecServable faux)', () => {
@@ -345,7 +353,8 @@ describe('messageDemandeTaille — dit la CONFIGURATION demandée, jamais un pri
     expect(msg).toContain('Éco');
     expect(msg).toContain('16 panneaux');
     expect(msg).toContain('8.8 kWc');
-    expect(msg).toContain('2 × 5 kWh de batterie');
+    // 04/12/2026 — nominal de la fiche servi (10,24 kWh ÷ 2 = 5,12), plus le calibre 5.
+    expect(msg).toContain('2 × 5.12 kWh de batterie');
   });
 
   it('dit « sans batterie » du côté sans, et ne cite AUCUN montant', () => {

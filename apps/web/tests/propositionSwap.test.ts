@@ -290,7 +290,7 @@ describe('QJW8 — la table PROFONDS pilotée par le moteur, sur l’échantillo
     // Et la banque de la carte Max, elle, EST servie : elle apparaît.
     const banque = document.querySelector<HTMLElement>('[data-detail-banque]')!;
     expect(banque.hidden).toBe(false);
-    expect(banque.textContent).toBe('Batterie · 6 × 5 kWh · 27 kWh utiles');
+    expect(banque.textContent).toBe('Batterie · 6 × 5,12 kWh · 30,72 kWh');
   });
 
   it('un échec (`detail === null`) laisse voir le message de réessai mais masque les douze chiffres du devis', () => {
