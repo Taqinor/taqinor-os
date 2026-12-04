@@ -434,6 +434,18 @@
   .cal-coque .cal-pan-curseur { width: 190px; }
 }
 
+/* C12 (lot 11) — l'étape Raccordement : la barre d'actions du bas (« Raccorder automatiquement · Modifier une chaîne ·
+   Placer l'onduleur · Annuler », ≈ 590 px) était centrée à 50 % de la scène : à 820 px (zone libre de 344 px) elle passait sous le
+   rail et sous le panneau, à 1 180 px elle masquait la légende des chaînes (bas gauche). Bornée à la zone (16 px de chaque bord),
+   ses boutons passent à la ligne au lieu d'être coupés, et elle se pose AU-DESSUS de la légende (56 px + 12 px d'écart). */
+@media (min-width: 640px) and (max-width: 1279px) {
+  .cal-coque .cel-barre { left: 16px; right: 16px; transform: none; bottom: calc(28px + 56px + 12px); }
+  .cal-coque .cel-barre-message { max-width: 100%; }
+  .cal-coque .cel-barre-outils {
+    height: auto; min-height: 56px; max-width: 100%; padding: 6px; flex-wrap: wrap; justify-content: center; row-gap: 2px;
+  }
+}
+
 /* ACAL1835 — tablette ÉTROITE (portrait 820 × 1 180 : zone libre de 344 px) : les chiffres prennent la largeur de la
    zone (« De la consommation » sous le pli, comme au téléphone), la pile de zoom passe dessous ; la légende se pose
    au-dessus du lecteur du soleil, qui tient la largeur de la zone (curseur élastique). Rien ne passe sous le panneau. */
