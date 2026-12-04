@@ -3,6 +3,9 @@ du fuseau de la SOCIÉTÉ, jamais celle du serveur.
 
 Déplacé tel quel de ``test_conception_lead.py`` (fichier gelé, C20).
 """
+import json
+from pathlib import Path
+
 from django.test import SimpleTestCase
 
 
@@ -23,3 +26,15 @@ class PhraseDuDeclencheurFuseauTests(SimpleTestCase):
                                                    return_value='Asia/Tokyo'):
             phrase = phrase_du_declencheur(SimpleNamespace(company=object()), [], 'pose_enregistree', quand)
         self.assertTrue(phrase.startswith('Recalculé le 24/11 à 8 h 30'), phrase)
+
+
+class ContratConceptionAucuneTests(SimpleTestCase):
+    """Un lead neuf sans conception : `exemple_aucune` a exactement les clés que la vue
+    `conception_du_lead` sert dans ce cas (200, jamais une version rangée)."""
+
+    def test_exemple_aucune_a_les_cles_de_la_vue(self):
+        doc = json.loads((Path(__file__).resolve().parent.parent / 'contract_samples'
+                          / 'conception_lead.json').read_text(encoding='utf-8'))
+        self.assertEqual(set(doc['exemple_aucune']), {'etat', 'code', 'detail'})
+        self.assertEqual((doc['exemple_aucune']['etat'], doc['exemple_aucune']['code']),
+                         ('aucune', 'conception_absente'))
