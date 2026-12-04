@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { racineDepot } from './harnaisAtelier';
-import { corpsDepuisLignes, facturesAEcrire, htmlBarres, liaisonFactures, monterGrilleFactures, MOTIF_LECTURE_VIDE, releireFacturesMois, type LectureFacture, type MoisPropose } from './consommationMois';
+import { corpsDepuisLignes, facturesAEcrire, htmlBarres, liaisonFactures, monterGrilleFactures, MOIS_COURTS, MOTIF_LECTURE_VIDE, releireFacturesMois, type LectureFacture, type MoisPropose } from './consommationMois';
 
 const CONTRAT = JSON.parse(readFileSync(join(
   racineDepot(), 'backend', 'django_core', 'apps', 'calepinage', 'contract_samples',
@@ -40,14 +40,50 @@ describe('ACAL837 — 12 barres lues dans mois[]', () => {
     expect(document.querySelectorAll('[data-source="facture"]')).toHaveLength(3);
     const estimes = document.querySelectorAll('[data-source="estime"]');
     expect(estimes).toHaveLength(9);
-    estimes.forEach((el) => expect(el.textContent).toContain('estimé'));
-    expect(document.querySelector('[data-source="facture"]')?.textContent).not.toContain('estimé');
+    estimes.forEach((el) => expect(el.querySelector('[data-cons-mois-source]')?.getAttribute('title')).toBe('estimé'));
+    expect(document.querySelector('[data-source="facture"] [data-cons-mois-source]')?.getAttribute('title')).toBe('facture');
+  });
+});
+
+// Mots coupés (« fact/ure », « esti/mé ») : une barre fait ~20 px ; chaque libellé tient en une lettre
+// insécable, le mot entier vit dans `title`/`aria-label` et dans UNE légende commune sous les barres.
+describe('barres de factures — libellés entiers à 375 px', () => {
+  it('aucune coupe : ni overflow-wrap:anywhere, libellés d’une lettre insécables, mot entier en title', () => {
+    document.body.innerHTML = htmlBarres(MOIS);
+    for (const b of Array.from(document.querySelectorAll<HTMLElement>('[data-cons-mois-barre]'))) {
+      expect(b.getAttribute('style')).not.toMatch(/overflow-wrap|word-break/);
+      expect(b.style.whiteSpace).toBe('nowrap');
+      const src = b.querySelector<HTMLElement>('[data-cons-mois-source]')!;
+      const mot = b.dataset.source === 'estime' ? 'estimé' : 'facture';
+      expect(src.textContent).toBe(mot === 'estimé' ? 'E' : 'F');
+      expect(src.getAttribute('title')).toBe(mot);
+      expect(src.getAttribute('aria-label')).toBe(mot);
+      const nomMois = b.querySelector<HTMLElement>('[data-cons-mois-nom]')!;
+      expect(nomMois.textContent).toHaveLength(1);
+      expect(nomMois.getAttribute('title')).toBe(MOIS_COURTS[Number(b.dataset.consMoisBarre) - 1]);
+      expect(b.textContent).not.toMatch(/facture|estimé/);
+    }
+  });
+
+  it('une légende commune, pleine largeur, montrée avec les barres : « F : facture · E : estimé »', () => {
+    vi.useFakeTimers();
+    let rendre: (rep: { mois?: MoisPropose[] } | null) => void = () => {};
+    const hote = document.createElement('div');
+    document.body.appendChild(hote);
+    monterGrilleFactures(hote, { lancer: () => {}, classe: () => 'residentiel', ecouter: (f) => { rendre = f; } });
+    const legende = hote.querySelector<HTMLElement>('[data-cons-mois-legende]')!;
+    expect(legende.hidden).toBe(true);
+    rendre({ mois: MOIS });
+    expect(legende.hidden).toBe(false);
+    expect(legende.textContent).toContain('F : facture');
+    expect(legende.textContent).toContain('E : estimé');
+    expect(legende.closest('[data-cons-mois-barres]')).toBeNull();
   });
 });
 
 // ACAL1643 — les 12 barres tiennent dans la colonne (269 px) comme à 1440 px : largeur RELATIVE, jamais le contenu qui impose.
 describe('ACAL1643 — barres en largeur relative', () => {
-  it('chaque barre se répartit à parts égales et peut rétrécir ; ses libellés se replient au lieu de déborder', () => {
+  it('chaque barre se répartit à parts égales et peut rétrécir ; ses libellés ne se coupent jamais', () => {
     document.body.innerHTML = htmlBarres(MOIS);
     const barres = Array.from(document.querySelectorAll<HTMLElement>('[data-cons-mois-barre]'));
     expect(barres).toHaveLength(12);
@@ -56,7 +92,7 @@ describe('ACAL1643 — barres en largeur relative', () => {
       expect(b.style.flexShrink).toBe('1');
       expect(b.style.flexBasis).toMatch(/^0(%|px)?$/);
       expect(b.style.minWidth).toMatch(/^0(px)?$/);
-      expect(b.style.overflowWrap).toBe('anywhere');
+      expect(b.style.overflowWrap).toBe('');
       expect(b.style.width).toBe(''); // aucune largeur fixe
     }
   });
