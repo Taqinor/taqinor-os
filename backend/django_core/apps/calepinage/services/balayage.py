@@ -238,7 +238,10 @@ def _appliquer_point(layout, pan, point):
         if incl is not None:
             objet['tiltDeg'] = incl
         if azim is not None:
-            objet['rowAzimuthDeg'] = (azim - 90.0) % 360.0
+            # ACAL921 — au niveau 15, ``rowAzimuthDeg`` EST la face.
+            from .layout import moteur_simule_la_pose
+            objet['rowAzimuthDeg'] = (
+                azim if moteur_simule_la_pose() else (azim - 90.0) % 360.0)
     return copie
 
 

@@ -109,6 +109,8 @@ logger = logging.getLogger(__name__)
 #:   finale, réécrite par les étapes optiques).
 #: * sans bump (ACAL1715, 26/11 — la version périmerait tout) : série transposée = soleil des étapes à l'instant
 #:   de la transposition ; trace ``meteo.transposition.instant_soleil`` (absente = étapes à HH:00).
+#: * sans bump (ACAL921) : au niveau 15, ``rowAzimuthDeg`` = face ; la clé ``azimut_de_face``
+#:   de l'empreinte périme alors toute simulation servie sous la lecture « rangée + 90 ».
 VERSION_SIMULATION = 'sim-3'
 
 #: ACAL48 — les saisies de l'entrée électrique enregistrée qui ENTRENT dans
@@ -616,7 +618,7 @@ def empreinte_simulation(calepinage, *, document, donnees, materiel,
 
     from .batterie import heures_tarif_societe
     from .electrique import _options_entree
-    from .layout import empreinte_document
+    from .layout import empreinte_document, moteur_simule_la_pose
     from . import limites_livraison as _limites
     from .raccordement import saisie_du_calepinage
 
@@ -630,6 +632,7 @@ def empreinte_simulation(calepinage, *, document, donnees, materiel,
             site[cle] = round(float(site[cle]), 5)
     charge = {
         'version_simulation': VERSION_SIMULATION,
+        **({'azimut_de_face': True} if moteur_simule_la_pose() else {}),
         'document': empreinte_document(document),
         # Les postes STOCKÉS, tels quels : l'empreinte constate un changement,
         # elle ne valide pas (un poste devenu illisible ne fait pas tomber
