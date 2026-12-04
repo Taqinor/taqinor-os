@@ -326,3 +326,34 @@ export function traceRoof(map: FakeMap, side = 16) {
 }
 
 export const txt = (id: string) => document.getElementById(id)?.textContent ?? '';
+
+// Lot 11 — la fixture « production par kWc », partagée (sortie du fichier mur du test pro-10/pro-11).
+export const PANEL_KWC_TEST = 0.72;
+
+/** Production PAR 1 kWc déterministe (mensuels distincts → on repère le mois affiché). */
+export function perKwcFixture() {
+  const monthly = [80, 90, 120, 140, 160, 175, 180, 170, 145, 120, 95, 75]; // kWh/kWc/mois
+  const annual = monthly.reduce((a, b) => a + b, 0);
+  const daysIn = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  const bell = (peak: number) => {
+    const out = new Array<number>(24).fill(0);
+    for (let h = 6; h <= 18; h++) {
+      const x = (h - 12) / 4;
+      out[h] = peak * Math.exp(-0.5 * x * x);
+    }
+    const s = out.reduce((a, b) => a + b, 0);
+    return out.map((v) => (s > 0 ? v : 0));
+  };
+  const typicalDayByMonth: number[][] = [];
+  const dailyKwhByMonth: number[] = [];
+  for (let m = 0; m < 12; m++) {
+    const targetDaily = monthly[m] / daysIn[m];
+    const shape = bell(1);
+    const shapeSum = shape.reduce((a, b) => a + b, 0);
+    const k = shapeSum > 0 ? targetDaily / shapeSum : 0;
+    const prof = shape.map((v) => v * k);
+    typicalDayByMonth.push(prof);
+    dailyKwhByMonth.push(prof.reduce((a, b) => a + b, 0));
+  }
+  return { annual, monthly, typicalDayByMonth, dailyKwhByMonth };
+}

@@ -49,6 +49,7 @@ from core.electrique.types import (
     COEFFICIENTS_TEMPERATURE, EntreeElectrique, GroupePan, SpecModule,
     SpecOnduleur, fr, fr_v,
 )
+from .libelle_materiel import libelle_marque_nom
 from .valeurs import nombre as _nombre
 
 __all__ = [
@@ -642,17 +643,6 @@ def batterie_du_calepinage(calepinage, donnees, materiel=None, company=None):
         'designation': libelle_marque_nom(produit),
         'declaree': bool(saisie),
     }
-
-
-def libelle_marque_nom(produit):
-    """Le libellé UNIQUE « Marque Nom » d'un matériel (Lot 11) : la marque n'est
-    préfixée que si le nom du catalogue ne la porte pas déjà (« Huawei Huawei
-    SUN2000 » devenait « Huawei SUN2000 »). Purement descriptif, jamais un prix."""
-    marque = (getattr(produit, 'marque', '') or '').strip()
-    nom = (getattr(produit, 'nom', '') or '').strip()
-    if not marque or nom.casefold().startswith(marque.casefold()):
-        return nom
-    return ('%s %s' % (marque, nom)).strip()
 
 
 # ─────────────────────────────────────────────────────────── la conception
