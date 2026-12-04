@@ -211,7 +211,7 @@ const distDisponible = existsSync(DIST_ASSETS)
 
 test('CAL224 — le poids gzip des chunks du module reste sous le budget MESURÉ',
   { skip: !distDisponible && 'dist/ absent (build pas encore lancé — voir en-tête)' },
-  async () => {
+  async (t) => {
     const { checkBundleBudget } = await import('../../../scripts/check_bundle_budget.mjs')
     const result = checkBundleBudget(join(FRONTEND_ROOT, 'dist'))
 
@@ -229,6 +229,10 @@ test('CAL224 — le poids gzip des chunks du module reste sous le budget MESURÉ
       detail.push(`${fichier}: ${kb.toFixed(2)} Ko`)
     }
 
+    // ACAL2046 — la ligne de preuve dans la sortie de la CI, succès compris.
+    const ligne = `module calepinage: mesure ${totalKb.toFixed(2)} Ko (gzip) / plafond ${MODULE_BUDGET_KB} Ko`
+    t.diagnostic(ligne)
+    console.log(ligne)
     assert.ok(totalKb <= MODULE_BUDGET_KB,
       `module calepinage MESURÉ: ${totalKb.toFixed(2)} Ko (gzip) > plafond `
       + `${MODULE_BUDGET_KB} Ko.\n${detail.join('\n')}`)
