@@ -1,14 +1,17 @@
-# Lot 11 — R1a (écran de l'atelier)
+# Lot 11 — R1a (écran de l'atelier) — rejeu en direct sur la pile (commit e28b882c6), 2026-12-04
 
-Pile injoignable au démarrage (2026-12-04) : front 5251 et API 8041 refusent la connexion (deux essais, PowerShell et curl) ; seul Postgres 5439 écoute. Aucune tâche jouée. Pile non redémarrée (interdit).
+Calepinages d'essai créés par ce relecteur : 47 (lead 1298, 2 pans), 49 et 50 (leads 1304 et 1305, toit plat). Aucun devis envoyé.
+Captures et scripts : C:/dev/taqinor-pile-revue/tmp/lot11/R1a/ (`<ID>.png`).
 
 | ID | verdict | ce qui a été vu (≤ 25 mots) | parcours / preuve |
 |---|---|---|---|
-| ACAL450 | NON-JOUEE | front et API injoignables (connexion refusée) | GET http://127.0.0.1:5251/ et :8041/api/django/core/health/ready/ |
-| ACAL1239 | NON-JOUEE | front et API injoignables (connexion refusée) | GET http://127.0.0.1:5251/ et :8041/api/django/core/health/ready/ |
-| ACAL1276 | NON-JOUEE | front et API injoignables (connexion refusée) | GET http://127.0.0.1:5251/ et :8041/api/django/core/health/ready/ |
-| ACAL1286 | NON-JOUEE | front et API injoignables (connexion refusée) | GET http://127.0.0.1:5251/ et :8041/api/django/core/health/ready/ |
-| ACAL1293 | NON-JOUEE | front et API injoignables (connexion refusée) | GET http://127.0.0.1:5251/ et :8041/api/django/core/health/ready/ |
-| ACAL1331 | NON-JOUEE | front et API injoignables (connexion refusée) | GET http://127.0.0.1:5251/ et :8041/api/django/core/health/ready/ |
-| ACAL1347 | NON-JOUEE | front et API injoignables (connexion refusée) | GET http://127.0.0.1:5251/ et :8041/api/django/core/health/ready/ |
-| ACAL1448 | NON-JOUEE | front et API injoignables (connexion refusée) | GET http://127.0.0.1:5251/ et :8041/api/django/core/health/ready/ |
+| ACAL1293 | DEFAUT | Étape Toit : 4 blocs dans l'ordre, mais champ « Adresse / Localiser » (rp9-address) visible sur la carte et 37 contrôles mesurés (> 33) | /calepinage/47 1440x900 guidé ; ACAL1293.png ; mesure au sélecteur de la spec (j2.json) ; maquette ACAL1293_maquette.png |
+| ACAL1331 | DEFAUT | Facture du lead renseignée, cible servie 6 panneaux / 4,29 kWc ; après « Créer le toit » la pose est 15 panneaux / 10,73 kWc (30 sur toit plat) : la facture ne dimensionne pas, rien ne le dit | /calepinage/47 : Créer le toit 12,4x8,6, 2 pans ; j2_panneaux.png ; cible-factures API = 6 |
+| ACAL1448 | DEFAUT | Toit créé + Enregistrer + rechargement sans toucher Panneaux : Toit, Panneaux, Électrique « fait » ; « Le plus de panneaux » 15 pour une cible de 6, contraire à D-ACAL-76 | /calepinage/47 ; ACAL1448.png (j3.json) |
+| ACAL450 | NON-JOUEE | Toit plat + obstacle, « Remplir » : régime « Optimum prouvé », carte « Conseils du moteur » avec 2 codes sur 5 (rive relâchée, allée gratuite), confiance et question affichées. Clause « aucun conseil ⇒ aucune carte » non vue (cas sans obstacle non obtenu) : preuve partielle | /calepinage/50 Expert, #rp9-layout-fill ; ACAL450.png. Note : « 0.45 m » point décimal à côté de « 1,43 kWc » ; « BASSE » en capitales |
+| ACAL1276 | DEFAUT | À 820 px, panneau d'étape (344 px) recouvre la moitié droite de la carte ; puce « Surface du toit / Pans » aux textes superposés, barre d'outils du bas rognée (« 3D » coupé). 1180 et 1440 : propres. Pas de menu ERP sur cette route | /calepinage/47 820x1180 / 1180 / 1440 ; ACAL1276_820.png, ACAL1276_1180.png, ACAL1276_1440.png |
+| ACAL1239 | NON-JOUEE | Économie d'atelier lue (source « conception », 6 panneaux du lead), mais devis non généré : onglet Documents « 6 points à régler… bloquent le devis » ; comparaison atelier/PDF impossible. Cliquer « Générer le devis » n'a créé aucun devis (devis null) | /calepinage/47?onglet=documents ; ACAL1239_gen.png ; (conséquence probable du défaut 1331 : pose 15 vs conception 6). Note : « Prêt à envoyer ? » met > 12 s à charger |
+| ACAL1286 | NON-JOUEE | Mesure e2e (specs mesures-ecran / studio) non lancée : la pile n'embarque pas de config Playwright de test. Mesure directe de l'étape Toit : 37 contrôles pour un plafond de 33, 6 tailles de texte (plafond 6) : plafond contrôles dépassé (voir 1293) | j2.json ; à jouer : lancer calepinage-mesures-ecran.spec.js avec baseURL 127.0.0.1:5251 |
+| ACAL1347 | NON-JOUEE | Glissé de 500 modules (3 passes, médiane) non mesuré : non tenable en un script fiable ici (génération de 500 modules sur une conception d'essai + pilotage souris au rafraîchissement) | À jouer : calepinage-perf.spec.js contre la pile, ou script de glisser sur toit rempli à 500 modules |
+
+Notes (hors tâches) : « Remplir automatiquement » sur le toit à 2 pans (calepinage 47) renvoie HTTP 409 (« Entrée à 2 surfaces sans affectation des obstacles ») et l'écran dit « Le moteur n'a pas pu calculer ce remplissage » ; bandeau « Brouillon d'un autre poste » après enregistrement et rechargement (possible reste de ma propre session).
