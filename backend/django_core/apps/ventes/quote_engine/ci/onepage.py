@@ -33,6 +33,18 @@ def drapeaux_pdf_lot10(devis):
     return {"pdf_lot10_neuf": True} if ouvert else {}
 
 
+def drapeau_pdf_lot10_rendu(devis, data):
+    """:func:`drapeaux_pdf_lot10` posé dans la charge utile SEULEMENT là où il change le rendu :
+    étude vide (sinon :func:`pdf_historique_lot10` l'ignore) ET une-page ou agricole (ses deux
+    lecteurs : ``legacy_onepage``, ``agricole.pages``). Ailleurs, ``{}`` : la charge utile et son
+    empreinte ne bougent pas d'un octet (document complet, étude saisie, devis envoyé avant la coupure)."""
+    d = data if isinstance(data, dict) else {}
+    marche = str(getattr(devis, "mode_installation", None) or d.get("mode_installation") or "").strip().lower()
+    if d.get("etude") or (d.get("pdf_mode") != "onepage" and marche != "agricole"):
+        return {}
+    return drapeaux_pdf_lot10(devis)
+
+
 def pdf_historique_lot10(etude, neuf=False):
     """Rendre le texte d'AVANT le lot 10 ? Vrai pour un devis marqué par la
     migration 0164 et pour une étude vide (la migration n'y écrit rien : un
