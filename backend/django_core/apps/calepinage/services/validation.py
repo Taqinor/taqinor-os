@@ -66,13 +66,18 @@ production.
 from __future__ import annotations
 
 import datetime
+import logging
+import time
 
 from apps.calepinage.services import etapes as _etapes
 from apps.calepinage.services.chaine_pertes import (
     DECIMALES_KWH, LIBELLES, TOUJOURS_OMISES, annees_de_la_fenetre,
     appliquer_chaine,
 )
+from .pvgis_serie import BASE_PAR_DEFAUT, EntreeInvalide, PvgisIndisponible
 from .valeurs import nombre as _flottant
+
+logger = logging.getLogger(__name__)
 
 #: La clé du bloc dans ``Calepinage.resultat``.
 CLE_VALIDATION = 'validation'
@@ -452,7 +457,7 @@ def _mensuel(sortie, mensuel_pvgis, annees=1):
     return lignes
 
 
-def perte_systeme(cascade):
+def _perte_systeme(cascade):
     """ACAL1606 — ``(pct, exclues)`` : la perte de la cascade SANS les étapes
     de :data:`ETAPES_MODELISEES_PAR_PVGIS` (produit des ``kwh_apres /
     kwh_avant`` des autres étapes appliquées, au dixième comme
@@ -479,7 +484,7 @@ def _pertes_totales(cascade, mesure_pvgis):
     """Les deux pertes SYSTÈME (celle de la chaîne hors étapes que PVGIS
     modélise, celle que PVGIS dit avoir appliquée), si elles sont égales à
     l'arrondi près, la perte de la cascade entière et les étapes retirées."""
-    chaine, exclues = perte_systeme(cascade)
+    chaine, exclues = _perte_systeme(cascade)
     pvgis = mesure_pvgis.get('loss_pct')
     # ACAL1933 — une étape que PVGIS calcule, OMISE chez nous PAR CHOIX pour
     # ce calepinage (donnée absente) : pas d'égalité. Les étapes TOUJOURS
@@ -623,4 +628,81 @@ def _entier(valeur):
     try:
         return int(valeur)
     except (TypeError, ValueError):
+        return None
+
+
+def reponse_pvcalculation(client, plan, site, decision, cascade, kwc,
+                          echeance=None):
+    """La réponse PVGIS BRUTE du même plan, à PERTES SYSTÈME ÉGALES, ou ``None``.
+
+    Lot 11 (durée) — déplacée de ``simulation`` (garde C20 : ce fichier ne
+    grossit pas) ; ``echeance`` passée, la demande FACULTATIVE est omise.
+
+    ``ecart_vs_pvcalc`` compare notre chaîne à la production que PVGIS calcule
+    lui-même. ACAL1606 — la perte plate envoyée est la perte SYSTÈME de la
+    cascade (``validation._perte_systeme`` : sans réflexion, température,
+    faible éclairement ni spectre, que PVGIS calcule lui-même — les envoyer
+    les compterait deux fois).
+
+    ``None`` dès qu'une entrée manque (total de cascade inconnu, fenêtre
+    d'années absente en mode année type) ou que PVGIS ne répond pas : le bloc
+    ``validation`` est alors publié SANS écart, avec son motif.
+    """
+    total_pct = _flottant(_perte_systeme(cascade)[0])
+    debut, fin = (decision['fenetre_annees'] or (None, None))
+    if total_pct is None or debut is None or fin is None or not kwc:
+        return None
+    if echeance is not None:
+        # Lot 11 (durée) — demande FACULTATIVE : jamais au-delà de l'échéance.
+        from .meteo_comparee import RESTE_MINIMUM_S
+
+        restant = echeance - time.monotonic()
+        if restant < RESTE_MINIMUM_S:
+            logger.info('Écart PVcalc omis : échéance de la simulation atteinte')
+            return None
+        borne = getattr(client, 'borne', None)
+        client = borne(restant) if callable(borne) else client
+    appeler = getattr(client, '_appeler', None)
+    parametres_communs = getattr(client, '_params_communs', None)
+    if not callable(appeler) or not callable(parametres_communs):
+        # Un client injecté qui n'expose que la lecture d'irradiance ne peut
+        # pas demander une production à PVGIS : l'écart est alors publié SANS
+        # mesure, avec son motif, jamais estimé.
+        return None
+    from .pertes_politique import PertesInvalides, politique_de_pertes
+
+    try:
+        politique = politique_de_pertes([{
+            'poste': 'chaine_calepinage',
+            'libelle': 'Perte système de la cascade du module',
+            'pct': round(total_pct, 3),
+            'source': 'mesure',
+        }])
+        parametres = {
+            'lat': site.get('lat'), 'lon': site.get('lon'),
+            'base': BASE_PAR_DEFAUT, 'politique': politique,
+            'inclinaison_deg': plan.get('inclinaison_deg'),
+            'aspect_deg': plan.get('azimut_pvgis_deg'),
+            'annee_debut': debut, 'annee_fin': fin,
+            'puissance_kwc': kwc,
+        }
+        # ``serie_horaire`` publie la série DÉJÀ lue ; l'écart, lui, a besoin
+        # de la réponse telle que PVGIS l'a servie (``outputs.hourly[].P`` et
+        # ``inputs.pv_module``). ``_appeler`` est le point d'entrée unique du
+        # client — cadence, retentative et cache compris : l'emprunter évite
+        # d'ouvrir un second chemin réseau pour la même requête.
+        charge, _depuis_cache = appeler(
+            'seriescalc',
+            dict(parametres_communs(
+                lat=parametres['lat'], lon=parametres['lon'],
+                base=parametres['base'], politique=politique),
+                startyear=int(debut), endyear=int(fin), pvcalculation=1,
+                peakpower=round(float(kwc), 3),
+                angle=float(parametres['inclinaison_deg'] or 0.0),
+                aspect=float(parametres['aspect_deg'] or 0.0),
+                pvtechchoice='crystSi', mountingplace='building',
+                outputformat='json'))
+        return charge
+    except (PertesInvalides, EntreeInvalide, PvgisIndisponible,
+            TypeError, ValueError):
         return None

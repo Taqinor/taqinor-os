@@ -206,9 +206,10 @@ def _lignes_pompage(contexte, pose, pertes):
         _ligne('Hauteur manométrique totale (HMT)',
                _valeur(hmt.get('hmt_m'), motif, unite=' m')),
         _ligne_volume(bloc, volumes, motif),
-        _ligne('Pertes totales', _valeur(pertes, unite=' %')),
-        _ligne('Contrôles électriques non conformes',
-               _controles(contexte.get('resultat') or {})),
+        *([] if contexte.get('sans_simulation') else [
+            _ligne('Pertes totales', _valeur(pertes, unite=' %')),
+            _ligne('Contrôles électriques non conformes',
+                   _controles(contexte.get('resultat') or {}))]),
     ]
 
 

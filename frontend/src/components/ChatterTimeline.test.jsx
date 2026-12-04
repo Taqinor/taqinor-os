@@ -156,4 +156,20 @@ describe('ChatterTimeline — note automatique sans auteur', () => {
     expect(metas.some((t) => t.includes('— par Sami'))).toBe(true)
     expect(metas.some((t) => t.includes('par ?'))).toBe(false)
   })
+
+  it('ACAL1235 — aucun avatar « ? » sur une entrée sans auteur (jalon automatique) ; l\'avatar d\'un auteur reste', () => {
+    render(
+      <ChatterTimeline
+        entries={[
+          { id: 1, kind: 'devis_envoye', body: 'Devis envoyé', user_nom: null, created_at: isoAt(1) },
+          { id: 2, kind: 'note', body: 'Appel effectué', user_nom: 'Sami Test', created_at: isoAt(2) },
+        ]}
+      />,
+    )
+    const items = [...document.querySelectorAll('.chatter-item')]
+    expect(items).toHaveLength(2)
+    expect(items.some((n) => n.textContent.trim().startsWith('?'))).toBe(false)
+    expect(screen.queryByText('?')).toBeNull()
+    expect(screen.getByTitle('Sami Test')).toBeInTheDocument()
+  })
 })

@@ -5,9 +5,8 @@
 // les noms `facturesEcartConfirmeRef` / `forcerSansJetonRef` (règle
 // react-hooks/immutability).
 import { erreursConditions, erreurEcheancier } from '../../echeancierEdition'
-import {
-  isHybridInverter, isReseauInverter, isOffgridInverter, isPanel, isPompe, texteClassement,
-} from '../../calc/classification.js'
+import { isPompe, texteClassement } from '../../calc/classification.js'
+import { equipementSolaireDesLignes } from '../gardeComposition.js'
 import { controlerFacturesSaisies, controlerKwhDeclare, MESSAGE_KWH_INCOHERENT } from '../../calc/tarifs.js'
 import { CATEGORIE_NON_PRECISEE } from '../../../../pages/ventes/generator/PanneauCommercial'
 import { etatVersEcritures, etudeDeCreation, facturesHiverEte, serieMixte } from '../etatDevis'
@@ -162,12 +161,12 @@ export function usePersistanceDevis(ctx) {
             + '« Composition libre ».'
         }
       } else {
-        const hasPanel = has(isPanel)
+        // Lot 11 — rôle déclaré d'abord (comme le résumé et le PDF), nom en repli ;
+        // devis déjà enregistré avant la coupure : les mots-clés d'hier.
         // OFFGRID — un onduleur hors réseau compte comme onduleur : un devis
-        // hors réseau qui ne porte QUE cette ligne (jamais réseau/hybride)
-        // doit pouvoir s'enregistrer, sans obliger le vendeur à garder une
-        // ligne hybride « pour passer la garde ».
-        const hasInverter = has(d => isReseauInverter(d) || isHybridInverter(d) || isOffgridInverter(d))
+        // hors réseau qui ne porte QUE cette ligne doit pouvoir s'enregistrer.
+        const { hasPanel, hasInverter } = equipementSolaireDesLignes(
+          usable, produits, { parRole: !editId || editDevis?.classe_par_role === true })
         if (!hasPanel || !hasInverter) {
           const manque = [
             !hasPanel ? 'un panneau' : null,

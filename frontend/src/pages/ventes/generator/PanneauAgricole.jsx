@@ -506,6 +506,13 @@ export default function PanneauAgricole({
   const maj = (chemin) => (valeur) => majPompage?.(chemin, valeur)
   const existante = sp.mode_pompe === 'existante'
   const hmtServeur = apercuPompage?.donnees?.hmt || null
+  // ACAL1260 — CV seul : le serveur DÉRIVE un kW de plaque (`kw_derive`,
+  // `source_kw` = 'cv') sans l'écrire dans la plaque (contrat AGR118). Il se
+  // lit sous le champ, marqué dérivé ; le champ reste une saisie vide.
+  const pompeServeur = apercuPompage?.donnees?.pompe || null
+  const kwDerive = (existante && (plaque.kw === '' || plaque.kw == null)
+    && pompeServeur?.source_kw === 'cv' && pompeServeur?.kw_derive != null)
+    ? pompeServeur.kw_derive : null
   return (
     <Card>
       <GenCardHeader icon={Sprout} title="Pompage solaire" />
@@ -524,8 +531,16 @@ export default function PanneauAgricole({
         </div>
         {existante ? (
           <div className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-5" data-testid="bloc-plaque">
-            <ChampNombre id="gen-plaque-kw" label="Plaque : puissance (kW)"
-                         valeur={plaque.kw} onChange={maj('plaque.kw')} />
+            <div className="grid gap-1.5">
+              <ChampNombre id="gen-plaque-kw" label="Plaque : puissance (kW)"
+                           valeur={plaque.kw} onChange={maj('plaque.kw')}
+                           placeholder={kwDerive != null ? `≈ ${fmtNum(kwDerive)} (dérivé des CV)` : undefined} />
+              {kwDerive != null && (
+                <p className="text-xs text-muted-foreground" data-testid="plaque-kw-derive">
+                  ≈ {fmtNum(kwDerive)} kW dérivé des CV, à relever sur la plaque.
+                </p>
+              )}
+            </div>
             <div className="grid gap-1.5">
               <Label htmlFor="gen-pompecv">Plaque : puissance (CV)</Label>
               <ChampDecimal id="gen-pompecv"

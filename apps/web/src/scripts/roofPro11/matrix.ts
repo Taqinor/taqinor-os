@@ -53,6 +53,17 @@ export interface Matrix {
   setMatrixSort: (key: MatrixSortKey) => void;
 }
 
+/** ACAL1918 — une pose affichée à l'identique n'est montrée qu'une fois (la première reste). */
+function sansDoublons(rows: MatrixEvalV6[]): MatrixEvalV6[] {
+  const vues = new Set<string>();
+  return rows.filter((r) => {
+    const signature = `${r.label}|${r.placedCount}|${r.kwc.toFixed(1)}|${Math.round(r.annualKwh)}|${Math.round(r.pctOfTarget)}`;
+    if (vues.has(signature)) return false;
+    vues.add(signature);
+    return true;
+  });
+}
+
 export function createMatrix(ctx: Ctx, deps: MatrixDeps): Matrix {
   const { renderConfig, monthlyBill, obstructionRings } = deps;
 
@@ -98,10 +109,12 @@ export function createMatrix(ctx: Ctx, deps: MatrixDeps): Matrix {
     if (!sel || !matrixResult) return;
     const groups = [...new Set(matrixResult.rows.map(matrixGroupKey))].sort();
     const want = ['all', ...groups];
-    const current = want.join('|');
+    // ACAL1916b — le nombre annoncé est celui des lignes MONTRÉES (sans les poses en double).
+    const montrees = sansDoublons([matrixResult.winner, ...sortMatrix(matrixResult.rows, ctx.matrixSort.key, ctx.matrixSort.dir).filter((r) => !isMatrixWinner(r))]).length;
+    const current = `${want.join('|')}#${montrees}`;
     if (sel.dataset.built !== current) {
       sel.innerHTML =
-        `<option value="all">Toutes les orientations (${matrixResult.rows.length} configs)</option>` +
+        `<option value="all">Toutes les orientations (${montrees} configs)</option>` +
         groups.map((g) => `<option value="${g}">${g}</option>`).join('');
       sel.dataset.built = current;
     }
@@ -201,13 +214,7 @@ export function createMatrix(ctx: Ctx, deps: MatrixDeps): Matrix {
     const rest = matrixOrderedRows().filter((r) => !isMatrixWinner(r));
     // ACAL1918 — deux lignes qui s'affichent à l'identique (marge gardée / retirée sans effet sur le nombre posé)
     // sont UNE pose pour le lecteur : la première, le gagnant en tête, reste.
-    const vues = new Set<string>();
-    const rows = [winner, ...rest].filter((r) => {
-      const signature = `${r.label}|${r.placedCount}|${r.kwc.toFixed(1)}|${Math.round(r.annualKwh)}|${Math.round(r.pctOfTarget)}`;
-      if (vues.has(signature)) return false;
-      vues.add(signature);
-      return true;
-    });
+    const rows = sansDoublons([winner, ...rest]);
     tbody.innerHTML = '';
     for (const r of rows) {
       const tr = document.createElement('tr');

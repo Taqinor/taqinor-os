@@ -43,12 +43,12 @@ beforeEach(() => { crmApi.getLead.mockResolvedValue({ data: leadAvecChatter }) }
 describe('Historique du lead — relu sur une fiche ouverte', () => {
   it('chatter_recent non vide : le GET /historique/ part QUAND MÊME à l’ouverture', async () => {
     renderEdit(leadAvecChatter)
-    await waitFor(() => expect(api.get).toHaveBeenCalledWith('/crm/leads/1/historique/'))
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith('/crm/leads/1/historique/', { suppressErrorToast: true }))
   })
 
   it('lead ouvert SANS chatter_recent : le GET /historique/ part aussi', async () => {
     renderEdit({ id: 1, nom: 'Ali', prenom: 'Ben', stage: 'NEW', is_archived: false, chatter_recent: [] })
-    await waitFor(() => expect(api.get).toHaveBeenCalledWith('/crm/leads/1/historique/'))
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith('/crm/leads/1/historique/', { suppressErrorToast: true }))
   })
 
   it('une entrée apparue côté serveur après l’ouverture se voit au retour de la fenêtre, composer intact', async () => {
@@ -98,6 +98,9 @@ describe('Historique du lead — relu sur une fiche ouverte', () => {
     const n = appelsHistorique()
     act(() => { window.dispatchEvent(new Event('focus')) })
     await waitFor(() => expect(appelsHistorique()).toBeGreaterThan(n))
+    // ACAL1243 — une relecture d'arrière-plan en échec ne lève jamais de toast d'erreur (comme getLead dans useLeadDraft).
+    const historiques = api.get.mock.calls.filter(([u]) => u === '/crm/leads/1/historique/')
+    expect(historiques.every(([, o]) => o?.suppressErrorToast === true)).toBe(true)
     await new Promise((r) => { setTimeout(r, 20) })
     expect(screen.getAllByText(/Déjà là/).length).toBeGreaterThan(0)
   })

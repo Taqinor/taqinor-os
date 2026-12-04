@@ -1,6 +1,8 @@
 // Tests sortis de optimizer.test.ts (fichier gelé, C20) : cible posée d'elle-même (ACAL1331) et carte de densité (ACAL1919).
 import { describe, expect, it, vi } from 'vitest';
 import { JSDOM } from 'jsdom';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { type Ctx } from './context';
 import { createOptimizer } from './optimizer';
 import { hydrateFromDevis, serializeLayout, type DevisPayload } from './prefill';
@@ -133,6 +135,32 @@ describe('ACAL1331 — la taille de la cible posée d’elle-même sur un calepi
     const publics = [{ id: 'area-2', neededPanels: 0, neededAuto: true }];
     heriterDuPanDecoupe({ moduleId: 'produit-710' }, { neededPanels: 5, neededAuto: false }, publics as never, false); // site public : rien
     expect(publics).toEqual([{ id: 'area-2', neededPanels: 0, neededAuto: true }]);
+  });
+
+  // Lot 11 (rejeu R1a) — lead SANS position (pin null, contour vide, aucune pose) : le boot `applyDevisHydration` sortait
+  // par `return false` sans `imposeTarget()`, `neededAuto` restait vrai et le premier toit dessiné ENSUITE se remplissait
+  // au maximum (15 posés pour une cible de 6) ; « 2 pans » recopiait alors 0 / « remplir » au premier pan.
+  it('lead sans position ni contour : la cible est imposée au boot, puis tenue par le toit dessiné ensuite et par « 2 pans »', () => {
+    const src = readFileSync(fileURLToPath(new URL('../roof-tool-pro11.ts', import.meta.url)), 'utf8').replace(/\r\n/g, '\n');
+    const debut = src.indexOf('function applyDevisHydration(');
+    const corps = src.slice(debut, src.indexOf('\n  }\n', debut));
+    // la sortie « ni pose, ni contour, ni épingle » (dernier `return` du corps) impose la cible servie avant de rendre faux,
+    // que ce soit en deux instructions ou en expression virgule (forme libre : seul l’ordre imposition puis faux compte)
+    const finale = corps.lastIndexOf('return ');
+    expect(finale).toBeGreaterThan(0);
+    const avant = corps.slice(0, finale);
+    const sortie = corps.slice(finale).split(';')[0];
+    const impose = /imposeTarget\(\)\s*,\s*false/.test(sortie) || (/^return\s+false/.test(sortie) && /imposeTarget\(\);\s*$/.test(avant));
+    expect(impose).toBe(true);
+    // le toit dessiné ensuite part de l'état imposé (`hydrateFromDevis` de la cible servie, comme `imposeTarget`)
+    const a = fermer(12, 8, ERP('factures'));
+    try {
+      expect(a.ctx.neededAuto).toBe(false);
+      expect(a.dessinee()).toBe(8);
+      const pans = [{ id: 'area-2', neededPanels: 0, neededAuto: true }, { id: 'area-3', neededPanels: 0, neededAuto: true }];
+      heriterDuPanDecoupe(null, { neededPanels: a.ctx.neededPanels, neededAuto: a.ctx.neededAuto }, pans as never, true);
+      expect(pans[0]).toEqual({ id: 'area-2', neededPanels: 8, neededAuto: false });
+    } finally { a.fin(); }
   });
 });
 

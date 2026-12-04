@@ -42,6 +42,7 @@ import { annualSavingsMad, billToAnnualKwh, neededPanelsForTarget, tariffForCity
 import { fmtSavings } from '../../lib/productionWindow';
 import { fmt as fmtInt, esc } from './dom';
 import { type Ctx } from './context';
+import { productionDeLaPage } from './prodWindow'; // revue 18 — la production de la fenêtre, dérate compris
 import { appliquerHydratationAuCtx, type HydratationAtelier } from './hydratation'; // ACAL311
 import { deserializeConsumptionFromLayout, lireCouchesDocument } from './prefill'; // ACAL311
 import { monterChargesAvenir, releireCharges } from './chargesAvenir'; import { modeExpertActif } from './orientationOmbre'; // ACAL780
@@ -82,6 +83,10 @@ export interface RefusPropositionConsommation {
 const CLASSES_TARIFAIRES: ReadonlyArray<[string, string]> = [
   ['residentiel', 'Résidentiel'], ['force_motrice', 'Force motrice'], ['agricole', 'Agricole'],
 ];
+
+/** Les économies de la synthèse : `fmtSavings` porte déjà « MAD » (jamais « MAD MAD ») ; « — » sans conso. */
+export const texteEconomies = (annualConsKwh: number, s: { low: number; high: number }): string =>
+  (annualConsKwh > 0 ? fmtSavings(s.low, s.high) : '—');
 
 /** ACAL311 — traduit la réponse servie en hydratation, par les MÊMES lecteurs que le boot
  *  (`deserializeConsumptionFromLayout` + la provenance de `lireCouchesDocument`). `null`
@@ -200,9 +205,8 @@ export function createConsumption(ctx: Ctx, dom: ConsumptionDom, deps: Consumpti
    *  Source = la même production PVGIS que la fenêtre (jour-type du mois sélectionné,
    *  ou la date précise). Vide si aucun plan n'est calculé. */
   function productionHourly(): HourlyCurve {
-    const prodScaled = ctx.prodScaled;
+    const { prod: prodScaled, date: prodSpecificDate } = productionDeLaPage(ctx); // revue 18 — celle de la fenêtre
     if (!prodScaled) return emptyCurve();
-    const prodSpecificDate = ctx.prodSpecificDate;
     if (prodSpecificDate && Array.isArray(prodSpecificDate.hourlyKw) && prodSpecificDate.hourlyKw.length === HOURS_PER_DAY) {
       return prodSpecificDate.hourlyKw.map((v) => (Number.isFinite(v) && v > 0 ? v : 0));
     }
@@ -215,7 +219,7 @@ export function createConsumption(ctx: Ctx, dom: ConsumptionDom, deps: Consumpti
    *  source de l'INTÉGRALE ANNUELLE (W82) : économies/autoconso/batterie qui ne dépendent
    *  PAS du mois affiché. Vide (12 × 0) tant qu'aucun plan de production n'existe. */
   function typicalDayByMonth(): HourlyCurve[] {
-    const prodScaled = ctx.prodScaled;
+    const prodScaled = productionDeLaPage(ctx).prod; // revue 18 — celle de la fenêtre
     if (!prodScaled || !Array.isArray(prodScaled.typicalDayByMonth)) {
       return Array.from({ length: MONTHS_PER_YEAR }, () => emptyCurve());
     }
@@ -540,7 +544,7 @@ export function createConsumption(ctx: Ctx, dom: ConsumptionDom, deps: Consumpti
 
     if (consTotalEl) consTotalEl.textContent = `${fmt1(dailyTotal)} kWh`;
     if (consSelfEl) consSelfEl.textContent = `${fmt1(summary.selfDailyAvgKwh)} kWh/j`;
-    if (consSavingsEl) consSavingsEl.textContent = summary.annualConsKwh > 0 ? fmtSavings(summary.savings.low, summary.savings.high) + ' MAD' : '—';
+    if (consSavingsEl) consSavingsEl.textContent = texteEconomies(summary.annualConsKwh, summary.savings);
     if (consBattEl) consBattEl.textContent = summary.batteries > 0 ? `${summary.batteries} × 6 kWh` : 'aucune';
 
     renderBatteryPayback(summary.batteries, summary.savings);
@@ -583,7 +587,7 @@ export function createConsumption(ctx: Ctx, dom: ConsumptionDom, deps: Consumpti
     const summary = annualSummary(); // W82 — intégrale annuelle, invariante au mois affiché
     if (consTotalEl) consTotalEl.textContent = `${fmt1(dailyTotal)} kWh`;
     if (consSelfEl) consSelfEl.textContent = `${fmt1(summary.selfDailyAvgKwh)} kWh/j`;
-    if (consSavingsEl) consSavingsEl.textContent = summary.annualConsKwh > 0 ? fmtSavings(summary.savings.low, summary.savings.high) + ' MAD' : '—';
+    if (consSavingsEl) consSavingsEl.textContent = texteEconomies(summary.annualConsKwh, summary.savings);
     if (consBattEl) consBattEl.textContent = summary.batteries > 0 ? `${summary.batteries} × 6 kWh` : 'aucune';
     renderBatteryPayback(summary.batteries, summary.savings);
     renderMonthlyChart(summary.perMonthSelfKwh);

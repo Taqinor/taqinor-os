@@ -665,6 +665,58 @@ class ChaineReelleTest(SimpleTestCase):
         self.assertIsNone(premier['p_w'])
 
 
+class DureeDeLaSimulationTest(SimpleTestCase):
+    """Lot 11 (durée) — mesuré le 04/12/2026 sur la pile de revue : 111 à 122 s pour un pan de
+    16 modules, 2 échecs sur 4 à la limite de 120 s, tous dans une demande FACULTATIVE."""
+
+    def test_les_comparaisons_facultatives_recoivent_l_echeance(self):
+        import time
+
+        from apps.calepinage.services import meteo_comparee, simulation
+
+        vus = {}
+
+        def espion(nom, vraie):
+            def appel(*args, **kwargs):
+                vus[nom] = kwargs.get('echeance')
+                return vraie(*args, **kwargs)
+            return appel
+
+        depart = time.monotonic()
+        with mock.patch.object(meteo_comparee, 'comparer_bases',
+                               espion('bases', meteo_comparee.comparer_bases)), \
+                mock.patch.object(meteo_comparee, 'comparer_nasa_power',
+                                  espion('nasa', meteo_comparee.comparer_nasa_power)), \
+                mock.patch.object(simulation, 'reponse_pvcalculation',
+                                  espion('pvcalc', simulation.reponse_pvcalculation)):
+            _simuler()
+        self.assertLessEqual(simulation.ECHEANCE_APPELS_FACULTATIFS_S, 90)
+        self.assertEqual(sorted(vus), ['bases', 'nasa', 'pvcalc'])
+        for nom, echeance in vus.items():
+            self.assertIsNotNone(echeance, nom)
+            self.assertTrue(
+                depart < echeance <= time.monotonic()
+                + simulation.ECHEANCE_APPELS_FACULTATIFS_S, nom)
+
+    def test_la_progression_avance_a_chaque_etape(self):
+        """La barre restait figée au début pendant ~110 s : chaque étape franchie est publiée,
+        en pourcentages croissants, sans jamais annoncer 100 avant la fin de la tâche."""
+        etapes = []
+        _simuler(progression=etapes.append)
+        self.assertGreaterEqual(len(etapes), 4, etapes)
+        self.assertEqual(etapes, sorted(set(etapes)), etapes)
+        self.assertGreater(etapes[0], 5)
+        self.assertLess(etapes[-1], 100)
+
+    def test_la_tache_passe_la_progression_du_job(self):
+        from apps.calepinage import tasks
+
+        with open(tasks.__file__, encoding='utf-8') as source:
+            texte = source.read()
+        appel = texte.split('service_simulation.simuler_calepinage(', 1)[1].split('except', 1)[0]
+        self.assertIn('progression=job.marquer_progression', appel)
+
+
 class FraicheurTest(SimpleTestCase):
     """``forcer=False`` et empreinte inchangée ⇒ aucun recalcul."""
 

@@ -204,6 +204,58 @@ class OnepageAdresseTelephoneAcal1217Tests(SimpleTestCase):
         # Rendre deux fois ⇒ même texte.
         self.assertEqual(html, self._html('Agadir, Agadir', historique=True))
 
+    def test_brouillon_sans_ligne_etude_vide_telephone_formate(self):
+        """ACAL1217 (reprise) — un brouillon SANS ligne (étude vide) porte le drapeau de rendu
+        ``pdf_lot10_neuf`` du builder : téléphone formaté, adresse sans ville répétée ; sans le
+        drapeau (envoyé avant la coupure), l'étude vide garde le brut reçu."""
+        from apps.ventes.tests import _moteur_fixtures as F
+
+        def rendre(**plus):
+            with G._RENDER_LOCK:
+                return _plat(F.html_onepage(client_addr='Agadir, Agadir', client_city='Agadir',
+                                            client_ville_libelle=None, client_phone='0612345678',
+                                            etude={}, **plus))
+        neuf = rendre(pdf_lot10_neuf=True)
+        self.assertIn('+212 6 12 34 56 78', neuf)
+        self.assertNotIn('Agadir, Agadir', neuf)
+        recu = rendre()
+        self.assertIn('margin-top:1px;">0612345678</div>', recu)
+        self.assertIn('Agadir, Agadir', recu)
+
+    def test_drapeau_pdf_lot10_brouillon_neuf_envoye_avant_coupure_non(self):
+        from datetime import datetime
+        from types import SimpleNamespace as NS
+        from apps.ventes.quote_engine.ci.onepage import drapeaux_pdf_lot10
+        self.assertEqual(drapeaux_pdf_lot10(NS(statut='brouillon', date_envoi=None)), {'pdf_lot10_neuf': True})
+        self.assertEqual(drapeaux_pdf_lot10(None), {'pdf_lot10_neuf': True})
+        envoye = NS(statut='envoye', date_envoi=datetime(2026, 12, 1), regles_calcul=14)
+        self.assertEqual(drapeaux_pdf_lot10(envoye), {})
+        apres = NS(statut='envoye', date_envoi=datetime(2026, 12, 6), regles_calcul=14)
+        self.assertEqual(drapeaux_pdf_lot10(apres), {'pdf_lot10_neuf': True})
+
+    def test_drapeau_pdf_lot10_dans_la_charge_seulement_si_le_rendu_change(self):
+        """La clé n'entre dans la charge utile que si un lecteur la lit : étude vide ET une-page ou
+        agricole ; un devis envoyé avant le 06/12/2026 ne la reçoit jamais (rendu reçu, à l'octet)."""
+        from datetime import datetime
+        from types import SimpleNamespace as NS
+        from apps.ventes.quote_engine.rib_devis_final import drapeaux_rendu
+        brouillon = NS(statut='brouillon', date_envoi=None, mode_installation='residentiel')
+        agricole = NS(statut='brouillon', date_envoi=None, mode_installation='agricole')
+        envoye = NS(statut='envoye', date_envoi=datetime(2026, 12, 5), regles_calcul=14,
+                    mode_installation='residentiel')
+        neuf = {'pdf_lot10_neuf': True}
+        for devis, data, attendu in (
+                (brouillon, {'etude': {}, 'pdf_mode': 'onepage'}, neuf),
+                (agricole, {'etude': {}, 'pdf_mode': 'full'}, neuf),
+                (None, {'etude': {}, 'pdf_mode': 'onepage'}, neuf),
+                (brouillon, {'etude': {'kwc': 5}, 'pdf_mode': 'onepage'}, {}),
+                (brouillon, {'etude': {}, 'pdf_mode': 'full'}, {}),
+                (brouillon, {}, {}),
+                (envoye, {'etude': {}, 'pdf_mode': 'onepage'}, {})):
+            with self.subTest(devis=devis, data=data):
+                self.assertEqual({k: v for k, v in drapeaux_rendu(devis, dict(data)).items()
+                                  if k == 'pdf_lot10_neuf'}, attendu)
+
     def test_migration_0164_marque_les_etudes_non_vides_seulement(self):
         import importlib
         mod = importlib.import_module('apps.ventes.migrations.0164_acal1217_pdf_historique_lot10')

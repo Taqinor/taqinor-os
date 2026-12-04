@@ -35,6 +35,7 @@ filtre est silencieuse ; un refus ne l'est pas.
 """
 from __future__ import annotations
 
+from .libelle_materiel import libelle_onduleur_imprime
 from .garde_montants import MOTS_D_ARGENT, mots_d_argent
 from .rangees import rangees_du_pan
 
@@ -232,7 +233,7 @@ def table_nomenclature(resultat):
             .get('onduleurs') or []:
         if not isinstance(onduleur, dict):
             continue
-        lignes.append(['Onduleur %s' % (onduleur.get('reference') or ''),
+        lignes.append([libelle_onduleur_imprime(onduleur.get('reference')),  # rejeu L11 C9
                        onduleur.get('nombre'), 'u'])
     lignes.extend(_lignes_bordereau_electrique(resultat))
     return entetes, lignes

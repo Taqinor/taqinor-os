@@ -6,6 +6,7 @@ import ApercuMaterielDevis from './commun/ApercuMaterielDevis'
 import { Icone } from './atelier/coque/primitives'
 import { libelleEtat } from './electrique/etatVerdict'
 import calepinageApi from '../../api/calepinageApi'
+import { genererSansDoublon } from './delaiReseau'
 import { formatMAD, formatNumber } from '../../lib/format'
 import { toastWarning } from '../../lib/toast'
 import { avecPasseOutre, estRefusFranchissable } from '../../lib/passeOutre'
@@ -459,9 +460,8 @@ function BoutonDevisCalepinage({
     if (!(await enregistrerDabord())) return
     if (!corps.derogation_electrique) setBloquage({ geste: 'generer' })
     dernierCorps.current = corps
-    const res = await executer(
-      // T4-X5-007 — chaque refus est dit par cet écran (`executer`) : le toast global le répétait.
-      () => calepinageApi.calepinages.genererDevis(calepinageId, { ...selection, ...corps }, { suppressErrorToast: true }))
+    // T4-X5-007 — chaque refus est dit par cet écran (`executer`) ; ACAL1946 — réponse perdue : la MÊME demande, renvoyée.
+    const res = await executer(() => genererSansDoublon(calepinageId, { ...selection, ...corps }))
     const nouveau = res?.data?.devis
     if (!nouveau) return
     annoncerDevisGenere(calepinageId) // ACAL1957 — l'atelier relit son contexte : la cible lit ce devis

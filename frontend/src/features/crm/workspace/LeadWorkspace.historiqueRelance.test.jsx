@@ -50,7 +50,7 @@ describe('ERR-QAH-CRM-HISTORIQUE-VIDE-RELANCE — l’historique survit à l’a
     renderEdit(lead)
     await waitFor(() => expect(railOnAction).toBeTypeOf('function'))
     // Historique du lead : l'historique est relu dès l'ouverture ; on compte donc les lectures AVANT le geste.
-    await waitFor(() => expect(api.get).toHaveBeenCalledWith('/crm/leads/1/historique/'))
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith('/crm/leads/1/historique/', { suppressErrorToast: true }))
     const avant = api.get.mock.calls.filter(([u]) => u === '/crm/leads/1/historique/').length
 
     act(() => { railOnAction('set-field', { key: 'relance_date', value: '2026-10-15T09:00' }) })

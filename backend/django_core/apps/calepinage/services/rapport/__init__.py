@@ -78,7 +78,8 @@ logger = logging.getLogger(__name__)
 __all__ = [
     'CODE_DOCUMENT', 'CHEMIN_CONTRAT', 'MODULES_DE_SECTION', 'RapportRefuse',
     'SECTIONS_OMISES_SANS_DONNEES', 'SECTIONS_SANS_OBJET_POMPAGE',
-    'SOURCE_STOCKEE', 'est_pompage',
+    'SOURCE_STOCKEE', 'est_pompage', 'sans_simulation',
+    'SECTIONS_SANS_OBJET_POMPAGE_SANS_SIMULATION',
     'sections_declarees', 'valeur_au_chemin', 'entrees_manquantes',
     'verifier_etancheite', 'resultat_du_rapport', 'redacteur_de_section',
     'feuille_de_section',
@@ -129,6 +130,13 @@ SOURCE_STOCKEE = {'pompage': 'pompage_dernier'}
 #: garde débit, HMT et volume par jour (section ``pompage``, synthèse).
 SECTIONS_SANS_OBJET_POMPAGE = frozenset({'production', 'autoconsommation',
                                          'validation'})
+
+#: D-ACAL-178 (04/12/2026) — en plus, un pompage SANS simulation n'imprime
+#: aucune page née de la simulation ou de l'onduleur : météo de production,
+#: pertes, ombrage simulé, chaînes électriques, nomenclature onduleur, preuve.
+SECTIONS_SANS_OBJET_POMPAGE_SANS_SIMULATION = frozenset({
+    'site_meteo', 'pertes', 'ombrage', 'electrique', 'nomenclature',
+    'preuve'})
 
 #: Motif servi quand le calepinage n'a jamais été calculé.
 SANS_RESULTAT = ("Aucun résultat de moteur enregistré pour ce calepinage : le "
@@ -207,11 +215,15 @@ def resultat_du_rapport(calepinage):
 
     stocke = getattr(calepinage, 'resultat', None)
     if not isinstance(stocke, dict) or not stocke:
+        if est_pompage(calepinage):
+            return _lecture_sans_simulation(calepinage, {})
         raise RapportRefuse(SANS_RESULTAT, champ='resultat')
     verifier_etancheite(stocke)
     # « Simulé » = une empreinte de simulation déposée (ACAL111) : une copie
     # n'emporte que son matériel (ACAL959), jamais un calcul qui a eu lieu.
     if not _hash_de_simulation(stocke):
+        if est_pompage(calepinage):
+            return _lecture_sans_simulation(calepinage, stocke)
         raise RapportRefuse(SANS_RESULTAT, champ='resultat')
 
     from ..electrique import TemperaturesInvalides, resultat_calepinage
@@ -223,6 +235,24 @@ def resultat_du_rapport(calepinage):
                             champ=refus.champ or 'temperatures') from refus
     verifier_etancheite(servi)
     return servi, stocke
+
+
+def _lecture_sans_simulation(calepinage, stocke):
+    """Décision fondateur du 04/12/2026 (D-ACAL-178) — un POMPAGE n'a aucune
+    simulation de production : son rapport (plan de pose, panneaux, câblage)
+    se rend quand même, sur la lecture tolérante du résultat. Rien n'est
+    simulé ici : les blocs de production et d'économies sont omis par
+    ``construire_rapport`` (``sans_simulation``), jamais remplacés par un zéro."""
+    from ... import selectors
+
+    servi = selectors.resultat_servi(calepinage)
+    verifier_etancheite(servi)
+    return servi, stocke
+
+
+def sans_simulation(resultat):
+    """Vrai quand le résultat SERVI ne porte aucune simulation à jour."""
+    return not (isinstance(resultat, dict) and resultat.get('simule'))
 
 
 def est_pompage(calepinage):
@@ -478,6 +508,7 @@ def construire_rapport(calepinage, *, langue=None, sections=None,
     if pompage is None:
         pompage = est_pompage(calepinage)
     pompage = bool(pompage)
+    sans_sim = sans_simulation(resultat)
 
     declarees = sections_declarees()
     retenus = _codes_retenus(sections, declarees)
@@ -487,7 +518,11 @@ def construire_rapport(calepinage, *, langue=None, sections=None,
             continue
         if pompage and section['code'] in SECTIONS_SANS_OBJET_POMPAGE:
             continue  # décision fondateur 6 — sans objet pour une pompe
+        if pompage and sans_sim and section['code'] in SECTIONS_SANS_OBJET_POMPAGE_SANS_SIMULATION:
+            continue  # D-ACAL-178 — rien à imprimer sans simulation
         manque = entrees_manquantes(resultat, section)
+        if pompage:  # la synthèse d'une pompe ne lit jamais la production
+            manque = [m for m in manque if not m.startswith('production.')]
         cle_stockee = SOURCE_STOCKEE.get(section['code'])
         if cle_stockee and not (resultat_stocke or {}).get(cle_stockee):
             manque = manque + [cle_stockee]
@@ -522,6 +557,7 @@ def construire_rapport(calepinage, *, langue=None, sections=None,
         'motif_schema': str(motif_schema or ''),
         'photos': list(photos or ()),
         'pompage': pompage,
+        'sans_simulation': bool(pompage and sans_sim),
     }
 
 
@@ -542,6 +578,7 @@ def contexte_de_section(rapport, section):
         'motif_schema': rapport.get('motif_schema') or '',
         'photos': rapport.get('photos') or [],
         'pompage': bool(rapport.get('pompage')),
+        'sans_simulation': bool(rapport.get('sans_simulation')),
         'libelle': functools.partial(libelle, langue=rapport['langue']),
     }
 

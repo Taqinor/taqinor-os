@@ -326,6 +326,26 @@ export const estObjet = (v) => v !== null && typeof v === 'object' && !Array.isA
  * orientation » de l'étape Toit, maquette Main). Le document lu (`doc`) et l'atelier vivant
  * reprennent les pans rendus. Rend `{ ok, message }` (motif serveur d'abord, ACAL280).
  */
+const memePoint = (a, b) => Math.abs(a[0] - b[0]) < 1e-6 && Math.abs(a[1] - b[1]) < 1e-6
+const touchent = (a, b) => (a.vertices ?? []).filter((p) => (b.vertices ?? []).some((q) => memePoint(p, q))).length >= 2
+
+/** ACAL1735 — les pans de la MÊME découpe qu'un pan confirmé : la découpe ne garde aucune appartenance au document, ils se
+ *  reconnaissent à ce qu'ils se touchent par une arête (sommets communs), en pente, à la même pente, sans source de pente.
+ *  Un pan à l'écart, d'une autre pente ou déjà confirmé n'est jamais touché. */
+export function freresDeDecoupe(zones, zone) {
+  const candidats = (zones ?? []).filter((z) => String(z.id) !== String(zone.id) && z.roofType === 'pitched'
+    && Number(z.pitchDeg) === Number(zone.pitchDeg) && !estObjet(z.pitchSource))
+  const trouves = []
+  const file = [zone]
+  while (file.length) {
+    const courant = file.shift()
+    for (const c of candidats) {
+      if (!trouves.includes(c) && touchent(courant, c)) { trouves.push(c); file.push(c) }
+    }
+  }
+  return trouves
+}
+
 export async function enregistrerPentePan({ calepinageId, doc, documentVivant = null, zone, zones, champs: demandes, confirmerPlat = false }) {
   // ACAL1341 — un pan « Toit plat » n'a pas de pente : rien d'autre que 0° ne s'y écrit (la forme passe par les tuiles).
   const plat = zone?.roofType === 'flat'
@@ -356,10 +376,23 @@ export async function enregistrerPentePan({ calepinageId, doc, documentVivant = 
         return { ok: false, message: 'La confirmation n’a pas été retenue par le serveur : la conception est relue, recommencez.' }
       }
     }
-    doc.appliquerSection('zones', mises, apres)
-    documentVivant?.appliquerSection?.('zones', mises, apres)
+    // ACAL1735 — la confirmation vaut pour CHAQUE pan de la même découpe : écrite sur chacun, en suivant le jeton rendu.
+    let jeton = apres
+    let finales = mises
+    const freres = !plat && champs.pitchSource ? freresDeDecoupe(zones, zone) : []
+    for (const frere of freres) {
+      const r = await calepinageApi.calepinages.enregistrerSectionLayout(calepinageId, {
+        cle: 'zones', zone_id: frere.id, champs, base_empreinte: jeton,
+      })
+      jeton = r?.data?.empreinte_document ?? jeton
+      const rendus = r?.data?.roof_layout?.zones
+      finales = Array.isArray(rendus) ? rendus : finales.map((z) => (String(z.id) === String(frere.id) ? { ...z, ...champs } : z))
+    }
+    doc.appliquerSection('zones', finales, jeton)
+    documentVivant?.appliquerSection?.('zones', finales, jeton)
     const nom = zone.label || zone.id
-    return { ok: true, message: plat ? `Toit plat confirmé sur le pan « ${nom} ».` : `Pente enregistrée sur le pan « ${nom} ».` }
+    const aussi = freres.length ? ` et sur ${freres.length} pan${freres.length > 1 ? 's' : ''} de la même découpe` : ''
+    return { ok: true, message: plat ? `Toit plat confirmé sur le pan « ${nom} ».` : `Pente enregistrée sur le pan « ${nom} »${aussi}.` }
   } catch (e) {
     // Lot 2 critique #32 — jeton périmé (relu) ≠ verrou (motif serveur).
     const conflit = lireConflit(e)

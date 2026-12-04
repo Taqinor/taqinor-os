@@ -793,3 +793,48 @@ class EntreeSuitLeModulePose(BaseMateriel):
         self.assertEqual(_lister_calepinages_au_module_divergent(
             Calepinage.objects.filter(pk=calepinage.pk).values_list(
                 'pk', 'roof_layout', 'resultat')), [calepinage.pk])
+
+
+class LibelleMarqueNomTest(SimpleTestCase):
+    """Lot 11 — « Marque Marque Modèle » : le nom du matériel imprimé ne répète
+    pas la marque quand la désignation du catalogue la porte déjà."""
+
+    def test_la_marque_deja_dans_le_nom_n_est_pas_repetee(self):
+        from types import SimpleNamespace
+        from apps.calepinage.services.electrique import _designation
+
+        produit = SimpleNamespace(marque='Huawei', nom='Huawei SUN2000-10KTL')
+        self.assertEqual(_designation(produit), 'Huawei SUN2000-10KTL')
+
+    def test_la_marque_absente_du_nom_est_ajoutee_une_fois(self):
+        from types import SimpleNamespace
+        from apps.calepinage.services.electrique import _designation
+
+        self.assertEqual(_designation(SimpleNamespace(marque='Huawei', nom='SUN2000')), 'Huawei SUN2000')
+        self.assertEqual(_designation(SimpleNamespace(marque='', nom='SUN2000')), 'SUN2000')
+
+    def test_le_libelle_de_la_batterie_passe_par_la_meme_fonction(self):
+        from types import SimpleNamespace
+        from apps.calepinage.services import chaines
+
+        self.assertEqual(chaines.libelle_marque_nom(SimpleNamespace(marque='Pylontech', nom='pylontech US5000')),
+                         'pylontech US5000')
+
+    def test_l11_c9_forme_reelle_du_catalogue_la_marque_au_milieu_du_nom(self):
+        """Rejeu L11 C9 — le catalogue réel nomme « <type> <Marque> <puissance> » (« Onduleur
+        réseau Huawei 15kW Triphasé », marque « Huawei ») : le test du lot ne connaissait que
+        « Huawei SUN2000 » (marque EN TÊTE) ; le plan de pose imprimait « Huawei Onduleur
+        réseau Huawei 15kW Triphasé »."""
+        from types import SimpleNamespace
+        from apps.calepinage.services.electrique import _designation
+
+        for marque, nom in (('Huawei', 'Onduleur réseau Huawei 15kW Triphasé'),
+                            ('deye', 'Onduleur hybride Deye 5kW Triphasé'),
+                            ('Canadien Solar', 'Panneau Canadien Solar 715W'),
+                            ('Électro Sud', 'Onduleur ELECTRO SUD 10kW')):
+            self.assertEqual(_designation(SimpleNamespace(marque=marque, nom=nom)), nom)
+        # Une marque contenue dans un mot plus long n'y est pas : elle est ajoutée.
+        self.assertEqual(_designation(SimpleNamespace(marque='Deye', nom='Onduleur Deyeson 5kW')),
+                         'Deye Onduleur Deyeson 5kW')
+        self.assertEqual(_designation(SimpleNamespace(marque='Huazei', nom='Onduleur injection 30kW')),
+                         'Huazei Onduleur injection 30kW')

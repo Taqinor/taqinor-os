@@ -171,6 +171,11 @@ MOTIF_SANS_CHAINAGE = (
     "Aucun chaînage électrique calculé : le plan de câblage dessine les "
     "chaînes affectées, et aucune n'existe encore.")
 
+#: N2 (lot 11) - ``plan_cablage`` d'un pompage : sans objet (pas d'onduleur).
+MOTIF_POMPAGE_SANS_SCHEMA = (
+    "Un pompage n'a pas de schéma d'onduleur : il n'y a ni schéma unifilaire "
+    "ni plan de câblage à produire.")
+
 #: ``diagramme_pertes`` (CALX308) — rendu CÔTÉ SERVEUR depuis la cascade du
 #: résultat SERVI : sans cascade, il se dit indisponible en la nommant.
 MOTIF_SANS_DIAGRAMME = (
@@ -303,6 +308,10 @@ def _etat_du_document(code, calepinage, resultat, refus_rapport=None):
         if refus_rapport is not None:
             return (False, str(refus_rapport),
                     [_manque_pour_champ(refus_rapport.champ)])
+        from ..rapport import est_pompage, sans_simulation
+
+        if est_pompage(calepinage) and sans_simulation(resultat):
+            return True, None, []  # D-ACAL-178 — rien de simulé à exiger
         # ACAL1702 - jamais un PDF « Production non simulée » offert comme
         # prêt : la MÊME règle de fraîcheur que la note de calcul, puis le
         # bloc ``production.total`` servi.
@@ -327,6 +336,14 @@ def _etat_du_document(code, calepinage, resultat, refus_rapport=None):
         return True, None, []
 
     if code == 'plan_cablage':
+        # N2 (lot 11, D-ACAL-178) - un POMPAGE n'a pas d'onduleur : la carte
+        # « Schema electrique » livre le schema unifilaire, qui exige un
+        # onduleur (409 sinon). Jamais « il manque » ni un clic vers un 409 :
+        # la piece est SANS OBJET, dite en mots, sans entree ``manque``.
+        from ..rapport import est_pompage
+
+        if est_pompage(calepinage):
+            return False, MOTIF_POMPAGE_SANS_SCHEMA, []
         # ACAL219 - le rendu ne lit que ``electrique.affectation`` (jamais
         # ``troncons``) : le chainage servi est la seule condition. Sans
         # chainage, la carte reste indisponible et le dit.
@@ -425,7 +442,12 @@ def inventaire_des_documents(calepinage):
     a_conception = bool(getattr(calepinage, 'roof_layout', None))
     resultat_brut = getattr(calepinage, 'resultat', None)
     a_resultat = isinstance(resultat_brut, dict) and bool(resultat_brut)
-    base_ok = a_conception and a_resultat
+    # D-ACAL-178 (04/12/2026) — un POMPAGE n'a pas de simulation de production :
+    # la conception suffit à son rapport (plan de pose, panneaux, câblage).
+    from ..rapport import est_pompage
+
+    pompage = a_conception and est_pompage(calepinage)
+    base_ok = a_conception and (a_resultat or pompage)
     # ACAL219 - le resultat SERVI, lu UNE fois pour les neuf cartes.
     resultat, refus_rapport = (_lecture_servie(calepinage) if base_ok
                                else ({}, None))

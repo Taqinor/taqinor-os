@@ -103,6 +103,7 @@ import { useAtelierBoot, pousserAffectationAtelier, MESSAGE_ACCES_REFUSE } from 
 import '../../styles/roofbuilder.css'
 const MESSAGE_INTROUVABLE = 'Calepinage introuvable.' // = le texte posé par useAtelierBoot sur un 404
 // T4-U4-027 — l'écriture du document : l'écran dit lui-même chaque refus (bannière 409, message sous la barre) — pas de toast.
+const HASH_SCENE_VIDE = 'scene-vide' // Lot 11 — la référence « modifié ? » d'un toit neuf (aucun layout au premier geste)
 const SANS_TOAST = { suppressErrorToast: true }
 // T4-U4-027 — la phrase de l'écran quand le serveur n'en sert aucune (une seule phrase, en entier).
 const MESSAGE_DOCUMENT_MODIFIE = 'La conception a été modifiée ailleurs (onglet, autre navigateur) : rien n’est écrasé — rechargez avant d’enregistrer.'
@@ -386,7 +387,9 @@ function AtelierToiture({
   }, [hacherScene])
   useEffect(() => { // ACAL1661 — le premier geste fige la référence d'AVANT lui
     if (!builderReady || !sceneHydratee) return undefined
-    const suivi = suivreGestes(document, () => { hashSceneReferenceRef.current = hacherScene() })
+    // Lot 11 — toit NEUF : pas de layout au premier geste (`null`) ; la référence est alors « scène vide », sinon le premier toit dessiné
+    // était adopté comme référence (jamais « modifié », conception perdue au rechargement sans avertissement).
+    const suivi = suivreGestes(document, () => { hashSceneReferenceRef.current = hacherScene() ?? HASH_SCENE_VIDE })
     gestesRef.current = suivi
     return () => { suivi.arreter(); gestesRef.current = null }
   }, [builderReady, sceneHydratee, hacherScene])

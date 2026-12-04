@@ -114,7 +114,7 @@ import { maxDuSolveur, phraseCouvertureMax, type MaxDuToit } from './cibleProduc
 import { heatmapAccessValues } from './shadingUi'; // ACAL552
 import { causeDuPanVide, contourPanENU, mesurerPanVide, motifPenteNord, noterMotifPanVide, retraitApplique, type MotifPanVide } from './motifPanVide'; // ACAL549, ACAL1970
 import { cotesDePavage } from '../../lib/roofPro2';
-import { carteDeLaPoseTenue, direEcartALaPose, motifPanExistant, poseTenue } from './panExistant'; import { noteTailleAuto } from './tailleAuto'; import { chiffresDeLaPose, partRaccordeeDuPan, texteChiffresVariante } from './chiffresVariante'; // ACAL574, ACAL1900, ACAL1331, T4-V2-021
+import { carteDeLaPoseTenue, direEcartALaPose, motifPanExistant, poseTenue } from './panExistant'; import { noteTailleAuto } from './tailleAuto'; import { chiffresDeLaPose, partRaccordeeDuPan, peindreNonRaccordes, phraseNonRaccordes, raccordementServi, texteChiffresVariante } from './chiffresVariante'; // ACAL574, ACAL1900, ACAL1331, T4-V2-021, lot 11
 
 // ═══════════ PV64 — TROIS VARIANTES LISIBLES DU BALAYAGE DÉJÀ CALCULÉ ═══════════
 // Le balayage V6 (`fineGridMatrixV6`) évalue déjà des centaines de configurations, mais
@@ -1117,7 +1117,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
   /** ACAL1900 — l'ERP : la carte (et ce qui la lit : bande, indicateurs, Guidé) suit la pose TENUE rendue (n panneaux). */
   function peindreCartePosee(n: number) { const d = modeErp() && derniereCarte ? carteDeLaPoseTenue(derniereCarte, n, fmt) : null; if (d) { paintCard(d, derniereCarte?.sourceLabel); direEcartALaPose(n, ctx, wattPose(), fmt, false, suiteAuDevis(ctx)); } }
   /** ACAL1914 — la part des panneaux du pan actif que les chaînes raccordent (table servie), ou `null` : estimation inchangée. */
-  const partRaccordee = (): number | null => partRaccordeeDuPan(ctx.affectationColoration, ctx.activeAreaId);
+  const partRaccordee = (): number | null => partRaccordeeDuPan(ctx.affectationColoration, ctx.activeAreaId, derniereCarte?.count); // rejeu L11 C10 — sur les POSÉS
   /** ACAL1914 — la table d'affectation vient d'arriver : la carte est repeinte avec la même estimation, comptée sur les raccordés. */
   function repeindreCarte() { if (derniereCarte) paintCard(derniereCarte, derniereCarte.sourceLabel); }
   function paintCard(d: CardData, sourceLabel?: string) {
@@ -1138,7 +1138,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
     set('rp9-reco-kwc', kwc == null ? '—' : `${fmtKwc(kwc)} kWc`);
     set('rp9-reco-panels', watt ? `${fmt(d.count)} × ${fmt(watt)} W` : `${fmt(d.count)} panneaux`);
     // R2-17 — à kWc égal, la production SERVIE (celle du PDF) remplace l'estimation du navigateur (`prodServieAuKwc`).
-    const pServie = modeErp() ? prodServieAuKwc(kwc) : null, cServie = modeErp() ? couvertureServie(etatEco(ctx).chiffrage, kwc) : null;
+    const pServie = modeErp() && prodServieAuKwc(kwc) != null ? prodPose : null, cServie /* lot 11 — la servie × part raccordée */ = modeErp() ? couvertureServie(etatEco(ctx).chiffrage, kwc) : null;
     set('rp9-reco-prod', modeErp() ? (pServie != null ? `${fmt(Math.round(pServie))} kWh/an` : raisonSansValeur(etatEco(ctx).chiffrage, kwc, 'production')) : prodPose != null ? `${fmt(Math.round(prodPose))} kWh/an` : '—');
     renommerDt($('rp9-reco-cover'), modeErp() ? 'De la consommation' : null, true); // R2-05 — l'ERP : jamais « couverture » (mot du PDF) ; T4-X7-002 — la part servie (`couverture_pct`) est l'énergie autoconsommée ÷ consommation : le nom des Résultats
     set('rp9-reco-cover', modeErp() ? (cServie != null ? `${Math.round(cServie)} %` : '—') : d.pct > 0 ? `${Math.round(d.pct)} %` : '—');
@@ -1152,14 +1152,14 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
     // R2-17 — une pose très au-dessus de la consommation est DITE (les deux nombres), sans rien bloquer.
     if (why) why.textContent = d.why + (sourceLabel ? ` ${sourceLabel}` : '') + (modeErp() ? phraseSurplus(d.annualKwh, d.target) : '');
     // ACAL894 — la provenance de la carte, lue par le bandeau « Estimation rapide » de l'ERP.
-    if (why) why.dataset.sourceProd = sourceLabel ?? '';
+    if (why) why.dataset.sourceProd = sourceLabel ?? ''; peindreNonRaccordes(why, phraseNonRaccordes(ctx.activeAreaId ? raccordementServi(ctx.affectationColoration, ctx.activeAreaId, d.count) : null)); // lot 11 ; rejeu L11 C10 — les posés de la carte
     const bif = $('rp9-reco-bifacial');
     if (bif) bif.textContent = libelleGainBifacial(d); // W94 + ACAL975 (vide en pose affleurante)
     // W94 — fourchette honnête Année 1 ↔ Année 25 : la production baisse sous la
     // dégradation linéaire des panneaux ((1 − deg)^24 en année 25) et les économies
     // restent plafonnées à la facture À CHAQUE horizon (annualSavingsMad bill-capé).
     // R2-16 — la bande « Année 1 → Année 25 » (ERP : UNE économie ; site public : la fourchette d'avant), au kWc DE LA CARTE.
-    peindreBande($('rp9-reco-band'), d, d.target ?? ctx.prodTarget, modeErp(), etatEco(ctx).chiffrage, factureInconnue, kwc);
+    peindreBande($('rp9-reco-band'), d, d.target ?? ctx.prodTarget, modeErp(), etatEco(ctx).chiffrage, factureInconnue, kwc, partRaccordee()); // lot 11
     // WJ22 — couche de pertes climatiques HONNÊTES (opt-in) : rend la production/les
     // économies en FOURCHETTE (été côtier chaud/poussiéreux = borne basse ↔ chiffre nu =
     // borne haute), au lieu d'un chiffre unique sur-estimé de ~15–20 % l'été. Les

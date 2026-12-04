@@ -9,6 +9,7 @@
 // un devis « Composition libre » rouvert échouait à la validation.
 //
 // Fonction PURE (node --test) ; mêmes prédicats que l'écran (solar.js).
+import { classeParRole } from '../solar.js'
 import {
   structureRoleForName,
 } from '../calc/lignesDefaut.js'
@@ -29,7 +30,7 @@ const typeLigne = (l) => l?.typeLigne ?? l?.type_ligne ?? 'produit'
  *   accessoiresOnly: boolean}}
  *   `null` = rien de lisible sur les lignes → l'écran garde son défaut.
  */
-export function deriverReouverture(lignes, { mode, catalogue = [] } = {}) {
+export function deriverReouverture(lignes, { mode, catalogue = [], parRole = true } = {}) {
   const produits = (Array.isArray(lignes) ? lignes : [])
     .filter(l => typeLigne(l) === 'produit' && quantite(l) > 0)
   // AGNR36 — chaque ligne classée sur désignation + nom du produit lié
@@ -64,9 +65,14 @@ export function deriverReouverture(lignes, { mode, catalogue = [] } = {}) {
     if (mode === 'agricole') {
       accessoiresOnly = !produits.some(l => isPompe(des(l)))
     } else {
-      const aOnduleur = produits.some(l => isReseauInverter(des(l))
-        || isHybridInverter(des(l)) || isOffgridInverter(des(l)))
-      accessoiresOnly = !(panneaux.length && aOnduleur)
+      // Lot 11 — le rôle déclaré gagne (`classeParRole`), sans rôle le nom décide ;
+      // `parRole` faux (devis envoyé avant la coupure) : les mots-clés d'hier.
+      const dit = (l, roles, repli) => classeParRole(l, catalogue, roles, parRole, () => repli(des(l)))
+      const aPanneau = produits.some(l => dit(l, ['panneau'], isPanel))
+      const aOnduleur = produits.some(l => dit(
+        l, ['onduleur_reseau', 'onduleur_hybride', 'onduleur_offgrid'],
+        d => isReseauInverter(d) || isHybridInverter(d) || isOffgridInverter(d)))
+      accessoiresOnly = !(aPanneau && aOnduleur)
     }
   }
 

@@ -82,7 +82,9 @@ class CoefficientsPubliesTest(SimpleTestCase):
             'resultat': {'norme': norme}, 'langue': 'fr',
             'section': {'code': 'hypotheses', 'motif_si_absent': ''}})
         self.assertIn('Coefficients de la norme électrique', html)
-        self.assertIn('chute_dc_cible_pct', html)
+        # ACAL1716 : le coefficient s'imprime en mots, jamais sous sa clé brute.
+        self.assertIn('Chute de tension DC visée (%)', html)
+        self.assertNotIn('chute_dc_cible_pct', html)
         self.assertIn('NF C 15-100 §525', html)
         self.assertIn('saisi par la société', html)
         # Les coefficients du NOYAU sont cités aussi, avec leur texte.

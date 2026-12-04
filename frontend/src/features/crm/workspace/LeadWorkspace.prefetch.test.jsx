@@ -224,7 +224,7 @@ describe('R5A-N5b — une fiche ouverte sans rien taper n’est jamais « sale �
     api.get.mockImplementation((u) => Promise.resolve({ data: u === '/crm/leads/1/historique/' ? [] : [] }))
     ouvrir()
     await screen.findByDisplayValue('chaud, villa')
-    await waitFor(() => expect(api.get).toHaveBeenCalledWith('/crm/leads/1/historique/'))
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith('/crm/leads/1/historique/', { suppressErrorToast: true }))
     await new Promise((r) => { setTimeout(r, 50) })
     expect(conception404).toHaveBeenCalledTimes(1)
     api.get.mockImplementation((u) => Promise.resolve({ data: u === '/crm/leads/1/historique/'

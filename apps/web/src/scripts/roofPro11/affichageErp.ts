@@ -132,11 +132,13 @@ export const compteDevis = (v: unknown): number | null => (typeof v === 'number'
 
 /** R2-16 — le texte de la bande « Année 1 → Année N » d'une carte. ERP : UNE économie (la servie, sinon l'estimation prudente) ;
  *  l'année N ne recopie jamais un montant calculé sur une autre base que le servi. Site public : fourchette d'avant. */
-export function peindreBande(band: HTMLElement | null, d: CardData, cible: number, erp: boolean, chiffrage: ChiffrageAtelier | null | undefined, factureInconnue: boolean, kwc: number | null = d.kwc): void {
-  if (band) band.textContent = texteBandeCarte(d, cible, erp, chiffrage, factureInconnue, kwc);
+export function peindreBande(band: HTMLElement | null, d: CardData, cible: number, erp: boolean, chiffrage: ChiffrageAtelier | null | undefined, factureInconnue: boolean, kwc: number | null = d.kwc, part: number | null = null): void {
+  if (band) band.textContent = texteBandeCarte(d, cible, erp, chiffrage, factureInconnue, kwc, part);
 }
 
-function texteBandeCarte(d: CardData, cible: number, erp: boolean, chiffrage: ChiffrageAtelier | null | undefined, factureInconnue: boolean, kwc: number | null): string {
+/** Lot 11 (production) — `part` : la part raccordée du pan (`chiffresVariante.ts::partRaccordeeDuPan`) ; la production servie
+ *  (calculée au kWc de TOUS les posés) est ramenée aux raccordés, et l'économie servie (non proportionnelle) n'est plus dite. */
+function texteBandeCarte(d: CardData, cible: number, erp: boolean, chiffrage: ChiffrageAtelier | null | undefined, factureInconnue: boolean, kwc: number | null, part: number | null = null): string {
   if (!(d.annualKwh > 0)) return '';
   if (erp && estPompage(chiffrage)) return ''; // ACAL1268 — la bande « Année 1 ~… kWh/an » n'a pas lieu d'être
   if (erp) {
@@ -149,9 +151,10 @@ function texteBandeCarte(d: CardData, cible: number, erp: boolean, chiffrage: Ch
       if (p50 != null) return `Année 1 ~${fmt(Math.round(p50))} kWh/an (simulation). ${SANS_DEGRADATION}`;
       return `Année 1 : ${raisonSansValeur(chiffrage, kwc, 'production')}. ${SANS_DEGRADATION}`;
     }
-    const servie = serviNb(chiffrage?.economie_annee1_mad);
+    const partielle = part != null && part < 1; // lot 11 — des panneaux posés ne sont raccordés à aucune chaîne
+    const servie = partielle ? null : serviNb(chiffrage?.economie_annee1_mad);
     // ACAL1612 — l'ERP n'invente aucun taux : la fiche servie ne porte pas sa dégradation, l'année N se tait en disant pourquoi.
-    return `Année 1 ~${fmt(Math.round(servieProd))} kWh/an${factureInconnue || servie == null ? '' : ` (${fmtMad(servie)}/an)`}. ${SANS_DEGRADATION}`;
+    return `Année 1 ~${fmt(Math.round(servieProd * (part ?? 1)))} kWh/an${factureInconnue || servie == null ? '' : ` (${fmtMad(servie)}/an)`}. ${SANS_DEGRADATION}`;
   }
   const prod = d.annualKwh;
   const fac25 = degradationFactor(LIFETIME_YEARS);
@@ -170,10 +173,11 @@ export function productionServie(chiffrage: ChiffrageAtelier | null | undefined,
 
 /** ACAL1418 — le Total « Production estimée » : la production SERVIE à kWc égal (comme la carte), sinon l'estimation du
  *  navigateur, DITE « estimation » dans l'ERP. Site public (`erp` faux) : le texte d'avant. */
-export function texteTotalProduction(annualKwh: number, kwc: number | null, erp: boolean, chiffrage: ChiffrageAtelier | null | undefined): string {
+export function texteTotalProduction(annualKwh: number, kwc: number | null, erp: boolean, chiffrage: ChiffrageAtelier | null | undefined, part: number | null = null): string {
   if (!erp) return annualKwh > 0 ? `${fmt(Math.round(annualKwh))} kWh/an` : '—';
   if (estPompage(chiffrage)) return '—'; // ACAL1268
-  const servie = productionServie(chiffrage, kwc);
+  const brute = productionServie(chiffrage, kwc); // lot 11 — servie au kWc de TOUS les posés : ramenée à la part raccordée
+  const servie = brute == null ? null : brute * (part ?? 1);
   if (servie != null) return `${fmt(Math.round(servie))} kWh/an${texteSimulation(servie, chiffrage)}`;
   // ACAL2022 (T4-X2-006) — une simulation à jour existe : l'estimation de l'atelier n'est plus montrée à côté d'elle.
   const p50 = p50ADate(chiffrage);

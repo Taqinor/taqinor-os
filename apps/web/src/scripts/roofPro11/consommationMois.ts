@@ -4,7 +4,7 @@
  * Un mois par ligne, en kWh ou en MAD. 600 ms après la dernière frappe, l'atelier poste
  * `{source: 'factures', factures: {mois: [...]}}` à `consommation/proposer/` (ACAL836) et dessine
  * les 12 mois LUS dans `mois[]` de la réponse : les mois de facture pleins, les mois `estime` au
- * contour en pointillé, avec « estimé » sous la valeur. Un refus qui nomme `factures.mois[i].…`
+ * contour en pointillé, « F »/« E » sous la valeur (légende commune). Un refus qui nomme `factures.mois[i].…`
  * s'affiche sous la ligne du mois envoyé en position i. Rien n'est calculé ici : les valeurs
  * affichées sont celles du serveur.
  *
@@ -75,13 +75,19 @@ export function facturesAEcrire(ctx: CtxFactures): FactureMois[] | null {
 export const liaisonFactures = (ctx: CtxFactures): LiaisonFactures => ({
   lire: () => facturesAEcrire(ctx) ?? [], ecrire: (liste) => { ctx.consFacturesMois = liste; } });
 
-/** Les 12 barres lues dans `mois[]` : pleines (facture) ou en pointillé avec « estimé ». */
+/** Les 12 barres lues dans `mois[]` : pleines (facture) ou en pointillé (estimé). Une barre fait ~20 px :
+ *  le mois et la source tiennent en UNE lettre insécable (« F »/« E »), le mot entier en `title`/`aria-label`
+ *  et dans la légende commune `[data-cons-mois-legende]` — jamais un mot coupé (« fact/ure »). */
 export function htmlBarres(mois: readonly MoisPropose[]): string {
   const max = Math.max(...mois.map((m) => m.kwh), 1);
-  return mois.map((m) => `<div data-cons-mois-barre="${m.mois}" data-source="${m.source}" class="text-center" style="flex-grow:1;flex-shrink:1;flex-basis:0;min-width:0;overflow-wrap:anywhere;font-size:0.625rem;line-height:1.2">
+  return mois.map((m) => {
+    const nom = esc(MOIS_COURTS[m.mois - 1] ?? String(m.mois));
+    const mot = m.source === 'estime' ? 'estimé' : 'facture';
+    return `<div data-cons-mois-barre="${m.mois}" data-source="${m.source}" class="text-center" style="flex-grow:1;flex-shrink:1;flex-basis:0;min-width:0;white-space:nowrap;font-size:0.625rem;line-height:1.2">
     <div style="height:${Math.round((m.kwh / max) * 64)}px;${m.source === 'estime' ? 'border:2px dashed currentColor;' : 'background:currentColor;'}"></div>
-    <div>${esc(MOIS_COURTS[m.mois - 1] ?? String(m.mois))}</div><div>${Math.round(m.kwh)}</div>
-    ${m.source === 'estime' ? '<div>estimé</div>' : '<div>facture</div>'}</div>`).join('');
+    <div data-cons-mois-nom title="${nom}" aria-label="${nom}">${nom.charAt(0).toUpperCase()}</div><div>${Math.round(m.kwh)}</div>
+    <div data-cons-mois-source title="${mot}" aria-label="${mot}">${mot === 'estimé' ? 'E' : 'F'}</div></div>`;
+  }).join('');
 }
 
 /** ACAL840 — la lecture d'une photo (contrat `calepinage_consommation_photo_facture.json`). */
@@ -166,7 +172,8 @@ export function monterGrilleFactures(hote: HTMLElement, deps: DepsGrille): void 
       <input data-cons-mois-valeur inputmode="decimal" step="any" aria-label="Facture de ${nom}" style="min-height:44px">
       <select data-cons-mois-unite aria-label="Unité de ${nom}" style="min-height:44px"><option value="kwh">kWh</option><option value="mad">MAD</option></select>
       <p data-cons-mois-refus hidden role="alert" class="text-xs"></p></div>`).join('')}
-    <div data-cons-mois-barres class="flex items-end" style="gap:2px;width:100%;min-width:0"></div>`;
+    <div data-cons-mois-barres class="flex items-end" style="gap:2px;width:100%;min-width:0"></div>
+    <p data-cons-mois-legende hidden class="text-xs">F : facture · E : estimé (pointillé)</p>`;
   hote.appendChild(grille);
   const lignes = (): LigneSaisie[] => Array.from(grille.querySelectorAll<HTMLElement>('[data-cons-mois-ligne]')).map((el) => ({
     mois: Number(el.getAttribute('data-cons-mois-ligne')),
@@ -230,5 +237,7 @@ export function monterGrilleFactures(hote: HTMLElement, deps: DepsGrille): void 
     }
     const barres = grille.querySelector<HTMLElement>('[data-cons-mois-barres]');
     if (barres && rep?.mois?.length) barres.innerHTML = htmlBarres(rep.mois);
+    const legende = grille.querySelector<HTMLElement>('[data-cons-mois-legende]');
+    if (legende && rep?.mois?.length) legende.hidden = false;
   });
 }

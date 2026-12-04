@@ -92,6 +92,51 @@ def _contrat_simulation():
     return json.loads(chemin.read_text(encoding='utf-8'))
 
 
+class TempsDepasseSurServiceMeteoTest(SimpleTestCase):
+    """Lot 11 (durée) — mesuré le 04/12/2026 : 3 échecs sur 4 à la limite de 120 s tombent
+    PENDANT une demande à PVGIS (lecture de la réponse). Le motif le dit en mots — le service
+    météo n'a pas répondu à temps, relancez — au lieu de « a dépassé le temps alloué » seul."""
+
+    @staticmethod
+    def _limite_pendant(appel):
+        from celery.exceptions import SoftTimeLimitExceeded
+
+        try:
+            appel()
+        except SoftTimeLimitExceeded as erreur:
+            return erreur
+        raise AssertionError('la limite douce aurait dû tomber')
+
+    def test_limite_pendant_la_demande_pvgis_nomme_le_service_meteo(self):
+        from celery.exceptions import SoftTimeLimitExceeded
+
+        from apps.calepinage import tasks
+        from apps.calepinage.services import pvgis_serie
+
+        with mock.patch('urllib.request.urlopen', side_effect=SoftTimeLimitExceeded()):
+            erreur = self._limite_pendant(
+                lambda: pvgis_serie._transport_urllib('https://exemple.invalid/seriescalc', 30))
+        champ, motif = tasks._echec_inattendu(erreur)
+        self.assertEqual(champ, tasks.CHAMP_TEMPS_DEPASSE)
+        self.assertIn('service météo', motif)
+        self.assertIn('n’a pas répondu à temps', motif)
+        self.assertIn('relancez', motif)
+        self.assertNotIn('SoftTimeLimitExceeded', motif)
+
+    def test_limite_hors_service_meteo_garde_le_motif_du_calcul(self):
+        from celery.exceptions import SoftTimeLimitExceeded
+
+        from apps.calepinage import tasks
+
+        def calcul():
+            raise SoftTimeLimitExceeded()
+
+        champ, motif = tasks._echec_inattendu(self._limite_pendant(calcul))
+        self.assertEqual((champ, motif), (tasks.CHAMP_TEMPS_DEPASSE, tasks.MOTIF_TEMPS_DEPASSE))
+        self.assertEqual(tasks._echec_inattendu(self._limite_pendant(calcul), balayage=True)[1],
+                         tasks.MOTIF_BALAYAGE_TEMPS_DEPASSE)
+
+
 class ManquantsDeSimulationTest(SimpleTestCase):
     """ACAL940 — TOUS les manques en une fois, dans l'ordre des contrôles.
     Mutant : s'arrêter au premier manque ⇒ une ligne au lieu de trois."""

@@ -30,6 +30,10 @@ import CoqueAtelier from '../CoqueAtelier'
 import { formaterHeureBrouillon } from '../../contexteAtelier'
 import { oublierLecturesServies } from './panneaux/lectures'
 import PanneauPertesUnifie from '../../PanneauPertesUnifie'
+
+/* D-ACAL-177 : la coque charge ses panneaux par UN module ; sa première transformation sous vitest dépasse le délai
+   d'un `findBy` — on la paie ici, une fois. */
+await import('../../panneauxAtelier')
 import RailGuide from '../../../commun/RailGuide'
 import { publierRefus, useRefusPublie } from '../../../production/refusPublie'
 
@@ -941,6 +945,36 @@ describe('Étape Résultats — la pastille du rail est relue à la fin du calcu
     await screen.findByTestId('cal-resultats-tuiles')
     await waitFor(() => expect(within(screen.getByTestId('cal-etape-resultats')).getByText('1 à régler')).toBeInTheDocument())
     expect(calepinageApi.calepinages.parcours.mock.calls.length).toBeGreaterThanOrEqual(2)
+  })
+})
+
+/* ACAL1815 — téléphone + Expert : un lien `?onglet=…&mode=expert` ouvre le tiroir (sinon le panneau mesurait 0 px). */
+describe('Coque au téléphone — lien Expert vers un onglet (ACAL1815)', () => {
+  const rendre = (url, etapeChoisie = false) => {
+    window.matchMedia = (q) => ({ matches: q === '(max-width: 639px)', media: q, addEventListener() {}, removeEventListener() {} })
+    calepinageApi.calepinages.parcours.mockResolvedValue({ data: { etapes: [], manque: [] } })
+    calepinageApi.calepinages.get.mockResolvedValue({ data: {} })
+    calepinageApi.calepinages.resultat.mockResolvedValue(lecture({ ...COMPLET(), simulation_perimee: false }))
+    render(
+      <MemoryRouter initialEntries={[{ pathname: '/calepinage/1', search: url, state: etapeChoisie ? { etapeChoisie: true } : null }]}>
+        <Routes><Route path="/calepinage/:id" element={(
+          <CoqueAtelier calepinageId={1} titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }}
+            enregistrement={{ libelle: 'Enregistrer le calepinage', enregistreLe: null }} />
+        )} /></Routes>
+      </MemoryRouter>,
+    )
+  }
+  afterEach(() => { delete window.matchMedia })
+
+  it('un lien Expert vers un onglet ouvre le tiroir', async () => {
+    rendre('?onglet=production&mode=expert')
+    await waitFor(() => expect(document.querySelector('.cal-panneau-etape[data-tiroir="1"]')).not.toBeNull())
+    expect(document.querySelector('.cal-panneau-etape[data-tiroir="1"]').getAttribute('data-deplie')).toBe('1')
+  })
+  it('étape choisie au rail : tiroir réduit comme avant', async () => {
+    rendre('?onglet=production&mode=expert', true)
+    await waitFor(() => expect(document.querySelector('.cal-panneau-etape[data-tiroir="1"]')).not.toBeNull())
+    expect(document.querySelector('.cal-panneau-etape[data-tiroir="1"]').getAttribute('data-deplie')).toBe('0')
   })
 })
 

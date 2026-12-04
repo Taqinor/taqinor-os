@@ -57,6 +57,10 @@ import { exempleContrat, reponseContrat } from '../../../test/fixtures/contractS
 import { ETAPES, ESSENTIELS, ecranGuideDeOnglet, ongletDansLaFeuille, ongletsVisibles } from './parcoursGuide'
 import { ONGLETS, PARAM_ONGLET, ongletParCle, ongletsTries, resoudreOnglet } from './onglets'
 
+/* D-ACAL-177 : les panneaux de l'atelier vivent dans UN module. Sa première transformation sous vitest dure plus que le
+   délai d'un test : on la paie ici, une fois, pour tout le fichier. */
+await import('./panneauxAtelier')
+
 const ID = '7'
 
 const rendreRail = (recherche = '') => render(
@@ -1021,5 +1025,18 @@ describe('ACAL1650 — le refus météo est nommé par la liste et par le rail',
     mocks.simuler.mockReturnValue(new Promise(() => {}))
     await utilisateur.click(screen.getByTestId('calx48-lancer-bouton'))
     await waitFor(() => expect(within(screen.getByTestId('cal-etape-resultats')).getByText('4 à régler')).toBeInTheDocument())
+  })
+
+  it('Lot 11 — une étape « fait » qui garde des points à régler n’est jamais dite « fait » (un seul état)', () => {
+    const manqueElec = [{ ...ligneManque('ratio_dc_ac', 'Ratio.', 'ratio_dc_ac'), etape: 'electrique' }]
+    render(
+      <MemoryRouter initialEntries={[`/calepinage/${ID}`]}>
+        {/* id propre à ce test : la lecture « Prêt à envoyer ? » est un registre du module, partagé entre les tests du fichier */}
+        <RailGuide vertical calepinageId="lot11-etat-unique" etapeActive="electrique" etats={etats} manque={manqueElec} onChoisir={() => {}} />
+      </MemoryRouter>,
+    )
+    const bouton = screen.getByTestId('cal-etape-electrique')
+    expect(within(bouton).getByText('1 à régler')).toBeInTheDocument()
+    expect(bouton).toHaveAttribute('data-etat', 'en_cours')
   })
 })

@@ -45,6 +45,8 @@ PEREMPTION = 'apps.calepinage.serializers.peremption_du_calepinage'
 KWH = 'apps.ventes.selectors_calepinage.refus_kwh_declare_du_devis'
 
 SIMULATION = {'simulation': {'hash_entree': 'abc'}}
+#: Rejeu L11 C5 — la grandeur et l'unité que toute phrase du ratio porte (écrite ici, pas importée).
+RAPPORT = 'Rapport de puissance (kWc des panneaux ÷ kW de l’onduleur) : '
 #: Une part d'ombrage servie, de l'essai (ce que l'étape « ombrage proche » a calculé).
 OMBRAGE_ESSAI_PCT = 2.1
 
@@ -300,17 +302,17 @@ class ControlesElectriquesTest(SimpleTestCase):
                  'libelle': 'Voc à froid 1 050 V au-dessus de 1 000 V', 'source': 'fiche'}
         omis = {'code': 'TRONCON_NON_CALCULABLE', 'statut': 'omis',
                 'libelle': 'longueur du câble DC non saisie', 'source': ''}
-        verdict = self._controles(motifs=[terre, omis, froid], etat='bloquant',
-                                  points=2)['verdict_electrique']
-        self.assertEqual(verdict['valeur_texte'], 'Bloquant : 2')
+        controles = self._controles(motifs=[terre, omis, froid], etat='bloquant', points=2)
+        verdict = controles['verdict_electrique']
+        # N4 : la terre est déjà portée par sa ligne « Terre et protections » : la synthèse ne la compte plus.
+        self.assertEqual(controles['terre_protections']['etat'], 'bloquant')
+        self.assertEqual(verdict['valeur_texte'], 'Bloquant : 1')
         self.assertEqual(verdict['points'], [
-            {'code': 'TERRE_JUSTIFICATION_MANQUANTE', 'phrase': terre['libelle'],
-             'geste': 'Compléter la check-list de terre',
-             'cible': {'etape': 'electrique', 'onglet': 'decisions-electriques', 'champ': ''}},
             {'code': 'voc_cold_under_vmax', 'phrase': froid['libelle'],
              'geste': 'Revoir les chaînes',
              'cible': {'etape': 'electrique', 'onglet': 'verdict-electrique', 'champ': ''}}])
-        self.assertEqual(verdict['cause'], terre['libelle'])
+        self.assertEqual(verdict['cause'], froid['libelle'])
+        self.assertEqual(controles['terre_protections']['cause'], terre['libelle'])
         fiche = {'code': 'FICHE_INCOMPLETE', 'statut': 'non_verifiable',
                  'libelle': 'onduleur : puissance AC', 'source': ''}
         a_completer = self._controles(motifs=[fiche, omis], etat='a_completer', points=2,
@@ -319,6 +321,49 @@ class ControlesElectriquesTest(SimpleTestCase):
             ('FICHE_INCOMPLETE', 'Compléter la fiche de l’onduleur', 'materiel-electrique'),
             ('TRONCON_NON_CALCULABLE', 'Revoir les sections de câble', 'cheminement-cables')])
         self.assertEqual(self._controles()['verdict_electrique']['points'], [])
+
+    # Forme SERVIE par la pile de revue (calepinage 78, 04/12/2026) : deux entrees MPPT en surcharge de courant + la
+    # justification de terre manquante ; les verdicts servis portent ``courant_par_entree_mppt`` non conforme.
+    _MOTIFS_78 = [
+        {'code': 'CH_ISC_CUMULE_HORS_SPECIFICATION', 'statut': 'bloquant', 'source': 'fiche',
+         'libelle': 'entrée MPPT 1 : 3 chaîne(s) en parallèle → Isc cumulé hors spécification'},
+        {'code': 'CH_ISC_CUMULE_HORS_SPECIFICATION', 'statut': 'bloquant', 'source': 'fiche',
+         'libelle': 'entrée MPPT 2 : 2 chaîne(s) en parallèle → Isc cumulé hors spécification'},
+        {'code': 'TERRE_JUSTIFICATION_MANQUANTE', 'statut': 'bloquant', 'source': 'NF C 15-100',
+         'libelle': 'prise de terre non fournie au marché : justification à cocher'}]
+    _VERDICT_COURANT_78 = {
+        'code': 'courant_par_entree_mppt', 'conforme': False, 'bloquant': True, 'source': 'fiche',
+        'detail': '55,9 A au-dessus de la borne de fiche 22,0 A',
+        'raison': "le courant de court-circuit des panneaux (55,9 A) dépasse ce que l'entrée accepte (22,0 A)"}
+
+    def test_n4_la_synthese_du_dossier_ne_double_pas_ses_lignes_detail(self):
+        """N4 (lot 11) — la ligne « Dossier électrique » SYNTHÉTISE les motifs que ``courant_entree`` et
+        ``terre_protections`` détaillent déjà : tous couverts ⇒ elle n'est plus ni bloquante ni à régler (elle ne se
+        compte pas en plus d'eux), et le compte ne garde que les points distincts à régler."""
+        controles = self._controles(motifs=self._MOTIFS_78, etat='bloquant', points=3,
+                                    verdicts=[self._VERDICT_COURANT_78])
+        self.assertEqual(controles['courant_entree']['etat'], 'bloquant')
+        self.assertEqual(controles['terre_protections']['etat'], 'bloquant')
+        self.assertEqual(controles['verdict_electrique']['etat'], 'info')
+        self.assertEqual(controles['verdict_electrique']['points'], [])
+        comptes = [c['code'] for c in controles.values() if c['etat'] in ('bloquant', 'a_regler')]
+        self.assertEqual(sorted(comptes), ['courant_entree', 'terre_protections'])
+
+    def test_n4_un_point_non_detaille_ailleurs_reste_compte_par_le_dossier(self):
+        """La synthèse garde SEULS les points qu'aucune autre ligne ne porte : jamais un point perdu."""
+        autre = {'code': 'CODE_SANS_LIGNE_DETAIL', 'statut': 'bloquant', 'source': '',
+                 'libelle': 'point propre au dossier'}
+        controles = self._controles(motifs=[*self._MOTIFS_78, autre], etat='bloquant', points=4,
+                                    verdicts=[self._VERDICT_COURANT_78])
+        verdict = controles['verdict_electrique']
+        self.assertEqual(verdict['etat'], 'bloquant')
+        self.assertEqual([p['code'] for p in verdict['points']], ['CODE_SANS_LIGNE_DETAIL'])
+        self.assertEqual(verdict['valeur_texte'], 'Bloquant : 1')
+
+    def test_n4_aucun_point_detaille_ailleurs_garde_l_etat_du_dossier(self):
+        """Sans motif servi à couvrir, la ligne garde l'état lu du dossier (jamais un « info » cachant un blocage)."""
+        controles = self._controles(motifs=[], etat='bloquant', points=1)
+        self.assertEqual(controles['verdict_electrique']['etat'], 'bloquant')
 
     def test_ratio_juge_par_la_regle_du_devis_jamais_bon_au_dessus(self):
         # ACAL1954 (D-ACAL-91) — 4,26 sur un onduleur réseau : « à régler », jamais « Bon ».
@@ -329,11 +374,11 @@ class ControlesElectriquesTest(SimpleTestCase):
                  'borne_source': 'règle du devis', 'borne_reference': ''}
         controle = _ratio_dc_ac(ratio)
         self.assertEqual(controle['etat'], 'ok')
-        self.assertEqual(controle['valeur_texte'], '1,25 pour 1,35 au plus (règle du devis)')
+        self.assertEqual(controle['valeur_texte'], RAPPORT + '1,25 pour 1,35 au plus (règle du devis)')
         hors = dict(ratio, valeur=4.26, dans_bornes=False, borne_source='fourchette de la société')
         controle = _ratio_dc_ac(hors)
         self.assertEqual(controle['etat'], 'a_regler')
-        self.assertEqual(controle['valeur_texte'], '4,26 pour 1,35 au plus (fourchette de la société)')
+        self.assertEqual(controle['valeur_texte'], RAPPORT + '4,26 pour 1,35 au plus (fourchette de la société)')
         self.assertEqual(controle['seuil_source'], 'fourchette de la société')
 
     # ── ACAL2016 — le verdict RANGÉ par le moteur unique, lu tel quel ─────────
@@ -351,7 +396,25 @@ class ControlesElectriquesTest(SimpleTestCase):
         note = 'jugé pour la pose : 24 panneaux — la conception du lead en compte 35'
         controle = self._verdicts(verdicts, note=note)
         self.assertEqual((controle['etat'], controle['valeur_texte']),
-                         ('ok', '1,42 pour 1,50 au plus (règle du devis) (%s)' % note))
+                         ('ok', RAPPORT + '1,42 pour 1,50 au plus (règle du devis) (%s)' % note))
+
+    def test_l11_c5_la_phrase_servie_dit_la_grandeur_et_son_unite(self):
+        """Rejeu L11 C5 — les écrans (Électrique, « Prêt à envoyer ? », Documents) lisent le
+        ``valeur_texte`` de CE contrôle, bâti sur le ``detail`` RANGÉ par le moteur : jamais la
+        ligne ``manque`` du parcours (le test du lot 11 ne passait que par elle). Une phrase
+        rangée AVANT la correction est relue avec sa grandeur ; une phrase neuve la porte."""
+        from apps.calepinage.services.ratio_devis import detail_ratio
+
+        verdicts = {'ratio_dc_ac': {'conforme': False, 'valeur': 2.15, 'borne_source': 'règle du devis',
+                                    'detail': '2,15 pour 1,35 au plus (règle du devis)'},
+                    'capacite_hybride': None, 'longueur_chaine': None}
+        controle = self._verdicts(verdicts, note='jugé pour la pose : 30 panneaux')
+        self.assertEqual((controle['etat'], controle['valeur_texte']), ('a_regler', RAPPORT + (
+            '2,15 pour 1,35 au plus (règle du devis) (jugé pour la pose : 30 panneaux)')))
+        neuf = detail_ratio('2,15', False, (1.35, None, 'règle du devis', ''), valeur=2.15)
+        self.assertEqual(neuf, RAPPORT + '2,15 pour 1,35 au plus (règle du devis)')
+        self.assertEqual(self._verdicts(dict(verdicts, ratio_dc_ac=dict(verdicts['ratio_dc_ac'], detail=neuf)),
+                                        note='')['valeur_texte'].count('Rapport de puissance'), 1)
 
     def test_e6_version_sans_verdicts_conception_a_recalculer_jamais_completer_la_fiche(self):
         """Relecture E6 m3 — une version rangée avant les verdicts : « conception à
@@ -378,7 +441,7 @@ class ControlesElectriquesTest(SimpleTestCase):
                  'borne_reference': ''}
         controle = self._verdicts(hybride, ratio=local)
         self.assertEqual((controle['etat'], controle['valeur_texte']),
-                         ('ok', "1,70 — dans la capacité publiée de l'onduleur (18 kWc)"))
+                         ('ok', RAPPORT + "1,70 — dans la capacité publiée de l'onduleur (18 kWc)"))
         self.assertNotIn('1,50', json.dumps(controle, ensure_ascii=False))
 
     def test_sans_conception_le_controle_le_dit(self):
@@ -1393,3 +1456,35 @@ class PretAEnvoyerRouteTest(BaseApiCalepinage):
         # Relire le même document : aucune réécriture (même date de lecture).
         self.assertEqual(self.api.get(url).status_code, 200)
         self.assertEqual(Calepinage.objects.get(pk=calepinage.pk).dernier_verdict, verdict)
+
+
+EST_POMPAGE = 'apps.calepinage.services.rapport.est_pompage'
+
+
+class PompageSansOnduleurNiSimulationTest(SimpleTestCase):
+    """Lot 11 — un pompage n'a ni onduleur ni simulation de production : le
+    parcours « prêt à envoyer » ne les demande pas (le variateur n'est pas un
+    onduleur). Les autres calepinages gardent leurs contrôles."""
+
+    def test_porte_sans_simulation_pour_un_pompage(self):
+        from apps.calepinage.services import pret_a_envoyer as m
+
+        with mock.patch.object(m, '_portes', return_value=[]), \
+                mock.patch.object(m, '_devis_lie', return_value=[]):
+            with mock.patch(EST_POMPAGE, return_value=True):
+                codes = [c['code'] for c in controles_de_porte(_Calepinage(resultat=None))]
+            self.assertNotIn('simulation_fraiche', codes)
+            with mock.patch(EST_POMPAGE, return_value=False):
+                codes = [c['code'] for c in controles_de_porte(_Calepinage(resultat=None))]
+            self.assertIn('simulation_fraiche', codes)
+
+    def test_aucun_controle_onduleur_ni_production_pour_un_pompage(self):
+        from apps.calepinage.services import pret_a_envoyer as m
+
+        with mock.patch(EST_POMPAGE, return_value=True):
+            self.assertEqual(m.controles_electriques(_Calepinage()), [])
+            self.assertEqual(m.controle_compatibilite(_Calepinage()), [])
+            self.assertEqual(m.controle_un_seul_chiffre(_Calepinage()), [])
+            with mock.patch(DOSSIERS, return_value={'dossiers': []}):
+                codes = [c['code'] for c in m.controles_du_resultat(_Calepinage())]
+        self.assertEqual(codes, ['dossier_pieces'])

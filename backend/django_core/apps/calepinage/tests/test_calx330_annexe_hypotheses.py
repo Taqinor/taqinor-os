@@ -221,6 +221,25 @@ class NonCalculeTest(unittest.TestCase):
         self.assertNotIn('CALX170', non_calcule)
         self.assertNotIn('aucune</td>', non_calcule)
 
+    def test_l11_n1_un_pompage_sans_simulation_ne_reclame_ni_onduleur_ni_chaine(self):
+        # Rejeu L11 N1 (cal 61) : le rapport d'un pompage sans simulation
+        # omet les sections électrique et nomenclature (D-ACAL-178), mais
+        # l'annexe relisait toutes les sections et imprimait « désignez le
+        # module et l'onduleur dans l'onglet Électrique ». Mutant : annexe
+        # sans le contexte pompage => la phrase de l'onduleur revient.
+        declarees = {s['code']: s for s in sections_declarees()}
+        ctx = dict(contexte(copy.deepcopy(RESULTAT['exemple_vide'])),
+                   pompage=True, sans_simulation=True)
+        non_calcule = table_non_calcule(html_de_section(ctx))
+        for code in ('electrique', 'nomenclature', 'production'):
+            with self.subTest(code=code):
+                self.assertNotIn(escape(declarees[code]['motif_si_absent']),
+                                 non_calcule)
+        self.assertNotIn('onduleur', non_calcule.lower())
+        # Une installation raccordée garde ses lignes.
+        self.assertIn(escape(declarees['electrique']['motif_si_absent']),
+                      self.non_calcule)
+
 
 class TablesDisjointesTest(unittest.TestCase):
     def test_aucune_grandeur_dans_les_deux_tables_a_la_fois(self):
@@ -283,6 +302,32 @@ class LimitesConnuesTest(unittest.TestCase):
         self.assertNotIn('<li>', html)
         # Les étapes non comptées restent imprimées.
         self.assertIn('Non calculé', html)
+
+
+class AucuneCleBruteDansLesCoefficientsTest(unittest.TestCase):
+    """ACAL1716 — garde de classe : chaque coefficient que l'annexe peut imprimer a un libellé en mots."""
+
+    def _html_servi(self):
+        from apps.calepinage.services.norme import coefficients_publies
+        servis, _ = coefficients_publies(None)  # la forme réellement servie dans resultat['norme']
+        resultat = {'norme': {'applicable': True, 'coefficients': servis}}
+        return servis, html_de_section(contexte(resultat))
+
+    def test_toute_cle_imprimable_sort_en_mots(self):
+        from apps.calepinage.services.norme import COEFFICIENTS
+        servis, html = self._html_servi()
+        from apps.calepinage.services.rapport.annexe_hypotheses import LIBELLES_COEFFICIENTS
+        self.assertEqual(set(servis), {c[0] for c in COEFFICIENTS})
+        self.assertFalse(set(servis) - set(LIBELLES_COEFFICIENTS), 'clé publiée sans libellé en mots')
+        for cle in servis:
+            self.assertNotIn(cle, html, 'clé brute imprimée : %s' % cle)
+        for cle in ('chute_ac_cible_pct', 'coeff_isc_dimensionnement', 'section_min_dc_mm2'):
+            self.assertIn(cle, servis)
+
+    def test_une_cle_inconnue_ne_sort_jamais_brute(self):
+        resultat = {'norme': {'applicable': True, 'coefficients': {
+            'coeff_inventé_xyz': {'valeur': 1.5, 'reference': 'r', 'source': 'societe'}}}}
+        self.assertNotIn('coeff_inventé_xyz', html_de_section(contexte(resultat)))
 
 
 class DansLeRapportTest(unittest.TestCase):

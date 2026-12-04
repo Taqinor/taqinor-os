@@ -186,6 +186,15 @@ def _portes(calepinage):
     return [visite, approbation]
 
 
+def _pompage(calepinage):
+    """Lot 11 — vrai pour un calepinage de POMPAGE (marché agricole) : des
+    panneaux, une pompe, un variateur ; ni onduleur ni simulation de production
+    (le variateur n'est pas un onduleur). Le même prédicat que le rapport."""
+    from .rapport import est_pompage
+
+    return est_pompage(calepinage)
+
+
 def _simulation(calepinage):
     from .comparaison import (
         _hash_de_simulation, simulation_perimee_du_calepinage,
@@ -252,8 +261,9 @@ def _devis_lie(calepinage):
 
 def controles_de_porte(calepinage):
     """Les cinq contrôles de porte, dans l'ordre du contrat. Ne lève pas."""
-    return [*_portes(calepinage), _simulation(calepinage),
-            *_devis_lie(calepinage)]
+    # Lot 11 — un pompage ne produit aucune simulation : elle ne lui est pas demandée.
+    simulation = [] if _pompage(calepinage) else [_simulation(calepinage)]
+    return [*_portes(calepinage), *simulation, *_devis_lie(calepinage)]
 
 
 # ── ACAL858 — les contrôles ÉLECTRIQUES : l'état d'ACAL934 et les lignes
@@ -326,7 +336,33 @@ def _points_du_dossier(motifs, defaut):
     return points
 
 
-def _verdict_electrique(publication):
+def _ligne_detaillant(code):
+    """N4 (lot 11) — le code de la ligne de contrôle qui DÉTAILLE le motif ``code``, ou ``None`` : ces lignes (courant
+    d'entrée, terre, tensions, orientation, matériel, chutes) lisent les mêmes motifs que le dossier."""
+    from .electrique import CODE_FICHE_INCOMPLETE, CODE_POLYSTRING
+    from .onduleurs_minimum import CODES_SURCHARGE_COURANT
+
+    code = str(code or '')
+    if code in CODES_SURCHARGE_COURANT:
+        return 'courant_entree'
+    if code.startswith('TERRE_'):
+        return 'terre_protections'
+    if code.startswith(('TRONCON_', 'CHUTE_')):
+        return 'chutes_tension'
+    if code in (CODE_POLYSTRING, 'CH_PANS_PARTAGENT_UNE_ENTREE'):
+        return 'orientation_mppt'
+    if code == CODE_FICHE_INCOMPLETE:
+        return 'materiel_designe'
+    return {'voc_cold_under_vmax': 'tension_froid', 'vmp_hot_over_mppt_min': 'tension_chaud'}.get(code)
+
+
+def _verdict_electrique(publication, autres=()):
+    """La ligne « Dossier électrique » : la SYNTHÈSE des motifs publiés. N4 (lot 11) — un motif que l'une des
+    ``autres`` lignes (déjà calculées, à régler ou bloquantes) détaille n'est PAS compté une seconde fois ici : sur le
+    calepinage 78 de la pile, « Bloquant : 3 » doublait « courant des panneaux » et « terre » et le rail disait
+    « 5 à régler » pour 4 réglages. Tous les points couverts ⇒ la ligne passe en ``info`` (elle renvoie aux lignes de
+    détail, qui portent seules le compte) ; sinon elle ne compte que les points qu'aucune autre ligne ne porte.
+    « À compléter » reste tel quel (ACAL1539)."""
     from .etat_dossier_electrique import ETATS_DOSSIER
 
     etat, points = publication['etat'], publication['points']
@@ -336,6 +372,13 @@ def _verdict_electrique(publication):
     geste = ('Compléter le dossier électrique' if etat == ETATS_DOSSIER[1]
              else 'Corriger le dossier électrique')
     detail = _points_du_dossier(publication.get('motifs'), geste)
+    a_regler = ({c['code'] for c in autres if c['etat'] in ('bloquant', 'a_regler')}
+                if etat == ETATS_DOSSIER[2] else set())
+    propres = [p for p in detail if _ligne_detaillant(p['code']) not in a_regler]
+    if detail and not propres:
+        return _elec('verdict_electrique', libelle, 'info', 'Détaillé ci-dessous', points=[])
+    if len(propres) < len(detail):
+        detail, points = propres, len(propres)
     cause = detail[0]['phrase'] if detail else ''
     if etat == ETATS_DOSSIER[1]:
         # ACAL1539 — « À compléter » seul : les motifs sont détaillés au Verdict.
@@ -484,10 +527,10 @@ def _ratio_dc_ac(ratio, *, pourquoi='onduleur non désigné', devis_recu=False, 
         return _elec('ratio_dc_ac', LIBELLE_RATIO, 'info', 'Non calculé : %s' % pourquoi)
     from core.electrique.types import fr
 
-    from .ratio_devis import detail_ratio
+    from .ratio_devis import detail_ratio, phrase_du_ratio
 
     conforme = bool(ratio.get('dans_bornes'))
-    texte = (verdict or {}).get('detail') or detail_ratio(fr(valeur, 2), conforme, (
+    texte = phrase_du_ratio((verdict or {}).get('detail')) or detail_ratio(fr(valeur, 2), conforme, (
         ratio.get('borne'), None, ratio.get('borne_source'), ratio.get('borne_reference')))
     return _ratio_juge(conforme, texte, ratio.get('borne_source'), devis_recu=devis_recu)
 
@@ -520,6 +563,8 @@ def _ratio_de_la_conception(jugement, *, devis_recu=False):
     ``jugement`` = ``(verdicts | None, note, a_recalculer)``."""
     from apps.ventes.selectors_conception import MOTIF_A_RECALCULER
 
+    from .ratio_devis import phrase_du_ratio  # rejeu L11 C5 : la phrase RANGÉE, relue avec sa grandeur
+
     verdicts, note, a_recalculer = jugement
     if a_recalculer:  # relecture E6 m3 : version d'avant les verdicts, relance en file
         return _elec('ratio_dc_ac', LIBELLE_RATIO, 'info', 'Non calculé : %s' % MOTIF_A_RECALCULER)
@@ -536,7 +581,7 @@ def _ratio_de_la_conception(jugement, *, devis_recu=False):
     autres = [v for v in (verdicts.get('capacite_hybride'), verdicts.get('longueur_chaine')) if v]
     conforme = ratio['conforme'] and all(v.get('conforme') for v in autres)
     cause = ' ; '.join(v.get('detail') or '' for v in autres if not v.get('conforme'))
-    texte = ratio.get('detail') or ''
+    texte = phrase_du_ratio(ratio.get('detail'))
     return _ratio_juge(conforme, '%s (%s)' % (texte, note) if note else texte, ratio.get('borne_source'),
                        devis_recu=devis_recu, cause=cause)
 
@@ -585,6 +630,8 @@ def controles_electriques(calepinage):
 
     Le verdict est celui de ``verdict_publiable`` (``_rapport_publication``
     en est le seul calcul : son matériel est gardé pour ACAL906)."""
+    if _pompage(calepinage):
+        return []  # lot 11 — ni onduleur, ni chaînes MPPT : le variateur n'est pas un onduleur
     from .electrique import CODE_FICHE_INCOMPLETE, CODE_POLYSTRING
     from .devis_retenu import conception_du_devis_lie  # ACAL1954
     from .troncons import troncons_du_calepinage
@@ -623,8 +670,8 @@ def controles_electriques(calepinage):
     poly = [m for m in motifs if m['code'] in (
         CODE_POLYSTRING, 'CH_PANS_PARTAGENT_UNE_ENTREE')]
     terre = [m for m in motifs if str(m['code']).startswith('TERRE_')]
-    return [
-        _verdict_electrique(publication), materiel,
+    detail = [
+        materiel,
         _tension_froid(verdicts), _tension_chaud(verdicts), _courant_entree(verdicts),
         _depuis_motifs('orientation_mppt', 'Une seule orientation par entrée',
                        poly, geste='Revoir l’affectation des chaînes'),
@@ -636,6 +683,8 @@ def controles_electriques(calepinage):
         _depuis_motifs('terre_protections', 'Terre et protections', terre,
                        geste='Compléter la check-list de terre'),
     ]
+    # N4 — la synthèse du dossier vient en tête mais se calcule APRÈS ses lignes de détail (elle ne les double pas).
+    return [_verdict_electrique(publication, detail), *detail]
 
 
 # ── ACAL859 — RÉSULTAT et DOSSIER : écart PVGIS, ombrage, pièces, hypothèses.
@@ -729,6 +778,9 @@ def _hypotheses_conso(consommation):
 
 def controles_du_resultat(calepinage):
     """ACAL859 — les quatre contrôles de résultat et de dossier. Ne lève pas."""
+    if _pompage(calepinage):
+        # Lot 11 — ni écart PVGIS, ni ombrage simulé, ni hypothèses de consommation : seules les pièces.
+        return [_dossier_pieces(calepinage)]
     resultat = _resultat(calepinage)
     return [_ecart_pvgis(resultat.get('validation')),
             _ombrage_chiffre(resultat.get('cascade')),
@@ -954,6 +1006,8 @@ def controle_un_seul_chiffre(calepinage):
     production de cette pose ? Jamais bloquant, ne lève pas."""
     from apps.ventes.selectors_calepinage import production_annoncee_du_devis
 
+    if _pompage(calepinage):
+        return []  # lot 11 — aucune production à imprimer pour un pompage
     libelle = 'Un seul chiffre de production'
     devis = getattr(calepinage, 'devis', None)
     if devis is None:
@@ -1001,6 +1055,8 @@ def controle_compatibilite(calepinage):
     from .electrique import entree_stockee, resoudre_materiel
     from .equipements import equipements_du_calepinage
 
+    if _pompage(calepinage):
+        return []  # lot 11 — pas d'onduleur : rien à apparier avec le panneau
     libelle = 'Compatibilité du matériel'
     company = getattr(calepinage, 'company', None)
     entree = entree_stockee(calepinage)

@@ -154,14 +154,25 @@ def _table_hypotheses(postes, langue):
     return '<table class="annexe-hypotheses">%s%s</table>' % (entete, lignes)
 
 
-def _non_calcule(resultat):
+def _non_calcule(resultat, pompage=False, sans_simulation=False):
     """``[(chemin, motif)]`` — une ligne par ``entrees_exigees`` absent, puis
-    (ACAL1626) une par étape de cascade OMISE, son motif rendu lisible."""
+    (ACAL1626) une par étape de cascade OMISE, son motif rendu lisible.
+    L11 N1 — un pompage omet ici les MÊMES sections que l'assembleur (jamais
+    « désignez l'onduleur » pour une pompe)."""
+    from . import (SECTIONS_SANS_OBJET_POMPAGE,
+                   SECTIONS_SANS_OBJET_POMPAGE_SANS_SIMULATION)
+    omises = set(CODES_EXCLUS)
+    if pompage:
+        omises |= SECTIONS_SANS_OBJET_POMPAGE
+        if sans_simulation:
+            omises |= SECTIONS_SANS_OBJET_POMPAGE_SANS_SIMULATION
     lignes = []
     for section in sections_declarees():
-        if section['code'] in CODES_EXCLUS:
+        if section['code'] in omises:
             continue
         manque = entrees_manquantes(resultat, section)
+        if pompage:  # la synthèse d'une pompe ne lit jamais la production
+            manque = [m for m in manque if not m.startswith('production.')]
         if manque and section['code'] in SECTIONS_OMISES_SANS_DONNEES:
             continue  # ACAL832 — section omise : rien à lister
         for chemin in manque:
@@ -215,6 +226,25 @@ MOTIF_SANS_NORME = ("aucune norme électrique applicable : aucun coefficient "
                     "de section ni de chute n'a été employé")
 
 
+#: ACAL1716 — le libellé en mots de CHAQUE coefficient de ``norme.COEFFICIENTS`` (le test de classe
+#: ``AucuneCleBruteDansLesCoefficientsTest`` échoue si une clé publiée n'en a pas).
+LIBELLES_COEFFICIENTS = {
+    'chute_dc_cible_pct': 'Chute de tension DC visée (%)',
+    'chute_dc_max_pct': 'Chute de tension DC maximale (%)',
+    'chute_ac_cible_pct': 'Chute de tension AC visée (%)',
+    'chute_ac_max_pct': 'Chute de tension AC maximale (%)',
+    'coeff_isc_dimensionnement': 'Coefficient de courant de court-circuit pour dimensionner les câbles DC',
+    'section_min_dc_mm2': 'Section minimale des câbles DC (mm²)',
+}
+
+#: Une clé sans libellé ne s'imprime jamais telle quelle.
+LIBELLE_COEFFICIENT_INCONNU = 'Coefficient de la norme'
+
+
+def _coefficient_en_clair(cle):
+    return LIBELLES_COEFFICIENTS.get(cle) or LIBELLE_COEFFICIENT_INCONNU
+
+
 def _coefficients_appliques(resultat):
     """``[(clé, valeur, référence, source)]`` des coefficients APPLIQUÉS.
 
@@ -246,7 +276,7 @@ def _table_coefficients(lignes, motif, langue):
     else:
         corps = ''.join(
             '<tr><td>%s</td><td>%s</td><td>%s</td><td>%s</td></tr>'
-            % (escape(cle), nombre_tel_que_servi(valeur, langue),
+            % (escape(_coefficient_en_clair(cle)), nombre_tel_que_servi(valeur, langue),
                escape(reference), escape(source))
             for cle, valeur, reference, source in lignes)
     return '<table class="annexe-hypotheses">%s%s</table>' % (entete, corps)
@@ -290,7 +320,8 @@ def html_de_section(contexte):
     langue = contexte.get('langue') or 'fr'
 
     postes = _postes_employes(resultat)
-    non_calcule = _non_calcule(resultat)
+    non_calcule = _non_calcule(resultat, bool(contexte.get('pompage')),
+                               bool(contexte.get('sans_simulation')))
     coefficients, motif_norme = _coefficients_appliques(resultat)
 
     return (

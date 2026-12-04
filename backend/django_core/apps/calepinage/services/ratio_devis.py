@@ -33,6 +33,16 @@ SOURCE_BORNE_CAPACITE = "capacité publiée de l'onduleur"
 MOTIF_HYBRIDE_SANS_CAPACITE = (
     "la fiche de l'onduleur hybride ne publie pas sa puissance PV maximale : "
     "compléter « Puissance PV maximale raccordable (kWc) » dans sa fiche technique (Stock)")
+#: Rejeu L11 C5 — la grandeur et l'unité que porte TOUTE phrase du ratio (« 2,27 pour 1,35 au plus »
+#: s'affichait nu à l'étape Électrique, à « Prêt à envoyer ? » et aux Documents).
+GRANDEUR_RATIO = 'Rapport de puissance (kWc des panneaux ÷ kW de l’onduleur)'
+
+
+def phrase_du_ratio(texte):
+    """La phrase du ratio avec sa grandeur, une seule fois : une phrase qui commence par le
+    chiffre nu (neuve, ou RANGÉE dans une conception d'avant le lot 11) reçoit le libellé."""
+    texte = str(texte or '').strip()
+    return '%s : %s' % (GRANDEUR_RATIO, texte) if texte[:1].isdigit() else texte
 
 
 def bornes_ratio(*, exigence_marche=None, parametres_societe=None,
@@ -170,11 +180,11 @@ def detail_ratio(texte, conforme, bornes, *, valeur=None, reglages=None, concept
             and valeur < bas.valeur - 1e-9):
         plafond = ("la règle du devis n'a pas de borne basse, %s au plus" % fr(borne, 2)
                    if source == SOURCE_BORNE_DEVIS else '%s au plus, %s' % (fr(borne, 2), source))
-        return '%s : sous le seuil bas de %s réglé par la société (%s)' % (
-            texte, fr(bas.valeur, 2), plafond)
+        return phrase_du_ratio('%s, sous le seuil bas de %s réglé par la société (%s)' % (
+            texte, fr(bas.valeur, 2), plafond))
     if source == SOURCE_BORNE_CAPACITE:
-        return '%s — %s la capacité publiée de l\'onduleur (%s)' % (
-            texte, 'dans' if conforme else 'au-delà de', detail)
+        return phrase_du_ratio('%s — %s la capacité publiée de l\'onduleur (%s)' % (
+            texte, 'dans' if conforme else 'au-delà de', detail))
     phrase = '%s pour %s au plus (%s)' % (texte, fr(borne, 2), source)
     manque = '' if conforme else motif_capacite_non_publiee(conception, source)
-    return '%s — %s' % (phrase, manque) if manque else phrase
+    return phrase_du_ratio('%s — %s' % (phrase, manque) if manque else phrase)

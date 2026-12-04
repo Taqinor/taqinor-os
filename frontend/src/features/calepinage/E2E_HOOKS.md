@@ -1130,6 +1130,7 @@ retiré plus un hook ajouté.
 | `cal-etape-panneaux` | bouton de l’étape Panneaux du rail (l’exemplaire de `cal-etape-<clé>` que le bandeau « à régler » vise pour y mener). |
 | `cal-a-regler-module` | bandeau de coque : ligne du module de panneau à régler ou retiré du catalogue (motif servi ; `data-ton` = `a-regler` ou `info`). |
 | `cal-puce-simulation-incomplete` | étape Panneaux : phrase de la puce disant qu’une simulation est incomplète (chiffres servis, jamais inventés). |
+| `cal-puce-non-raccordes` | étape Panneaux : phrase de la puce disant combien de panneaux ne sont pas raccordés à une chaîne (nombre servi, jamais inventé). |
 | `cal-res-poste-motif` | étape Résultats : motif servi d’un poste de pertes (préfixe, suffixé du code du poste). |
 | `cal-res-mois-sans-conso` | étape Résultats : ligne « Consommation non tracée » de « Mois par mois » (motif d’absence servi, sinon phrase fixe). |
 | `cal-resultats-pied-motif` | étape Résultats : motif servi de la durée affiché dans le pied, avec son lien vers la donnée manquante. |

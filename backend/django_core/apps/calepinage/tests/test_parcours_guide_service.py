@@ -9,6 +9,8 @@ Run :
 """
 from __future__ import annotations
 
+import contextlib
+
 import json
 import pathlib
 import unittest
@@ -54,6 +56,20 @@ class ManqueRegroupeTest(unittest.TestCase):
                 'autre', NORME, 'autre']
         lignes = regrouper_manque(brut)
         self.assertEqual(sum(ligne['nombre'] for ligne in lignes), len(brut))
+
+    def test_simulation_perimee_et_production_non_calculee_ne_comptent_qu_un_point(self):
+        """N6 (lot 11) - une simulation périmée sert DEUX avertissements pour la même
+        cause (le motif de péremption et « la production n'est pas encore calculée ») :
+        le rail comptait 2 « à régler » avant la visite de l'étape Résultats, 1 après
+        (le Verdict et l'écran en comptent 1). Un seul point à régler."""
+        lignes = regrouper_manque([
+            'simulation périmée : le document a changé depuis le calcul',
+            "La production n'est pas encore calculée : lancez la simulation "
+            "à l'étape Résultats pour connaître ce que l'installation produira."])
+        a_regler = [ligne for ligne in lignes
+                    if ligne['etape'] == 'resultats' and ligne['gravite'] == 'a_regler']
+        self.assertEqual(sum(ligne['nombre'] for ligne in a_regler), 1)
+        self.assertEqual([ligne['code'] for ligne in a_regler], ['simulation_perimee'])
 
     def test_vide(self):
         self.assertEqual(regrouper_manque(None), [])
@@ -146,6 +162,26 @@ class ManqueRegroupeTest(unittest.TestCase):
         ligne, = regrouper_manque([MOTIF_SANS_ACCES])
         self.assertEqual(ligne['code'], 'acces_solaire_absent')
 
+    def test_message_chiffre_nu_porte_son_libelle_et_son_unite(self):
+        """Lot 11 : « 2,27 pour 1,35 au plus » ne s'affiche jamais sans dire
+        de quelle grandeur il s'agit."""
+        def ctl(code, libelle, valeur):
+            return {'code': code, 'libelle': libelle, 'etat': 'a_regler',
+                    'valeur_texte': valeur, 'cause': '', 'geste': '',
+                    'cible': {'etape': 'electrique', 'onglet': 'schema',
+                              'champ': ''}, 'seuil_source': None}
+        lignes = regrouper_manque([], controles_electriques=[
+            ctl('ratio_dc_ac', 'Puissance des panneaux face à l’onduleur',
+                '2,27 pour 1,35 au plus (règle du devis)'),
+            ctl('norme', 'Norme', 'Aucune norme choisie')])
+        ratio, norme = lignes
+        # Rejeu L11 C5 — la MÊME phrase que l'écran « Prêt à envoyer ? » (ratio_devis).
+        self.assertEqual(
+            ratio['message'],
+            'Rapport de puissance (kWc des panneaux '
+            '÷ kW de l’onduleur) : 2,27 pour 1,35 au plus (règle du devis)')
+        self.assertEqual(norme['message'], 'Aucune norme choisie')
+
     def test_forme_des_lignes_egale_celle_du_contrat(self):
         modele = CONTRAT['exemple']['manque'][0]
         ligne = regrouper_manque([NORME])[0]
@@ -182,6 +218,18 @@ class EtapesTest(unittest.TestCase):
         self.assertEqual(_etats(verdict='indetermine')['electrique'],
                          'en_cours')
 
+    def test_electrique_avec_points_a_regler_n_est_jamais_fait(self):
+        # Lot 11 : verdict conforme MAIS des contrôles à régler -> en cours.
+        self.assertEqual(
+            _etats(verdict='conforme', electrique_a_regler=2)['electrique'],
+            'en_cours')
+        self.assertEqual(
+            _etats(verdict='alerte', electrique_a_regler=1)['electrique'],
+            'en_cours')
+        self.assertEqual(
+            _etats(verdict='bloquant', electrique_a_regler=1)['electrique'],
+            'bloque')
+
     def test_sans_panneaux_electrique_a_faire(self):
         etats = _etats(modules=0, verdict='bloquant')
         self.assertEqual(etats['panneaux'], 'a_faire')
@@ -195,3 +243,46 @@ class EtapesTest(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class PompageDansLeRailTest(unittest.TestCase):
+    """Lot 11 - un pompage n'a ni onduleur ni chaines MPPT (``controles_electriques`` rend ``[]``) : l'etape
+    Electrique du rail ne reste pas « en cours » faute de verdict d'onduleur, et ne dit rien d'un onduleur absent."""
+
+    def test_pompage_sans_verdict_d_onduleur_electrique_fait(self):
+        etats = _etats(verdict='indetermine', pompage=True)
+        self.assertEqual(etats['electrique'], 'fait')
+
+    def test_pompage_sans_panneau_reste_a_faire(self):
+        self.assertEqual(_etats(modules=0, pompage=True)['electrique'], 'a_faire')
+
+    def test_pompage_avec_un_point_a_regler_reste_en_cours(self):
+        self.assertEqual(
+            _etats(verdict='indetermine', pompage=True, electrique_a_regler=1)['electrique'], 'en_cours')
+
+    def test_hors_pompage_le_verdict_indetermine_reste_en_cours(self):
+        self.assertEqual(_etats(verdict='indetermine')['electrique'], 'en_cours')
+
+    def test_etat_du_parcours_d_un_pompage_n_evalue_pas_d_onduleur_et_ne_le_reclame_pas(self):
+        from unittest import mock
+
+        from apps.calepinage.services import parcours_guide
+
+        calepinage = mock.Mock(roof_layout={'zones': []}, devis_id=None)
+        servi = {'pose': {'total_modules': 12},
+                 'avertissements': ['onduleur non désigné : le dimensionnement électrique est OMIS']}
+        patches = [
+            mock.patch('apps.calepinage.selectors.resultat_servi', return_value=servi),
+            mock.patch('apps.calepinage.services.electrique.evaluation_electrique',
+                       side_effect=AssertionError("pas d'onduleur à évaluer pour un pompage")),
+            mock.patch('apps.calepinage.services.layout.layout_decrit_une_geometrie', return_value=True),
+            mock.patch('apps.calepinage.services.pret_a_envoyer._pompage', return_value=True),
+            mock.patch('apps.calepinage.services.pret_a_envoyer.agreger', return_value={'controles': []}),
+        ]
+        with contextlib.ExitStack() as pile:
+            for patch in patches:
+                pile.enter_context(patch)
+            etat = parcours_guide.etat_du_parcours(calepinage)
+        electrique = {e['cle']: e['etat'] for e in etat['etapes']}['electrique']
+        self.assertEqual(electrique, 'fait')
+        self.assertEqual([m for m in etat['manque'] if m['etape'] == 'electrique'], [])

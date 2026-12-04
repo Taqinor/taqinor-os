@@ -282,6 +282,12 @@ def motif_simulation_perimee(servi):
     return None
 
 
+#: N5 (lot 11) - la note de calcul d'un pompage (aucune simulation de production).
+MOTIF_POMPAGE_SANS_NOTE = (
+    "Un pompage n'a pas de simulation de production : il n'y a pas de note "
+    "de calcul à produire.")
+
+
 def motif_note_indisponible(calepinage):
     """``None`` si la note se rend, sinon le motif (français) du refus.
 
@@ -292,6 +298,13 @@ def motif_note_indisponible(calepinage):
     """
     try:
         servi, _stocke = _resultat_servi_et_stocke(calepinage)
+        # N5 (lot 11, D-ACAL-178) - un POMPAGE sans simulation n'a rien a
+        # publier dans une note de calcul : la piece est sans objet, dite en
+        # mots (jamais le nom d'une grandeur interne ni « relancez le calcul »).
+        from .rapport import est_pompage, sans_simulation
+
+        if est_pompage(calepinage) and sans_simulation(servi):
+            return MOTIF_POMPAGE_SANS_NOTE
         _controler_servi(servi)
     except NoteRefusee as refus:
         from .documents import MOTIF_SANS_SIMULATION_DOCUMENT

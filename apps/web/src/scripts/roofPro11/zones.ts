@@ -18,7 +18,7 @@ import { economieAffichee, facteurDerateAnnuel } from './optimizer'; // ACAL356 
 import { type Obstacle } from '../../lib/obstacles';
 import { pivoterSite } from './siteRotation'; // ACAL514
 import { motifPanVerrouille } from './panVerrouille'; // ACAL520
-import { phraseTaillesDuChiffrage, texteTotalProduction } from './affichageErp'; // ACAL1418, T4-X9-007
+import { phraseTaillesDuChiffrage, texteTotalProduction } from './affichageErp'; import { partRaccordeeTotale } from './chiffresVariante'; // ACAL1418, T4-X9-007, lot 11
 import { peindrePhraseTailles } from './tailleConception'; // T4-X9-007
 import { poseAfficheeDuPan } from './poseEnregistree'; // T4-X2-010
 import { anneeValide, motifPanExistant } from './panExistant'; // ACAL510, ACAL574
@@ -169,6 +169,11 @@ export function motifPasDuplication(pasM: number): string | null {
     return 'Saisissez le décalage de la copie, en mètres : aucun décalage n’est supposé.';
   }
   return null;
+}
+
+/** ACAL1916c — le motif n'est AFFICHÉ qu'après un geste ; au repos : rien (le bouton reste inactif). */
+export function motifAffichePasDuplication(pasM: number, geste: boolean): string {
+  return geste ? (motifPasDuplication(pasM) ?? '') : '';
 }
 
 const REGLAGES_PHYSIQUES_COPIES = ['pitchSource', 'coupuresPavage', 'porteeEntrePieds', 'chassis'] as const;
@@ -584,7 +589,7 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
     const kwcTotal = poses.some((p) => p.module) ? (poses.some((p) => p.kwc == null) ? null
       : poses.reduce((s, p) => s + (p.kwc as number), 0)) : total.kwc;
     if (areasTotalKwcEl) areasTotalKwcEl.textContent = kwcTotal == null ? '—' : `${kwcTotal.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} kWc`;
-    if (areasTotalProdEl) areasTotalProdEl.textContent = texteTotalProduction(total.annualKwh, kwcTotal, ctx.opts?.chiffrage !== undefined, ctx.opts?.chiffrage); // ACAL1418 — la production servie, comme la carte
+    if (areasTotalProdEl) areasTotalProdEl.textContent = texteTotalProduction(total.annualKwh, kwcTotal, ctx.opts?.chiffrage !== undefined, ctx.opts?.chiffrage, partRaccordeeTotale(ctx.affectationColoration, total.panels)); // ACAL1418 — la production servie, comme la carte ; lot 11 — raccordés seuls
     if (ctx.opts?.chiffrage !== undefined) peindrePhraseTailles(areasTotalProdEl?.closest('dl'), 'rp9-areas-tailles', phraseTaillesDuChiffrage(ctx.opts?.chiffrage, kwcTotal)); // T4-X9-007 — UNE fois, sous le Total
     if (areasTotalSavingsEl) areasTotalSavingsEl.textContent = economieAffichee(ctx, 'total', total.savingsHigh > 0 ? `${fmtMad(total.savingsLow)} – ${fmtMad(total.savingsHigh)}/an` : '—', kwcTotal); // ACAL994 ; T4-X9-003 — contrôlée au kWc posé
 
@@ -688,28 +693,24 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
     const rows = pans
       .map(
         (p) => `<tr data-pan-stat="${esc(p.id)}">
-          <td class="px-2 py-1 text-white">${esc(p.label || p.id)}${etiquettePanExistant(ctx.areas.find((a) => a.id === p.id))}</td>
-          ${multiBuilding ? `<td class="px-2 py-1 text-lune-faint">${esc(buildingLabel(p.buildingId, groupes.indexOf(p.buildingId) + 1))}</td>` : ''}
-          <td class="px-2 py-1 text-right">${p.panels ? fmt(p.panels) : `0 <span class="text-lune-faint">(${esc(p.zeroReason)})</span>`}</td>
-          <td class="px-2 py-1 text-right">${p.kwc.toLocaleString('fr-FR', { maximumFractionDigits: 2 })}</td>
-          <td class="px-2 py-1 text-right">${fmtDeg(p.azimuthDeg)}</td>
-          <td class="px-2 py-1 text-right">${fmtDeg(p.pitchDeg)}</td>
-          <td class="px-2 py-1 text-right">${p.areaM2 > 0 ? Math.round(p.areaM2) : '—'}</td>
-          <td class="px-2 py-1 text-right">${fmtPct(p.occupancyRate)}</td>
+          <td class="px-1 py-1 text-white">${esc(p.label || p.id)}${etiquettePanExistant(ctx.areas.find((a) => a.id === p.id))}</td>
+          ${multiBuilding ? `<td class="px-1 py-1 text-lune-faint">${esc(buildingLabel(p.buildingId, groupes.indexOf(p.buildingId) + 1))}</td>` : ''}
+          <td class="px-1 py-1 text-right">${p.panels ? fmt(p.panels) : `0 <span class="text-lune-faint">(${esc(p.zeroReason)})</span>`}</td>
+          <td class="px-1 py-1 text-right">${p.kwc.toLocaleString('fr-FR', { maximumFractionDigits: 2 })}</td>
+          <td class="px-1 py-1 text-right whitespace-nowrap">${fmtDeg(p.azimuthDeg)}</td>
+          <td class="px-1 py-1 text-right whitespace-nowrap">${fmtDeg(p.pitchDeg)}</td>
+          <td class="px-1 py-1 text-right">${p.areaM2 > 0 ? Math.round(p.areaM2) : '—'}</td>
+          <td class="px-1 py-1 text-right whitespace-nowrap">${fmtPct(p.occupancyRate)}</td>
         </tr>`,
       )
       .join('');
+    // ACAL1964 (lot 11) — en-têtes courts, nom complet et unité en abréviation : le tableau tient dans le panneau (≈ 290 px).
+    const th = (court: string, titre = '', droite = true) => `<th class="px-1 py-1${droite ? ' text-right' : ''}">${titre ? `<abbr title="${titre}" class="no-underline">${court}</abbr>` : court}</th>`;
     el.innerHTML = `<table class="w-full border-collapse text-xs text-lune-soft">
       <thead>
-        <tr class="border-b border-white/15 text-left text-[11px] uppercase tracking-wide text-lune-faint">
-          <th class="px-2 py-1">Pan</th>
-          ${multiBuilding ? '<th class="px-2 py-1">Bâtiment</th>' : ''}
-          <th class="px-2 py-1 text-right">Modules</th>
-          <th class="px-2 py-1 text-right">kWc</th>
-          <th class="px-2 py-1 text-right">Azimut</th>
-          <th class="px-2 py-1 text-right">Pente</th>
-          <th class="px-2 py-1 text-right">Surface m²</th>
-          <th class="px-2 py-1 text-right">Occupation</th>
+        <tr class="border-b border-white/15 text-left text-[11px] text-lune-faint">
+          ${th('Pan', '', false)}${multiBuilding ? th('Bât.', 'Bâtiment', false) : ''}${th('Mod.', 'Modules posés')}${th('kWc')}
+          ${th('Az.', 'Azimut (°)')}${th('Pente', 'Pente (°)')}${th('m²', 'Surface utile (m²)')}${th('Occ.', 'Occupation (%)')}
         </tr>
       </thead>
       <tbody>${rows}</tbody>
@@ -1038,10 +1039,10 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
   const dupMotifEl = document.getElementById('rp9-pan-dup-motif');
 
   /** CALX98 — le bouton suit le pas saisi : inactif tant qu'il manque, motif affiché. */
-  function syncDuplicateButton() {
-    const motif = motifPasDuplication(nombreSaisi(dupPasEl?.value));
-    if (dupBtnEl) dupBtnEl.disabled = motif != null;
-    if (dupMotifEl) dupMotifEl.textContent = motif ?? '';
+  function syncDuplicateButton(geste = false) {
+    const pas = nombreSaisi(dupPasEl?.value);
+    if (dupBtnEl) dupBtnEl.disabled = motifPasDuplication(pas) != null;
+    if (dupMotifEl) dupMotifEl.textContent = motifAffichePasDuplication(pas, geste === true); // ACAL1916c — jamais au repos
   }
 
   function dupliquerPanActif(pasM: number): boolean {
@@ -1064,14 +1065,14 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
     return true;
   }
 
-  dupPasEl?.addEventListener('input', syncDuplicateButton);
-  dupPasEl?.addEventListener('change', syncDuplicateButton);
+  dupPasEl?.addEventListener('input', () => syncDuplicateButton(true));
+  dupPasEl?.addEventListener('change', () => syncDuplicateButton(true));
   duplicatePanelEl?.addEventListener('click', (e) => {
     if ((e.target as HTMLElement).closest<HTMLElement>('#rp9-pan-dup')) {
       dupliquerPanActif(nombreSaisi(dupPasEl?.value));
     }
   });
-  syncDuplicateButton(); // état initial : champ vide ⇒ bouton inactif + motif affiché
+  syncDuplicateButton(); // état initial : champ vide ⇒ bouton inactif, motif tu jusqu'au premier geste
 
   // ————————————————————————————————————————————————————————————————————
   // CALX109/CALX110 câblage — LE SÉLECTEUR DE MODULE DU PAN ACTIF

@@ -709,6 +709,10 @@ def enregistrer_layout(calepinage, roof_layout, *, user=None,
             # ACAL1006 — une PERSONNE enregistre : vérifié, jamais l'inverse.
             calepinage.etat_conception = 'complet'
             champs.append('etat_conception')
+        if inchange and champs == ['roof_layout', 'layout_hash', 'updated_at']:
+            # ACAL1552 (D-ACAL-75) — « enregistrer n'écrit rien » : un renvoi de la même pose n'avance
+            # pas ``modifie_le`` (sans ``updated_at`` dans la liste, ``auto_now`` ne joue pas).
+            champs.remove('updated_at')
         calepinage.save(update_fields=champs)
 
         version = None

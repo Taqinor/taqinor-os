@@ -123,6 +123,46 @@ class DetectionTests(BaseAtelier):
 
 
 # ===========================================================================
+# Forme « barrel » (affb96dfd) : lazy(() => import('./panneauxAtelier').then(...))
+# ===========================================================================
+
+def entree_barrel(cle: str, symbole: str) -> str:
+    return (f"  {{ cle: '{cle}', libelle: '{cle}', groupe: 'G', ordre: 10, composant: "
+            f"lazy(() => import('./panneauxAtelier').then((m) => ({{ default: m.{symbole} }}))) }},")
+
+
+class FormeBarrelTests(BaseAtelier):
+    def _barrel(self, *noms):
+        write(self.depot.atelier / "panneauxAtelier.js", "\n".join(
+            f"export {{ default as P_{n} }} from '../{n}'" for n in noms) + "\n")
+
+    def test_lit_la_forme_barrel_et_trouve_le_panneau_et_son_test(self):
+        self.depot.composant("../Alpha", avec_test=True)
+        self._barrel("Alpha")
+        self.depot.onglets(entree_barrel("alpha", "P_Alpha"))
+        self.depot.rail()
+        resultat = cot.analyse()
+        self.assertEqual([e["cle"] for e in resultat["entrees"]], ["alpha"])
+        self.assertEqual(resultat["sans_test"], [])
+
+    def test_forme_barrel_sans_test_rougit(self):
+        self.depot.composant("../Beta", avec_test=False)
+        self._barrel("Beta")
+        self.depot.onglets(entree_barrel("beta", "P_Beta"))
+        self.depot.rail()
+        resultat = cot.analyse()
+        self.assertEqual({e["cle"] for e in resultat["sans_test"]}, {"beta"})
+
+    def test_forme_barrel_symbole_absent_du_barrel_rougit(self):
+        self.depot.composant("../Gamma", avec_test=True)
+        self._barrel("Gamma")
+        self.depot.onglets(entree_barrel("delta", "P_Delta"))
+        self.depot.rail()
+        resultat = cot.analyse()
+        self.assertEqual({e["cle"] for e in resultat["sans_test"]}, {"delta"})
+
+
+# ===========================================================================
 # Silence
 # ===========================================================================
 

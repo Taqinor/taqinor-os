@@ -434,6 +434,21 @@ def classe_par_role_ouverte(devis) -> bool:
                                        COUPURE_CLASSE_PAR_ROLE)
 
 
+#: ACAL1259 (lot 11) — pompe existante déclarée en CV seuls avec un débit DÉCLARÉ : la
+#: production (« estimation sur débit déclaré ») et le champ lisent le kW dérivé des CV au lieu
+#: d'omettre l'eau livrée. Chiffre client (m³/jour, champ, kit) : nouveaux rendus seulement,
+#: même mécanique que :data:`COUPURE_CLASSE_PAR_ROLE` ; un devis envoyé avant garde l'étude
+#: qu'il a reçue. À reporter au jour du déploiement si le lot 11 glisse.
+COUPURE_KW_DERIVE_POMPE_EXISTANTE = (2026, 12, 6)
+
+
+def kw_derive_pompe_existante_ouvert(devis) -> bool:
+    """ACAL1259 — l'étude de ce devis lit-elle le kW dérivé des CV pour la production d'une
+    pompe existante sans kW de plaque ? Voir :data:`COUPURE_KW_DERIVE_POMPE_EXISTANTE`."""
+    return _ouvert_aux_nouveaux_rendus(devis, REGLES_POSE_REELLE_2111,
+                                       COUPURE_KW_DERIVE_POMPE_EXISTANTE)
+
+
 #: D-ACAL-168 (fondateur, 26/11/2026) — un toit PLAT sur lequel aucune table n'est encore posée
 #: (pas de ``geometry.tiltDeg``) prend 20° d'inclinaison des panneaux pour la production du devis,
 #: annoncée au VENDEUR comme supposée (jamais imprimée pour le client) ; ni l'« Inclinaison par

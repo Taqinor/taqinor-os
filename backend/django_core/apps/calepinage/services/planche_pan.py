@@ -18,6 +18,7 @@ les modules restent neutres et la feuille le dit. Aucun montant.
 from __future__ import annotations
 
 import math
+import re
 import textwrap
 from html import escape
 
@@ -340,8 +341,85 @@ def _cotes_des_zones(pan, modules_du_pan, zones):
 _DECALAGE_LETTRE = {'N': (-4.0, -1.5), 'S': (-4.0, 4.0), 'E': (1.5, 7.0), 'O': (-4.5, 7.0)}
 
 
-def _cotes_dessinees(distances, zones, vers_feuille):
-    """Les cotes de rive (lettre + valeur) et les cotes d'emprise des zones."""
+#: Lot 11 — décalages (mm de feuille) essayés, dans CET ordre, pour sortir le texte d'une cote (et sa lettre)
+#: d'un numéro de module : d'abord sa place, puis plus haut / plus bas, deux fois (règle fixe, pas selon le toit).
+_DECALAGES_ESSAYES = (0.0, -7.0, 7.0, -14.0, 14.0)
+
+
+def _boite_de_texte(x, y, corps, nombre_de_caracteres, ancre='start'):
+    """La boîte (x0, y0, x1, y1) d'un texte horizontal : largeur ≈ 0,6 × corps par caractère
+    (mêmes mesures que les gardes)."""
+    largeur = 0.6 * corps * nombre_de_caracteres
+    debut = {'start': 0.0, 'middle': -largeur / 2.0, 'end': -largeur}[ancre]
+    return (x + debut, y - corps, x + debut + largeur, y)
+
+
+def _boites_se_recoupent(a, b):
+    return a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]
+
+
+def _numeros_de_modules(modules_du_pan, vers_feuille):
+    """Les boîtes des numéros de module, telles que ``_dessin_du_module`` les écrit."""
+    boites = []
+    for module in modules_du_pan:
+        centre = vers_feuille(module['centre'])
+        boites.append(_boite_de_texte(centre[0], centre[1] + 3.2, 3.0, len(_numero(module)), 'middle'))
+    return boites
+
+
+def _cote_hors_des_numeros(trace, lx, ly, milieu, demi, numeros):
+    """Lot 11 — la valeur d'une cote est/ouest (centrée sur la cote, plus large qu'elle quand la marge est faible) et sa
+    lettre se posent hors des numéros de module : on essaie ``_DECALAGES_ESSAYES`` (même décalage pour les deux), la
+    lettre à droite puis à gauche de la valeur ; sans place libre, la pose d'origine est gardée."""
+    texte = re.search(r'<text x="([^"]*)" y="([^"]*)"([^>]*)>([^<]*)</text>', trace)
+    vx, vy = float(texte.group(1)), float(texte.group(2))
+    nombre = len(texte.group(4))
+    largeur_lettre = 0.6 * 3.2
+    for dy in _DECALAGES_ESSAYES:
+        valeur = _boite_de_texte(vx, vy + dy, 3.2, nombre, 'middle')
+        for lettre_x in (lx, milieu - demi - 1.0 - largeur_lettre):
+            lettre_x = min(max(lettre_x, 1.0), FORMAT_A4_MM[0] - 4.0)
+            lettre = _boite_de_texte(lettre_x, ly + dy, 3.2, 1)
+            cadre = (valeur[0] >= 1.0 and valeur[1] >= 4.0 - 3.2 and lettre[1] >= 0.0 and lettre[3] <= FORMAT_A4_MM[1])
+            if cadre and not any(_boites_se_recoupent(b, n) for n in numeros for b in (valeur, lettre)):
+                if dy:
+                    trace = trace.replace('<text x="%s" y="%s"' % (texte.group(1), texte.group(2)),
+                                          '<text x="%s" y="%s"' % (texte.group(1), _n(vy + dy)), 1)
+                return trace, lettre_x, ly + dy
+    return trace, lx, ly
+
+
+#: Lot 11 — pour une cote nord / sud (texte tourné) : décalages latéraux essayés, dans cet ordre.
+_DECALAGES_LATERAUX = (0.0, -5.0, 5.0, -10.0, 10.0, -15.0, 15.0)
+
+
+def _cote_verticale_hors_des_numeros(trace, lx, ly, numeros):
+    """Lot 11 — le texte tourné d'une cote nord / sud, plus long que la cote quand la marge est faible, passait sur le
+    numéro d'un module : on essaie ``_DECALAGES_LATERAUX`` (même décalage pour le texte et la lettre) ; sans place
+    libre, la pose d'origine est gardée."""
+    texte = re.search(
+        r'<text x="([^"]*)" y="([^"]*)"([^>]*)transform="rotate\(-90 ([^ ]*) ([^)]*)\)">([^<]*)</text>',
+        trace)
+    if texte is None:
+        return trace, lx
+    vx, vy = float(texte.group(1)), float(texte.group(2))
+    demi_long = 0.6 * 3.2 * len(texte.group(6)) / 2.0
+    for dx in _DECALAGES_LATERAUX:
+        valeur = (vx + dx - 3.2, vy - demi_long, vx + dx, vy + demi_long)
+        lettre = _boite_de_texte(min(max(lx + dx, 1.0), FORMAT_A4_MM[0] - 4.0), ly, 3.2, 1)
+        if valeur[0] >= 1.0 and not any(_boites_se_recoupent(b, n) for n in numeros for b in (valeur, lettre)):
+            if dx:
+                trace = trace.replace('<text x="%s" y="%s"' % (texte.group(1), texte.group(2)),
+                                      '<text x="%s" y="%s"' % (_n(vx + dx), texte.group(2)), 1)
+                trace = trace.replace('rotate(-90 %s %s)' % (texte.group(4), texte.group(5)),
+                                      'rotate(-90 %s %s)' % (_n(float(texte.group(4)) + dx), texte.group(5)), 1)
+            return trace, lettre[0]
+    return trace, lx
+
+
+def _cotes_dessinees(distances, zones, vers_feuille, numeros=()):
+    """Les cotes de rive (lettre + valeur) et les cotes d'emprise des zones. ``numeros`` : les boîtes des numéros de
+    module, que ni la valeur d'une cote est/ouest ni sa lettre ne recouvrent."""
     morceaux = []
     for cote, mesure in distances.items():
         (x0, y0), (x1, y1) = mesure['depart'], mesure['arrivee']
@@ -362,11 +440,20 @@ def _cotes_dessinees(distances, zones, vers_feuille):
             # Les deux lettres E et O se posent À DROITE de leur valeur : le bord gauche de la feuille est
             # déjà pris par les cotes verticales tournées.
             lx = max(lx, milieu + demi + 1.0) if dx >= 0 else milieu + demi + 1.0
+            # Lot 11 — la lettre ne passe jamais dans la colonne de légende : si, à droite de la valeur, elle
+            # dépasse le cadre du dessin, elle se pose À GAUCHE de la valeur (règle fixe, pas selon le toit).
+            largeur_lettre = 0.6 * 3.2
+            if lx + largeur_lettre > CADRE_DESSIN_MM[2]:
+                lx = milieu - demi - 1.0 - largeur_lettre
         else:
             milieu = (a[1] + b[1]) / 2.0
             ly = min(ly, milieu - demi - 1.0) if dy < 0 else max(ly, milieu + demi + 1.0 + 3.2)
         lx = min(max(lx, 1.0), FORMAT_A4_MM[0] - 4.0)
         ly = min(max(ly, 4.0), FORMAT_A4_MM[1] - 1.0)
+        if cote in 'EO' and numeros:
+            trace, lx, ly = _cote_hors_des_numeros(trace, lx, ly, milieu, demi, numeros)
+        elif numeros:
+            trace, lx = _cote_verticale_hors_des_numeros(trace, lx, ly, numeros)
         morceaux.append('<g data-cote="%s">%s<text x="%s" y="%s" '
                         'font-size="3.2" font-weight="bold" fill="%s">%s'
                         '</text></g>' % (cote, trace, _n(lx), _n(ly), NOIR, cote))
@@ -580,7 +667,8 @@ def _feuille_de_pan(pan, modules, entrees, pans, pied, zones=(),
                   remplissage=GRIS_PAN, trait=TRAIT_PAN),
     ]
     corps += [_dessin_du_module(m, vers_feuille) for m in modules_du_pan]
-    corps += _cotes_dessinees(distances, cotes_de_zones, vers_feuille)
+    corps += _cotes_dessinees(distances, cotes_de_zones, vers_feuille,
+                              _numeros_de_modules(modules_du_pan, vers_feuille))
     for chaine in chaines:
         corps += _reperes_de_chaine(chaine, vers_feuille)
     corps += _reperes_de_chantier(reperes, vers_feuille, echelle)

@@ -229,6 +229,31 @@ test('LEAD_APPLIQUE : jamais de scénario en POMPAGE (ni batterie ni onduleur)',
   assert.equal(s.pompeAlim, 'mono')
 })
 
+test('LEAD_APPLIQUE (ACAL1260) : sans raccordement, les phases de la pompe actuelle sélectionnent l\'alimentation', () => {
+  const tri = sizingReducer(ETAT_INITIAL, {
+    type: 'LEAD_APPLIQUE',
+    lead: { type_installation: 'agricole', pompe_actuelle_mode: 'existante', pompe_actuelle_cv: 7.5, pompe_actuelle_phases: 'tri' },
+  })
+  assert.equal(tri.pompeAlim, 'tri')
+  const mono = sizingReducer(ETAT_INITIAL, {
+    type: 'LEAD_APPLIQUE',
+    lead: { type_installation: 'agricole', pompe_actuelle_phases: 'mono' },
+  })
+  assert.equal(mono.pompeAlim, 'mono')
+  // Le raccordement déclaré reste prioritaire, et un geste du vendeur n'est jamais écrasé.
+  const racc = sizingReducer(ETAT_INITIAL, {
+    type: 'LEAD_APPLIQUE',
+    lead: { type_installation: 'agricole', raccordement: 'monophase', pompe_actuelle_phases: 'tri' },
+  })
+  assert.equal(racc.pompeAlim, 'mono')
+  const touche = { ...ETAT_INITIAL, pompeAlim: 'mono', touche: { ...ETAT_INITIAL.touche, pompeAlim: true } }
+  const garde = sizingReducer(touche, {
+    type: 'LEAD_APPLIQUE',
+    lead: { type_installation: 'agricole', pompe_actuelle_phases: 'tri' },
+  })
+  assert.equal(garde.pompeAlim, 'mono')
+})
+
 test('LEAD_APPLIQUE : la taille souhaitée est PRIORITAIRE sur la facture', () => {
   const s = sizingReducer(ETAT_INITIAL, {
     type: 'LEAD_APPLIQUE',

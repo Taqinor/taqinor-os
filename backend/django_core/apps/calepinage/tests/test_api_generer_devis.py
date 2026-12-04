@@ -89,6 +89,37 @@ class GenererDevisTest(BaseApiCalepinage):
         self.assertEqual(reponse.data['devis'], devis.pk)
         construire.assert_not_called()
 
+    def test_acal1946_meme_cle_pendant_la_generation_ne_cree_pas_un_second_devis(self):
+        """ACAL1946 — l'écran a perdu la réponse (délai du client dépassé) et
+        renvoie la MÊME demande (même ``Idempotency-Key``) pendant que la
+        première tourne encore : le second envoi ne construit rien (409 « en
+        cours ») ; arrivé après coup, il rejoue la réponse de la première."""
+        devis = self._devis_neuf()
+        url = url_generer(self.calepinage.pk)
+        renvois = []
+
+        def construire_et_renvoyer(**_kwargs):
+            if not renvois:  # le renvoi arrive PENDANT la construction
+                renvois.append(self.api.post(url, {}, format='json',
+                                             HTTP_IDEMPOTENCY_KEY='cle-acal1946'))
+            return devis
+
+        with mock.patch('apps.ventes.services.validate_composition_for_layout',
+                        return_value=[]), \
+                mock.patch('apps.ventes.services.build_devis_from_layout',
+                           side_effect=construire_et_renvoyer) as construire:
+            premier = self.api.post(url, {}, format='json',
+                                    HTTP_IDEMPOTENCY_KEY='cle-acal1946')
+            apres = self.api.post(url, {}, format='json',
+                                  HTTP_IDEMPOTENCY_KEY='cle-acal1946')
+        self.assertEqual(premier.status_code, 201, premier.data)
+        self.assertEqual(construire.call_count, 1)
+        self.assertEqual(renvois[0].status_code, 409, renvois[0].data)
+        self.assertEqual(renvois[0].data.get('code'), 'idempotency_en_cours')
+        self.assertEqual(apres.status_code, 201, apres.data)
+        self.assertEqual(apres.data['devis'], premier.data['devis'])
+        self.assertFalse(apres.data['deduplique'])
+
     def test_catalogue_invalide_remonte_le_refus_mot_pour_mot(self):
         motifs = ['Aucun panneau tarifé au catalogue.']
         with mock.patch('apps.ventes.services.validate_composition_for_layout',

@@ -37,6 +37,8 @@ vi.mock('../../../hooks/useHasPermission', () => ({ useHasPermission: () => fals
 
 const { default: PanneauVersions } = await import('./PanneauVersions')
 const { default: AtelierPanneaux } = await import('../AtelierPanneaux')
+// D-ACAL-177 : le module unique des panneaux se transforme ici, pas sous le délai d'un `findBy`.
+await import('./panneauxAtelier')
 
 const V_COURANTE = {
   id: 3, libelle: 'Version 3', layout_hash: 'abc', cree_le: '2026-09-21T09:00:00Z',

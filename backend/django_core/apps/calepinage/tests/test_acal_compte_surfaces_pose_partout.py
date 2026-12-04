@@ -14,7 +14,9 @@ Run :
 """
 from __future__ import annotations
 
+import contextlib
 import io
+from unittest import mock
 
 from django.core.management import CommandError, call_command
 from django.db import connection
@@ -159,6 +161,64 @@ class EcartsAzimutSurfacesTest(SimpleTestCase):
         with self.assertRaises(CommandError) as refus:
             call_command('acal_dryrun_azimut_surfaces', stdout=io.StringIO())
         self.assertIn('ajoutez --dry-run', str(refus.exception))
+
+
+def _au_niveau_15():
+    """ACAL921 — le niveau de règles 15 (``REGLES_POSE_REELLE_2111``) rendu
+    COURANT, comme la bascule ACAL1001 le fera."""
+    return mock.patch('apps.ventes.domain.regles_calcul.REGLES_COURANTES', 15)
+
+
+def _surface_posee(kind, azimut):
+    layout = _surface(kind, azimut)
+    layout['poseSurfaces'][0].update(moduleWc=550, tiltDeg=20,
+                                     engine={'modules': 10})
+    return layout
+
+
+class ConventionFaceTest(SimpleTestCase):
+    """ACAL921 — ``rowAzimuthDeg`` est l'azimut de FACE (180 = sud), lu sans
+    + 90 dès que le niveau 15 est courant ; au niveau 14, lecture d'avant."""
+
+    def test_sol_180_face_180_dans_pans_production_chaines(self):
+        layout = _surface_posee('sol', 180)
+        with _au_niveau_15():
+            pan, = pans_du_document(layout)
+            production, = _pans_du_layout(layout)
+            chaine, = _pans_poses(layout)
+        self.assertEqual((pan['azimut_deg'], production['azimut_deg'],
+                          chaine.azimut_deg), (180.0, 180.0, 180.0))
+
+    def test_facade_et_ombriere_gardent_leur_valeur(self):
+        with _au_niveau_15():
+            for kind, valeur in (('facade', 90), ('ombriere', 180),
+                                 ('sol', 0)):
+                pan, = pans_du_document(_surface_posee(kind, valeur))
+                self.assertEqual(pan['azimut_deg'], float(valeur), kind)
+
+    def test_niveau_14_lecture_d_avant_inchangee(self):
+        pan, = pans_du_document(_surface_posee('sol', 180))
+        self.assertEqual(pan['azimut_deg'], 270.0)
+
+    def test_balayage_ecrit_la_face(self):
+        from apps.calepinage.services.balayage import _appliquer_point
+
+        layout = _surface_posee('sol', 90)
+        for porte, ecrit in ((_au_niveau_15, 180.0),
+                             (contextlib.nullcontext, 90.0)):
+            with porte():
+                copie = _appliquer_point(layout, 's1', {'azimut_deg': 180.0})
+                pan, = pans_du_document(copie)
+            self.assertEqual(copie['poseSurfaces'][0]['rowAzimuthDeg'], ecrit)
+            self.assertEqual(pan['azimut_deg'], 180.0)
+
+    def test_simulation_rangee_avant_servie_perimee(self):
+        from .test_acal_empreinte_simulation import _pivot_simule, _servi
+
+        pivot = _pivot_simule()
+        self.assertFalse(_servi(pivot)['simulation_perimee'])
+        with _au_niveau_15():
+            self.assertTrue(_servi(pivot)['simulation_perimee'])
 
 
 class CommandeAzimutSurfacesTest(TestCase):

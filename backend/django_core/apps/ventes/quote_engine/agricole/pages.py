@@ -544,7 +544,7 @@ def page1(ctx):
     # ACAL1266 — nouveaux rendus : une ligne par entrée non mesurée ; un devis envoyé (drapeau
     # ``regles_pdf_historique_lot10`` de la migration 0164) garde ses deux listes reçues.
     provenance = _provenance(synthese, lg, ctx["nom_societe"], bool(d.get("phrases_pdf_2511")),
-                             une_ligne=not pdf_historique_lot10(d.get("etude")))
+                             une_ligne=not pdf_historique_lot10(d.get("etude"), bool(d.get("pdf_lot10_neuf"))))
     return (f'<div class="ag-pad">{entete}{_qj(10)}{_hero(synthese, lg, declare)}'
             f'{_qj(15)}{_cartes(synthese, lg)}{_qj(25)}'
             f'{argent}{_qj(25) if argent else ""}'

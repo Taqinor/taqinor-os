@@ -49,6 +49,7 @@ from core.electrique.types import (
     COEFFICIENTS_TEMPERATURE, EntreeElectrique, GroupePan, SpecModule,
     SpecOnduleur, fr, fr_v,
 )
+from .libelle_materiel import libelle_marque_nom
 from .valeurs import nombre as _nombre
 
 __all__ = [
@@ -267,7 +268,8 @@ def _pans_poses(layout):
     préséance de compte (``geometry.panels`` > ``geometry.count`` >
     ``result.count`` ; ``neededPanels`` n'est JAMAIS un compte posé : un pan
     non pavé vaut 0 et n'est pas chaîné), même orientation
-    (``orientation_du_pan``, azimut de face d'une surface = rangée + 90).
+    (``orientation_du_pan``, azimut de face d'une surface = ``rowAzimuthDeg``
+    au niveau 15, + 90 au niveau 14 — ACAL921).
 
     Un pan par entrée du document : deux pans ne sont JAMAIS fusionnés,
     même orientés pareil — le chaînage respecte le découpage dessiné.
@@ -638,9 +640,7 @@ def batterie_du_calepinage(calepinage, donnees, materiel=None, company=None):
         'packs': packs, 'provenance': provenance, 'saisie': saisie,
         'specs': specs_batterie(produit, produit_onduleur=produit_onduleur,
                                 nb_packs=packs),
-        'designation': ('%s %s' % (
-            (getattr(produit, 'marque', '') or '').strip(),
-            (getattr(produit, 'nom', '') or '').strip())).strip(),
+        'designation': libelle_marque_nom(produit),
         'declaree': bool(saisie),
     }
 

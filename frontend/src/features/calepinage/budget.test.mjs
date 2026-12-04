@@ -77,7 +77,13 @@ const DIST_INDEX = join(FRONTEND_ROOT, 'dist', 'index.html')
 //: voie : 124,36 Ko gzip (27 chunks, `Projet` désambiguïsé) ; le palier (le
 //: Ko entier) au-dessus est 125. L'orchestrateur le CONFIRME sur le run CI et
 //: l'abaisse à la valeur réellement imprimée si elle est plus basse. Jamais relevé.
-const MODULE_BUDGET_KB = 125
+//: D-ACAL-177 — PÉRIMÈTRE CHANGÉ, pas relevé : les ~60 panneaux et les dépendances qu'ils partageaient (jadis dans
+//: des chunks communs que ce garde ne comptait pas) sont maintenant UN chunk. Mesuré (build du 04/12/2026) :
+//: panneauxAtelier 171,0 + Bibliotheque 7,2 + CalepinageList 6,2 + CalepinageNouveau 4,5 + BadgePerime 0,4
+//: + SchemaUnifilairePanel 10,7 (chunk partagé avec ventes/ConceptionElectrique : il reste à part) = 200,0 Ko ;
+//: palier 201. Le vrai gain est au total du site (4205,9 -> 4141,3 Ko, `check_bundle_budget.mjs`).
+//: Ce plafond est le NOUVEAU cliquet : il ne peut que baisser.
+const MODULE_BUDGET_KB = 201
 
 //: Les composants du module RÉELLEMENT lazy-chargés par `module.config.jsx`
 //: (préfixe de chunk = nom du fichier source, convention Vite/Rollup par
@@ -111,7 +117,21 @@ const CHUNKS_ATELIER_ONGLETS = [
   'DiffVersions',
 ]
 
-const CHUNKS_DU_MODULE = [...CHUNKS_MODULE_CONFIG, ...CHUNKS_ATELIER_ONGLETS]
+//: D-ACAL-177 (affb96dfd) — les panneaux de l'atelier ne sont plus ~60 chunks : `atelier/panneauxAtelier.js`
+//: les réexporte tous, Vite en fait UN chunk `panneauxAtelier-*.js`, chargé à l'ouverture de l'atelier seulement.
+//: Le préfixe de chunk du module est donc CELUI-LÀ ; les noms ci-dessus ne servent plus qu'au garde statique
+//: (chacun doit rester lazy via le module unique) et à la vérification « aucun ne redevient un chunk à part ».
+const CHUNK_PANNEAUX_ATELIER = 'panneauxAtelier'
+
+//: Une marque (data-testid) propre à trois panneaux, retrouvée dans le texte du build : elle doit être dans le chunk
+//: `panneauxAtelier-*.js` et JAMAIS dans le chunk d'entrée (un panneau qui repasse en import statique y retomberait).
+const MARQUES_PANNEAUX = ['cal-versions-restaurer', 'calx249-panneau', 'calx244-panneau']
+
+//: Seule exception : `SchemaUnifilairePanel` est aussi importé par `ventes/ConceptionElectrique.jsx` ; Rollup le
+//: garde donc dans son propre chunk (partagé), compté ici comme avant.
+const CHUNKS_PARTAGES_A_PART = ['SchemaUnifilairePanel']
+
+const CHUNKS_DU_MODULE = [...CHUNKS_MODULE_CONFIG, CHUNK_PANNEAUX_ATELIER, ...CHUNKS_PARTAGES_A_PART]
 
 // ACAL2046 (revue) — EXACTEMENT un chunk par préfixe, sinon on échoue en nommant
 // le préfixe : `find` prenait « le premier » (ordre dépendant du hash) et
@@ -159,11 +179,16 @@ test('CAL224 — chaque onglet NEUF de l’atelier est LAZY dans le registre `on
   const registre = readFileSync(
     join(FRONTEND_ROOT, 'src', 'features', 'calepinage', 'atelier', 'onglets.js'),
     'utf8')
+  const module = readFileSync(
+    join(FRONTEND_ROOT, 'src', 'features', 'calepinage', 'atelier', 'panneauxAtelier.js'),
+    'utf8')
   for (const nom of CHUNKS_ATELIER_ONGLETS) {
     const motif = new RegExp(
-      `composant: lazy\\(\\(\\) => import\\('[./\\w-]*${nom}'\\)\\)`)
+      `composant: lazy\\(\\(\\) => import\\('\\./panneauxAtelier'\\)\\.then\\(\\(m\\) => \\(\\{ default: m\\.P_${nom} \\}\\)\\)\\)`)
+    assert.match(module, new RegExp(`export \\{ default as P_${nom} \\} from `),
+      `${nom} doit être réexporté (P_${nom}) par atelier/panneauxAtelier.js — sinon son lazy() ne trouve rien.`)
     assert.match(registre, motif,
-      `${nom} doit être déclaré \`composant: lazy(() => import(...))\` dans `
+      `${nom} doit être déclaré \`composant: lazy(() => import('./panneauxAtelier').then(...P_${nom}...))\` dans `
       + 'atelier/onglets.js — un import statique grossirait le chunk du '
       + 'rail pour un onglet que la session n\u2019a pas ouvert.')
   }
@@ -207,6 +232,31 @@ test('CAL224 — le poids gzip des chunks du module reste sous le budget MESURÉ
     assert.ok(totalKb <= MODULE_BUDGET_KB,
       `module calepinage MESURÉ: ${totalKb.toFixed(2)} Ko (gzip) > plafond `
       + `${MODULE_BUDGET_KB} Ko.\n${detail.join('\n')}`)
+  })
+
+test('D-ACAL-177 — les panneaux de l’atelier sont dans le chunk `panneauxAtelier-*.js`, jamais dans le chunk d’entrée ni à part',
+  { skip: !distDisponible && 'dist/ absent (build pas encore lancé — voir en-tête)' },
+  () => {
+    const fichiers = readdirSync(DIST_ASSETS).filter((f) => f.endsWith('.js'))
+    const [chunkPanneaux] = fichiersParPrefixe(fichiers, [CHUNK_PANNEAUX_ATELIER])
+    // Aucun panneau ne redevient un chunk à part (le découpage en ~60 morceaux est ce que D-ACAL-177 a supprimé).
+    for (const nom of CHUNKS_ATELIER_ONGLETS.filter((n) => !CHUNKS_PARTAGES_A_PART.includes(n))) {
+      const seuls = fichiers.filter((f) => f.startsWith(`${nom}-`))
+      assert.deepEqual(seuls, [], `le panneau « ${nom} » a de nouveau son propre chunk : ${seuls.join(', ')}`)
+    }
+    const texte = (f) => readFileSync(join(DIST_ASSETS, f), 'utf8')
+    const panneaux = texte(chunkPanneaux)
+    // Le chunk d'entrée = celui que index.html charge en <script type="module">.
+    const html = existsSync(DIST_INDEX) ? readFileSync(DIST_INDEX, 'utf8') : ''
+    const entree = [...html.matchAll(/<script[^>]*type="module"[^>]*src="([^"]+)"/g)].map((m) => m[1].split('/').pop())
+    assert.ok(entree.length > 0, 'chunk d’entrée introuvable dans dist/index.html')
+    for (const marque of MARQUES_PANNEAUX) {
+      assert.ok(panneaux.includes(marque), `la marque « ${marque} » n’est pas dans ${chunkPanneaux}`)
+      for (const f of entree) {
+        assert.ok(!texte(f).includes(marque),
+          `la marque « ${marque} » (panneau de l’atelier) est dans le chunk d’entrée ${f} : un panneau y est repassé en import statique.`)
+      }
+    }
   })
 
 test('CAL224 — aucun chunk du module n\u2019est modulepreloadé sur /login',

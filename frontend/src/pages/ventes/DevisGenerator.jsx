@@ -1680,7 +1680,7 @@ export default function DevisGenerator({
     sortie_etude_ci: apercuCi.donnees,
     saisies: saisiesEconomieCi(ecoCiEffectif, { aujourdhui: aujourdhuiIso }) || {},
     // T4-X6-007 — l'investissement de l'option montrée seulement (sans batterie, devis à deux options).
-    lignes: lignesEconomieCi(usableLines(), { scenario, produits }),
+    lignes: lignesEconomieCi(usableLines(), { scenario, produits }), remise_globale: parseFloat(discountPct) || 0, // Lot 11 : le SERVEUR applique la remise (comme le PDF)
   } : null
   const apercuEcoCi = useApercuEconomieCi(corpsEcoCi)
 

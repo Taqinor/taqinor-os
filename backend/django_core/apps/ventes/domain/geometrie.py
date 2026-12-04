@@ -549,6 +549,13 @@ def _entier_pose(valeur):
     return int(round(v))
 
 
+def azimut_de_face_saisi():
+    """ACAL921 — ``rowAzimuthDeg`` est-il lu comme l'azimut de FACE (sans
+    + 90) ? Vrai au niveau de règles COURANT ≥ 15, lu à l'appel."""
+    from . import regles_calcul as RC
+    return RC.REGLES_COURANTES >= RC.REGLES_POSE_REELLE_2111
+
+
 def pans_du_document(layout, *, toit_plat_corrige=False):
     """ACAL59 (C-ACAL-035, C-ACAL-118, D-ACAL-5) — LA primitive PURE : les
     pans d'un document de pose, toit ET surfaces de pose (champ au sol,
@@ -573,7 +580,8 @@ def pans_du_document(layout, *, toit_plat_corrige=False):
       (« pan <libellé> non pavé — non chiffré ») ;
     * SURFACE DE POSE (``poseSurfaces``) — ``engine.modules`` (recopié du
       moteur, jamais recalculé) ; kWc = modules × ``moduleWc`` ; azimut de
-      FACE = ``rowAzimuthDeg`` + 90 (défaut gravé du contrat). Une surface
+      FACE = ``rowAzimuthDeg`` tel que saisi (180 = sud) au niveau de règles
+      15 courant (ACAL921), + 90 tant que le niveau 14 l'est. Une surface
       pavée SANS ``moduleWc`` porte un ``refus`` NOMMANT la surface (jamais
       une puissance de repli).
 
@@ -646,6 +654,7 @@ def pans_du_document(layout, *, toit_plat_corrige=False):
         pans.append(pan)
 
     surfaces = layout.get('poseSurfaces')
+    decalage = 0.0 if azimut_de_face_saisi() else 90.0
     for index, surface in enumerate(
             surfaces if isinstance(surfaces, list) else []):
         if not isinstance(surface, dict):
@@ -669,7 +678,7 @@ def pans_du_document(layout, *, toit_plat_corrige=False):
             'kwc': (round(modules * watt / 1000.0, 3)
                     if (modules and watt) else None),
             'inclinaison_deg': surface.get('tiltDeg'),
-            'azimut_deg': ((rangee + 90.0) % 360.0
+            'azimut_deg': ((rangee + decalage) % 360.0
                            if rangee is not None else None),
             'source': 'engine.modules',
             'module_id': None,

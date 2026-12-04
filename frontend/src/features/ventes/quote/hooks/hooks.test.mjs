@@ -140,3 +140,21 @@ test('le chargeur `?edit=` pose dans editDevis l’etude_params gardé pour les 
   const source = readFileSync(new URL('./useChargeurEdition.js', import.meta.url), 'utf8')
   assert.match(source, /etude_params:\s*etudeParamsBatteries\(d\.etude_params\)/)
 })
+
+// Lot 11 — la garde « au moins un onduleur » suit le rôle déclaré, le nom en repli.
+import { equipementSolaireDesLignes } from '../gardeComposition.js'
+
+test('garde composition : le rôle déclaré gagne sur un nom qui le contredit', () => {
+  const lignes = [
+    { produit: 1, designation: 'Module Alpha 550 W', role_devis: 'panneau' },
+    { produit: 2, designation: 'Coffret Beta 50K', role_devis: 'onduleur_hybride' },
+  ]
+  assert.deepEqual(equipementSolaireDesLignes(lignes, []), { hasPanel: true, hasInverter: true })
+  // un nom d'onduleur sur une ligne dont le rôle déclaré est autre : pas un onduleur
+  const faux = [{ produit: 3, designation: 'Onduleur réseau 10 kW', role_devis: 'accessoires' }]
+  assert.equal(equipementSolaireDesLignes(faux, []).hasInverter, false)
+  // sans rôle : le nom décide ; devis ancien (parRole faux) : le nom aussi
+  const sansRole = [{ produit: 4, designation: 'Onduleur réseau 10 kW' }]
+  assert.equal(equipementSolaireDesLignes(sansRole, []).hasInverter, true)
+  assert.equal(equipementSolaireDesLignes(faux, [], { parRole: false }).hasInverter, true)
+})

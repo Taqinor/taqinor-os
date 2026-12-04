@@ -54,9 +54,16 @@ BASELINE_PATH = ROOT / "scripts" / "onglets_calepinage_sans_test_allow.txt"
 RE_ENTREE = re.compile(
     r"\{\s*cle:\s*'(?P<cle>[^']+)'"
     r"(?:(?!\}).)*?"
-    r"composant:\s*lazy\(\(\)\s*=>\s*import\('(?P<chemin>[^']+)'\)\)",
+    r"composant:\s*lazy\(\(\)\s*=>\s*import\('(?P<chemin>[^']+)'\)"
+    # Forme « barrel » (affb96dfd) : `.then((m) => ({ default: m.P_<Nom> }))` —
+    # le composant est le reexport `P_<Nom>` du fichier importe.
+    r"(?:\.then\(\(\w+\)\s*=>\s*\(\{\s*default:\s*\w+\.(?P<symbole>\w+)\s*\}\)\))?"
+    r"\)",
     re.S,
 )
+# Un reexport du barrel : `export { default as P_X } from '../X'`.
+RE_REEXPORT = re.compile(
+    r"export\s*\{\s*default\s+as\s+(?P<nom>\w+)\s*\}\s*from\s*'(?P<chemin>[^']+)'")
 
 
 def sans_commentaires(texte: str) -> str:
@@ -79,6 +86,7 @@ def entrees_registre(source: str | None = None) -> list:
         trouvees.append({
             "cle": m.group("cle"),
             "chemin": m.group("chemin"),
+            "symbole": m.group("symbole"),
             "ligne": _ligne_de(code, m.start()),
         })
     return trouvees
@@ -94,6 +102,21 @@ def resoudre_composant(chemin_import: str, depuis: Path | None = None) -> Path:
     le fait pour `cac.ROOT`."""
     racine = depuis if depuis is not None else ATELIER_DIR
     return (racine / chemin_import).resolve().with_suffix(".jsx")
+
+
+def resoudre_entree(entree: dict) -> Path:
+    """Le fichier du composant d'une entree : l'`import()` direct, ou — forme
+    barrel — le reexport `symbole` lu dans le fichier importe (`.js`)."""
+    symbole = entree.get("symbole")
+    if not symbole:
+        return resoudre_composant(entree["chemin"])
+    barrel = (ATELIER_DIR / entree["chemin"]).resolve().with_suffix(".js")
+    if barrel.is_file():
+        code = sans_commentaires(barrel.read_text(encoding="utf-8"))
+        for m in RE_REEXPORT.finditer(code):
+            if m.group("nom") == symbole:
+                return resoudre_composant(m.group("chemin"), depuis=barrel.parent)
+    return barrel.with_name(f"{barrel.stem}.{symbole}.introuvable")
 
 
 def fichier_test_de(composant: Path) -> Path:
@@ -195,7 +218,7 @@ def analyse() -> dict:
     sans_test = []
     composants_registres = set()
     for e in entrees:
-        composant = resoudre_composant(e["chemin"])
+        composant = resoudre_entree(e)
         composants_registres.add(composant)
         if not composant.is_file():
             sans_test.append({**e, "motif": f"composant introuvable : {composant}"})
@@ -284,7 +307,7 @@ def main(argv=None) -> int:
         print(f"\nECHEC : {len(nouveaux)} onglet(s) sans test (hors base de "
               f"reference) :")
         for e in nouveaux:
-            attendu = fichier_test_de(resoudre_composant(e["chemin"]))
+            attendu = fichier_test_de(resoudre_entree(e))
             motif = e["motif"] or f"fichier attendu manquant : {attendu.relative_to(ROOT).as_posix()}"
             print(f"  '{e['cle']}' (atelier/onglets.js:{e['ligne']}) — {motif}")
         print("\nQUE FAIRE :")

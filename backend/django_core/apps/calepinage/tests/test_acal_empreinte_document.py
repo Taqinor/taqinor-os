@@ -234,6 +234,19 @@ class EmpreinteDocumentEnBaseTest(BaseApiCalepinage):
         self.assertEqual(self._versions(), versions)
         self.assertEqual(self._journal(), journal)
 
+    def test_acal1552_enregistrer_sans_geste_n_avance_pas_modifie_le(self):
+        """D-ACAL-75 — « enregistrer n'écrit rien » : un renvoi de la même pose ne change pas ``updated_at``
+        (``modifie_le``) ; un vrai changement, lui, l'avance."""
+        self.calepinage.refresh_from_db()
+        avant = self.calepinage.updated_at
+        rendu = enregistrer_layout(self.calepinage, copy.deepcopy(D0), user=self.user)
+        self.assertTrue(rendu['inchange'])
+        self.calepinage.refresh_from_db()
+        self.assertEqual(self.calepinage.updated_at, avant)
+        enregistrer_layout(self.calepinage, dict(copy.deepcopy(D0), horizonProfile=HORIZON), user=self.user)
+        self.calepinage.refresh_from_db()
+        self.assertGreater(self.calepinage.updated_at, avant)
+
     def test_renvoi_identique_inchange(self):
         url = f'{url_detail(self.calepinage.pk)}layout/'
         d1 = dict(copy.deepcopy(D0), horizonProfile=HORIZON)

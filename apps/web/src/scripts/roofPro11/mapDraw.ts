@@ -15,6 +15,7 @@ import {
   availableOptionalLayers, FOND_SANS_IMAGERIE_CLAIR, FOND_SANS_IMAGERIE_SOMBRE, getOptionalLayer, imageryDisclosure, optionalLayerSourceSpec, resolveImageryProvider,
 } from '../../lib/roofConfig';
 import { $ } from './dom';
+import { consigneFermeture } from './etatVide';
 import {
   lireCoordonneesCollees, libelleCoordonnees, libelleEchange, proposerEchange,
   type CoordonneesCollees,
@@ -945,7 +946,7 @@ export function createMapDraw(ctx: Ctx, deps: MapDrawDeps): MapDraw {
     ctx.vertices.push(p);
     localiserSiTraceVisible(ctx, zoomCourant()); // T4-U4-013 — un coin posé sur le toit VU localise le site
     redrawTrace();
-    if (ctx.vertices.length >= 3) setStatus(t.doubleClickToClose);
+    if (ctx.vertices.length >= 3) setStatus(consigneFermeture(t.doubleClickToClose));
     else setStatus(t.cornerPlaced(ctx.vertices.length));
   }
 
@@ -1157,7 +1158,7 @@ export function createMapDraw(ctx: Ctx, deps: MapDrawDeps): MapDraw {
     }
     ctx.vertices.push(p);
     redrawTrace();
-    if (ctx.vertices.length >= 3) setStatus(t.doubleClickToClose);
+    if (ctx.vertices.length >= 3) setStatus(consigneFermeture(t.doubleClickToClose));
     else setStatus(t.cornerPlaced(ctx.vertices.length));
     if (coteLongueurEl) coteLongueurEl.value = '';
     if (coteAngleEl) coteAngleEl.value = '';
@@ -1403,7 +1404,7 @@ export function createMapDraw(ctx: Ctx, deps: MapDrawDeps): MapDraw {
     ctx.vertices.pop();
     redrawTrace();
     if (ctx.vertices.length === 0) setStatus(t.clickCornersToClose);
-    else if (ctx.vertices.length >= 3) setStatus(t.doubleClickToClose);
+    else if (ctx.vertices.length >= 3) setStatus(consigneFermeture(t.doubleClickToClose));
     else setStatus(t.lastPointUndone(ctx.vertices.length));
   }
   undoPointBtn?.addEventListener('click', undoLastPoint);

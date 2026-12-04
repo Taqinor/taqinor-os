@@ -32,6 +32,7 @@ import {
   redimensionnerPan,
   dupliquerPan,
   motifPasDuplication,
+  motifAffichePasDuplication,
   idZoneCopie,
   prochainId, // ACAL64
   tousLesObstacles, // ACAL64
@@ -54,6 +55,7 @@ import { type Obstacle } from '../../lib/obstacles';
 import { CALQUE_CONTOUR, CALQUE_COTES, cotesDesAretes, monterCotesAretes, texteCote } from './cotesAretes'; // ACAL1328, ACAL2042
 import { CALQUES_EDITION, poserEtapeAtelier, poserPresentation } from './presentationCarte'; // ACAL1328 ; suites v2 — l'étape
 import { peindreBande, phraseTaillesDuChiffrage, texteEconomie, texteTotalProduction } from './affichageErp'; // ACAL1612, T4-X9-007
+import { partRaccordeeTotale } from './chiffresVariante'; // lot 11
 import { type CardData } from './types'; // ACAL1612
 
 const A: LngLat = [-7.6, 33.5];
@@ -323,6 +325,16 @@ describe('CALX98 — motifPasDuplication : aucun décalage supposé', () => {
   it('un pas saisi > 0 lève l’empêchement', () => {
     expect(motifPasDuplication(5)).toBeNull();
     expect(motifPasDuplication(0.5)).toBeNull();
+  });
+});
+
+describe('ACAL1916c — le refus de duplication ne s’affiche qu’après un geste', () => {
+  it('au repos (aucun geste) : aucun message, même avec un pas absent', () => {
+    expect(motifAffichePasDuplication(Number.NaN, false)).toBe('');
+  });
+  it('après un geste : le motif s’affiche ; un pas valide n’affiche rien', () => {
+    expect(motifAffichePasDuplication(Number.NaN, true)).toContain('Saisissez le décalage');
+    expect(motifAffichePasDuplication(5, true)).toBe('');
   });
 });
 
@@ -919,6 +931,9 @@ describe('ACAL1925 / ACAL1964 — panneau du pan : étiquettes en colonne, table
         etiquettes: pris('#rp9-pan-geometry label, #rp9-pan-duplicate label, #rp9-pan-module label').map((l) => ({ texte: l.textContent ?? '', classe: l.className })),
         selecteur: document.getElementById('rp9-pan-module-select')?.className ?? '',
         tableau: document.querySelector('[data-pan-stat]')?.closest('table')?.className ?? '',
+        ligneEntete: document.querySelector('[data-pan-stat]')?.closest('table')?.querySelector('thead tr')?.className ?? '',
+        entetes: pris('[data-pan-stat]').length ? [...document.querySelector('[data-pan-stat]')!.closest('table')!.querySelectorAll('th')]
+          .map((th) => ({ texte: (th.textContent ?? '').trim(), titre: th.querySelector('abbr')?.getAttribute('title') ?? '', classe: th.className })) : [],
       };
     } finally { g.document = avant; }
   }
@@ -944,6 +959,16 @@ describe('ACAL1925 / ACAL1964 — panneau du pan : étiquettes en colonne, table
     const { tableau } = monterPanneau();
     expect(tableau).toContain('w-full');
     expect(tableau).not.toMatch(/min-w-\[/);
+  });
+
+  it('ACAL1964 (lot 11) — en-têtes courts, unité dans l’en-tête, nom complet en abréviation : le tableau tient dans 290 px', () => {
+    const { entetes, ligneEntete } = monterPanneau();
+    expect(entetes.map((e) => e.texte)).toEqual(['Pan', 'Mod.', 'kWc', 'Az.', 'Pente', 'm²', 'Occ.']);
+    // Mesuré à 1440 × 900 : 438 px avec des en-têtes en capitales espacées (« SURFACE M² », « OCCUPATION »).
+    expect(ligneEntete).not.toMatch(/uppercase|tracking-/);
+    for (const e of entetes.filter((x) => x.texte !== 'Pan' && x.texte !== 'kWc')) expect(e.titre, e.texte).not.toBe('');
+    expect(entetes.find((e) => e.texte === 'm²')?.titre).toBe('Surface utile (m²)');
+    for (const e of entetes) expect(e.classe, e.texte).not.toMatch(/px-2/);
   });
 
 });
@@ -1295,6 +1320,19 @@ describe('ACAL1612 — bande sans taux inventé ; Total qui nomme la simulation'
     expect(texteTotalProduction(4362, 3.6, true, { ...(SERVI as object), ...sim } as never)).toBe(
       `${(5000).toLocaleString('fr-FR')} kWh/an · simulation : ${(5131).toLocaleString('fr-FR')} kWh/an (écart − 3 %)`);
     expect(texteTotalProduction(4362, 3.6, false, sim as never)).toBe(`${(4362).toLocaleString('fr-FR')} kWh/an`); // site public : le texte d'avant
+  });
+  it('lot 11 — Total ERP : la production servie (au kWc de TOUS les posés) ne compte que la part raccordée de la toiture', () => {
+    const coloration = (raccordes: number[]) => ({
+      colorByModule: new Map(['z1#1', 'z1#2', 'z2#1', 'z2#2', 'z2#3'].map((id) => [id, 0])),
+      labelByModule: new Map(raccordes.map((i) => [['z1#1', 'z1#2', 'z2#1', 'z2#2', 'z2#3'][i], 'chaîne 1'])),
+    });
+    expect(partRaccordeeTotale(coloration([0, 1, 2, 3]))).toBe(0.8);
+    expect(partRaccordeeTotale(coloration([]))).toBeNull(); // aucune chaîne : rien à ramener
+    expect(partRaccordeeTotale(null)).toBeNull();
+    expect(partRaccordeeTotale(coloration([0, 1, 2, 3, 4]), 10)).toBe(0.5); // rejeu L11 C10 — 5 câblés servis, 10 posés
+    expect(texteTotalProduction(4362, 3.6, true, SERVI, 0.8)).toBe(`${(4000).toLocaleString('fr-FR')} kWh/an`);
+    expect(texteTotalProduction(4362, 3.6, true, SERVI, 1)).toBe(texteTotalProduction(4362, 3.6, true, SERVI));
+    expect(texteTotalProduction(4362, 3.6, false, null, 0.8)).toBe(`${(4362).toLocaleString('fr-FR')} kWh/an`); // site public inchangé
   });
 });
 

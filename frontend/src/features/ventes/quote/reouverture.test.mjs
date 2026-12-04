@@ -75,3 +75,20 @@ test('lignes serveur (type_ligne snake_case) acceptées', () => {
   ])
   assert.equal(d.panelW, '545')
 })
+
+test('Lot 11 — « Composition libre » : le rôle déclaré gagne sur le nom (devis neuf / classe_par_role)', () => {
+  // noms sans mot-clé, rôles rangés : la paire panneau + onduleur existe
+  const lignes = [
+    { designation: 'Réf. A-100', quantite: '10', role_devis: 'panneau' },
+    { designation: 'Réf. B-200', quantite: '1', role_devis: 'onduleur_hybride' },
+  ]
+  assert.equal(deriverReouverture(lignes).accessoiresOnly, false)
+  assert.equal(deriverReouverture(lignes, { parRole: true }).accessoiresOnly, false)
+  // devis ancien : les mots-clés d'hier, rien ne change
+  assert.equal(deriverReouverture(lignes, { parRole: false }).accessoiresOnly, true)
+  // un nom « onduleur » rangé en accessoire n'est plus un onduleur
+  assert.equal(deriverReouverture([
+    { designation: 'Panneau 550W', quantite: '4', role_devis: 'panneau' },
+    { designation: 'Onduleur de rechange', quantite: '1', role_devis: 'accessoires' },
+  ]).accessoiresOnly, true)
+})

@@ -250,6 +250,28 @@ describe('Étape Toit — « Pente et orientation »', () => {
     expect(within(screen.getByTestId('cal-toit-pente-carte')).getByRole('status')).toHaveTextContent('Pente enregistrée sur le pan « Pan 1 ».')
   })
 
+  it('ACAL1735 — la pente confirmée vaut aussi pour le pan voisin de la même découpe (même pente, sans source), pas pour un pan à l’écart', async () => {
+    const A = [[-7.6, 33.5], [-7.599, 33.5], [-7.599, 33.501], [-7.6, 33.501]]
+    const B = [[-7.599, 33.5], [-7.598, 33.5], [-7.598, 33.501], [-7.599, 33.501]] // partage l'arête du faîtage avec A
+    const LOIN = [[-7.5, 33.4], [-7.499, 33.4], [-7.499, 33.401], [-7.5, 33.401]]
+    const zones = [{ ...ZONE, vertices: A }, { ...ZONE, id: 'area-2', label: 'Pan 2', vertices: B }, { ...ZONE, id: 'area-3', label: 'Pan 3', vertices: LOIN }]
+    layout.mockResolvedValue({ data: { roof_layout: { zones }, empreinte_document: 'jeton-1' } })
+    let jeton = 1
+    enregistrerSectionLayout.mockImplementation(async (_id, corps) => {
+      zones.forEach((z, i) => { if (z.id === corps.zone_id) zones[i] = { ...z, ...corps.champs } })
+      jeton += 1
+      return { data: { empreinte_document: `jeton-${jeton}`, roof_layout: { zones: zones.map((z) => ({ ...z })) } } }
+    })
+    rendre()
+    await waitFor(() => expect(screen.getByText('22° · face sud')).toBeInTheDocument())
+    fireEvent.click(screen.getByTestId('cal-toit-pente-confirmer'))
+    await waitFor(() => expect(enregistrerSectionLayout).toHaveBeenCalledTimes(2))
+    expect(enregistrerSectionLayout.mock.calls.map((c) => c[1].zone_id)).toEqual(['area-1', 'area-2'])
+    expect(enregistrerSectionLayout.mock.calls[1][1]).toEqual({
+      cle: 'zones', zone_id: 'area-2', champs: { pitchDeg: 22, pitchSource: { mode: 'degres', degres: 22 } }, base_empreinte: 'jeton-2',
+    })
+  })
+
   it('« Je ne la connais pas » : rien n’est écrit, la valeur reste « À confirmer », la visite la vérifiera', async () => {
     rendre()
     await waitFor(() => expect(screen.getByText('22° · face sud')).toBeInTheDocument())
@@ -1231,6 +1253,81 @@ describe('T4-X7-019 — la bulle de consigne n’est jamais sous le bandeau', ()
       const bloc = brut.slice(brut.indexOf('#rp9-etat-vide {'), brut.indexOf('}', brut.indexOf('#rp9-etat-vide {')))
       expect(bloc).toMatch(/top: calc\(var\(--cal-libre-haut\) \+ 84px\) !important;/)
       expect(bloc).toMatch(/left: calc\(.*\) !important;/)
+    } finally { source.remove(); hote.remove() }
+  })
+})
+
+/* Lot 11 (rejeu R1a, ACAL1835 « rien ne passe sous le panneau ») — à 820 px la zone libre fait 344 px (calque « sur la
+   carte » : 376 px, débord de 16) : la barre d'outils du plan (≈ 440 px, centrée) passait sous le rail et sous le panneau,
+   le repère « Soleil » (50 % + 228 px) entièrement sous le panneau, la puce « Surface du toit / Pans » débordait (libellés
+   sur une ligne, ou poussée à 328 px par la bulle). Règles appliquées par `matches`, bloc par bloc selon la largeur. */
+describe('ACAL1835 — tablette étroite (820 px) : barre d’outils, Soleil et puce tiennent dans la zone libre', () => {
+  const vaut = (texte, largeur) => {
+    const min = /min-width:\s*(\d+)px/.exec(texte)
+    const max = /max-width:\s*(\d+)px/.exec(texte)
+    if (!min && !max) return false
+    return (!min || largeur >= Number(min[1])) && (!max || largeur <= Number(max[1]))
+  }
+  const monter = () => {
+    const source = document.createElement('style')
+    source.textContent = readFileSync(resolve(process.cwd(), 'src/styles/calepinage/56-coque-responsive.css'), 'utf8')
+    document.head.appendChild(source)
+    const hote = document.createElement('div')
+    hote.innerHTML = '<div class="rp9-host cal-coque" data-expert="0" data-avance="0" data-cadre="carte"><div class="cal-coque-sur-carte">'
+      + '<div class="cal-toit-bulle"></div>'
+      + '<div class="cal-carte-flottante cal-sur-carte-resume" data-testid="cal-sur-carte-resume"></div>'
+      + '<div class="cal-carte-flottante cal-barre-outils-carte" role="toolbar"><button class="cal-outil-carte"></button>'
+      + '<span class="cal-barre-outils-separateur"></span><button class="cal-outil-carte"></button>'
+      + '<span class="cal-barre-outils-separateur"></span><div role="group"></div></div>'
+      + '<div class="cal-carte-flottante cal-toit-soleil"></div></div></div>'
+    document.body.appendChild(hote)
+    const vise = (el, sel) => { try { return el.matches(sel) } catch { return false } }
+    // la dernière déclaration (ordre de la feuille) des règles qui visent l'élément à cette largeur
+    const prop = (largeur, el, nom) => [...source.sheet.cssRules]
+      .filter((r) => r.media && vaut(r.media.mediaText, largeur)).flatMap((r) => [...r.cssRules])
+      .filter((r) => r.selectorText && r.style.getPropertyValue(nom) && vise(el, r.selectorText))
+      .map((r) => r.style.getPropertyValue(nom)).pop() ?? ''
+    return { source, hote, prop }
+  }
+
+  it('à 820 px : barre bornée à la zone (16 px de chaque bord) et défilante, Plan / 3D en tête ; Soleil au-dessus ; puce sur plusieurs lignes', () => {
+    const { source, hote, prop } = monter()
+    try {
+      const barre = hote.querySelector('.cal-barre-outils-carte')
+      expect(prop(820, barre, 'transform')).toBe('none')
+      expect(prop(820, barre, 'left')).toBe('16px')
+      expect(prop(820, barre, 'right')).toBe('16px')
+      expect(prop(820, barre, 'max-width')).toBe('calc(100% - 32px)')
+      expect(prop(820, barre, 'overflow-x')).toBe('auto')
+      expect(prop(820, barre.querySelector('[role="group"]'), 'order')).toBe('-2')
+      expect(prop(820, barre.querySelector('button'), 'flex-shrink')).toBe('0')
+      const soleil = hote.querySelector('.cal-toit-soleil')
+      expect(prop(820, soleil, 'left')).toBe('16px')
+      expect(['calc(96px)', 'calc(28px + 56px + 12px)']).toContain(prop(820, soleil, 'bottom')) // jsdom réduit le calc
+      const resume = hote.querySelector('.cal-sur-carte-resume')
+      // avec la bulle (qui prend la zone), la puce se tait comme au téléphone — jamais poussée à 328 px sous le panneau
+      expect(prop(820, resume, 'display')).toBe('none')
+      hote.querySelector('.cal-toit-bulle').remove()
+      expect(prop(820, resume, 'display')).toBe('')
+      expect(prop(820, resume, 'left')).toBe('16px')
+      expect(prop(820, resume, 'right')).toBe('16px')
+      expect(prop(820, resume, 'white-space')).toBe('normal')
+      expect(prop(820, resume, 'height')).toBe('auto')
+    } finally { source.remove(); hote.remove() }
+  })
+
+  it('1 180 et 1 440 px : aucune de ces règles ne s’applique (la maquette y reste telle quelle)', () => {
+    const { source, hote, prop } = monter()
+    try {
+      for (const largeur of [1180, 1440]) {
+        const barre = hote.querySelector('.cal-barre-outils-carte')
+        expect(prop(largeur, barre, 'left')).toBe('')
+        expect(prop(largeur, barre, 'overflow-x')).toBe('')
+        expect(prop(largeur, barre.querySelector('[role="group"]'), 'order')).toBe('')
+        expect(prop(largeur, hote.querySelector('.cal-toit-soleil'), 'left')).toBe('')
+        expect(prop(largeur, hote.querySelector('.cal-sur-carte-resume'), 'white-space')).toBe('')
+        expect(prop(largeur, hote.querySelector('.cal-sur-carte-resume'), 'display')).toBe('')
+      }
     } finally { source.remove(); hote.remove() }
   })
 })

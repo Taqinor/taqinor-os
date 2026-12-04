@@ -75,7 +75,7 @@ from .bifacial_sheds import CLE_HORIZONTALE_LEGALE
 from .horizon import profil_depuis_document
 from .site import site_dit
 from .simulation_modules import production_module_par_module
-from .validation import ecart_vs_pvcalc
+from .validation import ecart_vs_pvcalc, reponse_pvcalculation
 from .valeurs import nombre as _nombre
 
 __all__ = [
@@ -109,6 +109,8 @@ logger = logging.getLogger(__name__)
 #:   finale, réécrite par les étapes optiques).
 #: * sans bump (ACAL1715, 26/11 — la version périmerait tout) : série transposée = soleil des étapes à l'instant
 #:   de la transposition ; trace ``meteo.transposition.instant_soleil`` (absente = étapes à HH:00).
+#: * sans bump (ACAL921) : au niveau 15, ``rowAzimuthDeg`` = face ; la clé ``azimut_de_face``
+#:   de l'empreinte périme alors toute simulation servie sous la lecture « rangée + 90 ».
 VERSION_SIMULATION = 'sim-3'
 
 #: ACAL48 — les saisies de l'entrée électrique enregistrée qui ENTRENT dans
@@ -616,7 +618,7 @@ def empreinte_simulation(calepinage, *, document, donnees, materiel,
 
     from .batterie import heures_tarif_societe
     from .electrique import _options_entree
-    from .layout import empreinte_document
+    from .layout import empreinte_document, moteur_simule_la_pose
     from . import limites_livraison as _limites
     from .raccordement import saisie_du_calepinage
 
@@ -630,6 +632,7 @@ def empreinte_simulation(calepinage, *, document, donnees, materiel,
             site[cle] = round(float(site[cle]), 5)
     charge = {
         'version_simulation': VERSION_SIMULATION,
+        **({'azimut_de_face': True} if moteur_simule_la_pose() else {}),
         'document': empreinte_document(document),
         # Les postes STOCKÉS, tels quels : l'empreinte constate un changement,
         # elle ne valide pas (un poste devenu illisible ne fait pas tomber
@@ -1118,69 +1121,25 @@ def _plan_avec_le_site(plan, site):
 # L'ÉCART CONTRE PVGIS (CALX195) — la réponse BRUTE ``pvcalculation=1``
 # ═══════════════════════════════════════════════════════════════════════════
 
-def _reponse_pvcalculation(client, plan, site, decision, cascade, kwc):
-    """La réponse PVGIS BRUTE du même plan, à PERTES SYSTÈME ÉGALES, ou ``None``.
+#: Lot 11 (durée) — mesuré le 04/12/2026 sur la pile de revue : 111 à 122 s pour
+#: un pan de 16 modules (limite douce 120 s), les échecs tombant dans une demande
+#: FACULTATIVE (PVcalc) ou après. Passé ce délai depuis le départ, les
+#: comparaisons facultatives (base ERA5, NASA POWER, PVcalc) sont omises avec
+#: leur motif ; avant, chacune part UNE fois, au plus le temps qui reste. Aucun
+#: chiffre de production n'en dépend.
+ECHEANCE_APPELS_FACULTATIFS_S = 90
 
-    ``ecart_vs_pvcalc`` compare notre chaîne à la production que PVGIS calcule
-    lui-même. ACAL1606 — la perte plate envoyée est la perte SYSTÈME de la
-    cascade (``validation.perte_systeme`` : sans réflexion, température,
-    faible éclairement ni spectre, que PVGIS calcule lui-même — les envoyer
-    les compterait deux fois).
-
-    ``None`` dès qu'une entrée manque (total de cascade inconnu, fenêtre
-    d'années absente en mode année type) ou que PVGIS ne répond pas : le bloc
-    ``validation`` est alors publié SANS écart, avec son motif.
-    """
-    from .validation import perte_systeme
-
-    total_pct = _nombre(perte_systeme(cascade)[0])
-    debut, fin = (decision['fenetre_annees'] or (None, None))
-    if total_pct is None or debut is None or fin is None or not kwc:
-        return None
-    appeler = getattr(client, '_appeler', None)
-    parametres_communs = getattr(client, '_params_communs', None)
-    if not callable(appeler) or not callable(parametres_communs):
-        # Un client injecté qui n'expose que la lecture d'irradiance ne peut
-        # pas demander une production à PVGIS : l'écart est alors publié SANS
-        # mesure, avec son motif, jamais estimé.
-        return None
-    from .pertes_politique import PertesInvalides, politique_de_pertes
-
-    try:
-        politique = politique_de_pertes([{
-            'poste': 'chaine_calepinage',
-            'libelle': 'Perte système de la cascade du module',
-            'pct': round(total_pct, 3),
-            'source': 'mesure',
-        }])
-        parametres = {
-            'lat': site.get('lat'), 'lon': site.get('lon'),
-            'base': BASE_PAR_DEFAUT, 'politique': politique,
-            'inclinaison_deg': plan.get('inclinaison_deg'),
-            'aspect_deg': plan.get('azimut_pvgis_deg'),
-            'annee_debut': debut, 'annee_fin': fin,
-            'puissance_kwc': kwc,
-        }
-        # ``serie_horaire`` publie la série DÉJÀ lue ; l'écart, lui, a besoin
-        # de la réponse telle que PVGIS l'a servie (``outputs.hourly[].P`` et
-        # ``inputs.pv_module``). ``_appeler`` est le point d'entrée unique du
-        # client — cadence, retentative et cache compris : l'emprunter évite
-        # d'ouvrir un second chemin réseau pour la même requête.
-        charge, _depuis_cache = appeler(
-            'seriescalc',
-            dict(parametres_communs(
-                lat=parametres['lat'], lon=parametres['lon'],
-                base=parametres['base'], politique=politique),
-                startyear=int(debut), endyear=int(fin), pvcalculation=1,
-                peakpower=round(float(kwc), 3),
-                angle=float(parametres['inclinaison_deg'] or 0.0),
-                aspect=float(parametres['aspect_deg'] or 0.0),
-                pvtechchoice='crystSi', mountingplace='building',
-                outputformat='json'))
-        return charge
-    except (PertesInvalides, EntreeInvalide, PvgisIndisponible,
-            TypeError, ValueError):
-        return None
+#: Lot 11 (durée) — la progression publiée à chaque étape FRANCHIE de
+#: :func:`simuler_calepinage` (la tâche a déjà posé 5 %). Des repères d'étape,
+#: pas une estimation du temps restant ; 100 reste posé par la tâche à la fin.
+PROGRESSION_PAR_ETAPE = {
+    'meteo_reference': 20,
+    'chaine': 40,
+    'comparaisons': 60,
+    'module_et_batterie': 70,
+    'validation': 85,
+    'enregistrement': 90,
+}
 
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -1378,7 +1337,8 @@ def _annoter_cascade(blocs, cascade, contexte):
 
 
 def _appels_complementaires_pvgis(blocs, client, reference, decision,
-                                  fichier, compteur, document=None):
+                                  fichier, compteur, document=None,
+                                  echeance=None):
     """Les requêtes PVGIS posées APRÈS la chaîne, puis le compteur d'appels
     RÉELS : l'ordonnanceur compte ses demandes, le fournisseur compte ce qui
     est réellement parti sur le réseau."""
@@ -1386,9 +1346,11 @@ def _appels_complementaires_pvgis(blocs, client, reference, decision,
     blocs['production']['gain_inclinaison'] = _gain_inclinaison.demander(
         client, reference, decision, fichier, compteur, blocs['production'])
     blocs['meteo']['comparaison_base'] = meteo_comparee.comparer_bases(
-        client, reference, decision, document, fichier, compteur)
+        client, reference, decision, document, fichier, compteur,
+        echeance=echeance)
     blocs['meteo']['comparaison_nasa_power'] = meteo_comparee.comparer_nasa_power(  # ACAL746, ne lève jamais
-        client, reference, decision, fichier, blocs['production']['gain_inclinaison'])
+        client, reference, decision, fichier, blocs['production']['gain_inclinaison'],
+        echeance=echeance)
     blocs['meteo']['appels_pvgis'] = compteur['appels']
 
 
@@ -1419,9 +1381,51 @@ def _parties_et_projection(blocs, document, projection, contexte, maintenant):
         ((blocs.get('batterie') or {}).get('total') or {}).get('vieillissement'))
 
 
+def _franchir(progression, etape):
+    """Lot 11 (durée) — publie le pourcentage de l'``etape`` FRANCHIE, si la tâche suit."""
+    if progression is not None:
+        progression(PROGRESSION_PAR_ETAPE[etape])
+
+
+def _ecrire_les_blocs(calepinage, variante, blocs):
+    """L'écriture de :func:`simuler_calepinage` (extraite telle quelle, Lot 11)."""
+    if variante is not None:
+        # ACAL112 — la fusion PROPRE à la variante (jamais celle du
+        # calepinage) : relue sous verrou de ligne, clés fusionnées.
+        _ecrire_resultat_variante(variante, blocs)
+    else:
+        # ACAL57 — l'écrivain unique : les blocs de la simulation sont posés
+        # PAR FUSION DE CLÉS sur le resultat RELU sous verrou au moment
+        # d'écrire. Une saisie faite PENDANT le calcul (``entree_electrique``,
+        # ``sld_edition``…) n'est donc jamais effacée par l'instantané lu au
+        # début. Seule la colonne ``resultat`` est écrite — AUCUN statut.
+        # ACAL121 — ``Calepinage.version_moteur`` est écrit dans la MÊME
+        # transaction, depuis la version PUBLIÉE dans ``resultat.simulation``
+        # (une seule source) : le pied de planche, les documents et le
+        # webhook lisent enfin la version du calcul.
+        import contextlib
+
+        from django.db import models, transaction
+
+        from .resultat import modifier_resultat
+
+        # Hors base (double de test non-modèle, sans ``pk``) : aucune
+        # transaction à ouvrir — ``modifier_resultat`` et
+        # ``_poser_version_moteur`` n'écrivent alors que l'attribut.
+        en_base = (isinstance(calepinage, models.Model)
+                   and getattr(calepinage, 'pk', None))
+        with (transaction.atomic() if en_base
+              else contextlib.nullcontext()):
+            modifier_resultat(calepinage,
+                              lambda resultat: resultat.update(blocs))
+            _poser_version_moteur(
+                calepinage, blocs[CLE_SIMULATION]['version_moteur'])
+        _annoncer_simulation(calepinage)
+
+
 def simuler_calepinage(calepinage, *, forcer=False, client=None,
                        maintenant=None, enregistrer=True, materiel=None,
-                       reglages=None, variante=None):
+                       reglages=None, variante=None, progression=None):
     """Simule le calepinage et ÉCRIT le résultat — le seul chemin (D-CALX 4).
 
     Args:
@@ -1441,6 +1445,9 @@ def simuler_calepinage(calepinage, *, forcer=False, client=None,
             contexte est construit sur ``variante.roof_layout`` avec les
             pertes et réglages du calepinage, et le résultat est écrit par
             FUSION SUR LA VARIANTE — ``Calepinage.resultat`` reste intact.
+        progression: Lot 11 (durée) — appelée avec le pourcentage de chaque
+            étape FRANCHIE (:data:`PROGRESSION_PAR_ETAPE`), jamais 100 : la
+            tâche seule clôt le job.
 
     Returns:
         dict — ``{deja_calcule: True, calcule_le, hash_entree, detail}`` quand
@@ -1453,6 +1460,7 @@ def simuler_calepinage(calepinage, *, forcer=False, client=None,
             champ fautif est nommé, jamais un refus générique.
     """
     depart = time.monotonic()
+    echeance = depart + ECHEANCE_APPELS_FACULTATIFS_S  # Lot 11 (durée)
     if variante is not None and not isinstance(
             getattr(variante, 'roof_layout', None), dict):
         raise SimulationRefusee(
@@ -1516,6 +1524,7 @@ def simuler_calepinage(calepinage, *, forcer=False, client=None,
     contexte['plan'] = reference
     _poser_horizontale(contexte, client=client, decision=decision,
                        fichier=fichier, compteur=compteur, plan=reference)
+    _franchir(progression, 'meteo_reference')
 
     ecrit = {}
     sorties = {}
@@ -1539,6 +1548,7 @@ def simuler_calepinage(calepinage, *, forcer=False, client=None,
         # ACAL126 — un horizon illisible, PVGIS indisponible pour un pan, un
         # σ saisi illisible : un refus NOMMÉ, jamais une exception brute.
         raise _refus_nomme(refus) from refus
+    _franchir(progression, 'chaine')
     # ACAL49 — la « borne haute » ouvre les avertissements (D-ACAL-7).
     entete = _annoter_cascade(blocs, cascade, contexte)
     blocs['meteo'] = site_dit(ecrit['meteo'], site)  # T4-U1-003
@@ -1551,7 +1561,9 @@ def simuler_calepinage(calepinage, *, forcer=False, client=None,
         _ajouter_avertissement(blocs, texte)
     _ranger_la_tete_des_avertissements(blocs, entete, meta['non_raccordes'])
     _appels_complementaires_pvgis(blocs, client, reference, decision,
-                                  fichier, compteur, meta['document'])
+                                  fichier, compteur, meta['document'],
+                                  echeance=echeance)
+    _franchir(progression, 'comparaisons')
     identite = _relayer_fichier_meteo(blocs['meteo'], fichier, provenance)
 
     # 3. LA SIMULATION MODULE PAR MODULE (CALX182).
@@ -1595,6 +1607,7 @@ def simuler_calepinage(calepinage, *, forcer=False, client=None,
     # batterie_soc_pct, reseau_import_kwh et reseau_export_kwh (l'export CSV
     # les promet « pour refaire le calcul »), sous la MÊME borne de volume.
     blocs['serie_horaire'] = bloc_serie_horaire(serie_site)
+    _franchir(progression, 'module_et_batterie')
 
     # 5. INCERTITUDE, PERFORMANCE, ÉCART PVGIS, PROJECTION.
     total = blocs['production'].get('total') or {}
@@ -1629,12 +1642,14 @@ def simuler_calepinage(calepinage, *, forcer=False, client=None,
         # motif, plutôt que confronté à un autre point que celui du fichier.
         # ACAL53 — PVcalc décrit UN plan : des pans d'orientations
         # différentes ne s'y comparent pas (écart publié sans mesure).
-        reponse_pvgis = _reponse_pvcalculation(
-            client, reference, site, decision, cascade, meta['kwc'])
+        reponse_pvgis = reponse_pvcalculation(
+            client, reference, site, decision, cascade, meta['kwc'],
+            echeance=echeance)
     blocs['validation'] = ecart_vs_pvcalc(
         serie_reference, contexte, reponse_pvgis, kwc=meta['kwc'],
         maintenant=maintenant, sortie=serie_production, cascade=cascade)
     _ajouter_avertissement(blocs, blocs['validation'].get('avertissement'))
+    _franchir(progression, 'validation')
 
     projection = tableau_pluriannuel(
         total.get('p50_kwh'), contexte,
@@ -1665,38 +1680,9 @@ def simuler_calepinage(calepinage, *, forcer=False, client=None,
         'calcule_le': calcule_le,
         'duree_s': round(time.monotonic() - depart, 3),
     }
-    if enregistrer and variante is not None:
-        # ACAL112 — la fusion PROPRE à la variante (jamais celle du
-        # calepinage) : relue sous verrou de ligne, clés fusionnées.
-        _ecrire_resultat_variante(variante, blocs)
-    elif enregistrer:
-        # ACAL57 — l'écrivain unique : les blocs de la simulation sont posés
-        # PAR FUSION DE CLÉS sur le resultat RELU sous verrou au moment
-        # d'écrire. Une saisie faite PENDANT le calcul (``entree_electrique``,
-        # ``sld_edition``…) n'est donc jamais effacée par l'instantané lu au
-        # début. Seule la colonne ``resultat`` est écrite — AUCUN statut.
-        # ACAL121 — ``Calepinage.version_moteur`` est écrit dans la MÊME
-        # transaction, depuis la version PUBLIÉE dans ``resultat.simulation``
-        # (une seule source) : le pied de planche, les documents et le
-        # webhook lisent enfin la version du calcul.
-        import contextlib
-
-        from django.db import models, transaction
-
-        from .resultat import modifier_resultat
-
-        # Hors base (double de test non-modèle, sans ``pk``) : aucune
-        # transaction à ouvrir — ``modifier_resultat`` et
-        # ``_poser_version_moteur`` n'écrivent alors que l'attribut.
-        en_base = (isinstance(calepinage, models.Model)
-                   and getattr(calepinage, 'pk', None))
-        with (transaction.atomic() if en_base
-              else contextlib.nullcontext()):
-            modifier_resultat(calepinage,
-                              lambda resultat: resultat.update(blocs))
-            _poser_version_moteur(
-                calepinage, blocs[CLE_SIMULATION]['version_moteur'])
-        _annoncer_simulation(calepinage)
+    _franchir(progression, 'enregistrement')
+    if enregistrer:
+        _ecrire_les_blocs(calepinage, variante, blocs)
     return {
         'deja_calcule': False,
         'hash_entree': empreinte,

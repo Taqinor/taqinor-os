@@ -47,6 +47,7 @@ from __future__ import annotations
 import math
 import textwrap
 from html import escape
+from .libelle_materiel import libelle_onduleur_imprime
 from .valeurs import nombre as _nombre, pente_du_pan
 
 __all__ = [
@@ -1755,7 +1756,7 @@ def _lignes_de_chaines(resultat):
     for onduleur in electrique.get('onduleurs') or []:
         if not isinstance(onduleur, dict):
             continue
-        mentions = ['Onduleur %s' % (onduleur.get('reference') or '')]
+        mentions = [libelle_onduleur_imprime(onduleur.get('reference'))]  # rejeu L11 C9
         if onduleur.get('nombre') is not None:
             mentions.append('×%s' % onduleur['nombre'])
         if onduleur.get('n_mppt') is not None:

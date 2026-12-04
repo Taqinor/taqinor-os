@@ -3540,7 +3540,7 @@ def apply_quote_data(data: dict) -> None:
     global FACTURES_M
     global SCENARIO, RECOMMENDED, SHOW_MONTHLY
     global DEVIS_FINAL
-    global TVA_PCT, MODE_INSTALLATION, ETUDE, INCLUDE_ETUDE
+    global TVA_PCT, MODE_INSTALLATION, ETUDE, INCLUDE_ETUDE, PDF_LOT10_NEUF
     # PV46 — annexe technique (schéma unifilaire + nomenclature). Même patron
     # de global que INCLUDE_ETUDE, mêmes défauts inertes : sans les clés du
     # builder, la page n'existe pas et le PDF est byte-identique.
@@ -3626,7 +3626,7 @@ def apply_quote_data(data: dict) -> None:
     TVA_PCT        = float(20 if data.get("taux_tva") is None
                            else data["taux_tva"])
     MODE_INSTALLATION = data.get("mode_installation", "") or ""
-    ETUDE          = data.get("etude") or {}
+    ETUDE, PDF_LOT10_NEUF = data.get("etude") or {}, bool(data.get("pdf_lot10_neuf"))  # ACAL1217 (reprise)
     # AGR313 — le une-page agricole lit ses cartes dans la synthèse agricole
     # (mêmes valeurs, mêmes omissions que le 3 pages et la page en ligne),
     # plus dans ``ETUDE`` (un troisième chemin qui pouvait diverger).

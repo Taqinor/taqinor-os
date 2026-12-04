@@ -41,6 +41,16 @@ export function productionPubliee(resultat) {
 }
 
 /**
+ * Rejeu L11 C10 — la production publiée ne vaut que pour SA pose : la scène porte un autre nombre de panneaux (pose agrandie
+ * ou réduite, pas encore enregistrée) ⇒ `null`, la bande suit la pose vivante (`site`, lue sur le document du constructeur)
+ * et dit ce que dit sa carte (non raccordés compris). Sans lecture du document : la publication, comme avant.
+ */
+export function publieePourLaPose(publiee, site) {
+  if (!publiee || !(site?.panneaux > 0) || publiee.panneaux == null) return publiee ?? null
+  return site.panneaux === publiee.panneaux ? publiee : null
+}
+
+/**
  * ACAL1914 — la simulation FRAÎCHE mais INCOMPLÈTE (`total.complete === false`, p50 servi : borne haute, des panneaux ne
  * sont pas comptés) : `productionPubliee` la tait, la carte gardait l'estimation seule. Ici sa production servie, à DIRE à
  * côté de l'estimation (jamais à sa place : elle est incomplète). `null` sinon (rien de simulé, périmée, ou complète).

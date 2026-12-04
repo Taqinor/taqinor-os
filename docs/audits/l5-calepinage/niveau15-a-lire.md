@@ -115,3 +115,16 @@ Plans :
 - `PLAN_AUDIT_TRANSVERSE.md` : ACAL921 `[ ]`, et `geometrie.py` contient toujours `(rangee + 90.0)` ;
 - `PLAN_AUDIT_CALEPINAGE.md` : ACAL2019 et 2020 BLOCKED (preuve due), ACAL2029 `[ ]`, ACAL1237, 1238 et 1239 `[ ]` ;
 - `docs/audits/l5-calepinage/T5/SOMMAIRE.md` lignes 51, 52 et 75.
+
+---
+
+## Mise à jour du 04/12/2026 (lot 11) — réponse du fondateur : no-go pour l'instant
+
+- **La liste avant / après existe** : `docs/audits/l5-calepinage/niveau15-avant-apres-2026-12-04.md` (22 devis de la copie anonymisée, rien écrit en base, niveau courant resté à 14).
+- **ACAL921 est construit** (orientation des faces du toit), sans effet tant que le niveau courant est 14 ; pas coché (aucune preuve en direct).
+- **Trois points à régler AVANT toute bascule**, trouvés en produisant la liste et à la critique finale du lot :
+  1. Deux baisses de production non expliquées après re-simulation du toit (devis 620 : −79,5 % ; devis 681 : −32 %). Tant que la cause n'est pas établie, la bascule peut afficher un chiffre faux à un client.
+  2. Sur deux devis, la production monte de +12,2 % et les économies de +0,1 % seulement : incohérence à expliquer.
+  3. La lecture de l'orientation des faces (ACAL921) dépend du niveau COURANT de l'ERP, pas du niveau du devis : à la bascule elle s'appliquerait aussi aux devis déjà envoyés. À rattacher au niveau du devis d'abord.
+- **Pas mesuré** : commerce / industrie et pompage avec un toit dessiné (la copie n'en a aucun) ; le kit des panneaux posés à plat (ne joue qu'à la recomposition des lignes) ; la règle du lead sans toit (devis neufs seulement).
+- L'outil prévu par ACAL1000 ne re-simule pas le toit et attribue au niveau 15 des écarts qui viennent d'études anciennes : à corriger avant de s'en servir pour décider.

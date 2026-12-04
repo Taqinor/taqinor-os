@@ -88,6 +88,28 @@ class ReglesCalculTests(SimpleTestCase):
         for apercu in (None, SimpleNamespace()):
             self.assertTrue(hybrides_ht_ouverts(apercu))
 
+    def test_acal1259_kw_derive_pompe_existante_nouveaux_rendus(self):
+        # ACAL1259 (lot 11) — production d'une pompe existante en CV seuls sur
+        # le kW dérivé : un devis envoyé avant le 06/12/2026 garde son étude.
+        from datetime import datetime, timezone
+
+        from apps.ventes.domain.regles_calcul import (
+            COUPURE_KW_DERIVE_POMPE_EXISTANTE, kw_derive_pompe_existante_ouvert)
+        self.assertEqual(COUPURE_KW_DERIVE_POMPE_EXISTANTE, (2026, 12, 6))
+        avant = datetime(2026, 12, 5, 18, 0, tzinfo=timezone.utc)
+        apres = datetime(2026, 12, 6, 8, 0, tzinfo=timezone.utc)
+
+        def devis(**champs):
+            return SimpleNamespace(**dict({'regles_calcul': 14, 'date_creation': avant,
+                                           'mode_installation': 'agricole'}, **champs))
+        ouvert = kw_derive_pompe_existante_ouvert
+        self.assertTrue(ouvert(devis(statut='brouillon', date_envoi=None)))
+        self.assertFalse(ouvert(devis(statut='envoye', date_envoi=avant)))
+        self.assertFalse(ouvert(devis(statut='accepte', date_envoi=avant)))
+        self.assertTrue(ouvert(devis(statut='envoye', date_envoi=apres)))
+        for apercu in (None, SimpleNamespace()):
+            self.assertTrue(ouvert(apercu))
+
     def test_d_acal_102_phrases_profil_nouveaux_rendus(self):
         # D-ACAL-102 (fondateur 25/11/2026 « Live now ») — les deux phrases
         # corrigées du PDF C&I (T4-U2-019 / T4-U2-020) : nouveaux rendus

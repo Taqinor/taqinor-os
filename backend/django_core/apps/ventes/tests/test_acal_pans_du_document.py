@@ -11,6 +11,7 @@ Run:
 """
 import copy
 from io import StringIO
+from unittest import mock
 
 from django.core.management import call_command
 from django.test import SimpleTestCase, TestCase
@@ -48,6 +49,34 @@ class PansDuDocument(SimpleTestCase):
         # Azimut de FACE = rowAzimuthDeg + 90 (défaut gravé du contrat).
         self.assertEqual(ombriere['azimut_deg'], 180.0)
         self.assertEqual(toit['source'], 'geometry.panels')
+
+    def test_acal921_niveau_15_face_saisie(self):
+        """ACAL921 — au niveau 15 courant, « 180 = sud » est lu 180."""
+        face = copy.deepcopy(MIXTE)
+        face['poseSurfaces'][0]['rowAzimuthDeg'] = 180
+        with mock.patch('apps.ventes.domain.regles_calcul.REGLES_COURANTES', 15):
+            _toit, ombriere = pans_du_document(face)
+        self.assertEqual(ombriere['azimut_deg'], 180.0)
+
+    def test_acal921_devis_envoye_garde_sa_face_rangee(self):
+        """ACAL921 — un devis envoyé relit ``_pans_geometry`` RANGÉ : face
+        180 (aspect PVGIS 0) aux deux niveaux, rien n'est réécrit."""
+        from types import SimpleNamespace
+
+        from apps.ventes.tasks import zones_etude_du_devis
+
+        layout = copy.deepcopy(MIXTE)
+        layout['poseSurfaces'][0]['rowAzimuthDeg'] = 180
+        layout['_pans_geometry'] = [{'label': 'Toit', 'kwc': 7.2,
+                                     'inclinaison_deg': 30, 'azimut_deg': 180}]
+        avant = copy.deepcopy(layout)
+        devis = SimpleNamespace(roof_layout=layout, lead=None,
+                                statut=Devis.Statut.ENVOYE)
+        for niveau in (14, 15):
+            with mock.patch('apps.ventes.domain.regles_calcul.REGLES_COURANTES', niveau):
+                zone, = zones_etude_du_devis(devis)
+            self.assertEqual(zone['azimuth'], 0.0)
+        self.assertEqual(devis.roof_layout, avant)
 
     def test_surface_sans_puissance_refusee(self):
         sans = copy.deepcopy(MIXTE)

@@ -53,6 +53,7 @@ function monterConstructeur(o = {}) {
     <p id="rp9-reco-panels">${c.panneaux}</p><p id="rp9-reco-kwc">${c.kwc}</p>
     <p id="rp9-reco-prod">${c.prod}</p><p id="rp9-reco-cover">${c.cover}</p>
     ${c.tailles ? `<p id="rp9-reco-tailles">${c.tailles}</p>` : ''}
+    ${c.nonRaccordes ? `<p id="rp9-reco-non-raccordes">${c.nonRaccordes}</p>` : ''}
     ${['auto', 'portrait', 'landscape'].map((v) => `<button data-orient="${v}" aria-pressed="${v === c.orient}">${v}</button>`).join('')}
     <select id="rp9-pan-module-select">
       <option value="">Module par défaut de l'atelier</option>
@@ -959,6 +960,35 @@ describe('étape Panneaux — sur la carte', () => {
     expect(puce.textContent.split('calculées pour la conception').length).toBe(2) // une seule fois
     expect(puce).not.toHaveTextContent('prochain enregistrement')
     expect(puce).not.toHaveTextContent('Production · conception') // aucune production en kWh n'est servie
+  })
+
+  // Lot 11 — la carte de pose du constructeur dit « N panneaux posés ne sont raccordés à aucune chaîne » : le panneau pas-à-pas la relit.
+  it('Lot 11 — panneaux non raccordés : la bande dit la phrase du constructeur, et rien quand tous sont raccordés', () => {
+    const PH = '2 panneaux posés ne sont raccordés à aucune chaîne : la production ne compte que les 10 panneaux raccordés.'
+    monterConstructeur({ nonRaccordes: PH })
+    rendre()
+    expect(within(noeudCarte).getByTestId('cal-sur-carte-resume')).toHaveTextContent(PH)
+  })
+
+  it('Lot 11 — tous les panneaux raccordés : aucune phrase de non raccordés', () => {
+    monterConstructeur({})
+    rendre()
+    expect(within(noeudCarte).getByTestId('cal-sur-carte-resume')).not.toHaveTextContent('raccordés à aucune chaîne')
+  })
+
+  // Rejeu L11 C10 (cal 78) — une simulation publiée de 6 panneaux, puis « Le plus de panneaux » : 30 posés, non enregistrés.
+  // La bande gardait la pose PUBLIÉE (6 panneaux) et taisait la phrase du constructeur : la publication ne vaut que pour SA pose.
+  it('rejeu L11 C10 — pose modifiée depuis la simulation publiée : la bande suit la pose posée et dit les non raccordés', async () => {
+    const PH = '24 panneaux posés ne sont raccordés à aucune chaîne : la production ne compte que les 6 panneaux raccordés.'
+    servir({ resultat: { simule: true, simulation_perimee: false,
+      production: { total: { p50_kwh: 1000, kwc: 4.29, complete: true } }, pose: { total_modules: 6, kwc: 4.29 } } })
+    monterConstructeur({ panneaux: '30 × 715 W', kwc: '21,45 kWc', nonRaccordes: PH })
+    rendre({ builderApi: { serializeLayout: () => ({ zones: [{ geometry: { count: 30, kwc: 21.45 } }] }) } })
+    await waitFor(() => expect(calepinageApi.calepinages.resultat).toHaveBeenCalled())
+    const puce = within(noeudCarte).getByTestId('cal-sur-carte-resume')
+    await waitFor(() => expect(within(puce).getByTestId('cal-puce-non-raccordes')).toHaveTextContent(PH))
+    expect(puce).not.toHaveTextContent('Production la première année')
+    expect(puce).toHaveTextContent('21,45 kWc')
   })
 
   it('ACAL2022 (T4-X2-009) — champ au sol : la bande dit qu’elle compte CE pan et donne le total du site', () => {
