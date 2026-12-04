@@ -292,3 +292,23 @@ class FichePertesEnPostesInventaireTest(SansBase, SimpleTestCase):
             self.assertIn(poste['libelle'], html)
             if poste['statut'] == 'non_compte':
                 self.assertIn('non compté', html)
+
+
+class PompageSansSimulationInventaireTest(SansBase, SimpleTestCase):
+    """D-ACAL-178 (04/12/2026) - le rapport d'un POMPAGE se telecharge sans
+    simulation ; un autre calepinage garde l'exigence."""
+
+    def _rapport_etude(self, *, pompage):
+        pivot = PivotSansBase(copy.deepcopy(LAYOUT_SIMULABLE),
+                              resultat={'entree_electrique': {}})
+        with mock.patch('apps.calepinage.services.rapport.est_pompage',
+                        return_value=pompage):
+            return _par_code(pivot)['rapport_etude']
+
+    def test_pompage_sans_simulation_telechargeable(self):
+        carte = self._rapport_etude(pompage=True)
+        self.assertTrue(carte['disponible'], carte['manque'])
+
+    def test_sans_pompage_la_simulation_reste_exigee(self):
+        carte = self._rapport_etude(pompage=False)
+        self.assertFalse(carte['disponible'])

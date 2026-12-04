@@ -303,6 +303,10 @@ def _etat_du_document(code, calepinage, resultat, refus_rapport=None):
         if refus_rapport is not None:
             return (False, str(refus_rapport),
                     [_manque_pour_champ(refus_rapport.champ)])
+        from ..rapport import est_pompage, sans_simulation
+
+        if est_pompage(calepinage) and sans_simulation(resultat):
+            return True, None, []  # D-ACAL-178 — rien de simulé à exiger
         # ACAL1702 - jamais un PDF « Production non simulée » offert comme
         # prêt : la MÊME règle de fraîcheur que la note de calcul, puis le
         # bloc ``production.total`` servi.
@@ -425,7 +429,12 @@ def inventaire_des_documents(calepinage):
     a_conception = bool(getattr(calepinage, 'roof_layout', None))
     resultat_brut = getattr(calepinage, 'resultat', None)
     a_resultat = isinstance(resultat_brut, dict) and bool(resultat_brut)
-    base_ok = a_conception and a_resultat
+    # D-ACAL-178 (04/12/2026) — un POMPAGE n'a pas de simulation de production :
+    # la conception suffit à son rapport (plan de pose, panneaux, câblage).
+    from ..rapport import est_pompage
+
+    pompage = a_conception and est_pompage(calepinage)
+    base_ok = a_conception and (a_resultat or pompage)
     # ACAL219 - le resultat SERVI, lu UNE fois pour les neuf cartes.
     resultat, refus_rapport = (_lecture_servie(calepinage) if base_ok
                                else ({}, None))
