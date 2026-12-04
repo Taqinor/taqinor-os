@@ -90,6 +90,42 @@ class NoteDeCalculSurCalepinageReelTest(SimpleTestCase):
             motif = motif_note_indisponible(perime)
         self.assertTrue(motif)
 
+    def test_aucun_motif_servi_ne_porte_un_identifiant_a_points(self):
+        # Garde de classe (lot 12) : pour CHAQUE grandeur indispensable absente,
+        # le motif de l'inventaire ET le texte du 409 sont de la langue claire.
+        import re
+        from types import SimpleNamespace
+
+        from apps.calepinage.services.note_calcul import (
+            GRANDEURS_INDISPENSABLES)
+
+        for manquant, _libelle in GRANDEURS_INDISPENSABLES:
+            servi = {}
+            for chemin, _l in GRANDEURS_INDISPENSABLES:
+                if chemin == manquant:
+                    continue
+                noeud = servi
+                *tete, queue = chemin.split('.')
+                for cle in tete:
+                    noeud = noeud.setdefault(cle, {})
+                noeud[queue] = 'x' if queue == 'source' else 1
+            faux = SimpleNamespace(pk=7, roof_layout=None, resultat={},
+                                   company=None)
+            with mock.patch(
+                    'apps.calepinage.services.note_calcul.'
+                    '_resultat_servi_et_stocke', return_value=(servi, {})),                     mock.patch(
+                        'apps.calepinage.services.rapport.est_pompage',
+                        return_value=False):
+                motif = motif_note_indisponible(faux)
+                with self.assertRaises(NoteRefusee) as refus:
+                    from apps.calepinage.services.note_calcul import (
+                        _controler_servi)
+                    _controler_servi(servi)
+            self.assertTrue(motif, manquant)
+            self.assertIsNone(re.search(r'\w+\.\w+\.\w+', motif), motif)
+            self.assertIsNone(
+                re.search(r'\w+\.\w+\.\w+', str(refus.exception)), manquant)
+
     def test_sans_simulation_la_note_dit_la_phrase_neuve(self):
         # ACAL1724 — la MÊME phrase que les autres cartes, jamais le motif du
         # rapport d'étude.
