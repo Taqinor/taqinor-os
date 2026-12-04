@@ -5,11 +5,26 @@
 # de version (groups "*"). Une PR Dependabot non groupee, mono-paquet, patch/minor ne peut donc
 # etre qu'une mise a jour de securite (ghsa-id exige alert-lookup + un jeton lisant les alertes,
 # indisponible avec GITHUB_TOKEN). Le test statique verrouille cet invariant.
-# pull_request_target : le code de la PR n'est JAMAIS recupere ni execute (pas de checkout).
+#
+# 04/12/2026 — DEUX PANNES REPAREES.
+# (1) `pull_request_target` : depuis le 02/12/2026 GitHub bloque ce declencheur par defaut sur
+#     les depots publics (« GitHub restricts pull_request_target on public repositories by
+#     default ») : 67 runs en `startup_failure` du 02 au 04/12. Le declencheur est `pull_request`,
+#     la voie que GitHub documente pour Dependabot. Le code de la PR n'est toujours JAMAIS
+#     recupere ni execute (pas de checkout).
+# (2) LE JETON : avec une merge queue, le GITHUB_TOKEN ne peut PAS mettre une PR en file
+#     (documentation GitHub « Automating Dependabot with GitHub Actions »). Preuve dans ce depot :
+#     la PR #1403, « auto-merge » pose le 14/11 par ce workflow, tous checks requis verts, n'est
+#     jamais entree dans la file. La mise en file se fait donc avec le secret DEPENDABOT
+#     `DEPENDABOT_MERGE_TOKEN` (jeton a portee de ce seul depot : Pull requests + Contents en
+#     ecriture ; a ranger dans Settings > Secrets and variables > Dependabot — un run declenche
+#     par Dependabot ne lit que ces secrets-la). Sans ce secret le job ECHOUE et le dit : jamais
+#     un vert qui ne fusionne rien.
+# Deux jobs : aucune action tierce ne tourne dans le job qui detient le jeton.
 name: dependabot-automerge
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, reopened, synchronize]
 
 permissions: {}
@@ -19,21 +34,38 @@ jobs:
     if: github.event.pull_request.user.login == 'dependabot[bot]'
     runs-on: ubuntu-latest
     permissions:
-      contents: write
-      pull-requests: write
+      contents: read
+      pull-requests: read
+    outputs:
+      securite: ${{ steps.tri.outputs.securite }}
     steps:
       - name: Metadonnees Dependabot
         id: meta
         uses: dependabot/fetch-metadata@v2.4.0
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
-      - name: Mettre en file (non groupee, mono-paquet, patch/minor = securite)
+      - name: Tri (non groupee, mono-paquet, patch/minor = securite)
+        id: tri
         if: >-
           steps.meta.outputs.dependency-group == '' &&
           !contains(steps.meta.outputs.dependency-names, ',') &&
           (steps.meta.outputs.update-type == 'version-update:semver-patch' ||
           steps.meta.outputs.update-type == 'version-update:semver-minor')
-        run: gh pr merge --auto "$PR_URL"
+        run: echo "securite=true" >> "$GITHUB_OUTPUT"
+
+  mise-en-file:
+    needs: automerge
+    if: needs.automerge.outputs.securite == 'true'
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Mettre en file
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::Secret Dependabot DEPENDABOT_MERGE_TOKEN absent : cette mise a jour de securite n'est PAS mise en file (le GITHUB_TOKEN ne peut pas alimenter une merge queue). Voir l'en-tete de .github/workflows/dependabot-automerge.yml."
+            exit 1
+          fi
+          gh pr merge --auto "$PR_URL"
         env:
           PR_URL: ${{ github.event.pull_request.html_url }}
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.DEPENDABOT_MERGE_TOKEN }}

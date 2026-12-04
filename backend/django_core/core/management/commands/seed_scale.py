@@ -16,6 +16,7 @@ validation : seules les contraintes DB not-null / unique / FK comptent).
 from __future__ import annotations
 
 import random
+import uuid
 from datetime import timedelta
 
 from django.core.management.base import BaseCommand, CommandError
@@ -159,15 +160,24 @@ class Command(BaseCommand):
                 return list(model._default_manager.values_list(
                     'pk', flat=True)[:len(buffer)])
 
-        def seed(label, count, *, extra=None, seeding=None):
+        def seed(label, count, *, extra=None, seeding=None, societe=False):
             """Crée ``count`` lignes du modèle ``label`` en lots, FK résolues
             depuis ``pools`` (parents pré-remplis à la demande). Renvoie les pk
-            créés (ajoutés au pool)."""
+            créés (ajoutés au pool).
+
+            ``societe=True`` valorise aussi le FK ``company`` quand il est
+            NULLABLE (``crm.Lead``, ``ventes.Devis``) : n'étant pas « requis »,
+            il restait vide, les lignes n'appartenaient à AUCUNE société et le
+            compte de charge lisait des listes vides (k6 rouge chaque nuit du
+            11/11 au 04/12/2026 : « Base vide pour le compte de charge »)."""
             seeding = seeding or set()
             if count <= 0:
                 return pools.get(label, [])
             model = django_apps.get_model(label)
             fields = _concrete_required_fields(model)
+            if societe:
+                fields += [f for f in model._meta.concrete_fields
+                           if f.name == 'company' and f not in fields]
             # Assure les pools des FK requises (récursif, borné).
             for f in fields:
                 if not (getattr(f, 'many_to_one', False)
@@ -244,8 +254,14 @@ class Command(BaseCommand):
         ulabel = f'{User._meta.app_label}.{User._meta.model_name}'
         seed(ulabel, options['users'], extra=user_extra)
 
-        seed('crm.lead', options['leads'])
-        seed('ventes.devis', options['devis'])
+        def devis_extra(inst, seq):
+            # ``unique_together (company, reference)`` : dans UNE société, un
+            # mot Faker se répète — référence unique, y compris d'un lancement
+            # à l'autre (``seq`` repart de zéro à chaque lancement).
+            inst.reference = f'{tag}-{uuid.uuid4().hex[:12]}'
+
+        seed('crm.lead', options['leads'], societe=True)
+        seed('ventes.devis', options['devis'], extra=devis_extra, societe=True)
         # Lignes de devis : trouve le modèle enfant portant une FK vers Devis.
         ligne_label = self._find_child('ventes', 'devis', django_apps)
         if ligne_label:

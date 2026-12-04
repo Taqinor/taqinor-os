@@ -1915,7 +1915,12 @@ class DevisChercherAssistantTest(TestCase):
         self.assertEqual(resp.data['total'], 1)
         self.assertEqual(resp.data['lignes'][0]['accepte_le'],
                          self.aujourdhui.isoformat())
-        refs, _ = self._refs(self.moi, statut='accepte', jusqu_a=debut)
+        # « Avant ce mois » = jusqu'à la VEILLE du 1er : le 1er du mois, `debut` est
+        # aujourd'hui et `jusqu_a=debut` reprenait aussi CHD-002 (nocturne du 01/12/2026).
+        from datetime import timedelta
+        veille = (self.aujourdhui.replace(day=1)
+                  - timedelta(days=1)).isoformat()
+        refs, _ = self._refs(self.moi, statut='accepte', jusqu_a=veille)
         self.assertEqual(refs, {'CHD-004'})
 
     def test_recherche_texte_client_et_reference(self):

@@ -25,13 +25,16 @@
 import { test, expect } from '@playwright/test'
 import {
   API_DJANGO as API, lireJson, posterWebhookSite, telephoneMobileUnique,
-  creerDevisCommercialDepuisLead, uniq, tariferPostesCiDemo,
+  creerDevisCommercialDepuisLead, uniq, tariferPostesCiDemo, retablirPrixPartages,
 } from './helpers.js'
 
 const CLE_REPLI = 'taqinor.lw.collapsed'
 const leadIds = []
 const devisIds = []
 const clientIds = []
+// Nocturne du 04/12/2026 — articles PARTAGÉS tarifés pour le devis C&I (câble solaire DC,
+// prix vide du seed) : remis à 0 en afterAll, comme devis-ci-serveur / devis-ci-industriel.
+const prixPartages = []
 const jeton = String(Date.now()).slice(-9)
 const societe = `Hôtel Atlas ${jeton}`
 const ice = `${jeton}000000`
@@ -49,6 +52,7 @@ test.afterAll(async ({ request }) => {
   await Promise.all(devisIds.map((id) => request.delete(`${API}/ventes/devis/${id}/`).catch(() => null)))
   await Promise.all(leadIds.map((id) => request.delete(`${API}/crm/leads/${id}/`).catch(() => null)))
   await Promise.all(clientIds.map((id) => request.delete(`${API}/crm/clients/${id}/`).catch(() => null)))
+  await retablirPrixPartages(request, prixPartages)
 })
 
 test.describe('CIQ424 — lead pro, du site au générateur', () => {
@@ -166,7 +170,9 @@ test.describe('CIQ424 — lead pro, du site au générateur', () => {
         jours_ouverture: [1, 2, 3, 4, 5, 6], heure_debut: 8, heure_fin: 18,
       },
     }), 'appel : contrat, phase et horaires du lead pro')
-    await tariferPostesCiDemo(request)
+    // Sans `partages`, le câble solaire DC (article partagé remis à 0 par l'afterAll des specs
+    // C&I) restait sans prix : bouton « Devis automatique » désactivé, « 1 poste sans prix ».
+    await tariferPostesCiDemo(request, { partages: prixPartages })
     const detail = await leadDetail(request, lead.id)
     expect(detail.devis_auto?.pret, `devis auto prêt (manque : ${JSON.stringify(detail.devis_auto?.manquants)})`).toBe(true)
     await page.goto(`/crm/leads/${lead.id}`)
