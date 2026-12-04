@@ -12,6 +12,9 @@ Les deux GET sont des lectures pures : rien n'est écrit
 (``pdf_de_l_acte(deposer=False)``). Seul ``signer/`` écrit, par la même
 fonction que la signature sur place (``services._poser_signature``).
 """
+import logging
+
+from django.db import transaction
 from django.http import HttpResponse
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
@@ -31,6 +34,8 @@ from .serializers_contrats import (
     EtatActePublicSerializer, RefusActeSerializer,
 )
 from .views_contrats import _agent, _corps_invalide, _ip, _refus
+
+logger = logging.getLogger(__name__)
 
 
 def _acte_du_jeton(token):
@@ -129,8 +134,15 @@ def _tracer_au_chantier(acte):
     """Une ligne à l'historique du chantier : quel acte, signé par qui. Sans
     auteur : le client n'a pas de compte."""
     from apps.installations import activity
-    activity.log_note(
-        acte.chantier, None,
-        f'{acte.reference or T.TITRES[acte.type]} ({T.TITRES[acte.type]}, '
-        f'version {acte.version}) signé à distance par {acte.signataire_nom}, '
-        f'depuis le lien envoyé par WhatsApp.')
+    try:
+        with transaction.atomic():
+            activity.log_note(
+                acte.chantier, None,
+                f'{acte.reference or T.TITRES[acte.type]} '
+                f'({T.TITRES[acte.type]}, version {acte.version}) signé à '
+                f'distance par {acte.signataire_nom}, depuis le lien envoyé '
+                f'par WhatsApp.')
+    except Exception:  # noqa: BLE001 — la signature est déjà enregistrée
+        # Le client ne reçoit pas une erreur pour un document bien signé.
+        logger.warning("contrats : ligne d'historique non posée (acte %s)",
+                       acte.pk, exc_info=True)

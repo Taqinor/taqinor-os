@@ -9,8 +9,9 @@
  *
  * La page ne décide rien : `signable`, le titre, les noms et l'empreinte du
  * document lu viennent du serveur ; l'empreinte repart telle quelle avec la
- * signature (un acte refait entre-temps n'est pas signé). Elle s'affiche dans
- * la langue du lien (arabe : de droite à gauche).
+ * signature (un acte refait entre-temps n'est pas signé : la page le dit,
+ * recharge le document, et le formulaire ne revient qu'avec lui). Elle
+ * s'affiche dans la langue du lien (arabe : de droite à gauche).
  */
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
@@ -98,10 +99,12 @@ function Formulaire({ etat, token, t, onSigne, onPerime }) {
       onSigne(res.data)
     } catch (err) {
       setErreur(messageDuRefus(err, t))
-      // Document refait depuis la lecture : « j'ai lu » ne vaut plus, à recocher.
-      if (err?.response?.data?.code === 'document_modifie') setConsentement(false)
-      // Lien mort, acte déjà signé ou refait : la page relit ce que le serveur sert.
-      if ([404, 409].includes(err?.response?.status)) onPerime()
+      // Lien mort, acte déjà signé ou refait : la page relit ce que le serveur
+      // sert, et ce formulaire part avec le document qu'il accompagnait (nom,
+      // tracé et « j'ai lu » se refont sur le document relu).
+      if ([404, 409].includes(err?.response?.status)) {
+        onPerime(err?.response?.data?.code === 'document_modifie')
+      }
     } finally {
       setEnvoi(false)
     }
@@ -150,6 +153,8 @@ export default function ActePublicPage() {
   const [apercuKo, setApercuKo] = useState(false)
   const [tour, setTour] = useState(0)
   const [vientDeSigner, setVientDeSigner] = useState(false)
+  // Le document a été refait pendant la lecture du client : la page le lui dit.
+  const [refait, setRefait] = useState(false)
 
   useEffect(() => {
     let vivant = true
@@ -169,12 +174,24 @@ export default function ActePublicPage() {
     return () => { vivant = false }
   }, [token, tour])
 
-  const relire = useCallback(() => setTour((n) => n + 1), [])
+  // Relire le lien : le document affiché ne vaut plus. Rien ne se signe tant
+  // que le nouveau n'est pas à l'écran (sinon l'ancien texte resterait sous
+  // les yeux du client avec l'empreinte du nouveau prête à partir).
+  const relire = useCallback(() => {
+    setPdf(null)
+    setApercuKo(false)
+    setTour((n) => n + 1)
+  }, [])
   const onApercuKo = useCallback(() => setApercuKo(true), [])
   const onSigne = useCallback((nouvelEtat) => {
     setEtat(nouvelEtat)
     setVientDeSigner(true)
+    setRefait(false)
     relire() // le même lien sert désormais le PDF signé
+  }, [relire])
+  const onPerime = useCallback((documentRefait) => {
+    setRefait(!!documentRefait)
+    relire()
   }, [relire])
 
   const langue = etat?.langue === 'ar' ? 'ar' : 'fr'
@@ -209,10 +226,13 @@ export default function ActePublicPage() {
           </p>
         </header>
         {etat.statut === 'signe' ? <Signe etat={etat} vientDeSigner={vientDeSigner} t={t} /> : null}
+        {refait && etat.signable ? (
+          <p className="acte-public__erreur" role="alert">{t.modifie}</p>
+        ) : null}
         <Lecture etat={etat} pdf={pdf} apercuKo={apercuKo} onApercuKo={onApercuKo} t={t} />
         {/* On ne signe que ce qu'on a pu lire : pas de formulaire sans le document. */}
         {etat.signable && pdf ? (
-          <Formulaire etat={etat} token={token} t={t} onSigne={onSigne} onPerime={relire} />
+          <Formulaire etat={etat} token={token} t={t} onSigne={onSigne} onPerime={onPerime} />
         ) : null}
         {!etat.signable && etat.statut !== 'signe' ? (
           <p className="acte-public__note">{t.remis}</p>

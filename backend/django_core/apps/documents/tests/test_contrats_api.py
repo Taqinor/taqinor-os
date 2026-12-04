@@ -6,6 +6,7 @@ Run :
     powershell -File scripts/test-backend.ps1 -RestoreDb \
         -Modules "apps.documents.tests.test_contrats_api"
 """
+import base64
 import json
 from datetime import date
 from unittest import mock
@@ -400,6 +401,15 @@ class ApiContratsTests(TestCase):
             L.CHEMIN_PUBLIC.format(jeton=jeton) + 'signer/', corps,
             format='json', HTTP_USER_AGENT=self.AGENT)
 
+    @staticmethod
+    def _png_annonce(largeur, hauteur):
+        """Un tracé de quelques octets dont l'en-tête PNG annonce ces
+        dimensions."""
+        entete = (b'\x89PNG\r\n\x1a\n' + (13).to_bytes(4, 'big') + b'IHDR'
+                  + largeur.to_bytes(4, 'big') + hauteur.to_bytes(4, 'big')
+                  + b'\x08\x06\x00\x00\x00')
+        return 'data:image/png;base64,' + base64.b64encode(entete).decode()
+
     def _ecritures(self, requetes):
         return [q['sql'] for q in requetes
                 if q['sql'].lstrip().upper().startswith(
@@ -549,6 +559,26 @@ class ApiContratsTests(TestCase):
         self.assertEqual(self.v.chantier.activites.filter(
             body__contains='signé à distance').count(), 1)
 
+    def test_signer_a_distance_historique_en_panne_garde_la_signature(self):
+        """La ligne d'historique ne se pose pas (panne) : la signature, déjà
+        enregistrée, est rendue au client — jamais une erreur pour un document
+        bien signé. Un tracé aux dimensions d'un vrai cadre passe."""
+        acte = figer(self.v.acte(T.CONTRAT), T.EMIS)
+        jeton = L.jeton_public(acte)
+        corps = self._corps(
+            jeton, signature_client=self._png_annonce(3000, 540))
+        with mock.patch('apps.documents.contrats.rendu.pdf_de',
+                        return_value=self.FAUX_PDF), \
+                mock.patch.object(S, '_deposer_langue', return_value=[]), \
+                mock.patch('apps.installations.activity.log_note',
+                           side_effect=RuntimeError('panne')), \
+                self.assertLogs('apps.documents.public_views', 'WARNING'):
+            r = self._signer(jeton, corps)
+        self.assertEqual((r.status_code, r.data['statut']), (200, T.SIGNE))
+        self.assertEqual(self.v.acte(T.CONTRAT).statut, T.SIGNE)
+        self.assertFalse(self.v.chantier.activites.filter(
+            body__contains='signé à distance').exists())
+
     def test_signer_a_distance_depuis_le_lien_arabe(self):
         """Le lien arabe se signe sur l'empreinte du contenu arabe : celle
         du français y est refusée ; la preuve dit la langue lue."""
@@ -575,7 +605,9 @@ class ApiContratsTests(TestCase):
 
     def test_signer_a_distance_refuse_un_corps_invalide_sans_signer(self):
         """400 ``contenu_invalide`` : case non cochée, nom vide, signature
-        absente ou qui n'est pas un PNG, empreinte absente. Un corps qui n'est
+        absente, qui n'est pas un PNG ou qui annonce des dimensions géantes
+        (quelques octets qui épuiseraient la mémoire au rendu), empreinte
+        absente. Un corps qui n'est
         pas un objet JSON est refusé par le socle commun (400 lui aussi).
         Jamais 500, et l'acte reste émis."""
         echantillon = charger_echantillon('acte_public.json')
@@ -591,6 +623,8 @@ class ApiContratsTests(TestCase):
                    {**bon, 'signature_client':
                     'data:image/png;base64,' + 'A' * 40},
                    {**bon, 'signature_client': ['x']},
+                   {**bon, 'signature_client': self._png_annonce(60000, 60000)},
+                   {**bon, 'signature_client': self._png_annonce(9000, 10)},
                    {**bon, 'empreinte': ''}, {**bon, 'empreinte': 'e' * 65},
                    {}]
         for cle in bon:

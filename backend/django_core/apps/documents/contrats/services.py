@@ -40,6 +40,11 @@ from . import types as T
 logger = logging.getLogger(__name__)
 
 TAILLE_MAX_SIGNATURE = 2 * 1024 * 1024
+#: Dimensions qu'un tracé peut annoncer : très au-dessus du plus grand cadre
+#: de signature d'un écran (≈ 5 800 × 540 points), très en dessous de ce qui
+#: épuiserait la mémoire au rendu.
+COTE_MAX_SIGNATURE = 8192
+PIXELS_MAX_SIGNATURE = 8_000_000
 PREFIXE_SIGNATURE = 'data:image/png;base64,'
 
 
@@ -610,6 +615,22 @@ def _valider_trace(signature):
     if not octets.startswith(b'\x89PNG'):
         raise ErreurActe(T.CODE_CONTENU_INVALIDE,
                          'Signature : image PNG attendue.', 400)
+    # Quelques octets peuvent annoncer une image géante : la dessiner dans le
+    # PDF épuiserait la mémoire du serveur, à chaque lecture de l'acte.
+    dims = _dimensions_png(octets)
+    if dims and (max(dims) > COTE_MAX_SIGNATURE
+                 or dims[0] * dims[1] > PIXELS_MAX_SIGNATURE):
+        raise ErreurActe(T.CODE_CONTENU_INVALIDE,
+                         'Signature : image trop grande.', 400)
+
+
+def _dimensions_png(octets):
+    """(largeur, hauteur) qu'annonce l'en-tête d'un PNG, ou None s'il n'en a
+    pas (image tronquée : elle ne se dessine pas, donc ne coûte rien)."""
+    if len(octets) < 24 or octets[12:16] != b'IHDR':
+        return None
+    return (int.from_bytes(octets[16:20], 'big'),
+            int.from_bytes(octets[20:24], 'big'))
 
 
 def _valider_nom(nom):

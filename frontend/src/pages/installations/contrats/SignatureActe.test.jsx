@@ -261,23 +261,39 @@ describe('Signature à distance : la page publique d’un acte', () => {
     expect(screen.queryByRole('button', { name: /Signer le document/ })).toBeNull()
   })
 
-  it('409 document refait : message, relecture, et la case « j’ai lu » à recocher', async () => {
+  it('409 document refait : rien ne se signe tant que le nouveau document n’est pas à l’écran', async () => {
     apiMock.signerActePublic.mockRejectedValue(refusPublic('exemple_409_document_modifie', 409))
     const user = userEvent.setup()
     monter()
     await remplir(user)
     const refait = { ...etat(), version: 2, empreinte: 'b'.repeat(64) }
     apiMock.etatActePublic.mockResolvedValue({ data: refait })
+    // Le nouveau PDF met du temps à arriver (le serveur le refait).
+    let livrer
+    apiMock.pdfActePublic.mockImplementationOnce(() => new Promise((resolve) => { livrer = resolve }))
     await user.click(screen.getByRole('button', { name: /Signer le document/ }))
     expect(await screen.findByRole('alert')).toHaveTextContent(TEXTES.fr.modifie)
     await waitFor(() => expect(apiMock.pdfActePublic).toHaveBeenCalledTimes(2))
+    // L'état relu porte déjà la nouvelle empreinte : l'ancien document n'est plus
+    // affiché et le formulaire a disparu — on ne signe pas ce qu'on n'a pas lu.
+    expect(screen.queryByRole('button', { name: 'Document affiché' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Signer le document/ })).toBeNull()
+    await act(async () => { livrer({ data: PDF }) })
+    // Le nouveau document est là : formulaire neuf, tout est à refaire dessus.
+    expect(await screen.findByRole('button', { name: 'Document affiché' })).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent(TEXTES.fr.modifie)
+    expect(screen.getByLabelText(TEXTES.fr.nom)).toHaveValue('')
     expect(screen.getByRole('checkbox', { name: TEXTES.fr.consentement })).not.toBeChecked()
     // La signature suivante porte l'empreinte du document relu.
     apiMock.signerActePublic.mockResolvedValue({ data: etat('exemple_signe') })
-    await user.click(screen.getByRole('checkbox', { name: TEXTES.fr.consentement }))
+    await remplir(user)
+    apiMock.etatActePublic.mockResolvedValue({ data: etat('exemple_signe') })
     await user.click(screen.getByRole('button', { name: /Signer le document/ }))
     await waitFor(() => expect(apiMock.signerActePublic).toHaveBeenCalledTimes(2))
     expect(apiMock.signerActePublic.mock.calls[1][1].empreinte).toBe(refait.empreinte)
+    // Signé : l'avis « document mis à jour » n'a plus lieu d'être.
+    expect(await screen.findByRole('status')).toHaveTextContent(SIGNE_LE)
+    expect(screen.queryByText(TEXTES.fr.modifie)).toBeNull()
   })
 
   it('refus du serveur sans relecture : 400, 429 et réseau gardent le formulaire', async () => {
