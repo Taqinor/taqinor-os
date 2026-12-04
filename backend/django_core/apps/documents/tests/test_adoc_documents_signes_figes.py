@@ -13,6 +13,7 @@ Run :
     python manage.py test apps.documents.tests.test_adoc_documents_signes_figes -v2
 """
 import hashlib
+import io
 import itertools
 from datetime import date, timedelta
 from decimal import Decimal
@@ -20,6 +21,7 @@ from unittest.mock import patch
 
 import fitz
 from django.contrib.auth import get_user_model
+from django.core.management import call_command
 from django.test import TestCase
 from django.utils import timezone
 from rest_framework.test import APIClient
@@ -27,6 +29,10 @@ from rest_framework_simplejwt.tokens import AccessToken
 
 from apps.crm.models import Client
 from apps.documents import builders
+from apps.documents.contrats import services as S
+from apps.documents.contrats import types as T
+from apps.documents.tests.test_contrats_api import figer
+from apps.documents.tests.test_contrats_dossier import Vente
 from apps.ged import services as ged_services
 from apps.installations.models import Installation
 from apps.records.storage import fetch_attachment
@@ -318,3 +324,51 @@ class DocumentsSignesFigesTests(TestCase):
         self.chantier.refresh_from_db()
         builders.aligner_partage_portail_chantier(self.chantier)
         self.assertEqual({d.pk for d in partages(self.company, b)}, {pv.pk, bl.pk})
+
+
+class ActeRangeSeulementSiLaGedLePorteTests(TestCase):
+    """Dossier contractuel — le PDF rangé d'un acte n'est dit « à jour » que
+    si la GED porte bien CE PDF (GED et MinIO de test réels, rendu remplacé)."""
+
+    def test_depot_refuse_par_la_ged_ne_marque_pas_le_pdf_a_jour(self):
+        """Un document rangé sous rétention légale refuse toute nouvelle
+        version, sans lever : il garde l'ancien PDF (ici celui de l'acte émis,
+        non signé). Il n'est alors PAS marqué à jour — marqué, il serait servi
+        à la place de l'acte signé. L'acte reste servi par le rendu de son
+        contenu figé, le refus est dit (avertissement, échec compté par la
+        commande du déploiement) et le dépôt reprend dès la rétention levée.
+        ROUGE AVANT : aucun avertissement, PDF non signé servi comme signé."""
+        emis = figer(Vente(self).acte(T.CONTRAT), T.EMIS)
+        non_signe, signe = b'%PDF-1.4 acte emis', b'%PDF-1.4 acte signe'
+        self.assertEqual(
+            S._deposer_langue(emis, 'fr', emis.contenu, non_signe), [])
+        document = S.document_ged(emis)
+        document.legal_holds.create(company=emis.company, motif='Litige')
+        acte = figer(emis, T.SIGNE)
+
+        def commande():
+            sortie = io.StringIO()
+            call_command('rafraichir_pdfs_actes', stdout=sortie)
+            return sortie.getvalue().strip()
+
+        with patch('apps.documents.contrats.rendu.pdf_de',
+                   return_value=signe) as rendu:
+            avertissements = S._deposer_langue(acte, 'fr', acte.contenu, signe)
+            self.assertEqual(len(avertissements), 1)
+            self.assertIn("n'a pas pu être rangé", avertissements[0])
+            self.assertFalse(S.document_a_jour(
+                S.document_ged(acte), acte, acte.contenu))
+            self.assertEqual(document.versions.count(), 1)
+            # Servi : le rendu du contenu figé, jamais le PDF non signé rangé.
+            self.assertEqual(S.pdf_de_l_acte(acte, deposer=False), signe)
+            self.assertEqual(S.pdf_de_l_acte(acte), signe)
+            # Le français est refusé, l'arabe (jamais rangé) est déposé.
+            self.assertEqual(commande(), '1 PDF refait(s), 1 en échec.')
+            document.legal_holds.update(actif=False)
+            self.assertEqual(commande(), '1 PDF refait(s), 0 en échec.')
+            rendu.reset_mock()
+            self.assertEqual(S.pdf_de_l_acte(acte), signe)
+            rendu.assert_not_called()
+        self.assertTrue(S.document_a_jour(
+            S.document_ged(acte), acte, acte.contenu))
+        self.assertEqual(document.versions.count(), 2)

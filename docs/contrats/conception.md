@@ -227,6 +227,9 @@ existant ; le catalogue réel les range en prestations (D-APDF-4).
     et le range, le lien public le re-rend sans rien écrire, et `manage.py rafraichir_pdfs_actes` — lancée à chaque
     déploiement par `scripts/auto-deploy.sh`, en best-effort — refait d'un coup les PDF rangés périmés (GED et espace
     du client). **Tout changement du rendu qui doit atteindre les actes déjà rangés augmente `NIVEAU_RENDU`.**
+    Un dépôt que la GED refuse sans lever (rétention légale, signature en attente sur le document rangé) n'est
+    jamais marqué à jour (`services._deposer_langue`) : l'acte reste servi par le rendu de son contenu figé, le
+    refus est compté par la commande, et le dépôt reprend dès que le refus est levé.
   - Choix de conception pris sans question, à confirmer par Reda : les cases de paraphe retirées ; les formulations
     ci-dessus. Phrases nouvelles, en français et en arabe, à faire relire par le juriste et par un arabophone
     (`juridique.md` § 4, point 17). Aucune image de cachet n'est ajoutée.

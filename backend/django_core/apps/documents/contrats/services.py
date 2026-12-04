@@ -834,7 +834,8 @@ def deposer_pdfs(acte, user=None):
 def _deposer_langue(acte, langue, contenu, pdf, user=None):
     """Dépose le PDF figé d'une langue en GED (marqué de la version, du statut,
     de l'empreinte du contenu et du niveau du rendu) et le partage au portail.
-    Best-effort : rend les avertissements."""
+    La marque n'est posée que si la GED porte bien CE PDF. Best-effort : rend
+    les avertissements."""
     from apps.documents.builders import GED_CABINET_CHANTIERS
 
     from .rendu import NIVEAU_RENDU
@@ -853,6 +854,12 @@ def _deposer_langue(acte, langue, contenu, pdf, user=None):
             description='Acte du dossier contractuel, figé.',
             created_by=user if getattr(user, 'pk', None) else None,
             versionner_si_modifie=True)
+        if not ged_services.derniere_version_identique(
+                document, ged_services.compute_checksum(pdf)):
+            # La GED refuse sans lever (rétention légale, signature en attente
+            # sur le document) : il garde l'ancien PDF. Marqué à jour, il
+            # serait servi à la place du contenu figé re-rendu.
+            raise RuntimeError('nouvelle version du PDF refusée par la GED')
         document.custom_data = {
             **(document.custom_data or {}),
             'acte_statut': acte.statut, 'acte_version': acte.version,
