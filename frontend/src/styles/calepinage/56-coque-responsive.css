@@ -369,6 +369,8 @@
     display: none;
   }
   .cal-coque[data-expert='1'] .cal-coque-centre { overflow-y: auto; padding-bottom: var(--cal-tiroir); }
+  /* ACAL1815 — tiroir DÉPLIÉ (300 px) : le bas du panneau (message, bouton) défile au-dessus de lui, jamais dessous. */
+  .cal-coque[data-expert='1']:has(.cal-panneau-etape[data-tiroir='1'][data-deplie='1']) .cal-coque-centre { padding-bottom: 300px; }
   .cal-coque[data-expert='1'] .cal-coque-scene { flex: 1 0 auto; }
   .cal-coque[data-expert='1'] .cal-coque-scene .rp9-map-wrap:not([data-plein-ecran='1']) { min-height: 300px; }
   .cal-coque .cal-rail { position: relative; z-index: calc(var(--z-base) + 40); }

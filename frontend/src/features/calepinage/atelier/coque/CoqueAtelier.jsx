@@ -250,6 +250,8 @@ export default function CoqueAtelier({
   if (ongletVu !== cleActive) { // ajustement au rendu (React : « state dérivé d'une valeur qui change »), sans effet
     setOngletVu(cleActive)
     if (lieu.state?.etapeChoisie !== true && !presentation && ongletDansLaFeuille(cleActive, expert)) setAvanceOuvert(true)
+    // ACAL1815 — téléphone + Expert : un lien vers un onglet ouvre le tiroir (réduit, son panneau mesurait 0 px).
+    if (lieu.state?.etapeChoisie !== true && !presentation && tiroir && expert && cleActive) setDeplie(true)
   }
 
   const choisirEtape = (cle) => {
