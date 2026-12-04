@@ -16,7 +16,7 @@ from .libelles import libelle
 TYPES = tuple(t for t, _, _ in c.PARCOURS)
 
 
-def _page(contenu, corps, *, paraphes=True, classe=''):
+def _page(contenu, corps, *, classe=''):
     langue = c.langue_de(contenu)
     titre_doc = c.esc(contenu.get('titre') or libelle('acte', langue))
     racine = ('<html lang="ar" dir="rtl">' if langue == 'ar'
@@ -31,7 +31,7 @@ def _page(contenu, corps, *, paraphes=True, classe=''):
         f'<!DOCTYPE html>{racine}<head><meta charset="utf-8">'
         f'<title>{titre_doc} — {c.esc(contenu.get("reference"))}</title>'
         f'<style>{style.css(langue)}</style></head><body class="{classe}">'
-        f'{filigrane}{c.pied(contenu, paraphes=paraphes)}'
+        f'{filigrane}{c.pied(contenu)}'
         f'{c.bandeau(contenu)}{c.parcours(contenu["type"], langue)}'
         f'<div class="corps">{corps}</div></body></html>')
     return c.isoler_latin(page) if langue == 'ar' else page
@@ -453,7 +453,7 @@ def cloture_garanties(contenu):
                 + '<div class="article plein"><div class="texte">'
                 + c.paragraphes(contenu['entretien']) + '</div></div>')
 
-    return _page(contenu, corps, paraphes=False, classe='cloture')
+    return _page(contenu, corps, classe='cloture')
 
 
 _RENDUS = {

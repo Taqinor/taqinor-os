@@ -272,6 +272,85 @@ class RenduHtmlTests(unittest.TestCase):
         self.assertLess(html.index('class="renvoi"'),
                         html.index('class="parties"'))
 
+    def test_cadre_societe_rempli_seul_sur_un_acte_emis(self):
+        """Fondateur, 04/12/2026 — « un document qui n'a besoin de rien » :
+        sur un acte émis ou signé, le cadre de la société nomme le
+        signataire, date l'émission et dit que le document l'engage sans
+        signature manuscrite ni cachet. Tout vient du contenu figé (ici sans
+        la clé ``brouillon``, comme un acte émis avant ce changement) : rien
+        à ré-émettre. Plus de « Signature et cachet », de mention manuscrite
+        ni de case de paraphe, en français comme en arabe."""
+        from apps.documents.contrats.rendu import composants
+        from apps.documents.contrats.rendu.libelles import libelle
+        for cle, langue, contenu in exemples_deux_langues():
+            with self.subTest(exemple=cle, langue=langue):
+                contenu = copy.deepcopy(contenu)
+                contenu.pop('brouillon', None)
+                contenu['societe']['representant'] = 'Amine EXEMPLE, Gérant'
+                html = html_de(contenu)
+                cadre = texte_html(html.split('class="signatures"')[1])
+                nom = (contenu['societe'].get('nom_court')
+                       or contenu['societe']['nom'])
+                quand = composants.date_longue(contenu['date_document'],
+                                               langue)
+                for attendu in ('Amine EXEMPLE, Gérant',
+                                libelle('emis_le', langue, date=quand),
+                                libelle('emis_sans_cachet', langue, nom=nom)):
+                    self.assertIn(texte_html(attendu), cadre)
+                corps = html.split('</style>', 1)[1]
+                for interdit in ('Signature et cachet', 'mention manuscrite',
+                                 'التوقيع والخاتم', 'بعبارة بخط اليد',
+                                 'deux exemplaires orig',
+                                 libelle('filigrane_projet', langue)):
+                    self.assertNotIn(interdit, corps)
+                self.assertNotIn('paraphe', html)
+
+    def test_cadre_societe_d_un_brouillon_ne_valide_rien(self):
+        """Un brouillon n'est pas émis : son cadre le dit (« PROJET —
+        document non émis ») et ne porte ni date d'émission ni engagement."""
+        from apps.documents.contrats.rendu.libelles import libelle
+        for cle, langue, contenu in exemples_deux_langues():
+            with self.subTest(exemple=cle, langue=langue):
+                contenu = copy.deepcopy(contenu)
+                contenu['brouillon'] = True
+                cadre = html_de(contenu).split('class="signatures"')[1]
+                self.assertIn('<div class="mention">'
+                              + libelle('filigrane_projet', langue), cadre)
+                self.assertNotIn('class="sceau"', cadre)
+                self.assertNotIn(libelle('emis', langue), cadre)
+
+    def test_cadre_client_formule_imprimee_puis_signature(self):
+        """Avant la signature, le cadre du client imprime la formule que sa
+        signature vaut et la façon de signer (en ligne ou sur place) : rien à
+        écrire à la main. Une fois signé, il porte la date et la preuve, plus
+        la formule. Le quitus n'a pas de cadre client."""
+        from apps.documents.contrats.rendu.libelles import libelle
+        formules = {'contrat_installation': 'mention_contrat',
+                    'pv_livraison': 'mention_livraison',
+                    'pv_reception': 'mention_reception'}
+        for (type_acte, cle), langue in itertools.product(
+                formules.items(), ('fr', 'ar')):
+            with self.subTest(type_acte, langue=langue):
+                contenu = exemple(type_acte)
+                contenu['brouillon'] = False
+                if langue == 'ar':
+                    from apps.documents.tests.test_contrats_arabe import (
+                        _arabiser)
+                    contenu = _arabiser(contenu)
+                mention = (f'<div class="mention">{libelle(cle, langue)} '
+                           f'{libelle("comment_signer", langue)}</div>')
+                self.assertIn(mention, html_de(contenu))
+                contenu['signatures']['client'] = {
+                    'image': SIG, 'nom': 'Youssef EL EXEMPLE',
+                    'signe_le': '2026-12-04', 'preuve': ' · signé à distance'}
+                signe = html_de(contenu)
+                self.assertNotIn(mention, signe)
+                self.assertEqual(signe.count('class="sceau"'), 2)
+        quitus = html_de(exemple('cloture_garanties'))
+        self.assertIn('class="sig seule"', quitus)
+        self.assertNotIn(libelle('le_client'),
+                         quitus.split('class="signatures"')[1])
+
 
 @tag('pdf')
 class RenduPdfTests(unittest.TestCase):
@@ -354,6 +433,26 @@ class RenduPdfTests(unittest.TestCase):
         _pages, texte = texte_pdf(pdf_de(contenu))
         self.assertIn('Youssef EL EXEMPLE', texte)
         self.assertIn('24 novembre 2026', texte)
+
+    def test_pdf_emis_sans_rien_a_signer_pour_la_societe(self):
+        """Rendu réel des quatre actes émis : le PDF dit que la société l'a
+        émis et s'y engage sans signature manuscrite ni cachet ; il ne
+        demande plus ni « Signature et cachet » ni mention manuscrite."""
+        from apps.documents.contrats.rendu.libelles import libelle
+        for cle, contenu in exemples():
+            with self.subTest(exemple=cle):
+                contenu = copy.deepcopy(contenu)
+                contenu['brouillon'] = False
+                _pages, texte = texte_pdf(pdf_de(contenu))
+                texte = re.sub(r'\s+', ' ', texte)
+                self.assertIn(libelle('emis'), texte)
+                self.assertIn(libelle(
+                    'emis_sans_cachet',
+                    nom=(contenu['societe'].get('nom_court')
+                         or contenu['societe']['nom'])), texte)
+                for interdit in ('Signature et cachet', 'mention manuscrite',
+                                 'PROJET'):
+                    self.assertNotIn(interdit, texte)
 
 
 def cloture_non_soldee(langue='fr'):

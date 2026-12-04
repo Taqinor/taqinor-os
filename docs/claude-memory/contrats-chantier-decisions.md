@@ -81,8 +81,22 @@ bien terminés, signé par le client (protection si le solde n'est pas payé), (
   numéro du client ; le lien ouvre le PDF sans compte pendant 30 jours et ne montre plus rien si l'acte est rouvert
   ou le chantier annulé ; le serveur n'envoie rien (`contrats/liens.py`, `public_views.py`). Il a aussi demandé
   d'ajouter « le cachet de TAQINOR » si on l'avait, sinon de ne rien ajouter : aucune image de cachet n'existe dans
-  le dépôt, la mémoire ni OneDrive, donc rien n'est ajouté. Le poser le jour où Reda en fournit une image nette
-  (case « Signature et cachet » de `rendu/composants.py::signatures`).
+  le dépôt, la mémoire ni OneDrive, donc rien n'est ajouté. Depuis le même jour (point suivant), plus aucun cadre
+  n'attend de cachet : si Reda fournit un jour une image nette, la poser dans `rendu/composants.py::_boite_societe`.
+
+- **Un acte qui n'a besoin de rien (04/12/2026)** : après le déploiement de l'envoi par WhatsApp, Reda : « le
+  contrat a encore l'emplacement pour signer et mettre le cachet TAQINOR, donc je dois encore l'imprimer, cacheter
+  et signer… je veux un document qui n'a besoin de rien » ; sur le cachet : « si tu ne l'as pas, ne rajoute rien,
+  laisse juste un PDF TAQINOR ». Le cadre de la société se remplit donc seul sur tout acte émis ou signé (signataire
+  nommé, « Émis électroniquement le … », « Ce document engage TAQINOR sans signature manuscrite ni cachet. ») ; le
+  cadre du client imprime la formule que sa signature vaut (plus de mention manuscrite) et dit « Signature en ligne,
+  depuis le lien reçu, ou sur place » ; « chaque partie en conservant un exemplaire » remplace « deux exemplaires
+  originaux » ; les cases de paraphe du pied de page sont retirées. Français et arabe. **Les actes déjà émis ou
+  signés sortent complets sans être ré-émis** : leur contenu figé ne bouge pas, seul le rendu change
+  (`rendu.NIVEAU_RENDU`), et le déploiement refait les PDF déjà rangés (`manage.py rafraichir_pdfs_actes`, dans
+  `scripts/auto-deploy.sh`). Interprétation de l'orchestrateur, à confirmer par Reda : les paraphes retirés et les
+  formulations (liste pour le juriste : `docs/contrats/juridique.md` § 4 point 17). Détail :
+  `docs/contrats/conception.md` § 9.
 
 - **Signature à distance (04/12/2026)** : le lien WhatsApp ouvre désormais une page (`/acte/<jeton>`, sans compte)
   où le client lit l'acte et le signe sur son téléphone. Trois réponses de Reda le 04/12 : (1) identité = son nom

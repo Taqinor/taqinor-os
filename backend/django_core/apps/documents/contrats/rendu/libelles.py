@@ -67,11 +67,16 @@ LIBELLES = {
         'signe_par': 'par {nom}',
         'alt_signature': 'signature',
         'fait_a': 'Fait à {lieu}, le {quand}',
-        'exemplaires': ', en deux exemplaires originaux, un pour chaque partie',
+        'exemplaires': ', chaque partie en conservant un exemplaire',
         'pour_societe': 'Pour {nom}',
-        'signature_cachet': 'Signature et cachet',
-        'paraphe_client': 'Client',
-        'paraphe_societe': 'Société',
+        # Cadre de la société : rien à signer ni à cacheter à la main
+        # (04/12/2026). Phrases à faire relire par un juriste.
+        'emis_le': 'Émis électroniquement le {date}',
+        'emis': 'Émis électroniquement',
+        'emis_sans_cachet': (
+            'Ce document engage {nom} sans signature manuscrite ni cachet.'),
+        'comment_signer': (
+            'Signature en ligne, depuis le lien reçu, ou sur place.'),
         # Mots communs des actes.
         'kwc': 'kWc',
         'installation_solaire': 'Installation solaire',
@@ -114,9 +119,9 @@ LIBELLES = {
         'garanties_intro': (
             'Elles commencent le jour de la réception des travaux.'),
         'conditions_du_contrat': 'Les conditions du contrat',
-        'mention_contrat': (
-            'Signature précédée de la mention manuscrite « Lu et approuvé, bon '
-            'pour accord »'),
+        # La formule que la signature du client vaut : imprimée, plus jamais
+        # à écrire à la main (04/12/2026).
+        'mention_contrat': 'Lu et approuvé, bon pour accord.',
         # Acte 2 — livraison.
         'h1_livraison': 'Procès-verbal de livraison du matériel',
         'chapeau_livraison': (
@@ -135,9 +140,7 @@ LIBELLES = {
             'ici, nous le corrigeons avant la pose.'),
         'paiement_cette_etape': 'Votre paiement à cette étape',
         'ce_que_vous_convenez': 'Ce que nous convenons ensemble',
-        'mention_livraison': (
-            'Signature précédée de la mention manuscrite « Reçu le matériel '
-            'ci-dessus »'),
+        'mention_livraison': 'Reçu le matériel ci-dessus.',
         'part_du_prix': '<b>{part}</b> du prix',
         'sommes_dues': 'les sommes dues à ce jour',
         'vous_avez_regle': (
@@ -175,9 +178,7 @@ LIBELLES = {
             'Vous avez réglé la totalité du prix. Il ne reste rien à payer.'),
         'solde_a_regler': 'Solde à régler à la réception',
         'ce_que_reception_change': 'Ce que la réception change',
-        'mention_reception': (
-            'Signature précédée de la mention manuscrite « Lu et approuvé, bon '
-            'pour réception »'),
+        'mention_reception': 'Lu et approuvé, bon pour réception.',
         # Acte 4 — clôture.
         'h1_cloture': 'Quitus et certificat de garantie',
         'chapeau_cloture': (
@@ -272,11 +273,16 @@ LIBELLES = {
         'signe_par': 'من طرف {nom}',
         'alt_signature': 'التوقيع',
         'fait_a': 'حُرِّر في {lieu}، بتاريخ {quand}',
-        'exemplaires': '، في نظيرين أصليين، لكل طرف نظير',
+        'exemplaires': '، ويحتفظ كل طرف بنسخة منه',
         'pour_societe': 'عن {nom}',
-        'signature_cachet': 'التوقيع والخاتم',
-        'paraphe_client': 'الزبون',
-        'paraphe_societe': 'الشركة',
+        # إطار الشركة: لا توقيع بخط اليد ولا خاتم (04/12/2026). عبارات
+        # تُعرض على مراجع يتقن العربية وعلى رجل قانون.
+        'emis_le': 'صدر إلكترونيًا بتاريخ {date}',
+        'emis': 'صدر إلكترونيًا',
+        'emis_sans_cachet': (
+            'تُلزِم هذه الوثيقة {nom} دون توقيع بخط اليد ولا خاتم.'),
+        'comment_signer': (
+            'يتم التوقيع عبر الرابط المتوصَّل به، أو بعين المكان.'),
         'kwc': 'kWc',
         'installation_solaire': 'منظومة شمسية',
         'conditions_particulieres': 'الشروط الخاصة',
@@ -316,8 +322,7 @@ LIBELLES = {
             'قبلتموه والذي يُعدّ جزءًا من العقد.'),
         'garanties_intro': 'تبدأ يوم تسلُّم الأشغال.',
         'conditions_du_contrat': 'شروط العقد',
-        'mention_contrat': (
-            'التوقيع مسبوقًا بعبارة بخط اليد: «قُرئ وصودق عليه، موافق»'),
+        'mention_contrat': 'قُرئ وصودق عليه، موافق.',
         'h1_livraison': 'محضر تسليم المعدات',
         'chapeau_livraison': (
             'وصلت معدات منظومتكم إلى منزلكم. تثبت هذه الوثيقة ما تم تسليمه '
@@ -334,9 +339,7 @@ LIBELLES = {
             'التركيب.'),
         'paiement_cette_etape': 'أداؤكم في هذه المرحلة',
         'ce_que_vous_convenez': 'ما نتفق عليه معًا',
-        'mention_livraison': (
-            'التوقيع مسبوقًا بعبارة بخط اليد: «توصلتُ بالمعدات المبيَّنة '
-            'أعلاه»'),
+        'mention_livraison': 'توصلتُ بالمعدات المبيَّنة أعلاه.',
         'part_du_prix': '<b>{part}</b> من الثمن',
         'sommes_dues': 'المبالغ المستحقة إلى غاية اليوم',
         'vous_avez_regle': 'أدّيتم {quoi}: لا شيء يُؤدّى عند التسليم.',
@@ -367,9 +370,7 @@ LIBELLES = {
         'regle_totalite': 'أدّيتم الثمن بكامله. لم يبقَ شيء للأداء.',
         'solde_a_regler': 'باقي الثمن الواجب أداؤه عند التسلُّم',
         'ce_que_reception_change': 'ما يغيّره التسلُّم',
-        'mention_reception': (
-            'التوقيع مسبوقًا بعبارة بخط اليد: «قُرئ وصودق عليه، صالح '
-            'للتسلُّم»'),
+        'mention_reception': 'قُرئ وصودق عليه، صالح للتسلُّم.',
         'h1_cloture': 'إبراء الذمة وشهادة الضمان',
         'chapeau_cloture': (
             'منظومتكم مؤدّاة ومضمونة وفي ملكيتكم. احتفظوا بهذه الوثيقة: فهي '
