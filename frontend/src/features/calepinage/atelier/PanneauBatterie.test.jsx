@@ -945,6 +945,25 @@ describe('PanneauBatterie — champs lisibles et refus en mots (ACAL1644)', () =
     expect(document.body.textContent).not.toMatch(/Batterie\.appareils|puissance continue kw/)
   })
 
+  it('ACAL1644 — une 2e fenêtre de charge dont la fin précède le début est refusée en mots sous « À », sans appel du serveur', async () => {
+    rendreExpert()
+    await screen.findByTestId('acal167-declaration')
+    fireEvent.change(document.getElementById('acal167-strategie'), { target: { value: 'decalage' } })
+    fireEvent.click(screen.getByTestId('acal792-ajouter-charge'))
+    fireEvent.click(screen.getByTestId('acal792-ajouter-charge'))
+    regler('acal792-charge-0-debut', 10)
+    regler('acal792-charge-0-fin', 14)
+    regler('acal792-charge-1-debut', 14)
+    regler('acal792-charge-1-fin', 10)
+    fireEvent.click(screen.getByTestId('acal167-enregistrer'))
+
+    const refus = await screen.findByTestId('acal792-charge-1-fin-erreur')
+    expect(refus).toHaveTextContent('La 2e fenêtre de charge : l’heure de fin doit suivre l’heure de début.')
+    expect(screen.queryByTestId('acal792-charge-0-fin-erreur')).toBeNull()
+    expect(calepinageApi.calepinages.enregistrerEntreeElectrique).not.toHaveBeenCalled()
+    expect(document.body.textContent).not.toMatch(/fenetres\.|charge\[1\]/)
+  })
+
   it('une fenêtre refusée est nommée « La 2e fenêtre de charge », sans chemin technique', async () => {
     calepinageApi.calepinages.enregistrerEntreeElectrique.mockRejectedValue({
       response: { status: 400, data: { 'batterie.fenetres.charge[1]': 'Batterie.fenetres.charge[1] : recouvre une fenêtre de décharge.' } },

@@ -7,7 +7,7 @@ import { formatNumber, formatPercent } from '../../../lib/format'
 import { Button, Card, Checkbox, Input, Label, Spinner, Stat } from '../../../ui'
 import { refusParChamp } from '../electrique/entreeElectrique'
 import { BoutonCalculer } from '../production/PanneauProduction'
-import { CHAMPS_BATTERIE, STRATEGIES, avertissementsDeclaration, bandeauRefus, corpsDeclaration, depuisEntree, garderMasques, refusEnMots } from './PanneauBatterie.helpers'
+import { CHAMPS_BATTERIE, STRATEGIES, avertissementsDeclaration, bandeauRefus, corpsDeclaration, refusLocalDeFenetres, depuisEntree, garderMasques, refusEnMots } from './PanneauBatterie.helpers'
 import { MotifAbsence } from '../MotifAbsence'
 import SemaineBatterie from './SemaineBatterie'
 import Pourquoi from '../commun/Pourquoi'
@@ -151,6 +151,12 @@ function DeclarationBatterie({ id, onRelancer, reserve = null, secours = null, s
     setErreurs({})
     setMessage(null)
     setAvertissements([])
+    const local = refusLocalDeFenetres(etat)
+    if (Object.keys(local).length) {
+      setErreurs({ ...local, declaration: bandeauRefus(local) })
+      setEnCours(false)
+      return
+    }
     let reponse = null
     calepinageApi.calepinages.enregistrerEntreeElectrique(id, corpsDeclaration(etat, entree), { suppressErrorToast: true })
       .then((res) => { reponse = res; return lire(etat) })
