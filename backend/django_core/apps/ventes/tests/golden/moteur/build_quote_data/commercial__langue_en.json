@@ -1,5 +1,5 @@
 {
-  "sha256": "a48b1f6df7ce11178af6339f972dcf3520f008f3eadff0b087c4bccd581cdbba",
+  "sha256": "4ae0560b958fe2e89f66d50c6ed36e06329b71a8c920779b18bf6f1fc4da8458",
   "cles": [
     "ref",
     "date",
@@ -122,6 +122,7 @@
     "delais",
     "devise",
     "montants_tranches",
+    "classe_par_role",
     "economie_ci",
     "jalons_paiement",
     "phrases_profil_ouvertes",

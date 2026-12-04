@@ -2524,6 +2524,7 @@
      "par_poste": [
       {
        "kwh_evites": 97451,
+       "libelle": "Énergie tranche 2",
        "mad": 138789.46,
        "mad_ttc": 166543.45,
        "poste": "tranche_2",
@@ -2538,6 +2539,7 @@
     "facture_apres": {
      "energie_par_poste": [
       {
+       "libelle": "Énergie, toutes tranches",
        "mad_ht": 202726.94,
        "mad_ttc": 243266.63,
        "poste": "tranche_1+tranche_2"
@@ -2548,6 +2550,7 @@
     "facture_avant": {
      "energie_par_poste": [
       {
+       "libelle": "Énergie, toutes tranches",
        "mad_ht": 341516.4,
        "mad_ttc": 409810.08,
        "poste": "tranche_1+tranche_2"
@@ -2736,19 +2739,19 @@
     },
     {
      "cle": "base_taille",
-     "source": "coût de vente HT ÷ économie HT (la base HT/TTC du document suit D-CIQ-3, economie_ci)",
+     "source": "coût de vente HT ÷ économie HT (la base HT/TTC du document suit celle de l'économie)",
      "statut": "estimation",
      "valeur": "HT"
     },
     {
      "cle": "pas_kwc",
-     "source": "D-CIQ-2",
+     "source": "taille étudiée par tranches de 5 kWc",
      "statut": "source",
      "valeur": 5
     },
     {
      "cle": "horizon_marginal_annees",
-     "source": "horizon marginal C&I unique, panneaux et batteries — 10 ans (moteur_ci/taille.py HORIZON_MARGINAL_CI ; D-CIQ-2 du 25/08, confirmé par le fondateur le 30/10/2026)",
+     "source": "un ajout (une tranche de 5 kWc de panneaux, ou une batterie) n'est retenu que s'il se rembourse en 10 ans au plus par l'économie qu'il ajoute — même règle pour les panneaux et les batteries (décision fondateur du 25/08, confirmée le 30/10/2026)",
      "statut": "source",
      "valeur": 10
     },
@@ -4709,23 +4712,41 @@
    "valeurs": {
     "batterie_souhaitee": null,
     "bill_kwh": null,
+    "categorie_commerciale": null,
+    "compteur_puissance_kva": null,
     "conso_mensuelle_kwh": "20000",
+    "contrat_electricite": null,
+    "equipements_hors_horaires": null,
     "ete_differente": false,
     "facture_ete": null,
     "facture_hiver": null,
+    "fermeture_mois": null,
     "gps_lat": null,
     "gps_lng": null,
+    "heure_debut": 7,
+    "heure_fin": 19,
     "inclinaison_deg": null,
+    "jours_ouverture": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6
+    ],
     "orientation": null,
     "pompe_actuelle_cv": null,
     "pompe_alim_actuelle": null,
     "pompe_debit_m3h": null,
     "pompe_hmt_m": null,
     "raccordement": "triphase",
+    "regime_equipes": null,
+    "reponses_categorie": null,
     "structure_pref": null,
     "structure_produit": null,
     "surface_toiture_m2": null,
     "taille_souhaitee_kwc": null,
+    "tva_recuperable": null,
     "type_installation": "industriel",
     "type_toiture": "bac_acier",
     "ville": "Casablanca",

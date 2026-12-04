@@ -67,6 +67,7 @@ Besoin en eau
 Volume déclaré
 Pompe actuelle
 Cultures
+Débit souhaité
 Volume par jour (m³/jour)
 Mois de pointe
 Non renseigné
