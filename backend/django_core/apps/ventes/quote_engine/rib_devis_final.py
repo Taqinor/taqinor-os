@@ -48,8 +48,8 @@ def drapeaux_rendu(devis, data) -> dict:
     """Les drapeaux « nouveaux rendus » du builder
     (``regles_calcul.drapeaux_nouveaux_rendus``) et celui du RIB."""
     from apps.ventes.domain.regles_calcul import drapeaux_nouveaux_rendus
-    from .ci.onepage import drapeaux_pdf_lot10  # ACAL1217 (reprise) : étude vide, coupure 06/12/2026
-    return {**drapeaux_nouveaux_rendus(devis), **drapeau_rib(devis, data), **drapeaux_pdf_lot10(devis)}
+    from .ci.onepage import drapeau_pdf_lot10_rendu  # ACAL1217 (reprise) : étude vide, coupure 06/12/2026
+    return {**drapeaux_nouveaux_rendus(devis), **drapeau_rib(devis, data), **drapeau_pdf_lot10_rendu(devis, data)}
 
 
 def ligne_rib(d) -> str:

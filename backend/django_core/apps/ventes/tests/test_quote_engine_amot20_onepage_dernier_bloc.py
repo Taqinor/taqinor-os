@@ -233,6 +233,29 @@ class OnepageAdresseTelephoneAcal1217Tests(SimpleTestCase):
         apres = NS(statut='envoye', date_envoi=datetime(2026, 12, 6), regles_calcul=14)
         self.assertEqual(drapeaux_pdf_lot10(apres), {'pdf_lot10_neuf': True})
 
+    def test_drapeau_pdf_lot10_dans_la_charge_seulement_si_le_rendu_change(self):
+        """La clé n'entre dans la charge utile que si un lecteur la lit : étude vide ET une-page ou
+        agricole ; un devis envoyé avant le 06/12/2026 ne la reçoit jamais (rendu reçu, à l'octet)."""
+        from datetime import datetime
+        from types import SimpleNamespace as NS
+        from apps.ventes.quote_engine.rib_devis_final import drapeaux_rendu
+        brouillon = NS(statut='brouillon', date_envoi=None, mode_installation='residentiel')
+        agricole = NS(statut='brouillon', date_envoi=None, mode_installation='agricole')
+        envoye = NS(statut='envoye', date_envoi=datetime(2026, 12, 5), regles_calcul=14,
+                    mode_installation='residentiel')
+        neuf = {'pdf_lot10_neuf': True}
+        for devis, data, attendu in (
+                (brouillon, {'etude': {}, 'pdf_mode': 'onepage'}, neuf),
+                (agricole, {'etude': {}, 'pdf_mode': 'full'}, neuf),
+                (None, {'etude': {}, 'pdf_mode': 'onepage'}, neuf),
+                (brouillon, {'etude': {'kwc': 5}, 'pdf_mode': 'onepage'}, {}),
+                (brouillon, {'etude': {}, 'pdf_mode': 'full'}, {}),
+                (brouillon, {}, {}),
+                (envoye, {'etude': {}, 'pdf_mode': 'onepage'}, {})):
+            with self.subTest(devis=devis, data=data):
+                self.assertEqual({k: v for k, v in drapeaux_rendu(devis, dict(data)).items()
+                                  if k == 'pdf_lot10_neuf'}, attendu)
+
     def test_migration_0164_marque_les_etudes_non_vides_seulement(self):
         import importlib
         mod = importlib.import_module('apps.ventes.migrations.0164_acal1217_pdf_historique_lot10')
