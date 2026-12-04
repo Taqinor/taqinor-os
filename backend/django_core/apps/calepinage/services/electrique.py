@@ -1040,9 +1040,9 @@ def _designation(produit):
     """« Marque Nom » — purement descriptif, JAMAIS un prix (règle CAL6)."""
     if produit is None:
         return ''
-    marque = (getattr(produit, 'marque', '') or '').strip()
-    nom = (getattr(produit, 'nom', '') or '').strip()
-    return ('%s %s' % (marque, nom)).strip()
+    from .chaines import libelle_marque_nom
+
+    return libelle_marque_nom(produit)
 
 
 #: ACAL56 — les deux PROVENANCES possibles d'un matériel résolu. Une

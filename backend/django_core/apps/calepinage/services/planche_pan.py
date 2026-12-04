@@ -362,6 +362,11 @@ def _cotes_dessinees(distances, zones, vers_feuille):
             # Les deux lettres E et O se posent À DROITE de leur valeur : le bord gauche de la feuille est
             # déjà pris par les cotes verticales tournées.
             lx = max(lx, milieu + demi + 1.0) if dx >= 0 else milieu + demi + 1.0
+            # Lot 11 — la lettre ne passe jamais dans la colonne de légende : si, à droite de la valeur, elle
+            # dépasse le cadre du dessin, elle se pose À GAUCHE de la valeur (règle fixe, pas selon le toit).
+            largeur_lettre = 0.6 * 3.2
+            if lx + largeur_lettre > CADRE_DESSIN_MM[2]:
+                lx = milieu - demi - 1.0 - largeur_lettre
         else:
             milieu = (a[1] + b[1]) / 2.0
             ly = min(ly, milieu - demi - 1.0) if dy < 0 else max(ly, milieu + demi + 1.0 + 3.2)

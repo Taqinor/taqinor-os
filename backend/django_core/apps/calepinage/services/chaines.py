@@ -638,11 +638,20 @@ def batterie_du_calepinage(calepinage, donnees, materiel=None, company=None):
         'packs': packs, 'provenance': provenance, 'saisie': saisie,
         'specs': specs_batterie(produit, produit_onduleur=produit_onduleur,
                                 nb_packs=packs),
-        'designation': ('%s %s' % (
-            (getattr(produit, 'marque', '') or '').strip(),
-            (getattr(produit, 'nom', '') or '').strip())).strip(),
+        'designation': libelle_marque_nom(produit),
         'declaree': bool(saisie),
     }
+
+
+def libelle_marque_nom(produit):
+    """Le libellé UNIQUE « Marque Nom » d'un matériel (Lot 11) : la marque n'est
+    préfixée que si le nom du catalogue ne la porte pas déjà (« Huawei Huawei
+    SUN2000 » devenait « Huawei SUN2000 »). Purement descriptif, jamais un prix."""
+    marque = (getattr(produit, 'marque', '') or '').strip()
+    nom = (getattr(produit, 'nom', '') or '').strip()
+    if not marque or nom.casefold().startswith(marque.casefold()):
+        return nom
+    return ('%s %s' % (marque, nom)).strip()
 
 
 # ─────────────────────────────────────────────────────────── la conception

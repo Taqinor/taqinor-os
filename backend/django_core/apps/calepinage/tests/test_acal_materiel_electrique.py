@@ -793,3 +793,29 @@ class EntreeSuitLeModulePose(BaseMateriel):
         self.assertEqual(_lister_calepinages_au_module_divergent(
             Calepinage.objects.filter(pk=calepinage.pk).values_list(
                 'pk', 'roof_layout', 'resultat')), [calepinage.pk])
+
+
+class LibelleMarqueNomTest(SimpleTestCase):
+    """Lot 11 — « Marque Marque Modèle » : le nom du matériel imprimé ne répète
+    pas la marque quand la désignation du catalogue la porte déjà."""
+
+    def test_la_marque_deja_dans_le_nom_n_est_pas_repetee(self):
+        from types import SimpleNamespace
+        from apps.calepinage.services.electrique import _designation
+
+        produit = SimpleNamespace(marque='Huawei', nom='Huawei SUN2000-10KTL')
+        self.assertEqual(_designation(produit), 'Huawei SUN2000-10KTL')
+
+    def test_la_marque_absente_du_nom_est_ajoutee_une_fois(self):
+        from types import SimpleNamespace
+        from apps.calepinage.services.electrique import _designation
+
+        self.assertEqual(_designation(SimpleNamespace(marque='Huawei', nom='SUN2000')), 'Huawei SUN2000')
+        self.assertEqual(_designation(SimpleNamespace(marque='', nom='SUN2000')), 'SUN2000')
+
+    def test_le_libelle_de_la_batterie_passe_par_la_meme_fonction(self):
+        from types import SimpleNamespace
+        from apps.calepinage.services import chaines
+
+        self.assertEqual(chaines.libelle_marque_nom(SimpleNamespace(marque='Pylontech', nom='pylontech US5000')),
+                         'pylontech US5000')
