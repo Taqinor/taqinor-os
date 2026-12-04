@@ -1081,3 +1081,20 @@ unites:
     date: 2026-11-11
     dossier: docs/audits/2026-11-11-parcours-PF12.md
     notes: "Audit de PARCOURS (L2, 11/11/2026, base 3acfee4, fraîcheur 93f8626) : 1 408 fichiers de frontend/src passés aux détecteurs (1 656 catch, 1 081 .catch, 112 gestionnaires clavier, 418 champs numériques, 363 toasts d'erreur figés, 33 suppressErrorToast, 300 vidages d'état en échec, 52 glisser-déposer, 132 formulaires), puis quatre lectures (CRM, visites et calepinage ; ventes ; stock, chantiers et SAV ; composants partagés, GED, paramètres et administration), quatre vérificateurs frais, une seconde lentille sur les S1 et une critique de complétude (10 trous de plus) ; 100 constats, 46 prouvés par sonde de lecture du source jouée le 11/11 (toutes repro ; aucune pile ne servait main : aucun test, aucun navigateur), 54 lus ; gravités 1 S1, 45 S2, 54 S3. S1 : la fiche d'un ticket SAV garde le ticket précédent quand on en choisit un autre en vue scindée, et « Mettre à jour » écrit alors les champs du ticket A sur le ticket B (AERR25, AERR26 P0). D-AERR-1..2 ouvertes. Tâches AERR1-38, AERR50-93, AERR100-131 (114 posées, dont 3 GATED ; par plan : LEAD 22, CHANTIERS 14, FACTURATION 14, DEPLOY 13, STOCK 12, SAV 9, DEVIS 7, PARAMETRES 7, SECURITE 5, DOCUMENTS 4, ACQUISITION 2, ANALYSE 2, CALEPINAGE 2, GENERATEUR 1)."
+
+  - id: PF13
+    rang: 39
+    declencheur: passe-outre
+    titre: "Parcours PF13 « Le Directeur passe outre un gel par statut » : chaque gel (devis accepté ou figé, facture émise, paiement, avoir, bon de commande livré, acte signé, chantier clôturé, ticket SAV, lead signé, client à devis, fiche de recette) refuse-t-il toujours l'équipe, ne s'ouvre-t-il qu'au seul Directeur et seulement sur son oui, laisse-t-il une trace au journal, garde-t-il cohérents l'argent, le stock et les documents déjà remis au client, et l'écran pose-t-il la même question partout"
+    possede: []
+    perimetre_lu:
+      - "backend/django_core/core/passe_outre.py, backend/django_core/core/audit_registry.py, backend/django_core/apps/** (toute garde qui appelle passe_outre : ventes, facturation, installations, contrats, sav, crm, stock, calepinage), frontend/src/lib/passeOutre.js, frontend/src/api/axios.js, frontend/src/providers/ConfirmProvider.jsx, frontend/src/hooks/useHasPermission.js et les écrans qui offrent un geste gelé au Directeur"
+    coutures:
+      - "rôle ↔ est_directeur ↔ useEstDirecteur ; en-tête X-Taqinor-Passe-Outre ↔ accorde ↔ geste ; 409 marqué ↔ intercepteur ↔ dialogue commun ↔ rejeu de la même requête ; passe-outre ↔ journal ; geste forcé ↔ argent, stock, numéro légal, document déjà envoyé ou signé, effets automatiques (compensation)"
+    P: 4
+    I: 5
+    score: 20
+    niveau: L2
+    statut: à auditer
+    groupe: APOD
+    plan: docs/plans/PLAN_AUDIT_SECURITE.md
