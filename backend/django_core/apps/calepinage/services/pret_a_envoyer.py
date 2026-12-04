@@ -186,6 +186,15 @@ def _portes(calepinage):
     return [visite, approbation]
 
 
+def _pompage(calepinage):
+    """Lot 11 — vrai pour un calepinage de POMPAGE (marché agricole) : des
+    panneaux, une pompe, un variateur ; ni onduleur ni simulation de production
+    (le variateur n'est pas un onduleur). Le même prédicat que le rapport."""
+    from .rapport import est_pompage
+
+    return est_pompage(calepinage)
+
+
 def _simulation(calepinage):
     from .comparaison import (
         _hash_de_simulation, simulation_perimee_du_calepinage,
@@ -252,8 +261,9 @@ def _devis_lie(calepinage):
 
 def controles_de_porte(calepinage):
     """Les cinq contrôles de porte, dans l'ordre du contrat. Ne lève pas."""
-    return [*_portes(calepinage), _simulation(calepinage),
-            *_devis_lie(calepinage)]
+    # Lot 11 — un pompage ne produit aucune simulation : elle ne lui est pas demandée.
+    simulation = [] if _pompage(calepinage) else [_simulation(calepinage)]
+    return [*_portes(calepinage), *simulation, *_devis_lie(calepinage)]
 
 
 # ── ACAL858 — les contrôles ÉLECTRIQUES : l'état d'ACAL934 et les lignes
@@ -585,6 +595,8 @@ def controles_electriques(calepinage):
 
     Le verdict est celui de ``verdict_publiable`` (``_rapport_publication``
     en est le seul calcul : son matériel est gardé pour ACAL906)."""
+    if _pompage(calepinage):
+        return []  # lot 11 — ni onduleur, ni chaînes MPPT : le variateur n'est pas un onduleur
     from .electrique import CODE_FICHE_INCOMPLETE, CODE_POLYSTRING
     from .devis_retenu import conception_du_devis_lie  # ACAL1954
     from .troncons import troncons_du_calepinage
@@ -729,6 +741,9 @@ def _hypotheses_conso(consommation):
 
 def controles_du_resultat(calepinage):
     """ACAL859 — les quatre contrôles de résultat et de dossier. Ne lève pas."""
+    if _pompage(calepinage):
+        # Lot 11 — ni écart PVGIS, ni ombrage simulé, ni hypothèses de consommation : seules les pièces.
+        return [_dossier_pieces(calepinage)]
     resultat = _resultat(calepinage)
     return [_ecart_pvgis(resultat.get('validation')),
             _ombrage_chiffre(resultat.get('cascade')),
@@ -954,6 +969,8 @@ def controle_un_seul_chiffre(calepinage):
     production de cette pose ? Jamais bloquant, ne lève pas."""
     from apps.ventes.selectors_calepinage import production_annoncee_du_devis
 
+    if _pompage(calepinage):
+        return []  # lot 11 — aucune production à imprimer pour un pompage
     libelle = 'Un seul chiffre de production'
     devis = getattr(calepinage, 'devis', None)
     if devis is None:
@@ -1001,6 +1018,8 @@ def controle_compatibilite(calepinage):
     from .electrique import entree_stockee, resoudre_materiel
     from .equipements import equipements_du_calepinage
 
+    if _pompage(calepinage):
+        return []  # lot 11 — pas d'onduleur : rien à apparier avec le panneau
     libelle = 'Compatibilité du matériel'
     company = getattr(calepinage, 'company', None)
     entree = entree_stockee(calepinage)

@@ -1393,3 +1393,35 @@ class PretAEnvoyerRouteTest(BaseApiCalepinage):
         # Relire le même document : aucune réécriture (même date de lecture).
         self.assertEqual(self.api.get(url).status_code, 200)
         self.assertEqual(Calepinage.objects.get(pk=calepinage.pk).dernier_verdict, verdict)
+
+
+EST_POMPAGE = 'apps.calepinage.services.rapport.est_pompage'
+
+
+class PompageSansOnduleurNiSimulationTest(SimpleTestCase):
+    """Lot 11 — un pompage n'a ni onduleur ni simulation de production : le
+    parcours « prêt à envoyer » ne les demande pas (le variateur n'est pas un
+    onduleur). Les autres calepinages gardent leurs contrôles."""
+
+    def test_porte_sans_simulation_pour_un_pompage(self):
+        from apps.calepinage.services import pret_a_envoyer as m
+
+        with mock.patch.object(m, '_portes', return_value=[]), \
+                mock.patch.object(m, '_devis_lie', return_value=[]):
+            with mock.patch(EST_POMPAGE, return_value=True):
+                codes = [c['code'] for c in controles_de_porte(_Calepinage(resultat=None))]
+            self.assertNotIn('simulation_fraiche', codes)
+            with mock.patch(EST_POMPAGE, return_value=False):
+                codes = [c['code'] for c in controles_de_porte(_Calepinage(resultat=None))]
+            self.assertIn('simulation_fraiche', codes)
+
+    def test_aucun_controle_onduleur_ni_production_pour_un_pompage(self):
+        from apps.calepinage.services import pret_a_envoyer as m
+
+        with mock.patch(EST_POMPAGE, return_value=True):
+            self.assertEqual(m.controles_electriques(_Calepinage()), [])
+            self.assertEqual(m.controle_compatibilite(_Calepinage()), [])
+            self.assertEqual(m.controle_un_seul_chiffre(_Calepinage()), [])
+            with mock.patch(DOSSIERS, return_value={'dossiers': []}):
+                codes = [c['code'] for c in m.controles_du_resultat(_Calepinage())]
+        self.assertEqual(codes, ['dossier_pieces'])
