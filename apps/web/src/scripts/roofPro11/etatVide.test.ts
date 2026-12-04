@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { JSDOM } from 'jsdom';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { consigneTrace, creerEtatVide, ETAPE_COINS, ETAPE_LOCALISER } from './etatVide';
+import { consigneFermeture, consigneTrace, creerEtatVide, ETAPE_COINS, ETAPE_LOCALISER } from './etatVide';
 import { monterFormesToit } from './formesToit';
 
 const MOT_SOURIS = /clic|clique/i;
@@ -93,5 +93,23 @@ describe('consigneTrace — la pilule d’état lit le pointeur (ACAL1808 revue)
     expect(src).toContain("consigneTrace('efface', pointeurTactile(window))");
     expect(src).toContain("consigneTrace('nouvelle-zone', pointeurTactile(window), fresh.label)");
     expect(src).not.toMatch(/setStatus\([`'][^)]*liquez/);
+  });
+});
+
+describe('consigneFermeture — après 3 coins, la consigne de fermeture lit le pointeur (ACAL1808)', () => {
+  const SOURIS = 'Double-cliquez (ou « Terminer ») pour fermer le toit et lancer le calcul.';
+  it('au doigt : « Terminer le tracé », ni clic ni double-clic', () => {
+    monter(true);
+    const t = consigneFermeture(SOURIS);
+    expect(t).not.toMatch(MOT_SOURIS);
+    expect(t).toContain('Terminer le tracé');
+  });
+  it('à la souris : le texte d’aujourd’hui, tel quel', () => {
+    monter(false);
+    expect(consigneFermeture(SOURIS)).toBe(SOURIS);
+  });
+  it('mapDraw passe par cette consigne aux trois endroits', () => {
+    const src = readFileSync(resolve(process.cwd(), 'src/scripts/roofPro11/mapDraw.ts'), 'utf8');
+    expect(src.match(/setStatus\(consigneFermeture\(t\.doubleClickToClose\)\)/g)).toHaveLength(3);
   });
 });
