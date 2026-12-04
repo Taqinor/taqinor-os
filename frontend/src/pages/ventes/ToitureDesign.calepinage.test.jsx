@@ -748,6 +748,20 @@ describe('ToitureDesign — mode calepinage (CAL37)', () => {
         .toHaveTextContent(/Enregistré à \d{2}:\d{2}/))
     })
 
+    it('Lot 11 — toit NEUF (aucun layout au boot) : le premier toit dessiné après un geste est « Modifications non enregistrées »', async () => {
+      calepinageApi.calepinages.designContext.mockResolvedValue(
+        reponseContrat('calepinage', 'calepinage_design_context'))
+      serializeLayout.mockReturnValue(null) // toit neuf : rien à sérialiser à l'ouverture
+      bootHydrate()
+      rendreCalepinage(CTX.calepinage.id)
+      await screen.findByRole('button', { name: /Enregistrer le calepinage/ })
+      await waitFor(() => expect(serializeLayout).toHaveBeenCalled())
+      fireEvent.pointerDown(document.body)
+      serializeLayout.mockReturnValue({ ...LAYOUT, result: { panels: 9 } }) // le toit vient d'être dessiné
+      await waitFor(() => expect(screen.getByTestId('cal-etat-enregistrement'))
+        .toHaveTextContent('Modifications non enregistrées'), { timeout: 5000 })
+    })
+
     it('T4-U4-015 — l’heure lue est l’heure SERVEUR de la version enregistrée, la même dans la session et à la réouverture', async () => {
       // La version servie a été enregistrée à 16:10 (heure serveur) ; la réponse de l'enregistrement arrive à 16:20 (en-tête
       // `Date`). Un renvoi à l'identique (« Aucun changement ») n'écrit aucune version : la barre et les Documents disent
