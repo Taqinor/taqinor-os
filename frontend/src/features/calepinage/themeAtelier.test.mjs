@@ -321,7 +321,7 @@ test('ACAL1977 : #rp9-map de la coque lit --cal-carte-fond', () => {
   const src = readFileSync(new URL('../../styles/calepinage/50-coque-atelier.css', import.meta.url), 'utf8')
   const r = regles(src.replace(/\/\*[\s\S]*?\*\//g, '')).find((x) => x.sel === '.cal-coque #rp9-map')
   assert.ok(r, 'règle `.cal-coque #rp9-map` absente')
-  assert.match(r.corps, /background-color:\s*var\(--cal-carte-fond\)/)
+  assert.equal(declarations(r.corps)['background-color'], 'var(--cal-carte-fond)')
 })
 
 /* Défauts d'écran prouvés en direct (preuves T5, 05/12/2026) : règles de feuille figées. */
@@ -358,7 +358,7 @@ test('ACAL1819 : au téléphone « Comparer » / « Filtres » sont sur la rang�
   assert.equal(outils.position, 'absolute')
   assert.equal(outils.right, '0')
   assert.equal(valeursFeuille(tel, '.cliste .cliste-outils > button').width, '44px')
-  assert.match(valeursFeuille(tel, '.cliste .cliste-recherche').width, /^calc\(100% - \d+px\)$/)
+  assert.equal(valeursFeuille(tel, '.cliste .cliste-recherche').width, 'calc(100% - 100px)')
 })
 
 test('ACAL1825 : « Nouveau calepinage » de la liste = bouton doré v2 (46 px, rayon 13, texte bleu nuit, graisse 700, ombre dorée)', () => {
