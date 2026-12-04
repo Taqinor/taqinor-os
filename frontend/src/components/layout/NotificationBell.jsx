@@ -491,7 +491,9 @@ export default function NotificationBell() {
       <button
         type="button"
         className="nb-btn"
-        aria-label={`Notifications (${total})`}
+        // « Notifications : 4 », pas « Notifications (4) » : axe-core 4.14 retire du nom ce qui est entre parenthèses,
+        // le chiffre de la pastille doit y être un mot (label-content-name-mismatch). Même forme que la cloche de Tâches.
+        aria-label={`Notifications : ${total > 99 ? '99+' : total}`}
         onClick={() => setOpen((v) => !v)}
       >
         <Bell size={19} aria-hidden="true" />

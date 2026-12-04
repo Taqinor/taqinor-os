@@ -372,7 +372,7 @@ sortie(1)`)
   apres.push(() => py(`from apps.notifications.models import Notification
 Notification.objects.filter(recipient_id=${co.id}).delete()`))
   const p = await ecran(page, suivi, testInfo, co.nom)
-  const cloche = p.getByRole('button', { name: /^Notifications \(\d+\)$/ }).first()
+  const cloche = p.getByRole('button', { name: /^Notifications : \d+\+?$/ }).first()
   const panneau = p.locator('.nb-panel')
   const lues = panneau.locator('.nb-item').filter({ hasText: `AERR127 lue` })
   const FIL = /\/api\/django\/notifications\/notifications\/\?/

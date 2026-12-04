@@ -16,6 +16,7 @@ validation : seules les contraintes DB not-null / unique / FK comptent).
 from __future__ import annotations
 
 import random
+import uuid
 from datetime import timedelta
 
 from django.core.management.base import BaseCommand, CommandError
@@ -25,8 +26,14 @@ from django.utils.text import slugify
 BATCH = 5000
 
 
-def _concrete_required_fields(model):
-    """Champs concrets à VALORISER : not-null, sans défaut, non auto, non pk."""
+def _concrete_required_fields(model, societe=False):
+    """Champs concrets à VALORISER : not-null, sans défaut, non auto, non pk.
+
+    ``societe=True`` y ajoute le FK ``company`` quand il est NULLABLE
+    (``crm.Lead``, ``ventes.Devis``) : n'étant pas « requis », il restait vide,
+    les lignes n'appartenaient à AUCUNE société et le compte de charge lisait
+    des listes vides (k6 rouge chaque nuit du 11/11 au 04/12/2026 : « Base
+    vide pour le compte de charge »)."""
     out = []
     for f in model._meta.get_fields():
         # M2M : jamais valorisé à la création (assignation directe interdite —
@@ -43,10 +50,19 @@ def _concrete_required_fields(model):
             continue
         if getattr(f, 'auto_now', False) or getattr(f, 'auto_now_add', False):
             continue
-        if getattr(f, 'null', False):
+        if getattr(f, 'null', False) and not (societe and f.name == 'company'):
             continue
         out.append(f)
     return out
+
+
+def _reference_devis(tag):
+    """``extra`` des devis : ``unique_together (company, reference)`` — dans UNE
+    société un mot Faker se répète ; référence unique, y compris d'un lancement
+    à l'autre (``seq`` repart de zéro à chaque lancement)."""
+    def extra(inst, seq):
+        inst.reference = f'{tag}-{uuid.uuid4().hex[:12]}'
+    return extra
 
 
 def _fake_scalar(field, faker, seq):
@@ -159,15 +175,16 @@ class Command(BaseCommand):
                 return list(model._default_manager.values_list(
                     'pk', flat=True)[:len(buffer)])
 
-        def seed(label, count, *, extra=None, seeding=None):
+        def seed(label, count, *, extra=None, seeding=None, societe=False):
             """Crée ``count`` lignes du modèle ``label`` en lots, FK résolues
             depuis ``pools`` (parents pré-remplis à la demande). Renvoie les pk
-            créés (ajoutés au pool)."""
+            créés (ajoutés au pool). ``societe`` : voir
+            ``_concrete_required_fields``."""
             seeding = seeding or set()
             if count <= 0:
                 return pools.get(label, [])
             model = django_apps.get_model(label)
-            fields = _concrete_required_fields(model)
+            fields = _concrete_required_fields(model, societe=societe)
             # Assure les pools des FK requises (récursif, borné).
             for f in fields:
                 if not (getattr(f, 'many_to_one', False)
@@ -244,8 +261,9 @@ class Command(BaseCommand):
         ulabel = f'{User._meta.app_label}.{User._meta.model_name}'
         seed(ulabel, options['users'], extra=user_extra)
 
-        seed('crm.lead', options['leads'])
-        seed('ventes.devis', options['devis'])
+        seed('crm.lead', options['leads'], societe=True)
+        seed('ventes.devis', options['devis'], extra=_reference_devis(tag),
+             societe=True)
         # Lignes de devis : trouve le modèle enfant portant une FK vers Devis.
         ligne_label = self._find_child('ventes', 'devis', django_apps)
         if ligne_label:

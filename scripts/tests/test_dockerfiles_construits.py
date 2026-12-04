@@ -211,21 +211,38 @@ class AutomergeDependabotTests(unittest.TestCase):
         texte = (ROOT / ".github/workflows/dependabot-automerge.yml").read_text(encoding="utf-8")
         wf = yaml.safe_load(texte)
         declencheurs = wf.get("on") or wf.get(True)
-        self.assertEqual(set(declencheurs), {"pull_request_target"})
+        # 04/12/2026 — GitHub bloque `pull_request_target` sur les depots publics depuis le
+        # 02/12/2026 (startup_failure) : `pull_request`, la voie documentee pour Dependabot.
+        self.assertEqual(set(declencheurs), {"pull_request"})
+        self.assertNotIn("pull_request_target:", texte)
         job = wf["jobs"]["automerge"]
         self.assertEqual(
             job["if"], "github.event.pull_request.user.login == 'dependabot[bot]'")
         self.assertEqual(wf["permissions"], {})
-        self.assertEqual(job["permissions"], {"contents": "write", "pull-requests": "write"})
+        self.assertEqual(job["permissions"], {"contents": "read", "pull-requests": "read"})
         self.assertNotIn("actions/checkout", texte)
         self.assertNotIn("pull_request.head", texte)
         etapes = job["steps"]
         meta = next(e for e in etapes if "fetch-metadata" in e.get("uses", ""))
         self.assertRegex(meta["uses"], r"dependabot/fetch-metadata@v\d+\.\d+\.\d+$")
-        fusion = next(e for e in etapes if "gh pr merge" in e.get("run", ""))
+        self.assertNotIn("DEPENDABOT_MERGE_TOKEN", str(job),
+                         "le job qui lance une action tierce ne detient jamais le jeton de fusion")
+        # La mise en file : un second job, sans action tierce, avec le secret Dependabot — le
+        # GITHUB_TOKEN ne peut pas alimenter une merge queue (PR #1403, jamais entree en file).
+        file_ = wf["jobs"]["mise-en-file"]
+        self.assertEqual(file_["needs"], "automerge")
+        self.assertEqual(file_["if"], "needs.automerge.outputs.securite == 'true'")
+        self.assertEqual(file_["permissions"], {})
+        self.assertFalse([e for e in file_["steps"] if "uses" in e], "aucune action dans ce job")
+        fusion = next(e for e in file_["steps"] if "gh pr merge" in e.get("run", ""))
         self.assertIn("gh pr merge --auto \"$PR_URL\"", fusion["run"])
         self.assertNotIn("--merge", fusion["run"])
-        cond = fusion["if"]
+        self.assertEqual(fusion["env"]["GH_TOKEN"], "${{ secrets.DEPENDABOT_MERGE_TOKEN }}")
+        # Sans le secret : echec dit, avant toute tentative — jamais un vert qui ne fusionne rien.
+        self.assertRegex(fusion["run"], r'(?s)if \[ -z "\$GH_TOKEN" \]; then.*::error::.*exit 1.*fi\s+gh pr merge')
+        tri = next(e for e in etapes if e.get("id") == "tri")
+        self.assertIn('securite=true', tri["run"])
+        cond = tri["if"]
         for garde in ("dependency-group == ''",
                       "contains(steps.meta.outputs.dependency-names, ',')",
                       "semver-patch", "semver-minor"):

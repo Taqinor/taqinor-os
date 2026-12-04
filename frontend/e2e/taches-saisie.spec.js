@@ -12,7 +12,7 @@ import { readFileSync } from 'node:fs'
 import { test, expect } from '@playwright/test'
 import {
   API, attendreAujourdhui, boutonGarder, chercherTaches, creerProjet, creerTaches, etatJournee, jourServeur, ligne, listerProjets,
-  lireTache, ouvrirEcran, reinitialiser, suffixe, titreUnique, toast,
+  lireTache, ouvrirEcran, poserObjectif, reinitialiser, suffixe, titreUnique, toast,
 } from './taches-aides'
 
 const boutonAjouter = (page) => page.getByRole('button', { name: 'Ajouter une tâche', exact: true }).first()
@@ -22,6 +22,7 @@ const champSaisie = (page) => feuilleSaisie(page).getByRole('textbox', { name: '
 /** Un projet actif de 2 tâches, pour que la journée ne soit pas vide (la carte « Reprendre » n'existe que sur une journée remplie). */
 async function journeeNonVide(page) {
   await reinitialiser(page)
+  await poserObjectif(page) // les 2 tâches sont attendues dans Proposé (`objectif − faites` lignes)
   const projet = await creerProjet(page, titreUnique('Chantier'))
   const taches = await creerTaches(page, [titreUnique('Appeler le fournisseur'), titreUnique('Relire le contrat')],
     { projet_id: projet.id })
@@ -169,6 +170,7 @@ test.describe('Tâches — saisie', () => {
 
   test('Coller mes listes : 4 collages deviennent 4 « Nouveau projet » (Moyenne) et 12 tâches', async ({ page }) => {
     await reinitialiser(page)
+    await poserObjectif(page)
     const s = suffixe()
     const listes = [
       [`Salon ${s}`, 'Réserver le stand', 'Imprimer les kakémonos', 'Préparer la démo onduleur'],
@@ -211,7 +213,7 @@ test.describe('Tâches — saisie', () => {
       }
     }
     const etat = await etatJournee(page)
-    expect(etat.lignes, 'le serveur propose au moins une tâche').toBeGreaterThan(0)
+    expect(etat.lignes, `le serveur propose au moins une tâche (faites ${etat.faites}, objectif ${etat.objectif})`).toBeGreaterThan(0)
     await expect(boutonGarder(page, etat.lignes)).toBeVisible()
   })
 

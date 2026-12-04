@@ -9,8 +9,8 @@
 // tests sont indépendants de l'ordre et rejouables.
 import { test, expect } from '@playwright/test'
 import {
-  API, annonce, attendreAujourdhui, boutonGarder, creerProjet, creerTaches, etatJournee, garderParApi, jourServeur, ligne, lireTache, ouvrirActions,
-  reinitialiser, section, titreUnique, toast,
+  annonce, attendreAujourdhui, boutonGarder, creerProjet, creerTaches, etatJournee, garderParApi, jourServeur, ligne, lireTache, ouvrirActions,
+  poserObjectif, reinitialiser, section, titreUnique, toast,
 } from './taches-aides'
 
 /** Le bouton de progression (R3-020) : son nom lu = son texte visible « {faites} sur {objectif}{ · essentiel f/p} »,
@@ -24,10 +24,10 @@ const progression = (page, { faites, objectif }, suite = '') => page.getByRole('
  *  ce jour, que « Tout effacer » ne touche pas : on lit l'état du serveur, on ne le suppose pas). */
 async function journeeDeQuatre(page, { gardees = false } = {}) {
   await reinitialiser(page)
-  // R3-029 — un objectif DIT (5) : la progression lit « {faites} sur 5 » ; à la valeur par défaut d'avant tout usage,
-  // elle ne dirait que « {faites} faite(s) » (C-24). Posé par la vraie route de Mon rythme.
-  const objectif = await page.request.post(`${API}/rythme/`, { data: { mode: 'pousser', objectif: 5 } })
-  expect(objectif.ok(), `objectif dit → HTTP ${objectif.status()}`).toBeTruthy()
+  // R3-029 — un objectif DIT : la progression lit « {faites} sur {objectif} » ; à la valeur par défaut d'avant tout
+  // usage, elle ne dirait que « {faites} faite(s) » (C-24). Posé par la vraie route de Mon rythme, au palier le plus
+  // haut pour que Proposé garde de la place au-dessus des activités ERP déjà closes ce jour (`poserObjectif`).
+  await poserObjectif(page)
   const projet = await creerProjet(page, titreUnique('Chantier'))
   const titres = ['Appeler le fournisseur', 'Commander les rails', 'Relire le contrat', 'Envoyer le devis']
     .map((t) => titreUnique(t))
@@ -61,7 +61,7 @@ test.describe('Tâches — la journée', () => {
     await attendreAujourdhui(page)
 
     // Proposé : autant de lignes que le serveur en rend (objectif − déjà faites), rien de gardé
-    expect(base.lignes, 'le serveur propose au moins une tâche').toBeGreaterThan(0)
+    expect(base.lignes, `le serveur propose au moins une tâche (faites ${base.faites}, objectif ${base.objectif})`).toBeGreaterThan(0)
     expect(base.lignes, "jamais plus que l'objectif restant").toBeLessThanOrEqual(base.objectif - base.faites)
     await expect(progression(page, base)).toBeVisible()
     const proposees = taches.filter((t) => base.taches.includes(t.id))

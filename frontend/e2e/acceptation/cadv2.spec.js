@@ -556,7 +556,7 @@ sortie(traiter_chaine_acceptation(timezone.now() + datetime.timedelta(days=14)))
   const notifs = listeDe(await lireJson(await page.request.get(`${API}/notifications/notifications/?page_size=100`, T), 'notifications'))
   expect(notifs.filter((n) => n.title === titre), 'UNE notification').toHaveLength(1)
   await page.goto('/dashboard')
-  await page.getByRole('button', { name: /^Notifications \(/ }).first().click()
+  await page.getByRole('button', { name: /^Notifications : / }).first().click()
   await expect(page.getByText(titre).first(), 'la cloche la montre').toBeVisible({ timeout: 30_000 })
   // Acompte RÉELLEMENT payé (facture d'acompte émise puis encaissée) : pas d'escalade, chaîne annulée.
   const l2 = await nouveauLead(page.request, `CADV112 ${m} Payee`)

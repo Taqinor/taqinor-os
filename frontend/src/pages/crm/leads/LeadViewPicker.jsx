@@ -37,10 +37,12 @@ export default function LeadViewPicker({
           type="button"
           variant="ghost"
           className="lvp-trigger"
-          aria-label={`Vues — vue active : ${activeName}`}
+          // le nom lu porte aussi le compteur affiché ; l'espace en tête du compteur sépare les deux textes pour le
+          // lecteur (sinon « Pipeline143 », un seul mot pour axe-core 4.14) et n'est pas rendu (début de ligne)
+          aria-label={`Vues — vue active : ${activeName} ${count}`}
         >
           <span className="lvp-name">{activeName}</span>
-          <span className="count-badge">{count}</span>
+          <span className="count-badge">{` ${count}`}</span>
           <ChevronDown aria-hidden="true" className="lvp-chevron" />
         </Button>
       </DropdownMenuTrigger>

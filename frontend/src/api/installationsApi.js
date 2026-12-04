@@ -123,8 +123,10 @@ const installationsApi = {
     api.get(`/installations/chantiers/${id}/recette-pompage/`),
   ouvrirRecettePompage: (id) =>
     api.post(`/installations/chantiers/${id}/recette-pompage/`, {}),
+  // L'écran dit lui-même le refus (sous le champ ou en bandeau, RecettePompageDialog) : le toast global le
+  // répéterait et, cliquable depuis AERR179, couvrirait « Enregistrer la fiche » au pied de la fenêtre (AGR624).
   updateRecettePompage: (recetteId, data) =>
-    api.patch(`/installations/recettes-pompage/${recetteId}/`, data),
+    api.patch(`/installations/recettes-pompage/${recetteId}/`, data, { suppressErrorToast: true }),
 
   // CH4 — pack de remise client (handover). GET aperçoit à blanc si absent.
   getPackRemise: (id) => api.get(`/installations/chantiers/${id}/pack-remise/`),

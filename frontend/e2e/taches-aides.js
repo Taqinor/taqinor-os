@@ -38,6 +38,15 @@ export async function reinitialiser(page) {
   await json(await page.request.patch(`${API}/reglages/`, { data: { erp_dans_journee: false } }), 'reglages')
 }
 
+/** Un objectif DIT au palier le plus haut (12, `PALIER_MAX` de `apps/taches/moteur/rythme.py`). Proposé rend
+ *  `objectif − faites` tâches, et « faites » compte aussi les activités ERP que le compte a closes ce jour — que
+ *  `tout-effacer/` ne touche pas. Dans la matrice complète du nocturne, les specs jouées avant celles-ci en closent
+ *  pour `demo_admin` : à l'objectif par défaut (5), Proposé était VIDE et tout test qui en attend une ligne échouait
+ *  (7 tests rouges chaque nuit du 20/11 au 04/12/2026). La progression lit alors « {faites} sur 12 ». */
+export async function poserObjectif(page, objectif = 12) {
+  await json(await page.request.post(`${API}/rythme/`, { data: { mode: 'pousser', objectif } }), 'objectif dit')
+}
+
 /** Le jour du SERVEUR (`AAAA-MM-JJ`) : celui de `aujourdhui/`, jamais l'horloge du test. */
 export async function jourServeur(page) {
   return (await json(await page.request.get(`${API}/aujourdhui/`), 'aujourdhui')).jour

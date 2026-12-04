@@ -13,7 +13,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import { test, expect } from '@playwright/test'
 import {
-  API, attendreAujourdhui, creerProjet, creerTaches, ouvrirEcran, reinitialiser, titreUnique,
+  API, attendreAujourdhui, creerProjet, creerTaches, ouvrirEcran, poserObjectif, reinitialiser, titreUnique,
 } from './taches-aides'
 
 const VIEWPORTS = [
@@ -38,6 +38,7 @@ const attendreFinDesAnimations = (page) => page.evaluate(() => Promise.all(
 /** Le jeu de départ commun : de quoi qu'aucun écran ne soit vide. */
 async function semer(page) {
   await reinitialiser(page)
+  await poserObjectif(page) // Proposé garde des lignes même si le compte a déjà des activités ERP closes ce jour
   const projet = await creerProjet(page, titreUnique('Chantier'), 3)
   const dansLeProjet = await creerTaches(
     page, ['Appeler le fournisseur', 'Commander les rails', 'Relire le contrat', 'Envoyer le devis'].map((t) => titreUnique(t)),

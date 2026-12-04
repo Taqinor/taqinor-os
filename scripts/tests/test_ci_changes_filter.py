@@ -651,5 +651,131 @@ class ReutilisationMergeQueueTests(unittest.TestCase):
         self.assertIn('fuzz_owners=""', bloc)
 
 
+class ApresFileTests(unittest.TestCase):
+    """APRES-FILE (fondateur, 04/12/2026) — le run `push` de `main` ne rejoue pas
+    le gate d'un commit que la merge queue vient de passer au vert ; sans preuve
+    (push direct, API, run de la file pas fini), il rejoue tout comme avant. Le
+    dump de base de test de `main` reste ecrit, et un manifeste de dependances
+    modifie garde le run complet (caches npm/pip de `main`)."""
+
+    @classmethod
+    def setUpClass(cls):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location(
+            "ci_push_apres_file", REPO_ROOT / "scripts" / "ci_push_apres_file.py")
+        cls.m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.m)
+        cls.jobs = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))["jobs"]
+
+    def _chercher(self, reponses, attente=120.0):
+        """`reponses` : sorties successives de l'appel API (la derniere se repete)."""
+        appels, pauses = [], []
+
+        def gh(*args):
+            self.assertIn("event=merge_group", args[0])
+            self.assertIn("head_sha=abc123", args[0])
+            appels.append(args[0])
+            return reponses[min(len(appels), len(reponses)) - 1]
+        ancien = self.m._gh
+        self.m._gh = gh
+        try:
+            run = self.m.chercher("o/r", "abc123", attente=attente, pause=15.0,
+                                  dormir=pauses.append)
+        finally:
+            self.m._gh = ancien
+        return run, len(appels), sum(pauses)
+
+    def test_run_vert_de_la_file_vaut_preuve(self):
+        run, appels, attendu = self._chercher(["777 completed success\n"])
+        self.assertEqual((run, appels, attendu), ("777", 1, 0))
+
+    def test_push_direct_sans_run_de_la_file_rejoue_tout(self):
+        run, appels, attendu = self._chercher([""])
+        self.assertEqual((run, appels, attendu), (None, 1, 0))
+
+    def test_run_rouge_de_la_file_rejoue_tout(self):
+        self.assertIsNone(self._chercher(["777 completed failure\n"])[0])
+        self.assertIsNone(self._chercher(["777 completed cancelled\n"])[0])
+
+    def test_run_encore_en_cours_est_attendu_puis_vaut_preuve(self):
+        run, appels, attendu = self._chercher(
+            ["777 in_progress null\n", "777 in_progress null\n", "777 completed success\n"])
+        self.assertEqual((run, appels, attendu), ("777", 3, 30.0))
+
+    def test_run_jamais_fini_rejoue_tout_apres_le_delai(self):
+        run, appels, attendu = self._chercher(["777 in_progress null\n"], attente=45.0)
+        self.assertIsNone(run)
+        self.assertEqual(attendu, 45.0)
+
+    def test_erreur_api_ne_fait_jamais_echouer(self):
+        def gh(*args):
+            raise OSError("réseau")
+        ancien = self.m._gh
+        self.m._gh = gh
+        try:
+            rc = self.m.main(["--repo", "o/r", "--sha", "abc123"])
+        finally:
+            self.m._gh = ancien
+        self.assertEqual(rc, 0)
+
+    def test_ci_yml_ne_saute_que_sur_push_de_main_avec_preuve(self):
+        script = _detect_step_script()
+        self.assertIn('if [ "$EVENT_NAME" = "push" ] && [ "$REF" = "refs/heads/main" ] '
+                      '&& [ "$run_all" = false ]; then', script)
+        self.assertIn('scripts/ci_push_apres_file.py --repo "$REPO" --sha "$PUSH_AFTER"', script)
+        bloc = script.split('if [ -n "$valide_par" ]; then', 1)[1].split("fi", 1)[0]
+        for surface in ("backend", "frontend", "web", "yanbow", "fastapi", "code",
+                        "deps", "images_prod"):
+            self.assertIn(f"{surface}=false", bloc)
+        self.assertIn('fuzz_owners=""', bloc)
+        self.assertIn("cache_seul=true", bloc)
+        self.assertIn("cache_seul", self.jobs["changes"]["outputs"])
+
+    def test_manifeste_de_dependances_modifie_garde_le_run_complet(self):
+        script = _detect_step_script()
+        m = re.search(r"""if grep -qE '([^']+)' <<< "\$changed"; then\n\s*echo "Push sur main : un manifeste""",
+                      script)
+        self.assertIsNotNone(m, "ci.yml : la regle des manifestes de dependances a disparu.")
+        rx = re.compile(m.group(1))
+        for chemin in ("frontend/package-lock.json", "frontend/package.json",
+                       "apps/web/package-lock.json", "apps/yanbow-web/package-lock.json",
+                       "backend/django_core/requirements.txt",
+                       "backend/django_core/requirements-dev.txt",
+                       "backend/fastapi_ia/requirements.txt"):
+            with self.subTest(chemin=chemin):
+                self.assertTrue(rx.search(chemin))
+        for chemin in ("backend/django_core/apps/crm/models.py", "frontend/src/main.jsx",
+                       "docs/requirements.md", "frontend/src/package.json.md"):
+            with self.subTest(chemin=chemin):
+                self.assertFalse(rx.search(chemin))
+
+    def test_seul_le_constructeur_du_dump_tourne_encore(self):
+        faux = {"backend": "false", "frontend": "false", "web": "false", "yanbow": "false",
+                "fastapi": "false", "code": "false", "allege": "false", "cache_seul": "true"}
+        cond = self.jobs["backend-testdb"]["if"]
+        self.assertTrue(_expr(cond, {}, {"changes": dict(faux, testdb_hit="")}),
+                        "ci.yml : le dump de main n'est plus ecrit apres une fusion.")
+        self.assertFalse(_expr(cond, {}, {"changes": dict(faux, testdb_hit="true")}))
+        self.assertFalse(_expr(cond, {}, {"changes": dict(faux, cache_seul="false",
+                                                          testdb_hit="")}))
+        for nom, job in self.jobs.items():
+            if nom not in ("changes", "backend-testdb"):
+                with self.subTest(job=nom):
+                    self.assertNotIn("cache_seul", str(job.get("if", "")))
+
+    def test_requis_verts_apres_la_file(self):
+        results = {j: "skipped" for j in _ALL_JOBS}
+        results.update(changes="success", **{"ci-image-check": "success",
+                                              "backend-testdb": "success"})
+        out = {"changes": {"backend": "false", "frontend": "false", "web": "false",
+                           "yanbow": "false", "code": "false", "cache_seul": "true"}}
+        for nom in REQUIS_ALIMENTES_PAR_CHANGES:
+            with self.subTest(requis=nom):
+                self.assertIn(_verdict(self.jobs, nom, results, out), ("success", "skipped"))
+        results["backend-testdb"] = "failure"
+        self.assertEqual(_verdict(self.jobs, "backend-tests", results, out), "failure",
+                         "ci.yml : un dump de main non ecrit doit rougir le run.")
+
+
 if __name__ == "__main__":
     unittest.main()
