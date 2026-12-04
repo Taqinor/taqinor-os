@@ -204,7 +204,7 @@ class FactureViewSet(OrdreTotalMixin, FactureCycleActionsMixin,
         if 'devise' not in serializer.validated_data:
             from apps.parametres.models import CompanyProfile
             save_kwargs['devise'] = (
-                getattr(CompanyProfile.get(company=company), 'devise_defaut', '')
+                getattr(CompanyProfile.lire(company=company), 'devise_defaut', '')
                 or 'MAD')
 
         # XFAC12 — escompte : si le corps n'en fournit pas, proposer les
@@ -212,7 +212,7 @@ class FactureViewSet(OrdreTotalMixin, FactureCycleActionsMixin,
         # reste prioritaire). NULL/absent des deux côtés = comportement actuel
         # inchangé (aucun escompte).
         from apps.parametres.models import CompanyProfile
-        profile = CompanyProfile.get(company=company)
+        profile = CompanyProfile.lire(company=company)
         if 'escompte_pct' not in serializer.validated_data and \
                 getattr(profile, 'escompte_pct_defaut', None) is not None:
             save_kwargs['escompte_pct'] = profile.escompte_pct_defaut
@@ -257,41 +257,65 @@ class FactureViewSet(OrdreTotalMixin, FactureCycleActionsMixin,
              portail) devient un refus français, plus une 500 non traduite.
         Chaque refus dépend de l'ÉTAT de la facture, pas du corps : 409
         ``ConflitEtat`` (ENF11, ``core/conflit_etat.py``), jamais un 400.
+
+        Passe-outre du directeur (règle fondateur du 03/12/2026) — ces quatre
+        refus sont des GELS PAR STATUT : pour le Directeur, le premier revient
+        marqué ``passe_outre`` avec l'effet annoncé (ce qui part avec elle, ce
+        que devient son numéro) ; sur l'en-tête, la facture est supprimée avec
+        ce qui en dépend (``apps/facturation/suppression.py``) et le geste est
+        journalisé. Sans l'en-tête, rien ne change pour personne.
         """
         from django.db import transaction
         from django.db.models import ProtectedError
+        from core import passe_outre
+        from apps.facturation import suppression
         from core.numbering import est_reference_provisoire
 
+        requete = getattr(self, 'request', None)
+        user = getattr(requete, 'user', None)
         # ACNC5 (C-ACNC-002) — gardes et suppression portent sur la ligne
         # RELUE SOUS VERROU : un DELETE qui croise « Émettre » attend son
         # verrou puis voit la facture émise, numérotée (409, rien d'effacé).
         with transaction.atomic():
+            if instance.devis_id:
+                # Même verrou de vente que l'annulation (vente puis facture) :
+                # deux gestes croisés se suivent, le stock n'est rendu qu'une fois.
+                from apps.ventes.domain.facturation_vente import verrouiller_vente
+                verrouiller_vente(instance.devis)
             instance = Facture.objects.select_for_update().get(pk=instance.pk)
+            statut_avant = instance.statut
+            gels = []  # les refus de l'équipe, dans leur ordre, mot pour mot
             if instance.statut != Facture.Statut.BROUILLON:
-                raise ConflitEtat({'detail': (
-                    'Seule une facture brouillon peut être supprimée. Une facture '
-                    'émise, en retard ou payée s\'ANNULE (elle porte un numéro '
-                    'légal et, le cas échéant, des encaissements).'
-                )})
+                gels.append(suppression.REFUS_NON_BROUILLON)
             if not est_reference_provisoire(instance.reference):
-                raise ConflitEtat({'code': 'reference_legale', 'detail': (
-                    f'Cette facture porte le numéro {instance.reference} : '
-                    'annulez-la (un numéro légal ne se supprime jamais).')})
+                gels.append(suppression.refus_reference_legale(instance))
             if instance.paiements.exists():
-                raise ConflitEtat({'detail': (
-                    'Cette facture porte au moins un paiement : la supprimer '
-                    'effacerait des encaissements réels. Annulez-la ou rejetez '
-                    'd\'abord ses paiements.'
-                )})
+                gels.append(suppression.REFUS_PAIEMENT)
+            if suppression.a_des_dependances_protegees(instance):
+                gels.append(suppression.REFUS_PROTEGEE)
             pk = instance.pk  # ACSV112 — Django remet ``pk`` à nul à la suppression
-            try:
-                instance.delete()
-            except ProtectedError:
-                raise ConflitEtat({'detail': (
-                    'Suppression impossible : cette facture est référencée par un '
-                    'avoir, une note de débit ou un paiement du portail client. '
-                    'Annulez-la plutôt que de la supprimer.'
-                )})
+            if gels:
+                inv = effet = None
+                if passe_outre.est_directeur(user):
+                    inv = suppression.inventaire(instance)
+                    bloque = suppression.blocage(instance, inv)
+                    if bloque is not None:  # une impasse : jamais proposée
+                        raise ConflitEtat(bloque)
+                    effet = suppression.effet(instance, inv)
+                passe_outre.franchir(
+                    gels[0], request=requete, objet=instance, action='delete',
+                    geste=(f'Suppression de la facture {instance.reference} '
+                           f'({instance.get_statut_display()})'),
+                    changes=suppression.changements(instance, inv) if inv else None,
+                    effet=effet)
+                suppression.supprimer(
+                    instance, inv or suppression.inventaire(instance),
+                    user=user, statut_avant=statut_avant)
+            else:
+                try:
+                    instance.delete()
+                except ProtectedError:
+                    raise ConflitEtat(suppression.REFUS_PROTEGEE)
             instance.pk = pk  # ACSV112 — mêmes abonnés que l'annulation d'un brouillon (sav, installations)
         facture_annulee.send(sender=Facture, instance=instance, company=instance.company)
 

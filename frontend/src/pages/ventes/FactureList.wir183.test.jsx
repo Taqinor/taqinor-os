@@ -151,10 +151,21 @@ describe('WIR183 — ZFAC1 : remettre en brouillon', () => {
   })
 
   it('n’est pas proposé sur une facture qui n’est pas émise', async () => {
+    // Passe-outre du directeur (03/12/2026) : le compte hérité « admin » est
+    // le Directeur ; la règle de l'ÉQUIPE se joue avec un Responsable.
+    const user = userEvent.setup()
+    renderList({ factures: [{ ...emise, statut: 'payee', montant_du: 0 }], role: 'responsable' })
+    await ouvrirMenu(user, 'FAC-2026-07-0001')
+    expect(screen.queryByTestId('remettre-brouillon')).toBeNull()
+  })
+
+  it('passe-outre : offert au Directeur sur une facture payée, la requête part sans question', async () => {
     const user = userEvent.setup()
     renderList({ factures: [{ ...emise, statut: 'payee', montant_du: 0 }] })
     await ouvrirMenu(user, 'FAC-2026-07-0001')
-    expect(screen.queryByTestId('remettre-brouillon')).toBeNull()
+    await user.click(await screen.findByTestId('remettre-brouillon'))
+    await waitFor(() => expect(api.remettreBrouillonFacture).toHaveBeenCalledWith(1))
+    expect(confirmSpy).not.toHaveBeenCalled()
   })
 })
 

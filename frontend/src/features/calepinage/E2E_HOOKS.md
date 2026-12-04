@@ -1126,3 +1126,10 @@ retiré plus un hook ajouté.
 | `cal-panneaux-disposition` | étape Panneaux — bloc repliable « Disposition » (réglages de pose). |
 | `cal-toit-plat-confirme` | étape Toit — tag « · confirmé » d'un toit plat dont la confirmation est enregistrée (ACAL1922). |
 | `cal-doc-sorties-apercu` | documents — bouton « Aperçu » d'une sortie technique (préfixe, suffixé du code de la sortie). |
+| `cal-catalogue-illisible` | bandeau de coque : « Catalogue des modules illisible » (motif servi, bouton « Réessayer » si réessayable). |
+| `cal-etape-panneaux` | bouton de l’étape Panneaux du rail (l’exemplaire de `cal-etape-<clé>` que le bandeau « à régler » vise pour y mener). |
+| `cal-a-regler-module` | bandeau de coque : ligne du module de panneau à régler ou retiré du catalogue (motif servi ; `data-ton` = `a-regler` ou `info`). |
+| `cal-puce-simulation-incomplete` | étape Panneaux : phrase de la puce disant qu’une simulation est incomplète (chiffres servis, jamais inventés). |
+| `cal-res-poste-motif` | étape Résultats : motif servi d’un poste de pertes (préfixe, suffixé du code du poste). |
+| `cal-res-mois-sans-conso` | étape Résultats : ligne « Consommation non tracée » de « Mois par mois » (motif d’absence servi, sinon phrase fixe). |
+| `cal-resultats-pied-motif` | étape Résultats : motif servi de la durée affiché dans le pied, avec son lien vers la donnée manquante. |

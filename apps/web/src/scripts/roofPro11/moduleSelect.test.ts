@@ -61,6 +61,9 @@ const CONTRAT = JSON.parse(readFileSync(fileURLToPath(new URL(
   endpoint: string;
   exemple: { modules: unknown[]; champs_requis: string[]; motif_liste_vide: string | null };
   exemple_vide: { modules: unknown[]; motif_liste_vide: string | null };
+  /** D-ACAL-169 (rejeu 2) — un pan neuf part du module de la conception, pas du panneau par défaut. */
+  exemple_conception_hors_panneau_par_defaut: { modules: unknown[]; motif_liste_vide: string | null };
+  exemple_avec_panneau_par_defaut: { modules: unknown[]; motif_liste_vide: string | null };
 };
 
 function carre(cote: number, lng0 = -7.6, lat0 = 33.5): LngLat[] {
@@ -573,6 +576,41 @@ describe('ACAL913 — le module de DÉPART d’un pan neuf', () => {
   it('sans catalogue : aucun module de départ (le 720 Wc de l’atelier reste NOMMÉ)', async () => {
     const { moduleDeDepart } = await import('./moduleSelect');
     expect(moduleDeDepart({ choisissables: [], grises: [], motifListeVide: null })).toBeNull();
+  });
+
+  // D-ACAL-169 (rejeu 2) — le calepinage 33 partait du 715 W, les 31/32 du 710 W : `poserDepart` passait la
+  // puissance de la conception, un pan ajouté et le compte cible n'en passaient aucune. Le départ est SERVI.
+  it('rejeu 2 : le départ servi (conception, défaut, catalogue) prime, avec ou sans puissance', async () => {
+    const { lireModulesDisponibles, moduleDeDepart } = await import('./moduleSelect');
+    for (const [cle, attendu] of [
+      ['exemple_conception_hors_panneau_par_defaut', 'produit-4141'],
+      ['exemple_avec_panneau_par_defaut', 'produit-4140'],
+      ['exemple', 'produit-4112'],
+    ] as const) {
+      const catalogue = lireModulesDisponibles(CONTRAT[cle]);
+      expect(catalogue.depart).toBe(attendu);
+      // La course d'hier : avec la puissance du devis, sans, ou avec une autre — le MÊME module.
+      for (const watt of [undefined, null, 710, 715, 580]) expect(moduleDeDepart(catalogue, watt)?.id).toBe(attendu);
+    }
+  });
+
+  it('rejeu 2 : un départ servi absent du choisissable retombe sur la règle d’avant', async () => {
+    const { lireModulesDisponibles } = await import('./moduleSelect');
+    const reponse = { ...CONTRAT.exemple, module_de_depart: { produitId: 999, origine: 'defaut', explication: null } };
+    expect(lireModulesDisponibles(reponse).depart).toBeNull();
+    expect(lireModulesDisponibles(CONTRAT.exemple_vide).depart).toBeNull();
+  });
+
+  it('rejeu 2 : un calepinage ENREGISTRÉ garde son panneau (aucun pan réécrit)', async () => {
+    const { lireModulesDisponibles, moduleDeDepart } = await import('./moduleSelect');
+    const { poserModuleDeDepart } = await import('./zones');
+    const depart = moduleDeDepart(lireModulesDisponibles(CONTRAT.exemple_conception_hors_panneau_par_defaut));
+    const pans = [{ moduleId: 'produit-4140' }, { moduleId: 'produit-4140' }] as unknown as AreaRecord[];
+    poserModuleDeDepart(pans, [{ geometry: { moduleId: 'produit-4140' } }], depart);
+    expect(pans.map((p) => p.moduleId)).toEqual(['produit-4140', 'produit-4140']);
+    const neufs = [{}] as unknown as AreaRecord[];
+    poserModuleDeDepart(neufs, [], depart);
+    expect(neufs[0].moduleId).toBe('produit-4141');
   });
 });
 

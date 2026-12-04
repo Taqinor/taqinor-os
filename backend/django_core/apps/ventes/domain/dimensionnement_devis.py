@@ -407,6 +407,27 @@ def lignes_vendues_de_l_option(devis, variante):
     return filter_lines_for_option(lignes_vendues(devis), option, devis=devis)
 
 
+def _compter_modules_du_devis(devis):
+    """Le NOMBRE de modules batterie des lignes réelles (0 = aucun).
+
+    Lecteurs en aval — une ligne BATTERIE : son rôle RANGÉ d'abord
+    (``domain.classe_ligne.est``, même lecture que la resynchronisation),
+    sinon les mots-clés d'hier. Un compte à 0 sur une batterie au nom muet
+    faisait écrire ``battery: None`` dans la cible d'« Appliquer », et la
+    resynchronisation (qui lit le rôle) SUPPRIMAIT la ligne de batterie."""
+    from apps.ventes.domain.classe_ligne import est
+    from apps.ventes.services import _is_battery
+
+    total = 0
+    # AMOT31 — lignes VENDUES de l'option avec (jamais une optionnelle).
+    for ligne in lignes_vendues(devis, 'avec'):
+        if not est(ligne, _is_battery, lambda li=ligne: _is_battery(
+                getattr(li, 'designation', '') or ''), devis=devis):
+            continue
+        total += int(_num(getattr(ligne, 'quantite', 0)))
+    return total
+
+
 def _lignes_produit_du_devis(devis):
     """Les LIGNES PRODUIT réellement facturées par ce devis, ou ``[]``.
 
@@ -440,6 +461,7 @@ def comptes_panneaux_valides(devis, option=None):
 
     Un devis sans aucune ligne panneau rend un ensemble VIDE (rien à
     comparer : jamais une alerte inventée). Lecture pure, ne lève jamais."""
+    from apps.ventes.domain.classe_ligne import est
     from apps.ventes.solar_classification import is_panel
 
     try:
@@ -455,8 +477,9 @@ def comptes_panneaux_valides(devis, option=None):
         if getattr(ligne, 'optionnelle', False):
             continue
         produit = getattr(ligne, 'produit', None)
-        if not is_panel(getattr(ligne, 'designation', '') or '',
-                        getattr(produit, 'nom', '') or ''):
+        # Lecteurs en aval — le rôle RANGÉ sur la ligne d'abord (``domain.classe_ligne``).
+        if not est(ligne, is_panel, lambda li=ligne, p=produit: is_panel(
+                getattr(li, 'designation', '') or '', getattr(p, 'nom', '') or ''), devis=devis):
             continue
         try:
             quantite = int(round(float(getattr(ligne, 'quantite', 0) or 0)))
@@ -575,6 +598,7 @@ def capacite_batterie_des_lignes(devis, lignes=None):
     alors marqué ``retenu`` — jamais un marquage au hasard."""
     try:
         from apps.ventes.domain.catalogue import _is_battery
+        from apps.ventes.domain.classe_ligne import est
 
         capacite_kwh = 0.0
         source = (_lignes_produit_du_devis(devis) if lignes is None
@@ -583,7 +607,8 @@ def capacite_batterie_des_lignes(devis, lignes=None):
                         and getattr(li, 'quantite', None) is not None])
         for ligne in source:
             designation = getattr(ligne, 'designation', '') or ''
-            if not _is_battery(designation):
+            # Lecteurs en aval — le rôle RANGÉ sur la ligne d'abord (``domain.classe_ligne``).
+            if not est(ligne, _is_battery, lambda d=designation: _is_battery(d), devis=devis):
                 continue
             quantite = _num(ligne.quantite)
             if quantite <= 0:
@@ -639,11 +664,13 @@ def module_batterie_du_devis(devis):
     catalogue (comportement inchangé)."""
     try:
         from apps.ventes.domain.catalogue import _is_battery, _parse_kwh
+        from apps.ventes.domain.classe_ligne import est
 
         capacites = {}  # calibre (kWh, ouvert par la 1re ligne) -> capacité
         for ligne in lignes_vendues(devis, 'avec'):
             designation = getattr(ligne, 'designation', '') or ''
-            if not _is_battery(designation):
+            # Lecteurs en aval — le rôle RANGÉ sur la ligne d'abord (``domain.classe_ligne``).
+            if not est(ligne, _is_battery, lambda d=designation: _is_battery(d), devis=devis):
                 continue
             quantite = _num(ligne.quantite)
             if quantite <= 0:
@@ -817,8 +844,9 @@ def _echelle_paliers_batterie(devis):
     if conso_annuelle <= 0:
         return []
 
-    mensuel = productible_mensuel(ville=entrees['ville'], lat=entrees['lat'],
-                                  lon=entrees['lon'])
+    from apps.ventes.domain.entrees import kwargs_moteur_de_l_etude  # angle rangé de l'étude (03/12/2026)
+    mensuel = productible_mensuel(ville=entrees['ville'], lat=entrees['lat'], lon=entrees['lon'],
+                                  angle_deg=kwargs_moteur_de_l_etude(entrees, devis)['angle_deg'])
     if not mensuel:
         return []
     productibles, _source = mensuel
@@ -907,9 +935,8 @@ def _echelle_paliers_batterie(devis):
     if not cibles:
         return []
 
-    from apps.ventes.domain.entrees import kwargs_moteur_ombre
-    etude_kwargs = dict(kwargs_moteur_ombre(entrees),
-                        conso_kwh_mensuelles=conso)  # RSIZ7 : + ombrage
+    etude_kwargs = dict(kwargs_moteur_de_l_etude(entrees, devis),
+                        conso_kwh_mensuelles=conso)  # RSIZ7 : + ombrage ; angle rangé (03/12/2026)
 
     sondes = {}
 

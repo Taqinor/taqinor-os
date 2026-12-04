@@ -900,8 +900,12 @@ def create_installation_from_devis(devis, user, company):
     # quelle que soit la puissance. Les autres types : inchangé (par kWc).
     # CIQ613 — le régime vient du noyau sourcé (core.reglementaire) avec les
     # surcharges société : kWc DC, kW AC des onduleurs de la nomenclature
-    # gelée (C&I seulement), niveau de tension (CIQ610), hors réseau. Un
-    # chantier C&I à puissance inconnue reçoit « à qualifier ».
+    # gelée, niveau de tension (CIQ610), hors réseau. Un chantier C&I à
+    # puissance inconnue reçoit « à qualifier ».
+    # Décision du fondateur (02/12/2026) : la puissance retenue est la PLUS
+    # PETITE des deux (panneaux, onduleurs) pour TOUT marché — 12 kWc de
+    # panneaux derrière un onduleur de 10 kW = déclaration ; les onduleurs
+    # de la nomenclature sont donc transmis pour chaque chantier.
     from .regime import kw_ac_onduleurs, suggest_for_company
     raccordement_reseau = (
         Installation.RaccordementReseau.HORS_RESEAU
@@ -912,11 +916,10 @@ def create_installation_from_devis(devis, user, company):
         None if type_install == Installation.TypeInstallation.RESIDENTIEL
         else lead)
     bom = _freeze_bom(devis)
-    est_ci = type_install == Installation.TypeInstallation.INDUSTRIEL
     regime_suggere = suggest_for_company(
         _puissance_from(devis, lead), company,
         hors_reseau=raccordement_reseau is not None,
-        kw_ac=kw_ac_onduleurs(bom, company) if est_ci else None,
+        kw_ac=kw_ac_onduleurs(bom, company),
         niveau=niveau_tension, type_installation=type_install)
 
     # Installateur par défaut (N66) : celui configuré en Paramètres, sinon le

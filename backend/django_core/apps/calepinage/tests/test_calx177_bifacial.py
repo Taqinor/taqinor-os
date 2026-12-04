@@ -78,7 +78,7 @@ class MonofacialTest(unittest.TestCase):
         rendue, etape = bifacial.appliquer(
             SERIE, contexte_de(ALBEDO_SAISONNIER, fiche=FICHE_MONOFACIALE))
         self.assertTrue(etape['motif_omission'])
-        self.assertIn('MONOFACIAL', etape['motif_omission'])
+        self.assertIn('monofacial', etape['motif_omission'])
         self.assertNotIn('Champ manquant', etape['motif_omission'])
         self.assertIs(rendue, SERIE)
         self.assertIsNone(etape['source'])
@@ -88,7 +88,7 @@ class MonofacialTest(unittest.TestCase):
         _, etape = bifacial.appliquer(
             SERIE, contexte_de(ALBEDO_SAISONNIER, fiche=FICHE_MONOFACIALE,
                                plans=[{}]))
-        self.assertIn('MONOFACIAL', etape['motif_omission'])
+        self.assertIn('monofacial', etape['motif_omission'])
         self.assertNotIn('hauteur de pose', etape['motif_omission'])
 
 
@@ -298,7 +298,7 @@ class DansLaChaineTest(unittest.TestCase):
         _, cascade = appliquer_chaine(SERIE, contexte)
         etape = next(ligne for ligne in cascade['etapes']
                      if ligne['etape'] == 'bifacial')
-        self.assertIn('MONOFACIAL', etape['motif_omission'])
+        self.assertIn('monofacial', etape['motif_omission'])
         self.assertIsNone(etape['kwh_apres'])
 
     def test_l_etape_ne_publie_aucune_cle_de_l_ordonnanceur(self):

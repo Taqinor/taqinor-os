@@ -34,6 +34,9 @@ _RESIDENTIEL = _LIEU + (
     'facture_hiver', 'facture_ete', 'ete_differente', 'conso_mensuelle_kwh',
     'occupation_jour', 'raccordement', 'distributeur', 'roof_outline',
     'structure_pref', 'structure_produit',
+    # Fondateur 03/12/2026 — l'inclinaison de la fiche (et la toiture, qui dit si
+    # elle s'applique) entre dans la production (``inclinaison_residentielle``).
+    'type_toiture', 'inclinaison_deg',
     # Équipements (``crm.selectors.equipements_pour_lead``).
     'equip_piscine', 'equip_piscine_pompe_kw', 'equip_piscine_heures_jour',
     'equip_piscine_creneau', 'equip_voiture_electrique', 'equip_ve_km_semaine',
@@ -61,6 +64,8 @@ _CI = _LIEU + (
     # Informations (alertes internes : groupe, PV existant, cos φ, export).
     'groupe_electrogene', 'groupe_kva', 'groupe_litres_mois',
     'groupe_depense_mad_mois', 'pv_existant_kwc', 'cos_phi', 'export_ue_declare',
+    # ACAL1227 — facture d'été saisie mais non lue (``alerte_facture_ete_non_lue``).
+    'facture_ete', 'ete_differente',
     # Tracé du toit (bornes de taille, ``dimensionnement_devis``).
     'roof_outline',
 ) + _SOUHAITS

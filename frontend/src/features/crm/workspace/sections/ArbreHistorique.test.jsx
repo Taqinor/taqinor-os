@@ -1,5 +1,6 @@
 import { describe, it, expect, afterEach } from 'vitest'
 import { render, screen, cleanup, within } from '@testing-library/react'
+import { ReactReduxContext } from 'react-redux'
 import ArbreHistorique from './ArbreHistorique'
 import { entreeArbre } from './arbreEntree'
 
@@ -90,10 +91,25 @@ describe('ArbreHistorique — rendu', () => {
     expect(screen.getByText('WhatsApp')).toBeInTheDocument()
   })
 
-  it("l'heure suit le fuseau de la société : 00:23 UTC s'affiche 01:23 (comme « Recalculé le … à 1 h 23 »)", () => {
-    render(<ArbreHistorique
-      historique={[act('whatsapp', { id: 5, created_at: '2026-11-27T00:23:00+00:00' })]}
-    />)
-    expect(screen.getByText('01:23')).toBeInTheDocument()
+  // Le décalage du Maroc dépend de la version de tzdata/ICU du poste (UTC+0 ou UTC+1 selon la base) : le test ne
+  // code donc AUCUN décalage en dur pour lui. Le fuseau de la société est prouvé avec un fuseau que aucune base ne
+  // conteste (Asia/Tokyo, UTC+9 toute l'année) ; le défaut est comparé à la même API sur la même date.
+  const ENTREE = '2026-11-27T00:23:00+00:00'
+  const heureDans = (timeZone) => new Date(ENTREE)
+    .toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone })
+
+  it("l'heure suit le fuseau de la société (profil), jamais celui du poste : 00:23 UTC s'affiche 09:23 à Tokyo", () => {
+    const store = { getState: () => ({ parametres: { profile: { fuseau_horaire: 'Asia/Tokyo' } } }) }
+    render(
+      <ReactReduxContext.Provider value={{ store }}>
+        <ArbreHistorique historique={[act('whatsapp', { id: 5, created_at: ENTREE })]} />
+      </ReactReduxContext.Provider>,
+    )
+    expect(screen.getByText('09:23')).toBeInTheDocument()
+  })
+
+  it('sans profil, le fuseau par défaut est Africa/Casablanca (même heure que l’API Intl sur la même date)', () => {
+    render(<ArbreHistorique historique={[act('whatsapp', { id: 5, created_at: ENTREE })]} />)
+    expect(screen.getByText(heureDans('Africa/Casablanca'))).toBeInTheDocument()
   })
 })

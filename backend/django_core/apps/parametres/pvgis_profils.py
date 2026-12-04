@@ -27,9 +27,21 @@ par ville :
     https://re.jrc.ec.europa.eu/api/v5_3/DRcalc?lat={lat}&lon={lon}
         &month={1|4|7}&angle=30&aspect=0&global=1&outputformat=json
 
-``COURBES_REFERENCE`` stocke la forme horaire NORMALISÉE (part de l'énergie
-journalière par heure) et ``PRODUCTIBLE_MENSUEL_VILLE`` les 12 ``E_m`` par
+``COURBES_REFERENCE_30`` stocke la forme horaire NORMALISÉE (part de l'énergie
+journalière par heure) et ``PRODUCTIBLE_MENSUEL_VILLE_30`` les 12 ``E_m`` par
 ville — recopiés VERBATIM de ces réponses, jamais retouchés à la main.
+
+Plan supposé : 20° depuis le 03/12/2026 (décision fondateur)
+------------------------------------------------------------
+« change all my ERP default tilt to 20 degrees instead of 30 now » : partout
+où l'ERP SUPPOSE une inclinaison, il suppose ``PVGIS_ANGLE_DEG`` = 20° plein
+sud. Les tables COURANTES ``COURBES_REFERENCE`` / ``PRODUCTIBLE_MENSUEL_VILLE``
+sont celles relevées à 20° le 03/12/2026 (``pvgis_reference_20``, mêmes appels,
+seul ``angle`` change) ; les tables à 30° ci-dessous restent sous leur nom
+explicite pour les devis envoyés avant la coupure
+(``ventes.domain.regles_calcul.COUPURE_INCLINAISON_20``). Le plan d'un calcul
+se choisit par ``angle_deg`` (20 ou 30) ou, à défaut, par :func:`plan_suppose`
+posé par l'appelant qui connaît le devis ; sans rien : 20°.
 
 Regroupement des 32 villes en 10 courbes de référence
 -----------------------------------------------------
@@ -101,6 +113,8 @@ repli silencieux) et le même cache SYSTÈME que PV73 (``core.cache`` avec
 """
 from __future__ import annotations
 
+import contextlib
+import contextvars
 import datetime
 import json
 import logging
@@ -109,6 +123,8 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from zoneinfo import ZoneInfo
+
+from .pvgis_reference_20 import COURBES_REFERENCE_20, PRODUCTIBLE_MENSUEL_VILLE_20
 
 logger = logging.getLogger(__name__)
 
@@ -123,7 +139,10 @@ PVGIS_TIMEOUT_S = 6
 
 # Paramètres FIGÉS des appels live — identiques à ceux qui ont produit la table
 # de référence, sinon « live » et « référence » ne seraient pas comparables.
-PVGIS_ANGLE_DEG = 30      # inclinaison modules (°)
+# Inclinaison SUPPOSÉE des modules (°) : 20° depuis le 03/12/2026 (fondateur) ;
+# 30° avant, gardée pour les devis envoyés avant la coupure (voir la docstring).
+PVGIS_ANGLE_DEG = 20
+PVGIS_ANGLE_HISTORIQUE_DEG = 30
 PVGIS_ASPECT_DEG = 0      # azimut : 0 = plein Sud (convention PVGIS = maison)
 PVGIS_LOSS_PCT = 14       # pertes système PVGIS usuelles
 PVGIS_PVTECH = 'crystSi'
@@ -223,10 +242,10 @@ def decalage_maroc_h(quand=None):
     return int(round(decalage.total_seconds() / 3600.0))
 
 
-# ── Table de référence : 7 courbes horaires (parts de l'énergie du jour) ──────
+# ── Table de référence À 30° : courbes horaires (parts de l'énergie du jour) ──
 # Chaque liste = 24 valeurs, indice 0 = 00 h UTC, recopiées VERBATIM de la
 # réponse DRcalc de la ville d'ancrage (G(i) horaire / somme du jour).
-COURBES_REFERENCE = {
+COURBES_REFERENCE_30 = {
     'casa_atlantique': {
         'ancrage': 'Casablanca',
         'lat': 33.573, 'lon': -7.59,
@@ -422,12 +441,12 @@ COURBES_REFERENCE = {
     },
 }
 
-# ── Table de référence : productible mensuel PAR VILLE (kWh/kWc/mois) ─────────
+# ── Table de référence À 30° : productible mensuel PAR VILLE (kWh/kWc/mois) ───
 # ``e_m`` = 12 valeurs janvier→décembre, VERBATIM de PVcalc (peakpower=1).
 # ``e_y`` = total annuel PVGIS de la même réponse (contrôle de cohérence).
 # ``courbe`` = groupe de COURBES_REFERENCE qui porte la forme horaire.
 # Les clés sont déjà normalisées (minuscules, sans accent) — cf. _normaliser.
-PRODUCTIBLE_MENSUEL_VILLE = {
+PRODUCTIBLE_MENSUEL_VILLE_30 = {
     'casablanca': {
         'courbe': 'casa_atlantique',
         'lat': 33.573, 'lon': -7.59,
@@ -722,6 +741,179 @@ PRODUCTIBLE_MENSUEL_VILLE = {
         ],
     },
 }
+
+# ── Tables COURANTES (plan supposé de 20°, fondateur 03/12/2026) ─────────────
+# Mêmes clés, coordonnées, ancrages et groupes que les tables à 30° ; seuls
+# ``e_y`` / ``e_m`` et les trois formes horaires viennent du relevé à 20°
+# (``pvgis_reference_20``, VERBATIM).
+COURBES_REFERENCE = {groupe: dict(courbe, **COURBES_REFERENCE_20[groupe])
+                     for groupe, courbe in COURBES_REFERENCE_30.items()}
+PRODUCTIBLE_MENSUEL_VILLE = {cle: dict(entree, **PRODUCTIBLE_MENSUEL_VILLE_20[cle])
+                             for cle, entree in PRODUCTIBLE_MENSUEL_VILLE_30.items()}
+#: Inclinaison (°) → ``(productibles par ville, courbes par groupe)`` : les
+#: deux SEULS plans dont une table de référence existe.
+TABLES_PAR_ANGLE = {
+    PVGIS_ANGLE_DEG: (PRODUCTIBLE_MENSUEL_VILLE, COURBES_REFERENCE),
+    PVGIS_ANGLE_HISTORIQUE_DEG: (PRODUCTIBLE_MENSUEL_VILLE_30, COURBES_REFERENCE_30),
+}
+
+#: Le plan SUPPOSÉ du calcul en cours, posé par :func:`plan_suppose` (l'appelant
+#: qui connaît le devis) ; ``None`` ⇒ :data:`PVGIS_ANGLE_DEG`.
+_ANGLE_SUPPOSE = contextvars.ContextVar('pvgis_angle_suppose', default=None)
+
+
+def angle_suppose_deg():
+    """L'inclinaison SUPPOSÉE du calcul en cours (°) : celle posée par
+    :func:`plan_suppose`, sinon :data:`PVGIS_ANGLE_DEG` (20°, aperçus, leads,
+    devis neufs). Jamais une inclinaison déclarée : elle passe toujours devant."""
+    angle = _ANGLE_SUPPOSE.get()
+    return PVGIS_ANGLE_DEG if angle is None else angle
+
+
+def angle_de_table(angle_deg=None):
+    """``angle_deg`` ramené à un plan de table (20 ou 30) ; ``None`` ⇒
+    :func:`angle_suppose_deg`. Tout autre plan lève ``ValueError`` : aucune
+    table n'existe pour lui (jamais une interpolation)."""
+    if angle_deg is None:
+        return angle_suppose_deg()
+    angle = int(angle_deg) if float(angle_deg).is_integer() else float(angle_deg)
+    if angle not in TABLES_PAR_ANGLE:
+        raise ValueError('aucune table PVGIS de référence à %s°' % angle_deg)
+    return angle
+
+
+def angle_du_calcul(angle_deg=None):
+    """Fondateur 03/12/2026 (« Yes, add it ») — l'inclinaison d'un calcul :
+    ``None`` ⇒ :func:`angle_suppose_deg` ; sinon un nombre, 0 < angle ≤ 90
+    (``ValueError`` hors de cette plage). Un plan de table (20, 30) lit la
+    table ; tout autre plan (l'inclinaison DÉCLARÉE de la fiche) est demandé
+    à PVGIS au point de référence (:func:`_productible_hors_table`)."""
+    if angle_deg is None:
+        return angle_suppose_deg()
+    angle = int(angle_deg) if float(angle_deg).is_integer() else float(angle_deg)
+    if not 0 < angle <= 90:
+        raise ValueError('inclinaison hors plage : %s°' % angle_deg)
+    return angle
+
+
+def point_de_reference(ville):
+    """Fondateur 03/12/2026 — sans GPS, les DEUX points où la table de la
+    ville a été relevée : ``(cle, (lat, lon) du productible, (lat, lon) de la
+    courbe de son groupe, ancrage normalisé)``, ou ``None`` (ville inconnue).
+    Un plan sans table est demandé à PVGIS EXACTEMENT là : à 30°, il redonne
+    la table (propriété testée)."""
+    reference = ancre_de_reference(ville)
+    if reference is None:
+        return None
+    courbe = COURBES_REFERENCE[PRODUCTIBLE_MENSUEL_VILLE[reference['cle']]['courbe']]
+    return (reference['cle'], (reference['lat'], reference['lon']),
+            (courbe['lat'], courbe['lon']), _normaliser(courbe['ancrage']))
+
+
+def _point_hors_table(ville, lat, lon, forme):
+    """``((lat, lon), source)`` où un plan sans table est demandé : le point GPS,
+    sinon le point du productible (``forme`` faux) ou de la courbe du groupe
+    (``forme`` vrai) de la ville de référence ; ``None`` sans lieu connu."""
+    coords = _coordonnees(lat, lon)
+    if coords is not None:
+        return coords, 'pvgis_live'
+    reference = point_de_reference(ville)
+    if reference is None:
+        return None
+    if forme:
+        return reference[2], 'pvgis_live_ville:%s' % reference[3]
+    return reference[1], 'pvgis_live_ville:%s' % reference[0]
+
+
+#: Revue du 03/12/2026 (constat 2) — les séries PVGIS RANGÉES avec une étude faite
+#: à un plan SANS table (``etude_horaire.pvgis_au_plan``), remises en mémoire par
+#: :func:`ranger_series` quand l'étude est relue : ``(angle, lat, lon, quoi)`` →
+#: ``(valeurs, source)``, ``quoi`` = ``'mensuel'`` ou le mois 1/4/7. Une étude
+#: rangée ne dépend donc jamais du cache ni du réseau ; la clé est PHYSIQUE (un
+#: point, un plan), elle ne mélange jamais deux lieux.
+_SERIES_RANGEES = {}
+
+
+def _cle_rangee(angle, coords, quoi):
+    return (float(angle), round(float(coords[0]), 3), round(float(coords[1]), 3), quoi)
+
+
+def ranger_series(series):
+    """Remet en mémoire les séries rangées d'une étude (:func:`series_au_plan`)."""
+    if not isinstance(series, dict) or series.get('angle_deg') is None:
+        return
+    for quoi, bloc in (('mensuel', series.get('mensuel')), ('formes', series.get('formes'))):
+        if not isinstance(bloc, dict) or not bloc.get('point'):
+            continue
+        if quoi == 'mensuel':
+            _SERIES_RANGEES[_cle_rangee(series['angle_deg'], bloc['point'], quoi)] = (
+                list(bloc['valeurs']), bloc['source'])
+            continue
+        for mois in SAISON_MOIS_PVGIS.values():
+            if bloc.get(str(mois)):
+                _SERIES_RANGEES[_cle_rangee(series['angle_deg'], bloc['point'], mois)] = (
+                    list(bloc[str(mois)]), bloc['source'])
+
+
+def _productible_hors_table(ville, lat, lon, angle):
+    """Le productible à un plan SANS table : la série rangée de l'étude si elle
+    est en mémoire, sinon PVGIS live au point (:func:`_point_hors_table`) ;
+    ``None`` si PVGIS ne répond pas — jamais la table d'un autre plan en silence
+    (l'appelant le dit)."""
+    point = _point_hors_table(ville, lat, lon, False)
+    if point is None:
+        return None
+    rangee = _SERIES_RANGEES.get(_cle_rangee(angle, point[0], 'mensuel'))
+    if rangee is not None:
+        return list(rangee[0]), rangee[1]
+    valeurs = productible_mensuel_live(point[0][0], point[0][1], angle_deg=angle)
+    return (list(valeurs), point[1]) if valeurs else None
+
+
+def _forme_hors_table(saison, ville, lat, lon, angle):
+    """La forme horaire à un plan SANS table : la série rangée si elle est en
+    mémoire, sinon PVGIS live au point ; ``None`` si PVGIS ne répond pas."""
+    point = _point_hors_table(ville, lat, lon, True)
+    if point is None:
+        return None
+    mois = SAISON_MOIS_PVGIS[saison]
+    rangee = _SERIES_RANGEES.get(_cle_rangee(angle, point[0], mois))
+    if rangee is not None:
+        return list(rangee[0]), rangee[1]
+    forme = profil_horaire_live(point[0][0], point[0][1], mois, angle_deg=angle)
+    return (forme, point[1]) if forme else None
+
+
+def series_au_plan(ville, lat, lon, angle):
+    """Les séries PVGIS qu'un calcul à un plan SANS table vient de lire (même
+    point, même cache), à ranger avec son étude ; ``None`` s'il en manque une
+    (ou pour un plan de table : rien à ranger)."""
+    angle = angle_du_calcul(angle)
+    if angle in TABLES_PAR_ANGLE:
+        return None
+    mensuel = _productible_hors_table(ville, lat, lon, angle)
+    point_m, point_f = _point_hors_table(ville, lat, lon, False), _point_hors_table(ville, lat, lon, True)
+    formes = {str(mois): _forme_hors_table(saison, ville, lat, lon, angle)
+              for saison, mois in SAISON_MOIS_PVGIS.items()}
+    if mensuel is None or any(f is None for f in formes.values()):
+        return None
+    return {'angle_deg': angle,
+            'mensuel': {'point': list(point_m[0]), 'valeurs': mensuel[0], 'source': mensuel[1]},
+            'formes': dict({mois: f[0] for mois, f in formes.items()},
+                           point=list(point_f[0]), source=formes['1'][1])}
+
+
+@contextlib.contextmanager
+def plan_suppose(angle_deg):
+    """Pose (puis RETIRE) l'inclinaison supposée des calculs faits dedans —
+    ``None`` : le plan courant. Les lecteurs de ce module, sans ``angle_deg``
+    explicite, la lisent par :func:`angle_suppose_deg`."""
+    jeton = _ANGLE_SUPPOSE.set(angle_de_table(angle_deg))
+    try:
+        yield
+    finally:
+        _ANGLE_SUPPOSE.reset(jeton)
+
 
 # Orthographes courantes → clé de PRODUCTIBLE_MENSUEL_VILLE. On n'ajoute ICI
 # que des ÉCRITURES du MÊME lieu (translittérations, tirets, article) — jamais
@@ -1121,10 +1313,11 @@ def _appel_pvgis(url, timeout=PVGIS_TIMEOUT_S):
 
 def _plan(angle_deg, aspect_deg):
     """ACAL1197 — ``(angle, aspect)`` normalisés (15.0 -> 15) et le suffixe de
-    clé de cache : vide au plan de référence (cache d'aujourd'hui intact)."""
+    clé de cache : vide au plan HISTORIQUE (30° plein sud — toutes les entrées
+    posées avant le 03/12/2026 le sont à ce plan : jamais servies à 20°)."""
     angle, aspect = (int(v) if float(v).is_integer() else float(v)
-                     for v in (angle_deg, aspect_deg))
-    reference = (angle, aspect) == (PVGIS_ANGLE_DEG, PVGIS_ASPECT_DEG)
+                     for v in (angle_suppose_deg() if angle_deg is None else angle_deg, aspect_deg))
+    reference = (angle, aspect) == (PVGIS_ANGLE_HISTORIQUE_DEG, PVGIS_ASPECT_DEG)
     return angle, aspect, '' if reference else ':%s:%s' % (angle, aspect)
 
 
@@ -1210,9 +1403,10 @@ def _coordonnees(lat, lon):
     return latf, lonf
 
 
-def profil_horaire_live(lat, lon, mois, *, angle_deg=PVGIS_ANGLE_DEG,
+def profil_horaire_live(lat, lon, mois, *, angle_deg=None,
                         aspect_deg=PVGIS_ASPECT_DEG):
     """Forme 24 h UTC au point GPS via ``DRcalc``, ou ``None``. Cache 30 j.
+    ``angle_deg`` ``None`` : l'inclinaison supposée (:func:`angle_suppose_deg`).
 
     Clé de cache SYSTÈME (jamais scopée société — la physique d'un point GPS
     n'appartient à aucun tenant, même convention que PV73) :
@@ -1237,13 +1431,14 @@ def profil_horaire_live(lat, lon, mois, *, angle_deg=PVGIS_ANGLE_DEG,
     return forme
 
 
-def productible_mensuel_live(lat, lon, *, angle_deg=PVGIS_ANGLE_DEG,
+def productible_mensuel_live(lat, lon, *, angle_deg=None,
                              aspect_deg=PVGIS_ASPECT_DEG):
     """12 ``E_m`` (kWh/kWc/mois) au point GPS via ``PVcalc``, ou ``None``.
 
-    Mêmes paramètres FIGÉS que la table de référence (angle 30, aspect 0,
-    loss 14, crystSi) — sans quoi « live » et « référence » ne seraient pas
-    comparables. Cache SYSTÈME 30 j, clé ``pvgis:emens:{lat}:{lon}``.
+    Mêmes paramètres FIGÉS que la table de référence (aspect 0, loss 14,
+    crystSi ; ``angle_deg`` ``None`` : l'inclinaison supposée) — sans quoi
+    « live » et « référence » ne seraient pas comparables. Cache SYSTÈME 30 j,
+    clé ``pvgis:emens:{lat}:{lon}`` (+ suffixe hors du plan historique).
     """
     coords = _coordonnees(lat, lon)
     if coords is None:
@@ -1375,8 +1570,12 @@ def _attendre_serie_en_vol(cle, pas_s=0.2):
 
 # ── API publique : chaîne de résolution ──────────────────────────────────────
 
-def profil_production_journalier(*, saison, lat=None, lon=None, ville=None):
+def profil_production_journalier(*, saison, lat=None, lon=None, ville=None, angle_deg=None):
     """Forme 24 h UTC de la production + libellé de source, ou ``None``.
+
+    ``angle_deg`` : le plan (20 ou 30, :func:`angle_de_table`) — live ET table
+    au même plan ; ``None`` ⇒ l'inclinaison supposée (:func:`angle_suppose_deg`) ;
+    tout autre plan : PVGIS seul (:func:`_forme_hors_table`).
 
     Chaîne de résolution (dans cet ordre) :
 
@@ -1398,18 +1597,22 @@ def profil_production_journalier(*, saison, lat=None, lon=None, ville=None):
     """
     if saison not in _SAISON_CLE_FORME:
         return None
+    angle = angle_du_calcul(angle_deg)
+    if angle not in TABLES_PAR_ANGLE:  # inclinaison de la fiche (03/12/2026) : PVGIS seul
+        return _forme_hors_table(saison, ville, lat, lon, angle)
+    courbes = TABLES_PAR_ANGLE[angle][1]
 
     coords = _coordonnees(lat, lon)
     if coords is not None:
         forme = profil_horaire_live(
-            coords[0], coords[1], SAISON_MOIS_PVGIS[saison])
+            coords[0], coords[1], SAISON_MOIS_PVGIS[saison], angle_deg=angle)
         if forme:
             return forme, 'pvgis_live'
 
     cle = cle_ville(ville)
     if cle:
         groupe = PRODUCTIBLE_MENSUEL_VILLE[cle]['courbe']
-        courbe = COURBES_REFERENCE[groupe]
+        courbe = courbes[groupe]
         forme = _normaliser_forme(courbe[_SAISON_CLE_FORME[saison]])
         if forme:
             return forme, 'pvgis_ville:%s' % _normaliser(courbe['ancrage'])
@@ -1419,7 +1622,7 @@ def profil_production_journalier(*, saison, lat=None, lon=None, ville=None):
     if coords is not None:
         cle_ancre, _km = ancre_la_plus_proche(coords[0], coords[1])
         groupe = PRODUCTIBLE_MENSUEL_VILLE[cle_ancre]['courbe']
-        courbe = COURBES_REFERENCE[groupe]
+        courbe = courbes[groupe]
         forme = _normaliser_forme(courbe[_SAISON_CLE_FORME[saison]])
         if forme:
             return (forme,
@@ -1428,7 +1631,7 @@ def profil_production_journalier(*, saison, lat=None, lon=None, ville=None):
     return None
 
 
-def productible_mensuel(ville=None, lat=None, lon=None):
+def productible_mensuel(ville=None, lat=None, lon=None, *, angle_deg=None):
     """12 productibles mensuels (kWh/kWc/mois) + source, ou ``None``.
 
     Même chaîne que :func:`profil_production_journalier` : live au point GPS,
@@ -1436,10 +1639,17 @@ def productible_mensuel(ville=None, lat=None, lon=None):
     point connu (GPS dont le live est indisponible, ou position gazetier de la
     ville — fondateur, 31/08/2026), sinon ``None`` (on omet). La source de
     l'ancre nomme la ville ET la distance : ``pvgis_ville_proche:<cle>~<km>km``.
+    ``angle_deg`` : le plan (20 ou 30), live ET table ; ``None`` ⇒ supposé ;
+    tout autre plan (0 < angle ≤ 90, inclinaison de la fiche) : PVGIS seul,
+    :func:`_productible_hors_table`.
     """
+    angle = angle_du_calcul(angle_deg)
+    if angle not in TABLES_PAR_ANGLE:
+        return _productible_hors_table(ville, lat, lon, angle)
+    table = TABLES_PAR_ANGLE[angle][0]
     coords = _coordonnees(lat, lon)
     if coords is not None:
-        valeurs = productible_mensuel_live(coords[0], coords[1])
+        valeurs = productible_mensuel_live(coords[0], coords[1], angle_deg=angle)
         if valeurs:
             # Copie : l'appelant ne peut pas muter l'entrée de cache.
             return list(valeurs), 'pvgis_live'
@@ -1450,7 +1660,7 @@ def productible_mensuel(ville=None, lat=None, lon=None):
         reference = ancre_de_reference(ville)
         if reference is None:
             return None
-        entree = PRODUCTIBLE_MENSUEL_VILLE[reference['cle']]
+        entree = table[reference['cle']]
         if reference['proche_km'] is None:
             return list(entree['e_m']), 'pvgis_ville:%s' % reference['cle']
         return (list(entree['e_m']), 'pvgis_ville_proche:%s~%dkm' % (
@@ -1458,12 +1668,12 @@ def productible_mensuel(ville=None, lat=None, lon=None):
 
     cle = cle_ville(ville)
     if cle:
-        entree = PRODUCTIBLE_MENSUEL_VILLE[cle]
+        entree = table[cle]
         return list(entree['e_m']), 'pvgis_ville:%s' % cle
 
     if coords is not None:
         cle_ancre, km = ancre_la_plus_proche(coords[0], coords[1])
-        entree = PRODUCTIBLE_MENSUEL_VILLE[cle_ancre]
+        entree = table[cle_ancre]
         return (list(entree['e_m']),
                 'pvgis_ville_proche:%s~%dkm' % (cle_ancre, round(km)))
 

@@ -86,6 +86,21 @@ class VariantePctScalingTests(TestCase):
         # 100 × [0.8, 1.0, 1.2] = [80, 100, 120]
         self.assertEqual(sorted(self._variant_quantities()), [80.0, 100.0, 120.0])
 
+    def test_sans_profil_lit_le_defaut_sans_creer_le_profil(self):
+        """Profil société — dupliquer en variantes LIT le profil : sans
+        profil, échelles par défaut et aucune ligne créée par la lecture."""
+        from unittest import mock
+        CompanyProfile.objects.filter(company=self.company).delete()
+        with mock.patch.object(CompanyProfile, 'get',
+                               wraps=CompanyProfile.get) as get, \
+                mock.patch.object(CompanyProfile, 'lire',
+                                  wraps=CompanyProfile.lire) as lu:
+            resp = self._dupliquer()
+        self.assertEqual(resp.status_code, 201)
+        self.assertEqual(sorted(self._variant_quantities()), [80.0, 100.0, 120.0])
+        lu.assert_any_call(company=self.company)
+        self.assertNotIn(mock.call(company=self.company), get.call_args_list)
+
     def test_configured_pct_drives_scales(self):
         profile = CompanyProfile.get(company=self.company)
         profile.variante_pct = Decimal('30')
@@ -128,6 +143,19 @@ class VarianteConfigEndpointTests(TestCase):
         resp = self._get(self.viewer)
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(Decimal(resp.data['variante_pct']), Decimal('20'))
+
+    def test_get_sans_profil_ne_cree_pas_le_profil(self):
+        """Profil société — la LECTURE (GET) passe par ``lire`` : aucune ligne
+        créée ; l'écriture (PUT) enregistre, elle, le profil."""
+        CompanyProfile.objects.filter(company=self.company).delete()
+        resp = self._get(self.viewer)
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(Decimal(resp.data['variante_pct']), Decimal('20'))
+        self.assertFalse(
+            CompanyProfile.objects.filter(company=self.company).exists())
+        self.assertEqual(self._put(self.directeur, 25).status_code, 200)
+        self.assertTrue(
+            CompanyProfile.objects.filter(company=self.company).exists())
 
     def test_directeur_can_change(self):
         resp = self._put(self.directeur, 25)

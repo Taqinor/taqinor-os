@@ -521,7 +521,8 @@ def _sans_prochaine_etape(company, portee, today):
              # que les colonnes servies.
              .select_related('owner')
              .only('id', 'nom', 'prenom', 'stage', 'owner',
-                   'owner__username'))
+                   'owner__username', 'owner__first_name',
+                   'owner__last_name'))
     lignes = []
     for lead in leads:
         derniere_le = lead._derniere_etape
@@ -565,7 +566,8 @@ def _standby_candidats(portee, today):
         # La portée d'un rôle restreint est un `DISTINCT` : on ne lit que les
         # colonnes servies.
         .select_related('owner')
-        .only('id', 'nom', 'prenom', 'parc_jusqu_au', 'owner', 'owner__username'))
+        .only('id', 'nom', 'prenom', 'parc_jusqu_au', 'owner', 'owner__username',
+              'owner__first_name', 'owner__last_name'))
 
 
 def _standby_echus(candidats, today, absences, ouvres):

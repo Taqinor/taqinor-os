@@ -51,6 +51,7 @@ from authentication.permissions import IsAnyRole
 from core.champs_stricts import ChaineStricte, non_blanc
 
 from .dimensionnement import CRITERES
+from .domain.inclinaison_residentielle import angle_de_l_apercu
 from .horaire.productible_societe import productible_societe
 
 logger = logging.getLogger(__name__)
@@ -654,7 +655,7 @@ def etude_horaire_preview(request):
                 perte_ombrage_pct=None if base else perte_ombrage_du_devis(devis),
                 # CE2E6 — le productible saisi par la société, comme le devis.
                 productible_kwh_kwc=None if base else productible_societe(company, devis),
-                base_production=base, **batterie)
+                base_production=base, angle_deg=angle_de_l_apercu(devis, lead), **batterie)
         if etude is None:
             avertissements.append(
                 'Étude non calculable pour cette taille : localisation du '
@@ -666,7 +667,8 @@ def etude_horaire_preview(request):
             company=company, conso=conso, ville=ville, lat=lat, lon=lon,
             occupation=occupation, equipements=equipements, corps=corps,
             source=source, avertissements=avertissements,
-            tranches=tranches, charges_fixes_mad=charges_fixes)
+            tranches=tranches, charges_fixes_mad=charges_fixes,
+            angle_deg=angle_de_l_apercu(devis, lead))  # fondateur 03/12/2026 (fiche, sinon 20°)
 
     # T4/L-QA1 — même décomposition mensuelle que le devis enregistré
     # (``services.rafraichir_etude_horaire_devis`` ne l'expose nulle part sur
@@ -706,12 +708,17 @@ def _batterie_de_l_apercu(devis, batterie_kwh_corps):
             capacite_batterie_du_devis, ligne_dans_option,
             puissance_batterie_du_devis, rendement_batterie_du_devis,
         )
+        from apps.ventes.domain.classe_ligne import role_de_ligne
         from apps.ventes.services import _parse_kwh, classer_produit
         nominal = 0.0
         for ligne in devis.lignes.all():
             designation = getattr(ligne, 'designation', '') or ''
+            # Lecteurs en aval (constat 5) — le rôle RANGÉ, comme
+            # ``capacite_batterie_du_devis`` (le bloc du PDF) ; devis envoyé
+            # avant ``COUPURE_CLASSE_PAR_ROLE`` : l'expression d'hier.
             if (not ligne_dans_option(ligne, 'avec')
-                    or classer_produit(designation) != 'batterie'):
+                    or role_de_ligne(ligne, lambda d=designation: classer_produit(d),
+                                     devis=devis) != 'batterie'):
                 continue
             nominal += float(_parse_kwh(designation) or 0) * float(
                 getattr(ligne, 'quantite', 0) or 0)
@@ -813,7 +820,7 @@ def _bloc_enregistre_du_devis(devis, corps, kwc, occupation, batterie):
 
 
 def _dimensionner(*, company, conso, ville, lat, lon, occupation, equipements,
-                  corps, source, avertissements, tranches, charges_fixes_mad):
+                  corps, source, avertissements, tranches, charges_fixes_mad, angle_deg=None):
     """Tableau + recommandation, ou ``None`` avec un avertissement explicite.
 
     QJR46 — ``tranches`` / ``charges_fixes_mad`` sont EXIGÉS et viennent de
@@ -837,7 +844,7 @@ def _dimensionner(*, company, conso, ville, lat, lon, occupation, equipements,
             source_conso=source,
             # ERR-QJR605 — raccordement « aucun » : kit off-grid.
             hors_reseau=est_site_isole(corps.get('raccordement')),
-            tranches=tranches, charges_fixes_mad=charges_fixes_mad)
+            tranches=tranches, charges_fixes_mad=charges_fixes_mad, angle_deg=angle_deg)
     except Exception:  # noqa: BLE001 — un aperçu ne casse jamais (D-ENF22-BLE001)
         logger.warning('dimensionnement indisponible', exc_info=True)
         avertissements.append(

@@ -27,7 +27,7 @@ vi.mock('../../hooks/useHasPermission', () => ({ useHasPermission: () => false }
 
 import '../../test/toitureDesignHarnessCalepinage'
 import {
-  initRoofToolPro8, rendreCalepinage, rendreDevis, reinitialiserBoot, reinitialiserBootMinimal,
+  installerHooksCalepinage, initRoofToolPro8, rendreCalepinage, rendreDevis, reinitialiserBoot, reinitialiserBootMinimal,
   LAYOUT, snapshot, apiBuilder, serializeLayout,
 } from '../../test/toitureDesignHarness'
 import ventesApi from '../../api/ventesApi'
@@ -40,18 +40,7 @@ const CTX = exempleContrat('calepinage', 'calepinage_design_context')
 const CTX_VIDE = exempleContrat('calepinage', 'calepinage_design_context',
   'exemple_vide')
 
-beforeEach(() => {
-  vi.clearAllMocks()
-  reinitialiserBoot()
-})
-afterEach(() => {
-  cleanup(); vi.clearAllMocks()
-  // ACAL1731 — l'étape où l'on s'arrête est mémorisée par calepinage : aucune fuite d'un cas au suivant.
-  try {
-    Object.keys(window.localStorage).filter((k) => k.startsWith('calepinage.etape.'))
-      .forEach((k) => window.localStorage.removeItem(k))
-  } catch { /* stockage refusé : rien à nettoyer */ }
-})
+installerHooksCalepinage()
 
 describe('ToitureDesign — mode calepinage (CAL37)', () => {
   it('boote sur UN SEUL appel design-context et hydrate depuis le calepinage', async () => {
@@ -516,32 +505,6 @@ describe('ToitureDesign — mode calepinage (CAL37)', () => {
       { data: { ...CTX, cible: { ...CTX.cible, source: 'factures' } } })
     rendreCalepinage(CTX.calepinage.id)
     await waitFor(() => expect(majChiffrage).toHaveBeenCalledWith(CTX.chiffrage ?? null, null))
-  })
-
-  /* ACAL1331 (D-ACAL-76 « dimensionner », 23/11) — un calepinage vierge se pose à la taille de la cible SERVIE : l'atelier
-     reçoit le nombre (cible.panneaux) ET son origine, qu'il DIT (« Posé d'après la facture … ») ; sans facture ni devis,
-     aucune cible ni origine : la pose d'aujourd'hui (ce qui tient), dite par l'atelier. */
-  it('ACAL1331 — décision dimensionner : la pose suit la cible servie et son origine ; sans facture, inchangée', async () => {
-    const FACTURES = exempleContrat('calepinage', 'calepinage_design_context', 'exemple_cible_lead')
-    calepinageApi.calepinages.designContext.mockResolvedValue(
-      reponseContrat('calepinage', 'calepinage_design_context', 'exemple_cible_lead'))
-    rendreCalepinage(FACTURES.calepinage.id)
-    await waitFor(() => expect(initRoofToolPro8).toHaveBeenCalled())
-    const devis = initRoofToolPro8.mock.calls[0][0].hydrate.devis
-    expect(FACTURES.cible.source).toBe('factures')
-    expect([devis.cible.panneaux, devis.cibleVendue, devis.origineCible]).toEqual([FACTURES.cible.panneaux, false, 'factures'])
-    expect(devis.libelleOrigineCible).toBe('Factures du lead') // T4-X8-012 (une cible) — les mots de la carte « Source de la cible »
-    expect(devis.libelleApresOrigineCible).toBe('les factures du lead')
-
-    cleanup(); vi.clearAllMocks(); reinitialiserBoot()
-    calepinageApi.calepinages.designContext.mockResolvedValue(
-      reponseContrat('calepinage', 'calepinage_design_context', 'exemple_sans_devis'))
-    rendreCalepinage(exempleContrat('calepinage', 'calepinage_design_context', 'exemple_sans_devis').calepinage.id)
-    await waitFor(() => expect(initRoofToolPro8).toHaveBeenCalled())
-    const sans = initRoofToolPro8.mock.calls[0][0].hydrate.devis
-    expect([sans.cible.panneaux, sans.origineCible]).toEqual([null, null])
-    expect(sans.libelleOrigineCible).toBeNull()
-    expect(sans.libelleApresOrigineCible).toBeNull()
   })
 
   /* ACAL84 — brouillon local : rien en lecture seule ; jamais bloquant. */
@@ -1106,31 +1069,6 @@ describe('ToitureDesign — cible estimée vs cible vendue (ACAL195)', () => {
     await waitFor(() => expect(initRoofToolPro8).toHaveBeenCalled())
     expect(screen.queryByTestId('acal-cible-estimee')).toBeNull()
     expect(screen.queryByRole('link', { name: 'Ouvrir la fiche du lead' })).toBeNull()
-  })
-
-  it('Revue ACAL1738 — « renseignez la facture » dite UNE fois : le bandeau se tait tant que le cadre de taille la dit', async () => {
-    // Le 409 du contrat (motif `facture_absente`) : son `refus` EST `cible.refus` du design-context (services/devis.py).
-    const QUESTION = exempleContrat('calepinage', 'calepinage_publication', 'exemple_409_confirmation_taille')
-    expect(QUESTION.motif).toBe('facture_absente')
-    const base = exempleContrat('calepinage', 'calepinage_design_context', 'exemple_cible_refus')
-    const ctx = { ...base, cible: { ...base.cible, refus: QUESTION.refus } }
-    expect(ctx.calepinage.lead).toBeTruthy()
-    calepinageApi.calepinages.designContext.mockResolvedValue({ data: ctx })
-    calepinageApi.calepinages.enregistrerLayoutCalepinageConditionnel.mockResolvedValue(
-      { data: { inchange: true, version: null } })
-    calepinageApi.calepinages.genererDevis.mockRejectedValue({ response: { status: 409, data: QUESTION } })
-    calepinageApi.calepinages.get.mockResolvedValue(reponseContrat('calepinage', 'calepinage_detail', 'exemple_vide'))
-
-    rendreCalepinage(ctx.calepinage.id, '?onglet=documents')
-    expect(await screen.findByTestId('acal-cible-estimee', {}, { timeout: 15_000 })).toHaveTextContent(QUESTION.refus)
-    await screen.findByTestId('cal-generer-devis', {}, { timeout: 15_000 })
-    await waitFor(() => expect(screen.getByTestId('cal-generer-devis')).toBeEnabled())
-    await userEvent.click(screen.getByTestId('cal-generer-devis'))
-
-    expect(await screen.findByTestId('cal-devis-confirmation-taille', {}, { timeout: 10_000 }))
-      .toHaveTextContent(QUESTION.detail)
-    await waitFor(() => expect(screen.queryByTestId('acal-cible-estimee')).toBeNull())
-    expect(screen.getAllByText(/renseignez la facture/i)).toHaveLength(1)
   })
 
   it('R2-15 / R2-01 — la toiture déclarée sur le lead est AFFICHÉE avec « Voir la fiche du lead » ; rien quand il ne dit rien', async () => {

@@ -1472,7 +1472,9 @@ def puissances_du_site(conception):
 
 def _regime_publie(puissance_dc_kwc, puissance_ac_kw, hors_reseau):
     """ACAL782 — le régime loi 82-21 du site, LU dans le noyau (aucun seuil
-    ici) : puissance retenue = max(DC, AC), base « à confirmer »."""
+    ici) : puissance retenue = la plus petite des deux, kW AC des
+    onduleurs (base ``puissance_onduleur``) ou kWc des panneaux (base
+    ``puissance_panneaux``) — décision du fondateur, 02/12/2026."""
     from core.reglementaire.regime_8221 import regime_8221
 
     return regime_8221(puissance_dc_kwc, puissance_ac_kw,

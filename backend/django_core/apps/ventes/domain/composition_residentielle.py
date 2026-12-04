@@ -25,6 +25,7 @@ from apps.ventes.domain.catalogue import (
     _batterie_compatible,
     _batterie_en_stock,
     _est_au_metre,
+    _est_panneau_prioritaire,
     _est_triphase,
     _filtrer_onduleurs_complets,
     _has_price,
@@ -81,15 +82,6 @@ def _statut_couple_panneau(panneau, onduleurs, froid=None):
     return pire[1], pire[2]
 
 
-def _raison_du_couple(coince):
-    """D-ACAL-169 (rejeu) — la raison, en clair, d'un couple panneau / onduleur
-    INCOMPATIBLE : l'onduleur nommé et les bloquants du noyau, mot pour mot."""
-    onduleur, verdict = coince
-    raisons = ' ; '.join(verdict.get('raisons') or []) or 'couple électrique incompatible'
-    return "il ne se raccorde pas à l'onduleur « %s » : %s" % (
-        getattr(onduleur, 'nom', '') or '?', raisons)
-
-
 def _replier_panneau(panneau, statut, coince, exacts, tries, watt,
                      onduleurs_vendus, froid, avertir, prefere_id=None):
     """PVCOMPAT — repli d'un panneau INCOMPATIBLE avec l'onduleur retenu.
@@ -121,7 +113,9 @@ def _replier_panneau(panneau, statut, coince, exacts, tries, watt,
             refuse = None
             if (prefere_id is not None and coince
                     and getattr(panneau, 'pk', None) == prefere_id):
-                refuse = _raison_du_couple(coince)
+                # Rejeu 3 — le refus STRUCTURÉ (panneaux, onduleur, valeurs), rédigé par ``panneau_ecarte``.
+                from apps.ventes.domain.panneau_ecarte import refus_du_couple
+                refuse = refus_du_couple(panneau, candidat, coince)
             return candidat, statut_bis, coince_bis, refuse
     return panneau, statut, coince, None
 
@@ -148,8 +142,8 @@ def _choisir_panneau(pool, watt, prefere_id=None):
     if designe is not None:
         return tries, exacts, designe
     if exacts:
-        # Même départage qu'à l'écran : un Canadien Solar passe devant.
-        exacts.sort(key=lambda c: 0 if 'canadien' in _sans_accents(
+        # Même départage qu'à l'écran : un Canadian Solar passe devant.
+        exacts.sort(key=lambda c: 0 if _est_panneau_prioritaire(
             getattr(c[1], 'nom', '')) else 1)
         return tries, exacts, exacts[0][1]
     if tries:

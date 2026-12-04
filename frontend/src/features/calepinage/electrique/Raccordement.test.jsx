@@ -321,7 +321,7 @@ describe('Raccordement — régime 82-21 et injection (ACAL784)', () => {
 
     const regime = await screen.findByTestId('acal784-regime')
     expect(regime.textContent).toBe(
-      'Régime 82-21 : Accord de raccordement — puissance retenue 12 kW, base à confirmer avec le distributeur',
+      "Régime 82-21 : Déclaration — puissance retenue 8 kW, celle de l'onduleur",
     )
     expect(screen.getByTestId('acal784-injection').textContent)
       .toContain('Injection simulée : 35 % de la production annuelle ; plafond légal 20 %')

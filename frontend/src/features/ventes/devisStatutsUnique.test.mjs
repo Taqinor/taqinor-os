@@ -53,3 +53,20 @@ test('devisStatuts.js n’exporte aucune clé de STAGES.py (règle #2)', () => {
   ]
   for (const v of valeurs) assert.equal(stages.has(v), false, v)
 })
+
+// Passe-outre du directeur (03/12/2026) — le gel par statut d'un devis EN
+// VIGUEUR n'éteint pas l'édition pour le Directeur ; l'équipe garde la règle
+// servie (`modifiable`) et une version remplacée reste fermée pour tous.
+test('peutEditerDevis : le Directeur ouvre un accepté / refusé / expiré en vigueur', () => {
+  const { peutEditerDevis } = devisStatuts
+  for (const statut of ['accepte', 'refuse', 'expire']) {
+    const d = { statut, modifiable: false, is_active: true }
+    assert.equal(peutEditerDevis(d), false, statut)
+    assert.equal(peutEditerDevis(d, { estDirecteur: false }), false, statut)
+    assert.equal(peutEditerDevis(d, { estDirecteur: true }), true, statut)
+    assert.equal(peutEditerDevis({ ...d, is_active: false }, { estDirecteur: true }), false, statut)
+  }
+  assert.equal(peutEditerDevis({ statut: 'envoye', modifiable: true, is_active: true }), true)
+  assert.equal(peutEditerDevis({ statut: 'envoye', modifiable: false }, { estDirecteur: true }), false)
+  assert.equal(peutEditerDevis(null, { estDirecteur: true }), false)
+})

@@ -50,15 +50,19 @@ def _message(resultat, alerte):
 def _valeur_supposee(resultat, alerte):
     params = resultat.etude_params
     if resultat.marche == 'residentiel':
-        from apps.parametres.pvgis_profils import PVGIS_ANGLE_DEG, PVGIS_ASPECT_DEG
+        from apps.parametres.pvgis_profils import PVGIS_ASPECT_DEG, angle_suppose_deg
         bloc = params.get('etude_horaire') or {}
         mensuelles = [m.get('consommation_kwh') for m in bloc.get('mois') or []]
         return {'occupation_jour': bloc.get('occupation'),
                 'facture_ete': (resultat.entrees_utilisees.get('facture_hiver') or {}).get('valeur'),
                 # La consommation MENSUELLE retenue (une valeur si les 12 mois sont égaux).
                 'conso_mensuelle_kwh': mensuelles[0] if len(set(mensuelles)) == 1 else (mensuelles or None),
-                # Le plan de la production par ville (``pvgis_profils``, 0 = plein sud).
-                'inclinaison_deg': {'inclinaison_deg': PVGIS_ANGLE_DEG, 'azimut_deg': PVGIS_ASPECT_DEG},
+                # Le plan de la production (``pvgis_profils``, 0 = plein sud) : celui RANGÉ dans
+                # l'étude (fiche ou supposé, fondateur 03/12/2026), sinon le supposé.
+                'inclinaison_deg': {'inclinaison_deg': bloc.get('inclinaison_deg', angle_suppose_deg()),
+                                    'azimut_deg': PVGIS_ASPECT_DEG},
+                # Inclinaison de la fiche appliquée : seule l'orientation reste supposée.
+                'orientation': {'azimut_deg': PVGIS_ASPECT_DEG},
                 }.get(alerte['champ_lead'])
     etude = params.get('etude_ci') or {}
     hypothese = next((h for h in etude.get('hypotheses') or [] if isinstance(h, dict)

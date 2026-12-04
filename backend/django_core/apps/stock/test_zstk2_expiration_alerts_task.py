@@ -16,7 +16,7 @@ from datetime import timedelta
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from django.utils import timezone
 
 from authentication.models import Company
@@ -139,3 +139,27 @@ class TestScopingSociete(Zstk2Base):
         self.assertFalse(Notification.objects.filter(
             company=autre,
             event_type=EventType.STOCK_EXPIRATION_SOON).exists())
+
+
+class ProfilLuSansCreationTests(SimpleTestCase):
+    """Profil société — l alerte de péremption lit le profil sans le créer."""
+
+    def test_alertes_de_peremption(self):
+        from types import SimpleNamespace
+        from unittest import mock
+        company = SimpleNamespace(pk=4, id=4, nom='Sans Profil')
+        defaut = CompanyProfile(company_id=None, nom=company.nom)
+        with mock.patch.object(CompanyProfile, 'get',
+                               side_effect=AssertionError('get')) as get, \
+                mock.patch.object(CompanyProfile, 'lire',
+                                  return_value=defaut) as lu, \
+                mock.patch('authentication.selectors.active_companies',
+                           return_value=[company]), \
+                mock.patch('apps.stock.services.produits_expirant_bientot',
+                           return_value=[]) as expirants:
+            resultat = expiration_alerts_task()
+        get.assert_not_called()
+        lu.assert_called_once_with(company=company)
+        expirants.assert_called_once_with(
+            company, jours=defaut.jours_alerte_peremption or 30)
+        self.assertEqual(resultat, {4: 0})

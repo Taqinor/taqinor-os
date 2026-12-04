@@ -233,6 +233,15 @@ CLES_HORS_RENDU_ORIGINE = (
     # schéma électrique (nouveaux rendus seulement), un texte de dessin, aucun
     # chiffre de devis. Posé seulement quand l'annexe est demandée.
     ('schema_electrique_annexe',),
+    # Fondateur 03/12/2026 — drapeau de RENDU du cas ouvert (la visite avant la
+    # signature dans « Prochaines étapes ») et son sous-titre : des textes,
+    # aucun chiffre ; un brouillon jamais envoyé les porte.
+    ('visite_avant_signature',), ('libelles_document', 'res_visite_gratuite'),
+    # Lecteurs aval (lot 10) — drapeau de RENDU du cas ouvert : la classe d'une
+    # ligne lue sur son rôle rangé ; un brouillon jamais envoyé le porte, aucun
+    # chiffre (lignes sans rôle rangé : mots-clés d'hier). Jamais sur un devis
+    # envoyé : le test ci-dessous l'exige à part.
+    ('classe_par_role',),
     ('libelles_document', 'res_facture_recalculee_tranches'),
     ('libelles_document', 'agr_base_besoin_agronomique'),
     # Libellé « suite » des CGV tronquées, ajouté au catalogue sans chiffre.
@@ -505,7 +514,7 @@ class RenduReglesOrigineTests(TestCase):
         from apps.ventes.coherence.contexte import rendu_sans_reseau
         from apps.ventes.quote_engine.builder import build_quote_data
         golden = json.loads(GOLDEN.read_text(encoding='utf-8'))['cas']
-        ecarts = []
+        ecarts, envoyes_reclasses = [], []
         for nom_fx, devis in self._fixtures().items():
             for nom_opt, opts in OPTIONS.items():
                 cle = f'{nom_fx}__{nom_opt}'
@@ -518,7 +527,13 @@ class RenduReglesOrigineTests(TestCase):
                             build_quote_data(frais, dict(opts)))
                     if _empreinte(self, frais, data) != golden.get(cle):
                         ecarts.append(cle)
+                    # Le masque de ``classe_par_role`` ne couvre que les brouillons :
+                    # un devis sorti du brouillon (créé le 01/10, bien avant toute
+                    # coupure) ne porte JAMAIS la clé, quelle que soit sa date.
+                    if frais.statut != 'brouillon' and 'classe_par_role' in data:
+                        envoyes_reclasses.append(cle)
                     transaction.set_rollback(True)
+        self.assertEqual(envoyes_reclasses, [])
         self.assertEqual(len(golden), 18 * len(OPTIONS))
         self.assertEqual(ecarts, [], 'devis aux règles d\'origine rendu '
                                      'autrement qu\'avant #898 : %s' % ecarts)
@@ -568,6 +583,23 @@ class SchemaElectriqueNouveauxRendusTests(SimpleTestCase):
         self.assertTrue(schema_electrique_ouvert(self._devis(envoi=jour)))
         self.assertFalse(schema_electrique_ouvert(self._devis(envoi=veille)))
         self.assertFalse(schema_electrique_ouvert(
+            self._devis(statut='accepte', creation=veille)))
+
+    def test_02_12_ats_et_compteur_srm_ouverts_le_jour_meme_de_la_decision(self):
+        """Fondateur 02/12/2026 — l'ATS et « Compteur SRM » : brouillon et envoi
+        DU JOUR de la décision ouverts (les deux devis envoyés ce jour-là au
+        client qui l'a soulevée), envoyé la veille fermé ; niveau courant inchangé."""
+        from apps.ventes.domain import regles_calcul as rc
+        self.assertEqual(rc.COUPURE_SCHEMA_ATS_SRM, (2026, 12, 2))
+        self.assertEqual(rc.REGLES_COURANTES, rc.REGLES_SENSIBILITES_1911)
+        jour = datetime.datetime(2026, 12, 2, 8, 30)
+        veille = datetime.datetime(2026, 12, 1, 18, 0)
+        self.assertTrue(rc.schema_ats_srm_ouvert(None))
+        self.assertTrue(rc.schema_ats_srm_ouvert(self._devis(statut='brouillon')))
+        self.assertTrue(rc.schema_ats_srm_ouvert(self._devis(envoi=jour)))
+        self.assertTrue(rc.schema_ats_srm_ouvert(self._devis(envoi=veille, regles=15)))
+        self.assertFalse(rc.schema_ats_srm_ouvert(self._devis(envoi=veille)))
+        self.assertFalse(rc.schema_ats_srm_ouvert(
             self._devis(statut='accepte', creation=veille)))
 
     def test_drapeau_seulement_dans_le_cas_ouvert_et_avec_l_annexe(self):

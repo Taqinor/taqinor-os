@@ -59,6 +59,9 @@ describe('DossiersReglementairesPage (CIQ638)', () => {
     expect(within(detail).getByText(BT.regime.libelle)).toBeInTheDocument()
     expect(within(detail).getByText(`Base : ${BT.regime.base}`)).toBeInTheDocument()
     expect(within(detail).getByText(/Guichet : .*à confirmer/)).toBeInTheDocument()
+    // Le dossier sert les kWc du devis : puissance des panneaux (fondateur, 02/12/2026).
+    expect(within(detail).getByText(`Puissance des panneaux : ${BT.regime.puissance_retenue_kw} kWc`))
+      .toBeInTheDocument()
   })
 
   it('groupe les pièces par étape, chacune avec sa source', async () => {

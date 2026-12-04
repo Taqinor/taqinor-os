@@ -15,7 +15,7 @@ from django.test import TestCase
 from apps.ventes import offres_tailles as ot
 from apps.ventes.dimensionnement import config_vendue_du_devis
 from apps.ventes.domain.dimensionnement_devis import (
-    capacite_batterie_des_lignes, facteur_remise_du_devis, lignes_vendues,
+    _compter_modules_du_devis, capacite_batterie_des_lignes, facteur_remise_du_devis, lignes_vendues,
     module_batterie_du_devis,
 )
 from apps.ventes.models import LigneDevis
@@ -53,7 +53,7 @@ class LignesVenduesTests(TestCase):
             'capacite': capacite_batterie_des_lignes(devis),
             'module': module_batterie_du_devis(devis),
             'facteur': round(facteur_remise_du_devis(devis), 6),
-            'modules': ot._compter_modules_du_devis(devis),
+            'modules': _compter_modules_du_devis(devis),
             'materiel_avec': [e.get('famille') for e in
                               ot._materiel_du_devis(devis, 'avec')[0]],
             'config_batterie': getattr(config_vendue_du_devis(devis),
@@ -65,7 +65,7 @@ class LignesVenduesTests(TestCase):
                          [li.pk for li in lignes_vendues(self.devis)])
         self.assertEqual(self._sorties(self.devis), self._sorties(self.temoin))
         self.assertIsNone(capacite_batterie_des_lignes(self.devis))
-        self.assertEqual(ot._compter_modules_du_devis(self.devis), 0)
+        self.assertEqual(_compter_modules_du_devis(self.devis), 0)
         # Le TTC du devis (noyau) ignore l'option, comme les lecteurs.
         self.assertEqual(self.devis.total_ttc, self.temoin.total_ttc)
 

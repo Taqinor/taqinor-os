@@ -37,6 +37,24 @@ class LicencePdfExportTests(TestCase):
         self.assertEqual(resp['Content-Type'], 'application/pdf')
         self.assertTrue(rendu.called)
 
+    def test_statut_et_pdf_sans_profil_ne_creent_pas_le_profil(self):
+        """Profil société — statut de licence et PDF LISENT le profil
+        (``lire``) : une société sans profil reste sans profil."""
+        from apps.parametres.models import CompanyProfile
+        CompanyProfile.objects.filter(company=self.company).delete()
+        with mock.patch.object(CompanyProfile, 'lire',
+                               wraps=CompanyProfile.lire) as lu, \
+                mock.patch('core.pdf.render_pdf',
+                           return_value=b'%PDF-1.4 fake'):
+            statut = self.client_api.get('/api/django/adminops/licences/')
+            pdf = self.client_api.get('/api/django/adminops/licences/pdf/')
+        self.assertEqual(statut.status_code, 200)
+        self.assertIsNone(statut.data['plan'])
+        self.assertEqual(pdf.status_code, 200)
+        lu.assert_any_call(company=self.company)
+        self.assertFalse(
+            CompanyProfile.objects.filter(company=self.company).exists())
+
     def test_non_admin_refuse(self):
         normal = User.objects.create_user(
             username='u', password='pw', company=self.company,

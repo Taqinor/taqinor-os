@@ -35,7 +35,8 @@ describe('LotsEntrepot (WIR109)', () => {
     }] })
     renderPage(makeStore({ permissions: ['stock_voir', 'stock_modifier'] }))
     const grid = await screen.findByRole('grid', { name: 'Lots en entrepôt' })
-    expect(within(grid).getByText('LOT-005')).toBeInTheDocument()
+    // La grille existe avant l'arrivée des lots : on attend la ligne, sinon l'absence de « Sortir » serait vide de sens.
+    expect(await within(grid).findByText('LOT-005')).toBeInTheDocument()
     expect(within(grid).queryByRole('button', { name: /Sortir/ })).toBeNull()
   })
 
@@ -54,7 +55,7 @@ describe('LotsEntrepot (WIR109)', () => {
     renderPage()
 
     const grid = await screen.findByRole('grid', { name: 'Lots en entrepôt' })
-    expect(within(grid).getByText('LOT-005')).toBeInTheDocument()
+    expect(await within(grid).findByText('LOT-005')).toBeInTheDocument()
     expect(within(grid).getByText('Batterie 100Ah')).toBeInTheDocument()
   })
 
@@ -73,7 +74,7 @@ describe('LotsEntrepot (WIR109)', () => {
 
     renderPage()
     const grid = await screen.findByRole('grid', { name: 'Lots en entrepôt' })
-    await userEvent.click(within(grid).getByRole('button', { name: /Sortir/ }))
+    await userEvent.click(await within(grid).findByRole('button', { name: /Sortir/ }))
 
     const dialog = await screen.findByRole('dialog')
     // Champ `required` : le libellé accessible porte l'astérisque

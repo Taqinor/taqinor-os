@@ -104,6 +104,14 @@ def _site(calepinage, request):
     return pin.get('lat'), pin.get('lng'), ville
 
 
+def _angle_du_devis_lie(calepinage):
+    """Revue du 03/12/2026 (constat 5) — l'inclinaison de l'étude de pompage RANGÉE
+    du devis lié (30° si elle n'en porte pas), sinon la règle du jour (20°) : les
+    volumes de cet écran ne s'affichent jamais à un autre angle que le devis."""
+    from apps.ventes.domain.inclinaison_etudes import angle_de_l_etude_pompage
+    return angle_de_l_etude_pompage(getattr(calepinage, 'devis', None))
+
+
 def _kwc_retenu(calepinage):
     """AGR125 — le kWc du champ de la variante RETENUE de ce calepinage.
 
@@ -514,10 +522,10 @@ def pompage(self, request, pk=None):
         from core.pompage.selection import kw_pompe
 
         lat, lon, ville = _site(calepinage, request)
-        profils = profils_horaires_site(ville=ville, lat=lat, lon=lon)
+        profils = profils_horaires_site(ville=ville, lat=lat, lon=lon, angle_deg=_angle_du_devis_lie(calepinage))
         source_irradiation = None
         if profils is not None:
-            resolu = productible_mensuel(ville=ville, lat=lat, lon=lon)
+            resolu = productible_mensuel(ville=ville, lat=lat, lon=lon, angle_deg=_angle_du_devis_lie(calepinage))
             source_irradiation = resolu[1] if resolu else None
         kwc = _nombre(corps.get('kwc'))
         if kwc is None or kwc <= 0:

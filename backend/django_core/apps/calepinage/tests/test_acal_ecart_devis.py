@@ -32,7 +32,7 @@ from apps.calepinage.services.electrique import (
     BLOCS_SIMULATION, CLE_SIMULATION, resultat_calepinage,
 )
 from apps.calepinage.services.ecart_devis import (
-    MENTION_ECART_DEVIS, _ecart_devis, ecart_devis_et_motif,
+    MENTION_ECART_DEVIS, _ecart_devis, _ecart_devis_et_motif,
 )
 from apps.calepinage.services.rapport.production import html_de_section
 from apps.ventes.models import Devis
@@ -287,7 +287,7 @@ class EcartDevisMotifTest(SimpleTestCase):
                 mock.patch('apps.ventes.selectors_calepinage.figure_stockee_imprimee', return_value=imprimee), \
                 mock.patch('apps.ventes.selectors.production_attendue_pour_devis', return_value=production), \
                 mock.patch('apps.ventes.quote_engine.builder.build_quote_data') as rendu:
-            lu = ecart_devis_et_motif(calepinage, p50)
+            lu = _ecart_devis_et_motif(calepinage, p50)
         rendu.assert_not_called()
         return lu
 

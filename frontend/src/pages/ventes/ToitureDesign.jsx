@@ -1474,6 +1474,8 @@ function AtelierToiture({
           lectureSeule: lectureSeule || !!varianteId, documentVivant, contexte,
           // L'atelier charge (ou relance) encore son design-context : les étapes attendent, sans lecture à elles.
           contexteEnCours: contexte == null && !loadError,
+          // D-ACAL-169 (rejeu 3) — « Raccorder automatiquement » range d'abord la pose (le serveur lit l'enregistré).
+          enregistrerAvant: enregistrerCalepinage, aDesRetouches: () => sceneHydratee && sceneEstModifiee(),
         }}
         alertes={(
           <>

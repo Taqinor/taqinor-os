@@ -151,6 +151,17 @@ class TestBulkRelancePerduArchive(BulkLeadsBase):
         lead.refresh_from_db()
         self.assertFalse(lead.is_archived)
 
+    def test_archive_et_restauration_nomment_le_nom_complet(self):
+        # Base requise (CI) : jamais le login dans l'historique du lead.
+        User.objects.filter(pk=self.resp.pk).update(first_name='Meryem', last_name='Alaoui')
+        lead = self.mk()
+        self.bulk(action='archive', ids=[lead.id])
+        self.bulk(action='unarchive', ids=[lead.id])
+        corps = [a.body for a in LeadActivity.objects.filter(lead=lead, bulk=True, kind='note')]
+        self.assertIn('Lead archivé en masse par Meryem Alaoui', corps)
+        self.assertIn('Lead restauré en masse par Meryem Alaoui', corps)
+        self.assertFalse([c for c in corps if 'bulk_resp' in c])
+
 
 class TestBulkDeletePermissions(BulkLeadsBase):
     def test_delete_blocked_for_responsable(self):

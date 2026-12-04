@@ -1,5 +1,5 @@
 {
-  "sha256": "ce781315866b1eb78c572f4758e8771ac4a9bb6e8222c535c2dc32b88a1b6cd9",
+  "sha256": "b08d1ff0f279b8136207100b167e91ec3f7a4b0a99956d46007d93e8038cd15c",
   "cles": [
     "ref",
     "date",
@@ -122,6 +122,7 @@
     "delais",
     "devise",
     "montants_tranches",
+    "classe_par_role",
     "phrases_pdf_2511"
   ],
   "sharelinks": 0

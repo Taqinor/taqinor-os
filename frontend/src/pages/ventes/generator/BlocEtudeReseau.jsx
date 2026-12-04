@@ -480,7 +480,7 @@ export default function BlocEtudeReseau({
           <Retenu resolues={resolues} cle="surface_utile_m2" champ="surfaceUtile" repris={repris} />
         </div>
         {/* CMP5 / R1 — une pente SAISIE l'emporte ; sinon le moteur dit la
-            pose retenue (30° par défaut, rasante 10° pour loger la taille). */}
+            pose retenue (20° par défaut depuis le 03/12/2026, rasante 10° pour loger la taille). */}
         <div className="grid gap-1.5">
           <Nombre id="gen-ci-pente" label="Inclinaison des panneaux (°)" value={p.penteDeg}
                   onChange={(v) => setChamp('penteDeg', v)} />

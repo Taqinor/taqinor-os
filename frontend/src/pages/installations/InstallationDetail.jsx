@@ -20,7 +20,7 @@ import { downloadBlob } from '../../utils/downloadBlob'
 import { openPdfInGesture } from '../../utils/pdfBlob'
 import { errorMessageFrom } from '../../lib/toast'
 import { toast, useConfirmDialog } from '../../ui/confirm'
-import { useCanListAssignableUsers, useCanLireVentes, useHasPermission } from '../../hooks/useHasPermission'
+import { useCanListAssignableUsers, useCanLireVentes, useEstDirecteur, useHasPermission } from '../../hooks/useHasPermission'
 // VX156 — le moment « chantier terminé » (mise en service) porte la voix Taqinor.
 import { voice } from '../../lib/voice'
 import { telHref } from '../../lib/contactLinks'
@@ -55,6 +55,7 @@ import ChantierGateTimeline from './ChantierGateTimeline'
 import ChantierPhotos from './ChantierPhotos'
 import ContratsChantier from './contrats/ContratsChantier' // dossier contractuel (4 actes)
 import RecurrencesInterventionSection from './RecurrencesInterventionSection' // ACEL46
+import SupprimerChantierDirecteur from './SupprimerChantierDirecteur' // passe-outre du Directeur (03/12/2026)
 // NTMOB16 — signature client tracée sur le bon de livraison chantier.
 import SignatureLivraisonDialog from './SignatureLivraisonDialog'
 import AnnulerInterventionDialog from '../../features/installations/AnnulerInterventionDialog'
@@ -290,7 +291,7 @@ export default function InstallationDetail({ installation, onClose, onSaved }) {
   const [editIntervBusy, setEditIntervBusy] = useState(false)
   const [users, setUsers] = useState([])
   const peutListerUsers = useCanListAssignableUsers()
-  const [peutLireVentes, peutGerer, peutInterv, peutEquip, peutSav] = [useCanLireVentes(), useHasPermission('installation_gerer'), useHasPermission('intervention_gerer'), useHasPermission('equipement_gerer'), useHasPermission('sav_gerer')] // ADVS23 — jamais un lien vers un refus ; ADRG21 — gestes selon la grille
+  const [peutLireVentes, peutGerer, peutInterv, peutEquip, peutSav, estDirecteur] = [useCanLireVentes(), useHasPermission('installation_gerer'), useHasPermission('intervention_gerer'), useHasPermission('equipement_gerer'), useHasPermission('sav_gerer'), useEstDirecteur()] // ADVS23 — jamais un lien vers un refus ; ADRG21 — gestes selon la grille ; passe-outre du Directeur (03/12/2026)
   const { confirm: confirmerMes } = useConfirmDialog()
   const startEditInterv = (iv) => setEditInterv({
     id: iv.id,
@@ -1160,12 +1161,10 @@ export default function InstallationDetail({ installation, onClose, onSaved }) {
                   </p>
                 </FormField>
                 <FormField label="Adresse du site" htmlFor="ch-adr" className="sm:col-span-2">
-                  <Input id="ch-adr" value={fields.site_adresse ?? ''}
-                         onChange={(e) => set('site_adresse', e.target.value)} />
+                  <Input id="ch-adr" value={fields.site_adresse ?? ''} onChange={(e) => set('site_adresse', e.target.value)} />
                 </FormField>
                 <FormField label="Ville" htmlFor="ch-ville">
-                  <Input id="ch-ville" value={fields.site_ville ?? ''}
-                         onChange={(e) => set('site_ville', e.target.value)} />
+                  <Input id="ch-ville" value={fields.site_ville ?? ''} onChange={(e) => set('site_ville', e.target.value)} />
                 </FormField>
                 <FormField label="Pose prévue le" htmlFor="ch-pp">
                   <Input id="ch-pp" type="date" value={fields.date_pose_prevue ?? ''}
@@ -1175,9 +1174,9 @@ export default function InstallationDetail({ installation, onClose, onSaved }) {
                   <Input id="ch-pr" type="date" value={fields.date_pose_reelle ?? ''}
                          onChange={(e) => set('date_pose_reelle', e.target.value)} />
                 </FormField>
-                <FormField label="Puissance installée (kWc)" htmlFor="ch-kwc">
+                <FormField label="Puissance installée (kWc)" htmlFor="ch-kwc" hint={current.cloture_verrouillee && estDirecteur ? 'Chantier clôturé : modifiable par vous seul, en passe-outre inscrit au journal.' : undefined}>
                   <Input id="ch-kwc" type="number" step="any" value={fields.puissance_installee_kwc ?? ''}
-                         disabled={!!current.cloture_verrouillee}
+                         disabled={!!current.cloture_verrouillee && !estDirecteur}
                          onChange={(e) => set('puissance_installee_kwc', e.target.value)} />
                 </FormField>
                 <FormField label="Jours-homme estimés" htmlFor="ch-je">
@@ -1927,6 +1926,7 @@ export default function InstallationDetail({ installation, onClose, onSaved }) {
         </div>
 
         <FormActions>
+          <SupprimerChantierDirecteur installation={current} onDeleted={onSaved} />
           {peutGerer && !current.annule && (
             <Button variant="destructive" className="sm:mr-auto"
                     onClick={() => { setAnnulerMotif(''); setAnnulerParcConfirm(false); setAnnulerOpen(true) }}>

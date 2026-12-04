@@ -207,7 +207,7 @@ Système
 Enregistrer
 Annuler
 == CHAMPS ==
-gen-num=Généré automatiquement
+gen-num=DEV-202610-036
 #1=reseau
 #2=Sans batterie
 #3=on [ ]

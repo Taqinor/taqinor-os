@@ -57,6 +57,47 @@ function causeSansChaine(absents) {
   return 'Aucune chaîne n’a pu être formée : vérifiez le module et l’onduleur choisis.'
 }
 
+/* D-ACAL-169 (rejeu 3) — le serveur raccorde le calepinage ENREGISTRÉ : une pose non enregistrée est d'abord rangée. */
+const PHRASE_ENREGISTRER_POSE = 'Enregistrez la pose : le raccordement automatique lit le calepinage enregistré.'
+/** Une `manquante` de FICHE servie par l'évaluation (`chaines.py` : « module : <champ> », « module « X » : <champ> »). */
+const FICHE_MANQUANTE = /^(module|onduleur)(?: « (.+?) »)? : /
+const DE_LA_FICHE = { module: 'du module', onduleur: 'de l’onduleur' }
+
+/* Le matériel absent SERVI par `resoudre_materiel` (`services/electrique.py`, LIBELLES_ROLES + GESTE_DESIGNATION) : le texte
+   exact du serveur, sans code. Une fiche « incomplète » d'un rôle absent n'est qu'une conséquence : jamais dite. */
+const ABSENT_SERVI = /^(module PV|onduleur) (non désigné — désignez-le dans l'onglet Matériel électrique|introuvable dans le catalogue de la société)$/
+const AUCUN_ONDULEUR = 'Aucun onduleur n’est choisi : choisissez-le dans le menu « Onduleur » ci-dessous, '
+  + 'puis relancez « Raccorder automatiquement ».'
+
+/** Les causes dites au vendeur, UNE cause par ligne : le matériel non désigné d'abord (avec le geste de CET écran), puis
+    une fiche incomplète NOMMÉE (jamais la liste brute de ses champs), puis le reste tel que servi. Le bouton des fiches
+    n'est proposé que pour le module : « Fiches équipements » n'y montre pas l'onduleur. */
+function causesLisibles(causes, materiel) {
+  const absents = new Set()
+  const designer = []
+  const fiches = new Map()
+  const autres = []
+  causes.forEach((c) => {
+    const a = ABSENT_SERVI.exec(c)
+    if (!a) return
+    const role = a[1] === 'onduleur' ? 'onduleur' : 'module'
+    absents.add(role)
+    if (a[2].startsWith('non')) designer.push(role === 'onduleur' ? AUCUN_ONDULEUR : causeSansChaine(['module']))
+  })
+  causes.forEach((c) => {
+    if (ABSENT_SERVI.exec(c)) { if (!ABSENT_SERVI.exec(c)[2].startsWith('non')) autres.push(c); return }
+    if (c === 'module' || c === 'onduleur') { if (!absents.has(c)) autres.push(causeSansChaine([c])); return }
+    const m = FICHE_MANQUANTE.exec(c)
+    if (!m) { autres.push(c); return }
+    if (absents.has(m[1])) return
+    const nom = m[2] || materiel?.[m[1]]?.designation || null
+    const fin = m[1] === 'module' ? ' Complétez-la dans « Fiches équipements ».' : ''
+    fiches.set(`${m[1]}|${nom ?? ''}`, `La fiche ${DE_LA_FICHE[m[1]]}${nom ? ` « ${nom} »` : ''} est incomplète : `
+      + `aucune chaîne n’est calculée sans elle.${fin}`)
+  })
+  return { phrases: [...new Set([...designer, ...fiches.values(), ...autres])], fiche: [...fiches.keys()].some((k) => k.startsWith('module|')) }
+}
+
 /* Maquette Électrique (22/11) — LA BARRE D'ACTIONS POSÉE SUR LA CARTE (`cal-elec-actions-carte`).
    « Raccorder automatiquement » = le MÊME geste que « Relancer l'affectation automatique » ci-dessous
    (même requête, même confirmation quand une affectation faite à la main serait effacée, refus du
@@ -64,15 +105,30 @@ function causeSansChaine(absents) {
    « Déplacer l'onduleur » n'est PAS proposé : aucune position d'onduleur n'est enregistrée (D-ACAL-70). */
 export function BarreRaccordement({
   calepinageId, manuelles = false, nonEnregistre = false, lectureSeule = false, onRaccorde, onModifier, onduleur = null,
+  enregistrerAvant = null, aDesRetouches = null, onOuvrirFiches = null,
 }) {
   const [arme, setArme] = useState(false)
   const [enCours, setEnCours] = useState(false)
   const [refus, setRefus] = useState(null)
-  const raccorder = () => {
+  const [aEnregistrer, setAEnregistrer] = useState(false) // D-ACAL-169 (rejeu 3) — la pose n'a pas pu être rangée
+  const [ficheIncomplete, setFicheIncomplete] = useState(false)
+  // D-ACAL-169 (rejeu 3) — la pose à l'écran non enregistrée est rangée par l'UNIQUE enregistrement de l'atelier
+  // (`enregistrerAvant`, comme « Générer le devis »), sans toucher au devis lié ; `false` = rien ne part au serveur.
+  const rangerLaPose = async () => {
+    let retouches = false
+    try { retouches = typeof aDesRetouches === 'function' && !!aDesRetouches() } catch { retouches = false }
+    if (!retouches) return true
+    if (typeof enregistrerAvant !== 'function') return false
+    try { return (await enregistrerAvant({ silencieux: true, sansDevis: true })) !== false } catch { return false }
+  }
+  const raccorder = async () => {
     if ((manuelles || nonEnregistre) && !arme) { setArme(true); return }
     setArme(false)
     setRefus(null)
+    setAEnregistrer(false)
+    setFicheIncomplete(false)
     setEnCours(true)
+    if (!(await rangerLaPose())) { setAEnregistrer(true); setEnCours(false); return }
     relancerAffectationAuto(calepinageId)
       .then((r) => {
         onRaccorde?.(r.data)
@@ -89,8 +145,17 @@ export function BarreRaccordement({
         return Promise.resolve(calepinageApi.calepinages.evaluerElectrique?.(calepinageId, {}))
           .then((ev) => causesServies(ev?.data, alertesReponse))
           .catch(() => alertesReponse)
-          .then((causes) => {
-            if (causes.length) { setRefus(['Aucune chaîne formée :', ...causes]); return undefined }
+          .then(async (causes) => {
+            if (causes.length) {
+              const materiel = causes.some((c) => FICHE_MANQUANTE.test(c))
+                ? await Promise.resolve(calepinageApi.calepinages.entreeElectrique?.(calepinageId))
+                  .then((e) => e?.data?.materiel ?? null).catch(() => null)
+                : null
+              const lues = causesLisibles(causes, materiel)
+              setFicheIncomplete(lues.fiche)
+              setRefus(lues.phrases)
+              return undefined
+            }
             return Promise.resolve(calepinageApi.calepinages.entreeElectrique?.(calepinageId))
               .then((e) => setRefus([causeSansChaine(e?.data?.absents)]))
               .catch(() => setRefus([causeSansChaine(null)]))
@@ -101,6 +166,16 @@ export function BarreRaccordement({
   }
   return (
     <div className="cel-barre" data-testid="cal-elec-actions-carte">
+      {aEnregistrer && (
+        <div className="cel-barre-message" role="alert">
+          <p className="cel-refus font-semibold">{PHRASE_ENREGISTRER_POSE}</p>
+          {typeof enregistrerAvant === 'function' && (
+            <button type="button" className="cel-barre-texte" onClick={raccorder} disabled={lectureSeule || enCours}>
+              Enregistrer et raccorder
+            </button>
+          )}
+        </div>
+      )}
       {(arme || refus) && (
         <div className="cel-barre-message" role={refus ? 'alert' : 'status'}>
           {arme && (
@@ -111,6 +186,9 @@ export function BarreRaccordement({
             </p>
           )}
           {(refus ?? []).map((m) => <p key={m} className="cel-refus font-semibold">{m}</p>)}
+          {refus && ficheIncomplete && typeof onOuvrirFiches === 'function' && (
+            <button type="button" className="cel-barre-texte" onClick={onOuvrirFiches}>Ouvrir les fiches équipements</button>
+          )}
         </div>
       )}
       {/* ACAL1317 — Ctrl+Z dans la barre annule le dernier geste ÉLECTRIQUE (jamais une action du plan en silence). */}

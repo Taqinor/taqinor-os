@@ -322,7 +322,7 @@ def _materiel_du_devis(devis, variante):
         designation = (getattr(ligne, 'designation', '') or '').strip()
         if not designation:
             continue
-        role = _role_de_la_ligne(designation)
+        role = _role_de_la_ligne(designation, ligne, devis)
         if role is None:
             tout_classe = False
             continue
@@ -343,8 +343,13 @@ def _materiel_du_devis(devis, variante):
     return materiel, tout_classe
 
 
-def _role_de_la_ligne(designation):
+def _role_de_la_ligne(designation, ligne=None, devis=None):
     """Le RÔLE catalogue d'une désignation de ligne, ou ``None``.
+
+    Lecteurs en aval (fondateur 24/11/2026) — avec ``ligne`` : le rôle RANGÉ
+    sur la ligne à son écriture d'abord (``domain.classe_ligne.role_de_ligne``,
+    ``devis`` porte la coupure ``COUPURE_CLASSE_PAR_ROLE``), sinon la lecture
+    ci-dessous, inchangée — celle d'un devis envoyé avant la coupure.
 
     MÊME CLASSIFIEUR DES DEUX CÔTÉS. Les cartes Éco et Max lisent les rôles que
     ``composition_residentielle`` a POSÉS sur sa composition ; la carte
@@ -360,6 +365,9 @@ def _role_de_la_ligne(designation):
     hybride » ou « onduleur réseau/injection » explicites). ``None`` = la ligne
     reste NON CLASSÉE : l'appelant le signale plutôt que de deviner.
     """
+    if ligne is not None:
+        from apps.ventes.domain.classe_ligne import role_de_ligne
+        return role_de_ligne(ligne, lambda: _role_de_la_ligne(designation), devis=devis)
     from apps.ventes.services import (
         _is_battery, _is_hybrid_inverter, _is_panel, _is_reseau_inverter,
         classer_produit)
@@ -646,7 +654,7 @@ class _Contexte:
         # AMOT30 — LE constructeur unique : barème société, charges fixes et
         # jour de référence compris (la carte Éco était chiffrée au barème
         # NATIONAL pendant que le devis l'était à celui de la société).
-        from apps.ventes.domain.entrees import kwargs_moteur_ombre
+        from apps.ventes.domain.entrees import kwargs_moteur_de_l_etude
         if not getattr(self, 'corrige', True):
             # Règles d'origine : les arguments d'hier (grille nationale, sans
             # charges fixes ni jour de référence).
@@ -659,8 +667,9 @@ class _Contexte:
                 'equipements': self.entrees['equipements'],
                 'tranches': None,
                 'charges_fixes_mad': None,
+                'angle_deg': self.entrees.get('angle_deg'),  # fondateur 03/12/2026 (30° envoyé avant)
             }
-        return kwargs_moteur_ombre(self.entrees)  # RSIZ7 : + ombrage
+        return kwargs_moteur_de_l_etude(self.entrees, getattr(self, 'devis', None))  # RSIZ7 : + ombrage ; angle rangé
 
     def composer(self, nb_panneaux, *, avec_batterie, cible_kwh=None):
         """Une composition catalogue RÉELLE, ou ``None`` — jamais une levée.
@@ -1304,7 +1313,8 @@ def _carte_du_devis(contexte, data, variante):
     paye = dd._payback_servi(data, variante, repli=lambda: (_payback_publie(prix, economie, **(
         {'stockage': True, 'part_batterie': 0.0, 'cout_onduleur_ttc': _cout_onduleur_ttc(
             (lv := dd.lignes_vendues(contexte.devis, 'avec')),
-            [_role_de_la_ligne(getattr(ln, 'designation', '') or '') for ln in lv], contexte.facteur_remise,
+            [_role_de_la_ligne(getattr(ln, 'designation', '') or '', ln, contexte.devis) for ln in lv],
+            contexte.facteur_remise,
             getattr(contexte.devis, 'taux_tva', None), (contexte.entrees or {}).get('company'), contexte.devis),
          'battery_roundtrip': ((getattr(contexte.devis, 'etude_params', None) or {}).get('etude_horaire')
                                or {}).get('rendement_batterie')}
@@ -1381,6 +1391,7 @@ def _banque_du_devis(contexte, kwc):
     tailles (:func:`_remplissage_ok`) : trois cartes, un seul critère.
     """
     from apps.ventes.dimensionnement import capacite_batterie_des_lignes
+    from apps.ventes.domain.dimensionnement_devis import _compter_modules_du_devis
 
     capacite = _positif(capacite_batterie_des_lignes(contexte.devis))
     if capacite is None:
@@ -1394,20 +1405,6 @@ def _banque_du_devis(contexte, kwc):
         banque['nb_modules'] = modules
         banque['module_kwh'] = round(float(contexte.module_batterie_kwh), 2)
     return banque
-
-
-def _compter_modules_du_devis(devis):
-    """Le NOMBRE de modules batterie des lignes réelles (0 = aucun)."""
-    from apps.ventes.domain.dimensionnement_devis import lignes_vendues
-    from apps.ventes.services import _is_battery
-
-    total = 0
-    # AMOT31 — lignes VENDUES de l'option avec (jamais une optionnelle).
-    for ligne in lignes_vendues(devis, 'avec'):
-        if not _is_battery(getattr(ligne, 'designation', '') or ''):
-            continue
-        total += int(_num(getattr(ligne, 'quantite', 0)))
-    return total
 
 
 # ════════════════════════════════════════════════════════════════════════════
@@ -1995,6 +1992,7 @@ def _layout_de_la_taille(devis, contexte, nb_panneaux, modules,
     # des modules de la taille (ou, à défaut, de ceux que le devis vend déjà)
     # quand le module est connu ; sinon une batterie DÉCLARÉE, sans kWh
     # inventé.
+    from apps.ventes.domain.dimensionnement_devis import _compter_modules_du_devis
     nb_modules = int(modules or 0) or int(_compter_modules_du_devis(devis) or 0)
     if nb_modules > 0:
         module_kwh = _num(getattr(contexte, 'module_batterie_kwh', None), 0.0)
@@ -2012,13 +2010,18 @@ def _compter_panneaux_du_devis(devis):
     Même lecture par variante que ``_materiel_du_devis`` : sur un devis à deux
     options, le compte affiché est celui de l'option 1, jamais la somme des
     deux — un nombre qui ne décrit aucune installation.
+
+    Lecteurs en aval — une ligne PANNEAU : son rôle RANGÉ d'abord
+    (``domain.classe_ligne.est``), sinon les mots-clés d'hier.
     """
+    from apps.ventes.domain.classe_ligne import est
     from apps.ventes.domain.dimensionnement_devis import lignes_vendues
     from apps.ventes.services import _is_panel
 
     total = 0
     for ligne in lignes_vendues(devis, 'sans'):
-        if not _is_panel(getattr(ligne, 'designation', '') or ''):
+        if not est(ligne, _is_panel, lambda li=ligne: _is_panel(
+                getattr(li, 'designation', '') or ''), devis=devis):
             continue
         total += int(_num(getattr(ligne, 'quantite', 0)))
     return total
@@ -2034,9 +2037,13 @@ def _porter_modules_batterie(devis, modules):
 
     Plusieurs lignes batterie (rare) : seule la PLUS GROSSE bouge, même règle
     que la ligne dominante des panneaux.
+
+    Lecteurs en aval — une ligne BATTERIE : son rôle RANGÉ d'abord
+    (``domain.classe_ligne.est``), sinon les mots-clés d'hier.
     """
     from decimal import Decimal as _Decimal
 
+    from apps.ventes.domain.classe_ligne import est
     from apps.ventes.domain.dimensionnement_devis import lignes_vendues
     from apps.ventes.domain.lignes import porter_quantite
     from apps.ventes.services import _is_battery
@@ -2047,7 +2054,8 @@ def _porter_modules_batterie(devis, modules):
     # optionnelle (add-on hors total) n'est jamais réécrite.
     candidats = [ligne for ligne in lignes_vendues(devis, 'avec')
                  if getattr(ligne, 'produit', None) is not None
-                 and _is_battery(getattr(ligne, 'designation', '') or '')]
+                 and est(ligne, _is_battery, lambda li=ligne: _is_battery(
+                     getattr(li, 'designation', '') or ''), devis=devis)]
     if not candidats:
         return None
     dominante = max(candidats, key=lambda li: _num(getattr(li, 'quantite', 0)))
@@ -2095,7 +2103,7 @@ def _substituer_sur_le_devis(devis, equipements, contexte):
     for role, produit in produits.items():
         cibles = [ligne for ligne in lignes
                   if _role_de_la_ligne(
-                      getattr(ligne, 'designation', '') or '') == role]
+                      getattr(ligne, 'designation', '') or '', ligne, devis) == role]
         if not cibles:
             continue
         # TOUT LE CONTRÔLE D'ABORD — une seule ligne négociée refuse le geste

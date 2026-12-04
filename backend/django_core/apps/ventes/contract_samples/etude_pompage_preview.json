@@ -273,6 +273,7 @@
         4.4
       ],
       "source_irradiation": "pvgis",
+      "inclinaison_supposee_deg": 20,
       "mode": "courbe",
       "coordonnees_figees": {
         "lat": 30.47,
@@ -637,6 +638,7 @@
         3.9
       ],
       "source_irradiation": "pvgis",
+      "inclinaison_supposee_deg": 20,
       "mode": "debit_declare",
       "coordonnees_figees": {
         "lat": 32.33,
@@ -1156,6 +1158,7 @@
         7
       ],
       "source_irradiation": "repli",
+      "inclinaison_supposee_deg": 20,
       "mode": "repli_plat",
       "coordonnees_figees": null,
       "plafond_forage_m3h": 36,
@@ -1296,6 +1299,7 @@
     "pourquoi": "ACAL1198 (D-ACAL-46, contrat posé SEUL) — devis agricole de niveau 15 dont le volume d'eau suit le plan RÉEL des panneaux servi par le calepinage. Seule la clé `production.plan_irradiation` est décrite ici ; elle n'entre dans `exemple` qu'avec la moitié serveur (ACAL1201). Exemple de forme : un pan à 15° face est, un à 15° face ouest, kWc d'essai.",
     "production": {
       "source_irradiation": "pvgis",
+      "inclinaison_supposee_deg": 20,
       "plan_irradiation": {
         "source": "pose_calepinage",
         "pans": [

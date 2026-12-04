@@ -441,19 +441,65 @@ class DevisViewSet(OrdreTotalMixin, DevisEditionActionsMixin,
 
         QJR661 (décision fondateur 01/10 — archivage seul) : SEUL un brouillon
         se supprime. Un envoyé / refusé / expiré a un lien client (ShareLink)
-        et un historique qui partiraient en cascade : même 409 « archivez-le »."""
+        et un historique qui partiraient en cascade : même 409 « archivez-le ».
+
+        Passe-outre du directeur (03/12/2026) — ces deux gels sont la règle de
+        l'équipe. Le Directeur supprime un devis ACTIF à tout statut TANT QUE
+        RIEN N'EN DÉPEND (``dependances_suppression_devis`` : bon de commande,
+        facture, chantier, signature du client, dossier, autre version…) :
+        sinon 409 qui garde la phrase de l'équipe et LISTE ce qui le retient,
+        jamais franchissable (un bon de commande, une facture ou un chantier
+        se retire d'abord par son propre geste). Un devis remplacé ou
+        archivé reste de l'histoire (refus inchangé, non marqué)."""
         devis = self.get_object()
+        if devis.statut == Devis.Statut.BROUILLON:
+            return super().destroy(request, *args, **kwargs)
         if devis.statut == Devis.Statut.ACCEPTE:
-            return Response(
-                {'detail': 'Devis accepté : il ne se supprime pas — '
-                           'révisez-le.'},  # ASUP54 — ne se désactive pas
-                status=status.HTTP_409_CONFLICT)
-        if devis.statut != Devis.Statut.BROUILLON:
-            return Response(
-                {'detail': 'Seul un brouillon se supprime : '
-                           'archivez-le (désactivation) ou révisez-le.'},
-                status=status.HTTP_409_CONFLICT)
-        return super().destroy(request, *args, **kwargs)
+            corps = {'detail': 'Devis accepté : il ne se supprime pas — '
+                               'révisez-le.'}  # ASUP54 — ne se désactive pas
+        else:
+            corps = {'detail': 'Seul un brouillon se supprime : '
+                               'archivez-le (désactivation) ou révisez-le.'}
+        from core import passe_outre
+        if not (devis.is_active and passe_outre.est_directeur(request.user)):
+            return Response(corps, status=status.HTTP_409_CONFLICT)
+        from ..domain.modifiabilite import (
+            dependances_suppression_devis, effet_suppression_devis)
+        dependances = dependances_suppression_devis(devis)
+        if dependances['bloquants']:
+            # La phrase de l'équipe reste en tête (inchangée, Directeur
+            # compris) ; ce qui retient le devis s'y ajoute pour lui seul.
+            return Response({
+                'detail': ('%s Passe-outre impossible tant que ceci en '
+                           'dépend : %s.') % (
+                    corps['detail'], ', '.join(dependances['bloquants'])),
+                'dependances': dependances['bloquants'],
+            }, status=status.HTTP_409_CONFLICT)
+        # Trace et suppression dans UNE transaction : pas de ligne de journal
+        # pour un devis qui existe encore.
+        from django.db import transaction
+        with transaction.atomic():
+            passe_outre.franchir(
+                corps, request=request, objet=devis, action='delete',
+                geste='Suppression du devis %s (« %s »)' % (
+                    devis.reference, devis.get_statut_display()),
+                effet=effet_suppression_devis(dependances, devis))
+            return super().destroy(request, *args, **kwargs)
+
+    def initial(self, request, *args, **kwargs):
+        # Passe-outre du directeur (03/12/2026) — ce viewset écrit à sa
+        # réponse la trace des gels d'édition franchis
+        # (``domain/modifiabilite.tracer_passe_outre_edition``).
+        from ..domain.modifiabilite import suivre_passe_outre
+        suivre_passe_outre(request)
+        super().initial(request, *args, **kwargs)
+
+    def finalize_response(self, request, response, *args, **kwargs):
+        response = super().finalize_response(request, response, *args,
+                                             **kwargs)
+        from ..domain.modifiabilite import tracer_passe_outre_edition
+        tracer_passe_outre_edition(request, response.status_code)
+        return response
 
     def perform_destroy(self, instance):
         """VNT55 (D-ADEV-1) — supprimer le brouillon de révision V2 réactive
@@ -927,7 +973,10 @@ class DevisViewSet(OrdreTotalMixin, DevisEditionActionsMixin,
                 {'detail': 'Utilisateur sans société.'},
                 status=status.HTTP_400_BAD_REQUEST)
         from apps.parametres.models import CompanyProfile
-        profile = CompanyProfile.get(company=company)
+        # GET = lecture pure : ne crée pas le profil ; PUT l'enregistre.
+        profile = (CompanyProfile.lire(company=company)
+                   if request.method == 'GET'
+                   else CompanyProfile.get(company=company))
 
         if request.method == 'GET':
             return Response({'variante_pct': str(profile.variante_pct)})

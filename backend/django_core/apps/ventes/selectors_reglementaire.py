@@ -160,13 +160,15 @@ def injection_limitee_devis(company, devis_id):
 def regime_contrat_dossier(dossier):
     """CIQ638 — bloc ``regime`` du contrat ``dossier_8221.json`` du régime
     STOCKÉ d'un dossier : libellé sans seuil, base légale (article), guichet
-    « à confirmer ». La puissance retenue n'est donnée que si le devis la
-    porte (jamais devinée)."""
-    from core.reglementaire.regime_8221 import forme_regime
+    « à confirmer ». La puissance n'est donnée que si le devis la porte
+    (jamais devinée) : ce sont les kWc des PANNEAUX, base
+    ``puissance_panneaux``."""
+    from core.reglementaire.regime_8221 import BASE_PANNEAUX, forme_regime
     devis = getattr(dossier, 'devis', None)
     puissance = ((getattr(devis, 'etude_params', None) or {})
                  .get('puissance_kwc'))
-    return forme_regime(dossier.regime_8221, puissance)
+    return forme_regime(dossier.regime_8221, puissance,
+                        base_puissance=BASE_PANNEAUX if puissance else None)
 
 
 def pieces_contrat_dossier(dossier):

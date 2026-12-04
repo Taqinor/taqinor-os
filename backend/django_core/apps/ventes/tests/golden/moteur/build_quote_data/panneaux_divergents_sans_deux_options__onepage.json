@@ -1,5 +1,5 @@
 {
-  "sha256": "49a5628fbd1e555348175561d8315deba191b13d8380853000fb3c3a59001215",
+  "sha256": "ce605702a9fcc50c1cd9d3d2dfd053c1898d0b8af99bd8a627e70928342242f5",
   "cles": [
     "ref",
     "date",
@@ -123,8 +123,10 @@
     "devise",
     "montants_tranches",
     "avertissements_internes",
+    "classe_par_role",
     "phrases_pdf_2511",
-    "phrases_pdf_2611"
+    "phrases_pdf_2611",
+    "visite_avant_signature"
   ],
   "sharelinks": 0
 }

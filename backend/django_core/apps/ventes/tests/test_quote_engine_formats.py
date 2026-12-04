@@ -1871,8 +1871,12 @@ class TestQjr307PreuveOctetsOnepageAgricole(TestCase):
         # renderers de famille (``alt="{brand}"``) et comme les pieds de page —
         # plus la constante « TAQINOR » (SCA29). Valeur recopiée du message
         # d'échec du run CI, jamais calculée à la main.
+        # Lot 10 (ACAL1217, c81cde20d) — CHANGEMENT VOULU : la fixture est un
+        # brouillon (étude sans le drapeau de la migration 0164), son une-page
+        # imprime le téléphone formaté (« +212 6 00 … ») au lieu du brut ;
+        # adresse inchangée (aucune ville). Valeur recopiée du run CI du 27/11.
         EMPREINTE_EPINGLEE = (
-            '964070a7b3a83fa0ce5312f73e20dae0f0f3fda1426112963a8a5c06ca877e60')
+            'f566239d8681d95c92d8bf3d519fa18e9f11c87415655233d18f6268bbaec911')
 
         self.assertEqual(
             empreinte, EMPREINTE_EPINGLEE,

@@ -17,8 +17,12 @@ Textes primaires (lus par la lane de recherche W2 de l'audit du 03/10/2026) :
   à < 5 MW (BT ou MT, chez le distributeur) ; autorisation ≥ 5 MW (MT/HT/THT,
   services déconcentrés de l'énergie après avis technique).
 
-L'unité (kW AC ou kWc DC) n'est pas précisée par les textes : la puissance
-retenue est max(DC, AC) et la base reste « à confirmer avec le distributeur ».
+Puissance retenue (décision du fondateur, 02/12/2026) : la PLUS PETITE des
+deux — la puissance AC nominale du ou des onduleurs (leur somme) ou la
+puissance crête des panneaux (kWc DC). « L'onduleur la limite à 10 kW, même
+avec 29 panneaux », et une installation ne délivre pas non plus davantage que
+ses panneaux. La base dit laquelle a été retenue : ``puissance_onduleur`` ou
+``puissance_panneaux``. Quand une seule des deux est connue, c'est elle.
 Le guichet reste « à confirmer » tant que l'arrêté fixant plateforme et
 formulaires (décret art. 25) n'est pas publié. JAMAIS l'ANRE comme guichet.
 
@@ -56,7 +60,10 @@ CODE_HORS_RESEAU = 'declaration_hors_reseau'
 GUICHET_DISTRIBUTEUR = 'distributeur'
 GUICHET_SERVICES_ENERGIE = 'services_deconcentres_energie'
 GUICHET_STATUT = 'a_confirmer'  # arrêté (décret art. 25) non publié
-BASE_PUISSANCE = 'a_confirmer_avec_le_distributeur'
+#: Base de la puissance retenue (décision du fondateur, 02/12/2026) : celle
+#: des deux puissances qui est la plus petite, ou la seule connue.
+BASE_ONDULEUR = 'puissance_onduleur'    # kW AC nominale des onduleurs
+BASE_PANNEAUX = 'puissance_panneaux'    # kWc DC des panneaux
 
 NIVEAUX = ('BT', 'MT', 'HT', 'THT')
 
@@ -113,7 +120,7 @@ def _nombre(p):
     return int(p) if p == p.to_integral_value() else float(p)
 
 
-def _forme(code, info, puissance, a_qualifier):
+def _forme(code, info, puissance, a_qualifier, base_puissance=None):
     return {
         'code': code,
         'libelle': info['libelle'],
@@ -121,7 +128,7 @@ def _forme(code, info, puissance, a_qualifier):
         'guichet': info['guichet'],
         'guichet_statut': GUICHET_STATUT,
         'puissance_retenue_kw': _nombre(puissance),
-        'base_puissance': BASE_PUISSANCE,
+        'base_puissance': base_puissance if puissance is not None else None,
         'a_qualifier': a_qualifier,
     }
 
@@ -131,9 +138,11 @@ def regime_8221(puissance_dc_kwc=None, puissance_ac_kw=None, niveau=None,
     """Régime loi 82-21 d'un SITE — forme ``regime`` du contrat CIQ12.
 
     ``puissance_dc_kwc`` / ``puissance_ac_kw`` : puissances TOTALES du site
-    (loi 82-21 art. 11 — l'appelant somme les installations). La puissance
-    retenue est max(DC, AC) (unité non précisée par les textes, base
-    « à confirmer avec le distributeur »).
+    (loi 82-21 art. 11 — l'appelant somme les installations). Décision du
+    fondateur (02/12/2026) : la puissance retenue est la PLUS PETITE des deux
+    quand les deux sont connues — onduleurs (base ``puissance_onduleur``) ou
+    panneaux (base ``puissance_panneaux``) ; quand une seule est connue,
+    c'est elle.
 
     ``niveau`` : 'BT' | 'MT' | 'HT' | 'THT' | None. La déclaration ne vise que
     la BT : un site non-BT sous le seuil de déclaration n'est couvert par
@@ -152,12 +161,21 @@ def regime_8221(puissance_dc_kwc=None, puissance_ac_kw=None, niveau=None,
     surcharges = surcharges or {}
     dc = _kw(puissance_dc_kwc)
     ac = _kw(puissance_ac_kw)
-    connues = [p for p in (dc, ac) if p is not None]
-    puissance = max(connues) if connues else None
+    if ac is not None and dc is not None:
+        # La plus petite des deux : ni plus que les onduleurs, ni plus que
+        # les panneaux (à égalité, l'onduleur est nommé).
+        puissance, base = ((ac, BASE_ONDULEUR) if ac <= dc
+                           else (dc, BASE_PANNEAUX))
+    elif ac is not None:
+        puissance, base = ac, BASE_ONDULEUR
+    elif dc is not None:
+        puissance, base = dc, BASE_PANNEAUX
+    else:
+        puissance, base = None, None
 
     if hors_reseau:
         return _forme(CODE_HORS_RESEAU, _REGIMES[CODE_HORS_RESEAU],
-                      puissance, False)
+                      puissance, False, base)
 
     if puissance is None:
         return _forme(None, _A_QUALIFIER, None, True)
@@ -172,23 +190,26 @@ def regime_8221(puissance_dc_kwc=None, puissance_ac_kw=None, niveau=None,
         if niv is not None and niv != 'BT':
             # Déclaration = BT seulement ; un site MT/HT sous 11 kW n'est
             # couvert par aucun cas lu → à qualifier, jamais deviné.
-            return _forme(None, _A_QUALIFIER, puissance, True)
+            return _forme(None, _A_QUALIFIER, puissance, True, base)
         code = CODE_DECLARATION
     elif puissance < seuil_auto:
         code = CODE_ACCORD
     else:
         code = CODE_AUTORISATION
-    return _forme(code, _REGIMES[code], puissance, False)
+    return _forme(code, _REGIMES[code], puissance, False, base)
 
 
-def forme_regime(code, puissance_kw=None):
+def forme_regime(code, puissance_kw=None, base_puissance=None):
     """Forme ``regime`` du contrat CIQ12 d'un code DÉJÀ CHOISI (régime stocké
     d'un dossier), avec sa base légale et son guichet — sans recalculer le
-    régime depuis la puissance. Code inconnu ou vide → « À qualifier »."""
+    régime depuis la puissance. Code inconnu ou vide → « À qualifier ».
+    ``base_puissance`` : ``BASE_ONDULEUR`` ou ``BASE_PANNEAUX`` selon la
+    puissance transmise (``None`` sans puissance)."""
     info = _REGIMES.get(code)
     if info is None:
-        return _forme(None, _A_QUALIFIER, _kw(puissance_kw), True)
-    return _forme(code, info, _kw(puissance_kw), False)
+        return _forme(None, _A_QUALIFIER, _kw(puissance_kw), True,
+                      base_puissance)
+    return _forme(code, info, _kw(puissance_kw), False, base_puissance)
 
 
 def regime_8221_suggere(puissance_kw, hors_reseau=False):

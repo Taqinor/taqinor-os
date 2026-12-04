@@ -9,6 +9,7 @@ relatifs locaux change), prouvé par ``tests/golden/split_pv_batterie.json``.
 import logging
 import math
 
+from ..domain.inclinaison_residentielle import angle_de_l_etude
 from .payload_horaire import _jour_reference_publique, _profil_horaire_pour_devis
 
 # Même émetteur de journal qu'avant le déplacement (filtres et tests inchangés).
@@ -529,7 +530,8 @@ def _couverture_batterie_publique(devis, data, est_residentiel, balayage):
             # la date vient du DEVIS, jamais de l'horloge du rendu.
             jour_reference=_jour_reference_publique(devis),
             perte_ombrage_pct=perte_ombrage_du_devis(devis),
-            base_production=base_de_production(devis))  # ACAL999
+            base_production=base_de_production(devis),  # ACAL999
+            angle_deg=angle_de_l_etude(devis))  # 03/12/2026 : l'angle rangé de l'étude
     except Exception:  # noqa: BLE001 — voir _economies_mensuelles_publiques (D-ENF22-BLE001)
         logger.warning('couverture_batterie indisponible', exc_info=True)
         return None
@@ -573,11 +575,13 @@ def _fiche_batterie_publique(devis):
             RENDEMENT_SOURCE_FICHE, _puissance_fiche,
             rendement_batterie_des_lignes,
         )
+        from ..domain.classe_ligne import role_de_ligne
         from ..services import classer_produit
         lignes = []
         for ligne in devis.lignes.all():
             designation = getattr(ligne, 'designation', '') or ''
-            if classer_produit(designation) != 'batterie':
+            # Lecteurs aval (suite 3) — le rôle RANGÉ d'abord, sinon les mots-clés.
+            if role_de_ligne(ligne, lambda d=designation: classer_produit(d), devis=devis) != 'batterie':
                 continue
             if float(getattr(ligne, 'quantite', 0) or 0) <= 0:
                 continue

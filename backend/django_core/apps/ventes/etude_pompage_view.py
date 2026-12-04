@@ -130,8 +130,10 @@ def etude_pompage_preview(request):
     # repli du SITE sur sa fiche, borné société (un id étranger est ignoré).
     client = _client_de_la_societe(company, corps.get('client'))
     entrees = {k: v for k, v in corps.items() if k not in CLES_CONTEXTE}
-    etude = etudier_pompage(company, entrees, devis=devis, lead=lead,
-                            client=client)
+    from .domain.inclinaison_etudes import plan_de_l_etude_pompage
+    with plan_de_l_etude_pompage(devis):  # 03/12/2026 : l'angle de l'étude de pompage rangée
+        etude = etudier_pompage(company, entrees, devis=devis, lead=lead,
+                                client=client)
     return Response({
         'entrees_resolues': etude['entrees_resolues'],
         'hmt': etude['hmt'],

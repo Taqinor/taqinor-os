@@ -6,7 +6,7 @@ de la clé — aucun champ interne (prix, historique). Clé invalide → 401."""
 from django.contrib.auth import get_user_model
 import json
 
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from rest_framework.test import APIClient
 
 from apps.crm.models import Client
@@ -169,3 +169,27 @@ class Nti18n42ClientLangueTests(TestCase):
         self.assertIn(chemin, schema['paths'])
         params = schema['paths'][chemin]['get']['parameters']
         self.assertEqual([p['name'] for p in params], ['id'])
+
+
+class ProfilLuSansCreationTests(SimpleTestCase):
+    """Profil société — le statut de licence public ne crée pas le profil."""
+
+    def test_statut_de_licence(self):
+        from types import SimpleNamespace
+        from unittest import mock
+        from apps.publicapi.public_licence_views import PublicLicenceStatutView
+        company = SimpleNamespace(pk=9, id=9, nom='Sans Profil')
+        defaut = CompanyProfile(company_id=None, nom=company.nom)
+        requete = SimpleNamespace(auth=SimpleNamespace(company=company))
+        with mock.patch.object(CompanyProfile, 'get',
+                               side_effect=AssertionError('get')) as get, \
+                mock.patch.object(CompanyProfile, 'lire',
+                                  return_value=defaut) as lu, \
+                mock.patch('apps.publicapi.public_licence_views.'
+                           'sieges_utilises', return_value=3):
+            reponse = PublicLicenceStatutView().get(requete)
+        get.assert_not_called()
+        lu.assert_called_once_with(company=company)
+        self.assertEqual(reponse.data, {
+            'plan_code': None, 'modules_inclus': [],
+            'sieges_max': defaut.nb_sieges_max, 'sieges_utilises': 3})

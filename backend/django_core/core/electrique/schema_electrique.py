@@ -39,6 +39,7 @@ __all__ = [
     "VERSION_DOCUMENT", "SOURCE_CALEPINAGE", "SOURCE_CONCEPTION_DEVIS",
     "SOURCE_LIGNES_DEVIS", "SOURCES", "OPTION_SANS", "OPTION_AVEC", "OPTIONS",
     "ETAT_CALCULE", "ETAT_A_CALCULER", "ETAT_HORS_RESEAU", "CLES_DOCUMENT",
+    "CLEF_ATS", "TITRE_ATS",
     "couleur_de_chaine", "chaines_colorees", "chaines_du_resultat", "troncons_du_resultat",
     "document_schema_electrique", "document_sans_repartition",
     "rendre_schema_electrique_svg",
@@ -77,6 +78,10 @@ CLES_DOCUMENT = (
 #: (``schema.organes_dc_hors_chaine``) — ``organe_dc#2``… pour les suivants.
 _ORGANES_DC = ("fusibles", "parafoudre_dc", "sectionneur_dc", "organe_dc")
 _ORGANES_AC = ("disjoncteur_ac", "parafoudre_ac", "ddr")
+#: Fondateur 02/12/2026 — l'inverseur de source automatique, organe de DESSIN
+#: du coffret côté réseau (``document_schema_electrique(avec_ats=True)``).
+CLEF_ATS = "ats"
+TITRE_ATS = "Inverseur de source automatique (ATS)"
 #: Les blocs de l'étage moyenne tension (``blocs_etage_mt``).
 _BLOCS_MT = ("transformateur_mt", "cellule_mt", "decouplage_mt",
              "compteur_production_mt", "limiteur_injection")
@@ -300,19 +305,33 @@ def _document(**cles):
     return {cle: cles[cle] for cle in CLES_DOCUMENT}
 
 
-def _cote_alternatif(blocs, libelles, protections, masque, cote_reseau):
-    """Les cinq clés du côté réseau + ``cote_reseau``, hors réseau appliqué."""
+def _organe_ats():
+    """L'inverseur de source automatique (fondateur 02/12/2026) : un organe de
+    DESSIN, sans repère ni calibre — aucune protection, aucune ligne de
+    bordereau ne le porte ; ``quantite`` 1 (un ATS par installation)."""
+    return {"clef": CLEF_ATS, "repere": None, "titre": TITRE_ATS,
+            "calibre": None, "quantite": 1}
+
+
+def _cote_alternatif(blocs, libelles, protections, masque, cote_reseau,
+                     titre_reseau=None):
+    """Les cinq clés du côté réseau + ``cote_reseau``, hors réseau appliqué.
+    ``titre_reseau`` (fondateur 02/12/2026) remplace le titre du bloc réseau
+    quand il est servi ; ``None`` : le titre d'avant, octet pour octet."""
     coffret_ac = _coffret(blocs, protections, _ORGANES_AC, masque, libelles)
     cote = _cote_reseau(cote_reseau,
                         ETAT_CALCULE if coffret_ac else ETAT_A_CALCULER)
     hors_reseau = cote["etat"] == ETAT_HORS_RESEAU
+    reseau = None if hors_reseau else _simple(blocs, "reseau", libelles)
+    if reseau is not None and _texte(titre_reseau):
+        reseau = dict(reseau, titre=_texte(titre_reseau))
     return {
         "coffret_ac": coffret_ac,
         "compteur_production": (None if hors_reseau else
                                 _simple(blocs, "compteur_production", libelles)),
         "tgbt": _simple(blocs, "tgbt", libelles),
         "etage_mt": [] if hors_reseau else _etage_mt(blocs, libelles),
-        "reseau": None if hors_reseau else _simple(blocs, "reseau", libelles),
+        "reseau": reseau,
         "cote_reseau": cote,
     }
 
@@ -322,7 +341,8 @@ def document_schema_electrique(entree, resultat, *, chaines=None,
                                source=SOURCE_CONCEPTION_DEVIS, standard=False,
                                cote_reseau=None, unites_batterie=None,
                                nombre_onduleurs=None, libelles=None,
-                               troncons=None, batterie=None):
+                               troncons=None, batterie=None, avec_ats=False,
+                               titre_reseau=None):
     """SCHEL-B1 — le document « schéma électrique » d'UNE conception.
 
     ``entree``/``resultat`` : l'entrée et le résultat du moteur (ou leurs
@@ -335,6 +355,16 @@ def document_schema_electrique(entree, resultat, *, chaines=None,
     section_mm2, longueur_m}]`` — ``None`` ⇒ les câbles du moteur.
     ``unites_batterie`` / ``nombre_onduleurs`` : lus par l'appelant sur les
     lignes ou la conception — ``None`` quand personne ne les connaît.
+
+    Fondateur 02/12/2026 — deux options de DESSIN, éteintes par défaut (tout
+    appelant qui ne les passe pas, le calepinage compris, reçoit le document
+    d'avant, octet pour octet) : ``avec_ats`` ajoute l'inverseur de source
+    automatique (:func:`_organe_ats`) à la FIN des organes du coffret côté
+    réseau quand le document porte une batterie ET un coffret côté réseau —
+    seule exception à la règle « rien que la planche détaillée ne retienne »,
+    voulue : l'ATS est câblé par TAQINOR hors de l'étude du moteur ;
+    ``titre_reseau`` remplace le titre du bloc réseau (le devis passe
+    « Compteur SRM »).
     """
     libelles = libelles if isinstance(libelles, dict) else {}
     masque = bool(standard)
@@ -346,6 +376,11 @@ def document_schema_electrique(entree, resultat, *, chaines=None,
         troncons = troncons_du_resultat(resultat)
     module = getattr(entree, "module", None)
     onduleur = getattr(entree, "onduleur", None)
+    parc = _batterie(entree, batterie, unites_batterie, masque)
+    alternatif = _cote_alternatif(blocs, libelles, protections, masque,
+                                  cote_reseau, titre_reseau)
+    if avec_ats and parc and alternatif["coffret_ac"]:
+        alternatif["coffret_ac"]["organes"].append(_organe_ats())
     return _document(
         version=VERSION_DOCUMENT, source=source, option=option,
         calibres_masques=masque,
@@ -360,11 +395,11 @@ def document_schema_electrique(entree, resultat, *, chaines=None,
                     "nombre": _entier_positif(nombre_onduleurs),
                     "nb_entrees": _entier_positif(getattr(onduleur, "n_mppt",
                                                           None))}],
-        batterie=_batterie(entree, batterie, unites_batterie, masque),
+        batterie=parc,
         liaisons={"dc": _liaison(troncons, "dc", masque),
                   "ac": _liaison(troncons, "ac", masque)},
         terre=any(b.clef.split("#", 1)[0] in _A_LA_TERRE for b in blocs),
-        **_cote_alternatif(blocs, libelles, protections, masque, cote_reseau))
+        **alternatif)
 
 
 def document_sans_repartition(*, option, nb_panneaux, module_designation=None,
@@ -445,12 +480,20 @@ _LIBELLES = (
     ("sectionneur", "Sectionneur", "Disconnector", "قاطع العزل"),
     ("disjoncteur", "Disjoncteur", "Circuit breaker", "قاطع التيار"),
     ("differentiel", "Différentiel", "Residual current device", "قاطع تفاضلي"),
+    ("ats", TITRE_ATS, "Automatic transfer switch (ATS)", "مفتاح تحويل تلقائي (ATS)"),
 )
 _LANGUES = ("fr", "en", "ar")
 #: Le nom (traduisible) de chaque organe de coffret.
 _NOM_ORGANE = (("fusibles", "fusibles"), ("parafoudre_dc", "parafoudre"),
                ("sectionneur_dc", "sectionneur"), ("disjoncteur_ac", "disjoncteur"),
-               ("parafoudre_ac", "parafoudre"), ("ddr", "differentiel"))
+               ("parafoudre_ac", "parafoudre"), ("ddr", "differentiel"),
+               (CLEF_ATS, "ats"))
+#: Fondateur 02/12/2026 — titres SERVIS du bloc réseau traduits sur le dessin
+#: (fr, en, ar). Un titre absent de la table (« Compteur ONEE » des devis
+#: envoyés avant) s'imprime tel quel, comme avant.
+_TITRES_RESEAU = (
+    ("Compteur SRM", "Compteur SRM", "SRM meter", "عداد SRM"),
+)
 
 #: Convention de dessin (px CSS à 96 ppp) — géométrie, aucun seuil électrique.
 _L_PLANCHE = 1040.0
@@ -594,6 +637,23 @@ def _texte_reste(reste, langue):
                                 reste["nb_panneaux"], _libelle("panneaux", langue))
 
 
+def _caracteres_organe(largeur):
+    """Signes d'un nom d'organe sur une ligne de la carte (gras 9,5 px ≈ 5,6 px
+    par signe, 10 px de marge de chaque côté) — convention de mise en page."""
+    return max(6, int((largeur - 20.0) / 5.6))
+
+
+def _hauteur_bande_ac(doc):
+    """La hauteur des blocs du côté réseau : ``_H_BLOC_AC``, sauf quand le
+    coffret côté réseau porte l'ATS (02/12/2026) — son nom, sur deux lignes
+    sous le dernier organe, tient alors dans la carte. Tout document sans ATS
+    garde la géométrie d'avant, octet pour octet."""
+    organes = (doc.get("coffret_ac") or {}).get("organes") or ()
+    if not any((o or {}).get("clef") == CLEF_ATS for o in organes):
+        return _H_BLOC_AC
+    return max(_H_BLOC_AC, 38.0 + 30.0 * (len(organes) - 1) + 11.0 + 12.0)
+
+
 def _carte_coffret(x, y, h, titre, organes, langue, creux=False, largeur=_L_COFFRET):
     morceaux = [_boite(x, y, largeur, h, creux=creux)]
     morceaux.append(_t(x + 10.0, y + 18.0, titre, 10.5, "700",
@@ -611,6 +671,13 @@ def _carte_coffret(x, y, h, titre, organes, langue, creux=False, largeur=_L_COFF
             titre_organe = "%d × %s" % (quantite, titre_organe)
         morceaux.append('<g data-repere="%s">' % escape(organe.get("repere") or "",
                                                         quote=True))
+        if organe.get("clef") == CLEF_ATS:
+            # L'ATS (02/12/2026), nom long, le DERNIER organe du coffret : sur
+            # deux lignes dans la largeur de la carte (cf. ``_hauteur_bande_ac``).
+            for k, ligne in enumerate(_couper(titre_organe, _caracteres_organe(largeur), 2)):
+                morceaux.append(_t(x + 10.0, oy + k * 11.0, ligne, 9.5, "700"))
+            morceaux.append("</g>")
+            continue
         morceaux.append(_t(x + 10.0, oy, titre_organe, 9.5, "700"))
         if organe.get("calibre"):
             morceaux.append(_t(x + 10.0, oy + 12.0, organe["calibre"], 8.5,
@@ -742,8 +809,18 @@ def _blocs_ac(doc, langue):
                       (), False))
     if doc.get("reseau"):
         blocs.append(("reseau", _libelle("reseau", langue),
-                      doc["reseau"].get("titre") or "", (), False))
+                      _titre_reseau(doc["reseau"].get("titre") or "", langue), (), False))
     return blocs
+
+
+def _titre_reseau(titre, langue):
+    """Le titre servi du bloc réseau dans la langue du dessin (``_TITRES_RESEAU``),
+    sinon tel quel."""
+    rang = _LANGUES.index(langue) if langue in _LANGUES else 0
+    for entree in _TITRES_RESEAU:
+        if entree[0] == titre:
+            return entree[1 + rang] or titre
+    return titre
 
 
 #: Les unités qu'un nombre ne quitte jamais en fin de ligne (« 400 V », « 20 kA », « 1,5 kV »).
@@ -813,7 +890,8 @@ def _cote_ac_svg(doc, y_ac, langue):
     if not blocs:
         return ""
     y = y_ac + 44.0
-    lien = y + _H_BLOC_AC / 2.0
+    h_bloc = _hauteur_bande_ac(doc)
+    lien = y + h_bloc / 2.0
     morceaux, curseur = [], _X_ONDULEUR
     section = _section_txt((doc.get("liaisons") or {}).get("ac"), langue)
     for rang, (largeur, (_clef, titre, detail, organes, creux)) in enumerate(
@@ -828,11 +906,11 @@ def _cote_ac_svg(doc, y_ac, langue):
             morceaux.append(_t(x + largeur + 4.0, lien - 6.0, section, 8.0,
                                couleur=_SECONDAIRE))
         if organes:
-            morceaux.append(_carte_coffret(x, y, _H_BLOC_AC, titre, organes, langue,
+            morceaux.append(_carte_coffret(x, y, h_bloc, titre, organes, langue,
                                            largeur=largeur))
         else:
             caracteres = max(6, int((largeur - 12.0) / 5.6))
-            morceaux.append(_boite(x, y, largeur, _H_BLOC_AC, creux=creux))
+            morceaux.append(_boite(x, y, largeur, h_bloc, creux=creux))
             texte = _couper(titre, caracteres, 2)
             for k, ligne in enumerate(texte):
                 morceaux.append(_t(x + 6.0, y + 18.0 + k * 12.0, ligne, 9.5, "700",
@@ -907,7 +985,7 @@ def rendre_schema_electrique_svg(doc, langue="fr", largeur_px=None):
     langue = langue if langue in _LANGUES else "fr"
     rangees_svg, fils, coffret_h, h_dc = _geometrie(doc, langue)
     y_ac = h_dc + 16.0
-    bas_ac = y_ac + 44.0 + _H_BLOC_AC
+    bas_ac = y_ac + 44.0 + _hauteur_bande_ac(doc)
     y_terre = bas_ac + 30.0
     legende_svg, bas = _legende(doc, y_terre + (30.0 if doc.get("terre") else 0.0),
                                 langue)

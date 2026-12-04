@@ -777,7 +777,8 @@ class OptionAvecBatterieTests(unittest.TestCase):
         self.assertEqual(avec_serie['inclinaison_retenue_deg'], 10.0)
         self.assertLess(avec_serie['bilan']['production_kwh'], sans_serie['bilan']['production_kwh'])
         bas = imposer(20.59, 29, True)
-        self.assertEqual(bas['inclinaison_retenue_deg'], 30.0)
+        # Le défaut toit plat est l'inclinaison supposée (fondateur 03/12/2026 : 20°).
+        self.assertEqual(bas['inclinaison_retenue_deg'], 20.0)
         self.assertEqual(bas['bilan']['production_kwh'],
                          imposer(20.59, 29, False)['bilan']['production_kwh'])
         # Clé ADDITIVE : absente sans les deux contenances (pente déclarée, autre pose).
@@ -1291,15 +1292,18 @@ class OptionAvecBatterieTests(unittest.TestCase):
         self.assertGreaterEqual(round(e1['kwc'] * 1000 / 715), n_bas)
         self.assertEqual(e1['batterie']['panneaux_retires'], 0)
         self.assertEqual(e1['onduleurs']['combinaison'], e_plein['onduleurs']['combinaison'])
+        # Production de Casablanca à 20° (relevé du 03/12/2026, plan supposé) : 2 × 15 kW
+        # (1 × 20 kW à 30°) — le MÊME hybride que l'option pleine, c'est l'objet du test.
         self.assertEqual([(x['kw_ac'], x['quantite']) for x in e1['onduleurs']['combinaison']],
-                         [(20.0, 1)])
+                         [(15.0, 2)])
         servie = avec_recommandation(e1['batterie'], une['banque_max'])
         self.assertEqual((servie['quantite_recommandee'], servie['ajout_possible']),
                          (maxi, maxi - 1))
-        # D-HYB-5 — un 15 kW suffirait au départ : dit, faits servis seulement.
+        # D-HYB-5 — un 15 kW suffirait au départ : dit, faits servis seulement
+        # (retenu à 20° : 2 × 15 kW ; à 30° c'était 1 × 20 kW).
         self.assertEqual(e1['onduleur_extension'], {
-            'retenu': {'produit': 12, 'nom': e1['onduleurs']['combinaison'][0]['nom'],
-                       'kw_ac': 20.0, 'quantite': 1},
+            'retenu': {'produit': 11, 'nom': e1['onduleurs']['combinaison'][0]['nom'],
+                       'kw_ac': 15.0, 'quantite': 2},
             'suffisant': {'produit': 11, 'nom': e1['onduleur_extension']['suffisant']['nom'],
                           'kw_ac': 15.0, 'quantite': 1},
             'batteries_max': maxi})
@@ -1762,11 +1766,12 @@ class PoseRasanteR1Tests(unittest.TestCase):
         r = self._taille(charge, bornes=self._bornes(kwc_30=400, kwc_10=500, surface=3000))
         self.assertEqual(r['taille']['retenue_kwc'], avant['taille']['retenue_kwc'])
         self.assertEqual(r['taille']['raison_arret'], 'horizon_marginal')
-        self.assertEqual(r['inclinaison_retenue_deg'], 30.0)
-        self.assertEqual(self._hyp(r, 'inclinaison_retenue_deg')['valeur'], 30.0)
+        # Fondateur 03/12/2026 — la pose gardée est l'inclinaison supposée : 20°.
+        self.assertEqual(r['inclinaison_retenue_deg'], 20.0)
+        self.assertEqual(self._hyp(r, 'inclinaison_retenue_deg')['valeur'], 20.0)
         self.assertIsNone(self._hyp(r, 'taille_limitee_toit'))
         self.assertEqual((r['taille']['inclinaison_retenue_deg'], r['taille']['taille_limitee_toit']),
-                         (30.0, None))
+                         (20.0, None))
         self.assertEqual(r['appels_rasante'], 0)             # série 10° jamais lue
         self.assertIsNone(avant['inclinaison_retenue_deg'])  # sans toit : rien à dire
         self.assertEqual((avant['taille']['inclinaison_retenue_deg'],

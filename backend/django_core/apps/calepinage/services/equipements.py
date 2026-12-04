@@ -410,6 +410,15 @@ def panneaux_pour_la_meme_puissance(kwc, watt):
     return regle(kwc, watt)
 
 
+def motif_depart_hors_panneau_par_defaut(calepinage, watt_depart, nom_depart=None):
+    """D-ACAL-169 (rejeu 2) — la phrase du devis automatique qui dit pourquoi le pan neuf ne part pas du panneau
+    par défaut (``apps.ventes.services.motif_depart_hors_panneau_par_defaut``), passée par ce module déjà
+    importateur de ventes : aucun importateur de plus (cliquet ``test_imports_croises_ventes``)."""
+    from apps.ventes.services import motif_depart_hors_panneau_par_defaut as motif
+
+    return motif(calepinage.company, getattr(calepinage, 'lead_id', None), watt_depart, nom_depart=nom_depart)
+
+
 def composition_a_blanc():
     """T4-X5-010 — ``(composer_a_blanc_depuis_layout, AutoDevisError)`` de ``apps.ventes.services``
     pour l'aperçu à blanc du devis (``devis_apercu``), passés par ce module déjà importateur de

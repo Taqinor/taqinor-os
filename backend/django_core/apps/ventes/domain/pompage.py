@@ -548,7 +548,7 @@ def _par_role(produits, role):
     return par_role(produits, role)
 
 
-def profils_horaires_site(*, ville=None, lat=None, lon=None):
+def profils_horaires_site(*, ville=None, lat=None, lon=None, angle_deg=None):
     """12 journées types (24 valeurs d'irradiance W/m², heure locale) du site,
     depuis PVGIS (forme de la saison × productible du mois), ou ``None``.
 
@@ -562,8 +562,8 @@ def profils_horaires_site(*, ville=None, lat=None, lon=None):
 
     try:
         formes, _source = _formes_production_par_saison(
-            ville=ville, lat=lat, lon=lon)
-        mensuel = productible_mensuel(ville=ville, lat=lat, lon=lon)
+            ville=ville, lat=lat, lon=lon, angle_deg=angle_deg)
+        mensuel = productible_mensuel(ville=ville, lat=lat, lon=lon, angle_deg=angle_deg)
     except Exception:  # réseau PVGIS : on retombe sur le repli étiqueté
         logger.warning('AGR121 — PVGIS indisponible', exc_info=True)
         return None
@@ -946,7 +946,10 @@ def _production_du_champ(champ_complet, plan_irr, alertes_moteur):
     production_brute = (champ_complet or {}).get('production') or {}
     production = _forme_production(production_brute or None)
     if production:
+        from apps.parametres.pvgis_profils import angle_suppose_deg
         production['plan_irradiation'] = plan_irr
+        # 03/12/2026 — le plan des tables de CE calcul : le rendu le relit (inclinaison_etudes).
+        production['inclinaison_supposee_deg'] = angle_suppose_deg()
     if production and production_brute.get('plafond_atteint'):
         alertes_moteur.append(_alerte(
             'debit_limite_forage', 'source.debit_exploitation_m3h',

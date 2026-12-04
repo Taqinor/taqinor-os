@@ -493,11 +493,15 @@ class EntreeInvalide(ValueError):
     """Refus métier d'une entrée électrique — champ fautif NOMMÉ.
 
     ``introuvable`` : l'identifiant (bien formé) désigne une ligne que la
-    société n'a pas — la vue répond 404 et non 400 (ENF11)."""
+    société n'a pas — la vue répond 404 et non 400 (ENF11).
 
-    def __init__(self, message, *, champ='', introuvable=False):
+    ``etat`` : chaque champ est conforme au schéma publié, c'est une règle
+    ENTRE deux champs qui refuse (démarrage du groupe sous son arrêt) — le
+    schéma ne peut pas la dire, la vue répond 409 et non 400 (ENF11)."""
+
+    def __init__(self, message, *, champ='', introuvable=False, etat=False):
         super().__init__(message)
-        self.champ, self.introuvable = champ, introuvable
+        self.champ, self.introuvable, self.etat = champ, introuvable, etat
 
 
 def entree_stockee(calepinage):
@@ -861,8 +865,8 @@ def _valider_entree(calepinage, fusionnee, postee):
                 CLE_POLYSTRING, refus.champ or 'groupes'))
 
 
-def _refus_champ(message, champ):
-    raise EntreeInvalide(message, champ=champ)
+def _refus_champ(message, champ, etat=False):
+    raise EntreeInvalide(message, champ=champ, etat=etat)
 
 
 def _regime_non_precise(donnees):
@@ -2135,11 +2139,11 @@ def _alertes_nommees(conception):
     """Les ALERTES (production dégradée) — jamais confondues avec un bloquant.
 
     Écrêtage sur l'Imp d'entrée, MPPT hors plage en été, pans qui partagent
-    une entrée : ça s'installe, ça produit moins. Le bandeau ne doit pas
-    mélanger « ça casse » et « ça produit moins ».
+    une entrée : ça s'installe, ça produit moins. Sans résultat : sans_chaine.
     """
+    from .sans_chaine import alertes_sans_chaine
     if conception.fiche_incomplete or conception.resultat is None:
-        return ()
+        return alertes_sans_chaine(conception)
     bloquants = set(bloquants_nommes(conception))
     return tuple(message for message in conception.alertes
                  if message not in bloquants)

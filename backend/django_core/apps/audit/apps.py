@@ -31,5 +31,6 @@ class AuditConfig(AppConfig):
         # (`core.audit_registry`, même pattern que `core.notify_registry`) :
         # stock/automation/dataimport journalisent SANS importer apps.audit.
         from core.audit_registry import enregistrer
-        from .recorder import current_user, record
-        enregistrer(record, current_user=current_user)
+        from .recorder import current_request, current_user, record
+        enregistrer(record, current_user=current_user,
+                    current_request=current_request)

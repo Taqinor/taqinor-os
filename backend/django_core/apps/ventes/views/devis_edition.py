@@ -133,7 +133,7 @@ def _lire_corps_replace_lines(devis, request):
             devis, data=entete, partial=True, context={'ttc_apres_lignes': True})
         entete_ser.is_valid(raise_exception=True)
         _gardes_mise_a_jour(devis, entete_ser.validated_data,
-                            request.user, t17=False)
+                            request.user, t17=False, request=request)
     _valider_etude_ecran(etude_in)
     return (lignes_in, entete_ser, etude_in), None
 
@@ -154,7 +154,8 @@ def _cle_reprise_verrou(request, pk):
     return 'verrou-' + hashlib.sha256(empreinte.encode('utf-8')).hexdigest()
 
 
-def _gardes_mise_a_jour(instance, validated_data, user, *, t17=True):
+def _gardes_mise_a_jour(instance, validated_data, user, *, t17=True,
+                        request=None):
     """QJR544 — les gardes d'une mise à jour d'en-tête, en UN point (PATCH
     ``perform_update`` et ``replace-lines`` avec ``entete``) :
 
@@ -169,6 +170,13 @@ def _gardes_mise_a_jour(instance, validated_data, user, *, t17=True):
       d'avant (409 {'statut'}, CI #997 fuzz). ``replace-lines`` passe ``t17=False`` et juge
       APRÈS l'écriture des lignes, dans sa transaction.
 
+    Passe-outre du directeur (03/12/2026) — avec ``request``, le gel
+    QJR516 d'un devis ACTIF accepté / refusé / expiré est marqué pour un
+    Directeur et franchi avec l'en-tête (l'en-tête se corrige sur place).
+    QJR521 (réactivation d'un remplacé) et ASUP54 (désactiver un accepté :
+    il deviendrait une version inactive, qui ne se réactive plus) ne
+    s'ouvrent PAS.
+
     Lit le statut, ne l'écrit jamais (règle #4)."""
     from rest_framework.exceptions import ValidationError
     from core.conflit_etat import ConflitEtat
@@ -182,7 +190,8 @@ def _gardes_mise_a_jour(instance, validated_data, user, *, t17=True):
         # ASUP54 — un accepté ne sort du CA signé que par révision (service).
         raise ConflitEtat({'is_active': 'Devis accepté : il ne se désactive '
                                         'pas — révisez-le.'})
-    from ..domain.modifiabilite import ENTETE, verdict
+    from ..domain.modifiabilite import (
+        ENTETE, marquer_refus_edition, passe_outre_edition, verdict)
     if not verdict(instance, ENTETE)['modifiable']:
         nouveau_is_active = validated_data.get(
             'is_active', instance.is_active)
@@ -190,12 +199,16 @@ def _gardes_mise_a_jour(instance, validated_data, user, *, t17=True):
             nouveau_is_active is False and instance.is_active is True
             and set(validated_data.keys()) <= {'is_active'}
         )
-        if not only_deactivation:
+        if not only_deactivation and not (
+                request is not None
+                and passe_outre_edition(instance, ENTETE, request)):
             # CI #997 — refus d'ÉTAT (corps conforme, devis figé) : 409,
-            # même corps {'statut'} qu'avant.
-            raise ConflitEtat({
-                'statut': 'Devis figé — révisez-le (reviser) pour le '
-                          'modifier.'})
+            # même corps {'statut'} qu'avant (marqué pour le Directeur).
+            corps = {'statut': 'Devis figé — révisez-le (reviser) pour le '
+                               'modifier.'}
+            if request is not None:
+                corps = marquer_refus_edition(corps, instance, request)
+            raise ConflitEtat(corps)
     company = getattr(user, 'company', None)
     if company is not None:
         lead = validated_data.get('lead')
@@ -570,12 +583,12 @@ class DevisEditionActionsMixin:
         devis = self.get_object()  # borné société par get_queryset
         # QJR516 — le prédicat UNIQUE (geste LIGNES) ; texte et code 409
         # {'detail'} CONSERVÉS.
-        if _refus_modifiabilite(devis, 'LIGNES'):
+        if _refus_modifiabilite(devis, 'LIGNES', request):
             return _reponse_non_modifiable(
                 devis, 'LIGNES',
                 'Devis « %s » : ses lignes ne peuvent plus être '
                 'remplacées. Utilisez « Réviser » pour en créer une '
-                'nouvelle version.')
+                'nouvelle version.', request=request)
         # QJR545 — verrou optimiste (jeton optionnel).
         refus = _refus_verrou(devis, request)
         if refus is not None:
@@ -729,7 +742,7 @@ class DevisEditionActionsMixin:
         if charge is not None:
             raise _DevisModifie(charge)
         _gardes_mise_a_jour(serializer.instance, serializer.validated_data,
-                            self.request.user)
+                            self.request.user, request=self.request)
         company = self.request.user.company
         # QJR518 — état vu par le client capturé AVANT l'écriture (ENVOYÉ
         # seulement) ; trace posée en fin de geste si l'en-tête ou la note

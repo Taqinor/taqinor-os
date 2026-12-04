@@ -572,6 +572,87 @@ class Q5DelaisIndicatifsTests(SimpleTestCase):
         self.assertNotIn("Délai d'installation", html)
 
 
+class VisiteAvantSignatureTests(SimpleTestCase):
+    """Fondateur 03/12/2026 — « Prochaines étapes » : la visite technique,
+    gratuite et sans engagement, AVANT la signature (+ acompte), pour les
+    nouveaux rendus seulement (drapeau ``visite_avant_signature`` posé par
+    ``regles_calcul.drapeaux_visite_avant_signature``). Sans le drapeau (devis
+    envoyé avant la coupure), le bloc est celui d'hier, octet pour octet."""
+
+    REGLES = Q5DelaisIndicatifsTests.REGLES
+    #: Le bloc d'hier du renderer résidentiel, tel qu'imprimé avant la décision.
+    ETAPES_RESIDENTIEL_HIER = (
+        '<div class="p3-steps">'
+        '<div class="p3-step"><div class="p3-step-n">1</div><div class="p3-step-t">Signature du devis</div>'
+        '<div class="p3-step-s">+ acompte 30%</div></div>'
+        '<div class="p3-step"><div class="p3-step-n">2</div><div class="p3-step-t">Visite technique</div>'
+        '<div class="p3-step-s">sous 48-72 h (indicatif)</div></div>'
+        '<div class="p3-step"><div class="p3-step-n">3</div><div class="p3-step-t">Installation</div>'
+        '<div class="p3-step-s">7-14 jours ouvrés (indicatif)</div></div>'
+        '<div class="p3-step"><div class="p3-step-n">4</div><div class="p3-step-t">Mise en service</div>'
+        '<div class="p3-step-s">tests + formation</div></div></div>')
+
+    @staticmethod
+    def _etapes_residentiel(html):
+        debut = html.index('<div class="p3-steps">')
+        return html[debut:html.index('</td>', debut)]
+
+    @staticmethod
+    def _etapes_legacy(html):
+        return html.split("PROCHAINES")[-1].split("end content wrapper")[0]
+
+    def _ordre(self, bloc, *libelles):
+        positions = [bloc.index(lib) for lib in libelles]
+        self.assertEqual(positions, sorted(positions), libelles)
+
+    def test_residentiel_sans_drapeau_bloc_d_hier(self):
+        bloc = self._etapes_residentiel(F.html_residentiel(delais=self.REGLES))
+        self.assertEqual(bloc, self.ETAPES_RESIDENTIEL_HIER)
+        self.assertEqual(bloc, self._etapes_residentiel(F.html_residentiel(
+            delais=self.REGLES, visite_avant_signature=False)))
+
+    def test_residentiel_avec_drapeau_visite_d_abord(self):
+        bloc = self._etapes_residentiel(F.html_residentiel(
+            delais=self.REGLES, visite_avant_signature=True))
+        self._ordre(bloc, '<div class="p3-step-n">1</div><div class="p3-step-t">Visite technique</div>',
+                    "Gratuite, sans engagement<br>sous 48-72 h (indicatif)",
+                    '<div class="p3-step-n">2</div><div class="p3-step-t">Signature du devis</div>',
+                    "+ acompte 30%", '<div class="p3-step-n">3</div><div class="p3-step-t">Installation</div>',
+                    '<div class="p3-step-n">4</div><div class="p3-step-t">Mise en service</div>')
+        self.assertEqual(bloc.count("Gratuite, sans engagement"), 1)
+        # Réglage du délai vidé : la mention seule, jamais un délai inventé.
+        vide = self._etapes_residentiel(F.html_residentiel(
+            delais={"visite_technique": "", "installation": ""}, visite_avant_signature=True))
+        self.assertIn('text-align:end;">Gratuite, sans engagement</span>', vide)
+        self.assertNotIn("(indicatif)", vide)
+
+    def test_residentiel_avec_drapeau_traduit(self):
+        from apps.ventes.quote_engine import i18n_labels
+        for langue, gratuite, signature in (("en", "Free, no commitment", "Quote signature"),
+                                            ("ar", "مجانية ودون التزام", "توقيع العرض")):
+            with self.subTest(langue=langue):
+                bloc = self._etapes_residentiel(F.html_residentiel(
+                    delais=self.REGLES, visite_avant_signature=True, langue_sortie=langue,
+                    libelles_document=i18n_labels.libelles(langue)))
+                self._ordre(bloc, gratuite, signature)
+                self.assertNotIn("Gratuite", bloc)
+
+    def test_legacy_sans_drapeau_signature_d_abord(self):
+        bloc = self._etapes_legacy(F.html_legacy(delais=self.REGLES))
+        self._ordre(bloc, "Signature du devis", "+ acompte 30&#37;", "Visite technique",
+                    "Sous 48-72 h (indicatif)", "Installation", "Mise en service")
+        self.assertNotIn("Gratuite", bloc)
+
+    def test_legacy_avec_drapeau_visite_d_abord(self):
+        bloc = self._etapes_legacy(F.html_legacy(delais=self.REGLES, visite_avant_signature=True))
+        self._ordre(bloc, "Visite technique", "Gratuite, sans engagement<br>Sous 48-72 h (indicatif)",
+                    "Signature du devis", "+ acompte 30&#37;", "Installation", "Mise en service")
+        # Le drapeau ne survit pas au rendu suivant (globales du moteur legacy).
+        bloc = self._etapes_legacy(F.html_legacy(delais=self.REGLES))
+        self._ordre(bloc, "Signature du devis", "Visite technique")
+        self.assertNotIn("Gratuite", bloc)
+
+
 class Q7BaremeNationalUniqueTests(SimpleTestCase):
     """Q7 — les trois distributeurs lisent LA grille nationale."""
 

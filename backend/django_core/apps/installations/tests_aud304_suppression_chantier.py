@@ -103,3 +103,201 @@ class SuppressionChantierGardeeTests(TestCase):
                 self.assertEqual(r.status_code, 204, getattr(r, 'data', None))
                 self.assertFalse(
                     Installation.objects.filter(pk=inst.pk).exists())
+
+
+# ── Le directeur peut tout (règle fondateur du 03/12/2026) ─────────────────
+# Le seuil « Planifié » est un gel PAR STATUT : refusé à l'équipe, marqué
+# `passe_outre` pour le Directeur, franchi avec l'en-tête. Le matériel sorti
+# non revenu, les équipements du parc et les actes engagés ne se passent
+# JAMAIS outre.
+
+ENTETE = {'HTTP_X_TAQINOR_PASSE_OUTRE': 'directeur'}
+
+
+def _role(company, nom, permissions):
+    from apps.roles.models import Role
+    return Role.objects.create(company=company, nom=nom, est_systeme=True,
+                               permissions=list(permissions))
+
+
+def make_directeur(company):
+    """Rôle système « Directeur » (porte `journal_activite_voir`) — même
+    fabrique que `tests_aud326_cloture_gelee.make_directeur`."""
+    from apps.roles.permissions_registre import DIRECTEUR_PERMISSIONS
+    u = User.objects.create_user(
+        username=f'aud304-dir-{next(_seq)}', password='x', company=company)
+    u.role = _role(company, 'Directeur', DIRECTEUR_PERMISSIONS)
+    u.save(update_fields=['role'])
+    return u
+
+
+def make_administrateur(company):
+    """« Administrateur » : passe `IsAdminRole` (roles_gerer) mais n'est PAS
+    Directeur (pas de `journal_activite_voir`)."""
+    from apps.roles.permissions_registre import ADMIN_PERMISSIONS
+    u = User.objects.create_user(
+        username=f'aud304-adm-{next(_seq)}', password='x', company=company)
+    u.role = _role(company, 'Administrateur', ADMIN_PERMISSIONS)
+    u.save(update_fields=['role'])
+    return u
+
+
+def make_responsable(company):
+    return User.objects.create_user(
+        username=f'aud304-resp-{next(_seq)}', password='x', company=company,
+        role_legacy='responsable')
+
+
+def lignes_passe_outre():
+    from apps.audit.models import AuditLog
+    return AuditLog.objects.filter(
+        detail__startswith='Passe-outre du directeur')
+
+
+class SuppressionChantierPasseOutreTests(TestCase):
+    def setUp(self):
+        self.company = make_company()
+        self.directeur = make_directeur(self.company)
+        self.administrateur = make_administrateur(self.company)
+        self.responsable = make_responsable(self.company)
+
+    def _chantier(self, statut=Installation.Statut.RECEPTIONNE):
+        return Installation.objects.create(
+            company=self.company, reference=f'AUD304-PO-{next(_seq)}',
+            statut=statut)
+
+    def test_sans_entete_refus_marque_pour_le_directeur(self):
+        inst = self._chantier()
+        CommissioningRecord.objects.create(
+            company=self.company, installation=inst)
+        r = auth(self.directeur).delete(f'{BASE}/{inst.id}/')
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertIn('Réceptionné', r.data['detail'])
+        self.assertEqual(r.data['passe_outre'], 'directeur')
+        effet = r.data['passe_outre_effet']
+        self.assertIn(inst.reference, effet)
+        self.assertIn('la fiche de recette', effet)
+        self.assertTrue(Installation.objects.filter(pk=inst.pk).exists())
+        self.assertFalse(lignes_passe_outre().exists())
+
+    def test_refus_non_marque_pour_un_non_directeur(self):
+        inst = self._chantier()
+        r = auth(self.administrateur).delete(f'{BASE}/{inst.id}/')
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertNotIn('passe_outre', r.data)
+        self.assertNotIn('passe_outre_effet', r.data)
+
+    def test_entete_et_directeur_supprime_et_journalise(self):
+        inst = self._chantier(Installation.Statut.CLOTURE)
+        record = CommissioningRecord.objects.create(
+            company=self.company, installation=inst)
+        r = auth(self.directeur).delete(f'{BASE}/{inst.id}/', **ENTETE)
+        self.assertEqual(r.status_code, 204, getattr(r, 'data', None))
+        self.assertFalse(Installation.objects.filter(pk=inst.pk).exists())
+        self.assertFalse(CommissioningRecord.objects.filter(
+            pk=record.pk).exists())
+        ligne = lignes_passe_outre().get()
+        self.assertIn(inst.reference, ligne.detail)
+        self.assertEqual(ligne.action, 'delete')
+        self.assertEqual(ligne.user, self.directeur)
+        self.assertEqual(ligne.company, self.company)
+
+    def test_entete_et_administrateur_toujours_refuse(self):
+        inst = self._chantier()
+        r = auth(self.administrateur).delete(f'{BASE}/{inst.id}/', **ENTETE)
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertNotIn('passe_outre', r.data)
+        self.assertTrue(Installation.objects.filter(pk=inst.pk).exists())
+        self.assertFalse(lignes_passe_outre().exists())
+
+    def test_entete_et_responsable_refuse_par_la_permission(self):
+        """`destroy` reste `IsAdminRole` : 403 avant toute garde de statut."""
+        inst = self._chantier()
+        r = auth(self.responsable).delete(f'{BASE}/{inst.id}/', **ENTETE)
+        self.assertEqual(r.status_code, 403, r.data)
+        self.assertTrue(Installation.objects.filter(pk=inst.pk).exists())
+
+    def test_materiel_sorti_non_revenu_refuse_sans_passe_outre(self):
+        from decimal import Decimal
+        from apps.installations.models_retour_materiel import (
+            RetourMateriel, RetourMaterielLigne)
+        from apps.stock.models import MouvementStock, Produit
+        inst = self._chantier(Installation.Statut.INSTALLE)
+        produit = Produit.objects.create(
+            company=self.company, nom='Panneau PO', prix_vente=1000,
+            prix_achat=0)
+        MouvementStock.objects.create(
+            company=self.company, produit=produit,
+            type_mouvement=MouvementStock.TypeMouvement.SORTIE, quantite=4,
+            quantite_avant=10, quantite_apres=6, reference=inst.reference,
+            note=f'Consommation chantier {inst.reference}')
+        for entete in ({}, ENTETE):
+            with self.subTest(entete=bool(entete)):
+                r = auth(self.directeur).delete(
+                    f'{BASE}/{inst.id}/', **entete)
+                self.assertEqual(r.status_code, 409, r.data)
+                self.assertNotIn('passe_outre', r.data)
+                self.assertIn('Retour de matériel', r.data['detail'])
+                self.assertIn('4 × ', r.data['detail'])
+                self.assertTrue(
+                    Installation.objects.filter(pk=inst.pk).exists())
+        self.assertFalse(lignes_passe_outre().exists())
+        # Le retour VALIDÉ du matériel lève le refus : le passe-outre passe.
+        retour = RetourMateriel.objects.create(
+            company=self.company, installation=inst,
+            statut=RetourMateriel.Statut.VALIDE)
+        RetourMaterielLigne.objects.create(
+            retour=retour, produit=produit, quantite=Decimal('4'))
+        r = auth(self.directeur).delete(f'{BASE}/{inst.id}/', **ENTETE)
+        self.assertEqual(r.status_code, 204, getattr(r, 'data', None))
+        self.assertFalse(Installation.objects.filter(pk=inst.pk).exists())
+        # Le journal de stock garde ses mouvements.
+        self.assertTrue(MouvementStock.objects.filter(
+            reference=inst.reference).exists())
+
+    def test_equipement_du_parc_refuse_sans_passe_outre(self):
+        from apps.sav.models import Equipement
+        from apps.stock.models import Produit
+        inst = self._chantier()
+        produit = Produit.objects.create(
+            company=self.company, nom='Onduleur PO', prix_vente=1000,
+            prix_achat=0)
+        Equipement.objects.create(
+            company=self.company, installation=inst, produit=produit)
+        r = auth(self.directeur).delete(f'{BASE}/{inst.id}/', **ENTETE)
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertNotIn('passe_outre', r.data)
+        self.assertIn('équipement(s) du parc', r.data['detail'])
+        self.assertTrue(Installation.objects.filter(pk=inst.pk).exists())
+        self.assertFalse(lignes_passe_outre().exists())
+
+    def _acte_emis(self, inst):
+        from apps.documents.models import ActeContractuel
+        acte, _ = ActeContractuel.objects.update_or_create(
+            company=self.company, chantier=inst,
+            type=ActeContractuel.Type.CONTRAT_INSTALLATION, variante='',
+            defaults={'reference': f'CTR-PO-{next(_seq)}',
+                      'statut': ActeContractuel.Statut.EMIS})
+        return acte
+
+    def test_acte_emis_nomme_dans_le_refus_du_directeur(self):
+        inst = self._chantier()
+        acte = self._acte_emis(inst)
+        r = auth(self.directeur).delete(f'{BASE}/{inst.id}/', **ENTETE)
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertNotIn('passe_outre', r.data)
+        self.assertIn(acte.reference, r.data['detail'])
+        self.assertIn('rouvrez', r.data['detail'])
+        self.assertTrue(Installation.objects.filter(pk=inst.pk).exists())
+        self.assertFalse(lignes_passe_outre().exists())
+
+    def test_acte_emis_nomme_dans_le_refus_avant_planifie(self):
+        """Chantier « Signé » (suppression permise à l'équipe) : la
+        protection des actes engagés tient, et son refus nomme l'acte."""
+        inst = self._chantier(Installation.Statut.SIGNE)
+        acte = self._acte_emis(inst)
+        r = auth(self.administrateur).delete(f'{BASE}/{inst.id}/')
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertIn(acte.reference, r.data['detail'])
+        self.assertIn('Contrat', r.data['detail'])
+        self.assertTrue(Installation.objects.filter(pk=inst.pk).exists())

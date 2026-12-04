@@ -888,3 +888,38 @@ class EnfOnzeCorpsStrictsSavTests(SimpleTestCase):
             entier_param(deux, 'n')
         self.assertIn({'type': 'string', 'enum': ['']},
                       ou_vide({'type': 'integer'})['oneOf'])
+
+
+class ProfilLuSansCreationTests(SimpleTestCase):
+    """Profil société — l étiquette publique lit le téléphone sans créer le profil."""
+
+    def test_etiquettes_publiques(self):
+        from types import SimpleNamespace
+        from unittest import mock
+        from django.http import QueryDict
+        from apps.parametres.models import CompanyProfile
+        from apps.sav.views import EquipementViewSet
+        company = SimpleNamespace(pk=6, id=6, nom='Sans Profil')
+        defaut = CompanyProfile(
+            company_id=None, nom=company.nom, telephone='0522000000')
+        equipement = SimpleNamespace(
+            produit_id=None, numero_serie='SN1', installation_id=None,
+            ensure_public_token=lambda: 'tok')
+        requete = SimpleNamespace(
+            user=SimpleNamespace(company=company),
+            query_params=QueryDict('public=1'))
+        with mock.patch.object(CompanyProfile, 'get',
+                               side_effect=AssertionError('get')) as get, \
+                mock.patch.object(CompanyProfile, 'lire',
+                                  return_value=defaut) as lu, \
+                mock.patch.object(EquipementViewSet, 'get_queryset',
+                                  return_value=[equipement]), \
+                mock.patch('apps.ventes.services.public_url',
+                           return_value='https://x/e/tok'), \
+                mock.patch('apps.stock.labels.render_labels_html',
+                           return_value='') as rendu:
+            EquipementViewSet().etiquettes(requete)
+        get.assert_not_called()
+        lu.assert_called_once_with(company=company)
+        self.assertEqual(rendu.call_args.args[0][0]['pied'],
+                         'SAV : 0522000000')

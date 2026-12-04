@@ -171,7 +171,7 @@ class MethodeDeclareeTest(SimpleTestCase):
     def test_une_methode_qui_inclut_l_horizon_est_refusee(self):
         motif = self._omise(contexte_de(
             [0.9], methode={'horizon': True, 'rangees': False}))
-        self.assertIn('CALX156', motif)
+        self.assertIn('masque lointain', motif)
         self.assertIn('deux fois', motif)
 
     def test_rangees_vrai_ne_bloque_pas_cette_etape(self):
@@ -212,7 +212,7 @@ class EntreeManquanteTest(SimpleTestCase):
     def test_tous_les_modules_null_omettent_l_etape(self):
         _rendue, etape = acces_module.appliquer(
             SERIE, contexte_de([None, None]))
-        self.assertIn('AUCUN module', etape['motif_omission'])
+        self.assertIn('aucun module', etape['motif_omission'])
 
     def test_sans_composantes_le_motif_est_celui_de_calx152(self):
         serie = serie_de(SANS_COMPOSANTES, composantes=False)
