@@ -100,6 +100,18 @@ class RaisonCourteDuVerdictTest(SimpleTestCase):
                                           'onduleur accepte (18,0 A)')
         self.assertEqual((echec['libelle'], echec['detail']), (libelle, '18,6 A au-dessus de la borne de fiche 18,0 A'))
         self.assertNotIn('MPPT', echec['raison'])
+
+    def test_le_courant_dit_quelle_grandeur_est_comparee(self):
+        """Lot 11 : tantôt le courant de court-circuit (Isc publié dépassé),
+        tantôt celui de fonctionnement (Imp) — le même libellé ne les confond plus."""
+        from apps.calepinage.services.electrique import _verdict
+
+        isc = _verdict('courant_par_entree_mppt', 'x', 18.6, 18.0, 'sous', bloquant=True, unite='A',
+                       grandeur='isc')
+        imp = _verdict('courant_par_entree_mppt', 'x', 17.6, 13.5, 'sous', bloquant=False, unite='A',
+                       grandeur='imp')
+        self.assertTrue(isc['raison'].startswith('le courant de court-circuit des panneaux (18,6 A)'))
+        self.assertTrue(imp['raison'].startswith('le courant de fonctionnement des panneaux (17,6 A)'))
         passe = _verdict('courant_par_entree_mppt', libelle, 17.0, 18.0, 'sous', bloquant=True, unite='A')
         self.assertIsNone(passe['raison'])
         self.assertEqual(passe['detail'], '17,0 A sous 18,0 A')
