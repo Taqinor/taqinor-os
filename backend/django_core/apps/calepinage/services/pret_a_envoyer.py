@@ -336,7 +336,33 @@ def _points_du_dossier(motifs, defaut):
     return points
 
 
-def _verdict_electrique(publication):
+def _ligne_detaillant(code):
+    """N4 (lot 11) — le code de la ligne de contrôle qui DÉTAILLE le motif ``code``, ou ``None`` : ces lignes (courant
+    d'entrée, terre, tensions, orientation, matériel, chutes) lisent les mêmes motifs que le dossier."""
+    from .electrique import CODE_FICHE_INCOMPLETE, CODE_POLYSTRING
+    from .onduleurs_minimum import CODES_SURCHARGE_COURANT
+
+    code = str(code or '')
+    if code in CODES_SURCHARGE_COURANT:
+        return 'courant_entree'
+    if code.startswith('TERRE_'):
+        return 'terre_protections'
+    if code.startswith(('TRONCON_', 'CHUTE_')):
+        return 'chutes_tension'
+    if code in (CODE_POLYSTRING, 'CH_PANS_PARTAGENT_UNE_ENTREE'):
+        return 'orientation_mppt'
+    if code == CODE_FICHE_INCOMPLETE:
+        return 'materiel_designe'
+    return {'voc_cold_under_vmax': 'tension_froid', 'vmp_hot_over_mppt_min': 'tension_chaud'}.get(code)
+
+
+def _verdict_electrique(publication, autres=()):
+    """La ligne « Dossier électrique » : la SYNTHÈSE des motifs publiés. N4 (lot 11) — un motif que l'une des
+    ``autres`` lignes (déjà calculées, à régler ou bloquantes) détaille n'est PAS compté une seconde fois ici : sur le
+    calepinage 78 de la pile, « Bloquant : 3 » doublait « courant des panneaux » et « terre » et le rail disait
+    « 5 à régler » pour 4 réglages. Tous les points couverts ⇒ la ligne passe en ``info`` (elle renvoie aux lignes de
+    détail, qui portent seules le compte) ; sinon elle ne compte que les points qu'aucune autre ligne ne porte.
+    « À compléter » reste tel quel (ACAL1539)."""
     from .etat_dossier_electrique import ETATS_DOSSIER
 
     etat, points = publication['etat'], publication['points']
@@ -346,6 +372,13 @@ def _verdict_electrique(publication):
     geste = ('Compléter le dossier électrique' if etat == ETATS_DOSSIER[1]
              else 'Corriger le dossier électrique')
     detail = _points_du_dossier(publication.get('motifs'), geste)
+    a_regler = ({c['code'] for c in autres if c['etat'] in ('bloquant', 'a_regler')}
+                if etat == ETATS_DOSSIER[2] else set())
+    propres = [p for p in detail if _ligne_detaillant(p['code']) not in a_regler]
+    if detail and not propres:
+        return _elec('verdict_electrique', libelle, 'info', 'Détaillé ci-dessous', points=[])
+    if len(propres) < len(detail):
+        detail, points = propres, len(propres)
     cause = detail[0]['phrase'] if detail else ''
     if etat == ETATS_DOSSIER[1]:
         # ACAL1539 — « À compléter » seul : les motifs sont détaillés au Verdict.
@@ -637,8 +670,8 @@ def controles_electriques(calepinage):
     poly = [m for m in motifs if m['code'] in (
         CODE_POLYSTRING, 'CH_PANS_PARTAGENT_UNE_ENTREE')]
     terre = [m for m in motifs if str(m['code']).startswith('TERRE_')]
-    return [
-        _verdict_electrique(publication), materiel,
+    detail = [
+        materiel,
         _tension_froid(verdicts), _tension_chaud(verdicts), _courant_entree(verdicts),
         _depuis_motifs('orientation_mppt', 'Une seule orientation par entrée',
                        poly, geste='Revoir l’affectation des chaînes'),
@@ -650,6 +683,8 @@ def controles_electriques(calepinage):
         _depuis_motifs('terre_protections', 'Terre et protections', terre,
                        geste='Compléter la check-list de terre'),
     ]
+    # N4 — la synthèse du dossier vient en tête mais se calcule APRÈS ses lignes de détail (elle ne les double pas).
+    return [_verdict_electrique(publication, detail), *detail]
 
 
 # ── ACAL859 — RÉSULTAT et DOSSIER : écart PVGIS, ombrage, pièces, hypothèses.

@@ -302,17 +302,17 @@ class ControlesElectriquesTest(SimpleTestCase):
                  'libelle': 'Voc à froid 1 050 V au-dessus de 1 000 V', 'source': 'fiche'}
         omis = {'code': 'TRONCON_NON_CALCULABLE', 'statut': 'omis',
                 'libelle': 'longueur du câble DC non saisie', 'source': ''}
-        verdict = self._controles(motifs=[terre, omis, froid], etat='bloquant',
-                                  points=2)['verdict_electrique']
-        self.assertEqual(verdict['valeur_texte'], 'Bloquant : 2')
+        controles = self._controles(motifs=[terre, omis, froid], etat='bloquant', points=2)
+        verdict = controles['verdict_electrique']
+        # N4 : la terre est déjà portée par sa ligne « Terre et protections » : la synthèse ne la compte plus.
+        self.assertEqual(controles['terre_protections']['etat'], 'bloquant')
+        self.assertEqual(verdict['valeur_texte'], 'Bloquant : 1')
         self.assertEqual(verdict['points'], [
-            {'code': 'TERRE_JUSTIFICATION_MANQUANTE', 'phrase': terre['libelle'],
-             'geste': 'Compléter la check-list de terre',
-             'cible': {'etape': 'electrique', 'onglet': 'decisions-electriques', 'champ': ''}},
             {'code': 'voc_cold_under_vmax', 'phrase': froid['libelle'],
              'geste': 'Revoir les chaînes',
              'cible': {'etape': 'electrique', 'onglet': 'verdict-electrique', 'champ': ''}}])
-        self.assertEqual(verdict['cause'], terre['libelle'])
+        self.assertEqual(verdict['cause'], froid['libelle'])
+        self.assertEqual(controles['terre_protections']['cause'], terre['libelle'])
         fiche = {'code': 'FICHE_INCOMPLETE', 'statut': 'non_verifiable',
                  'libelle': 'onduleur : puissance AC', 'source': ''}
         a_completer = self._controles(motifs=[fiche, omis], etat='a_completer', points=2,
@@ -321,6 +321,49 @@ class ControlesElectriquesTest(SimpleTestCase):
             ('FICHE_INCOMPLETE', 'Compléter la fiche de l’onduleur', 'materiel-electrique'),
             ('TRONCON_NON_CALCULABLE', 'Revoir les sections de câble', 'cheminement-cables')])
         self.assertEqual(self._controles()['verdict_electrique']['points'], [])
+
+    # Forme SERVIE par la pile de revue (calepinage 78, 04/12/2026) : deux entrees MPPT en surcharge de courant + la
+    # justification de terre manquante ; les verdicts servis portent ``courant_par_entree_mppt`` non conforme.
+    _MOTIFS_78 = [
+        {'code': 'CH_ISC_CUMULE_HORS_SPECIFICATION', 'statut': 'bloquant', 'source': 'fiche',
+         'libelle': 'entrée MPPT 1 : 3 chaîne(s) en parallèle → Isc cumulé hors spécification'},
+        {'code': 'CH_ISC_CUMULE_HORS_SPECIFICATION', 'statut': 'bloquant', 'source': 'fiche',
+         'libelle': 'entrée MPPT 2 : 2 chaîne(s) en parallèle → Isc cumulé hors spécification'},
+        {'code': 'TERRE_JUSTIFICATION_MANQUANTE', 'statut': 'bloquant', 'source': 'NF C 15-100',
+         'libelle': 'prise de terre non fournie au marché : justification à cocher'}]
+    _VERDICT_COURANT_78 = {
+        'code': 'courant_par_entree_mppt', 'conforme': False, 'bloquant': True, 'source': 'fiche',
+        'detail': '55,9 A au-dessus de la borne de fiche 22,0 A',
+        'raison': "le courant de court-circuit des panneaux (55,9 A) dépasse ce que l'entrée accepte (22,0 A)"}
+
+    def test_n4_la_synthese_du_dossier_ne_double_pas_ses_lignes_detail(self):
+        """N4 (lot 11) — la ligne « Dossier électrique » SYNTHÉTISE les motifs que ``courant_entree`` et
+        ``terre_protections`` détaillent déjà : tous couverts ⇒ elle n'est plus ni bloquante ni à régler (elle ne se
+        compte pas en plus d'eux), et le compte ne garde que les points distincts à régler."""
+        controles = self._controles(motifs=self._MOTIFS_78, etat='bloquant', points=3,
+                                    verdicts=[self._VERDICT_COURANT_78])
+        self.assertEqual(controles['courant_entree']['etat'], 'bloquant')
+        self.assertEqual(controles['terre_protections']['etat'], 'bloquant')
+        self.assertEqual(controles['verdict_electrique']['etat'], 'info')
+        self.assertEqual(controles['verdict_electrique']['points'], [])
+        comptes = [c['code'] for c in controles.values() if c['etat'] in ('bloquant', 'a_regler')]
+        self.assertEqual(sorted(comptes), ['courant_entree', 'terre_protections'])
+
+    def test_n4_un_point_non_detaille_ailleurs_reste_compte_par_le_dossier(self):
+        """La synthèse garde SEULS les points qu'aucune autre ligne ne porte : jamais un point perdu."""
+        autre = {'code': 'CODE_SANS_LIGNE_DETAIL', 'statut': 'bloquant', 'source': '',
+                 'libelle': 'point propre au dossier'}
+        controles = self._controles(motifs=[*self._MOTIFS_78, autre], etat='bloquant', points=4,
+                                    verdicts=[self._VERDICT_COURANT_78])
+        verdict = controles['verdict_electrique']
+        self.assertEqual(verdict['etat'], 'bloquant')
+        self.assertEqual([p['code'] for p in verdict['points']], ['CODE_SANS_LIGNE_DETAIL'])
+        self.assertEqual(verdict['valeur_texte'], 'Bloquant : 1')
+
+    def test_n4_aucun_point_detaille_ailleurs_garde_l_etat_du_dossier(self):
+        """Sans motif servi à couvrir, la ligne garde l'état lu du dossier (jamais un « info » cachant un blocage)."""
+        controles = self._controles(motifs=[], etat='bloquant', points=1)
+        self.assertEqual(controles['verdict_electrique']['etat'], 'bloquant')
 
     def test_ratio_juge_par_la_regle_du_devis_jamais_bon_au_dessus(self):
         # ACAL1954 (D-ACAL-91) — 4,26 sur un onduleur réseau : « à régler », jamais « Bon ».
