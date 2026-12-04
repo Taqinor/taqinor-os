@@ -147,9 +147,9 @@ jobs:
       - name: Regenerer les references d'ecran (generateur par -u, ToitureDesign par VITE_UPDATE_GOLDEN=1)
         working-directory: frontend
         run: |
-          npx vitest run -u \
+          npx vitest run \
             src/pages/ventes/DevisGeneratorGolden.test.jsx \
-            src/pages/ventes/DevisGeneratorGoldenGestes.test.jsx 2>&1 | tee /tmp/goldens_frontend_ecriture.log || true
+            src/pages/ventes/DevisGeneratorGoldenGestes.test.jsx --update 2>&1 | tee /tmp/goldens_frontend_ecriture.log || true
           VITE_UPDATE_GOLDEN=1 npx vitest run \
             src/pages/ventes/ToitureDesign.golden.test.jsx 2>&1 | tee -a /tmp/goldens_frontend_ecriture.log || true
           echo "===== RESUME ECRITURE"; grep -E "FAIL|Test Files|Tests |written|updated" /tmp/goldens_frontend_ecriture.log | tail -20
