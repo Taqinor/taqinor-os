@@ -345,6 +345,99 @@ class ApiContratsTests(TestCase):
                 ACTE.format(acte.pk) + 'pdf/').status_code, 200)
             depot.assert_called_once()
 
+    def _ranger_comme_avant(self, acte, langues=('fr', 'ar')):
+        """Range en GED un PDF de ``acte`` marqué comme un dépôt d'avant le
+        niveau de rendu (aucune clé ``niveau_rendu``)."""
+        for langue in langues:
+            contenu = acte.contenu_ar if langue == 'ar' else acte.contenu
+            self.assertEqual(S._deposer_langue(
+                acte, langue, contenu, b'%PDF-1.4 rendu d avant'), [])
+            document = S.document_ged(acte, langue)
+            self.assertTrue(S.document_a_jour(document, acte, contenu))
+            marque = {k: v for k, v in document.custom_data.items()
+                      if k != 'niveau_rendu'}
+            type(document).objects.filter(pk=document.pk).update(
+                custom_data=marque)
+            self.assertFalse(S.document_a_jour(
+                S.document_ged(acte, langue), acte, contenu))
+
+    def test_pdf_range_avec_un_rendu_d_avant_est_refait(self):
+        """Fondateur, 04/12/2026 — le RENDU change (cadre de la société
+        rempli seul) sans que le contenu figé bouge. Le PDF rangé avec le
+        rendu d'avant n'est plus servi : le lien public le re-rend sans rien
+        écrire, la route authentifiée le refait et le range ; le contenu
+        figé, son empreinte et le statut ne bougent pas. Rendu remplacé
+        (palier de chaque fusion)."""
+        from apps.documents.contrats.rendu import NIVEAU_RENDU
+        acte = figer(self.v.acte(T.CONTRAT), T.SIGNE)
+        self._ranger_comme_avant(acte, ('fr',))
+        fige = (acte.statut, acte.version, S.empreinte(acte.contenu))
+        _r, chemin = self._lien_public(acte)
+        with mock.patch('apps.documents.contrats.rendu.pdf_de',
+                        return_value=self.FAUX_PDF) as rendu:
+            with CaptureQueriesContext(connection) as requetes:
+                p = APIClient().get(chemin)
+            self.assertEqual((p.status_code, p.content), (200, self.FAUX_PDF))
+            self.assertEqual(
+                [q['sql'] for q in requetes
+                 if q['sql'].lstrip().upper().startswith(
+                     ('INSERT', 'UPDATE', 'DELETE'))], [])
+            self.assertFalse(S.document_a_jour(
+                S.document_ged(acte), acte, acte.contenu))
+            r = self.api.get(ACTE.format(acte.pk) + 'pdf/')
+            self.assertEqual((r.status_code, r.content), (200, self.FAUX_PDF))
+            self.assertEqual(rendu.call_count, 2)
+        document = S.document_ged(acte)
+        self.assertEqual(document.custom_data['niveau_rendu'], NIVEAU_RENDU)
+        self.assertTrue(S.document_a_jour(document, acte, acte.contenu))
+        # Rangé au niveau en vigueur : servi tel quel, sans nouveau rendu.
+        with mock.patch('apps.documents.contrats.rendu.pdf_de') as rendu:
+            self.assertEqual(self.api.get(
+                ACTE.format(acte.pk) + 'pdf/').content, self.FAUX_PDF)
+            self.assertEqual(APIClient().get(chemin).content, self.FAUX_PDF)
+        rendu.assert_not_called()
+        frais = self.v.acte(T.CONTRAT)
+        self.assertEqual(
+            (frais.statut, frais.version, S.empreinte(frais.contenu)), fige)
+
+    def test_commande_du_deploiement_refait_les_pdf_ranges_perimes(self):
+        """``rafraichir_pdfs_actes`` (lancée à chaque déploiement) refait le
+        PDF rangé de chaque acte émis ou signé qui n'est plus au niveau du
+        rendu — ou qui manque —, dans les deux langues, une seule fois ; un
+        brouillon jamais ; une panne du rendu est comptée, sans rien
+        arrêter."""
+        import io
+
+        from django.core.management import call_command
+
+        def lancer(**options):
+            sortie = io.StringIO()
+            call_command('rafraichir_pdfs_actes', stdout=sortie, **options)
+            return sortie.getvalue().strip()
+
+        signe = figer(self.v.acte(T.CONTRAT), T.SIGNE)
+        emis = figer(self.v.acte(T.RECEPTION), T.EMIS)
+        self._ranger_comme_avant(signe)
+        chemin = 'apps.documents.contrats.rendu.pdf_de'
+        with mock.patch(chemin, side_effect=RuntimeError('rendu en panne')):
+            self.assertEqual(lancer(), '0 PDF refait(s), 4 en échec.')
+        with mock.patch(chemin, return_value=self.FAUX_PDF) as rendu:
+            self.assertEqual(lancer(company=self.v.company.pk + 1000),
+                             '0 PDF refait(s), 0 en échec.')
+            rendu.assert_not_called()
+            self.assertEqual(lancer(), '4 PDF refait(s), 0 en échec.')
+            self.assertEqual(rendu.call_count, 4)
+            rendu.reset_mock()
+            self.assertEqual(lancer(), '0 PDF refait(s), 0 en échec.')
+            rendu.assert_not_called()
+        for acte, langue in ((signe, 'fr'), (signe, 'ar'),
+                             (emis, 'fr'), (emis, 'ar')):
+            with self.subTest(acte=acte.type, langue=langue):
+                contenu = acte.contenu_ar if langue == 'ar' else acte.contenu
+                self.assertTrue(S.document_a_jour(
+                    S.document_ged(acte, langue), acte, contenu))
+        self.assertIsNone(S.document_ged(self.v.acte(T.CLOTURE)))
+
     def test_lien_public_ne_montre_plus_rien_hors_acte_emis_ou_signe(self):
         """Le même 404 neutre : lien expiré, acte inexistant, rouvert, annulé,
         chantier annulé. L'acte signé, lui, reste servi par le même lien."""

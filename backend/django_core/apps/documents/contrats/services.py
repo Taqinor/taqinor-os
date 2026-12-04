@@ -832,10 +832,13 @@ def deposer_pdfs(acte, user=None):
 
 
 def _deposer_langue(acte, langue, contenu, pdf, user=None):
-    """Dépose le PDF figé d'une langue en GED (marqué de la version, du statut
-    et de l'empreinte du contenu) et le partage au portail. Best-effort :
-    rend les avertissements."""
+    """Dépose le PDF figé d'une langue en GED (marqué de la version, du statut,
+    de l'empreinte du contenu et du niveau du rendu) et le partage au portail.
+    La marque n'est posée que si la GED porte bien CE PDF. Best-effort : rend
+    les avertissements."""
     from apps.documents.builders import GED_CABINET_CHANTIERS
+
+    from .rendu import NIVEAU_RENDU
     chantier = acte.chantier
     suffixe = ' (traduction arabe)' if langue == 'ar' else ''
     try:
@@ -851,10 +854,17 @@ def _deposer_langue(acte, langue, contenu, pdf, user=None):
             description='Acte du dossier contractuel, figé.',
             created_by=user if getattr(user, 'pk', None) else None,
             versionner_si_modifie=True)
+        if not ged_services.derniere_version_identique(
+                document, ged_services.compute_checksum(pdf)):
+            # La GED refuse sans lever (rétention légale, signature en attente
+            # sur le document) : il garde l'ancien PDF. Marqué à jour, il
+            # serait servi à la place du contenu figé re-rendu.
+            raise RuntimeError('nouvelle version du PDF refusée par la GED')
         document.custom_data = {
             **(document.custom_data or {}),
             'acte_statut': acte.statut, 'acte_version': acte.version,
-            'empreinte_sha256': empreinte(contenu), 'langue': langue}
+            'empreinte_sha256': empreinte(contenu), 'langue': langue,
+            'niveau_rendu': NIVEAU_RENDU}
         document.save(update_fields=['custom_data'])
     except Exception:  # noqa: BLE001 — l'acte reste émis / signé
         logger.exception('contrats : dépôt GED impossible (acte %s, %s)',
@@ -876,12 +886,16 @@ def _deposer_langue(acte, langue, contenu, pdf, user=None):
 
 def document_a_jour(document, acte, contenu):
     """Le document GED porte-t-il le PDF de CE contenu figé (même empreinte,
-    même version, même statut) ? Un dépôt raté laisse en GED l'ancienne
-    version : elle n'est alors jamais servie."""
+    même version, même statut), rendu au niveau en vigueur ? Un dépôt raté
+    laisse en GED l'ancienne version : elle n'est alors jamais servie. Un PDF
+    rangé avant un changement du rendu (niveau absent = 1) non plus : il est
+    refait depuis le contenu figé, qui ne bouge pas."""
+    from .rendu import NIVEAU_RENDU
     marque = getattr(document, 'custom_data', None) or {}
     return (marque.get('empreinte_sha256') == empreinte(contenu)
             and marque.get('acte_version') == acte.version
-            and marque.get('acte_statut') == acte.statut)
+            and marque.get('acte_statut') == acte.statut
+            and marque.get('niveau_rendu', 1) == NIVEAU_RENDU)
 
 
 def pdf_de_l_acte(acte, langue='fr', deposer=True):
@@ -911,6 +925,41 @@ def pdf_de_l_acte(acte, langue='fr', deposer=True):
                     or not document_a_jour(document, acte, contenu)):
         _deposer_langue(acte, langue, contenu, pdf)
     return pdf
+
+
+def rafraichir_pdfs_ranges(actes):
+    """Refait le PDF rangé de chaque acte émis ou signé de ``actes`` qui
+    n'est plus à jour (rendu d'un niveau dépassé, dépôt raté) : nouvelle
+    version en GED, donc aussi sur l'espace du client. Le contenu figé et sa
+    preuve ne bougent pas. Idempotent, best-effort : rend
+    ``(refaits, en_echec)``."""
+    refaits = en_echec = 0
+    for acte in actes:
+        if acte.statut not in (T.EMIS, T.SIGNE):
+            continue
+        for langue, contenu in (('fr', acte.contenu), ('ar', acte.contenu_ar)):
+            if not contenu:
+                continue
+            document = document_ged(acte, langue)
+            if document is not None and document_a_jour(document, acte,
+                                                        contenu):
+                continue
+            try:
+                pdf_de_l_acte(acte, langue)
+            except Exception:  # noqa: BLE001 — un acte en panne n'arrête rien
+                logger.exception('contrats : PDF non refait (acte %s, %s)',
+                                 acte.pk, langue)
+                en_echec += 1
+                continue
+            # ``_deposer_langue`` est lui-même best-effort : seul le document
+            # relu dit si le PDF refait est bien rangé.
+            document = document_ged(acte, langue)
+            if document is not None and document_a_jour(document, acte,
+                                                        contenu):
+                refaits += 1
+            else:
+                en_echec += 1
+    return refaits, en_echec
 
 
 # ── Modèle de la société ────────────────────────────────────────────────────

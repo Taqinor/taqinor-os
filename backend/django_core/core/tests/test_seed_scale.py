@@ -71,6 +71,22 @@ class SeedScaleCreationTests(TestCase):
         self.assertNotIn('collision', sortie.getvalue())
         self.assertEqual(Devis.objects.filter(company=co).count(), 10)
 
+    def test_les_clients_des_devis_appartiennent_a_la_societe_du_tag(self):
+        """Les parents créés pour une FK requise (``Devis.client``) suivent la
+        même règle : ``crm.Client.company`` est NULLABLE, les clients semés
+        n'appartenaient à aucune société et 35 % du trafic k6 mesurait une
+        liste de clients vide (52 octets — run 47357767719 du 04/12/2026)."""
+        from django.apps import apps as django_apps
+        Client = django_apps.get_model('crm', 'Client')
+        Devis = django_apps.get_model('ventes', 'Devis')
+        call_command('seed_scale', '--companies', '1', '--users', '0',
+                     '--leads', '0', '--devis', '5', '--lignes', '0',
+                     '--mouvements', '0', stdout=StringIO())
+        co = Company.objects.get(nom__startswith='[SEED_SCALE]')
+        self.assertTrue(Client.objects.filter(company=co).exists())
+        self.assertFalse(Devis.objects.filter(company=co)
+                         .exclude(client__company=co).exists())
+
     def test_missing_faker_raises(self):
         with mock.patch.dict('sys.modules', {'faker': None}):
             with self.assertRaises(CommandError):

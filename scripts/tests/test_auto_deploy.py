@@ -539,6 +539,27 @@ class AutoDeployTests(unittest.TestCase):
         self.assertIsNotNone(banc.index(r"publier_documents_meryem --company la-vraie$"), banc.appels)
         self.assertNotIn("publier_documents_meryem en échec", banc.journal)
 
+    def test_pdf_des_actes_refaits_a_chaque_deploy_en_best_effort(self):
+        """04/12/2026 — chaque deploy complet refait, une fois et APRÈS migrate, les PDF rangés
+        des actes dont le rendu a changé ; un échec est journalisé sans faire échouer le deploy ;
+        un deploy de documentation ne lance rien."""
+        commande = r"exec -T django_core python manage\.py rafraichir_pdfs_actes$"
+        banc = self.banc("actes-ok", changes=LOT_ECRAN_API)
+        rc, sortie = banc.jouer()
+        self.assertEqual(rc, 0, sortie + banc.journal)
+        self.assertGreater(banc.index(commande),
+                           banc.index(r"python manage\.py migrate --noinput"), banc.appels)
+        self.assertEqual(banc.compte(r"rafraichir_pdfs_actes"), 1, banc.appels)
+        banc = self.banc("actes-docs", changes="docs/notes.md\n")
+        rc, sortie = banc.jouer()
+        self.assertEqual(rc, 0, sortie)
+        self.assertIsNone(banc.index("rafraichir_pdfs_actes"), banc.appels)
+        banc = self.banc("actes-ko", changes=LOT_ECRAN_API)
+        rc, sortie = banc.jouer(FAIL="rafraichir_pdfs_actes")
+        self.assertEqual(rc, 0, sortie + banc.journal)
+        self.assertIn("AVERTISSEMENT: rafraichir_pdfs_actes en échec", banc.journal)
+        self.assertEqual(banc.lire("last_deployed_commit"), B)
+
     def test_worker_voit_l_extracteur_i18n(self):
         """ACEL8 — le worker monte l'extracteur au 1er candidat de _chemins_candidats + frontend/src."""
         compose = (ROOT / "docker-compose.yml").read_text(encoding="utf-8").replace("\r\n", "\n")

@@ -127,6 +127,22 @@ class WorkflowSeedTests(unittest.TestCase):
                 self.assertTrue(societe.startswith(f"[{tag}]"), (nom, tag, societe))
                 self.assertRegex(commande, r"--companies\s+1(\s|$)")
 
+    def test_les_workflows_de_charge_servent_avec_la_commande_de_production(self):
+        """04/12/2026 — `manage.py runserver` (UN processus) donnait p95 = 4,19 s sous 20 utilisateurs
+        (run 47357767719) : le nocturne mesurait le serveur de développement, pas l'application.
+        Les deux workflows lancent la commande de docker-compose.prod.yml, mêmes workers et threads."""
+        prod = (ROOT / "docker-compose.prod.yml").read_text(encoding="utf-8")
+        workers = re.search(r"--workers \$\{GUNICORN_WORKERS:-(\d+)\}", prod).group(1)
+        threads = re.search(r"--threads \$\{GUNICORN_THREADS:-(\d+)\}", prod).group(1)
+        for nom in ("load-smoke.yml", "loadtest.yml"):
+            with self.subTest(workflow=nom):
+                texte = re.sub(r"\\\n\s*", " ", (ROOT / ".github/workflows" / nom).read_text(encoding="utf-8"))
+                code = [ligne for ligne in texte.splitlines() if not ligne.lstrip().startswith("#")]
+                lancements = [ligne for ligne in code if "gunicorn erp_agentique.wsgi" in ligne]
+                self.assertEqual(len(lancements), 1, (nom, lancements))
+                self.assertRegex(lancements[0], rf"--workers {workers}\b.*--threads {threads}\b.*--preload")
+                self.assertFalse([ligne for ligne in code if "manage.py runserver" in ligne], nom)
+
 
 if __name__ == "__main__":
     unittest.main()
