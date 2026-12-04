@@ -274,6 +274,20 @@ describe('VerdictElectrique (CALX249)', () => {
     expect(etatAffiche({ etat: 'pret', points: 0 }, donnees.publication).libelle).toBe('À compléter : 3 points')
   })
 
+  it('ACAL1937 — bloquant : le badge porte l’unité « points du dossier », pas le titre nu du serveur', async () => {
+    const donnees = structuredClone(exempleContrat('calepinage', 'calepinage_evaluation_electrique', 'exemple_a_completer'))
+    donnees.publication.etat = 'bloquant'
+    donnees.publication.publiable = false
+    donnees.publication.points = 3
+    donnees.publication.titre = 'Bloquant : 3'
+    servir(donnees)
+
+    rendre()
+
+    await screen.findByTestId('calx249-panneau')
+    expect(screen.getByTestId('calx249-publiable').textContent).toBe('Bloquant : 3 points du dossier')
+  })
+
   it('ACAL613 — prêt garde le vert avec le titre du serveur', async () => {
     const donnees = exempleContrat('calepinage', 'calepinage_evaluation_electrique', 'exemple')
     servir(donnees)

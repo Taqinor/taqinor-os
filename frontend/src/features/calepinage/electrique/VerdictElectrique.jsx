@@ -400,8 +400,8 @@ export default function VerdictElectrique({ calepinageId } = {}) {
                     className="min-h-11"
                     data-testid="calx249-publiable"
                   >
-                    {etatServi && publication.titre
-                      ? publication.titre
+                    {etatServi
+                      ? etatServi.libelle
                       : (publication.publiable ? 'Publiable' : 'Non publiable')}
                   </Badge>
                 </div>
