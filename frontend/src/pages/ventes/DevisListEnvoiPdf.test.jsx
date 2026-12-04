@@ -217,3 +217,27 @@ describe('T4-X4-009 — « Envoyer » sans numéro sur la fiche', () => {
     erreur.mockRestore()
   })
 })
+
+describe('Lot 11 — le format de PDF proposé suit le rôle déclaré de la ligne (comme le serveur)', () => {
+  const proposer = async (devisOuvert) => {
+    const { renderHook } = await import('@testing-library/react')
+    const rendu = renderHook(() => useDevisPdf({ dispatch: vi.fn(), devis: [], selectedIds: [], setSelectedIds: () => {} }))
+    act(() => { rendu.result.current.openPdfModal(devisOuvert) })
+    return rendu.result.current.pdfMode
+  }
+  // noms sans mot-clé : seul le rôle rangé dit « onduleur »
+  const lignes = [
+    { designation: 'Réf. A-100', quantite: '10', role_devis: 'panneau' },
+    { designation: 'Réf. B-200', quantite: '1', role_devis: 'onduleur_reseau' },
+  ]
+  it('devis classé par rôle : un onduleur déclaré garde le format complet', async () => {
+    expect(await proposer(brouillon({ lignes, classe_par_role: true }))).toBe('full')
+  })
+  it('devis d’avant la coupure (ou envoyé avant) : les mots-clés d’hier, format inchangé', async () => {
+    expect(await proposer(brouillon({ lignes, classe_par_role: false, statut: 'envoye' }))).toBe('onepage')
+  })
+  it('un onduleur nommé mais rangé en accessoire n’en est plus un', async () => {
+    const l = [{ designation: 'Onduleur de rechange', quantite: '1', role_devis: 'accessoires' }]
+    expect(await proposer(brouillon({ lignes: l, classe_par_role: true }))).toBe('onepage')
+  })
+})

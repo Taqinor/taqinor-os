@@ -28,10 +28,13 @@ export function lignesEconomieCi(lignes, { scenario, produits } = {}) {
   return option.map((l) => {
     const q = parseFloat(l.quantite) || 0
     const tva = parseFloat(l.taux_tva ?? 20)
-    const ttc = (parseFloat(l.prix_unit_ttc) || 0) * q
+    // Lot 11 — net de la remise DE LIGNE, comme `lignes_pour_economie_ci` (PDF) ;
+    // la remise globale est appliquée par le serveur, une seule fois.
+    const net = 1 - Math.min(Math.max(parseFloat(l.remise) || 0, 0), 100) / 100
+    const ttc = (parseFloat(l.prix_unit_ttc) || 0) * q * net
     return {
       produit: Number(l.produit), quantite: q, taux_tva: tva,
-      totaux: { ht: htFromTtc(parseFloat(l.prix_unit_ttc) || 0, tva) * q, ttc },
+      totaux: { ht: htFromTtc(parseFloat(l.prix_unit_ttc) || 0, tva) * q * net, ttc },
     }
   })
 }
