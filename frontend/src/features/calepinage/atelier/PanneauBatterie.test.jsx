@@ -986,6 +986,52 @@ describe('PanneauBatterie — champs lisibles et refus en mots (ACAL1644)', () =
     expect(calepinageApi.calepinages.enregistrerEntreeElectrique.mock.calls[1][1].batterie.appareils).toEqual(SECOURS.appareils)
   })
 
+  it('ACAL1644 — le toast global est coupé (le refus se lit sous le champ) et le bandeau nomme le champ fautif', async () => {
+    calepinageApi.calepinages.enregistrerEntreeElectrique.mockRejectedValue({
+      response: { status: 400, data: { 'batterie.appareils[0].puissance_continue_kw': 'Batterie.appareils[0].puissance continue kw : est à saisir' } },
+    })
+    rendreExpert()
+    await screen.findByTestId('acal167-declaration')
+    fireEvent.change(document.getElementById('acal167-strategie'), { target: { value: 'backup' } })
+    fireEvent.click(screen.getByTestId('acal788-ajouter'))
+    regler('acal788-0-puissance_continue_kw', -1)
+    fireEvent.click(screen.getByTestId('acal167-enregistrer'))
+    expect(await screen.findByTestId('acal167-bandeau')).toHaveTextContent('Puissance en marche de l’appareil 1')
+    expect(calepinageApi.calepinages.enregistrerEntreeElectrique.mock.calls[0][2]).toEqual({ suppressErrorToast: true })
+    expect(document.body.textContent).not.toMatch(/Batterie\.appareils|puissance continue kw/)
+  })
+
+  it('ACAL1666 — le serveur range la stratégie retenue seule : après l’enregistrement, appareils et durée reviennent en « Secours »', async () => {
+    const SECOURS = exempleContrat('calepinage', 'calepinage_entree_electrique', 'exemple_secours').batterie
+    let stocke = { ...VIDE.entree, batterie: { ...SECOURS, strategie: 'backup' } }
+    calepinageApi.calepinages.entreeElectrique.mockImplementation(() => Promise.resolve({ data: { entree: stocke } }))
+    calepinageApi.calepinages.enregistrerEntreeElectrique.mockImplementation((_id, corps) => {
+      stocke = { ...stocke, ...corps }
+      return Promise.resolve({ data: {} })
+    })
+    rendreExpert()
+    await screen.findByTestId('acal167-declaration')
+    fireEvent.change(document.getElementById('acal167-strategie'), { target: { value: 'peak_shaving' } })
+    regler('acal167-seuil_effacement_kw', 1.2)
+    fireEvent.click(screen.getByTestId('acal167-enregistrer'))
+    await screen.findByTestId('acal167-message')
+    expect(stocke.batterie.appareils).toBeNull() // rangé : seule la stratégie retenue est au stock
+    fireEvent.change(document.getElementById('acal167-strategie'), { target: { value: 'backup' } })
+    expect(document.getElementById('acal788-0-nom')).toHaveValue(SECOURS.appareils[0].nom)
+    expect(document.getElementById('acal788-duree')).toHaveValue(Number(SECOURS.duree_secours_h))
+  })
+
+  it('ACAL1667 — l’avertissement servi par l’enregistrement (groupe sous la veille) se lit à côté de « Déclaration enregistrée. »', async () => {
+    const AVIS = 'Le groupe démarre sous le seuil de veille : il ne tournera jamais (démarrage à 20 %, veille à 30 %).'
+    calepinageApi.calepinages.enregistrerEntreeElectrique.mockResolvedValue({ data: { avertissements: ['Autre avis sans rapport.', AVIS] } })
+    rendreExpert()
+    await screen.findByTestId('acal167-declaration')
+    fireEvent.click(screen.getByTestId('acal167-enregistrer'))
+    await screen.findByTestId('acal167-message')
+    expect(screen.getByTestId('acal167-avertissements')).toHaveTextContent(AVIS)
+    expect(screen.getByTestId('acal167-avertissements')).not.toHaveTextContent('sans rapport')
+  })
+
   it('ACAL1668 — sans devis lié, la liste des batteries du stock (celle du comparateur) pose batterie.produit', async () => {
     const donnees = donneesSimulees()
     const stock = donnees.batterie.capacites_candidates.capacites_stock
