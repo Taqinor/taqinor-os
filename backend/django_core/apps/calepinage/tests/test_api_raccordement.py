@@ -112,7 +112,7 @@ class RaisonCourteDuVerdictTest(SimpleTestCase):
                        grandeur='imp')
         self.assertTrue(isc['raison'].startswith('le courant de court-circuit des panneaux (18,6 A)'))
         self.assertTrue(imp['raison'].startswith('le courant de fonctionnement des panneaux (17,6 A)'))
-        passe = _verdict('courant_par_entree_mppt', libelle, 17.0, 18.0, 'sous', bloquant=True, unite='A')
+        passe = _verdict('courant_par_entree_mppt', 'x', 17.0, 18.0, 'sous', bloquant=True, unite='A')
         self.assertIsNone(passe['raison'])
         self.assertEqual(passe['detail'], '17,0 A sous 18,0 A')
 

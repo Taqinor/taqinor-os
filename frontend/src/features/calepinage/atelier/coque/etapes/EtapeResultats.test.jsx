@@ -30,6 +30,10 @@ import CoqueAtelier from '../CoqueAtelier'
 import { formaterHeureBrouillon } from '../../contexteAtelier'
 import { oublierLecturesServies } from './panneaux/lectures'
 import PanneauPertesUnifie from '../../PanneauPertesUnifie'
+
+/* D-ACAL-177 : la coque charge ses panneaux par UN module ; sa première transformation sous vitest dépasse le délai
+   d'un `findBy` — on la paie ici, une fois. */
+await import('../../panneauxAtelier')
 import RailGuide from '../../../commun/RailGuide'
 import { publierRefus, useRefusPublie } from '../../../production/refusPublie'
 
