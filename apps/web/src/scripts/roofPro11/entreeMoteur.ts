@@ -189,6 +189,8 @@ export interface DocumentMoteur {
   kits: KitMoteur[];
   parametres: ParametresMoteur;
   obstacles: ObstacleMoteur[];
+  /** Repère de surface → repères de ses obstacles (exigé par le moteur dès 2 surfaces). */
+  affectations: Record<string, string[]>;
   zones: ZoneMoteur[];
   engagements: Array<[string, number]>;
 }
@@ -446,11 +448,17 @@ export function composerEntreeMoteur(scene: SceneMoteur): DocumentMoteur | null 
     coupures: [],
   }));
 
+  // Lot 11 (rejeu R1a) — chaque obstacle est déclaré au pan qui le porte : dès 2 surfaces le moteur
+  // (moteur_io.affectations_du_document) exige cette déclaration complète, sinon 409.
   const obstacles: ObstacleMoteur[] = [];
+  const affectations: Record<string, string[]> = {};
   for (const p of pans) {
+    affectations[p.id] = [];
     (p.obstacles ?? []).forEach((o, i) => {
       if (!o || !Number.isFinite(o.centerLng) || !Number.isFinite(o.centerLat)) return;
-      obstacles.push(obstacleDe(o, ancrage, axe, String(o.id || `${p.id}-OBS${i + 1}`)));
+      const repere = String(o.id || `${p.id}-OBS${i + 1}`);
+      obstacles.push(obstacleDe(o, ancrage, axe, repere));
+      affectations[p.id].push(repere);
     });
   }
 
@@ -487,6 +495,7 @@ export function composerEntreeMoteur(scene: SceneMoteur): DocumentMoteur | null 
       ...(largeurAlleeMoteur(scene) != null ? { allee_m: largeurAlleeMoteur(scene) as number } : {}),
     },
     obstacles,
+    affectations,
     zones,
     engagements,
   };
