@@ -360,3 +360,13 @@ test('ACAL1819 : au téléphone « Comparer » / « Filtres » sont sur la rang�
   assert.equal(valeursFeuille(tel, '.cliste .cliste-outils > button').width, '44px')
   assert.match(valeursFeuille(tel, '.cliste .cliste-recherche').width, /^calc\(100% - \d+px\)$/)
 })
+
+test('ACAL1825 : « Nouveau calepinage » de la liste = bouton doré v2 (46 px, rayon 13, texte bleu nuit, graisse 700, ombre dorée)', () => {
+  const a = valeursFeuille(feuille('calepinage/57-liste.css'), '.cliste .cliste-action')
+  assert.equal(a.height, '46px')
+  assert.equal(a['border-radius'], '13px')
+  assert.equal(a['font-weight'], '700')
+  assert.equal(a.background, 'var(--cal-action)')
+  assert.equal(a.color, 'var(--cal-action-texte)')
+  assert.equal(a['box-shadow'], 'var(--cal-action-ombre)')
+})

@@ -27,7 +27,12 @@
   background: var(--card);
   box-shadow: var(--cal-ombre-posee);
 }
-.cliste-action { border-radius: 13px; box-shadow: 0 8px 20px color-mix(in oklch, var(--primary) 36%, transparent); }
+.cliste .cliste-action {
+  height: 46px; padding: 0 18px; border-radius: 13px;
+  font-family: var(--font-brand); font-size: 14px; font-weight: 700;
+  background: var(--cal-action); color: var(--cal-action-texte);
+  box-shadow: var(--cal-action-ombre);
+}
 
 /* Les pastilles d'état : bleu nuit pour l'état choisi, blanches sinon (cible de 44 px gardée). */
 .cliste-puce {
