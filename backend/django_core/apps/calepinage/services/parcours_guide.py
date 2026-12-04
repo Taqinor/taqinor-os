@@ -100,13 +100,14 @@ def regrouper_manque(avertissements, controles_electriques=None, layout=None):
 
 
 def _etapes_du_parcours(*, toit_fait, modules, verdict, simule, perime,
-                        devis_lie):
+                        devis_lie, electrique_a_regler=0):
     """Les cinq états, d'après des faits déjà lus (fonction PURE)."""
     panneaux_faits = bool(modules) and modules > 0
     panneaux = 'fait' if (toit_fait and panneaux_faits) else 'a_faire'
     if not panneaux_faits:
         electrique = 'a_faire'
-    elif verdict in ('conforme', 'alerte'):
+    elif verdict in ('conforme', 'alerte') and not electrique_a_regler:
+        # Lot 11 - des points a regler : jamais « fait ».
         electrique = 'fait'
     elif verdict == 'bloquant':
         electrique = 'bloque'
@@ -145,20 +146,23 @@ def etat_du_parcours(calepinage):
                 'verdict', 'indetermine')
         except TemperaturesInvalides:
             verdict = 'indetermine'
-    etapes = _etapes_du_parcours(
-        toit_fait=layout_decrit_une_geometrie(
-            getattr(calepinage, 'roof_layout', None)),
-        modules=modules, verdict=verdict, simule=bool(servi.get('simule')),
-        perime=bool(servi.get('simulation_perimee')),
-        devis_lie=getattr(calepinage, 'devis_id', None) is not None)
-    # ACAL1539 — l'étape Électrique compte les lignes de la pastille (mêmes
-    # producteurs que ``?etape=electrique`` de « Prêt à envoyer ? »).
     from .pret_a_envoyer import (
         agreger, controle_compatibilite, controles_electriques,
     )
 
     controles = agreger(calepinage, (controles_electriques,
                                      controle_compatibilite))['controles']
+
+    etapes = _etapes_du_parcours(
+        toit_fait=layout_decrit_une_geometrie(
+            getattr(calepinage, 'roof_layout', None)),
+        modules=modules, verdict=verdict, simule=bool(servi.get('simule')),
+        perime=bool(servi.get('simulation_perimee')),
+        devis_lie=getattr(calepinage, 'devis_id', None) is not None,
+        electrique_a_regler=sum(
+            1 for c in controles if c['etat'] in ('bloquant', 'a_regler')))
+    # ACAL1539 — l'étape Électrique compte les lignes de la pastille (mêmes
+    # producteurs que ``?etape=electrique`` de « Prêt à envoyer ? »).
     return {'etapes': etapes,
             'manque': regrouper_manque(
                 servi.get('avertissements'), controles_electriques=controles,

@@ -182,6 +182,18 @@ class EtapesTest(unittest.TestCase):
         self.assertEqual(_etats(verdict='indetermine')['electrique'],
                          'en_cours')
 
+    def test_electrique_avec_points_a_regler_n_est_jamais_fait(self):
+        # Lot 11 : verdict conforme MAIS des contrôles à régler -> en cours.
+        self.assertEqual(
+            _etats(verdict='conforme', electrique_a_regler=2)['electrique'],
+            'en_cours')
+        self.assertEqual(
+            _etats(verdict='alerte', electrique_a_regler=1)['electrique'],
+            'en_cours')
+        self.assertEqual(
+            _etats(verdict='bloquant', electrique_a_regler=1)['electrique'],
+            'bloque')
+
     def test_sans_panneaux_electrique_a_faire(self):
         etats = _etats(modules=0, verdict='bloquant')
         self.assertEqual(etats['panneaux'], 'a_faire')
