@@ -1670,7 +1670,7 @@
       }
     },
     "poseSurface": {
-      "description": "CAL89/CAL91 — une SURFACE DE POSE qui n'est pas un pan de toiture : un champ au SOL, ou une OMBRIÈRE (carport). AUCUNE charge ni structure n'est calculée ici : une ombrière est une surface de pose, pas un ouvrage chiffré. Tout ce qui est SAISI vit à la racine (contour, pente du terrain, inclinaison des tables, orientation des rangées) ; tout ce que le MOTEUR rend vit sous `engine` et n'est jamais recalculé par un écran — en particulier le pas inter-rangées, qui vient de CAL88 (`core/calepinage/surfaces/sol.py`) et n'a AUCUNE seconde formule côté client. ACAL2 (D-ACAL-5) — une surface de pose est un PAN À PART ENTIÈRE : simulation, électrique, livrables et 3D client la comptent comme un pan de toit. Identifiant STABLE (`id`) ; `moduleWc` est OBLIGATOIRE À LA COMPOSITION (un module sans puissance est REFUSÉ en nommant le champ, jamais une puissance de repli de 550 W ou de 720 Wc) — l'obligation porte sur la composition, PAS sur la validation d'un document déjà enregistré (aucun document existant ne devient invalide). Azimut de FACE = `rowAzimuthDeg` + 90 (défaut gravé).",
+      "description": "CAL89/CAL91 — une SURFACE DE POSE qui n'est pas un pan de toiture : un champ au SOL, ou une OMBRIÈRE (carport). AUCUNE charge ni structure n'est calculée ici : une ombrière est une surface de pose, pas un ouvrage chiffré. Tout ce qui est SAISI vit à la racine (contour, pente du terrain, inclinaison des tables, orientation des rangées) ; tout ce que le MOTEUR rend vit sous `engine` et n'est jamais recalculé par un écran — en particulier le pas inter-rangées, qui vient de CAL88 (`core/calepinage/surfaces/sol.py`) et n'a AUCUNE seconde formule côté client. ACAL2 (D-ACAL-5) — une surface de pose est un PAN À PART ENTIÈRE : simulation, électrique, livrables et 3D client la comptent comme un pan de toit. Identifiant STABLE (`id`) ; `moduleWc` est OBLIGATOIRE À LA COMPOSITION (un module sans puissance est REFUSÉ en nommant le champ, jamais une puissance de repli de 550 W ou de 720 Wc) — l'obligation porte sur la composition, PAS sur la validation d'un document déjà enregistré (aucun document existant ne devient invalide). Azimut de FACE = `rowAzimuthDeg` tel que saisi (180 = S) au niveau de règles 15 courant (ACAL921) ; + 90 tant que le niveau 14 l'est.",
       "type": "object",
       "additionalProperties": true,
       "properties": {
@@ -1723,7 +1723,7 @@
           ]
         },
         "rowAzimuthDeg": {
-          "description": "Orientation des RANGÉES (degrés, 0=N, 90=E, 180=S, 270=O), SAISIE. ACAL2 : l'azimut de FACE du pan = rowAzimuthDeg + 90 (0=N, 90=E, 180=S, 270=O) — convention gravée, UNE seule lecture.",
+          "description": "Azimut de FACE de la surface (degrés, 0=N, 90=E, 180=S, 270=O), SAISI — ACAL921 : lu tel quel au niveau de règles 15 courant ; au niveau 14, lu + 90 (ancienne lecture « rangée »). UNE seule lecture (pans_du_document).",
           "type": [
             "number",
             "null"
