@@ -1305,6 +1305,7 @@ describe('ACAL1612 — bande sans taux inventé ; Total qui nomme la simulation'
     expect(partRaccordeeTotale(coloration([0, 1, 2, 3]))).toBe(0.8);
     expect(partRaccordeeTotale(coloration([]))).toBeNull(); // aucune chaîne : rien à ramener
     expect(partRaccordeeTotale(null)).toBeNull();
+    expect(partRaccordeeTotale(coloration([0, 1, 2, 3, 4]), 10)).toBe(0.5); // rejeu L11 C10 — 5 câblés servis, 10 posés
     expect(texteTotalProduction(4362, 3.6, true, SERVI, 0.8)).toBe(`${(4000).toLocaleString('fr-FR')} kWh/an`);
     expect(texteTotalProduction(4362, 3.6, true, SERVI, 1)).toBe(texteTotalProduction(4362, 3.6, true, SERVI));
     expect(texteTotalProduction(4362, 3.6, false, null, 0.8)).toBe(`${(4362).toLocaleString('fr-FR')} kWh/an`); // site public inchangé

@@ -1117,7 +1117,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
   /** ACAL1900 — l'ERP : la carte (et ce qui la lit : bande, indicateurs, Guidé) suit la pose TENUE rendue (n panneaux). */
   function peindreCartePosee(n: number) { const d = modeErp() && derniereCarte ? carteDeLaPoseTenue(derniereCarte, n, fmt) : null; if (d) { paintCard(d, derniereCarte?.sourceLabel); direEcartALaPose(n, ctx, wattPose(), fmt, false, suiteAuDevis(ctx)); } }
   /** ACAL1914 — la part des panneaux du pan actif que les chaînes raccordent (table servie), ou `null` : estimation inchangée. */
-  const partRaccordee = (): number | null => partRaccordeeDuPan(ctx.affectationColoration, ctx.activeAreaId);
+  const partRaccordee = (): number | null => partRaccordeeDuPan(ctx.affectationColoration, ctx.activeAreaId, derniereCarte?.count); // rejeu L11 C10 — sur les POSÉS
   /** ACAL1914 — la table d'affectation vient d'arriver : la carte est repeinte avec la même estimation, comptée sur les raccordés. */
   function repeindreCarte() { if (derniereCarte) paintCard(derniereCarte, derniereCarte.sourceLabel); }
   function paintCard(d: CardData, sourceLabel?: string) {
@@ -1152,7 +1152,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
     // R2-17 — une pose très au-dessus de la consommation est DITE (les deux nombres), sans rien bloquer.
     if (why) why.textContent = d.why + (sourceLabel ? ` ${sourceLabel}` : '') + (modeErp() ? phraseSurplus(d.annualKwh, d.target) : '');
     // ACAL894 — la provenance de la carte, lue par le bandeau « Estimation rapide » de l'ERP.
-    if (why) why.dataset.sourceProd = sourceLabel ?? ''; peindreNonRaccordes(why, phraseNonRaccordes(ctx.activeAreaId ? raccordementServi(ctx.affectationColoration, ctx.activeAreaId) : null)); // lot 11
+    if (why) why.dataset.sourceProd = sourceLabel ?? ''; peindreNonRaccordes(why, phraseNonRaccordes(ctx.activeAreaId ? raccordementServi(ctx.affectationColoration, ctx.activeAreaId, d.count) : null)); // lot 11 ; rejeu L11 C10 — les posés de la carte
     const bif = $('rp9-reco-bifacial');
     if (bif) bif.textContent = libelleGainBifacial(d); // W94 + ACAL975 (vide en pose affleurante)
     // W94 — fourchette honnête Année 1 ↔ Année 25 : la production baisse sous la

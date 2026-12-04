@@ -16,24 +16,28 @@ export interface ChiffresPose { count: number; kwc: number | null; watt: number 
 export function partRaccordeeDuPan(
   coloration: ColorationServie | null | undefined,
   clePan: string | null | undefined,
+  poses: number | null = null, // rejeu L11 C10 — les panneaux POSÉS du pan (la carte), pas ceux que la table nomme
 ): number | null {
-  const r = clePan ? raccordementServi(coloration, clePan) : null;
+  const r = clePan ? raccordementServi(coloration, clePan, poses) : null;
   return r && r.nommes > 0 && r.raccordes > 0 ? r.raccordes / r.nommes : null;
 }
 
 /** Lot 11 (production) — la même part, sur TOUTE la toiture (le Total) : modules raccordés ÷ modules nommés, tous pans. */
-export function partRaccordeeTotale(coloration: ColorationServie | null | undefined): number | null {
-  const r = raccordementServi(coloration, null);
+export function partRaccordeeTotale(coloration: ColorationServie | null | undefined, poses: number | null = null): number | null {
+  const r = raccordementServi(coloration, null, poses);
   return r && r.nommes > 0 && r.raccordes > 0 ? r.raccordes / r.nommes : null;
 }
 
 type ColorationServie ={ colorByModule: ReadonlyMap<string, unknown>; labelByModule: ReadonlyMap<string, string> };
 
 /** Lot 11 (production) — les modules d'un pan que la table d'affectation SERVIE nomme, et ceux qu'une chaîne raccorde.
- *  `null` sans table. Même lecture que `partRaccordeeDuPan` (modules `<pan>#<n>`) ; `clePan` nul : tous les pans. */
+ *  `null` sans table. Même lecture que `partRaccordeeDuPan` (modules `<pan>#<n>`) ; `clePan` nul : tous les pans.
+ *  Rejeu L11 C10 — la table servie ne nomme que les modules câblés au DERNIER calcul du serveur : une pose agrandie depuis
+ *  n'y figure pas. `poses` (le nombre posé, lu sur la pose) fait alors foi pour `nommes` ; les raccordés n'en dépassent pas. */
 export function raccordementServi(
   coloration: ColorationServie | null | undefined,
   clePan: string | null,
+  poses: number | null = null,
 ): { nommes: number; raccordes: number } | null {
   if (!coloration) return null;
   let nommes = 0;
@@ -43,7 +47,8 @@ export function raccordementServi(
     nommes += 1;
     if (coloration.labelByModule.has(id)) raccordes += 1;
   }
-  return { nommes, raccordes };
+  if (poses != null && poses > 0) nommes = poses;
+  return { nommes, raccordes: Math.min(raccordes, nommes) };
 }
 
 /** Lot 11 (production) — la phrase des panneaux laissés de côté, ou `''` : dite seulement quand une chaîne existe
