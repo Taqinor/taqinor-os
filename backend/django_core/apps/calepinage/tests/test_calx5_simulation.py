@@ -687,8 +687,8 @@ class DureeDeLaSimulationTest(SimpleTestCase):
                                espion('bases', meteo_comparee.comparer_bases)), \
                 mock.patch.object(meteo_comparee, 'comparer_nasa_power',
                                   espion('nasa', meteo_comparee.comparer_nasa_power)), \
-                mock.patch.object(simulation, '_reponse_pvcalculation',
-                                  espion('pvcalc', simulation._reponse_pvcalculation)):
+                mock.patch.object(simulation, 'reponse_pvcalculation',
+                                  espion('pvcalc', simulation.reponse_pvcalculation)):
             _simuler()
         self.assertLessEqual(simulation.ECHEANCE_APPELS_FACULTATIFS_S, 90)
         self.assertEqual(sorted(vus), ['bases', 'nasa', 'pvcalc'])

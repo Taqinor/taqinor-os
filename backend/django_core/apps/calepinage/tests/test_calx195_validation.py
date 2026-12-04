@@ -443,7 +443,7 @@ class PerteSystemeTest(SimpleTestCase):
         from apps.calepinage.services import simulation
 
         client = _ClientPvcalc()
-        simulation._reponse_pvcalculation(
+        simulation.reponse_pvcalculation(
             client, {'inclinaison_deg': 30.0, 'azimut_pvgis_deg': 0.0},
             {'lat': 33.5, 'lon': -7.6}, {'fenetre_annees': (2020, 2020)},
             CASCADE_SYSTEME, 2.84)
@@ -472,11 +472,11 @@ class PerteSystemeTest(SimpleTestCase):
                    {'lat': 33.5, 'lon': -7.6}, {'fenetre_annees': (2020, 2020)},
                    CASCADE_SYSTEME, 2.84)
         tard = ClientBorne()
-        self.assertIsNone(simulation._reponse_pvcalculation(
+        self.assertIsNone(simulation.reponse_pvcalculation(
             tard, *entrees, echeance=time.monotonic() - 1.0))
         self.assertEqual((tard.envois, tard.delais), ([], []))
         client = ClientBorne()
-        simulation._reponse_pvcalculation(
+        simulation.reponse_pvcalculation(
             client, *entrees, echeance=time.monotonic() + 12.0)
         self.assertEqual(len(client.envois), 1)
         self.assertEqual(len(client.delais), 1)
