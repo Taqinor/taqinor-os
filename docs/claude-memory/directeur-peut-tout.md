@@ -194,6 +194,10 @@ ou gardée pour tous.
   quittance) devient alors ambigu : c'est pourquoi un avoir à mouvements de stock ne se supprime pour personne.
 - Vague 2 : la suppression d'un ticket SAV, d'un paiement seul ou d'un avoir seul n'existe que pour le Directeur
   (405 pour l'équipe, comme hier). Le compte du fuzz est un Directeur : ces routes lui répondent un 409 publié.
+  Sur les tickets, l'en-tête `Allow` de ce 405 annonce DELETE (la route est au schéma), son texte ne change pas.
+- Ne jamais lire `request.user` pour composer `Allow` (`_allowed_methods`, `dispatch`) : DRF compose cet en-tête
+  avant d'authentifier, hors de son `try`. Le faire changeait tout jeton refusé en 500 au lieu de 401, sur toutes
+  les routes de la vue (trouvé le 04/12 par le fuzz d'API de la file de fusion, jamais par les tests de la PR).
 - Supprimer un paiement ne retire pas l'avoir d'écart ou d'escompte créé automatiquement avec lui (comme
   l'annulation de saisie d'hier) : cet avoir se supprime à part.
 - L'annulation d'une facture qui rend du stock (ASTK262) ne tient pas compte d'un retour de matériel déjà
