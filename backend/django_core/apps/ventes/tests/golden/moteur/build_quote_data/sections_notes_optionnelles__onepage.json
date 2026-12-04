@@ -1,5 +1,5 @@
 {
-  "sha256": "9656da7a1760b63987174055167e47e233f0dbd4701992fa98e72aac25146ac5",
+  "sha256": "839e5f9714eb696c992629defb362da1a5fe40afba6ab3c5cffb9754edfb2817",
   "cles": [
     "ref",
     "date",
@@ -127,7 +127,8 @@
     "classe_par_role",
     "phrases_pdf_2511",
     "phrases_pdf_2611",
-    "visite_avant_signature"
+    "visite_avant_signature",
+    "pdf_lot10_neuf"
   ],
   "sharelinks": 0
 }

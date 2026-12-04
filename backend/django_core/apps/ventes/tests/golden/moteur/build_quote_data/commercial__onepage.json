@@ -1,5 +1,5 @@
 {
-  "sha256": "d2d002163424212697d887c600ae391573690ac95db4976ada4b37444b5fb7e8",
+  "sha256": "935a33aa703656fc3755d555e63765e315cf84e9ee9632971445c88ff1152912",
   "cles": [
     "ref",
     "date",
@@ -126,7 +126,8 @@
     "economie_ci",
     "jalons_paiement",
     "phrases_profil_ouvertes",
-    "visite_avant_signature"
+    "visite_avant_signature",
+    "pdf_lot10_neuf"
   ],
   "sharelinks": 0
 }
