@@ -31,6 +31,7 @@ import BoutonDevis, {
   MESSAGE_APERCU_FERME, MESSAGE_APERCU_RELU, MESSAGE_BROUILLON_MIS_A_JOUR, MESSAGE_RIEN_A_CHANGER,
   MESSAGE_FIGE_MODIFIE, MESSAGE_VERIFICATION_A_LA_CONFIRMATION,
 } from './BoutonDevis'
+import { MESSAGE_GENERATION_NON_CONFIRMEE, genererSansDoublon } from './delaiReseau'
 import { ecouterDevisGenere, oublierIssuesDevis } from './atelier/contexteAtelier'
 
 const DETAIL = exempleContrat('calepinage', 'calepinage_detail')
@@ -111,7 +112,7 @@ describe('Documents — forme compacte des surfaces et flèche du bouton doré',
 })
 
 // T4-X5-007 — l'écran dit lui-même chaque refus : le toast global est coupé sur generer-devis / sync-devis.
-const SANS_TOAST = { suppressErrorToast: true }
+const SANS_TOAST = expect.objectContaining({ suppressErrorToast: true }) // ACAL1946 : + `idempotencyKey`
 
 /* Lane E9 (T4-X5-010) — avant « Générer le devis », ce que le devis PORTERA (dry-run servi, mot pour mot). */
 describe('Lane E9 — le matériel que le devis portera, dit avant le bouton', () => {
@@ -183,6 +184,39 @@ describe('BoutonDevis (CAL38)', () => {
     expect(screen.getByTestId('cal-devis-ouvrir')).toHaveAttribute('href', '/ventes/devis?devis=42')
     // Jamais l'autre geste : un calepinage sans devis ne « resynchronise » rien.
     expect(screen.queryByTestId('cal-resynchroniser-devis')).toBeNull()
+  })
+
+  it('ACAL1946 — délai dépassé mais devis créé : la MÊME demande est renvoyée (même clé), la carte « créé », jamais « Réessayez »', async () => {
+    calepinageApi.calepinages.genererDevis
+      .mockRejectedValueOnce({ code: 'ECONNABORTED', message: 'timeout of 120000ms exceeded' })
+      .mockResolvedValueOnce({ data: { devis: 681, reference: 'DEV-2612-0681', deduplique: false } })
+    rendre({ calepinageId: DETAIL_VIDE.id, detail: DETAIL_VIDE })
+    await userEvent.click(await screen.findByTestId('cal-generer-devis'))
+    expect(await screen.findByTestId('cal-devis-cree')).toHaveTextContent('Devis DEV-2612-0681 créé')
+    expect(screen.queryByText(/Réessayez/)).toBeNull()
+    const [premier, renvoi] = calepinageApi.calepinages.genererDevis.mock.calls
+    expect(premier[2].idempotencyKey).toEqual(expect.any(String))
+    expect(renvoi[2].idempotencyKey).toBe(premier[2].idempotencyKey)
+  })
+
+  it('ACAL1946 — génération encore en vol (409 « en cours ») : attendre puis relire, une seule demande', async () => {
+    const attentes = []
+    calepinageApi.calepinages.genererDevis
+      .mockRejectedValueOnce({ code: 'ECONNABORTED' })
+      .mockRejectedValueOnce({ response: { status: 409, data: { code: 'idempotency_en_cours' } } })
+      .mockResolvedValueOnce({ data: { devis: 9, reference: 'DEV-2612-0009' } })
+    const res = await genererSansDoublon(5, {}, async (ms) => { attentes.push(ms) })
+    expect(res.data.devis).toBe(9)
+    expect(attentes.length).toBeGreaterThan(0)
+    const cles = new Set(calepinageApi.calepinages.genererDevis.mock.calls.map((c) => c[2].idempotencyKey))
+    expect(cles.size).toBe(1)
+  })
+
+  it('ACAL1946 — le serveur ne confirme jamais : une vraie erreur, sans inviter à rejouer à l’aveugle', async () => {
+    calepinageApi.calepinages.genererDevis.mockRejectedValue({ message: 'Network Error' })
+    await expect(genererSansDoublon(6, {}, async () => {})).rejects.toMatchObject({
+      response: { data: { detail: MESSAGE_GENERATION_NON_CONFIRMEE } } })
+    expect(MESSAGE_GENERATION_NON_CONFIRMEE).not.toMatch(/Réessayez/)
   })
 
   it('refus 409 de pré-vol : le message du SERVEUR s’affiche, sous le champ qu’il nomme', async () => {
@@ -689,7 +723,7 @@ describe('BoutonDevis — verdict électrique (ACAL171)', () => {
     const bloc = await screen.findByTestId('cal-devis-bloquants')
     expect(bloc).toHaveTextContent('reste à cocher')
     expect(bloc).not.toHaveTextContent('terre.justification_continuite')
-    expect(calepinageApi.calepinages.genererDevis.mock.calls[0][2]).toEqual({ suppressErrorToast: true })
+    expect(calepinageApi.calepinages.genererDevis.mock.calls[0][2]).toMatchObject({ suppressErrorToast: true })
   })
 
   it('dérogation sans motif refusée sous le champ', async () => {

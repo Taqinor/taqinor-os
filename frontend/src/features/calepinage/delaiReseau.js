@@ -80,3 +80,38 @@ export async function lireAvecReprise(lire, essais = 2) {
   }
   throw derniere
 }
+
+/* ACAL1946 — une génération peut dépasser le délai du client : le serveur a peut-être créé le devis. Chaque DEMANDE
+   (calepinage + corps) porte une clé `Idempotency-Key`, la même à chaque renvoi : sans réponse, l'écran renvoie la
+   MÊME demande (le serveur rejoue la réponse de la première, ou dit « en cours » : on attend). Jamais deux devis, et
+   jamais « Réessayez » à l'aveugle. La clé est oubliée dès qu'une réponse est servie. */
+export const MESSAGE_GENERATION_NON_CONFIRMEE = 'Le serveur n’a pas confirmé la génération du devis. Rechargez la page '
+  + 'avant de recommencer : si le devis a été créé, il y apparaît (« Resynchroniser le devis »).'
+const RENVOIS_GENERATION = 12
+const ATTENTE_GENERATION_MS = 5000
+const clesGeneration = new Map()
+const pauseGeneration = (ms) => new Promise((resolve) => globalThis.setTimeout(resolve, ms))
+const nouvelleCle = () => globalThis.crypto?.randomUUID?.()
+  || `dev-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`
+
+export async function genererSansDoublon(calepinageId, corps, attendre = pauseGeneration) {
+  const demande = `${calepinageId}|${JSON.stringify(corps)}`
+  if (!clesGeneration.has(demande)) clesGeneration.set(demande, nouvelleCle())
+  const config = { suppressErrorToast: true, idempotencyKey: clesGeneration.get(demande) }
+  for (let essai = 0; essai <= RENVOIS_GENERATION; essai += 1) {
+    try {
+      const res = await calepinageApi.calepinages.genererDevis(calepinageId, corps, config)
+      clesGeneration.delete(demande)
+      return res
+    } catch (err) {
+      const enVol = err?.response?.status === 409 && err.response.data?.code === 'idempotency_en_cours'
+      if ((err?.response && !enVol) || err?.code === 'ERR_CANCELED') {
+        clesGeneration.delete(demande)
+        throw err
+      }
+      if (enVol || essai > 0) await attendre(ATTENTE_GENERATION_MS)
+    }
+  }
+  const detail = MESSAGE_GENERATION_NON_CONFIRMEE // la clé est GARDÉE : le prochain envoi reprend la même demande
+  throw Object.assign(new Error(detail), { response: { status: 0, data: { detail } } })
+}

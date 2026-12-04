@@ -217,7 +217,11 @@ const calepinageApi = {
     // RÈGLE #4 : aucune ligne de devis n'est fabriquée ici, aucun PDF n'est
     // produit, aucun statut n'est écrit par l'écran.
     // T4-X5-007 — `config` (ex. `{ suppressErrorToast: true }`) : l'écran qui dit lui-même le refus coupe le toast global.
-    genererDevis: (id, corps, config) => api.post(`${pivot(id)}generer-devis/`, corps, config),
+    // ACAL1946 — une génération dure (≈ 25 s pour un refus, plus pour un devis) : délai propre de 120 s, et
+    // `idempotencyKey` (une par demande, la même au renvoi) part en `Idempotency-Key` : jamais deux devis.
+    genererDevis: (id, corps, { idempotencyKey, ...config } = {}) => api.post(`${pivot(id)}generer-devis/`, corps, {
+      silencieuxExpiration: true, timeout: 120000, ...config,
+      ...(idempotencyKey ? { headers: { 'Idempotency-Key': idempotencyKey } } : {}) }),
     syncDevis: (id, corps, config) => api.post(`${pivot(id)}sync-devis/`, corps, config),
 
     ...sorties,

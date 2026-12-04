@@ -792,8 +792,13 @@ class CalepinageViewSet(ParsersParActionMixin, PhotosSiteMixin, ReleveTerrainMix
 
         Un second appel rend le MÊME devis (dédup ``lead`` + ``layout_hash``)
         et un catalogue invalide remonte le refus du serveur ventes, mot pour
-        mot (409).
+        mot (409). ACAL1946 — ``Idempotency-Key`` : l'écran qui a perdu la
+        réponse renvoie la MÊME demande sans jamais créer un second devis.
         """
+        return self.executer_idempotent(
+            request, lambda: self._generer_devis_corps(request))
+
+    def _generer_devis_corps(self, request):
         calepinage = self.get_object()
         corps = request.data if isinstance(request.data, dict) else {}
         # ACAL89 — ce que la composition n'a pas pu faire (avertissements,
