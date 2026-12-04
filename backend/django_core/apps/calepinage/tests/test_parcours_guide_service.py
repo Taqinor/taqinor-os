@@ -226,3 +226,38 @@ class EtapesTest(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class PompageDansLeRailTest(unittest.TestCase):
+    """Lot 11 - un pompage n'a ni onduleur ni chaines MPPT (``controles_electriques`` rend ``[]``) : l'etape
+    Electrique du rail ne reste pas « en cours » faute de verdict d'onduleur, et ne dit rien d'un onduleur absent."""
+
+    def test_pompage_sans_verdict_d_onduleur_electrique_fait(self):
+        etats = _etats(verdict='indetermine', pompage=True)
+        self.assertEqual(etats['electrique'], 'fait')
+
+    def test_pompage_sans_panneau_reste_a_faire(self):
+        self.assertEqual(_etats(modules=0, pompage=True)['electrique'], 'a_faire')
+
+    def test_pompage_avec_un_point_a_regler_reste_en_cours(self):
+        self.assertEqual(
+            _etats(verdict='indetermine', pompage=True, electrique_a_regler=1)['electrique'], 'en_cours')
+
+    def test_hors_pompage_le_verdict_indetermine_reste_en_cours(self):
+        self.assertEqual(_etats(verdict='indetermine')['electrique'], 'en_cours')
+
+    def test_etat_du_parcours_d_un_pompage_n_evalue_pas_d_onduleur_et_ne_le_reclame_pas(self):
+        from unittest import mock
+
+        from apps.calepinage.services import parcours_guide
+
+        calepinage = mock.Mock(roof_layout={'zones': []}, devis_id=None)
+        servi = {'pose': {'total_modules': 12},
+                 'avertissements': ['onduleur non désigné : le dimensionnement électrique est OMIS']}
+        with mock.patch('apps.calepinage.selectors.resultat_servi', return_value=servi),                 mock.patch('apps.calepinage.services.electrique.evaluation_electrique',
+                           side_effect=AssertionError("pas d'onduleur à évaluer pour un pompage")),                 mock.patch('apps.calepinage.services.layout.layout_decrit_une_geometrie', return_value=True),                 mock.patch('apps.calepinage.services.pret_a_envoyer._pompage', return_value=True),                 mock.patch('apps.calepinage.services.pret_a_envoyer.agreger',
+                           return_value={'controles': []}):
+            etat = parcours_guide.etat_du_parcours(calepinage)
+        electrique = {e['cle']: e['etat'] for e in etat['etapes']}['electrique']
+        self.assertEqual(electrique, 'fait')
+        self.assertEqual([m for m in etat['manque'] if m['etape'] == 'electrique'], [])

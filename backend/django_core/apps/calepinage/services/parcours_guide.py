@@ -115,12 +115,16 @@ def regrouper_manque(avertissements, controles_electriques=None, layout=None):
 
 
 def _etapes_du_parcours(*, toit_fait, modules, verdict, simule, perime,
-                        devis_lie, electrique_a_regler=0):
+                        devis_lie, electrique_a_regler=0, pompage=False):
     """Les cinq états, d'après des faits déjà lus (fonction PURE)."""
     panneaux_faits = bool(modules) and modules > 0
     panneaux = 'fait' if (toit_fait and panneaux_faits) else 'a_faire'
     if not panneaux_faits:
         electrique = 'a_faire'
+    elif pompage:
+        # Lot 11 - un pompage n'a ni onduleur ni chaines MPPT : le verdict d'onduleur n'existe pas (« indetermine »
+        # n'est pas « en cours »). Seuls des points a regler (``controles_electriques`` rend ``[]``) la gardent ouverte.
+        electrique = 'en_cours' if electrique_a_regler else 'fait'
     elif verdict in ('conforme', 'alerte') and not electrique_a_regler:
         # Lot 11 - des points a regler : jamais « fait ».
         electrique = 'fait'
@@ -154,8 +158,11 @@ def etat_du_parcours(calepinage):
     pose = servi.get('pose') if isinstance(servi.get('pose'), dict) else {}
     modules = pose.get('total_modules')
     modules = modules if isinstance(modules, (int, float)) else 0
+    from .pret_a_envoyer import _pompage
+
+    pompage = _pompage(calepinage)
     verdict = 'indetermine'
-    if modules > 0:
+    if modules > 0 and not pompage:  # Lot 11 - pas d'onduleur a evaluer pour un pompage
         try:
             verdict = evaluation_electrique(calepinage).get(
                 'verdict', 'indetermine')
@@ -174,6 +181,7 @@ def etat_du_parcours(calepinage):
         modules=modules, verdict=verdict, simule=bool(servi.get('simule')),
         perime=bool(servi.get('simulation_perimee')),
         devis_lie=getattr(calepinage, 'devis_id', None) is not None,
+        pompage=pompage,
         electrique_a_regler=sum(
             1 for c in controles if c['etat'] in ('bloquant', 'a_regler')))
     # ACAL1539 — l'étape Électrique compte les lignes de la pastille (mêmes
