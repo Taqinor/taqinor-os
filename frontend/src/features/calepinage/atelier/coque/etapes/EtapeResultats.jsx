@@ -453,7 +453,8 @@ export default function EtapeResultats({
   useEffect(() => { if (data) publierResultat(id, data) }, [id, data])
   // ACAL1650 — en guidé le blocage vient de `simulation_automatique.manquants` (pas du bouton de calcul) : publié, le
   // rail compte les mêmes lignes que l'écran. Source propre : le retrait n'efface pas la publication du bouton.
-  const manquantsAuto = data?.simulation_automatique?.manquants
+  // Un pompage n'affiche pas ces lignes (pas d'onduleur à régler) : rien n'est publié, le rail ne les compte pas.
+  const manquantsAuto = estAtelierPompage(contexteAtelier) ? undefined : data?.simulation_automatique?.manquants
   useEffect(() => {
     publierRefus(id, manquantsAuto, 'simulation_automatique')
     return () => publierRefus(id, [], 'simulation_automatique')

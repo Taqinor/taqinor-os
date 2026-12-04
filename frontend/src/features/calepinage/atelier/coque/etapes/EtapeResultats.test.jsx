@@ -31,7 +31,7 @@ import { formaterHeureBrouillon } from '../../contexteAtelier'
 import { oublierLecturesServies } from './panneaux/lectures'
 import PanneauPertesUnifie from '../../PanneauPertesUnifie'
 import RailGuide from '../../../commun/RailGuide'
-import { publierRefus } from '../../../production/refusPublie'
+import { publierRefus, useRefusPublie } from '../../../production/refusPublie'
 
 const COMPLET = () => {
   const base = JSON.parse(JSON.stringify(exempleContrat('calepinage', 'calepinage_resultat', 'exemple')))
@@ -1401,6 +1401,17 @@ describe('ACAL1268 (D-ACAL-66 = outil_pose) — l’étape Résultats d’un lea
     expect(await screen.findByRole('link', { name: 'Ouvrir le devis agricole DEV-AGR-42' }))
       .toHaveAttribute('href', '/ventes/devis?devis=42')
     expect(document.body.textContent).not.toMatch(/kWh par an|autoconsommation/i)
+  })
+
+  it('pompage : les manques de la simulation automatique ne sont pas publiés au rail (rejeu en direct du lot 10)', async () => {
+    const auto = exempleContrat('calepinage', 'calepinage_resultat', 'acal1987_simulation_automatique')
+    expect(auto.manquants.length).toBeGreaterThan(0)
+    servir({ ...COMPLET(), simulation_automatique: auto })
+    const Sonde = () => <output data-testid="sonde-refus">{useRefusPublie(1).length}</output>
+    render(<MemoryRouter><EtapeResultats calepinageId={1} contexte={CONTEXTE('agricole')} /><Sonde /></MemoryRouter>)
+    await screen.findByTestId('cal-resultats-pied')
+    // Un pompage n'a pas d'onduleur à régler : l'étape ne fait pas compter au rail ce que son écran ne demande pas.
+    expect(screen.getByTestId('sonde-refus')).toHaveTextContent('0')
   })
 
   it('pas un pompage : le rendu est identique octet pour octet à celui sans contexte', async () => {
