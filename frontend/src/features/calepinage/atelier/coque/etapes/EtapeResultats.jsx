@@ -439,6 +439,7 @@ function SimulationEnAttente({ manquants }) {
 
 export default function EtapeResultats({
   calepinageId = null, lectureSeule = false, parcours = null, action = null, intervalleMs = 2000, contexte: contexteAtelier = null,
+  enregistrerAvant = null, aDesRetouches = null, // la pose à l'écran est enregistrée avant la simulation
 }) {
   const { id: idRoute } = useParams()
   const id = calepinageId ?? idRoute
@@ -511,7 +512,8 @@ export default function EtapeResultats({
       {!simule && !enCours && <SimulationEnAttente manquants={auto?.manquants} />}
       {!simule && !enCours && (
         <ResultatAvantSimulation calepinageId={id} data={data} parcours={parcours}
-          intervalleMs={intervalleMs} onTermine={refetch} />
+          intervalleMs={intervalleMs} onTermine={refetch}
+          enregistrerAvant={lectureSeule ? null : enregistrerAvant} aDesRetouches={aDesRetouches} />
       )}
       {incomplet && (
         <ResultatIncomplet calepinageId={id} data={data} parcours={parcours} onVoirEtapes={voirEtapes}
