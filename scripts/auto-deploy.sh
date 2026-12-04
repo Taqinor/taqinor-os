@@ -416,6 +416,12 @@ if [ "$ok" = "1" ]; then
   $COMPOSE exec -T django_core python manage.py publier_documents_meryem \
       --company "${SEED_COMPANY_SLUG:-taqinor-demo}" \
     || log "AVERTISSEMENT: publier_documents_meryem en échec (guide GED non publié)"
+  # 04/12/2026 — refait les PDF rangés des actes émis ou signés dont le RENDU a
+  # changé (cadre de la société rempli seul, plus de « Signature et cachet ») : le
+  # contenu figé ne bouge pas, la GED et l'espace du client reçoivent le PDF
+  # refait. Idempotent (un PDF au niveau n'est pas refait), best-effort.
+  $COMPOSE exec -T django_core python manage.py rafraichir_pdfs_actes \
+    || log "AVERTISSEMENT: rafraichir_pdfs_actes en échec (PDF des actes non refaits)"
   # PVOND (18/08/2026) — ré-applique les fiches catalogue (strictement additif :
   # ne touche jamais un prix ni une quantité). Non bloquant.
   $COMPOSE exec -T django_core python manage.py seed_catalogue \

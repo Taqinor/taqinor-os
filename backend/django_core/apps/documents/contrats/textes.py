@@ -254,8 +254,8 @@ def _contrat_installation(ctx, options):
         ]),
         ('dispositions_finales', 'Modifications et exemplaires', [
             "Toute modification du contrat fait l'objet d'un avenant écrit, "
-            "signé des deux parties. Le contrat est établi en deux "
-            "exemplaires originaux, un pour chaque partie.",
+            "signé des deux parties. Le contrat est établi sous forme "
+            "électronique ; chaque partie en conserve un exemplaire.",
             ("Le contrat est accompagné de sa traduction en arabe, remise en "
              "même temps (loi n° 31-08, article 206). En cas de différence "
              "entre les deux textes, l'interprétation la plus favorable au "
