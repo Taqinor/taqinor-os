@@ -71,6 +71,23 @@ describe('ACAL1643 — barres en largeur relative', () => {
   });
 });
 
+describe('« MAD MAD » — économies de la synthèse consommation', () => {
+  it('la fourchette porte « MAD » une seule fois ; sans consommation : « — »', async () => {
+    const { texteEconomies } = await import('./consumption');
+    const t = texteEconomies(1200, { low: 1000, high: 2000 });
+    expect(t.match(/MAD/g)).toHaveLength(1);
+    expect(t).toMatch(/MAD$/);
+    expect(texteEconomies(0, { low: 1000, high: 2000 })).toBe('—');
+  });
+  it('jumeaux : aucun module de l’atelier n’ajoute « MAD » derrière fmtSavings', () => {
+    const dossier = join(racineDepot(), 'apps', 'web', 'src', 'scripts', 'roofPro11');
+    for (const f of ['consumption.ts', 'prodWindow.ts']) {
+      const src = readFileSync(join(dossier, f), 'utf8');
+      expect(src, f).not.toMatch(/fmtSavings\([^)]*\)\s*(\+\s*['"`]\s*MAD|\}?\s*MAD)/);
+    }
+  });
+});
+
 describe('ACAL837 — la grille', () => {
   function monter() {
     const hote = document.createElement('div');
