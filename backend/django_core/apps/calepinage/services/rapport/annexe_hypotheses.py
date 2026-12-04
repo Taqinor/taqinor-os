@@ -226,6 +226,25 @@ MOTIF_SANS_NORME = ("aucune norme électrique applicable : aucun coefficient "
                     "de section ni de chute n'a été employé")
 
 
+#: ACAL1716 — le libellé en mots de CHAQUE coefficient de ``norme.COEFFICIENTS`` (le test de classe
+#: ``AucuneCleBruteDansLesCoefficientsTest`` échoue si une clé publiée n'en a pas).
+LIBELLES_COEFFICIENTS = {
+    'chute_dc_cible_pct': 'Chute de tension DC visée (%)',
+    'chute_dc_max_pct': 'Chute de tension DC maximale (%)',
+    'chute_ac_cible_pct': 'Chute de tension AC visée (%)',
+    'chute_ac_max_pct': 'Chute de tension AC maximale (%)',
+    'coeff_isc_dimensionnement': 'Coefficient de courant de court-circuit pour dimensionner les câbles DC',
+    'section_min_dc_mm2': 'Section minimale des câbles DC (mm²)',
+}
+
+#: Une clé sans libellé ne s'imprime jamais telle quelle.
+LIBELLE_COEFFICIENT_INCONNU = 'Coefficient de la norme'
+
+
+def _coefficient_en_clair(cle):
+    return LIBELLES_COEFFICIENTS.get(cle) or LIBELLE_COEFFICIENT_INCONNU
+
+
 def _coefficients_appliques(resultat):
     """``[(clé, valeur, référence, source)]`` des coefficients APPLIQUÉS.
 
@@ -257,7 +276,7 @@ def _table_coefficients(lignes, motif, langue):
     else:
         corps = ''.join(
             '<tr><td>%s</td><td>%s</td><td>%s</td><td>%s</td></tr>'
-            % (escape(cle), nombre_tel_que_servi(valeur, langue),
+            % (escape(_coefficient_en_clair(cle)), nombre_tel_que_servi(valeur, langue),
                escape(reference), escape(source))
             for cle, valeur, reference, source in lignes)
     return '<table class="annexe-hypotheses">%s%s</table>' % (entete, corps)
