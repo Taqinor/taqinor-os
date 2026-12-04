@@ -111,6 +111,10 @@ def regrouper_manque(avertissements, controles_electriques=None, layout=None):
             'cible': {'onglet': onglet, 'champ': champ},
             'gravite': gravite, 'nombre': 1,
         }
+    # N6 (lot 11) - une simulation périmée sert aussi « la production n'est pas encore calculée » : une seule cause,
+    # un seul point à régler (le rail d'avant la visite de Résultats disait 2, l'écran et le Verdict 1).
+    if ('simulation_perimee', 'production', '') in groupes:
+        groupes.pop(('production_non_simulee', 'production', ''), None)
     return (_lignes_des_controles(controles_electriques or ())
             + list(groupes.values()))
 

@@ -57,6 +57,20 @@ class ManqueRegroupeTest(unittest.TestCase):
         lignes = regrouper_manque(brut)
         self.assertEqual(sum(ligne['nombre'] for ligne in lignes), len(brut))
 
+    def test_simulation_perimee_et_production_non_calculee_ne_comptent_qu_un_point(self):
+        """N6 (lot 11) - une simulation périmée sert DEUX avertissements pour la même
+        cause (le motif de péremption et « la production n'est pas encore calculée ») :
+        le rail comptait 2 « à régler » avant la visite de l'étape Résultats, 1 après
+        (le Verdict et l'écran en comptent 1). Un seul point à régler."""
+        lignes = regrouper_manque([
+            'simulation périmée : le document a changé depuis le calcul',
+            "La production n'est pas encore calculée : lancez la simulation "
+            "à l'étape Résultats pour connaître ce que l'installation produira."])
+        a_regler = [ligne for ligne in lignes
+                    if ligne['etape'] == 'resultats' and ligne['gravite'] == 'a_regler']
+        self.assertEqual(sum(ligne['nombre'] for ligne in a_regler), 1)
+        self.assertEqual([ligne['code'] for ligne in a_regler], ['simulation_perimee'])
+
     def test_vide(self):
         self.assertEqual(regrouper_manque(None), [])
         self.assertEqual(regrouper_manque(['', None]), [])
