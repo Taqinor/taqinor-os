@@ -146,6 +146,25 @@ class ManqueRegroupeTest(unittest.TestCase):
         ligne, = regrouper_manque([MOTIF_SANS_ACCES])
         self.assertEqual(ligne['code'], 'acces_solaire_absent')
 
+    def test_message_chiffre_nu_porte_son_libelle_et_son_unite(self):
+        """Lot 11 : « 2,27 pour 1,35 au plus » ne s'affiche jamais sans dire
+        de quelle grandeur il s'agit."""
+        def ctl(code, libelle, valeur):
+            return {'code': code, 'libelle': libelle, 'etat': 'a_regler',
+                    'valeur_texte': valeur, 'cause': '', 'geste': '',
+                    'cible': {'etape': 'electrique', 'onglet': 'schema',
+                              'champ': ''}, 'seuil_source': None}
+        lignes = regrouper_manque([], controles_electriques=[
+            ctl('ratio_dc_ac', 'Puissance des panneaux face à l’onduleur',
+                '2,27 pour 1,35 au plus (règle du devis)'),
+            ctl('norme', 'Norme', 'Aucune norme choisie')])
+        ratio, norme = lignes
+        self.assertEqual(
+            ratio['message'],
+            'Puissance des panneaux face à l’onduleur (kWc des panneaux '
+            '÷ kW de l’onduleur) : 2,27 pour 1,35 au plus (règle du devis)')
+        self.assertEqual(norme['message'], 'Aucune norme choisie')
+
     def test_forme_des_lignes_egale_celle_du_contrat(self):
         modele = CONTRAT['exemple']['manque'][0]
         ligne = regrouper_manque([NORME])[0]

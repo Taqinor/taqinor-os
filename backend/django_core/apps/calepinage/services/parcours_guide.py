@@ -50,10 +50,25 @@ def _classer(message):
     return 'divers', 'resultats', 'production', '', 'info'
 
 
+#: Lot 11 - l'unité du seul contrôle dont la valeur est un rapport.
+_UNITES = {'ratio_dc_ac': ' (kWc des panneaux ÷ kW de l’onduleur)'}
+
+
+def _message_du_controle(c):
+    """Le texte d'une ligne : un message qui COMMENCE par un chiffre nu
+    (« 2,27 pour 1,35 au plus ») est précédé du libellé du contrôle et de
+    son unité — jamais une valeur sans dire de quelle grandeur."""
+    texte = c.get('cause') or c['valeur_texte']
+    libelle = c.get('libelle')
+    if libelle and isinstance(texte, str) and texte[:1].isdigit():
+        return '%s%s : %s' % (libelle, _UNITES.get(c['code'], ''), texte)
+    return texte
+
+
 def _lignes_des_controles(controles):
     """ACAL1539 — une ligne ``manque`` par contrôle électrique à régler : le
     MÊME compte que la pastille de « Prêt à envoyer ? »."""
-    return [{'code': c['code'], 'message': c.get('cause') or c['valeur_texte'],
+    return [{'code': c['code'], 'message': _message_du_controle(c),
              'etape': 'electrique',
              'cible': {'onglet': c['cible']['onglet'],
                        'champ': c['cible']['champ']},
