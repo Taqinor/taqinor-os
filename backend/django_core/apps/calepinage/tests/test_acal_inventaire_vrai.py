@@ -349,6 +349,24 @@ class PompageSansSimulationInventaireTest(SansBase, SimpleTestCase):
         self.assertEqual([m['champ'] for m in carte['manque']],
                          ['electrique.chainage'])
 
+    def test_pompage_note_de_calcul_sans_objet_en_mots_jamais_une_cle(self):
+        """N5 (lot 11) - la note de calcul d'un pompage (rapport sans
+        simulation) est sans objet : le motif le dit en mots, sans nom de
+        cle interne ni « relancez le calcul »."""
+        from apps.calepinage.services.note_calcul import (
+            motif_note_indisponible,
+        )
+
+        pivot = PivotSansBase(copy.deepcopy(LAYOUT_SIMULABLE),
+                              resultat={'entree_electrique': {}})
+        with mock.patch('apps.calepinage.services.rapport.est_pompage',
+                        return_value=True):
+            motif = motif_note_indisponible(pivot)
+        self.assertTrue(motif)
+        self.assertNotIn('production.', motif)
+        self.assertNotIn('relancez', motif)
+        self.assertIn('pompage', motif)
+
     def test_pompage_avec_chainage_servi_reste_sans_objet(self):
         """Meme avec un chainage servi (forme reelle ``calepinage_simule_reel``)
         : le schema unifilaire livre par la carte exige un onduleur."""
