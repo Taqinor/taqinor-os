@@ -22,8 +22,6 @@ NOM DU LOGGER FIGÉ sur ``apps.ventes.services`` : des tests capturent ce nom
 précis (``assertLogs('apps.ventes.services')``). Un déplacement pur ne change
 pas le nom sous lequel une ligne de journal est émise.
 """
-import contextlib
-import contextvars
 import logging
 import math
 from collections import namedtuple
@@ -551,48 +549,14 @@ def _entier_pose(valeur):
     return int(round(v))
 
 
-#: ACAL921 (point C de la bascule du niveau 15) — la lecture de face IMPOSÉE
-#: par l'appelant qui porte un devis (simulation du calepinage) ; ``None`` :
-#: rien d'imposé, le niveau courant décide.
-_FACE_SAISIE_IMPOSEE = contextvars.ContextVar('acal921_face_saisie', default=None)
-
-
 def azimut_de_face_saisi():
     """ACAL921 — ``rowAzimuthDeg`` est-il lu comme l'azimut de FACE (sans
-    + 90) ? La lecture imposée par :func:`lecture_de_face` d'abord (le niveau
-    du devis porté), sinon le niveau de règles COURANT ≥ 15, lu à l'appel."""
-    impose = _FACE_SAISIE_IMPOSEE.get()
-    if impose is not None:
-        return impose
+    + 90) ? Vrai au niveau de règles COURANT ≥ 15, lu à l'appel."""
     from . import regles_calcul as RC
     return RC.REGLES_COURANTES >= RC.REGLES_POSE_REELLE_2111
 
 
-def face_saisie_du_devis(devis):
-    """ACAL921 (point C) — la lecture de face d'un document porté par
-    ``devis`` : le niveau DU DEVIS (``regles_au_moins(devis, 15)``), le niveau
-    courant seulement sans devis. Un devis envoyé au niveau 14 garde la
-    lecture d'avant (+ 90) même après la bascule."""
-    from . import regles_calcul as RC
-    if devis is None:
-        return RC.REGLES_COURANTES >= RC.REGLES_POSE_REELLE_2111
-    return RC.regles_au_moins(devis, RC.REGLES_POSE_REELLE_2111)
-
-
-@contextlib.contextmanager
-def lecture_de_face(face_saisie):
-    """ACAL921 (point C) — impose ``face_saisie`` à toute lecture de
-    :func:`pans_du_document` faite dans le bloc (la simulation du calepinage
-    et ses adaptateurs), sans la passer à chaque appel. ``None`` : rien
-    d'imposé."""
-    jeton = _FACE_SAISIE_IMPOSEE.set(None if face_saisie is None else bool(face_saisie))
-    try:
-        yield
-    finally:
-        _FACE_SAISIE_IMPOSEE.reset(jeton)
-
-
-def pans_du_document(layout, *, toit_plat_corrige=False, face_saisie=None):
+def pans_du_document(layout, *, toit_plat_corrige=False):
     """ACAL59 (C-ACAL-035, C-ACAL-118, D-ACAL-5) — LA primitive PURE : les
     pans d'un document de pose, toit ET surfaces de pose (champ au sol,
     ombrière, façade — chacune est un pan à part entière).
@@ -617,9 +581,7 @@ def pans_du_document(layout, *, toit_plat_corrige=False, face_saisie=None):
     * SURFACE DE POSE (``poseSurfaces``) — ``engine.modules`` (recopié du
       moteur, jamais recalculé) ; kWc = modules × ``moduleWc`` ; azimut de
       FACE = ``rowAzimuthDeg`` tel que saisi (180 = sud) au niveau de règles
-      15 (ACAL921), + 90 au niveau 14 : ``face_saisie`` (le niveau du devis
-      porté, :func:`face_saisie_du_devis`) décide, à défaut la lecture
-      imposée ou le niveau courant (:func:`azimut_de_face_saisi`). Une surface
+      15 courant (ACAL921), + 90 tant que le niveau 14 l'est. Une surface
       pavée SANS ``moduleWc`` porte un ``refus`` NOMMANT la surface (jamais
       une puissance de repli).
 
@@ -692,9 +654,7 @@ def pans_du_document(layout, *, toit_plat_corrige=False, face_saisie=None):
         pans.append(pan)
 
     surfaces = layout.get('poseSurfaces')
-    if face_saisie is None:
-        face_saisie = azimut_de_face_saisi()
-    decalage = 0.0 if face_saisie else 90.0
+    decalage = 0.0 if azimut_de_face_saisi() else 90.0
     for index, surface in enumerate(
             surfaces if isinstance(surfaces, list) else []):
         if not isinstance(surface, dict):
