@@ -338,7 +338,6 @@ TOTAUX_ALL = None              # totaux canoniques toutes-lignes (one-page)
 # AGR313 — la synthèse agricole (``agricole/synthese.synthese_agricole``) : la
 # MÊME fonction que le document de 3 pages et /proposition. None hors agricole.
 SYNTHESE_AGRICOLE = None
-PDF_LOT10_NEUF = False  # ACAL1217 (reprise) : drapeau du builder, étude vide rendue corrigée
 # CIQ210 (complément) — les chiffres-clés C&I (``ci.synthese.chiffres_cles``
 # sur ``synthese_ci``) : la MÊME projection que la couverture du document
 # complet et /proposition. None hors commercial/industriel.
@@ -3627,8 +3626,7 @@ def apply_quote_data(data: dict) -> None:
     TVA_PCT        = float(20 if data.get("taux_tva") is None
                            else data["taux_tva"])
     MODE_INSTALLATION = data.get("mode_installation", "") or ""
-    ETUDE          = data.get("etude") or {}
-    PDF_LOT10_NEUF = bool(data.get("pdf_lot10_neuf"))  # ACAL1217 (reprise)
+    ETUDE, PDF_LOT10_NEUF = data.get("etude") or {}, bool(data.get("pdf_lot10_neuf"))  # ACAL1217 (reprise)
     # AGR313 — le une-page agricole lit ses cartes dans la synthèse agricole
     # (mêmes valeurs, mêmes omissions que le 3 pages et la page en ligne),
     # plus dans ``ETUDE`` (un troisième chemin qui pouvait diverger).
