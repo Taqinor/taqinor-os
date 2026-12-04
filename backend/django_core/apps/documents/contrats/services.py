@@ -632,15 +632,23 @@ def _garde_signature(acte):
                          "Émettez l'acte avant de le faire signer.")
 
 
+#: Ce que le PDF imprime sous la signature du client, selon la façon dont
+#: elle a été recueillie, avant l'empreinte du document signé.
+_MENTIONS_DE_SIGNATURE = {T.MODE_SUR_PLACE: '',
+                          T.MODE_PAPIER: ' · signé sur papier',
+                          T.MODE_DISTANCE: ' · signé à distance'}
+
+
 def _poser_signature(acte, *, nom, image, mode, signe_le, user, ip, agent,
-                     lieu=''):
+                     lieu='', lecture=None):
+    """``lecture`` : ce que la preuve garde en plus quand le client a signé
+    sans compte (langue et empreinte lues, consentement)."""
     fr = acte.contenu or {}
     ar = acte.contenu_ar or {}
     sha = empreinte(fr)
     sha_ar = empreinte(ar) if ar else ''
     jour = timezone.localtime(signe_le).date().isoformat()
-    trace = (f' · empreinte {sha[:16]}' if mode == 'sur_place'
-             else f' · signé sur papier · empreinte {sha[:16]}')
+    trace = f'{_MENTIONS_DE_SIGNATURE[mode]} · empreinte {sha[:16]}'
     signature = {'image': image or None, 'nom': nom, 'signe_le': jour,
                  'preuve': trace}
     for contenu in (fr, ar):
@@ -663,6 +671,7 @@ def _poser_signature(acte, *, nom, image, mode, signe_le, user, ip, agent,
         'ip': (ip or '')[:64], 'agent': (agent or '')[:300],
         'utilisateur_id': getattr(user, 'pk', None), 'mode': mode,
         'enregistre_le': timezone.now().isoformat(),
+        **(lecture or {}),
     }
     if anciennes:
         acte.preuve[T.CLE_VERSIONS_SIGNEES] = anciennes
@@ -709,6 +718,50 @@ def marquer_signe_papier(acte, *, signataire_nom, signe_le=None, user=None,
         _poser_signature(acte, nom=nom, image='', mode='papier',
                          signe_le=quand, user=user, ip=ip, agent=agent)
     return acte, deposer_pdfs(acte, user)
+
+
+class LienPublicMort(Exception):
+    """L'acte que nomme un lien public ne se montre plus au client (rouvert,
+    annulé, chantier annulé) : la vue répond son 404 neutre, sans rien dire
+    de la cause."""
+
+
+def _garde_distance(acte, langue, empreinte_lue):
+    """Les refus d'une signature venue du lien public, acte verrouillé."""
+    from . import liens
+    if not liens.envoyable(acte):
+        raise LienPublicMort()
+    if acte.statut == T.SIGNE:
+        raise ErreurActe(T.CODE_DEJA_SIGNE, 'Ce document est déjà signé.')
+    if acte.type not in T.TYPES_SIGNABLES_A_DISTANCE:
+        raise ErreurActe(T.CODE_ETAT,
+                         'Ce document vous est remis : il ne se signe pas.')
+    contenu = (acte.contenu_ar if langue == 'ar' else acte.contenu) or {}
+    if not empreinte_lue or empreinte_lue != empreinte(contenu):
+        raise ErreurActe(
+            T.CODE_DOCUMENT_MODIFIE,
+            'Ce document a été mis à jour depuis votre lecture : rechargez '
+            'la page, relisez-le, puis signez.')
+
+
+def signer_a_distance(acte, *, signature_client, signataire_nom, langue='fr',
+                      empreinte_lue='', ip='', agent=''):
+    """Émis → signé par le client lui-même, depuis le lien public reçu par
+    WhatsApp (sans compte : aucun utilisateur). ``empreinte_lue`` est celle
+    du document que sa page affichait : un acte refait entre-temps n'est pas
+    signé. Rend ``(acte, avertissements)`` ; ``LienPublicMort`` si l'acte ne
+    se montre plus."""
+    _valider_trace(signature_client)
+    nom = _valider_nom(signataire_nom)
+    with transaction.atomic():
+        acte = _verrouiller(acte)
+        _garde_distance(acte, langue, empreinte_lue)
+        _poser_signature(
+            acte, nom=nom, image=signature_client, mode=T.MODE_DISTANCE,
+            signe_le=timezone.now(), user=None, ip=ip, agent=agent,
+            lecture={'langue_lue': langue, 'empreinte_lue': empreinte_lue,
+                     'consentement': True})
+    return acte, deposer_pdfs(acte, None)
 
 
 # ── GED et portail ──────────────────────────────────────────────────────────

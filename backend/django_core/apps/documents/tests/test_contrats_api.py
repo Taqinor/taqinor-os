@@ -37,6 +37,11 @@ def selectors_acte_public(acte_id):
     return selectors.acte_du_lien_public(acte_id)
 
 
+def jeton_de(lien):
+    """Le jeton que porte le lien de la page publique d'un acte."""
+    return lien.rstrip('/').rsplit('/', 1)[1]
+
+
 DOSSIER = '/api/django/documents/chantiers/{}/contrats/'
 ACTE = '/api/django/documents/actes/{}/'
 
@@ -251,12 +256,12 @@ class ApiContratsTests(TestCase):
     FAUX_PDF = b'%PDF-1.4 acte temoin'
 
     def _lien_public(self, acte, langue=None):
-        """Prépare l'envoi : la réponse du geste et le chemin public du lien."""
+        """Prépare l'envoi : la réponse du geste et le chemin public du PDF
+        que lit la page du lien (même jeton)."""
         r = self.api.post(ACTE.format(acte.pk) + 'whatsapp/',
                           {'langue': langue} if langue else {}, format='json')
         self.assertEqual(r.status_code, 200, r.data)
-        lien = r.data['url']
-        return r, lien[lien.index('/api/django/public/documents/acte/'):]
+        return r, L.CHEMIN_PUBLIC.format(jeton=jeton_de(r.data['url']))
 
     def test_whatsapp_prepare_le_message_sans_rien_envoyer(self):
         """Acte émis : le geste rend le numéro, le message et son lien, écrit
@@ -267,7 +272,15 @@ class ApiContratsTests(TestCase):
             r, chemin = self._lien_public(acte)
             ar, chemin_ar = self._lien_public(acte, 'ar')
         rendu.assert_not_called()
-        self.assertEqual(set(r.data), {'wa_url', 'phone', 'message', 'url'})
+        self.assertEqual(set(r.data), set(charger_echantillon(
+            'acte_contractuel.json')['exemple_whatsapp']))
+        # Le lien du message est la page publique de l'acte, absolue.
+        self.assertTrue(r.data['url'].startswith('http'), r.data['url'])
+        self.assertTrue(r.data['url'].endswith(
+            L.CHEMIN_PAGE.format(jeton=jeton_de(r.data['url']))))
+        self.assertNotIn('/api/', r.data['url'])
+        self.assertIs(r.data['signable'], True)
+        self.assertIn('à lire et à signer en ligne', r.data['message'])
         self.assertEqual(r.data['phone'], '+212611223344')
         self.assertTrue(r.data['wa_url'].startswith(
             'https://wa.me/212611223344?text='), r.data['wa_url'])
@@ -366,6 +379,371 @@ class ApiContratsTests(TestCase):
             Installation.objects.filter(pk=self.v.chantier.pk).update(
                 annule=True)
             self.assertEqual(anonyme.get(lien).status_code, 404)
+
+    # ── Signature à distance (page publique du lien) ────────────────────
+
+    AGENT = 'Mozilla/5.0 (Linux; Android 14) telephone-du-client'
+
+    def _etat(self, jeton):
+        return APIClient().get(L.CHEMIN_PUBLIC.format(jeton=jeton) + 'etat/')
+
+    def _corps(self, jeton, **surcharges):
+        """Ce que la page envoie : nom tapé, signature tracée, case cochée,
+        et l'empreinte que ``etat/`` vient de lui servir."""
+        return {'signataire_nom': 'Youssef EXEMPLE', 'signature_client': SIG,
+                'consentement': True,
+                'empreinte': self._etat(jeton).data['empreinte'],
+                **surcharges}
+
+    def _signer(self, jeton, corps):
+        return APIClient().post(
+            L.CHEMIN_PUBLIC.format(jeton=jeton) + 'signer/', corps,
+            format='json', HTTP_USER_AGENT=self.AGENT)
+
+    def _ecritures(self, requetes):
+        return [q['sql'] for q in requetes
+                if q['sql'].lstrip().upper().startswith(
+                    ('INSERT', 'UPDATE', 'DELETE'))]
+
+    def test_etat_public_la_forme_du_contrat_sans_rien_ecrire(self):
+        """``etat/`` sert la forme de l'échantillon, dans la langue du lien,
+        lue du contenu figé, sans compte et sans une seule écriture."""
+        from apps.documents.contrats.rendu.libelles import libelle
+        exemple = charger_echantillon('acte_public.json')['exemple']
+        acte = figer(self.v.acte(T.CONTRAT), T.EMIS)
+        lignes = self.v.chantier.activites.count()
+        with mock.patch('apps.documents.contrats.rendu.pdf_de') as rendu:
+            for langue, contenu in (('fr', acte.contenu),
+                                    ('ar', acte.contenu_ar)):
+                with self.subTest(langue=langue):
+                    jeton = L.jeton_public(acte, langue)
+                    with CaptureQueriesContext(connection) as requetes:
+                        r = self._etat(jeton)
+                    self.assertEqual(r.status_code, 200, r.data)
+                    self.assertEqual(self._ecritures(requetes), [])
+                    self.assertEqual(set(r.data), set(exemple))
+                    self.assertEqual(r.data, {
+                        'type': T.CONTRAT,
+                        'titre': libelle('h1_contrat', langue),
+                        'reference': acte.reference, 'version': 1,
+                        'langue': langue, 'statut': T.EMIS,
+                        'societe': contenu['societe']['nom_court'],
+                        'client': 'Youssef EXEMPLE', 'signable': True,
+                        'empreinte': S.empreinte(contenu), 'signe_le': None,
+                        'signataire_nom': '', 'mode_signature': ''})
+                    self.assertEqual(r['X-Robots-Tag'],
+                                     'noindex, nofollow, noarchive')
+                    self.assertEqual(r['Cache-Control'], 'private, no-store')
+        rendu.assert_not_called()
+        self.assertNotEqual(S.empreinte(acte.contenu),
+                            S.empreinte(acte.contenu_ar))
+        self.assertEqual(self.v.chantier.activites.count(), lignes)
+
+    def test_etat_public_signable_trois_actes_jamais_le_quitus(self):
+        """Décision du fondateur (04/12/2026) : le contrat, la livraison et
+        la réception se signent depuis le lien ; le quitus se remet. Un acte
+        déjà signé ne se signe plus, et le message WhatsApp suit."""
+        cas = ((T.CONTRAT, ''), (T.LIVRAISON, T.RESTE_A_REGLER),
+               (T.RECEPTION, ''), (T.CLOTURE, ''))
+        for type_acte, variante in cas:
+            with self.subTest(acte=type_acte):
+                acte = figer(self.v.acte(type_acte, variante), T.EMIS)
+                signable = type_acte != T.CLOTURE
+                r = self._etat(L.jeton_public(acte))
+                self.assertEqual((r.status_code, r.data['signable']),
+                                 (200, signable))
+                envoi, _chemin = self._lien_public(acte)
+                self.assertIs(envoi.data['signable'], signable)
+                self.assertEqual(
+                    'à lire et à signer en ligne' in envoi.data['message'],
+                    signable)
+                self.assertEqual(
+                    'pensez à enregistrer' in envoi.data['message'],
+                    not signable)
+        signe = figer(self.v.acte(T.CONTRAT), T.SIGNE)
+        r = self._etat(L.jeton_public(signe))
+        self.assertEqual(
+            (r.data['statut'], r.data['signable'], r.data['mode_signature'],
+             r.data['signataire_nom'], r.data['empreinte']),
+            (T.SIGNE, False, 'papier', 'Youssef EXEMPLE', 'a' * 64))
+        self.assertIsNotNone(r.data['signe_le'])
+        envoi, _chemin = self._lien_public(signe)
+        self.assertIs(envoi.data['signable'], False)
+        self.assertIn('pensez à enregistrer', envoi.data['message'])
+
+    def test_signer_a_distance_pose_la_preuve_et_trace_au_chantier(self):
+        """Le client signe depuis le lien : l'acte est signé « à distance »
+        par la même fonction que sur place — signature portée sur les deux
+        contenus, les deux PDF re-déposés, preuve complète (empreintes, IP,
+        appareil, lecture, consentement, aucun compte), une ligne à
+        l'historique. L'écran de l'ERP le montre."""
+        echantillon = charger_echantillon('acte_public.json')
+        acte = figer(self.v.acte(T.CONTRAT), T.EMIS)
+        sha, sha_ar = S.empreinte(acte.contenu), S.empreinte(acte.contenu_ar)
+        jeton = L.jeton_public(acte)
+        corps = self._corps(jeton)
+        self.assertEqual(set(corps), set(echantillon['corps_signer']))
+        self.assertEqual(corps['empreinte'], sha)
+        avant = timezone.now()
+        with mock.patch('apps.documents.contrats.rendu.pdf_de',
+                        return_value=self.FAUX_PDF) as rendu, \
+                mock.patch.object(S, '_deposer_langue',
+                                  return_value=[]) as depot:
+            r = self._signer(jeton, corps)
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(set(r.data), set(echantillon['exemple_signe']))
+        self.assertEqual(
+            (r.data['statut'], r.data['signable'], r.data['mode_signature'],
+             r.data['signataire_nom'], r.data['empreinte']),
+            (T.SIGNE, False, T.MODE_DISTANCE, 'Youssef EXEMPLE', sha))
+        signe = self.v.acte(T.CONTRAT)
+        self.assertEqual(
+            (signe.statut, signe.mode_signature, signe.signataire_nom,
+             signe.signature_client),
+            (T.SIGNE, 'distance', 'Youssef EXEMPLE', SIG))
+        self.assertGreaterEqual(signe.signe_le, avant)
+        # La signature est portée sur le français ET sur l'arabe.
+        attendue = {'image': SIG, 'nom': 'Youssef EXEMPLE',
+                    'signe_le': timezone.localdate().isoformat(),
+                    'preuve': f' · signé à distance · empreinte {sha[:16]}'}
+        for contenu in (signe.contenu, signe.contenu_ar):
+            self.assertEqual(contenu['signatures']['client'], attendue)
+        self.assertEqual([a.args[1] for a in depot.call_args_list],
+                         ['fr', 'ar'])
+        self.assertEqual([a.args[0] for a in rendu.call_args_list],
+                         [signe.contenu, signe.contenu_ar])
+        preuve = dict(signe.preuve)
+        self.assertTrue(preuve.pop('enregistre_le'))
+        self.assertEqual(preuve, {
+            'empreinte_sha256': sha, 'empreinte_sha256_ar': sha_ar,
+            'ip': '127.0.0.1', 'agent': self.AGENT, 'utilisateur_id': None,
+            'mode': 'distance', 'langue_lue': 'fr', 'empreinte_lue': sha,
+            'consentement': True})
+        # Une ligne à l'historique du chantier, sans auteur (aucun compte).
+        note = self.v.chantier.activites.get(
+            body__contains='signé à distance')
+        self.assertIsNone(note.user_id)
+        for attendu in (acte.reference, 'Youssef EXEMPLE', 'WhatsApp',
+                        'version 1'):
+            self.assertIn(attendu, note.body)
+        # L'ERP : le détail et le dossier disent qui, quand, comment.
+        detail = self._detail(acte)
+        ligne = next(a for a in self.api.get(DOSSIER.format(
+            self.v.chantier.pk)).data['actes'] if a['id'] == acte.pk)
+        for servi in (detail, ligne):
+            self.assertEqual(
+                (servi['statut'], servi['mode_signature'],
+                 servi['signataire_nom'], servi['peut_signer']),
+                (T.SIGNE, 'distance', 'Youssef EXEMPLE', False))
+            self.assertEqual(servi['signe_le'], r.data['signe_le'])
+        # Le même lien montre désormais l'acte signé ; signer deux fois : 409.
+        self.assertEqual(self._etat(jeton).data, r.data)
+        with mock.patch('apps.documents.contrats.rendu.pdf_de') as rendu:
+            encore = self._signer(jeton, {**corps, 'signataire_nom': 'Autre'})
+        self.assertEqual(
+            (encore.status_code, encore.data),
+            (409, echantillon['exemple_409_deja_signe']))
+        rendu.assert_not_called()
+        self.assertEqual(self.v.acte(T.CONTRAT).signataire_nom,
+                         'Youssef EXEMPLE')
+        self.assertEqual(self.v.chantier.activites.filter(
+            body__contains='signé à distance').count(), 1)
+
+    def test_signer_a_distance_depuis_le_lien_arabe(self):
+        """Le lien arabe se signe sur l'empreinte du contenu arabe : celle
+        du français y est refusée ; la preuve dit la langue lue."""
+        acte = figer(self.v.acte(T.RECEPTION), T.EMIS)
+        jeton = L.jeton_public(acte, 'ar')
+        corps = self._corps(jeton)
+        self.assertEqual(corps['empreinte'], S.empreinte(acte.contenu_ar))
+        with mock.patch('apps.documents.contrats.rendu.pdf_de',
+                        return_value=self.FAUX_PDF), \
+                mock.patch.object(S, '_deposer_langue', return_value=[]):
+            r = self._signer(jeton, {**corps,
+                                     'empreinte': S.empreinte(acte.contenu)})
+            self.assertEqual((r.status_code, r.data['code']),
+                             (409, T.CODE_DOCUMENT_MODIFIE))
+            r = self._signer(jeton, corps)
+        self.assertEqual((r.status_code, r.data['langue'], r.data['statut']),
+                         (200, 'ar', T.SIGNE))
+        signe = self.v.acte(T.RECEPTION)
+        self.assertEqual(
+            (signe.preuve['langue_lue'], signe.preuve['empreinte_lue'],
+             signe.preuve['empreinte_sha256']),
+            ('ar', corps['empreinte'], S.empreinte(acte.contenu)))
+        self.assertEqual(r.data['empreinte'], corps['empreinte'])
+
+    def test_signer_a_distance_refuse_un_corps_invalide_sans_signer(self):
+        """400 ``contenu_invalide`` : case non cochée, nom vide, signature
+        absente ou qui n'est pas un PNG, empreinte absente, corps qui n'est
+        pas un objet. Jamais 500, et l'acte reste émis."""
+        echantillon = charger_echantillon('acte_public.json')
+        acte = figer(self.v.acte(T.CONTRAT), T.EMIS)
+        jeton = L.jeton_public(acte)
+        bon = self._corps(jeton)
+        lignes = self.v.chantier.activites.count()
+        mauvais = [{**bon, 'consentement': False}, {**bon, 'consentement': 3},
+                   {**bon, 'signataire_nom': '   '},
+                   {**bon, 'signataire_nom': 'N' * 151},
+                   {**bon, 'signataire_nom': {'a': 1}},
+                   {**bon, 'signature_client': 'pas une image'},
+                   {**bon, 'signature_client':
+                    'data:image/png;base64,' + 'A' * 40},
+                   {**bon, 'signature_client': ['x']},
+                   {**bon, 'empreinte': ''}, {**bon, 'empreinte': 'e' * 65},
+                   [bon], 'texte', None, {}]
+        for cle in bon:
+            mauvais.append({k: v for k, v in bon.items() if k != cle})
+        with mock.patch('apps.documents.contrats.rendu.pdf_de') as rendu:
+            for corps in mauvais:
+                with self.subTest(corps=str(corps)[:80]):
+                    r = self._signer(jeton, corps)
+                    self.assertEqual((r.status_code, r.data['code']),
+                                     (400, T.CODE_CONTENU_INVALIDE), r.data)
+            r = self._signer(jeton, {**bon, 'consentement': False})
+            self.assertEqual(r.data,
+                             echantillon['exemple_400_contenu_invalide'])
+            # JSON illisible : 400 de l'enveloppe commune, jamais 500.
+            r = APIClient().post(
+                L.CHEMIN_PUBLIC.format(jeton=jeton) + 'signer/', '{"a":',
+                content_type='application/json')
+            self.assertEqual(r.status_code, 400)
+        rendu.assert_not_called()
+        self.assertEqual(self.v.acte(T.CONTRAT).statut, T.EMIS)
+        self.assertEqual(self.v.chantier.activites.count(), lignes)
+
+    def test_signer_a_distance_409_document_refait_ou_quitus(self):
+        """409 : l'acte a été refait depuis la lecture (l'empreinte lue n'est
+        plus la sienne) — rien n'est signé ; le quitus ne se signe pas."""
+        echantillon = charger_echantillon('acte_public.json')
+        acte = figer(self.v.acte(T.CONTRAT), T.EMIS)
+        jeton = L.jeton_public(acte)
+        lu = self._corps(jeton)
+        # Régénéré entre la lecture et la signature : le contenu a changé.
+        contenu = dict(acte.contenu, conditions_particulieres='Texte refait.')
+        ActeContractuel.objects.filter(pk=acte.pk).update(
+            contenu=contenu, version=2)
+        quitus = figer(self.v.acte(T.CLOTURE), T.EMIS)
+        jeton_quitus = L.jeton_public(quitus)
+        with mock.patch('apps.documents.contrats.rendu.pdf_de') as rendu:
+            r = self._signer(jeton, lu)
+            self.assertEqual(
+                (r.status_code, r.data),
+                (409, echantillon['exemple_409_document_modifie']))
+            r = self._signer(jeton_quitus, self._corps(jeton_quitus))
+            self.assertEqual(
+                (r.status_code, r.data),
+                (409, echantillon['exemple_409_etat_invalide']))
+        rendu.assert_not_called()
+        self.assertEqual(self.v.acte(T.CONTRAT).statut, T.EMIS)
+        self.assertEqual(self.v.acte(T.CLOTURE).statut, T.EMIS)
+        # La page recharge l'état : la nouvelle empreinte se signe.
+        self.assertEqual(self._etat(jeton).data['empreinte'],
+                         S.empreinte(contenu))
+
+    def test_signer_a_distance_meme_404_neutre_pour_tout_refus_du_lien(self):
+        """Jeton altéré ou expiré, acte inconnu, rouvert, annulé, chantier
+        annulé : ``etat/`` et ``signer/`` répondent le MÊME 404, sans la
+        moindre différence, et rien n'est écrit. Un corps invalide n'y change
+        rien : le lien est jugé d'abord."""
+        from apps.ventes.public.noyau import LINK_EXPIRED_MESSAGE
+        echantillon = charger_echantillon('acte_public.json')
+        neutre = {'detail': LINK_EXPIRED_MESSAGE}
+        self.assertEqual(echantillon['exemple_404'], neutre)
+        acte = figer(self.v.acte(T.CONTRAT), T.EMIS)
+        actes = ActeContractuel.objects.filter(pk=acte.pk)
+        jeton = L.jeton_public(acte)
+        corps = self._corps(jeton)
+        lignes = self.v.chantier.activites.count()
+        fantome = L.jeton_public(mock.Mock(pk=acte.pk + 10 ** 6))
+
+        def refuse(j):
+            for r in (self._etat(j), self._signer(j, corps),
+                      self._signer(j, {'consentement': False})):
+                self.assertEqual((r.status_code, r.data), (404, neutre))
+                self.assertEqual(r['Cache-Control'], 'private, no-store')
+                self.assertNotIn(acte.reference, r.content.decode())
+
+        with mock.patch('apps.documents.contrats.rendu.pdf_de') as rendu:
+            for faux in ('abc', jeton + 'x', fantome):
+                with self.subTest(jeton=faux[:12]):
+                    refuse(faux)
+            with mock.patch.object(L, '_AGE_MAX_S', -1):
+                refuse(jeton)
+            for statut in (T.BROUILLON, T.ANNULE):
+                with self.subTest(statut=statut):
+                    actes.update(statut=statut)
+                    refuse(jeton)
+            actes.update(statut=T.EMIS)
+            Installation.objects.filter(pk=self.v.chantier.pk).update(
+                annule=True)
+            refuse(jeton)
+        rendu.assert_not_called()
+        self.assertEqual(self.v.acte(T.CONTRAT).statut, T.EMIS)
+        self.assertEqual(self.v.acte(T.CONTRAT).signataire_nom, '')
+        self.assertEqual(self.v.chantier.activites.count(), lignes)
+
+    def test_signer_a_distance_acte_rouvert_pendant_la_requete(self):
+        """Le service rejuge l'acte une fois verrouillé : rouvert ou annulé
+        entre la lecture du lien et la signature, il lève ``LienPublicMort``
+        (le 404 neutre de la vue) ; déjà signé, 409."""
+        acte = figer(self.v.acte(T.CONTRAT), T.EMIS)
+        signer = dict(signature_client=SIG, signataire_nom='Youssef EXEMPLE',
+                      empreinte_lue=S.empreinte(acte.contenu))
+        actes = ActeContractuel.objects.filter(pk=acte.pk)
+        for statut in (T.BROUILLON, T.ANNULE):
+            with self.subTest(statut=statut):
+                actes.update(statut=statut)
+                with self.assertRaises(S.LienPublicMort):
+                    S.signer_a_distance(acte, **signer)
+        actes.update(statut=T.SIGNE)
+        with self.assertRaises(S.ErreurActe) as refus:
+            S.signer_a_distance(acte, **signer)
+        self.assertEqual((refus.exception.code, refus.exception.statut_http),
+                         (T.CODE_DEJA_SIGNE, 409))
+        actes.update(statut=T.EMIS)
+        Installation.objects.filter(pk=self.v.chantier.pk).update(annule=True)
+        with self.assertRaises(S.LienPublicMort):
+            S.signer_a_distance(acte, **signer)
+        vue = mock.patch.object(S, 'signer_a_distance',
+                                side_effect=S.LienPublicMort())
+        Installation.objects.filter(pk=self.v.chantier.pk).update(annule=False)
+        jeton = L.jeton_public(acte)
+        corps = self._corps(jeton)
+        with vue:
+            r = self._signer(jeton, corps)
+        self.assertEqual(r.status_code, 404)
+        self.assertEqual(set(r.data), {'detail'})
+
+    def test_routes_du_lien_public_verbes_et_debit(self):
+        """``etat/`` ne se poste pas, ``signer/`` ne se lit pas (405, aucune
+        écriture sur un GET) ; les trois routes du lien partagent la limite
+        de débit par adresse et par jeton (429)."""
+        from apps.ventes.public.noyau import PublicLinkRateThrottle
+        acte = figer(self.v.acte(T.CONTRAT), T.EMIS)
+        jeton = L.jeton_public(acte)
+        base = L.CHEMIN_PUBLIC.format(jeton=jeton)
+        anonyme = APIClient()
+        with CaptureQueriesContext(connection) as requetes:
+            self.assertEqual(anonyme.get(base + 'signer/').status_code, 405)
+        self.assertEqual(self._ecritures(requetes), [])
+        for verbe in ('post', 'put', 'patch', 'delete'):
+            with self.subTest(verbe=verbe):
+                self.assertEqual(
+                    getattr(anonyme, verbe)(base + 'etat/').status_code, 405)
+        self.assertEqual(self.v.acte(T.CONTRAT).statut, T.EMIS)
+        autre = L.jeton_public(acte, 'ar')
+        debit = mock.patch.multiple(
+            PublicLinkRateThrottle, rate='2/minute',
+            get_rate=mock.Mock(return_value='2/minute'))
+        with debit:
+            base = L.CHEMIN_PUBLIC.format(jeton=autre)
+            self.assertEqual(anonyme.get(base + 'etat/').status_code, 200)
+            self.assertEqual(anonyme.get(base + 'etat/').status_code, 200)
+            self.assertEqual(anonyme.get(base + 'etat/').status_code, 429)
+            self.assertEqual(anonyme.post(base + 'signer/', {},
+                                          format='json').status_code, 429)
+        self.assertEqual(self.v.acte(T.CONTRAT).statut, T.EMIS)
 
     def test_modele_reserve_au_directeur(self):
         from apps.roles.permissions_registre import DIRECTEUR_PERMISSIONS
@@ -1131,8 +1509,7 @@ class ApiContratsPdfTests(TestCase):
 
         def chemin(reponse):
             self.assertEqual(reponse.status_code, 200, reponse.data)
-            lien = reponse.data['url']
-            return lien[lien.index('/api/django/public/documents/acte/'):]
+            return L.CHEMIN_PUBLIC.format(jeton=jeton_de(reponse.data['url']))
 
         anonyme = APIClient()
         fr = chemin(self.api.post(url))
@@ -1183,6 +1560,51 @@ class ApiContratsPdfTests(TestCase):
         p = anonyme.get(fr)
         self.assertEqual(p.status_code, 200)
         self.assertIn('Signataire TEMOIN', texte_pdf(p.content))
+
+    def test_signature_a_distance_rendu_reel_sur_les_deux_pdf(self):
+        """Rendu réel : le client lit l'acte émis depuis le lien, le signe,
+        et le même lien sert aussitôt le PDF signé — son nom et la mention
+        « signé à distance » y sont imprimés — en français comme dans la
+        traduction arabe ; les deux PDF rangés en GED sont ceux de l'acte
+        signé."""
+        acte = self.v.acte(T.CONTRAT)
+        self.assertEqual(self.api.post(
+            ACTE.format(acte.pk) + 'emettre/').status_code, 200)
+        envoi = self.api.post(ACTE.format(acte.pk) + 'whatsapp/')
+        self.assertEqual(envoi.status_code, 200, envoi.data)
+        self.assertIs(envoi.data['signable'], True)
+        base = L.CHEMIN_PUBLIC.format(jeton=jeton_de(envoi.data['url']))
+        anonyme = APIClient()
+        etat = anonyme.get(base + 'etat/')
+        self.assertEqual((etat.status_code, etat.data['signable']),
+                         (200, True))
+        lu = anonyme.get(base)
+        self.assertEqual(lu.status_code, 200)
+        self.assertNotIn('Cliente TEMOIN', texte_pdf(lu.content))
+        r = anonyme.post(base + 'signer/', {
+            'signataire_nom': 'Cliente TEMOIN', 'signature_client': SIG,
+            'consentement': True, 'empreinte': etat.data['empreinte']},
+            format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual((r.data['statut'], r.data['mode_signature']),
+                         (T.SIGNE, T.MODE_DISTANCE))
+        signe = self.v.acte(T.CONTRAT)
+        self.assertEqual(signe.statut, T.SIGNE)
+        texte = texte_pdf(anonyme.get(base).content)
+        for attendu in ('Cliente TEMOIN', 'signé à distance',
+                        signe.preuve['empreinte_sha256'][:16]):
+            with self.subTest(attendu=attendu):
+                self.assertIn(attendu, texte)
+        arabe = anonyme.get(L.CHEMIN_PUBLIC.format(
+            jeton=L.jeton_public(signe, 'ar')))
+        self.assertEqual(arabe.status_code, 200)
+        self.assertIn('TEMOIN', texte_pdf(arabe.content))
+        for langue, contenu in (('fr', signe.contenu),
+                                ('ar', signe.contenu_ar)):
+            with self.subTest(ged=langue):
+                document = S.document_ged(signe, langue)
+                self.assertIsNotNone(document)
+                self.assertTrue(S.document_a_jour(document, signe, contenu))
 
     def test_pdf_inline(self):
         acte = self.v.acte(T.CONTRAT)
@@ -1341,3 +1763,81 @@ class ReponsesConformesAuSchemaTests(TestCase):
         self._conforme(409, 'get', self.v.chantier.pk, None)
         self._conforme(409, 'get', acte.pk)
         self._conforme(409, 'post', acte.pk, 'emettre/')
+
+
+class LienPublicConformeAuSchemaTests(TestCase):
+    """Les trois routes du lien public disent vrai au schéma OpenAPI : chaque
+    réponse servie valide le schéma DÉCLARÉ pour son statut, et aucun statut
+    servi n'en est absent. C'est le contrôle du fuzz de l'API, que seule la
+    file de fusion joue et qui n'a aucun jeton valide (il ne voit que les
+    404). Sans rendu réel : palier de chaque fusion."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        import types
+
+        from django.urls import include, path
+        from drf_spectacular.generators import SchemaGenerator
+        urls = types.ModuleType('urlconf_lien_public_acte')
+        urls.urlpatterns = [path('api/django/public/documents/',
+                                 include('apps.documents.public_urls'))]
+        cls.schema = SchemaGenerator(urlconf=urls).get_schema(
+            request=None, public=True)
+
+    def setUp(self):
+        self.v = Vente(self)
+
+    def _conforme(self, attendu, verbe, jeton, suite='', **kw):
+        from jsonschema import Draft4Validator
+        gabarit = L.CHEMIN_PUBLIC.format(jeton='{token}') + suite
+        r = getattr(APIClient(), verbe)(
+            gabarit.replace('{token}', jeton), **kw)
+        self.assertEqual(r.status_code, attendu, getattr(r, 'data', r))
+        ou = f'{verbe} {gabarit} {attendu}'
+        declare = self.schema['paths'][gabarit][verbe]['responses']
+        self.assertIn(str(attendu), declare, f'{ou} : statut non déclaré')
+        contenu = declare[str(attendu)]['content']
+        if 'application/json' not in contenu:
+            self.assertIn(r['Content-Type'], contenu, ou)
+            return r
+        schema = _schema_json(contenu['application/json']['schema'],
+                              self.schema['components']['schemas'])
+        self.assertEqual(
+            [f'{"/".join(map(str, e.absolute_path))} : {e.message[:200]}'
+             for e in Draft4Validator(schema).iter_errors(
+                 json.loads(r.content))], [], ou)
+        return r
+
+    def test_les_trois_routes_du_lien(self):
+        acte = figer(self.v.acte(T.CONTRAT), T.EMIS)
+        quitus = figer(self.v.acte(T.CLOTURE), T.EMIS)
+        jeton, jeton_ar = L.jeton_public(acte), L.jeton_public(acte, 'ar')
+        jeton_quitus = L.jeton_public(quitus)
+        json_ = {'format': 'json'}
+        for suite in ('', 'etat/'):
+            with self.subTest(suite=suite):
+                self._conforme(404, 'get', 'jeton-invente', suite)
+        self._conforme(404, 'post', 'jeton-invente', 'signer/', **json_)
+        with mock.patch('apps.documents.contrats.rendu.pdf_de',
+                        return_value=b'%PDF-1.4 acte temoin'), \
+                mock.patch.object(S, '_deposer_langue', return_value=[]):
+            self._conforme(200, 'get', jeton)
+            lu = self._conforme(200, 'get', jeton, 'etat/').data
+            self._conforme(200, 'get', jeton_ar, 'etat/')
+            corps = {'signataire_nom': 'Youssef EXEMPLE',
+                     'signature_client': SIG, 'consentement': True,
+                     'empreinte': lu['empreinte']}
+            for mauvais in ({}, {**corps, 'consentement': False},
+                            {**corps, 'signature_client': 'x'}, [corps]):
+                self._conforme(400, 'post', jeton, 'signer/', data=mauvais,
+                               **json_)
+            self._conforme(409, 'post', jeton, 'signer/',
+                           data={**corps, 'empreinte': 'f' * 64}, **json_)
+            self._conforme(409, 'post', jeton_quitus, 'signer/',
+                           data={**corps, 'empreinte': S.empreinte(
+                               quitus.contenu)}, **json_)
+            self._conforme(200, 'post', jeton, 'signer/', data=corps, **json_)
+            self._conforme(409, 'post', jeton, 'signer/', data=corps, **json_)
+            self._conforme(200, 'get', jeton, 'etat/')
+            self._conforme(200, 'get', jeton)

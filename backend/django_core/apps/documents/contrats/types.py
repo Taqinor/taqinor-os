@@ -144,3 +144,14 @@ CODE_MONTANT_FIGE = 'montant_fige'
 CODE_PAIEMENT_NON_ENREGISTRE = 'paiement_non_enregistre'
 #: Envoi par WhatsApp : la fiche du client ne porte aucun numéro utilisable (409).
 CODE_SANS_TELEPHONE = 'sans_telephone'
+#: Signature à distance : l'acte a été refait depuis la lecture du client (409).
+CODE_DOCUMENT_MODIFIE = 'document_modifie'
+
+#: Modes de signature (``ActeContractuel.ModeSignature``).
+MODE_SUR_PLACE = 'sur_place'
+MODE_PAPIER = 'papier'
+MODE_DISTANCE = 'distance'
+#: Les actes que le client signe depuis le lien public (fondateur,
+#: 04/12/2026) : le contrat, la livraison, la réception — jamais le quitus,
+#: qui se remet.
+TYPES_SIGNABLES_A_DISTANCE = (CONTRAT, LIVRAISON, RECEPTION)
