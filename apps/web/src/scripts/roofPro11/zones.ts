@@ -584,7 +584,7 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
     const kwcTotal = poses.some((p) => p.module) ? (poses.some((p) => p.kwc == null) ? null
       : poses.reduce((s, p) => s + (p.kwc as number), 0)) : total.kwc;
     if (areasTotalKwcEl) areasTotalKwcEl.textContent = kwcTotal == null ? '—' : `${kwcTotal.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} kWc`;
-    if (areasTotalProdEl) areasTotalProdEl.textContent = texteTotalProduction(total.annualKwh, kwcTotal, ctx.opts?.chiffrage !== undefined, ctx.opts?.chiffrage, partRaccordeeTotale(ctx.affectationColoration)); // ACAL1418 — la production servie, comme la carte ; lot 11 — raccordés seuls
+    if (areasTotalProdEl) areasTotalProdEl.textContent = texteTotalProduction(total.annualKwh, kwcTotal, ctx.opts?.chiffrage !== undefined, ctx.opts?.chiffrage, partRaccordeeTotale(ctx.affectationColoration, total.panels)); // ACAL1418 — la production servie, comme la carte ; lot 11 — raccordés seuls
     if (ctx.opts?.chiffrage !== undefined) peindrePhraseTailles(areasTotalProdEl?.closest('dl'), 'rp9-areas-tailles', phraseTaillesDuChiffrage(ctx.opts?.chiffrage, kwcTotal)); // T4-X9-007 — UNE fois, sous le Total
     if (areasTotalSavingsEl) areasTotalSavingsEl.textContent = economieAffichee(ctx, 'total', total.savingsHigh > 0 ? `${fmtMad(total.savingsLow)} – ${fmtMad(total.savingsHigh)}/an` : '—', kwcTotal); // ACAL994 ; T4-X9-003 — contrôlée au kWc posé
 

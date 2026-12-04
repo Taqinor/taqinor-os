@@ -45,6 +45,8 @@ PEREMPTION = 'apps.calepinage.serializers.peremption_du_calepinage'
 KWH = 'apps.ventes.selectors_calepinage.refus_kwh_declare_du_devis'
 
 SIMULATION = {'simulation': {'hash_entree': 'abc'}}
+#: Rejeu L11 C5 — la grandeur et l'unité que toute phrase du ratio porte (écrite ici, pas importée).
+RAPPORT = 'Rapport de puissance (kWc des panneaux ÷ kW de l’onduleur) : '
 #: Une part d'ombrage servie, de l'essai (ce que l'étape « ombrage proche » a calculé).
 OMBRAGE_ESSAI_PCT = 2.1
 
@@ -329,11 +331,11 @@ class ControlesElectriquesTest(SimpleTestCase):
                  'borne_source': 'règle du devis', 'borne_reference': ''}
         controle = _ratio_dc_ac(ratio)
         self.assertEqual(controle['etat'], 'ok')
-        self.assertEqual(controle['valeur_texte'], '1,25 pour 1,35 au plus (règle du devis)')
+        self.assertEqual(controle['valeur_texte'], RAPPORT + '1,25 pour 1,35 au plus (règle du devis)')
         hors = dict(ratio, valeur=4.26, dans_bornes=False, borne_source='fourchette de la société')
         controle = _ratio_dc_ac(hors)
         self.assertEqual(controle['etat'], 'a_regler')
-        self.assertEqual(controle['valeur_texte'], '4,26 pour 1,35 au plus (fourchette de la société)')
+        self.assertEqual(controle['valeur_texte'], RAPPORT + '4,26 pour 1,35 au plus (fourchette de la société)')
         self.assertEqual(controle['seuil_source'], 'fourchette de la société')
 
     # ── ACAL2016 — le verdict RANGÉ par le moteur unique, lu tel quel ─────────
@@ -351,7 +353,25 @@ class ControlesElectriquesTest(SimpleTestCase):
         note = 'jugé pour la pose : 24 panneaux — la conception du lead en compte 35'
         controle = self._verdicts(verdicts, note=note)
         self.assertEqual((controle['etat'], controle['valeur_texte']),
-                         ('ok', '1,42 pour 1,50 au plus (règle du devis) (%s)' % note))
+                         ('ok', RAPPORT + '1,42 pour 1,50 au plus (règle du devis) (%s)' % note))
+
+    def test_l11_c5_la_phrase_servie_dit_la_grandeur_et_son_unite(self):
+        """Rejeu L11 C5 — les écrans (Électrique, « Prêt à envoyer ? », Documents) lisent le
+        ``valeur_texte`` de CE contrôle, bâti sur le ``detail`` RANGÉ par le moteur : jamais la
+        ligne ``manque`` du parcours (le test du lot 11 ne passait que par elle). Une phrase
+        rangée AVANT la correction est relue avec sa grandeur ; une phrase neuve la porte."""
+        from apps.calepinage.services.ratio_devis import detail_ratio
+
+        verdicts = {'ratio_dc_ac': {'conforme': False, 'valeur': 2.15, 'borne_source': 'règle du devis',
+                                    'detail': '2,15 pour 1,35 au plus (règle du devis)'},
+                    'capacite_hybride': None, 'longueur_chaine': None}
+        controle = self._verdicts(verdicts, note='jugé pour la pose : 30 panneaux')
+        self.assertEqual((controle['etat'], controle['valeur_texte']), ('a_regler', RAPPORT + (
+            '2,15 pour 1,35 au plus (règle du devis) (jugé pour la pose : 30 panneaux)')))
+        neuf = detail_ratio('2,15', False, (1.35, None, 'règle du devis', ''), valeur=2.15)
+        self.assertEqual(neuf, RAPPORT + '2,15 pour 1,35 au plus (règle du devis)')
+        self.assertEqual(self._verdicts(dict(verdicts, ratio_dc_ac=dict(verdicts['ratio_dc_ac'], detail=neuf)),
+                                        note='')['valeur_texte'].count('Rapport de puissance'), 1)
 
     def test_e6_version_sans_verdicts_conception_a_recalculer_jamais_completer_la_fiche(self):
         """Relecture E6 m3 — une version rangée avant les verdicts : « conception à
@@ -378,7 +398,7 @@ class ControlesElectriquesTest(SimpleTestCase):
                  'borne_reference': ''}
         controle = self._verdicts(hybride, ratio=local)
         self.assertEqual((controle['etat'], controle['valeur_texte']),
-                         ('ok', "1,70 — dans la capacité publiée de l'onduleur (18 kWc)"))
+                         ('ok', RAPPORT + "1,70 — dans la capacité publiée de l'onduleur (18 kWc)"))
         self.assertNotIn('1,50', json.dumps(controle, ensure_ascii=False))
 
     def test_sans_conception_le_controle_le_dit(self):

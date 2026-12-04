@@ -494,10 +494,10 @@ def _ratio_dc_ac(ratio, *, pourquoi='onduleur non désigné', devis_recu=False, 
         return _elec('ratio_dc_ac', LIBELLE_RATIO, 'info', 'Non calculé : %s' % pourquoi)
     from core.electrique.types import fr
 
-    from .ratio_devis import detail_ratio
+    from .ratio_devis import detail_ratio, phrase_du_ratio
 
     conforme = bool(ratio.get('dans_bornes'))
-    texte = (verdict or {}).get('detail') or detail_ratio(fr(valeur, 2), conforme, (
+    texte = phrase_du_ratio((verdict or {}).get('detail')) or detail_ratio(fr(valeur, 2), conforme, (
         ratio.get('borne'), None, ratio.get('borne_source'), ratio.get('borne_reference')))
     return _ratio_juge(conforme, texte, ratio.get('borne_source'), devis_recu=devis_recu)
 
@@ -530,6 +530,8 @@ def _ratio_de_la_conception(jugement, *, devis_recu=False):
     ``jugement`` = ``(verdicts | None, note, a_recalculer)``."""
     from apps.ventes.selectors_conception import MOTIF_A_RECALCULER
 
+    from .ratio_devis import phrase_du_ratio  # rejeu L11 C5 : la phrase RANGÉE, relue avec sa grandeur
+
     verdicts, note, a_recalculer = jugement
     if a_recalculer:  # relecture E6 m3 : version d'avant les verdicts, relance en file
         return _elec('ratio_dc_ac', LIBELLE_RATIO, 'info', 'Non calculé : %s' % MOTIF_A_RECALCULER)
@@ -546,7 +548,7 @@ def _ratio_de_la_conception(jugement, *, devis_recu=False):
     autres = [v for v in (verdicts.get('capacite_hybride'), verdicts.get('longueur_chaine')) if v]
     conforme = ratio['conforme'] and all(v.get('conforme') for v in autres)
     cause = ' ; '.join(v.get('detail') or '' for v in autres if not v.get('conforme'))
-    texte = ratio.get('detail') or ''
+    texte = phrase_du_ratio(ratio.get('detail'))
     return _ratio_juge(conforme, '%s (%s)' % (texte, note) if note else texte, ratio.get('borne_source'),
                        devis_recu=devis_recu, cause=cause)
 

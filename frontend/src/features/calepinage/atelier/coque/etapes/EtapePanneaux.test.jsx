@@ -976,6 +976,21 @@ describe('étape Panneaux — sur la carte', () => {
     expect(within(noeudCarte).getByTestId('cal-sur-carte-resume')).not.toHaveTextContent('raccordés à aucune chaîne')
   })
 
+  // Rejeu L11 C10 (cal 78) — une simulation publiée de 6 panneaux, puis « Le plus de panneaux » : 30 posés, non enregistrés.
+  // La bande gardait la pose PUBLIÉE (6 panneaux) et taisait la phrase du constructeur : la publication ne vaut que pour SA pose.
+  it('rejeu L11 C10 — pose modifiée depuis la simulation publiée : la bande suit la pose posée et dit les non raccordés', async () => {
+    const PH = '24 panneaux posés ne sont raccordés à aucune chaîne : la production ne compte que les 6 panneaux raccordés.'
+    servir({ resultat: { simule: true, simulation_perimee: false,
+      production: { total: { p50_kwh: 1000, kwc: 4.29, complete: true } }, pose: { total_modules: 6, kwc: 4.29 } } })
+    monterConstructeur({ panneaux: '30 × 715 W', kwc: '21,45 kWc', nonRaccordes: PH })
+    rendre({ builderApi: { serializeLayout: () => ({ zones: [{ geometry: { count: 30, kwc: 21.45 } }] }) } })
+    await waitFor(() => expect(calepinageApi.calepinages.resultat).toHaveBeenCalled())
+    const puce = within(noeudCarte).getByTestId('cal-sur-carte-resume')
+    await waitFor(() => expect(within(puce).getByTestId('cal-puce-non-raccordes')).toHaveTextContent(PH))
+    expect(puce).not.toHaveTextContent('Production la première année')
+    expect(puce).toHaveTextContent('21,45 kWc')
+  })
+
   it('ACAL2022 (T4-X2-009) — champ au sol : la bande dit qu’elle compte CE pan et donne le total du site', () => {
     monterConstructeur({ panneaux: '5 × 710 W', kwc: '3,55 kWc' })
     // le document : le toit (5 × 710 W) + un champ au sol de 18 modules — comme la barre projet « 23 panneaux · 16,33 kWc »

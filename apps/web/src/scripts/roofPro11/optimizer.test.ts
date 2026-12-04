@@ -1323,6 +1323,18 @@ describe('R2-16/17 — carte de résultat : production, bande, estimation, pose 
     } finally { tous.fin(); huit.fin(); }
   });
 
+  // Rejeu L11 C10 — la table SERVIE (`electrique.affectation[]`) ne nomme que les modules que le serveur a câblés à son dernier
+  // calcul (cal 78 : 6 lignes, toutes avec une chaîne). Pose agrandie sans enregistrer : les panneaux ajoutés n'y sont PAS.
+  // Les posés se comptent sur la pose (10 ici), jamais sur la table ; la phrase et la production le disent.
+  it('rejeu L11 C10 — panneaux ajoutés absents de la table servie : la phrase des non raccordés est dite', () => {
+    const cablee = new Map(Array.from({ length: 6 }, (_, i) => [`z1#${i + 1}`, 'chaîne 1'] as [string, string]));
+    const b = erp(servi(), { activeAreaId: 'z1', affectationColoration: { colorByModule: new Map([...cablee.keys()].map((id) => [id, [0, 0, 0]])), labelByModule: cablee, legend: [] } });
+    try {
+      expect(b.t('rp9-reco-non-raccordes')).toBe('4 panneaux posés ne sont raccordés à aucune chaîne : la production ne compte que les 6 panneaux raccordés.');
+      expect(b.t('rp9-reco-prod')).toBe(`${fmt(Math.round((12345 * 6) / 10))} kWh/an`);
+    } finally { b.fin(); }
+  });
+
   it('PRODUCTION : la production SERVIE à kWc égal ; l’estimation sinon (jamais une valeur servie pour un autre kWc)', () => {
     const base = erp(null);
     const estimation = base.t('rp9-reco-prod');

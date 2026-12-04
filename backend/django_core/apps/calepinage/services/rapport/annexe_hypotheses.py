@@ -154,14 +154,25 @@ def _table_hypotheses(postes, langue):
     return '<table class="annexe-hypotheses">%s%s</table>' % (entete, lignes)
 
 
-def _non_calcule(resultat):
+def _non_calcule(resultat, pompage=False, sans_simulation=False):
     """``[(chemin, motif)]`` — une ligne par ``entrees_exigees`` absent, puis
-    (ACAL1626) une par étape de cascade OMISE, son motif rendu lisible."""
+    (ACAL1626) une par étape de cascade OMISE, son motif rendu lisible.
+    L11 N1 — un pompage omet ici les MÊMES sections que l'assembleur (jamais
+    « désignez l'onduleur » pour une pompe)."""
+    from . import (SECTIONS_SANS_OBJET_POMPAGE,
+                   SECTIONS_SANS_OBJET_POMPAGE_SANS_SIMULATION)
+    omises = set(CODES_EXCLUS)
+    if pompage:
+        omises |= SECTIONS_SANS_OBJET_POMPAGE
+        if sans_simulation:
+            omises |= SECTIONS_SANS_OBJET_POMPAGE_SANS_SIMULATION
     lignes = []
     for section in sections_declarees():
-        if section['code'] in CODES_EXCLUS:
+        if section['code'] in omises:
             continue
         manque = entrees_manquantes(resultat, section)
+        if pompage:  # la synthèse d'une pompe ne lit jamais la production
+            manque = [m for m in manque if not m.startswith('production.')]
         if manque and section['code'] in SECTIONS_OMISES_SANS_DONNEES:
             continue  # ACAL832 — section omise : rien à lister
         for chemin in manque:
@@ -290,7 +301,8 @@ def html_de_section(contexte):
     langue = contexte.get('langue') or 'fr'
 
     postes = _postes_employes(resultat)
-    non_calcule = _non_calcule(resultat)
+    non_calcule = _non_calcule(resultat, bool(contexte.get('pompage')),
+                               bool(contexte.get('sans_simulation')))
     coefficients, motif_norme = _coefficients_appliques(resultat)
 
     return (

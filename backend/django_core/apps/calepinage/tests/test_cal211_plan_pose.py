@@ -917,6 +917,23 @@ class ListeDesChainesTest(SimpleTestCase):
         lignes = _lignes_de_chaines(RESULTAT)
         self.assertTrue(any('non relevé' in ligne for ligne in lignes))
 
+    def test_l11_c9_le_nom_reel_de_l_onduleur_ne_repete_ni_le_type_ni_la_marque(self):
+        """Rejeu L11 C9 (cal 67) — le plan lit ``resultat.electrique.onduleurs[].reference``,
+        RANGÉ au calcul : un résultat d'avant la correction porte encore « Huawei Onduleur
+        réseau Huawei 15kW Triphasé », et le plan préfixait « Onduleur » une seconde fois."""
+        from types import SimpleNamespace
+
+        from apps.calepinage.services.electrique import _designation
+
+        neuf = _designation(SimpleNamespace(marque='Huawei', nom='Onduleur réseau Huawei 15kW Triphasé'))
+        for reference in (neuf, 'Huawei Onduleur réseau Huawei 15kW Triphasé'):
+            lignes = _lignes_de_chaines({'electrique': {'onduleurs': [
+                {'reference': reference, 'nombre': 1, 'n_mppt': 2}]}})
+            self.assertIn('Onduleur réseau Huawei 15kW Triphasé ×1 2 MPPT', lignes)
+        lignes = _lignes_de_chaines({'electrique': {'onduleurs': [
+            {'reference': 'Canadien Solar CS-10K', 'nombre': 2}]}})
+        self.assertIn('Onduleur Canadien Solar CS-10K ×2', lignes)
+
     def test_sans_resultat_aucune_ligne_n_est_fabriquee(self):
         self.assertEqual(_lignes_de_chaines(None), ())
         self.assertEqual(_lignes_de_chaines({}), ())
