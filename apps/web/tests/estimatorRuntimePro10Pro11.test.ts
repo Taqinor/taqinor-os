@@ -11,7 +11,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRoofTypeSelect } from '../src/lib/roofTypeSelect';
 
-import { FakeMap, fakeMaps, fakeMarkers, loadTool, setBill, setupDom, squareCorners, traceRoof, txt } from './estimatorRuntimePro11.harnais';
+import { FakeMap, PANEL_KWC_TEST, fakeMaps, fakeMarkers, loadTool, perKwcFixture, setBill, setupDom, squareCorners, traceRoof, txt } from './estimatorRuntimePro11.harnais';
 
 describe('runtime pro-10/pro-11 — montage du script sans crash', () => {
   beforeEach(() => {
@@ -521,36 +521,6 @@ describe('W46 (toit plat) — re-résolution après CHAQUE verrou (3ᵉ, 4ᵉ, N
 // éditer le nombre de panneaux rescale toutes les figures (linéarité, sans nouvel appel
 // PVGIS direct). Le client appelle bien /api/roof-production.
 // ════════════════════════════════════════════════════════════════════════════════════
-
-const PANEL_KWC_TEST = 0.72;
-
-/** Production PAR 1 kWc déterministe (mensuels distincts → on repère le mois affiché). */
-function perKwcFixture() {
-  const monthly = [80, 90, 120, 140, 160, 175, 180, 170, 145, 120, 95, 75]; // kWh/kWc/mois
-  const annual = monthly.reduce((a, b) => a + b, 0);
-  const daysIn = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-  const bell = (peak: number) => {
-    const out = new Array<number>(24).fill(0);
-    for (let h = 6; h <= 18; h++) {
-      const x = (h - 12) / 4;
-      out[h] = peak * Math.exp(-0.5 * x * x);
-    }
-    const s = out.reduce((a, b) => a + b, 0);
-    return out.map((v) => (s > 0 ? v : 0));
-  };
-  const typicalDayByMonth: number[][] = [];
-  const dailyKwhByMonth: number[] = [];
-  for (let m = 0; m < 12; m++) {
-    const targetDaily = monthly[m] / daysIn[m];
-    const shape = bell(1);
-    const shapeSum = shape.reduce((a, b) => a + b, 0);
-    const k = shapeSum > 0 ? targetDaily / shapeSum : 0;
-    const prof = shape.map((v) => v * k);
-    typicalDayByMonth.push(prof);
-    dailyKwhByMonth.push(prof.reduce((a, b) => a + b, 0));
-  }
-  return { annual, monthly, typicalDayByMonth, dailyKwhByMonth };
-}
 
 /** Mock fetch : /api/roof-production renvoie la fixture mise à l'échelle par placedPanels ;
  *  /api/roof-yield renvoie un rendement plausible ; toute URL est enregistrée. */
