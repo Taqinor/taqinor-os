@@ -82,15 +82,6 @@ def _statut_couple_panneau(panneau, onduleurs, froid=None):
     return pire[1], pire[2]
 
 
-def _raison_du_couple(coince):
-    """D-ACAL-169 (rejeu) — la raison, en clair, d'un couple panneau / onduleur
-    INCOMPATIBLE : l'onduleur nommé et les bloquants du noyau, mot pour mot."""
-    onduleur, verdict = coince
-    raisons = ' ; '.join(verdict.get('raisons') or []) or 'couple électrique incompatible'
-    return "il ne se raccorde pas à l'onduleur « %s » : %s" % (
-        getattr(onduleur, 'nom', '') or '?', raisons)
-
-
 def _replier_panneau(panneau, statut, coince, exacts, tries, watt,
                      onduleurs_vendus, froid, avertir, prefere_id=None):
     """PVCOMPAT — repli d'un panneau INCOMPATIBLE avec l'onduleur retenu.
@@ -122,7 +113,9 @@ def _replier_panneau(panneau, statut, coince, exacts, tries, watt,
             refuse = None
             if (prefere_id is not None and coince
                     and getattr(panneau, 'pk', None) == prefere_id):
-                refuse = _raison_du_couple(coince)
+                # Rejeu 3 — le refus STRUCTURÉ (panneaux, onduleur, valeurs), rédigé par ``panneau_ecarte``.
+                from apps.ventes.domain.panneau_ecarte import refus_du_couple
+                refuse = refus_du_couple(panneau, candidat, coince)
             return candidat, statut_bis, coince_bis, refuse
     return panneau, statut, coince, None
 

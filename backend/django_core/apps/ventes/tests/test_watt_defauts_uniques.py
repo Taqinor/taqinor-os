@@ -508,6 +508,11 @@ class EtudePompageMarqueEpinglee(_MarqueEpingleeDeBout, _BasePompage):
 
 DESIGNE_ID = 1165
 NOM_715 = 'Panneau Canadien Solar 715W'
+#: D-ACAL-169 (rejeu 3) — la phrase attendue sur la pile du rejeu (715 W, Isc 22,30 A ; Huawei 5 kW, 22,0 A).
+PHRASE_715_HUAWEI = ("Module du devis : Panneau Canadien Solar 710W. Le panneau par défaut (Panneau Canadien Solar "
+                     "715W) n'est pas retenu : son courant (22,3 A) dépasse ce qu'une entrée de l'onduleur "
+                     "« Onduleur réseau Huawei 5kW Monophasé » accepte (22,0 A). Pour en sortir : choisir un autre "
+                     "panneau par défaut ou un autre onduleur.")
 _REGLAGES = 'apps.ventes.domain.etape_composer.reglages_de_composition'
 
 
@@ -565,9 +570,11 @@ class LaCompositionDitPourquoiElleRemplaceLeDefaut(SimpleTestCase):
         lignes, designations = self._composer('22.30')
         self.assertIn('Panneau Canadien Solar 710W', designations)
         self.assertNotIn(NOM_715, designations)
-        raison = lignes.panneau_prefere_refuse
-        self.assertIn('« Onduleur hybride Deye 5kW Monophasé »', raison)
-        self.assertIn('22,3 A', raison)
+        refus = lignes.panneau_prefere_refuse
+        # Rejeu 3 — le refus est STRUCTURÉ : panneau écarté, panneau pris à la place, raison rédigée des valeurs.
+        self.assertEqual((refus['defaut'], refus['retenu']), (NOM_715, 'Panneau Canadien Solar 710W'))
+        self.assertEqual(refus['cause'], "son courant (22,3 A) dépasse ce qu'une entrée de l'onduleur "
+                                         "« Onduleur hybride Deye 5kW Monophasé » accepte (22,0 A)")
 
 
 class LeDevisAutomatiqueDitPourquoiLeDefautNEstPasRetenu(SimpleTestCase):
@@ -606,10 +613,9 @@ class LeDevisAutomatiqueDitPourquoiLeDefautNEstPasRetenu(SimpleTestCase):
         self.assertEqual((decision.watt, decision.panneau_prefere_id), (710, None))
         alertes = self._alertes(decision)
         self.assertEqual(len(alertes), 1, decision.journal)
-        message = alertes[0]['message']
-        self.assertIn('« %s »' % NOM_715, message)
-        self.assertIn('« Onduleur réseau Huawei 5kW Monophasé »', message)
-        self.assertIn('22,3 A', message)
+        # Rejeu 3 — LA phrase de la liste des panneaux (même fonction) : les deux panneaux, l'onduleur testé
+        # par le devis sans batterie, le courant et la limite, une sortie possible (une seule chaîne).
+        self.assertEqual(alertes[0]['message'], PHRASE_715_HUAWEI)
 
 
 class LaListeDesPanneauxDitPourquoiLeDepartNEstPasLeDefaut(SimpleTestCase):
@@ -617,25 +623,97 @@ class LaListeDesPanneauxDitPourquoiLeDepartNEstPasLeDefaut(SimpleTestCase):
     des panneaux du calepinage affiche quand un pan neuf part du module de la conception (710 W) et non du panneau
     par défaut (715 W). La raison est celle du devis automatique (même sonde, même composition)."""
 
-    def _motif(self, isc, resume=None):
+    def _motif(self, isc, resume=None, nom_depart='Panneau Canadien Solar 710W'):
         from apps.ventes.services import motif_depart_hors_panneau_par_defaut
         with mock.patch(_RESUME, return_value=resume or _resume_715()), \
                 mock.patch(_REGLAGES, return_value=_reglages(isc)), \
                 mock.patch('apps.ventes.domain.panneau_ecarte._phase_du_lead', return_value=None):
-            return motif_depart_hors_panneau_par_defaut(SimpleNamespace(pk=1), 5, 710.0)
+            return motif_depart_hors_panneau_par_defaut(SimpleNamespace(pk=1), 5, 710.0, nom_depart=nom_depart)
 
     def test_incompatible_la_raison_electrique_du_devis_automatique(self):
-        motif = self._motif('22.30')
-        self.assertTrue(motif.startswith(
-            "Module de la conception du lead : 710 W. Le panneau par défaut (715 W) n'est pas retenu : "), motif)
-        self.assertIn('« Onduleur réseau Huawei 5kW Monophasé »', motif)
-        self.assertIn('22,3 A > 22,0 A', motif)
+        # Rejeu 3 — UNE phrase simple, celle de l'alerte du devis automatique, mot pour mot.
+        self.assertEqual(self._motif('22.30'), PHRASE_715_HUAWEI)
 
     def test_compatible_la_conception_est_calculee_avec_ce_module(self):
         from apps.ventes.domain.panneau_ecarte import RAISON_CONCEPTION
-        self.assertEqual(self._motif('18.00'), "Module de la conception du lead : 710 W. Le panneau par défaut "
-                                               "(715 W) n'est pas retenu : %s." % RAISON_CONCEPTION)
+        self.assertEqual(self._motif('18.00'), "Module du devis : Panneau Canadien Solar 710W. Le panneau par défaut "
+                                               "(%s) n'est pas retenu : %s." % (NOM_715, RAISON_CONCEPTION))
 
     def test_sans_panneau_designe_aucune_phrase(self):
         aucun = {'produit_id': None, 'nom': None, 'pmax_wc': None, 'source': 'aucun', 'motif': None}
         self.assertIsNone(self._motif('22.30', resume=aucun))
+
+
+#: Les fragments du diagnostic brut du moteur qui ne doivent jamais atteindre le vendeur.
+FRAGMENTS_MOTEUR = ('HORS SPÉCIFICATION', '→', 'chaîne(s)', 'MPPT', 'Isc', 'maxi admissible')
+
+
+class LaRaisonDuRefusEstUnePhraseSimple(SimpleTestCase):
+    """D-ACAL-169 (rejeu 3) — ``panneau_ecarte.cause_du_refus`` : la raison rédigée des valeurs STRUCTURÉES du
+    refus (``compatibilites`` : code du contrôle, valeur mesurée, limite, chaînes sur l'entrée), un modèle par
+    sorte de refus, jamais le texte du moteur ; la sortie proposée est toujours un geste possible."""
+
+    ONDULEUR = 'Onduleur réseau Huawei 5kW Monophasé'
+
+    def _cause(self, *refus):
+        from apps.ventes.domain.panneau_ecarte import cause_du_refus
+        return cause_du_refus(self.ONDULEUR, list(refus))
+
+    def _isc(self, valeur, chaines):
+        return {'code': 'CH_ISC_CUMULE_HORS_SPECIFICATION', 'valeur': valeur, 'borne': 22.0,
+                'chaines_sur_entree': chaines}
+
+    def _sans_fragment_moteur(self, *textes):
+        for texte in textes:
+            for fragment in FRAGMENTS_MOTEUR:
+                self.assertNotIn(fragment, texte)
+
+    def test_le_verdict_du_couple_porte_les_valeurs_structurees(self):
+        from apps.ventes.compatibilites import verdict_panneau_onduleur
+        verdict = verdict_panneau_onduleur(_panneau_715('22.30'), _onduleur_reseau_5k())
+        self.assertEqual(verdict['statut'], 'incompatible')
+        isc = [r for r in verdict['refus'] if r['code'] == 'CH_ISC_CUMULE_HORS_SPECIFICATION']
+        self.assertEqual([(round(r['valeur'], 2), r['borne'], r['chaines_sur_entree']) for r in isc][:1],
+                         [(22.3, 22.0, 1)])
+
+    def test_une_chaine_jamais_reduire_le_nombre_de_chaines(self):
+        cause, sortie = self._cause(self._isc(22.3, 1))
+        self.assertEqual(cause, "son courant (22,3 A) dépasse ce qu'une entrée de l'onduleur « %s » accepte (22,0 A)"
+                         % self.ONDULEUR)
+        self.assertEqual(sortie, 'choisir un autre panneau par défaut ou un autre onduleur')
+        self.assertNotIn('réduire', cause + sortie)
+        self._sans_fragment_moteur(cause, sortie)
+
+    def test_plusieurs_chaines_sur_l_entree_reduire_est_possible(self):
+        cause, sortie = self._cause(self._isc(44.6, 2))
+        self.assertIn('2 chaînes', cause)
+        self.assertIn('(44,6 A)', cause)
+        self.assertTrue(sortie.startswith('réduire le nombre de chaînes sur cette entrée'), sortie)
+        self._sans_fragment_moteur(cause, sortie)
+
+    def test_tension_par_grand_froid(self):
+        cause, _ = self._cause({'code': 'CH_VOC_FROID_AU_DESSUS_V_MAX', 'valeur': 612.4, 'borne': 600.0,
+                                'chaines_sur_entree': None})
+        self.assertEqual(cause, "par grand froid, la tension de ses panneaux en série (612,4 V) dépasse ce que "
+                                "l'onduleur « %s » supporte (600,0 V)" % self.ONDULEUR)
+
+    def test_fenetre_de_tension_sans_chiffres(self):
+        cause, _ = self._cause({'code': 'CH_FENETRE_VIDE', 'valeur': None, 'borne': None,
+                                'chaines_sur_entree': None})
+        self.assertEqual(cause, "la tension de ses panneaux en série ne tient pas dans la plage de l'onduleur « %s »"
+                         % self.ONDULEUR)
+
+    def test_sorte_inconnue_phrase_generique_vraie(self):
+        for refus in ([{'code': 'CH_INCONNU_DEMAIN', 'valeur': 1.0, 'borne': 2.0, 'chaines_sur_entree': None}], []):
+            with self.subTest(refus=refus):
+                cause, sortie = self._cause(*refus)
+                self.assertEqual(cause, "il ne se raccorde pas à l'onduleur « %s »" % self.ONDULEUR)
+                self.assertEqual(sortie, 'choisir un autre panneau par défaut ou un autre onduleur')
+
+    def test_la_phrase_entiere_de_la_pile_du_rejeu(self):
+        from apps.ventes.domain.panneau_ecarte import phrase_panneau_ecarte
+        cause, sortie = self._cause(self._isc(22.3, 1))
+        phrase = phrase_panneau_ecarte({'defaut': NOM_715, 'retenu': 'Panneau Canadien Solar 710W',
+                                        'cause': cause, 'sortie': sortie})
+        self.assertEqual(phrase, PHRASE_715_HUAWEI)
+        self._sans_fragment_moteur(phrase)
