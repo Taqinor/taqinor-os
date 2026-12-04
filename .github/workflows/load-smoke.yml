@@ -119,11 +119,19 @@ jobs:
             --leads 5000 --devis 500 --lignes 5000 --mouvements 5000 \
             --force-je-sais
 
+      # `--keep-alive 10` : SEUL ecart avec docker-compose.prod.yml, et il ne tient
+      # qu'au harnais. Locust parle a gunicorn en direct et garde sa connexion
+      # ouverte entre deux taches (attente de 1 a 4 s) ; gunicorn ferme une
+      # connexion inactive au bout de 2 s par defaut : la requete suivante partait
+      # sur une connexion fermee (« Connection reset by peer » : 21 puis 15 echecs
+      # aux runs 47361074351 et 47363794014, 0 sur 2 841 requetes avec 10 s, run
+      # 47367257179). En production nginx est devant et ouvre une connexion neuve
+      # par requete (aucun `keepalive` sur l'upstream django_backend).
       - name: Serveur — la commande de production (gunicorn, 3 workers x 4 threads)
         working-directory: backend/django_core
         run: |
           nohup gunicorn erp_agentique.wsgi:application --bind 127.0.0.1:8000 \
-            --workers 3 --threads 4 --preload --timeout 120 > server.log 2>&1 &
+            --workers 3 --threads 4 --preload --timeout 120 --keep-alive 10 > server.log 2>&1 &
           for i in $(seq 1 60); do
             code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/api/django/token/ || true)
             case "$code" in 2*|4*) echo "Django pret ($code)"; exit 0;; esac
