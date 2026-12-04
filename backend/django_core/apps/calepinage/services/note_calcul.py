@@ -225,11 +225,16 @@ def _exiger(source, chemin, libelle):
     """
     valeur = _lire(source, chemin)
     if valeur is None or (isinstance(valeur, str) and not valeur.strip()):
+        from .rapport.champs_lisibles import champ_en_clair, motif_lisible
+
+        # Lot 12 : jamais le nom d'une clé interne à l'utilisateur ; le champ
+        # (``champ=chemin``) reste pour la machine.
+        nom = champ_en_clair(chemin) or libelle
         raise NoteRefusee(
-            "Note de calcul : la grandeur « %s » (%s) est absente du résultat "
-            "du moteur. Elle doit être CALCULÉE, jamais saisie dans la pièce : "
-            "relancez le calcul avant de demander la note."
-            % (libelle, chemin),
+            motif_lisible(
+                "Note de calcul : la grandeur « %s » est absente du résultat "
+                "du moteur. Elle doit être CALCULÉE, jamais saisie dans la "
+                "pièce : relancez le calcul avant de demander la note." % nom),
             champ=chemin)
     return valeur
 

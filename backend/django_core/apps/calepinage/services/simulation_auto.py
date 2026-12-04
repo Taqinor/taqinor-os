@@ -64,14 +64,17 @@ def _ligne_materiel(champ, motif):
     return {'champ': champ, 'motif': motif, 'cible': None}
 
 
-def _manquants_du_materiel(contexte):
-    """Le module ou l'onduleur non désigné : ils font partie de la pose."""
+def _manquants_du_materiel(contexte, calepinage):
+    """Le module ou l'onduleur non désigné : ils font partie de la pose.
+    Un POMPAGE n'a pas d'onduleur (D-ACAL-178) : jamais servi comme manquant."""
+    from .rapport import est_pompage
+
     manquants = []
     if not contexte.get('fiche_module'):
         manquants.append(_ligne_materiel(
             'materiel.module', "Aucun module n'est désigné pour cette pose : "
             'choisissez le panneau posé.'))
-    if not contexte.get('fiche_onduleur'):
+    if not contexte.get('fiche_onduleur') and not est_pompage(calepinage):
         manquants.append(_ligne_materiel(
             'materiel.onduleur', "Aucun onduleur n'est désigné pour cette "
             'pose : choisissez l\'onduleur.'))
@@ -170,7 +173,7 @@ def _lancer(calepinage, user, rendu):
         contexte, meta = construire_contexte(calepinage)
         manquants = manquants_de_simulation(
             contexte, meta, fichier_depose=fichier_meteo_depose(calepinage))
-        manquants += _manquants_du_materiel(contexte)
+        manquants += _manquants_du_materiel(contexte, calepinage)
     except SimulationRefusee as refus:
         return dict(rendu, etat=ETAT_INCOMPLETE, manquants=(
             refus.manquants or [_ligne_materiel(
