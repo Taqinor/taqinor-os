@@ -418,6 +418,26 @@ class BaseDeProductionSansBaseTest(SimpleTestCase):
         self.assertIsNone(base)
         self.assertEqual(motif, 'lignes du devis différentes du calepinage')
 
+    def test_niveau15_materiel_simule_autre_que_les_lignes_ville_et_motif(self):
+        """Lot 12 (devis 620 de la copie) — le calepinage a simulé l'onduleur et le module
+        de SA conception (entrée électrique), pas ceux des lignes du devis : sa production
+        n'est jamais servie au devis (retour à la ville, motif dit)."""
+        from apps.calepinage.selectors_devis import contrat_depuis_servi
+        from apps.ventes.horaire.productible_pose import MOTIF_MATERIEL
+        resultat = {'simule': True, 'calcule_le': '2026-11-26T07:29:00+00:00',
+                    'entree_electrique': {'module_produit': 1071, 'onduleur_produit': 1065},
+                    'production': {'total': {'kwc': 2.84, 'p50_kwh': 1004.3, 'complete': True},
+                                   'mensuel': [{'p50_kwh': 83.7}] * 12}}
+        servi = contrat_depuis_servi(resultat, 2.84, tolerance_kwc_ratio=0.02)
+        lignes = [SimpleNamespace(type_ligne='produit', produit_id=p) for p in (1055, 1070, 1095)]
+        devis = self._devis(lignes=SimpleNamespace(all=lambda: lignes))
+        (base, motif), _lu = self._diag(devis, servi=servi, kwc=2.84)
+        self.assertEqual((base, motif), (None, MOTIF_MATERIEL))
+        meme = [SimpleNamespace(type_ligne='produit', produit_id=p) for p in (1065, 1071)]
+        (base, motif), _lu = self._diag(self._devis(lignes=SimpleNamespace(all=lambda: meme)),
+                                        servi=servi, kwc=2.84)
+        self.assertEqual((base['kwh_kwc_annuel'], motif), (353.6, ''))
+
     def test_incomplet_ville(self):
         servi = dict(_SERVI_POSE, perime=True, pertes_et_ombrage_inclus=False,
                      motif='résultat incomplet : 3 pertes non renseignées')

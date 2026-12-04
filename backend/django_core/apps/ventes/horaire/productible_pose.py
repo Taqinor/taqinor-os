@@ -26,12 +26,37 @@ SOURCE_PLAN_PAR_DEFAUT = 'plan_par_defaut'
 CLE_BASE_ENVOI = 'base_production_envoi'
 
 
-def base_depuis_servi(servi, *, kwc=None):
+#: Lot 12 (devis 620 de la copie) — la simulation a lu un onduleur ou un module absent des lignes.
+MOTIF_MATERIEL = ('onduleur ou module simulé absent des lignes du devis : '
+                  'relancez la simulation avec le matériel du devis')
+
+
+def _materiel_etranger(servi, produits):
+    """Vrai quand le module ou l'onduleur simulé (déclaré) n'est sur aucune ligne du devis."""
+    if produits is None:
+        return False
+    materiel = servi.get('materiel_simule')
+    materiel = materiel if isinstance(materiel, dict) else {}
+    return any(materiel.get(cle) not in (None, *produits)
+               for cle in ('module_produit', 'onduleur_produit'))
+
+
+def _produits_du_devis(devis):
+    """Les identifiants produit des lignes du devis (toutes options), ou ``None`` sans lignes lisibles."""
+    lignes = getattr(devis, 'lignes', None)
+    if lignes is None:
+        return None
+    return {li.produit_id for li in lignes.all()
+            if getattr(li, 'type_ligne', None) == 'produit' and li.produit_id}
+
+
+def base_depuis_servi(servi, *, kwc=None, produits=None):
     """``(base, motif)`` depuis le productible posé servi — pure (ACAL992).
 
     ``base`` = ``{kwh_kwc_annuel, kwh_kwc_mensuel, pertes_incluses,
-    source}`` ; ``None`` quand rien n'est servi, périmé, incomplet, ou que
-    ``kwc`` s'écarte du kWc simulé au-delà de la tolérance du registre."""
+    source}`` ; ``None`` quand rien n'est servi, périmé, incomplet, que
+    ``kwc`` s'écarte du kWc simulé au-delà de la tolérance du registre, ou
+    (lot 12) que le matériel simulé n'est pas sur les lignes ``produits``."""
     if not isinstance(servi, dict):
         return None, 'aucune simulation du calepinage'
     if servi.get('perime'):
@@ -45,6 +70,8 @@ def base_depuis_servi(servi, *, kwc=None):
         ecart = abs(float(kwc) - float(simule)) / float(simule)
         if ecart > TOLERANCES['kwc_calepinage_ratio']:
             return None, 'lignes du devis différentes du calepinage'
+    if _materiel_etranger(servi, produits):
+        return None, MOTIF_MATERIEL
     # ADEV155 — la source servie (le contrat de la pose dit toujours ``SOURCE_POSE``).
     return {'kwh_kwc_annuel': annuel, 'kwh_kwc_mensuel': list(mensuel),
             'pertes_incluses': True, 'source': servi.get('source') or SOURCE_POSE}, ''
@@ -131,7 +158,8 @@ def diagnostic_base_de_production(devis, *, kwc=None, marches=('residentiel',)):
             # qu'aucune pose n'est servie.
             return rangee, ''
         return base_depuis_servi(
-            servi, kwc=_kwc_du_devis(devis) if kwc is None else kwc)
+            servi, kwc=_kwc_du_devis(devis) if kwc is None else kwc,
+            produits=_produits_du_devis(devis))
     except Exception:  # noqa: BLE001 — lecture cross-app, jamais bloquante (D-ENF22-BLE001)
         logger.warning('base de production illisible (devis %s)',
                        getattr(devis, 'pk', None), exc_info=True)
