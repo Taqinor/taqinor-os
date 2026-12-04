@@ -146,7 +146,7 @@ function BoutonMenuErp() {
   )
 }
 
-// L'étiquette de la cloche de l'ERP (« Notifications (3) ») porte son compteur : on la lit, on suit ses changements.
+// L'étiquette de la cloche de l'ERP (« Notifications : 3 », « Notifications : 99+ ») porte son compteur : on la lit, on suit ses changements.
 const etiquetteClocheErp = () => document.querySelector(SELECTEUR_CLOCHE_ERP)?.getAttribute('aria-label') ?? null
 function suivreClocheErp(rappel) {
   const cloche = document.querySelector(SELECTEUR_CLOCHE_ERP)
@@ -162,12 +162,12 @@ function ClocheErp() {
   const etiquette = useSyncExternalStore(suivreClocheErp, etiquetteClocheErp, () => null)
   const ouverteAuPointeur = useRef(null)
   if (etiquette === null) return null
-  const trouve = etiquette.match(/\((\d+)\)/)
+  const trouve = etiquette.match(/(\d+)(\+?)\s*$/)
   const compte = trouve ? Number(trouve[1]) : 0
   // le nom lu contient EXACTEMENT ce qui est écrit sur la pastille (« 99+ » au-delà de 99), en mot séparé — « Notifications : 14 »,
   // pas « Notifications (14) » : axe-core 4.14 ne reconnaît pas le texte visible collé à une parenthèse — sinon le nom accessible
   // contredit le texte visible (axe : label-content-name-mismatch)
-  const affiche = compte > 99 ? '99+' : String(compte)
+  const affiche = compte > 99 || trouve?.[2] ? '99+' : String(compte)
   return (
     <button
       type="button"

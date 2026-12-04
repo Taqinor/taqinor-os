@@ -125,7 +125,7 @@ async function ecran(page, suivi, testInfo, nom) {
 const montrer = async (page) => { await page.close().catch(() => undefined) }
 /** Ouvre la cloche UNE fois et y lit chaque titre. */
 async function cloche(p, ...titres) {
-  await p.getByRole('button', { name: /^Notifications \(/ }).first().click()
+  await p.getByRole('button', { name: /^Notifications : / }).first().click()
   for (const titre of titres) await expect(p.getByText(titre).first(), `cloche : « ${titre} »`).toBeVisible({ timeout: 30_000 })
   await p.keyboard.press('Escape')
 }

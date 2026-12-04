@@ -15,7 +15,7 @@ import { configureStore } from '@reduxjs/toolkit'
    ajouté depuis. Il est `toujoursVisible` (il ne dépend d'aucune app métier),
    d'où 4 onglets attendus ici. Ses annonces sont INFORMATIVES : elles ne
    gonflent jamais le badge ACTIONS de la cloche — l'assertion
-   « Notifications (3) » plus bas le vérifie. */
+   « Notifications : 3 » plus bas le vérifie. */
 
 vi.mock('../../api/reportingApi', () => ({
   default: {
@@ -118,7 +118,7 @@ describe('NotificationBell — onglets internes déclaratifs (VX14)', () => {
 
     // Le compteur total (somme des groupes) reste correct sur le bouton cloche :
     // 3 alertes dérivées + 0 non-lu du feed = 3.
-    expect(screen.getByLabelText('Notifications (3)')).toBeInTheDocument()
+    expect(screen.getByLabelText('Notifications : 3')).toBeInTheDocument()
   })
 
   it('onglet vide affiche un message dédié plutôt qu’un panneau vide silencieux', async () => {

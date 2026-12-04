@@ -177,7 +177,7 @@ describe('a11y (YHARD8) — dialogue Radix + formulaire + navigation principale'
     expect(screen.getByRole('button', { name: /accueil|taqinor/i })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Recherche et commandes/ })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Ouvrir le Copilote' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Menu utilisateur' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Menu utilisateur$/ })).toBeInTheDocument()
   })
 
   it('Header : le menu utilisateur (Radix DropdownMenu) est navigable au clavier et garde les hooks e2e existants', async () => {
@@ -191,7 +191,7 @@ describe('a11y (YHARD8) — dialogue Radix + formulaire + navigation principale'
         </MemoryRouter>
       </Provider>,
     )
-    await userEvent.click(screen.getByRole('button', { name: 'Menu utilisateur' }))
+    await userEvent.click(screen.getByRole('button', { name: /Menu utilisateur$/ }))
     expect(await screen.findByText('Paramètres')).toBeInTheDocument()
     // Sélecteurs e2e intacts (préservés, jamais renommés par cette passe a11y).
     expect(container.querySelector('.header-title')).toBeInTheDocument()
