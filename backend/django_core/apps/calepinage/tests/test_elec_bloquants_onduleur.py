@@ -511,3 +511,29 @@ class ModulesSousSeuilTest(SimpleTestCase):
             BoucleDeChaineTest._calepinage(), materiel=materiel)
 
         self.assertEqual(evaluation['modules_sous_seuil'], [])
+
+
+class SansChaineLaRaisonEstServieTest(SimpleTestCase):
+    """D-ACAL-169 (rejeu 2, F-B) — « Raccorder automatiquement » sans chaîne : l'étape Électrique affiche les causes
+    SERVIES par cette évaluation. Calepinage sans panneau enregistré (rejeu : calepinage 33, dessin non enregistré) :
+    la raison et le geste, jamais le repli « vérifiez le module et l'onduleur »."""
+
+    RIEN_A_RACCORDER = (
+        "Aucun panneau posé sur ce calepinage : il n'y a rien à raccorder. Posez les panneaux à l'étape Panneaux et "
+        "enregistrez le calepinage, puis relancez « Raccorder automatiquement ».")
+
+    def test_aucun_panneau_pose_la_raison_et_le_geste_sont_servis(self):
+        evaluation = evaluation_electrique(_Calepinage(0), materiel=_materiel(isc_max_mppt_a=45.0))
+
+        self.assertEqual(evaluation['alertes'], [self.RIEN_A_RACCORDER])
+        self.assertEqual(evaluation['bloquants'], [])
+
+    def test_courant_du_panneau_au_dessus_de_l_entree_mppt_le_refus_est_nomme(self):
+        # Une chaîne de 12 modules (Isc 18,4 A) sur une entrée qui publie 18,0 A : le bloquant nomme l'entrée,
+        # le courant, la limite et l'onduleur.
+        evaluation = evaluation_electrique(_Calepinage(12), materiel=_materiel(isc_max_mppt_a=18.0))
+
+        self.assertEqual(evaluation['verdict'], 'bloquant')
+        message = '\n'.join(evaluation['bloquants'])
+        for morceau in ('MPPT 1', '18,4 A', '18,0 A', 'Onduleur d essai'):
+            self.assertIn(morceau, message)

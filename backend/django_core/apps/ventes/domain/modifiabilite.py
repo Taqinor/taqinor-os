@@ -1,3 +1,4 @@
+import contextlib
 import logging
 
 logger = logging.getLogger(__name__)
@@ -371,6 +372,47 @@ def marques_conception(devis, request=None):
                                    effet=effet_conception_passe_outre(devis))
     return {cle: marque[cle] for cle in ('passe_outre', 'passe_outre_effet')
             if cle in marque}
+
+
+#: Attribut posé sur la requête HTTP le temps d'un APERÇU : les devis dont le
+#: gel par statut est levé pour un calcul joué puis annulé (jamais de trace).
+_APERCU = '_passe_outre_devis_apercu'
+
+
+@contextlib.contextmanager
+def apercu_conception_franchi(devis, request=None):
+    """Le temps d'un APERÇU de resynchronisation (jouée puis annulée : rien
+    n'est écrit), le gel par statut de la conception de ce devis tombe quand
+    le Directeur l'a passé outre (en-tête + droit) — SANS trace : la ligne au
+    journal est celle de l'écriture (``sync-devis``), jamais d'une lecture.
+    Sans l'en-tête, pour tout autre compte, un devis inactif, agricole ou
+    multi-villa, et hors d'une requête HTTP : sans effet, le refus est celui
+    de l'équipe (marqué pour le seul Directeur)."""
+    from core import passe_outre
+    http = _requete_http(request)
+    if (devis is None or http is None or not gel_par_statut(devis)
+            or conception_hors_statut(devis)
+            or not passe_outre.accorde(
+                request if request is not None else http)):
+        yield False
+        return
+    leves = getattr(http, _APERCU, None)
+    if leves is None:
+        leves = set()
+        setattr(http, _APERCU, leves)
+    leves.add(devis.pk)
+    try:
+        yield True
+    finally:
+        leves.discard(devis.pk)
+
+
+def apercu_en_cours(devis, request=None):
+    """Le gel par statut de ce devis est-il levé pour l'aperçu EN COURS
+    (:func:`apercu_conception_franchi`) ? Lu par le refus de la resynchro."""
+    http = _requete_http(request)
+    leves = getattr(http, _APERCU, None) if http is not None else None
+    return bool(leves) and getattr(devis, 'pk', None) in leves
 
 
 def tracer_passe_outre_edition(request, status_code):

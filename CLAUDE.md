@@ -461,6 +461,15 @@ official docs).**
   Structure big audits as ONE workflow (on a stop in the same session, completed agents replay
   from cache). Resume a subagent only to DEEPEN its own lane; adversarial round-2 is always a
   FRESH agent (fresh context is the point).
+- **Lean agents for every fleet, plan runs included (founder, 2026-12-04; measured).** A lane that builds or fixes is
+  dispatched as `lane-legere`, a live replay on the review stack as `relecteur-leger`, a reviewer / verifier / CI-log
+  scout / final critic as `verificateur-leger` (`.claude/agents/`) — never `general-purpose` for these roles. They start
+  without this file (16k tokens instead of 101k) and cap their own context. Measured on the calepinage L5: $1.95 per
+  agent instead of ~$6.44, 0% of agent cost above 200k of context (71% before). Still explicit `model:` + effort on
+  every call, the grounding block verbatim, at most ~5 tasks per lane, the common brief in a FILE the lane reads, and
+  ONE worktree agent per message. The orchestrator is now the heavy part (a third of a week-long session): a new lot =
+  a new session opened on a short handoff file. Rules: `.claude/skills/go-deep/L4.md` « Token economy »; measure at each
+  merge with `.claude/skills/go-deep/outils/cout_session.py`; details: `docs/claude-memory/agents-legers-economie-tokens.md`.
 - `ENABLE_PROMPT_CACHING_1H=1` stays set in `.claude/settings.json` env: on usage credits the
   prompt-cache TTL silently drops 1 h → 5 min (official) — exactly the overnight/credit-cap
   windows where long runs live.

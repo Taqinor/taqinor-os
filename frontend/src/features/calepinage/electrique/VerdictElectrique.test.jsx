@@ -62,6 +62,7 @@ import {
   statutAbstention, statutRefuse, tonStatut,
 } from './VerdictElectrique.helpers'
 import LIBELLES_CODES from './libellesCodesVerdict.json'
+import { provenanceLiaisonDc } from './resumeRaccordement'
 
 /** Un motif, dans la forme EXACTE de `_motif_publication` — quatre clés. */
 const motif = (code, statut, libelle, source = '') => ({
@@ -578,7 +579,7 @@ describe('EtapeElectrique — étape guidée de la coque (maquette Électrique)'
   function TemoinUrl() {
     return <p data-testid="temoin-url">{useLocation().search}</p>
   }
-  const rendreEtape = ({ builderApi = null, id = 7, contexte = undefined } = {}) => {
+  const rendreEtape = ({ builderApi = null, id = 7, contexte = undefined, ...atelier } = {}) => {
     const surCarte = document.createElement('div')
     document.body.appendChild(surCarte)
     const coque = { noeuds: { surCarte, panneau: null, pied: null }, prendrePied: () => () => {} }
@@ -587,7 +588,7 @@ describe('EtapeElectrique — étape guidée de la coque (maquette Électrique)'
         <Routes>
           <Route path="/calepinage/:id" element={(
             <ContexteCoque.Provider value={coque}>
-              <EtapeElectrique calepinageId={id} builderApi={api} contexte={contexte} ouvert="verdict-electrique"
+              <EtapeElectrique calepinageId={id} builderApi={api} contexte={contexte} ouvert="verdict-electrique" {...atelier}
                 action={{ libelle: 'Voir les résultats', onClick: () => {} }} />
               <TemoinUrl />
             </ContexteCoque.Provider>
@@ -929,10 +930,116 @@ describe('EtapeElectrique — étape guidée de la coque (maquette Électrique)'
     fireEvent.click(within(carte).getByRole('button', { name: 'Raccorder automatiquement' }))
     const alerte = await within(carte).findByRole('alert')
     await waitFor(() => expect(alerte).toHaveTextContent(manque))
-    expect(alerte).toHaveTextContent('Aucune chaîne formée :')
+    expect(alerte).not.toHaveTextContent('Aucune chaîne formée')
     expect(calepinageApi.calepinages.evaluerElectrique).toHaveBeenCalledWith(7, {})
     expect(alerte).not.toHaveTextContent('module de ce toit')
     expect(alerte).not.toHaveTextContent('pas encore')
+  })
+
+  /* D-ACAL-169 (rejeu 3) — le serveur raccorde le calepinage ENREGISTRÉ : une pose à l'écran non enregistrée est
+     d'abord rangée par l'UNIQUE enregistrement de l'atelier (`enregistrerAvant`, comme « Générer le devis »). */
+  describe('D-ACAL-169 (rejeu 3) — « Raccorder automatiquement » sur une pose non enregistrée', () => {
+    const RIEN = 'Aucun panneau posé sur ce calepinage : il n’y a rien à raccorder.'
+    const SANS_CHAINE = { data: { electrique: { affectation: [], alertes: [RIEN] } } }
+    const VIDE = { manquantes: [], bloquants: [], alertes: [] }
+    const cliquer = (carte) => fireEvent.click(within(carte).getByRole('button', { name: 'Raccorder automatiquement' }))
+
+    it('pose dessinée non enregistrée ⇒ enregistrée AVANT le raccordement, jamais « Aucun panneau posé »', async () => {
+      servirEtape()
+      const enregistrerAvant = vi.fn().mockResolvedValue(true)
+      calepinageApi.calepinages.enregistrerEntreeElectrique.mockResolvedValue({ data: resultat() })
+      const carte = rendreEtape({ enregistrerAvant, aDesRetouches: () => true })
+      cliquer(carte)
+      await waitFor(() => expect(calepinageApi.calepinages.enregistrerEntreeElectrique).toHaveBeenCalled())
+      expect(enregistrerAvant).toHaveBeenCalledWith({ silencieux: true, sansDevis: true })
+      expect(enregistrerAvant.mock.invocationCallOrder[0])
+        .toBeLessThan(calepinageApi.calepinages.enregistrerEntreeElectrique.mock.invocationCallOrder[0])
+      expect(carte).not.toHaveTextContent('Aucun panneau posé')
+    })
+
+    it('enregistrement refusé ⇒ « Enregistrez la pose … » et un bouton, rien n’est raccordé', async () => {
+      servirEtape()
+      const enregistrerAvant = vi.fn().mockResolvedValue(false)
+      const carte = rendreEtape({ enregistrerAvant, aDesRetouches: () => true })
+      cliquer(carte)
+      const alerte = await within(carte).findByRole('alert')
+      expect(alerte).toHaveTextContent('Enregistrez la pose : le raccordement automatique lit le calepinage enregistré.')
+      expect(alerte).not.toHaveTextContent('Aucun panneau posé')
+      expect(calepinageApi.calepinages.enregistrerEntreeElectrique).not.toHaveBeenCalled()
+      fireEvent.click(within(carte).getByRole('button', { name: 'Enregistrer et raccorder' }))
+      await waitFor(() => expect(enregistrerAvant).toHaveBeenCalledTimes(2))
+    })
+
+    it('calepinage enregistré sans panneau ⇒ « Aucun panneau posé », sans enregistrement', async () => {
+      servirEtape()
+      const enregistrerAvant = vi.fn().mockResolvedValue(true)
+      calepinageApi.calepinages.enregistrerEntreeElectrique.mockResolvedValue(SANS_CHAINE)
+      calepinageApi.calepinages.evaluerElectrique.mockResolvedValue({ data: VIDE })
+      const carte = rendreEtape({ enregistrerAvant, aDesRetouches: () => false })
+      cliquer(carte)
+      const alerte = await within(carte).findByRole('alert')
+      await waitFor(() => expect(alerte).toHaveTextContent(RIEN))
+      expect(enregistrerAvant).not.toHaveBeenCalled()
+      expect(alerte).not.toHaveTextContent('tension à vide')
+    })
+
+    it('fiche du module incomplète ⇒ la fiche est nommée et ouverte, jamais la liste brute des champs', async () => {
+      servirEtape()
+      // Fiche incomplète : le serveur s'arrête aux manquantes, sans l'alerte « rien à raccorder » (`sans_chaine.py`).
+      calepinageApi.calepinages.enregistrerEntreeElectrique.mockResolvedValue({ data: { electrique: { affectation: [] } } })
+      calepinageApi.calepinages.evaluerElectrique.mockResolvedValue({ data: {
+        ...VIDE, manquantes: ['module : tension à vide (Voc)', 'module : courant de court-circuit (Isc)'] } })
+      const nom = entree().materiel.module.designation
+      const carte = rendreEtape({ enregistrerAvant: vi.fn().mockResolvedValue(true), aDesRetouches: () => false })
+      cliquer(carte)
+      const alerte = await within(carte).findByRole('alert')
+      await waitFor(() => expect(alerte).toHaveTextContent(`La fiche du module « ${nom} » est incomplète`))
+      expect(alerte).not.toHaveTextContent('tension à vide')
+      expect(alerte).not.toHaveTextContent('court-circuit')
+      expect(alerte).not.toHaveTextContent('Aucun panneau posé')
+      fireEvent.click(within(carte).getByRole('button', { name: 'Ouvrir les fiches équipements' }))
+      expect(new URLSearchParams(screen.getByTestId('temoin-url').textContent).get('onglet')).toBe('fiches')
+    })
+
+    // D-ACAL-169 (rejeu 4) — les phrases EXACTES du serveur (`resoudre_materiel`, `chaines.py::_manquantes`).
+    const SANS_ONDULEUR = ['onduleur : puissance AC nominale (kW)', 'onduleur : tension maximale absolue (V)',
+      'onduleur non désigné — désignez-le dans l\'onglet Matériel électrique']
+    const lancer = async (manquantes) => {
+      servirEtape()
+      calepinageApi.calepinages.enregistrerEntreeElectrique.mockResolvedValue({ data: { electrique: { affectation: [] } } })
+      calepinageApi.calepinages.evaluerElectrique.mockResolvedValue({ data: { ...VIDE, manquantes } })
+      const carte = rendreEtape({ enregistrerAvant: vi.fn().mockResolvedValue(true), aDesRetouches: () => false })
+      cliquer(carte)
+      const alerte = await within(carte).findByRole('alert')
+      await waitFor(() => expect(alerte.textContent.length).toBeGreaterThan(0))
+      return { carte, alerte }
+    }
+
+    it('rejeu 4 — aucun onduleur désigné ⇒ « Aucun onduleur n’est choisi », jamais « fiche incomplète » ni les fiches', async () => {
+      const { carte, alerte } = await lancer(SANS_ONDULEUR)
+      await waitFor(() => expect(alerte).toHaveTextContent(
+        'Aucun onduleur n’est choisi : choisissez-le dans le menu « Onduleur » ci-dessous, puis relancez « Raccorder automatiquement ».'))
+      expect(alerte).not.toHaveTextContent('incomplète')
+      expect(alerte).not.toHaveTextContent('Matériel électrique')
+      expect(alerte).not.toHaveTextContent('Aucune chaîne formée')
+      expect(within(carte).queryByRole('button', { name: 'Ouvrir les fiches équipements' })).toBeNull()
+    })
+
+    it('rejeu 4 — fiche de l’onduleur réellement incomplète ⇒ elle nomme l’onduleur, sans bouton vers les fiches du module', async () => {
+      const nom = entree().materiel.onduleur.designation
+      const { carte, alerte } = await lancer(['onduleur : puissance AC nominale (kW)'])
+      await waitFor(() => expect(alerte).toHaveTextContent(`La fiche de l’onduleur « ${nom} » est incomplète`))
+      expect(alerte).not.toHaveTextContent('Fiches équipements')
+      expect(alerte).not.toHaveTextContent('puissance AC')
+      expect(within(carte).queryByRole('button', { name: 'Ouvrir les fiches équipements' })).toBeNull()
+    })
+
+    it('rejeu 4 — une raison inconnue est montrée telle que servie, sans cause devinée', async () => {
+      const { carte, alerte } = await lancer(['Courant d’entrée supérieur à la limite de l’onduleur.'])
+      await waitFor(() => expect(alerte).toHaveTextContent('Courant d’entrée supérieur à la limite de l’onduleur.'))
+      expect(alerte.textContent).toBe('Courant d’entrée supérieur à la limite de l’onduleur.')
+      expect(within(carte).queryByRole('button', { name: 'Ouvrir les fiches équipements' })).toBeNull()
+    })
   })
 
   /* Item 12 (T4-U4-012, côté écran) — « Raccorder automatiquement » forme des chaînes, mais le serveur les juge hors plage
@@ -1287,5 +1394,91 @@ describe('EtapeElectrique — étape guidée de la coque (maquette Électrique)'
     relu.troncons.troncons = relu.troncons.troncons.map((t) => (t.cote === 'dc' ? { ...t, longueur_m: 21 } : t))
     await act(async () => { servir({ data: relu }) })
     await waitFor(() => expect(pastille).toHaveTextContent('Câble côté panneaux42 m'))
+  })
+
+  it('liaison DC tracée — la longueur que la simulation compte sous « Câble côté panneaux », retenue après un geste, relue après l’enregistrement', async () => {
+    // Le fragment COMMITTÉ du contrat : 28 m = 3 m dans le pan + 19 m de tracé + 6 m de descente saisie.
+    const liaison = exempleContrat('calepinage', 'calepinage_resultat', 'liaison_dc_tracee')
+    servirEtape({ r: { ...resultat(), simule: true, simulation_perimee: false, longueurs: structuredClone(liaison.longueurs) } })
+    const origine = [-7.6, 33.5]
+    const m = (Math.PI / 180) * 6378137
+    const versLngLat = (e, n) => [origine[0] + e / (m * Math.cos((origine[1] * Math.PI) / 180)), origine[1] + n / m]
+    const couche = creerCoucheElectrique({
+      electrical: null, sceneOrigin: origine, activeAreaId: 'z1',
+      areas: [{ id: 'z1', renderPlan: { pack: { origin: origine, azimuthDeg: 180, ringENU: [[0, 0], [20, 0], [20, 12], [0, 12]] },
+        grid: { rowWidthM: 2, panels: [3, 5, 7, 9].map((cx) => ({ cx, cy: 6 })) } } }],
+    })
+    const builderApi = { setAffectationChaines: vi.fn(), electrique: couche }
+    const surCarte = document.createElement('div')
+    document.body.appendChild(surCarte)
+    const coque = { noeuds: { surCarte, panneau: null, pied: null }, prendrePied: () => () => {} }
+    const arbre = (enregistreLe) => (
+      <MemoryRouter initialEntries={['/calepinage/7']}>
+        <Routes>
+          <Route path="/calepinage/:id" element={(
+            <ContexteCoque.Provider value={coque}>
+              <EtapeElectrique calepinageId={7} builderApi={builderApi} enregistreLe={enregistreLe}
+                action={{ libelle: 'Voir les résultats', onClick: () => {} }} />
+            </ContexteCoque.Provider>
+          )} />
+        </Routes>
+      </MemoryRouter>
+    )
+    const { rerender } = render(arbre('T0'))
+    const ligne = await within(surCarte).findByTestId('cal-elec-cable-simulation')
+    expect(ligne).toHaveTextContent('La simulation compte 28 m (tracé du plan et longueurs saisies — une longueur saisie l’emporte sur le plan)')
+    expect(ligne).toHaveTextContent('+ 6 m descente verticale (saisie)')
+    // Un geste sur l'onduleur : la longueur comptée décrit l'ANCIEN tracé, elle n'est plus montrée.
+    fireEvent.click(within(surCarte).getByRole('button', { name: 'Placer l’onduleur' }))
+    act(() => { couche.clicCarte(versLngLat(19, 2)) })
+    expect(within(surCarte).getByTestId('cal-sur-carte-resume')).toHaveTextContent('à mesurer à l’enregistrement')
+    expect(within(surCarte).queryByTestId('cal-elec-cable-simulation')).toBeNull()
+    // Enregistré, pas encore relu : toujours retenue.
+    let servir
+    calepinageApi.calepinages.resultat.mockReturnValueOnce(new Promise((r) => { servir = r }))
+    rerender(arbre('T1'))
+    expect(within(surCarte).queryByTestId('cal-elec-cable-simulation')).toBeNull()
+    // Relu : le document a changé, la simulation rangée est périmée — la longueur est celle que la PROCHAINE comptera.
+    const relu = { ...resultat(), simule: false, simulation_perimee: true, longueurs: structuredClone(liaison.longueurs) }
+    relu.longueurs.dc.valeur_m = 33
+    await act(async () => { servir({ data: relu }) })
+    const relue = await within(surCarte).findByTestId('cal-elec-cable-simulation')
+    expect(relue).toHaveTextContent('La simulation comptera 33 m')
+  })
+})
+
+/* Liaison DC tracée (suite ACAL1317) — la provenance de la longueur que la simulation compte, lue sur le fragment
+   COMMITTÉ du contrat (`calepinage_resultat.json` › `liaison_dc_tracee`), jamais sur une charge inventée. */
+describe('provenanceLiaisonDc — quelle longueur la simulation compte', () => {
+  const servi = () => structuredClone(exempleContrat('calepinage', 'calepinage_resultat', 'liaison_dc_tracee'))
+
+  const parts = ' : 3 m module le plus éloigné → départ du tracé « chA » (plan) + 19 m tracé « chA » jusqu\'à '
+    + 'l\'onduleur « eq1 », à plat (plan) + 6 m descente verticale (saisie)'
+
+  it('tracé + descente saisie (le tracé tel que l’atelier l’écrit) : la longueur comptée, ses parts et leur source', () => {
+    // 28 m servis = 3 m dans le pan + 19 m de tracé (la pastille) + 6 m de descente : jamais la pastille seule.
+    // Sans simulation fraîche servie (le fragment n'en porte pas), c'est la PROCHAINE qui comptera.
+    expect(provenanceLiaisonDc(servi())).toBe('La simulation comptera 28 m (tracé du plan et longueurs saisies — une '
+      + `longueur saisie l’emporte sur le plan)${parts}`)
+    expect(provenanceLiaisonDc({ ...servi(), simule: true, simulation_perimee: false }))
+      .toMatch(/^La simulation compte 28 m \(/)
+  })
+
+  it('plan seul, longueurs saisies, aucune longueur, ou rien de servi', () => {
+    const plan = servi()
+    plan.longueurs.source_dc = 'trace'
+    expect(provenanceLiaisonDc(plan)).toBe(`La simulation comptera 28 m (relevée sur le plan)${parts}`)
+    const saisie = servi()
+    saisie.longueurs.source_dc = 'saisie'
+    expect(provenanceLiaisonDc(saisie)).toBe(`La simulation comptera 28 m (longueurs saisies)${parts}`)
+    const defaut = servi()
+    defaut.longueurs = { dc: null, ac: null, source_dc: 'defaut' }
+    expect(provenanceLiaisonDc(defaut))
+      .toBe('Longueur inconnue de la simulation : la perte de ce câble y est supposée, ou non comptée')
+    const inconnue = servi()
+    inconnue.longueurs.source_dc = 'toString'
+    expect(provenanceLiaisonDc(inconnue)).toBeNull()
+    expect(provenanceLiaisonDc({ troncons: servi().troncons })).toBeNull()
+    expect(provenanceLiaisonDc(null)).toBeNull()
   })
 })

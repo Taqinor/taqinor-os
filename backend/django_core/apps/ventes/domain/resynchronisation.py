@@ -91,13 +91,16 @@ def _refus_resynchro(devis):
     règle de l'équipe. Sinon le refus est celui de l'équipe, marqué
     ``passe_outre`` pour le seul Directeur (``SyncLayoutError.passe_outre``)."""
     from apps.ventes.domain.modifiabilite import (
-        CALEPINAGE, TAILLE, gel_par_statut, marques_conception,
-        passe_outre_deja_accorde, verdict)
+        CALEPINAGE, TAILLE, apercu_en_cours, gel_par_statut,
+        marques_conception, passe_outre_deja_accorde, verdict)
     v = verdict(devis, CALEPINAGE)
     if v['modifiable']:
         return None
-    if gel_par_statut(devis) and passe_outre_deja_accorde(
-            devis, (TAILLE, CALEPINAGE)):
+    # … ou quand le calcul en cours est l'APERÇU que le Directeur a passé
+    # outre (joué puis annulé : ``modifiabilite.apercu_conception_franchi``).
+    if gel_par_statut(devis) and (
+            passe_outre_deja_accorde(devis, (TAILLE, CALEPINAGE))
+            or apercu_en_cours(devis)):
         return None
     if not devis.is_active:
         detail = v['raison_non_modifiable'] + '.'
@@ -1474,12 +1477,14 @@ def sync_devis_from_layout(devis, layout, user=None, *, cible_exacte=False, desi
 
     ``designations`` (D-ACAL-148 / 159 / 164) — ``{'onduleur': …, 'batterie': …}`` du calepinage (la resynchro du
     MODULE) : portées par ``IntentionDevis.cible`` jusqu'à ``reconcilier``. ``None`` (LE DÉFAUT :
-    apply-taille, réparations) ⇒ intention identique à hier.
+    apply-taille, réparations) ⇒ intention identique à hier. Revue du 26/11 (D-ACAL-73) — la clé
+    ``apercu_confirme`` (vraie seulement après la carte d'aperçu) permet de les appliquer à un envoyé.
     """
     from apps.ventes.domain.creation_calepinage import cible_des_designations
 
     resultat = appliquer(devis, IntentionDevis(
-        cible=(cible_des_designations(designations.get('onduleur'), designations.get('batterie'))
+        cible=(cible_des_designations(designations.get('onduleur'), designations.get('batterie'),
+                                      apercu_confirme=bool(designations.get('apercu_confirme')))
                if designations is not None else None),
         origine=ORIGINE_RESYNCHRONISATION,
         company=getattr(devis, 'company', None),
