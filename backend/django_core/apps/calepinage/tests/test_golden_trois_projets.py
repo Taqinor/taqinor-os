@@ -71,6 +71,8 @@ FIXTURE_PAR_PLAN = {
     (15.0, 0.0): 'seriescalc_casablanca_annee_2020_sud_15.json',
     (10.0, -90.0): 'seriescalc_casablanca_annee_2020_est_10.json',
     (10.0, 90.0): 'seriescalc_casablanca_annee_2020_ouest_10.json',
+    (15.0, -90.0): 'seriescalc_casablanca_annee_2020_est_15.json',  # ACAL982 — est-ouest 15°
+    (15.0, 90.0): 'seriescalc_casablanca_annee_2020_ouest_15.json',
     (20.0, 0.0): 'seriescalc_casablanca_annee_2020_sud_20.json',
 }
 
