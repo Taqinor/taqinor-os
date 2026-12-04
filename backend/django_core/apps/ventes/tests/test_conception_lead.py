@@ -3363,7 +3363,7 @@ class RemplirConceptionsTests(_emprunt(FigeageDevisAutoTests, 'setUp', '_patcher
             liste, progression = lancer('--company', str(company.pk), '--ecarts')
             limitee, _p = lancer('--company', str(company.pk), '--ecarts', '--limite', '1')
             seule, _p = lancer('--company', str(company.pk), '--ecarts', '--lead', str(envoye_lead.pk))
-        self.assertEqual(RC.REGLES_COURANTES, RC.REGLES_POSE_REELLE_2111)  # rétabli après la commande (bascule 15)
+        self.assertEqual(RC.REGLES_COURANTES, 14)  # le niveau 15 n'est jamais laissé courant
         self.assertTrue(simulee.called)  # la simulation a tourné (et écrit) dans la commande
         ligne = next(li for li in liste.splitlines()
                      if li.startswith(f'  lead #{brouillon_lead.pk} (calepinage #{toits[brouillon_lead.pk]})'))

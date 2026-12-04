@@ -251,9 +251,6 @@ poser_layout_hash = _geometrie.poser_layout_hash
 validate_composition_for_layout = _geometrie.validate_composition_for_layout
 battery_du_document = _geometrie.battery_du_document
 pans_du_document = _geometrie.pans_du_document
-# ACAL921 (point C) — la lecture de face suit le niveau du DEVIS porté.
-face_saisie_du_devis = _geometrie.face_saisie_du_devis
-lecture_de_face = _geometrie.lecture_de_face
 pans_vendus = _geometrie.pans_vendus  # Critique D1 : sans les pans existants
 DRAPEAU_MOTEUR_CALEPINAGE = _geometrie.DRAPEAU_MOTEUR_CALEPINAGE
 TOLERANCE_ARBITRAGE_MODULES = _geometrie.TOLERANCE_ARBITRAGE_MODULES
@@ -740,8 +737,6 @@ __all__ = [
     'relancer',
     'conception_ou_calcul',
     'moteur_simule_la_pose',
-    'face_saisie_du_devis',
-    'lecture_de_face',
     'renouveler_devis',
     'request_esign_otp',
     'request_otp_lecture',

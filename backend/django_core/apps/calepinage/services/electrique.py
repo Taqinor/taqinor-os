@@ -53,16 +53,15 @@ from .chaine_la_plus_faible import _chaine_la_plus_faible  # ACAL646 — extrait
 # ``check_services_appeles``).
 from . import bordereau_calepinage as _module_bordereau  # ACAL632
 from . import validation_transformateur as _validation_transformateur  # ACAL642
-from . import validation_batterie as _validation_batterie  # ACAL633
-from . import batterie_declaration as _batterie_declaration  # ACAL786
 from . import (agregation_electrique as _agregation_electrique,  # ACAL1623 (revue lot 6)
+               validation_batterie as _validation_batterie,  # ACAL633
+               batterie_declaration as _batterie_declaration,  # ACAL786
                hors_reseau_declaration as _hors_reseau_declaration,  # ACAL790
                pret_a_envoyer as _pret_a_envoyer,  # H5 — une_fois_par_lecture
                simulation_auto as _simulation_auto,  # ACAL1987
                suppositions as _suppositions)  # ACAL980
 from .regle_chaine_publiee import _regle_chaine_publiee  # ACAL645 — extraite
 from .valeurs import nombre as _nombre
-from .layout import au_niveau_du_devis  # ACAL921 (point C)
 from .ecart_devis import cles_ecart_devis  # ACAL1915 : extrait
 from .devis_retenu import bloc_conception, bloc_devis_retenu, bloc_production_devis  # ACAL1952-1956, 2015
 from .equipements import PROVENANCE_MOTEUR, materiel_de_la_conception, options_de_la_conception  # ACAL2013
@@ -1336,7 +1335,6 @@ def _fiches_modules_du_document(company, document, materiel):
 
 
 @_pret_a_envoyer.une_fois_par_lecture('conception')  # H5 — sans option seulement
-@au_niveau_du_devis
 def conception_du_calepinage(calepinage, *, entree=None, layout=None,
                              materiel=None):
     """La ``Conception`` (CAL124) de CE calepinage, matériel et site compris.

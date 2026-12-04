@@ -330,6 +330,14 @@
   .cal-coque .cal-panneau-etape[data-tiroir='1'] .cal-bouton-or-plein { height: 48px; padding: 0 14px; font-size: 0.875rem; }
   .cal-coque .cal-coque-plein { padding: 16px; }
   .cal-coque .cal-coque-statut { max-width: calc(100% - 32px); }
+  /* ACAL1808 — tracer au doigt : la carte d'adresse (« Localiser ») tient sur UNE rangée de 56 px au lieu de s'empiler sur
+     120 px, et la consigne de fermeture et la ligne d'état se posent SOUS elle (elles étaient dessous, illisibles) ;
+     « Terminer le tracé » et « Annuler le dernier point » flottent au-dessus de la barre d'outils et du tiroir réduit. */
+  .cal-coque[data-avance='0'][data-sans-toit='1'] .cal-coque-scene #rp9-search { flex-direction: row; }
+  .cal-coque[data-avance='0'][data-sans-toit='1'] .cal-coque-scene #rp9-search > .relative { min-width: 0; }
+  .rp9-host.cal-coque[data-avance='0'] #rp9-etat-vide { top: 80px !important; }
+  .cal-coque.cal-coque[data-expert='0'][data-sans-toit='1'][data-cadre='carte']:not([data-presentation='1']) .cal-coque-statut { top: 164px; }
+  .cal-coque .rp9-map-wrap:not([data-plein-ecran='1']) > div:has(> #rp9-finish) { bottom: calc(var(--cal-tiroir) + 28px + 56px + 12px); }
   /* ACAL1745 — une alerte à boutons (GPS du lead corrigé…) ne tient pas sur UNE ligne à 390 px : le texte passe à la
      ligne, les boutons s'empilent en colonne, chacun de 44 px de haut, rien ne sort de l'écran. */
   .cal-coque .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > :not(.sr-only) {

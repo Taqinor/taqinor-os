@@ -835,41 +835,6 @@ def moteur_simule_la_pose():
     return ouverte()
 
 
-def face_saisie_du_calepinage(calepinage):
-    """ACAL921 (point C de la bascule du niveau 15) — ``rowAzimuthDeg`` d'une
-    surface de pose est-il lu comme la FACE dans la simulation de CE
-    calepinage ? Le niveau du DEVIS lié (``regles_au_moins(devis, 15)``) : un
-    devis envoyé au niveau 14 re-simulé après la bascule lit comme avant ; le
-    niveau courant seulement sans devis (lu par les portes de ``ventes``)."""
-    from apps.ventes.services import face_saisie_du_devis
-
-    devis = None
-    devis_id = getattr(calepinage, 'devis_id', None)
-    if devis_id:
-        from apps.ventes.selectors import get_devis_by_pk
-
-        devis = get_devis_by_pk(devis_id)
-        if devis is not None and getattr(devis, 'company_id', None) != getattr(
-                calepinage, 'company_id', None):
-            devis = None  # jamais le niveau du devis d'une autre société
-    return face_saisie_du_devis(devis)
-
-
-def au_niveau_du_devis(fonction):
-    """ACAL921 (point C) — décore un point d'entrée ``fonction(calepinage, …)``
-    de la simulation : toute lecture de ``pans_du_document`` faite dedans (production,
-    chaînes, module posé…) suit :func:`face_saisie_du_calepinage`."""
-    import functools
-
-    @functools.wraps(fonction)
-    def enveloppe(calepinage, *args, **kwargs):
-        from apps.ventes.services import lecture_de_face
-
-        with lecture_de_face(face_saisie_du_calepinage(calepinage)):
-            return fonction(calepinage, *args, **kwargs)
-    return enveloppe
-
-
 def relancer_le_moteur(calepinage, *, user):
     """ACAL2019 — le bouton « Relancer » au niveau 15 : LA relance FORCÉE du moteur unique
     pour ce calepinage (porteur : son lead, sinon lui-même), qui exécute la simulation de la

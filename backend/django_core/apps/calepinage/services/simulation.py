@@ -77,7 +77,6 @@ from .site import site_dit
 from .simulation_modules import production_module_par_module
 from .validation import ecart_vs_pvcalc, reponse_pvcalculation
 from .valeurs import nombre as _nombre
-from .layout import au_niveau_du_devis  # ACAL921 (point C)
 
 __all__ = [
     'CLE_SIMULATION', 'COLONNE_ENTREE_CHAINE', 'DETAIL_DEJA_CALCULE',
@@ -619,7 +618,7 @@ def empreinte_simulation(calepinage, *, document, donnees, materiel,
 
     from .batterie import heures_tarif_societe
     from .electrique import _options_entree
-    from .layout import empreinte_document, face_saisie_du_calepinage
+    from .layout import empreinte_document, moteur_simule_la_pose
     from . import limites_livraison as _limites
     from .raccordement import saisie_du_calepinage
 
@@ -633,9 +632,7 @@ def empreinte_simulation(calepinage, *, document, donnees, materiel,
             site[cle] = round(float(site[cle]), 5)
     charge = {
         'version_simulation': VERSION_SIMULATION,
-        # ACAL921 (point C) — la lecture de face du DEVIS porté : un devis
-        # de niveau 14 ne voit pas sa simulation périmée par la bascule.
-        **({'azimut_de_face': True} if face_saisie_du_calepinage(calepinage) else {}),
+        **({'azimut_de_face': True} if moteur_simule_la_pose() else {}),
         'document': empreinte_document(document),
         # Les postes STOCKÉS, tels quels : l'empreinte constate un changement,
         # elle ne valide pas (un poste devenu illisible ne fait pas tomber
@@ -672,7 +669,6 @@ def empreinte_simulation(calepinage, *, document, donnees, materiel,
     return hashlib.sha256(_canonique(charge).encode('utf-8')).hexdigest()
 
 
-@au_niveau_du_devis
 def construire_contexte(calepinage, *, entree=None, layout=None,
                         materiel=None, reglages=None):
     """Le contexte PARTAGÉ de la simulation, et ce qu'il a fallu lire.
@@ -1427,7 +1423,6 @@ def _ecrire_les_blocs(calepinage, variante, blocs):
         _annoncer_simulation(calepinage)
 
 
-@au_niveau_du_devis
 def simuler_calepinage(calepinage, *, forcer=False, client=None,
                        maintenant=None, enregistrer=True, materiel=None,
                        reglages=None, variante=None, progression=None):

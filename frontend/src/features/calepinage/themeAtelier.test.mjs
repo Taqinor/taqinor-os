@@ -323,3 +323,51 @@ test('ACAL1977 : #rp9-map de la coque lit --cal-carte-fond', () => {
   assert.ok(r, 'règle `.cal-coque #rp9-map` absente')
   assert.match(r.corps, /background-color:\s*var\(--cal-carte-fond\)/)
 })
+
+/* Défauts d'écran prouvés en direct (preuves T5, 05/12/2026) : règles de feuille figées. */
+const feuille = (chemin) => readFileSync(new URL(`../../styles/${chemin}`, import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+const valeursFeuille = (src, selecteur) => Object.assign(
+  {}, ...regles(src).filter((r) => r.sel === selecteur).map((r) => declarations(r.corps)),
+)
+
+test('ACAL1276 : à 820 px les grappes de droite de l’en-tête ne rétrécissent pas (le titre cède)', () => {
+  const src = feuille('deploy/12-progression-mobile.css')
+  const i = src.indexOf('@media (min-width: 769px) and (max-width: 900px)')
+  assert.ok(i >= 0, 'palier tablette absent')
+  const bloc = src.slice(i)
+  const droite = regles(bloc.slice(bloc.indexOf('{') + 1)).find((r) => r.sel === '.header-right')
+  assert.ok(droite, 'règle .header-right du palier tablette absente')
+  assert.equal(declarations(droite.corps).flex, '0 0 auto')
+})
+
+test('ACAL1808 : au doigt, consignes sous la carte d’adresse et boutons du tracé au-dessus de la barre d’outils', () => {
+  const src = feuille('calepinage/56-coque-responsive.css')
+  const tel = src.slice(src.indexOf('@media (max-width: 639px)'))
+  const vide = regles(tel).find((r) => r.sel === ".rp9-host.cal-coque[data-avance='0'] #rp9-etat-vide")
+  assert.ok(vide && /top:\s*80px/.test(vide.corps), 'consigne #rp9-etat-vide sous la carte d’adresse')
+  const adresse = regles(tel).find((r) => /#rp9-search$/.test(r.sel) && /sans-toit/.test(r.sel))
+  assert.ok(adresse && declarations(adresse.corps)['flex-direction'] === 'row', 'carte d’adresse sur une rangée')
+  const finir = regles(tel).find((r) => /has\(> #rp9-finish\)/.test(r.sel))
+  assert.ok(finir && /var\(--cal-tiroir\)/.test(finir.corps), '« Terminer le tracé » au-dessus du tiroir et de la barre d’outils')
+})
+
+test('ACAL1819 : au téléphone « Comparer » / « Filtres » sont sur la rangée de la recherche (44 × 44)', () => {
+  const src = feuille('calepinage/57-liste.css')
+  const tel = src.slice(src.indexOf('@media (max-width: 639px)'))
+  const outils = valeursFeuille(tel, '.cliste .cliste-outils')
+  assert.equal(outils.position, 'absolute')
+  assert.equal(outils.right, '0')
+  assert.equal(valeursFeuille(tel, '.cliste .cliste-outils > button').width, '44px')
+  assert.match(valeursFeuille(tel, '.cliste .cliste-recherche').width, /^calc\(100% - \d+px\)$/)
+})
+
+test('ACAL1825 : « Nouveau calepinage » de la liste = bouton doré v2 (46 px, rayon 13, texte bleu nuit, graisse 700, ombre dorée)', () => {
+  const bureau = feuille('calepinage/57-liste.css').split('@media (max-width: 639px)')[0] // le téléphone (44 × 44) est ACAL1819
+  const a = valeursFeuille(bureau, '.cliste .cliste-action')
+  assert.equal(a.height, '46px')
+  assert.equal(a['border-radius'], '13px')
+  assert.equal(a['font-weight'], '700')
+  assert.equal(a.background, 'var(--cal-action)')
+  assert.equal(a.color, 'var(--cal-action-texte)')
+  assert.equal(a['box-shadow'], 'var(--cal-action-ombre)')
+})
