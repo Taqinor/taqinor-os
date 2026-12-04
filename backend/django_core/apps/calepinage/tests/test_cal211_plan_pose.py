@@ -809,6 +809,51 @@ class CotesDeRiveSansChevauchementTest(SimpleTestCase):
                 self.assertFalse(a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3], (a, b))
 
 
+    def feuille_large(self, largeur, hauteur, pose, centres):
+        """Un grand pan (échelle de feuille réduite) : mêmes modules que ``feuille``, pan de ``largeur`` × ``hauteur`` m."""
+        from apps.calepinage.services.planche_pan import _feuille_de_pan
+
+        pan = pan_de_10_sur_6(pose)
+        pan['points'] = [(0.0, 0.0), (largeur, 0.0), (largeur, hauteur), (0.0, hauteur)]
+        modules = [dict(m, pan='z1', chaine=None, couleur=None, rang=None, module='z1#%d' % (i + 1))
+                   for i, m in enumerate(modules_aux_marges(pan, centres))]
+        return _feuille_de_pan(pan, modules, [], [pan], '', [])
+
+    def recouvrements_de_numeros(self, svg):
+        """Les (texte de cote, numéro) dont les boîtes se recoupent."""
+        cotes = [b for g in re.findall(r'<g data-cote="\w">.*?</g>', svg) for b in boites_de_textes(g)]
+        numeros = [b for b in boites_de_textes(svg) if b not in cotes and b[4].isdigit()]
+        return [(a[4], n[4]) for a in cotes for n in numeros
+                if a[0] < n[2] and n[0] < a[2] and a[1] < n[3] and n[1] < a[3]]
+
+    def test_lettre_o_et_valeur_ne_recouvrent_pas_un_numero_de_module(self):
+        """Lot 11 — grand pan (40 m), module à 5 cm de la rive ouest : la valeur « 0,05 m » (plus large que la cote)
+        et la lettre O passaient sur le numéro « 1 » du module."""
+        svg = self.feuille_large(40.0, 6.0, 'portrait', [(0.6, 3.0)])
+        self.assertEqual(self.recouvrements_de_numeros(svg), [])
+
+    def test_balayage_de_300_toits_sans_cote_sur_un_numero(self):
+        """Lot 11 — balayage déterministe (graine 2026) : grands pans, modules près des rives."""
+        import random
+
+        rng = random.Random(2026)
+        restes = []
+        for k in range(300):
+            pose = rng.choice(['portrait', 'landscape'])
+            demi = (0.55, 0.85) if pose == 'portrait' else (0.85, 0.55)
+            largeur, hauteur = round(rng.uniform(8, 45), 1), round(rng.uniform(4, 15), 1)
+            centres = []
+            for _ in range(rng.randint(1, 4)):
+                cx = round(rng.choice([demi[0] + rng.uniform(0, 0.4), rng.uniform(demi[0], largeur - demi[0])]), 2)
+                cy = round(rng.uniform(demi[1], hauteur - demi[1]), 2)
+                if all(abs(cx - o[0]) >= 2 * demi[0] + 0.02 or abs(cy - o[1]) >= 2 * demi[1] + 0.02 for o in centres):
+                    centres.append((cx, cy))
+            reste = self.recouvrements_de_numeros(self.feuille_large(largeur, hauteur, pose, centres))
+            if reste:
+                restes.append((k, reste))
+        self.assertEqual(restes, [])
+
+
 class EncartFixationDuPanTest(SimpleTestCase):
     """ACAL592 - l'encart « Fixation de ce pan » de la feuille A4."""
 
