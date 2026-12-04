@@ -1235,6 +1235,81 @@ describe('T4-X7-019 — la bulle de consigne n’est jamais sous le bandeau', ()
   })
 })
 
+/* Lot 11 (rejeu R1a, ACAL1835 « rien ne passe sous le panneau ») — à 820 px la zone libre fait 344 px (calque « sur la
+   carte » : 376 px, débord de 16) : la barre d'outils du plan (≈ 440 px, centrée) passait sous le rail et sous le panneau,
+   le repère « Soleil » (50 % + 228 px) entièrement sous le panneau, la puce « Surface du toit / Pans » débordait (libellés
+   sur une ligne, ou poussée à 328 px par la bulle). Règles appliquées par `matches`, bloc par bloc selon la largeur. */
+describe('ACAL1835 — tablette étroite (820 px) : barre d’outils, Soleil et puce tiennent dans la zone libre', () => {
+  const vaut = (texte, largeur) => {
+    const min = /min-width:\s*(\d+)px/.exec(texte)
+    const max = /max-width:\s*(\d+)px/.exec(texte)
+    if (!min && !max) return false
+    return (!min || largeur >= Number(min[1])) && (!max || largeur <= Number(max[1]))
+  }
+  const monter = () => {
+    const source = document.createElement('style')
+    source.textContent = readFileSync(resolve(process.cwd(), 'src/styles/calepinage/56-coque-responsive.css'), 'utf8')
+    document.head.appendChild(source)
+    const hote = document.createElement('div')
+    hote.innerHTML = '<div class="rp9-host cal-coque" data-expert="0" data-avance="0" data-cadre="carte"><div class="cal-coque-sur-carte">'
+      + '<div class="cal-toit-bulle"></div>'
+      + '<div class="cal-carte-flottante cal-sur-carte-resume" data-testid="cal-sur-carte-resume"></div>'
+      + '<div class="cal-carte-flottante cal-barre-outils-carte" role="toolbar"><button class="cal-outil-carte"></button>'
+      + '<span class="cal-barre-outils-separateur"></span><button class="cal-outil-carte"></button>'
+      + '<span class="cal-barre-outils-separateur"></span><div role="group"></div></div>'
+      + '<div class="cal-carte-flottante cal-toit-soleil"></div></div></div>'
+    document.body.appendChild(hote)
+    const vise = (el, sel) => { try { return el.matches(sel) } catch { return false } }
+    // la dernière déclaration (ordre de la feuille) des règles qui visent l'élément à cette largeur
+    const prop = (largeur, el, nom) => [...source.sheet.cssRules]
+      .filter((r) => r.media && vaut(r.media.mediaText, largeur)).flatMap((r) => [...r.cssRules])
+      .filter((r) => r.selectorText && r.style.getPropertyValue(nom) && vise(el, r.selectorText))
+      .map((r) => r.style.getPropertyValue(nom)).pop() ?? ''
+    return { source, hote, prop }
+  }
+
+  it('à 820 px : barre bornée à la zone (16 px de chaque bord) et défilante, Plan / 3D en tête ; Soleil au-dessus ; puce sur plusieurs lignes', () => {
+    const { source, hote, prop } = monter()
+    try {
+      const barre = hote.querySelector('.cal-barre-outils-carte')
+      expect(prop(820, barre, 'transform')).toBe('none')
+      expect(prop(820, barre, 'left')).toBe('16px')
+      expect(prop(820, barre, 'right')).toBe('16px')
+      expect(prop(820, barre, 'max-width')).toBe('calc(100% - 32px)')
+      expect(prop(820, barre, 'overflow-x')).toBe('auto')
+      expect(prop(820, barre.querySelector('[role="group"]'), 'order')).toBe('-2')
+      expect(prop(820, barre.querySelector('button'), 'flex-shrink')).toBe('0')
+      const soleil = hote.querySelector('.cal-toit-soleil')
+      expect(prop(820, soleil, 'left')).toBe('16px')
+      expect(['calc(96px)', 'calc(28px + 56px + 12px)']).toContain(prop(820, soleil, 'bottom')) // jsdom réduit le calc
+      const resume = hote.querySelector('.cal-sur-carte-resume')
+      // avec la bulle (qui prend la zone), la puce se tait comme au téléphone — jamais poussée à 328 px sous le panneau
+      expect(prop(820, resume, 'display')).toBe('none')
+      hote.querySelector('.cal-toit-bulle').remove()
+      expect(prop(820, resume, 'display')).toBe('')
+      expect(prop(820, resume, 'left')).toBe('16px')
+      expect(prop(820, resume, 'right')).toBe('16px')
+      expect(prop(820, resume, 'white-space')).toBe('normal')
+      expect(prop(820, resume, 'height')).toBe('auto')
+    } finally { source.remove(); hote.remove() }
+  })
+
+  it('1 180 et 1 440 px : aucune de ces règles ne s’applique (la maquette y reste telle quelle)', () => {
+    const { source, hote, prop } = monter()
+    try {
+      for (const largeur of [1180, 1440]) {
+        const barre = hote.querySelector('.cal-barre-outils-carte')
+        expect(prop(largeur, barre, 'left')).toBe('')
+        expect(prop(largeur, barre, 'overflow-x')).toBe('')
+        expect(prop(largeur, barre.querySelector('[role="group"]'), 'order')).toBe('')
+        expect(prop(largeur, hote.querySelector('.cal-toit-soleil'), 'left')).toBe('')
+        expect(prop(largeur, hote.querySelector('.cal-sur-carte-resume'), 'white-space')).toBe('')
+        expect(prop(largeur, hote.querySelector('.cal-sur-carte-resume'), 'display')).toBe('')
+      }
+    } finally { source.remove(); hote.remove() }
+  })
+})
+
 /* T4-X8-008 / T4-X8-006 / R5D-N4 — Expert au téléphone : le tiroir se réduit comme en guidé, le centre défile dans ses limites
    (les puces du tracé ne passent plus sur la barre des étapes), la barre des étapes est au-dessus. Règles lues dans la feuille
    et appliquées aux éléments par `matches` (jsdom ne lit pas les requêtes de média). */
