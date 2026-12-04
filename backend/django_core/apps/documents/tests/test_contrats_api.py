@@ -248,6 +248,125 @@ class ApiContratsTests(TestCase):
         self.assertFalse(self.v.chantier.activites.filter(
             body__contains='Lien WhatsApp').exists())
 
+    FAUX_PDF = b'%PDF-1.4 acte temoin'
+
+    def _lien_public(self, acte, langue=None):
+        """Prépare l'envoi : la réponse du geste et le chemin public du lien."""
+        r = self.api.post(ACTE.format(acte.pk) + 'whatsapp/',
+                          {'langue': langue} if langue else {}, format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        lien = r.data['url']
+        return r, lien[lien.index('/api/django/public/documents/acte/'):]
+
+    def test_whatsapp_prepare_le_message_sans_rien_envoyer(self):
+        """Acte émis : le geste rend le numéro, le message et son lien, écrit
+        une ligne à l'historique du chantier, et ne rend aucun PDF."""
+        from apps.ventes.utils.whatsapp import marque_societe
+        acte = figer(self.v.acte(T.CONTRAT), T.EMIS)
+        with mock.patch('apps.documents.contrats.rendu.pdf_de') as rendu:
+            r, chemin = self._lien_public(acte)
+            ar, chemin_ar = self._lien_public(acte, 'ar')
+        rendu.assert_not_called()
+        self.assertEqual(set(r.data), {'wa_url', 'phone', 'message', 'url'})
+        self.assertEqual(r.data['phone'], '+212611223344')
+        self.assertTrue(r.data['wa_url'].startswith(
+            'https://wa.me/212611223344?text='), r.data['wa_url'])
+        marque = marque_societe(self.v.company)
+        self.assertTrue(marque)
+        for attendu in ('Bonjour Youssef EXEMPLE,', acte.reference,
+                        "Contrat d'installation", r.data['url'], '30 jours',
+                        marque):
+            with self.subTest(attendu=attendu):
+                self.assertIn(attendu, r.data['message'])
+        # Arabe : le message et le lien suivent la langue demandée.
+        self.assertIn('السلام عليكم', ar.data['message'])
+        self.assertIn(acte.reference, ar.data['message'])
+        self.assertIn(ar.data['url'], ar.data['message'])
+        for lien, langue in ((chemin, 'fr'), (chemin_ar, 'ar')):
+            with self.subTest(langue=langue):
+                self.assertEqual(
+                    L.lire_jeton(lien.rstrip('/').rsplit('/', 1)[1]),
+                    (acte.pk, langue))
+        notes = list(self.v.chantier.activites.filter(
+            body__contains='Lien WhatsApp préparé'))
+        self.assertEqual(len(notes), 2)
+        for note in notes:
+            self.assertIn(acte.reference, note.body)
+            self.assertEqual(note.user_id, self.v.user.pk)
+
+    def test_lien_public_sert_le_pdf_sans_compte_et_sans_rien_ecrire(self):
+        """Le lien sert le contenu figé, sans compte, dans la langue du lien,
+        sans rien écrire en base ni rien déposer en GED — là où la route
+        authentifiée range le PDF manquant. Rendu remplacé (palier de chaque
+        fusion) : le vrai PDF est joué par ``ApiContratsPdfTests``."""
+        acte = figer(self.v.acte(T.CONTRAT), T.EMIS)
+        anonyme = APIClient()
+        with mock.patch('apps.documents.contrats.rendu.pdf_de',
+                        return_value=self.FAUX_PDF) as rendu, \
+                mock.patch.object(S, '_deposer_langue') as depot:
+            _r, chemin = self._lien_public(acte)
+            _ar, chemin_ar = self._lien_public(acte, 'ar')
+            with CaptureQueriesContext(connection) as requetes:
+                p = anonyme.get(chemin)
+            self.assertEqual(p.status_code, 200)
+            self.assertEqual(p.content, self.FAUX_PDF)
+            self.assertEqual(p['Content-Type'], 'application/pdf')
+            self.assertEqual(p['Content-Disposition'],
+                             f'inline; filename="{acte.reference}.pdf"')
+            self.assertEqual(p['X-Robots-Tag'], 'noindex, nofollow, noarchive')
+            self.assertEqual(p['Cache-Control'], 'private, no-store')
+            self.assertEqual(p['X-Content-Type-Options'], 'nosniff')
+            rendu.assert_called_once_with(acte.contenu)
+            self.assertEqual(
+                [q['sql'] for q in requetes
+                 if q['sql'].lstrip().upper().startswith(
+                     ('INSERT', 'UPDATE', 'DELETE'))], [])
+            p_ar = anonyme.get(chemin_ar)
+            self.assertEqual(p_ar.status_code, 200)
+            self.assertEqual(p_ar['Content-Disposition'],
+                             f'inline; filename="{acte.reference}-ar.pdf"')
+            rendu.assert_called_with(acte.contenu_ar)
+            depot.assert_not_called()
+            self.assertEqual(self.api.get(
+                ACTE.format(acte.pk) + 'pdf/').status_code, 200)
+            depot.assert_called_once()
+
+    def test_lien_public_ne_montre_plus_rien_hors_acte_emis_ou_signe(self):
+        """Le même 404 neutre : lien expiré, acte inexistant, rouvert, annulé,
+        chantier annulé. L'acte signé, lui, reste servi par le même lien."""
+        acte = figer(self.v.acte(T.CONTRAT), T.EMIS)
+        actes = ActeContractuel.objects.filter(pk=acte.pk)
+        anonyme = APIClient()
+        with mock.patch('apps.documents.contrats.rendu.pdf_de',
+                        return_value=self.FAUX_PDF):
+            _r, lien = self._lien_public(acte)
+            self.assertEqual(anonyme.get(lien).status_code, 200)
+            with mock.patch.object(L, '_AGE_MAX_S', -1):
+                p = anonyme.get(lien)
+            self.assertEqual(p.status_code, 404)
+            self.assertNotIn(acte.reference, p.content.decode())
+            fantome = L.jeton_public(mock.Mock(pk=acte.pk + 10 ** 6))
+            self.assertEqual(anonyme.get(
+                L.CHEMIN_PUBLIC.format(jeton=fantome)).status_code, 404)
+            actes.update(statut=T.BROUILLON)
+            self.assertEqual(anonyme.get(lien).status_code, 404)
+            actes.update(statut=T.SIGNE)
+            self.assertTrue(self._detail(acte)['peut_envoyer'])
+            self.assertEqual(anonyme.get(lien).status_code, 200)
+            actes.update(statut=T.ANNULE)
+            self.assertEqual(anonyme.get(lien).status_code, 404)
+            self.assertFalse(self._detail(acte)['peut_envoyer'])
+            refus = self.api.post(ACTE.format(acte.pk) + 'whatsapp/')
+            self.assertEqual((refus.status_code, refus.data['code']),
+                             (409, T.CODE_ETAT))
+            self.assertIn('annulé', refus.data['detail'])
+            self.assertNotIn('PROJET', refus.data['detail'])
+            actes.update(statut=T.SIGNE)
+            self.assertEqual(anonyme.get(lien).status_code, 200)
+            Installation.objects.filter(pk=self.v.chantier.pk).update(
+                annule=True)
+            self.assertEqual(anonyme.get(lien).status_code, 404)
+
     def test_modele_reserve_au_directeur(self):
         from apps.roles.permissions_registre import DIRECTEUR_PERMISSIONS
         acte = self.v.acte(T.CONTRAT)
@@ -1000,118 +1119,70 @@ class ApiContratsPdfTests(TestCase):
                          (409, T.CODE_DEJA_SIGNE))
         self.assertIn('ne se régénère pas', r.data['detail'])
 
-    def _peut_envoyer(self, acte):
-        return self.api.get(ACTE.format(acte.pk)).data['peut_envoyer']
-
-    def test_whatsapp_message_et_pdf_public_sans_compte(self):
-        """Acte émis : le geste rend le message et son lien ; le lien sert le
-        PDF sans compte, dans la langue demandée, et plus rien dès que l'acte
-        est rouvert ou le chantier annulé. Rien n'est envoyé par le serveur."""
+    def test_lien_public_sert_le_vrai_pdf_emis_puis_signe(self):
+        """Rendu réel : le lien reçu par WhatsApp sert le PDF de l'acte émis,
+        en français et en arabe, sans rien déposer même quand le PDF rangé en
+        GED est périmé ; rouvert il ne montre plus rien ; signé, il sert la
+        version signée (le nom du signataire est dans le PDF)."""
         acte = self.v.acte(T.CONTRAT)
         url = ACTE.format(acte.pk) + 'whatsapp/'
         self.assertEqual(self.api.post(
             ACTE.format(acte.pk) + 'emettre/').status_code, 200)
-        r = self.api.post(url)
-        self.assertEqual(r.status_code, 200, r.data)
-        self.assertEqual(set(r.data), {'wa_url', 'phone', 'message', 'url'})
-        self.assertEqual(r.data['phone'], '+212611223344')
-        self.assertTrue(r.data['wa_url'].startswith(
-            'https://wa.me/212611223344?text='), r.data['wa_url'])
-        message = r.data['message']
-        for attendu in ('Bonjour Youssef EXEMPLE,', acte.reference,
-                        "Contrat d'installation", r.data['url'], '30 jours',
-                        self.v.company.nom):
-            with self.subTest(attendu=attendu):
-                self.assertIn(attendu, message)
-        note = self.v.chantier.activites.filter(
-            body__contains='Lien WhatsApp préparé').get()
-        self.assertIn(acte.reference, note.body)
-        self.assertEqual(note.user_id, self.v.user.pk)
 
-        def chemin(lien):
+        def chemin(reponse):
+            self.assertEqual(reponse.status_code, 200, reponse.data)
+            lien = reponse.data['url']
             return lien[lien.index('/api/django/public/documents/acte/'):]
 
         anonyme = APIClient()
-        p = anonyme.get(chemin(r.data['url']))
-        self.assertEqual(p.status_code, 200)
-        self.assertEqual(p['Content-Type'], 'application/pdf')
-        self.assertEqual(p['Content-Disposition'],
-                         f'inline; filename="{acte.reference}.pdf"')
-        self.assertEqual(p['X-Robots-Tag'], 'noindex, nofollow, noarchive')
-        self.assertEqual(p['X-Content-Type-Options'], 'nosniff')
-        self.assertTrue(p.content.startswith(b'%PDF'))
-        # Arabe : le message et le PDF suivent la langue demandée.
-        ar = self.api.post(url, {'langue': 'ar'}, format='json')
-        self.assertEqual(ar.status_code, 200, ar.data)
-        self.assertIn('السلام عليكم', ar.data['message'])
-        self.assertNotEqual(ar.data['url'], r.data['url'])
-        p_ar = anonyme.get(chemin(ar.data['url']))
-        self.assertEqual(p_ar.status_code, 200)
-        self.assertEqual(p_ar['Content-Disposition'],
-                         f'inline; filename="{acte.reference}-ar.pdf"')
-        # Lecture pure : ouvrir le lien n'écrit rien sur l'acte.
+        fr = chemin(self.api.post(url))
+        ar = chemin(self.api.post(url, {'langue': 'ar'}, format='json'))
+        for lien, suffixe in ((fr, ''), (ar, '-ar')):
+            with self.subTest(lien=suffixe or 'fr'):
+                p = anonyme.get(lien)
+                self.assertEqual(p.status_code, 200)
+                self.assertEqual(p['Content-Type'], 'application/pdf')
+                self.assertEqual(
+                    p['Content-Disposition'],
+                    f'inline; filename="{acte.reference}{suffixe}.pdf"')
+                self.assertTrue(p.content.startswith(b'%PDF'))
         frais = self.v.acte(T.CONTRAT)
         self.assertEqual((frais.statut, frais.version), (T.EMIS, 1))
-        # … même quand le PDF rangé en GED manque ou est périmé : là où
-        # la route authentifiée re-dépose, le lien public ne dépose rien
-        # et n'écrit rien en base.
+        # PDF rangé en GED périmé : la route authentifiée re-dépose, le lien
+        # public ne dépose rien et n'écrit rien en base.
         document = S.document_ged(frais, 'fr')
         if document is not None:
             type(document).objects.filter(pk=document.pk).update(
                 custom_data={})
         with mock.patch.object(S, '_deposer_langue') as depot:
             with CaptureQueriesContext(connection) as requetes:
-                p = anonyme.get(chemin(r.data['url']))
+                p = anonyme.get(fr)
             self.assertEqual(p.status_code, 200)
             self.assertTrue(p.content.startswith(b'%PDF'))
             depot.assert_not_called()
-            ecritures = [q['sql'] for q in requetes
-                         if q['sql'].lstrip().upper().startswith(
-                             ('INSERT', 'UPDATE', 'DELETE'))]
-            self.assertEqual(ecritures, [])
+            self.assertEqual(
+                [q['sql'] for q in requetes
+                 if q['sql'].lstrip().upper().startswith(
+                     ('INSERT', 'UPDATE', 'DELETE'))], [])
             self.assertEqual(self.api.get(
                 ACTE.format(acte.pk) + 'pdf/').status_code, 200)
             depot.assert_called_once()
-        # Lien expiré : même 404 neutre, par la route.
-        with mock.patch.object(L, '_AGE_MAX_S', -1):
-            p = anonyme.get(chemin(r.data['url']))
-        self.assertEqual(p.status_code, 404)
-        self.assertNotIn(acte.reference, p.content.decode())
-        # Acte qui n'existe pas (supprimé) : 404 aussi.
-        fantome = L.jeton_public(mock.Mock(pk=acte.pk + 10 ** 6))
-        self.assertEqual(anonyme.get(
-            L.CHEMIN_PUBLIC.format(jeton=fantome)).status_code, 404)
         # Rouvert : le lien déjà envoyé ne montre plus rien.
         self.assertEqual(self.api.post(
             ACTE.format(acte.pk) + 'rouvrir/').status_code, 200)
-        p = anonyme.get(chemin(r.data['url']))
-        self.assertEqual(p.status_code, 404)
-        self.assertNotIn(acte.reference, p.content.decode())
-        # Réémis puis chantier annulé : plus rien non plus.
+        self.assertEqual(anonyme.get(fr).status_code, 404)
+        # Réémis puis signé : le même lien sert la version signée.
         self.assertEqual(self.api.post(
             ACTE.format(acte.pk) + 'emettre/').status_code, 200)
-        self.assertEqual(anonyme.get(chemin(r.data['url'])).status_code, 200)
-        # Signé : le même lien sert la version signée.
         self.assertEqual(self.api.post(
             ACTE.format(acte.pk) + 'marquer-signe/',
             {'signataire_nom': 'Signataire TEMOIN'},
             format='json').status_code, 200)
-        self.assertTrue(self._peut_envoyer(acte))
-        p = anonyme.get(chemin(r.data['url']))
+        self.assertTrue(
+            self.api.get(ACTE.format(acte.pk)).data['peut_envoyer'])
+        p = anonyme.get(fr)
         self.assertEqual(p.status_code, 200)
         self.assertIn('Signataire TEMOIN', texte_pdf(p.content))
-        # Acte annulé (chantier vivant) : ni lien, ni geste.
-        ActeContractuel.objects.filter(pk=acte.pk).update(statut=T.ANNULE)
-        self.assertEqual(anonyme.get(chemin(r.data['url'])).status_code, 404)
-        refus = self.api.post(url)
-        self.assertEqual((refus.status_code, refus.data['code']),
-                         (409, T.CODE_ETAT))
-        self.assertIn('annulé', refus.data['detail'])
-        self.assertNotIn('PROJET', refus.data['detail'])
-        ActeContractuel.objects.filter(pk=acte.pk).update(statut=T.SIGNE)
-        self.assertEqual(anonyme.get(chemin(r.data['url'])).status_code, 200)
-        Installation.objects.filter(pk=self.v.chantier.pk).update(annule=True)
-        self.assertEqual(anonyme.get(chemin(r.data['url'])).status_code, 404)
 
     def test_pdf_inline(self):
         acte = self.v.acte(T.CONTRAT)
