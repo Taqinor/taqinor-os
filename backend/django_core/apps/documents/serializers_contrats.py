@@ -153,7 +153,8 @@ class EtatActePublicSerializer(serializers.Serializer):
     reference = serializers.CharField(allow_blank=True)
     version = serializers.IntegerField()
     langue = serializers.ChoiceField(choices=T.LANGUES)
-    statut = serializers.ChoiceField(choices=(T.EMIS, T.SIGNE))
+    #: Seuls ``emis`` et ``signe`` sont servis (tout autre état = 404 neutre).
+    statut = serializers.ChoiceField(choices=T.STATUTS)
     societe = serializers.CharField(allow_blank=True)
     client = serializers.CharField(allow_blank=True)
     signable = serializers.BooleanField()
@@ -191,7 +192,7 @@ class CorpsSignerPublicSerializer(serializers.Serializer):
     signature tracée, la case « j'ai lu » cochée, et l'empreinte du document
     que sa page affichait (``etat/``)."""
     signataire_nom = serializers.CharField(max_length=150)
-    signature_client = serializers.CharField(max_length=400_000)
+    signature_client = serializers.CharField(max_length=1_000_000)
     consentement = serializers.BooleanField()
     empreinte = serializers.CharField(max_length=64)
 
