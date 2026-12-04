@@ -693,28 +693,24 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
     const rows = pans
       .map(
         (p) => `<tr data-pan-stat="${esc(p.id)}">
-          <td class="px-2 py-1 text-white">${esc(p.label || p.id)}${etiquettePanExistant(ctx.areas.find((a) => a.id === p.id))}</td>
-          ${multiBuilding ? `<td class="px-2 py-1 text-lune-faint">${esc(buildingLabel(p.buildingId, groupes.indexOf(p.buildingId) + 1))}</td>` : ''}
-          <td class="px-2 py-1 text-right">${p.panels ? fmt(p.panels) : `0 <span class="text-lune-faint">(${esc(p.zeroReason)})</span>`}</td>
-          <td class="px-2 py-1 text-right">${p.kwc.toLocaleString('fr-FR', { maximumFractionDigits: 2 })}</td>
-          <td class="px-2 py-1 text-right">${fmtDeg(p.azimuthDeg)}</td>
-          <td class="px-2 py-1 text-right">${fmtDeg(p.pitchDeg)}</td>
-          <td class="px-2 py-1 text-right">${p.areaM2 > 0 ? Math.round(p.areaM2) : '—'}</td>
-          <td class="px-2 py-1 text-right">${fmtPct(p.occupancyRate)}</td>
+          <td class="px-1 py-1 text-white">${esc(p.label || p.id)}${etiquettePanExistant(ctx.areas.find((a) => a.id === p.id))}</td>
+          ${multiBuilding ? `<td class="px-1 py-1 text-lune-faint">${esc(buildingLabel(p.buildingId, groupes.indexOf(p.buildingId) + 1))}</td>` : ''}
+          <td class="px-1 py-1 text-right">${p.panels ? fmt(p.panels) : `0 <span class="text-lune-faint">(${esc(p.zeroReason)})</span>`}</td>
+          <td class="px-1 py-1 text-right">${p.kwc.toLocaleString('fr-FR', { maximumFractionDigits: 2 })}</td>
+          <td class="px-1 py-1 text-right whitespace-nowrap">${fmtDeg(p.azimuthDeg)}</td>
+          <td class="px-1 py-1 text-right whitespace-nowrap">${fmtDeg(p.pitchDeg)}</td>
+          <td class="px-1 py-1 text-right">${p.areaM2 > 0 ? Math.round(p.areaM2) : '—'}</td>
+          <td class="px-1 py-1 text-right whitespace-nowrap">${fmtPct(p.occupancyRate)}</td>
         </tr>`,
       )
       .join('');
+    // ACAL1964 (lot 11) — en-têtes courts, nom complet et unité en abréviation : le tableau tient dans le panneau (≈ 290 px).
+    const th = (court: string, titre = '', droite = true) => `<th class="px-1 py-1${droite ? ' text-right' : ''}">${titre ? `<abbr title="${titre}" class="no-underline">${court}</abbr>` : court}</th>`;
     el.innerHTML = `<table class="w-full border-collapse text-xs text-lune-soft">
       <thead>
-        <tr class="border-b border-white/15 text-left text-[11px] uppercase tracking-wide text-lune-faint">
-          <th class="px-2 py-1">Pan</th>
-          ${multiBuilding ? '<th class="px-2 py-1">Bâtiment</th>' : ''}
-          <th class="px-2 py-1 text-right">Modules</th>
-          <th class="px-2 py-1 text-right">kWc</th>
-          <th class="px-2 py-1 text-right">Azimut</th>
-          <th class="px-2 py-1 text-right">Pente</th>
-          <th class="px-2 py-1 text-right">Surface m²</th>
-          <th class="px-2 py-1 text-right">Occupation</th>
+        <tr class="border-b border-white/15 text-left text-[11px] text-lune-faint">
+          ${th('Pan', '', false)}${multiBuilding ? th('Bât.', 'Bâtiment', false) : ''}${th('Mod.', 'Modules posés')}${th('kWc')}
+          ${th('Az.', 'Azimut (°)')}${th('Pente', 'Pente (°)')}${th('m²', 'Surface utile (m²)')}${th('Occ.', 'Occupation (%)')}
         </tr>
       </thead>
       <tbody>${rows}</tbody>

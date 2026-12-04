@@ -931,6 +931,9 @@ describe('ACAL1925 / ACAL1964 — panneau du pan : étiquettes en colonne, table
         etiquettes: pris('#rp9-pan-geometry label, #rp9-pan-duplicate label, #rp9-pan-module label').map((l) => ({ texte: l.textContent ?? '', classe: l.className })),
         selecteur: document.getElementById('rp9-pan-module-select')?.className ?? '',
         tableau: document.querySelector('[data-pan-stat]')?.closest('table')?.className ?? '',
+        ligneEntete: document.querySelector('[data-pan-stat]')?.closest('table')?.querySelector('thead tr')?.className ?? '',
+        entetes: pris('[data-pan-stat]').length ? [...document.querySelector('[data-pan-stat]')!.closest('table')!.querySelectorAll('th')]
+          .map((th) => ({ texte: (th.textContent ?? '').trim(), titre: th.querySelector('abbr')?.getAttribute('title') ?? '', classe: th.className })) : [],
       };
     } finally { g.document = avant; }
   }
@@ -956,6 +959,16 @@ describe('ACAL1925 / ACAL1964 — panneau du pan : étiquettes en colonne, table
     const { tableau } = monterPanneau();
     expect(tableau).toContain('w-full');
     expect(tableau).not.toMatch(/min-w-\[/);
+  });
+
+  it('ACAL1964 (lot 11) — en-têtes courts, unité dans l’en-tête, nom complet en abréviation : le tableau tient dans 290 px', () => {
+    const { entetes, ligneEntete } = monterPanneau();
+    expect(entetes.map((e) => e.texte)).toEqual(['Pan', 'Mod.', 'kWc', 'Az.', 'Pente', 'm²', 'Occ.']);
+    // Mesuré à 1440 × 900 : 438 px avec des en-têtes en capitales espacées (« SURFACE M² », « OCCUPATION »).
+    expect(ligneEntete).not.toMatch(/uppercase|tracking-/);
+    for (const e of entetes.filter((x) => x.texte !== 'Pan' && x.texte !== 'kWc')) expect(e.titre, e.texte).not.toBe('');
+    expect(entetes.find((e) => e.texte === 'm²')?.titre).toBe('Surface utile (m²)');
+    for (const e of entetes) expect(e.classe, e.texte).not.toMatch(/px-2/);
   });
 
 });
