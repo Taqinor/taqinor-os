@@ -300,7 +300,7 @@ describe('QJW9 — Éco / Recommandé / Max échangent les SEPT champs de tête 
     // Et le tableau année par année, que le détail Max ne sert pas, disparaît
     // au lieu d'afficher la série du Recommandé (l'incident F2).
     expect(cache('[data-cumul-annuel]')).toBe(true);
-    expect(txt('[data-detail-banque]')).toBe('Batterie · 6 × 5 kWh · 27 kWh utiles');
+    expect(txt('[data-detail-banque]')).toBe('Batterie · 6 × 5,12 kWh · 30,72 kWh');
     expect(cache('[data-detail-banque]')).toBe(false);
   });
 

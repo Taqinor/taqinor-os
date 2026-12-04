@@ -258,7 +258,7 @@ describe('QJW19 — A lente + B rapide : seule la demande courante lève l’att
     // Et ce sont bien les nombres de B — jamais ceux de A, ni ceux du devis.
     expect(document.querySelector('[data-detail-cumul-value]')!.textContent).toBe('541 800 MAD');
     expect(document.querySelector('[data-detail-banque]')!.textContent)
-      .toBe('Batterie · 6 × 5 kWh · 27 kWh utiles');
+      .toBe('Batterie · 6 × 5,12 kWh · 30,72 kWh');
   });
 
   it('une réponse SEULE en vol lève l’attente normalement (la garde ne bloque rien)', async () => {

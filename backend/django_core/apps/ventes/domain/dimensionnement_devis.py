@@ -693,8 +693,23 @@ def module_batterie_du_devis(devis):
     return min(capacites, key=lambda c: (-capacites[c], c))
 
 
-def echelle_paliers_batterie(devis):
+def echelle_paliers_batterie(devis, *, plancher_vendu=False, ttc_offert=None):
     """L'ÉCHELLE des paliers de batterie proposables sur CE devis résidentiel.
+
+    PAGE CLIENT — ``plancher_vendu=True`` (fondateur, 04/12/2026) : la règle
+    « chaque batterie se remplit » est GARDÉE, mais le champ VENDU (panneaux et
+    kWc des lignes de l'option « avec ») est un PLANCHER — jamais un palier
+    avec moins de panneaux que le devis (16 → 15 en ajoutant une batterie
+    était le défaut vu par le fondateur). Une banque inférieure ou égale à la
+    banque vendue garde le champ vendu tel quel ; une banque plus grande prend
+    ``max(vendu, champ_minimal)``. Chaque palier porte en plus
+    ``panneaux_ajoutes``, ``toit_accueille``, ``onduleur_conserve`` et
+    ``onduleur_propose`` (``paliers_plancher_vendu``, D2 : écrêtage simulé) et son prix est
+    ancré sur ``ttc_offert`` (TTC de l'option « avec » servi au client) : seul
+    l'ÉCART de lignes (batteries, panneaux ajoutés avec ce qui se chiffre au
+    panneau, onduleur quand il change) est ajouté, remisé comme le devis.
+    Champ vendu illisible ⇒ liste vide. Défaut ``False`` : le comportement
+    historique ci-dessous, octet pour octet.
 
     CONTRAT (PACT10 — écrit AVANT les deux moitiés qui le consomment). Renvoie
     une LISTE de dicts, capacité croissante, chacun portant EXACTEMENT :
@@ -783,7 +798,8 @@ def echelle_paliers_batterie(devis):
     n'écrit RIEN (aucun statut, aucune ligne, aucun total — règle #4).
     """
     try:
-        return _echelle_paliers_batterie(devis)
+        return _echelle_paliers_batterie(devis, plancher_vendu=plancher_vendu,
+                                         ttc_offert=ttc_offert)
     except Exception:  # noqa: BLE001 — un aperçu ne casse jamais un écran (D-ENF22-BLE001)
         logger.warning('échelle de paliers batterie indisponible sur %s',
                        getattr(devis, 'reference', '?'), exc_info=True)
@@ -817,7 +833,7 @@ def _borne_champ_echelle(devis, panneaux_parite):
     return min(plafond, int(math.ceil(panneaux_parite * FACTEUR_MAX_FALAISE)))
 
 
-def _echelle_paliers_batterie(devis):
+def _echelle_paliers_batterie(devis, plancher_vendu=False, ttc_offert=None):
     """Le calcul de :func:`echelle_paliers_batterie`, sans son filet."""
     from apps.ventes.domain.regles_calcul import calcul_corrige
     # Décision fondateur 08/10/2026 — devis envoyé avant AMOT29/AMOT59
@@ -875,6 +891,13 @@ def _echelle_paliers_batterie(devis):
     sonde_devis = dataclasses.replace(sonde_devis, panel_watt=panel_watt)
     # La TVA DU DEVIS (repli de lecture des lignes composées).
     taux_tva = sonde_devis.taux_tva
+    # Fondateur 04/12/2026 — page client : le champ VENDU est un plancher.
+    # Le wattage du champ (kWc simulé et publié) est celui LU sur les lignes ;
+    # le wattage catalogue ne sert qu'à composer (``paliers_plancher_vendu``).
+    from apps.ventes.domain import paliers_plancher_vendu as _plancher
+    if (champ_vendu := _plancher.champ_plancher(devis, plancher_vendu, panel_watt)) is None:
+        return []
+    panneaux_vendus, watt_champ = champ_vendu
 
     def composer(panneaux, kwc, cible, journal):
         """Une composition catalogue AVEC batterie, ou ``None`` — jamais une
@@ -895,6 +918,9 @@ def _echelle_paliers_batterie(devis):
     # plafond dur 2 000, fondateur 23/10) : le 120 est un SIGNAL, plus un
     # plafond. Sous 120 la borne est inchangée.
     max_champ = _borne_champ_echelle(devis, panneaux_parite)
+    # Page client : la borne SANS toit, pour dire si c'est le toit qui arrête
+    # un palier ; jamais sous le champ vendu.
+    borne_sans_toit = max(max_champ, panneaux_vendus or 0)
     # LA BORNE DE TOIT EST LA CONTENANCE, PAS LE DESSIN (fondateur, 26/08/2026).
     #
     # Elle valait ``plafond_toit_du_devis``, c'est-à-dire le nombre de panneaux
@@ -915,7 +941,7 @@ def _echelle_paliers_batterie(devis):
     contenance_toit = contenance_toit_du_devis(devis)
     if contenance_toit:
         max_champ = min(max_champ, int(contenance_toit))
-    max_champ = max(1, max_champ)
+    max_champ = max(1, max_champ, panneaux_vendus or 0)  # jamais sous le vendu
 
     # ── L'ÉCHELLE DES CAPACITÉS, DÉRIVÉE DU CATALOGUE ────────────────────────
     kwc_max = max_champ * panel_watt / 1000.0
@@ -953,8 +979,8 @@ def _echelle_paliers_batterie(devis):
             return sondes[panneaux]
         if len(sondes) >= MAX_SONDES_ECHELLE:
             return None
-        kwc = panneaux * panel_watt / 1000.0
-        vues, bornes, reels = {}, {}, {}
+        kwc = panneaux * watt_champ / 1000.0
+        vues, bornes, reels, batteries = {}, {}, {}, {}
         for cible in cibles:
             journal = []
             lignes = composer(panneaux, kwc, cible, journal)
@@ -966,6 +992,7 @@ def _echelle_paliers_batterie(devis):
                 continue
             reels[cible] = capacite
             vues[cible] = vue
+            batteries[cible] = _plancher.couts_composition(lignes, taux_tva, sonde_devis.company)
             puissances = puissances_batterie_des_lignes(  # AMOT128 : niveau du devis
                 lignes, roles=getattr(lignes, 'roles', None), devis=devis)
             bornes[capacite] = {
@@ -989,7 +1016,8 @@ def _echelle_paliers_batterie(devis):
             if palier is None:
                 continue
             par_cible[cible] = {'capacite_kwh': capacite,
-                                'vue': vues[cible], 'palier': palier}
+                                'vue': vues[cible], 'palier': palier,
+                                'couts': batteries[cible]}
         sondes[panneaux] = {'panneaux': panneaux, 'par_cible': par_cible}
         return sondes[panneaux]
 
@@ -1028,8 +1056,11 @@ def _echelle_paliers_batterie(devis):
     capacite_retenue = capacite_batterie_des_lignes(devis)
     facteur_remise = facteur_remise_du_devis(devis)
 
-    def rendu(entree, panneaux, remplissage_ok):
-        """Un palier de l'échelle, au format EXACT du contrat."""
+    def rendu(entree, panneaux, remplissage_ok, prix=None, extra=None):
+        """Un palier de l'échelle, au format EXACT du contrat. ``prix`` : le
+        prix ancré sur le devis de la page client (fondateur 04/12/2026), qui
+        remplace le prix de la composition complète ; ``extra`` : les clés que
+        la page client ajoute (``paliers_plancher_vendu``)."""
         vue, palier = entree['vue'], entree['palier']
         capacite = round(_num(entree['capacite_kwh']), 2)
         # MÊME base de prix que la carte du devis : la composition catalogue
@@ -1042,6 +1073,7 @@ def _echelle_paliers_batterie(devis):
         else:
             # Règles d'origine (avant AMOT59) : coût × remise, sans palier.
             cout = float(quantize_mad(_num(vue.get('cout_ttc')) * facteur_remise))
+        cout = prix if prix is not None else cout  # page client : prix ancré sur le devis
         economie = round(_num(palier['economie_mad']), 2)
         cinq, dix = _compter_modules_batterie(vue.get('lignes'))
         # A1 (revue adversariale Fable, 26/08/2026) — GÉNÉRALISATION additive :
@@ -1058,7 +1090,7 @@ def _echelle_paliers_batterie(devis):
             'nb_modules': nb_modules,
             'module_kwh': module_kwh,
             'nb_panneaux': int(panneaux),
-            'puissance_kwc': round(panneaux * panel_watt / 1000.0, 3),
+            'puissance_kwc': round(panneaux * watt_champ / 1000.0, 3),
             'prix_ttc': cout,
             'economies_annuelles': economie,
             # AMOT29 — LE payback publié (cashflow 25 ans du document, avec
@@ -1075,8 +1107,20 @@ def _echelle_paliers_batterie(devis):
             'remplissage_ok': bool(remplissage_ok),
             'retenu': bool(capacite_retenue is not None
                            and abs(capacite - _num(capacite_retenue)) < 0.05),
+            **(extra or {}),
         }
 
+    if panneaux_vendus is not None:
+        return _plancher.echelle_plancher_vendu(_plancher.contexte_plancher(
+            devis, (cibles, sonder, remplit, champ_minimal, rendu),
+            (panneaux_vendus, watt_champ, max_champ, borne_sans_toit, contenance_toit),
+            (capacite_retenue, facteur_remise, ttc_offert, taux_tva)))
+    return _echelle_libre(cibles, sonder, champ_minimal, rendu, max_champ)
+
+
+def _echelle_libre(cibles, sonder, champ_minimal, rendu, max_champ):
+    """L'échelle INTERNE (re-dimensionnement libre) de
+    :func:`_echelle_paliers_batterie` — sortie telle quelle de sa fin (C20)."""
     echelle = []
     capacites_vues = set()
     depart = 1

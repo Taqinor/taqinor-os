@@ -219,8 +219,18 @@ describe('lecture du contrat taille_detail', () => {
       carte: { ...SERVI.carte, batterie: { nb_modules: 3, module_kwh: 5, capacite_utile_kwh: 13.5, remplissage_ok: false } },
     })!;
     expect(d.carte!.batterie).toEqual({
-      nbModules: 3, moduleKwh: 5, capaciteUtileKwh: 13.5, remplissageOk: false,
+      nbModules: 3, moduleKwh: 5, capaciteUtileKwh: 13.5, capaciteNominaleKwh: null,
+      remplissageOk: false,
     });
+  });
+
+  it('04/12/2026 — le nominal servi est lu tel quel (affichage client seul)', () => {
+    const d = tailleDetail({
+      ...SERVI, variante: 'avec',
+      carte: { ...SERVI.carte, batterie: { nb_modules: 3, module_kwh: 5, capacite_utile_kwh: 13.8, capacite_nominale_kwh: 15.36, remplissage_ok: true } },
+    })!;
+    expect(d.carte!.batterie!.capaciteNominaleKwh).toBe(15.36);
+    expect(d.carte!.batterie!.capaciteUtileKwh).toBe(13.8);
   });
 
   it('un cashflow vide est OMIS, jamais une courbe à zéro', () => {

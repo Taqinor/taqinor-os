@@ -44,7 +44,7 @@ function Ligne({ rang, m, calepinageId }) {
 }
 
 export default function ResultatAvantSimulation({
-  calepinageId, data, parcours = null, intervalleMs = 2000, onTermine,
+  calepinageId, data, parcours = null, intervalleMs = 2000, onTermine, enregistrerAvant = null, aDesRetouches = null,
 }) {
   const perime = data?.simulation_perimee === true
   const manque = (parcours?.manque ?? [])
@@ -65,7 +65,8 @@ export default function ResultatAvantSimulation({
               : 'Le calcul estime ce que vos panneaux produiront chaque année, mois par mois, à partir de leur pose et du soleil du site.'}
           </p>
           <BoutonCalculer calepinageId={calepinageId} data={data} avertissements={[]} manque={[]}
-            intervalleMs={intervalleMs} onTermine={onTermine} variante="carte" />
+            intervalleMs={intervalleMs} onTermine={onTermine} variante="carte"
+            enregistrerAvant={enregistrerAvant} aDesRetouches={aDesRetouches} />
         </section>
         <section className="cal-res-carte" data-testid="cal-avant-liste">
           <h2 className="cal-res-titre">Pour un résultat complet</h2>

@@ -4,13 +4,15 @@ Abonne ``ventes`` aux événements du bus ``core.events`` exposés par d'autres
 apps/la fondation, pour réagir à un changement d'état sans import direct.
 Câblé au démarrage par ``VentesConfig.ready()``.
 """
+import logging
+
 from celery.signals import task_prerun
 from django.core.signals import request_started
 from django.db.models.signals import post_save
 from django.dispatch import receiver
 
 from core.events import (
-    chantier_annule, devis_refused, devis_revise, effet_rejete,
+    calepinage_simule, chantier_annule, devis_refused, devis_revise, effet_rejete,
     payment_captured,
 )
 
@@ -32,6 +34,23 @@ devis_revise.connect(
 post_save.connect(
     on_lead_enregistre, sender='crm.Lead',
     dispatch_uid='ventes_revoquer_lien_on_lead_perdu')
+
+
+def _sur_calepinage_simule(sender, calepinage=None, company_id=None, **kwargs):
+    """Fondateur 04/12/2026 (D1) — une simulation enregistrée remet en file
+    l'écrêtage de l'onduleur vendu de chaque devis que porte ce calepinage.
+    Ne lève jamais (le calcul est déjà rangé côté calepinage)."""
+    try:
+        from apps.calepinage.selectors_devis import devis_ids_du_calepinage
+        from .domain.ecretage_onduleur import mettre_en_file
+        for devis_id in devis_ids_du_calepinage(calepinage):
+            mettre_en_file(devis_id, company_id)
+    except Exception:  # noqa: BLE001 — un abonné ne casse jamais la simulation (D-ENF22-BLE001)
+        logging.getLogger(__name__).warning(
+            'écrêtage onduleur : mise en file ratée', exc_info=True)
+
+
+calepinage_simule.connect(_sur_calepinage_simule, dispatch_uid='ventes_ecretage_onduleur_simule')
 
 
 def _vider_catalogue_ci_pret(sender, instance, **kwargs):

@@ -16,8 +16,9 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { paliersBatterie, palierBatterieRetenu } from '../src/lib/proposition';
+import { paliersBatterie, palierBatterieRetenu, palierCapaciteAffichee, explicationPanneauxAjoutes } from '../src/lib/proposition';
 import { lirePageProposition } from './astroBlocsHelper';
+import { onduleurEcretage, textesOnduleurEcretage } from '../src/lib/onduleurEcretage';
 
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
 const PAGE = lirePageProposition().replace(/\r\n/g, '\n');
@@ -59,6 +60,11 @@ describe('paliersBatterie — paliers de capacité batterie, client-safe', () =>
         capaciteKwh: 15,
         nbBatteries5: 1,
         nbBatteries10: 1,
+        nbModules: null,
+        panneauxAjoutes: null,
+        toitAccueille: null,
+        onduleurConserve: null,
+        onduleurPropose: null,
         nbPanneaux: 26,
         puissanceKwc: 18.46,
         prixTtc: 148655,
@@ -184,6 +190,91 @@ describe('[...token].astro — l’exploration ne touche jamais le prix officiel
   });
 
   it('le message pré-rempli mentionne la capacité et le nombre de panneaux, jamais un chiffre inventé', () => {
-    expect(CODE).toContain("detailEl.value = `Je souhaite l'option avec ${formatNumber(kwh, 1)} kWh de batterie${panneauxTxt}`;");
+    // 04/12/2026 (fondateur) — la capacité écrite est celle affichée sur la pilule (nominale payée).
+    expect(CODE).toContain("detailEl.value = `Je souhaite l'option avec ${tier?.libelleKwh ?? formatNumber(kwh, 1)} kWh de batterie${panneauxTxt}`;");
+  });
+});
+
+/* Fondateur 04/12/2026 — la pilule affiche la capacité NOMINALE payée (3 × 5,12 = 15,36 kWh), plus l'utile. */
+describe('palierCapaciteAffichee — nominal sur la pilule', () => {
+  const info = { capaciteUtilePackKwh: 4.6, capaciteNominalePackKwh: 5.12 };
+  it('même pack que le devis : N × nominal', () => {
+    expect(palierCapaciteAffichee({ capaciteKwh: 13.8, nbModules: 3 }, info)).toEqual({ kwh: 15.36, digits: 2 });
+  });
+  it('pack différent, nombre absent ou nominal absent : l’utile servi, tel quel', () => {
+    expect(palierCapaciteAffichee({ capaciteKwh: 20, nbModules: 2 }, info)).toEqual({ kwh: 20, digits: 1 });
+    expect(palierCapaciteAffichee({ capaciteKwh: 13.8, nbModules: null }, info)).toEqual({ kwh: 13.8, digits: 1 });
+    expect(palierCapaciteAffichee({ capaciteKwh: 13.8, nbModules: 3 }, { capaciteUtilePackKwh: 4.6, capaciteNominalePackKwh: null }))
+      .toEqual({ kwh: 13.8, digits: 1 });
+  });
+});
+
+/* Fondateur 04/12/2026 — des panneaux ajoutés pour remplir une plus grande batterie s'expliquent au client. */
+describe('explicationPanneauxAjoutes', () => {
+  it('aucun panneau ajouté : rien à expliquer', () => {
+    expect(explicationPanneauxAjoutes({ panneauxAjoutes: 0, toitAccueille: true, onduleurConserve: true, onduleurPropose: null })).toBeNull();
+    expect(explicationPanneauxAjoutes({ panneauxAjoutes: null, toitAccueille: null, onduleurConserve: null, onduleurPropose: null })).toBeNull();
+  });
+  it('+1 panneau, toit mesuré qui l’accueille, onduleur gardé', () => {
+    const e = explicationPanneauxAjoutes({ panneauxAjoutes: 1, toitAccueille: true, onduleurConserve: true, onduleurPropose: null });
+    expect(e?.fr).toBe('1 panneau en plus pour que cette batterie se remplisse chaque jour. Votre toit les accueille (calepinage). Votre onduleur reste le même.');
+    expect(e?.en).toContain('1 more panel so');
+  });
+  it('toit non mesuré : rien n’est affirmé sur le toit ; onduleur plus grand nommé', () => {
+    const e = explicationPanneauxAjoutes({ panneauxAjoutes: 5, toitAccueille: null, onduleurConserve: false, onduleurPropose: 'Onduleur hybride Deye 16kW' });
+    expect(e?.fr).not.toMatch(/toit/i);
+    expect(e?.fr).toContain('5 panneaux en plus');
+    expect(e?.fr).toContain('Onduleur hybride Deye 16kW (inclus dans le prix)');
+  });
+});
+
+// Fondateur 04/12/2026 (D1, D3) — bloc « Votre onduleur » des cartes d'option, lu depuis la clé
+// `onduleur_ecretage` (contrat src/contract_samples/onduleur_ecretage.json).
+const EXEMPLE_ONDULEUR = JSON.parse(read('../src/contract_samples/onduleur_ecretage.json')).exemple;
+
+describe('onduleurEcretage — lecture stricte du contrat', () => {
+  it('lit les deux options de l’exemple partagé', () => {
+    const avec = onduleurEcretage(EXEMPLE_ONDULEUR, 'avec');
+    expect(avec).toMatchObject({ afficher: true, pertePct: 3.4, perteKwhAn: 680, recommande: false,
+      vendu: { kw: 10, quantite: 1 }, superieur: { kw: 12, surcoutTtc: 4200 }, gainMadAn: 310,
+      paybackSurcoutAnnees: 13.9, paybackInstallationAnnees: 6.2 });
+    expect(onduleurEcretage(EXEMPLE_ONDULEUR, 'sans')).toMatchObject({ afficher: false, superieur: null, gainMadAn: null });
+  });
+
+  it('clé absente, option omise ou forme illisible → null', () => {
+    expect(onduleurEcretage({}, 'avec')).toBeNull();
+    expect(onduleurEcretage({ onduleur_ecretage: { sans: EXEMPLE_ONDULEUR.onduleur_ecretage.sans } }, 'avec')).toBeNull();
+    expect(onduleurEcretage({ onduleur_ecretage: { avec: { afficher: true } } }, 'avec')).toBeNull();
+    expect(onduleurEcretage(null, 'avec')).toBeNull();
+  });
+});
+
+describe('textesOnduleurEcretage — ce que le client lit', () => {
+  it('perte, surcoût, gain, deux délais et la recommandation', () => {
+    const lignes = textesOnduleurEcretage(onduleurEcretage(EXEMPLE_ONDULEUR, 'avec'));
+    expect(lignes).toHaveLength(4);
+    expect(lignes[0].fr).toContain('3,4 %');
+    expect(lignes[0].fr).toContain('680 kWh par an');
+    expect(lignes[1].fr).toContain('4 200 DH TTC de plus');
+    expect(lignes[1].fr).toContain('310 DH');
+    expect(lignes[2].fr).toBe('Ce supplément se rembourse en 13,9 ans ; votre installation, en 6,2 ans.');
+    expect(lignes[3].fr).toContain('garder l’onduleur prévu');
+    for (const l of lignes) expect(l.en && l.ar).toBeTruthy();
+  });
+
+  it('recommande le modèle au-dessus quand le serveur le dit', () => {
+    const e = onduleurEcretage(EXEMPLE_ONDULEUR, 'avec')!;
+    expect(textesOnduleurEcretage({ ...e, recommande: true })[3].fr).toContain('passer au modèle au-dessus');
+  });
+
+  it('rien sous 1 % ; aucune recommandation sans les deux délais ; sans modèle supérieur, la perte seule', () => {
+    expect(textesOnduleurEcretage(onduleurEcretage(EXEMPLE_ONDULEUR, 'sans'))).toEqual([]);
+    const e = onduleurEcretage(EXEMPLE_ONDULEUR, 'avec')!;
+    expect(textesOnduleurEcretage({ ...e, paybackSurcoutAnnees: null })).toHaveLength(2);
+    expect(textesOnduleurEcretage({ ...e, superieur: null })).toHaveLength(1);
+  });
+
+  it('la page le rend sur la carte de chaque option', () => {
+    expect(lirePageProposition()).toContain('<OnduleurEcretage data={data} option={figOption(opt)} />');
   });
 });

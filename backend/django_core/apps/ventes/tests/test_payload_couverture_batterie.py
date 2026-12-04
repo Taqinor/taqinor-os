@@ -306,6 +306,16 @@ class CouvertureBatteriePubliqueTests(SimpleTestCase):
             self.assertAlmostEqual(pas['capacite_kwh'],
                                    pas['nb_packs'] * CAP_PACK, places=2)
 
+    def test_le_nominal_de_la_fiche_est_publie_pour_l_affichage_seul(self):
+        """04/12/2026 — le client paie 5,12 kWh : le bloc publie le nominal de
+        la banque à côté de l'utile ; l'énergie simulée reste celle de l'utile."""
+        sans = _bloc()
+        avec = _bloc(puissances_par_pack={'capacite_nominale_pack_kwh': 5.12})
+        self.assertNotIn('capacite_nominale_pack_kwh', sans)
+        self.assertEqual(avec['capacite_nominale_pack_kwh'], 5.12)
+        self.assertEqual(avec['capacite_utile_pack_kwh'], CAP_PACK)
+        self.assertEqual(avec['pas'], sans['pas'])
+
     def test_autonomie_complete_est_le_plafond_de_deficit_du_moteur(self):
         """MÊME formule que ``balayer_stockage_horaire.plafond_deficit_kwh`` :
         déficit du jour type le plus gourmand ÷ rendement, arrondi au pack
@@ -493,7 +503,11 @@ class ContratCouvertureBatterieTests(SimpleTestCase):
         self.assertIn('couverture_batterie', self.contrat['exemple'])
 
     def test_cles_de_premier_niveau_identiques_au_moteur(self):
-        self.assertEqual(set(_bloc()), set(self.exemple))
+        # 04/12/2026 — `capacite_nominale_pack_kwh` (affichage client) n'est émise
+        # que si la banque du devis la porte : l'exemple du contrat la montre.
+        nominal = {'capacite_nominale_pack_kwh': 5.12}
+        self.assertEqual(set(_bloc(puissances_par_pack=nominal)), set(self.exemple))
+        self.assertNotIn('capacite_nominale_pack_kwh', _bloc())
 
     def test_cles_d_un_cran_identiques_au_moteur(self):
         self.assertEqual(set(_bloc()['pas'][0]), set(self.exemple['pas'][0]))

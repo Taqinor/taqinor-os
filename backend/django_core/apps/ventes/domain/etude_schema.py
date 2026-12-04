@@ -38,6 +38,9 @@ MOTEUR_DIMENSIONNEMENT = 'moteur_dimensionnement'
 MOTEUR_PROFILS = 'moteur_profils'
 #: La tâche d'étude bankable asynchrone (``tasks.task_simulate_bankable_study``).
 MOTEUR_SIMULATION = 'moteur_simulation'
+#: Fondateur 04/12/2026 (D1) — le job d'écrêtage de l'onduleur vendu
+#: (``domain/ecretage_onduleur.calculer_et_ranger``).
+MOTEUR_ECRETAGE = 'moteur_ecretage'
 #: Le calepinage 3D (``build_devis_from_layout`` / ``sync_devis_from_layout``).
 CALEPINAGE = 'calepinage'
 #: La création automatique depuis un lead (``services.build_devis_auto``).
@@ -229,6 +232,12 @@ SCHEMA = {
     'dimensionnement': _cle((dict,), MOTEUR_DIMENSIONNEMENT, DERIVEE),
     'profils_comparatifs': _cle((dict,), MOTEUR_PROFILS, DERIVEE),
     'simulation': _cle((dict,), MOTEUR_SIMULATION, DERIVEE),
+    'onduleur_ecretage': _cle((dict,), MOTEUR_ECRETAGE, DERIVEE,
+                              'D1/D3 (fondateur 04/12/2026) — écrêtage de '
+                              'l’onduleur vendu, simulé sur le calepinage, '
+                              'avec son empreinte : lu par la page client '
+                              '(`public/payload_onduleur.py`) et l’échelle '
+                              'des batteries (D2).'),
     'puissance_kwc': _cle((int, float), CALEPINAGE, DERIVEE,
                           'QJR63 lui donne UN propriétaire : le registre, '
                           'sinon la dérivation depuis les LIGNES.'),

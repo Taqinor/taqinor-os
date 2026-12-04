@@ -532,7 +532,17 @@ def _quatre_etudes(devis, force, rafraichir_profils_comparatifs_devis, rafraichi
         # AGR123 — agricole : l'étude pompage suit la pompe FACTURÉE (kW
         # plaque, courbe, variateur, panneaux des lignes) ; no-op ailleurs.
         'etude_pompage': _rafraichir_etude_pompage(devis, force=force),
+        # Fondateur 04/12/2026 (D1) — l'écrêtage de l'onduleur VENDU, simulé
+        # sur le calepinage : un job Celery après la transaction, jamais ici.
+        'onduleur_ecretage': _mettre_ecretage_en_file(devis),
     }
+
+
+def _mettre_ecretage_en_file(devis):
+    from apps.ventes.domain.ecretage_onduleur import mettre_en_file
+    if getattr(devis, 'pk', None) is not None:
+        mettre_en_file(devis.pk, getattr(devis, 'company_id', None))
+    return None
 
 
 def _rafraichir_etude_pompage(devis, *, force=False):
@@ -628,6 +638,9 @@ CLES_DERIVEES_NON_COPIEES = (
     # envoyé : une V+1, un clone/variante ou une gamme sœur est un brouillon
     # qui relit la pose servie, jamais la base figée de sa source.
     'base_production_envoi',
+    # Fondateur 04/12/2026 (D1) — l'écrêtage simulé appartient au devis qui
+    # l'a calculé : une copie le recalcule sur sa propre conception.
+    'onduleur_ecretage',
 ) + tuple(
     # AGR122 — TOUTES les dérivées du moteur pompage (v2 + les sept clés v1
     # lues par le rendu) : une copie/V2 les RECALCULE (AGR123) sur ses

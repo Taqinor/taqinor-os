@@ -145,3 +145,36 @@ def froid_dimensionnement_au_point(lat, lng, *, fournisseur=None):
             return froid_de_dimensionnement(None)
     tmy = electrique._depuis_fournisseur({'lat': lat, 'lng': lng}, fournisseur)
     return froid_de_dimensionnement(tmy[0] if tmy else None)
+
+
+def empreinte_simulation_du_devis(devis_id, company):
+    """Fondateur 04/12/2026 (D1) — ``{calepinage, variante, layout_hash,
+    hash_simulation}`` de la conception du devis, ou ``None`` sans conception
+    ou sans simulation enregistrée. Lecture PURE : l'empreinte de l'écrêtage
+    servi à la page client (``ventes.domain.ecretage_onduleur``) en dépend."""
+    from .selectors import conception_du_devis
+
+    conception = conception_du_devis(devis_id, company)
+    if conception is None:
+        return None
+    porteur = conception['variante'] or conception['calepinage']
+    resultat = getattr(porteur, 'resultat', None)
+    entete = (resultat or {}).get('simulation') if isinstance(resultat, dict) else None
+    hash_simulation = (entete or {}).get('hash_entree') if isinstance(entete, dict) else None
+    if not hash_simulation:
+        return None
+    return {'calepinage': conception['calepinage'],
+            'variante': conception['variante'],
+            'layout_hash': conception['layout_hash'],
+            'hash_simulation': str(hash_simulation)}
+
+
+def devis_ids_du_calepinage(calepinage):
+    """Les devis que porte ce calepinage (le sien et ceux de ses variantes)."""
+    from .models import CalepinageVariante
+
+    ids = [calepinage.devis_id] if getattr(calepinage, 'devis_id', None) else []
+    ids += list(CalepinageVariante.objects.filter(
+        calepinage=calepinage, company_id=calepinage.company_id,
+        devis_id__isnull=False).values_list('devis_id', flat=True))
+    return list(dict.fromkeys(ids))

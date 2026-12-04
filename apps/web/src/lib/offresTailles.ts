@@ -115,8 +115,27 @@ export interface OffreBatterie {
   moduleKwh: number | null;
   /** Capacité UTILE (règle CAPUTIL) — servie, jamais dérivée ici. */
   capaciteUtileKwh: number | null;
+  /** Capacité NOMINALE de la banque (Σ fiche `kwh_nominal` × quantité) — ce que
+   *  le client PAIE et lit (décision fondateur 04/12/2026). AFFICHAGE SEUL ;
+   *  `null` quand une fiche ne la publie pas. */
+  capaciteNominaleKwh: number | null;
   /** `false` UNIQUEMENT quand le moteur l'affirme — absent/`true` ⇒ servable. */
   remplissageOk: boolean;
+}
+
+/**
+ * La banque telle que le CLIENT la lit : « N × nominal-par-module » et le total
+ * NOMINAL (jamais « utiles »). `null` quand le nominal n'est pas servi — l'appelant
+ * garde alors son libellé d'avant. Le nominal par module est le total servi ÷ N
+ * (mêmes fiches, même quantité : exact), pas une capacité utile ÷ DoD.
+ */
+export function banqueNominale(
+  b: { nbModules: number | null; capaciteNominaleKwh: number | null } | null | undefined,
+): { nbModules: number; moduleKwh: number; totalKwh: number } | null {
+  const total = b?.capaciteNominaleKwh ?? null;
+  const n = b?.nbModules ?? null;
+  if (total === null || total <= 0 || n === null || n <= 0) return null;
+  return { nbModules: n, moduleKwh: Math.round((total / n) * 100) / 100, totalKwh: total };
 }
 
 function batterie(brut: unknown): OffreBatterie | null {
@@ -128,6 +147,7 @@ function batterie(brut: unknown): OffreBatterie | null {
     nbModules,
     moduleKwh: nombre(o.module_kwh),
     capaciteUtileKwh: nombre(o.capacite_utile_kwh),
+    capaciteNominaleKwh: nombre(o.capacite_nominale_kwh),
     remplissageOk: o.remplissage_ok !== false,
   };
 }
@@ -366,7 +386,8 @@ export function messageDemandeTaille(t: OffreTaille, avecBatterie: boolean): str
   if (panneaux !== null) bits.push(`${panneaux} panneaux`);
   if (v?.puissanceKwc != null) bits.push(`${v.puissanceKwc} kWc`);
   if (avecBatterie && v?.batterie) {
-    const module = v.batterie.moduleKwh;
+    const nominal = banqueNominale(v.batterie);
+    const module = nominal ? nominal.moduleKwh : v.batterie.moduleKwh;
     bits.push(module != null
       ? `${v.batterie.nbModules} × ${module} kWh de batterie`
       : `${v.batterie.nbModules} batteries`);

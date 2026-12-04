@@ -1,0 +1,29 @@
+---
+/**
+ * Fondateur 04/12/2026 (D1, D3) — sur la carte d'une option, le bloc « onduleur supérieur » : la perte
+ * d'écrêtage de l'onduleur VENDU (simulation du calepinage), le surcoût du modèle au-dessus, ce qu'il
+ * récupère, le délai de remboursement comparé à celui de l'installation, et une recommandation.
+ * Rien n'est rendu sous 1 % de perte ni sans donnée fraîche du serveur. Trois langues (arabe à faire relire).
+ */
+import { onduleurEcretage, textesOnduleurEcretage, type OptionEcretage } from '../../lib/onduleurEcretage';
+
+interface Props {
+  data: unknown;
+  option: OptionEcretage;
+}
+
+const { data, option } = Astro.props;
+const entree = onduleurEcretage(data, option);
+const lignes = textesOnduleurEcretage(entree);
+const titre = { fr: 'Votre onduleur', en: 'Your inverter', ar: 'العاكس الخاص بكم' };
+---
+{lignes.length > 0 && (
+  <div class="mt-4 rounded-xl border border-white/10 p-4 text-sm text-lune-soft" data-onduleur-ecretage={option}
+    data-recommande={entree?.recommande ? 'true' : 'false'}>
+    <p class="font-semibold text-lune" data-i18n data-fr={titre.fr} data-en={titre.en} data-ar={titre.ar}>{titre.fr}</p>
+    {lignes.map((l, i) => (
+      <p class={i === lignes.length - 1 && lignes.length > 3 ? 'mt-2 font-medium text-brass-300' : 'mt-1'}
+        data-i18n data-fr={l.fr} data-en={l.en} data-ar={l.ar}>{l.fr}</p>
+    ))}
+  </div>
+)}
