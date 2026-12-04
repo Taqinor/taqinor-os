@@ -126,7 +126,7 @@ def _imposition_de_retaille(devis, nb_panneaux, modules, utilisateur):
     """Les refus d'abord (rien n'est écrit), puis la composition imposée
     rejouée À BLANC sur les produits du marqueur : ``(Imposition, alertes)``.
     Ses refus (``ChoixRequis``, ``AutoDevisError``) deviennent des 409."""
-    from apps.ventes.offres_tailles import _compter_modules_du_devis
+    from apps.ventes.domain.dimensionnement_devis import _compter_modules_du_devis
     from .composition_imposee import (
         composition_conforme_au_marqueur, imposes_de_retaille,
         preparer_imposition)

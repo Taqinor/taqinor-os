@@ -156,7 +156,7 @@ class FactureCycleActionsMixin:
                     'par un avoir ou une note de débit.'
                 )}, True))
             from apps.parametres.models import CompanyProfile
-            profile = CompanyProfile.get(company=facture.company)
+            profile = CompanyProfile.lire(company=facture.company)
             if getattr(profile, 'factures_immuables', False):
                 refus.append(({'detail': (
                     "Facture immuable : l'immutabilité (XFAC24) est activée "
@@ -260,7 +260,7 @@ class FactureCycleActionsMixin:
         # c'est un abandon de créance, qui a son propre geste et son écriture.
         from decimal import Decimal
         from apps.parametres.models import CompanyProfile
-        profile = CompanyProfile.get(company=facture.company)
+        profile = CompanyProfile.lire(company=facture.company)
         tolerance = getattr(
             profile, 'tolerance_ecart_reglement', None) or Decimal('0')
         reste = facture.montant_du

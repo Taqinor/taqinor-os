@@ -1,5 +1,5 @@
 {
-  "sha256": "10ea6a8cef9016f5609e857f6ec95332862550220d446f33f777edebf9e34773",
+  "sha256": "272bc18d233ee8ff6e3e29650a7b61a3084b19384e307ecc923ef56ece2cf74c",
   "cles": [
     "ref",
     "date",
@@ -129,6 +129,7 @@
     "eco_s_ann_multi",
     "eco_a_ann_multi",
     "montants_tranches",
+    "classe_par_role",
     "phrases_pdf_2511",
     "phrases_pdf_2611",
     "visite_avant_signature"

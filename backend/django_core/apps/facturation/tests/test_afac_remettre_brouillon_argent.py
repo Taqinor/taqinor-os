@@ -247,3 +247,77 @@ class PasseOutreRemettreBrouillonTests(TestCase):
         self.facture.refresh_from_db()
         self.assertEqual(self.facture.statut, 'payee')
         self.assertFalse(self._journal().exists())
+
+
+class ProfilLuSansCreationTests(TestCase):
+    """Profil société — les actions facture qui ne font que LIRE le profil
+    (création, remise en brouillon, marquer payée, export UBL) passent par
+    ``CompanyProfile.lire`` : une société sans profil reste sans profil.
+    ``CompanyProfile.get`` est un get_or_create — la ligne créée par une
+    lecture périmait les simulations de calepinage. ``lire`` est espionné
+    (``wraps``), jamais remplacé : le comportement joué est le vrai."""
+
+    def setUp(self):
+        from apps.crm.models import Client
+        from apps.parametres.models import CompanyProfile
+        from apps.ventes.models import Facture
+        from authentication.models import Company
+        self.CompanyProfile = CompanyProfile
+        self.company = Company.objects.create(
+            nom='Profil lu Co', slug=f'profil-lu-co-{_nxt()}')
+        self.responsable = User.objects.create_user(
+            username=f'profil_lu_resp_{_nxt()}', password='x',
+            role_legacy='responsable', company=self.company)
+        self.admin = User.objects.create_user(
+            username=f'profil_lu_admin_{_nxt()}', password='x',
+            role_legacy='admin', company=self.company)
+        self.client_obj = Client.objects.create(
+            company=self.company, nom='Profil', prenom='Lu',
+            email=f'profil-lu-{_nxt()}@example.invalid')
+        ttc = Decimal('12000')
+        self.facture = Facture.objects.create(
+            company=self.company, reference=f'FAC-PROFIL-{_nxt():04d}',
+            client=self.client_obj, statut='emise', taux_tva=Decimal('20'),
+            montant_ht=ttc / Decimal('1.2'), montant_tva=ttc / Decimal('6'),
+            montant_ttc=ttc)
+        CompanyProfile.objects.filter(company=self.company).delete()
+
+    def _api(self, user):
+        api = APIClient()
+        api.credentials(
+            HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(user)}')
+        return api
+
+    def _joue_sans_creer(self, geste):
+        from unittest import mock
+        with mock.patch.object(self.CompanyProfile, 'lire',
+                               wraps=self.CompanyProfile.lire) as lu:
+            r = geste()
+        self.assertLess(r.status_code, 500, getattr(r, 'data', r))
+        lu.assert_any_call(company=self.company)
+        self.assertFalse(
+            self.CompanyProfile.objects.filter(company=self.company).exists())
+        return r
+
+    def test_creation_de_facture_devise_et_escompte(self):
+        r = self._joue_sans_creer(lambda: self._api(self.responsable).post(
+            '/api/django/ventes/factures/',
+            {'client': self.client_obj.id, 'taux_tva': '20.00'},
+            format='json'))
+        self.assertEqual(r.status_code, 201, r.data)
+
+    def test_remise_en_brouillon(self):
+        self._joue_sans_creer(lambda: self._api(self.responsable).post(
+            f'/api/django/ventes/factures/{self.facture.id}/remettre-brouillon/',
+            {}, format='json'))
+
+    def test_marquer_payee(self):
+        # Reste dû 12 000 > tolérance par défaut (0) : refus 409 APRÈS lecture.
+        self._joue_sans_creer(lambda: self._api(self.admin).post(
+            f'/api/django/ventes/factures/{self.facture.id}/marquer-payee/',
+            {'motif': 'Réglé hors ERP'}, format='json'))
+
+    def test_export_ubl(self):
+        r = self._joue_sans_creer(lambda: self._api(self.responsable).get(
+            f'/api/django/ventes/factures/{self.facture.id}/ubl/'))
+        self.assertEqual(r.status_code, 200)

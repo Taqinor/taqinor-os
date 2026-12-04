@@ -13,9 +13,12 @@ Run :
 """
 from __future__ import annotations
 
+import importlib
+import pkgutil
+import re
 import unittest
 
-from apps.calepinage.services import etapes
+from apps.calepinage.services import chaine_pertes, etapes
 from apps.calepinage.services.chaine_pertes import (
     ALBEDO_FACE_AVANT, ETAPES_HORS_CATALOGUE, EXCLUSIVITES, LIBELLES,
     ORDRE_ETAPES, POSTE_PAR_ETAPE, POSTES_HORS_CHAINE, TOUJOURS_OMISES,
@@ -197,7 +200,7 @@ class ToujoursOmisesTest(unittest.TestCase):
 
     def test_leur_motif_ne_forfaitise_jamais_le_chiffre_du_concurrent(self):
         self.assertNotIn('diodes', TOUJOURS_OMISES)
-        self.assertIn('0,5 %', EXCLUSIVITES['diodes'][1])
+        self.assertNotIn('0,5 %', EXCLUSIVITES['diodes'][1])  # ACAL1655
         self.assertIn('aucun forfait', EXCLUSIVITES['diodes'][1])
 
     def test_un_module_livre_ne_les_reveille_pas_tout_seul(self):
@@ -275,6 +278,43 @@ class PostesDePertesTest(unittest.TestCase):
         self.assertIn('spectral', [e['etape'] for e in autres['etapes']])
         for omise in autres['etapes']:
             self.assertTrue(omise['motif_omission'])
+
+    def test_chaque_poste_sert_sa_cause_courte_celle_du_pdf(self):
+        """ACAL1676 — l'écran lit `poste.cause`, la même que la fiche PDF.
+
+        Les motifs sont les VRAIS motifs d'omission du moteur
+        (``chaine_pertes.EXCLUSIVITES``), pas des textes inventés ici."""
+        from apps.calepinage.services.chaine_pertes import EXCLUSIVITES
+        from apps.calepinage.services.documents.pertes_en_postes import (
+            _cause_courte)
+        from apps.calepinage.services.regroupement_pertes import regrouper
+
+        motif_ombre = EXCLUSIVITES['ombrage_proche'][1]
+        motif_optimiseur = EXCLUSIVITES['optimiseur'][1]
+
+        def etape(nom, avant, perte, motif=''):
+            return {'etape': nom, 'libelle': nom.replace('_', ' '),
+                    'kwh_avant': avant, 'kwh_apres': avant - perte,
+                    'perte_kwh': perte, 'motif_omission': motif}
+
+        cascade = {'total_pct': 5.0, 'etapes': [
+            etape('ombrage_proche', 1000.0, 0.0, motif_ombre),
+            etape('thermique', 1000.0, 50.0),
+            etape('optimiseur', 950.0, 0.0, motif_optimiseur)]}
+        postes = {p['poste']: p for p in regrouper(cascade)['postes']}
+
+        omise = postes['ombres_proches']['etapes'][0]
+        self.assertEqual(omise['motif_omission'], motif_ombre)
+        self.assertEqual(postes['ombres_proches']['cause'],
+                         'déjà compté : aucun obstacle saisi')
+        self.assertEqual(postes['ombres_proches']['cause'],
+                         _cause_courte(omise))
+        self.assertEqual(postes['autres']['cause'],
+                         'sans objet : optimiseurs')
+        # Un poste compté sans étape omise : aucune cause (jamais inventée).
+        self.assertEqual(postes['chaleur']['cause'], '')
+        # Jamais le paragraphe technique recopié.
+        self.assertNotIn(motif_ombre, postes['ombres_proches']['cause'])
 
     def test_cascade_vide_motivee(self):
         from apps.calepinage.services.regroupement_pertes import regrouper
@@ -358,6 +398,59 @@ class ModulesHorsChaineTest(unittest.TestCase):
                         self.reserve['avertissements'][:3])
         self.assertFalse(any('raccordé' in texte for texte in
                              self.tous.get('avertissements') or ()))
+
+
+ACRONYMES = {'STC', 'MPPT', 'PVGIS', 'LID', 'IAM', 'NOCT', 'TRI', 'DEM'}
+INTERDITS = ('en v1', 'PV*SOL', 'littéral', "n'est pas dérate",
+             'silence est explicite', 'fiche de le ', 'TOUJOURS_OMISES')
+TABLES = ('EXCLUSIVITES', 'TOUJOURS_OMISES')
+AUTRES = ('CLES_METHODE',)
+
+
+def _textes(valeur):
+    if isinstance(valeur, str):
+        yield valeur
+    elif isinstance(valeur, dict):
+        for v in valeur.values():
+            yield from _textes(v)
+    elif isinstance(valeur, (tuple, list, set, frozenset)):
+        for v in valeur:
+            yield from _textes(v)
+
+
+def _modules():
+    yield chaine_pertes
+    yield etapes
+    for info in pkgutil.iter_modules(etapes.__path__):
+        yield importlib.import_module('%s.%s' % (etapes.__name__, info.name))
+
+
+def _tous_les_motifs():
+    for module in _modules():
+        for nom, valeur in vars(module).items():
+            if 'MOTIF' in nom.upper() or nom in TABLES or nom in AUTRES:
+                for texte in _textes(valeur):
+                    yield '%s.%s' % (module.__name__.rsplit('.', 1)[-1], nom), texte
+
+
+class MotifsSansCrisTest(unittest.TestCase):
+    """Aucun motif d'omission de la cascade ne crie (majuscules d'insistance
+    hors sigles) ni ne parle code : toutes les constantes ``*MOTIF*`` et les
+    tables ``EXCLUSIVITES`` / ``TOUJOURS_OMISES`` sont passées en revue."""
+
+    def test_le_balayage_voit_beaucoup_de_motifs(self):
+        self.assertGreater(len(list(_tous_les_motifs())), 80)
+
+    def test_aucun_motif_ne_crie_ni_ne_parle_code(self):
+        fautes = []
+        for nom, texte in _tous_les_motifs():
+            criees = [m for m in re.findall(r'\b[A-ZÀ-Ý]{4,}\b', texte)
+                      if m not in ACRONYMES]
+            if criees:
+                fautes.append((nom, criees))
+            fautes.extend((nom, i) for i in INTERDITS + ('DÉJÀ',) if i in texte)
+            fautes.extend((nom, c) for c in re.findall(r'CALX\d*', texte))
+        self.assertEqual(fautes, [])
 
 
 if __name__ == '__main__':

@@ -284,7 +284,15 @@ const PER_CHUNK_BUDGET_KB = 350
 // au technicien, fiche lead relue après un geste) : mesuré 4 220,9 Ko gzip sur le runner (job frontend-static du run
 // 45885125237, PR #1564 reconstruite sur main), aucune dépendance npm ajoutée (diff package.json vide), aucun autre
 // plafond dépassé (710 chunks pour un plafond de 865). Budget : mesure arrondie aux 5 Ko + 10 : 4220 -> 4235.
-const TOTAL_BUDGET_KB = 4235
+// 04/12/2026 (calepinage L5, lot 10 : les 168 tâches restantes du plan, les dix réponses du fondateur du 27/11 et
+// les corrections de ses relectures) : mesuré 4 242,0 Ko gzip sur le runner (job frontend-static, tête 4ab053e0c),
+// soit 16 Ko de plus que main (4 225,9 Ko), répartis sur une douzaine d'écrans, aucun module embarqué deux fois, aucun
+// fichier de test en production, aucune dépendance npm ajoutée. Cette garde SOMME tous les morceaux : charger un
+// panneau à la demande ne la fait pas baisser. Décision du fondateur du 04/12/2026 (D-ACAL-177) : regeler au poids
+// mesuré en fin de lot ; la fusion des petits morceaux du calepinage (≈ −16 Ko mesurés) reste la tâche de réduction.
+// Budget : mesure arrondie aux 5 Ko, sans marge : 4235 -> 4245. Dernier run du lot avant la fusion (tête ecea1ad97,
+// main refusionné deux fois entre-temps : passe-outre du directeur vague 2, acte par WhatsApp) : 4 245,3 Ko -> 4250.
+const TOTAL_BUDGET_KB = 4250
 const VENDOR_CHUNK_BUDGETS_KB = {
   recharts: 450,
   'pdfjs-dist': 450,

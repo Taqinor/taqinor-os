@@ -5,6 +5,7 @@
 // panneaux tiennent (le compte baisse), jamais l'inverse.
 import { describe, expect, it, vi } from 'vitest';
 import { JSDOM } from 'jsdom'; // ACAL574
+import { montagePlat } from './montageOptimiseur.testutil';
 import { type Ctx } from './context'; // ACAL574
 import { carteDeLaPoseTenue, direEcartALaPose, direEcartPoseRelue, motifPanExistant, noteEcartPoseRelue, remettreSurLePlan } from './panExistant'; // ACAL574, ACAL1900
 import { createLayoutState } from '../../lib/layoutVariability'; // ACAL1900
@@ -398,8 +399,7 @@ describe('CALX114 — dépôt de `optimisation` (CALX88) pour le balayage', () =
 // ACAL79 — une seule borne `clampNeeded`, et la cible VENDUE n'est jamais plafonnée.
 // ═══════════════════════════════════════════════════════════════════════════════
 import { besoinVendu, clampNeeded, lireRendement, RENDEMENT_PVGIS_DEFAUT } from './optimizer';
-import { hydrateFromDevis, type DevisPayload } from './prefill';
-import { heriterDuPanDecoupe } from './tailleAuto'; // ACAL1448
+import { hydrateFromDevis } from './prefill';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
@@ -656,23 +656,8 @@ describe('ACAL1900 — une pose relue n’est pas re-posée par le recalcul de f
   /** Boot d'un plat 12 × 8 m, cible 5 : `close()` puis la pose RELUE du document (toutes les cellules, « Remplir »). */
   const ouvrir = async (opts: Record<string, unknown>, pose: 'remplie' | 'optimum' = 'remplie') => {
     const vertices = rectRing(12, 8);
-    const [cLng, cLat] = [(vertices[0][0] + vertices[2][0]) / 2, (vertices[0][1] + vertices[2][1]) / 2];
-    const pan = { id: 'z1', label: 'Zone 1', vertices, obstacles: [], roofType: 'flat' };
-    const ctx = {
-      closed: true, vertices, roofType: 'flat', areas: [pan], activeAreaId: 'z1', activeArea: () => pan, opts, dom: {},
-      centroid: [cLng, cLat], centroidLat: cLat, pinned: new Set<string>(), sel: { family: 'south', tilt: 'reco', orient: 'auto', azimuth: 'south', margin: 'keep' },
-      v4YieldCache: new Map(), overhangM: 0, documentRelu: null, batiments: [], environment: [], shadeObstructions: [], obstacles: [],
-      neededAuto: false, neededPanels: 5, devisMode: true, cibleVendue: false, layoutPlan: null, layoutState: null, layoutOptimalCount: 0, useRecommended: true,
-      freeMode: false, freeState: null,
-    } as unknown as Ctx;
-    // Même effet que scene3d::renderScene : un rendu de l'optimiseur (sans occupation) remet la disposition à null.
-    const renderScene = vi.fn((pack: unknown, grid: { panels: unknown[] }, tiltDeg: number, family: string, maxCount: number, flush: boolean, occ?: Set<number>) => {
-      if (occ) return;
-      Object.assign(ctx, { layoutPlan: { pack, grid, tiltDeg, family, flush }, layoutOptimalCount: Math.min(grid.panels.length, Math.round(maxCount)), layoutState: null });
-    });
-    const deps = { renderScene, paintComparison: vi.fn(), highlightRow: vi.fn(), syncProductionWindow: vi.fn(), prefillLead: vi.fn(),
-      syncChips: vi.fn(), renderMatrixOptimumCard: vi.fn(), monthlyBill: () => 0, obstructionRings: () => [], obstructionClearances: () => [], setStatus: vi.fn() };
-    const opt = createOptimizer(ctx, deps as unknown as Parameters<typeof createOptimizer>[1]);
+    const { ctx, pan, deps } = montagePlat(vertices, opts, 5);
+    const opt = createOptimizer(ctx, deps);
     opt.liveResolveFlat(); // close() au boot : l'optimum à la cible (5)
     const cellules = ctx.layoutPlan!.grid.panels;
     ctx.layoutState = createLayoutState(cellules, pose === 'remplie' ? cellules.length : ctx.layoutOptimalCount); // hydrateLayout
@@ -1006,6 +991,8 @@ describe('ACAL549 — causeDuPanVide', () => {
     expect(m.mesures).toMatchObject({ retraitM: 0.8, largeurPanM: 1.5, largeurUtileM: 0 });
   });
 
+  // ACAL1966 — les cas « anneau posable vide » vivent dans motifPanVide.test.ts (fichier gelé, C20).
+
   it('obstacles couvrant tout ⇒ obstacles (et passe AVANT le seuil) ; seuil ⇒ seuil_acces_solaire ; rien ⇒ module_trop_grand / inconnue', () => {
     expect(causeDuPanVide(mesures({ surfacePosableM2: 0, seuil: 0.8, ecartes: 3 })).code).toBe('obstacles');
     const s = causeDuPanVide(mesures({ seuil: 0.8, ecartes: 3 }));
@@ -1295,6 +1282,25 @@ describe('R2-16/17 — carte de résultat : production, bande, estimation, pose 
   const erp = (chiffrage: unknown, ctxOver: Record<string, unknown> = {}, cible = 4000) => monter({ chiffrage }, ctxOver, cible);
   const MAD = /MAD\/an/g;
   const prodEstimee = (): number => { const b = monter({}); const v = b.t('rp9-reco-prod'); b.fin(); return Number(v.replace(/\D/g, '')); }; // ACAL2022 — l'estimation locale ne se lit plus qu'en mode public
+
+  // ACAL1914 (revue) — des panneaux posés que AUCUNE chaîne ne raccorde ne gonflent plus l'estimation du navigateur : quand la table
+  // d'affectation servie existe, l'estimation est celle des modules raccordés du pan (part = raccordés ÷ modules servis du pan) ;
+  // sans chaîne formée, l'estimation d'aujourd'hui reste telle quelle.
+  it('ACAL1914 — l’estimation ne compte que les panneaux raccordés quand des chaînes existent ; sans chaîne, inchangée', () => {
+    const modules = (n: number, raccordes: number) => {
+      const colorByModule = new Map<string, unknown>(); const labelByModule = new Map<string, string>();
+      for (let i = 1; i <= n; i++) { colorByModule.set(`z1#${i}`, [0, 0, 0]); if (i <= raccordes) labelByModule.set(`z1#${i}`, 'chaîne 1'); }
+      return { colorByModule, labelByModule, legend: [] };
+    };
+    const tous = prodEstimee(); // 10 panneaux posés, aucune table : l'estimation d'aujourd'hui
+    const lire = (coloration: unknown) => { const b = monter({}, { activeAreaId: 'z1', affectationColoration: coloration }); const v = Number(b.t('rp9-reco-prod').replace(/\D/g, '')); b.fin(); return v; };
+    expect(tous).toBeGreaterThan(0);
+    expect(lire(modules(10, 10))).toBe(tous); // tous raccordés : rien ne change
+    expect(lire(modules(10, 0))).toBe(tous); // aucune chaîne encore : l'estimation reste (un design sans chaîne)
+    const huit = lire(modules(10, 8)); // 2 panneaux non raccordés
+    expect(Math.abs(huit - (tous * 8) / 10)).toBeLessThanOrEqual(1); // = la production des 8 raccordés (production par panneau × 8)
+    expect(huit).toBeLessThan(tous);
+  });
 
   it('PRODUCTION : la production SERVIE à kWc égal ; l’estimation sinon (jamais une valeur servie pour un autre kWc)', () => {
     const base = erp(null);
@@ -1837,133 +1843,5 @@ describe('R3-25 (b) / R3-04 — cartes de variante espacées, phrase « aucune p
       const phrase = host.querySelector<HTMLElement>('p[data-couverture-max]');
       expect(phrase?.textContent).toMatch(/^Aucune pose ne couvre le besoin \(estimation\) : le toit donne au plus \d+ % \(\d+ panneaux\)\.$/);
     } finally { fin(); }
-  });
-});
-
-// ACAL1331 + ACAL1448 (D-ACAL-76 « dimensionner », 23/11/2026) — un calepinage VIERGE de l'atelier ERP se pose, dès que son
-// toit est fermé, à la taille de la cible servie (celle du devis lié, sinon celle tirée de la facture du lead), et l'écran
-// le DIT ; le commercial ajuste ; une pose tenue n'est jamais re-posée (ACAL1900) ; le site public ne change pas.
-describe('ACAL1331 — la taille de la cible posée d’elle-même sur un calepinage vierge, et dite', () => {
-  // les mots que l'ERP pose dans le payload (contexteAtelier.js : LIBELLES_SOURCE_CIBLE et sa forme « d'après »)
-  const motsDeLaCarte: Record<string, { libelleOrigineCible: string; libelleApresOrigineCible: string }> = {
-    factures: { libelleOrigineCible: 'Factures du lead', libelleApresOrigineCible: 'les factures du lead' },
-    devis: { libelleOrigineCible: 'Devis lié', libelleApresOrigineCible: 'le devis lié' },
-    lead: { libelleOrigineCible: 'Taille souhaitée sur la fiche du lead', libelleApresOrigineCible: 'la taille souhaitée sur la fiche du lead' },
-  };
-  const payload = (origineCible: string | null, roofLayout: unknown = null) => ({
-    id: null, geometrie: { roof_layout: roofLayout, roof_point: null, roof_outline: null },
-    cible: { panneaux: 8, panel_watt: 710, scenario: null }, cibleVendue: origineCible === 'devis', origineCible,
-    ...(motsDeLaCarte[origineCible ?? ''] ?? {}),
-  });
-  /** Boot d'un plat `l × p` m depuis le payload de l'atelier (`hydrateFromDevis`, cible imposée au pan unique comme
-   *  `imposeTarget`), puis `close()` : le premier rendu de l'optimiseur. */
-  const fermer = (l: number, p: number, opts: Record<string, unknown>) => {
-    const g = globalThis as unknown as { document?: Document };
-    const avant = g.document;
-    g.document = new JSDOM('<!doctype html><body><p id="rp9-need-note"></p><dd id="rp9-reco-kwc"></dd><tbody id="rp9-compare"></tbody></body>').window.document;
-    const h = hydrateFromDevis((opts.hydrate as { devis?: DevisPayload } | undefined)?.devis ?? null);
-    const vertices = rectRing(l, p);
-    const [cLng, cLat] = [(vertices[0][0] + vertices[2][0]) / 2, (vertices[0][1] + vertices[2][1]) / 2];
-    const pan = { id: 'z1', label: 'Zone 1', vertices, obstacles: [], roofType: 'flat' };
-    const ctx = {
-      closed: true, vertices, roofType: 'flat', areas: [pan], activeAreaId: 'z1', activeArea: () => pan, opts, dom: {},
-      centroid: [cLng, cLat], centroidLat: cLat, pinned: new Set<string>(), sel: { family: 'south', tilt: 'reco', orient: 'auto', azimuth: 'south', margin: 'keep' },
-      v4YieldCache: new Map(), overhangM: 0, documentRelu: h.documentRelu, batiments: [], environment: [], shadeObstructions: [], obstacles: [],
-      neededAuto: h.neededAuto, neededPanels: h.neededPanels ?? 0, devisMode: true, cibleVendue: h.cibleVendue, panneauxDevis: h.neededPanels,
-      layoutPlan: null, layoutState: null, layoutOptimalCount: 0, useRecommended: true, freeMode: false, freeState: null,
-    } as unknown as Ctx;
-    let dessinee = -1;
-    const renderScene = vi.fn((pack: unknown, grid: { panels: unknown[] }, tiltDeg: number, family: string, maxCount: number, flush: boolean, occ?: Set<number>) => {
-      dessinee = maxCount;
-      if (!occ) Object.assign(ctx, { layoutPlan: { pack, grid, tiltDeg, family, flush }, layoutOptimalCount: Math.min(grid.panels.length, Math.round(maxCount)), layoutState: null });
-    });
-    const deps = { renderScene, paintComparison: vi.fn(), highlightRow: vi.fn(), syncProductionWindow: vi.fn(), prefillLead: vi.fn(),
-      syncChips: vi.fn(), renderMatrixOptimumCard: vi.fn(), monthlyBill: () => 0, obstructionRings: () => [], obstructionClearances: () => [], setStatus: vi.fn() };
-    const opt = createOptimizer(ctx, deps as unknown as Parameters<typeof createOptimizer>[1]);
-    opt.liveResolveFlat(); // close() : le toit vient d'être fermé
-    const note = () => document.getElementById('rp9-need-note')!.textContent ?? '';
-    const kwc = () => (document.getElementById('rp9-reco-kwc')!.textContent ?? '').replace(/\s*kWc$/, '');
-    return { ctx, opt, dessinee: () => dessinee, note, kwc, fin: () => { g.document = avant; } };
-  };
-  const ERP = (origine: string | null, roofLayout: unknown = null) => ({ chiffrage: null, rendementPvgis: null, hydrate: { devis: payload(origine, roofLayout) } });
-
-  it('cible 8 tirée de la facture, toit qui en tient plus : 8 posés et DITS ; « + » ⇒ 9 et la phrase ne prétend plus la facture', () => {
-    const a = fermer(12, 8, ERP('factures'));
-    try {
-      expect(a.dessinee()).toBe(8);
-      expect(a.note()).toBe(`Posé d’après les factures du lead : 8 panneaux · ${a.kwc()} kWc — ajustez si besoin.`);
-      a.ctx.neededPanels = 9; // « + »
-      a.opt.liveResolveFlat();
-      expect(a.dessinee()).toBe(9);
-      expect(a.note()).not.toContain('d’après');
-      expect(serializeLayout(a.ctx, null).zones[0].geometry!.count).toBe(9);
-    } finally { a.fin(); }
-  });
-
-  it('pose tenue (le commercial a déplacé ou enregistré) : le recalcul de fond ne re-pose rien', async () => {
-    const a = fermer(12, 8, ERP('factures'));
-    try {
-      const cellules = a.ctx.layoutPlan!.grid.panels;
-      a.ctx.layoutState = createLayoutState(cellules, 7); // un panneau retiré à la main : 7
-      await a.opt.computeMatrixPvgis();
-      a.opt.liveResolveFlat(false);
-      expect(serializeLayout(a.ctx, null).zones[0].geometry!.count).toBe(7);
-    } finally { a.fin(); }
-  });
-
-  it('toit trop petit pour la cible : ce qui tient est posé, et l’écart est dit', () => {
-    const a = fermer(5, 4, ERP('factures'));
-    try {
-      const n = a.dessinee();
-      expect(n).toBeGreaterThan(0);
-      expect(n).toBeLessThan(8);
-      expect(a.note()).toMatch(new RegExp(`^Posé d’après les factures du lead : ${n} panneaux · ${a.kwc()} kWc sur 8 — seuls ${n} tiennent .+ ; ajustez si besoin\\.$`));
-    } finally { a.fin(); }
-  });
-
-  it('devis lié : « Posé d’après le devis lié » ; taille souhaitée du lead : dite telle', () => {
-    for (const [origine, mot] of [['devis', 'le devis lié'], ['lead', 'la taille souhaitée sur la fiche du lead']]) {
-      const a = fermer(12, 8, ERP(origine));
-      try {
-        expect(a.dessinee()).toBe(8);
-        expect(a.note().startsWith(`Posé d’après ${mot} : 8 panneaux`)).toBe(true);
-      } finally { a.fin(); }
-    }
-  });
-
-  it('T4-X8-012 (une cible) — la note nomme la MÊME source que la carte (même table) ; un payload sans ces mots garde le repli d’avant ; site public octet pour octet', () => {
-    // la tête de la note dit la source de la carte « Cible — panneaux » (« Factures du lead ») après « d’après » : « les factures du lead »
-    const a = fermer(5, 4, ERP('factures'));
-    try { expect(a.note().startsWith('Posé d’après les factures du lead : ')).toBe(true); } finally { a.fin(); }
-    // payload sans les mots de la table (jamais produit par l'ERP d'aujourd'hui) : le repli, texte d'avant
-    const sansMots = fermer(12, 8, { chiffrage: null, rendementPvgis: null, hydrate: { devis: { ...payload('factures'), libelleOrigineCible: undefined, libelleApresOrigineCible: undefined } } });
-    try { expect(sansMots.note()).toBe(`Posé d’après la facture : 8 panneaux · ${sansMots.kwc()} kWc — ajustez si besoin.`); } finally { sansMots.fin(); }
-    // site public : le texte est le même avec ou sans les mots de l'ERP dans le payload (aucune note « d'après », aucun « cible »)
-    const sans = fermer(12, 8, { rendementPvgis: null, hydrate: { devis: { ...payload('factures'), libelleOrigineCible: undefined, libelleApresOrigineCible: undefined } } });
-    const avec = fermer(12, 8, { rendementPvgis: null, hydrate: { devis: payload('factures') } });
-    try {
-      expect(avec.note()).toBe(sans.note());
-      expect(avec.note()).not.toMatch(/d’après|cible/);
-    } finally { sans.fin(); avec.fin(); }
-  });
-
-  it('jumeaux inchangés : pose déjà enregistrée, aucune origine servie, site public', () => {
-    const posee = { schema_version: 2, zones: [{ id: 'z1', vertices: rectRing(12, 8), geometry: { count: 8, panels: [{ cx: 0, cy: 0 }] } }] };
-    for (const opts of [ERP('factures', posee), ERP(null), { rendementPvgis: null, hydrate: { devis: payload('factures') } }]) {
-      const a = fermer(12, 8, opts);
-      try { expect(a.note()).not.toContain('d’après'); } finally { a.fin(); }
-    }
-  });
-
-  it('ACAL1448 — « 2 pans » sur un toit posé : le premier pan (le mieux exposé) garde la taille, tous gardent le module', () => {
-    const pans = [{ id: 'area-2', neededPanels: 0, neededAuto: true }, { id: 'area-3', neededPanels: 0, neededAuto: true, existant: false }];
-    heriterDuPanDecoupe({ moduleId: 'produit-710' }, { neededPanels: 5, neededAuto: false }, pans as never, true);
-    expect(pans).toEqual([
-      { id: 'area-2', neededPanels: 5, neededAuto: false, moduleId: 'produit-710' },
-      { id: 'area-3', neededPanels: 0, neededAuto: true, existant: false, moduleId: 'produit-710' },
-    ]);
-    const publics = [{ id: 'area-2', neededPanels: 0, neededAuto: true }];
-    heriterDuPanDecoupe({ moduleId: 'produit-710' }, { neededPanels: 5, neededAuto: false }, publics as never, false); // site public : rien
-    expect(publics).toEqual([{ id: 'area-2', neededPanels: 0, neededAuto: true }]);
   });
 });

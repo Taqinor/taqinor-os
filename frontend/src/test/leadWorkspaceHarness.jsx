@@ -33,7 +33,7 @@ export function renderLeadWorkspace(props = {}, userId = 42, auth = {}) {
 export async function echecReseauAutosaveVille(lead) {
   crmApi.updateLead.mockRejectedValueOnce({ response: { status: 503 } })
   renderLeadWorkspace({ lead })
-  await waitFor(() => expect(crmApi.getLead).toHaveBeenCalled())
+  await waitFor(() => expect(crmApi.getLead.mock.calls.length).toBeGreaterThan(0))
   fireEvent.change(document.querySelector('#lf-ville'), { target: { value: 'Rabat' } })
   await waitFor(
     () => expect(screen.getByRole('button', { name: /Réessayer/ })).toBeInTheDocument(),

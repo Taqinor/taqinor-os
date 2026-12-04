@@ -3589,47 +3589,7 @@ export function roofLayoutOutlineLatLng(layout: RoofLayout | null): Array<[numbe
 // illustrative « votre toit, vos panneaux », pas une étude technique.
 // ════════════════════════════════════════════════════════════════════════════
 
-/** Watt-crête d'un panneau — même constante que le reste du site (roofPro2). */
-export const CAPTURE_PANEL_WATT = 720;
-
-/**
- * WJ2 — Construit un RoofLayout à un seul pan (plat, plein sud illustratif)
- * depuis un contour de toit `[[lat,lng],…]` (≥ 3 sommets, tel que renvoyé par
- * `onCaptureChange`) et un kWc cible (estimation WJ1). Renvoie `null` si le
- * contour n'a pas assez de sommets ou si le kWc n'est pas un nombre positif —
- * la page dégrade alors proprement (pas de bouton « voir les panneaux »).
- */
-export function capturePreviewLayout(
-  outlineLatLng: Array<[number, number]>,
-  kwc: number | null,
-): RoofLayout | null {
-  if (!Array.isArray(outlineLatLng) || outlineLatLng.length < 3) return null;
-  if (!Number.isFinite(kwc) || (kwc as number) <= 0) return null;
-  const vertices: Array<[number, number]> = [];
-  for (const pt of outlineLatLng) {
-    if (!Array.isArray(pt) || pt.length < 2) continue;
-    const [lat, lng] = pt;
-    if (!isFiniteNum(lat) || !isFiniteNum(lng)) continue;
-    vertices.push([lng, lat]); // RoofLayoutZone attend [lng,lat]
-  }
-  if (vertices.length < 3) return null;
-  const neededPanels = Math.max(1, Math.ceil(((kwc as number) * 1000) / CAPTURE_PANEL_WATT));
-  return {
-    version: 1,
-    zones: [
-      {
-        id: 'capture-preview',
-        label: 'Votre toit',
-        vertices,
-        obstacles: [],
-        roofType: 'flat',
-        pitchDeg: 0,
-        facingAzimuthDeg: 176, // plein sud illustratif — aucune boussole réelle à cette étape
-        neededPanels,
-      },
-    ],
-  };
-}
+export { CAPTURE_PANEL_WATT, capturePreviewLayout } from './propositionCapture';
 
 // ════════════════════════════════════════════════════════════════════════════
 // WJ26 — « Tout est expliqué » : légende + annotations + visite guidée autour

@@ -94,3 +94,14 @@ class FusionZeroTests(TestCase):
         for champ in ('inclinaison_deg', 'nb_etages'):
             self.assertNotIn(activity.TRACKED_FIELDS.get(champ, champ),
                              combles)
+
+    def test_note_de_fusion_nomme_le_nom_complet(self):
+        # Décision du 27/11 : la note de l'absorbé porte le nom, jamais le login.
+        User.objects.filter(pk=self.user.pk).update(
+            first_name='Meryem', last_name='Alaoui')
+        self.user.refresh_from_db()
+        survivant, absorbe = self._lead(), self._lead()
+        merge_leads(survivant, [absorbe], self.user)
+        absorbe.refresh_from_db()
+        self.assertIn(f'{survivant.id} par Meryem Alaoui]', absorbe.note)
+        self.assertNotIn('acrm13-resp', absorbe.note)

@@ -2503,6 +2503,7 @@
      "par_poste": [
       {
        "kwh_evites": 33125,
+       "libelle": "Énergie tranche 2",
        "mad": 47176.33,
        "mad_ttc": 56610.27,
        "poste": "tranche_2",
@@ -2517,6 +2518,7 @@
     "facture_apres": {
      "energie_par_poste": [
       {
+       "libelle": "Énergie, toutes tranches",
        "mad_ht": 55074.47,
        "mad_ttc": 66087.81,
        "poste": "tranche_1+tranche_2"
@@ -2527,6 +2529,7 @@
     "facture_avant": {
      "energie_par_poste": [
       {
+       "libelle": "Énergie, toutes tranches",
        "mad_ht": 102250.8,
        "mad_ttc": 122698.08,
        "poste": "tranche_1+tranche_2"
@@ -2739,26 +2742,26 @@
     },
     {
      "cle": "base_taille",
-     "source": "coût de vente HT ÷ économie HT (la base HT/TTC du document suit D-CIQ-3, economie_ci)",
+     "source": "coût de vente HT ÷ économie HT (la base HT/TTC du document suit celle de l'économie)",
      "statut": "estimation",
      "valeur": "HT"
     },
     {
      "cle": "pas_kwc",
-     "source": "D-CIQ-2",
+     "source": "taille étudiée par tranches de 5 kWc",
      "statut": "source",
      "valeur": 5
     },
     {
      "cle": "horizon_marginal_annees",
-     "source": "horizon marginal C&I unique, panneaux et batteries — 10 ans (moteur_ci/taille.py HORIZON_MARGINAL_CI ; D-CIQ-2 du 25/08, confirmé par le fondateur le 30/10/2026)",
+     "source": "un ajout (une tranche de 5 kWc de panneaux, ou une batterie) n'est retenu que s'il se rembourse en 10 ans au plus par l'économie qu'il ajoute — même règle pour les panneaux et les batteries (décision fondateur du 25/08, confirmée le 30/10/2026)",
      "statut": "source",
      "valeur": 10
     },
     {
      "cle": "taille_explicite_kwc",
-     "source": "D-QJR5-13 — taille saisie souveraine",
-     "statut": "declare",
+     "source": "taille calculée à la création (règle des 10 ans), relue sur les lignes du devis",
+     "statut": "calcule",
      "valeur": 35.5
     },
     {
@@ -2899,6 +2902,7 @@
       "par_poste": [
        {
         "kwh_evites": 922,
+        "libelle": "Énergie tranche 1",
         "mad": 1163.22,
         "mad_ttc": 1395.83,
         "poste": "tranche_1",
@@ -2907,6 +2911,7 @@
        },
        {
         "kwh_evites": 68691,
+        "libelle": "Énergie tranche 2",
         "mad": 97829.49,
         "mad_ttc": 117392.64,
         "poste": "tranche_2",
@@ -2921,6 +2926,7 @@
      "facture_apres": {
       "energie_par_poste": [
        {
+        "libelle": "Énergie, toutes tranches",
         "mad_ht": 3258.09,
         "mad_ttc": 3909.62,
         "poste": "tranche_1+tranche_2"
@@ -2931,6 +2937,7 @@
      "facture_avant": {
       "energie_par_poste": [
        {
+        "libelle": "Énergie, toutes tranches",
         "mad_ht": 102250.8,
         "mad_ttc": 122698.08,
         "poste": "tranche_1+tranche_2"
@@ -3230,7 +3237,7 @@
        {
         "cle": "horizon_ans",
         "saisie_le": null,
-        "source": "D-CIQ-10 : 25 ans",
+        "source": "horizon d'analyse : 25 ans",
         "valeur": 25
        },
        {
@@ -3518,7 +3525,7 @@
        {
         "cle": "horizon_ans",
         "saisie_le": null,
-        "source": "D-CIQ-10 : 25 ans",
+        "source": "horizon d'analyse : 25 ans",
         "valeur": 25
        },
        {
@@ -3627,7 +3634,7 @@
        "cumul_mad": 1784775.35
       }
      ],
-     "motif_base": "statut TVA non déclaré : les deux bases sont montrées (HT et TTC, D-CIQ-3)",
+     "motif_base": "statut TVA non déclaré : les deux bases sont montrées (HT et TTC)",
      "om": {
       "montant_mad_an": null,
       "source": "aucune option O&M sur le devis — aucune charge annuelle",
@@ -5636,23 +5643,42 @@
    "valeurs": {
     "batterie_souhaitee": null,
     "bill_kwh": null,
+    "categorie_commerciale": "boulangerie",
+    "compteur_puissance_kva": null,
     "conso_mensuelle_kwh": "6000",
+    "contrat_electricite": null,
+    "equipements_hors_horaires": null,
     "ete_differente": false,
     "facture_ete": null,
     "facture_hiver": null,
+    "fermeture_mois": null,
     "gps_lat": null,
     "gps_lng": null,
+    "heure_debut": 7,
+    "heure_fin": 21,
     "inclinaison_deg": null,
+    "jours_ouverture": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7
+    ],
     "orientation": null,
     "pompe_actuelle_cv": null,
     "pompe_alim_actuelle": null,
     "pompe_debit_m3h": null,
     "pompe_hmt_m": null,
     "raccordement": "triphase",
+    "regime_equipes": null,
+    "reponses_categorie": null,
     "structure_pref": null,
     "structure_produit": null,
     "surface_toiture_m2": "200",
     "taille_souhaitee_kwc": null,
+    "tva_recuperable": null,
     "type_installation": "commercial",
     "type_toiture": "bac_acier",
     "ville": "Casablanca",

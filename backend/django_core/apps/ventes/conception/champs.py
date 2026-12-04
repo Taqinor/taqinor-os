@@ -64,6 +64,8 @@ _CI = _LIEU + (
     # Informations (alertes internes : groupe, PV existant, cos φ, export).
     'groupe_electrogene', 'groupe_kva', 'groupe_litres_mois',
     'groupe_depense_mad_mois', 'pv_existant_kwc', 'cos_phi', 'export_ue_declare',
+    # ACAL1227 — facture d'été saisie mais non lue (``alerte_facture_ete_non_lue``).
+    'facture_ete', 'ete_differente',
     # Tracé du toit (bornes de taille, ``dimensionnement_devis``).
     'roof_outline',
 ) + _SOUHAITS

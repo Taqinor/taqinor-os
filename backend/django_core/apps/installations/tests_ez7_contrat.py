@@ -38,6 +38,7 @@ class TestEz7Forme(SimpleTestCase):
         self.assertEqual(src.count('def transition_block_reason('), 1)
         self.assertIn('signature_client_requise(intervention)', src)
         # Le drapeau est lu via CompanyProfile (company-scopé), jamais un
-        # réglage global.
+        # réglage global. Lecture sans création (``lire``, ACON30) : une
+        # lecture de réglage n'écrit jamais le profil.
         helper = src.split('def signature_client_requise(')[1]
-        self.assertIn('CompanyProfile.get(company)', helper)
+        self.assertIn('CompanyProfile.lire(company)', helper)

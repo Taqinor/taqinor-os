@@ -736,7 +736,7 @@ export const ALL_HOOKS = [
   'cal-diff-versions-ligne',
   'cal-diff-versions-rappel',
   'cal-diff-versions-tableau',
-  // atelier/Projet.jsx
+  // atelier/PanneauProjet.jsx
   'cal-projet',
   'cal-projet-annuler',
   'cal-projet-apercu',
@@ -969,6 +969,14 @@ export const ALL_HOOKS = [
   'cal-panneaux-disposition',
   'cal-toit-plat-confirme',
   'cal-doc-sorties-apercu',
+  // ── Lot 10 (hooks lus par les tests d'écran de la coque) ──
+  'cal-catalogue-illisible',
+  'cal-etape-panneaux',
+  'cal-a-regler-module',
+  'cal-puce-simulation-incomplete',
+  'cal-res-poste-motif',
+  'cal-res-mois-sans-conso',
+  'cal-resultats-pied-motif',
 ]
 
 function readDoc() {

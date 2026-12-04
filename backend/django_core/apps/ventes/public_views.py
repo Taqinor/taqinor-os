@@ -606,12 +606,10 @@ def _safe_roof_layout(devis) -> dict | None:
             zone["geometry"] = geometrie
         zones.append(zone)
 
-    # Totaux GÉOMÉTRIQUES uniquement (kWc, panneaux, production) — pas savings.
-    _res = layout.get("result") or {}
-    result = {}
-    for k in ("panels", "kwc", "annualKwh"):
-        if isinstance(_res, dict) and _res.get(k) is not None:
-            result[k] = _res.get(k)
+    # Totaux GÉOMÉTRIQUES uniquement (kWc, panneaux, production) — pas savings ;
+    # ACAL1240 — pans « existant » marqués, leurs modules non vendus (``totaux_publics``).
+    from .calepinage_options import totaux_publics
+    zones, result = totaux_publics(layout, zones)
 
     safe = {}
     if pans:

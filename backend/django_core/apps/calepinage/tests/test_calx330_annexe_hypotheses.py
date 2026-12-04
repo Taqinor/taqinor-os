@@ -32,8 +32,10 @@ from apps.calepinage.services.rapport import (
     construire_rapport, html_de_rapport, sections_declarees,
 )
 from apps.calepinage.services.rapport.annexe_hypotheses import (
-    SOURCE_NON_RENSEIGNEE, html_de_section,
+    SOURCE_NON_RENSEIGNEE, _grandeur_en_clair, html_de_section,
 )
+
+from apps.calepinage.services.rapport.champs_lisibles import champ_en_clair
 
 RACINE_APP = pathlib.Path(__file__).resolve().parents[1]
 
@@ -161,15 +163,36 @@ class NonCalculeTest(unittest.TestCase):
     def test_une_grandeur_omise_apparait_avec_le_motif_du_service(self):
         declarees = {s['code']: s for s in sections_declarees()}
         motif_production = declarees['production']['motif_si_absent']
-        self.assertIn('production.total.p50_kwh', self.non_calcule)
+        self.assertIn('<td>production annuelle P50 (kWh)</td>',
+                      self.non_calcule)
+        self.assertNotIn('production.total.p50_kwh', self.non_calcule)
         self.assertIn(escape(motif_production), self.non_calcule)
 
     def test_toutes_les_grandeurs_manquantes_sont_listees(self):
-        for chemin in ('production.total.p50_kwh', 'production.mensuel[]',
-                       'ombrage.par_pan[]', 'electrique.chainage',
-                       'electrique.verdicts[]', 'electrique.onduleurs[]'):
+        # ACAL1716 : le document nomme la grandeur en clair, jamais par son
+        # chemin de données.
+        libelles = {
+            'production.total.p50_kwh': 'production annuelle P50 (kWh)',
+            'production.mensuel[]': 'production mois par mois',
+            'ombrage.par_pan[]': 'ombrage pan par pan',
+            'electrique.chainage': 'câblage des chaînes',
+            'electrique.verdicts[]': 'verdicts électriques',
+            'electrique.onduleurs[]': 'onduleurs retenus'}
+        for chemin, libelle in libelles.items():
             with self.subTest(chemin=chemin):
-                self.assertIn(escape(chemin), self.non_calcule)
+                self.assertIn('<td>%s</td>' % escape(libelle),
+                              self.non_calcule)
+                self.assertNotIn(escape(chemin), self.non_calcule)
+
+    def test_toute_grandeur_exigee_a_un_libelle(self):
+        # Un chemin imprimé brut, ou « une donnée », parce que son libellé
+        # manque est un défaut : chaque grandeur exigée a son intitulé.
+        for section in sections_declarees():
+            for chemin in section['entrees_exigees']:
+                with self.subTest(chemin=chemin):
+                    self.assertTrue(champ_en_clair(chemin))
+                    self.assertNotEqual(_grandeur_en_clair(chemin),
+                                        'une donnée')
 
     def test_un_resultat_complet_ne_publie_aucune_omission(self):
         # ACAL1626 — complet = aucune grandeur absente ET aucune étape omise
@@ -208,8 +231,8 @@ class TablesDisjointesTest(unittest.TestCase):
         html = html_de_section(contexte(resultat))
         employees, non_calcule = (table_employees(html),
                                   table_non_calcule(html))
-        self.assertIn('production.total.p50_kwh', non_calcule)
-        self.assertNotIn('production.total.p50_kwh', employees)
+        self.assertIn('<td>production annuelle P50 (kWh)</td>', non_calcule)
+        self.assertNotIn('production annuelle P50 (kWh)', employees)
         # Et un poste RÉELLEMENT employé (la cascade) reste seulement dans
         # la première table.
         self.assertIn('Irradiation sur le plan des modules', employees)

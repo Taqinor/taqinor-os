@@ -522,11 +522,12 @@ class _SpecCommeLigne:
     """
 
     __slots__ = ('index', 'designation', 'produit', 'quantite_manuelle',
-                 '_quantite')
+                 '_quantite', 'role_devis')
 
     def __init__(self, index, spec):
         self.index = index
         self.designation = spec.get('designation') or ''
+        self.role_devis = spec.get('role_devis') or ''
         self.produit = spec.get('produit')
         self.quantite_manuelle = bool(spec.get('quantite_manuelle', False))
         try:
@@ -602,7 +603,7 @@ def _appliquer_preseance_quantite(devis, lignes_in, *, avertissements=None):
         soeurs = [s for s in lignes_in if not (
             deux_options and isinstance(s, dict) and s.get('variante') == 'avec')]
         _reecrire_quantites_soeurs(soeurs, quantite, _affleurants_au_niveau(
-            devis, getattr(devis, 'roof_layout', None)), avertissements=avertissements)
+            devis, getattr(devis, 'roof_layout', None)), avertissements=avertissements, devis=devis)
 
 
 def _dire_ajustement(avertissements, designation, avant, apres, raison):
@@ -632,7 +633,20 @@ def _deux_options(lignes_in):
                for s in lignes_in)
 
 
-def _reecrire_quantites_soeurs(lignes_in, nb_panneaux, affleurants=0, avertissements=None):
+def _categorie_soeur(spec, devis=None):
+    """Lecteurs aval (suite 4) — la catégorie d'une spec sœur : son rôle RANGÉ (``structure_*``
+    → ``structure``) quand ``devis`` le lit (``domain.classe_ligne``), sinon ``classer_produit``
+    comme hier. Le kit de fixation n'a pas de rôle (``core.product_roles.ROLES_DEVIS``)."""
+    from apps.ventes.domain.catalogue import classer_produit
+    from apps.ventes.domain.classe_ligne import role_stocke
+
+    range_ = role_stocke(spec, devis)
+    if range_:
+        return 'structure' if range_.startswith('structure') else range_
+    return classer_produit(spec.get('designation') or '')
+
+
+def _reecrire_quantites_soeurs(lignes_in, nb_panneaux, affleurants=0, avertissements=None, devis=None):
     """QJR4-1 — LES QUANTITÉS SŒURS SUIVENT LE COMPTE DE PANNEAUX RÉÉCRIT.
 
     CE QUI ÉTAIT FAUX. ``_appliquer_preseance_quantite`` ne touchait QUE la
@@ -653,10 +667,12 @@ def _reecrire_quantites_soeurs(lignes_in, nb_panneaux, affleurants=0, avertissem
     commercial a tapée). Lignes de section/note et options non activées :
     hors périmètre, comme pour la dominante.
     """
-    from apps.ventes.domain.catalogue import classer_produit
     from apps.ventes.domain.composition import quantites_derivees_du_compte
 
     derivees = quantites_derivees_du_compte(nb_panneaux, affleurants)  # ACAL927
+    # ACAL1238 — le kit de fixation suit les affleurants comme à la composition (mot-clé de
+    # ``composition_residentielle._kit_de_fixation``, quantité ``min(affleurants, nb)``).
+    kit = min(int(affleurants or 0), int(nb_panneaux or 0))
     for spec in lignes_in:
         if not isinstance(spec, dict):
             continue
@@ -664,7 +680,9 @@ def _reecrire_quantites_soeurs(lignes_in, nb_panneaux, affleurants=0, avertissem
             continue
         if spec.get('optionnelle') or spec.get('quantite_manuelle'):
             continue
-        categorie = classer_produit(spec.get('designation') or '')
+        categorie = _categorie_soeur(spec, devis)
+        if kit > 0 and 'kit de fixation' in (spec.get('designation') or '').lower():
+            categorie, derivees = 'kit', dict(derivees, kit=kit)
         if categorie in derivees:
             if _entier_lisible(spec.get('quantite')) != _entier_lisible(derivees[categorie]):
                 _dire_ajustement(avertissements, spec.get('designation'), spec.get('quantite'),
@@ -672,10 +690,11 @@ def _reecrire_quantites_soeurs(lignes_in, nb_panneaux, affleurants=0, avertissem
             spec['quantite'] = str(derivees[categorie])
 
 
-def _panneaux_par_variante(lignes):
-    """``{variante: nb panneaux}`` de lignes (specs dict ou ``LigneDevis``) :
-    lignes produit non optionnelles que ``classer_produit`` dit ``panneau``."""
+def _panneaux_par_variante(lignes, devis=None):
+    """``{variante: nb panneaux}`` de lignes (specs dict ou ``LigneDevis``) : lignes produit non
+    optionnelles de rôle RANGÉ ``panneau`` (``domain.classe_ligne``), sinon dites panneau par ``classer_produit``."""
     from apps.ventes.domain.catalogue import classer_produit
+    from apps.ventes.domain.classe_ligne import role_de_ligne
 
     def lire(li, champ, defaut=None):
         return li.get(champ, defaut) if isinstance(li, dict) else getattr(li, champ, defaut)
@@ -683,7 +702,7 @@ def _panneaux_par_variante(lignes):
     for li in lignes:
         if (lire(li, 'type_ligne') or 'produit') != 'produit' or lire(li, 'optionnelle'):
             continue
-        if classer_produit(lire(li, 'designation') or '') != 'panneau':
+        if role_de_ligne(li, lambda li=li: classer_produit(lire(li, 'designation') or ''), devis=devis) != 'panneau':
             continue
         try:
             q = int(float(lire(li, 'quantite') or 0))
@@ -703,7 +722,6 @@ def _soeurs_suivent_panneaux_retouches(devis, lignes_in, avertissements=None):
     ``avertissements``. Rien quand le compte de panneaux n'a pas bougé par
     rapport aux lignes en base (un ré-enregistrement à l'identique ne réécrit
     rien) ni sur un devis neuf."""
-    from apps.ventes.domain.catalogue import classer_produit
     if devis is None or getattr(devis, 'pk', None) is None:
         return
     # CI rouge du 25/11 (brouillon C&I recomposé par le moteur : structure « 1 lot » réécrite à
@@ -711,20 +729,20 @@ def _soeurs_suivent_panneaux_retouches(devis, lignes_in, avertissements=None):
     # industriel ou agricole porte les quantités que SON moteur a composées.
     if (getattr(devis, 'mode_installation', None) or 'residentiel') != 'residentiel':
         return
-    avant = _panneaux_par_variante(devis.lignes.all())
-    apres = _panneaux_par_variante(lignes_in)
+    avant = _panneaux_par_variante(devis.lignes.all(), devis)
+    apres = _panneaux_par_variante(lignes_in, devis)
     affleurants = _affleurants_au_niveau(devis, getattr(devis, 'roof_layout', None))
     for variante, nb in apres.items():
         if variante not in avant or avant[variante] == nb or nb <= 0:
             continue
         soeurs = [s for s in lignes_in if isinstance(s, dict)
                   and (s.get('variante') or '') == variante]
-        _reecrire_quantites_soeurs(soeurs, nb, affleurants, avertissements=avertissements)
+        _reecrire_quantites_soeurs(soeurs, nb, affleurants, avertissements=avertissements, devis=devis)
         if avertissements is None:
             continue
         for s in soeurs:
             if (s.get('quantite_manuelle') and not s.get('optionnelle')
-                    and classer_produit(s.get('designation') or '') in ('structure', 'socle')):
+                    and _categorie_soeur(s, devis) in ('structure', 'socle')):
                 avertissements.append(
                     f'« {s.get("designation") or "Ligne"} » : quantité saisie à la main '
                     f'({s.get("quantite")}) gardée pour {nb} panneaux.')
@@ -757,16 +775,22 @@ def cles_etude_de_composition(devis, intention, composition):
     # ``domain/scenario``. Ce site et la resynchronisation la portaient tous
     # deux EN ENTIER, sous deux formulations : les deux appellent désormais la
     # MÊME fonction, sur les mêmes trois faits.
+    # Lecteurs en aval (constat 2) — les trois faits se lisent sur le rôle
+    # ÉMIS par la composition (``composition.roles``, porté par la spec que
+    # l'écrivain range), puis les mots-clés d'hier. Un devis envoyé avant
+    # ``COUPURE_CLASSE_PAR_ROLE`` garde l'expression d'hier (le repli).
+    from apps.ventes.domain.classe_ligne import est
+    paires = list(zip(composition or (), specs_de_composition(composition)))
+
+    def _porte(predicat):
+        return any(est(spec, predicat, lambda s=s: predicat(s.designation), devis=devis)
+                   for s, spec in paires)
     scenario = scenario_servable(
         _scenario_de(intention) == COMPOSITION_LES_DEUX,
-        a_reseau=any(_is_reseau_inverter(s.designation)
-                     for s in (composition or ())),
-        a_hybride=any(_is_hybrid_inverter(s.designation)
-                      for s in (composition or ())),
-        a_batterie=any(_is_battery(s.designation)
-                       for s in (composition or ())),
-        a_offgrid=any(_is_offgrid_inverter(s.designation)
-                      for s in (composition or ())))
+        a_reseau=_porte(_is_reseau_inverter),
+        a_hybride=_porte(_is_hybrid_inverter),
+        a_batterie=_porte(_is_battery),
+        a_offgrid=_porte(_is_offgrid_inverter))
 
     cles = {'scenario': scenario}
     resultat = (intention.layout or {}).get('result') or {}
@@ -904,13 +928,17 @@ def reappliquer_lead(devis, *, user=None, company=None):
     with transaction.atomic():
         avant = debut_de_geste_devis(devis, user)
         ttc_avant = ttc_du_devis(devis)  # AGNR77 — TTC lu AVANT le geste
+        residentiel = (getattr(devis, 'mode_installation', '') or 'residentiel') == 'residentiel'
+        if lead is not None and not residentiel and getattr(devis, 'statut', None) == 'brouillon':
+            _retirer_copies_du_lead(devis, lead)  # ACAL1228 — le lead gagne (un envoyé : inchangé)
         appliquer(devis, IntentionDevis(
             origine=ORIGINE_ECRAN, mode=MODE_RAFRAICHIR, company=company,
             force_etudes=True))
-        if lead is not None and (getattr(devis, 'mode_installation', '')
-                                 or 'residentiel') == 'residentiel':
+        if lead is not None and residentiel:
             avertissements.extend(
                 _reconcilier_sur_le_lead(devis, lead, company, user))
+        elif lead is not None:
+            avertissements.append(PHRASE_TAILLE_CI)
         devis.refresh_from_db()
         # AGNR77 — LA règle d'AGNR49 au nouveau TTC ; dépassement ⇒ 409
         # ``{detail, echeancier}``, tout le geste annulé.
@@ -923,6 +951,29 @@ def reappliquer_lead(devis, *, user=None, company=None):
             corrige = True
     return {'champs_repris': list(champs), 'corrige_apres_envoi': corrige,
             'avertissements': avertissements}
+
+
+#: ACAL1228 — jumelle des « Taille non recalculée » résidentielles, pour un devis C&I.
+PHRASE_TAILLE_CI = ('Taille non recalculée : la taille d\'un devis C&I suit ses lignes ; '
+                    'appliquez une taille pour la recalculer')
+
+
+def _retirer_copies_du_lead(devis, lead):
+    """ACAL1228 — retire de ``etude_params`` les copies « devis » des feuilles que le lead
+    renseigne (``etude_ci.CHEMINS_LEAD`` → ``FEUILLES``) : la couche devis passant devant le
+    lead, le rafraîchissement gardait sinon les horaires d'hier (1x8 au lieu de 3x8)."""
+    from apps.crm.selectors import entrees_ci_du_lead
+    from apps.ventes.domain.etude_ci import CHEMINS_LEAD, FEUILLES, _vide
+
+    params, chemins = dict(devis.etude_params or {}), dict(FEUILLES)
+    for entree in (entrees_ci_du_lead(lead) or {}).get('entrees') or ():
+        tete, _, feuille = (chemins.get(CHEMINS_LEAD.get(entree.get('chemin') or '')) or '').partition('.')
+        bloc = params.get(tete)
+        if bloc is not None and not _vide(entree.get('valeur')) and (not feuille or isinstance(bloc, dict)):
+            params[tete] = {k: v for k, v in bloc.items() if k != feuille} if feuille else None
+    retire = {cle: v or None for cle, v in params.items() if v != (devis.etude_params or {}).get(cle)}
+    if retire:
+        ecrire_etude(devis, proprietaire=PIPELINE, **retire)
 
 
 def _reconcilier_sur_le_lead(devis, lead, company, user):
