@@ -164,7 +164,8 @@ test('CAL33 — les neuf actions exigées par la tâche sont déclarées', () =>
     retenir: /retenirVariante: \(id, varianteId, config\) =>\s*\n?\s*api\.post\(`\$\{pivot\(id\)\}variantes\/\$\{varianteId\}\/retenir\/`, undefined, config\)/,
     comparer: /comparer: \(id\) => api\.get\(`\$\{pivot\(id\)\}comparer\/`\)/,
     moteur: /calculer: \(corps\) => api\.post\('\/calepinage\/moteur\/calculer\/', corps\)/,
-    'generer-devis': /genererDevis: \(id, corps, config\) => api\.post\(`\$\{pivot\(id\)\}generer-devis\/`, corps, config\)/, // T4-X5-007
+    // ACAL1946 : `idempotencyKey` part en en-tête `Idempotency-Key`, le reste de `config` (T4-X5-007) traverse.
+    'generer-devis': /genererDevis: \(id, corps, \{ idempotencyKey, \.\.\.config \} = \{\}\) => api\.post\(`\$\{pivot\(id\)\}generer-devis\/`, corps, \{/,
     'sync-devis': /syncDevis: \(id, corps, config\) => api\.post\(`\$\{pivot\(id\)\}sync-devis\/`, corps, config\)/, // T4-X5-007
   }
   for (const [nom, motif] of Object.entries(attendues)) {
