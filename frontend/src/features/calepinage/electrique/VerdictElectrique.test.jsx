@@ -930,7 +930,7 @@ describe('EtapeElectrique — étape guidée de la coque (maquette Électrique)'
     fireEvent.click(within(carte).getByRole('button', { name: 'Raccorder automatiquement' }))
     const alerte = await within(carte).findByRole('alert')
     await waitFor(() => expect(alerte).toHaveTextContent(manque))
-    expect(alerte).toHaveTextContent('Aucune chaîne formée :')
+    expect(alerte).not.toHaveTextContent('Aucune chaîne formée')
     expect(calepinageApi.calepinages.evaluerElectrique).toHaveBeenCalledWith(7, {})
     expect(alerte).not.toHaveTextContent('module de ce toit')
     expect(alerte).not.toHaveTextContent('pas encore')
@@ -999,6 +999,46 @@ describe('EtapeElectrique — étape guidée de la coque (maquette Électrique)'
       expect(alerte).not.toHaveTextContent('Aucun panneau posé')
       fireEvent.click(within(carte).getByRole('button', { name: 'Ouvrir les fiches équipements' }))
       expect(new URLSearchParams(screen.getByTestId('temoin-url').textContent).get('onglet')).toBe('fiches')
+    })
+
+    // D-ACAL-169 (rejeu 4) — les phrases EXACTES du serveur (`resoudre_materiel`, `chaines.py::_manquantes`).
+    const SANS_ONDULEUR = ['onduleur : puissance AC nominale (kW)', 'onduleur : tension maximale absolue (V)',
+      'onduleur non désigné — désignez-le dans l\'onglet Matériel électrique']
+    const lancer = async (manquantes) => {
+      servirEtape()
+      calepinageApi.calepinages.enregistrerEntreeElectrique.mockResolvedValue({ data: { electrique: { affectation: [] } } })
+      calepinageApi.calepinages.evaluerElectrique.mockResolvedValue({ data: { ...VIDE, manquantes } })
+      const carte = rendreEtape({ enregistrerAvant: vi.fn().mockResolvedValue(true), aDesRetouches: () => false })
+      cliquer(carte)
+      const alerte = await within(carte).findByRole('alert')
+      await waitFor(() => expect(alerte.textContent.length).toBeGreaterThan(0))
+      return { carte, alerte }
+    }
+
+    it('rejeu 4 — aucun onduleur désigné ⇒ « Aucun onduleur n’est choisi », jamais « fiche incomplète » ni les fiches', async () => {
+      const { carte, alerte } = await lancer(SANS_ONDULEUR)
+      await waitFor(() => expect(alerte).toHaveTextContent(
+        'Aucun onduleur n’est choisi : choisissez-le dans le menu « Onduleur » ci-dessous, puis relancez « Raccorder automatiquement ».'))
+      expect(alerte).not.toHaveTextContent('incomplète')
+      expect(alerte).not.toHaveTextContent('Matériel électrique')
+      expect(alerte).not.toHaveTextContent('Aucune chaîne formée')
+      expect(within(carte).queryByRole('button', { name: 'Ouvrir les fiches équipements' })).toBeNull()
+    })
+
+    it('rejeu 4 — fiche de l’onduleur réellement incomplète ⇒ elle nomme l’onduleur, sans bouton vers les fiches du module', async () => {
+      const nom = entree().materiel.onduleur.designation
+      const { carte, alerte } = await lancer(['onduleur : puissance AC nominale (kW)'])
+      await waitFor(() => expect(alerte).toHaveTextContent(`La fiche de l’onduleur « ${nom} » est incomplète`))
+      expect(alerte).not.toHaveTextContent('Fiches équipements')
+      expect(alerte).not.toHaveTextContent('puissance AC')
+      expect(within(carte).queryByRole('button', { name: 'Ouvrir les fiches équipements' })).toBeNull()
+    })
+
+    it('rejeu 4 — une raison inconnue est montrée telle que servie, sans cause devinée', async () => {
+      const { carte, alerte } = await lancer(['Courant d’entrée supérieur à la limite de l’onduleur.'])
+      await waitFor(() => expect(alerte).toHaveTextContent('Courant d’entrée supérieur à la limite de l’onduleur.'))
+      expect(alerte.textContent).toBe('Courant d’entrée supérieur à la limite de l’onduleur.')
+      expect(within(carte).queryByRole('button', { name: 'Ouvrir les fiches équipements' })).toBeNull()
     })
   })
 

@@ -63,20 +63,39 @@ const PHRASE_ENREGISTRER_POSE = 'Enregistrez la pose : le raccordement automatiq
 const FICHE_MANQUANTE = /^(module|onduleur)(?: « (.+?) »)? : /
 const DE_LA_FICHE = { module: 'du module', onduleur: 'de l’onduleur' }
 
-/** Les causes dites au vendeur : une fiche incomplète est NOMMÉE (nom servi : la manquante, sinon le matériel résolu
-    d'`entree-electrique`), jamais la liste brute de ses champs ; un rôle absent (« module ») dit le geste. */
+/* Le matériel absent SERVI par `resoudre_materiel` (`services/electrique.py`, LIBELLES_ROLES + GESTE_DESIGNATION) : le texte
+   exact du serveur, sans code. Une fiche « incomplète » d'un rôle absent n'est qu'une conséquence : jamais dite. */
+const ABSENT_SERVI = /^(module PV|onduleur) (non désigné — désignez-le dans l'onglet Matériel électrique|introuvable dans le catalogue de la société)$/
+const AUCUN_ONDULEUR = 'Aucun onduleur n’est choisi : choisissez-le dans le menu « Onduleur » ci-dessous, '
+  + 'puis relancez « Raccorder automatiquement ».'
+
+/** Les causes dites au vendeur, UNE cause par ligne : le matériel non désigné d'abord (avec le geste de CET écran), puis
+    une fiche incomplète NOMMÉE (jamais la liste brute de ses champs), puis le reste tel que servi. Le bouton des fiches
+    n'est proposé que pour le module : « Fiches équipements » n'y montre pas l'onduleur. */
 function causesLisibles(causes, materiel) {
+  const absents = new Set()
+  const designer = []
   const fiches = new Map()
   const autres = []
   causes.forEach((c) => {
-    if (c === 'module' || c === 'onduleur') { autres.push(causeSansChaine([c])); return }
+    const a = ABSENT_SERVI.exec(c)
+    if (!a) return
+    const role = a[1] === 'onduleur' ? 'onduleur' : 'module'
+    absents.add(role)
+    if (a[2].startsWith('non')) designer.push(role === 'onduleur' ? AUCUN_ONDULEUR : causeSansChaine(['module']))
+  })
+  causes.forEach((c) => {
+    if (ABSENT_SERVI.exec(c)) { if (!ABSENT_SERVI.exec(c)[2].startsWith('non')) autres.push(c); return }
+    if (c === 'module' || c === 'onduleur') { if (!absents.has(c)) autres.push(causeSansChaine([c])); return }
     const m = FICHE_MANQUANTE.exec(c)
     if (!m) { autres.push(c); return }
+    if (absents.has(m[1])) return
     const nom = m[2] || materiel?.[m[1]]?.designation || null
+    const fin = m[1] === 'module' ? ' Complétez-la dans « Fiches équipements ».' : ''
     fiches.set(`${m[1]}|${nom ?? ''}`, `La fiche ${DE_LA_FICHE[m[1]]}${nom ? ` « ${nom} »` : ''} est incomplète : `
-      + 'aucune chaîne n’est calculée sans elle. Complétez-la dans « Fiches équipements ».')
+      + `aucune chaîne n’est calculée sans elle.${fin}`)
   })
-  return { phrases: [...new Set([...fiches.values(), ...autres])], fiche: fiches.size > 0 }
+  return { phrases: [...new Set([...designer, ...fiches.values(), ...autres])], fiche: [...fiches.keys()].some((k) => k.startsWith('module|')) }
 }
 
 /* Maquette Électrique (22/11) — LA BARRE D'ACTIONS POSÉE SUR LA CARTE (`cal-elec-actions-carte`).
@@ -134,7 +153,7 @@ export function BarreRaccordement({
                 : null
               const lues = causesLisibles(causes, materiel)
               setFicheIncomplete(lues.fiche)
-              setRefus(['Aucune chaîne formée :', ...lues.phrases])
+              setRefus(lues.phrases)
               return undefined
             }
             return Promise.resolve(calepinageApi.calepinages.entreeElectrique?.(calepinageId))
