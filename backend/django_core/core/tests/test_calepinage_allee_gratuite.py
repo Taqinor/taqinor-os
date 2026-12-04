@@ -85,6 +85,21 @@ class QuandRienNEstGratuit(unittest.TestCase):
         self.assertLessEqual(resultat.allee_max_m, 0.61)
 
 
+class QuandLaBandeUtileEstVide(unittest.TestCase):
+    def test_un_toit_de_3_par_1_5_avec_retraits_de_80_cm_ne_leve_pas(self):
+        """Remplir sur ce toit répondait 500 (« allée négative »)."""
+        rives = Rives(laterale_m=0.80, extremite_m=0.80)
+        surface = SurfaceRectangle(repere="PETIT", longueur_m=3.0,
+                                   largeur_m=1.5, rives=rives)
+        parametres = Parametres(kits=(KIT_AO_PORTRAIT,), rives=rives,
+                                allee_m=0.60, pas_recherche_m=0.01)
+        resultat = chercher_allee_gratuite(surface, parametres)
+        self.assertEqual(resultat.compte_reference, 0)
+        self.assertEqual(resultat.compte_publiable, 0)
+        self.assertFalse(resultat.gratuite)
+        self.assertAlmostEqual(resultat.allee_publiable_m, 0.60, delta=1e-9)
+
+
 class SeuilsDeMargesPersonnalises(unittest.TestCase):
     def test_des_seuils_severes_refusent_l_allee_large(self):
         resultat = chercher_allee_gratuite(
