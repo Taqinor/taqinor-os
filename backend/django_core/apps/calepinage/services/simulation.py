@@ -1129,6 +1129,18 @@ def _plan_avec_le_site(plan, site):
 #: chiffre de production n'en dépend.
 ECHEANCE_APPELS_FACULTATIFS_S = 90
 
+#: Lot 11 (durée) — la progression publiée à chaque étape FRANCHIE de
+#: :func:`simuler_calepinage` (la tâche a déjà posé 5 %). Des repères d'étape,
+#: pas une estimation du temps restant ; 100 reste posé par la tâche à la fin.
+PROGRESSION_PAR_ETAPE = {
+    'meteo_reference': 20,
+    'chaine': 40,
+    'comparaisons': 60,
+    'module_et_batterie': 70,
+    'validation': 85,
+    'enregistrement': 90,
+}
+
 
 def _reponse_pvcalculation(client, plan, site, decision, cascade, kwc,
                            echeance=None):
@@ -1447,7 +1459,7 @@ def _parties_et_projection(blocs, document, projection, contexte, maintenant):
 
 def simuler_calepinage(calepinage, *, forcer=False, client=None,
                        maintenant=None, enregistrer=True, materiel=None,
-                       reglages=None, variante=None):
+                       reglages=None, variante=None, progression=None):
     """Simule le calepinage et ÉCRIT le résultat — le seul chemin (D-CALX 4).
 
     Args:
@@ -1467,6 +1479,9 @@ def simuler_calepinage(calepinage, *, forcer=False, client=None,
             contexte est construit sur ``variante.roof_layout`` avec les
             pertes et réglages du calepinage, et le résultat est écrit par
             FUSION SUR LA VARIANTE — ``Calepinage.resultat`` reste intact.
+        progression: Lot 11 (durée) — appelée avec le pourcentage de chaque
+            étape FRANCHIE (:data:`PROGRESSION_PAR_ETAPE`), jamais 100 : la
+            tâche seule clôt le job.
 
     Returns:
         dict — ``{deja_calcule: True, calcule_le, hash_entree, detail}`` quand
@@ -1480,6 +1495,10 @@ def simuler_calepinage(calepinage, *, forcer=False, client=None,
     """
     depart = time.monotonic()
     echeance = depart + ECHEANCE_APPELS_FACULTATIFS_S  # Lot 11 (durée)
+
+    def franchie(etape):
+        if progression is not None:
+            progression(PROGRESSION_PAR_ETAPE[etape])
     if variante is not None and not isinstance(
             getattr(variante, 'roof_layout', None), dict):
         raise SimulationRefusee(
@@ -1543,6 +1562,7 @@ def simuler_calepinage(calepinage, *, forcer=False, client=None,
     contexte['plan'] = reference
     _poser_horizontale(contexte, client=client, decision=decision,
                        fichier=fichier, compteur=compteur, plan=reference)
+    franchie('meteo_reference')
 
     ecrit = {}
     sorties = {}
@@ -1566,6 +1586,7 @@ def simuler_calepinage(calepinage, *, forcer=False, client=None,
         # ACAL126 — un horizon illisible, PVGIS indisponible pour un pan, un
         # σ saisi illisible : un refus NOMMÉ, jamais une exception brute.
         raise _refus_nomme(refus) from refus
+    franchie('chaine')
     # ACAL49 — la « borne haute » ouvre les avertissements (D-ACAL-7).
     entete = _annoter_cascade(blocs, cascade, contexte)
     blocs['meteo'] = site_dit(ecrit['meteo'], site)  # T4-U1-003
@@ -1580,6 +1601,7 @@ def simuler_calepinage(calepinage, *, forcer=False, client=None,
     _appels_complementaires_pvgis(blocs, client, reference, decision,
                                   fichier, compteur, meta['document'],
                                   echeance=echeance)
+    franchie('comparaisons')
     identite = _relayer_fichier_meteo(blocs['meteo'], fichier, provenance)
 
     # 3. LA SIMULATION MODULE PAR MODULE (CALX182).
@@ -1623,6 +1645,7 @@ def simuler_calepinage(calepinage, *, forcer=False, client=None,
     # batterie_soc_pct, reseau_import_kwh et reseau_export_kwh (l'export CSV
     # les promet « pour refaire le calcul »), sous la MÊME borne de volume.
     blocs['serie_horaire'] = bloc_serie_horaire(serie_site)
+    franchie('module_et_batterie')
 
     # 5. INCERTITUDE, PERFORMANCE, ÉCART PVGIS, PROJECTION.
     total = blocs['production'].get('total') or {}
@@ -1664,6 +1687,7 @@ def simuler_calepinage(calepinage, *, forcer=False, client=None,
         serie_reference, contexte, reponse_pvgis, kwc=meta['kwc'],
         maintenant=maintenant, sortie=serie_production, cascade=cascade)
     _ajouter_avertissement(blocs, blocs['validation'].get('avertissement'))
+    franchie('validation')
 
     projection = tableau_pluriannuel(
         total.get('p50_kwh'), contexte,
@@ -1694,6 +1718,7 @@ def simuler_calepinage(calepinage, *, forcer=False, client=None,
         'calcule_le': calcule_le,
         'duree_s': round(time.monotonic() - depart, 3),
     }
+    franchie('enregistrement')
     if enregistrer and variante is not None:
         # ACAL112 — la fusion PROPRE à la variante (jamais celle du
         # calepinage) : relue sous verrou de ligne, clés fusionnées.

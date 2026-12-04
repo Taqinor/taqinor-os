@@ -372,8 +372,11 @@ def simuler_calepinage(job_id=None, company_id=None, calepinage_id=None,
         return {'statut': 'failed', 'motif': motif_livraison}
     job.marquer_progression(5)
     try:
+        # Lot 11 (durée) — chaque étape franchie avance la barre (elle restait
+        # figée au début pendant toute la simulation).
         rendu = service_simulation.simuler_calepinage(
-            calepinage, forcer=bool(forcer), variante=variante)
+            calepinage, forcer=bool(forcer), variante=variante,
+            progression=job.marquer_progression)
     except SimulationRefusee as refus:
         # ACAL126 — l'échec est STRUCTURÉ comme un succès : la charge du
         # cache porte ``elements[0] = {statut, champ, motif}`` que

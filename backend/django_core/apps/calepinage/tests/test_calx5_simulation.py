@@ -698,6 +698,24 @@ class DureeDeLaSimulationTest(SimpleTestCase):
                 depart < echeance <= time.monotonic()
                 + simulation.ECHEANCE_APPELS_FACULTATIFS_S, nom)
 
+    def test_la_progression_avance_a_chaque_etape(self):
+        """La barre restait figée au début pendant ~110 s : chaque étape franchie est publiée,
+        en pourcentages croissants, sans jamais annoncer 100 avant la fin de la tâche."""
+        etapes = []
+        _simuler(progression=etapes.append)
+        self.assertGreaterEqual(len(etapes), 4, etapes)
+        self.assertEqual(etapes, sorted(set(etapes)), etapes)
+        self.assertGreater(etapes[0], 5)
+        self.assertLess(etapes[-1], 100)
+
+    def test_la_tache_passe_la_progression_du_job(self):
+        from apps.calepinage import tasks
+
+        with open(tasks.__file__, encoding='utf-8') as source:
+            texte = source.read()
+        appel = texte.split('service_simulation.simuler_calepinage(', 1)[1].split('except', 1)[0]
+        self.assertIn('progression=job.marquer_progression', appel)
+
 
 class FraicheurTest(SimpleTestCase):
     """``forcer=False`` et empreinte inchangée ⇒ aucun recalcul."""
