@@ -220,7 +220,7 @@ const calepinageApi = {
     // ACAL1946 — une génération dure (≈ 25 s pour un refus, plus pour un devis) : délai propre de 120 s, et
     // `idempotencyKey` (une par demande, la même au renvoi) part en `Idempotency-Key` : jamais deux devis.
     genererDevis: (id, corps, { idempotencyKey, ...config } = {}) => api.post(`${pivot(id)}generer-devis/`, corps, {
-      silencieuxExpiration: true, timeout: 120000, ...config,
+      silencieuxExpiration: true, timeout: 120000, ...config, // parametres-requete:
       ...(idempotencyKey ? { headers: { 'Idempotency-Key': idempotencyKey } } : {}) }),
     syncDevis: (id, corps, config) => api.post(`${pivot(id)}sync-devis/`, corps, config),
 
