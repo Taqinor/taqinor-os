@@ -498,6 +498,26 @@ def controle_pompes_par_variateur(*, pompes=None, variateur=None, mode=None):
 # ═══════════════════════════════════════════════════════════════════════════
 
 NOM_POMPE_EXISTANTE = "Pompe existante conservée"
+#: ACAL1259 — étiquette de la production lue sur le kW dérivé des CV.
+ETIQUETTE_KW_DERIVE_DES_CV = ("puissance de plaque dérivée des CV déclarés "
+                              "(kW à relever sur la plaque)")
+
+
+def _cause_production_omise(declare, panneau, kw_production):
+    """ACAL1259 — la VRAIE cause d'une production omise (pompe existante) :
+    « sans courbe ni débit déclaré » seulement quand aucun débit n'est
+    déclaré ; sinon ce qui manque vraiment."""
+    if not declare:
+        return ("Pompe existante sans courbe ni débit déclaré : production "
+                "d'eau omise (jamais de m³/jour sans courbe).")
+    if panneau is None:
+        manque = "aucun panneau au catalogue, champ non dimensionné"
+    elif kw_production is None:
+        manque = "puissance de plaque en kW inconnue, à relever sur la plaque"
+    else:
+        manque = "champ non dimensionné ou ensoleillement du site indisponible"
+    return ("Pompe existante, débit déclaré : production d'eau omise (%s)."
+            % manque)
 
 
 def _norme_plaque(plaque):
@@ -520,7 +540,8 @@ def pompe_existante(*, plaque, variateurs, panneau=None,
                     profils_horaires=None, e_d_kwh_kwc_mois=None,
                     temperatures=None, salissure_pct=None,
                     agricole_pump_hours=None, mois_critique=None,
-                    coordonnees=None, reponse_pvgis=None, plafond_m3h=None):
+                    coordonnees=None, reponse_pvgis=None, plafond_m3h=None,
+                    kw_derive_en_production=False):
     """AGR118 — pompe existante : aucune ligne pompe, variateur sur la plaque.
 
     * ``plaque`` : ``{kw, tension_v, phases, cv, courant_a}`` (saisie ou
@@ -533,7 +554,10 @@ def pompe_existante(*, plaque, variateurs, panneau=None,
     * kW plaque absent (CV seul) ⇒ alerte « kW de plaque à relever », AUCUN
       variateur choisi : la conversion 0,7355 ne sert qu'à l'affichage ;
     * champ = AGR115 ; production : courbe inconnue ⇒ ``None``, sauf débit
-      DÉCLARÉ de la pompe actuelle ⇒ estimation étiquetée (AGR114).
+      DÉCLARÉ de la pompe actuelle ⇒ estimation étiquetée (AGR114) ;
+    * ``kw_derive_en_production`` (ACAL1259, nouveaux rendus seulement) :
+      CV seul + débit déclaré ⇒ la production et le champ lisent le kW
+      dérivé des CV, étiqueté :data:`ETIQUETTE_KW_DERIVE_DES_CV`.
 
     Rend ``{pompe, variateur, prix_a_renseigner, puissance_retenue, champ,
     production, alertes, hypotheses}`` (formes du contrat
@@ -636,11 +660,23 @@ def pompe_existante(*, plaque, variateurs, panneau=None,
 
     champ = None
     production = None
+    # ACAL1259 — CV seul + débit DÉCLARÉ : la production (débit × Σ min(1,
+    # P/P_plaque)) lit le kW dérivé des CV, étiqueté ; jamais écrit dans la
+    # plaque, aucun variateur choisi dessus (ci-dessus). Drapeau posé par
+    # l'appelant (« nouveaux rendus seulement ») : absent, comportement d'hier.
+    debit = _flottant(debit_declare_m3h)
+    declare = debit is not None and debit > 0
+    kw_production = p["kw"]
+    derive_en_production = bool(kw_derive_en_production and declare
+                                and kw_production is None
+                                and pompe["kw_derive"])
+    if derive_en_production:
+        kw_production = pompe["kw_derive"]
     if panneau is not None:
         champ = dimensionner_champ(
             besoin_m3_jour_mois=besoin_m3_jour_mois, hmt_m=hmt_m,
             panneau=panneau, variateurs_candidats=candidats, pompe=None,
-            p_plaque_kw=p["kw"], debit_declare_m3h=debit_declare_m3h,
+            p_plaque_kw=kw_production, debit_declare_m3h=debit_declare_m3h,
             profils_horaires=profils_horaires,
             e_d_kwh_kwc_mois=e_d_kwh_kwc_mois, temperatures=temperatures,
             salissure_pct=salissure_pct,
@@ -649,11 +685,13 @@ def pompe_existante(*, plaque, variateurs, panneau=None,
             reponse_pvgis=reponse_pvgis, plafond_m3h=plafond_m3h)
         production = champ["production"]
         alertes.extend(champ["alertes"])
+    if production is not None and derive_en_production:
+        production["etiquettes"] = (list(production.get("etiquettes") or [])
+                                    + [ETIQUETTE_KW_DERIVE_DES_CV])
     if production is None:
         alertes.append(_alerte(
             "production_omise", "production",
-            "Pompe existante sans courbe ni débit déclaré : production d'eau "
-            "omise (jamais de m³/jour sans courbe)."))
+            _cause_production_omise(declare, panneau, kw_production)))
 
     return {
         "pompe": pompe, "variateur": variateur, "prix_a_renseigner": [],

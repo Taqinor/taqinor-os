@@ -133,6 +133,51 @@ class PompeExistante(unittest.TestCase):
         self.assertEqual(res["production"]["mode"], "debit_declare")
         self.assertEqual(res["variateur"]["produit"], 3)
 
+    def test_acal1259_cv_seul_debit_declare_production_sur_le_kw_derive(self):
+        """ACAL1259 — CV seul + débit DÉCLARÉ : la production lit le kW
+        dérivé des CV (« estimation sur débit déclaré », étiquetée), sans
+        l'écrire dans la plaque ni choisir de variateur dessus."""
+        res = pompe_existante(
+            plaque={"cv": 7.5, "tension_v": 380, "phases": 3},
+            variateurs=VARIATEURS, panneau=PANNEAU,
+            besoin_m3_jour_mois=[60.0] * 12, hmt_m=50,
+            debit_declare_m3h=12, profils_horaires=PROFILS,
+            kw_derive_en_production=True)
+        self.assertIsNotNone(res["production"])
+        self.assertEqual(res["production"]["mode"], "debit_declare")
+        self.assertTrue(any("dérivée des CV" in e
+                            for e in res["production"]["etiquettes"]))
+        self.assertIsNone(res["pompe"]["plaque"]["kw"])
+        self.assertIsNone(res["pompe"]["kw"])
+        self.assertIsNone(res["variateur"]["produit"])
+        codes = [a["code"] for a in res["alertes"]]
+        self.assertIn("kw_plaque_a_relever", codes)
+        self.assertNotIn("production_omise", codes)
+
+    def test_acal1259_cause_vraie_quand_le_debit_est_declare(self):
+        """ACAL1259 — devis envoyé avant la coupure (drapeau absent) : la
+        production reste omise, mais la cause dite est la vraie (kW de
+        plaque à relever), jamais « sans courbe ni débit déclaré »."""
+        res = pompe_existante(
+            plaque={"cv": 7.5, "tension_v": 380, "phases": 3},
+            variateurs=VARIATEURS, panneau=PANNEAU,
+            besoin_m3_jour_mois=[60.0] * 12, hmt_m=50,
+            debit_declare_m3h=12, profils_horaires=PROFILS)
+        self.assertIsNone(res["production"])
+        message = [a["message"] for a in res["alertes"]
+                   if a["code"] == "production_omise"][0]
+        self.assertNotIn("ni débit déclaré", message)
+        self.assertIn("débit déclaré", message)
+        self.assertIn("plaque", message)
+        sans_debit = pompe_existante(
+            plaque={"kw": 4, "tension_v": 380, "phases": 3},
+            variateurs=VARIATEURS, panneau=PANNEAU,
+            besoin_m3_jour_mois=[60.0] * 12, hmt_m=50,
+            profils_horaires=PROFILS, kw_derive_en_production=True)
+        message = [a["message"] for a in sans_debit["alertes"]
+                   if a["code"] == "production_omise"][0]
+        self.assertIn("sans courbe ni débit déclaré", message)
+
     def test_tri_220_sans_fiche_compatibilite_a_verifier(self):
         res = pompe_existante(
             plaque={"kw": 2.2, "tension_v": 220, "phases": 3},
