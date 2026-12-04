@@ -182,6 +182,19 @@ MOTIF_TEMPS_DEPASSE = (
     'La simulation a dépassé le temps alloué (2 minutes) : relancez-la ; si '
     'cela se reproduit, réduisez la « Fenêtre d’années météo » dans les '
     'réglages de simulation du calepinage.')
+#: Lot 11 (durée) — mesuré le 04/12/2026 : 3 dépassements sur 4 tombent PENDANT
+#: une demande à un service météo (PVGIS, NASA POWER). Le motif dit alors la
+#: cause et quoi faire, en mots.
+MOTIF_TEMPS_DEPASSE_SERVICE_METEO = (
+    'La simulation a dépassé le temps alloué (2 minutes), car le service météo '
+    '(PVGIS ou NASA POWER) n’a pas répondu à temps : relancez la simulation '
+    'dans quelques minutes ; si cela se reproduit, réduisez la « Fenêtre '
+    'd’années météo » dans les réglages de simulation du calepinage.')
+#: Les fonctions qui attendent un service météo : ``(module, fonction)``.
+_ATTENTES_SERVICE_METEO = frozenset({
+    ('pvgis_serie', '_transport_urllib'), ('pvgis_serie', '_appeler'),
+    ('nasa_power', '_charge'),
+})
 #: T4-V1-012 — toute autre erreur inattendue : jamais le nom ni le texte brut
 #: d'une exception à l'écran (ils restent dans le journal du serveur).
 MOTIF_ERREUR_INATTENDUE = (
@@ -216,14 +229,32 @@ def motif_refus_balayage(refus):
     return refus.motif
 
 
+def _pendant_un_service_meteo(erreur):
+    """Lot 11 (durée) — la limite est-elle tombée PENDANT une demande à un
+    service météo ? Lu sur la pile d'appels de l'exception, jamais deviné."""
+    import os
+
+    trace = erreur.__traceback__
+    while trace is not None:
+        code = trace.tb_frame.f_code
+        module = os.path.splitext(os.path.basename(code.co_filename))[0]
+        if (module, code.co_name) in _ATTENTES_SERVICE_METEO:
+            return True
+        trace = trace.tb_next
+    return False
+
+
 def _echec_inattendu(erreur, balayage=False):
     """``(champ, motif)`` FRANÇAIS d'une exception non prévue — T4-V1-012 ;
-    ``balayage`` (ACAL1629) : le dépassement de temps parle de la grille."""
+    ``balayage`` (ACAL1629) : le dépassement de temps parle de la grille ;
+    Lot 11 : tombé pendant une demande météo, le motif nomme le service."""
     from celery.exceptions import SoftTimeLimitExceeded
 
     if isinstance(erreur, SoftTimeLimitExceeded):
         if balayage:
             return '', MOTIF_BALAYAGE_TEMPS_DEPASSE
+        if _pendant_un_service_meteo(erreur):
+            return CHAMP_TEMPS_DEPASSE, MOTIF_TEMPS_DEPASSE_SERVICE_METEO
         return CHAMP_TEMPS_DEPASSE, MOTIF_TEMPS_DEPASSE
     return '', MOTIF_ERREUR_INATTENDUE
 
