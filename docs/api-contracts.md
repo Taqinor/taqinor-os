@@ -18,6 +18,10 @@
     created:inconnu
 - frontend/src/api/accessReviewApi.js :: violations -> /api/django/accessreview/sod-rules/violations
     results:inconnu
+- frontend/src/api/actePublicApi.js :: etatActePublic -> /api/django/public/documents/acte/<>/etat
+    client:texte, detail:inconnu, empreinte:inconnu, langue:inconnu, mode_signature:texte, reference:inconnu, signable:inconnu, signataire_nom:texte, signe_le:inconnu, societe:texte, statut:inconnu, titre:inconnu, type:inconnu, version:inconnu
+- frontend/src/api/actePublicApi.js :: signerActePublic -> /api/django/public/documents/acte/<>/signer
+    client:texte, code:inconnu, detail:inconnu, empreinte:inconnu, langue:inconnu, mode_signature:texte, reference:inconnu, signable:inconnu, signataire_nom:texte, signe_le:inconnu, societe:texte, statut:inconnu, titre:inconnu, type:inconnu, version:inconnu
 - frontend/src/api/adminopsApi.js :: ciblesImpersonation -> /api/django/adminops/impersonation/cibles
     societes:liste, utilisateurs:liste
 - frontend/src/api/adminopsApi.js :: demarrerImpersonation -> /api/django/adminops/impersonation/<>/demarrer
@@ -166,10 +170,6 @@
     actes:liste, chantier:objet, client:inconnu, prix_ttc:inconnu, prochaine_action:inconnu, regle_ttc:inconnu, reste_ttc:inconnu
 - frontend/src/api/documentsApi.js :: enregistrerModeleActe -> /api/django/documents/actes/<>/modele
     detail:inconnu
-- frontend/src/api/documentsApi.js :: etatActePublic -> /api/django/public/documents/acte/<>/etat
-    client:texte, detail:inconnu, empreinte:inconnu, langue:inconnu, mode_signature:texte, reference:inconnu, signable:inconnu, signataire_nom:texte, signe_le:inconnu, societe:texte, statut:inconnu, titre:inconnu, type:inconnu, version:inconnu
-- frontend/src/api/documentsApi.js :: signerActePublic -> /api/django/public/documents/acte/<>/signer
-    client:texte, code:inconnu, detail:inconnu, empreinte:inconnu, langue:inconnu, mode_signature:texte, reference:inconnu, signable:inconnu, signataire_nom:texte, signe_le:inconnu, societe:texte, statut:inconnu, titre:inconnu, type:inconnu, version:inconnu
 - frontend/src/api/documentsApi.js :: whatsappActe -> /api/django/documents/actes/<>/whatsapp
     code:inconnu, detail:inconnu, message:inconnu, phone:inconnu, signable:inconnu, url:inconnu, wa_url:inconnu
 - frontend/src/api/gedApi.js :: comparerVersions -> /api/django/ged/documents/<>/comparer

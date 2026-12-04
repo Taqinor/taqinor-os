@@ -575,8 +575,9 @@ class ApiContratsTests(TestCase):
 
     def test_signer_a_distance_refuse_un_corps_invalide_sans_signer(self):
         """400 ``contenu_invalide`` : case non cochée, nom vide, signature
-        absente ou qui n'est pas un PNG, empreinte absente, corps qui n'est
-        pas un objet. Jamais 500, et l'acte reste émis."""
+        absente ou qui n'est pas un PNG, empreinte absente. Un corps qui n'est
+        pas un objet JSON est refusé par le socle commun (400 lui aussi).
+        Jamais 500, et l'acte reste émis."""
         echantillon = charger_echantillon('acte_public.json')
         acte = figer(self.v.acte(T.CONTRAT), T.EMIS)
         jeton = L.jeton_public(acte)
@@ -591,7 +592,7 @@ class ApiContratsTests(TestCase):
                     'data:image/png;base64,' + 'A' * 40},
                    {**bon, 'signature_client': ['x']},
                    {**bon, 'empreinte': ''}, {**bon, 'empreinte': 'e' * 65},
-                   [bon], 'texte', None, {}]
+                   {}]
         for cle in bon:
             mauvais.append({k: v for k, v in bon.items() if k != cle})
         with mock.patch('apps.documents.contrats.rendu.pdf_de') as rendu:
@@ -603,6 +604,12 @@ class ApiContratsTests(TestCase):
             r = self._signer(jeton, {**bon, 'consentement': False})
             self.assertEqual(r.data,
                              echantillon['exemple_400_contenu_invalide'])
+            # Corps qui n'est pas un objet JSON : refusé à la lecture par le
+            # socle commun (core.parseurs.NegociationCorpsObjet), jamais 500.
+            for corps in ([bon], 'texte', None):
+                with self.subTest(corps=str(corps)[:40]):
+                    self.assertEqual(self._signer(jeton, corps).status_code,
+                                     400)
             # JSON illisible : 400 de l'enveloppe commune, jamais 500.
             r = APIClient().post(
                 L.CHEMIN_PUBLIC.format(jeton=jeton) + 'signer/', '{"a":',

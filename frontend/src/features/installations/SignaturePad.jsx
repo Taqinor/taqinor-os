@@ -27,7 +27,11 @@ export default function SignaturePad({ onChange, className = '', height = 160, l
   const canvasRef = useRef(null)
   const drawingRef = useRef(false)
   const emptyRef = useRef(true)
+  const pretRef = useRef(false)
+  const onChangeRef = useRef(onChange)
   const [empty, setEmpty] = useState(true)
+
+  useEffect(() => { onChangeRef.current = onChange })
 
   const ctx = useCallback(() => canvasRef.current?.getContext('2d') ?? null, [])
 
@@ -36,8 +40,22 @@ export default function SignaturePad({ onChange, className = '', height = 160, l
     if (!canvas) return
     const ratio = window.devicePixelRatio || 1
     const rect = canvas.getBoundingClientRect()
-    canvas.width = Math.max(1, Math.round(rect.width * ratio))
-    canvas.height = Math.max(1, Math.round(rect.height * ratio))
+    const largeur = Math.max(1, Math.round(rect.width * ratio))
+    const hauteur = Math.max(1, Math.round(rect.height * ratio))
+    // Redimensionner un canvas l'EFFACE. Sur téléphone, `resize` part aussi
+    // quand la barre d'adresse se replie au défilement ou que le clavier
+    // s'ouvre, sans que le cadre change : on garde alors le tracé.
+    if (pretRef.current && canvas.width === largeur && canvas.height === hauteur) return
+    canvas.width = largeur
+    canvas.height = hauteur
+    // Le cadre a vraiment changé (téléphone tourné) : le tracé est perdu, on le
+    // dit — jamais un cadre vide à l'écran avec une signature encore retenue.
+    if (pretRef.current && !emptyRef.current) {
+      emptyRef.current = true
+      setEmpty(true)
+      onChangeRef.current?.(null)
+    }
+    pretRef.current = true
     const c = ctx()
     if (c) {
       c.scale(ratio, ratio)

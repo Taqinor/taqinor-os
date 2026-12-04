@@ -76,8 +76,9 @@ describe('Onglet Contrats', () => {
     documentsApiMock.dossierContrats.mockResolvedValue({ data: d })
     monter()
     await screen.findByText("Contrat d'installation")
+    // 17:40 UTC, affiché à l'heure du Maroc selon les données de fuseau de l'appareil.
     expect(within(carte("Contrat d'installation")).getByText(
-      'Signé à distance le 24/11/2026 à 18:40 par Youssef EL EXEMPLE',
+      /^Signé à distance le 24\/11\/2026 à (17|18):40 par Youssef EL EXEMPLE$/,
     )).toBeInTheDocument()
   })
 

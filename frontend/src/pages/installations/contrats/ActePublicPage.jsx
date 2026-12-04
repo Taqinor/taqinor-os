@@ -15,7 +15,7 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { Download, PenLine } from 'lucide-react'
-import documentsApi from '../../../api/documentsApi'
+import actePublicApi from '../../../api/actePublicApi'
 import NoIndex from '../../../components/NoIndex'
 import SignaturePad from '../../../features/installations/SignaturePad'
 import { Button, Input, Label } from '../../../ui'
@@ -37,8 +37,10 @@ function Lecture({ etat, pdf, apercuKo, onApercuKo, t }) {
   } else if (apercuKo) {
     apercu = <p className="acte-public__erreur" role="alert">{t.apercuIndisponible}</p>
   } else {
+    // dir="ltr" : le PDF place lui-même ses lettres (arabe compris). Dessiné
+    // dans un cadre « de droite à gauche », son texte sort mal espacé.
     apercu = (
-      <div className="acte-public__pdf">
+      <div className="acte-public__pdf" dir="ltr">
         <Suspense fallback={<p className="acte-public__note">{t.apercuChargement}</p>}>
           <PdfCanvas blob={pdf} onError={onApercuKo} />
         </Suspense>
@@ -87,7 +89,7 @@ function Formulaire({ etat, token, t, onSigne, onPerime }) {
     setErreur('')
     setEnvoi(true)
     try {
-      const res = await documentsApi.signerActePublic(token, {
+      const res = await actePublicApi.signerActePublic(token, {
         signataire_nom: nom.trim(),
         signature_client: signature,
         consentement: true,
@@ -151,12 +153,12 @@ export default function ActePublicPage() {
 
   useEffect(() => {
     let vivant = true
-    documentsApi.etatActePublic(token)
+    actePublicApi.etatActePublic(token)
       .then((res) => {
         if (!vivant) return null
         setEtat(res.data)
         setPhase('pret')
-        return documentsApi.pdfActePublic(token).then(
+        return actePublicApi.pdfActePublic(token).then(
           (p) => { if (vivant) { setPdf(p.data); setApercuKo(false) } },
           () => { if (vivant) setPdf(false) },
         )
