@@ -40,8 +40,8 @@ class JitEteintSurLaConnexionTests(TestCase):
             self.assertEqual(curseur.fetchone()[0], 'off')
 
     def test_le_delai_par_requete_arrive_toujours_a_postgres(self):
-        if not _delai_par_requete_demande():
-            self.skipTest('DB_STATEMENT_TIMEOUT_MS=0 : aucun délai demandé dans cet environnement')
+        """Posé quand l'environnement le demande, absent quand il vaut 0 : jamais chassé par `jit=off`."""
         with connection.cursor() as curseur:
             curseur.execute("SELECT setting FROM pg_settings WHERE name = 'statement_timeout'")
-            self.assertNotEqual(curseur.fetchone()[0], '0')
+            pose = curseur.fetchone()[0] != '0'
+        self.assertEqual(pose, _delai_par_requete_demande())
