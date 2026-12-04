@@ -7,6 +7,7 @@ ouverture de l'onglet — conception § 5), qui passe par ``services``.
 """
 from . import contenu as K
 from . import gabarits as G
+from . import liens as L
 from . import types as T
 
 
@@ -44,6 +45,8 @@ def _drapeaux(acte, lecture, actes_du_chantier, droits=None):
         'peut_signer': (not annule and acte.statut == T.EMIS
                         and acte.type != T.CLOTURE),
         'peut_rouvrir': not annule and acte.statut == T.EMIS,
+        # Remettre l'acte au client (WhatsApp) : qui émet un acte le remet.
+        'peut_envoyer': not annule and L.envoyable(acte),
     }
 
 
@@ -74,6 +77,7 @@ def resume_acte(acte, lecture, actes_du_chantier, *, contenu_fr=None,
         'peut_emettre': drapeaux['peut_emettre'],
         'peut_signer': drapeaux['peut_signer'],
         'peut_rouvrir': drapeaux['peut_rouvrir'],
+        'peut_envoyer': drapeaux['peut_envoyer'],
         'document_ged_id': document.pk if document is not None else None,
     }
 
@@ -183,3 +187,18 @@ def acte_de_la_societe(company, pk):
             .select_related('chantier', 'chantier__devis', 'chantier__client',
                             'chantier__company')
             .filter(company=company, pk=pk).first())
+
+
+def acte_du_lien_public(acte_id):
+    """L'acte que nomme un jeton de lien public DÉJÀ vérifié
+    (``liens.lire_jeton`` : signé par ce serveur pour cet acte, non expiré),
+    ou None s'il ne se remet plus au client (rouvert, annulé, chantier
+    annulé, supprimé). Sans société à filtrer : le jeton ne désigne qu'un
+    acte, et l'appelant est un client sans compte."""
+    from ..models import ActeContractuel
+    acte = (ActeContractuel.objects
+            .select_related('chantier', 'chantier__company')
+            .filter(pk=acte_id).first())
+    if acte is None or not L.envoyable(acte):
+        return None
+    return acte

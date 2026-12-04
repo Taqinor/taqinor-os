@@ -29,6 +29,8 @@ export default function ActeEtape({
     // Régénérer = rouvrir + émettre en un geste : même droit, même état.
     ['regenerer', !ecarte && (acte.peut_rouvrir || directeurSigne), 'outline'],
     ['rouvrir', !ecarte && (acte.peut_rouvrir || directeurSigne), 'outline'],
+    // Remettre l'acte au client sans l'imprimer (acte émis ou signé).
+    ['whatsapp', !ecarte && acte.peut_envoyer, 'outline'],
     ['telecharger', !ecarte, 'ghost'],
   ].filter(([, visible]) => visible)
 

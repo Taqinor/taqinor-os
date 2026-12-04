@@ -181,6 +181,9 @@ urlpatterns = [
     # XPUR21 — Réponse fournisseur en ligne à une RFQ — sans login.
     path('api/django/public/installations/',
          include('apps.installations.public_urls')),
+    # PDF d'un acte du dossier contractuel remis par WhatsApp — sans login.
+    path('api/django/public/documents/',
+         include('apps.documents.public_urls')),
     # XPUR22 — Portail fournisseur en lecture seule (sans login).
     path('api/django/public/stock/', include('apps.stock.public_urls')),
     # NTPRT19 — Branding white-label de la page de login portail (sans login).

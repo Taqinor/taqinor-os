@@ -6,7 +6,7 @@ from .views import (
 from .views_contrats import (
     ActeDetailView, ActeEmettreView, ActeMarquerSigneView, ActeModeleView,
     ActePdfView, ActeRegenererView, ActeRouvrirView, ActeSignerView,
-    DossierContractuelView,
+    ActeWhatsappView, DossierContractuelView,
 )
 
 urlpatterns = [
@@ -35,4 +35,6 @@ urlpatterns = [
          name='document-acte-marquer-signe'),
     path('actes/<int:pk>/modele/', ActeModeleView.as_view(),
          name='document-acte-modele'),
+    path('actes/<int:pk>/whatsapp/', ActeWhatsappView.as_view(),
+         name='document-acte-whatsapp'),
 ]
