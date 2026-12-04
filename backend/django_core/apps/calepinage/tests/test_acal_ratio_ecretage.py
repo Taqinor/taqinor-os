@@ -105,15 +105,16 @@ class EcretageOnduleurImposeTest(SimpleTestCase):
         from unittest import mock
 
         from apps.calepinage.services import ecretage_devis
+        from apps.calepinage.services.balayage import simuler_a_blanc
 
         pivot = _Calepinage(layout=copy.deepcopy(LAYOUT))
 
-        def simuler(cal, **kwargs):
-            kwargs.pop('client', None)
-            return simuler_calepinage(cal, client=_ClientParOrientation(1000.0),
-                                      reglages=REGLAGES, **kwargs)
+        def simuler(cal, *, variante, client, **kwargs):
+            # La porte de production (``balayage.simuler_a_blanc``), client et réglages de test.
+            return simuler_a_blanc(cal, variante=variante, client=_ClientParOrientation(1000.0),
+                                   reglages=REGLAGES, **kwargs)
 
-        with mock.patch.object(ecretage_devis, 'materiel_onduleur_impose',
+        with mock.patch.object(ecretage_devis, '_materiel_onduleur_impose',
                                return_value=(_materiel(ac_kw), 9.0)):
             sortie = ecretage_devis.ecretage_onduleur_impose(
                 pivot, produit_id=1, ac_kw_total=ac_kw, simuler=simuler)

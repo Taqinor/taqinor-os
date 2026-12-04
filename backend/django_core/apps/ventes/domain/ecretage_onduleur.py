@@ -148,7 +148,7 @@ def empreinte(devis, conception=None):
                            vendu and vendu['prix_unitaire'], panneaux, watt]
     brut = json.dumps({'v': VERSION, 'layout': conception['layout_hash'],
                        'simulation': conception['hash_simulation'], 'options': options,
-                       'remise': round(facteur_remise_du_devis(devis), 6)},
+                       'remise': '%.6f' % facteur_remise_du_devis(devis)},
                       sort_keys=True, default=str)
     return hashlib.sha256(brut.encode('utf-8')).hexdigest()
 

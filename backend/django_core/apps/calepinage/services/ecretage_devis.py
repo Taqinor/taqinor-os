@@ -59,8 +59,8 @@ def _chercher(noeud, cle):
     return None
 
 
-def materiel_onduleur_impose(calepinage, *, produit_id, ac_kw_total,
-                             layout=None):
+def _materiel_onduleur_impose(calepinage, *, produit_id, ac_kw_total,
+                              layout=None):
     """``(materiel, kwc)`` : le matériel résolu du calepinage, onduleur
     remplacé par la fiche de ``produit_id`` (bornée société) et AC unitaire
     posé pour que nombre × AC = ``ac_kw_total``. Lève
@@ -97,15 +97,13 @@ def ecretage_onduleur_impose(calepinage, *, produit_id, ac_kw_total,
     recupere_batterie_kwh, borne_kw, kwc, histogramme}``. ``simuler`` est
     injectable (tests). Lève :class:`EcretageIndisponible`."""
     layout = getattr(variante, 'roof_layout', None) if variante else None
-    materiel, kwc = materiel_onduleur_impose(
+    materiel, kwc = _materiel_onduleur_impose(
         calepinage, produit_id=produit_id, ac_kw_total=ac_kw_total,
         layout=layout)
-    if simuler is None:
-        from .simulation import simuler_calepinage as simuler
+    from .balayage import simuler_a_blanc
     fantome = (types.SimpleNamespace(roof_layout=layout, resultat=None, pk=None)
                if layout is not None else None)
-    sortie = simuler(calepinage, forcer=True, enregistrer=False, client=client,
-                     materiel=materiel, variante=fantome)
+    sortie = (simuler or simuler_a_blanc)(calepinage, client=client, materiel=materiel, variante=fantome)
     cascade = (sortie.get('blocs') or {}).get('cascade')
     etape = _etape(cascade, ETAPE_ECRETAGE)
     entree = (etape or {}).get('entree') or {}

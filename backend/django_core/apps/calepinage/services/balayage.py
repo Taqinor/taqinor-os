@@ -280,6 +280,16 @@ def _ligne_ratio(ratio, kwc, nombre, cascade):
             'mention_ratio': MENTION_RATIO}
 
 
+def simuler_a_blanc(cal, *, variante, client, **extra):
+    """La simulation complète d'UN point de balayage, SANS écriture (rien sur le
+    calepinage, aucun statut) : ``forcer=True, enregistrer=False``. Sert aussi
+    l'écrêtage d'un onduleur imposé (``ecretage_devis``, même nature : la pose
+    rejouée avec un autre onduleur, comme l'axe ``ratio_dc_ac``)."""
+    from .simulation import simuler_calepinage
+    return simuler_calepinage(cal, forcer=True, client=client,
+                              enregistrer=False, variante=variante, **extra)
+
+
 def balayer(calepinage, corps, *, client=None, simuler=None,
             progression=None, materiel=None):
     """Le résultat au contrat : ``{grille, optimum, appels_pvgis, complete,
@@ -296,12 +306,7 @@ def balayer(calepinage, corps, *, client=None, simuler=None,
     mois = _mois_du_critere(corps)
     client = client if client is not None else ClientPvgis()
     if simuler is None:
-        from .simulation import simuler_calepinage
-
-        def simuler(cal, *, variante, client, **extra):
-            return simuler_calepinage(cal, forcer=True, client=client,
-                                      enregistrer=False, variante=variante,
-                                      **extra)
+        simuler = simuler_a_blanc
 
     grille, complete, socle = [], True, []
     points = _points_de_la_grille(axes)
