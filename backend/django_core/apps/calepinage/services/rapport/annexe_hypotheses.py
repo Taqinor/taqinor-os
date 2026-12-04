@@ -218,7 +218,7 @@ def _table_non_calcule(lignes):
 #: ACAL313 — la provenance d'un coefficient de norme, en clair.
 SOURCES_COEFFICIENT = {
     'societe': 'saisi par la société',
-    'noyau': 'jeu du moteur (core.electrique)',
+    'noyau': 'jeu du moteur (calcul électrique)',
 }
 
 #: ACAL313 — la phrase imprimée quand aucune norme n'est applicable.

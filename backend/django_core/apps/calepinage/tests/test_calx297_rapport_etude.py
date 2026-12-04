@@ -244,6 +244,34 @@ class ConsommationEtSectionsOmisesTest(unittest.TestCase):
         self.assertIn('9\u202f600,123', self.page(res))
 
 
+class AucunJargonDansLeRapportTest(unittest.TestCase):
+    """ACAL1716 — garde de CLASSE : le rapport remis au client n'imprime
+    ni nom de module (``core.…``) ni chemin de données (``a.b.c``, ``a[]``)."""
+
+    CHEMIN = re.compile(r'\w+\.\w+(\.\w+|\[\])')
+    MODULE = re.compile(r'core\.')
+
+    def test_acal1716_ni_cle_ni_chemin_ni_module(self):
+        from apps.calepinage.services.coffrets import coffrets_dc
+        res = resultat()
+        res['norme'] = {'applicable': True, 'coefficients': {
+            'k_temperature': {'valeur': 0.91, 'reference': 'NF C 15-100',
+                              'source': 'noyau'},
+            'k_groupement': {'valeur': 0.8, 'reference': '',
+                             'source': 'societe'}}}
+        omissions = coffrets_dc([{'id': 'c1'}], []).omissions
+        self.assertTrue(omissions)
+        res['avertissements'] = list(omissions)
+        page = html_du_rapport(NU, resultat=res, site=SITE,
+                               identite=IDENTITE, styles=STYLES,
+                               paginer=False)
+        texte = re.sub(r'<style.*?</style>|<[^>]+>', ' ', page, flags=re.S)
+        self.assertIn('calcul électrique', texte)
+        self.assertIn('aucun coffret DC', texte)
+        self.assertEqual(self.CHEMIN.findall(texte), [])
+        self.assertIsNone(self.MODULE.search(texte))
+
+
 class PompageTest(unittest.TestCase):
     """ACAL834 — le pompage enregistré, imprimé tel que servi."""
 
