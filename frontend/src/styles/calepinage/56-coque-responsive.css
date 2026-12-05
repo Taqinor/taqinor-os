@@ -239,6 +239,8 @@
   .cal-coque[data-expert='0'] { --cal-tiroir: 96px; }
   .cal-coque .cal-coque-corps { flex-direction: column; }
   .cal-coque .cal-coque-sur-carte .cal-carte-flottante { max-width: calc(100vw - 24px); overflow-x: auto; }
+  /* ACAL1906 — le lecteur du soleil ne défile pas : `overflow-x: auto` rognait la zone tactile de 44 px du curseur (marge -19 px). */
+  .cal-coque .cal-coque-sur-carte .cal-carte-flottante.cal-pan-lecteur { overflow: visible; }
   /* T4-X8-009 — la barre d'outils de la carte défile à 390 px (427 px dans 364) : le choix Plan / 3D, LE contrôle dont le
      téléphone a besoin, passe en tête (ordre visuel seul : l'ordre lu reste celui de la maquette), suivi de son filet ;
      les autres outils défilent après lui. */
