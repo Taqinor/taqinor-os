@@ -198,7 +198,7 @@ export default function HabillageClient({
         {donnees.moteurEchec && <AvisMoteurEchec />}
         <TuilesClient tuiles={tuiles} ville={donnees.ville} bureau={bureau} />
       </div>
-      <PiedClient id={calepinageId} />
+      <PiedClient id={calepinageId} contexte={contexte} />
     </>
   )
 }

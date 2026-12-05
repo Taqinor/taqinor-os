@@ -894,7 +894,8 @@ export function etiquettesPlan(
 
 /** Ce dont la pose 3D a besoin — fourni par `scene3d.ts` en UNE ligne. */
 export interface DemandeEtiquettes3d {
-  three: typeof THREE;
+  /** Les SEULES briques Three.js de la pose (jamais l'espace de noms entier : il gardait tout Three.js dans le paquet). */
+  three: Pick<typeof THREE, 'Group' | 'Vector3' | 'CanvasTexture' | 'SRGBColorSpace' | 'Sprite' | 'SpriteMaterial'>;
   racine: THREE.Object3D | null;
   panId: string;
   /** Les modules RENDUS, dans l'ordre des matrices d'instance. */

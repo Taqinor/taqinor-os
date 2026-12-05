@@ -6,13 +6,27 @@ import { lectureMensuelle } from './GraphiqueMensuel.helpers'
    « Production la première année » (héros bleu nuit à mini-barres mensuelles), « De la consommation » (anneau),
    « Pertes au total » et « Écart avec PVGIS » (réglettes). Aucun calcul : chaque tuile lit une valeur SERVIE
    (`production.total`, `production.mensuel`, `autoconsommation.taux_couverture`, `cascade.plages.total`,
-   `validation`) et n'existe que si cette valeur l'est — jamais un 0 ni un tiret à sa place. Les phrases sous les
+   `validation`). ACAL1302 (arbitrage fondateur du 05/12/2026) : une tuile dont la valeur n'est pas servie RESTE à sa
+   place avec « — » et la raison servie (à défaut, une phrase de repli) — jamais un 0 à sa place, jamais un trou dans
+   la rangée. Les phrases sous les
    chiffres ne se disent que si leur fait est servi (portée « année moyenne », verdict de la plage, verdict de la
    tolérance). Les anneaux, réglettes et mini-barres ne sont que la GÉOMÉTRIE de la valeur servie (un rapport à
    une échelle), jamais un second chiffre. */
 
 const nombre = (v) => typeof v === 'number' && Number.isFinite(v)
 const borne = (v, min = 0, max = 100) => Math.max(min, Math.min(max, v))
+
+/* ACAL1302 — la tuile dont la valeur n'est pas servie : « — » et la raison (même gabarit que `Consommation`). */
+function TuileNonServie({ tuile, label, motif }) {
+  return (
+    <div className="cal-res-tuile" data-tuile={tuile}>
+      <span className="cal-res-tuile-label">{label}</span>
+      <span className="cal-res-tuile-corps"><span className="cal-res-tuile-valeur">—</span></span>
+      <span className="cal-res-tuile-note">{motif}</span>
+    </div>
+  )
+}
+const motifServi = (m, repli) => (typeof m === 'string' && m ? m : repli)
 
 /* ACAL1833 — UN GRAND CHIFFRE (maquettes v2 : Archivo 700, unité plus petite et grise sur la même ligne de base).
    L'espace des milliers de `formatNumber` est une espace fine insécable (U+202F) que la police ne dessine pas à
@@ -50,7 +64,9 @@ function MiniBarres({ data }) {
 }
 
 function Heros({ total, data, nom }) {
-  if (!nombre(total?.p50_kwh)) return null
+  if (!nombre(total?.p50_kwh)) {
+    return <TuileNonServie tuile="heros" label={nom ?? 'Production la première année'} motif="Production non disponible." />
+  }
   const moyenne = total?.portee === 'annee_moyenne'
   const parKwc = nombre(total?.specific_yield_kwh_kwc)
     ? `${formatNumber(total.specific_yield_kwh_kwc, { decimals: 0 })} kWh par kWc${moyenne ? ' · année moyenne (P50)' : ''}`
@@ -139,7 +155,9 @@ function ReglettePertes({ valeur, plage }) {
 }
 
 function Pertes({ total, plages }) {
-  if (!nombre(total?.total_loss_pct)) return null
+  if (!nombre(total?.total_loss_pct)) {
+    return <TuileNonServie tuile="pertes" label="Pertes au total" motif="Pertes non disponibles." />
+  }
   const statut = plages?.total?.statut
   const phrase = statut === 'dans_la_plage' ? 'Dans la plage habituelle'
     : (plages?.total ? 'Hors de la plage habituelle' : null)
@@ -170,7 +188,10 @@ function ReglettePvgis({ ecart, tolerance }) {
 
 function EcartPvgis({ validation }) {
   const pct = validation?.ecart_pct
-  if (!nombre(pct)) return null
+  if (!nombre(pct)) {
+    return <TuileNonServie tuile="ecart-pvgis" label="Écart avec PVGIS"
+      motif={motifServi(validation?.motif, 'Comparaison avec PVGIS non disponible.')} />
+  }
   const signe = pct < 0 ? '−' : (pct > 0 ? '+' : '')
   const tol = validation?.tolerance_pct
   const tolerance = nombre(tol) ? `±${formatNumber(tol, { decimals: Number.isInteger(tol) ? 0 : 1 })} %` : null

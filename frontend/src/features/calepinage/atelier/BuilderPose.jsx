@@ -186,6 +186,10 @@ export default function BuilderPose({
                   className="border border-border px-4 py-2.5 text-sm font-bold text-foreground transition-colors hover:border-brass-400 hover:text-primary-text">
                   ⇔ Déplacer la rangée
                 </button>
+                <button type="button" id="rp9-layout-lasso" aria-pressed="false"
+                  className="border border-border px-4 py-2.5 text-sm font-bold text-foreground transition-colors hover:border-brass-400 hover:text-primary-text">
+                  ◔ Lasso
+                </button>
               </div>
               <p className="text-xs leading-relaxed text-foreground">
                 Sur la 3D : <strong className="text-foreground">glissez sur le toit, à côté des

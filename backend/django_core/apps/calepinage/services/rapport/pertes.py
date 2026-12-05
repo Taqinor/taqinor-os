@@ -53,8 +53,11 @@ __all__ = ['CSS_SECTION', 'MENTION_CASCADE_ABSENTE',
 #: hachure d'un poste sans source aux gris de la charte d'impression.
 CSS_SECTION = (
     '.pertes-cascade td.kwh,.pertes-cascade th.kwh{text-align:right;}'
+    # Lot 19 — la trame ne couvre pas le NOM du poste (2e cellule) : elle ne
+    # barre que les autres cellules, le nom reste sur fond uni lisible.
     '.pertes-cascade tr.non-source td{background:repeating-linear-gradient('
     '45deg,#f2f2f2 0,#f2f2f2 1.2mm,#999 1.2mm,#999 1.5mm);}'
+    '.pertes-cascade tr.non-source td.poste{background:#f2f2f2;}'
     '.pertes-cascade tr.total td,.pertes-cascade tr.total th'
     '{font-weight:bold;border-top:0.5mm solid #111;}'
     '.pertes-cascade .detail{display:block;font-size:7.5pt;color:#555;}'
@@ -68,6 +71,13 @@ CSS_SECTION = (
     '.pertes-cascade{width:100%;}'
     '.pertes-cascade td,.pertes-cascade th{word-wrap:break-word;'
     'overflow-wrap:anywhere;}'
+    # Lot 19 — les colonnes courtes (rang, part, kWh) tiennent sur UNE ligne :
+    # « overflow-wrap:anywhere » réduisait leur largeur minimale à une lettre
+    # (« o / mi / s ») ; un nombre ou un en-tête court ne se coupe jamais.
+    '.pertes-cascade tr:not(.total)>:nth-child(1),'
+    '.pertes-cascade tr:not(.total)>:nth-child(3),'
+    '.pertes-cascade .kwh{white-space:nowrap;overflow-wrap:normal;'
+    'word-wrap:normal;}'
 )
 
 #: La mention de repli — la cascade n'existe pas, la liste plate si.
@@ -160,7 +170,7 @@ def _ligne_etape(contexte, etape, langue, rang=''):
         part = nombre_tel_que_servi(etape.get('perte_pct'), langue)
         if etape.get('gain'):
             part += ' (%s)' % escape(_libelle(contexte, 'gain'))
-    return ('<tr%s data-etape="%s"><td>%s</td><td>%s</td><td>%s</td>'
+    return ('<tr%s data-etape="%s"><td>%s</td><td class="poste">%s</td><td>%s</td>'
             '<td class="kwh kwh-avant">%s</td><td class="kwh kwh-apres">%s'
             '</td><td>%s</td></tr>'
             % (' class="%s"' % classes if classes else '',

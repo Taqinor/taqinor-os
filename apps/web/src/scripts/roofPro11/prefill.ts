@@ -58,6 +58,7 @@ import { semerFondDepuisDocument, imageCapturePourDocument } from './fondDocumen
 import { epingleDuSite } from './epingleSite'; // acceptation ACAL490 — épingle gardée sur un pan actif vide
 import { emettreProvenanceEpingle } from './provenanceEpingle'; import { emettreReperesChantier } from './reperesChantier'; import { emettreCoupures } from './coupuresPavage'; // ACAL193 (sorti), ACAL593, ACAL576
 import { orientationEmise } from './orientationDocument'; // ACAL608
+import { emettreMargesLibres } from './freeMode'; // ACAL549
 import { hasManualEdits } from '../../lib/layoutVariability'; // relecture E6 M2 — poseManuelle
 import { construireConsommation } from './consommationSerialisee'; import { type ChargeAvenir } from './chargesAvenir'; // ACAL780
 import { pitchSourceEmise } from './provenancePente'; import { emettrePortee } from './piedsChassis'; // ACAL252 (sorti), ACAL579
@@ -1135,6 +1136,7 @@ export function serializeLayout(ctx: Ctx, billKwh: number | null = null, meta?: 
     // CAL76 — les quatre retraits de rive RÉGLÉS voyagent avec le document (jusqu'ici
     // perdus au rechargement : `setbacks` ne vivait qu'en mémoire dans l'outil).
     ...(meta?.setbacksM ? { setbacksM: { ...meta.setbacksM } } : {}),
+    ...emettreMargesLibres(ctx.freeMargins), // ACAL549 — marges du placement libre saisies (rien aux valeurs de l'étude)
     // CAL93 — le profil d'horizon lointain voyage avec le document, comme `setbacksM`.
     // Rien n'est écrit tant qu'aucun profil n'est renseigné (≥ 2 points exploitables).
     ...(meta?.horizonProfile && meta.horizonProfile.points.length >= 2
@@ -1227,6 +1229,7 @@ const CLES_RACINE_ATELIER = new Set([
   'environment', 'exclusionZones', 'setbacksM', 'horizonProfile', 'scene', 'buildings', 'underlay', 'imageCapture',
   'poseSurfaces', 'consumption', 'modules', 'optimisation', 'motifsPansVides', 'electrical', 'parcelle', 'alleeTechnique',
   'pinSource', 'repereAcquitte', // ACAL193 — réémises par `emettreProvenanceEpingle`
+  'freeMargins', // ACAL549 — réémise par `emettreMargesLibres` (retirée aux valeurs de l'étude)
   'plafondsNumerotation', // suite ACAL1720 — réémise (ou retirée) par `numeroterDocument`, jamais recopiée telle quelle
 ]);
 /** Clés de PAN que l'atelier écrit lui-même ; toute autre clé relue est transmise telle quelle. */
