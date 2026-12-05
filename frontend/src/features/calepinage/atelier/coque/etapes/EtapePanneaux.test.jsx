@@ -49,7 +49,7 @@ function monterConstructeur(o = {}) {
   racine.id = 'faux-constructeur'
   racine.innerHTML = `
     <input id="rp9-need-input" value="${c.besoin}" ${c.besoinDesactive ? 'disabled' : ''} ${c.lePlus ? 'data-le-plus="1"' : ''}>
-    <p id="rp9-need-note">${c.note}</p>
+    <p id="rp9-need-note" ${c.tiennent ? `data-tiennent="${c.tiennent}"` : ''}>${c.note}</p>
     <p id="rp9-reco-panels">${c.panneaux}</p><p id="rp9-reco-kwc">${c.kwc}</p>
     <p id="rp9-reco-prod">${c.prod}</p><p id="rp9-reco-cover">${c.cover}</p>
     ${c.tailles ? `<p id="rp9-reco-tailles">${c.tailles}</p>` : ''}
@@ -361,6 +361,17 @@ describe('étape Panneaux — panneau de droite', () => {
     expect(max).toHaveTextContent('55 panneaux · 39,60 kWc')
     fireEvent.click(max)
     expect(document.getElementById('rp9-need-input').value).toBe('400')
+  })
+
+  // ACAL1514 — la note n'a aucun nombre quand la cible tient : la capacité du toit vient du script (data-tiennent).
+  it('« Le plus de panneaux » est chiffrée à l’ouverture même si la note ne dit aucun nombre', async () => {
+    monterConstructeur({
+      besoin: '12', panneaux: '12 × 720 W', kwc: '8,64 kWc', cover: '82 %', tiennent: '27',
+      note: 'Il reste de la place sur le toit, laissée libre.',
+    })
+    rendre()
+    const max = screen.getByTestId('cal-panneaux-option-max')
+    await waitFor(() => expect(max).toHaveTextContent('27 panneaux · 19,44 kWc'))
   })
 
   it('tiennent < cible : la carte dit ce qui tient, jamais la taille irréalisable', async () => {
