@@ -7191,3 +7191,130 @@ decisions:
     date: "2026-12-05"
     source: "fondateur, questions interactives du 05/12/2026 (après la relecture des tâches), audit PF14 (dossier docs/audits/2026-12-05-parcours-PF14.md)"
     taches: [ACTR1, ACTR2, ACTR5]
+  - id: D-ATCH-1
+    question: "Déconnexion alors que des gestes Tâches hors ligne attendent leur envoi ?"
+    options:
+      - cle: avertir_puis_vider
+        texte: "Avertir avec le nombre de gestes en attente, puis vider si l'utilisateur confirme"
+      - cle: refuser
+        texte: "Refuser la déconnexion tant que des gestes attendent"
+      - cle: laisser
+        texte: "Vider sans rien dire (actuel)"
+    reponse: avertir_puis_vider
+    date: "2026-12-05"
+    source: "décision PRISE PAR L'ORCHESTRATEUR (consigne du fondateur du 17/11/2026 « ne plus poser de question » sur le module Tâches), option la plus sûre et réversible, À CONFIRMER — audit PF15 du 05/12/2026"
+    taches: [ATCH20]
+  - id: D-ATCH-2
+    question: "« Tout effacer » touche-t-il aussi ce que l'appareil garde (file hors ligne, cache de la journée, brouillons) ?"
+    options:
+      - cle: vider_appareil
+        texte: "Oui : vider aussi la file, le cache et les brouillons de cet appareil"
+      - cle: ajouts_seulement
+        texte: "Retirer seulement les ajouts en attente"
+      - cle: texte_seulement
+        texte: "Ne rien vider et le dire dans le texte"
+    reponse: vider_appareil
+    date: "2026-12-05"
+    source: "décision PRISE PAR L'ORCHESTRATEUR (consigne du fondateur du 17/11/2026 « ne plus poser de question » sur le module Tâches), option la plus sûre et réversible, À CONFIRMER — audit PF15 du 05/12/2026"
+    taches: [ATCH5]
+  - id: D-ATCH-3
+    question: "« Tous les N jours ouvrés » avec N > 1 ?"
+    options:
+      - cle: appliquer_n
+        texte: "Appliquer N : un jour ouvré sur N"
+      - cle: refuser_n
+        texte: "Refuser N > 1 à la saisie"
+    reponse: appliquer_n
+    date: "2026-12-05"
+    source: "décision PRISE PAR L'ORCHESTRATEUR (consigne du fondateur du 17/11/2026 « ne plus poser de question » sur le module Tâches), option la plus sûre et réversible, À CONFIRMER — audit PF15 du 05/12/2026"
+    taches: [ATCH32]
+  - id: D-ATCH-4
+    question: "Collage d'un export WhatsApp (« [05/12/2026, 09:14] Nom: texte ») ?"
+    options:
+      - cle: retirer_prefixes
+        texte: "Retirer l'horodatage et l'auteur, lire seulement le texte du message"
+      - cle: laisser
+        texte: "Laisser la lecture actuelle"
+    reponse: retirer_prefixes
+    date: "2026-12-05"
+    source: "décision PRISE PAR L'ORCHESTRATEUR (consigne du fondateur du 17/11/2026 « ne plus poser de question » sur le module Tâches), option la plus sûre et réversible, À CONFIRMER — audit PF15 du 05/12/2026"
+    taches: [ATCH33]
+  - id: D-ATCH-5
+    question: "« Chaque année le 15 mars » saisi un autre jour : date de départ ?"
+    options:
+      - cle: date_dite_depart
+        texte: "La date dite (prochain 15 mars) est le départ de la série"
+      - cle: aujourdhui
+        texte: "Aujourd'hui (regles.md §1.6.1 actuel)"
+    reponse: date_dite_depart
+    date: "2026-12-05"
+    source: "décision PRISE PAR L'ORCHESTRATEUR (consigne du fondateur du 17/11/2026 « ne plus poser de question » sur le module Tâches), option la plus sûre et réversible, À CONFIRMER — audit PF15 du 05/12/2026"
+    taches: [ATCH35]
+  - id: D-ATCH-6
+    question: "Un doublon à la saisie se juge sur quoi ?"
+    options:
+      - cle: titre_et_projet
+        texte: "Titre ET projet (une même tâche dans deux projets n'est pas un doublon)"
+      - cle: titre_seul
+        texte: "Titre seul (actuel)"
+    reponse: titre_et_projet
+    date: "2026-12-05"
+    source: "décision PRISE PAR L'ORCHESTRATEUR (consigne du fondateur du 17/11/2026 « ne plus poser de question » sur le module Tâches), option la plus sûre et réversible, À CONFIRMER — audit PF15 du 05/12/2026"
+    taches: [ATCH39]
+  - id: D-ATCH-7
+    question: "Décaler un projet en arrière quand un jour tombe un week-end ?"
+    options:
+      - cle: jour_ouvre_precedent
+        texte: "Vers le jour ouvré PRÉCÉDENT pour un décalage négatif"
+      - cle: jour_ouvre_suivant
+        texte: "Toujours vers le suivant (actuel : deux tâches se rejoignent)"
+    reponse: jour_ouvre_precedent
+    date: "2026-12-05"
+    source: "décision PRISE PAR L'ORCHESTRATEUR (consigne du fondateur du 17/11/2026 « ne plus poser de question » sur le module Tâches), option la plus sûre et réversible, À CONFIRMER — audit PF15 du 05/12/2026"
+    taches: [ATCH42]
+  - id: D-ATCH-8
+    question: "Activité ERP déjà liée à une tâche d'un collègue puis réassignée ?"
+    options:
+      - cle: message_neutre_et_compte
+        texte: "Une seule tâche vivante par activité, message neutre qui ne révèle pas le collègue, et la clôture compte dans les faites de celui qui clôt"
+      - cle: liberer
+        texte: "Libérer le lien du collègue à la réassignation"
+    reponse: message_neutre_et_compte
+    date: "2026-12-05"
+    source: "décision PRISE PAR L'ORCHESTRATEUR (consigne du fondateur du 17/11/2026 « ne plus poser de question » sur le module Tâches), option la plus sûre et réversible, À CONFIRMER — audit PF15 du 05/12/2026"
+    taches: [ATCH69]
+  - id: D-ATCH-9
+    question: "Demande d'accès 09-08 : exporter les libellés de liens de Tâches ?"
+    options:
+      - cle: garder_none
+        texte: "Non (export=None gardé) : les liens ne copient plus aucun nom de personne"
+      - cle: exporter
+        texte: "Exporter les libellés copiés"
+    reponse: garder_none
+    date: "2026-12-05"
+    source: "décision PRISE PAR L'ORCHESTRATEUR (consigne du fondateur du 17/11/2026 « ne plus poser de question » sur le module Tâches), option la plus sûre et réversible, À CONFIRMER — audit PF15 du 05/12/2026"
+    taches: [ATCH62]
+  - id: D-ATCH-10
+    question: "Ramadan saisi : fenêtre 09:00-15:00 qui exclut les trois heures par défaut (08:30, 15:00, 18:00) ?"
+    options:
+      - cle: heure_au_bord
+        texte: "Ramener l'heure au bord de la fenêtre pendant la période (rien n'est perdu)"
+      - cle: avertir
+        texte: "Avertir dans Réglages que rien ne partira"
+      - cle: sauter
+        texte: "Laisser sauter (regles.md §7 actuel)"
+    reponse: heure_au_bord
+    date: "2026-12-05"
+    source: "décision PRISE PAR L'ORCHESTRATEUR (consigne du fondateur du 17/11/2026 « ne plus poser de question » sur le module Tâches), option la plus sûre et réversible, À CONFIRMER — audit PF15 du 05/12/2026"
+    taches: [ATCH63]
+  - id: D-ATCH-11
+    question: "Lead archivé lié à une tâche : quel verdict, fiche et nuit ?"
+    options:
+      - cle: archive_partout
+        texte: "« Archivé » partout pour qui voit le lead, « introuvable » pour qui ne le voit pas (un seul verdict)"
+      - cle: ok_fiche
+        texte: "Garder les deux verdicts"
+    reponse: archive_partout
+    date: "2026-12-05"
+    source: "décision PRISE PAR L'ORCHESTRATEUR (consigne du fondateur du 17/11/2026 « ne plus poser de question » sur le module Tâches), option la plus sûre et réversible, À CONFIRMER — audit PF15 du 05/12/2026"
+    taches: [ATCH65]
