@@ -3,7 +3,35 @@
 Historique des points précédents : `etat-archive.md`. Vague 1 (AVIS1-43) mergée sur `main` par PR #1601
 (`48ede4fc3e`), NON déployée.
 
-## REPRENDRE ICI — point du 05/12/2026 ~18:25 UTC (tour 3 plié dans #1617, CI en cours)
+## REPRENDRE ICI — point du 05/12/2026 ~20:00 UTC (#1617 MERGÉE, #1624 ouverte = tours 4 et 5)
+
+- **PR #1617 MERGÉE sur `main` à 19:45 UTC (`504ed7d1dc`) — NON déployée (« mergé — à déployer par toi »).** Contenu :
+  tours 1 à 3, fusion de #1610 / #1611 / #1615 / #1616, correctif de couture S1 (photo du client de la pré-visite :
+  500 → servie par la route de la visite), 35 tâches prouvées.
+- **PR #1624 (`dev-visites-l5-t4`), OUVERTE, auto-merge demandé, Auto-fix allumé** : enregistrement d'acceptation
+  `2026-12-05-a0f6aca15` (8 tâches de plus : AVIS53, 49, 301, 150, 151, 44, 60, 61 → **43 prouvées**), correctif
+  AVIS323 (vue Semaine : mêmes heures pointées que la carte du jour), lane `avis-t5-ecran` pliée (compteurs sans la
+  photo du client, un seul message d'envoi en file, plus d'alerte brute sur un lot de visites, unité dite une fois,
+  double envoi des mesures bloqué). CI en cours. Branche locale = `dev-visites-l5-t4` dans `elastic-vaughan-cef042`.
+- Règle de Reda : UNE seule PR ouverte à la fois ; lanes = branches sans PR ; PR suivante seulement après merge.
+- **Tour 6 (après merge de #1624)** : reconstruire l'instrument (`visites-instr`, actuellement sur `a0f6aca154`) sur
+  `main`, rejouer en direct les 6 corrections non vues à l'écran (AVIS323 Semaine, V1-V5 de
+  `brief-lane-t5-corrections.md`), puis les tâches encore sans preuve : AVIS320 (ordre des clés : il manque un
+  échantillon de contrat de la ligne de liste), AVIS71 (« Hors ligne » seulement après une vraie requête ratée,
+  `storage.persist()`), AVIS70 (les autres chiffres), AVIS50, AVPH1, AVIS4, AVIS41 ; AVIS3 et AVIS5 restent
+  « écarté-faux ». Briefs de rejeu réutilisables : `brief-rejeu-t4.md`, `brief-rejeu-t4b.md` (dossier de notes).
+- Leçon de couture : une fusion de `main` qui touche une fonction dont NOUS avons changé la signature
+  (`_visite_url_photo`) passe sans conflit et casse à l'exécution — grep des appelants après chaque fusion.
+- Claims gardées : `app:crm`, `app:visites`, PLAN_AUDIT_LEAD, PLAN_AUDIT_TRANSVERSE (renouvelées 19:50 UTC, owner
+  `DESKTOP-APTAHF6/dev-visites-l5-t1`) ; libérées : installations, reporting, ANALYSE, CHANTIERS ; DEPLOY « perdu »
+  (pris depuis l'ancien worktree). À libérer après le dernier merge.
+- Quota hebdomadaire 19 % à 19:55 UTC ; contexte de la session d'orchestration 85 % : ouvrir une session neuve sur
+  ce fichier pour le tour 6.
+- Suites ouvertes inchangées (point de 18:25) + : `waHref` trop permissif côté écran ; boutons de période du
+  tableau de bord 32 px ; modale d'accueil qui revient ; `src/lib/maplibreDefault.test.js` échoue au chargement en
+  local (non investigué, hors visites).
+
+## Point précédent — 05/12/2026 ~18:25 UTC (tour 3 plié dans #1617, CI en cours)
 
 - **Consigne de Reda (relayée 18:15 UTC) : UNE seule PR ouverte à la fois pour le L5 visites.** Les lanes poussent des
   branches, jamais de PR ; une PR par tour, ouverte seulement quand la précédente est mergée ; aucune session lancée
