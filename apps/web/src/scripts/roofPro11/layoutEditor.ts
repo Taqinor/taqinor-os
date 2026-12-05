@@ -8,7 +8,7 @@
  * panneaux change ; le rendement par panneau et le pavage restent ceux de
  * l'optimiseur (recompute par COMPTAGE via la fenêtre de production).
  */
-import { limiteModules, noteToitRempli, refusLimiteModules } from './limiteModules'; // ACAL891
+import { afficherRefusRemplir, limiteModules, noteToitRempli, refusLimiteModules } from './limiteModules'; // ACAL891
 import * as maplibregl from 'maplibre-gl';
 import {
   createLayoutState,
@@ -1810,7 +1810,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
   layoutFillEl?.addEventListener('click', () => {
     if (!ctx.layoutMode || !ctx.layoutState) return;
     const refus = refusLimiteModules(occupiedCount(ctx.layoutState) + emptyIndices(ctx.layoutState).length, limiteModules()); // ACAL891
-    if (refus) { if (layoutNoteEl) layoutNoteEl.textContent = refus; return; }
+    afficherRefusRemplir(layoutFillEl, refus); if (refus) return;
     recordHistory(); // PV26
     const r = fillAll(ctx.layoutState);
     ctx.layoutSel = null;

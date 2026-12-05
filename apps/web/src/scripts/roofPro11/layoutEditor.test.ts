@@ -817,12 +817,15 @@ describe('ACAL891 — Remplir et la limite de modules', () => {
     ctx.layoutState = createLayoutState(panneaux, 1); // 1 posé + 2 libres = 3 au total
     createLayoutEditor(ctx, makeDeps(map));
     (document.getElementById('rp9-layout-fill') as HTMLButtonElement).click();
-    return { posés: occupiedCount(ctx.layoutState!), note: document.getElementById('rp9-layout-note')?.textContent ?? '' };
+    const porteur = document.getElementById('rp9-layout-fill-refus');
+    return { posés: occupiedCount(ctx.layoutState!), note: porteur?.textContent ?? '', horsVolet: !!porteur && !porteur.closest('#rp9-layout-avance'), annonce: porteur?.getAttribute('role') ?? '' };
   };
   it('limite 2 < 3 modules visés ⇒ message et zéro pose', () => {
     const r = remplir(2);
     expect(r.note).toBe('Au-delà de 2 modules, l’atelier n’est plus fluide : réduisez le toit ou posez par parties.');
     expect(r.posés).toBe(1);
+    expect(r.horsVolet).toBe(true); // visible volet replié, près du bouton
+    expect(r.annonce).toBe('status'); // annoncé aux lecteurs d’écran
   });
   it('sous la limite, ou limite absente ⇒ inchangé (rempli)', () => {
     expect(remplir(5).posés).toBe(3);
