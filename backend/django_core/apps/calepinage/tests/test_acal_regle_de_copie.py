@@ -559,7 +559,7 @@ class OnduleurReprisLuParSesLecteursTest(SimpleTestCase):
         """D-ACAL-205 — le repris qui convient est proposé comme une désignation ; l'aperçu lit la décision de
         la composition (``journal['onduleur_designe']``) comme pour elle : chiffré et porté ⇒ aucun écart
         (« Le devis portera » = lui) ; seule l'option qui le porte est jugée ; repli de ``ventes`` ⇒ sa raison ;
-        passage « avec batterie » (D-ACAL-159) ⇒ la phrase de la décision telle quelle."""
+        passage « avec batterie » (D-ACAL-159) ⇒ annoncé AVANT la génération (lot 22, Q-b)."""
         from types import SimpleNamespace
         from unittest import mock
 
@@ -589,7 +589,9 @@ class OnduleurReprisLuParSesLecteursTest(SimpleTestCase):
             'L’onduleur repris de l’original « Onduleur 5kW » n’est pas celui que le devis portera '
             '(« Onduleur 10kW ») : il n’a pas de prix de vente. La conception affiche l’onduleur repris de '
             'l’original, le devis portera un autre onduleur.')}])
-        self.assertEqual(ecart_passage, [{'champ': 'onduleur_produit', 'message': 'phrase du passage avec batterie'}])
+        # Lot 22 (Q-b) — le passage est ANNONCÉ avant la génération, pas la phrase de la génération.
+        self.assertEqual(ecart_passage, [{'champ': 'onduleur_produit',
+                                          'message': service.MESSAGE_ANNONCE_REPRIS_HYBRIDE % 'Onduleur 5kW'}])
 
     def test_les_phrases_de_ventes_disent_repris_de_l_original_jamais_designe(self):
         """Critique lot 21-e (C3) — un onduleur repris n'est pas « désigné » : le passage « avec batterie »
@@ -631,8 +633,18 @@ class OnduleurReprisLuParSesLecteursTest(SimpleTestCase):
         with (mock.patch('apps.calepinage.services.devis_retenu.conception_du_calepinage', return_value={}),
               mock.patch('apps.stock.selectors.get_produit_scoped', return_value=SimpleNamespace(nom=nom)),
               mock.patch.object(devis, 'raison_onduleur_repris_inadapte', side_effect=AssertionError('rejugé'))):
-            self.assertEqual(service._ecarts(calepinage, [sans, avec], bascule),
-                             [{'champ': 'onduleur_produit', 'message': bascule['message']}])
+            annonce = service._ecarts(calepinage, [sans, avec], bascule)
+        # Lot 22 (fondateur, réponse à Q-b : « basculer, mais l'annoncer AVANT ») — l'aperçu, lu avant
+        # « Générer », dit que le repris est un hybride, que le devis sera « avec batterie » (une batterie et
+        # son prix ajoutés) et que le vendeur peut changer l'onduleur à l'étape Électrique ; par ``ecarts``.
+        self.assertEqual(annonce, [{'champ': 'onduleur_produit',
+                                    'message': service.MESSAGE_ANNONCE_REPRIS_HYBRIDE % nom}])
+        phrase = annonce[0]['message']
+        for attendu in (service.MOT_ONDULEUR_REPRIS, '« %s » est un hybride' % nom, '« avec batterie »',
+                        'une batterie et son prix', 'étape Électrique'):
+            self.assertIn(attendu, phrase)
+        self.assertNotIn('désigné', phrase)
+        self.assertNotEqual(phrase, bascule['message'])  # la génération garde sa phrase au passé
 
     def test_la_resynchro_dit_pourquoi_le_repris_porte_par_le_devis_n_est_plus_retenu(self):
         """Critique lot 21-e (C1) — D-ACAL-205 : le repris que le devis porte ne convient plus (pose changée,
