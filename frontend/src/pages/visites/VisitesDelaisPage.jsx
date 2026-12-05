@@ -77,10 +77,8 @@ export default function VisitesDelaisPage() {
 
   useEffect(() => {
     const mien = ++jeton.current
-    setLoading(true)
-    setErreur(null)
     visitesApi.getDelaisVisites({ jours: Number(periode) })
-      .then((r) => { if (mien === jeton.current) setData(r.data) })
+      .then((r) => { if (mien === jeton.current) { setData(r.data); setErreur(null) } })
       .catch((e) => {
         if (mien === jeton.current) {
           setData(null)
@@ -89,6 +87,15 @@ export default function VisitesDelaisPage() {
       })
       .finally(() => { if (mien === jeton.current) setLoading(false) })
   }, [periode])
+
+  // Changer de période remet l'écran en chargement dans le geste lui-même
+  // (jamais un setState synchrone dans l'effet — react-hooks/set-state-in-effect).
+  const changerPeriode = (valeur) => {
+    if (valeur === periode) return
+    setLoading(true)
+    setErreur(null)
+    setPeriode(valeur)
+  }
 
   return (
     <div className="page max-w-[1100px]">
@@ -101,7 +108,7 @@ export default function VisitesDelaisPage() {
         <Link to="/visites/toutes" className="inline-flex min-h-12 items-center text-sm underline">
           ← Toutes les visites
         </Link>
-        <Segmented value={periode} onChange={setPeriode} options={PERIODES} />
+        <Segmented value={periode} onChange={changerPeriode} options={PERIODES} />
       </div>
 
       {loading && <Spinner />}

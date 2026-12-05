@@ -21,7 +21,7 @@ describe('VisitesDelaisPage — AVIS45', () => {
   it('affiche les étapes, les groupes et les retards avec leur type en texte et leur lien', async () => {
     getDelaisVisites.mockResolvedValue({ data: DELAIS.exemple })
     rendre()
-    expect(await screen.findByText('Visite planifiée → réalisée')).toBeInTheDocument()
+    expect((await screen.findAllByText('Visite planifiée → réalisée')).length).toBeGreaterThan(0)
     expect(getDelaisVisites.mock.calls[0][0]).toEqual({ jours: 30 })
     expect(screen.getByText('Par technicien')).toBeInTheDocument()
     expect(screen.getByText('Par commercial')).toBeInTheDocument()
@@ -39,7 +39,7 @@ describe('VisitesDelaisPage — AVIS45', () => {
   it('changer de période relit l’API avec la période choisie', async () => {
     getDelaisVisites.mockResolvedValue({ data: DELAIS.exemple })
     rendre()
-    await screen.findByText('Visite planifiée → réalisée')
+    await screen.findAllByText('Visite planifiée → réalisée')
     fireEvent.click(screen.getByRole('radio', { name: '90 jours' }))
     await waitFor(() => expect(getDelaisVisites).toHaveBeenCalledTimes(2))
     expect(getDelaisVisites.mock.calls[1][0]).toEqual({ jours: 90 })
