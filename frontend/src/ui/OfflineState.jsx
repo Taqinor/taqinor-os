@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import { WifiOff } from 'lucide-react'
 import { cn } from '../lib/cn'
-import { sondeReseau } from '../lib/sondeReseau'
+import {
+  sondeReseau, lireEtatReseau, publierEtatReseau, abonnerEtatReseau,
+} from '../lib/sondeReseau'
 
 /**
  * Hook : statut en ligne / hors ligne. AVIS71 — `navigator.onLine` et
@@ -9,19 +11,18 @@ import { sondeReseau } from '../lib/sondeReseau'
  * ligne » qu'après l'échec d'une vraie requête (`sonde`).
  */
 export function useOnlineStatus({ sonde = sondeReseau } = {}) {
-  const [online, setOnline] = useState(true)
+  const [online, setOnline] = useState(lireEtatReseau)
   useEffect(() => {
-    let vivant = true
+    const desabonner = abonnerEtatReseau(setOnline)
     const verifier = () => Promise.resolve(sonde())
-      .then((ok) => { if (vivant) setOnline(!!ok) })
+      .then((ok) => publierEtatReseau(ok))
       .catch(() => undefined)
-    const up = () => setOnline(true)
     if (typeof navigator !== 'undefined' && navigator.onLine === false) verifier()
-    window.addEventListener('online', up)
+    window.addEventListener('online', verifier)
     window.addEventListener('offline', verifier)
     return () => {
-      vivant = false
-      window.removeEventListener('online', up)
+      desabonner()
+      window.removeEventListener('online', verifier)
       window.removeEventListener('offline', verifier)
     }
   }, [sonde])

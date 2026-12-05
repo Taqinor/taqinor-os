@@ -27,3 +27,24 @@ export async function sondeReseau({
     clearTimeout(minuterie)
   }
 }
+
+// Tour 8 du L5 visites — UN état réseau vérifié pour toute l'appli : chaque
+// sonde (bandeau général, file des visites) publie son résultat ici, et le
+// bandeau général du Layout est le SEUL à écrire « Hors ligne » (avant : deux
+// bandeaux superposés sur les écrans de visite, qui pouvaient se contredire).
+let _enLigne = true
+const _abonnes = new Set()
+
+export function lireEtatReseau() { return _enLigne }
+
+export function publierEtatReseau(ok) {
+  const v = !!ok
+  if (v === _enLigne) return
+  _enLigne = v
+  _abonnes.forEach((f) => f(v))
+}
+
+export function abonnerEtatReseau(f) {
+  _abonnes.add(f)
+  return () => { _abonnes.delete(f) }
+}

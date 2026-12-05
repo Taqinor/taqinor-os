@@ -45,6 +45,7 @@ import EtatFileVisites from './EtatFileVisites'
 import { CADRAGE_GENERIQUE, cadragePourEmplacement, emplacementSuivantManquant } from './cadragePhoto'
 import { render, screen, act } from '@testing-library/react'
 import { OfflineBanner } from '../../ui/OfflineState'
+import { publierEtatReseau } from '../../lib/sondeReseau'
 import userEvent from '@testing-library/user-event'
 import {
   OFFLINE_MODULES, Outbox, getModuleOutbox, oublierFilesModules, purgeModuleOutboxes,
@@ -529,15 +530,28 @@ describe('AVIS71 — hors ligne fiable sur iPhone', () => {
   })
 
   it('bandeau général : « Hors ligne » seulement après une vraie requête ratée (jamais sur navigator.onLine seul)', async () => {
+    publierEtatReseau(true)
     enLigneNavigateur(false)
-    const reseauPresent = render(<OfflineBanner sonde={async () => true} />)
+    let reseau = true
+    render(<OfflineBanner sonde={async () => reseau} />)
     await act(async () => { window.dispatchEvent(new Event('offline')) })
     expect(screen.queryByText(/Hors ligne/)).toBeNull()
-    reseauPresent.unmount()
-    render(<OfflineBanner sonde={async () => false} />)
+    reseau = false
+    await act(async () => { window.dispatchEvent(new Event('offline')) })
     expect(await screen.findByText(/Hors ligne/)).toBeInTheDocument()
+    reseau = true
     await act(async () => { window.dispatchEvent(new Event('online')) })
     expect(screen.queryByText(/Hors ligne/)).toBeNull()
+  })
+
+  it('un seul « Hors ligne » à l’écran : le bandeau général, jamais celui de la file en plus', async () => {
+    publierEtatReseau(true)
+    enLigneNavigateur(true)
+    const coupe = async () => false
+    render(<><OfflineBanner sonde={coupe} /><EtatFileVisites sonde={coupe} /></>)
+    await act(async () => { window.dispatchEvent(new Event('offline')) })
+    await vi.waitFor(() => expect(screen.getAllByText(/Hors ligne/)).toHaveLength(1))
+    publierEtatReseau(true)
   })
 
   it('sonde : un délai dépassé vaut « absent »', async () => {
@@ -574,7 +588,9 @@ describe('AVIS71 — hors ligne fiable sur iPhone', () => {
     expect(phraseFileVisites({ enAttente: 2, enLigne: true }))
       .toMatchObject({ cle: 'attente', texte: '2 en attente d’envoi', action: 'Envoyer maintenant' })
     expect(phraseFileVisites({ enAttente: 1, enLigne: false }).texte)
-      .toBe('Hors ligne — 1 élément enregistré sur l’appareil, envoi au retour du réseau')
+      .toBe('1 élément enregistré sur l’appareil — envoi au retour du réseau')
+    // Rien en attente : le bandeau général dit seul « Hors ligne ».
+    expect(phraseFileVisites({ enAttente: 0, enLigne: false })).toBeNull()
     expect(phraseFileVisites({ enAttente: 3, echecs: 1, enLigne: true }))
       .toMatchObject({ cle: 'echec', action: 'Réessayer' })
   })
@@ -624,7 +640,7 @@ describe('AVIS71 — hors ligne fiable sur iPhone', () => {
 
     const sondeKo = vi.fn(async () => false)
     render(<EtatFileVisites sonde={sondeKo} />)
-    expect(await screen.findByText(/Hors ligne — 1 élément enregistré sur l’appareil/)).toBeInTheDocument()
+    expect(await screen.findByText(/1 élément enregistré sur l’appareil — envoi au retour du réseau/)).toBeInTheDocument()
   })
 
   it('en-tête : rien à dire ⇒ rien affiché, même si navigator.onLine ment', async () => {
