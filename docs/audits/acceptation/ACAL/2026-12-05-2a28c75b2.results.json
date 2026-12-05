@@ -18,6 +18,9 @@
     "ACAL1353",
     "ACAL1976",
     "ACAL1922",
+    "ACAL1811",
+    "ACAL969",
+    "ACAL837",
     "ACAL1544",
     "ACAL1938",
     "ACAL1743",
@@ -30,9 +33,12 @@
     "ACAL1814",
     "ACAL1739",
     "ACAL1269",
-    "ACAL1811",
-    "ACAL969",
-    "ACAL837"
+    "ACAL1321",
+    "ACAL1610",
+    "ACAL1909",
+    "ACAL1913",
+    "ACAL1418",
+    "ACAL1419"
   ],
   "couvre_avec_ecart": [],
   "etapes": [
@@ -380,6 +386,33 @@
     {
       "id": "L12.16",
       "taches": [
+        "ACAL1321",
+        "ACAL1610",
+        "ACAL1909",
+        "ACAL1913",
+        "ACAL1418",
+        "ACAL1419"
+      ],
+      "verdict": "PASS",
+      "base_verdict": null,
+      "corps": "PASS",
+      "trace": "docs/audits/acceptation/ACAL/traces/2026-12-05/preuves-RJc.md",
+      "oracles": {
+        "1": "NA",
+        "2": "NA",
+        "3": "NA",
+        "4": "NA",
+        "5": "NA",
+        "6": "NA",
+        "7": "NA",
+        "8": "NA",
+        "9": "NA",
+        "10": "NA"
+      }
+    },
+    {
+      "id": "L12.17",
+      "taches": [
         "ACAL1814",
         "ACAL1739"
       ],
@@ -401,7 +434,7 @@
       }
     },
     {
-      "id": "L12.17",
+      "id": "L12.18",
       "taches": [
         "ACAL1269"
       ],
