@@ -915,8 +915,17 @@ def controle_pans_vides(calepinage):
     from .mesures import mesures_du_document
 
     libelle = 'Pans garnis de panneaux'
-    pans = mesures_du_document(getattr(calepinage, 'roof_layout', None))['pans']
+    mesures = mesures_du_document(getattr(calepinage, 'roof_layout', None))
+    pans = mesures['pans']
     if not pans:
+        # Décision fondateur 05/12/2026 — un pompage sans aucun panneau posé
+        # n'est pas prêt à envoyer (``None`` ou 0 module : rien n'est posé).
+        if _pompage(calepinage) and not mesures.get('modules'):
+            return _controle(
+                'pans_vides', libelle, 'a_regler',
+                'aucun panneau posé : un devis de pompage sans panneau '
+                'n’est pas prêt à envoyer',
+                geste='Poser les panneaux', cible=CIBLE_PANNEAUX)
         return _controle('pans_vides', libelle, 'info', 'Aucun pan dessiné',
                          cible=CIBLE_PANNEAUX)
     vides = [pan for pan in pans if pan['motif']]
