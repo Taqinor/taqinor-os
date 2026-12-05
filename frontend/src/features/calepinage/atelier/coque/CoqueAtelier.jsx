@@ -402,7 +402,7 @@ export default function CoqueAtelier({
               {statut}
               {presentation && <div ref={setNoeudPresentation} className="cal-coque-sur-carte-client" />}
             </div>
-            {!carteVisible && (
+            {!carteVisible && (<>
               <div className="cal-coque-plein">
                 {/* ACAL1727 — « Étape N sur 5 » + titre (cadre plein seulement ; le Schéma garde son panneau à droite).
                     Maquettes v2 Resultats et Documents : AUCUNE tête visible — la position reste dite aux lecteurs
@@ -414,9 +414,11 @@ export default function CoqueAtelier({
                   </div>
                 )}
                 {ecranMonte}
-                <div ref={setNoeudPiedPlein} className="cal-coque-plein-pied" />
               </div>
-            )}
+              {/* ACAL868 (R13) — le pied du cadre plein est HORS du corps qui défile, comme celui du panneau
+                  d'étape : « Préparer les documents » se voit sans défiler. */}
+              <div ref={setNoeudPiedPlein} className="cal-coque-plein-pied" />
+            </>)}
           </main>
           <PanneauEtape numero={rang >= 0 ? rang + 1 : null} total={TOTAL} titre={ecran?.titre ?? null}
             cache={(pleine && !avance) || !!presentation} refCorps={setNoeudPanneau} refPied={setNoeudPiedPanneau}
