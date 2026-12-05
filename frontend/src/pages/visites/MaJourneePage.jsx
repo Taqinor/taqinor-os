@@ -42,7 +42,7 @@ import { lireToutesLesPages } from '../../utils/fetchAllPages'
 import { telHref } from '../../lib/contactLinks'
 import {
   geoUrl, heureServeur, etapeTerrain,
-  trierParHeure, joursDeLaSemaine, libelleJour, finCreneau, whatsappUrl,
+  trierParHeure, joursDeLaSemaine, libelleJour, finCreneau, whatsappUrl, libelleRetard,
 } from './visiteHelpers'
 import {
   EtatSynchro, installerVidageAuPremierPlan, pointerJalon, positionAppareil,
@@ -361,7 +361,7 @@ export default function MaJourneePage() {
               {v.date_prevue && v.date_prevue < baseSemaine && (
                 <span className="mr-2 inline-flex items-center gap-1 font-semibold">
                   <AlertTriangle size={15} strokeWidth={1.75} aria-hidden="true" />
-                  En retard ·
+                  {libelleRetard(v.date_prevue, baseSemaine)} ·
                 </span>
               )}
               <EtatVisite v={v} />
@@ -508,7 +508,9 @@ export default function MaJourneePage() {
               {epinglee && (
                 <section aria-labelledby="journee-epinglee">
                   <h2 id="journee-epinglee" className="mb-2 text-sm font-semibold">
-                    {epinglee === enCours ? 'En cours' : 'Prochaine visite'}
+                    {epinglee === enCours ? 'En cours'
+                      : (epinglee.date_prevue && epinglee.date_prevue < baseSemaine)
+                        ? 'Visite en retard' : 'Prochaine visite'}
                   </h2>
                   {carteVisite(epinglee, { epinglee: true })}
                 </section>

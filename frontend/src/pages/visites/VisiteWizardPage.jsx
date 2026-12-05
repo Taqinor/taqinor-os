@@ -41,7 +41,7 @@ import { toast, useConfirmDialog } from '../../ui/confirm'
 import {
   trierCategories, progressionPhotos, titreVisite, estVisitePointEau, estVisiteCi,
   ETAT_SLOT_LABEL, ETAT_SLOT_TONE, STATUT_VISITE_LABEL,
-  libelleCreneau, etapeTerrain, ligneQualification, geoUrl, mapsUrl,
+  libelleCreneau, libelleRetard, etapeTerrain, ligneQualification, geoUrl, mapsUrl,
   finCreneau, heureServeur, schemaMesures, valeurReleve, trierParHeure,
   libellesServis, estMasque, formDepuisValeurs,
 } from './visiteHelpers'
@@ -629,6 +629,11 @@ function VisiteWizard() {
   const itineraire = geoUrl(cp.gps_lat, cp.gps_lng, nomClient) || mapsUrl(cp.gps_lat, cp.gps_lng)
   // AVIS324 — où j'en suis : « Prévue · 09:00–10:00 », « En route depuis 13:26 »
   // (heure SERVEUR), jamais « Brouillon » ; les autres statuts : libellé commun.
+  // Finale L5 (D3) — une visite prévue dont la date est passée le DIT, avec son nombre de jours.
+  const maintenant = new Date()
+  const aujourdhuiLocal = `${maintenant.getFullYear()}-${String(maintenant.getMonth() + 1).padStart(2, '0')}-${String(maintenant.getDate()).padStart(2, '0')}`
+  const enRetardVisite = visite.statut === 'brouillon' && !visite.arrivee_le
+    && Boolean(visite.date_prevue) && visite.date_prevue < aujourdhuiLocal
   let libelleStatut = STATUT_VISITE_LABEL[visite.statut] ?? visite.statut
   if (visite.statut === 'brouillon') {
     const heureRoute = heureServeur(visite.en_route_le)
@@ -660,6 +665,11 @@ function VisiteWizard() {
               <span>
                 {libelleCreneau(visite)}
                 {visite.heure_debut && visite.duree_minutes ? ` (${visite.duree_minutes} min)` : ''}
+                {enRetardVisite && (
+                  <strong className="ml-1 font-semibold text-foreground" data-testid="visite-retard">
+                    · {libelleRetard(visite.date_prevue, aujourdhuiLocal)}
+                  </strong>
+                )}
               </span>
             </p>
           </div>

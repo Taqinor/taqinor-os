@@ -1888,7 +1888,8 @@ class MessagesClientTests(VisiteTerrainBase):
                          ['confirmation', 'rappel_veille', 'en_route', 'compte_rendu'])
         for message in messages:
             self.assertEqual(set(message), {
-                'type', 'libelle', 'corps_fr', 'corps_darija', 'wa_url_fr', 'wa_url_darija'})
+                'type', 'libelle', 'corps_fr', 'corps_darija', 'wa_url_fr', 'wa_url_darija',
+                'perime'})
             self.assertTrue(message['corps_fr'] and message['corps_darija'])
             self.assertTrue(message['wa_url_fr'].startswith('https://wa.me/212600000001'))
             self.assertNotIn('DH', message['corps_fr'])
@@ -1898,6 +1899,36 @@ class MessagesClientTests(VisiteTerrainBase):
         self.assertIn('9h30', par_type['en_route']['corps_fr'])
         self.assertIn('Youssef Alami', par_type['en_route']['corps_fr'])
         self.assertIn('9h30', par_type['rappel_veille']['corps_darija'])
+
+    def test_rappel_dit_demain_la_veille_seulement_et_perime_apres_la_date(self):
+        """Finale L5 (D1) — « demain » la veille, « aujourd'hui » le jour même,
+        ni l'un ni l'autre avant ; date passée : confirmation et rappel périmés."""
+        from django.utils import timezone
+
+        aujourd_hui = timezone.localdate()
+
+        def servis(ecart):
+            VisiteTerrain.objects.filter(pk=self.visite.pk).update(
+                date_prevue=aujourd_hui + datetime.timedelta(days=ecart))
+            return {m['type']: m for m in self._messages()}
+
+        veille = servis(1)
+        self.assertIn('prévue demain, ', veille['rappel_veille']['corps_fr'])
+        self.assertIn('غدا', veille['rappel_veille']['corps_darija'])
+        self.assertFalse(veille['rappel_veille']['perime'])
+        jour_meme = servis(0)
+        self.assertIn("prévue aujourd'hui, ", jour_meme['rappel_veille']['corps_fr'])
+        self.assertNotIn('demain', jour_meme['rappel_veille']['corps_fr'])
+        avant = servis(5)
+        self.assertNotIn('demain', avant['rappel_veille']['corps_fr'])
+        self.assertNotIn('[[quand]]', avant['rappel_veille']['corps_fr'])
+        self.assertNotIn('غدا', avant['rappel_veille']['corps_darija'])
+        passee = servis(-6)
+        self.assertNotIn('demain', passee['rappel_veille']['corps_fr'])
+        self.assertTrue(passee['rappel_veille']['perime'])
+        self.assertTrue(passee['confirmation']['perime'])
+        self.assertFalse(passee['en_route']['perime'])
+        self.assertFalse(passee['compte_rendu']['perime'])
 
     def test_sans_heure_la_phrase_d_heure_est_omise(self):
         VisiteTerrain.objects.filter(pk=self.visite.pk).update(heure_debut=None)

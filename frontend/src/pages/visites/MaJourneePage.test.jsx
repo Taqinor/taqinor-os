@@ -423,6 +423,17 @@ describe('MaJourneePage — AVIS50 (épinglée, un toucher, statut lisible)', ()
       .toHaveAttribute('href', expect.stringContaining('https://wa.me/'))
   })
 
+  it('finale L5 (D2) — une visite en retard n’est pas la « Prochaine visite » : son retard et sa date sont dits', async () => {
+    getMaJournee.mockResolvedValue({ data: {
+      ...JOURNEE, date: '2026-12-05', en_retard_count: 1,
+      visites: [{ ...V, statut: 'brouillon', date_prevue: '2026-11-29', arrivee_le: null, en_route_le: null }],
+    } })
+    rendre()
+    expect(await screen.findByRole('heading', { name: 'Visite en retard' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Prochaine visite' })).not.toBeInTheDocument()
+    expect(screen.getByText(/En retard de 6 jours \(29\/11\)/)).toBeInTheDocument()
+  })
+
   it('sans numéro servi : aucun lien d’appel inventé', async () => {
     getVisite.mockResolvedValue({ data: { id: 7, client_panel: { ...PANEL, telephone: '', whatsapp: '' } } })
     rendre()

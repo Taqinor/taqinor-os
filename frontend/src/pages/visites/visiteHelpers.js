@@ -303,6 +303,15 @@ export function dateCourte(iso) {
 
 // AVIS22 — « 10/12/2026 · 09:30–10:30 », « 10/12/2026 · sans heure »,
 // « Non planifiée ». Rien d'inventé : sans heure servie, on le DIT.
+// Finale L5 (D2) — une visite en retard DIT sa date et son nombre de jours :
+// « En retard de 6 jours (29/11) ». `aujourdhui` = la date servie par le serveur.
+export function libelleRetard(datePrevue, aujourdhui) {
+  const jours = Math.round((Date.parse(`${aujourdhui}T00:00:00Z`) - Date.parse(`${datePrevue}T00:00:00Z`)) / 86400000)
+  if (!Number.isFinite(jours) || jours <= 0) return 'En retard'
+  const [, mois, jour] = String(datePrevue).split('-')
+  return `En retard de ${jours} jour${jours > 1 ? 's' : ''} (${jour}/${mois})`
+}
+
 export function libelleCreneau(visite) {
   const date = dateCourte(visite?.date_prevue)
   if (!date) return 'Non planifiée'
