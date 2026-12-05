@@ -840,19 +840,34 @@ def face_saisie_du_calepinage(calepinage):
     surface de pose est-il lu comme la FACE dans la simulation de CE
     calepinage ? Le niveau du DEVIS lié (``regles_au_moins(devis, 15)``) : un
     devis envoyé au niveau 14 re-simulé après la bascule lit comme avant ; le
-    niveau courant seulement sans devis (lu par les portes de ``ventes``)."""
+    niveau courant seulement sans devis (lu par les portes de ``ventes``).
+
+    Coût (CALX390, budgets de requêtes) : chaque point d'entrée décoré par
+    :func:`au_niveau_du_devis` la demande ; le devis déjà chargé sur le
+    calepinage (``select_related``) sert tel quel, sinon il est lu UNE fois
+    par requête et par devis (``core.request_cache``, clé portant la
+    société) — le niveau d'un devis ne change pas pendant une requête."""
     from apps.ventes.services import face_saisie_du_devis
 
-    devis = None
     devis_id = getattr(calepinage, 'devis_id', None)
-    if devis_id:
+    company_id = getattr(calepinage, 'company_id', None)
+    if not devis_id:
+        return face_saisie_du_devis(None)
+    charge = getattr(getattr(calepinage, '_state', None), 'fields_cache', {}).get('devis')
+    if charge is not None and getattr(charge, 'pk', None) == devis_id:
+        return face_saisie_du_devis(charge if getattr(charge, 'company_id', None) == company_id else None)
+
+    def _lire():
         from apps.ventes.selectors import get_devis_by_pk
 
         devis = get_devis_by_pk(devis_id)
-        if devis is not None and getattr(devis, 'company_id', None) != getattr(
-                calepinage, 'company_id', None):
+        if devis is not None and getattr(devis, 'company_id', None) != company_id:
             devis = None  # jamais le niveau du devis d'une autre société
-    return face_saisie_du_devis(devis)
+        return face_saisie_du_devis(devis)
+
+    from core import request_cache
+
+    return request_cache.memoize(('calepinage.face_saisie_du_devis', company_id, devis_id), _lire)
 
 
 def au_niveau_du_devis(fonction):

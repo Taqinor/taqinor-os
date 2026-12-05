@@ -837,7 +837,10 @@ def file_a_traiter(user, *, limite=LIMITE_DEFAUT, maintenant=None):
 
     limite = max(1, min(int(limite), LIMITE_MAX))
     depuis = (maintenant or timezone.now()) - timedelta(days=FENETRE_JOURS)
+    # Bascule 15 (ACAL921, point C) : le devis porté chargé d'avance — la lecture de face de chaque
+    # ligne suit son niveau sans requête de plus (budget CALX390).
     candidats = (selectors.calepinages_visibles(user)
+                 .select_related('devis')
                  .filter(updated_at__gte=depuis)
                  .order_by('-updated_at', '-id')[:CANDIDATS_MAX])
     from .devis_retenu import lecture_de_liste
