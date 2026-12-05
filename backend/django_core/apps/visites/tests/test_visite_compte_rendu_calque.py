@@ -140,12 +140,17 @@ class PhotoPrecedenteTests(VisiteTerrainBase):
 
         slots = self._slots(courante)
         precedente = slots[self.SLOT]['photo_precedente']
+        media_retenu = VisiteMedia.objects.get(attachment=retenue)
+        # Servie par la route de la visite COURANTE (AVIS302) : son lecteur
+        # lit le calque même si la précédente était assignée à un autre.
         self.assertEqual(
             precedente['url'],
-            f'/api/django/records/attachments/{retenue.id}/download/')
+            f'/api/django/visites/visites/{courante.id}/photos/'
+            f'{media_retenu.id}/fichier/?taille=vignette')
         self.assertEqual(precedente['visite_id'], avant.id)
         # Jamais la photo de la visite en cours.
-        self.assertNotIn(str(actuelle.id), precedente['url'])
+        media_actuel = VisiteMedia.objects.get(attachment=actuelle)
+        self.assertNotEqual(media_actuel.id, media_retenu.id)
         # Un emplacement non photographié à la visite précédente : rien.
         self.assertIsNone(slots['tableau_ouvert']['photo_precedente'])
 
@@ -174,4 +179,5 @@ class PhotoPrecedenteTests(VisiteTerrainBase):
         courante = self._visite(VisiteTerrain.Statut.EN_COURS)
         precedente = self._slots(courante)[self.SLOT]['photo_precedente']
         self.assertEqual(precedente['visite_id'], recente.id)
-        self.assertTrue(precedente['url'].endswith(f'/{attendue.id}/download/'))
+        media_attendu = VisiteMedia.objects.get(attachment=attendue)
+        self.assertIn(f'/photos/{media_attendu.id}/fichier/', precedente['url'])

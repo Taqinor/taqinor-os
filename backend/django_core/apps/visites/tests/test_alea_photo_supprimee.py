@@ -178,6 +178,26 @@ class PhotoFichierTests(VisiteTerrainBase):
         resp = self.api_tech.get(self._url('vignette', visite_id=autre_visite))
         self.assertEqual(resp.status_code, 404)
 
+    def test_calque_de_la_visite_precedente_servi_par_la_courante(self):
+        """AVIS61 — ``photo_precedente`` : la photo retenue de la visite
+        PRÉCÉDENTE du lead est servie par la route de la visite COURANTE,
+        à son technicien, même si la précédente ne lui est pas assignée."""
+        VisiteTerrain.objects.filter(pk=self.visite_id).update(
+            commercial=self.commercial,
+            statut=VisiteTerrain.Statut.TERMINEE)
+        courante = self.creer_visite()
+        VisiteTerrain.objects.filter(pk=courante).update(
+            commercial=self.technicien)
+        agregat = self.api_tech.get(f'/api/django/visites/visites/{courante}/')
+        self.assertEqual(agregat.status_code, 200, agregat.data)
+        calque = next(slot['photo_precedente'] for cat in agregat.data['checklist']
+                      for slot in cat['slots'] if slot['code'] == 'general_facade')
+        self.assertEqual(calque['url'],
+                         self._url('vignette', visite_id=courante))
+        self.assertEqual(self.api_tech.get(calque['url']).status_code, 200)
+        # La précédente elle-même reste hors de sa portée.
+        self.assertEqual(self.api_tech.get(self._url('vignette')).status_code, 404)
+
     def test_autre_societe_est_404(self):
         from apps.visites.tests.test_visite_terrain import auth
         resp = auth(self.etranger).get(self._url('vignette'))

@@ -118,27 +118,50 @@ def contexte_checklist(visite):
     }
 
 
-def photos_visite_precedente(visite):
-    """AVIS61 (AVIS24 corrigée) — ``{slot_code: photo}`` de la visite PRÉCÉDENTE du même lead :
-    la plus récente avant celle-ci (``id`` inférieur, aucune horloge, comme
-    ACVI64), ``terminee`` ou ``validee``, même société. Pour chaque emplacement,
-    sa dernière photo retenue (une photo « à refaire » n'est pas une
-    référence). ``{}`` sans visite précédente : rien d'inventé."""
-    from .models import VisiteMedia, VisiteTerrain
+def visite_precedente(visite):
+    """AVIS61 — LA visite précédente du même lead : la plus récente avant
+    celle-ci (``id`` inférieur, aucune horloge, comme ACVI64), ``terminee`` ou
+    ``validee``, même société ; ``None`` sans elle. Une seule copie, lue par
+    :func:`photos_visite_precedente` ET par la route ``photos/<media_id>/
+    fichier/`` qui sert ses photos."""
+    from .models import VisiteTerrain
 
-    precedente = _visites_du_lead(visite.company_id, visite.lead_id).filter(
+    return _visites_du_lead(visite.company_id, visite.lead_id).filter(
         id__lt=visite.id,
         statut__in=(VisiteTerrain.Statut.TERMINEE,
                     VisiteTerrain.Statut.VALIDEE),
     ).order_by('-id').first()
+
+
+def medias_calque_precedent(visite):
+    """Les photos RETENUES (pas « à refaire ») de :func:`visite_precedente`
+    — le calque « avant » de ``visite`` ; queryset vide sans elle."""
+    from .models import VisiteMedia
+
+    precedente = visite_precedente(visite)
+    if precedente is None:
+        return VisiteMedia.objects.none()
+    return VisiteMedia.objects.filter(visite=precedente, a_refaire=False)
+
+
+def photos_visite_precedente(visite):
+    """AVIS61 (AVIS24 corrigée) — ``{slot_code: photo}`` de la visite PRÉCÉDENTE du même lead
+    (:func:`visite_precedente`). Pour chaque emplacement, sa dernière photo
+    retenue (une photo « à refaire » n'est pas une référence). ``{}`` sans
+    visite précédente : rien d'inventé.
+
+    L'URL passe par la route de la visite COURANTE (AVIS302) : celui qui lit
+    cette visite lit son calque, même quand la précédente était assignée à un
+    autre technicien ; la route n'accepte que les photos de CETTE visite ou de
+    son calque précédent (même lead, même société), jamais une autre."""
+    precedente = visite_precedente(visite)
     if precedente is None:
         return {}
     date = precedente.date_realisee or precedente.date_prevue
     par_slot = {}
-    for media in VisiteMedia.objects.filter(
-            visite=precedente, a_refaire=False).order_by('id'):
+    for media in medias_calque_precedent(visite).order_by('id'):
         par_slot[media.slot_code] = {
-            'url': _visite_url_photo(media.attachment_id),
+            'url': _visite_url_photo(visite.id, media.id),
             'visite_id': precedente.id,
             'date': date.isoformat() if date else None,
         }

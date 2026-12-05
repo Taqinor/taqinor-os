@@ -101,8 +101,9 @@ def photo_fichier(self, request, pk=None, media_id=None):
     """AVIS302 — le fichier d'UNE photo de la visite par le proxy Django :
     vignette JPEG ≤ 400 px (défaut) ou original. La visite passe par
     ``get_object()`` (société + portée « mes visites »), le média doit
-    appartenir à CETTE visite : un technicien sans accès au lead lit ses
-    propres photos (la pièce est rangée sur le lead)."""
+    appartenir à CETTE visite — ou au calque de sa visite précédente
+    (AVIS61, ``selectors.medias_calque_precedent``) : un technicien sans accès
+    au lead lit ses propres photos (la pièce est rangée sur le lead)."""
     from django.http import HttpResponse
 
     from apps.records.storage import fetch_attachment
@@ -112,9 +113,18 @@ def photo_fichier(self, request, pk=None, media_id=None):
     taille = request.query_params.get('taille', 'vignette')
     if taille not in ('vignette', 'originale'):
         return _erreur('taille', 'Valeur attendue : vignette ou originale.')
+    from . import selectors
+
     visite = self.get_object()
+    pk_media = media_id if str(media_id).isdigit() else 0
     media = (visite.medias.select_related('attachment')
-             .filter(pk=media_id if str(media_id).isdigit() else 0).first())
+             .filter(pk=pk_media).first())
+    if media is None:
+        # AVIS61 — le calque « avant » (``photo_precedente``) : une photo
+        # retenue de LA visite précédente du même lead (même société), servie
+        # par la route de la visite courante ; jamais une autre visite.
+        media = (selectors.medias_calque_precedent(visite)
+                 .select_related('attachment').filter(pk=pk_media).first())
     if media is None:
         return _erreur('media_id', 'Cette photo n’existe pas sur cette '
                                    'visite.', status.HTTP_404_NOT_FOUND)

@@ -49,7 +49,7 @@
               }
             ],
             "photo_precedente": {
-              "url": "/api/django/records/attachments/12/download/",
+              "url": "/api/django/visites/visites/7/photos/12/fichier/?taille=vignette",
               "visite_id": 4,
               "date": "2026-03-02T10:15:00+00:00"
             }
