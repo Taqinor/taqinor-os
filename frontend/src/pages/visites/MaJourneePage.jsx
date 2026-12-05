@@ -31,11 +31,10 @@ import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   Navigation, MapPin, Play, Phone, MessageCircle, AlertTriangle, AlertCircle,
-  CheckCircle2, ListTodo, Circle, PlayCircle, BadgeCheck, RotateCcw, XCircle, Car, Flag,
 } from 'lucide-react'
 import visitesApi from '../../api/visitesApi'
 import PageHeader from '../../components/layout/PageHeader'
-import { Button, Card, Badge, Spinner, EmptyState } from '../../ui'
+import { Button, Card, Spinner, EmptyState } from '../../ui'
 import { toast } from '../../ui/confirm'
 import { lireToutesLesPages } from '../../utils/fetchAllPages'
 import { telHref } from '../../lib/contactLinks'
@@ -46,22 +45,12 @@ import {
 import {
   EtatSynchro, installerVidageAuPremierPlan, pointerJalon, positionAppareil,
 } from '../../features/visites/visitesOffline'
+import { StatutVisite, CompletudeVisite } from './StatutVisite'
 
 const VUES = [
   { cle: 'jour', libelle: 'Aujourd’hui' },
   { cle: 'semaine', libelle: 'Semaine' },
 ]
-
-// AVIS50 — chaque statut a SON icône (le texte reste le libellé serveur) :
-// la couleur n'est jamais le seul signal.
-const ICONE_STATUT = {
-  brouillon: Circle,
-  en_cours: PlayCircle,
-  terminee: CheckCircle2,
-  validee: BadgeCheck,
-  a_refaire: RotateCcw,
-  annulee: XCircle,
-}
 
 const ICONE = { size: 18, strokeWidth: 1.75, 'aria-hidden': true }
 const LIEN_SECONDAIRE = 'inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-md border border-border px-3 text-sm font-medium text-foreground'
@@ -104,27 +93,6 @@ function heureDe(v) {
   const debut = String(v.heure_debut).slice(0, 5)
   const fin = finCreneau(debut, v.duree_minutes)
   return fin ? `${debut}–${fin}` : debut
-}
-
-function StatutVisite({ statut }) {
-  const Icone = ICONE_STATUT[statut] ?? Circle
-  return (
-    <span className="inline-flex items-center gap-1">
-      <Icone size={15} strokeWidth={1.75} aria-hidden="true" />
-      {STATUT_VISITE_LABEL[statut] ?? statut}
-    </span>
-  )
-}
-
-function Completude({ v }) {
-  return (
-    <Badge tone="outline" className="shrink-0">
-      {v.complet
-        ? <CheckCircle2 size={13} strokeWidth={2} aria-hidden="true" />
-        : <ListTodo size={13} strokeWidth={2} aria-hidden="true" />}
-      {v.complet ? 'Complète' : `${v.manquants_count ?? 0} manquant(s)`}
-    </Badge>
-  )
 }
 
 export default function MaJourneePage() {
@@ -249,7 +217,6 @@ export default function MaJourneePage() {
           type="button" className="min-h-14 w-full text-base"
           disabled={enVol === v.id} onClick={() => progresser(v, 'route')}
         >
-          <Car {...ICONE} />
           En route
         </Button>
       )
@@ -260,7 +227,6 @@ export default function MaJourneePage() {
           type="button" className="min-h-14 w-full text-base"
           disabled={enVol === v.id} onClick={() => progresser(v, 'arrivee')}
         >
-          <Flag {...ICONE} />
           Arrivé
         </Button>
       )
@@ -303,7 +269,7 @@ export default function MaJourneePage() {
               <StatutVisite statut={v.statut} />
             </p>
           </div>
-          <Completude v={v} />
+          <CompletudeVisite v={v} className="shrink-0" />
         </div>
 
         {(heureRoute || heureArrivee) && (

@@ -17,40 +17,18 @@
 // portée, pages) ≥ 48 px ; date lisible (« Lun 14/09 ») au lieu de l'ISO.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import {
-  AlertTriangle, AlertCircle, CheckCircle2, ListTodo, Circle, PlayCircle, BadgeCheck,
-  RotateCcw, XCircle, MapPin, CalendarDays, ChevronRight,
-} from 'lucide-react'
+import { AlertTriangle, AlertCircle, MapPin, CalendarDays, ChevronRight } from 'lucide-react'
 import visitesApi from '../../api/visitesApi'
 import PageHeader from '../../components/layout/PageHeader'
 import {
-  Button, Card, Badge, Spinner, EmptyState, Segmented, Input, Label,
+  Button, Card, Spinner, EmptyState, Segmented, Input, Label,
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
 } from '../../ui'
 import { toast } from '../../ui/confirm'
 import { apiErrorMessage } from '../../lib/apiError'
 import { lireToutesLesPages } from '../../utils/fetchAllPages'
 import { STATUT_VISITE_LABEL, libelleJour } from './visiteHelpers'
-
-// AVIS50 — une icône par statut, le libellé reste le texte.
-const ICONE_STATUT = {
-  brouillon: Circle,
-  en_cours: PlayCircle,
-  terminee: CheckCircle2,
-  validee: BadgeCheck,
-  a_refaire: RotateCcw,
-  annulee: XCircle,
-}
-
-function StatutVisite({ statut }) {
-  const Icone = ICONE_STATUT[statut] ?? Circle
-  return (
-    <span className="inline-flex items-center gap-1">
-      <Icone size={14} strokeWidth={1.75} aria-hidden="true" className="shrink-0" />
-      {STATUT_VISITE_LABEL[statut] ?? statut}
-    </span>
-  )
-}
+import { StatutVisite, CompletudeVisite } from './StatutVisite'
 
 function MessageErreur({ children }) {
   return (
@@ -463,12 +441,7 @@ export default function VisitesListPage() {
                   </p>
                 </div>
                 <span className="flex shrink-0 items-center gap-2">
-                  <Badge tone="outline">
-                    {v.complet
-                      ? <CheckCircle2 size={13} strokeWidth={2} aria-hidden="true" />
-                      : <ListTodo size={13} strokeWidth={2} aria-hidden="true" />}
-                    {v.complet ? 'Complète' : `${v.manquants_count ?? 0} manquant(s)`}
-                  </Badge>
+                  <CompletudeVisite v={v} />
                   <ChevronRight size={18} strokeWidth={1.75} aria-hidden="true" />
                 </span>
               </Card>
