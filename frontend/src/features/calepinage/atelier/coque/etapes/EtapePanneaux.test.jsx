@@ -769,6 +769,31 @@ describe('étape Panneaux — panneau de droite', () => {
     expect(auto).toHaveBeenCalledTimes(1)
   })
 
+  // Lot 20 — « Au mieux » reste le choix affiché (enfoncé) ; le sens que le moteur a retenu est dit à côté, jamais à sa place.
+  it('sens de pose : « Au mieux » enfoncé dit le sens retenu par le moteur, sans le substituer au choix', () => {
+    const { espion } = monterConstructeur({ orient: 'auto' })
+    document.querySelector('[data-orient="auto"]').dataset.retenu = 'landscape'
+    espion('[data-orient="auto"]')
+    rendre()
+    const groupe = within(screen.getByTestId('cal-panneaux-sens-pose'))
+    expect(groupe.getByRole('button', { name: 'Au mieux' })).toHaveAttribute('aria-pressed', 'true')
+    expect(groupe.getByRole('button', { name: 'Paysage' })).toHaveAttribute('aria-pressed', 'false')
+    expect(document.querySelector('[data-zone="sens-retenu"]')).toHaveTextContent('Au mieux · paysage retenu')
+  })
+
+  it('sens de pose : un sens épinglé n’affiche pas de « retenu »', () => {
+    monterConstructeur({ orient: 'portrait' })
+    document.querySelector('[data-orient="auto"]').dataset.retenu = 'landscape'
+    rendre()
+    expect(document.querySelector('[data-zone="sens-retenu"]')).toBeNull()
+  })
+
+  it('sens de pose : « Au mieux » sans sens retenu publié ne dit rien de plus', () => {
+    monterConstructeur({ orient: 'auto' })
+    rendre()
+    expect(document.querySelector('[data-zone="sens-retenu"]')).toBeNull()
+  })
+
   it('alerte d’ombrage : absente sans avis du constructeur', () => {
     monterConstructeur()
     rendre()

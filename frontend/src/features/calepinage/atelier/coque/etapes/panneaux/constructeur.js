@@ -173,6 +173,13 @@ function lireOrientation() {
   return puces.find(presse)?.dataset.orient ?? null
 }
 
+/** Lot 20 — le sens que le moteur a retenu quand le choix est « Au mieux » : publié par le script sur la puce « auto »
+    (`data-retenu`). `null` tant qu'il n'a rien publié : jamais deviné. */
+function lireSensRetenu() {
+  const sens = document.querySelector('[data-orient="auto"]')?.dataset.retenu
+  return sens === 'portrait' || sens === 'landscape' ? sens : null
+}
+
 /** La pose actuelle est-elle « tout ce qui tient » ? Le plafond du besoin, ou la pose égale à ce que
     le script dit tenir, ou aucun besoin à dériver (le script pose alors tout ce qui tient). LU, jamais déduit
     du nombre posé seul. */
@@ -194,6 +201,7 @@ export function lireConstructeur(avant = null) {
     besoin, figures, max, memoire,
     module: lireModule(),
     orientation: lireOrientation(),
+    sensRetenu: lireSensRetenu(),
     ombre: lireOmbre(),
     soleil: lireSoleil(),
   }

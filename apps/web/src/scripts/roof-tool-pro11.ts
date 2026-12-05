@@ -246,6 +246,7 @@ import { cibleDepuisCarte, phraseCible } from './roofPro11/cibleProduction'; // 
 import { majBadgesReco } from './roofPro11/recoBadges'; // ACAL562
 import { poserRetraitsPuisRecalculer } from './roofPro11/fermetureDuPan'; // ACAL562
 import { ensureMixedOrientChip } from './roofPro11/puceMixte'; // PV62
+import { marquerSensDePose } from './roofPro11/orientationOmbre'; // lot 20 — « Au mieux » reste le choix enfoncé
 
 let booted = false;
 
@@ -3098,11 +3099,9 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
       const active = useRecommended ? b.dataset.tilt === 'reco' : sel.tilt === val;
       b.setAttribute('aria-pressed', String(active));
     });
-    document.querySelectorAll<HTMLButtonElement>('[data-orient]').forEach((b) => {
-      // En mode recommandé, l'orientation panneau est « auto » par défaut.
-      const effOrient = useRecommended ? 'auto' : sel.orient;
-      b.setAttribute('aria-pressed', String(b.dataset.orient === effOrient));
-    });
+    // Lot 20 — « Au mieux » (aucun sens épinglé) reste le choix enfoncé, même quand le moteur a retenu un sens
+    // (besoin imposé ⇒ `useRecommended` faux) : ce sens est dit à côté (`data-retenu`), pas mis à la place du choix.
+    marquerSensDePose(pinned.has('orient') && sel.orient !== 'auto' ? sel.orient : null, sel.orient);
     // W1 : groupes AZIMUT et MARGE.
     document.querySelectorAll<HTMLButtonElement>('[data-azimuth]').forEach((b) => {
       b.setAttribute('aria-pressed', String(b.dataset.azimuth === sel.azimuth));
