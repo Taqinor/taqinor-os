@@ -13,6 +13,7 @@ import { MoisParMois } from '../../../production/GraphiqueMensuel'
 import { NoteValeursPubliees } from '../../../production/LigneValeursPubliees'
 import { reglagesPublies } from '../../../production/LigneValeursPubliees.helpers'
 import PiedResultats from '../../../production/PiedResultats'
+import { PiedEtape } from '../emplacements'
 import ResultatAvantSimulation from '../../../production/ResultatAvantSimulation'
 import ResultatIncomplet from '../../../production/ResultatIncomplet'
 import TuilesResultat from '../../../production/TuilesResultat'
@@ -481,7 +482,7 @@ export default function EtapeResultats({
       <div className="cal-res" data-zone="etape-resultats">
         <OutilPosePompage contexte={contexteAtelier}
           phrase={`Lead de pompage : l’atelier pose les panneaux, sans économies ni énergie du réseau.${taille}`} />
-        <PiedResultats production={null} action={action} />
+        <PiedEtape><PiedResultats production={null} action={action} /></PiedEtape>
       </div>
     )
   }
@@ -546,8 +547,12 @@ export default function EtapeResultats({
       {/* ACAL1630 — les replis cachés du moteur, servis (`suppose[]`), sous la production ; vide ⇒ rien. */}
       <Suppose suppose={data?.suppose} calepinageId={calepinageId} />
       {/* ACAL1958 — le bouton de l'étape est là dans les TROIS états (avant simulation, incomplet, complet) ;
-          la phrase de durée ne lit que les valeurs d'un résultat complet. */}
-      <PiedResultats production={complet ? data?.production : null} incertitude={data?.incertitude} action={action} />
+          la phrase de durée ne lit que les valeurs d'un résultat complet.
+          ACAL868 (R13) — posé au PIED du cadre (`<PiedEtape>`), hors du défilement, comme Toit, Panneaux et Électrique ;
+          hors coque, rendu sur place. */}
+      <PiedEtape>
+        <PiedResultats production={complet ? data?.production : null} incertitude={data?.incertitude} action={action} />
+      </PiedEtape>
       <details open={ouvert} onToggle={(e) => setAvanceOuvert(e.currentTarget.open)}
         className="cal-res-carte" data-zone="avance">
         <summary className="cursor-pointer font-medium">Détail des pertes et réglages</summary>

@@ -306,8 +306,13 @@ def _etat_du_document(code, calepinage, resultat, refus_rapport=None):
     jamais un texte inventé pour l'occasion."""
     if code == 'rapport_etude':
         if refus_rapport is not None:
-            return (False, str(refus_rapport),
-                    [_manque_pour_champ(refus_rapport.champ)])
+            # R13/ACAL942 - « jamais calculé » se dit comme la Note de calcul
+            # (note_calcul.py) ; tout autre refus reste servi MOT POUR MOT.
+            from ..rapport import SANS_RESULTAT
+            motif = (MOTIF_SANS_SIMULATION_DOCUMENT
+                     if str(refus_rapport) == SANS_RESULTAT
+                     else str(refus_rapport))
+            return (False, motif, [_manque_pour_champ(refus_rapport.champ)])
         from ..rapport import est_pompage, sans_simulation
 
         if est_pompage(calepinage) and sans_simulation(resultat):
