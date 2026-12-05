@@ -293,11 +293,11 @@ describe('VisiteWizardPage — VT10', () => {
 // Terminer : défauts pré-sélectionnés, rappel non bloquant si jamais
 // enregistrée, aucun rappel une fois enregistrée, résumé lecture seule.
 describe('VisiteWizardPage — VISITE-QUALIF', () => {
-  it('affiche le bloc Qualification client avec ses défauts pré-sélectionnés', async () => {
+  it('affiche le bloc Qualification client sans réponse présélectionnée (AVIS52)', async () => {
     withProviders()
     const bloc = await screen.findByTestId('visite-qualification')
     expect(bloc).toHaveTextContent('Qualification client')
-    expect(screen.getByRole('button', { name: 'Tiède' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Tiède' })).toHaveAttribute('aria-pressed', 'false')
   })
 
   it('« Terminer » sans qualification : la page Vérifier le DIT, seul le clic assumé termine', async () => {
