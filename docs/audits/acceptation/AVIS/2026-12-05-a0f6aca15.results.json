@@ -1,0 +1,195 @@
+{
+  "sha": "a0f6aca15455108f56713afd4f68184eb6f05d40",
+  "date": "2026-12-05",
+  "groupe": "AVIS",
+  "verdict": "PASS",
+  "couvre": [
+    "AVIS53",
+    "AVIS49",
+    "AVIS301",
+    "AVIS150",
+    "AVIS151",
+    "AVIS44",
+    "AVIS60",
+    "AVIS61"
+  ],
+  "couvre_avec_ecart": [],
+  "etapes": [
+    {
+      "id": "T4.1",
+      "taches": [
+        "AVIS53"
+      ],
+      "verdict": "PASS",
+      "base_verdict": null,
+      "corps": "PASS",
+      "trace": "docs/audits/acceptation/AVIS/traces/2026-12-05/preuves-T4.md",
+      "oracles": {
+        "1": "NA",
+        "2": "NA",
+        "3": "NA",
+        "4": "NA",
+        "5": "NA",
+        "6": "NA",
+        "7": "NA",
+        "8": "NA",
+        "9": "NA",
+        "10": "NA"
+      }
+    },
+    {
+      "id": "T4.2",
+      "taches": [
+        "AVIS49"
+      ],
+      "verdict": "PASS",
+      "base_verdict": null,
+      "corps": "PASS",
+      "trace": "docs/audits/acceptation/AVIS/traces/2026-12-05/preuves-T4.md",
+      "oracles": {
+        "1": "NA",
+        "2": "NA",
+        "3": "NA",
+        "4": "NA",
+        "5": "NA",
+        "6": "NA",
+        "7": "NA",
+        "8": "NA",
+        "9": "NA",
+        "10": "NA"
+      }
+    },
+    {
+      "id": "T4.3",
+      "taches": [
+        "AVIS301"
+      ],
+      "verdict": "PASS",
+      "base_verdict": null,
+      "corps": "PASS",
+      "trace": "docs/audits/acceptation/AVIS/traces/2026-12-05/preuves-T4.md",
+      "oracles": {
+        "1": "NA",
+        "2": "NA",
+        "3": "NA",
+        "4": "NA",
+        "5": "NA",
+        "6": "NA",
+        "7": "NA",
+        "8": "NA",
+        "9": "NA",
+        "10": "NA"
+      }
+    },
+    {
+      "id": "T4.4",
+      "taches": [
+        "AVIS150"
+      ],
+      "verdict": "PASS",
+      "base_verdict": null,
+      "corps": "PASS",
+      "trace": "docs/audits/acceptation/AVIS/traces/2026-12-05/preuves-T4.md",
+      "oracles": {
+        "1": "NA",
+        "2": "NA",
+        "3": "NA",
+        "4": "NA",
+        "5": "NA",
+        "6": "NA",
+        "7": "NA",
+        "8": "NA",
+        "9": "NA",
+        "10": "NA"
+      }
+    },
+    {
+      "id": "T4.5",
+      "taches": [
+        "AVIS151"
+      ],
+      "verdict": "PASS",
+      "base_verdict": null,
+      "corps": "PASS",
+      "trace": "docs/audits/acceptation/AVIS/traces/2026-12-05/preuves-T4.md",
+      "oracles": {
+        "1": "NA",
+        "2": "NA",
+        "3": "NA",
+        "4": "NA",
+        "5": "NA",
+        "6": "NA",
+        "7": "NA",
+        "8": "NA",
+        "9": "NA",
+        "10": "NA"
+      }
+    },
+    {
+      "id": "T4.6",
+      "taches": [
+        "AVIS44"
+      ],
+      "verdict": "PASS",
+      "base_verdict": null,
+      "corps": "PASS",
+      "trace": "docs/audits/acceptation/AVIS/traces/2026-12-05/preuves-T4.md",
+      "oracles": {
+        "1": "NA",
+        "2": "NA",
+        "3": "NA",
+        "4": "NA",
+        "5": "NA",
+        "6": "NA",
+        "7": "NA",
+        "8": "NA",
+        "9": "NA",
+        "10": "NA"
+      }
+    },
+    {
+      "id": "T4.7",
+      "taches": [
+        "AVIS60"
+      ],
+      "verdict": "PASS",
+      "base_verdict": null,
+      "corps": "PASS",
+      "trace": "docs/audits/acceptation/AVIS/traces/2026-12-05/preuves-T4.md",
+      "oracles": {
+        "1": "NA",
+        "2": "NA",
+        "3": "NA",
+        "4": "NA",
+        "5": "NA",
+        "6": "NA",
+        "7": "NA",
+        "8": "NA",
+        "9": "NA",
+        "10": "NA"
+      }
+    },
+    {
+      "id": "T4.8",
+      "taches": [
+        "AVIS61"
+      ],
+      "verdict": "PASS",
+      "base_verdict": null,
+      "corps": "PASS",
+      "trace": "docs/audits/acceptation/AVIS/traces/2026-12-05/preuves-T4.md",
+      "oracles": {
+        "1": "NA",
+        "2": "NA",
+        "3": "NA",
+        "4": "NA",
+        "5": "NA",
+        "6": "NA",
+        "7": "NA",
+        "8": "NA",
+        "9": "NA",
+        "10": "NA"
+      }
+    }
+  ]
+}

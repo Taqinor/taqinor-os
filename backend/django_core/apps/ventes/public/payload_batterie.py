@@ -525,9 +525,10 @@ def _couverture_batterie_publique(devis, data, est_residentiel, balayage):
         return couverture_batterie_publique(
             kwc=kwc, conso_kwh_mensuelles=conso,
             capacite_utile_pack_kwh=banque['capacite_utile_pack_kwh'],
-            nb_packs_max=_paliers_curseur_batterie(
+            # Fondateur 05/12/2026 : le curseur monte au moins à 8 batteries.
+            nb_packs_max=max(8, _paliers_curseur_batterie(
                 balayage, banque['nb_packs'],
-                capacite_utile_pack_kwh=banque['capacite_utile_pack_kwh']),
+                capacite_utile_pack_kwh=banque['capacite_utile_pack_kwh'])),
             # Les packs RÉELLEMENT au devis sont un plancher : le plafond de
             # coût du moteur ne doit jamais rendre la configuration vendue
             # inatteignable sur le curseur (revue du 26/08/2026).

@@ -13,14 +13,14 @@
         "id": 41,
         "demande": "compteur",
         "slot_code": "client_compteur",
-        "url": "/api/django/records/attachments/88/telecharger/",
+        "url": "/api/django/visites/visites/7/photos/41/fichier/?taille=vignette",
         "recue_le": "2026-12-05T18:14:00+00:00"
       },
       {
         "id": 42,
         "demande": "toiture",
         "slot_code": "toiture_vue_generale",
-        "url": "/api/django/records/attachments/89/telecharger/",
+        "url": "/api/django/visites/visites/7/photos/42/fichier/?taille=vignette",
         "recue_le": "2026-12-05T18:15:00+00:00"
       }
     ],

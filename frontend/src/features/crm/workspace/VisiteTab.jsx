@@ -13,6 +13,7 @@ import frenchError from '../../../lib/frenchError'
 import { Button, Card, Spinner, Badge } from '../../../ui'
 import { toast } from '../../../ui/confirm'
 import { formatDate } from '../../../lib/format'
+import MessageVisiteDialog from '../relances/MessageVisiteDialog'
 import { STATUT_VISITE_LABEL } from '../../../pages/visites/visiteHelpers'
 
 // AVIS13 — la plus récente d'abord : date prévue décroissante, puis id
@@ -47,7 +48,13 @@ const TONE_STATUT = { validee: 'success', terminee: 'success', annulee: 'neutral
 // (jamais la couleur seule), créneau, technicien, complétude, photos, liens
 // devis / chantier, bouton « Ouvrir la visite » (≥ 48 px). Chaque ligne est
 // omise quand sa donnée manque : jamais « undefined ».
-function CarteVisiteRiche({ visite, ligne, onOuvrir }) {
+// AVIS54 — les quatre messages client de la visite (D-VIS-3), un toucher chacun.
+const MESSAGES_VISITE = [
+  ['confirmation', 'Confirmation'], ['rappel_veille', 'Rappel la veille'],
+  ['en_route', 'En route'], ['compte_rendu', 'Compte rendu'],
+]
+
+function CarteVisiteRiche({ visite, ligne, onOuvrir, onMessage }) {
   const statut = ligne?.statut_libelle ?? STATUT_VISITE_LABEL[visite.statut] ?? visite.statut
   const debut = visite.heure_debut ? String(visite.heure_debut).slice(0, 5) : ''
   const fin = heureFin(visite.fin_prevue)
@@ -81,6 +88,16 @@ function CarteVisiteRiche({ visite, ligne, onOuvrir }) {
       <Button type="button" className="min-h-12 w-full" onClick={onOuvrir}>
         Ouvrir la visite
       </Button>
+      <div role="group" aria-label="Messages au client" className="space-y-1">
+        <p className="text-xs font-medium text-muted-foreground">Messages au client</p>
+        <div className="grid grid-cols-2 gap-2">
+          {MESSAGES_VISITE.map(([type, nom]) => (
+            <Button key={type} type="button" variant="outline" className="min-h-12" onClick={() => onMessage(type)}>
+              {nom}
+            </Button>
+          ))}
+        </div>
+      </div>
     </Card>
   )
 }
@@ -91,6 +108,7 @@ export default function VisiteTab({ leadId }) {
   const [loading, setLoading] = useState(true)
   const [creating, setCreating] = useState(false)
   const [riche, setRiche] = useState(null)
+  const [messageType, setMessageType] = useState(null)
 
   const load = useCallback(() => {
     if (!leadId) return
@@ -145,6 +163,13 @@ export default function VisiteTab({ leadId }) {
         <CarteVisiteRiche
           visite={riche} ligne={visites[0]}
           onOuvrir={() => navigate(`/visites/${riche.id}`)}
+          onMessage={setMessageType}
+        />
+      )}
+      {riche && (
+        <MessageVisiteDialog
+          leadId={leadId} visiteId={riche.id} type={messageType || 'confirmation'}
+          open={messageType != null} onOpenChange={(o) => { if (!o) setMessageType(null) }}
         />
       )}
       {visites.length === 0 ? (

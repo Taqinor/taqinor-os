@@ -34,6 +34,7 @@ from apps.crm.models import Lead
 from apps.roles.models import Role
 from apps.roles.permissions_registre import COMMERCIAL_TERRAIN_PERMISSIONS
 from apps.visites.models import VisiteTerrain
+from apps.visites.tests.test_visite_terrain import VisiteTerrainBase
 from authentication.models import Company
 
 User = get_user_model()
@@ -274,13 +275,39 @@ class MaJourneeTests(VtaBase):
         self.assertEqual(set(carte), {
             'id', 'lead_nom', 'ville', 'adresse', 'gps_lat', 'gps_lng',
             'date_prevue', 'statut', 'en_route_le', 'arrivee_le', 'complet',
-            'manquants_count'})
+            'manquants_count', 'heure_debut', 'duree_minutes', 'fin_prevue',
+            'gabarit', 'points_faits', 'points_total'})  # AVIS320
         self.assertEqual(carte['id'], visite.id)
         self.assertEqual(carte['lead_nom'], 'Karim Bennani')
         self.assertEqual(carte['ville'], 'Bouskoura')
         # La complétude est calculée SERVEUR — le front l'affiche.
         self.assertFalse(carte['complet'])
         self.assertGreater(carte['manquants_count'], 0)
+
+    def test_le_jour_est_trie_par_heure_sans_heure_en_dernier(self):
+        """AVIS47 — retards d'abord, puis le jour par heure, sans heure en
+        dernier ; chaque ligne sert heure, durée et fin prévue."""
+        from datetime import time
+
+        hier = self.aujourdhui - timedelta(days=1)
+        retard = self._visite(self.terrain, date_prevue=hier)
+        tard = self._visite(self.terrain, date_prevue=self.aujourdhui)
+        sans = self._visite(self.terrain, date_prevue=self.aujourdhui)
+        tot = self._visite(self.terrain, date_prevue=self.aujourdhui)
+        VisiteTerrain.objects.filter(pk=tard.pk).update(
+            heure_debut=time(14, 30), duree_minutes=60)
+        VisiteTerrain.objects.filter(pk=tot.pk).update(
+            heure_debut=time(9, 0), duree_minutes=60)
+        lignes = auth(self.terrain).get(
+            '/api/django/visites/ma-journee/').data['visites']
+        self.assertEqual([ligne['id'] for ligne in lignes],
+                         [retard.id, tot.id, tard.id, sans.id])
+        self.assertEqual(lignes[1]['heure_debut'], '09:00')
+        self.assertEqual(lignes[1]['duree_minutes'], 60)
+        self.assertTrue(lignes[1]['fin_prevue'].startswith(
+            f'{self.aujourdhui.isoformat()}T10:00:00'))
+        self.assertIsNone(lignes[3]['heure_debut'])
+        self.assertIsNone(lignes[3]['fin_prevue'])
 
     def test_ma_journee_respecte_la_portee_dure(self):
         mienne = self._visite(self.terrain, date_prevue=self.aujourdhui)
@@ -848,3 +875,21 @@ class GpsArriveeTests(VtaBase):
         visite.refresh_from_db()
         self.assertIsNone(visite.arrivee_le)
         self.assertIsNone(visite.arrivee_lat)
+
+
+class ListePointsTests(VisiteTerrainBase):
+    """AVIS331 (T2) — ici et non dans test_visite_terrain.py (≥ 2 000 lignes,
+    ne grossit plus) : la liste sert « N/M points »."""
+
+    def test_avis331_liste_sert_les_points_faits_sur_total(self):
+        """AVIS331 (T2) — la liste dit « N/M points » : mêmes nombres que
+        ``completude.faits`` / ``total`` de l'agrégat, jamais recalculés."""
+        visite_id = self.creer_visite()
+        ligne = self.api.get('/api/django/visites/visites/').data['results'][0]
+        agregat = self.api.get(f'/api/django/visites/visites/{visite_id}/').data
+        self.assertEqual(
+            (ligne['points_faits'], ligne['points_total']),
+            (agregat['completude']['faits'], agregat['completude']['total']))
+        self.assertEqual(ligne['manquants_count'],
+                         ligne['points_total'] - ligne['points_faits'])
+        self.assertGreater(ligne['points_total'], 0)

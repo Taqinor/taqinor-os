@@ -14,6 +14,7 @@
 // Dans les deux cas : on tente D'ABORD en ligne ; seule une panne RÉSEAU
 // (aucune réponse serveur) met en file. Une erreur applicative 4xx est
 // relancée — l'utilisateur doit la voir, jamais l'enterrer dans une file.
+import { sondeReseau, URL_SONDE, publierEtatReseau } from '../../lib/sondeReseau'
 import {
   createElement as h, useCallback, useEffect, useRef, useState,
 } from 'react'
@@ -26,6 +27,8 @@ import {
   BINARY_OPS, binaryOutbox, OutboxQuotaError, requestBackgroundSync,
 } from '../installations/offline/fieldOutbox'
 import { compressImage } from '../../ui/file-utils'
+import { errorMessageFrom, toastError } from '../../lib/toast'
+import { apiErrorMessageServi } from '../../lib/apiError'
 import { PHOTO_GRAND_COTE_MAX, PHOTO_QUALITE_JPEG } from '../pwa/qualitePhoto'
 import visitesApi from '../../api/visitesApi'
 import { safeGet, safeRemove, safeSet } from '../../lib/safeStorage'
@@ -57,6 +60,30 @@ export const JALONS = {
 export { OutboxQuotaError }
 
 /**
+ * AVIS301 — option des écritures de visite : un envoi SANS réponse finale (délai dépassé,
+ * passerelle 502/503/504) part en file et l'écran le dit par son état de synchro ;
+ * l'intercepteur global n'y ajoute ni « connexion expirée » ni l'erreur de passerelle.
+ */
+export const CONFIG_ENVOI_VISITE = { silencieuxExpiration: true, suppressErrorToast: true }
+
+/**
+ * AVIS301 — le toast global étant coupé, un REFUS de l'application (relancé par
+ * `queueIfOffline`) est montré ici, comme l'intercepteur le faisait (401/404 exceptés).
+ */
+async function envoyerOuFiler(visiteId, appel, opType, payload) {
+  try {
+    return await queueIfOffline(MODULE_VISITES, appel, opType, payload, { target: visiteId })
+  } catch (err) {
+    const statut = err?.response?.status
+    const enCours = statut === 409 && err.response.data?.code === 'idempotency_en_cours'
+    if (statut && statut !== 401 && statut !== 404 && !enCours) {
+      toastError(err.response.data?.erreurs ? await apiErrorMessageServi(err) : errorMessageFrom(err))
+    }
+    throw err
+  }
+}
+
+/**
  * AANA42 — la VERSION de la visite que le terminal a lue (`updated_at` de
  * l'agrégat) est la base de la garde de conflit (NTMOB2, résolveur AANA40) :
  * le serveur refuse d'écraser une mesure corrigée au bureau depuis cette
@@ -84,12 +111,11 @@ async function baseDeLaFile(visiteId, baseUpdatedAt) {
  */
 export async function enregistrerMesures(visiteId, categorie, valeurs, baseUpdatedAt) {
   const base = await baseDeLaFile(visiteId, baseUpdatedAt)
-  return queueIfOffline(
-    MODULE_VISITES,
-    () => visitesApi.patchVisiteMesures(visiteId, categorie, valeurs),
+  return envoyerOuFiler(
+    visiteId,
+    () => visitesApi.patchVisiteMesures(visiteId, categorie, valeurs, CONFIG_ENVOI_VISITE),
     VISITE_OPS.MESURES,
     { visite: Number(visiteId), categorie, valeurs, ...base },
-    { target: visiteId },
   )
 }
 
@@ -174,34 +200,31 @@ export async function pointerJalon(visiteId, jalon, gps = null) {
   const methode = JALONS[jalon]
   if (!methode) throw new Error(`Jalon inconnu : ${jalon}.`)
   const corps = gps ? { gps } : null
-  return queueIfOffline(
-    MODULE_VISITES,
-    () => corpsDe(corps ? visitesApi[methode](visiteId, corps) : visitesApi[methode](visiteId)),
+  return envoyerOuFiler(
+    visiteId,
+    () => corpsDe(visitesApi[methode](visiteId, corps || undefined, CONFIG_ENVOI_VISITE)),
     VISITE_OPS.JALON,
     { visite: Number(visiteId), jalon, ...(corps || {}) },
-    { target: visiteId },
   )
 }
 
 /** AVIS20 — qualification de fin de visite (même corps que la route en ligne). */
 export async function enregistrerQualification(visiteId, payload) {
-  return queueIfOffline(
-    MODULE_VISITES,
-    () => corpsDe(visitesApi.qualifierVisite(visiteId, payload)),
+  return envoyerOuFiler(
+    visiteId,
+    () => corpsDe(visitesApi.qualifierVisite(visiteId, payload, CONFIG_ENVOI_VISITE)),
     VISITE_OPS.QUALIFICATION,
     { visite: Number(visiteId), qualification: payload },
-    { target: visiteId },
   )
 }
 
 /** AVIS20 — le texte « Retour terrain » (seul texte envoyé au lead). */
 export async function enregistrerRetourTerrain(visiteId, texte) {
-  return queueIfOffline(
-    MODULE_VISITES,
-    () => corpsDe(visitesApi.updateVisite(visiteId, { retour_terrain: texte })),
+  return envoyerOuFiler(
+    visiteId,
+    () => corpsDe(visitesApi.updateVisite(visiteId, { retour_terrain: texte }, CONFIG_ENVOI_VISITE)),
     VISITE_OPS.RETOUR_TERRAIN,
     { visite: Number(visiteId), retour_terrain: texte },
-    { target: visiteId },
   )
 }
 
@@ -210,12 +233,11 @@ export async function enregistrerRetourTerrain(visiteId, texte) {
  * = ordre des gestes) ; le serveur rejoue la garde de complétude à l'application.
  */
 export async function terminerVisite(visiteId) {
-  return queueIfOffline(
-    MODULE_VISITES,
-    () => corpsDe(visitesApi.terminerVisite(visiteId)),
+  return envoyerOuFiler(
+    visiteId,
+    () => corpsDe(visitesApi.terminerVisite(visiteId, CONFIG_ENVOI_VISITE)),
     VISITE_OPS.TERMINER,
     { visite: Number(visiteId) },
-    { target: visiteId },
   )
 }
 
@@ -267,31 +289,9 @@ export function demanderStockagePersistant(
 /** Tests seulement : oublie la demande déjà faite. */
 export function _oublierPersistance() { _persistance = null }
 
-// Sonde : endpoint vivant, sans base ni session, jamais mis en cache par le
-// service worker (règle `/api/` = réseau pur de `sw.js`).
-export const URL_SONDE = '/api/django/core/health/live/'
-
-/**
- * Le réseau RÉPOND-il ? N'importe quelle réponse HTTP (même 401/404/503) vaut
- * « oui » : seul l'échec du transport (exception, délai) vaut « non ».
- */
-export async function sondeReseau({
-  fetchImpl = typeof fetch === 'function' ? fetch : undefined, delaiMs = 4000,
-} = {}) {
-  if (typeof fetchImpl !== 'function') return true // rien pour vérifier : jamais de faux « hors ligne »
-  const ctrl = typeof AbortController === 'function' ? new AbortController() : null
-  const minuterie = setTimeout(() => ctrl?.abort(), delaiMs)
-  try {
-    await fetchImpl(`${URL_SONDE}?t=${Date.now()}`, {
-      method: 'GET', cache: 'no-store', credentials: 'omit', signal: ctrl?.signal,
-    })
-    return true
-  } catch {
-    return false
-  } finally {
-    clearTimeout(minuterie)
-  }
-}
+// Sonde réseau : partagée avec le bandeau général (`ui/OfflineState`) — une
+// seule définition de « le réseau répond-il ? » pour toute l'appli.
+export { sondeReseau, URL_SONDE }
 
 /**
  * AVIS20/AVIS71 — iPhone n'a pas de synchro d'arrière-plan : la file se vide à
@@ -317,6 +317,24 @@ export function installerVidageAuPremierPlan({ vider = viderFilesVisites, persis
     window.removeEventListener('pageshow', lancer)
     window.removeEventListener('online', lancer)
   }
+}
+
+/**
+ * AVIS49 — ops du module `visites` encore en file pour UNE visite (relues dans la file
+ * persistée, démarrage à froid compris), dans l'ordre des gestes. Contrat lu par AVIS51 :
+ * `[{ clientOpId, opType, payload, serverError }]` — `serverError` = message du refus
+ * serveur, `null` tant que l'op attend simplement son envoi. Ne lève jamais.
+ */
+export async function opsEnAttente(visiteId) {
+  const ops = await getModuleOutbox(MODULE_VISITES).pending().catch(() => [])
+  return ops
+    .filter((op) => String(op?.payload?.visite) === String(visiteId))
+    .map((op) => ({
+      clientOpId: op.client_op_id,
+      opType: op.op_type,
+      payload: op.payload,
+      serverError: op.serverError || null,
+    }))
 }
 
 // ── AVIS71 — brouillons du texte tapé ──────────────────────────────────────
@@ -360,9 +378,11 @@ export function phraseFileVisites({ enAttente = 0, echecs = 0, enLigne = true } 
     return { cle: 'echec', texte: `${echecs} envoi${s(echecs)} refusé${s(echecs)} — touchez Réessayer`, action: 'Réessayer' }
   }
   if (!enLigne) {
+    // « Hors ligne » est dit UNE fois, par le bandeau général (même état
+    // vérifié, `lib/sondeReseau`) : ici seulement ce qui attend sur l'appareil.
     return enAttente > 0
-      ? { cle: 'hors_ligne', texte: `Hors ligne — ${enAttente} élément${s(enAttente)} enregistré${s(enAttente)} sur l’appareil, envoi au retour du réseau`, action: null }
-      : { cle: 'hors_ligne', texte: 'Hors ligne — vos saisies restent sur l’appareil', action: null }
+      ? { cle: 'hors_ligne', texte: `${enAttente} élément${s(enAttente)} enregistré${s(enAttente)} sur l’appareil — envoi au retour du réseau`, action: null }
+      : null
   }
   if (enAttente > 0) {
     return { cle: 'attente', texte: `${enAttente} en attente d’envoi`, action: 'Envoyer maintenant' }
@@ -385,7 +405,7 @@ export function useFileVisites({ sonde = sondeReseau } = {}) {
     .catch(() => undefined), [])
 
   const verifier = useCallback(() => Promise.resolve(sonde())
-    .then((ok) => { if (vivant.current) setEnLigne(!!ok) })
+    .then((ok) => { publierEtatReseau(ok); if (vivant.current) setEnLigne(!!ok) })
     .catch(() => undefined), [sonde])
 
   const envoyer = useCallback(async () => {

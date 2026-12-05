@@ -26,19 +26,35 @@ from .qualification import (
     conseil, devis_a_reprendre, jours_avant_rappel, phrase, rappel_explicite,
 )
 
+# AVIS300 (correction T2) — le tableau des délais vit dans ``selectors_delais``
+# (ce module repasse sous 2 000 lignes) ; ré-exporté ici pour ses appelants.
+from .selectors_delais import (
+    LIMITE_LIGNES_EN_RETARD, PERIODE_DELAIS_DEFAUT_JOURS,
+    PERIODE_DELAIS_MAX_JOURS, SEUIL_LEAD_SANS_VISITE_JOURS,
+    SEUIL_VALIDEE_SANS_DEVIS_JOURS_OUVRES, SEUIL_VISITE_NON_VALIDEE_JOURS_OUVRES,
+    delais_visites,
+)
+
 import logging
 
 # Noms ré-exportés volontairement (façade) : pas la surface complète du module.
 __all__ = [
     'conseil', 'devis_a_reprendre', 'jours_avant_rappel', 'phrase', 'rappel_explicite',
+    'LIMITE_LIGNES_EN_RETARD', 'PERIODE_DELAIS_DEFAUT_JOURS',
+    'PERIODE_DELAIS_MAX_JOURS', 'SEUIL_LEAD_SANS_VISITE_JOURS',
+    'SEUIL_VALIDEE_SANS_DEVIS_JOURS_OUVRES', 'SEUIL_VISITE_NON_VALIDEE_JOURS_OUVRES',
+    'delais_visites',
 ]
 
 logger = logging.getLogger(__name__)
 
 
-def _visite_url_photo(attachment_id):
-    """URL du proxy Django qui sert une pièce jointe (jamais MinIO direct)."""
-    return f'/api/django/records/attachments/{attachment_id}/download/'
+def _visite_url_photo(visite_id, media_id, taille='vignette'):
+    """AVIS302 — URL de la route de la VISITE qui sert la photo (proxy Django,
+    jamais MinIO direct) : bornée par la portée de la visite, lisible par le
+    technicien assigné même sans accès au lead qui range la pièce."""
+    return (f'/api/django/visites/visites/{visite_id}/photos/{media_id}/'
+            f'fichier/?taille={taille}')
 
 
 def _visite_decimal(valeur):
@@ -55,17 +71,22 @@ def _visite_photo(media):
     attachment = media.attachment
     return {
         'id': media.id,
-        'url': _visite_url_photo(media.attachment_id),
+        'url': _visite_url_photo(media.visite_id, media.id),
         'filename': getattr(attachment, 'filename', '') or '',
         'gps_lat': _visite_decimal(media.gps_lat),
         'gps_lng': _visite_decimal(media.gps_lng),
         'commentaire': media.commentaire or '',
         'a_refaire': bool(media.a_refaire),
         'motif_refaire': media.motif_refaire or '',
+        # AVIS302 — le fichier d'origine (revue bureau), clé ajoutée en fin.
+        'url_originale': _visite_url_photo(
+            media.visite_id, media.id, 'originale'),
         # AVIS150 — « client » : envoyée par le client (pré-visite).
         'provenance': getattr(media, 'provenance', None) or 'terrain',
         # AVIS44 — la couche d'annotation (``annotation.py``), ``None`` sinon.
         'annotation': media.annotation or None,
+        # AVIS322 (correction T2) — heure de prise = création du média (ISO).
+        'prise_le': _visite_horodatage(media.created_at),
     }
 
 
@@ -116,31 +137,64 @@ def contexte_checklist(visite):
     }
 
 
-def photos_visite_precedente(visite):
-    """AVIS61 (AVIS24 corrigée) — ``{slot_code: photo}`` de la visite PRÉCÉDENTE du même lead :
-    la plus récente avant celle-ci (``id`` inférieur, aucune horloge, comme
-    ACVI64), ``terminee`` ou ``validee``, même société. Pour chaque emplacement,
-    sa dernière photo retenue (une photo « à refaire » n'est pas une
-    référence). ``{}`` sans visite précédente : rien d'inventé."""
-    from .models import VisiteMedia, VisiteTerrain
+def visite_precedente(visite):
+    """AVIS61 — LA visite précédente du même lead : la plus récente avant
+    celle-ci (``id`` inférieur, aucune horloge, comme ACVI64), ``terminee`` ou
+    ``validee``, même société ; ``None`` sans elle. Une seule copie, lue par
+    :func:`photos_visite_precedente` ET par la route ``photos/<media_id>/
+    fichier/`` qui sert ses photos."""
+    from .models import VisiteTerrain
 
-    precedente = _visites_du_lead(visite.company_id, visite.lead_id).filter(
+    return _visites_du_lead(visite.company_id, visite.lead_id).filter(
         id__lt=visite.id,
         statut__in=(VisiteTerrain.Statut.TERMINEE,
                     VisiteTerrain.Statut.VALIDEE),
     ).order_by('-id').first()
+
+
+def medias_calque_precedent(visite):
+    """Les photos RETENUES (pas « à refaire ») de :func:`visite_precedente`
+    — le calque « avant » de ``visite`` ; queryset vide sans elle."""
+    from .models import VisiteMedia
+
+    precedente = visite_precedente(visite)
+    if precedente is None:
+        return VisiteMedia.objects.none()
+    return VisiteMedia.objects.filter(visite=precedente, a_refaire=False)
+
+
+def photos_visite_precedente(visite):
+    """AVIS61 (AVIS24 corrigée) — ``{slot_code: photo}`` de la visite PRÉCÉDENTE du même lead
+    (:func:`visite_precedente`). Pour chaque emplacement, sa dernière photo
+    retenue (une photo « à refaire » n'est pas une référence). ``{}`` sans
+    visite précédente : rien d'inventé.
+
+    L'URL passe par la route de la visite COURANTE (AVIS302) : celui qui lit
+    cette visite lit son calque, même quand la précédente était assignée à un
+    autre technicien ; la route n'accepte que les photos de CETTE visite ou de
+    son calque précédent (même lead, même société), jamais une autre."""
+    precedente = visite_precedente(visite)
     if precedente is None:
         return {}
     date = precedente.date_realisee or precedente.date_prevue
     par_slot = {}
-    for media in VisiteMedia.objects.filter(
-            visite=precedente, a_refaire=False).order_by('id'):
+    for media in medias_calque_precedent(visite).order_by('id'):
         par_slot[media.slot_code] = {
-            'url': _visite_url_photo(media.attachment_id),
+            'url': _visite_url_photo(visite.id, media.id),
             'visite_id': precedente.id,
             'date': date.isoformat() if date else None,
         }
     return par_slot
+
+
+def _champ_servi(mesure):
+    """AVIS53 — ``{code, libelle}`` d'une mesure déclarée (+ ``min_plausible``
+    / ``max_plausible`` seulement si la déclaration les porte)."""
+    champ = {'code': mesure['code'], 'libelle': mesure['libelle']}
+    for borne in ('min_plausible', 'max_plausible'):
+        if mesure.get(borne) is not None:
+            champ[borne] = mesure[borne]
+    return champ
 
 
 def _visite_checklist(visite, medias, precedentes=None):
@@ -175,6 +229,10 @@ def _visite_checklist(visite, medias, precedentes=None):
             'categorie': cat['categorie'],
             'libelle': cat['libelle'],
             'slots': slots,
+            # AVIS53 — les libellés des mesures, comme déclarés (l'écran ne
+            # garde plus de libellé local) ; les bornes plausibles ne sont
+            # servies que là où la déclaration en porte une.
+            'champs': [_champ_servi(m) for m in cat['mesures']],
         })
     return blocs
 
@@ -443,6 +501,35 @@ def visite_terrain_manquants(visite):
     return _visite_manquants(blocs, _visite_mesures(visite),
                              _gabarit(visite), _non_releves_plats(visite),
                              contexte_checklist(visite))
+
+
+def _nom_lead(lead):
+    """AVIS320 — « Prénom Nom » du lead (le nom seul sans prénom)."""
+    nom = ' '.join(
+        part for part in [(lead.prenom or '').strip(), (lead.nom or '').strip()]
+        if part)
+    return nom or (lead.nom or '')
+
+
+def _nom_technicien(commercial):
+    """AVIS320 — ``{id, nom}`` du technicien, ``None`` sans technicien."""
+    if commercial is None:
+        return None
+    return {'id': commercial.id,
+            'nom': commercial.get_full_name() or commercial.username}
+
+
+def _completude_visite(visite, medias=None):
+    """AVIS320 — ``{pourcent, faits, total}`` d'une visite : LA règle de
+    ``ligne_resume_visite`` (``_visite_exigences``), partagée par les lignes
+    courtes pour qu'aucune ne recalcule la complétude à sa façon."""
+    if medias is None:
+        medias = _medias_tries(visite)
+    manquants, total = _visite_exigences(
+        _visite_checklist(visite, medias), _visite_mesures(visite),
+        _gabarit(visite), _non_releves_plats(visite),
+        contexte_checklist(visite))
+    return _completude_chiffree(manquants, total)
 
 
 class VersionVisite(NamedTuple):
@@ -1076,6 +1163,10 @@ def ligne_visite_pour_lead(visite):
         'retour_disponible': bool(
             (visite.retour_terrain or '').strip()
             or _retour_commentaires_photos(visite)),
+        # AVIS320 — le créneau et le lien de l'écran de la visite.
+        'heure_debut': _heure_hhmm(visite.heure_debut),
+        'duree_minutes': visite.duree_minutes,
+        'url': f'/visites/{visite.id}',
     }
 
 
@@ -1294,11 +1385,8 @@ def ligne_resume_visite(visite):
     from .models import VisiteTerrain
 
     medias = _medias_tries(visite)
-    manquants, total = _visite_exigences(
-        _visite_checklist(visite, medias), _visite_mesures(visite),
-        _gabarit(visite), _non_releves_plats(visite),
-        contexte_checklist(visite))
     commercial = visite.commercial
+    lead = visite.lead
     return {
         'id': visite.id,
         'statut': visite.statut,
@@ -1312,11 +1400,13 @@ def ligne_resume_visite(visite):
             'id': commercial.id,
             'nom': commercial.get_full_name() or commercial.username,
         },
-        'completude_pourcent': _completude_chiffree(
-            manquants, total)['pourcent'],
+        'completude_pourcent': _completude_visite(visite, medias)['pourcent'],
         'photos_count': len(medias),
         'validee_le': _visite_horodatage(visite.validee_le),
         'url': f'/visites/{visite.id}',
+        # AVIS320 — QUI : le planning dit le client et la ville, plus « Visite #60 ».
+        'lead_nom': _nom_lead(lead) if lead is not None else '',
+        'ville': (lead.ville or '') if lead is not None else '',
     }
 
 
@@ -1392,21 +1482,29 @@ def visites_pour_calendrier(company, debut, fin, user):
 
 def ligne_visite_terrain(visite):
     """UNE ligne de la liste ``GET /visites/visites/`` (badge de complétude)."""
-    manquants = visite_terrain_manquants(visite)
+    completude = _completude_visite(visite)
+    manquants_count = completude['total'] - completude['faits']
     lead = visite.lead
-    nom = ' '.join(
-        part for part in [(lead.prenom or '').strip(), (lead.nom or '').strip()]
-        if part)
+    nom = _nom_lead(lead)
     return {
         'id': visite.id,
         'lead': visite.lead_id,
-        'lead_nom': nom or (lead.nom or ''),
+        'lead_nom': nom,
         'ville': lead.ville or '',
         'statut': visite.statut,
         'date_prevue': (visite.date_prevue.isoformat()
                         if visite.date_prevue else None),
-        'complet': not manquants,
-        'manquants_count': len(manquants),
+        'complet': manquants_count == 0,
+        'manquants_count': manquants_count,
+        # AVIS331 (T2) — « N/M points » (mêmes nombres que l'agrégat, aucune
+        # requête de plus). Avant le créneau : test_l5_gel fige les 4 dernières.
+        'points_faits': completude['faits'],
+        'points_total': completude['total'],
+        # AVIS320 — QUAND et QUI : créneau, technicien, complétude chiffrée.
+        'heure_debut': _heure_hhmm(visite.heure_debut),
+        'duree_minutes': visite.duree_minutes,
+        'technicien': _nom_technicien(visite.commercial),
+        'completude_pourcent': completude['pourcent'],
     }
 
 
@@ -1421,13 +1519,12 @@ def ligne_visite_terrain(visite):
 def ligne_ma_journee(visite):
     """UNE carte de "Ma journee" (contrat ``ma_journee.json``)."""
     lead = visite.lead
-    nom = ' '.join(
-        part for part in [(lead.prenom or '').strip(), (lead.nom or '').strip()]
-        if part)
-    manquants = visite_terrain_manquants(visite)
+    nom = _nom_lead(lead)
+    completude = _completude_visite(visite)
+    manquants_count = completude['total'] - completude['faits']
     return {
         'id': visite.id,
-        'lead_nom': nom or (lead.nom or ''),
+        'lead_nom': nom,
         'ville': lead.ville or '',
         'adresse': lead.adresse or '',
         'gps_lat': _visite_decimal(lead.gps_lat),
@@ -1437,8 +1534,17 @@ def ligne_ma_journee(visite):
         'statut': visite.statut,
         'en_route_le': _visite_horodatage(visite.en_route_le),
         'arrivee_le': _visite_horodatage(visite.arrivee_le),
-        'complet': not manquants,
-        'manquants_count': len(manquants),
+        'complet': manquants_count == 0,
+        'manquants_count': manquants_count,
+        # AVIS47 — le créneau (mêmes formats que l'agrégat AVIS2).
+        'heure_debut': _heure_hhmm(visite.heure_debut),
+        'duree_minutes': visite.duree_minutes,
+        'fin_prevue': _fin_prevue(visite),
+        # AVIS320 — le type de visite et l'avancement en points (mêmes nombres
+        # que ``completude.faits`` / ``total`` de l'agrégat).
+        'gabarit': _gabarit(visite),
+        'points_faits': completude['faits'],
+        'points_total': completude['total'],
     }
 
 
@@ -1457,6 +1563,8 @@ def ma_journee(visites, *, aujourdhui):
     retard" : on ne peut pas etre en retard sur un rendez-vous qu'on n'a pas
     pris (elle reste visible dans la liste complete de l'app).
     """
+    import datetime
+
     from .models import VisiteTerrain
 
     closes = (VisiteTerrain.Statut.TERMINEE, VisiteTerrain.Statut.VALIDEE)
@@ -1468,7 +1576,11 @@ def ma_journee(visites, *, aujourdhui):
         list(en_retard) + list(du_jour),
         # Les retards d'abord (la dette la plus ancienne en tete), puis le
         # jour ; tri DETERMINISTE (l'id departage), jamais laisse au SGBD.
-        key=lambda visite: (visite.date_prevue or aujourdhui, visite.id))
+        # AVIS47 — dans le jour, par heure de début, sans heure en dernier.
+        key=lambda visite: (visite.date_prevue or aujourdhui,
+                            visite.heure_debut is None,
+                            visite.heure_debut or datetime.time.min,
+                            visite.id))
     return {
         'date': aujourdhui.isoformat(),
         'en_retard_count': en_retard.count(),
@@ -1809,6 +1921,7 @@ def kpi_visites(company):
 
 
 # ── AVIS70 — le tableau de bord du responsable (moteur : selectors_tableau) ──
+
 
 def tableau_de_bord_visites(company, periode, maintenant=None):
     """AVIS70 — les chiffres du tableau de bord des visites de ``company`` sur

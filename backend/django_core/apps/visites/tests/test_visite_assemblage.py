@@ -443,6 +443,10 @@ class PhotosClientTests(PreVisiteBase):
         self.assertEqual(media.slot_code, 'client_compteur')
         etat = self.api.get(self.url_bureau()).data
         self.assertEqual(etat['photos'][0]['demande'], 'compteur')
+        # AVIS302 × AVIS150 — servie par la route de la VISITE (portée de la visite).
+        self.assertEqual(
+            etat['photos'][0]['url'],
+            f'/api/django/visites/visites/{self.visite_id}/photos/{media.id}/fichier/?taille=vignette')
 
     def test_photo_du_terrain_inchangee(self):
         resp = self.poster_photo(self.visite_id, 'toiture_vue_generale')

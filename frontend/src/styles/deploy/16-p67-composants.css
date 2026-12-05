@@ -64,6 +64,10 @@
 }
 /* VX123 — halo de focus réel en plus du changement de bordure (plancher
    d'accessibilité : un simple #e2e8f0 → #94a3b8 était trop faible seul). */
+/* AVIS338 — thème sombre : le champ prend la surface sombre des autres champs
+   (il restait à rgb(248,250,252)). Le clair garde ses valeurs. */
+.dark .gs-input-themed { background: var(--card); border-color: var(--border); color: var(--foreground); }
+.dark .gs-input-themed:focus { background: var(--card); }
 .gs-input:focus { outline: none; border-color: #94a3b8; background: #fff; box-shadow: var(--focus-ring); }
 .gs-panel {
   position: absolute;

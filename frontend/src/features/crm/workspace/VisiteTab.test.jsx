@@ -20,6 +20,12 @@ vi.mock('../../../api/visitesApi', () => ({
 }))
 vi.mock('../../../ui/confirm', () => ({ toast: { error: vi.fn() } }))
 
+// AVIS54 — le dialogue est remplacé par un témoin qui expose ses props.
+vi.mock('../relances/MessageVisiteDialog', () => ({
+  default: ({ open, visiteId, type, leadId }) => (open
+    ? <div data-testid="dialogue-message" data-visite={visiteId} data-type={type} data-lead={leadId} /> : null),
+}))
+
 import visitesApi from '../../../api/visitesApi'
 import VisiteTab from './VisiteTab'
 
@@ -106,5 +112,27 @@ describe('AVIS11 — carte visite riche', () => {
     const carte = await screen.findByTestId('visite-carte-riche')
     expect(carte.textContent).not.toContain('undefined')
     expect(carte.textContent).not.toContain('null')
+  })
+})
+
+describe('AVIS54 — messages client de la visite', () => {
+  it('quatre boutons ≥ 48 px ; un clic monte le dialogue avec visiteId et type', async () => {
+    visitesApi.getVisitesResume.mockResolvedValue({ data: [ligne({ id: 3, statut: 'en_cours' })] })
+    visitesApi.getVisite.mockResolvedValue({ data: AGREGAT })
+    monter()
+    await screen.findByTestId('visite-carte-riche')
+    const types = {
+      'Confirmation': 'confirmation', 'Rappel la veille': 'rappel_veille',
+      'En route': 'en_route', 'Compte rendu': 'compte_rendu',
+    }
+    for (const [nom, type] of Object.entries(types)) {
+      const b = screen.getByRole('button', { name: nom })
+      expect(b.className).toMatch(/min-h-12/)
+      fireEvent.click(b)
+      const d = await screen.findByTestId('dialogue-message')
+      expect(d.dataset.visite).toBe('3')
+      expect(d.dataset.type).toBe(type)
+      expect(d.dataset.lead).toBe('118')
+    }
   })
 })

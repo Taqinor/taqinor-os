@@ -24,6 +24,10 @@ import types
 logger = logging.getLogger(__name__)
 
 
+#: Fondateur 05/12/2026 — la page client montre au moins 8 tailles de batterie.
+PALIERS_MONTRES_MIN = 8
+
+
 def _num(valeur, defaut=0.0):
     from apps.ventes.dimensionnement import _num as num
     return num(valeur, defaut=defaut)
@@ -206,7 +210,9 @@ def choisir_paliers(ctx, au_vendu):
             if capacite not in capacites_vues:
                 capacites_vues.add(capacite)
                 choisis.append((entree, panneaux, remplit, toit))
-        if arret:
+        # Fondateur 05/12/2026 : passé le premier palier grisé, on montre
+        # quand même les tailles jusqu'à 8 batteries (grisées).
+        if arret and len(choisis) >= PALIERS_MONTRES_MIN:
             break
     return choisis
 

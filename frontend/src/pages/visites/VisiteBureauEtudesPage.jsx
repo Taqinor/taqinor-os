@@ -24,17 +24,20 @@ import { toast } from '../../ui/confirm'
 import { useHasPermission } from '../../hooks/useHasPermission'
 import { PhotoAnnotee, PhotoAnnotationEditeur } from './PhotoAnnotation'
 import {
-  trierCategories, STATUT_VISITE_LABEL, ligneQualification, estVisitePointEau, estVisiteCi, titreVisite,
-  CATEGORIES_POINT_EAU, schemaMesures, nonRelevesDeCategorie, libelleMotifNonReleve,
+  trierCategories, STATUT_VISITE_LABEL, estVisitePointEau, estVisiteCi, titreVisite,
+  schemaMesures, libellesServis, nonRelevesDeCategorie, libelleMotifNonReleve,
   LIGNES_RELEVE_CI, valeurReleve, libelleEcart,
+  libelleCreneau, heureServeur, QUALIFICATION_SCHEMA, labelQualification,
 } from './visiteHelpers'
 
 // Valeur lisible d'une mesure (le serveur reste la source : rien n'est calculé).
-function texteValeur(champ, valeur, categorie, gabarit) {
+function texteValeur(champ, valeur) {
   if (valeur == null || valeur === '') return '—'
   if (champ.type === 'bool' || champ.type === 'tribool') return valeur ? 'Oui' : 'Non'
-  if (champ.type === 'select' && (gabarit === 'ci' || CATEGORIES_POINT_EAU.includes(categorie))) {
-    return champ.options.find((o) => o.value === valeur)?.label ?? valeur
+  // AVIS322 — libellé de l'option servie pour TOUS les gabarits (repli sur
+  // le code seulement si l'option est inconnue).
+  if (champ.type === 'select') {
+    return champ.options?.find((o) => o.value === valeur)?.label ?? valeur
   }
   return `${valeur}${champ.unite ? ` ${champ.unite}` : ''}`
 }
@@ -51,7 +54,7 @@ function ListeRecap({ champ, lignes }) {
         <p key={ligne.id ?? i} className="text-xs" data-testid={`recap-ligne-${champ.key}-${ligne.id ?? i}`}>
           {champ.forme
             .filter((sous) => sous.type !== 'objet' && ligne[sous.key] != null && ligne[sous.key] !== '')
-            .map((sous) => `${sous.label} : ${texteValeur(sous, ligne[sous.key], '', 'ci')}`)
+            .map((sous) => `${sous.label} : ${texteValeur(sous, ligne[sous.key])}`)
             .join(' · ') || '—'}
         </p>
       ))}
@@ -102,7 +105,11 @@ function MesuresRecap({ mesures, checklist, gabarit, nonReleves }) {
   return (
     <div className="space-y-3">
       {categories.map((c) => {
+        // AVIS53 — le libellé SERVI (checklist[].champs[]) prime sur le local,
+        // comme dans le formulaire : les deux écrans disent la même chose.
+        const servis = libellesServis(c)
         const schema = schemaMesures(c.categorie, gabarit)
+          .map((champ) => (servis[champ.key] ? { ...champ, label: servis[champ.key] } : champ))
         if (schema.length === 0) return null
         const valeurs = mesures?.[c.categorie] ?? {}
         const etats = nonRelevesDeCategorie(nonReleves, c.categorie)
@@ -120,7 +127,7 @@ function MesuresRecap({ mesures, checklist, gabarit, nonReleves }) {
                   <dd>
                     {etats[champ.key] && (valeurs[champ.key] == null || valeurs[champ.key] === '')
                       ? `Non vérifié (${libelleMotifNonReleve(etats[champ.key]).toLowerCase()})`
-                      : texteValeur(champ, valeurs[champ.key], c.categorie, gabarit)}
+                      : texteValeur(champ, valeurs[champ.key])}
                   </dd>
                 </div>
               )))}
@@ -132,10 +139,23 @@ function MesuresRecap({ mesures, checklist, gabarit, nonReleves }) {
   )
 }
 
+// AVIS322 — « 14:05 » depuis l'horodatage servi (`prise_le`, sinon `cree_le`) ;
+// vide si le serveur n'en sert pas : aucune heure inventée.
+const heurePhoto = (p) => heureServeur(p.prise_le ?? p.cree_le)
+
 function PhotosParCategorie({ checklist, visiteId, modifiable, onChanged }) {
   const categories = trierCategories(checklist)
+  // AVIS322 — toutes les photos, dans l'ordre de l'écran, pour que la
+  // visionneuse passe à la précédente / suivante.
+  const toutes = categories.flatMap((c) => c.slots.flatMap((slot) => slot.photos.map((p) => ({ p, slot }))))
   // AVIS25 — clic sur une vignette = agrandissement (même geste au clavier).
-  const [agrandie, setAgrandie] = useState(null)
+  const [rang, setRang] = useState(null)
+  const courante = rang != null ? toutes[rang] : null
+  const aller = (delta) => setRang((r) => (r == null ? r : Math.min(toutes.length - 1, Math.max(0, r + delta))))
+  const surTouche = (e) => {
+    if (e.key === 'ArrowRight') { e.preventDefault(); aller(1) }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); aller(-1) }
+  }
   // AVIS44 — annotation : la couche se voit partout ; l'éditer demande le
   // droit d'écriture (`visites_modifier`, même code que le serveur) et une
   // visite non gelée (le serveur refuse 409 sinon).
@@ -152,17 +172,22 @@ function PhotosParCategorie({ checklist, visiteId, modifiable, onChanged }) {
               {slot.photos.length === 0 ? (
                 <p className="text-xs text-muted-foreground">Aucune photo.</p>
               ) : (
-                <div className="mt-1 flex flex-wrap gap-2">
+                <div className="mt-1 grid grid-cols-3 gap-2" data-testid="photos-grille">
                   {slot.photos.map((p) => (
-                    <button
-                      key={p.id} type="button"
-                      aria-label={`Agrandir ${p.filename}`}
-                      onClick={() => setAgrandie({ ...p, slotLibelle: slot.libelle })}
-                    >
-                      <PhotoAnnotee photo={p} className="h-20 w-auto max-w-40 rounded-md border border-border" />
-                      {/* AVIS150 — photo de pré-visite envoyée par le client. */}
-                      {p.provenance === 'client' && <span className="block text-[10px]">Photo du client</span>}
-                    </button>
+                    <figure key={p.id} className="min-w-[160px]">
+                      <button
+                        type="button" className="block w-full"
+                        aria-label={`Agrandir ${p.filename}`}
+                        onClick={() => setRang(toutes.findIndex((t) => t.p.id === p.id))}
+                      >
+                        <PhotoAnnotee photo={p} className="aspect-[4/3] w-full rounded-md border border-border object-cover" />
+                      </button>
+                      <figcaption className="mt-0.5 text-xs text-muted-foreground">
+                        {slot.libelle}{heurePhoto(p) ? ` · ${heurePhoto(p)}` : ''}
+                        {/* AVIS150 — photo de pré-visite envoyée par le client. */}
+                        {p.provenance === 'client' && <span className="block">Photo du client</span>}
+                      </figcaption>
+                    </figure>
                   ))}
                 </div>
               )}
@@ -170,27 +195,36 @@ function PhotosParCategorie({ checklist, visiteId, modifiable, onChanged }) {
           ))}
         </div>
       ))}
-      <Dialog open={Boolean(agrandie)} onOpenChange={(o) => { if (!o) setAgrandie(null) }}>
-        <DialogContent className="max-w-3xl">
-          <DialogHeader><DialogTitle>{agrandie?.filename ?? 'Photo'}</DialogTitle></DialogHeader>
-          {agrandie && (
+      <Dialog open={Boolean(courante)} onOpenChange={(o) => { if (!o) setRang(null) }}>
+        <DialogContent className="max-w-3xl" onKeyDown={surTouche}>
+          <DialogHeader>
+            <DialogTitle>{courante?.slot.libelle ?? 'Photo'}</DialogTitle>
+            {courante && (
+              <p className="text-xs text-muted-foreground">
+                {heurePhoto(courante.p) ? `Prise à ${heurePhoto(courante.p)} · ` : ''}Photo {rang + 1} sur {toutes.length}
+              </p>
+            )}
+          </DialogHeader>
+          {courante && (
             <div className="flex justify-center">
               <PhotoAnnotee
-                photo={agrandie} alt={`${agrandie.filename} (agrandie)`}
+                photo={{ ...courante.p, url: courante.p.url_originale ?? courante.p.url }} alt={`${courante.p.filename} (agrandie)`}
                 className="max-h-[70vh] max-w-full"
               />
             </div>
           )}
-          {agrandie && peutAnnoter && (
-            <DialogFooter>
-              <Button
-                type="button" className="min-h-12"
-                onClick={() => { setAnnotee(agrandie); setAgrandie(null) }}
-              >
-                {agrandie.annotation ? 'Modifier l’annotation' : 'Annoter la photo'}
-              </Button>
-            </DialogFooter>
+          {courante && peutAnnoter && (
+            <Button
+              type="button" className="min-h-12"
+              onClick={() => { setAnnotee({ ...courante.p, slotLibelle: courante.slot.libelle }); setRang(null) }}
+            >
+              {courante.p.annotation ? 'Modifier l’annotation' : 'Annoter la photo'}
+            </Button>
           )}
+          <DialogFooter>
+            <Button type="button" variant="outline" className="min-h-12" disabled={rang === 0} onClick={() => aller(-1)}>Photo précédente</Button>
+            <Button type="button" variant="outline" className="min-h-12" disabled={rang === toutes.length - 1} onClick={() => aller(1)}>Photo suivante</Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
       {annotee && (
@@ -230,6 +264,7 @@ function preCoches(visite) {
 
 // Sélection des slots/mesures à refaire + motif obligatoire (VT8).
 function RenvoyerDialog({ open, onOpenChange, visite, onRenvoye }) {
+  const technicien = visite?.commercial?.nom_affiche ?? visite?.commercial?.nom
   const [depart] = useState(() => preCoches(visite))
   const [photos, setPhotos] = useState(depart.photos)
   const [mesures, setMesures] = useState(depart.mesures)
@@ -265,7 +300,7 @@ function RenvoyerDialog({ open, onOpenChange, visite, onRenvoye }) {
         mesures: mesures.map(({ categorie, champ }) => ({ categorie, code: champ })),
         motif,
       })
-      toast.success('Visite renvoyée au commercial.')
+      toast.success(technicien ? `Visite renvoyée au technicien ${technicien}` : 'Visite renvoyée au technicien.')
       onRenvoye?.()
       onOpenChange(false)
     } catch (err) {
@@ -380,6 +415,31 @@ function DevisReviseRecap({ resultat }) {
   )
 }
 
+// AVIS322 — libellés courts des six questions de qualification (« Décideur :
+// seul ») ; la réponse reste le libellé de l'option servie.
+const QUESTION_COURTE = {
+  temperature: 'Température', devis: 'Devis', decideur: 'Décideur',
+  frein: 'Objection', declencheur: 'Déclencheur', rappel: 'Rappel',
+}
+
+// AVIS321 — les liens servis par `liens` ; un lien absent n'est pas affiché.
+function LiensVisite({ liens, lead }) {
+  const idLead = liens?.lead?.id ?? lead
+  const devis = Array.isArray(liens?.devis) ? liens.devis : []
+  if (!idLead && !liens?.client && devis.length === 0) return null
+  return (
+    <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm" data-testid="visite-liens">
+      {idLead && <Link className="underline" to={`/crm/leads/${idLead}`}>Lead</Link>}
+      {liens?.client?.id && <Link className="underline" to={`/crm?id=${liens.client.id}`}>Fiche client</Link>}
+      {devis.map((d) => (
+        <Link key={d.id} className="underline" to={`/ventes/devis?devis=${d.id}`}>
+          {devis.length > 1 ? `Devis ${d.reference}` : 'Devis'}
+        </Link>
+      ))}
+    </p>
+  )
+}
+
 function DetailVisite({ visite, onRetour, onChanged, precedente, suivante, onNaviguer }) {
   const navigate = useNavigate()
   const [renvoiOuvert, setRenvoiOuvert] = useState(false)
@@ -449,9 +509,13 @@ function DetailVisite({ visite, onRetour, onChanged, precedente, suivante, onNav
   // ←/→ visite précédente / suivante. Jamais dans un champ de saisie ni dans
   // une boîte de dialogue ouverte ; les touches avec Ctrl/Alt/Méta restent au
   // navigateur. Le gestionnaire lit toujours les actions du dernier rendu.
+  // AVIS321 — « Valider » est désactivé, avec son motif, tant que le serveur
+  // dit la visite incomplète (plus de 409 rouge à découvrir).
+  const incomplete = visite.completude?.complet === false
+  const nbManquants = visite.completude?.manquants?.length ?? 0
   const actions = useRef({})
   useEffect(() => {
-    actions.current = { valider, validant, renvoiOuvert, precedente, suivante, onNaviguer, statut: visite.statut }
+    actions.current = { valider, validant, renvoiOuvert, precedente, suivante, onNaviguer, statut: visite.statut, bloquee: incomplete }
   })
   useEffect(() => {
     const surTouche = (e) => {
@@ -460,7 +524,7 @@ function DetailVisite({ visite, onRetour, onChanged, precedente, suivante, onNav
       const a = actions.current
       if (a.renvoiOuvert) return
       const touche = e.key
-      if ((touche === 'v' || touche === 'V') && a.statut === 'terminee' && !a.validant) {
+      if ((touche === 'v' || touche === 'V') && a.statut === 'terminee' && !a.validant && !a.bloquee) {
         e.preventDefault()
         a.valider()
       } else if ((touche === 'r' || touche === 'R') && (a.statut === 'terminee' || a.statut === 'validee')) {
@@ -480,6 +544,9 @@ function DetailVisite({ visite, onRetour, onChanged, precedente, suivante, onNav
 
   const completude = visite.completude
   const manquants = completude?.manquants ?? []
+  const technicien = visite.commercial?.nom_affiche ?? visite.commercial?.nom
+  const notesTechnicien = (visite.retour_terrain ?? '').trim()
+  const notesPlanif = (visite.notes ?? '').trim()
 
   return (
     <div className="space-y-4">
@@ -493,6 +560,53 @@ function DetailVisite({ visite, onRetour, onChanged, precedente, suivante, onNav
         </div>
         <Badge tone="neutral">{STATUT_VISITE_LABEL[visite.statut] ?? visite.statut}</Badge>
       </div>
+
+      {/* AVIS321 — l'en-tête du rendez-vous : date, créneau, technicien, liens. */}
+      <p className="text-sm" data-testid="visite-entete-rdv">
+        {libelleCreneau(visite)}{technicien ? ` · ${technicien}` : ''}
+      </p>
+      <LiensVisite liens={visite.liens} lead={visite.lead} />
+
+      {/* AVIS321 — Valider / Renvoyer dès le premier écran (≥ 48 px). */}
+      {visite.statut === 'terminee' && (
+        <div className="flex flex-wrap gap-2" data-testid="visite-actions-revue">
+          <Button type="button" className="min-h-12" onClick={valider} disabled={validant || incomplete}>Valider (feu vert)</Button>
+          <Button type="button" variant="outline" className="min-h-12" onClick={() => setRenvoiOuvert(true)}>Renvoyer — demander un complément</Button>
+          {incomplete && (
+            <p className="w-full text-xs text-muted-foreground" data-testid="visite-valider-motif">
+              {`Visite incomplète : ${nbManquants} ${nbManquants > 1 ? 'éléments manquent' : 'élément manque'}. Éléments manquants pré-cochés dans « Renvoyer ».`}
+            </p>
+          )}
+          {manquantsRefus.length > 0 && (
+            <ul role="alert" data-testid="visite-refus-manquants" className="w-full list-disc pl-5 text-sm text-destructive">
+              {manquantsRefus.map((m, i) => (
+                <li key={`${m.type}-${m.categorie}-${m.code ?? i}`}>{m.libelle}</li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+      {/* ACVI67 — une validation faite par erreur se rouvre d'ici. */}
+      {visite.statut === 'validee' && (
+        <Button type="button" variant="outline" className="min-h-12" onClick={() => setRenvoiOuvert(true)}>Renvoyer — demander un complément</Button>
+      )}
+
+      {(notesTechnicien || notesPlanif) && (
+        <Card className="space-y-1 p-3" data-testid="visite-notes">
+          {notesTechnicien && (
+            <div>
+              <p className="text-sm font-medium">Retour du technicien</p>
+              <p className="whitespace-pre-line text-sm">{notesTechnicien}</p>
+            </div>
+          )}
+          {notesPlanif && (
+            <div>
+              <p className="text-xs text-muted-foreground">Notes de planification</p>
+              <p className="whitespace-pre-line text-xs">{notesPlanif}</p>
+            </div>
+          )}
+        </Card>
+      )}
 
       {/* AVIS25 — complétude en tête : le chiffre vient du serveur, jamais recalculé. */}
       {completude && (
@@ -545,32 +659,24 @@ function DetailVisite({ visite, onRetour, onChanged, precedente, suivante, onNav
               wizard terrain. */}
           <Card className="p-3" data-testid="visite-qualification-resume">
             <p className="text-sm font-medium">Qualification client</p>
-            <p className="mt-1 text-xs text-muted-foreground">
-              {visite.qualification ? ligneQualification(visite.qualification) : 'Qualification non renseignée.'}
-            </p>
+            {visite.qualification ? (
+              <ul className="mt-1 space-y-0.5 text-xs">
+                {QUALIFICATION_SCHEMA.map((q) => (
+                  <li key={q.key}>
+                    {QUESTION_COURTE[q.key] ?? q.question} :{' '}
+                    {String(labelQualification(q.key, visite.qualification[q.key])).toLocaleLowerCase('fr-FR')}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-1 text-xs text-muted-foreground">Qualification non renseignée.</p>
+            )}
           </Card>
           {/* AVIS150 — ce que le client a envoyé avant la visite (lecture seule). */}
           <PreVisitePanel visiteId={visite.id} statut={visite.statut} lectureSeule />
         </div>
       </div>
 
-      {visite.statut === 'terminee' && (
-        <div className="flex flex-wrap gap-2">
-          <Button type="button" onClick={valider} disabled={validant}>Valider (feu vert)</Button>
-          <Button type="button" variant="outline" onClick={() => setRenvoiOuvert(true)}>Renvoyer — demander un complément</Button>
-          {manquantsRefus.length > 0 && (
-            <ul role="alert" data-testid="visite-refus-manquants" className="w-full list-disc pl-5 text-sm text-destructive">
-              {manquantsRefus.map((m, i) => (
-                <li key={`${m.type}-${m.categorie}-${m.code ?? i}`}>{m.libelle}</li>
-              ))}
-            </ul>
-          )}
-        </div>
-      )}
-      {/* ACVI67 — une validation faite par erreur se rouvre d'ici. */}
-      {visite.statut === 'validee' && (
-        <Button type="button" variant="outline" onClick={() => setRenvoiOuvert(true)}>Renvoyer — demander un complément</Button>
-      )}
       {/* AGR422 — l'atelier 3D se construit depuis la TOITURE : pour un relevé
           du point d'eau il n'y a aucun toit à calepiner, le lien est masqué. */}
       {visite.statut === 'validee' && !estVisitePointEau(visite) && (
@@ -615,12 +721,15 @@ function DetailVisite({ visite, onRetour, onChanged, precedente, suivante, onNav
 export default function VisiteBureauEtudesPage() {
   const [visites, setVisites] = useState([])
   const [loading, setLoading] = useState(true)
+  // AVIS321 — une lecture en échec n'est JAMAIS « tout est traité ».
+  const [erreur, setErreur] = useState(false)
   const [detailId, setDetailId] = useState(null)
   const [detail, setDetail] = useState(null)
   const detailIdRef = useRef(null)
 
   const load = useCallback(() => {
     setLoading(true)
+    setErreur(false)
     // ADCG50 : liste paginée, triée ici par statut — toutes les pages, jamais la 1ʳᵉ seule.
     lireToutesLesPages((p) => visitesApi.getVisites(p))
       .then((rows) => {
@@ -630,7 +739,7 @@ export default function VisiteBureauEtudesPage() {
           ...rows.filter((v) => v.statut === 'validee'),
         ])
       })
-      .catch(() => toast.error('Chargement des visites impossible.'))
+      .catch(() => { setErreur(true); toast.error('Chargement des visites impossible.') })
       .finally(() => setLoading(false))
   }, [])
 
@@ -678,29 +787,47 @@ export default function VisiteBureauEtudesPage() {
       <PageHeader title="Revue technique" subtitle="Visites terminées, en attente du feu vert bureau d'études" />
       {loading ? (
         <Spinner />
+      ) : erreur ? (
+        <div role="alert" className="space-y-2" data-testid="revue-erreur">
+          <p className="text-sm font-medium">Lecture impossible</p>
+          <p className="text-xs text-muted-foreground">La liste des visites n’a pas pu être lue. Aucune visite n’est perdue.</p>
+          <Button type="button" className="min-h-12" onClick={load}>Réessayer</Button>
+        </div>
       ) : visites.length === 0 ? (
         <EmptyState title="Aucune visite à revoir" description="Toutes les visites terminées ont été traitées." />
       ) : (
-        <ul className="space-y-2">
-          {visites.map((v) => (
-            <li key={v.id}>
-              <Card
-                role="button" tabIndex={0}
-                className="flex min-h-11 cursor-pointer items-center justify-between gap-3 p-3"
-                onClick={() => ouvrir(v.id)}
-                onKeyDown={(e) => { if (e.key === 'Enter') ouvrir(v.id) }}
-              >
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-medium">{v.lead_nom}</p>
-                  <p className="text-xs text-muted-foreground">{v.ville}</p>
-                </div>
-                <Badge tone={v.complet ? 'success' : 'neutral'}>
-                  {v.statut === 'validee' ? STATUT_VISITE_LABEL.validee : 'À revoir'}
-                </Badge>
-              </Card>
-            </li>
+        <div className="space-y-4">
+          {[
+            ['À revoir', visites.filter((v) => v.statut === 'terminee')],
+            ['Validées', visites.filter((v) => v.statut === 'validee')],
+          ].map(([titre, lignes]) => lignes.length > 0 && (
+            <section key={titre} aria-label={titre}>
+              <h2 className="mb-1 text-sm font-semibold">{`${titre} (${lignes.length})`}</h2>
+              <ul className="space-y-2">
+                {lignes.map((v) => (
+                  <li key={v.id}>
+                    <Card
+                      role="button" tabIndex={0}
+                      className="min-h-12 cursor-pointer p-3"
+                      onClick={() => ouvrir(v.id)}
+                      onKeyDown={(e) => { if (e.key === 'Enter') ouvrir(v.id) }}
+                    >
+                      <p className="truncate text-sm font-medium">{v.lead_nom}</p>
+                      <p className="text-xs text-muted-foreground">{v.ville}</p>
+                      <p className="text-xs" data-testid={`revue-ligne-${v.id}`}>
+                        {[
+                          libelleCreneau(v),
+                          v.technicien?.nom,
+                          v.completude_pourcent != null ? `Complétude ${v.completude_pourcent} %` : null,
+                        ].filter(Boolean).join(' · ')}
+                      </p>
+                    </Card>
+                  </li>
+                ))}
+              </ul>
+            </section>
           ))}
-        </ul>
+        </div>
       )}
     </div>
   )

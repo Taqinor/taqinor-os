@@ -94,6 +94,8 @@
   --secondary-foreground: #0f1c54;
   --muted: #eef1f8;
   --muted-foreground: #5a6488;
+  /* AVIS337 (T2) — onglet inactif de la barre du bas : 8,38:1 sur blanc (était #64748b en dur, 4,76:1). */
+  --tab-inactif: #434c70;
   --accent: #eef2fb;
   --accent-foreground: #0f1c54;
 
@@ -110,7 +112,7 @@
   --warning-foreground: #1a1505;
   /* VX194(a) — même défaut que --primary-text ci-dessus : #c8870f en texte
      sur #f6f8fc ≈ 2,9:1. Assombri à ≈ 4,7:1 (facteur ~0,75, même teinte). */
-  --warning-text: #96650b;
+  --warning-text: #855a0a; /* AVIS338 — 4,67:1 au pire (warning/15 sur muted), était #96650b = 3,89:1 */
   --info: #2342b5;
   --info-foreground: #ffffff;
 
@@ -673,7 +675,16 @@
   --ui-text: 0.875rem;        /* 14px */
 }
 
-/* ── EZ9 — Mode « Plein soleil » (terrain) ────────────────────────────────
+/* AVIS337 — écran tactile (terrain, plein jour) en thème clair : le texte
+   secondaire passe à ≥ 7:1 (était 5,14:1 sur --muted). Bureau et sombre
+   inchangés ; placé AVANT « Plein soleil » (EZ9), qui continue de gagner. */
+@media (pointer: coarse) {
+  :root:not(.dark) {
+    --muted-foreground: #434c70;
+  }
+}
+
+/* ── EZ9— Mode « Plein soleil » (terrain) ────────────────────────────────
    Le technicien PV travaille littéralement au soleil : en lumière directe, le
    contraste PERÇU s'effondre (reflets + iris fermé). On ne grossit PAS la
    police (le vrai problème est le contraste, pas la taille) : on repousse les

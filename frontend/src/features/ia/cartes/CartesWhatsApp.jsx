@@ -198,7 +198,7 @@ export function CarteVisite({ carte }) {
       {v.notes && <p className="mt-1 text-xs">{v.notes}</p>}
       {p && <p className="mt-1.5 text-xs text-muted-foreground">Prochaine touche : {p.libelle}</p>}
       {v.id && (
-        <Button variant="outline" size="sm" className="mt-2 min-h-10" onClick={() => navigate(`/visites/${v.id}`)}>
+        <Button variant="outline" size="sm" className="mt-2 min-h-11" onClick={() => navigate(`/visites/${v.id}`)}>
           Ouvrir la visite
         </Button>
       )}

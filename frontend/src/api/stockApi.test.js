@@ -7,6 +7,7 @@ vi.mock('./axios', () => ({ default: { get: vi.fn(), post: vi.fn() } }))
 
 import api from './axios'
 import stockApi from './stockApi'
+import offlinesyncApi from './offlinesyncApi'
 
 const page = (debut, n, next) => ({
   data: {
@@ -63,5 +64,26 @@ describe('stockApi — panneau par défaut, erreur dite sous le bouton (D-ACAL-1
     api.post.mockResolvedValueOnce({ data: {} })
     await stockApi[geste](7)
     expect(api.post).toHaveBeenCalledWith(url, undefined, { suppressErrorToast: true })
+  })
+})
+
+/* T5/V3 (AVIS301) — rangé ici : même axios simulé, aucun module de test n'existait pour
+   `offlinesyncApi`. Le rejeu de la file des visites ne toaste pas : un envoi mis en file n'est
+   pas une erreur, l'état par élément (« Enregistré sur l'appareil » / « Échec ») le dit déjà. */
+describe('offlinesyncApi.envoyerLot — T5/V3', () => {
+  beforeEach(() => { api.post.mockReset(); api.post.mockResolvedValue({ data: { results: [] } }) })
+
+  it('un lot de visites part sans toast global (503 de passerelle : pas d’alerte au détail brut)', async () => {
+    await offlinesyncApi.envoyerLot([{ client_op_id: 'a', op_type: 'visite.jalon' }])
+    expect(api.post).toHaveBeenCalledWith(
+      '/offlinesync/operations/batch/',
+      { ops: [{ client_op_id: 'a', op_type: 'visite.jalon' }] },
+      expect.objectContaining({ suppressErrorToast: true }),
+    )
+  })
+
+  it('un lot d’un autre module garde le toast global', async () => {
+    await offlinesyncApi.envoyerLot([{ client_op_id: 'b', op_type: 'crm.note' }])
+    expect(api.post.mock.calls[0][2]).toBeUndefined()
   })
 })

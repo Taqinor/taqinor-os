@@ -79,7 +79,10 @@ def rechercher_leads_minimal(company, q, limit=10, *, user=None, par_ville=False
         plafond = 10
     base = (leads_visibles(user, company) if user is not None
             else Lead.objects.filter(company=company))
-    condition = Q(nom__icontains=terme) | Q(telephone__icontains=terme)
+    # Correction T2 (L5 visites) — le PRÉNOM est cherché comme le nom :
+    # « Leila » ne trouvait pas Leila Alaoui.
+    condition = (Q(nom__icontains=terme) | Q(prenom__icontains=terme)
+                 | Q(telephone__icontains=terme))
     if par_ville:
         condition |= Q(ville__icontains=terme)
     lignes = (base
@@ -97,8 +100,8 @@ def ids_leads_pour_recherche(company, q, *, user=None, par_ville=False):
 
     ``rechercher_leads_minimal`` plafonne à 50 (un sélecteur d'écran) : un
     consommateur qui s'en sert pour FILTRER une liste perdait en silence tout ce
-    qui se trouvait après le 50ᵉ lead. Ici, la même condition (nom, téléphone,
-    et ville si ``par_ville``), même borne société et même portée ``user``, mais
+    qui se trouvait après le 50ᵉ lead. Ici, la même condition (nom, prénom,
+    téléphone, et ville si ``par_ville``), même borne société et même portée ``user``, mais
     rendue en requête PARESSEUSE de ``id`` : l'appelant l'emploie en sous-requête
     SQL (``lead_id__in=…``), rien n'est chargé en mémoire. Recherche vide =
     ensemble vide, jamais l'annuaire entier.
@@ -112,7 +115,8 @@ def ids_leads_pour_recherche(company, q, *, user=None, par_ville=False):
         return Lead.objects.none().values('id')
     base = (leads_visibles(user, company) if user is not None
             else Lead.objects.filter(company=company))
-    condition = Q(nom__icontains=terme) | Q(telephone__icontains=terme)
+    condition = (Q(nom__icontains=terme) | Q(prenom__icontains=terme)
+                 | Q(telephone__icontains=terme))
     if par_ville:
         condition |= Q(ville__icontains=terme)
     return base.filter(condition).values('id')

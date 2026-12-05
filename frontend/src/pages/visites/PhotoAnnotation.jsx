@@ -193,7 +193,7 @@ export function PhotoAnnotationEditeur({
             onPointerCancel={onUp}
           >
             <img
-              src={photo.url} alt={`${photo.filename} (originale)`} draggable={false}
+              src={photo.url_originale ?? photo.url} alt={`${photo.filename} (originale)`} draggable={false}
               className="block max-h-[60vh] max-w-full"
               onLoad={(e) => setTaille({ w: e.currentTarget.naturalWidth || 1, h: e.currentTarget.naturalHeight || 1 })}
             />

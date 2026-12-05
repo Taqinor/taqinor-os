@@ -4,7 +4,7 @@
 //   • Type-ahead : la frappe filtre, Entrée ouvre la première, ↓ entre dans la
 //     grille, Échap efface.
 //   • Favoris : MÊME clé localStorage que VX9/VX10, jamais une seconde.
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, screen, fireEvent, within, waitFor } from '@testing-library/react'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
@@ -63,12 +63,17 @@ vi.mock('../../components/OnboardingBanner', () => ({ default: bannerMock }))
 const { badgesMock } = vi.hoisted(() => ({ badgesMock: vi.fn(() => Promise.resolve({ data: { badges: [] } })) }))
 vi.mock('../../api/reportingApi', () => ({ default: { kpiBadges: badgesMock } }))
 
+// AVIS62 — la journée du technicien (carte « Reprendre la visite »).
+const { maJourneeMock } = vi.hoisted(() => ({ maJourneeMock: vi.fn() }))
+vi.mock('../../api/visitesApi', () => ({ default: { getMaJournee: maJourneeMock } }))
+
 const navigateMock = vi.fn()
 vi.mock('react-router-dom', async () => {
   const actual = await vi.importActual('react-router-dom')
   return { ...actual, useNavigate: () => navigateMock }
 })
 
+import { moduleConfigs } from '../../router/moduleRoutes'
 import HomeMenu from './HomeMenu'
 import { filtrerApps, grouperApps, normalise } from '../../lib/apps/appSearch'
 import {
@@ -474,5 +479,103 @@ describe('ODY32 — retour de focus sur la tuile d’origine', () => {
     window.sessionStorage.setItem(LAST_APP_KEY, 'ventes')
     renderHome({ modulesDesactives: ['ventes'] })
     expect(document.activeElement).toBe(champ())
+  })
+})
+
+// AVIS62 — « Reprendre la visite — <client> » dès le menu d'accueil (K6).
+describe('AVIS62 — HomeMenu : reprendre la visite commencée', () => {
+  const visitesApp = {
+    key: 'visites',
+    order: 40,
+    nav: {
+      label: 'Visites',
+      items: [{ to: '/visites', label: 'Ma journée', icon: null, roles: ['normal', 'responsable', 'admin'] }],
+    },
+  }
+
+  beforeEach(() => {
+    maJourneeMock.mockReset()
+    navigateMock.mockReset()
+  })
+  afterEach(() => {
+    const i = moduleConfigs.indexOf(visitesApp)
+    if (i >= 0) moduleConfigs.splice(i, 1)
+  })
+
+  it('visite arrivée non terminée : carte qui ouvre /visites/62 en un toucher', async () => {
+    moduleConfigs.push(visitesApp)
+    maJourneeMock.mockResolvedValue({ data: { visites: [
+      { id: 61, lead_nom: 'Autre', statut: 'planifiee', en_route_le: null, arrivee_le: null },
+      { id: 62, lead_nom: 'Tazi', statut: 'en_cours', en_route_le: '2026-12-05T09:00:00Z', arrivee_le: '2026-12-05T09:20:00Z' },
+    ] } })
+    renderHome()
+    const carte = await screen.findByRole('button', { name: /Reprendre la visite — Tazi/ })
+    expect(carte.className).toMatch(/min-h-14/)
+    fireEvent.click(carte)
+    expect(navigateMock).toHaveBeenCalledWith('/visites/62')
+  })
+
+  // AVIS330 — le badge de la tuile Visites compte SES visites du jour ; la
+  // pastille « Reprendre » ne coexiste pas avec la carte de reprise.
+  it('AVIS330 — badge « 3 » = ses visites non terminées, pas les 35 de la société', async () => {
+    moduleConfigs.push(visitesApp)
+    _resetBadgeCache()
+    badgesMock.mockImplementationOnce(() => Promise.resolve({
+      data: { badges: [{ app: 'visites', valeur: 35, label: 'Visites à venir' }] },
+    }))
+    maJourneeMock.mockResolvedValue({ data: { visites: [
+      { id: 1, statut: 'brouillon' }, { id: 2, statut: 'en_cours' },
+      { id: 3, statut: 'brouillon' }, { id: 4, statut: 'terminee' },
+    ] } })
+    renderHome()
+    expect(await screen.findByText('3 — Mes visites du jour')).toBeInTheDocument()
+    expect(screen.queryByText(/35/)).toBeNull()
+  })
+
+  it('AVIS330 — journée vide : le badge fédéré reste', async () => {
+    moduleConfigs.push(visitesApp)
+    _resetBadgeCache()
+    badgesMock.mockImplementationOnce(() => Promise.resolve({
+      data: { badges: [{ app: 'visites', valeur: 35, label: 'Visites à venir' }] },
+    }))
+    maJourneeMock.mockResolvedValue({ data: { visites: [] } })
+    renderHome()
+    expect(await screen.findByText('35 — Visites à venir')).toBeInTheDocument()
+  })
+
+  it('AVIS330 — carte de reprise affichée : aucune pastille « Reprendre » sur la tuile Visites', async () => {
+    moduleConfigs.push(visitesApp)
+    window.sessionStorage.setItem(resumeKey('visites', null), '/visites/62')
+    maJourneeMock.mockResolvedValue({ data: { visites: [
+      { id: 62, lead_nom: 'Tazi', statut: 'en_cours', en_route_le: 'x', arrivee_le: 'y' },
+    ] } })
+    renderHome()
+    await screen.findByRole('button', { name: /Reprendre la visite — Tazi/ })
+    expect(document.querySelector('[data-app="visites"] .home-menu-tile-resume')).toBeNull()
+  })
+
+  it('sans visite commencée : aucune carte', async () => {
+    moduleConfigs.push(visitesApp)
+    maJourneeMock.mockResolvedValue({ data: { visites: [
+      { id: 61, lead_nom: 'Autre', statut: 'planifiee', en_route_le: null, arrivee_le: null },
+    ] } })
+    renderHome()
+    await waitFor(() => expect(maJourneeMock).toHaveBeenCalled())
+    expect(screen.queryByRole('button', { name: /Reprendre la visite/ })).toBeNull()
+  })
+
+  it('sans l\'app Visites : aucun appel', () => {
+    renderHome()
+    expect(maJourneeMock).not.toHaveBeenCalled()
+    expect(screen.queryByRole('button', { name: /Reprendre la visite/ })).toBeNull()
+  })
+
+  it('échec de lecture : le menu reste intact', async () => {
+    moduleConfigs.push(visitesApp)
+    maJourneeMock.mockRejectedValue(new Error('boom'))
+    renderHome()
+    await waitFor(() => expect(maJourneeMock).toHaveBeenCalled())
+    expect(screen.queryByRole('button', { name: /Reprendre la visite/ })).toBeNull()
+    expect(screen.getByTestId('home-menu')).toBeTruthy()
   })
 })

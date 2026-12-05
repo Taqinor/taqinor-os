@@ -136,3 +136,49 @@ test('applyThemeWithTransition : classe transitoire posée puis retirée (jamais
     delete globalThis.window
   }
 })
+
+/* ── AVIS337 — écrans tactiles : texte secondaire et onglet actif ≥ 7:1 ─── */
+function lum(hex) {
+  const c = [1, 3, 5].map((i) => parseInt(hex.substr(i, 2), 16) / 255)
+    .map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+  return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+}
+function ratio(a, b) {
+  const x = lum(a), y = lum(b)
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05)
+}
+
+test('AVIS337: bloc pointer:coarse redéfinit --muted-foreground à ≥ 7:1 (clair seulement)', () => {
+  const m = tokensCss.match(
+    /@media \(pointer: coarse\) \{\s*:root:not\(\.dark\)\s*\{[^}]*--muted-foreground:\s*(#[0-9a-fA-F]{6})/,
+  )
+  assert.ok(m, 'bloc tactile attendu (thème clair, hors .dark)')
+  assert.ok(ratio(m[1], tokenValue('--background')) >= 7)
+  assert.ok(ratio(m[1], tokenValue('--muted')) >= 7)
+  // bureau inchangé, et le bloc précède « Plein soleil » (qui doit gagner)
+  assert.equal(tokenValue('--muted-foreground'), '#5a6488')
+  assert.ok(tokensCss.indexOf('pointer: coarse') < tokensCss.indexOf(":root[data-sunlight='1'] {"))
+})
+
+test('AVIS337: onglet actif de la barre du bas ≥ 7:1 et marqué par une forme', () => {
+  const css = readFileSync(
+    fileURLToPath(new URL('../styles/deploy/12-progression-mobile.css', import.meta.url)), 'utf8',
+  )
+  const m = css.match(/\.bottom-tab\.active\s*\{[^}]*color:\s*(#[0-9a-fA-F]{6})[^}]*\}/)
+  assert.ok(m)
+  assert.ok(ratio(m[1], '#f6f8fc') >= 7)
+  assert.match(m[0], /box-shadow:\s*inset/) // trait : pas la seule couleur
+})
+
+test('AVIS337 (T2): onglet INACTIF de la barre du bas ≥ 7:1 sur blanc, par un jeton (plus de #64748b en dur)', () => {
+  const css = readFileSync(
+    fileURLToPath(new URL('../styles/deploy/12-progression-mobile.css', import.meta.url)), 'utf8',
+  )
+  const regle = css.match(/\n\s*\.bottom-tab\s*\{[^}]*\}/)
+  assert.ok(regle, 'règle .bottom-tab attendue')
+  assert.doesNotMatch(regle[0], /#64748b/i)
+  assert.match(regle[0], /color:\s*var\(--tab-inactif[,)]/)
+  const jeton = tokenValue('--tab-inactif')
+  assert.match(jeton, /^#[0-9a-fA-F]{6}$/)
+  assert.ok(ratio(jeton, '#ffffff') >= 7, `tab inactif : ${ratio(jeton, '#ffffff').toFixed(2)}:1`)
+})

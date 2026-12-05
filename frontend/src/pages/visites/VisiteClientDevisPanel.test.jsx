@@ -6,8 +6,9 @@
    téléphone. Le test ci-dessous n'inspecte donc pas la réponse serveur mais le
    RENDU : il balaie le texte monétaire réellement affiché (leçon #69 — scanner
    des chiffres nus produit des faux positifs et rate les vrais). */
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import VisiteClientDevisPanel from './VisiteClientDevisPanel'
 
 // Charge PIÉGÉE : le serveur ne sert pas ces clés, mais si un jour une
@@ -68,5 +69,37 @@ describe('VisiteClientDevisPanel — prix CLIENT seulement', () => {
   it('ne rend rien sans panneau client (pas de cadre vide)', () => {
     const { container } = render(<VisiteClientDevisPanel clientPanel={null} devis={DEVIS} />)
     expect(container).toBeEmptyDOMElement()
+  })
+})
+
+describe('VisiteClientDevisPanel — AVIS56/AVIS57 (contact)', () => {
+  it('WhatsApp = bouton qui appelle onWhatsapp (jamais un lien wa.me nu), liens ≥ 48 px', async () => {
+    const onWhatsapp = vi.fn()
+    render(<VisiteClientDevisPanel clientPanel={CLIENT_PANEL} devis={[]} onWhatsapp={onWhatsapp} />)
+    const bouton = screen.getByRole('button', { name: 'WhatsApp' })
+    expect(bouton.className).toContain('min-h-12')
+    expect(screen.queryByRole('link', { name: 'WhatsApp' })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '+212600000000' }).className).toContain('min-h-12')
+    expect(screen.getByRole('link', { name: 'Itinéraire' }).className).toContain('min-h-12')
+    await userEvent.setup().click(bouton)
+    expect(onWhatsapp).toHaveBeenCalledTimes(1)
+  })
+
+  it('AVIS324 — liens de contact lisibles au soleil (plus de text-primary) ; `sansContact` : ni nom ni liens', () => {
+    const { unmount } = render(<VisiteClientDevisPanel clientPanel={CLIENT_PANEL} devis={[]} onWhatsapp={() => {}} />)
+    screen.getAllByRole('link').forEach((a) => expect(a.className).not.toContain('text-primary'))
+    expect(screen.getByRole('button', { name: 'WhatsApp' }).className).not.toContain('text-primary')
+    unmount()
+    render(<VisiteClientDevisPanel clientPanel={CLIENT_PANEL} devis={[]} onWhatsapp={() => {}} sansContact />)
+    const panneau = screen.getByTestId('visite-client-devis-panel')
+    expect(panneau).not.toHaveTextContent('Client Démo')
+    expect(screen.queryAllByRole('link')).toHaveLength(0)
+    expect(screen.queryByRole('button', { name: 'WhatsApp' })).not.toBeInTheDocument()
+    expect(panneau).toHaveTextContent('Quartier Démo, Bouskoura')
+  })
+
+  it('sans onWhatsapp : pas de bouton', () => {
+    render(<VisiteClientDevisPanel clientPanel={CLIENT_PANEL} devis={[]} />)
+    expect(screen.queryByRole('button', { name: 'WhatsApp' })).not.toBeInTheDocument()
   })
 })
