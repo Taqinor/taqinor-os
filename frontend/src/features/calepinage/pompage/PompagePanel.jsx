@@ -430,7 +430,11 @@ function VerdictChaines({ chaines }) {
         {` : ${etat}`}
       </p>
       {phraseChaine(chaines.motif) && <p>{phraseChaine(chaines.motif)}</p>}
-      {chaines.motif && <p className="text-xs">{chaines.motif}</p>}
+      {chaines.motif && (
+        <p className="text-xs">
+          {phraseChaine(chaines.motif) ? chaines.motif.replace(/^trop (longue|courte) : /, '') : chaines.motif}
+        </p>
+      )}
       <p className="text-xs text-muted-foreground">
         {`Températures du site : ${valeur(t.froid_c, ' °C')} à froid, ${valeur(t.chaud_c, ' °C')} à chaud — `}
         {t.source ? `source : ${t.source}` : (t.mention ?? 'source non servie')}
