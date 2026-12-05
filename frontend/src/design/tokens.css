@@ -110,7 +110,7 @@
   --warning-foreground: #1a1505;
   /* VX194(a) — même défaut que --primary-text ci-dessus : #c8870f en texte
      sur #f6f8fc ≈ 2,9:1. Assombri à ≈ 4,7:1 (facteur ~0,75, même teinte). */
-  --warning-text: #96650b;
+  --warning-text: #855a0a; /* AVIS338 — 4,67:1 au pire (warning/15 sur muted), était #96650b = 3,89:1 */
   --info: #2342b5;
   --info-foreground: #ffffff;
 
