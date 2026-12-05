@@ -44,6 +44,7 @@
                 "commentaire": "",
                 "a_refaire": false,
                 "motif_refaire": "",
+                "provenance": "terrain",
                 "annotation": null
               }
             ],
@@ -70,6 +71,7 @@
                 "commentaire": "",
                 "a_refaire": true,
                 "motif_refaire": "Photo floue — reprendre l'antenne côté est.",
+                "provenance": "terrain",
                 "annotation": null
               }
             ],
@@ -564,6 +566,7 @@
                 "commentaire": "",
                 "a_refaire": false,
                 "motif_refaire": "",
+                "provenance": "terrain",
                 "annotation": null
               }
             ],

@@ -1,0 +1,46 @@
+{
+  "endpoint": "GET /api/django/visites/visites/<int:pk>/pre-visite/",
+  "pourquoi": "Mêmes clés renvoyées par POST (201 nouveau lien / 200 lien existant, {regenerer}) et DELETE (révocation). AVIS150 (L5 visites, 05/12/2026, D-VIS-3) — pré-visite à distance (Arka 360, Tesla, SunPower, SiteCapture) : le commercial crée un lien PUBLIC à jeton (14 jours, révocable, un seul vivant par visite) et l'envoie en un toucher WhatsApp FR + darija ; le client y photographie compteur, tableau électrique et toit et répond à 4 questions. GET = l'état ; POST `{regenerer?: bool}` = crée le lien (201) ou rend l'actif (200), 409 `{erreurs: {statut}}` si la visite est terminée, validée ou annulée ; DELETE = révoque (`lien: null`). `photos` = les photos du CLIENT (provenance « client ») ; elles apparaissent aussi dans les emplacements de l'agrégat avec `provenance: \"client\"` mais ne les remplissent jamais. `reponses` = les réponses en libellés lisibles. `message` = `null` sans lien vivant ; liens wa.me `null` pour un lead sans numéro joignable, opposé à WhatsApp, ou un rôle sans `client_pii_voir`. Ouvrir le message : `POST …/pre-visite/journaliser/` `{langue: 'fr'|'darija'}` → 201 `{langue, activite}` (une note au chatter du lead). Source : `apps/visites/pre_visite.py::etat_bureau`.",
+  "exemple": {
+    "lien": {
+      "url": "https://erp.taqinor.ma/pre-visite/8qGx1V3m0bS6yKcW2pTzR9aLdN4fJ7hE5uQoXiYvBtM",
+      "expires_at": "2026-12-19T10:00:00+00:00",
+      "ouvert_le": "2026-12-05T18:12:00+00:00",
+      "reponses_le": null
+    },
+    "photos": [
+      {
+        "id": 41,
+        "demande": "compteur",
+        "slot_code": "client_compteur",
+        "url": "/api/django/records/attachments/88/telecharger/",
+        "recue_le": "2026-12-05T18:14:00+00:00"
+      },
+      {
+        "id": 42,
+        "demande": "toiture",
+        "slot_code": "toiture_vue_generale",
+        "url": "/api/django/records/attachments/89/telecharger/",
+        "recue_le": "2026-12-05T18:15:00+00:00"
+      }
+    ],
+    "reponses": [
+      {
+        "code": "type_toit",
+        "question": "Quel est votre type de toit ?",
+        "reponse": "Terrasse (toit plat en béton)"
+      },
+      {
+        "code": "facture_mensuelle_dh",
+        "question": "Combien payez-vous d'électricité par mois, en moyenne (DH) ?",
+        "reponse": "850 DH"
+      }
+    ],
+    "message": {
+      "corps_fr": "Bonjour M. Karim, pour préparer votre visite technique, pouvez-vous nous envoyer quelques photos (compteur, tableau électrique, toit) et répondre à 4 questions ? Cela prend 3 minutes, depuis votre téléphone :\nhttps://erp.taqinor.ma/pre-visite/8qGx1V3m0bS6yKcW2pTzR9aLdN4fJ7hE5uQoXiYvBtM\nMerci ! — Meryem",
+      "corps_darija": "السلام عليكم السي Karim، باش نوجدو الزيارة التقنية ديالكم، واش تقدرو تصيفطو لينا شي تصاور (الكونتور، الطابلو ديال الضو، السطح) وتجاوبو على 4 ديال الأسئلة؟ كتاخد 3 دقايق من التيليفون ديالكم:\nhttps://erp.taqinor.ma/pre-visite/8qGx1V3m0bS6yKcW2pTzR9aLdN4fJ7hE5uQoXiYvBtM\nشكرا! — Meryem",
+      "wa_url_fr": "https://wa.me/212612345678?text=Bonjour%20M.%20Karim",
+      "wa_url_darija": "https://wa.me/212612345678?text=%D8%A7%D9%84%D8%B3%D9%84%D8%A7%D9%85"
+    }
+  }
+}
