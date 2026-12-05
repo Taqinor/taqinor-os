@@ -6790,6 +6790,7 @@ decisions:
     date: "2026-12-05"
     source: "fondateur, 05/12/2026, questions à choix posées en conversation"
     taches: [ACAL1302]
+    note: "Précisée le 05/12/2026 par D-ACAL-202 pour la seule tuile « Écart avec PVGIS » : elle n'apparaît que si l'écart est calculé. La réponse reste en vigueur pour les tuiles consommation et pertes."
   - id: D-ACAL-188
     question: "Écran Résultats, graphique mensuel : qui fait foi entre l'écran actuel et le texte d'ACAL1303 (arbitrage A1) ?"
     options:
