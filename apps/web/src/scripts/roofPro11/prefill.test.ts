@@ -809,9 +809,11 @@ describe('Lot 21 — le sens de pose choisi suit son pan', () => {
       const ctx = sens([zone('A', { roofType }), zone('B', { roofType })]);
       ctx.roofType = roofType;
       basculerSensDePose(ctx, choisi);
+      ctx.pitchedLocks.margin = 'remove'; // (c) marge verrouillée sur le pan précédent
       ctx.activeAreaId = 'B'; // `addArea` : le pan neuf devient actif…
       repartirSansSensChoisi(ctx); // … puis `clearEditorState` vide l'éditeur
       expect(sensEpingle(ctx)).toBeUndefined();
+      expect(ctx.pitchedLocks.margin).toBeUndefined(); // (c) le pan neuf pave à l'optimum, sans marge héritée
       memoriserSensDuPan(ctx.activeArea(), ctx); // `zones.ts::snapshotActiveAreaGeometry`
       expect('orientationChoisie' in ctx.areas[1]).toBe(false);
       expect(serializeLayout(ctx).zones.map((z) => (z as { orientationChoisie?: string }).orientationChoisie)).toEqual([choisi, undefined]);
