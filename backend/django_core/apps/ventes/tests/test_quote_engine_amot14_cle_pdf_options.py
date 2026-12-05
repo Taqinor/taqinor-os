@@ -140,16 +140,40 @@ class EmpreintePhrasesProfilTests(TestCase):
         from datetime import datetime, timezone
 
         from apps.ventes.models import Devis, DevisSignature
-        devis = self._devis('DEV-K1-S', statut='accepte',
+        # Bascule 15 : un devis signé électroniquement le 21/11 porte en base le
+        # niveau sous lequel il a été signé (14) ; la migration 0165 ne relève
+        # jamais un devis signé (D-ACAL-181 : « la preuve de signature d'un devis
+        # signé électroniquement reste intouchée »).
+        devis = self._devis('DEV-K1-S', statut='accepte', regles_calcul=14,
                             date_envoi=datetime(2026, 11, 20, 9, 0, tzinfo=timezone.utc))
         DevisSignature.objects.create(
             company=self.company, devis=devis, signataire_nom='Signataire K1',
             consentement_explicite=True,
             signed_at=datetime(2026, 11, 21, 9, 0, tzinfo=timezone.utc))
         devis = Devis.objects.get(pk=devis.pk)
+        self.assertEqual(devis.regles_calcul, 14)
         data = builder.build_quote_data(devis, clean_pdf_options({}))
         self.assertNotIn('phrases_profil_ouvertes', data)
         self.assertNotIn('phrases_profil_historique', data)
         cle, re_rendu = self._cle_avec_empreinte(devis, builder.empreinte_donnees_pdf(data))
         self.assertFalse(re_rendu)
         self.assertEqual(cle, 'devis/k1.pdf')
+
+    def test_signe_au_niveau_15_apres_le_retrait_garde_le_rendu_neuf(self):
+        """D-ACAL-194 — un devis né au niveau 15 (défaut du modèle) et signé
+        électroniquement à partir du retrait a signé le rendu neuf : il le garde."""
+        from datetime import datetime, timezone
+
+        from apps.ventes.domain.regles_calcul import RETRAIT_COUPURES_LE
+        from apps.ventes.models import Devis, DevisSignature
+        devis = self._devis('DEV-K1-S15', statut='accepte',
+                            date_envoi=datetime(2026, 11, 20, 9, 0, tzinfo=timezone.utc))
+        signe_le = datetime(2026, 12, 10, 9, 0, tzinfo=timezone.utc)
+        self.assertGreaterEqual(signe_le, RETRAIT_COUPURES_LE)
+        DevisSignature.objects.create(
+            company=self.company, devis=devis, signataire_nom='Signataire K1',
+            consentement_explicite=True, signed_at=signe_le)
+        devis = Devis.objects.get(pk=devis.pk)
+        self.assertEqual(devis.regles_calcul, 15)
+        data = builder.build_quote_data(devis, clean_pdf_options({}))
+        self.assertIs(data.get('phrases_profil_ouvertes'), True)
