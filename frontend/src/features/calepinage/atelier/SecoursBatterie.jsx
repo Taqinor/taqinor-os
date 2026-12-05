@@ -51,7 +51,7 @@ function ReserveDeduite({ reserve, appareils }) {
   return (
     <p className="text-sm" data-testid="acal788-reserve">
       Réserve déduite : {formatNumber(reserve.energie_kwh)} kWh pour{' '}
-      {reserve.detail?.length ?? appareils.length} appareils pendant {formatNumber(reserve.duree_h)} h
+      {reserve.detail?.length ?? appareils.length}{(reserve.detail?.length ?? appareils.length) > 1 ? ' appareils' : ' appareil'} pendant {formatNumber(reserve.duree_h)} h
     </p>
   )
 }
