@@ -124,6 +124,12 @@ BASELINE_DRIFT: set[tuple[str, str]] = {
     # assumée que les cibles ci-dessus — retirer le jour où entites entrera
     # dans apps/reporting/search.py.
     ('entites.entite', 'chatter_sans_recherche'),
+    # AVIS8 (L5 visites, 05/12/2026) — la visite technique devient cherchable
+    # (recherche globale) SANS chatter générique, par CHOIX : elle écrit ses
+    # moments dans le chatter de son LEAD (journal commun, cf.
+    # apps/visites/platform.py) — lui ouvrir un second historique recréerait
+    # la dette des chatters hand-rollés. Dérive assumée, non temporaire.
+    ('visites.visiteterrain', 'recherche_sans_chatter'),
 }
 
 
