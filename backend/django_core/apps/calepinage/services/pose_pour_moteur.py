@@ -97,16 +97,22 @@ def simuler_pose(calepinage, *, materiel=None, client=None):
     résolution du calepinage). Rend ``{complete: False, manquants}`` sans
     simuler quand la pose est incomplète, sinon ``{complete: True,
     production_annuelle, production_mensuelle, hash_entree}``."""
+    from .devis_retenu import lecture_de_liste
     from .electrique import entree_stockee, resoudre_materiel
     from .simulation import CLE_SIMULATION, simuler_calepinage
 
     imposes = {'%s_produit' % role: pk for role, pk in (materiel or {}).items() if pk}
-    resolu = (resoudre_materiel(calepinage.company, {**(entree_stockee(calepinage) or {}), **imposes},
-                                calepinage=calepinage) if imposes else None)
-    _contexte, _meta, manquants = _manquants(calepinage, materiel=resolu)
-    if manquants:
-        return {'complete': False, 'manquants': manquants}
-    rendu = simuler_calepinage(calepinage, materiel=resolu, client=client)
+    # Bascule 15 — jumeau de :func:`pose_servie` : simulée PAR le moteur (``porte_calepinage.
+    # simuler_la_pose``) pendant le calcul de la conception du lead ; la résolution du matériel (un
+    # rôle non imposé se lit par la conception du lead), le contrôle et la simulation lisent la
+    # conception rangée telle quelle (ni péremption, ni relance remise en file pendant la relance).
+    with lecture_de_liste():
+        resolu = (resoudre_materiel(calepinage.company, {**(entree_stockee(calepinage) or {}), **imposes},
+                                    calepinage=calepinage) if imposes else None)
+        _contexte, _meta, manquants = _manquants(calepinage, materiel=resolu)
+        if manquants:
+            return {'complete': False, 'manquants': manquants}
+        rendu = simuler_calepinage(calepinage, materiel=resolu, client=client)
     calepinage.refresh_from_db(fields=['resultat'])
     production = (calepinage.resultat or {}).get('production') or {}
     return {'complete': True, 'hash_entree': rendu.get('hash_entree')

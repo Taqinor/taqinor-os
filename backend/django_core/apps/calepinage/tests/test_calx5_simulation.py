@@ -1649,6 +1649,29 @@ class PosePourMoteurTest(TestCase):
                           self.calepinage.resultat[service.CLE_SIMULATION]['hash_entree']))
         self.assertEqual(sortie['production_mensuelle'], [m['p50_kwh'] for m in production['mensuel']])
 
+    def test_simuler_pose_resout_le_materiel_sous_lecture_de_liste(self):
+        """Bascule 15 — simulée par le moteur pendant la relance du lead : chaque résolution du
+        matériel (un rôle non imposé se lit par la conception du lead) se fait en lecture de liste,
+        sinon la conception périmée remettait une relance en file pendant la relance."""
+        from apps.calepinage.services import devis_retenu
+        from apps.calepinage.services.pose_pour_moteur import simuler_pose
+
+        from .acal_livrables_helpers import patch_materiel
+
+        en_liste = []
+
+        def resoudre(*_args, **_kwargs):
+            en_liste.append(devis_retenu._EN_LISTE.get())
+            return MATERIEL
+
+        with patch_materiel(), mock.patch('apps.calepinage.services.electrique.resoudre_materiel',
+                                          side_effect=resoudre):
+            sortie = simuler_pose(self.calepinage, materiel={'module': 1, 'onduleur': 2}, client=_ClientRejoue())
+        self.assertTrue(sortie['complete'])
+        self.assertTrue(en_liste)
+        self.assertNotIn(False, en_liste)
+        self.assertFalse(devis_retenu._EN_LISTE.get())  # rendu après le bloc
+
     def test_pose_incomplete_manque_nomme_aucune_simulation(self):
         from apps.calepinage.services import pose_pour_moteur
 
