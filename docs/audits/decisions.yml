@@ -6828,7 +6828,7 @@ decisions:
     reponse: avertir_puis_vider
     date: "2026-12-05"
     source: "décision PRISE PAR L'ORCHESTRATEUR (consigne du fondateur du 17/11/2026 « ne plus poser de question » sur le module Tâches), option la plus sûre et réversible, À CONFIRMER — audit PF15 du 05/12/2026"
-    taches: []
+    taches: [ATCH20]
   - id: D-ATCH-2
     question: "« Tout effacer » touche-t-il aussi ce que l'appareil garde (file hors ligne, cache de la journée, brouillons) ?"
     options:
@@ -6841,7 +6841,7 @@ decisions:
     reponse: vider_appareil
     date: "2026-12-05"
     source: "décision PRISE PAR L'ORCHESTRATEUR (consigne du fondateur du 17/11/2026 « ne plus poser de question » sur le module Tâches), option la plus sûre et réversible, À CONFIRMER — audit PF15 du 05/12/2026"
-    taches: []
+    taches: [ATCH5]
   - id: D-ATCH-3
     question: "« Tous les N jours ouvrés » avec N > 1 ?"
     options:
@@ -6852,7 +6852,7 @@ decisions:
     reponse: appliquer_n
     date: "2026-12-05"
     source: "décision PRISE PAR L'ORCHESTRATEUR (consigne du fondateur du 17/11/2026 « ne plus poser de question » sur le module Tâches), option la plus sûre et réversible, À CONFIRMER — audit PF15 du 05/12/2026"
-    taches: []
+    taches: [ATCH32]
   - id: D-ATCH-4
     question: "Collage d'un export WhatsApp (« [05/12/2026, 09:14] Nom: texte ») ?"
     options:
@@ -6863,7 +6863,7 @@ decisions:
     reponse: retirer_prefixes
     date: "2026-12-05"
     source: "décision PRISE PAR L'ORCHESTRATEUR (consigne du fondateur du 17/11/2026 « ne plus poser de question » sur le module Tâches), option la plus sûre et réversible, À CONFIRMER — audit PF15 du 05/12/2026"
-    taches: []
+    taches: [ATCH33]
   - id: D-ATCH-5
     question: "« Chaque année le 15 mars » saisi un autre jour : date de départ ?"
     options:
@@ -6874,7 +6874,7 @@ decisions:
     reponse: date_dite_depart
     date: "2026-12-05"
     source: "décision PRISE PAR L'ORCHESTRATEUR (consigne du fondateur du 17/11/2026 « ne plus poser de question » sur le module Tâches), option la plus sûre et réversible, À CONFIRMER — audit PF15 du 05/12/2026"
-    taches: []
+    taches: [ATCH35]
   - id: D-ATCH-6
     question: "Un doublon à la saisie se juge sur quoi ?"
     options:
@@ -6885,7 +6885,7 @@ decisions:
     reponse: titre_et_projet
     date: "2026-12-05"
     source: "décision PRISE PAR L'ORCHESTRATEUR (consigne du fondateur du 17/11/2026 « ne plus poser de question » sur le module Tâches), option la plus sûre et réversible, À CONFIRMER — audit PF15 du 05/12/2026"
-    taches: []
+    taches: [ATCH39]
   - id: D-ATCH-7
     question: "Décaler un projet en arrière quand un jour tombe un week-end ?"
     options:
@@ -6896,7 +6896,7 @@ decisions:
     reponse: jour_ouvre_precedent
     date: "2026-12-05"
     source: "décision PRISE PAR L'ORCHESTRATEUR (consigne du fondateur du 17/11/2026 « ne plus poser de question » sur le module Tâches), option la plus sûre et réversible, À CONFIRMER — audit PF15 du 05/12/2026"
-    taches: []
+    taches: [ATCH42]
   - id: D-ATCH-8
     question: "Activité ERP déjà liée à une tâche d'un collègue puis réassignée ?"
     options:
@@ -6907,7 +6907,7 @@ decisions:
     reponse: message_neutre_et_compte
     date: "2026-12-05"
     source: "décision PRISE PAR L'ORCHESTRATEUR (consigne du fondateur du 17/11/2026 « ne plus poser de question » sur le module Tâches), option la plus sûre et réversible, À CONFIRMER — audit PF15 du 05/12/2026"
-    taches: []
+    taches: [ATCH69]
   - id: D-ATCH-9
     question: "Demande d'accès 09-08 : exporter les libellés de liens de Tâches ?"
     options:
@@ -6918,7 +6918,7 @@ decisions:
     reponse: garder_none
     date: "2026-12-05"
     source: "décision PRISE PAR L'ORCHESTRATEUR (consigne du fondateur du 17/11/2026 « ne plus poser de question » sur le module Tâches), option la plus sûre et réversible, À CONFIRMER — audit PF15 du 05/12/2026"
-    taches: []
+    taches: [ATCH62]
   - id: D-ATCH-10
     question: "Ramadan saisi : fenêtre 09:00-15:00 qui exclut les trois heures par défaut (08:30, 15:00, 18:00) ?"
     options:
@@ -6931,7 +6931,7 @@ decisions:
     reponse: heure_au_bord
     date: "2026-12-05"
     source: "décision PRISE PAR L'ORCHESTRATEUR (consigne du fondateur du 17/11/2026 « ne plus poser de question » sur le module Tâches), option la plus sûre et réversible, À CONFIRMER — audit PF15 du 05/12/2026"
-    taches: []
+    taches: [ATCH63]
   - id: D-ATCH-11
     question: "Lead archivé lié à une tâche : quel verdict, fiche et nuit ?"
     options:
@@ -6942,4 +6942,4 @@ decisions:
     reponse: archive_partout
     date: "2026-12-05"
     source: "décision PRISE PAR L'ORCHESTRATEUR (consigne du fondateur du 17/11/2026 « ne plus poser de question » sur le module Tâches), option la plus sûre et réversible, À CONFIRMER — audit PF15 du 05/12/2026"
-    taches: []
+    taches: [ATCH65]

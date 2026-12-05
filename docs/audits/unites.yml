@@ -1116,4 +1116,10 @@ unites:
     I: 4
     score: 12
     niveau: L2
-    statut: à auditer
+    statut: audité
+    groupe: ATCH
+    plan: docs/plans/PLAN_TACHES.md
+    plans_alimentes: [docs/plans/PLAN_TACHES.md, docs/plans/PLAN_AUDIT_DEVIS.md, docs/plans/PLAN_AUDIT_DEPLOY.md]
+    date: 2026-12-05
+    dossier: docs/audits/2026-12-05-parcours-PF15.md
+    notes: "Audit de PARCOURS (L2, 05/12/2026, base 2c98fd0) : module Tâches et agenda personnels ; quatre lectures (vie privée et jetons, dates et saisie, liens ERP et tâches de fond, écrans et hors ligne), trois vérificateurs frais et une critique de complétude (32 sondes hôtes jouées : fonctions réelles par ast, modules front sous node) ; aucun S1, 9 S2 (file hors ligne refusée invisible, rejeu en faux conflit, déconnexion qui vide sans avertir, jour de semaine qui l'emporte sur la date, « le 1er de chaque mois », rappel fantôme, nom du client gardé après effacement 09-08, Ramadan sans aucun envoi, jetons non coupés par la réinitialisation du mot de passe), le reste S3. Prod lue le 05/12 en lecture seule : 1 société, 4 tâches, 2 jetons : défauts latents. Calepinage exclu par le fondateur. D-ATCH-1..11 prises par l'orchestrateur (consigne du 17/11 « ne plus poser de question »), à confirmer. Tâches ATCH1-20, 30-42, 60-70 (44)."
