@@ -1,13 +1,13 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, screen, cleanup, waitFor, fireEvent, act } from '@testing-library/react'
+import { render, screen, cleanup, waitFor, fireEvent, act, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 
 /* AERR115 — la liste des visites n'affiche que la réponse de la DERNIÈRE
    demande : « Mes visites » lent + bascule immédiate vers « Toutes » rapide. */
 
-const { getVisites } = vi.hoisted(() => ({ getVisites: vi.fn() }))
+const { getVisites, updateVisite } = vi.hoisted(() => ({ getVisites: vi.fn(), updateVisite: vi.fn() }))
 vi.mock('../../api/visitesApi', () => ({
-  default: { getVisites: (...a) => getVisites(...a) },
+  default: { getVisites: (...a) => getVisites(...a), updateVisite: (...a) => updateVisite(...a) },
 }))
 
 import VisitesListPage from './VisitesListPage'
@@ -35,5 +35,79 @@ describe('VisitesListPage — AERR115', () => {
     await act(async () => { resoudreMine({ data: { results: [visite(1, 'Visite Mine')] } }) })
     expect(screen.getByText('Visite Toutes')).toBeInTheDocument()
     expect(screen.queryByText('Visite Mine')).not.toBeInTheDocument()
+  })
+})
+
+/* AVIS27 — planning d'équipe : vue semaine × technicien, conflits en texte,
+   filtres, replanifier par glisser ET par le bouton « Déplacer » (WCAG 2.5.7). */
+describe('VisitesListPage — AVIS27 (planning semaine)', () => {
+  const creneauRow = (id, tech, date, heure, extra = {}) => ({
+    id, statut: 'brouillon', gabarit: 'toiture', date_prevue: date, heure_debut: heure, duree_minutes: 60,
+    technicien: tech, lead_nom: `Client ${id}`, ...extra,
+  })
+  const KARIM = { id: 5, nom: 'Karim' }
+  const SARA = { id: 6, nom: 'Sara' }
+  const LIGNES = [
+    creneauRow(1, KARIM, '2026-12-08', '09:00'),
+    creneauRow(2, KARIM, '2026-12-08', '09:30'),
+    creneauRow(3, SARA, '2026-12-09', '14:00', { statut: 'en_cours', gabarit: 'ci', duree_minutes: 120 }),
+  ]
+
+  const ouvrirSemaine = async () => {
+    getVisites.mockImplementation((params) => Promise.resolve({
+      data: params.forme === 'resume' ? LIGNES : { results: [] },
+    }))
+    updateVisite.mockResolvedValue({ data: {} })
+    render(<MemoryRouter><VisitesListPage /></MemoryRouter>)
+    fireEvent.click(await screen.findByRole('radio', { name: 'Semaine' }))
+    fireEvent.change(await screen.findByLabelText('Semaine du'), { target: { value: '2026-12-07' } })
+    return screen.findByTestId('creneau-1')
+  }
+
+  it('place les créneaux par technicien et par jour, avec heure de fin', async () => {
+    const c1 = await ouvrirSemaine()
+    expect(c1).toHaveTextContent('09:00–10:00')
+    expect(within(screen.getByTestId('cellule-5-2026-12-08')).getByTestId('creneau-2')).toBeInTheDocument()
+    expect(within(screen.getByTestId('cellule-6-2026-12-09')).getByTestId('creneau-3')).toHaveTextContent('14:00–16:00')
+    expect(getVisites.mock.calls.some(([p]) => p.forme === 'resume')).toBe(true)
+  })
+
+  it('signale un conflit en TEXTE sur les deux créneaux qui se chevauchent, pas sur les autres', async () => {
+    await ouvrirSemaine()
+    expect(screen.getByTestId('conflit-1')).toHaveTextContent('Conflit : chevauche Client 2')
+    expect(screen.getByTestId('conflit-2')).toHaveTextContent('Conflit : chevauche Client 1')
+    expect(screen.queryByTestId('conflit-3')).not.toBeInTheDocument()
+  })
+
+  it('le filtre technicien réduit la grille', async () => {
+    await ouvrirSemaine()
+    fireEvent.change(screen.getByLabelText('Technicien'), { target: { value: '6' } })
+    expect(screen.queryByTestId('creneau-1')).not.toBeInTheDocument()
+    expect(screen.getByTestId('creneau-3')).toBeInTheDocument()
+  })
+
+  it('les filtres statut et gabarit réduisent la grille', async () => {
+    await ouvrirSemaine()
+    fireEvent.change(screen.getByLabelText('Gabarit'), { target: { value: 'ci' } })
+    expect(screen.queryByTestId('creneau-1')).not.toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Gabarit'), { target: { value: '' } })
+    fireEvent.change(screen.getByLabelText('Statut'), { target: { value: 'en_cours' } })
+    expect(screen.queryByTestId('creneau-2')).not.toBeInTheDocument()
+    expect(screen.getByTestId('creneau-3')).toBeInTheDocument()
+  })
+
+  it('« Déplacer » (sans glisser) appelle la planification avec date et heure', async () => {
+    await ouvrirSemaine()
+    fireEvent.click(screen.getByRole('button', { name: 'Déplacer la visite Client 3' }))
+    fireEvent.change(await screen.findByLabelText('Nouvelle date'), { target: { value: '2026-12-10' } })
+    fireEvent.change(screen.getByLabelText('Nouvelle heure de début'), { target: { value: '10:30' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmer le déplacement' }))
+    await waitFor(() => expect(updateVisite).toHaveBeenCalledWith(3, { date_prevue: '2026-12-10', heure_debut: '10:30' }))
+  })
+
+  it('glisser une visite sur un autre jour appelle la même écriture', async () => {
+    await ouvrirSemaine()
+    fireEvent.drop(screen.getByTestId('cellule-6-2026-12-10'), { dataTransfer: { getData: () => '3' } })
+    await waitFor(() => expect(updateVisite).toHaveBeenCalledWith(3, { date_prevue: '2026-12-10' }))
   })
 })

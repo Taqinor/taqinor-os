@@ -131,6 +131,8 @@ function MesuresRecap({ mesures, checklist, gabarit, nonReleves }) {
 
 function PhotosParCategorie({ checklist }) {
   const categories = trierCategories(checklist)
+  // AVIS25 — clic sur une vignette = agrandissement (même geste au clavier).
+  const [agrandie, setAgrandie] = useState(null)
   return (
     <div className="space-y-3">
       {categories.map((c) => (
@@ -144,9 +146,13 @@ function PhotosParCategorie({ checklist }) {
               ) : (
                 <div className="mt-1 flex flex-wrap gap-2">
                   {slot.photos.map((p) => (
-                    <a key={p.id} href={p.url} target="_blank" rel="noreferrer">
+                    <button
+                      key={p.id} type="button"
+                      aria-label={`Agrandir ${p.filename}`}
+                      onClick={() => setAgrandie(p)}
+                    >
                       <img src={p.url} alt={p.filename} className="size-20 rounded-md border border-border object-cover" />
-                    </a>
+                    </button>
                   ))}
                 </div>
               )}
@@ -154,15 +160,46 @@ function PhotosParCategorie({ checklist }) {
           ))}
         </div>
       ))}
+      <Dialog open={Boolean(agrandie)} onOpenChange={(o) => { if (!o) setAgrandie(null) }}>
+        <DialogContent className="max-w-3xl">
+          <DialogHeader><DialogTitle>{agrandie?.filename ?? 'Photo'}</DialogTitle></DialogHeader>
+          {agrandie && (
+            <img src={agrandie.url} alt={`${agrandie.filename} (agrandie)`} className="max-h-[70vh] w-full object-contain" />
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }
 
+// AVIS26 — « Demander un complément » : cases pré-cochées depuis les manquants
+// servis par le serveur (`completude.manquants`) — jamais une règle recalculée.
+// Seuls les codes qui existent vraiment dans la checklist / le schéma sont
+// retenus, pour ne jamais envoyer un code que le serveur refuserait.
+function preCoches(visite) {
+  const manquants = visite?.completude?.manquants ?? []
+  const codesPhotos = new Set((visite?.checklist ?? []).flatMap((c) => c.slots.map((s) => s.code)))
+  const cles = new Set(trierCategories(visite?.checklist ?? [])
+    .flatMap((c) => schemaMesures(c.categorie, visite?.gabarit).map((m) => `${c.categorie}.${m.key}`)))
+  return {
+    photos: manquants
+      .filter((m) => (m.type === 'photo' || m.type === 'photo_a_refaire') && codesPhotos.has(m.code))
+      .map((m) => m.code),
+    mesures: manquants
+      .filter((m) => m.type === 'mesure' && cles.has(`${m.categorie}.${m.code}`))
+      .map((m) => ({ categorie: m.categorie, champ: m.code })),
+    motif: manquants.length
+      ? `À compléter : ${manquants.map((m) => m.libelle).join(', ')}.`
+      : '',
+  }
+}
+
 // Sélection des slots/mesures à refaire + motif obligatoire (VT8).
 function RenvoyerDialog({ open, onOpenChange, visite, onRenvoye }) {
-  const [photos, setPhotos] = useState([])
-  const [mesures, setMesures] = useState([])
-  const [motif, setMotif] = useState('')
+  const [depart] = useState(() => preCoches(visite))
+  const [photos, setPhotos] = useState(depart.photos)
+  const [mesures, setMesures] = useState(depart.mesures)
+  const [motif, setMotif] = useState(depart.motif)
   const [envoi, setEnvoi] = useState(false)
 
   const toutSlots = (visite?.checklist ?? []).flatMap((c) => c.slots.map((s) => ({ ...s, categorie: c.categorie, categorieLibelle: c.libelle })))
@@ -207,7 +244,7 @@ function RenvoyerDialog({ open, onOpenChange, visite, onRenvoye }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg">
-        <DialogHeader><DialogTitle>Renvoyer la visite</DialogTitle></DialogHeader>
+        <DialogHeader><DialogTitle>Renvoyer la visite — demander un complément</DialogTitle></DialogHeader>
         <div className="max-h-[50vh] space-y-3 overflow-y-auto">
           <div>
             <p className="text-sm font-medium">Photos à refaire</p>
@@ -309,7 +346,7 @@ function DevisReviseRecap({ resultat }) {
   )
 }
 
-function DetailVisite({ visite, onRetour, onChanged }) {
+function DetailVisite({ visite, onRetour, onChanged, precedente, suivante, onNaviguer }) {
   const navigate = useNavigate()
   const [renvoiOuvert, setRenvoiOuvert] = useState(false)
   const [validant, setValidant] = useState(false)
@@ -374,6 +411,42 @@ function DetailVisite({ visite, onRetour, onChanged }) {
     }
   }
 
+  // AVIS25 — raccourcis clavier (annoncés à l'écran) : V valider, R renvoyer,
+  // ←/→ visite précédente / suivante. Jamais dans un champ de saisie ni dans
+  // une boîte de dialogue ouverte ; les touches avec Ctrl/Alt/Méta restent au
+  // navigateur. Le gestionnaire lit toujours les actions du dernier rendu.
+  const actions = useRef({})
+  useEffect(() => {
+    actions.current = { valider, validant, renvoiOuvert, precedente, suivante, onNaviguer, statut: visite.statut }
+  })
+  useEffect(() => {
+    const surTouche = (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return
+      if (e.target?.closest?.('input, textarea, select, [contenteditable="true"], [role="dialog"]')) return
+      const a = actions.current
+      if (a.renvoiOuvert) return
+      const touche = e.key
+      if ((touche === 'v' || touche === 'V') && a.statut === 'terminee' && !a.validant) {
+        e.preventDefault()
+        a.valider()
+      } else if ((touche === 'r' || touche === 'R') && (a.statut === 'terminee' || a.statut === 'validee')) {
+        e.preventDefault()
+        setRenvoiOuvert(true)
+      } else if (touche === 'ArrowRight' && a.suivante) {
+        e.preventDefault()
+        a.onNaviguer(a.suivante)
+      } else if (touche === 'ArrowLeft' && a.precedente) {
+        e.preventDefault()
+        a.onNaviguer(a.precedente)
+      }
+    }
+    window.addEventListener('keydown', surTouche)
+    return () => window.removeEventListener('keydown', surTouche)
+  }, [])
+
+  const completude = visite.completude
+  const manquants = completude?.manquants ?? []
+
   return (
     <div className="space-y-4">
       <Button type="button" variant="ghost" onClick={onRetour}>← Retour à la liste</Button>
@@ -387,28 +460,63 @@ function DetailVisite({ visite, onRetour, onChanged }) {
         <Badge tone="neutral">{STATUT_VISITE_LABEL[visite.statut] ?? visite.statut}</Badge>
       </div>
 
-      <Card className="p-3"><PhotosParCategorie checklist={visite.checklist} /></Card>
-      <Card className="p-3">
-        <MesuresRecap
-          mesures={visite.mesures} checklist={visite.checklist}
-          gabarit={visite.gabarit} nonReleves={visite._non_releves}
-        />
-      </Card>
-      {estVisiteCi(visite) && <ReleveCiTable releve={visite.releve_ci} />}
-      {/* VISITE-QUALIF — ligne compacte lecture seule (une seule ligne des
-          libellés choisis), utile 24-48h au commercial closer sans rouvrir le
-          wizard terrain. */}
-      <Card className="p-3" data-testid="visite-qualification-resume">
-        <p className="text-sm font-medium">Qualification client</p>
-        <p className="mt-1 text-xs text-muted-foreground">
-          {visite.qualification ? ligneQualification(visite.qualification) : 'Qualification non renseignée.'}
-        </p>
-      </Card>
+      {/* AVIS25 — complétude en tête : le chiffre vient du serveur, jamais recalculé. */}
+      {completude && (
+        <Card className="p-3" data-testid="visite-completude">
+          <p className="text-sm font-medium">
+            {completude.pourcent != null
+              ? `Complétude : ${completude.pourcent} % (${completude.faits}/${completude.total})`
+              : (completude.complet ? 'Visite complète' : `${manquants.length} manquant(s)`)}
+          </p>
+          {completude.pourcent != null && (
+            <div
+              role="progressbar" aria-label="Complétude de la visite"
+              aria-valuemin={0} aria-valuemax={100} aria-valuenow={completude.pourcent}
+              className="mt-1 h-2 w-full overflow-hidden rounded-full bg-muted"
+            >
+              <div className="h-full bg-primary" style={{ width: `${completude.pourcent}%` }} />
+            </div>
+          )}
+        </Card>
+      )}
+
+      {/* AVIS25 — deux volets : photos par emplacement à gauche, données et manquants à droite. */}
+      <div className="grid gap-3 lg:grid-cols-2" data-testid="visite-deux-volets">
+        <Card className="p-3"><PhotosParCategorie checklist={visite.checklist} /></Card>
+        <div className="space-y-3">
+          {manquants.length > 0 && (
+            <Card className="p-3" data-testid="visite-manquants">
+              <p className="text-sm font-medium">Manquants</p>
+              <ul className="mt-1 list-disc pl-5 text-xs">
+                {manquants.map((m, i) => (
+                  <li key={`${m.type}-${m.categorie}-${m.code ?? i}`}>{m.libelle}</li>
+                ))}
+              </ul>
+            </Card>
+          )}
+          <Card className="p-3">
+            <MesuresRecap
+              mesures={visite.mesures} checklist={visite.checklist}
+              gabarit={visite.gabarit} nonReleves={visite._non_releves}
+            />
+          </Card>
+          {estVisiteCi(visite) && <ReleveCiTable releve={visite.releve_ci} />}
+          {/* VISITE-QUALIF — ligne compacte lecture seule (une seule ligne des
+              libellés choisis), utile 24-48h au commercial closer sans rouvrir le
+              wizard terrain. */}
+          <Card className="p-3" data-testid="visite-qualification-resume">
+            <p className="text-sm font-medium">Qualification client</p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {visite.qualification ? ligneQualification(visite.qualification) : 'Qualification non renseignée.'}
+            </p>
+          </Card>
+        </div>
+      </div>
 
       {visite.statut === 'terminee' && (
         <div className="flex flex-wrap gap-2">
           <Button type="button" onClick={valider} disabled={validant}>Valider (feu vert)</Button>
-          <Button type="button" variant="outline" onClick={() => setRenvoiOuvert(true)}>Renvoyer</Button>
+          <Button type="button" variant="outline" onClick={() => setRenvoiOuvert(true)}>Renvoyer — demander un complément</Button>
           {manquantsRefus.length > 0 && (
             <ul role="alert" data-testid="visite-refus-manquants" className="w-full list-disc pl-5 text-sm text-destructive">
               {manquantsRefus.map((m, i) => (
@@ -420,7 +528,7 @@ function DetailVisite({ visite, onRetour, onChanged }) {
       )}
       {/* ACVI67 — une validation faite par erreur se rouvre d'ici. */}
       {visite.statut === 'validee' && (
-        <Button type="button" variant="outline" onClick={() => setRenvoiOuvert(true)}>Renvoyer</Button>
+        <Button type="button" variant="outline" onClick={() => setRenvoiOuvert(true)}>Renvoyer — demander un complément</Button>
       )}
       {/* AGR422 — l'atelier 3D se construit depuis la TOITURE : pour un relevé
           du point d'eau il n'y a aucun toit à calepiner, le lien est masqué. */}
@@ -445,12 +553,20 @@ function DetailVisite({ visite, onRetour, onChanged }) {
         </div>
       )}
 
-      <RenvoyerDialog
-        open={renvoiOuvert}
-        onOpenChange={setRenvoiOuvert}
-        visite={visite}
-        onRenvoye={onChanged}
-      />
+      {(visite.statut === 'terminee' || visite.statut === 'validee') && (
+        <p className="text-xs text-muted-foreground" data-testid="visite-raccourcis">
+          Raccourcis : V valider · R renvoyer · ← visite précédente · → visite suivante
+        </p>
+      )}
+
+      {renvoiOuvert && (
+        <RenvoyerDialog
+          open
+          onOpenChange={setRenvoiOuvert}
+          visite={visite}
+          onRenvoye={onChanged}
+        />
+      )}
     </div>
   )
 }
@@ -500,10 +616,15 @@ export default function VisiteBureauEtudesPage() {
   }
 
   if (detailId && detail) {
+    const rang = visites.findIndex((v) => v.id === detailId)
     return (
-      <div className="page max-w-[760px]">
+      <div className="page max-w-[1100px]">
         <DetailVisite
+          key={detail.id}
           visite={detail}
+          precedente={rang > 0 ? visites[rang - 1].id : null}
+          suivante={rang >= 0 && rang < visites.length - 1 ? visites[rang + 1].id : null}
+          onNaviguer={ouvrir}
           onRetour={() => { detailIdRef.current = null; setDetailId(null); setDetail(null) }}
           onChanged={surChangement}
         />
