@@ -49,8 +49,10 @@ function aujourdhuiIso() {
 async function chargerSemaine() {
   const [lignes, courtes] = await Promise.all([
     lireToutesLesPages((p) => visitesApi.getVisites({ mine: 1, ...p })),
-    visitesApi.getVisitesResume({ mine: 1 })
-      .then((r) => r.data?.results ?? [])
+    // `resume/` sert `{count, results}` plafonné (200 lignes, sans `next`) :
+    // lu par la même enveloppe que toute liste (ADOC38) — une seule page en
+    // pratique (count = nombre de lignes), jamais une page 1 tronquée.
+    lireToutesLesPages((p) => visitesApi.getVisitesResume({ mine: 1, ...p }))
       .catch(() => []),
   ])
   const parId = new Map((courtes || []).map((c) => [String(c.id), c]))

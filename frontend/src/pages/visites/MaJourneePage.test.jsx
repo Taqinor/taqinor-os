@@ -232,7 +232,8 @@ describe('MaJourneePage — AVIS23 (gestes, tri, semaine)', () => {
     expect(screen.getByTestId('semaine-2026-09-16')).toHaveTextContent('sans heure')
     expect(screen.getByTestId('semaine-2026-09-15')).toHaveTextContent('Aucune visite')
     expect(getVisites).toHaveBeenCalledWith(expect.objectContaining({ mine: 1 }))
-    expect(getVisitesResume).toHaveBeenCalledWith({ mine: 1 })
+    // Lu par l'enveloppe de pagination (ADOC38) : `page`/`page_size` s'ajoutent.
+    expect(getVisitesResume).toHaveBeenCalledWith(expect.objectContaining({ mine: 1 }))
     await user.click(screen.getByRole('button', { name: /Autre client/ }))
     expect(naviguer).toHaveBeenCalledWith('/visites/8')
   })
