@@ -12,7 +12,8 @@ import { MESSAGE_CALCUL_LENT } from '../delaiReseau'
    squelette au contenu, la carte bleu nuit ne bouge pas. Sans `forme`, le squelette d'avant (autres écrans). */
 function SqueletteResultats() {
   return (
-    <div role="status" aria-label="Chargement…" className="cal-res-squelette" data-testid="cal-res-squelette">
+    <div role="status" className="cal-res-squelette" data-testid="cal-res-squelette">
+      <p className="cal-res-squelette-texte">Calcul en cours…</p>
       <Skeleton className="cal-res-squelette-bloc cal-res-squelette-heros" />
       <Skeleton className="cal-res-squelette-bloc" />
     </div>
