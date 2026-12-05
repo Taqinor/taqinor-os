@@ -1044,6 +1044,8 @@ def concevoir_par_pan(layout, *, module_specs, onduleur_specs, temperatures,
                                      **options),
             alertes=(MOTIF_MICRO_SEUL,), temperatures=temperatures,
             coefficients_non_sources=tuple(module.coefficients_non_sources))
+    if not onduleur_specs and not onduleur_designation:  # aucun onduleur : le dire, pas 6 champs
+        manque_onduleur = ["aucun onduleur désigné — désignez-le dans l'onglet Matériel électrique"]
     manquantes = tuple(['module : %s' % m for m in manque_module]
                        + ['onduleur : %s' % m for m in manque_onduleur])
     if manquantes:
