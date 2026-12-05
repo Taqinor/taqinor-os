@@ -187,7 +187,7 @@ etape('P99.2b', ['ASAV99'], async ({ page }) => {
     await modale.getByRole('button', { name: 'Créer', exact: true }).dblclick()
     await expect.poll(async () => listeDe(await lireJson(await r.get(
       `${SAV}/tickets/?search=${encodeURIComponent(description)}&ouvert=tous&page_size=50`), 'tickets')).length, { timeout: 30_000 }).toBeGreaterThanOrEqual(1)
-    await page.waitForTimeout(3000) // laisse passer un éventuel second envoi
+    await page.waitForLoadState('networkidle') // laisse passer un éventuel second envoi
     const crees = listeDe(await lireJson(await r.get(
       `${SAV}/tickets/?search=${encodeURIComponent(description)}&ouvert=tous&page_size=50`), 'tickets créés au double clic'))
     expect(crees.length, 'un seul ticket après un double clic').toBe(1)
