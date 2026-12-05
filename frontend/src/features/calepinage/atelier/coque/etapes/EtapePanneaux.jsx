@@ -656,11 +656,13 @@ export default function EtapePanneaux({
   useEnsoleillementALEntree(etat.soleil.carte != null, rafraichir)
   // Un clic sur une carte de taille peut faire passer le constructeur d'un sens de pose à l'autre : l'écran le dit.
   const [avant, setAvant] = useState(null)
-  const bascule = avant && etat.orientation && etat.orientation !== avant ? { de: avant, vers: etat.orientation } : null
+  // Le sens POSÉ : le sens retenu par le moteur quand le choix est « Au mieux », sinon le sens choisi.
+  const sensPose = etat.orientation === 'auto' ? (etat.sensRetenu ?? 'auto') : etat.orientation
+  const bascule = avant && sensPose && sensPose !== avant ? { de: avant, vers: sensPose } : null
   const libelleSens = (v) => SENS_DE_POSE.find((o) => o.valeur === v)?.libelle ?? v
   const gestesEcran = {
     ...g,
-    besoin: (n) => { setAvant(etat.orientation); g.besoin(n) },
+    besoin: (n) => { setAvant(sensPose); g.besoin(n) },
     orientation: (v) => { setAvant(null); g.orientation(v) },
   }
   return (
@@ -675,6 +677,11 @@ export default function EtapePanneaux({
           <Segmente libelle="Sens de pose" grand className="cal-segmente-pose" options={SENS_AVEC_PICTO}
             valeur={etat.orientation} onChange={(v) => { if (v !== etat.orientation) gestesEcran.orientation(v) }} />
         </div>
+        {etat.orientation === 'auto' && etat.sensRetenu && (
+          <p className="cal-pan-note" data-zone="sens-retenu" role="status">
+            {`Au mieux · ${libelleSens(etat.sensRetenu).toLowerCase()} retenu`}
+          </p>
+        )}
         {bascule && (
           <p className="cal-pan-note" data-zone="sens-bascule" role="status">
             {`Le sens de pose est passé de ${libelleSens(bascule.de)} à ${libelleSens(bascule.vers)} pour cette taille.`}
