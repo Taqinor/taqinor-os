@@ -327,7 +327,10 @@ function lignesValeurs(c, visite) {
       else {
         // T5/V4 (AVIS53) — un libellé SERVI qui porte déjà l'unité « (…) » ne la répète pas collée à la valeur.
         const libelle0 = servis[ch.key]
-        const uniteDansLibelle = Boolean(libelle0) && /\([^()]+\)\s*$/.test(libelle0)
+        // T9 — seulement si la parenthèse finale EST l'unité du champ : « Niveau statique
+        // (pompe arrêtée) » n'en porte pas, sa valeur garde donc « m ».
+        const uniteDansLibelle = Boolean(libelle0) && Boolean(ch.unite)
+          && libelle0.trim().endsWith(`(${ch.unite})`)
         texte = uniteDansLibelle
           ? valeurReleve(v, '')
           : valeurReleve(v, ch.unite === '°' ? '' : ch.unite) + (ch.unite === '°' ? '°' : '')

@@ -1572,6 +1572,26 @@ describe('VisiteWizardPage — AVIS326 (fin de visite)', () => {
     expect(toiture).not.toHaveTextContent('Pente : 15°')
   })
 
+  it('T9 : une parenthèse du libellé servi qui n’est pas l’unité ne fait pas tomber l’unité de la valeur', async () => {
+    getVisite.mockResolvedValue({
+      data: {
+        ...COMPLETE,
+        gabarit: 'point_eau',
+        checklist: [{
+          categorie: 'point_eau', libelle: 'Point d’eau', slots: [],
+          champs: [{ code: 'niveau_statique_m', libelle: 'Niveau statique (pompe arrêtée)' }],
+        }],
+        mesures: { point_eau: { niveau_statique_m: 12, debit_mesure_m3h: 8 } },
+      },
+    })
+    const user = userEvent.setup()
+    withProviders()
+    await user.click(await screen.findByRole('button', { name: /vérifier et terminer/i }))
+    const bloc = await screen.findByTestId('verifier-point_eau')
+    expect(bloc).toHaveTextContent('Niveau statique (pompe arrêtée) : 12 m')
+    expect(bloc).toHaveTextContent('8 m³/h')
+  })
+
   it('AVIS328 (T2) : Vérifier ne relit pas un champ masqué et liste la question Oui/Non', async () => {
     getVisite.mockResolvedValue({
       data: {
