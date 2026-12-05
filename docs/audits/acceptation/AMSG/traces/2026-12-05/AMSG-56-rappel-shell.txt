@@ -1,0 +1,6 @@
+livraison statut initial planifiee
+AVANT: acts intervention 0 acts livraison 0 rappel_j1_traite_le None
+backend_email_envoie()= False
+rappel_rdv_j1 -> {'jour_cible': '2026-12-06', 'cibles': 2, 'wa_generes': 2, 'emails_envoyes': 0}
+APRES: acts intervention [('Envoyer ce WhatsApp', 'Bonjour AMSG56 client, petit rappel : notre équipe')] rappel_j1_traite_le 2026-12-05 00:40:39.781156+00:00 mail.outbox 0
+JSON{"liv": 124, "inst": 1428}

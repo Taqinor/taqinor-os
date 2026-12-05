@@ -1,0 +1,6 @@
+# APUB3 — ecran « Couper le lien » : non joue
+Tentative : playwright --project=acceptation e2e/acceptation/apub2.spec.js -g APUB3 (annexe du brief, E2E_BASE_URL=http://localhost:4178).
+Resultat : le front de la pile (vite preview, port 4178) repond 404 sur / (curl -i http://localhost:4178/ -> HTTP/1.1 404 Not Found, Content-Length 0) ;
+Playwright ne le reconnait donc pas et tente de lancer son propre preview : « Error: The directory "dist" does not exist. Did you build your project? »
+(frontend/dist-acc, dossier servi, est absent du disque). Reconstruire ou relancer le front est interdit par le brief : aucun test execute.
+Le cote API de cet ecran (couper-lien : 403 puis etat inchange, 200 « expire », telechargement 404) est joue et PASS dans APUB2-couper-lien.txt ; l'appel unique, la ligne « Expire » et le bouton « Annuler » de l'ecran NE sont PAS verifies.

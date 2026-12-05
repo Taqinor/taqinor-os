@@ -1,0 +1,8 @@
+A 4522 company 2 ne_plus_contacter True peut_contacter False chatter []
+B 4523 company 2 ne_plus_contacter True peut_contacter False chatter [('Non', 'Oui')]
+D 4524 company 2 ne_plus_contacter True peut_contacter False chatter [('Non', 'Oui')]
+E 4525 company 2 ne_plus_contacter True peut_contacter False chatter [('Non', 'Oui')]
+C 4526 company 4 ne_plus_contacter False peut_contacter True chatter []
+--- decocher B (ne_plus_contacter False, save update_fields)
+B apres decoche: False
+B apres re-enregistrement: ne_plus_contacter= False nom= AMSG3 B bis

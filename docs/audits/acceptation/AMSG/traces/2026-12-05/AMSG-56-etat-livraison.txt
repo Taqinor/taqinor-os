@@ -1,0 +1,2 @@
+livraison statut= en_transit notifie_transit_le= 2026-12-05 00:40:49.649966+00:00
+Activity livraison: [('Envoyer ce WhatsApp', 'acc_techresp')]

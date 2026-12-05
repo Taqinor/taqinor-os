@@ -1,0 +1,4 @@
+{
+ "repro": false,
+ "observe": "{'65a889e1c': {'fichiers': ['backend/django_core/requirements.txt', 'docs/CODEMAP.md'], 'lus_par_git': True, 'classé_docs': False, 'image_reconstruite': True, 'marqué_déployé': False}, 'fea43ee77': {'fichiers': ['backend/django_core/requirements.txt', 'docs/CODEMAP.md'], 'lus_par_git': True, 'classé_docs': False, 'image_reconstruite': True, 'marqué_déployé': False}} ; requirements.txt seul classé docs=False"
+}

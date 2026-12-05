@@ -1,0 +1,45 @@
+# APUB70-71-portail-fournisseur
+=== APUB70 : compte_fournisseur_portail_actif (Alpha 3630 avec compte, Beta 3631 sans compte)
+etat initial: INIT actif False valide
+SEL actif False valide -> True
+pose bloque_total -> ETAT 3630 bloque_total False valide
+  SEL bloque_total False valide -> False
+pose archive -> ETAT 3630 actif True valide
+  SEL actif True valide -> False
+pose rejete -> ETAT 3630 actif False rejete
+  SEL actif False rejete -> False
+pose bloque_commandes -> ETAT 3630 bloque_commandes False valide
+  SEL bloque_commandes False valide -> True
+retour a l etat initial -> ETAT 3630 actif False valide
+  SEL actif False valide -> True
+--- Beta (sans compte)
+SEL actif False valide -> None
+Beta bloque_total -> ETAT 3631 bloque_total False valide
+  SEL bloque_total False valide -> False
+Beta retour -> ETAT 3631 actif False valide
+--- jeton XPUR22 d Alpha : actif puis bloque total
+[anon] GET public/stock/portail-fournisseur/rsDck8p52WG6fQnGQGXSnxrp2_k7oi4rw_qAL3KolUQ/ -> 200 | {"fournisseur_nom":"APUB74 Alpha","bons_commande":[{"id":2800,"reference":"BCF-APUB74","statut":"envoye","statut_display":"Envoyé","date_commande":null,"date_livraison_prevue":null,"date_confirmee_fournisseur":null,"lignes":[{"produit_nom":"Panneau mono 450W","quantite":5,"quantite_recue":0}]}],"receptions":[],"factures":[]}
+Alpha bloque_total
+[anon] GET public/stock/portail-fournisseur/rsDck8p52WG6fQnGQGXSnxrp2_k7oi4rw_qAL3KolUQ/ -> 404 | {"detail":"Ce lien du portail fournisseur est invalide, révoqué ou expiré."}
+[anon] GET public/stock/portail-fournisseur/jeton-inconnu-apub74/ -> 404 | {"detail":"Ce lien du portail fournisseur est invalide, révoqué ou expiré."}
+Alpha restaure
+=== APUB71 : compte portail fournisseur fournisseur-3630
+Alpha actif (temoin) SEL actif False valide -> True
+[fournisseur-3630] GET portail/fournisseur/tableau-de-bord/ -> 200 | {"fournisseur_nom":"APUB74 Alpha","bcf_a_confirmer":1,"bcf_en_cours":1,"livraisons_annoncees":0,"receptions_recentes":0,"factures_a_payer":0,"montant_a_payer":"0.00"}
+[fournisseur-3630] GET portail/mes-bons-commande/ -> 200 | {"results":[{"id":2800,"reference":"BCF-APUB74","statut":"envoye","statut_display":"Envoyé","date_commande":null,"date_livraison_prevue":null,"date_confirmee_fournisseur":null,"numero_confirmation_fournisseur":"","a_confirmer":true,"lignes":[{"produit_nom":"Panneau mono 450W","quantite":5,"quantite_recue":0}]}]}
+  >> temoin actif (lectures) codes [200, 200]
+--- Alpha bloque_total
+[fournisseur-3630] GET portail/fournisseur/tableau-de-bord/ -> 403 | {"detail":"Votre accès au portail a été révoqué. Contactez votre interlocuteur commercial.","error":{"code":"permission_denied","message":"Votre accès au portail a été révoqué. Contactez votre interlocuteur commercial.","fields":null,"request_id":"d86eb98c02864249a262fb79eb8c3dd1"}}
+[fournisseur-3630] GET portail/mes-bons-commande/ -> 403 | {"detail":"Votre accès au portail a été révoqué. Contactez votre interlocuteur commercial.","error":{"code":"permission_denied","message":"Votre accès au portail a été révoqué. Contactez votre interlocuteur commercial.","fields":null,"request_id":"df180dda051347ffa15b7dbd30a9ccaf"}}
+[fournisseur-3630] POST portail/mes-bons-commande/2800/confirmer/ body={"date_confirmee": "2027-01-15"} -> 403 | {"detail":"Votre accès au portail a été révoqué. Contactez votre interlocuteur commercial.","error":{"code":"permission_denied","message":"Votre accès au portail a été révoqué. Contactez votre interlocuteur commercial.","fields":null,"request_id":"b1547ab19f55462ab9e49317c28c413d"}}
+  >> codes [403, 403, 403]
+  >> BCF relu: B envoye None ''
+--- Alpha bloque_commandes (200 attendu)
+[fournisseur-3630] GET portail/fournisseur/tableau-de-bord/ -> 200 | {"fournisseur_nom":"APUB74 Alpha","bcf_a_confirmer":1,"bcf_en_cours":1,"livraisons_annoncees":0,"receptions_recentes":0,"factures_a_payer":0,"montant_a_payer":"0.00"}
+[fournisseur-3630] GET portail/mes-bons-commande/ -> 200 | {"results":[{"id":2800,"reference":"BCF-APUB74","statut":"envoye","statut_display":"Envoyé","date_commande":null,"date_livraison_prevue":null,"date_confirmee_fournisseur":null,"numero_confirmation_fournisseur":"","a_confirmer":true,"lignes":[{"produit_nom":"Panneau mono 450W","quantite":5,"quantite_recue":0}]}]}
+[fournisseur-3630] POST portail/mes-bons-commande/2800/confirmer/ body={"date_confirmee": "2027-01-15"} -> 200 | {"id":2800,"reference":"BCF-APUB74","date_confirmee_fournisseur":"2027-01-15","numero_confirmation_fournisseur":"","detail":"Merci, votre date de livraison a bien été enregistrée."}
+  >> codes [200, 200, 200]
+  >> BCF relu: B envoye 2027-01-15 ''
+restaure SEL actif False valide -> True
+--- comptes internes inchanges (Directeur) : tableau de bord ventes
+[acc_directeur] GET stock/fournisseurs/3630/ -> 200 | {"id":3630,"nb_produits":0,"nb_bons_commande":1,"email":null,"contacts":[],"categorie_nom":null,"frais_livraison_estimes":null,"nom":"APUB74 Alpha","type":"materiel","contact_personne":null,"telephone":null,"adresse":null,"ice":null,"identifiant_fiscal":null,"rc":null,"rib":null,"custom_data":null,"statut":"actif","motif_blocage":null,"statut_validation":"valide","devise_defaut":"","incoterm":"","delai_paiement_jours":0,"fin_de_mois":false,"escompte_pct":"0.00","escompte_jours":0,"is_archived":false,"company":2,"categorie":null,"condition_paiement_ref":null,"tiers":6969}

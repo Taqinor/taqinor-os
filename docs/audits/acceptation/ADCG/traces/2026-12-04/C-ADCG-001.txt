@@ -1,0 +1,4 @@
+{
+ "repro": false,
+ "observe": "auto rc=1, ECHEC journalisé=True, git reset vers l'ancien commit=True, HEAD après auto=aaaaaaa ; manuel rc=127, PREV_SHA=None, HEAD après « ROLLBACK »=OLD ; script distant écrit last_deployed_commit=False"
+}

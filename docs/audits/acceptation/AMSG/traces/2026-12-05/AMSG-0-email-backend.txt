@@ -1,0 +1,5 @@
+settings.EMAIL_BACKEND = core.email_backends.EnveloppeEmailBackend
+EMAIL_BACKEND_REEL = django.core.mail.backends.locmem.EmailBackend
+backend_reel() = django.core.mail.backends.locmem.EmailBackend
+DEBUG = True EMAIL_DESTINATAIRES_AUTORISES = []
+mail.outbox exists in shell: False

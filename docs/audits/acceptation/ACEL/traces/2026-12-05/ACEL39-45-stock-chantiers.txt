@@ -1,0 +1,64 @@
+
+societes actives dans l ordre du balayage : [(2, 'TAQINOR Démo'), (4, 'TAQINOR Anonymisé (QA)'), (6, 'TAQINOR Démo (complet)'), (6915, 'ACEL B (rejeu ACEL9)')]
+A (1re, fera lever) = 2  B (2nde cible) = 6915 (nouvelle)
+vague A 144 VAG-202612-0001 societe 2 | vague B 145 VAG-202612-0001 societe 6915
+ETAT AVANT stock = {'sessions': {2: 0, 4: 0, 6: 0, 6915: 0}, 'plans_dus': {2: 0, 4: 0, 6: 0, 6915: 3}, 'vagues_brouillon_non_manuel': {2: 1, 4: 0, 6: 0, 6915: 1}}
+stock.liberer_vagues_planifiees: échec société 2
+Traceback (most recent call last):
+  File "/srv/repo/backend/django_core/apps/stock/tasks.py", line 449, in liberer_vagues_planifiees_task
+    total += len(liberer_vagues_planifiees(company=company).get('liberees', []))
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/srv/repo/backend/django_core/apps/stock/services_wms.py", line 1227, in liberer_vagues_planifiees
+    lancer_vague(vague)
+  File "/usr/local/lib/python3.11/unittest/mock.py", line 1124, in __call__
+    return self._mock_call(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.11/unittest/mock.py", line 1128, in _mock_call
+    return self._execute_mock_call(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.11/unittest/mock.py", line 1189, in _execute_mock_call
+    result = effect(*args, **kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^
+  File "<string>", line 54, in lancer
+RuntimeError: ACEL39 panne injectee : lancement societe A
+generer_comptages_tournants_task -> 1  (2e appel meme jour -> 0 )
+liberer_vagues_planifiees_task -> 1
+ETAT APRES stock = {'sessions': {2: 0, 4: 0, 6: 0, 6915: 1}, 'plans_dus': {2: 0, 4: 0, 6: 0, 6915: 0}, 'vagues_brouillon_non_manuel': {2: 1, 4: 0, 6: 0, 6915: 0}}
+InventaireSession chez B : [('INV-202612-0001', 'brouillon')]
+InventaireSession chez A : 0
+statut vague A = brouillon | vague B = lancee
+consigner_echec_tache -> nouvelles lignes Redis (erp:taches_en_echec) : [('stock.liberer_vagues_planifiees', 'RuntimeError', 'ACEL39 panne injectee : lancement societe A')]
+ETAT AVANT chantiers : interventions B = 0 | A = 0 | recurrence B echeance 2026-12-05
+installations.purger_positions_gps: échec
+Traceback (most recent call last):
+  File "/srv/repo/backend/django_core/apps/installations/tasks.py", line 583, in purger_positions_gps_task
+    return purge_positions_expirees()
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.11/unittest/mock.py", line 1124, in __call__
+    return self._mock_call(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.11/unittest/mock.py", line 1128, in _mock_call
+    return self._execute_mock_call(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.11/unittest/mock.py", line 1183, in _execute_mock_call
+    raise effect
+django.db.utils.DatabaseError: ACEL45 verrou injecte
+installations.generer_interventions_recurrentes: échec société 2
+Traceback (most recent call last):
+  File "/srv/repo/backend/django_core/apps/installations/tasks.py", line 362, in generer_interventions_recurrentes_task
+    total += len(generer_interventions_recurrentes(company))
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.11/unittest/mock.py", line 1124, in __call__
+    return self._mock_call(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.11/unittest/mock.py", line 1128, in _mock_call
+    return self._execute_mock_call(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.11/unittest/mock.py", line 1189, in _execute_mock_call
+    result = effect(*args, **kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^
+  File "<string>", line 89, in gen
+RuntimeError: ACEL45 panne injectee : societe A
+purger_positions_gps_task -> 0 | generer_interventions_recurrentes_task -> 1
+ETAT APRES chantiers : interventions B = 1 | A = 0
+consigner_echec_tache -> nouvelles lignes Redis : [('installations.generer_interventions_recurrentes', 'RuntimeError', 'ACEL45 panne injectee : societe A'), ('installations.purger_positions_gps', 'DatabaseError', 'ACEL45 verrou injecte')]

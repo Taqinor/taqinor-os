@@ -1,0 +1,13 @@
+# AMSG1 — POST /crm/leads/<id>/questionnaire-lien/ en Commercial responsable (acc_comresp)
+## lead ok id=4517
+[acc_comresp] POST /crm/leads/4517/questionnaire-lien/ body={} -> 200
+  {"url": "https://taqinor.ma/questionnaire/j4iUY_mC9RyErUYbdXH2Jg4q6iDU0nBRxKJrJfs1zoM/", "url_interne": "https://taqinor.ma/questionnaire/xqiPDflGE96jmSdnI5dvFBcsfcGn1gd9HcLGy7eNI4U/", "token": "j4iUY_mC9RyErUYbdXH2Jg4q6iDU0nBRxKJrJfs1zoM", "expires_at": "2027-01-04T00:23:16.487487+00:00", "questions": {"occupation": true, "equipements": true, "energie": true, "toiture": true, "gps": true, "photo_facture": true, "photo_compteur": true, "photo_tableau": true, "contact": true}, "manquantes": {"contact": true, "gps": true, "energie": true, "photo_facture": true, "photo_compteur": true, "photo_tableau": true, "toiture": true, "occupation": true, "equipements": true}}
+## lead oppose id=4518
+[acc_comresp] POST /crm/leads/4518/questionnaire-lien/ body={} -> 409
+  {"detail": "Message refusé : ne plus contacter.", "error": {"code": "state_conflict", "message": "Message refusé : ne plus contacter.", "fields": null, "request_id": "80fa403fe3c44b7aa15901cd87d3b466"}}
+## lead perdu id=4519
+[acc_comresp] POST /crm/leads/4519/questionnaire-lien/ body={} -> 409
+  {"detail": "Message refusé : perdu/archivé.", "error": {"code": "state_conflict", "message": "Message refusé : perdu/archivé.", "fields": null, "request_id": "788c35d3340d49c0a8605f6f21b14a27"}}
+## lead archive id=4520
+[acc_comresp] POST /crm/leads/4520/questionnaire-lien/ body={} -> 409
+  {"detail": "Message refusé : perdu/archivé.", "error": {"code": "state_conflict", "message": "Message refusé : perdu/archivé.", "fields": null, "request_id": "a7bea93049834e8f9e2a51de3c0d91d5"}}

@@ -1,0 +1,27 @@
+# ATST1-mutant — rejeu mutant, conteneur acc-test (copie jetable git archive HEAD, base test_erp_acc --keepdb), 2026-12-05T01:02:38Z
+## commande : (cd backend/django_core) python manage.py test apps.stock.test_xstk14_revalorisation_stock.ValiderRevalorisationTests.test_endpoint_admin_only_roles_livres --keepdb --noinput -v 1
+## VERT sans mutant
+Found 1 test(s).
+Using existing test database for alias 'default'...
+Ran 1 test in 1.263s
+OK
+## MUTANT
+MUTANT applique dans apps/stock/views/revalorisation_stock.py :
+  - from authentication.permissions import IsAdminRole
+  + from authentication.permissions import IsAdminRole, IsResponsableOrAdmin
+MUTANT applique dans apps/stock/views/revalorisation_stock.py :
+  -     permission_classes = [IsAdminRole]
+  +     permission_classes = [IsResponsableOrAdmin]
+## ROUGE attendu avec mutant
+Found 1 test(s).
+Using existing test database for alias 'default'...
+FAIL: test_endpoint_admin_only_roles_livres (apps.stock.test_xstk14_revalorisation_stock.ValiderRevalorisationTests.test_endpoint_admin_only_roles_livres)
+  File "/srv/repo/backend/django_core/apps/stock/test_xstk14_revalorisation_stock.py", line 243, in test_endpoint_admin_only_roles_livres
+AssertionError: 200 != 403 : Commercial responsable
+Ran 1 test in 0.355s
+FAILED (failures=1)
+## restauration (git archive HEAD) + re-run VERT
+Found 1 test(s).
+Using existing test database for alias 'default'...
+Ran 1 test in 1.006s
+OK

@@ -1,0 +1,9 @@
+# APUB2-couper-lien
+etat avant: [(4, 'pret'), (2, 'pret')] [True]
+[acc_comresp] POST core/export-reversibilite/2/couper-lien/ -> 403 | {"detail":"Vous n'avez pas la permission d'effectuer cette action.","error":{"code":"permission_denied","message":"Vous n'avez pas la permission d'effectuer cette action.","fields":null,"request_id":"b015705281ab4b4389bb8b0aa8643bf5"}}
+  >> etat apres refus CR: [(4, 'pret'), (2, 'pret')] [True]
+[acc_directeur] POST core/export-reversibilite/2/couper-lien/ -> 200 | {"id":2,"statut":"expire","taille_octets":null,"token":"I1MXcy1Bp5KvokuU2WYTbTL5uZQu4H2SPslUib5skvE","expire_le":null,"created_at":"2026-12-05T00:59:11.978910Z"}
+[acc_directeur] POST core/export-reversibilite/2/couper-lien/ -> 200 | {"id":2,"statut":"expire","taille_octets":null,"token":"I1MXcy1Bp5KvokuU2WYTbTL5uZQu4H2SPslUib5skvE","expire_le":null,"created_at":"2026-12-05T00:59:11.978910Z"}
+  >> etat apres 2 POST Directeur: [(4, 'pret'), (2, 'expire')] [False]
+[anon] GET core/export-reversibilite/telecharger/I1MXcy1Bp5KvokuU2WYTbTL5uZQu4H2SPslUib5skvE/ -> 404 | {"detail":"Non trouvé.","error":{"code":"not_found","message":"Ressource introuvable.","fields":null,"request_id":"f3d8bd3e86d54d138152663898caefa4"}}
+[acc_directeur] POST core/export-reversibilite/4/couper-lien/ -> 404 | {"detail":"Non trouvé.","error":{"code":"not_found","message":"Ressource introuvable.","fields":null,"request_id":"b07c4d65fa8643b494ab14951942a520"}}

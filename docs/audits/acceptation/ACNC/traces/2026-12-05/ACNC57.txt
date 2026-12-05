@@ -1,0 +1,17 @@
+EMAIL_BACKEND: 699 objects imported automatically (use -v 2 for details).
+
+EB=core.email_backends.EnveloppeEmailBackend
+shell lance avec -w /srv/repo/backend/django_core (correction orchestrateur)
+== ACNC57 : deux annuler simultanes d une livraison expediee
+produit 18175 stock 10
+699 objects imported automatically (use -v 2 for details).
+
+LIV 126
+expedier 200 en_transit True
+avant 699 objects imported automatically (use -v 2 for details).
+
+RES en_transit True transferts_annul= 0 stock_emplacements= [('Camionnette', '5')] total= 10
+codes annuler x2: [200, 409] ['{"id":126,"reference":"LIV-ACNC57-004326","installation":1437,"installation_reference":"CHT-ACNC57-004326","depot":1,"depot_nom":"Dépôt principal","tr', '{"detail":"Livraison annulée : impossible de l\'annuler.","statut":"Livraison annulée : impossible de l\'annuler.","error":{"code":"state_conflict","mes']
+apres 699 objects imported automatically (use -v 2 for details).
+
+RES annulee False transferts_annul= 1 stock_emplacements= [('Camionnette', '0')] total= 10

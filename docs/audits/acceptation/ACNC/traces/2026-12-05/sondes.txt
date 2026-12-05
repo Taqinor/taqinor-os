@@ -1,0 +1,17 @@
+ACNC sondes (phase 1, hote, sans pile) - avant = sha d origine (repro True) ; apres = HEAD (sonde d origine ou ADAPTEE). Aucun shell Django ici.
+C-ACNC-001.py ['ACNC1', 'ACNC2', 'ACNC3', 'ACNC4']: avant repro=True ; apres(sonde origine)=exception (traceback ; repro imprime=None) ; apres adaptee=False ; verdict=PASS
+C-ACNC-002.py ['ACNC5', 'ACNC6', 'ACNC7']: avant repro=True ; apres(sonde origine)=False ; apres adaptee=False ; verdict=PASS
+C-ACNC-003.py ['ACNC8']: avant repro=True ; apres(sonde origine)=False ; apres adaptee=False ; verdict=PASS
+C-ACNC-004.py ['ACNC21']: avant repro=True ; apres(sonde origine)=True ; apres adaptee=False ; verdict=PASS
+C-ACNC-005.py ['ACNC22', 'ACNC23']: avant repro=True ; apres(sonde origine)=True ; apres adaptee=False ; verdict=PASS
+C-ACNC-006.py ['ACNC24', 'ACNC77']: avant repro=True ; apres(sonde origine)=False ; apres adaptee=None ; verdict=PASS
+C-ACNC-007.py ['ACNC25', 'ACNC41']: avant repro=True ; apres(sonde origine)=exception (traceback ; repro imprime=None) ; apres adaptee=False ; verdict=PASS
+C-ACNC-008.py ['ACNC9', 'ACNC10']: avant repro=True ; apres(sonde origine)=False ; apres adaptee=None ; verdict=PASS
+C-ACNC-011.py ['ACNC26', 'ACNC27']: avant repro=True ; apres(sonde origine)=exception (traceback ; repro imprime=True) ; apres adaptee=False ; verdict=PASS
+C-ACNC-018.py ['ACNC42']: avant repro=True ; apres(sonde origine)=False ; apres adaptee=None ; verdict=PASS
+C-ACNC-VER1-100.py ['ACNC57']: avant repro=True ; apres(sonde origine)=exception (traceback ; repro imprime=None) ; apres adaptee=False ; verdict=PASS
+C-ACNC-VER1-104.py ['ACNC62']: avant repro=True ; apres(sonde origine)=exception (traceback ; repro imprime=False) ; apres adaptee=False ; verdict=PASS
+C-ACNC-VER2-200.py ['ACNC70']: avant repro=True ; apres(sonde origine)=exception (traceback ; repro imprime=None) ; apres adaptee=False ; verdict=PASS
+C-ACNC-VER2-201.py ['ACNC71']: avant repro=True ; apres(sonde origine)=True ; apres adaptee=False ; verdict=PASS
+C-ACNC-VER3-300.py ['ACNC73']: avant repro=True ; apres(sonde origine)=True ; apres adaptee=False ; verdict=PASS
+C-ACNC-VER4-400.py ['ACNC74']: avant repro=True ; apres(sonde origine)=exception (traceback ; repro imprime=None) ; apres adaptee=False ; verdict=PASS

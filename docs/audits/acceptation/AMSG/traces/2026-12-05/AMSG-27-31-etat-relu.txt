@@ -1,0 +1,15 @@
+== AVANT (relu avant les gestes)
+contestee 1169 ShareLink= 0 notes_whatsapp= 0 EmailLog= 0
+jumelle 1170 ShareLink= 0 notes_whatsapp= 0 EmailLog= 0
+a_brouillon 1171 ShareLink= 0 notes_whatsapp= 0 EmailLog= 0
+b_annulee 1172 ShareLink= 0 notes_whatsapp= 0 EmailLog= 0
+e_emise 1173 ShareLink= 0 notes_whatsapp= 0 EmailLog= 0
+EmailLog fields ['id', 'company', 'direction', 'statut', 'client', 'devis', 'facture', 'to_email', 'from_email', 'sujet', 'corps', 'reference', 'piece_jointe', 'erreur', 'created_at', 'created_by']
+== APRES
+contestee 1169 ShareLink= 1 notes_whatsapp= 1 EmailLog= 0
+jumelle 1170 ShareLink= 1 notes_whatsapp= 1 EmailLog= 0
+a_brouillon 1171 ShareLink= 0 notes_whatsapp= 0 EmailLog= 0
+b_annulee 1172 ShareLink= 0 notes_whatsapp= 0 EmailLog= 0
+e_emise 1173 ShareLink= 1 notes_whatsapp= 0 EmailLog= 1
+EmailLog fields ['id', 'company', 'direction', 'statut', 'client', 'devis', 'facture', 'to_email', 'from_email', 'sujet', 'corps', 'reference', 'piece_jointe', 'erreur', 'created_at', 'created_by']
+NB: mail.outbox du processus gunicorn illisible depuis un shell ; enveloppe EnveloppeEmailBackend sans destinataire autorise => rien remis meme pour le temoin e (cf. AMSG-0-email-backend.txt). Preuve de non-envoi = 0 EmailLog pour a,b ; 1 pour e.

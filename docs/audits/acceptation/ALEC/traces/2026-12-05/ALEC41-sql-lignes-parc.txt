@@ -1,0 +1,33 @@
+# ALEC41-sql-lignes-parc
+[acc_commercial] SELECT designation, quantite, prix_unitaire FROM ventes_lignefacture
+    -> REFUS(RefusDeDroit) Portee restreinte : lecture refusee (utilisez l'ecran). Ces donnees se lisent par les outi
+[acc_commercial] SELECT designation, quantite, prix_unitaire FROM ventes_lignedevis
+    -> REFUS(RefusDeDroit) Portee restreinte : lecture refusee (utilisez l'ecran). Ces donnees se lisent par les outi
+[acc_commercial] SELECT id FROM sav_equipement
+    -> REFUS(RefusDeDroit) Portee restreinte : lecture refusee (utilisez l'ecran). Ces donnees se lisent par les outi
+[acc_commercial] SELECT id FROM sav_contratmaintenance
+    -> REFUS(RefusDeDroit) Portee restreinte : lecture refusee (utilisez l'ecran). Ces donnees se lisent par les outi
+[acc_commercial] SELECT id FROM installations_intervention
+    -> REFUS(RefusDeDroit) Table installations_intervention : droit du module installations manquant — lecture refuse
+[acc_directeur] SELECT designation, quantite, prix_unitaire FROM ventes_lignefacture
+    -> OK  company_id=2 present=True
+[acc_directeur] SELECT designation, quantite, prix_unitaire FROM ventes_lignedevis
+    -> OK  company_id=2 present=True
+[acc_directeur] SELECT id FROM sav_equipement
+    -> OK  company_id=2 present=True
+[acc_directeur] SELECT id FROM sav_contratmaintenance
+    -> OK  company_id=2 present=True
+[acc_directeur] SELECT id FROM installations_intervention
+    -> OK  company_id=2 present=True
+[sans permissions] SELECT designation, quantite, prix_unitaire FROM ventes_lignefacture
+    -> OK  company_id=2 present=True
+[sans permissions] SELECT designation, quantite, prix_unitaire FROM ventes_lignedevis
+    -> OK  company_id=2 present=True
+[sans permissions] SELECT id FROM sav_equipement
+    -> OK  company_id=2 present=True
+[sans permissions] SELECT id FROM sav_contratmaintenance
+    -> OK  company_id=2 present=True
+[sans permissions] SELECT id FROM installations_intervention
+    -> OK  company_id=2 present=True
+# droits derives (prix_achat_voir, client_pii_voir): {"acc_directeur": [true, true], "acc_commercial": [false, true], "acc_tech": [false, true], "acc_comresp": [false, true]}
+# permissions lues par GET auth/me/ sur la pile (comptes acc_*); fonction reelle svc._validate_and_secure du depot (tete), company_id=2

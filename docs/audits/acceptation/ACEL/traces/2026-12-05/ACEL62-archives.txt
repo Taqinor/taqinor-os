@@ -1,0 +1,82 @@
+
+administrateurs actifs societe A : ['asec66di_mw2vz2ol369', 'acc_admin', 'asec84a1_mw2wxcad105', 'asec84a2_mw2wxcad105', 'asec68dir_mw2wa3wi881', 'asec68dir_mw2w4n7891', 'asec67dir_mw2w96ft943', 'asec70_1_mw2wamxj791', 'asec68dir_mw2w7qy4744', 'acc_directeur', 'demo_admin']
+archivages legaux A deja presents : 0
+ALTERE -> document 447 archivage 6 hash fige 1cf0442490a9 cle attachments/2/a5cc9bb2b9464974818c285a06fa11ee.pdf
+INTROUVABLE -> document 448 archivage 7 hash fige e512e2e689b7 cle attachments/2/7af7a2f23b4d478293d7cb35325a2223.pdf
+storage.fetch_attachment : erreur ignorée (mode dégradé)
+Traceback (most recent call last):
+  File "/srv/repo/backend/django_core/apps/records/storage.py", line 119, in fetch_attachment
+    obj = client.get_object(Bucket=settings.MINIO_BUCKET_UPLOADS, Key=key)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.11/site-packages/botocore/client.py", line 606, in _api_call
+    return self._make_api_call(operation_name, kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.11/site-packages/botocore/context.py", line 123, in wrapper
+    return func(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.11/site-packages/botocore/client.py", line 1094, in _make_api_call
+    raise error_class(parsed_response, operation_name)
+botocore.errorfactory.NoSuchKey: An error occurred (NoSuchKey) when calling the GetObject operation: The specified key does not exist.
+apres alteration : objet ALTERE relu = (b'%PDF-1.4 CONTENU FALSIFIE', None) | objet INTROUVABLE relu = (None, 'Fichier introuvable.')
+AVANT passage 1 : notifications SECURITY_ALERT par admin = {'asec66di_mw2vz2ol369': 1, 'acc_admin': 0, 'asec84a1_mw2wxcad105': 1, 'asec84a2_mw2wxcad105': 1, 'asec68dir_mw2wa3wi881': 1, 'asec68dir_mw2w4n7891': 1, 'asec67dir_mw2w96ft943': 1, 'asec70_1_mw2wamxj791': 1, 'asec68dir_mw2w7qy4744': 1, 'acc_directeur': 1, 'demo_admin': 15}
+storage.fetch_attachment : erreur ignorée (mode dégradé)
+Traceback (most recent call last):
+  File "/srv/repo/backend/django_core/apps/records/storage.py", line 119, in fetch_attachment
+    obj = client.get_object(Bucket=settings.MINIO_BUCKET_UPLOADS, Key=key)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.11/site-packages/botocore/client.py", line 606, in _api_call
+    return self._make_api_call(operation_name, kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.11/site-packages/botocore/context.py", line 123, in wrapper
+    return func(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.11/site-packages/botocore/client.py", line 1094, in _make_api_call
+    raise error_class(parsed_response, operation_name)
+botocore.errorfactory.NoSuchKey: An error occurred (NoSuchKey) when calling the GetObject operation: The specified key does not exist.
+E-mail non remis (destinataire hors liste autorisée) : a***@accept.test
+E-mail non remis (destinataire hors liste autorisée) : a***@acc.invalid
+E-mail non remis (destinataire hors liste autorisée) : a***@accept.test
+E-mail non remis (destinataire hors liste autorisée) : a***@accept.test
+E-mail non remis (destinataire hors liste autorisée) : a***@accept.test
+E-mail non remis (destinataire hors liste autorisée) : a***@accept.test
+E-mail non remis (destinataire hors liste autorisée) : a***@accept.test
+E-mail non remis (destinataire hors liste autorisée) : a***@accept.test
+E-mail non remis (destinataire hors liste autorisée) : a***@accept.test
+E-mail non remis (destinataire hors liste autorisée) : a***@acc.invalid
+E-mail non remis (destinataire hors liste autorisée) : d***@taqinor.local
+PASSAGE 1 -> {'total': 2, 'ok': 0, 'altere': 1, 'indisponible': 1}
+  notifications SECURITY_ALERT par admin = {'asec66di_mw2vz2ol369': 3, 'acc_admin': 2, 'asec84a1_mw2wxcad105': 3, 'asec84a2_mw2wxcad105': 3, 'asec68dir_mw2wa3wi881': 3, 'asec68dir_mw2w4n7891': 3, 'asec67dir_mw2w96ft943': 3, 'asec70_1_mw2wamxj791': 3, 'asec68dir_mw2w7qy4744': 3, 'acc_directeur': 3, 'demo_admin': 17}
+  notifications nommant les documents ACEL62 : [('demo_admin', 'Archive légale introuvable : « ACEL62 archive INTROUVABLE »'), ('acc_directeur', 'Archive légale introuvable : « ACEL62 archive INTROUVABLE »'), ('asec68dir_mw2w7qy4744', 'Archive légale introuvable : « ACEL62 archive INTROUVABLE »'), ('asec70_1_mw2wamxj791', 'Archive légale introuvable : « ACEL62 archive INTROUVABLE »'), ('asec67dir_mw2w96ft943', 'Archive légale introuvable : « ACEL62 archive INTROUVABLE »'), ('asec68dir_mw2w4n7891', 'Archive légale introuvable : « ACEL62 archive INTROUVABLE »'), ('asec68dir_mw2wa3wi881', 'Archive légale introuvable : « ACEL62 archive INTROUVABLE »'), ('asec84a2_mw2wxcad105', 'Archive légale introuvable : « ACEL62 archive INTROUVABLE »'), ('asec84a1_mw2wxcad105', 'Archive légale introuvable : « ACEL62 archive INTROUVABLE »'), ('acc_admin', 'Archive légale introuvable : « ACEL62 archive INTROUVABLE »'), ('asec66di_mw2vz2ol369', 'Archive légale introuvable : « ACEL62 archive INTROUVABLE »'), ('demo_admin', 'Archive légale altérée : « ACEL62 archive ALTERE »'), ('acc_directeur', 'Archive légale altérée : « ACEL62 archive ALTERE »'), ('asec68dir_mw2w7qy4744', 'Archive légale altérée : « ACEL62 archive ALTERE »'), ('asec70_1_mw2wamxj791', 'Archive légale altérée : « ACEL62 archive ALTERE »'), ('asec67dir_mw2w96ft943', 'Archive légale altérée : « ACEL62 archive ALTERE »'), ('asec68dir_mw2w4n7891', 'Archive légale altérée : « ACEL62 archive ALTERE »'), ('asec68dir_mw2wa3wi881', 'Archive légale altérée : « ACEL62 archive ALTERE »'), ('asec84a2_mw2wxcad105', 'Archive légale altérée : « ACEL62 archive ALTERE »'), ('asec84a1_mw2wxcad105', 'Archive légale altérée : « ACEL62 archive ALTERE »'), ('acc_admin', 'Archive légale altérée : « ACEL62 archive ALTERE »'), ('asec66di_mw2vz2ol369', 'Archive légale altérée : « ACEL62 archive ALTERE »')]
+  consigner_echec_tache -> nouvelles lignes Redis : [('ged.verifier_integrite_archives', 'ArchiveLegaleCompromise', '1 archive(s) légale(s) altérée(s) ou introuvable(s) : ACEL62 archive INTROUVABLE'), ('ged.verifier_integrite_archives', 'ArchiveLegaleCompromise', '1 archive(s) légale(s) altérée(s) ou introuvable(s) : ACEL62 archive ALTERE')]
+  ControleIntegrite de mes archives : [(6, 'altere'), (7, 'indisponible')]
+storage.fetch_attachment : erreur ignorée (mode dégradé)
+Traceback (most recent call last):
+  File "/srv/repo/backend/django_core/apps/records/storage.py", line 119, in fetch_attachment
+    obj = client.get_object(Bucket=settings.MINIO_BUCKET_UPLOADS, Key=key)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.11/site-packages/botocore/client.py", line 606, in _api_call
+    return self._make_api_call(operation_name, kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.11/site-packages/botocore/context.py", line 123, in wrapper
+    return func(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.11/site-packages/botocore/client.py", line 1094, in _make_api_call
+    raise error_class(parsed_response, operation_name)
+botocore.errorfactory.NoSuchKey: An error occurred (NoSuchKey) when calling the GetObject operation: The specified key does not exist.
+E-mail non remis (destinataire hors liste autorisée) : a***@accept.test
+E-mail non remis (destinataire hors liste autorisée) : a***@acc.invalid
+E-mail non remis (destinataire hors liste autorisée) : a***@accept.test
+E-mail non remis (destinataire hors liste autorisée) : a***@accept.test
+E-mail non remis (destinataire hors liste autorisée) : a***@accept.test
+E-mail non remis (destinataire hors liste autorisée) : a***@accept.test
+E-mail non remis (destinataire hors liste autorisée) : a***@accept.test
+E-mail non remis (destinataire hors liste autorisée) : a***@accept.test
+E-mail non remis (destinataire hors liste autorisée) : a***@accept.test
+E-mail non remis (destinataire hors liste autorisée) : a***@acc.invalid
+E-mail non remis (destinataire hors liste autorisée) : d***@taqinor.local
+PASSAGE 2 -> {'total': 2, 'ok': 0, 'altere': 1, 'indisponible': 1}
+  notifications SECURITY_ALERT par admin = {'asec66di_mw2vz2ol369': 3, 'acc_admin': 2, 'asec84a1_mw2wxcad105': 3, 'asec84a2_mw2wxcad105': 3, 'asec68dir_mw2wa3wi881': 3, 'asec68dir_mw2w4n7891': 3, 'asec67dir_mw2w96ft943': 3, 'asec70_1_mw2wamxj791': 3, 'asec68dir_mw2w7qy4744': 3, 'acc_directeur': 3, 'demo_admin': 17} (delta vs passage 1 : {'asec66di_mw2vz2ol369': 0, 'acc_admin': 0, 'asec84a1_mw2wxcad105': 0, 'asec84a2_mw2wxcad105': 0, 'asec68dir_mw2wa3wi881': 0, 'asec68dir_mw2w4n7891': 0, 'asec67dir_mw2w96ft943': 0, 'asec70_1_mw2wamxj791': 0, 'asec68dir_mw2w7qy4744': 0, 'acc_directeur': 0, 'demo_admin': 0} )
+  consigner_echec_tache -> lignes Redis en plus au passage 2 : 0
+  ControleIntegrite de mes archives : [(6, 'altere'), (7, 'indisponible'), (6, 'altere'), (7, 'indisponible')]
+  ArchivageLegal intacts : 2 / 2
+IDS archivages [6, 7]

@@ -1,0 +1,16 @@
+# APUB14-objets-d-un-collegue
+[acc_commercial] PATCH core/dashboards/5/ body={"partage": false} -> 403 | {"detail":"Vous ne pouvez modifier que vos propres tableaux.","error":{"code":"permission_denied","message":"Vous ne pouvez modifier que vos propres tableaux.","fields":null,"request_id":"39d744299800400482eb76eb1608d049"}}
+[acc_commercial] DELETE core/dashboards/5/ -> 403 | {"detail":"Vous ne pouvez modifier que vos propres tableaux.","error":{"code":"permission_denied","message":"Vous ne pouvez modifier que vos propres tableaux.","fields":null,"request_id":"7b4207bca9304dcc8bc4a3fbfe430d28"}}
+[acc_commercial] PATCH core/saved-queries/8/ body={"partage": false} -> 403 | {"detail":"Vous ne pouvez modifier que vos propres requêtes.","error":{"code":"permission_denied","message":"Vous ne pouvez modifier que vos propres requêtes.","fields":null,"request_id":"1f59a85851724bad9eeafd9b0fa65649"}}
+[acc_commercial] DELETE core/saved-queries/8/ -> 403 | {"detail":"Vous ne pouvez modifier que vos propres requêtes.","error":{"code":"permission_denied","message":"Vous ne pouvez modifier que vos propres requêtes.","fields":null,"request_id":"b983b60c48a94cccbe8072ab3cd64930"}}
+[acc_directeur2] PATCH core/dashboards/5/ body={"titre": "Pris"} -> 403 | {"detail":"Vous ne pouvez modifier que vos propres tableaux.","error":{"code":"permission_denied","message":"Vous ne pouvez modifier que vos propres tableaux.","fields":null,"request_id":"874553ea8e7f49e5ab2c78ed5536f337"}}
+[acc_directeur] GET core/dashboards/5/ -> 200 | {"id":5,"titre":"APUB74 De A","description":"","layout":{},"partage":true,"owner":7646,"created_at":"2026-12-05T00:59:23.684931Z","updated_at":"2026-12-05T00:59:23.684951Z"}
+  >> relu tableau de A: partage=True titre=APUB74 De A
+[acc_directeur] GET core/saved-queries/8/ -> 200 | {"id":8,"titre":"APUB74 Q de A","dataset":"crm_leads","spec":{"select":["nom"]},"partage":true,"owner":7646,"created_at":"2026-12-05T00:59:23.751520Z","updated_at":"2026-12-05T00:59:23.751541Z"}
+  >> relu requete de A: partage=True
+--- tableau societe (sans proprietaire) id 4
+[acc_commercial] PATCH core/dashboards/4/ body={"titre": "S2"} -> 403 | {"detail":"Vous ne pouvez modifier que vos propres tableaux.","error":{"code":"permission_denied","message":"Vous ne pouvez modifier que vos propres tableaux.","fields":null,"request_id":"4d3d3e8327ac421c8ab66a737e493e17"}}
+[acc_directeur2] PATCH core/dashboards/4/ body={"titre": "S2"} -> 200 | {"id":4,"titre":"S2","description":"","layout":{},"partage":true,"owner":null,"created_at":"2026-12-05T00:59:21.995952Z","updated_at":"2026-12-05T01:08:29.575944Z"}
+--- A garde ses gestes
+[acc_directeur] PATCH core/dashboards/5/ body={"titre": "De A v2"} -> 200 | {"id":5,"titre":"De A v2","description":"","layout":{},"partage":true,"owner":7646,"created_at":"2026-12-05T00:59:23.684931Z","updated_at":"2026-12-05T01:08:29.621521Z"}
+[acc_directeur] DELETE core/dashboards/5/ -> 204 | <0 bytes >

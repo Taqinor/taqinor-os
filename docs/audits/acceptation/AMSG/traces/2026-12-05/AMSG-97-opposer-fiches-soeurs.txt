@@ -1,0 +1,37 @@
+== etat avant
+A 4558 company 2 ne_plus_contacter= True peut_contacter= False chatter= []
+B1 4554 company 2 ne_plus_contacter= False peut_contacter= True chatter= []
+B2 4555 company 2 ne_plus_contacter= False peut_contacter= True chatter= []
+C 4556 company 4 ne_plus_contacter= False peut_contacter= True chatter= []
+D 4557 company 2 ne_plus_contacter= False peut_contacter= True chatter= []
+== DRY-RUN 1: manage.py opposer_fiches_soeurs --societe taqinor-demo
+lead #4523 · société taqinor-demo · contact commun : téléphone
+lead #4554 · société taqinor-demo · contact commun : téléphone
+lead #4555 · société taqinor-demo · contact commun : téléphone
+3 fiche(s) — dry-run, rien écrit
+== etat apres dry-run
+A 4558 company 2 ne_plus_contacter= True peut_contacter= False chatter= []
+B1 4554 company 2 ne_plus_contacter= False peut_contacter= True chatter= []
+B2 4555 company 2 ne_plus_contacter= False peut_contacter= True chatter= []
+C 4556 company 4 ne_plus_contacter= False peut_contacter= True chatter= []
+D 4557 company 2 ne_plus_contacter= False peut_contacter= True chatter= []
+== APPLIQUER 1: manage.py opposer_fiches_soeurs --societe taqinor-demo --appliquer (pile locale acc-django, jamais la prod)
+lead #4523 · société taqinor-demo · contact commun : téléphone
+lead #4554 · société taqinor-demo · contact commun : téléphone
+lead #4555 · société taqinor-demo · contact commun : téléphone
+2 fiche(s) cochée(s)
+== etat apres application
+A 4558 company 2 ne_plus_contacter= True peut_contacter= False chatter= []
+B1 4554 company 2 ne_plus_contacter= True peut_contacter= False chatter= [('Non', 'Oui')]
+B2 4555 company 2 ne_plus_contacter= True peut_contacter= False chatter= [('Non', 'Oui')]
+C 4556 company 4 ne_plus_contacter= False peut_contacter= True chatter= []
+D 4557 company 2 ne_plus_contacter= False peut_contacter= True chatter= []
+== APPLIQUER 2 (rejeu)
+0 fiche(s) cochée(s)
+== etat final
+A 4558 company 2 ne_plus_contacter= True peut_contacter= False chatter= []
+B1 4554 company 2 ne_plus_contacter= True peut_contacter= False chatter= [('Non', 'Oui')]
+B2 4555 company 2 ne_plus_contacter= True peut_contacter= False chatter= [('Non', 'Oui')]
+C 4556 company 4 ne_plus_contacter= False peut_contacter= True chatter= []
+D 4557 company 2 ne_plus_contacter= False peut_contacter= True chatter= []
+4523 True [('Non', 'Oui'), ('Non', 'Oui')]
