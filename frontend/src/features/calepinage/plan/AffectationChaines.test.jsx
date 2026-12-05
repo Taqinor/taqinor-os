@@ -347,6 +347,12 @@ describe('AffectationChaines (CAL234) — le verdict SERVEUR', () => {
       .toHaveTextContent('Aucun module sélectionné')
     expect(appelsProposition()).toHaveLength(0)
   })
+
+  it('lot 20 — le geste d’ajout à la sélection est DIT à l’écran (Maj + clic), là où la sélection se fait', async () => {
+    rendre()
+    await screen.findByTestId('cal234-ecran')
+    expect(screen.getByTestId('cal234-aide-selection')).toHaveTextContent('Maj + clic pour ajouter un module à la sélection')
+  })
 })
 
 describe('AffectationChaines (CAL234) — enregistrer et revenir à l’auto', () => {

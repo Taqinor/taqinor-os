@@ -732,6 +732,10 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
         </section>
       ))}
 
+      <p className="text-xs text-muted-foreground" data-testid="cal234-aide-selection">
+        Un clic sélectionne un module. Maj + clic pour ajouter un module à la sélection ; la souris maintenue
+        enfoncée sur plusieurs modules les ajoute aussi.
+      </p>
       <p className="text-sm" data-testid="cal234-selection">
         {selection.size === 0
           ? 'Aucun module sélectionné.'
