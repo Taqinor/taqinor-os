@@ -401,6 +401,18 @@ const blocMedia = (src, entete) => {
 }
 const px = (v) => Number(/^(\d+)px$/.exec(v)?.[1])
 
+test('bureau : « Terminer le tracé » désactivé se tait aussi en Expert, et la rangée passe au-dessus de la pastille d’état', () => {
+  const toit = regles(feuille('calepinage/51-etape-toit.css'))
+  const fantome = toit.find((r) => /#rp9-finish:disabled$/.test(r.sel))
+  assert.ok(fantome, 'règle du bouton désactivé')
+  assert.doesNotMatch(fantome.sel, /data-avance/, 'aucune restriction au mode Guidé')
+  assert.equal(declarations(fantome.corps).display, 'none')
+  const rangee = toit.find((r) => /has\(> #rp9-finish\)$/.test(r.sel))
+  const pastille = regles(feuille('calepinage/50-coque-atelier.css')).find((r) => /^\.cal-coque \.cal-coque-statut$/.test(r.sel))
+  // bas de la rangée > haut de la pastille (88 + 40) : la bande n'est plus partagée.
+  assert.ok(px(declarations(rangee.corps).bottom) >= px(declarations(pastille.corps).bottom) + 40)
+})
+
 test('ACAL1272 : tablette étroite, « Terminer le tracé » est au-dessus du repère Soleil (bande non partagée)', () => {
   const tab = blocMedia(feuille('calepinage/56-coque-responsive.css'), '@media (min-width: 640px) and (max-width: 1023px)')
   const soleil = tab.find((r) => /\.cal-toit-soleil$/.test(r.sel))
