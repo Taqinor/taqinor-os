@@ -1547,6 +1547,18 @@ describe('VisiteWizardPage — AVIS326 (fin de visite)', () => {
     expect(screen.getByTestId('verifier-local_onduleur')).toHaveTextContent(/Largeur du mur[^:]* : —/)
   })
 
+  it('AVIS53 (T4) : Vérifier nomme une mesure par son libellé SERVI, comme le formulaire', async () => {
+    const servie = JSON.parse(JSON.stringify(COMPLETE))
+    servie.checklist[0].champs = [{ code: 'pente_deg', libelle: 'Pente du toit (°)' }]
+    getVisite.mockResolvedValue({ data: servie })
+    const user = userEvent.setup()
+    withProviders()
+    await user.click(await screen.findByRole('button', { name: /vérifier et terminer/i }))
+    const toiture = await screen.findByTestId('verifier-toiture')
+    expect(toiture).toHaveTextContent('Pente du toit (°) : 15°')
+    expect(toiture).not.toHaveTextContent('Pente : 15°')
+  })
+
   it('AVIS328 (T2) : Vérifier ne relit pas un champ masqué et liste la question Oui/Non', async () => {
     getVisite.mockResolvedValue({
       data: {

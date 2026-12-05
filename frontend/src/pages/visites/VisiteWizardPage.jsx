@@ -312,6 +312,9 @@ function lignesValeurs(c, visite) {
   const valeurs = visite.mesures?.[c.categorie] ?? {}
   const schema = schemaMesures(c.categorie, visite.gabarit)
   const form = formDepuisValeurs(schema, valeurs)
+  // AVIS53 — le libellé SERVI (checklist[].champs[]) prime : Vérifier dit le même nom que
+  // le formulaire et la liste « Il manque encore ».
+  const servis = libellesServis(c)
   // AVIS328 (T2) — un champ masqué (« pas de pompe ») n'est pas relu ; la question Oui/Non l'est.
   return schema
     .filter((ch) => ['number', 'text', 'bool', 'select', 'tribool'].includes(ch.type) && !estMasque(ch, form))
@@ -322,7 +325,7 @@ function lignesValeurs(c, visite) {
       else if (ch.type === 'bool' || ch.type === 'tribool') texte = (v === true || v === 'oui') ? 'Oui' : 'Non'
       else if (ch.type === 'select') texte = ch.options?.find((o) => o.value === v)?.label ?? String(v)
       else texte = valeurReleve(v, ch.unite === '°' ? '' : ch.unite) + (ch.unite === '°' ? '°' : '')
-      return { cle: ch.key, texte: `${ch.label} : ${texte}` }
+      return { cle: ch.key, texte: `${servis[ch.key] ?? ch.label} : ${texte}` }
     })
 }
 
