@@ -69,6 +69,14 @@ Historique des points précédents : `etat-archive.md`. Vague 1 (AVIS1-43) merg�
   diff serveur (opus, ou Fable cas a si ≥ 40 tâches pliées), PR prête + `gh pr merge --auto --merge`, release claims.
 - Instrument : pour le servir sur une nouvelle tête, `git -C .claude/worktrees/visites-instr merge --ff-only
   origin/<branche>` puis `npm run build` (front) — jamais pendant qu'un relecteur s'en sert ; rejouer `controle.sh`.
+- **13:40 UTC — relecteurs finis** : F2 24 constats (S2 3 : planning « Visite #60 » sans client ni ville, lecture en
+  échec affichée « aucune visite à revoir », notes du technicien absentes à la revue ; K13 5/6, chantier non vérifié ;
+  planifier depuis le lead 5 gestes > 4), S1 18 (S2 1 : mesures perdues en quittant sans « Enregistrer » ; « Arrivé »
+  aussi sous la barre du bas ; manquants non touchables ; « Vérifier » sans les valeurs ; visite planifiée affichée
+  « Brouillon » ; badge 35), B1 11 (S2 1 = barre d'actions recouverte à CHAQUE statut, même racine que F1-009/S1-006 ;
+  contraste secondaire 5,1-5,8:1, 7-9 tailles de texte, cibles 44 px, liens or 1,89:1). Script de mesure DOM
+  réutilisable : `scratchpad/T1/B1/mesures.js`. En vol : `B2` (bureau beauté clair+sombre), consolidation T1-a.
+  Ensuite : consolidation T1-b (F2, S1, B1, B2) — ids après ceux de T1-a.
 - Points ouverts (vague 1) : darija des messages non relue par un natif ; « détail du devis » libre imprimé au compte
   rendu ; AVIS24 calque = dernière photo.
 
