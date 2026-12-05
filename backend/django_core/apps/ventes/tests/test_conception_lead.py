@@ -1058,6 +1058,16 @@ def _reglages_de_la_societe(company):
     CompanyProfile.get(company=company)
 
 
+def _absents_sans_mode_meteo():
+    """Bascule 15 — la société des fixtures n'a JAMAIS choisi son mode météo (réglage
+    sans défaut, voulu : aucun chiffre inventé, refus nommé ``test_sans_mode_meteo_409_nomme``) :
+    le plan par défaut d'un lead sans toit est REFUSÉ et le moteur le DIT (absent nommé et
+    supposition ``plan_par_defaut_non_simule``) ; la production de la ville reste, celle des goldens."""
+    from apps.calepinage.services.manquants_simulation import MOTIF_MODE_METEO_ABSENT
+
+    return {'production_plan_par_defaut': 'plan par défaut refusé : %s' % MOTIF_MODE_METEO_ABSENT}
+
+
 class PipelinePurTests(_emprunt(FigeageDevisAutoTests, 'setUp', '_patcher', '_utilisateur',
                                 '_residentiel', '_ci', '_agricole'), TestCase):
     """ADEV160 — le pipeline PUR extrait du devis automatique : les décisions
@@ -1248,7 +1258,7 @@ class MoteurUniqueTests(_emprunt(FigeageDevisAutoTests, 'setUp', '_patcher', '_u
         toit = (SimpleNamespace(empreinte='', plafond_panneaux=appel['plafond_toit'])
                 if 'plafond_toit' in appel else None)
         resultat = self._calculer(company, lead, toit=toit)
-        self.assertEqual((resultat.etat, resultat.absents), ('complet', {}), resultat.refus)
+        self.assertEqual((resultat.etat, resultat.absents), ('complet', _absents_sans_mode_meteo()), resultat.refus)
         etude_params = dict(resultat.etude_params)
         if appel.get('journal'):  # un appelant À JOURNAL fait ranger ses suppositions
             etude_params.update(cles_rapides(resultat.journal))
@@ -1315,7 +1325,7 @@ class MoteurUniqueTests(_emprunt(FigeageDevisAutoTests, 'setUp', '_patcher', '_u
         jamais uniforme ; hors résidentiel : ``None``."""
         company, lead = self._residentiel(facture_hiver=Decimal('1800'))
         resultat = self._calculer(company, lead)
-        self.assertEqual((resultat.etat, resultat.absents), ('complet', {}), resultat.refus)
+        self.assertEqual((resultat.etat, resultat.absents), ('complet', _absents_sans_mode_meteo()), resultat.refus)
         formes = {option: v['forme_horaire_24'] for option, v in resultat.valeurs.items()}
         for option, forme in formes.items():
             self.assertEqual(len(forme['valeur']), 24, option)  # mutant « clé absente » : rouge
@@ -1412,7 +1422,8 @@ class MoteurUniqueTests(_emprunt(FigeageDevisAutoTests, 'setUp', '_patcher', '_u
         self.assertEqual({code: champ for code, (champ, _v) in dites.items()},
                          {'suppose_presence': 'occupation_jour', 'suppose_ete_egal_hiver': 'facture_ete',
                           'suppose_kwh_depuis_facture': 'conso_mensuelle_kwh',
-                          'suppose_30_plein_sud': 'inclinaison_deg', 'froid_suppose': 'gps_lat'})
+                          'suppose_30_plein_sud': 'inclinaison_deg', 'froid_suppose': 'gps_lat',
+                          'plan_par_defaut_non_simule': 'calepinage'})  # bascule 15 : plan dit non simulé
         self.assertEqual(dites['suppose_presence'][1], 'presence_jour')
         self.assertEqual(dites['suppose_ete_egal_hiver'][1], 1800.0)
         # La valeur RETENUE à la place : la consommation MENSUELLE du calcul
@@ -1441,9 +1452,10 @@ class MoteurUniqueTests(_emprunt(FigeageDevisAutoTests, 'setUp', '_patcher', '_u
 
     def test_suppositions_residentiel_renseigne_seule_la_production_reste_supposee(self):
         """Présence, été et kWh déclarés : plus rien de supposé sur la fiche ;
-        la production à 30° plein sud reste dite (aucune pose au niveau 14)."""
+        la production à 30° plein sud reste dite, et le plan par défaut refusé (bascule 15,
+        aucun mode météo choisi) est dit non simulé."""
         dites = self._suppositions(self._calculer(*self._cas('res_kwh_declare_ete_different')))
-        self.assertEqual(set(dites), {'suppose_30_plein_sud', 'froid_suppose'})
+        self.assertEqual(set(dites), {'suppose_30_plein_sud', 'froid_suppose', 'plan_par_defaut_non_simule'})
 
     def test_cles_d_achat_retirees_de_tout_ce_que_le_resultat_expose(self):
         """Relecture ADEV134, point 5 : le retrait récursif (liste
