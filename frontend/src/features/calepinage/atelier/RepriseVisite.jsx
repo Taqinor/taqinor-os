@@ -4,6 +4,7 @@ import calepinageApi from '../../../api/calepinageApi'
 import { formatDateTime } from '../../../lib/format'
 import RetourAtelier from './RetourAtelier'
 import { RAISON_LECTURE_SEULE } from '../conflitEcriture'
+import { LIBELLE_SOURCE } from '../SaisiePente.helpers'
 
 /* ============================================================================
    CALX365 — LA REPRISE DE LA VISITE TECHNIQUE, EN ONGLET DE L'ATELIER.
@@ -123,7 +124,7 @@ function EcartsAvecVisite({ etat }) {
   const aMain = n === 0 ? lignes.find((l) => l.motif && l.ecart == null && l.visite != null) : null
   const titre = aMain ? 'Comparaison à faire à la main'
     : n === 0 ? 'Aucun écart mesurable avec la visite' : `${n} écart${n > 1 ? 's' : ''} avec la visite`
-  const sources = [...new Set(lignes.filter((l) => l.source_dessin).map((l) => `${LIBELLES_ECART[l.mesure] ?? l.mesure} : ${l.source_dessin}`))]
+  const sources = [...new Set(lignes.filter((l) => l.source_dessin).map((l) => `${LIBELLES_ECART[l.mesure] ?? l.mesure} : ${LIBELLE_SOURCE[l.source_dessin] ?? l.source_dessin}`))]
   return (
     <div className="mt-3" role="status" data-testid="cal-reprise-ecarts">
       <button type="button" aria-expanded={ouvert} onClick={() => setOuvert(!ouvert)}
