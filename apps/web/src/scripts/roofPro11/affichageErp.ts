@@ -51,6 +51,23 @@ export function phraseSurplus(annualKwh: number, consommationKwh: number | null 
 /** ACAL1612 — la ligne « Dans la durée » de l'atelier ERP : la fiche du module servie ne porte pas sa dégradation. */
 export const SANS_DEGRADATION = 'Dans la durée : non estimée — la fiche du module ne porte pas sa dégradation.';
 
+/** ACAL1612 — la ligne « Dans la durée » de l'atelier ERP, d'après ce que la simulation À JOUR a SERVI sur la durée
+ *  (`chiffrage.simulation.duree`, relayé tel quel par la page hôte) : une projection servie est dite avec ses deux nombres
+ *  (jamais un taux : l'atelier n'en connaît pas) ; sinon la raison servie — la fiche du module sans dégradation, ou « la simulation
+ *  ne l'a pas projetée » pour un autre motif ; sans lecture de la simulation, l'atelier ne dit que ce qu'il sait. */
+export function phraseDansLaDuree(chiffrage: ChiffrageAtelier | null | undefined): string {
+  const duree = (chiffrage as { simulation?: { a_jour?: boolean; duree?: { projection?: Array<{ annee?: number; p50_kwh?: number }>; motif_omission?: string } | null } | null } | null | undefined)?.simulation;
+  const d = duree?.a_jour === true ? duree.duree : null;
+  if (!d) return DUREE_NON_LUE;
+  const derniere = (d.projection ?? []).filter((l) => typeof l?.annee === 'number' && typeof l?.p50_kwh === 'number').slice(-1)[0];
+  if (derniere && (d.projection?.length ?? 0) >= 2 && !d.motif_omission) {
+    return `Dans la durée : Année ${derniere.annee} ~${fmt(Math.round(derniere.p50_kwh as number))} kWh/an (projection de la simulation, dégradation de la fiche du module).`;
+  }
+  return /fiche du module ne porte pas sa dégradation/i.test(d.motif_omission ?? '') ? SANS_DEGRADATION : DUREE_NON_PROJETEE;
+}
+export const DUREE_NON_LUE = 'Dans la durée : non estimée dans l’atelier.';
+export const DUREE_NON_PROJETEE = 'Dans la durée : non estimée — la simulation ne l’a pas projetée.';
+
 /** La bande « Année 1 → Année N ». `an25` nul = l'année N est dite sans montant (jamais un montant inventé). */
 export function texteBande(p: { degPct: number; annualKwh: number; kwhFin: number; annees: number; factureInconnue: boolean; an1: number; an25: number | null }): string {
   const { factureInconnue: fi } = p;
@@ -148,13 +165,13 @@ function texteBandeCarte(d: CardData, cible: number, erp: boolean, chiffrage: Ch
     // « au prochain enregistrement » alors que la conception est enregistrée et simulée. Sinon la raison vraie.
     if (servieProd == null) {
       const p50 = p50ADate(chiffrage);
-      if (p50 != null) return `Année 1 ~${fmt(Math.round(p50))} kWh/an (simulation). ${SANS_DEGRADATION}`;
-      return `Année 1 : ${raisonSansValeur(chiffrage, kwc, 'production')}. ${SANS_DEGRADATION}`;
+      if (p50 != null) return `Année 1 ~${fmt(Math.round(p50))} kWh/an (simulation). ${phraseDansLaDuree(chiffrage)}`;
+      return `Année 1 : ${raisonSansValeur(chiffrage, kwc, 'production')}. ${DUREE_NON_LUE}`;
     }
     const partielle = part != null && part < 1; // lot 11 — des panneaux posés ne sont raccordés à aucune chaîne
     const servie = partielle ? null : serviNb(chiffrage?.economie_annee1_mad);
-    // ACAL1612 — l'ERP n'invente aucun taux : la fiche servie ne porte pas sa dégradation, l'année N se tait en disant pourquoi.
-    return `Année 1 ~${fmt(Math.round(servieProd * (part ?? 1)))} kWh/an${factureInconnue || servie == null ? '' : ` (${fmtMad(servie)}/an)`}. ${SANS_DEGRADATION}`;
+    // ACAL1612 — l'ERP n'invente aucun taux : la durée est celle que la simulation a servie, sinon il dit pourquoi il se tait.
+    return `Année 1 ~${fmt(Math.round(servieProd * (part ?? 1)))} kWh/an${factureInconnue || servie == null ? '' : ` (${fmtMad(servie)}/an)`}. ${phraseDansLaDuree(chiffrage)}`;
   }
   const prod = d.annualKwh;
   const fac25 = degradationFactor(LIFETIME_YEARS);
@@ -179,10 +196,15 @@ export function texteTotalProduction(annualKwh: number, kwc: number | null, erp:
   const brute = productionServie(chiffrage, kwc); // lot 11 — servie au kWc de TOUS les posés : ramenée à la part raccordée
   const servie = brute == null ? null : brute * (part ?? 1);
   if (servie != null) return `${fmt(Math.round(servie))} kWh/an${texteSimulation(servie, chiffrage)}`;
-  // ACAL2022 (T4-X2-006) — une simulation à jour existe : l'estimation de l'atelier n'est plus montrée à côté d'elle.
+  return annualKwh > 0 ? productionSansServie(chiffrage, kwc) : '—';
+}
+
+/** ACAL2022 (T4-X2-006) — LA phrase d'une production que la conception servie ne donne pas (à kWc égal) : la simulation À JOUR
+ *  si elle existe (« 5 131 kWh/an · simulation », l'estimation de l'atelier n'est plus montrée à côté), sinon la raison vraie.
+ *  Lue par le Total ET par la case « Production » de la recommandation : un seul chiffre par valeur. */
+export function productionSansServie(chiffrage: ChiffrageAtelier | null | undefined, kwc: number | null): string {
   const p50 = p50ADate(chiffrage);
-  if (p50 != null) return `${fmt(Math.round(p50))} kWh/an · simulation`;
-  return annualKwh > 0 ? raisonSansValeur(chiffrage, kwc, 'production') : '—';
+  return p50 != null ? `${fmt(Math.round(p50))} kWh/an · simulation` : raisonSansValeur(chiffrage, kwc, 'production');
 }
 
 /** Le P50 de la simulation À JOUR (`chiffrage.simulation`, fourni par la page hôte), sinon `null`. */

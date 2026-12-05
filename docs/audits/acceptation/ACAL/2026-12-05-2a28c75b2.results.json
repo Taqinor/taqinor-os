@@ -11,7 +11,9 @@
     "ACAL1544",
     "ACAL1938",
     "ACAL1743",
-    "ACAL1922"
+    "ACAL1922",
+    "ACAL1712",
+    "ACAL1507"
   ],
   "couvre_avec_ecart": [],
   "etapes": [
@@ -108,6 +110,29 @@
     },
     {
       "id": "L12.5",
+      "taches": [
+        "ACAL1712",
+        "ACAL1507"
+      ],
+      "verdict": "PASS",
+      "base_verdict": null,
+      "corps": "PASS",
+      "trace": "docs/audits/acceptation/ACAL/traces/2026-12-05/preuves-P7.md",
+      "oracles": {
+        "1": "NA",
+        "2": "NA",
+        "3": "NA",
+        "4": "NA",
+        "5": "NA",
+        "6": "NA",
+        "7": "NA",
+        "8": "NA",
+        "9": "NA",
+        "10": "NA"
+      }
+    },
+    {
+      "id": "L12.6",
       "taches": [
         "ACAL1269"
       ],
