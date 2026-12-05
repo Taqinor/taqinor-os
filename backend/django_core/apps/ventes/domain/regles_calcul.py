@@ -180,6 +180,10 @@ COUPURE_PDF_2511 = (2026, 11, 26)
 #: mécanique que :data:`COUPURE_PDF_2511`, le niveau 15 n'est pas rendu
 #: courant. Le lendemain de la décision (comme D-ACAL-102), À CONFIRMER avec
 #: Reda : un devis envoyé avant garde l'annexe qu'il a reçue.
+#: D-ACAL-194 (fondateur 05/12/2026) : coupure RETIRÉE — l'annexe de tout devis,
+#: envoyé compris, dessine le schéma électrique ; la date ne reconnaît plus
+#: qu'un devis SIGNÉ électroniquement avant
+#: :data:`RETRAIT_COUPURES_LE` et envoyé avant elle.
 COUPURE_SCHEMA_ELECTRIQUE = (2026, 11, 27)
 #: D-ACAL-139 (orchestrateur 26/11/2026, À CONFIRMER avec Reda) : l'étude
 #: électrique du devis (``electrical_service`` → ``core.electrique.concevoir``)
@@ -349,9 +353,11 @@ def drapeaux_pdf_2511(devis) -> dict:
 
 def schema_electrique_ouvert(devis) -> bool:
     """SCHEL-B4 — l'annexe PV46 de ce devis dessine-t-elle le schéma
-    électrique ? Voir :data:`COUPURE_SCHEMA_ELECTRIQUE`."""
-    return _ouvert_aux_nouveaux_rendus(devis, REGLES_POSE_REELLE_2111,
-                                       COUPURE_SCHEMA_ELECTRIQUE)
+    électrique ? Voir :data:`COUPURE_SCHEMA_ELECTRIQUE`.
+    D-ACAL-194 : ouvert à tout devis sauf un envoyé avant et signé
+    électroniquement avant :data:`RETRAIT_COUPURES_LE`."""
+    return _ouvert_hors_signature_anterieure(devis, REGLES_POSE_REELLE_2111,
+                                             COUPURE_SCHEMA_ELECTRIQUE)
 
 
 def schema_ats_srm_ouvert(devis) -> bool:
