@@ -244,7 +244,7 @@ export const ETAT_SLOT_TONE = {
 }
 
 export const STATUT_VISITE_LABEL = {
-  brouillon: 'Brouillon',
+  brouillon: 'Prévue',
   en_cours: 'En cours',
   terminee: 'Terminée — à revoir',
   validee: 'Validée',

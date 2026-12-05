@@ -49,6 +49,16 @@ describe('VisitesListPage — AERR115', () => {
   })
 })
 
+describe('VisitesListPage — AVIS331 (correction T3 : un seul mot pour « planifiée »)', () => {
+  it('une visite au statut brouillon se lit « Prévue » (liste et filtre), jamais « Brouillon »', async () => {
+    getVisites.mockResolvedValue({ data: { results: [{ ...visite(5, 'Client Planifié'), statut: 'brouillon' }] } })
+    render(<MemoryRouter><VisitesListPage /></MemoryRouter>)
+    await screen.findByText('Client Planifié')
+    expect(screen.getAllByText('Prévue').length).toBeGreaterThan(0)
+    expect(screen.queryByText('Brouillon')).not.toBeInTheDocument()
+  })
+})
+
 /* AVIS27 — planning d'équipe : vue semaine × technicien, conflits en texte,
    filtres, replanifier par glisser ET par le bouton « Déplacer » (WCAG 2.5.7). */
 describe('VisitesListPage — AVIS27 (planning semaine)', () => {
