@@ -51,11 +51,15 @@ export default function useSurfacePose({
 
   useEffect(() => {
     let annule = false
+    // Les placeurs connus sont NOMMÉS (déstructuration) : un accès calculé
+    // `mod[nomPlaceur]` gardait TOUT `scene3d` (exports du seul site public
+    // compris) dans le morceau `roof-tool` — l'arbre ne pouvait plus élaguer.
     import('@roofpro/scene3d')
-      .then((mod) => {
+      .then(({ construireChampPose, construireOmbriere }) => {
         if (annule) return
-        if (typeof mod?.[nomPlaceur] === 'function') {
-          setPlaceur({ [nomPlaceur]: mod[nomPlaceur] })
+        const fn = { construireChampPose, construireOmbriere }[nomPlaceur]
+        if (typeof fn === 'function') {
+          setPlaceur({ [nomPlaceur]: fn })
         } else {
           setPlaceurAbsent(true)
         }
