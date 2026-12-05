@@ -40,6 +40,7 @@ import {
   type SerializedLayout,
 } from './prefill';
 import { lireReperesChantier } from './reperesChantier'; // ACAL593
+import { DEFAULT_FREE_MARGINS, lireMargesLibres } from './freeMode'; // ACAL549
 import { type CoucheElectrique } from './electrique3d';
 import { type AffectationModules } from './moduleSelect';
 import { lireBatiments } from './batiment'; // ACAL31
@@ -161,6 +162,7 @@ export function appliquerHydratationAuCtx(ctx: Ctx, h: HydratationAtelier): void
       ctx.parcelle = lireParcelle(doc); // ACAL233
       ctx.alleeTechnique = lireAlleeTechnique(doc); // ACAL258
       ctx.reperesChantier = lireReperesChantier(doc); // ACAL593
+      ctx.freeMargins = lireMargesLibres(doc) ?? { ...DEFAULT_FREE_MARGINS }; // ACAL549 — absentes : celles de l'étude
     }
   }
   if (h.alleeTechnique !== undefined) ctx.alleeTechnique = copie(h.alleeTechnique ?? null); // ACAL258
