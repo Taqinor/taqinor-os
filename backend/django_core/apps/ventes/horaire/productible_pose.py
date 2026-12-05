@@ -186,6 +186,10 @@ def diagnostic_base_de_production(devis, *, kwc=None, marches=('residentiel',)):
             # garde la base du plan par défaut rangée (aucune simulation au rendu) tant
             # qu'aucune pose n'est servie.
             return rangee, ''
+        if not isinstance(servi, dict) or servi.get('perime'):
+            # Bascule 15 (budget de requêtes) : verdict rendu avant le kWc et les lignes, que
+            # ``base_depuis_servi`` ne lit pas ici — un brouillon sans pose ne les relit plus.
+            return base_depuis_servi(servi)
         return base_depuis_servi(
             servi, kwc=_kwc_du_devis(devis) if kwc is None else kwc,
             produits=_produits_du_devis(devis))
