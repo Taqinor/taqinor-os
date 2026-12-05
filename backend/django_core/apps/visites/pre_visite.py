@@ -23,8 +23,12 @@ Règles tenues ici, toutes côté SERVEUR :
   ne compte que les photos du terrain) et n'entre ni dans l'assemblage du toit,
   ni dans le relevé du calepinage, ni dans le compte rendu.
 """
+import logging
+
 from django.db import transaction
 from django.utils import timezone
+
+logger = logging.getLogger(__name__)
 
 #: Les trois demandes photo de la pré-visite. ``slots`` : les emplacements de
 #: la checklist où la photo du client se range, le premier présent dans le
@@ -340,6 +344,8 @@ def _nom_societe(company):
 
         nom = (company_identity(company).get('nom') or '').strip()
     except Exception:  # noqa: BLE001 — un profil illisible ne bloque jamais
+        logger.warning('pré-visite : profil société %s illisible', company.pk,
+                       exc_info=True)
         nom = ''
     return nom or (company.nom or '').strip()
 
