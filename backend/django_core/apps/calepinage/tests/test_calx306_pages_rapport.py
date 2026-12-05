@@ -30,6 +30,7 @@ Run (structure, pur, sans WeasyPrint) :
 Run (avec rendu réel, image prod dotée de WeasyPrint) :
     python manage.py test apps.calepinage.tests.test_calx306_pages_rapport -v2
 """
+import contextlib
 import importlib
 import copy
 import json
@@ -38,9 +39,15 @@ import re
 import unittest
 from types import SimpleNamespace
 
+from unittest import mock
+
 from django.test import tag
 
-from apps.calepinage.services.rapport.mise_en_page import _html_du_sommaire
+from apps.calepinage.services.rapport.mise_en_page import (
+    _html_du_sommaire, _pages_attendues,
+)
+
+from apps.calepinage.services.rapport import mise_en_page as mise_en_page_module
 
 RACINE_APP = pathlib.Path(__file__).resolve().parents[1]
 
@@ -60,6 +67,53 @@ SECTIONS = [
     {'code': 'systeme', 'titre': 'Système'},
     {'code': 'production', 'titre': 'Production'},
 ]
+
+
+class CompteSansEcritureDePdfTest(unittest.TestCase):
+    """``_pages_attendues`` met en page, n'écrit jamais de PDF, et ne compte
+    qu'UNE fois un bloc identique (rendu simulé : aucun WeasyPrint requis)."""
+
+    def _compter(self, sections, html_par_code):
+        rapport = {'sections': sections, 'langue': 'fr'}
+        appels = []
+
+        def compter(html):
+            appels.append(html)
+            return 2
+
+        rap = 'apps.calepinage.services.rapport.'
+        with contextlib.ExitStack() as pile:
+            pile.enter_context(mock.patch(
+                'core.pdf.compter_pages_html', side_effect=compter))
+            ecriture = pile.enter_context(mock.patch('core.pdf.render_pdf'))
+            pile.enter_context(mock.patch(
+                rap + '_html_section',
+                side_effect=lambda r, s: html_par_code[s['code']]))
+            pile.enter_context(mock.patch(
+                rap + 'feuille_de_section', return_value=''))
+            pile.enter_context(mock.patch.object(
+                mise_en_page_module, '_html_autonome',
+                side_effect=lambda r, corps, **k: corps))
+            pile.enter_context(mock.patch.object(
+                mise_en_page_module, '_corps_garde', return_value='GARDE'))
+            pages = _pages_attendues(rapport)
+        return pages, appels, ecriture
+
+    def test_aucune_ecriture_de_pdf(self):
+        pages, appels, ecriture = self._compter(
+            SECTIONS, {'site_meteo': 'A', 'systeme': 'B', 'production': 'C'})
+        ecriture.assert_not_called()
+        self.assertEqual(set(pages), {'garde', 'sommaire', 'site_meteo',
+                                      'systeme', 'production'})
+        # garde + sommaire + 3 sections distinctes = 5 mises en page.
+        self.assertEqual(len(appels), 5)
+
+    def test_un_bloc_identique_n_est_compte_qu_une_fois(self):
+        pages, appels, _ = self._compter(
+            SECTIONS, {'site_meteo': 'A', 'systeme': 'A', 'production': 'C'})
+        self.assertEqual(pages['site_meteo'], pages['systeme'])
+        self.assertEqual(appels.count('A'), 1)
+        self.assertEqual(len(appels), 4)
 
 
 class SectionOmiseTest(unittest.TestCase):
