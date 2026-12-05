@@ -45,10 +45,11 @@ En-tête
 ## 3. Décisions de produit (lot posé à Reda à la fin du tour 0)
 | # | Question | Recommandation | Réponse |
 |---|---|---|---|
-| D1 | Heure + durée de visite (créneau) | oui, durée par défaut selon le gabarit | |
-| D2 | Une seule source de vérité du rendez-vous | `VisiteTerrain` ; `Appointment` et champs du lead dérivés | |
-| D3 | Messages client (confirmation, rappel la veille, « en route », compte rendu) | prêts en un toucher (wa.me) ; envoi automatique seulement quand la clé WhatsApp existe (D-ADEP-3) | |
-| D4 | Signature du client + compte rendu PDF de visite | oui, signature facultative, compte rendu sans prix | |
+| D1 | Heure + durée de visite (créneau) | oui, durée par défaut selon le gabarit | Reda 05/12 : Heure + durée — oui |
+| D2 | Une seule source de vérité du rendez-vous | `VisiteTerrain` ; `Appointment` et champs du lead dérivés | Reda 05/12 : Visite = seule source — oui |
+| D3 | Messages client (confirmation, rappel la veille, « en route », compte rendu) | prêts en un toucher (wa.me) ; envoi automatique seulement quand la clé WhatsApp existe (D-ADEP-3) | Reda 05/12 : Un toucher WhatsApp — oui |
+| D4 | Signature du client + compte rendu PDF de visite | oui, signature facultative, compte rendu sans prix | Reda 05/12 : Signature facultative + compte rendu sans prix — oui |
 
 ## 4. Journal du contrat
 - 05/12/2026 — contrat écrit au tour 0.
+- 05/12/2026 — D1-D4 répondues par Reda (toutes l'option recommandée).

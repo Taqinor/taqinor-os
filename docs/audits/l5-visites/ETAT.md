@@ -3,7 +3,7 @@
 Dernière écriture : 05/12/2026 ~01:00 UTC, session du poste fixe, branche `claude/quizzical-brattain-d981a2`.
 **Prochaine action unique** : après la réouverture de la fenêtre hebdomadaire (05/12 11:00 UTC) ET de l'espace disque,
 lancer la lane de figeage (goldens des gabarits, manquants, relevés servis à calepinage / devis C&I / lead, sur
-`1a7cf659e`) puis la vague 1 (« Lanes prévues » ci-dessous), avec les réponses de Reda à D1-D4 de `contrat.md`.
+`1a7cf659e`) puis la vague 1 (« Lanes prévues » ci-dessous), D1-D4 répondues le 05/12 (`docs/claude-memory/visites-decisions-l5.md`).
 
 ## Demande et cadre
 - Demande mot pour mot : voir `contrat.md`. Niveau L5 · régime MIXTE lu sur `origin/main@1a7cf659e` (F = 93,
