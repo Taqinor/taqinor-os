@@ -1259,7 +1259,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
       btn.addEventListener('click', () => applyVariant(c));
       host.appendChild(btn);
     }
-    const max = phraseCouvertureMax(ctx.matrixResult, modeErp() ? derniereCarte?.pct : 0); // ACAL547 + R3-04
+    const max = phraseCouvertureMax(ctx.matrixResult, modeErp() ? derniereCarte?.pct : 0, modeErp() ? { pct: derniereCarte ? couvertureServie(etatEco(ctx).chiffrage, chiffresDeLaPose(derniereCarte, moduleDuPanActif(), prodServieAuKwc, partRaccordee()).kwc) : null, panneaux: derniereCarte?.count } : undefined); // ACAL547 + R3-04 ; ERP : la part SERVIE de la carte, jamais l'estimation
     if (max) host.insertAdjacentHTML('beforeend', `<p class="rp9-variant-why" role="note" data-couverture-max>${max}</p>`);
   }
 
