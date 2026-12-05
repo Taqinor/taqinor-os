@@ -417,6 +417,41 @@ class TerminerPublieLeRetourTests(VisiteCadenceBase):
         self.assertEqual(visite.statut, VisiteTerrain.Statut.TERMINEE)
         self.assertEqual(visite.date_realisee, date_realisee)
 
+    def test_avis42_instance_perimee_relue_sous_verrou(self):
+        """AVIS42 — « Terminer » sur une instance lue AVANT qu'une requête
+        concurrente termine la visite : statut relu sous verrou, rien de
+        ré-émis (ni note au chatter, ni ``visite_terminee``)."""
+        from apps.crm.models import LeadActivity
+        from core.events import visite_terminee
+
+        visite_id = self._visite_complete()
+        perimee = VisiteTerrain.objects.get(pk=visite_id)
+        premiere, manquants = services.terminer_visite(
+            VisiteTerrain.objects.get(pk=visite_id), self.commercial)
+        self.assertEqual(manquants, [])
+        self.assertEqual(premiere.statut, VisiteTerrain.Statut.TERMINEE)
+        date_realisee = VisiteTerrain.objects.get(pk=visite_id).date_realisee
+        notes = LeadActivity.objects.filter(lead=self.lead).count()
+
+        recus = []
+
+        def espion(sender, **kwargs):
+            recus.append(kwargs)
+
+        visite_terminee.connect(espion, dispatch_uid='vcad-espion-avis42')
+        try:
+            rendue, manquants = services.terminer_visite(
+                perimee, self.commercial)
+        finally:
+            visite_terminee.disconnect(dispatch_uid='vcad-espion-avis42')
+        self.assertEqual(manquants, [])
+        self.assertEqual(rendue.statut, VisiteTerrain.Statut.TERMINEE)
+        self.assertEqual(recus, [])
+        self.assertEqual(LeadActivity.objects.filter(lead=self.lead).count(),
+                         notes)
+        self.assertEqual(VisiteTerrain.objects.get(pk=visite_id).date_realisee,
+                         date_realisee)
+
     def test_terminer_emporte_la_qualification_quand_elle_existe(self):
         visite_id = self._visite_complete()
         reponse = self.api.post(

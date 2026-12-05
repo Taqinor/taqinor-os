@@ -382,6 +382,21 @@ class SourceUniqueRendezVousTests(VisiteTerrainBase):
         # Sans point de sauvegarde : TransactionManagementError ici.
         self.assertEqual(VisiteTerrain.objects.filter(pk=visite.pk).count(), 1)
 
+    def test_avis42_derivation_relit_le_statut_sous_verrou(self):
+        """AVIS42 — une instance périmée (« brouillon ») d'une visite annulée
+        en base : le rendez-vous est ANNULÉ, jamais gardé ni recréé."""
+        from apps.crm.models import Appointment
+        from apps.crm.visites_rdv import deriver_rdv_de_visite
+
+        visite_id = self._planifier(self.j3)
+        perimee = VisiteTerrain.objects.get(pk=visite_id)
+        VisiteTerrain.objects.filter(pk=visite_id).update(
+            statut=VisiteTerrain.Statut.ANNULEE, date_prevue=None)
+        deriver_rdv_de_visite(perimee, self.admin)
+        rdvs = self._rdvs()
+        self.assertEqual(len(rdvs), 1)
+        self.assertEqual(rdvs[0].statut, Appointment.Statut.ANNULE)
+
     def test_agenda_deplace_la_visite(self):
         visite_id = self._planifier(self.j3)
         rdv = self._rdvs()[0]

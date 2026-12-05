@@ -370,25 +370,38 @@ def terminer_visite(visite, user):
     ``(visite, manquants)`` : ``manquants`` non vide = rien n'est écrit.
 
     IDEMPOTENT (revue Fable 15/09) : une visite DÉJÀ terminée est rendue telle
-    quelle, sans rien ré-émettre (note chatter, notifications, débrief)."""
+    quelle, sans rien ré-émettre (note chatter, notifications, débrief).
+
+    AVIS42 (YDATA16) — le statut est RELU sous verrou (``select_for_update``
+    dans ``transaction.atomic()``) : deux « Terminer » concurrents (double
+    clic, rejeu hors ligne + route en ligne) n'émettent qu'une fois, et une
+    visite validée ou annulée entre-temps n'est jamais ramenée à « terminée ».
+    La visite RENDUE est la relecture : les appelants la lisent."""
+    from django.db import transaction
     from django.utils import timezone
 
     from . import selectors
     from .models import VisiteTerrain
 
-    if visite.statut == VisiteTerrain.Statut.TERMINEE:
-        return visite, []
-    manquants = selectors.visite_terrain_manquants(visite)
-    if manquants:
-        return None, manquants
-    # ACVI61 — après un renvoi le lead a déjà eu son retour : le bureau
-    # d'études est re-prévenu, le lead reçoit UNE note et rien d'autre.
-    reprise = visite.statut == VisiteTerrain.Statut.A_REFAIRE
-    visite.statut = VisiteTerrain.Statut.TERMINEE
-    visite.date_realisee = timezone.now()
-    visite.save(update_fields=['statut', 'date_realisee'])
-    # AVIS5 (D-VIS-2) — rendez-vous d'agenda EFFECTUÉ, lead « visite effectuée ».
-    synchroniser_rdv(visite, user)
+    deja_faits = (VisiteTerrain.Statut.TERMINEE, VisiteTerrain.Statut.VALIDEE,
+                  VisiteTerrain.Statut.ANNULEE)
+    with transaction.atomic():
+        visite = (VisiteTerrain.objects.select_for_update()
+                  .get(pk=visite.pk))
+        if visite.statut in deja_faits:
+            return visite, []
+        manquants = selectors.visite_terrain_manquants(visite)
+        if manquants:
+            return None, manquants
+        # ACVI61 — après un renvoi le lead a déjà eu son retour : le bureau
+        # d'études est re-prévenu, le lead reçoit UNE note et rien d'autre.
+        reprise = visite.statut == VisiteTerrain.Statut.A_REFAIRE
+        visite.statut = VisiteTerrain.Statut.TERMINEE
+        visite.date_realisee = timezone.now()
+        visite.save(update_fields=['statut', 'date_realisee'])
+        # AVIS5 (D-VIS-2) — rendez-vous d'agenda EFFECTUÉ, lead « visite
+        # effectuée ».
+        synchroniser_rdv(visite, user)
     # VISITE-CADENCE — la note fixe horodate le geste ; l'ÉVÉNEMENT emporte le
     # RETOUR TERRAIN (et déclenche le rappel « sous 24-48 h » au responsable).
     if not reprise:
