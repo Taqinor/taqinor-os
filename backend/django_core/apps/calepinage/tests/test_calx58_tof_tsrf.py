@@ -145,6 +145,36 @@ class PlanOptimalTest(SimpleTestCase):
                          second['irradiation_kwh_m2'])
         self.assertTrue(second['depuis_cache'])
 
+    def test_lot19_refus_du_fournisseur_motif_francais_sans_son_texte(self):
+        """Le texte technique de PVGIS ne part jamais à l'écran : une phrase
+        française propre au cas, le détail au journal."""
+        from apps.calepinage.services.pvgis_serie import (
+            EntreeInvalide, PvgisIndisponible,
+        )
+
+        class ClientEnPanne:
+            def __init__(self, erreur):
+                self.erreur = erreur
+
+            def _appeler(self, service, params):
+                raise self.erreur
+
+        indisponible = orientation.plan_optimal(
+            33.5, -7.6, client=ClientEnPanne(
+                PvgisIndisponible('HTTP 529 overloaded, retry later')))
+        refusee = orientation.plan_optimal(
+            33.5, -7.6, client=ClientEnPanne(
+                EntreeInvalide('HTTP 400 Location over the sea')))
+        self.assertEqual(indisponible['motif_omission'],
+                         orientation.MOTIF_OPTIMAL_INDISPONIBLE)
+        self.assertEqual(refusee['motif_omission'],
+                         orientation.MOTIF_OPTIMAL_ENTREE_REFUSEE)
+        for omis in (indisponible, refusee):
+            self.assertIsNone(omis['irradiation_kwh_m2'])
+            self.assertNotIn('HTTP', omis['motif_omission'])
+            self.assertNotIn('overloaded', omis['motif_omission'])
+            self.assertNotIn('over the sea', omis['motif_omission'])
+
     def test_sans_client_le_plan_optimal_est_omis_et_le_dit(self):
         omis = orientation.plan_optimal(33.5, -7.6, client=None)
         self.assertIsNone(omis['irradiation_kwh_m2'])

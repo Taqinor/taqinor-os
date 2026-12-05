@@ -36,6 +36,26 @@ export const DEFAULT_FREE_MARGINS: FreeMargins = {
   gapM: FREE_PANEL_GAP_M,
 };
 
+/* ACAL549 — les marges du placement libre (retrait de rive, écart entre panneaux) voyagent avec le document : saisies
+   seules, elles ne changeaient rien de sérialisé (ni « Enregistrer », ni « Modifications non enregistrées » dans l'ERP)
+   et se perdaient au rechargement. Aux valeurs de l'étude, rien n'est écrit (document d'avant identique). */
+const margeLisible = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0;
+
+/** La clé racine `freeMargins` du document, absente aux marges de l'étude ou illisibles. */
+export function emettreMargesLibres(m: FreeMargins | null | undefined): { freeMargins?: FreeMargins } {
+  if (!m || !margeLisible(m.setbackM) || !margeLisible(m.gapM)) return {};
+  if (m.setbackM === DEFAULT_FREE_MARGINS.setbackM && m.gapM === DEFAULT_FREE_MARGINS.gapM) return {};
+  return { freeMargins: { setbackM: m.setbackM, gapM: m.gapM } };
+}
+
+/** Relit `freeMargins` ; absente ou illisible (l'une des deux valeurs) ⇒ `null`, jamais une valeur devinée. */
+export function lireMargesLibres(doc: unknown): FreeMargins | null {
+  const brut = (doc as { freeMargins?: unknown } | null | undefined)?.freeMargins;
+  if (!brut || typeof brut !== 'object' || Array.isArray(brut)) return null;
+  const { setbackM, gapM } = brut as Record<string, unknown>;
+  return margeLisible(setbackM) && margeLisible(gapM) ? { setbackM, gapM } : null;
+}
+
 /** Pas de STABILITÉ du glissé libre (m) : 1 cm. Assez fin pour « gagner un panneau »,
  *  assez grossier pour que deux glissés identiques donnent le même chiffre (et que le
  *  JSON enregistré ne porte pas 14 décimales de bruit). Ce n'est PAS une lattice : le

@@ -102,7 +102,7 @@ describe('Étape Résultats — résultat complet (maquette Resultats)', () => {
     expect(within(carte).getByText(/Voir les \d+ étapes/)).toBeInTheDocument()
   })
 
-  it('tuile sans valeur servie : omise (jamais 0), sauf la consommation qui dit « — » et son motif (ACAL1631)', async () => {
+  it('tuile sans valeur servie : elle reste avec « — » et son motif, jamais un 0 (ACAL1631, ACAL1302)', async () => {
     const d = COMPLET()
     d.autoconsommation.taux_couverture = null
     d.autoconsommation.motif_absence = 'Aucune courbe de consommation horaire pour ce calepinage.'
@@ -111,7 +111,7 @@ describe('Étape Résultats — résultat complet (maquette Resultats)', () => {
     rendre()
     const tuiles = await screen.findByTestId('cal-resultats-tuiles')
     const labels = [...tuiles.querySelectorAll('.cal-res-tuile-label')].map((n) => n.textContent)
-    expect(labels).toEqual(['Production la première année', 'De la consommation', 'Pertes au total'])
+    expect(labels).toEqual(['Production la première année', 'De la consommation', 'Pertes au total', 'Écart avec PVGIS'])
     const conso = tuiles.querySelector('[data-tuile="couverture"]')
     expect(conso.querySelector('.cal-res-tuile-valeur').textContent).toBe('—')
     expect(conso).toHaveTextContent('Aucune courbe de consommation horaire pour ce calepinage.')
@@ -371,6 +371,35 @@ describe('Étape Résultats — résultat complet à la maquette v2 (ACAL1832)',
     rendre()
     await screen.findByTestId('cal-resultats-tuiles')
     expect(screen.queryByTestId('cal-res-minibarres')).toBeNull()
+  })
+
+  it('ACAL1302 — écart PVGIS non servi : la tuile reste, « — » et le motif servi ; sans motif, une phrase de repli', async () => {
+    const d = COMPLET_MAQUETTE()
+    d.validation = { ...d.validation, ecart_pct: null, motif: 'Comparaison impossible : la puissance crête diffère.' }
+    servir(d)
+    const { unmount } = rendre()
+    const tuile = (await screen.findByTestId('cal-resultats-tuiles')).querySelector('[data-tuile="ecart-pvgis"]')
+    expect(tuile).not.toBeNull()
+    expect(tuile.querySelector('.cal-res-tuile-valeur')).toHaveTextContent('—')
+    expect(tuile).toHaveTextContent('Comparaison impossible : la puissance crête diffère.')
+    unmount()
+    const sans = COMPLET_MAQUETTE()
+    sans.validation = null
+    servir(sans)
+    rendre()
+    const t2 = (await screen.findByTestId('cal-resultats-tuiles')).querySelector('[data-tuile="ecart-pvgis"]')
+    expect(t2).not.toBeNull()
+    expect(t2.querySelector('.cal-res-tuile-valeur')).toHaveTextContent('—')
+  })
+
+  it('ACAL1302 — pertes totales non servies : la tuile « Pertes au total » reste avec « — »', async () => {
+    const d = COMPLET_MAQUETTE()
+    d.production.total = { ...d.production.total, total_loss_pct: null }
+    servir(d)
+    rendre()
+    const tuile = (await screen.findByTestId('cal-resultats-tuiles')).querySelector('[data-tuile="pertes"]')
+    expect(tuile).not.toBeNull()
+    expect(tuile.querySelector('.cal-res-tuile-valeur')).toHaveTextContent('—')
   })
 
   it('Demande croisée — la tuile « Écart avec PVGIS » dit « à pertes système égales » seulement quand `pertes_totales.egales` est servi vrai', async () => {
