@@ -42,7 +42,7 @@ function useVisitesResume(filtre, actif = true) {
   useEffect(() => {
     if (!actif) return undefined
     let vivant = true
-    visitesApi.getVisitesResume(JSON.parse(cle))
+    visitesApi.getVisitesResume(JSON.parse(cle)) // parametres-requete: client, lead, installation
       .then((res) => { if (vivant) setEtat({ cle, rows: lignes(res?.data), erreur: false }) })
       .catch(() => { if (vivant) setEtat({ cle, rows: [], erreur: true }) })
     return () => { vivant = false }
