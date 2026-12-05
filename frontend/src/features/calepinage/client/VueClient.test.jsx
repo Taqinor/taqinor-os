@@ -894,6 +894,21 @@ describe('ACAL1353 — la vue client n’importe plus le moteur du toit statique
     expect(screen.queryByTestId('cal-client-moteur-echec')).toBeNull()
   })
 
+  it('un pan dont le module est introuvable : le plan garde le motif du moteur et le dit sous le dessin', async () => {
+    const { planDessus } = await import('./vueClient.helpers')
+    const { PlanDessus } = await import('./partiesClient')
+    const motif = "le panneau posé n'est plus au catalogue : choisissez-le de nouveau à l'étape Panneaux"
+    const moteur = { modulesDuDocument: () => [{ panId: 'z', quads: [], motif }, { panId: 'y', quads: [], motif }], memeTaille: () => true }
+    const plan = planDessus({ zones: [ZONE] }, moteur)
+    expect(plan.modules).toEqual([])
+    expect(plan.motifs).toEqual([motif])
+    render(<PlanDessus plan={plan} />)
+    expect(screen.getByTestId('client-plan-motif')).toHaveTextContent(/^Le panneau posé n'est plus au catalogue/)
+    cleanup()
+    render(<PlanDessus plan={planDessus({ zones: [ZONE] }, { modulesDuDocument: () => [], memeTaille: () => true })} />)
+    expect(screen.queryByTestId('client-plan-motif')).toBeNull()
+  })
+
   it('sans moteur : le plan 2D des pans seul (aucun module deviné) et des tuiles sans production ni part', async () => {
     const { planDessus, tuilesClient } = await import('./vueClient.helpers')
     const document = { zones: [ZONE] }

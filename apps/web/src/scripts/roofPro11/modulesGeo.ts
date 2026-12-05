@@ -87,7 +87,7 @@ export function modulesDuDocument(document: unknown): ModulesDuPan[] {
     } else {
       const m = catalogue.find((c) => c.id === moduleId);
       if (!m) {
-        resultat.push({ panId, quads: [], motif: `module « ${moduleId} » introuvable au catalogue du document` });
+        resultat.push({ panId, quads: [], motif: "le panneau posé n'est plus au catalogue : choisissez-le de nouveau à l'étape Panneaux" });
         continue;
       }
       if (!positif(m.longueurMm) || !positif(m.largeurMm)) {

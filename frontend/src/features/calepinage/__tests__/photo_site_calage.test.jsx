@@ -325,6 +325,24 @@ describe('ACAL529 — « Voir sur la photo » : les modules projetés par l’ho
     expect(screen.queryByTestId('cal-photo-sur-photo-bouton')).toBeNull()
   })
 
+  it('calée, modules posés mais panneau absent du catalogue : le motif, pas « Aucun module posé »', async () => {
+    layout.mockResolvedValue({
+      data: {
+        roof_layout: { zones: [{ id: 'z1', geometry: { origin: [-7.15, 33.15], panels: [{ cx: 0, cy: 0 }], moduleId: 'produit-1165', tiltDeg: 0, azimuthDeg: 0 } }], modules: [] },
+        empreinte_document: 'E0',
+      },
+    })
+    photos.mockResolvedValue({ data: { photos: [PHOTO_CALEE] } })
+    get.mockResolvedValue({ data: { contexte_geographique: null } })
+    rendre()
+    const phrase = await screen.findByTestId('cal-photo-sur-photo-vide')
+    expect(phrase).toHaveTextContent("panneau posé n'est plus au catalogue")
+    expect(phrase).toHaveTextContent('Panneaux')
+    expect(phrase).not.toHaveTextContent('Aucun module posé')
+    expect(phrase).not.toHaveTextContent('produit-1165')
+    expect(screen.queryByTestId('cal-photo-sur-photo-bouton')).toBeNull()
+  })
+
   it('calée avec des modules : le bouton ouvre la vue et la phrase « toit plat »', async () => {
     layout.mockResolvedValue({
       data: {
