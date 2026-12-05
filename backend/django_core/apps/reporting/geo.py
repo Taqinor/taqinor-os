@@ -38,7 +38,13 @@ TYPE_CHANTIER = 'chantier'
 TYPE_INSTALLE = 'installe'
 TYPE_VISITE = 'visite'
 TYPE_VISITE_TERRAIN = 'visite_terrain'  # AVIS19 — calque des VisiteTerrain
-ALL_TYPES = {TYPE_LEAD, TYPE_CHANTIER, TYPE_INSTALLE, TYPE_VISITE, TYPE_VISITE_TERRAIN}
+# Finale L5 (décision fondateur 05/12/2026) — une visite VALIDÉE reste sur la
+# carte tant que le lead n'est ni perdu ni signé (calque masqué par défaut côté
+# écran) ; celle d'un lead SIGNÉ a son propre calque, d'une autre couleur.
+TYPE_VISITE_VALIDEE = 'visite_validee'
+TYPE_VISITE_SIGNEE = 'visite_signee'
+ALL_TYPES = {TYPE_LEAD, TYPE_CHANTIER, TYPE_INSTALLE, TYPE_VISITE, TYPE_VISITE_TERRAIN,
+             TYPE_VISITE_VALIDEE, TYPE_VISITE_SIGNEE}
 
 
 def _co_filter(user):
@@ -202,6 +208,36 @@ def geo_points(request):
                 'lat': _point(le.gps_lat),
                 'lng': _point(le.gps_lng),
                 'date': vt.date_prevue.isoformat(),
+                'detail_path': f'/visites/{vt.id}',
+            })
+
+    if user.can_view_client_pii and (want(TYPE_VISITE_VALIDEE) or want(TYPE_VISITE_SIGNEE)):
+        from apps.crm import stages as stage_mod
+        from apps.visites.selectors import visites_visibles
+        validees = (visites_visibles(user)
+                    .filter(statut='validee', lead__perdu=False,
+                            lead__is_archived=False,
+                            lead__gps_lat__isnull=False,
+                            lead__gps_lng__isnull=False)
+                    .select_related('lead'))
+        for vt in validees:
+            le = vt.lead
+            signe = le.stage == stage_mod.SIGNED
+            type_point = TYPE_VISITE_SIGNEE if signe else TYPE_VISITE_VALIDEE
+            if not want(type_point):
+                continue
+            nom = f"{le.nom} {le.prenom or ''}".strip() or le.societe or '—'
+            points.append({
+                'id': f'visite-terrain-{vt.id}',
+                'type': type_point,
+                'type_label': ('Visite validée — client signé' if signe
+                               else 'Visite validée'),
+                'statut': vt.statut,
+                'statut_label': vt.get_statut_display(),
+                'label': f"Visite — {nom}",
+                'lat': _point(le.gps_lat),
+                'lng': _point(le.gps_lng),
+                'date': vt.date_prevue.isoformat() if vt.date_prevue else None,
                 'detail_path': f'/visites/{vt.id}',
             })
 
