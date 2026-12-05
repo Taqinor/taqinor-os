@@ -26,6 +26,16 @@ Historique des points précédents : `etat-archive.md`. Vague 1 (AVIS1-43) merg�
   tâches PASS ; consolidation (`gabarits/consolidation.md`) ; lanes de correction + vague 2 (annotation photo, tableau
   de bord des délais lead → visite → devis, points ouverts ci-dessous) ; couture ; CI ; critique du diff serveur ;
   merge par la file — « mergé — à déployer par toi ».
+- **11:05 UTC** — fenêtre hebdomadaire rouverte : quota 0 % (prochaine remise 12/12 11:00). Mémoire libre 0,7 Go
+  (le poste est partagé avec plusieurs autres sessions Claude : ~40 processus Python de leurs gardes, NON tués — pas
+  à nous) → toujours 2 agents à navigateur au plus ; F1 a eu des `TimeoutError` Playwright (saturation, pas un constat).
+- **Lane vague 2 `v2-delais` livrée** (agent sonnet, worktree) sur `origin/lane/avis-v2-delais` : AVIS44 `e652416169`
+  (sélecteur `delais_visites`, `GET /api/django/visites/visites/delais/?jours=30`, droit `visites_valider`, contrat
+  `delais.json`, 7 tests dans `test_vta16_leads_recherche.py`), AVIS45 `faab0576c9` (`VisitesDelaisPage.jsx`, route
+  `/visites/delais`, lien depuis la liste d'équipe), AVIS46 `d44ad5fa10` (CODEMAP). NON vérifiés par la lane :
+  `check_api_shapes.py` (bloqué > 25 min, poste saturé), `ci_guards stage-names` / `backend-lint-fast`, eslint, vitest,
+  pytest → à lancer au pli. Seuils : 2 j ouvrés terminée→validée, 3 j ouvrés validée→devis, 5 j lead sans visite.
+  À plier dans `dev-visites-l5-t1` (branche poussée, = origin/main@51378db3c au départ).
 - Points ouverts (vague 1) : darija des messages non relue par un natif ; « détail du devis » libre imprimé au compte
   rendu ; AVIS24 calque = dernière photo.
 
