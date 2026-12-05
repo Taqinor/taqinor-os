@@ -650,6 +650,23 @@ class RefusNommesTest(SimpleTestCase):
         self._nul(bloc)
         self.assertEqual(bloc['motif'], v.MOTIF_SANS_ECART)
 
+    def test_chaque_cause_d_absence_a_son_motif_en_clair(self):
+        passe = float('-inf')  # une échéance déjà dépassée
+        cas = {
+            v.MOTIF_SERIE_DEPOSEE: (object(), True, None),
+            v.MOTIF_PLUSIEURS_ORIENTATIONS: (None, False, None),
+            v.MOTIF_DELAI_ATTEINT: (None, True, passe),
+            v.MOTIF_PVGIS_SANS_REPONSE: (None, True, None),
+        }
+        for attendu, (fichier, identiques, echeance) in cas.items():
+            motif = v.motif_sans_comparaison(fichier, identiques, echeance)
+            self.assertEqual(motif, attendu)
+            bloc = v.ecart_vs_pvcalc(serie_entree(), contexte(), None,
+                                     motif_absence=motif)
+            self._nul(bloc)
+            self.assertEqual(bloc['motif'], attendu)
+            self.assertNotIn('Aucune simulation lancée', bloc['motif'])
+
     def test_une_reponse_sans_production(self):
         bloc = v.ecart_vs_pvcalc(
             serie_entree(), contexte(),
