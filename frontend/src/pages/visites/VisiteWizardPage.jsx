@@ -21,7 +21,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
-  AlertTriangle, CheckCircle2, Clock, MessageCircle, Navigation, Phone,
+  AlertTriangle, CheckCircle2, Clock, MessageCircle, Navigation, Phone, X,
 } from 'lucide-react'
 import visitesApi from '../../api/visitesApi'
 import {
@@ -124,12 +124,23 @@ function SlotTile({
     return envoyer(cle, file, geo)
   }
 
-  const supprimer = async (mediaId, filename) => {
+  const supprimer = async (mediaId, filename, p) => {
     // AERR106 — suppression DÉFINITIVE côté serveur : confirmation nommée
     // (pas d'« Annuler » différé : suppression dure).
     const ok = await confirmDelete({
       title: `Supprimer la photo « ${filename} » (${slot.libelle}) ?`,
-      description: 'Elle ne pourra pas être récupérée.',
+      description: (
+        <span className="flex items-center gap-3">
+          {p && (
+            <PhotoAnnotee
+              photo={p}
+              alt={`Photo — ${slot.libelle}`}
+              className="h-16 w-auto max-w-32 rounded-md border border-border"
+            />
+          )}
+          <span>{slot.libelle} — elle ne pourra pas être récupérée.</span>
+        </span>
+      ),
       confirmLabel: 'Supprimer',
       cancelLabel: 'Garder',
     })
@@ -147,7 +158,7 @@ function SlotTile({
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="text-sm font-medium">
-            {slot.libelle}{!slot.requis && <span className="text-muted-foreground"> (optionnel)</span>}
+            {slot.libelle}
           </p>
           {slot.guide && <p className="text-xs text-muted-foreground">{slot.guide}</p>}
           {slot.min_photos > 1 && (
@@ -157,7 +168,8 @@ function SlotTile({
           )}
         </div>
         <Badge tone={ETAT_SLOT_TONE[slot.etat] ?? 'neutral'} className="shrink-0">
-          {ETAT_SLOT_LABEL[slot.etat] ?? slot.etat}
+          {/* AVIS325 — un emplacement non requis encore vide est « Facultatif », jamais « Manquant ». */}
+          {!slot.requis && slot.etat === 'manquant' ? 'Facultatif' : (ETAT_SLOT_LABEL[slot.etat] ?? slot.etat)}
         </Badge>
       </div>
 
@@ -184,14 +196,19 @@ function SlotTile({
                   className="h-16 w-auto max-w-32 rounded-md border border-border"
                 />
               </button>
-              <button
-                type="button"
-                aria-label={`Supprimer la photo ${p.filename}`}
-                className="absolute -right-1.5 -top-1.5 grid size-5 place-items-center rounded-full bg-destructive text-[10px] text-destructive-foreground"
-                onClick={() => supprimer(p.id, p.filename)}
-              >
-                ×
-              </button>
+              {/* AVIS325 — icône discrète (zone tactile ≥ 48 px), absente en lecture seule. */}
+              {!lectureSeule && (
+                <button
+                  type="button"
+                  aria-label={`Supprimer la photo ${p.filename}`}
+                  className="absolute right-0 top-0 grid size-12 place-items-start justify-items-end"
+                  onClick={() => supprimer(p.id, p.filename, p)}
+                >
+                  <span className="m-1 grid size-5 place-items-center rounded-full bg-background/80 text-muted-foreground shadow-sm">
+                    <X size={12} strokeWidth={2} aria-hidden="true" />
+                  </span>
+                </button>
+              )}
             </div>
           ))}
         </div>
@@ -277,6 +294,19 @@ function SlotTile({
       )}
     </Card>
   )
+}
+
+// AVIS325 — avancement d'une section, DÉRIVÉ des valeurs servies : points =
+// emplacements requis + mesures renseignées + mesures manquantes ; faits =
+// points − manquants SERVEUR de la catégorie. « ✓ » quand le serveur n'en liste aucun.
+function avancementSection(c, visite) {
+  const manquants = (visite.completude?.manquants ?? []).filter((m) => m.categorie === c.categorie)
+  if (manquants.length === 0) return '✓'
+  const vides = (v) => v === null || v === undefined || v === '' || (Array.isArray(v) && v.length === 0)
+  const renseignees = Object.values(visite.mesures?.[c.categorie] ?? {}).filter((v) => !vides(v)).length
+  const total = c.slots.filter((sl) => sl.requis).length
+    + renseignees + manquants.filter((m) => m.type === 'mesure').length
+  return `${Math.max(total - manquants.length, 0)}/${Math.max(total, manquants.length)}`
 }
 
 // AVIS324 — les liens servis par `liens` (lead, fiche client, devis) ; un lien
@@ -414,6 +444,17 @@ export default function VisiteWizardPage() {
     window.requestAnimationFrame?.(() => {
       document.querySelector(`[data-testid="visite-slot-${prochain.code}"]`)
         ?.scrollIntoView?.({ block: 'start' })
+    })
+  }
+
+  // AVIS325 — un manquant touché ouvre sa section et fait défiler jusqu'à l'élément.
+  const aller = (m) => {
+    if (m.categorie) setCategorieActive(m.categorie)
+    window.requestAnimationFrame?.(() => {
+      const cible = (m.type === 'mesure' && document.getElementById(`visite-mesure-${m.categorie}-${m.code}`))
+        || document.querySelector(`[data-testid="visite-slot-${m.code}"]`)
+        || document.getElementById('visite-sections')
+      cible?.scrollIntoView?.({ block: 'center' })
     })
   }
 
@@ -689,12 +730,18 @@ export default function VisiteWizardPage() {
         <VisiteHistoriquePanel leadId={visite.lead} visiteCouranteId={visite.id} />
 
         <Tabs value={categorieActive} onValueChange={setCategorieActive} className="mt-3" id="visite-sections">
-          <TabsList className="flex-wrap">
+          {/* AVIS325 — une seule ligne défilante ; chaque section dit son avancement en texte. */}
+          <TabsList className="max-w-full flex-nowrap justify-start overflow-x-auto">
             {categories.map((c) => (
-              <TabsTrigger key={c.categorie} value={c.categorie}>{c.libelle}</TabsTrigger>
+              <TabsTrigger
+                key={c.categorie} value={c.categorie} aria-label={c.libelle}
+                className="min-h-12 shrink-0 whitespace-nowrap"
+              >
+                {c.libelle} {avancementSection(c, visite)}
+              </TabsTrigger>
             ))}
           </TabsList>
-          {categories.map((c) => (
+          {categories.map((c, ic) => (
             // ACVI57 — monté même inactif (patron VX105) : la saisie non enregistrée
             // survit au changement d'onglet.
             <TabsContent key={c.categorie} value={c.categorie} forceMount hidden={categorieActive !== c.categorie} className="space-y-3 pt-3">
@@ -735,6 +782,14 @@ export default function VisiteWizardPage() {
                   </p>
                 </div>
               )}
+              {categories[ic + 1] && (
+                <Button
+                  type="button" variant="outline" className="min-h-12 w-full"
+                  onClick={() => { setCategorieActive(categories[ic + 1].categorie) }}
+                >
+                  Section suivante : {categories[ic + 1].libelle}
+                </Button>
+              )}
             </TabsContent>
           ))}
         </Tabs>
@@ -744,7 +799,11 @@ export default function VisiteWizardPage() {
             <p className="font-medium">Il manque encore :</p>
             <ul className="mt-1 list-disc pl-5">
               {manquants.map((m, i) => (
-                <li key={`${m.type}-${m.categorie}-${m.code ?? i}`}>{m.libelle}</li>
+                <li key={`${m.type}-${m.categorie}-${m.code ?? i}`}>
+                  <button type="button" className="min-h-12 text-left underline" onClick={() => aller(m)}>
+                    {m.libelle}
+                  </button>
+                </li>
               ))}
             </ul>
           </div>

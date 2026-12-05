@@ -387,7 +387,7 @@ describe('VisiteWizardPage — AGR422 (gabarit point_eau)', () => {
     getVisite.mockResolvedValue({ data: POINT_EAU })
     withProviders()
     await screen.findByText('Visite de relevé du point d’eau')
-    const onglets = screen.getAllByRole('tab').map((t) => t.textContent)
+    const onglets = screen.getAllByRole('tab').map((t) => t.getAttribute('aria-label'))
     expect(onglets).toEqual(POINT_EAU.checklist.map((c) => c.libelle))
   })
 
@@ -524,7 +524,7 @@ describe('VisiteWizardPage — CIQ609 (gabarit ci)', () => {
   it('l’ordre des onglets suit la checklist servie', async () => {
     withProviders()
     await screen.findByText('Visite technique — site professionnel')
-    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(CATEGORIES_CI)
+    expect(screen.getAllByRole('tab').map((t) => t.getAttribute('aria-label'))).toEqual(CATEGORIES_CI)
   })
 
   it('ajoute une 2e zone de toiture et enregistre les deux, sans arrondir un nombre tapé', async () => {
@@ -848,7 +848,7 @@ describe('VisiteWizardPage — CIQ661 (supplément MT)', () => {
   it('MT servi : les catégories du supplément s’affichent, dans l’ordre servi', async () => {
     withProviders()
     await screen.findByText('Visite technique — site professionnel')
-    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual([
+    expect(screen.getAllByRole('tab').map((t) => t.getAttribute('aria-label'))).toEqual([
       ...Object.keys(contrat.gabarit_ci), ...CATEGORIES_MT,
     ])
   })
@@ -1422,5 +1422,60 @@ describe('VisiteWizardPage — AVIS324 (en-tête de la visite)', () => {
     await screen.findByTestId('visite-entete')
     expect(screen.queryByRole('button', { name: 'Compte rendu PDF' })).not.toBeInTheDocument()
     expect(screen.getByText('Facultatif — aide le bureau d’études à placer les panneaux')).toBeInTheDocument()
+  })
+})
+
+/* AVIS325 — sections : avancement par section, « Section suivante », manquants
+   touchables, « Facultatif », suppression de photo discrète. */
+describe('VisiteWizardPage — AVIS325 (sections de la visite)', () => {
+  it('chaque onglet dit son avancement en texte (« Toiture 8/9 », « Cheminement des câbles ✓ »)', async () => {
+    withProviders()
+    const toiture = await screen.findByRole('tab', { name: 'Toiture' })
+    expect(toiture).toHaveTextContent('Toiture 8/9')
+    expect(screen.getByRole('tab', { name: 'Tableau électrique' })).toHaveTextContent(/Tableau électrique \d+\/\d+/)
+    expect(screen.getByRole('tab', { name: 'Cheminement des câbles' })).toHaveTextContent('Cheminement des câbles ✓')
+  })
+
+  it('« Section suivante : <nom> » ouvre la suivante dans l’ordre servi', async () => {
+    const user = userEvent.setup()
+    withProviders()
+    await screen.findByRole('tab', { name: 'Toiture' })
+    await user.click(screen.getByRole('button', { name: /Section suivante : Tableau électrique/ }))
+    expect(screen.getByRole('tab', { name: 'Tableau électrique' })).toHaveAttribute('aria-selected', 'true')
+  })
+
+  it('un manquant est un bouton qui ouvre sa section', async () => {
+    const user = userEvent.setup()
+    withProviders()
+    const bloc = await screen.findByTestId('visite-manquants')
+    await user.click(within(bloc).getByRole('button', { name: 'Largeur du mur libre (cm)' }))
+    expect(screen.getByRole('tab', { name: 'Emplacement onduleur' })).toHaveAttribute('aria-selected', 'true')
+  })
+
+  it('emplacement non requis : « Facultatif », jamais « Manquant »', async () => {
+    const user = userEvent.setup()
+    withProviders()
+    await screen.findByRole('tab', { name: 'Toiture' })
+    await user.click(screen.getByRole('tab', { name: 'Cheminement des câbles' }))
+    const tuile = screen.getByTestId('visite-slot-cheminement_parcours')
+    expect(within(tuile).getByText('Facultatif')).toBeInTheDocument()
+    expect(within(tuile).queryByText('Manquant')).not.toBeInTheDocument()
+  })
+
+  it('suppression de photo : icône discrète ≥ 48 px, absente en lecture seule, confirmation avec vignette', async () => {
+    const user = userEvent.setup()
+    const { unmount } = withProviders()
+    const croix = await screen.findByRole('button', { name: 'Supprimer la photo toit-1.jpg' })
+    expect(croix.className).toContain('size-12')
+    expect(croix.className).not.toContain('bg-destructive')
+    await user.click(croix)
+    const boite = await screen.findByRole('alertdialog')
+    expect(within(boite).getByRole('img', { name: /Vue générale du toit/ })).toBeInTheDocument()
+    await user.click(within(boite).getByRole('button', { name: 'Garder' }))
+    unmount()
+    getVisite.mockResolvedValue({ data: { ...VISITE_INCOMPLETE, modifiable: false, raison_lecture_seule: 'Visite validée.' } })
+    withProviders()
+    await screen.findByTestId('visite-slot-toiture_vue_generale')
+    expect(screen.queryByRole('button', { name: /Supprimer la photo/ })).not.toBeInTheDocument()
   })
 })
