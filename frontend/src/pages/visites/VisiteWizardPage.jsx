@@ -182,7 +182,7 @@ function SlotTile({
       {slot.photos.length > 0 && (
         <div className="mt-2 flex flex-wrap gap-2" aria-label={`Photos — ${slot.libelle}`}>
           {slot.photos.map((p) => (
-            <div key={p.id} className="relative">
+            <div key={p.id} className="flex flex-col items-center gap-1">
               {/* AVIS44 — toucher la vignette ouvre l'annotation ; la vignette
                   garde le cadrage de la photo pour que la couche tombe juste. */}
               <button
@@ -196,15 +196,16 @@ function SlotTile({
                   className="h-16 w-auto max-w-32 rounded-md border border-border"
                 />
               </button>
-              {/* AVIS325 — icône discrète (zone tactile ≥ 48 px), absente en lecture seule. */}
+              {/* AVIS325 — icône discrète (zone tactile ≥ 48 px), absente en lecture seule.
+                  T2/E3 : SOUS la vignette (plus en absolu) — elle ne recouvre plus le centre du bouton « Annoter ». */}
               {!lectureSeule && (
                 <button
                   type="button"
                   aria-label={`Supprimer la photo ${p.filename}`}
-                  className="absolute right-0 top-0 grid size-12 place-items-start justify-items-end"
+                  className="grid size-12 place-items-center"
                   onClick={() => supprimer(p.id, p.filename, p)}
                 >
-                  <span className="m-1 grid size-5 place-items-center rounded-full bg-background/80 text-muted-foreground shadow-sm">
+                  <span className="grid size-6 place-items-center rounded-full bg-background/80 text-muted-foreground shadow-sm">
                     <X size={12} strokeWidth={2} aria-hidden="true" />
                   </span>
                 </button>
