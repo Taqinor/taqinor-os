@@ -820,6 +820,15 @@ describe('Lot 21 — le sens de pose choisi suit son pan', () => {
     }
   });
 
+  it('pan plat neuf : AUCUNE épingle de l’ancien pan (famille, inclinaison, azimut, marge, sens) ne pilote plus le pavage', () => {
+    const ctx = sens([zone('A', { roofType: 'flat' }), zone('B', { roofType: 'flat' })]);
+    for (const axe of ['family', 'tilt', 'azimuth', 'margin', 'orient'] as const) ctx.pinned.add(axe);
+    ctx.sel = { family: 'eastwest', tilt: 10, orient: 'portrait', azimuth: 'aligned', margin: 'remove' } as typeof ctx.sel;
+    repartirSansSensChoisi(ctx);
+    expect([...ctx.pinned]).toEqual([]);
+    expect(ctx.sel).toEqual({ family: 'south', tilt: 'reco', orient: 'auto', azimuth: 'south', margin: 'keep' });
+  });
+
   it('enregistrer puis relire garde le sens de chaque pan ; un pan jamais choisi n’en reçoit aucun', () => {
     const ctx = sens([zone('A', { roofType: 'flat' }), zone('B', { orientationChoisie: 'landscape' }), zone('C')]);
     expect((serializeLayout(ctx).zones[1] as { orientationChoisie?: string }).orientationChoisie).toBe('landscape');
