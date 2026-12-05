@@ -858,7 +858,7 @@ class PagesDixOnzeTest(unittest.TestCase):
         self.assertGreater(len(lignes), 4)  # le long motif est réparti
         for ligne in lignes:
             self.assertLessEqual(len(ligne), CARACTERES_LIGNE + len(' kWh'), ligne)
-        self.assertIn('6 380,0 kWh', self._svg())
+        self.assertIn('6 380 kWh', self._svg())
 
     def test_schema_et_table_tiennent_dans_la_page(self):
         from apps.calepinage.services.rapport.pertes import CSS_SECTION
