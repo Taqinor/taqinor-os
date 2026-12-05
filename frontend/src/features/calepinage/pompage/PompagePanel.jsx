@@ -108,6 +108,15 @@ const PHRASE_ALERTE = {
   plafond_forage: 'Le forage ne donne pas assez d\'eau pour ce besoin',
 }
 
+/* Lot 20 — les couleurs d'un verdict suivent les jetons du thème (clair ET
+   sombre, `design/tokens.css`), comme `electrique/ControleChaine.jsx` : jamais
+   une teinte pâle faite pour un fond sombre (`text-amber-200`…), illisible sur
+   la carte blanche du thème clair. `warning-text` est la variante TEXTE
+   (contraste AA sur blanc), qui vaut `warning` en sombre. */
+const COULEUR_OK = 'text-success-text'
+const COULEUR_REFUS = 'text-destructive'
+const COULEUR_A_VERIFIER = 'text-warning-text'
+
 /* T4-U3-012 — les valeurs de pompage DÉCLARÉES sur le lead (`design-context › prefill_lead.pompage`, clé = clé du
    champ) : `{cle: {valeur, libelle}}`, seulement celles qui ont une valeur. `{}` sans lead. Rien n'est écrit au lead. */
 const CLES_PREFILL = ['niveau_statique_m', 'hmt_saisie', 'debit_exploitation_m3h', 'debit_souhaite_m3h']
@@ -138,7 +147,7 @@ function Champ({ cle, label, type = 'number', valeurSaisie, erreur, alertes = []
       {mention && <span className="mt-1 block text-xs text-muted-foreground" data-testid={`cal-pompage-repris-${cle}`}>{mention}</span>}
       {alertes.map((a) => (
         <span key={a.code} data-testid={`cal-pompage-alerte-${a.code}`} role="alert"
-          className="mt-1 block text-xs text-amber-200">
+          className={`mt-1 block text-xs ${COULEUR_A_VERIFIER}`}>
           {PHRASE_ALERTE[a.code] ? `${PHRASE_ALERTE[a.code]}. ` : ''}{a.message}
         </span>
       ))}
@@ -147,7 +156,7 @@ function Champ({ cle, label, type = 'number', valeurSaisie, erreur, alertes = []
           id={`cal-pompage-erreur-${cle}`}
           data-testid={`cal-pompage-erreur-${cle}`}
           role="alert"
-          className="mt-1 block text-xs text-red-300"
+          className={`mt-1 block text-xs ${COULEUR_REFUS}`}
         >
           {erreur}
         </span>
@@ -379,9 +388,9 @@ function LignePompes({ bloc }) {
   if (!bloc) return null
   const demande = `${uneDecimale(bloc.kw_demande)} kW demandés sur ${uneDecimale(bloc.kw_variateur)} kW`
   const [texte, couleur] = {
-    conforme: [`${demande} : conforme (réserve ${uneDecimale(bloc.reserve_kw)} kW)`, 'text-emerald-300'],
-    depasse: [`${demande} : le variateur est trop petit`, 'text-red-300'],
-  }[bloc.verdict] ?? [bloc.motif ? `À vérifier : ${bloc.motif}` : 'À vérifier : kW de plaque ou mode non saisi', 'text-amber-200']
+    conforme: [`${demande} : conforme (réserve ${uneDecimale(bloc.reserve_kw)} kW)`, COULEUR_OK],
+    depasse: [`${demande} : le variateur est trop petit`, COULEUR_REFUS],
+  }[bloc.verdict] ?? [bloc.motif ? `À vérifier : ${bloc.motif}` : 'À vérifier : kW de plaque ou mode non saisi', COULEUR_A_VERIFIER]
   return (
     <div className={`mt-2 text-sm ${couleur}`} data-testid="cal-pompage-pompes">
       <p>{texte}</p>
@@ -393,8 +402,8 @@ function LignePompes({ bloc }) {
 /* ACAL811 — le verdict de la chaîne servi (`chaines_variateur`) : icône ET
    mot, jamais un vert par défaut ; le motif chiffré du serveur suit. */
 const ETAT_CHAINE = {
-  conforme: ['✔ Conforme', 'text-emerald-300'],
-  hors_fenetre: ['✖ Hors fenêtre', 'text-red-300'],
+  conforme: ['✔ Conforme', COULEUR_OK],
+  hors_fenetre: ['✖ Hors fenêtre', COULEUR_REFUS],
 }
 
 function phraseChaine(motif) {
@@ -409,7 +418,7 @@ function phraseChaine(motif) {
 
 function VerdictChaines({ chaines }) {
   if (!chaines) return null
-  const [etat, couleur] = ETAT_CHAINE[chaines.verdict] ?? ['⚠ À vérifier', 'text-amber-200']
+  const [etat, couleur] = ETAT_CHAINE[chaines.verdict] ?? ['⚠ À vérifier', COULEUR_A_VERIFIER]
   const t = chaines.temperatures ?? {}
   const fenetre = chaines.fenetre
   return (
@@ -435,9 +444,9 @@ function VerdictChaines({ chaines }) {
    jamais envoyé) et la ligne du verdict servi (`appoint_variateur`). */
 const APPOINTS = [['', 'Pas d’appoint'], ['reseau', 'Réseau'], ['groupe', 'Groupe']]
 const ETAT_APPOINT = {
-  conforme: ['Conforme', 'text-emerald-300'],
-  vmp_sous_bus: ['Le champ ne passe pas au-dessus du bus : l’appoint fait tout le travail', 'text-red-300'],
-  voc_au_dessus_limite: ['Tension trop haute à froid', 'text-red-300'],
+  conforme: ['Conforme', COULEUR_OK],
+  vmp_sous_bus: ['Le champ ne passe pas au-dessus du bus : l’appoint fait tout le travail', COULEUR_REFUS],
+  voc_au_dessus_limite: ['Tension trop haute à froid', COULEUR_REFUS],
 }
 
 function ChoixAppoint({ choisi = '', onChange }) {
@@ -457,7 +466,7 @@ function VerdictAppoint({ bloc }) {
   const bus = bloc.motif?.includes('var_bus_dc_redresse_v')
   const [texte, couleur] = ETAT_APPOINT[bloc.verdict] ?? [bus
     ? 'À vérifier : tension redressée du bus non publiée sur la fiche du variateur'
-    : `À vérifier : ${bloc.motif ?? 'donnée manquante'}`, 'text-amber-200']
+    : `À vérifier : ${bloc.motif ?? 'donnée manquante'}`, COULEUR_A_VERIFIER]
   return (
     <div className={`mt-2 text-sm ${couleur}`} data-testid="cal-pompage-appoint">
       <p>Appoint : le variateur est alimenté par le réseau ou un groupe en plus des panneaux</p>
@@ -536,7 +545,7 @@ export default function PompagePanel({ calepinageId: idPropose }) {
         <p
           role="alert"
           data-testid="cal-pompage-bandeau"
-          className="mt-3 rounded border border-red-400/40 bg-red-500/10 px-3 py-2 text-sm text-red-200"
+          className={`mt-3 rounded border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm ${COULEUR_REFUS}`}
         >
           Dimensionnement incomplet — à renseigner :{' '}
           {champsFautifs.map((cle, i) => (
@@ -553,7 +562,7 @@ export default function PompagePanel({ calepinageId: idPropose }) {
       )}
       {refus && (
         <p role="alert" data-testid="cal-pompage-refus"
-          className="mt-3 text-sm text-red-300">{refus}</p>
+          className={`mt-3 text-sm ${COULEUR_REFUS}`}>{refus}</p>
       )}
 
       <form onSubmit={calculer} noValidate data-testid="cal-pompage-form">
@@ -663,7 +672,7 @@ export default function PompagePanel({ calepinageId: idPropose }) {
           {(resultat.avertissements ?? []).length > 0 && (
             <ul className="mt-4 space-y-1" data-testid="cal-pompage-avertissements">
               {resultat.avertissements.map((texte) => (
-                <li key={texte} className="text-xs text-amber-200">{texte}</li>
+                <li key={texte} className={`text-xs ${COULEUR_A_VERIFIER}`}>{texte}</li>
               ))}
             </ul>
           )}

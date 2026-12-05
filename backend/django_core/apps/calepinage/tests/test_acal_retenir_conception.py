@@ -267,6 +267,44 @@ class PlanDePoseDuDevisTest(SimpleTestCase):
         self.assertIsNotNone(plan['svg'])
         self.assertEqual(plan['motif'], '')
 
+    @staticmethod
+    def _range_par_le_devis(roof_layout):
+        """Le VRAI ``Devis.roof_layout`` : le document du calepinage rangé par
+        ``_calepinage_range`` (``_pans_geometry`` et ``_designations``
+        ajoutées), comme ``build_devis_from_layout`` le fige."""
+        from apps.ventes.domain.creation_calepinage import _calepinage_range
+
+        vendu, _etude = _calepinage_range(
+            roof_layout, {'pans': [{'label': 'Pan 1', 'pente': 10}]}, None,
+            designations={'module': 'Module de test'})
+        return vendu
+
+    def test_layout_range_par_le_devis_et_inchange_rend_le_svg(self):
+        from apps.calepinage.services.asbuilt import SOURCE_DEVIS_ACCEPTE
+
+        calepinage = _calepinage_de_pose()
+        vendu = self._range_par_le_devis(calepinage.roof_layout)
+        self.assertIn('_pans_geometry', vendu)
+        self.assertIn('_designations', vendu)
+        plan = self._appeler(
+            calepinage, conception=(vendu, SOURCE_DEVIS_ACCEPTE))
+        self.assertEqual(plan['motif'], '')
+        self.assertIn('<svg', plan['svg'])
+
+    def test_vraie_modification_apres_le_rangement_rend_le_motif(self):
+        from apps.calepinage.services.asbuilt import SOURCE_DEVIS_ACCEPTE
+        from apps.calepinage.selectors_chantier import (
+            MOTIF_CONCEPTION_CHANGEE,
+        )
+
+        calepinage = _calepinage_de_pose()
+        vendu = dict(self._range_par_le_devis(calepinage.roof_layout),
+                     scenario='conception-vendue-differente')
+        plan = self._appeler(
+            calepinage, conception=(vendu, SOURCE_DEVIS_ACCEPTE))
+        self.assertIsNone(plan['svg'])
+        self.assertEqual(plan['motif'], MOTIF_CONCEPTION_CHANGEE)
+
     def test_document_sans_geometrie_nomme_son_motif(self):
         from apps.calepinage.services.planche import PlancheRefusee
 
@@ -335,13 +373,27 @@ class PointsDeControlePoseTest(SimpleTestCase):
         self.assertIn('entrée MPPT 2', rendu['points'][2]['libelle'])
         self.assertEqual(rendu['points'][1]['source'], 'affectation')
 
-    def test_l_ordre_est_celui_de_l_affectation_pas_un_tri(self):
-        affectation = ([_ligne('z1#13', 'Sud', 2, 2)]
-                       + [_ligne('z1#1', 'Sud', 1, 1)])
+    def test_les_chaines_sont_rangees_par_numero(self):
+        # Lot 20 (ACAL597) — l'affectation publiée émet la chaîne 2 d'abord
+        # (par pan, puis par rang) : la check-list montre Chaîne 1 puis 2.
+        affectation = ([_ligne('z1#%d' % n, 'Sud', 2, 1) for n in (4, 5, 6)]
+                       + [_ligne('z1#%d' % n, 'Sud', 1, 1) for n in (1, 2, 3)])
         libelles = [p['libelle'] for p in self._appeler(
             affectation, systeme=False)['points']]
-        self.assertTrue(libelles[0].startswith('Chaîne 2'))
-        self.assertTrue(libelles[1].startswith('Chaîne 1'))
+        self.assertTrue(libelles[0].startswith('Chaîne 1 : 3 modules, du n°1 '
+                                               'au n°3'), libelles)
+        self.assertTrue(libelles[1].startswith('Chaîne 2 : 3 modules, du n°4 '
+                                               'au n°6'), libelles)
+
+    def test_rangement_par_onduleur_mppt_puis_chaine_numerique(self):
+        affectation = ([_ligne('z1#30', 'Sud', 10, 1, 2)]
+                       + [_ligne('z1#20', 'Sud', 3, 2, 1)]
+                       + [_ligne('z1#10', 'Sud', 2, 1, 1)]
+                       + [_ligne('z1#11', 'Sud', 9, 1, 2)])
+        libelles = [p['libelle'] for p in self._appeler(
+            affectation, systeme=False)['points']]
+        self.assertEqual([libelle.split(' :')[0] for libelle in libelles],
+                         ['Chaîne 2', 'Chaîne 3', 'Chaîne 9', 'Chaîne 10'])
 
     def test_sans_systeme_une_omission_nommee(self):
         rendu = self._appeler(_deux_chaines(), systeme=False)
