@@ -110,6 +110,12 @@
     "ACAL859",
     "ACAL959",
     "ACAL511",
+    "ACAL697",
+    "ACAL687",
+    "ACAL566",
+    "ACAL902",
+    "ACAL721",
+    "ACAL572",
     "ACAL607",
     "ACAL610",
     "ACAL585",
@@ -134,12 +140,8 @@
     "ACAL725",
     "ACAL529",
     "ACAL628",
-    "ACAL572",
-    "ACAL697",
-    "ACAL687",
-    "ACAL566",
-    "ACAL902",
-    "ACAL721"
+    "ACAL811",
+    "ACAL667"
   ],
   "couvre_avec_ecart": [],
   "etapes": [
@@ -1308,6 +1310,29 @@
     {
       "id": "L12.51",
       "taches": [
+        "ACAL811",
+        "ACAL667"
+      ],
+      "verdict": "PASS",
+      "base_verdict": null,
+      "corps": "PASS",
+      "trace": "docs/audits/acceptation/ACAL/traces/2026-12-05/preuves-R34.md",
+      "oracles": {
+        "1": "NA",
+        "2": "NA",
+        "3": "NA",
+        "4": "NA",
+        "5": "NA",
+        "6": "NA",
+        "7": "NA",
+        "8": "NA",
+        "9": "NA",
+        "10": "NA"
+      }
+    },
+    {
+      "id": "L12.52",
+      "taches": [
         "ACAL607",
         "ACAL610",
         "ACAL585"
@@ -1330,7 +1355,7 @@
       }
     },
     {
-      "id": "L12.52",
+      "id": "L12.53",
       "taches": [
         "ACAL458",
         "ACAL948"
@@ -1353,7 +1378,7 @@
       }
     },
     {
-      "id": "L12.53",
+      "id": "L12.54",
       "taches": [
         "ACAL429",
         "ACAL442"
@@ -1376,7 +1401,7 @@
       }
     },
     {
-      "id": "L12.54",
+      "id": "L12.55",
       "taches": [
         "ACAL733",
         "ACAL736",
@@ -1401,7 +1426,7 @@
       }
     },
     {
-      "id": "L12.55",
+      "id": "L12.56",
       "taches": [
         "ACAL1321",
         "ACAL1610",
@@ -1428,7 +1453,7 @@
       }
     },
     {
-      "id": "L12.56",
+      "id": "L12.57",
       "taches": [
         "ACAL1814",
         "ACAL1739"
@@ -1451,7 +1476,7 @@
       }
     },
     {
-      "id": "L12.57",
+      "id": "L12.58",
       "taches": [
         "ACAL1269"
       ],
@@ -1473,7 +1498,7 @@
       }
     },
     {
-      "id": "L12.58",
+      "id": "L12.59",
       "taches": [
         "ACAL957"
       ],
@@ -1495,7 +1520,7 @@
       }
     },
     {
-      "id": "L12.59",
+      "id": "L12.60",
       "taches": [
         "ACAL725",
         "ACAL529",
