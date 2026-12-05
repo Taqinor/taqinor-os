@@ -1,0 +1,57 @@
+# ATST3-mutant — rejeu mutant, conteneur acc-test (copie jetable git archive HEAD, base test_erp_acc --keepdb), 2026-12-05T01:28:37Z
+## commande : (cd backend/django_core) python manage.py test apps.stock.tests_fg.TestFG55FacturePDF.test_pdf_refuse_aux_roles_livres_sans_prix_achat --keepdb --noinput -v 1
+## VERT sans mutant
+Found 1 test(s).
+Using existing test database for alias 'default'...
+Ran 1 test in 1.073s
+OK
+## MUTANT
+MUTANT applique dans apps/stock/views/facture_fournisseur.py :
+  - from authentication.permissions import (
+  + from authentication.permissions import IsResponsableOrAdmin
+from authentication.permissions import (
+MUTANT applique dans apps/stock/views/facture_fournisseur.py :
+  -         elif self.action == 'destroy':
+            return [IsAdminRole()]
+        return [IsAdminRole()]
+  +         elif self.action == 'destroy':
+            return [IsAdminRole()]
+        elif self.action == 'pdf':
+            return [IsResponsableOrAdmin()]
+        return [IsAdminRole()]
+## ROUGE attendu avec mutant
+Found 1 test(s).
+Using existing test database for alias 'default'...
+FAIL: test_pdf_refuse_aux_roles_livres_sans_prix_achat (apps.stock.tests_fg.TestFG55FacturePDF.test_pdf_refuse_aux_roles_livres_sans_prix_achat) (role='Commercial', base='stock')
+  File "/srv/repo/backend/django_core/apps/stock/tests_fg.py", line 376, in test_pdf_refuse_aux_roles_livres_sans_prix_achat
+AssertionError: 200 != 403
+FAIL: test_pdf_refuse_aux_roles_livres_sans_prix_achat (apps.stock.tests_fg.TestFG55FacturePDF.test_pdf_refuse_aux_roles_livres_sans_prix_achat) (role='Commercial', base='achats')
+  File "/srv/repo/backend/django_core/apps/stock/tests_fg.py", line 376, in test_pdf_refuse_aux_roles_livres_sans_prix_achat
+AssertionError: 200 != 403
+FAIL: test_pdf_refuse_aux_roles_livres_sans_prix_achat (apps.stock.tests_fg.TestFG55FacturePDF.test_pdf_refuse_aux_roles_livres_sans_prix_achat) (role='Commercial responsable', base='stock')
+  File "/srv/repo/backend/django_core/apps/stock/tests_fg.py", line 376, in test_pdf_refuse_aux_roles_livres_sans_prix_achat
+AssertionError: 200 != 403
+FAIL: test_pdf_refuse_aux_roles_livres_sans_prix_achat (apps.stock.tests_fg.TestFG55FacturePDF.test_pdf_refuse_aux_roles_livres_sans_prix_achat) (role='Commercial responsable', base='achats')
+  File "/srv/repo/backend/django_core/apps/stock/tests_fg.py", line 376, in test_pdf_refuse_aux_roles_livres_sans_prix_achat
+AssertionError: 200 != 403
+FAIL: test_pdf_refuse_aux_roles_livres_sans_prix_achat (apps.stock.tests_fg.TestFG55FacturePDF.test_pdf_refuse_aux_roles_livres_sans_prix_achat) (role='Technicien', base='stock')
+  File "/srv/repo/backend/django_core/apps/stock/tests_fg.py", line 376, in test_pdf_refuse_aux_roles_livres_sans_prix_achat
+AssertionError: 200 != 403
+FAIL: test_pdf_refuse_aux_roles_livres_sans_prix_achat (apps.stock.tests_fg.TestFG55FacturePDF.test_pdf_refuse_aux_roles_livres_sans_prix_achat) (role='Technicien', base='achats')
+  File "/srv/repo/backend/django_core/apps/stock/tests_fg.py", line 376, in test_pdf_refuse_aux_roles_livres_sans_prix_achat
+AssertionError: 200 != 403
+FAIL: test_pdf_refuse_aux_roles_livres_sans_prix_achat (apps.stock.tests_fg.TestFG55FacturePDF.test_pdf_refuse_aux_roles_livres_sans_prix_achat) (role='Technicien responsable', base='stock')
+  File "/srv/repo/backend/django_core/apps/stock/tests_fg.py", line 376, in test_pdf_refuse_aux_roles_livres_sans_prix_achat
+AssertionError: 200 != 403
+FAIL: test_pdf_refuse_aux_roles_livres_sans_prix_achat (apps.stock.tests_fg.TestFG55FacturePDF.test_pdf_refuse_aux_roles_livres_sans_prix_achat) (role='Technicien responsable', base='achats')
+  File "/srv/repo/backend/django_core/apps/stock/tests_fg.py", line 376, in test_pdf_refuse_aux_roles_livres_sans_prix_achat
+AssertionError: 200 != 403
+FAIL: test_pdf_refuse_aux_roles_livres_sans_prix_achat (apps.stock.tests_fg.TestFG55FacturePDF.test_pdf_refuse_aux_roles_livres_sans_prix_achat) (role='Responsable', base='stock')
+  File "/srv/repo/backend/django_core/apps/stock/tests_fg.py", line 376, in test_pdf_refuse_aux_roles_livres_sans_prix_achat
+AssertionError: 200 != 403
+FAIL: test_pdf_refuse_aux_roles_livres_sans_prix_achat (apps.stock.tests_fg.TestFG55FacturePDF.test_pdf_refuse_aux_roles_livres_sans_prix_achat) (role='Responsable', base='achats')
+## restauration (git archive HEAD) + re-run VERT
+Found 1 test(s).
+Using existing test database for alias 'default'...
+Ran 1 test in 0.304s
+OK

@@ -1,0 +1,52 @@
+# ATST41 — rejeu mutants, conteneur acc-test (copie jetable git archive HEAD), 2026-12-05T00:31:07Z
+## VERT sans mutant : python -m unittest scripts.tests.test_check_company_fk -v
+test_depot_reel_vert (scripts.tests.test_check_company_fk.CheckCompanyFkTests.test_depot_reel_vert) ... ok
+Point fixe de `resolve_has_company` retiré ⇒ LigneFacture MISSING, échec. ... ok
+Mutant `if not ok and key not in exempt:` → `if False:` ⇒ rc 0, échec. ... ok
+Ran 3 tests in 1.321s
+OK
+
+## MUTANT 1 — scripts/check_company_fk.py:268  'if not ok and key not in exempt:' -> 'if False:'
+        if False:
+test_depot_reel_vert (scripts.tests.test_check_company_fk.CheckCompanyFkTests.test_depot_reel_vert) ... ok
+Point fixe de `resolve_has_company` retiré ⇒ LigneFacture MISSING, échec. ... ok
+Mutant `if not ok and key not in exempt:` → `if False:` ⇒ rc 0, échec. ... FAIL
+FAIL: test_modele_metier_sans_societe_rougit (scripts.tests.test_check_company_fk.CheckCompanyFkTests.test_modele_metier_sans_societe_rougit)
+Ran 3 tests in 1.269s
+FAILED (failures=1)
+
+## apres restauration (git archive) :
+        if not ok and key not in exempt:
+
+## MUTANT 2 — retrait de la boucle de point fixe 'while changed:' de resolve_has_company (while changed: -> if False:)
+174:    while changed:
+241:    while changed:
+174:    while False:
+241:    while False:
+test_depot_reel_vert (scripts.tests.test_check_company_fk.CheckCompanyFkTests.test_depot_reel_vert) ... FAIL
+Point fixe de `resolve_has_company` retiré ⇒ LigneFacture MISSING, échec. ... 
+Point fixe de `resolve_has_company` retiré ⇒ LigneFacture MISSING, échec. ... FAIL
+Mutant `if not ok and key not in exempt:` → `if False:` ⇒ rc 0, échec. ... ok
+FAIL: test_depot_reel_vert (scripts.tests.test_check_company_fk.CheckCompanyFkTests.test_depot_reel_vert)
+FAIL: test_fk_transitive_et_exemption_passent (scripts.tests.test_check_company_fk.CheckCompanyFkTests.test_fk_transitive_et_exemption_passent) (source='class Facture(models.Model):')
+Ran 3 tests in 2.970s
+FAILED (failures=2)
+
+## apres restauration, re-run VERT :
+Ran 3 tests in 1.425s
+OK
+
+## MUTANT 2 (précis, relance) — seule la ligne 241 (boucle de resolve_has_company) : 'while changed:' -> 'while False:'  (le run ci-dessus avait aussi touché la ligne 174, autre fonction)
+    while changed:
+    while False:
+test_depot_reel_vert (scripts.tests.test_check_company_fk.CheckCompanyFkTests.test_depot_reel_vert) ... FAIL
+Point fixe de `resolve_has_company` retiré ⇒ LigneFacture MISSING, échec. ... 
+Point fixe de `resolve_has_company` retiré ⇒ LigneFacture MISSING, échec. ... FAIL
+Mutant `if not ok and key not in exempt:` → `if False:` ⇒ rc 0, échec. ... ok
+FAIL: test_depot_reel_vert (scripts.tests.test_check_company_fk.CheckCompanyFkTests.test_depot_reel_vert)
+FAIL: test_fk_transitive_et_exemption_passent (scripts.tests.test_check_company_fk.CheckCompanyFkTests.test_fk_transitive_et_exemption_passent) (source='class Facture(models.Model):')
+Ran 3 tests in 1.629s
+FAILED (failures=2)
+## apres restauration, re-run VERT :
+Ran 3 tests in 1.428s
+OK

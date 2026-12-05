@@ -1,0 +1,27 @@
+# ATST21-mutant — rejeu mutant, conteneur acc-test (copie jetable git archive HEAD, base test_erp_acc --keepdb), 2026-12-05T01:21:14Z
+## commande : (cd backend/django_core) python manage.py test apps.ventes.tests.test_qg9_variante_pct.VarianteConfigEndpointTests.test_commercial_et_viewer_livres_refuses --keepdb --noinput -v 1
+## VERT sans mutant
+Found 1 test(s).
+Using existing test database for alias 'default'...
+Ran 1 test in 4.330s
+OK
+## MUTANT
+MUTANT applique dans apps/ventes/views/devis.py :
+  - if not HasPermissionOrLegacy('parametres_modifier')().has_permission(request, self):
+  + if not HasPermissionOrLegacy('ventes_voir')().has_permission(request, self):
+## ROUGE attendu avec mutant
+Found 1 test(s).
+Using existing test database for alias 'default'...
+FAIL: test_commercial_et_viewer_livres_refuses (apps.ventes.tests.test_qg9_variante_pct.VarianteConfigEndpointTests.test_commercial_et_viewer_livres_refuses) (role='Commercial')
+  File "/srv/repo/backend/django_core/apps/ventes/tests/test_qg9_variante_pct.py", line 178, in test_commercial_et_viewer_livres_refuses
+AssertionError: 200 != 403
+FAIL: test_commercial_et_viewer_livres_refuses (apps.ventes.tests.test_qg9_variante_pct.VarianteConfigEndpointTests.test_commercial_et_viewer_livres_refuses) (role='Viewer')
+  File "/srv/repo/backend/django_core/apps/ventes/tests/test_qg9_variante_pct.py", line 178, in test_commercial_et_viewer_livres_refuses
+AssertionError: 200 != 403
+Ran 1 test in 2.302s
+FAILED (failures=2)
+## restauration (git archive HEAD) + re-run VERT
+Found 1 test(s).
+Using existing test database for alias 'default'...
+Ran 1 test in 0.287s
+OK
