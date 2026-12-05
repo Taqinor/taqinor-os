@@ -667,6 +667,26 @@ class SyntheseTest(unittest.TestCase):
                              'avertissement': None}
         self.assertIn('non calculée — Série déposée.', self.synthese(res))
 
+    def test_la_production_et_les_restes_de_la_synthese_suivent_la_langue(self):
+        from apps.calepinage.services.rapport import production, synthese
+        res = resultat()
+        fr = production.html_de_section({'resultat': res})
+        en = production.html_de_section({'resultat': res, 'langue': 'en'})
+        self.assertIn('Production annuelle P50 (kWh)', fr)
+        self.assertIn('Annual yield P50 (kWh)', en)
+        self.assertNotIn('Production annuelle', en)
+        self.assertIn('ANNUAL quantiles', en)
+        total = {'complete': False, 'mention': 'borne haute — 1 perte',
+                 'p75_kwh_motif': 'x'}
+        self.assertEqual(production.texte_non_publie(total, 'p90_kwh'),
+                         'non publié — résultat incomplet')
+        self.assertEqual(production.texte_non_publie(total, 'p90_kwh', 'en'),
+                         'not published — incomplete result')
+        verdict = {'validation': {'ecart_pct': 3.25,
+                                  'verdict': 'dans_la_tolerance'}}
+        self.assertIn('dans la tolerance', synthese._ecart(verdict))
+        self.assertIn('within tolerance', synthese._ecart(verdict, 'en'))
+
     def test_la_synthese_suit_la_garde_dans_le_rapport(self):
         page = html_du_rapport(NU, resultat=resultat(), site=SITE,
                                identite=IDENTITE, styles=STYLES)

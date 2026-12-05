@@ -190,7 +190,108 @@ LIBELLES = {
     'syn_renvoi_volumes': {
         'fr': 'voir les volumes mensuels de la section Pompage',
         'en': 'see the monthly volumes in the Pumping section'},
+    'syn_verdict_dans_la_tolerance': {'fr': 'dans la tolerance',
+                                      'en': 'within tolerance'},
+    'syn_verdict_hors_tolerance': {'fr': 'hors tolerance',
+                                   'en': 'outside tolerance'},
+    'syn_sans_onduleur': {'fr': 'aucun onduleur désigné',
+                          'en': 'no inverter selected'},
+    'syn_sans_chaine': {'fr': 'aucune chaîne calculée',
+                        'en': 'no string calculated'},
+    'syn_sans_pompage': {'fr': 'aucun dimensionnement de pompage enregistré',
+                         'en': 'no pumping sizing recorded'},
+
+    # ── ACAL756 — section « Production » du rapport d'étude ────────────────
+    'prod_non_publie': {'fr': 'non publié', 'en': 'not published'},
+    'prod_resultat_incomplet': {'fr': 'résultat incomplet',
+                                'en': 'incomplete result'},
+    'prod_p50_annuel': {'fr': 'Production annuelle P50 (kWh)',
+                        'en': 'Annual yield P50 (kWh)'},
+    'prod_specifique': {'fr': 'Productible spécifique (kWh/kWc)',
+                        'en': 'Specific yield (kWh/kWp)'},
+    'prod_mois': {'fr': 'Mois', 'en': 'Month'},
+    'prod_p50_mensuel': {'fr': 'Production P50 (kWh)',
+                         'en': 'P50 yield (kWh)'},
+    'prod_irradiation_plan': {'fr': 'Irradiation dans le plan (kWh/m²)',
+                              'en': 'In-plane irradiation (kWh/m²)'},
+    'prod_irradiation_horizontale': {
+        'fr': 'Irradiation horizontale (kWh/m²)',
+        'en': 'Horizontal irradiation (kWh/m²)'},
+    'prod_temperature': {'fr': 'Température ambiante (°C)',
+                         'en': 'Ambient temperature (°C)'},
+    'prod_pr': {'fr': 'PR', 'en': 'PR'},
+    'prod_irradiation_absente': {
+        'fr': 'Irradiation mensuelle non publiée par cette simulation : '
+              'relancez-la.',
+        'en': 'Monthly irradiation not published by this simulation: '
+              'run it again.'},
+    'prod_pan': {'fr': 'Pan', 'en': 'Roof plane'},
+    'prod_modules': {'fr': 'Modules', 'en': 'Modules'},
+    'prod_puissance': {'fr': 'Puissance (kWc)', 'en': 'Power (kWp)'},
+    'prod_annee_par_annee': {'fr': 'Production année par année',
+                             'en': 'Year-by-year yield'},
+    'prod_annee': {'fr': 'Année', 'en': 'Year'},
+    'prod_facteur': {'fr': 'Facteur', 'en': 'Factor'},
+    'prod_garantie': {'fr': 'Garantie du fabricant (%)',
+                      'en': 'Manufacturer warranty (%)'},
+    'prod_annee_rang': {'fr': "L'année est un rang, pas un millésime.",
+                        'en': 'The year is a rank, not a calendar year.'},
+    'prod_source_absente': {'fr': 'source non renseignée',
+                            'en': 'source not provided'},
+    'prod_annees': {'fr': 'années', 'en': 'years'},
+    'prod_nature_pvgis': {'fr': 'mesurée sur la série météo',
+                          'en': 'measured on the weather series'},
+    'prod_nature_societe': {'fr': 'hypothèse saisie par la société',
+                            'en': 'assumption entered by the company'},
+    'prod_nature_texte': {'fr': 'publication citée',
+                          'en': 'cited publication'},
+    'prod_p75': {'fr': 'P75 (kWh)', 'en': 'P75 (kWh)'},
+    'prod_p90': {'fr': 'P90 (kWh)', 'en': 'P90 (kWh)'},
+    'prod_p95': {'fr': 'P95 (kWh)', 'en': 'P95 (kWh)'},
+    'prod_p50': {'fr': 'P50 (kWh)', 'en': 'P50 (kWh)'},
+    'prod_variabilite': {'fr': 'Variabilité interannuelle',
+                         'en': 'Inter-annual variability'},
+    'prod_quantiles_annuels': {
+        'fr': "Les valeurs P50, P75 et P90 ci-dessus sont des quantiles "
+              "ANNUELS : elles décrivent la variabilité d'une année "
+              "d'exploitation, pas une garantie sur la durée de vie de "
+              "l'installation.",
+        'en': 'The P50, P75 and P90 values above are ANNUAL quantiles: they '
+              'describe the variability of one year of operation, not a '
+              'guarantee over the lifetime of the installation.'},
+    'prod_devis_et_simulation': {
+        'fr': 'Production — devis %s et simulation de la pose (kWh/an)',
+        'en': 'Yield — quote %s and layout simulation (kWh/year)'},
+    'prod_devis_remis': {
+        'fr': 'Production retenue par le devis %s, déjà remise au client '
+              '(kWh/an)',
+        'en': 'Yield used by quote %s, already given to the client '
+              '(kWh/year)'},
+    'prod_simulee': {
+        'fr': 'Production simulée de la pose, le chiffre le plus réaliste '
+              '(kWh/an)',
+        'en': 'Simulated yield of the layout, the most realistic figure '
+              '(kWh/year)'},
+    'prod_ecart_devis': {'fr': 'Écart simulation / devis',
+                         'en': 'Simulation / quote difference'},
 }
+
+# Les douze mois, une seule fois (production, consommation, hors réseau).
+for _numero, _long_fr, _long_en, _court_fr, _court_en in (
+        (1, 'Janvier', 'January', 'janv.', 'Jan.'),
+        (2, 'Février', 'February', 'févr.', 'Feb.'),
+        (3, 'Mars', 'March', 'mars', 'Mar.'),
+        (4, 'Avril', 'April', 'avr.', 'Apr.'),
+        (5, 'Mai', 'May', 'mai', 'May'),
+        (6, 'Juin', 'June', 'juin', 'Jun.'),
+        (7, 'Juillet', 'July', 'juil.', 'Jul.'),
+        (8, 'Août', 'August', 'août', 'Aug.'),
+        (9, 'Septembre', 'September', 'sept.', 'Sep.'),
+        (10, 'Octobre', 'October', 'oct.', 'Oct.'),
+        (11, 'Novembre', 'November', 'nov.', 'Nov.'),
+        (12, 'Décembre', 'December', 'déc.', 'Dec.')):
+    LIBELLES['mois_%d' % _numero] = {'fr': _long_fr, 'en': _long_en}
+    LIBELLES['mois_court_%d' % _numero] = {'fr': _court_fr, 'en': _court_en}
 
 
 class LibelleInconnu(KeyError):

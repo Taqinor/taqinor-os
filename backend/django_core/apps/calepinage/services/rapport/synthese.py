@@ -17,7 +17,7 @@ from decimal import Decimal
 from html import escape
 
 from . import nombre_tel_que_servi, valeur_au_chemin
-from ..documents.libelles_document import libelle
+from ..documents.libelles_document import LIBELLES, libelle
 from .champs_lisibles import motif_lisible
 from .production import mention_borne_haute, texte_non_publie
 
@@ -83,7 +83,7 @@ _CAUSES_SANS_CHAINE = ('module PV non désigné', 'module PV introuvable',
                        'module : ', 'onduleur : ')
 
 
-def _motif_sans_onduleur(resultat):
+def _motif_sans_onduleur(resultat, langue='fr'):
     """Pourquoi ``electrique.onduleurs`` est vide, LU dans les avertissements.
 
     Vide veut dire « aucune chaîne », pas « aucun onduleur » : l'onduleur
@@ -93,35 +93,38 @@ def _motif_sans_onduleur(resultat):
     chaîne absente seule."""
     servis = [str(a).strip() for a in resultat.get('avertissements') or ()]
     if any(a.startswith(_ONDULEUR_ABSENT) for a in servis):
-        return MOTIF_SANS_ONDULEUR
+        return libelle('syn_sans_onduleur', langue)
     cause = next((a for a in servis if a.startswith(_CAUSES_SANS_CHAINE)), '')
-    return '%s : %s' % (MOTIF_SANS_CHAINE, cause) if cause else MOTIF_SANS_CHAINE
+    sans_chaine = libelle('syn_sans_chaine', langue)
+    return '%s : %s' % (sans_chaine, cause) if cause else sans_chaine
 
 
 def _onduleurs(resultat, langue='fr'):
     liste = _liste_onduleurs(resultat)
     if not liste:
-        return _valeur(None, _motif_sans_onduleur(resultat), langue=langue)
+        return _valeur(None, _motif_sans_onduleur(resultat, langue),
+                       langue=langue)
     return '<br>'.join(escape('%s × %s (%s kW)' % (
         o.get('reference') or '—',
         nombre_tel_que_servi(o.get('nombre'), langue),
         nombre_tel_que_servi(o.get('taille_kw'), langue))) for o in liste)
 
 
-def _motif_sans_verdict(resultat):
+def _motif_sans_verdict(resultat, langue='fr'):
     """Le motif servi sur l'onduleur, sinon ce qui manque (ACAL1677)."""
     liste = _liste_onduleurs(resultat)
     if not liste:
-        return _motif_sans_onduleur(resultat)
+        return _motif_sans_onduleur(resultat, langue)
     return next((str(o['motif']) for o in liste if o.get('motif')),
-                MOTIF_SANS_CHAINE)
+                libelle('syn_sans_chaine', langue))
 
 
 def _controles(resultat, langue='fr'):
     verdicts = [v for v in (resultat.get('electrique') or {}).get('verdicts')
                 or () if isinstance(v, dict)]
     if not verdicts:
-        return _valeur(None, _motif_sans_verdict(resultat), langue=langue)
+        return _valeur(None, _motif_sans_verdict(resultat, langue),
+                       langue=langue)
     faux = [str(v.get('libelle') or v.get('code') or '—') for v in verdicts
             if v.get('conforme') is False]
     if not faux:
@@ -142,7 +145,7 @@ def _p50(total, cle='p50_kwh', unite=' kWh', langue='fr'):
 
 
 def _quantile(total, cle, unite, langue='fr'):
-    non_publie = texte_non_publie(total, cle)
+    non_publie = texte_non_publie(total, cle, langue)
     if non_publie is not None:
         return escape(non_publie)
     return _valeur(_present(total, cle), total.get('%s_motif' % cle),
@@ -160,8 +163,10 @@ def _ecart(resultat, langue='fr'):
     texte = '%s %%' % nombre_tel_que_servi(ecart, langue)
     verdict = validation.get('verdict')
     if verdict:
+        code = 'syn_verdict_%s' % verdict
         texte += '<span class="detail">%s</span>' % escape(
-            str(verdict).replace('_', ' '))
+            libelle(code, langue) if code in LIBELLES
+            else str(verdict).replace('_', ' '))
     return texte
 
 
@@ -208,7 +213,7 @@ def _lignes_pompage(contexte, pose, pertes):
     hmt = bloc.get('hmt') if isinstance(bloc.get('hmt'), dict) else {}
     volumes = (bloc.get('volumes') if isinstance(bloc.get('volumes'), dict)
                else {})
-    motif = None if bloc else 'aucun dimensionnement de pompage enregistré'
+    motif = None if bloc else libelle('syn_sans_pompage', langue)
     return [
         _ligne('syn_kwc', _valeur(pose.get('kwc'), unite=' kWc',
                                   langue=langue), langue),
