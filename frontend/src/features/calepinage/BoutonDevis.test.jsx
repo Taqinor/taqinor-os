@@ -38,6 +38,11 @@ import { texteBloquant } from './refusDevis'
 const DETAIL = exempleContrat('calepinage', 'calepinage_detail')
 const DETAIL_VIDE = exempleContrat('calepinage', 'calepinage_detail',
   'exemple_vide')
+// R13 — le corps que `core/idempotency.py::IdempotencyEnCours` sert À LA RACINE (`default_detail`), mot pour mot.
+const EN_COURS = {
+  detail: 'Une requête identique est déjà en cours de traitement — réessayez dans quelques secondes.',
+  code: 'idempotency_en_cours',
+}
 
 /* L'agrégat de détail arrive en PROP : il est lu UNE fois par
    `AtelierPanneaux` et descendu ici (une seule lecture, une seule vérité). */
@@ -200,23 +205,25 @@ describe('BoutonDevis (CAL38)', () => {
     expect(renvoi[2].idempotencyKey).toBe(premier[2].idempotencyKey)
   })
 
-  it('ACAL1946 — génération encore en vol (409 « en cours ») : attendre puis relire, une seule demande', async () => {
-    const attentes = []
+  it('R13 — génération encore en vol (409 « en cours ») : le refus SERVI remonte aussitôt, la clé est gardée pour le geste suivant', async () => {
     calepinageApi.calepinages.genererDevis
       .mockRejectedValueOnce({ code: 'ECONNABORTED' })
-      .mockRejectedValueOnce({ response: { status: 409, data: { code: 'idempotency_en_cours' } } })
+      .mockRejectedValueOnce({ response: { status: 409, data: EN_COURS } })
       .mockResolvedValueOnce({ data: { devis: 9, reference: 'DEV-2612-0009' } })
-    const res = await genererSansDoublon(5, {}, async (ms) => { attentes.push(ms) })
-    expect(res.data.devis).toBe(9)
-    expect(attentes.length).toBeGreaterThan(0)
+    await expect(genererSansDoublon(5, {})).rejects.toMatchObject({ response: { status: 409, data: EN_COURS } })
+    expect(calepinageApi.calepinages.genererDevis).toHaveBeenCalledTimes(2)
+    // Le geste suivant reprend la MÊME demande : le serveur rejoue la réponse mémorisée, jamais un second devis.
+    expect((await genererSansDoublon(5, {})).data.devis).toBe(9)
     const cles = new Set(calepinageApi.calepinages.genererDevis.mock.calls.map((c) => c[2].idempotencyKey))
     expect(cles.size).toBe(1)
   })
 
-  it('ACAL1946 — le serveur ne confirme jamais : une vraie erreur, sans inviter à rejouer à l’aveugle', async () => {
+  it('ACAL1946 / R13 — le serveur ne confirme jamais : UN renvoi, puis une vraie erreur, sans inviter à rejouer à l’aveugle', async () => {
     calepinageApi.calepinages.genererDevis.mockRejectedValue({ message: 'Network Error' })
-    await expect(genererSansDoublon(6, {}, async () => {})).rejects.toMatchObject({
+    await expect(genererSansDoublon(6, {})).rejects.toMatchObject({
       response: { data: { detail: MESSAGE_GENERATION_NON_CONFIRMEE } } })
+    // Chaque envoi attend jusqu'au délai du client : un seul renvoi borne l'attente à deux délais, jamais treize.
+    expect(calepinageApi.calepinages.genererDevis).toHaveBeenCalledTimes(2)
     expect(MESSAGE_GENERATION_NON_CONFIRMEE).not.toMatch(/Réessayez/)
   })
 
@@ -731,6 +738,20 @@ describe('BoutonDevis — verdict électrique (ACAL171)', () => {
   it('Lot 15 — garde : une clé interne finale encore servie est retirée du bloquant, le reste intact', () => {
     expect(texteBloquant({ code: 'X', libelle: 'justification de terre reste à cocher (terre.justification_continuite)' }))
       .toBe('justification de terre reste à cocher')
+  })
+
+  it('R13 — dérogation saisie, génération encore en vol (409 « en cours ») : le bouton se libère et dit la raison du serveur', async () => {
+    await refuser()
+    calepinageApi.calepinages.genererDevis
+      .mockRejectedValueOnce({ code: 'ECONNABORTED', message: 'timeout of 120000ms exceeded' })
+      .mockRejectedValueOnce({ response: { status: 409, data: EN_COURS } })
+    await userEvent.type(screen.getByTestId('cal-devis-motif'), CORPS.derogation_electrique.motif)
+    await userEvent.click(screen.getByTestId('cal-devis-passer-outre'))
+    expect(await screen.findByTestId('cal-devis-conflit')).toHaveTextContent(EN_COURS.detail)
+    const bouton = screen.getByTestId('cal-generer-devis')
+    expect(bouton).toBeEnabled()
+    expect(bouton).toHaveTextContent('Générer le devis')
+    expect(screen.getByTestId('cal-devis-passer-outre')).toBeEnabled()
   })
 
   it('dérogation sans motif refusée sous le champ', async () => {
