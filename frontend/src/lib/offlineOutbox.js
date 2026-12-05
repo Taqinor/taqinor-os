@@ -522,6 +522,14 @@ export function setModuleSender(sender) {
   _sender = sender || defaultSender
 }
 
+/**
+ * AVIS49 — oublie les files déjà ouvertes dans la page (les ops PERSISTÉES restent) :
+ * simule une page neuve, démarrage à froid compris (tests).
+ */
+export function oublierFilesModules() {
+  _moduleOutboxes.clear()
+}
+
 /** Outbox (mémoïsée) d'un module. Crée la file au premier accès. */
 export function getModuleOutbox(module) {
   if (!OFFLINE_MODULES.includes(module)) {
@@ -574,11 +582,13 @@ export async function queueOperation(module, opType, payload, { target, clientOp
 
 /**
  * Tente l'appel EN LIGNE d'abord ; si le réseau échoue (aucune réponse
- * serveur), met l'op en file et renvoie `{ queued: true }`. Une vraie erreur
+ * serveur, ou une passerelle 502/503/504 — AVIS50), met l'op en file et renvoie `{ queued: true }`. Une vraie erreur
  * applicative (réponse 4xx) est RELANCÉE — ce n'est pas un problème réseau,
  * l'utilisateur doit la voir. Pendant jumeau de `withOfflineFallback` (terrain),
  * généralisé aux autres modules.
  */
+const STATUTS_PASSERELLE = new Set([502, 503, 504])
+
 export async function queueIfOffline(module, onlineCall, opType, payload, { target } = {}) {
   // ADEP16 — UNE clé d'idempotence par action, générée AVANT l'appel : un timeout
   // (ECONNABORTED, aucune réponse) peut survenir APRÈS l'effet serveur ; l'op mise en
@@ -589,7 +599,10 @@ export async function queueIfOffline(module, onlineCall, opType, payload, { targ
     const data = await onlineCall(clientOpId)
     return { queued: false, data }
   } catch (err) {
-    if (err?.response) throw err // erreur applicative : jamais filée en silence
+    // AVIS50 — une PASSERELLE 502/503/504 (déploiement, proxy) n'est pas la réponse de
+    // l'application : comme un délai dépassé, l'effet a pu avoir lieu ou non → file,
+    // même clé (rejeu = `replayed`). Toute autre réponse (4xx, 500) est relancée.
+    if (err?.response && !STATUTS_PASSERELLE.has(err.response.status)) throw err
     await queueOperation(module, opType, payload, { target, clientOpId })
     return { queued: true, clientOpId }
   }
@@ -599,9 +612,10 @@ export async function queueIfOffline(module, onlineCall, opType, payload, { targ
 export async function pendingModuleOps() {
   const out = []
   for (const module of OFFLINE_MODULES) {
-    const ob = _moduleOutboxes.get(module)
-    if (!ob) continue // jamais utilisée : rien à charger (ni base à ouvrir)
-    for (const op of await ob.pending()) out.push({ ...op, module })
+    // AVIS49 — CHAQUE file est ouverte, même jamais utilisée dans cette page : à
+    // froid (page rechargée), ses ops persistées doivent être vues.
+    const ob = getModuleOutbox(module)
+    for (const op of await ob.pending().catch(() => [])) out.push({ ...op, module })
   }
   return out
 }
@@ -617,9 +631,9 @@ export async function flushModuleOutboxes() {
   let failed = 0
   let remaining = 0
   for (const module of OFFLINE_MODULES) {
-    const ob = _moduleOutboxes.get(module)
-    if (!ob) continue
-    const res = await ob.flush().catch(() => null)
+    // AVIS49 — démarrage à froid : la file est ouverte (et vidée) même si cette page
+    // n'y a encore rien mis — sinon ses ops persistées n'en partaient jamais.
+    const res = await getModuleOutbox(module).flush().catch(() => null)
     if (!res) continue
     flushed += res.flushed || 0
     failed += res.failed || 0
@@ -632,8 +646,7 @@ export async function flushModuleOutboxes() {
 /** Abandon EXPLICITE d'une op refusée (VX119) — quel que soit son module. */
 export async function discardModuleOp(clientOpId) {
   for (const module of OFFLINE_MODULES) {
-    const ob = _moduleOutboxes.get(module)
-    if (ob) await ob.discard(clientOpId)
+    await getModuleOutbox(module).discard(clientOpId) // AVIS49 — files froides comprises
   }
   _notifier()
 }
@@ -641,8 +654,8 @@ export async function discardModuleOp(clientOpId) {
 /** Purge totale (déconnexion sur terminal PARTAGÉ — patron LW45). */
 export async function purgeModuleOutboxes() {
   for (const module of OFFLINE_MODULES) {
-    const ob = _moduleOutboxes.get(module)
-    if (ob) await ob.clear().catch(() => undefined)
+    // AVIS49 — terminal partagé : une file jamais ouverte dans la page est purgée aussi.
+    await getModuleOutbox(module).clear().catch(() => undefined)
   }
   _notifier()
 }
@@ -655,9 +668,9 @@ export async function purgeModuleOutboxes() {
  */
 export async function pendingCountByTarget(module) {
   const compte = new Map()
-  const ob = _moduleOutboxes.get(module)
-  if (!ob) return compte
-  for (const op of await ob.pending()) {
+  if (!OFFLINE_MODULES.includes(module)) return compte
+  // AVIS49 — badge par ligne juste dès le montage, file froide comprise.
+  for (const op of await getModuleOutbox(module).pending()) {
     if (op.target === undefined || op.target === null) continue
     const cle = String(op.target)
     compte.set(cle, (compte.get(cle) || 0) + 1)

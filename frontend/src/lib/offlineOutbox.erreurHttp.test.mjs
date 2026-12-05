@@ -4,7 +4,9 @@
 // Run: node --test src/lib/offlineOutbox.erreurHttp.test.mjs
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { Outbox, memoryStore } from './offlineOutbox.js'
+import {
+  Outbox, memoryStore, pendingModuleOps, purgeModuleOutboxes, queueIfOffline,
+} from './offlineOutbox.js'
 
 const DETAIL = 'Vous n’avez pas la permission d’effectuer cette action.'
 const erreurHttp = (status, detail = DETAIL) => Object.assign(new Error(`HTTP ${status}`), {
@@ -116,3 +118,32 @@ test('une nouvelle op part normalement après un échec HTTP', async () => {
   assert.deepEqual(envoyes, [['c']], 'seules les ops non refusées partent')
   assert.equal((await ob.failed()).length, 2, 'les refusées restent visibles jusqu’à l’abandon')
 })
+
+// AVIS50 — une PASSERELLE 502/503/504 n'est pas la réponse de l'application : l'effet a
+// pu avoir lieu ou non, exactement comme un délai dépassé. L'op part en file avec la clé
+// déjà générée (le rejeu d'un effet appliqué reste un `replayed`, ADEP16) ; une erreur
+// applicative (4xx) ou une 500 de l'application est relancée, jamais filée.
+for (const statut of [502, 503, 504]) {
+  test(`AVIS50 — queueIfOffline : passerelle ${statut} ⇒ en file, même clé`, async () => {
+    await purgeModuleOutboxes()
+    let cle = null
+    const res = await queueIfOffline('visites', async (clientOpId) => {
+      cle = clientOpId
+      throw erreurHttp(statut, null)
+    }, 'visite.retour_terrain', { visite: 7, retour_terrain: 'Toit sain.' }, { target: 7 })
+    assert.equal(res.queued, true)
+    assert.equal(res.clientOpId, cle)
+    const ops = await pendingModuleOps()
+    assert.deepEqual(ops.map((o) => [o.client_op_id, o.op_type]), [[cle, 'visite.retour_terrain']])
+    await purgeModuleOutboxes()
+  })
+}
+
+for (const statut of [400, 409, 500]) {
+  test(`AVIS50 — queueIfOffline : ${statut} relancé, rien en file`, async () => {
+    await purgeModuleOutboxes()
+    await assert.rejects(() => queueIfOffline('visites', async () => { throw erreurHttp(statut) },
+      'visite.terminer', { visite: 7 }, { target: 7 }), new RegExp(`HTTP ${statut}`))
+    assert.equal((await pendingModuleOps()).length, 0)
+  })
+}

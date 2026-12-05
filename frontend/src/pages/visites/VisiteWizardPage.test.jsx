@@ -308,7 +308,7 @@ describe('VisiteWizardPage — VISITE-QUALIF', () => {
     const assume = await screen.findByRole(
       'button', { name: /terminer sans qualification/i })
     await user.click(assume)
-    expect(terminerVisite).toHaveBeenCalledWith('7')
+    expect(terminerVisite).toHaveBeenCalledWith('7', expect.objectContaining({ silencieuxExpiration: true }))
     // Laisse le POST terminer/ (mocké résolu) se résoudre avant la fin du test
     // — sinon la mise à jour d'état arrive après le démontage (act warning).
     await vi.waitFor(() => expect(toastSuccess).toHaveBeenCalled())
@@ -330,7 +330,7 @@ describe('VisiteWizardPage — VISITE-QUALIF', () => {
     withProviders()
     await terminerViaVerifier(user)
     expect(toastMessage).not.toHaveBeenCalled()
-    expect(terminerVisite).toHaveBeenCalledWith('7')
+    expect(terminerVisite).toHaveBeenCalledWith('7', expect.objectContaining({ silencieuxExpiration: true }))
     await vi.waitFor(() => expect(toastSuccess).toHaveBeenCalled())
   })
 
@@ -634,7 +634,7 @@ describe('VisiteWizardPage — CIQ609 (gabarit ci)', () => {
     const user = userEvent.setup()
     withProviders()
     await terminerViaVerifier(user)
-    expect(terminerVisite).toHaveBeenCalledWith('7')
+    expect(terminerVisite).toHaveBeenCalledWith('7', expect.objectContaining({ silencieuxExpiration: true }))
     await vi.waitFor(() => expect(toastSuccess).toHaveBeenCalled())
   })
 
@@ -765,7 +765,7 @@ describe('VisiteWizardPage — CIQ653 (site commerce)', () => {
     const user = userEvent.setup()
     withProviders()
     await terminerViaVerifier(user)
-    expect(terminerVisite).toHaveBeenCalledWith('7')
+    expect(terminerVisite).toHaveBeenCalledWith('7', expect.objectContaining({ silencieuxExpiration: true }))
     await vi.waitFor(() => expect(toastSuccess).toHaveBeenCalled())
   })
 
@@ -925,7 +925,7 @@ describe('VisiteWizardPage — CIQ661 (supplément MT)', () => {
     const user = userEvent.setup()
     withProviders()
     await terminerViaVerifier(user)
-    expect(terminerVisite).toHaveBeenCalledWith('7')
+    expect(terminerVisite).toHaveBeenCalledWith('7', expect.objectContaining({ silencieuxExpiration: true }))
     await vi.waitFor(() => expect(toastSuccess).toHaveBeenCalled())
   })
 })
@@ -934,6 +934,12 @@ describe('VisiteWizardPage — CIQ661 (supplément MT)', () => {
    file : une photo prise hors réseau est « Enregistré sur l’appareil ». */
 describe('VisiteWizardPage — AVIS21 (état de synchro par photo)', () => {
   const photo = () => new File([new Uint8Array([1, 2, 3])], 'toit.jpg', { type: 'image/jpeg' })
+  // AVIS49 — la page vide la file au montage (démarrage à froid) : une photo laissée en
+  // file par le test précédent serait renvoyée ici et fausserait le compte d'envois.
+  beforeEach(async () => {
+    const { binaryOutbox } = await import('../../features/installations/offline/fieldOutbox')
+    await binaryOutbox.clear()
+  })
 
   it('photo hors réseau : « Photo 1 : Enregistré sur l’appareil », sans chargeur bloquant', async () => {
     uploadVisitePhoto.mockRejectedValue(Object.assign(new Error('Network Error'), { response: undefined }))
@@ -1012,9 +1018,9 @@ describe('VisiteWizardPage — AVIS22 (visite guidée)', () => {
     expect(enRoute.className).toContain('min-h-14')
     expect(screen.queryByRole('button', { name: /vérifier et terminer/i })).not.toBeInTheDocument()
     await user.click(enRoute)
-    expect(demarrerRouteVisite).toHaveBeenCalledWith('7')
+    expect(demarrerRouteVisite).toHaveBeenCalledWith('7', undefined, expect.objectContaining({ silencieuxExpiration: true }))
     await user.click(await screen.findByRole('button', { name: 'Arrivé' }))
-    expect(arriverVisite).toHaveBeenCalledWith('7')
+    expect(arriverVisite).toHaveBeenCalledWith('7', undefined, expect.objectContaining({ silencieuxExpiration: true }))
     expect(await screen.findByRole('button', { name: /vérifier et terminer/i })).toBeEnabled()
   })
 

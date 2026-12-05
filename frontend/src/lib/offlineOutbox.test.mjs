@@ -9,7 +9,7 @@ import assert from 'node:assert/strict'
 import {
   BinaryOutbox, OFFLINE_MODULES, Outbox, countByPayloadKey, discardModuleOp,
   flushModuleOutboxes, getModuleOutbox, notifyOfflineOutboxChange,
-  onOfflineOutboxChange, pendingCountByTarget, pendingModuleOps,
+  onOfflineOutboxChange, oublierFilesModules, pendingCountByTarget, pendingModuleOps,
   purgeModuleOutboxes, queueIfOffline, queueOperation, setModuleSender,
 } from './offlineOutbox.js'
 // L'ancien chemin terrain doit rester utilisable — il RÉEXPORTE ce moteur.
@@ -362,4 +362,37 @@ test('queueIfOffline : timeout après effet serveur → une seule application (A
   assert.equal(serveur.applied.length, 1, 'UN effet pour UNE action')
   assert.equal((await pendingModuleOps()).length, 0)
   await reset()
+})
+
+// AVIS49 — démarrage à FROID : la page se recharge, aucune file n'est encore ouverte
+// dans la mémoire de la page, mais l'op est PERSISTÉE (IndexedDB / localStorage).
+// Le vidage et la lecture doivent ouvrir chaque file, jamais sauter celles « jamais
+// utilisées » dans cette page (T1-F1-012 : l'op `visite.mesures` restait sur l'appareil).
+test('AVIS49 — démarrage à froid : la file persistée est lue et vidée', async () => {
+  await reset()
+  const disque = new Map()
+  globalThis.localStorage = {
+    getItem: (k) => (disque.has(k) ? disque.get(k) : null),
+    setItem: (k, v) => { disque.set(k, String(v)) },
+    removeItem: (k) => { disque.delete(k) },
+  }
+  try {
+    oublierFilesModules()
+    await queueOperation('visites', 'visite.terminer', { visite: 49 }, { target: 49 })
+    oublierFilesModules() // page neuve : mémoire des files vidée, disque intact
+    const enAttente = await pendingModuleOps()
+    assert.deepEqual(enAttente.map((o) => [o.module, o.op_type]), [['visites', 'visite.terminer']])
+    oublierFilesModules()
+    const serveur = fakeServer()
+    setModuleSender(serveur.sender)
+    const res = await flushModuleOutboxes()
+    assert.equal(serveur.applied.length, 1, 'l’op persistée part au premier vidage')
+    assert.equal(res.flushed, 1)
+    oublierFilesModules()
+    assert.equal((await pendingModuleOps()).length, 0, 'la file persistée est vide')
+  } finally {
+    delete globalThis.localStorage
+    oublierFilesModules()
+    await reset()
+  }
 })
