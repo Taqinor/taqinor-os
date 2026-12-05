@@ -118,3 +118,31 @@ describe('VisitesListPage — AVIS27 (planning semaine)', () => {
     await waitFor(() => expect(updateVisite).toHaveBeenCalledWith(3, { date_prevue: '2026-12-10' }))
   })
 })
+
+/* AVIS50 (K7) — la liste : lignes ≥ 56 px, statut et complétude en texte avec
+   icône, date lisible ; commandes ≥ 48 px. */
+describe('VisitesListPage — AVIS50 (liste lisible)', () => {
+  it('ligne ≥ 56 px, statut + complétude en texte avec icône, date lisible', async () => {
+    getVisites.mockResolvedValue({
+      data: { results: [{ ...visite(4, 'Client Liste'), ville: 'Rabat', date_prevue: '2026-09-14' }] },
+    })
+    render(<MemoryRouter><VisitesListPage /></MemoryRouter>)
+    const ligne = (await screen.findByText('Client Liste')).closest('[role="button"]')
+    expect(ligne.className).toContain('min-h-14')
+    expect(ligne).toHaveTextContent('En cours')
+    expect(ligne).toHaveTextContent('1 manquant(s)')
+    expect(ligne).toHaveTextContent('prévue Lundi 14/09')
+    expect(ligne).not.toHaveTextContent('2026-09-14')
+    const statut = Array.from(ligne.querySelectorAll('span')).find((el) => el.textContent === 'En cours')
+    expect(statut.querySelector('svg[aria-hidden="true"]')).not.toBeNull()
+    expect(screen.getByRole('radio', { name: 'Mes visites' }).parentElement.className).toContain('[&>button]:min-h-12')
+  })
+
+  it('erreur de chargement : texte + icône', async () => {
+    getVisites.mockRejectedValue(new Error('boom'))
+    render(<MemoryRouter><VisitesListPage /></MemoryRouter>)
+    const alerte = await screen.findByRole('alert')
+    expect(alerte).toHaveTextContent('Chargement des visites impossible.')
+    expect(alerte.querySelector('svg[aria-hidden="true"]')).not.toBeNull()
+  })
+})

@@ -42,7 +42,7 @@ describe('visites — module.config (VTA8/VTA16)', () => {
   })
 
   it('les vues d’ÉQUIPE et l’administration sont gatées `visites_valider`', () => {
-    for (const chemin of ['/visites/toutes', '/visites/revue', '/visites/planifier']) {
+    for (const chemin of ['/visites/toutes', '/visites/revue', '/visites/planifier', '/visites/tableau-de-bord']) {
       const item = config.nav.items.find((i) => i.to === chemin)
       const route = config.routes.find((r) => r.path === chemin)
       expect(item.perm).toBe('visites_valider')
@@ -59,7 +59,7 @@ describe('visites — gating du rôle « Commercial terrain »', () => {
   })
 
   it('est REFUSÉ proprement sur les vues d’équipe et la planification', () => {
-    for (const chemin of ['/visites/toutes', '/visites/revue', '/visites/planifier']) {
+    for (const chemin of ['/visites/toutes', '/visites/revue', '/visites/planifier', '/visites/tableau-de-bord']) {
       const route = config.routes.find((r) => r.path === chemin)
       expect(visible(route, TERRAIN)).toBe(false)
     }
@@ -78,7 +78,7 @@ describe('visites — gating du rôle « Commercial terrain »', () => {
   })
 
   it('un responsable, lui, voit les vues d’équipe', () => {
-    for (const chemin of ['/visites/toutes', '/visites/revue', '/visites/planifier']) {
+    for (const chemin of ['/visites/toutes', '/visites/revue', '/visites/planifier', '/visites/tableau-de-bord']) {
       const route = config.routes.find((r) => r.path === chemin)
       expect(visible(route, RESPONSABLE)).toBe(true)
     }
