@@ -108,7 +108,7 @@ def book_appointment(*, lead, scheduled_at, notes=None, user=None):
     visite, erreurs = planifier_visite(
         lead, user, local.date(), notes=notes or '', replanifier=True,
         assigne_par_defaut=None if refus_assigne else assigne,
-        heure_debut=local.time())
+        heure_debut=local.time().replace(second=0, microsecond=0))
     appointment = (None if erreurs
                    else _rdv_actif_du_jour(lead.pk, local.date()))
     if appointment is None:
@@ -302,7 +302,7 @@ def deplacer_visite_du_rdv(rdv, validated_data, user):
     local = nouveau.astimezone(horaires.CASABLANCA)
     _visite, erreurs = planifier_visite(
         rdv.lead, user, local.date(), replanifier=True,
-        heure_debut=local.time())
+        heure_debut=local.time().replace(second=0, microsecond=0))
     if erreurs:
         raise ValidationError({'scheduled_at': [
             m for messages in erreurs.values() for m in messages]})

@@ -466,6 +466,16 @@ class SourceUniqueRendezVousTests(VisiteTerrainBase):
         visite = VisiteTerrain.objects.get(lead=self.lead)
         self.assertEqual(visite.heure_debut, datetime.time(11, 0))
 
+    def test_book_appointment_heure_a_la_minute(self):
+        """Tour 8 du L5 visites — un instant avec secondes et microsecondes
+        (``timezone.now()``) ne les porte pas sur l'heure de la visite."""
+        from apps.crm.visites_rdv import book_appointment
+        quand = self._quand(self.j3, 11).replace(
+            minute=21, second=16, microsecond=430000)
+        book_appointment(lead=self.lead, scheduled_at=quand, user=self.admin)
+        visite = VisiteTerrain.objects.get(lead=self.lead)
+        self.assertEqual(visite.heure_debut, datetime.time(11, 21))
+
     def test_un_seul_chemin_ecrit_les_champs_derives(self):
         """Hors tests, seules les fonctions de dérivation écrivent la date et
         « effectuée » du lead (grep statique sur ``apps/``)."""

@@ -14,7 +14,7 @@
 // Dans les deux cas : on tente D'ABORD en ligne ; seule une panne RÉSEAU
 // (aucune réponse serveur) met en file. Une erreur applicative 4xx est
 // relancée — l'utilisateur doit la voir, jamais l'enterrer dans une file.
-import { sondeReseau, URL_SONDE } from '../../lib/sondeReseau'
+import { sondeReseau, URL_SONDE, publierEtatReseau } from '../../lib/sondeReseau'
 import {
   createElement as h, useCallback, useEffect, useRef, useState,
 } from 'react'
@@ -378,9 +378,11 @@ export function phraseFileVisites({ enAttente = 0, echecs = 0, enLigne = true } 
     return { cle: 'echec', texte: `${echecs} envoi${s(echecs)} refusé${s(echecs)} — touchez Réessayer`, action: 'Réessayer' }
   }
   if (!enLigne) {
+    // « Hors ligne » est dit UNE fois, par le bandeau général (même état
+    // vérifié, `lib/sondeReseau`) : ici seulement ce qui attend sur l'appareil.
     return enAttente > 0
-      ? { cle: 'hors_ligne', texte: `Hors ligne — ${enAttente} élément${s(enAttente)} enregistré${s(enAttente)} sur l’appareil, envoi au retour du réseau`, action: null }
-      : { cle: 'hors_ligne', texte: 'Hors ligne — vos saisies restent sur l’appareil', action: null }
+      ? { cle: 'hors_ligne', texte: `${enAttente} élément${s(enAttente)} enregistré${s(enAttente)} sur l’appareil — envoi au retour du réseau`, action: null }
+      : null
   }
   if (enAttente > 0) {
     return { cle: 'attente', texte: `${enAttente} en attente d’envoi`, action: 'Envoyer maintenant' }
@@ -403,7 +405,7 @@ export function useFileVisites({ sonde = sondeReseau } = {}) {
     .catch(() => undefined), [])
 
   const verifier = useCallback(() => Promise.resolve(sonde())
-    .then((ok) => { if (vivant.current) setEnLigne(!!ok) })
+    .then((ok) => { publierEtatReseau(ok); if (vivant.current) setEnLigne(!!ok) })
     .catch(() => undefined), [sonde])
 
   const envoyer = useCallback(async () => {
