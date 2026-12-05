@@ -515,6 +515,45 @@ describe('AVIS62 — HomeMenu : reprendre la visite commencée', () => {
     expect(navigateMock).toHaveBeenCalledWith('/visites/62')
   })
 
+  // AVIS330 — le badge de la tuile Visites compte SES visites du jour ; la
+  // pastille « Reprendre » ne coexiste pas avec la carte de reprise.
+  it('AVIS330 — badge « 3 » = ses visites non terminées, pas les 35 de la société', async () => {
+    moduleConfigs.push(visitesApp)
+    _resetBadgeCache()
+    badgesMock.mockImplementationOnce(() => Promise.resolve({
+      data: { badges: [{ app: 'visites', valeur: 35, label: 'Visites à venir' }] },
+    }))
+    maJourneeMock.mockResolvedValue({ data: { visites: [
+      { id: 1, statut: 'brouillon' }, { id: 2, statut: 'en_cours' },
+      { id: 3, statut: 'brouillon' }, { id: 4, statut: 'terminee' },
+    ] } })
+    renderHome()
+    expect(await screen.findByText('3 — Mes visites du jour')).toBeInTheDocument()
+    expect(screen.queryByText(/35/)).toBeNull()
+  })
+
+  it('AVIS330 — journée vide : le badge fédéré reste', async () => {
+    moduleConfigs.push(visitesApp)
+    _resetBadgeCache()
+    badgesMock.mockImplementationOnce(() => Promise.resolve({
+      data: { badges: [{ app: 'visites', valeur: 35, label: 'Visites à venir' }] },
+    }))
+    maJourneeMock.mockResolvedValue({ data: { visites: [] } })
+    renderHome()
+    expect(await screen.findByText('35 — Visites à venir')).toBeInTheDocument()
+  })
+
+  it('AVIS330 — carte de reprise affichée : aucune pastille « Reprendre » sur la tuile Visites', async () => {
+    moduleConfigs.push(visitesApp)
+    window.sessionStorage.setItem(resumeKey('visites', null), '/visites/62')
+    maJourneeMock.mockResolvedValue({ data: { visites: [
+      { id: 62, lead_nom: 'Tazi', statut: 'en_cours', en_route_le: 'x', arrivee_le: 'y' },
+    ] } })
+    renderHome()
+    await screen.findByRole('button', { name: /Reprendre la visite — Tazi/ })
+    expect(document.querySelector('[data-app="visites"] .home-menu-tile-resume')).toBeNull()
+  })
+
   it('sans visite commencée : aucune carte', async () => {
     moduleConfigs.push(visitesApp)
     maJourneeMock.mockResolvedValue({ data: { visites: [

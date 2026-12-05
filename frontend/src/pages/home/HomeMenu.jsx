@@ -200,30 +200,31 @@ function CelluleApp({
   )
 }
 
-/* AVIS62 — la visite COMMENCÉE (arrivée pointée, non terminée) de « Ma journée »,
-   même règle que `MaJourneePage` (`enCours`). Aucun appel sans l'app Visites ;
-   un échec de lecture ne casse jamais le menu (la carte est simplement absente). */
-function useVisiteCommencee(aAppVisites) {
-  const [visite, setVisite] = useState(null)
+/* AVIS62 — « Ma journée » du technicien, lue UNE fois (aucun appel sans l'app
+   Visites ; un échec de lecture ne casse jamais le menu). AVIS330 : la même
+   lecture sert la carte « Reprendre la visite » (arrivée pointée, non terminée,
+   même règle que `MaJourneePage`) ET le badge de la tuile Visites. */
+const STATUTS_CLOS = ['terminee', 'validee', 'annulee']
+function useMaJournee(aAppVisites) {
+  const [visites, setVisites] = useState([])
   useEffect(() => {
     if (!aAppVisites) return undefined
     let actif = true
     visitesApi.getMaJournee()
-      .then((res) => {
-        const liste = res?.data?.visites ?? []
-        const trouvee = liste.find((v) => etapeTerrain(v, {}, { parHorodatage: true }) === 'terminer' && v.arrivee_le)
-        if (actif) setVisite(trouvee ?? null)
-      })
+      .then((res) => { if (actif) setVisites(res?.data?.visites ?? []) })
       .catch(() => {})
     return () => { actif = false }
   }, [aAppVisites])
-  return visite
+  return visites
 }
 
 export default function HomeMenu() {
   const navigate = useNavigate()
   const apps = useInstalledApps()
-  const visiteCommencee = useVisiteCommencee(apps.some((a) => a.key === 'visites'))
+  const maJournee = useMaJournee(apps.some((a) => a.key === 'visites'))
+  const visiteCommencee = maJournee.find(
+    (v) => etapeTerrain(v, {}, { parHorodatage: true }) === 'terminer' && v.arrivee_le,
+  ) ?? null
   // ODY6 — au pouce, la page n'est plus « un champ qu'on tape » mais « une
   // grille qu'on touche » : le champ ne prend PAS le focus au chargement
   // (le clavier logiciel masquerait la moitié des apps avant tout geste).
@@ -239,7 +240,13 @@ export default function HomeMenu() {
   // ODY10 — badges vivants : UN appel agrégé (endpoint fédéré ARC40), cache
   // court, JAMAIS bloquant — `{}` au premier rendu, la grille est peinte
   // d'abord et les compteurs arrivent ensuite.
-  const badges = useAppBadges()
+  const badgesFederes = useAppBadges()
+  // AVIS330 — la tuile Visites compte SES visites non terminées du jour (le
+  // compte fédéré est celui de la société) ; journée vide → badge fédéré.
+  const nbVisitesDuJour = maJournee.filter((v) => !STATUTS_CLOS.includes(v.statut)).length
+  const badges = useMemo(() => (nbVisitesDuJour > 0
+    ? { ...badgesFederes, visites: { valeur: nbVisitesDuJour, label: 'Mes visites du jour', unite: '' } }
+    : badgesFederes), [badgesFederes, nbVisitesDuJour])
   const [query, setQuery] = useState('')
   const [pinned, setPinned] = useState(readPinned)
   const [recent] = useState(readRecent)
@@ -558,7 +565,10 @@ export default function HomeMenu() {
                         // ODY29 — « Reprendre » n'est proposé QUE sous la
                         // préférence par défaut : les deux autres choix sont
                         // des décisions déjà prises, on ne les redemande pas.
-                        reprise={reprisePref === APP_RESUME_ASK ? reprises[app.key] : ''}
+                        // AVIS330 — la carte « Reprendre la visite » tient lieu de pastille.
+                        reprise={reprisePref === APP_RESUME_ASK
+                          && !(app.key === 'visites' && visiteCommencee)
+                          ? reprises[app.key] : ''}
                         onOuvrir={ouvrir}
                         onBasculerFavori={basculerFavori}
                         onReprendre={reprendre}
