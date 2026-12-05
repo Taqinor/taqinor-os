@@ -94,6 +94,8 @@
   --secondary-foreground: #0f1c54;
   --muted: #eef1f8;
   --muted-foreground: #5a6488;
+  /* AVIS337 (T2) — onglet inactif de la barre du bas : 8,38:1 sur blanc (était #64748b en dur, 4,76:1). */
+  --tab-inactif: #434c70;
   --accent: #eef2fb;
   --accent-foreground: #0f1c54;
 

@@ -201,7 +201,7 @@
     border: none;
     background: none;
     cursor: pointer;
-    color: #64748b;
+    color: var(--tab-inactif, #434c70);
     text-decoration: none;
     transition: color var(--motion-fast) var(--ease-out);
   }
