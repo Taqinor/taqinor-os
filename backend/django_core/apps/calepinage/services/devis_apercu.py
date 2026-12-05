@@ -50,6 +50,14 @@ MESSAGE_ECART_REPRIS = ('L’onduleur %s « %s » n’est pas celui que %s porte
                         'affiche l’onduleur %s, %s portera un autre onduleur.')
 MESSAGE_REPRIS_SANS_ONDULEUR = ('L’onduleur %s « %s » n’est porté par aucune ligne %s : %s. La conception '
                                 'affiche l’onduleur %s, %s ne porte aucun onduleur.')
+#: Lot 22 (fondateur, 06/12/2026, réponse à Q-b de la critique lot 21-e : « basculer, mais l'annoncer
+#: AVANT ») — un repris HYBRIDE sur un devis « sans batterie » le fait passer « avec batterie »
+#: (D-ACAL-159, inchangée) : une batterie et son prix entrent au devis sans geste du vendeur. L'aperçu, lu
+#: AVANT « Générer », l'annonce (au futur) et dit où changer l'onduleur ; la génération garde sa phrase.
+MESSAGE_ANNONCE_REPRIS_HYBRIDE = ('L’onduleur ' + MOT_ONDULEUR_REPRIS + ' « %s » est un hybride : le devis '
+                                  'sera généré « avec batterie », une batterie et son prix y seront ajoutés. '
+                                  'Pour un autre onduleur, changez-le à l’étape Électrique avant de générer '
+                                  'le devis.')
 LIBELLE_OPTION = {'': 'Devis', 'sans': 'Sans batterie', 'avec': 'Avec batterie'}
 
 
@@ -146,9 +154,19 @@ def _ecarts_repris(calepinage, options, repris, get_produit_scoped, decision=Non
     « Avec batterie » peut porter un hybride quand « Sans batterie » porte le repris) : l'option est nommée,
     et une option sans onduleur est dite telle quelle. D-ACAL-205 — proposé comme une désignation
     (``decision`` de la composition), il est jugé comme elle : passage « avec batterie » dit par la phrase de
-    la décision, seule l'option qui le porte jugée ; chaque phrase dit sa raison (:func:`_raison_repris`)."""
+    la décision, seule l'option qui le porte jugée ; chaque phrase dit sa raison (:func:`_raison_repris`).
+    Lot 22 (Q-b) — ce passage (seule décision imposée qui porte une phrase) est ANNONCÉ :
+    :data:`MESSAGE_ANNONCE_REPRIS_HYBRIDE`, par le canal ``ecarts`` existant."""
+    def _nom(secours=None):
+        try:
+            produit = get_produit_scoped(calepinage.company, int(repris))
+        except (TypeError, ValueError):
+            produit = None
+        return getattr(produit, 'nom', None) or secours or 'produit inconnu'
+
     if decision and decision.get('impose') and decision.get('message'):
-        return [{'champ': 'onduleur_produit', 'message': decision['message']}]
+        return [{'champ': 'onduleur_produit',
+                 'message': MESSAGE_ANNONCE_REPRIS_HYBRIDE % _nom(decision.get('nom'))}]
     if decision and decision.get('impose'):
         option = decision.get('option') or None
         options = [o for o in options if option is None or o['option'] in (None, option)]
@@ -156,11 +174,7 @@ def _ecarts_repris(calepinage, options, repris, get_produit_scoped, decision=Non
     if not autres:
         return []
     motif = _raison_repris(calepinage, decision, brouillon=brouillon, sous_la_regle=sous_la_regle).rstrip('. ')
-    try:
-        produit = get_produit_scoped(calepinage.company, int(repris))
-    except (TypeError, ValueError):
-        produit = None
-    nom = getattr(produit, 'nom', None) or 'produit inconnu'
+    nom = _nom()
     phrases = []
     for o in autres:
         if o['option'] is None:
