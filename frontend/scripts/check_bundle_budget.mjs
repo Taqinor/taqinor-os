@@ -314,12 +314,7 @@ const PER_CHUNK_BUDGET_KB = 350
 // Intégration de main (calepinage, PR #1599) au-dessus de la vague 1 : 4208,2 Ko mesurés sur le runner (D-ACAL-177) : 4205 -> 4210.
 // 05/12/2026 (AVPH1, photos de visite lisibles : cadrage, contrôle flou/sombre, passage à l'emplacement suivant) :
 // 4211,6 Ko mesurés sur le runner (D-ACAL-177, mesure arrondie aux 5 Ko, sans marge) : 4210 -> 4215.
-// 05/12/2026 (AVIS50, L5 visites vague 2 : Ma journée à visite épinglée et contact en un toucher, liste et Planifier
-// lisibles) : 4211,9 Ko mesurés sur le runner pour la PR seule (job frontend-static du run 47509554258), soit +3,7 Ko
-// sur main d'alors (4208,2) ; au-dessus d'AVPH1 (4211,6) estimé ≈ 4215,3 Ko. Aucune dépendance npm ajoutée, aucune
-// icône neuve hors lucide déjà embarqué. D-ACAL-177 (mesure arrondie aux 5 Ko, sans marge) : 4215 -> 4220. À reserrer à
-// la première mesure du runner.
-const TOTAL_BUDGET_KB = 4220
+const TOTAL_BUDGET_KB = 4215
 const VENDOR_CHUNK_BUDGETS_KB = {
   recharts: 450,
   'pdfjs-dist': 450,
