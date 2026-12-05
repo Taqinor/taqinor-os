@@ -8,7 +8,7 @@ import { ReactReduxContext } from 'react-redux'
 import { Link } from 'react-router-dom'
 import visitesApi from '../../api/visitesApi'
 import { formatDate } from '../../lib/format'
-import fetchAllPages from '../../utils/fetchAllPages'
+import { lireToutesLesPages } from '../../utils/fetchAllPages'
 
 // Droit `visites_voir`, lu SANS exiger un Provider Redux (la fiche client se
 // monte aussi hors store dans ses tests) : pas de store => pas de bloc.
@@ -44,9 +44,8 @@ function useVisitesResume(filtre, actif = true) {
   useEffect(() => {
     if (!actif) return undefined
     let vivant = true
-    // ADOC38 — l'endpoint rend {count, results} complet (200 lignes au plus) :
-    // fetchAllPages le lit en entier, sans paramètre de page ajouté.
-    fetchAllPages(() => visitesApi.getVisitesResume({ lead, client, installation }).then((r) => r.data))
+    // ADOC38 / APRF29 — lu en entier (l'endpoint rend {count, results}, 200 lignes au plus : un seul appel).
+    lireToutesLesPages((p) => visitesApi.getVisitesResume({ lead, client, installation, ...p }))
       .then((res) => { if (vivant) setEtat({ cle, rows: lignes(res), erreur: false }) })
       .catch(() => { if (vivant) setEtat({ cle, rows: [], erreur: true }) })
     return () => { vivant = false }

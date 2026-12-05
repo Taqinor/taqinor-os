@@ -126,7 +126,7 @@ describe('InstallationDetail — AVIS16 : visite technique du chantier', () => {
     } })
     renderInstallationDetail(CHANTIER, AUTH)
     await waitFor(() => expect(screen.getByTestId('visite-chantier-feu')).toHaveTextContent('Feu vert'))
-    expect(mocks.getVisitesResume).toHaveBeenCalledWith({ installation: CHANTIER.id })
+    expect(mocks.getVisitesResume).toHaveBeenCalledWith(expect.objectContaining({ installation: CHANTIER.id }))
     expect(mocks.getVisite).toHaveBeenCalledWith(88)
     await waitFor(() => expect(screen.getByAltText('toit-1.jpg')).toBeInTheDocument())
     expect(screen.getByText('pente deg')).toBeInTheDocument()

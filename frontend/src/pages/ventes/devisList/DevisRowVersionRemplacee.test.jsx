@@ -112,7 +112,7 @@ describe('AVIS15 — lien « Visite technique » du devis', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Visite technique' }))
     const lien = await screen.findByRole('link', { name: /Validée \(feu vert\)/ })
     expect(lien).toHaveAttribute('href', '/visites/9')
-    expect(visitesApi.getVisitesResume).toHaveBeenCalledWith({ lead: 77 })
+    expect(visitesApi.getVisitesResume).toHaveBeenCalledWith(expect.objectContaining({ lead: 77 }))
   })
 
   it('sans lead ou sans le droit visites_voir : aucun lien', () => {

@@ -70,7 +70,7 @@ describe('ClientDetailPanel — AVIS14 : visites techniques du client', () => {
     }] })
     renderPanel(client, { documents, auth })
     await waitFor(() => expect(screen.getByText('Validée (feu vert)')).toBeInTheDocument())
-    expect(visitesApi.getVisitesResume).toHaveBeenCalledWith({ client: 9 })
+    expect(visitesApi.getVisitesResume).toHaveBeenCalledWith(expect.objectContaining({ client: 9 }))
     expect(screen.getByText(/Youssef Alami/)).toBeInTheDocument()
     expect(screen.getByText(/09:30/)).toBeInTheDocument()
     expect(screen.getByText(/100 %/)).toBeInTheDocument()
