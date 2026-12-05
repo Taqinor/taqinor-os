@@ -188,7 +188,9 @@ class PlanOptimalTest(SimpleTestCase):
         transport = TransportEnregistre(statut=500)
         omis = orientation.plan_optimal(33.5, -7.6, client=client(transport))
         self.assertIsNone(omis['irradiation_kwh_m2'])
-        self.assertIn('500', omis['motif_omission'])
+        self.assertEqual(omis['motif_omission'],
+                         orientation.MOTIF_OPTIMAL_INDISPONIBLE)
+        self.assertNotIn('500', omis['motif_omission'])
 
 
 class TofDuPanTest(SimpleTestCase):
