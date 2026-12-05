@@ -65,7 +65,7 @@ import {
   moveFreePanels,
   placeFreePanels,
   addFreePanel,
-  removeFreePanel, removeFreePanels,
+  removeFreePanel, retirerPanneauxPoses,
   checkPanelAt,
   findFreeSpot,
   copyFreeState,
@@ -1058,10 +1058,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
    *  par rang de cellule en lattice ; Lot 21 — par rang du panneau posé en placement libre, en UN pas d'historique.
    *  Renvoie le nombre réellement retiré ; 0 ⇒ rien n'a bougé. */
   function removeCells(indices: readonly number[]): number {
-    if (ctx.freeMode) { // jamais le pan entier (comme en lattice)
-      const st = freeState(); if (!st) return 0; recordFreeHistory(); const n = removeFreePanels(st, indices);
-      if (!n) { dropFreeHistory(); return 0; } setSelection([]); renderCustomLayout(); renderLayoutPanel(); return n;
-    }
+    if (ctx.freeMode) return ctx.freeState ? retirerPanneauxPoses(ctx.freeState, indices, { avant: recordFreeHistory, annuler: dropFreeHistory, apres: () => { setSelection([]); renderCustomLayout(); renderLayoutPanel(); } }) : 0; // jamais le pan entier
     ensureLayoutState();
     const st = ctx.layoutState;
     if (!st) return 0;

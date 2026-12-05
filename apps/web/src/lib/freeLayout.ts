@@ -683,6 +683,20 @@ export function removeFreePanels(state: FreeLayoutState, indices: readonly numbe
   return cibles.length;
 }
 
+/** Lot 21 — geste complet de retrait multiple : `avant` photographie l'historique, `annuler` le jette si rien n'a bougé,
+ *  `apres` rafraîchit l'écran. Renvoie le nombre retiré (0 ⇒ rien n'a changé, aucun pas d'historique). */
+export function retirerPanneauxPoses(
+  state: FreeLayoutState,
+  indices: readonly number[],
+  crochets: { avant: () => void; annuler: () => void; apres: () => void },
+): number {
+  crochets.avant();
+  const n = removeFreePanels(state, indices);
+  if (!n) { crochets.annuler(); return 0; }
+  crochets.apres();
+  return n;
+}
+
 /**
  * Cherche un emplacement LIBRE pour un panneau de plus, en balayant le repère (u, v) au
  * pas indiqué. Sert au bouton « + » quand l'utilisateur n'a pas désigné d'endroit : on ne
