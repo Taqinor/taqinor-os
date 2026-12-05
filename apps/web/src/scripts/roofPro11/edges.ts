@@ -78,10 +78,11 @@ export function isEdgeType(v: unknown): v is EdgeType {
 const retraitValide = (e: SerializedEdge | undefined): number | undefined =>
   e && typeof e.retraitM === 'number' && Number.isFinite(e.retraitM) && e.retraitM >= 0 ? e.retraitM : undefined;
 
-/** Lot 21 (D1) — le pan est-il « sous table » : porte-t-il au moins un retrait POSÉ par la société ?
- *  Même critère pour `fusionnerAretesSaisies` (enregistrement) et `edgesUi.ts::setEdgeType` (séance). */
-export function panSousTable(edges: Iterable<SerializedEdge> | undefined): boolean {
-  return [...(edges ?? [])].some((e) => retraitValide(e) !== undefined && e.retraitOrigine === 'societe');
+/** Lot 21 (D1, R1) — le pan est-il « sous table » : fermé sous la table de la société (`fermeSousTable`, posé par
+ *  `retraitsSociete.ts::poserRetraitsSurPanActif`, même si elle ne portait aucun de ses types), ou — document
+ *  d'avant ce marqueur — porte-t-il au moins un retrait POSÉ par la société ? */
+export function panSousTable(edges: Iterable<SerializedEdge> | undefined, fermeSousTable?: boolean): boolean {
+  return fermeSousTable === true || [...(edges ?? [])].some((e) => retraitValide(e) !== undefined && e.retraitOrigine === 'societe');
 }
 
 /**
@@ -168,8 +169,10 @@ export function reinitialiserDepuisTraceClient<T extends PanReinitialisable>(
 ): T {
   const sortie = { ...pan, vertices: trace.map(([lng, lat]) => [lng, lat] as LngLat), obstacles: [] } as T & {
     geometrieEnregistree?: unknown;
+    fermeSousTable?: boolean;
   };
   delete sortie.edges;
+  delete sortie.fermeSousTable; // lot 21 (R1) — re-posé à la prochaine fermeture, si une table est servie
   delete sortie.geometrieEnregistree;
   const bat = pan.buildingId;
   if (bat) {

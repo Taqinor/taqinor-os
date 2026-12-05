@@ -242,7 +242,7 @@ export function createEdgesUi(ctx: Ctx, deps: EdgesUiDeps = {}): EdgesUi {
     // arête SANS aucun retrait (déduite « inconnue », retypée à la main) reçoit aussi celui du
     // nouveau type, mais SEULEMENT sur un pan « sous table » (lot 21, D1) : un pan qui n'en porte
     // aucun n'en reçoit pas, comme à l'enregistrement (`fusionnerAretesSaisies`).
-    if (entree.retraitOrigine === 'societe' || (entree.retraitM === undefined && panSousTable(active.edges))) {
+    if (entree.retraitOrigine === 'societe' || (entree.retraitM === undefined && panSousTable(active.edges, active.fermeSousTable))) {
       delete entree.retraitM;
       delete entree.retraitOrigine;
       const valeur = lireTableRetraits(ctx.opts?.reglagesAtelier?.degagements)[type];

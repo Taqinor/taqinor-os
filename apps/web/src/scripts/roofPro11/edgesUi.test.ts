@@ -294,6 +294,24 @@ describe('ACAL562 — retyper à la main une arête déduite « inconnue » (ce 
     expect(reenregistre).toEqual(doc); // (ii)
   });
 
+  it('R1 — pan fermé sous une table SANS aucun de ses types déduits (rive + faîtage, pas d’égout) : retyper en rive pose 0,3 ; séance = document = pan rouvert', () => {
+    const { areas, ctx } = ctxSousTable({ retraits_par_arete: [{ type: 'rive', retrait_m: 0.3 }, { type: 'faitage', retrait_m: 0.2 }] });
+    poserRetraitsSurPanActif(ctx); // fermeture : rien à poser (égout absent de la table), mais le pan est fermé sous table
+    expect(retraits(areas[0].edges)).toEqual({});
+    createEdgesUi(ctx, { anchor: hote() }).setEdgeType(1, 'rive');
+    expect(retraits(areas[0].edges)).toEqual({ 1: 0.3 }); // séance
+    const { doc, rouvert, reenregistre } = allerRetour(ctx);
+    expect(retraits(doc)).toEqual({ 1: 0.3 }); // document
+    expect(supplementsParArete(rouvert, 0)).toEqual(supplementsParArete(areas[0].edges, 0)); // pan rouvert
+    expect(reenregistre).toEqual(doc);
+    // Le pan rouvert (plan rejoué : la fermeture ne repose rien) reste sous table : un second retypage pose aussi.
+    const relus = deserializeLayout(JSON.parse(JSON.stringify(serializeLayout(ctx))) as ReturnType<typeof serializeLayout>);
+    const ctx2 = makeCtx(relus);
+    (ctx2 as unknown as { opts: unknown }).opts = (ctx as unknown as { opts: unknown }).opts;
+    createEdgesUi(ctx2, { anchor: hote() }).setEdgeType(3, 'faitage');
+    expect(retraits(relus[0].edges)).toEqual({ 1: 0.3, 3: 0.2 });
+  });
+
   it('sans table : aucun retrait posé par un retypage', () => {
     const { areas, ctx } = ctxSousTable(undefined);
     createEdgesUi(ctx, { anchor: hote() }).setEdgeType(1, 'rive');
