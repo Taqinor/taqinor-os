@@ -567,7 +567,7 @@ function PuceResume({ figures, publiee, site = null, aRefaire = false, partDeLaC
   return (
     <CarteFlottante className="cal-pan-puce" data-testid="cal-sur-carte-resume">
       {lus.map(([libelle, valeur, aide]) => (
-        <Indicateur key={libelle} libelle={aide ? <>{libelle}{aide}</> : libelle} valeur={<ValeurUnite texte={valeur} />} />
+        <Indicateur key={libelle} libelle={aide ? <>{libelle}{aide}</> : libelle} valeur={/\d/.test(valeur) ? <ValeurUnite texte={valeur} /> : <span className="cal-valeur-texte">{valeur}</span>} />
       ))}
       {phrase && <p className="cal-pan-puce-phrase">{phrase}</p>}
       {nonRaccordesTexte && <p className="cal-pan-puce-phrase" data-testid="cal-puce-non-raccordes">{nonRaccordesTexte}</p>}

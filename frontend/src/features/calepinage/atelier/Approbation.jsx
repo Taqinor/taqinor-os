@@ -166,14 +166,14 @@ export default function Approbation({ calepinageId: idPropose = null, lectureSeu
       </Card>
 
       {erreurs.detail && (
-        <p role="alert" data-testid="calx349-refus" className="text-sm text-red-300">
+        <p role="alert" data-testid="calx349-refus" className="text-sm text-destructive">
           {erreurs.detail}
         </p>
       )}
 
       {/* ACAL115 — le refus « conception vide » : le motif SERVEUR, tel quel. */}
       {erreurs.roof_layout && (
-        <p role="alert" data-testid="acal115-refus-conception-vide" className="text-sm text-red-300">
+        <p role="alert" data-testid="acal115-refus-conception-vide" className="text-sm text-destructive">
           {Array.isArray(erreurs.roof_layout) ? erreurs.roof_layout.join(' ') : erreurs.roof_layout}
         </p>
       )}
@@ -181,7 +181,7 @@ export default function Approbation({ calepinageId: idPropose = null, lectureSeu
       {enAttente.length > 0 && (
         <ul className="space-y-1" data-testid="calx349-suggestions-en-attente">
           {enAttente.map((champ) => (
-            <li key={champ} className="text-xs text-red-300" data-testid={`calx349-suggestion-${champ}`}>
+            <li key={champ} className="text-xs text-destructive" data-testid={`calx349-suggestion-${champ}`}>
               <strong>{champ}</strong> — {erreurs[champ]}
             </li>
           ))}
@@ -201,12 +201,12 @@ export default function Approbation({ calepinageId: idPropose = null, lectureSeu
             />
           </label>
           {erreurs.motif && (
-            <p role="alert" data-testid="calx349-erreur-motif" className="mt-1 text-xs text-red-300">
+            <p role="alert" data-testid="calx349-erreur-motif" className="mt-1 text-xs text-destructive">
               {erreurs.motif}
             </p>
           )}
           {erreurs.empreinte && (
-            <p role="alert" data-testid="acon23-erreur-empreinte" className="mt-1 text-xs text-red-300">
+            <p role="alert" data-testid="acon23-erreur-empreinte" className="mt-1 text-xs text-destructive">
               {erreurs.empreinte}
             </p>
           )}
@@ -240,7 +240,7 @@ export default function Approbation({ calepinageId: idPropose = null, lectureSeu
             </Button>
           </div>
           {erreurs.decision && (
-            <p role="alert" data-testid="calx349-erreur-decision" className="mt-2 text-xs text-red-300">
+            <p role="alert" data-testid="calx349-erreur-decision" className="mt-2 text-xs text-destructive">
               {erreurs.decision}
             </p>
           )}

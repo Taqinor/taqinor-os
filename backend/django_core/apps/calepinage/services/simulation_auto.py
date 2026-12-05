@@ -156,11 +156,9 @@ def lancer_simulation_automatique(calepinage, *, user):
 
 def _lancer(calepinage, user, rendu):
     from core import cache as cache_tenant
-    from core.jobs import submit
 
-    from ..tasks import (
-        KIND_CALEPINAGE, NATURE_SIMULATION,
-        simuler_calepinage as tache_de_simulation)
+    from ..tasks import NATURE_SIMULATION, soumettre_sur_calepinage
+    from ..tasks import simuler_calepinage as tache_de_simulation
     from .manquants_simulation import manquants_de_simulation
     from .simulation import (
         CLE_SIMULATION, SimulationRefusee, construire_contexte,
@@ -218,10 +216,11 @@ def _lancer(calepinage, user, rendu):
                          timeout=DUREE_MARQUEUR_S)
         return dict(rendu, etat=ETAT_EN_FILE, job_id=en_file)
 
-    job = submit(KIND_CALEPINAGE, tache_de_simulation,
-                 company=calepinage.company, user=user,
-                 calepinage_id=calepinage.pk, nature=NATURE_SIMULATION,
-                 forcer=False)
+    job = soumettre_sur_calepinage(
+        tache_de_simulation,
+        company=calepinage.company, user=user,
+        calepinage_id=calepinage.pk, nature=NATURE_SIMULATION,
+        forcer=False)
     cache_tenant.set(calepinage.company_id, cle,
                      {'hash_entree': empreinte, 'job_id': job.pk},
                      timeout=DUREE_MARQUEUR_S)
@@ -246,12 +245,12 @@ def soumettre_relance_du_moteur(calepinage, *, user, hash_entree):
     en forçant (``tasks.relancer_moteur_calepinage``). Le marqueur « simulation en cours »
     porte ce job : l'écran dit « Simulation en cours… » par le même chemin."""
     from core import cache as cache_tenant
-    from core.jobs import submit
 
-    from ..tasks import KIND_CALEPINAGE, NATURE_SIMULATION, relancer_moteur_calepinage
+    from ..tasks import NATURE_SIMULATION, relancer_moteur_calepinage, soumettre_sur_calepinage
 
-    job = submit(KIND_CALEPINAGE, relancer_moteur_calepinage, company=calepinage.company, user=user,
-                 calepinage_id=calepinage.pk, nature=NATURE_SIMULATION)
+    job = soumettre_sur_calepinage(
+        relancer_moteur_calepinage, company=calepinage.company, user=user,
+        calepinage_id=calepinage.pk, nature=NATURE_SIMULATION)
     cache_tenant.set(calepinage.company_id, _cle_marqueur(calepinage),
                      {'hash_entree': hash_entree, 'job_id': job.pk}, timeout=DUREE_MARQUEUR_S)
     return job

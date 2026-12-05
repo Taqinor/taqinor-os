@@ -1,10 +1,13 @@
-import { describe, it, expect, afterEach } from 'vitest'
+import { describe, it, expect, afterEach, vi } from 'vitest'
 import { render, screen, cleanup } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Provider } from 'react-redux'
 import { MemoryRouter } from 'react-router-dom'
 import { configureStore } from '@reduxjs/toolkit'
 import DevisRow from './DevisRow'
+import visitesApi from '../../../api/visitesApi'
+
+vi.mock('../../../api/visitesApi', () => ({ default: { getVisitesResume: vi.fn() } }))
 import { exempleContrat } from '../../../test/fixtures/contractSamples'
 
 // ADEV8 — le VRAI DevisRow est rendu ; une version envoyée REMPLACÉE
@@ -21,9 +24,9 @@ function ctx() {
     dispatch: noop, navigate: noop, setFacturerTarget: noop, setRoofOpenId: noop,
   }
 }
-function rendre(d) {
+function rendre(d, auth = { user: {} }) {
   const store = configureStore({
-    reducer: { auth: (s = { user: {} }) => s, ventes: (s = {}) => s },
+    reducer: { auth: (s = auth) => s, ventes: (s = {}) => s },
   })
   return render(
     <Provider store={store}>
@@ -92,5 +95,31 @@ describe('VNT79 — « Facturer… » jamais sur une version remplacée', () => 
     cleanup()
     rendre(accepte('exemple'))
     expect(screen.getByRole('button', { name: /^Vente de / }).textContent).not.toMatch(/brouillon/)
+  })
+})
+
+// AVIS15/AVIS17 — lien « Visite technique » (statut + date) du lead du devis.
+describe('AVIS15 — lien « Visite technique » du devis', () => {
+  const AUTH = { user: {}, permissions: ['visites_voir'] }
+
+  it('au clic : la visite la plus récente du lead, en lien vers son écran', async () => {
+    visitesApi.getVisitesResume.mockResolvedValue({ data: [
+      { id: 5, statut: 'planifiee', statut_libelle: 'Planifiée', date_prevue: '2026-10-01', url: '/visites/5' },
+      { id: 9, statut: 'validee', statut_libelle: 'Validée (feu vert)', date_prevue: '2026-11-17', heure_debut: '09:30', url: '/visites/9' },
+    ] })
+    rendre({ ...BASE, lead: 77, lead_nom: 'Aziz' }, AUTH)
+    expect(visitesApi.getVisitesResume).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('button', { name: 'Visite technique' }))
+    const lien = await screen.findByRole('link', { name: /Validée \(feu vert\)/ })
+    expect(lien).toHaveAttribute('href', '/visites/9')
+    expect(visitesApi.getVisitesResume).toHaveBeenCalledWith(expect.objectContaining({ lead: 77 }))
+  })
+
+  it('sans lead ou sans le droit visites_voir : aucun lien', () => {
+    rendre({ ...BASE, lead: 77 })
+    expect(screen.queryByRole('button', { name: 'Visite technique' })).toBeNull()
+    cleanup()
+    rendre({ ...BASE, lead: null }, AUTH)
+    expect(screen.queryByRole('button', { name: 'Visite technique' })).toBeNull()
   })
 })

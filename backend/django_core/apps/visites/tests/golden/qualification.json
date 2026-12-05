@@ -1,0 +1,135 @@
+{
+  "choix": {
+    "temperature": [
+      "chaud",
+      "tiede",
+      "froid"
+    ],
+    "devis": [
+      "convient",
+      "a_modifier",
+      "nouveau"
+    ],
+    "decideur": [
+      "seul",
+      "conjoint_famille",
+      "associe_direction",
+      "proprietaire_tiers"
+    ],
+    "frein": [
+      "aucun",
+      "prix",
+      "compare",
+      "timing",
+      "technique",
+      "confiance"
+    ],
+    "declencheur": [
+      "economies",
+      "coupures",
+      "ecologie",
+      "technologie"
+    ],
+    "rappel": [
+      "demain_matin",
+      "demain_soir",
+      "cette_semaine"
+    ]
+  },
+  "libelles": {
+    "temperature": {
+      "chaud": "Client chaud — prêt à signer",
+      "tiede": "Client tiède",
+      "froid": "Client froid"
+    },
+    "devis": {
+      "convient": "Le devis convient",
+      "a_modifier": "Devis à modifier : {details}",
+      "nouveau": "Veut un nouveau devis : {details}"
+    },
+    "decideur": {
+      "seul": "Décide seul",
+      "conjoint_famille": "Décide avec conjoint/famille",
+      "associe_direction": "Décide avec associé/direction",
+      "proprietaire_tiers": "Le propriétaire (un tiers) décide"
+    },
+    "frein": {
+      "aucun": "Frein : aucun",
+      "prix": "Frein : prix",
+      "compare": "Frein : compare d'autres devis",
+      "timing": "Frein : timing",
+      "technique": "Frein : technique",
+      "confiance": "Frein : confiance"
+    },
+    "declencheur": {
+      "economies": "L'a accroché : les économies",
+      "coupures": "L'a accroché : les coupures/autonomie",
+      "ecologie": "L'a accroché : l'écologie",
+      "technologie": "L'a accroché : la technologie"
+    },
+    "rappel": {
+      "demain_matin": "Rappeler demain matin",
+      "demain_soir": "Rappeler demain soir",
+      "cette_semaine": "Rappeler cette semaine"
+    }
+  },
+  "devis_a_reprendre": [
+    "a_modifier",
+    "nouveau"
+  ],
+  "max_devis_details": 300,
+  "max_conseil": 500,
+  "champs_libres": {
+    "devis_details": 300,
+    "conseil_closing": 500
+  },
+  "noms": {
+    "temperature": "température du client",
+    "devis": "sort du devis",
+    "devis_details": "détail du devis à reprendre",
+    "decideur": "qui décide",
+    "frein": "frein principal",
+    "declencheur": "ce qui a accroché",
+    "rappel": "moment du rappel",
+    "conseil_closing": "conseil de closing"
+  },
+  "exemple_valider": [
+    {
+      "temperature": "chaud",
+      "devis": "a_modifier",
+      "decideur": "seul",
+      "frein": "prix",
+      "declencheur": "economies",
+      "rappel": "cette_semaine",
+      "devis_details": "plus de panneaux",
+      "conseil_closing": "relancer"
+    },
+    {}
+  ],
+  "exemple_incomplet": [
+    null,
+    {
+      "devis": [
+        "Le champ « sort du devis » est obligatoire."
+      ],
+      "decideur": [
+        "Le champ « qui décide » est obligatoire."
+      ],
+      "frein": [
+        "Le champ « frein principal » est obligatoire."
+      ],
+      "declencheur": [
+        "Le champ « ce qui a accroché » est obligatoire."
+      ],
+      "rappel": [
+        "Le champ « moment du rappel » est obligatoire."
+      ]
+    }
+  ],
+  "exemple_phrase": "Qualification : Client chaud — prêt à signer · Veut un nouveau devis : x · Décide seul · Frein : aucun · L'a accroché : l'écologie · Rappeler demain soir.",
+  "jours_avant_rappel": {
+    "demain_matin": 1,
+    "demain_soir": 1,
+    "cette_semaine": 3
+  }
+}

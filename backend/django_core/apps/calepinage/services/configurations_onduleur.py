@@ -37,6 +37,26 @@ def _ac_kw(specs):
     return valeur if valeur and valeur > 0 else None
 
 
+def _alerte_du_ratio(calepinage, conception, donnees, calcul, valeur, reglages):
+    """ACAL1538 — LE verdict du ratio DC/AC (``ratio_devis.juger_ratio``, la règle unique, mêmes
+    bornes que l'étape Électrique : marché, société, règle du devis) : refusé, sa phrase servie ;
+    sinon ``''``. La carte ne dit plus « Conforme » quand le reste de l'écran refuse le ratio."""
+    from core.electrique.types import fr
+
+    from .electrique import _parametres_electriques
+    from .ratio_devis import bornes_du_verdict, bornes_ratio, detail_ratio, juger_ratio
+
+    if valeur is None:
+        return ''
+    bornes = bornes_du_verdict(bornes_ratio(
+        exigence_marche=(donnees or {}).get('exigence_marche'),
+        parametres_societe=_parametres_electriques(calepinage), reglages=reglages), calcul, conception)
+    if juger_ratio(valeur, bornes, reglages) is not False:
+        return ''
+    return detail_ratio(fr(valeur, 2), False, bornes, valeur=valeur, reglages=reglages,
+                        conception=conception)
+
+
 def _configuration(calepinage, produit, specs, role, reglages):
     from .chaines import evaluer_onduleurs
     from .electrique import conception_du_calepinage, evaluation_electrique
@@ -44,13 +64,20 @@ def _configuration(calepinage, produit, specs, role, reglages):
 
     entree = {'onduleur_produit': produit.pk}
     evaluation = evaluation_electrique(calepinage, entree=entree)
-    conception = conception_du_calepinage(calepinage, entree=entree)[0]
+    conception, _materiel, donnees, _document = conception_du_calepinage(calepinage, entree=entree)
     calcul = (None if conception.fiche_incomplete
               else evaluer_onduleurs(conception, reglages=reglages))
     nb = calcul.nombre if calcul is not None and calcul.nombre else None
     ratio = getattr(calcul, 'ratio_dc_ac', None) if nb else None
     n_mppt = nombre((specs or {}).get('n_mppt'))
     entrees = {chaine.mppt for chaine in conception.chaines}
+    alertes = list(evaluation['alertes'])
+    verdict = evaluation['verdict']
+    refus_ratio = _alerte_du_ratio(calepinage, conception, donnees, calcul,
+                                   getattr(ratio, 'valeur', None), reglages)
+    if refus_ratio:
+        alertes.append(refus_ratio)
+        verdict = 'alerte' if verdict == 'conforme' else verdict
     return {
         'produit_id': produit.pk,
         'libelle': _libelle(produit),
@@ -66,9 +93,9 @@ def _configuration(calepinage, produit, specs, role, reglages):
                         else None),
         'mppt_utilises': len(entrees) if nb and entrees else None,
         'mppt_disponibles': (int(n_mppt) * nb if nb and n_mppt else None),
-        'verdict': evaluation['verdict'],
+        'verdict': verdict,
         'bloquants': list(evaluation['bloquants']),
-        'alertes': list(evaluation['alertes']),
+        'alertes': alertes,
         'manquantes': list(evaluation['manquantes']),
     }
 

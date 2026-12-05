@@ -166,3 +166,84 @@ class ModuleDesactiveTests(TestCase):
         middleware, sentinelle = self._middleware()
         reponse = middleware(self._requete(self.autre_user))
         self.assertIs(reponse, sentinelle)
+
+
+class SurfacesPlateformeAvis8Tests(TestCase):
+    """AVIS8 — la visite est cherchable (bornée à la portée du compte) et sert
+    trois tuiles au hub KPI fédéré."""
+
+    URL = '/api/django/reporting/search/'
+
+    @classmethod
+    def setUpTestData(cls):
+        from apps.crm.models import Lead
+        from apps.roles.models import Role
+        from apps.visites.models import VisiteTerrain
+
+        cls.company = Company.objects.create(nom='AVIS8 Solaire', slug='avis8-a')
+        cls.autre = Company.objects.create(nom='AVIS8 Autre', slug='avis8-b')
+        terrain = ['visites_voir', 'visites_creer', 'visites_modifier']
+
+        def compte(company, nom, droits):
+            role = Role.objects.create(company=company, nom=f'role-{nom}',
+                                       permissions=list(droits))
+            return User.objects.create_user(
+                username=nom, password='x', company=company,
+                role_legacy='normal', role=role)
+
+        cls.moi = compte(cls.company, 'avis8-moi', terrain)
+        cls.collegue = compte(cls.company, 'avis8-collegue', terrain)
+        cls.etranger = compte(cls.autre, 'avis8-etranger', terrain)
+        lead = Lead.objects.create(company=cls.company, nom='Zerhouni',
+                                   prenom='Amal', ville='Bouskoura')
+        lead_autre = Lead.objects.create(company=cls.autre, nom='Zerhouni',
+                                         ville='Rabat')
+        cls.mienne = VisiteTerrain.objects.create(
+            company=cls.company, lead=lead, commercial=cls.moi)
+        cls.sienne = VisiteTerrain.objects.create(
+            company=cls.company, lead=lead, commercial=cls.collegue)
+        cls.etrangere = VisiteTerrain.objects.create(
+            company=cls.autre, lead=lead_autre, commercial=cls.etranger)
+
+    def _visites_trouvees(self, user, q='Zerhouni'):
+        api = APIClient()
+        api.credentials(HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(user)}')
+        reponse = api.get(self.URL, {'q': q})
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        return [r['id'] for g in reponse.data['groups'] if g['type'] == 'visite'
+                for r in g['results']]
+
+    def test_manifeste_declare_recherche_et_kpi(self):
+        from apps.visites.platform import PLATFORM
+
+        self.assertEqual(PLATFORM['searchable_models'], ['visites.visiteterrain'])
+        self.assertEqual(PLATFORM['kpi_providers'],
+                         ['apps.visites.selectors.kpi_visites'])
+
+    def test_recherche_bornee_a_mes_visites(self):
+        """Sans ``visites_valider`` : SES visites seulement, jamais celles du
+        collègue ni celles d'une autre société."""
+        self.assertEqual(self._visites_trouvees(self.moi), [self.mienne.id])
+        self.assertEqual(self._visites_trouvees(self.etranger),
+                         [self.etrangere.id])
+
+    def test_tuiles_kpi(self):
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        from apps.visites.models import VisiteTerrain
+        from apps.visites.selectors import kpi_visites
+
+        VisiteTerrain.objects.filter(pk=self.mienne.pk).update(
+            date_prevue=timezone.localdate() + timedelta(days=2))
+        VisiteTerrain.objects.filter(pk=self.sienne.pk).update(
+            statut=VisiteTerrain.Statut.VALIDEE, validee_le=timezone.now())
+        tuiles = {t['id']: t for t in kpi_visites(self.company)}
+        self.assertEqual(set(tuiles), {
+            'visites_a_venir', 'visites_attente_feu_vert', 'visites_validees_30j'})
+        self.assertEqual(tuiles['visites_a_venir']['valeur'], 1)
+        self.assertEqual(tuiles['visites_attente_feu_vert']['valeur'], 0)
+        self.assertEqual(tuiles['visites_validees_30j']['valeur'], 1)
+        for tuile in tuiles.values():
+            self.assertEqual(set(tuile), {'id', 'label', 'valeur', 'unite'})

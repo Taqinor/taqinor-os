@@ -245,7 +245,7 @@ function numeroSaisi(texte) {
   return Number.isInteger(n) && n > 0 ? n : undefined
 }
 
-export default function AffectationChaines({ calepinageId, lectureSeule = false, onModifie = null }) {
+export default function AffectationChaines({ calepinageId, lectureSeule = false, onModifie = null, onEnregistre = null }) {
   const { id: idRoute } = useParams()
   const id = calepinageId ?? idRoute
 
@@ -341,7 +341,8 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
     setSelection(new Set())
     setVerdict(null)
     setRetirees(new Set())
-  }, [])
+    onEnregistre?.() // ACAL1516 — la carte et l'en-tête relisent le résultat, sans attendre la sortie de l'éditeur
+  }, [onEnregistre])
 
   /* ── LE VERDICT EN DIRECT, ANTI-REBOND ───────────────────────────────────
      Rien n'est persisté par cet appel : la garde de `evaluer-electrique` est

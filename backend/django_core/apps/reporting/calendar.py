@@ -129,6 +129,44 @@ def _user_label(u):
     return full or getattr(u, 'username', '') or ''
 
 
+def _evenements_visites(user, start, end, assignee_id=None):
+    """AVIS18 — visites terrain au format d'évènement du calendrier.
+
+    Source : ``apps.visites.selectors.visites_pour_calendrier(company, debut,
+    fin, user)`` (forme ``calendrier_visite.json``). Import local ; fonction
+    absente (L0 pas encore fusionnée) → aucune visite, jamais une 500.
+    """
+    from apps.visites import selectors as visites_selectors
+    lire = getattr(visites_selectors, 'visites_pour_calendrier', None)
+    if lire is None or not user.company_id:
+        return []
+    out = []
+    for v in lire(user.company, start, end, user):
+        tech = v.get('technicien')
+        tech_id = tech.get('id') if isinstance(tech, dict) else None
+        tech_nom = (tech.get('nom') if isinstance(tech, dict) else tech) or ''
+        if assignee_id and tech_id != assignee_id:
+            continue
+        jour = str(v.get('debut') or '')[:10]
+        if not jour:
+            continue
+        titre = v.get('titre') or ''
+        out.append({
+            'id': f"visite-terrain-{v['id']}", 'type': 'visite',
+            'type_label': 'Visite',
+            'title': titre if titre.startswith('Visite') else f"Visite — {titre}".strip(' —'),
+            'date': jour,
+            'debut': v.get('debut'), 'fin': v.get('fin'),
+            'journee_entiere': v.get('journee_entiere', False),
+            'statut': v.get('statut'), 'statut_libelle': v.get('statut_libelle'),
+            'assignee_id': tech_id, 'assignee_nom': tech_nom,
+            'editable': False, 'obj_id': v['id'],
+            'link_type': 'visite_terrain', 'link_id': v['id'],
+            'url': v.get('url') or f"/visites/{v['id']}",
+        })
+    return out
+
+
 _CALENDAR_CALENDAR_EVENTS_REPONSE = inline_serializer('CalendarCalendarEventsReponse', {
     'from': drf_serializers.JSONField(allow_null=True),
     'to': drf_serializers.JSONField(allow_null=True),
@@ -259,6 +297,13 @@ def calendar_events(request):
                     'editable': False, 'obj_id': ct.id,
                     'link_type': 'contrat', 'link_id': ct.id,
                 })
+
+    # ── Visites terrain (AVIS18, D-VIS-2 : VisiteTerrain = seule source du RDV) ──
+    # Lues via le sélecteur de l'app visites (portée de droits portée par ``user``).
+    # Pas de doublon avec l'ancien ``crm.Appointment`` : ce calendrier ne lit PAS
+    # les Appointment (dérivés de la visite) — rien à dé-doublonner ici.
+    if want('visite'):
+        events.extend(_evenements_visites(request.user, start, end, assignee_id))
 
     # ── Activités de suivi (records.Activity ouvertes) ────────────────────
     if want('activite'):

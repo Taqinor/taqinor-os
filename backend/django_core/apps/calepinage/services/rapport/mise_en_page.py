@@ -51,7 +51,7 @@ qu'un numéro gagne un chiffre.
 AUCUN import WeasyPrint direct
 ===============================
 Le rendu passe par ``core.pdf.render_pdf`` (ARC11), et le compte de pages
-par ``pack_technique.compter_pages`` (PyMuPDF) — les DEUX imports sont
+par ``core.pdf.compter_pages_html`` (mise en page seule, sans écrire de PDF) — les DEUX imports sont
 fonction-locaux : cette plomberie est lourde et n'a aucune raison d'être
 chargée au démarrage de Django, ni par un appelant qui ne veut que le
 sommaire structurel (``html_du_sommaire`` seul n'en a besoin d'aucun).
@@ -74,31 +74,40 @@ CSS_MISE_EN_PAGE = (
 )
 
 
-def _rendu_autonome(rapport, corps, *, css_extra=''):
-    """Octets PDF d'UN bloc, habillé du MÊME gabarit que le rapport entier."""
-    from core.pdf import render_pdf
-
+def _html_autonome(rapport, corps, *, css_extra=''):
+    """L'HTML d'UN bloc, habillé du MÊME gabarit que le rapport entier."""
     from . import CSS_RAPPORT
     from ..documents.gabarit_document import document_html
     from ..documents.libelles_document import libelle
 
     langue = rapport['langue']
-    html = document_html(
+    return document_html(
         corps, titre=libelle('rapport_etude', langue),
         styles=rapport['styles'], provenance=rapport['provenance'],
         mentions=rapport['mentions'], langue=langue,
         css=CSS_RAPPORT + CSS_MISE_EN_PAGE + css_extra,
         etat=rapport.get('etat'))
-    return render_pdf(html=html)
 
 
-def _pages_du_bloc(rapport, corps, *, css_extra=''):
-    from ..pack_technique import compter_pages
+def _pages_du_bloc(rapport, corps, *, css_extra='', cache=None):
+    """Pages d'UN bloc : mise en page seule (``core.pdf.compter_pages_html``),
+    jamais d'écriture de PDF. ``cache`` (dict local à l'appel de
+    ``_pages_attendues``, empreinte de l'HTML -> pages) évite de mettre deux
+    fois en page un bloc identique."""
+    from hashlib import sha256
 
-    octets = _rendu_autonome(rapport, corps, css_extra=css_extra)
+    from core.pdf import compter_pages_html
+
+    html = _html_autonome(rapport, corps, css_extra=css_extra)
+    cle = sha256(html.encode('utf-8')).hexdigest()
+    if cache is not None and cle in cache:
+        return cache[cle]
     # Un bloc imprimé occupe TOUJOURS au moins une page — un compte à 0 se
     # lirait « absent du document », jamais un bloc simplement court.
-    return max(compter_pages(octets), 1)
+    pages = max(compter_pages_html(html), 1)
+    if cache is not None:
+        cache[cle] = pages
+    return pages
 
 
 def _corps_garde(rapport):
@@ -125,20 +134,21 @@ def _pages_attendues(rapport):
     from . import _html_section, feuille_de_section
 
     contenu = {}
+    cache = {}
     for section in rapport['sections']:
         if section['code'] == 'garde':
             continue
         contenu[section['code']] = _pages_du_bloc(
             rapport, _html_section(rapport, section),
-            css_extra=feuille_de_section(section['code']))
+            css_extra=feuille_de_section(section['code']), cache=cache)
 
-    pages_garde = _pages_du_bloc(rapport, _corps_garde(rapport))
+    pages_garde = _pages_du_bloc(rapport, _corps_garde(rapport), cache=cache)
 
     # Passe 1 (provisoire) : le sommaire suit la garde avec un décalage par
     # défaut d'UNE page — juste assez pour mesurer son propre compte.
     provisoire = dict(contenu, garde=pages_garde)
     pages_sommaire = _pages_du_bloc(
-        rapport, _html_du_sommaire(rapport, provisoire))
+        rapport, _html_du_sommaire(rapport, provisoire), cache=cache)
 
     return dict(contenu, garde=pages_garde, sommaire=pages_sommaire)
 

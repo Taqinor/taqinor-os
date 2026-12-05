@@ -14,6 +14,12 @@ vi.mock('../../api/visitesApi', () => ({
   default: {
     patchVisiteMesures: vi.fn(),
     uploadVisitePhoto: vi.fn(),
+    // AVIS20 — la fin de visite
+    demarrerRouteVisite: vi.fn(),
+    arriverVisite: vi.fn(),
+    qualifierVisite: vi.fn(),
+    updateVisite: vi.fn(),
+    terminerVisite: vi.fn(),
   },
 }))
 // compressImage est inopérant hors navigateur (pas de canvas) : on le neutralise
@@ -24,8 +30,16 @@ import visitesApi from '../../api/visitesApi'
 import { compressImage } from '../../ui/file-utils'
 import {
   MODULE_VISITES, VISITE_OPS, enregistrerMesures, envoyerPhotoVisite,
+  pointerJalon, enregistrerQualification, enregistrerRetourTerrain, terminerVisite,
+  installerVidageAuPremierPlan, viderFilesVisites,
+  etatSynchro, EtatSynchro, LIBELLE_SYNCHRO,
 } from './visitesOffline'
-import { OFFLINE_MODULES, getModuleOutbox, purgeModuleOutboxes } from '../../lib/offlineOutbox'
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import {
+  OFFLINE_MODULES, Outbox, getModuleOutbox, purgeModuleOutboxes, setModuleSender,
+} from '../../lib/offlineOutbox'
+import { createModuleOutboxStore } from '../../lib/offlineStore'
 import { binaryOutbox, BINARY_OPS } from '../installations/offline/fieldOutbox'
 
 const erreurReseau = () => Object.assign(new Error('Network Error'), { response: undefined })
@@ -126,5 +140,199 @@ describe('VTA10 — branchement de l’app Visites sur la primitive offline', ()
       slotCode: 'toiture_vue_generale', fichier: fichier(),
     })).rejects.toBeTruthy()
     expect(await binaryOutbox.count()).toBe(0)
+  })
+})
+
+/* AVIS20 — hors ligne COMPLET (K12) : la fin de visite (jalons avec GPS,
+   qualification, retour terrain, Terminer) part dans LA même file de module,
+   dans l'ordre des gestes, avec une clé créée sur l'appareil ; la file survit
+   à la fermeture de l'appli et se vide au retour au premier plan. */
+describe('AVIS20 — fin de visite hors ligne', () => {
+  const GPS = { lat: 33.4589, lng: -7.6528, precision_m: 12 }
+  const QUALIF = { temperature: 'chaud', devis: 'convient' }
+
+  beforeEach(async () => {
+    vi.clearAllMocks()
+    setModuleSender(null)
+    await purgeModuleOutboxes()
+    await binaryOutbox.clear()
+  })
+
+  const toutHorsReseau = () => {
+    for (const m of ['demarrerRouteVisite', 'arriverVisite', 'qualifierVisite',
+      'updateVisite', 'terminerVisite']) {
+      visitesApi[m].mockRejectedValue(erreurReseau())
+    }
+  }
+
+  const faireLaVisite = async () => [
+    await pointerJalon(7, 'demarrer_route', GPS),
+    await pointerJalon(7, 'arriver'),
+    await enregistrerQualification(7, QUALIF),
+    await enregistrerRetourTerrain(7, 'Toit sain, tableau à refaire.'),
+    await terminerVisite(7),
+  ]
+
+  it('cinq gestes hors réseau ⇒ cinq ops dans l’ordre, clés créées sur l’appareil', async () => {
+    toutHorsReseau()
+    const res = await faireLaVisite()
+    expect(res.every((r) => r.queued)).toBe(true)
+    const ops = await getModuleOutbox(MODULE_VISITES).pending()
+    expect(ops.map((o) => o.op_type)).toEqual([
+      VISITE_OPS.JALON, VISITE_OPS.JALON, VISITE_OPS.QUALIFICATION,
+      VISITE_OPS.RETOUR_TERRAIN, VISITE_OPS.TERMINER,
+    ])
+    expect(ops[0].payload).toEqual({ visite: 7, jalon: 'demarrer_route', gps: GPS })
+    // Sans position de l'appareil, aucune clé `gps` (rien d'inventé).
+    expect(ops[1].payload).toEqual({ visite: 7, jalon: 'arriver' })
+    expect(ops[2].payload).toEqual({ visite: 7, qualification: QUALIF })
+    expect(ops[3].payload).toEqual({ visite: 7, retour_terrain: 'Toit sain, tableau à refaire.' })
+    expect(ops[4].payload).toEqual({ visite: 7 })
+    // Idempotence : la clé de l'op EST celle rendue à l'écran (créée avant l'appel).
+    expect(ops.map((o) => o.client_op_id)).toEqual(res.map((r) => r.clientOpId))
+    expect(new Set(ops.map((o) => o.client_op_id)).size).toBe(5)
+    expect(ops.every((o) => o.target === 7)).toBe(true)
+  })
+
+  it('fermeture → réouverture : un NOUVEAU moteur sur le même magasin relit tout, sans perte', async () => {
+    toutHorsReseau()
+    await faireLaVisite()
+    const avant = await getModuleOutbox(MODULE_VISITES).pending()
+    // Un magasin NEUF (comme au redémarrage de l'appli) relit la persistance.
+    const rouvert = new Outbox({ store: createModuleOutboxStore(MODULE_VISITES) })
+    const apres = await rouvert.pending()
+    expect(apres).toEqual(avant)
+    expect(apres).toHaveLength(5)
+  })
+
+  it('en ligne : les actions existantes, GPS seulement quand l’appareil le donne', async () => {
+    visitesApi.demarrerRouteVisite.mockResolvedValue({ data: { id: 7 } })
+    visitesApi.arriverVisite.mockResolvedValue({ data: { id: 7 } })
+    visitesApi.terminerVisite.mockResolvedValue({ data: { id: 7, statut: 'terminee' } })
+    await pointerJalon(7, 'demarrer_route', GPS)
+    await pointerJalon(7, 'arriver')
+    const fin = await terminerVisite('7')
+    expect(visitesApi.demarrerRouteVisite).toHaveBeenCalledWith(7, { gps: GPS })
+    expect(visitesApi.arriverVisite).toHaveBeenCalledWith(7)
+    expect(visitesApi.terminerVisite).toHaveBeenCalledWith('7')
+    expect(fin).toEqual({ queued: false, data: { id: 7, statut: 'terminee' } })
+    expect(await getModuleOutbox(MODULE_VISITES).pending()).toHaveLength(0)
+  })
+
+  it('refus applicatif (409 de Terminer) : relancé, jamais mis en file', async () => {
+    visitesApi.terminerVisite.mockRejectedValue(Object.assign(new Error('Conflict'), {
+      response: { status: 409, data: { manquants: [], message: 'Il manque.' } },
+    }))
+    await expect(terminerVisite(7)).rejects.toBeTruthy()
+    expect(await getModuleOutbox(MODULE_VISITES).pending()).toHaveLength(0)
+  })
+
+  it('vidage : la file part au point de synchro, dans l’ordre, puis se vide', async () => {
+    toutHorsReseau()
+    await faireLaVisite()
+    const envoyes = []
+    setModuleSender(async (ops) => {
+      envoyes.push(...ops.map((o) => o.op_type))
+      return { results: ops.map((o) => ({ client_op_id: o.client_op_id, status: 'applied' })) }
+    })
+    await viderFilesVisites()
+    expect(envoyes).toEqual([
+      VISITE_OPS.JALON, VISITE_OPS.JALON, VISITE_OPS.QUALIFICATION,
+      VISITE_OPS.RETOUR_TERRAIN, VISITE_OPS.TERMINER,
+    ])
+    expect(await getModuleOutbox(MODULE_VISITES).pending()).toHaveLength(0)
+  })
+
+  it('op refusée au rejeu (handler serveur absent) : gardée, visible, jamais perdue', async () => {
+    toutHorsReseau()
+    await terminerVisite(7)
+    setModuleSender(async (ops) => ({
+      results: ops.map((o) => ({ client_op_id: o.client_op_id, status: 'error', error: 'Type inconnu.' })),
+    }))
+    await viderFilesVisites()
+    const ops = await getModuleOutbox(MODULE_VISITES).pending()
+    expect(ops).toHaveLength(1)
+    expect(ops[0].serverError).toBe('Type inconnu.')
+  })
+
+  it('retour au premier plan (`visibilitychange`) et du réseau (`online`) ⇒ vidage', () => {
+    const vider = vi.fn()
+    const desinstaller = installerVidageAuPremierPlan({ vider })
+    const etat = (v) => Object.defineProperty(document, 'visibilityState', {
+      configurable: true, get: () => v,
+    })
+    etat('visible')
+    document.dispatchEvent(new Event('visibilitychange'))
+    expect(vider).toHaveBeenCalledTimes(1)
+    window.dispatchEvent(new Event('online'))
+    expect(vider).toHaveBeenCalledTimes(2)
+    // Passage à l'arrière-plan : rien n'est envoyé.
+    etat('hidden')
+    document.dispatchEvent(new Event('visibilitychange'))
+    expect(vider).toHaveBeenCalledTimes(2)
+    desinstaller()
+    etat('visible')
+    document.dispatchEvent(new Event('visibilitychange'))
+    expect(vider).toHaveBeenCalledTimes(2)
+  })
+})
+
+/* AVIS21 — état de synchro PAR ÉLÉMENT, lu dans la file persistée. */
+describe('AVIS21 — état de synchro par élément', () => {
+  beforeEach(async () => {
+    vi.clearAllMocks()
+    setModuleSender(null)
+    await purgeModuleOutboxes()
+    await binaryOutbox.clear()
+  })
+
+  it('op en file ⇒ « appareil » ; refusée ⇒ « echec » ; retirée ⇒ « envoye »', async () => {
+    visitesApi.terminerVisite.mockRejectedValue(erreurReseau())
+    const { clientOpId } = await terminerVisite(7)
+    expect(await etatSynchro(clientOpId)).toBe('appareil')
+
+    setModuleSender(async (ops) => ({
+      results: ops.map((o) => ({ client_op_id: o.client_op_id, status: 'error', error: 'Refus.' })),
+    }))
+    await viderFilesVisites()
+    expect(await etatSynchro(clientOpId)).toBe('echec')
+
+    setModuleSender(async (ops) => ({
+      results: ops.map((o) => ({ client_op_id: o.client_op_id, status: 'applied' })),
+    }))
+    await viderFilesVisites()
+    expect(await etatSynchro(clientOpId)).toBe('envoye')
+  })
+
+  it('une photo en file binaire est aussi « sur l’appareil »', async () => {
+    visitesApi.uploadVisitePhoto.mockRejectedValue(erreurReseau())
+    const { clientOpId } = await envoyerPhotoVisite(7, {
+      slotCode: 'toiture_vue_generale', fichier: fichier(),
+    })
+    expect(await etatSynchro(clientOpId)).toBe('appareil')
+  })
+
+  it('libellés en TEXTE (jamais la couleur seule)', () => {
+    expect(LIBELLE_SYNCHRO).toEqual({
+      envoi: 'Envoi en cours',
+      appareil: 'Enregistré sur l’appareil',
+      envoye: 'Envoyé',
+      echec: 'Échec',
+    })
+  })
+
+  it('le composant dit l’état et propose « Réessayer » en échec', async () => {
+    const reessayer = vi.fn()
+    render(<EtatSynchro libelle="Mesures" etat="echec" onReessayer={reessayer} />)
+    expect(screen.getByTestId('etat-synchro')).toHaveTextContent('Mesures : Échec')
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(reessayer).toHaveBeenCalledTimes(1)
+  })
+
+  it('le composant relit la file : « Enregistré sur l’appareil » pour une op en attente', async () => {
+    visitesApi.terminerVisite.mockRejectedValue(erreurReseau())
+    const { clientOpId } = await terminerVisite(7)
+    render(<EtatSynchro libelle="Terminer" clientOpId={clientOpId} />)
+    expect(await screen.findByText('Terminer : Enregistré sur l’appareil')).toBeInTheDocument()
   })
 })

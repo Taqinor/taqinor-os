@@ -978,7 +978,11 @@ def _contexte_electrique(conception, norme, cheminements=(), branches_ac=()):
     entree = conception.entree
     protections = concevoir_protections(entree, conception.resultat,
                                         evaluer_onduleurs(conception))
-    module = entree.module
+    # Modules mixtes (ACAL885) : un tronçon DC non rattaché peut porter la
+    # chaîne de N'IMPORTE quel pan — le module posé au plus fort Isc fait foi.
+    module = max((spec for _pan, spec in getattr(
+        conception, 'modules_par_pan', ()) or ()),
+        key=lambda spec: spec.isc_a, default=entree.module)
     coefficient_isc, _reference = _coefficient(norme, CLE_COEFF_ISC)
     if coefficient_isc is not None:
         contexte[COTE_DC] = {

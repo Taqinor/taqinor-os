@@ -105,6 +105,22 @@ describe('PanneauBatterie (CALX14)', () => {
     expect(within(banque).getByText('2 j')).toBeInTheDocument() // jours_autonomie
   })
 
+  it('ACAL970 — chaque cellule du tableau des groupes a son espacement ; la capacité utile garde la précision de la bulle', async () => {
+    const donnees = donneesSimulees()
+    donnees.batterie.total.capacite_utile_kwh = 9.22
+    donnees.batterie.groupes[0].capacite_utile_kwh = 9.22
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: donnees })
+    rendre()
+
+    const tableau = await screen.findByTestId('calx14-groupes')
+    const cellules = tableau.querySelectorAll('th, td')
+    expect(cellules.length).toBeGreaterThan(0)
+    for (const cellule of cellules) expect(cellule).toHaveClass('px-3')
+    // Une seule règle d'arrondi : la tuile, le tableau et la bulle disent « 9,22 kWh ».
+    expect(within(screen.getByTestId('calx14-batterie-total')).getByText('9,22 kWh')).toBeInTheDocument()
+    expect(within(tableau).getByText('9,22 kWh')).toBeInTheDocument()
+  })
+
   it('sans fiche batterie (bloc OMIS) : le motif du serveur, AUCUN chiffre', async () => {
     const donnees = donneesSimulees()
     donnees.batterie = {
@@ -387,6 +403,20 @@ describe('PanneauBatterie — déclarer la batterie (ACAL167)', () => {
         `Réserve déduite : ${formatNumber(energie)} kWh pour 2 appareils pendant ${SECOURS.duree_secours_h} h`)
     })
 
+    it('un seul appareil : « 1 appareil » au singulier', async () => {
+      const un = { ...SECOURS, appareils: SECOURS.appareils.slice(0, 1) }
+      const donnees = donneesSimulees()
+      donnees.batterie.total.reserve_secours = {
+        energie_kwh: 3, duree_h: un.duree_secours_h, detail: un.appareils,
+      }
+      calepinageApi.calepinages.resultat.mockResolvedValue({ data: donnees })
+      calepinageApi.calepinages.entreeElectrique.mockResolvedValue({ data: { entree: { ...VIDE.entree, batterie: un } } })
+      rendre()
+      const reserve = await screen.findByTestId('acal788-reserve')
+      expect(reserve).toHaveTextContent(/pour 1 appareil pendant/)
+      expect(reserve).not.toHaveTextContent('1 appareils')
+    })
+
     it('un refus du serveur se lit sous la durée', async () => {
       const motif = 'La durée de coupure à tenir est SAISIE (heures).'
       calepinageApi.calepinages.enregistrerEntreeElectrique.mockRejectedValue({
@@ -534,6 +564,16 @@ describe('PanneauBatterie — semaine d’état de charge (ACAL447)', () => {
     rendre()
     expect(await screen.findByTestId('acal447-motif'))
       .toHaveTextContent('courbe horaire indisponible : série agrégée au jour')
+  })
+
+  it('série agrégée au jour de forme réelle (cellule « Pas de temps » servie) : la phrase attendue reste dite', async () => {
+    const pas = 'Pas de temps;"jour — puissances = moyenne de la journée (énergie du jour = valeur × 24 h), énergies = sommes"'
+    calepinageApi.calepinages.exportCsv.mockResolvedValue({ data: [pas, csv(['2020;3;8;;55,0'])].join('\r\n') })
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: donneesSimulees() })
+    rendre()
+    const motif = await screen.findByTestId('acal447-motif')
+    expect(motif).toHaveTextContent('courbe horaire indisponible : série agrégée au jour')
+    expect(motif).toHaveTextContent('puissances = moyenne de la journée')
   })
 })
 

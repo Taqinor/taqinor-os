@@ -91,6 +91,15 @@ beforeEach(() => {
 })
 afterEach(() => { cleanup(); vi.clearAllMocks() })
 
+describe('etatAffiche (ACAL1535) — un seul verdict : celui du serveur', () => {
+  it('suit publication.etat quand il est bloquant, même si le verdict à chaud dit prêt', async () => {
+    const { etatAffiche } = await import('../electrique/etatVerdict')
+    expect(etatAffiche({ etat: 'pret', points: 0 }, { etat: 'bloquant', points: 1 }).libelle)
+      .toBe('Bloquant : 1 point du dossier')
+    expect(etatAffiche({ etat: 'pret', points: 0 }, { etat: 'pret', points: 0 }).libelle).toBe('Prêt')
+  })
+})
+
 describe('AffectationChaines (CAL234) — le geste', () => {
   it('glisser sur une suite de modules les sélectionne', async () => {
     rendre()

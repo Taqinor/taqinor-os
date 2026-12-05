@@ -204,3 +204,35 @@ class TestGeoPoints(TestCase):
         self.assertNotIn('lead', types('Sans PII')[0])
         for nom in ('C1', 'Directeur'):
             self.assertIn(f'lead-{lead.id}', types(nom)[1], nom)
+
+
+class TestGeoVisitesTerrain(TestCase):
+    """AVIS19 — couche « visites » : VisiteTerrain planifiées, GPS du lead."""
+
+    setUp = TestGeoPoints.setUp
+    _lead = TestGeoPoints._lead
+    _points_by_type = TestGeoPoints._points_by_type
+
+    def test_visite_terrain_point_statut_lien_et_pas_de_doublon(self):
+        from apps.visites.models import VisiteTerrain
+        jour = date.today() + timedelta(days=2)
+        lead = self._lead(nom='Planifié', visite_prevue_le=jour,
+                          visite_effectuee=False)
+        vt = VisiteTerrain.objects.create(
+            company=self.company, lead=lead, commercial=self.user,
+            statut='brouillon', date_prevue=jour)
+        # Visite terminée : pas de point (déjà faite).
+        VisiteTerrain.objects.create(
+            company=self.company, lead=self._lead(nom='Fait'),
+            commercial=self.user, statut='terminee', date_prevue=jour)
+        resp = self.api.get(URL + '?types=visite,visite_terrain')
+        pts = [p for p in resp.data['points'] if p['type'].startswith('visite')]
+        terrain = [p for p in pts if p['id'] == f'visite-terrain-{vt.id}']
+        self.assertEqual(len(terrain), 1)
+        self.assertEqual(terrain[0]['detail_path'], f'/visites/{vt.id}')
+        self.assertEqual(terrain[0]['statut_label'], 'Brouillon')
+        self.assertEqual(terrain[0]['date'], jour.isoformat())
+        # Le point dérivé du lead n'est pas dupliqué.
+        self.assertFalse([p for p in pts if p['id'] == f'visite-lead-{lead.id}'])
+        self.assertEqual(
+            len([p for p in pts if p['id'].startswith('visite-terrain-')]), 1)

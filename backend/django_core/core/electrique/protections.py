@@ -304,9 +304,22 @@ def concevoir_protections(entree, resultat_chaines=None, evaluation=None):
     calibre_fusible = None
     fusibles_exiges = paralleles >= SEUIL_CHAINES_PARALLELES_FUSIBLE
     if fusibles_exiges:
-        calibre_fusible, motif = calibre_fusible_chaine(entree.module.isc_a)
+        # Modules mixtes (lot 15) : chaque chaîne porte l'Isc du module posé
+        # sur SON pan ; le calibre unique F1 tient le plus fort. Mono-module :
+        # toutes valent l'Isc de ``entree.module``, rien ne change.
+        iscs = sorted({c.isc_a for c in resultat_chaines.chaines}
+                      or {entree.module.isc_a})
+        isc_retenu = iscs[-1]
+        calibre_fusible, motif = calibre_fusible_chaine(isc_retenu)
         if motif:
             alertes.append(motif)
+        if calibre_fusible is not None and \
+                calibre_fusible > FACTEUR_FUSIBLE_MAX * iscs[0] + 1e-9:
+            alertes.append(
+                "calibre de fusible %s au-dessus de %s (2,4 × Isc du module "
+                "posé le plus faible) — modules mixtes, à faire valider"
+                % (fr_a(calibre_fusible, 0), fr_a(FACTEUR_FUSIBLE_MAX
+                                                  * iscs[0])))
         if calibre_fusible is not None:
             protections.append(Protection(
                 repere="F1",
@@ -320,8 +333,8 @@ def concevoir_protections(entree, resultat_chaines=None, evaluation=None):
                     "[%s ; %s]"
                     % (SEUIL_CHAINES_PARALLELES_FUSIBLE, paralleles,
                        fr(FACTEUR_FUSIBLE_MIN, 1), fr(FACTEUR_FUSIBLE_MAX, 1),
-                       fr_a(FACTEUR_FUSIBLE_MIN * entree.module.isc_a),
-                       fr_a(FACTEUR_FUSIBLE_MAX * entree.module.isc_a))),
+                       fr_a(FACTEUR_FUSIBLE_MIN * isc_retenu),
+                       fr_a(FACTEUR_FUSIBLE_MAX * isc_retenu))),
             ))
     elif nb_chaines:
         justifications.append(

@@ -37,6 +37,8 @@ export const ROUTE = {
   calepinage: (id) => `/calepinage/${id}`,
   // TCH119 — une tâche s'ouvre sur sa fiche dans Aujourd'hui (`?tache=`, api.md §7).
   tache: (id) => `/taches/aujourdhui?tache=${id}`,
+  // AVIS8 — une visite s'ouvre sur sa fiche (/visites/:id).
+  visite: (id) => `/visites/${id}`,
 }
 
 // Route de LISTE par type, filtrée par la requête (lien « voir tout »). On reste
@@ -53,6 +55,7 @@ export const LIST_ROUTE = {
   contrat: (q) => `/sav/contrats?q=${encodeURIComponent(q)}`,
   calepinage: (q) => `/calepinage?q=${encodeURIComponent(q)}`,
   tache: (q) => `/taches/recherche?q=${encodeURIComponent(q)}`,
+  visite: () => '/visites/toutes',
 }
 
 // Libellé de groupe par type d'entité (utilisé par CommandPalette pour les
@@ -68,6 +71,7 @@ export const TYPE_LABEL = {
   produit: 'Produit',
   calepinage: 'Calepinage',
   tache: 'Tâche',
+  visite: 'Visite',
 }
 
 // VX13 — pastille d'accent du module d'origine (VX8 : une des 7 clés

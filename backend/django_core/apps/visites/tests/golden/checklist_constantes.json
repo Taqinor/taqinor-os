@@ -1,0 +1,109 @@
+{
+  "natures": [
+    "nombre",
+    "booleen",
+    "texte",
+    "choix",
+    "liste",
+    "entier",
+    "objet",
+    "piece",
+    "date"
+  ],
+  "manques": [
+    "photo",
+    "photo_a_refaire",
+    "mesure"
+  ],
+  "gabarits": [
+    "toiture",
+    "point_eau",
+    "ci"
+  ],
+  "categories_commerciales": [
+    "hotel",
+    "restaurant",
+    "cafe",
+    "boulangerie",
+    "commerce",
+    "supermarche",
+    "boucherie",
+    "pharmacie",
+    "coiffure",
+    "pressing",
+    "bureau",
+    "sante",
+    "ecole",
+    "salle_sport",
+    "hammam",
+    "garage",
+    "atelier",
+    "imprimerie",
+    "station_service",
+    "entrepot",
+    "froid",
+    "mosquee",
+    "autre"
+  ],
+  "circuits_critiques": [
+    "froid",
+    "medical",
+    "informatique",
+    "cuisine",
+    "autre"
+  ],
+  "cle_non_releves": "_non_releves",
+  "motifs_non_releve": {
+    "acces_refuse": "accès refusé",
+    "dangereux": "dangereux",
+    "site_ferme": "site fermé",
+    "a_faire_par_electricien": "à faire par un électricien",
+    "non_applicable": "non applicable"
+  },
+  "correspondance_toiture_lead": {
+    "tuile": "tuiles",
+    "tole": "tole_metal",
+    "bac_acier": "bac_acier",
+    "beton": "terrasse_beton",
+    "fibrociment": "fibrociment",
+    "autre": "autre"
+  },
+  "codes_slots": {
+    "toiture": [
+      "cheminement_parcours",
+      "general_facade",
+      "onduleur_mur",
+      "tableau_ouvert",
+      "toiture_obstacles",
+      "toiture_vue_generale"
+    ],
+    "point_eau": [
+      "admin_autorisation_abh",
+      "admin_compteur_eau",
+      "admin_justificatifs_energie",
+      "electricite_coffret",
+      "general_exploitation",
+      "point_eau_bassin",
+      "point_eau_tete_forage",
+      "pompe_plaque",
+      "site_pv_emplacement"
+    ],
+    "ci_complet": [
+      "acces_toiture",
+      "accord_proprietaire",
+      "cellule_mt",
+      "cheminement_parcours",
+      "comptage_contrat",
+      "comptage_plaque",
+      "factures_mt",
+      "general_facade",
+      "secours_existant",
+      "tgbt_ouvert",
+      "toiture_etancheite",
+      "toiture_lanterneaux",
+      "toiture_structure_dessous",
+      "toiture_vue_generale",
+      "transformateur_plaque"
+    ]
+  }
+}

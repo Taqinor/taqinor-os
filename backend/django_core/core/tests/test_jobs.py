@@ -204,3 +204,66 @@ class ScheduledJobEndpointTests(TestCase):
                     self.admin, {'task': 'notifications.daily_digest'})
         self.assertEqual(
             resp.status_code, status.HTTP_503_SERVICE_UNAVAILABLE)
+
+
+class BackgroundJobStatusFuiteTests(TestCase):
+    """ACAL1247 — ``core/jobs-status/`` ne sert ni la clé de cache interne d'un
+    job (« …:job:… », qui nomme la cible) ni le motif d'échec d'un job portant
+    une cible métier ; un export ordinaire garde clé et message."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from core.models import BackgroundJob
+
+        cls.company = Company.objects.create(nom='Taqinor Jobs Status')
+        cls.user = User.objects.create_user(
+            username='acal1247_jobs', password='x', role_legacy='normal',
+            company=cls.company)
+        cls.factory = APIRequestFactory()
+        cls.job_cible = BackgroundJob.objects.create(
+            company=cls.company, user=cls.user, kind='calepinage',
+            statut=BackgroundJob.STATUT_FAILED,
+            result_file_key='calepinage:job:41:calepinage:977',
+            message_erreur='Toiture « Villa Secrète » : surface nulle')
+        cls.job_sans_cible = BackgroundJob.objects.create(
+            company=cls.company, user=cls.user, kind='calepinage',
+            statut=BackgroundJob.STATUT_DONE,
+            result_file_key='calepinage:job:42')
+        cls.job_export = BackgroundJob.objects.create(
+            company=cls.company, user=cls.user, kind='export_mouvements',
+            statut=BackgroundJob.STATUT_FAILED,
+            result_file_key='exports/%s/43.xlsx' % cls.company.pk,
+            message_erreur='Export des mouvements impossible : disque plein')
+
+    def _get(self, action, **kwargs):
+        from core.views import BackgroundJobViewSet
+
+        view = BackgroundJobViewSet.as_view({'get': action})
+        req = self.factory.get('/core/jobs-status/')
+        force_authenticate(req, user=self.user)
+        resp = view(req, **kwargs)
+        self.assertEqual(resp.status_code, status.HTTP_200_OK)
+        return resp.data
+
+    def test_cle_interne_jamais_servie(self):
+        for job in (self.job_cible, self.job_sans_cible):
+            data = self._get('retrieve', pk=job.pk)
+            self.assertEqual(data['result_file_key'], '')
+        donnees = self._get('list')
+        lignes = donnees.get('results', donnees) if isinstance(donnees, dict) else donnees
+        self.assertEqual(len(lignes), 3)
+        self.assertFalse(any(':job:' in (ligne['result_file_key'] or '')
+                             for ligne in lignes))
+
+    def test_motif_job_a_cible_neutre(self):
+        data = self._get('retrieve', pk=self.job_cible.pk)
+        self.assertEqual(data['message_erreur'], 'Le calcul a échoué.')
+        self.assertNotIn('Villa', str(data))
+        self.assertNotIn('calepinage:977', str(data))
+
+    def test_export_ordinaire_inchange(self):
+        data = self._get('retrieve', pk=self.job_export.pk)
+        self.assertEqual(data['result_file_key'],
+                         'exports/%s/43.xlsx' % self.company.pk)
+        self.assertEqual(data['message_erreur'],
+                         'Export des mouvements impossible : disque plein')

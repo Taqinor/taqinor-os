@@ -290,6 +290,13 @@ export interface ObstaclesUi {
   /** CALX403 — les repères des modules posés qui chevauchent une allée de circulation.
    *  AUCUN module n'est supprimé : ils sont comptés. */
   modulesSurAllees: () => string[];
+  /** Lot 15 — Échap : abandonne le tracé commencé et quitte l'outil obstacle/zone ; rien n'est posé ni retiré. */
+  quitterOutil: () => { ok: true; texte: string } | { ok: false; motif: string };
+}
+
+/** Lot 15 — les gestes clavier des modes obstacle et zone (table : Échap « Sortir du mode en cours »). */
+export function gestesObstacle(ui: Pick<ObstaclesUi, 'quitterOutil'>) {
+  return { sortir: ui.quitterOutil };
 }
 
 /** ACAL77 — motif affiché quand un glissé de sommet ferait croiser le contour (même mot que
@@ -1489,6 +1496,19 @@ export function createObstaclesUi(ctx: Ctx, deps: ObstaclesUiDeps): ObstaclesUi 
     }
   }
 
+  function quitterOutil(): { ok: true; texte: string } | { ok: false; motif: string } {
+    if (!ctx.obstacleMode && !modeTrace) return { ok: false, motif: 'Aucun outil obstacle ou zone en cours — rien à quitter.' };
+    const outil = ctx.pendingZoneNature ? 'Outil zone' : 'Outil obstacle';
+    const commence = Boolean(ctx.drawing) || pointsEnCours.length > 0;
+    ctx.pendingZoneNature = null;
+    gabaritZoneArme = null;
+    if (modeTrace) armerTrace(null);
+    if (ctx.obstacleMode) setObstacleMode(false);
+    const texte = `${outil} quitté — ${commence ? 'tracé commencé abandonné, ' : ''}rien n’a été posé.`;
+    setStatus(texte);
+    return { ok: true, texte };
+  }
+
   function beginDraw(lngLat: LngLat, point: maplibregl.Point) {
     if (!ctx.obstacleMode || !ctx.closed) return;
     ctx.drawStart = { lngLat, point };
@@ -1926,5 +1946,6 @@ export function createObstaclesUi(ctx: Ctx, deps: ObstaclesUiDeps): ObstaclesUi 
     modeTraceArme: () => modeTrace,
     gabaritsObstacle: () => gabaritsObstacle.map((g) => ({ ...g })),
     modulesSurAllees,
+    quitterOutil, // Lot 15
   };
 }

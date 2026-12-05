@@ -57,9 +57,34 @@ def cle_resultat(hash_entree, version_moteur):
     return 'calepinage:resultat:%s:%s' % (hash_entree, version_moteur or '?')
 
 
-def cle_job(job_id):
-    """La clé de cache de la charge utile d'un job (un ou plusieurs calculs)."""
-    return 'calepinage:job:%s' % job_id
+def cle_job(job_id, calepinage_id=None):
+    """La clé de cache de la charge utile d'un job (un ou plusieurs calculs).
+
+    ACAL1247 — un job qui vise UN calepinage porte sa cible DANS la clé
+    (``BackgroundJob.result_file_key``, posée dès la mise en file) : le suivi
+    juge la portée sur la ligne du job, jamais sur un cache qui expire.
+    """
+    if calepinage_id is None:
+        return 'calepinage:job:%s' % job_id
+    return 'calepinage:job:%s:calepinage:%s' % (job_id, calepinage_id)
+
+
+def cible_du_job(job):
+    """L'id du calepinage visé par ``job`` (lu dans sa clé), ou ``None``."""
+    morceaux = (getattr(job, 'result_file_key', '') or '').split(':calepinage:')
+    return int(morceaux[1]) if len(morceaux) == 2 and morceaux[1].isdigit() else None
+
+
+def soumettre_sur_calepinage(tache, *, company, user, calepinage_id, **kwargs):
+    """``core.jobs.submit`` d'un travail sur UN calepinage, sa cible posée
+    sur le job à la mise en file (ACAL1247) — la clé que la tâche publiera."""
+    from core.jobs import submit
+
+    job = submit(KIND_CALEPINAGE, tache, company=company, user=user,
+                 calepinage_id=calepinage_id, **kwargs)
+    job.result_file_key = cle_job(job.pk, calepinage_id)  # celle de la tâche
+    job.save(update_fields=['result_file_key', 'updated_at'])
+    return job
 
 
 def resultat_du_job(job):
@@ -326,9 +351,9 @@ def _publier_echec(job, calepinage, champ, motif):
                             'statut': 'failed', 'champ': champ or '',
                             'motif': motif or '', 'resultat': None}],
               'resultat': None}
-    cache_tenant.set(job.company_id, cle_job(job.pk), charge,
+    cache_tenant.set(job.company_id, cle_job(job.pk, calepinage.pk), charge,
                      timeout=DUREE_CACHE_S)
-    job.result_file_key = cle_job(job.pk)
+    job.result_file_key = cle_job(job.pk, calepinage.pk)
     job.save(update_fields=['result_file_key', 'updated_at'])
     job.marquer_echec('%s : %s' % (champ, motif) if champ else (motif or ''))
 
@@ -414,9 +439,9 @@ def simuler_calepinage(job_id=None, company_id=None, calepinage_id=None,
                             'statut': 'done', 'motif': '',
                             'resultat': resume}],
               'resultat': resume}
-    cache_tenant.set(job.company_id, cle_job(job.pk), charge,
+    cache_tenant.set(job.company_id, cle_job(job.pk, calepinage.pk), charge,
                      timeout=DUREE_CACHE_S)
-    job.marquer_termine(cle_job(job.pk))
+    job.marquer_termine(cle_job(job.pk, calepinage.pk))
     return {'statut': 'done', 'calepinage': calepinage.pk}
 
 
@@ -472,8 +497,8 @@ def relancer_moteur_calepinage(job_id=None, company_id=None, calepinage_id=None,
     charge = {'elements': [{'index': 0, 'repere': str(calepinage.pk), 'statut': 'done', 'motif': '',
                             'resultat': resume}],
               'resultat': resume}
-    cache_tenant.set(job.company_id, cle_job(job.pk), charge, timeout=DUREE_CACHE_S)
-    job.marquer_termine(cle_job(job.pk))
+    cache_tenant.set(job.company_id, cle_job(job.pk, calepinage.pk), charge, timeout=DUREE_CACHE_S)
+    job.marquer_termine(cle_job(job.pk, calepinage.pk))
     return {'statut': 'done', 'calepinage': calepinage.pk}
 
 
@@ -536,7 +561,7 @@ def balayer_calepinage(job_id=None, company_id=None, calepinage_id=None,
                             'statut': 'done', 'motif': '',
                             'resultat': resultat}],
               'resultat': resultat}
-    cache_tenant.set(job.company_id, cle_job(job.pk), charge,
+    cache_tenant.set(job.company_id, cle_job(job.pk, calepinage.pk), charge,
                      timeout=DUREE_CACHE_S)
-    job.marquer_termine(cle_job(job.pk))
+    job.marquer_termine(cle_job(job.pk, calepinage.pk))
     return {'statut': 'done', 'calepinage': calepinage.pk}

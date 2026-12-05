@@ -66,12 +66,18 @@ export function phraseCible(r: ResultatCible): string {
     : `${f(r.panneaux)} panneaux donnent ${f(r.maxKwhAn)} kWh/an.`;
 }
 
-/** ACAL547 — aucune ligne du balayage n'atteint le besoin : le maximum MESURÉ, dit en toutes lettres. */
-export function phraseCouvertureMax(result: MatrixV6Result | null | undefined, pctTuile?: number): string | null {
+/** ACAL547 — aucune ligne du balayage n'atteint le besoin : le maximum MESURÉ, dit en toutes lettres.
+ *  `servie` (ERP) : la couverture SERVIE de la pose tenue (`couvertureServie`, `null` sans elle) et ses panneaux —
+ *  un seul chiffre par valeur : la part servie si cette pose est le maximum, sinon une phrase sans pourcentage. */
+export function phraseCouvertureMax(result: MatrixV6Result | null | undefined, pctTuile?: number,
+  servie?: { pct: number | null; panneaux?: number | null }): string | null {
   // R2-16 — sans cible positive (facture inconnue) `pctOfTarget` vaut 0 : aucune phrase (« au plus 0 % » ne dit rien de vrai).
   const rows = (result?.rows ?? []).filter((r) => Number.isFinite(r.pctOfTarget) && r.pctOfTarget > 0);
   // R3-04 — jamais « aucune pose ne couvre » à côté d'une tuile qui couvre (`pctTuile` ≥ 100).
-  if (!rows.length || rows.some((r) => r.pctOfTarget >= 100) || (pctTuile ?? 0) >= 100) return null;
+  if (!rows.length || rows.some((r) => r.pctOfTarget >= 100) || Math.max(pctTuile ?? 0, servie?.pct ?? 0) >= 100) return null;
   const max = rows.reduce((a, r) => (r.pctOfTarget > a.pctOfTarget ? r : a));
-  return `Aucune pose ne couvre le besoin (estimation) : le toit donne au plus ${Math.round(max.pctOfTarget)} % (${max.placedCount} panneaux).`;
+  if (!servie) return `Aucune pose ne couvre le besoin (estimation) : le toit donne au plus ${Math.round(max.pctOfTarget)} % (${max.placedCount} panneaux).`;
+  return servie.pct != null && servie.panneaux === max.placedCount
+    ? `Aucune pose ne couvre le besoin : le toit donne au plus ${Math.round(servie.pct)} % (${max.placedCount} panneaux).`
+    : `Aucune pose ne couvre le besoin, même au maximum du toit (${max.placedCount} panneaux).`;
 }

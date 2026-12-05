@@ -13,6 +13,7 @@ const RENDU_MASQUE = exempleContrat('crm', 'lead_message_visite', 'exemple_numer
 const TRACE = exempleContrat('crm', 'lead_message_visite_ouvert')
 
 vi.mock('../../../lib/toast', () => ({ toastSuccess: vi.fn() }))
+vi.mock('../../../api/axios', () => ({ default: { get: vi.fn(), post: vi.fn() } }))
 vi.mock('../../../api/crmApi', () => ({
   default: {
     getMessageVisite: vi.fn(),
@@ -21,6 +22,7 @@ vi.mock('../../../api/crmApi', () => ({
 }))
 
 import crmApi from '../../../api/crmApi'
+import api from '../../../api/axios'
 import MessageVisiteDialog from './MessageVisiteDialog'
 
 const LEAD = 1490
@@ -97,5 +99,57 @@ describe('ACVI44 — le refus du serveur est montré', () => {
     crmApi.getMessageVisite.mockRejectedValue(new Error('réseau'))
     render(<MessageVisiteDialog leadId={LEAD} open onOpenChange={() => {}} />)
     expect(await screen.findByText('Message indisponible pour le moment.')).toBeInTheDocument()
+  })
+})
+
+describe('AVIS12 — messages client d’une visite (serveur d’abord)', () => {
+  const m = (type, fr, darija) => ({
+    type, corps_fr: fr, corps_darija: darija,
+    wa_url_fr: `https://wa.me/212612345678?text=${encodeURIComponent(fr)}`,
+    wa_url_darija: `https://wa.me/212612345678?text=${encodeURIComponent(darija)}`,
+  })
+  const LISTE = [
+    m('confirmation', 'Bonjour, visite confirmée', 'مرحبا الزيارة مؤكدة'),
+    m('rappel_veille', 'Rappel', 'تذكير'),
+    m('en_route', 'En route', 'فالطريق'),
+    m('compte_rendu', 'CR', 'ملخص'),
+  ]
+  const MESSAGES = { data: { messages: LISTE } }
+  const PAR_TYPE = Object.fromEntries(LISTE.map((x) => [x.type, x]))
+
+  it('lit le serveur, ouvre le lien puis journalise le type et la langue', async () => {
+    api.get.mockResolvedValue(MESSAGES)
+    api.post.mockResolvedValue({ data: {} })
+    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => {})
+    render(<MessageVisiteDialog leadId={LEAD} visiteId={7} type="rappel_veille" open onOpenChange={() => {}} />)
+    await screen.findByText('Rappel')
+    expect(api.get).toHaveBeenCalledWith('/visites/visites/7/messages-client/')
+    expect(crmApi.getMessageVisite).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: /Envoyer sur WhatsApp/ }))
+    expect(openSpy).toHaveBeenCalledWith(PAR_TYPE.rappel_veille.wa_url_fr, '_blank', 'noopener')
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith(
+      '/visites/visites/7/messages-client/rappel_veille/journaliser/', { langue: 'fr' }))
+    openSpy.mockRestore()
+  })
+
+  it('le darija ouvre le lien darija servi par le serveur', async () => {
+    api.get.mockResolvedValue(MESSAGES)
+    api.post.mockResolvedValue({ data: {} })
+    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => {})
+    render(<MessageVisiteDialog leadId={LEAD} visiteId={7} type="en_route" open onOpenChange={() => {}} />)
+    await screen.findByText('En route')
+    fireEvent.click(screen.getByRole('button', { name: 'Darija' }))
+    fireEvent.click(screen.getByRole('button', { name: /Envoyer sur WhatsApp/ }))
+    expect(openSpy.mock.calls[0][0]).toBe(PAR_TYPE.en_route.wa_url_darija)
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith(
+      '/visites/visites/7/messages-client/en_route/journaliser/', { langue: 'darija' }))
+    openSpy.mockRestore()
+  })
+
+  it('404 du serveur : repli sur les textes locaux du lead', async () => {
+    api.get.mockRejectedValue({ response: { status: 404 } })
+    render(<MessageVisiteDialog leadId={LEAD} visiteId={7} open onOpenChange={() => {}} />)
+    await screen.findByText(RENDU.corps_fr)
+    expect(crmApi.getMessageVisite).toHaveBeenCalledWith(LEAD, 'visite_proposition')
   })
 })

@@ -247,6 +247,9 @@ def resume_compact(calepinage, *, variante=None):
     conception, s_pose, a_retenir = _bloc_conception(calepinage, resultat, variante)
     simulation, production, pertes, s_simulation = _bloc_production(resultat)
     electrique, s_electrique = _bloc_electrique(calepinage, variante)
+    if variante is None:  # ACAL934 / ACAL1937 — le nombre du rail, celui de ``evaluer-electrique``
+        from .pret_a_envoyer import points_a_regler
+        electrique['points'] = points_a_regler(calepinage, electrique)
     devis, s_devis = _bloc_devis(calepinage, resultat.get('ecart_devis'))
     approbation, s_approbation = _bloc_approbation(calepinage)
     visite, s_visite = _bloc_visite(calepinage)

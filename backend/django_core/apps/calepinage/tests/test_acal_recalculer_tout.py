@@ -177,6 +177,77 @@ class RecalculerToutTest(TestCase):
                 f'/api/django/calepinage/moteur/resultat/{job.pk}/')
                 .status_code, attendu, 'relire le suivi : même réponse')
 
+    def _recalcul_par_un_commercial(self):
+        """Un Commercial lance « tout recalculer » : ses jobs (en file, le
+        transport Celery neutralisé) et l'ensemble des calepinages qu'il lit."""
+        from apps.roles.permissions_registre import COMMERCIAL_PERMISSIONS
+
+        role = Role.objects.create(company=self.societe, nom='Commercial',
+                                   permissions=list(COMMERCIAL_PERMISSIONS))
+        rec_b = get_user_model().objects.create_user(
+            username='acal1247_file', password='x', company=self.societe,
+            role=role)
+        lead_b = Lead.objects.create(company=self.societe, nom='De B',
+                                     owner=rec_b)
+        siens = {Calepinage.objects.create(
+            company=self.societe, lead_id=lead_b.pk, titre='B',
+            cree_par=rec_b, resultat=SIMULE).pk}
+        self.api.credentials(
+            HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(rec_b)}')
+        reponse, envoi = self._poster()
+        self.assertEqual(reponse.status_code, 202, reponse.content[:300])
+        jobs = {appel.kwargs['calepinage_id']: appel.kwargs['job_id']
+                for appel in envoi.call_args_list}
+        self.assertEqual(len(jobs), 4)
+        return jobs, siens
+
+    def _suivi(self, job_id):
+        return self.api.get(f'/api/django/calepinage/moteur/resultat/{job_id}/')
+
+    def test_suivi_en_file_juge_la_portee_des_la_file(self):
+        """ACAL1247 — un job EN FILE (aucune charge en cache) d'un calepinage
+        hors portée est introuvable (404) ; celui de sa portée répond 200."""
+        jobs, siens = self._recalcul_par_un_commercial()
+        for calepinage_id, job_id in jobs.items():
+            self.assertEqual(BackgroundJob.objects.get(pk=job_id).statut,
+                             BackgroundJob.STATUT_QUEUED)
+            suivi = self._suivi(job_id)
+            if calepinage_id in siens:
+                self.assertEqual(suivi.status_code, 200, suivi.data)
+                self.assertEqual(suivi.data['statut'], 'queued')
+            else:
+                self.assertEqual(suivi.status_code, 404, suivi.data)
+                self.assertEqual(suivi.data, {
+                    'detail': 'Calcul de calepinage introuvable.'})
+
+    def test_suivi_termine_hors_portee_sans_cache_introuvable(self):
+        """ACAL1247 — après expiration du cache, le motif d'échec d'un job
+        hors portée n'est pas servi : 404 ; dans la portée, 200."""
+        jobs, siens = self._recalcul_par_un_commercial()
+        for calepinage_id, job_id in jobs.items():
+            BackgroundJob.objects.get(pk=job_id).marquer_echec(
+                'meteo : Mode météo non saisi.')
+            suivi = self._suivi(job_id)
+            attendu = 200 if calepinage_id in siens else 404
+            self.assertEqual(suivi.status_code, attendu, suivi.data)
+            if attendu == 404:
+                self.assertNotIn('Mode météo', str(suivi.data))
+
+    def test_suivi_autre_societe_introuvable(self):
+        """ACAL1247 — le job d'une autre société : 404, comme un inconnu."""
+        jobs, _siens = self._recalcul_par_un_commercial()
+        role = Role.objects.create(company=self.autre, nom='Directeur',
+                                   permissions=list(DIRECTEUR_PERMISSIONS))
+        voisin = get_user_model().objects.create_user(
+            username='acal1247_voisin', password='x', company=self.autre,
+            role=role)
+        self.api.credentials(
+            HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(voisin)}')
+        for job_id in jobs.values():
+            suivi = self._suivi(job_id)
+            self.assertEqual(suivi.status_code, 404, suivi.data)
+            self.assertEqual(suivi.data, self._suivi(10 ** 9).data)
+
     def test_plafond_par_appel_dit_ce_qui_reste(self):
         from apps.calepinage.services.simulation import (
             recalculer_simulations_societe,

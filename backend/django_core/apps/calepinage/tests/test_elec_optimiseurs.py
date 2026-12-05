@@ -123,6 +123,41 @@ class RegleDeChaineTest(SimpleTestCase):
                       regle['bornes_non_verifiables'][1])
 
 
+class ModulesMixtesTest(SimpleTestCase):
+    """ACAL885 — l'Isc confronté à l'optimiseur est celui du module POSÉ."""
+
+    def _evaluation(self, isc_pan_b):
+        calepinage = _Calepinage()
+        calepinage.roof_layout = {'version': 2, 'modules': [
+            {'id': 'm1', 'produitId': 1, 'pmaxWc': 710},
+            {'id': 'm2', 'produitId': 2, 'pmaxWc': 720}], 'zones': [
+            {'id': pan, 'label': pan, 'facingAzimuthDeg': 180.0,
+             'pitchDeg': 15.0, 'geometry': {'count': 6, 'moduleId': m}}
+            for pan, m in (('A', 'm1'), ('B', 'm2'))]}
+        fiche_b = dict(MODULE, isc_a=isc_pan_b, pmax_wc=720.0)
+        materiel = dict(_materiel(OPTIMISEUR), fiches_modules={
+            2: {'specs': fiche_b, 'designation': 'Module B'}})
+        regle = evaluation_electrique(calepinage,
+                                      materiel=materiel)['regle_chaine']
+        return {v['code']: v for v in regle['verdicts_entree']}
+
+    def test_module_d_un_autre_pan_au_dessus_de_l_entree_optimiseur(self):
+        # Défaut 18,4 A (sous les 20 A) ; le pan B pose un module à 21 A.
+        codes = self._evaluation(isc_pan_b=21.0)
+        self.assertFalse(codes['optimiseur_i_in_max_a']['conforme'])
+
+    def test_mono_module_inchange(self):
+        mono = evaluation_electrique(_Calepinage(),
+                                     materiel=_materiel(OPTIMISEUR))
+        codes = {v['code']: v for v in mono['regle_chaine']['verdicts_entree']}
+        self.assertTrue(codes['optimiseur_i_in_max_a']['conforme'])
+        # Deux pans, même Isc : même verdict que le mono-module.
+        self.assertEqual(
+            self._evaluation(isc_pan_b=MODULE['isc_a'])[
+                'optimiseur_i_in_max_a']['detail'],
+            codes['optimiseur_i_in_max_a']['detail'])
+
+
 class ComparatifDansLeVerdictTest(SimpleTestCase):
     """Le verdict publié dit LAQUELLE des deux règles s'applique."""
 

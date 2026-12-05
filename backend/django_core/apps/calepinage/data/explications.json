@@ -470,9 +470,9 @@
     {
       "cle": "controle.ratio_dc_ac",
       "famille": "controle",
-      "phrase": "Compare la puissance des panneaux à celle de l'onduleur (rapport DC/AC) ; un verdict n'est donné que si votre société a saisi une fourchette dans les réglages.",
+      "phrase": "Compare la puissance des panneaux à celle de l'onduleur (rapport DC/AC). Le rapport est toujours jugé : il est refusé au-dessus de la borne qui s'applique — l'exigence de marché si le dossier en porte une, sinon la capacité publiée de l'onduleur s'il est hybride, sinon la fourchette de la société si elle est réglée, sinon la règle du devis — et refusé aussi sous le seuil bas réglé par la société, la règle du devis n'ayant pas de borne basse.",
       "valeurs": {},
-      "geste": "Si ce n'est pas bon : revoyez le choix de l'onduleur, ou saisissez la fourchette dans les réglages.",
+      "geste": "Si ce n'est pas bon : revoyez le choix de l'onduleur ; la fourchette de votre société se règle dans les réglages.",
       "lexique": null,
       "ecrans": []
     },

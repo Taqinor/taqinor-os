@@ -42,6 +42,8 @@
   .cal-coque .cal-coque-corps { gap: 16px; }
   .cal-coque .cal-rail,
   .cal-coque .cal-panneau-etape { position: relative; z-index: calc(var(--z-base) + 15); }
+  /* ACAL1292 : feuille « Avancé » ouverte, le panneau ne crée plus de contexte d'empilement (sa feuille +45 passe au-dessus du bandeau +19). */
+  .cal-coque[data-feuille='1'] .cal-panneau-etape { z-index: auto; }
   .cal-coque .cal-rail {
     border: 1px solid var(--cal-flottante-filet);
     border-radius: var(--cal-rayon-panneau);

@@ -641,7 +641,11 @@ class InventaireDesEchantillonsTest(unittest.TestCase):
         from apps.calepinage.services import (
             architecture_onduleur, controle_chaine, production_mesuree, raccordement, troncons,
         )
+        from apps.calepinage.services.electrique import _motifs_de_la_terre
         from apps.calepinage.services.etapes import onduleur
+        from apps.calepinage.services.terre import checklist_terre
+        from apps.calepinage.tests.test_calx245_terre_continuite import NORME_FR
+        from apps.calepinage.tests.test_calx245_terre_continuite import _conception as _conception_terre
 
         def refus(appel):
             try:
@@ -667,6 +671,9 @@ class InventaireDesEchantillonsTest(unittest.TestCase):
                 {}, {'annee': 1850, 'mesures': []}, {'annee': 9999, 'mesures': []},
                 {'annee': 2026, 'mesures': [{'mois': 1}]}, {'annee': 2026, 'mesures': [{'mois': 13}]})],
             'etapes.onduleur': [onduleur.appliquer(serie, ctx)[1] for ctx in ({}, sans_nominale)],
+            # ACAL1540 — le motif de la terre non justifiée, lu tel quel par « Ce qui l'empêche ».
+            'electrique.motifs_de_la_terre': [m['libelle'] for m in _motifs_de_la_terre(
+                checklist_terre(_conception_terre(prise_vendue=False), norme=NORME_FR))],
         }
 
     def test_phrases_servies_sans_jargon(self):
@@ -681,6 +688,8 @@ class InventaireDesEchantillonsTest(unittest.TestCase):
         # R3-09 — pour les services du lot R3-D, une PHRASE (texte à espaces) ne porte non plus aucune clé
         # technique (snake_case) ni index (``[0]``).
         cle_technique = re.compile(r'\b[a-z]+(?:_[a-z0-9]+)+\b|\[\d+\]')
+        # ACAL1540 — aucun texte servi ne porte une clé à points (« terre.justification_continuite »).
+        cle_a_points = re.compile(r'\b[a-z][a-z0-9_]*\.[a-z][a-z0-9]*_[a-z0-9_]+\b')
         brutes = {'martin_ruiz', 'tmy'}
         servies = {
             'norme.norme_applicable': norme.norme_applicable(None),
@@ -711,10 +720,28 @@ class InventaireDesEchantillonsTest(unittest.TestCase):
                 # « Champ manquant : « chemin » » est le CONTRAT relu par a_renseigner (R3-19 : le rendu le
                 # traduit, la source ne change pas) : il n'est pas jugé ici.
                 phrase_libre = re.sub('Champ manquant : « [^»]* »', '', phrase)
+                if ' ' in phrase_libre:
+                    self.assertIsNone(cle_a_points.search(phrase_libre),
+                                      f'{service} : « {phrase[:90]} » porte une clé à points')
                 if service in strictes and ' ' in phrase_libre:
                     self.assertIsNone(cle_technique.search(phrase_libre),
                                       f'{service} : « {phrase[:90]} » porte une clé technique')
                 self.assertNotIn(phrase.strip(), brutes, f'{service} : valeur brute « {phrase} »')
+
+    def test_acal1538_l_aide_du_ratio_dit_la_regle_appliquee(self):
+        # ACAL1538 — l'aide « ? » disait « un verdict n'est donné que si votre société a saisi une
+        # fourchette » alors que ``ratio_devis.juger_ratio`` juge TOUJOURS : elle nomme chaque borne.
+        import json as _json
+
+        from apps.calepinage.services import ratio_devis
+        from apps.calepinage.services.explications import FICHIER_EXPLICATIONS
+
+        entrees = _json.loads(FICHIER_EXPLICATIONS.read_text(encoding='utf-8'))['entrees']
+        phrase = next(e['phrase'] for e in entrees if e['cle'] == 'controle.ratio_dc_ac')
+        self.assertNotIn("n'est donné que si", phrase)
+        for source in (ratio_devis.SOURCE_BORNE_MARCHE, ratio_devis.SOURCE_BORNE_CAPACITE,
+                       ratio_devis.SOURCE_BORNE_SOCIETE, ratio_devis.SOURCE_BORNE_DEVIS, 'seuil bas'):
+            self.assertIn(source, phrase)
 
     def test_etat_conception_du_detail(self):
         # ACAL1005 — `rapide` | `complet` ; `complet` sans motif, `rapide` motivé.

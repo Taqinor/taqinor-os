@@ -120,8 +120,10 @@ def verdict_de_la_batterie(faits, seuil_nuits, seuil_jours):
                                          (CLE_SEUIL_JOURS, seuil_jours))
                   if nombre((seuil or {}).get('valeur')) is None]
     if manquantes:
+        from .parametres_cles import CLES_SIMULATION
+        libelles = {cle: libelle for cle, libelle, *_ in CLES_SIMULATION}
         return None, ('Verdict non rendu : réglage société non saisi (%s).'
-                      % ', '.join(manquantes))
+                      % ', '.join(libelles.get(cle, cle) for cle in manquantes))
     jours = nombre((faits or {}).get('jours_total'))
     if not jours or jours <= 0.0:
         return None, 'Verdict non rendu : la série ne couvre aucun jour.'

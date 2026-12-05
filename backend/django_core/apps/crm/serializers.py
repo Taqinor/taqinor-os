@@ -1359,6 +1359,9 @@ class LeadSerializer(IdInconnu404Mixin, SameCompanyFKSerializerMixin,
         from .cadence_plan import reprendre_cadence_si_numero_ajoute
         from .cadence_temps import numero_joignable
         numero_avant = numero_joignable(instance)  # ACVI27
+        # AVIS5 (D-VIS-2) — la date et « effectuée » viennent de la VISITE.
+        from .visites_rdv import rediriger_date_visite, separer_date_visite
+        validated_data, date_visite = separer_date_visite(instance, validated_data)
         champs = self.champs_a_marquer(validated_data)
         if champs:
             marquer_saisie_humaine(instance, champs)
@@ -1366,6 +1369,16 @@ class LeadSerializer(IdInconnu404Mixin, SameCompanyFKSerializerMixin,
                 **validated_data,
                 'saisies_humaines': instance.saisies_humaines}
         lead = super().update(instance, validated_data)
+        try:
+            rediriger_date_visite(
+                lead, getattr(self.context.get('request'), 'user', None),
+                date_visite)
+        except serializers.ValidationError as refus:
+            # CI api-fuzz (PR #1601) — une date de visite refusée par la
+            # VISITE (date passée…) dépend du jour et de l'état du rendez-vous,
+            # pas de la forme du corps : 409 nommant ``visite_prevue_le``,
+            # comme ``date_prevue`` sur la visite elle-même (ALEA10).
+            raise ConflitEtat(refus.detail) from refus
         if getattr(self, '_parc_raison', None):  # ACVI9
             from .fiche_funnel import parquer_lead
             parquer_lead(

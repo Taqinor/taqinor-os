@@ -241,19 +241,31 @@ class TestSendDueReminders(TestCase):
         self.lead = _make_lead(self.co)
 
     def test_only_upcoming_in_window(self):
-        """Only appointments in the next APPOINTMENT_REMINDER_MINUTES minutes are sent."""
+        """Only appointments in the next APPOINTMENT_REMINDER_MINUTES minutes are sent.
+
+        AVIS43 — un rendez-vous par LEAD : depuis AVIS5 (D-VIS-2) la visite
+        en attente est la seule source du rendez-vous, et un second
+        ``book_appointment`` sur le MÊME lead DÉPLACE ce rendez-vous au lieu
+        d'en créer un autre (« aucun second rendez-vous »). Trois rendez-vous
+        simultanés = trois leads."""
+        def _autre_lead(nom):
+            return Lead.objects.create(company=self.co, nom=nom, stage='NEW',
+                                       owner=self.lead.owner)
+
         # Within window (30 min from now).
         appt_due = book_appointment(
             lead=self.lead,
             scheduled_at=timezone.now() + timedelta(minutes=30))
         # Too far away (3 hours from now).
         book_appointment(
-            lead=self.lead,
+            lead=_autre_lead('TestLead loin'),
             scheduled_at=timezone.now() + timedelta(hours=3))
         # Past (already gone).
         past_appt = book_appointment(
-            lead=self.lead,
+            lead=_autre_lead('TestLead passé'),
             scheduled_at=timezone.now() - timedelta(hours=1))
+        self.assertEqual(
+            Appointment.objects.filter(company=self.co).count(), 3)
 
         sent = send_due_appointment_reminders()
 

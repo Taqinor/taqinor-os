@@ -54,17 +54,30 @@ def valeurs_attendues_par_chaine(devis_id, company, *, temperature_c=None,
     """
     if calepinage_retenu_pour_devis(devis_id, company) is None:
         return None
-    from .services.electrique import entree_stockee, resoudre_materiel
+    from .services.electrique import conception_du_calepinage
     from .services.valeurs_attendues import valeurs_attendues
 
     calepinage = calepinage_du_devis(devis_id, company)
-    materiel = resoudre_materiel(company, entree_stockee(calepinage),
-                                 calepinage=calepinage)
+    conception, materiel, _donnees, _document = conception_du_calepinage(
+        calepinage)
+    # Lot 15 — modules mixtes : la fiche BRUTE (coefficients absents laissés
+    # absents, jamais le défaut non sourcé de ``SpecModule``) du module posé
+    # sur chaque pan que la conception a chaîné avec un autre module.
+    fiches = materiel.get('fiches_modules') or {}
+    chaines_mixtes = dict(getattr(conception, 'modules_par_pan', ()) or ())
+    fiches_par_pan = {}
+    for pan in getattr(conception, 'pans', ()) or ():
+        produit = getattr(getattr(pan, 'module', None), 'produit_id', None)
+        fiche = fiches.get(produit) or fiches.get(str(produit))
+        if pan.label in chaines_mixtes and isinstance(fiche, dict):
+            fiches_par_pan[pan.label] = (fiche.get('specs') or {},
+                                         fiche.get('designation') or '')
     electrique = (resultat_servi(calepinage) or {}).get('electrique') or {}
     return valeurs_attendues(
         electrique.get('affectation'), materiel.get('module'),
         (materiel.get('designations') or {}).get('module', ''),
-        temperature_c=temperature_c, eclairement_w_m2=eclairement_w_m2)[0]
+        temperature_c=temperature_c, eclairement_w_m2=eclairement_w_m2,
+        fiches_par_pan=fiches_par_pan)[0]
 
 
 OMISSION_SANS_SYSTEME = ('Aucun système de fixation retenu : rien à '

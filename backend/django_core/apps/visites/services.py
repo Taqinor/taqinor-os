@@ -271,6 +271,229 @@ def enregistrer_qualification(visite, valeurs):
     return visite, {}
 
 
+# ── AVIS32 (K12) — gestes de fin de visite : UNE copie, en ligne et hors ligne ─
+#
+# Les actions de la route (``demarrer-route``, ``arriver``, ``terminer``, le
+# PATCH du retour terrain) et le rejeu de la file hors ligne
+# (``apps.offlinesync`` : ``visite.jalon`` / ``qualification`` /
+# ``retour_terrain`` / ``terminer``) appellent les MÊMES fonctions : un
+# horodatage, une garde de complétude, un seul jeu d'effets.
+
+#: Bornes publiées des coordonnées GPS (degrés).
+LIMITE_LAT, LIMITE_LNG = 90, 180
+
+
+def coordonnee_gps(brute, limite):
+    """(Decimal|None, message|None) — une coordonnée GPS optionnelle, dans
+    ±``limite`` (le schéma publie ces bornes) et arrondie à la colonne."""
+    from decimal import Decimal, InvalidOperation
+
+    if brute in (None, ''):
+        return None, None
+    try:
+        valeur = Decimal(str(brute))
+    except (InvalidOperation, ValueError, TypeError):
+        return None, 'Coordonnée GPS invalide.'
+    if not valeur.is_finite() or abs(valeur) > limite:
+        return None, 'Coordonnée GPS hors amplitude.'
+    return valeur.quantize(Decimal('0.000001')), None
+
+
+def precision_gps(brute):
+    """AVIS7 — (int|None, message|None) : précision GPS facultative, en mètres
+    entiers positifs (arrondie)."""
+    from decimal import Decimal, InvalidOperation
+
+    if brute in (None, ''):
+        return None, None
+    if isinstance(brute, bool):
+        return None, 'Précision GPS invalide (mètres attendus).'
+    try:
+        valeur = Decimal(str(brute))
+    except (InvalidOperation, ValueError, TypeError):
+        return None, 'Précision GPS invalide (mètres attendus).'
+    if not valeur.is_finite() or valeur < 0 or valeur > 100000:
+        return None, 'Précision GPS hors amplitude (0 à 100 000 m).'
+    return int(valeur.to_integral_value()), None
+
+
+def pointer_depart(visite):
+    """Pointe le DÉPART vers le site : horodatage SERVEUR, idempotent (un
+    second pointage ne repousse jamais le jalon)."""
+    from django.utils import timezone
+
+    if visite.en_route_le is None:
+        visite.en_route_le = timezone.now()
+        visite.save(update_fields=['en_route_le'])
+    return visite
+
+
+def pointer_arrivee(visite, lat=None, lng=None, precision=None):
+    """Pointe l'ARRIVÉE (horodatage serveur, idempotent) ; la position
+    (déjà validée par ``coordonnee_gps``/``precision_gps``) n'est posée
+    qu'une fois (AVIS7). La visite passe « en cours »."""
+    from django.utils import timezone
+
+    champs = []
+    if visite.arrivee_le is None:
+        visite.arrivee_le = timezone.now()
+        champs.append('arrivee_le')
+    if lat is not None and lng is not None and visite.arrivee_lat is None:
+        visite.arrivee_lat, visite.arrivee_lng = lat, lng
+        visite.arrivee_precision_m = precision
+        champs += ['arrivee_lat', 'arrivee_lng', 'arrivee_precision_m']
+    if champs:
+        visite.save(update_fields=champs)
+    marquer_en_cours(visite)
+    return visite
+
+
+def poser_retour_terrain(visite, texte):
+    """POSE le texte « Retour terrain » (last-write-wins).
+
+    AVIS39 — ``updated_at`` n'est PAS rafraîchi : c'est la version des
+    MESURES (garde de conflit AANA40/42). Un retour terrain mis en file hors
+    ligne avant la première op ``visite.mesures`` (qui porte
+    ``base_updated_at``) la faisait partir en faux conflit."""
+    visite.retour_terrain = texte
+    visite.save(update_fields=['retour_terrain'])
+    return visite
+
+
+def message_terminer_incomplet(manquants):
+    return ('La visite ne peut pas être terminée : '
+            f'{len(manquants)} élément(s) manquent encore.')
+
+
+def terminer_visite(visite, user):
+    """« Terminer » (garde de complétude SERVEUR). Renvoie
+    ``(visite, manquants)`` : ``manquants`` non vide = rien n'est écrit.
+
+    IDEMPOTENT (revue Fable 15/09) : une visite DÉJÀ terminée est rendue telle
+    quelle, sans rien ré-émettre (note chatter, notifications, débrief).
+
+    AVIS42 (YDATA16) — le statut est RELU sous verrou (``select_for_update``
+    dans ``transaction.atomic()``) : deux « Terminer » concurrents (double
+    clic, rejeu hors ligne + route en ligne) n'émettent qu'une fois, et une
+    visite validée ou annulée entre-temps n'est jamais ramenée à « terminée ».
+    La visite RENDUE est la relecture : les appelants la lisent."""
+    from django.db import transaction
+    from django.utils import timezone
+
+    from . import selectors
+    from .models import VisiteTerrain
+
+    deja_faits = (VisiteTerrain.Statut.TERMINEE, VisiteTerrain.Statut.VALIDEE,
+                  VisiteTerrain.Statut.ANNULEE)
+    with transaction.atomic():
+        visite = (VisiteTerrain.objects.select_for_update()
+                  .get(pk=visite.pk))
+        if visite.statut in deja_faits:
+            return visite, []
+        manquants = selectors.visite_terrain_manquants(visite)
+        if manquants:
+            return None, manquants
+        # ACVI61 — après un renvoi le lead a déjà eu son retour : le bureau
+        # d'études est re-prévenu, le lead reçoit UNE note et rien d'autre.
+        reprise = visite.statut == VisiteTerrain.Statut.A_REFAIRE
+        visite.statut = VisiteTerrain.Statut.TERMINEE
+        visite.date_realisee = timezone.now()
+        visite.save(update_fields=['statut', 'date_realisee'])
+        # AVIS5 (D-VIS-2) — rendez-vous d'agenda EFFECTUÉ, lead « visite
+        # effectuée ».
+        synchroniser_rdv(visite, user)
+    # VISITE-CADENCE — la note fixe horodate le geste ; l'ÉVÉNEMENT emporte le
+    # RETOUR TERRAIN (et déclenche le rappel « sous 24-48 h » au responsable).
+    if not reprise:
+        journaliser_visite(visite, user, 'terminee')
+    emettre_visite_terminee(visite, user, reprise=reprise)
+    # …et le bureau d'études apprend qu'une visite attend son feu vert.
+    notifier_valideurs_visite(visite, acteur=user)
+    return visite, []
+
+
+#: Gestes réservés à l'ASSIGNÉ (comme en ligne : ``_refus_si_pas_l_assigne``).
+GESTES_ASSIGNE_SEUL = ('demarrer_route', 'arriver', 'qualification')
+GESTES_HORS_LIGNE = GESTES_ASSIGNE_SEUL + ('retour_terrain', 'terminer')
+
+
+def appliquer_geste_hors_ligne(company, user, visite_id, geste, donnees=None):
+    """Rejeu HORS LIGNE d'un geste de fin de visite — ``(resultat, motif)``.
+
+    La porte que ``apps.offlinesync`` appelle (jamais les modèles de cette
+    app). Refait, dans l'ordre, les gardes de la route en ligne — une file
+    hors ligne n'est jamais un raccourci de permission :
+
+    1. la SOCIÉTÉ et la PORTÉE (``selectors.visites_visibles``, celle du
+       viewset) : hors portée = indiscernable d'un id inconnu ;
+    2. ``visites_modifier`` (le code des quatre actions en ligne) ;
+    3. le gel VT3 (validée / annulée) ;
+    4. l'ASSIGNÉ seul pour les jalons et la qualification ;
+    5. ALEA7 : qualification et retour terrain d'une visite terminée refusés.
+
+    ``motif`` : message FR prêt à afficher, ``None`` en cas de succès. Les
+    gestes sont idempotents (jalons non repoussés, Terminer déjà fait rendu
+    tel quel, qualification et texte POSÉS)."""
+    from core.permissions import _user_has_or_legacy
+
+    from . import selectors
+    from .models import VisiteTerrain
+
+    donnees = donnees if isinstance(donnees, dict) else {}
+    if geste not in GESTES_HORS_LIGNE:
+        return None, f'Geste de visite inconnu : {geste}.'
+    if isinstance(visite_id, bool) or not str(visite_id or '').isdigit():
+        return None, 'Visite inconnue.'
+    visite = selectors.visites_visibles(
+        user, base=VisiteTerrain.objects.filter(company=company)).filter(
+        pk=int(visite_id)).first()
+    if visite is None:
+        return None, 'Visite inconnue.'
+    if not _user_has_or_legacy(user, 'visites_modifier'):
+        return None, 'Droit manquant (visites_modifier) : geste non enregistré.'
+    if not visite.modifiable:
+        return None, visite.raison_lecture_seule
+    if (geste in GESTES_ASSIGNE_SEUL
+            and visite.commercial_id != getattr(user, 'id', None)):
+        return None, ('Seul le commercial assigné à cette visite peut '
+                      'pointer sa progression sur le terrain.')
+
+    if geste == 'demarrer_route':
+        pointer_depart(visite)
+    elif geste == 'arriver':
+        gps = donnees.get('gps') if isinstance(donnees.get('gps'), dict) else {}
+        lat, message = coordonnee_gps(gps.get('lat'), LIMITE_LAT)
+        lng, message_lng = coordonnee_gps(gps.get('lng'), LIMITE_LNG)
+        precision, message_precision = precision_gps(gps.get('precision_m'))
+        message = message or message_lng or message_precision
+        if message:
+            return None, message
+        pointer_arrivee(visite, lat, lng, precision)
+    elif geste == 'qualification':
+        if refus_transition(visite, 'qualification') is not None:
+            return None, _MESSAGE_TERMINEE
+        visite, erreurs = enregistrer_qualification(
+            visite, donnees.get('qualification'))
+        if erreurs:
+            return None, ' '.join(
+                ' '.join(m) if isinstance(m, (list, tuple)) else str(m)
+                for m in erreurs.values())
+    elif geste == 'retour_terrain':
+        texte = donnees.get('retour_terrain')
+        texte = '' if texte is None else texte
+        if not isinstance(texte, str):
+            return None, 'Le retour terrain doit être un texte.'
+        if (texte != (visite.retour_terrain or '')
+                and refus_transition(visite, 'notes') is not None):
+            return None, _MESSAGE_TERMINEE
+        poser_retour_terrain(visite, texte)
+    else:  # terminer
+        visite, manquants = terminer_visite(visite, user)
+        if manquants:
+            return None, message_terminer_incomplet(manquants)
+    return {'visite': visite.id, 'geste': geste, 'statut': visite.statut}, None
+
+
 def visite_en_attente(lead):
     """SUIVI E5 — LE rendez-vous encore EN ATTENTE du lead : une visite au
     statut BROUILLON, jamais commencée (ni départ ni arrivée pointés), avec
@@ -330,7 +553,8 @@ def recaler_gabarit(visite):
     return True
 
 
-def _deplacer_visite(visite, user, date_prevue, commercial, notes):
+def _deplacer_visite(visite, user, date_prevue, commercial, notes,
+                     heure_debut=None, duree_minutes=None):
     """SUIVI E5 — DÉPLACE le rendez-vous existant (jamais une seconde
     visite) : nouvelle date, nouvel assigné s'il est fourni, notes
     complétées (une ligne dit d'où la visite a été déplacée). L'assigné est
@@ -346,6 +570,13 @@ def _deplacer_visite(visite, user, date_prevue, commercial, notes):
     if commercial is not None and visite.commercial_id != commercial.pk:
         visite.commercial = commercial
         champs.append('commercial')
+    # AVIS1 — le déplacement CONSERVE heure et durée ; un créneau fourni les remplace.
+    if heure_debut is not None and visite.heure_debut != heure_debut:
+        visite.heure_debut = heure_debut
+        champs.append('heure_debut')
+    if duree_minutes is not None and visite.duree_minutes != duree_minutes:
+        visite.duree_minutes = duree_minutes
+        champs.append('duree_minutes')
     lignes = []
     if 'date_prevue' in champs and ancienne_date is not None:
         lignes.append(f'Rendez-vous du {ancienne_date:%d/%m/%Y} déplacé au '
@@ -360,8 +591,44 @@ def _deplacer_visite(visite, user, date_prevue, commercial, notes):
         visite.save(update_fields=champs)
     if 'commercial' in champs or 'date_prevue' in champs:
         notifier_assignation(visite, acteur=user)
+    synchroniser_rdv(visite, user, ancienne_date=ancienne_date)  # AVIS5
     emettre_visite_planifiee(visite, user)
     return visite
+
+
+def synchroniser_rdv(visite, user, *, ancienne_date=None):
+    """AVIS5 (D-VIS-2) — LA porte par laquelle la visite, seule source du
+    rendez-vous, fait écrire ce qui en découle côté CRM (``Appointment`` lié,
+    ``Lead.visite_prevue_le`` / ``visite_effectuee``) : la fonction fine
+    ``apps.crm.services.deriver_rdv_de_visite`` (frontière M3, import
+    paresseux). Appelée après planifier, déplacer, annuler, terminer, et après
+    un PATCH du créneau. ``ancienne_date`` : le jour d'avant un déplacement ou
+    une annulation (le rendez-vous à retrouver). Best-effort, comme tout retour
+    vers le CRM : le geste sur la visite est déjà acté.
+
+    AVIS40 — l'échec est rendu à un POINT DE SAUVEGARDE : les appelants sont
+    en transaction (PATCH du lead, rejeu hors ligne) ; une erreur SQL avalée
+    sans lui laissait la transaction cassée (500 plus loin). Un appelant qui
+    ne peut pas se contenter du best-effort le vérifie lui-même
+    (``apps.crm.visites_rdv.rediriger_date_visite``)."""
+    from django.db import transaction
+
+    try:
+        from apps.crm.services import deriver_rdv_de_visite
+
+        with transaction.atomic():
+            resultat = deriver_rdv_de_visite(
+                visite, user, ancienne_date=ancienne_date)
+        visite._rdv_non_derive = False
+        return resultat
+    except Exception:  # noqa: BLE001 — best-effort, jamais bloquant (D-ENF22-BLE001)
+        logger.warning('AVIS5 : rendez-vous non dérivé (visite #%s)',
+                       visite.pk, exc_info=True)
+        # AVIS40 — l'échec reste lisible par l'appelant qui ne se contente
+        # pas du best-effort (``rediriger_date_visite``) : la date du lead
+        # peut arriver par un autre chemin (événement ``visite_planifiee``).
+        visite._rdv_non_derive = True
+        return None
 
 
 def annuler_rendez_vous(lead, user, motif=''):
@@ -411,9 +678,9 @@ def _poser_annulation(visite, user, date_prevue, motif=''):
     visite.date_prevue = None
     visite.statut = VisiteTerrain.Statut.ANNULEE
     visite.save(update_fields=['date_prevue', 'notes', 'statut'])
-    # AMSG16 — le rendez-vous d'agenda de cette visite est annulé avec elle.
-    from apps.crm.visites_rdv import annuler_rendez_vous_du_jour
-    annuler_rendez_vous_du_jour(visite.lead_id, date_prevue)
+    # AMSG16 — le rendez-vous d'agenda de cette visite est annulé avec elle
+    # (AVIS5 : par LA porte de dérivation).
+    synchroniser_rdv(visite, user, ancienne_date=date_prevue)
     if visite.commercial_id is not None and (
             user is None
             or visite.commercial_id != getattr(user, 'id', None)):
@@ -489,9 +756,79 @@ def erreur_modification_date_prevue(visite, date_prevue):
     return erreur_date_passee(date_prevue)
 
 
+#: AVIS1 (D-VIS-1) — durée par défaut d'une visite, en minutes, par gabarit :
+#: l'UNIQUE copie (l'agrégat, le calendrier et l'écran la lisent d'ici).
+DUREE_PAR_DEFAUT_MIN = {'toiture': 60, 'point_eau': 90, 'ci': 120}
+#: Bornes de la durée saisie (minutes) : au moins 1, au plus une journée de 10 h.
+DUREE_MIN, DUREE_MAX = 1, 600
+
+
+def erreur_duree(duree_minutes):
+    """AVIS1 — message FR si la durée saisie est hors bornes, sinon ``None``."""
+    if duree_minutes is not None and not DUREE_MIN <= duree_minutes <= DUREE_MAX:
+        return (f'Durée de visite : entre {DUREE_MIN} et {DUREE_MAX} '
+                'minutes.')
+    return None
+
+
+def bornes_creneau(visite):
+    """AVIS6 — ``(debut, fin)`` du créneau de ``visite`` (datetimes à l'heure
+    de Casablanca), ou ``None`` pour une visite sans date ou sans heure. Une
+    durée absente vaut celle du gabarit (``DUREE_PAR_DEFAUT_MIN``)."""
+    import datetime
+    import zoneinfo
+
+    if visite.date_prevue is None or visite.heure_debut is None:
+        return None
+    debut = datetime.datetime.combine(
+        visite.date_prevue, visite.heure_debut,
+        tzinfo=zoneinfo.ZoneInfo('Africa/Casablanca'))
+    duree = (visite.duree_minutes
+             or DUREE_PAR_DEFAUT_MIN.get(visite.gabarit) or 60)
+    return debut, debut + datetime.timedelta(minutes=duree)
+
+
+def conflits_creneau(visite):
+    """AVIS6 — les visites du MÊME technicien (même société, même jour, non
+    annulées, avec une heure) dont le créneau chevauche celui de ``visite`` :
+    ``[{id, debut, fin, lead_nom}]`` (ISO, Casablanca), bornes exclusives (une
+    visite qui commence à la fin d'une autre ne la chevauche pas). Un
+    AVERTISSEMENT servi à la planification, jamais un refus. Vide pour une
+    visite sans heure ou sans technicien."""
+    from .models import VisiteTerrain
+
+    bornes = bornes_creneau(visite)
+    if bornes is None or visite.commercial_id is None:
+        return []
+    debut, fin = bornes
+    autres = (VisiteTerrain.objects
+              .filter(company_id=visite.company_id,
+                      commercial_id=visite.commercial_id,
+                      date_prevue=visite.date_prevue,
+                      heure_debut__isnull=False)
+              .exclude(pk=visite.pk)
+              .exclude(statut=VisiteTerrain.Statut.ANNULEE)
+              .select_related('lead').order_by('heure_debut', 'id'))
+    conflits = []
+    for autre in autres:
+        a_debut, a_fin = bornes_creneau(autre)
+        if a_debut < fin and debut < a_fin:
+            lead = autre.lead
+            conflits.append({
+                'id': autre.pk,
+                'debut': a_debut.isoformat(),
+                'fin': a_fin.isoformat(),
+                'lead_nom': ' '.join(filter(None, [
+                    (getattr(lead, 'prenom', '') or '').strip(),
+                    (getattr(lead, 'nom', '') or '').strip()])),
+            })
+    return conflits
+
+
 def planifier_visite(lead, user, date_prevue, commercial=None, notes='',
                      replanifier=False, date_requise=True,
-                     assigne_par_defaut=None):
+                     assigne_par_defaut=None, heure_debut=None,
+                     duree_minutes=None):
     """VISITE-CADENCE — POSE un rendez-vous de visite technique sur un lead.
 
     C'est la porte que le CRM appelle depuis la fiche lead (frontière M3 : il
@@ -553,6 +890,9 @@ def planifier_visite(lead, user, date_prevue, commercial=None, notes='',
         message = erreur_commercial(commercial, lead.company_id)
         if message:
             erreurs['commercial'] = [message]
+    message = erreur_duree(duree_minutes)
+    if message:
+        erreurs['duree_minutes'] = [message]
     if erreurs:
         return None, erreurs
 
@@ -560,13 +900,19 @@ def planifier_visite(lead, user, date_prevue, commercial=None, notes='',
         en_attente = visite_en_attente(lead)
         if en_attente is not None:
             return (_deplacer_visite(en_attente, user, date_prevue,
-                                     commercial, notes), {})
+                                     commercial, notes, heure_debut,
+                                     duree_minutes), {})
 
+    gabarit = gabarit_pour_lead(lead)
     visite = VisiteTerrain.objects.create(
         company=lead.company, lead=lead,
         commercial=commercial if commercial is not None else assigne_par_defaut,
         statut=VisiteTerrain.Statut.BROUILLON, date_prevue=date_prevue,
-        notes=(notes or '').strip(), gabarit=gabarit_pour_lead(lead))
+        heure_debut=heure_debut,
+        # AVIS1 — durée absente : celle du gabarit (une seule table).
+        duree_minutes=(duree_minutes if duree_minutes is not None
+                       else DUREE_PAR_DEFAUT_MIN.get(gabarit)),
+        notes=(notes or '').strip(), gabarit=gabarit)
     if date_prevue is None:
         # ALEA9 — sans date, aucun ``visite_planifiee`` ne dira rien au
         # chatter : la note de création est la seule trace du geste.
@@ -577,6 +923,8 @@ def planifier_visite(lead, user, date_prevue, commercial=None, notes='',
     # au-dessus de « Visite technique planifiée le … » — deux lignes pour un
     # seul geste dans un historique qu'un humain doit pouvoir lire.
     notifier_assignation(visite, acteur=user)
+    if date_prevue is not None:
+        synchroniser_rdv(visite, user)  # AVIS5 — avant l'événement
     emettre_visite_planifiee(visite, user)
     return visite, {}
 
@@ -596,6 +944,115 @@ def journaliser_visite(visite, user, moment, detail=''):
     from apps.crm import visites_retour_lead
 
     return visites_retour_lead.journaliser_visite(visite, user, moment, detail=detail)
+
+
+# ── AVIS9 (D-VIS-3) — les quatre messages client d'une visite ──────────────
+#
+# Prêts à copier ou à ouvrir dans WhatsApp, en français et en darija ; le
+# serveur REND, il n'ENVOIE jamais (aucune clé WhatsApp Cloud, D-ADEP-3). La
+# confirmation est le gabarit SOCIÉTÉ ``visite_confirmation`` (même rendu que
+# ``message-visite`` du lead, à la date de LA visite) ; les trois autres
+# viennent de la table ci-dessous, rendue par la MÊME machinerie du CRM
+# (``apps.crm.services.rendre_message_visite_texte`` : civilité, prénom,
+# phrase omise quand une valeur manque, liens wa.me du serveur). Aucun prix,
+# aucun montant. Darija : traduction phrase par phrase du français, à faire
+# relire par un locuteur natif avant tout envoi réel (comme CADM1).
+
+#: L'ordre de service des messages, avec leur libellé d'écran.
+MESSAGES_CLIENT_VISITE = (
+    ('confirmation', 'Confirmation de la visite'),
+    ('rappel_veille', 'Rappel la veille'),
+    ('en_route', 'Technicien en route'),
+    ('compte_rendu', 'Compte rendu de visite'),
+)
+
+#: Type de message → clé de journalisation du chatter (``crm``).
+_CLE_JOURNAL_MESSAGE = {'confirmation': 'visite_confirmation'}
+
+TEXTES_MESSAGES_CLIENT = {
+    'rappel_veille': {
+        'fr': ("Bonjour {civilite} {prenom}, petit rappel : la visite technique est prévue demain, "
+               "{date_visite}, à {heure}. Le technicien vérifie le toit, la charpente et le tableau "
+               "électrique — prévoyez l'accès au compteur. En cas d'empêchement, répondez-moi ici. "
+               "— {conseiller}"),
+        'darija': ("السلام عليكم {civilite} {prenom}، تذكير صغير: الزيارة التقنية مبرمجة غدا، "
+                   "{date_visite}، مع {heure}. التقني غادي يشوف السطح، الهيكل والطابلو ديال الضو "
+                   "— وجدو ليه الوصول للكونتور. إلا طرا ليكم شي مانع، جاوبوني هنا. — {conseiller}"),
+    },
+    'en_route': {
+        'fr': ("Bonjour {civilite} {prenom}, c'est {technicien}, le technicien de {marque}. "
+               "Je suis en route pour votre visite technique. J'arrive vers {heure}. "
+               "À tout de suite."),
+        'darija': ("السلام عليكم {civilite} {prenom}، أنا {technicien}، التقني ديال {marque}. "
+                   "أنا فالطريق للزيارة التقنية ديالكم. غادي نوصل تقريبا مع {heure}. "
+                   "نتلاقاو دابا."),
+    },
+    'compte_rendu': {
+        'fr': ("Bonjour {civilite} {prenom}, merci pour votre accueil lors de la visite technique "
+               "du {date_visite}. Nous avons relevé tout ce qu'il faut pour préparer votre "
+               "proposition. {conseiller} revient vers vous avec la suite. Pour toute question, "
+               "répondez-moi ici."),
+        'darija': ("السلام عليكم {civilite} {prenom}، شكرا على الاستقبال ديالكم فالزيارة التقنية "
+                   "ديال {date_visite}. خدينا كاع المعلومات اللي خاصين باش نوجدو العرض ديالكم. "
+                   "{conseiller} غادي يرجع ليكم بالخطوة الجاية. إلا عندكم شي سؤال، جاوبوني هنا."),
+    },
+}
+
+LANGUES_MESSAGE_CLIENT = ('fr', 'darija')
+
+
+def _heure_parlee(heure):
+    """``9h30`` (la forme qu'on écrit à un client), ``''`` sans heure : la
+    phrase qui la porte est alors OMISE, jamais une heure inventée."""
+    return f'{heure.hour}h{heure.minute:02d}' if heure else ''
+
+
+def types_message_client():
+    """Les types de message que la visite sert, dans l'ordre."""
+    return [type_message for type_message, _ in MESSAGES_CLIENT_VISITE]
+
+
+def messages_client(visite, user, *, masquer_numero=False):
+    """AVIS9 — les quatre messages client de ``visite`` :
+    ``[{type, libelle, corps_fr, corps_darija, wa_url_fr, wa_url_darija}]``.
+    ``masquer_numero`` (rôle sans ``client_pii_voir``) : liens ``None``."""
+    from apps.crm.services import (
+        message_visite_pour_lead, rendre_message_visite_texte)
+
+    lead = visite.lead
+    valeurs = {'heure': _heure_parlee(visite.heure_debut),
+               'technicien': _commercial_nom(visite)}
+    messages = []
+    for type_message, libelle in MESSAGES_CLIENT_VISITE:
+        if type_message == 'confirmation':
+            rendu = message_visite_pour_lead(
+                lead, 'visite_confirmation', user=user,
+                masquer_numero=masquer_numero, date_visite=visite.date_prevue)
+        else:
+            rendu = rendre_message_visite_texte(
+                lead, TEXTES_MESSAGES_CLIENT[type_message], user=user,
+                masquer_numero=masquer_numero, date_visite=visite.date_prevue,
+                valeurs=valeurs)
+        messages.append({
+            'type': type_message, 'libelle': libelle,
+            'corps_fr': rendu['corps_fr'], 'corps_darija': rendu['corps_darija'],
+            'wa_url_fr': rendu['wa_url_fr'],
+            'wa_url_darija': rendu['wa_url_darija'],
+        })
+    return messages
+
+
+def journaliser_message_client(visite, user, type_message, langue):
+    """AVIS9 — le message ``type_message`` a été OUVERT dans WhatsApp (clic
+    humain) : UNE ligne au chatter du lead, par le CRM
+    (``journaliser_message_visite_ouvert``). Rien d'autre n'est écrit sur la
+    visite. Le type et la langue sont validés par la vue."""
+    from apps.crm.services import journaliser_message_visite_ouvert
+
+    return journaliser_message_visite_ouvert(
+        visite.lead, user,
+        cle=_CLE_JOURNAL_MESSAGE.get(type_message, type_message),
+        langue=langue)
 
 
 def codes_slots_toiture():
@@ -1256,3 +1713,86 @@ def appliquer_mesures_hors_ligne(company, user, visite_id, categorie, valeurs):
         return None, ' '.join(str(message) for message in erreurs.values())
     return {'visite': visite.id, 'categorie': categorie,
             'mesures': visite.mesures.get(categorie, {})}, None
+
+
+# ── AVIS29 (D-VIS-4) — LA SIGNATURE FACULTATIVE DU CLIENT ────────────────────
+
+#: Poids maximal d'une signature (PNG d'un tracé au doigt : quelques dizaines
+#: de Ko). Au-delà, ce n'est pas une signature : 400 nommant ``fichier``.
+SIGNATURE_MAX_OCTETS = 512 * 1024
+SIGNATURE_NOM_MAX = 120
+_PREFIXE_DATA_URL_PNG = 'data:image/png;base64,'
+_OCTETS_MAGIQUES_PNG = b'\x89PNG\r\n\x1a\n'
+_SIGNATURE_TROP_LOURDE = 'Signature trop lourde (512 Ko au plus).'
+_SIGNATURE_PAS_PNG = 'La signature doit être une image PNG.'
+
+
+def _octets_signature(fichier=None, data_url=None):
+    """(octets, None) ou (None, message FR) — un PNG borné, venu d'un champ
+    multipart ``fichier`` OU d'une ``data_url`` « data:image/png;base64,… »."""
+    import base64
+    import binascii
+
+    if fichier is not None:
+        if fichier.size > SIGNATURE_MAX_OCTETS:
+            return None, _SIGNATURE_TROP_LOURDE
+        octets = fichier.read()
+    elif data_url:
+        texte = str(data_url).strip()
+        if not texte.startswith(_PREFIXE_DATA_URL_PNG):
+            return None, _SIGNATURE_PAS_PNG
+        charge = texte[len(_PREFIXE_DATA_URL_PNG):]
+        # Base64 : 4 caractères pour 3 octets — on borne AVANT de décoder.
+        if len(charge) > (SIGNATURE_MAX_OCTETS * 4) // 3 + 4:
+            return None, _SIGNATURE_TROP_LOURDE
+        try:
+            octets = base64.b64decode(charge, validate=True)
+        except (binascii.Error, ValueError):
+            return None, 'Image de signature illisible.'
+    else:
+        return None, 'Aucune signature reçue.'
+    if len(octets) > SIGNATURE_MAX_OCTETS:
+        return None, _SIGNATURE_TROP_LOURDE
+    if not octets.startswith(_OCTETS_MAGIQUES_PNG):
+        return None, _SIGNATURE_PAS_PNG
+    return octets, None
+
+
+def enregistrer_signature(visite, *, nom, fichier=None, data_url=None):
+    """AVIS29 — range la signature du client et la rattache à la visite.
+
+    Rend ``None`` en cas de succès, sinon ``{champ: message}`` (400 nommant le
+    champ). Le PNG passe par ``records.storage.store_attachment`` (même
+    validation et même magasin que les photos de visite) ; ``signee_le`` est
+    l'heure du SERVEUR. Une nouvelle signature remplace l'ancienne, dont
+    l'objet est effacé une fois la transaction validée. Les gardes d'état et
+    d'assignation sont celles de la vue (gel, assigné seul)."""
+    from django.core.files.base import ContentFile
+    from django.db import transaction
+    from django.utils import timezone
+
+    from apps.records.storage import delete_attachment, store_attachment
+
+    nom = (nom or '').strip() if isinstance(nom, str) else ''
+    if not nom:
+        return {'nom': 'Le nom du signataire est obligatoire.'}
+    if len(nom) > SIGNATURE_NOM_MAX or '\x00' in nom:
+        return {'nom': f'Nom du signataire invalide ({SIGNATURE_NOM_MAX} '
+                       'caractères au plus).'}
+    octets, message = _octets_signature(fichier, data_url)
+    if message:
+        return {'fichier': message}
+    meta, message = store_attachment(
+        ContentFile(octets, name=f'signature-visite-{visite.pk}.png'),
+        company=visite.company)
+    if message:
+        return {'fichier': message}
+    ancienne = visite.signature_client_key
+    visite.signature_client_key = meta['file_key']
+    visite.signature_nom = nom
+    visite.signee_le = timezone.now()
+    visite.save(update_fields=['signature_client_key', 'signature_nom',
+                               'signee_le', 'updated_at'])
+    if ancienne and ancienne != meta['file_key']:
+        transaction.on_commit(lambda: delete_attachment(ancienne))
+    return None
