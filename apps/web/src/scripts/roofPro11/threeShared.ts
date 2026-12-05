@@ -2,6 +2,7 @@
 // jusque-là recopiées à l'identique. Aucun changement de comportement.
 import * as THREE from 'three';
 import { DEG2RAD } from './constants';
+import type { DemandeEtiquettes3d } from './numerotation';
 
 const AXIS_X = new THREE.Vector3(1, 0, 0);
 const AXIS_Z = new THREE.Vector3(0, 0, 1);
@@ -29,6 +30,17 @@ export function configureShadowRenderer(renderer: THREE.WebGLRenderer): void {
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
 }
+
+/** Les briques Three.js des étiquettes de numéro (`numerotation.ts::poserEtiquettesNumeros`), nommées une à une :
+ *  passer l'espace de noms `THREE` entier en valeur empêchait le paquet d'élaguer Three.js. */
+export const TROIS_ETIQUETTES: DemandeEtiquettes3d['three'] = {
+  Group: THREE.Group,
+  Vector3: THREE.Vector3,
+  CanvasTexture: THREE.CanvasTexture,
+  SRGBColorSpace: THREE.SRGBColorSpace,
+  Sprite: THREE.Sprite,
+  SpriteMaterial: THREE.SpriteMaterial,
+};
 
 /** Boîte englobante XY d'un ou plusieurs anneaux. */
 export function ringsBBox(rings: [number, number][][]): { minX: number; minY: number; maxX: number; maxY: number } {

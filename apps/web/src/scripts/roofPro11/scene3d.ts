@@ -21,7 +21,7 @@ import * as maplibregl from 'maplibre-gl';
 import { creerPoignees3d, type PoigneeEcran } from './poigneesSommets3d'; // ACAL1185
 import * as THREE from 'three';
 import { enuSharedEdgeOverlapM } from './edgeOverlap'; import { lieuDeRepli } from './provenanceEpingle'; // T4-X2-005
-import { makeCompose, configureShadowRenderer, ringsBBox, placerSoleilScene, type CadreSoleil } from './threeShared'; // lot 8 : placerSoleilScene
+import { makeCompose, configureShadowRenderer, ringsBBox, placerSoleilScene, TROIS_ETIQUETTES, type CadreSoleil } from './threeShared'; // lot 8 : placerSoleilScene
 import { PANEL2_THICK_M, sunDirection, describeRowPitch } from '../../lib/roofPro2';
 import { rowSelfShading } from '../../lib/shadingEngine';
 import {
@@ -2142,7 +2142,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
     for (const me of meshes) if (me) sceneRoot!.add(me);
     // CALX111 — étiquettes de NUMÉRO sur les modules rendus, lues depuis le document (jamais
     // depuis l'index du tableau). Bascule « Numéroter » éteinte par défaut ⇒ aucun objet ajouté.
-    poserEtiquettesNumeros({ three: THREE, racine: sceneRoot, panId: ctx.activeAreaId, modules: panels, matrices: panelMatsArr, zoom: deps.map?.getZoom?.() ?? null, autreZone: isOtherZone, hote: ctx.dom.areasWindowEl, repeint: () => deps.map?.triggerRepaint?.() });
+    poserEtiquettesNumeros({ three: TROIS_ETIQUETTES, racine: sceneRoot, panId: ctx.activeAreaId, modules: panels, matrices: panelMatsArr, zoom: deps.map?.getZoom?.() ?? null, autreZone: isOtherZone, hote: ctx.dom.areasWindowEl, repeint: () => deps.map?.triggerRepaint?.() });
 
     // W88 — pick/highlight des panneaux : SEULEMENT pour la zone ACTIVE (non dim). On dote
     // l'InstancedMesh des panneaux d'un buffer instanceColor (tous blancs = teinte d'origine ;
