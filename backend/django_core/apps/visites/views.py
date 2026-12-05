@@ -75,6 +75,19 @@ def _erreur(champ, message, code=status.HTTP_400_BAD_REQUEST):
 # moteur ``apps.offlinesync``. Deux copies seraient deux vérités.
 
 
+#: AVIS9 — les quatre messages client d'une visite (``services.messages_client``).
+_MESSAGES_CLIENT = inline_serializer('VisiteMessagesClient', {
+    'messages': inline_serializer('VisiteMessageClient', {
+        'type': serializers.CharField(),
+        'libelle': serializers.CharField(),
+        'corps_fr': serializers.CharField(allow_blank=True),
+        'corps_darija': serializers.CharField(allow_blank=True),
+        'wa_url_fr': serializers.CharField(allow_null=True),
+        'wa_url_darija': serializers.CharField(allow_null=True),
+    }, many=True),
+})
+
+
 #: ERR-ENF11-FUZZ-VISITES — UNE ligne de la liste
 #: (``selectors.ligne_visite_terrain``). drf-spectacular enveloppe lui-même la
 #: réponse d'un ``list`` dans un tableau : publier un tableau ici donnait un
@@ -360,6 +373,9 @@ class VisiteTerrainViewSet(CompanyScopedModelViewSet):
         # Technicien responsable (sans ``visites_modifier``) renvoie, le
         # Commercial terrain ne se renvoie pas sa propre visite validée.
         'renvoyer': 'visites_valider',
+        # AVIS9 — journaliser le message client ouvert dans WhatsApp : un
+        # geste de terrain (technicien ou commercial), comme arriver/terminer.
+        'journaliser_message_client': 'visites_modifier',
     }
 
     @property
@@ -525,8 +541,12 @@ class VisiteTerrainViewSet(CompanyScopedModelViewSet):
             return Response(erreurs, status=(
                 status.HTTP_409_CONFLICT if date_passee
                 else status.HTTP_400_BAD_REQUEST))
-        return Response(selectors.contexte_visite_terrain(visite, self.request.user),
-                        status=status.HTTP_201_CREATED)
+        # AVIS6 — chevauchements du technicien : avertissement, jamais refus
+        # (contrat ``visite_planifier.json``).
+        return Response({
+            **selectors.contexte_visite_terrain(visite, self.request.user),
+            'conflits': services.conflits_creneau(visite)},
+            status=status.HTTP_201_CREATED)
 
     # ── Garde de lecture seule (VT3 : une visite validée est gelée) ───────────
 
@@ -577,6 +597,7 @@ class VisiteTerrainViewSet(CompanyScopedModelViewSet):
         # ne touche pas la date n'emet rien -- sinon chaque correction de
         # notes reprogrammerait le suivi du lead.
         date_avant = visite.date_prevue
+        creneau_avant = (visite.heure_debut, visite.duree_minutes)
         reponse = super().update(request, *args, **kwargs)
         visite.refresh_from_db()
         date_changee = (visite.date_prevue != date_avant
@@ -596,6 +617,12 @@ class VisiteTerrainViewSet(CompanyScopedModelViewSet):
             visite.date_prevue = date_avant
             services._deplacer_visite(visite, request.user, nouvelle, None, '')
             reponse.data['notes'] = visite.notes
+        elif (visite.heure_debut, visite.duree_minutes) != creneau_avant:
+            # AVIS5 — l'heure seule a bougé : le rendez-vous d'agenda la suit.
+            services.synchroniser_rdv(visite, request.user)
+        if date_changee or (visite.heure_debut,
+                            visite.duree_minutes) != creneau_avant:
+            reponse.data['conflits'] = services.conflits_creneau(visite)  # AVIS6
         return reponse
 
     # ── Photos par slot ──────────────────────────────────────────────────────
@@ -762,7 +789,18 @@ class VisiteTerrainViewSet(CompanyScopedModelViewSet):
             visite.save(update_fields=['en_route_le'])
         return self._agregat(visite)
 
-    @extend_schema(request=None, responses=_VISITE_CONTEXTE)
+    @extend_schema(
+        request=inline_serializer('VisiteArriverCorps', {
+            'lat': serializers.DecimalField(
+                max_digits=9, decimal_places=6, required=False,
+                allow_null=True, min_value=-LIMITE_LAT, max_value=LIMITE_LAT),
+            'lng': serializers.DecimalField(
+                max_digits=9, decimal_places=6, required=False,
+                allow_null=True, min_value=-LIMITE_LNG, max_value=LIMITE_LNG),
+            'precision_m': serializers.IntegerField(
+                required=False, allow_null=True, min_value=0, max_value=100000),
+        }),
+        responses=_VISITE_CONTEXTE)
     @action(detail=True, methods=['post'], url_path='arriver')
     def arriver(self, request, pk=None):
         """Pointe l'ARRIVEE sur le site (horodatage serveur, idempotent).
@@ -772,15 +810,38 @@ class VisiteTerrainViewSet(CompanyScopedModelViewSet):
         refuser l'arrivee parce qu'il a oublie un bouton serait une donnee
         perdue pour rien. Le depart reste alors simplement ``null``, ce qui est
         la verite.
+
+        AVIS7 — le corps PEUT porter la position du téléphone
+        (``{lat, lng, precision_m}``) : jamais exigée ; une valeur hors bornes
+        est refusée en 400 nommant son champ, AVANT toute écriture ; une
+        position déjà posée n'est jamais réécrite (même idempotence que
+        l'heure d'arrivée).
         """
         visite = self.get_object()
         refus = self._refus_si_gelee(visite) or self._refus_si_pas_l_assigne(
             visite)
         if refus is not None:
             return refus
+        corps = request.data if isinstance(request.data, dict) else {}
+        lat, message = _coordonnee(corps.get('lat'), LIMITE_LAT)
+        if message:
+            return _erreur('lat', message)
+        lng, message = _coordonnee(corps.get('lng'), LIMITE_LNG)
+        if message:
+            return _erreur('lng', message)
+        precision, message = _precision_gps(corps.get('precision_m'))
+        if message:
+            return _erreur('precision_m', message)
+        champs = []
         if visite.arrivee_le is None:
             visite.arrivee_le = timezone.now()
-            visite.save(update_fields=['arrivee_le'])
+            champs.append('arrivee_le')
+        if lat is not None and lng is not None and visite.arrivee_lat is None:
+            visite.arrivee_lat, visite.arrivee_lng = lat, lng
+            visite.arrivee_precision_m = precision
+            champs += ['arrivee_lat', 'arrivee_lng', 'arrivee_precision_m']
+        if champs:
+            visite.save(update_fields=champs)
         _marquer_en_cours(visite)
         return self._agregat(visite)
 
@@ -854,6 +915,8 @@ class VisiteTerrainViewSet(CompanyScopedModelViewSet):
         visite.statut = VisiteTerrain.Statut.TERMINEE
         visite.date_realisee = timezone.now()
         visite.save(update_fields=['statut', 'date_realisee'])
+        # AVIS5 (D-VIS-2) — rendez-vous d'agenda EFFECTUÉ, lead « visite effectuée ».
+        services.synchroniser_rdv(visite, request.user)
         # VISITE-CADENCE — la note fixe historique reste (elle horodate le
         # geste) ; l'ÉVÉNEMENT, lui, emporte le RETOUR TERRAIN (texte libre +
         # commentaires de photos), que le CRM inscrit dans l'historique du
@@ -1066,6 +1129,50 @@ class VisiteTerrainViewSet(CompanyScopedModelViewSet):
         services.annuler_visite(visite, request.user, motif=corps.validated_data['motif'])
         return Response(assistant.resume_visite(visite))
 
+    @extend_schema(responses={200: _MESSAGES_CLIENT})
+    @action(detail=True, methods=['get'], url_path='messages-client',
+            permission_classes=[ScopedPermission])
+    def messages_client(self, request, pk=None):
+        """AVIS9 (D-VIS-3) — les quatre messages client de la visite
+        (confirmation, rappel la veille, « en route », compte rendu), FR +
+        darija, avec leur lien wa.me construit par le serveur. Rien n'est
+        envoyé. Rôle sans ``client_pii_voir`` : liens ``null`` (aucun numéro
+        ne sort — même règle que ``crm.serializers.pii_masquee_pour``)."""
+        visite = self.get_object()
+        masquer = not getattr(request.user, 'can_view_client_pii', True)
+        return Response({'messages': services.messages_client(
+            visite, request.user, masquer_numero=masquer)})
+
+    @extend_schema(
+        request=inline_serializer('VisiteMessageClientJournaliserCorps', {
+            'langue': serializers.ChoiceField(
+                choices=services.LANGUES_MESSAGE_CLIENT, required=False)}),
+        responses={201: inline_serializer(
+            'VisiteMessageClientJournalise', {
+                'type': serializers.CharField(),
+                'langue': serializers.CharField(),
+                'activite': serializers.IntegerField()})})
+    @action(detail=True, methods=['post'],
+            url_path=r'messages-client/(?P<type_message>[^/.]+)/journaliser')
+    def journaliser_message_client(self, request, pk=None, type_message=None):
+        """AVIS9 — le message ``type_message`` a été ouvert dans WhatsApp :
+        UNE ligne au chatter du LEAD (par ``crm``), rien d'autre n'est écrit.
+        Type inconnu : 400 nommant ``type`` ; langue inconnue : 400 nommant
+        ``langue`` (défaut ``fr``)."""
+        visite = self.get_object()
+        if type_message not in services.types_message_client():
+            return _erreur('type', 'Type de message inconnu : '
+                           + ', '.join(services.types_message_client()) + '.')
+        corps = request.data if isinstance(request.data, dict) else {}
+        langue = corps.get('langue') or 'fr'
+        if langue not in services.LANGUES_MESSAGE_CLIENT:
+            return _erreur('langue', 'Langue inconnue : fr ou darija.')
+        activite = services.journaliser_message_client(
+            visite, request.user, type_message, langue)
+        return Response({'type': type_message, 'langue': langue,
+                         'activite': activite.pk},
+                        status=status.HTTP_201_CREATED)
+
 
 def _coordonnee(brute, limite):
     """(Decimal|None, message|None) — une coordonnée GPS optionnelle, dans
@@ -1079,6 +1186,22 @@ def _coordonnee(brute, limite):
     if not valeur.is_finite() or abs(valeur) > limite:
         return None, 'Coordonnée GPS hors amplitude.'
     return valeur.quantize(Decimal('0.000001')), None
+
+
+def _precision_gps(brute):
+    """AVIS7 — (int|None, message|None) : précision GPS facultative, en mètres
+    entiers positifs (arrondie)."""
+    if brute in (None, ''):
+        return None, None
+    if isinstance(brute, bool):
+        return None, 'Précision GPS invalide (mètres attendus).'
+    try:
+        valeur = Decimal(str(brute))
+    except (InvalidOperation, ValueError, TypeError):
+        return None, 'Précision GPS invalide (mètres attendus).'
+    if not valeur.is_finite() or valeur < 0 or valeur > 100000:
+        return None, 'Précision GPS hors amplitude (0 à 100 000 m).'
+    return int(valeur.to_integral_value()), None
 
 
 #: VTA10 — alias du service (source unique, partagée avec le rejeu hors-ligne).

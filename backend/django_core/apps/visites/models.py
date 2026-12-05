@@ -143,6 +143,17 @@ class VisiteTerrain(TenantModel):
         null=True, blank=True, verbose_name='Départ vers le site')
     arrivee_le = models.DateTimeField(
         null=True, blank=True, verbose_name='Arrivée sur le site')
+    #: AVIS7 — position FACULTATIVE envoyée par le téléphone au pointage de
+    #: l'arrivée (jamais exigée ; NULL = non envoyée). Même précision que
+    #: ``VisiteMedia.gps_lat/gps_lng``.
+    arrivee_lat = models.DecimalField(
+        max_digits=9, decimal_places=6, null=True, blank=True,
+        verbose_name="Latitude à l'arrivée")
+    arrivee_lng = models.DecimalField(
+        max_digits=9, decimal_places=6, null=True, blank=True,
+        verbose_name="Longitude à l'arrivée")
+    arrivee_precision_m = models.PositiveIntegerField(
+        null=True, blank=True, verbose_name="Précision GPS à l'arrivée (m)")
     # ── VISITE-CADENCE — LA QUALIFICATION DE FIN DE VISITE ──────────────────
     #
     # Ordre fondateur du 15/09/2026 : le commercial terrain QUALIFIE le client

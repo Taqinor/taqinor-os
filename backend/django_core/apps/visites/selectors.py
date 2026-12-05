@@ -1712,3 +1712,35 @@ def visite_feu_vert(company_id, lead_id):
         'validee_le': visite.validee_le,
         'validee_par_id': visite.validee_par_id,
     }
+
+
+def kpi_visites(company):
+    """AVIS8 — trois tuiles du hub KPI fédéré (``reporting.kpi_federes``) :
+    visites à venir (brouillon ou en cours, datées d'aujourd'hui ou plus tard,
+    même règle que ``lead_ids_visite_a_venir``), visites en attente du feu vert
+    (terminées) et visites validées sur 30 jours. Lecture seule, bornée à la
+    société ; aucun prix, aucun montant."""
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from .models import VisiteTerrain
+
+    base = VisiteTerrain.objects.filter(company=company)
+    aujourd_hui = timezone.localdate()
+    return [
+        {'id': 'visites_a_venir', 'label': 'Visites à venir',
+         'valeur': base.filter(
+             date_prevue__gte=aujourd_hui,
+             statut__in=(VisiteTerrain.Statut.BROUILLON,
+                         VisiteTerrain.Statut.EN_COURS)).count(),
+         'unite': ''},
+        {'id': 'visites_attente_feu_vert', 'label': 'En attente du feu vert',
+         'valeur': base.filter(statut=VisiteTerrain.Statut.TERMINEE).count(),
+         'unite': ''},
+        {'id': 'visites_validees_30j', 'label': 'Visites validées (30 j)',
+         'valeur': base.filter(
+             statut=VisiteTerrain.Statut.VALIDEE,
+             validee_le__gte=timezone.now() - timedelta(days=30)).count(),
+         'unite': ''},
+    ]
