@@ -1202,6 +1202,38 @@ describe('ACAL1407 + ACAL1501 — ombre proche mesurée sur les panneaux posés'
     } finally { poserChoixOptimisation(null); }
   });
 
+  // Lot 20 — la carte « Accès solaire » disait « moyenne du pan 98,7 % sur 13 module(s) » pour un pan qui porte 6 panneaux :
+  // elle comptait TOUT le pavage candidat (`layoutPlan.grid.panels`), pas les modules POSÉS que l'API sert (`geometrieZoneActive`).
+  it('Lot 20 — 6 posés sur 13 candidats : le compte et la moyenne portent sur les 6 posés, ceux que l’API sert', () => {
+    document.body.innerHTML = '<div id="parent"><div id="rp9-solar-access"></div></div>';
+    const grand = { ...cheminee(0, 0.5), lengthM: 3, widthM: 3, heightM: 8 };
+    const ctx = ctxPan(grand);
+    const ui = createShadingUi(ctx, {
+      map: new Proxy({}, { get: () => () => undefined }) as never, setStatus: () => {}, recalcDisplays: () => {}, applyHeatmap: () => {},
+    });
+    // 13 cellules candidates : 5 au nord (dans l'ombre), 5 au sud (dégagées), 3 plus loin au nord.
+    const candidats = [...rangee(1.5), ...rangee(-3), ...rangee(3).slice(0, 3)];
+    expect(candidats).toHaveLength(13);
+    // 6 posées : les 5 du sud + 1 du nord (non contiguës dans le pavage).
+    const posees = [5, 6, 7, 8, 9, 0];
+    Object.assign(ctx, {
+      layoutPlan: { grid: { panels: candidats.map((p) => ({ cx: p.x, cy: p.y })), kwc: 6.5 } },
+      layoutState: { cells: candidats.map(() => ({})), occupied: new Set(posees) },
+      layoutOptimalCount: 13,
+    });
+    ui.recomputeShading();
+    const servis = ui.solarAccessAnnuel(posees.map((i) => ({ x: candidats[i].x, y: candidats[i].y })))!;
+    const tous = ui.solarAccessAnnuel(candidats.map((p) => ({ x: p.x, y: p.y })))!;
+    expect(servis.count).toBe(6);
+    expect(servis.average).not.toBeCloseTo(tous.average, 3); // sinon le test ne prouverait rien
+    const bloc = document.getElementById('rp9-solar-access')!;
+    const pct = (v: number) => `${(v * 100).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} %`;
+    expect(bloc.textContent).toContain('sur 6 module(s)');
+    expect(bloc.textContent).not.toContain('sur 13 module(s)');
+    expect(bloc.textContent).toContain(`moyenne du pan ${pct(servis.average)}`);
+    expect(ui.solarAccess()!.count).toBe(6);
+  });
+
   it('ACAL1532 — aucune obstruction : rien n’est publié', () => {
     document.body.innerHTML = '<div id="parent"><div id="rp9-solar-access"></div></div>';
     const ctx = ctxPan(cheminee(0, 0));
