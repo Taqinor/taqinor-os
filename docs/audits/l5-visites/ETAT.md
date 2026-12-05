@@ -56,6 +56,19 @@ Historique des points précédents : `etat-archive.md`. Vague 1 (AVIS1-43) merg�
   Worktree de pli : `.claude/worktrees/visites-fold` (node_modules = jonction vers visites-instr).
 - En vol : `F2` (bureau, fonction, liens K13, rv_b1f), `S1` (simplicité iPhone, rv_t1s). Restent : `B1` (beauté
   iPhone, rv_t1b), `B2` (beauté bureau clair+sombre, rv_b1b) — deux navigateurs à la fois au plus.
+- **13:00 UTC** — enregistrement d'acceptation poussé sur `dev-visites-l5-t1` (`ca90980e3a`) : 25 cochées `[x]`
+  (AVIS1, 2, 6-11, 13, 21, 24-30, 32-39), 7 FAIL → `[BLOCKED: preuve en direct ÉCHOUÉE au tour 1 … ; correction due]`,
+  AVIS4/41 inchangées ; `check_acceptation` / câblage / ancres / ownership / empreinte verts. **PR brouillon #1617**
+  (`dev-visites-l5-t1` → main), liée à la session, Auto-fix allumé. Gardes locales `stage-names` : 6 ÉCHEC dont des
+  dépassements de délai (poste saturé) et `test_assistant_carte_erp` (peut-être réel : route `/visites/delais`
+  absente de la carte de l'assistant) → à lire sur la CI.
+- En vol à 13:00 : consolidation T1-a (opus, worktree ; F1 + 7 FAIL → `T1/consolidation-a.md`, registre, fiches de
+  classe, tâches AVIS47+ sous `### AVIS — tour 1 corrections` du plan propriétaire, poussées sur `dev-visites-l5-t1`),
+  relecteurs `F2` et `S1`. Ensuite : lanes de correction (≤ 6, file-disjointes, ≤ 5 tâches, Lane 0 d'abord si contrat
+  partagé), `B1` + `B2`, consolidation T1-b (F2, S1, B1, B2), couture sur l'instrument, CI verte, critique adverse du
+  diff serveur (opus, ou Fable cas a si ≥ 40 tâches pliées), PR prête + `gh pr merge --auto --merge`, release claims.
+- Instrument : pour le servir sur une nouvelle tête, `git -C .claude/worktrees/visites-instr merge --ff-only
+  origin/<branche>` puis `npm run build` (front) — jamais pendant qu'un relecteur s'en sert ; rejouer `controle.sh`.
 - Points ouverts (vague 1) : darija des messages non relue par un natif ; « détail du devis » libre imprimé au compte
   rendu ; AVIS24 calque = dernière photo.
 
