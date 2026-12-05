@@ -3,7 +3,23 @@
 Historique des points précédents : `etat-archive.md`. Vague 1 (AVIS1-43) mergée sur `main` par PR #1601
 (`48ede4fc3e`), NON déployée.
 
-## REPRENDRE ICI — point du 05/12/2026 ~20:00 UTC (#1617 MERGÉE, #1624 ouverte = tours 4 et 5)
+## REPRENDRE ICI — point du 05/12/2026 ~20:35 UTC (#1624 en CI, tour 6 rejoué)
+
+- PR #1624 (`dev-visites-l5-t4`), tête `48177637f9`, auto-merge demandé, Auto-fix allumé, CI en cours. Elle porte en
+  plus : le test d'`envoyerLot` rangé dans `src/api/stockApi.test.js` (garde AMET84 : pas de fichier de test neuf),
+  l'enregistrement `2026-12-05-b0abd841f` (AVIS70, AVIS50 → **45 tâches prouvées**), les six corrections des tours
+  4-5 revues à l'écran (toutes tiennent). Après merge : « mergé — à déployer par toi », libérer les claims.
+- Restent sans preuve : AVIS71 (« Hors ligne » seulement après une vraie requête ratée : non prouvé, le bandeau
+  s'affiche aussi avec la sonde simulée en 200 sous émulation hors ligne — à trancher en lisant `useEtatFileVisites`),
+  AVIS41 (reprise non exercée sur une ligne réelle), AVIS320 (échantillon de contrat de la ligne de liste à créer),
+  AVPH1 (caméra), AVIS4 (sélecteur sans écran), AVIS3, AVIS5 (écartés-faux).
+- Instrument : `visites-instr` détaché sur `b0abd841ff`, comptes remis à neuf par le relecteur du tour 6 (visites
+  132-138 ; les 125/126/131 n'existent plus). À démonter en fin de campagne (conteneurs `l5vis-*`, réseau
+  `l5vis-net`, base `l5vis`, `vite preview` 4061, `scratchpad/l5vis.env`).
+- Risque ICU confirmé hors navigateur : Node (ICU 78.3, tz 2026b) rend 20:17 pour 19:17 UTC à Casablanca ; le
+  navigateur de l'instrument rend l'heure juste. Un navigateur à l'ICU ancien afficherait +1 h.
+
+## Point précédent — 05/12/2026 ~20:00 UTC (#1617 MERGÉE, #1624 ouverte = tours 4 et 5)
 
 - **PR #1617 MERGÉE sur `main` à 19:45 UTC (`504ed7d1dc`) — NON déployée (« mergé — à déployer par toi »).** Contenu :
   tours 1 à 3, fusion de #1610 / #1611 / #1615 / #1616, correctif de couture S1 (photo du client de la pré-visite :
