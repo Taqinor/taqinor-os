@@ -196,3 +196,9 @@ Lane `lot20/coupures-4` (05/12/2026) :
   (l'exemple chiffré de la facture avec solaire en dérive), la puce CGV « barème national de référence », et, en
   industriel, la ligne courte des bases du calcul et le RIB sous l'échéancier du devis final. Golden moteur
   `accepte_signe__*` : à recapturer (Linux seulement).
+  Commit : 56a84a31d.
+- Recapture golden `accepte_signe__*` (8 cas) — sous Linux, conteneur jetable `l5t-django:t0` + base
+  Postgres jetable dédiée (ni la pile de revue ni `test_erp_db`), `UPDATE_GOLDEN=1` sur
+  `test_moteur_golden_build_quote_data`. Diff relu fichier par fichier : seuls `sha256` et 5 clés ajoutées à
+  `cles` (`echeancier_option_signee`, `classe_par_role`, `phrases_pdf_2511`, `phrases_pdf_2611`,
+  `visite_avant_signature`) ; `sharelinks` inchangé. Les 96 autres cas : aucun changement de contenu.
