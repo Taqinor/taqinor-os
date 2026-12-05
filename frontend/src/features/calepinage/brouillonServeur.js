@@ -142,7 +142,7 @@ const cleDuPoste = ({ calepinageId, utilisateurId }) => `${PREFIXE_POSTE}:${cale
 
 function memoriserEcritureDuPoste(base, ids, horodatage) {
   if (typeof horodatage !== 'string' || !horodatage) return
-  try { base.setItem(cleDuPoste(ids), horodatage) } catch { /* stockage plein : l'annonce garde son ancien libellé */ }
+  try { base.setItem(cleDuPoste(ids), horodatage) } catch { return /* stockage plein : l'annonce garde son ancien libellé */ }
 }
 
 /** Vrai quand `horodatage` est celui du dernier brouillon envoyé au serveur par CE navigateur pour ce compte. */

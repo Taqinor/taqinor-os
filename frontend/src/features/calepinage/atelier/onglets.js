@@ -57,7 +57,7 @@ export const ONGLETS = [
   { cle: 'production', libelle: 'Production', groupe: 'Résultats', ordre: 110, composant: lazy(() => import('./panneauxAtelier').then((m) => ({ default: m.P_PanneauProduction }))) }, // CALX1
   { cle: 'pertes', libelle: 'Pertes', groupe: 'Résultats', ordre: 120, composant: lazy(() => import('./panneauxAtelier').then((m) => ({ default: m.P_DiagrammePertes }))) }, // CALX1
   { cle: 'dossiers', libelle: 'Dossiers réglementaires', groupe: 'Dossiers', ordre: 130, composant: lazy(() => import('./panneauxAtelier').then((m) => ({ default: m.P_DossiersReglementaires }))) }, // CALX1
-  { cle: 'documents', libelle: 'Documents', groupe: 'Dossiers', ordre: 140, composant: lazy(() => import('./panneauxAtelier').then((m) => ({ default: m.P_DocumentsExpert }))) }, // CALX19
+  { cle: 'documents', libelle: 'Documents', groupe: 'Dossiers', ordre: 140, composant: lazy(() => import('./panneauxAtelier').then((m) => ({ default: m.P_PanneauDocuments }))) }, // CALX19
 
   { cle: 'postes-pertes', libelle: 'Postes de pertes', groupe: 'Résultats', ordre: 150, composant: lazy(() => import('./panneauxAtelier').then((m) => ({ default: m.P_PanneauPertes }))) }, // CALX18
   { cle: 'releve', libelle: 'Relevé terrain', groupe: 'Site', ordre: 160, composant: lazy(() => import('./panneauxAtelier').then((m) => ({ default: m.P_PanneauReleve }))) }, // CALX25
