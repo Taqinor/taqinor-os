@@ -235,6 +235,8 @@ def _est_portrait(src):
         with Image.open(io.BytesIO(brut)) as image:
             return image.height > image.width
     except Exception:  # noqa: BLE001 — orientation inconnue : paysage
+        logger.warning('compte rendu de visite : orientation illisible, paysage supposé',
+                       exc_info=True)
         return False
 
 
