@@ -6790,6 +6790,7 @@ decisions:
     date: "2026-12-05"
     source: "fondateur, 05/12/2026, questions à choix posées en conversation"
     taches: [ACAL1302]
+    note: "Précisée le 05/12/2026 par D-ACAL-202 pour la seule tuile « Écart avec PVGIS » : elle n'apparaît que si l'écart est calculé. La réponse reste en vigueur pour les tuiles consommation et pertes."
   - id: D-ACAL-188
     question: "Écran Résultats, graphique mensuel : qui fait foi entre l'écran actuel et le texte d'ACAL1303 (arbitrage A1) ?"
     options:
@@ -6806,9 +6807,11 @@ decisions:
     options:
       - cle: a_trancher_apres_captures
         texte: "À trancher après avoir vu des captures"
-    reponse: ouverte
+      - cle: tranchee_apres_captures
+        texte: "Tranchée après les captures : A2, A3 et A5 sont réglées par D-ACAL-201, D-ACAL-202 et D-ACAL-203"
+    reponse: tranchee_apres_captures
     date: "2026-12-05"
-    source: "fondateur, 05/12/2026, questions à choix posées en conversation"
+    source: "fondateur, 05/12/2026, questions à choix posées en conversation ; close par les réponses du 05/12/2026 (D-ACAL-201 à 203)"
     taches: [ACAL1302, ACAL1304, ACAL995]
   - id: D-ACAL-190
     question: "La décision D-ACAL-179 (« la maquette fait foi ») s'étend-elle à la coque de l'atelier (ACAL1282 à ACAL1285) ?"
@@ -6931,6 +6934,50 @@ decisions:
     date: "2026-12-05"
     source: "fondateur, 05/12/2026, questions à choix posées en conversation"
     taches: [ACAL643, ACAL1719]
+  - id: D-ACAL-201
+    question: "A2 (ACAL1302) : quel titre pour la tuile de tête de l'écran Résultats ?"
+    options:
+      - cle: garder_ecran
+        texte: "Garder l'écran : « Production la première année » dans le cas simple, « Production simulée de la pose » quand la pose diffère de la conception du lead ; le texte de la tâche est corrigé"
+      - cle: titre_maquette
+        texte: "Un seul titre, celui de la maquette"
+    reponse: garder_ecran
+    date: "2026-12-05"
+    source: "fondateur, 05/12/2026, après avoir vu les captures écran et maquette de l'écran Résultats"
+    taches: [ACAL1302]
+  - id: D-ACAL-202
+    question: "A3 (ACAL1304 / ACAL1302) : faut-il ajouter à l'écran Résultats le bloc de la maquette ?"
+    options:
+      - cle: ajouter_bloc_maquette
+        texte: "Ajouter le bloc « Ce que ce résultat suppose » avec les trois pertes RÉELLEMENT appliquées par la simulation ; garder le bandeau du haut et la note du bas ; la tuile « Écart avec PVGIS » n'apparaît que si l'écart est réellement calculé"
+      - cle: ecran_actuel
+        texte: "Garder l'écran actuel sans ce bloc"
+    reponse: ajouter_bloc_maquette
+    date: "2026-12-05"
+    source: "fondateur, 05/12/2026, après avoir vu les captures écran et maquette de l'écran Résultats"
+    taches: [ACAL1304, ACAL1302]
+  - id: D-ACAL-203
+    question: "A5 (ACAL995) : la ligne « Le devis annonce » doit-elle expliquer l'absence d'écart ?"
+    options:
+      - cle: afficher_explication
+        texte: "Afficher l'explication : quand un devis est lié, une ligne le nomme et dit en clair pourquoi l'écart n'est pas chiffré ; aucun chiffre inventé"
+      - cle: ne_rien_afficher
+        texte: "Ne rien afficher"
+    reponse: afficher_explication
+    date: "2026-12-05"
+    source: "fondateur, 05/12/2026, après avoir vu les captures écran et maquette de l'écran Résultats"
+    taches: [ACAL995]
+  - id: D-ACAL-204
+    question: "Étape Panneaux (ACAL1297) : comment s'intitule le quatrième chiffre de la pastille de résumé ?"
+    options:
+      - cle: de_la_consommation
+        texte: "« De la consommation » (ce que le chiffre mesure réellement) ; la maquette est corrigée"
+      - cle: de_la_facture
+        texte: "« De la facture » (libellé de la maquette)"
+    reponse: de_la_consommation
+    date: "2026-12-05"
+    source: "fondateur, 05/12/2026, après avoir vu les captures écran et maquette de l'écran Résultats"
+    taches: [ACAL1297]
   - id: D-ACAL-205
     question: "Calepinage copié vers un autre lead : quel onduleur porte le devis qui en sort (question Q1 « Onduleur » du lot 20) ?"
     options:

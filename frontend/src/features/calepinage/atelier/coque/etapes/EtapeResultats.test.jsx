@@ -102,7 +102,7 @@ describe('Étape Résultats — résultat complet (maquette Resultats)', () => {
     expect(within(carte).getByText(/Voir les \d+ étapes/)).toBeInTheDocument()
   })
 
-  it('tuile sans valeur servie : elle reste avec « — » et son motif, jamais un 0 (ACAL1631, ACAL1302)', async () => {
+  it('tuile sans valeur servie : elle reste avec « — » et son motif, jamais un 0 ; l’écart PVGIS non calculé n’a pas de tuile (ACAL1631, ACAL1302, D-ACAL-202)', async () => {
     const d = COMPLET()
     d.autoconsommation.taux_couverture = null
     d.autoconsommation.motif_absence = 'Aucune courbe de consommation horaire pour ce calepinage.'
@@ -111,7 +111,8 @@ describe('Étape Résultats — résultat complet (maquette Resultats)', () => {
     rendre()
     const tuiles = await screen.findByTestId('cal-resultats-tuiles')
     const labels = [...tuiles.querySelectorAll('.cal-res-tuile-label')].map((n) => n.textContent)
-    expect(labels).toEqual(['Production la première année', 'De la consommation', 'Pertes au total', 'Écart avec PVGIS'])
+    // D-ACAL-202 : l'écart PVGIS non calculé n'a PAS de tuile ; les deux autres restent avec « — » et leur motif.
+    expect(labels).toEqual(['Production la première année', 'De la consommation', 'Pertes au total'])
     const conso = tuiles.querySelector('[data-tuile="couverture"]')
     expect(conso.querySelector('.cal-res-tuile-valeur').textContent).toBe('—')
     expect(conso).toHaveTextContent('Aucune courbe de consommation horaire pour ce calepinage.')
@@ -373,23 +374,22 @@ describe('Étape Résultats — résultat complet à la maquette v2 (ACAL1832)',
     expect(screen.queryByTestId('cal-res-minibarres')).toBeNull()
   })
 
-  it('ACAL1302 — écart PVGIS non servi : la tuile reste, « — » et le motif servi ; sans motif, une phrase de repli', async () => {
+  it('D-ACAL-202 — écart PVGIS non servi (ecart_pct nul ou bloc absent) : aucune tuile « Écart avec PVGIS »', async () => {
     const d = COMPLET_MAQUETTE()
     d.validation = { ...d.validation, ecart_pct: null, motif: 'Comparaison impossible : la puissance crête diffère.' }
     servir(d)
     const { unmount } = rendre()
-    const tuile = (await screen.findByTestId('cal-resultats-tuiles')).querySelector('[data-tuile="ecart-pvgis"]')
-    expect(tuile).not.toBeNull()
-    expect(tuile.querySelector('.cal-res-tuile-valeur')).toHaveTextContent('—')
-    expect(tuile).toHaveTextContent('Comparaison impossible : la puissance crête diffère.')
+    const tuiles = await screen.findByTestId('cal-resultats-tuiles')
+    expect(tuiles.querySelector('[data-tuile="ecart-pvgis"]')).toBeNull()
+    expect(tuiles).not.toHaveTextContent('Écart avec PVGIS')
     unmount()
     const sans = COMPLET_MAQUETTE()
     sans.validation = null
     servir(sans)
     rendre()
-    const t2 = (await screen.findByTestId('cal-resultats-tuiles')).querySelector('[data-tuile="ecart-pvgis"]')
-    expect(t2).not.toBeNull()
-    expect(t2.querySelector('.cal-res-tuile-valeur')).toHaveTextContent('—')
+    const t2 = await screen.findByTestId('cal-resultats-tuiles')
+    expect(t2.querySelector('[data-tuile="ecart-pvgis"]')).toBeNull()
+    expect(t2.querySelector('[data-tuile="pertes"]')).not.toBeNull()
   })
 
   it('ACAL1302 — pertes totales non servies : la tuile « Pertes au total » reste avec « — »', async () => {
@@ -1650,6 +1650,112 @@ describe('Étape Résultats — « Le devis annonce » (ACAL1638)', () => {
     servir(d)
     rendre()
     expect(await screen.findByTestId('acal1638-devis-annonce')).toHaveTextContent(/^Le devis annonce : 12\s600 kWh\/an$/)
+  })
+})
+
+/* D-ACAL-202 — « Ce que ce résultat suppose » : les trois pertes de la simulation (salissure, LID, dispersion), chacune lue
+   sur son étape SERVIE de `cascade.etapes` ; une perte non servie est omise ; aucune servie ⇒ pas de bloc. */
+describe('Étape Résultats — « Ce que ce résultat suppose » (D-ACAL-202)', () => {
+  const etape = (nom, perte) => ({ etape: nom, libelle: nom, perte_kwh: null, perte_pct: perte })
+
+  it('trois pertes servies ⇒ trois puces avec la valeur servie', async () => {
+    const d = COMPLET()
+    d.cascade.etapes = [etape('salissure', 2.5), etape('lid', 1.4), etape('mismatch_fabricant', 0.8)]
+    servir(d)
+    rendre()
+    const bloc = await screen.findByTestId('cal-res-suppose-pertes')
+    expect(bloc).toHaveTextContent('Ce que ce résultat suppose')
+    const puces = [...bloc.querySelectorAll('li')].map((li) => li.textContent.replace(/\s/g, ' '))
+    expect(puces).toEqual([
+      'Poussière et salissure : 2,5 %', 'Vieillissement initial : 1,4 %', 'Écarts entre panneaux : 0,8 %',
+    ])
+  })
+
+  it('une perte servie sous 0,05 % ⇒ « moins de 0,1 % », jamais « 0,0 % » ; un zéro servi reste 0,0 %', async () => {
+    const d = COMPLET()
+    d.cascade.etapes = [etape('salissure', 0.03), etape('lid', 0), etape('mismatch_fabricant', 0.05)]
+    servir(d)
+    rendre()
+    const bloc = await screen.findByTestId('cal-res-suppose-pertes')
+    const puces = [...bloc.querySelectorAll('li')].map((li) => li.textContent.replace(/\s/g, ' '))
+    expect(puces).toEqual(['Poussière et salissure : moins de 0,1 %', 'Vieillissement initial : 0,0 %', 'Écarts entre panneaux : 0,1 %'])
+  })
+
+  it('une perte non servie est omise (jamais un chiffre de la maquette) ; aucune servie ⇒ aucun bloc', async () => {
+    const d = COMPLET()
+    d.cascade.etapes = [etape('salissure', 2.5), etape('lid', null)]
+    servir(d)
+    const { unmount } = rendre()
+    const bloc = await screen.findByTestId('cal-res-suppose-pertes')
+    expect([...bloc.querySelectorAll('li')]).toHaveLength(1)
+    expect(bloc).not.toHaveTextContent('Vieillissement initial')
+    unmount()
+    const aucune = COMPLET()
+    aucune.cascade.etapes = [etape('lid', null)]
+    servir(aucune)
+    rendre()
+    await screen.findByTestId('cal-resultats-tuiles')
+    expect(screen.queryByTestId('cal-res-suppose-pertes')).toBeNull()
+  })
+})
+
+/* D-ACAL-203 — devis lié mais écart non chiffré : une ligne nomme le devis et dit le motif servi, mot pour mot. */
+describe('Étape Résultats — devis lié sans écart chiffré (D-ACAL-203)', () => {
+  const MOTIF = 'Écart au devis non calculé : la conception du devis n’est plus celle de la pose ; resynchronisez le devis.'
+
+  it('devis_lie nommé + ecart_devis nul + motif servi ⇒ une ligne avec la référence et le motif tels que servis', async () => {
+    const d = COMPLET()
+    d.ecart_devis = null
+    d.ecart_devis_motif = MOTIF
+    d.conception = { ...JSON.parse(JSON.stringify(exempleContrat('calepinage', 'calepinage_resultat', 'acal2015_conception'))),
+      devis_envoye: null, devis_lie: { devis: 2892, reference: 'DEV-202611-0161', statut: 'brouillon', a_jour: false } }
+    servir(d)
+    rendre()
+    const ligne = await screen.findByTestId('cal-res-devis-sans-ecart')
+    expect(ligne).toHaveTextContent('DEV-202611-0161')
+    expect(ligne).toHaveTextContent(MOTIF)
+    expect(ligne.textContent).not.toMatch(/\d\s*%/)
+  })
+
+  it('devis lié sans référence servie ⇒ « Devis lié : motif », sans double deux-points ni blanc', async () => {
+    const d = COMPLET()
+    d.ecart_devis = null
+    d.ecart_devis_motif = MOTIF
+    d.conception = { devis_envoye: null, devis_lie: { devis: 1, reference: '', statut: 'brouillon', a_jour: false }, designations: [] }
+    servir(d)
+    rendre()
+    const ligne = await screen.findByTestId('cal-res-devis-sans-ecart')
+    expect(ligne.textContent).toBe(`Devis lié : ${MOTIF}`)
+  })
+
+  it('la grille des tuiles suit le nombre de tuiles rendues (3 sans écart PVGIS servi, 4 avec)', async () => {
+    const d = COMPLET()
+    d.validation = { ...d.validation, ecart_pct: null }
+    servir(d)
+    const { unmount } = rendre()
+    const grille = await screen.findByTestId('cal-resultats-tuiles')
+    expect(grille).toHaveAttribute('data-tuiles', '3')
+    expect(grille.querySelectorAll('.cal-res-tuile')).toHaveLength(3)
+    unmount()
+  })
+
+  it('conception incomplète (aucun devis_lie servi) mais motif servi ⇒ « Devis lié : motif », sans nom ni chiffre', async () => {
+    const d = COMPLET()
+    d.ecart_devis_motif = MOTIF
+    servir(d)
+    rendre()
+    const ligne = await screen.findByTestId('cal-res-devis-sans-ecart')
+    expect(ligne.textContent).toBe(`Devis lié : ${MOTIF}`)
+  })
+
+  it('motif vide (aucun devis lié, ou écart servi) ⇒ aucune ligne', async () => {
+    const e = COMPLET()
+    e.ecart_devis_motif = ''
+    e.conception = { devis_envoye: null, devis_lie: { devis: 1, reference: 'DEV-1', statut: 'brouillon', a_jour: true }, designations: [] }
+    servir(e)
+    rendre()
+    await screen.findByTestId('cal-resultats-tuiles')
+    expect(screen.queryByTestId('cal-res-devis-sans-ecart')).toBeNull()
   })
 })
 

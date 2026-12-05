@@ -7,8 +7,8 @@ import { lectureMensuelle } from './GraphiqueMensuel.helpers'
    « Pertes au total » et « Écart avec PVGIS » (réglettes). Aucun calcul : chaque tuile lit une valeur SERVIE
    (`production.total`, `production.mensuel`, `autoconsommation.taux_couverture`, `cascade.plages.total`,
    `validation`). ACAL1302 (arbitrage fondateur du 05/12/2026) : une tuile dont la valeur n'est pas servie RESTE à sa
-   place avec « — » et la raison servie (à défaut, une phrase de repli) — jamais un 0 à sa place, jamais un trou dans
-   la rangée. Les phrases sous les
+   place avec « — » et la raison servie (à défaut, une phrase de repli) — jamais un 0 à sa place ; SAUF « Écart avec
+   PVGIS », qui n'apparaît que si l'écart est calculé (D-ACAL-202). Les phrases sous les
    chiffres ne se disent que si leur fait est servi (portée « année moyenne », verdict de la plage, verdict de la
    tolérance). Les anneaux, réglettes et mini-barres ne sont que la GÉOMÉTRIE de la valeur servie (un rapport à
    une échelle), jamais un second chiffre. */
@@ -26,7 +26,6 @@ function TuileNonServie({ tuile, label, motif }) {
     </div>
   )
 }
-const motifServi = (m, repli) => (typeof m === 'string' && m ? m : repli)
 
 /* ACAL1833 — UN GRAND CHIFFRE (maquettes v2 : Archivo 700, unité plus petite et grise sur la même ligne de base).
    L'espace des milliers de `formatNumber` est une espace fine insécable (U+202F) que la police ne dessine pas à
@@ -188,10 +187,8 @@ function ReglettePvgis({ ecart, tolerance }) {
 
 function EcartPvgis({ validation }) {
   const pct = validation?.ecart_pct
-  if (!nombre(pct)) {
-    return <TuileNonServie tuile="ecart-pvgis" label="Écart avec PVGIS"
-      motif={motifServi(validation?.motif, 'Comparaison avec PVGIS non disponible.')} />
-  }
+  // D-ACAL-202 (05/12/2026) : cette tuile n'apparaît que si l'écart est réellement calculé (servi) ; sinon, rien.
+  if (!nombre(pct)) return null
   const signe = pct < 0 ? '−' : (pct > 0 ? '+' : '')
   const tol = validation?.tolerance_pct
   const tolerance = nombre(tol) ? `±${formatNumber(tol, { decimals: Number.isInteger(tol) ? 0 : 1 })} %` : null
@@ -225,8 +222,10 @@ function EcartPvgis({ validation }) {
 /** `nomProduction` (relecture E5 M1) : le nom exact de la production du héros quand une AUTRE production est à
     l'écran (la conception) — `null` : le libellé historique. */
 export default function TuilesResultat({ data, nomProduction = null, phraseCouverture = null }) {
+  // La tuile d'écart n'est rendue que si l'écart est servi : la grille suit le nombre de tuiles réellement rendues.
+  const nbTuiles = nombre(data?.validation?.ecart_pct) ? 4 : 3
   return (
-    <section className="cal-res-tuiles" data-testid="cal-resultats-tuiles" aria-label="Résultats en un coup d'œil">
+    <section className="cal-res-tuiles" data-tuiles={nbTuiles} data-testid="cal-resultats-tuiles" aria-label="Résultats en un coup d'œil">
       <Heros total={data?.production?.total} data={data} nom={nomProduction} />
       <Consommation autoconsommation={data?.autoconsommation} phraseTailles={phraseCouverture} />
       <Pertes total={data?.production?.total} plages={data?.cascade?.plages} />

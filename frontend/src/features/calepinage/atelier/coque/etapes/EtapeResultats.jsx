@@ -290,6 +290,45 @@ function DevisAnnonce({ ecart, complet }) {
   )
 }
 
+/** D-ACAL-203 — un devis est lié mais l'écart n'est pas chiffré : une ligne nomme le devis (`conception.devis_lie.reference`,
+    telle que servie) et dit POURQUOI, avec le motif du serveur (`ecart_devis_motif`) mot pour mot. Le motif n'est servi que
+    pour un devis lié ; la conception (donc `devis_lie`) n'est servie que si elle est complète : sans elle, la ligne dit
+    « Devis lié : motif » sans nom (jamais un nom ni un chiffre déduit). Écart servi ou motif vide : rien. */
+function DevisSansEcart({ data }) {
+  const lie = data?.conception?.devis_lie
+  const motif = data?.ecart_devis_motif
+  if (data?.ecart_devis != null || typeof motif !== 'string' || !motif) return null
+  const nom = typeof lie?.reference === 'string' && lie.reference ? lie.reference : null
+  return (
+    <p className="cal-res-sourdine m-0" data-testid="cal-res-devis-sans-ecart">
+      {nom ? `Le devis lié ${nom} : ${motif}` : `Devis lié : ${motif}`}
+    </p>
+  )
+}
+
+/** D-ACAL-202 — « Ce que ce résultat suppose » : les trois pertes RÉELLEMENT appliquées par la simulation, lues sur leur
+    étape servie de `cascade.etapes` (`salissure`, `lid`, `mismatch_fabricant` : `perte_pct`). Une perte non servie est omise
+    (jamais une valeur de la maquette) ; aucune servie ⇒ pas de bloc. Rien n'est calculé. */
+const PERTES_SUPPOSEES = [
+  ['salissure', 'Poussière et salissure'], ['lid', 'Vieillissement initial'], ['mismatch_fabricant', 'Écarts entre panneaux'],
+]
+function CeQueCeResultatSuppose({ cascade }) {
+  const etapes = cascade?.etapes ?? []
+  const lignes = PERTES_SUPPOSEES.map(([cle, nom]) => [nom, etapes.find((e) => e?.etape === cle)?.perte_pct])
+    .filter(([, pct]) => typeof pct === 'number' && Number.isFinite(pct))
+  if (lignes.length === 0) return null
+  return (
+    <section className="cal-res-carte flex flex-col gap-1" data-testid="cal-res-suppose-pertes">
+      <h3 className="cal-res-sourdine m-0 font-medium">Ce que ce résultat suppose</h3>
+      <ul className="m-0 list-disc pl-5 text-sm">
+        {lignes.map(([nom, pct]) => (
+          // Une perte servie mais sous 0,05 % s'arrondirait à « 0,0 % » (faux : elle n'est pas nulle) ; un zéro servi reste « 0,0 % ».
+          <li key={nom}>{pct > 0 && pct < 0.05 ? `${nom} : moins de 0,1 %` : `${nom} : ${formatNumber(pct, { decimals: 1 })} %`}</li>))}
+      </ul>
+    </section>
+  )
+}
+
 /** ACAL1912 — des panneaux posés mais raccordés à aucun onduleur : la phrase SERVIE sur sa clé `panneaux_non_raccordes`
     (revue lot 6, ACAL1623 : jamais un rang de `avertissements`, où la « borne haute » la précède), et la production rapportée
     aux panneaux COMPTÉS — jamais « 13 panneaux » à côté d'un productible calculé sur 9. Omis sans la clé ou quand
@@ -520,6 +559,7 @@ export default function EtapeResultats({
               p50={complet ? total?.p50_kwh : null} />))
           : <ProductionDuDevis bloc={blocDuDevis(data)} p50={complet ? total?.p50_kwh : null} incomplet={incomplet} />}
       <DevisAnnonce ecart={data?.ecart_devis} complet={complet} />
+      <DevisSansEcart data={data} />
       {simule && <PanneauxNonRaccordes data={data} />}
       {complet && <ProductionNulle data={data} />}
       {complet && <CablagePerdLaProduction data={data} />}
@@ -542,6 +582,7 @@ export default function EtapeResultats({
             <MoisParMois data={data} nomProduction={nomProduction} />
             <DuSoleilAuReseau cascade={data?.cascade} note={note} />
           </section>
+          <CeQueCeResultatSuppose cascade={data?.cascade} />
         </>
       )}
       {/* ACAL1630 — les replis cachés du moteur, servis (`suppose[]`), sous la production ; vide ⇒ rien. */}
