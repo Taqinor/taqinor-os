@@ -185,6 +185,10 @@ class NoteDeValidationTest(unittest.TestCase):
         self.assertIn('réglage société', page)
         sans = self.html(validation=None)
         self.assertIn('non calculé — lancez la simulation', sans)
+        motivee = self.html(validation={
+            'ecart_pct': None, 'motif': 'Plusieurs orientations.'})
+        self.assertIn('Cette étude : Plusieurs orientations.', motivee)
+        self.assertNotIn('lancez la simulation', motivee)
         self.assertNotRegex(page + sans, r'(?i)\bvalidée?s?\b')
 
 
@@ -656,6 +660,12 @@ class SyntheseTest(unittest.TestCase):
             {'resultat': resultat('exemple_vide'), 'langue': 'en'})
         self.assertIn('not calculated', vide)
         self.assertNotIn('non calculée', vide)
+
+    def test_acal756_l_ecart_absent_dit_le_motif_servi(self):
+        res = resultat()
+        res['validation'] = {'ecart_pct': None, 'motif': 'Série déposée.',
+                             'avertissement': None}
+        self.assertIn('non calculée — Série déposée.', self.synthese(res))
 
     def test_la_synthese_suit_la_garde_dans_le_rapport(self):
         page = html_du_rapport(NU, resultat=resultat(), site=SITE,
