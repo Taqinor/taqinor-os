@@ -782,7 +782,8 @@ class VisiteTerrainViewSet(CompanyScopedModelViewSet):
             description='Identifiant du VisiteMedia à annoter.')])
     @action(detail=True, methods=['patch'],
             url_path=r'photos/(?P<media_id>[^/.]+)/annotation',
-            parser_classes=[JSONParser])
+            parser_classes=[JSONParser],
+            permission_classes=[ScopedPermission])
     def annoter_photo(self, request, pk=None, media_id=None):
         """AVIS44 — pose (ou efface, ``formes: []``) la couche d'annotation
         d'UNE photo ; la pièce jointe d'origine n'est jamais modifiée.
