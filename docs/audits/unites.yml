@@ -1095,6 +1095,10 @@ unites:
     I: 5
     score: 20
     niveau: L2
-    statut: à auditer
+    statut: audité
     groupe: APOD
     plan: docs/plans/PLAN_AUDIT_SECURITE.md
+    plans_alimentes: [docs/plans/PLAN_AUDIT_SECURITE.md, docs/plans/PLAN_AUDIT_FACTURATION.md, docs/plans/PLAN_AUDIT_DEVIS.md, docs/plans/PLAN_AUDIT_CHANTIERS.md, docs/plans/PLAN_AUDIT_DOCUMENTS.md, docs/plans/PLAN_AUDIT_DEPLOY.md, docs/plans/PLAN_AUDIT_LEAD.md, docs/plans/PLAN_AUDIT_MOTEUR.md, docs/plans/PLAN_AUDIT_CALEPINAGE.md, docs/plans/PLAN_AUDIT_PARAMETRES.md, docs/plans/PLAN_AUDIT_TRANSVERSE.md, docs/WEB_PLAN.md]
+    date: 2026-12-04
+    dossier: docs/audits/2026-12-04-parcours-PF13.md
+    notes: "Audit de PARCOURS (L2, 04/12/2026, base et fraîcheur 1a7cf65) : règle « le Directeur peut tout » du 03/12 ; quatre lectures (socle et écran, devis, argent, chantiers-actes-SAV-CRM), quatre vérificateurs frais (24 sondes hôtes jouées, un mutant chacune), une seconde lentille sur les S1, une critique de complétude ; 33 constats : 4 S1 (relevés de livraison du BC perdus, avoir restocké détruit avec sa facture, trop-perçu perdu après remise en brouillon, retours de chantier non déduits), 9 S2, 20 S3. Prod lue le 04/12 : un seul passe-outre (suppression de FAC-202610-0004, trou 0003→0005), 2 comptes Directeur. Calepinage exclu par le fondateur. D-APOD-1..4 répondues. Tâches APOD1-5, 10-17, 20-23, 25, 30-42, 60-73, 75-81 (52)."
