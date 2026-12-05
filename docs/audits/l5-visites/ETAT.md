@@ -29,15 +29,15 @@ eslint de tout le front modifié, makemigrations --check (stub weasyprint dans l
 Reste avant merge : CI verte, critique adverse du diff serveur (Fable, cas a), passer la PR en prête + file.
 Points ouverts : darija des messages non relue par un natif ; « détail du devis » en texte libre imprimé tel quel au
 compte rendu (un montant tapé y apparaîtrait) ; AVIS24 sans photo de la visite précédente (calque = dernière photo).
-**05/12 ~04:45 UTC — REPRENDRE ICI (quota 79 %, Fable 97 % → plus de Fable).** Branche `dev-visites-l5` @135f91d9b2,
-PR #1601 (brouillon, Auto-fix). Pliés depuis 04:00 : crit-b, ci-f1, ci-b ; correctifs orchestrateur : VisitesResumeBloc par
-`lireToutesLesPages` (APRF29/ADOC38), budget du bundle 4195 → 4200 (D-ACAL-177, mesure du runner), créneau en fuseau
-métier explicite `core.dates.TZ_METIER` (la CI rendait +00:00), schéma PUT avec heure_debut/duree_minutes, `resume/` paginé
-comme la liste (page/page_size déclarés et LUS, ENF D1 ; instantané openapi : seules les 2 lignes query_params — la
-régénération locale change des noms d'enums sans rapport, ne JAMAIS commiter ce bruit). Gardes stage-names vertes en local
-sauf ENF D1 corrigée depuis. Reste : CI verte de 135f91d9b2 ; L6 `lane/avis-l6` (AVIS25-27 poussés, AVIS28 restant, agent
-en attente d'une autorisation Bash) à plier avec `[BLOCKED: preuve en direct…]` + empreinte ; puis PR prête +
-`gh pr merge --auto --merge`, libérer les claims après le merge. Ne pas déployer.
+**05/12 ~06:30 UTC — VAGUE 1 TERMINÉE, en file de merge.** CI verte de bout en bout sur `dev-visites-l5` @ab1cb0f970
+(run 47482419652), PR #1601 passée en prête et mise en file (`gh pr merge --auto --merge`). Pliées : L0-L7, crit-a, crit-b,
+ci-b, ci-f1, ci-f2, L6 (AVIS25-28). Derniers correctifs : Maroc à UTC+0 depuis le 20/09/2026 (tzdata épinglée fait foi : les
+tests et exemples du contrat qui attendaient +01:00 étaient faux), actions `resume`/`journaliser` gardées, AVIS40 lit l'échec
+de dérivation sur la visite, empreinte AST du LeadSerializer, planning semaine par `getVisitesResume`, budget du bundle 4205
+(D-ACAL-177). NON déployé : Reda lance `scripts/deploy-prod.ps1`. Ouvert pour le tour 1 : ~32 tâches AVIS en `[BLOCKED:
+preuve en direct…]` à rejouer sur pile, darija non relue, calque AVIS24, heure des jalons hors ligne, une réservation du même
+jour déplace la visite, résumé sans `lead_nom` (le planning affiche « Visite #id »), constats optionnels de la critique Fable
+non traités.
 **Prochaine action unique** : après la réouverture de la fenêtre hebdomadaire (05/12 11:00 UTC) ET de l'espace disque,
 lancer la vague 1 (figeage fait) (« Lanes prévues » ci-dessous), D1-D4 répondues le 05/12 (`docs/claude-memory/visites-decisions-l5.md`).
 
