@@ -50,7 +50,7 @@ function VueClient2D({ id, donnees: d, etat, onReessayer = null }) {
       <div className="cal-client-corps">
         <TuilesClient tuiles={d.tuiles} ville={d.ville} bureau={bureau} />
       </div>
-      <PiedClient id={id} />
+      <PiedClient id={id} contexte={d.contexte} />
     </div>
   )
 }

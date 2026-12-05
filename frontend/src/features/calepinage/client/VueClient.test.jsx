@@ -19,6 +19,7 @@ const { reinitialiserBoot, apiBuilder } = await import('../../../test/toitureDes
 const { default: calepinageApi } = await import('../../../api/calepinageApi')
 const { default: ventesApi } = await import('../../../api/ventesApi')
 const { default: axios } = await import('../../../api/axios')
+const { default: crmApi } = await import('../../../api/crmApi')
 const { default: VueClient } = await import('./VueClient')
 const { oublierLecturesServies } = await import('../atelier/coque/etapes/panneaux/lectures')
 
@@ -145,13 +146,58 @@ describe('Montrer au client — repli 2D, avec les seules données servies', () 
     expect(api.layout).toHaveBeenCalledTimes(1)
   })
 
-  it('« Envoyer le lien » est désactivé et dit pourquoi, en français', async () => {
+  it('D-ACAL-191 — devis lié : « Envoyer le lien » actif ouvre WhatsApp au numéro du lead avec le lien de la page client, sans changer le statut', async () => {
+    ventesApi.shareLinkDevis.mockResolvedValue({ data: { token: 'jeton-public', path: '/proposition/jeton-public' } })
+    const getLead = vi.spyOn(crmApi, 'getLead').mockResolvedValue({ data: { whatsapp: '', telephone: '06 61 23 45 67' } })
+    onTestFinished(() => getLead.mockRestore())
+    const ouvrir = vi.spyOn(window, 'open').mockReturnValue(null)
+    onTestFinished(() => ouvrir.mockRestore())
     rendre()
     const bouton = await screen.findByTestId('client-envoyer-lien')
+    await waitFor(() => expect(bouton).toBeEnabled())
+    expect(bouton).toHaveTextContent('Envoyer le lien')
+    expect(screen.queryByTestId('client-lien-raison')).toBeNull()
+    await userEvent.click(bouton)
+    await waitFor(() => expect(ouvrir).toHaveBeenCalledTimes(1))
+    // Le devis LIÉ du contrat (id 1), SANS `envoi` : le chemin qui ne marque pas le devis envoyé.
+    expect(ventesApi.shareLinkDevis).toHaveBeenCalledWith(1)
+    expect(getLead).toHaveBeenCalledWith(1)
+    const [cible, fenetre] = ouvrir.mock.calls[0]
+    expect(fenetre).toBe('_blank')
+    const adresse = new URL(cible)
+    expect(`${adresse.origin}${adresse.pathname}`).toBe('https://wa.me/212661234567')
+    const texte = adresse.searchParams.get('text')
+    expect(texte).toMatch(/^Bonjour, voici votre proposition d'installation solaire : https?:\/\/\S+\/proposition\/jeton-public /)
+    expect(texte).not.toMatch(/MAD|DH|€|Bennani/)
+  })
+
+  it('D-ACAL-191 — devis lié, lead sans numéro : WhatsApp s’ouvre sans destinataire, avec le texte', async () => {
+    ventesApi.shareLinkDevis.mockResolvedValue({ data: { token: 'jeton-public', path: '/proposition/jeton-public' } })
+    const getLead = vi.spyOn(crmApi, 'getLead').mockResolvedValue({ data: { whatsapp: '', telephone: '' } })
+    onTestFinished(() => getLead.mockRestore())
+    const ouvrir = vi.spyOn(window, 'open').mockReturnValue(null)
+    onTestFinished(() => ouvrir.mockRestore())
+    rendre()
+    const bouton = await screen.findByTestId('client-envoyer-lien')
+    await waitFor(() => expect(bouton).toBeEnabled())
+    await userEvent.click(bouton)
+    await waitFor(() => expect(ouvrir).toHaveBeenCalledTimes(1))
+    const adresse = new URL(ouvrir.mock.calls[0][0])
+    expect(`${adresse.origin}${adresse.pathname}`).toBe('https://wa.me/')
+    expect(adresse.searchParams.get('text')).toContain('/proposition/jeton-public')
+  })
+
+  it('D-ACAL-191 — sans devis lié : « Envoyer le lien » grisé, la raison écrite en français, rien n’est demandé', async () => {
+    const ctx = contexteAvec(CHIFFRAGE)
+    ctx.data.calepinage.devis_lie = null
+    api.designContext.mockResolvedValue(ctx)
+    rendre()
+    await waitFor(() => expect(screen.getByTestId('client-lien-raison')).toHaveTextContent('Aucun devis n’est lié à ce calepinage'))
+    const bouton = screen.getByTestId('client-envoyer-lien')
     expect(bouton).toHaveTextContent('Envoyer le lien')
     expect(bouton).toBeDisabled()
     expect(bouton.getAttribute('aria-describedby')).toBe('client-lien-raison')
-    expect(screen.getByTestId('client-lien-raison')).toHaveTextContent('« Envoyer au client »')
+    expect(ventesApi.shareLinkDevis).not.toHaveBeenCalled()
   })
 
   it('une simulation périmée retire les tuiles servies par elle ; sans toit, rien n’est dessiné', async () => {
@@ -210,7 +256,8 @@ describe('Montrer au client — l’atelier en mode présentation (vraie 3D)', (
     expect(await within(scene).findByTestId('client-projet')).toHaveTextContent('Villa Bennani')
     // Les tuiles et le pied de la maquette.
     await waitFor(() => expect(chiffres()).toHaveLength(3))
-    expect(screen.getByTestId('client-envoyer-lien')).toBeDisabled()
+    // D-ACAL-191 — le contexte servi à l'atelier porte le devis lié : le bouton est actif.
+    expect(screen.getByTestId('client-envoyer-lien')).toBeEnabled()
     // Aucun bouton d'enregistrement : l'atelier est en lecture seule.
     expect(screen.queryByTestId('cal-enregistrer-calepinage')).toBeNull()
   })
@@ -596,12 +643,16 @@ describe('ACAL1837 — le téléphone sur sa maquette v2', () => {
   })
 
   it('la puce porte le pictogramme maison ; le pied : chevron « Retour au relevé » + « Envoyer le lien » dit pourquoi il est grisé, en entier', async () => {
+    const ctx = contexteAvec(CHIFFRAGE)
+    ctx.data.calepinage.devis_lie = null
+    api.designContext.mockResolvedValue(ctx)
     rendre(undefined, { pathname: '/calepinage/7/client', state: { depuis: 'releve' } })
     expect(await screen.findByTestId('client-projet')).toHaveTextContent('Villa Bennani')
     expect(screen.getByTestId('client-projet').querySelector('.cal-client-puce-icone svg')).not.toBeNull()
     expect(screen.getByTestId('client-retour-releve').querySelector('svg')).not.toBeNull()
     expect(screen.getByTestId('client-envoyer-lien').querySelector('svg')).not.toBeNull()
-    expect(screen.getByTestId('client-lien-raison').textContent).toMatch(/Envoyer au client.*sections du devis s’y choisissent\.$/)
+    await waitFor(() => expect(screen.getByTestId('client-lien-raison').textContent)
+      .toBe('Aucun devis n’est lié à ce calepinage : le lien de la page client se crée avec le devis.'))
   })
 
   it('la feuille : rayon 26, carte nuit 22, conseil de geste 32 px, boutons du pied 54 px de rayon 15 — lus dans la feuille de style', async () => {
@@ -663,9 +714,13 @@ describe('T4-X8-007 — le retour de la vue client', () => {
 /* ACAL1838 — « Montrer au client » au BUREAU (≥ 1024 px, maquette Presentation) : mêmes pièces, autre disposition ; le pied
    mène à l'atelier ; la carte héros porte son sur-titre et la mention ; la barre du soleil a ses repères ; aucun prix. */
 describe('ACAL1838 — le grand écran sur sa maquette v2', () => {
-  it('au bureau, le pied mène à l’atelier (« Retour à l’atelier »), jamais au relevé ; « Envoyer le lien » reste grisé et dit pourquoi', async () => {
+  it('au bureau, le pied mène à l’atelier (« Retour à l’atelier »), jamais au relevé ; sans devis lié, « Envoyer le lien » reste grisé et dit pourquoi', async () => {
     auBureau()
+    const ctx = contexteAvec(CHIFFRAGE)
+    ctx.data.calepinage.devis_lie = null
+    api.designContext.mockResolvedValue(ctx)
     rendre()
+    await screen.findByTestId('client-lien-raison')
     const retour = await screen.findByTestId('client-retour-atelier')
     expect(retour).toHaveTextContent('Retour à l’atelier')
     expect(retour.getAttribute('href')).toBe('/calepinage/7')
