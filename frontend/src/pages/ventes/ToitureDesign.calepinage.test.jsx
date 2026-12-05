@@ -1262,6 +1262,12 @@ describe('ACAL945 — enregistrer hors ligne sans mentir', () => {
       reponseContrat('calepinage', 'calepinage_design_context'))
     calepinageApi.calepinages.envoyerImage.mockResolvedValue({ data: {} })
   }
+  // Le bouton n'existe qu'après un vrai changement de scène (D-ACAL-180) : un geste, un document différent, puis « Enregistrer ».
+  const modifierPuisEnregistrer = async () => {
+    await waitFor(() => expect(serializeLayout).toHaveBeenCalled())
+    fireEvent.pointerDown(document.body); serializeLayout.mockReturnValue({ ...LAYOUT, result: { panels: 9 } })
+    await userEvent.click(await screen.findByRole('button', { name: /Enregistrer le calepinage/ }, { timeout: 5000 }))
+  }
 
   it('réseau coupé : « Pas de réseau — enregistré sur ce téléphone », jamais « erreur 0 » ; `online` ⇒ UN seul second appel, même empreinte', async () => {
     amorcer()
@@ -1269,7 +1275,7 @@ describe('ACAL945 — enregistrer hors ligne sans mentir', () => {
     enregistrer.mockRejectedValueOnce({ code: 'ERR_NETWORK', message: 'Network Error' })
     enregistrer.mockResolvedValue({ data: { inchange: false, version: 6, empreinte_document: 'E9' } })
     rendreCalepinage(CTX.calepinage.id)
-    await userEvent.click(await screen.findByRole('button', { name: /Enregistrer le calepinage/ }))
+    await modifierPuisEnregistrer()
 
     expect(await screen.findByText(/Pas de réseau — enregistré sur ce téléphone, envoi automatique au retour du réseau\./)).toBeInTheDocument()
     expect(screen.queryByText(/erreur 0/)).toBeNull()
@@ -1290,7 +1296,7 @@ describe('ACAL945 — enregistrer hors ligne sans mentir', () => {
     // ACAL1905 — l'écran relit d'abord l'empreinte du serveur : inchangée = rien n'a été écrit, la phrase reste.
     calepinageApi.calepinages.layout.mockResolvedValue({ data: { empreinte_document: CTX.geometrie.empreinte_document } })
     rendreCalepinage(CTX.calepinage.id)
-    await userEvent.click(await screen.findByRole('button', { name: /Enregistrer le calepinage/ }))
+    await modifierPuisEnregistrer()
 
     expect(await screen.findByText(/Le serveur n’a pas répondu/, {}, { timeout: 8000 })).toBeInTheDocument()
     window.dispatchEvent(new Event('online'))

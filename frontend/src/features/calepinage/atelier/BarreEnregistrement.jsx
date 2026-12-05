@@ -27,6 +27,7 @@ export default function BarreEnregistrement({
   actionErreur = null, // T4-B4-002 — `{libelle, onClick}` : le geste qui lève l'erreur (jamais un message mort)
   etatPropre = null,
   derniereVersionLe = null, // l'heure de la DERNIÈRE VERSION servie (`versions.derniere_le`), tant que la session n'a rien écrit
+  hydratee = true, // faux tant que la scène n'est pas lue ou quand le chargement a raté : le bouton (désactivé) reste, jamais « ✓ Enregistré »
   refus = null, // T4-U4-027 — l'enregistrement REFUSÉ (409 modifié ailleurs) : la barre le dit, jamais « ✓ Enregistré »
 }) {
   // T4-U4-015 — UNE source : l'heure SERVEUR de la dernière version enregistrée (relue après chaque enregistrement) ;
@@ -36,7 +37,7 @@ export default function BarreEnregistrement({
   const propre = !modifiee && !enCours && !refus
   const textePropre = etatPropre || texteEnregistre(heure)
   // Scène propre, état connu et aucune erreur : l'état seul, sans bouton (rien à enregistrer).
-  const etatSeul = propre && !!textePropre && !erreur
+  const etatSeul = propre && hydratee && !!textePropre && !erreur
   return (
     <div className="cal-barre-enregistrement" data-testid="cal-enregistrer-calepinage">
       {(modifiee || refus) && (

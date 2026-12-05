@@ -945,6 +945,7 @@ export const ALL_HOOKS = [
   'cal-docs-colonne-legende',
   'cal-docs-colonne-motif',
   'cal-docs-colonne-telecharger',
+  'cal-docs-plan-cablage',
   'cal-docs-pastille',
   'cal-docs-anneau',
   'cal-docs-motif',

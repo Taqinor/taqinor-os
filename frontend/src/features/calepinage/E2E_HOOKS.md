@@ -1089,6 +1089,7 @@ retiré plus un hook ajouté.
 | `cal-docs-colonne-legende` | étape Documents : la légende de la feuille d’aperçu (« Aperçu de la première page » ou « Modèle de page de ce document »). |
 | `cal-docs-colonne-motif` | étape Documents : le motif SERVI, en entier, d’un document indisponible choisi (la carte le coupe à deux lignes). |
 | `cal-docs-colonne-telecharger` | étape Documents : « Télécharger » de la colonne d’aperçu (suffixe = clé du document choisi). |
+| `cal-docs-plan-cablage` | étape Documents : bouton du plan de câblage d'une carte (suffixe = clé de la carte, ACAL1723). |
 | `cal-docs-pastille` | étape Documents : pastille d’état d’une carte, « Prêt · PDF » ou « Il manque : … » (suffixe = clé). |
 | `cal-docs-anneau` | « Prêt à envoyer ? » par étape : l’anneau de progression (part des contrôles bons). |
 | `cal-docs-motif` | étape Documents : motif servi d’un document indisponible (suffixe = clé). |
