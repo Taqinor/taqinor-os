@@ -255,6 +255,14 @@ def deriver_rdv_de_visite(visite, user=None, *, ancienne_date=None):
                     body=(f'Visite technique déplacée du '
                           f'{_quand_local(ancien_creneau)} au '
                           f'{_quand_local(quand)}.'))
+        elif ancienne_date is not None and ancienne_date != visite.date_prevue:
+            # AVIS339 (correction T2) — visite SANS heure (aucun rendez-vous à
+            # déplacer) : le JOUR seul a bougé, la note dit les deux jours.
+            creer_activite(
+                company_id=visite.company_id, lead_id=visite.lead_id,
+                user=user, kind=LeadActivity.Kind.NOTE,
+                body=(f'Visite technique déplacée du {ancienne_date:%d/%m/%Y} '
+                      f'au {visite.date_prevue:%d/%m/%Y}.'))
         lead = visite.lead
         lead.refresh_from_db(fields=['visite_prevue_le', 'saisies_humaines'])
         if lead.visite_prevue_le != visite.date_prevue:

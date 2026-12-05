@@ -277,6 +277,28 @@ class SourceUniqueRendezVousTests(VisiteTerrainBase):
         self.assertEqual(resp.status_code, 200, resp.data)
         self.assertEqual(notes.count(), 1)
 
+    def test_deplacer_le_jour_d_une_visite_sans_heure_laisse_une_note(self):
+        """AVIS339 (correction T2) — sans heure (aucun rendez-vous), le JOUR
+        seul bouge : UNE note avec les deux jours ; même jour = rien."""
+        visite_id = self._planifier(self.j3, heure=None)
+        notes = LeadActivity.objects.filter(
+            lead=self.lead, body__startswith='Visite technique déplacée')
+        resp = self.api_admin.patch(f'{URL}{visite_id}/',
+                                    {'date_prevue': self.j5.isoformat()},
+                                    format='json')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertEqual(
+            list(notes.values_list('body', flat=True)),
+            [f'Visite technique déplacée du {self.j3:%d/%m/%Y} '
+             f'au {self.j5:%d/%m/%Y}.'])
+        self.assertEqual(notes.get().user_id, self.admin.pk)
+        self.assertEqual(self._rdvs(), [])
+        resp = self.api_admin.patch(f'{URL}{visite_id}/',
+                                    {'date_prevue': self.j5.isoformat()},
+                                    format='json')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertEqual(notes.count(), 1)
+
     def test_annuler_la_visite_annule_le_rendez_vous(self):
         from apps.crm.models import Appointment
         visite_id = self._planifier(self.j3)
