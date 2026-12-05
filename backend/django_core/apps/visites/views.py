@@ -33,6 +33,7 @@ from rest_framework.views import APIView
 from authentication.permissions import HasPermissionOrLegacy
 from core.champs_stricts import MOTIF_SANS_NUL, ChaineStricte, entier_ou_400
 from core.openapi_erreurs import EXTENSION_CORPS_RESSERRE
+from core.openapi_operations import mots_operation
 from core.permissions import ScopedPermission, _user_has_or_legacy
 from core.viewsets import CompanyScopedModelViewSet
 
@@ -155,6 +156,11 @@ _VISITE_RESUME = inline_serializer('VisiteTerrainResumeListe', {
 })
 
 _ENTIER_ID = {'type': 'integer', 'minimum': 1, 'maximum': 2 ** 31 - 1}
+
+#: AVIS9 — les langues d'un message client, libellées comme
+#: ``crm.MessageTemplate.Langue`` (schéma uniquement ; la vue valide contre
+#: ``services.LANGUES_MESSAGE_CLIENT``).
+_CHOIX_LANGUE_MESSAGE = [('fr', 'Français'), ('darija', 'Darija')]
 
 #: Copilote vague 2 (VIS3) — l'agenda de l'assistant : ``contract_samples/
 #: assistant_agenda.json``. Les paramètres sont DÉCLARÉS ici : un paramètre de
@@ -343,6 +349,10 @@ class VisiteTerrainViewSet(CompanyScopedModelViewSet):
     # `list` sert l'enveloppe count/next/previous/results (schéma
     # PaginatedVisiteTerrainLigneList), plus un tableau nu sans plafond (ENF11).
     read_permission = 'visites_voir'
+    #: CI #1601 (ENF11) — ``…/resume/`` (AVIS3, la liste courte) et
+    #: ``…/{id}/resume/`` (VIS4, la fiche de l'assistant) ont les mêmes jetons
+    #: de chemin : la liste est ``…_resume_list``, la fiche garde son nom.
+    schema = mots_operation(resume_liste='list')
 
     #: ALEA24 — code d'écriture EXPLICITE pour CHAQUE action d'écriture du
     #: viewset (CRUD + toute ``@action`` non GET). Plus aucun repli implicite
@@ -480,6 +490,9 @@ class VisiteTerrainViewSet(CompanyScopedModelViewSet):
             OpenApiParameter('lead', _ENTIER_ID, required=False),
             OpenApiParameter('client', _ENTIER_ID, required=False),
             OpenApiParameter('installation', _ENTIER_ID, required=False),
+            # Même sens que la liste (``get_queryset``) : ``1``/``true`` =
+            # seulement mes visites.
+            OpenApiParameter('mine', OpenApiTypes.STR, required=False),
         ],
         responses={200: _VISITE_RESUME})
     @action(detail=False, methods=['get'], url_path='resume')
@@ -1116,9 +1129,16 @@ class VisiteTerrainViewSet(CompanyScopedModelViewSet):
             visite, request.user, masquer_numero=masquer)})
 
     @extend_schema(
+        # CI #1601 — le type est DÉCLARÉ (chaîne, les quatre types servis) :
+        # drf-spectacular ne le devinait pas (aucun champ du modèle).
+        parameters=[OpenApiParameter(
+            'type_message', OpenApiTypes.STR, OpenApiParameter.PATH,
+            enum=services.types_message_client())],
+        # Mêmes libellés que ``crm.MessageTemplate.Langue`` : le schéma
+        # réutilise ``LangueEnum`` (pas de nouvelle énumération « langue »).
         request=inline_serializer('VisiteMessageClientJournaliserCorps', {
             'langue': serializers.ChoiceField(
-                choices=services.LANGUES_MESSAGE_CLIENT, required=False)}),
+                choices=_CHOIX_LANGUE_MESSAGE, required=False)}),
         responses={201: inline_serializer(
             'VisiteMessageClientJournalise', {
                 'type': serializers.CharField(),
