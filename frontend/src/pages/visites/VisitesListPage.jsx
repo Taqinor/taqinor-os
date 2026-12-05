@@ -10,10 +10,15 @@
 // replanification par glisser-déposer DOUBLÉE d'un bouton « Déplacer » sans
 // glisser (WCAG 2.5.7) — les deux appellent la même écriture existante
 // (`PATCH /visites/visites/<id>/` : `date_prevue` + `heure_debut`).
+//
+// AVIS50 (K7, beauté et simplicité) — chaque ligne est une cible ≥ 56 px ;
+// statut, complétude et conflit = icône + TEXTE (jamais la couleur seule) ;
+// le texte de la liste en `text-foreground` ; toutes les commandes (vues,
+// portée, pages) ≥ 48 px ; date lisible (« Lun 14/09 ») au lieu de l'ISO.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import {
-  CheckCircle2, ClipboardCheck, Loader, Move, Pencil, RotateCcw, XCircle,
+  AlertTriangle, AlertCircle, MapPin, CalendarDays, ChevronRight, ListTodo, Move,
 } from 'lucide-react'
 import visitesApi from '../../api/visitesApi'
 import PageHeader from '../../components/layout/PageHeader'
@@ -26,6 +31,19 @@ import { apiErrorMessage } from '../../lib/apiError'
 import { lireToutesLesPages } from '../../utils/fetchAllPages'
 import { useHasPermission } from '../../hooks/useHasPermission'
 import { STATUT_VISITE_LABEL } from './visiteHelpers'
+import { StatutVisite, CompletudeVisite } from './StatutVisite'
+
+function MessageErreur({ children }) {
+  return (
+    <p role="alert" className="flex items-center gap-2 text-sm font-medium text-foreground">
+      <AlertCircle size={18} strokeWidth={1.75} aria-hidden="true" className="shrink-0 text-destructive" />
+      {children}
+    </p>
+  )
+}
+
+// Segmented garde sa taille partout ailleurs ; ici, chaque option ≥ 48 px.
+const SEGMENT_TERRAIN = '[&>button]:min-h-12 [&>button]:px-4'
 
 // ── Fonctions pures du planning (dates locales « AAAA-MM-JJ », jamais de fuseau) ──
 
@@ -38,20 +56,32 @@ const STATUTS_FIGES = ['terminee', 'validee', 'annulee']
 const GABARIT_LABEL = { toiture: 'Toiture', point_eau: 'Point d’eau', ci: 'Site professionnel' }
 
 // AVIS331/332 — statut en pastille : teinte + icône + texte (jamais la couleur seule).
-const STATUT_PASTILLE = {
-  brouillon: { tone: 'neutral', Icone: Pencil },
-  en_cours: { tone: 'info', Icone: Loader },
-  terminee: { tone: 'warning', Icone: ClipboardCheck },
-  validee: { tone: 'success', Icone: CheckCircle2 },
-  a_refaire: { tone: 'danger', Icone: RotateCcw },
-  annulee: { tone: 'outline', Icone: XCircle },
+// L'icône et le texte viennent du composant partagé `StatutVisite` (AVIS50) ; la
+// pastille n'ajoute que la teinte, distincte par statut.
+const TEINTE_STATUT = {
+  brouillon: 'neutral',
+  en_cours: 'info',
+  terminee: 'warning',
+  validee: 'success',
+  a_refaire: 'danger',
+  annulee: 'outline',
 }
 function StatutPastille({ statut }) {
-  const { tone, Icone } = STATUT_PASTILLE[statut] ?? STATUT_PASTILLE.brouillon
   return (
-    <Badge tone={tone} className="shrink-0">
-      <Icone className="h-3 w-3" aria-hidden="true" data-testid={`statut-icone-${statut}`} />
-      {STATUT_VISITE_LABEL[statut] ?? statut}
+    <Badge tone={TEINTE_STATUT[statut] ?? 'neutral'} className="shrink-0" data-testid={`statut-pastille-${statut}`}>
+      <StatutVisite statut={statut} />
+    </Badge>
+  )
+}
+
+// AVIS331 (T2) — « N/M points » quand la liste les sert (jamais recalculés) ;
+// sinon la complétude partagée (« Complète » / « N manquant(s) »).
+function AvancementVisite({ v }) {
+  if (v.complet || v.points_total == null) return <CompletudeVisite v={v} />
+  return (
+    <Badge tone="outline">
+      <ListTodo size={13} strokeWidth={2} aria-hidden="true" />
+      {`${v.points_faits ?? 0}/${v.points_total} points`}
     </Badge>
   )
 }
@@ -127,9 +157,10 @@ function CarteCreneau({ v, avec, onDeplacer }) {
       <p className="font-medium">
         {c ? `${hhmm(c.debut)}–${hhmm(c.fin)}` : 'Sans heure'} · {libelleVisite(v)}{v.ville ? ` · ${v.ville}` : ''}
       </p>
-      <StatutPastille statut={v.statut} />
+      <p><StatutPastille statut={v.statut} /></p>
       {avec && (
-        <p role="alert" className="font-medium text-destructive" data-testid={`conflit-${v.id}`}>
+        <p role="alert" className="flex items-start gap-1 font-medium text-foreground" data-testid={`conflit-${v.id}`}>
+          <AlertTriangle size={14} strokeWidth={1.75} aria-hidden="true" className="mt-px shrink-0 text-destructive" />
           Conflit : chevauche {avec.map((b) => `${libelleVisite(b)} (${hhmm(creneau(b).debut)}–${hhmm(creneau(b).fin)})`).join(', ')}
         </p>
       )}
@@ -286,7 +317,7 @@ function PlanningSemaine() {
       {loading ? (
         <Spinner />
       ) : erreur ? (
-        <p role="alert" className="text-sm text-destructive">{erreur}</p>
+        <MessageErreur>{erreur}</MessageErreur>
       ) : lignes.length === 0 ? (
         <EmptyState title="Aucune visite cette semaine" description="Changez de semaine ou de filtre." />
       ) : (
@@ -407,28 +438,32 @@ export default function VisitesListPage() {
       <Card
         role="button"
         tabIndex={0}
-        className="flex min-h-11 cursor-pointer items-center justify-between gap-3 p-3"
+        className="flex min-h-14 cursor-pointer items-center justify-between gap-3 p-3 text-foreground"
         onClick={() => navigate(`/visites/${v.id}`)}
-        onKeyDown={(e) => { if (e.key === 'Enter') navigate(`/visites/${v.id}`) }}
+        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); navigate(`/visites/${v.id}`) } }}
       >
-        <div className="min-w-0">
-          <p className="truncate text-sm font-medium">{v.lead_nom}</p>
-          <p className="text-xs text-muted-foreground">
-            {v.ville ? `${v.ville} · ` : ''}
-            {v.date_prevue ? dateFrancaise(v.date_prevue) : 'Date à fixer'}
-            {` · ${creneau(v) ? `${hhmm(creneau(v).debut)}–${hhmm(creneau(v).fin)}` : 'sans heure'}`}
-            {` · ${v.technicien?.nom ?? 'Non assigné'}`}
+        <div className="min-w-0 space-y-1">
+          <p className="truncate text-sm font-semibold">{v.lead_nom}</p>
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+            {/* AVIS331 — statut en pastille à place fixe, puis « date française · créneau · technicien ». */}
+            <StatutPastille statut={v.statut} />
+            <span className="inline-flex items-center gap-1">
+              <CalendarDays size={14} strokeWidth={1.75} aria-hidden="true" />
+              {`${v.date_prevue ? dateFrancaise(v.date_prevue) : 'Date à fixer'} · ${creneau(v) ? `${hhmm(creneau(v).debut)}–${hhmm(creneau(v).fin)}` : 'sans heure'} · ${v.technicien?.nom ?? 'Non assigné'}`}
+            </span>
+            {v.ville && (
+              <span className="inline-flex items-center gap-1">
+                <MapPin size={14} strokeWidth={1.75} aria-hidden="true" />
+                {v.ville}
+              </span>
+            )}
           </p>
         </div>
-        <div className="flex shrink-0 flex-col items-end gap-1">
-          <StatutPastille statut={v.statut} />
-          {v.statut !== 'annulee' && (
-            <span className="text-xs text-muted-foreground">
-              {/* AVIS331 (T2) — « N/M points », nombres servis par la liste (jamais recalculés). */}
-              {v.complet ? 'Complète' : `${v.points_faits ?? 0}/${v.points_total ?? 0} points`}
-            </span>
-          )}
-        </div>
+        <span className="flex shrink-0 items-center gap-2">
+          {/* AVIS331 — jamais de complétude (« manquant(s) ») sur une visite annulée. */}
+          {v.statut !== 'annulee' && <AvancementVisite v={v} />}
+          <ChevronRight size={18} strokeWidth={1.75} aria-hidden="true" />
+        </span>
       </Card>
     </li>
   )
@@ -442,6 +477,7 @@ export default function VisitesListPage() {
           Délais et retards
         </Link>
         <Segmented
+          className={SEGMENT_TERRAIN}
           value={vue}
           onChange={setVue}
           options={[
@@ -451,6 +487,7 @@ export default function VisitesListPage() {
         />
         {vue === 'liste' && (
           <Segmented
+            className={SEGMENT_TERRAIN}
             value={scope}
             onChange={(s) => { setScope(s); setPage(1) }}
             options={[
@@ -466,7 +503,7 @@ export default function VisitesListPage() {
       ) : loading ? (
         <Spinner />
       ) : erreur ? (
-        <p role="alert" className="text-sm text-destructive">{erreur}</p>
+        <MessageErreur>{erreur}</MessageErreur>
       ) : visites.length === 0 ? (
         <EmptyState
           title="Aucune visite technique"
@@ -494,8 +531,8 @@ export default function VisitesListPage() {
       )}
       {vue === 'liste' && !loading && (page > 1 || suivante) && (
         <div className="mt-3 flex justify-between">
-          <Button variant="outline" disabled={page <= 1} onClick={() => setPage(page - 1)}>Page précédente</Button>
-          <Button variant="outline" disabled={!suivante} onClick={() => setPage(page + 1)}>Page suivante</Button>
+          <Button variant="outline" className="min-h-12" disabled={page <= 1} onClick={() => setPage(page - 1)}>Page précédente</Button>
+          <Button variant="outline" className="min-h-12" disabled={!suivante} onClick={() => setPage(page + 1)}>Page suivante</Button>
         </div>
       )}
     </div>

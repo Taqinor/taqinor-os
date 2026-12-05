@@ -15,27 +15,46 @@
 // (« En route » / « Ouvrir la visite » sur la carte, tri par heure), reprendre
 // en 1 (« Reprendre la visite en cours » en tête), et une vue « Semaine »
 // (7 jours, créneaux) à côté d'« Aujourd'hui », chargée au premier choix.
+//
+// AVIS50 (K6/K7, beauté et simplicité) — modèle Jobber « aujourd'hui » +
+// ServiceTitan : la PROCHAINE visite (ou celle en cours) est ÉPINGLÉE en tête
+// avec UN bouton principal piloté par le statut (≥ 56 px) et Appeler /
+// WhatsApp / Itinéraire en un toucher (≥ 48 px) ; les autres suivent en
+// cartes par heure (l'heure en tête de carte). Statut et complétude = icône +
+// texte, jamais la couleur seule ; tout le texte en `text-foreground` (≥ 7:1
+// sur l'écran terrain) ; trois tailles de texte (titre, base, sm) + badge.
+// L'heure du créneau vient de la forme courte (`visites/resume/`, contrat
+// visite_resume.json) lue EN PARALLÈLE et sans bloquer : `ma_journee.json`
+// est figé (K10) et ne la sert pas. Le téléphone de la visite épinglée vient
+// de son agrégat (`client_panel`, contrat visite_terrain.json).
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Navigation, MapPin, Play, Clock, Truck, CircleDot, CheckCircle2 } from 'lucide-react'
+import {
+  Navigation, MapPin, Play, Phone, MessageCircle, AlertTriangle, AlertCircle, Clock, Truck, ListTodo,
+} from 'lucide-react'
 import visitesApi from '../../api/visitesApi'
 import PageHeader from '../../components/layout/PageHeader'
-import { Button, Card, Badge, Spinner, EmptyState } from '../../ui'
+import { Badge, Button, Card, Spinner, EmptyState } from '../../ui'
 import { toast } from '../../ui/confirm'
 import MessageVisiteDialog from '../../features/crm/relances/MessageVisiteDialog'
 import { lireToutesLesPages } from '../../utils/fetchAllPages'
+import { telHref } from '../../lib/contactLinks'
 import {
-  STATUT_VISITE_LABEL, geoUrl, heureServeur, libelleCreneau, etapeTerrain,
-  trierParHeure, joursDeLaSemaine, libelleJour, finCreneau,
+  geoUrl, heureServeur, etapeTerrain,
+  trierParHeure, joursDeLaSemaine, libelleJour, finCreneau, whatsappUrl,
 } from './visiteHelpers'
 import {
   EtatSynchro, installerVidageAuPremierPlan, pointerJalon, positionAppareil,
 } from '../../features/visites/visitesOffline'
+import { StatutVisite, CompletudeVisite } from './StatutVisite'
 
 const VUES = [
   { cle: 'jour', libelle: 'Aujourd’hui' },
   { cle: 'semaine', libelle: 'Semaine' },
 ]
+
+const ICONE = { size: 18, strokeWidth: 1.75, 'aria-hidden': true }
+const LIEN_SECONDAIRE = 'inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-md border border-border px-3 text-sm font-medium text-foreground'
 
 // Date du jour LOCALE au format ISO (repli si le serveur ne sert pas `date`).
 function aujourdhuiIso() {
@@ -56,10 +75,17 @@ async function chargerSemaine() {
     lireToutesLesPages((p) => visitesApi.getVisitesResume({ mine: 1, ...p }))
       .catch(() => []),
   ])
+  return fusionnerCreneaux(lignes, courtes)
+}
+
+// Ajoute `heure_debut`/`duree_minutes` de la forme courte aux lignes qui ne
+// les ont pas (une valeur déjà servie n'est jamais écrasée).
+function fusionnerCreneaux(lignes, courtes) {
   const parId = new Map((courtes || []).map((c) => [String(c.id), c]))
   return (lignes || []).map((l) => {
     const c = parId.get(String(l.id))
-    return c ? { ...l, heure_debut: c.heure_debut ?? null, duree_minutes: c.duree_minutes ?? null } : l
+    if (!c || l.heure_debut) return l
+    return { ...l, heure_debut: c.heure_debut ?? null, duree_minutes: c.duree_minutes ?? null }
   })
 }
 
@@ -73,21 +99,35 @@ function jourEnFrancais(iso) {
 }
 
 // AVIS323 — libellé d'état du technicien (jamais « Brouillon ») : « Prévue »,
-// « En route depuis HH:MM » (heure SERVEUR), « En cours », puis les statuts clos.
+// « En route depuis HH:MM » (heure SERVEUR, AVIS47) ; les autres statuts
+// passent par le composant partagé `StatutVisite` (AVIS50 : icône + texte).
+// La pastille ajoute une teinte par état — jamais la couleur seule.
 const CLOS = ['terminee', 'validee', 'annulee']
-function etatVisite(v) {
+const TEINTE_ETAT = {
+  prevue: 'bg-muted',
+  route: 'bg-warning/10',
+  en_cours: 'bg-primary/10',
+  clos: 'bg-success/10',
+}
+function EtatVisite({ v }) {
+  let cle = CLOS.includes(v.statut) ? 'clos' : v.statut
+  let contenu = <StatutVisite statut={v.statut} />
   if (v.statut === 'brouillon') {
     const h = heureServeur(v.en_route_le)
-    if (v.en_route_le) return { cle: 'route', texte: h ? `En route depuis ${h}` : 'En route', Icone: Truck, teinte: 'bg-warning/10 text-warning' }
-    return { cle: 'prevue', texte: 'Prévue', Icone: Clock, teinte: 'bg-muted text-foreground' }
+    const Icone = v.en_route_le ? Truck : Clock
+    cle = v.en_route_le ? 'route' : 'prevue'
+    contenu = (
+      <span className="inline-flex items-center gap-1">
+        <Icone size={14} strokeWidth={1.75} aria-hidden="true" className="shrink-0" />
+        {v.en_route_le ? (h ? `En route depuis ${h}` : 'En route') : 'Prévue'}
+      </span>
+    )
   }
-  if (v.statut === 'en_cours') return { cle: 'cours', texte: 'En cours', Icone: CircleDot, teinte: 'bg-primary/10 text-foreground' }
-  return {
-    cle: 'clos',
-    texte: STATUT_VISITE_LABEL[v.statut] ?? v.statut,
-    Icone: CheckCircle2,
-    teinte: 'bg-success/10 text-success',
-  }
+  return (
+    <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-foreground ${TEINTE_ETAT[cle] ?? 'bg-muted'}`}>
+      {contenu}
+    </span>
+  )
 }
 
 const TYPE_VISITE = {
@@ -96,10 +136,17 @@ const TYPE_VISITE = {
   ci: 'Commercial · site professionnel',
 }
 
-// AVIS323 — « N/M points » servis ; repli sur les manquants si non servis.
-function avancement(v) {
-  if (v.points_total != null && v.points_faits != null) return `${v.points_faits}/${v.points_total} points`
-  return `${v.manquants_count ?? 0} manquant(s)`
+// AVIS323 — « N/M points » servis ; repli sur la complétude partagée (AVIS50).
+function Avancement({ v, className }) {
+  if (v.complet || v.points_total == null || v.points_faits == null) {
+    return <CompletudeVisite v={v} className={className} />
+  }
+  return (
+    <Badge tone="outline" className={className}>
+      <ListTodo size={13} strokeWidth={2} aria-hidden="true" />
+      {`${v.points_faits}/${v.points_total} points`}
+    </Badge>
+  )
 }
 
 function heureDe(v) {
@@ -120,7 +167,7 @@ export default function MaJourneePage() {
   // de l'op en file (l'heure reste celle du serveur, jamais inventée).
   const [jalonsLocaux, setJalonsLocaux] = useState({})
   // AVIS23 — vue « Aujourd'hui » | « Semaine » ; la semaine se charge au
-  // premier choix (l'ouverture ne coûte qu'UN appel : `ma-journee`).
+  // premier choix.
   const [vue, setVue] = useState('jour')
   const [semaine, setSemaine] = useState(null)
   const [semaineErreur, setSemaineErreur] = useState(null)
@@ -128,6 +175,9 @@ export default function MaJourneePage() {
   // abouti (en ligne ou en file) ; `message` = dialogue ouvert {leadId, visiteId}.
   const [parti, setParti] = useState({})
   const [message, setMessage] = useState(null)
+  // AVIS50 — créneaux (forme courte) et contact de la visite épinglée.
+  const [creneaux, setCreneaux] = useState([])
+  const [contact, setContact] = useState({ id: null, panel: null })
 
   const load = useCallback(() => {
     setLoading(true)
@@ -136,6 +186,11 @@ export default function MaJourneePage() {
       .then((res) => setJournee(res.data ?? null))
       .catch(() => setErreur('Chargement de votre journée impossible.'))
       .finally(() => setLoading(false))
+    // Les heures ne bloquent jamais la journée : sans elles, « sans heure ».
+    Promise.resolve()
+      .then(() => lireToutesLesPages((p) => visitesApi.getVisitesResume({ mine: 1, ...p })))
+      .then((rows) => setCreneaux(Array.isArray(rows) ? rows : []))
+      .catch(() => setCreneaux([]))
   }, [])
 
   // eslint-disable-next-line react-hooks/set-state-in-effect -- chargement initial au montage (D-ENF22)
@@ -167,6 +222,7 @@ export default function MaJourneePage() {
         statut: data?.statut ?? v.statut,
       } : v)),
     } : j))
+    if (data?.client_panel) setContact({ id, panel: data.client_panel })
   }
 
   // AVIS20 — un jalon pointé HORS RÉSEAU part en file : l'écran avance (sans
@@ -212,33 +268,191 @@ export default function MaJourneePage() {
   }
 
   // AVIS323 — les visites faites passent en fin de liste (ordre horaire gardé).
-  const triees = trierParHeure(journee?.visites ?? [])
+  const triees = trierParHeure(fusionnerCreneaux(journee?.visites ?? [], creneaux))
   const visites = [
     ...triees.filter((v) => !CLOS.includes(v.statut)),
     ...triees.filter((v) => CLOS.includes(v.statut)),
   ]
-  const prochaineId = visites.find((v) => !CLOS.includes(v.statut))?.id
   const enRetard = journee?.en_retard_count ?? 0
   const etapeDe = (v) => etapeTerrain(v, jalonsLocaux[v.id] || {}, { parHorodatage: true })
+  const estArrive = (v) => Boolean(v.arrivee_le || jalonsLocaux[v.id]?.arrivee)
   // AVIS23 — la visite déjà commencée (arrivé) : reprise en UN geste.
-  const enCours = visites.find((v) => etapeDe(v) === 'terminer' && (v.arrivee_le || jalonsLocaux[v.id]?.arrivee))
+  const enCours = visites.find((v) => etapeDe(v) === 'terminer' && estArrive(v))
+  // AVIS50 — épinglée : celle en cours, sinon la prochaine encore à faire.
+  const epinglee = enCours ?? visites.find((v) => etapeDe(v) != null) ?? null
+  const suivantes = visites.filter((v) => v !== epinglee)
   const baseSemaine = journee?.date || aujourdhuiIso()
+  const idEpinglee = epinglee?.id ?? null
+
+  // AVIS50 — le téléphone de la visite épinglée (un seul agrégat lu).
+  useEffect(() => {
+    if (idEpinglee == null || contact.id === idEpinglee) return undefined
+    let actif = true
+    Promise.resolve()
+      .then(() => visitesApi.getVisite(idEpinglee))
+      .then((res) => { if (actif) setContact({ id: idEpinglee, panel: res?.data?.client_panel ?? null }) })
+      .catch(() => { if (actif) setContact({ id: idEpinglee, panel: null }) })
+    return () => { actif = false }
+  }, [idEpinglee, contact.id])
+
+  const panel = contact.id === idEpinglee ? contact.panel : null
+
+  // AVIS323 — seule la visite épinglée porte l'action principale pleine
+  // (≥ 56 px) ; sur les autres cartes, la même action est secondaire.
+  const actionPrincipale = (v, estEpinglee) => {
+    const etape = etapeDe(v)
+    if (etape !== 'route' && etape !== 'arrivee') return null
+    return (
+      <Button
+        type="button"
+        variant={estEpinglee ? 'default' : 'outline'}
+        className={estEpinglee ? 'min-h-14 w-full text-base' : 'min-h-12 w-full'}
+        disabled={enVol === v.id} onClick={() => progresser(v, etape)}
+      >
+        {etape === 'route' ? 'En route' : 'Arrivé'}
+      </Button>
+    )
+  }
+
+  const carteVisite = (v, { epinglee: estEpinglee = false } = {}) => {
+    const fait = CLOS.includes(v.statut)
+    // AVIS323 — UNE commande d'itinéraire (`geo:`, sélecteur natif d'appli de
+    // navigation) ; aucune sans GPS ni sur une visite terminée.
+    const geo = fait ? null : geoUrl(v.gps_lat, v.gps_lng, v.lead_nom)
+    const heureRoute = heureServeur(v.en_route_le)
+    const heureArrivee = heureServeur(v.arrivee_le)
+    const local = jalonsLocaux[v.id] || {}
+    const etape = etapeDe(v)
+    const reprise = estEpinglee && v === enCours
+    const tel = estEpinglee ? telHref(panel?.telephone) : null
+    const wa = estEpinglee ? whatsappUrl(panel?.whatsapp || panel?.telephone) : null
+    return (
+      <Card
+        className={`space-y-3 p-4 text-foreground ${estEpinglee ? 'border-2 border-primary' : ''} ${fait ? 'opacity-70' : ''}`}
+        data-testid={`journee-visite-${v.id}`}
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0 space-y-1">
+            <p className="text-sm font-semibold tabular-nums">{heureDe(v)}</p>
+            <p className="truncate text-base font-semibold">{v.lead_nom}</p>
+            {TYPE_VISITE[v.gabarit] && <p className="text-sm">{TYPE_VISITE[v.gabarit]}</p>}
+            {(v.ville || v.adresse) && (
+              <p className="flex items-start gap-1 text-sm">
+                <MapPin size={15} strokeWidth={1.75} aria-hidden="true" className="mt-0.5 shrink-0" />
+                <span className="min-w-0">{[v.adresse, v.ville].filter(Boolean).join(', ')}</span>
+              </p>
+            )}
+            <p className="text-sm">
+              {v.date_prevue && v.date_prevue < baseSemaine && (
+                <span className="mr-2 inline-flex items-center gap-1 font-semibold">
+                  <AlertTriangle size={15} strokeWidth={1.75} aria-hidden="true" />
+                  En retard ·
+                </span>
+              )}
+              <EtatVisite v={v} />
+            </p>
+          </div>
+          <Avancement v={v} className="shrink-0" />
+        </div>
+
+        {/* AVIS323 — « En route depuis » est déjà dans la pastille d'une visite
+            pas encore commencée : la ligne d'heures ne le répète pas. */}
+        {(heureArrivee || (heureRoute && v.statut !== 'brouillon')) && (
+          <p className="text-sm">
+            {heureRoute ? `En route à ${heureRoute}` : ''}
+            {heureRoute && heureArrivee ? ' · ' : ''}
+            {heureArrivee ? `Arrivé à ${heureArrivee}` : ''}
+          </p>
+        )}
+
+        {/* AVIS21 — jalon pointé hors réseau : son état, en texte. */}
+        {(local.route || local.arrivee) && (
+          <div className="flex flex-col gap-1">
+            {local.route && <EtatSynchro libelle="Départ" clientOpId={local.route} />}
+            {local.arrivee && <EtatSynchro libelle="Arrivée" clientOpId={local.arrivee} />}
+          </div>
+        )}
+
+        {/* Barre d'actions pilotée par le statut (ServiceTitan) : UN bouton
+            principal, puis les gestes secondaires en un toucher. */}
+        <div className="space-y-2">
+          {reprise ? (
+            <Button
+              type="button"
+              className="min-h-14 w-full text-base"
+              aria-label={`Reprendre la visite en cours — ${v.lead_nom ?? ''}`.trim()}
+              onClick={() => navigate(`/visites/${v.id}`)}
+            >
+              <Play {...ICONE} />
+              Reprendre la visite en cours
+            </Button>
+          ) : actionPrincipale(v, estEpinglee) ?? (
+            <Button
+              type="button"
+              variant={estEpinglee ? 'default' : 'outline'}
+              className={estEpinglee ? 'min-h-14 w-full text-base' : 'min-h-12 w-full'}
+              onClick={() => navigate(`/visites/${v.id}`)}
+            >
+              Ouvrir la visite
+            </Button>
+          )}
+          <div className="flex flex-wrap gap-2">
+            {/* AVIS56 (D-VIS-3) — après « En route » : prévenir le client en un toucher. */}
+            {parti[v.id] && etape === 'arrivee' && (
+              <Button
+                type="button" variant="outline" className="min-h-12 flex-1"
+                onClick={() => prevenir(v)}
+              >
+                Prévenir le client
+              </Button>
+            )}
+            {!reprise && etape != null && (
+              <Button
+                type="button" variant="outline" className="min-h-12 flex-1"
+                onClick={() => navigate(`/visites/${v.id}`)}
+              >
+                Ouvrir la visite
+              </Button>
+            )}
+            {tel && (
+              <a href={tel} className={LIEN_SECONDAIRE}>
+                <Phone {...ICONE} />
+                Appeler
+              </a>
+            )}
+            {wa && (
+              <a href={wa} target="_blank" rel="noreferrer" className={LIEN_SECONDAIRE}>
+                <MessageCircle {...ICONE} />
+                WhatsApp
+              </a>
+            )}
+            {geo && (
+              <a href={geo} className={LIEN_SECONDAIRE}>
+                <Navigation {...ICONE} />
+                Itinéraire
+              </a>
+            )}
+          </div>
+        </div>
+      </Card>
+    )
+  }
 
   return (
-    <div className="page max-w-[720px]">
+    <div className="page max-w-[720px] text-foreground">
       <PageHeader
         title="Ma journée"
         subtitle={journee?.date ? `Visites du ${jourEnFrancais(journee.date)}` : 'Vos visites terrain'}
       />
 
-      <div className="mb-3 inline-flex rounded-lg border border-border p-1" role="group" aria-label="Période affichée">
+      <div className="mb-4 grid grid-cols-2 gap-1 rounded-lg border border-border p-1" role="group" aria-label="Période affichée">
         {VUES.map((o) => (
           <button
             key={o.cle}
             type="button"
             aria-pressed={vue === o.cle}
             onClick={() => choisirVue(o.cle)}
-            className={`min-h-12 rounded-md px-4 text-sm font-medium ${
+            className={`min-h-12 rounded-md px-4 text-sm font-semibold ${
               vue === o.cle ? 'bg-primary text-primary-foreground' : 'text-foreground'}`}
           >
             {o.libelle}
@@ -256,27 +470,19 @@ export default function MaJourneePage() {
       ) : loading ? (
         <Spinner />
       ) : erreur ? (
-        <p role="alert" className="text-sm text-destructive">{erreur}</p>
+        <p role="alert" className="flex items-center gap-2 text-sm font-medium text-foreground">
+          <AlertCircle size={18} strokeWidth={1.75} aria-hidden="true" className="shrink-0 text-destructive" />
+          {erreur}
+        </p>
       ) : (
         <>
           {enRetard > 0 && (
-            <p role="status" className="mb-3 rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-warning">
+            <p role="status" className="mb-3 flex items-center gap-2 rounded-md border border-warning bg-warning/10 px-3 py-2 text-sm font-medium text-foreground">
+              <AlertTriangle size={18} strokeWidth={1.75} aria-hidden="true" className="shrink-0" />
               {enRetard === 1
                 ? '1 visite en retard est reprise dans la liste.'
                 : `${enRetard} visites en retard sont reprises dans la liste.`}
             </p>
-          )}
-
-          {enCours && (
-            <Button
-              type="button"
-              className="mb-3 min-h-14 w-full"
-              aria-label={`Reprendre la visite en cours — ${enCours.lead_nom ?? ''}`.trim()}
-              onClick={() => navigate(`/visites/${enCours.id}`)}
-            >
-              <Play size={16} strokeWidth={1.75} aria-hidden="true" />
-              Reprendre la visite en cours
-            </Button>
           )}
 
           {visites.length === 0 ? (
@@ -287,124 +493,26 @@ export default function MaJourneePage() {
               description="Rien n’est planifié pour vous à cette date. Une visite planifiée par le bureau apparaîtra ici."
             />
           ) : (
-            <ul className="space-y-3">
-              {visites.map((v) => {
-                const geo = geoUrl(v.gps_lat, v.gps_lng, v.lead_nom)
-                const heureRoute = heureServeur(v.en_route_le)
-                const heureArrivee = heureServeur(v.arrivee_le)
-                const local = jalonsLocaux[v.id] || {}
-                const etape = etapeDe(v)
-                const etat = etatVisite(v)
-                const fait = CLOS.includes(v.statut)
-                const prochaine = v.id === prochaineId
-                const grand = prochaine ? 'min-h-14' : 'min-h-12'
-                return (
-                  <li key={v.id}>
-                    <Card className={`space-y-3 p-3 ${fait ? 'opacity-70' : ''}`} data-testid={`journee-visite-${v.id}`}>
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0">
-                          <p className="truncate text-sm font-medium">{v.lead_nom}</p>
-                          <p className="text-xs text-muted-foreground">
-                            {v.date_prevue ? `${libelleCreneau(v)}` : ''}
-                          </p>
-                          <p className="mt-1 flex flex-wrap items-center gap-2 text-xs">
-                            <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 ${etat.teinte}`}>
-                              <etat.Icone size={13} strokeWidth={1.75} aria-hidden="true" />
-                              {etat.texte}
-                            </span>
-                            {TYPE_VISITE[v.gabarit] && (
-                              <span className="text-muted-foreground">{TYPE_VISITE[v.gabarit]}</span>
-                            )}
-                          </p>
-                          {(v.ville || v.adresse) && (
-                            <p className="mt-1 flex items-start gap-1 text-xs text-muted-foreground">
-                              <MapPin size={13} strokeWidth={1.75} aria-hidden="true" className="mt-0.5 shrink-0" />
-                              <span className="min-w-0">
-                                {[v.adresse, v.ville].filter(Boolean).join(', ')}
-                              </span>
-                            </p>
-                          )}
-                        </div>
-                        <Badge tone={v.complet ? 'success' : 'neutral'} className="shrink-0">
-                          {v.complet ? 'Complète' : avancement(v)}
-                        </Badge>
-                      </div>
-
-                      {(heureArrivee || (heureRoute && v.statut !== 'brouillon')) && (
-                        <p className="text-xs text-muted-foreground">
-                          {heureRoute ? `En route à ${heureRoute}` : ''}
-                          {heureRoute && heureArrivee ? ' · ' : ''}
-                          {heureArrivee ? `Arrivé à ${heureArrivee}` : ''}
-                        </p>
-                      )}
-
-                      {/* AVIS21 — jalon pointé hors réseau : son état, en texte. */}
-                      {(local.route || local.arrivee) && (
-                        <div className="flex flex-col gap-1">
-                          {local.route && <EtatSynchro libelle="Départ" clientOpId={local.route} />}
-                          {local.arrivee && <EtatSynchro libelle="Arrivée" clientOpId={local.arrivee} />}
-                        </div>
-                      )}
-
-                      <div className="flex flex-wrap items-center gap-2">
-                        {etape === 'route' && (
-                          <Button
-                            type="button"
-                            variant={prochaine ? 'default' : 'outline'}
-                            className={`${grand} flex-1`}
-                            disabled={enVol === v.id}
-                            onClick={() => progresser(v, 'route')}
-                          >
-                            En route
-                          </Button>
-                        )}
-                        {etape === 'arrivee' && (
-                          <Button
-                            type="button"
-                            variant={prochaine ? 'default' : 'outline'}
-                            className={`${grand} flex-1`}
-                            disabled={enVol === v.id}
-                            onClick={() => progresser(v, 'arrivee')}
-                          >
-                            Arrivé
-                          </Button>
-                        )}
-                        {parti[v.id] && etape === 'arrivee' && (
-                          <Button
-                            type="button"
-                            variant="outline"
-                            className="min-h-12"
-                            onClick={() => prevenir(v)}
-                          >
-                            Prévenir le client
-                          </Button>
-                        )}
-                        <Button
-                          type="button"
-                          variant={prochaine && etape === 'terminer' ? 'default' : 'outline'}
-                          className={`${prochaine && etape === 'terminer' ? 'min-h-14' : 'min-h-12'} flex-1`}
-                          onClick={() => navigate(`/visites/${v.id}`)}
-                        >
-                          Ouvrir la visite
-                        </Button>
-                        {/* AVIS323 — UNE commande d'itinéraire : `geo:` (sélecteur
-                            natif d'appli de navigation). Aucun lien sans GPS ni
-                            sur une visite terminée. */}
-                        {geo && !fait && (
-                          <a
-                            href={geo}
-                            className="inline-flex min-h-12 items-center gap-1 rounded-md border px-3 text-sm"
-                          >
-                            <Navigation size={15} strokeWidth={1.75} aria-hidden="true" />
-                            Itinéraire
-                          </a>
-                        )}
-                      </div>
-                    </Card>
-                  </li>
-                )
-              })}
-            </ul>
+            <div className="space-y-4">
+              {epinglee && (
+                <section aria-labelledby="journee-epinglee">
+                  <h2 id="journee-epinglee" className="mb-2 text-sm font-semibold">
+                    {epinglee === enCours ? 'En cours' : 'Prochaine visite'}
+                  </h2>
+                  {carteVisite(epinglee, { epinglee: true })}
+                </section>
+              )}
+              {suivantes.length > 0 && (
+                <section aria-labelledby="journee-ensuite">
+                  <h2 id="journee-ensuite" className="mb-2 text-sm font-semibold">
+                    {epinglee ? 'Ensuite' : 'Aujourd’hui'}
+                  </h2>
+                  <ul className="space-y-3">
+                    {suivantes.map((v) => <li key={v.id}>{carteVisite(v)}</li>)}
+                  </ul>
+                </section>
+              )}
+            </div>
           )}
         </>
       )}
@@ -425,20 +533,25 @@ function SemaineVue({ base, visites, erreur, onOuvrir }) {
   if (visites === null) return <Spinner />
   const jours = joursDeLaSemaine(base)
   return (
-    <div className="space-y-3" data-testid="journee-semaine">
-      {erreur && <p role="alert" className="text-sm text-destructive">{erreur}</p>}
+    <div className="space-y-4" data-testid="journee-semaine">
+      {erreur && (
+        <p role="alert" className="flex items-center gap-2 text-sm font-medium text-foreground">
+          <AlertCircle size={18} strokeWidth={1.75} aria-hidden="true" className="shrink-0 text-destructive" />
+          {erreur}
+        </p>
+      )}
       {jours.map((jour) => {
         const duJour = trierParHeure(visites.filter((v) => v.date_prevue === jour && v.statut !== 'annulee'))
         return (
           <section key={jour} aria-labelledby={`jour-${jour}`} data-testid={`semaine-${jour}`}>
             <h2 id={`jour-${jour}`} className="mb-1 text-sm font-semibold">
               {libelleJour(jour)}
-              <span className="font-normal text-muted-foreground">
+              <span className="font-normal">
                 {duJour.length ? ` · ${duJour.length} visite${duJour.length > 1 ? 's' : ''}` : ''}
               </span>
             </h2>
             {duJour.length === 0 ? (
-              <p className="text-sm text-muted-foreground">Aucune visite</p>
+              <p className="text-sm">Aucune visite</p>
             ) : (
               <ul className="space-y-2">
                 {duJour.map((v) => (
@@ -446,13 +559,15 @@ function SemaineVue({ base, visites, erreur, onOuvrir }) {
                     <button
                       type="button"
                       onClick={() => onOuvrir(v.id)}
-                      className="flex min-h-12 w-full items-center gap-3 rounded-lg border border-border bg-card px-3 py-2 text-left"
+                      className="flex min-h-12 w-full items-center gap-3 rounded-lg border border-border bg-card px-3 py-2 text-left text-foreground"
                     >
-                      <span className="w-24 shrink-0 text-sm font-medium tabular-nums">{heureDe(v)}</span>
+                      <span className="w-24 shrink-0 text-sm font-semibold tabular-nums">{heureDe(v)}</span>
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm">{v.lead_nom || `Visite ${v.id}`}</span>
-                        <span className="block text-xs text-muted-foreground">
-                          {[v.ville, etatVisite(v).texte].filter(Boolean).join(' · ')}
+                        <span className="block truncate text-base">{v.lead_nom || `Visite ${v.id}`}</span>
+                        <span className="block text-sm">
+                          {v.ville ? `${v.ville} · ` : ''}
+                          {/* AVIS323 — même libellé d'état que les cartes du jour. */}
+                          <EtatVisite v={v} />
                         </span>
                       </span>
                     </button>

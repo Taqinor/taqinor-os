@@ -10,8 +10,16 @@
 // sans requête (aucun listing « tous les leads »), et la porte est côté
 // SERVEUR : `visites_valider` est portée par l'endpoint lui-même — cet écran
 // est gaté en plus (module.config), il ne se substitue pas à cette garde.
+//
+// AVIS50 (K6/K7, beauté et simplicité) — trois blocs numérotés dans l'ordre
+// du geste (1 Client · 2 Créneau · 3 Assigner), chaque contrôle ≥ 48 px,
+// l'action principale ≥ 56 px ; erreurs et conflits = icône + TEXTE (jamais
+// la couleur seule) ; le bouton dit ce qui manque tant qu'on ne peut pas
+// planifier. Gestes : taper le nom, toucher le client, la date, « Planifier »
+// = 4 touchers (le reste est facultatif, le serveur a ses défauts).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { AlertCircle, AlertTriangle, CheckCircle2, Search, UserRound } from 'lucide-react'
 import visitesApi from '../../api/visitesApi'
 import PageHeader from '../../components/layout/PageHeader'
 import {
@@ -37,6 +45,32 @@ const TYPES_VISITE = [
 ]
 // « 2026-12-10T09:30:00+01:00 » -> « 09:30 » ; une valeur sans heure est rendue telle quelle.
 const heureDe = (iso) => (String(iso).includes('T') ? String(iso).slice(11, 16) : String(iso))
+
+const CHAMP = 'min-h-12 w-full'
+
+function ErreurChamp({ children }) {
+  if (!children) return null
+  return (
+    <p role="alert" className="mt-1 flex items-start gap-1 text-sm font-medium text-foreground">
+      <AlertCircle size={16} strokeWidth={1.75} aria-hidden="true" className="mt-0.5 shrink-0 text-destructive" />
+      {children}
+    </p>
+  )
+}
+
+function Etape({ numero, titre, children }) {
+  return (
+    <section aria-labelledby={`planifier-etape-${numero}`} className="space-y-3">
+      <h2 id={`planifier-etape-${numero}`} className="flex items-center gap-2 text-base font-semibold">
+        <span aria-hidden="true" className="inline-flex size-7 items-center justify-center rounded-full border border-border text-sm">
+          {numero}
+        </span>
+        {titre}
+      </h2>
+      {children}
+    </section>
+  )
+}
 
 export default function PlanifierVisitePage() {
   const navigate = useNavigate()
@@ -137,9 +171,14 @@ export default function PlanifierVisitePage() {
     return Array.isArray(v) ? v.join(' ') : String(v)
   }
 
+  // AVIS50 — le bouton dit ce qui manque (au lieu d'un gris muet).
+  const libelleAction = creation
+    ? 'Planification…'
+    : !lead ? 'Choisissez d’abord le client' : 'Planifier la visite'
+
   return (
     <div
-      className="page mx-auto max-w-[640px]"
+      className="page mx-auto max-w-[640px] text-foreground"
       /* AVIS333 (T2) — la règle non stratifiée `.page{max-width:1200px}` l'emporte sur la classe
          Tailwind (mesuré 1136 px) : le plafond de 640 px se pose donc en style en ligne. */
       style={{ maxWidth: 640 }}
@@ -147,155 +186,159 @@ export default function PlanifierVisitePage() {
     >
       <PageHeader
         title="Planifier une visite"
-        subtitle="Chercher le client, assigner, dater — sans ouvrir le CRM"
+        subtitle="Chercher le client, dater, assigner — sans ouvrir le CRM"
       />
 
-      <Card className="space-y-4 p-4">
-        <div>
-          <Label htmlFor="visite-recherche-lead">Client</Label>
-          <Input
-            id="visite-recherche-lead"
-            value={q}
-            onChange={(e) => { setQ(e.target.value); setLead(null) }}
-            placeholder="Nom, ville ou téléphone"
-            autoComplete="off"
-          />
-          <p className="mt-1 text-xs text-muted-foreground">
-            Tapez au moins {MIN_CARACTERES} caractères. Seuls le nom, la ville et
-            le téléphone sont renvoyés.
-          </p>
-          {msg('lead') && (
-            <p role="alert" className="mt-1 text-xs text-destructive">{msg('lead')}</p>
+      <Card className="space-y-6 p-4">
+        <Etape numero={1} titre="Client">
+          {lead ? (
+            <div className="flex items-center gap-3 rounded-md border-2 border-primary p-3" data-testid="visite-lead-choisi">
+              <CheckCircle2 size={20} strokeWidth={1.75} aria-hidden="true" className="shrink-0" />
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-base font-semibold">{lead.nom}</p>
+                <p className="text-sm">{[lead.ville, lead.telephone].filter(Boolean).join(' · ')}</p>
+              </div>
+              <Button
+                type="button" variant="outline" className="min-h-12 shrink-0"
+                onClick={() => { setLead(null); setQ('') }}
+              >
+                Changer de client
+              </Button>
+            </div>
+          ) : (
+            <div>
+              <Label htmlFor="visite-recherche-lead">Rechercher le client</Label>
+              <div className="relative">
+                <Search size={18} strokeWidth={1.75} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2" />
+                <Input
+                  id="visite-recherche-lead"
+                  className={`${CHAMP} pl-10`}
+                  value={q}
+                  onChange={(e) => { setQ(e.target.value); setLead(null) }}
+                  placeholder="Nom, ville ou téléphone"
+                  autoComplete="off"
+                />
+              </div>
+              <p className="mt-1 text-sm">
+                Au moins {MIN_CARACTERES} caractères. Seuls le nom, la ville et
+                le téléphone sont renvoyés.
+              </p>
+            </div>
           )}
-        </div>
+          <ErreurChamp>{msg('lead')}</ErreurChamp>
 
-        {chercheAffiche && <Spinner />}
+          {chercheAffiche && <Spinner />}
 
-        {!chercheAffiche && assezLong && !lead && resultatsAffiches.length === 0 && (
-          <p className="text-sm text-muted-foreground">
-            Aucun client ne correspond à « {terme} ».
-          </p>
-        )}
-
-        {resultatsAffiches.length > 0 && (
-          <ul className="divide-y divide-border rounded-md border border-border">
-            {resultatsAffiches.map((r) => (
-              <li key={r.id}>
-                <button
-                  type="button"
-                  className="flex min-h-11 w-full items-center justify-between gap-2 px-3 text-left text-sm"
-                  onClick={() => { setLead(r); setResultats([]) }}
-                >
-                  <span className="min-w-0 truncate">{r.nom}</span>
-                  <span className="shrink-0 text-xs text-muted-foreground">
-                    {[r.ville, r.telephone].filter(Boolean).join(' · ')}
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-
-        {lead && (
-          <div className="rounded-md border border-border p-3 text-sm" data-testid="visite-lead-choisi">
-            <p className="font-medium">{lead.nom}</p>
-            <p className="text-xs text-muted-foreground">
-              {[lead.ville, lead.telephone].filter(Boolean).join(' · ')}
-            </p>
-            <Button
-              type="button" size="sm" variant="ghost" className="mt-1 px-0"
-              onClick={() => { setLead(null); setQ('') }}
-            >
-              Changer de client
-            </Button>
-          </div>
-        )}
-
-        <div>
-          <Label htmlFor="visite-date-prevue">Date prévue</Label>
-          <Input
-            id="visite-date-prevue"
-            type="date"
-            value={datePrevue}
-            onChange={(e) => setDatePrevue(e.target.value)}
-          />
-          {msg('date_prevue') && (
-            <p role="alert" className="mt-1 text-xs text-destructive">{msg('date_prevue')}</p>
+          {!chercheAffiche && assezLong && !lead && resultatsAffiches.length === 0 && (
+            <p className="text-sm">Aucun client ne correspond à « {terme} ».</p>
           )}
-        </div>
 
-        <div>
-          <Label htmlFor="visite-gabarit">Type de visite</Label>
-          {/* AVIS333 (T2) — même contrôle ET même largeur (pleine colonne) que « Technicien ». */}
-          <Select value={gabarit} onValueChange={setGabarit}>
-            <SelectTrigger id="visite-gabarit">
-              <SelectValue placeholder="Type de visite" />
-            </SelectTrigger>
-            <SelectContent>
-              {TYPES_VISITE.map((t) => <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>)}
-            </SelectContent>
-          </Select>
-        </div>
-
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div>
-            <Label htmlFor="visite-heure">Heure de début</Label>
-            <Input
-              id="visite-heure" type="time" className="min-h-12"
-              value={heureDebut} onChange={(e) => setHeureDebut(e.target.value)}
-            />
-            {msg('heure_debut') && (
-              <p role="alert" className="mt-1 text-xs text-destructive">{msg('heure_debut')}</p>
-            )}
-          </div>
-          <div>
-            <Label htmlFor="visite-duree">Durée (minutes)</Label>
-            <Input
-              id="visite-duree" type="number" inputMode="numeric" step="any" className="min-h-12"
-              value={duree} onChange={(e) => setDureeSaisie(e.target.value)}
-            />
-            {msg('duree_minutes') && (
-              <p role="alert" className="mt-1 text-xs text-destructive">{msg('duree_minutes')}</p>
-            )}
-          </div>
-        </div>
-
-        <div>
-          <Label htmlFor="visite-commercial">Technicien</Label>
-          <Select value={commercial} onValueChange={setCommercial}>
-            <SelectTrigger id="visite-commercial">
-              <SelectValue placeholder="Technicien" />
-            </SelectTrigger>
-            <SelectContent>
-              {membres.map((m) => (
-                <SelectItem key={m.id} value={String(m.id)}>
-                  {m.nom_affiche || m.full_name || [m.first_name, m.last_name].filter(Boolean).join(' ') || m.username || `Utilisateur ${m.id}`}
-                </SelectItem>
+          {resultatsAffiches.length > 0 && (
+            <ul className="divide-y divide-border rounded-md border border-border">
+              {resultatsAffiches.map((r) => (
+                <li key={r.id}>
+                  <button
+                    type="button"
+                    className="flex min-h-14 w-full items-center gap-3 px-3 text-left text-foreground"
+                    onClick={() => { setLead(r); setResultats([]) }}
+                  >
+                    <UserRound size={18} strokeWidth={1.75} aria-hidden="true" className="shrink-0" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-base font-medium">{r.nom}</span>
+                      <span className="block text-sm">{[r.ville, r.telephone].filter(Boolean).join(' · ')}</span>
+                    </span>
+                  </button>
+                </li>
               ))}
-            </SelectContent>
-          </Select>
-          {msg('commercial') && (
-            <p role="alert" className="mt-1 text-xs text-destructive">{msg('commercial')}</p>
+            </ul>
           )}
-        </div>
+        </Etape>
+
+        <Etape numero={2} titre="Créneau">
+          <div>
+            <Label htmlFor="visite-gabarit">Type de visite</Label>
+            {/* AVIS333 (T2) — même contrôle ET même largeur (pleine colonne) que « Technicien ». */}
+            <Select value={gabarit} onValueChange={setGabarit}>
+              <SelectTrigger id="visite-gabarit" className={CHAMP}>
+                <SelectValue placeholder="Type de visite" />
+              </SelectTrigger>
+              <SelectContent>
+                {TYPES_VISITE.map((t) => <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <Label htmlFor="visite-date-prevue">Date prévue</Label>
+              <Input
+                id="visite-date-prevue" type="date" className={CHAMP}
+                value={datePrevue} onChange={(e) => setDatePrevue(e.target.value)}
+              />
+              <ErreurChamp>{msg('date_prevue')}</ErreurChamp>
+            </div>
+            <div>
+              <Label htmlFor="visite-heure">Heure de début</Label>
+              <Input
+                id="visite-heure" type="time" className={CHAMP}
+                value={heureDebut} onChange={(e) => setHeureDebut(e.target.value)}
+              />
+              <ErreurChamp>{msg('heure_debut')}</ErreurChamp>
+            </div>
+            <div>
+              <Label htmlFor="visite-duree">Durée (minutes)</Label>
+              <Input
+                id="visite-duree" type="number" inputMode="numeric" step="any" className={CHAMP}
+                value={duree} onChange={(e) => setDureeSaisie(e.target.value)}
+              />
+              <ErreurChamp>{msg('duree_minutes')}</ErreurChamp>
+            </div>
+          </div>
+        </Etape>
+
+        <Etape numero={3} titre="Assigner">
+          <div>
+            {/* AVIS333 — même libellé que la modale de la fiche lead : « Technicien ». */}
+            <Label htmlFor="visite-commercial">Technicien</Label>
+            <Select value={commercial} onValueChange={setCommercial}>
+              <SelectTrigger id="visite-commercial" className={CHAMP}>
+                <SelectValue placeholder="Par défaut : selon le lead" />
+              </SelectTrigger>
+              <SelectContent>
+                {membres.map((m) => (
+                  <SelectItem key={m.id} value={String(m.id)}>
+                    {m.nom_affiche || m.full_name || [m.first_name, m.last_name].filter(Boolean).join(' ') || m.username || `Utilisateur ${m.id}`}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <ErreurChamp>{msg('commercial')}</ErreurChamp>
+          </div>
+        </Etape>
 
         {conflits.length > 0 && (
-          <div role="status" className="rounded-md border border-border p-3 text-sm" data-testid="visite-conflits">
-            <p className="font-medium">Visite planifiée, mais le créneau chevauche :</p>
-            <ul className="mt-1 list-disc pl-5 text-xs">
+          <div role="status" className="rounded-md border-2 border-warning p-3 text-sm" data-testid="visite-conflits">
+            <p className="flex items-center gap-2 font-semibold">
+              <AlertTriangle size={18} strokeWidth={1.75} aria-hidden="true" className="shrink-0" />
+              Visite planifiée, mais le créneau chevauche :
+            </p>
+            <ul className="mt-1 list-disc pl-8">
+              {/* AVIS333 — chaque conflit une seule fois, avec son créneau. */}
               {[...new Map(conflits.map((c) => [c.id, c])).values()].map((c) => (
                 <li key={c.id}>{c.lead_nom} ({heureDe(c.debut)}–{heureDe(c.fin)})</li>
               ))}
             </ul>
-            <Button type="button" className="mt-2 min-h-12" onClick={() => navigate(`/visites/${creee}`)}>
+            <Button type="button" className="mt-3 min-h-14 w-full" onClick={() => navigate(`/visites/${creee}`)}>
               Ouvrir la visite
             </Button>
           </div>
         )}
 
-        <Button type="button" className="min-h-12 w-fit" disabled={!peutCreer || creee != null} onClick={planifier}>
-          Planifier la visite
-        </Button>
+        {/* AVIS333 — bouton à la taille de son libellé (w-fit) ; AVIS50 — ≥ 56 px, dit ce qui manque. */}
+        {creee == null && (
+          <Button type="button" className="min-h-14 w-fit text-base" disabled={!peutCreer} onClick={planifier}>
+            {libelleAction}
+          </Button>
+        )}
       </Card>
     </div>
   )

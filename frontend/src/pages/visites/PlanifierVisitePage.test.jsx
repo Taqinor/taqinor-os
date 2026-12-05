@@ -57,7 +57,7 @@ describe('PlanifierVisitePage — AVIS28 (créneau et conflits)', () => {
         : [],
     }))
     rendre()
-    fireEvent.change(screen.getByLabelText('Client'), { target: { value: 'Zed' } })
+    fireEvent.change(screen.getByLabelText('Rechercher le client'), { target: { value: 'Zed' } })
     fireEvent.click(await screen.findByText('Client Zed'))
   }
 
@@ -102,7 +102,8 @@ describe('PlanifierVisitePage — AVIS28 (créneau et conflits)', () => {
     expect(screen.getByRole('option', { name: 'Commercial · site professionnel' })).toBeInTheDocument()
     await user.keyboard('{Escape}')
     expect(screen.getByTestId('planifier-colonne').className).toContain('max-w-[640px]')
-    expect(screen.getByRole('button', { name: 'Planifier la visite' }).className).not.toContain('w-full')
+    // Fusion AVIS50 : sans client, le bouton principal dit ce qui manque — toujours à la taille de son libellé.
+    expect(screen.getByRole('button', { name: 'Choisissez d’abord le client' }).className).not.toContain('w-full')
   })
 
   it('AVIS333 (T2) : Type et Technicien sont le MÊME contrôle (Select de ../../ui), jamais un <select> natif', async () => {
@@ -121,8 +122,12 @@ describe('PlanifierVisitePage — AVIS28 (créneau et conflits)', () => {
     rendre()
     expect(screen.getByTestId('planifier-colonne').style.maxWidth).toBe('640px')
     const bloc = (id) => document.getElementById(id).parentElement
-    expect(bloc('visite-gabarit').parentElement).toBe(bloc('visite-commercial').parentElement)
+    // Fusion AVIS50 (étapes numérotées) : Type (étape Créneau) et Technicien (étape Assigner) sont
+    // chacun un bloc pleine colonne, enfant direct de son étape, jamais dans une grille.
+    expect(bloc('visite-gabarit').parentElement.tagName).toBe('SECTION')
+    expect(bloc('visite-commercial').parentElement.tagName).toBe('SECTION')
     expect(bloc('visite-gabarit').closest('.grid')).toBeNull()
+    expect(bloc('visite-commercial').closest('.grid')).toBeNull()
   })
 
   it('sans durée saisie, la durée par défaut du type par défaut est envoyée', async () => {
@@ -151,5 +156,64 @@ describe('PlanifierVisitePage — AVIS28 (créneau et conflits)', () => {
     expect(screen.queryByText('Fiche visite ouverte')).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Ouvrir la visite' }))
     expect(await screen.findByText('Fiche visite ouverte')).toBeInTheDocument()
+  })
+})
+
+/* AVIS50 (K6/K7) — planifier en 4 touchers (taper, choisir le client, date,
+   « Planifier ») ; cibles ≥ 48 px, action principale ≥ 56 px ; le bouton dit
+   ce qui manque ; erreurs serveur en TEXTE avec icône sous le champ. */
+describe('PlanifierVisitePage — AVIS50 (gestes, cibles, erreurs lisibles)', () => {
+  const rendre = () => render(<MemoryRouter><PlanifierVisitePage /></MemoryRouter>)
+  const avecRecherche = () => get.mockImplementation((url) => Promise.resolve({
+    data: url.includes('leads-recherche')
+      ? { results: [{ id: 9, nom: 'Client Zed', ville: 'Rabat', telephone: '0600' }] }
+      : [],
+  }))
+
+  it('sans client, le bouton principal dit ce qui manque et reste ≥ 56 px', async () => {
+    get.mockResolvedValue({ data: [] })
+    rendre()
+    const bouton = screen.getByRole('button', { name: 'Choisissez d’abord le client' })
+    expect(bouton).toBeDisabled()
+    expect(bouton.className).toContain('min-h-14')
+  })
+
+  it('trois étapes numérotées, chaque contrôle ≥ 48 px', async () => {
+    get.mockResolvedValue({ data: [] })
+    rendre()
+    for (const titre of ['Client', 'Créneau', 'Assigner']) {
+      expect(screen.getByRole('heading', { name: new RegExp(titre) })).toBeInTheDocument()
+    }
+    for (const libelle of ['Rechercher le client', 'Date prévue', 'Heure de début', 'Type de visite', 'Durée (minutes)']) {
+      expect(screen.getByLabelText(libelle).className).toContain('min-h-12')
+    }
+  })
+
+  it('4 touchers : taper, choisir, dater, planifier', async () => {
+    avecRecherche()
+    post.mockResolvedValue({ data: { id: 55 } })
+    rendre()
+    fireEvent.change(screen.getByLabelText('Rechercher le client'), { target: { value: 'Zed' } })
+    const resultat = (await screen.findByText('Client Zed')).closest('button')
+    expect(resultat.className).toContain('min-h-14')
+    fireEvent.click(resultat)
+    expect(screen.getByTestId('visite-lead-choisi')).toHaveTextContent('Client Zed')
+    expect(screen.getByRole('button', { name: 'Changer de client' }).className).toContain('min-h-12')
+    fireEvent.change(screen.getByLabelText('Date prévue'), { target: { value: '2026-12-10' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Planifier la visite' }))
+    // Fusion AVIS333 : la durée du type par défaut (Résidentiel · toiture, 60 min) part toujours.
+    await waitFor(() => expect(post).toHaveBeenCalledWith('/visites/visites/', { lead: 9, date_prevue: '2026-12-10', duree_minutes: 60 }))
+  })
+
+  it('erreur serveur sous le champ : texte + icône, jamais la couleur seule', async () => {
+    avecRecherche()
+    post.mockRejectedValue({ response: { data: { date_prevue: ['Date dans le passé.'] } } })
+    rendre()
+    fireEvent.change(screen.getByLabelText('Rechercher le client'), { target: { value: 'Zed' } })
+    fireEvent.click(await screen.findByText('Client Zed'))
+    fireEvent.click(screen.getByRole('button', { name: 'Planifier la visite' }))
+    const alerte = await screen.findByRole('alert')
+    expect(alerte).toHaveTextContent('Date dans le passé.')
+    expect(alerte.querySelector('svg[aria-hidden="true"]')).not.toBeNull()
   })
 })

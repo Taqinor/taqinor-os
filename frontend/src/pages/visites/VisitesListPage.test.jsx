@@ -197,9 +197,39 @@ describe('VisitesListPage — AVIS332 (cartes du planning)', () => {
     const carte = await screen.findByTestId('creneau-60')
     expect(carte).toHaveTextContent('09:00–10:00 · Fatima Tazi · Mohammedia')
     expect(carte).not.toHaveTextContent('Visite #60')
-    expect(within(carte).getByTestId('statut-icone-en_cours')).toBeInTheDocument()
+    // Fusion AVIS50 : l'icône vient du composant partagé StatutVisite, la teinte de la pastille.
+    expect(within(carte).getByTestId('statut-pastille-en_cours').querySelector('svg[aria-hidden="true"]')).not.toBeNull()
     expect(within(carte).getByText('En cours')).toBeInTheDocument()
     expect(document.querySelector('[aria-current="date"]')).not.toBeNull()
     expect(screen.getByRole('button', { name: 'Déplacer la visite Fatima Tazi' })).toBeInTheDocument()
+  })
+})
+
+/* AVIS50 (K7) — la liste : lignes ≥ 56 px, statut et complétude en texte avec
+   icône, date lisible ; commandes ≥ 48 px. */
+describe('VisitesListPage — AVIS50 (liste lisible)', () => {
+  it('ligne ≥ 56 px, statut + complétude en texte avec icône, date lisible', async () => {
+    getVisites.mockResolvedValue({
+      data: { results: [{ ...visite(4, 'Client Liste'), ville: 'Rabat', date_prevue: '2026-09-14' }] },
+    })
+    render(<MemoryRouter><VisitesListPage /></MemoryRouter>)
+    const ligne = (await screen.findByText('Client Liste')).closest('[role="button"]')
+    expect(ligne.className).toContain('min-h-14')
+    expect(ligne).toHaveTextContent('En cours')
+    expect(ligne).toHaveTextContent('1 manquant(s)')
+    // Fusion AVIS331 : date française longue, créneau et technicien (au lieu de « prévue Lundi 14/09 »).
+    expect(ligne).toHaveTextContent('lundi 14 septembre · sans heure · Non assigné')
+    expect(ligne).not.toHaveTextContent('2026-09-14')
+    const statut = Array.from(ligne.querySelectorAll('span')).find((el) => el.textContent === 'En cours')
+    expect(statut.querySelector('svg[aria-hidden="true"]')).not.toBeNull()
+    expect(screen.getByRole('radio', { name: 'Mes visites' }).parentElement.className).toContain('[&>button]:min-h-12')
+  })
+
+  it('erreur de chargement : texte + icône', async () => {
+    getVisites.mockRejectedValue(new Error('boom'))
+    render(<MemoryRouter><VisitesListPage /></MemoryRouter>)
+    const alerte = await screen.findByRole('alert')
+    expect(alerte).toHaveTextContent('Chargement des visites impossible.')
+    expect(alerte.querySelector('svg[aria-hidden="true"]')).not.toBeNull()
   })
 })
