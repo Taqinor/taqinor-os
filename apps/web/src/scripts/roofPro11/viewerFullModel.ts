@@ -28,6 +28,7 @@ import { type Obstacle } from '../../lib/obstacles';
 import { PANEL2_LONG_M, PANEL2_SHORT_M, PANEL2_WATT } from '../../lib/roofPro2';
 import {
   inferPanelPose,
+  poseEcrite,
   type RoofLayoutModule,
   type RoofLayout,
   type RoofLayoutZone,
@@ -175,7 +176,7 @@ export function gridFromGeometry(
   g: RoofLayoutZoneGeometry,
   modules?: readonly RoofLayoutModule[] | null,
 ): PanelGrid {
-  const pose = inferPanelPose(g) ?? fallbackPose(g);
+  const pose = poseEcrite(g) ?? inferPanelPose(g) ?? fallbackPose(g); // fondateur 05/12/2026 : l'écrite d'abord
   // ACAL262 — cotes du MODULE de ce pan (`moduleSelect.cotesPourPan`, la même
   // règle que l'atelier) ; repli PANEL2_* UNIQUEMENT sans module (ancien devis,
   // module absent de la liste ou à cotes incomplètes) — jamais un refus bloquant.

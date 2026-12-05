@@ -2882,6 +2882,8 @@ export interface RoofLayoutGeometryPanel {
   face?: RoofLayoutPanelFace;
   /** ACAL262 — rotation libre du module (°, mode `free`) ; absent = pose alignée. */
   angleDeg?: number;
+  /** Fondateur 05/12/2026 — pose de CE module en pose mixte (écrite par l'atelier). */
+  orient?: 'portrait' | 'landscape';
 }
 
 /** ACAL262 — Le MODULE publié (géométrie seule : jamais produitId, libellé ni prix). */
@@ -2941,6 +2943,8 @@ export interface RoofLayoutZoneGeometry {
   moduleId?: string;
   /** ACAL262 — mode de pose publié (ex. `free`). */
   mode?: string;
+  /** Fondateur 05/12/2026 — la pose ÉCRITE par l'atelier (ACAL608) ; absente sur un ancien devis. */
+  panelOrientation?: 'portrait' | 'landscape' | 'mixed';
 }
 
 /** Une zone (pan de toit) du layout backend, déjà validée. */
@@ -3013,6 +3017,7 @@ function parseZoneGeometry(raw: unknown): RoofLayoutZoneGeometry | null {
     const face: RoofLayoutPanelFace | undefined = po.face === 'E' || po.face === 'W' ? po.face : undefined;
     const cell: RoofLayoutGeometryPanel = face ? { cx: po.cx, cy: po.cy, face } : { cx: po.cx, cy: po.cy };
     if (isFiniteNum(po.angleDeg)) cell.angleDeg = po.angleDeg;
+    if (po.orient === 'portrait' || po.orient === 'landscape') cell.orient = po.orient;
     panels.push(cell);
   }
   if (panels.length === 0) return null;
@@ -3030,6 +3035,9 @@ function parseZoneGeometry(raw: unknown): RoofLayoutZoneGeometry | null {
     panels,
     ...(typeof g.moduleId === 'string' && g.moduleId.trim() ? { moduleId: g.moduleId.trim() } : {}),
     ...(typeof g.mode === 'string' && g.mode.trim() ? { mode: g.mode.trim() } : {}),
+    ...(g.panelOrientation === 'portrait' || g.panelOrientation === 'landscape' || g.panelOrientation === 'mixed'
+      ? { panelOrientation: g.panelOrientation }
+      : {}),
   };
 }
 
@@ -3343,6 +3351,15 @@ const VIEWER_POSE_PITCH_TOL_M = 0.15;
  * aucun des deux (pavage MIXTE PV62, où la pose change de rangée en rangée et
  * n'est de toute façon pas exportée). Pur, ne jette jamais.
  */
+/**
+ * Fondateur 05/12/2026 — la pose ÉCRITE par l'atelier (`geometry.panelOrientation`), ou `null` (ancien devis,
+ * pose mixte). Elle passe AVANT toute déduction : sur un placement libre irrégulier, les écarts entre panneaux
+ * ne donnent aucun pas commun et la page dessinait tout en paysage (DEV-202612-0012).
+ */
+export function poseEcrite(g: RoofLayoutZoneGeometry): ViewerPanelPose | null {
+  return g.panelOrientation === 'portrait' || g.panelOrientation === 'landscape' ? g.panelOrientation : null;
+}
+
 export function inferPanelPose(g: RoofLayoutZoneGeometry): ViewerPanelPose | null {
   if (g.panels.length < 2) return null;
   const az = g.azimuthDeg * VIEWER_DEG2RAD;

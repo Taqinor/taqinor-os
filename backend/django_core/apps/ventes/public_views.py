@@ -60,6 +60,7 @@ from .public.payload_variantes import (
     _gammes_public, _remplace_par_public, _variant_summaries,
 )
 from .public.payload_onduleur import onduleur_ecretage_public
+from .public.pose_modules import pose_du_module, pose_du_pan
 from .public.visionneuse_soleil import visionneuse_soleil_publique
 from .quote_engine import clean_pdf_options, generate_premium_devis_pdf
 from .utils.anticopie import (
@@ -518,8 +519,8 @@ def _safe_zone_geometry(brut) -> dict | None:
         geo['count'] = int(compte)
     if brut.get('family') in _FAMILLES_CONNUES:
         geo['family'] = brut['family']
-    if isinstance(brut.get('flush'), bool):
-        geo['flush'] = brut['flush']
+    if isinstance(brut.get('flush'), bool): geo['flush'] = brut['flush']  # noqa: E701
+    geo.update(pose_du_pan(brut))  # fondateur 05/12/2026 : la pose écrite par l'atelier
     # ACAL261 — le MODULE posé sur ce pan (renvoi vers ``modules[].id``) et
     # le mode de pose : deux identifiants courts, jamais une fiche produit.
     for cle in ('moduleId', 'mode'):
@@ -546,8 +547,8 @@ def _safe_zone_geometry(brut) -> dict | None:
         if cx is None or cy is None:
             continue
         pose = {'cx': cx, 'cy': cy}
-        if cellule.get('face') in _FACES_CONNUES:
-            pose['face'] = cellule['face']
+        if cellule.get('face') in _FACES_CONNUES: pose['face'] = cellule['face']  # noqa: E701
+        pose.update(pose_du_module(cellule))  # pose mixte : la pose de CE module
         # ACAL261 — l'angle de pose libre d'un module (mode « free »).
         angle = _nombre_publiable(cellule.get('angleDeg'))
         if angle is not None:
