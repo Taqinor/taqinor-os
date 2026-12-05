@@ -12,6 +12,11 @@ import { todayLocalIso } from '../../lib/dateLocale.js'
 
 // Schéma d'affichage des mesures par catégorie — clé → {label, unite, type}.
 // `type` pilote le rendu du champ : 'number' | 'text' | 'bool' | 'select'.
+// AVIS328 — `masqueSi: [clé, valeur]` masque un champ sans objet ; `desactiveSi:
+// clé` le coupe (et le vide) quand la case `clé` est cochée, affichée juste avant ; `groupe` réunit des
+// champs en UNE question ; `conversion` affiche l'équivalent, jamais écrit.
+const SANS_POMPE = ['pompe_presente', 'non']
+const PUISSANCE_POMPE = 'Puissance de la pompe (l’une ou l’autre)'
 export const MESURES_SCHEMA = {
   toiture: [
     { key: 'longueur_m', label: 'Longueur de la zone utile', unite: 'm', type: 'number' },
@@ -82,10 +87,12 @@ export const MESURES_SCHEMA = {
       key: 'source_eau', label: 'Source d\'eau', unite: '', type: 'select',
       options: [{ value: 'puits', label: 'Puits' }, { value: 'forage', label: 'Forage' }, { value: 'bassin', label: 'Bassin' }, { value: 'riviere', label: 'Rivière' }],
     },
-    { key: 'niveau_statique_m', label: 'Niveau statique (pompe arrêtée)', unite: 'm', type: 'number' },
+    // AVIS328 — l'ordre reste celui du contrat ; l'écran affiche la case « non
+    // mesurable » AVANT le champ qu'elle coupe (`desactiveSi`).
+    { key: 'niveau_statique_m', label: 'Niveau statique (pompe arrêtée)', unite: 'm', type: 'number', desactiveSi: 'niveau_non_mesurable' },
     { key: 'niveau_non_mesurable', label: 'Niveau non mesurable sur place', unite: '', type: 'bool' },
     { key: 'niveau_dynamique_m', label: 'Niveau dynamique (pompe en marche)', unite: 'm', type: 'number' },
-    { key: 'debit_mesure_m3h', label: 'Débit mesuré', unite: 'm³/h', type: 'number' },
+    { key: 'debit_mesure_m3h', label: 'Débit mesuré', unite: 'm³/h', type: 'number', desactiveSi: 'debit_non_mesurable' },
     { key: 'debit_non_mesurable', label: 'Débit non mesurable sur place', unite: '', type: 'bool' },
     {
       key: 'debit_methode', label: 'Méthode de mesure du débit', unite: '', type: 'select',
@@ -100,15 +107,23 @@ export const MESURES_SCHEMA = {
   ],
   pompe_existante: [
     { key: 'pompe_presente', label: 'Une pompe est-elle déjà installée ?', unite: '', type: 'tribool' },
+    // AVIS328 — sans objet (masqués, jamais vidés) quand il n'y a pas de pompe ;
+    // CV et kW = UNE question, la conversion est affichée, jamais écrite.
     {
-      key: 'pompe_actuelle_type', label: 'Type de la pompe actuelle', unite: '', type: 'select',
+      key: 'pompe_actuelle_type', label: 'Type de la pompe actuelle', unite: '', type: 'select', masqueSi: SANS_POMPE,
       options: [{ value: 'immergee', label: 'Immergée' }, { value: 'surface', label: 'De surface' }, { value: 'ne_sait_pas', label: 'Ne sait pas' }],
     },
-    { key: 'pompe_actuelle_cv', label: 'Puissance de la pompe actuelle', unite: 'CV', type: 'number' },
-    { key: 'pompe_actuelle_kw', label: 'Puissance plaque de la pompe actuelle', unite: 'kW', type: 'number' },
-    { key: 'tension_v', label: 'Tension de la pompe actuelle', unite: 'V', type: 'number' },
     {
-      key: 'alimentation', label: 'Alimentation de la pompe actuelle', unite: '', type: 'select',
+      key: 'pompe_actuelle_cv', label: 'Puissance de la pompe actuelle', unite: 'CV', type: 'number', masqueSi: SANS_POMPE,
+      groupe: PUISSANCE_POMPE, conversion: { facteur: 0.7355, unite: 'kW' },
+    },
+    {
+      key: 'pompe_actuelle_kw', label: 'Puissance plaque de la pompe actuelle', unite: 'kW', type: 'number', masqueSi: SANS_POMPE,
+      groupe: PUISSANCE_POMPE, conversion: { facteur: 1 / 0.7355, unite: 'CV' },
+    },
+    { key: 'tension_v', label: 'Tension de la pompe actuelle', unite: 'V', type: 'number', masqueSi: SANS_POMPE },
+    {
+      key: 'alimentation', label: 'Alimentation de la pompe actuelle', unite: '', type: 'select', masqueSi: SANS_POMPE,
       options: [{ value: 'mono', label: 'Monophasé' }, { value: 'tri', label: 'Triphasé' }],
     },
   ],
@@ -134,7 +149,7 @@ export const MESURES_SCHEMA = {
       options: [{ value: 'oui', label: 'Oui' }, { value: 'non', label: 'Non' }, { value: 'en_cours', label: 'En cours' }, { value: 'ne_sait_pas', label: 'Ne sait pas' }],
     },
     { key: 'autorisation_numero', label: 'Numéro d\'autorisation', unite: '', type: 'text' },
-    { key: 'autorisation_debit_l_s', label: 'Débit autorisé', unite: 'L/s', type: 'number' },
+    { key: 'autorisation_debit_l_s', label: 'Débit autorisé', unite: 'L/s', type: 'number', conversion: { facteur: 3.6, unite: 'm³/h' } },
     { key: 'autorisation_volume_m3_an', label: 'Volume annuel autorisé', unite: 'm³/an', type: 'number' },
     { key: 'compteur_eau', label: 'Compteur d\'eau sur le forage', unite: '', type: 'tribool' },
     { key: 'justificatif_foncier', label: 'Justificatif foncier', unite: '', type: 'text' },
