@@ -460,6 +460,8 @@ export interface ZonesDeps {
   redrawTrace?: () => void;
   /** Re-dessine le calque des obstacles du pan actif. */
   redrawObstacles?: () => void;
+  /** ACAL515 — re-dessine l'environnement (arbres, objets voisins) : il tourne avec le site. */
+  redrawEnvironment?: () => void;
   /** Re-pavage + production après un changement de géométrie. */
   recalc?: () => void;
   /** Bandeau de statut (refus nommés, confirmations). */
@@ -653,7 +655,7 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
           class="w-24 border border-white/15 bg-nuit-900/60 px-1.5 py-0.5 text-[11px] text-lune-soft focus:border-brass-400 focus:outline-none" />`;
         return `<li class="flex flex-wrap items-center gap-x-3 gap-y-1 border ${rowClass} p-3 text-sm" data-area-row="${a.id}">
           <span class="font-semibold text-white">${esc(areaLabel(i))}${etiquettePanExistant(a)}</span>
-          <span class="text-xs text-lune-faint">${panels} panneaux · ${kwc}${triParAcces ? ` · ${mentionAcces(accesDe(a))}` : ''}</span>
+          <span class="text-xs text-lune-faint">${panels} panneaux · ${kwc}${triParAcces && !(kwc === 'non calculé' && accesDe(a) == null) ? ` · ${mentionAcces(accesDe(a))}` : ''}</span>
           ${buildingInput}
           <span class="ml-auto flex items-center gap-2">${boutonReporterReglages(a.id, areas.length)}${lockBtn}${viewBtn}${delBtn}</span>
         </li>`;
@@ -881,6 +883,7 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
     }
     deps.redrawTrace?.();
     deps.redrawObstacles?.();
+    deps.redrawEnvironment?.(); // ACAL515
     deps.recalc?.();
     renderAreasPanel();
     deps.setStatus?.(`Site pivoté de ${angleDeg}° — les obstacles gardent leur orientation nord-sud.`);
@@ -1173,6 +1176,9 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
     return estRefus(cotesDeModule(module)) ? null : module;
   }
 
+  /** ACAL574 — après un refus, le sélecteur réaffiche le module RÉEL du pan (la garde de focus de `syncModulePicker` l'en empêche). */
+  function remettreSelecteur(a: AreaRecord) { if (moduleSelectEl) moduleSelectEl.value = a.moduleId ?? ''; }
+
   /** CALX109 — le sélecteur suit le pan ACTIF ; la mention NOMME ce qui est posé. */
   function syncModulePicker(synthese?: SyntheseModules) {
     if (!modulePickerEl) return;
@@ -1228,7 +1234,7 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
     const a = ctx.activeArea();
     if (!a) return false;
     const existant = motifDuPanExistantActif(); // ACAL574 — changer le module re-paverait le pan
-    if (existant) { direRefusModule(existant); return false; }
+    if (existant) { direRefusModule(existant); remettreSelecteur(a); return false; }
     const id = typeof moduleId === 'string' ? moduleId.trim() : '';
     if (!id) {
       ctx.pushWorkshopHistory?.(); // CAL100 — annulable comme le reste de l'atelier
@@ -1243,19 +1249,19 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
     const grise = catalogueAtelier.grises.find((g) => g.module.id === id);
     if (grise) {
       direRefusModule(`${nomDuPanActif()} : « ${grise.module.libelle} » — ${motifGrise(grise)}`);
-      syncModulePicker();
+      remettreSelecteur(a); syncModulePicker();
       return false;
     }
     const module = resoudreModuleDuPan(catalogueAtelier.choisissables, id);
     if (estRefus(module)) {
       direRefusModule(`${nomDuPanActif()} : ${module.message}`);
-      syncModulePicker();
+      remettreSelecteur(a); syncModulePicker();
       return false;
     }
     const cotes = cotesDeModule(module);
     if (estRefus(cotes)) {
       direRefusModule(`${nomDuPanActif()} : ${cotes.message}`);
-      syncModulePicker();
+      remettreSelecteur(a); syncModulePicker();
       return false;
     }
     ctx.pushWorkshopHistory?.(); // CAL100 — annulable comme le reste de l'atelier

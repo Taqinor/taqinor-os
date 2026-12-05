@@ -105,13 +105,13 @@ import {
   type FiltrageAccesSolaire,
 } from './shadingUi'; // CALX115 — le seuil d'accès solaire lu par le posable
 import { $, celluleEconomies, fmt, fmtKwc, fmtMad, renommerDt } from './dom';
-import { besoinDeLaFacture, estPompage, estLePlus, noteLePlus, peindreChampBesoin, productionSansServie, raisonSansValeur, VALEURS_HORS_LIGNE, compteDevis, couvertureServie, phraseSurplus, peindreBande, phraseTaillesDuChiffrage, productionServie, quiDuDevis, suiteAuDevis, texteEconomie, texteSurDevis, cibleDeLAtelier, phraseTiennent } from './affichageErp'; import { peindrePhraseTailles, suiteCouverture } from './tailleConception'; // R2-13/16/17, ACAL2022, T4-X9-007
+import { besoinDeLaFacture, estPompage, estLePlus, noteLePlus, peindreChampBesoin, productionSansServie, raisonSansValeur, VALEURS_HORS_LIGNE, compteDevis, couvertureServie, phraseSurplus, peindreBande, phraseTaillesDuChiffrage, productionServie, p50ADate, quiDuDevis, suiteAuDevis, texteEconomie, texteSurDevis, cibleDeLAtelier, phraseTiennent } from './affichageErp'; import { peindrePhraseTailles, suiteCouverture } from './tailleConception'; // R2-13/16/17, ACAL2022, T4-X9-007
 import { type CardData, type ChiffrageAtelier, type RenderConfigOpts, type RenderSceneFn } from './types';
 import { type Ctx } from './context';
 import { besoinAutoRelu } from './cible'; // ACAL367
 import { lignesSensDePose, afficherSensDePose } from './orientationOmbre'; // ACAL552
 import { grilleSansEcartes } from './grilleRetenue'; // lot 13 (seuil) — la pose rognée est rendue, mémorisée et exportée telle que dessinée
-import { maxDuSolveur, phraseCouvertureMax, type MaxDuToit } from './cibleProduction'; // ACAL547, ACAL1903
+import { maxDuSolveur, panneauxQuiCouvrent, phraseCouvertureMax, type MaxDuToit } from './cibleProduction'; // ACAL547, ACAL1903
 import { heatmapAccessValues } from './shadingUi'; // ACAL552
 import { autreSensDe, causeDuPanVide, contourPanENU, mesurerPanVide, motifPenteNord, noterMotifPanVide, retraitApplique, type MotifPanVide } from './motifPanVide'; // ACAL549, ACAL1970
 import { cotesDePavage } from '../../lib/roofPro2';
@@ -185,11 +185,11 @@ export function pickVariantCards(result: MatrixV6Result | null | undefined): Var
   };
   const candidates: { id: VariantCardId; row: MatrixEvalV6 | null; reason: (r: MatrixEvalV6) => string }[] = [
     {
-      // ACAL547 — le plus petit nombre de panneaux qui atteint le besoin du balayage (≥ 100 %) ;
-      // c'est une ESTIMATION du navigateur (production annuelle ÷ besoin), dite telle quelle.
+      // ACAL547 — le plus petit n = ⌈besoin ÷ kWh par panneau⌉ qui tient (la ligne est plafonnée au nombre posé) ; à n égal,
+      // le meilleur rendement par panneau. ESTIMATION du navigateur, dite telle quelle.
       id: 'couvre-besoin',
-      row: pick((r) => r.pctOfTarget >= 100, (r) => -r.placedCount),
-      reason: (r) => `${r.placedCount} panneaux suffisent (estimation : ${Math.round(r.pctOfTarget)} % du besoin) à ${r.tiltDeg}°, ${r.layoutLabel}.`,
+      row: pick((r) => panneauxQuiCouvrent(r) != null, (r) => -(panneauxQuiCouvrent(r) as number) + r.annualKwh / r.placedCount / 1e7),
+      reason: (r) => { const n = panneauxQuiCouvrent(r) as number; return `${n} panneaux suffisent (estimation : ${Math.round((r.pctOfTarget * n) / r.placedCount)} % du besoin) à ${r.tiltDeg}°, ${r.layoutLabel}.`; },
     },
     {
       id: 'south-max',
@@ -215,15 +215,8 @@ export function pickVariantCards(result: MatrixV6Result | null | undefined): Var
     const key = variantRowKey(c.row);
     if (seen.has(key)) continue;
     seen.add(key);
-    cards.push({
-      id: c.id,
-      title: VARIANT_TITLES[c.id],
-      reason: c.reason(c.row),
-      count: c.row.placedCount,
-      kwc: c.row.kwc,
-      annualKwh: c.row.annualKwh,
-      row: c.row,
-    });
+    const n = c.id === 'couvre-besoin' ? (panneauxQuiCouvrent(c.row) as number) : c.row.placedCount, k = n / c.row.placedCount; // ACAL547 — son nombre, au rendement de la ligne
+    cards.push({ id: c.id, title: VARIANT_TITLES[c.id], reason: c.reason(c.row), count: n, kwc: c.row.kwc * k, annualKwh: c.row.annualKwh * k, row: c.row });
   }
   return cards;
 }
@@ -396,7 +389,7 @@ export interface Optimizer {
   clampNeeded: (n: number) => number;
   /** ACAL470 — énergie annuelle par panneau de la carte affichée et nombre qui tient ; null sans carte. */
   peindreCartePosee: (n: number) => void; // ACAL1900 — l'ERP : la carte au nombre de la pose TENUE rendue (renderCustomLayout)
-  etatCarte: () => { kwhParPanneau: number; tiennent: number; maxSens: MaxDuToit | null } | null; // ACAL1618, ACAL1903
+  etatCarte: () => { kwhParPanneau: number; tiennent: number; maxSens: MaxDuToit | null; estimation?: boolean } | null; // ACAL1618, ACAL1903
 }
 
 /** ACAL975 — la phrase « gain bifacial » d'une carte : VIDE pour une pose affleurante (la face arrière n'y est
@@ -1276,11 +1269,8 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
       azimuth: c.row.azimuthAxis === 'aligned' ? 'aligned' : 'south',
       margin: c.row.margin,
     };
-    ctx.pinned.add('family');
-    ctx.pinned.add('tilt');
-    ctx.pinned.add('orient');
-    ctx.pinned.add('azimuth');
-    ctx.pinned.add('margin');
+    for (const axe of ['family', 'tilt', 'orient', 'azimuth', 'margin'] as const) ctx.pinned.add(axe);
+    if (c.id === 'couvre-besoin') { ctx.neededPanels = c.count; ctx.neededAuto = false; } // lot 17 (ACAL547) — la carte pose SON nombre, comme « Panneaux nécessaires »
     ctx.useRecommended = false;
     liveResolveFlat();
     renderVariantCards(); // reflète la carte désormais sélectionnée
@@ -1764,7 +1754,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
     computeMatrixPvgis,
     clampNeeded,
     majChiffrage, peindreCartePosee, repeindreCarte, // ACAL1900, ACAL1914
-    etatCarte: () => (derniereCarte && derniereCarte.count > 0 && derniereCarte.annualKwh > 0 ? { kwhParPanneau: derniereCarte.annualKwh / derniereCarte.count, tiennent: dernierFit, get maxSens() { return maxSensCarte(); } } : null), // ACAL1903 — le solveur ne tourne qu'à la lecture
+    etatCarte: () => { const d = derniereCarte; if (!(d && d.count > 0 && d.annualKwh > 0)) return null; const { kwc, annualKwh: p } = chiffresDeLaPose(d, moduleDuPanActif(), prodServieAuKwc, partRaccordee()); const reel = !modeErp() ? null : prodServieAuKwc(kwc) != null ? p : p50ADate(etatEco(ctx).chiffrage); return { kwhParPanneau: (reel ?? d.annualKwh) / d.count, tiennent: dernierFit, estimation: reel == null, get maxSens() { const m = maxSensCarte(); return reel != null && m ? { n: m.n, ...(m.sens ? { sens: m.sens } : {}) } : m; } }; }, // ACAL1903 — le solveur ne tourne qu'à la lecture ; lot 17 (ACAL470, D-ACAL-86) : le rendement du chiffre PEINT (servi, sinon simulé), sinon « estimation »
   };
 }
 

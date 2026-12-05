@@ -434,7 +434,7 @@ describe('ACAL311 — consommation proposée par le serveur', () => {
       await new Promise((r) => { setTimeout(r, 1800) }) // un tic de sondage (1,5 s) : ouvrir sans toucher ne marque rien
       expect(within(barre).queryByRole('button')).toBeNull()
       fireEvent.pointerDown(document.body) // ACAL1661 — le geste précède la retouche
-      serializeLayout.mockReturnValue({ ...SCENE, result: { panels: 9 } })
+      serializeLayout.mockReturnValue({ ...SCENE, zones: [{ id: 'z1', neededAuto: false, neededPanels: 9 }] })
       await waitFor(() => expect(etat(barre)).toHaveTextContent('Modifications non enregistrées'), { timeout: 5000 })
       await userEvent.click(within(barre).getByRole('button', { name: 'Enregistrer le calepinage' }))
       await waitFor(() => expect(etat(barre)).toHaveTextContent(/^Enregistré à \d{2}:\d{2}$/))

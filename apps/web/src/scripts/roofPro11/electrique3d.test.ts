@@ -229,6 +229,25 @@ describe('ACAL1944 — chaîne servie ⇒ étiquette « Chaîne n » et pastille
     expect(groupe.children[0].position.z).toBeGreaterThan(7.4);
     expect(etiquettesChaines([]).children).toHaveLength(0);
   });
+  it('lot 18 — deux chaînes en rangées superposées : aucune étiquette ne recouvre les modules d’une autre chaîne', () => {
+    // Modules portrait 1,134 × 2,278 m (centres des points) ; chaîne 1 au nord (y = 2,4), chaîne 2 au sud (y = 0).
+    const L = 1.134, H = 2.278;
+    const rangee = (y: number) => [0, 1.2, 2.4, 3.6].map((x) => [x, y, 7] as const);
+    const chaines = [
+      { libelle: 'Chaîne 1', couleur: { r: 0, g: 0, b: 1 }, points: rangee(2.4) },
+      { libelle: 'Chaîne 2', couleur: { r: 1, g: 0, b: 0 }, points: rangee(0) },
+    ];
+    const pilules = etiquettesChaines(chaines).children;
+    const chevauche = (a: { x: number; y: number; l: number; h: number }, b: typeof a) =>
+      Math.abs(a.x - b.x) < (a.l + b.l) / 2 && Math.abs(a.y - b.y) < (a.h + b.h) / 2;
+    const rect = (e: THREE.Object3D) => ({ x: e.position.x, y: e.position.y, l: e.scale.x, h: e.scale.y });
+    pilules.forEach((e, i) => {
+      const autres = chaines.filter((_, j) => j !== i).flatMap((c) => c.points);
+      for (const p of autres) expect(chevauche(rect(e), { x: p[0], y: p[1], l: L, h: H })).toBe(false);
+    });
+    expect(chevauche(rect(pilules[0]), rect(pilules[1]))).toBe(false); // les deux pilules ne se recouvrent pas non plus
+    expect(pilules[1].position.x).toBeCloseTo(1.8, 9); // à l'aplomb de SA chaîne
+  });
   it('l’onduleur posé porte la pastille « Onduleur » ; les autres organes gardent leur cartouche', () => {
     const base = { lng: -7.6002, lat: 33.5001, altitudeM: null, source: 'saisie' as const };
     const ond = creerMarqueur({ ...base, id: 'o1', type: 'onduleur', label: '' }, ORIGINE).children[0];

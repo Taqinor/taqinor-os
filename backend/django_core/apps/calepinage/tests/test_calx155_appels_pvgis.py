@@ -588,7 +588,8 @@ class GainInclinaisonTest(unittest.TestCase):
 
     def test_mois_du_plan_inconnu_et_refus_nommes(self):
         from apps.calepinage.services import gain_inclinaison as gi
-        from apps.calepinage.services.pvgis_serie import PvgisIndisponible
+        from apps.calepinage.services.pvgis_serie import (
+            EntreeInvalide, PvgisIndisponible)
 
         irr = self._irradiation_mensuelle()
         irr[3]['irradiation_plan_kwh_m2'] = None
@@ -602,8 +603,20 @@ class GainInclinaisonTest(unittest.TestCase):
             {'lat': 33.5, 'lon': -7.6}, {'fenetre_annees': (2019, 2020)},
             None, compteur, {})
         self.assertIsNone(refuse['gain_pct'])
-        self.assertIn('hors ligne', refuse['motif_omission'])
         self.assertEqual(compteur['appels'], 0)
+        # Lot 18 — seul le gain manque : le motif le dit, jamais celui d'une
+        # simulation arrêtée (« aucune production n'est publiée »).
+        for erreur in (PvgisIndisponible(
+                "PVGIS est injoignable (URLError) : aucune production n'est "
+                'publiée.'), EntreeInvalide(
+                "La coordonnée « lat » est illisible : aucune production ne "
+                'peut être demandée.')):
+            motif = gi.demander(
+                ClientDeuxSeries({}, erreur=erreur), {'lat': 33.5, 'lon': -7.6},
+                {'fenetre_annees': (2019, 2020)}, None, {}, {})['motif_omission']
+            self.assertIn("gain d'inclinaison n'a pas pu être calculé", motif)
+            self.assertIn("La production publiée n'est pas touchée", motif)
+            self.assertNotIn('aucune production', motif)
         fichier = gi.demander(ClientDeuxSeries({}), {}, {}, {'points': []},
                               compteur, {})
         self.assertTrue(fichier['motif_omission'])
