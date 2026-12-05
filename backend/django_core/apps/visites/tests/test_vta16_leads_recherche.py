@@ -112,6 +112,19 @@ class LeadsRechercheTests(TestCase):
         self.assertEqual([ligne['id'] for ligne in resp.data['results']],
                          [self.lead.id])
 
+    def test_recherche_par_prenom_et_par_ville(self):
+        """Correction T2 — l'aide dit « nom, ville, téléphone » : le prénom
+        (« Leila ») et la ville (« Casablanca ») trouvaient 0 résultat."""
+        leila = Lead.objects.create(company=self.company, nom='Alaoui',
+                                    prenom='Leila', ville='Casablanca')
+        Lead.objects.create(company=self.autre, nom='Etranger',
+                            prenom='Leila', ville='Casablanca')
+        for terme in ('Leila', 'casablanca'):
+            resp = auth(self.bureau).get(URL, {'q': terme})
+            self.assertEqual(resp.status_code, 200, resp.content)
+            self.assertEqual([ligne['id'] for ligne in resp.data['results']],
+                             [leila.id], terme)
+
     def test_terme_vide_ne_renvoie_rien(self):
         for terme in ('', '   '):
             resp = auth(self.bureau).get(URL, {'q': terme})

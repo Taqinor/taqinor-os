@@ -1377,7 +1377,8 @@ class LeadsRechercheView(APIView):
             OpenApiParameter(
                 'q', {'type': 'string', 'pattern': MOTIF_SANS_NUL},
                 location=OpenApiParameter.QUERY,
-                description=('Terme recherche dans le nom OU le telephone. '
+                description=('Terme recherche dans le nom, le prenom, la '
+                             'ville OU le telephone. '
                              'Vide : aucun resultat (on n’enumere pas '
                              'l’annuaire).')),
             OpenApiParameter(
@@ -1410,12 +1411,14 @@ class LeadsRechercheView(APIView):
         if terme and '\x00' in terme:
             # Postgres refuse le caractère nul dans un littéral (500).
             raise ValidationError({'q': 'Caractère nul interdit.'})
-        # ACRM30 — bornée aux leads visibles de l'appelant.
+        # ACRM30 — bornée aux leads visibles de l'appelant. Correction T2 —
+        # l'aide dit « nom, ville, téléphone » : la ville est cherchée aussi.
         return Response({'results': crm_selectors.rechercher_leads_minimal(
             request.user.company,
             terme,
             limit=limite or 10,
-            user=request.user)})
+            user=request.user,
+            par_ville=True)})
 
 
 # AVIS29-30 (D-VIS-4) — signature du client et compte rendu PDF : actions
