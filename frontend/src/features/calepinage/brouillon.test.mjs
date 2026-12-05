@@ -736,6 +736,19 @@ test('ACAL1345 — trois pans : choisir le pan 2, le 3, revenir au 1 ne change p
   assert.notEqual(empreinteSansVue(manuel), empreinteSansVue({ ...manuel, pin: { lat: 34, lng: -7 } }))
 })
 
+test('ACAL1345 — écarts de 1e-10 à la re-sérialisation : même empreinte ; 1 cm ou un obstacle : empreinte différente', () => {
+  const doc = (dx, obstacles = []) => ({
+    version: 2, zones: [{ id: 'p1', vertices: [{ lat: 33.5 + dx, lng: -7.6 + dx }, { lat: 33.50001, lng: -7.6 }] }],
+    panneaux: [{ x: 12.345678 + dx, y: 3 }], obstacles,
+  })
+  assert.equal(empreinteSansVue(doc(1e-10)), empreinteSansVue(doc(0)), 'un écart de 1e-10 n’est pas une modification')
+  assert.notEqual(empreinteSansVue(doc(1e-5)), empreinteSansVue(doc(0)), 'au-delà de 1e-6, l’écart reste vu')
+  const panneauDeplace = doc(0)
+  panneauDeplace.panneaux[0].x += 0.01
+  assert.notEqual(empreinteSansVue(panneauDeplace), empreinteSansVue(doc(0)), 'un panneau déplacé de 1 cm')
+  assert.notEqual(empreinteSansVue(doc(0, [{ id: 'o1', x: 1, y: 2 }])), empreinteSansVue(doc(0)), 'un obstacle ajouté')
+})
+
 test('ACAL945 — estPanneReseau : vrai sans réponse ou ERR_NETWORK ; faux pour ECONNABORTED et toute réponse HTTP', () => {
   assert.equal(estPanneReseau(new Error('Network Error')), true)
   assert.equal(estPanneReseau({ code: 'ERR_NETWORK' }), true)

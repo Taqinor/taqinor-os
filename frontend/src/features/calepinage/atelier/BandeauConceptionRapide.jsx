@@ -26,7 +26,7 @@ export default function BandeauConceptionRapide({ calepinageId, onVerifier, rech
     try { await onVerifier?.() } finally { setEnCours(false) }
   }
   return (
-    <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-muted p-4"
+    <div className="cal-alerte-entiere mt-6 flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-muted p-4"
       role="status" data-testid="cal-conception-rapide">
       <p className="text-sm text-foreground">
         Conception rapide — à vérifier sur place{motif ? ` (${motif})` : ''}

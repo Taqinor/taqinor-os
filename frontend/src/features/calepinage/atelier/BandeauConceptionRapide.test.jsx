@@ -28,6 +28,7 @@ describe('BandeauConceptionRapide', () => {
     const bandeau = await screen.findByTestId('cal-conception-rapide')
     expect(bandeau).toHaveTextContent('Conception rapide — à vérifier sur place')
     expect(bandeau).toHaveTextContent(RAPIDE.etat_conception_motif)
+    expect(bandeau).toHaveClass('cal-alerte-entiere') // dans la bande d'alertes : le texte passe à la ligne
     fireEvent.click(screen.getByTestId('cal-conception-rapide-verifier'))
     await waitFor(() => expect(onVerifier).toHaveBeenCalledTimes(1))
     expect(calepinageApi.calepinages.get).toHaveBeenCalledWith(7)

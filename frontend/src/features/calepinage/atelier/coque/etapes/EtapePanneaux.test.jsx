@@ -1032,6 +1032,8 @@ describe('étape Panneaux — sur la carte', () => {
     expect(puce).not.toHaveTextContent('estimation')
     expect(puce).not.toHaveTextContent('kWh')
     expect(puce).toHaveTextContent('6,96 kWc') // seuls les panneaux et le kWc posés
+    // Une valeur en lettres peut passer à la ligne entre ses mots (la valeur chiffrée reste insécable).
+    expect(within(puce).getByText('au prochain enregistrement')).toHaveClass('cal-valeur-texte')
   })
 
   // T4-X9-006 — la phrase débordait de la bande (une case de chiffre, sans retour à la ligne) et disait « 4,4 kWc » quand
