@@ -1091,6 +1091,9 @@ describe('VisiteWizardPage — AVIS24 (calque photo précédente)', () => {
     const user = userEvent.setup()
     withProviders()
     const tuile = await screen.findByTestId('visite-slot-tableau_ouvert')
+    // L'emplacement vit dans l'onglet « Tableau électrique » : les onglets
+    // inactifs restent montés mais `hidden` (ACVI57) — on l'ouvre d'abord.
+    await user.click(screen.getByRole('tab', { name: 'Tableau électrique' }))
     await user.click(within(tuile).getByRole('button', { name: 'Ajouter une photo' }))
     expect(within(tuile).queryByTestId('calque-photo-precedente')).not.toBeInTheDocument()
     expect(within(tuile).queryByRole('button', { name: /photo précédente/ })).not.toBeInTheDocument()
@@ -1118,8 +1121,11 @@ describe('VisiteWizardPage — AVIS31 (signature du client + compte rendu PDF)',
   })
   afterEach(() => vi.restoreAllMocks())
 
+  // L'exemple du contrat sert une visite INCOMPLÈTE (`completude.complet:
+  // false`) : la barre AVIS22 offre alors « Voir ce qui manque », qui ouvre la
+  // MÊME page Vérifier (où vit le bloc signature) que « Vérifier et terminer ».
   async function ouvrirVerifier(user) {
-    await user.click(await screen.findByRole('button', { name: /vérifier et terminer/i }))
+    await user.click(await screen.findByRole('button', { name: /vérifier et terminer|voir ce qui manque/i }))
     return screen.findByTestId('visite-signature')
   }
 
