@@ -18,11 +18,13 @@ def _reglages_de_la_societe(company):
     CompanyProfile.get(company=company)
 
 
-def _absents_sans_mode_meteo():
+def _absents_sans_mode_meteo(agricole=False):
     """Bascule 15 — la société des fixtures n'a JAMAIS choisi son mode météo (réglage
     sans défaut, voulu : aucun chiffre inventé, refus nommé ``test_sans_mode_meteo_409_nomme``) :
     le plan par défaut d'un lead sans toit est REFUSÉ et le moteur le DIT (absent nommé et
     supposition ``plan_par_defaut_non_simule``) ; la production de la ville reste, celle des goldens."""
     from apps.calepinage.services.manquants_simulation import MOTIF_MODE_METEO_ABSENT
 
+    if agricole:  # le pompage n'a pas de plan par défaut : il suit sa pose (D-ACAL-46, moteur.py)
+        return {}
     return {'production_plan_par_defaut': 'plan par défaut refusé : %s' % MOTIF_MODE_METEO_ABSENT}

@@ -1237,7 +1237,8 @@ class MoteurUniqueTests(_emprunt(FigeageDevisAutoTests, 'setUp', '_patcher', '_u
         toit = (SimpleNamespace(empreinte='', plafond_panneaux=appel['plafond_toit'])
                 if 'plafond_toit' in appel else None)
         resultat = self._calculer(company, lead, toit=toit)
-        self.assertEqual((resultat.etat, resultat.absents), ('complet', _absents_sans_mode_meteo()), resultat.refus)
+        self.assertEqual((resultat.etat, resultat.absents),
+                         ('complet', _absents_sans_mode_meteo(nom.startswith('agr_'))), resultat.refus)
         etude_params = dict(resultat.etude_params)
         if appel.get('journal'):  # un appelant À JOURNAL fait ranger ses suppositions
             etude_params.update(cles_rapides(resultat.journal))
@@ -4286,11 +4287,15 @@ class PoseReelleTests(_emprunt(RelanceConceptionTests, '_relancer'), _emprunt(Fi
         return resultat, lue, simulee
 
     def test_niveau_14_la_facade_n_est_jamais_appelee_parite_intacte(self):
+        # Bascule 15 (REGLES_COURANTES = 15) : le niveau 14 est joué EXPLICITEMENT ; son jumeau au
+        # niveau 15 est ``test_niveau_15_pose_complete_production_de_la_simulation``.
+        from apps.ventes.domain.regles_calcul import REGLES_SENSIBILITES_1911 as quatorze
+
         company, lead = self._cas('res_facture_dirhams')
-        resultat, lue, simulee = self._calculer(company, lead, pose=self._pose(12))
+        resultat, lue, simulee = self._calculer(company, lead, niveau=quatorze, pose=self._pose(12))
         lue.assert_not_called()  # mutant « appeler la simulation au niveau 14 » : rouge
         simulee.assert_not_called()
-        temoin, _l, _s = self._calculer(company, lead, calepinage_id=None)
+        temoin, _l, _s = self._calculer(company, lead, niveau=quatorze, calepinage_id=None)
         self.assertEqual(_json(resultat.valeurs), _json(temoin.valeurs))
         self.assertEqual(resultat.valeurs['sans']['production_annuelle']['source'], 'moteur')
 
