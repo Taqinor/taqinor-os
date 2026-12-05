@@ -138,7 +138,13 @@ export default function PlanifierVisitePage() {
   }
 
   return (
-    <div className="page mx-auto max-w-[640px]" data-testid="planifier-colonne">
+    <div
+      className="page mx-auto max-w-[640px]"
+      /* AVIS333 (T2) — la règle non stratifiée `.page{max-width:1200px}` l'emporte sur la classe
+         Tailwind (mesuré 1136 px) : le plafond de 640 px se pose donc en style en ligne. */
+      style={{ maxWidth: 640 }}
+      data-testid="planifier-colonne"
+    >
       <PageHeader
         title="Planifier une visite"
         subtitle="Chercher le client, assigner, dater — sans ouvrir le CRM"
@@ -218,19 +224,20 @@ export default function PlanifierVisitePage() {
           )}
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-3">
-          <div>
-            <Label htmlFor="visite-gabarit">Type de visite</Label>
-            {/* AVIS333 (T2) — même contrôle que « Technicien » : le Select de ../../ui. */}
-            <Select value={gabarit} onValueChange={setGabarit}>
-              <SelectTrigger id="visite-gabarit">
-                <SelectValue placeholder="Type de visite" />
-              </SelectTrigger>
-              <SelectContent>
-                {TYPES_VISITE.map((t) => <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>)}
-              </SelectContent>
-            </Select>
-          </div>
+        <div>
+          <Label htmlFor="visite-gabarit">Type de visite</Label>
+          {/* AVIS333 (T2) — même contrôle ET même largeur (pleine colonne) que « Technicien ». */}
+          <Select value={gabarit} onValueChange={setGabarit}>
+            <SelectTrigger id="visite-gabarit">
+              <SelectValue placeholder="Type de visite" />
+            </SelectTrigger>
+            <SelectContent>
+              {TYPES_VISITE.map((t) => <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-2">
           <div>
             <Label htmlFor="visite-heure">Heure de début</Label>
             <Input
