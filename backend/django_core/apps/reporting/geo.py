@@ -37,7 +37,8 @@ TYPE_LEAD = 'lead'
 TYPE_CHANTIER = 'chantier'
 TYPE_INSTALLE = 'installe'
 TYPE_VISITE = 'visite'
-ALL_TYPES = {TYPE_LEAD, TYPE_CHANTIER, TYPE_INSTALLE, TYPE_VISITE}
+TYPE_VISITE_TERRAIN = 'visite_terrain'  # AVIS19 — calque des VisiteTerrain
+ALL_TYPES = {TYPE_LEAD, TYPE_CHANTIER, TYPE_INSTALLE, TYPE_VISITE, TYPE_VISITE_TERRAIN}
 
 
 def _co_filter(user):
@@ -172,10 +173,44 @@ def geo_points(request):
     # On n'expose que les visites portant un GPS exploitable, pour pouvoir les
     # situer sur la carte. Sources : visite technique du lead, pose prévue du
     # chantier, intervention terrain planifiée (GPS hérité du chantier).
+    # AVIS19 (D-VIS-2) — visites terrain planifiées : la VisiteTerrain est la
+    # source ; le GPS vient du lead. Même garde PII que le point lead. Calque
+    # propre (`visite_terrain`). Les leads qui ont une VisiteTerrain active
+    # n'ont plus leur point dérivé `visite-lead-` (pas de doublon).
+    leads_avec_visite = set()
+    if user.can_view_client_pii and (want(TYPE_VISITE) or want(TYPE_VISITE_TERRAIN)):
+        from apps.visites.selectors import visites_visibles
+        actives = (visites_visibles(user)
+                   .filter(statut__in=['brouillon', 'en_cours', 'a_refaire'],
+                           date_prevue__isnull=False,
+                           lead__gps_lat__isnull=False,
+                           lead__gps_lng__isnull=False)
+                   .select_related('lead'))
+        for vt in actives:
+            le = vt.lead
+            leads_avec_visite.add(le.pk)
+            if not want(TYPE_VISITE_TERRAIN):
+                continue
+            nom = f"{le.nom} {le.prenom or ''}".strip() or le.societe or '—'
+            points.append({
+                'id': f'visite-terrain-{vt.id}',
+                'type': TYPE_VISITE_TERRAIN,
+                'type_label': 'Visite terrain',
+                'statut': vt.statut,
+                'statut_label': vt.get_statut_display(),
+                'label': f"Visite — {nom}",
+                'lat': _point(le.gps_lat),
+                'lng': _point(le.gps_lng),
+                'date': vt.date_prevue.isoformat(),
+                'detail_path': f'/visites/{vt.id}',
+            })
+
     if want(TYPE_VISITE):
+
         # Visite technique d'un lead (non effectuée) avec GPS.
         lead_visits = (
             leads_vus.filter(visite_effectuee=False)
+            .exclude(pk__in=leads_avec_visite)
             .exclude(visite_prevue_le__isnull=True)
             .exclude(gps_lat__isnull=True)
             .exclude(gps_lng__isnull=True))
