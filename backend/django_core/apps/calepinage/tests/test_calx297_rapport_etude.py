@@ -642,6 +642,21 @@ class SyntheseTest(unittest.TestCase):
         self.assertIn('aucun contrôle non conforme', page)
         self.assertLessEqual(page.count('<tr>'), 12)
 
+    def test_la_synthese_en_anglais_traduit_et_utilise_le_point_decimal(self):
+        from apps.calepinage.services.rapport import synthese
+        res = resultat()
+        res['pose']['kwc'] = 10.725
+        page = synthese.html_de_section({'resultat': res, 'langue': 'en'})
+        self.assertIn('Peak power', page)
+        self.assertIn('10.725 kWc', page)
+        self.assertNotIn('10,725', page)
+        self.assertNotIn('Puissance crête', page)
+        self.assertIn('no non-compliant check', page)
+        vide = synthese.html_de_section(
+            {'resultat': resultat('exemple_vide'), 'langue': 'en'})
+        self.assertIn('not calculated', vide)
+        self.assertNotIn('non calculée', vide)
+
     def test_la_synthese_suit_la_garde_dans_le_rapport(self):
         page = html_du_rapport(NU, resultat=resultat(), site=SITE,
                                identite=IDENTITE, styles=STYLES)

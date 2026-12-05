@@ -17,6 +17,7 @@ from decimal import Decimal
 from html import escape
 
 from . import nombre_tel_que_servi, valeur_au_chemin
+from ..documents.libelles_document import libelle
 from .champs_lisibles import motif_lisible
 from .production import mention_borne_haute, texte_non_publie
 
@@ -44,18 +45,23 @@ def _present(resultat, chemin):
     return valeur if present else None
 
 
-def _valeur(valeur, motif=None, *, unite=''):
-    """La cellule : la valeur telle que servie, ou « non calculée » + motif."""
+def _valeur(valeur, motif=None, *, unite='', langue='fr'):
+    """La cellule : la valeur telle que servie, ou « non calculée » + motif.
+
+    Le séparateur décimal et le « non calculée » suivent ``langue`` ; le motif
+    servi par le moteur reste dans sa langue d'origine (voir
+    ``libelles_document``)."""
     if valeur is None:
-        texte = NON_CALCULEE
+        texte = libelle('syn_non_calculee', langue)
         if motif:
             texte += ' — %s' % escape(motif_lisible(str(motif)))  # ACAL1928
         return texte
-    return nombre_tel_que_servi(valeur) + unite
+    return nombre_tel_que_servi(valeur, langue) + unite
 
 
-def _ligne(libelle_, cellule):
-    return '<tr><th>%s</th><td>%s</td></tr>' % (escape(libelle_), cellule)
+def _ligne(code, cellule, langue='fr'):
+    return '<tr><th>%s</th><td>%s</td></tr>' % (
+        escape(libelle(code, langue)), cellule)
 
 
 #: ACAL1677 — le motif d'une ligne électrique vide quand l'onduleur manque.
@@ -92,13 +98,14 @@ def _motif_sans_onduleur(resultat):
     return '%s : %s' % (MOTIF_SANS_CHAINE, cause) if cause else MOTIF_SANS_CHAINE
 
 
-def _onduleurs(resultat):
+def _onduleurs(resultat, langue='fr'):
     liste = _liste_onduleurs(resultat)
     if not liste:
-        return _valeur(None, _motif_sans_onduleur(resultat))
+        return _valeur(None, _motif_sans_onduleur(resultat), langue=langue)
     return '<br>'.join(escape('%s × %s (%s kW)' % (
-        o.get('reference') or '—', nombre_tel_que_servi(o.get('nombre')),
-        nombre_tel_que_servi(o.get('taille_kw')))) for o in liste)
+        o.get('reference') or '—',
+        nombre_tel_que_servi(o.get('nombre'), langue),
+        nombre_tel_que_servi(o.get('taille_kw'), langue))) for o in liste)
 
 
 def _motif_sans_verdict(resultat):
@@ -110,44 +117,47 @@ def _motif_sans_verdict(resultat):
                 MOTIF_SANS_CHAINE)
 
 
-def _controles(resultat):
+def _controles(resultat, langue='fr'):
     verdicts = [v for v in (resultat.get('electrique') or {}).get('verdicts')
                 or () if isinstance(v, dict)]
     if not verdicts:
-        return _valeur(None, _motif_sans_verdict(resultat))
+        return _valeur(None, _motif_sans_verdict(resultat), langue=langue)
     faux = [str(v.get('libelle') or v.get('code') or '—') for v in verdicts
             if v.get('conforme') is False]
     if not faux:
-        return 'aucun contrôle non conforme'
+        return libelle('syn_aucun_controle', langue)
     return '<br>'.join(escape(libelle_) for libelle_ in faux)
 
 
-def _p50(total, cle='p50_kwh', unite=' kWh'):
+def _p50(total, cle='p50_kwh', unite=' kWh', langue='fr'):
     """``cle`` servie + la mention « borne haute » d'un résultat incomplet —
     le P50 ET le productible spécifique (ACAL1701 : P50 ÷ kWc, la même borne
     haute)."""
     p50 = _present(total, cle)
-    texte = _valeur(p50, unite=unite)
+    texte = _valeur(p50, unite=unite, langue=langue)
     mention = mention_borne_haute(total)
     if p50 is None or not mention:
         return texte
     return '%s<span class="detail">%s</span>' % (texte, escape(mention))
 
 
-def _quantile(total, cle, unite):
+def _quantile(total, cle, unite, langue='fr'):
     non_publie = texte_non_publie(total, cle)
     if non_publie is not None:
         return escape(non_publie)
     return _valeur(_present(total, cle), total.get('%s_motif' % cle),
-                   unite=unite)
+                   unite=unite, langue=langue)
 
 
-def _ecart(resultat):
+def _ecart(resultat, langue='fr'):
     validation = resultat.get('validation') or {}
     ecart = validation.get('ecart_pct')
     if ecart is None:
-        return _valeur(None, validation.get('avertissement'))
-    texte = '%s %%' % nombre_tel_que_servi(ecart)
+        # ACAL756 — le motif SERVI (``validation._bloc_vide`` le range sous
+        # ``motif``) ; ``avertissement`` n'est que le repli d'un ancien bloc.
+        return _valeur(None, validation.get('motif')
+                       or validation.get('avertissement'), langue=langue)
+    texte = '%s %%' % nombre_tel_que_servi(ecart, langue)
     verdict = validation.get('verdict')
     if verdict:
         texte += '<span class="detail">%s</span>' % escape(
@@ -155,16 +165,13 @@ def _ecart(resultat):
     return texte
 
 
-def _taux(autoconsommation, cle):
+def _taux(autoconsommation, cle, langue='fr'):
     bloc = autoconsommation if isinstance(autoconsommation, dict) else {}
     return _valeur(pourcentage(bloc.get(cle)), bloc.get('motif_absence'),
-                   unite=' %')
+                   unite=' %', langue=langue)
 
 
-_RENVOI_VOLUMES = 'voir les volumes mensuels de la section Pompage'
-
-
-def _ligne_volume(bloc, volumes, motif):
+def _ligne_volume(bloc, volumes, motif, langue='fr'):
     """Revue 12 — ``m3_jour_plat`` est le calcul PLAT (débit × heures) : il
     ignore l'irradiation et le plafond du forage. La synthèse n'imprime donc
     jamais un autre chiffre que la section Pompage (qui imprime
@@ -173,15 +180,18 @@ def _ligne_volume(bloc, volumes, motif):
     plat servi ⇒ le m³/jour plat, étiqueté comme tel (m3_mois_plat ÷ jours).
     """
     if not bloc or not volumes:
-        return _ligne('Volume pompé par jour', _valeur(None, motif))
+        return _ligne('syn_volume_jour', _valeur(None, motif, langue=langue),
+                      langue)
+    renvoi = libelle('syn_renvoi_volumes', langue)
     if volumes.get('plafond_atteint'):
-        return _ligne('Volume pompé par jour', NON_CALCULEE + ' — %s' % escape(
-            'plafond du forage atteint : ' + _RENVOI_VOLUMES))
+        return _ligne('syn_volume_jour', libelle(
+            'syn_non_calculee', langue) + ' — %s' % escape(
+            libelle('syn_plafond_atteint', langue) + renvoi), langue)
     if volumes.get('m3_mois_pvgis'):
-        return _ligne('Volume pompé', escape(_RENVOI_VOLUMES))
-    return _ligne(
-        'Volume pompé par jour (calcul plat : débit × heures de pompage)',
-        _valeur(volumes.get('m3_jour_plat'), unite=' m³/jour'))
+        return _ligne('syn_volume', escape(renvoi), langue)
+    return _ligne('syn_volume_jour_plat', _valeur(
+        volumes.get('m3_jour_plat'), unite=libelle('syn_m3_jour', langue),
+        langue=langue), langue)
 
 
 def _lignes_pompage(contexte, pose, pertes):
@@ -191,6 +201,7 @@ def _lignes_pompage(contexte, pose, pertes):
     dernier dimensionnement enregistré (``pompage_dernier``), TELS QUE
     SERVIS. Le m³/jour n'est servi que pour une pompe à COURBE
     (``views/pompage.py``) : absent, il est « non calculée », jamais estimé."""
+    langue = contexte.get('langue') or 'fr'
     bloc = (contexte.get('resultat_stocke') or {}).get('pompage_dernier') or {}
     pompe = bloc.get('pompe') if isinstance(bloc.get('pompe'), dict) else {}
     point = pompe.get('point_fonctionnement') or {}
@@ -199,22 +210,27 @@ def _lignes_pompage(contexte, pose, pertes):
                else {})
     motif = None if bloc else 'aucun dimensionnement de pompage enregistré'
     return [
-        _ligne('Puissance crête', _valeur(pose.get('kwc'), unite=' kWc')),
-        _ligne('Modules posés', _valeur(pose.get('total_modules'))),
-        _ligne('Débit au point de fonctionnement',
-               _valeur(point.get('debit_m3h'), motif, unite=' m³/h')),
-        _ligne('Hauteur manométrique totale (HMT)',
-               _valeur(hmt.get('hmt_m'), motif, unite=' m')),
-        _ligne_volume(bloc, volumes, motif),
+        _ligne('syn_kwc', _valeur(pose.get('kwc'), unite=' kWc',
+                                  langue=langue), langue),
+        _ligne('syn_modules', _valeur(pose.get('total_modules'),
+                                      langue=langue), langue),
+        _ligne('syn_debit', _valeur(point.get('debit_m3h'), motif,
+                                    unite=' m³/h', langue=langue), langue),
+        _ligne('syn_hmt', _valeur(hmt.get('hmt_m'), motif, unite=' m',
+                                  langue=langue), langue),
+        _ligne_volume(bloc, volumes, motif, langue),
         *([] if contexte.get('sans_simulation') else [
-            _ligne('Pertes totales', _valeur(pertes, unite=' %')),
-            _ligne('Contrôles électriques non conformes',
-                   _controles(contexte.get('resultat') or {}))]),
+            _ligne('syn_pertes', _valeur(pertes, unite=' %', langue=langue),
+                   langue),
+            _ligne('syn_controles',
+                   _controles(contexte.get('resultat') or {}, langue),
+                   langue)]),
     ]
 
 
 def html_de_section(contexte):
     """Le corps de la section ``synthese`` : au plus 12 lignes, une page."""
+    langue = contexte.get('langue') or 'fr'
     resultat = contexte.get('resultat') or {}
     pose = resultat.get('pose') or {}
     if contexte.get('pompage'):
@@ -225,20 +241,25 @@ def html_de_section(contexte):
     autoconso = resultat.get('autoconsommation')
     pertes = (resultat.get('cascade') or {}).get('total_pct')
     lignes = [
-        _ligne('Puissance crête', _valeur(pose.get('kwc'), unite=' kWc')),
-        _ligne('Modules posés', _valeur(pose.get('total_modules'))),
-        _ligne('Onduleurs', _onduleurs(resultat)),
-        _ligne('Production annuelle P50', _p50(total)),
-        _ligne('Production annuelle P90', _quantile(total, 'p90_kwh', ' kWh')),
-        _ligne('Productible spécifique',
-               _p50(total, 'specific_yield_kwh_kwc', ' kWh/kWc')),
-        _ligne('Ratio de performance (PR)',
-               _quantile(total, 'performance_ratio', '')),
-        _ligne('Pertes totales', _valeur(pertes, unite=' %')),
-        _ligne('Contrôles électriques non conformes', _controles(resultat)),
-        _ligne('Écart avec PVGIS', _ecart(resultat)),
-        _ligne('Couverture des besoins', _taux(autoconso, 'taux_couverture')),
-        _ligne('Autoconsommation',
-               _taux(autoconso, 'taux_autoconsommation')),
+        _ligne('syn_kwc', _valeur(pose.get('kwc'), unite=' kWc',
+                                  langue=langue), langue),
+        _ligne('syn_modules', _valeur(pose.get('total_modules'),
+                                      langue=langue), langue),
+        _ligne('syn_onduleurs', _onduleurs(resultat, langue), langue),
+        _ligne('syn_p50', _p50(total, langue=langue), langue),
+        _ligne('syn_p90', _quantile(total, 'p90_kwh', ' kWh', langue),
+               langue),
+        _ligne('syn_specifique', _p50(
+            total, 'specific_yield_kwh_kwc', ' kWh/kWc', langue), langue),
+        _ligne('syn_pr', _quantile(total, 'performance_ratio', '', langue),
+               langue),
+        _ligne('syn_pertes', _valeur(pertes, unite=' %', langue=langue),
+               langue),
+        _ligne('syn_controles', _controles(resultat, langue), langue),
+        _ligne('syn_ecart', _ecart(resultat, langue), langue),
+        _ligne('syn_couverture', _taux(autoconso, 'taux_couverture', langue),
+               langue),
+        _ligne('syn_autoconso',
+               _taux(autoconso, 'taux_autoconsommation', langue), langue),
     ]
     return '<table class="synthese generique">%s</table>' % ''.join(lignes)
