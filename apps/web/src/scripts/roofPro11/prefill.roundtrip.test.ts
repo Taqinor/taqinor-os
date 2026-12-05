@@ -543,7 +543,7 @@ describe('ACAL593 — les repères de chantier font l’aller-retour', () => {
 });
 
 describe('ACAL780 — les charges à venir (consumption.charges) font l’aller-retour', () => {
-  const VOITURE = { type: 'vehicule', km_par_jour: 30, kwh_par_100km: 16, fenetre_recharge: [22, 23, 0] };
+  const VOITURE = { type: 'vehicule', km_par_jour: 30, kwh_par_100km: 16, fenetre_recharge: [22, 23] };
   const ouvrirAvec = (charges?: unknown[]) => {
     const doc = documentRiche() as unknown as { consumption: Record<string, unknown> };
     if (charges) doc.consumption.charges = charges;
@@ -565,12 +565,17 @@ describe('ACAL780 — les charges à venir (consumption.charges) font l’aller-
   });
 
   it('chargeDepuisSaisie : 30 km, 16 kWh/100 km, 22-24 h ; un champ vide est refusé sans défaut', async () => {
-    const { chargeDepuisSaisie, estRefusCharge } = await import('./chargesAvenir');
+    const { chargeDepuisSaisie, estRefusCharge, fenetreDepuisTexte } = await import('./chargesAvenir');
     expect(chargeDepuisSaisie('vehicule', { km_par_jour: '30', kwh_par_100km: '16', fenetre_recharge: '22-24' })).toEqual(VOITURE);
     const refus = chargeDepuisSaisie('vehicule', { km_par_jour: '30', kwh_par_100km: '', fenetre_recharge: '22-24' });
     expect(estRefusCharge(refus) && refus.champ).toBe('kwh_par_100km');
     expect(chargeDepuisSaisie('pac', { puissance_kw: '6', cop: '3,2', heures_fonctionnement: '6-8' }))
-      .toEqual({ type: 'pac', puissance_kw: 6, cop: 3.2, heures_fonctionnement: [6, 7, 8] });
+      .toEqual({ type: 'pac', puissance_kw: 6, cop: 3.2, heures_fonctionnement: [6, 7] });
+    // la borne de fin est EXCLUE : « 22-24 » = 2 h, « 6-7 » = 1 h, « 22-2 » (minuit) = 4 h, « 7 » = 1 h
+    expect(fenetreDepuisTexte('22-24')).toEqual([22, 23]);
+    expect(fenetreDepuisTexte('6-7')).toEqual([6]);
+    expect(fenetreDepuisTexte('22-2')).toEqual([22, 23, 0, 1]);
+    expect(fenetreDepuisTexte('7')).toEqual([7]);
   });
 });
 
@@ -578,7 +583,7 @@ describe('ACAL780 — les charges à venir (consumption.charges) font l’aller-
 // n'est jamais une courbe nulle quand une facture est connue (socle de la session, sinon la
 // facture du lead servie à l'atelier, convertie comme la carte « Recommandation »).
 describe('ACAL1609 — charge seule ⇒ pas de base nulle', () => {
-  const VOITURE = { type: 'vehicule', km_par_jour: 30, kwh_par_100km: 16, fenetre_recharge: [22, 23, 0] };
+  const VOITURE = { type: 'vehicule', km_par_jour: 30, kwh_par_100km: 16, fenetre_recharge: [22, 23] };
   const ctxChargeSeule = (extra: Record<string, unknown>) => ({
     consCurve: emptyCurve(), consHandEdited: false, consAppliances: [], consDailyTarget: 0,
     consSeasonal: false, consSource: null, consCharges: [VOITURE], ...extra,

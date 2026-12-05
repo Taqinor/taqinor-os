@@ -499,7 +499,11 @@ class PlagesTest(unittest.TestCase):
             with self.subTest(ligne=ligne):
                 type_n = {'etapes': [dict(cascade['etapes'][0], perte_pct=lid['min'] / 2,
                                           entree={'ligne_retenue': ligne})], 'total_pct': None}
-                self.assertNotIn('lid', evaluer(type_n)['etapes'])
+                resultat = evaluer(type_n)
+                self.assertNotIn('lid', resultat['etapes'])
+                # ACAL1625 — aucune bande appliquée : le motif nomme la page LID
+                self.assertIn(lid['url'], resultat['motif_absence'])
+                self.assertTrue(resultat['motif_absence'].startswith('aucune bande sourcée'))
         sans_citation = {'bandes': [dict(lid, citation='')]}
         plages = evaluer(cascade, sans_citation)
         self.assertEqual(plages['etapes'], {})
