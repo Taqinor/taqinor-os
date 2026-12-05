@@ -51,6 +51,7 @@ import re
 
 from .parametres import ReglageInvalide
 from .preset_fm_ds_1_15 import PRESET_FM_DS_1_15
+from .valeurs import PREMIER_NUMERO
 
 #: La section des réglages que ce module porte (CAL45).
 SECTION = 'degagements'
@@ -319,7 +320,7 @@ def _retraits_par_arete(brut):
     propres, vus = [], set()
     for indice, entree in enumerate(brut):
         prefixe = f'{racine}[{indice}]'
-        ligne = f"Retrait d'arête n° {indice + 1}"
+        ligne = f"Retrait d'arête n° {indice + PREMIER_NUMERO}"
         if not isinstance(entree, dict):
             raise ReglageInvalide(
                 f"{ligne} : la saisie est illisible, ressaisissez-la.",
