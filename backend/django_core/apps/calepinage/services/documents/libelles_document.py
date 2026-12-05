@@ -359,6 +359,51 @@ for _code, _fr, _en in (
         ('cons_hypotheses', 'Hypothèses', 'Assumptions')):
     LIBELLES[_code] = {'fr': _fr, 'en': _en}
 
+# Libellés des sections Hors réseau et Pompage (ACAL833, ACAL834).
+for _code, _fr, _en in (
+        ('hr_defaillance', 'Défaillance annuelle (kWh)',
+         'Annual shortfall (kWh)'),
+        ('hr_heures', 'Heures défaillantes', 'Shortfall hours'),
+        ('hr_taux', 'Taux de défaillance', 'Shortfall rate'),
+        ('hr_soc', 'État de charge minimal (%)', 'Minimum state of charge (%)'),
+        ('hr_pire_mois', ' (mois le plus défavorable)', ' (worst month)'),
+        ('hr_defaillance_mois', 'Défaillance (kWh)', 'Shortfall (kWh)'),
+        ('hr_capacite_nominale', 'Capacité nominale (kWh)',
+         'Nominal capacity (kWh)'),
+        ('hr_jours_autonomie', "Jours d'autonomie", 'Days of autonomy'),
+        ('pmp_hmt_saisie', 'HMT saisie (m)', 'Entered TDH (m)'),
+        ('pmp_debit_souhaite', 'Débit souhaité (m³/h)', 'Desired flow (m³/h)'),
+        ('pmp_heures', 'Heures de pompage par jour', 'Pumping hours per day'),
+        ('pmp_reservoir', 'Réservoir (m³)', 'Tank (m³)'),
+        ('pmp_besoin', 'Besoin (m³/jour)', 'Demand (m³/day)'),
+        ('pmp_niveau_dynamique', 'Niveau dynamique (m)', 'Dynamic level (m)'),
+        ('pmp_denivele', 'Dénivelé (m)', 'Elevation difference (m)'),
+        ('pmp_pertes_lineaires', 'Pertes linéaires (m)', 'Linear losses (m)'),
+        ('pmp_pertes_singulieres', 'Pertes singulières (m)', 'Minor losses (m)'),
+        ('pmp_pression', 'Pression de service (m)', 'Service pressure (m)'),
+        ('pmp_hmt_retenue', 'HMT retenue (m)', 'Selected TDH (m)'),
+        ('pmp_hmt_source', 'Source de la HMT', 'TDH source'),
+        ('pmp_pompe', 'Pompe', 'Pump'),
+        ('pmp_pompe_kw', 'Puissance de la pompe (kW)', 'Pump power (kW)'),
+        ('pmp_point_debit', 'Point de fonctionnement : débit (m³/h)',
+         'Operating point: flow (m³/h)'),
+        ('pmp_point_hmt', 'Point de fonctionnement : HMT (m)',
+         'Operating point: TDH (m)'),
+        ('pmp_variateur', 'Variateur', 'Drive'),
+        ('pmp_variateur_insuffisant', 'Variateur insuffisant',
+         'Drive undersized'),
+        ('pmp_oui', 'oui', 'yes'),
+        ('pmp_non', 'non', 'no'),
+        ('pmp_volumes_absents', 'Volumes mensuels : non calculés.',
+         'Monthly volumes: not calculated.'),
+        ('pmp_volume', 'Volume (m³)', 'Volume (m³)'),
+        ('pmp_couverture', 'Couverture du besoin (%)', 'Demand coverage (%)'),
+        ('pmp_source_irradiation', "Source d'irradiation : %s.",
+         'Irradiation source: %s.'),
+        ('pmp_autonomie', 'Autonomie (jours)', 'Autonomy (days)'),
+        ('pmp_dimensionnement', 'Dimensionnement du %s.', 'Sizing of %s.')):
+    LIBELLES[_code] = {'fr': _fr, 'en': _en}
+
 
 class LibelleInconnu(KeyError):
     """Un code sans libellé : un défaut de CODE, jamais un blanc imprimé."""

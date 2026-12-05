@@ -525,6 +525,27 @@ class HorsReseauTest(unittest.TestCase):
         self.assertNotIn('Novembre (mois le plus défavorable)', page)
         self.assertNotIn('12 (mois le plus défavorable)', page)
 
+    def test_hors_reseau_et_pompage_suivent_la_langue(self):
+        from apps.calepinage.services.rapport import hors_reseau, pompage
+        res = resultat()
+        res['hors_reseau'] = copy.deepcopy(self.BLOC)
+        fr = hors_reseau.html_de_section({'resultat': res})
+        en = hors_reseau.html_de_section({'resultat': res, 'langue': 'en'})
+        self.assertIn('December (worst month)', en)
+        self.assertIn('Nominal capacity (kWh)', en)
+        self.assertIn('250.0', en)
+        self.assertNotIn('Défaillance', en)
+        self.assertIn('Décembre (mois le plus défavorable)', fr)
+        self.assertIn('250,0', fr)
+        contexte = {'resultat_stocke': copy.deepcopy(POMPAGE_STOCKE)}
+        pfr = pompage.html_de_section(contexte)
+        pen = pompage.html_de_section(dict(contexte, langue='en'))
+        self.assertIn('HMT retenue (m)', pfr)
+        self.assertIn('Selected TDH (m)', pen)
+        self.assertNotIn('HMT retenue', pen)
+        self.assertIn('<th>Feb.</th>', pen)
+        self.assertIn('<th>févr.</th>', pfr)
+
     def test_raccorde_la_section_est_absente(self):
         res = resultat()
         res['hors_reseau'] = dict(self.BLOC, defaillance_kwh=None)
