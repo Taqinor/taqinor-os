@@ -335,6 +335,26 @@ class OmbrageDiffusTest(SimpleTestCase):
         self.assertAlmostEqual(point['p_w'], 940.0)
         self.assertEqual(self.SERIE['points'][0]['gd_i_w_m2'], 100.0)
 
+    def test_lot21_sortie_identique_a_avant_l_optimisation(self):
+        # Valeurs capturées sur le code d'origine (lot 21) : égalité EXACTE.
+        from apps.calepinage.services.etapes import ombrage_diffus
+        from apps.calepinage.tests.test_calx147_chaine import serie_chiffree
+        contexte = self.contexte(0.917)
+        rendue, etape = ombrage_diffus.appliquer(serie_chiffree(), contexte)
+        self.assertEqual(etape['motif_omission'], '')
+        attendus = {
+            5: (91.28735, 611.93735, 2396.95859995),
+            7: (94.79029000000001, 597.88029, 2341.8970959299995),
+            11: (101.79616999999999, 648.8661699999999, 2541.6087878899993),
+            13: (105.29911, 690.39911, 2019.126167145286),
+            19: (115.80793, 783.1079299999999, None),
+            47: (164.84909, 1215.7490899999998, 4762.089185529999)}
+        for rang, attendu in attendus.items():
+            point = rendue['points'][rang]
+            self.assertEqual(
+                (point['gd_i_w_m2'], point['gi_w_m2'], point['p_w']), attendu)
+        self.assertEqual(etapes.energie_kwh(rendue), 156.6932348541853)
+
     def test_les_omissions_sont_nommees(self):
         from apps.calepinage.services.etapes import ombrage_diffus
         _s, sans = ombrage_diffus.appliquer(self.SERIE, self.contexte(None))
