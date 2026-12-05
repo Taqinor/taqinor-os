@@ -379,8 +379,9 @@ describe('ACAL311 — consommation proposée par le serveur', () => {
     const bouton = await screen.findByTestId('cal-resynchroniser-devis')
     await waitFor(() => expect(bouton).toBeEnabled())
     expect(initRoofToolPro8).not.toHaveBeenCalled()
-    // Rien n'a changé et la dernière version est connue : l'état seul, sans bouton « Enregistrer le calepinage ».
-    expect(screen.queryByRole('button', { name: /Enregistrer le calepinage/ })).toBeNull()
+    // Carte absente : la scène n'a jamais été lue (jamais hydratée), le bouton « Enregistrer le calepinage » est donc GARDÉ
+    // (D-ACAL-180 ne le masque qu'une scène lue et propre) — mais désactivé, rien n'est à écrire.
+    expect(screen.getByRole('button', { name: /Enregistrer le calepinage/ })).toBeDisabled()
     await userEvent.click(bouton)
     const refus = await screen.findByTestId('cal-devis-refus')
     expect(refus.textContent).toContain(MESSAGE_ENREGISTREMENT_ECHOUE)

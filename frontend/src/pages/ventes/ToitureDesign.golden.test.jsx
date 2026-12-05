@@ -82,8 +82,14 @@ async function bootEtDom(ui, { coque = false } = {}) {
     })
 }
 
+// Le sondage de la garde de sortie (ToitureDesign, toutes les 1500 ms) rappelle `serializeLayout` :
+// sur une CI chargée, un boot de plus de 1,5 s en ajoutait des appels au journal. Le golden fige le
+// boot, pas le sondage : cet intervalle-là n'est pas armé (les autres le restent).
+let sondageEcarte = null
 beforeEach(() => {
   vi.clearAllMocks()
+  const vraiSetInterval = window.setInterval.bind(window)
+  sondageEcarte = vi.spyOn(window, 'setInterval').mockImplementation((fn, ms, ...args) => (ms === 1500 ? 0 : vraiSetInterval(fn, ms, ...args)))
   journalApi.length = 0
   delete window.__taqinorRoofBooted
   brancherBoot({
@@ -91,7 +97,7 @@ beforeEach(() => {
     recommencerDepuisTraceClient,
   })
 })
-afterEach(() => { cleanup(); vi.clearAllMocks() })
+afterEach(() => { cleanup(); sondageEcarte?.mockRestore(); vi.clearAllMocks() })
 
 describe('ToitureDesign — GOLDEN des trois modes (SPL194)', () => {
   it('mode lead : DOM + journal du builder', async () => {

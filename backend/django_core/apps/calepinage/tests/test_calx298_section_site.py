@@ -126,7 +126,7 @@ class HorizonTest(unittest.TestCase):
     def test_un_profil_publie_imprime_son_origine_et_sa_hauteur(self):
         html = html_de_section(contexte(resultat_de_base()))
         self.assertIn("Profil d&#x27;horizon", html)
-        self.assertIn('dem_pvgis', html)
+        self.assertIn('modèle de terrain de PVGIS', html)
         self.assertIn('hauteur maximale 8,5°', html)
         self.assertNotIn(escape(MENTION_HORIZON_ABSENT), html)
 
