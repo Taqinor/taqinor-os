@@ -1,0 +1,1 @@
+{"id":"T1-F1-012","tour":1,"etape":"rejeu","verdict":"confirme","par":"acc (rejoueur neuf, independant de F1)","preuve":"T1/acceptation-avis.md ### AVIS20 : file hors ligne non videe au demarrage a froid en ligne (37 s, evenements declenches a la main) ; cause lue par la consolidation : lib/offlineOutbox.js::flushModuleOutboxes saute toute file jamais ouverte dans la page"}
