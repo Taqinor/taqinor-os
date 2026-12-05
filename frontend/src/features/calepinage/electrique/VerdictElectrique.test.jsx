@@ -1308,6 +1308,25 @@ describe('EtapeElectrique — étape guidée de la coque (maquette Électrique)'
       expect(screen.queryByTestId('cal-elec-batterie-inapplicable')).toBeNull()
     })
 
+    it('onduleur hybride : la carte Batterie (absente de la maquette) est rangée APRÈS le Schéma, jamais entre l’onduleur et les contrôles', async () => {
+      servirEtape({ e: entreeAvec({ hybride: true, batterie: { packs: 2, strategie: 'autoconsommation' } }) })
+      rendreEtape()
+      await screen.findByTestId('cal-elec-batterie')
+      const ecran = screen.getByTestId('cal-etape-electrique-ecran')
+      const blocs = [...ecran.children].map((n) => n.getAttribute('data-testid'))
+      expect(blocs.indexOf('cal-elec-schema-voir')).toBeGreaterThan(-1)
+      expect(blocs.indexOf('cal-elec-batterie')).toBeGreaterThan(blocs.indexOf('cal-elec-schema-voir'))
+      // La feuille de style range aussi la carte sous le Schéma (l'ordre visuel est celui de `order`).
+      const { readFileSync } = await import('node:fs')
+      const css = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/53-etape-electrique.css`, 'utf8')
+      const ordre = (re) => Number(re.exec(css)?.[1])
+      const schema = ordre(/^\.cel-schema \{ order: (\d+); \}/m)
+      const batterie = ordre(/^\.cel-batterie \{ order: (\d+); \}/m)
+      const avances = ordre(/^\.cel-avances \{ order: (\d+); \}/m)
+      expect(batterie).toBeGreaterThan(schema)
+      expect(avances).toBeGreaterThan(batterie)
+    })
+
     it('onduleur hybride : sélecteur « Aucune » par défaut, candidats sans prix ; le choix envoie l’objet batterie COMPLET', async () => {
       servirEtape({ e: entreeAvec({ hybride: true, batterie: { packs: 2, strategie: 'autoconsommation' } }) })
       rendreEtape()

@@ -64,7 +64,9 @@
 .cel-onduleur { order: 1; }
 .cel-pret-bons { order: 2; }
 .cel-schema { order: 3; }
-.cel-avances { order: 4; }
+/* Le sélecteur de batterie (absent de la maquette) est en zone secondaire : sous le Schéma, avant les réglages avancés. */
+.cel-batterie { order: 4; }
+.cel-avances { order: 5; }
 .cel-pret-carte {
   display: flex;
   flex-direction: column;
