@@ -1194,3 +1194,17 @@ describe('VisiteWizardPage — AVIS31 (signature du client + compte rendu PDF)',
     expect(getCompteRenduPdf).toHaveBeenCalledWith('7')
   })
 })
+
+/* Tour 1 du L5 visites — lane terrain. Chaque bloc nomme sa tâche. */
+describe('VisiteWizardPage — AVIS55 (barre d’actions au-dessus de la barre d’onglets)', () => {
+  const EXEMPLE = documentContrat('visites', 'visite_terrain').exemple
+
+  it('la barre basse porte le décalage de la barre d’onglets (jamais bottom-0 nu sur mobile) et la page sa réserve', async () => {
+    getVisite.mockResolvedValue({ data: { ...EXEMPLE, statut: 'brouillon' } })
+    const { container } = withProviders()
+    const barre = await screen.findByTestId('visite-barre-terminer')
+    expect(barre.className).toContain('max-[768px]:bottom-[calc(var(--tabbar-h,53px)+env(safe-area-inset-bottom,0px))]')
+    expect(container.querySelector('.page').className)
+      .toContain('max-[768px]:pb-[calc(var(--tabbar-h,53px)+8rem)]')
+  })
+})

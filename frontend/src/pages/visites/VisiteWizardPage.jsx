@@ -48,6 +48,12 @@ import SignatureClientBloc from './SignatureClientBloc'
 import { openPdfBlob, openPdfInGesture } from '../../utils/pdfBlob'
 import { frenchError } from '../../lib/frenchError'
 
+// AVIS55 — sur mobile (≤ 768 px) la barre d'onglets de l'appli (`.bottom-tabbar`,
+// ~53 px + zone de sécurité iOS) occupe le bas de l'écran : les barres d'actions
+// de la visite se posent AU-DESSUS (z-index seul n'y suffit pas : le toucher
+// partait vers « Ma journée »). Le jeton `--tabbar-h` prime s'il est posé.
+const DECALAGE_TABBAR = 'max-[768px]:bottom-[calc(var(--tabbar-h,53px)+env(safe-area-inset-bottom,0px))]'
+
 // Une tuile photo — état/motif/guide TOUJOURS tels que renvoyés par le
 // serveur, jamais reformulés ici (RÈGLE fondateur : erreurs/motifs = texte
 // serveur exact).
@@ -392,7 +398,7 @@ export default function VisiteWizardPage() {
   const lienRapide = 'inline-flex min-h-12 flex-1 items-center justify-center gap-1.5 rounded-md border border-border px-3 text-sm font-medium'
 
   return (
-    <div className="page max-w-[820px] pb-28">
+    <div className="page max-w-[820px] pb-28 max-[768px]:pb-[calc(var(--tabbar-h,53px)+8rem)]">
       <PageHeader
         title={titre}
         subtitle={(estVisitePointEau(visite) || estVisiteCi(visite))
@@ -651,7 +657,7 @@ export default function VisiteWizardPage() {
 
       {!lectureSeule && termineeEnFile && (
         <div
-          className="fixed inset-x-0 bottom-0 z-[var(--z-sticky-raised)] space-y-1 border-t border-border bg-background p-3 text-sm"
+          className={`fixed inset-x-0 bottom-0 ${DECALAGE_TABBAR} z-[var(--z-sticky-raised)] space-y-1 border-t border-border bg-background p-3 text-sm`}
           data-testid="visite-terminee-en-file"
         >
           <p>Visite terminée sur l’appareil — elle partira au bureau d’études au retour du réseau.</p>
@@ -664,7 +670,7 @@ export default function VisiteWizardPage() {
         // Rejeu CSV11 (390 px) : la barre d'onglets de l'app (`--z-sticky`)
         // peinte par-dessus avalait l'action — elle prime (cran `.gen-actions-sticky`, MB6).
         <div
-          className="fixed inset-x-0 bottom-0 z-[var(--z-sticky-raised)] space-y-2 border-t border-border bg-background p-3"
+          className={`fixed inset-x-0 bottom-0 ${DECALAGE_TABBAR} z-[var(--z-sticky-raised)] space-y-2 border-t border-border bg-background p-3`}
           data-testid="visite-barre-terminer"
           data-etape={verifier ? 'verifier' : etape}
         >
