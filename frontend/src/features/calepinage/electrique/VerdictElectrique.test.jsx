@@ -63,6 +63,9 @@ import {
 } from './VerdictElectrique.helpers'
 import LIBELLES_CODES from './libellesCodesVerdict.json'
 import { provenanceLiaisonDc } from './resumeRaccordement'
+import { pointsServis } from '../commun/PretAEnvoyer.helpers'
+
+const TERRE_SERVIE = 'prise de terre non fournie au marché : la justification de continuité de la terre existante reste à cocher'
 
 /* D-ACAL-177 : tous les panneaux de l'atelier vivent dans UN module (un seul chunk en production). Sous vitest, sa
    première transformation (une soixantaine de panneaux) dépasse le délai d'un `findBy` : on la paie ici, une fois. */
@@ -931,10 +934,16 @@ describe('EtapeElectrique — étape guidée de la coque (maquette Électrique)'
   const dossierAvecPoints = () => {
     const [ok, dossier] = dossierBloquant()
     const servi = structuredClone(exempleContrat('calepinage', 'calepinage_pret_a_envoyer', 'exemple_points').controle)
-    servi.points[0].phrase = 'Continuité de la terre existante à justifier (terre.justification_continuite)'
+    // Lot 15 — la phrase que `electrique.py::_motifs_de_la_terre` sert aujourd'hui (ACAL1540 : plus de clé finale).
+    servi.points[0].phrase = TERRE_SERVIE
     servi.cause = servi.points[0].phrase
     return [ok, { ...dossier, ...servi }]
   }
+
+  it('Lot 15 — garde : une clé interne finale encore servie est retirée du point, le reste de la phrase intact', () => {
+    const [point] = pointsServis({ points: [{ code: 'X', phrase: `${TERRE_SERVIE} (terre.justification_continuite)` }] })
+    expect(point.phrase).toBe(TERRE_SERVIE)
+  })
 
   it('T4-U4-007 — le « ? » de « Dossier électrique » lit les points SERVIS, sans la clé interne finale', async () => {
     servirEtape({ p: pret(dossierAvecPoints()) })
@@ -946,11 +955,10 @@ describe('EtapeElectrique — étape guidée de la coque (maquette Électrique)'
     const bulle = await screen.findByTestId('cal-pret-points-dossier')
     expect(bulle).toHaveAttribute('data-source', 'servi')
     expect(bulle).toHaveTextContent('Ce qui bloque :')
-    expect(within(bulle).getByRole('listitem')).toHaveTextContent(
-      'Continuité de la terre existante à justifier — Compléter la check-list de terre')
+    expect(within(bulle).getByRole('listitem')).toHaveTextContent(`${TERRE_SERVIE} — Compléter la check-list de terre`)
     expect(document.body).not.toHaveTextContent('terre.justification_continuite')
     // la cause (= phrase du premier point) n'est pas dite une seconde fois
-    expect(document.body.textContent.split('Continuité de la terre existante à justifier').length - 1).toBe(1)
+    expect(document.body.textContent.split(TERRE_SERVIE).length - 1).toBe(1)
     expect(calepinageApi.calepinages.evaluerElectrique.mock.calls.length).toBe(appelsAvant)
     cleanup()
   })
