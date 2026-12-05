@@ -309,6 +309,37 @@ describe('VisiteMesuresForm — AVIS328 (Oui / Non en boutons, champs sans objet
     }
   })
 
+  it('AVIS328 (T2) : champ masqué après saisie → vidé, `null` envoyé UNE fois puis plus jamais', async () => {
+    patchVisiteMesures.mockResolvedValue({ data: {} })
+    const user = userEvent.setup()
+    pompe({ pompe_presente: true })
+    await user.type(screen.getByLabelText(/Puissance de la pompe actuelle/), '5')
+    const question = screen.getByRole('group', { name: 'Une pompe est-elle déjà installée ?' })
+    await user.click(within(question).getByRole('button', { name: 'Non' }))
+    await user.click(screen.getByRole('button', { name: /enregistrer les mesures/i }))
+    const premier = patchVisiteMesures.mock.calls.at(-1)[2]
+    expect(premier.pompe_actuelle_cv).toBeNull()
+    expect(premier.pompe_presente).toBe(false)
+    await user.click(screen.getByRole('button', { name: /enregistrer les mesures/i }))
+    const second = patchVisiteMesures.mock.calls.at(-1)[2]
+    expect(Object.hasOwn(second, 'pompe_actuelle_cv')).toBe(false)
+    // Réaffichés par « Oui », les champs sont VIDES (jamais l'ancien « 5 »).
+    await user.click(within(question).getByRole('button', { name: 'Oui' }))
+    expect(screen.getByLabelText(/Puissance de la pompe actuelle/)).toHaveValue(null)
+  })
+
+  it('AVIS328 (T2) : passer de Non à Oui dans le groupe n\'enregistre rien ; sortir du groupe enregistre une fois', async () => {
+    patchVisiteMesures.mockResolvedValue({ data: {} })
+    const user = userEvent.setup()
+    pompe({ pompe_presente: true })
+    const question = screen.getByRole('group', { name: 'Une pompe est-elle déjà installée ?' })
+    await user.click(within(question).getByRole('button', { name: 'Non' }))
+    await user.click(within(question).getByRole('button', { name: 'Oui' }))
+    expect(patchVisiteMesures).not.toHaveBeenCalled()
+    await user.click(screen.getByLabelText(/Puissance de la pompe actuelle/))
+    await vi.waitFor(() => expect(patchVisiteMesures).toHaveBeenCalledTimes(1))
+  })
+
   it('tri-état : « Oui » / « Non » en boutons ≥ 48 px, « Effacer » revient à « pas encore relevé »', async () => {
     const user = userEvent.setup()
     render(<VisiteMesuresForm visiteId={7} categorie="local_onduleur" libelle="Local" valeurs={{}} onSaved={() => {}} />)

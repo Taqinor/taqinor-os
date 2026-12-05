@@ -783,6 +783,11 @@ export function formDepuisValeurs(schema, valeurs) {
   return out
 }
 
+// Le champ est-il masqué par `masqueSi` pour ces valeurs de formulaire ?
+export function estMasque(champ, form) {
+  return Boolean(champ.masqueSi && form?.[champ.masqueSi[0]] === champ.masqueSi[1])
+}
+
 export function valeurVersPayload(champ, v) {
   if (champ.type === 'tribool') return v === 'oui' ? true : v === 'non' ? false : null
   if (champ.type === 'bool') return Boolean(v)
@@ -803,11 +808,16 @@ export function valeurVersPayload(champ, v) {
   return v
 }
 
-export function payloadDepuisForm(schema, form) {
+// AVIS328 (T2) — un champ masqué (`masqueSi`) n'est pas envoyé du tout, SAUF une fois :
+// `aEffacer` (ensemble de clés) porte les champs qui viennent de se masquer ; ils partent
+// à `null` pour que le serveur oublie l'ancienne valeur, puis l'appelant les retire.
+export function payloadDepuisForm(schema, form, aEffacer) {
   const out = {}
   for (const champ of schema) {
-    // AVIS328 (T2) — un champ masqué (`masqueSi`) n'est pas envoyé du tout.
-    if (champ.masqueSi && form?.[champ.masqueSi[0]] === champ.masqueSi[1]) continue
+    if (champ.masqueSi && form?.[champ.masqueSi[0]] === champ.masqueSi[1]) {
+      if (aEffacer?.has(champ.key)) out[champ.key] = null
+      continue
+    }
     out[champ.key] = valeurVersPayload(champ, form?.[champ.key])
   }
   return out

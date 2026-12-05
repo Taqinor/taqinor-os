@@ -20,7 +20,7 @@ import { toast, useConfirmDialog } from '../../ui/confirm'
 import { formatNumber } from '../../lib/format'
 import {
   GABARIT_CI, MOTIFS_NON_RELEVE, schemaMesures, cleNonReleve, formDepuisValeurs,
-  payloadDepuisForm, nouvelleLigne, nonRelevesDeCategorie,
+  payloadDepuisForm, nouvelleLigne, nonRelevesDeCategorie, estMasque,
 } from './visiteHelpers'
 
 // Un champ scalaire (texte, nombre, case, tri-état, liste de choix, date,
@@ -211,6 +211,8 @@ export default function VisiteMesuresForm({
   const enCours = useRef(0)
   const chaine = useRef(Promise.resolve())
   const dernier = useRef(null)
+  // AVIS328 (T2) — champs qui viennent de se masquer : `null` part UNE fois, puis plus rien.
+  const aEffacer = useRef(new Set())
   const [garde, setGarde] = useState(false)
   useEffect(() => () => {
     const jeton = moi.current
@@ -266,6 +268,14 @@ export default function VisiteMesuresForm({
   const setChamp = (key, v) => {
     setForm((prev) => {
       const suite = { ...prev, [key]: v }
+      // AVIS328 (T2) — un champ qui devient masqué est vidé (jamais une valeur fantôme
+      // relue à l'écran « Vérifier ») et son `null` est mémorisé pour le prochain envoi.
+      for (const c of schema) {
+        if (estMasque(c, suite) && !estMasque(c, prev)) {
+          suite[c.key] = ''
+          aEffacer.current.add(c.key)
+        }
+      }
       // AVIS328 — cocher « non mesurable » vide le champ qu'elle coupe.
       if (v === true) for (const c of schema) if (c.desactiveSi === key) suite[c.key] = ''
       return suite
@@ -314,7 +324,7 @@ export default function VisiteMesuresForm({
   }
 
   const payload = (formCourant = form) => {
-    const out = payloadDepuisForm(schema, formCourant)
+    const out = payloadDepuisForm(schema, formCourant, aEffacer.current)
     if (ci) {
       // Les états « non relevé » partent TELS QUELS (motif vide compris : le
       // serveur répond « Motif requis »).
@@ -343,10 +353,11 @@ export default function VisiteMesuresForm({
   // AVIS327 — une écriture à la fois ; la charge utile est figée à l'appel.
   const enregistrer = (formCourant, silencieux = false) => {
     const corps = payload(formCourant)
+    const efface = [...aEffacer.current]
     modifie.current = false
     enCours.current += 1
     suivre()
-    const envoi = chaine.current.then(() => envoyer(corps, silencieux))
+    const envoi = chaine.current.then(() => envoyer(corps, silencieux, efface))
     chaine.current = envoi
     return envoi.finally(() => { enCours.current -= 1; suivre() })
   }
@@ -357,10 +368,14 @@ export default function VisiteMesuresForm({
   const surSortieChamp = (e) => {
     const t = e.target
     const champ = t.tagName !== 'BUTTON' || t.getAttribute('role') || t.hasAttribute('aria-pressed')
+    // AVIS328 (T2) — Oui / Non / Effacer forment UN champ : passer de l'un à l'autre n'est pas
+    // en sortir ; l'enregistrement part quand le focus quitte le groupe (comme tout champ).
+    const groupe = t.closest?.('[role="group"]')
+    if (groupe && e.relatedTarget && groupe.contains(e.relatedTarget)) return
     if (champ && !lectureSeule && modifie.current && e.relatedTarget?.type !== 'submit') enregistrer(form, true)
   }
 
-  const envoyer = async (corps, silencieux) => {
+  const envoyer = async (corps, silencieux, efface = []) => {
     setSaving(true)
     setErreurs({})
     setSynchro({ etat: 'envoi' })
@@ -368,6 +383,8 @@ export default function VisiteMesuresForm({
       // VTA10 — même appel, mais via le branchement offline : hors réseau
       // l'op part dans la file de module `visites` et on le DIT.
       const res = await enregistrerMesures(visiteId, categorie, corps, baseUpdatedAt)
+      // Le `null` d'un champ masqué est parti (ou est dans la file) : il n'est plus renvoyé.
+      for (const cle of efface) aEffacer.current.delete(cle)
       if (res.queued) {
         setSynchro({ clientOpId: res.clientOpId })
         if (!silencieux) toast.success('Mesures mises en file — elles partiront au retour du réseau.')

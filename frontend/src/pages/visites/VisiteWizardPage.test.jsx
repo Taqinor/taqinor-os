@@ -1533,6 +1533,23 @@ describe('VisiteWizardPage — AVIS326 (fin de visite)', () => {
     expect(screen.getByTestId('verifier-local_onduleur')).toHaveTextContent(/Largeur du mur[^:]* : —/)
   })
 
+  it('AVIS328 (T2) : Vérifier ne relit pas un champ masqué et liste la question Oui/Non', async () => {
+    getVisite.mockResolvedValue({
+      data: {
+        ...COMPLETE,
+        gabarit: 'point_eau',
+        checklist: [{ categorie: 'pompe_existante', libelle: 'Pompe existante', slots: [] }],
+        mesures: { pompe_existante: { pompe_presente: false, pompe_actuelle_cv: 5 } },
+      },
+    })
+    const user = userEvent.setup()
+    withProviders()
+    await user.click(await screen.findByRole('button', { name: /vérifier et terminer/i }))
+    const bloc = await screen.findByTestId('verifier-pompe_existante')
+    expect(bloc).toHaveTextContent('Une pompe est-elle déjà installée ? : Non')
+    expect(bloc).not.toHaveTextContent('Puissance de la pompe actuelle')
+  })
+
   it('« Terminer » réussi : agrégat relu, écran de fin, visite suivante, lecture seule', async () => {
     getVisite.mockResolvedValueOnce({ data: COMPLETE })
       .mockResolvedValue({ data: { ...COMPLETE, statut: 'terminee', modifiable: false } })

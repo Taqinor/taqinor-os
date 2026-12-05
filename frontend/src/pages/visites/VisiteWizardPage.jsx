@@ -41,7 +41,7 @@ import {
   ETAT_SLOT_LABEL, ETAT_SLOT_TONE, STATUT_VISITE_LABEL,
   libelleCreneau, etapeTerrain, ligneQualification, geoUrl, mapsUrl,
   finCreneau, heureServeur, schemaMesures, valeurReleve, trierParHeure,
-  libellesServis,
+  libellesServis, estMasque, formDepuisValeurs,
 } from './visiteHelpers'
 import VisiteMesuresForm from './VisiteMesuresForm'
 import VisiteClientDevisPanel from './VisiteClientDevisPanel'
@@ -303,13 +303,16 @@ function SlotTile({
 // vide → « — ». Les champs de type pièce/liste ne sont pas relus ligne à ligne.
 function lignesValeurs(c, visite) {
   const valeurs = visite.mesures?.[c.categorie] ?? {}
-  return schemaMesures(c.categorie, visite.gabarit)
-    .filter((ch) => ['number', 'text', 'bool', 'select'].includes(ch.type))
+  const schema = schemaMesures(c.categorie, visite.gabarit)
+  const form = formDepuisValeurs(schema, valeurs)
+  // AVIS328 (T2) — un champ masqué (« pas de pompe ») n'est pas relu ; la question Oui/Non l'est.
+  return schema
+    .filter((ch) => ['number', 'text', 'bool', 'select', 'tribool'].includes(ch.type) && !estMasque(ch, form))
     .map((ch) => {
       const v = valeurs[ch.key]
       let texte
       if (v === null || v === undefined || v === '') texte = '—'
-      else if (ch.type === 'bool') texte = v ? 'Oui' : 'Non'
+      else if (ch.type === 'bool' || ch.type === 'tribool') texte = (v === true || v === 'oui') ? 'Oui' : 'Non'
       else if (ch.type === 'select') texte = ch.options?.find((o) => o.value === v)?.label ?? String(v)
       else texte = valeurReleve(v, ch.unite === '°' ? '' : ch.unite) + (ch.unite === '°' ? '°' : '')
       return { cle: ch.key, texte: `${ch.label} : ${texte}` }
