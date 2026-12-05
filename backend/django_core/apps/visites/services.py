@@ -349,9 +349,14 @@ def pointer_arrivee(visite, lat=None, lng=None, precision=None):
 
 
 def poser_retour_terrain(visite, texte):
-    """POSE le texte « Retour terrain » (last-write-wins)."""
+    """POSE le texte « Retour terrain » (last-write-wins).
+
+    AVIS39 — ``updated_at`` n'est PAS rafraîchi : c'est la version des
+    MESURES (garde de conflit AANA40/42). Un retour terrain mis en file hors
+    ligne avant la première op ``visite.mesures`` (qui porte
+    ``base_updated_at``) la faisait partir en faux conflit."""
     visite.retour_terrain = texte
-    visite.save(update_fields=['retour_terrain', 'updated_at'])
+    visite.save(update_fields=['retour_terrain'])
     return visite
 
 
@@ -365,25 +370,38 @@ def terminer_visite(visite, user):
     ``(visite, manquants)`` : ``manquants`` non vide = rien n'est écrit.
 
     IDEMPOTENT (revue Fable 15/09) : une visite DÉJÀ terminée est rendue telle
-    quelle, sans rien ré-émettre (note chatter, notifications, débrief)."""
+    quelle, sans rien ré-émettre (note chatter, notifications, débrief).
+
+    AVIS42 (YDATA16) — le statut est RELU sous verrou (``select_for_update``
+    dans ``transaction.atomic()``) : deux « Terminer » concurrents (double
+    clic, rejeu hors ligne + route en ligne) n'émettent qu'une fois, et une
+    visite validée ou annulée entre-temps n'est jamais ramenée à « terminée ».
+    La visite RENDUE est la relecture : les appelants la lisent."""
+    from django.db import transaction
     from django.utils import timezone
 
     from . import selectors
     from .models import VisiteTerrain
 
-    if visite.statut == VisiteTerrain.Statut.TERMINEE:
-        return visite, []
-    manquants = selectors.visite_terrain_manquants(visite)
-    if manquants:
-        return None, manquants
-    # ACVI61 — après un renvoi le lead a déjà eu son retour : le bureau
-    # d'études est re-prévenu, le lead reçoit UNE note et rien d'autre.
-    reprise = visite.statut == VisiteTerrain.Statut.A_REFAIRE
-    visite.statut = VisiteTerrain.Statut.TERMINEE
-    visite.date_realisee = timezone.now()
-    visite.save(update_fields=['statut', 'date_realisee'])
-    # AVIS5 (D-VIS-2) — rendez-vous d'agenda EFFECTUÉ, lead « visite effectuée ».
-    synchroniser_rdv(visite, user)
+    deja_faits = (VisiteTerrain.Statut.TERMINEE, VisiteTerrain.Statut.VALIDEE,
+                  VisiteTerrain.Statut.ANNULEE)
+    with transaction.atomic():
+        visite = (VisiteTerrain.objects.select_for_update()
+                  .get(pk=visite.pk))
+        if visite.statut in deja_faits:
+            return visite, []
+        manquants = selectors.visite_terrain_manquants(visite)
+        if manquants:
+            return None, manquants
+        # ACVI61 — après un renvoi le lead a déjà eu son retour : le bureau
+        # d'études est re-prévenu, le lead reçoit UNE note et rien d'autre.
+        reprise = visite.statut == VisiteTerrain.Statut.A_REFAIRE
+        visite.statut = VisiteTerrain.Statut.TERMINEE
+        visite.date_realisee = timezone.now()
+        visite.save(update_fields=['statut', 'date_realisee'])
+        # AVIS5 (D-VIS-2) — rendez-vous d'agenda EFFECTUÉ, lead « visite
+        # effectuée ».
+        synchroniser_rdv(visite, user)
     # VISITE-CADENCE — la note fixe horodate le geste ; l'ÉVÉNEMENT emporte le
     # RETOUR TERRAIN (et déclenche le rappel « sous 24-48 h » au responsable).
     if not reprise:
@@ -586,11 +604,21 @@ def synchroniser_rdv(visite, user, *, ancienne_date=None):
     paresseux). Appelée après planifier, déplacer, annuler, terminer, et après
     un PATCH du créneau. ``ancienne_date`` : le jour d'avant un déplacement ou
     une annulation (le rendez-vous à retrouver). Best-effort, comme tout retour
-    vers le CRM : le geste sur la visite est déjà acté."""
+    vers le CRM : le geste sur la visite est déjà acté.
+
+    AVIS40 — l'échec est rendu à un POINT DE SAUVEGARDE : les appelants sont
+    en transaction (PATCH du lead, rejeu hors ligne) ; une erreur SQL avalée
+    sans lui laissait la transaction cassée (500 plus loin). Un appelant qui
+    ne peut pas se contenter du best-effort le vérifie lui-même
+    (``apps.crm.visites_rdv.rediriger_date_visite``)."""
+    from django.db import transaction
+
     try:
         from apps.crm.services import deriver_rdv_de_visite
 
-        return deriver_rdv_de_visite(visite, user, ancienne_date=ancienne_date)
+        with transaction.atomic():
+            return deriver_rdv_de_visite(
+                visite, user, ancienne_date=ancienne_date)
     except Exception:  # noqa: BLE001 — best-effort, jamais bloquant (D-ENF22-BLE001)
         logger.warning('AVIS5 : rendez-vous non dérivé (visite #%s)',
                        visite.pk, exc_info=True)
