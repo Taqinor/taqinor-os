@@ -10,6 +10,23 @@ import PanneauDocuments from './PanneauDocuments'
    le panneau d'origine reste la vue Expert, sous la colonne de droite.
    `enregistreLe` (ISO) : l'heure de la version enregistrée, quand l'atelier la relaie — sinon la ligne
    « Faits à partir de la version enregistrée à … » n'est pas écrite. */
+/* Niveau EXPERT de l'onglet Documents : le panneau d'origine, précédé du même « Prêt à envoyer ? » que
+   l'écran guidé (les contrôles ne dépendent pas du niveau). Sans « Générer le devis » : le bouton du rail
+   n'est relayé qu'à l'écran guidé. */
+export function DocumentsExpert({ calepinageId, builderApi, onRecharger, enregistreLe = null }) {
+  return (
+    <div data-testid="cal-documents-expert" className="space-y-4">
+      <PretAEnvoyer calepinageId={calepinageId} testIdCompte="cal-documents-synthese" groupes />
+      <PanneauDocuments
+        calepinageId={calepinageId}
+        builderApi={builderApi}
+        onRecharger={onRecharger}
+        enregistreLe={enregistreLe}
+      />
+    </div>
+  )
+}
+
 export default function EtapeDocuments({ actionDevis = null, enregistreLe = null, ...propsDuRail }) {
   const peutDevis = usePeutGenererDevis() // D-ACAL-106 — pas de pied « Générer le devis » sans le droit de la route
   return (
