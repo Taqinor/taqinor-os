@@ -8,7 +8,7 @@
  * panneaux change ; le rendement par panneau et le pavage restent ceux de
  * l'optimiseur (recompute par COMPTAGE via la fenêtre de production).
  */
-import { limiteModules, noteToitRempli, refusLimiteModules } from './limiteModules'; // ACAL891
+import { afficherRefusRemplir, limiteModules, noteToitRempli, refusLimiteModules } from './limiteModules'; // ACAL891
 import * as maplibregl from 'maplibre-gl';
 import {
   createLayoutState,
@@ -269,19 +269,17 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
   const layoutSelectBtn = $<HTMLButtonElement>('rp9-layout-select');
   const layoutRowBtn = $<HTMLButtonElement>('rp9-layout-row');
   const layoutClearSelBtn = $<HTMLButtonElement>('rp9-layout-clear-sel');
-  // CALX116 — bascule CADRE/LASSO, créée par le module si la page hôte ne la fournit pas
-  // (même patron que `ensureTypePicker`/`ensureProvenancePicker`, obstaclesUi.ts:155-180).
-  // Par défaut sur CADRE (comportement d'aujourd'hui inchangé).
+  // CALX116 — bascule CADRE/LASSO (défaut CADRE), créée si l'hôte ne la fournit pas (patron d'`ensureTypePicker`).
   function ensureLassoToggle(): HTMLButtonElement | null {
     const existing = $<HTMLButtonElement>('rp9-layout-lasso');
-    if (existing) return existing;
-    if (typeof document === 'undefined' || typeof document.createElement !== 'function') return null;
+    if (existing) return existing; if (typeof document === 'undefined' || typeof document.createElement !== 'function') return null;
     const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.id = 'rp9-layout-lasso';
+    btn.type = 'button'; btn.id = 'rp9-layout-lasso';
     btn.setAttribute('aria-pressed', 'false');
     btn.textContent = '◔ Lasso';
-    if (layoutClearSelBtn?.parentElement) layoutClearSelBtn.insertAdjacentElement('afterend', btn);
+    const volet = $('rp9-layout-avance')?.querySelector('div'); // ACAL869 — rangé dans le volet : 5 gestes de base hors volet
+    if (volet) volet.prepend(btn);
+    else if (layoutClearSelBtn?.parentElement) layoutClearSelBtn.insertAdjacentElement('afterend', btn);
     else if (layoutPanelEl) layoutPanelEl.appendChild(btn);
     else return null;
     return btn;
@@ -344,8 +342,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
   // deux points cliqués — la généralisation d'« une arête désignée au clic »).
   function ensureMirrorButton(): HTMLButtonElement | null {
     const existing = $<HTMLButtonElement>('rp9-free-mirror');
-    if (existing) return existing;
-    if (typeof document === 'undefined' || !freeControlsEl) return null;
+    if (existing) return existing; if (typeof document === 'undefined' || !freeControlsEl) return null;
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.id = 'rp9-free-mirror';
@@ -1810,7 +1807,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
   layoutFillEl?.addEventListener('click', () => {
     if (!ctx.layoutMode || !ctx.layoutState) return;
     const refus = refusLimiteModules(occupiedCount(ctx.layoutState) + emptyIndices(ctx.layoutState).length, limiteModules()); // ACAL891
-    if (refus) { if (layoutNoteEl) layoutNoteEl.textContent = refus; return; }
+    afficherRefusRemplir(layoutFillEl, refus); if (refus) return;
     recordHistory(); // PV26
     const r = fillAll(ctx.layoutState);
     ctx.layoutSel = null;

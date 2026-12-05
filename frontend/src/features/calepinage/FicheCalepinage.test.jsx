@@ -8,6 +8,9 @@ import { documentContrat, exempleContrat } from '../../test/fixtures/contractSam
 // CALX26 — les deux portes réelles (`views/archivage.py`) sont mockées : ce
 // test prouve le GESTE de l'écran, jamais le serveur (qui a ses propres tests,
 // `tests/test_cal208_archiver.py`).
+// Rendu hors Provider : le droit d'écrire les réglages de la société (ACAL893) est accordé.
+vi.mock('./commun/useReglagesSociete', () => ({ usePeutReglerSociete: () => true }))
+
 vi.mock('../../api/calepinageApi', () => ({
   default: {
     calepinages: {

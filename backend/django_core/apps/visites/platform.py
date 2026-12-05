@@ -13,7 +13,9 @@ chacune avec sa raison :
 * ``searchable_models`` (AVIS8, 05/12/2026) : ``visites.visiteterrain`` — la
   visite se retrouve dans la recherche globale par le nom, la société ou la
   ville de son lead (spec ``_spec_visite`` de ``apps/reporting/search.py``,
-  bornée par ``selectors.visites_visibles``). ``record_targets`` reste VIDE :
+  bornée par ``selectors.visites_visibles``) ; AVISP1 y ajoute le commercial
+  terrain, la date prévue saisie en clair et — avec ``client_pii_voir`` —
+  l'adresse du lead. ``record_targets`` reste VIDE :
   le chatter d'une visite n'existe pas — elle écrit ses moments dans le
   chatter du LEAD (``crm.LeadActivity``), journal commun de tout ce qui arrive
   à un lead ; ouvrir ici un second historique serait exactement la dette des

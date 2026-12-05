@@ -54,7 +54,7 @@ import { type LngLat } from '../../lib/roof';
 import { type Obstacle } from '../../lib/obstacles';
 import { CALQUE_CONTOUR, CALQUE_COTES, cotesDesAretes, monterCotesAretes, texteCote } from './cotesAretes'; // ACAL1328, ACAL2042
 import { CALQUES_EDITION, poserEtapeAtelier, poserPresentation } from './presentationCarte'; // ACAL1328 ; suites v2 — l'étape
-import { peindreBande, phraseTaillesDuChiffrage, texteEconomie, texteTotalProduction } from './affichageErp'; // ACAL1612, T4-X9-007
+import { peindreBande, peindreTotalProduction, phraseTaillesDuChiffrage, texteEconomie, texteTotalProduction } from './affichageErp'; // ACAL1612, T4-X9-007
 import { partRaccordeeTotale } from './chiffresVariante'; // lot 11
 import { type CardData } from './types'; // ACAL1612
 
@@ -1375,6 +1375,21 @@ describe('ACAL1612 — bande sans taux inventé ; Total qui nomme la simulation'
   });
   it('site public : le texte d’avant (taux du barème, inchangé)', () => {
     expect(bande(false)).toContain('dégradation ~0,5 %/an');
+  });
+  it('Total : seul le chiffre et son unité sont en grand, le reste de la phrase en petit — le texte lu reste la phrase entière', () => {
+    const dd = new JSDOM('').window.document.createElement('dd');
+    for (const phrase of [`${(5131).toLocaleString('fr-FR')} kWh/an · simulation`, 'production au prochain enregistrement', '—', `${(5000).toLocaleString('fr-FR')} kWh/an`]) {
+      peindreTotalProduction(dd, phrase);
+      expect(dd.textContent).toBe(phrase);
+    }
+    peindreTotalProduction(dd, `${(5131).toLocaleString('fr-FR')} kWh/an · simulation`);
+    expect(dd.children[0].textContent).toBe(`${(5131).toLocaleString('fr-FR')} kWh/an`);
+    expect(dd.children[0].className).toBe('');
+    expect(dd.children[1].textContent).toBe(' · simulation');
+    expect(dd.children[1].className).toContain('text-xs');
+    peindreTotalProduction(dd, 'production au prochain enregistrement');
+    expect(dd.children).toHaveLength(1);
+    expect(dd.children[0].className).toContain('text-xs');
   });
   it('Total (ACAL2022, T4-X2-006) : la simulation à jour remplace l’estimation ; sans simulation « production au prochain enregistrement » ; servi : la production servie', () => {
     const sim = { simulation: { p50_kwh: 5131, a_jour: true } };

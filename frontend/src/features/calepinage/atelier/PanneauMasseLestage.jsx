@@ -254,7 +254,7 @@ function BlocZone({ zone, zonesCatalogue, chemin }) {
           </p>
           <Link
             to={chemin}
-            className="mt-1 inline-block text-xs underline"
+            className="mt-1 inline-flex min-h-11 items-center text-xs underline"
             data-testid="calx362-lien-reglages-zone"
           >
             Aller aux réglages de lestage →
@@ -341,7 +341,7 @@ export default function PanneauMasseLestage({ calepinageId: idPropose = null }) 
         {lestage.calculable === false && (
           <Link
             to={cheminReglagesLestage(lestage)}
-            className="mt-1 inline-block text-xs underline"
+            className="mt-1 inline-flex min-h-11 items-center text-xs underline"
             data-testid="calx362-lien-reglages-vide"
           >
             Aller aux réglages de lestage →
