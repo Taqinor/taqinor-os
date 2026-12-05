@@ -49,6 +49,7 @@ import ChantierApprovisionnement, { ResumeApprovisionnement } from './ChantierAp
 // CAL213 — encart « Calepinage retenu » (lecture seule), alimenté par le
 // bloc `calepinage` du détail chantier (CAL245).
 import CalepinageRetenuCard from '../../features/installations/CalepinageRetenuCard'
+import { VisiteChantierBloc } from '../../features/visites/VisitesResumeBloc'
 // APX26 — `ChantierTimeline` n'est plus monté ici : il est rendu par
 // `ChantierGateTimeline` (une seule timeline dans la fiche).
 import ChantierGateTimeline from './ChantierGateTimeline'
@@ -1088,6 +1089,9 @@ export default function InstallationDetail({ installation, onClose, onSaved }) {
             {/* ── CAL213 — l'encart disparaît de lui-même (rend `null`) quand
                 le devis du chantier n'a pas de calepinage retenu (CAL209). ── */}
             <CalepinageRetenuCard calepinage={current.calepinage} />
+            {/* ── AVIS16 — visite technique du chantier : feu vert, date, complétude,
+                photos + mesures de la visite validée (rien sans `visites_voir`). ── */}
+            <VisiteChantierBloc installationId={current.id} />
             {/* ── ACHT65 — les cinq boutons vers /btp-chantier/* (module parqué, aucune
                 route) sont retirés ; reste le lien vers le dossier réglementaire. ── */}
             {dossierReglementaireLie && (
