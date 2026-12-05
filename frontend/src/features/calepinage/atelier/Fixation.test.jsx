@@ -211,6 +211,32 @@ describe('Fixation (ACAL560) — le choix se fait dans la liste servie', () => {
     expect(libelles.some((t) => t.includes(String(systeme.id)))).toBe(false)
   })
 
+  // Lot 20 — avec DEUX systèmes actifs, « le système unique actif s'applique » est faux (le serveur refuse : plusieurs actifs).
+  it('deux systèmes actifs : l’option vide dit « Choisir un système… », non valide, et « Appliquer » n’envoie rien', async () => {
+    servir('exemple_parametre')
+    servirSorties('exemple')
+    const base = reponseContrat('calepinage', 'calepinage_systemes_fixation', 'exemple')
+    const [premier] = base.data.systemes
+    servirCatalogue()
+    calepinageApi.systemesFixation.liste.mockResolvedValue({
+      ...base,
+      data: { ...base.data, systemes: [
+        { ...premier, actif: true },
+        { ...premier, id: premier.id + 1000, code: `${premier.code}-bis`, libelle: `${premier.libelle} (2)`, actif: true },
+      ] },
+    })
+    rendre()
+    const champ = await screen.findByTestId('acal82-champ-systeme')
+    const vide = [...champ.options][0]
+    expect(vide.value).toBe('')
+    expect(vide.textContent).toBe('Choisir un système…')
+    expect(vide.disabled).toBe(true)
+    expect(vide.textContent).not.toContain('système unique')
+    expect(screen.getByTestId('calx360-appliquer-systeme')).toBeDisabled()
+    fireEvent.click(screen.getByTestId('calx360-appliquer-systeme'))
+    expect(calepinageApi.calepinages.appliquerFixation).not.toHaveBeenCalled()
+  })
+
   it('« Aucun » envoie systeme_id: null', async () => {
     servir('exemple')
     servirSorties('exemple')
