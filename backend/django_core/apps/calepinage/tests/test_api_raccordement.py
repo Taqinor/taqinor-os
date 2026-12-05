@@ -85,6 +85,25 @@ class RefusSaisieRaccordementTest(SimpleTestCase):
                 r'[a-z]+_[a-z_]+', self._refus(fonction, champ, valeur)))
 
 
+class LimitationInjectionLibelleTest(SimpleTestCase):
+    """ACAL879 — l'alerte et sa source disaient « raccordement.dispositif_limitation_injection »."""
+
+    def test_le_champ_est_nomme_par_son_libelle_d_ecran(self):
+        import dataclasses
+
+        from apps.calepinage.services.raccordement import verdicts_raccordement
+
+        from .test_acal_cos_phi_societe import _conception
+
+        verdict = verdicts_raccordement(dataclasses.replace(_conception(), micro_seul=True),
+                                        {'plafond_injection_kw': 0})['limitation']
+        self.assertEqual(verdict.statut, 'alerte')
+        for texte in (verdict.libelle, verdict.source):
+            self.assertIsNone(re.search(r'[a-z]+_[a-z_]+|raccordement\.', texte), texte)
+        self.assertIn('« Le dispositif qui limite l’injection »', verdict.libelle)
+        self.assertEqual(verdict.source, 'saisie — le dispositif qui limite l’injection')
+
+
 class RaisonCourteDuVerdictTest(SimpleTestCase):
     """T4-X9-002 — liste « Onduleur » : « Courant par entrée MPPT sous le courant admissible (18,6 A
     au-dessus de la borne de fiche 18,0 A) » disait « sous » puis « au-dessus » du même fait. Le
