@@ -14,6 +14,7 @@
 // Dans les deux cas : on tente D'ABORD en ligne ; seule une panne RÉSEAU
 // (aucune réponse serveur) met en file. Une erreur applicative 4xx est
 // relancée — l'utilisateur doit la voir, jamais l'enterrer dans une file.
+import { sondeReseau, URL_SONDE } from '../../lib/sondeReseau'
 import {
   createElement as h, useCallback, useEffect, useRef, useState,
 } from 'react'
@@ -288,31 +289,9 @@ export function demanderStockagePersistant(
 /** Tests seulement : oublie la demande déjà faite. */
 export function _oublierPersistance() { _persistance = null }
 
-// Sonde : endpoint vivant, sans base ni session, jamais mis en cache par le
-// service worker (règle `/api/` = réseau pur de `sw.js`).
-export const URL_SONDE = '/api/django/core/health/live/'
-
-/**
- * Le réseau RÉPOND-il ? N'importe quelle réponse HTTP (même 401/404/503) vaut
- * « oui » : seul l'échec du transport (exception, délai) vaut « non ».
- */
-export async function sondeReseau({
-  fetchImpl = typeof fetch === 'function' ? fetch : undefined, delaiMs = 4000,
-} = {}) {
-  if (typeof fetchImpl !== 'function') return true // rien pour vérifier : jamais de faux « hors ligne »
-  const ctrl = typeof AbortController === 'function' ? new AbortController() : null
-  const minuterie = setTimeout(() => ctrl?.abort(), delaiMs)
-  try {
-    await fetchImpl(`${URL_SONDE}?t=${Date.now()}`, {
-      method: 'GET', cache: 'no-store', credentials: 'omit', signal: ctrl?.signal,
-    })
-    return true
-  } catch {
-    return false
-  } finally {
-    clearTimeout(minuterie)
-  }
-}
+// Sonde réseau : partagée avec le bandeau général (`ui/OfflineState`) — une
+// seule définition de « le réseau répond-il ? » pour toute l'appli.
+export { sondeReseau, URL_SONDE }
 
 /**
  * AVIS20/AVIS71 — iPhone n'a pas de synchro d'arrière-plan : la file se vide à
