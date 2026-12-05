@@ -1945,3 +1945,73 @@ class MessagesClientTests(VisiteTerrainBase):
         self.assertEqual([m['type'] for m in exemple['messages']],
                          [m['type'] for m in servi])
         self.assertEqual(set(exemple['messages'][0]), set(servi[0]))
+
+
+class CompteRenduVisiteTests(VisiteTerrainBase):
+    """AVIS30 (D-VIS-4) — le compte rendu PDF de visite, SANS AUCUN prix."""
+
+    def _visite_complete(self):
+        import base64
+
+        visite_id = self.creer_visite()
+        self.assertEqual(
+            self.poster_photo(visite_id, 'tableau_ouvert').status_code, 200)
+        self.api.patch(f'/api/django/visites/visites/{visite_id}/mesures/', {
+            'categorie': 'toiture',
+            'valeurs': MESURES_COMPLETES['toiture']}, format='json')
+        VisiteTerrain.objects.filter(pk=visite_id).update(
+            date_prevue=datetime.date(2026, 12, 10),
+            heure_debut=datetime.time(9, 30), duree_minutes=60,
+            # Lecture commerciale INTERNE : jamais dans le document client.
+            qualification={'temperature': 'chaud', 'devis': 'a_modifier',
+                           'devis_details': 'Ajouter une batterie.',
+                           'frein': 'prix', 'decideur': 'seul',
+                           'conseil_closing': 'Relancer vite.'})
+        self.api.post(f'/api/django/visites/visites/{visite_id}/signature/', {
+            'nom': 'Karim Bennani', 'data_url': 'data:image/png;base64,'
+            + base64.b64encode(PNG).decode()}, format='json')
+        return VisiteTerrain.objects.get(pk=visite_id)
+
+    def test_html_porte_la_visite_et_aucun_prix(self):
+        import re
+
+        from apps.visites.compte_rendu import html_compte_rendu
+
+        visite = self._visite_complete()
+        # Un devis au lead : il ne doit PAS entrer dans le compte rendu.
+        client = Client.objects.create(company=self.company, nom='Bennani')
+        Devis.objects.create(
+            company=self.company, reference='DEV-AVIS30-0001', client=client,
+            lead=self.lead, statut=Devis.Statut.ENVOYE,
+            taux_tva=Decimal('20.00'))
+        html = html_compte_rendu(visite)
+        for attendu in ('Compte rendu de visite technique', 'Karim Bennani',
+                        '10/12/2026 · 09:30–10:30', 'Tableau ouvert',
+                        'Longueur de la zone utile (m)', '12.5',
+                        'Devis à modifier : Ajouter une batterie.',
+                        'Signature du client', 'data:image/png;base64,'):
+            self.assertIn(attendu, html)
+        texte = re.sub(r'data:[^"]+', '', html)  # images retirées
+        self.assertNotRegex(texte, re.compile(r'prix', re.IGNORECASE))
+        self.assertNotIn('DEV-AVIS30-0001', texte)
+        self.assertNotRegex(texte, re.compile(
+            r'\d[\d\s.,]*\s*(DH|MAD|dirhams?)\b', re.IGNORECASE))
+        for interne in ('Client chaud', 'Relancer vite', 'Décide seul'):
+            self.assertNotIn(interne, html)
+
+    def test_pdf_servi_et_portee(self):
+        from unittest import mock
+
+        visite = self._visite_complete()
+        url = f'/api/django/visites/visites/{visite.id}/compte-rendu.pdf/'
+        with mock.patch('core.pdf.render_pdf',
+                        return_value=b'%PDF-1.7 rendu') as rendu:
+            resp = self.api.get(url)
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp['Content-Type'], 'application/pdf')
+        self.assertEqual(resp.content, b'%PDF-1.7 rendu')
+        self.assertIn('Compte rendu de visite',
+                      rendu.call_args.kwargs['html'])
+        collegue = make_user(self.company, 'avis30-collegue', TERRAIN)
+        self.assertEqual(auth(collegue).get(url).status_code, 404)
+        self.assertEqual(auth(self.etranger).get(url).status_code, 404)

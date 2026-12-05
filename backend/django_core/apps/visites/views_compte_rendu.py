@@ -78,5 +78,26 @@ def signature_image(self, request, pk=None):
     return HttpResponse(data, content_type='image/png')
 
 
+@extend_schema(responses={(200, 'application/pdf'): OpenApiTypes.BINARY,
+                          404: None})
+@action(detail=True, methods=['get'], url_path=r'compte-rendu\.pdf',
+        url_name='compte-rendu-pdf')
+def compte_rendu_pdf(self, request, pk=None):
+    """AVIS30 — le compte rendu PDF de la visite, SANS AUCUN prix (client,
+    créneau, technicien, photos, mesures, suite convenue, signature). Même
+    portée que le détail : hors portée ou autre société, 404."""
+    from django.http import HttpResponse
+
+    from .compte_rendu import pdf_compte_rendu
+
+    visite = self.get_object()
+    reponse = HttpResponse(pdf_compte_rendu(visite),
+                           content_type='application/pdf')
+    reponse['Content-Disposition'] = (
+        f'inline; filename="compte-rendu-visite-{visite.pk}.pdf"')
+    return reponse
+
+
 VisiteTerrainViewSet.signature = signature
 VisiteTerrainViewSet.signature_image = signature_image
+VisiteTerrainViewSet.compte_rendu_pdf = compte_rendu_pdf
