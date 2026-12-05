@@ -336,9 +336,12 @@
     padding: 2px 10px 0; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
   .cal-coque[data-expert='0'] .cal-carte-soleil .cal-pan-legende { bottom: 76px; }
+  /* La pastille d'état (« Imagerie satellite indisponible… ») passe à la ligne dans la largeur de la carte : jamais coupée ni
+     débordante à 390 px (le texte, lui, ne change pas). */
   .cal-coque.cal-coque[data-expert='0'][data-cadre='carte']:not([data-presentation='1']) .cal-coque-statut {
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    white-space: normal; overflow-wrap: anywhere; border-radius: 16px;
   }
+  .cal-coque .cal-coque-statut #rp9-status { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
   .cal-coque .cal-panneau-etape-controle { justify-content: stretch; }
   .cal-coque .cal-panneau-etape-controle:empty { display: none; }
   .cal-coque .cal-panneau-etape[data-tiroir='1'] .cal-bouton-or-plein { height: 48px; padding: 0 14px; font-size: 0.875rem; }

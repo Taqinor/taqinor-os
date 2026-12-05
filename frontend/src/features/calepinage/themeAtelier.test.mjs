@@ -428,7 +428,7 @@ test('ACAL1272 : tablette étroite, « Terminer le tracé » est au-dessus du re
   assert.equal(declarations(reperes.corps).height, '56px')
 })
 
-test('ACAL1807 : téléphone, puce d’une rangée (phrase tronquée sur une ligne), pastille et légende au-dessus du lecteur', () => {
+test('ACAL1807 : téléphone, puce d’une rangée (phrase tronquée sur une ligne), pastille (à la ligne) et légende au-dessus du lecteur', () => {
   const tel = blocMedia(feuille('calepinage/56-coque-responsive.css'), '@media (max-width: 639px)')
   const phrase = tel.find((r) => /p\.cal-pan-puce-phrase$/.test(r.sel))
   assert.ok(phrase, 'règle de la phrase de la puce au téléphone')
@@ -441,7 +441,11 @@ test('ACAL1807 : téléphone, puce d’une rangée (phrase tronquée sur une lig
   assert.ok(px(legende.bottom) >= 12 + 56 + 8, 'légende au-dessus du lecteur du soleil')
   assert.ok(px(legende.bottom) < 88, 'légende descendue sous l’ancien 88 px')
   const statut = tel.filter((r) => /cal-coque-statut$/.test(r.sel)).map((r) => declarations(r.corps))
-  assert.ok(statut.some((s) => s['white-space'] === 'nowrap' && s['text-overflow'] === 'ellipsis'), 'pastille sur une ligne')
+  // « Imagerie satellite indisponible… » (390 px) : le texte passe à la ligne dans la largeur de la carte, il ne déborde plus.
+  assert.ok(statut.some((s) => s['white-space'] === 'normal' && s['overflow-wrap'] === 'anywhere'), 'pastille à la ligne')
+  assert.ok(!statut.some((s) => s['white-space'] === 'nowrap'), 'aucune pastille forcée sur une ligne')
+  const texte = tel.find((r) => /cal-coque-statut #rp9-status$/.test(r.sel))
+  assert.ok(texte && declarations(texte.corps)['min-width'] === '0', 'le texte peut se resserrer dans la pastille')
   assert.ok(statut.some((s) => s.top === '88px'), 'pastille sous la bande de chiffres')
 })
 
