@@ -13,16 +13,20 @@ Ce que le test prouve :
 * **une recherche vide ne renvoie RIEN** — on n'énumère pas l'annuaire quand
   l'utilisateur n'a pas tapé.
 """
+import datetime
 import json
 from pathlib import Path
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
+from django.utils import timezone
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
 from apps.crm.models import Lead
 from apps.roles.models import Role
+from apps.ventes.models import Devis
+from apps.visites.models import VisiteTerrain
 from authentication.models import Company
 
 User = get_user_model()
@@ -140,3 +144,132 @@ class LeadsRechercheTests(TestCase):
         self.assertIn('q', resp.data)
         resp = auth(self.bureau).get(URL, {'q': 'Ben', 'limit': ''})
         self.assertEqual(resp.status_code, 200, resp.content)
+
+
+# ── AVIS44 — tableau de bord des délais ──────────────────────────────────────
+URL_DELAIS = '/api/django/visites/visites/delais/'
+CONTRAT_DELAIS = (Path(__file__).resolve().parents[1]
+                  / 'contract_samples' / 'delais.json')
+
+
+def _il_y_a(jours):
+    return timezone.now() - datetime.timedelta(days=jours)
+
+
+class DelaisVisitesTests(TestCase):
+    """Délais lead → visite → validation → devis, et dossiers en retard."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.company = Company.objects.create(nom='AVIS44 Solaire', slug='avis44-a')
+        cls.autre = Company.objects.create(nom='AVIS44 Autre', slug='avis44-b')
+        cls.terrain = LeadsRechercheTests._user(cls.company, 'a44-terrain', TERRAIN)
+        cls.bureau = LeadsRechercheTests._user(cls.company, 'a44-bureau', BUREAU)
+        cls.bureau_autre = LeadsRechercheTests._user(cls.autre, 'a44-autre', BUREAU)
+
+    def _lead(self, nom, age, company=None):
+        lead = Lead.objects.create(company=company or self.company, nom=nom,
+                                   owner=self.bureau)
+        Lead.objects.filter(pk=lead.pk).update(date_creation=_il_y_a(age))
+        return lead
+
+    def _visite(self, lead, *, cree, statut, realisee=None, validee=None,
+                company=None):
+        v = VisiteTerrain.objects.create(
+            company=company or self.company, lead=lead, statut=statut,
+            commercial=self.terrain, date_realisee=realisee, validee_le=validee)
+        VisiteTerrain.objects.filter(pk=v.pk).update(created_at=cree)
+        return v
+
+    def _get(self, user=None, **params):
+        return auth(user or self.bureau).get(URL_DELAIS, params)
+
+    def test_sans_visites_valider_est_refuse(self):
+        self.assertEqual(self._get(self.terrain).status_code, 403)
+
+    def test_anonyme_refuse(self):
+        self.assertIn(APIClient().get(URL_DELAIS).status_code, (401, 403))
+
+    def test_periode_invalide_est_un_400_nomme(self):
+        for brut in ('abc', '0', '-3', '366', '2.5'):
+            resp = self._get(jours=brut)
+            self.assertEqual(resp.status_code, 400, (brut, resp.content))
+            self.assertIn('jours', resp.data)
+
+    def test_mediane_et_p80_par_etape_technicien_et_commercial(self):
+        lead = self._lead('Delais A', 10)
+        v = self._visite(lead, cree=_il_y_a(8), statut='validee',
+                         realisee=_il_y_a(5), validee=_il_y_a(4))
+        Devis.objects.create(company=self.company, reference='DEV-A44-1',
+                             lead=lead, statut=Devis.Statut.ENVOYE,
+                             date_envoi=_il_y_a(2))
+        resp = self._get()
+        self.assertEqual(resp.status_code, 200, resp.content)
+        par_cle = {e['cle']: e for e in resp.data['etapes']}
+        self.assertEqual(
+            [par_cle[k]['mediane'] for k in (
+                'lead_visite_planifiee', 'planifiee_realisee',
+                'realisee_validee', 'validee_devis')], [2.0, 3.0, 1.0, 2.0])
+        self.assertEqual(par_cle['validee_devis']['p80'], 2.0)
+        self.assertEqual(par_cle['validee_devis']['n'], 1)
+        self.assertEqual(resp.data['par_technicien'][0]['id'], v.commercial_id)
+        self.assertEqual(resp.data['par_commercial'][0]['id'], self.bureau.id)
+        self.assertEqual(resp.data['par_commercial'][0]['etapes'][0]['mediane'], 2.0)
+
+    def test_devis_envoye_avant_la_validation_ne_compte_pas(self):
+        lead = self._lead('Delais B', 10)
+        self._visite(lead, cree=_il_y_a(8), statut='validee',
+                     realisee=_il_y_a(5), validee=_il_y_a(4))
+        Devis.objects.create(company=self.company, reference='DEV-A44-2',
+                             lead=lead, statut=Devis.Statut.ENVOYE,
+                             date_envoi=_il_y_a(7))
+        par_cle = {e['cle']: e for e in self._get().data['etapes']}
+        self.assertEqual(par_cle['validee_devis']['n'], 0)
+        self.assertIsNone(par_cle['validee_devis']['mediane'])
+
+    def test_les_trois_sortes_de_retard_et_les_liens(self):
+        lead1 = self._lead('Retard terminee', 30)
+        v1 = self._visite(lead1, cree=_il_y_a(25), statut='terminee',
+                          realisee=_il_y_a(20))
+        lead2 = self._lead('Retard sans devis', 30)
+        v2 = self._visite(lead2, cree=_il_y_a(25), statut='validee',
+                          realisee=_il_y_a(20), validee=_il_y_a(15))
+        lead3 = self._lead('Retard sans visite', 20)
+        recent = self._lead('Pas en retard', 0)
+        self._visite(recent, cree=_il_y_a(0), statut='terminee',
+                     realisee=_il_y_a(0))
+        resp = self._get()
+        lignes = {(r['type'], r['lead_id']): r for r in resp.data['en_retard']}
+        self.assertEqual(set(lignes), {
+            ('visite_non_validee', lead1.id), ('validee_sans_devis', lead2.id),
+            ('lead_sans_visite', lead3.id)})
+        self.assertEqual(lignes[('visite_non_validee', lead1.id)]['url'],
+                         f'/visites/{v1.id}')
+        self.assertEqual(lignes[('validee_sans_devis', lead2.id)]['visite_id'], v2.id)
+        self.assertEqual(lignes[('lead_sans_visite', lead3.id)]['url'],
+                         f'/crm/leads/{lead3.id}')
+        self.assertEqual(resp.data['en_retard_total'], 3)
+
+    def test_isolation_societe(self):
+        lead = self._lead('Etranger', 30, company=self.autre)
+        self._visite(lead, cree=_il_y_a(25), statut='terminee',
+                     realisee=_il_y_a(20), company=self.autre)
+        resp = self._get()
+        self.assertEqual(resp.data['en_retard'], [])
+        self.assertEqual(resp.data['leads'], 0)
+        chez_eux = self._get(self.bureau_autre)
+        self.assertEqual(chez_eux.data['en_retard_total'], 1)
+
+    def test_forme_du_contrat_et_aucun_prix(self):
+        lead = self._lead('Forme', 20)
+        self._visite(lead, cree=_il_y_a(15), statut='terminee',
+                     realisee=_il_y_a(10))
+        attendu = json.loads(CONTRAT_DELAIS.read_text(encoding='utf-8'))['exemple']
+        resp = self._get()
+        self.assertEqual(set(resp.data), set(attendu))
+        self.assertEqual(set(resp.data['etapes'][0]), set(attendu['etapes'][0]))
+        self.assertEqual(set(resp.data['par_technicien'][0]),
+                         set(attendu['par_technicien'][0]))
+        self.assertEqual(set(resp.data['en_retard'][0]),
+                         set(attendu['en_retard'][0]))
+        self.assertNotIn('prix', json.dumps(resp.data).lower())
