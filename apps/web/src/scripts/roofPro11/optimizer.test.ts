@@ -974,6 +974,50 @@ describe('ACAL1902 — un retrait saisi retire des panneaux (pose et balayage)',
   });
 });
 
+// ACAL1514 (raccords) — la note écrit la capacité du toit (`data-tiennent`, lue par constructeur.js::lireBesoin) et le
+// tableau « Comparer les poses » refait par l'affinage PVGIS (`buildMatrix`) garde le kWc du module posé (jamais 720 W).
+describe('ACAL1514 — data-tiennent de la note et kWc du balayage affiné', () => {
+  const m400 = { id: 'produit-7', produitId: 7, libelle: 'Module 400 W', longueurMm: 1700, largeurMm: 1000, epaisseurMm: 33, poidsKg: 20, pmaxWc: 400, source: 'fiche' };
+  const catalogue = { calepinage: 1, modules: [{ module: m400, selectionnable: true, champs_manquants: [], motif: null }], champs_requis: [], motif_liste_vide: null };
+  const poser = async (besoin: number) => {
+    const g = globalThis as unknown as { document?: Document };
+    const avant = g.document;
+    g.document = new JSDOM('<!doctype html><body><p id="rp9-need-note"></p><tbody id="rp9-compare"></tbody></body>').window.document;
+    try {
+      const vertices = rectRing(10, 7);
+      const [cLng, cLat] = [(vertices[0][0] + vertices[2][0]) / 2, (vertices[0][1] + vertices[2][1]) / 2];
+      const pan = { id: 'z1', label: 'Zone 1', vertices, obstacles: [], roofType: 'flat', moduleId: 'produit-7' };
+      const ctx = {
+        closed: true, vertices, roofType: 'flat', areas: [pan], activeAreaId: 'z1', activeArea: () => pan, opts: { chiffrage: null, rendementPvgis: null, modulesDisponibles: catalogue }, dom: {},
+        centroid: [cLng, cLat], centroidLat: cLat, pinned: new Set<string>(), sel: { family: 'south', tilt: 'reco', orient: 'auto', azimuth: 'south', margin: 'keep' },
+        v4YieldCache: new Map(), overhangM: 0, documentRelu: null, batiments: [], environment: [], shadeObstructions: [], obstacles: [],
+        neededAuto: false, neededPanels: besoin, devisMode: true, cibleVendue: false, layoutPlan: null, layoutState: null, useRecommended: true,
+      } as unknown as Ctx;
+      let dessinee = -1;
+      const deps = { renderScene: (_p: unknown, _g: unknown, _t: unknown, _f: unknown, n: number) => { dessinee = n; }, paintComparison: vi.fn(), highlightRow: vi.fn(),
+        syncProductionWindow: vi.fn(), prefillLead: vi.fn(), syncChips: vi.fn(), renderMatrixOptimumCard: vi.fn(), monthlyBill: () => 0,
+        obstructionRings: () => [], obstructionClearances: () => [], setStatus: vi.fn() };
+      const opt = createOptimizer(ctx, deps as unknown as Parameters<typeof createOptimizer>[1]);
+      opt.liveResolveFlat();
+      await opt.computeMatrixPvgis();
+      const lignes = (ctx.matrixResult as unknown as { rows: { placedCount: number; kwc: number }[] }).rows;
+      return { dessinee, tiennent: document.getElementById('rp9-need-note')?.dataset.tiennent, lignes };
+    } finally { g.document = avant; }
+  };
+
+  it('besoin 4 sur un toit qui en tient plus : data-tiennent = le compte posé au maximum (besoin 400)', async () => {
+    const max = (await poser(400)).dessinee;
+    expect(max).toBeGreaterThan(4);
+    expect((await poser(4)).tiennent).toBe(String(max));
+  });
+
+  it('le balayage affiné compte le module posé (400 W) dans le kWc de chaque ligne', async () => {
+    const { lignes } = await poser(400);
+    expect(lignes.some((l) => l.placedCount > 0)).toBe(true);
+    for (const l of lignes) expect(l.kwc).toBeCloseTo(l.placedCount * 0.4, 6);
+  });
+});
+
 // ACAL549 — la cause MESURÉE d'un pan vide, dans l'ordre retrait → obstacles → seuil → module → inconnue.
 describe('ACAL549 — causeDuPanVide', () => {
   const MODULE = cotesDePavage(undefined);
@@ -1648,7 +1692,7 @@ describe('ACAL1418 — chiffrage servi : Total et bande = production servie ; no
     try {
       const pan = { id: 'area-1', label: '', vertices: rectRing(10, 7), obstacles: [], roofType: 'flat', pitchDeg: 22, facingAzimuthDeg: 180, facingManual: false, neededPanels: 0, neededAuto: true, result: null, renderPlan: null };
       const ctx = { opts, centroidLat: 33.5, rec: { targetAnnualKwh: 4000 }, neededPanels: 0, batiments: [], centroid: [-7, 33], environment: [], shadeObstructions: [],
-        obstacles: [], areas: [pan], activeAreaId: 'area-1', activeArea: () => pan, vertices: pan.vertices, roofType: 'flat', closed: true, pinned: new Set(),
+        obstacles: [], areas: [pan], activeAreaId: 'area-1', activeArea: () => pan, vertices: pan.vertices, roofType: 'flat', closed: true, pinned: new Set(), v4YieldCache: new Map(),
         liveResult: { winner: { placedCount: 10, kwc: 5.5, annualKwh: 4362, savingsLow: 1, savingsHigh: 2 }, target: 4000 }, shadeAnnualFactor: 1, horizonAnnualFactor: 1,
         dom: { areasWindowEl: doc.getElementById('rp9-areas'), areasTotalProdEl: doc.getElementById('tot-prod') } } as unknown as Ctx;
       const deps = { renderScene: vi.fn(), paintComparison: vi.fn(), highlightRow: vi.fn(), syncProductionWindow: vi.fn(), prefillLead: vi.fn(),
@@ -1689,7 +1733,7 @@ describe('Demande croisée — bande au kWc de la carte ; majChiffrage repeint p
     g.document = doc;
     const pan = { id: 'area-1', label: '', vertices: rectRing(10, 7), obstacles: [], roofType: 'flat', pitchDeg: 22, facingAzimuthDeg: 180, facingManual: false, neededPanels: 0, neededAuto: true, result: null, renderPlan: null, moduleId: 'produit-7' };
     const ctx = { opts: { chiffrage, modulesDisponibles: catalogue }, centroidLat: 33.5, rec: { targetAnnualKwh: 4000 }, neededPanels: 0, batiments: [], centroid: [-7, 33], environment: [], shadeObstructions: [],
-      obstacles: [], areas: [pan], activeAreaId: 'area-1', activeArea: () => pan, vertices: pan.vertices, roofType: 'flat', closed: true, pinned: new Set(),
+      obstacles: [], areas: [pan], activeAreaId: 'area-1', activeArea: () => pan, vertices: pan.vertices, roofType: 'flat', closed: true, pinned: new Set(), v4YieldCache: new Map(),
       liveResult: { winner: { placedCount: 10, kwc: 5.5, annualKwh: 4362, savingsLow: 1, savingsHigh: 2 }, target: 4000 }, shadeAnnualFactor: 1, horizonAnnualFactor: 1,
       dom: { areasWindowEl: doc.getElementById('rp9-areas'), areasTotalProdEl: doc.getElementById('tot-prod') } } as unknown as Ctx;
     const deps = { renderScene: vi.fn(), paintComparison: vi.fn(), highlightRow: vi.fn(), syncProductionWindow: vi.fn(), prefillLead: vi.fn(),
