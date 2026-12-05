@@ -42,6 +42,17 @@ describe('ClientDetailPanel — WIR17(b) : dossier documentaire', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Voir dossier documentaire' }))
     expect(navigateSpy).toHaveBeenCalledWith('/reporting/archive/client/21')
   })
+
+  // AVIS335 (T2) — mesuré dans Chromium (modale 512 px) : le pied sans retour
+  // à la ligne (Export RGPD, Anonymiser, Voir dossier documentaire, Nouveau
+  // devis, Fermer) élargit la grille du dialogue à ~591-621 px, et la carte
+  // « Visites techniques » (« Ouvrir ») sort de la modale. Le pied passe à la ligne.
+  it('AVIS335 (T2) — le pied de la fiche passe à la ligne au lieu d’élargir la modale', async () => {
+    renderPanel(client)
+    await waitFor(() => expect(api.get).toHaveBeenCalled())
+    const pied = screen.getByRole('button', { name: 'Fermer' }).closest('.modal-footer')
+    expect(pied).toHaveClass('flex-wrap')
+  })
 })
 
 // VX152 — fin des moteurs de table parallèles : la fiche client rend ses

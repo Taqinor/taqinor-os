@@ -125,6 +125,27 @@ describe('VisiteBureauEtudesPage — VT10', () => {
     expect(bloc).toHaveTextContent('Qualification non renseignée.')
   })
 
+  it('AVIS53 (correction T3) — la page Vérifier affiche le libellé SERVI des mesures, repli local sinon', async () => {
+    getVisite.mockResolvedValue({
+      data: {
+        id: 1, lead: 10, statut: 'terminee',
+        checklist: [{
+          categorie: 'toiture', libelle: 'Toiture',
+          champs: [{ code: 'pente_deg', libelle: 'Pente du toit (°)' }],
+          slots: [{ code: 's1', libelle: 'Vue', requis: true, etat: 'ok', photos: [] }],
+        }],
+        mesures: { toiture: { longueur_m: 12, largeur_m: 8, pente_deg: 15, orientation: 'sud' } },
+        client_panel: { lead_nom: 'Lead A' },
+      },
+    })
+    const user = userEvent.setup()
+    render(<MemoryRouter><VisiteBureauEtudesPage /></MemoryRouter>)
+    await user.click(await screen.findByText('Lead A'))
+    expect(await screen.findByText('Pente du toit (°)')).toBeInTheDocument()
+    expect(screen.queryByText('Pente')).not.toBeInTheDocument()
+    expect(screen.getByText('Longueur de la zone utile')).toBeInTheDocument()
+  })
+
   it('avec une qualification enregistrée : ligne compacte des libellés choisis', async () => {
     getVisite.mockResolvedValue({
       data: {
@@ -142,7 +163,11 @@ describe('VisiteBureauEtudesPage — VT10', () => {
     render(<MemoryRouter><VisiteBureauEtudesPage /></MemoryRouter>)
     await user.click(await screen.findByText('Lead A'))
     const bloc = await screen.findByTestId('visite-qualification-resume')
-    expect(bloc).toHaveTextContent('Chaud — prêt à signer · Le devis convient · Seul · Prix · Les économies · Demain matin')
+    // AVIS322 — « question : réponse », plus une ligne de réponses nues.
+    expect(bloc).toHaveTextContent('Température : chaud — prêt à signer')
+    expect(bloc).toHaveTextContent('Décideur : seul')
+    expect(bloc).toHaveTextContent('Objection : prix')
+    expect(bloc).toHaveTextContent('Rappel : demain matin')
   })
 })
 
@@ -506,7 +531,14 @@ describe('VisiteBureauEtudesPage — AVIS25/26 (revue à deux volets)', () => {
     expect(completude.compareDocumentPosition(volets) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
+  // AVIS321 — « Valider » est désactivé sur une visite incomplète : ces
+  // tests-ci valident donc une visite que le serveur dit complète.
+  const completeSiValidable = () => getVisite.mockImplementation((id) => Promise.resolve({
+    data: { ...VISITE, id, statut: 'terminee', completude: { ...VISITE.completude, complet: true, manquants: [] } },
+  }))
+
   it('Valider : deux gestes (ouvrir, valider), sans boîte intermédiaire', async () => {
+    completeSiValidable()
     const user = userEvent.setup()
     render(<MemoryRouter><VisiteBureauEtudesPage /></MemoryRouter>)
     await user.click(await screen.findByText('Lead A'))
@@ -534,6 +566,7 @@ describe('VisiteBureauEtudesPage — AVIS25/26 (revue à deux volets)', () => {
   })
 
   it('la touche V valide hors champ de saisie', async () => {
+    completeSiValidable()
     const user = userEvent.setup()
     render(<MemoryRouter><VisiteBureauEtudesPage /></MemoryRouter>)
     await user.click(await screen.findByText('Lead A'))
@@ -562,5 +595,145 @@ describe('VisiteBureauEtudesPage — AVIS25/26 (revue à deux volets)', () => {
     expect(screen.getByRole('checkbox', { name: 'Toiture — Vue générale du toit' })).not.toBeChecked()
     expect(screen.getByLabelText(/Motif/).value).toContain('Obstacles et ombrages')
     expect(screen.getByRole('button', { name: /^renvoyer$/i })).toBeEnabled()
+  })
+})
+
+describe('VisiteBureauEtudesPage — AVIS302 (photos)', () => {
+  it('la vignette lit `url`, l’agrandissement lit `url_originale`', async () => {
+    getVisite.mockResolvedValue({
+      data: {
+        id: 1, lead: 10, statut: 'terminee',
+        checklist: [{ categorie: 'toiture', libelle: 'Toiture', slots: [{
+          code: 's1', libelle: 'Vue', requis: true, etat: 'ok',
+          photos: [{
+            id: 9, filename: 'toit.jpg',
+            url: '/api/django/visites/visites/1/photos/9/fichier/?taille=vignette',
+            url_originale: '/api/django/visites/visites/1/photos/9/fichier/?taille=originale',
+          }],
+        }] }],
+        mesures: {}, client_panel: { lead_nom: 'Lead A' },
+      },
+    })
+    const user = userEvent.setup()
+    render(<MemoryRouter><VisiteBureauEtudesPage /></MemoryRouter>)
+    await user.click(await screen.findByText('Lead A'))
+    const bouton = await screen.findByRole('button', { name: 'Agrandir toit.jpg' })
+    expect(within(bouton).getByRole('img').getAttribute('src')).toContain('taille=vignette')
+    await user.click(bouton)
+    const agrandie = await screen.findByAltText('toit.jpg (agrandie)')
+    expect(agrandie.getAttribute('src')).toContain('taille=originale')
+  })
+})
+
+/* AVIS321 / AVIS322 — la revue dit date, technicien et complétude ; une lecture
+   en échec n'est jamais « tout est traité » ; photos, valeurs et qualification
+   lisibles. */
+describe('VisiteBureauEtudesPage — AVIS321 / AVIS322', () => {
+  const VISITE = documentContrat('visites', 'visite_terrain').exemple
+
+  it('lecture en échec : « Lecture impossible » + Réessayer, jamais « Aucune visite à revoir »', async () => {
+    getVisites.mockRejectedValueOnce(new Error('réseau'))
+    const user = userEvent.setup()
+    render(<MemoryRouter><VisiteBureauEtudesPage /></MemoryRouter>)
+    expect(await screen.findByText('Lecture impossible')).toBeInTheDocument()
+    expect(screen.queryByText('Aucune visite à revoir')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByText('Lead A')).toBeInTheDocument()
+    expect(getVisites).toHaveBeenCalledTimes(2)
+  })
+
+  it('deux groupes titrés et une ligne « date · créneau · technicien · Complétude N % »', async () => {
+    getVisites.mockResolvedValue({
+      data: [
+        { id: 1, lead: 10, lead_nom: 'Lead A', ville: 'Casa', statut: 'terminee', date_prevue: '2026-12-07', heure_debut: '15:00', duree_minutes: 60, technicien: { id: 5, nom: 'Youssef Technicien' }, completude_pourcent: 40, complet: false, manquants_count: 3 },
+        { id: 2, lead: 11, lead_nom: 'Lead B', ville: 'Rabat', statut: 'validee', date_prevue: null, complet: true, manquants_count: 0 },
+      ],
+    })
+    render(<MemoryRouter><VisiteBureauEtudesPage /></MemoryRouter>)
+    expect(await screen.findByRole('heading', { name: 'À revoir (1)' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Validées (1)' })).toBeInTheDocument()
+    expect(screen.getByTestId('revue-ligne-1')).toHaveTextContent('07/12/2026 · 15:00–16:00 · Youssef Technicien · Complétude 40 %')
+  })
+
+  it('le détail montre notes du technicien, en-tête du rendez-vous et liens', async () => {
+    getVisite.mockResolvedValue({ data: { ...VISITE, statut: 'terminee', retour_terrain: 'Toit terrasse dégagé, acrotère 80 cm.' } })
+    const user = userEvent.setup()
+    render(<MemoryRouter><VisiteBureauEtudesPage /></MemoryRouter>)
+    await user.click(await screen.findByText('Lead A'))
+    expect(await screen.findByTestId('visite-notes')).toHaveTextContent('acrotère 80 cm')
+    expect(screen.getByTestId('visite-entete-rdv')).toHaveTextContent('15/09/2026 · 09:30')
+    expect(screen.getByTestId('visite-entete-rdv')).toHaveTextContent(VISITE.commercial.nom_affiche)
+    const liens = screen.getByTestId('visite-liens')
+    expect(within(liens).getByRole('link', { name: 'Lead' })).toHaveAttribute('href', `/crm/leads/${VISITE.liens.lead.id}`)
+    expect(within(liens).getByRole('link', { name: 'Fiche client' })).toBeInTheDocument()
+    expect(within(liens).getByRole('link', { name: 'Devis' })).toBeInTheDocument()
+  })
+
+  it('visite incomplète : « Valider » désactivé avec son motif', async () => {
+    getVisite.mockResolvedValue({ data: { ...VISITE, statut: 'terminee' } })
+    const user = userEvent.setup()
+    render(<MemoryRouter><VisiteBureauEtudesPage /></MemoryRouter>)
+    await user.click(await screen.findByText('Lead A'))
+    expect(await screen.findByRole('button', { name: /valider \(feu vert\)/i })).toBeDisabled()
+    expect(screen.getByTestId('visite-valider-motif')).toHaveTextContent(
+      `Visite incomplète : ${VISITE.completude.manquants.length} éléments manquent`)
+  })
+
+  it('un renvoi réussi dit « renvoyée au technicien <nom> »', async () => {
+    getVisite.mockResolvedValue({ data: { ...VISITE, statut: 'terminee' } })
+    renvoyerVisite.mockResolvedValue({ data: {} })
+    const user = userEvent.setup()
+    render(<MemoryRouter><Toaster /><VisiteBureauEtudesPage /></MemoryRouter>)
+    await user.click(await screen.findByText('Lead A'))
+    await user.click(await screen.findByRole('button', { name: /demander un complément/i }))
+    await user.click(await screen.findByRole('button', { name: /^renvoyer$/i }))
+    // (sonner garde les toasts des tests précédents : on cherche, sans exiger l'unicité)
+    expect((await screen.findAllByText(`Visite renvoyée au technicien ${VISITE.commercial.nom_affiche}`)).length).toBeGreaterThan(0)
+  })
+
+  it('AVIS322 — valeurs en libellés français (résidentiel) et qualification « question : réponse »', async () => {
+    getVisite.mockResolvedValue({
+      data: {
+        id: 1, lead: 10, statut: 'terminee', gabarit: 'toiture',
+        checklist: [{ categorie: 'toiture', libelle: 'Toiture', slots: [{ code: 's1', libelle: 'Vue', requis: true, etat: 'ok', photos: [] }] }],
+        mesures: { toiture: { type_couverture: 'tuile', orientation: 'nord' } },
+        client_panel: { lead_nom: 'Lead A' },
+        qualification: { decideur: 'seul', frein: 'aucun' },
+      },
+    })
+    const user = userEvent.setup()
+    render(<MemoryRouter><VisiteBureauEtudesPage /></MemoryRouter>)
+    await user.click(await screen.findByText('Lead A'))
+    const dt = (t) => screen.getByText(t).nextElementSibling
+    expect(dt('Type de couverture')).toHaveTextContent('Tuile')
+    expect(dt('Orientation')).toHaveTextContent('Nord')
+    expect(await screen.findByTestId('visite-qualification-resume')).toHaveTextContent('Décideur : seul')
+    expect(screen.getByTestId('visite-qualification-resume')).toHaveTextContent('Objection : aucun')
+  })
+
+  it('AVIS322 — photos en grille légendée, visionneuse titrée par l’emplacement qui défile', async () => {
+    getVisite.mockResolvedValue({
+      data: {
+        id: 1, lead: 10, statut: 'terminee',
+        checklist: [{ categorie: 'toiture', libelle: 'Toiture', slots: [{
+          code: 's1', libelle: 'Vue générale du toit', requis: true, etat: 'ok',
+          photos: [
+            { id: 8, filename: 'a.jpg', url: '/a.jpg', prise_le: '2026-12-07T14:05:00+01:00' },
+            { id: 9, filename: 'b.jpg', url: '/b.jpg' },
+          ],
+        }] }],
+        mesures: {}, client_panel: { lead_nom: 'Lead A' },
+      },
+    })
+    const user = userEvent.setup()
+    render(<MemoryRouter><VisiteBureauEtudesPage /></MemoryRouter>)
+    await user.click(await screen.findByText('Lead A'))
+    const grille = await screen.findByTestId('photos-grille')
+    expect(grille.className).toMatch(/grid-cols-3/)
+    expect(within(grille).getAllByText(/Vue générale du toit/)).toHaveLength(2)
+    await user.click(screen.getByRole('button', { name: 'Agrandir a.jpg' }))
+    expect(await screen.findByRole('heading', { name: 'Vue générale du toit' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Photo suivante' }))
+    expect(await screen.findByAltText('b.jpg (agrandie)')).toBeInTheDocument()
   })
 })

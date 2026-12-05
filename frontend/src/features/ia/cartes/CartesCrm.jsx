@@ -20,7 +20,7 @@ function OuvrirFiche({ leadId, chemin }) {
   const cible = chemin || (leadId ? `/crm/leads/${leadId}` : null)
   if (!cible) return null
   return (
-    <Button variant="outline" size="sm" className="min-h-10" onClick={() => navigate(cible)}>
+    <Button variant="outline" size="sm" className="min-h-11" onClick={() => navigate(cible)}>
       Ouvrir la fiche
     </Button>
   )
@@ -29,7 +29,7 @@ function OuvrirFiche({ leadId, chemin }) {
 function BoutonPreparer({ toucheId, preparer, occupe }) {
   if (!toucheId) return null
   return (
-    <Button size="sm" className="min-h-10" disabled={occupe != null} loading={occupe === toucheId}
+    <Button size="sm" className="min-h-11" disabled={occupe != null} loading={occupe === toucheId}
       onClick={() => preparer(toucheId)}>
       Préparer
     </Button>
@@ -166,7 +166,7 @@ function OuvrirLien({ lien, label = 'Ouvrir' }) {
   const ouvrir = useOuvrirEcran()
   if (!cheminAutorise(lien)) return null
   return (
-    <Button variant="outline" size="sm" className="min-h-10" onClick={() => ouvrir(lien)}>
+    <Button variant="outline" size="sm" className="min-h-11" onClick={() => ouvrir(lien)}>
       {label}
     </Button>
   )

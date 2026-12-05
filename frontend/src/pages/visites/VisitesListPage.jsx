@@ -16,18 +16,22 @@
 // le texte de la liste en `text-foreground` ; toutes les commandes (vues,
 // portée, pages) ≥ 48 px ; date lisible (« Lun 14/09 ») au lieu de l'ISO.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { AlertTriangle, AlertCircle, MapPin, CalendarDays, ChevronRight } from 'lucide-react'
+import { Link, useNavigate } from 'react-router-dom'
+import {
+  AlertTriangle, AlertCircle, MapPin, CalendarDays, ChevronRight, ListTodo, Move,
+} from 'lucide-react'
 import visitesApi from '../../api/visitesApi'
 import PageHeader from '../../components/layout/PageHeader'
 import {
-  Button, Card, Spinner, EmptyState, Segmented, Input, Label,
+  Button, Card, Badge, Spinner, EmptyState, Segmented, Input, Label,
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
 } from '../../ui'
 import { toast } from '../../ui/confirm'
 import { apiErrorMessage } from '../../lib/apiError'
 import { lireToutesLesPages } from '../../utils/fetchAllPages'
-import { STATUT_VISITE_LABEL, libelleJour } from './visiteHelpers'
+import { formatDate } from '../../lib/format'
+import { useHasPermission } from '../../hooks/useHasPermission'
+import { STATUT_VISITE_LABEL } from './visiteHelpers'
 import { StatutVisite, CompletudeVisite } from './StatutVisite'
 
 function MessageErreur({ children }) {
@@ -51,6 +55,41 @@ const DUREE_SUPPOSEE_MIN = 60
 // Une visite terminée, validée ou annulée est gelée côté serveur : pas de « Déplacer ».
 const STATUTS_FIGES = ['terminee', 'validee', 'annulee']
 const GABARIT_LABEL = { toiture: 'Toiture', point_eau: 'Point d’eau', ci: 'Site professionnel' }
+
+// AVIS331/332 — statut en pastille : teinte + icône + texte (jamais la couleur seule).
+// L'icône et le texte viennent du composant partagé `StatutVisite` (AVIS50) ; la
+// pastille n'ajoute que la teinte, distincte par statut.
+const TEINTE_STATUT = {
+  brouillon: 'neutral',
+  en_cours: 'info',
+  terminee: 'warning',
+  validee: 'success',
+  a_refaire: 'danger',
+  annulee: 'outline',
+}
+function StatutPastille({ statut }) {
+  return (
+    <Badge tone={TEINTE_STATUT[statut] ?? 'neutral'} className="shrink-0" data-testid={`statut-pastille-${statut}`}>
+      <StatutVisite statut={statut} />
+    </Badge>
+  )
+}
+
+// AVIS331 (T2) — « N/M points » quand la liste les sert (jamais recalculés) ;
+// sinon la complétude partagée (« Complète » / « N manquant(s) »).
+function AvancementVisite({ v }) {
+  if (v.complet || v.points_total == null) return <CompletudeVisite v={v} />
+  return (
+    <Badge tone="outline">
+      <ListTodo size={13} strokeWidth={2} aria-hidden="true" />
+      {`${v.points_faits ?? 0}/${v.points_total} points`}
+    </Badge>
+  )
+}
+
+const dateFrancaise = (iso) => depuisIso(iso).toLocaleDateString('fr-FR', {
+  weekday: 'long', day: 'numeric', month: 'long',
+})
 
 const deuxChiffres = (n) => String(n).padStart(2, '0')
 const versIso = (d) => `${d.getFullYear()}-${deuxChiffres(d.getMonth() + 1)}-${deuxChiffres(d.getDate())}`
@@ -117,9 +156,9 @@ function CarteCreneau({ v, avec, onDeplacer }) {
       className="mb-1 rounded-md border border-border p-1"
     >
       <p className="font-medium">
-        {c ? `${hhmm(c.debut)}–${hhmm(c.fin)}` : 'Sans heure'} · {libelleVisite(v)}
+        {c ? `${hhmm(c.debut)}–${hhmm(c.fin)}` : 'Sans heure'} · {libelleVisite(v)}{v.ville ? ` · ${v.ville}` : ''}
       </p>
-      <p><StatutVisite statut={v.statut} /></p>
+      <p><StatutPastille statut={v.statut} /></p>
       {avec && (
         <p role="alert" className="flex items-start gap-1 font-medium text-foreground" data-testid={`conflit-${v.id}`}>
           <AlertTriangle size={14} strokeWidth={1.75} aria-hidden="true" className="mt-px shrink-0 text-destructive" />
@@ -128,11 +167,12 @@ function CarteCreneau({ v, avec, onDeplacer }) {
       )}
       {!STATUTS_FIGES.includes(v.statut) && (
         <Button
-          type="button" size="sm" variant="outline" className="mt-1 min-h-12"
+          type="button" size="sm" variant="ghost" className="mt-1 min-h-12 min-w-12"
           aria-label={`Déplacer la visite ${libelleVisite(v)}`}
+          title="Déplacer"
           onClick={() => onDeplacer(v)}
         >
-          Déplacer
+          <Move className="h-4 w-4" aria-hidden="true" />
         </Button>
       )}
     </div>
@@ -188,6 +228,8 @@ function PlanningSemaine() {
     [filtrees, jours],
   )
   const conflits = useMemo(() => conflitsParVisite(semaine), [semaine])
+  const aujourdhui = versIso(new Date())
+  const joursPleins = useMemo(() => new Set(semaine.map((v) => v.date_prevue)), [semaine])
   const lignes = useMemo(() => {
     const presents = new Set(semaine.map(cleTechnicien))
     return techniciens.filter((t) => presents.has(t.id))
@@ -280,14 +322,24 @@ function PlanningSemaine() {
       ) : lignes.length === 0 ? (
         <EmptyState title="Aucune visite cette semaine" description="Changez de semaine ou de filtre." />
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[860px] table-fixed border-collapse text-xs">
-            <caption className="sr-only">Planning de la semaine du {debut}, par technicien</caption>
+        <div className="max-h-[70vh] overflow-auto">
+          <table className="w-full table-fixed border-collapse text-xs">
+            <caption className="sr-only">Planning de la semaine du {formatDate(depuisIso(debut), { long: true })}, par technicien</caption>
+            <colgroup>
+              <col className="w-28" />
+              {jours.map((j) => <col key={j} className={joursPleins.has(j) ? undefined : 'w-14'} />)}
+            </colgroup>
             <thead>
               <tr>
-                <th scope="col" className="w-28 p-1 text-left font-medium">Technicien</th>
+                <th scope="col" className="sticky top-0 z-10 w-28 bg-background p-1 text-left font-medium">Technicien</th>
                 {jours.map((j, i) => (
-                  <th key={j} scope="col" className="p-1 text-left font-medium">{JOURS[i]} {j.slice(8)}/{j.slice(5, 7)}</th>
+                  <th
+                    key={j} scope="col"
+                    aria-current={j === aujourdhui ? 'date' : undefined}
+                    className={`sticky top-0 z-10 bg-background p-1 text-left font-medium ${j === aujourdhui ? 'border-b-2 border-primary text-primary' : ''}`}
+                  >
+                    {JOURS[i]} {j.slice(8)}/{j.slice(5, 7)}
+                  </th>
                 ))}
               </tr>
             </thead>
@@ -301,7 +353,7 @@ function PlanningSemaine() {
                       .sort((a, b) => (a.heure_debut ?? '99').localeCompare(b.heure_debut ?? '99'))
                     return (
                       <td
-                        key={j} className="border border-border p-1"
+                        key={j} className={`border border-border p-1 ${j === aujourdhui ? 'bg-primary/5' : ''}`}
                         data-testid={`cellule-${t.id}-${j}`}
                         onDragOver={(e) => e.preventDefault()}
                         onDrop={(e) => surDepot(e, j)}
@@ -348,7 +400,11 @@ function PlanningSemaine() {
 
 export default function VisitesListPage() {
   const navigate = useNavigate()
-  const [scope, setScope] = useState('mine')
+  // AVIS331 — un responsable (visites_valider) atterrit sur l'équipe ; un technicien sur ses visites.
+  const valideur = useHasPermission('visites_valider')
+  const [scope, setScope] = useState(valideur ? 'toutes' : 'mine')
+  const [recherche, setRecherche] = useState('')
+  const [annuleesOuvertes, setAnnuleesOuvertes] = useState(false)
   const [vue, setVue] = useState('liste')
   const [page, setPage] = useState(1) // ADCG50 : liste paginée (50 par page)
   const [suivante, setSuivante] = useState(false)
@@ -373,11 +429,54 @@ export default function VisitesListPage() {
   // eslint-disable-next-line react-hooks/set-state-in-effect -- chargement initial + à chaque bascule de portée (D-ENF22)
   useEffect(() => { load() }, [load])
 
+  const q = recherche.trim().toLowerCase()
+  const affichees = visites.filter((v) => !q
+    || `${v.lead_nom ?? ''} ${v.ville ?? ''}`.toLowerCase().includes(q))
+  const actives = affichees.filter((v) => v.statut !== 'annulee')
+  const annulees = affichees.filter((v) => v.statut === 'annulee')
+  const carteVisite = (v) => (
+    <li key={v.id}>
+      <Card
+        role="button"
+        tabIndex={0}
+        className="flex min-h-14 cursor-pointer items-center justify-between gap-3 p-3 text-foreground"
+        onClick={() => navigate(`/visites/${v.id}`)}
+        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); navigate(`/visites/${v.id}`) } }}
+      >
+        <div className="min-w-0 space-y-1">
+          <p className="truncate text-sm font-semibold">{v.lead_nom}</p>
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+            {/* AVIS331 — statut en pastille à place fixe, puis « date française · créneau · technicien ». */}
+            <StatutPastille statut={v.statut} />
+            <span className="inline-flex items-center gap-1">
+              <CalendarDays size={14} strokeWidth={1.75} aria-hidden="true" />
+              {`${v.date_prevue ? dateFrancaise(v.date_prevue) : 'Date à fixer'} · ${creneau(v) ? `${hhmm(creneau(v).debut)}–${hhmm(creneau(v).fin)}` : 'sans heure'} · ${v.technicien?.nom ?? 'Non assigné'}`}
+            </span>
+            {v.ville && (
+              <span className="inline-flex items-center gap-1">
+                <MapPin size={14} strokeWidth={1.75} aria-hidden="true" />
+                {v.ville}
+              </span>
+            )}
+          </p>
+        </div>
+        <span className="flex shrink-0 items-center gap-2">
+          {/* AVIS331 — jamais de complétude (« manquant(s) ») sur une visite annulée. */}
+          {v.statut !== 'annulee' && <AvancementVisite v={v} />}
+          <ChevronRight size={18} strokeWidth={1.75} aria-hidden="true" />
+        </span>
+      </Card>
+    </li>
+  )
+
   return (
     <div className={vue === 'semaine' ? 'page max-w-[1200px]' : 'page max-w-[720px]'}>
-      <PageHeader title="Visites techniques" subtitle="Checklist photos/mesures guidée sur le terrain" />
+      <PageHeader title="Visites techniques" subtitle="Planning et liste des visites de l’équipe" />
 
       <div className="mb-3 flex flex-wrap gap-2">
+        <Link to="/visites/delais" className="inline-flex min-h-12 items-center rounded-md border border-border px-3 text-sm">
+          Délais et retards
+        </Link>
         <Segmented
           className={SEGMENT_TERRAIN}
           value={vue}
@@ -412,42 +511,24 @@ export default function VisitesListPage() {
           description="Planifiez une visite depuis la fiche d'un lead (onglet « Visite »)."
         />
       ) : (
-        <ul className="space-y-2">
-          {visites.map((v) => (
-            <li key={v.id}>
-              <Card
-                role="button"
-                tabIndex={0}
-                className="flex min-h-14 cursor-pointer items-center justify-between gap-3 p-3 text-foreground"
-                onClick={() => navigate(`/visites/${v.id}`)}
-                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); navigate(`/visites/${v.id}`) } }}
-              >
-                <div className="min-w-0 space-y-1">
-                  <p className="truncate text-sm font-semibold">{v.lead_nom}</p>
-                  <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-                    <StatutVisite statut={v.statut} />
-                    {v.date_prevue && (
-                      <span className="inline-flex items-center gap-1">
-                        <CalendarDays size={14} strokeWidth={1.75} aria-hidden="true" />
-                        {`prévue ${libelleJour(v.date_prevue) || v.date_prevue}`}
-                      </span>
-                    )}
-                    {v.ville && (
-                      <span className="inline-flex items-center gap-1">
-                        <MapPin size={14} strokeWidth={1.75} aria-hidden="true" />
-                        {v.ville}
-                      </span>
-                    )}
-                  </p>
-                </div>
-                <span className="flex shrink-0 items-center gap-2">
-                  <CompletudeVisite v={v} />
-                  <ChevronRight size={18} strokeWidth={1.75} aria-hidden="true" />
-                </span>
-              </Card>
-            </li>
-          ))}
-        </ul>
+        <>
+          <div className="mb-3">
+            <Label htmlFor="visites-recherche">Rechercher (client, ville)</Label>
+            <Input
+              id="visites-recherche" type="search" className="min-h-12" value={recherche}
+              onChange={(e) => setRecherche(e.target.value)}
+            />
+          </div>
+          <ul className="space-y-2">{actives.map(carteVisite)}</ul>
+          {annulees.length > 0 && (
+            <div className="mt-3">
+              <Button type="button" variant="outline" className="min-h-12" onClick={() => setAnnuleesOuvertes(!annuleesOuvertes)}>
+                {`Annulées (${annulees.length})`}
+              </Button>
+              {annuleesOuvertes && <ul className="mt-2 space-y-2">{annulees.map(carteVisite)}</ul>}
+            </div>
+          )}
+        </>
       )}
       {vue === 'liste' && !loading && (page > 1 || suivante) && (
         <div className="mt-3 flex justify-between">
@@ -458,3 +539,10 @@ export default function VisitesListPage() {
     </div>
   )
 }
+
+// Le tableau des délais (AVIS300) se charge DANS le morceau de cette liste : une page de plus ne
+// fait pas un morceau de plus (plafond du nombre de morceaux, check_bundle_budget).
+export { default as VisitesDelaisPage } from './VisitesDelaisPage'
+// Même raison (plafond du nombre de morceaux) : le tableau de bord du responsable
+// (AVIS70) se charge avec la liste des visites.
+export { default as TableauDeBordVisitesPage } from './TableauDeBordVisitesPage'

@@ -29,8 +29,9 @@ const VisitesListPage = lazy(() => import('../../pages/visites/VisitesListPage')
 const VisiteWizardPage = lazy(() => import('../../pages/visites/VisiteWizardPage'))
 const VisiteBureauEtudesPage = lazy(() => import('../../pages/visites/VisiteBureauEtudesPage'))
 const PlanifierVisitePage = lazy(() => import('../../pages/visites/PlanifierVisitePage'))
+const VisitesDelaisPage = lazy(() => import('../../pages/visites/VisitesListPage').then((m) => ({ default: m.VisitesDelaisPage })))
 const CalageToitPage = lazy(() => import('../../pages/visites/CalageToitPage'))
-const TableauDeBordVisitesPage = lazy(() => import('../../pages/visites/TableauDeBordVisitesPage'))
+const TableauDeBordVisitesPage = lazy(() => import('../../pages/visites/VisitesListPage').then((m) => ({ default: m.TableauDeBordVisitesPage })))
 
 const navIcon = (Comp) => createElement(Comp, { size: 17, strokeWidth: 1.75, 'aria-hidden': 'true' })
 
@@ -91,6 +92,7 @@ const config = {
     ['/visites/toutes', 'Visites — Toutes les visites'],
     ['/visites/planifier', 'Visites — Planifier une visite'],
     ['/visites/revue', 'Visites — Revue technique'],
+    ['/visites/delais', 'Visites — Délais'],
     ['/visites/tableau-de-bord', 'Visites — Tableau de bord'],
     ['/visites/', 'Visites — Visite terrain'],
     ['/visites', 'Visites — Ma journée'],
@@ -102,6 +104,8 @@ const config = {
     { path: '/visites/toutes', component: VisitesListPage, roles: ROLES_VALIDER, perm: 'visites_valider' },
     { path: '/visites/planifier', component: PlanifierVisitePage, roles: ROLES_VALIDER, perm: 'visites_valider' },
     { path: '/visites/revue', component: VisiteBureauEtudesPage, roles: ROLES_VALIDER, perm: 'visites_valider' },
+    // AVIS45 — tableau des délais du responsable (avant `/visites/:id`).
+    { path: '/visites/delais', component: VisitesDelaisPage, roles: ROLES_VALIDER, perm: 'visites_valider' },
     // AVIS70 — lecture seule, vue d'ÉQUIPE : même porte que la revue.
     { path: '/visites/tableau-de-bord', component: TableauDeBordVisitesPage, roles: ROLES_VALIDER, perm: 'visites_valider' },
     // Wizard d'une visite : atteint depuis « Ma journée »/la liste/la fiche

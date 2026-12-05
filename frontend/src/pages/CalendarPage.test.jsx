@@ -19,6 +19,8 @@ vi.mock('../api/reportingApi', () => ({
   },
 }))
 vi.mock('../api/crmApi', () => ({ default: { getAssignableUsers: vi.fn() } }))
+const navigateMock = vi.fn()
+vi.mock('react-router-dom', async (orig) => ({ ...(await orig()), useNavigate: () => navigateMock }))
 
 import reportingApi from '../api/reportingApi'
 import crmApi from '../api/crmApi'
@@ -183,6 +185,39 @@ describe('AVIS18 — CalendarPage : visites terrain', () => {
     rendre()
     expect(await screen.findByText('Visite — Alaoui')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Visites' })).toBeInTheDocument()
+  })
+})
+
+describe('AVIS336 — CalendarPage : heure, repli « +N », légende', () => {
+  const jour15 = () => {
+    const d = new Date()
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-15`
+  }
+  const visite = (n, heure) => ({
+    id: `visite-terrain-${n}`, type: 'visite', type_label: 'Visite', title: `Visite — Client ${n}`,
+    date: jour15(), debut: `${jour15()}T${heure}:00+01:00`, journee_entiere: false,
+    assignee_nom: 'Karim', editable: false, obj_id: n, url: `/visites/${n}`,
+  })
+
+  it('une visite à heure affiche « 09:00 » devant son titre ; le survol donne titre + heure + technicien', async () => {
+    reportingApi.getCalendar.mockResolvedValue({ data: { events: [visite(7, '09:00')] } })
+    rendre()
+    expect(await screen.findByText('09:00')).toBeInTheDocument()
+    const puce = (await screen.findByText(/Visite — Client 7/)).closest('.cp-event')
+    expect(puce.getAttribute('title')).toMatch(/Visite — Client 7.*09:00.*Karim/)
+  })
+
+  it('5 événements le même jour : 3 rendus puis « +2 » qui ouvre la journée ; le clic ouvre /visites/<id>', async () => {
+    reportingApi.getCalendar.mockResolvedValue({ data: { events: [1, 2, 3, 4, 5].map((n) => visite(n, `0${n}:00`)) } })
+    const user = userEvent.setup()
+    rendre()
+    await screen.findByText(/Visite — Client 1/)
+    expect(screen.queryByText(/Visite — Client 4/)).toBeNull()
+    await user.click(screen.getByRole('button', { name: '+2' }))
+    expect(screen.getByText(/Visite — Client 4/)).toBeInTheDocument()
+    expect(screen.getByText(/Visite — Client 5/)).toBeInTheDocument()
+    await user.click(screen.getByText(/Visite — Client 5/))
+    expect(navigateMock).toHaveBeenCalledWith('/visites/5')
   })
 })
 

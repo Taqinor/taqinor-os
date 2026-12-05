@@ -218,7 +218,7 @@ export default function GlobalSearch() {
       </button>
       <input
         ref={inputRef}
-        className="gs-input"
+        className="gs-input gs-input-themed"
         type="search"
         placeholder="Rechercher (leads, clients, devis, factures…)"
         value={q}

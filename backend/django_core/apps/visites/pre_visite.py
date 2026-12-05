@@ -254,7 +254,7 @@ def etat_bureau(visite, lien, url=None):
         'lien': lien_rendu,
         'photos': [{
             'id': m.id, 'demande': demande_de_slot(m.slot_code),
-            'slot_code': m.slot_code, 'url': _visite_url_photo(m.attachment_id),
+            'slot_code': m.slot_code, 'url': _visite_url_photo(visite.id, m.id),
             'recue_le': m.created_at.isoformat(),
         } for m in photos],
         'reponses': reponses,

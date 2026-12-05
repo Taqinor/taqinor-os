@@ -1091,7 +1091,7 @@ export default function InstallationDetail({ installation, onClose, onSaved }) {
             <CalepinageRetenuCard calepinage={current.calepinage} />
             {/* ── AVIS16 — visite technique du chantier : feu vert, date, complétude,
                 photos + mesures de la visite validée (rien sans `visites_voir`). ── */}
-            <VisiteChantierBloc installationId={current.id} />
+            <VisiteChantierBloc installationId={current.id} leadId={current.lead} />
             {/* ── ACHT65 — les cinq boutons vers /btp-chantier/* (module parqué, aucune
                 route) sont retirés ; reste le lien vers le dossier réglementaire. ── */}
             {dossierReglementaireLie && (

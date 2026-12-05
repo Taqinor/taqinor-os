@@ -45,6 +45,13 @@ vi.mock('../../api/visitesApi', () => ({
   },
 }))
 
+// AVIS56 — le dialogue est monté tel quel ailleurs : ici, qui l'ouvre et avec quoi.
+vi.mock('../../features/crm/relances/MessageVisiteDialog', () => ({
+  default: (p) => (p.open
+    ? <div data-testid="dialogue-message" data-visite={p.visiteId} data-lead={p.leadId} data-type={p.type} />
+    : null),
+}))
+
 import MaJourneePage from './MaJourneePage'
 
 // ── LE contrat `ma_journee.json`, LU et non recopié (PACT10) ───────────────
@@ -67,7 +74,8 @@ describe('MaJourneePage — VTA9/VTA12', () => {
     expect(await screen.findByText('Client Démo')).toBeInTheDocument()
     expect(screen.getByText(/Quartier Démo, Bouskoura/)).toBeInTheDocument()
     // `manquants_count` vient du serveur — l'écran l'affiche, il ne le calcule pas.
-    expect(screen.getByText('3 manquant(s)')).toBeInTheDocument()
+    // AVIS323 — l'avancement se lit « 17/20 points » (points_faits/points_total servis).
+    expect(screen.getByText('17/20 points')).toBeInTheDocument()
     expect(screen.getByText(/1 visite en retard/)).toBeInTheDocument()
   })
 
@@ -83,10 +91,11 @@ describe('MaJourneePage — VTA9/VTA12', () => {
   it('propose un lien de navigation quand le lead a des coordonnées', async () => {
     rendre()
     await screen.findByText('Client Démo')
+    // AVIS323 — UNE seule commande d'itinéraire par carte (plus « Y aller » + « Google Maps »).
     const geo = screen.getByRole('link', { name: /Itinéraire/i })
     expect(geo).toHaveAttribute('href', expect.stringContaining('geo:33.4589,-7.6528'))
-    expect(screen.getByRole('link', { name: /Google Maps/i }))
-      .toHaveAttribute('href', expect.stringContaining('33.4589,-7.6528'))
+    expect(screen.queryByRole('link', { name: /Google Maps/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /Y aller/i })).not.toBeInTheDocument()
   })
 
   it('progression : « En route » puis « Arrivé », horodatages SERVEUR affichés', async () => {
@@ -105,12 +114,12 @@ describe('MaJourneePage — VTA9/VTA12', () => {
     await screen.findByText('Client Démo')
 
     await user.click(screen.getByRole('button', { name: 'En route' }))
-    await waitFor(() => expect(demarrerRouteVisite).toHaveBeenCalledWith(7))
+    await waitFor(() => expect(demarrerRouteVisite).toHaveBeenCalledWith(7, undefined, expect.objectContaining({ silencieuxExpiration: true })))
     // L'heure vient de la RÉPONSE serveur, jamais d'une horloge locale.
     expect(await screen.findByText(/En route à/)).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Arrivé' }))
-    await waitFor(() => expect(arriverVisite).toHaveBeenCalledWith(7))
+    await waitFor(() => expect(arriverVisite).toHaveBeenCalledWith(7, undefined, expect.objectContaining({ silencieuxExpiration: true })))
     expect(await screen.findByText(/Arrivé à/)).toBeInTheDocument()
     // Une fois arrivé, plus de bouton de progression : la carte épinglée
     // propose la reprise (AVIS50 — bouton principal piloté par le statut).
@@ -212,8 +221,10 @@ describe('MaJourneePage — AVIS23 (gestes, tri, semaine)', () => {
     const user = userEvent.setup()
     getVisites.mockResolvedValue({
       data: [
-        { ...V, date_prevue: '2026-09-14' },
-        { ...V, id: 8, lead_nom: 'Autre client', date_prevue: '2026-09-16' },
+        // Fusion AVIS47 : l'agrégat sert désormais l'heure (jamais écrasée) ; ici une ligne
+        // sans heure, que la forme courte complète.
+        { ...V, date_prevue: '2026-09-14', heure_debut: null, duree_minutes: null },
+        { ...V, id: 8, lead_nom: 'Autre client', date_prevue: '2026-09-16', heure_debut: null, duree_minutes: null },
       ],
     })
     // Forme courte AVIS3 (contrat visite_resume.json) : seule la 7 a un créneau.
@@ -244,12 +255,132 @@ describe('MaJourneePage — AVIS23 (gestes, tri, semaine)', () => {
 
   it('« Semaine » sans la forme courte (serveur plus ancien) : visites listées sans heure', async () => {
     const user = userEvent.setup()
-    getVisites.mockResolvedValue({ data: [{ ...V, date_prevue: '2026-09-14' }] })
+    // L'agrégat actuel sert déjà l'heure : « serveur plus ancien » = ligne sans heure.
+    getVisites.mockResolvedValue({ data: [{ ...V, date_prevue: '2026-09-14', heure_debut: null, duree_minutes: null }] })
     getVisitesResume.mockRejectedValue(Object.assign(new Error('404'), { response: { status: 404 } }))
     rendre()
     await screen.findByText('Client Démo')
     await user.click(screen.getByRole('button', { name: 'Semaine' }))
     expect(await screen.findByTestId('semaine-2026-09-14')).toHaveTextContent('sans heure')
+  })
+})
+
+describe('MaJourneePage — AVIS56 (prévenir le client au geste En route)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    getMaJournee.mockResolvedValue(reponseContrat('visites', 'ma_journee'))
+    demarrerRouteVisite.mockResolvedValue({
+      data: { ...JOURNEE.visites[0], en_route_le: '2026-09-14T08:12:00Z' },
+    })
+  })
+
+  it('aucun bouton avant « En route » ; après, « Prévenir le client » ouvre le dialogue en_route', async () => {
+    getVisite.mockResolvedValue({ data: { id: 7, lead: 118, client_panel: { telephone: '+212600000000', whatsapp: '' } } })
+    const user = userEvent.setup()
+    rendre()
+    await screen.findByText('Client Démo')
+    expect(screen.queryByRole('button', { name: 'Prévenir le client' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'En route' }))
+    await user.click(await screen.findByRole('button', { name: 'Prévenir le client' }))
+    const d = await screen.findByTestId('dialogue-message')
+    expect(d).toHaveAttribute('data-visite', '7')
+    expect(d).toHaveAttribute('data-lead', '118')
+    expect(d).toHaveAttribute('data-type', 'en_route')
+  })
+
+  it('sans numéro : pas de dialogue (rien d’inventé)', async () => {
+    getVisite.mockResolvedValue({ data: { id: 7, lead: 118, client_panel: { telephone: '', whatsapp: '' } } })
+    const user = userEvent.setup()
+    rendre()
+    await screen.findByText('Client Démo')
+    await user.click(screen.getByRole('button', { name: 'En route' }))
+    await user.click(await screen.findByRole('button', { name: 'Prévenir le client' }))
+    await waitFor(() => expect(getVisite).toHaveBeenCalledWith(7))
+    expect(screen.queryByTestId('dialogue-message')).not.toBeInTheDocument()
+  })
+})
+
+describe('MaJourneePage — AVIS59 (titre de la journée en français)', () => {
+  it('« Visites du samedi 5 décembre », jamais la date ISO', async () => {
+    getMaJournee.mockResolvedValue({ data: { ...JOURNEE, date: '2026-12-05' } })
+    rendre()
+    await screen.findByText('Client Démo')
+    expect(screen.getByText('Visites du samedi 5 décembre')).toBeInTheDocument()
+    expect(screen.queryByText(/2026-12-05/)).not.toBeInTheDocument()
+  })
+})
+
+/* AVIS323 — « Ma journée » se lit d'un coup d'œil. */
+describe('MaJourneePage — AVIS323 (lecture d’un coup d’œil)', () => {
+  const V = JOURNEE.visites[0]
+  const TROIS = [
+    { ...V, id: 1, lead_nom: 'Benali', heure_debut: '09:00', statut: 'brouillon', gabarit: 'toiture', points_faits: 0, points_total: 20, manquants_count: 20 },
+    { ...V, id: 2, lead_nom: 'Tazi', heure_debut: '11:00', statut: 'brouillon', gabarit: 'toiture', en_route_le: '2026-09-14T12:26:00Z' },
+    { ...V, id: 3, lead_nom: 'Ferme Ouled', heure_debut: '14:30', statut: 'brouillon', gabarit: 'point_eau' },
+    { ...V, id: 4, lead_nom: 'Fini', heure_debut: '08:00', statut: 'terminee', gabarit: 'toiture' },
+  ]
+  beforeEach(() => {
+    vi.clearAllMocks()
+    getMaJournee.mockResolvedValue({ data: { ...JOURNEE, visites: TROIS } })
+  })
+  const carte = (id) => screen.getByTestId(`journee-visite-${id}`)
+
+  it('« Prévue » / « En route depuis HH:MM », jamais « Brouillon »', async () => {
+    rendre()
+    await screen.findByText('Benali')
+    expect(carte(1)).toHaveTextContent('Prévue')
+    expect(carte(2).textContent).toMatch(/En route depuis \d{2}:\d{2}/)
+    expect(screen.queryByText(/Brouillon/)).not.toBeInTheDocument()
+  })
+
+  it('Semaine (correction T3) — « En route » dit comme la vue Jour ; aucun « · » orphelin sans ville', async () => {
+    const user = userEvent.setup()
+    const date = TROIS[1].date_prevue ?? JOURNEE.date
+    // La liste complète ne sert ni `en_route_le` ni `ville` ; la journée les porte.
+    const ligne = (id, nom) => ({ id, lead_nom: nom, statut: 'brouillon', date_prevue: date, heure_debut: '11:00', duree_minutes: 60 })
+    getVisites.mockResolvedValue({ data: [ligne(2, 'Tazi'), ligne(9, 'Sans ville')] })
+    getVisitesResume.mockResolvedValue({ data: { count: 0, results: [] } })
+    rendre()
+    await screen.findByText('Benali')
+    await user.click(screen.getByRole('button', { name: 'Semaine' }))
+    const tazi = (await screen.findByRole('button', { name: /Tazi/ })).textContent
+    expect(tazi).toMatch(/En route depuis \d{2}:\d{2}/)
+    expect(tazi).not.toMatch(/Prévue/)
+    const sansVille = screen.getByRole('button', { name: /Sans ville/ }).textContent
+    expect(sansVille).toMatch(/Prévue/)
+    expect(sansVille).not.toContain('·')
+    expect(sansVille).not.toMatch(/Brouillon/)
+  })
+
+  it('une seule commande d’itinéraire par carte, aucune sur la visite terminée', async () => {
+    rendre()
+    await screen.findByText('Benali')
+    for (const id of [1, 2, 3]) {
+      expect(carte(id).querySelectorAll('a[href^="geo:"]')).toHaveLength(1)
+      expect(carte(id).textContent).not.toMatch(/Google Maps|Y aller/)
+    }
+    expect(carte(4).querySelectorAll('a')).toHaveLength(0)
+  })
+
+  it('la prochaine visite porte seule l’action principale (≥ 56 px)', async () => {
+    rendre()
+    await screen.findByText('Benali')
+    const grand = (id) => [...carte(id).querySelectorAll('button')].filter((b) => b.className.includes('min-h-14'))
+    expect(grand(1).length).toBeGreaterThan(0)
+    expect(grand(2)).toHaveLength(0)
+    expect(grand(3)).toHaveLength(0)
+  })
+
+  it('type de visite et « 0/20 points » ; la terminée passe en dernier', async () => {
+    rendre()
+    await screen.findByText('Benali')
+    expect(carte(1)).toHaveTextContent('Résidentiel · toiture')
+    expect(carte(3)).toHaveTextContent('Agricole · pompage')
+    expect(carte(1)).toHaveTextContent('0/20 points')
+    expect(carte(1)).not.toHaveTextContent('manquant')
+    const ids = screen.getAllByTestId(/^journee-visite-/).map((c) => c.getAttribute('data-testid'))
+    expect(ids).toEqual(['journee-visite-1', 'journee-visite-2', 'journee-visite-3', 'journee-visite-4'])
+    expect(carte(4).className).toContain('opacity-')
   })
 })
 
@@ -286,6 +417,8 @@ describe('MaJourneePage — AVIS50 (épinglée, un toucher, statut lisible)', ()
   })
 
   it('l’heure du créneau vient de la forme courte, lue sans bloquer la journée', async () => {
+    // Fusion AVIS47 : `ma_journee` sert l'heure ; le repli sur la forme courte vaut pour une ligne sans heure.
+    getMaJournee.mockResolvedValue({ data: { ...JOURNEE, visites: [{ ...V, heure_debut: null, duree_minutes: null }] } })
     getVisitesResume.mockResolvedValue({
       data: { count: 1, results: [{ id: 7, date_prevue: V.date_prevue, heure_debut: '09:30', duree_minutes: 60 }] },
     })
@@ -296,6 +429,8 @@ describe('MaJourneePage — AVIS50 (épinglée, un toucher, statut lisible)', ()
 
   it('forme courte indisponible : la journée s’affiche « sans heure »', async () => {
     getVisitesResume.mockRejectedValue(new Error('404'))
+    // Fusion AVIS47 : une ligne sans heure servie (l'agrégat actuel sert l'heure).
+    getMaJournee.mockResolvedValue({ data: { ...JOURNEE, visites: [{ ...V, heure_debut: null, duree_minutes: null }] } })
     rendre()
     expect(await screen.findByText('Client Démo')).toBeInTheDocument()
     expect(screen.getByTestId('journee-visite-7')).toHaveTextContent('sans heure')
@@ -305,7 +440,8 @@ describe('MaJourneePage — AVIS50 (épinglée, un toucher, statut lisible)', ()
     rendre()
     const carte = await screen.findByTestId('journee-visite-7')
     expect(carte).toHaveTextContent('En cours')
-    expect(carte).toHaveTextContent('3 manquant(s)')
+    // Fusion AVIS323 : l'avancement servi se lit « N/M points » (contrat : 17/20), plus « 3 manquant(s) ».
+    expect(carte).toHaveTextContent('17/20 points')
     // Une icône (svg masqué aux lecteurs d'écran) accompagne le statut.
     const statut = Array.from(carte.querySelectorAll('span')).find((el) => el.textContent === 'En cours')
     expect(statut.querySelector('svg[aria-hidden="true"]')).not.toBeNull()

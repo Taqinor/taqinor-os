@@ -17,7 +17,7 @@ export default function CarteLienEcran({ carte }) {
       {d.libelle && <p className="break-words text-sm font-medium">{d.libelle}</p>}
       {chemin ? (
         <Button
-          variant="outline" size="sm" className="mt-2 min-h-10 w-full max-w-full sm:w-auto"
+          variant="outline" size="sm" className="mt-2 min-h-11 w-full max-w-full sm:w-auto"
           onClick={() => ouvrir(chemin)}
         >
           <ExternalLink className="size-4 shrink-0" aria-hidden="true" />

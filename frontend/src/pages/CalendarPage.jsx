@@ -33,6 +33,14 @@ const ROUTE = {
   chantier: '/chantiers', activite: '/activites', contrat: '/sav/contrats',
 }
 
+const MAX_PAR_CASE = 3
+
+// AVIS336 — « HH:MM » lu tel quel de `debut` (ISO du fuseau Africa/Casablanca
+// servi par le calendrier) ; rien pour une journée entière ou une simple date.
+const heureEvenement = (ev) => (
+  !ev.journee_entiere && typeof ev.debut === 'string' && ev.debut.length > 10
+    ? ev.debut.slice(11, 16) : '')
+
 const ymd = (d) => {
   const m = String(d.getMonth() + 1).padStart(2, '0')
   const day = String(d.getDate()).padStart(2, '0')
@@ -50,6 +58,7 @@ export default function CalendarPage() {
   const [assignee, setAssignee] = useState('')
   const [users, setUsers] = useState([])
   const [dragId, setDragId] = useState(null)
+  const [joursDeplies, setJoursDeplies] = useState(new Set())
   const [err, setErr] = useState('')
   // AERR109 — échec de LECTURE du mois (distinct de `err`, réservé au glisser) :
   // jamais confondu avec un mois vide ; les évènements déjà lus restent.
@@ -188,6 +197,10 @@ export default function CalendarPage() {
     const key = cell.key
     const isPast = key < ymd(today)
     const dayEvents = byDay[key] || []
+    // AVIS336 — au plus 3 évènements par case, puis « +N » qui déplie la journée.
+    const deplie = joursDeplies.has(key)
+    const visibles = deplie ? dayEvents : dayEvents.slice(0, MAX_PAR_CASE)
+    const reste = dayEvents.length - visibles.length
     return (
       <div
         key={key}
@@ -201,24 +214,38 @@ export default function CalendarPage() {
       >
         <span className="cal-day-number">{cell.dayNumber}</span>
         <div className="cal-chips">
-          {dayEvents.map(ev => (
-            <div
-              key={ev.id}
-              draggable={ev.editable}
-              onDragStart={() => setDragId(ev.id)}
-              onClick={() => openEvent(ev)}
-              title={`${ev.type_label}${ev.assignee_nom
-                ? ' — ' + ev.assignee_nom : ''}${isPast
-                ? ' (en retard / passé)' : ''}`}
-              className={`cp-event${isPast ? ' cp-event-past' : ''}`}
-              style={{
-                background: COLOR_VAR[ev.type] || 'var(--muted-foreground)',
-                cursor: ev.editable ? 'grab' : 'pointer',
-              }}
+          {visibles.map(ev => {
+            const heure = heureEvenement(ev)
+            return (
+              <div
+                key={ev.id}
+                draggable={ev.editable}
+                onDragStart={() => setDragId(ev.id)}
+                onClick={() => openEvent(ev)}
+                title={heure
+                  ? `${ev.title} · ${heure}${ev.assignee_nom ? ' — ' + ev.assignee_nom : ''}${isPast ? ' (en retard / passé)' : ''}`
+                  : `${ev.type_label}${ev.assignee_nom
+                    ? ' — ' + ev.assignee_nom : ''}${isPast
+                    ? ' (en retard / passé)' : ''}`}
+                className={`cp-event cp-t-${ev.type}${isPast ? ' cp-event-past' : ''}`}
+                style={{
+                  background: COLOR_VAR[ev.type] || 'var(--muted-foreground)',
+                  cursor: ev.editable ? 'grab' : 'pointer',
+                }}
+              >
+                {heure && <b className="cp-event-heure">{heure}</b>}
+                {heure ? ' ' : ''}{ev.title}
+              </div>
+            )
+          })}
+          {reste > 0 && (
+            <button
+              type="button" className="cal-more"
+              onClick={() => setJoursDeplies(prev => new Set(prev).add(key))}
             >
-              {ev.title}
-            </div>
-          ))}
+              +{reste}
+            </button>
+          )}
         </div>
       </div>
     )
@@ -274,7 +301,7 @@ export default function CalendarPage() {
           <button
             key={t.key}
             type="button"
-            className={`cp-type-chip${hidden.has(t.key) ? ' cp-type-chip-off' : ''}`}
+            className={`cp-type-chip cp-t-${t.key}${hidden.has(t.key) ? ' cp-type-chip-off' : ''}`}
             style={{ '--cp-chip-color': `var(${t.token})` }}
             onClick={() => toggleType(t.key)}
           >

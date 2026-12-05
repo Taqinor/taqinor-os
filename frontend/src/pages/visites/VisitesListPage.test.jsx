@@ -16,9 +16,14 @@ vi.mock('../../api/visitesApi', () => ({
   },
 }))
 
+const { valideur } = vi.hoisted(() => ({ valideur: { current: false } }))
+vi.mock('../../hooks/useHasPermission', () => ({
+  useHasPermission: () => valideur.current,
+}))
+
 import VisitesListPage from './VisitesListPage'
 
-afterEach(() => { cleanup(); vi.clearAllMocks() })
+afterEach(() => { cleanup(); vi.clearAllMocks(); valideur.current = false })
 
 const visite = (id, nom) => ({
   id, lead_nom: nom, statut: 'en_cours', complet: false, manquants_count: 1,
@@ -41,6 +46,16 @@ describe('VisitesListPage — AERR115', () => {
     await act(async () => { resoudreMine({ data: { results: [visite(1, 'Visite Mine')] } }) })
     expect(screen.getByText('Visite Toutes')).toBeInTheDocument()
     expect(screen.queryByText('Visite Mine')).not.toBeInTheDocument()
+  })
+})
+
+describe('VisitesListPage — AVIS331 (correction T3 : un seul mot pour « planifiée »)', () => {
+  it('une visite au statut brouillon se lit « Prévue » (liste et filtre), jamais « Brouillon »', async () => {
+    getVisites.mockResolvedValue({ data: { results: [{ ...visite(5, 'Client Planifié'), statut: 'brouillon' }] } })
+    render(<MemoryRouter><VisitesListPage /></MemoryRouter>)
+    await screen.findByText('Client Planifié')
+    expect(screen.getAllByText('Prévue').length).toBeGreaterThan(0)
+    expect(screen.queryByText('Brouillon')).not.toBeInTheDocument()
   })
 })
 
@@ -70,6 +85,13 @@ describe('VisitesListPage — AVIS27 (planning semaine)', () => {
     fireEvent.change(await screen.findByLabelText('Semaine du'), { target: { value: '2026-12-07' } })
     return screen.findByTestId('creneau-1')
   }
+
+  it('AVIS331 (correction T3) — la légende du planning dit la date en français, jamais l’ISO', async () => {
+    await ouvrirSemaine()
+    const legende = document.querySelector('caption')
+    expect(legende).toHaveTextContent('Planning de la semaine du 7 décembre 2026, par technicien')
+    expect(legende.textContent).not.toMatch(/\d{4}-\d{2}-\d{2}/)
+  })
 
   it('place les créneaux par technicien et par jour, avec heure de fin', async () => {
     const c1 = await ouvrirSemaine()
@@ -119,6 +141,87 @@ describe('VisitesListPage — AVIS27 (planning semaine)', () => {
   })
 })
 
+/* AVIS331 — « Toutes les visites » : portée d'équipe par défaut pour un valideur,
+   ligne datée/créneau/technicien, annulées repliées, recherche. */
+describe('VisitesListPage — AVIS331 (liste d’équipe)', () => {
+  const ligne = (id, nom, extra = {}) => ({
+    id, lead_nom: nom, ville: 'Mohammedia', statut: 'brouillon', complet: false, manquants_count: 3,
+    date_prevue: '2026-12-12', heure_debut: '15:00', duree_minutes: 60,
+    technicien: { id: 9, nom: 'Youssef Technicien' }, completude_pourcent: 40,
+    points_faits: 2, points_total: 5, ...extra,
+  })
+  const ouvrir = async (rows) => {
+    getVisites.mockResolvedValue({ data: { results: rows } })
+    render(<MemoryRouter><VisitesListPage /></MemoryRouter>)
+    await waitFor(() => expect(getVisites).toHaveBeenCalled())
+  }
+
+  it('un valideur atterrit sur « Toutes » (sans mine=1), un technicien sur « Mes visites »', async () => {
+    valideur.current = true
+    await ouvrir([ligne(1, 'Fatima Tazi')])
+    expect(getVisites.mock.calls[0][0]).not.toHaveProperty('mine')
+    cleanup(); vi.clearAllMocks(); valideur.current = false
+    await ouvrir([ligne(1, 'Fatima Tazi')])
+    expect(getVisites.mock.calls[0][0]).toMatchObject({ mine: 1 })
+  })
+
+  it('la ligne dit date française, créneau et technicien ; plus de « prévue le » ISO', async () => {
+    await ouvrir([ligne(1, 'Fatima Tazi'), ligne(2, 'Sans Heure', { heure_debut: null })])
+    expect(await screen.findByText(/samedi 12 décembre · 15:00–16:00 · Youssef Technicien/)).toBeInTheDocument()
+    expect(screen.getByText(/sans heure · Youssef Technicien/)).toBeInTheDocument()
+    expect(screen.queryByText(/prévue le/)).not.toBeInTheDocument()
+    expect(screen.getByText('Planning et liste des visites de l’équipe')).toBeInTheDocument()
+  })
+
+  it('les annulées sont repliées sous « Annulées (N) », sans « manquant(s) »', async () => {
+    await ouvrir([ligne(1, 'Fatima Tazi'), ligne(2, 'Karim Annule', { statut: 'annulee' })])
+    expect(await screen.findByText('Fatima Tazi')).toBeInTheDocument()
+    expect(screen.queryByText('Karim Annule')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Annulées (1)' }))
+    const carte = screen.getByText('Karim Annule').closest('[role="button"]')
+    expect(carte).not.toHaveTextContent('manquant')
+  })
+
+  it('AVIS331 (T2) — la complétude se lit « N/M points » (nombres servis par la liste)', async () => {
+    await ouvrir([ligne(1, 'Fatima Tazi'), ligne(2, 'Complete', { complet: true, points_faits: 5, manquants_count: 0 })])
+    const carte = (await screen.findByText('Fatima Tazi')).closest('[role="button"]')
+    expect(carte).toHaveTextContent('2/5 points')
+    expect(carte).not.toHaveTextContent('manquant')
+    expect(screen.getByText('Complete').closest('[role="button"]')).toHaveTextContent('Complète')
+  })
+
+  it('la recherche filtre les lignes chargées (client, ville)', async () => {
+    await ouvrir([ligne(1, 'Fatima Tazi'), ligne(2, 'Karim Bennani', { ville: 'Bouskoura' })])
+    await screen.findByText('Fatima Tazi')
+    fireEvent.change(screen.getByLabelText('Rechercher (client, ville)'), { target: { value: 'tazi' } })
+    expect(screen.getByText('Fatima Tazi')).toBeInTheDocument()
+    expect(screen.queryByText('Karim Bennani')).not.toBeInTheDocument()
+  })
+})
+
+/* AVIS332 — cartes du planning : client + ville, statut en pastille, jour courant. */
+describe('VisitesListPage — AVIS332 (cartes du planning)', () => {
+  it('la carte dit client et ville, le statut a une icône, la colonne du jour est marquée', async () => {
+    const aujourdhui = new Date()
+    const iso = `${aujourdhui.getFullYear()}-${String(aujourdhui.getMonth() + 1).padStart(2, '0')}-${String(aujourdhui.getDate()).padStart(2, '0')}`
+    getVisites.mockResolvedValue({ data: { results: [] } })
+    getVisitesResume.mockResolvedValue({ data: { results: [{
+      id: 60, statut: 'en_cours', gabarit: 'toiture', date_prevue: iso, heure_debut: '09:00',
+      duree_minutes: 60, technicien: { id: 5, nom: 'Karim' }, lead_nom: 'Fatima Tazi', ville: 'Mohammedia',
+    }] } })
+    render(<MemoryRouter><VisitesListPage /></MemoryRouter>)
+    fireEvent.click(await screen.findByRole('radio', { name: 'Semaine' }))
+    const carte = await screen.findByTestId('creneau-60')
+    expect(carte).toHaveTextContent('09:00–10:00 · Fatima Tazi · Mohammedia')
+    expect(carte).not.toHaveTextContent('Visite #60')
+    // Fusion AVIS50 : l'icône vient du composant partagé StatutVisite, la teinte de la pastille.
+    expect(within(carte).getByTestId('statut-pastille-en_cours').querySelector('svg[aria-hidden="true"]')).not.toBeNull()
+    expect(within(carte).getByText('En cours')).toBeInTheDocument()
+    expect(document.querySelector('[aria-current="date"]')).not.toBeNull()
+    expect(screen.getByRole('button', { name: 'Déplacer la visite Fatima Tazi' })).toBeInTheDocument()
+  })
+})
+
 /* AVIS50 (K7) — la liste : lignes ≥ 56 px, statut et complétude en texte avec
    icône, date lisible ; commandes ≥ 48 px. */
 describe('VisitesListPage — AVIS50 (liste lisible)', () => {
@@ -131,7 +234,8 @@ describe('VisitesListPage — AVIS50 (liste lisible)', () => {
     expect(ligne.className).toContain('min-h-14')
     expect(ligne).toHaveTextContent('En cours')
     expect(ligne).toHaveTextContent('1 manquant(s)')
-    expect(ligne).toHaveTextContent('prévue Lundi 14/09')
+    // Fusion AVIS331 : date française longue, créneau et technicien (au lieu de « prévue Lundi 14/09 »).
+    expect(ligne).toHaveTextContent('lundi 14 septembre · sans heure · Non assigné')
     expect(ligne).not.toHaveTextContent('2026-09-14')
     const statut = Array.from(ligne.querySelectorAll('span')).find((el) => el.textContent === 'En cours')
     expect(statut.querySelector('svg[aria-hidden="true"]')).not.toBeNull()

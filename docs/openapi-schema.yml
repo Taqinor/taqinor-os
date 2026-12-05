@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5367, operations: 8237, components: 4150}
+counts: {paths: 5371, operations: 8241, components: 4151}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -4108,6 +4108,7 @@ operations:
 - post /api/django/visites/visites/ -> django_visites_visites_create
 - get /api/django/visites/visites/agenda/ -> django_visites_visites_agenda_retrieve
 - get /api/django/visites/visites/charge/ -> django_visites_visites_charge_retrieve
+- get /api/django/visites/visites/delais/ -> django_visites_visites_delais_retrieve
 - get /api/django/visites/visites/resume/ -> django_visites_visites_resume_list
 - delete /api/django/visites/visites/{id}/ -> django_visites_visites_destroy
 - get /api/django/visites/visites/{id}/ -> django_visites_visites_retrieve
@@ -4126,6 +4127,7 @@ operations:
 - post /api/django/visites/visites/{id}/photos/ -> django_visites_visites_photos_create
 - delete /api/django/visites/visites/{id}/photos/{media_id}/ -> django_visites_visites_photos_destroy
 - patch /api/django/visites/visites/{id}/photos/{media_id}/annotation/ -> django_visites_visites_photos_annotation_partial_update
+- get /api/django/visites/visites/{id}/photos/{media_id}/fichier/ -> django_visites_visites_photos_fichier_retrieve
 - delete /api/django/visites/visites/{id}/pre-visite/ -> django_visites_visites_pre_visite_destroy
 - get /api/django/visites/visites/{id}/pre-visite/ -> django_visites_visites_pre_visite_retrieve
 - post /api/django/visites/visites/{id}/pre-visite/ -> django_visites_visites_pre_visite_create
@@ -8227,6 +8229,7 @@ operations:
 - post /api/v1/visites/visites/ -> v1_visites_visites_create
 - get /api/v1/visites/visites/agenda/ -> v1_visites_visites_agenda_retrieve
 - get /api/v1/visites/visites/charge/ -> v1_visites_visites_charge_retrieve
+- get /api/v1/visites/visites/delais/ -> v1_visites_visites_delais_retrieve
 - get /api/v1/visites/visites/resume/ -> v1_visites_visites_resume_list
 - delete /api/v1/visites/visites/{id}/ -> v1_visites_visites_destroy
 - get /api/v1/visites/visites/{id}/ -> v1_visites_visites_retrieve
@@ -8245,6 +8248,7 @@ operations:
 - post /api/v1/visites/visites/{id}/photos/ -> v1_visites_visites_photos_create
 - delete /api/v1/visites/visites/{id}/photos/{media_id}/ -> v1_visites_visites_photos_destroy
 - patch /api/v1/visites/visites/{id}/photos/{media_id}/annotation/ -> v1_visites_visites_photos_annotation_partial_update
+- get /api/v1/visites/visites/{id}/photos/{media_id}/fichier/ -> v1_visites_visites_photos_fichier_retrieve
 - delete /api/v1/visites/visites/{id}/pre-visite/ -> v1_visites_visites_pre_visite_destroy
 - get /api/v1/visites/visites/{id}/pre-visite/ -> v1_visites_visites_pre_visite_retrieve
 - post /api/v1/visites/visites/{id}/pre-visite/ -> v1_visites_visites_pre_visite_create
@@ -9100,7 +9104,9 @@ query_params:
   get /api/django/visites/visites/: lead mine ordering page page_size search
   get /api/django/visites/visites/agenda/: au commercial du filtre limite
   get /api/django/visites/visites/charge/: du jours
+  get /api/django/visites/visites/delais/: jours
   get /api/django/visites/visites/resume/: client installation lead mine page page_size
+  get /api/django/visites/visites/{id}/photos/{media_id}/fichier/: taille
   get /api/public/v1/achats/demandes-achat/: ordering page page_size
   get /api/public/v1/achats/rfq/: ordering page page_size
   get /api/public/v1/calepinages/: ordering page page_size
@@ -9954,7 +9960,9 @@ query_params:
   get /api/v1/visites/visites/: lead mine ordering page page_size search
   get /api/v1/visites/visites/agenda/: au commercial du filtre limite
   get /api/v1/visites/visites/charge/: du jours
+  get /api/v1/visites/visites/delais/: jours
   get /api/v1/visites/visites/resume/: client installation lead mine page page_size
+  get /api/v1/visites/visites/{id}/photos/{media_id}/fichier/: taille
 components:
 - AbandonMotifEnum
 - AbonnementMonitoring
@@ -14047,6 +14055,7 @@ components:
 - VisiteTerrainStatutEnum
 - VisitesAgendaAssistant
 - VisitesChargeAssistant
+- VisitesDelais
 - VisitesErreurAssistant
 - VisitesLeadsRecherche
 - VisitesMaJournee
