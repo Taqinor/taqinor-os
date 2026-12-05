@@ -15,6 +15,13 @@ const { getVisites, getVisite, renvoyerVisite, reviserDevisApresVisite, validerV
   reviserDevisApresVisite: vi.fn(),
 }))
 
+// AVIS44 — le bouton « Annoter » lit le droit `visites_modifier` (hook Redux) :
+// la page est rendue ici sans store, le droit est donc simulé (accordé).
+vi.mock('../../hooks/useHasPermission', async (importOriginal) => ({
+  ...(await importOriginal()),
+  useHasPermission: () => true,
+}))
+
 vi.mock('../../api/visitesApi', () => ({
   default: {
     getVisites: (...a) => getVisites(...a),

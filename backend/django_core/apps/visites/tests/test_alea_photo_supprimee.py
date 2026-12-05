@@ -185,3 +185,151 @@ class PhotoFichierTests(VisiteTerrainBase):
         resp = self.api_tech.get(self._url('bidon'))
         self.assertEqual(resp.status_code, 400)
         self.assertIn('taille', resp.data['erreurs'])
+
+
+class PhotoAnnotationTests(VisiteTerrainBase):
+    """AVIS44 — annotation d'une photo : une COUCHE vectorielle à part,
+    l'original (pièce jointe et objet de stockage) n'est jamais touché."""
+
+    FORMES = [
+        {'type': 'fleche', 'couleur': 'rouge', 'points': [[0.1, 0.1], [0.5, 0.5]]},
+        {'type': 'cercle', 'couleur': 'jaune', 'points': [[0.6, 0.6], [0.9, 0.8]]},
+        {'type': 'trait', 'couleur': 'blanc',
+         'points': [[0.2, 0.7], [0.25, 0.72], [0.3, 0.75]]},
+        {'type': 'texte', 'couleur': 'noir', 'points': [[0.05, 0.9]],
+         'texte': '  Fissure ici  '},
+    ]
+
+    def _photo(self, visite_id):
+        resp = self.poster_photo(visite_id, 'general_facade')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        return VisiteMedia.objects.filter(visite_id=visite_id).latest('id')
+
+    def _annoter(self, visite_id, media_id, formes):
+        return self.api.patch(
+            f'/api/django/visites/visites/{visite_id}/photos/{media_id}/annotation/',
+            {'formes': formes}, format='json')
+
+    def _photo_servie(self, data, media_id):
+        return next(photo for cat in data['checklist'] for slot in cat['slots']
+                    for photo in slot['photos'] if photo['id'] == media_id)
+
+    def test_couche_rangee_servie_et_original_intact(self):
+        visite_id = self.creer_visite()
+        media = self._photo(visite_id)
+        cle, taille = media.attachment.file_key, media.attachment.size
+        octets_avant, _ = fetch_attachment(cle)
+
+        resp = self._annoter(visite_id, media.id, self.FORMES)
+        self.assertEqual(resp.status_code, 200, resp.data)
+        servie = self._photo_servie(resp.data, media.id)
+        self.assertEqual(servie['annotation']['version'], 1)
+        self.assertEqual([f['type'] for f in servie['annotation']['formes']],
+                         ['fleche', 'cercle', 'trait', 'texte'])
+        self.assertEqual(servie['annotation']['formes'][3]['texte'], 'Fissure ici')
+
+        media.refresh_from_db()
+        self.assertEqual(media.annotation, servie['annotation'])
+        self.assertEqual(media.attachment.file_key, cle)
+        self.assertEqual(media.attachment.size, taille)
+        octets_apres, _ = fetch_attachment(cle)
+        self.assertEqual(octets_apres, octets_avant)
+        # Persistance : la visite rouverte sert la même couche.
+        detail = self.api.get(f'/api/django/visites/visites/{visite_id}/')
+        self.assertEqual(self._photo_servie(detail.data, media.id)['annotation'],
+                         media.annotation)
+
+    def test_liste_vide_efface_la_couche(self):
+        visite_id = self.creer_visite()
+        media = self._photo(visite_id)
+        self._annoter(visite_id, media.id, self.FORMES)
+        resp = self._annoter(visite_id, media.id, [])
+        self.assertEqual(resp.status_code, 200, resp.data)
+        media.refresh_from_db()
+        self.assertIsNone(media.annotation)
+        self.assertIsNone(self._photo_servie(resp.data, media.id)['annotation'])
+
+    def test_forme_vide_ignoree_jamais_refusee(self):
+        visite_id = self.creer_visite()
+        media = self._photo(visite_id)
+        resp = self._annoter(visite_id, media.id, [
+            {'type': 'fleche', 'points': [[0.3, 0.3], [0.3, 0.3]]},
+            {'type': 'texte', 'points': [[0.3, 0.3]], 'texte': '   '},
+            {'type': 'trait', 'points': [[0.3, 0.3]]},
+        ])
+        self.assertEqual(resp.status_code, 200, resp.data)
+        media.refresh_from_db()
+        self.assertIsNone(media.annotation)
+
+    def test_refus_nomment_le_champ(self):
+        visite_id = self.creer_visite()
+        media = self._photo(visite_id)
+        for formes in (
+            [{'type': 'etoile', 'points': [[0.1, 0.1], [0.2, 0.2]]}],
+            [{'type': 'fleche', 'couleur': 'violet',
+              'points': [[0.1, 0.1], [0.2, 0.2]]}],
+            [{'type': 'fleche', 'points': [[0.1, 0.1], [1.5, 0.2]]}],
+            [{'type': 'texte', 'points': [[0.1, 0.1]], 'texte': 'x' * 121}],
+            'pas une liste',
+        ):
+            with self.subTest(formes=formes):
+                resp = self._annoter(visite_id, media.id, formes)
+                self.assertEqual(resp.status_code, 400, resp.data)
+                self.assertIn('formes', resp.data['erreurs'])
+        resp = self.api.patch(
+            f'/api/django/visites/visites/{visite_id}/photos/{media.id}/annotation/',
+            {}, format='json')
+        self.assertEqual(resp.status_code, 400, resp.data)
+        media.refresh_from_db()
+        self.assertIsNone(media.annotation)
+
+    def test_photo_inconnue_404(self):
+        visite_id = self.creer_visite()
+        autre_visite = self.creer_visite()
+        media = self._photo(autre_visite)
+        for media_id in (media.id, 'abc', '99999999999999999999'):
+            with self.subTest(media_id=media_id):
+                resp = self._annoter(visite_id, media_id, self.FORMES)
+                self.assertEqual(resp.status_code, 404, resp.data)
+        media.refresh_from_db()
+        self.assertIsNone(media.annotation)
+
+    def test_visite_terminee_annotable_validee_gelee(self):
+        visite_id = self.creer_visite()
+        media = self._photo(visite_id)
+        VisiteTerrain.objects.filter(pk=visite_id).update(
+            statut=VisiteTerrain.Statut.TERMINEE)
+        resp = self._annoter(visite_id, media.id, self.FORMES)
+        self.assertEqual(resp.status_code, 200, resp.data)
+        VisiteTerrain.objects.filter(pk=visite_id).update(
+            statut=VisiteTerrain.Statut.VALIDEE)
+        resp = self._annoter(visite_id, media.id, [])
+        self.assertEqual(resp.status_code, 409, resp.data)
+        media.refresh_from_db()
+        self.assertIsNotNone(media.annotation)
+
+    def test_vignette_du_compte_rendu_porte_la_couche(self):
+        """La couche est dessinée sur la COPIE réduite du compte rendu."""
+        import io
+
+        from PIL import Image
+
+        from apps.visites import annotation, compte_rendu
+
+        tampon = io.BytesIO()
+        Image.new('RGB', (800, 600), (255, 255, 255)).save(tampon, 'PNG')
+        originale = tampon.getvalue()
+        couche, message = annotation.valider([
+            {'type': 'trait', 'couleur': 'rouge',
+             'points': [[0.0, 0.5], [1.0, 0.5]]}])
+        self.assertIsNone(message)
+        nue = Image.open(io.BytesIO(compte_rendu._vignette(originale)))
+        annotee = Image.open(io.BytesIO(
+            compte_rendu._vignette(originale, couche)))
+        r, g, b = annotee.convert('RGB').getpixel((400, 300))
+        self.assertGreater(r, 180)
+        self.assertLess(g, 100)
+        self.assertEqual(nue.convert('RGB').getpixel((400, 300))[1] > 200, True)
+        # L'original n'a pas bougé.
+        self.assertEqual(Image.open(io.BytesIO(originale)).getpixel((400, 300)),
+                         (255, 255, 255))

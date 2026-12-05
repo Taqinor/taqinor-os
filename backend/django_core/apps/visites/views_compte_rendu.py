@@ -127,7 +127,7 @@ def photo_fichier(self, request, pk=None, media_id=None):
         if not type_mime.startswith('image/'):
             type_mime = 'application/octet-stream'
         return HttpResponse(data, content_type=type_mime)
-    reduit = _vignette(data, LARGEUR_VIGNETTE_ECRAN_PX)
+    reduit = _vignette(data, largeur_max=LARGEUR_VIGNETTE_ECRAN_PX)
     if reduit is None:
         return _erreur('media_id', 'Photo illisible.',
                        status.HTTP_404_NOT_FOUND)

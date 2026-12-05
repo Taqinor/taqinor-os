@@ -68,6 +68,8 @@ def _visite_photo(media):
         # AVIS302 — le fichier d'origine (revue bureau), clé ajoutée en fin.
         'url_originale': _visite_url_photo(
             media.visite_id, media.id, 'originale'),
+        # AVIS44 — la couche d'annotation (``annotation.py``), ``None`` sinon.
+        'annotation': media.annotation or None,
     }
 
 

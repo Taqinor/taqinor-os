@@ -57,6 +57,10 @@ const visitesApi = {
     })
   },
   deleteVisitePhoto: (id, mediaId) => api.delete(`/visites/visites/${id}/photos/${mediaId}/`),
+  // AVIS44 — couche d'annotation d'une photo (remplace la précédente ; `[]`
+  // l'efface) ; rend l'agrégat. L'original de la photo n'est jamais modifié.
+  annoterVisitePhoto: (id, mediaId, formes) => api.patch(
+    `/visites/visites/${id}/photos/${mediaId}/annotation/`, { formes }),
 
   // `valeurs` : objet plat des champs de la catégorie (mêmes clés que
   // `mesures.<categorie>` du contrat). 400 possible : `{erreurs:{champ:msg}}`.

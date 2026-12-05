@@ -24,6 +24,7 @@ from django.utils import timezone
 
 from . import qualification as vocabulaire
 
+from . import annotation as annotation_photo
 from . import selectors, visite_checklist as checklist
 
 logger = logging.getLogger(__name__)
@@ -102,9 +103,10 @@ def _mime_image(octets):
     return None
 
 
-def _image(cle, reduire=False):
+def _image(cle, reduire=False, annotation=None):
     """Data URI d'une image stockée, ou ``None`` (absente, illisible) ;
-    ``reduire`` ramène une photo à une vignette JPEG (AVIS36)."""
+    ``reduire`` ramène une photo à une vignette JPEG (AVIS36), sur laquelle
+    est posée l'``annotation`` de la photo (AVIS44 — jamais sur l'original)."""
     from apps.records.storage import fetch_attachment
 
     if not cle:
@@ -116,7 +118,7 @@ def _image(cle, reduire=False):
     if mime not in _MIMES_IMAGE:
         return None
     if reduire:
-        reduit = _vignette(octets)
+        reduit = _vignette(octets, annotation)
         if reduit:
             return _data_uri(reduit, 'image/jpeg')
         # Illisible par Pillow : gardée telle quelle seulement si déjà légère.
@@ -125,10 +127,11 @@ def _image(cle, reduire=False):
     return _data_uri(octets, mime)
 
 
-def _vignette(octets, largeur_max=None):
+def _vignette(octets, annotation=None, largeur_max=None):
     """AVIS36 — JPEG ≤ ``LARGEUR_MAX_VIGNETTE_PX`` de large (ou ``largeur_max``,
     AVIS302 : la vignette de l'écran), ou ``None`` si l'image est illisible
-    (l'original, jusqu'à 10 Mo, n'est jamais encodé)."""
+    (l'original, jusqu'à 10 Mo, n'est jamais encodé).
+    AVIS44 — la couche d'annotation est dessinée sur cette COPIE réduite."""
     largeur_max = largeur_max or LARGEUR_MAX_VIGNETTE_PX
     from PIL import Image
 
@@ -138,6 +141,7 @@ def _vignette(octets, largeur_max=None):
             if image.width > largeur_max:
                 hauteur = max(1, round(image.height * largeur_max / image.width))
                 image = image.resize((largeur_max, hauteur))
+            image = annotation_photo.dessiner(image, annotation)
             sortie = io.BytesIO()
             image.save(sortie, 'JPEG', quality=70)
             return sortie.getvalue()
@@ -217,8 +221,7 @@ def _section_mesures(visite, mesures):
 
 
 def _section_photos(visite, blocs):
-    cles = {m.id: m.attachment.file_key
-            for m in visite.medias.select_related('attachment')}
+    medias = {m.id: m for m in visite.medias.select_related('attachment')}
     parties = []
     total = 0
     for bloc in blocs:
@@ -230,7 +233,10 @@ def _section_photos(visite, blocs):
             for p in photos[-MAX_PHOTOS_PAR_EMPLACEMENT:]:
                 if total >= MAX_PHOTOS_TOTAL:
                     break
-                src = _image(cles.get(p['id']), reduire=True)
+                media = medias.get(p['id'])
+                src = _image(media.attachment.file_key if media else None,
+                             reduire=True,
+                             annotation=media.annotation if media else None)
                 if src:
                     total += 1
                 images.append(src)
