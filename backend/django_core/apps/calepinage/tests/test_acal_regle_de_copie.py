@@ -133,8 +133,10 @@ class RegleDeCopieTest(BaseApiCalepinage):
                                     roof_point=dict(MARRAKECH))
         copie = Calepinage.objects.get(pk=creer_depuis_modele(
             self.source, user=self.user, lead_id=cible.pk).pk)
+        # Lot 22 (Q-a) — l'onduleur désigné sur le modèle est « repris » (provenance : le modèle).
         self.assertEqual(copie.resultat, {'entree_electrique': {
-            'module_produit': 11, 'onduleur_produit': 22}})
+            'module_produit': 11, 'onduleur_produit': 22},
+            'onduleur_repris': {'calepinage': self.source.pk, 'onduleur_produit': 22}})
         version = CalepinageVersion.objects.get(calepinage=copie)
         self.assertIsNone(version.resultat)
 
@@ -328,15 +330,46 @@ class OnduleurDeLOriginalTest(SimpleTestCase):
         self.assertEqual(self._copier(self._original(), lead_cible=9, poses=20)['entree_electrique'],
                          {'onduleur_produit': 42})
 
-    def test_onduleur_deja_designe_la_copie_est_inchangee(self):
-        resultat = {'entree_electrique': {'onduleur_produit': 5}}
-        self.assertEqual(self._copier(self._original(resultat), lead_cible=9), resultat)
+    def test_onduleur_designe_a_la_main_sur_l_original_est_repris_et_juge_s_il_convient(self):
+        """Lot 22 (fondateur, 06/12/2026, réponse à Q-a : « oui, même contrôle ») — réécrit : un onduleur
+        DÉSIGNÉ À LA MAIN sur l'original n'est plus recopié sans marqueur (il était alors imposé au devis de
+        la copie sans contrôle). Il est « repris » (provenance : l'original), quel que soit le lead, donc
+        jugé par ``devis.raison_onduleur_repris_inadapte`` : gardé s'il convient, sinon le devis choisit le
+        sien. Un onduleur que le vendeur désigne ensuite SUR LA COPIE (autre onduleur) reste imposé."""
+        from unittest import mock
+
+        from apps.calepinage.services import devis
+        from apps.calepinage.services.variantes import (
+            CLE_ONDULEUR_REPRIS, onduleur_designe_a_la_main, onduleur_repris_valide)
+
+        resultat = {'entree_electrique': {'onduleur_produit': 5, 'nombre_onduleurs': 1}}
+        for lead_cible in (9, 3, None):
+            with self.subTest(lead_cible=lead_cible):
+                copie = self._copier(self._original(resultat), lead_cible=lead_cible)
+                self.assertEqual(copie['entree_electrique'], resultat['entree_electrique'])  # matériel inchangé
+                self.assertEqual(copie[CLE_ONDULEUR_REPRIS], {'calepinage': 11, 'onduleur_produit': 5})
+                self.assertIsNotNone(onduleur_repris_valide(copie))
+                self.assertFalse(onduleur_designe_a_la_main(Calepinage(pk=12, resultat=copie)))
+        copie = Calepinage(pk=12, resultat=self._copier(self._original(resultat), lead_cible=9))
+        with mock.patch.object(devis, 'raison_onduleur_repris_inadapte',
+                               return_value='il ne convient pas à cette pose : Tension de circuit ouvert > 1000 V'):
+            self.assertIsNone(devis._onduleur_designe(copie))  # ne convient pas : le devis choisit le sien
+        with mock.patch.object(devis, 'raison_onduleur_repris_inadapte', return_value=None):
+            self.assertEqual(devis._onduleur_designe(copie),
+                             {'produit_id': 5, 'nombre': 1, 'nombre_illisible': False, 'repris': True})
+        # Désigné à la main SUR LA COPIE ensuite (autre onduleur) : choix du vendeur, imposé sans jugement.
+        choisi = Calepinage(pk=12, resultat=dict(copie.resultat, entree_electrique={'onduleur_produit': 6,
+                                                                                    'nombre_onduleurs': 1}))
+        self.assertTrue(onduleur_designe_a_la_main(choisi))
+        with mock.patch.object(devis, 'raison_onduleur_repris_inadapte', side_effect=AssertionError('jugé')):
+            self.assertEqual(devis._onduleur_designe(choisi),
+                             {'produit_id': 6, 'nombre': 1, 'nombre_illisible': False})
 
     def test_copie_d_une_copie_l_onduleur_repris_reste_repris(self):
         """Critique lot 21-e (C2, D-ACAL-205) — la copie B d'une copie A dont l'onduleur était lui-même
         repris le porte MARQUÉ « repris » (provenance : A), quel que soit le lead : il est jugé « s'il
-        convient », jamais imposé comme une désignation. Un onduleur désigné à la main sur A reste recopié
-        sans marqueur (comportement de la première copie, inchangé)."""
+        convient », jamais imposé comme une désignation. Lot 22 (Q-a) — réécrit : un onduleur désigné à la
+        main sur A est lui aussi venu de l'original de B, il y est « repris » (provenance : A)."""
         from apps.calepinage.services.variantes import (
             CLE_ONDULEUR_REPRIS, onduleur_designe_a_la_main, onduleur_repris_valide)
 
@@ -350,11 +383,14 @@ class OnduleurDeLOriginalTest(SimpleTestCase):
                 self.assertEqual(copie_b[CLE_ONDULEUR_REPRIS], {'calepinage': 12, 'onduleur_produit': 42})
                 self.assertIsNotNone(onduleur_repris_valide(copie_b))
                 self.assertFalse(onduleur_designe_a_la_main(Calepinage(pk=13, resultat=copie_b)))
-        # A puis un choix à la main (autre onduleur) : le marqueur de A est caduc, B porte une désignation.
+        # A puis un choix à la main sur A (autre onduleur) : le marqueur de A est caduc (A porte une
+        # désignation du vendeur) ; copié vers B, cet onduleur vient de l'original de B : « repris » (Q-a).
         a_la_main = dict(copie_a, entree_electrique=dict(copie_a['entree_electrique'], onduleur_produit=5))
+        self.assertTrue(onduleur_designe_a_la_main(Calepinage(pk=12, resultat=a_la_main)))
         copie_b = self._copier(Calepinage(pk=12, lead_id=3, resultat=a_la_main), lead_cible=9)
-        self.assertNotIn(CLE_ONDULEUR_REPRIS, copie_b)
+        self.assertEqual(copie_b[CLE_ONDULEUR_REPRIS], {'calepinage': 12, 'onduleur_produit': 5})
         self.assertEqual(copie_b['entree_electrique']['onduleur_produit'], 5)
+        self.assertFalse(onduleur_designe_a_la_main(Calepinage(pk=13, resultat=copie_b)))
 
     def test_onduleur_non_resolu_rien_n_est_invente(self):
         from unittest import mock

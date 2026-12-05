@@ -407,7 +407,8 @@ def onduleur_designe_a_la_main(calepinage):
     quand il est « repris de l'original » (:func:`onduleur_repris_valide`) : la copie n'a pas choisi cet
     onduleur, il n'est pas imposé au moteur du lead (``ventes.conception.porte_calepinage``) ; le devis le
     propose comme une désignation S'IL CONVIENT à la pose de la copie, sinon choisit le sien (D-ACAL-205,
-    ``services.devis._onduleur_designe``), et le dit « repris de l'original ». Un choix fait à la main
+    ``services.devis._onduleur_designe``), et le dit « repris de l'original » — qu'il ait été issu de la
+    conception ou désigné à la main sur l'original (lot 22, Q-a). Un choix fait à la main sur la copie
     ensuite (autre onduleur) rend le marqueur caduc : la désignation redevient celle du vendeur."""
     resultat = getattr(calepinage, 'resultat', None)
     from .electrique import entree_stockee
@@ -427,18 +428,21 @@ def _resultat_de_la_copie(calepinage, lead_cible):
 
     Critique lot 21-e (C2, D-ACAL-205) — copie d'une copie : l'onduleur que la SOURCE avait elle-même
     repris (marqueur valide, :func:`onduleur_repris_valide`) reste « repris » dans la nouvelle copie
-    (marqueur posé, provenance = la source), donc jugé « s'il convient » par le devis. Un onduleur
-    désigné à la main sur la source est recopié tel quel, sans marqueur (inchangé : il reste une
-    désignation)."""
+    (marqueur posé, provenance = la source), donc jugé « s'il convient » par le devis.
+
+    Lot 22 (fondateur, 06/12/2026, réponse à Q-a : « oui, même contrôle ») — un onduleur DÉSIGNÉ À LA
+    MAIN sur la source est lui aussi « repris » dans la copie (marqueur posé, provenance = la source) :
+    venu de l'original, il passe le MÊME jugement « convient à la nouvelle pose »
+    (``devis.raison_onduleur_repris_inadapte``), il n'est plus imposé sans contrôle. Seul un onduleur
+    choisi à la main SUR LA COPIE ensuite (autre onduleur : le marqueur devient caduc) est un choix du
+    vendeur, imposé comme toute désignation."""
     from .electrique import CLE_ENTREE
     from .equipements import materiel_de_la_conception, options_de_la_conception
 
     resultat = _resultat_du_modele(getattr(calepinage, 'resultat', None))
     entree = (resultat or {}).get(CLE_ENTREE) or {}
     if entree.get('onduleur_produit') not in (None, ''):
-        repris = onduleur_repris_valide(getattr(calepinage, 'resultat', None))
-        if repris is None:  # désigné à la main sur la source : recopié sans marqueur (inchangé)
-            return resultat
+        # Repris (C2) ou désigné à la main (Q-a) sur la source : venu de l'original, marqué « repris ».
         return {**resultat, CLE_ONDULEUR_REPRIS: {'calepinage': calepinage.pk,
                                                   'onduleur_produit': entree['onduleur_produit']}}
     if lead_cible and lead_cible == getattr(calepinage, 'lead_id', None):
