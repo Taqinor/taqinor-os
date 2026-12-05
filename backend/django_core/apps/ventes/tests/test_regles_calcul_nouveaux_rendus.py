@@ -1605,10 +1605,14 @@ class MoteurSansToitCITests(TCL._emprunt(TCL.FigeageDevisAutoTests, *TCL._FABRIQ
     def test_niveau_courant_identique_puis_niveau_15_plan_par_defaut_sur_chassis(self):
         from apps.ventes.domain.regles_calcul import REGLES_POSE_REELLE_2111 as N15
 
+        from apps.ventes.domain.regles_calcul import REGLES_SENSIBILITES_1911 as N14
+
         company, lead = self._cas('ci_commercial')
-        courant, simule = self._calculer(company, lead)
+        # Bascule 15 (REGLES_COURANTES = 15) : le témoin « rien ne bouge » joue le niveau 14 EXPLICITEMENT
+        # (au niveau courant le plan par défaut est simulé — c'est le bloc niveau 15 ci-dessous).
+        courant, simule = self._calculer(company, lead, niveau=N14)
         simule.assert_not_called()
-        ferme, _s = self._calculer(company, lead, ouvert=False)
+        ferme, _s = self._calculer(company, lead, niveau=N14, ouvert=False)
         self.assertEqual(TCL._json(courant.sortie()), TCL._json(ferme.sortie()))
         resultat, simule = self._calculer(company, lead, niveau=N15)
         self.assertEqual(resultat.etat, 'complet', resultat.refus)
