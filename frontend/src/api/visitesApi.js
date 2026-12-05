@@ -76,6 +76,13 @@ const visitesApi = {
   // 400 possible : `{manquants:[...], message}` — l'écran affiche la liste du
   // serveur, jamais une re-dérivation locale.
   terminerVisite: (id) => api.post(`/visites/visites/${id}/terminer/`),
+  // AVIS29 (D-VIS-4) — signature facultative du client : `{nom, data_url}`
+  // (PNG « data:image/png;base64,… ») → l'agrégat complet ; 400 `{erreurs}`.
+  signerVisite: (id, payload) => api.post(`/visites/visites/${id}/signature/`, payload),
+  // AVIS30 — compte rendu PDF de visite, SANS aucun prix (pas un devis).
+  getCompteRenduPdf: (id) => api.get(`/visites/visites/${id}/compte-rendu.pdf/`, {
+    responseType: 'blob', timeout: 60000,
+  }),
   validerVisite: (id) => api.post(`/visites/visites/${id}/valider/`),
   // CSV14 — après le feu vert d'une visite C&I : recompose le devis préliminaire
   // du lead avec les mesures de la visite (service CORC2, contrat
