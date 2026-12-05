@@ -184,8 +184,14 @@ def simuler_plan_par_defaut(company, lat, lon, kwc, *, pente=None, azimut=AZIMUT
     flush, pose_dite = _pose_supposee(type_installation, type_toiture)
     pivot.roof_layout = _document_du_plan(lat, lon, nb, pente_deg=pente_deg, azimut_deg=float(azimut),
                                           watt_document=watt_document, flush=flush)
-    rendu = simuler_calepinage(pivot, forcer=True, enregistrer=False, materiel=materiel, reglages=reglages,
-                               client=client)
+    # Bascule 15 — le plan est simulé PAR le moteur, pendant le calcul de la conception du lead : le pivot
+    # (lead_id posé pour le point) lit la conception rangée telle quelle, sans rien du moteur (ni
+    # péremption, ni relance en file : sinon chaque relance remettait une relance d'elle-même en file).
+    from .devis_retenu import lecture_de_liste
+
+    with lecture_de_liste():
+        rendu = simuler_calepinage(pivot, forcer=True, enregistrer=False, materiel=materiel, reglages=reglages,
+                                   client=client)
     production = rendu['blocs'].get('production') or {}
     return {
         'production_annuelle': (production.get('total') or {}).get('p50_kwh'),
