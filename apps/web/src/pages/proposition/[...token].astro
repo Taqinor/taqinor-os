@@ -2433,7 +2433,10 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
         )}
         {/* Scrim pour garantir le contraste AA du texte par-dessus la photo. */}
         <div class="hero-scrim absolute inset-0" aria-hidden="true"></div>
-        <div class="relative mx-auto flex min-h-[72dvh] w-full max-w-4xl flex-col justify-end px-5 pb-12 pt-24 sm:min-h-[78dvh] sm:px-8 sm:pb-16 sm:pt-32">
+        {/* 05/12/2026 (fondateur) — la pose n'est plus cachée sous le texte : le fond est flouté, le plan est servi NET dans son cadre, à côté du texte (au-dessus sur téléphone). */}
+        <div class="relative mx-auto flex min-h-[72dvh] w-full max-w-6xl flex-col justify-end px-5 pb-12 pt-24 sm:min-h-[78dvh] sm:px-8 sm:pb-16 sm:pt-32 lg:grid lg:grid-cols-2 lg:items-center lg:gap-12">
+          {roofImg && <figure class="order-first mb-6 overflow-hidden rounded-2xl border border-white/15 shadow-2xl lg:order-last lg:mb-0"><img src={roofImg} alt={`Plan de pose — ${clientName}`} width="1600" height="900" class="aspect-[4/3] w-full scale-150 object-cover" loading="eager" decoding="async" data-hero-plan /></figure>}
+          <div class="min-w-0">
           <p class="tech-label rule-brass cine-in text-brass-300" data-i18n
             data-fr={`${roofImg ? 'Votre installation · ' : 'Proposition · '}${instLabel}`}
             data-en={`${roofImg ? 'Your installation · ' : 'Proposal · '}${instLabel}`}
@@ -2752,6 +2755,7 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
                 Partager sur WhatsApp
               </span>
             </a>
+          </div>
           </div>
         </div>
       </section>
@@ -11506,6 +11510,8 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
   }
   .hero-photo {
     opacity: 1;
+    filter: blur(18px) brightness(0.55);
+    transform: scale(1.1);
   }
   @media (prefers-reduced-motion: no-preference) {
     .hero-photo {
