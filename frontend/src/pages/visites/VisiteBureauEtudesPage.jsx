@@ -20,6 +20,8 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
 } from '../../ui'
 import { toast } from '../../ui/confirm'
+import { useHasPermission } from '../../hooks/useHasPermission'
+import { PhotoAnnotee, PhotoAnnotationEditeur } from './PhotoAnnotation'
 import {
   trierCategories, STATUT_VISITE_LABEL, ligneQualification, estVisitePointEau, estVisiteCi, titreVisite,
   CATEGORIES_POINT_EAU, schemaMesures, nonRelevesDeCategorie, libelleMotifNonReleve,
@@ -129,10 +131,15 @@ function MesuresRecap({ mesures, checklist, gabarit, nonReleves }) {
   )
 }
 
-function PhotosParCategorie({ checklist }) {
+function PhotosParCategorie({ checklist, visiteId, modifiable, onChanged }) {
   const categories = trierCategories(checklist)
   // AVIS25 — clic sur une vignette = agrandissement (même geste au clavier).
   const [agrandie, setAgrandie] = useState(null)
+  // AVIS44 — annotation : la couche se voit partout ; l'éditer demande le
+  // droit d'écriture (`visites_modifier`, même code que le serveur) et une
+  // visite non gelée (le serveur refuse 409 sinon).
+  const [annotee, setAnnotee] = useState(null)
+  const peutAnnoter = useHasPermission('visites_modifier') && modifiable
   return (
     <div className="space-y-3">
       {categories.map((c) => (
@@ -149,9 +156,9 @@ function PhotosParCategorie({ checklist }) {
                     <button
                       key={p.id} type="button"
                       aria-label={`Agrandir ${p.filename}`}
-                      onClick={() => setAgrandie(p)}
+                      onClick={() => setAgrandie({ ...p, slotLibelle: slot.libelle })}
                     >
-                      <img src={p.url} alt={p.filename} className="size-20 rounded-md border border-border object-cover" />
+                      <PhotoAnnotee photo={p} className="h-20 w-auto max-w-40 rounded-md border border-border" />
                     </button>
                   ))}
                 </div>
@@ -164,10 +171,34 @@ function PhotosParCategorie({ checklist }) {
         <DialogContent className="max-w-3xl">
           <DialogHeader><DialogTitle>{agrandie?.filename ?? 'Photo'}</DialogTitle></DialogHeader>
           {agrandie && (
-            <img src={agrandie.url} alt={`${agrandie.filename} (agrandie)`} className="max-h-[70vh] w-full object-contain" />
+            <div className="flex justify-center">
+              <PhotoAnnotee
+                photo={agrandie} alt={`${agrandie.filename} (agrandie)`}
+                className="max-h-[70vh] max-w-full"
+              />
+            </div>
+          )}
+          {agrandie && peutAnnoter && (
+            <DialogFooter>
+              <Button
+                type="button" className="min-h-12"
+                onClick={() => { setAnnotee(agrandie); setAgrandie(null) }}
+              >
+                {agrandie.annotation ? 'Modifier l’annotation' : 'Annoter la photo'}
+              </Button>
+            </DialogFooter>
           )}
         </DialogContent>
       </Dialog>
+      {annotee && (
+        <PhotoAnnotationEditeur
+          visiteId={visiteId}
+          photo={annotee}
+          titre={annotee.slotLibelle ?? annotee.filename}
+          onFermer={() => setAnnotee(null)}
+          onEnregistre={() => { setAnnotee(null); onChanged?.() }}
+        />
+      )}
     </div>
   )
 }
@@ -482,7 +513,12 @@ function DetailVisite({ visite, onRetour, onChanged, precedente, suivante, onNav
 
       {/* AVIS25 — deux volets : photos par emplacement à gauche, données et manquants à droite. */}
       <div className="grid gap-3 lg:grid-cols-2" data-testid="visite-deux-volets">
-        <Card className="p-3"><PhotosParCategorie checklist={visite.checklist} /></Card>
+        <Card className="p-3">
+          <PhotosParCategorie
+            checklist={visite.checklist} visiteId={visite.id}
+            modifiable={visite.modifiable} onChanged={onChanged}
+          />
+        </Card>
         <div className="space-y-3">
           {manquants.length > 0 && (
             <Card className="p-3" data-testid="visite-manquants">
