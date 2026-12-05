@@ -1173,6 +1173,9 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
     return estRefus(cotesDeModule(module)) ? null : module;
   }
 
+  /** ACAL574 — après un refus, le sélecteur réaffiche le module RÉEL du pan (la garde de focus de `syncModulePicker` l'en empêche). */
+  function remettreSelecteur(a: AreaRecord) { if (moduleSelectEl) moduleSelectEl.value = a.moduleId ?? ''; }
+
   /** CALX109 — le sélecteur suit le pan ACTIF ; la mention NOMME ce qui est posé. */
   function syncModulePicker(synthese?: SyntheseModules) {
     if (!modulePickerEl) return;
@@ -1228,7 +1231,7 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
     const a = ctx.activeArea();
     if (!a) return false;
     const existant = motifDuPanExistantActif(); // ACAL574 — changer le module re-paverait le pan
-    if (existant) { direRefusModule(existant); return false; }
+    if (existant) { direRefusModule(existant); remettreSelecteur(a); return false; }
     const id = typeof moduleId === 'string' ? moduleId.trim() : '';
     if (!id) {
       ctx.pushWorkshopHistory?.(); // CAL100 — annulable comme le reste de l'atelier
@@ -1243,19 +1246,19 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
     const grise = catalogueAtelier.grises.find((g) => g.module.id === id);
     if (grise) {
       direRefusModule(`${nomDuPanActif()} : « ${grise.module.libelle} » — ${motifGrise(grise)}`);
-      syncModulePicker();
+      remettreSelecteur(a); syncModulePicker();
       return false;
     }
     const module = resoudreModuleDuPan(catalogueAtelier.choisissables, id);
     if (estRefus(module)) {
       direRefusModule(`${nomDuPanActif()} : ${module.message}`);
-      syncModulePicker();
+      remettreSelecteur(a); syncModulePicker();
       return false;
     }
     const cotes = cotesDeModule(module);
     if (estRefus(cotes)) {
       direRefusModule(`${nomDuPanActif()} : ${cotes.message}`);
-      syncModulePicker();
+      remettreSelecteur(a); syncModulePicker();
       return false;
     }
     ctx.pushWorkshopHistory?.(); // CAL100 — annulable comme le reste de l'atelier
