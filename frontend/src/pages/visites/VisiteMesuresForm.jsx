@@ -17,6 +17,7 @@ import {
 import { onOfflineOutboxChange } from '../../lib/offlineOutbox'
 import { Button, Card, Input, Label, Checkbox, Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '../../ui'
 import { toast, useConfirmDialog } from '../../ui/confirm'
+import { formatNumber } from '../../lib/format'
 import {
   GABARIT_CI, MOTIFS_NON_RELEVE, schemaMesures, cleNonReleve, formDepuisValeurs,
   payloadDepuisForm, nouvelleLigne, nonRelevesDeCategorie,
@@ -104,7 +105,7 @@ function ChampScalaire({ champ, id, valeur, onChange, disabled, erreur }) {
       />
       {champ.conversion && String(valeur ?? '').trim() !== '' && Number.isFinite(n) && (
         <p className="mt-1 text-xs text-muted-foreground">
-          ≈ {(n * champ.conversion.facteur).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} {champ.conversion.unite}
+          ≈ {formatNumber(n * champ.conversion.facteur, { maxDecimals: 1 })} {champ.conversion.unite}
         </p>
       )}
       {inhabituel && (
