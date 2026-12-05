@@ -33,7 +33,9 @@ import {
   DndContext, KeyboardSensor, PointerSensor, TouchSensor,
   closestCenter, useDraggable, useDroppable, useSensor, useSensors,
 } from '@dnd-kit/core'
-import { GripVertical, RotateCcw, Search, Star } from 'lucide-react'
+import { GripVertical, Play, RotateCcw, Search, Star } from 'lucide-react'
+import visitesApi from '../../api/visitesApi'
+import { etapeTerrain } from '../visites/visiteHelpers'
 import useInstalledApps from '../../lib/apps/useInstalledApps'
 import {
   readPinned, writePinned, readRecent, pushRecent, readOrder, writeOrder, applyOrder,
@@ -198,9 +200,30 @@ function CelluleApp({
   )
 }
 
+/* AVIS62 — la visite COMMENCÉE (arrivée pointée, non terminée) de « Ma journée »,
+   même règle que `MaJourneePage` (`enCours`). Aucun appel sans l'app Visites ;
+   un échec de lecture ne casse jamais le menu (la carte est simplement absente). */
+function useVisiteCommencee(aAppVisites) {
+  const [visite, setVisite] = useState(null)
+  useEffect(() => {
+    if (!aAppVisites) return undefined
+    let actif = true
+    visitesApi.getMaJournee()
+      .then((res) => {
+        const liste = res?.data?.visites ?? []
+        const trouvee = liste.find((v) => etapeTerrain(v, {}, { parHorodatage: true }) === 'terminer' && v.arrivee_le)
+        if (actif) setVisite(trouvee ?? null)
+      })
+      .catch(() => {})
+    return () => { actif = false }
+  }, [aAppVisites])
+  return visite
+}
+
 export default function HomeMenu() {
   const navigate = useNavigate()
   const apps = useInstalledApps()
+  const visiteCommencee = useVisiteCommencee(apps.some((a) => a.key === 'visites'))
   // ODY6 — au pouce, la page n'est plus « un champ qu'on tape » mais « une
   // grille qu'on touche » : le champ ne prend PAS le focus au chargement
   // (le clavier logiciel masquerait la moitié des apps avant tout geste).
@@ -482,6 +505,17 @@ export default function HomeMenu() {
             son chargement, quand tout est fait ou quand elle a été rejetée :
             aucune société « normale » ne voit donc de flash. */}
         <OnboardingBanner />
+
+        {visiteCommencee && (
+          <Button
+            type="button"
+            className="mb-3 min-h-14 w-full"
+            onClick={() => navigate(`/visites/${visiteCommencee.id}`)}
+          >
+            <Play size={16} strokeWidth={1.75} aria-hidden="true" />
+            {`Reprendre la visite — ${visiteCommencee.lead_nom ?? ''}`.replace(/ — $/, '')}
+          </Button>
+        )}
 
         {sections.length === 0 ? (
           <EmptyState
