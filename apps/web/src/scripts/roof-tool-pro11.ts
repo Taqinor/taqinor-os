@@ -247,7 +247,7 @@ import { majBadgesReco } from './roofPro11/recoBadges'; // ACAL562
 import { poserRetraitsPuisRecalculer } from './roofPro11/fermetureDuPan'; // ACAL562
 import { ensureMixedOrientChip } from './roofPro11/puceMixte'; // PV62
 import { marquerSensDePose } from './roofPro11/orientationOmbre'; // lot 20 — « Au mieux » reste le choix enfoncé
-import { changerSensSiPermis, reposerSensDuPan } from './roofPro11/orientationDocument'; // lot 21
+import { changerSensSiPermis, repartirSansSensChoisi, reposerSensDuPan } from './roofPro11/orientationDocument'; // lot 21
 
 let booted = false;
 
@@ -2468,7 +2468,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     if (needPlusEl) needPlusEl.disabled = true;
     if (needNoteEl) needNoteEl.textContent = '';
     useRecommended = true;
-    sel = { family: 'south', tilt: 'reco', orient: 'auto', azimuth: 'south', margin: 'keep' };
+    repartirSansSensChoisi(ctx); // sel par défaut ; lot 21 (O3) — aucun sens choisi hérité du pan précédent
     // W106 — nouveau tracé : l'override manuel de face repart à zéro pour que la nouvelle
     // zone puisse s'auto-orienter vers une faîtière voisine à la fermeture.
     facingManual = false;

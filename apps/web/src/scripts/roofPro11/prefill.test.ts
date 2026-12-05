@@ -28,7 +28,7 @@ import { type Ctx } from './context';
 import { panDeTest, ctxMinimal } from './harnaisAtelier';
 import { type AreaRecord } from './types';
 import { creerCoucheElectrique } from './electrique3d';
-import { basculerSensDePose, changerSensSiPermis, reposerSensDuPan, SENS_NON_CHANGE } from './orientationDocument'; // lot 21
+import { basculerSensDePose, changerSensSiPermis, memoriserSensDuPan, repartirSansSensChoisi, reposerSensDuPan, sensEpingle, SENS_NON_CHANGE } from './orientationDocument'; // lot 21
 
 const zone = panDeTest;
 
@@ -802,6 +802,20 @@ describe('Lot 21 — le sens de pose choisi suit son pan', () => {
     expect(ctx.pitchedLocks.layout).toBeUndefined();
     ouvrir(ctx, 'A');
     expect(ctx.pitchedLocks.layout).toBe('landscape');
+  });
+
+  it('O3 — un pan NEUF (« + Ajouter une zone ») n’hérite pas du sens du pan précédent : rien n’est enregistré tant qu’on n’a pas cliqué', () => {
+    for (const [roofType, choisi] of [['pitched', 'landscape'], ['flat', 'portrait']] as const) {
+      const ctx = sens([zone('A', { roofType }), zone('B', { roofType })]);
+      ctx.roofType = roofType;
+      basculerSensDePose(ctx, choisi);
+      ctx.activeAreaId = 'B'; // `addArea` : le pan neuf devient actif…
+      repartirSansSensChoisi(ctx); // … puis `clearEditorState` vide l'éditeur
+      expect(sensEpingle(ctx)).toBeUndefined();
+      memoriserSensDuPan(ctx.activeArea(), ctx); // `zones.ts::snapshotActiveAreaGeometry`
+      expect('orientationChoisie' in ctx.areas[1]).toBe(false);
+      expect(serializeLayout(ctx).zones.map((z) => (z as { orientationChoisie?: string }).orientationChoisie)).toEqual([choisi, undefined]);
+    }
   });
 
   it('enregistrer puis relire garde le sens de chaque pan ; un pan jamais choisi n’en reçoit aucun', () => {

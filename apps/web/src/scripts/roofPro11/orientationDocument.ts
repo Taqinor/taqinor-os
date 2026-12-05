@@ -61,6 +61,15 @@ export function reposerSensDuPan(ctx: EtatSens, pan: AreaRecord): void {
   else delete ctx.pitchedLocks.layout;
 }
 
+/** Lot 21 (O3) — nouveau tracé (« + Ajouter une zone », « Effacer » : `clearEditorState`) : sélections par
+ *  défaut et AUCUN sens choisi — ni épingle de toit plat, ni verrou de pente hérité du pan précédent — tant
+ *  que l'utilisateur n'a pas cliqué une puce. */
+export function repartirSansSensChoisi(ctx: EtatSens): void {
+  ctx.sel = { family: 'south', tilt: 'reco', orient: 'auto', azimuth: 'south', margin: 'keep' };
+  ctx.pinned.delete('orient');
+  delete ctx.pitchedLocks.layout;
+}
+
 /** Lot 21 (C1) — au chargement du document : le sens choisi du pan ACTIF relu (même choix que le boot :
  *  `activeAreaId`, sinon le premier pan) revient avant le premier pavage, sinon le premier « Enregistrer »
  *  l'effaçait. Un pan relu sans sens choisi ne touche à rien (document d'avant le lot 21 : démarrage inchangé). */
