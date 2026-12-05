@@ -653,6 +653,7 @@ export function useAtelierBoot(ctx) {
         lireBrouillonServeur({
           lire: calepinageApi.calepinages.brouillon, calepinageId, hashBase: hashServeur,
           layoutServi: ctx?.geometrie?.roof_layout ?? null, // R2-04 — identique au document servi : rien à reprendre
+          base: stockageBrouillonLocal(), utilisateurId: utilisateurCourantId, // Lot 21 — écrit par CE poste ⇒ jamais « d'un autre poste »
         }).then((serveur) => { if (!cancelled && serveur) setBrouillonPropose(serveur) })
       }
       // ACAL84 — le bandeau ne BLOQUE plus le chargement (ANON-08) : l'atelier

@@ -134,6 +134,23 @@ function lireBrouillonLocal(valeur) {
   try { return JSON.parse(valeur) } catch { return null }
 }
 
+/* Lot 21 — « Brouillon d'un autre poste » était annoncé pour le brouillon que CE navigateur avait lui-même envoyé au
+   serveur (copie miroir) dès que sa copie locale manquait. Ce navigateur retient donc l'horodatage du dernier brouillon
+   qu'il a envoyé, par calepinage et par compte : un brouillon serveur qui le porte vient de ce poste. */
+const PREFIXE_POSTE = 'calepinage_brouillon_poste'
+const cleDuPoste = ({ calepinageId, utilisateurId }) => `${PREFIXE_POSTE}:${calepinageId}:${utilisateurId ?? 'anonyme'}`
+
+function memoriserEcritureDuPoste(base, ids, horodatage) {
+  if (typeof horodatage !== 'string' || !horodatage) return
+  try { base.setItem(cleDuPoste(ids), horodatage) } catch { /* stockage plein : l'annonce garde son ancien libellé */ }
+}
+
+/** Vrai quand `horodatage` est celui du dernier brouillon envoyé au serveur par CE navigateur pour ce compte. */
+export function brouillonEcritParCePoste(base, ids, horodatage) {
+  if (!base || typeof horodatage !== 'string' || !horodatage) return false
+  try { return base.getItem(cleDuPoste(ids)) === horodatage } catch { return false }
+}
+
 /**
  * Le stockage MIROIR : même contrat Web Storage que `base` (les exceptions de
  * `base` remontent telles quelles — `brouillon.js` en a besoin pour sonder),
@@ -159,6 +176,8 @@ export function creerStockageMiroir({ base, calepinageId, envoyer, effacer }) {
       if (!brouillon) return
       const { layout, horodatage } = brouillon
       const hashBase = cle.slice(cle.lastIndexOf(':') + 1)
+      const utilisateurId = cle.slice(prefixe.length, cle.indexOf(':', prefixe.length))
+      memoriserEcritureDuPoste(local, { calepinageId, utilisateurId }, horodatage)
       const genEffacement = effacements.get(cle) ?? 0
       silencieux(() => (effacements.get(cle) ?? 0) === genEffacement
         ? envoyer(calepinageId, { layout, horodatage, base_empreinte: baseServeur(hashBase) }) : null)
@@ -183,7 +202,7 @@ export function creerStockageMiroir({ base, calepinageId, envoyer, effacer }) {
  * `layoutServi` (le document que le serveur sert) : un brouillon IDENTIQUE à lui
  * ne porte rien de non enregistré, il n'est jamais proposé.
  */
-export async function lireBrouillonServeur({ lire, calepinageId, hashBase, layoutServi = null }) {
+export async function lireBrouillonServeur({ lire, calepinageId, hashBase, layoutServi = null, base = null, utilisateurId = null }) {
   if (typeof lire !== 'function' || calepinageId == null) return null
   try {
     const res = await lire(calepinageId)
@@ -191,7 +210,8 @@ export async function lireBrouillonServeur({ lire, calepinageId, hashBase, layou
     if (!b || typeof b !== 'object' || b.layout == null) return null
     if ((b.base_empreinte ?? '') !== baseServeur(hashBase)) return null
     if (layoutServi && memeDocument(b.layout, layoutServi)) return null
-    return { layout: b.layout, horodatage: b.horodatage, serveur: true }
+    const cePoste = brouillonEcritParCePoste(base, { calepinageId, utilisateurId }, b.horodatage)
+    return { layout: b.layout, horodatage: b.horodatage, serveur: true, ...(cePoste ? { cePoste: true } : {}) }
   } catch {
     return null
   }
