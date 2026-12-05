@@ -312,6 +312,41 @@ export function etapeTerrain(visite, local = {}, { parHorodatage = false } = {})
   return 'terminer'
 }
 
+// AVIS23 — tri « dans l'ordre où il va rouler » : date prévue, puis heure de
+// début (sans heure en dernier), puis id (ordre stable). Ne mute pas l'entrée.
+export function trierParHeure(visites) {
+  const cle = (v) => [
+    String(v?.date_prevue ?? '9999-99-99'),
+    v?.heure_debut ? String(v.heure_debut).slice(0, 5) : '99:99',
+    Number(v?.id) || 0,
+  ]
+  return [...(visites ?? [])].sort((a, b) => {
+    const [da, ha, ia] = cle(a)
+    const [db, hb, ib] = cle(b)
+    if (da !== db) return da < db ? -1 : 1
+    if (ha !== hb) return ha < hb ? -1 : 1
+    return ia - ib
+  })
+}
+
+// AVIS23 — 7 dates ISO consécutives à partir de `iso` (calcul en UTC : aucune
+// dérive de fuseau). Date illisible → [].
+export function joursDeLaSemaine(iso) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso ?? ''))
+  if (!m) return []
+  const base = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]))
+  return Array.from({ length: 7 }, (_, i) => new Date(base + i * 86400000).toISOString().slice(0, 10))
+}
+
+const JOURS_FR = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi']
+// AVIS23 — « Mardi 15/09 ».
+export function libelleJour(iso) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso ?? ''))
+  if (!m) return ''
+  const jour = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]))).getUTCDay()
+  return `${JOURS_FR[jour]} ${m[3]}/${m[2]}`
+}
+
 // VISITE-QUALIF — schéma des 6 questions à un tap de la « Qualification
 // client » (fin de visite terrain). Chaque question porte un DÉFAUT
 // (`defaut`) TOUJOURS pré-sélectionné à l'écran (rapide, mains gantées) — les
