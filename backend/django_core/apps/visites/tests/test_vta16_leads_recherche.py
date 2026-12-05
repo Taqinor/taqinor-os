@@ -16,6 +16,7 @@ Ce que le test prouve :
 import datetime
 import json
 from pathlib import Path
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
@@ -23,9 +24,12 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
+from apps.crm import stages
 from apps.crm.models import Client, Lead
+from apps.notifications.models import WorkingHoursConfig
 from apps.roles.models import Role
 from apps.ventes.models import Devis
+from apps.visites import selectors_delais
 from apps.visites.models import VisiteTerrain
 from authentication.models import Company
 
@@ -107,6 +111,19 @@ class LeadsRechercheTests(TestCase):
         resp = auth(self.bureau).get(URL, {'q': '0011'})
         self.assertEqual([ligne['id'] for ligne in resp.data['results']],
                          [self.lead.id])
+
+    def test_recherche_par_prenom_et_par_ville(self):
+        """Correction T2 — l'aide dit « nom, ville, téléphone » : le prénom
+        (« Leila ») et la ville (« Casablanca ») trouvaient 0 résultat."""
+        leila = Lead.objects.create(company=self.company, nom='Alaoui',
+                                    prenom='Leila', ville='Casablanca')
+        Lead.objects.create(company=self.autre, nom='Etranger',
+                            prenom='Leila', ville='Casablanca')
+        for terme in ('Leila', 'casablanca'):
+            resp = auth(self.bureau).get(URL, {'q': terme})
+            self.assertEqual(resp.status_code, 200, resp.content)
+            self.assertEqual([ligne['id'] for ligne in resp.data['results']],
+                             [leila.id], terme)
 
     def test_terme_vide_ne_renvoie_rien(self):
         for terme in ('', '   '):
@@ -277,3 +294,71 @@ class DelaisVisitesTests(TestCase):
         self.assertEqual(set(resp.data['en_retard'][0]),
                          set(attendu['en_retard'][0]))
         self.assertNotIn('prix', json.dumps(resp.data).lower())
+
+    # ── Corrections T2 (L5 visites) ───────────────────────────────────────────
+    def _signer(self, lead):
+        Lead.objects.filter(pk=lead.pk).update(stage=stages.SIGNED)
+
+    def test_lead_signe_compte_dans_les_medianes_pas_dans_les_retards(self):
+        signe = self._lead('Signe mesure', 10)
+        self._visite(signe, cree=_il_y_a(8), statut='validee',
+                     realisee=_il_y_a(5), validee=_il_y_a(4))
+        self._devis_envoye(signe, 'DEV-T2-S3', _il_y_a(2))
+        self._signer(signe)
+        signe_sans_visite = self._lead('Signe sans visite', 20)
+        self._signer(signe_sans_visite)
+        resp = self._get()
+        self.assertEqual(resp.data['leads'], 2)
+        par_cle = {e['cle']: e for e in resp.data['etapes']}
+        self.assertEqual(par_cle['validee_devis']['n'], 1)
+        self.assertEqual(par_cle['lead_visite_planifiee']['mediane'], 2.0)
+        self.assertNotIn(signe_sans_visite.id,
+                         [r['lead_id'] for r in resp.data['en_retard']])
+
+    def test_validee_sans_devis_seulement_pour_les_leads_vivants(self):
+        leads = {}
+        for nom in ('vivant', 'perdu', 'archive', 'signe'):
+            leads[nom] = self._lead(f'Validee {nom}', 30)
+            self._visite(leads[nom], cree=_il_y_a(25), statut='validee',
+                         realisee=_il_y_a(20), validee=_il_y_a(15))
+        Lead.objects.filter(pk=leads['perdu'].pk).update(perdu=True)
+        Lead.objects.filter(pk=leads['archive'].pk).update(is_archived=True)
+        self._signer(leads['signe'])
+        resp = self._get()
+        self.assertEqual(
+            [r['lead_id'] for r in resp.data['en_retard']
+             if r['type'] == 'validee_sans_devis'], [leads['vivant'].id])
+
+    def test_plafond_retards_de_visite_avant_leads_sans_visite(self):
+        self._lead('Ancien sans visite', 60)
+        lead = self._lead('Visite a valider', 15)
+        self._visite(lead, cree=_il_y_a(14), statut='terminee',
+                     realisee=_il_y_a(10))
+        with patch.object(selectors_delais, 'LIMITE_LIGNES_EN_RETARD', 1):
+            resp = self._get()
+        self.assertEqual([r['type'] for r in resp.data['en_retard']],
+                         ['visite_non_validee'])
+        self.assertEqual(resp.data['en_retard_total'], 2)
+
+    def test_jours_ouvres_du_calendrier_de_la_societe(self):
+        # Société ouverte 7 j / 7 : 14 jours calendaires = 14 jours ouvrés
+        # (le lundi-vendredi codé en dur en comptait toujours 10).
+        WorkingHoursConfig.objects.update_or_create(
+            company=self.company, defaults={'working_days': 0b1111111})
+        lead = self._lead('Ouvert 7 sur 7', 20)
+        self._visite(lead, cree=_il_y_a(16), statut='terminee',
+                     realisee=_il_y_a(14))
+        ligne, = [r for r in self._get().data['en_retard']
+                  if r['type'] == 'visite_non_validee']
+        self.assertEqual(ligne['jours'], 14)
+
+    def test_lead_aux_visites_toutes_annulees_est_sans_visite(self):
+        annulees = self._lead('Toutes annulees', 20)
+        for age in (18, 12):
+            self._visite(annulees, cree=_il_y_a(age), statut='annulee')
+        planifiee = self._lead('Une planifiee', 20)
+        self._visite(planifiee, cree=_il_y_a(18), statut='annulee')
+        self._visite(planifiee, cree=_il_y_a(12), statut='brouillon')
+        sans_visite = [r['lead_id'] for r in self._get().data['en_retard']
+                       if r['type'] == 'lead_sans_visite']
+        self.assertEqual(sans_visite, [annulees.id])

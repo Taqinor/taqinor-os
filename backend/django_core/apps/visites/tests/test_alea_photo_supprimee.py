@@ -171,6 +171,16 @@ class PhotoFichierTests(VisiteTerrainBase):
         originale = self.api_tech.get(photo['url_originale'])
         self.assertEqual(originale.status_code, 200)
 
+    def test_photo_servie_porte_son_heure_de_prise(self):
+        """AVIS322 (correction T2) — ``prise_le`` = création du média, ISO."""
+        agregat = self.api_tech.get(
+            f'/api/django/visites/visites/{self.visite_id}/')
+        photo = next(p for cat in agregat.data['checklist']
+                     for slot in cat['slots'] for p in slot['photos'])
+        self.media.refresh_from_db()
+        self.assertEqual(photo['prise_le'], self.media.created_at.isoformat())
+        self.assertEqual(list(photo)[-1], 'prise_le')
+
     def test_media_d_une_autre_visite_est_404(self):
         autre_visite = self.creer_visite()
         VisiteTerrain.objects.filter(pk=autre_visite).update(
@@ -207,6 +217,14 @@ class PhotoFichierTests(VisiteTerrainBase):
         resp = self.api_tech.get(self._url('bidon'))
         self.assertEqual(resp.status_code, 400)
         self.assertIn('taille', resp.data['erreurs'])
+
+    def test_media_id_non_entier_ascii_est_404(self):
+        """Correction T2 — « ² » passait ``isdigit()`` puis faisait une 500 ;
+        un chiffre non ASCII ou plus de 9 chiffres est un 404, jamais une 500."""
+        from urllib.parse import quote
+        for brut in ('²', '٣', '1234567890', 'abc'):
+            resp = self.api_tech.get(self._url('vignette', media_id=quote(brut)))
+            self.assertEqual(resp.status_code, 404, brut)
 
 
 class PhotoAnnotationTests(VisiteTerrainBase):
