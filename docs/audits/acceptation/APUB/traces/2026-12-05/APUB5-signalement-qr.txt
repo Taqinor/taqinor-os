@@ -1,0 +1,10 @@
+# APUB5-signalement-qr
+[anon] POST public/sav/equipement/cF1IRIqQsc-inbtvOMqVXHprl8PeV1NKo2JCdu_o9Z8/signaler/ -> 201 | {"reference":"SAV-202612-0001"}
+[anon] POST public/sav/equipement/cF1IRIqQsc-inbtvOMqVXHprl8PeV1NKo2JCdu_o9Z8/signaler/ -> 201 | {"reference":"SAV-202612-0002"}
+[anon] POST public/sav/equipement/cF1IRIqQsc-inbtvOMqVXHprl8PeV1NKo2JCdu_o9Z8/signaler/ -> 201 | {"reference":"SAV-202612-0003"}
+[anon] POST public/sav/equipement/cF1IRIqQsc-inbtvOMqVXHprl8PeV1NKo2JCdu_o9Z8/signaler/ (p3 + photo png) -> 200 | {"reference":"SAV-202612-0003"}
+  >> refs 1-3=['SAV-202612-0001', 'SAV-202612-0002', 'SAV-202612-0003'] ; 4e: code 200 reference=SAV-202612-0003 (== 3e: True)
+  >> tickets, pieces jointes relus (nb, nb_att): 3 0
+# 25 h simulees : date_creation des 3 tickets reculee de 25 h (UPDATE) au lieu de temps patche
+[anon] POST public/sav/equipement/cF1IRIqQsc-inbtvOMqVXHprl8PeV1NKo2JCdu_o9Z8/signaler/ -> 201 | {"reference":"SAV-202612-0004"}
+  >> tickets apres: 4 0

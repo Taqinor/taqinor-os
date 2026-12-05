@@ -1,0 +1,14 @@
+# APUB9-code-otp (shell Client + horloge patchee ; EMAIL_BACKEND=Enveloppe -> locmem ; liste d'autorisation de l'enveloppe surchargee dans le shell pour b@client-apub74.com ; aucun envoi reel)
+
+EMAIL_BACKEND core.email_backends.EnveloppeEmailBackend REEL django.core.mail.backends.locmem.EmailBackend
+ADOC63 — demande de signature 18 : aucune base publique (PUBLIC_BASE_URL) ni requête, lien non envoyé à b@client-apub74.com.
+override EMAIL_DESTINATAIRES_AUTORISES (shell seulement), DEBUG= True
+T+0   envoyer-code -> 200 emails 1
+Bad Request: /api/django/ged/signataire/2XZt95OO-W5aDcCS8NrWScyjxhI_68UV3vKc4QgxNQ0/
+valider-code (faux) -> 400
+otp_essais 1
+Too Many Requests: /api/django/ged/signataire/2XZt95OO-W5aDcCS8NrWScyjxhI_68UV3vKc4QgxNQ0/
+T+20  envoyer-code -> 429 {'envoye': False, 'mode': 'email_otp', 'attente_s': 40, 'detail': 'Code déjà envoyé : réessayez dans 40 s.'} emails 1
+otp_essais apres refus 1 expiration inchangee True
+T+61  envoyer-code -> 200 emails 2
+otp_essais apres 3e envoi 0

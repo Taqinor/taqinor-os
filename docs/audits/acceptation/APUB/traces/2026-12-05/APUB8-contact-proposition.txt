@@ -1,0 +1,15 @@
+# APUB8-contact-proposition
+[anon] POST public/proposal/6jYMyaJ197TsOMpF1-UVcysIhj5GwjNDOrAdEp79yVU/contact/ body={"channel": "c0"} -> 400 | {"canal":["Canal de contact inconnu."]}
+[anon] POST public/proposal/6jYMyaJ197TsOMpF1-UVcysIhj5GwjNDOrAdEp79yVU/contact/ body={"channel": "c1"} -> 400 | {"canal":["Canal de contact inconnu."]}
+[anon] POST public/proposal/6jYMyaJ197TsOMpF1-UVcysIhj5GwjNDOrAdEp79yVU/contact/ body={"channel": "c2"} -> 400 | {"canal":["Canal de contact inconnu."]}
+[anon] POST public/proposal/6jYMyaJ197TsOMpF1-UVcysIhj5GwjNDOrAdEp79yVU/contact/ body={"channel": "c3"} -> 400 | {"canal":["Canal de contact inconnu."]}
+[anon] POST public/proposal/6jYMyaJ197TsOMpF1-UVcysIhj5GwjNDOrAdEp79yVU/contact/ body={"channel": "c4"} -> 400 | {"canal":["Canal de contact inconnu."]}
+[anon] POST public/proposal/6jYMyaJ197TsOMpF1-UVcysIhj5GwjNDOrAdEp79yVU/contact/ body={"channel": "c5"} -> 400 | {"canal":["Canal de contact inconnu."]}
+[anon] POST public/proposal/6jYMyaJ197TsOMpF1-UVcysIhj5GwjNDOrAdEp79yVU/contact/ body={"channel": "c6"} -> 400 | {"canal":["Canal de contact inconnu."]}
+[anon] POST public/proposal/6jYMyaJ197TsOMpF1-UVcysIhj5GwjNDOrAdEp79yVU/contact/ body={"channel": "c7"} -> 400 | {"canal":["Canal de contact inconnu."]}
+[anon] POST public/proposal/6jYMyaJ197TsOMpF1-UVcysIhj5GwjNDOrAdEp79yVU/contact/ body={"channel": "c8"} -> 400 | {"canal":["Canal de contact inconnu."]}
+[anon] POST public/proposal/6jYMyaJ197TsOMpF1-UVcysIhj5GwjNDOrAdEp79yVU/contact/ body={"channel": "c9"} -> 400 | {"canal":["Canal de contact inconnu."]}
+  >> notes, notifications apres 10 canaux inventes: 0 6
+[anon] POST public/proposal/6jYMyaJ197TsOMpF1-UVcysIhj5GwjNDOrAdEp79yVU/contact/ body={"channel": "whatsapp"} -> 200 | {"detail":"Votre demande a bien été transmise. Nous vous recontactons très vite.","already_sent":false}
+[anon] POST public/proposal/6jYMyaJ197TsOMpF1-UVcysIhj5GwjNDOrAdEp79yVU/contact/ -> 200 | {"detail":"Votre demande a bien été transmise. Nous vous recontactons très vite.","already_sent":false}
+  >> notes, notifications apres whatsapp + sans canal: 2 84

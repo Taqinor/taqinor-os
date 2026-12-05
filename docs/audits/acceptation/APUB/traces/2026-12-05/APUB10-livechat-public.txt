@@ -1,0 +1,6 @@
+# APUB10-livechat-public
+etat avant (sessions, notes lead, email lead, transcript): 1 0 None []
+[anon] POST crm/public/chat/sessions/ -> 404 | {"detail":"Livechat public désactivé.","error":{"code":"not_found","message":"Ressource introuvable.","fields":null,"request_id":"46f5b92e93b64c6cb72deca4e436ea8b"}}
+[anon] POST crm/public/chat/sessions/3391258911784a1286313df55e6b1cf3/messages/ body={"message": "je m'appelle X, 0644444444, x@exemple.invalid"} -> 404 | {"detail":"Livechat public désactivé.","error":{"code":"not_found","message":"Ressource introuvable.","fields":null,"request_id":"389e9b54aeb4416c88a358388ac30a08"}}
+[anon] GET crm/public/chat/sessions/3391258911784a1286313df55e6b1cf3/ -> 404 | {"detail":"Livechat public désactivé.","error":{"code":"not_found","message":"Ressource introuvable.","fields":null,"request_id":"9ec2ad6b30ca4f8a8bbe7cabc054fac8"}}
+  >> etat apres (sessions, notes lead, email lead, transcript): 1 0 None []

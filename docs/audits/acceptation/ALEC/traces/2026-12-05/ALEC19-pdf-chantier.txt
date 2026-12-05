@@ -1,0 +1,21 @@
+# ALEC19-pdf-chantier
+[acc_comterrain] GET documents/chantiers/1418/pv-reception/ -> 403 | {"detail":"Accès réservé aux rôles du module.","error":{"code":"permission_denied","message":"Accès réservé aux rôles du module.","fields":null,"request_id":"8f10e6353d494e279a3ab092fce10f09"}}
+[acc_comterrain] GET documents/chantiers/1418/bon-livraison/ -> 403 | {"detail":"Accès réservé aux rôles du module.","error":{"code":"permission_denied","message":"Accès réservé aux rôles du module.","fields":null,"request_id":"d4a1c54d1fe543e78b00135359bf520c"}}
+[acc_comterrain] GET documents/chantiers/1418/dossier-remise/ -> 403 | {"detail":"Accès réservé aux rôles du module.","error":{"code":"permission_denied","message":"Accès réservé aux rôles du module.","fields":null,"request_id":"7e1e0efb0d574c46a3ee82a78f076ed2"}}
+[acc_comterrain] GET documents/chantiers/1418/attestation/ -> 403 | {"detail":"Accès réservé aux rôles du module.","error":{"code":"permission_denied","message":"Accès réservé aux rôles du module.","fields":null,"request_id":"c70f700f515a46e391caa9ceb1aea935"}}
+[acc_adminrh] GET documents/chantiers/1418/pv-reception/ -> 403 | {"detail":"Accès réservé aux rôles du module.","error":{"code":"permission_denied","message":"Accès réservé aux rôles du module.","fields":null,"request_id":"191f4f89ab614815974989d352055910"}}
+[acc_adminrh] GET documents/chantiers/1418/bon-livraison/ -> 403 | {"detail":"Accès réservé aux rôles du module.","error":{"code":"permission_denied","message":"Accès réservé aux rôles du module.","fields":null,"request_id":"8e44df97142d4f8c96fcf15e7e7470bb"}}
+[acc_adminrh] GET documents/chantiers/1418/dossier-remise/ -> 403 | {"detail":"Accès réservé aux rôles du module.","error":{"code":"permission_denied","message":"Accès réservé aux rôles du module.","fields":null,"request_id":"5150e735ba3341ae96492a4cde601666"}}
+[acc_adminrh] GET documents/chantiers/1418/attestation/ -> 403 | {"detail":"Accès réservé aux rôles du module.","error":{"code":"permission_denied","message":"Accès réservé aux rôles du module.","fields":null,"request_id":"acb7c0715329415eb20f467fa2b5990a"}}
+[acc_tech] GET documents/chantiers/1418/pv-reception/ -> 200 | <13245 bytes application/pdf>
+[acc_tech] GET documents/chantiers/1418/bon-livraison/ -> 200 | <14763 bytes application/pdf>
+[acc_tech] GET documents/chantiers/1418/dossier-remise/ -> 200 | <13276 bytes application/pdf>
+[acc_tech] GET documents/chantiers/1418/attestation/ -> 200 | <11612 bytes application/pdf>
+[acc_commercial] GET documents/chantiers/1418/pv-reception/ -> 200 | <13246 bytes application/pdf>
+[acc_commercial] GET documents/chantiers/1418/bon-livraison/ -> 200 | <14761 bytes application/pdf>
+[acc_commercial] GET documents/chantiers/1418/dossier-remise/ -> 200 | <13276 bytes application/pdf>
+[acc_commercial] GET documents/chantiers/1418/attestation/ -> 200 | <11612 bytes application/pdf>
+[acc_directeur] GET documents/chantiers/1418/pv-reception/ -> 200 | <13246 bytes application/pdf>
+[acc_directeur] GET documents/chantiers/1418/bon-livraison/ -> 200 | <14763 bytes application/pdf>
+[acc_directeur] GET documents/chantiers/1418/dossier-remise/ -> 200 | <13276 bytes application/pdf>
+[acc_directeur] GET documents/chantiers/1418/attestation/ -> 200 | <11612 bytes application/pdf>

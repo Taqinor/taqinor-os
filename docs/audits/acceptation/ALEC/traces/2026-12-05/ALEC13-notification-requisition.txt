@@ -1,0 +1,5 @@
+699 objects imported automatically (use -v 2 for details).
+
+montant_estime 1640.0000
+acc_comresp | approval_requested | 'La réquisition DA-ALEC40 attend votre approbation.\nObjet : Onduleurs' | Montant estime present: False
+acc_directeur | approval_requested | 'La réquisition DA-ALEC40 attend votre approbation.\nMontant estimé : 1640.0000 DH.\nObjet : Onduleurs' | Montant estime present: True
