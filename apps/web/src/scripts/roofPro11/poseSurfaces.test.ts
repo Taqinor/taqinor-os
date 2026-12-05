@@ -20,6 +20,7 @@ import {
   engineDepuisReponseMoteur,
   normaliserSurfacePose,
   pasInterRangeeAffiche,
+  prochainRang,
   PLAFOND_APPUIS_DESSINES,
   positionsAppuis,
   type SurfacePose,
@@ -1034,5 +1035,16 @@ describe('ACAL1412 — champ au sol tracé sur le seul pan : il reste UNE surfac
       expect(ctx.activeAreaId).toBe('z1');
       expect(pose.surfaces()).toHaveLength(0);
     } finally { g.document = avant; }
+  });
+});
+
+describe('prochainRang — un compteur par genre, jamais un identifiant déjà pris', () => {
+  it('le premier sol après une ombrière est « 1 », pas « 2 »', () => {
+    expect(prochainRang([{ id: 'ombriere-1' }], 'sol')).toBe(1);
+    expect(prochainRang([{ id: 'sol-1' }, { id: 'ombriere-1' }], 'ombriere')).toBe(2);
+  });
+  it('sol-1 et sol-2 puis sol-1 supprimée : la suivante est sol-1, pas un second sol-2', () => {
+    expect(prochainRang([{ id: 'sol-2' }], 'sol')).toBe(1);
+    expect(prochainRang([{ id: 'sol-1' }, { id: 'sol-2' }], 'sol')).toBe(3);
   });
 });

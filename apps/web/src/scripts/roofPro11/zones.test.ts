@@ -1772,3 +1772,21 @@ describe('ACAL1665 — « le plus de panneaux » ne se lit jamais comme une cibl
     expect(await noteAvec(14, {})).toMatch(/posés \/ 400 au devis/);
   });
 });
+
+// Après qu'une ombrière remplace le seul pan, « Annuler : rétablir le pan de tracé » vit dans la fenêtre des pans : elle reste visible.
+describe('fenêtre des pans — l’annulation du pan remplacé reste atteignable', () => {
+  const rendre = (annulerCache: boolean) => {
+    const g = globalThis as unknown as { document?: Document };
+    const avant = g.document;
+    g.document = new JSDOM(`<!doctype html><body><div id="rp9-areas"><button data-pose-annuler${annulerCache ? ' hidden' : ''}>Annuler</button></div></body>`).window.document;
+    try {
+      const areas = [panDeTest('area-1', {})];
+      const ctx = { ...ctxDeBase(areas, 'area-1'), activeArea: () => areas[0], closed: true,
+        dom: { areasWindowEl: document.getElementById('rp9-areas') } } as unknown as Ctx;
+      createZones(ctx, { recalc: vi.fn(), setStatus: vi.fn() }).renderAreasPanel();
+      return (document.getElementById('rp9-areas') as HTMLElement).hidden;
+    } finally { g.document = avant; }
+  };
+  it('un pan vierge sans résultat + Annuler offert ⇒ fenêtre visible', () => { expect(rendre(false)).toBe(false); });
+  it('même pan, aucune annulation à offrir ⇒ fenêtre cachée comme avant', () => { expect(rendre(true)).toBe(true); });
+});

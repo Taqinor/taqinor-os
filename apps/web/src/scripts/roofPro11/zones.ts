@@ -10,6 +10,7 @@ import { aggregateAreas, areaLabel, type AreaResult } from '../../lib/roofAreas'
 import { annualSavingsMad } from '../../lib/estimatorBrainV2';
 import { fmt, fmtMad, esc } from './dom';
 import { type Ctx } from './context';
+import { signalerPanActif } from './structurePose'; // ACAL1523 — les rubriques « Structure et pose » relisent le pan
 import { type AreaRecord, type GabaritZone } from './types';
 import { type RoofShapePan, type RoofShapePreset } from './scene3d';
 import { geodesicAreaM2, isSimplePolygon, pointInPolygon, type LngLat } from '../../lib/roof';
@@ -550,6 +551,7 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
   function renderAreasPanel() {
     syncAddAreaButton();
     syncBoutonDisposition(); // ACAL574 — à chaque redessin (changement de pan actif compris)
+    signalerPanActif(); // ACAL1523 - champs chassis, coupures et pieds relus a l'hydratation et au changement de pan
     const { areasWindowEl, areasListEl, areasTotalPanelsEl, areasTotalKwcEl, areasTotalProdEl, areasTotalSavingsEl } = ctx.dom;
     if (!areasWindowEl) return;
     const areas = ctx.areas;
@@ -561,7 +563,9 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
     const anyResult = results.some((r) => r != null);
     // ACAL410 (acceptation ACAL490) — plusieurs pans sans résultat (« 4 pans » dont le premier
     // regarde le nord) : la liste est quand même redessinée, jamais la ligne périmée d'avant.
-    areasWindowEl.hidden = !anyResult && areas.length < 2;
+    // Le bouton « Annuler : rétablir le pan de tracé » vit dans cette fenêtre : tant qu'il est offert, elle reste visible.
+    const annulationOfferte = areasWindowEl.querySelector<HTMLElement>('[data-pose-annuler]')?.hidden === false;
+    areasWindowEl.hidden = !anyResult && areas.length < 2 && !annulationOfferte;
     if (areasWindowEl.hidden) return;
     // WB20 — toutes les zones résolvent contre la MÊME facture globale (pas une part
     // par zone) : chaque `r.savings*` est déjà plafonné à TOUTE la facture, donc les

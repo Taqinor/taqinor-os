@@ -3,6 +3,7 @@
 // N × M posés », et les champs de saisie sous « Personnaliser la disposition » (rubrique « Avancé »).
 // Sans saisie : aucune clé au document, aucune option, le pavage d'aujourd'hui.
 import { chassisApplicable, type OptionChassis } from '../../lib/estimatorBrainV2Blocs';
+import { relierRemplissage } from './structurePose';
 
 /** Le châssis SAISI d'un pan (forme du contrat). `jeuEntreRangsM` : obligatoire dès 2 rangs. */
 export interface ChassisPan {
@@ -107,7 +108,7 @@ export function monterChampsChassis(
       e.textContent = k === cle ? motif : '';
     }
   };
-  bloc.addEventListener('toggle', () => {
+  relierRemplissage(bloc, () => {
     const c = lireChassis(ctx.activeArea?.()?.chassis);
     const val = (id: keyof typeof ids, v: unknown) => { const el = champ(ids[id]); if (el) el.value = v == null ? '' : String(v).replace('.', ','); };
     val('rangs', c?.rangs); val('modules', c?.modulesParRang); val('jeu', c?.jeuEntreRangsM); val('source', c?.source);
