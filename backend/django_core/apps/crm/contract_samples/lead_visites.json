@@ -11,7 +11,10 @@
         "date_realisee": "2026-09-17T15:40:00+01:00",
         "commercial_nom": "Youssef Alami",
         "notes": "Tableau électrique saturé, prévoir un départ dédié.",
-        "retour_disponible": true
+        "retour_disponible": true,
+        "heure_debut": "15:00",
+        "duree_minutes": 60,
+        "url": "/visites/12"
       },
       {
         "id": 9,
@@ -21,7 +24,10 @@
         "date_realisee": null,
         "commercial_nom": "",
         "notes": "",
-        "retour_disponible": false
+        "retour_disponible": false,
+        "heure_debut": null,
+        "duree_minutes": null,
+        "url": "/visites/9"
       }
     ],
     "avertissement_sans_devis": "",

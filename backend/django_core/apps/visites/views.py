@@ -101,6 +101,10 @@ _VISITE_LIGNE = inline_serializer('VisiteTerrainLigne', {
     'date_prevue': serializers.CharField(allow_null=True),
     'complet': serializers.BooleanField(),
     'manquants_count': serializers.IntegerField(),
+    'heure_debut': serializers.CharField(allow_null=True),
+    'duree_minutes': serializers.IntegerField(allow_null=True),
+    'technicien': serializers.JSONField(allow_null=True),
+    'completude_pourcent': serializers.IntegerField(),
 })
 
 _VISITE_CONTEXTE = inline_serializer('VisiteTerrainContexte', {
@@ -150,6 +154,8 @@ _VISITE_RESUME_LIGNE = inline_serializer('VisiteTerrainResume', {
     'photos_count': serializers.IntegerField(),
     'validee_le': serializers.CharField(allow_null=True),
     'url': serializers.CharField(),
+    'lead_nom': serializers.CharField(allow_blank=True),
+    'ville': serializers.CharField(allow_blank=True),
 }, many=True)
 _VISITE_RESUME = inline_serializer('VisiteTerrainResumeListe', {
     'count': serializers.IntegerField(),
