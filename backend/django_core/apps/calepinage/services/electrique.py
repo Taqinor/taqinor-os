@@ -60,7 +60,7 @@ from . import (agregation_electrique as _agregation_electrique,  # ACAL1623 (rev
                pret_a_envoyer as _pret_a_envoyer,  # H5 — une_fois_par_lecture
                simulation_auto as _simulation_auto,  # ACAL1987
                suppositions as _suppositions)  # ACAL980
-from .regle_chaine_publiee import _regle_chaine_publiee  # ACAL645 — extraite
+from .regle_chaine_publiee import _regle_chaine_publiee, specs_module_de_regle  # ACAL645 — extraite
 from .valeurs import nombre as _nombre
 from .ecart_devis import cles_ecart_devis  # ACAL1915 : extrait
 from .devis_retenu import bloc_conception, bloc_devis_retenu, bloc_production_devis  # ACAL1952-1956, 2015
@@ -3635,10 +3635,8 @@ def _verdicts_electriques(conception, optimiseur_specs=None,
     # CAL129 — avec optimiseurs, la borne Voc du MODULE ne ferme plus la
     # chaîne : le verdict correspondant est SUBSTITUÉ (jamais supprimé — le
     # lecteur doit voir que la règle a changé et QUELLE fiche l'autorise).
-    module = conception.entree.module
-    regle = _regle_de_chaine(
-        {'voc_v': module.voc_v, 'isc_a': module.isc_a,
-         'pmax_wc': module.pmax_wc},
+    regle = _regle_de_chaine(  # modules mixtes : le plus contraignant posé
+        specs_module_de_regle(conception),
         None, optimiseur_specs, designation=optimiseur_designation,
         onduleur_sku=onduleur_sku)
     if regle['regle'] == REGLE_CHAINE_OPTIMISEUR:
