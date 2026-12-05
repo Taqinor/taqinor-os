@@ -105,6 +105,9 @@ _VISITE_LIGNE = inline_serializer('VisiteTerrainLigne', {
     'duree_minutes': serializers.IntegerField(allow_null=True),
     'technicien': serializers.JSONField(allow_null=True),
     'completude_pourcent': serializers.IntegerField(),
+    # AVIS331 (T2) — « N/M points ».
+    'points_faits': serializers.IntegerField(),
+    'points_total': serializers.IntegerField(),
 })
 
 _VISITE_CONTEXTE = inline_serializer('VisiteTerrainContexte', {

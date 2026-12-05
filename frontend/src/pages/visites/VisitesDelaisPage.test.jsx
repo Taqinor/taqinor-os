@@ -45,6 +45,16 @@ describe('VisitesDelaisPage — AVIS45', () => {
     expect(getDelaisVisites.mock.calls[1][0]).toEqual({ jours: 90 })
   })
 
+  it('AVIS45 (T2) — les boutons de période sont des cibles de 48 px (sur cette page seulement)', async () => {
+    getDelaisVisites.mockResolvedValue({ data: DELAIS.exemple })
+    rendre()
+    await screen.findAllByText('Visite planifiée → réalisée')
+    // jsdom ne mesure rien : la hauteur est portée par la classe des enfants
+    // directs du groupe (`*:min-h-12` = 3 rem = 48 px), passée au Segmented.
+    expect(screen.getByRole('radiogroup').className).toMatch(/(^|\s)\*:min-h-12(\s|$)/)
+    expect(screen.getAllByRole('radio')).toHaveLength(3)
+  })
+
   it('aucun retard : état vide dit en français', async () => {
     getDelaisVisites.mockResolvedValue({
       data: { ...DELAIS.exemple, en_retard: [], en_retard_total: 0 },

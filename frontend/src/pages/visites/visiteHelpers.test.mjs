@@ -8,7 +8,7 @@ import assert from 'node:assert/strict'
 import {
   trierCategories, progressionPhotos, manquantsMesures, manquantsPhotos,
   whatsappUrl, mapsUrl, labelQualification, ligneQualification, QUALIFICATION_DEFAULTS,
-  MESURES_SCHEMA, schemaMesures, formDepuisValeurs, payloadDepuisForm,
+  MESURES_SCHEMA, schemaMesures, formDepuisValeurs, payloadDepuisForm, heureServeur,
 } from './visiteHelpers.js'
 
 const CHECKLIST = [
@@ -198,4 +198,19 @@ test('AVIS328 (T2) — un champ masqué (masqueSi) n’est pas envoyé, ni null 
   const visible = payloadDepuisForm(schema, { pompe_presente: 'oui', pompe_actuelle_cv: '5' })
   assert.equal(visible.pompe_actuelle_cv, 5)
   assert.equal(Object.hasOwn(visible, 'tension_v'), true)
+})
+test('AVIS47 (T2) — « En route depuis HH:MM » sort à l’heure de Casablanca, quel que soit le fuseau du poste', () => {
+  // Date d'été 2026 (Casablanca UTC+1 pour TOUTES les tzdata, avant comme après
+  // le décret 2.26.530) : le test ne dépend pas de la version ICU du poste.
+  const avant = process.env.TZ
+  try {
+    process.env.TZ = 'Europe/Paris'
+    assert.equal(heureServeur('2026-06-05T08:00:00+00:00'), '09:00')
+    process.env.TZ = 'America/New_York'
+    assert.equal(heureServeur('2026-06-05T08:00:00+00:00'), '09:00')
+    assert.equal(heureServeur(null), '')
+  } finally {
+    if (avant === undefined) delete process.env.TZ
+    else process.env.TZ = avant
+  }
 })

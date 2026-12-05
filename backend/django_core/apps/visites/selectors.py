@@ -1478,6 +1478,10 @@ def ligne_visite_terrain(visite):
                         if visite.date_prevue else None),
         'complet': manquants_count == 0,
         'manquants_count': manquants_count,
+        # AVIS331 (T2) — « N/M points » (mêmes nombres que l'agrégat, aucune
+        # requête de plus). Avant le créneau : test_l5_gel fige les 4 dernières.
+        'points_faits': completude['faits'],
+        'points_total': completude['total'],
         # AVIS320 — QUAND et QUI : créneau, technicien, complétude chiffrée.
         'heure_debut': _heure_hhmm(visite.heure_debut),
         'duree_minutes': visite.duree_minutes,

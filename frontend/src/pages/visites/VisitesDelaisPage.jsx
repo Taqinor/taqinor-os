@@ -108,7 +108,9 @@ export default function VisitesDelaisPage() {
         <Link to="/visites/toutes" className="inline-flex min-h-12 items-center text-sm underline">
           ← Toutes les visites
         </Link>
-        <Segmented value={periode} onChange={changerPeriode} options={PERIODES} />
+        {/* AVIS45 (T2) — cibles tactiles de 48 px sur CETTE page (le Segmented
+            garde sa hauteur partout ailleurs). */}
+        <Segmented value={periode} onChange={changerPeriode} options={PERIODES} className="*:min-h-12" />
       </div>
 
       {loading && <Spinner />}

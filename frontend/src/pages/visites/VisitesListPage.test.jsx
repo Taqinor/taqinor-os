@@ -130,7 +130,8 @@ describe('VisitesListPage — AVIS331 (liste d’équipe)', () => {
   const ligne = (id, nom, extra = {}) => ({
     id, lead_nom: nom, ville: 'Mohammedia', statut: 'brouillon', complet: false, manquants_count: 3,
     date_prevue: '2026-12-12', heure_debut: '15:00', duree_minutes: 60,
-    technicien: { id: 9, nom: 'Youssef Technicien' }, completude_pourcent: 40, ...extra,
+    technicien: { id: 9, nom: 'Youssef Technicien' }, completude_pourcent: 40,
+    points_faits: 2, points_total: 5, ...extra,
   })
   const ouvrir = async (rows) => {
     getVisites.mockResolvedValue({ data: { results: rows } })
@@ -162,6 +163,14 @@ describe('VisitesListPage — AVIS331 (liste d’équipe)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Annulées (1)' }))
     const carte = screen.getByText('Karim Annule').closest('[role="button"]')
     expect(carte).not.toHaveTextContent('manquant')
+  })
+
+  it('AVIS331 (T2) — la complétude se lit « N/M points » (nombres servis par la liste)', async () => {
+    await ouvrir([ligne(1, 'Fatima Tazi'), ligne(2, 'Complete', { complet: true, points_faits: 5, manquants_count: 0 })])
+    const carte = (await screen.findByText('Fatima Tazi')).closest('[role="button"]')
+    expect(carte).toHaveTextContent('2/5 points')
+    expect(carte).not.toHaveTextContent('manquant')
+    expect(screen.getByText('Complete').closest('[role="button"]')).toHaveTextContent('Complète')
   })
 
   it('la recherche filtre les lignes chargées (client, ville)', async () => {

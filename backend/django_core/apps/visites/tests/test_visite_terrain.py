@@ -1401,7 +1401,7 @@ class SchemaVisitesPublieTests(SimpleTestCase):
              'complet', 'manquants_count',
              # AVIS320 — créneau, technicien, complétude chiffrée.
              'heure_debut', 'duree_minutes', 'technicien',
-             'completude_pourcent'})
+             'completude_pourcent', 'points_faits', 'points_total'})
 
     def test_le_put_publie_l_entete(self):
         entete = self._composant(self._reponse('put', 'visites/{id}/'))
