@@ -1,4 +1,4 @@
-# Preuves P6 — relecteur neuf (pile de revue, branche dev-lot12) — TRACE PROVISOIRE
+# Preuves P6 — relecteur neuf (pile de revue, branche dev-lot12)
 
 Captures et scripts sous `C:/dev/taqinor-pile-revue/tmp/preuves/P6/`. Les numéros 1898, 1983, 2039, 1976, 2025 n'existent pas sur la pile : rejoué sur des calepinages simulés existants (186 : 55 modules ; 105 : 30 modules ; 132) lus en lecture seule (GET résultat, GET rapport-etude.pdf), et sur mes copies 208 (copie de 105) et 209 (copie de 193). Rapport lu avec pdftotext + PyMuPDF (pages rendues en image à 90 dpi : `r186_p4.png`, `r186_p8.png`, `r186_p10.png`, `r186_p11.png`).
 
@@ -9,5 +9,19 @@ Captures et scripts sous `C:/dev/taqinor-pile-revue/tmp/preuves/P6/`. Les numér
 | ACAL1635 | DEFAUT | (3) « Ombres proches — non calculé — Le document ne porte aucune matrice d'ombrage 12×24 : l'ombrage proche n'est pas calculé… » p. 11 : motif de l'ombrage proche (vu). (2) Aucun bloc de texte hors de la page A4 sur p. 10 et p. 11 (mesure PyMuPDF : 0 bloc hors page). (1) FAUX : p. 10, l'étiquette du dernier barreau est coupée à droite : « 18 499,605 kW » (le h manque) ; les étiquettes « −0,75 % » et « 0,0 % » se chevauchent. Énergies à 3 décimales (« 88 350,429 kWh », « 18 499,605 kWh ») alors que la tâche vise des kWh entiers ; p. 11 « 56 472,57 kWh », « 2 559,63 kWh ». | r186_p10.png, r186_p11.png | Cal. 186, rapport p. 10, étiquette en haut à droite du diagramme |
 | ACAL1626 | NON-JOUEE (partielle) | Cal. 186 : le résultat sert 14 étapes omises (`cascade.etapes[].motif_omission`) ; l'annexe « Non calculé » p. 21-22 les liste toutes, une fois chacune, avec motif lisible (comparaison jeu par jeu, 14 libellés retrouvés). Clause « un résultat complet dit « aucune » » non jouée : aucun résultat complet possible sans toucher aux réglages société. Le nombre est 14, non 13 (calepinage différent de 1983). | r186_p21 non rendu ; texte pdftotext | — |
 | ACAL1928 | NON-JOUEE | Aucun résultat à « socle manquant » sur la pile (rapport 186 / 105 : aucune phrase « Pertes non renseignées », p. 3 et 12 sans elle ; pas de libellé « Rapport panneaux / onduleur trop bas » à l'écran). Il aurait fallu un réglage société sans poste de pertes ni seuil bas DC/AC (écriture réglages interdite). Observation : p. 8 la colonne code imprime des codes internes (`niveau_irradiance`, `qualite_module`, `mismatch_fabricant`) coupés en lettres. | r186_p8.png | — |
-| ACAL1744 | à compléter | | | |
-| ACAL1912 | à compléter | | | |
+| ACAL1744 | NON-JOUEE | Rapport 186 p. 13 : « Origine de la courbe : saisie du calepinage », mois écrits en lettres (Janvier…Décembre), aucun mot « layout » dans le texte du rapport (vu). Section hors réseau (p. 15, « mois le plus défavorable : décembre ») : aucun calepinage de la pile n'est hors réseau ; j'ai monté 208 (batterie de stock + hors réseau actif, résultat peuplé : 12 mois, mois le plus défavorable = 12 côté API) mais le GET rapport-etude.pdf de 208 a dépassé 180 s deux fois (échec de rapport, pas un verdict). Il faudrait ce PDF de 208 (pages 13 et 15). Non vu : origine « profil de la facture ». Note : l'API sert encore `courbe_origine`="layout" et des mois numériques (donnée servie, non imprimée). | r186_p13.png non relu | — |
+| ACAL1912 | NON-JOUEE (clause 1 vue) | Cal. 208 (30 modules, chaînes forcées à 7 : 2 panneaux sans onduleur) : (1) vu, résultat API et onglet Production en mode Expert (DOM) : « 2 panneaux ne sont raccordés à aucun onduleur : ils ne sont pas comptés dans la production (leur énergie possible est donnée à part, « hors chaîne »). », une seule fois, en tête des avertissements. Non joué : la carte « Ce qui est déjà sûr » à l'étape Résultats (le script a ouvert l'étape Raccordement, capture u2_208_guide_res.png, pas Résultats ; aucune capture de la carte) ; kWc comptés à côté des kWc posés (rapport 208 non obtenu). Il aurait fallu atteindre l'étape Résultats en mode Guidé de 208 (bouton « Voir les résultats ») et le PDF de 208. | u2_208_guide_res.png (mauvaise étape), u2_208_expert_prod.png | — |
+
+## Autres observations (sans verdict)
+- Rapport 186 : codes internes imprimés au client (« Profil d'horizon : dem_pvgis » p. 4, « (core.electrique) » p. 21, « FicheTechnique.degradation_annuelle_pct » / « degradation_annee1_pct » p. 12 et 18, codes `niveau_irradiance`, `qualite_module`, `mismatch_fabricant` p. 8).
+- Onglet Production du cal. 132 : le DOM contient `terre.justification_continuite`, `variabilite_interannuelle`, `modele_simulation`, `biais_long_terme`, `incertitude_fiche` ; contexte non vu en capture (à vérifier).
+- Génération du rapport PDF de 208 : > 180 s, timeout du client (186 : environ 100 s).
+- Simulation de 209 (34 modules) : deux échecs « dépassé le temps alloué (2 minutes) ».
+- Console sur 208 : 5 réponses 403 pendant le chargement (ressources non identifiées).
+- Étape Raccordement de 208 : onduleur 5 kW présenté pour 30 panneaux, « Prêt à envoyer ? 4 points à régler », courant de court-circuit 37,3 A > 22,0 A : cohérent avec le jeu de test (chaînes forcées).
+
+## Objets créés
+- Leads « Preuve-L9 Preuve-P6 A » (1478) et « B » (1479).
+- Calepinage 208 (copie de 105, lead 1478) : batterie de stock 1073, hors réseau actif (2 jours d'autonomie), `longueur_chaine_forcee`=7, resimulé (a_jour). Calepinage 209 (copie de 193, lead 1479) : jamais simulé.
+- Lectures seules : calepinages 186, 105, 132, 193 (GET résultat, rapport PDF 186/105). Aucun devis envoyé, aucune écriture catalogue ou réglages société.
+- Scripts et captures : C:/dev/taqinor-pile-revue/tmp/preuves/P6/
