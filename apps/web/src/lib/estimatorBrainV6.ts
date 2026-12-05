@@ -351,6 +351,7 @@ function evalMatrixConfig(
   obstructionClearancesM?: number[],
   setbacksMKeep?: Partial<PerimeterSetbacks>,
   mesuresCible?: (config: ConfigurationMesurable) => MesuresCible | null | undefined,
+  moduleWatt?: number,
 ): MatrixEvalV6 {
   const setbackM = cfg.margin === 'keep' ? defaultSetbackM : 0;
   // PV63 — marge gardée : les trois retraits saisis ; pleine rive : tout à zéro.
@@ -376,7 +377,7 @@ function evalMatrixConfig(
   const grid = cfg.orientation === 'portrait' ? pack.portrait : pack.landscape;
   const fitCount = grid.count;
   const placedCount = needed > 0 ? Math.min(needed, fitCount) : fitCount;
-  const kwc = (placedCount * PANEL2_WATT) / 1000;
+  const kwc = (placedCount * (moduleWatt ?? PANEL2_WATT)) / 1000; // ACAL1514 — le module choisi quand l'appelant le dit
   const prod = configProduction(cfg.family, cfg.tiltDeg, pack.azimuthDeg, kwc, yieldFn, latitudeDeg);
   const savings = annualSavingsMad(prod.kwh, target, tariff);
   const orientationLabel =
@@ -648,6 +649,9 @@ export interface MatrixV6Options {
    *  matrice d'ombrage déjà calculée, dégagement au faîtage). Absent → aucune ligne
    *  n'est mesurée, et les cibles qui en dépendent sont refusées en le disant. */
   mesuresCible?: (config: ConfigurationMesurable) => MesuresCible | null | undefined;
+  /** ACAL1514 — puissance (Wc) du module CHOISI : le tableau « Comparer les poses » compte en kWc avec elle, comme
+   *  l'en-tête. Absent / non positif → `PANEL2_WATT`, chiffres inchangés. N'agit que sur le kWc (donc le kWh et le %). */
+  moduleWatt?: number;
 }
 
 export interface MatrixV6Result {
@@ -710,7 +714,7 @@ export function fineGridMatrixV6(
   let aFaitage = false;
 
   const consider = (cfg: MatrixCfg) => {
-    const e = evalMatrixConfig(ring, latitudeDeg, cfg, needed, target, obstructions, setback, overhang, tariff, options.yieldFn, cache, options.obstructionClearancesM, options.setbacksM, options.mesuresCible);
+    const e = evalMatrixConfig(ring, latitudeDeg, cfg, needed, target, obstructions, setback, overhang, tariff, options.yieldFn, cache, options.obstructionClearancesM, options.setbacksM, options.mesuresCible, (options.moduleWatt ?? 0) > 0 ? options.moduleWatt : undefined);
     // ACAL1918 — une pose déjà listée (même libellé, mêmes nombres, même énergie — typiquement marge gardée /
     // retirée sans effet sur ce toit) n'est pas listée deux fois ; la première, dans l'ordre d'évaluation, reste.
     const signature = `${e.label}|${e.fitCount}|${e.placedCount}|${Math.round(e.annualKwh)}`;
