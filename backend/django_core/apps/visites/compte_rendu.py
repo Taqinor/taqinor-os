@@ -16,13 +16,17 @@ Nouveau fichier car : un gabarit de document n'a pas sa place dans
 """
 import base64
 import io
+import logging
 import re
 from html import escape
 
 from django.utils import timezone
 
 from . import qualification as vocabulaire
+
 from . import selectors, visite_checklist as checklist
+
+logger = logging.getLogger(__name__)
 
 #: Vignettes par emplacement : au-delà, le document s'alourdit sans rien dire
 #: de plus au client.
@@ -112,6 +116,7 @@ def _vignette(octets):
             image.save(sortie, 'JPEG', quality=70)
             return sortie.getvalue()
     except Exception:  # noqa: BLE001 — image corrompue : on l'omet
+        logger.warning('compte rendu de visite : vignette illisible, photo omise', exc_info=True)
         return None
 
 
