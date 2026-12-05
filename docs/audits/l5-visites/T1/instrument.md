@@ -20,4 +20,4 @@
 - Journal du serveur : demandé à l'orchestrateur (tu n'as pas le droit à `docker`).
 
 ## Code servi
-(rempli par l'orchestrateur)
+`origin/main@51378db3c` — servi depuis le 05/12/2026 09:55 UTC. Connexion : `POST /api/django/token/` (jeton en cookie, ≈ 2-3 s : hachage du mot de passe, ce n'est pas un constat). Premier appel après une pause : jusqu'à 10 s (mise en chauffe du serveur de dev), à rejouer avant tout constat de lenteur.
