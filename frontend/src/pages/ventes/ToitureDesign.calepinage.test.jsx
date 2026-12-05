@@ -560,6 +560,13 @@ describe('ToitureDesign — mode calepinage (CAL37)', () => {
         reponseContrat('calepinage', 'calepinage_design_context'))
       rendreCalepinage(CTX.calepinage.id)
       expect(await screen.findByTestId('cal-brouillon-bandeau')).toBeTruthy()
+      // Lot 20 — téléphone (390 px) : titre + actions, le détail est replié derrière un bouton (déplié à partir de `sm`).
+      const detail = screen.getByTestId('cal-brouillon-detail')
+      expect(detail.className).toMatch(/(^| )hidden( |$)/)
+      expect(detail.className).toMatch(/sm:block/)
+      await userEvent.click(screen.getByTestId('cal-brouillon-detail-toggle'))
+      expect(screen.getByTestId('cal-brouillon-detail-toggle')).toHaveAttribute('aria-expanded', 'true')
+      expect(screen.getByTestId('cal-brouillon-detail').className).not.toMatch(/(^| )hidden( |$)/)
       // Non bloquant : le constructeur a booté sur la conception SERVEUR.
       await waitFor(() => expect(initRoofToolPro8).toHaveBeenCalledTimes(1))
       expect(initRoofToolPro8.mock.calls[0][0].hydrate.devis.geometrie.roof_layout)

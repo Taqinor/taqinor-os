@@ -528,3 +528,12 @@
   .cal-coque .cal-projet-sous-titre { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .cal-coque .cal-barre-enregistrement, .cal-coque .cal-etat-ok { white-space: nowrap; flex: none; }
 }
+
+/* Lot 20 — étape Électrique : la bulle de la barre (« Chaînes formées, mais à revoir », jusqu'à 144 px) et la pastille d'état
+   du constructeur (#rp9-status, « Imagerie satellite indisponible ») se recouvraient. Tant que la bulle est là, la pastille
+   monte au-dessus d'elle (empilement) ; la bulle est bornée et défile au-delà, elle ne grandit plus vers la pastille. */
+.cal-coque[data-etape='electrique'] .cel-barre-message { max-height: 9rem; overflow-y: auto; }
+.cal-coque.cal-coque.cal-coque[data-etape='electrique']:has(.cel-barre-message) .cal-coque-statut { bottom: calc(28px + 44px + 8px + 9rem + 16px + 8px); }
+@media (max-width: 820px) {
+  .cal-coque.cal-coque.cal-coque[data-etape='electrique']:has(.cel-barre-message) .cal-coque-statut { bottom: calc(96px + 44px + 8px + 9rem + 16px + 8px); }
+}

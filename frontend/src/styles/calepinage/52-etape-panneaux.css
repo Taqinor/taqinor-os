@@ -226,3 +226,10 @@
 /* ACAL2032 — « Ajouter un panneau » ARMÉ (placement libre) : le bouton se voit enclenché tant que le prochain clic sur le
    toit pose le panneau ; son texte dit le geste (layoutEditor.ts::syncFreeInputs). */
 #rp9-free-add[aria-pressed='true'] { background: var(--cal-actif); color: var(--cal-actif-texte); border-color: var(--cal-actif); }
+
+/* Lot 20 — mode Expert : la carte d'accès solaire (légende + lecteur du soleil) est posée sur le plan, où les cotes sont
+   dessinées. Le fond blanc à 90 % flouté laissait passer les cotes sous son texte : en Expert elle est OPAQUE. */
+.cal-coque[data-expert='1'] .cal-carte-soleil .cal-pan-legende,
+.cal-coque[data-expert='1'] .cal-carte-soleil .cal-pan-lecteur {
+  background: var(--cal-surface); -webkit-backdrop-filter: none; backdrop-filter: none;
+}
