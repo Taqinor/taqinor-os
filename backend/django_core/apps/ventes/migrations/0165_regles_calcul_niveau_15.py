@@ -15,8 +15,9 @@ from django.db import migrations, models
 
 #: YOPSB4 — mise à jour par lots (batch) de clés primaires, comme 0142-0159.
 TAILLE_LOT = 500
-#: Liste des devis montés par l'aller, lue par le retour.
-TABLE_MONTES = 'ventes_bascule_regles_15'
+#: Liste des devis montés par l'aller, lue par le retour : la table
+#: ``ventes_bascule_regles_15``, nommée en toutes lettres dans chaque requête
+#: (SQL littéral, aucune chaîne formatée : bandit B608 / semgrep).
 
 BROUILLON_JAMAIS_ENVOYE = {'statut': 'brouillon', 'date_envoi__isnull': True}
 
@@ -32,11 +33,11 @@ def brouillons_au_niveau_15(apps, schema_editor):
                .filter(**BROUILLON_JAMAIS_ENVOYE, regles_calcul=14)
                .order_by('pk').values_list('pk', flat=True))
     schema_editor.execute(
-        f'CREATE TABLE IF NOT EXISTS {TABLE_MONTES} (devis_id bigint PRIMARY KEY)')
+        'CREATE TABLE IF NOT EXISTS ventes_bascule_regles_15 (devis_id bigint PRIMARY KEY)')
     with schema_editor.connection.cursor() as curseur:
         for lot in _lots(ids):
             curseur.executemany(
-                f'INSERT INTO {TABLE_MONTES} (devis_id) VALUES (%s)',
+                'INSERT INTO ventes_bascule_regles_15 (devis_id) VALUES (%s)',
                 [(pk,) for pk in lot])
     for lot in _lots(ids):
         Devis.objects.filter(pk__in=lot, **BROUILLON_JAMAIS_ENVOYE,
@@ -46,12 +47,12 @@ def brouillons_au_niveau_15(apps, schema_editor):
 def retour_niveau_14(apps, schema_editor):
     Devis = apps.get_model('ventes', 'Devis')
     with schema_editor.connection.cursor() as curseur:
-        curseur.execute(f'SELECT devis_id FROM {TABLE_MONTES} ORDER BY devis_id')
+        curseur.execute('SELECT devis_id FROM ventes_bascule_regles_15 ORDER BY devis_id')
         ids = [ligne[0] for ligne in curseur.fetchall()]
     for lot in _lots(ids):
         Devis.objects.filter(pk__in=lot, **BROUILLON_JAMAIS_ENVOYE,
                              regles_calcul=15).update(regles_calcul=14)
-    schema_editor.execute(f'DROP TABLE IF EXISTS {TABLE_MONTES}')
+    schema_editor.execute('DROP TABLE IF EXISTS ventes_bascule_regles_15')
 
 
 class Migration(migrations.Migration):
