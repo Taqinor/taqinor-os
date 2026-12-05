@@ -1,4 +1,5 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useState, useSyncExternalStore } from 'react'
+import { store } from '../../../store'
 
 /* T4-U4-020 / T4-U4-022 — ce qui est TAPÉ au relevé n'est jamais perdu.
    * Le BROUILLON : chaque mesure tapée (Longueur, Largeur, pente, orientation tapée ou boussole + précision) est gardée
@@ -7,9 +8,21 @@ import { useCallback, useState } from 'react'
      elles repartent par la MÊME écriture que l'envoi en ligne (`layout/section/`), au retour du réseau.
    Stockage du navigateur : il peut manquer (navigation privée) — chaque accès est protégé et l'écran marche sans. */
 
-const cle = (id, quoi) => `taqinor.releve.${quoi}.${id}`
+/* ACAL1949 — sur un poste partagé, le brouillon et le pan en attente sont ceux de l'utilisateur CONNECTÉ : sa marque
+   est dans la clé (le nom d'utilisateur, posé dès « Se connecter », sinon l'identifiant), un brouillon d'un autre n'est
+   jamais relu ni rejoué ; sans session connue, rien n'est lu ni gardé. Le préfixe `taqinor.releve.` est vidé à chaque
+   déconnexion (`providers/session-bridge.js::PREFIXES_VIDES_A_LA_DECONNEXION`). */
+const proprietaire = () => {
+  try {
+    const u = store.getState()?.auth?.user
+    if (u?.username) return `n:${u.username}`
+    return u?.id != null ? `i:${u.id}` : null
+  } catch { return null }
+}
+const cle = (id, quoi) => { const qui = proprietaire(); return qui ? `taqinor.releve.${quoi}.${qui}.${id}` : null }
 
 function lire(k) {
+  if (!k) return null
   try {
     const brut = window.localStorage.getItem(k)
     return brut ? JSON.parse(brut) : null
@@ -21,6 +34,7 @@ function lire(k) {
 /** Écrit (ou retire) la clé ; rend `false` quand le téléphone refuse (stockage plein, navigation privée) —
   * l'écran garde alors la valeur en mémoire et le DIT (`stockageIndisponible`). */
 function ecrire(k, valeur) {
+  if (!k) return false
   try {
     if (valeur === null) window.localStorage.removeItem(k)
     else window.localStorage.setItem(k, JSON.stringify(valeur))
@@ -48,6 +62,14 @@ export default function useBrouillonReleve(calepinageId) {
   const [brouillon, setBrouillon] = useState(() => (calepinageId ? lireBrouillon(calepinageId) : {}))
   const [pan, setPan] = useState(() => (calepinageId ? lirePanEnAttente(calepinageId) : null))
   const [stockageIndisponible, setStockageIndisponible] = useState(false)
+  /* Un autre utilisateur connecté sans que l'écran soit démonté : ce qui est en mémoire est relu sous SA clé. */
+  const qui = useSyncExternalStore(store.subscribe, proprietaire)
+  const [quiLu, setQuiLu] = useState(qui)
+  if (quiLu !== qui) {
+    setQuiLu(qui)
+    setBrouillon(calepinageId ? lireBrouillon(calepinageId) : {})
+    setPan(calepinageId ? lirePanEnAttente(calepinageId) : null)
+  }
   const noter = useCallback((ecrit) => { if (!ecrit) setStockageIndisponible(true) }, [])
 
   /** Pose (ou retire, valeur vide) des champs du brouillon. */

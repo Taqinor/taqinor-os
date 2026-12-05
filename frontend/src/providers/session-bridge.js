@@ -84,7 +84,8 @@ export const SW_MEDIA_CACHE = 'taqinor-media-v1'
 // confidentiels compris ; brouillons de saisie et de planification ; file hors ligne) : vidées à CHAQUE
 // déconnexion, quel que soit l'écran ouvert. Les écouteurs du module n'existent que s'il a été chargé ; ici,
 // rien du module n'est importé (préfixes de clés et nom de file seulement : le paquet initial ne grossit pas).
-export const PREFIXES_VIDES_A_LA_DECONNEXION = ['taches:', 'taqinor:draft:taches:']
+// ACAL1949 — et le brouillon / pan en attente du RELEVÉ de visite (`calepinage/releve/useBrouillonReleve.js`).
+export const PREFIXES_VIDES_A_LA_DECONNEXION = ['taches:', 'taqinor:draft:taches:', 'taqinor.releve.']
 export const FILES_VIDEES_A_LA_DECONNEXION = ['taches']
 // ACAL1949 (revue) — photos et relevés de visite gardés hors ligne par le CALEPINAGE (file binaire partagée) : vidés à
 // chaque déconnexion, même quand aucun écran du calepinage n'a été ouvert depuis le rechargement (son module n'est
