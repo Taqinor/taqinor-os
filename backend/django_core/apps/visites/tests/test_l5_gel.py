@@ -475,7 +475,15 @@ class GelSelecteursTests(VisiteTerrainBase):
             'lead', 'commercial').filter(company=self.company)
         # selectors.py::ma_journee + ligne_ma_journee : retards d'abord, puis
         # le jour ; ``en_retard_count`` hors statuts clos.
-        self.assertEqual(selectors.ma_journee(visites, aujourdhui=jour), {
+        resultat = selectors.ma_journee(visites, aujourdhui=jour)
+        # K10 (correction nommée, 05/12/2026) — AVIS320 : le type de visite
+        # et l'avancement en points ; mêmes nombres que ``completude`` de
+        # l'agrégat (``manquants_count`` = total - faits).
+        for ligne in resultat['visites']:
+            self.assertEqual(ligne.pop('gabarit'), 'toiture')
+            self.assertEqual(ligne.pop('points_faits'), 0)
+            self.assertEqual(ligne.pop('points_total'), manquants)
+        self.assertEqual(resultat, {
             'date': '2026-12-07',
             'en_retard_count': 1,
             'visites': [
@@ -498,6 +506,60 @@ class GelSelecteursTests(VisiteTerrainBase):
                  'fin_prevue': None},
             ],
         })
+
+    # -- AVIS320 : lignes courtes (QUI et QUAND) ----------------------------
+    def _visite_tazi(self):
+        from apps.crm.models import Lead
+
+        lead = Lead.objects.create(
+            company=self.company, nom='Tazi', prenom='Fatima',
+            ville='Mohammedia')
+        return self._visite(
+            lead=lead, commercial=self.commercial,
+            date_prevue=datetime.date(2026, 12, 7),
+            heure_debut=datetime.time(15, 0), duree_minutes=60)
+
+    def test_avis320_ligne_resume_nom_et_ville_en_fin(self):
+        ligne = selectors.ligne_resume_visite(self._visite_tazi())
+        self.assertEqual(list(ligne)[-2:], ['lead_nom', 'ville'])
+        self.assertEqual(ligne['lead_nom'], 'Fatima Tazi')
+        self.assertEqual(ligne['ville'], 'Mohammedia')
+        self.assertEqual(list(ligne)[:5],
+                         ['id', 'statut', 'statut_libelle', 'gabarit',
+                          'date_prevue'])
+
+    def test_avis320_ligne_liste_creneau_technicien_completude(self):
+        visite = self._visite_tazi()
+        ligne = selectors.ligne_visite_terrain(visite)
+        self.assertEqual(list(ligne)[-4:], [
+            'heure_debut', 'duree_minutes', 'technicien',
+            'completude_pourcent'])
+        self.assertEqual(ligne['heure_debut'], '15:00')
+        self.assertEqual(ligne['duree_minutes'], 60)
+        self.assertEqual(ligne['technicien']['id'], self.commercial.id)
+        self.assertEqual(
+            ligne['completude_pourcent'],
+            selectors.ligne_resume_visite(visite)['completude_pourcent'])
+
+    def test_avis320_ligne_lead_creneau_et_lien(self):
+        visite = self._visite_tazi()
+        ligne = selectors.ligne_visite_pour_lead(visite)
+        self.assertEqual(list(ligne)[-3:],
+                         ['heure_debut', 'duree_minutes', 'url'])
+        self.assertEqual(ligne['heure_debut'], '15:00')
+        self.assertEqual(ligne['url'], f'/visites/{visite.id}')
+
+    def test_avis320_ligne_ma_journee_type_et_points(self):
+        visite = self._visite_tazi()
+        ligne = selectors.ligne_ma_journee(visite)
+        self.assertEqual(list(ligne)[-3:],
+                         ['gabarit', 'points_faits', 'points_total'])
+        self.assertEqual(ligne['gabarit'], 'toiture')
+        complet = selectors.contexte_visite_terrain(visite)['completude']
+        self.assertEqual(ligne['points_faits'], complet['faits'])
+        self.assertEqual(ligne['points_total'], complet['total'])
+        sans_heure = selectors.ligne_ma_journee(self._visite())
+        self.assertIsNone(sans_heure['heure_debut'])
 
 
 def Lead_agricole(test):

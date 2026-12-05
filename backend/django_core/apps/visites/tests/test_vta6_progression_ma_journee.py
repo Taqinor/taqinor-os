@@ -274,7 +274,8 @@ class MaJourneeTests(VtaBase):
         self.assertEqual(set(carte), {
             'id', 'lead_nom', 'ville', 'adresse', 'gps_lat', 'gps_lng',
             'date_prevue', 'statut', 'en_route_le', 'arrivee_le', 'complet',
-            'manquants_count', 'heure_debut', 'duree_minutes', 'fin_prevue'})
+            'manquants_count', 'heure_debut', 'duree_minutes', 'fin_prevue',
+            'gabarit', 'points_faits', 'points_total'})  # AVIS320
         self.assertEqual(carte['id'], visite.id)
         self.assertEqual(carte['lead_nom'], 'Karim Bennani')
         self.assertEqual(carte['ville'], 'Bouskoura')

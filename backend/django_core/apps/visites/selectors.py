@@ -445,6 +445,35 @@ def visite_terrain_manquants(visite):
                              contexte_checklist(visite))
 
 
+def _nom_lead(lead):
+    """AVIS320 — « Prénom Nom » du lead (le nom seul sans prénom)."""
+    nom = ' '.join(
+        part for part in [(lead.prenom or '').strip(), (lead.nom or '').strip()]
+        if part)
+    return nom or (lead.nom or '')
+
+
+def _nom_technicien(commercial):
+    """AVIS320 — ``{id, nom}`` du technicien, ``None`` sans technicien."""
+    if commercial is None:
+        return None
+    return {'id': commercial.id,
+            'nom': commercial.get_full_name() or commercial.username}
+
+
+def _completude_visite(visite, medias=None):
+    """AVIS320 — ``{pourcent, faits, total}`` d'une visite : LA règle de
+    ``ligne_resume_visite`` (``_visite_exigences``), partagée par les lignes
+    courtes pour qu'aucune ne recalcule la complétude à sa façon."""
+    if medias is None:
+        medias = _medias_tries(visite)
+    manquants, total = _visite_exigences(
+        _visite_checklist(visite, medias), _visite_mesures(visite),
+        _gabarit(visite), _non_releves_plats(visite),
+        contexte_checklist(visite))
+    return _completude_chiffree(manquants, total)
+
+
 class VersionVisite(NamedTuple):
     """Ce que la garde de conflit hors-ligne lit d'une visite (AANA40)."""
 
@@ -1076,6 +1105,10 @@ def ligne_visite_pour_lead(visite):
         'retour_disponible': bool(
             (visite.retour_terrain or '').strip()
             or _retour_commentaires_photos(visite)),
+        # AVIS320 — le créneau et le lien de l'écran de la visite.
+        'heure_debut': _heure_hhmm(visite.heure_debut),
+        'duree_minutes': visite.duree_minutes,
+        'url': f'/visites/{visite.id}',
     }
 
 
@@ -1294,11 +1327,8 @@ def ligne_resume_visite(visite):
     from .models import VisiteTerrain
 
     medias = _medias_tries(visite)
-    manquants, total = _visite_exigences(
-        _visite_checklist(visite, medias), _visite_mesures(visite),
-        _gabarit(visite), _non_releves_plats(visite),
-        contexte_checklist(visite))
     commercial = visite.commercial
+    lead = visite.lead
     return {
         'id': visite.id,
         'statut': visite.statut,
@@ -1312,11 +1342,13 @@ def ligne_resume_visite(visite):
             'id': commercial.id,
             'nom': commercial.get_full_name() or commercial.username,
         },
-        'completude_pourcent': _completude_chiffree(
-            manquants, total)['pourcent'],
+        'completude_pourcent': _completude_visite(visite, medias)['pourcent'],
         'photos_count': len(medias),
         'validee_le': _visite_horodatage(visite.validee_le),
         'url': f'/visites/{visite.id}',
+        # AVIS320 — QUI : le planning dit le client et la ville, plus « Visite #60 ».
+        'lead_nom': _nom_lead(lead) if lead is not None else '',
+        'ville': (lead.ville or '') if lead is not None else '',
     }
 
 
@@ -1392,21 +1424,25 @@ def visites_pour_calendrier(company, debut, fin, user):
 
 def ligne_visite_terrain(visite):
     """UNE ligne de la liste ``GET /visites/visites/`` (badge de complétude)."""
-    manquants = visite_terrain_manquants(visite)
+    completude = _completude_visite(visite)
+    manquants_count = completude['total'] - completude['faits']
     lead = visite.lead
-    nom = ' '.join(
-        part for part in [(lead.prenom or '').strip(), (lead.nom or '').strip()]
-        if part)
+    nom = _nom_lead(lead)
     return {
         'id': visite.id,
         'lead': visite.lead_id,
-        'lead_nom': nom or (lead.nom or ''),
+        'lead_nom': nom,
         'ville': lead.ville or '',
         'statut': visite.statut,
         'date_prevue': (visite.date_prevue.isoformat()
                         if visite.date_prevue else None),
-        'complet': not manquants,
-        'manquants_count': len(manquants),
+        'complet': manquants_count == 0,
+        'manquants_count': manquants_count,
+        # AVIS320 — QUAND et QUI : créneau, technicien, complétude chiffrée.
+        'heure_debut': _heure_hhmm(visite.heure_debut),
+        'duree_minutes': visite.duree_minutes,
+        'technicien': _nom_technicien(visite.commercial),
+        'completude_pourcent': completude['pourcent'],
     }
 
 
@@ -1421,13 +1457,12 @@ def ligne_visite_terrain(visite):
 def ligne_ma_journee(visite):
     """UNE carte de "Ma journee" (contrat ``ma_journee.json``)."""
     lead = visite.lead
-    nom = ' '.join(
-        part for part in [(lead.prenom or '').strip(), (lead.nom or '').strip()]
-        if part)
-    manquants = visite_terrain_manquants(visite)
+    nom = _nom_lead(lead)
+    completude = _completude_visite(visite)
+    manquants_count = completude['total'] - completude['faits']
     return {
         'id': visite.id,
-        'lead_nom': nom or (lead.nom or ''),
+        'lead_nom': nom,
         'ville': lead.ville or '',
         'adresse': lead.adresse or '',
         'gps_lat': _visite_decimal(lead.gps_lat),
@@ -1437,12 +1472,17 @@ def ligne_ma_journee(visite):
         'statut': visite.statut,
         'en_route_le': _visite_horodatage(visite.en_route_le),
         'arrivee_le': _visite_horodatage(visite.arrivee_le),
-        'complet': not manquants,
-        'manquants_count': len(manquants),
+        'complet': manquants_count == 0,
+        'manquants_count': manquants_count,
         # AVIS47 — le créneau (mêmes formats que l'agrégat AVIS2).
         'heure_debut': _heure_hhmm(visite.heure_debut),
         'duree_minutes': visite.duree_minutes,
         'fin_prevue': _fin_prevue(visite),
+        # AVIS320 — le type de visite et l'avancement en points (mêmes nombres
+        # que ``completude.faits`` / ``total`` de l'agrégat).
+        'gabarit': _gabarit(visite),
+        'points_faits': completude['faits'],
+        'points_total': completude['total'],
     }
 
 
