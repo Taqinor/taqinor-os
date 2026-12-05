@@ -690,11 +690,12 @@
     {
       "cle": "electrique.marge_limite",
       "famille": "electrique",
-      "phrase": "Écart entre la hausse de tension calculée et la limite saisie pour ce raccordement : {ecart} %.",
+      "phrase": "Écart entre la hausse de tension calculée et la limite saisie pour ce raccordement ({limite} %) : {ecart} %.",
       "valeurs": {
-        "ecart": "calcul.ecart_limite_pct"
+        "ecart": "calcul.ecart_limite_pct",
+        "limite": "saisie.limite_elevation_pct"
       },
-      "geste": "Sans limite saisie avec sa source, cet écart ne peut pas être calculé : renseignez-la dans la saisie ci-dessus.",
+      "geste": "Cet écart se calcule dès qu'une limite est saisie avec sa source et que l'élévation de tension est calculable : vérifiez la limite et le cheminement dans la saisie ci-dessus.",
       "lexique": null,
       "ecrans": [
         "raccordement"
