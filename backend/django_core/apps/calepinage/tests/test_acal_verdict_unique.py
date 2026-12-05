@@ -205,8 +205,10 @@ class VerdictUnique(BaseApiCalepinage):
                              sorted(echantillon['configurations'][0]))
             attendu = evaluation_electrique(
                 calepinage, entree={'onduleur_produit': ligne['produit_id']})
-            self.assertEqual(ligne['verdict'], attendu['verdict'])
-            self.assertEqual(ligne['alertes'], attendu['alertes'])
+            # ACAL1538 — la carte ajoute le refus du ratio (``ratio_devis.juger_ratio``), que
+            # ``evaluation_electrique`` ne juge pas : ses alertes PRÉCÈDENT, jamais réécrites.
+            self.assertEqual(ligne['alertes'][:len(attendu['alertes'])], attendu['alertes'])
+            self.assertIn(ligne['verdict'], {attendu['verdict'], 'alerte'})
         self.assertEqual(servi['retenue']['produit_id'], six.pk)
         self.assertIn(sans.pk, [f['produit_id']
                                 for f in servi['fiches_incompletes']])

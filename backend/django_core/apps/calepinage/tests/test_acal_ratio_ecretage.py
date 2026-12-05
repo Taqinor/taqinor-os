@@ -141,3 +141,45 @@ class EcretageOnduleurImposeTest(SimpleTestCase):
         superieur = ecretage_mis_a_l_echelle(sortie['histogramme'], 1.0, borne_kw=8.0)
         self.assertLess(superieur['kwh_an'], meme['kwh_an'])
         self.assertIsNone(ecretage_mis_a_l_echelle({}, 1.0))
+
+
+#: ACAL1538 — un seuil BAS réglé par la société (cas de la vérification lot14-f : 1,00).
+REGLAGES_SEUIL_BAS = {'seuil_bas_dc_ac': {'valeur': 1.0, 'source': 'réglages de la société'}}
+
+
+class RatioUnSeulVerdictTest(SimpleTestCase):
+    """ACAL1538 — la carte de comparaison, « Prêt à envoyer ? » et l'étape Électrique jugent le
+    ratio par LA règle unique (``ratio_devis.juger_ratio``) : à 0,71 sous un seuil bas société de
+    1,00, la carte disait « Conforme » quand le reste de l'écran le refusait."""
+
+    def _carte(self, valeur):
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from apps.calepinage.services import chaines, configurations_onduleur, electrique
+
+        conception = SimpleNamespace(fiche_incomplete=False, chaines=[], entree=None)
+        calcul = SimpleNamespace(nombre=1, ac_kw_unitaire=10.0, puissance_ac_kw=10.0,
+                                 puissance_dc_kwc=valeur * 10.0, ratio_dc_ac=SimpleNamespace(valeur=valeur))
+        evaluation = {'verdict': 'conforme', 'bloquants': [], 'alertes': [], 'manquantes': []}
+        with mock.patch.object(electrique, 'evaluation_electrique', return_value=evaluation), \
+                mock.patch.object(electrique, 'conception_du_calepinage', return_value=(conception, {}, {}, None)), \
+                mock.patch.object(electrique, '_parametres_electriques', return_value={}), \
+                mock.patch.object(chaines, 'evaluer_onduleurs', return_value=calcul):
+            return configurations_onduleur._configuration(
+                SimpleNamespace(company=None), SimpleNamespace(pk=1, nom='Onduleur', marque=''),
+                {}, 'retenue', REGLAGES_SEUIL_BAS)
+
+    def test_carte_sous_le_seuil_bas_societe_n_est_pas_conforme(self):
+        ligne = self._carte(0.71)
+        self.assertEqual(ligne['verdict'], 'alerte')
+        self.assertEqual(len(ligne['alertes']), 1)
+        self.assertIn('sous le seuil bas', ligne['alertes'][0])
+
+    def test_carte_dans_la_regle_reste_conforme_et_au_dessus_alerte(self):
+        from apps.calepinage.services.equipements import borne_dc_ac_devis
+
+        borne = borne_dc_ac_devis()  # la règle du devis, lue à sa source
+        ligne = self._carte(1.0)
+        self.assertEqual((ligne['verdict'], ligne['alertes']), ('conforme', []))
+        self.assertEqual(self._carte(round(borne + 0.07, 2))['verdict'], 'alerte')
