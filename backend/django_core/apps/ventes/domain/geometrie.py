@@ -1089,7 +1089,7 @@ def _zone_villa_depuis_pan(pan, *, toit_plat_corrige=True):
     ``pitchDeg`` n'est que le curseur mémorisé (22° par défaut), lu 0 par
     ``core.calepinage.geo.pente_effective_du_pan`` (rangées anti-ombrage au
     lieu d'une pose affleurante). ``toit_plat_corrige=False`` garde la lecture
-    d'avant (devis envoyé avant ``regles_calcul.COUPURE_TOIT_PLAT``).
+    d'avant (devis SIGNÉ électroniquement avant ``COUPURE_TOIT_PLAT``, D-ACAL-194).
 
     roofPro11 sérialise ``vertices: LngLat[]`` (``[lng, lat]``) et des obstacles
     ``{centerLng, centerLat, lengthM (nord-sud), widthM (est-ouest)}``.

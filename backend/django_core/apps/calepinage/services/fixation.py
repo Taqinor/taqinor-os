@@ -242,15 +242,17 @@ def _portee(zone):
     return valeur if valeur is not None and valeur > 0 else None
 
 
-def _grandeur_pieds(roof_layout, pans):
+def _grandeur_pieds(roof_layout, pans, demandee=False):
     """``(pieds, motif)`` — par segment de rangée ⌈m ÷ k⌉ + 1, k = max(1,
-    ⌊portée ÷ pas⌋) (règle d'ACAL587) ; ``(None, None)`` sans aucune portée."""
+    ⌊portée ÷ pas⌋) (règle d'ACAL587) ; ``(None, None)`` sans aucune portée,
+    SAUF si une ligne de la nomenclature compte les pieds (``demandee``) : la
+    grandeur est alors nommée manquante, avec les pans concernés."""
     from .planche import _zones
 
     portees = {str(zone.get('id') or f'PAN-{rang}'): _portee(zone)
                for rang, zone in enumerate(_zones(roof_layout), start=1)}
-    if not any(portees.get(pan['repere']) for pan in pans):
-        return None, None
+    if not demandee and not any(portees.get(pan['repere']) for pan in pans):
+        return None, None  # ni portée saisie ni ligne aux pieds : rien de manquant
     total, sans = 0, []
     for pan in pans:
         portee = portees.get(pan['repere'])
@@ -263,9 +265,10 @@ def _grandeur_pieds(roof_layout, pans):
         total += sum(math.ceil(len(segment) / k) + 1
                      for positions in lignes for segment in _segments(positions, pas))
     if sans:
+        # Le message nomme tous les pans sans portée (tous, si aucun n'en a).
         return None, ('Portée entre pieds non saisie sur le(s) pan(s) « ' + '», «'.join(sans)
                       + ' » (porteeEntrePieds) : les pieds ne sont pas comptés.')
-    return total, None
+    return (total, None) if pans else (None, None)
 
 
 def _egouts_du_document(roof_layout, pans):
@@ -311,22 +314,29 @@ def _egouts_du_document(roof_layout, pans):
             'facade_egouts_m2': None if sans_hauteur else round(facade, 2)}, motifs
 
 
-def _grandeurs_ajoutees(roof_layout, geometrie, pans):
+def _grandeurs_ajoutees(roof_layout, geometrie, pans, pieds_demandes=False):
     """ACAL578 — ``(valeurs, manquants)`` des bases ``tables``, ``poteaux``, ``pieds``
     (+ ACAL598 : ``longueur_egouts_m``, ``facade_egouts_m2``)."""
     poteaux, motif_poteaux = _grandeur_poteaux(roof_layout)
-    pieds, motif_pieds = _grandeur_pieds(roof_layout, pans)
+    pieds, motif_pieds = _grandeur_pieds(roof_layout, pans, pieds_demandes)
     egouts, motifs_egouts = _egouts_du_document(roof_layout, pans)
     motifs = {'poteaux': motif_poteaux, 'pieds': motif_pieds, **motifs_egouts}
     return ({'tables': _grandeur_tables(geometrie), 'poteaux': poteaux, 'pieds': pieds, **egouts},
             {base: motif for base, motif in motifs.items() if motif})
 
 
-def _grandeurs_du_document(roof_layout):
+def _pieds_demandes(composants):
+    """Vrai si une ligne du système de fixation a pour base de quantité les pieds."""
+    return any(isinstance(c.regle, dict) and c.regle.get('base') == 'pieds'
+               for c in composants)
+
+
+def _grandeurs_du_document(roof_layout, pieds_demandes=False):
     """``{'valeurs': {base: nombre|None}, 'manquants': {base: motif}}``.
 
     Lecture PURE du document. Une grandeur illisible vaut ``None`` et son
-    motif est NOMMÉ ; aucune n'est complétée.
+    motif est NOMMÉ ; aucune n'est complétée. ``pieds_demandes`` : une ligne du
+    système compte les pieds — sans portée saisie, ils sont alors nommés manquants.
     """
     from .catalogue_fixation import BASES, BASES_ORIENTATION
     from .planche import PlancheRefusee, geometrie_de_planche
@@ -363,7 +373,8 @@ def _grandeurs_du_document(roof_layout):
         if sans_pas:
             pans_sans_pas.append(pan.get('libelle') or pan.get('repere'))
 
-    ajout, motifs_ajout = _grandeurs_ajoutees(roof_layout, geometrie, _pans_a_commander(geometrie))
+    ajout, motifs_ajout = _grandeurs_ajoutees(
+        roof_layout, geometrie, _pans_a_commander(geometrie), pieds_demandes)
     if not modules:
         motif = ("Aucun module n'est posé sur la conception : aucune "
                  "quantité de fixation n'est calculée.")
@@ -687,8 +698,8 @@ def bom_de_fixation(calepinage, systeme, refus=(), source=None):
     identifiants = {c.produit_id for c in composants if c.produit_id}
     produits = (valid_produit_ids(company, identifiants)
                 if identifiants else set())
-    grandeurs = _grandeurs_du_document(getattr(calepinage, 'roof_layout',
-                                               None))
+    grandeurs = _grandeurs_du_document(getattr(calepinage, 'roof_layout', None),
+                                       _pieds_demandes(composants))
     return {
         'systeme': {'id': systeme.pk, 'code': systeme.code,
                     'libelle': systeme.libelle},
@@ -720,7 +731,7 @@ def _lignes_par_pan(roof_layout, composants):
         return {}
     # ACAL1722 — une grandeur du PROJET (égouts, tables, poteaux, pieds) ne se
     # lit pas par pan : l'encart renvoie à la nomenclature, ou nomme la saisie.
-    du_projet = _grandeurs_du_document(roof_layout)
+    du_projet = _grandeurs_du_document(roof_layout, _pieds_demandes(composants))
     projet = _lignes_de_fixation(composants, du_projet)
     renvois = {base: du_projet['manquants'].get(base) or (
         MOTIF_EGOUT_DU_PAN if 'egouts' in base else RENVOI_AU_PROJET + '.')

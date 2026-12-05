@@ -142,6 +142,7 @@ export default function Fixation({ calepinageId: idPropose = null }) {
     ? String(data.systeme.id) : ''
   const valeurChamp = systemeSaisi ?? systemePersiste
   const actifs = (catalogue || []).filter((s) => s.actif)
+  const plusieursActifs = actifs.length > 1
   // Un système persisté puis désactivé reste montré : le choix affiché est
   // toujours celui que le serveur dit persisté.
   const options = systemePersiste && !actifs.some((s) => String(s.id) === systemePersiste)
@@ -228,7 +229,11 @@ export default function Fixation({ calepinageId: idPropose = null }) {
             data-testid="acal82-champ-systeme"
             className="min-h-11 min-w-0 max-w-full rounded border border-input bg-card px-2 text-sm"
           >
-            <option value="">Aucun (le système unique actif s’applique)</option>
+            {/* Lot 20 — avec plusieurs systèmes actifs, « le système unique » n'existe pas (le serveur refuse) : l'option vide
+                dit la vérité et n'est pas un choix valide. */}
+            {plusieursActifs
+              ? <option value="" disabled>Choisir un système…</option>
+              : <option value="">Aucun (le système unique actif s’applique)</option>}
             {options.map((s) => (
               <option key={s.id} value={String(s.id)}>
                 {[s.libelle || s.code, s.fabricant].filter(Boolean).join(' — ')}
@@ -238,7 +243,7 @@ export default function Fixation({ calepinageId: idPropose = null }) {
           <Button
             type="button"
             variant="outline"
-            disabled={application.enCours}
+            disabled={application.enCours || (plusieursActifs && String(valeurChamp).trim() === '')}
             onClick={appliquerSysteme}
             data-testid="calx360-appliquer-systeme"
           >
@@ -288,13 +293,13 @@ export default function Fixation({ calepinageId: idPropose = null }) {
           </p>
         ) : (
           <div className="mt-2 max-w-full overflow-x-auto">
-          <table className="w-full text-left text-sm [overflow-wrap:anywhere]" data-testid="calx360-tableau">
+          <table className="w-full min-w-[32rem] text-left text-sm" data-testid="calx360-tableau">
             <thead>
               <tr className="text-xs uppercase text-muted-foreground">
-                <th scope="col" className="py-1">Composant</th>
-                <th scope="col" className="py-1">Rôle</th>
-                <th scope="col" className="py-1">Règle appliquée</th>
-                <th scope="col" className="py-1">Quantité</th>
+                <th scope="col" className="py-1 pr-2 [overflow-wrap:normal] [word-break:normal]">Composant</th>
+                <th scope="col" className="py-1 pr-2 [overflow-wrap:normal] [word-break:normal]">Rôle</th>
+                <th scope="col" className="py-1 pr-2 [overflow-wrap:normal] [word-break:normal]">Règle appliquée</th>
+                <th scope="col" className="py-1 pr-2 [overflow-wrap:normal] [word-break:normal]">Quantité</th>
               </tr>
             </thead>
             <tbody>

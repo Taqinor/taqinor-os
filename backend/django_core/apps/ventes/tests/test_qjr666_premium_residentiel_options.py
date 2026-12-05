@@ -114,21 +114,23 @@ class EcheancierParOptionD116(SimpleTestCase):
 
     def test_drapeau_pose_par_le_builder_cas_ouvert_seulement(self):
         """``branche_echeancier`` pose ``echeancier_option_signee`` pour une
-        option acceptée sur un nouveau rendu (envoyé le 27/11), jamais pour un
-        devis envoyé avant la coupure (charge utile inchangée) ni sans option."""
+        option acceptée, envoyé compris (D-ACAL-194, 05/12/2026 : coupure
+        retirée), jamais pour un devis SIGNÉ électroniquement avant la coupure
+        (charge utile inchangée) ni sans option."""
         from datetime import datetime, timezone
         from types import SimpleNamespace
         from apps.ventes.quote_engine.conditions_commerciales import branche_echeancier
 
-        def drapeau(option, jour):
+        def drapeau(option, jour, **signe):
             devis = SimpleNamespace(pk=None, option_acceptee=option, statut='accepte',
                                     mode_installation='residentiel', regles_calcul=14,
-                                    date_envoi=datetime(2026, 11, jour, 9, tzinfo=timezone.utc))
+                                    date_envoi=datetime(2026, 11, jour, 9, tzinfo=timezone.utc), **signe)
             data = {}
             branche_echeancier(devis, data, "avec", "sans")
             return data
         self.assertEqual(drapeau('sans_batterie', 27), {"echeancier_option_signee": True})
-        self.assertEqual(drapeau('sans_batterie', 20), {})
+        self.assertEqual(drapeau('sans_batterie', 20), {"echeancier_option_signee": True})
+        self.assertEqual(drapeau('sans_batterie', 20, signature=object()), {})
         self.assertEqual(drapeau('', 27), {})
 
 

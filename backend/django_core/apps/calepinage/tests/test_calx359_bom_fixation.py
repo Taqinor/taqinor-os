@@ -379,6 +379,19 @@ class TablesPoteauxPiedsTest(SimpleTestCase):
         self.assertIsNone(ligne['quantite'])
         self.assertIn('portée entre pieds', ligne['manquant'])
 
+    def test_ligne_aux_pieds_sans_aucune_portee_nomme_les_pans(self):
+        # Le système compte les pieds et aucun pan n'a de portée : la grandeur est nommée.
+        pied = composant('Pied', 'pied', 'u', {'base': 'pieds'})
+        self.assertTrue(fixation._pieds_demandes([pied]))
+        self.assertFalse(fixation._pieds_demandes([composant('Rail', 'rail', 'u', {'base': 'modules'})]))
+        lues = fixation._grandeurs_du_document(
+            layout(deux_rangees_de_cinq(), pose='portrait'), fixation._pieds_demandes([pied]))
+        self.assertEqual(set(lues['manquants']), {'pieds'})
+        self.assertIn('Portée entre pieds non saisie sur le(s) pan(s)', lues['manquants']['pieds'])
+        ligne = fixation._lignes_de_fixation([pied], lues)[0]
+        self.assertIsNone(ligne['quantite'])
+        self.assertIn('Portée entre pieds non saisie', ligne['manquant'])
+
 
 def avec_egout(document, hauteur=6.0, source='mesurée au télémètre', aretes=None):
     """ACAL598 — l'arête 0 du pan typée « égout », le pan rattaché au bâtiment B1."""

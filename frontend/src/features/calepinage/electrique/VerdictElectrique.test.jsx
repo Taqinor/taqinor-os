@@ -672,7 +672,7 @@ describe('EtapeElectrique — étape guidée de la coque (maquette Électrique)'
     expect(ecran.lastElementChild).toHaveClass('cel-avances') // en dernier, après la carte Schéma
   })
 
-  it('ACAL1830 — tous bons ⇒ section « Contrôles · N bons » repliée avec son compte ; carte verte, aucun « Régler »', async () => {
+  it('ACAL1830 — tous bons ⇒ section « Contrôles · N bons » DÉPLIÉE (maquette : toutes les lignes) avec son compte ; carte verte, aucun « Régler »', async () => {
     const p = pret()
     servirEtape({ p })
     rendreEtape()
@@ -680,7 +680,7 @@ describe('EtapeElectrique — étape guidée de la coque (maquette Électrique)'
     const nbOk = p.controles.filter((c) => c.etat === 'ok').length
     expect(nbOk).toBeGreaterThan(0)
     const bons = screen.getByTestId('cal-pret-bons')
-    expect(bons.open).toBe(false)
+    expect(bons.open).toBe(true)
     expect(bons.querySelector('summary')).toHaveTextContent(`Contrôles · ${nbOk} ${nbOk > 1 ? 'bons' : 'bon'}`)
     expect(screen.getByTestId('cal-pret-a-envoyer').querySelector('.cel-pret-carte')).toHaveAttribute('data-ton', 'ok')
     expect(screen.queryByRole('button', { name: 'Régler' })).toBeNull()
@@ -1248,14 +1248,16 @@ describe('EtapeElectrique — étape guidée de la coque (maquette Électrique)'
     expect(within(barre).queryByText(/Déplacer l/)).toBeNull()
   })
 
-  it('carte : un câble non mesuré est OMIS (jamais une longueur inventée) ; sans constructeur, aucune légende', async () => {
+  it('carte : un câble non mesuré garde sa ligne et DIT pourquoi (jamais une longueur inventée) ; sans constructeur, aucune légende', async () => {
     const r = resultat()
     r.troncons = null
     servirEtape({ r })
     const carte = rendreEtape()
     const pastille = await within(carte).findByTestId('cal-sur-carte-resume')
     await waitFor(() => expect(pastille).toHaveTextContent('Chaînes'))
-    expect(pastille).not.toHaveTextContent('Câble côté panneaux')
+    // Maquette : la case « Câble côté panneaux » est toujours là ; sans cheminement tracé elle le dit, sans chiffre.
+    expect(pastille).toHaveTextContent('Câble côté panneauxaucun cheminement tracé sur ce plan')
+    expect(pastille.textContent).not.toMatch(/\d+\s*m(?![a-zé])/)
     expect(within(carte).queryByRole('group', { name: 'Couleurs des chaînes' })).toBeNull()
   })
 
@@ -1270,7 +1272,7 @@ describe('EtapeElectrique — étape guidée de la coque (maquette Électrique)'
     expect(await within(carte).findByText('Aucun onduleur désigné : chaînage impossible.')).toBeTruthy()
   })
 
-  it('S3 — « Raccorder automatiquement » lancé depuis l’éditeur d’affectation le rafraîchit (plus d’ancien état jusqu’au rechargement)', async () => {
+  it('S3 — « Raccorder automatiquement » lancé depuis l’éditeur d’affectation relit le résultat (plus d’ancien état jusqu’au rechargement)', async () => {
     const avant = resultat()
     const apres = resultat()
     apres.electrique.affectation.forEach((l) => { if (l.chaine != null) l.chaine = 3 })
@@ -1287,8 +1289,11 @@ describe('EtapeElectrique — étape guidée de la coque (maquette Électrique)'
     const legende = await screen.findByTestId('cal234-legende')
     await waitFor(() => expect(legende).toHaveTextContent('Chaîne 1'))
     fireEvent.click(within(carte).getByRole('button', { name: 'Raccorder automatiquement' }))
-    await waitFor(() => expect(screen.getByTestId('cal234-legende')).toHaveTextContent('Chaîne 3'))
-    expect(screen.getByTestId('cal234-legende')).not.toHaveTextContent('Chaîne 1')
+    // Lot 20 — le raccordement réussi ramène au verdict (l'éditeur se ferme) : le résultat est RELU, plus d'ancien état.
+    expect(await screen.findByTestId('cal-elec-onduleur')).toBeTruthy()
+    expect(screen.queryByTestId('cal234-legende')).toBeNull()
+    expect(reclame).toBe(true)
+    await waitFor(() => expect(calepinageApi.calepinages.resultat.mock.calls.length).toBeGreaterThan(1))
   })
 
   describe('D-ACAL-157 — désigner une batterie (sélecteur à côté de celui de l’onduleur)', () => {
@@ -1306,6 +1311,17 @@ describe('EtapeElectrique — étape guidée de la coque (maquette Électrique)'
       await screen.findByTestId('cal-elec-onduleur')
       expect(screen.queryByTestId('cal-elec-batterie')).toBeNull()
       expect(screen.queryByTestId('cal-elec-batterie-inapplicable')).toBeNull()
+    })
+
+    it('onduleur hybride : la carte Batterie (absente de la maquette) est rangée APRÈS le Schéma, jamais entre l’onduleur et les contrôles', async () => {
+      servirEtape({ e: entreeAvec({ hybride: true, batterie: { packs: 2, strategie: 'autoconsommation' } }) })
+      rendreEtape()
+      await screen.findByTestId('cal-elec-batterie')
+      const ecran = screen.getByTestId('cal-etape-electrique-ecran')
+      const blocs = [...ecran.children].map((n) => n.getAttribute('data-testid'))
+      expect(blocs.indexOf('cal-elec-schema-voir')).toBeGreaterThan(-1)
+      expect(blocs.indexOf('cal-elec-batterie')).toBeGreaterThan(blocs.indexOf('cal-elec-schema-voir'))
+      // L'ordre visuel dans la feuille de style (`order`) est tenu par themeAtelier.test.mjs.
     })
 
     it('onduleur hybride : sélecteur « Aucune » par défaut, candidats sans prix ; le choix envoie l’objet batterie COMPLET', async () => {
@@ -1463,6 +1479,20 @@ describe('EtapeElectrique — étape guidée de la coque (maquette Électrique)'
     expect(await screen.findByTestId('cal234-ecran')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Raccordement' }))
     expect(await screen.findByTestId('cal-elec-onduleur')).toBeTruthy()
+  })
+
+  it('lot 20 — après « Raccorder automatiquement » depuis l’éditeur de chaîne, le panneau revient au verdict', async () => {
+    servirEtape()
+    calepinageApi.calepinages.evaluerElectrique.mockResolvedValue({ data: { modules_sous_seuil: [] } })
+    calepinageApi.calepinages.enregistrerEntreeElectrique.mockResolvedValue({ data: { electrique: {
+      affectation: [{ module: 'm1', chaine: 1 }], verdicts: [],
+    } } })
+    const carte = rendreEtape()
+    fireEvent.click(await within(carte).findByRole('button', { name: 'Modifier une chaîne' }))
+    expect(await screen.findByTestId('cal234-ecran')).toBeTruthy()
+    fireEvent.click(within(carte).getByRole('button', { name: 'Raccorder automatiquement' }))
+    expect(await screen.findByTestId('cal-elec-onduleur')).toBeTruthy()
+    expect(screen.queryByTestId('cal234-ecran')).toBeNull()
   })
 
   it('ACAL1317 — après un geste sur l’onduleur, l’ANCIENNE longueur n’est pas montrée tant que l’atelier n’est pas enregistré et relu', async () => {

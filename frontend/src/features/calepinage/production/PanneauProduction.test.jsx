@@ -66,6 +66,13 @@ beforeEach(() => { vi.clearAllMocks(); permission.gerer = true })
 afterEach(() => { cleanup(); vi.clearAllMocks() })
 
 describe('PanneauProduction (CAL236)', () => {
+  it("D-ACAL-197 (ACAL437) — pendant le chargement, le squelette réserve la hauteur du panneau (role=status, hauteur minimale)", () => {
+    calepinageApi.calepinages.resultat.mockReturnValue(new Promise(() => {}))
+    rendre()
+    const squelette = screen.getByRole('status', { name: 'Chargement…' })
+    expect(squelette.style.minHeight).toBe('720px')
+  })
+
   it('affiche les grandeurs de production EXACTEMENT telles que le contrat les sert', async () => {
     servir('exemple')
     rendre()

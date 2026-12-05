@@ -445,11 +445,15 @@ class LecteursAvalRoleRangeTest(SimpleTestCase):
 
         from apps.ventes.domain.lignes import _classe_ligne
         from apps.ventes.domain.regles_calcul import COUPURE_CLASSE_PAR_ROLE
-        avant = SimpleNamespace(statut='envoye', regles_calcul=14,
+        # D-ACAL-194 — signé électroniquement avant : mots-clés ; non signé : le rôle.
+        avant = SimpleNamespace(statut='envoye', regles_calcul=14, signature=object(),
                                 date_envoi=date(*COUPURE_CLASSE_PAR_ROLE) - timedelta(days=1))
+        avant_non_signe = SimpleNamespace(statut='envoye', regles_calcul=14, signature=None,
+                                          date_envoi=avant.date_envoi)
         apres = SimpleNamespace(statut='envoye', regles_calcul=14, date_envoi=date(*COUPURE_CLASSE_PAR_ROLE))
         nom = 'DEYE SUN-80K-SG02HP3-EU-EM6'
-        for devis, attendu in ((avant, False), (None, False), (apres, True), (_BROUILLON, True)):
+        for devis, attendu in ((avant, False), (None, False), (apres, True), (_BROUILLON, True),
+                               (avant_non_signe, True)):
             with self.subTest(devis=devis):
                 self.assertEqual(_classe_ligne(_ligne(nom, role='onduleur_hybride', devis=devis),
                                                _is_hybrid_inverter), attendu)
@@ -540,11 +544,15 @@ class LecteursAvalRoleRangeTest(SimpleTestCase):
         self.assertEqual(capture(devis, [ligne('panneau')])[''], 30)
         self.assertEqual(comptes_panneaux_valides(devis), {30})
         self.assertEqual(_dimensionnement_option_depuis_items([_item(panneau)], devis)['nb_panneaux'], 30)
-        # Envoyé avant la coupure : 0 des DEUX côtés, le verdict d'hier, aucun écart.
-        avant = SimpleNamespace(pk=41, statut='envoye', regles_calcul=14,
+        # Signé électroniquement avant la coupure : 0 des DEUX côtés, le verdict d'hier.
+        avant = SimpleNamespace(pk=41, statut='envoye', regles_calcul=14, signature=object(),
                                 date_envoi=date(*COUPURE_CLASSE_PAR_ROLE) - timedelta(days=1))
         self.assertEqual(capture(avant, [ligne('panneau')])[''], 0)
         self.assertEqual(_comptes_panneaux([ligne('panneau')], devis=avant)[''], 0)
+        # D-ACAL-194 — envoyé avant, NON signé : 30 des DEUX côtés, aucun écart.
+        avant.signature = None
+        self.assertEqual(capture(avant, [ligne('panneau')])[''], 30)
+        self.assertEqual(_comptes_panneaux([ligne('panneau')], devis=avant)[''], 30)
         # Sans rôle rangé : 0 partout, le verdict d'hier.
         muet = ligne(None, reel)
         self.assertEqual(panneaux_et_watt_lu([muet])[0], 0)
@@ -572,10 +580,13 @@ class LecteursAvalRoleRangeTest(SimpleTestCase):
                                          kit('Deye BOS-B Pro-A3 16 kWh', 2)])
         composition.roles = ['panneau', 'onduleur_hybride', 'batterie']
         intention = SimpleNamespace(scenario='', layout={}, mode_installation='residentiel')
-        avant = SimpleNamespace(statut='envoye', regles_calcul=14,
+        avant = SimpleNamespace(statut='envoye', regles_calcul=14, signature=object(),
                                 date_envoi=date(*COUPURE_CLASSE_PAR_ROLE) - timedelta(days=1))
+        avant_non_signe = SimpleNamespace(statut='envoye', regles_calcul=14, signature=None,
+                                          date_envoi=avant.date_envoi)
         for devis, attendu in ((_BROUILLON, SCENARIO_AVEC_BATTERIE),
-                               (avant, SCENARIO_SANS_BATTERIE)):
+                               (avant, SCENARIO_SANS_BATTERIE),
+                               (avant_non_signe, SCENARIO_AVEC_BATTERIE)):  # D-ACAL-194
             with self.subTest(devis=devis):
                 self.assertEqual(cles_etude_de_composition(devis, intention, composition)['scenario'],
                                  attendu)
@@ -616,9 +627,14 @@ class LecteursAvalRoleRangeTest(SimpleTestCase):
         ouvert = devis(statut='brouillon', date_envoi=None)
         self.assertEqual(_auto_scenario(ouvert), SCENARIO_AVEC_BATTERIE)
         self.assertEqual(_autos_banque_batterie(ouvert).get('taille.batterie_nb_modules'), 2)
-        avant = devis(statut='envoye', date_envoi=date(*COUPURE_CLASSE_PAR_ROLE) - timedelta(days=1))
+        avant = devis(statut='envoye', signature=object(),
+                      date_envoi=date(*COUPURE_CLASSE_PAR_ROLE) - timedelta(days=1))
         self.assertEqual(_auto_scenario(avant), SCENARIO_SANS_BATTERIE)
         self.assertEqual(_autos_banque_batterie(avant), {})
+        # D-ACAL-194 — envoyé avant, NON signé électroniquement : le rôle rangé.
+        avant_non_signe = devis(statut='envoye', signature=None, date_envoi=avant.date_envoi)
+        self.assertEqual(_auto_scenario(avant_non_signe), SCENARIO_AVEC_BATTERIE)
+        self.assertEqual(_autos_banque_batterie(avant_non_signe).get('taille.batterie_nb_modules'), 2)
 
 
 class LecteursAvalComptesEnBaseTest(TestCase):
@@ -656,12 +672,26 @@ _NOM_A, _NOM_B, _NOM_C = ('Deye BOS-B Pro-A3 16 kWh', 'Canadian Solar TOPBiHiKu7
                           'DEYE SUN-80K-SG02HP3-EU-EM6')
 
 
-def _avant_la_coupure():
+def _avant_la_coupure(signe=True):
+    """Envoyé la veille de la coupure ; D-ACAL-194 (05/12/2026) : seul un devis SIGNÉ
+    électroniquement avant garde le rendu d'hier, non signé il lit les rôles."""
     from datetime import date, timedelta
 
     from apps.ventes.domain.regles_calcul import COUPURE_CLASSE_PAR_ROLE
-    return SimpleNamespace(statut='envoye', regles_calcul=14,
+    return SimpleNamespace(statut='envoye', regles_calcul=14, signature=object() if signe else None,
                            date_envoi=date(*COUPURE_CLASSE_PAR_ROLE) - timedelta(days=1))
+
+
+def _sans_signature_en_cache(devis):
+    """Pose « aucune ``DevisSignature`` » dans le cache de relation d'un ``Devis`` non
+    sauvé (SimpleTestCase : aucune requête permise). ``devis.signature = None`` ne
+    suffit PAS : Django 5.2 (``ReverseOneToOneDescriptor.__set__``) VIDE alors le cache
+    sans y ranger None, et la lecture suivante interroge la base (KeyError 'signature'
+    puis DatabaseOperationForbidden). Avec None en cache, la lecture lève
+    ``RelatedObjectDoesNotExist`` (une AttributeError), comme en production."""
+    from apps.ventes.models import Devis
+    Devis._meta.get_field('signature').set_cached_value(devis, None)
+    return devis
 
 
 def _items_abc():
@@ -723,6 +753,9 @@ class LecteursAvalTextesPdfTest(SimpleTestCase):
         from apps.ventes.quote_engine.lignes_classement import _drapeau_classe_par_role
         self.assertEqual(_drapeau_classe_par_role(_BROUILLON), {'classe_par_role': True})
         self.assertEqual(_drapeau_classe_par_role(_avant_la_coupure()), {})
+        # D-ACAL-194 — envoyé avant, NON signé électroniquement : le drapeau.
+        self.assertEqual(_drapeau_classe_par_role(_avant_la_coupure(signe=False)),
+                         {'classe_par_role': True})
 
 
 class LecteursAvalPariteDuPaybackTest(SimpleTestCase):
@@ -810,11 +843,17 @@ class LecteursAvalPariteDuPaybackTest(SimpleTestCase):
             investissement, 10000, stockage=True, cout_onduleur_ttc=cout_pdf, part_batterie=0)['payback_years'])
 
     def test_payback_servi_envoye_avant_la_coupure_garde_le_calcul_d_hier(self):
-        from apps.ventes.models import Devis
+        from apps.ventes.models import Devis, DevisSignature
         avant = _avant_la_coupure()
         devis = Devis(pk=41, reference='DEV-LAV-5', statut='envoye', date_envoi=avant.date_envoi,
                       regles_calcul=14, remise_globale=0, taux_tva=20)
+        devis.signature = DevisSignature()  # D-ACAL-194 : signé électroniquement avant la date
         self.assertIsNone(self._payback(devis)['cout_onduleur_ttc'])
+        # Le même envoi d'avant, NON signé (aucune signature en cache : rien lu en base).
+        non_signe = Devis(pk=41, reference='DEV-LAV-5', statut='envoye', date_envoi=avant.date_envoi,
+                          regles_calcul=14, remise_globale=0, taux_tva=20)
+        _sans_signature_en_cache(non_signe)
+        self.assertIsNotNone(self._payback(non_signe)['cout_onduleur_ttc'])
 
 
 #: Le rôle que le GÉNÉRATEUR range pour les cas A, B, C (vivier chargé avec la fiche ;
@@ -1088,12 +1127,14 @@ class LecteursAvalSuite4Test(SimpleTestCase):
 
     def test_3_le_detail_du_devis_sert_la_coupure_a_l_ecran(self):
         """``classe_par_role`` (contrat ``devis_classe_par_role.json``) : vrai pour un
-        brouillon, faux pour un devis envoyé avant la coupure — l'écran ne la redérive pas."""
+        brouillon, faux pour un devis SIGNÉ électroniquement avant la coupure, vrai pour un
+        envoyé avant non signé (D-ACAL-194) — l'écran ne la redérive pas."""
         from apps.ventes.serializers import DevisSerializer
         s = DevisSerializer()
         self.assertTrue(s.fields['classe_par_role'].read_only)
         self.assertIs(s.get_classe_par_role(_BROUILLON), True)
         self.assertIs(s.get_classe_par_role(_avant_la_coupure()), False)
+        self.assertIs(s.get_classe_par_role(_avant_la_coupure(signe=False)), True)
 
     @staticmethod
     def _entrees_payback_conception(devis_reel, nom, role):
@@ -1115,14 +1156,24 @@ class LecteursAvalSuite4Test(SimpleTestCase):
         from apps.ventes.conception.valeurs import entrees_du_payback
         from apps.ventes.models import Devis
 
-        def devis(avant):
-            return Devis(pk=42, reference='DEV-LAV-S4', statut='envoye' if avant else 'brouillon',
-                         date_envoi=_avant_la_coupure().date_envoi if avant else None,
-                         regles_calcul=14, remise_globale=0, taux_tva=20)
+        from apps.ventes.models import DevisSignature
+
+        def devis(avant, signe=True):
+            d = Devis(pk=42, reference='DEV-LAV-S4', statut='envoye' if avant else 'brouillon',
+                      date_envoi=_avant_la_coupure().date_envoi if avant else None,
+                      regles_calcul=14, remise_globale=0, taux_tva=20)
+            # D-ACAL-194 : seul un devis signé électroniquement avant garde le calcul d'hier.
+            if signe:
+                d.signature = DevisSignature()
+            else:
+                _sans_signature_en_cache(d)
+            return d
         provision = entrees_du_payback(120000.0, 10000, 72000.0, stockage=False)
         hier = entrees_du_payback(120000.0, 10000, None, stockage=False)
         self.assertEqual(self._entrees_payback_conception(devis(False), _NOM_C, 'onduleur_hybride'), provision)
         self.assertEqual(self._entrees_payback_conception(devis(True), _NOM_C, 'onduleur_hybride'), hier)
+        self.assertEqual(self._entrees_payback_conception(
+            devis(True, signe=False), _NOM_C, 'onduleur_hybride'), provision)
         for avant in (False, True):
             self.assertEqual(self._entrees_payback_conception(
                 devis(avant), 'Onduleur hybride Deye 10kW', ''), provision)

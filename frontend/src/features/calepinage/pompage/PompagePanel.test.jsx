@@ -304,7 +304,7 @@ describe('ACAL811 — le verdict des modules en série contre la fenêtre du var
     const ligne = await screen.findByTestId('cal-pompage-chaines')
     expect(ligne).toHaveTextContent('✖ Hors fenêtre')
     expect(ligne).not.toHaveTextContent('Conforme')
-    expect(ligne.className).toMatch(/red/)
+    expect(ligne).toHaveClass('text-destructive')
     expect(ligne).toHaveTextContent('Trop de modules en série : la tension à froid dépasse ce que le variateur accepte')
     expect(ligne).toHaveTextContent(`21 modules en série`)
     expect(ligne).toHaveTextContent(`à ${CHAINES.fenetre.longueur_max} modules`)
@@ -320,6 +320,51 @@ describe('ACAL811 — le verdict des modules en série contre la fenêtre du var
     const sousChamp = screen.getByTestId('cal-pompage-alerte-chaine_a_saisir')
     expect(screen.getByTestId('cal-pompage-champ-modules_en_serie')).toContainElement(sousChamp)
     expect(sousChamp).toHaveTextContent(RESULTAT_VIDE.chaines_variateur.motif)
+  })
+})
+
+describe('Lot 20 — les verdicts du pompage suivent les jetons du thème (lisibles sur la carte blanche)', () => {
+  // Une teinte pâle faite pour un fond sombre (`text-amber-200`, `text-emerald-300`,
+  // `text-red-300`…) est illisible en thème clair : les verdicts portent les
+  // jetons `success-text` / `warning-text` / `destructive`, qui changent avec le thème.
+  const PALE = /(^|\s)(text|bg|border)-(amber|emerald|red|green|yellow)-\d/
+  const classes = (el) => el.className
+
+  it('conforme : success-text ; hors fenêtre : destructive ; à vérifier : warning-text', async () => {
+    pompage.mockResolvedValue({ data: RESULTAT })
+    rendre()
+    calculer()
+    const conforme = await screen.findByTestId('cal-pompage-chaines')
+    expect(conforme).toHaveClass('text-success-text')
+    expect(classes(conforme)).not.toMatch(PALE)
+    cleanup()
+    pompage.mockResolvedValue({ data: RESULTAT_VIDE })
+    rendre()
+    calculer()
+    const aVerifier = await screen.findByTestId('cal-pompage-chaines')
+    expect(aVerifier).toHaveClass('text-warning-text')
+    expect(classes(aVerifier)).not.toMatch(PALE)
+    const sousChamp = screen.getByTestId('cal-pompage-alerte-chaine_a_saisir')
+    expect(sousChamp).toHaveClass('text-warning-text')
+    expect(classes(sousChamp)).not.toMatch(PALE)
+  })
+
+  it('avertissements servis, bandeau et appoint : jetons du thème, aucune teinte pâle', async () => {
+    pompage.mockResolvedValue({ data: { ...RESULTAT, avertissements: ['Avertissement servi'],
+      erreurs: { mois_niveau_bas: ['À renseigner.'] } } })
+    rendre()
+    calculer()
+    const bandeau = await screen.findByTestId('cal-pompage-bandeau')
+    expect(bandeau).toHaveClass('text-destructive', 'bg-destructive/10', 'border-destructive/40')
+    expect(classes(bandeau)).not.toMatch(PALE)
+    cleanup()
+    pompage.mockResolvedValue({ data: { ...RESULTAT, avertissements: ['Avertissement servi'] } })
+    rendre()
+    calculer()
+    const avert = await screen.findByText('Avertissement servi')
+    expect(avert).toHaveClass('text-warning-text')
+    expect(classes(avert)).not.toMatch(PALE)
+    expect(classes(screen.getByTestId('cal-pompage-appoint'))).not.toMatch(PALE)
   })
 })
 
@@ -446,7 +491,7 @@ describe('ACAL820 — appoint réseau ou groupe sur le bus DC du variateur', () 
     expect(ligne).toHaveTextContent('Appoint : le variateur est alimenté par le réseau ou un groupe en plus des panneaux')
     expect(ligne).toHaveTextContent('Le champ ne passe pas au-dessus du bus : l’appoint fait tout le travail')
     expect(ligne).not.toHaveTextContent('Conforme')
-    expect(ligne.className).toContain('text-red-300')
+    expect(ligne).toHaveClass('text-destructive')
   })
 
   it('sans tension redressée publiée : la ligne nomme la fiche à compléter ; sans appoint : absente', async () => {

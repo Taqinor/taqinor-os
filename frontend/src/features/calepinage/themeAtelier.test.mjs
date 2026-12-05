@@ -428,7 +428,7 @@ test('ACAL1272 : tablette étroite, « Terminer le tracé » est au-dessus du re
   assert.equal(declarations(reperes.corps).height, '56px')
 })
 
-test('ACAL1807 : téléphone, puce d’une rangée (phrase tronquée sur une ligne), pastille et légende au-dessus du lecteur', () => {
+test('ACAL1807 : téléphone, puce d’une rangée (phrase tronquée sur une ligne), pastille (à la ligne) et légende au-dessus du lecteur', () => {
   const tel = blocMedia(feuille('calepinage/56-coque-responsive.css'), '@media (max-width: 639px)')
   const phrase = tel.find((r) => /p\.cal-pan-puce-phrase$/.test(r.sel))
   assert.ok(phrase, 'règle de la phrase de la puce au téléphone')
@@ -441,7 +441,11 @@ test('ACAL1807 : téléphone, puce d’une rangée (phrase tronquée sur une lig
   assert.ok(px(legende.bottom) >= 12 + 56 + 8, 'légende au-dessus du lecteur du soleil')
   assert.ok(px(legende.bottom) < 88, 'légende descendue sous l’ancien 88 px')
   const statut = tel.filter((r) => /cal-coque-statut$/.test(r.sel)).map((r) => declarations(r.corps))
-  assert.ok(statut.some((s) => s['white-space'] === 'nowrap' && s['text-overflow'] === 'ellipsis'), 'pastille sur une ligne')
+  // « Imagerie satellite indisponible… » (390 px) : le texte passe à la ligne dans la largeur de la carte, il ne déborde plus.
+  assert.ok(statut.some((s) => s['white-space'] === 'normal' && s['overflow-wrap'] === 'anywhere'), 'pastille à la ligne')
+  assert.ok(!statut.some((s) => s['white-space'] === 'nowrap'), 'aucune pastille forcée sur une ligne')
+  const texte = tel.find((r) => /cal-coque-statut #rp9-status$/.test(r.sel))
+  assert.ok(texte && declarations(texte.corps)['min-width'] === '0', 'le texte peut se resserrer dans la pastille')
   assert.ok(statut.some((s) => s.top === '88px'), 'pastille sous la bande de chiffres')
 })
 
@@ -451,4 +455,29 @@ test('ACAL1292 : la feuille « Avancé » se pose sous la barre ET le bandeau d�
   const bureau = blocMedia(feuille('calepinage/56-coque-responsive.css'), '@media (min-width: 640px)')
   const panneau = bureau.find((r) => r.sel === ".cal-coque[data-feuille='1'] .cal-panneau-etape")
   assert.equal(declarations(panneau.corps)['z-index'], 'auto')
+})
+
+// Lot 20 — la carte d'accès solaire posée sur le plan (mode Expert) a un fond OPAQUE : les cotes du plan ne passent pas sous son texte.
+test('lot 20 : la carte d’accès et le lecteur du soleil (Expert) ont un fond opaque, sans flou', () => {
+  const regle = regles(feuille('calepinage/52-etape-panneaux.css')).find((r) => r.sel.includes("[data-expert='1']") && r.sel.includes('.cal-pan-legende'))
+  assert.ok(regle, 'règle Expert de la carte d’accès')
+  assert.ok(regle.sel.includes('.cal-pan-lecteur'), 'le lecteur du soleil suit la même règle')
+  const d = declarations(regle.corps)
+  assert.equal(d.background, 'var(--cal-surface)')
+  assert.equal(d['backdrop-filter'], 'none')
+})
+
+// Lot 20 — la bulle « à revoir » de la barre Électrique et la pastille d'état (#rp9-status) s'empilent, ne se superposent pas.
+test('lot 20 : la pastille d’état se relève au-dessus de la bulle de la barre Électrique', () => {
+  const regle = regles(feuille('calepinage/56-coque-responsive.css')).find((r) => r.sel.includes("[data-etape='electrique']:has(.cel-barre-message)") && r.sel.endsWith('.cal-coque-statut'))
+  assert.ok(regle, 'règle d’empilement de la pastille au-dessus de la bulle')
+  assert.ok(declarations(regle.corps).bottom.startsWith('calc('), 'bas calculé au-dessus de la bulle')
+})
+
+// Lot 20 — onduleur hybride : la carte Batterie (absente de la maquette) est rangée APRÈS le Schéma ; les avances après elle.
+test('lot 20 : ordre visuel Schéma < Batterie < Avancé dans l’étape Électrique', () => {
+  const toutes = regles(feuille('calepinage/53-etape-electrique.css'))
+  const ordre = (sel) => Number(declarations(toutes.find((r) => r.sel === sel).corps).order)
+  assert.ok(ordre('.cel-batterie') > ordre('.cel-schema'), 'Batterie après Schéma')
+  assert.ok(ordre('.cel-avances') > ordre('.cel-batterie'), 'Avancé après Batterie')
 })

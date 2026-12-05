@@ -82,19 +82,20 @@ export async function lireAvecReprise(lire, essais = 2) {
 }
 
 /* ACAL1946 — une génération peut dépasser le délai du client : le serveur a peut-être créé le devis. Chaque DEMANDE
-   (calepinage + corps) porte une clé `Idempotency-Key`, la même à chaque renvoi : sans réponse, l'écran renvoie la
-   MÊME demande (le serveur rejoue la réponse de la première, ou dit « en cours » : on attend). Jamais deux devis, et
-   jamais « Réessayez » à l'aveugle. La clé est oubliée dès qu'une réponse est servie. */
+   (calepinage + corps) porte une clé `Idempotency-Key`, la même à chaque renvoi : sans réponse, l'écran renvoie UNE
+   fois la MÊME demande (le serveur rejoue la réponse de la première). Jamais deux devis, et jamais « Réessayez » à
+   l'aveugle. La clé est oubliée dès qu'une réponse est servie.
+   R13 — un 409 « en cours » (`idempotency_en_cours`) est une réponse SERVIE : il remonte aussitôt, avec la raison du
+   serveur, et le bouton se libère (avant : treize envois silencieux, chacun jusqu'au délai de 120 s du client, sous
+   « Génération… »). Sa clé est GARDÉE : le geste suivant reprend la même demande et reçoit la réponse mémorisée. */
 export const MESSAGE_GENERATION_NON_CONFIRMEE = 'Le serveur n’a pas confirmé la génération du devis. Rechargez la page '
   + 'avant de recommencer : si le devis a été créé, il y apparaît (« Resynchroniser le devis »).'
-const RENVOIS_GENERATION = 12
-const ATTENTE_GENERATION_MS = 5000
+const RENVOIS_GENERATION = 1
 const clesGeneration = new Map()
-const pauseGeneration = (ms) => new Promise((resolve) => globalThis.setTimeout(resolve, ms))
 const nouvelleCle = () => globalThis.crypto?.randomUUID?.()
   || `dev-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`
 
-export async function genererSansDoublon(calepinageId, corps, attendre = pauseGeneration) {
+export async function genererSansDoublon(calepinageId, corps) {
   const demande = `${calepinageId}|${JSON.stringify(corps)}`
   if (!clesGeneration.has(demande)) clesGeneration.set(demande, nouvelleCle())
   const config = { suppressErrorToast: true, idempotencyKey: clesGeneration.get(demande) }
@@ -105,11 +106,11 @@ export async function genererSansDoublon(calepinageId, corps, attendre = pauseGe
       return res
     } catch (err) {
       const enVol = err?.response?.status === 409 && err.response.data?.code === 'idempotency_en_cours'
-      if ((err?.response && !enVol) || err?.code === 'ERR_CANCELED') {
+      if (enVol) throw err
+      if (err?.response || err?.code === 'ERR_CANCELED') {
         clesGeneration.delete(demande)
         throw err
       }
-      if (enVol || essai > 0) await attendre(ATTENTE_GENERATION_MS)
     }
   }
   const detail = MESSAGE_GENERATION_NON_CONFIRMEE // la clé est GARDÉE : le prochain envoi reprend la même demande

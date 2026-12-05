@@ -14,7 +14,11 @@ from __future__ import annotations
 
 import math
 
-__all__ = ['ValeurRefusee', 'nombre', 'nombre_fini', 'pente_du_pan']
+__all__ = ['PREMIER_NUMERO', 'ValeurRefusee', 'nombre', 'nombre_fini', 'pente_du_pan']
+
+#: Le numéro de la première entrée d'une liste dans une phrase affichée
+#: (« Retrait d'arête n° 1 ») : les modules gardés sans littéral l'importent d'ici.
+PREMIER_NUMERO = 1
 
 
 class ValeurRefusee(ValueError):

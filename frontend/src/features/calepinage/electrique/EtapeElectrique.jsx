@@ -284,9 +284,11 @@ export default function EtapeElectrique(props) {
     setCibleFocus((c) => ({ cle: OUVERTURE, n: (c?.n ?? 0) + 1 }))
     return true
   }
+  // Lot 20 — un raccordement réussi depuis l'éditeur de chaîne ramène au verdict (réponse du geste), l'éditeur se ferme :
+  // la barre (donc ses phrases « à revoir ») reste montée, le même nœud portant la carte dans les deux écrans.
   const calques = (
     <CalquesCarte id={id} resultat={resultat} couleursDessinees={peutColorer} lectureSeule={lectureSeule} nonEnregistre={editeur && editeurModifie}
-      onRaccorde={relire} onModifier={() => setEditeur(true)} builderApi={builderApi} enregistreLe={enregistreLe}
+      onRaccorde={() => { setEditeur(false); setEditeurModifie(false); relire() }} onModifier={() => setEditeur(true)} builderApi={builderApi} enregistreLe={enregistreLe}
       nombreOnduleurs={entree?.entree?.nombre_onduleurs ?? 1} resultatAJour={resultatAJour}
       atelier={{ enregistrerAvant, aDesRetouches, onOuvrirFiches: () => ouvrirOnglet('fiches') }} />
   )
@@ -325,7 +327,6 @@ export default function EtapeElectrique(props) {
         surRegler={reglerIci} />
       <CarteOnduleur id={id} entree={entree} configs={configs} resultat={resultat} lectureSeule={lectureSeule}
         onApplique={relire} />
-      <CarteBatterie id={id} entree={entree} lectureSeule={lectureSeule} onApplique={relire} />
       <section className="cel-schema" data-testid="cal-elec-schema-voir">
         <span className="cel-schema-picto" aria-hidden="true">
           <svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" strokeWidth="1.8"
@@ -340,6 +341,9 @@ export default function EtapeElectrique(props) {
         </span>
         <button type="button" className="cel-bouton-contour" onClick={() => ouvrirOnglet('schema')}>Voir</button>
       </section>
+      {/* Le sélecteur de batterie n'est pas dans la maquette : il garde sa fonction mais passe en zone secondaire,
+          SOUS la carte Schéma et au-dessus des réglages avancés (question posée au fondateur). */}
+      <CarteBatterie id={id} entree={entree} lectureSeule={lectureSeule} onApplique={relire} />
       <Accordion type="multiple" className="cel-avances" value={avances} onValueChange={setAvances}>
         <AccordionItem value="avances" data-testid="cal-electrique-avances">
           <AccordionTrigger className="cel-avances-lien">Réglages avancés</AccordionTrigger>

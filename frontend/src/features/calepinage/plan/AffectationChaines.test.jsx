@@ -347,6 +347,12 @@ describe('AffectationChaines (CAL234) — le verdict SERVEUR', () => {
       .toHaveTextContent('Aucun module sélectionné')
     expect(appelsProposition()).toHaveLength(0)
   })
+
+  it('lot 20 — le geste d’ajout à la sélection est DIT à l’écran (Maj + clic), là où la sélection se fait', async () => {
+    rendre()
+    await screen.findByTestId('cal234-ecran')
+    expect(screen.getByTestId('cal234-aide-selection')).toHaveTextContent('Maj + clic pour ajouter un module à la sélection')
+  })
 })
 
 describe('AffectationChaines (CAL234) — enregistrer et revenir à l’auto', () => {
@@ -761,6 +767,17 @@ describe('BarreRaccordement (ACAL1536) — dire pourquoi rien n’est raccordé'
     expect(alerte).not.toHaveTextContent('borne de fiche')
   })
 
+  it('Lot 20 — l’alerte de boucle de l’évaluation (onglet Verdict) figure aussi dans la liste du geste', async () => {
+    calepinageApi.calepinages.enregistrerEntreeElectrique.mockResolvedValue(contratResultat())
+    const boucle = 'Chaîne 1 : boucle de 40 m², au-dessus de la limite de 30 m².'
+    calepinageApi.calepinages.evaluerElectrique.mockResolvedValue({ data: { ...VERDICT_CONFORME, alertes: [boucle] } })
+    render(<BarreRaccordement calepinageId={1} onRaccorde={() => {}} onModifier={() => {}} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Raccorder automatiquement' }))
+    const alerte = await screen.findByRole('alert')
+    expect(alerte).toHaveTextContent('Chaînes formées, mais à revoir')
+    expect(alerte).toHaveTextContent(boucle)
+  })
+
   it('des chaînes apparaissent ⇒ aucune phrase de cause', async () => {
     calepinageApi.calepinages.enregistrerEntreeElectrique.mockResolvedValue(contratResultat())
     const onRaccorde = vi.fn()
@@ -816,6 +833,36 @@ describe('AffectationChaines (ACAL647) — modules ombrés proposés pour un opt
         module, chaine: servi.chaine, mppt: servi.mppt, onduleur: servi.onduleur, optimiseur: true,
       })
     })
+  })
+})
+
+describe('Lot 20 — « Les équiper » dit ce qui s’est passé', () => {
+  // « Les équiper » enregistre aussitôt ; le bouton voisin « Enregistrer l'affectation manuelle » reste grisé (aucune
+  // proposition manuelle en cours) : l'écran doit dire que c'est enregistré, et combien de modules.
+  it('après « Les équiper » : « 3 modules équipés d’un optimiseur — enregistré », et le bouton grisé ne dit pas le contraire', async () => {
+    const proposes = [A1, B1, B3]
+    calepinageApi.calepinages.evaluerElectrique.mockResolvedValue({
+      data: { ...VERDICT_CONFORME, modules_sous_seuil: proposes },
+    })
+    calepinageApi.calepinages.enregistrerEntreeElectrique.mockResolvedValue(contratResultat())
+    rendre()
+    await screen.findByTestId('cal234-ecran')
+    await screen.findByTestId('acal647-phrase')
+    fireEvent.click(screen.getByTestId('acal647-equiper'))
+    expect(await screen.findByTestId('cal234-enregistre')).toHaveTextContent('3 modules équipés d’un optimiseur — enregistré')
+    expect(screen.getByTestId('cal234-enregistrer')).toBeDisabled()
+  })
+
+  it('un seul module : singulier', async () => {
+    calepinageApi.calepinages.evaluerElectrique.mockResolvedValue({
+      data: { ...VERDICT_CONFORME, modules_sous_seuil: [A1] },
+    })
+    calepinageApi.calepinages.enregistrerEntreeElectrique.mockResolvedValue(contratResultat())
+    rendre()
+    await screen.findByTestId('cal234-ecran')
+    await screen.findByTestId('acal647-phrase')
+    fireEvent.click(screen.getByTestId('acal647-equiper'))
+    expect(await screen.findByTestId('cal234-enregistre')).toHaveTextContent('1 module équipé d’un optimiseur — enregistré')
   })
 })
 

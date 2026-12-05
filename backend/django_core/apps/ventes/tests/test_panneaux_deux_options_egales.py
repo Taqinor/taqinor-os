@@ -153,20 +153,47 @@ class PanneauxDeuxOptionsEgalesTests(TestCase):
             round(data['total_sans'] / 2.75), round(data['total_avec'] / 3.55)])
         self.assertIn('2,75 · 3,55', html)
 
-    def test_t4x1_001_envoye_avant_la_coupure_inchange(self):
-        """Envoyé le 20/11/2026 au niveau 14 : le rendu reçu, une seule taille."""
+    def test_t4x1_001_envoye_avant_l_ancienne_coupure_deux_tailles_sauf_signe(self):
+        """D-ACAL-181 / D-ACAL-194 (fondateur 05/12/2026) — la coupure datée
+        ``COUPURE_PDF_2511`` est RETIRÉE. Le niveau 15 n'a jamais été la seule
+        porte de T4-X1-001 (``phrases_pdf_2511_ouvertes`` : niveau 15 OU brouillon
+        OU envoyé à partir du 26/11 — le brouillon au niveau 14, plus haut, l'a
+        toujours eue) : seule la DATE fermait un devis envoyé avant le 26/11.
+
+        * Envoyé le 20/11/2026 au niveau 14, NON signé électroniquement : la
+          règle d'aujourd'hui, chaque option sa taille et son prix par kWc.
+        * Le même envoi SIGNÉ électroniquement avant ``RETRAIT_COUPURES_LE`` :
+          le rendu sous lequel il a été signé, une seule taille."""
         from datetime import datetime, timezone
 
+        from apps.ventes.domain.regles_calcul import RETRAIT_COUPURES_LE
+        from apps.ventes.models import DevisSignature
         from apps.ventes.quote_engine.residential import render, renderer
-        data = self._build(self._tailles(
-            't4x1-n14', 14, statut='envoye',
-            date_envoi=datetime(2026, 11, 20, 9, 0, tzinfo=timezone.utc)))
+        envoi = datetime(2026, 11, 20, 9, 0, tzinfo=timezone.utc)
+
+        data = self._build(self._tailles('t4x1-n14', 14, statut='envoye', date_envoi=envoi))
         self.assertEqual(data['puissance_kwc_sans'], 2.75)
         self.assertEqual(data['puissance_kwc_avec'], 3.55)
-        self.assertFalse(data['panneaux_divergents'])
+        self.assertTrue(data['panneaux_divergents'])
         html = render.build_html(renderer._augment(dict(data)))
-        self.assertIn('panneaux · 710 W', html)
-        self.assertNotIn('2,75 · 3,55', html)
+        self.assertEqual(self._prix_kwc_imprimes(html)[:2], [
+            round(data['total_sans'] / 2.75), round(data['total_avec'] / 3.55)])
+        self.assertIn('2,75 · 3,55', html)
+        self.assertNotIn('panneaux · 710 W', html)
+
+        signe = self._tailles('t4x1-n14-signe', 14, statut='envoye', date_envoi=envoi)
+        signe_le = datetime(2026, 11, 21, 10, 0, tzinfo=timezone.utc)
+        self.assertLess(signe_le, RETRAIT_COUPURES_LE)
+        DevisSignature.objects.create(
+            company=signe.company, devis=signe, signataire_nom='Client',
+            consentement_explicite=True, signed_at=signe_le)
+        data_signe = self._build(Devis.objects.get(pk=signe.pk))
+        self.assertEqual(data_signe['puissance_kwc_sans'], 2.75)
+        self.assertEqual(data_signe['puissance_kwc_avec'], 3.55)
+        self.assertFalse(data_signe['panneaux_divergents'])
+        html_signe = render.build_html(renderer._augment(dict(data_signe)))
+        self.assertIn('panneaux · 710 W', html_signe)
+        self.assertNotIn('2,75 · 3,55', html_signe)
 
     def test_t4x1_001_niveau_15_chaque_option_sa_taille(self):
         from apps.ventes.quote_engine import generate_devis_premium as moteur

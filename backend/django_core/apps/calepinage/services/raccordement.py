@@ -806,8 +806,7 @@ MOTIF_SANS_SEUIL_DESEQUILIBRE = (
 
 #: Le motif publié sur un branchement MONOPHASÉ : il n'y a rien à équilibrer.
 MOTIF_RESEAU_MONOPHASE = (
-    "branchement monophasé : il n'y a qu'une seule phase, donc aucune "
-    "répartition à calculer et aucun déséquilibre à mesurer.")
+    "Branchement monophasé : pas de déséquilibre entre phases à vérifier")
 
 
 def _puissance_onduleur(onduleur):
@@ -975,6 +974,14 @@ def _attribuer(onduleurs):
 
 def _verdict_desequilibre(desequilibre, seuil, source_seuil, motif):
     """Le verdict CALX215 du déséquilibre — omis tant que le seuil manque."""
+    if motif == MOTIF_RESEAU_MONOPHASE:
+        # Lot 20 — une seule phase : la valeur est absente PAR CONSTRUCTION,
+        # pas parce qu'un seuil manque ; on dit le branchement, jamais « le
+        # déséquilibre est publié » devant un « — ».
+        return VerdictElectrique(
+            code=CODE_DESEQUILIBRE, nature=NATURE_FONCTIONNELLE,
+            statut=STATUT_NON_VERIFIABLE, libelle=MOTIF_RESEAU_MONOPHASE,
+            borne=seuil, valeur=None, source='')
     if seuil is None:
         return VerdictElectrique(
             code=CODE_DESEQUILIBRE, nature=NATURE_FONCTIONNELLE,

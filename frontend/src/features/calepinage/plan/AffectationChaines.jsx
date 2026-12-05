@@ -134,9 +134,19 @@ export function BarreRaccordement({
         onRaccorde?.(r.data)
         // ACAL1536 — 200 sans chaîne : la CAUSE est dite (matériel absent servi par `entree-electrique`).
         if ((r.data?.electrique?.affectation ?? []).some((l) => l?.chaine != null)) {
-          const alertes = alertesDuRaccordement(r.data?.electrique)
-          if (alertes.length) setRefus(['Chaînes formées, mais à revoir :', ...alertes])
-          return undefined
+          const deLaReponse = alertesDuRaccordement(r.data?.electrique)
+          // Lot 20 — la MÊME source que l'onglet Verdict : les alertes de l'évaluation servie (dont la boucle de
+          // chaîne au-dessus de la limite réglée), absentes de `electrique.alertes` de la réponse du geste.
+          return Promise.resolve(calepinageApi.calepinages.evaluerElectrique?.(calepinageId, {}))
+            .then((ev) => (Array.isArray(ev?.data?.alertes) ? ev.data.alertes : [])
+              .map((a) => (typeof a === 'string' ? a : (a?.libelle || a?.detail || null))))
+            .catch(() => [])
+            .then((deLEvaluation) => {
+              const alertes = [...new Set([...deLaReponse, ...deLEvaluation]
+                .filter((t) => typeof t === 'string' && t.trim()))]
+              if (alertes.length) setRefus(['Chaînes formées, mais à revoir :', ...alertes])
+              return undefined
+            })
         }
         // T4-U4-018 — aucune chaîne : la cause SERVIE (`manquantes` de la conception — matériel non désigné ou fiche
         // incomplète — puis bloquants/alertes, et les alertes de la réponse), jamais une phrase devinée ici. Le serveur
@@ -507,7 +517,11 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
     })
       .then((r) => {
         appliquerResultat(r.data)
-        setEnregistre('Modules équipés d’un optimiseur.')
+        // Le bouton voisin « Enregistrer l'affectation manuelle » reste grisé (aucune proposition manuelle en cours) :
+        // l'écran dit donc ce qui s'est passé, avec le nombre — l'écriture a déjà eu lieu.
+        setEnregistre(marques.length === 1
+          ? '1 module équipé d’un optimiseur — enregistré'
+          : `${marques.length} modules équipés d’un optimiseur — enregistré`)
       })
       .catch((err) => {
         const corps = err?.response?.data
@@ -718,6 +732,10 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
         </section>
       ))}
 
+      <p className="text-xs text-muted-foreground" data-testid="cal234-aide-selection">
+        Un clic sélectionne un module. Maj + clic pour ajouter un module à la sélection ; la souris maintenue
+        enfoncée sur plusieurs modules les ajoute aussi.
+      </p>
       <p className="text-sm" data-testid="cal234-selection">
         {selection.size === 0
           ? 'Aucun module sélectionné.'

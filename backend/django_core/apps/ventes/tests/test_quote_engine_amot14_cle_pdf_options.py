@@ -77,8 +77,9 @@ class ClePdfOptionsTests(TestCase):
 class EmpreintePhrasesProfilTests(TestCase):
     """D-ACAL-102 (correction K1) — le drapeau de rendu marque le cas OUVERT :
     l'empreinte des données d'un devis C&I dont le rendu change BOUGE (son
-    fichier stocké est re-rendu), celle d'un devis envoyé avant la coupure ne
-    bouge pas (son fichier reçu est servi tel quel)."""
+    fichier stocké est re-rendu). D-ACAL-194 : un devis envoyé avant l'ancienne
+    date, non signé électroniquement, est re-rendu lui aussi ; seul un devis
+    signé électroniquement avant elle garde son fichier reçu, servi tel quel."""
 
     def setUp(self):
         self.company = make_company(slug='k1-co', nom='K1')
@@ -115,15 +116,64 @@ class EmpreintePhrasesProfilTests(TestCase):
         self.assertTrue(re_rendu)
         self.assertEqual(cle, 'devis/k1-neuf.pdf')
 
-    def test_envoye_avant_la_coupure_donnees_et_fichier_intacts(self):
+    def test_envoye_avant_la_date_non_signe_prend_les_phrases_neuves(self):
+        """D-ACAL-194 (fondateur 05/12/2026) — coupure retirée : un devis envoyé
+        avant l'ancienne date, NON signé électroniquement, reçoit le rendu
+        d'aujourd'hui (drapeau posé, empreinte nouvelle)."""
         from datetime import datetime, timezone
         # Bascule 15 : un devis envoyé avant le go reste au niveau 14 en base
         # (migration 0165 : seuls les brouillons jamais envoyés montent).
         devis = self._devis('DEV-K1-E', statut='envoye', regles_calcul=14,
                             date_envoi=datetime(2026, 11, 20, 9, 0, tzinfo=timezone.utc))
         data = builder.build_quote_data(devis, clean_pdf_options({}))
+        self.assertIs(data.get('phrases_profil_ouvertes'), True)
+        self.assertNotIn('phrases_profil_historique', data)
+        avant = {k: v for k, v in data.items() if k != 'phrases_profil_ouvertes'}
+        cle, re_rendu = self._cle_avec_empreinte(devis, builder.empreinte_donnees_pdf(avant))
+        self.assertTrue(re_rendu)
+        self.assertEqual(cle, 'devis/k1-neuf.pdf')
+
+    def test_signe_electroniquement_avant_la_date_donnees_et_fichier_intacts(self):
+        """D-ACAL-194 — seul un devis SIGNÉ électroniquement (``DevisSignature``)
+        avant l'ancienne date garde ce qu'il a signé : aucune clé de plus, son
+        fichier reçu est servi tel quel."""
+        from datetime import datetime, timezone
+
+        from apps.ventes.models import Devis, DevisSignature
+        # Bascule 15 : un devis signé électroniquement le 21/11 porte en base le
+        # niveau sous lequel il a été signé (14) ; la migration 0165 ne relève
+        # jamais un devis signé (D-ACAL-181 : « la preuve de signature d'un devis
+        # signé électroniquement reste intouchée »).
+        devis = self._devis('DEV-K1-S', statut='accepte', regles_calcul=14,
+                            date_envoi=datetime(2026, 11, 20, 9, 0, tzinfo=timezone.utc))
+        DevisSignature.objects.create(
+            company=self.company, devis=devis, signataire_nom='Signataire K1',
+            consentement_explicite=True,
+            signed_at=datetime(2026, 11, 21, 9, 0, tzinfo=timezone.utc))
+        devis = Devis.objects.get(pk=devis.pk)
+        self.assertEqual(devis.regles_calcul, 14)
+        data = builder.build_quote_data(devis, clean_pdf_options({}))
         self.assertNotIn('phrases_profil_ouvertes', data)
         self.assertNotIn('phrases_profil_historique', data)
         cle, re_rendu = self._cle_avec_empreinte(devis, builder.empreinte_donnees_pdf(data))
         self.assertFalse(re_rendu)
         self.assertEqual(cle, 'devis/k1.pdf')
+
+    def test_signe_au_niveau_15_apres_le_retrait_garde_le_rendu_neuf(self):
+        """D-ACAL-194 — un devis né au niveau 15 (défaut du modèle) et signé
+        électroniquement à partir du retrait a signé le rendu neuf : il le garde."""
+        from datetime import datetime, timezone
+
+        from apps.ventes.domain.regles_calcul import RETRAIT_COUPURES_LE
+        from apps.ventes.models import Devis, DevisSignature
+        devis = self._devis('DEV-K1-S15', statut='accepte',
+                            date_envoi=datetime(2026, 11, 20, 9, 0, tzinfo=timezone.utc))
+        signe_le = datetime(2026, 12, 10, 9, 0, tzinfo=timezone.utc)
+        self.assertGreaterEqual(signe_le, RETRAIT_COUPURES_LE)
+        DevisSignature.objects.create(
+            company=self.company, devis=devis, signataire_nom='Signataire K1',
+            consentement_explicite=True, signed_at=signe_le)
+        devis = Devis.objects.get(pk=devis.pk)
+        self.assertEqual(devis.regles_calcul, 15)
+        data = builder.build_quote_data(devis, clean_pdf_options({}))
+        self.assertIs(data.get('phrases_profil_ouvertes'), True)

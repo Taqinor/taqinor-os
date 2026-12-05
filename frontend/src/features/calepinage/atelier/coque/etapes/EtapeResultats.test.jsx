@@ -977,6 +977,32 @@ describe('Étape Résultats — la pastille du rail est relue à la fin du calcu
   })
 })
 
+/* ACAL868 (R13) — Toit, Panneaux et Électrique tiennent leur bouton au PIED du cadre d'étape, hors du corps qui défile ;
+   Résultats le posait au milieu de son contenu (y ≈ 1147 sur une fenêtre de 900). Par la VRAIE coque. */
+describe('Étape Résultats — « Préparer les documents » au pied du cadre, hors du défilement (ACAL868)', () => {
+  it('le pied de l’étape est rendu dans le pied du cadre plein, frère du corps qui défile, jamais dans l’écran', async () => {
+    calepinageApi.calepinages.parcours.mockResolvedValue({ data: { etapes: [], manque: [] } })
+    calepinageApi.calepinages.get.mockResolvedValue({ data: {} })
+    calepinageApi.calepinages.resultat.mockResolvedValue(lecture({ ...COMPLET(), simulation_perimee: false }))
+    render(
+      <MemoryRouter initialEntries={['/calepinage/1?onglet=production']}>
+        <Routes><Route path="/calepinage/:id" element={(
+          <CoqueAtelier calepinageId={1} titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }} />
+        )} /></Routes>
+      </MemoryRouter>,
+    )
+    await screen.findByTestId('cal-resultats-tuiles')
+    const pied = await screen.findByTestId('cal-resultats-pied')
+    expect(within(pied).getByRole('button', { name: /Préparer les documents/ })).toBeInTheDocument()
+    const piedCadre = pied.closest('.cal-coque-plein-pied')
+    expect(piedCadre).not.toBeNull()
+    expect(pied.closest('[data-zone="etape-resultats"]')).toBeNull()
+    expect(pied.closest('.cal-coque-plein')).toBeNull() // hors du corps qui défile
+    expect(piedCadre.previousElementSibling).toHaveClass('cal-coque-plein')
+    expect(piedCadre.parentElement).toHaveClass('cal-coque-centre')
+  })
+})
+
 /* ACAL1815 — téléphone + Expert : un lien `?onglet=…&mode=expert` ouvre le tiroir (sinon le panneau mesurait 0 px). */
 describe('Coque au téléphone — lien Expert vers un onglet (ACAL1815)', () => {
   const rendre = (url, etapeChoisie = false) => {

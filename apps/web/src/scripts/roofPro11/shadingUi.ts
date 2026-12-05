@@ -277,9 +277,16 @@ function grilleDuPan(vertices: readonly LngLat[], origin: LngLat, exclus: readon
 function pointsPosesDuPan(ctx: Pick<Ctx, 'freeMode' | 'freeState' | 'layoutPlan' | 'layoutState' | 'layoutOptimalCount'>): { x: number; y: number }[] {
   if (ctx.freeMode && ctx.freeState) return ctx.freeState.panels.map((p) => ({ x: p.cx, y: p.cy }));
   const cells = ctx.layoutPlan?.grid.panels ?? [];
+  return rangsPosesDuPan(ctx).map((i) => ({ x: cells[i].cx, y: cells[i].cy }));
+}
+
+/** Lot 20 — les RANGS de cellule du pavage qui portent un module posé (même règle que `pointsPosesDuPan`, dans l'ordre
+ *  de `geometry.panels`). Hors placement libre seulement : en placement libre, les modules n'ont pas de cellule. */
+function rangsPosesDuPan(ctx: Pick<Ctx, 'layoutPlan' | 'layoutState' | 'layoutOptimalCount'>): number[] {
+  const cells = ctx.layoutPlan?.grid.panels ?? [];
   const occupes = ctx.layoutState && ctx.layoutState.cells.length === cells.length ? [...ctx.layoutState.occupied].sort((a, b) => a - b) : null;
   const rangs = occupes ?? Array.from({ length: Math.max(0, Math.min(cells.length, Math.round(ctx.layoutOptimalCount ?? 0))) }, (_, i) => i);
-  return rangs.filter((i) => i >= 0 && i < cells.length).map((i) => ({ x: cells[i].cx, y: cells[i].cy }));
+  return rangs.filter((i) => i >= 0 && i < cells.length);
 }
 
 /** ACAL1407 — empreinte au centimètre d'une liste de modules posés. */
@@ -1142,7 +1149,7 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
   let cleAccesPublie: string | null = null;
   let planAccesPublie: unknown = null;
   function rafraichirAccesPublie() {
-    const cle = JSON.stringify([signatureSourcesOmbrage(ctx), hasShadeSources(), heatmapMonth, seuilRetrait(), ctx.vertices.length, ctx.layoutPlan?.grid.panels.length ?? 0]);
+    const cle = JSON.stringify([signatureSourcesOmbrage(ctx), hasShadeSources(), heatmapMonth, seuilRetrait(), ctx.vertices.length, ctx.layoutPlan?.grid.panels.length ?? 0, empreinteDesPoses(pointsPosesDuPan(ctx))]); // Lot 20 — + les modules POSÉS : retirer ou annuler change la carte sans changer le plan
     if (cle === cleAccesPublie && ctx.layoutPlan === planAccesPublie) return;
     cleAccesPublie = cle;
     planAccesPublie = ctx.layoutPlan;
@@ -1183,10 +1190,12 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
   const seuilRetrait = (): number | null => seuilEffectif()?.valeur ?? null;
 
   function solarAccess(): SolarAccessSummary | null {
-    const plan = ctx.layoutPlan;
-    if (!plan || !plan.grid.panels.length || ctx.vertices.length < 3) return null;
+    // Lot 20 — les modules POSÉS du pan (les mêmes que ceux écrits dans `geometry.panels` et servis par l'API), jamais tout
+    // le pavage candidat : « moyenne du pan 98,7 % sur 13 module(s) » pour un pan qui en porte 6 était faux.
+    if (ctx.vertices.length < 3) return null;
+    const points = pointsPosesDuPan(ctx);
+    if (!points.length) return null;
     const prod = ctx.prodPerKwc ?? fallbackPerKwc();
-    const points = plan.grid.panels.map((p) => ({ x: p.cx, y: p.cy }));
     return solarAccessSummary(ctx.centroidLat, activeShadeEntries(), prod, points, heatmapMonth, undefined, seuilRetrait());
   }
 
@@ -1206,15 +1215,14 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
   /** ACAL1532 — les obstacles de toit dont l'ombre atteint les modules SIGNALÉS (même `perModule` que la proposition :
    *  sous le seuil réglé, sinon tout module dont l'accès est < 1). Un obstacle haut qui n'ombre aucun d'eux n'est pas nommé. */
   function obstaclesQuiOmbrent(s: SolarAccessSummary): Obstacle[] {
-    const plan = ctx.layoutPlan;
-    if (!plan) return [];
     const seuil = seuilRetrait() ?? 1;
-    const signales = plan.grid.panels.filter((_, i) => s.perModule[i] < seuil);
+    // Lot 20 — `perModule` est aligné sur les modules POSÉS (`pointsPosesDuPan`), pas sur tout le pavage.
+    const signales = pointsPosesDuPan(ctx).filter((_, i) => s.perModule[i] < seuil);
     if (!signales.length) return [];
     const prod = ctx.prodPerKwc ?? fallbackPerKwc();
     return ctx.obstacles.filter((o) => {
       const seul = roofObstacleShadeEntries([o], ctx.centroid);
-      return seul.length > 0 && signales.some((p) => pointSolarAccess(ctx.centroidLat, seul, prod, p.cx, p.cy) < 1 - 1e-6);
+      return seul.length > 0 && signales.some((p) => pointSolarAccess(ctx.centroidLat, seul, prod, p.x, p.y) < 1 - 1e-6);
     });
   }
 
@@ -1247,10 +1255,15 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
     // ombragés. Chaque chiffre vient des calculs existants : compte, kWc perdu (puissance
     // unitaire RÉELLE du plan), effet sur l'accès solaire moyen. Aucun modèle nouveau.
     const seuil = seuilRetrait();
-    const proposal = proposeShadedRemoval(s.perModule, panelKwcOfPlan(), seuil);
-    lastProposal = proposal ? { indices: proposal.indices } : null;
+    // Lot 20 — les indices de la proposition sont des rangs parmi les modules POSÉS ; le retrait et les numéros attendent
+    // des rangs de CELLULE du pavage. En placement libre les modules n'ont pas de cellule : proposition lisible, jamais appliquable.
+    const proposalBrute = proposeShadedRemoval(s.perModule, panelKwcOfPlan(), seuil);
+    const libre = !!(ctx.freeMode && ctx.freeState);
+    const rangsPoses = libre ? null : rangsPosesDuPan(ctx);
+    const proposal = proposalBrute && rangsPoses ? { ...proposalBrute, indices: proposalBrute.indices.map((i) => rangsPoses[i]) } : proposalBrute;
+    lastProposal = proposal && !libre ? { indices: proposal.indices } : null;
     const origineSeuil = seuilEffectif()?.origine ?? 'societe';
-    const proposalHtml = htmlProposition(proposal, seuil, !!deps.removePanels, proposal ? proposal.indices.map(etiquetteModule).join(', ') : '', origineSeuil);
+    const proposalHtml = htmlProposition(proposal, seuil, !!deps.removePanels && !libre, proposal ? proposal.indices.map(etiquetteModule).join(', ') : '', origineSeuil);
     el.innerHTML =
       `<div><span class="font-semibold text-white">Accès solaire (${esc(periode)})</span> — ` +
       `moyenne du pan <span class="fig">${esc(pct(s.average))}</span> sur ${s.count} module(s), ` +
@@ -1562,6 +1575,9 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
       return;
     }
     setStatus(`${removed} module(s) retiré(s) — Ctrl+Z annule ce geste.`);
+    // Lot 20 — la carte se relit D'ABORD sur la pose d'après retrait : un redessin qui échoue (ou une pose remise plus tard) ne la
+    // laisse jamais sur l'ancienne proposition (mêmes modules, bouton encore actif) pendant que l'en-tête dit le nouveau compte.
+    rafraichirAccesPublie();
     recomputeShading();
   });
 

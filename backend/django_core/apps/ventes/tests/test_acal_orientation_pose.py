@@ -144,14 +144,18 @@ def _toit_plat_vide():
 class ToitPlatAuCurseurTest(SimpleTestCase):
     """D-ACAL-149 — la lecture corrigée est OPT-IN ; par défaut, au bit près."""
 
-    def _devis(self, ouvert):
+    def _devis(self, ouvert, signe=None):
         import datetime
 
         from apps.ventes.domain.regles_calcul import COUPURE_TOIT_PLAT
         jour = datetime.datetime(*COUPURE_TOIT_PLAT, 9, 0)
         envoi = jour if ouvert else jour - datetime.timedelta(days=1)
+        # D-ACAL-194 (05/12/2026) — seul un devis SIGNÉ électroniquement avant la
+        # date garde la lecture d'avant : le cas fermé est signé, sauf demande.
+        signe = (not ouvert) if signe is None else signe
         return SimpleNamespace(statut='envoye', date_envoi=envoi, date_creation=None,
-                               regles_calcul=1, roof_layout=_toit_plat_vide())
+                               regles_calcul=1, roof_layout=_toit_plat_vide(),
+                               signature=object() if signe else None)
 
     def test_defaut_lecture_d_avant(self):
         zone = _toit_plat_vide()['zones'][0]
@@ -206,6 +210,12 @@ class ToitPlatAuCurseurTest(SimpleTestCase):
             else:
                 self.assertEqual(annexe.get('inclinaison_deg'), 22.0)
                 self.assertEqual(pente, 22.0)
+        # D-ACAL-194 — envoyé avant la date SANS signature électronique : la lecture d'aujourd'hui.
+        envoye = self._devis(False, signe=False)
+        self.assertIs(toit_plat_ouvert(envoye), True)
+        self.assertNotIn('inclinaison_deg', parametres_site_publics(envoye, _toit_plat_vide()) or {})
+        self.assertEqual(geometrie_de_planche(_toit_plat_vide(), toit_plat_corrige=toit_plat_ouvert(envoye))
+                         ['pans'][0]['pente_deg'], 0.0)
 
 
 class ToitPlatPartieDeuxTest(SimpleTestCase):

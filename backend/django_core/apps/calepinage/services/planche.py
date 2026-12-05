@@ -258,7 +258,7 @@ def geometrie_de_planche(roof_layout, *, toit_plat_corrige=True):
 
     D-ACAL-149 — ``toit_plat_corrige`` (vrai par défaut) lit 0 pour la pente
     d'un toit plat sans ``geometry.tiltDeg`` ; faux, la valeur du curseur
-    (``pitchDeg``), comme avant : seul le devis envoyé avant la coupure
+    (``pitchDeg``), comme avant : seul le devis signé électroniquement avant
     (``ventes.regles_calcul.toit_plat_ouvert``) le demande.
 
     Rend ``{'contour', 'pans', 'obstacles', 'zones_interdites', 'etendue',

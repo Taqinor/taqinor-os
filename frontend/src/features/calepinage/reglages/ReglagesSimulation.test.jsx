@@ -1149,9 +1149,8 @@ describe('ACAL770 — les valeurs que le serveur ne sait pas honorer sont grisé
       .find((o) => o.value === 'martin_ruiz')
     expect(optionMartin.disabled).toBe(true)
     expect(optionMartin.textContent).toContain('— indisponible')
-    const motif = screen.getByTestId('acal770-motif-modele_iam-martin_ruiz')
-    expect(motif).toHaveAttribute('role', 'status')
-    expect(motif).toHaveTextContent('Fresnel')
+    // Le motif n'est dit que si Martin-Ruiz est RÉELLEMENT choisi, pas à chaque enregistrement.
+    expect(screen.queryByTestId('acal770-motif-modele_iam-martin_ruiz')).toBeNull()
     // une ligne sans valeur non servie ne change pas
     expect(screen.queryByTestId('acal770-motif-attenuation_horizon-true')).toBeNull()
   })
@@ -1164,7 +1163,10 @@ describe('ACAL770 — les valeurs que le serveur ne sait pas honorer sont grisé
     rendre()
     await screen.findByTestId('calx69-ligne-modele_iam')
     expect(champValeur('modele_iam').value).toBe('martin_ruiz')
-    expect(screen.getByTestId('acal770-motif-modele_iam-martin_ruiz')).toHaveTextContent('Valeur enregistrée')
+    const motif = screen.getByTestId('acal770-motif-modele_iam-martin_ruiz')
+    expect(motif).toHaveAttribute('role', 'status')
+    expect(motif).toHaveTextContent('Fresnel')
+    expect(motif).toHaveTextContent('Valeur enregistrée')
   })
 })
 

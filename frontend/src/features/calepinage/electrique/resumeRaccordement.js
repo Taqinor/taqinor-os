@@ -97,16 +97,32 @@ export const CASE_CABLE = 'Câble côté panneaux'
 /** ACAL1317 — la valeur de la case du câble tant qu'un geste sur l'onduleur n'est pas enregistré et relu. */
 export const CABLE_A_MESURER = 'à mesurer à l’enregistrement'
 
-/** Les trois cases de la pastille de carte (« Chaînes | Onduleur | Câble côté panneaux ») : seules les
-    cases servies, `[{libelle, valeur}]`. `cableEnAttente` (ACAL1317) : la longueur servie décrit l'ancien tracé,
-    elle est retenue. */
+/** Pourquoi la longueur du câble côté panneaux n'est pas donnée — le MOTIF, jamais un chiffre. Sans cheminement tracé :
+    la phrase de l'écran « Cheminement des câbles » ; avec un tracé dont une longueur manque : le motif que le serveur
+    publie dans `troncons.omissions[]` (champ `longueur_m`), mot pour mot ; à défaut, le constat. */
+export function motifCableAbsent(resultat) {
+  const troncons = resultat?.troncons?.troncons
+  if (!Array.isArray(troncons)) return 'aucun cheminement tracé sur ce plan'
+  const dc = troncons.filter((t) => t?.cote === 'dc')
+  if (!dc.length) return 'aucune liaison côté panneaux tracée'
+  const omissions = Array.isArray(resultat.troncons.omissions) ? resultat.troncons.omissions : []
+  const servi = omissions.find((o) => o?.champ === 'longueur_m' && typeof o.motif === 'string' && o.motif)
+  return servi ? servi.motif : 'longueur non mesurée sur le plan'
+}
+
+/** Les trois cases de la pastille de carte (« Chaînes | Onduleur | Câble côté panneaux ») : les cases servies, plus la
+    case du câble TOUJOURS (maquette) dès qu'une autre case existe — sa valeur est la longueur mesurée, ou le motif
+    qui dit pourquoi il n'y en a pas, jamais un nombre inventé. `cableEnAttente` (ACAL1317) : la longueur servie décrit
+    l'ancien tracé, elle est retenue. */
 export function casesPastille(resultat, { cableEnAttente = false } = {}) {
   const metres = cableEnAttente ? null : longueurCableDc(resultat)
-  return [
+  const cases = [
     { libelle: 'Chaînes', valeur: texteChaines(chainesServies(resultat)) },
     { libelle: 'Onduleur', valeur: texteOnduleur(resultat) },
-    { libelle: CASE_CABLE, valeur: cableEnAttente ? CABLE_A_MESURER : metres === null ? null : `${nb(metres)} m` },
   ].filter((c) => c.valeur)
+  if (!cases.length) return []
+  const cable = cableEnAttente ? CABLE_A_MESURER : metres === null ? motifCableAbsent(resultat) : `${nb(metres)} m`
+  return [...cases, { libelle: CASE_CABLE, valeur: cable }]
 }
 
 /** « Chaîne 1 · entrée 2 » — le libellé d'une chaîne de la légende (l'entrée MPPT seulement si servie). */

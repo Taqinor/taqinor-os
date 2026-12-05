@@ -55,6 +55,21 @@ export function modeExpertActif(): boolean {
   }
 }
 
+/** Lot 20 — marque les puces `data-orient` : le choix de l'utilisateur est ce qui est ENFONCÉ. `verrou` = le sens
+ *  épinglé (portrait, paysage, mixte), ou `null` = « Au mieux » (aucun sens épinglé) : c'est alors la puce « auto »
+ *  qui est enfoncée, et le sens que le moteur a retenu est publié à côté sur elle (`data-retenu`), jamais mis à sa place.
+ *  Le choix « au mieux » est l'absence d'épingle `orient` (ACAL29 : `choixConception.epingles`) : il se relit tel quel. */
+export function marquerSensDePose(verrou: string | null, retenu: string | null | undefined): void {
+  const choisi = verrou ?? 'auto';
+  document.querySelectorAll<HTMLElement>('[data-orient]').forEach((b) => {
+    b.setAttribute('aria-pressed', String(b.dataset.orient === choisi));
+    if (b.dataset.orient === 'auto') {
+      if (retenu && retenu !== 'auto') b.dataset.retenu = retenu;
+      else delete b.dataset.retenu;
+    }
+  });
+}
+
 /** ACAL1533 — le choix d'un sens, fourni par l'optimiseur (il tient la pose affichée et ne change que le sens) ;
  *  absent : le clic retombe sur la puce `data-orient` (comportement d'ACAL552). */
 let choisirSens: ((sens: SensDePose) => void) | null = null;

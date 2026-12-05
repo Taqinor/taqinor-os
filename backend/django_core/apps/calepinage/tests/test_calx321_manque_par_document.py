@@ -188,6 +188,22 @@ class InventaireEtatIntermediaireTest(SansBaseMixin, unittest.TestCase):
             self.assertNotIn('Aucune conception',
                              document['motif_indisponible'])
 
+    def test_rapport_etude_sans_simulation_dit_le_meme_motif(self):
+        """R13/ACAL942 - conception + résultat stocké SANS simulation (une
+        copie, un enregistrement jamais calculé) : la carte Rapport d'étude
+        dit « il manque le calcul » comme la Note de calcul, jamais « Aucun
+        résultat de moteur enregistré »."""
+        from apps.calepinage.services.documents import (
+            MOTIF_SANS_SIMULATION_DOCUMENT, _etat_du_document)
+        from apps.calepinage.services.rapport import (
+            SANS_RESULTAT, RapportRefuse)
+        refus = RapportRefuse(SANS_RESULTAT, champ='resultat')
+        disponible, motif, manque = _etat_du_document(
+            'rapport_etude', FauxConceptionSansResultat(), {}, refus)
+        self.assertFalse(disponible)
+        self.assertEqual(motif, MOTIF_SANS_SIMULATION_DOCUMENT)
+        self.assertEqual(manque[0]['champ'], 'resultat')
+
     def test_correspond_a_l_exemple_sans_calcul_committe(self):
         servi = inventaire_des_documents(FauxConceptionSansResultat())
         attendu = CONTRAT['exemple_sans_calcul']['documents']
@@ -316,6 +332,16 @@ class ChampReellementLeveTest(unittest.TestCase):
         document = self.par_code['diagramme_pertes']
         self.assertFalse(document['disponible'])
         self.assertEqual(document['manque'][0]['champ'], 'cascade')
+
+    def test_diagramme_sans_simulation_dit_le_meme_motif_que_le_rapport(self):
+        """Sans simulation lancee, le diagramme dit « lancez la simulation »
+        (le motif du rapport d'etude), pas « aucune cascade calculee »."""
+        from apps.calepinage.services.documents import (
+            MOTIF_SANS_SIMULATION_DOCUMENT)
+        document = self.par_code['diagramme_pertes']
+        self.assertFalse(document['disponible'])
+        self.assertEqual(document['motif_indisponible'], MOTIF_SANS_SIMULATION_DOCUMENT)
+        self.assertNotIn('Aucune cascade', document['motif_indisponible'])
 
 
 class SortiesInchangeTest(unittest.TestCase):

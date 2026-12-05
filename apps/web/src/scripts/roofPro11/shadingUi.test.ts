@@ -4,7 +4,7 @@
 // ce fichier couvre uniquement la résolution PURE de la hauteur (le reste de
 // `createShadingUi` a besoin d'une carte MapLibre + du DOM, hors de portée d'un test pur).
 import { sunDirection } from '../../lib/roofPro2'; // ACAL459
-import { afficherSensDePose, lignesSensDePose } from './orientationOmbre'; // ACAL552, Lot 13 (seuil)
+import { afficherSensDePose, lignesSensDePose, marquerSensDePose } from './orientationOmbre'; // ACAL552, Lot 13 (seuil), lot 20
 import { annualShadeFactor, MID_MONTH_DAY_OF_YEAR, DIFFUSE_FRACTION_WHEN_SHADED } from '../../lib/shadingEngine'; // ACAL459
 import { tableOmbrage, recomposerMatrice, ajouterTableOmbrage, garderTableRelue, signerSources } from './tableOmbrage'; // ACAL459
 import { facteurVueCiel, vueCielDuPan, ajouterVueCiel, garderVueCielRelue } from './vueCiel'; // ACAL460
@@ -623,6 +623,28 @@ describe('ACAL552 — lignesSensDePose', () => {
   });
 });
 
+// Lot 20 — « Au mieux » reste le choix enfoncé tant qu'aucun sens n'est épinglé ; le sens que le moteur a retenu est
+// publié à côté (`data-retenu` sur la puce « auto »), jamais substitué au choix (le choix = l'ABSENCE d'épingle `orient`).
+describe('Lot 20 — marquerSensDePose : « Au mieux » reste enfoncé et publie le sens retenu', () => {
+  const pressees = () => Array.from(document.querySelectorAll<HTMLElement>('[data-orient]')).filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.dataset.orient);
+  it('aucun sens épinglé ⇒ « auto » enfoncé + data-retenu ; sens épinglé ⇒ lui seul ; retour à « auto »', () => {
+    document.body.innerHTML = '<div><button data-orient="auto"></button><button data-orient="portrait"></button><button data-orient="landscape"></button></div>';
+    try {
+      const auto = document.querySelector<HTMLElement>('[data-orient="auto"]')!;
+      marquerSensDePose(null, 'landscape');
+      expect(pressees()).toEqual(['auto']);
+      expect(auto.dataset.retenu).toBe('landscape');
+      marquerSensDePose('portrait', 'portrait');
+      expect(pressees()).toEqual(['portrait']);
+      marquerSensDePose(null, 'portrait');
+      expect(pressees()).toEqual(['auto']);
+      expect(auto.dataset.retenu).toBe('portrait');
+      marquerSensDePose(null, 'auto');
+      expect(auto.dataset.retenu).toBeUndefined();
+    } finally { document.body.innerHTML = ''; }
+  });
+});
+
 // ACAL714 — le seuil de retrait est le RÉGLAGE société ; sans lui, aucune proposition et le dire.
 describe('ACAL714 — seuil de retrait réglé par la société', () => {
   const reglage = (valeur: unknown) => ({ simulation: { seuil_acces_retrait: { valeur, source: 'societe', reference: 'essai' } } });
@@ -1199,6 +1221,110 @@ describe('ACAL1407 + ACAL1501 — ombre proche mesurée sur les panneaux posés'
       ui.recomputeShading();
       const bloc = document.getElementById('rp9-solar-access')!;
       expect(bloc.dataset.ombreDe).toBe('de la cheminée');
+    } finally { poserChoixOptimisation(null); }
+  });
+
+  // Lot 20 — la carte « Accès solaire » disait « moyenne du pan 98,7 % sur 13 module(s) » pour un pan qui porte 6 panneaux :
+  // elle comptait TOUT le pavage candidat (`layoutPlan.grid.panels`), pas les modules POSÉS que l'API sert (`geometrieZoneActive`).
+  it('Lot 20 — 6 posés sur 13 candidats : le compte et la moyenne portent sur les 6 posés, ceux que l’API sert', () => {
+    document.body.innerHTML = '<div id="parent"><div id="rp9-solar-access"></div></div>';
+    const grand = { ...cheminee(0, 0.5), lengthM: 3, widthM: 3, heightM: 8 };
+    const ctx = ctxPan(grand);
+    const ui = createShadingUi(ctx, {
+      map: new Proxy({}, { get: () => () => undefined }) as never, setStatus: () => {}, recalcDisplays: () => {}, applyHeatmap: () => {},
+    });
+    // 13 cellules candidates : 5 au nord (dans l'ombre), 5 au sud (dégagées), 3 plus loin au nord.
+    const candidats = [...rangee(1.5), ...rangee(-3), ...rangee(3).slice(0, 3)];
+    expect(candidats).toHaveLength(13);
+    // 6 posées : les 5 du sud + 1 du nord (non contiguës dans le pavage).
+    const posees = [5, 6, 7, 8, 9, 0];
+    Object.assign(ctx, {
+      layoutPlan: { grid: { panels: candidats.map((p) => ({ cx: p.x, cy: p.y })), kwc: 6.5 } },
+      layoutState: { cells: candidats.map(() => ({})), occupied: new Set(posees) },
+      layoutOptimalCount: 13,
+    });
+    ui.recomputeShading();
+    const servis = ui.solarAccessAnnuel(posees.map((i) => ({ x: candidats[i].x, y: candidats[i].y })))!;
+    const tous = ui.solarAccessAnnuel(candidats.map((p) => ({ x: p.x, y: p.y })))!;
+    expect(servis.count).toBe(6);
+    expect(servis.average).not.toBeCloseTo(tous.average, 3); // sinon le test ne prouverait rien
+    const bloc = document.getElementById('rp9-solar-access')!;
+    const pct = (v: number) => `${(v * 100).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} %`;
+    expect(bloc.textContent).toContain('sur 6 module(s)');
+    expect(bloc.textContent).not.toContain('sur 13 module(s)');
+    expect(bloc.textContent).toContain(`moyenne du pan ${pct(servis.average)}`);
+    expect(ui.solarAccess()!.count).toBe(6);
+  });
+
+  // Lot 20 — après « Retirer ces modules », la carte restait sur l'ancien texte (mêmes modules, bouton actif) alors que
+  // l'en-tête disait le nouveau nombre : la carte doit se recalculer sur l'état APRÈS retrait.
+  function carteAvecDixModules(redessinEnPanne: { actif: boolean }) {
+    document.body.innerHTML = '<div id="parent"><div id="rp9-solar-access"></div></div>';
+    const grand = { ...cheminee(0, 0.5), lengthM: 3, widthM: 3, heightM: 8 };
+    const ctx = ctxPan(grand);
+    (ctx as unknown as { opts: unknown }).opts = { chiffrage: {} }; // l'atelier ERP : une pose tenue existe
+    const candidats = [...rangee(1.5), ...rangee(-3)];
+    const occupe = () => (ctx as unknown as { layoutState: { occupied: Set<number> } }).layoutState.occupied;
+    const ui = createShadingUi(ctx, {
+      map: new Proxy({}, { get: () => () => undefined }) as never, setStatus: () => {}, applyHeatmap: () => {},
+      // Comme l'écran : le redessin re-résout (rendu optimiseur : plan neuf, pose remise à zéro), puis la pose tenue est remise.
+      recalcDisplays: () => {
+        if (redessinEnPanne.actif) throw new Error('redessin en panne');
+        ctx.layoutPlan = { ...ctx.layoutPlan } as never;
+        ctx.layoutState = null;
+        ctx.layoutOptimalCount = 10;
+      },
+      renderPoseTenue: () => {},
+      removePanels: (indices) => {
+        const cibles = indices.filter((i) => occupe().has(i));
+        for (const i of cibles) occupe().delete(i);
+        return cibles.length;
+      },
+    });
+    poserChoixOptimisation({ seuilAccesSolaire: 0.95 });
+    Object.assign(ctx, {
+      layoutPlan: { grid: { panels: candidats.map((p) => ({ cx: p.x, cy: p.y })), kwc: 5 } },
+      layoutState: { cells: candidats.map((p) => ({ cx: p.x, cy: p.y })), occupied: new Set(candidats.map((_, i) => i)) },
+      layoutOptimalCount: 10,
+    });
+    ui.recomputeShading();
+    return { ui, bloc: document.getElementById('rp9-solar-access')!, occupe };
+  }
+
+  it('Lot 20 — après « Retirer ces modules », la carte se recalcule : plus les modules retirés, plus la même proposition', () => {
+    try {
+      const { bloc, occupe } = carteAvecDixModules({ actif: false });
+      const avant = bloc.textContent!;
+      expect(avant).toContain('sur 10 module(s)');
+      bloc.querySelector<HTMLElement>('#rp9-solar-access-apply')!.click();
+      expect(occupe().size).toBeLessThan(10);
+      expect(bloc.textContent).toContain(`sur ${occupe().size} module(s)`);
+      expect(bloc.textContent).not.toContain('sur 10 module(s)');
+      expect(bloc.querySelector('#rp9-solar-access-apply')).toBeNull(); // plus rien d'ombragé sous le seuil à proposer
+    } finally { poserChoixOptimisation(null); }
+  });
+
+  it('Lot 20 — un redessin qui échoue après le retrait ne laisse pas la carte sur l’ancien texte', () => {
+    const panne = { actif: false };
+    const ignorer = (e: ErrorEvent) => e.preventDefault();
+    window.addEventListener('error', ignorer);
+    try {
+      const { bloc, occupe } = carteAvecDixModules(panne);
+      panne.actif = true;
+      bloc.querySelector<HTMLElement>('#rp9-solar-access-apply')!.click();
+      expect(occupe().size).toBeLessThan(10);
+      expect(bloc.textContent).toContain(`sur ${occupe().size} module(s)`);
+      expect(bloc.textContent).not.toContain('sur 10 module(s)');
+    } finally { window.removeEventListener('error', ignorer); poserChoixOptimisation(null); }
+  });
+
+  it('Lot 20 — un redessin après une retouche de la pose (même plan, autres modules posés) relit la carte', () => {
+    try {
+      const { ui, bloc, occupe } = carteAvecDixModules({ actif: false });
+      expect(bloc.textContent).toContain('sur 10 module(s)');
+      for (const i of [0, 1, 2]) occupe().delete(i); // retrait à la main / annulation : le plan, lui, ne change pas
+      ui.refreshHeatmap();
+      expect(bloc.textContent).toContain('sur 7 module(s)');
     } finally { poserChoixOptimisation(null); }
   });
 

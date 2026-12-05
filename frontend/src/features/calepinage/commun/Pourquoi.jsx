@@ -16,7 +16,9 @@ import useExplications, { remplirPhrase } from './useExplications'
    au clic, à Entrée / Espace et à l'appui long (le relâcher est un clic).
    Distinct de `HelpTip` (bulle d'onglet du rail) : jamais imbriqués.
    ========================================================================== */
-export default function Pourquoi({ cle, valeurs = null, className }) {
+// Lot 20 — `motif` : la raison SERVIE d'une valeur absente (ex. « Branchement monophasé : … »). Quand elle est
+// donnée, elle remplace la phrase à trous : on dit pourquoi il n'y a pas de chiffre, pas « valeur non publiée ».
+export default function Pourquoi({ cle, valeurs = null, motif = null, className }) {
   const entrees = useExplications()
   const entree = entrees?.find((e) => e.cle === cle) ?? null
   if (entrees && !entree) return null
@@ -40,8 +42,8 @@ export default function Pourquoi({ cle, valeurs = null, className }) {
       <PopoverContent collisionPadding={16} className="w-80 text-sm leading-relaxed text-foreground normal-case tracking-normal">
         {entree ? (
           <div className="flex flex-col gap-2">
-            <p>{remplirPhrase(entree, valeurs)}</p>
-            {entree.geste && <p className="text-muted-foreground">{entree.geste}</p>}
+            <p>{motif || remplirPhrase(entree, valeurs)}</p>
+            {!motif && entree.geste && <p className="text-muted-foreground">{entree.geste}</p>}
           </div>
         ) : (
           <p className="text-muted-foreground">Explication en cours de chargement.</p>

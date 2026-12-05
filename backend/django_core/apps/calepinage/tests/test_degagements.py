@@ -279,6 +279,20 @@ class LesRetraitsParTypeDAreteSontSources(SimpleTestCase):
         self.assertEqual(refus.exception.champ,
                          'degagements.retraits_par_arete[0].source')
 
+    def test_refus_sans_cle_interne_a_l_ecran(self):
+        # Le champ reste nomme pour la machine ; la phrase est du francais.
+        for entree in ({'type': 'egout', 'retrait_m': 0.4, 'source': ''},
+                       {'type': 'inconnue', 'retrait_m': 0.4, 'source': 's'},
+                       {'type': 'rive', 'retrait_m': 0.4, 'source': 's',
+                        'x': 1}):
+            with self.subTest(entree=entree):
+                with self.assertRaises(ReglageInvalide) as refus:
+                    normaliser_section_degagements(self._section(entree))
+                phrase = str(refus.exception)
+                self.assertNotIn('retraits_par_arete', phrase)
+                self.assertNotIn('degagements.', phrase)
+                self.assertNotIn('[0]', phrase)
+
     def test_type_inconnue_double_ou_cle_inconnue_refuses(self):
         for entrees in (
                 [{'type': 'inconnue', 'retrait_m': 0.4, 'source': 's'}],

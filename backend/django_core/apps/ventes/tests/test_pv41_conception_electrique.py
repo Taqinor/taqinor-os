@@ -477,8 +477,9 @@ def _hybride_deye_20k():
         ond_bat_v_min=Decimal("160"), ond_bat_v_max=Decimal("800")))
 
 
-def _devis_deye(nb_modules, *, envoye_le=None, lignes=()):
-    """Brouillon jamais envoyé, ou devis ENVOYÉ le ``envoye_le``."""
+def _devis_deye(nb_modules, *, envoye_le=None, signe=False, lignes=()):
+    """Brouillon jamais envoyé, ou devis ENVOYÉ le ``envoye_le`` ; ``signe`` :
+    signé électroniquement (D-ACAL-194 : seul ce devis-là garde l'ancien calcul)."""
     devis = _FauxDevis(lignes=[
         _FausseLigne("Panneau PV 715 Wc", nb_modules, produit=_panneau_715()),
         _FausseLigne("Onduleur hybride Deye 20kW Triphasé", 1,
@@ -490,6 +491,8 @@ def _devis_deye(nb_modules, *, envoye_le=None, lignes=()):
         # Bascule 15 : un devis envoyé avant le go reste au niveau 14 en base
         # (migration 0165 : seuls les brouillons jamais envoyés montent).
         devis.regles_calcul = 14
+    if signe:
+        devis.signature = object()
     return devis
 
 
@@ -522,8 +525,18 @@ class ChainesInegalesDuDevisTest(SimpleTestCase):
         self.assertEqual(design["bom"], moteur["bom"])
         self.assertNotEqual(design["bom"], _etude_du_moteur(devis, False)["bom"])
 
-    def test_devis_envoye_avant_la_coupure_garde_le_calcul_d_avant(self):
+    def test_devis_envoye_avant_la_date_prend_le_calcul_neuf(self):
+        # D-ACAL-194 (05/12/2026) — coupure retirée : un devis envoyé avant la
+        # date, non signé électroniquement, prend les trois chaînes du moteur.
         devis = _devis_deye(35, envoye_le=(2026, 11, 20))
+        design = es.build_electrical_design(devis)
+        self.assertEqual(design, _etude_du_moteur(devis, True))
+        self.assertEqual([(c["nb_modules"], c["mppt"]) for c in design["chaines"]],
+                         [(12, 1), (12, 1), (11, 2)])
+        self.assertEqual(design["conformite"]["bloquants"], [])
+
+    def test_devis_signe_avant_la_date_garde_le_calcul_d_avant(self):
+        devis = _devis_deye(35, envoye_le=(2026, 11, 20), signe=True)
         design = es.build_electrical_design(devis)
         self.assertEqual(design, _etude_du_moteur(devis, False))
         self.assertEqual([c["nb_modules"] for c in design["chaines"]], [7] * 5)
@@ -553,7 +566,7 @@ class ChainesInegalesDuDevisTest(SimpleTestCase):
         des chaînes inégales au devis ; 48 modules en 4 × 12 sur une entrée à
         30 A (Imp 34,9 A ⇒ écrêtage, ALERTE, sans Isc publié) ressort à
         l'identique après la coupure (le calepinage, lui, câble autrement)."""
-        neuf, avant = (_devis_deye(48), _devis_deye(48, envoye_le=(2026, 11, 20)))
+        neuf, avant = (_devis_deye(48), _devis_deye(48, envoye_le=(2026, 11, 20), signe=True))
         for devis in (neuf, avant):
             fiche = devis.lignes.all()[1].produit.fiche_technique
             fiche.ond_i_max_mppt_a, fiche.ond_isc_max_mppt_a = Decimal("30"), None
@@ -564,7 +577,7 @@ class ChainesInegalesDuDevisTest(SimpleTestCase):
 
     def test_une_conception_egale_valide_est_identique(self):
         neuf = es.build_electrical_design(_devis_deye(48))
-        avant = es.build_electrical_design(_devis_deye(48, envoye_le=(2026, 11, 20)))
+        avant = es.build_electrical_design(_devis_deye(48, envoye_le=(2026, 11, 20), signe=True))
         self.assertEqual(neuf, avant)
         self.assertEqual([c["nb_modules"] for c in neuf["chaines"]], [12] * 4)
 
@@ -585,7 +598,7 @@ class ChainesInegalesDuDevisTest(SimpleTestCase):
         self.assertEqual(design["conformite"]["bloquants"], [])
         self.assertEqual([(c["nb_modules"], c["mppt"]) for c in design["chaines"]],
                          [(12, 1), (12, 1), (11, 2)])
-        avant = _devis_deye(35, envoye_le=(2026, 11, 26), lignes=[batterie])
+        avant = _devis_deye(35, envoye_le=(2026, 11, 26), signe=True, lignes=[batterie])
         self.assertEqual(es.build_electrical_design(avant),
                          _etude_du_moteur(avant, False))
         self.assertEqual([c["nb_modules"] for c in

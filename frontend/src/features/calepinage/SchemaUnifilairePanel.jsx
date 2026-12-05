@@ -520,13 +520,14 @@ export default function SchemaUnifilairePanel({ calepinageId, lectureSeule = fal
   return (
     <>
       <RetourAtelier calepinageId={id} />
-      <Card className="flex flex-col gap-3 p-4" data-testid="cal195-panneau">
+      <Card className="flex min-w-0 max-w-full flex-col gap-3 p-4" data-testid="cal195-panneau">
       <h2 className="text-base font-semibold">Schéma unifilaire</h2>
       {balisage
         ? (
           <>
             <div
               data-testid="cal195-svg"
+              className="max-w-full overflow-x-auto [&>svg]:block [&>svg]:max-w-none"
               /* Le SVG vient du serveur, jamais d'une saisie. Il passe malgré
                  tout par `renderTrustedSvg` (VX120, défense en profondeur) :
                  un balisage capable d'exécuter du code n'est PAS inséré — on

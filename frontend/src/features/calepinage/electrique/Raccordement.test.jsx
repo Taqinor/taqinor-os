@@ -407,6 +407,30 @@ describe('Raccordement (ACAL874) — le « ? » des grandeurs électriques', () 
   })
 })
 
+describe('Raccordement — le « ? » de la marge lit la limite enregistrée', () => {
+  it('la phrase de la marge cite la limite saisie, jamais « valeur non publiée » ni « sans limite »', async () => {
+    const { readFileSync } = await import('node:fs')
+    const { join } = await import('node:path')
+    const { fichierContrat } = await import('../../../test/fixtures/contractSamples')
+    const { remplirPhrase } = await import('../commun/useExplications')
+    const registre = JSON.parse(readFileSync(
+      join(fichierContrat('calepinage', 'x'), '..', '..', 'data', 'explications.json'), 'utf8')).entrees
+    const entree = registre.find((e) => e.cle === 'electrique.marge_limite')
+    // L'exemple du contrat ne porte ni limite ni écart : le cas « limite saisie » est bâti
+    // sur une COPIE (le fichier du contrat partagé n'est pas touché).
+    const avecLimite = {
+      ...CONTRAT.exemple,
+      saisie: { ...CONTRAT.exemple.saisie, limite_elevation_pct: 3 },
+      calcul: { ...CONTRAT.exemple.calcul, ecart_limite_pct: 2.18 },
+    }
+    const phrase = remplirPhrase(entree, avecLimite)
+    expect(phrase).toContain('(3 %)')
+    expect(phrase).toContain('2,18 %')
+    expect(phrase).not.toContain('valeur non publiée')
+    expect(entree.geste).not.toMatch(/^Sans limite saisie/)
+  })
+})
+
 describe('Raccordement — limites du distributeur (ACAL830)', () => {
   it('16 A, une plage 16-18 h, soutirage 6 kW : corps posté, kW converti rendu, refus sous le champ', async () => {
     servir(CONTRAT.exemple_vide)
@@ -544,5 +568,40 @@ describe('Raccordement — limitation de l’injection (ACAL1188)', () => {
     const [, corps] = calepinageApi.calepinages.enregistrerRaccordement.mock.calls[0]
     expect(corps.dispositif_limitation_injection).toBe('Passerelle de limitation')
     await waitFor(() => expect(screen.getByTestId('calx244-statut-limitation_injection')).toHaveTextContent('Conforme'))
+  })
+})
+
+describe('Raccordement — branchement monophasé (Lot 20)', () => {
+  const MOTIF = 'Branchement monophasé : pas de déséquilibre entre phases à vérifier'
+
+  it('le « ? » du déséquilibre dit le motif servi, jamais « valeur non publiée » seule', async () => {
+    const { readFileSync } = await import('node:fs')
+    const { join } = await import('node:path')
+    const { fichierContrat } = await import('../../../test/fixtures/contractSamples')
+    const registre = JSON.parse(readFileSync(
+      join(fichierContrat('calepinage', 'x'), '..', '..', 'data', 'explications.json'), 'utf8')).entrees
+    calepinageApi.calepinages.explications.mockResolvedValue({ data: { entrees: registre } })
+    servir({
+      ...CONTRAT.exemple,
+      saisie: { ...CONTRAT.exemple.saisie, phases: 1 },
+      calcul: { ...CONTRAT.exemple.calcul, desequilibre_pct: null },
+      verdicts: CONTRAT.exemple.verdicts.map((v) => (v.code === 'desequilibre_phases'
+        ? { ...v, statut: 'omis', detail: MOTIF } : v)),
+    })
+
+    rendre()
+
+    await screen.findByTestId('calx244-panneau')
+    expect(screen.getByTestId('calx244-desequilibre')).toHaveTextContent('—')
+    expect(screen.getByTestId('calx244-detail-desequilibre_phases')).toHaveTextContent(MOTIF)
+    await userEvent.click(await waitFor(() => {
+      const bouton = document.querySelector('[data-grandeur="electrique.desequilibre_phases"]')
+      expect(bouton).not.toBeNull()
+      return bouton
+    }))
+    const bulle = await screen.findByRole('dialog')
+    expect(bulle).toHaveTextContent(MOTIF)
+    expect(bulle.textContent).not.toContain('valeur non publiée')
+    expect(bulle.textContent).not.toContain('Répartissez les onduleurs')
   })
 })

@@ -51,6 +51,7 @@ import re
 
 from .parametres import ReglageInvalide
 from .preset_fm_ds_1_15 import PRESET_FM_DS_1_15
+from .valeurs import PREMIER_NUMERO
 
 #: La section des réglages que ce module porte (CAL45).
 SECTION = 'degagements'
@@ -314,39 +315,43 @@ def _retraits_par_arete(brut):
         return []
     if not isinstance(brut, list):
         raise ReglageInvalide(
-            f"« {CLE_RETRAITS_ARETE} » doit être une liste "
-            "{type, retrait_m, source, reference}.", champ=racine)
+            "Les retraits par type d'arête doivent former une liste : "
+            "rechargez la page et ressaisissez-les.", champ=racine)
     propres, vus = [], set()
     for indice, entree in enumerate(brut):
         prefixe = f'{racine}[{indice}]'
+        ligne = f"Retrait d'arête n° {indice + PREMIER_NUMERO}"
         if not isinstance(entree, dict):
-            raise ReglageInvalide(f"« {prefixe} » doit être un objet.",
-                                  champ=prefixe)
+            raise ReglageInvalide(
+                f"{ligne} : la saisie est illisible, ressaisissez-la.",
+                champ=prefixe)
         surplus = sorted(set(entree) - set(_CLES_RETRAIT_ARETE))
         if surplus:
             raise ReglageInvalide(
-                f"« {prefixe} » ne porte que type, retrait_m, source et "
-                f"reference (reçu en plus : {', '.join(surplus)}).",
+                f"{ligne} : seuls le type, le retrait, la source et la "
+                f"référence sont acceptés (en trop : {', '.join(surplus)}).",
                 champ=f'{prefixe}.{surplus[0]}')
         type_arete = entree.get('type')
         if type_arete not in TYPES_ARETE:
             raise ReglageInvalide(
-                f"« {prefixe}.type » doit être l'un de : "
-                f"{', '.join(TYPES_ARETE)} (reçu : {type_arete!r}).",
+                f"{ligne} : choisissez un type d'arête parmi "
+                f"{', '.join(TYPES_ARETE)}.",
                 champ=f'{prefixe}.type')
         if type_arete in vus:
             raise ReglageInvalide(
-                f"Le type d'arête « {type_arete} » est réglé deux fois.",
+                f"{ligne} : le type d'arête « {type_arete} » est déjà réglé "
+                "sur une autre ligne.",
                 champ=f'{prefixe}.type')
         vus.add(type_arete)
         retrait = _metres_positifs(entree.get('retrait_m'),
                                    f'{prefixe}.retrait_m',
-                                   "Retrait supplémentaire d'arête")
+                                   f"{ligne} : le retrait")
         source = str(entree.get('source') or '').strip()
         if not source:
             raise ReglageInvalide(
-                f"« {prefixe}.source » doit être renseignée : un retrait ne "
-                "se défend pas sans sa provenance.", champ=f'{prefixe}.source')
+                f"{ligne} : indiquez la source du retrait (notice, norme ou "
+                "décision), il ne se défend pas sans sa provenance.",
+                champ=f'{prefixe}.source')
         reference = entree.get('reference')
         propres.append({'type': type_arete, 'retrait_m': retrait,
                         'source': source,

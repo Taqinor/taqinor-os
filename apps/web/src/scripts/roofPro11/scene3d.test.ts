@@ -1266,7 +1266,8 @@ describe('ACAL528 — modulesDuDocument', () => {
   it('un moduleId absent du catalogue est nommé, sans quadrilatère', () => {
     const [pan] = modulesDuDocument(document({ id: 'autre', longueurMm: 2000, largeurMm: 1000 }, 'm'));
     expect(pan.quads).toEqual([]);
-    expect(pan.motif).toContain('« m »');
+    expect(pan.motif).toBe("le panneau posé n'est plus au catalogue : choisissez-le de nouveau à l'étape Panneaux");
+    expect(pan.motif).not.toContain('« m »'); // jamais l'identifiant brut seul
   });
 
   it('un pan sans géométrie posée n’a pas de ligne ; un document vide non plus', () => {

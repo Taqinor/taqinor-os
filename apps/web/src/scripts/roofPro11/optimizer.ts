@@ -109,7 +109,7 @@ import { besoinDeLaFacture, estPompage, estLePlus, noteLePlus, peindreChampBesoi
 import { type CardData, type ChiffrageAtelier, type RenderConfigOpts, type RenderSceneFn } from './types';
 import { type Ctx } from './context';
 import { besoinAutoRelu } from './cible'; // ACAL367
-import { lignesSensDePose, afficherSensDePose } from './orientationOmbre'; // ACAL552
+import { lignesSensDePose, afficherSensDePose, marquerSensDePose } from './orientationOmbre'; // ACAL552
 import { grilleSansEcartes } from './grilleRetenue'; // lot 13 (seuil) — la pose rognée est rendue, mémorisée et exportée telle que dessinée
 import { maxDuSolveur, panneauxQuiCouvrent, phraseCouvertureMax, type MaxDuToit } from './cibleProduction'; // ACAL547, ACAL1903
 import { heatmapAccessValues } from './shadingUi'; // ACAL552
@@ -1034,6 +1034,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
     renderLiveWinner(res, !hasLocks);
     updateLiveBadges(res);
     syncChips();
+    marquerSensDePose(ctx.pinned.has('orient') && ctx.sel.orient !== 'auto' ? ctx.sel.orient : null, ctx.sel.orient); // lot 20 — « Au mieux » reste le choix enfoncé
     ensurePvgisForLockedTilt(locks);
     syncProductionWindow(); // W50 — reflète le plan gagnant dans la fenêtre de production
   }
@@ -1503,9 +1504,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
   /** Puces pose/marge : la valeur du gagnant affichée pressée (verrou ou auto). */
   function syncPitchedChips(res: PitchedLiveResult) {
     const w = res.winner;
-    document.querySelectorAll<HTMLButtonElement>('[data-orient]').forEach((b) =>
-      b.setAttribute('aria-pressed', String(b.dataset.orient === w.layout)),
-    );
+    marquerSensDePose(ctx.pitchedLocks.layout ?? null, w.layout); // lot 20 — « Au mieux » reste le choix enfoncé, le sens retenu est dit à côté
     document.querySelectorAll<HTMLButtonElement>('[data-margin]').forEach((b) =>
       b.setAttribute('aria-pressed', String(b.dataset.margin === w.margin)),
     );

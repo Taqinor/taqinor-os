@@ -861,13 +861,15 @@ class RevueSchemaElectriqueTest(SimpleTestCase):
                 es.schema_electrique_du_devis(devis)
 
 
-def _envoye_avant_la_coupure(devis):
-    """``devis`` envoyé la veille de la coupure « rôle rangé » : il garde les mots-clés."""
+def _envoye_avant_la_coupure(devis, signe=True):
+    """``devis`` envoyé la veille de la coupure « rôle rangé » ; SIGNÉ électroniquement
+    (D-ACAL-194, 05/12/2026), il garde les mots-clés ; non signé, il lit les rôles."""
     from datetime import date, timedelta
 
     from apps.ventes.domain.regles_calcul import COUPURE_CLASSE_PAR_ROLE
     devis.statut, devis.regles_calcul = "envoye", 14
     devis.date_envoi = date(*COUPURE_CLASSE_PAR_ROLE) - timedelta(days=1)
+    devis.signature = object() if signe else None
     return devis
 
 
@@ -919,6 +921,11 @@ class LecteursAvalRoleRangeTest(SimpleTestCase):
         self.assertEqual(es.spec_module_du_devis(devis).pmax_wc, 0.0)
         self.assertEqual(es.spec_onduleur_du_devis(devis)[0].ac_kw, 0.0)
         self.assertFalse(es._batterie_du_devis(devis)[0])
+        # D-ACAL-194 — le même envoi d'avant, NON signé : les rôles rangés.
+        devis = _envoye_avant_la_coupure(_devis_hybride_haute_tension(), signe=False)
+        self.assertEqual(es.spec_module_du_devis(devis).pmax_wc, 715.0)
+        self.assertEqual(es.spec_onduleur_du_devis(devis)[0].ac_kw, 15.0)
+        self.assertTrue(es._batterie_du_devis(devis)[0])
 
     def test_le_produit_vivant_n_est_jamais_relu(self):
         """Les mêmes produits (rôle déclaré et fiche) sur des lignes écrites SANS

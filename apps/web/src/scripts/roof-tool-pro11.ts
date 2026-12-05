@@ -143,7 +143,7 @@ import {
   poserModuleDeDepart, ajoutDePanEnCours, monterToitGriseSousTrace, // ACAL1273, ACAL1329
 } from './roofPro11/zones';
 import { monterAlignementRangees, pavageCellulesDe, pavagePoseDe } from './roofPro11/alignementRangees'; // ACAL584
-import { motifPanVerrouille, refuserGestePente } from './roofPro11/panVerrouille'; // ACAL520, ACAL574
+import { memoireCurseur, motifPanVerrouille, refuserGestePente } from './roofPro11/panVerrouille'; // ACAL520, ACAL574, D-ACAL-196
 import { monterCotesAretes } from './roofPro11/cotesAretes'; // ACAL1328
 import { monterObjetsSite } from './roofPro11/objetsSite'; // ACAL533
 // CALX109/CALX110 câblage — le catalogue de modules de la société (`opts.modulesDisponibles`)
@@ -246,6 +246,7 @@ import { cibleDepuisCarte, phraseCible } from './roofPro11/cibleProduction'; // 
 import { majBadgesReco } from './roofPro11/recoBadges'; // ACAL562
 import { poserRetraitsPuisRecalculer } from './roofPro11/fermetureDuPan'; // ACAL562
 import { ensureMixedOrientChip } from './roofPro11/puceMixte'; // PV62
+import { marquerSensDePose } from './roofPro11/orientationOmbre'; // lot 20 — « Au mieux » reste le choix enfoncé
 
 let booted = false;
 
@@ -3098,11 +3099,9 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
       const active = useRecommended ? b.dataset.tilt === 'reco' : sel.tilt === val;
       b.setAttribute('aria-pressed', String(active));
     });
-    document.querySelectorAll<HTMLButtonElement>('[data-orient]').forEach((b) => {
-      // En mode recommandé, l'orientation panneau est « auto » par défaut.
-      const effOrient = useRecommended ? 'auto' : sel.orient;
-      b.setAttribute('aria-pressed', String(b.dataset.orient === effOrient));
-    });
+    // Lot 20 — « Au mieux » (aucun sens épinglé) reste le choix enfoncé, même quand le moteur a retenu un sens
+    // (besoin imposé ⇒ `useRecommended` faux) : ce sens est dit à côté (`data-retenu`), pas mis à la place du choix.
+    marquerSensDePose(pinned.has('orient') && sel.orient !== 'auto' ? sel.orient : null, sel.orient);
     // W1 : groupes AZIMUT et MARGE.
     document.querySelectorAll<HTMLButtonElement>('[data-azimuth]').forEach((b) => {
       b.setAttribute('aria-pressed', String(b.dataset.azimuth === sel.azimuth));
@@ -3728,9 +3727,11 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     tiltRangeEl.min = String(TILT_SWEEP_MIN);
     tiltRangeEl.max = '35';
     tiltRangeEl.step = '1';
+    const memoTilt = memoireCurseur(tiltRangeEl);
     const onTilt = () => {
-      const v = Number(tiltRangeEl.value);
-      if (!Number.isFinite(v)) return;
+      if (penteRefusee(memoTilt.remettre)) return; // D-ACAL-196 — pan verrouillé : même refus que les autres gestes de pente
+      const v = memoTilt.lire();
+      if (v === null) return;
       // W34 — le curseur VERROUILLE l'inclinaison ; les autres axes se re-résolvent
       // autour (via liveResolveFlat). PVGIS de l'inclinaison hors grille est affiné
       // en arrière-plan (ensurePvgisForLockedTilt).

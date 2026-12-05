@@ -656,11 +656,13 @@ export default function EtapePanneaux({
   useEnsoleillementALEntree(etat.soleil.carte != null, rafraichir)
   // Un clic sur une carte de taille peut faire passer le constructeur d'un sens de pose à l'autre : l'écran le dit.
   const [avant, setAvant] = useState(null)
-  const bascule = avant && etat.orientation && etat.orientation !== avant ? { de: avant, vers: etat.orientation } : null
+  // Le sens POSÉ : le sens retenu par le moteur quand le choix est « Au mieux », sinon le sens choisi.
+  const sensPose = etat.orientation === 'auto' ? (etat.sensRetenu ?? 'auto') : etat.orientation
+  const bascule = avant && sensPose && sensPose !== avant ? { de: avant, vers: sensPose } : null
   const libelleSens = (v) => SENS_DE_POSE.find((o) => o.valeur === v)?.libelle ?? v
   const gestesEcran = {
     ...g,
-    besoin: (n) => { setAvant(etat.orientation); g.besoin(n) },
+    besoin: (n) => { setAvant(sensPose); g.besoin(n) },
     orientation: (v) => { setAvant(null); g.orientation(v) },
   }
   return (
@@ -668,13 +670,17 @@ export default function EtapePanneaux({
       <ChoixModule etat={etat} entrees={servi.entrees} servis={servi.servis} lectureSeule={lectureSeule} g={g}
         departExplication={servi.departExplication} />
       <CombienDePanneaux etat={etat} servi={servi} lectureSeule={lectureSeule} g={gestesEcran} builderApi={builderApi} />
-      <RetirerUnPanneau etat={etat} lectureSeule={lectureSeule} g={g} />
       <section className="cal-pan-section">
         <h2 className="cal-pan-titre">Sens de pose</h2>
         <div data-testid="cal-panneaux-sens-pose">
           <Segmente libelle="Sens de pose" grand className="cal-segmente-pose" options={SENS_AVEC_PICTO}
             valeur={etat.orientation} onChange={(v) => { if (v !== etat.orientation) gestesEcran.orientation(v) }} />
         </div>
+        {etat.orientation === 'auto' && etat.sensRetenu && (
+          <p className="cal-pan-note" data-zone="sens-retenu" role="status">
+            {`Au mieux · ${libelleSens(etat.sensRetenu).toLowerCase()} retenu`}
+          </p>
+        )}
         {bascule && (
           <p className="cal-pan-note" data-zone="sens-bascule" role="status">
             {`Le sens de pose est passé de ${libelleSens(bascule.de)} à ${libelleSens(bascule.vers)} pour cette taille.`}
@@ -684,6 +690,9 @@ export default function EtapePanneaux({
       <PersonnaliserDisposition lectureSeule={lectureSeule} rafraichir={rafraichir} />
       <AlerteOmbre key={`${etat.ombre?.n ?? 0}-${etat.ombre?.perte ?? 0}`}ombre={etat.ombre} g={g} />
       <AvisOmbresNonComptees manque={parcours?.manque} />
+      {/* Maquette v2 : pas de bouton « Retirer un panneau » sous « Combien de panneaux ? » — il garde sa fonction (T4-X7-012)
+          mais passe en zone secondaire, SOUS « Sens de pose » que le pli de l'écran ne cache plus. */}
+      <RetirerUnPanneau etat={etat} lectureSeule={lectureSeule} g={g} />
       <SurCarte>
         <PuceResume figures={etat.figures} publiee={publieePourLaPose(servi.publiee, site)} site={site} aRefaire={servi.aRefaire} incomplete={servi.incomplete}
           partDeLaConception={servi.partDeLaConception} resultat={servi.resultat} enAttente={servi.resultatEnAttente} />

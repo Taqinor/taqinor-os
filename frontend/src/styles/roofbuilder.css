@@ -446,6 +446,15 @@
   font-size: 0.875rem;
   color: var(--rp-lune-soft);
 }
+/* Lot 20 — le panneau des zones (obstaclesUi.ts : « Zone préférée », « Gabarit réglementaire », la liste « Interdite — … »)
+   tient dans la colonne de droite : chaque pièce peut rétrécir (min-width: 0), les textes se replient, les champs
+   et la liste ne dépassent jamais la largeur du panneau. */
+.rp9-host .rp9-zone-panel { min-width: 0; max-width: 100%; }
+.rp9-host .rp9-zone-panel .rp9-btn { max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: left; }
+.rp9-host .rp9-zone-panel label { min-width: 0; max-width: 100%; flex-wrap: wrap; overflow-wrap: anywhere; }
+.rp9-host .rp9-zone-panel select.rp9-input { min-width: 0; max-width: 100%; }
+.rp9-host .rp9-zone-panel #rp9-zone-list { min-width: 0; width: 100%; }
+.rp9-host .rp9-zone-panel #rp9-zone-list li { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
 .rp9-host .rp9-priorite .rp9-input {
   width: 100%;
   max-width: 100%;

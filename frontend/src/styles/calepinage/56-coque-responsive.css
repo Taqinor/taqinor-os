@@ -336,9 +336,12 @@
     padding: 2px 10px 0; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
   .cal-coque[data-expert='0'] .cal-carte-soleil .cal-pan-legende { bottom: 76px; }
+  /* La pastille d'état (« Imagerie satellite indisponible… ») passe à la ligne dans la largeur de la carte : jamais coupée ni
+     débordante à 390 px (le texte, lui, ne change pas). */
   .cal-coque.cal-coque[data-expert='0'][data-cadre='carte']:not([data-presentation='1']) .cal-coque-statut {
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    white-space: normal; overflow-wrap: anywhere; border-radius: 16px;
   }
+  .cal-coque .cal-coque-statut #rp9-status { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
   .cal-coque .cal-panneau-etape-controle { justify-content: stretch; }
   .cal-coque .cal-panneau-etape-controle:empty { display: none; }
   .cal-coque .cal-panneau-etape[data-tiroir='1'] .cal-bouton-or-plein { height: 48px; padding: 0 14px; font-size: 0.875rem; }
@@ -524,4 +527,13 @@
   .cal-coque .cal-barre-projet .cal-barre-espace { display: none; }
   .cal-coque .cal-projet-sous-titre { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .cal-coque .cal-barre-enregistrement, .cal-coque .cal-etat-ok { white-space: nowrap; flex: none; }
+}
+
+/* Lot 20 — étape Électrique : la bulle de la barre (« Chaînes formées, mais à revoir », jusqu'à 144 px) et la pastille d'état
+   du constructeur (#rp9-status, « Imagerie satellite indisponible ») se recouvraient. Tant que la bulle est là, la pastille
+   monte au-dessus d'elle (empilement) ; la bulle est bornée et défile au-delà, elle ne grandit plus vers la pastille. */
+.cal-coque[data-etape='electrique'] .cel-barre-message { max-height: 9rem; overflow-y: auto; }
+.cal-coque.cal-coque.cal-coque[data-etape='electrique']:has(.cel-barre-message) .cal-coque-statut { bottom: calc(28px + 44px + 8px + 9rem + 16px + 8px); }
+@media (max-width: 820px) {
+  .cal-coque.cal-coque.cal-coque[data-etape='electrique']:has(.cel-barre-message) .cal-coque-statut { bottom: calc(96px + 44px + 8px + 9rem + 16px + 8px); }
 }

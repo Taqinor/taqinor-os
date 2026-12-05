@@ -392,6 +392,8 @@ export default function PhotoSiteCalage({ calepinageId: idPropose, documentVivan
   // ACAL529 — carte → photo : les modules du document projetés sur la photo calée (rendu seul, rien n'est écrit).
   const pansModules = modulesDuDocument(doc.document)
   const nbModules = pansModules.reduce((n, pan) => n + pan.quads.length, 0)
+  // Des modules sont posés mais le moteur n'a pu les dessiner : on dit pourquoi (motif du moteur), pas « aucun module ».
+  const motifsModules = [...new Set(pansModules.map((pan) => pan.motif).filter(Boolean))]
   const coinsCalage = photo?.calage?.coins
   useEffect(() => {
     const image = imageRef.current
@@ -652,7 +654,7 @@ export default function PhotoSiteCalage({ calepinageId: idPropose, documentVivan
           )}
           {photo.calage && nbModules === 0 && (
             <p className="mt-2 text-sm text-muted-foreground" data-testid="cal-photo-sur-photo-vide">
-              Aucun module posé à projeter.
+              {motifsModules.length ? `${motifsModules.join(' ; ')}.`.replace(/^./, (c) => c.toUpperCase()) : 'Aucun module posé à projeter.'}
             </p>
           )}
           {photo.calage && nbModules > 0 && (

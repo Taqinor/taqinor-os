@@ -64,7 +64,9 @@
 .cel-onduleur { order: 1; }
 .cel-pret-bons { order: 2; }
 .cel-schema { order: 3; }
-.cel-avances { order: 4; }
+/* Le sélecteur de batterie (absent de la maquette) est en zone secondaire : sous le Schéma, avant les réglages avancés. */
+.cel-batterie { order: 4; }
+.cel-avances { order: 5; }
 .cel-pret-carte {
   display: flex;
   flex-direction: column;
@@ -527,8 +529,9 @@
   line-height: 1.45;
 }
 .csch-info svg { flex: none; margin-top: 2px; color: var(--cal-lien); }
-.csch-pied { display: flex; flex-direction: column; gap: 8px; }
-.csch-pied-messages p { margin: 0; font-size: 0.75rem; color: var(--cal-refus); }
+.csch-pied { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+/* Lot 20 — un refus long (« Norme électrique… ») se replie dans la largeur du panneau au lieu d'être rogné à droite. */
+.csch-pied-messages p { margin: 0; font-size: 0.75rem; color: var(--cal-refus); overflow-wrap: anywhere; }
 /* Ce n'est pas une erreur (« il manque le calcul ») : une note discrète, pas du texte rouge. */
 .csch-pied-note p { color: var(--cal-texte-2); }
 .csch-pied-boutons { display: flex; gap: 8px; }
