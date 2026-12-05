@@ -227,6 +227,10 @@ COUPURE_PROTECTION_FICHE = (2026, 11, 28)
 #: À DÉPLOYER LE 02/12/2026 : si le déploiement glisse, reporter cette date au
 #: jour du déploiement — un devis envoyé entre la coupure et le déploiement
 #: changerait de dessin après coup (nouvel ATS, nouveau compteur, schéma en blocs).
+#: D-ACAL-194 (fondateur 05/12/2026) : coupure RETIRÉE — tout devis, envoyé
+#: compris, dessine l'ATS, nomme « Compteur SRM » et reçoit le schéma en blocs ;
+#: la date ne reconnaît plus qu'un devis SIGNÉ électroniquement avant
+#: :data:`RETRAIT_COUPURES_LE` et envoyé avant elle.
 COUPURE_SCHEMA_ATS_SRM = (2026, 12, 2)
 #: Fondateur 03/12/2026 (« change the acompte before visit in the erp
 #: quotes ») : le bloc « Prochaines étapes » du devis annonce la VISITE
@@ -365,12 +369,13 @@ def schema_ats_srm_ouvert(devis) -> bool:
     l'ATS (options avec batterie) et le « Compteur SRM » ? Voir
     :data:`COUPURE_SCHEMA_ATS_SRM`. Choisit AUSSI le dessin de l'annexe PV46
     (fondateur 02/12/2026) : ouvert, le schéma en blocs du calepinage
-    (``core/electrique/schema_blocs_svg``) ; envoyé avant, l'ancien dessin,
-    octet pour octet (``electrical_service._rendre_schema_de_l_annexe``). Pas
-    de drapeau de rendu : le dessin changé (``sld_svg``) entre lui-même dans
+    (``core/electrique/schema_blocs_svg``) ; envoyé avant et signé
+    électroniquement avant :data:`RETRAIT_COUPURES_LE` (D-ACAL-194), l'ancien
+    dessin, octet pour octet (``electrical_service._rendre_schema_de_l_annexe``).
+    Pas de drapeau de rendu : le dessin changé (``sld_svg``) entre lui-même dans
     l'empreinte des données du PDF des seuls devis ouverts."""
-    return _ouvert_aux_nouveaux_rendus(devis, REGLES_POSE_REELLE_2111,
-                                       COUPURE_SCHEMA_ATS_SRM)
+    return _ouvert_hors_signature_anterieure(devis, REGLES_POSE_REELLE_2111,
+                                             COUPURE_SCHEMA_ATS_SRM)
 
 
 def visite_avant_signature_ouverte(devis) -> bool:

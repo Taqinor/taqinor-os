@@ -608,7 +608,8 @@ class SchemaElectriqueNouveauxRendusTests(SimpleTestCase):
     def test_02_12_ats_et_compteur_srm_ouverts_le_jour_meme_de_la_decision(self):
         """Fondateur 02/12/2026 — l'ATS et « Compteur SRM » : brouillon et envoi
         DU JOUR de la décision ouverts (les deux devis envoyés ce jour-là au
-        client qui l'a soulevée), envoyé la veille fermé ; niveau courant inchangé."""
+        client qui l'a soulevée) ; niveau courant inchangé. D-ACAL-194 : envoyé
+        la veille non signé ouvert ; signé électroniquement avant le retrait fermé."""
         from apps.ventes.domain import regles_calcul as rc
         self.assertEqual(rc.COUPURE_SCHEMA_ATS_SRM, (2026, 12, 2))
         self.assertEqual(rc.REGLES_COURANTES, rc.REGLES_SENSIBILITES_1911)
@@ -618,9 +619,12 @@ class SchemaElectriqueNouveauxRendusTests(SimpleTestCase):
         self.assertTrue(rc.schema_ats_srm_ouvert(self._devis(statut='brouillon')))
         self.assertTrue(rc.schema_ats_srm_ouvert(self._devis(envoi=jour)))
         self.assertTrue(rc.schema_ats_srm_ouvert(self._devis(envoi=veille, regles=15)))
-        self.assertFalse(rc.schema_ats_srm_ouvert(self._devis(envoi=veille)))
+        self.assertTrue(rc.schema_ats_srm_ouvert(self._devis(envoi=veille)))
+        self.assertTrue(rc.schema_ats_srm_ouvert(self._devis(statut='accepte', creation=veille)))
+        self.assertFalse(rc.schema_ats_srm_ouvert(self._devis(envoi=veille, signe=True)))
         self.assertFalse(rc.schema_ats_srm_ouvert(
-            self._devis(statut='accepte', creation=veille)))
+            self._devis(statut='accepte', creation=veille, signe=True)))
+        self.assertTrue(rc.schema_ats_srm_ouvert(self._devis(envoi=jour, signe=True)))
 
     def test_drapeau_seulement_dans_le_cas_ouvert_et_avec_l_annexe(self):
         from apps.ventes.domain.regles_calcul import (
