@@ -129,7 +129,10 @@ def _dossiers_en_retard(leads, visites_base, company, aujourd_hui):
             'technicien': None, 'depuis': ref.isoformat(),
             'jours': (aujourd_hui - ref).days,
             'url': f'/crm/leads/{lead.id}'})
-    retards.sort(key=lambda r: (-r['jours'], r['lead_id']))
+    # Correction T2 — les retards de VISITE passent avant les leads sans visite
+    # (la liste servie est plafonnée) ; chacun du plus ancien au plus récent.
+    retards.sort(key=lambda r: (r['type'] == 'lead_sans_visite', -r['jours'],
+                                r['lead_id']))
     return retards
 
 

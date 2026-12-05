@@ -16,6 +16,7 @@ Ce que le test prouve :
 import datetime
 import json
 from pathlib import Path
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
@@ -27,6 +28,7 @@ from apps.crm import stages
 from apps.crm.models import Client, Lead
 from apps.roles.models import Role
 from apps.ventes.models import Devis
+from apps.visites import selectors_delais
 from apps.visites.models import VisiteTerrain
 from authentication.models import Company
 
@@ -312,3 +314,14 @@ class DelaisVisitesTests(TestCase):
         self.assertEqual(
             [r['lead_id'] for r in resp.data['en_retard']
              if r['type'] == 'validee_sans_devis'], [leads['vivant'].id])
+
+    def test_plafond_retards_de_visite_avant_leads_sans_visite(self):
+        self._lead('Ancien sans visite', 60)
+        lead = self._lead('Visite a valider', 15)
+        self._visite(lead, cree=_il_y_a(14), statut='terminee',
+                     realisee=_il_y_a(10))
+        with patch.object(selectors_delais, 'LIMITE_LIGNES_EN_RETARD', 1):
+            resp = self._get()
+        self.assertEqual([r['type'] for r in resp.data['en_retard']],
+                         ['visite_non_validee'])
+        self.assertEqual(resp.data['en_retard_total'], 2)
