@@ -271,6 +271,55 @@ class AucunJargonDansLeRapportTest(unittest.TestCase):
         self.assertEqual(self.CHEMIN.findall(texte), [])
         self.assertIsNone(self.MODULE.search(texte))
 
+    # ACAL1656 — les trois formes que la garde ci-dessus ne voyait pas : un
+    # chemin pointé à DEUX segments (« FicheTechnique.x »), un identifiant en
+    # soulignés (« dem_pvgis ») et un code de tâche (« CALX146 »).
+    DEUX_SEGMENTS = re.compile(r'(?<![\w./@-])[A-Za-z_][A-Za-z0-9_]+\.[A-Za-z_][A-Za-z0-9_]+')
+    EN_SOULIGNES = re.compile(r'(?<![\w-])[A-Za-z][A-Za-z0-9]*(?:_[A-Za-z0-9]+)+(?![\w-])')
+    CODE_TACHE = re.compile(r'(?:ACAL|CALX|CAL)[ -]?\d+')
+
+    @classmethod
+    def formes_techniques(cls, texte):
+        """Les formes internes lues dans un texte rendu (adresses web exclues :
+        une source publiée s'imprime telle quelle)."""
+        texte = re.sub(r'https?://\S+', ' ', texte)
+        return [m.group(0) for motif in (cls.DEUX_SEGMENTS, cls.EN_SOULIGNES,
+                                         cls.CODE_TACHE)
+                for m in motif.finditer(texte)]
+
+    def test_acal1656_la_garde_voit_les_trois_formes(self):
+        for brut in ('FicheTechnique.degradation_annuelle_pct', 'dem_pvgis',
+                     'core.calepinage.soleil (CALX146)', 'niveau_irradiance'):
+            with self.subTest(brut=brut):
+                self.assertTrue(self.formes_techniques('x %s y' % brut))
+        self.assertEqual(self.formes_techniques(
+            'Voir https://www.pvsyst.com/help/a_b.html et 1.5 m².an, p.ex.'), [])
+
+    def test_acal1656_aucun_code_interne_sur_le_resultat_reel(self):
+        from apps.calepinage.services.etapes.iam import REFERENCE
+
+        res = resultat()
+        res['meteo']['horizon'] = {'origine': 'dem_pvgis', 'hauteur_max_deg': 8.5}
+        res['avertissements'] = [
+            'Non renseigné(s) : FicheTechnique.degradation_annuelle_pct.']
+        part_iam = 0.4
+        etapes = res['cascade']['etapes']
+        etapes.append({
+            'etape': 'iam', 'libelle': 'Angle d’incidence', 'perte_pct': part_iam,
+            'kwh_avant': 1000.0, 'kwh_apres': 988.0, 'motif_omission': '',
+            'source': 'texte', 'reference': REFERENCE,
+            'entree': {'modele': 'fresnel'}})
+        etapes.append({
+            'etape': 'niveau_irradiance', 'libelle': '', 'perte_pct': None,
+            'kwh_avant': 988.0, 'kwh_apres': None, 'source': '',
+            'motif_omission': 'Champ manquant : « FicheTechnique.degradation_annuelle_pct »'})
+        page = html_du_rapport(NU, resultat=res, site=SITE, identite=IDENTITE,
+                               styles=STYLES, paginer=False)
+        texte = re.sub(r'<style.*?</style>|<[^>]+>', ' ', page, flags=re.S)
+        self.assertIn('modèle de terrain de PVGIS', texte)
+        self.assertIn('Fresnel', texte)
+        self.assertEqual(self.formes_techniques(texte), [])
+
 
 class PompageTest(unittest.TestCase):
     """ACAL834 — le pompage enregistré, imprimé tel que servi."""
@@ -809,7 +858,7 @@ class PagesDixOnzeTest(unittest.TestCase):
         self.assertGreater(len(lignes), 4)  # le long motif est réparti
         for ligne in lignes:
             self.assertLessEqual(len(ligne), CARACTERES_LIGNE + len(' kWh'), ligne)
-        self.assertIn('6 380,0 kWh', self._svg())
+        self.assertIn('6 380 kWh', self._svg())
 
     def test_schema_et_table_tiennent_dans_la_page(self):
         from apps.calepinage.services.rapport.pertes import CSS_SECTION
