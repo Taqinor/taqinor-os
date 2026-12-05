@@ -13,18 +13,21 @@ const STATUT_DEVIS_LABEL = STATUT_DEVIS_LABELS
 
 // AVIS56 — `onWhatsapp` ouvre les messages rédigés (dialogue) : plus de wa.me nu.
 // AVIS57 — liens de contact ≥ 48 px de haut.
-export default function VisiteClientDevisPanel({ clientPanel, devis, onWhatsapp }) {
+// AVIS324 — `sansContact` : l'en-tête de la visite porte déjà le nom et l'UNIQUE
+// jeu Appeler / Itinéraire / WhatsApp ; le panneau n'en garde que l'adresse.
+export default function VisiteClientDevisPanel({ clientPanel, devis, onWhatsapp, sansContact = false }) {
   if (!clientPanel) return null
   const joignable = !!(clientPanel.whatsapp || clientPanel.telephone)
-  const lien = 'inline-flex min-h-12 items-center text-primary underline'
+  const lien = 'inline-flex min-h-12 items-center font-medium text-foreground underline'
   const maps = mapsUrl(clientPanel.gps_lat, clientPanel.gps_lng)
 
   return (
     <Card className="mb-3 p-3 text-sm" data-testid="visite-client-devis-panel">
-      <p className="font-medium">{clientPanel.lead_nom}</p>
+      {!sansContact && <p className="font-medium">{clientPanel.lead_nom}</p>}
       <p className="text-muted-foreground">
         {[clientPanel.adresse, clientPanel.ville].filter(Boolean).join(', ')}
       </p>
+      {!sansContact && (
       <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
         {clientPanel.telephone && (
           <a href={`tel:${clientPanel.telephone}`} className={lien}>
@@ -42,6 +45,7 @@ export default function VisiteClientDevisPanel({ clientPanel, devis, onWhatsapp 
           </a>
         )}
       </div>
+      )}
 
       {Array.isArray(devis) && devis.length > 0 && (
         <div className="mt-3 space-y-2 border-t border-border pt-2">

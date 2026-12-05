@@ -2,8 +2,10 @@
 // (règle maison), et affiche l'erreur SERVEUR sous le champ fautif exact
 // (PATCH .../mesures/ -> 400 {erreurs:{champ:message}}).
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { createMemoryRouter, Link, RouterProvider } from 'react-router-dom'
+import { ConfirmProvider } from '../../providers/ConfirmProvider'
 
 const { patchVisiteMesures } = vi.hoisted(() => ({ patchVisiteMesures: vi.fn() }))
 vi.mock('../../api/visitesApi', () => ({
@@ -251,5 +253,136 @@ describe('VisiteMesuresForm — AVIS53 (valeur peu plausible)', () => {
     )
     expect(screen.getByLabelText(/Longueur de la zone utile/i).className).toMatch(/min-h-12/)
     expect(screen.getByLabelText(/Toit plat/i).closest('label').className).toMatch(/min-h-12/)
+  })
+})
+
+// AVIS328 — mesures en un toucher, sans question inutile.
+describe('VisiteMesuresForm — AVIS328 (Oui / Non en boutons, champs sans objet)', () => {
+  const pompe = (valeurs) => render(
+    <VisiteMesuresForm visiteId={7} categorie="pompe_existante" libelle="Pompe" gabarit="point_eau" valeurs={valeurs} onSaved={() => {}} />,
+  )
+
+  it('« Non » à « Une pompe est-elle déjà installée ? » masque les champs de la pompe actuelle', async () => {
+    const user = userEvent.setup()
+    pompe({ pompe_presente: true })
+    expect(screen.getByLabelText('Type de la pompe actuelle')).toBeInTheDocument()
+    const question = screen.getByRole('group', { name: 'Une pompe est-elle déjà installée ?' })
+    await user.click(within(question).getByRole('button', { name: 'Non' }))
+    expect(within(question).getByRole('button', { name: 'Non' })).toHaveAttribute('aria-pressed', 'true')
+    for (const libelle of ['Type de la pompe actuelle', /Puissance de la pompe actuelle/, /Tension de la pompe actuelle/,
+      'Alimentation de la pompe actuelle']) {
+      expect(screen.queryByLabelText(libelle)).not.toBeInTheDocument()
+    }
+  })
+
+  it('tri-état : « Oui » / « Non » en boutons ≥ 48 px, « Effacer » revient à « pas encore relevé »', async () => {
+    const user = userEvent.setup()
+    render(<VisiteMesuresForm visiteId={7} categorie="local_onduleur" libelle="Local" valeurs={{}} onSaved={() => {}} />)
+    const groupe = screen.getByRole('group', { name: 'Local abrité' })
+    expect(groupe).toHaveTextContent('pas encore relevé')
+    const oui = within(groupe).getByRole('button', { name: 'Oui' })
+    expect(oui.className).toMatch(/min-h-12/)
+    expect(within(groupe).getByRole('button', { name: 'Non' }).className).toMatch(/min-h-12/)
+    await user.click(oui)
+    expect(oui).toHaveAttribute('aria-pressed', 'true')
+    await user.click(within(groupe).getByRole('button', { name: 'Effacer' }))
+    expect(oui).toHaveAttribute('aria-pressed', 'false')
+    expect(groupe).toHaveTextContent('pas encore relevé')
+    expect(screen.queryByRole('combobox', { name: 'Local abrité' })).not.toBeInTheDocument()
+  })
+
+  it('« Débit non mesurable » coché (case AVANT le champ) : « Débit mesuré » désactivé et vidé', async () => {
+    const user = userEvent.setup()
+    render(
+      <VisiteMesuresForm visiteId={7} categorie="point_eau" libelle="Point d'eau" gabarit="point_eau"
+        valeurs={{ debit_mesure_m3h: 12 }} onSaved={() => {}} />,
+    )
+    const debit = screen.getByLabelText(/^Débit mesuré/)
+    const caseDebit = screen.getByRole('checkbox', { name: 'Débit non mesurable sur place' })
+    expect(caseDebit.compareDocumentPosition(debit) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    await user.click(caseDebit)
+    expect(debit).toBeDisabled()
+    expect(debit).toHaveValue(null)
+    await user.click(screen.getByRole('checkbox', { name: 'Niveau non mesurable sur place' }))
+    expect(screen.getByLabelText(/^Niveau statique/)).toBeDisabled()
+  })
+
+  it('CV et kW : UNE question, conversion affichée, aucune valeur écrite à la place du technicien', async () => {
+    const user = userEvent.setup()
+    pompe({ pompe_presente: true })
+    const groupe = screen.getByRole('group', { name: 'Puissance de la pompe (l’une ou l’autre)' })
+    await user.type(within(groupe).getByLabelText(/Puissance de la pompe actuelle/), '7.5')
+    expect(groupe).toHaveTextContent('≈ 5,5 kW')
+    expect(within(groupe).getByLabelText(/Puissance plaque/)).toHaveValue(null)
+  })
+
+  it('« Débit autorisé (L/s) » : conversion en m³/h affichée à côté', async () => {
+    const user = userEvent.setup()
+    render(
+      <VisiteMesuresForm visiteId={7} categorie="administratif" libelle="Administratif" gabarit="point_eau" valeurs={{}} onSaved={() => {}} />,
+    )
+    await user.type(screen.getByLabelText(/Débit autorisé/), '2')
+    expect(screen.getByText('≈ 7,2 m³/h')).toBeInTheDocument()
+  })
+})
+
+// AVIS327 — des mesures tapées ne se perdent jamais en quittant la visite.
+describe('VisiteMesuresForm — AVIS327 (enregistrement à la sortie du champ)', () => {
+  const monter = () => {
+    const router = createMemoryRouter([
+      {
+        path: '/visites/49',
+        element: (
+          <>
+            <VisiteMesuresForm visiteId={49} categorie="toiture" libelle="Toiture" valeurs={{}} onSaved={() => {}} />
+            <Link to="/ma-journee">Ma journée</Link>
+          </>
+        ),
+      },
+      { path: '/ma-journee', element: <p>Page Ma journée</p> },
+    ], { initialEntries: ['/visites/49'] })
+    return render(<ConfirmProvider><RouterProvider router={router} /></ConfirmProvider>)
+  }
+
+  it('10 / 6 / 20 puis « Ma journée » : une écriture par champ quitté, la dernière porte les trois valeurs', async () => {
+    patchVisiteMesures.mockResolvedValue({ data: {} })
+    const user = userEvent.setup()
+    monter()
+    await user.type(screen.getByLabelText(/Longueur de la zone utile/i), '10')
+    await user.click(screen.getByLabelText(/Largeur de la zone utile/i))
+    await user.keyboard('6')
+    await user.click(screen.getByLabelText(/^Pente/i))
+    await user.keyboard('20')
+    await user.click(screen.getByRole('link', { name: 'Ma journée' }))
+    // Jamais une requête par frappe (5 frappes, 3 champs quittés).
+    await vi.waitFor(() => expect(patchVisiteMesures).toHaveBeenCalledTimes(3))
+    expect(patchVisiteMesures.mock.calls[2][2]).toMatchObject({ longueur_m: 10, largeur_m: 6, pente_deg: 20 })
+  })
+
+  it('écriture encore en cours au moment de quitter : « Mesures non enregistrées — Rester / Quitter quand même »', async () => {
+    patchVisiteMesures.mockReturnValue(new Promise(() => {}))
+    const user = userEvent.setup()
+    monter()
+    await user.type(screen.getByLabelText(/Longueur de la zone utile/i), '10')
+    await user.click(screen.getByRole('link', { name: 'Ma journée' }))
+    expect(await screen.findByText('Mesures non enregistrées')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Rester' }))
+    expect(screen.getByLabelText(/Longueur de la zone utile/i)).toHaveValue(10)
+    await user.click(screen.getByRole('link', { name: 'Ma journée' }))
+    await user.click(await screen.findByRole('button', { name: 'Quitter quand même' }))
+    expect(await screen.findByText('Page Ma journée')).toBeInTheDocument()
+  })
+
+  it('démontage sans sortie du champ : la saisie part quand même (même écriture, file comprise)', async () => {
+    patchVisiteMesures.mockResolvedValue({ data: {} })
+    const user = userEvent.setup()
+    const vue = render(
+      <VisiteMesuresForm visiteId={49} categorie="toiture" libelle="Toiture" valeurs={{}} onSaved={() => {}} />,
+    )
+    await user.type(screen.getByLabelText(/Longueur de la zone utile/i), '10')
+    expect(patchVisiteMesures).not.toHaveBeenCalled()
+    vue.unmount()
+    await vi.waitFor(() => expect(patchVisiteMesures).toHaveBeenCalledTimes(1))
+    expect(patchVisiteMesures.mock.calls[0][2]).toMatchObject({ longueur_m: 10 })
   })
 })

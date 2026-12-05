@@ -85,6 +85,19 @@ describe('VisiteClientDevisPanel — AVIS56/AVIS57 (contact)', () => {
     expect(onWhatsapp).toHaveBeenCalledTimes(1)
   })
 
+  it('AVIS324 — liens de contact lisibles au soleil (plus de text-primary) ; `sansContact` : ni nom ni liens', () => {
+    const { unmount } = render(<VisiteClientDevisPanel clientPanel={CLIENT_PANEL} devis={[]} onWhatsapp={() => {}} />)
+    screen.getAllByRole('link').forEach((a) => expect(a.className).not.toContain('text-primary'))
+    expect(screen.getByRole('button', { name: 'WhatsApp' }).className).not.toContain('text-primary')
+    unmount()
+    render(<VisiteClientDevisPanel clientPanel={CLIENT_PANEL} devis={[]} onWhatsapp={() => {}} sansContact />)
+    const panneau = screen.getByTestId('visite-client-devis-panel')
+    expect(panneau).not.toHaveTextContent('Client Démo')
+    expect(screen.queryAllByRole('link')).toHaveLength(0)
+    expect(screen.queryByRole('button', { name: 'WhatsApp' })).not.toBeInTheDocument()
+    expect(panneau).toHaveTextContent('Quartier Démo, Bouskoura')
+  })
+
   it('sans onWhatsapp : pas de bouton', () => {
     render(<VisiteClientDevisPanel clientPanel={CLIENT_PANEL} devis={[]} />)
     expect(screen.queryByRole('button', { name: 'WhatsApp' })).not.toBeInTheDocument()

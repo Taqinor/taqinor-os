@@ -168,8 +168,10 @@ async function mesuresParEcran(p) {
   await loc.getByLabel(/^Hauteur du mur libre/).fill('250')
   await loc.getByLabel(/^Profondeur de dégagement/).fill('80')
   await loc.getByLabel(/^Distance au tableau électrique/).fill('5')
-  await choisir(loc, p, 'Local abrité', 'Oui')
-  await choisir(loc, p, 'Local ventilé', 'Oui')
+  // AVIS328 — Oui / Non en boutons (plus de liste déroulante).
+  await loc.getByRole('group', { name: 'Local abrité' }).getByRole('button', { name: 'Oui' }).click()
+  // AVIS328 — Oui / Non en boutons (plus de liste déroulante).
+  await loc.getByRole('group', { name: 'Local ventilé' }).getByRole('button', { name: 'Oui' }).click()
   await enregistrer(loc, 'local_onduleur')
 }
 

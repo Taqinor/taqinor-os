@@ -74,7 +74,8 @@ describe('MaJourneePage — VTA9/VTA12', () => {
     expect(await screen.findByText('Client Démo')).toBeInTheDocument()
     expect(screen.getByText(/Quartier Démo, Bouskoura/)).toBeInTheDocument()
     // `manquants_count` vient du serveur — l'écran l'affiche, il ne le calcule pas.
-    expect(screen.getByText('3 manquant(s)')).toBeInTheDocument()
+    // AVIS323 — l'avancement se lit « 17/20 points » (points_faits/points_total servis).
+    expect(screen.getByText('17/20 points')).toBeInTheDocument()
     expect(screen.getByText(/1 visite en retard/)).toBeInTheDocument()
   })
 
@@ -90,10 +91,11 @@ describe('MaJourneePage — VTA9/VTA12', () => {
   it('propose un lien de navigation quand le lead a des coordonnées', async () => {
     rendre()
     await screen.findByText('Client Démo')
-    const geo = screen.getByRole('link', { name: /Y aller/i })
+    // AVIS323 — UNE seule commande d'itinéraire par carte (plus « Y aller » + « Google Maps »).
+    const geo = screen.getByRole('link', { name: /Itinéraire/i })
     expect(geo).toHaveAttribute('href', expect.stringContaining('geo:33.4589,-7.6528'))
-    expect(screen.getByRole('link', { name: /Google Maps/i }))
-      .toHaveAttribute('href', expect.stringContaining('33.4589,-7.6528'))
+    expect(screen.queryByRole('link', { name: /Google Maps/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /Y aller/i })).not.toBeInTheDocument()
   })
 
   it('progression : « En route » puis « Arrivé », horodatages SERVEUR affichés', async () => {
@@ -301,5 +303,60 @@ describe('MaJourneePage — AVIS59 (titre de la journée en français)', () => {
     await screen.findByText('Client Démo')
     expect(screen.getByText('Visites du samedi 5 décembre')).toBeInTheDocument()
     expect(screen.queryByText(/2026-12-05/)).not.toBeInTheDocument()
+  })
+})
+
+/* AVIS323 — « Ma journée » se lit d'un coup d'œil. */
+describe('MaJourneePage — AVIS323 (lecture d’un coup d’œil)', () => {
+  const V = JOURNEE.visites[0]
+  const TROIS = [
+    { ...V, id: 1, lead_nom: 'Benali', heure_debut: '09:00', statut: 'brouillon', gabarit: 'toiture', points_faits: 0, points_total: 20, manquants_count: 20 },
+    { ...V, id: 2, lead_nom: 'Tazi', heure_debut: '11:00', statut: 'brouillon', gabarit: 'toiture', en_route_le: '2026-09-14T12:26:00Z' },
+    { ...V, id: 3, lead_nom: 'Ferme Ouled', heure_debut: '14:30', statut: 'brouillon', gabarit: 'point_eau' },
+    { ...V, id: 4, lead_nom: 'Fini', heure_debut: '08:00', statut: 'terminee', gabarit: 'toiture' },
+  ]
+  beforeEach(() => {
+    vi.clearAllMocks()
+    getMaJournee.mockResolvedValue({ data: { ...JOURNEE, visites: TROIS } })
+  })
+  const carte = (id) => screen.getByTestId(`journee-visite-${id}`)
+
+  it('« Prévue » / « En route depuis HH:MM », jamais « Brouillon »', async () => {
+    rendre()
+    await screen.findByText('Benali')
+    expect(carte(1)).toHaveTextContent('Prévue')
+    expect(carte(2).textContent).toMatch(/En route depuis \d{2}:\d{2}/)
+    expect(screen.queryByText(/Brouillon/)).not.toBeInTheDocument()
+  })
+
+  it('une seule commande d’itinéraire par carte, aucune sur la visite terminée', async () => {
+    rendre()
+    await screen.findByText('Benali')
+    for (const id of [1, 2, 3]) {
+      expect(carte(id).querySelectorAll('a[href^="geo:"]')).toHaveLength(1)
+      expect(carte(id).textContent).not.toMatch(/Google Maps|Y aller/)
+    }
+    expect(carte(4).querySelectorAll('a')).toHaveLength(0)
+  })
+
+  it('la prochaine visite porte seule l’action principale (≥ 56 px)', async () => {
+    rendre()
+    await screen.findByText('Benali')
+    const grand = (id) => [...carte(id).querySelectorAll('button')].filter((b) => b.className.includes('min-h-14'))
+    expect(grand(1).length).toBeGreaterThan(0)
+    expect(grand(2)).toHaveLength(0)
+    expect(grand(3)).toHaveLength(0)
+  })
+
+  it('type de visite et « 0/20 points » ; la terminée passe en dernier', async () => {
+    rendre()
+    await screen.findByText('Benali')
+    expect(carte(1)).toHaveTextContent('Résidentiel · toiture')
+    expect(carte(3)).toHaveTextContent('Agricole · pompage')
+    expect(carte(1)).toHaveTextContent('0/20 points')
+    expect(carte(1)).not.toHaveTextContent('manquant')
+    const ids = screen.getAllByTestId(/^journee-visite-/).map((c) => c.getAttribute('data-testid'))
+    expect(ids).toEqual(['journee-visite-1', 'journee-visite-2', 'journee-visite-3', 'journee-visite-4'])
+    expect(carte(4).className).toContain('opacity-')
   })
 })
