@@ -1,0 +1,115 @@
+# TEMPORAIRE (05/12/2026) - bascule 15c : recapture SUR UN RUNNER des 21 goldens
+# golden/conception/ au niveau de regles 15. Les fichiers regeneres sortent en artefact ;
+# relus avant commit. Supprime dans un commit separe, apres celui des goldens.
+name: zz-scratch-recapture-goldens-niveau15
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [dev-niveau15]
+
+concurrency:
+  group: zz-scratch-recapture-goldens-niveau15
+  cancel-in-progress: true
+
+jobs:
+  ci-image-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image: ${{ steps.tag.outputs.image }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Calculer les etiquettes des images
+        id: tag
+        run: bash .github/ci-image/tag.sh "${{ github.repository }}" >> "$GITHUB_OUTPUT"
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: L'image est-elle deja publiee ?
+        id: exists
+        run: |
+          if docker manifest inspect "${{ steps.tag.outputs.image }}" >/dev/null 2>&1; then
+            echo "backend=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "backend=false" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: docker/setup-buildx-action@v3
+        if: ${{ steps.exists.outputs.backend != 'true' }}
+      - name: Construire et pousser ci-backend si elle manque
+        if: ${{ steps.exists.outputs.backend != 'true' }}
+        uses: docker/build-push-action@v6
+        with:
+          context: backend/django_core
+          file: .github/ci-image/Dockerfile
+          push: true
+          tags: ${{ steps.tag.outputs.image }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          provenance: false
+
+  goldens-backend:
+    needs: ci-image-check
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      packages: read
+    defaults:
+      run:
+        shell: bash
+    container:
+      image: ${{ needs.ci-image-check.outputs.image }}
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+    services:
+      redis:
+        image: mirror.gcr.io/library/redis:7.4-alpine
+        ports:
+          - 6379:6379
+    env:
+      DJANGO_SETTINGS_MODULE: erp_agentique.settings.dev
+      DJANGO_SECRET_KEY: ci-only-secret-key-not-used-in-production
+      DJANGO_DEBUG: 'True'
+      DB_NAME: erp_db
+      DB_USER: erp_user
+      DB_PASSWORD: ci_password
+      DB_HOST: localhost
+      DB_PORT: '5432'
+      REDIS_HOST: redis
+      REDIS_PORT: '6379'
+      DB_STATEMENT_TIMEOUT_MS: '600000'
+      MINIO_ENDPOINT: localhost:9000
+      MINIO_ROOT_USER: erp_admin
+      MINIO_ROOT_PASSWORD: erp_minio_password
+      MINIO_BUCKET_PDF: erp-pdf
+      MINIO_BUCKET_UPLOADS: erp-uploads
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/backend-env
+        with:
+          testdb-cache-into: test_erp_db
+          prebuilt-image: 'true'
+          testdb-save: 'false'
+      - name: Recapturer les goldens de conception au niveau 15 (UPDATE_GOLDEN=1)
+        working-directory: backend/django_core
+        run: |
+          UPDATE_GOLDEN=1 python manage.py test \
+            apps.ventes.tests.test_conception_lead \
+            -v 1 --keepdb 2>&1 | tee /tmp/goldens_conception.log || true
+          echo "===== RESUME"; grep -E "^(FAIL|ERROR):|^Ran |^OK|^FAILED" /tmp/goldens_conception.log | sort | uniq -c | head -60
+          cp /tmp/goldens_conception.log apps/ventes/tests/golden/conception/zz-recapture.log
+          git config --global --add safe.directory "$GITHUB_WORKSPACE" || true
+          git status --short -- apps/ventes/tests/golden/conception/
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: goldens-conception-niveau15
+          path: backend/django_core/apps/ventes/tests/golden/conception/
+          retention-days: 3
