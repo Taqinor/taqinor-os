@@ -237,10 +237,31 @@ export function installerVidageAuPremierPlan({ vider = viderFilesVisites } = {})
   const auReseau = () => { vider() }
   document.addEventListener('visibilitychange', auPremierPlan)
   window.addEventListener('online', auReseau)
+  // AVIS49 — démarrage à froid : la page s'ouvre déjà en ligne, aucun événement ne
+  // viendra ; on vide UNE fois à l'installation (T1-F1-012).
+  if (enLigne()) vider()
   return () => {
     document.removeEventListener('visibilitychange', auPremierPlan)
     window.removeEventListener('online', auReseau)
   }
+}
+
+/**
+ * AVIS49 — ops du module `visites` encore en file pour UNE visite (relues dans la file
+ * persistée, démarrage à froid compris), dans l'ordre des gestes. Contrat lu par AVIS51 :
+ * `[{ clientOpId, opType, payload, serverError }]` — `serverError` = message du refus
+ * serveur, `null` tant que l'op attend simplement son envoi. Ne lève jamais.
+ */
+export async function opsEnAttente(visiteId) {
+  const ops = await getModuleOutbox(MODULE_VISITES).pending().catch(() => [])
+  return ops
+    .filter((op) => String(op?.payload?.visite) === String(visiteId))
+    .map((op) => ({
+      clientOpId: op.client_op_id,
+      opType: op.op_type,
+      payload: op.payload,
+      serverError: op.serverError || null,
+    }))
 }
 
 // ── AVIS21 — ÉTAT DE SYNCHRO PAR ÉLÉMENT (web.dev hors ligne, K12) ──────────

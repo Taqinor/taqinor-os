@@ -31,13 +31,14 @@ import { compressImage } from '../../ui/file-utils'
 import {
   MODULE_VISITES, VISITE_OPS, enregistrerMesures, envoyerPhotoVisite,
   pointerJalon, enregistrerQualification, enregistrerRetourTerrain, terminerVisite,
-  installerVidageAuPremierPlan, viderFilesVisites,
+  installerVidageAuPremierPlan, viderFilesVisites, opsEnAttente,
   etatSynchro, EtatSynchro, LIBELLE_SYNCHRO,
 } from './visitesOffline'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import {
-  OFFLINE_MODULES, Outbox, getModuleOutbox, purgeModuleOutboxes, setModuleSender,
+  OFFLINE_MODULES, Outbox, getModuleOutbox, oublierFilesModules, purgeModuleOutboxes,
+  setModuleSender,
 } from '../../lib/offlineOutbox'
 import { createModuleOutboxStore } from '../../lib/offlineStore'
 import { binaryOutbox, BINARY_OPS } from '../installations/offline/fieldOutbox'
@@ -258,6 +259,7 @@ describe('AVIS20 — fin de visite hors ligne', () => {
   it('retour au premier plan (`visibilitychange`) et du réseau (`online`) ⇒ vidage', () => {
     const vider = vi.fn()
     const desinstaller = installerVidageAuPremierPlan({ vider })
+    vider.mockClear() // AVIS49 : le vidage à l'installation a son propre test ci-dessous
     const etat = (v) => Object.defineProperty(document, 'visibilityState', {
       configurable: true, get: () => v,
     })
@@ -274,6 +276,79 @@ describe('AVIS20 — fin de visite hors ligne', () => {
     etat('visible')
     document.dispatchEvent(new Event('visibilitychange'))
     expect(vider).toHaveBeenCalledTimes(2)
+  })
+})
+
+/* AVIS49 — démarrage à FROID (T1-F1-012, P-AVIS-20) : la page se rouvre EN LIGNE,
+   aucune file n'est encore ouverte dans sa mémoire, les ops persistées doivent partir
+   au montage — et la page d'une visite doit pouvoir relire SES ops en attente. */
+describe('AVIS49 — file vidée à froid, ops en attente relues', () => {
+  beforeEach(async () => {
+    vi.clearAllMocks()
+    setModuleSender(null)
+    await purgeModuleOutboxes()
+    await binaryOutbox.clear()
+  })
+
+  it('installation EN LIGNE ⇒ un vidage immédiat ; hors ligne ⇒ rien', () => {
+    const vider = vi.fn()
+    const enLigne = Object.getOwnPropertyDescriptor(window.navigator, 'onLine')
+    try {
+      const desinstaller = installerVidageAuPremierPlan({ vider })
+      expect(vider).toHaveBeenCalledTimes(1)
+      desinstaller()
+      Object.defineProperty(window.navigator, 'onLine', { configurable: true, get: () => false })
+      installerVidageAuPremierPlan({ vider })()
+      expect(vider).toHaveBeenCalledTimes(1)
+    } finally {
+      if (enLigne) Object.defineProperty(window.navigator, 'onLine', enLigne)
+      else delete window.navigator.onLine
+    }
+  })
+
+  it('page rouverte en ligne : les ops persistées partent au montage', async () => {
+    visitesApi.patchVisiteMesures.mockRejectedValue(erreurReseau())
+    visitesApi.terminerVisite.mockRejectedValue(erreurReseau())
+    await enregistrerMesures(49, 'toiture', { pente_deg: 15 })
+    await terminerVisite(49)
+    oublierFilesModules() // fermer → rouvrir : mémoire de la page vidée, magasin intact
+    const envoyes = []
+    setModuleSender(async (ops) => {
+      envoyes.push(...ops.map((o) => o.op_type))
+      return { results: ops.map((o) => ({ client_op_id: o.client_op_id, status: 'applied' })) }
+    })
+    const desinstaller = installerVidageAuPremierPlan()
+    await vi.waitFor(() => expect(envoyes).toEqual([VISITE_OPS.MESURES, VISITE_OPS.TERMINER]))
+    desinstaller()
+    oublierFilesModules()
+    expect(await getModuleOutbox(MODULE_VISITES).pending()).toHaveLength(0)
+  })
+
+  it('opsEnAttente(49) ne rend que les ops de la visite 49, état serveur compris', async () => {
+    visitesApi.updateVisite.mockRejectedValue(erreurReseau())
+    visitesApi.terminerVisite.mockRejectedValue(erreurReseau())
+    const r49 = await enregistrerRetourTerrain(49, 'Toit sain.')
+    await enregistrerRetourTerrain(50, 'Autre visite.')
+    const t49 = await terminerVisite('49')
+    await getModuleOutbox(MODULE_VISITES).store.update((cur) => cur.map((o) => (
+      o.client_op_id === t49.clientOpId ? { ...o, serverError: 'Il manque.' } : o)))
+    oublierFilesModules() // relu à froid aussi
+    expect(await opsEnAttente(49)).toEqual([
+      {
+        clientOpId: r49.clientOpId,
+        opType: VISITE_OPS.RETOUR_TERRAIN,
+        payload: { visite: 49, retour_terrain: 'Toit sain.' },
+        serverError: null,
+      },
+      {
+        clientOpId: t49.clientOpId,
+        opType: VISITE_OPS.TERMINER,
+        payload: { visite: 49 },
+        serverError: 'Il manque.',
+      },
+    ])
+    expect(await opsEnAttente('50')).toHaveLength(1)
+    expect(await opsEnAttente(51)).toEqual([])
   })
 })
 

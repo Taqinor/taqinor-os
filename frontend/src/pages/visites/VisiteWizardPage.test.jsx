@@ -934,6 +934,12 @@ describe('VisiteWizardPage — CIQ661 (supplément MT)', () => {
    file : une photo prise hors réseau est « Enregistré sur l’appareil ». */
 describe('VisiteWizardPage — AVIS21 (état de synchro par photo)', () => {
   const photo = () => new File([new Uint8Array([1, 2, 3])], 'toit.jpg', { type: 'image/jpeg' })
+  // AVIS49 — la page vide la file au montage (démarrage à froid) : une photo laissée en
+  // file par le test précédent serait renvoyée ici et fausserait le compte d'envois.
+  beforeEach(async () => {
+    const { binaryOutbox } = await import('../../features/installations/offline/fieldOutbox')
+    await binaryOutbox.clear()
+  })
 
   it('photo hors réseau : « Photo 1 : Enregistré sur l’appareil », sans chargeur bloquant', async () => {
     uploadVisitePhoto.mockRejectedValue(Object.assign(new Error('Network Error'), { response: undefined }))
