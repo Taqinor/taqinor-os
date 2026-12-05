@@ -363,7 +363,7 @@ describe('ACAL520 — pan verrouillé : cotes et rotation refusées', () => {
     expect(zones.pivoterPanActif(90)).toBe(false);
     expect(zones.redimensionnerPanActif(8, 12)).toBe(false);
     expect(JSON.stringify(ctx.vertices)).toBe(avant);
-    expect(setStatus).toHaveBeenCalledWith('Zone 1 verrouillé — déverrouillez-le d’abord.'); // ACAL1430
+    expect(setStatus).toHaveBeenCalledWith('Zone 1 verrouillée — déverrouillez-la d’abord.'); // ACAL1430
     delete areas[0].verrouille;
     expect(zones.pivoterPanActif(90)).toBe(true);
   });

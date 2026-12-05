@@ -904,7 +904,7 @@ describe('ACAL514 — pivoterSite', () => {
 
 describe('ACAL520 — motifPanVerrouille', () => {
   it('pan verrouillé ⇒ motif nommant le pan (par son rang, ACAL1430) ; sinon null', () => {
-    expect(motifPanVerrouille({ verrouille: true, label: 'Pan 1' })).toBe('Zone 1 verrouillé — déverrouillez-le d’abord.');
+    expect(motifPanVerrouille({ verrouille: true, label: 'Pan 1' })).toBe('Zone 1 verrouillée — déverrouillez-la d’abord.');
     expect(motifPanVerrouille({ verrouille: true, label: '' }, 1)).toContain('verrouillé');
     expect(motifPanVerrouille({ verrouille: false, label: 'Pan 1' })).toBeNull();
     expect(motifPanVerrouille({ label: 'Pan 1' })).toBeNull();
@@ -1004,7 +1004,7 @@ describe('ACAL1430 — après découpe en 2 pans : même nom partout', () => {
       const ligne = document.querySelector('[data-area-row="area-2"]')!;
       expect(ligne.querySelector('span')?.textContent).toBe('Zone 1');
       expect(ligne.querySelector('[data-area-lock]')?.getAttribute('aria-label')).toBe('Verrouiller Zone 1');
-      expect(motifPanVerrouille(areas[0], 0)).toBe('Zone 1 verrouillé — déverrouillez-le d’abord.');
+      expect(motifPanVerrouille(areas[0], 0)).toBe('Zone 1 verrouillée — déverrouillez-la d’abord.');
       expect(document.querySelector('[data-pan-stat="area-2"] td')?.textContent?.trim()).toBe('Zone 1');
       expect(serializeLayout(ctx).zones.map((z) => z.label)).toEqual(['Zone 1', 'Zone 2']); // le document suit l'ordre
     } finally { g.document = avant; }

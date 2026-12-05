@@ -7,7 +7,8 @@ import type { AreaRecord } from './types';
  *  (`areaLabel(index)`, le nom de la liste), jamais par un `label` stocké qui peut dater d'une découpe. */
 export function motifPanVerrouille(pan: Pick<AreaRecord, 'verrouille' | 'label'> | null | undefined, index = 0): string | null {
   if (!pan?.verrouille) return null;
-  return `${index >= 0 ? areaLabel(index) : pan.label || areaLabel(0)} verrouillé — déverrouillez-le d’abord.`;
+  const nom = index >= 0 ? areaLabel(index) : pan.label || areaLabel(0);
+  return /^zone/i.test(nom) ? `${nom} verrouillée — déverrouillez-la d’abord.` : `${nom} verrouillé — déverrouillez-le d’abord.`; // accord : « Zone 1 » est féminin
 }
 
 /** ACAL574 — garde des curseurs d'inclinaison et d'azimut : sur un pan verrouillé, le refus est dit, la valeur du curseur
