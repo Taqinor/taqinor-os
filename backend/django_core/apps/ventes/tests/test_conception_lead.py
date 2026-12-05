@@ -4449,8 +4449,11 @@ class PoseReelleTests(_emprunt(RelanceConceptionTests, '_relancer'), _emprunt(Fi
             self.assertFalse([s for s in revenue.suppositions if s['code'] == 'consommation_du_releve'])
             self.assertFalse(conception_courante(company, lead.pk)['perimee'])
         # Niveau 14 courant : le relevé n'entre pas, la conception est celle du lead, au bit près.
+        # Bascule 15 (REGLES_COURANTES = 15) : le niveau 14 est joué EXPLICITEMENT, sinon le relevé
+        # entre (``moteur.consommation_imposee``, ``regles_au_moins(None, 15)``, ACAL2020).
         Calepinage.objects.filter(pk=calepinage.pk).update(roof_layout={'version': 2, 'consumption': releve})
-        with mock.patch.object(P, 'pose_du_calepinage', return_value=None):
+        with mock.patch.object(RC, 'REGLES_COURANTES', RC.REGLES_SENSIBILITES_1911), \
+                mock.patch.object(P, 'pose_du_calepinage', return_value=None):
             avec = calculer_conception(lead, company, calepinage_id=calepinage.pk)
             sans = calculer_conception(lead, company)
         self.assertEqual((_json(avec.valeurs), avec.empreinte, avec.suppositions),
