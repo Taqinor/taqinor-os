@@ -269,6 +269,18 @@ describe('CALX116 — panelsInLasso', () => {
     expect(btn!.getAttribute('aria-pressed')).toBe('true');
   });
 
+  it('ACAL869 — le Lasso injecté va DANS le volet « Réglages avancés » : 5 boutons hors volet après injection', () => {
+    document.body.innerHTML = '<div id="rp9-layout-window"><div id="rp9-layout-panel">'
+      + ['fill', 'select', 'clear-sel', 'undo', 'redo'].map((i) => `<button type="button" id="rp9-layout-${i}"></button>`).join('')
+      + '<details id="rp9-layout-avance"><summary>Réglages avancés</summary><div></div></details></div></div>';
+    const { map } = makeMap();
+    createLayoutEditor(makeFreeCtx(makePlan(20), []), makeDeps(map));
+    const hors = [...document.querySelectorAll('#rp9-layout-panel button')].filter((b) => !b.closest('#rp9-layout-avance'));
+    expect(hors.map((b) => b.id)).toHaveLength(5);
+    expect(document.getElementById('rp9-layout-lasso')!.closest('#rp9-layout-avance')).not.toBeNull();
+    document.body.innerHTML = '';
+  });
+
   it('le box-zoom MapLibre reste désactivé (piège documenté layoutEditor.ts:309-318) — jamais réactivé par ce module', () => {
     const { boxZoomDisable, boxZoomEnable } = buildFreeEditor(20, []);
     expect(boxZoomDisable).toHaveBeenCalledTimes(1);

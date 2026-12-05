@@ -269,9 +269,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
   const layoutSelectBtn = $<HTMLButtonElement>('rp9-layout-select');
   const layoutRowBtn = $<HTMLButtonElement>('rp9-layout-row');
   const layoutClearSelBtn = $<HTMLButtonElement>('rp9-layout-clear-sel');
-  // CALX116 — bascule CADRE/LASSO, créée par le module si la page hôte ne la fournit pas
-  // (même patron que `ensureTypePicker`/`ensureProvenancePicker`, obstaclesUi.ts:155-180).
-  // Par défaut sur CADRE (comportement d'aujourd'hui inchangé).
+  // CALX116 — bascule CADRE/LASSO (défaut CADRE), créée si l'hôte ne la fournit pas (patron d'`ensureTypePicker`).
   function ensureLassoToggle(): HTMLButtonElement | null {
     const existing = $<HTMLButtonElement>('rp9-layout-lasso');
     if (existing) return existing;
@@ -281,7 +279,9 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     btn.id = 'rp9-layout-lasso';
     btn.setAttribute('aria-pressed', 'false');
     btn.textContent = '◔ Lasso';
-    if (layoutClearSelBtn?.parentElement) layoutClearSelBtn.insertAdjacentElement('afterend', btn);
+    const volet = $('rp9-layout-avance')?.querySelector('div'); // ACAL869 — rangé dans le volet : 5 gestes de base hors volet
+    if (volet) volet.prepend(btn);
+    else if (layoutClearSelBtn?.parentElement) layoutClearSelBtn.insertAdjacentElement('afterend', btn);
     else if (layoutPanelEl) layoutPanelEl.appendChild(btn);
     else return null;
     return btn;
