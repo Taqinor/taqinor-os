@@ -97,6 +97,43 @@ function roofBuilderTsPlugin() {
   }
 }
 
+// Lot 17 (poids, D-ACAL-177) — fichiers TOUJOURS chargés avant la moindre ligne
+// de l'app : le chunk d'entrée de `index.html` et la fermeture de ses imports
+// STATIQUES. Un `import()` ne peut s'exécuter qu'une fois ce graphe entier
+// récupéré et évalué (sémantique des modules ES), donc lister ces fichiers dans
+// les dépendances à précharger d'un `import()` (`__vite__mapDeps`) est un
+// no-op à l'exécution — le helper de préchargement de Vite les saute déjà, ils
+// ont leur `<link rel="modulepreload">` ou sont déjà en mémoire. Ils ne font que
+// gonfler les listes répétées de chaque morceau qui importe à la demande
+// (moduleRoutes, index…). Calculé sur le bundle final, AVANT la réécriture de
+// Vite (`generateBundle` ordre `pre`), puis lu par `resolveDependencies`.
+const fichiersDuDemarrage = new Set()
+
+function fichiersDuDemarragePlugin() {
+  return {
+    name: 'taqinor-fichiers-du-demarrage',
+    generateBundle: {
+      order: 'pre',
+      handler(_options, bundle) {
+        const entree = Object.values(bundle).find(
+          (c) => c.type === 'chunk' && c.isEntry && /index\.html$/.test(c.facadeModuleId || ''),
+        )
+        // Build sans entrée HTML (worker, test) : on ne touche à rien.
+        if (!entree) return
+        fichiersDuDemarrage.clear()
+        const visiter = (nom) => {
+          if (fichiersDuDemarrage.has(nom)) return
+          const chunk = bundle[nom]
+          if (!chunk || chunk.type !== 'chunk') return
+          fichiersDuDemarrage.add(nom)
+          chunk.imports.forEach(visiter)
+        }
+        visiter(entree.fileName)
+      },
+    },
+  }
+}
+
 // Exporté pour `vitest.config.js` : les tests de l'ERP qui montent un module TS du
 // builder (`@roofpro/numerotation` via Vue2DPlan) passent par la MÊME transpilation
 // sans découverte de tsconfig — en CI, le job vitest n'installe pas `apps/web`, donc
@@ -121,6 +158,7 @@ const E2E_API_TARGET = process.env.E2E_API_TARGET || 'http://127.0.0.1:8000'
 export default defineConfig({
   plugins: [
     roofBuilderTsPlugin(),
+    fichiersDuDemarragePlugin(),
     react(),
     tailwindcss(),
     // PWA : Taqinor OS devient installable (« Ajouter à l'écran d'accueil »),
@@ -279,11 +317,15 @@ export default defineConfig({
     // chargés à la demande par la route qui les importe (React.lazy), jamais au
     // boot. Ne change PAS le graphe de chunks, seulement la liste de preload.
     modulePreload: {
-      resolveDependencies: (_filename, deps) => deps.filter(
+      resolveDependencies: (_filename, deps, { hostType } = {}) => deps.filter(
         // AOF192 — `ao-studio` AJOUTÉ à cette liste d'exclusion (aucune entrée
         // existante modifiée) : même garde que roof-tool ci-dessus, jamais de
         // <link rel="modulepreload"> pour l'atelier de calepinage au boot.
-        (dep) => !/(?:^|\/)(?:datatable|recharts|pdfjs-dist|roof-tool|ao-studio)-[\w-]+\.js$/.test(dep),
+        (dep) => !/(?:^|\/)(?:datatable|recharts|pdfjs-dist|roof-tool|ao-studio)-[\w-]+\.js$/.test(dep)
+          // Lot 17 (poids) : pour un `import()` (hostType `js`), on retire les
+          // fichiers du démarrage, déjà chargés (cf. `fichiersDuDemarrage`).
+          // Les préchargements de `index.html` (hostType `html`) sont inchangés.
+          && !(hostType === 'js' && fichiersDuDemarrage.has(dep)),
       ),
     },
     rollupOptions: {
