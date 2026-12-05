@@ -14,6 +14,7 @@ import {
   Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription,
 } from '../../ui'
 import { apiErrorMessage } from '../../lib/apiError'
+import { formatNumber } from '../../lib/format'
 
 const PERIODES = [
   { value: '30', label: '30 jours' },
@@ -44,7 +45,7 @@ const COLONNES_TECHNICIEN = [
   { cle: 'non_tenues', label: 'Non tenues' },
 ]
 
-const nombreFr = (n) => Number(n).toLocaleString('fr-FR', { maximumFractionDigits: 1 })
+const nombreFr = (n) => formatNumber(n, { maxDecimals: 1 })
 const joursFr = (n) => (n == null ? '—' : `${nombreFr(n)} j`)
 const dateFr = (iso) => {
   if (!iso) return '—'
