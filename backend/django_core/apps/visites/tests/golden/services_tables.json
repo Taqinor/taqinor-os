@@ -52,7 +52,9 @@
     "calage": "visites_modifier",
     "valider": "visites_valider",
     "annuler": "visites_modifier",
-    "renvoyer": "visites_valider"
+    "renvoyer": "visites_valider",
+    "signature": "visites_modifier",
+    "journaliser_message_client": "visites_modifier"
   },
   "gabarit_pour_lead": {
     "agricole": "point_eau",
