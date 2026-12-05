@@ -77,6 +77,17 @@ Historique des points précédents : `etat-archive.md`. Vague 1 (AVIS1-43) merg�
   contraste secondaire 5,1-5,8:1, 7-9 tailles de texte, cibles 44 px, liens or 1,89:1). Script de mesure DOM
   réutilisable : `scratchpad/T1/B1/mesures.js`. En vol : `B2` (bureau beauté clair+sombre), consolidation T1-a.
   Ensuite : consolidation T1-b (F2, S1, B1, B2) — ids après ceux de T1-a.
+- **14:10 UTC — consolidation T1-a faite** (`T1/consolidation-a.md`, commit plans `2e6c5d45e` sur dev-visites-l5-t1) :
+  26 vus, 24 retenus (S1 1, S2 11, S3 9, S4 3), 2 écartés `ecarte-faux` (AVIS3 : forme courte servie à `resume/`, le
+  `?bidon=1` → 200 vient de `API_QUERY_PARAMS_STRICT=0` de l'instrument ; AVIS5 : 409 voulu par api-fuzz #1601) →
+  AVIS3 et AVIS5 à COCHER avec cette note au prochain pli. 7 classes (`classes/K-*.md`). Tâches AVIS47-62 (lead 12,
+  deploy 2 : AVIS48/62, transverse 2 : AVIS49/50). Rejeu du S1 T1-F1-012 confirmé (`registre/evenements/T1-orchestrateur.jsonl`).
+  `plan_lanes.py` à lancer avec `--only AVIS47,…` (sinon les CADV ouvertes sur `visites/selectors.py` se mêlent).
+  Journal K10 de `contrat.md` à compléter avec AVIS47 et AVIS60 (corrections nommées).
+- Lanes (base `origin/dev-visites-l5-t1`, branches `lane/avis-t1-*`) : EN VOL `t1-l0` (AVIS47, 60, 48, sonnet, Lane 0),
+  `t1-file` (AVIS49, 50, opus) ; À LANCER après le pli de la Lane 0 : `t1-saisie` (AVIS51-54, sonnet, `@after AVIS49`
+  → après `t1-file`), `t1-terrain` (AVIS55-59), `t1-pdf` (AVIS61), `t1-accueil` (AVIS62). Relecteur `B2` en vol.
+  Puis consolidation T1-b (F2 24, S1 18, B1 11, B2) → tâches AVIS63+.
 - Points ouverts (vague 1) : darija des messages non relue par un natif ; « détail du devis » libre imprimé au compte
   rendu ; AVIS24 calque = dernière photo.
 
