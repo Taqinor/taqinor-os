@@ -813,6 +813,18 @@ class GpsArriveeTests(VtaBase):
         visite.refresh_from_db()
         self.assertEqual(visite.arrivee_lat, Decimal('33.589886'))
 
+    def test_position_en_objet_gps_comme_le_front(self):
+        """AVIS37 — le front envoie ``{gps: {lat, lng, precision_m}}``."""
+        from decimal import Decimal
+
+        visite = self._visite(self.terrain)
+        reponse = self._arriver(visite, {'gps': {
+            'lat': 33.5, 'lng': -7.6, 'precision_m': 8}})
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        visite.refresh_from_db()
+        self.assertEqual(visite.arrivee_lat, Decimal('33.5'))
+        self.assertEqual(visite.arrivee_precision_m, 8)
+
     def test_sans_position_l_arrivee_reste_possible(self):
         visite = self._visite(self.terrain)
         reponse = self._arriver(visite, {})

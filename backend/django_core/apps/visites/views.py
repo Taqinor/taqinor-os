@@ -823,6 +823,10 @@ class VisiteTerrainViewSet(CompanyScopedModelViewSet):
         if refus is not None:
             return refus
         corps = request.data if isinstance(request.data, dict) else {}
+        # AVIS37 — le front envoie ``{gps: {lat, lng, precision_m}}`` ; la forme
+        # à plat reste acceptée (l'objet ``gps`` est prioritaire).
+        if isinstance(corps.get('gps'), dict):
+            corps = corps['gps']
         lat, message = _coordonnee(corps.get('lat'), LIMITE_LAT)
         if message:
             return _erreur('lat', message)
