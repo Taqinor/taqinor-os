@@ -349,3 +349,76 @@ class PureteEtDeterminisme(SimpleTestCase):
         self.assertEqual(
             [point['p_w'] for point in fournisseur.serie['points']],
             [4000.0, 2000.0])
+
+
+def serie_de_48_heures():
+    """Lot 21 — 48 heures irrégulières (2 jours d'été), composantes séparées."""
+    points = []
+    for rang in range(48):
+        heure = rang % 24
+        soleil = max(0.0, 1.0 - abs(heure - 12.5) / 7.0)
+        gb, gd = 830.0 * soleil + 0.37 * rang, 140.0 * soleil + 0.11 * rang
+        gr = 21.0 * soleil
+        points.append({'annee': 2020, 'mois': 6, 'jour': 20 + rang // 24,
+                       'heure': heure, 'gb_i_w_m2': gb, 'gd_i_w_m2': gd,
+                       'gr_i_w_m2': gr, 'gi_w_m2': gb + gd + gr,
+                       'p_w': (gb + gd + gr) * 4.137})
+    return {'pas_minutes': 60, 'colonne_energie': 'p_w', 'points': points}
+
+
+def contexte_a_deux_pans_ombres():
+    """Lot 21 — deux pans, accès distincts, horizon saisi, fuseau du site :
+    le préambule (recalage horaire) et l'étape horizon s'APPLIQUENT."""
+    contexte = contexte_de(
+        [('PAN-A', [1.0, 0.9, 0.9, 0.55]), ('PAN-B', [0.8, 0.71])],
+        fournisseur=Fournisseur(serie_de_48_heures()),
+        affectation=(affectation_de('PAN-A', 4)
+                     + affectation_de('PAN-B', 2, chaine=2)))
+    contexte['site']['fuseau'] = 'Africa/Casablanca'
+    contexte['meteo']['heure'] = {'base': 'utc'}
+    contexte['horizon'] = {'source': 'saisie', 'points': [
+        {'azimut_face_deg': azimut, 'hauteur_deg': hauteur}
+        for azimut, hauteur in ((0.0, 4.0), (60.0, 31.0), (90.0, 18.0),
+                                (180.0, 6.0), (270.0, 26.0), (300.0, 40.0))]}
+    return contexte
+
+
+#: Lot 21 — valeurs CAPTURÉES sur le code d'avant le préfixe commun (dbf09132d).
+CAPTURE_P50 = [12.983, 11.843, 11.843, 7.854, 21.407, 19.356]
+CAPTURE_TOTAL = {'modules': 6, 'kwc': None, 'p50_kwh': 85.286}
+CAPTURE_SERIE_AGREGEE = 85287.66134830825
+CAPTURE_CROISEMENT = {'possible': True, 'motif': '', 'champ': '',
+                      'blocs_omis': []}
+CAPTURE_METEO_HEURE = {'base': 'locale_legale',
+                       'fuseau_site': 'Africa/Casablanca',
+                       'decalage_minutes': [60], 'motif': '',
+                       'provenance_fuseau': None}
+
+
+class PrefixeCommunLot21(SimpleTestCase):
+    """Lot 21 — le préfixe de la chaîne (préambule + étapes AVANT l'accès
+    module) est joué UNE fois par pan : le document rendu est IDENTIQUE à
+    celui d'avant l'optimisation (valeurs capturées sur le code d'origine)."""
+
+    def test_valeurs_identiques_a_avant_le_prefixe_commun(self):
+        bloc = simulation_modules.production_module_par_module(
+            contexte_a_deux_pans_ombres())
+        self.assertEqual([ligne['p50_kwh'] for ligne in bloc['par_module']],
+                         CAPTURE_P50)
+        self.assertEqual(bloc['total'], CAPTURE_TOTAL)
+        self.assertEqual(sum(point['p_w'] for point
+                             in bloc['serie_agregee']['points']),
+                         CAPTURE_SERIE_AGREGEE)
+        self.assertEqual(bloc['entree']['croisement_horaire'],
+                         CAPTURE_CROISEMENT)
+        self.assertEqual(bloc['entree']['meteo_heure'], CAPTURE_METEO_HEURE)
+        self.assertEqual(bloc['entree']['chaines_executees'], 5)
+
+    def test_meme_document_que_la_chaine_complete_par_module(self):
+        """La chaîne passée explicitement rejoue TOUT par module : même
+        document, feuille par feuille, que le chemin à préfixe commun."""
+        rapide = simulation_modules.production_module_par_module(
+            contexte_a_deux_pans_ombres())
+        complete = simulation_modules.production_module_par_module(
+            contexte_a_deux_pans_ombres(), chaine=appliquer_chaine)
+        self.assertEqual(rapide, complete)

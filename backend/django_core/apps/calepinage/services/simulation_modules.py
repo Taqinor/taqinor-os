@@ -211,16 +211,29 @@ def production_module_par_module(contexte, *, chaine=None):
         serie_pan = meteo(plan)
         part = etapes.mettre_a_l_echelle(serie_pan, 1.0 / len(acces))
         memoire = {}
+        prefixe = None
         for rang, valeur in enumerate(acces, start=1):
             groupe = memoire.get(valeur)
             if groupe is None:
                 # Deux modules d'un même pan qui partagent leur accès
                 # solaire partagent aussi leur résultat : la chaîne est
                 # DÉTERMINISTE, la recalculer donnerait le même nombre.
-                travail = _contexte_du_module(contexte, plan, valeur, meteo)
+                if chaine is None:
+                    # Lot 21 — le préfixe de la chaîne (avant l'accès
+                    # module) ne lit rien du module : UNE fois par pan.
+                    if prefixe is None:
+                        prefixe = _prefixe_du_pan(contexte, plan, valeur,
+                                                  meteo, part)
+                    travail = _contexte_du_module(contexte, plan, valeur,
+                                                  meteo, apres=prefixe)
+                    sortie, _cascade = appliquer(part, travail,
+                                                 prefixe=prefixe['etat'])
+                else:
+                    travail = _contexte_du_module(contexte, plan, valeur,
+                                                  meteo)
+                    sortie, _cascade = appliquer(part, travail)
                 if premiere_copie is None:
                     premiere_copie = travail
-                sortie, _cascade = appliquer(part, travail)
                 groupe = {'serie': sortie, 'modules': 0,
                           'kwh': etapes.energie_kwh(sortie)}
                 memoire[valeur] = groupe
@@ -343,7 +356,25 @@ def _acces_du_plan(plan, repere, acces_par_pan):
     return [None] * nombre if nombre else []
 
 
-def _contexte_du_module(contexte, plan, acces, meteo):
+def _prefixe_du_pan(contexte, plan, acces, meteo, part):
+    """Lot 21 — le préfixe commun du pan, et ce qu'il a ÉCRIT au contexte.
+
+    Il est joué sur une copie de travail jetable (celle du premier module) ;
+    ce qu'il y écrit — le bloc ``meteo`` (``heure``) et les clés de premier
+    niveau posées ou remplacées (verdict horaire, irradiation mensuelle) —
+    est recopié EN PROFONDEUR dans la copie de chaque module, qui se trouve
+    ainsi dans l'état exact où la chaîne entière l'aurait laissée.
+    """
+    modele = _contexte_du_module(contexte, plan, acces, meteo)
+    avant = dict(modele)
+    etat = chaine_pertes.prefixe_commun(part, modele)
+    ecrites = {cle: valeur for cle, valeur in modele.items()
+               if cle != 'meteo'
+               and (cle not in avant or avant[cle] is not valeur)}
+    return {'etat': etat, 'meteo': modele['meteo'], 'ecrites': ecrites}
+
+
+def _contexte_du_module(contexte, plan, acces, meteo, *, apres=None):
     """La COPIE DE TRAVAIL d'UN module : son pan, son accès, sa météo.
 
     Le document de toiture et la table d'affectation restent INTACTS : les
@@ -359,7 +390,7 @@ def _contexte_du_module(contexte, plan, acces, meteo):
     fiche perdrait leur cache, et la chaîne n'y écrit pas.
     """
     copie = dict(contexte)
-    bloc_meteo = contexte.get('meteo')
+    bloc_meteo = contexte.get('meteo') if apres is None else apres['meteo']
     copie['meteo'] = (copy.deepcopy(bloc_meteo)
                       if isinstance(bloc_meteo, dict) else {})
     copie['plan'] = plan
@@ -369,6 +400,10 @@ def _contexte_du_module(contexte, plan, acces, meteo):
     # le lecteur de l'étape (``acces_module.acces_du_pan``) applique sur le
     # bloc du pan (méthode et hypothèses gardées) ; le document reste intact.
     copie[CLE_ACCES_REDUIT] = [acces]
+    if apres is not None:
+        # Lot 21 — l'état que le préfixe commun aurait écrit (``apres``).
+        for cle, valeur in apres['ecrites'].items():
+            copie[cle] = copy.deepcopy(valeur)
     return copie
 
 
