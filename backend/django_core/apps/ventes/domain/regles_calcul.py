@@ -22,6 +22,8 @@ Pourquoi un drapeau et pas un PDF figé : rien n'est figé aujourd'hui —
 fait mécaniquement toute correction de code. Le drapeau est lu au seul endroit
 où le calcul diverge ; c'est le même moteur, jamais un second.
 """
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 REGLES_ORIGINE = 1
 REGLES_CORRIGEES = 2
@@ -144,7 +146,8 @@ REGLES_HYBRIDES_HT_2411 = 16
 #: (le lendemain de la décision ; rien n'était en ligne avant).
 #: D-ACAL-194 (fondateur 05/12/2026) : coupure RETIRÉE — tout devis, envoyé
 #: compris, peut composer la haute tension ; la date ne reconnaît plus qu'un
-#: devis SIGNÉ électroniquement avant elle.
+#: devis SIGNÉ électroniquement avant
+#: :data:`RETRAIT_COUPURES_LE` et envoyé avant elle.
 COUPURE_HYBRIDES_HT = (2026, 11, 25)
 #: D-ACAL-102 (fondateur 25/11/2026 « Live now », « nouveaux rendus
 #: seulement ») : les deux phrases corrigées du PDF C&I du niveau 15 —
@@ -157,7 +160,8 @@ COUPURE_HYBRIDES_HT = (2026, 11, 25)
 #: envoyés avant — ils gardent la phrase reçue. Rien d'autre du niveau 15.
 #: D-ACAL-194 (fondateur 05/12/2026) : coupure RETIRÉE — tout devis, envoyé
 #: compris, imprime les deux phrases corrigées ; la date ne reconnaît plus
-#: qu'un devis SIGNÉ électroniquement avant elle.
+#: qu'un devis SIGNÉ électroniquement avant
+#: :data:`RETRAIT_COUPURES_LE` et envoyé avant elle.
 COUPURE_PHRASES_PROFIL = (2026, 11, 26)
 #: D-ACAL-111 à 114 (fondateur 25/11/2026, « nouveaux rendus seulement ») :
 #: la ligne sous la facture actuelle recalculée (résidentiel), le titre sans
@@ -167,7 +171,8 @@ COUPURE_PHRASES_PROFIL = (2026, 11, 26)
 #: :data:`COUPURE_PHRASES_PROFIL` ; le niveau 15 n'est pas rendu courant.
 #: D-ACAL-194 (fondateur 05/12/2026) : coupure RETIRÉE — tout devis, envoyé
 #: compris, prend ces corrections (et l'échéancier d'une seule option d'un devis
-#: accepté) ; la date ne reconnaît plus qu'un devis SIGNÉ électroniquement avant elle.
+#: accepté) ; la date ne reconnaît plus qu'un devis SIGNÉ électroniquement avant
+#: :data:`RETRAIT_COUPURES_LE` et envoyé avant elle.
 COUPURE_PDF_2511 = (2026, 11, 26)
 #: SCHEL-B4 (lot 6, fondateur 26/11/2026 — le schéma électrique du calepinage
 #: remplace le schéma unifilaire du devis) : l'annexe technique PV46 du PDF
@@ -185,7 +190,8 @@ COUPURE_SCHEMA_ELECTRIQUE = (2026, 11, 27)
 #: un devis envoyé avant garde son étude, son annexe et son bordereau.
 #: D-ACAL-194 (fondateur 05/12/2026) : coupure RETIRÉE — toute étude recalculée,
 #: devis envoyé compris, peut câbler des chaînes inégales ; la date ne reconnaît
-#: plus qu'un devis SIGNÉ électroniquement avant elle.
+#: plus qu'un devis SIGNÉ électroniquement avant
+#: :data:`RETRAIT_COUPURES_LE` et envoyé avant elle.
 COUPURE_CHAINES_INEGALES = (2026, 11, 27)
 #: T4-V2-010 (lot 8, 26/11/2026, « rien d'imprimé que la fiche ne prouve ») :
 #: la description d'un variateur de pompage n'imprime plus « protection marche
@@ -198,7 +204,8 @@ COUPURE_CHAINES_INEGALES = (2026, 11, 27)
 #: AVANT cette date (à déplacer avant de déployer s'il glisse).
 #: D-ACAL-194 (fondateur 05/12/2026) : coupure RETIRÉE — tout devis, envoyé
 #: compris, prend la description prouvée ; la date ne reconnaît plus qu'un devis
-#: SIGNÉ électroniquement avant elle (:func:`_ouvert_hors_signature_anterieure`).
+#: SIGNÉ électroniquement avant
+#: :data:`RETRAIT_COUPURES_LE` et envoyé avant elle (:func:`_ouvert_hors_signature_anterieure`).
 COUPURE_PROTECTION_FICHE = (2026, 11, 28)
 #: Fondateur 02/12/2026 (« pour tous les futurs devis ») : le schéma électrique
 #: du devis (page client /proposition, annexe PV46 du PDF, fiche devis de l'ERP)
@@ -229,7 +236,8 @@ COUPURE_SCHEMA_ATS_SRM = (2026, 12, 2)
 #: déploiement glisse.
 #: D-ACAL-194 (fondateur 05/12/2026) : coupure RETIRÉE — tout devis, envoyé
 #: compris, annonce la visite d'abord ; la date ne reconnaît plus qu'un devis
-#: SIGNÉ électroniquement avant elle.
+#: SIGNÉ électroniquement avant
+#: :data:`RETRAIT_COUPURES_LE` et envoyé avant elle.
 COUPURE_VISITE_AVANT_SIGNATURE = (2026, 12, 2)
 #: Les marchés dont rien de client ne change avec
 #: :data:`COUPURE_VISITE_AVANT_SIGNATURE` (leur charge utile ne reçoit pas le
@@ -261,28 +269,47 @@ def _ouvert_aux_nouveaux_rendus(devis, niveau, coupure) -> bool:
     return jour >= date(*coupure)
 
 
-def _signe_electroniquement(devis) -> bool:
+#: Mise en service du retrait des coupures (D-ACAL-194) ; ne concerne QUE les signatures électroniques.
+RETRAIT_COUPURES_LE = datetime(2026, 12, 6, 0, 0, tzinfo=ZoneInfo('Africa/Casablanca'))
+
+
+def _signe_electroniquement_avant_retrait(devis) -> bool:
     """Le devis porte-t-il une ``DevisSignature`` (signature électronique, loi
-    53-05, ``related_name='signature'``) ? Faux pour ``None``, une doublure sans
-    champ ou un devis accepté à la main : l'accès inverse absent lève une
-    ``RelatedObjectDoesNotExist``, qui est une ``AttributeError``."""
-    return getattr(devis, 'signature', None) is not None
+    53-05, ``related_name='signature'``) posée AVANT :data:`RETRAIT_COUPURES_LE` ?
+    Faux pour ``None``, une doublure sans champ ou un devis accepté à la main
+    (l'accès inverse absent lève une ``RelatedObjectDoesNotExist``, qui est une
+    ``AttributeError``) et pour une signature posée à partir du retrait : le
+    client a signé le rendu neuf. Une signature sans ``signed_at`` compte comme
+    antérieure (prudence : rendu inchangé). Aucune requête de plus : ``signed_at``
+    est un champ de la signature déjà chargée."""
+    signature = getattr(devis, 'signature', None)
+    if signature is None:
+        return False
+    signe_le = getattr(signature, 'signed_at', None)
+    if signe_le is None:
+        return True
+    if getattr(signe_le, 'tzinfo', None) is None:
+        signe_le = signe_le.replace(tzinfo=RETRAIT_COUPURES_LE.tzinfo)
+    return signe_le < RETRAIT_COUPURES_LE
 
 
 def _ouvert_hors_signature_anterieure(devis, niveau, coupure) -> bool:
     """D-ACAL-194 (fondateur 05/12/2026) — coupure RETIRÉE : tout devis prend le
-    rendu d'aujourd'hui, envoyé compris ; seul un devis SIGNÉ électroniquement
-    que l'ancienne règle fermait (sorti du brouillon avant ``coupure``) garde
-    ce qu'il a signé. La signature n'est lue que pour ce devis-là."""
+    rendu d'aujourd'hui, envoyé compris ; seul un devis que l'ancienne règle
+    fermait (sorti du brouillon avant ``coupure``) ET SIGNÉ électroniquement
+    avant :data:`RETRAIT_COUPURES_LE` garde ce qu'il a signé (l'ancien rendu).
+    Signé à partir du retrait, il garde le rendu neuf qu'il a signé. La
+    signature n'est lue que pour un devis que l'ancienne règle fermait."""
     if _ouvert_aux_nouveaux_rendus(devis, niveau, coupure):
         return True
-    return not _signe_electroniquement(devis)
+    return not _signe_electroniquement_avant_retrait(devis)
 
 
 def phrases_profil_ouvertes(devis) -> bool:
     """D-ACAL-102 — les deux phrases corrigées du PDF C&I (T4-U2-019,
     T4-U2-020) pour ce devis ? Voir :data:`COUPURE_PHRASES_PROFIL`.
-    D-ACAL-194 : ouvert à tout devis sauf un signé électroniquement avant."""
+    D-ACAL-194 : ouvert à tout devis sauf un envoyé avant et signé
+    électroniquement avant :data:`RETRAIT_COUPURES_LE`."""
     return _ouvert_hors_signature_anterieure(devis, REGLES_POSE_REELLE_2111, COUPURE_PHRASES_PROFIL)
 
 
@@ -303,14 +330,16 @@ def drapeaux_phrases_profil(devis) -> dict:
 def phrases_pdf_2511_ouvertes(devis) -> bool:
     """D-ACAL-111 à 114 — les corrections du PDF du 25/11/2026 pour ce devis ?
     Voir :data:`COUPURE_PDF_2511`.
-    D-ACAL-194 : ouvert à tout devis sauf un signé électroniquement avant."""
+    D-ACAL-194 : ouvert à tout devis sauf un envoyé avant et signé
+    électroniquement avant :data:`RETRAIT_COUPURES_LE`."""
     return _ouvert_hors_signature_anterieure(devis, REGLES_POSE_REELLE_2111, COUPURE_PDF_2511)
 
 
 def drapeaux_pdf_2511(devis) -> dict:
     """D-ACAL-111 à 114 — drapeau de RENDU du cas OUVERT : ``{'phrases_pdf_2511':
     True}`` pour un devis résidentiel ou agricole dont le rendu change, ``{}``
-    sinon (signé électroniquement avant la coupure, commercial / industriel) :
+    sinon (envoyé avant la coupure et signé électroniquement avant le retrait,
+    commercial / industriel) :
     l'empreinte des données bouge exactement pour les devis dont le PDF change."""
     marche = (getattr(devis, 'mode_installation', None) or '').strip().lower()
     if marche not in ('commercial', 'industriel') and phrases_pdf_2511_ouvertes(devis):
@@ -342,7 +371,8 @@ def visite_avant_signature_ouverte(devis) -> bool:
     """Fondateur 03/12/2026 — les « Prochaines étapes » de ce devis
     annoncent-elles la visite technique (gratuite, sans engagement) avant la
     signature ? Voir :data:`COUPURE_VISITE_AVANT_SIGNATURE`.
-    D-ACAL-194 : ouvert à tout devis sauf un signé électroniquement avant."""
+    D-ACAL-194 : ouvert à tout devis sauf un envoyé avant et signé
+    électroniquement avant :data:`RETRAIT_COUPURES_LE`."""
     return _ouvert_hors_signature_anterieure(devis, REGLES_POSE_REELLE_2111,
                                              COUPURE_VISITE_AVANT_SIGNATURE)
 
@@ -363,7 +393,8 @@ def chaines_inegales_ouvertes(devis) -> bool:
     """D-ACAL-139 — l'étude électrique de ce devis peut-elle câbler des chaînes
     inégales entre entrées MPPT ? Voir :data:`COUPURE_CHAINES_INEGALES`. Hors
     de toute empreinte : une étude rangée n'est jamais recalculée pour ça.
-    D-ACAL-194 : ouvert à tout devis sauf un signé électroniquement avant."""
+    D-ACAL-194 : ouvert à tout devis sauf un envoyé avant et signé
+    électroniquement avant :data:`RETRAIT_COUPURES_LE`."""
     return _ouvert_hors_signature_anterieure(devis, REGLES_POSE_REELLE_2111,
                                              COUPURE_CHAINES_INEGALES)
 
@@ -373,7 +404,8 @@ def protection_fiche_ouverte(devis) -> bool:
     sec » que si sa fiche la publie, pour ce devis ? Voir
     :data:`COUPURE_PROTECTION_FICHE`. Pas de drapeau de rendu : la description
     retirée change elle-même l'empreinte des données des seuls devis ouverts.
-    D-ACAL-194 : ouvert à tout devis sauf un signé électroniquement avant."""
+    D-ACAL-194 : ouvert à tout devis sauf un envoyé avant et signé
+    électroniquement avant :data:`RETRAIT_COUPURES_LE`."""
     return _ouvert_hors_signature_anterieure(devis, REGLES_POSE_REELLE_2111,
                                              COUPURE_PROTECTION_FICHE)
 
@@ -410,7 +442,7 @@ def hybrides_ht_ouverts(devis) -> bool:
     ``date_envoi``, à défaut ``date_creation``) : il garde ce qu'il a reçu.
 
     D-ACAL-194 (05/12/2026) : cette fermeture ne vaut plus que pour un devis
-    SIGNÉ électroniquement avant la date ; tout autre devis est ouvert.
+    SIGNÉ électroniquement avant :data:`RETRAIT_COUPURES_LE` ; tout autre devis est ouvert.
     """
     return _ouvert_hors_signature_anterieure(devis, REGLES_HYBRIDES_HT_2411, COUPURE_HYBRIDES_HT)
 
@@ -449,14 +481,16 @@ def calcul_corrige(devis) -> bool:
 #: lendemain du déploiement) : un devis envoyé avant garde ce qu'il a reçu.
 #: D-ACAL-194 (fondateur 05/12/2026) : coupure RETIRÉE — tout devis, envoyé
 #: compris, lit la pente d'un toit plat 0 ; la date ne reconnaît plus qu'un
-#: devis SIGNÉ électroniquement avant elle.
+#: devis SIGNÉ électroniquement avant
+#: :data:`RETRAIT_COUPURES_LE` et envoyé avant elle.
 COUPURE_TOIT_PLAT = (2026, 11, 28)
 
 
 def toit_plat_ouvert(devis) -> bool:
     """D-ACAL-149 — ce devis lit-il la pente d'un toit plat comme 0 (et non la
     valeur du curseur) ? Voir :data:`COUPURE_TOIT_PLAT`.
-    D-ACAL-194 : ouvert à tout devis sauf un signé électroniquement avant."""
+    D-ACAL-194 : ouvert à tout devis sauf un envoyé avant et signé
+    électroniquement avant :data:`RETRAIT_COUPURES_LE`."""
     return _ouvert_hors_signature_anterieure(devis, REGLES_POSE_REELLE_2111,
                                              COUPURE_TOIT_PLAT)
 
@@ -474,14 +508,16 @@ def toit_plat_ouvert(devis) -> bool:
 #: lot 10 n'est pas déployé le 04/12 au plus tard).
 #: D-ACAL-194 (fondateur 05/12/2026) : coupure RETIRÉE — tout devis, envoyé
 #: compris, classe ses lignes par le rôle ; la date ne reconnaît plus qu'un
-#: devis SIGNÉ électroniquement avant elle.
+#: devis SIGNÉ électroniquement avant
+#: :data:`RETRAIT_COUPURES_LE` et envoyé avant elle.
 COUPURE_CLASSE_PAR_ROLE = (2026, 12, 5)
 
 
 def classe_par_role_ouverte(devis) -> bool:
     """Lecteurs en aval — ce devis classe-t-il ses lignes par le rôle et la
     fiche du produit avant les mots-clés ? Voir :data:`COUPURE_CLASSE_PAR_ROLE`.
-    D-ACAL-194 : ouvert à tout devis sauf un signé électroniquement avant."""
+    D-ACAL-194 : ouvert à tout devis sauf un envoyé avant et signé
+    électroniquement avant :data:`RETRAIT_COUPURES_LE`."""
     return _ouvert_hors_signature_anterieure(devis, REGLES_POSE_REELLE_2111,
                                              COUPURE_CLASSE_PAR_ROLE)
 
@@ -539,7 +575,8 @@ def angle_suppose_du_devis(devis):
 #: déploiement) : un devis envoyé avant garde ce qu'il a reçu.
 #: D-ACAL-194 (fondateur 05/12/2026) : coupure RETIRÉE — tout devis, envoyé
 #: compris, prend ces corrections (et le RIB sous l'échéancier du devis final) ;
-#: la date ne reconnaît plus qu'un devis SIGNÉ électroniquement avant elle.
+#: la date ne reconnaît plus qu'un devis SIGNÉ électroniquement avant
+#: :data:`RETRAIT_COUPURES_LE` et envoyé avant elle.
 COUPURE_PDF_2611 = (2026, 11, 28)
 #: Les marchés dont le PDF ne change pas avec :data:`COUPURE_PDF_2611` (leur
 #: charge utile ne reçoit pas le drapeau) : le commercial (aucune des trois
@@ -551,7 +588,8 @@ MARCHES_HORS_PDF_2611 = ('commercial', 'agricole')
 def phrases_pdf_2611_ouvertes(devis) -> bool:
     """Lot 8 — les corrections du PDF du 26/11/2026 pour ce devis ? Voir
     :data:`COUPURE_PDF_2611`.
-    D-ACAL-194 : ouvert à tout devis sauf un signé électroniquement avant."""
+    D-ACAL-194 : ouvert à tout devis sauf un envoyé avant et signé
+    électroniquement avant :data:`RETRAIT_COUPURES_LE`."""
     return _ouvert_hors_signature_anterieure(devis, REGLES_POSE_REELLE_2111, COUPURE_PDF_2611)
 
 
