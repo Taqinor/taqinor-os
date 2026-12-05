@@ -75,3 +75,9 @@ Non retirées dans ce lot :
   `test_t4_v2_010_protection_marche_a_sec_prouvee_par_la_fiche` et
   `test_t4_v2_010_la_preuve_est_figee_a_l_envoi` adaptés (envoyé avant non signé = nouveau rendu,
   signé électroniquement avant = ancien rendu).
+- `COUPURE_CHAINES_INEGALES` — RETIRÉE (même prédicat) ; aucun test ne portait la date, ajout de
+  `test_d_acal_194_chaines_inegales_sans_coupure_sauf_signe` ; dans `test_pv41_conception_electrique.py`,
+  `test_devis_envoye_avant_la_coupure_garde_le_calcul_d_avant` devient
+  `test_devis_envoye_avant_la_date_prend_le_calcul_neuf` (nouveau calcul) +
+  `test_devis_signe_avant_la_date_garde_le_calcul_d_avant` ; les comparaisons « avant » des tests
+  écrêtage, conception égale et devis réel passent sur un devis signé (`_devis_deye(signe=True)`).

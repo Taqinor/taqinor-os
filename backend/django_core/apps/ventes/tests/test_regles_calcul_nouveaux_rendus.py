@@ -746,6 +746,25 @@ class ReglesCalculTests(SimpleTestCase):
         self.assertEqual(texte(envoye(apres, protection_marche_a_sec=True), None), desc)
         self.assertEqual(texte(envoye(apres, protection_marche_a_sec=True), False), desc)
 
+    def test_d_acal_194_chaines_inegales_sans_coupure_sauf_signe(self):
+        # D-ACAL-194 (05/12/2026) — l'étude d'un devis envoyé AVANT la date peut
+        # câbler des chaînes inégales ; seul un devis signé électroniquement
+        # (``devis.signature``) avant la date garde l'ancienne règle.
+        from datetime import datetime, timedelta, timezone
+
+        from apps.ventes.domain.regles_calcul import (
+            COUPURE_CHAINES_INEGALES, chaines_inegales_ouvertes)
+        avant = datetime(*COUPURE_CHAINES_INEGALES, 8, 0, tzinfo=timezone.utc) - timedelta(days=1)
+
+        def devis(**champs):
+            return SimpleNamespace(**dict({'regles_calcul': 14, 'date_creation': avant}, **champs))
+        self.assertTrue(chaines_inegales_ouvertes(devis(statut='envoye', date_envoi=avant)))
+        self.assertTrue(chaines_inegales_ouvertes(devis(statut='accepte', date_envoi=None)))
+        self.assertTrue(chaines_inegales_ouvertes(devis(statut='brouillon', date_envoi=None)))
+        self.assertFalse(chaines_inegales_ouvertes(
+            devis(statut='accepte', date_envoi=avant, signature=object())))
+        self.assertTrue(chaines_inegales_ouvertes(None))
+
     # ── Niveau 3 (corrections résidentielles du 27/10/2026) ──
     def test_devis_envoye_au_niveau_2_hors_corrections_2710(self):
         envoye = SimpleNamespace(regles_calcul=REGLES_CORRIGEES)

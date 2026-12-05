@@ -174,6 +174,9 @@ COUPURE_SCHEMA_ELECTRIQUE = (2026, 11, 27)
 #: 11, plus 5 × 7 hors spécification). Calculs NEUFS seulement : même mécanique
 #: que :data:`COUPURE_SCHEMA_ELECTRIQUE`, le niveau 15 n'est pas rendu courant ;
 #: un devis envoyé avant garde son étude, son annexe et son bordereau.
+#: D-ACAL-194 (fondateur 05/12/2026) : coupure RETIRÉE — toute étude recalculée,
+#: devis envoyé compris, peut câbler des chaînes inégales ; la date ne reconnaît
+#: plus qu'un devis SIGNÉ électroniquement avant elle.
 COUPURE_CHAINES_INEGALES = (2026, 11, 27)
 #: T4-V2-010 (lot 8, 26/11/2026, « rien d'imprimé que la fiche ne prouve ») :
 #: la description d'un variateur de pompage n'imprime plus « protection marche
@@ -344,9 +347,10 @@ def drapeaux_visite_avant_signature(devis) -> dict:
 def chaines_inegales_ouvertes(devis) -> bool:
     """D-ACAL-139 — l'étude électrique de ce devis peut-elle câbler des chaînes
     inégales entre entrées MPPT ? Voir :data:`COUPURE_CHAINES_INEGALES`. Hors
-    de toute empreinte : une étude rangée n'est jamais recalculée pour ça."""
-    return _ouvert_aux_nouveaux_rendus(devis, REGLES_POSE_REELLE_2111,
-                                       COUPURE_CHAINES_INEGALES)
+    de toute empreinte : une étude rangée n'est jamais recalculée pour ça.
+    D-ACAL-194 : ouvert à tout devis sauf un signé électroniquement avant."""
+    return _ouvert_hors_signature_anterieure(devis, REGLES_POSE_REELLE_2111,
+                                             COUPURE_CHAINES_INEGALES)
 
 
 def protection_fiche_ouverte(devis) -> bool:
