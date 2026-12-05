@@ -38,7 +38,10 @@ MIXTE = {
 class PansDuDocument(SimpleTestCase):
 
     def test_site_mixte_somme(self):
-        lecture = lire_layout(MIXTE)
+        # Bascule 15 : la lecture « rangée + 90 » est celle du niveau 14, joué ICI
+        # explicitement ; le niveau 15 (face saisie) : ``test_acal921_niveau_15_face_saisie``.
+        with mock.patch('apps.ventes.domain.regles_calcul.REGLES_COURANTES', 14):
+            lecture = lire_layout(MIXTE)
         self.assertEqual(lecture.compte, 70)
         self.assertAlmostEqual(lecture.kwc, 7.2 + 60 * 0.620)
         toit, ombriere = lecture.pans

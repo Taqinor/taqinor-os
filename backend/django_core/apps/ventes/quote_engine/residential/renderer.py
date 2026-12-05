@@ -106,9 +106,9 @@ def _apres_annuel(data, avec, annual_before, factures_exactes, eco_m):
 
     Somme EXACTE des mois « après », arrondie une seule fois (ERR-AGNR42).
     Au niveau 15 (``regles_pose_reelle``) ou aux nouveaux rendus du lot 8
-    (``phrases_pdf_2611``, D-AMOT-9) d'un devis aux règles COURANTES (aucun
-    ``regles_sensibilites_historique`` : posé sous le niveau 14 =
-    ``REGLES_COURANTES``, à déplacer avec lui), quand aucun mois n'est planché
+    (``phrases_pdf_2611``, D-AMOT-9) d'un devis au niveau 14 au moins (aucun
+    ``regles_sensibilites_historique`` : posé sous ``REGLES_SENSIBILITES_1911``,
+    seuil FIXE, il ne suit pas le niveau courant), quand aucun mois n'est planché
     à zéro : « avant » − l'économie annuelle IMPRIMÉE de l'option
     (``eco_a_ann``/``eco_s_ann``) — une économie, un arrondi, et « avant →
     après » ne contredit plus l'économie des pages 1-2 (9 977 → 1 989 à côté

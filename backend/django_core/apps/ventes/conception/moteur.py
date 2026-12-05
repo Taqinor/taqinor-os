@@ -147,7 +147,7 @@ def separer_consommation(imposes):
     return separer(imposes)
 
 
-def consommation_imposee(lead, company, calepinage_id, imposes=None):
+def consommation_imposee(lead, company, calepinage_id, imposes=None, lu=None):
     """Reste d'ACAL2020 (``conception/consommation_imposee.py``) — ``(porteur, consommation |
     None)`` : ``imposes.consommation`` (validée) ou le relevé collé au calepinage, au NIVEAU DE
     RÈGLES 15 seulement (une conception rangée en change) ; l'aperçu, qui n'écrit rien, la
@@ -158,7 +158,7 @@ def consommation_imposee(lead, company, calepinage_id, imposes=None):
     brute = CI.separer(imposes)[1]
     imposee = (CI.valider(brute) if brute is not None and getattr(lead, '_consommation_imposee', None) is None
                and regles_au_moins(None, REGLES_POSE_REELLE_2111) else None)
-    return CI.imposer(lead, company, calepinage_id, imposee=imposee)
+    return CI.imposer(lead, company, calepinage_id, imposee=imposee, lu=lu)
 
 
 @contextmanager

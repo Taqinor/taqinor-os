@@ -171,21 +171,28 @@ def simuler_plan_par_defaut(company, lat, lon, kwc, *, pente=None, azimut=AZIMUT
     ADEV155 ne sert au moteur qu'un plan complet). Lève
     ``SimulationRefusee`` (champ nommé) comme la simulation de la pose."""
     from ..models import Calepinage
+    from .devis_retenu import lecture_de_liste
     from .electrique import resoudre_materiel
     from .simulation import CLE_SIMULATION, simuler_calepinage
 
     pivot = Calepinage(company=company, lead_id=lead_id, roof_layout={}, pertes=list(pertes or []))
-    if materiel is None:
-        imposes = {'%s_produit' % role: pk for role, pk in (produits or {}).items() if pk}
-        materiel = resoudre_materiel(company, imposes, calepinage=pivot)
-    nb, watt, watt_document = _taille(kwc, float(((materiel or {}).get('module') or {}).get('pmax_wc') or 0),
-                                      nb_panneaux)
-    pente_deg = float(pente) if pente is not None else _pente_supposee_deg()
-    flush, pose_dite = _pose_supposee(type_installation, type_toiture)
-    pivot.roof_layout = _document_du_plan(lat, lon, nb, pente_deg=pente_deg, azimut_deg=float(azimut),
-                                          watt_document=watt_document, flush=flush)
-    rendu = simuler_calepinage(pivot, forcer=True, enregistrer=False, materiel=materiel, reglages=reglages,
-                               client=client)
+    # Bascule 15 — le plan est simulé PAR le moteur, pendant le calcul de la conception du lead : le pivot
+    # (lead_id posé pour le point) lit la conception rangée telle quelle, sans rien du moteur (ni
+    # péremption, ni relance en file : sinon chaque relance remettait une relance d'elle-même en file).
+    # La résolution du matériel en fait partie : un rôle que le moteur n'impose pas (l'optimiseur) se
+    # résout par la conception du lead (``equipements.materiel_de_la_conception``).
+    with lecture_de_liste():
+        if materiel is None:
+            imposes = {'%s_produit' % role: pk for role, pk in (produits or {}).items() if pk}
+            materiel = resoudre_materiel(company, imposes, calepinage=pivot)
+        nb, watt, watt_document = _taille(kwc, float(((materiel or {}).get('module') or {}).get('pmax_wc') or 0),
+                                          nb_panneaux)
+        pente_deg = float(pente) if pente is not None else _pente_supposee_deg()
+        flush, pose_dite = _pose_supposee(type_installation, type_toiture)
+        pivot.roof_layout = _document_du_plan(lat, lon, nb, pente_deg=pente_deg, azimut_deg=float(azimut),
+                                              watt_document=watt_document, flush=flush)
+        rendu = simuler_calepinage(pivot, forcer=True, enregistrer=False, materiel=materiel, reglages=reglages,
+                                   client=client)
     production = rendu['blocs'].get('production') or {}
     return {
         'production_annuelle': (production.get('total') or {}).get('p50_kwh'),

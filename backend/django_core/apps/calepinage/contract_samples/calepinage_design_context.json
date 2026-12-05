@@ -460,7 +460,7 @@
     "variante": null,
     "chiffrage": {
       "marche": "residentiel",
-      "regles_calcul": 14,
+      "regles_calcul": 15,
       "kwc": {"valeur": null, "unite": "kWc", "source": null, "etat": "non_servi"},
       "production_annuelle_kwh": {"valeur": null, "unite": "kWh/an", "source": null, "etat": "non_servi"},
       "economie_annee1_mad": {"valeur": null, "unite": "MAD", "source": null, "etat": "non_servi", "option": null},

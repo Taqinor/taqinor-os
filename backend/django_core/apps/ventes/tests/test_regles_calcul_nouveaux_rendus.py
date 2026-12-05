@@ -32,7 +32,9 @@ class ReglesCalculTests(SimpleTestCase):
         from apps.ventes.models import Devis
         defaut = Devis._meta.get_field('regles_calcul').default
         self.assertEqual(defaut, REGLES_COURANTES)
-        self.assertEqual(REGLES_COURANTES, REGLES_SENSIBILITES_1911)
+        # Bascule 15 (fondateur, lot 12) : un devis neuf naît à la pose réelle.
+        self.assertEqual(REGLES_COURANTES, REGLES_POSE_REELLE_2111)
+        self.assertGreater(REGLES_POSE_REELLE_2111, REGLES_SENSIBILITES_1911)
         self.assertEqual(REGLES_SENSIBILITES_1911, 14)
         self.assertEqual(REGLES_CYCLES_BATTERIE_1911, 13)
         self.assertEqual(REGLES_ECARTS_0411, 12)
@@ -48,18 +50,62 @@ class ReglesCalculTests(SimpleTestCase):
         self.assertGreater(REGLES_SENSIBILITES_1911, REGLES_CYCLES_BATTERIE_1911)
         self.assertTrue(calcul_corrige(SimpleNamespace(regles_calcul=defaut)))
 
-    def test_niveau_15_declare_non_courant(self):
-        # ACAL998 — le niveau 15 existe mais n'est pas courant tant
-        # qu'ACAL1001 ne l'a pas activé : aucun devis, neuf ou existant.
+    def test_niveau_15_courant_pour_les_seuls_neufs(self):
+        # Bascule 15 (fondateur, lot 12) — un devis NEUF (et l'aperçu) naît en
+        # 15 ; un devis resté au 14 (signé électroniquement, D-ACAL-181) n'y passe pas.
         from apps.ventes.models import Devis
         self.assertEqual(REGLES_POSE_REELLE_2111, 15)
-        self.assertEqual(REGLES_COURANTES, 14)
-        self.assertEqual(Devis._meta.get_field('regles_calcul').default, 14)
-        for devis in (Devis(), SimpleNamespace(regles_calcul=14), None,
-                      SimpleNamespace()):
-            self.assertFalse(regles_au_moins(devis, REGLES_POSE_REELLE_2111))
-        self.assertTrue(regles_au_moins(
-            SimpleNamespace(regles_calcul=15), REGLES_POSE_REELLE_2111))
+        self.assertEqual(REGLES_COURANTES, 15)
+        self.assertEqual(Devis._meta.get_field('regles_calcul').default, 15)
+        for devis in (Devis(), None, SimpleNamespace()):
+            self.assertTrue(regles_au_moins(devis, REGLES_POSE_REELLE_2111))
+        self.assertFalse(regles_au_moins(
+            SimpleNamespace(regles_calcul=14), REGLES_POSE_REELLE_2111))
+
+    def test_migration_0165_enregistre_puis_monte_chaque_lot_non_signe(self):
+        """Bascule 15 (D-ACAL-181) — aller : chaque lot est noté AVANT d'être
+        monté ; tout devis au 14 non signé électroniquement monte, envoyés compris."""
+        mod = importlib.import_module(
+            'apps.ventes.migrations.0165_regles_calcul_niveau_15')
+        self.assertEqual(mod.STATUTS_RELEVES,
+                         ('brouillon', 'envoye', 'accepte', 'refuse', 'expire'))
+        self.assertEqual(mod.NON_SIGNE, {'signature__isnull': True})
+        journal = []
+        Devis = mock.MagicMock()
+        Devis.objects.filter.return_value.update.side_effect = \
+            lambda **champs: journal.append(('monte', champs))
+        schema_editor = mock.MagicMock()
+        curseur = schema_editor.connection.cursor.return_value.__enter__.return_value
+        curseur.executemany.side_effect = lambda sql, lignes: journal.append(('note', list(lignes)))
+        apps = mock.MagicMock()
+        apps.get_model.return_value = Devis
+        with mock.patch.object(mod, '_lots_a_monter', return_value=iter([[81, 82], [90]])):
+            mod.devis_au_niveau_15(apps, schema_editor)
+        self.assertEqual(Devis.objects.filter.call_args_list, [
+            mock.call(pk__in=[81, 82], regles_calcul=14, signature__isnull=True),
+            mock.call(pk__in=[90], regles_calcul=14, signature__isnull=True)])
+        self.assertEqual(journal, [('note', [(81,), (82,)]), ('monte', {'regles_calcul': 15}),
+                                   ('note', [(90,)]), ('monte', {'regles_calcul': 15})])
+        self.assertIn('ventes_bascule_regles_15', curseur.executemany.call_args[0][0])
+        self.assertEqual(mod.Migration.dependencies,
+                         [('ventes', '0164_acal1217_pdf_historique_lot10')])
+
+    def test_migration_0165_retour_ne_descend_que_la_liste_encore_au_15_non_signee(self):
+        """Bascule 15 — retour : jamais « tous les 15 » (le défaut de 0159) ;
+        seuls les identifiants notés, toujours au 15 et non signés, par lots."""
+        mod = importlib.import_module(
+            'apps.ventes.migrations.0165_regles_calcul_niveau_15')
+        Devis = mock.MagicMock()
+        schema_editor = mock.MagicMock()
+        curseur = schema_editor.connection.cursor.return_value.__enter__.return_value
+        curseur.fetchmany.side_effect = [[(81,), (82,)], []]
+        apps = mock.MagicMock()
+        apps.get_model.return_value = Devis
+        mod.retour_niveau_14(apps, schema_editor)
+        self.assertEqual(Devis.objects.filter.call_args_list, [mock.call(
+            pk__in=[81, 82], regles_calcul=15, signature__isnull=True)])
+        Devis.objects.filter.return_value.update.assert_called_once_with(regles_calcul=14)
+        self.assertIn('DROP TABLE', schema_editor.execute.call_args[0][0])
 
     def test_niveau_16_haute_tension_nouveaux_devis_seulement(self):
         # HT24 (fondateur 24/11/2026) — l'option « avec batterie » haute
@@ -112,7 +158,7 @@ class ReglesCalculTests(SimpleTestCase):
         from apps.ventes.domain.regles_calcul import (
             COUPURE_PHRASES_PROFIL, drapeaux_phrases_profil, phrases_profil_ouvertes)
         self.assertEqual(COUPURE_PHRASES_PROFIL, (2026, 11, 26))
-        self.assertEqual(REGLES_COURANTES, REGLES_SENSIBILITES_1911)
+        self.assertEqual(REGLES_COURANTES, REGLES_POSE_REELLE_2111)  # bascule 15 (lot 12)
         avant = datetime(2026, 11, 20, 9, 0, tzinfo=timezone.utc)
         apres = datetime(2026, 11, 26, 8, 0, tzinfo=timezone.utc)
 
@@ -586,7 +632,7 @@ class ReglesCalculTests(SimpleTestCase):
             drapeaux_visite_avant_signature, visite_avant_signature_ouverte)
         self.assertEqual(COUPURE_VISITE_AVANT_SIGNATURE, (2026, 12, 2))
         self.assertEqual(COUPURE_VISITE_AVANT_SIGNATURE, COUPURE_SCHEMA_ATS_SRM)
-        self.assertEqual(REGLES_COURANTES, REGLES_SENSIBILITES_1911)
+        self.assertEqual(REGLES_COURANTES, REGLES_POSE_REELLE_2111)  # bascule 15 (lot 12)
         le_01 = datetime(2026, 12, 1, 18, 0, tzinfo=timezone.utc)
         le_02 = datetime(2026, 12, 2, 8, 30, tzinfo=timezone.utc)
         creation = datetime(2026, 11, 10, 9, 0, tzinfo=timezone.utc)
@@ -1121,6 +1167,68 @@ class ReglesCalculTests(SimpleTestCase):
         self.assertTrue(callable(mod.figer_devis_envoyes))
 
 
+class Bascule15EnBaseTests(TestCase):
+    """Bascule 15 jouée sur des devis en base (D-ACAL-181 : envoyés compris,
+    signés électroniquement exclus, niveau déjà 15 inchangé)."""
+
+    def setUp(self):
+        from django.utils import timezone
+        from apps.ventes.models import Devis
+        from apps.ventes.tests.test_l_niv_niveau import make_client, make_company, make_devis, make_user
+        self.mod = importlib.import_module('apps.ventes.migrations.0165_regles_calcul_niveau_15')
+        self.co = make_company('bascule15')
+        user, client = make_user(self.co), make_client(self.co)
+        self.devis = {n: make_devis(self.co, user, client, f'DEV-B15-{n}') for n in 'ABCDEFGH'}
+        etats = {'A': ('brouillon', 14, False), 'B': ('envoye', 14, True), 'C': ('accepte', 14, True),
+                 'D': ('refuse', 14, True), 'E': ('expire', 14, True), 'F': ('envoye', 15, True),
+                 'G': ('accepte', 14, True), 'H': ('envoye', 13, True)}
+        for n, (statut, niveau, envoye) in etats.items():
+            Devis.objects.filter(pk=self.devis[n].pk).update(
+                statut=statut, regles_calcul=niveau, date_envoi=timezone.now() if envoye else None)
+        self._signer('G')
+
+    def _signer(self, n):
+        from django.utils import timezone
+        from apps.ventes.models import DevisSignature
+        DevisSignature.objects.create(
+            company=self.co, devis=self.devis[n], signataire_nom='Client',
+            consentement_explicite=True, signed_at=timezone.now())
+
+    def _niveaux(self):
+        from apps.ventes.models import Devis
+        return {ref[-1]: niveau for ref, niveau in Devis.objects.filter(
+            company=self.co).values_list('reference', 'regles_calcul')}
+
+    def _jouer(self, sens):
+        from django.apps import apps as registre
+        from django.db import connection
+        with connection.schema_editor() as editeur:
+            sens(registre, editeur)
+
+    def test_devis_envoye_releve_au_15(self):
+        self._jouer(self.mod.devis_au_niveau_15)
+        niveaux = self._niveaux()
+        for n in 'ABCDE':  # brouillon, envoyé, accepté, refusé, expiré
+            self.assertEqual(niveaux[n], 15, n)
+
+    def test_devis_signe_electroniquement_laisse(self):
+        self._jouer(self.mod.devis_au_niveau_15)
+        self.assertEqual(self._niveaux()['G'], 14)
+
+    def test_niveau_deja_15_inchange_et_niveaux_anciens_non_reecrits(self):
+        self._jouer(self.mod.devis_au_niveau_15)
+        niveaux = self._niveaux()
+        self.assertEqual(niveaux['F'], 15)
+        self.assertEqual(niveaux['H'], 13)  # D-ACAL-181 : les niveaux 1 à 13 restent rangés
+
+    def test_retour_cible_les_seuls_notes_encore_non_signes(self):
+        self._jouer(self.mod.devis_au_niveau_15)
+        self._signer('B')  # signé au 15 entre l'aller et le retour : garde le niveau de son PDF signé
+        self._jouer(self.mod.retour_niveau_14)
+        self.assertEqual(self._niveaux(), {'A': 14, 'B': 15, 'C': 14, 'D': 14, 'E': 14,
+                                           'F': 15, 'G': 14, 'H': 13})
+
+
 class ReglesCalculDryrunCommandeTests(TestCase):
     """ATST24 (C-ATST-012) — la commande jouée sur des devis en base, seul le
     builder doublé. Mutants : ``!=`` → ``==`` dans ``ecarts_du_devis``, ou un
@@ -1410,11 +1518,11 @@ class MoteurSansToitPlanParDefautTests(TCL._emprunt(TCL.FigeageDevisAutoTests, *
     def test_niveau_courant_identique_avec_et_sans_le_plan(self):
         from apps.ventes.domain import regles_calcul as RC
 
-        self.assertEqual(RC.REGLES_COURANTES, RC.REGLES_SENSIBILITES_1911)  # le niveau 15 reste dormant
+        quatorze = RC.REGLES_SENSIBILITES_1911  # bascule 15 : le niveau 14 joué explicitement
         company, lead = self._cas('res_facture_dirhams')
-        resultat, simule = self._calculer(company, lead)
+        resultat, simule = self._calculer(company, lead, niveau=quatorze)
         simule.assert_not_called()  # mutant « ouvrir le plan au niveau 14 » : rouge
-        sans, _s = self._calculer(company, lead, ouvert=False)
+        sans, _s = self._calculer(company, lead, niveau=quatorze, ouvert=False)
         self.assertEqual(TCL._json(resultat.sortie()), TCL._json(sans.sortie()))
         self.assertEqual(TCL._json(resultat.etude_params), TCL._json(sans.etude_params))
         self.assertNotIn('production_plan_par_defaut', resultat.absents)
@@ -1497,10 +1605,14 @@ class MoteurSansToitCITests(TCL._emprunt(TCL.FigeageDevisAutoTests, *TCL._FABRIQ
     def test_niveau_courant_identique_puis_niveau_15_plan_par_defaut_sur_chassis(self):
         from apps.ventes.domain.regles_calcul import REGLES_POSE_REELLE_2111 as N15
 
+        from apps.ventes.domain.regles_calcul import REGLES_SENSIBILITES_1911 as N14
+
         company, lead = self._cas('ci_commercial')
-        courant, simule = self._calculer(company, lead)
+        # Bascule 15 (REGLES_COURANTES = 15) : le témoin « rien ne bouge » joue le niveau 14 EXPLICITEMENT
+        # (au niveau courant le plan par défaut est simulé — c'est le bloc niveau 15 ci-dessous).
+        courant, simule = self._calculer(company, lead, niveau=N14)
         simule.assert_not_called()
-        ferme, _s = self._calculer(company, lead, ouvert=False)
+        ferme, _s = self._calculer(company, lead, niveau=N14, ouvert=False)
         self.assertEqual(TCL._json(courant.sortie()), TCL._json(ferme.sortie()))
         resultat, simule = self._calculer(company, lead, niveau=N15)
         self.assertEqual(resultat.etat, 'complet', resultat.refus)

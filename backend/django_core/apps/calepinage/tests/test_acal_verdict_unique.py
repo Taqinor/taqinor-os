@@ -343,8 +343,9 @@ def _pan_982(count, azimut, inclinaison, famille, watt):
             'kwc': round(count * watt / 1000, 3), 'moduleId': 'module-%d' % watt}
 
 
+#: ACAL921 : ``rowAzimuthDeg`` est l'azimut de FACE au niveau 15 (180 = sud, la série PVGIS enregistrée).
 CHAMP_982 = {'id': 'champ-1', 'kind': 'sol', 'label': 'CHAMP-SOL', 'moduleWc': 710, 'tiltDeg': 20.0,
-             'rowAzimuthDeg': 90.0, 'engine': {'modules': 24}}
+             'rowAzimuthDeg': 180.0, 'engine': {'modules': 24}}
 #: ACAL982 — un cas = une ligne (nom, pan, fiche W, surface de pose). L'est-ouest est joué à 15° (la tâche et
 #: le web) : séries PVGIS-SARAH3 2020 est/ouest 15° enregistrées dans ``fixtures_pvgis/``.
 CAS_982 = (
