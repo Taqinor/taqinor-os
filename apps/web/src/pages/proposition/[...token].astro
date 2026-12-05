@@ -20,6 +20,7 @@ import Layout from '../../layouts/Layout.astro';
 import OtpLectureForm from '../../components/OtpLectureForm.astro';
 import ChainePrix from '../../components/proposition/ChainePrix.astro';
 import OnduleurEcretage from '../../components/proposition/OnduleurEcretage.astro';
+import ComparaisonPose from '../../components/proposition/ComparaisonPose.astro';
 import { avenantASigner } from '../../lib/avenant';
 import BandeauAvenant from '../../components/proposition/BandeauAvenant.astro';
 // LOT 6 (SCHEL-W2) — schéma électrique du devis (remplace le schéma unifilaire quand le backend le sert).
@@ -3527,6 +3528,9 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
               </p>
             </div>
           )}
+
+          {/* Fondateur 05/12/2026 — la pose du devis comparée (panneaux × inclinaison, coût compris). */}
+          <ComparaisonPose data={data} />
 
           {/* PREVIEW DENSITE (2026-09-15) — REPLI, PAS SUPPRESSION : la carte
                  phare des economies (−X %, avant → apres, anneau de couverture)

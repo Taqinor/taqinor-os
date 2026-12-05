@@ -1156,6 +1156,26 @@ class LivraisonsBorneesTest(TestCase):
         self.assertEqual(issue['statut'], 'failed')
 
 
+class ManquantsDuMaterielPompageTest(SimpleTestCase):
+    """Lot 12 : un pompage n'a pas d'onduleur (D-ACAL-178) ; le serveur ne
+    sert jamais ``materiel.onduleur`` comme manquant pour lui."""
+
+    def _champs(self, pompage):
+        from apps.calepinage.services.simulation_auto import (
+            _manquants_du_materiel)
+
+        with mock.patch('apps.calepinage.services.rapport.est_pompage',
+                        return_value=pompage):
+            return [m['champ'] for m in _manquants_du_materiel({}, object())]
+
+    def test_pompage_sans_onduleur_ne_manque_que_le_module(self):
+        self.assertEqual(self._champs(True), ['materiel.module'])
+
+    def test_hors_pompage_l_onduleur_manque_toujours(self):
+        self.assertEqual(self._champs(False),
+                         ['materiel.module', 'materiel.onduleur'])
+
+
 class SimulationAutomatiqueTest(TestCase):
     """ACAL1987 (D-ACAL-90 renversée) — la simulation PART SEULE à
     l'enregistrement d'une pose complète : UN job, jamais deux, jamais de

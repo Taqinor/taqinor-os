@@ -60,6 +60,8 @@ from .public.payload_variantes import (
     _gammes_public, _remplace_par_public, _variant_summaries,
 )
 from .public.payload_onduleur import onduleur_ecretage_public
+from .public.payload_comparaison_pose import comparaison_pose_publique
+from .public.pose_modules import pose_du_module, pose_du_pan
 from .public.visionneuse_soleil import visionneuse_soleil_publique
 from .quote_engine import clean_pdf_options, generate_premium_devis_pdf
 from .utils.anticopie import (
@@ -511,21 +513,18 @@ def _safe_zone_geometry(brut) -> dict | None:
     geo = {}
     for cle in ('azimuthDeg', 'tiltDeg', 'kwc'):
         valeur = _nombre_publiable(brut.get(cle))
-        if valeur is not None:
-            geo[cle] = valeur
+        if valeur is not None: geo[cle] = valeur  # noqa: E701
     compte = _nombre_publiable(brut.get('count'))
-    if compte is not None:
-        geo['count'] = int(compte)
+    if compte is not None: geo['count'] = int(compte)  # noqa: E701
     if brut.get('family') in _FAMILLES_CONNUES:
         geo['family'] = brut['family']
-    if isinstance(brut.get('flush'), bool):
-        geo['flush'] = brut['flush']
+    if isinstance(brut.get('flush'), bool): geo['flush'] = brut['flush']  # noqa: E701
+    geo.update(pose_du_pan(brut))  # fondateur 05/12/2026 : la pose écrite par l'atelier
     # ACAL261 — le MODULE posé sur ce pan (renvoi vers ``modules[].id``) et
     # le mode de pose : deux identifiants courts, jamais une fiche produit.
     for cle in ('moduleId', 'mode'):
         texte = _texte_publiable(brut.get(cle))
-        if texte is not None:
-            geo[cle] = texte
+        if texte is not None: geo[cle] = texte  # noqa: E701
 
     # Origine ENU : exactement deux nombres (lng, lat), sinon rien.
     origine = brut.get('origin')
@@ -546,8 +545,8 @@ def _safe_zone_geometry(brut) -> dict | None:
         if cx is None or cy is None:
             continue
         pose = {'cx': cx, 'cy': cy}
-        if cellule.get('face') in _FACES_CONNUES:
-            pose['face'] = cellule['face']
+        if cellule.get('face') in _FACES_CONNUES: pose['face'] = cellule['face']  # noqa: E701
+        pose.update(pose_du_module(cellule))  # pose mixte : la pose de CE module
         # ACAL261 — l'angle de pose libre d'un module (mode « free »).
         angle = _nombre_publiable(cellule.get('angleDeg'))
         if angle is not None:
@@ -1588,8 +1587,7 @@ def proposal_data(request, token):
         # ADEV50 — cumul 25 ans BRUT ; RWEB24 — gain NET du PDF (case « économies »).
         _cumul_25, _net_25 = (_economies_cumul_25_ans_publique(data, devis)
                               if _section_servie(link, 'economies') else (None, None))
-        if _cumul_25 is not None:
-            payload['economies_cumul_25_ans'] = _cumul_25
+        if _cumul_25 is not None: payload['economies_cumul_25_ans'] = _cumul_25  # noqa: E701
         if _net_25 is not None:
             payload['gain_net_25_ans'] = _net_25
         # AGR308 — synthèse agricole (additive). Son argent (``economies``, et
@@ -1832,6 +1830,10 @@ def proposal_data(request, token):
         # (contrat ``onduleur_ecretage.json``). Une ligne logique (E701, C20) ; `avenant` de même.
         if (_ecretage := onduleur_ecretage_public(devis, data) if _section_servie(
                 link, 'economies') else None) is not None: payload['onduleur_ecretage'] = _ecretage  # noqa: E701
+        # Fondateur 05/12/2026 — `comparaison_pose` : panneaux × inclinaison, mis à l'échelle des chiffres
+        # ci-dessus (contrat ``comparaison_pose.json``) ; même case, clé ABSENTE sans bloc frais.
+        if (_pose := comparaison_pose_publique(devis, data) if _section_servie(
+                link, 'economies') else None) is not None: payload['comparaison_pose'] = _pose  # noqa: E701
         # AUDIT #23 — `parametres_site` : l'annexe « paramètres du site »
         # (orientation/inclinaison du pan principal, source d'irradiation
         # NOMMÉE, résumé des chaînes déjà publiques, ombrage seulement s'il a

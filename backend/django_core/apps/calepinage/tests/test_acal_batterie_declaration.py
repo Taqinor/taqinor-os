@@ -194,6 +194,24 @@ class Declaration(BaseApiCalepinage):
                     enregistrer_entree(self.calepinage, {'batterie': saisie})
                 self.assertEqual(refus.exception.champ, champ)
 
+    def test_acal1644_refus_de_fenetre_sans_chemin_technique_dans_la_phrase(self):
+        """La phrase servie ne porte aucun chemin « fenetres.charge[1].heures » :
+        le chemin voyage dans `champ`, la phrase reste en mots."""
+        for saisie in (
+                {'fenetres': {'charge': [{'heures': [10, 11]}, {'heures': []}],
+                              'decharge': [{'heures': [20]}]}},
+                {'fenetres': {'charge': [{'heures': [10, 11]}, {'heures': [25]}],
+                              'decharge': [{'heures': [20]}]}},
+                {'fenetres': {'charge': [{'heures': [10, 11]}, {'heures': [11]}],
+                              'decharge': [{'heures': [20]}]}}):
+            with self.subTest(saisie=saisie):
+                with self.assertRaises(EntreeInvalide) as refus:
+                    enregistrer_entree(self.calepinage, {'batterie': saisie})
+                phrase = str(refus.exception)
+                self.assertNotIn('fenetres.', phrase)
+                self.assertNotIn('[1]', phrase)
+                self.assertTrue(refus.exception.champ.startswith('batterie.fenetres.charge[1]'))
+
     def test_acal796_coupures_enregistrees_et_champ_faux_nomme(self):
         coupures = {'nombre_par_an': 12, 'duree_h': 4, 'heure_debut': 18}
         enregistrer_entree(self.calepinage, {'batterie': {

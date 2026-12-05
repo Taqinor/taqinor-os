@@ -239,6 +239,23 @@ export function avertissementsDeclaration(reponse) {
   return Array.isArray(liste) ? liste.filter((a) => /groupe démarre sous le seuil de veille/.test(String(a))) : []
 }
 
+/** ACAL1644 — une fenêtre dont la fin ne suit pas le début est refusée ICI, en mots, sous « À » : le serveur n'est pas appelé. */
+export function refusLocalDeFenetres(etat) {
+  const refus = {}
+  if (etat?.strategie !== 'decalage') return refus
+  for (const sorte of ['charge', 'decharge']) {
+    ;(etat.fenetres?.[sorte] ?? []).forEach((f, rang) => {
+      const debut = nombreOuNull(f.debut)
+      const fin = nombreOuNull(f.fin)
+      if (!f.brut && debut !== null && fin !== null && fin <= debut) {
+        const cle = `batterie.fenetres.${sorte}[${rang}].fin`
+        refus[cle] = `${libelleDuChemin(cle)} : l’heure de fin doit suivre l’heure de début.`
+      }
+    })
+  }
+  return refus
+}
+
 /** ACAL1644 — le bandeau nomme le ou les champs refusés, en mots. */
 export function bandeauRefus(parChamp) {
   const noms = [...new Set(Object.keys(parChamp).map(libelleDuChemin).filter(Boolean))]

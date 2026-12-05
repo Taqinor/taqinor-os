@@ -41,6 +41,9 @@ body[data-cal-atelier] [data-sonner-toaster][data-y-position='bottom'][data-x-po
   bottom: var(--cal-toast-bas);
 }
 
+/* ACAL1977 — fond neutre de la carte (sans imagerie) : nuit au thème sombre ; `bg-muted` du composant reste (golden). */
+.cal-coque #rp9-map { background-color: var(--cal-carte-fond); }
+
 /* ── Bandeau du projet ─────────────────────────────────────────────────── */
 .cal-coque .cal-barre-projet {
   height: 56px;

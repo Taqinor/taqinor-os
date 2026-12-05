@@ -33,6 +33,15 @@ def _f(valeur):
         return None
 
 
+def _materiel_simule(servi):
+    """Lot 12 — l'identifiant du module et de l'onduleur que la simulation a lus
+    (entrée électrique du calepinage) ; ``None`` quand l'entrée n'en déclare pas."""
+    entree = servi.get('entree_electrique')
+    entree = entree if isinstance(entree, dict) else {}
+    return {'module_produit': entree.get('module_produit'),
+            'onduleur_produit': entree.get('onduleur_produit')}
+
+
 def contrat_depuis_servi(servi, kwc_document, *, tolerance_kwc_ratio):
     """Le contrat ACAL996 depuis un ``resultat_servi`` ; ``None`` sans
     simulation. Pure (testée sans base)."""
@@ -43,7 +52,8 @@ def contrat_depuis_servi(servi, kwc_document, *, tolerance_kwc_ratio):
              'kwh_kwc_annuel': None, 'kwh_kwc_mensuel': [],
              'complete': False, 'etapes_omises': [],
              'pertes_et_ombrage_inclus': False,
-             'couvre_toutes_les_surfaces': False, 'pans': []}
+             'couvre_toutes_les_surfaces': False, 'pans': [],
+             'materiel_simule': _materiel_simule(servi)}
     if servi.get('simulation_perimee'):
         return dict(rendu, motif=servi.get('motif') or '')
     production = servi.get('production')

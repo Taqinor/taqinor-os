@@ -15,6 +15,7 @@ import {
   SCENARIO_AVEC, SCENARIO_LES_DEUX, tailleDemandeeParLead, causeNbPanneauxPourComposition,
 } from '../../../../features/ventes/quote/sizingReducer'
 import ventesApi from '../../../../api/ventesApi'
+import fieldLabels from '../../../../features/crm/workspace/fieldLabels'
 import { formatKwc, formatNumber } from '../../../../lib/format'
 import {
   corpsCiDepuisProfil, lignesDepuisCompositionCi, avertissementsCompositionCi,
@@ -42,6 +43,17 @@ export function avertissementCompositionCi(composition) {
       `${parties.length ? ' ' : ''}À chiffrer après visite : ${aChiffrerVisite.join(', ')}.`))
   }
   return parties.length ? createElement(Fragment, null, ...parties) : null
+}
+
+// ACAL1211 — règle maison « une erreur pointe le champ fautif » : le refus du serveur (`{detail, field}`) garde son
+// texte et gagne le libellé EXACT du champ de la fiche du lead (`fieldLabels`) avec un lien vers la fiche. Un champ
+// inconnu de la fiche (ex. `dimensionnement`) laisse le texte du serveur seul.
+export function refusAvecChamp(detail, champ, leadId) {
+  const libelle = fieldLabels[champ]?.label
+  if (!libelle) return detail
+  return createElement(Fragment, null, detail, ' Champ à remplir : « ', libelle, ' »',
+    leadId ? createElement(Fragment, null, ' — ',
+      createElement(Link, { to: `/crm/leads/${leadId}`, className: 'underline' }, 'ouvrir la fiche du lead')) : null, '.')
 }
 
 const MESSAGE_ETUDE_EN_COURS = 'Dimensionnement en cours — réessayez dans un instant.'
@@ -176,11 +188,14 @@ export function useCompositionEcran(ctx) {
   const tailleAvecServie = Number(etudeHoraireDonnees?.dimensionnement?.recommandation_avec?.kwc) > 0
   const attendEtudeAvec = modeInstallation === 'residentiel' && !horsReseau && !!etudeHoraireChargement
     && (scenario === SCENARIO_LES_DEUX || scenario === SCENARIO_AVEC) && !tailleAvecServie
+  // ACAL1205 — taille de départ d'un lead à factures encore attendue du moteur (`kwp` nul, `attenteMoteur`).
+  const attendTailleMoteur = modeInstallation === 'residentiel' && !!sizing?.attenteMoteur && !(kwp > 0)
+  const tailleServie = tailleAvecServie || kwp > 0
   useEffect(() => {
-    if (attendEtudeAvec) return
-    const suite = tailleAvecServie ? DIMENSIONNEMENT_PRET : null
+    if (attendEtudeAvec || attendTailleMoteur) return
+    const suite = tailleServie ? DIMENSIONNEMENT_PRET : null
     queueMicrotask(() => setErrors(e => (e.autofill === MESSAGE_ETUDE_EN_COURS ? { ...e, autofill: suite } : e)))
-  }, [attendEtudeAvec, tailleAvecServie, setErrors])
+  }, [attendEtudeAvec, attendTailleMoteur, tailleServie, setErrors])
 
   // ACAL1212 (revue 4) — la recherche du lead terminée, « en cours de chargement » ne reste jamais affiché :
   // effacé quand le lead est appliqué, sinon il dit qu'aucun lead n'est appliqué (Auto-remplir compose sans lui).
@@ -248,6 +263,12 @@ export function useCompositionEcran(ctx) {
     // pour ces marchés — comportement local strictement inchangé.
     if (modeInstallation === 'residentiel') {
       if (kwp <= 0) {
+        // ACAL1205 — lead À FACTURES : le moteur serveur n'a pas encore rendu la taille (`attenteMoteur`) ;
+        // « Aucune taille : saisissez la facture » serait faux. On dit d'attendre, sans rien composer.
+        if (attendTailleMoteur) {
+          setErrors(e => ({ ...e, autofill: MESSAGE_ETUDE_EN_COURS }))
+          return
+        }
         // ACAL1206 — le refus nomme les DEUX gestes : la facture du lead (lien vers sa fiche) ou les panneaux.
         const ficheLead = selectedLead?.id
           ? createElement(Link, { to: `/crm/leads/${selectedLead.id}`, className: 'underline' }, 'fiche du lead')
@@ -323,7 +344,7 @@ export function useCompositionEcran(ctx) {
         // une cause française générique) avec « Réessayer ».
         const detail = err?.response?.data?.detail
         setCompositionErreur(typeof detail === 'string' && detail
-          ? detail
+          ? refusAvecChamp(detail, err?.response?.data?.field, selectedLead?.id)
           : "Le serveur n'a pas pu composer ce devis (réseau ou serveur "
             + 'indisponible) — les lignes n\'ont pas changé.')
       } finally {

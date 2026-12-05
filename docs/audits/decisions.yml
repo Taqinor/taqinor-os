@@ -13,7 +13,7 @@
 # préfixe+numéro quand le fichier n'en donne pas (D-ASEC-4, D-QJR5-659...) ; `ouverte` quand le fichier ne donne pas la réponse.
 
 version: 1
-date_maj: "2026-11-23"
+date_maj: "2026-12-04"
 
 decisions:
 
@@ -6689,3 +6689,51 @@ decisions:
     date: "2026-12-04"
     source: "fondateur, 04/12/2026 ; lot 11 lane pompage. Conséquence pour le code : services/documents inventaire_des_documents et services/rapport (resultat_du_rapport, construire_rapport) servent le rapport d'un pompage sans simulation ; le parcours « prêt à envoyer » ne demande ni onduleur ni simulation à un pompage"
     taches: []
+  - id: D-APOD-1
+    question: "Le passe-outre du Directeur reconnaît le Directeur au droit « Voir le journal », que tout Administrateur peut octroyer à n'importe quel rôle : qui est Directeur ?"
+    options:
+      - cle: marque_dediee
+        texte: "Un droit dédié au passe-outre, que seul un Directeur peut octroyer (comme « encaisser ») ; « Voir le journal » redevient un simple droit de lecture ; une seule règle remplace les quatre copies"
+      - cle: journal_verrouille
+        texte: "Garder « Voir le journal » comme marque mais le rendre non octroyable sauf par un Directeur"
+      - cle: laisser
+        texte: "Laisser tel quel"
+    reponse: marque_dediee
+    date: "2026-12-04"
+    source: "fondateur, questions interactives du 04/12/2026 (option recommandée), audit PF13 (dossier docs/audits/2026-12-04-parcours-PF13.md)"
+    taches: [APOD1, APOD2, APOD10, APOD17, APOD20, APOD42, APOD78, APOD79]
+  - id: D-APOD-2
+    question: "Supprimer une facture émise par passe-outre (fait une fois en production : FAC-202610-0004, trou 0003 → 0005) : quelle règle ?"
+    options:
+      - cle: supprimer_sans_reprise
+        texte: "Toujours permis au Directeur, mais son numéro légal n'est jamais réattribué (trou gardé, expliqué au journal) ; une facture transmise à la DGI reste fermée à tous ; avoirs, retours remis en stock et paiements en ligne bloquent ou sont annoncés avant le oui"
+      - cle: annuler_par_avoir
+        texte: "Pour une facture émise, le passe-outre l'annule par un avoir au lieu de la supprimer"
+    reponse: supprimer_sans_reprise
+    date: "2026-12-04"
+    source: "fondateur, questions interactives du 04/12/2026 (option recommandée), audit PF13"
+    taches: [APOD36, APOD61, APOD62, APOD65, APOD75]
+  - id: D-APOD-3
+    question: "Un devis ACCEPTÉ modifié sur place par le Directeur garde « Accepté le … par … » sur son nouveau contenu, sans copie de la version acceptée : que faire ?"
+    options:
+      - cle: copie_et_mention
+        texte: "Garder une copie de la version acceptée avant la première modification ; le PDF et la page client disent « modifié le … après acceptation »"
+      - cle: copie_sans_mention
+        texte: "Garder la copie ; le PDF ne montre que le nouveau contenu avec le tampon d'origine"
+      - cle: rien
+        texte: "Le devis modifié remplace l'accepté en silence"
+    reponse: copie_et_mention
+    date: "2026-12-04"
+    source: "fondateur, questions interactives du 04/12/2026 (option recommandée), audit PF13"
+    taches: [APOD31, APOD32, APOD76, APOD77]
+  - id: D-APOD-4
+    question: "Un paiement d'une remise d'encaissement clôturée ne peut pas être changé et le refus dit de « le retirer de la remise », ce qui est impossible : le Directeur peut-il passer outre ?"
+    options:
+      - cle: ferme_message_honnete
+        texte: "Fermé à tous, Directeur compris (fait bancaire) ; le refus dit ce qui est possible"
+      - cle: passe_outre
+        texte: "En faire un gel par statut que le Directeur peut passer outre"
+    reponse: ferme_message_honnete
+    date: "2026-12-04"
+    source: "fondateur, questions interactives du 04/12/2026 (option recommandée), audit PF13"
+    taches: [APOD68]

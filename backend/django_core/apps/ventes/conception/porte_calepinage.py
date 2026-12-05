@@ -197,6 +197,25 @@ def simuler_la_pose(company, calepinage_id, materiel):
     return simuler_pose(calepinage, materiel=materiel) if calepinage is not None else None
 
 
+def rendements_par_inclinaison(devis, inclinaisons):
+    """Fondateur 05/12/2026 — ``{inclinaison: kWh/kWc/an (P50)}`` de la pose RÉELLE du calepinage
+    du devis : la simulation complète À BLANC du balayage, mêmes positions, rien n'est écrit
+    (commande ou tâche seulement : ~2 min par inclinaison). ``{}`` sans calepinage."""
+    from apps.calepinage.services.balayage import balayer
+    from apps.ventes.selectors_calepinage import calepinage_de_societe, calepinage_du_devis
+
+    lu = calepinage_du_devis(devis)
+    calepinage = calepinage_de_societe(lu['id'], devis.company) if lu else None
+    sortie = {}
+    for inclinaison in (sorted(set(inclinaisons)) if calepinage is not None else ()):
+        grille = balayer(calepinage, {'pan': 1, 'axes': [
+            {'nom': 'inclinaison_deg', 'min': inclinaison, 'max': inclinaison, 'pas': 1}]}).get('grille') or [{}]
+        rendement = grille[0].get('rendement_specifique_kwh_kwc')
+        if isinstance(rendement, (int, float)):
+            sortie[float(inclinaison)] = float(rendement)
+    return sortie
+
+
 def production_du_plan_par_defaut(company, lead, kwc, produits, nb_panneaux=None):
     """ADEV154 / ACAL2026 — la production du PLAN PAR DÉFAUT d'un lead sans toit tracé
     (``calepinage/services/plan_par_defaut.py``, sans écriture) : ``kwc`` du moteur, son

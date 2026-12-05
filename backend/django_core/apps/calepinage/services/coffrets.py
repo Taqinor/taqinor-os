@@ -265,8 +265,7 @@ def coffrets_dc(chaines, equipements, *, capacites=None, isc_par_chaine=None):
         if chaines:
             return ResultatCoffretsDc(omissions=(
                 "coffret(s) de chaînes DC omis du bordereau : aucun coffret "
-                "DC n'est posé dans le plan (electrical.equipements[] type "
-                "« coffret_dc ») — le nombre de coffrets n'est plus deviné "
+                "DC n'est posé dans le plan du schéma électrique — le nombre de coffrets n'est plus deviné "
                 "à partir du nombre de chaînes",))
         return ResultatCoffretsDc()
 
