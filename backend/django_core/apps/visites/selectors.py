@@ -2099,3 +2099,27 @@ def delais_visites(user, jours=PERIODE_DELAIS_DEFAUT_JOURS, *, aujourd_hui=None)
         'en_retard': retards[:LIMITE_LIGNES_EN_RETARD],
         'en_retard_total': len(retards),
     }
+
+
+# ── AVIS70 — le tableau de bord du responsable (moteur : selectors_tableau) ──
+
+def tableau_de_bord_visites(company, periode, maintenant=None):
+    """AVIS70 — les chiffres du tableau de bord des visites de ``company`` sur
+    ``periode`` jours (contrat ``contract_samples/tableau_de_bord.json``) :
+    délais du parcours (médiane, 80e centile), visites par semaine et par
+    technicien, part validée du premier coup, annulations, rendez-vous non
+    tenus, visites terminées en attente de revue. Lecture seule, sans prix."""
+    from .selectors_tableau import calculer_tableau
+
+    return calculer_tableau(company, periode, maintenant)
+
+
+def liste_tableau_de_bord(company, periode, indicateur, *, semaine=None,
+                          technicien=None, maintenant=None):
+    """AVIS70 — les visites derrière UN chiffre du tableau de bord (contrat
+    ``contract_samples/tableau_de_bord_liste.json``) : exactement celles que
+    le chiffre compte."""
+    from .selectors_tableau import calculer_liste
+
+    return calculer_liste(company, periode, indicateur, semaine=semaine,
+                          technicien=technicien, maintenant=maintenant)
