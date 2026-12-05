@@ -200,7 +200,7 @@ async function lienWhatsapp(devisId, leadId) {
     try {
       const lead = (await crmApi.getLead(leadId))?.data ?? {}
       numero = String(lead.whatsapp || lead.telephone || '').trim()
-    } catch { /* lead illisible : WhatsApp s'ouvre sans destinataire */ }
+    } catch { numero = '' } // lead illisible : WhatsApp s'ouvre sans destinataire
   }
   const texte = proposalWhatsappText('', url)
   return waHref(numero, texte) ?? `https://wa.me/?text=${encodeURIComponent(texte)}`
@@ -227,7 +227,7 @@ export function PiedClient({ id, contexte = null }) {
     // donc vide DANS le geste, puis reçoit l'adresse WhatsApp quand le lien est prêt.
     const onglet = window.open('', '_blank')
     if (onglet) {
-      try { onglet.opener = null } catch { /* navigateur qui refuse : sans conséquence */ }
+      try { onglet.opener = null } catch { void 0 } // navigateur qui refuse : sans conséquence
     }
     setEnvoi({ enCours: true, echec: false })
     try {
