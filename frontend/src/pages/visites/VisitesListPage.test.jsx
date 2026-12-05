@@ -76,6 +76,13 @@ describe('VisitesListPage — AVIS27 (planning semaine)', () => {
     return screen.findByTestId('creneau-1')
   }
 
+  it('AVIS331 (correction T3) — la légende du planning dit la date en français, jamais l’ISO', async () => {
+    await ouvrirSemaine()
+    const legende = document.querySelector('caption')
+    expect(legende).toHaveTextContent('Planning de la semaine du 7 décembre 2026, par technicien')
+    expect(legende.textContent).not.toMatch(/\d{4}-\d{2}-\d{2}/)
+  })
+
   it('place les créneaux par technicien et par jour, avec heure de fin', async () => {
     const c1 = await ouvrirSemaine()
     expect(c1).toHaveTextContent('09:00–10:00')
