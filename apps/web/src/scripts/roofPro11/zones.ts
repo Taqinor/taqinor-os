@@ -497,7 +497,7 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
     return el;
   }
 
-  /** Résultat VIVANT de la zone active (gagnant de l'optimiseur courant) — plat
+  /** Résultat VIVANT de la zone active (gagnant de l'optimiseur courant, ou pose dessinée si elle diffère) — plat
    *  (`liveResult.winner`) ou pente (`pitchedLiveResult.winner`). null si rien de calculé
    *  ou pose nulle (zone sans panneaux). */
   function liveActiveResult(): AreaResult | null {
@@ -509,11 +509,16 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
     // ACAL356 — le dérate ombrage × horizon de la carte ; économies recalculées du kWh dératé,
     // plafonnées à la facture (1 ⇒ chiffres du solveur inchangés).
     const f = facteurDerateAnnuel(ctx);
-    const eco = f < 1 ? annualSavingsMad(w.annualKwh * f, res.target) : { low: w.savingsLow, high: w.savingsHigh };
+    // ACAL1514 — la pose DESSINÉE (« − » / « + » en disposition personnalisée) prime sur le gagnant du solveur, qui ne bouge pas.
+    const dessinee = ctx.layoutMode ? (ctx.freeMode ? ctx.freeState?.panels.length : ctx.layoutState?.occupied.size) : undefined;
+    const n = dessinee != null && dessinee !== w.placedCount ? dessinee : w.placedCount;
+    if (n <= 0) return null;
+    const echelle = n / w.placedCount;
+    const eco = f < 1 || n !== w.placedCount ? annualSavingsMad(w.annualKwh * f * echelle, res.target) : { low: w.savingsLow, high: w.savingsHigh };
     // ACAL853 — le Total reprend le kWh peint sur la carte (un seul nombre à l'écran) ; sinon le calcul d'avant.
     const carte = deps.etatCarte?.();
-    const annualKwh = carte ? carte.kwhParPanneau * w.placedCount : w.annualKwh * f;
-    return { panels: w.placedCount, kwc: w.kwc, annualKwh, savingsLow: eco.low, savingsHigh: eco.high };
+    const annualKwh = carte ? carte.kwhParPanneau * n : w.annualKwh * f * echelle;
+    return { panels: n, kwc: w.kwc * echelle, annualKwh, savingsLow: eco.low, savingsHigh: eco.high };
   }
 
   /** Écrit l'instantané du résultat vivant dans l'enregistrement de la zone active. */

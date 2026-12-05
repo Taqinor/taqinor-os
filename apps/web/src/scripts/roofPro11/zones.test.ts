@@ -1265,6 +1265,29 @@ describe('ACAL853 — liveActiveResult reprend le kWh de la carte peinte', () =>
   it('carte pas encore peinte : le calcul du solveur (9 000) sert', () => {
     expect(essai(null)?.annualKwh).toBe(9000);
   });
+  // ACAL1514 — « − » jusqu'à 5 : le récapitulatif lit la pose dessinée, pas le gagnant du solveur (10).
+  it('disposition personnalisée à 5 panneaux : 5 panneaux, kWc et kWh à l’échelle ; vide → rien', () => {
+    const lire = (occupes: number[]) => {
+      const g = globalThis as unknown as { document?: Document };
+      const avant = g.document;
+      g.document = new JSDOM('<!doctype html><body></body>').window.document;
+      try {
+        const areas = [panDeTest('area-1', { vertices: [ptM(-5, -5), ptM(5, -5), ptM(5, 5), ptM(-5, 5)], roofType: 'flat' })];
+        const ctx = {
+          ...ctxDeBase(areas, 'area-1'), activeArea: () => areas[0], closed: true, dom: {},
+          liveResult: { winner: { placedCount: 10, kwc: 5.4, annualKwh: 9000, savingsLow: 1, savingsHigh: 2 }, target: 8000 },
+          shadeAnnualFactor: 1, horizonAnnualFactor: 1, layoutMode: true, freeMode: false,
+          layoutState: { cells: [], occupied: new Set(occupes) },
+        } as unknown as Ctx;
+        return createZones(ctx, { redrawTrace: vi.fn(), redrawObstacles: vi.fn(), recalc: vi.fn(), setStatus: vi.fn() } as unknown as Parameters<typeof createZones>[1]).liveActiveResult();
+      } finally { g.document = avant; }
+    };
+    const r = lire([0, 1, 2, 3, 4]);
+    expect(r?.panels).toBe(5);
+    expect(r?.kwc).toBeCloseTo(2.7, 9);
+    expect(r?.annualKwh).toBeCloseTo(4500, 6);
+    expect(lire([])).toBeNull();
+  });
 });
 
 // ACAL1612 — la bande « Dans la durée » n'invente plus de taux de dégradation (la fiche n'en porte pas) et le Total

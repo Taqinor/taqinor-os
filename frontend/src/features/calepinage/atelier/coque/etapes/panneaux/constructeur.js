@@ -108,7 +108,8 @@ function lireBesoin() {
     valeur: lePlus ? BESOIN_MAX : entierDe(champ.value),
     editable: !champ.disabled,
     note,
-    tiennent: tiennent ? Number(tiennent[1].replace(/\D/g, '')) : null,
+    // ACAL1514 — la capacité du toit dite par le script (`data-tiennent`) d'abord : la phrase n'a pas de nombre quand la cible tient.
+    tiennent: entierDe($('rp9-need-note')?.dataset?.tiennent) ?? (tiennent ? Number(tiennent[1].replace(/\D/g, '')) : null),
     // ACAL1331 — la taille posée d'elle-même sur un calepinage vierge, dite par le script (tailleAuto.ts::noteTailleAuto).
     auto: note.startsWith('Posé d’après '),
   }
