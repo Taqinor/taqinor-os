@@ -264,3 +264,40 @@ describe('T4-X6-010 / 011 — calcul en cours, échec, reprise', () => {
     expect(await screen.findByTestId('ci-taille-retenue', {}, { timeout: 3000 })).toBeInTheDocument()
   })
 })
+
+// Course du retour réseau (lot 13, ci3) : l'ordre échec / `online` est piloté pas à pas, sans délai.
+describe('useApercuServeur — un retour du réseau n’est jamais perdu', () => {
+  /** Les aperçus restent en vol jusqu'à `echouerTout()` ; les appels suivants répondent le contrat. */
+  async function apercusEnVol() {
+    const refus = []
+    ventesApi.etudeCiPreview.mockImplementation(() => new Promise((_ok, ko) => { refus.push(ko) }))
+    rendre()
+    await waitFor(() => expect(refus.length).toBeGreaterThanOrEqual(2), { timeout: 5000 })
+    ventesApi.etudeCiPreview.mockResolvedValue(reponseContrat('ventes', 'etude_ci_preview'))
+    return () => refus.forEach((ko) => ko(new Error('Network Error')))
+  }
+  const microtaches = async () => { for (let i = 0; i < 10; i += 1) await Promise.resolve() }
+
+  it('online dans la même tâche que l’échec, avant tout rendu : l’aperçu est redemandé', async () => {
+    const echouerTout = await apercusEnVol()
+    await act(async () => {
+      echouerTout()
+      await microtaches() // l'échec est reçu par le hook, React n'a pas encore rendu
+      window.dispatchEvent(new Event('online'))
+    })
+    expect(await screen.findByTestId('ci-taille-retenue', {}, { timeout: 3000 })).toBeInTheDocument()
+  })
+
+  it('online pendant un appel qui échoue ensuite : l’appel est relancé une fois, tout seul', async () => {
+    const echouerTout = await apercusEnVol()
+    const avant = ventesApi.etudeCiPreview.mock.calls.length
+    await act(async () => {
+      window.dispatchEvent(new Event('online')) // les deux appels sont encore en vol
+      echouerTout()
+      await microtaches()
+    })
+    expect(await screen.findByTestId('ci-taille-retenue', {}, { timeout: 3000 })).toBeInTheDocument()
+    // une seule relance par aperçu (libre + sur les lignes), pas de boucle
+    expect(ventesApi.etudeCiPreview.mock.calls.length - avant).toBe(2)
+  })
+})

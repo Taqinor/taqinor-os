@@ -23,17 +23,27 @@ export function useApercuServeur(corps, { appeler, erreurParDefaut, delai = 500 
   // CIQ224 — le champ NOMMÉ par un 400 du serveur (`{detail, champ}`).
   const [erreurChamp, setErreurChamp] = useState(null)
   const [essai, setEssai] = useState(0)
+  // Course réseau (lot 13, ci3) : l'état d'échec et l'appel en vol sont suivis par des refs posées DANS le
+  // cycle de l'appel (pas par un effet après rendu), sinon un `online` reçu avant cet effet est perdu.
+  // `retourPendantVol` : un `online` reçu pendant un appel ; si cet appel échoue, il est relancé UNE fois.
   const enEchec = useRef(false)
-  useEffect(() => { enEchec.current = Boolean(erreur) }, [erreur])
+  const enVol = useRef(false)
+  const retourPendantVol = useRef(false)
 
   useEffect(() => {
-    const auRetour = () => { if (enEchec.current) setEssai((n) => n + 1) }
+    const auRetour = () => {
+      if (enVol.current) { retourPendantVol.current = true; return }
+      if (enEchec.current) { enEchec.current = false; setEssai((n) => n + 1) }
+    }
     window.addEventListener('online', auRetour)
     return () => window.removeEventListener('online', auRetour)
   }, [])
 
   useEffect(() => {
     if (!debouncedKey) {
+      enEchec.current = false
+      enVol.current = false
+      retourPendantVol.current = false
       // eslint-disable-next-line react-hooks/set-state-in-effect -- reflète l'absence de corps (D-ENF22)
       setDonnees(null)
       setPrecedentes(null)
@@ -52,6 +62,9 @@ export function useApercuServeur(corps, { appeler, erreurParDefaut, delai = 500 
     // `null` = l'API n'expose pas (encore) cet aperçu : aucun appel.
     const promesse = appeler(body, { signal: controller.signal })
     if (!promesse) return undefined
+    enEchec.current = false
+    enVol.current = true
+    retourPendantVol.current = false
     setChargement(true)
     setErreur(null)
     setErreurChamp(null)
@@ -60,20 +73,30 @@ export function useApercuServeur(corps, { appeler, erreurParDefaut, delai = 500 
     promesse
       .then((res) => {
         if (cancelled) return
+        enVol.current = false
+        retourPendantVol.current = false
         setDonnees(res.data)
         setPrecedentes(res.data)
         setCorpsServi(debouncedKey)
       })
       .catch((err) => {
         if (cancelled) return
+        enVol.current = false
         if (err?.code === 'ERR_CANCELED' || err?.name === 'CanceledError') return
         const detail = err?.response?.data?.detail
         setErreur(typeof detail === 'string' && detail ? detail : erreurParDefaut)
         setErreurChamp(err?.response?.data?.champ || null)
         setPrecedentes(null)
+        if (retourPendantVol.current) {
+          // le réseau est revenu pendant cet appel : relancé une fois, tout seul
+          retourPendantVol.current = false
+          setEssai((n) => n + 1)
+        } else {
+          enEchec.current = true
+        }
       })
       .finally(() => { if (!cancelled) setChargement(false) })
-    return () => { cancelled = true; controller.abort() }
+    return () => { cancelled = true; enVol.current = false; controller.abort() }
     // `appeler` est une référence stable (méthode de ventesApi) : seul le corps relance.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `appeler` est une référence stable (méthode de ventesApi) : seul le corps relance (D-ENF22)
   }, [debouncedKey, essai])
