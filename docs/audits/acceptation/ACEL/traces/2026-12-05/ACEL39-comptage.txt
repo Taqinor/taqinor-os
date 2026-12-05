@@ -1,0 +1,11 @@
+
+AVANT : plans dus A = 3 | B = 3 | sessions A = 0 | B = 1
+stock.generer_comptages_tournants: échec société 2
+Traceback (most recent call last):
+RuntimeError: ACEL39 panne injectee : classes ABC societe A
+stock.generer_comptages_tournants: échec société 2
+Traceback (most recent call last):
+RuntimeError: ACEL39 panne injectee : classes ABC societe A
+generer_comptages_tournants_task -> 1 | 2e appel -> 0
+APRES : sessions A = 0 | B = [('INV-202612-0002', 'brouillon'), ('INV-202612-0001', 'brouillon')]
+consigner_echec_tache -> nouvelles lignes : [('stock.generer_comptages_tournants', 'RuntimeError', 'ACEL39 panne injectee : classes ABC societe A'), ('stock.generer_comptages_tournants', 'RuntimeError', 'ACEL39 panne injectee : classes ABC societe A')]

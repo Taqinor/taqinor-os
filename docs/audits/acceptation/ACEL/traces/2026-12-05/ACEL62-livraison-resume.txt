@@ -1,0 +1,12 @@
+
+differees ACEL62 de acc_admin : [4343, 4332]
+livrees (reveil, _livrer_differee reelle) : [True, True]
+programmee_pour apres : [None, None]
+Forbidden: /api/django/reporting/problemes/resume/
+GET resume sans jeton -> 403
+GET resume avec jeton -> 200
+   {'tache': 'ged.verifier_integrite_archives', 'exception': 'ArchiveLegaleCompromise', 'occurrences': 2, 'message': '1 archive(s) légale(s) altérée(s) ou introuvable(s) : ACEL62 archive INTROUVABLE'}
+   {'tache': 'stock.generer_comptages_tournants', 'exception': 'RuntimeError', 'occurrences': 2, 'message': 'ACEL39 panne injectee : classes ABC societe A'}
+   {'tache': 'installations.generer_interventions_recurrentes', 'exception': 'RuntimeError', 'occurrences': 1, 'message': 'ACEL45 panne injectee : societe A'}
+   {'tache': 'installations.purger_positions_gps', 'exception': 'DatabaseError', 'occurrences': 1, 'message': 'ACEL45 verrou injecte'}
+   {'tache': 'stock.liberer_vagues_planifiees', 'exception': 'RuntimeError', 'occurrences': 1, 'message': 'ACEL39 panne injectee : lancement societe A'}
