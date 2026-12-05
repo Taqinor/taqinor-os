@@ -1,7 +1,7 @@
 // AVIS44 — géométrie et palette de l'annotation des photos de visite
-// (`PhotoAnnotation.jsx`), partagées avec ses tests. Mêmes valeurs que le
-// serveur (`apps/visites/annotation.py`) : coordonnées en fractions 0..1 de
-// l'image, épaisseurs en fractions de sa largeur.
+// (`PhotoAnnotation.jsx`), partagées avec ses tests. Le dessin serveur du
+// compte rendu (`apps/visites/annotation.py`) emploie les mêmes fractions :
+// coordonnées en 0..1 de l'image, épaisseurs en fractions de sa largeur.
 import { ArrowUpRight, Circle, PenLine, Type } from 'lucide-react'
 
 // Palette FERMÉE, alignée sur `annotation.COULEURS` (serveur) : chaque couleur
