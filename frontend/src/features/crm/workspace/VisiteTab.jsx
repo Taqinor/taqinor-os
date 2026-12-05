@@ -13,20 +13,102 @@ import { lireToutesLesPages } from '../../../utils/fetchAllPages'
 import frenchError from '../../../lib/frenchError'
 import { Button, Card, Spinner, Badge } from '../../../ui'
 import { toast } from '../../../ui/confirm'
+import { formatDate } from '../../../lib/format'
 import { STATUT_VISITE_LABEL } from '../../../pages/visites/visiteHelpers'
+
+// AVIS13 — la plus récente d'abord : date prévue décroissante, puis id
+// décroissant (une visite sans date passe après celles qui en ont une).
+function trierVisitesRecentesDabord(visites) {
+  return [...visites].sort((a, b) => {
+    const da = a.date_prevue || ''
+    const db = b.date_prevue || ''
+    if (da !== db) return da < db ? 1 : -1
+    return (b.id ?? 0) - (a.id ?? 0)
+  })
+}
+
+// AVIS13 — créneau lisible « 09:30 · 60 min » (rien si pas d'heure).
+function libelleCreneau(v) {
+  if (!v?.heure_debut) return ''
+  const heure = String(v.heure_debut).slice(0, 5)
+  return v.duree_minutes ? `${heure} · ${v.duree_minutes} min` : heure
+}
+
+// AVIS11 — heure de fin « HH:MM » lue de `fin_prevue` ISO (heure locale
+// telle que servie : on lit les 5 caractères après le « T », jamais le
+// fuseau du navigateur).
+function heureFin(iso) {
+  const m = /T(\d{2}:\d{2})/.exec(iso || '')
+  return m ? m[1] : ''
+}
+
+const TONE_STATUT = { validee: 'success', terminee: 'success', annulee: 'neutral' }
+
+// AVIS11 — carte riche de la visite la plus récente : statut en TEXTE + pastille
+// (jamais la couleur seule), créneau, technicien, complétude, photos, liens
+// devis / chantier, bouton « Ouvrir la visite » (≥ 48 px). Chaque ligne est
+// omise quand sa donnée manque : jamais « undefined ».
+function CarteVisiteRiche({ visite, ligne, onOuvrir }) {
+  const statut = visite.statut_libelle ?? ligne?.statut_libelle ?? STATUT_VISITE_LABEL[visite.statut] ?? visite.statut
+  const debut = visite.heure_debut ? String(visite.heure_debut).slice(0, 5) : ''
+  const fin = heureFin(visite.fin_prevue)
+  const technicien = visite.commercial?.nom_affiche ?? visite.commercial?.nom ?? ligne?.technicien?.nom
+  const pourcent = visite.completude?.pourcent ?? ligne?.completude_pourcent
+  const photos = ligne?.photos_count
+  const liens = visite.liens ?? {}
+  const devis = Array.isArray(liens.devis) ? liens.devis : []
+  return (
+    <Card className="space-y-2 p-3 text-sm" data-testid="visite-carte-riche">
+      <div className="flex items-center justify-between gap-2">
+        <span className="font-medium">{statut}</span>
+        <Badge tone={TONE_STATUT[visite.statut] ?? 'neutral'}>{statut}</Badge>
+      </div>
+      {visite.date_prevue && (
+        <p>
+          {formatDate(visite.date_prevue)}
+          {debut && ` · ${debut}${fin ? `–${fin}` : ''}`}
+        </p>
+      )}
+      {technicien && <p className="text-muted-foreground">Technicien : {technicien}</p>}
+      {pourcent != null && <p>Complétude : {pourcent} %</p>}
+      {photos != null && <p>{photos} {photos > 1 ? 'photos' : 'photo'}</p>}
+      {(liens.chantier || devis.length > 0) && (
+        <p className="text-xs text-muted-foreground">
+          {liens.chantier?.reference && `Chantier ${liens.chantier.reference}`}
+          {liens.chantier?.reference && devis.length > 0 && ' · '}
+          {devis.length > 0 && `Devis ${devis.map((d) => d.reference).join(', ')}`}
+        </p>
+      )}
+      <Button type="button" className="min-h-12 w-full" onClick={onOuvrir}>
+        Ouvrir la visite
+      </Button>
+    </Card>
+  )
+}
 
 export default function VisiteTab({ leadId }) {
   const navigate = useNavigate()
   const [visites, setVisites] = useState([])
   const [loading, setLoading] = useState(true)
   const [creating, setCreating] = useState(false)
+  const [riche, setRiche] = useState(null)
 
   const load = useCallback(() => {
     if (!leadId) return
     setLoading(true)
     // ADCG50 : la liste est paginée — toutes les pages du lead.
-    lireToutesLesPages((p) => visitesApi.getVisites({ lead: leadId, ...p }))
-      .then(setVisites)
+    lireToutesLesPages((p) => visitesApi.getVisites({ lead: leadId, forme: 'resume', ...p }))
+      .then((l) => {
+        const triees = trierVisitesRecentesDabord(l)
+        setVisites(triees)
+        // AVIS11 — l'agrégat de la plus récente (liens, créneau, complétude) ;
+        // un échec laisse seulement la liste, jamais un écran vide.
+        if (triees[0]) {
+          visitesApi.getVisite(triees[0].id)
+            .then((res) => setRiche(res.data))
+            .catch(() => setRiche(null))
+        } else setRiche(null)
+      })
       .catch(() => toast.error('Impossible de charger les visites techniques.'))
       .finally(() => setLoading(false))
   }, [leadId])
@@ -57,6 +139,12 @@ export default function VisiteTab({ leadId }) {
           Planifier une visite
         </Button>
       </div>
+      {riche && visites[0] && (
+        <CarteVisiteRiche
+          visite={riche} ligne={visites[0]}
+          onOuvrir={() => navigate(`/visites/${riche.id}`)}
+        />
+      )}
       {visites.length === 0 ? (
         <p className="text-sm text-muted-foreground">Aucune visite technique planifiée pour ce lead.</p>
       ) : (
@@ -68,13 +156,17 @@ export default function VisiteTab({ leadId }) {
                 onClick={() => navigate(`/visites/${v.id}`)}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span>{STATUT_VISITE_LABEL[v.statut] ?? v.statut}</span>
-                  <Badge tone={v.complet ? 'success' : 'neutral'}>
-                    {v.complet ? 'Complète' : `${v.manquants_count ?? 0} manquant(s)`}
+                  <span>{v.statut_libelle ?? STATUT_VISITE_LABEL[v.statut] ?? v.statut}</span>
+                  <Badge tone={v.completude_pourcent === 100 ? 'success' : 'neutral'}>
+                    {v.completude_pourcent != null ? `${v.completude_pourcent} % complète` : 'Complétude inconnue'}
                   </Badge>
                 </div>
                 {v.date_prevue && (
-                  <p className="mt-1 text-xs text-muted-foreground">Prévue le {v.date_prevue}</p>
+                  <p className="mt-1 text-xs text-muted-foreground" data-testid="visite-ligne-date">
+                    Prévue le {formatDate(v.date_prevue)}
+                    {libelleCreneau(v) && ` · ${libelleCreneau(v)}`}
+                    {v.technicien?.nom && ` · ${v.technicien.nom}`}
+                  </p>
                 )}
               </Card>
             </li>

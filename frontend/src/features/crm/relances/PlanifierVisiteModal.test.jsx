@@ -21,10 +21,10 @@ vi.mock('../../../api/crmApi', () => ({
     planifierVisiteLead: vi.fn(),
   },
 }))
-vi.mock('../../../lib/toast', () => ({ toastSuccess: vi.fn() }))
+vi.mock('../../../lib/toast', () => ({ toastSuccess: vi.fn(), toastWarning: vi.fn() }))
 
 import crmApi from '../../../api/crmApi'
-import { toastSuccess } from '../../../lib/toast'
+import { toastSuccess, toastWarning } from '../../../lib/toast'
 import PlanifierVisiteModal from './PlanifierVisiteModal'
 import { mockMatchMedia } from '../../../test/matchMedia'
 
@@ -60,6 +60,51 @@ function monter(props = {}) {
   )
   return { ...utils, onOpenChange, onPlanifie }
 }
+
+describe('AVIS10 PlanifierVisiteModal — créneau', () => {
+  const choisirDate = async () => {
+    await waitFor(() => expect(screen.getByRole('option', { name: 'meryem' })).toBeInTheDocument())
+    fireEvent.change(screen.getByLabelText(/Date prévue/), { target: { value: '2026-12-10' } })
+  }
+
+  it('envoie heure_debut + durée par défaut du gabarit (point_eau = 90)', async () => {
+    crmApi.planifierVisiteLead.mockResolvedValue({ data: { visite: { id: 1 } } })
+    monter()
+    await choisirDate()
+    fireEvent.change(screen.getByLabelText('Type de visite'), { target: { value: 'point_eau' } })
+    expect(screen.getByLabelText(/Durée/).value).toBe('90')
+    fireEvent.change(screen.getByLabelText('Heure de début'), { target: { value: '09:30' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Planifier la visite' }))
+    await waitFor(() => expect(crmApi.planifierVisiteLead).toHaveBeenCalledWith(1489, {
+      date_prevue: '2026-12-10', heure_debut: '09:30', duree_minutes: 90,
+    }))
+  })
+
+  it('les trois gabarits portent 60 / 90 / 120', async () => {
+    monter()
+    await choisirDate()
+    const attendu = { toiture: '60', point_eau: '90', ci: '120' }
+    Object.entries(attendu).forEach(([g, d]) => {
+      fireEvent.change(screen.getByLabelText('Type de visite'), { target: { value: g } })
+      expect(screen.getByLabelText(/Durée/).value).toBe(d)
+    })
+  })
+
+  it('affiche les conflits renvoyés sans bloquer la planification', async () => {
+    crmApi.planifierVisiteLead.mockResolvedValue({
+      data: {
+        visite: { id: 2 },
+        conflits: [{ id: 9, debut: '2026-12-10T09:00:00+01:00', fin: '2026-12-10T10:00:00+01:00', lead_nom: 'Alami' }],
+      },
+    })
+    const { onOpenChange } = monter()
+    await choisirDate()
+    fireEvent.change(screen.getByLabelText('Heure de début'), { target: { value: '09:30' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Planifier la visite' }))
+    await waitFor(() => expect(toastWarning).toHaveBeenCalledWith(expect.stringContaining('Alami')))
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
+  })
+})
 
 describe('VISCAD3 PlanifierVisiteModal', () => {
   it('charge les commerciaux assignables à l\'ouverture (même source que le sélecteur Responsable)', async () => {
