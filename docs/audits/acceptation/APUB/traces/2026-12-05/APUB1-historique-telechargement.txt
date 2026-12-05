@@ -1,0 +1,12 @@
+# APUB1-historique-telechargement
+[acc_comresp] GET core/export-reversibilite/historique/ -> 403 | {"detail":"Vous n'avez pas la permission d'effectuer cette action.","error":{"code":"permission_denied","message":"Vous n'avez pas la permission d'effectuer cette action.","fields":null,"request_id":"a5bc9d3bdc484cc09aa5caf83f13a39e"}}
+  >> acc_comresp token dans la reponse=False
+[acc_commercial] GET core/export-reversibilite/historique/ -> 403 | {"detail":"Vous n'avez pas la permission d'effectuer cette action.","error":{"code":"permission_denied","message":"Vous n'avez pas la permission d'effectuer cette action.","fields":null,"request_id":"7c70716e338b46058a316caad6c085a8"}}
+  >> acc_commercial token dans la reponse=False
+[acc_directeur] GET core/export-reversibilite/historique/ -> 200 | [{"id":3,"statut":"pret","taille_octets":null,"token":"QAmTdyTEj7J3DWrPe5makiAxYH5gZ31jL52yZDbHsdQ","expire_le":null,"created_at":"2026-12-05T00:59:11.999476Z"},{"id":2,"statut":"pret","taille_octets":null,"token":"I1MXcy1Bp5KvokuU2WYTbTL5uZQu4H2SPslUib5skvE","expire_le":null,"created_at":"2026-12-05T00:59:11.978910Z"},{"id":1,"statut":"pret","taille_octets":null,"token":"Bbkz-QGmGqkZ8KTKT-OBeNHg4aZ5FnUrhv7XIqJKXiE","expire_le":null,"created_at":"2026-12-05T00:59:11.925204Z"}]
+  >> acc_directeur token dans la reponse=True
+[anon] GET core/export-reversibilite/telecharger/Bbkz-QGmGqkZ8KTKT-OBeNHg4aZ5FnUrhv7XIqJKXiE/ -> 200 | <137 bytes application/zip>
+  >> telechargement t1: 200 application/zip
+     zip: ['lisez-moi.txt']
+[anon] GET core/export-reversibilite/telecharger/QAmTdyTEj7J3DWrPe5makiAxYH5gZ31jL52yZDbHsdQ/ -> 404 | {"detail":"Non trouvé.","error":{"code":"not_found","message":"Ressource introuvable.","fields":null,"request_id":"4da68572089f431fa6c73f3bec312bf8"}}
+  >> telechargement tx: 404 application/json

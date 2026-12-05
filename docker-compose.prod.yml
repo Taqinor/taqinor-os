@@ -154,6 +154,9 @@ services:
     environment:
       DEPLOYED_SHA: ${DEPLOYED_SHA:-}
     # SCA8/SCA9 — queues default+scheduled (interactive isolée ci-dessous).
+    # ADEP107 — 2 Go gardés : 2 processus (CELERY_WORKER_CONCURRENCY) recyclés
+    # au-delà de 400 Mo ≈ 0,65 Go au repos + une simulation pluriannuelle
+    # (≈ 1,1 Gio) ; le serveur n'avait que 1,5 Go disponibles le 04/12/2026.
     mem_limit: 2g
     cpus: 1.5
 

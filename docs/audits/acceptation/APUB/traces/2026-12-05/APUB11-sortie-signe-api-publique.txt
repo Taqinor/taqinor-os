@@ -1,0 +1,41 @@
+# APUB11-sortie-signe-api-publique
+# ETAPE 0 : emission du jeton, EMAIL non concerne ; cle API jamais ecrite ici
+[acc_directeur] POST ventes/devis/3589/accepter/ body={"nom": "M. Client"} -> 200 | {"id":3589,"lignes":[{"id":19387,"total_ht":"1000.00","produit_tva":"20.00","produit_nom":"Panneau mono 450W","groupe_client":null,"designation":"Kit","quantite":"1.00","prix_unitaire":"1000.00","remise":"0.00","type
+[acc_directeur] POST ventes/devis/3590/accepter/ body={"nom": "M. Client"} -> 200 | {"id":3590,"lignes":[{"id":19388,"total_ht":"1000.00","produit_tva":"20.00","produit_nom":"Panneau mono 450W","groupe_client":null,"designation":"Kit","quantite":"1.00","prix_unitaire":"1000.00","remise":"0.00","type
+[acc_directeur] POST ventes/devis/3592/accepter/ body={"nom": "M. Client"} -> 200 | {"id":3592,"lignes":[{"id":19390,"total_ht":"1000.00","produit_tva":"20.00","produit_nom":"Panneau mono 450W","groupe_client":null,"designation":"Kit","quantite":"1.00","prix_unitaire":"1000.00","remise":"0.00","type
+699 objects imported automatically (use -v 2 for details).
+
+ETAT lead 4570 SIGNED devis 3589 accepte
+ETAT lead 4571 SIGNED devis 3590 accepte
+ETAT lead 4572 SIGNED devis 3592 accepte
+699 objects imported automatically (use -v 2 for details).
+
+FACTURE B 1363 FAC-APUB74-B emise
+(les etapes ci-dessus : acceptation HTTP des devis A,B,C puis facture emise sur B ; 1re execution. Les appels traces (5 appels par lead, exiges par injoignable) ont ete ajoutes par shell avant la re-execution ci-dessous, la 1re ayant obtenu 400 'injoignable exige 5 appels')
+# ETAPE 0 : emission du jeton, EMAIL non concerne ; cle API jamais ecrite ici
+699 objects imported automatically (use -v 2 for details).
+
+ETAT lead 4570 SIGNED devis 3589 accepte
+ETAT lead 4571 SIGNED devis 3590 accepte
+ETAT lead 4572 SIGNED devis 3592 accepte
+--- 1) service update_lead_from_public_api sur A (devis accepte sans suite)
+699 objects imported automatically (use -v 2 for details).
+
+A apres: lead COLD devis envoye date_acceptation None evenement devis_acceptation_annulee recu pour devis: [3589]
+--- 2) service sur B (facture emise)
+699 objects imported automatically (use -v 2 for details).
+
+EXC ConflitEtat 409 {'detail': ErrorDetail(string="Impossible de sortir ce lead de « Signé » : la facture FAC-APUB74-B est déjà émise. Annulez-la d'abord.", code='state_conflict'), 'stage': [ErrorDetail(string="Impossible de sortir ce lead de « Signé » : la facture FAC-APUB74-B est déjà émise. Annulez-la d'abord.", code='state_conflict')]}
+B apres: lead SIGNED devis accepte
+--- 3) PATCH /api/public/v1/leads-write/<id>/ avec Api-Key (cle non ecrite)
+[Api-Key] PATCH /api/public/v1/leads-write/4571/ (B facture emise) body={"stage":"COLD","parc_raison":"injoignable"} -> 409 | {"error":{"type":"invalid_request_error","code":"state_conflict","message":"Impossible de sortir ce lead de « Signé » : la facture FAC-APUB74-B est déjà émise. Annulez-la d'abord.","param":null,"doc_url":"/api/public/v1/errors/#state_conflict","request_id":"ab5252768c4246b1b65325007320f162"}}
+[Api-Key] PATCH /api/public/v1/leads-write/4572/ (C sans suite) body={"stage":"COLD","parc_raison":"injoignable"} -> 200 | {"id":4572,"nom":"APUB74 Lead C","prenom":null,"societe":null,"email":"apub74c@client-apub74.com","telephone":null,"ville":null,"stage":"COLD","canal":null,"priorite":"normale","type_installation":null,"perdu":false,"source":"os_native","date_creation":"2026-12-05T01:15:04.220323Z","date_modification":"2026-12-05T01:15:04.220346Z"}
+699 objects imported automatically (use -v 2 for details).
+
+RELU lead 4571 SIGNED devis 3590 accepte
+RELU lead 4572 COLD devis 3592 envoye
+--- 4) import upsert (apps.publicapi.bulk._process_lead_row, ligne par ligne comme run_import_job ; le job de stockage objet n'est pas monte)
+
+ligne 1 EN ERREUR ConflitEtat {'detail': ErrorDetail(string="Impossible de sortir ce lead de « Signé » : la facture FAC-APUB74-B est déjà émise. Annulez-la d'abord.", code='state_conflict'), 'stage': [ErrorDetail(string="Impossible de sortir ce lead de « Signé » : la facture FAC-APUB74-B est déjà émise. Annulez-la d'abord.", code='state_conflict')]}
+ligne 2 OK
+RELU lead B SIGNED devis B accepte | lead Z (4573, 'APUB74 Import Z')

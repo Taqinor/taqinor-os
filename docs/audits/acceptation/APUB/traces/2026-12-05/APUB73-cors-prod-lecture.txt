@@ -1,0 +1,19 @@
+# APUB73 — lecture seule de la prod (en-têtes CORS), 2026-12-05T02:00:36Z
+== GET /api/django/crm/leads/ Origin: https://taqinor.ma
+HTTP/1.1 401 Unauthorized
+Access-Control-Allow-Origin: https://taqinor.ma
+== OPTIONS (preflight) Origin: https://taqinor.ma
+HTTP/1.1 200 OK
+Access-Control-Allow-Headers: accept, authorization, content-type, user-agent, x-csrftoken, x-requested-with
+Access-Control-Allow-Methods: DELETE, GET, OPTIONS, PATCH, POST, PUT
+Access-Control-Allow-Origin: https://taqinor.ma
+Access-Control-Max-Age: 86400
+== GET /api/django/crm/leads/ Origin: https://www.taqinor.ma
+HTTP/1.1 401 Unauthorized
+Access-Control-Allow-Origin: https://www.taqinor.ma
+== OPTIONS (preflight) Origin: https://www.taqinor.ma
+HTTP/1.1 200 OK
+Access-Control-Allow-Headers: accept, authorization, content-type, user-agent, x-csrftoken, x-requested-with
+Access-Control-Allow-Methods: DELETE, GET, OPTIONS, PATCH, POST, PUT
+Access-Control-Allow-Origin: https://www.taqinor.ma
+Access-Control-Max-Age: 86400

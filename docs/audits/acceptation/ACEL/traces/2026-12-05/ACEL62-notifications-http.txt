@@ -1,0 +1,12 @@
+GET /notifications/notifications/ (acc_admin)
+ HTTP 200
+ forme dict ['count', 'next', 'previous', 'results']
+ total items listes = 3 | cles = ['body', 'category', 'created_at', 'event_label', 'event_type', 'id', 'is_action', 'link', 'read', 'read_at', 'reason', 'reason_label', 'severity', 'title']
+   {'id': 4332, 'event_type': 'security_alert', 'title': 'Archive légale altérée : « ACEL62 archive ALTERE »', 'body': "Le contrôle d'intégrité nocturne a trouvé cette archive altérée. Consultez son dossier de preuve.", 'created_at': '2026-12-05T00:25:50.692633Z'}
+   {'id': 4343, 'event_type': 'security_alert', 'title': 'Archive légale introuvable : « ACEL62 archive INTROUVABLE »', 'body': "Le contrôle d'intégrité nocturne a trouvé cette archive introuvable. Consultez son dossier de preuve.", 'created_at': '2026-12-05T00:25:50.584546Z'}
+ nb notifications ACEL62 pour acc_admin = 2
+GET /reporting/problemes/resume/?jours=1 (acc_admin puis acc_directeur)
+  acc_admin HTTP 403
+{"detail":"Vous n'avez pas la permission d'effectuer cette action.","error":{"code":"permission_denied","message":"Vous n'avez pas la permission d'effectuer cette action.","fields":null,"request_id":"
+  acc_directeur HTTP 403
+{"detail":"Vous n'avez pas la permission d'effectuer cette action.","error":{"code":"permission_denied","message":"Vous n'avez pas la permission d'effectuer cette action.","fields":null,"request_id":"

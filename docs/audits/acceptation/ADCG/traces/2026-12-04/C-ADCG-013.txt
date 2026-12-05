@@ -1,0 +1,4 @@
+{
+ "repro": false,
+ "observe": "export : statut=termine, artifact_ref='', object_key='', manifeste=0 ligne(s) → garde=False ; dump purgé du 01/01/2024 → garde=False"
+}

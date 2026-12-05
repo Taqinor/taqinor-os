@@ -1,0 +1,3 @@
+# AMSG59 — POST /stock/fournisseurs/3626/provisionner-acces/ en Administrateur
+[acc_admin] POST /stock/fournisseurs/3626/provisionner-acces/ body=null -> 201
+  {"fournisseur_id": 3626, "utilisateur_id": 7677, "username": "amsg59@acc-demo.org", "email": "amsg59@acc-demo.org", "cree": true, "email_envoye": false, "detail": "Accès portail ouvert — e-mail non opérationnel : identifiants non envoyés."}

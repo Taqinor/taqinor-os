@@ -1,0 +1,3 @@
+# AMSG28 — POST /ventes/devis/3480/envoyer-email/ en Responsable (devis avec lignes copiees)
+[acc_responsable] POST /ventes/devis/3480/envoyer-email/ body={} -> 200
+  {"detail": "Email envoyé à amsg27@acc-demo.org.", "log_id": 275, "email_statut": "envoye", "devis_statut": "envoye", "proposal_path": "/proposition/QAbeGejBSO_Dt95AMrLDFzt-4uA6-63m8HL4QWjj3Uc"}

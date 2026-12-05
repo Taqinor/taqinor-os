@@ -1,0 +1,4 @@
+{
+ "repro": false,
+ "observe": "13 échecs, 0 réussi : valeur=119, alerte franchie=True ; témoin réussi il y a 40 j : valeur=40, franchie=True"
+}

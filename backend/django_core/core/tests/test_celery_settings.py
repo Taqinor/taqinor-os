@@ -22,6 +22,14 @@ class CeleryHardeningTests(SimpleTestCase):
     def test_worker_prefetch_multiplier_is_one(self):
         self.assertEqual(settings.CELERY_WORKER_PREFETCH_MULTIPLIER, 1)
 
+    def test_les_deux_plafonds_de_recyclage_sont_regles(self):
+        """ADEP107 — un processus qui garde la mémoire d'une simulation
+        pluriannuelle (≈ 1,1 Gio) est remplacé après la tâche, et la
+        concurrence par défaut tient deux simulations de suite sous 2 Go."""
+        self.assertEqual(settings.CELERY_WORKER_MAX_TASKS_PER_CHILD, 50)
+        self.assertEqual(settings.CELERY_WORKER_MAX_MEMORY_PER_CHILD, 400_000)
+        self.assertEqual(settings.CELERY_WORKER_CONCURRENCY, 2)
+
 
 class TransportRedisInstalleTests(SimpleTestCase):
     """ERR-CELERY-KOMBU-REDIS — le transport kombu installé accepte le redis-py épinglé : sinon
