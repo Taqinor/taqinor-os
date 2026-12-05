@@ -371,6 +371,9 @@ describe('VerdictElectrique (CALX249)', () => {
   it('nomme un statut inconnu plutôt que de le taire', () => {
     expect(libelleStatut('bloquant')).toBe('Bloquant')
     expect(libelleStatut('lunaire')).toBe('statut « lunaire »')
+    // ACAL879 — un contrôle non évalué se lit pareil ici et dans Raccordement : « Non calculé ».
+    expect(libelleStatut('non_verifiable')).toBe(libelleStatut('omis'))
+    expect(libelleStatut('non_verifiable')).toBe('Non calculé')
   })
 
   it('R3-09 — jamais un code brut : intitulé de métier, repli lisible pour un code inconnu', async () => {
