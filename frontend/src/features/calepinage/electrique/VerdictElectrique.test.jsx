@@ -1424,6 +1424,15 @@ describe('EtapeElectrique — étape guidée de la coque (maquette Électrique)'
       expect(within(carte).queryByText(/Confirmez pour continuer/)).toBeNull()
     })
 
+    it('ACAL1516 — enregistrer l’affectation à la main relit le résultat de la carte sans quitter l’éditeur', async () => {
+      await ouvrirEditeur()
+      salirLEditeur()
+      const lectures = calepinageApi.calepinages.resultat.mock.calls.length
+      fireEvent.click(await screen.findByTestId('cal234-enregistrer'))
+      await screen.findByTestId('cal234-enregistre')
+      await waitFor(() => expect(calepinageApi.calepinages.resultat.mock.calls.length).toBeGreaterThan(lectures))
+    })
+
     it('éditeur avec brouillon : la barre demande confirmation, rien n’est envoyé ; confirmer envoie puis relit', async () => {
       const carte = await ouvrirEditeur()
       salirLEditeur()
