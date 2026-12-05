@@ -106,7 +106,7 @@ export interface ShadingUi {
   solarAccessAnnuel: (points: readonly { x: number; y: number }[]) => SolarAccessSummary | null;
   /** ACAL726 — allume la carte d'accès (année entière) le temps de `fn`, puis la remet dans son état
    *  d'avant ; `null` sans source d'ombrage (rien à teinter : `fn` n'est pas appelée). */
-  avecCarteDAcces: <T>(fn: () => Promise<T>) => Promise<T | null>;
+  avecCarteDAcces: <T>(fn: (periode: string) => Promise<T>) => Promise<T | null>;
   /** ACAL726 — méta de table d'ombrage du pan actif (`g` = sa géométrie vivante, ou `null`). */
   metaTableOmbrage: (g: { panels: ReadonlyArray<{ cx: number; cy: number }>; tiltDeg: number; azimuthDeg: number } | null) =>
     { shadeTableByZone: Record<string, TableOmbrage | null>; signatureOmbrage: string; skyViewByZone: Record<string, FacteurVueCiel | null> };
@@ -1333,11 +1333,11 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
 
   // ACAL1621 — sans source d'ombrage OU sans module à teinter (aucun plan, aucun panneau : `buildHeatmapColorFn` rendrait
   // null), rien n'est capturé : `null`, comme sans source — jamais la vue 3D ordinaire présentée comme une carte de chaleur.
-  const avecCarteDAcces = <T,>(fn: () => Promise<T>) => executerAvecCarte(
+  const avecCarteDAcces = <T,>(fn: (periode: string) => Promise<T>) => executerAvecCarte(
     { on: heatmapOn, mois: heatmapMonth },
     (on, mois) => { heatmapMonth = mois; setHeatmap(on); },
     hasShadeSources() && carteChiffrable(),
-    fn,
+    () => fn(heatmapMonth == null ? 'année entière' : HEATMAP_MONTH_LABELS[heatmapMonth]), // ACAL1621 — période de la légende
   );
 
   const metaTableOmbrage: ShadingUi['metaTableOmbrage'] = (g) => {
