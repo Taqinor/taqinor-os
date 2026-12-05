@@ -84,7 +84,7 @@ class TableauDeBordListeView(APIView):
             OpenApiParameter(
                 'semaine', {'type': 'string', 'format': 'date'},
                 OpenApiParameter.QUERY,
-                description='Lundi AAAA-MM-JJ : la semaine du chiffre.'),
+                description='Un jour AAAA-MM-JJ : la semaine (lundi → dimanche) qui le contient.'),
             OpenApiParameter(
                 'technicien', {'type': 'string'}, OpenApiParameter.QUERY,
                 description=f'Id du technicien, ou « {SANS_TECHNICIEN} ».'),
@@ -112,9 +112,11 @@ class TableauDeBordListeView(APIView):
                 semaine = datetime.date.fromisoformat(brut)
             except ValueError:
                 semaine = None
-            if semaine is None or semaine.weekday() != 0:
+            if semaine is None:
                 raise ValidationError({'semaine': [
-                    'Lundi attendu au format AAAA-MM-JJ.']})
+                    'Date attendue au format AAAA-MM-JJ.']})
+            # Tout jour désigne SA semaine : ramené au lundi.
+            semaine -= datetime.timedelta(days=semaine.weekday())
         technicien = str(params.get('technicien', '') or '').strip() or None
         if technicien not in (None, SANS_TECHNICIEN):
             if not technicien.isdigit() or int(technicien) > 2 ** 31 - 1:

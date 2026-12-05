@@ -41,7 +41,7 @@ class TableauDeBordTests(TestCase):
     def _lead(self, nom, jours, company=None):
         lead = Lead.objects.create(company=company or self.company, nom=nom)
         Lead.objects.filter(pk=lead.pk).update(
-            created_at=self.maintenant - datetime.timedelta(days=jours))
+            date_creation=self.maintenant - datetime.timedelta(days=jours))
         return lead
 
     def _visite(self, lead=None, cree_il_y_a=10, company=None, **champs):
@@ -92,9 +92,11 @@ class TableauDeBordTests(TestCase):
         self.assertIn('periode', api.get(URL, {'periode': 7}).data)
         self.assertIn('indicateur',
                       api.get(URL_LISTE, {'indicateur': 'x'}).data)
-        mardi = '2026-12-01'
         self.assertIn('semaine', api.get(
-            URL_LISTE, {'indicateur': 'faites', 'semaine': mardi}).data)
+            URL_LISTE, {'indicateur': 'faites', 'semaine': '01/12/2026'}).data)
+        # Un jour quelconque désigne sa semaine (ramené au lundi) : 200.
+        self.assertEqual(api.get(URL_LISTE, {
+            'indicateur': 'faites', 'semaine': '2026-12-02'}).status_code, 200)
         self.assertIn('technicien', api.get(
             URL_LISTE, {'indicateur': 'faites', 'technicien': 'x'}).data)
         self.assertEqual(api.get(URL, {'periode': 90}).data['periode_jours'],

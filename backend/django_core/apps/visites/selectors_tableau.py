@@ -97,7 +97,8 @@ def _entrees_tableau(company, periode, maintenant):
             date_prevue__lt=aujourd_hui),
     ).values('id', 'lead_id', 'commercial_id', 'statut', 'created_at',
              'updated_at', 'date_realisee', 'validee_le', 'date_prevue',
-             'en_route_le', 'arrivee_le', 'lead__created_at'))
+             'en_route_le', 'arrivee_le', 'lead__date_creation',
+             'lead__date_creation_origine'))
     lead_ids = {v['lead_id'] for v in lignes}
     renvois = crm.renvois_de_visite_par_lead(company, lead_ids)
     envois = {}
@@ -117,7 +118,10 @@ def _entrees_tableau(company, periode, maintenant):
                                 v['validee_le'])
         if cree >= debut:
             ranger('planifiees', v, cree)
-            lead_cree = v['lead__created_at']
+            # Arrivée réelle du lead (`Lead.date_origine`) : la date d'origine
+            # importée quand elle existe, sinon la création de la fiche.
+            lead_cree = (v['lead__date_creation_origine']
+                         or v['lead__date_creation'])
             if lead_cree is not None and lead_cree <= cree:
                 ranger('delai_lead_planifiee', v, cree,
                        _jours_entre(lead_cree, cree))
