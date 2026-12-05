@@ -184,7 +184,10 @@
           "code": "largeur_mur_cm",
           "libelle": "Largeur du mur libre (cm)"
         }
-      ]
+      ],
+      "pourcent": 67,
+      "faits": 6,
+      "total": 9
     },
     "client_panel": {
       "lead_nom": "Client Démo",
@@ -225,6 +228,30 @@
       "conseil_closing": "Insister sur l'autonomie pendant les coupures."
     },
     "updated_at": "2026-09-15T10:42:07.123000+00:00",
+    "heure_debut": "09:30",
+    "duree_minutes": 60,
+    "fin_prevue": "2026-09-15T10:30:00+01:00",
+    "liens": {
+      "lead": {
+        "id": 118,
+        "nom": "Karim Bennani"
+      },
+      "client": {
+        "id": 42,
+        "nom": "Karim Bennani"
+      },
+      "chantier": {
+        "id": 12,
+        "reference": "CHT-202611-0003"
+      },
+      "devis": [
+        {
+          "id": 31,
+          "reference": "DEV-202609-0012",
+          "statut": "envoye"
+        }
+      ]
+    },
     "conflits": [
       {
         "id": 41,
