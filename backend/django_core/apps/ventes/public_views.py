@@ -1587,8 +1587,7 @@ def proposal_data(request, token):
         # ADEV50 — cumul 25 ans BRUT ; RWEB24 — gain NET du PDF (case « économies »).
         _cumul_25, _net_25 = (_economies_cumul_25_ans_publique(data, devis)
                               if _section_servie(link, 'economies') else (None, None))
-        if _cumul_25 is not None:
-            payload['economies_cumul_25_ans'] = _cumul_25
+        if _cumul_25 is not None: payload['economies_cumul_25_ans'] = _cumul_25  # noqa: E701
         if _net_25 is not None:
             payload['gain_net_25_ans'] = _net_25
         # AGR308 — synthèse agricole (additive). Son argent (``economies``, et
