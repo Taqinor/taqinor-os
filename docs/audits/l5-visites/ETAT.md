@@ -3,7 +3,30 @@
 Historique des points précédents : `etat-archive.md`. Vague 1 (AVIS1-43) mergée sur `main` par PR #1601
 (`48ede4fc3e`), NON déployée.
 
-## REPRENDRE ICI — point du 05/12/2026 ~16:50 UTC (tour 2 : corrections pliées, fusion de main #1611 en cours)
+## REPRENDRE ICI — point du 05/12/2026 ~17:35 UTC (tour 2 clos côté code ; CI en cours ; tour 3 = preuves restantes)
+
+- PR #1617 (`dev-visites-l5-t1`), tête poussée `e140d134f9` : tour 1 (≈ 40 tâches), corrections du tour 2, `main`
+  fusionné jusqu'à #1611 / #1615, trois enregistrements d'acceptation (`2026-12-05-ac2ad6113`, `-a5714a3ff`,
+  `-1c71deff1`) = **30 tâches prouvées et cochées**. CI en cours sur cette tête (le run de `1c71deff10` a été
+  remplacé avant son verdict). Vert → `gh pr merge 1617 --auto --merge` ; dire « mergé — à déployer par toi ».
+- Le pli se fait désormais dans le worktree de la session (`elastic-vaughan-cef042`, branche locale `dev-fold-t1b`) :
+  un hook refuse d'écrire dans un autre worktree. `visites-fold` est PÉRIMÉ (fusion de main interrompue, à jeter).
+  Notes : écrites sans checkout (index temporaire + `commit-tree`).
+- Instrument : `visites-instr` détaché sur `1c71deff10` (même code que la tête, qui n'ajoute que des docs), front
+  construit, `l5vis-django` 8061, `vite preview` 4061. À démonter en fin de campagne.
+- **Tour 3 en vol** : un agent rejoue en direct les tâches livrées sans preuve — les nôtres : AVIS300, 45, 46, 320,
+  53, 58, 51, 49, 301 ; celles d'autres équipes déjà sur ce code : AVIS70, 50, 44, 60, 61, AVPH1, 4, 41. Brief :
+  `side-session-notes/…/brief-rejeu-t3.md`. PASS → 4e enregistrement d'acceptation + coches (PR suivante, docs).
+- Suites connues, non faites : pas d'échantillon de contrat pour la ligne de liste (AVIS320, `check_api_shapes` ne
+  sait pas la lier) ; décision ouverte « un devis envoyé AVANT la visite lève-t-il "validée sans devis" ? » (laissé :
+  non) ; délais mesurés depuis `date_creation` et non `date_origine` ; deux tableaux du responsable coexistent
+  (`/visites/delais` et `/visites/tableau-de-bord`) ; `.page{max-width:1200px}` bat `max-w-[…]` sur 5 autres écrans
+  (déduit) ; écarts mineurs du rejeu final (dialogue « Aucun numéro WhatsApp exploitable » alors que la carte offre
+  wa.me ; vue Semaine « Prévue » pour une visite « En route » + « · » orphelin ; liste bureau « Brouillon » vs
+  « Prévue » ; date ISO dans « Planning de la semaine du 2026-11-30 ») ; risque ICU / fuseau sur vrais navigateurs.
+- Claims : `DESKTOP-APTAHF6/dev-visites-l5-t1`, encore ≈ 3 h à 17:20 UTC ; à libérer juste après le merge.
+
+## Point précédent — 05/12/2026 ~16:50 UTC (tour 2 : corrections pliées, fusion de main #1611 en cours)
 
 - PR #1617 (`dev-visites-l5-t1`), dernière tête poussée `a5714a3ffb` ; en LOCAL dans `visites-fold` (non poussé) :
   acceptation du tour 2 (2 enregistrements, 21 tâches cochées), lanes `avis-t2-preuves` et `avis-t2-retouches` pliées,
