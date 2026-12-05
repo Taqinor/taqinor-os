@@ -337,7 +337,7 @@ class PhotoVisiteSerializer(serializers.Serializer):
         required=False, min_value=-LIMITE_LNG, max_value=LIMITE_LNG)
 
 
-class _FormeAnnotationSerializer(serializers.Serializer):
+class FormeAnnotationSerializer(serializers.Serializer):
     """AVIS44 — une forme (``annotation.py`` : coordonnées en fractions)."""
     type = serializers.ChoiceField(choices=annotation_photo.TYPES)
     couleur = serializers.ChoiceField(
@@ -354,7 +354,7 @@ class _FormeAnnotationSerializer(serializers.Serializer):
 
 class AnnotationPhotoSerializer(serializers.Serializer):
     """AVIS44 — la couche ENTIÈRE (remplace la précédente ; ``[]`` l'efface)."""
-    formes = _FormeAnnotationSerializer(
+    formes = FormeAnnotationSerializer(
         many=True, max_length=annotation_photo.MAX_FORMES)
 
 
