@@ -48,7 +48,8 @@
                 "gps_lng": -7.5898,
                 "commentaire": "",
                 "a_refaire": false,
-                "motif_refaire": ""
+                "motif_refaire": "",
+                "annotation": null
               }
             ]
           },
@@ -68,7 +69,8 @@
                 "gps_lng": null,
                 "commentaire": "",
                 "a_refaire": true,
-                "motif_refaire": "Photo floue — reprendre l'antenne côté est."
+                "motif_refaire": "Photo floue — reprendre l'antenne côté est.",
+                "annotation": null
               }
             ]
           }
