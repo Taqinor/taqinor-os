@@ -401,6 +401,38 @@ class OnduleurReprisLuParSesLecteursTest(SimpleTestCase):
             '(« Onduleur 10kW ») : la conception affiche l’onduleur repris de l’original, '
             'le devis portera un autre onduleur.')}])
 
+    def test_deux_options_l_ecart_d_un_onduleur_repris_nomme_l_option_et_dit_vrai_sans_onduleur(self):
+        """Critique lot 21 (C2) — avec deux options, la phrase nomme l'option qui ne porte pas l'onduleur
+        repris, et se tait pour celle qui le porte ; une option sans onduleur n'« portera » pas un autre onduleur."""
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from apps.calepinage.services import devis_apercu as service
+
+        marque = {'calepinage': 11, 'onduleur_produit': 42}
+        calepinage = self._calepinage({'onduleur_produit': 42, 'nombre_onduleurs': 1}, marque)
+        sans = {'option': 'sans', 'libelle': 'Sans batterie', 'onduleur': 'Onduleur 5kW', 'onduleur_produit': 42,
+                'module': None, 'module_produit': None}
+        avec = dict(sans, option='avec', libelle='Avec batterie', onduleur='Hybride 6kW', onduleur_produit=9)
+        vide = dict(avec, onduleur=None, onduleur_produit=None)
+        with (mock.patch('apps.calepinage.services.devis_retenu.conception_du_calepinage', return_value={}),
+              mock.patch('apps.stock.selectors.get_produit_scoped',
+                         return_value=SimpleNamespace(nom='Onduleur 5kW'))):
+            bascule = service._ecarts(calepinage, [sans, avec])
+            option_vide = service._ecarts(calepinage, [sans, vide])
+            devis_vide = service._ecarts(calepinage, [dict(vide, option=None, libelle='Devis')])
+        self.assertEqual(bascule, [{'champ': 'onduleur_produit', 'message': (
+            'L’onduleur repris de l’original « Onduleur 5kW » n’est pas celui que l’option « Avec batterie » '
+            'portera (« Hybride 6kW ») : la conception affiche l’onduleur repris de l’original, '
+            'cette option portera un autre onduleur.')}])
+        self.assertEqual(option_vide, [{'champ': 'onduleur_produit', 'message': (
+            'L’onduleur repris de l’original « Onduleur 5kW » n’est porté par aucune ligne de l’option '
+            '« Avec batterie » : la conception affiche l’onduleur repris de l’original, '
+            'cette option ne porte aucun onduleur.')}])
+        self.assertEqual(devis_vide, [{'champ': 'onduleur_produit', 'message': (
+            'L’onduleur repris de l’original « Onduleur 5kW » n’est porté par aucune ligne du devis : '
+            'la conception affiche l’onduleur repris de l’original, le devis ne porte aucun onduleur.')}])
+
     def test_la_conception_du_lead_n_impose_pas_un_onduleur_repris(self):
         from types import SimpleNamespace
         from unittest import mock
