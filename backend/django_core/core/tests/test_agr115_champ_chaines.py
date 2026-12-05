@@ -367,10 +367,16 @@ class Champ(unittest.TestCase):
             p_plaque_kw=7.5, profils_horaires=PROFILS)
         self.assertFalse(res["chaines"]["verifiable"])
         self.assertIn("non vérifiable", res["chaines"]["motif"])
+        # Le motif NOMME les champs vides, il ne dit pas « fiche non saisie ».
+        for texte in (res["chaines"]["motif"],):
+            self.assertIn("tension MPPT minimale", texte)
+            self.assertIn("tension d'entrée maximale", texte)
+            self.assertNotIn("non saisie", texte)
         alerte = [a for a in res["alertes"]
                   if a["code"] == "chaine_non_verifiable"]
         self.assertTrue(alerte)
         self.assertIn(cat[0]["nom"], alerte[0]["message"])
+        self.assertIn("tension MPPT minimale", alerte[0]["message"])
         self.assertIsNotNone(res["nb_panneaux"])
 
     def test_plus_petit_nombre_qui_couvre_le_mois_critique(self):
