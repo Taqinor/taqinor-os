@@ -314,6 +314,19 @@ describe('Relevé de visite — « Terminer » répond EN VUE (ACAL1812)', () =>
     expect(api.corrigerReleve).not.toHaveBeenCalled()
   })
 
+  it('un refus du serveur sous la clé `chaines[0]` se dit en clair, sans la clé brute, et ramène la Longueur', async () => {
+    api.corrigerReleve.mockRejectedValueOnce({ response: { status: 400, data: {
+      'chaines[0]': '« cote Longueur » doit être > 0 (reçu : -5).' } } })
+    rendre()
+    await waitFor(() => expect(api.releve).toHaveBeenCalled())
+    taper('releve-longueur', '-5')
+    fireEvent.click(screen.getByTestId('releve-terminer'))
+    const bandeau = await screen.findByTestId('releve-message')
+    expect(bandeau).toHaveTextContent('« cote Longueur » doit être > 0 (reçu : -5).')
+    expect(bandeau.textContent).not.toMatch(/chaines\[/i)
+    expect(document.activeElement).toBe(screen.getByTestId('releve-longueur'))
+  })
+
   it('le succès est dit dans la même bannière (focus) et la pente tapée reste lue « saisie à la main », écrite UNE fois', async () => {
     rendre()
     await screen.findByTestId('releve-projet')
