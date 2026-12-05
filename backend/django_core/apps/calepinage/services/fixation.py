@@ -508,6 +508,9 @@ def _lignes_de_fixation(composants, grandeurs, produits_valides=frozenset()):
             else:
                 valeur_base = valeurs.get(base)
                 motif = motifs.get(base) or (
+                    "Portée entre pieds non saisie (porteeEntrePieds) : les "
+                    "pieds ne sont pas comptés."
+                    if base == 'pieds' else
                     f"Grandeur « {_libelle_base(base)} » illisible sur le "
                     "document.")
             if valeur_base is None:

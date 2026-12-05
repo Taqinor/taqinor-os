@@ -384,7 +384,8 @@ class TablesPoteauxPiedsTest(SimpleTestCase):
         ligne = fixation._lignes_de_fixation(
             [composant('Pied', 'pied', 'u', {'base': 'pieds'})], lues)[0]
         self.assertIsNone(ligne['quantite'])
-        self.assertIn('portée entre pieds', ligne['manquant'])
+        self.assertIn('Portée entre pieds non saisie', ligne['manquant'])
+        self.assertNotIn('illisible', ligne['manquant'])
 
     def test_ligne_aux_pieds_sans_aucune_portee_nomme_les_pans(self):
         # Le système compte les pieds et aucun pan n'a de portée : la grandeur est nommée.
