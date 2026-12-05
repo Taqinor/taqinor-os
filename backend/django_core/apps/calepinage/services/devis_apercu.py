@@ -39,6 +39,11 @@ RAISON_BROUILLON_AVANT_LA_REGLE = ('ce devis, créé avant que le devis suive la
 #: l'option qui doit le porter (aucun cas connu ; jamais la raison par défaut, fausse depuis D-ACAL-148).
 RAISON_IMPOSE_NON_POSE = 'la composition du devis ne l’a pas posé sur cette option'
 MESSAGE_ECART = '%s désigné à l’étape Électrique (« %s ») n’est pas celui que le devis portera (« %s ») : %s'
+#: Lot 21 — l'onduleur « repris de l'original » (copie, ACAL1253) : le MÊME mot que ses jumeaux
+#: ``devis_retenu.bloc_devis_retenu`` et ``devis._onduleur_juge`` (qui l'écrivent en ligne).
+MOT_ONDULEUR_REPRIS = 'repris de l’original'
+MESSAGE_ECART_REPRIS = ('L’onduleur %s « %s » n’est pas celui que le devis portera (« %s ») : la conception '
+                        'affiche l’onduleur %s, le devis portera un autre onduleur.')
 LIBELLE_OPTION = {'': 'Devis', 'sans': 'Sans batterie', 'avec': 'Avec batterie'}
 
 
@@ -75,8 +80,9 @@ def _ecarts(calepinage, options, decision_onduleur=None, *, brouillon=False, sou
     from .variantes import onduleur_designe_a_la_main
 
     entree = entree_stockee(calepinage)
-    if not onduleur_designe_a_la_main(calepinage):  # Lot 8 — « repris de l'original » : aucune désignation à juger
-        entree.pop('onduleur_produit', None)
+    repris = None
+    if not onduleur_designe_a_la_main(calepinage):  # Lot 8 — « repris de l'original » : pas une désignation
+        repris = entree.pop('onduleur_produit', None)  # Lot 21 — mais jugé à part, jamais tu
     rangees = [s for s in ((conception_du_calepinage(calepinage) or {}).get('suppositions') or ())
                if s.get('code') in CODES_ECARTEES]
     phrases = []
@@ -107,6 +113,17 @@ def _ecarts(calepinage, options, decision_onduleur=None, *, brouillon=False, sou
         nom = getattr(produit, 'nom', None) or 'produit inconnu'
         motif = (raison or RAISON_PAR_DEFAUT).rstrip('. ') + '.'
         phrases.append({'champ': champ, 'message': MESSAGE_ECART % (sujet, nom, porte, motif)})
+    if repris not in (None, ''):
+        autres = [o for o in options if str(o['onduleur_produit']) != str(repris)]
+        if autres:
+            try:
+                produit = get_produit_scoped(calepinage.company, int(repris))
+            except (TypeError, ValueError):
+                produit = None
+            nom = getattr(produit, 'nom', None) or 'produit inconnu'
+            porte = ' / '.join(sorted({o['onduleur'] or 'aucun' for o in autres}))
+            phrases.append({'champ': 'onduleur_produit', 'message': MESSAGE_ECART_REPRIS % (
+                MOT_ONDULEUR_REPRIS, nom, porte, MOT_ONDULEUR_REPRIS)})
     return phrases
 
 
