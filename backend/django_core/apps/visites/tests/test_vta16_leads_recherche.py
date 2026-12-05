@@ -23,7 +23,7 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
-from apps.crm.models import Lead
+from apps.crm.models import Client, Lead
 from apps.roles.models import Role
 from apps.ventes.models import Devis
 from apps.visites.models import VisiteTerrain
@@ -184,6 +184,14 @@ class DelaisVisitesTests(TestCase):
     def _get(self, user=None, **params):
         return auth(user or self.bureau).get(URL_DELAIS, params)
 
+    def _devis_envoye(self, lead, reference, envoye_le):
+        # ``ventes.Devis.client`` est obligatoire : un client de la société,
+        # comme les autres tests visites (test_visite_compte_rendu_calque).
+        client = Client.objects.create(company=self.company, nom=lead.nom)
+        return Devis.objects.create(
+            company=self.company, reference=reference, client=client,
+            lead=lead, statut=Devis.Statut.ENVOYE, date_envoi=envoye_le)
+
     def test_sans_visites_valider_est_refuse(self):
         self.assertEqual(self._get(self.terrain).status_code, 403)
 
@@ -200,9 +208,7 @@ class DelaisVisitesTests(TestCase):
         lead = self._lead('Delais A', 10)
         v = self._visite(lead, cree=_il_y_a(8), statut='validee',
                          realisee=_il_y_a(5), validee=_il_y_a(4))
-        Devis.objects.create(company=self.company, reference='DEV-A44-1',
-                             lead=lead, statut=Devis.Statut.ENVOYE,
-                             date_envoi=_il_y_a(2))
+        self._devis_envoye(lead, 'DEV-A44-1', _il_y_a(2))
         resp = self._get()
         self.assertEqual(resp.status_code, 200, resp.content)
         par_cle = {e['cle']: e for e in resp.data['etapes']}
@@ -220,9 +226,7 @@ class DelaisVisitesTests(TestCase):
         lead = self._lead('Delais B', 10)
         self._visite(lead, cree=_il_y_a(8), statut='validee',
                      realisee=_il_y_a(5), validee=_il_y_a(4))
-        Devis.objects.create(company=self.company, reference='DEV-A44-2',
-                             lead=lead, statut=Devis.Statut.ENVOYE,
-                             date_envoi=_il_y_a(7))
+        self._devis_envoye(lead, 'DEV-A44-2', _il_y_a(7))
         par_cle = {e['cle']: e for e in self._get().data['etapes']}
         self.assertEqual(par_cle['validee_devis']['n'], 0)
         self.assertIsNone(par_cle['validee_devis']['mediane'])
