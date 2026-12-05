@@ -530,6 +530,53 @@ class OnduleurReprisLuParSesLecteursTest(SimpleTestCase):
             'l’original, le devis portera un autre onduleur.')}])
         self.assertEqual(ecart_passage, [{'champ': 'onduleur_produit', 'message': 'phrase du passage avec batterie'}])
 
+    def test_la_resynchro_dit_pourquoi_le_repris_porte_par_le_devis_n_est_plus_retenu(self):
+        """Critique lot 21-e (C1) — D-ACAL-205 : le repris que le devis porte ne convient plus (pose changée,
+        produit archivé) ⇒ la resynchro transmet sa raison (``_designations_de`` → ``onduleur_ecarte``,
+        ``ventes.cible_des_designations``) et ``ventes`` la dit ; jamais « n'est plus désigné à l'étape
+        Électrique » (il y est toujours)."""
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from apps.calepinage.services import devis
+        from apps.ventes.domain import creation_calepinage as cc
+
+        marque = {'calepinage': 11, 'onduleur_produit': 42}
+        repris = self._calepinage({'onduleur_produit': 42, 'nombre_onduleurs': 1}, marque)
+        raison = 'il ne convient pas à cette pose : Tension de circuit ouvert > 1000 V'
+        with mock.patch.object(devis, 'raison_onduleur_repris_inadapte', return_value=raison):
+            designations = devis._designations_de(repris)
+        self.assertIsNone(designations['onduleur'])
+        self.assertEqual(designations['onduleur_ecarte'], {'produit_id': 42, 'raison': raison})
+        with mock.patch.object(devis, 'raison_onduleur_repris_inadapte', return_value=None):
+            self.assertIsNone(devis._designations_de(repris)['onduleur_ecarte'])
+        a_la_main = self._calepinage({'onduleur_produit': 43, 'nombre_onduleurs': 1}, marque)
+        self.assertIsNone(devis._designations_de(a_la_main)['onduleur_ecarte'])
+
+        cible = cc.cible_des_designations(None, onduleur_ecarte=designations['onduleur_ecarte'])
+        self.assertEqual(cc._raison_du_repris_ecarte(cible, 42), raison)
+        self.assertIsNone(cc._raison_du_repris_ecarte(cible, 7))  # le devis portait un autre onduleur
+        self.assertIsNone(cc._raison_du_repris_ecarte(cc.cible_des_designations(None), 42))
+
+        ligne = SimpleNamespace(produit_id=42, designation='Onduleur 5kW')
+        remplacant = SimpleNamespace(pk=8, nom='Onduleur 10kW')
+        for choisi, attendu in (
+                (remplacant, cc.MSG_RESYNC_REPRIS_ECARTE % ('Onduleur 5kW', raison, 'Onduleur 10kW')),
+                (None, cc.MSG_RESYNC_REPRIS_ECARTE_REGLE % ('Onduleur 5kW', raison))):
+            avertissements = []
+            with self.subTest(choisi=choisi), \
+                    mock.patch('apps.ventes.domain.catalogue.choisir_onduleur_permutation', return_value=choisi), \
+                    mock.patch('apps.ventes.domain.gammes.gamme_nom', return_value=None), \
+                    mock.patch.object(cc, '_famille_de_ligne', return_value='onduleur_reseau'), \
+                    mock.patch.object(cc, 'scenario_du_layout', return_value=cc.COMPOSITION_SANS), \
+                    mock.patch.object(cc, '_kwc_du_layout', return_value=(None, 5.0)), \
+                    mock.patch.object(cc, '_poser_produit', return_value=True):
+                cc._reprendre_le_catalogue(SimpleNamespace(company=None), [ligne], 42, False, {}, None, False,
+                                           avertissements, repris_ecarte=raison)
+            self.assertEqual(avertissements, [attendu])
+            self.assertIn(raison, avertissements[0])
+            self.assertNotIn('n’est plus désigné', avertissements[0])
+
     def test_la_conception_du_lead_n_impose_pas_un_onduleur_repris(self):
         from types import SimpleNamespace
         from unittest import mock

@@ -609,6 +609,12 @@ MSG_RESYNC_RETIREE = ('L’onduleur « %s » n’est plus désigné à l’étap
                       'reprend le choix du catalogue (« %s »).')
 MSG_RESYNC_RETIREE_REGLE = ('L’onduleur « %s » n’est plus désigné à l’étape Électrique : la '
                             'resynchronisation reprend la règle du catalogue.')
+#: D-ACAL-205 (critique lot 21-e, C1) — l'onduleur REPRIS de l'original que le devis portait ne convient
+#: plus à la pose de la copie : il est toujours à l'étape Électrique, la phrase dit POURQUOI il est écarté.
+MSG_RESYNC_REPRIS_ECARTE = ('L’onduleur repris de l’original (« %s ») n’est plus retenu : %s ; la '
+                            'resynchronisation reprend le choix du catalogue (« %s »).')
+MSG_RESYNC_REPRIS_ECARTE_REGLE = ('L’onduleur repris de l’original (« %s ») n’est plus retenu : %s ; la '
+                                  'resynchronisation reprend la règle du catalogue.')
 #: Relecture (point 6 b / d) — la désignation est toujours là, mais n'est plus chiffrable : ce que la
 #: resynchronisation fait de la ligne ACTUELLE, dit dans la même phrase que la raison.
 MSG_RESYNC_NON_CHIFFRE_REPRISE = ('L’onduleur désigné à l’étape Électrique (« %s ») n’est plus chiffrable : %s ; la '
@@ -650,13 +656,17 @@ MSG_RESYNC_BATTERIE_NON_APPLIQUEE = ('La batterie désignée à l’étape Élec
                                      '%s.')
 
 
-def cible_des_designations(onduleur_designe, batterie_designee=None, *, apercu_confirme=False):
+def cible_des_designations(onduleur_designe, batterie_designee=None, *, apercu_confirme=False,
+                           onduleur_ecarte=None):
     """La ``CibleDevis`` d'une resynchronisation depuis le calepinage : les désignations BRUTES
     (``calepinage.services.devis._onduleur_designe`` / ``_batterie_designee``), jugées dans
     ``reconcilier`` par :func:`appliquer_designations_a_la_resynchro`. ``apercu_confirme`` : la
-    resynchronisation a été confirmée sur la carte d'aperçu (seule à pouvoir corriger un envoyé)."""
+    resynchronisation a été confirmée sur la carte d'aperçu (seule à pouvoir corriger un envoyé).
+    ``onduleur_ecarte`` (D-ACAL-205, critique lot 21-e C1) : ``{'produit_id', 'raison'}`` de l'onduleur
+    repris de l'original qui ne convient plus (``calepinage.services.devis._onduleur_repris_ecarte``)."""
     return CibleDevis(source=SOURCE_DESIGNATIONS_CONFIRMEES if apercu_confirme else SOURCE_DESIGNATIONS,
-                      onduleur_impose=onduleur_designe, batterie_imposee=batterie_designee)
+                      onduleur_impose=onduleur_designe, batterie_imposee=batterie_designee,
+                      onduleur_ecarte=onduleur_ecarte or None)
 
 
 def marqueur_stocke(devis):
@@ -746,14 +756,26 @@ def _poser_produit(ligne, produit, famille, avertissements, *, nombre=None):
     return bool(champs)
 
 
+def _raison_du_repris_ecarte(cible, precedent):
+    """D-ACAL-205 (critique lot 21-e, C1) — la raison pour laquelle l'onduleur repris de l'original n'est
+    plus retenu (``CibleDevis.onduleur_ecarte``), SEULEMENT quand c'est lui que le devis portait
+    (``precedent``) ; ``None`` sinon. Fonction PURE."""
+    ecarte = getattr(cible, 'onduleur_ecarte', None)
+    if not isinstance(ecarte, dict) or not ecarte.get('raison') or precedent in (None, ''):
+        return None
+    return ecarte['raison'] if str(ecarte.get('produit_id')) == str(precedent) else None
+
+
 def _reprendre_le_catalogue(verrou, onduleurs, precedent, veut_batterie, layout, phase, isole, avertissements,
-                            *, decision=None):
+                            *, decision=None, repris_ecarte=None):
     """L'onduleur désigné d'AVANT n'est plus appliqué (retiré, ou plus chiffrable — ``decision`` est
     alors son repli) : la ligne qui le porte encore reprend le choix du catalogue
     (``catalogue.choisir_onduleur_permutation``, la règle de ``reconcilier``) ; une famille qui ne suit
     plus le scénario est laissée à ``reconcilier``, qui la permute lui-même. Une ligne déjà changée à
     la main n'est jamais re-choisie (PV18). UNE phrase, vraie dans l'état : la raison quand il est
-    toujours désigné, « n'est plus désigné » sinon."""
+    toujours désigné, « n'est plus désigné » sinon. ``repris_ecarte`` (D-ACAL-205,
+    :func:`_raison_du_repris_ecarte`) : l'onduleur repris de l'original ne convient plus — sa raison
+    est dite (:data:`MSG_RESYNC_REPRIS_ECARTE`), jamais « n'est plus désigné »."""
     from apps.ventes.domain.catalogue import (
         _is_hybrid_inverter, _is_offgrid_inverter, _is_reseau_inverter, choisir_onduleur_permutation)
     from apps.ventes.domain.gammes import gamme_nom
@@ -775,12 +797,14 @@ def _reprendre_le_catalogue(verrou, onduleurs, precedent, veut_batterie, layout,
     ancien = ligne.designation or 'ligne sans désignation'
     if remplacant is None or remplacant.pk == ligne.produit_id:
         avertissements.append(MSG_RESYNC_NON_CHIFFRE_REGLE % (decision['nom'], decision['raison'])
-                              if decision else MSG_RESYNC_RETIREE_REGLE % ancien)
+                              if decision else MSG_RESYNC_REPRIS_ECARTE_REGLE % (ancien, repris_ecarte)
+                              if repris_ecarte else MSG_RESYNC_RETIREE_REGLE % ancien)
         return 0
     if not _poser_produit(ligne, remplacant, voulue, avertissements):
         return 0
     avertissements.append(MSG_RESYNC_NON_CHIFFRE_REPRISE % (decision['nom'], decision['raison'], remplacant.nom)
-                          if decision else MSG_RESYNC_RETIREE % (ancien, remplacant.nom))
+                          if decision else MSG_RESYNC_REPRIS_ECARTE % (ancien, repris_ecarte, remplacant.nom)
+                          if repris_ecarte else MSG_RESYNC_RETIREE % (ancien, remplacant.nom))
     return 1
 
 
@@ -891,7 +915,8 @@ def appliquer_designations_a_la_resynchro(verrou, intention, layout, veut_batter
             veut_batterie = True  # D-ACAL-159 — le devis garde « avec batterie »
     elif precedent:
         modifiees += _reprendre_le_catalogue(verrou, onduleurs, precedent, veut_batterie, layout, phase, isole,
-                                             avertissements, decision=decision)
+                                             avertissements, decision=decision,
+                                             repris_ecarte=_raison_du_repris_ecarte(cible, precedent))
     elif decision is not None:
         actuel = next(iter(onduleurs), None)
         avertissements.append(MSG_RESYNC_NON_APPLIQUE % (

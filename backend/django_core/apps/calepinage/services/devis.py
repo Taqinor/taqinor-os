@@ -1284,7 +1284,21 @@ def _designations_de(porteur, *, apercu_confirme=False):
     aperçu) transmet à ``ventes``, qui les juge. Revue du 26/11 (D-ACAL-73) — ``apercu_confirme`` :
     la resynchro a été confirmée sur la carte d'aperçu ; sans lui, un devis ENVOYÉ ne les reçoit pas."""
     return {'onduleur': _onduleur_designe(porteur), 'batterie': _batterie_designee(porteur),
-            'apercu_confirme': bool(apercu_confirme)}
+            'apercu_confirme': bool(apercu_confirme), 'onduleur_ecarte': _onduleur_repris_ecarte(porteur)}
+
+
+def _onduleur_repris_ecarte(calepinage):
+    """Critique lot 21-e (C1, D-ACAL-205) — ``{'produit_id', 'raison'}`` quand l'onduleur repris de
+    l'original ne convient plus à la pose de la copie (:func:`raison_onduleur_repris_inadapte`), ``None``
+    sinon. Transmis à la resynchronisation (``ventes`` : ``cible_des_designations(onduleur_ecarte=…)``),
+    qui dit CETTE raison au lieu de « n'est plus désigné » quand le devis portait ce repris. Lecture seule."""
+    from .variantes import onduleur_repris_valide
+
+    raison = raison_onduleur_repris_inadapte(calepinage)
+    repris = onduleur_repris_valide(getattr(calepinage, 'resultat', None)) if raison is not None else None
+    if repris is None:
+        return None
+    return {'produit_id': repris.get('onduleur_produit'), 'raison': raison}
 
 
 #: Revue du 26/11 — l'aperçu confirmé ne décrit plus ce que la resynchronisation écrirait (contrat
