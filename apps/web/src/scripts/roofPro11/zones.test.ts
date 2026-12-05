@@ -923,6 +923,20 @@ describe('ACAL520 — motifPanVerrouille', () => {
   });
 });
 
+// D-ACAL-196 — « Inclinaison fine » (toit plat) passe par le même refus de pan verrouillé que les autres gestes de pente.
+describe('D-ACAL-196 — onTilt refuse sur un pan verrouillé', () => {
+  it('onTilt appelle penteRefusee avant toute écriture (sel, pinned) et remet le curseur', () => {
+    const src = readFileSync(fileURLToPath(new URL('../roof-tool-pro11.ts', import.meta.url)), 'utf8');
+    const debut = src.indexOf('const onTilt = () => {');
+    const corps = src.slice(debut, src.indexOf("tiltRangeEl.addEventListener('input', onTilt)", debut));
+    expect(debut).toBeGreaterThan(0);
+    const iRefus = corps.indexOf('penteRefusee(');
+    expect(iRefus).toBeGreaterThan(-1);
+    expect(iRefus).toBeLessThan(corps.indexOf("pinned.add('tilt')"));
+    expect(iRefus).toBeLessThan(corps.indexOf('sel = {'));
+  });
+});
+
 // ACAL1925 / ACAL1964 — le panneau d'un pan en Expert : étiquette AU-DESSUS du champ, sélecteur contenu, tableau par pan
 // sans largeur minimale. Le vrai gabarit est monté par `createZones` + `renderAreasPanel` (rien n'est recopié ici).
 describe('ACAL1925 / ACAL1964 — panneau du pan : étiquettes en colonne, tableau sans largeur minimale', () => {
