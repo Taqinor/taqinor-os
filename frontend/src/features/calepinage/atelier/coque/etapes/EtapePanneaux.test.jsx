@@ -878,6 +878,32 @@ describe('étape Panneaux — sur la carte', () => {
       .toHaveTextContent('Pose actuelle : 148 panneaux · module à choisir'))
   })
 
+  /* ACAL1749 (a) — forme RÉELLE : le constructeur ne compte que les pans (« 0 panneaux · 0,00 kWc »), les panneaux sont
+     au sol (96) et sous ombrière (48) : la puissance de la barre et la phrase des deux tailles ne disent jamais 0,00. */
+  it('ACAL1749 — panneaux au sol et sous ombrière, aucun sur le pan : jamais 0,00 kWc, le total du site est dit', () => {
+    monterConstructeur({ besoin: '', panneaux: '0 panneaux', kwc: '0,00 kWc', prod: '—', cover: '—',
+      tailles: 'Production et économie calculées pour la conception du lead : 21,60 kWc — votre pose en compte 0,00 kWc.' })
+    const builderApi = { serializeLayout: () => ({
+      zones: [],
+      poseSurfaces: [{ kind: 'sol', id: 'sol-1', engine: { modules: 96 }, moduleWc: 710 },
+        { kind: 'ombriere', id: 'omb-1', engine: { modules: 48 }, moduleWc: 710 }],
+    }) }
+    const { container } = rendre({ builderApi })
+    const puce = within(noeudCarte).getByTestId('cal-sur-carte-resume')
+    expect(puce).toHaveTextContent('Total du site144 panneaux · 102,24 kWc')
+    for (const ecran of [container, noeudCarte]) expect(ecran).not.toHaveTextContent('0,00')
+  })
+
+  it('ACAL1749 — la carte « Couvrir la facture » d’une cible sans panneau ne dit jamais « 0 panneaux · 0,00 kWc »', async () => {
+    servir({ cible: { panneaux: 0, kwc: 0, module_wc: 710 } })
+    monterConstructeur({ besoin: '', panneaux: '0 panneaux', kwc: '0,00 kWc', prod: '—', cover: '—' })
+    rendre({ builderApi: { serializeLayout: () => ({ zones: [], poseSurfaces: [{ kind: 'sol', id: 'sol-1', engine: { modules: 96 }, moduleWc: 710 }] }) } })
+    const facture = screen.getByTestId('cal-panneaux-option-facture')
+    await waitFor(() => expect(facture).toBeInTheDocument())
+    expect(facture).not.toHaveTextContent('0 panneaux')
+    expect(facture).not.toHaveTextContent('0,00')
+  })
+
   it('puce : les quatre chiffres lus ; un chiffre absent est omis', () => {
     monterConstructeur()
     rendre()

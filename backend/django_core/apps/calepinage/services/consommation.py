@@ -1372,9 +1372,12 @@ def document_avec_conso_de_la_conception(calepinage, document):
     consommation non imposée (:func:`_conso_imposee`) est remplacée par celle de la conception
     rangée (:func:`_consommation_de_la_conception`) — ses kWh, leur répartition sur les DOUZE
     mois (``saisons.mois`` : jour moyen du mois ÷ jour moyen de l'année) et sa forme horaire.
-    Sans lead, consommation imposée ou conception sans ses douze mois : le document tel quel.
-    Rien n'est écrit (le document rangé ne change pas)."""
-    conso = (document or {}).get('consumption') if isinstance(document, dict) else None
+    Sans document (calepinage de lead créé sans toit dessiné : ``roof_layout`` nul, que la
+    pose réelle du niveau 15 lit), sans lead, consommation imposée ou conception sans ses
+    douze mois : le document tel quel. Rien n'est écrit (le document rangé ne change pas)."""
+    if not isinstance(document, dict):
+        return document
+    conso = document.get('consumption')
     conso = conso if isinstance(conso, dict) else {}
     if not getattr(calepinage, 'lead_id', None) or _conso_imposee(conso):
         return document
