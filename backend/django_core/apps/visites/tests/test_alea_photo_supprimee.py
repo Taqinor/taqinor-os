@@ -152,6 +152,23 @@ class PhotoFichierTests(VisiteTerrainBase):
         VisiteTerrain.objects.filter(pk=self.visite_id).update(
             commercial=self.technicien)
 
+    def poster_photo(self, visite_id, slot_code, nom='p.png', **extra):
+        """Une VRAIE image : la route sert une vignette recodée (le faux PNG
+        de la base de test est illisible → 404 « Photo illisible »)."""
+        import io
+
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from PIL import Image
+
+        tampon = io.BytesIO()
+        Image.new('RGB', (40, 30), (200, 120, 40)).save(tampon, 'PNG')
+        corps = {'slot_code': slot_code, 'fichier': SimpleUploadedFile(
+            nom, tampon.getvalue(), content_type='image/png')}
+        corps.update(extra)
+        return self.api.post(
+            f'/api/django/visites/visites/{visite_id}/photos/', corps,
+            format='multipart')
+
     def _url(self, taille=None, visite_id=None, media_id=None):
         suite = f'?taille={taille}' if taille else ''
         return (f'/api/django/visites/visites/{visite_id or self.visite_id}'

@@ -184,7 +184,8 @@ def _rdv_actif_du_jour(lead_id, jour):
     ).order_by('scheduled_at', 'pk').first()
 
 
-def deriver_rdv_de_visite(visite, user=None, *, ancienne_date=None):
+def deriver_rdv_de_visite(visite, user=None, *, ancienne_date=None,
+                          noter_jour=True):
     """AVIS5 (D-VIS-2) — la VISITE est la seule source du rendez-vous : cette
     fonction, appelée par ``apps.visites.services.synchroniser_rdv`` (jamais
     l'inverse), écrit ce qui en DÉCOULE côté CRM :
@@ -255,9 +256,12 @@ def deriver_rdv_de_visite(visite, user=None, *, ancienne_date=None):
                     body=(f'Visite technique déplacée du '
                           f'{_quand_local(ancien_creneau)} au '
                           f'{_quand_local(quand)}.'))
-        elif ancienne_date is not None and ancienne_date != visite.date_prevue:
+        elif (noter_jour and ancienne_date is not None
+              and ancienne_date != visite.date_prevue):
             # AVIS339 (correction T2) — visite SANS heure (aucun rendez-vous à
             # déplacer) : le JOUR seul a bougé, la note dit les deux jours.
+            # ``noter_jour=False`` : la planification d'une visite en attente
+            # écrit déjà SA note « planifiée le … » (une seule note).
             creer_activite(
                 company_id=visite.company_id, lead_id=visite.lead_id,
                 user=user, kind=LeadActivity.Kind.NOTE,
