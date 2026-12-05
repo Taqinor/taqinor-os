@@ -475,12 +475,12 @@ describe('étape Panneaux — panneau de droite', () => {
 
   /* ACAL1331 (preuves T3) — lead sans position : la cible des factures arrive APRÈS le premier rendu (calcul fini). La pose de
      départ « le plus de panneaux » suit alors la facture ; un choix fait À LA MAIN n'est jamais remplacé. */
-  it('ACAL1331 — la cible arrive après le premier rendu : la pose de départ suit la facture', async () => {
+  it('ACAL1331 — document vierge, cible tardive ⇒ taille automatique appliquée', async () => {
     monterConstructeur({ besoin: '400', lePlus: true, panneaux: '30 × 715 W', kwc: '21,45 kWc' })
     servir()
     calepinageApi.calepinages.cibleFactures.mockResolvedValue(
       reponseContrat('calepinage', 'calepinage_cible_factures', 'exemple_en_cours'))
-    rendre()
+    rendre({ builderApi: { serializeLayout: vi.fn(), tailleAutoPermise: () => true } })
     await screen.findByText(/La conception du lead est en cours de calcul/)
     expect(document.getElementById('rp9-need-input').value).toBe('400')
     calepinageApi.calepinages.cibleFactures.mockResolvedValue({ data: {
@@ -488,6 +488,25 @@ describe('étape Panneaux — panneau de droite', () => {
     fireEvent.click(screen.getByTestId('cal-panneaux-actualiser-conception'))
     await waitFor(() => expect(screen.getByTestId('cal-panneaux-option-facture')).toHaveTextContent('6 panneaux'))
     await waitFor(() => expect(document.getElementById('rp9-need-input').value).toBe('6'))
+  })
+
+  /* Lot 18 (pose écrasée) — une pose ENREGISTRÉE qui remplit le toit est « le plus de panneaux » : la cible tardive ne la
+     re-pose jamais (le constructeur dit, par `tailleAutoPermise`, que le document n'est pas vierge), et aucun `input` n'est
+     émis sur le nombre de panneaux — c'est lui qui ferait écrire un brouillon. */
+  it('lot 18 — pose enregistrée = maximum, cible tardive ⇒ nombre de panneaux inchangé et aucun brouillon demandé', async () => {
+    const { espion } = monterConstructeur({ besoin: '400', lePlus: true, panneaux: '30 × 715 W', kwc: '21,45 kWc' })
+    const surInput = espion('#rp9-need-input', 'input')
+    servir()
+    calepinageApi.calepinages.cibleFactures.mockResolvedValue(
+      reponseContrat('calepinage', 'calepinage_cible_factures', 'exemple_en_cours'))
+    rendre({ builderApi: { serializeLayout: vi.fn(), tailleAutoPermise: () => false } })
+    await screen.findByText(/La conception du lead est en cours de calcul/)
+    calepinageApi.calepinages.cibleFactures.mockResolvedValue({ data: {
+      cible_factures: { panneaux: 6, kwc: 4.29, module_wc: 715 }, refus: '', calcul_en_cours: false } })
+    fireEvent.click(screen.getByTestId('cal-panneaux-actualiser-conception'))
+    await waitFor(() => expect(screen.getByTestId('cal-panneaux-option-facture')).toHaveTextContent('6 panneaux'))
+    expect(document.getElementById('rp9-need-input').value).toBe('400')
+    expect(surInput).not.toHaveBeenCalled()
   })
 
   it('ACAL1331 — un choix fait à la main avant l’arrivée de la cible n’est jamais remplacé', async () => {

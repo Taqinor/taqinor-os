@@ -172,7 +172,7 @@ import {
   type HydratationAtelier,
 } from './roofPro11/hydratation'; // ACAL26 — une seule hydratation pour les deux boots
 import { reinitialiserDepuisTraceClient } from './roofPro11/edges'; // ACAL78
-import { appliquerObjectifsConserves, besoinAutoRelu, repartirCibleVendue } from './roofPro11/cible'; import { heriterDuPanDecoupe } from './roofPro11/tailleAuto'; // ACAL99, ACAL367, ACAL1448
+import { appliquerObjectifsConserves, besoinAutoRelu, repartirCibleVendue } from './roofPro11/cible'; import { heriterDuPanDecoupe, tailleAutoPermise } from './roofPro11/tailleAuto'; // ACAL99, ACAL367, ACAL1448, lot 18
 import { createConsumption } from './roofPro11/consumption';
 import { createProdWindow } from './roofPro11/prodWindow';
 import { createMatrix } from './roofPro11/matrix';
@@ -4182,12 +4182,11 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     pleinEcran: basculerPleinEcran,
   });
 
-  // W114/W115 — expose une petite API à la page de design (étude Meriem) : sérialiser
-  // le layout finalisé (W113) + instantané PNG de la 3D (W115). Boot complet seulement
-  // (jamais en capture). Absent → aucun effet.
+  // W114/W115 — API de la page de design : layout sérialisé (W113), PNG de la 3D (W115). Boot complet seulement ; absent → aucun effet.
   opts.onApiReady?.({
     // ACAL1329 — un pan AJOUTÉ est en cours de tracé (du premier clic au dernier point) : l'hôte n'écrit aucun brouillon.
     ajoutDePanEnCours: () => ajoutDePanEnCours(areas, activeAreaId, closed),
+    tailleAutoPermise: () => tailleAutoPermise(ctx), // lot 18 — document vierge et pose non tenue, seuls cas où une cible tardive se pose
     // ACAL26 — le wrapper délègue au sérialiseur CÂBLÉ (`hydratation.ts`) : la composition
     // de la meta (origine devis, accès solaire, retraits, horizon, modules) est la même
     // qu'avant, et ses DEUX branches portent désormais la couche électrique.
