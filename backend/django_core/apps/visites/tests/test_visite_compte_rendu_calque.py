@@ -4,6 +4,7 @@ AVIS61 (calque avant / après = photo de la visite PRÉCÉDENTE du lead).
 Nouveau fichier car : le module de test existant du compte rendu et de
 l'agrégat (``test_visite_terrain.py``) dépasse 2 000 lignes et ne grossit plus.
 """
+import datetime
 import re
 from decimal import Decimal
 
@@ -181,3 +182,59 @@ class PhotoPrecedenteTests(VisiteTerrainBase):
         self.assertEqual(precedente['visite_id'], recente.id)
         media_attendu = VisiteMedia.objects.get(attachment=attendue)
         self.assertIn(f'/photos/{media_attendu.id}/fichier/', precedente['url'])
+
+
+class ChampsServisTests(VisiteTerrainBase):
+    """AVIS53 (correction T3) — chaque bloc de ``checklist`` sert ``champs``
+    = ``[{code, libelle}]`` des mesures déclarées, dans l'ordre de
+    ``visite_checklist.categories(...)[i]['mesures']`` (l'écran lit ce libellé
+    au lieu d'un libellé local) ; aucune borne plausible inventée."""
+
+    def test_champs_servis_dans_l_ordre_declare(self):
+        from apps.visites import visite_checklist
+        visite = VisiteTerrain.objects.create(
+            company=self.company, lead=self.lead,
+            statut=VisiteTerrain.Statut.EN_COURS)
+        blocs = selectors.contexte_visite_terrain(visite)['checklist']
+        declares = visite_checklist.categories('toiture')
+        self.assertEqual([b['categorie'] for b in blocs],
+                         [c['categorie'] for c in declares])
+        for bloc, cat in zip(blocs, declares):
+            with self.subTest(categorie=bloc['categorie']):
+                self.assertEqual(
+                    bloc['champs'],
+                    [{'code': m['code'], 'libelle': m['libelle']}
+                     for m in cat['mesures']])
+        toiture = next(b for b in blocs if b['categorie'] == 'toiture')
+        libelles = {c['code']: c['libelle'] for c in toiture['champs']}
+        self.assertEqual(libelles['pente_deg'], 'Pente du toit (°)')
+
+
+class NumeroWhatsappMessagesTests(VisiteTerrainBase):
+    """AVIS56 (correction T3) — la règle SERVEUR du lien wa.me des messages de
+    visite : normalisation E.164 de ``apps.ventes.utils.phone`` (un numéro
+    marocain, ou un étranger à indicatif EXPLICITE « + » / « 00 »). Un numéro
+    étranger tapé SANS indicatif explicite (« 33612345678 ») n'est pas un
+    lien : le dialogue dit « aucun numéro exploitable » alors que
+    ``lib/contactLinks.js::waHref`` (client) l'accepte — voir le rapport."""
+
+    def _lien(self, whatsapp, telephone=''):
+        from apps.visites import services
+        self.lead.whatsapp, self.lead.telephone = whatsapp, telephone
+        self.lead.save(update_fields=['whatsapp', 'telephone'])
+        visite = VisiteTerrain.objects.create(
+            company=self.company, lead=self.lead,
+            date_prevue=datetime.date(2026, 12, 10))
+        return services.messages_client(visite, self.commercial)[0]['wa_url_fr']
+
+    def test_etranger_sans_indicatif_explicite_pas_de_lien(self):
+        self.assertIsNone(self._lien('33612345678'))
+        self.assertIsNone(self._lien('12025550123'))
+
+    def test_les_numeros_normalisables_ont_un_lien(self):
+        for brut, attendu in (('0661234567', '212661234567'),
+                              ('+33612345678', '33612345678'),
+                              ('0033612345678', '33612345678')):
+            with self.subTest(brut=brut):
+                self.assertTrue(self._lien(brut).startswith(
+                    f'https://wa.me/{attendu}?text='))

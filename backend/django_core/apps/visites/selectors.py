@@ -183,6 +183,16 @@ def photos_visite_precedente(visite):
     return par_slot
 
 
+def _champ_servi(mesure):
+    """AVIS53 — ``{code, libelle}`` d'une mesure déclarée (+ ``min_plausible``
+    / ``max_plausible`` seulement si la déclaration les porte)."""
+    champ = {'code': mesure['code'], 'libelle': mesure['libelle']}
+    for borne in ('min_plausible', 'max_plausible'):
+        if mesure.get(borne) is not None:
+            champ[borne] = mesure[borne]
+    return champ
+
+
 def _visite_checklist(visite, medias, precedentes=None):
     """``precedentes`` (AVIS61) : :func:`photos_visite_precedente`, servi
     par l'agrégat complet seulement — ailleurs ``photo_precedente`` vaut
@@ -215,6 +225,10 @@ def _visite_checklist(visite, medias, precedentes=None):
             'categorie': cat['categorie'],
             'libelle': cat['libelle'],
             'slots': slots,
+            # AVIS53 — les libellés des mesures, comme déclarés (l'écran ne
+            # garde plus de libellé local) ; les bornes plausibles ne sont
+            # servies que là où la déclaration en porte une.
+            'champs': [_champ_servi(m) for m in cat['mesures']],
         })
     return blocs
 
