@@ -38,7 +38,8 @@ from .leads_doublons import (  # façade
 
 from .leads_consentement import enregistrer_consentements_intake_web  # façade
 
-from .visites_rdv import public_booking_url, send_due_appointment_reminders  # façade
+from .visites_rdv import (  # façade
+    deriver_rdv_de_visite, public_booking_url, send_due_appointment_reminders)
 
 from .visites_retour_lead import journaliser_visite  # façade
 
@@ -196,6 +197,7 @@ __all__ = [
     'create_lead_from_public_api', 'create_minimal_lead_from_ctwa', 'creer_lead_meta_pull',
     'creer_relance_lead',
     'default_responsable_for', 'delete_leads_for_company', 'demarrer_cadence_contact',
+    'deriver_rdv_de_visite',
     'detecter_concurrent', 'devis_envoyes_pour_relance', 'domaine_cookies_equipe',
     'ecrire_identite_client', 'enregistrer_appareil_equipe', 'enregistrer_consentements_intake_web',
     'enregistrer_visite_externe', 'est_appareil_equipe', 'fetch_meta_lead_node',

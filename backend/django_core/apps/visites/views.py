@@ -526,6 +526,7 @@ class VisiteTerrainViewSet(CompanyScopedModelViewSet):
         # ne touche pas la date n'emet rien -- sinon chaque correction de
         # notes reprogrammerait le suivi du lead.
         date_avant = visite.date_prevue
+        creneau_avant = (visite.heure_debut, visite.duree_minutes)
         reponse = super().update(request, *args, **kwargs)
         visite.refresh_from_db()
         date_changee = (visite.date_prevue != date_avant
@@ -545,6 +546,9 @@ class VisiteTerrainViewSet(CompanyScopedModelViewSet):
             visite.date_prevue = date_avant
             services._deplacer_visite(visite, request.user, nouvelle, None, '')
             reponse.data['notes'] = visite.notes
+        elif (visite.heure_debut, visite.duree_minutes) != creneau_avant:
+            # AVIS5 — l'heure seule a bougé : le rendez-vous d'agenda la suit.
+            services.synchroniser_rdv(visite, request.user)
         return reponse
 
     # ── Photos par slot ──────────────────────────────────────────────────────
@@ -803,6 +807,8 @@ class VisiteTerrainViewSet(CompanyScopedModelViewSet):
         visite.statut = VisiteTerrain.Statut.TERMINEE
         visite.date_realisee = timezone.now()
         visite.save(update_fields=['statut', 'date_realisee'])
+        # AVIS5 (D-VIS-2) — rendez-vous d'agenda EFFECTUÉ, lead « visite effectuée ».
+        services.synchroniser_rdv(visite, request.user)
         # VISITE-CADENCE — la note fixe historique reste (elle horodate le
         # geste) ; l'ÉVÉNEMENT, lui, emporte le RETOUR TERRAIN (texte libre +
         # commentaires de photos), que le CRM inscrit dans l'historique du

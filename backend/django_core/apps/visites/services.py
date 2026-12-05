@@ -368,8 +368,28 @@ def _deplacer_visite(visite, user, date_prevue, commercial, notes,
         visite.save(update_fields=champs)
     if 'commercial' in champs or 'date_prevue' in champs:
         notifier_assignation(visite, acteur=user)
+    synchroniser_rdv(visite, user, ancienne_date=ancienne_date)  # AVIS5
     emettre_visite_planifiee(visite, user)
     return visite
+
+
+def synchroniser_rdv(visite, user, *, ancienne_date=None):
+    """AVIS5 (D-VIS-2) — LA porte par laquelle la visite, seule source du
+    rendez-vous, fait écrire ce qui en découle côté CRM (``Appointment`` lié,
+    ``Lead.visite_prevue_le`` / ``visite_effectuee``) : la fonction fine
+    ``apps.crm.services.deriver_rdv_de_visite`` (frontière M3, import
+    paresseux). Appelée après planifier, déplacer, annuler, terminer, et après
+    un PATCH du créneau. ``ancienne_date`` : le jour d'avant un déplacement ou
+    une annulation (le rendez-vous à retrouver). Best-effort, comme tout retour
+    vers le CRM : le geste sur la visite est déjà acté."""
+    try:
+        from apps.crm.services import deriver_rdv_de_visite
+
+        return deriver_rdv_de_visite(visite, user, ancienne_date=ancienne_date)
+    except Exception:  # noqa: BLE001 — best-effort, jamais bloquant (D-ENF22-BLE001)
+        logger.warning('AVIS5 : rendez-vous non dérivé (visite #%s)',
+                       visite.pk, exc_info=True)
+        return None
 
 
 def annuler_rendez_vous(lead, user, motif=''):
@@ -419,9 +439,9 @@ def _poser_annulation(visite, user, date_prevue, motif=''):
     visite.date_prevue = None
     visite.statut = VisiteTerrain.Statut.ANNULEE
     visite.save(update_fields=['date_prevue', 'notes', 'statut'])
-    # AMSG16 — le rendez-vous d'agenda de cette visite est annulé avec elle.
-    from apps.crm.visites_rdv import annuler_rendez_vous_du_jour
-    annuler_rendez_vous_du_jour(visite.lead_id, date_prevue)
+    # AMSG16 — le rendez-vous d'agenda de cette visite est annulé avec elle
+    # (AVIS5 : par LA porte de dérivation).
+    synchroniser_rdv(visite, user, ancienne_date=date_prevue)
     if visite.commercial_id is not None and (
             user is None
             or visite.commercial_id != getattr(user, 'id', None)):
@@ -610,6 +630,8 @@ def planifier_visite(lead, user, date_prevue, commercial=None, notes='',
     # au-dessus de « Visite technique planifiée le … » — deux lignes pour un
     # seul geste dans un historique qu'un humain doit pouvoir lire.
     notifier_assignation(visite, acteur=user)
+    if date_prevue is not None:
+        synchroniser_rdv(visite, user)  # AVIS5 — avant l'événement
     emettre_visite_planifiee(visite, user)
     return visite, {}
 

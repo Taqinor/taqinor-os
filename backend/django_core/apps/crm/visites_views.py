@@ -119,6 +119,11 @@ class AppointmentViewSet(CompanyScopedModelViewSet):
         ancien_statut = avant.statut
         ancien_quand = avant.scheduled_at
         ancien_lead_id = avant.lead_id
+        # AVIS5 (D-VIS-2) — déplacer le rendez-vous d'une visite en attente,
+        # c'est déplacer la VISITE (seule source) : elle dérive ce rendez-vous.
+        from .visites_rdv import deplacer_visite_du_rdv
+        deplacer_visite_du_rdv(avant, serializer.validated_data,
+                               self.request.user)
         rdv = serializer.save()
         changements = []
         if rdv.statut != ancien_statut:
