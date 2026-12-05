@@ -397,6 +397,75 @@ class PompageTest(unittest.TestCase):
         self.assertIn('heures de pompage habituelles', page)
         self.assertNotIn('1\u202f607,2', page)  # février plat : PVGIS prime
 
+    # Lot 22 — toute réserve que le calcul peut émettre a sa phrase anglaise.
+    VUE_POMPAGE = (  # littéraux de views/pompage.py (la vue n'est pas appelable ici)
+        'aucun variateur du catalogue n’atteint la puissance de la pompe '
+        'retenue — aucun variateur sous-dimensionné n’est proposé à sa place',
+        'des pompes compatibles existent dans l’autre tension '
+        'd’alimentation : vérifiez le choix mono/triphasé',
+        'aucune pompe à courbe ne délivre le débit demandé à cette HMT — '
+        'aucun m³/jour n’est publié (une pompe sans courbe ne produit '
+        'jamais de volume chiffré)',
+        'aucune pompe à courbe chiffrée ne délivre le débit demandé à cette '
+        'HMT — aucun m³/jour n’est publié (une pompe sans courbe ne produit '
+        'jamais de volume chiffré)',
+        'des pompes conviennent mais n’ont pas de prix renseigné : Pompe A, Pompe B',
+        '2 chaîne(s) de 5 modules ne font pas les 12 modules posés de la '
+        'variante retenue',
+    )
+
+    def reserves_emises(self):
+        from apps.calepinage.services.pompage import hmt_du_puits, volumes_mensuels
+        from core.pompage.volumes import pumping_cycle_yield
+        courbe = {'hmt_m': [10, 40], 'debits_m3h': [5, 2]}
+        jour = [0.0] * 6 + [200.0, 600.0, 900.0, 600.0, 200.0] + [0.0] * 13
+        vrai = [list(jour) for _ in range(12)]
+        emises = []
+        for kw in (dict(debit_hmt_m3h=0),
+                   dict(debit_hmt_m3h=3, profils_horaires=None),
+                   dict(debit_hmt_m3h=3, profils_horaires=None, pumping_hours=6),
+                   dict(debit_hmt_m3h=3, profils_horaires=vrai, kwc=None,
+                        p_plaque_kw=None),
+                   dict(debit_hmt_m3h=3, profils_horaires=vrai, kwc=3,
+                        p_plaque_kw=2, hmt_m=20, courbe_pompe=None),
+                   dict(debit_hmt_m3h=3, profils_horaires=vrai, kwc=3,
+                        p_plaque_kw=2, courbe_pompe=courbe, hmt_m=20),
+                   dict(debit_hmt_m3h=3, profils_horaires=vrai, kwc=3,
+                        p_plaque_kw=2, courbe_pompe=courbe, hmt_m=None)):
+            emises += volumes_mensuels(**kw)['warnings']
+        emises += pumping_cycle_yield(
+            debit_hmt_m3h=3, hourly_irradiance=[0.0] * 24)['warnings']
+        emises += pumping_cycle_yield(
+            debit_hmt_m3h=3, hourly_irradiance=[0.0, 5.0, 9.0])['warnings']
+        alertes = hmt_du_puits(
+            debit_m3h=5, niveau_statique_m=20, niveau_dynamique_m=30,
+            longueur_tuyauterie_m=100, diametre_interieur_mm=50,
+            materiau_conduite='inox', hauteur_refoulement_m=5)['alertes']
+        emises += [a['message'] for a in alertes]
+        return [e for e in emises if e] + list(self.VUE_POMPAGE)
+
+    def test_toute_reserve_emise_est_traduite_en_anglais(self):
+        from apps.calepinage.services.rapport.pompage import _avertissement_lisible
+        emises = self.reserves_emises()
+        self.assertGreaterEqual(len(emises), 12)
+        for texte in emises:
+            with self.subTest(texte=texte):
+                en = _avertissement_lisible(texte, 'en')
+                self.assertTrue(en, 'réserve omise')
+                self.assertIsNone(re.search(
+                    '[éèêàçùô’]| des | la | le | du | est ', en),
+                    'réserve non traduite : %r' % en)
+                self.assertTrue(_avertissement_lisible(texte, 'fr'))
+
+    def test_reserve_inconnue_jamais_imprimee_en_francais_dans_le_pdf_anglais(self):
+        stocke = copy.deepcopy(POMPAGE_STOCKE)
+        stocke['pompage_dernier']['avertissements'] = ['réserve inconnue du service']
+        from apps.calepinage.services.rapport import pompage
+        page = pompage.html_de_section(
+            {'resultat_stocke': stocke, 'langue': 'en'})
+        self.assertNotIn('réserve inconnue', page)
+        self.assertIn('see the French', page)
+
     def test_horodatage_lisible_et_reserves_des_volumes_imprimees(self):
         stocke = copy.deepcopy(POMPAGE_STOCKE)
         stocke['pompage_dernier']['volumes']['warnings'] = ['réserve des volumes de test']

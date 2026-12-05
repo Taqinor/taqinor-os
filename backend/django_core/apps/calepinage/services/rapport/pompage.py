@@ -13,6 +13,7 @@ dimensionnement enregistré (``SOURCE_STOCKEE``). Aucun montant.
 from __future__ import annotations
 
 import datetime as _dt
+import logging
 import re
 from html import escape
 
@@ -20,6 +21,8 @@ from core.dates import TZ_METIER
 
 from . import nombre_tel_que_servi
 from ..documents.libelles_document import libelle
+
+_journal = logging.getLogger(__name__)
 
 __all__ = ['CSS_SECTION', 'html_de_section']
 
@@ -87,20 +90,76 @@ _RESERVES = (
      "(pompe sans courbe constructeur).",
      'Flow at this head unknown: water volume not calculated (pump without '
      'manufacturer curve).'),
+    # Lot 22 — les autres réserves que le calcul émet (``volumes_mensuels``,
+    # ``production_mensuelle``, avertissements de la vue). Français ``None`` :
+    # le texte français servi reste imprimé tel quel ; ``en`` peut être une
+    # fonction du texte (parties dynamiques : noms, nombres).
+    ("profil d'irradiation horaire nul", None,
+     'Hourly irradiation profile is zero: daily volume is zero.'),
+    ('ni durée de pompage ni irradiation', None,
+     'Neither pumping duration nor daily irradiation is available: daily '
+     'volume is zero.'),
+    ('irradiation PVGIS indisponible pour ce site', None,
+     'PVGIS irradiation unavailable for this site: the daily volume remains '
+     'the flat calculation (flow × hours), without hour-by-hour production.'),
+    ('production heure par heure non calculée', None,
+     'Hour-by-hour production not calculated.'),
+    ('pompe sans courbe constructeur ni débit relevé', None,
+     'Pump without manufacturer curve or recorded flow: its flow at this head '
+     'is unknown.'),
+    ('HMT inconnue', None, 'Head (TDH) unknown: production not calculated.'),
+    ('profil PVGIS indisponible et heures de pompage', None,
+     'PVGIS profile unavailable and pumping hours (company setting) not '
+     'provided.'),
+    ('aucun variateur du catalogue', None,
+     'No catalogue drive reaches the power of the selected pump: no undersized '
+     'drive is proposed in its place.'),
+    ('pompes compatibles existent dans l’autre tension', None,
+     'Compatible pumps exist at the other supply voltage: check the '
+     'single/three-phase choice.'),
+    ('aucune pompe à courbe', None,
+     'No pump with a curve delivers the requested flow at this head: no '
+     'm³/day is published.'),
+    ('n’ont pas de prix renseigné', None,
+     lambda texte: 'Some pumps fit but have no price entered:'
+     + texte.partition(':')[2]),
+    ('chaîne(s) de', None,
+     lambda texte: re.sub(
+         r'(\d+) chaîne\(s\) de (\d+) modules ne font pas les (\d+) modules '
+         r'posés de la variante retenue',
+         r'\1 string(s) of \2 modules do not make up the \3 modules placed in '
+         r'the selected variant', texte)),
+    ('Matériau de conduite', None,
+     lambda texte: re.sub(
+         r'Matériau de conduite « (.*?) » hors table \(PVC/PEHD\).*',
+         r'Pipe material "\1" is not in the PVC/PEHD table: enter its '
+         r'Hazen-Williams C coefficient; head losses not calculated.', texte)),
 )
 _CLE_TECHNIQUE = re.compile(r'\b[a-zA-Z]+(?:_[a-zA-Z0-9]+)+\b|\^\(|P/P')
+# Réserve inconnue du tableau : jamais imprimée en français dans un PDF anglais.
+_RESERVE_INCONNUE_EN = ('A calculation caveat applies to this study '
+                        '(see the French version of the report).')
 
 
 def _avertissement_lisible(texte, langue='fr'):
     """Une réserve lisible par le client ; un texte portant encore une clé
-    technique ou une formule sans phrase connue est omis (jamais imprimé brut)."""
+    technique ou une formule sans phrase connue est omis (jamais imprimé brut).
+    En anglais, une réserve sans traduction connue est journalisée et remplacée
+    par une phrase anglaise générique : jamais du français dans un PDF anglais."""
     texte = texte.strip()
     if not texte:
         return ''
     for repere, fr, en in _RESERVES:
         if repere in texte:
-            return en if langue == 'en' else fr
-    return '' if _CLE_TECHNIQUE.search(texte) else texte
+            if langue != 'en':
+                return fr if fr is not None else texte
+            return en(texte) if callable(en) else en
+    if _CLE_TECHNIQUE.search(texte):
+        return ''
+    if langue == 'en':
+        _journal.warning('pompage PDF en : réserve sans traduction : %r', texte)
+        return _RESERVE_INCONNUE_EN
+    return texte
 
 
 _SOURCES_HMT = {'calculee': ('calculée', 'calculated'),
