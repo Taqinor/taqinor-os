@@ -1328,6 +1328,66 @@ describe('ACAL1407 + ACAL1501 — ombre proche mesurée sur les panneaux posés'
     } finally { poserChoixOptimisation(null); }
   });
 
+  // Lot 21 — en placement LIBRE la proposition s'affichait sans bouton et sans explication. Les modules n'ont pas de cellule :
+  // le retrait vise l'IDENTITÉ du module posé (son centre), relue au clic — jamais un rang périmé.
+  function carteEnPlacementLibre() {
+    document.body.innerHTML = '<div id="parent"><div id="rp9-solar-access"></div></div>';
+    const grand = { ...cheminee(0, 0.5), lengthM: 3, widthM: 3, heightM: 8 };
+    const ctx = ctxPan(grand);
+    const poses = [...rangee(-3), ...rangee(1.5)];
+    const libres = () => (ctx as unknown as { freeState: { panels: { cx: number; cy: number }[] } }).freeState.panels;
+    const appels: number[][] = [];
+    const ui = createShadingUi(ctx, {
+      map: new Proxy({}, { get: () => () => undefined }) as never, setStatus: () => {}, recalcDisplays: () => {}, applyHeatmap: () => {},
+      // Comme l'éditeur en placement libre : retire les panneaux posés aux rangs demandés, jamais le pan entier.
+      removePanels: (rangs) => {
+        appels.push([...rangs]);
+        const cibles = new Set(rangs.filter((i) => i >= 0 && i < libres().length));
+        if (!cibles.size || cibles.size >= libres().length) return 0;
+        const reste = libres().filter((_, i) => !cibles.has(i));
+        (ctx as unknown as { freeState: { panels: unknown[] } }).freeState.panels = reste;
+        return cibles.size;
+      },
+    });
+    poserChoixOptimisation({ seuilAccesSolaire: 0.95 });
+    Object.assign(ctx, {
+      freeMode: true,
+      freeState: { panels: poses.map((p) => ({ cx: p.x, cy: p.y })) },
+      layoutPlan: { grid: { panels: poses.map((p) => ({ cx: p.x, cy: p.y })), kwc: 5 } },
+      layoutOptimalCount: poses.length,
+    });
+    ui.recomputeShading();
+    return { ui, ctx, libres, appels, bloc: document.getElementById('rp9-solar-access')! };
+  }
+
+  it('Lot 21 — placement libre : la proposition offre « Retirer ces modules » et retire les modules visés par leur identité', () => {
+    try {
+      const { bloc, libres, appels } = carteEnPlacementLibre();
+      const avant = libres().length;
+      const bouton = bloc.querySelector<HTMLElement>('#rp9-solar-access-apply');
+      expect(bouton).not.toBeNull();
+      expect(bloc.textContent).not.toContain('Retrait non applicable');
+      const visibles = bloc.textContent!.match(/Modules visés : ([^.]*)\./)![1].split(', ').length;
+      bouton!.click();
+      expect(appels).toHaveLength(1);
+      expect(libres().length).toBe(avant - visibles);
+      expect(bloc.textContent).toContain(`sur ${libres().length} module(s)`); // la carte se relit sur la pose d'après retrait
+    } finally { poserChoixOptimisation(null); }
+  });
+
+  it('Lot 21 — placement libre : un module déplacé entre l’affichage et le clic n’est jamais retiré à sa place', () => {
+    try {
+      const { bloc, libres, appels } = carteEnPlacementLibre();
+      const avant = libres().map((p) => ({ ...p }));
+      for (const p of libres()) { p.cx += 0.37; p.cy += 0.37; } // tous les modules ont bougé, aucun rang ne désigne plus le même
+      const bouton = bloc.querySelector<HTMLElement>('#rp9-solar-access-apply');
+      expect(bouton).not.toBeNull();
+      bouton!.click();
+      expect(appels).toEqual([]);
+      expect(libres()).toHaveLength(avant.length);
+    } finally { poserChoixOptimisation(null); }
+  });
+
   it('ACAL1532 — aucune obstruction : rien n’est publié', () => {
     document.body.innerHTML = '<div id="parent"><div id="rp9-solar-access"></div></div>';
     const ctx = ctxPan(cheminee(0, 0));
