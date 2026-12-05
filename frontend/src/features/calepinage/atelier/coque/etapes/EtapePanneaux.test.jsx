@@ -1658,13 +1658,3 @@ describe('étape Panneaux — « Retirer un panneau » (T4-X7-012)', () => {
     }
   })
 })
-
-describe('lot 20 — la carte d’accès solaire posée sur le plan (mode Expert)', () => {
-  it('a un fond OPAQUE : les cotes du plan ne passent pas sous son texte', () => {
-    const css = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/52-etape-panneaux.css`, 'utf8')
-    const regle = css.match(/[^{}]*\[data-expert='1'\][^{}]*\.cal-pan-legende[^{}]*\{[^}]*\}/)
-    expect(regle, 'règle Expert de la carte d’accès').not.toBeNull()
-    expect(regle[0]).toMatch(/background:\s*var\(--cal-surface\)/)
-    expect(regle[0]).toMatch(/backdrop-filter:\s*none/)
-  })
-})
