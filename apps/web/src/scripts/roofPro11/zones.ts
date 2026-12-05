@@ -947,11 +947,12 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
     if (t.id === 'rp9-pan-existant') {
       if (t.checked) pan.existant = true; else { delete pan.existant; delete pan.anneeMiseEnService; } // absent = pan neuf : octet pour octet
       syncBoutonDisposition(); // ACAL574
+      renderAreasPanel(); // ACAL1431 — l'étiquette « · Existant <année> » suit la case, comme le cadenas
       return;
     }
     const v = anneeValide(t.value);
     direRefusGeometrie(v.ok ? null : v.motif, 'rp9-pan-annee-erreur');
-    if (v.ok) pan.anneeMiseEnService = v.annee;
+    if (v.ok) { pan.anneeMiseEnService = v.annee; renderAreasPanel(); } // ACAL1431
   });
 
   // ACAL520 — clic sur le cadenas d'un pan : bascule `verrouille` et redessine la liste.
