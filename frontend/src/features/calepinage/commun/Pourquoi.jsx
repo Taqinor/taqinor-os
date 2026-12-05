@@ -37,7 +37,7 @@ export default function Pourquoi({ cle, valeurs = null, className }) {
           <HelpCircle className="size-4" aria-hidden="true" />
         </button>
       </PopoverTrigger>
-      <PopoverContent className="w-80 text-sm leading-relaxed text-foreground normal-case tracking-normal">
+      <PopoverContent collisionPadding={16} className="w-80 text-sm leading-relaxed text-foreground normal-case tracking-normal">
         {entree ? (
           <div className="flex flex-col gap-2">
             <p>{remplirPhrase(entree, valeurs)}</p>

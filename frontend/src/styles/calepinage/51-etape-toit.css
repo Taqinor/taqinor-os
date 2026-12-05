@@ -412,8 +412,10 @@
 .cal-coque .cal-toit-soleil-texte > span:last-child { font-size: 0.875rem; font-weight: 600; color: var(--cal-texte-1); white-space: nowrap; }
 
 /* « Terminer le tracé » / « Annuler le dernier point » montent au-dessus de la barre ; désactivé, il se tait. */
-.cal-coque .rp9-map-wrap > div:has(> #rp9-finish) { bottom: 92px; }
-.cal-coque[data-avance='0'] #rp9-finish:disabled { display: none; }
+/* Bureau : la pastille d'état (bottom 88 px, ~40 px de haut, voir 50-coque-atelier.css) est dans la bande de 92 px : la rangée se pose au-dessus (88 + 40 + 8). */
+.cal-coque .rp9-map-wrap > div:has(> #rp9-finish) { bottom: 136px; }
+/* Désactivé, il se tait en Guidé comme en Expert (aucun bouton fantôme). */
+.cal-coque #rp9-finish:disabled { display: none; }
 
 /* La pile de zoom (+, −, plein écran) et la boussole : dans 50-coque-atelier.css (toutes les étapes à carte). */
 

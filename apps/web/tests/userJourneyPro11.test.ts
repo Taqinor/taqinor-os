@@ -1129,6 +1129,9 @@ describe('parcours atelier pro-11 — dérate vivant et ombres du site (ACAL356,
     const api = await boot();
     setBill('3000');
     traceRoof(fakeMaps[0]);
+    await flush();
+    // ACAL1429 : un tracé libre sans forme choisie (toit plat, aucune pente confirmée) reste « à confirmer ».
+    expect(txt('rp9-pitch-note')).toBe('Toit plat par défaut — à confirmer');
     document.querySelector<HTMLButtonElement>('[data-rooftype="pitched"]')!.click();
     await flush();
     const presses = () => Array.from(document.querySelectorAll('[data-pitch],[data-facing]')).filter((b) => b.getAttribute('aria-pressed') === 'true');

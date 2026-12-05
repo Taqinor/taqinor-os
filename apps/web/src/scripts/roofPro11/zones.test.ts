@@ -1028,6 +1028,27 @@ describe('ACAL1431 — pan existant : étiquette dans la liste et le tableau', (
   it('année non saisie : dite comme telle', async () => {
     expect((await rendre(null)).liste).toContain('· Existant (année non saisie)');
   });
+  it('cocher « Pan existant » puis saisir l’année met l’étiquette dans la liste sans autre geste', () => {
+    const areas = [panDeTest('area-1', { vertices: [...rectRing(12, 9)] }), panDeTest('area-2', { vertices: [...rectRing(6, 5)] })];
+    const g = globalThis as unknown as { document?: Document };
+    const avant = g.document;
+    g.document = new JSDOM('<!doctype html><body><div id="rp9-areas"><ul id="liste"></ul></div></body>').window.document;
+    try {
+      const ctx = { ...ctxDeBase(areas, 'area-1'), activeArea: () => areas[0], closed: true,
+        dom: { areasWindowEl: document.getElementById('rp9-areas'), areasListEl: document.getElementById('liste') } } as unknown as Ctx;
+      createZones(ctx, { setStatus: vi.fn() }).renderAreasPanel();
+      const ligne = () => document.querySelector('[data-area-row="area-1"]')?.textContent ?? '';
+      expect(ligne()).not.toContain('Existant');
+      const case_ = document.getElementById('rp9-pan-existant') as HTMLInputElement;
+      case_.checked = true;
+      case_.dispatchEvent(new document.defaultView!.Event('change', { bubbles: true }));
+      expect(ligne()).toContain('· Existant');
+      const annee = document.getElementById('rp9-pan-annee') as HTMLInputElement;
+      annee.value = '2019';
+      annee.dispatchEvent(new document.defaultView!.Event('change', { bubbles: true }));
+      expect(ligne()).toContain('· Existant 2019');
+    } finally { g.document = avant; }
+  });
 });
 
 // ACAL1510 — « Créer le toit » 12 × 9 m (premier sommet au nord-ouest) puis « 4 pans » : le pan que l'atelier CHARGE
