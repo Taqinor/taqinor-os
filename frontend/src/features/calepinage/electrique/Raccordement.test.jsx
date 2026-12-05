@@ -416,9 +416,16 @@ describe('Raccordement — le « ? » de la marge lit la limite enregistrée', (
     const registre = JSON.parse(readFileSync(
       join(fichierContrat('calepinage', 'x'), '..', '..', 'data', 'explications.json'), 'utf8')).entrees
     const entree = registre.find((e) => e.cle === 'electrique.marge_limite')
-    const phrase = remplirPhrase(entree, CONTRAT.exemple)
-    expect(CONTRAT.exemple.saisie.limite_elevation_pct).toBe(3)
+    // L'exemple du contrat ne porte ni limite ni écart : le cas « limite saisie » est bâti
+    // sur une COPIE (le fichier du contrat partagé n'est pas touché).
+    const avecLimite = {
+      ...CONTRAT.exemple,
+      saisie: { ...CONTRAT.exemple.saisie, limite_elevation_pct: 3 },
+      calcul: { ...CONTRAT.exemple.calcul, ecart_limite_pct: 2.18 },
+    }
+    const phrase = remplirPhrase(entree, avecLimite)
     expect(phrase).toContain('(3 %)')
+    expect(phrase).toContain('2,18 %')
     expect(phrase).not.toContain('valeur non publiée')
     expect(entree.geste).not.toMatch(/^Sans limite saisie/)
   })
