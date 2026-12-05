@@ -131,9 +131,9 @@ class CouvertureBatteriePubliqueAppelantTests(_BaseSurfacesPubliques):
         attendu = HP.couverture_batterie_publique(
             kwc=_KWC, conso_kwh_mensuelles=_CONSO,
             capacite_utile_pack_kwh=_BANQUE['capacite_utile_pack_kwh'],
-            nb_packs_max=payload_batterie._paliers_curseur_batterie(
+            nb_packs_max=max(8, payload_batterie._paliers_curseur_batterie(  # 05/12/2026 : au moins 8
                 None, _BANQUE['nb_packs'],
-                capacite_utile_pack_kwh=_BANQUE['capacite_utile_pack_kwh']),
+                capacite_utile_pack_kwh=_BANQUE['capacite_utile_pack_kwh'])),
             nb_packs_plancher=_BANQUE['nb_packs'],
             ville=_VILLE, lat=None, lon=None,
             occupation=CJ.OCCUPATION_PRESENCE, equipements=None,
@@ -160,9 +160,9 @@ class DevisSansJourDeReferenceTests(_BaseSurfacesPubliques):
         attendu = HP.couverture_batterie_publique(
             kwc=_KWC, conso_kwh_mensuelles=_CONSO,
             capacite_utile_pack_kwh=_BANQUE['capacite_utile_pack_kwh'],
-            nb_packs_max=payload_batterie._paliers_curseur_batterie(
+            nb_packs_max=max(8, payload_batterie._paliers_curseur_batterie(  # 05/12/2026 : au moins 8
                 None, _BANQUE['nb_packs'],
-                capacite_utile_pack_kwh=_BANQUE['capacite_utile_pack_kwh']),
+                capacite_utile_pack_kwh=_BANQUE['capacite_utile_pack_kwh'])),
             nb_packs_plancher=_BANQUE['nb_packs'],
             ville=_VILLE, lat=None, lon=None,
             occupation=CJ.OCCUPATION_PRESENCE, equipements=None,
