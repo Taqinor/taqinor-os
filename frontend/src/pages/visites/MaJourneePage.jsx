@@ -63,6 +63,15 @@ async function chargerSemaine() {
   })
 }
 
+// AVIS59 — « samedi 5 décembre » (fr-FR), jamais la date ISO brute. Parse
+// explicite en UTC : aucun décalage de fuseau sur une date sans heure.
+function jourEnFrancais(iso) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso ?? ''))
+  if (!m) return String(iso ?? '')
+  return new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])))
+    .toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })
+}
+
 function heureDe(v) {
   if (!v.heure_debut) return 'sans heure'
   const debut = String(v.heure_debut).slice(0, 5)
@@ -183,7 +192,7 @@ export default function MaJourneePage() {
     <div className="page max-w-[720px]">
       <PageHeader
         title="Ma journée"
-        subtitle={journee?.date ? `Visites du ${journee.date}` : 'Vos visites terrain'}
+        subtitle={journee?.date ? `Visites du ${jourEnFrancais(journee.date)}` : 'Vos visites terrain'}
       />
 
       <div className="mb-3 inline-flex rounded-lg border border-border p-1" role="group" aria-label="Période affichée">

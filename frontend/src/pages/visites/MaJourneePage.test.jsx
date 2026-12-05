@@ -293,3 +293,13 @@ describe('MaJourneePage — AVIS56 (prévenir le client au geste En route)', () 
     expect(screen.queryByTestId('dialogue-message')).not.toBeInTheDocument()
   })
 })
+
+describe('MaJourneePage — AVIS59 (titre de la journée en français)', () => {
+  it('« Visites du samedi 5 décembre », jamais la date ISO', async () => {
+    getMaJournee.mockResolvedValue({ data: { ...JOURNEE, date: '2026-12-05' } })
+    rendre()
+    await screen.findByText('Client Démo')
+    expect(screen.getByText('Visites du samedi 5 décembre')).toBeInTheDocument()
+    expect(screen.queryByText(/2026-12-05/)).not.toBeInTheDocument()
+  })
+})
