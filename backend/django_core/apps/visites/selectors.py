@@ -36,9 +36,12 @@ __all__ = [
 logger = logging.getLogger(__name__)
 
 
-def _visite_url_photo(attachment_id):
-    """URL du proxy Django qui sert une pièce jointe (jamais MinIO direct)."""
-    return f'/api/django/records/attachments/{attachment_id}/download/'
+def _visite_url_photo(visite_id, media_id, taille='vignette'):
+    """AVIS60 — URL de la route de la VISITE qui sert la photo (proxy Django,
+    jamais MinIO direct) : bornée par la portée de la visite, lisible par le
+    technicien assigné même sans accès au lead qui range la pièce."""
+    return (f'/api/django/visites/visites/{visite_id}/photos/{media_id}/'
+            f'fichier/?taille={taille}')
 
 
 def _visite_decimal(valeur):
@@ -55,13 +58,16 @@ def _visite_photo(media):
     attachment = media.attachment
     return {
         'id': media.id,
-        'url': _visite_url_photo(media.attachment_id),
+        'url': _visite_url_photo(media.visite_id, media.id),
         'filename': getattr(attachment, 'filename', '') or '',
         'gps_lat': _visite_decimal(media.gps_lat),
         'gps_lng': _visite_decimal(media.gps_lng),
         'commentaire': media.commentaire or '',
         'a_refaire': bool(media.a_refaire),
         'motif_refaire': media.motif_refaire or '',
+        # AVIS60 — le fichier d'origine (revue bureau), clé ajoutée en fin.
+        'url_originale': _visite_url_photo(
+            media.visite_id, media.id, 'originale'),
     }
 
 

@@ -60,3 +60,4 @@ En-tête
   (`{nom, signee_le, url}` | null, AVIS29, D-VIS-4), ajoutée en fin ; seule `CLES_CONTEXTE` de `test_l5_gel.py` change.
 - 05/12/2026 — K10, correction nommée : golden `services_tables.json` → `permissions_ecriture` gagne `signature` (AVIS29) et `journaliser_message_client` (AVIS9), tous deux `visites_modifier`.
 - 05/12/2026 — K10, correction nommée : `ma_journee` (`GET visites/ma-journee/`, `ligne_ma_journee`) gagne `heure_debut`, `duree_minutes`, `fin_prevue` en fin de ligne (AVIS47) ; seule l'assertion `GelSelecteursTests.test_ma_journee_forme_et_ordre` de `test_l5_gel.py` change.
+- 05/12/2026 — K10, correction nommée : `checklist[].photos[].url` change de valeur (route de la visite `photos/<id>/fichier/?taille=vignette`, plus `records/attachments/<id>/download/`) et gagne `url_originale` en fin (AVIS60) ; aucun test gelé de `test_l5_gel.py` ne lit ces clés.
