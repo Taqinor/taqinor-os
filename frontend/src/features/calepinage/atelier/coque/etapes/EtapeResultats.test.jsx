@@ -1739,7 +1739,18 @@ describe('Étape Résultats — devis lié sans écart chiffré (D-ACAL-203)', (
     unmount()
   })
 
-  it('conception incomplète (aucun devis_lie servi) mais motif servi ⇒ « Devis lié : motif », sans nom ni chiffre', async () => {
+  it('conception incomplète (aucun conception.devis_lie) mais référence servie à la racine ⇒ le devis est nommé', async () => {
+    const d = COMPLET()
+    d.ecart_devis_motif = MOTIF
+    d.devis_lie_reference = 'DEV-202611-0161'
+    servir(d)
+    rendre()
+    const ligne = await screen.findByTestId('cal-res-devis-sans-ecart')
+    expect(ligne.textContent).toBe(`Le devis lié DEV-202611-0161 : ${MOTIF}`)
+    expect(ligne.textContent).not.toMatch(/\d\s*%/)
+  })
+
+  it('ni conception ni référence servie (serveur d’avant) ⇒ « Devis lié : motif », sans nom ni chiffre', async () => {
     const d = COMPLET()
     d.ecart_devis_motif = MOTIF
     servir(d)

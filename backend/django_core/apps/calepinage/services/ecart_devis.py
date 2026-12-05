@@ -69,9 +69,15 @@ def _ecart_devis_et_motif(calepinage, p50):
 
 
 def cles_ecart_devis(calepinage, p50):
-    """Les deux clés racine du résultat servi (``GET resultat/``)."""
+    """Les clés racine du résultat servi (``GET resultat/``) : l'écart, son motif, et la
+    référence du devis LIÉ (``devis_lie_reference``, ``''`` sans devis lié) : servie même sans
+    conception complète, où ``conception.devis_lie`` n'existe pas, pour que l'écran nomme le devis."""
+    from .equipements import devis_lie_et_pose
+
     ecart, motif = _ecart_devis_et_motif(calepinage, p50)
-    return {'ecart_devis': ecart, 'ecart_devis_motif': motif}
+    lie = devis_lie_et_pose(calepinage)
+    return {'ecart_devis': ecart, 'ecart_devis_motif': motif,
+            'devis_lie_reference': (lie or {}).get('reference') or ''}
 
 
 def _ecart_devis(calepinage, p50):

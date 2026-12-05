@@ -32,7 +32,7 @@ from apps.calepinage.services.electrique import (
     BLOCS_SIMULATION, CLE_SIMULATION, resultat_calepinage,
 )
 from apps.calepinage.services.ecart_devis import (
-    MENTION_ECART_DEVIS, _ecart_devis, _ecart_devis_et_motif,
+    MENTION_ECART_DEVIS, _ecart_devis, _ecart_devis_et_motif, cles_ecart_devis,
 )
 from apps.calepinage.services.rapport.production import html_de_section
 from apps.ventes.models import Devis
@@ -322,9 +322,25 @@ class EcartDevisMotifTest(SimpleTestCase):
         # Le seul cas qui compte au rendu reste celui de ``_ecart_devis``.
         self.assertEqual(set(ecart), set(CONTRAT['exemple_ecart_devis']['ecart_devis']))
 
+    def test_reference_du_devis_lie_servie_sans_conception_complete(self):
+        """Lot 22 — le devis lié est NOMMÉ à la racine (``devis_lie_reference``) même quand la conception n'est pas
+        complète (``conception`` vaut alors ``null``) ; ``''`` sans devis lié."""
+        lie = {'devis': 71, 'reference': 'DEV-202611-0071', 'statut': 'brouillon', 'a_jour': False}
+        with mock.patch('apps.calepinage.services.equipements.devis_lie_et_pose', return_value=lie), \
+                mock.patch('apps.calepinage.services.ecart_devis._ecart_devis_et_motif',
+                           return_value=(None, self.MOTIFS['simulation'])):
+            cles = cles_ecart_devis(SimpleNamespace(devis_id=71, company_id=3), None)
+        self.assertEqual(cles['devis_lie_reference'], 'DEV-202611-0071')
+        self.assertEqual(cles['ecart_devis_motif'], self.MOTIFS['simulation'])
+        with mock.patch('apps.calepinage.services.equipements.devis_lie_et_pose', return_value=None):
+            cles = cles_ecart_devis(SimpleNamespace(devis_id=None, company_id=3), None)
+        self.assertEqual(cles['devis_lie_reference'], '')
+
     def test_le_contrat_porte_la_cle_dans_chaque_exemple(self):
         for etat in ('exemple', 'exemple_perime', 'exemple_vide', 'exemple_ecart_devis'):
             self.assertEqual(CONTRAT[etat]['ecart_devis_motif'], '', etat)
+            self.assertEqual(CONTRAT[etat]['devis_lie_reference'], '', etat)
+        self.assertEqual(CONTRAT['acal1915_ecart_devis_motif']['devis_lie_reference'], 'DEV-202611-0071')
         fragment = CONTRAT['acal1915_ecart_devis_motif']
         self.assertIsNone(fragment['ecart_devis'])
         self.assertIn(fragment['ecart_devis_motif'], self.MOTIFS.values())
