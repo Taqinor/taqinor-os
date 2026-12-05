@@ -72,13 +72,30 @@ function CaseTexte({ id, label, valeur, disabled, onChange, testid }) {
   )
 }
 
+function CaseChoix({ id, label, valeur, disabled, onChange, testid, choix }) {
+  // Une valeur déjà stockée hors liste reste affichée telle quelle : rien n'est réécrit sans geste.
+  const connue = !valeur || choix.some(([code]) => code === valeur)
+  return (
+    <label className="block" htmlFor={id}>
+      <span className="text-xs text-muted-foreground">{label}</span>
+      <select id={id} value={valeur ?? ''} disabled={disabled} data-testid={testid} className={CLASSE}
+        onChange={(e) => onChange(e.target.value)}>
+        <option value="">—</option>
+        {!connue && <option value={valeur}>{valeur}</option>}
+        {choix.map(([code, libelle]) => <option key={code} value={code}>{libelle}</option>)}
+      </select>
+    </label>
+  )
+}
+
 function Cases({ idBase, testBase, champs, ligne, disabled, onChamp }) {
   return (
     <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
       {champs.map((c) => {
-        const Case = c.nombre ? CaseNombre : CaseTexte
+        const Case = c.choix ? CaseChoix : (c.nombre ? CaseNombre : CaseTexte)
         return (
           <Case
+            choix={c.choix}
             key={c.k}
             id={`${idBase}-${c.k}`}
             testid={`${testBase}-${c.k}`}
