@@ -188,6 +188,13 @@ test('AVIS328 — « non mesurable » coupe son champ ; la pompe se masque sur �
   for (const champ of pompe.slice(1)) assert.deepEqual(champ.masqueSi, ['pompe_presente', 'non'], champ.key)
 })
 
+test('AVIS328 (T2) — `aEffacer` : un champ qui vient de se masquer part à null une fois', () => {
+  const schema = MESURES_SCHEMA.pompe_existante
+  const out = payloadDepuisForm(schema, { pompe_presente: 'non', pompe_actuelle_cv: '' }, new Set(['pompe_actuelle_cv']))
+  assert.equal(out.pompe_actuelle_cv, null)
+  assert.equal(Object.hasOwn(out, 'tension_v'), false)
+})
+
 test('AVIS328 (T2) — un champ masqué (masqueSi) n’est pas envoyé, ni null ni son ancienne valeur', () => {
   const schema = MESURES_SCHEMA.pompe_existante
   const masque = payloadDepuisForm(schema, { pompe_presente: 'non', pompe_actuelle_cv: '5', tension_v: '380' })

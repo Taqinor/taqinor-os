@@ -1533,6 +1533,23 @@ describe('VisiteWizardPage — AVIS326 (fin de visite)', () => {
     expect(screen.getByTestId('verifier-local_onduleur')).toHaveTextContent(/Largeur du mur[^:]* : —/)
   })
 
+  it('AVIS328 (T2) : Vérifier ne relit pas un champ masqué et liste la question Oui/Non', async () => {
+    getVisite.mockResolvedValue({
+      data: {
+        ...COMPLETE,
+        gabarit: 'point_eau',
+        checklist: [{ categorie: 'pompe_existante', libelle: 'Pompe existante', slots: [] }],
+        mesures: { pompe_existante: { pompe_presente: false, pompe_actuelle_cv: 5 } },
+      },
+    })
+    const user = userEvent.setup()
+    withProviders()
+    await user.click(await screen.findByRole('button', { name: /vérifier et terminer/i }))
+    const bloc = await screen.findByTestId('verifier-pompe_existante')
+    expect(bloc).toHaveTextContent('Une pompe est-elle déjà installée ? : Non')
+    expect(bloc).not.toHaveTextContent('Puissance de la pompe actuelle')
+  })
+
   it('« Terminer » réussi : agrégat relu, écran de fin, visite suivante, lecture seule', async () => {
     getVisite.mockResolvedValueOnce({ data: COMPLETE })
       .mockResolvedValue({ data: { ...COMPLETE, statut: 'terminee', modifiable: false } })
@@ -1552,6 +1569,23 @@ describe('VisiteWizardPage — AVIS326 (fin de visite)', () => {
     expect(screen.getByText(/le bureau d’études doit vous renvoyer la visite/)).toBeInTheDocument()
     await user.click(within(fin).getByRole('button', { name: /Visite suivante/ }))
     await vi.waitFor(() => expect(getVisite).toHaveBeenLastCalledWith('9'))
+  })
+
+  it('AVIS326 (T2) : caméra ouverte puis « Terminer » → écran de fin sans panneau caméra ni champ fichier', async () => {
+    getVisite.mockResolvedValueOnce({ data: COMPLETE })
+      .mockResolvedValue({ data: { ...COMPLETE, statut: 'terminee', modifiable: false } })
+    terminerVisite.mockResolvedValue({ data: { ...COMPLETE, statut: 'terminee' } })
+    getMaJournee.mockResolvedValue(JOURNEE)
+    const user = userEvent.setup()
+    withProviders()
+    const ajouter = (await screen.findAllByRole('button', { name: 'Ajouter une photo' }))[0]
+    await user.click(ajouter)
+    expect(document.querySelector('input[type="file"]')).not.toBeNull()
+    await terminerViaVerifier(user, /terminer sans qualification/i)
+    await screen.findByTestId('visite-fin')
+    expect(document.querySelector('input[type="file"]')).toBeNull()
+    expect(screen.queryByText(/Choisir une photo/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Ajouter une photo' })).not.toBeInTheDocument()
   })
 
   it('sans visite suivante : « Retour à ma journée »', async () => {

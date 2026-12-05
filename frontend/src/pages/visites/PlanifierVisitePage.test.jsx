@@ -116,6 +116,15 @@ describe('PlanifierVisitePage — AVIS28 (créneau et conflits)', () => {
     expect(document.querySelector('select#visite-gabarit')).toBeNull()
   })
 
+  it('AVIS333 (T2) : le plafond 640 px est posé en style en ligne (.page 1200 px prime sur la classe) et Type = Technicien en largeur', async () => {
+    get.mockResolvedValue({ data: [] })
+    rendre()
+    expect(screen.getByTestId('planifier-colonne').style.maxWidth).toBe('640px')
+    const bloc = (id) => document.getElementById(id).parentElement
+    expect(bloc('visite-gabarit').parentElement).toBe(bloc('visite-commercial').parentElement)
+    expect(bloc('visite-gabarit').closest('.grid')).toBeNull()
+  })
+
   it('sans durée saisie, la durée par défaut du type par défaut est envoyée', async () => {
     post.mockResolvedValue({ data: { id: 55 } })
     await choisirClient()
