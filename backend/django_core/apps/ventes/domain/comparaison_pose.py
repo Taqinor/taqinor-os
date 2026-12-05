@@ -7,9 +7,10 @@ jamais dans une requête) range sur le devis :
 * le RENDEMENT (kWh/kWc/an, P50) de la pose RÉELLE du calepinage à chaque inclinaison
   comparée — la simulation COMPLÈTE à blanc du balayage (mêmes positions, mêmes pertes,
   rien n'est écrit : ``conception.porte_calepinage.rendements_par_inclinaison``) ;
-* le TTC d'UN panneau posé, lu sur les LIGNES du devis : la ligne panneau et chaque ligne
-  dont la quantité est un multiple entier du nombre de panneaux (structure, socles…),
-  remises de ligne, TVA de ligne et remise globale comprises ;
+* le TTC d'UN panneau posé, lu sur les LIGNES du devis : la ligne panneau, chaque ligne
+  dont la quantité est un multiple entier du nombre de panneaux (structure, socles…) et la
+  part d'un panneau des forfaits au barème (pose, tableau, accessoires), remises de ligne,
+  TVA de ligne et remise globale comprises ;
 * les scénarios demandés (``[{panneaux, inclinaison_deg}]``), le retenu étant le devis.
 
 La page (``public/payload_comparaison_pose.py``) met ces rapports à l'échelle des chiffres
@@ -47,22 +48,49 @@ def nombre_de_panneaux(devis):
                          if is_panel(ligne.designation or '', getattr(ligne.produit, 'nom', '') or ''))))
 
 
+def _part_forfait(ligne, nombre, geles):
+    """La part d'UN panneau d'une ligne TARIFÉE AU PANNEAU (QJR83 : pose, tableau, accessoires),
+    au barème gelé à l'envoi s'il existe : barème(n) − barème(n − 1). ``None`` hors barème ou
+    prix tapé (D12 : le prix tapé ne suit pas le compte)."""
+    from types import SimpleNamespace
+
+    from apps.ventes.domain.catalogue import porte_bareme_par_panneau, prix_forfait_ht
+    produit = getattr(ligne, 'produit', None)
+    if not porte_bareme_par_panneau(produit) or getattr(ligne, 'prix_manuel', False):
+        return None
+    bareme = geles.get(str(getattr(produit, 'pk', '')))
+    if isinstance(bareme, dict):
+        produit = SimpleNamespace(prix_fixe_ht=bareme.get('prix_fixe_ht'),
+                                  prix_par_panneau_ht=bareme.get('prix_par_panneau_ht'))
+    haut, bas = prix_forfait_ht(produit, nombre), prix_forfait_ht(produit, nombre - 1)
+    return None if haut is None or bas is None else _num(haut) - _num(bas)
+
+
 def ttc_par_panneau(devis):
-    """Le TTC d'UN panneau posé : la ligne panneau + chaque ligne dont la quantité est un
-    multiple entier du nombre de panneaux (structure, socles…). ``None`` sans panneau."""
+    """Le TTC d'UN panneau posé : la ligne panneau, chaque ligne dont la quantité est un
+    multiple entier du nombre de panneaux (structure, socles…) et la part d'un panneau des
+    forfaits au barème (pose, tableau, accessoires — ce que l'ERP re-tarifie quand le compte
+    change). ``None`` sans panneau."""
     from apps.ventes.domain.dimensionnement_devis import facteur_remise_du_devis
+    from apps.ventes.domain.envoi import baremes_forfaits_geles
     from apps.ventes.solar_classification import is_panel
     nombre = nombre_de_panneaux(devis)
     if nombre <= 0:
         return None
+    geles = baremes_forfaits_geles(devis) or {}
     total = 0.0
     for ligne in _lignes(devis):
         quantite = _num(ligne.quantite)
         par_panneau = quantite / nombre
         panneau = is_panel(ligne.designation or '', getattr(ligne.produit, 'nom', '') or '')
-        if not panneau and (quantite <= 0 or abs(par_panneau - round(par_panneau)) > 1e-9):
+        forfait = None if panneau else _part_forfait(ligne, nombre, geles)
+        if forfait is not None:
+            prix, par_panneau = forfait, quantite
+        elif not panneau and (quantite <= 0 or abs(par_panneau - round(par_panneau)) > 1e-9):
             continue
-        brut = _num(ligne.prix_unitaire) * (1 - _num(getattr(ligne, 'remise', 0)) / 100.0)
+        else:
+            prix = _num(ligne.prix_unitaire)
+        brut = prix * (1 - _num(getattr(ligne, 'remise', 0)) / 100.0)
         total += brut * par_panneau * (1 + _num(getattr(ligne, 'taux_tva', 0)) / 100.0)
     from core.money import quantize_mad
     return float(quantize_mad(total * facteur_remise_du_devis(devis)))
@@ -126,7 +154,7 @@ def calculer_et_ranger(devis, scenarios, *, rendements=None):
             frais = type(devis).objects.select_for_update().get(pk=devis.pk)
             appliquer(frais, proprietaire=MOTEUR_COMPARAISON_POSE, **{CLE: bloc})
             frais.save(update_fields=['etude_params'])
-        devis.etude_params = frais.etude_params
+        devis.refresh_from_db(fields=['etude_params'])
     return bloc
 
 
