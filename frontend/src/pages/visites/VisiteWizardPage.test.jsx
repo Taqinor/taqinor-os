@@ -1554,6 +1554,23 @@ describe('VisiteWizardPage — AVIS326 (fin de visite)', () => {
     await vi.waitFor(() => expect(getVisite).toHaveBeenLastCalledWith('9'))
   })
 
+  it('AVIS326 (T2) : caméra ouverte puis « Terminer » → écran de fin sans panneau caméra ni champ fichier', async () => {
+    getVisite.mockResolvedValueOnce({ data: COMPLETE })
+      .mockResolvedValue({ data: { ...COMPLETE, statut: 'terminee', modifiable: false } })
+    terminerVisite.mockResolvedValue({ data: { ...COMPLETE, statut: 'terminee' } })
+    getMaJournee.mockResolvedValue(JOURNEE)
+    const user = userEvent.setup()
+    withProviders()
+    const ajouter = (await screen.findAllByRole('button', { name: 'Ajouter une photo' }))[0]
+    await user.click(ajouter)
+    expect(document.querySelector('input[type="file"]')).not.toBeNull()
+    await terminerViaVerifier(user, /terminer sans qualification/i)
+    await screen.findByTestId('visite-fin')
+    expect(document.querySelector('input[type="file"]')).toBeNull()
+    expect(screen.queryByText(/Choisir une photo/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Ajouter une photo' })).not.toBeInTheDocument()
+  })
+
   it('sans visite suivante : « Retour à ma journée »', async () => {
     getVisite.mockResolvedValueOnce({ data: COMPLETE })
       .mockResolvedValue({ data: { ...COMPLETE, statut: 'terminee', modifiable: false } })

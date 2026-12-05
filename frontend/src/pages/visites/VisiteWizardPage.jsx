@@ -248,7 +248,8 @@ function SlotTile({
         </ul>
       )}
 
-      {ouvert ? (
+      {/* AVIS326 (T2) — visite terminée : aucun moyen d'ajouter une photo, même caméra restée ouverte. */}
+      {ouvert && !lectureSeule ? (
         <div className="mt-2">
           {/* AVIS24 / AVIS61 — photo avant / après : la photo du même emplacement à la
               visite PRÉCÉDENTE du lead (`slot.photo_precedente`) en calque
@@ -521,6 +522,7 @@ function VisiteWizard() {
         visiteRef.current = finale
         setVisite(finale)
         setVerifier(false)
+        setSlotOuvert(null)
         setFin({ suivante: await visiteSuivante() })
       }
     } catch (err) {
