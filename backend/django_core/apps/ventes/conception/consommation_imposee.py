@@ -86,7 +86,7 @@ def separer(imposes):
     return reste or None, imposes[CLE]
 
 
-def imposer(lead, company, calepinage_id=None, *, imposee=None):
+def imposer(lead, company, calepinage_id=None, *, imposee=None, lu=None):
     """``(porteur, consommation | None)`` : ``imposee`` (déjà validée, aperçu) sinon, au
     niveau de règles 15 seulement, le relevé collé au calepinage ``calepinage_id``. Une COPIE
     non enregistrée du lead porte ``conso_mensuelle_kwh`` ; idempotent ; agricole, ou sans
@@ -107,7 +107,7 @@ def imposer(lead, company, calepinage_id=None, *, imposee=None):
         from apps.ventes.domain.regles_calcul import REGLES_POSE_REELLE_2111, regles_au_moins
         if regles_au_moins(None, REGLES_POSE_REELLE_2111):
             from apps.ventes.conception.porte_calepinage import consommation_du_calepinage
-            imposee = consommation_du_calepinage(company, calepinage_id)
+            imposee = consommation_du_calepinage(company, calepinage_id, lu)
     if imposee is None:
         return lead, None
     copie = copy.copy(lead)
