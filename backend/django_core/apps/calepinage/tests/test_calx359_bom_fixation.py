@@ -549,8 +549,17 @@ class FixationParPanTest(SimpleTestCase):
 class LignesDeFixationTest(SimpleTestCase):
 
     def test_rejoue_exactement_l_exemple_committe(self):
+        # L'exemple porte aussi UNE rangée mixte (« Vis de rangée », après la pince de fin) : sa quantité
+        # est gardée ET le motif de l'approximation est dit (ACAL569).
+        composants = composants_du_contrat()
+        composants.insert(3, composant(
+            'Vis de rangée', 'visserie', 'u',
+            {'base': 'rangees_portrait', 'facteur': 3,
+             'libelle_facteur': 'vis par rangée'}))
+        lues = grandeurs(rangees_portrait=2)
+        lues['manquants'] = fixation._motifs_orientation([], 1)
         lignes = fixation._lignes_de_fixation(
-            composants_du_contrat(), grandeurs(), {812, 813, 814, 815})
+            composants, lues, {812, 813, 814, 815})
         self.assertEqual(lignes, CONTRAT['exemple']['lignes'])
 
     def test_diviseur_saisi_calcule_et_arrondit_a_l_unite_superieure(self):
