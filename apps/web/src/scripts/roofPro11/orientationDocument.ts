@@ -3,6 +3,9 @@
  * mixte) telle que l'atelier l'écrit dans le document : lue du pavage, jamais devinée. Fonction
  * pure ; `prefill.ts::serializeLayout` ne fait que l'appeler.
  */
+import type { Ctx } from './context';
+import type { AreaRecord, OrientMode } from './types';
+
 export type PoseModule = 'portrait' | 'landscape';
 export type PoseDuPan = PoseModule | 'mixed';
 
@@ -24,4 +27,49 @@ export function orientationEmise(
   if (estPose(pose)) return { panelOrientation: pose };
   if (pose === 'mixed' && panneaux.every((p) => estPose(p.orient))) return { panelOrientation: 'mixed' };
   return {};
+}
+
+/** Lot 21 — l'état de l'atelier qui porte le sens de pose : toit plat `sel.orient` + épingle, pente `pitchedLocks.layout`. */
+type EtatSens = Pick<Ctx, 'roofType' | 'sel' | 'pinned' | 'pitchedLocks' | 'activeArea'>;
+const estSens = (v: unknown): v is PoseDuPan => estPose(v) || v === 'mixed';
+
+/** Lot 21 — `{ orientationChoisie }` d'un pan (écriture comme relecture), ou `{}` : jamais choisi, ou valeur inconnue. */
+export const emettreSensChoisi = (v: unknown): { orientationChoisie?: PoseDuPan } => (estSens(v) ? { orientationChoisie: v } : {});
+
+/** Lot 21 — le sens que l'utilisateur a ÉPINGLÉ sur le pan actif ; `undefined` = résolution automatique. */
+export function sensEpingle(ctx: Partial<EtatSens>): PoseDuPan | undefined {
+  const v = ctx.roofType === 'pitched' ? ctx.pitchedLocks?.layout : ctx.pinned?.has('orient') ? ctx.sel?.orient : undefined;
+  return estSens(v) ? v : undefined;
+}
+
+/** Lot 21 — écrit (ou retire) le sens épinglé sur la fiche du pan, pour qu'il revienne à sa réouverture. */
+export function memoriserSensDuPan(pan: AreaRecord | null | undefined, ctx: Partial<EtatSens>): void {
+  if (!pan) return;
+  const s = sensEpingle(ctx);
+  if (s) pan.orientationChoisie = s;
+  else delete pan.orientationChoisie;
+}
+
+/** Lot 21 — à l'ouverture d'un pan : repose SON sens choisi ; un pan jamais choisi revient à la résolution automatique. */
+export function reposerSensDuPan(ctx: EtatSens, pan: AreaRecord): void {
+  const s = pan.orientationChoisie;
+  if (estSens(s)) {
+    ctx.pinned.add('orient');
+    ctx.sel = { ...ctx.sel, orient: s };
+  } else ctx.pinned.delete('orient');
+  if (estPose(s)) ctx.pitchedLocks.layout = s;
+  else delete ctx.pitchedLocks.layout;
+}
+
+/** Lot 21 — clic sur une puce de sens (W35) : « Auto » ou re-clic → automatique, sinon épinglé ; le choix est mémorisé sur le pan. */
+export function basculerSensDePose(ctx: EtatSens, o: OrientMode): void {
+  if (ctx.roofType === 'pitched') {
+    if (o === 'auto' || ctx.pitchedLocks.layout === o) delete ctx.pitchedLocks.layout;
+    else if (estPose(o)) ctx.pitchedLocks.layout = o;
+  } else if (o === 'auto' || (ctx.pinned.has('orient') && ctx.sel.orient === o)) ctx.pinned.delete('orient');
+  else {
+    ctx.pinned.add('orient');
+    ctx.sel = { ...ctx.sel, orient: o };
+  }
+  memoriserSensDuPan(ctx.activeArea(), ctx);
 }

@@ -821,6 +821,9 @@ export interface AreaRecord {
   porteeEntrePieds?: import('./piedsChassis').PorteeEntrePieds;
   /** ACAL585 — châssis N × M du pan (contrat ACAL581), SAISI ; absent = pavage d'aujourd'hui. */
   chassis?: import('./chassisPavage').ChassisPan;
+  /** Lot 21 — sens de pose ÉPINGLÉ sur ce pan (`orientationDocument.ts::memoriserSensDuPan`), reposé à sa réouverture ;
+   *  absent = jamais choisi, le pan garde la résolution automatique. */
+  orientationChoisie?: import('./orientationDocument').PoseDuPan;
 }
 
 // ═══════════ W50 — fenêtre « Production estimée » ═══════════

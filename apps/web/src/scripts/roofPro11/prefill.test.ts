@@ -28,6 +28,7 @@ import { type Ctx } from './context';
 import { panDeTest, ctxMinimal } from './harnaisAtelier';
 import { type AreaRecord } from './types';
 import { creerCoucheElectrique } from './electrique3d';
+import { basculerSensDePose, reposerSensDuPan } from './orientationDocument'; // lot 21
 
 const zone = panDeTest;
 
@@ -747,5 +748,68 @@ describe('ACAL1552 — memeJson compare le contenu, pas l’ordre des clés', ()
     expect(memeJson({ a: 1, b: 2 }, { b: 2, a: 3 })).toBe(false);
     expect(memeJson({ p: [{ x: 1 }, { x: 2 }] }, { p: [{ x: 2 }, { x: 1 }] })).toBe(false);
     expect(memeJson(null, undefined)).toBe(false);
+  });
+});
+
+// Lot 21 — le sens Portrait/Paysage CHOISI est un état du PAN : rouvrir le pan le repose, l'enregistrement le garde.
+describe('Lot 21 — le sens de pose choisi suit son pan', () => {
+  const sens = (areas: AreaRecord[], actif = areas[0].id) => {
+    const ctx = Object.assign(makeCtx(areas, actif), {
+      sel: { family: 'south', tilt: 'reco', orient: 'auto', azimuth: 'south', margin: 'keep' },
+      pinned: new Set(),
+      pitchedLocks: {},
+    }) as unknown as Ctx;
+    ctx.activeArea = () => ctx.areas.find((a) => a.id === ctx.activeAreaId) ?? null;
+    return ctx;
+  };
+  const ouvrir = (ctx: Ctx, id: string) => {
+    const pan = ctx.areas.find((a) => a.id === id)!;
+    ctx.activeAreaId = id;
+    ctx.roofType = pan.roofType;
+    reposerSensDuPan(ctx, pan);
+  };
+
+  it('toit plat : Portrait épinglé sur A, rien sur B ; rouvrir A repose Portrait, B reste en automatique', () => {
+    const ctx = sens([zone('A', { roofType: 'flat' }), zone('B', { roofType: 'flat' })]);
+    basculerSensDePose(ctx, 'portrait');
+    expect(ctx.areas[0].orientationChoisie).toBe('portrait');
+    ouvrir(ctx, 'B');
+    expect(ctx.pinned.has('orient')).toBe(false);
+    expect('orientationChoisie' in ctx.areas[1]).toBe(false);
+    ouvrir(ctx, 'A');
+    expect(ctx.pinned.has('orient')).toBe(true);
+    expect(ctx.sel.orient).toBe('portrait');
+    basculerSensDePose(ctx, 'auto');
+    expect('orientationChoisie' in ctx.areas[0]).toBe(false);
+  });
+
+  it('toit en pente : le verrou de pose du pan revient avec lui, jamais celui du pan précédent', () => {
+    const ctx = sens([zone('A'), zone('B')]);
+    basculerSensDePose(ctx, 'landscape');
+    ouvrir(ctx, 'B');
+    expect(ctx.pitchedLocks.layout).toBeUndefined();
+    ouvrir(ctx, 'A');
+    expect(ctx.pitchedLocks.layout).toBe('landscape');
+  });
+
+  it('enregistrer puis relire garde le sens de chaque pan ; un pan jamais choisi n’en reçoit aucun', () => {
+    const ctx = sens([zone('A', { roofType: 'flat' }), zone('B', { orientationChoisie: 'landscape' }), zone('C')]);
+    expect((serializeLayout(ctx).zones[1] as { orientationChoisie?: string }).orientationChoisie).toBe('landscape');
+    basculerSensDePose(ctx, 'portrait');
+    const doc = serializeLayout(ctx);
+    expect(doc.zones.map((z) => (z as { orientationChoisie?: string }).orientationChoisie)).toEqual(['portrait', 'landscape', undefined]);
+    const relus = deserializeLayout(JSON.parse(JSON.stringify(doc)));
+    expect(relus.map((a) => a.orientationChoisie)).toEqual(['portrait', 'landscape', undefined]);
+    expect('orientationChoisie' in relus[2]).toBe(false);
+    (doc.zones[2] as { orientationChoisie?: string }).orientationChoisie = 'diagonale';
+    expect('orientationChoisie' in deserializeLayout(doc)[2]).toBe(false);
+  });
+
+  it('relâcher l’épingle retire la clé du document relu (jamais réinjectée telle quelle)', () => {
+    const ctx = sens([zone('A', { roofType: 'flat' })]);
+    basculerSensDePose(ctx, 'portrait');
+    ctx.documentRelu = JSON.parse(JSON.stringify(serializeLayout(ctx)));
+    basculerSensDePose(ctx, 'portrait');
+    expect('orientationChoisie' in serializeLayout(ctx).zones[0]).toBe(false);
   });
 });

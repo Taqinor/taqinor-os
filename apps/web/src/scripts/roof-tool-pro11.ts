@@ -247,6 +247,7 @@ import { majBadgesReco } from './roofPro11/recoBadges'; // ACAL562
 import { poserRetraitsPuisRecalculer } from './roofPro11/fermetureDuPan'; // ACAL562
 import { ensureMixedOrientChip } from './roofPro11/puceMixte'; // PV62
 import { marquerSensDePose } from './roofPro11/orientationOmbre'; // lot 20 — « Au mieux » reste le choix enfoncé
+import { basculerSensDePose, reposerSensDuPan } from './roofPro11/orientationDocument'; // lot 21
 
 let booted = false;
 
@@ -2568,6 +2569,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     facingAzimuthDeg = a.facingAzimuthDeg;
     facingManual = a.facingManual ?? false; // W106 — restaure l'override manuel par zone
     facingAutoInferred = false; // note d'inférence repart propre à la sélection de zone
+    reposerSensDuPan(ctx, a); // lot 21 — SON sens choisi revient avant le pavage (jamais celui du pan quitté)
     neededPanels = a.neededPanels;
     neededAuto = a.neededAuto;
     closed = a.vertices.length >= 3;
@@ -3494,21 +3496,8 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
   document.querySelectorAll<HTMLButtonElement>('[data-orient]').forEach((b) => {
     b.addEventListener('click', () => {
       if (!axisChangeAllowed()) return; // PV28
-      const o = b.dataset.orient as OrientMode;
-      if (roofType === 'pitched') {
-        // W35 — pose = axe LIBRE en pente. « Auto » ou re-clic → AUTO ; sinon verrouille.
-        if (o === 'auto' || pitchedLocks.layout === o) delete pitchedLocks.layout;
-        else if (o === 'portrait' || o === 'landscape') pitchedLocks.layout = o;
-        liveResolvePitched();
-        return;
-      }
-      if (o === 'auto' || (pinned.has('orient') && sel.orient === o)) {
-        pinned.delete('orient'); // « Auto » ou re-clic → pose AUTO
-      } else {
-        pinned.add('orient');
-        sel = { ...sel, orient: o };
-      }
-      renderSelection();
+      basculerSensDePose(ctx, b.dataset.orient as OrientMode); // W35 — « Auto » ou re-clic → AUTO ; lot 21 — mémorisé sur le pan
+      renderActive();
     });
   });
   // W34 — Groupe AZIMUT (plein sud / aligné toit) = sous-axe de l'orientation.

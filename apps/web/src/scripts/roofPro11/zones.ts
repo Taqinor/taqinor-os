@@ -32,6 +32,7 @@ import {
   pivoterPoint,
   redimensionnerRectangle,
 } from './snap';
+import { memoriserSensDuPan } from './orientationDocument'; // lot 21
 import { computePanStats, computeSiteStats, etiquettePanExistant, hasMultipleBuildings, htmlTableSite, libelleBatiment, type PanStat } from './panStats'; // CALX126, ACAL1431
 // CALX109/CALX110 câblage — le catalogue de modules de la société et le module posé sur
 // CHAQUE pan. `moduleSelect.ts` est PUR (aucun DOM) : c'est ici, dans le panneau du pan, que
@@ -540,6 +541,7 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
     a.pitchDeg = ctx.pitchDeg;
     a.facingAzimuthDeg = ctx.facingAzimuthDeg;
     a.facingManual = ctx.facingManual; // W106 — l'override manuel par zone persiste
+    memoriserSensDuPan(a, ctx); // lot 21 — le sens épinglé (ou relâché par l'optimum) suit le pan
     a.neededPanels = ctx.neededPanels;
     a.neededAuto = ctx.neededAuto;
   }
