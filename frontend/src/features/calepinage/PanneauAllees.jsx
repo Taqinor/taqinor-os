@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import calepinageApi from '../../api/calepinageApi'
+import { usePeutReglerSociete } from './commun/useReglagesSociete'
 import { ecrireSection } from './useDocumentCalepinage'
 import { PRESET_FM_DS_1_15, suggestionAlleeGratuite } from './PanneauAllees.helpers'
 
@@ -271,6 +272,7 @@ export default function PanneauAllees({
   // = détail pas encore chargé), la section « Contraintes du site » n'est pas montée.
   contraintesSite = undefined, onContraintesEnregistrees = null,
 }) {
+  const peutReglerSociete = usePeutReglerSociete()
   const [parametres, setParametres] = useState(null)
   const [chargement, setChargement] = useState(true)
   const [enregistrement, setEnregistrement] = useState(false)
@@ -417,9 +419,11 @@ export default function PanneauAllees({
           </section>
 
           {/* ACAL893 — le défaut de la société se règle dans les Réglages, plus dans l'atelier. */}
-          <p className="mt-4 border-t border-border pt-4 text-sm" data-testid="acal893-lien-reglages">
-            <a href="/calepinage/reglages/allees" className="inline-flex min-h-11 items-center underline">Régler le défaut de la société</a>
-          </p>
+          {peutReglerSociete && (
+            <p className="mt-4 border-t border-border pt-4 text-sm" data-testid="acal893-lien-reglages">
+              <a href="/calepinage/reglages/allees" className="inline-flex min-h-11 items-center underline">Régler le défaut de la société</a>
+            </p>
+          )}
         </>
       )}
 

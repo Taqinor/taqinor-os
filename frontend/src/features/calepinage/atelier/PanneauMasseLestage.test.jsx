@@ -272,6 +272,16 @@ describe('PanneauMasseLestage (CALX362) — rien de calculable', () => {
     const premier = echantillon('exemple_vide').lestage.manquants[0]
     expect(premier).toBeTruthy()
     expect(lien).toHaveAttribute('href', `/calepinage/reglages#lestage-${premier}`)
+    expect(lien).toHaveClass('min-h-11') // ACAL938 — cible tactile de 44 px
+  })
+
+  it('sans manquant servi, le lien mène à l’ancre de la carte #lestage', async () => {
+    const reponse = structuredClone(reponseContrat('calepinage', 'calepinage_masse_lestage', 'exemple_vide'))
+    reponse.data.lestage.manquants = []
+    calepinageApi.calepinages.masseLestage.mockResolvedValue(reponse)
+    rendre()
+    await screen.findByTestId('calx17-panneau')
+    expect(screen.getByTestId('calx362-lien-reglages-vide')).toHaveAttribute('href', '/calepinage/reglages#lestage')
   })
 
   it('n’affiche PAS le lien quand des résultats sont calculés', async () => {

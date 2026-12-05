@@ -60,6 +60,18 @@ test('le champ au sol suit la même fonction : module et allée, saisie relue à
   assert.deepEqual(saisieDepuisSurface(s), { ...SOL, alleeM: '1.5' })
 })
 
+test('contour tracé centré 12 × 4 m : cotes exactes et positives, relues stables', () => {
+  const centre = [[-6.0000011, -2.0000001], [6.0000012, -2.0000001], [6.0000012, 1.9999999], [-6.0000011, 1.9999999]]
+  const cotes = saisieDepuisSurface({ ...documentSurfacePose(SOL, REPONSE, 'sol'), contourM: centre })
+  assert.equal(cotes.largeurM, '12')
+  assert.equal(cotes.profondeurM, '4')
+  const s2 = documentSurfacePose({ ...SOL, ...cotes }, REPONSE, 'sol')
+  assert.equal(saisieDepuisSurface(s2).largeurM, '12')
+  assert.equal(saisieDepuisSurface(s2).profondeurM, '4')
+  const biais = [[0, 0], [5, 1], [5, 4], [0, 4]]
+  assert.equal('largeurM' in saisieDepuisSurface({ contourM: biais }), false)
+})
+
 test('une allée vide est persistée null (jamais 0) et n’est pas relue', () => {
   const s = documentSurfacePose(SOL, REPONSE, 'sol')
   assert.equal(s.alleeM, null)

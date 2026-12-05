@@ -29,6 +29,12 @@ const snapshot = enregistrer('snapshot', null)
 const setReferenceContourVisible = enregistrer('setReferenceContourVisible')
 const recommencerDepuisTraceClient = enregistrer('recommencerDepuisTraceClient', true)
 
+// Rendu hors Provider : le golden fige l'écran d'un utilisateur qui a le droit d'écrire les
+// réglages de la société (ACAL893), comme avant ; le lien « Régler le défaut » reste figé.
+vi.mock('../../features/calepinage/commun/useReglagesSociete', async (importOriginal) => ({
+  ...(await importOriginal()), usePeutReglerSociete: () => true,
+}))
+
 import '../../test/toitureDesignHarnessCalepinage'
 import '../../test/toitureDesignHarnessNavigation'
 import {
