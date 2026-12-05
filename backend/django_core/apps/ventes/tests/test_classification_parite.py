@@ -682,6 +682,18 @@ def _avant_la_coupure(signe=True):
                            date_envoi=date(*COUPURE_CLASSE_PAR_ROLE) - timedelta(days=1))
 
 
+def _sans_signature_en_cache(devis):
+    """Pose « aucune ``DevisSignature`` » dans le cache de relation d'un ``Devis`` non
+    sauvé (SimpleTestCase : aucune requête permise). ``devis.signature = None`` ne
+    suffit PAS : Django 5.2 (``ReverseOneToOneDescriptor.__set__``) VIDE alors le cache
+    sans y ranger None, et la lecture suivante interroge la base (KeyError 'signature'
+    puis DatabaseOperationForbidden). Avec None en cache, la lecture lève
+    ``RelatedObjectDoesNotExist`` (une AttributeError), comme en production."""
+    from apps.ventes.models import Devis
+    Devis._meta.get_field('signature').set_cached_value(devis, None)
+    return devis
+
+
 def _items_abc():
     """Les items du moteur PDF (``_line_to_item`` transporte ``role_devis``) des cas A, B, C."""
     def item(nom, role, quantite):
@@ -840,7 +852,7 @@ class LecteursAvalPariteDuPaybackTest(SimpleTestCase):
         # Le même envoi d'avant, NON signé (aucune signature en cache : rien lu en base).
         non_signe = Devis(pk=41, reference='DEV-LAV-5', statut='envoye', date_envoi=avant.date_envoi,
                           regles_calcul=14, remise_globale=0, taux_tva=20)
-        non_signe.signature = None
+        _sans_signature_en_cache(non_signe)
         self.assertIsNotNone(self._payback(non_signe)['cout_onduleur_ttc'])
 
 
@@ -1151,7 +1163,10 @@ class LecteursAvalSuite4Test(SimpleTestCase):
                       date_envoi=_avant_la_coupure().date_envoi if avant else None,
                       regles_calcul=14, remise_globale=0, taux_tva=20)
             # D-ACAL-194 : seul un devis signé électroniquement avant garde le calcul d'hier.
-            d.signature = DevisSignature() if signe else None
+            if signe:
+                d.signature = DevisSignature()
+            else:
+                _sans_signature_en_cache(d)
             return d
         provision = entrees_du_payback(120000.0, 10000, 72000.0, stockage=False)
         hier = entrees_du_payback(120000.0, 10000, None, stockage=False)
