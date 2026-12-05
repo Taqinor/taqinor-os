@@ -70,3 +70,8 @@ Non retirées dans ce lot :
 ## État après ce lot
 
 (complété commit par commit ci-dessous)
+
+- `COUPURE_PROTECTION_FICHE` — RETIRÉE (prédicat `_ouvert_hors_signature_anterieure`) ; tests
+  `test_t4_v2_010_protection_marche_a_sec_prouvee_par_la_fiche` et
+  `test_t4_v2_010_la_preuve_est_figee_a_l_envoi` adaptés (envoyé avant non signé = nouveau rendu,
+  signé électroniquement avant = ancien rendu).

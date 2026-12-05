@@ -647,9 +647,16 @@ class ReglesCalculTests(SimpleTestCase):
                                            'mode_installation': 'agricole', 'reglages_figes': None},
                                           **champs))
         ouvert = devis(statut='brouillon', date_envoi=None)
-        ferme = devis(statut='envoye', date_envoi=avant)
+        # D-ACAL-194 (05/12/2026) — coupure retirée : un devis envoyé AVANT la date
+        # prend la description prouvée ; seul un devis signé électroniquement
+        # (``DevisSignature``, ``devis.signature``) avant la date garde l'ancienne.
+        envoye_avant = devis(statut='envoye', date_envoi=avant)
+        ferme = devis(statut='accepte', date_envoi=avant, signature=object())
         self.assertTrue(protection_fiche_ouverte(ouvert))
         self.assertTrue(protection_fiche_ouverte(devis(statut='envoye', date_envoi=apres)))
+        self.assertTrue(protection_fiche_ouverte(envoye_avant))
+        self.assertTrue(protection_fiche_ouverte(devis(statut='accepte', date_envoi=avant, signature=None)))
+        self.assertTrue(protection_fiche_ouverte(devis(statut='accepte', date_envoi=apres, signature=object())))
         self.assertFalse(protection_fiche_ouverte(ferme))
         # Fiche muette (None) ou négative (False) : l'affirmation disparaît, le
         # reste de la ligne demeure.
@@ -660,7 +667,11 @@ class ReglesCalculTests(SimpleTestCase):
             self.assertIn('Compatible pompes AC', texte)
         # Fiche qui la publie : la phrase reste.
         self.assertEqual(_item_du_devis(ligne(True), Decimal('20'), ouvert)['description'], desc)
-        # Devis envoyé avant la coupure : l'item reste celui que le client a reçu.
+        # Devis envoyé avant la date, non signé : nouveau rendu, la phrase non prouvée part.
+        self.assertEqual(_item_du_devis(ligne(None), Decimal('20'), envoye_avant)['description'],
+                         _item_du_devis(ligne(None), Decimal('20'), ouvert)['description'])
+        self.assertNotIn('marche à sec', _item_du_devis(ligne(None), Decimal('20'), envoye_avant)['description'])
+        # Devis signé électroniquement avant la date : l'item reste celui qu'il a signé.
         self.assertEqual(_item_du_devis(ligne(None), Decimal('20'), ferme)['description'], desc)
         # Un autre produit (sonde de niveau, sans fiche de variateur) garde son texte.
         sonde = ligne(None, role='sonde_niveau')
@@ -711,18 +722,23 @@ class ReglesCalculTests(SimpleTestCase):
             return SimpleNamespace(designation=produit.nom, produit=produit, quantite=1,
                                    prix_unitaire=Decimal('1'), remise=0, taux_tva=20)
 
-        def envoye(date_envoi, **fige):
+        def envoye(date_envoi, signature=None, **fige):
             produit = dict({'marque': 'VEICHI', 'description': desc, 'garantie': '',
                             'garantie_mois': None, 'garantie_production_mois': None}, **fige)
             return SimpleNamespace(regles_calcul=14, statut='envoye', date_envoi=date_envoi,
                                    date_creation=date_envoi, mode_installation='agricole',
+                                   signature=signature,
                                    clauses_appliquees=[{'type': 'reglages_figes', 'produits': {'7': produit}}])
 
         def texte(devis, protection_du_jour):
             return _item_du_devis(ligne(protection_du_jour), Decimal('20'), devis)['description']
-        # Envoyé avant la coupure (instantané sans la clé, d'avant ce gel) : octet-identique.
-        self.assertEqual(texte(envoye(avant), None), desc)
+        # D-ACAL-194 — envoyé avant la date (instantané sans la clé, d'avant ce gel),
+        # non signé : la fiche du jour prouve (ou non) la phrase.
+        self.assertEqual(texte(envoye(avant), None), 'Pilotage automatique lever/coucher du soleil')
         self.assertEqual(texte(envoye(avant), True), desc)
+        # Signé électroniquement avant la date : octet-identique à ce qu'il a signé.
+        self.assertEqual(texte(envoye(avant, signature=object()), None), desc)
+        self.assertEqual(texte(envoye(avant, signature=object()), True), desc)
         # Envoyé après, fiche muette à l'envoi, remplie ensuite : toujours SANS la phrase.
         self.assertEqual(texte(envoye(apres, protection_marche_a_sec=None), True),
                          'Pilotage automatique lever/coucher du soleil')

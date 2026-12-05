@@ -184,6 +184,9 @@ COUPURE_CHAINES_INEGALES = (2026, 11, 27)
 #: 15 n'est pas rendu courant) ; date posée par l'orchestrateur à la PR du lot 8 :
 #: le 28/11/2026, comme toutes les coupures du lot 8 — le lot doit être déployé
 #: AVANT cette date (à déplacer avant de déployer s'il glisse).
+#: D-ACAL-194 (fondateur 05/12/2026) : coupure RETIRÉE — tout devis, envoyé
+#: compris, prend la description prouvée ; la date ne reconnaît plus qu'un devis
+#: SIGNÉ électroniquement avant elle (:func:`_ouvert_hors_signature_anterieure`).
 COUPURE_PROTECTION_FICHE = (2026, 11, 28)
 #: Fondateur 02/12/2026 (« pour tous les futurs devis ») : le schéma électrique
 #: du devis (page client /proposition, annexe PV46 du PDF, fiche devis de l'ERP)
@@ -241,6 +244,24 @@ def _ouvert_aux_nouveaux_rendus(devis, niveau, coupure) -> bool:
         return True
     jour = repere.date() if hasattr(repere, 'date') else repere
     return jour >= date(*coupure)
+
+
+def _signe_electroniquement(devis) -> bool:
+    """Le devis porte-t-il une ``DevisSignature`` (signature électronique, loi
+    53-05, ``related_name='signature'``) ? Faux pour ``None``, une doublure sans
+    champ ou un devis accepté à la main : l'accès inverse absent lève une
+    ``RelatedObjectDoesNotExist``, qui est une ``AttributeError``."""
+    return getattr(devis, 'signature', None) is not None
+
+
+def _ouvert_hors_signature_anterieure(devis, niveau, coupure) -> bool:
+    """D-ACAL-194 (fondateur 05/12/2026) — coupure RETIRÉE : tout devis prend le
+    rendu d'aujourd'hui, envoyé compris ; seul un devis SIGNÉ électroniquement
+    que l'ancienne règle fermait (sorti du brouillon avant ``coupure``) garde
+    ce qu'il a signé. La signature n'est lue que pour ce devis-là."""
+    if _ouvert_aux_nouveaux_rendus(devis, niveau, coupure):
+        return True
+    return not _signe_electroniquement(devis)
 
 
 def phrases_profil_ouvertes(devis) -> bool:
@@ -332,9 +353,10 @@ def protection_fiche_ouverte(devis) -> bool:
     """T4-V2-010 — la description d'un variateur ne dit « protection marche à
     sec » que si sa fiche la publie, pour ce devis ? Voir
     :data:`COUPURE_PROTECTION_FICHE`. Pas de drapeau de rendu : la description
-    retirée change elle-même l'empreinte des données des seuls devis ouverts."""
-    return _ouvert_aux_nouveaux_rendus(devis, REGLES_POSE_REELLE_2111,
-                                       COUPURE_PROTECTION_FICHE)
+    retirée change elle-même l'empreinte des données des seuls devis ouverts.
+    D-ACAL-194 : ouvert à tout devis sauf un signé électroniquement avant."""
+    return _ouvert_hors_signature_anterieure(devis, REGLES_POSE_REELLE_2111,
+                                             COUPURE_PROTECTION_FICHE)
 
 
 def drapeaux_schema_electrique(devis) -> dict:
