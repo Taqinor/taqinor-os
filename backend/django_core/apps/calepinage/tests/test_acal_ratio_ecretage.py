@@ -183,3 +183,17 @@ class RatioUnSeulVerdictTest(SimpleTestCase):
         ligne = self._carte(1.0)
         self.assertEqual((ligne['verdict'], ligne['alertes']), ('conforme', []))
         self.assertEqual(self._carte(round(borne + 0.07, 2))['verdict'], 'alerte')
+
+    def test_pret_a_envoyer_nomme_la_societe_quand_le_seuil_bas_juge(self):
+        # La bulle disait « Source du seuil : règle du devis » pour un 0,71 refusé par le seuil bas société.
+        from apps.calepinage.services.pret_a_envoyer import _ratio_de_la_conception
+        from apps.calepinage.services.ratio_devis import SOURCE_BORNE_DEVIS, SOURCE_BORNE_SOCIETE
+
+        def source(valeur, conforme):
+            ratio = {'conforme': conforme, 'valeur': valeur, 'borne': 1.35,
+                     'borne_source': SOURCE_BORNE_DEVIS, 'detail': 'phrase du moteur'}
+            return _ratio_de_la_conception(({'ratio_dc_ac': ratio}, '', False))['seuil_source']
+
+        self.assertEqual(source(0.71, False), SOURCE_BORNE_SOCIETE)
+        self.assertEqual(source(1.42, False), SOURCE_BORNE_DEVIS)
+        self.assertEqual(source(1.10, True), SOURCE_BORNE_DEVIS)

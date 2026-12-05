@@ -532,12 +532,24 @@ def _ratio_dc_ac(ratio, *, pourquoi='onduleur non désigné', devis_recu=False, 
     conforme = bool(ratio.get('dans_bornes'))
     texte = phrase_du_ratio((verdict or {}).get('detail')) or detail_ratio(fr(valeur, 2), conforme, (
         ratio.get('borne'), None, ratio.get('borne_source'), ratio.get('borne_reference')))
-    return _ratio_juge(conforme, texte, ratio.get('borne_source'), devis_recu=devis_recu)
+    return _ratio_juge(conforme, texte, _source_du_ratio(ratio, conforme), devis_recu=devis_recu)
 
 
 LIBELLE_RATIO = 'Puissance des panneaux face à l’onduleur'
 #: ACAL2016 — sans conception rangée, le contrôle ne rejuge rien : il le dit.
 MOTIF_SANS_CONCEPTION = 'Non calculé : conception non calculée'
+
+
+def _source_du_ratio(ratio, conforme):
+    """ACAL1538 — LA source du seuil qui a jugé. Refusé SOUS la borne qui plafonne, seul le seuil
+    bas de la société a pu juger (``ratio_devis.juger_ratio`` ; la règle du devis n'a pas de borne
+    basse) : la source est la société, jamais celle du plafond."""
+    from .ratio_devis import SOURCE_BORNE_SOCIETE
+
+    valeur, borne = ratio.get('valeur'), ratio.get('borne')
+    if conforme is False and valeur is not None and borne is not None and valeur < borne:
+        return SOURCE_BORNE_SOCIETE
+    return ratio.get('borne_source')
 
 
 def _ratio_juge(conforme, texte, source, *, devis_recu=False, cause=''):
@@ -582,7 +594,8 @@ def _ratio_de_la_conception(jugement, *, devis_recu=False):
     conforme = ratio['conforme'] and all(v.get('conforme') for v in autres)
     cause = ' ; '.join(v.get('detail') or '' for v in autres if not v.get('conforme'))
     texte = phrase_du_ratio(ratio.get('detail'))
-    return _ratio_juge(conforme, '%s (%s)' % (texte, note) if note else texte, ratio.get('borne_source'),
+    return _ratio_juge(conforme, '%s (%s)' % (texte, note) if note else texte,
+                       _source_du_ratio(ratio, ratio['conforme']),
                        devis_recu=devis_recu, cause=cause)
 
 
