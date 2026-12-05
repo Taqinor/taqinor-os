@@ -216,9 +216,10 @@ describe('CALX128 câblage — le plan clavier suit l’outil réellement actif'
     const flecheEnMesure = resoudreRaccourci({ key: 'ArrowUp' }, 'mesure');
     const flecheEnObstacle = resoudreRaccourci({ key: 'ArrowUp' }, 'obstacle');
     expect(flecheEnMesure).not.toBeNull();
-    // Obstacles et zones n'ont AUCUN jeu de gestes dans le dépôt : rien n'est enregistré
-    // pour eux, et `mapDraw` annonce alors proprement l'indisponibilité — jamais un geste
-    // inventé ici, et jamais un silence.
+    // Obstacles et zones n'ont pas de jeu de gestes de PLAN (flèches, cardinaux…) : pour ces
+    // gestes `mapDraw` annonce l'indisponibilité — jamais un geste inventé ici, jamais un
+    // silence. Seul Échap fait quelque chose dans ces modes (il quitte l'outil, table
+    // `raccourcisAtelier`, testé dans `obstaclesUi.test.ts`) : il ne passe pas par ce plan.
     if (flecheEnObstacle) {
       expect(motifGesteIndisponible(flecheEnObstacle, 'obstacle')).toContain(LIBELLE_MODE.obstacle);
       expect(motifGesteIndisponible(flecheEnObstacle, 'mesure')).toContain(LIBELLE_MODE.mesure);
