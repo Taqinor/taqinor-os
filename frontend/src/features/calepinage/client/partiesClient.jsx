@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import crmApi from '../../../api/crmApi'
 import ventesApi from '../../../api/ventesApi'
+import { frenchError } from '../../../lib/frenchError'
 import usePeutGenererDevis from '../usePeutGenererDevis'
 import { Icone } from '../atelier/coque/primitives'
 import { DEPUIS_RELEVE } from './vueClient.helpers'
@@ -231,14 +232,12 @@ export function PiedClient({ id, contexte = null }) {
   }, [peutDevis, devisId, leadId])
   const refus = refusContact(lead)
   const raison = !contexte ? RAISON_LECTURE : devisId == null ? RAISON_SANS_DEVIS : refus
-    || (envoi.echec === 'droits' ? RAISON_DROITS : envoi.echec ? RAISON_ECHEC : null)
+    || envoi.echec || null
   const envoyer = async () => {
     // Motif VX48 / ACAL1271 (IdentityRail) : Safari iOS bloque un `window.open` après un await ; l'onglet s'ouvre
     // donc vide DANS le geste, puis reçoit l'adresse WhatsApp quand le lien est prêt.
     const onglet = window.open('', '_blank')
-    if (onglet) {
-      try { onglet.opener = null } catch { /* navigateur qui refuse : sans conséquence */ }
-    }
+    if (onglet) onglet.opener = null
     setEnvoi({ enCours: true, echec: false })
     try {
       const lien = await lienWhatsapp(devisId)
@@ -247,7 +246,8 @@ export function PiedClient({ id, contexte = null }) {
       setEnvoi({ enCours: false, echec: false })
     } catch (err) {
       onglet?.close()
-      setEnvoi({ enCours: false, echec: err?.response?.status === 403 ? 'droits' : true })
+      // 403 : réservé aux responsables ; sinon le motif SERVI (409 opposé, numéro absent…) ou, à défaut, RAISON_ECHEC.
+      setEnvoi({ enCours: false, echec: err?.response?.status === 403 ? RAISON_DROITS : frenchError(err, RAISON_ECHEC) })
     }
   }
   return (

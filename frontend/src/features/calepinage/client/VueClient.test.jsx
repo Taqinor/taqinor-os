@@ -251,6 +251,23 @@ describe('Montrer au client — repli 2D, avec les seules données servies', () 
     expect(raison).not.toHaveTextContent('Réessayez')
   })
 
+  it('D-ACAL-191 — le serveur refuse (409, motif servi) : le motif s’affiche tel quel, l’onglet est refermé', async () => {
+    ventesApi.whatsappPreviewDevis.mockRejectedValue(Object.assign(new Error('conflit'), {
+      response: { status: 409, data: { detail: 'Contact refusé : la personne a demandé à ne plus être contactée' } },
+    }))
+    const onglet = ongletFactice()
+    const ouvrir = vi.spyOn(window, 'open').mockReturnValue(onglet)
+    onTestFinished(() => ouvrir.mockRestore())
+    rendre()
+    const bouton = await screen.findByTestId('client-envoyer-lien')
+    await waitFor(() => expect(bouton).toBeEnabled())
+    await userEvent.click(bouton)
+    await waitFor(() => expect(onglet.close).toHaveBeenCalledTimes(1))
+    expect(await screen.findByTestId('client-lien-raison'))
+      .toHaveTextContent('Contact refusé : la personne a demandé à ne plus être contactée')
+    expect(onglet.location.href).toBe('')
+  })
+
   it('D-ACAL-191 — sans devis lié : « Envoyer le lien » grisé, la raison écrite en français, rien n’est demandé', async () => {
     const ctx = contexteAvec(CHIFFRAGE)
     ctx.data.calepinage.devis_lie = null
