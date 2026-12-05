@@ -224,7 +224,9 @@ def svg_de_cascade(cascade, *, largeur_mm=LARGEUR_DEFAUT_MM, langue='fr'):
                    ID_HACHURE, _GRIS_TRAIT))
             morceaux.append(_texte(x, base - 12, textes['poste_omis'],
                                    taille=8, couleur=_GRIS_TEXTE))
-        libelle = str(etape.get('libelle') or code)
+        # ACAL1656 — jamais le code interne de l'étape à l'écran : son libellé français.
+        from .chaine_pertes import LIBELLES
+        libelle = str(etape.get('libelle') or LIBELLES.get(code) or code.replace('_', ' '))
         if non_source:
             libelle = '%s (%s)' % (libelle, textes['source_non_renseignee'])
         morceaux.append(libelle_sous(index, libelle))
