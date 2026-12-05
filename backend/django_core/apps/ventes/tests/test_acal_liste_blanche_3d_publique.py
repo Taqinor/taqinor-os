@@ -111,6 +111,30 @@ class ListeBlanche3DPublique(TestCase):
                              set(riche['poseSurfaces'][0]) | {'contourM'})
         self.assertLessEqual(set(safe['modules'][0]), set(riche['modules'][0]))
 
+    def test_pose_ecrite_publiee_jamais_inventee(self):
+        """Fondateur 05/12/2026 (DEV-202612-0012) — la pose écrite par l'atelier
+        (``panelOrientation`` du pan, ``orient`` d'un module en pose mixte) est
+        publiée ; une valeur hors énumération, ou absente, n'est jamais servie
+        (mutant : retirer la recopie ⇒ la page redevine la pose et dessine
+        tout en paysage sur un placement libre)."""
+        cas = (('portrait', 'landscape', 'portrait', 'landscape'),
+               ('mixed', 'portrait', 'mixed', 'portrait'),
+               ('diagonale', 'travers', None, None),
+               (None, None, None, None))
+        for pan, module, pan_servi, module_servi in cas:
+            with self.subTest(pan=pan, module=module):
+                geo = copy.deepcopy(LAYOUT['zones'][0]['geometry'])
+                if pan is not None:
+                    geo['panelOrientation'] = pan
+                if module is not None:
+                    geo['panels'][0]['orient'] = module
+                self.devis.roof_layout = dict(LAYOUT, zones=[dict(LAYOUT['zones'][0], geometry=geo)])
+                self.devis.save(update_fields=['roof_layout'])
+                servie = _safe_roof_layout(self.devis)['zones'][0]['geometry']
+                self.assertEqual(servie.get('panelOrientation'), pan_servi)
+                self.assertEqual(servie['panels'][0].get('orient'), module_servi)
+                self.assertNotIn('orient', servie['panels'][1])
+
     def test_aucun_prix_ni_produit(self):
         safe = _safe_roof_layout(self.devis)
         cles = set(_cles(safe))

@@ -522,6 +522,9 @@ ProposalDataResponse = _ser('PublicProposalData', {
     # Fondateur 04/12/2026 (D3) — additive : écrêtage de l'onduleur vendu par
     # option (contrat ``contract_samples/onduleur_ecretage.json``).
     'onduleur_ecretage': s.DictField(**_souple()),
+    # Fondateur 05/12/2026 — additive : panneaux × inclinaison comparés
+    # (contrat ``contract_samples/comparaison_pose.json``).
+    'comparaison_pose': s.DictField(**_souple()),
     'parametres_site': s.DictField(**_souple()),
     'acompte': s.DictField(**_souple()),
     'date_validite': s.CharField(**_souple(allow_blank=True)),

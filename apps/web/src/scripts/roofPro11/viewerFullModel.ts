@@ -164,6 +164,16 @@ function withAngle(p: PackedPanel, angleDeg: number | undefined): PackedPanel {
   return typeof angleDeg === 'number' ? ({ ...p, angleDeg } as PackedPanel) : p;
 }
 
+
+/**
+ * Fondateur 05/12/2026 — la pose ÉCRITE par l'atelier (`geometry.panelOrientation`), ou `null` (ancien devis,
+ * pose mixte). Elle passe AVANT toute déduction : sur un placement libre irrégulier, les écarts entre panneaux
+ * ne donnent aucun pas commun et la page dessinait tout en paysage (DEV-202612-0012).
+ */
+export function poseEcrite(g: RoofLayoutZoneGeometry): ViewerPanelPose | null {
+  return g.panelOrientation === 'portrait' || g.panelOrientation === 'landscape' ? g.panelOrientation : null;
+}
+
 /**
  * `PanelGrid` (forme attendue par scene3d) reconstruite depuis le calepinage
  * RÉEL d'un pan. scene3d ne lit de la grille que `panels`, `rowWidthM` et
@@ -175,7 +185,7 @@ export function gridFromGeometry(
   g: RoofLayoutZoneGeometry,
   modules?: readonly RoofLayoutModule[] | null,
 ): PanelGrid {
-  const pose = inferPanelPose(g) ?? fallbackPose(g);
+  const pose = poseEcrite(g) ?? inferPanelPose(g) ?? fallbackPose(g); // fondateur 05/12/2026 : l'écrite d'abord
   // ACAL262 — cotes du MODULE de ce pan (`moduleSelect.cotesPourPan`, la même
   // règle que l'atelier) ; repli PANEL2_* UNIQUEMENT sans module (ancien devis,
   // module absent de la liste ou à cotes incomplètes) — jamais un refus bloquant.
