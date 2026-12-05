@@ -185,6 +185,31 @@ class CibleDeCouvertureTest(unittest.TestCase):
                 self.assertEqual(erreur.exception.champ, champ)
                 self.assertFalse(erreur.exception.forme)
 
+    def test_acal835_balayer_objectif_lit_la_simulation_stockee(self):
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from apps.calepinage import selectors
+        from apps.calepinage.services import balayage
+
+        calepinage = SimpleNamespace(resultat={'serie_horaire': self._serie()})
+        corps = {'objectif': {'critere': 'couverture', 'cible_pct': 70}}
+        etapes = []
+        servi = {'simule': True, 'simulation_perimee': False}
+        with mock.patch.object(selectors, 'resultat_servi', return_value=servi), \
+                mock.patch.object(selectors, 'mesures_du_calepinage',
+                                  return_value={'modules': 10}):
+            resultat = balayage.balayer_objectif(
+                calepinage, corps, progression=etapes.append)
+        # Charge 1 kW, production 2 kW pour 10 modules : 4 modules couvrent 80 %.
+        self.assertEqual(resultat['nombre_modules'], 4)
+        self.assertEqual(resultat['couverture_pct'], 80.0)
+        self.assertIs(resultat['atteint'], True)
+        self.assertEqual(resultat['objectif'], corps['objectif'])
+        self.assertIs(resultat['complete'], True)
+        self.assertEqual(resultat['etat'], 'done')
+        self.assertEqual(etapes, [95])
+
     def test_acal1628_serie_au_jour_dit_le_reglage_et_le_geste(self):
         from apps.calepinage.services.balayage import BalayageInvalide
         from apps.calepinage.services.cible_couverture import lire_socle

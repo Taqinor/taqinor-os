@@ -112,6 +112,7 @@
         }
       ]
     },
+    "avertissements": [],
     "absents": [
       "optimiseur"
     ],
@@ -195,6 +196,7 @@
       "optimiseur": null,
       "modules_par_pan": []
     },
+    "avertissements": [],
     "absents": [
       "module",
       "onduleur",

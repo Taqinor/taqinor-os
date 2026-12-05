@@ -62,7 +62,7 @@ def _manquants(calepinage, materiel=None):
         return None, None, list(refus.manquants or [{'champ': refus.champ or 'simulation',
                                                      'motif': refus.motif, 'cible': None}])
     manquants = manquants_de_simulation(contexte, meta, fichier_depose=fichier_meteo_depose(calepinage))
-    return contexte, meta, manquants + _manquants_du_materiel(contexte)
+    return contexte, meta, manquants + _manquants_du_materiel(contexte, calepinage)
 
 
 def pose_servie(company, calepinage_id):

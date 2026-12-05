@@ -327,6 +327,10 @@ export function sizingReducer(etat = ETAT_INITIAL, action = {}) {
         // plaque de la pompe actuelle (`pompe_actuelle_phases`) choisissent.
         else if (lead.pompe_actuelle_phases === 'mono') s = { ...s, pompeAlim: 'mono' }
         else if (lead.pompe_actuelle_phases === 'tri') s = { ...s, pompeAlim: 'tri' }
+        // ACAL1260 — à défaut, « Électricité au forage » de la fiche (`electricite_sur_place`, la colonne
+        // que porte un lead agricole) ; « aucune » / « ne sait pas » n'écrivent rien.
+        else if (lead.electricite_sur_place === 'monophase') s = { ...s, pompeAlim: 'mono' }
+        else if (lead.electricite_sur_place === 'triphase') s = { ...s, pompeAlim: 'tri' }
       }
       // 7. Taille souhaitée (kWc) → panneaux, PRIORITAIRE sur la facture, et
       //    seulement tant que le champ n'a pas été touché. Ne pose PAS le

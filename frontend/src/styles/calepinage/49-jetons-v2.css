@@ -72,6 +72,7 @@
   --cal-rayon-outils: 18px;
   --cal-rayon-panneau: 20px;
   --cal-rayon-carte: 22px;
+  --cal-carte-fond: rgb(238 241 248); /* ACAL1977 — fond neutre de la carte sans imagerie */
   /* ACAL1941 — Archivo EN TÊTE des titres et des boutons d'option : la pile globale --font-display met « Noto Sans
      Arabic » d'abord (NTI18N7) ; ici l'arabe reste servi par Noto, en repli glyphe par glyphe. */
   --cal-police-titre: 'Archivo', 'Noto Sans Arabic', 'Hanken Grotesk', ui-sans-serif, system-ui, sans-serif;
@@ -84,6 +85,7 @@
 .dark .cal-client,
 .dark .cal-reglages {
   --cal-papier: rgb(10 15 42);
+  --cal-carte-fond: rgb(10 15 42);
   --cal-surface: rgb(18 26 63);
   --cal-surface-2: rgb(26 35 80);
   --cal-flottante: rgba(12, 19, 53, 0.82);

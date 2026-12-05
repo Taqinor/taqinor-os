@@ -22,10 +22,10 @@ const FENETRE_VIDE = { debut: '', fin: '', soc: '', brut: null }
 /** Le refus du serveur sous une fenêtre : toute clé `batterie.fenetres.<sorte>[<rang>]…`. */
 function refusDeFenetre(erreurs, sorte, rang) {
   const prefixe = `batterie.fenetres.${sorte}[${rang}]`
-  return Object.entries(erreurs).filter(([cle]) => cle.startsWith(prefixe)).map(([, m]) => m).join(' ')
+  return Object.entries(erreurs).filter(([cle]) => cle.startsWith(prefixe) && !cle.endsWith('.fin')).map(([, m]) => m).join(' ')
 }
 
-function FenetreLigne({ sorte, rang, fenetre, refus, onChange, onRetirer }) {
+function FenetreLigne({ sorte, rang, fenetre, refus, refusFin, onChange, onRetirer }) {
   const id = `acal792-${sorte}-${rang}`
   const modifier = (cle, valeur) => onChange({ ...fenetre, [cle]: valeur })
   return (
@@ -38,7 +38,7 @@ function FenetreLigne({ sorte, rang, fenetre, refus, onChange, onRetirer }) {
               <Champ id={`${id}-debut`} libelle="De (heure, 0 à 23)" type="number" valeur={fenetre.debut}
                 onChange={(v) => modifier('debut', v)} />
               <Champ id={`${id}-fin`} libelle="À (heure exclue, 1 à 24)" type="number" valeur={fenetre.fin}
-                onChange={(v) => modifier('fin', v)} />
+                refus={refusFin} onChange={(v) => modifier('fin', v)} />
             </>
           )}
         <Champ id={`${id}-soc`} libelle="Jusqu’à (% de charge visé)" type="number" valeur={fenetre.soc}
@@ -75,6 +75,7 @@ export function FenetresBatterie({ fenetres, erreurs = {}, onChange }) {
               rang={rang}
               fenetre={fenetre}
               refus={refusDeFenetre(erreurs, sorte, rang)}
+              refusFin={erreurs[`batterie.fenetres.${sorte}[${rang}].fin`]}
               onChange={(f) => remplacer(sorte, fenetres[sorte].map((x, i) => (i === rang ? f : x)))}
               onRetirer={() => remplacer(sorte, fenetres[sorte].filter((_, i) => i !== rang))}
             />

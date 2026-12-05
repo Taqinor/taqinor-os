@@ -371,6 +371,23 @@ describe('PanneauProduction — bouton de calcul (CALX48, ACAL125)', () => {
     expect(calepinageApi.calepinages.simuler).toHaveBeenLastCalledWith(1, { forcer: true })
   })
 
+  it('ACAL1622 — job tué deux fois : le motif d’interruption du serveur est affiché tel quel avec « Réessayer » qui relance', async () => {
+    const motif = 'le calcul a été interrompu par le serveur (mémoire) : réessayez ou réduisez la fenêtre météo'
+    calepinageApi.calepinages.resultat.mockResolvedValue(vide())
+    calepinageApi.calepinages.simuler.mockResolvedValue({ data: accuse })
+    calepinageApi.moteur.resultat.mockResolvedValue({
+      data: { ...refusServi, message_erreur: motif, elements: [{ statut: 'failed', champ: '', motif }] },
+    })
+    rendre()
+    await screen.findByTestId('cal236-panneau')
+    fireEvent.click(screen.getByTestId('calx48-lancer-bouton'))
+    const refus = await screen.findByTestId('calx48-refus')
+    expect(refus).toHaveTextContent(motif)
+    expect(refus).not.toHaveTextContent('La simulation a échoué')
+    fireEvent.click(within(refus).getByRole('button', { name: 'Réessayer' }))
+    await waitFor(() => expect(calepinageApi.calepinages.simuler).toHaveBeenCalledTimes(2))
+  })
+
   it('T4-V1-012 — un nom d’exception brut n’atteint jamais l’écran (ancien job) : phrase française et « Réessayer »', async () => {
     calepinageApi.calepinages.resultat.mockResolvedValue(vide())
     calepinageApi.calepinages.simuler.mockResolvedValue({ data: accuse })

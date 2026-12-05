@@ -99,6 +99,7 @@ const JETONS_V2 = {
   '--cal-ombre-posee': ['0 8px 24px rgba(12,19,53,0.07),0 1px 2px rgba(12,19,53,0.06)', 'differente'],
   '--cal-ombre-flottante': ['0 10px 34px rgba(12,19,53,0.16),0 1px 3px rgba(12,19,53,0.08)', 'differente'],
   '--cal-ombre-panneau': ['0 18px 48px rgba(12,19,53,0.22),0 2px 6px rgba(12,19,53,0.08)', 'differente'],
+  '--cal-carte-fond': ['#eef1f8', 'differente'], // ACAL1977 — fond neutre de la carte sans imagerie : nuit au sombre
   '--cal-rayon-champ': ['8px', null],
   '--cal-rayon-bouton': ['11px', null],
   '--cal-rayon-tuile': ['12px', null],
@@ -312,4 +313,61 @@ test('R8-N3 / R8-N8 : message de la barre à largeur réelle, légende bornée e
   const l = declarations(legende.corps)
   assert.ok(l['max-height'], '.cel-legende doit avoir un max-height')
   assert.equal(l['overflow-y'], 'auto')
+})
+
+/* ACAL1977 — `#rp9-map` (classe `bg-muted` posée par BuilderCarte, figée au golden) lit le jeton de fond de carte dans la
+   coque : sans cette règle le fond neutre reste une plaque claire sous la coque sombre. */
+test('ACAL1977 : #rp9-map de la coque lit --cal-carte-fond', () => {
+  const src = readFileSync(new URL('../../styles/calepinage/50-coque-atelier.css', import.meta.url), 'utf8')
+  const r = regles(src.replace(/\/\*[\s\S]*?\*\//g, '')).find((x) => x.sel === '.cal-coque #rp9-map')
+  assert.ok(r, 'règle `.cal-coque #rp9-map` absente')
+  assert.equal(declarations(r.corps)['background-color'], 'var(--cal-carte-fond)')
+})
+
+/* Défauts d'écran prouvés en direct (preuves T5, 05/12/2026) : règles de feuille figées. */
+const feuille = (chemin) => readFileSync(new URL(`../../styles/${chemin}`, import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+const valeursFeuille = (src, selecteur) => Object.assign(
+  {}, ...regles(src).filter((r) => r.sel === selecteur).map((r) => declarations(r.corps)),
+)
+
+test('ACAL1276 : à 820 px les grappes de droite de l’en-tête ne rétrécissent pas (le titre cède)', () => {
+  const src = feuille('deploy/12-progression-mobile.css')
+  const i = src.indexOf('@media (min-width: 769px) and (max-width: 900px)')
+  assert.ok(i >= 0, 'palier tablette absent')
+  const bloc = src.slice(i)
+  const droite = regles(bloc.slice(bloc.indexOf('{') + 1)).find((r) => r.sel === '.header-right')
+  assert.ok(droite, 'règle .header-right du palier tablette absente')
+  assert.equal(declarations(droite.corps).flex, '0 0 auto')
+})
+
+test('ACAL1808 : au doigt, consignes sous la carte d’adresse et boutons du tracé au-dessus de la barre d’outils', () => {
+  const src = feuille('calepinage/56-coque-responsive.css')
+  const tel = src.slice(src.indexOf('@media (max-width: 639px)'))
+  const vide = regles(tel).find((r) => r.sel === ".rp9-host.cal-coque[data-avance='0'] #rp9-etat-vide")
+  assert.ok(vide && /top:\s*80px/.test(vide.corps), 'consigne #rp9-etat-vide sous la carte d’adresse')
+  const adresse = regles(tel).find((r) => /#rp9-search$/.test(r.sel) && /sans-toit/.test(r.sel))
+  assert.ok(adresse && declarations(adresse.corps)['flex-direction'] === 'row', 'carte d’adresse sur une rangée')
+  const finir = regles(tel).find((r) => /has\(> #rp9-finish\)/.test(r.sel))
+  assert.ok(finir && /var\(--cal-tiroir\)/.test(finir.corps), '« Terminer le tracé » au-dessus du tiroir et de la barre d’outils')
+})
+
+test('ACAL1819 : au téléphone « Comparer » / « Filtres » sont sur la rangée de la recherche (44 × 44)', () => {
+  const src = feuille('calepinage/57-liste.css')
+  const tel = src.slice(src.indexOf('@media (max-width: 639px)'))
+  const outils = valeursFeuille(tel, '.cliste .cliste-outils')
+  assert.equal(outils.position, 'absolute')
+  assert.equal(outils.right, '0')
+  assert.equal(valeursFeuille(tel, '.cliste .cliste-outils > button').width, '44px')
+  assert.equal(valeursFeuille(tel, '.cliste .cliste-recherche').width, 'calc(100% - 100px)')
+})
+
+test('ACAL1825 : « Nouveau calepinage » de la liste = bouton doré v2 (46 px, rayon 13, texte bleu nuit, graisse 700, ombre dorée)', () => {
+  const bureau = feuille('calepinage/57-liste.css').split('@media (max-width: 639px)')[0] // le téléphone (44 × 44) est ACAL1819
+  const a = valeursFeuille(bureau, '.cliste .cliste-action')
+  assert.equal(a.height, '46px')
+  assert.equal(a['border-radius'], '13px')
+  assert.equal(a['font-weight'], '700')
+  assert.equal(a.background, 'var(--cal-action)')
+  assert.equal(a.color, 'var(--cal-action-texte)')
+  assert.equal(a['box-shadow'], 'var(--cal-action-ombre)')
 })

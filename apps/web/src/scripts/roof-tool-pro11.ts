@@ -106,6 +106,7 @@ import {
 import { type LayoutState } from '../lib/layoutVariability';
 import { type FreeLayoutState, type FreeMargins } from '../lib/freeLayout';
 import { DEFAULT_FREE_MARGINS } from './roofPro11/freeMode';
+import { statutSurfaceTropPetite } from './roofPro11/statutPanVide'; // ACAL1966
 
 import {
   type InitOptions,
@@ -2302,12 +2303,10 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     if (!closed || vertices.length < 3) return;
     const ring: LngLat[] = [...vertices];
     const bill = monthlyBill();
-    // W1 : la marge de rive courante (toggle) entre dans le cerveau, et pro-5 ACTIVE
-    // le balayage d'azimut aligné-toit (opt-in ; pro-4 ne l'active pas → inchangé).
+    // W1 : la marge de rive courante (toggle) entre dans le cerveau ; pro-5 ACTIVE le balayage d'azimut aligné-toit.
     rec = recommend(ring, ctx.centroidLat, bill, obstructionRings(), { setbackM: setbackOf(), enableRoofAligned: true });
     pvgisPerKwc = null;
-    // W1 : (ré)affiche/masque le groupe AZIMUT selon que le toit est tourné, et
-    // repose les badges « Recommandé » de chaque groupe depuis rec.recommendedOptions.
+    // W1 : (ré)affiche/masque le groupe AZIMUT (toit tourné) et repose les badges « Recommandé » (rec.recommendedOptions).
     syncAzimuthGroupVisibility();
     updateRecoBadges();
     // Plafond « besoin » : redérivé de la facture tant que l'utilisateur ne l'a pas
@@ -2322,7 +2321,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     recomputeMatrix();
     renderSelection();
     if (rec.recommended.count === 0) {
-      setStatus('Surface trop petite pour une rangée — élargissez le tracé.');
+      setStatus(statutSurfaceTropPetite(activeAreaId, vertices, ctx.centroidLat, setbackOf(), activeArea()?.edges)); renderAreasPanel(); // ACAL1966
     } else if (rec.roofLimited) {
       setStatus('Calcul prêt. Ce toit ne couvre pas toute la facture : l’Est-Ouest maximise ce qui est possible.');
     } else {

@@ -717,6 +717,41 @@ def _scenario_consommation(annees):
     return rendu['consommation']
 
 
+def _scenario_charge_a_venir(annees):
+    """Consommation + une voiture déclarée : la ligne ``charges[].kwh_an``."""
+    serie = serie_auto() if annees == 1 else _deux_ans(serie_auto)
+    contexte = _fenetre(contexte_auto(heures=annees * 8760), annees)
+    contexte['consommation']['charges'] = [{
+        'type': 'vehicule', 'km_par_jour': 30, 'kwh_par_100km': 16,
+        'fenetre_recharge': [22, 23, 0, 1, 2, 3]}]
+    rendu = construire_courbe_charge(serie, contexte)
+    assert rendu['omissions']['consommation'] == ''
+    return rendu['consommation']
+
+
+def _scenario_ecretage(annees):
+    """L'énergie écrêtée par l'onduleur, par le VRAI chemin de publication
+    (``publier_a_l_annee_moyenne``) : une année vaut 1 514 kWh écrêtés sur
+    200 000 kWh et 87 h ; N années identiques en valent N fois plus."""
+    avant, ecrete, heures = 200000.0 * annees, 1514.0 * annees, 87 * annees
+    part = round(100.0 * ecrete / avant, 3)  # calculee des entrees du scenario
+    etape = {
+        'etape': 'ecretage', 'kwh_avant': avant,
+        'kwh_apres': avant - ecrete, 'perte_kwh': ecrete, 'perte_pct': part,
+        'entree': {'distribution': {
+            'borne_kw': 5.0, 'energie_totale_kwh': avant,
+            'energie_ecretee_kwh': ecrete, 'heures_ecretees': heures,
+            'part_ecretee_pct': part,
+            'classes': [{'de_kw': 0.0, 'a_kw': 5.0,
+                         'energie_kwh': avant * 0.75},
+                        {'de_kw': 5.0, 'a_kw': 7.5,
+                         'energie_kwh': avant * 0.25}]}}}
+    blocs = annee_moyenne.publier_a_l_annee_moyenne({
+        'production': {'total': {'annees_fenetre': annees}},
+        'cascade': {'etapes': [etape]}})
+    return blocs['cascade']
+
+
 def _scenario_plafond(annees):
     serie = serie_auto() if annees == 1 else _deux_ans(serie_auto)
     contexte = _fenetre(contexte_auto(
@@ -753,6 +788,8 @@ class GardeAnneeMoyenneTest(SimpleTestCase):
     au report d'état de charge de la 2e année près)."""
 
     SCENARIOS = (('consommation', _scenario_consommation),
+                 ('charge à venir', _scenario_charge_a_venir),
+                 ('énergie écrêtée', _scenario_ecretage),
                  ('plafond d\'injection', _scenario_plafond),
                  ('batterie', _scenario_batterie),
                  ('hors réseau', _scenario_hors_reseau))
@@ -783,3 +820,17 @@ class GardeAnneeMoyenneTest(SimpleTestCase):
         une = _grandeurs_annuelles(_scenario_consommation(1))
         mois = [c for c in une if c.startswith('profil_mensuel[')]
         self.assertEqual(len(mois), 12)
+
+    def test_la_charge_a_venir_et_l_ecretage_sont_bien_compares(self):
+        # Garde de couverture : les deux lignes ajoutées publient réellement
+        # la clé visée (sinon la comparaison générique serait vide).
+        charge = _grandeurs_annuelles(_scenario_charge_a_venir(2))
+        self.assertIn('charges[0].kwh_an', charge)
+        self.assertAlmostEqual(charge['charges[0].kwh_an'], 30 * 0.16 * 365,
+                               delta=30 * 0.16 * 365 * 0.02)
+        ecretage = _grandeurs_annuelles(_scenario_ecretage(2))
+        self.assertEqual(
+            ecretage['etapes[0].entree.distribution.energie_ecretee_kwh'],
+            1514.0)
+        self.assertEqual(
+            ecretage['etapes[0].entree.distribution.heures_ecretees'], 87.0)

@@ -317,11 +317,11 @@ def _pan_982(count, azimut, inclinaison, famille, watt):
 
 CHAMP_982 = {'id': 'champ-1', 'kind': 'sol', 'label': 'CHAMP-SOL', 'moduleWc': 710, 'tiltDeg': 20.0,
              'rowAzimuthDeg': 90.0, 'engine': {'modules': 24}}
-#: ACAL982 — un cas = une ligne (nom, pan, fiche W, surface de pose). L'est-ouest est à 10° : la seule
-#: série PVGIS enregistrée (aucune à 15°).
+#: ACAL982 — un cas = une ligne (nom, pan, fiche W, surface de pose). L'est-ouest est joué à 15° (la tâche et
+#: le web) : séries PVGIS-SARAH3 2020 est/ouest 15° enregistrées dans ``fixtures_pvgis/``.
 CAS_982 = (
     ('pan Sud', _pan_982(12, 180.0, 15.0, 'surimposition', 720), 720, None),
-    ('pan est-ouest', _pan_982(20, 90.0, 10.0, 'eastwest', 720), 720, None),
+    ('pan est-ouest', _pan_982(20, 90.0, 15.0, 'eastwest', 720), 720, None),
     ('module catalogue 710 W', _pan_982(12, 180.0, 15.0, 'surimposition', 710), 710, None),
     ('toit + champ', _pan_982(12, 180.0, 15.0, 'surimposition', 710), 710, CHAMP_982),
 )
@@ -340,21 +340,28 @@ def document_982(pan, watt, champ):
     return doc
 
 
-def surfaces_982(doc, watt):
+def surfaces_982(doc, watt, company=None):
     """{grandeur: {surface: valeur}} — chaque lecture du serveur."""
     from apps.calepinage.services.mesures import mesures_du_document
     from apps.calepinage.tests.test_golden_trois_projets import simuler_projet
+    from apps.ventes.domain.creation_calepinage import _arbitrage_du_calepinage, _calepinage_range
     from apps.ventes.domain.etude_schema import cles_etude_du_layout
     from apps.ventes.domain.geometrie import lire_layout
+    from apps.ventes.domain.lignes import LAYOUT_WATT_REPLI
 
     simule, mesures = simuler_projet(None, layout=doc, watt=watt), mesures_du_document(doc)
     p50 = simule['total']['p50_kwh']
+    # La composition du devis : le kWc que ``build_devis_from_layout`` pose (arbitrage, étude rangée, repli).
+    lecture = lire_layout(doc, toit_plat_corrige=True)
+    compte, kwc = _arbitrage_du_calepinage(doc, lecture.compte, lecture.kwc, company=company)
+    composition = _calepinage_range(doc, lecture.toiture, kwc)[1].get('puissance_kwc') or (
+        compte * float(lecture.watt or LAYOUT_WATT_REPLI) / 1000.0)
     stockee = cles_etude_du_layout('residentiel', {'annualKwh': p50}, doc).get('production_annuelle')
     production = {'simulation Total': round(p50),
                   'somme des pans simulés': round(sum(pan['p50_kwh'] for pan in simule['par_pan']))}
     if stockee is not None:
         production['devis production_annuelle'] = stockee
-    return {
+    surfaces = {
         'kWc du pan toit': {
             'document geometry.kwc': doc['zones'][0]['geometry']['kwc'],
             'liste (mesures du pan)': mesures['pans'][0]['kwc'],
@@ -363,9 +370,11 @@ def surfaces_982(doc, watt):
             'liste (kwc_pose)': mesures['kwc'],
             'étude (puissance_kwc)': lire_layout(doc, toit_plat_corrige=True).kwc,
             'simulation Total': simule['total']['kwc'],
-            'somme des pans simulés': sum(pan['kwc'] for pan in simule['par_pan'])},
+            'somme des pans simulés': sum(pan['kwc'] for pan in simule['par_pan']),
+            'composition du devis (puissance_kwc)': composition},
         'production annuelle': production,
     }
+    return surfaces, p50
 
 
 def ecarts_982(cas, surfaces):
@@ -378,7 +387,7 @@ def ecarts_982(cas, surfaces):
     return ecarts
 
 
-class GrandeurUnique(SimpleTestCase):
+class GrandeurUnique(BaseApiCalepinage):
     """ACAL982 — une grandeur, une valeur, sur le document golden (jumeau web : userJourneyPro11.test.ts). Les
     quatre lectures « à compléter » sans matériel : ``VerdictUnique.test_sans_module_ni_onduleur_quatre_fois_a_
     completer`` (base réelle, jouée en CI)."""
@@ -386,13 +395,41 @@ class GrandeurUnique(SimpleTestCase):
     def test_chaque_cas_une_valeur(self):
         for cas, pan, watt, champ in CAS_982:
             with self.subTest(cas=cas):
-                self.assertEqual(ecarts_982(cas, surfaces_982(document_982(pan, watt, champ), watt)), [])
+                surfaces, _p50 = surfaces_982(document_982(pan, watt, champ), watt, self.company)
+                self.assertEqual(ecarts_982(cas, surfaces), [])
+                self.assertIn('composition du devis (puissance_kwc)', surfaces['kWc total'], cas)
+
+    def test_l_ecart_devis_est_calcule_sur_chaque_cas(self):
+        """EcartDevis lit ``ecart_devis`` servi : sur chaque cas, la valeur CALCULÉE par le serveur (devis réel en
+        base, calepinage lié) est (P50 − devis) / devis au dixième, et publie les deux chiffres tels quels."""
+        from apps.calepinage.services.ecart_devis import _ecart_devis_et_motif
+        from apps.ventes.models import Devis
+
+        for cas, pan, watt, champ in CAS_982:
+            with self.subTest(cas=cas):
+                doc = document_982(pan, watt, champ)
+                surfaces, _p50 = surfaces_982(doc, watt, self.company)
+                p50_servi = surfaces['production annuelle']['simulation Total']
+                kwc = surfaces['kWc total']['composition du devis (puissance_kwc)']
+                imprimee = int(round(kwc * 1500))  # figure du moteur du devis (ville × kWc), indépendante du P50
+                devis = Devis.objects.create(
+                    company=self.company, client=self.client_a, reference='ACAL982-%d' % imprimee, statut='brouillon',
+                    etude_params={'production_annuelle': imprimee, 'production_source': 'saisie'})
+                calepinage = Calepinage.objects.create(
+                    company=self.company, client=self.client_a, devis=devis, titre=cas, roof_layout=doc)
+                ecart, motif = _ecart_devis_et_motif(calepinage, p50_servi)
+                self.assertEqual(motif, '', cas)
+                self.assertEqual(ecart['production_devis_kwh'], float(imprimee), cas)
+                self.assertEqual(ecart['p50_calepinage_kwh'], float(p50_servi), cas)
+                attendu = round((ecart['p50_calepinage_kwh'] - imprimee) / imprimee * 100.0, 1)
+                self.assertEqual(ecart['ecart_pct'], attendu, cas)
+                self.assertNotEqual(ecart['ecart_pct'], 0.0, '%s : écart nul, rien à nommer' % cas)
 
     def test_la_garde_nomme_un_document_faux(self):
         cas, pan, watt, champ = CAS_982[2]
         faux = document_982(dict(pan, kwc=8.64), watt, champ)
         self.assertIn('module catalogue 710 W — kWc du pan toit : document geometry.kwc = 8.64, '
-                      'liste (mesures du pan) = 8.52', ecarts_982(cas, surfaces_982(faux, watt)))
+                      'liste (mesures du pan) = 8.52', ecarts_982(cas, surfaces_982(faux, watt, self.company)[0]))
 
     def test_le_seul_ecart_admis_est_publie(self):
         self.assertEqual([(e['statut'], e['decision'], e['nomme_par']) for e in ECARTS_DECIDES_982],

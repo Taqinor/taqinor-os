@@ -170,8 +170,16 @@ MOTIF_INTERROMPU = (
     'le calcul a été interrompu par le serveur (mémoire) : réessayez ou '
     'réduisez la fenêtre météo')
 
+#: Lot 12 — limite PROPRE à ``calepinage.simuler`` (mesuré : 111-114 s pour une
+#: simulation simple, donc trop près des 120 s / 180 s globaux de
+#: ``settings/base.py``, laissés intacts). La dure reste sous le
+#: ``stop_grace_period`` de 200 s. Une seule source pour le décorateur et les
+#: messages.
+LIMITE_DOUCE_SIMULATION_S = 170
+LIMITE_DURE_SIMULATION_S = 180
+DUREE_ALLOUEE_TEXTE = f'{LIMITE_DOUCE_SIMULATION_S} secondes'
 #: T4-V1-012 — au-delà de la limite DOUCE de Celery
-#: (``CELERY_TASK_SOFT_TIME_LIMIT``, 120 s, ``settings/base.py``) la tâche
+#: (``LIMITE_DOUCE_SIMULATION_S`` pour la simulation) la tâche
 #: reçoit ``SoftTimeLimitExceeded`` : publiée par ``str(erreur)``, l'écran
 #: affichait « SoftTimeLimitExceeded() ». La durée suit surtout le nombre
 #: d'années de la série météo demandée (``parametres.simulation.
@@ -179,15 +187,15 @@ MOTIF_INTERROMPU = (
 #: levier nommé, et son champ fait apparaître le lien vers les réglages.
 CHAMP_TEMPS_DEPASSE = 'parametres.simulation.fenetre_annees'
 MOTIF_TEMPS_DEPASSE = (
-    'La simulation a dépassé le temps alloué (2 minutes) : relancez-la ; si '
-    'cela se reproduit, réduisez la « Fenêtre d’années météo » dans les '
-    'réglages de simulation du calepinage.')
+    f'La simulation a dépassé le temps alloué ({DUREE_ALLOUEE_TEXTE}) : '
+    'relancez-la ; si cela se reproduit, réduisez la « Fenêtre d’années '
+    'météo » dans les réglages de simulation du calepinage.')
 #: Lot 11 (durée) — mesuré le 04/12/2026 : 3 dépassements sur 4 tombent PENDANT
 #: une demande à un service météo (PVGIS, NASA POWER). Le motif dit alors la
 #: cause et quoi faire, en mots.
 MOTIF_TEMPS_DEPASSE_SERVICE_METEO = (
-    'La simulation a dépassé le temps alloué (2 minutes), car le service météo '
-    '(PVGIS ou NASA POWER) n’a pas répondu à temps : relancez la simulation '
+    f'La simulation a dépassé le temps alloué ({DUREE_ALLOUEE_TEXTE}), car le '
+    'service météo (PVGIS ou NASA POWER) n’a pas répondu à temps : relancez la simulation '
     'dans quelques minutes ; si cela se reproduit, réduisez la « Fenêtre '
     'd’années météo » dans les réglages de simulation du calepinage.')
 #: Les fonctions qui attendent un service météo : ``(module, fonction)``.
@@ -325,7 +333,9 @@ def _publier_echec(job, calepinage, champ, motif):
     job.marquer_echec('%s : %s' % (champ, motif) if champ else (motif or ''))
 
 
-@shared_task(name='calepinage.simuler')
+@shared_task(name='calepinage.simuler',
+             soft_time_limit=LIMITE_DOUCE_SIMULATION_S,
+             time_limit=LIMITE_DURE_SIMULATION_S)
 def simuler_calepinage(job_id=None, company_id=None, calepinage_id=None,
                        nature=NATURE_SIMULATION, forcer=False,
                        variante_id=None):
