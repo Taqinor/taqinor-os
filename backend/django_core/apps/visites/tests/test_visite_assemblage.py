@@ -522,12 +522,13 @@ class ReponsesClientTests(PreVisiteBase):
             ({'reponses': {'facture_mensuelle_dh': 'beaucoup'}}, 'facture_mensuelle_dh'),
             ({'reponses': {'acces_toit': True}}, 'acces_toit'),
             ({'reponses': ['x']}, 'reponses'),
-            ([1, 2], 'reponses'),
         )
         for corps, champ in cas:
             resp = self.poster(corps)
             self.assertEqual(resp.status_code, 400, (corps, resp.data))
             self.assertIn(champ, resp.data['erreurs'], corps)
+        # Un corps tableau est refusé AVANT la vue (core.parseurs, ENF11) : 400.
+        self.assertEqual(self.poster([1, 2]).status_code, 400)
         self.assertEqual(PreVisiteLien.objects.get(token=self.token()).reponses, {})
 
 

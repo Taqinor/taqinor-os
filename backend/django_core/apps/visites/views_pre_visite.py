@@ -130,8 +130,11 @@ class PreVisiteJournaliserView(_PreVisiteBase):
 
     @extend_schema(
         request=inline_serializer('PreVisiteJournaliserCorps', {
-            'langue': serializers.CharField(
-                required=False, help_text='fr (défaut) ou darija')}),
+            # Motif plutôt qu'énumération : un enum « langue » entre en
+            # collision de nom avec ceux d'autres apps (drf-spectacular).
+            'langue': serializers.RegexField(
+                r'^(fr|darija)$', required=False,
+                help_text='fr (défaut) ou darija')}),
         responses={201: inline_serializer('PreVisiteJournalise', {
             'langue': serializers.CharField(),
             'activite': serializers.IntegerField()}),

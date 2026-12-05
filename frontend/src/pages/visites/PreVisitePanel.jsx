@@ -45,9 +45,12 @@ export default function PreVisitePanel({ visiteId, statut, lectureSeule = false 
   const [occupe, setOccupe] = useState(false)
 
   const charger = useCallback(() => {
-    visitesApi.getPreVisite(visiteId)
-      .then((r) => setEtat(r.data))
-      .catch(() => setEtat({ lien: null, photos: [], reponses: [], message: null }))
+    // Un état illisible (réseau, droit) masque le panneau : jamais un bouton
+    // « Demander des photos » qui échouerait ensuite.
+    Promise.resolve()
+      .then(() => visitesApi.getPreVisite(visiteId))
+      .then((r) => setEtat(r?.data?.photos ? r.data : 'indisponible'))
+      .catch(() => setEtat('indisponible'))
   }, [visiteId])
 
   useEffect(() => { charger() }, [charger])
@@ -65,7 +68,7 @@ export default function PreVisitePanel({ visiteId, statut, lectureSeule = false 
     }
   }
 
-  if (etat === null) return null
+  if (etat === null || etat === 'indisponible') return null
   const { lien, photos, reponses, message } = etat
   const ouverte = STATUTS_OUVERTS.includes(statut)
   // Revue du bureau : rien à montrer tant que le client n'a rien envoyé.
