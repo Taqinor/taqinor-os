@@ -12,7 +12,10 @@ dimensionnement enregistré (``SOURCE_STOCKEE``). Aucun montant.
 """
 from __future__ import annotations
 
+import datetime as _dt
 from html import escape
+
+from core.dates import TZ_METIER
 
 from . import nombre_tel_que_servi
 from ..documents.libelles_document import libelle
@@ -41,6 +44,18 @@ _COMPOSANTES = (
 
 def _n(valeur, langue='fr'):
     return nombre_tel_que_servi(valeur, langue)
+
+
+def _instant_lisible(brut):
+    """``jj/mm/aaaa hh:mm`` à l'heure du Maroc d'un horodatage ISO servi ; une
+    valeur illisible est imprimée telle quelle (jamais inventée)."""
+    try:
+        instant = _dt.datetime.fromisoformat(str(brut).replace('Z', '+00:00'))
+    except (TypeError, ValueError):
+        return str(brut)
+    if instant.tzinfo is None:
+        instant = instant.replace(tzinfo=_dt.timezone.utc)
+    return instant.astimezone(TZ_METIER).strftime('%d/%m/%Y %H:%M')
 
 
 def _table(paires):
@@ -119,7 +134,10 @@ def html_de_section(contexte):
     if autonomie is not None:
         corps.append(_table([(libelle('pmp_autonomie', langue),
                               _n(autonomie, langue))]))
-    avertissements = [str(a) for a in bloc.get('avertissements') or ()
+    # Les réserves des volumes (``volumes.warnings``) sont servies à l'écran : le
+    # PDF ne montre pas des volumes sans leur réserve (mêmes textes, même source).
+    avertissements = [str(a) for a in list(bloc.get('avertissements') or ())
+                      + list((bloc.get('volumes') or {}).get('warnings') or ())
                       if str(a).strip()]
     if avertissements:
         corps.append('<ul>%s</ul>' % ''.join(
@@ -127,5 +145,5 @@ def html_de_section(contexte):
     if bloc.get('enregistre_le'):
         corps.append('<p class="note">%s</p>' % (
             libelle('pmp_dimensionnement', langue)
-            % escape(str(bloc['enregistre_le']))))
+            % escape(_instant_lisible(bloc['enregistre_le']))))
     return ''.join(corps)

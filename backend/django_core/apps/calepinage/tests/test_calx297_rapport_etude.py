@@ -366,9 +366,16 @@ class PompageTest(unittest.TestCase):
         self.assertIn('data-section="pompage"', page)
         for attendu in ('62,4', 'calculee', '49,6', '4,8', '8,2', '4,0',
                         'Variateur VEICHI', '1\u202f441,3', '1\u202f330,1', 'pvgis_live',
-                        '103,3', '95,3', '1,3', '2026-11-21T10:15:00+00:00'):
+                        '103,3', '95,3', '1,3', '21/11/2026 11:15'):
             self.assertIn(attendu, page)
         self.assertNotIn('1\u202f607,2', page)  # février plat : PVGIS prime
+
+    def test_horodatage_lisible_et_reserves_des_volumes_imprimees(self):
+        stocke = copy.deepcopy(POMPAGE_STOCKE)
+        stocke['pompage_dernier']['volumes']['warnings'] = ['réserve des volumes de test']
+        page = self.page(stocke)
+        self.assertNotIn('2026-11-21T10:15', page)
+        self.assertIn('réserve des volumes de test', page)
 
     def test_volumes_nuls_aucun_m3_imprime(self):
         stocke = copy.deepcopy(POMPAGE_STOCKE)
