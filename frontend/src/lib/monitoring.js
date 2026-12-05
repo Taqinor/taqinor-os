@@ -59,7 +59,15 @@ export async function initMonitoring() {
   try {
     // Specifier LITTÉRAL : Vite en fait un chunk paresseux, téléchargé ici
     // seulement (jamais sans DSN — la garde ci-dessus sort avant).
-    _sentry = await import('@sentry/react')
+    // Lot 17 (poids) : on DÉSTRUCTURE les quatre fonctions utilisées au lieu de
+    // garder l'espace de noms entier. Un espace de noms conservé dans une
+    // variable empêche le bundler d'élaguer le SDK : tout `@sentry/react`
+    // (retour utilisateur, traces, profilage, replay de canvas…) partait dans le
+    // chunk. Mêmes appels, même comportement, chunk Sentry nettement plus léger.
+    const {
+      init, replayIntegration, setTag, captureException: capturerSentry,
+    } = await import('@sentry/react')
+    _sentry = { init, replayIntegration, setTag, captureException: capturerSentry }
   } catch {
     // Chunk introuvable (déploiement en cours, réseau) → no-op silencieux.
     return false
