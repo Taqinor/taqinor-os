@@ -30,6 +30,7 @@ import { ctxDeBase, racineDepot } from './harnaisAtelier';
 import { enregistrerAtelier, ouvrirAtelier } from './harnaisDocument';
 import { type AreaRecord } from './types';
 import { lireImageCapture } from './imageCapture'; // ACAL509
+import { sensEpingle } from './orientationDocument'; // lot 21 (C1)
 
 
 function contrat(nom: string): Record<string, unknown> {
@@ -342,6 +343,45 @@ describe('ACAL29 — choixConception voyage avec le document', () => {
     appliquerHydratationAuCtx(ctx, h);
     const sortie = serialiserDocumentAtelier(ctx, null, etatWrapper(ctx, null));
     expect('choixConception' in sortie).toBe(false);
+  });
+});
+
+describe('Lot 21 (C1) — le sens choisi du pan ACTIF survit au rechargement du dossier puis à « Enregistrer »', () => {
+  function ctxRecharge(zones: AreaRecord[], actif: string): Ctx {
+    const ctx = ctxApresBoot(zones, actif) as unknown as Record<string, unknown>;
+    ctx.sel = { family: 'south', tilt: 'reco', orient: 'auto', azimuth: 'south', margin: 'keep' };
+    ctx.pinned = new Set();
+    ctx.pitchedLocks = {};
+    ctx.useRecommended = true;
+    ctx.rec = null;
+    ctx.activeArea = () => zones.find((z) => z.id === actif);
+    return ctx as unknown as Ctx;
+  }
+  const sensDu = (doc: SerializedLayout) => doc.zones.map((z) => (z as { orientationChoisie?: string }).orientationChoisie);
+
+  for (const [roofType, sens] of [['flat', 'portrait'], ['pitched', 'landscape']] as const) {
+    it(`document à UN pan (${roofType}, « ${sens} » choisi) → rechargé → enregistré sans geste : le champ est toujours là`, () => {
+      const doc = documentRiche();
+      doc.zones = [{ ...doc.zones[0], roofType, orientationChoisie: sens } as never];
+      const h = hydrateFromDevis({ id: 5, geometrie: { roof_layout: JSON.parse(JSON.stringify(doc)) }, cibleVendue: false });
+      const ctx = ctxRecharge(h.zones!, h.activeAreaId!);
+      appliquerHydratationAuCtx(ctx, h);
+      expect(sensEpingle(ctx)).toBe(sens); // reposé AVANT le premier pavage (puce enfoncée)
+      const etat = etatWrapper(ctx, { devisId: 5, panelWatt: null, scenario: null });
+      expect(sensDu(serialiserDocumentAtelier(ctx, null, etat))).toEqual([sens]);
+      expect(sensDu(serialiserDocumentAtelier(ctx, null, etat))).toEqual([sens]); // deux enregistrements de suite
+    });
+  }
+
+  it('document d’avant le lot 21 (pan sans sens choisi) : le démarrage garde l’épingle relue de choixConception (ACAL29)', () => {
+    const doc = documentRiche();
+    doc.zones = [doc.zones[0]];
+    (doc as unknown as Record<string, unknown>).choixConception = { family: 'south', tilt: 'reco', orient: 'landscape', azimuth: 'reco', margin: 'reco', epingles: ['orient'] };
+    const h = hydrateFromDevis({ id: 5, geometrie: { roof_layout: doc }, cibleVendue: false });
+    const ctx = ctxRecharge(h.zones!, h.activeAreaId!);
+    appliquerHydratationAuCtx(ctx, h);
+    expect([...ctx.pinned]).toEqual(['orient']);
+    expect(ctx.sel.orient).toBe('landscape');
   });
 });
 

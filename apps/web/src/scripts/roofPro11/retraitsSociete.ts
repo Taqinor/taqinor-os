@@ -58,6 +58,7 @@ export function poserRetraitsSurPanActif(ctx: Ctx): string | null {
   const table = lireTableRetraits(ctx.opts?.reglagesAtelier?.degagements);
   const actif = ctx.activeArea();
   if (!actif || ctx.vertices.length < 3 || !Object.keys(table).length) return null;
+  actif.fermeSousTable = true; // lot 21 (R1) — fermé sous table, même si aucune arête n'en reçoit
   const zone = (a: { vertices: EdgeDeductionZone['vertices']; roofType: EdgeDeductionZone['roofType']; facingAzimuthDeg: number; pitchDeg?: number }): EdgeDeductionZone => ({
     vertices: a.vertices,
     roofType: a.roofType ?? 'flat',

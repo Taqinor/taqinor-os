@@ -198,7 +198,7 @@ describe('CALX111 câblage — les numéros du document survivent à une réouve
 
   it('les deux points d’appel portent la ligne câblée', () => {
     const shading = readFileSync(resolve(process.cwd(), 'src/scripts/roofPro11/shadingUi.ts'), 'utf8');
-    expect(shading).toContain('proposal.indices.map(etiquetteModule)');
+    expect(shading).toContain('proposalBrute.indices.map(etiquetteModule)'); // rang POSÉ (f93d8dfe5), pas le rang de cellule
     expect(shading).not.toContain('proposal.indices.map((i) => `nº${i + 1}`)');
     const prefillSrc = readFileSync(resolve(process.cwd(), 'src/scripts/roofPro11/prefill.ts'), 'utf8');
     expect(prefillSrc).toContain('registreAtelier.absorberDocument(json); // CALX111 câblage');
