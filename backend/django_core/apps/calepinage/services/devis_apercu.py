@@ -44,9 +44,11 @@ MESSAGE_ECART = '%s désigné à l’étape Électrique (« %s ») n’est pas c
 MOT_ONDULEUR_REPRIS = 'repris de l’original'
 #: Critique lot 21 (C2) — une phrase PAR option qui ne porte pas l'onduleur repris, l'option nommée dès
 #: qu'il y en a deux ; rien pour l'option qui le porte ; une option sans onduleur le dit (jamais « un autre »).
-MESSAGE_ECART_REPRIS = ('L’onduleur %s « %s » n’est pas celui que %s portera (« %s ») : la conception '
+#: D-ACAL-205 — la phrase dit POURQUOI (raison de ``devis.raison_onduleur_repris_inadapte``, ou celle de la
+#: décision de ``ventes`` quand il a été proposé comme une désignation et que le devis ne le chiffre pas).
+MESSAGE_ECART_REPRIS = ('L’onduleur %s « %s » n’est pas celui que %s portera (« %s ») : %s. La conception '
                         'affiche l’onduleur %s, %s portera un autre onduleur.')
-MESSAGE_REPRIS_SANS_ONDULEUR = ('L’onduleur %s « %s » n’est porté par aucune ligne %s : la conception '
+MESSAGE_REPRIS_SANS_ONDULEUR = ('L’onduleur %s « %s » n’est porté par aucune ligne %s : %s. La conception '
                                 'affiche l’onduleur %s, %s ne porte aucun onduleur.')
 LIBELLE_OPTION = {'': 'Devis', 'sans': 'Sans batterie', 'avec': 'Avec batterie'}
 
@@ -85,8 +87,8 @@ def _ecarts(calepinage, options, decision_onduleur=None, *, brouillon=False, sou
 
     entree = entree_stockee(calepinage)
     repris = None
-    if not onduleur_designe_a_la_main(calepinage):  # Lot 8 — « repris de l'original » : pas une désignation
-        repris = entree.pop('onduleur_produit', None)  # Lot 21 — mais jugé à part, jamais tu
+    if not onduleur_designe_a_la_main(calepinage):  # « repris de l'original » : jugé à part, jamais tu
+        repris = entree.pop('onduleur_produit', None)  # D-ACAL-205 : par :func:`_ecarts_repris`
     rangees = [s for s in ((conception_du_calepinage(calepinage) or {}).get('suppositions') or ())
                if s.get('code') in CODES_ECARTEES]
     phrases = []
@@ -118,17 +120,42 @@ def _ecarts(calepinage, options, decision_onduleur=None, *, brouillon=False, sou
         motif = (raison or RAISON_PAR_DEFAUT).rstrip('. ') + '.'
         phrases.append({'champ': champ, 'message': MESSAGE_ECART % (sujet, nom, porte, motif)})
     if repris not in (None, ''):
-        phrases.extend(_ecarts_repris(calepinage, options, repris, get_produit_scoped))
+        phrases.extend(_ecarts_repris(calepinage, options, repris, get_produit_scoped, decision_onduleur,
+                                      brouillon=brouillon, sous_la_regle=sous_la_regle))
     return phrases
 
 
-def _ecarts_repris(calepinage, options, repris, get_produit_scoped):
+def _raison_repris(calepinage, decision, *, brouillon, sous_la_regle):
+    """D-ACAL-205 — POURQUOI une option ne porte pas l'onduleur repris. Sans décision de la composition, il
+    ne lui a pas été proposé : la raison du jugement (``devis.raison_onduleur_repris_inadapte``), puis celle
+    d'un brouillon existant (son onduleur n'est jamais re-choisi). Avec une décision, il a été proposé comme
+    une désignation : la raison du repli de ``ventes``, sinon :data:`RAISON_IMPOSE_NON_POSE`."""
+    if decision:
+        return (decision.get('raison') if not decision.get('impose') else None) or RAISON_IMPOSE_NON_POSE
+    from .devis import raison_onduleur_repris_inadapte
+
+    raison = raison_onduleur_repris_inadapte(calepinage)
+    if raison is None and brouillon:
+        raison = RAISON_BROUILLON_SOUS_LA_REGLE if sous_la_regle else RAISON_BROUILLON_AVANT_LA_REGLE
+    return raison or RAISON_IMPOSE_NON_POSE
+
+
+def _ecarts_repris(calepinage, options, repris, get_produit_scoped, decision=None, *, brouillon=False,
+                   sous_la_regle=False):
     """Critique lot 21 (C2) — une phrase par option qui ne porte pas l'onduleur ``repris`` (D-ACAL-159 : l'option
     « Avec batterie » peut porter un hybride quand « Sans batterie » porte le repris) : l'option est nommée,
-    et une option sans onduleur est dite telle quelle."""
+    et une option sans onduleur est dite telle quelle. D-ACAL-205 — proposé comme une désignation
+    (``decision`` de la composition), il est jugé comme elle : passage « avec batterie » dit par la phrase de
+    la décision, seule l'option qui le porte jugée ; chaque phrase dit sa raison (:func:`_raison_repris`)."""
+    if decision and decision.get('impose') and decision.get('message'):
+        return [{'champ': 'onduleur_produit', 'message': decision['message']}]
+    if decision and decision.get('impose'):
+        option = decision.get('option') or None
+        options = [o for o in options if option is None or o['option'] in (None, option)]
     autres = [o for o in options if str(o['onduleur_produit']) != str(repris)]
     if not autres:
         return []
+    motif = _raison_repris(calepinage, decision, brouillon=brouillon, sous_la_regle=sous_la_regle).rstrip('. ')
     try:
         produit = get_produit_scoped(calepinage.company, int(repris))
     except (TypeError, ValueError):
@@ -143,10 +170,11 @@ def _ecarts_repris(calepinage, options, repris, get_produit_scoped):
             cible = 'l’option « %s »' % libelle
             de_cible, rappel = 'de ' + cible, 'cette option'
         if o['onduleur_produit'] in (None, ''):
-            message = MESSAGE_REPRIS_SANS_ONDULEUR % (MOT_ONDULEUR_REPRIS, nom, de_cible, MOT_ONDULEUR_REPRIS, rappel)
+            message = MESSAGE_REPRIS_SANS_ONDULEUR % (MOT_ONDULEUR_REPRIS, nom, de_cible, motif,
+                                                      MOT_ONDULEUR_REPRIS, rappel)
         else:
             message = MESSAGE_ECART_REPRIS % (MOT_ONDULEUR_REPRIS, nom, cible, o['onduleur'] or 'produit inconnu',
-                                              MOT_ONDULEUR_REPRIS, rappel)
+                                              motif, MOT_ONDULEUR_REPRIS, rappel)
         phrases.append({'champ': 'onduleur_produit', 'message': message})
     return phrases
 

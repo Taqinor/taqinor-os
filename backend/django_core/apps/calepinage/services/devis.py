@@ -273,8 +273,12 @@ def _onduleur_designe(calepinage):
     from .variantes import onduleur_designe_a_la_main
 
     entree = entree_stockee(calepinage)
-    # Lot 8 — un onduleur « repris de l'original » (copie, ACAL1253) n'est pas une désignation du vendeur.
-    if entree.get('onduleur_produit') in (None, '') or not onduleur_designe_a_la_main(calepinage):
+    if entree.get('onduleur_produit') in (None, ''):
+        return None
+    # D-ACAL-205 (fondateur, 05/12/2026, « Celui de la copie s'il convient ») — un onduleur « repris de
+    # l'original » (copie, ACAL1253) est proposé COMME une désignation quand il convient à la pose de la
+    # copie ; sinon la composition choisit le sien (l'aperçu dit pourquoi : ``devis_apercu._ecarts_repris``).
+    if not onduleur_designe_a_la_main(calepinage) and raison_onduleur_repris_inadapte(calepinage) is not None:
         return None
     brut = entree.get('nombre_onduleurs')
     if brut in (None, ''):  # aucun nombre accepté : celui que le SCHÉMA dessine
@@ -283,6 +287,52 @@ def _onduleur_designe(calepinage):
     entier = (int(brut) if isinstance(brut, (int, float)) and not isinstance(brut, bool)
               and float(brut).is_integer() and brut >= 1 else None)
     return {'produit_id': entree['onduleur_produit'], 'nombre': entier, 'nombre_illisible': entier is None}
+
+
+#: D-ACAL-205 — les raisons pour lesquelles l'onduleur repris de l'original ne convient pas à la pose de
+#: la copie (la phrase d'écart de l'aperçu les dit, ``devis_apercu._ecarts_repris``).
+RAISON_REPRIS_HORS_CATALOGUE = ('il n’est plus au catalogue de la société (supprimé, archivé ou d’une '
+                                'autre société)')
+RAISON_REPRIS_NON_CONFORME = 'il ne convient pas à cette pose : %s'
+RAISON_REPRIS_NON_EVALUE = ('sa conformité à cette pose n’est pas établie : le contrôle électrique de la '
+                            'conception ne le dimensionne pas')
+
+
+def raison_onduleur_repris_inadapte(calepinage):
+    """D-ACAL-205 — ``None`` quand l'entrée ne porte pas d'onduleur repris valide
+    (``variantes.onduleur_repris_valide``) ou quand il CONVIENT à la pose de la copie ; sinon la raison.
+
+    « Convient » = le jugement que le produit applique déjà à l'onduleur de l'entrée, désigné à la main
+    compris, aucun critère de plus : produit actif de la société (``equipements._produit_actif``, la
+    relecture de l'onduleur de la conception courante), puis AUCUN bloquant de
+    ``chaines.evaluer_onduleurs`` sur ``electrique.conception_du_calepinage`` — le ``conforme`` / ``motif``
+    que sert le bloc ``electrique`` (``chaines.bloc_electrique``), motif repris tel quel. Le ratio DC/AC
+    reste une alerte, jamais un bloquant (comme pour une désignation). Le reste (prix, famille,
+    raccordement, nombre) est jugé par ``ventes`` comme pour toute désignation
+    (``creation_calepinage.decision_onduleur_designe``), repli et phrase compris. Lecture seule."""
+    from .equipements import _produit_actif
+    from .variantes import onduleur_repris_valide
+
+    repris = onduleur_repris_valide(getattr(calepinage, 'resultat', None))
+    if repris is None:
+        return None
+    try:
+        identifiant = int(repris.get('onduleur_produit'))
+    except (TypeError, ValueError):
+        return RAISON_REPRIS_HORS_CATALOGUE
+    if _produit_actif(getattr(calepinage, 'company', None), identifiant, 'onduleur') is None:
+        return RAISON_REPRIS_HORS_CATALOGUE
+    from .chaines import evaluer_onduleurs
+    from .electrique import conception_du_calepinage
+
+    try:
+        evaluation = evaluer_onduleurs(conception_du_calepinage(calepinage)[0])
+    except ValueError:  # températures illisibles (``TemperaturesInvalides``) : rien n'est établi
+        return RAISON_REPRIS_NON_EVALUE
+    if evaluation is None or not getattr(evaluation, 'nombre', None):
+        return RAISON_REPRIS_NON_EVALUE
+    bloquants = [str(b) for b in getattr(evaluation, 'bloquants', ()) or () if str(b).strip()]
+    return RAISON_REPRIS_NON_CONFORME % ' ; '.join(bloquants) if bloquants else None
 
 
 def _batterie_designee(calepinage):
