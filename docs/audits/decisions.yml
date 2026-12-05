@@ -7191,3 +7191,53 @@ decisions:
     date: "2026-12-05"
     source: "fondateur, questions interactives du 05/12/2026 (après la relecture des tâches), audit PF14 (dossier docs/audits/2026-12-05-parcours-PF14.md)"
     taches: [ACTR1, ACTR2, ACTR5]
+  - id: D-ADNV-1
+    question: "« Batteries au départ » (devis C&I à deux options) : que recomposer ?"
+    options:
+      - cle: recomposer_avec_seulement
+        texte: "Recomposer seulement l'option « avec batterie » ; l'option « sans », les lignes communes et les lignes ajoutées à la main restent intactes"
+      - cle: refuser_si_retouche
+        texte: "Refuser quand des lignes ont été retouchées, en les listant"
+      - cle: tout_remplacer_annonce
+        texte: "Tout remplacer, mais l'annoncer et lister les lignes changées"
+    reponse: recomposer_avec_seulement
+    date: "2026-12-05"
+    source: "fondateur, 05/12/2026, lot de décisions de l'audit PF16 (question interactive, option recommandée)"
+    taches: []
+  - id: D-ADNV-2
+    question: "Devis résidentiel automatique : kWh mensuel déclaré sur le lead et facture d'été différente ?"
+    options:
+      - cle: garder_et_dire
+        texte: "Garder 12 × le kWh déclaré et le DIRE au vendeur (supposition annoncée : facture d'été non utilisée)"
+      - cle: moduler
+        texte: "Moduler par le rapport été/hiver des factures"
+      - cle: laisser
+        texte: "Ne rien changer"
+    reponse: garder_et_dire
+    date: "2026-12-05"
+    source: "fondateur, 05/12/2026, lot de décisions de l'audit PF16 (question interactive, option recommandée)"
+    taches: []
+  - id: D-ADNV-3
+    question: "Copilote : « accepter le devis » et « convertir en bon de commande » s'exécutent sans carte ; accepter crée l'acompte, le chantier et réserve le stock. Que faire ? (consigne aussi D-COP-5 du 21/11 : sans carte seulement ce qui ne touche ni argent, ni client, ni suppression, ni stock)"
+    options:
+      - cle: carte_accepter
+        texte: "« Accepter » demande une carte d'un toucher ; « convertir en BC » reste direct"
+      - cle: carte_les_deux
+        texte: "Les deux demandent une carte"
+      - cle: statu_quo
+        texte: "Les deux restent directs"
+    reponse: carte_accepter
+    date: "2026-12-05"
+    source: "fondateur, 05/12/2026, lot de décisions de l'audit PF16 (question interactive, option recommandée)"
+    taches: []
+  - id: D-ADNV-4
+    question: "Copilote : produit ajouté à un devis à deux options sans nommer l'option ?"
+    options:
+      - cle: bonne_option_et_dire
+        texte: "Une batterie (ou pièce propre à l'option batterie) va dans la seule option « avec batterie », les autres produits dans les deux, et la réponse le dit"
+      - cle: demander_option
+        texte: "Refuser et demander l'option"
+    reponse: bonne_option_et_dire
+    date: "2026-12-05"
+    source: "fondateur, 05/12/2026, lot de décisions de l'audit PF16 (question interactive, option recommandée)"
+    taches: []
