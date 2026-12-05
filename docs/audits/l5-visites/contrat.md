@@ -1,0 +1,55 @@
+# Contrat de sortie — module Visites (go-deep L5, écrit au tour 0, AVANT tout relecteur)
+
+En-tête
+- Demande, mot pour mot : « i want you to my visite module much better and well connected to all other modules like
+  CRM chantier and fiche client. i want you to search extremely well on what are the best practices and search
+  everywhere and a lot of sources gathering also user experience on the best apps to make mine the best, so i want you
+  to work on adding all the needed features and easiness to use and on beauty, all this 3 points should be brought to
+  perfection. go L5 on this »
+- Régime : MIXTE (module existant, 93 fichiers, 46 tests ; capacités neuves sur cet hôte), lu sur
+  `origin/main@1a7cf659e` ; niveau L5.
+- Écrans dans le périmètre (liste fermée) : `/visites` (Ma journée), `/visites/:id` (visite guidée), `/visites/revue`
+  (bureau d'études), `/visites/toutes` (liste d'équipe → planning), `/visites/planifier`, `/visites/:id/calage` ;
+  ET les points de couture : onglet/section Visite de la fiche lead (`VisiteTab`, `SectionVisite`,
+  `PlanifierVisiteModal`), fiche client (`ClientDetailPanel`), fiche chantier (`InstallationDetail`), calendrier
+  (`/calendrier`), carte (`/carte`). Écrans CENTRAUX : `/visites/:id` (téléphone) et `/visites/revue` (bureau).
+- Hors périmètre (signalé, jamais touché) : moteur de devis / PDF (règle #4), écrans du calepinage (consigne de Reda
+  du 04/12 : aucun audit du calepinage), visites de maintenance SAV (concept distinct), `VisiteExterne`.
+- Références nommées : CompanyCam (photos), SafetyCulture (checklist), Jobber (journée + « en route »), ServiceTitan
+  Field (fiche du jour, barre d'actions par statut), Scanifly (checklist solaire), GOV.UK « Vérifier vos réponses ».
+- Appareils : iPhone 390×844 tactile (WebKit si présent au tour 0) × clair ; bureau 1440×900 × clair et sombre.
+
+## 1. Critères
+| id | Axe | Critère | Seuil de sortie | Mesure |
+|---|---|---|---|---|
+| K1 | tous | constats S1-S2 ouverts | 0 | registre |
+| K2 | tous | constats S3 ouverts par écran | ≤ 2 par écran | registre |
+| K3 | tous | corrections contre-vérifiées par un neuf | ≥ 85 % `ok` à la finale, 0 `regression` | registre |
+| K4 | tous | rendement du tour par relecteur | ≤ 1/3 du tour 1 | registre |
+| K5 | fonction | parcours critiques bout en bout (planifier depuis le lead → en route → visite → terminer → valider → retour lead / devis / chantier / fiche client) | 100 % verts, k = 3 essais tous verts | specs `frontend/e2e/acceptation/visites*.spec.js` en CI |
+| K6 | simplicité | gestes | démarrer la visite du jour depuis l'ouverture ≤ 2 ; reprendre ≤ 1 ; une photo obligatoire ≤ 2 ; planifier depuis le lead ≤ 4 ; valider une visite complète au bureau ≤ 2 | relecteur, gestes comptés |
+| K7 | beauté / terrain | mesures DOM | cibles ≥ 48 px (actions principales ≥ 56 px) ; texte des écrans terrain contraste ≥ 7:1, partout ≥ 4,5:1 ; ≤ 4 tailles de texte par écran ; aucun statut par la couleur seule | script de mesure sur l'instrument |
+| K8 | beauté | paires contre la référence nommée | ≥ 4 paires sur 6 préférées ou à égalité, 2 relecteurs aveugles, accord rapporté | relecteurs L5 |
+| K9 | accessibilité | violations axe | 0 (version de la CI) | spec a11y |
+| K10 | données | goldens des chiffres et gestes servis (gabarits, manquants, relevés repris par calepinage / devis C&I / lead) | inchangés sauf correction nommée ici | goldens enregistrés sur `1a7cf659e` |
+| K11 | serveur | critique adverse du diff | 0 bloquant (isolation société, droits du technicien, perte de données) | critique par vague + finale |
+| K12 | hors ligne | perte de données | 0 après fermeture de l'appli, mode avion, journée hors ligne (texte, mesures, photos, terminer) ; état de synchro visible par élément | parcours WebKit + test unitaire de la file |
+| K13 | liens | une visite se voit et s'ouvre depuis : lead, fiche client, chantier, calendrier, carte, devis | 6 / 6 | parcours de couture |
+| K14 | L5 | reste estimé (Chapman) | rapporté seulement | 2 relecteurs, écrans centraux |
+
+## 2. Plafonds
+- Tours : k = min(3, floor((90 − u − 10) / 21)) ; au tour 0 u = 73 % → k = 0 → **tour 0 seulement dans cette
+  fenêtre** ; la fenêtre hebdomadaire se rouvre le 05/12 à 11:00 UTC, k recalculé à la reprise.
+- Finale : réserve de 10 points, toujours jouée avant le dernier merge. Disjoncteur : 3 tentatives par constat.
+
+## 3. Décisions de produit (lot posé à Reda à la fin du tour 0)
+| # | Question | Recommandation | Réponse |
+|---|---|---|---|
+| D1 | Heure + durée de visite (créneau) | oui, durée par défaut selon le gabarit | Reda 05/12 : Heure + durée — oui |
+| D2 | Une seule source de vérité du rendez-vous | `VisiteTerrain` ; `Appointment` et champs du lead dérivés | Reda 05/12 : Visite = seule source — oui |
+| D3 | Messages client (confirmation, rappel la veille, « en route », compte rendu) | prêts en un toucher (wa.me) ; envoi automatique seulement quand la clé WhatsApp existe (D-ADEP-3) | Reda 05/12 : Un toucher WhatsApp — oui |
+| D4 | Signature du client + compte rendu PDF de visite | oui, signature facultative, compte rendu sans prix | Reda 05/12 : Signature facultative + compte rendu sans prix — oui |
+
+## 4. Journal du contrat
+- 05/12/2026 — contrat écrit au tour 0.
+- 05/12/2026 — D1-D4 répondues par Reda (toutes l'option recommandée).

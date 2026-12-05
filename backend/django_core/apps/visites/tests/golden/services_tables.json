@@ -1,0 +1,66 @@
+{
+  "transitions": {
+    "valider": [
+      "terminee"
+    ],
+    "renvoyer": [
+      "terminee",
+      "validee"
+    ],
+    "qualification": [
+      "a_refaire",
+      "brouillon",
+      "en_cours"
+    ],
+    "notes": [
+      "a_refaire",
+      "brouillon",
+      "en_cours"
+    ],
+    "mesures": [
+      "a_refaire",
+      "brouillon",
+      "en_cours"
+    ],
+    "photos": [
+      "a_refaire",
+      "brouillon",
+      "en_cours"
+    ]
+  },
+  "messages_transition": {
+    "valider": "La visite doit être terminée avant validation.",
+    "renvoyer": "Seule une visite terminée ou validée peut être renvoyée au commercial.",
+    "qualification": "Visite terminée : demandez un renvoi au bureau d'études pour corriger.",
+    "notes": "Visite terminée : demandez un renvoi au bureau d'études pour corriger.",
+    "mesures": "Visite terminée : demandez un renvoi au bureau d'études pour corriger.",
+    "photos": "Visite terminée : demandez un renvoi au bureau d'études pour corriger."
+  },
+  "permissions_ecriture": {
+    "create": "visites_creer",
+    "update": "visites_modifier",
+    "partial_update": "visites_modifier",
+    "destroy": "visites_modifier",
+    "photos": "visites_modifier",
+    "supprimer_photo": "visites_modifier",
+    "mesures": "visites_modifier",
+    "demarrer_route": "visites_modifier",
+    "arriver": "visites_modifier",
+    "qualification": "visites_modifier",
+    "terminer": "visites_modifier",
+    "assembler_photos": "visites_modifier",
+    "calage": "visites_modifier",
+    "valider": "visites_valider",
+    "annuler": "visites_modifier",
+    "renvoyer": "visites_valider"
+  },
+  "gabarit_pour_lead": {
+    "agricole": "point_eau",
+    "commercial": "ci",
+    "industriel": "ci",
+    "residentiel": "toiture",
+    "autre": "toiture",
+    "": "toiture",
+    "null": "toiture"
+  }
+}
