@@ -529,6 +529,18 @@ class AnneeMoyenneHeuresTest(SimpleTestCase):
         self.assertEqual(resultat['heures_sans_import'], 3650)
         self.assertEqual(resultat['plafond']['heures_ecretees'], 3650)
 
+    def test_acal1960_le_motif_du_plafond_nomme_les_heures_par_an(self):
+        contexte = contexte_de_test(heures=17520, plafond=3.0,
+                                    justification=JUSTIFICATION)
+        contexte[chaine_pertes.CLE_ANNEES_FENETRE] = 2
+        _suite, resultat = bloc.bloc_autoconsommation(self._deux_ans(),
+                                                      contexte)
+        motif = resultat['plafond']['motif']
+        # Le champ servi dit 3 650 h/an ; le texte ne dit pas 7 300 (la fenêtre).
+        self.assertEqual(resultat['plafond']['heures_ecretees'], 3650)
+        self.assertIn('(3650 heure(s) écrêtée(s) par an)', motif)
+        self.assertNotIn('7300', motif)
+
     def test_plages_de_plafond_heures_annuelles(self):
         contexte = contexte_de_test(heures=17520, justification=JUSTIFICATION)
         contexte[bloc.CLE_RACCORDEMENT]['plages_plafond_injection'] = [
