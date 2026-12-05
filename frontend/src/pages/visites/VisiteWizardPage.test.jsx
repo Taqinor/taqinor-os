@@ -129,6 +129,14 @@ vi.mock('../../ui/file-utils', async (importOriginal) => ({
   compressImage: vi.fn(async (f) => f),
 }))
 
+// AVIS56 — le dialogue des messages client est monté tel quel ailleurs ; ici on
+// vérifie seulement QUI l'ouvre et avec quels props (visiteId, type).
+vi.mock('../../features/crm/relances/MessageVisiteDialog', () => ({
+  default: (p) => (p.open
+    ? <div data-testid="dialogue-message" data-visite={p.visiteId} data-lead={p.leadId} data-type={p.type} />
+    : null),
+}))
+
 import VisiteWizardPage from './VisiteWizardPage'
 import { MESURES_SCHEMA, MESURES_SCHEMA_CI } from './visiteHelpers'
 import { documentContrat } from '../../test/fixtures/contractSamples'
@@ -272,8 +280,9 @@ describe('VisiteWizardPage — VT10', () => {
     const panneau = await screen.findByTestId('visite-client-devis-panel')
     expect(panneau).toHaveTextContent('Client Démo')
     // AVIS22 — l'en-tête porte aussi un bouton rapide WhatsApp : on lit celui du panneau.
-    const wa = within(panneau).getByRole('link', { name: /whatsapp/i })
-    expect(wa).toHaveAttribute('href', 'https://wa.me/212600000000')
+    // AVIS56 — plus de lien wa.me nu : un bouton qui ouvre les messages rédigés.
+    expect(within(panneau).getByRole('button', { name: /whatsapp/i })).toBeInTheDocument()
+    expect(within(panneau).queryByRole('link', { name: /whatsapp/i })).not.toBeInTheDocument()
   })
 })
 
@@ -994,8 +1003,7 @@ describe('VisiteWizardPage — AVIS22 (visite guidée)', () => {
     expect(appeler).toHaveAttribute('href', 'tel:+212600000000')
     expect(within(entete).getByRole('link', { name: 'Itinéraire' }))
       .toHaveAttribute('href', expect.stringContaining('geo:33.4589,-7.6528'))
-    expect(within(entete).getByRole('link', { name: 'WhatsApp' }))
-      .toHaveAttribute('href', 'https://wa.me/212600000000')
+    expect(within(entete).getByRole('button', { name: 'WhatsApp' })).toBeInTheDocument()
     expect(appeler.className).toContain('min-h-12')
   })
 
@@ -1206,5 +1214,53 @@ describe('VisiteWizardPage — AVIS55 (barre d’actions au-dessus de la barre d
     expect(barre.className).toContain('max-[768px]:bottom-[calc(var(--tabbar-h,53px)+env(safe-area-inset-bottom,0px))]')
     expect(container.querySelector('.page').className)
       .toContain('max-[768px]:pb-[calc(var(--tabbar-h,53px)+8rem)]')
+  })
+})
+describe('VisiteWizardPage — AVIS56 (messages client en un toucher)', () => {
+  const EXEMPLE = documentContrat('visites', 'visite_terrain').exemple
+
+  it('« WhatsApp » ouvre le dialogue de la visite : confirmation avant le départ', async () => {
+    getVisite.mockResolvedValue({ data: { ...EXEMPLE, statut: 'brouillon', en_route_le: null, arrivee_le: null } })
+    const user = userEvent.setup()
+    withProviders()
+    const entete = await screen.findByTestId('visite-entete')
+    expect(screen.queryByTestId('dialogue-message')).not.toBeInTheDocument()
+    await user.click(within(entete).getByRole('button', { name: 'WhatsApp' }))
+    const d = await screen.findByTestId('dialogue-message')
+    expect(d).toHaveAttribute('data-visite', String(EXEMPLE.id))
+    expect(d).toHaveAttribute('data-lead', String(EXEMPLE.lead))
+    expect(d).toHaveAttribute('data-type', 'confirmation')
+  })
+
+  it('visite terminée : le type est compte_rendu', async () => {
+    getVisite.mockResolvedValue({ data: { ...EXEMPLE, statut: 'terminee', modifiable: false } })
+    const user = userEvent.setup()
+    withProviders()
+    const entete = await screen.findByTestId('visite-entete')
+    await user.click(within(entete).getByRole('button', { name: 'WhatsApp' }))
+    expect(await screen.findByTestId('dialogue-message')).toHaveAttribute('data-type', 'compte_rendu')
+  })
+
+  it('« En route » abouti ⇒ « Prévenir le client » ouvre le dialogue en_route', async () => {
+    const brouillon = { ...EXEMPLE, statut: 'brouillon', en_route_le: null, arrivee_le: null }
+    getVisite.mockResolvedValue({ data: brouillon })
+    demarrerRouteVisite.mockResolvedValue({ data: { ...brouillon, en_route_le: '2026-09-15T08:10:00Z' } })
+    const user = userEvent.setup()
+    withProviders()
+    expect(screen.queryByRole('button', { name: 'Prévenir le client' })).not.toBeInTheDocument()
+    await user.click(await screen.findByRole('button', { name: 'En route' }))
+    await user.click(await screen.findByRole('button', { name: 'Prévenir le client' }))
+    expect(await screen.findByTestId('dialogue-message')).toHaveAttribute('data-type', 'en_route')
+  })
+
+  it('sans téléphone, ni WhatsApp ni « Prévenir le client » (rien d’inventé)', async () => {
+    getVisite.mockResolvedValue({
+      data: { ...EXEMPLE, statut: 'brouillon', en_route_le: '2026-09-15T08:10:00Z',
+        client_panel: { ...EXEMPLE.client_panel, telephone: '', whatsapp: '' } },
+    })
+    withProviders()
+    await screen.findByTestId('visite-entete')
+    expect(screen.queryByRole('button', { name: 'WhatsApp' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Prévenir le client' })).not.toBeInTheDocument()
   })
 })

@@ -5,15 +5,18 @@
 // n'en ajoute jamais un.
 import { Card, Badge } from '../../ui'
 import { formatMAD } from '../../lib/format'
-import { whatsappUrl, mapsUrl } from './visiteHelpers'
+import { mapsUrl } from './visiteHelpers'
 import { STATUT_DEVIS_LABELS } from '../../features/ventes/devisStatuts'
 
 // QJR654 — la table unique (devisStatuts.js).
 const STATUT_DEVIS_LABEL = STATUT_DEVIS_LABELS
 
-export default function VisiteClientDevisPanel({ clientPanel, devis }) {
+// AVIS56 — `onWhatsapp` ouvre les messages rédigés (dialogue) : plus de wa.me nu.
+// AVIS57 — liens de contact ≥ 48 px de haut.
+export default function VisiteClientDevisPanel({ clientPanel, devis, onWhatsapp }) {
   if (!clientPanel) return null
-  const wa = whatsappUrl(clientPanel.whatsapp)
+  const joignable = !!(clientPanel.whatsapp || clientPanel.telephone)
+  const lien = 'inline-flex min-h-12 items-center text-primary underline'
   const maps = mapsUrl(clientPanel.gps_lat, clientPanel.gps_lng)
 
   return (
@@ -22,19 +25,19 @@ export default function VisiteClientDevisPanel({ clientPanel, devis }) {
       <p className="text-muted-foreground">
         {[clientPanel.adresse, clientPanel.ville].filter(Boolean).join(', ')}
       </p>
-      <div className="mt-2 flex flex-wrap gap-3">
+      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
         {clientPanel.telephone && (
-          <a href={`tel:${clientPanel.telephone}`} className="text-primary underline">
+          <a href={`tel:${clientPanel.telephone}`} className={lien}>
             {clientPanel.telephone}
           </a>
         )}
-        {wa && (
-          <a href={wa} target="_blank" rel="noreferrer" className="text-primary underline">
+        {joignable && onWhatsapp && (
+          <button type="button" className={lien} onClick={onWhatsapp}>
             WhatsApp
-          </a>
+          </button>
         )}
         {maps && (
-          <a href={maps} target="_blank" rel="noreferrer" className="text-primary underline">
+          <a href={maps} target="_blank" rel="noreferrer" className={lien}>
             Itinéraire
           </a>
         )}

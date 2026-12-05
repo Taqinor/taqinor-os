@@ -22,6 +22,7 @@ import visitesApi from '../../api/visitesApi'
 import PageHeader from '../../components/layout/PageHeader'
 import { Button, Card, Badge, Spinner, EmptyState } from '../../ui'
 import { toast } from '../../ui/confirm'
+import MessageVisiteDialog from '../../features/crm/relances/MessageVisiteDialog'
 import { lireToutesLesPages } from '../../utils/fetchAllPages'
 import {
   STATUT_VISITE_LABEL, geoUrl, mapsUrl, heureServeur, libelleCreneau, etapeTerrain,
@@ -84,6 +85,10 @@ export default function MaJourneePage() {
   const [vue, setVue] = useState('jour')
   const [semaine, setSemaine] = useState(null)
   const [semaineErreur, setSemaineErreur] = useState(null)
+  // AVIS56 (D-VIS-3) — « Prévenir le client » : visites dont « En route » a
+  // abouti (en ligne ou en file) ; `message` = dialogue ouvert {leadId, visiteId}.
+  const [parti, setParti] = useState({})
+  const [message, setMessage] = useState(null)
 
   const load = useCallback(() => {
     setLoading(true)
@@ -140,12 +145,30 @@ export default function MaJourneePage() {
       } else {
         appliquer(visite.id, res.data)
       }
+      if (etape === 'route') setParti((p) => ({ ...p, [visite.id]: true }))
     } catch {
       toast.error(etape === 'route'
         ? 'Impossible d’enregistrer le départ.'
         : 'Impossible d’enregistrer l’arrivée.')
     } finally {
       setEnVol(null)
+    }
+  }
+
+  // AVIS56 — l'identité du lead et le numéro ne sont pas dans la ligne de la
+  // journée : on lit l'agrégat de la visite au toucher (un seul appel), puis
+  // le dialogue sert les textes rédigés. Sans numéro : on le dit, rien d'inventé.
+  const prevenir = async (visite) => {
+    try {
+      const res = await visitesApi.getVisite(visite.id)
+      const cp = res.data?.client_panel ?? {}
+      if (!res.data?.lead || !(cp.whatsapp || cp.telephone)) {
+        toast.error('Aucun numéro pour ce client — impossible de le prévenir.')
+        return
+      }
+      setMessage({ leadId: res.data.lead, visiteId: visite.id })
+    } catch {
+      toast.error('Messages indisponibles pour le moment — réessayez avec du réseau.')
     }
   }
 
@@ -288,6 +311,16 @@ export default function MaJourneePage() {
                             Arrivé
                           </Button>
                         )}
+                        {parti[v.id] && etape === 'arrivee' && (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            className="min-h-12"
+                            onClick={() => prevenir(v)}
+                          >
+                            Prévenir le client
+                          </Button>
+                        )}
                         <Button
                           type="button"
                           variant={etape === 'terminer' ? 'default' : 'outline'}
@@ -326,6 +359,12 @@ export default function MaJourneePage() {
             </ul>
           )}
         </>
+      )}
+      {message && (
+        <MessageVisiteDialog
+          leadId={message.leadId} visiteId={message.visiteId} type="en_route"
+          open onOpenChange={(o) => { if (!o) setMessage(null) }}
+        />
       )}
     </div>
   )

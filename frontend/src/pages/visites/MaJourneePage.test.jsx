@@ -26,6 +26,7 @@ const demarrerRouteVisite = vi.fn()
 const arriverVisite = vi.fn()
 const getVisites = vi.fn()
 const getVisitesResume = vi.fn()
+const getVisite = vi.fn()
 const naviguer = vi.fn()
 
 vi.mock('react-router-dom', async (importOriginal) => ({
@@ -38,9 +39,17 @@ vi.mock('../../api/visitesApi', () => ({
     getMaJournee: (...a) => getMaJournee(...a),
     getVisites: (...a) => getVisites(...a),
     getVisitesResume: (...a) => getVisitesResume(...a),
+    getVisite: (...a) => getVisite(...a),
     demarrerRouteVisite: (...a) => demarrerRouteVisite(...a),
     arriverVisite: (...a) => arriverVisite(...a),
   },
+}))
+
+// AVIS56 — le dialogue est monté tel quel ailleurs : ici, qui l'ouvre et avec quoi.
+vi.mock('../../features/crm/relances/MessageVisiteDialog', () => ({
+  default: (p) => (p.open
+    ? <div data-testid="dialogue-message" data-visite={p.visiteId} data-lead={p.leadId} data-type={p.type} />
+    : null),
 }))
 
 import MaJourneePage from './MaJourneePage'
@@ -240,11 +249,47 @@ describe('MaJourneePage — AVIS23 (gestes, tri, semaine)', () => {
 
   it('« Semaine » sans la forme courte (serveur plus ancien) : visites listées sans heure', async () => {
     const user = userEvent.setup()
-    getVisites.mockResolvedValue({ data: [{ ...V, date_prevue: '2026-09-14' }] })
+    // L'agrégat actuel sert déjà l'heure : « serveur plus ancien » = ligne sans heure.
+    getVisites.mockResolvedValue({ data: [{ ...V, date_prevue: '2026-09-14', heure_debut: null, duree_minutes: null }] })
     getVisitesResume.mockRejectedValue(Object.assign(new Error('404'), { response: { status: 404 } }))
     rendre()
     await screen.findByText('Client Démo')
     await user.click(screen.getByRole('button', { name: 'Semaine' }))
     expect(await screen.findByTestId('semaine-2026-09-14')).toHaveTextContent('sans heure')
+  })
+})
+
+describe('MaJourneePage — AVIS56 (prévenir le client au geste En route)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    getMaJournee.mockResolvedValue(reponseContrat('visites', 'ma_journee'))
+    demarrerRouteVisite.mockResolvedValue({
+      data: { ...JOURNEE.visites[0], en_route_le: '2026-09-14T08:12:00Z' },
+    })
+  })
+
+  it('aucun bouton avant « En route » ; après, « Prévenir le client » ouvre le dialogue en_route', async () => {
+    getVisite.mockResolvedValue({ data: { id: 7, lead: 118, client_panel: { telephone: '+212600000000', whatsapp: '' } } })
+    const user = userEvent.setup()
+    rendre()
+    await screen.findByText('Client Démo')
+    expect(screen.queryByRole('button', { name: 'Prévenir le client' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'En route' }))
+    await user.click(await screen.findByRole('button', { name: 'Prévenir le client' }))
+    const d = await screen.findByTestId('dialogue-message')
+    expect(d).toHaveAttribute('data-visite', '7')
+    expect(d).toHaveAttribute('data-lead', '118')
+    expect(d).toHaveAttribute('data-type', 'en_route')
+  })
+
+  it('sans numéro : pas de dialogue (rien d’inventé)', async () => {
+    getVisite.mockResolvedValue({ data: { id: 7, lead: 118, client_panel: { telephone: '', whatsapp: '' } } })
+    const user = userEvent.setup()
+    rendre()
+    await screen.findByText('Client Démo')
+    await user.click(screen.getByRole('button', { name: 'En route' }))
+    await user.click(await screen.findByRole('button', { name: 'Prévenir le client' }))
+    await waitFor(() => expect(getVisite).toHaveBeenCalledWith(7))
+    expect(screen.queryByTestId('dialogue-message')).not.toBeInTheDocument()
   })
 })
