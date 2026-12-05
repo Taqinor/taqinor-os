@@ -230,14 +230,26 @@ class ConventionFaceTest(SimpleTestCase):
             self.assertEqual(pan['azimut_deg'], 180.0)
 
     def test_simulation_rangee_avant_servie_perimee(self):
-        from .test_acal_empreinte_simulation import _pivot_simule, _servi
+        from .test_acal_empreinte_simulation import _servi, _simuler
 
-        # Rangée au niveau 14, servie au niveau 15 : périmée.
+        # Un champ au sol rangé au niveau 14, servi au niveau 15 : périmé.
         with _au_niveau_14():
-            pivot = _pivot_simule()
+            pivot = _pivot_avec_surface()
+            _simuler(pivot)
             self.assertFalse(_servi(pivot)['simulation_perimee'])
         with _au_niveau_15():
             self.assertTrue(_servi(pivot)['simulation_perimee'])
+
+    def test_toit_seul_range_avant_reste_servi(self):
+        """Sans surface de pose, les deux lectures simulent la même chose : la
+        bascule ne périme pas la simulation d'un toit seul (sa perte
+        d'ombrage reste servie au devis)."""
+        from .test_acal_empreinte_simulation import _pivot_simule, _servi
+
+        with _au_niveau_14():
+            pivot = _pivot_simule()
+        with _au_niveau_15():
+            self.assertFalse(_servi(pivot)['simulation_perimee'])
 
 
 def _pivot_avec_surface(regles_du_devis=None):

@@ -870,6 +870,19 @@ def face_saisie_du_calepinage(calepinage):
     return request_cache.memoize(('calepinage.face_saisie_du_devis', company_id, devis_id), _lire)
 
 
+def face_comptee_dans_l_empreinte(calepinage, document):
+    """ACAL921 (point C) — la clé ``azimut_de_face`` de l'empreinte de simulation : la face lue
+    du DEVIS (:func:`face_saisie_du_calepinage`), seulement si ``document`` porte une surface de
+    pose avec un ``rowAzimuthDeg`` (la seule valeur que les deux lectures lisent autrement). Un
+    toit seul se simule à l'identique sous les deux lectures : la bascule ne périme pas sa
+    simulation (ni sa perte d'ombrage servie au devis), et le devis n'est pas relu."""
+    surfaces = document.get('poseSurfaces') if isinstance(document, dict) else None
+    if not any(isinstance(surface, dict) and surface.get('rowAzimuthDeg') is not None
+               for surface in (surfaces if isinstance(surfaces, list) else ())):
+        return False
+    return face_saisie_du_calepinage(calepinage)
+
+
 def au_niveau_du_devis(fonction):
     """ACAL921 (point C) — décore un point d'entrée ``fonction(calepinage, …)``
     de la simulation : toute lecture de ``pans_du_document`` faite dedans (production,

@@ -620,7 +620,7 @@ def empreinte_simulation(calepinage, *, document, donnees, materiel,
 
     from .batterie import heures_tarif_societe
     from .electrique import _options_entree
-    from .layout import empreinte_document, face_saisie_du_calepinage
+    from .layout import empreinte_document, face_comptee_dans_l_empreinte
     from . import limites_livraison as _limites
     from .raccordement import saisie_du_calepinage
 
@@ -634,9 +634,9 @@ def empreinte_simulation(calepinage, *, document, donnees, materiel,
             site[cle] = round(float(site[cle]), 5)
     charge = {
         'version_simulation': VERSION_SIMULATION,
-        # ACAL921 (point C) — la lecture de face du DEVIS porté : un devis
-        # de niveau 14 ne voit pas sa simulation périmée par la bascule.
-        **({'azimut_de_face': True} if face_saisie_du_calepinage(calepinage) else {}),
+        # ACAL921 (point C) — la lecture de face du DEVIS porté, si une surface de pose la lit :
+        # un devis de niveau 14, ou un toit seul, ne voit pas sa simulation périmée par la bascule.
+        **({'azimut_de_face': True} if face_comptee_dans_l_empreinte(calepinage, document) else {}),
         'document': empreinte_document(document),
         # Les postes STOCKÉS, tels quels : l'empreinte constate un changement,
         # elle ne valide pas (un poste devenu illisible ne fait pas tomber
