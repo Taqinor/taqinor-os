@@ -332,6 +332,30 @@ class OnduleurDeLOriginalTest(SimpleTestCase):
         resultat = {'entree_electrique': {'onduleur_produit': 5}}
         self.assertEqual(self._copier(self._original(resultat), lead_cible=9), resultat)
 
+    def test_copie_d_une_copie_l_onduleur_repris_reste_repris(self):
+        """Critique lot 21-e (C2, D-ACAL-205) — la copie B d'une copie A dont l'onduleur était lui-même
+        repris le porte MARQUÉ « repris » (provenance : A), quel que soit le lead : il est jugé « s'il
+        convient », jamais imposé comme une désignation. Un onduleur désigné à la main sur A reste recopié
+        sans marqueur (comportement de la première copie, inchangé)."""
+        from apps.calepinage.services.variantes import (
+            CLE_ONDULEUR_REPRIS, onduleur_designe_a_la_main, onduleur_repris_valide)
+
+        copie_a = self._copier(self._original(lead_id=None), lead_cible=None)
+        self.assertEqual(copie_a[CLE_ONDULEUR_REPRIS], {'calepinage': 11, 'onduleur_produit': 42})
+        source = Calepinage(pk=12, lead_id=3, resultat=copie_a)
+        for lead_cible in (9, 3, None):
+            with self.subTest(lead_cible=lead_cible):
+                copie_b = self._copier(source, lead_cible=lead_cible)
+                self.assertEqual(copie_b['entree_electrique']['onduleur_produit'], 42)
+                self.assertEqual(copie_b[CLE_ONDULEUR_REPRIS], {'calepinage': 12, 'onduleur_produit': 42})
+                self.assertIsNotNone(onduleur_repris_valide(copie_b))
+                self.assertFalse(onduleur_designe_a_la_main(Calepinage(pk=13, resultat=copie_b)))
+        # A puis un choix à la main (autre onduleur) : le marqueur de A est caduc, B porte une désignation.
+        a_la_main = dict(copie_a, entree_electrique=dict(copie_a['entree_electrique'], onduleur_produit=5))
+        copie_b = self._copier(Calepinage(pk=12, lead_id=3, resultat=a_la_main), lead_cible=9)
+        self.assertNotIn(CLE_ONDULEUR_REPRIS, copie_b)
+        self.assertEqual(copie_b['entree_electrique']['onduleur_produit'], 5)
+
     def test_onduleur_non_resolu_rien_n_est_invente(self):
         from unittest import mock
 
