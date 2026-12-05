@@ -261,6 +261,19 @@ describe('PretAEnvoyer par étape — quinze contrôles sans défilement interne
     expect(groupes.style.height).toBe('')
     expect(groupes.style.maxHeight).toBe('')
   })
+
+  it('ACAL901 — « Non vérifiable » (compatibilité du matériel) reste déplié, hors « Autres contrôles », avec la fiche nommée', async () => {
+    const cause = 'fiche de la BATTERIE « Batterie 16 kWh » : tension nominale inconnue'
+    const compat = { ...ligne(modeleInfo, 'compatibilite_equipements'), valeur_texte: 'Non vérifiable', cause }
+    calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue(servi([
+      ...quinze().filter((c) => c.code !== 'compatibilite_equipements'), compat]))
+    monter({ calepinageId: 302, groupes: true })
+    const groupe = await screen.findByTestId('cal-pret-groupe-electrique')
+    const reste = within(groupe).getByText(/^Autres contrôles/).closest('details')
+    expect(codesAffiches(reste)).not.toContain('compatibilite_equipements')
+    expect(codesAffiches(groupe.querySelector('ul'))).toContain('compatibilite_equipements')
+    expect(groupe.textContent).toContain('Non vérifiable')
+  })
 })
 
 describe('PretAEnvoyer — « Régler » mène à un écran qui existe (ACAL1703)', () => {

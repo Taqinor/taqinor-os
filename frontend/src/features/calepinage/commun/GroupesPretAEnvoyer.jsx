@@ -241,6 +241,9 @@ function Ligne({ controle, onRegler }) {
 }
 
 const estPoint = (c) => c.etat === 'a_regler' || c.etat === 'bloquant'
+/* ACAL901 — « Non vérifiable » (état `info`) sur la compatibilité du matériel : la fiche à compléter est nommée
+   dans sa cause ; la ligne reste à l'écran, jamais rangée dans « Autres contrôles » avec les bons. */
+const estVisible = (c) => estPoint(c) || (c.code === 'compatibilite_equipements' && c.etat === 'info')
 
 /* ACAL1725 — un groupe qui porte un point à régler reste déplié (ses points d'abord) ; un groupe SANS point se
    replie sur UNE ligne « Électrique — 4 bons » (ses contrôles restent là, un clic les ouvre) : les quinze
@@ -270,11 +273,11 @@ function Repliable({ titre, controles, onRegler, className = '', ...props }) {
 function Groupe({ groupe, onRegler, serre = false }) {
   const rangees = rangerControles(groupe.controles)
   const testid = `cal-pret-groupe-${groupe.cle}`
-  if (!rangees.some(estPoint)) {
+  if (!rangees.some(estVisible)) {
     return <Repliable titre={groupe.libelle} controles={rangees} onRegler={onRegler} className="cdoc-groupe" data-testid={testid} />
   }
-  const visibles = serre ? rangees.filter(estPoint) : rangees
-  const reste = serre ? rangees.filter((c) => !estPoint(c)) : []
+  const visibles = serre ? rangees.filter(estVisible) : rangees
+  const reste = serre ? rangees.filter((c) => !estVisible(c)) : []
   return (
     <div className="cdoc-groupe" data-testid={testid}>
       <h3 className="cdoc-groupe-titre">{groupe.libelle}</h3>

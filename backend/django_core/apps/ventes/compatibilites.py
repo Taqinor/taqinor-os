@@ -428,8 +428,9 @@ def verdict_batterie_onduleur(batterie, onduleur):
     if plage is None:
         return _verdict(
             STATUT_INCONNU,
-            ["plage de tension batterie (V) non déclarée par l'onduleur — "
-             'complétez sa fiche pour trancher'])
+            ["fiche de l'ONDULEUR %s : plage de tension batterie (V) non "
+             "déclarée — complétez la fiche de l'onduleur pour trancher"
+             % _nom_fiche(onduleur)])
     v_min, v_max = plage
     if v_max <= 0:
         return _verdict(
@@ -448,8 +449,9 @@ def verdict_batterie_onduleur(batterie, onduleur):
     if tension is None or tension <= 0:
         return _verdict(
             STATUT_INCONNU,
-            ['tension nominale inconnue (fiche technique sans « %s ») — '
-             'complétez la fiche pour trancher' % libelle_tension])
+            ['fiche de la BATTERIE %s : tension nominale inconnue (fiche '
+             'technique sans « %s ») — complétez la fiche de la batterie '
+             'pour trancher' % (_nom_fiche(batterie), libelle_tension)])
     if _batterie_compatible(batterie, plage):
         return _verdict(
             STATUT_COMPATIBLE, [],
@@ -459,6 +461,12 @@ def verdict_batterie_onduleur(batterie, onduleur):
         STATUT_INCOMPATIBLE,
         ['tension nominale %s hors de la plage batterie %s-%s V de l\'onduleur'
          % (fr_v(tension), _v_txt(v_min), _v_txt(v_max))])
+
+
+def _nom_fiche(produit):
+    """« Nom » entre guillemets : la fiche à compléter se reconnaît à son produit."""
+    nom = (getattr(produit, 'nom', '') or '').strip()
+    return '« %s »' % nom if nom else '(sans nom)'
 
 
 def _v_txt(volts):
