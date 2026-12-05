@@ -160,4 +160,13 @@ describe('ACAL547 — la carte « Couvre le besoin »', () => {
     expect(phraseCouvertureMax(r, 99)).toBe('Aucune pose ne couvre le besoin (estimation) : le toit donne au plus 92 % (26 panneaux).');
     expect(phraseCouvertureMax(r)).toContain('au plus 92 %'); // appel d’avant (site public) : inchangé
   });
+
+  it('lot 14 — en ERP, un seul chiffre par valeur : la couverture SERVIE de la pose, jamais l’estimation à côté', () => {
+    const r = balayage(ligne(20, 70), ligne(26, 92));
+    expect(phraseCouvertureMax(r, 0, { pct: 68.1, panneaux: 26 })).toBe('Aucune pose ne couvre le besoin : le toit donne au plus 68 % (26 panneaux).');
+    const sansServie = phraseCouvertureMax(r, 0, { pct: null, panneaux: 26 });
+    expect(sansServie).toBe('Aucune pose ne couvre le besoin, même au maximum du toit (26 panneaux).');
+    expect(phraseCouvertureMax(r, 0, { pct: 68.1, panneaux: 20 })).not.toMatch(/%/); // la servie d’une autre pose : aucun pourcentage
+    expect(phraseCouvertureMax(r, 0, { pct: 104, panneaux: 26 })).toBeNull(); // la servie couvre : pas de « aucune pose »
+  });
 });

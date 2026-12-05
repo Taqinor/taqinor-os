@@ -43,6 +43,7 @@ from ..services.electrique import (
     entree_electrique_servie, entree_stockee, evaluation_electrique,
     resultat_calepinage, verdict_publiable, _valider_produits_designes,
 )
+from ..services.pret_a_envoyer import points_a_regler
 from ..services.protections import DecisionInvalide
 from ..services.rapport.champs_lisibles import avec_motifs_lisibles
 from ..services.terre import TerreInvalide
@@ -67,19 +68,6 @@ _BORNES_TEMPERATURE = _bornes_temperature()
 
 _FORME_RESULTAT = forme_du_contrat(
     'CalepinageResultatServi', 'calepinage_resultat.json')
-
-
-def _points_du_rail(calepinage, publication):
-    """ACAL1937 — le nombre de points « à régler » que dit le rail de l'étape Électrique
-    (``pret-a-envoyer/?etape=electrique``), pour que le Verdict dise le même ; ``None`` quand
-    il n'y a rien à compter (pas de publication, ou dossier non « à compléter »)."""
-    if not publication or publication.get('etat') != 'a_completer':
-        return None
-    from ..services import pret_a_envoyer as controles
-    from .pret_a_envoyer import PRODUCTEURS_PAR_ETAPE  # import tardif : ce module est chargé avant la vue
-
-    lu = controles.agreger(calepinage, PRODUCTEURS_PAR_ETAPE['electrique'], etape='electrique')
-    return (lu['nombre_a_regler'] + lu['nombre_bloquants']) or None
 
 
 class ElectriqueActionsMixin:
@@ -347,8 +335,11 @@ class ElectriqueActionsMixin:
 
             publication = (None if (layout is not None or entree is not None)
                            else verdict_publiable(calepinage))
-            evaluation[CLE_PUBLICATION] = synthese_de_publication(
-                publication, _points_du_rail(calepinage, publication))
+            # ACAL934 / ACAL1937 — UN nombre de points : la racine dit celui de la publication.
+            points = points_a_regler(calepinage, publication)
+            evaluation[CLE_PUBLICATION] = synthese_de_publication(publication, points)
+            if publication is not None and evaluation.get('etat') == publication['etat']:
+                evaluation['points'] = points
             return Response(evaluation)
         except (EntreeInvalide, *_REFUS_DE_LECTURE) as refus:
             introuvable = getattr(refus, 'introuvable', False)

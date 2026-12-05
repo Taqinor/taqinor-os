@@ -139,6 +139,9 @@ describe('Approbation (CALX349) — décider, avec le code', () => {
     await screen.findByTestId('calx349-erreur-motif')
     expect(screen.getByTestId('calx349-erreur-motif'))
       .toHaveTextContent('exige un motif')
+    // ACAL1424 — lisible sur fond blanc : la couleur d'erreur du design, pas le rose pâle.
+    expect(screen.getByTestId('calx349-erreur-motif')).toHaveClass('text-destructive')
+    expect(screen.getByTestId('calx349-erreur-motif')).not.toHaveClass('text-red-300')
     expect(screen.queryByTestId('calx349-bandeau')).toBeNull()
     expect(screen.getAllByText(/exige un motif/)).toHaveLength(1)
   })

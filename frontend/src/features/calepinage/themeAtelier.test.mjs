@@ -444,3 +444,11 @@ test('ACAL1807 : téléphone, puce d’une rangée (phrase tronquée sur une lig
   assert.ok(statut.some((s) => s['white-space'] === 'nowrap' && s['text-overflow'] === 'ellipsis'), 'pastille sur une ligne')
   assert.ok(statut.some((s) => s.top === '88px'), 'pastille sous la bande de chiffres')
 })
+
+test('ACAL1292 : la feuille « Avancé » se pose sous la barre ET le bandeau d’alertes, hors du contexte d’empilement du panneau', () => {
+  const coque = regles(feuille('calepinage/50-coque-atelier.css')).find((r) => r.sel === ".cal-coque[data-feuille='1'] .cal-coque-avance:not([hidden])")
+  assert.ok(declarations(coque.corps).top.startsWith('var(--cal-libre-haut,'), 'top = barre + alertes')
+  const bureau = blocMedia(feuille('calepinage/56-coque-responsive.css'), '@media (min-width: 640px)')
+  const panneau = bureau.find((r) => r.sel === ".cal-coque[data-feuille='1'] .cal-panneau-etape")
+  assert.equal(declarations(panneau.corps)['z-index'], 'auto')
+})

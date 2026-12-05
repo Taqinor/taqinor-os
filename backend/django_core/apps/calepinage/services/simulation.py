@@ -910,13 +910,9 @@ def recalculer_simulations_societe(company, user, *,
         ``plafond`` travaux par appel ; ``reste`` compte ceux à relancer par
         un nouvel appel.
     """
-    from core.jobs import submit
-
     from ..selectors import calepinages_visibles, liste_calepinages
-    from ..tasks import (
-        KIND_CALEPINAGE, NATURE_SIMULATION,
-        simuler_calepinage as tache_de_simulation,
-    )
+    from ..tasks import NATURE_SIMULATION, soumettre_sur_calepinage
+    from ..tasks import simuler_calepinage as tache_de_simulation
 
     from .verrou import est_verrouille
 
@@ -930,9 +926,10 @@ def recalculer_simulations_societe(company, user, *,
             candidats.append(calepinage.pk)
     jobs = []
     for calepinage_id in candidats[:plafond]:
-        job = submit(KIND_CALEPINAGE, tache_de_simulation, company=company,
-                     user=user, calepinage_id=calepinage_id,
-                     nature=NATURE_SIMULATION, forcer=False)
+        job = soumettre_sur_calepinage(
+            tache_de_simulation, company=company,
+            user=user, calepinage_id=calepinage_id,
+            nature=NATURE_SIMULATION, forcer=False)
         jobs.append({'calepinage': calepinage_id, 'job_id': job.pk})
     # ACAL1247 (D-ALEC-4) — le travail vaut pour toute la société ; la réponse
     # ne nomme que ce que le rôle de l'appelant lit, un compte pour le reste.

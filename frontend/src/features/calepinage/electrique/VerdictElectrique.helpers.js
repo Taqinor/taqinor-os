@@ -16,7 +16,7 @@ export const STATUTS = {
   bloquant: { libelle: 'Bloquant', ton: 'danger', refuse: true },
   sans_source: { libelle: 'Sans provenance', ton: 'outline', refuse: true },
   alerte: { libelle: 'À surveiller', ton: 'warning', refuse: false },
-  non_verifiable: { libelle: 'Non vérifiable', ton: 'info', refuse: false },
+  non_verifiable: { libelle: LIBELLE_OMIS, ton: 'info', refuse: false },
   omis: { libelle: LIBELLE_OMIS, ton: 'neutral', refuse: false },
   ok: { libelle: 'Conforme', ton: 'success', refuse: false },
 }

@@ -978,6 +978,44 @@ describe('Coque au téléphone — lien Expert vers un onglet (ACAL1815)', () =>
   })
 })
 
+/* ACAL1292 — en Guidé, la feuille « Avancé » porte les réglages de tracé ; chaque bouton clique le contrôle d'origine. */
+describe('Coque guidée — feuille « Avancé » : réglages de tracé (ACAL1292)', () => {
+  it('quatre réglages ; un clic bascule le contrôle du constructeur et relit son état', async () => {
+    calepinageApi.calepinages.parcours.mockResolvedValue({ data: { etapes: [], manque: [] } })
+    calepinageApi.calepinages.get.mockResolvedValue({ data: {} })
+    calepinageApi.calepinages.resultat.mockResolvedValue(lecture({ ...COMPLET(), simulation_perimee: false }))
+    const origine = document.createElement('div') // les puces posées par le constructeur (mapDraw.ts), masquées en Guidé
+    origine.innerHTML = '<button id="rp9-snap-angle" aria-pressed="false"></button><button id="rp9-snap-zones" aria-pressed="true"></button>'
+      + '<button id="rp9-grille-chip" aria-pressed="false"></button><select id="rp9-grille-axe"><option value="">Nord vrai</option><option value="a1">Pan 1</option></select>'
+    document.body.appendChild(origine)
+    ;['rp9-snap-angle', 'rp9-snap-zones', 'rp9-grille-chip'].forEach((id) => document.getElementById(id).addEventListener('click', (e) => {
+      e.currentTarget.setAttribute('aria-pressed', String(e.currentTarget.getAttribute('aria-pressed') !== 'true'))
+    }))
+    document.getElementById('rp9-grille-axe').value = 'a1'
+    render(
+      <MemoryRouter initialEntries={['/calepinage/1']}>
+        <Routes><Route path="/calepinage/:id" element={(
+          <CoqueAtelier calepinageId={1} titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }}
+            enregistrement={{ libelle: 'Enregistrer le calepinage', enregistreLe: null }} />
+        )} /></Routes>
+      </MemoryRouter>,
+    )
+    fireEvent.click(await screen.findByTestId('cal-rail-avance'))
+    const trace = within(await screen.findByRole('dialog', { name: 'Avancé' })).getByRole('group', { name: 'Tracé' })
+    expect(within(trace).getAllByRole('button').map((b) => b.textContent)).toEqual(['Angles droits', 'Aimanter aux pans', 'Grille', 'Nord vrai'])
+    expect(within(trace).getByRole('button', { name: 'Aimanter aux pans' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(within(trace).getByRole('button', { name: 'Angles droits' }))
+    expect(document.getElementById('rp9-snap-angle')).toHaveAttribute('aria-pressed', 'true')
+    expect(within(trace).getByRole('button', { name: 'Angles droits' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(within(trace).getByRole('button', { name: 'Grille' }))
+    expect(document.getElementById('rp9-grille-chip')).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(within(trace).getByRole('button', { name: 'Nord vrai' }))
+    expect(document.getElementById('rp9-grille-axe').value).toBe('')
+    expect(within(trace).getByRole('button', { name: 'Nord vrai' })).toHaveAttribute('aria-pressed', 'true')
+    origine.remove()
+  })
+})
+
 describe('Étape Résultats — calcul à refaire (simulation périmée)', () => {
   it('même mise en page, titre « Calcul à refaire », bouton de relance, aucun bandeau en plus', async () => {
     rendreAvec(PERIME())

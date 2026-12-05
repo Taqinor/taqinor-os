@@ -144,6 +144,9 @@ test('MB3: plus AUCUN z-index en dur dans index.css (hormis l\'exception locale 
     // Seule exception tolérée : la sticky `.pp-cat` (z-index:1), locale au
     // contexte d'empilement propre de .pp-pop (ne participe pas au barème global).
     if (val === '1') continue
+    // Le mot-clé `auto` n'est pas un nombre magique : il RETIRE un palier (l'élément ne crée plus de
+    // contexte d'empilement), il n'en invente aucun.
+    if (val === 'auto') continue
     offenders.push(val)
   }
   assert.deepEqual(offenders, [], `z-index en dur restants (à tokeniser) : ${offenders.join(', ')}`)

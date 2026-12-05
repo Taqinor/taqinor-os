@@ -163,6 +163,19 @@ class ConceptionReelle(BaseConceptionReelle):
             self.assertIn('stroke="%s"' % couleur, svg)
             self.assertIn('Chaîne %d' % numero, svg)
 
+    def test_la_legende_suit_le_numero_de_chaine(self):
+        """ACAL1337 — une affectation servie qui commence par la chaîne 2 : la légende
+        dit « Chaîne 1 » avant « Chaîne 2 », chaque chaîne garde SA couleur."""
+        from apps.calepinage.services import sld
+
+        lignes = [{'chaine': 2, 'couleur_chaine': '#c2410c'},
+                  {'chaine': None, 'couleur_chaine': None},
+                  {'chaine': 1, 'couleur_chaine': '#1d4ed8'},
+                  {'chaine': 2, 'couleur_chaine': '#c2410c'}]
+        with mock.patch.object(sld, '_lignes_d_affectation', return_value=lignes):
+            couleurs = sld._couleurs_des_chaines(None, {})
+        self.assertEqual(couleurs, (('Chaîne 1', '#1d4ed8'), ('Chaîne 2', '#c2410c')))
+
     def test_schema_electrique_chaines_reelles_sans_ecriture(self):
         """SCHEL-B2 — la 7e clé : les chaînes de l'affectation SERVIE, colorées
         par la palette du noyau ; la lecture n'écrit rien (empreinte rangée et

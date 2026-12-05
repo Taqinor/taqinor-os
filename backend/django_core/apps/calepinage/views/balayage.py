@@ -108,9 +108,7 @@ _AXES_RESSERRES = {EXTENSION_CORPS_RESSERRE: {
 def balayage(self, request, pk=None):
     """ACAL468 — ``POST /calepinages/<pk>/balayage/`` : le balayage
     inclinaison × azimut d'un pan libre, en tâche de fond."""
-    from core.jobs import submit
-
-    from ..tasks import KIND_CALEPINAGE, NATURE_BALAYAGE, balayer_calepinage
+    from ..tasks import NATURE_BALAYAGE, balayer_calepinage, soumettre_sur_calepinage
 
     calepinage = self.get_object()  # borné société par get_queryset
     corps = request.data if isinstance(request.data, dict) else {}
@@ -125,11 +123,12 @@ def balayage(self, request, pk=None):
                         status=(status.HTTP_400_BAD_REQUEST if refus.forme
                                 else status.HTTP_409_CONFLICT))
     if objectif:
-        job = submit(KIND_CALEPINAGE, balayer_calepinage,
-                     company=calepinage.company, user=request.user,
-                     calepinage_id=calepinage.pk,
-                     corps={'objectif': corps['objectif']},
-                     nature=NATURE_BALAYAGE)
+        job = soumettre_sur_calepinage(
+            balayer_calepinage,
+            company=calepinage.company, user=request.user,
+            calepinage_id=calepinage.pk,
+            corps={'objectif': corps['objectif']},
+            nature=NATURE_BALAYAGE)
         return Response(accuse_de_balayage(job),
                         status=status.HTTP_202_ACCEPTED)
     # Les refus nommés de la simulation, AVANT la file : une tâche vouée à
@@ -141,12 +140,13 @@ def balayage(self, request, pk=None):
     except SimulationRefusee as refus:
         return Response({refus.champ or 'simulation': [refus.motif]},
                         status=status.HTTP_409_CONFLICT)
-    job = submit(KIND_CALEPINAGE, balayer_calepinage,
-                 company=calepinage.company, user=request.user,
-                 calepinage_id=calepinage.pk, corps={
-                     'pan': corps.get('pan'), 'axes': corps.get('axes'),
-                     'critere': corps.get('critere')},
-                 nature=NATURE_BALAYAGE)
+    job = soumettre_sur_calepinage(
+        balayer_calepinage,
+        company=calepinage.company, user=request.user,
+        calepinage_id=calepinage.pk, corps={
+            'pan': corps.get('pan'), 'axes': corps.get('axes'),
+            'critere': corps.get('critere')},
+        nature=NATURE_BALAYAGE)
     return Response(accuse_de_balayage(job), status=status.HTTP_202_ACCEPTED)
 
 

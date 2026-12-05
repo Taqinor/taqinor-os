@@ -41,6 +41,8 @@ scopé, exactement comme le fait ``TenantMixin`` pour les listes.
 
 ``core`` reste FONDATION : aucun import d'app métier ici.
 """
+import re
+
 from django.core.exceptions import FieldDoesNotExist
 from django.db import models
 from drf_spectacular.utils import extend_schema_field, extend_schema_serializer
@@ -1027,8 +1029,23 @@ class TenantUsageSnapshotSerializer(CompanyScopedRelationsMixin, serializers.Mod
         read_only_fields = fields
 
 
+#: ACAL1247 — clé de CACHE interne d'un job (``<domaine>:job:<id>[...]``), pas
+#: un livrable : jamais servie par ``core/jobs-status/``.
+_CLE_JOB_INTERNE = re.compile(r'^[\w.-]+:job:')
+#: … et clé portant une CIBLE métier (``<domaine>:job:<id>:<type>:<id>``) : le
+#: lanceur peut ne plus avoir la portée sur la cible — motif d'échec neutre.
+_CLE_JOB_CIBLE = re.compile(r'^[\w.-]+:job:\d+:[\w.-]+:\d+$')
+MOTIF_ECHEC_NEUTRE = 'Le calcul a échoué.'
+
+
 class BackgroundJobSerializer(CompanyScopedRelationsMixin, serializers.ModelSerializer):
-    """NTPLT29 — sortie lecture seule d'un job de fond avec progression."""
+    """NTPLT29 — sortie lecture seule d'un job de fond avec progression.
+
+    ACAL1247 — ``result_file_key`` n'est servi que s'il désigne un livrable
+    (clé MinIO) : une clé de cache interne « …:job:… » sort vide. Le motif
+    d'échec d'un job dont la clé porte une cible métier (ex. un calepinage
+    recalculé hors de la portée du rôle) sort neutre : le détail reste derrière
+    la vue métier, qui juge la portée (``core`` n'importe aucune app)."""
 
     class Meta:
         model = BackgroundJob
@@ -1037,6 +1054,15 @@ class BackgroundJobSerializer(CompanyScopedRelationsMixin, serializers.ModelSeri
             'message_erreur', 'created_at', 'updated_at',
         ]
         read_only_fields = fields
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        cle = data.get('result_file_key') or ''
+        if _CLE_JOB_INTERNE.match(cle):
+            data['result_file_key'] = ''
+            if _CLE_JOB_CIBLE.match(cle) and data.get('message_erreur'):
+                data['message_erreur'] = MOTIF_ECHEC_NEUTRE
+        return data
 
 
 class OutboxEventSerializer(CompanyScopedRelationsMixin, serializers.ModelSerializer):

@@ -512,6 +512,22 @@ describe('Raccordement — limitation de l’injection (ACAL1188)', () => {
       .toHaveTextContent('Dispositif non valide.')
   })
 
+  it('ACAL1188 — un refus 409 sur le dispositif ouvre le pli expert et y place le focus', async () => {
+    servir(micro(null, 'alerte', DETAIL_ALERTE))
+    calepinageApi.calepinages.enregistrerRaccordement.mockRejectedValue({
+      response: { status: 409, data: { 'raccordement.dispositif_limitation_injection': 'Dispositif requis.' } },
+    })
+
+    rendre()
+    await screen.findByTestId('calx244-formulaire')
+    expect(screen.getByTestId('acal830-limites').open).toBe(false)
+    await userEvent.click(screen.getByTestId('calx244-enregistrer'))
+
+    await screen.findByTestId('calx244-erreur-dispositif_limitation_injection')
+    expect(screen.getByTestId('acal830-limites').open).toBe(true)
+    expect(document.activeElement).toBe(document.getElementById('calx244-champ-dispositif_limitation_injection'))
+  })
+
   it('taper un dispositif puis enregistrer passe le verdict à « Conforme »', async () => {
     servir(micro(null, 'alerte', DETAIL_ALERTE))
     calepinageApi.calepinages.enregistrerRaccordement.mockResolvedValue({

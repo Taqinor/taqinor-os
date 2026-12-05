@@ -696,8 +696,10 @@ describe('Relecture E6 M2 — `geometry.poseManuelle` écrite à l’export (lue
     grid: { panels: Array.from({ length: nb }, (_, i) => ({ cx: i, cy: 0 })), kwc: nb * 0.5 },
     tiltDeg: 13, family: 'south', flush: false, count: nb,
   }) as unknown as AreaRecord['renderPlan'];
-  const occupation = (nb: number, occupes: number[]) => ({
+  // Lot 15 — l'occupation vivante est née de `createLayoutState(cellules, layoutOptimalCount)` : l'optimum voyage avec elle.
+  const occupation = (nb: number, occupes: number[], optimum = nb) => ({
     layoutState: { cells: Array.from({ length: nb }, (_, i) => ({ cx: i, cy: 0 })), occupied: new Set(occupes) },
+    layoutOptimalCount: optimum,
   });
   const marque = (ctx: Ctx) => serializeLayout(ctx).zones[0].geometry?.poseManuelle;
 
@@ -721,6 +723,16 @@ describe('Relecture E6 M2 — `geometry.poseManuelle` écrite à l’export (lue
     expect(marque(ctx)).toBe(true); // mutant « jamais écrite » : undefined
     Object.assign(ctx, { layoutState: null, freeMode: true, freeState: { panels: [{ cx: 0.4, cy: 0 }] } });
     expect(marque(ctx)).toBe(true);
+  });
+
+  it('Lot 15 — étape Toit (pose masquée, plan dessiné à 0 panneau) sans aucun geste : false ; un panneau ajouté au-delà de l’optimum : true', () => {
+    const masque = { ...(planDe(6) as object), count: 0 } as unknown as AreaRecord['renderPlan'];
+    const ctx = makeCtx([zone('z1', { renderPlan: masque })]);
+    Object.assign(ctx, occupation(6, [0, 1, 2, 3, 4, 5]));
+    expect(marque(ctx)).toBe(false);
+    const ajoute = makeCtx([zone('z1', { renderPlan: { ...(planDe(8) as object), count: 7 } as unknown as AreaRecord['renderPlan'] })]);
+    Object.assign(ajoute, occupation(8, [0, 1, 2, 3, 4, 5, 6], 6));
+    expect(marque(ajoute)).toBe(true);
   });
 });
 

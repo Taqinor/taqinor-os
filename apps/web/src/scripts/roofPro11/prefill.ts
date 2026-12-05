@@ -1014,7 +1014,9 @@ export function serializeLayout(ctx: Ctx, billKwh: number | null = null, meta?: 
         count: posed,
         // Relecture E6 M2 — la marque « ajustée à la main » (placement libre, ou occupation vivante
         // ≠ les `count` premières cellules) ; un pan figé exporte les `count` premières : false.
-        poseManuelle: !!freePosed || (live !== null && hasManualEdits(ctx.layoutState, g.count)),
+        // Lot 15 — l'occupation vivante se compare à l'optimum dont elle est née (`layoutOptimalCount`), jamais au compte DESSINÉ
+        // du plan (`renderPlan.count` : 0 quand l'étape Toit masque la pose, ACAL1945 — d'où un « à la main » sans geste).
+        poseManuelle: !!freePosed || (live !== null && hasManualEdits(ctx.layoutState, ctx.layoutOptimalCount)),
         origin: [g.pack.origin[0], g.pack.origin[1]] as LngLat,
         panels,
         ...ori, // ACAL608

@@ -33,6 +33,7 @@ import BoutonDevis, {
 } from './BoutonDevis'
 import { MESSAGE_GENERATION_NON_CONFIRMEE, genererSansDoublon } from './delaiReseau'
 import { ecouterDevisGenere, oublierIssuesDevis } from './atelier/contexteAtelier'
+import { texteBloquant } from './refusDevis'
 
 const DETAIL = exempleContrat('calepinage', 'calepinage_detail')
 const DETAIL_VIDE = exempleContrat('calepinage', 'calepinage_detail',
@@ -711,8 +712,9 @@ describe('BoutonDevis — verdict électrique (ACAL171)', () => {
   it('T4-X5-007 — refus électrique : aucun nom de champ technique, dit UNE fois (le toast global est coupé)', async () => {
     const terre = {
       code: 'TERRE_JUSTIFICATION_MANQUANTE',
+      // Lot 15 — le libellé tel que `_motifs_de_la_terre` le sert aujourd'hui (ACAL1540 : plus de clé finale).
       libelle: 'prise de terre non fournie au marché : la justification de continuité de la terre existante reste '
-        + 'à cocher (terre.justification_continuite)',
+        + 'à cocher',
       detail: '',
     }
     calepinageApi.calepinages.genererDevis.mockRejectedValueOnce({
@@ -724,6 +726,11 @@ describe('BoutonDevis — verdict électrique (ACAL171)', () => {
     expect(bloc).toHaveTextContent('reste à cocher')
     expect(bloc).not.toHaveTextContent('terre.justification_continuite')
     expect(calepinageApi.calepinages.genererDevis.mock.calls[0][2]).toMatchObject({ suppressErrorToast: true })
+  })
+
+  it('Lot 15 — garde : une clé interne finale encore servie est retirée du bloquant, le reste intact', () => {
+    expect(texteBloquant({ code: 'X', libelle: 'justification de terre reste à cocher (terre.justification_continuite)' }))
+      .toBe('justification de terre reste à cocher')
   })
 
   it('dérogation sans motif refusée sous le champ', async () => {

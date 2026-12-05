@@ -414,7 +414,9 @@ body[data-cal-atelier] [data-sonner-toaster][data-y-position='bottom'][data-x-po
 }
 .cal-coque .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > * > p:first-child { flex: none; max-width: 40%; }
 /* T4-U4-027 — une alerte qui DOIT se lire en entier (conflit d'enregistrement) : jamais tronquée « rechargez ava… ». */
-.cal-coque .cal-coque-alertes .cal-coque-alertes-contenu > .cal-alerte-entiere > p { white-space: normal; max-width: none; flex: 1; overflow: visible; }
+/* Conception rapide (BandeauConceptionRapide) : son texte passe à la ligne, il n'est pas coupé par « … ». */
+.cal-coque .cal-coque-alertes .cal-coque-alertes-contenu > .cal-alerte-entiere > p,
+.cal-coque .cal-coque-alertes .cal-coque-alertes-contenu > .cal-alerte-entiere > p:first-child { white-space: normal; max-width: none; flex: 1; overflow: visible; }
 .cal-coque .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > * > p + p { flex: 1; }
 .cal-coque .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > * > div { flex: none; margin: 0 0 0 auto; flex-wrap: nowrap; }
 .cal-coque .cal-coque-alertes-contenu button { min-height: 36px; padding-top: 4px; padding-bottom: 4px; }
@@ -714,7 +716,7 @@ body[data-cal-atelier] [data-sonner-toaster][data-y-position='bottom'][data-x-po
 .cal-coque { --cal-haut-barre: 56px; }
 .cal-coque[data-feuille='1'] .cal-coque-avance:not([hidden]) {
   position: fixed;
-  top: var(--cal-haut-barre);
+  top: var(--cal-libre-haut, var(--cal-haut-barre)); /* ACAL1292 : barre + bandeau d'alertes (--cal-libre-haut, 56-coque-responsive.css) */
   right: 0;
   bottom: 0;
   width: min(520px, 100vw);

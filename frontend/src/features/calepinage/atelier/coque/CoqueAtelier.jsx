@@ -216,6 +216,26 @@ function focaliserBoutonDevis(essais = 30) {
   if (essais > 0) window.setTimeout(() => focaliserBoutonDevis(essais - 1), 100)
 }
 
+/* ACAL1292 — les réglages de tracé (puces du constructeur, masquées en Guidé) : chaque bouton CLIQUE le contrôle d'origine et en
+   relit l'état ; aucun second état. « Nord vrai » = l'orientation de la grille remise sur le nord (`#rp9-grille-axe`, valeur vide). */
+const TRACE = [['rp9-snap-angle', 'Angles droits'], ['rp9-snap-zones', 'Aimanter aux pans'], ['rp9-grille-chip', 'Grille'], ['rp9-grille-axe', 'Nord vrai']]
+function RangeeTrace() {
+  const [, relire] = useState(0)
+  const el = (id) => document.getElementById(id)
+  const actif = (id) => (id === 'rp9-grille-axe' ? el(id).value === '' : el(id).getAttribute('aria-pressed') === 'true')
+  const basculer = (id) => {
+    if (id === 'rp9-grille-axe') { el(id).value = ''; el(id).dispatchEvent(new Event('change', { bubbles: true })) } else el(id).click()
+    relire((n) => n + 1)
+  }
+  return (
+    <div className="cal-segmente" role="group" aria-label="Tracé">
+      {TRACE.filter(([id]) => el(id)).map(([id, nom]) => (
+        <button key={id} type="button" aria-pressed={actif(id)} onClick={() => basculer(id)}>{nom}</button>
+      ))}
+    </div>
+  )
+}
+
 export default function CoqueAtelier({
   calepinageId, retour, titre, sousTitre, enregistrement = null, libelleDevis, devisPossible = true,
   carte, statut = null, groupes = {}, alertes = null, avance: contenuAvance = null,
@@ -420,6 +440,7 @@ export default function CoqueAtelier({
                   <button type="button" className="cal-coque-feuille-fermer" onClick={() => setAvanceOuvert(false)}>Fermer</button>
                 </div>
               )}
+              {feuille && <RangeeTrace />}
               {contenuAvance}
               {renderAtelierPanneaux?.({
                 expert, onBasculerExpert: basculerExpert, parcours, portailDevis: noeudDevis,
