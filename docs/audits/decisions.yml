@@ -6865,6 +6865,72 @@ decisions:
     date: "2026-12-05"
     source: "fondateur, 05/12/2026, questions à choix posées en conversation"
     taches: []
+  - id: D-ACAL-195
+    question: "ACAL628 : le message du Contrôle rapide d'une chaîne dit « Trop haut : … V — tension maximale absolue de l'onduleur (… V) » (écran) ; le texte de la tâche dit « … pour … V autorisés » : lequel fait foi ?"
+    options:
+      - cle: ecran_fait_foi
+        texte: "Le message de l'écran est gardé (forme d'ACAL1546) ; le texte de la tâche est amendé"
+      - cle: texte_de_la_tache
+        texte: "Le texte de la tâche (« … pour … V autorisés »)"
+    reponse: ecran_fait_foi
+    date: "2026-12-05"
+    source: "fondateur, 05/12/2026, questions à choix posées en conversation"
+    taches: [ACAL628, ACAL1546]
+  - id: D-ACAL-196
+    question: "Zone de toit verrouillée : le verrou bloque-t-il aussi le curseur « Inclinaison fine » des panneaux d'un toit plat ?"
+    options:
+      - cle: bloque_aussi
+        texte: "Oui, avec le même message « Zone verrouillée — déverrouillez-la d'abord » (complète ACAL520)"
+      - cle: ne_bloque_pas
+        texte: "Non, le curseur reste libre"
+    reponse: bloque_aussi
+    date: "2026-12-05"
+    source: "fondateur, 05/12/2026, questions à choix posées en conversation"
+    taches: [ACAL520]
+  - id: D-ACAL-197
+    question: "ACAL437 : l'écran de chargement de Production réserve-t-il la hauteur du contenu final ?"
+    options:
+      - cle: reserver_hauteur
+        texte: "Oui : rien ne saute quand le contenu arrive (à corriger dans le code)"
+      - cle: laisser
+        texte: "Laisser tel quel"
+    reponse: reserver_hauteur
+    date: "2026-12-05"
+    source: "fondateur, 05/12/2026, questions à choix posées en conversation"
+    taches: [ACAL437]
+  - id: D-ACAL-198
+    question: "ACAL858 : la ligne « À compléter » du « prêt à envoyer ? » s'affiche sans le nombre de points (depuis ACAL1539) : écran ou texte de la tâche ?"
+    options:
+      - cle: ecran_fait_foi
+        texte: "L'écran fait foi ; le texte de la tâche est amendé"
+      - cle: texte_de_la_tache
+        texte: "Le texte de la tâche"
+    reponse: ecran_fait_foi
+    date: "2026-12-05"
+    source: "fondateur, 05/12/2026, questions à choix posées en conversation"
+    taches: [ACAL858, ACAL1539]
+  - id: D-ACAL-199
+    question: "ACAL735 : la ligne s'intitule « Plage de tension de l'onduleur » (depuis ACAL1652) : écran ou texte de la tâche ?"
+    options:
+      - cle: ecran_fait_foi
+        texte: "L'écran fait foi ; le texte de la tâche est amendé"
+      - cle: texte_de_la_tache
+        texte: "Le texte de la tâche"
+    reponse: ecran_fait_foi
+    date: "2026-12-05"
+    source: "fondateur, 05/12/2026, questions à choix posées en conversation"
+    taches: [ACAL735, ACAL1652]
+  - id: D-ACAL-200
+    question: "ACAL643 : la flèche de chaîne du plan de pose est noire avec « + » et « − » (depuis ACAL1719) : écran ou texte de la tâche ?"
+    options:
+      - cle: ecran_fait_foi
+        texte: "L'écran fait foi ; le texte de la tâche est amendé"
+      - cle: texte_de_la_tache
+        texte: "Le texte de la tâche"
+    reponse: ecran_fait_foi
+    date: "2026-12-05"
+    source: "fondateur, 05/12/2026, questions à choix posées en conversation"
+    taches: [ACAL643, ACAL1719]
   - id: D-APOD-1
     question: "Le passe-outre du Directeur reconnaît le Directeur au droit « Voir le journal », que tout Administrateur peut octroyer à n'importe quel rôle : qui est Directeur ?"
     options:
