@@ -97,7 +97,7 @@ function QualificationResume({ qualification }) {
 }
 
 export default function VisiteQualificationForm({ visiteId, qualification, lectureSeule, onSaved }) {
-  // AVIS70 — la qualification en cours de saisie survit à la fermeture de
+  // AVIS71 — la qualification en cours de saisie survit à la fermeture de
   // l'appli : brouillon local (JSON du formulaire) à chaque changement.
   const cleBrouillon = `qualification:${visiteId}`
   const [form, setFormEtat] = useState(() => {

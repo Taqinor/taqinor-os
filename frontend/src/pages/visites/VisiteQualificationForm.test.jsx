@@ -129,8 +129,8 @@ describe('VisiteQualificationForm — VISITE-QUALIF', () => {
   })
 })
 
-/* AVIS70 — la qualification en cours survit à la fermeture de l'appli. */
-describe('VisiteQualificationForm — AVIS70 (brouillon)', () => {
+/* AVIS71 — la qualification en cours survit à la fermeture de l'appli. */
+describe('VisiteQualificationForm — AVIS71 (brouillon)', () => {
   it('choix + conseil tapés, appli fermée, rouverte : tout revient ; envoyé ⇒ brouillon effacé', async () => {
     const user = userEvent.setup()
     const premier = render(<VisiteQualificationForm visiteId={7} qualification={null} onSaved={() => {}} />)

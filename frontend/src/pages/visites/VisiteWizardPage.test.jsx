@@ -936,7 +936,7 @@ describe('VisiteWizardPage — CIQ661 (supplément MT)', () => {
    file : une photo prise hors réseau est « Enregistré sur l’appareil ». */
 describe('VisiteWizardPage — AVIS21 (état de synchro par photo)', () => {
   const photo = () => new File([new Uint8Array([1, 2, 3])], 'toit.jpg', { type: 'image/jpeg' })
-  // AVIS70 — l'écran vide la file à l'ouverture : une photo laissée en file
+  // AVIS71 — l'écran vide la file à l'ouverture : une photo laissée en file
   // par le cas précédent serait rejouée ici (vrai comportement, autre cas).
   beforeEach(async () => { await binaryOutbox.clear() })
 
@@ -1210,8 +1210,8 @@ describe('VisiteWizardPage — AVIS31 (signature du client + compte rendu PDF)',
   })
 })
 
-/* AVIS70 — le texte tapé survit à la fermeture de l'appli (brouillon local). */
-describe('VisiteWizardPage — AVIS70 (brouillon du retour terrain)', () => {
+/* AVIS71 — le texte tapé survit à la fermeture de l'appli (brouillon local). */
+describe('VisiteWizardPage — AVIS71 (brouillon du retour terrain)', () => {
   beforeEach(async () => {
     localStorage.clear()
     await binaryOutbox.clear()

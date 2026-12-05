@@ -1,4 +1,4 @@
-// AVIS70 — état de la file hors ligne des visites, en tête des écrans terrain.
+// AVIS71 — état de la file hors ligne des visites, en tête des écrans terrain.
 // Langage d'action (web.dev) : ce qui attend et ce que l'appli fait ; texte +
 // icône, jamais la couleur seule ; bouton ≥ 48 px. « Hors ligne » seulement
 // après l'échec d'une VRAIE requête (`useFileVisites` → `sondeReseau`).

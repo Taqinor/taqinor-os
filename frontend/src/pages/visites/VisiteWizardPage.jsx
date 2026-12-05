@@ -48,6 +48,7 @@ import VisiteClientDevisPanel from './VisiteClientDevisPanel'
 import VisiteHistoriquePanel from './VisiteHistoriquePanel'
 import VisiteQualificationForm from './VisiteQualificationForm'
 import SignatureClientBloc from './SignatureClientBloc'
+import { PhotoAnnotee, PhotoAnnotationEditeur } from './PhotoAnnotation'
 import { openPdfBlob, openPdfInGesture } from '../../utils/pdfBlob'
 import { frenchError } from '../../lib/frenchError'
 
@@ -56,7 +57,11 @@ import { frenchError } from '../../lib/frenchError'
 // serveur exact).
 // AVPH1 — `ouvert`/`setOuvert` tenus par la page (passage automatique à
 // l'emplacement suivant manquant) ; `suivant` = son libellé ou `null`.
-function SlotTile({ visiteId, slot, onChanged, ouvert, setOuvert, suivant, onSuivante }) {
+function SlotTile({
+  visiteId, slot, onChanged, ouvert, setOuvert, suivant, onSuivante, lectureSeule = false,
+}) {
+  // AVIS44 — photo ouverte dans l'éditeur d'annotation (couche à part).
+  const [annotee, setAnnotee] = useState(null)
   // AVIS21 — un état PAR PHOTO prise dans cette tuile (texte + icône) :
   // `{cle, etat, clientOpId, file, geo}` ; jamais un chargeur bloquant — on
   // peut reprendre une photo pendant que la précédente part.
@@ -152,10 +157,19 @@ function SlotTile({ visiteId, slot, onChanged, ouvert, setOuvert, suivant, onSui
         <div className="mt-2 flex flex-wrap gap-2" aria-label={`Photos — ${slot.libelle}`}>
           {slot.photos.map((p) => (
             <div key={p.id} className="relative">
-              <img
-                src={p.url} alt={p.filename}
-                className="size-16 rounded-md border border-border object-cover"
-              />
+              {/* AVIS44 — toucher la vignette ouvre l'annotation ; la vignette
+                  garde le cadrage de la photo pour que la couche tombe juste. */}
+              <button
+                type="button"
+                aria-label={lectureSeule ? `Voir la photo ${p.filename}` : `Annoter la photo ${p.filename}`}
+                className="block min-h-16 min-w-12 rounded-md"
+                onClick={() => setAnnotee(p)}
+              >
+                <PhotoAnnotee
+                  photo={p}
+                  className="h-16 w-auto max-w-32 rounded-md border border-border"
+                />
+              </button>
               <button
                 type="button"
                 aria-label={`Supprimer la photo ${p.filename}`}
@@ -167,6 +181,23 @@ function SlotTile({ visiteId, slot, onChanged, ouvert, setOuvert, suivant, onSui
             </div>
           ))}
         </div>
+      )}
+
+      {slot.photos.length > 0 && !lectureSeule && (
+        <p className="mt-1 text-xs text-muted-foreground">
+          Touchez une photo pour l’annoter (flèche, cercle, trait, texte).
+        </p>
+      )}
+
+      {annotee && (
+        <PhotoAnnotationEditeur
+          visiteId={visiteId}
+          photo={annotee}
+          titre={slot.libelle}
+          lectureSeule={lectureSeule}
+          onFermer={() => setAnnotee(null)}
+          onEnregistre={() => { setAnnotee(null); onChanged() }}
+        />
       )}
 
       {envois.length > 0 && (
@@ -270,7 +301,7 @@ export default function VisiteWizardPage() {
         setPasAJour(false)
         setErreur(null)
         setVisite(res.data)
-        // AVIS70 — un texte tapé puis l'appli fermée avant l'envoi revient.
+        // AVIS71 — un texte tapé puis l'appli fermée avant l'envoi revient.
         const brouillon = lireBrouillon(`retour:${id}`)
         const serveur = res.data.retour_terrain ?? ''
         setRetour((prev) => prev ?? brouillon ?? serveur)
@@ -606,6 +637,7 @@ export default function VisiteWizardPage() {
                     setOuvert={(v) => setSlotOuvert(v ? slot.code : null)}
                     suivant={prochain?.libelle ?? null}
                     onSuivante={() => ouvrirEmplacement(prochain)}
+                    lectureSeule={lectureSeule}
                   />
                 )
               })}

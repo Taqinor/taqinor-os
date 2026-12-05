@@ -57,6 +57,10 @@ const visitesApi = {
     })
   },
   deleteVisitePhoto: (id, mediaId) => api.delete(`/visites/visites/${id}/photos/${mediaId}/`),
+  // AVIS44 — couche d'annotation d'une photo (remplace la précédente ; `[]`
+  // l'efface) ; rend l'agrégat. L'original de la photo n'est jamais modifié.
+  annoterVisitePhoto: (id, mediaId, formes) => api.patch(
+    `/visites/visites/${id}/photos/${mediaId}/annotation/`, { formes }),
 
   // `valeurs` : objet plat des champs de la catégorie (mêmes clés que
   // `mesures.<categorie>` du contrat). 400 possible : `{erreurs:{champ:msg}}`.
@@ -109,6 +113,15 @@ const visitesApi = {
   // donne une position (le serveur l'ignore tant qu'il ne le lit pas).
   demarrerRouteVisite: (id, corps) => api.post(`/visites/visites/${id}/demarrer-route/`, corps),
   arriverVisite: (id, corps) => api.post(`/visites/visites/${id}/arriver/`, corps),
+
+  // AVIS70 — tableau de bord du responsable (visites_valider), lecture seule.
+  // Contrats `tableau_de_bord.json` ({periode_jours, delais, totaux, par_semaine,
+  // par_technicien, …}) et `tableau_de_bord_liste.json` ({indicateur, titre,
+  // count, results}) : la liste sert EXACTEMENT les visites que le chiffre compte.
+  getTableauDeBord: (params, config) =>
+    api.get('/visites/tableau-de-bord/', { params, ...config }),
+  getTableauDeBordListe: (params, config) =>
+    api.get('/visites/tableau-de-bord/liste/', { params, ...config }),
 }
 
 export default visitesApi

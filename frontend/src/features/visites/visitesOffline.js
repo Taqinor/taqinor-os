@@ -231,7 +231,7 @@ export async function viderFilesVisites() {
   return { photos, modules }
 }
 
-// ── AVIS70 — HORS LIGNE FIABLE SUR IPHONE (K12) ────────────────────────────
+// ── AVIS71 — HORS LIGNE FIABLE SUR IPHONE (K12) ────────────────────────────
 // iOS n'a ni synchro d'arrière-plan ni `navigator.onLine` digne de foi (il
 // ment dans les deux sens). D'où quatre règles :
 //   1. le stockage est demandé PERSISTANT (`navigator.storage.persist()`) pour
@@ -294,7 +294,7 @@ export async function sondeReseau({
 }
 
 /**
- * AVIS20/AVIS70 — iPhone n'a pas de synchro d'arrière-plan : la file se vide à
+ * AVIS20/AVIS71 — iPhone n'a pas de synchro d'arrière-plan : la file se vide à
  * l'installation (réouverture de l'appli), au RETOUR AU PREMIER PLAN
  * (`visibilitychange` visible, `pageshow`) et au retour du réseau (`online`).
  * Renvoie la fonction de désinstallation (à appeler au démontage).
@@ -319,7 +319,7 @@ export function installerVidageAuPremierPlan({ vider = viderFilesVisites, persis
   }
 }
 
-// ── AVIS70 — brouillons du texte tapé ──────────────────────────────────────
+// ── AVIS71 — brouillons du texte tapé ──────────────────────────────────────
 const PREFIXE_BROUILLON = 'taqinor:visites:brouillon:'
 
 /** Texte gardé sur l'appareil pour `cle` (ex. `retour:12`), ou `null`. */
@@ -339,7 +339,7 @@ export function effacerBrouillon(cle) {
   safeRemove(PREFIXE_BROUILLON + cle)
 }
 
-// ── AVIS70 — compteur de la file des visites (en-tête des écrans) ───────────
+// ── AVIS71 — compteur de la file des visites (en-tête des écrans) ───────────
 /** `{enAttente, echecs}` : ops visites (JSON) + photos de visite en file. */
 export async function compterFileVisites() {
   const json = await getModuleOutbox(MODULE_VISITES).pending().catch(() => [])

@@ -263,7 +263,7 @@ describe('AVIS20 — fin de visite hors ligne', () => {
   it('retour au premier plan (`visibilitychange`) et du réseau (`online`) ⇒ vidage', () => {
     const vider = vi.fn()
     const desinstaller = installerVidageAuPremierPlan({ vider, persister: vi.fn() })
-    // AVIS70 — l'appli (ré)ouverte vide d'abord ce qui attend.
+    // AVIS71 — l'appli (ré)ouverte vide d'abord ce qui attend.
     expect(vider).toHaveBeenCalledTimes(1)
     const etat = (v) => Object.defineProperty(document, 'visibilityState', {
       configurable: true, get: () => v,
@@ -344,9 +344,9 @@ describe('AVIS21 — état de synchro par élément', () => {
   })
 })
 
-/* AVIS70 — hors ligne fiable sur iPhone : stockage persistant, vraie sonde
+/* AVIS71 — hors ligne fiable sur iPhone : stockage persistant, vraie sonde
    réseau, vidage sans `navigator.onLine`, brouillons du texte, compteur. */
-describe('AVIS70 — hors ligne fiable sur iPhone', () => {
+describe('AVIS71 — hors ligne fiable sur iPhone', () => {
   const etatVisible = (v) => Object.defineProperty(document, 'visibilityState', {
     configurable: true, get: () => v,
   })
