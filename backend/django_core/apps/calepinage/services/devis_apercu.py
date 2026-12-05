@@ -39,6 +39,15 @@ RAISON_BROUILLON_AVANT_LA_REGLE = ('ce devis, créé avant que le devis suive la
 #: l'option qui doit le porter (aucun cas connu ; jamais la raison par défaut, fausse depuis D-ACAL-148).
 RAISON_IMPOSE_NON_POSE = 'la composition du devis ne l’a pas posé sur cette option'
 MESSAGE_ECART = '%s désigné à l’étape Électrique (« %s ») n’est pas celui que le devis portera (« %s ») : %s'
+#: Lot 21 — l'onduleur « repris de l'original » (copie, ACAL1253) : le MÊME mot que ses jumeaux
+#: ``devis_retenu.bloc_devis_retenu`` et ``devis._onduleur_juge`` (qui l'écrivent en ligne).
+MOT_ONDULEUR_REPRIS = 'repris de l’original'
+#: Critique lot 21 (C2) — une phrase PAR option qui ne porte pas l'onduleur repris, l'option nommée dès
+#: qu'il y en a deux ; rien pour l'option qui le porte ; une option sans onduleur le dit (jamais « un autre »).
+MESSAGE_ECART_REPRIS = ('L’onduleur %s « %s » n’est pas celui que %s portera (« %s ») : la conception '
+                        'affiche l’onduleur %s, %s portera un autre onduleur.')
+MESSAGE_REPRIS_SANS_ONDULEUR = ('L’onduleur %s « %s » n’est porté par aucune ligne %s : la conception '
+                                'affiche l’onduleur %s, %s ne porte aucun onduleur.')
 LIBELLE_OPTION = {'': 'Devis', 'sans': 'Sans batterie', 'avec': 'Avec batterie'}
 
 
@@ -75,8 +84,9 @@ def _ecarts(calepinage, options, decision_onduleur=None, *, brouillon=False, sou
     from .variantes import onduleur_designe_a_la_main
 
     entree = entree_stockee(calepinage)
-    if not onduleur_designe_a_la_main(calepinage):  # Lot 8 — « repris de l'original » : aucune désignation à juger
-        entree.pop('onduleur_produit', None)
+    repris = None
+    if not onduleur_designe_a_la_main(calepinage):  # Lot 8 — « repris de l'original » : pas une désignation
+        repris = entree.pop('onduleur_produit', None)  # Lot 21 — mais jugé à part, jamais tu
     rangees = [s for s in ((conception_du_calepinage(calepinage) or {}).get('suppositions') or ())
                if s.get('code') in CODES_ECARTEES]
     phrases = []
@@ -107,6 +117,37 @@ def _ecarts(calepinage, options, decision_onduleur=None, *, brouillon=False, sou
         nom = getattr(produit, 'nom', None) or 'produit inconnu'
         motif = (raison or RAISON_PAR_DEFAUT).rstrip('. ') + '.'
         phrases.append({'champ': champ, 'message': MESSAGE_ECART % (sujet, nom, porte, motif)})
+    if repris not in (None, ''):
+        phrases.extend(_ecarts_repris(calepinage, options, repris, get_produit_scoped))
+    return phrases
+
+
+def _ecarts_repris(calepinage, options, repris, get_produit_scoped):
+    """Critique lot 21 (C2) — une phrase par option qui ne porte pas l'onduleur ``repris`` (D-ACAL-159 : l'option
+    « Avec batterie » peut porter un hybride quand « Sans batterie » porte le repris) : l'option est nommée,
+    et une option sans onduleur est dite telle quelle."""
+    autres = [o for o in options if str(o['onduleur_produit']) != str(repris)]
+    if not autres:
+        return []
+    try:
+        produit = get_produit_scoped(calepinage.company, int(repris))
+    except (TypeError, ValueError):
+        produit = None
+    nom = getattr(produit, 'nom', None) or 'produit inconnu'
+    phrases = []
+    for o in autres:
+        if o['option'] is None:
+            cible, de_cible, rappel = 'le devis', 'du devis', 'le devis'
+        else:
+            libelle = o.get('libelle') or LIBELLE_OPTION.get(o['option'], o['option'])
+            cible = 'l’option « %s »' % libelle
+            de_cible, rappel = 'de ' + cible, 'cette option'
+        if o['onduleur_produit'] in (None, ''):
+            message = MESSAGE_REPRIS_SANS_ONDULEUR % (MOT_ONDULEUR_REPRIS, nom, de_cible, MOT_ONDULEUR_REPRIS, rappel)
+        else:
+            message = MESSAGE_ECART_REPRIS % (MOT_ONDULEUR_REPRIS, nom, cible, o['onduleur'] or 'produit inconnu',
+                                              MOT_ONDULEUR_REPRIS, rappel)
+        phrases.append({'champ': 'onduleur_produit', 'message': message})
     return phrases
 
 

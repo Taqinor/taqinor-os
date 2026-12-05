@@ -58,6 +58,7 @@ import {
   type ModuleDocument,
 } from './moduleSelect';
 import { type Panel2Module } from '../../lib/roofPro2';
+import { poserValeurCurseur } from './panVerrouille'; // D-ACAL-196 — une seule source pour la valeur remise
 import {
   recommendPitched,
   type FlushPack,
@@ -736,7 +737,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
    *  Ne touche pas le curseur pendant que l'utilisateur le manipule. */
   function syncTiltControl(tiltDeg: number, isReco: boolean) {
     const t = Math.round(tiltDeg);
-    if (tiltRangeEl && document.activeElement !== tiltRangeEl) tiltRangeEl.value = String(t);
+    if (tiltRangeEl) poserValeurCurseur(tiltRangeEl, t);
     if (tiltValueEl) tiltValueEl.textContent = `${t}°${isReco ? ' · reco' : ''}`;
     if (tiltRecoBtn) tiltRecoBtn.setAttribute('aria-pressed', String(isReco && ctx.useRecommended));
   }

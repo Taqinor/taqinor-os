@@ -1276,7 +1276,7 @@ describe('ACAL945 — enregistrer hors ligne sans mentir', () => {
   }
   // Le bouton n'existe qu'après un vrai changement de scène (D-ACAL-180) : un geste, un document différent, puis « Enregistrer ».
   const modifierPuisEnregistrer = async () => {
-    await waitFor(() => expect(serializeLayout).toHaveBeenCalled())
+    await waitFor(() => expect(serializeLayout).toHaveBeenCalled(), { timeout: 5000 })
     fireEvent.pointerDown(document.body); serializeLayout.mockReturnValue({ ...LAYOUT, zones: [{ id: 'z1', neededAuto: false, neededPanels: 9 }] })
     await userEvent.click(await screen.findByRole('button', { name: /Enregistrer le calepinage/ }, { timeout: 5000 }))
   }

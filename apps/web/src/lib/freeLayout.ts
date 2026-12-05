@@ -674,6 +674,29 @@ export function removeFreePanel(state: FreeLayoutState, idx: number): boolean {
   return true;
 }
 
+/** Lot 21 — retire plusieurs panneaux d'un coup (rangs valides, distincts). Jamais tout le pan : 0 et rien ne bouge.
+ *  Renvoie le nombre retiré. */
+export function removeFreePanels(state: FreeLayoutState, indices: readonly number[]): number {
+  const cibles = [...new Set(indices)].filter((i) => Number.isInteger(i) && i >= 0 && i < state.panels.length);
+  if (!cibles.length || cibles.length >= state.panels.length) return 0;
+  for (const i of cibles.sort((a, b) => b - a)) state.panels.splice(i, 1);
+  return cibles.length;
+}
+
+/** Lot 21 — geste complet de retrait multiple : `avant` photographie l'historique, `annuler` le jette si rien n'a bougé,
+ *  `apres` rafraîchit l'écran. Renvoie le nombre retiré (0 ⇒ rien n'a changé, aucun pas d'historique). */
+export function retirerPanneauxPoses(
+  state: FreeLayoutState,
+  indices: readonly number[],
+  crochets: { avant: () => void; annuler: () => void; apres: () => void },
+): number {
+  crochets.avant();
+  const n = removeFreePanels(state, indices);
+  if (!n) { crochets.annuler(); return 0; }
+  crochets.apres();
+  return n;
+}
+
 /**
  * Cherche un emplacement LIBRE pour un panneau de plus, en balayant le repère (u, v) au
  * pas indiqué. Sert au bouton « + » quand l'utilisateur n'a pas désigné d'endroit : on ne

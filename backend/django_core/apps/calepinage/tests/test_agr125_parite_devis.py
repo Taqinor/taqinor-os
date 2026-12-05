@@ -292,6 +292,21 @@ class PariteVolumesDevisCalepinageTest(TestCase):
         self.assertIsNotNone(donnees['volumes'])  # le calcul reste servi
         self.assertIsNone(self._stocke())
 
+    def test_acal831_verrou_directeur_motif_lisible_pas_epele(self):
+        from unittest import mock
+
+        from apps.calepinage.services.verrou import VerrouilleRefuse
+
+        motif = 'Devis accepté : révisez-le (nouvelle version).'
+        refus = VerrouilleRefuse(motif, champ='pompage',
+                                 marques={'passe_outre': True})
+        with mock.patch('apps.calepinage.services.verrou.verifier_ecriture_autorisee',
+                        side_effect=refus):
+            donnees = self._calepinage(self._complet())
+        self.assertFalse(donnees['enregistre'])
+        self.assertEqual(donnees['motif_non_enregistre'], motif)
+        self.assertIsNone(self._stocke())
+
     def test_acal831_lecteur_seul_calcule_sans_enregistrer(self):
         role = Role.objects.create(company=self.co, nom='Lecteur calepinage',
                                    permissions=['calepinage_voir'])

@@ -615,7 +615,7 @@
         },
         {
           "cle": "seuil_desequilibre_pct",
-          "libelle": "Seuil de déséquilibre entre chaînes",
+          "libelle": "Seuil de déséquilibre entre phases",
           "unite": "%",
           "reference": "PV*SOL — Configuration check",
           "type": "pourcentage",
@@ -1424,7 +1424,7 @@
         },
         {
           "cle": "seuil_desequilibre_pct",
-          "libelle": "Seuil de déséquilibre entre chaînes",
+          "libelle": "Seuil de déséquilibre entre phases",
           "unite": "%",
           "reference": "PV*SOL — Configuration check",
           "type": "pourcentage",

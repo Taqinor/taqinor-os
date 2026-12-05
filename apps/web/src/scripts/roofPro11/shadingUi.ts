@@ -949,7 +949,7 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
   const fmt1 = (n: number) => n.toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   const fmt2 = (n: number) => n.toLocaleString('fr-FR', { maximumFractionDigits: 2 });
   /** CAL235 — dernière proposition affichée (les modules visés), ou null. */
-  let lastProposal: { indices: number[] } | null = null;
+  let lastProposal: { indices: number[]; identites: { x: number; y: number }[] | null } | null = null;
 
   /** ACAL496 — le soleil de la prise de vue d'après la date et l'heure DÉCLARÉES, ou le motif. */
   const imagerySun = () => declarationSoleilPriseDeVue(ctx.centroidLat, dateImageCapturee()?.date, imageryHour);
@@ -1255,15 +1255,17 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
     // ombragés. Chaque chiffre vient des calculs existants : compte, kWc perdu (puissance
     // unitaire RÉELLE du plan), effet sur l'accès solaire moyen. Aucun modèle nouveau.
     const seuil = seuilRetrait();
-    // Lot 20 — les indices de la proposition sont des rangs parmi les modules POSÉS ; le retrait et les numéros attendent
-    // des rangs de CELLULE du pavage. En placement libre les modules n'ont pas de cellule : proposition lisible, jamais appliquable.
+    // Lot 20 — les indices de la proposition sont des rangs parmi les modules POSÉS ; le retrait attend des rangs de CELLULE
+    // du pavage, mais les numéros (registre de l'atelier, modules POSÉS) gardent le rang posé. Lot 21 — en placement libre les modules n'ont pas de cellule : la proposition garde
+    // l'IDENTITÉ (le centre) de chaque module visé, relue au clic pour retrouver son rang d'alors.
     const proposalBrute = proposeShadedRemoval(s.perModule, panelKwcOfPlan(), seuil);
     const libre = !!(ctx.freeMode && ctx.freeState);
     const rangsPoses = libre ? null : rangsPosesDuPan(ctx);
     const proposal = proposalBrute && rangsPoses ? { ...proposalBrute, indices: proposalBrute.indices.map((i) => rangsPoses[i]) } : proposalBrute;
-    lastProposal = proposal && !libre ? { indices: proposal.indices } : null;
+    const posesLibres = libre ? (ctx.freeState?.panels ?? []) : [];
+    lastProposal = proposal ? { indices: proposal.indices, identites: libre ? proposal.indices.map((i) => ({ x: posesLibres[i].cx, y: posesLibres[i].cy })) : null } : null;
     const origineSeuil = seuilEffectif()?.origine ?? 'societe';
-    const proposalHtml = htmlProposition(proposal, seuil, !!deps.removePanels && !libre, proposal ? proposal.indices.map(etiquetteModule).join(', ') : '', origineSeuil);
+    const proposalHtml = htmlProposition(proposal, seuil, !!deps.removePanels,proposalBrute ? proposalBrute.indices.map(etiquetteModule).join(', ') : '', origineSeuil);
     el.innerHTML =
       `<div><span class="font-semibold text-white">Accès solaire (${esc(periode)})</span> — ` +
       `moyenne du pan <span class="fig">${esc(pct(s.average))}</span> sur ${s.count} module(s), ` +
@@ -1569,7 +1571,17 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
   accessEl?.addEventListener('click', (e) => {
     const btn = (e.target as HTMLElement).closest<HTMLElement>('#rp9-solar-access-apply');
     if (!btn || !lastProposal || !deps.removePanels) return;
-    const removed = deps.removePanels(lastProposal.indices);
+    let rangs = lastProposal.indices;
+    if (lastProposal.identites) { // placement libre : le rang d'alors n'est plus fiable, l'identité (le centre) si
+      const poses = ctx.freeState?.panels ?? [];
+      rangs = lastProposal.identites.map((m) => poses.findIndex((p) => p.cx === m.x && p.cy === m.y));
+      if (rangs.some((r) => r < 0)) {
+        setStatus('La pose a changé depuis la proposition — rien n’a été retiré, la proposition est relue.');
+        rafraichirAccesPublie();
+        return;
+      }
+    }
+    const removed = deps.removePanels(rangs);
     if (!removed) {
       setStatus('Retrait impossible sur cette disposition — rien n’a changé.');
       return;

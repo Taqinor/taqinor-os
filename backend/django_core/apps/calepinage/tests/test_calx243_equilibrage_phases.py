@@ -32,7 +32,7 @@ from apps.calepinage.services.raccordement import (
     CLE_SEUIL_DESEQUILIBRE, CODE_DESEQUILIBRE, CODE_ELEVATION,
     CODE_PUISSANCE_SOUSCRITE, CODE_REGIME_PHASES, CODE_TENSION_NOMINALE,
     LIBELLES, MOTIF_SANS_LIMITE, MOTIF_SANS_PHASES,
-    MOTIF_SANS_PUISSANCE_SOUSCRITE, MOTIF_SANS_SEUIL_DESEQUILIBRE,
+    MOTIF_SANS_PUISSANCE_SOUSCRITE, MOTIF_SANS_SEUIL_ET_SANS_PHASES,
     MOTIF_SANS_TENSION_NOMINALE, REFUS_COS_PHI_SANS_SOURCE,
     REFUS_LIMITE_SANS_SOURCE, _reglage_nom, repartition_des_phases,
 )
@@ -141,6 +141,17 @@ class OmissionsTest(SimpleTestCase):
             self.assertEqual(bloc['omissions'], [phrase])
             self.assertNotIn('publié', bloc['verdict'].libelle)
 
+    def test_sans_seuil_ni_phases_le_verdict_ne_dit_pas_publie(self):
+        # Sans seuil ET sans phases saisies, aucune valeur n'est publiée : le
+        # motif nomme la saisie manquante, comme l'exemple vide du contrat.
+        libelle = repartition_des_phases(_parc(3), None)['verdict'].libelle
+        publies = {verdict['code']: verdict['detail']
+                   for verdict in RACCORDEMENT['exemple_vide']['verdicts']}
+
+        self.assertEqual(libelle, publies[CODE_DESEQUILIBRE])
+        self.assertNotIn('est publié', libelle)
+        self.assertIn('nombre de phases', libelle)
+
     def test_regime_non_saisi_nomme_le_champ(self):
         bloc = repartition_des_phases(_parc(3), None)
 
@@ -178,6 +189,28 @@ class SeuilTest(SimpleTestCase):
         self.assertEqual(bloc['verdict'].statut, 'non_verifiable')
         self.assertIsNone(bloc['verdict'].borne)
         self.assertIn(_reglage_nom(CLE_SEUIL_DESEQUILIBRE), bloc['verdict'].libelle)
+
+    def test_le_reglage_se_nomme_entre_phases_pas_entre_chaines(self):
+        # Lot 21 — le contrôle porte sur les PHASES, le geste doit le dire.
+        nom = _reglage_nom(CLE_SEUIL_DESEQUILIBRE)
+        self.assertIn('entre phases', nom)
+        self.assertNotIn('chaînes', nom)
+        bloc = repartition_des_phases(_parc(4), 3)
+        self.assertNotIn('chaînes', bloc['verdict'].libelle)
+
+    def test_triphase_sans_seuil_puissance_manquante_dit_la_vraie_cause(self):
+        # Lot 21 — aucune valeur n'est publiée : le motif ne doit pas dire
+        # « le déséquilibre est publié » mais nommer l'onduleur sans puissance.
+        bloc = repartition_des_phases(
+            [{'repere': 'ONDU7', 'phases': 1}], 3)
+
+        libelle = bloc['verdict'].libelle
+        self.assertIsNone(bloc['desequilibre_pct'])
+        self.assertIn('ONDU7', libelle)
+        # La cause elle-même dit « aucune puissance n'est publiée sur la fiche » :
+        # c'est la phrase sur le DÉSÉQUILIBRE qui ne doit pas apparaître.
+        self.assertNotIn('le déséquilibre est publié', libelle)
+        self.assertIn("n'est pas calculable", libelle)
 
     def test_un_seuil_sans_source_ne_fonde_aucun_verdict(self):
         bloc = repartition_des_phases(
@@ -232,7 +265,7 @@ class ContratCalx205Test(SimpleTestCase):
         self.assertEqual(publies[CODE_TENSION_NOMINALE],
                          MOTIF_SANS_TENSION_NOMINALE)
         self.assertEqual(publies[CODE_DESEQUILIBRE],
-                         MOTIF_SANS_SEUIL_DESEQUILIBRE)
+                         MOTIF_SANS_SEUIL_ET_SANS_PHASES)
 
     def test_les_deux_refus_sont_ceux_du_contrat(self):
         self.assertEqual(

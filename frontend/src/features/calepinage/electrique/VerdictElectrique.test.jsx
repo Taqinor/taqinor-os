@@ -581,6 +581,22 @@ describe('ACAL712 — carte chaîne touchée par l’ombre', () => {
     expect(screen.queryByTestId('acal685-boucles')).toBeNull()
   })
 
+  it('lot 21 — modules ombrés déjà équipés, ou aucun module ombré servi : aucune carte', async () => {
+    localStorage.setItem(CLE_EXPERT, '1')
+    const equipee = ombrage()
+    const chaine = equipee.etapes[0].entree.chaines[0]
+    chaine.modules_equipes = chaine.modules_ombres.map((m) => m.module)
+    servirCascade(equipee)
+    await waitFor(() => expect(calepinageApi.calepinages.resultat).toHaveBeenCalled())
+    expect(screen.queryByTestId('acal712-cartes')).toBeNull()
+    cleanup()
+    const sansOmbre = ombrage()
+    sansOmbre.etapes[0].entree.chaines[0].modules_ombres = []
+    servirCascade(sansOmbre)
+    await waitFor(() => expect(calepinageApi.calepinages.resultat).toHaveBeenCalled())
+    expect(screen.queryByTestId('acal712-cartes')).toBeNull()
+  })
+
   it('rien sans chaîne touchée, sans cascade, ou en guidé', async () => {
     localStorage.setItem(CLE_EXPERT, '1')
     const sansEcart = ombrage()
