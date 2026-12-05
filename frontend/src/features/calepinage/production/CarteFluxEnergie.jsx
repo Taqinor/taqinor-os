@@ -22,7 +22,7 @@ function fluxServis(data) {
   const liste = [{ code: 'soleil', nom: 'Soleil reçu', valeur: lisibles?.depart_kwh }]
   for (const p of lisibles?.postes ?? []) {
     const compte = p.statut !== 'non_compte'
-    const motif = (p.etapes ?? []).map((e) => e.motif_omission).filter(Boolean).join(' ')
+    const motif = [...new Set((p.etapes ?? []).map((e) => e.motif_omission).filter(Boolean))].join(' ')
     liste.push({ code: p.poste, nom: p.libelle, valeur: compte ? p.perte_kwh : null, motif })
   }
   liste.push({ code: 'produite', nom: 'Électricité produite', valeur: lisibles?.arrivee_kwh })

@@ -101,7 +101,9 @@ async function calepinageA500(request, nb = NB) {
 async function mesurerGlisse(page, id, nb = NB) {
   const { O, N, centre } = grille(nb)
   await page.goto(`/calepinage/${id}`)
-  await expect(page.getByTestId('cal-enregistrer-calepinage').getByRole('button', { name: /Enregistrer le calepinage/ }))
+  // Atelier prêt : le bouton (calepinage neuf ou modifié) OU l'état « ✓ Enregistré … » (rien n'a changé : plus de bouton).
+  await expect(page.getByTestId('cal-enregistrer-calepinage').getByRole('button', { name: /Enregistrer le calepinage/ })
+    .or(page.getByTestId('cal-enregistrer-calepinage').getByTestId('cal-etat-enregistrement')))
     .toBeEnabled({ timeout: 240_000 })
   await expect(page.locator('#rp9-status')).not.toHaveText(/^Chargement/)
   await expect(page.locator('#rp9-need-note'), `${nb} modules posés avant la mesure`).toContainText(nombreLu(nb), T)

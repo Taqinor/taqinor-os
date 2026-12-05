@@ -317,7 +317,9 @@ test('ACAL385: mesures de l’atelier ≤ base committée', async ({ page }) => 
   await geste(() => page.getByRole('button', { name: 'Créer le calepinage' }).click())
   await expect(page).toHaveURL(/\/calepinage\/\d+/)
   await expect(page.getByTestId('cal-rail-etapes')).toBeVisible() // Coque (22/11) : le rail des étapes
-  await expect(page.getByTestId('cal-enregistrer-calepinage').getByRole('button', { name: /Enregistrer le calepinage/ }))
+  // Atelier prêt : le bouton (calepinage neuf ou modifié) OU l'état « ✓ Enregistré … » (rien n'a changé : plus de bouton).
+  await expect(page.getByTestId('cal-enregistrer-calepinage').getByRole('button', { name: /Enregistrer le calepinage/ })
+    .or(page.getByTestId('cal-enregistrer-calepinage').getByTestId('cal-etat-enregistrement')))
     .toBeEnabled({ timeout: 240_000 })
   await expect(page.locator('#rp9-status')).not.toHaveText(/^Chargement/)
   await page.waitForLoadState('networkidle').catch(() => {})
@@ -390,7 +392,9 @@ test('ACAL989: les six éléments d’action restent dans la première hauteur d
 
     await ouvrirAtelier(page, trace, appareil)
     await expect(page.getByTestId('cal-resume-panneaux')).toHaveText(/^[1-9]\d*\s+panneau/)
-    await expect(page.getByTestId('cal-enregistrer-calepinage').getByRole('button', { name: /Enregistrer le calepinage/ }))
+    // Atelier prêt : le bouton (calepinage neuf ou modifié) OU l'état « ✓ Enregistré … » (rien n'a changé : plus de bouton).
+    await expect(page.getByTestId('cal-enregistrer-calepinage').getByRole('button', { name: /Enregistrer le calepinage/ })
+      .or(page.getByTestId('cal-enregistrer-calepinage').getByTestId('cal-etat-enregistrement')))
       .toBeEnabled({ timeout: 240_000 })
     m.apres_fermeture = await mesurerVisibilite(page, 'apres_fermeture')
 
@@ -445,7 +449,9 @@ test('ACAL478: budget du mode guidé', async ({ page }) => {
   // ce cas mesure ; le chemin par formulaire reste joué par ACAL385).
   const id = await calepinageParApi(page.request, 'ACAL478')
   await ouvrirAtelier(page, id, { largeur: 1280, hauteur: 720 })
-  await expect(page.getByTestId('cal-enregistrer-calepinage').getByRole('button', { name: /Enregistrer le calepinage/ }))
+  // Atelier prêt : le bouton (calepinage neuf ou modifié) OU l'état « ✓ Enregistré … » (rien n'a changé : plus de bouton).
+  await expect(page.getByTestId('cal-enregistrer-calepinage').getByRole('button', { name: /Enregistrer le calepinage/ })
+    .or(page.getByTestId('cal-enregistrer-calepinage').getByTestId('cal-etat-enregistrement')))
     .toBeEnabled({ timeout: 240_000 })
 
   // Le mode expert est éteint (état d'un utilisateur neuf).
