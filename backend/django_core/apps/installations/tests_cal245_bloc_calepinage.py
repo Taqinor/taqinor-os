@@ -310,6 +310,16 @@ class ValeursAttenduesRecetteTest(TestCase):
         self.assertEqual(reponse.status_code, 200, reponse.data)
         self.assertEqual(reponse.data['chaines'][0]['voc_attendu_v'], 495.0)
 
+    def test_un_seul_parametre_de_correction_refuse_en_nommant_le_manquant(self):
+        # ACAL667 — jamais ignoré en silence : 400 qui nomme le champ absent.
+        seule = self.api.get(self.url, {'temperature_c': '-5'})
+        self.assertEqual(seule.status_code, 400, seule.data)
+        self.assertIn('eclairement_w_m2', seule.data)
+        autre = self.api.get(self.url, {'eclairement_w_m2': '800'})
+        self.assertEqual(autre.status_code, 400, autre.data)
+        self.assertIn('temperature_c', autre.data)
+        self.assertEqual(self.api.get(self.url).status_code, 200)
+
     def test_fiche_d_une_autre_societe_refusee(self):
         autre = make_company()
         intrus = User.objects.create_user(
