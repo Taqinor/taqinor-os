@@ -70,6 +70,24 @@ describe('ModeTerrain — largeur de l’onglet (ACAL1511)', () => {
   })
 })
 
+describe('ModeTerrain — libellés courts (ACAL1511)', () => {
+  it('chaque libellé de champ tient sur une ligne ; l’aide est en texte secondaire sous le champ', async () => {
+    monter()
+    await waitFor(() => expect(espions.layout).toHaveBeenCalled())
+    for (const cle of Object.keys(SAISIE_SOL)) {
+      const champ = screen.queryByTestId(`cal-terrain-${cle}`)
+      if (!champ) continue
+      const libelle = champ.closest('label').querySelector('span')
+      expect(libelle.textContent.length).toBeLessThanOrEqual(40)
+      expect(libelle.textContent).not.toMatch(/vide =|180 = sud/)
+    }
+    expect(screen.getByTestId('cal-terrain-alleeM').closest('label').querySelector('span').textContent).toBe('Allée entre rangées (m)')
+    expect(screen.getByTestId('cal-terrain-alleeM-aide').textContent).toMatch(/calculée contre l’ombre d’hiver/)
+    expect(screen.getByTestId('cal-terrain-alleeM')).toHaveAttribute('aria-describedby', 'cal-terrain-alleeM-aide')
+    expect(screen.getByTestId('cal-terrain-rowAzimuthDeg-aide').textContent).toMatch(/180/)
+  })
+})
+
 describe('ModeTerrain — pente du relief (ACAL466, contrat calepinage_pente_terrain.json)', () => {
   const contrat = (cle) => exempleContrat('calepinage', 'calepinage_pente_terrain', cle)
   const SURFACE = { id: 'TERRAIN', kind: 'sol', vertices: [[-7.59, 33.57], [-7.58, 33.57], [-7.58, 33.56]] }
