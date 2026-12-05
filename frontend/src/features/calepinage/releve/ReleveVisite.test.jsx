@@ -627,7 +627,25 @@ describe('ACAL1974 — une photo hors ligne n’est jamais « refusée » sur un
     const r = await reel.rejouerFile('1')
     expect(r.envoyees).toBe(0)
     expect(r.refusees).toHaveLength(1)
+    expect(r.refusees[0].genre).toBe('drone')
     expect(r.restantes).toBe(0)
+  })
+
+  it('400 au rejeu, à l’écran : la tuile ne dit plus « en attente d’envoi » mais le refus, et le compteur la retire', async () => {
+    api.photos.mockResolvedValue({ data: { photos: [] } })
+    file.genresEnAttente.mockResolvedValue(['drone'])
+    file.compterEnAttente.mockResolvedValue(1)
+    enLigne = false
+    rendre()
+    await waitFor(() => expect(screen.getByTestId('releve-photo-drone-etat')).toHaveTextContent('en attente d’envoi'))
+    expect(screen.getByTestId('releve-photos-compte')).toHaveTextContent('1 sur 3')
+    file.rejouerFile.mockResolvedValueOnce({ envoyees: 0, refusees: [{ message: 'Format refusé.', genre: 'drone' }], restantes: 0 })
+    enLigne = true
+    await act(async () => { window.dispatchEvent(new Event('online')) })
+    await waitFor(() => expect(screen.getByTestId('releve-photo-drone-etat')).toHaveTextContent('refusée : à reprendre'))
+    expect(screen.getByTestId('releve-photos-compte')).toHaveTextContent('0 sur 3')
+    expect(screen.getByTestId('releve-photo-drone').querySelector('input[type="file"]')).not.toBeNull()
+    expect(screen.getByTestId('releve-photos-erreur')).toHaveTextContent('Format refusé.')
   })
 })
 

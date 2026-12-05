@@ -24,12 +24,13 @@ function Appareil() {
   )
 }
 
-export default function TuilesPhotos({ photos, genresEnFile, genresEnvoyes = [], enCours, message, onDeposer }) {
+export default function TuilesPhotos({ photos, genresEnFile, genresEnvoyes = [], genresRefuses = [], enCours, message, onDeposer }) {
   const tuiles = CATEGORIES_PHOTO.map((c) => ({
     ...c,
     photo: photos.find((p) => p.genre === c.genre) ?? null,
     enFile: genresEnFile.includes(c.genre),
     envoyee: genresEnvoyes.includes(c.genre),
+    refusee: genresRefuses.includes(c.genre),
   }))
   const faites = tuiles.filter((t) => t.photo || t.enFile || t.envoyee).length
   const total = tuiles.length
@@ -66,6 +67,9 @@ export default function TuilesPhotos({ photos, genresEnFile, genresEnvoyes = [],
               onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; onDeposer(t.genre, f) }} />
             <Appareil />
             {enCours === t.genre ? 'Envoi…' : t.libelle}
+            {t.refusee && enCours !== t.genre && (
+              <span className="cal-tel-tuile-attente-etat" data-testid={`releve-photo-${t.genre}-etat`}>refusée : à reprendre</span>
+            )}
           </label>
         )))}
       </div>
