@@ -135,10 +135,10 @@ _VISITE_RESUME_LIGNE = inline_serializer('VisiteTerrainResume', {
     'photos_count': serializers.IntegerField(),
     'validee_le': serializers.CharField(allow_null=True),
     'url': serializers.CharField(),
-})
+}, many=True)
 _VISITE_RESUME = inline_serializer('VisiteTerrainResumeListe', {
     'count': serializers.IntegerField(),
-    'results': _VISITE_RESUME_LIGNE(many=True),
+    'results': _VISITE_RESUME_LIGNE,
 })
 
 _ENTIER_ID = {'type': 'integer', 'minimum': 1, 'maximum': 2 ** 31 - 1}
