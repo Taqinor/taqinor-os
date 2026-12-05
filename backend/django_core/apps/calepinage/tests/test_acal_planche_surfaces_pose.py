@@ -172,6 +172,40 @@ class PoteauxDOmbriereTest(SimpleTestCase):
         for (x, y, _c, _n), (cx, cy) in zip(textes, disques):
             self.assertGreaterEqual(math.hypot(float(x) - float(cx), float(y) - float(cy)), 1.5)
 
+    def test_treize_reperes_ne_recoupent_ni_cote_ni_trait_de_cote(self):
+        """ACAL1718 — 13 poteaux : la boîte d'aucun repère « Pn » ne recoupe le texte d'une cote d'ensemble ni son
+        trait de cote (P3 sur « 10,00 m », P12 / P13 coupés par le trait vertical)."""
+        import html
+        import re
+
+        svg = self.svg(ombriere(pasM=2.5, sectionM=0.2))
+        boites = []
+        for m in re.finditer(r'<text ([^>]*)>([^<]*)</text>', svg):
+            attrs = dict(re.findall(r'([\w-]+)="([^"]*)"', m.group(1)))
+            texte, corps = html.unescape(m.group(2)), float(attrs.get('font-size', 3.2))
+            if not (re.fullmatch(r'P\d+', texte) or texte.endswith(' m')):
+                continue
+            x, y, largeur = float(attrs['x']), float(attrs['y']), 0.6 * corps * len(texte)
+            debut = {'start': 0.0, 'middle': -largeur / 2.0, 'end': -largeur}[attrs.get('text-anchor', 'start')]
+            if 'rotate(-90' in attrs.get('transform', ''):
+                boites.append((x - corps, y - debut - largeur, x, y - debut, texte))
+            else:
+                boites.append((x + debut, y - corps, x + debut + largeur, y, texte))
+        reperes = [b for b in boites if b[4].startswith('P')]
+        cotes = [b for b in boites if b[4].endswith(' m')]
+        self.assertEqual(len(reperes), 13)
+        self.assertGreaterEqual(len(cotes), 2)
+        traits = [tuple(float(v) for v in t) for t in re.findall(
+            r'<line x1="([\d.-]+)" y1="([\d.-]+)" x2="([\d.-]+)" y2="([\d.-]+)" stroke="#111111" '
+            r'stroke-width="0.25"', svg)]
+        self.assertGreaterEqual(len(traits), 2)
+        for r in reperes:
+            for c in cotes:
+                self.assertFalse(r[0] < c[2] and c[0] < r[2] and r[1] < c[3] and c[1] < r[3], (r, c))
+            for x1, y1, x2, y2 in traits:
+                self.assertFalse(min(x1, x2) - 0.2 < r[2] and r[0] < max(x1, x2) + 0.2
+                                 and min(y1, y2) - 0.2 < r[3] and r[1] < max(y1, y2) + 0.2, (r, (x1, y1, x2, y2)))
+
     def test_entraxe_absent_non_decrits_sans_repere(self):
         svg = self.svg(ombriere(sectionM=0.2))
         self.assertIn('Poteaux : non décrits (entraxe des appuis non renseigné)', texte_des_lignes_svg(svg))

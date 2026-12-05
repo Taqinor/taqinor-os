@@ -1045,6 +1045,13 @@ export default function PanneauDocuments({
         // ACAL1726 — la première page réelle d'une pièce à aperçu HTML : le MÊME appel que « Aperçu », lu sans erreur affichée.
         chargerHtml={(c) => calepinageApi.calepinages
           .apercuDocument(id, c.code, { langue: langueDe(c.entree) }).then((r) => r.data)}
+        // ACAL1726 — la première page du VRAI PDF d'une pièce de `sorties/` : les mêmes octets que « Télécharger » ;
+        // le schéma (autre rendu, `schemaPdf`) et le DXF gardent le modèle de page.
+        chargerPdf={async (c) => {
+          if (estDocument(c) || c.livre || c.entree?.format !== 'pdf' || !c.entree?.endpoint) return null
+          const reponse = await calepinageApi.calepinages.telechargerSortie(c.entree.endpoint, undefined, OPTIONS_TELECHARGEMENT)
+          return reponse?.data ?? null
+        }}
       />
       {expert ? vueExpert : null}
     </>

@@ -847,7 +847,7 @@ def controle_obstacle_hors_pan(calepinage):
     projection = _projection(layout)
     hors, illisible, vus = [], False, 0
     # ACAL1971 — l'`id` STABLE du premier obstacle fautif (jamais son rang dans la liste).
-    premier_id = ''
+    premier_id, geste = '', ''
     # T4-B4-012 — « du pan A », mais « du pan Sud » pour un pan nommé « Pan Sud »
     # (jamais « du pan Pan Sud »).
 
@@ -873,13 +873,16 @@ def controle_obstacle_hors_pan(calepinage):
             elif not all(point_dans_polygone(p, contour) for p in points):
                 if not hors:
                     premier_id = str(obstacle.get('id') or '')
+                    # ACAL1971 — le geste nomme l'obstacle et le pan, comme la ligne.
+                    geste = "Sélectionnez l'obstacle « %s » et ramenez-le dans le %s" % (
+                        _libelle_obstacle(obstacle.get('type')), _nom_du_pan(zone))
                 hors.append('%s dépasse du %s' % (
                     _libelle_obstacle(obstacle.get('type')),
                     _nom_du_pan(zone)))
     if hors:
         return _controle('obstacle_hors_pan', libelle, 'a_regler',
                          hors[0], cause=' ; '.join(hors),
-                         geste="Déplacer l'obstacle",
+                         geste=geste,
                          cible=dict(CIBLE_OBSTACLES, champ=premier_id))
     if illisible:
         return _controle('obstacle_hors_pan', libelle, 'info',
@@ -977,7 +980,7 @@ def controle_taille_sans_facture(calepinage):
                          'Puissance inconnue', cible=CIBLE_FACTURE)
     return _controle(
         'taille_sans_facture', libelle, 'a_regler',
-        'le toit est rempli : %s kWc' % fr(kwc, 0),
+        'le toit est rempli : %s kWc' % fr(kwc, 2),
         cause='aucune facture ni taille souhaitée : le système n’est pas '
               'dimensionné sur la consommation',
         geste='Saisir la facture', cible=CIBLE_FACTURE)

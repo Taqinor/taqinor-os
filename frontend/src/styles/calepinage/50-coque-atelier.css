@@ -302,14 +302,18 @@ body[data-cal-atelier] [data-sonner-toaster][data-y-position='bottom'][data-x-po
    saisie) et ne reçoit de clic que sur ses champs : un clic de tracé ailleurs arrive à la carte. */
 .cal-coque[data-avance='0'][data-sans-toit='1'] .cal-coque-scene #rp9-search {
   display: flex; position: absolute; top: 12px; left: 12px; right: 72px; min-height: 44px; align-items: center;
-  padding: 6px; pointer-events: none;
-  border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow-md); z-index: calc(var(--z-base) + 20);
+  padding: 0; pointer-events: none;
+  border: 0; border-radius: 12px; box-shadow: var(--shadow-md); z-index: calc(var(--z-base) + 20);
 }
 .cal-coque[data-avance='0'][data-sans-toit='1'] .cal-coque-scene #rp9-search :is(input, button, label, ul) { pointer-events: auto; }
 .cal-coque[data-avance='0'][data-sans-toit='1'] .cal-coque-scene #rp9-search :is(.rp9-geocode-country, .rp9-image-source, .rp9-image-capture) { display: none; }
-.cal-coque[data-avance='0'][data-sans-toit='1'] .cal-coque-scene #rp9-search:focus-within .rp9-geocode-country,
-.cal-coque[data-avance='0'][data-sans-toit='1'] .cal-coque-scene #rp9-search:focus-within .rp9-image-source,
-.cal-coque[data-avance='0'][data-sans-toit='1'] .cal-coque-scene #rp9-search:focus-within .rp9-image-capture { display: block; }
+.cal-coque[data-avance='0'][data-sans-toit='1'] .cal-coque-scene #rp9-search:has(#rp9-address:focus) .rp9-geocode-country,
+.cal-coque[data-avance='0'][data-sans-toit='1'] .cal-coque-scene #rp9-search:has(#rp9-address:focus) .rp9-image-source,
+.cal-coque[data-avance='0'][data-sans-toit='1'] .cal-coque-scene #rp9-search:has(#rp9-address:focus) .rp9-image-capture { display: block; }
+/* ACAL1904 — le champ d'adresse de la carte flottante prend la hauteur d'un champ (44 px) : la carte au repos mesure 44 px.
+   Notes et champs de date ne se déplient que pendant la saisie de l'ADRESSE (pas quand le focus reste sur « Localiser »,
+   où le premier clic de tracé tombait sur un libellé déplié). */
+.cal-coque[data-avance='0'][data-sans-toit='1'] .cal-coque-scene #rp9-search #rp9-address { height: 44px; min-height: 44px; box-sizing: border-box; }
 /* ACAL1907 — « Localiser » : 44 px comme un champ, bouton secondaire (filet, surface) — l'or de l'écran est réservé à l'action suivante
    (K8), et l'aplat doré de 114 × 200 px, étiré à la hauteur de la carte d'adresse, n'existe plus. */
 .cal-coque #rp9-search > button[type='submit'] {

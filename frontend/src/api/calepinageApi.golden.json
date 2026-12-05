@@ -1,7 +1,9 @@
 {
   "calepinages.ajouterPhoto": [
     {
-      "config": null,
+      "config": {
+        "suppressErrorToast": true
+      },
       "data": {
         "FormData": [
           [
@@ -214,7 +216,9 @@
   ],
   "calepinages.corrigerReleve": [
     {
-      "config": null,
+      "config": {
+        "suppressErrorToast": true
+      },
       "data": {
         "k": 1
       },
@@ -516,7 +520,9 @@
   ],
   "calepinages.enregistrerReleve": [
     {
-      "config": null,
+      "config": {
+        "suppressErrorToast": true
+      },
       "data": 3,
       "url": "/calepinage/calepinages/7/releve/",
       "verbe": "post"

@@ -578,7 +578,7 @@ describe('ACAL25 — le plan calculé ne survit pas à une entrée changée', ()
     await waitFor(() => {
       expect(screen.getByTestId('cal-terrain-puissanceWc').value).toBe('720')
     })
-    fireEvent.click(screen.getByRole('button', { name: 'Sol B (S-B)' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Sol B' }))
     expect(screen.getByTestId('cal-terrain-tiltDeg').value).toBe('30')
     fireEvent.change(screen.getByTestId('cal-terrain-tiltDeg'), { target: { value: '32' } })
     fireEvent.click(screen.getByTestId('cal-terrain-calculer'))

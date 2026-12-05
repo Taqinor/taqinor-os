@@ -314,6 +314,19 @@ describe('Relevé de visite — « Terminer » répond EN VUE (ACAL1812)', () =>
     expect(api.corrigerReleve).not.toHaveBeenCalled()
   })
 
+  it('un refus du serveur sous la clé `chaines[0]` se dit en clair, sans la clé brute, et ramène la Longueur', async () => {
+    api.corrigerReleve.mockRejectedValueOnce({ response: { status: 400, data: {
+      'chaines[0]': '« cote Longueur » doit être > 0 (reçu : -5).' } } })
+    rendre()
+    await waitFor(() => expect(api.releve).toHaveBeenCalled())
+    taper('releve-longueur', '-5')
+    fireEvent.click(screen.getByTestId('releve-terminer'))
+    const bandeau = await screen.findByTestId('releve-message')
+    expect(bandeau).toHaveTextContent('« cote Longueur » doit être > 0 (reçu : -5).')
+    expect(bandeau.textContent).not.toMatch(/chaines\[/i)
+    expect(document.activeElement).toBe(screen.getByTestId('releve-longueur'))
+  })
+
   it('le succès est dit dans la même bannière (focus) et la pente tapée reste lue « saisie à la main », écrite UNE fois', async () => {
     rendre()
     await screen.findByTestId('releve-projet')
@@ -553,6 +566,47 @@ describe('ACAL1949 — le relevé gardé est celui de SON utilisateur, porte sa 
     expect(await rejouerReleve('1')).toMatchObject({ envoye: true, restantes: 0 })
   })
 
+  it('pan et mesures gardés par A hors ligne : B ne les relit ni ne les rejoue ; A reconnecté, son pan part UNE fois', async () => {
+    connecter(1)
+    rendre()
+    await waitFor(() => expect(screen.getByTestId('releve-pente-bouton')).not.toBeDisabled())
+    fireEvent.click(screen.getByTestId('releve-pente-bouton'))
+    await screen.findByTestId('releve-pente-main')
+    enLigne = false
+    taper('releve-longueur', '11')
+    taper('releve-pente-main', '18')
+    fireEvent.click(screen.getByTestId('releve-terminer'))
+    await waitFor(() => expect(screen.getByTestId('releve-message')).toHaveTextContent('La pente du toit partira avec lui.'))
+    cleanup()
+    connecter(2)
+    enLigne = true
+    rendre()
+    await waitFor(() => expect(api.releve).toHaveBeenCalledTimes(2))
+    await act(async () => { window.dispatchEvent(new Event('online')) })
+    expect(screen.getByTestId('releve-longueur')).not.toHaveValue('11')
+    expect(screen.queryByTestId('releve-envois')?.textContent ?? '').not.toContain('Pente du toit')
+    expect(api.enregistrerSectionLayout).not.toHaveBeenCalled()
+    cleanup()
+    connecter(1)
+    rendre()
+    await waitFor(() => expect(api.enregistrerSectionLayout).toHaveBeenCalledTimes(1))
+    expect(api.enregistrerSectionLayout.mock.calls[0][1].champs.pitchDeg).toBe(18)
+  })
+
+  it('la déconnexion retire du téléphone les mesures tapées : le même utilisateur reconnecté ne les relit pas', async () => {
+    connecter(1)
+    rendre()
+    await waitFor(() => expect(api.releve).toHaveBeenCalled())
+    taper('releve-longueur', '9,5')
+    cleanup()
+    emitAuthLogout()
+    connecter(1)
+    rendre()
+    await waitFor(() => expect(api.releve).toHaveBeenCalledTimes(2))
+    expect(screen.getByTestId('releve-longueur')).not.toHaveValue('9,5')
+    expect(screen.queryByTestId('releve-note-hors-ligne')).toBeNull()
+  })
+
   it('la purge centrale connaît les types de CETTE file (photos et relevé)', () => {
     expect(TYPES_BINAIRES_VIDES_A_LA_DECONNEXION).toEqual(
       expect.arrayContaining([OP_PHOTO_CALEPINAGE, OP_RELEVE_CALEPINAGE]))
@@ -586,7 +640,25 @@ describe('ACAL1974 — une photo hors ligne n’est jamais « refusée » sur un
     const r = await reel.rejouerFile('1')
     expect(r.envoyees).toBe(0)
     expect(r.refusees).toHaveLength(1)
+    expect(r.refusees[0].genre).toBe('drone')
     expect(r.restantes).toBe(0)
+  })
+
+  it('400 au rejeu, à l’écran : la tuile ne dit plus « en attente d’envoi » mais le refus, et le compteur la retire', async () => {
+    api.photos.mockResolvedValue({ data: { photos: [] } })
+    file.genresEnAttente.mockResolvedValue(['drone'])
+    file.compterEnAttente.mockResolvedValue(1)
+    enLigne = false
+    rendre()
+    await waitFor(() => expect(screen.getByTestId('releve-photo-drone-etat')).toHaveTextContent('en attente d’envoi'))
+    expect(screen.getByTestId('releve-photos-compte')).toHaveTextContent('1 sur 3')
+    file.rejouerFile.mockResolvedValueOnce({ envoyees: 0, refusees: [{ message: 'Format refusé.', genre: 'drone' }], restantes: 0 })
+    enLigne = true
+    await act(async () => { window.dispatchEvent(new Event('online')) })
+    await waitFor(() => expect(screen.getByTestId('releve-photo-drone-etat')).toHaveTextContent('refusée : à reprendre'))
+    expect(screen.getByTestId('releve-photos-compte')).toHaveTextContent('0 sur 3')
+    expect(screen.getByTestId('releve-photo-drone').querySelector('input[type="file"]')).not.toBeNull()
+    expect(screen.getByTestId('releve-photos-erreur')).toHaveTextContent('Format refusé.')
   })
 })
 

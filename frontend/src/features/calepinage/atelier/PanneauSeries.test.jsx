@@ -132,6 +132,12 @@ describe('CALX6 — les trois exports sont offerts', () => {
     }
   })
 
+  it('le rappel compte les fichiers réellement offerts (un par ligne), jamais un nombre figé', () => {
+    rendre()
+    const lignes = document.querySelectorAll('[data-testid^="cal-series-ligne-"]').length
+    expect(screen.getByTestId('cal-series-rappel')).toHaveTextContent(`Les ${lignes} fichiers sont produits`)
+  })
+
   it('le clic demande LE fichier au serveur et le remet au navigateur', async () => {
     exportCsv.mockResolvedValue({ data: 'annee;mois;jour\r\n2020;1;15\r\n' })
     rendre()
@@ -200,14 +206,15 @@ describe('ACAL753 — choisir les colonnes de la série horaire', () => {
 })
 
 describe('CALX6 — série absente : le bouton est désactivé, avec SON motif', () => {
-  it('affiche le motif du serveur sous le bouton et NOMME le champ', async () => {
+  it('affiche le motif du serveur sous le bouton de SON export, sans la clé brute du champ', async () => {
     exportCsv.mockRejectedValue(refusServeur('points', MOTIF_SANS_SERIE))
     rendre()
 
     fireEvent.click(screen.getByTestId('cal-series-telecharger-horaire'))
 
     const motif = await screen.findByTestId('cal-series-motif-horaire')
-    expect(motif).toHaveTextContent('points')
+    expect(motif).not.toHaveTextContent('points')
+    expect(motif.textContent.startsWith(MOTIF_SANS_SERIE.slice(0, 10))).toBe(true)
     expect(motif).toHaveTextContent('lancez la simulation')
     expect(screen.getByTestId('cal-series-telecharger-horaire')).toBeDisabled()
     // Aucun fichier n'a été remis au navigateur : pas de CSV de zéros.

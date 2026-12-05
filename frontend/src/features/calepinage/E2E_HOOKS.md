@@ -1089,6 +1089,7 @@ retiré plus un hook ajouté.
 | `cal-docs-colonne-legende` | étape Documents : la légende de la feuille d’aperçu (« Aperçu de la première page » ou « Modèle de page de ce document »). |
 | `cal-docs-colonne-motif` | étape Documents : le motif SERVI, en entier, d’un document indisponible choisi (la carte le coupe à deux lignes). |
 | `cal-docs-colonne-telecharger` | étape Documents : « Télécharger » de la colonne d’aperçu (suffixe = clé du document choisi). |
+| `cal-docs-plan-cablage` | étape Documents : bouton du plan de câblage d'une carte (suffixe = clé de la carte, ACAL1723). |
 | `cal-docs-pastille` | étape Documents : pastille d’état d’une carte, « Prêt · PDF » ou « Il manque : … » (suffixe = clé). |
 | `cal-docs-anneau` | « Prêt à envoyer ? » par étape : l’anneau de progression (part des contrôles bons). |
 | `cal-docs-motif` | étape Documents : motif servi d’un document indisponible (suffixe = clé). |
@@ -1099,6 +1100,10 @@ retiré plus un hook ajouté.
 | `cal-docs-info-devis` | étape Documents : bandeau d’information sur le devis. |
 | `cal-pret-groupe` | « Prêt à envoyer ? » : groupe de contrôles d’une étape (suffixe = clé de l’étape) ; un groupe sans point à régler est un `<details>` replié « Électrique — 4 bons » (ACAL1725). |
 | `cal-pret-groupes` | « Prêt à envoyer ? » par étape : la liste des groupes (sans hauteur fixe, ACAL1725). |
+| `cal-terrain--aide` | terrain : texte d’aide sous un champ de saisie (suffixe = clé du champ ; `aria-describedby` du champ). |
+| `cal-pret-plus` | « Prêt à envoyer ? » : « Tout voir » / « Réduire » d’une ligne dont le détail est long (suffixe = `code` du contrôle). |
+| `cal-pret-geste` | « Prêt à envoyer ? » : le geste servi pour un obstacle précis à régler (suffixe = `code`, ACAL1971). |
+| `cal-docs-colonne-feuille-pdf` | étape Documents : la vraie première page d’une pièce PDF rendue en image (repli sur le modèle de page, ACAL1726). |
 | `cal-liste-filtres-etat` | liste : puces de filtre par état (comptes servis). |
 | `cal-vignette-toit` | liste : vignette du toit sur la carte d’un calepinage (contours des pans, ou « Aucun aperçu »). |
 | `cal-signal` | liste : pastille « N point à régler » d’une carte (suffixe = identifiant du calepinage). |

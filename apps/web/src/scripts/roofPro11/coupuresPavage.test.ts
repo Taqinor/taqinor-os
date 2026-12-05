@@ -7,7 +7,7 @@ import { PANEL_SIDE_GAP_M } from '../../lib/roofPro2';
 import { rectRing } from './harnaisAtelier';
 import { monterChampsChassis } from './chassisPavage';
 import { monterChampPortee } from './piedsChassis';
-import { grouperStructurePose } from './structurePose';
+import { grouperStructurePose, signalerPanActif } from './structurePose';
 import {
   anneauxDeCoupures, colonnesParCoupure, emettreCoupures, lireCoupures, monterChampsCoupures, noteCoupure, validerCoupures,
   type CoupuresPavage,
@@ -103,5 +103,42 @@ describe('ACAL1522 — « Structure et pose » sans l\'outil de déplacement', (
     expect(document.getElementById('rp9-layout-panel')?.hidden).toBe(true); // le panneau reste réservé au déplacement
     grouperStructurePose(); // idempotent
     expect(document.querySelectorAll('#rp9-structure-pose').length).toBe(1);
+  });
+});
+
+describe('ACAL1523 — les champs de « Structure et pose » se remplissent sur le vrai ordre : rubriques ouvertes, PUIS hydratation', () => {
+  it('rubriques déjà ouvertes, puis le pan reçoit ses réglages ⇒ champs remplis sans clic, et refaits au changement de pan', () => {
+    document.body.innerHTML = '<div id="rp9-layout-window"><div id="rp9-layout-panel" hidden></div></div>';
+    const pans: Array<Record<string, unknown>> = [{}];
+    let actif = 0;
+    const ctx = { activeArea: () => pans[actif] } as never;
+    const deps = { recalc: () => undefined };
+    monterChampsCoupures(ctx, deps); monterChampPortee(ctx, deps); monterChampsChassis(ctx, deps);
+    grouperStructurePose(); // ouvre les rubriques AVANT l'hydratation
+    const lire = (id: string) => (document.getElementById(id) as HTMLInputElement).value;
+    expect(lire('rp9-chassis-rangs')).toBe('');
+    pans[0] = {
+      chassis: { rangs: 2, modulesParRang: 10, jeuEntreRangsM: 0.03, source: 'fiche structure' },
+      coupuresPavage: { tousLesNModules: 8, largeurCoupureM: 0.5, source: 'allée' },
+      porteeEntrePieds: { valeurM: 2.4, source: 'notice' },
+    };
+    signalerPanActif(); // le pan hydraté devient le pan actif
+    expect([lire('rp9-chassis-rangs'), lire('rp9-chassis-modules'), lire('rp9-chassis-jeu'), lire('rp9-chassis-source')]).toEqual(['2', '10', '0,03', 'fiche structure']);
+    expect([lire('rp9-coupure-n'), lire('rp9-coupure-largeur'), lire('rp9-coupure-source')]).toEqual(['8', '0,5', 'allée']);
+    expect([lire('rp9-portee-valeur'), lire('rp9-portee-source')]).toEqual(['2,4', 'notice']);
+    pans.push({}); actif = 1; signalerPanActif(); // pan sans réglage : champs vidés
+    expect(lire('rp9-chassis-rangs')).toBe('');
+    expect(lire('rp9-portee-valeur')).toBe('');
+  });
+  it('pendant la frappe dans la rubrique, le changement de pan ne réécrit pas le champ', async () => {
+    document.body.innerHTML = '<div id="rp9-layout-window"><div id="rp9-layout-panel" hidden></div></div>';
+    const pan = { chassis: { rangs: 2, modulesParRang: 10, jeuEntreRangsM: 0.03, source: 's' } };
+    monterChampsChassis({ activeArea: () => pan } as never, { recalc: () => undefined });
+    grouperStructurePose();
+    const champ = document.getElementById('rp9-chassis-rangs') as HTMLInputElement;
+    champ.focus(); champ.value = '3';
+    await new Promise((r) => setTimeout(r, 0)); // le `toggle` d'ouverture arrive après, en tâche
+    signalerPanActif();
+    expect(champ.value).toBe('3');
   });
 });

@@ -808,6 +808,29 @@ class CotesDeRiveSansChevauchementTest(SimpleTestCase):
                     continue
                 self.assertFalse(a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3], (a, b))
 
+    def test_forme_reelle_ecarts_0_0_011_179_aucune_cote_n_en_recoupe_une_autre_ni_une_rive(self):
+        """ACAL1935 — écarts nord 0, ouest 0, est 0,11 m, sud 1,79 m : les valeurs de cote ne se recoupent pas
+        aux coins et aucun trait de rive ne traverse la boîte d'une valeur."""
+        svg = self.feuille([(0.55, 0.85), (9.34, 3.36)])
+        groupes = re.findall(r'<g data-cote="\w">.*?</g>', svg)
+        boites = [b for g in groupes for b in boites_de_textes(g)]
+        self.assertEqual(len(boites), 8)
+        for i, a in enumerate(boites):
+            for b in boites[i + 1:]:
+                self.assertFalse(a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3], (a, b))
+        points = [tuple(float(v) for v in p.split(',')) for p in
+                  re.search(r'<polygon points="([^"]*)"', svg).group(1).split()]
+        rives = list(zip(points, points[1:] + points[:1]))
+        for x0, y0, x1, y1, texte in boites:
+            if not texte.endswith(' m'):
+                continue
+            for (ax, ay), (bx, by) in rives:
+                if ax == bx:
+                    traverse = x0 < ax < x1 and min(ay, by) < y1 and y0 < max(ay, by)
+                else:
+                    traverse = y0 < ay < y1 and min(ax, bx) < x1 and x0 < max(ax, bx)
+                self.assertFalse(traverse, ((x0, y0, x1, y1, texte), (ax, ay), (bx, by)))
+
     def feuille_large(self, largeur, hauteur, pose, centres):
         """Un grand pan (échelle de feuille réduite) : mêmes modules que ``feuille``,
         pan de ``largeur`` × ``hauteur`` m."""

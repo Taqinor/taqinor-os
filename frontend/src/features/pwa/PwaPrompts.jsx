@@ -7,7 +7,7 @@
       l'utilisateur a refusé.
    2) Toast « Nouvelle version disponible — actualiser » : repli au cas où la
       mise à jour automatique (registerType autoUpdate) ne s'applique pas seule. */
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { useRegisterSW } from 'virtual:pwa-register/react'
 
 /* VX1 — un seul or, un seul navy : le bandeau PWA consomme la signature de
@@ -49,6 +49,16 @@ const ghostBtn = {
   fontSize: 20, lineHeight: 1, cursor: 'pointer', padding: '0 4px', minWidth: 44, minHeight: 44,
 }
 
+/* ACAL1824 — l'atelier calepinage (`.cal-coque`) et l'écran téléphone du relevé (`.cal-tel`, sans coque) ont leur
+   barre du bas : le bandeau fixe ne doit jamais la couvrir. Il se tait tant que l'un d'eux est monté (le routeur est
+   hors de ce composant : on lit le DOM). */
+const abonnerAtelier = (notifier) => {
+  const obs = new MutationObserver(notifier)
+  obs.observe(document.body, { childList: true, subtree: true })
+  return () => obs.disconnect()
+}
+const atelierOuvert = () => !!document.querySelector('.cal-coque, .cal-tel')
+
 function eligible() {
   return !isStandalone() && localStorage.getItem(DISMISS_KEY) !== '1'
 }
@@ -58,6 +68,7 @@ function InstallBanner() {
   // iPhone : pas d'événement beforeinstallprompt -> on affiche d'emblée la
   // consigne (état initial, pas de setState dans l'effet).
   const [show, setShow] = useState(() => eligible() && isIos())
+  const dansAtelier = useSyncExternalStore(abonnerAtelier, atelierOuvert, () => false)
 
   useEffect(() => {
     if (!eligible()) return undefined
@@ -78,7 +89,7 @@ function InstallBanner() {
     }
   }, [])
 
-  if (!show) return null
+  if (!show || dansAtelier) return null
 
   const dismiss = () => {
     localStorage.setItem(DISMISS_KEY, '1')

@@ -194,6 +194,18 @@ describe('Demande croisée — recomputeMatrix passe retraits, dégagements et d
   });
 });
 
+describe('ACAL1514 — recomputeMatrix compte en kWc avec le module choisi', () => {
+  it('un module de 600 W sur le pan actif : kWc = posés × 0,6 ; sans choix : 0,72', () => {
+    const module = { id: 'produit-9', produitId: 9, libelle: 'Module test', longueurMm: 2384, largeurMm: 1303, epaisseurMm: 35, poidsKg: null, pmaxWc: 600, source: 'test' };
+    const avec = { ...makeCtx(), matrixResult: null, modulesDuDocument: [module], activeArea: () => ({ moduleId: 'produit-9' }) } as unknown as Ctx;
+    matrice(avec).recomputeMatrix();
+    for (const r of avec.matrixResult!.rows) expect(r.kwc).toBeCloseTo((r.placedCount * 600) / 1000, 9);
+    const sans = { ...makeCtx(), matrixResult: null } as unknown as Ctx;
+    matrice(sans).recomputeMatrix();
+    for (const r of sans.matrixResult!.rows) expect(r.kwc).toBeCloseTo((r.placedCount * 720) / 1000, 9);
+  });
+});
+
 // ACAL1525 — « Comparer les poses » dans la colonne de 320 px : de vraies puces, jamais un texte collé, et « — » sans cible.
 describe('ACAL1525 — puces séparées ; % du besoin « — » sans cible', () => {
   it('chaque puce est un élément espacé ; le texte lu sépare le titre et chaque objectif', () => {

@@ -775,7 +775,10 @@ class ObstacleHorsPanTest(SimpleTestCase):
         self.assertEqual(controle['etat'], 'a_regler')
         self.assertEqual(controle['valeur_texte'],
                          'Cheminée / souche dépasse du pan A')
-        self.assertEqual(controle['geste'], "Déplacer l'obstacle")
+        # ACAL1971 — le geste nomme l'obstacle et le pan.
+        self.assertEqual(controle['geste'],
+                         "Sélectionnez l'obstacle « Cheminée / souche » "
+                         'et ramenez-le dans le pan A')
         self.assertNotRegex(controle['valeur_texte'], r'\d')
 
     def test_pan_deja_nomme_pan_aucun_mot_double(self):
@@ -944,7 +947,7 @@ class TailleSansFactureTest(SimpleTestCase):
     def test_lead_sans_facture_ni_taille_a_regler(self):
         controle = self._controle(_cible('facture_absente', 'Facture absente.'))
         self.assertEqual(controle['etat'], 'a_regler')
-        self.assertEqual(controle['valeur_texte'], 'le toit est rempli : 131 kWc')
+        self.assertEqual(controle['valeur_texte'], 'le toit est rempli : 131,04 kWc')
         self.assertEqual(controle['geste'], 'Saisir la facture')
         self.assertEqual(controle['cible']['champ'], 'facture')
 

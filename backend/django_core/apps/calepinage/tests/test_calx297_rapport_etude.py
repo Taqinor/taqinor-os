@@ -177,6 +177,34 @@ class NoteDeValidationTest(unittest.TestCase):
             for valeur in site['ecart_pvcalc_mensuel_pct'].values():
                 self.assertIn('>%s<' % nombre_tel_que_servi(valeur), page)
 
+    def test_validation_et_ombrage_suivent_la_langue(self):
+        from apps.calepinage.services.documents.libelles_document import libelle
+        from apps.calepinage.services.rapport import ombrage, validation
+        res = resultat()
+        res['validation'] = {'ecart_pct': 3.25, 'tolerance_pct': 5.0,
+                             'tolerance_source': 'societe'}
+        fr = validation.html_de_section({'resultat': res})
+        en = validation.html_de_section({'resultat': res, 'langue': 'en'})
+        self.assertIn('Cette étude : écart de 3,25 % contre PVcalc', fr)
+        self.assertIn('This study: difference of 3.25 % vs PVcalc', en)
+        self.assertIn('Engine total (kWh)', en)
+        self.assertNotIn('Total du moteur', en)
+        self.assertEqual(libelle('val_informatif', 'fr'),
+                         validation.MENTION_ECART_INFORMATIF)
+        self.assertIn('INFORMATIVE', en)
+        self.assertEqual(libelle('val_non_calcule', 'fr'),
+                         validation.NON_CALCULE)
+        self.assertEqual(libelle('val_sans_motif', 'fr'),
+                         validation.NON_CALCULE_SANS_MOTIF)
+        res['ombrage'] = {'par_pan': [{'pan': 'A',
+                                       'acces_solaire_moyen_pct': 91.5}]}
+        ofr = ombrage.html_de_section({'resultat': res})
+        oen = ombrage.html_de_section({'resultat': res, 'langue': 'en'})
+        self.assertIn('Accès solaire moyen (%)', ofr)
+        self.assertIn('Average solar access (%)', oen)
+        self.assertIn('91.5', oen)
+        self.assertIn('91,5', ofr)
+
     def test_la_ligne_de_cette_etude_et_aucun_mot_valide(self):
         page = self.html(validation={
             'ecart_pct': -1.96, 'tolerance_pct': 5.0,
@@ -185,6 +213,10 @@ class NoteDeValidationTest(unittest.TestCase):
         self.assertIn('réglage société', page)
         sans = self.html(validation=None)
         self.assertIn('non calculé — lancez la simulation', sans)
+        motivee = self.html(validation={
+            'ecart_pct': None, 'motif': 'Plusieurs orientations.'})
+        self.assertIn('Cette étude : Plusieurs orientations.', motivee)
+        self.assertNotIn('lancez la simulation', motivee)
         self.assertNotRegex(page + sans, r'(?i)\bvalidée?s?\b')
 
 
@@ -270,6 +302,55 @@ class AucunJargonDansLeRapportTest(unittest.TestCase):
         self.assertIn('aucun coffret DC', texte)
         self.assertEqual(self.CHEMIN.findall(texte), [])
         self.assertIsNone(self.MODULE.search(texte))
+
+    # ACAL1656 — les trois formes que la garde ci-dessus ne voyait pas : un
+    # chemin pointé à DEUX segments (« FicheTechnique.x »), un identifiant en
+    # soulignés (« dem_pvgis ») et un code de tâche (« CALX146 »).
+    DEUX_SEGMENTS = re.compile(r'(?<![\w./@-])[A-Za-z_][A-Za-z0-9_]+\.[A-Za-z_][A-Za-z0-9_]+')
+    EN_SOULIGNES = re.compile(r'(?<![\w-])[A-Za-z][A-Za-z0-9]*(?:_[A-Za-z0-9]+)+(?![\w-])')
+    CODE_TACHE = re.compile(r'(?:ACAL|CALX|CAL)[ -]?\d+')
+
+    @classmethod
+    def formes_techniques(cls, texte):
+        """Les formes internes lues dans un texte rendu (adresses web exclues :
+        une source publiée s'imprime telle quelle)."""
+        texte = re.sub(r'https?://\S+', ' ', texte)
+        return [m.group(0) for motif in (cls.DEUX_SEGMENTS, cls.EN_SOULIGNES,
+                                         cls.CODE_TACHE)
+                for m in motif.finditer(texte)]
+
+    def test_acal1656_la_garde_voit_les_trois_formes(self):
+        for brut in ('FicheTechnique.degradation_annuelle_pct', 'dem_pvgis',
+                     'core.calepinage.soleil (CALX146)', 'niveau_irradiance'):
+            with self.subTest(brut=brut):
+                self.assertTrue(self.formes_techniques('x %s y' % brut))
+        self.assertEqual(self.formes_techniques(
+            'Voir https://www.pvsyst.com/help/a_b.html et 1.5 m².an, p.ex.'), [])
+
+    def test_acal1656_aucun_code_interne_sur_le_resultat_reel(self):
+        from apps.calepinage.services.etapes.iam import REFERENCE
+
+        res = resultat()
+        res['meteo']['horizon'] = {'origine': 'dem_pvgis', 'hauteur_max_deg': 8.5}
+        res['avertissements'] = [
+            'Non renseigné(s) : FicheTechnique.degradation_annuelle_pct.']
+        part_iam = 0.4
+        etapes = res['cascade']['etapes']
+        etapes.append({
+            'etape': 'iam', 'libelle': 'Angle d’incidence', 'perte_pct': part_iam,
+            'kwh_avant': 1000.0, 'kwh_apres': 988.0, 'motif_omission': '',
+            'source': 'texte', 'reference': REFERENCE,
+            'entree': {'modele': 'fresnel'}})
+        etapes.append({
+            'etape': 'niveau_irradiance', 'libelle': '', 'perte_pct': None,
+            'kwh_avant': 988.0, 'kwh_apres': None, 'source': '',
+            'motif_omission': 'Champ manquant : « FicheTechnique.degradation_annuelle_pct »'})
+        page = html_du_rapport(NU, resultat=res, site=SITE, identite=IDENTITE,
+                               styles=STYLES, paginer=False)
+        texte = re.sub(r'<style.*?</style>|<[^>]+>', ' ', page, flags=re.S)
+        self.assertIn('modèle de terrain de PVGIS', texte)
+        self.assertIn('Fresnel', texte)
+        self.assertEqual(self.formes_techniques(texte), [])
 
 
 class PompageTest(unittest.TestCase):
@@ -472,6 +553,27 @@ class HorsReseauTest(unittest.TestCase):
         self.assertNotIn('Novembre (mois le plus défavorable)', page)
         self.assertNotIn('12 (mois le plus défavorable)', page)
 
+    def test_hors_reseau_et_pompage_suivent_la_langue(self):
+        from apps.calepinage.services.rapport import hors_reseau, pompage
+        res = resultat()
+        res['hors_reseau'] = copy.deepcopy(self.BLOC)
+        fr = hors_reseau.html_de_section({'resultat': res})
+        en = hors_reseau.html_de_section({'resultat': res, 'langue': 'en'})
+        self.assertIn('December (worst month)', en)
+        self.assertIn('Nominal capacity (kWh)', en)
+        self.assertIn('250.0', en)
+        self.assertNotIn('Défaillance', en)
+        self.assertIn('Décembre (mois le plus défavorable)', fr)
+        self.assertIn('250,0', fr)
+        contexte = {'resultat_stocke': copy.deepcopy(POMPAGE_STOCKE)}
+        pfr = pompage.html_de_section(contexte)
+        pen = pompage.html_de_section(dict(contexte, langue='en'))
+        self.assertIn('HMT retenue (m)', pfr)
+        self.assertIn('Selected TDH (m)', pen)
+        self.assertNotIn('HMT retenue', pen)
+        self.assertIn('<th>Feb.</th>', pen)
+        self.assertIn('<th>févr.</th>', pfr)
+
     def test_raccorde_la_section_est_absente(self):
         res = resultat()
         res['hors_reseau'] = dict(self.BLOC, defaillance_kwh=None)
@@ -545,6 +647,33 @@ class AutoconsommationTest(unittest.TestCase):
             total['energie']['pertes_batterie_kwh']), page)
         self.assertIn('BAT-ESSAI-1', page)
 
+    def test_autoconsommation_et_consommation_suivent_la_langue(self):
+        from apps.calepinage.services.rapport import (autoconsommation,
+                                                      consommation)
+        res = resultat()
+        res['consommation']['courbe_origine'] = 'layout'
+        res['consommation']['profil_mensuel'] = [{'mois': 1, 'kwh': 800.5}]
+        auto_fr = autoconsommation.html_de_section({'resultat': res})
+        auto_en = autoconsommation.html_de_section(
+            {'resultat': res, 'langue': 'en'})
+        self.assertIn('Taux de couverture', auto_fr)
+        self.assertIn('Coverage rate', auto_en)
+        self.assertNotIn('Taux de couverture', auto_en)
+        self.assertIn('Self-consumed (kWh)', auto_en)
+        self.assertIn('Battery totals', auto_en)
+        vide = autoconsommation.html_de_section(
+            {'resultat': {}, 'langue': 'en'})
+        self.assertIn('Self-consumption not calculated: run the simulation',
+                      vide)
+        cons_fr = consommation.html_de_section({'resultat': res})
+        cons_en = consommation.html_de_section(
+            {'resultat': res, 'langue': 'en'})
+        self.assertIn('saisie du calepinage', cons_fr)
+        self.assertIn('layout entry', cons_en)
+        self.assertIn('<td>January</td>', cons_en)
+        self.assertIn('800.5', cons_en)
+        self.assertIn('800,5', cons_fr)
+
     def test_douze_lignes_mensuelles(self):
         res = resultat()
         page = self.section(res)
@@ -592,6 +721,47 @@ class SyntheseTest(unittest.TestCase):
         self.assertIn('71,0 %', page)  # taux_couverture 0.71 x 100
         self.assertIn('aucun contrôle non conforme', page)
         self.assertLessEqual(page.count('<tr>'), 12)
+
+    def test_la_synthese_en_anglais_traduit_et_utilise_le_point_decimal(self):
+        from apps.calepinage.services.rapport import synthese
+        res = resultat()
+        res['pose']['kwc'] = 10.725
+        page = synthese.html_de_section({'resultat': res, 'langue': 'en'})
+        self.assertIn('Peak power', page)
+        self.assertIn('10.725 kWc', page)
+        self.assertNotIn('10,725', page)
+        self.assertNotIn('Puissance crête', page)
+        self.assertIn('no non-compliant check', page)
+        vide = synthese.html_de_section(
+            {'resultat': resultat('exemple_vide'), 'langue': 'en'})
+        self.assertIn('not calculated', vide)
+        self.assertNotIn('non calculée', vide)
+
+    def test_acal756_l_ecart_absent_dit_le_motif_servi(self):
+        res = resultat()
+        res['validation'] = {'ecart_pct': None, 'motif': 'Série déposée.',
+                             'avertissement': None}
+        self.assertIn('non calculée — Série déposée.', self.synthese(res))
+
+    def test_la_production_et_les_restes_de_la_synthese_suivent_la_langue(self):
+        from apps.calepinage.services.rapport import production, synthese
+        res = resultat()
+        fr = production.html_de_section({'resultat': res})
+        en = production.html_de_section({'resultat': res, 'langue': 'en'})
+        self.assertIn('Production annuelle P50 (kWh)', fr)
+        self.assertIn('Annual yield P50 (kWh)', en)
+        self.assertNotIn('Production annuelle', en)
+        self.assertIn('ANNUAL quantiles', en)
+        total = {'complete': False, 'mention': 'borne haute — 1 perte',
+                 'p75_kwh_motif': 'x'}
+        self.assertEqual(production.texte_non_publie(total, 'p90_kwh'),
+                         'non publié — résultat incomplet')
+        self.assertEqual(production.texte_non_publie(total, 'p90_kwh', 'en'),
+                         'not published — incomplete result')
+        verdict = {'validation': {'ecart_pct': 3.25,
+                                  'verdict': 'dans_la_tolerance'}}
+        self.assertIn('dans la tolerance', synthese._ecart(verdict))
+        self.assertIn('within tolerance', synthese._ecart(verdict, 'en'))
 
     def test_la_synthese_suit_la_garde_dans_le_rapport(self):
         page = html_du_rapport(NU, resultat=resultat(), site=SITE,
@@ -809,7 +979,7 @@ class PagesDixOnzeTest(unittest.TestCase):
         self.assertGreater(len(lignes), 4)  # le long motif est réparti
         for ligne in lignes:
             self.assertLessEqual(len(ligne), CARACTERES_LIGNE + len(' kWh'), ligne)
-        self.assertIn('6 380,0 kWh', self._svg())
+        self.assertIn('6 380 kWh', self._svg())
 
     def test_schema_et_table_tiennent_dans_la_page(self):
         from apps.calepinage.services.rapport.pertes import CSS_SECTION

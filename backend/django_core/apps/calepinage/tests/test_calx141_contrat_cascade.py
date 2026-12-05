@@ -243,6 +243,20 @@ class MotifServiLisibleTest(unittest.TestCase):
             self.assertIsNone(re.search(r'CALX\d+', str(etape)), etape)
         self.assertEqual(stocke, avant, 'le résultat stocké ne bouge pas')
 
+    def test_acal1654_la_mention_qui_repete_le_libelle_n_est_pas_recollee(self):
+        from apps.calepinage.services.rapport.champs_lisibles import (
+            avec_motifs_lisibles, champ_en_clair,
+        )
+
+        brut = 'zones[].geometry.panelSlopeLenM (côté de table dans la pente)'
+        self.assertEqual(champ_en_clair(brut), 'côté de table dans la pente')
+        stocke = {'cascade': {'etapes': [
+            {'etape': 'inter_rangees', 'source': None,
+             'motif_omission': 'Champ manquant : « %s ».' % brut}]}}
+        servi = avec_motifs_lisibles(stocke)['cascade']['etapes'][0]
+        self.assertEqual(servi['motif_omission'],
+                         'Champ manquant : « côté de table dans la pente ».')
+
 
 class MotifsEnFrancaisDeMetierTest(unittest.TestCase):
     """ACAL1655 — aucun motif d'omission de la vraie cascade ne parle le
@@ -485,7 +499,11 @@ class PlagesTest(unittest.TestCase):
             with self.subTest(ligne=ligne):
                 type_n = {'etapes': [dict(cascade['etapes'][0], perte_pct=lid['min'] / 2,
                                           entree={'ligne_retenue': ligne})], 'total_pct': None}
-                self.assertNotIn('lid', evaluer(type_n)['etapes'])
+                resultat = evaluer(type_n)
+                self.assertNotIn('lid', resultat['etapes'])
+                # ACAL1625 — aucune bande appliquée : le motif nomme la page LID
+                self.assertIn(lid['url'], resultat['motif_absence'])
+                self.assertTrue(resultat['motif_absence'].startswith('aucune bande sourcée'))
         sans_citation = {'bandes': [dict(lid, citation='')]}
         plages = evaluer(cascade, sans_citation)
         self.assertEqual(plages['etapes'], {})

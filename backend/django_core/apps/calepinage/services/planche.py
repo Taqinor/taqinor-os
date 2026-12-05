@@ -634,12 +634,17 @@ RESERVE_COTE_GAUCHE_MM = 10.0
 RESERVE_ECHELLE_BAS_MM = 22.0
 
 
-def _cadre_du_trace():
+#: ACAL1718 — l'écart des cotes d'ensemble quand la surface a des poteaux : disque 1 + décalage 1,5 + repère
+#: « P13 » (≈ 5,8 mm) + 1 mm, moins les 6 mm où la cote est déjà tracée.
+ECART_COTES_AVEC_POTEAUX_MM = 5.0
+
+
+def _cadre_du_trace(ecart=0.0):
     """``(x, y, largeur, hauteur)`` en mm où le toit est tracé (cotes et
-    échelle autour, dans :func:`_cadre_de_dessin`)."""
+    échelle autour, dans :func:`_cadre_de_dessin`) ; ``ecart`` : place prise en plus par des cotes éloignées."""
     x, y, largeur, hauteur = _cadre_de_dessin()
-    return (x + RESERVE_COTE_GAUCHE_MM, y, largeur - RESERVE_COTE_GAUCHE_MM,
-            hauteur - RESERVE_ECHELLE_BAS_MM)
+    return (x + RESERVE_COTE_GAUCHE_MM + ecart, y, largeur - RESERVE_COTE_GAUCHE_MM - ecart,
+            hauteur - RESERVE_ECHELLE_BAS_MM - ecart)
 
 
 def _echelle_de_dessin(etendue, cadre=None):
@@ -700,9 +705,10 @@ def texte_de_longueur(metres):
     return ('%.2f' % float(metres)).replace('.', ',') + ' m'
 
 
-def _cote_horizontale(x0, x1, y, vers_feuille, *, couleur=NOIR):
+def _cote_horizontale(x0, x1, y, vers_feuille, *, couleur=NOIR, ecart=0.0):
     """Une cote MESURÉE sur la géométrie projetée (m), tracée sous l'objet."""
     a, b = vers_feuille((x0, y)), vers_feuille((x1, y))
+    a, b = (a[0], a[1] + ecart), (b[0], b[1] + ecart)  # ACAL1718 — cote éloignée de la bande des repères
     milieu = ((a[0] + b[0]) / 2.0, a[1] + 4.0)
     return (
         '<line x1="%s" y1="%s" x2="%s" y2="%s" stroke="%s" stroke-width="%s" />'
@@ -718,8 +724,9 @@ def _cote_horizontale(x0, x1, y, vers_feuille, *, couleur=NOIR):
 _X_MIN_TEXTE_COTE_VERTICALE = 3.2 + 1.0
 
 
-def _cote_verticale(y0, y1, x, vers_feuille, *, couleur=NOIR):
+def _cote_verticale(y0, y1, x, vers_feuille, *, couleur=NOIR, ecart=0.0):
     a, b = vers_feuille((x, y0)), vers_feuille((x, y1))
+    a, b = (a[0] - ecart, a[1]), (b[0] - ecart, b[1])  # ACAL1718
     milieu_y = (a[1] + b[1]) / 2.0
     decalage = max(0.0, _X_MIN_TEXTE_COTE_VERTICALE - (a[0] - 7.2))
     return (
@@ -1232,7 +1239,11 @@ def _corps_feuille_surface(surface, *, titre='', pied='',
     tables posées par le moteur (sauf plan de toiture), cotée, à l'échelle,
     dans le repère local du moteur — jamais projetée sur le toit."""
     etendue = surface['etendue']
-    vers_feuille, echelle = _transformation(etendue)
+    poteaux, ligne_poteaux = _poteaux_de_surface(surface)
+    # ACAL1718 — avec des poteaux, les cotes d'ensemble s'écartent au-delà de la bande des repères (et le tracé
+    # réserve cette place) : un repère « Pn » ne s'écrit plus sur une cote ni sous un trait de cote.
+    ecart = ECART_COTES_AVEC_POTEAUX_MM if poteaux else 0.0
+    vers_feuille, echelle = _transformation(etendue, _cadre_du_trace(ecart))
     largeur, hauteur = FORMAT_A3_MM
     genre = LIBELLE_GENRE_SURFACE.get(surface['kind'], surface['kind'])
     morceaux = [
@@ -1249,12 +1260,11 @@ def _corps_feuille_surface(surface, *, titre='', pied='',
                 ((x0, y0), (x1, y0), (x1, y1), (x0, y1)), vers_feuille,
                 contour=VERT_MODULE, remplissage=VERT_MODULE_FOND,
                 trait=TRAIT_MODULE))
-    poteaux, ligne_poteaux = _poteaux_de_surface(surface)
     if contenu in (CONTENU_IMPLANTATION, CONTENU_POSE):
         morceaux.extend(_reperes_de_poteaux(poteaux, surface['contour'], vers_feuille))
     x0, y0, x1, y1 = etendue
-    morceaux.append(_cote_horizontale(x0, x1, y0, vers_feuille))
-    morceaux.append(_cote_verticale(y0, y1, x0, vers_feuille))
+    morceaux.append(_cote_horizontale(x0, x1, y0, vers_feuille, ecart=ecart))
+    morceaux.append(_cote_verticale(y0, y1, x0, vers_feuille, ecart=ecart))
     cadre = _cadre_de_dessin()
     morceaux.append(_barre_echelle_svg(cadre[0] + 2.0,
                                        cadre[1] + cadre[3] - 8.0, echelle))

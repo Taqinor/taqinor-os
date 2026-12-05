@@ -39,7 +39,12 @@ export function etatHypotheses(e: EtatHypotheses): {
   return {
     penteConfirmee,
     faceConfirmee,
-    notePente: e.pitched && !penteConfirmee ? `Pente : ${Math.round(e.pitchDeg)}° par défaut — à confirmer` : '',
+    // ACAL1429 : un toit plat jamais confirmé (pas de pitchSource) reste « à confirmer » lui aussi.
+    notePente: penteConfirmee
+      ? ''
+      : e.pitched
+        ? `Pente : ${Math.round(e.pitchDeg)}° par défaut — à confirmer`
+        : 'Toit plat par défaut — à confirmer',
     noteFace:
       e.pitched && !faceConfirmee
         ? `Face : ${e.facingAutoInferred ? 'déduite des pans voisins' : `${nom} par défaut`} — à confirmer`

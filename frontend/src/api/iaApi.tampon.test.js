@@ -8,7 +8,7 @@ import axios from 'axios'
 
 vi.mock('../lib/tamponDiagnostic', () => ({ noterRequete: vi.fn() }))
 vi.mock('../lib/journalProblemes', () => ({ signalerErreurRequete: vi.fn() }))
-vi.mock('../lib/toast', () => ({ toastError: vi.fn() }))
+vi.mock('../lib/toast', () => ({ toastError: vi.fn(), errorMessageFrom: () => 'Une erreur est survenue.' }))
 
 import { noterRequete } from '../lib/tamponDiagnostic'
 
@@ -70,5 +70,37 @@ describe('iaApi — tampon de diagnostic (COP-F7)', () => {
     const iaApi = await chargerClient((config) => Promise.resolve({ data: {}, status: 200, statusText: 'OK', headers: {}, config }))
     await iaApi.getOcrDocuments()
     expect(noterRequete).not.toHaveBeenCalled()
+  })
+})
+
+/* ACAL2047 — même vrai client, côté ERP (`axios.js`) : une écriture dont la réponse expire ne toaste pas quand
+   l'appel est marqué `silencieuxExpiration` (l'écran dit lui-même « trop tard mais créé »). On joue le refus dans
+   l'intercepteur de réponse de l'instance. */
+describe('axios — expiration d’une écriture (ACAL2047)', () => {
+  const refuser = async (config) => {
+    vi.resetModules()
+    const api = (await import('./axios')).default
+    const { toastError } = await import('../lib/toast')
+    const gestionnaire = api.interceptors.response.handlers.find((h) => h && h.rejected)
+    const issue = gestionnaire.rejected({ code: 'ECONNABORTED', config: { method: 'post', url: '/calepinage/x/', ...config } })
+    return { issue, toastError }
+  }
+
+  it('sans option : le toast « écriture expirée » s’affiche', async () => {
+    const { issue, toastError } = await refuser({})
+    await expect(issue).rejects.toBeTruthy()
+    expect(toastError).toHaveBeenCalledTimes(1)
+  })
+
+  it('silencieuxExpiration : aucun toast, l’erreur est rendue à l’écran', async () => {
+    const { issue, toastError } = await refuser({ silencieuxExpiration: true })
+    await expect(issue).rejects.toMatchObject({ code: 'ECONNABORTED' })
+    expect(toastError).not.toHaveBeenCalled()
+  })
+
+  it('suppressErrorToast : aucun toast non plus', async () => {
+    const { issue, toastError } = await refuser({ suppressErrorToast: true })
+    await expect(issue).rejects.toBeTruthy()
+    expect(toastError).not.toHaveBeenCalled()
   })
 })

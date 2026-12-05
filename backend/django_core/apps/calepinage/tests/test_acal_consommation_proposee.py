@@ -574,6 +574,20 @@ class ConsoDeLaConceptionDansLaSimulationTest(SimpleTestCase):
             self.assertIs(service.document_avec_conso_de_la_conception(
                 types.SimpleNamespace(lead_id=3, company=object()), document), document)
 
+    def test_calepinage_de_lead_sans_toit_dessine_rend_le_document_nul(self):
+        """Bascule 15 — la pose réelle simule un calepinage de lead créé sans toit
+        (``roof_layout`` nul) : le document nul reste nul, jamais ``TypeError`` (mutant
+        « dict(document, …) sans garde » : 'NoneType' object is not iterable)."""
+        import types
+        from unittest import mock
+
+        from apps.calepinage.services import consommation as service
+        lu = (list(self.KWH), None, 'residentiel', 4)
+        with mock.patch.object(service, '_consommation_de_la_conception', return_value=lu), \
+                mock.patch.object(service, '_lire_lead', return_value=types.SimpleNamespace()):
+            self.assertIsNone(service.document_avec_conso_de_la_conception(
+                types.SimpleNamespace(lead_id=3, company=object()), None))
+
 
 class SaisonsLuesParLaSimulationTest(SimpleTestCase):
     """``consumption.saisons`` module la courbe de charge de la simulation."""
