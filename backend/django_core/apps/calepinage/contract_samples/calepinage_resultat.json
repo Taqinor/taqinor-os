@@ -1216,6 +1216,7 @@
     "conception": null,
     "ecart_devis": null,
     "ecart_devis_motif": "",
+    "devis_lie_reference": "",
     "derogations": [],
     "ecarts_longueur": [],
     "suppose": [
@@ -1471,6 +1472,7 @@
     "conception": null,
     "ecart_devis": null,
     "ecart_devis_motif": "",
+    "devis_lie_reference": "",
     "derogations": [],
     "ecarts_longueur": [],
     "suppose": [
@@ -1653,6 +1655,7 @@
     "conception": null,
     "ecart_devis": null,
     "ecart_devis_motif": "",
+    "devis_lie_reference": "",
     "derogations": [],
     "ecarts_longueur": [],
     "suppose": [
@@ -2851,6 +2854,7 @@
       "mention": "Deux chiffres : celui du devis déjà remis au client et celui de la simulation de la pose, le plus réaliste. Le devis envoyé n'est pas modifié : une révision est proposée."
     },
     "ecart_devis_motif": "",
+    "devis_lie_reference": "",
     "derogations": [
       {
         "code": "electrique_bloquant",
@@ -2886,9 +2890,9 @@
   "acal1987_simulation_automatique": {"en_cours": false, "job_id": null, "manquants": [{"champ": "materiel.onduleur", "motif": "Aucun onduleur n'est désigné pour cette pose : choisissez l'onduleur.", "cible": null}]},
   "acal1608_note": "ACAL1608 — `consommation.courbe_origine` NOMME la source de la courbe de BASE de la simulation, première disponible dans cet ordre (`services/courbe_charge.py::ORIGINES`) : `layout` (courbe saisie dans l'atelier), `import_intervalle` (relevé importé), `profil_mensuel` (douze mois saisis), `profil_type` (profil type de la société), `facture_lead` (repli quand RIEN n'est saisi dans l'atelier : la courbe que `services/consommation.py` propose pour la facture du lead, même conversion que la carte, barème société ; lead RÉSIDENTIEL seulement — un lead C&I ou agricole sans profil garde l'omission motivée). L'origine est publiée dans le résultat, le document n'est pas réécrit. L'écran dit sa source par cette valeur (libellé « facture du lead »). L'exemple `acal1608_consommation` est un FRAGMENT du résultat servi.",
   "acal1608_consommation": {"consommation": {"courbe_origine": "facture_lead", "pas_minutes": 60}},
-  "acal1915_note": "ACAL1915 — `ecart_devis_motif` (clé racine TOUJOURS présente, chaîne) dit, en UNE phrase, pourquoi `ecart_devis` vaut `null` alors qu'un devis est LIÉ : jamais un silence. `''` quand il n'y a rien à dire : aucun devis lié, ou écart servi. Sinon la phrase de la PREMIÈRE garde en cause, dans cet ordre (`services/ecart_devis.py`) : `simulation` (aucun P50 servi : jamais simulé, ou simulation périmée), `devis_introuvable` (devis absent ou d'une autre société), `a_resynchroniser` (`_conception_a_jour` faux : le devis décrit une autre conception), `production_recalculee_au_rendu` (`figure_stockee_imprimee` faux : règles corrigées, ou chiffrage C&I/agricole), `sans_production` (aucune production au devis). Les phrases sont celles de `acal1915_motifs`, mot pour mot ; l'onglet Économie les affiche telles quelles. Lecture pure : aucun rendu du devis, rien n'est rangé.",
+  "acal1915_note": "ACAL1915 — Lot 22 : `devis_lie_reference` (clé racine TOUJOURS présente, chaîne : la référence du devis lié, `''` sans devis lié) nomme le devis MÊME quand `conception` vaut `null` (conception incomplète) ; sources : `services/ecart_devis.py::cles_ecart_devis` via `services/equipements.py::devis_lie_et_pose`. `ecart_devis_motif` (clé racine TOUJOURS présente, chaîne) dit, en UNE phrase, pourquoi `ecart_devis` vaut `null` alors qu'un devis est LIÉ : jamais un silence. `''` quand il n'y a rien à dire : aucun devis lié, ou écart servi. Sinon la phrase de la PREMIÈRE garde en cause, dans cet ordre (`services/ecart_devis.py`) : `simulation` (aucun P50 servi : jamais simulé, ou simulation périmée), `devis_introuvable` (devis absent ou d'une autre société), `a_resynchroniser` (`_conception_a_jour` faux : le devis décrit une autre conception), `production_recalculee_au_rendu` (`figure_stockee_imprimee` faux : règles corrigées, ou chiffrage C&I/agricole), `sans_production` (aucune production au devis). Les phrases sont celles de `acal1915_motifs`, mot pour mot ; l'onglet Économie les affiche telles quelles. Lecture pure : aucun rendu du devis, rien n'est rangé.",
   "acal1915_motifs": {"simulation": "Écart au devis non calculé : la pose n'a pas de simulation à jour. Lancez la simulation.", "devis_introuvable": "Écart au devis non calculé : le devis lié est introuvable dans votre société.", "a_resynchroniser": "Écart au devis non calculé : devis à resynchroniser, il décrit une autre conception que cette pose.", "production_recalculee_au_rendu": "Écart au devis non calculé : ce devis imprime une production recalculée à son rendu (règles corrigées, ou chiffrage C&I ou agricole) ; l'atelier ne la lit pas sans rendre le devis.", "sans_production": "Écart au devis non calculé : le devis ne porte aucune production annuelle."},
-  "acal1915_ecart_devis_motif": {"ecart_devis": null, "ecart_devis_motif": "Écart au devis non calculé : devis à resynchroniser, il décrit une autre conception que cette pose."},
+  "acal1915_ecart_devis_motif": {"ecart_devis": null, "ecart_devis_motif": "Écart au devis non calculé : devis à resynchroniser, il décrit une autre conception que cette pose.", "devis_lie_reference": "DEV-202611-0071"},
   "acal1933_note": "ACAL1933 — `validation.pertes_totales.omises_vs_pvgis` (liste, TOUJOURS présente dans `pertes_totales`, vide quand rien n'est omis) nomme les étapes que PVGIS calcule lui-même (`iam`, `spectral`, `niveau_irradiance`, `thermique`) et que NOTRE chaîne a omises POUR CE calepinage faute de donnée (`etapes_omises` de la cascade, ex. la chaleur des panneaux sans NOCT ni Uc sur la fiche ; les étapes toujours omises en v1, `chaine_pertes.TOUJOURS_OMISES` = le spectre, n'y figurent jamais : elles sont omises de tout calepinage) : `{etape, libelle, designation}`, `designation` = les mots de tous les jours (« la chaleur des panneaux »). Une étape omise ⇒ `egales` vaut `false` même si les deux pourcentages coïncident : la comparaison n'est PAS à pertes système égales, et `validation.motif` ne le dit plus ; il dit « Notre chaîne calcule sans <designations>, que PVGIS compte » (`services/validation.py`, `MOTIF_OMISES_VS_PVGIS`). L'écran écrit « à pertes système égales » seulement quand `egales === true` et, la liste non vide, « sans <designation>, que PVGIS compte ». Recalculé à chaque simulation ; la valeur de l'écart ne change pas.",
   "acal1933_omises_vs_pvgis": {"validation": {"pertes_totales": {"chaine_pct": 6.8, "pvgis_pct": 6.8, "egales": false, "cascade_pct": 9.6, "etapes_exclues": [{"etape": "iam", "libelle": "Incidence (IAM)", "perte_pct": 3.0}], "omises_vs_pvgis": [{"etape": "thermique", "libelle": "Échauffement des modules", "designation": "la chaleur des panneaux"}]}}},
   "acal1623_note": "ACAL1623 (revue lot 6) — `panneaux_non_raccordes` : null, ou {modules, phrase} quand la simulation servie compte des panneaux posés raccordés à aucun onduleur (`production.hors_chaine.modules` > 0). `phrase` est celle de `agregation_electrique.phrase_non_raccordes` : l'écran (Guidé > Résultats) la lit SUR CETTE CLÉ, jamais à un rang de `avertissements` (où la « borne haute » la précède).",

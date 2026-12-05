@@ -1125,7 +1125,7 @@ describe('Étape Résultats — production retenue par le devis (ACAL1956)', () 
     await screen.findByRole('link', { name: PROD().reference })
     const zone = document.querySelector('[data-zone="production-devis"]')
     expect(zone).toHaveTextContent(`Production retenue par le devis : ${kwh(PROD().production_annuelle_kwh)}`)
-    expect(zone).toHaveTextContent(`Production simulée de la pose : ${kwh(data.production.total.p50_kwh)}`)
+    expect(zone).toHaveTextContent(`Production la première année : ${kwh(data.production.total.p50_kwh)}`)
   })
 
   // ACAL1755 (D-ACAL-86 : un seul chiffre, le plus réaliste ; D-ACAL-96 : un devis envoyé n'est jamais modifié, la révision est proposée).
@@ -1140,7 +1140,7 @@ describe('Étape Résultats — production retenue par le devis (ACAL1956)', () 
       await screen.findByRole('link', { name: PROD().reference })
       expect(zone()).toHaveAttribute('data-chiffre', 'un-seul')
       expect(zone()).toHaveTextContent(`Production : ${kwh(d.production.total.p50_kwh)}`)
-      expect(zone()).not.toHaveTextContent('Production simulée de la pose')
+      expect(zone()).not.toHaveTextContent('Production la première année')
       expect(screen.queryByRole('button', { name: 'Réviser le devis' })).toBeNull()
     })
 
@@ -1164,7 +1164,7 @@ describe('Étape Résultats — production retenue par le devis (ACAL1956)', () 
       rendre()
       await screen.findByRole('link', { name: 'DEV-202610-0042' })
       expect(zone()).toHaveTextContent(`Production retenue par le devis : ${kwh(12600)}`)
-      expect(zone()).toHaveTextContent(`Production simulée de la pose : ${kwh(d.production.total.p50_kwh)}`)
+      expect(zone()).toHaveTextContent(`Production la première année : ${kwh(d.production.total.p50_kwh)}`)
       expect(screen.queryByRole('button', { name: 'Réviser le devis' })).toBeNull()
     })
 
@@ -1175,7 +1175,7 @@ describe('Étape Résultats — production retenue par le devis (ACAL1956)', () 
       rendre()
       await screen.findByRole('link', { name: PROD().reference })
       expect(zone()).toHaveTextContent('La simulation de la pose est incomplète')
-      expect(zone()).not.toHaveTextContent('Production simulée de la pose')
+      expect(zone()).not.toHaveTextContent('Production la première année')
       expect(screen.queryByRole('button', { name: 'Réviser le devis' })).toBeNull()
     })
   })
@@ -1197,10 +1197,10 @@ describe('Étape Résultats — la conception, et l’écart avec le devis envoy
     await screen.findByTestId('cal-resultats-tuiles')
     expect(zone()).toHaveAttribute('data-chiffre', 'un-seul')
     expect(zone()).toHaveTextContent(`Production de la conception : ${kwh(sans().production_annuelle_kwh)}`)
-    // Mutant « libellé d'avant » : « Production la première année » à côté d'un autre chiffre de production.
-    expect(document.querySelector('[data-tuile="heros"]')).toHaveTextContent('Production simulée de la pose')
-    expect(document.body).not.toHaveTextContent('Production la première année')
-    expect(screen.getByTestId('cal-resultats-mois')).toHaveTextContent('Mois par mois · Production simulée de la pose')
+    // ACAL700 (décision du fondateur du 06/12/2026) : un seul nom pour la production de la pose, partout.
+    expect(document.querySelector('[data-tuile="heros"]')).toHaveTextContent('Production la première année')
+    expect(document.body).not.toHaveTextContent('Production simulée de la pose')
+    expect(screen.getByTestId('cal-resultats-mois')).not.toHaveTextContent('Production simulée de la pose')
     expect(document.body).not.toHaveTextContent('Production retenue par le devis')
     expect(screen.queryByRole('button', { name: 'Réviser le devis' })).toBeNull()
   })
@@ -1739,7 +1739,18 @@ describe('Étape Résultats — devis lié sans écart chiffré (D-ACAL-203)', (
     unmount()
   })
 
-  it('conception incomplète (aucun devis_lie servi) mais motif servi ⇒ « Devis lié : motif », sans nom ni chiffre', async () => {
+  it('conception incomplète (aucun conception.devis_lie) mais référence servie à la racine ⇒ le devis est nommé', async () => {
+    const d = COMPLET()
+    d.ecart_devis_motif = MOTIF
+    d.devis_lie_reference = 'DEV-202611-0161'
+    servir(d)
+    rendre()
+    const ligne = await screen.findByTestId('cal-res-devis-sans-ecart')
+    expect(ligne.textContent).toBe(`Le devis lié DEV-202611-0161 : ${MOTIF}`)
+    expect(ligne.textContent).not.toMatch(/\d\s*%/)
+  })
+
+  it('ni conception ni référence servie (serveur d’avant) ⇒ « Devis lié : motif », sans nom ni chiffre', async () => {
     const d = COMPLET()
     d.ecart_devis_motif = MOTIF
     servir(d)
@@ -1873,7 +1884,7 @@ describe('Étape Résultats — un seul chiffre de production sans devis, à tai
     await screen.findByTestId('cal-resultats-tuiles')
     expect(zone()).toBeNull()
     expect(document.body).not.toHaveTextContent('Production de la conception')
-    expect(document.querySelector('[data-tuile="heros"]')).not.toHaveTextContent('Production simulée de la pose')
+    expect(document.querySelector('[data-tuile="heros"]')).toHaveTextContent('Production la première année')
   })
 
   it('autre taille : la conception reste dite à côté de la pose simulée', async () => {
@@ -1882,6 +1893,7 @@ describe('Étape Résultats — un seul chiffre de production sans devis, à tai
     rendre()
     await screen.findByTestId('cal-resultats-tuiles')
     expect(zone()).toHaveTextContent('Production de la conception')
-    expect(document.querySelector('[data-tuile="heros"]')).toHaveTextContent('Production simulée de la pose')
+    expect(document.querySelector('[data-tuile="heros"]')).toHaveTextContent('Production la première année')
+    expect(document.body).not.toHaveTextContent('Production simulée de la pose')
   })
 })

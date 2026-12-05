@@ -119,7 +119,7 @@ function ProductionDuDevis({ bloc, p50, incomplet = false }) {
       </p>
       <p>
         {simule != null
-          ? `Production simulée de la pose : ${dit(simule)}`
+          ? `Production la première année : ${dit(simule)}`
           : (incomplet
             ? 'La simulation de la pose est incomplète : elle ne donne qu’un plafond, pas un chiffre à comparer.'
             : 'Simulez la pose pour la comparer à ce chiffre.')}
@@ -141,9 +141,8 @@ function ProductionDuDevis({ bloc, p50, incomplet = false }) {
 
 /** Relecture E5 M2 — l'option qu'un devis a retenue, en mots du vendeur. */
 const LIBELLE_OPTION = { sans: 'option sans batterie', avec: 'option avec batterie' }
-/** Relecture E5 M1 — tant que la conception est servie, la production de la POSE (simulée) porte son nom exact :
-    jamais deux productions à l'écran sans que chacune soit nommée. */
-const NOM_PRODUCTION_POSE = 'Production simulée de la pose'
+/* ACAL700 (décision du fondateur du 06/12/2026) : la production de la pose porte UN seul nom, « Production la première
+   année » (maquette v2), même quand la conception est servie à côté : l'ancien nom « Production simulée de la pose » est retiré. */
 /** T4-X7-006 — « Réviser le devis » de la conception : ce que le serveur fait réellement. */
 const PHRASE_REVISER_SUR_LA_CONCEPTION = 'Le devis envoyé n’est pas modifié : « Réviser le devis » en crée une '
   + 'nouvelle version, copie de ce devis remise sur la conception du lead si elle a changé depuis. Votre pose n’y entre '
@@ -290,15 +289,16 @@ function DevisAnnonce({ ecart, complet }) {
   )
 }
 
-/** D-ACAL-203 — un devis est lié mais l'écart n'est pas chiffré : une ligne nomme le devis (`conception.devis_lie.reference`,
-    telle que servie) et dit POURQUOI, avec le motif du serveur (`ecart_devis_motif`) mot pour mot. Le motif n'est servi que
-    pour un devis lié ; la conception (donc `devis_lie`) n'est servie que si elle est complète : sans elle, la ligne dit
+/** D-ACAL-203 — un devis est lié mais l'écart n'est pas chiffré : une ligne nomme le devis et dit POURQUOI, avec le motif du
+    serveur (`ecart_devis_motif`) mot pour mot. Le nom est `devis_lie_reference` (racine, servie même quand la conception est
+    incomplète), à défaut `conception.devis_lie.reference` ; sans aucun des deux (serveur d'avant) la ligne dit
     « Devis lié : motif » sans nom (jamais un nom ni un chiffre déduit). Écart servi ou motif vide : rien. */
 function DevisSansEcart({ data }) {
   const lie = data?.conception?.devis_lie
   const motif = data?.ecart_devis_motif
   if (data?.ecart_devis != null || typeof motif !== 'string' || !motif) return null
-  const nom = typeof lie?.reference === 'string' && lie.reference ? lie.reference : null
+  const racine = typeof data?.devis_lie_reference === 'string' ? data.devis_lie_reference : ''
+  const nom = racine || (typeof lie?.reference === 'string' && lie.reference ? lie.reference : null)
   return (
     <p className="cal-res-sourdine m-0" data-testid="cal-res-devis-sans-ecart">
       {nom ? `Le devis lié ${nom} : ${motif}` : `Devis lié : ${motif}`}
@@ -546,7 +546,6 @@ export default function EtapeResultats({
     ? tailleDeLaConception(contexte.etat === 'ok' ? contexte.donnees : null, data.conception) : null
   const uniqueChiffre = complet && !!data?.conception && !data.conception.devis_envoye && !data.conception.devis_lie
     && !(data.conception.designations ?? []).length && memeTaille(tailleConception?.kwc, data?.pose?.kwc)
-  const nomProduction = data?.conception && !uniqueChiffre ? NOM_PRODUCTION_POSE : null
 
   return (
     <div className="cal-res" data-zone="etape-resultats">
@@ -571,15 +570,14 @@ export default function EtapeResultats({
           enregistrerAvant={lectureSeule ? null : enregistrerAvant} aDesRetouches={aDesRetouches} />
       )}
       {incomplet && (
-        <ResultatIncomplet calepinageId={id} data={data} parcours={parcours} onVoirEtapes={voirEtapes}
-          nomProduction={nomProduction} />
+        <ResultatIncomplet calepinageId={id} data={data} parcours={parcours} onVoirEtapes={voirEtapes} />
       )}
       {complet && (
         <>
-          <TuilesResultat data={data} nomProduction={nomProduction}
+          <TuilesResultat data={data}
             phraseCouverture={phraseCouvertureConception(data, contexte)} />
           <section className="cal-res-milieu">
-            <MoisParMois data={data} nomProduction={nomProduction} />
+            <MoisParMois data={data} />
             <DuSoleilAuReseau cascade={data?.cascade} note={note} />
           </section>
           <CeQueCeResultatSuppose cascade={data?.cascade} />
