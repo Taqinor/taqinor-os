@@ -626,6 +626,29 @@ class SchemaElectriqueNouveauxRendusTests(SimpleTestCase):
             self._devis(statut='accepte', creation=veille, signe=True)))
         self.assertTrue(rc.schema_ats_srm_ouvert(self._devis(envoi=jour, signe=True)))
 
+    def test_lot21_retrait_du_schema_a_son_propre_instant(self):
+        """Critique lot 21, A1 — #4 et #7 sont retirées au lot 21, pas au lot 20 :
+        un devis envoyé avant la coupure du schéma et signé électroniquement
+        ENTRE les deux instants garde l'ancien schéma qu'il a signé."""
+        from types import SimpleNamespace
+        from zoneinfo import ZoneInfo
+
+        from apps.ventes.domain import regles_calcul as rc
+        self.assertEqual(rc.RETRAIT_COUPURES_LOT21_LE.tzinfo, ZoneInfo('Africa/Casablanca'))
+        self.assertGreater(rc.RETRAIT_COUPURES_LOT21_LE, rc.RETRAIT_COUPURES_LE)
+        veille_ats = datetime.datetime(2026, 12, 1, 18, 0)
+
+        def signe_le(quand):
+            return SimpleNamespace(statut='accepte', date_envoi=veille_ats, date_creation=veille_ats,
+                                   regles_calcul=1, mode_installation='residentiel',
+                                   signature=SimpleNamespace(signed_at=quand))
+        entre_les_deux = rc.RETRAIT_COUPURES_LE + datetime.timedelta(days=1)
+        for predicat in (rc.schema_electrique_ouvert, rc.schema_ats_srm_ouvert):
+            with self.subTest(predicat=predicat.__name__):
+                self.assertFalse(predicat(signe_le(entre_les_deux)))
+                self.assertFalse(predicat(signe_le(rc.RETRAIT_COUPURES_LOT21_LE - datetime.timedelta(seconds=1))))
+                self.assertTrue(predicat(signe_le(rc.RETRAIT_COUPURES_LOT21_LE)))
+
     def test_drapeau_seulement_dans_le_cas_ouvert_et_avec_l_annexe(self):
         from apps.ventes.domain.regles_calcul import (
             drapeaux_nouveaux_rendus, drapeaux_schema_electrique)

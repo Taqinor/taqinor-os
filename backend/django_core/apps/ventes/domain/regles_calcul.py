@@ -183,7 +183,7 @@ COUPURE_PDF_2511 = (2026, 11, 26)
 #: D-ACAL-194 (fondateur 05/12/2026) : coupure RETIRÉE — l'annexe de tout devis,
 #: envoyé compris, dessine le schéma électrique ; la date ne reconnaît plus
 #: qu'un devis SIGNÉ électroniquement avant
-#: :data:`RETRAIT_COUPURES_LE` et envoyé avant elle.
+#: :data:`RETRAIT_COUPURES_LOT21_LE` et envoyé avant elle.
 COUPURE_SCHEMA_ELECTRIQUE = (2026, 11, 27)
 #: D-ACAL-139 (orchestrateur 26/11/2026, À CONFIRMER avec Reda) : l'étude
 #: électrique du devis (``electrical_service`` → ``core.electrique.concevoir``)
@@ -230,7 +230,7 @@ COUPURE_PROTECTION_FICHE = (2026, 11, 28)
 #: D-ACAL-194 (fondateur 05/12/2026) : coupure RETIRÉE — tout devis, envoyé
 #: compris, dessine l'ATS, nomme « Compteur SRM » et reçoit le schéma en blocs ;
 #: la date ne reconnaît plus qu'un devis SIGNÉ électroniquement avant
-#: :data:`RETRAIT_COUPURES_LE` et envoyé avant elle.
+#: :data:`RETRAIT_COUPURES_LOT21_LE` et envoyé avant elle.
 COUPURE_SCHEMA_ATS_SRM = (2026, 12, 2)
 #: Fondateur 03/12/2026 (« change the acompte before visit in the erp
 #: quotes ») : le bloc « Prochaines étapes » du devis annonce la VISITE
@@ -279,9 +279,12 @@ def _ouvert_aux_nouveaux_rendus(devis, niveau, coupure) -> bool:
 
 #: Mise en service du retrait des coupures (D-ACAL-194) ; ne concerne QUE les signatures électroniques.
 RETRAIT_COUPURES_LE = datetime(2026, 12, 6, 0, 0, tzinfo=ZoneInfo('Africa/Casablanca'))
+#: Mise en service du retrait des coupures du lot 21 (#4 schéma électrique, #7 ATS/SRM, #11 inclinaison 20°).
+#: PROVISOIRE : à caler sur la date réelle de mise en service du lot 21 avant fusion.
+RETRAIT_COUPURES_LOT21_LE = datetime(2026, 12, 8, 0, 0, tzinfo=ZoneInfo('Africa/Casablanca'))
 
 
-def _signe_electroniquement_avant_retrait(devis) -> bool:
+def _signe_electroniquement_avant_retrait(devis, retrait=RETRAIT_COUPURES_LE) -> bool:
     """Le devis porte-t-il une ``DevisSignature`` (signature électronique, loi
     53-05, ``related_name='signature'``) posée AVANT :data:`RETRAIT_COUPURES_LE` ?
     Faux pour ``None``, une doublure sans champ ou un devis accepté à la main
@@ -289,7 +292,9 @@ def _signe_electroniquement_avant_retrait(devis) -> bool:
     ``AttributeError``) et pour une signature posée à partir du retrait : le
     client a signé le rendu neuf. Une signature sans ``signed_at`` compte comme
     antérieure (prudence : rendu inchangé). Aucune requête de plus : ``signed_at``
-    est un champ de la signature déjà chargée."""
+    est un champ de la signature déjà chargée. ``retrait`` : l'instant de mise en
+    service du retrait de CETTE coupure (lot 20 : :data:`RETRAIT_COUPURES_LE` ;
+    lot 21 : :data:`RETRAIT_COUPURES_LOT21_LE`)."""
     signature = getattr(devis, 'signature', None)
     if signature is None:
         return False
@@ -297,20 +302,21 @@ def _signe_electroniquement_avant_retrait(devis) -> bool:
     if signe_le is None:
         return True
     if getattr(signe_le, 'tzinfo', None) is None:
-        signe_le = signe_le.replace(tzinfo=RETRAIT_COUPURES_LE.tzinfo)
-    return signe_le < RETRAIT_COUPURES_LE
+        signe_le = signe_le.replace(tzinfo=retrait.tzinfo)
+    return signe_le < retrait
 
 
-def _ouvert_hors_signature_anterieure(devis, niveau, coupure) -> bool:
+def _ouvert_hors_signature_anterieure(devis, niveau, coupure, retrait=RETRAIT_COUPURES_LE) -> bool:
     """D-ACAL-194 (fondateur 05/12/2026) — coupure RETIRÉE : tout devis prend le
     rendu d'aujourd'hui, envoyé compris ; seul un devis que l'ancienne règle
     fermait (sorti du brouillon avant ``coupure``) ET SIGNÉ électroniquement
     avant :data:`RETRAIT_COUPURES_LE` garde ce qu'il a signé (l'ancien rendu).
     Signé à partir du retrait, il garde le rendu neuf qu'il a signé. La
-    signature n'est lue que pour un devis que l'ancienne règle fermait."""
+    signature n'est lue que pour un devis que l'ancienne règle fermait.
+    ``retrait`` : l'instant de mise en service du retrait de cette coupure."""
     if _ouvert_aux_nouveaux_rendus(devis, niveau, coupure):
         return True
-    return not _signe_electroniquement_avant_retrait(devis)
+    return not _signe_electroniquement_avant_retrait(devis, retrait)
 
 
 def phrases_profil_ouvertes(devis) -> bool:
@@ -359,9 +365,9 @@ def schema_electrique_ouvert(devis) -> bool:
     """SCHEL-B4 — l'annexe PV46 de ce devis dessine-t-elle le schéma
     électrique ? Voir :data:`COUPURE_SCHEMA_ELECTRIQUE`.
     D-ACAL-194 : ouvert à tout devis sauf un envoyé avant et signé
-    électroniquement avant :data:`RETRAIT_COUPURES_LE`."""
+    électroniquement avant :data:`RETRAIT_COUPURES_LOT21_LE`."""
     return _ouvert_hors_signature_anterieure(devis, REGLES_POSE_REELLE_2111,
-                                             COUPURE_SCHEMA_ELECTRIQUE)
+                                             COUPURE_SCHEMA_ELECTRIQUE, RETRAIT_COUPURES_LOT21_LE)
 
 
 def schema_ats_srm_ouvert(devis) -> bool:
@@ -370,12 +376,12 @@ def schema_ats_srm_ouvert(devis) -> bool:
     :data:`COUPURE_SCHEMA_ATS_SRM`. Choisit AUSSI le dessin de l'annexe PV46
     (fondateur 02/12/2026) : ouvert, le schéma en blocs du calepinage
     (``core/electrique/schema_blocs_svg``) ; envoyé avant et signé
-    électroniquement avant :data:`RETRAIT_COUPURES_LE` (D-ACAL-194), l'ancien
+    électroniquement avant :data:`RETRAIT_COUPURES_LOT21_LE` (D-ACAL-194), l'ancien
     dessin, octet pour octet (``electrical_service._rendre_schema_de_l_annexe``).
     Pas de drapeau de rendu : le dessin changé (``sld_svg``) entre lui-même dans
     l'empreinte des données du PDF des seuls devis ouverts."""
     return _ouvert_hors_signature_anterieure(devis, REGLES_POSE_REELLE_2111,
-                                             COUPURE_SCHEMA_ATS_SRM)
+                                             COUPURE_SCHEMA_ATS_SRM, RETRAIT_COUPURES_LOT21_LE)
 
 
 def visite_avant_signature_ouverte(devis) -> bool:
