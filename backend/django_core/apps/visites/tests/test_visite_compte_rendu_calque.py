@@ -8,6 +8,7 @@ import re
 from decimal import Decimal
 
 from django.contrib.contenttypes.models import ContentType
+from django.test import tag
 
 from apps.crm.models import Client, Lead
 from apps.records.models import Attachment
@@ -76,12 +77,11 @@ class CompteRenduSansMontantTests(VisiteTerrainBase):
         self.assertIn(MONTANT_RETIRE, html)
         self.assertIn('Devis à modifier', html)
 
+    @tag('pdf')
     def test_pdf_rendu_sans_montant(self):
-        try:
-            import fitz  # PyMuPDF
-            import weasyprint  # noqa: F401 — le vrai moteur PDF du dépôt
-        except (ImportError, OSError) as erreur:
-            self.skipTest(f'moteur PDF indisponible : {erreur}')
+        """Le vrai PDF (WeasyPrint), relu par PyMuPDF — palier ``pdf``."""
+        import fitz  # PyMuPDF
+
         from apps.visites.compte_rendu import pdf_compte_rendu
 
         octets = pdf_compte_rendu(self._visite_chargee())
