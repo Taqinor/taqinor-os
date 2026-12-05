@@ -90,26 +90,47 @@ export function isEdgeType(v: unknown): v is EdgeType {
 export function fusionnerAretesSaisies(
   existantes: readonly SerializedEdge[] | undefined,
   deduites: readonly SerializedEdge[] | undefined,
+  tableSociete?: Partial<Record<EdgeType, number>>,
 ): SerializedEdge[] | undefined {
   if (!deduites || !deduites.length) return undefined;
   const saisieParIndex = new Map<number, SerializedEdge>();
   for (const e of existantes ?? []) {
     if (e && Number.isInteger(e.index)) saisieParIndex.set(e.index, e);
   }
+  const retraitValide = (e: SerializedEdge | undefined): number | undefined =>
+    e && typeof e.retraitM === 'number' && Number.isFinite(e.retraitM) && e.retraitM >= 0 ? e.retraitM : undefined;
+  // Lot 20 — un retrait marqué « société » (ACAL562) suit le TYPE courant de l'arête : re-dérivé
+  // de la table à chaque fusion, jamais recopié d'un ancien type. Un pan qui ne porte AUCUN
+  // retrait société (plan rejoué, pan jamais fermé sous table) n'en reçoit pas ici. Un retrait
+  // SAISI (sans marque) reste intact.
+  const panSociete = [...saisieParIndex.values()].some((e) => retraitValide(e) !== undefined && e.retraitOrigine === 'societe');
   return deduites.map((d) => {
     const saisie = saisieParIndex.get(d.index);
-    if (!saisie) return { index: d.index, type: d.type };
-    const manuel = saisie.manuel === true && isEdgeType(saisie.type);
-    const retrait =
-      typeof saisie.retraitM === 'number' && Number.isFinite(saisie.retraitM) && saisie.retraitM >= 0
-        ? saisie.retraitM
-        : undefined;
+    if (!saisie && !panSociete) return { index: d.index, type: d.type };
+    const manuel = !!saisie && saisie.manuel === true && isEdgeType(saisie.type);
+    const type: EdgeType = manuel && saisie ? saisie.type : d.type;
+    const retraitSaisi = retraitValide(saisie);
+    const deSociete = retraitSaisi !== undefined && saisie?.retraitOrigine === 'societe';
+    let retrait: number | undefined;
+    let origine: 'societe' | undefined;
+    if (retraitSaisi !== undefined && !deSociete) {
+      retrait = retraitSaisi; // une mesure saisie : jamais touchée
+    } else if (tableSociete && panSociete) {
+      const valeur = tableSociete[type];
+      if (type !== 'inconnue' && valeur !== undefined) {
+        retrait = valeur;
+        origine = 'societe';
+      }
+    } else if (deSociete && saisie?.type === type) {
+      retrait = retraitSaisi; // sans table lisible : gardé seulement si le type n'a pas changé
+      origine = 'societe';
+    }
     return {
       index: d.index,
-      type: manuel ? saisie.type : d.type,
+      type,
       ...(manuel ? { manuel: true as const } : {}),
       ...(retrait !== undefined ? { retraitM: retrait } : {}),
-      ...(retrait !== undefined && saisie.retraitOrigine === 'societe' ? { retraitOrigine: 'societe' as const } : {}), // ACAL562
+      ...(origine ? { retraitOrigine: origine } : {}), // ACAL562
     };
   });
 }

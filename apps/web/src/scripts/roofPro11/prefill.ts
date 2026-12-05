@@ -25,6 +25,7 @@ import { PANEL2_WATT } from '../../lib/estimatorBrainV2';
 import { ROOF_TYPES } from '../../lib/lead';
 import { emptyCurve, type Appliance, type HourlyCurve } from '../../lib/applianceConsumption'; // CALX253/CALX254
 import { type Measurement, type MeasureKind, isMeasureValid } from './mesureUi';
+import { lireTableRetraits } from './retraitsSociete'; // Lot 20
 import { deduceEdgeTypes, fusionnerAretesSaisies, type SerializedEdge, type EdgeDeductionZone } from './edges';
 import { nettoyerEnvironment, type EnvironmentObject } from './environment';
 import { type ShadeObstruction } from '../../lib/shadingEngine'; // ACAL27
@@ -1061,7 +1062,7 @@ export function serializeLayout(ctx: Ctx, billKwh: number | null = null, meta?: 
   // ré-écrasée, et une arête non corrigée reste re-déduite. Une seule ligne d'appel vers
   // la fonction pure `fusionnerAretesSaisies` (edges.ts) — aucune logique dupliquée ici.
   zones.forEach((z, i) => {
-    const fusion = fusionnerAretesSaisies(ctx.areas[i]?.edges, z.edges);
+    const fusion = fusionnerAretesSaisies(ctx.areas[i]?.edges, z.edges, lireTableRetraits(ctx.opts?.reglagesAtelier?.degagements));
     if (fusion) z.edges = fusion;
   });
   const activeVerts = ctx.vertices.length >= 1 ? ctx.vertices : ctx.areas.find((a) => a.id === ctx.activeAreaId)?.vertices ?? [];
