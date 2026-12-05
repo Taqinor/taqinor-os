@@ -77,8 +77,8 @@ NB_CLES_BASE = 49  # APDF110 : + `emetteur`
 # `signature_entreprise` ; ADEV50 : + `economies_cumul_25_ans` ; ADEV51 : + `empreinte_contenu` ; ADEV52 : +
 # `offre_expiree`, `date_expiration` ; ADEV49 : + `pdf_disponible` ; APDF19 : + `conditions_titre` ;
 # VNT61 : + `avenant` ; RWEB24 : + `gain_net_25_ans` ; SCHEL-B3 : + `schema_electrique` ; D-ACAL-132 : +
-# `visionneuse_soleil` ; fondateur 04/12/2026 (D3) : + `onduleur_ecretage`
-NB_CLES_ADDITIVES = 35
+# `visionneuse_soleil` ; fondateur 04/12/2026 (D3) : + `onduleur_ecretage` ; 05/12/2026 : + `comparaison_pose`
+NB_CLES_ADDITIVES = 36
 
 #: Les clés que l'échantillon déclare pour les réponses d'ERREUR, jamais pour
 #: la charge utile 200 (contrat, bloc `notes.cle_detail`). QJR228 (31/08/2026)

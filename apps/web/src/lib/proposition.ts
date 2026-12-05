@@ -2882,6 +2882,8 @@ export interface RoofLayoutGeometryPanel {
   face?: RoofLayoutPanelFace;
   /** ACAL262 — rotation libre du module (°, mode `free`) ; absent = pose alignée. */
   angleDeg?: number;
+  /** Fondateur 05/12/2026 — pose de CE module en pose mixte (écrite par l'atelier). */
+  orient?: 'portrait' | 'landscape';
 }
 
 /** ACAL262 — Le MODULE publié (géométrie seule : jamais produitId, libellé ni prix). */
@@ -2941,6 +2943,8 @@ export interface RoofLayoutZoneGeometry {
   moduleId?: string;
   /** ACAL262 — mode de pose publié (ex. `free`). */
   mode?: string;
+  /** Fondateur 05/12/2026 — la pose ÉCRITE par l'atelier (ACAL608) ; absente sur un ancien devis. */
+  panelOrientation?: 'portrait' | 'landscape' | 'mixed';
 }
 
 /** Une zone (pan de toit) du layout backend, déjà validée. */
@@ -2995,15 +2999,11 @@ function parseZoneGeometry(raw: unknown): RoofLayoutZoneGeometry | null {
   if (!raw || typeof raw !== 'object') return null;
   const g = raw as Record<string, unknown>;
   if (!isFiniteNum(g.azimuthDeg) || !isFiniteNum(g.tiltDeg)) return null;
-  const family: 'south' | 'eastwest' | null =
-    g.family === 'south' || g.family === 'eastwest' ? g.family : null;
+  const family: 'south' | 'eastwest' | null = g.family === 'south' || g.family === 'eastwest' ? g.family : null;
   if (!family) return null;
-  const originRaw = g.origin;
-  if (!Array.isArray(originRaw) || originRaw.length < 2) return null;
-  const olng = originRaw[0];
-  const olat = originRaw[1];
-  if (!isFiniteNum(olng) || !isFiniteNum(olat)) return null;
-  if (olng < -180 || olng > 180 || olat < -90 || olat > 90) return null;
+  if (!Array.isArray(g.origin) || g.origin.length < 2) return null;
+  const [olng, olat] = g.origin as unknown[];
+  if (!isFiniteNum(olng) || !isFiniteNum(olat) || olng < -180 || olng > 180 || olat < -90 || olat > 90) return null;
   const panelsRaw = Array.isArray(g.panels) ? g.panels : [];
   const panels: RoofLayoutGeometryPanel[] = [];
   for (const p of panelsRaw) {
@@ -3013,6 +3013,7 @@ function parseZoneGeometry(raw: unknown): RoofLayoutZoneGeometry | null {
     const face: RoofLayoutPanelFace | undefined = po.face === 'E' || po.face === 'W' ? po.face : undefined;
     const cell: RoofLayoutGeometryPanel = face ? { cx: po.cx, cy: po.cy, face } : { cx: po.cx, cy: po.cy };
     if (isFiniteNum(po.angleDeg)) cell.angleDeg = po.angleDeg;
+    if (po.orient === 'portrait' || po.orient === 'landscape') cell.orient = po.orient; // fondateur 05/12/2026
     panels.push(cell);
   }
   if (panels.length === 0) return null;
@@ -3030,6 +3031,7 @@ function parseZoneGeometry(raw: unknown): RoofLayoutZoneGeometry | null {
     panels,
     ...(typeof g.moduleId === 'string' && g.moduleId.trim() ? { moduleId: g.moduleId.trim() } : {}),
     ...(typeof g.mode === 'string' && g.mode.trim() ? { mode: g.mode.trim() } : {}),
+    ...(['portrait', 'landscape', 'mixed'].includes(g.panelOrientation as string) ? { panelOrientation: g.panelOrientation as 'portrait' | 'landscape' | 'mixed' } : {}),
   };
 }
 

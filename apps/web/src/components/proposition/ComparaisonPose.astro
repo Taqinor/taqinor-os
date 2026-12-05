@@ -1,0 +1,66 @@
+---
+/**
+ * Fondateur 05/12/2026 — « Pourquoi ce nombre de panneaux et cette inclinaison » : la pose du devis
+ * comparée à d'autres (nombre de panneaux × inclinaison), production, économie, prix et retour, coût des
+ * panneaux compris. Chiffres du serveur (contrat `comparaison_pose.json`), la ligne du devis reprend le haut
+ * de page. Rien n'est rendu sans donnée fraîche. Trois langues (arabe à faire relire).
+ */
+import { formatNumber } from '../../lib/proposition';
+import { comparaisonPose, libellePose, textesComparaisonPose } from '../../lib/comparaisonPose';
+
+interface Props {
+  data: unknown;
+}
+
+const { data } = Astro.props;
+const bloc = comparaisonPose(data);
+const textes = textesComparaisonPose(bloc);
+const titre = {
+  fr: 'Pourquoi ce nombre de panneaux et cette inclinaison',
+  en: 'Why this number of panels and this tilt',
+  ar: 'لماذا هذا العدد من الألواح وهذه الزاوية',
+};
+const entetes = [
+  { fr: 'Pose', en: 'Layout', ar: 'التركيب' },
+  { fr: 'Puissance', en: 'Power', ar: 'القدرة' },
+  { fr: 'Production / an', en: 'Production / yr', ar: 'الإنتاج / سنة' },
+  { fr: 'Économie / an', en: 'Savings / yr', ar: 'التوفير / سنة' },
+  { fr: 'Prix TTC', en: 'Price incl. VAT', ar: 'السعر شامل الضريبة' },
+  { fr: 'Retour', en: 'Payback', ar: 'الاسترجاع' },
+];
+const retenuTxt = { fr: 'votre devis', en: 'your quote', ar: 'عرضكم' };
+---
+{bloc && (
+  <div class="mt-8 rounded-xl border border-white/10 p-4 text-sm text-lune-soft" data-comparaison-pose>
+    <p class="font-semibold text-lune" data-i18n data-fr={titre.fr} data-en={titre.en} data-ar={titre.ar}>{titre.fr}</p>
+    <div class="mt-3 overflow-x-auto">
+      <table class="w-full min-w-[560px] text-left tabular-nums">
+        <thead class="text-xs text-lune-faint">
+          <tr>{entetes.map((e) => <th class="py-1.5 pr-3 font-medium" data-i18n data-fr={e.fr} data-en={e.en} data-ar={e.ar}>{e.fr}</th>)}</tr>
+        </thead>
+        <tbody>
+          {bloc.lignes.map((l) => {
+            const nom = libellePose(l);
+            return (
+              <tr class={l.retenu ? 'border-t border-white/10 font-semibold text-brass-300' : 'border-t border-white/10'} data-retenu={l.retenu ? 'true' : 'false'}>
+                <td class="py-1.5 pr-3">
+                  <span data-i18n data-fr={nom.fr} data-en={nom.en} data-ar={nom.ar}>{nom.fr}</span>
+                  {l.retenu && <span class="ml-1 text-xs font-normal" data-i18n data-fr={`(${retenuTxt.fr})`} data-en={`(${retenuTxt.en})`} data-ar={`(${retenuTxt.ar})`}>({retenuTxt.fr})</span>}
+                </td>
+                <td class="py-1.5 pr-3">{formatNumber(l.kwc, 2)} kWc</td>
+                <td class="py-1.5 pr-3">{formatNumber(l.productionKwhAn)} kWh</td>
+                <td class="py-1.5 pr-3">{formatNumber(l.economieAn)} DH</td>
+                <td class="py-1.5 pr-3">{formatNumber(l.prixTtc)} DH</td>
+                <td class="py-1.5 pr-3" data-i18n data-fr={`${formatNumber(l.retourAnnees, 1)} ans`} data-en={`${formatNumber(l.retourAnnees, 1)} yrs`} data-ar={`${formatNumber(l.retourAnnees, 1)} سنة`}>{formatNumber(l.retourAnnees, 1)} ans</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+    {textes.map((t, i) => (
+      <p class={i === textes.length - 1 && bloc.retenuMeilleur ? 'mt-2 font-medium text-brass-300' : 'mt-2'}
+        data-i18n data-fr={t.fr} data-en={t.en} data-ar={t.ar}>{t.fr}</p>
+    ))}
+  </div>
+)}
