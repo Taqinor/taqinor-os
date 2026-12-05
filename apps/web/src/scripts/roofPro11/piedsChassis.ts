@@ -28,6 +28,8 @@ export function validerPortee(valeur: string, source: string): { ok: true; porte
   return { ok: true, portee: { valeurM: n, source: s } };
 }
 
+import { relierRemplissage } from './structurePose';
+
 /** Indices des jointures portantes d'un tronçon de m modules (0 = bord amont, m = bord aval). */
 export function jointuresPortantes(m: number, pasM: number, porteeM: number | null): number[] {
   const toutes = Array.from({ length: m + 1 }, (_, i) => i);
@@ -50,7 +52,7 @@ export function monterChampPortee(ctx: { activeArea?: () => { porteeEntrePieds?:
   hote.appendChild(bloc);
   const champ = (id: string) => document.getElementById(id) as HTMLInputElement | null;
   const erreur = document.getElementById('rp9-portee-erreur');
-  bloc.addEventListener('toggle', () => {
+  relierRemplissage(bloc, () => {
     const p = lirePortee(ctx.activeArea?.()?.porteeEntrePieds);
     const [v, s] = [champ('rp9-portee-valeur'), champ('rp9-portee-source')];
     if (v) v.value = p ? String(p.valeurM).replace('.', ',') : '';

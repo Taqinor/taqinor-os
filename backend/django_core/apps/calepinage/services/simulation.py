@@ -75,7 +75,8 @@ from .bifacial_sheds import CLE_HORIZONTALE_LEGALE
 from .horizon import profil_depuis_document
 from .site import site_dit
 from .simulation_modules import production_module_par_module
-from .validation import ecart_vs_pvcalc, reponse_pvcalculation
+from .validation import (
+    ecart_vs_pvcalc, motif_sans_comparaison, reponse_pvcalculation)
 from .valeurs import nombre as _nombre
 from .layout import au_niveau_du_devis  # ACAL921 (point C)
 
@@ -1650,9 +1651,10 @@ def simuler_calepinage(calepinage, *, forcer=False, client=None,
         reponse_pvgis = reponse_pvcalculation(
             client, reference, site, decision, cascade, meta['kwc'],
             echeance=echeance)
-    blocs['validation'] = ecart_vs_pvcalc(
-        serie_reference, contexte, reponse_pvgis, kwc=meta['kwc'],
-        maintenant=maintenant, sortie=serie_production, cascade=cascade)
+    blocs['validation'] = ecart_vs_pvcalc(serie_reference, contexte, reponse_pvgis, kwc=meta['kwc'],
+                                          maintenant=maintenant, sortie=serie_production, cascade=cascade,
+                                          motif_absence=motif_sans_comparaison(
+                                              fichier, _orientations_identiques(plans_chaine), echeance))
     _ajouter_avertissement(blocs, blocs['validation'].get('avertissement'))
     _franchir(progression, 'validation')
 

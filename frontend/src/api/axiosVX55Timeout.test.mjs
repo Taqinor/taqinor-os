@@ -145,8 +145,9 @@ test("ACAL1351 : `silencieuxExpiration` coupe le seul toast d'expiration ; sans 
   const toastIdx = block.indexOf("toastError('La connexion a expiré")
   assert.ok(optionIdx !== -1 && toastIdx !== -1 && optionIdx < toastIdx)
   assert.match(block, /if \(originalRequest\.silencieuxExpiration\) return Promise\.reject\(error\)/)
-  // L'option n'est lue qu'à cet endroit de l'intercepteur ; le délai global reste 20 s.
-  assert.equal(AXIOS_SRC.split('originalRequest.silencieuxExpiration').length - 1, 1)
+  // L'option est lue à deux endroits de l'intercepteur : ici (lecture expirée) et, depuis ACAL2047, sur
+  // l'écriture expirée (toast « écriture expirée » coupé) ; le délai global reste 20 s.
+  assert.equal(AXIOS_SRC.split('originalRequest.silencieuxExpiration').length - 1, 2)
   assert.match(AXIOS_SRC, /const REQUEST_TIMEOUT_MS = 20000/)
 })
 

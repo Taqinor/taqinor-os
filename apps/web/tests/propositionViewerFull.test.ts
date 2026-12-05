@@ -267,6 +267,26 @@ describe('visionneuse pleine — pose du module déduite du pas RÉEL', () => {
     const pitched = gridFromGeometry({ ...base, flush: true, panels: [{ cx: 0, cy: 0 }] } as never);
     expect(pitched.panelOrientation).toBe('portrait');
   });
+
+  it('fondateur 05/12/2026 — la pose ÉCRITE par l’atelier passe avant la déduction et le repli', () => {
+    // DEV-202612-0012 : placement libre irrégulier sur toit plat, aucun pas commun → l'ancienne page
+    // dessinait tout en paysage ; la pose écrite « portrait » doit l'emporter, parsée depuis le payload.
+    const base = rawZone().geometry as Record<string, unknown>;
+    const irregulier = [{ cx: 0, cy: 0 }, { cx: 0.07, cy: 3.4 }, { cx: 1.75, cy: 0 }];
+    const parse = (geo: Record<string, unknown>) =>
+      parseRoofLayout({ version: 2, zones: [rawZone({ geometry: geo })] })!.zones[0].geometry!;
+    expect(gridFromGeometry(parse({ ...base, panels: irregulier })).panelOrientation).toBe('landscape');
+    const ecrite = parse({ ...base, panelOrientation: 'portrait', panels: irregulier });
+    expect(ecrite.panelOrientation).toBe('portrait');
+    expect(gridFromGeometry(ecrite).panelOrientation).toBe('portrait');
+    const paysage = parse({ ...base, panelOrientation: 'landscape', panels: columns(PORTRAIT_PITCH, 3) });
+    expect(gridFromGeometry(paysage).panelOrientation).toBe('landscape');
+    // Pose mixte ou valeur inconnue : rien d'écrit à suivre → la déduction d'aujourd'hui.
+    expect(parse({ ...base, panelOrientation: 'diagonale', panels: irregulier }).panelOrientation).toBeUndefined();
+    const mixte = parse({ ...base, panelOrientation: 'mixed', panels: [{ cx: 0, cy: 0, orient: 'landscape' }, { cx: 9, cy: 0, orient: 'x' }] });
+    expect(mixte.panels.map((p) => p.orient)).toEqual(['landscape', undefined]);
+    expect(gridFromGeometry(mixte).panelOrientation).toBe('landscape');
+  });
 });
 
 // ── 4. Multi-pans : pan actif, pans nus, totaux ──────────────────────────────

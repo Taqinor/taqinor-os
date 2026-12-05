@@ -6,7 +6,8 @@ import { packConfig } from '../../lib/estimatorBrainV2';
 import { anneauPosableParArete } from '../../lib/estimatorBrainV7';
 import { cotesDePavage } from '../../lib/roofPro2';
 import type { LngLat } from '../../lib/roof';
-import { causeDuPanVide, contourPanENU, mesurerPanVide, retraitApplique } from './motifPanVide';
+import { STATUT_PAN_TROP_PETIT, statutSurfaceTropPetite } from './statutPanVide';
+import { autreSensDe, causeDuPanVide, contourPanENU, mesurerPanVide, retraitApplique } from './motifPanVide';
 
 const MODULE = cotesDePavage(undefined);
 const LAT = 33.57;
@@ -59,5 +60,43 @@ describe('ACAL1966 — pan vide, anneau posable et retraits d\'arête', () => {
     const m = causeDuPanVide(mesurerPanVide(pack, grille, retraitApplique(undefined, 0.8), MODULE, null, [[0, 0], [3, 0], [3, 1.5], [0, 1.5]]));
     expect(m.message).toBe('Aucun module : aucun anneau posable — le retrait de rive (0,80 m de chaque côté) ne laisse aucune surface sur ce pan de 1,50 m de large');
     expect(m.mesures).toMatchObject({ retraitM: 0.8, largeurPanM: 1.5, largeurUtileM: 0 });
+  });
+});
+
+// Lot 13 (seuil) — le sens de pose est choisi AVANT le seuil : quand le seuil vide le sens retenu alors que l'AUTRE
+// sens pose encore des panneaux sous ce même seuil, la cause le dit (le choix automatique du sens ne change pas).
+describe('Lot 13 — pan vidé par le seuil : la cause dit ce que l’autre sens poserait', () => {
+  const pack = packConfig(rect(10, 7), LAT, { family: 'south', tiltDeg: 13 });
+  const sousSeuil = (grille: typeof pack.portrait, autre: ReturnType<typeof autreSensDe>) => causeDuPanVide(
+    mesurerPanVide(pack, grille, null, MODULE, { ecartes: grille.panels.map((_, i) => i), seuilApplique: 0.98 }), () => autre);
+
+  it('portrait vidé, paysage en pose 5 sous ce seuil ⇒ « en paysage, 5 panneaux tiennent sous ce seuil »', () => {
+    const autre = autreSensDe(pack, pack.portrait, (g) => (g === pack.landscape ? 5 : 0));
+    expect(autre).toEqual({ sens: 'landscape', n: 5 });
+    const m = sousSeuil(pack.portrait, autre);
+    expect(m.code).toBe('seuil_acces_solaire');
+    expect(m.message).toBe(`Aucun module : le seuil d'accès solaire de 98 % a écarté les ${pack.portrait.panels.length} emplacements — en paysage, 5 panneaux tiennent sous ce seuil`);
+  });
+
+  it('paysage vidé, portrait en pose 1 ⇒ singulier ; l’autre sens vidé aussi ⇒ phrase d’avant', () => {
+    expect(sousSeuil(pack.landscape, autreSensDe(pack, pack.landscape, () => 1)).message).toMatch(/— en portrait, 1 panneau tient sous ce seuil$/);
+    expect(sousSeuil(pack.portrait, autreSensDe(pack, pack.portrait, () => 0)).message)
+      .toBe(`Aucun module : le seuil d'accès solaire de 98 % a écarté les ${pack.portrait.panels.length} emplacements`);
+  });
+
+  it('pose mixte (ni portrait ni paysage) : aucun autre sens annoncé', () => {
+    expect(autreSensDe(pack, { ...pack.portrait }, () => 9)).toBeUndefined();
+  });
+});
+
+describe('ACAL1966 — statutSurfaceTropPetite', () => {
+  it('pan 3 × 1,5 m, retrait 0,8 m : la pastille cite la cause mesurée et la largeur', () => {
+    const s = statutSurfaceTropPetite('p1', [pt(0, 0), pt(3, 0), pt(3, 1.5), pt(0, 1.5)], LAT, 0.8);
+    expect(s).toContain('Aucun module : le retrait de rive');
+    expect(s).toContain('1,50 m de large');
+    expect(s).not.toBe(STATUT_PAN_TROP_PETIT);
+  });
+  it('contour dégénéré : la phrase générique, aucune cause inventée', () => {
+    expect(statutSurfaceTropPetite('p1', [pt(0, 0), pt(1, 0)], LAT, 0.8)).toBe(STATUT_PAN_TROP_PETIT);
   });
 });

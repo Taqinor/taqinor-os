@@ -49,7 +49,7 @@ function monterConstructeur(o = {}) {
   racine.id = 'faux-constructeur'
   racine.innerHTML = `
     <input id="rp9-need-input" value="${c.besoin}" ${c.besoinDesactive ? 'disabled' : ''} ${c.lePlus ? 'data-le-plus="1"' : ''}>
-    <p id="rp9-need-note">${c.note}</p>
+    <p id="rp9-need-note" ${c.tiennent ? `data-tiennent="${c.tiennent}"` : ''}>${c.note}</p>
     <p id="rp9-reco-panels">${c.panneaux}</p><p id="rp9-reco-kwc">${c.kwc}</p>
     <p id="rp9-reco-prod">${c.prod}</p><p id="rp9-reco-cover">${c.cover}</p>
     ${c.tailles ? `<p id="rp9-reco-tailles">${c.tailles}</p>` : ''}
@@ -363,6 +363,17 @@ describe('étape Panneaux — panneau de droite', () => {
     expect(document.getElementById('rp9-need-input').value).toBe('400')
   })
 
+  // ACAL1514 — la note n'a aucun nombre quand la cible tient : la capacité du toit vient du script (data-tiennent).
+  it('« Le plus de panneaux » est chiffrée à l’ouverture même si la note ne dit aucun nombre', async () => {
+    monterConstructeur({
+      besoin: '12', panneaux: '12 × 720 W', kwc: '8,64 kWc', cover: '82 %', tiennent: '27',
+      note: 'Il reste de la place sur le toit, laissée libre.',
+    })
+    rendre()
+    const max = screen.getByTestId('cal-panneaux-option-max')
+    await waitFor(() => expect(max).toHaveTextContent('27 panneaux · 19,44 kWc'))
+  })
+
   it('tiennent < cible : la carte dit ce qui tient, jamais la taille irréalisable', async () => {
     const { espion } = monterConstructeur({
       besoin: '6', panneaux: '1 × 710 W', kwc: '0,71 kWc', cover: '14 %',
@@ -460,6 +471,38 @@ describe('étape Panneaux — panneau de droite', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  /* ACAL1331 (preuves T3) — lead sans position : la cible des factures arrive APRÈS le premier rendu (calcul fini). La pose de
+     départ « le plus de panneaux » suit alors la facture ; un choix fait À LA MAIN n'est jamais remplacé. */
+  it('ACAL1331 — la cible arrive après le premier rendu : la pose de départ suit la facture', async () => {
+    monterConstructeur({ besoin: '400', lePlus: true, panneaux: '30 × 715 W', kwc: '21,45 kWc' })
+    servir()
+    calepinageApi.calepinages.cibleFactures.mockResolvedValue(
+      reponseContrat('calepinage', 'calepinage_cible_factures', 'exemple_en_cours'))
+    rendre()
+    await screen.findByText(/La conception du lead est en cours de calcul/)
+    expect(document.getElementById('rp9-need-input').value).toBe('400')
+    calepinageApi.calepinages.cibleFactures.mockResolvedValue({ data: {
+      cible_factures: { panneaux: 6, kwc: 4.29, module_wc: 715 }, refus: '', calcul_en_cours: false } })
+    fireEvent.click(screen.getByTestId('cal-panneaux-actualiser-conception'))
+    await waitFor(() => expect(screen.getByTestId('cal-panneaux-option-facture')).toHaveTextContent('6 panneaux'))
+    await waitFor(() => expect(document.getElementById('rp9-need-input').value).toBe('6'))
+  })
+
+  it('ACAL1331 — un choix fait à la main avant l’arrivée de la cible n’est jamais remplacé', async () => {
+    monterConstructeur({ besoin: '400', lePlus: true, panneaux: '30 × 715 W', kwc: '21,45 kWc' })
+    servir()
+    calepinageApi.calepinages.cibleFactures.mockResolvedValue(
+      reponseContrat('calepinage', 'calepinage_cible_factures', 'exemple_en_cours'))
+    rendre()
+    await screen.findByText(/La conception du lead est en cours de calcul/)
+    fireEvent.click(screen.getByTestId('cal-panneaux-option-max'))
+    calepinageApi.calepinages.cibleFactures.mockResolvedValue({ data: {
+      cible_factures: { panneaux: 6, kwc: 4.29, module_wc: 715 }, refus: '', calcul_en_cours: false } })
+    fireEvent.click(screen.getByTestId('cal-panneaux-actualiser-conception'))
+    await waitFor(() => expect(screen.getByTestId('cal-panneaux-option-facture')).toHaveTextContent('6 panneaux'))
+    expect(document.getElementById('rp9-need-input').value).toBe('400')
   })
 
   it('Critique ACAL1517 — facture ABSENTE : le refus servi est dit ET le lien « Renseigner la facture du lead » reste là', async () => {
@@ -846,10 +889,50 @@ describe('étape Panneaux — sur la carte', () => {
       .toHaveTextContent('Pose actuelle : 148 panneaux · module à choisir'))
   })
 
-  it('puce : les quatre chiffres lus ; un chiffre absent est omis', () => {
+  /* ACAL1749 (a) — forme RÉELLE : le constructeur ne compte que les pans (« 0 panneaux · 0,00 kWc »), les panneaux sont
+     au sol (96) et sous ombrière (48) : la puissance de la barre et la phrase des deux tailles ne disent jamais 0,00. */
+  it('ACAL1749 — panneaux au sol et sous ombrière, aucun sur le pan : jamais 0,00 kWc, le total du site est dit', () => {
+    monterConstructeur({ besoin: '', panneaux: '0 panneaux', kwc: '0,00 kWc', prod: '—', cover: '—',
+      tailles: 'Production et économie calculées pour la conception du lead : 21,60 kWc — votre pose en compte 0,00 kWc.' })
+    const builderApi = { serializeLayout: () => ({
+      zones: [],
+      poseSurfaces: [{ kind: 'sol', id: 'sol-1', engine: { modules: 96 }, moduleWc: 710 },
+        { kind: 'ombriere', id: 'omb-1', engine: { modules: 48 }, moduleWc: 710 }],
+    }) }
+    const { container } = rendre({ builderApi })
+    const puce = within(noeudCarte).getByTestId('cal-sur-carte-resume')
+    expect(puce).toHaveTextContent('Total du site144 panneaux · 102,24 kWc')
+    for (const ecran of [container, noeudCarte]) expect(ecran).not.toHaveTextContent('0,00')
+  })
+
+  it('ACAL1749 — la carte « Couvrir la facture » d’une cible sans panneau ne dit jamais « 0 panneaux · 0,00 kWc »', async () => {
+    servir({ cible: { panneaux: 0, kwc: 0, module_wc: 710 } })
+    monterConstructeur({ besoin: '', panneaux: '0 panneaux', kwc: '0,00 kWc', prod: '—', cover: '—' })
+    rendre({ builderApi: { serializeLayout: () => ({ zones: [], poseSurfaces: [{ kind: 'sol', id: 'sol-1', engine: { modules: 96 }, moduleWc: 710 }] }) } })
+    const facture = screen.getByTestId('cal-panneaux-option-facture')
+    await waitFor(() => expect(facture).toBeInTheDocument())
+    expect(facture).not.toHaveTextContent('0 panneaux')
+    expect(facture).not.toHaveTextContent('0,00')
+  })
+
+  it('puce : tant que resultat/ n’a pas répondu, aucun chiffre de production qui va changer (un seul chiffre)', async () => {
+    monterConstructeur()
+    let repondre
+    calepinageApi.calepinages.resultat.mockReturnValue(new Promise((r) => { repondre = r }))
+    rendre()
+    const puce = within(noeudCarte).getByTestId('cal-sur-carte-resume')
+    expect(puce).toHaveTextContent('Calcul en cours')
+    expect(puce).not.toHaveTextContent('11 480')
+    repondre({ data: { simule: false } })
+    await waitFor(() => expect(puce).toHaveTextContent('11 480'))
+    expect(puce).not.toHaveTextContent('Calcul en cours')
+  })
+
+  it('puce : les quatre chiffres lus ; un chiffre absent est omis', async () => {
     monterConstructeur()
     rendre()
     const puce = within(noeudCarte).getByTestId('cal-sur-carte-resume')
+    await waitFor(() => expect(puce).toHaveTextContent('11 480'))
     for (const t of ['Panneaux', '12', 'Puissance', '6,96 kWc', 'Production · conception', '11 480 kWh / an', 'De la consommation', '≈ 82 %']) {
       expect(puce).toHaveTextContent(t)
     }
@@ -858,6 +941,8 @@ describe('étape Panneaux — sur la carte', () => {
     monterConstructeur({ prod: '—', cover: '—' })
     rendre()
     const reduite = within(noeudCarte).getByTestId('cal-sur-carte-resume')
+    await waitFor(() => expect(calepinageApi.calepinages.resultat).toHaveBeenCalled())
+    await new Promise((r) => { setTimeout(r, 50) })
     expect(reduite).not.toHaveTextContent('Production')
     expect(reduite).not.toHaveTextContent('De la consommation')
   })
@@ -938,12 +1023,12 @@ describe('étape Panneaux — sur la carte', () => {
     expect(puce).not.toHaveTextContent('6 926')
   })
 
-  it('ACAL2022 — pendant le dessin : « au prochain enregistrement » à la place de la production, jamais une estimation', () => {
+  it('ACAL2022 — pendant le dessin : « au prochain enregistrement » à la place de la production, jamais une estimation', async () => {
     monterConstructeur({ prod: 'production au prochain enregistrement', cover: '—' })
     rendre()
     const puce = within(noeudCarte).getByTestId('cal-sur-carte-resume')
     expect(puce).toHaveTextContent('Production')
-    expect(puce).toHaveTextContent('au prochain enregistrement')
+    await waitFor(() => expect(puce).toHaveTextContent('au prochain enregistrement'))
     expect(puce).not.toHaveTextContent('estimation')
     expect(puce).not.toHaveTextContent('kWh')
     expect(puce).toHaveTextContent('6,96 kWc') // seuls les panneaux et le kWc posés

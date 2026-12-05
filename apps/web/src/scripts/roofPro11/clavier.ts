@@ -178,6 +178,14 @@ export function estChampDeSaisie(cible: unknown): boolean {
   return ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName.toUpperCase());
 }
 
+/** ACAL1728 — la cible est-elle un contrôle que Entrée / Espace ACTIVENT (bouton, lien, « ? ») ?
+ *  Le plan clavier s'y efface pour ces deux touches, sinon `preventDefault` annule le clic natif. */
+export function estControleActivable(cible: unknown): boolean {
+  const el = cible as { closest?: (s: string) => unknown } | null | undefined;
+  if (!el || typeof el.closest !== 'function') return false;
+  return Boolean(el.closest('button, a[href], [role="button"], summary'));
+}
+
 /**
  * CALX128 — quel geste du plan cette frappe déclenche, dans ce mode ? `null` quand aucune
  * entrée du plan ne correspond : l'événement est alors laissé INTACT au navigateur (donc
@@ -369,6 +377,7 @@ export function createClavier(deps: ClavierDeps): Clavier {
   function frappe(e: EvenementClavier & { target?: unknown; preventDefault?: () => void }): Annonce | null {
     if (!e) return null;
     if (estChampDeSaisie(e.target)) return null; // la saisie garde toutes ses touches
+    if ((e.key === 'Enter' || e.key === ' ') && estControleActivable(e.target)) return null;
     const mode = deps.mode();
     const raccourci = resoudreRaccourci(e, mode);
     if (!raccourci) return null; // pas du plan : le navigateur garde la main

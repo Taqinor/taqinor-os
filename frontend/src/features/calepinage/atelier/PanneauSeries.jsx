@@ -178,7 +178,7 @@ export default function PanneauSeries({ calepinageId: idPropose } = {}) {
     <div className="mt-6" data-testid="cal-series">
       <p className="text-xs font-semibold uppercase tracking-wide text-primary-text">Séries</p>
       <p className="mt-2 text-xs text-muted-foreground" data-testid="cal-series-rappel">
-        Les trois fichiers sont produits par le serveur à partir de la
+        Les {EXPORTS.length} fichiers sont produits par le serveur à partir de la
         simulation enregistrée. Tant qu’elle n’a pas tourné, l’export est
         refusé avec son motif — aucun fichier de zéros n’est livré à la place.
       </p>
@@ -249,7 +249,7 @@ export default function PanneauSeries({ calepinageId: idPropose } = {}) {
                   className="mt-2 text-sm text-destructive"
                   data-testid={`cal-series-motif-${quoi}`}
                 >
-                  {sortie.champ ? `${sortie.champ} : ` : ''}{sortie.motif}
+                  {sortie.motif}
                 </p>
               )}
               {sortie.etat === 'ok' && (

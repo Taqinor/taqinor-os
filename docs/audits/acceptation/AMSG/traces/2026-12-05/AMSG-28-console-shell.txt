@@ -1,0 +1,5 @@
+SOUS CONSOLE (reel): settings.EMAIL_BACKEND= core.email_backends.EnveloppeEmailBackend reel= django.core.mail.backends.console.EmailBackend backend_email_envoie()= False
+Envoi email refusé vers amsg27@acc-demo.org : E-mail non opérationnel : aucun message ne part
+POST envoyer-email -> 502 {'detail': 'Échec envoi email : E-mail non opérationnel : aucun message ne part', 'log_id': 276, 'email_statut': 'echec', 'devis_statut': 'brouillon'}Bad Gateway: /api/django/ventes/devis/3492/envoyer-email/
+devis 3492 statut= brouillon date_envoi= None
+EmailLog 276 statut= echec erreur= E-mail non opérationnel : aucun message ne part

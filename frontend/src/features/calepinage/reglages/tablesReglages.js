@@ -1,7 +1,22 @@
 /* T4-X3-019 — formes des tables des réglages (voir ChampTableLisible.jsx). */
 
+//: `services/parametres_cles.py::SOURCES_ADMISES` — les QUATRE provenances
+//: admises par le serveur ; toute autre chaîne est refusée en la nommant.
+export const SOURCES = [
+  ['societe', 'Réglage société'],
+  ['mesure', 'Mesure'],
+  ['saisie', 'Saisie'],
+  ['texte', 'Texte cité'],
+]
+
 const SOURCE_REF = [
   { k: 'source', label: 'Source du texte' },
+  { k: 'reference', label: 'Référence' },
+]
+
+//: Uc/Uv : la source stockée est l'un des codes ci-dessus (jamais un mot libre) — champ à choix, même stockage.
+const SOURCE_REF_CHOIX = [
+  { k: 'source', label: 'Source', choix: SOURCES },
   { k: 'reference', label: 'Référence' },
 ]
 
@@ -19,7 +34,7 @@ export const SPECS_TABLES = {
     champs: [
       { k: 'uc_w_m2k', label: 'Uc (W/m²K)', nombre: true },
       { k: 'uv_w_m3sk', label: 'Uv (W/m³sK)', nombre: true },
-      ...SOURCE_REF,
+      ...SOURCE_REF_CHOIX,
     ],
   },
   indisponibilite_fenetres: {

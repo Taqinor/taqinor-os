@@ -1,0 +1,59 @@
+{
+  "endpoint": "GET /api/django/public/proposal/<token>/data/",
+  "forme_serveur": "partielle",
+  "pourquoi": "Fondateur 05/12/2026 — clé ``comparaison_pose`` : le nombre de panneaux et l'inclinaison du devis comparés à d'autres poses (ex. 16 à 15° contre 17 à 15° et 15 à 20°), coût des panneaux compris. Source : ``apps.ventes.public.payload_comparaison_pose.comparaison_pose_publique``, qui LIT le bloc rangé ``etude_params.comparaison_pose`` (commande ``manage.py comparer_pose``) seulement si son empreinte (lignes, conception, remise) est celle d'aujourd'hui, puis met ses rapports à l'échelle des chiffres DU DEVIS servis dans la même page : la ligne retenue affiche exactement la production, l'économie, le prix et le retour du haut de page. Servie avec le bloc d'économies ; clé ABSENTE sans bloc frais.",
+  "notes": {
+    "option": "'avec' | 'sans' — l'option décrite (celle mise en avant si les deux sont vendables).",
+    "lignes": "liste — la ligne RETENUE (le devis) d'abord, puis chaque scénario comparé.",
+    "lignes[].panneaux": "int — nombre de panneaux.",
+    "lignes[].inclinaison_deg": "float — inclinaison des panneaux (°).",
+    "lignes[].kwc": "float — puissance crête (kWc).",
+    "lignes[].production_kwh_an": "int — production de la PREMIÈRE année : celle du devis × (panneaux × rendement de la pose réelle à cette inclinaison) ÷ (celle du devis).",
+    "lignes[].economie_an": "int — DH/an : celle du devis + écart de production × valeur_kwh.",
+    "lignes[].prix_ttc": "int — le TTC du devis + écart de panneaux × TTC d'un panneau posé (panneau, structure, socles, remises et TVA comprises).",
+    "lignes[].retour_annees": "float — retour du devis × (prix ÷ prix du devis) ÷ (économie ÷ économie du devis).",
+    "lignes[].retenu": "bool — vrai sur la ligne du devis.",
+    "valeur_kwh": "float — DH par kWh produit : économie ÷ production du devis (valeur MOYENNE, dite sur la page).",
+    "retenu_meilleur": "bool — vrai quand le devis a le retour le plus court.",
+    "jamais": "Aucun prix d'achat, aucune marge, aucun identifiant produit."
+  },
+  "exemple": {
+    "comparaison_pose": {
+      "option": "avec",
+      "lignes": [
+        {
+          "panneaux": 17,
+          "inclinaison_deg": 15.0,
+          "kwc": 10.71,
+          "production_kwh_an": 18640,
+          "economie_an": 13420,
+          "prix_ttc": 141300,
+          "retour_annees": 6.2,
+          "retenu": true
+        },
+        {
+          "panneaux": 16,
+          "inclinaison_deg": 15.0,
+          "kwc": 10.08,
+          "production_kwh_an": 17544,
+          "economie_an": 12631,
+          "prix_ttc": 136350,
+          "retour_annees": 6.4,
+          "retenu": false
+        },
+        {
+          "panneaux": 15,
+          "inclinaison_deg": 20.0,
+          "kwc": 9.45,
+          "production_kwh_an": 16590,
+          "economie_an": 11944,
+          "prix_ttc": 131400,
+          "retour_annees": 6.5,
+          "retenu": false
+        }
+      ],
+      "valeur_kwh": 0.72,
+      "retenu_meilleur": true
+    }
+  }
+}

@@ -693,6 +693,19 @@ describe('ACAL1409 — Objets du site à chaque pose et à la réouverture', () 
     boutons()[1].click();
     expect(selectionnes).toEqual(['obs-2']);
   });
+
+  it('ACAL1901 : le dernier obstacle retiré, la liste est masquée ET vidée (aucune ligne périmée à compter)', () => {
+    document.body.innerHTML = '<div id="rp9-env-panel"></div><div><button id="rp9-obstacle"></button></div>';
+    const ctx = { obstacles: [], selectedObsId: null, obstacleMode: false, environment: [], activeAreaId: 'a1', areas: [{ id: 'a1', label: 'Pan 1', obstacles: [] }] } as unknown as Ctx;
+    const objetsSite = monterObjetsSite(ctx, { selectArea: () => {}, selectObstacle: () => {} });
+    ctx.obstacles = [{ id: 'obs-1', centerLng: -7.6, centerLat: 33.5, lengthM: 0.8, widthM: 0.8, heightM: 1.2, type: 'cheminee' }] as never;
+    objetsSite.redessiner();
+    expect(document.querySelectorAll('#rp9-objets-site [data-objet]')).toHaveLength(1);
+    ctx.obstacles = [];
+    objetsSite.redessiner();
+    expect(document.getElementById('rp9-objets-site')?.hidden).toBe(true);
+    expect(document.querySelectorAll('#rp9-objets-site [data-objet]')).toHaveLength(0);
+  });
 });
 
 // ═══════════════════════════════════════════════════════════════════════════════

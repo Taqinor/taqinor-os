@@ -4,12 +4,12 @@
 // ce fichier couvre uniquement la résolution PURE de la hauteur (le reste de
 // `createShadingUi` a besoin d'une carte MapLibre + du DOM, hors de portée d'un test pur).
 import { sunDirection } from '../../lib/roofPro2'; // ACAL459
-import { lignesSensDePose } from './orientationOmbre'; // ACAL552
+import { afficherSensDePose, lignesSensDePose } from './orientationOmbre'; // ACAL552, Lot 13 (seuil)
 import { annualShadeFactor, MID_MONTH_DAY_OF_YEAR, DIFFUSE_FRACTION_WHEN_SHADED } from '../../lib/shadingEngine'; // ACAL459
 import { tableOmbrage, recomposerMatrice, ajouterTableOmbrage, garderTableRelue, signerSources } from './tableOmbrage'; // ACAL459
 import { facteurVueCiel, vueCielDuPan, ajouterVueCiel, garderVueCielRelue } from './vueCiel'; // ACAL460
 import { describe, expect, it } from 'vitest';
-import { htmlLegendeAcces, phraseCouleursAcces, poserLegendeAcces } from './legendeAcces'; // ACAL441, ACAL1821
+import { composerAvecLegende, hauteurBandeauLegende, htmlLegendeAcces, phraseCouleursAcces, poserLegendeAcces, type Toile2d } from './legendeAcces'; // ACAL441, ACAL1821
 import { choisirPaletteAcces, solarAccessColorRGB } from '../../lib/shadingEngine'; // ACAL441, ACAL1821
 import {
   effectiveBuildingHeightM,
@@ -603,6 +603,21 @@ describe('ACAL552 — lignesSensDePose', () => {
   it('sans source (accès null) ⇒ null, jamais 100 %', () => {
     expect(lignesSensDePose(pack, () => null, (g) => g.panels.length)).toBeNull();
   });
+  // Lot 13 (seuil) — un sens qui ne pose AUCUN module n'a pas d'accès moyen (moyenne sur rien) : jamais « 0 % ».
+  it('0 module posé ⇒ accès null, la ligne affiche « — » et jamais « accès solaire moyen 0 % »', () => {
+    const lignes = lignesSensDePose(pack, (p) => p.map(() => 0.9), (g) => (g === pack.portrait ? 0 : { placed: 2, occupied: new Set([0, 1]) }));
+    expect(lignes).toEqual([{ sens: 'portrait', n: 0, acces: null }, { sens: 'landscape', n: 2, acces: 0.9 }]);
+    document.body.innerHTML = '<div><button data-orient="portrait"></button><button data-orient="landscape"></button></div>';
+    document.body.dataset.modeExpert = '1';
+    try {
+      afficherSensDePose(lignes, { affichee: 'landscape' });
+      const textes = Array.from(document.querySelectorAll('[data-orient-ombre]')).map((b) => b.textContent);
+      expect(textes).toEqual(['Portrait : 0 panneaux, accès solaire moyen —', 'Paysage : 2 panneaux, accès solaire moyen 90 %']);
+    } finally {
+      document.body.innerHTML = '';
+      delete document.body.dataset.modeExpert;
+    }
+  });
 });
 
 // ACAL714 — le seuil de retrait est le RÉGLAGE société ; sans lui, aucune proposition et le dire.
@@ -715,6 +730,36 @@ describe('ACAL726 — executerAvecCarte', () => {
     expect(await ui.avecCarteDAcces(async () => { captures += 1; return 'png'; })).toBe('png');
     expect(captures).toBe(1);
     expect(typeof teintes[0]).toBe('function'); // la carte est TEINTÉE pendant la capture
+    expect(await ui.avecCarteDAcces(async (periode) => periode)).toBe('année entière'); // ACAL1621 — la légende nomme la période
+  });
+});
+
+// ACAL1621 — l'image déposée porte son bandeau de légende : mêmes couleurs et mêmes mots que la légende de l'écran.
+describe('ACAL1621 — composition de l’image de la carte de chaleur', () => {
+  it('dessine l’image puis un bandeau dont les couleurs et les libellés sont ceux de la légende de l’écran', () => {
+    const textes: string[] = [];
+    const arrets: [number, string][] = [];
+    const dessins: unknown[] = [];
+    const toile: Toile2d = {
+      fillStyle: '', font: '', textAlign: '', textBaseline: '',
+      fillRect: () => {}, fillText: (t) => { textes.push(t); }, drawImage: (img) => { dessins.push(img); },
+      createLinearGradient: () => ({ addColorStop: (o, c) => { arrets.push([o, c]); } }),
+    };
+    const image = { carte: true };
+    const total = composerAvecLegende(toile, image, 1200, 800, 'mars');
+
+    expect(dessins).toEqual([image]);
+    expect(total).toBe(800 + hauteurBandeauLegende(1200));
+    expect(total).toBeGreaterThan(800);
+    const ecran = document.createElement('div');
+    ecran.innerHTML = htmlLegendeAcces('mars');
+    const libellesEcran = Array.from(ecran.querySelectorAll('span')).map((s) => s.textContent);
+    expect(libellesEcran.length).toBe(2);
+    libellesEcran.forEach((l) => expect(textes).toContain(l));
+    expect(textes).toContain('Période évaluée : mars');
+    const degradeEcran = (ecran.firstElementChild as HTMLElement).style.background.replace(/ /g, '');
+    arrets.forEach(([, couleur]) => expect(degradeEcran).toContain(couleur));
+    expect(arrets.map(([o]) => o)).toEqual([0, 0.5, 1]);
   });
 });
 

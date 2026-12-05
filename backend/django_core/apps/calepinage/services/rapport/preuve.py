@@ -45,6 +45,7 @@ from __future__ import annotations
 
 from html import escape
 
+from .champs_lisibles import motif_lisible
 from ..note_calcul import (
     CLES_MARGES, CLES_VERDICT, LIBELLE_MARGE, LIBELLE_VERDICT,
     _valeur_verdict, verdict_de_preuve,
@@ -99,7 +100,7 @@ def _table_marges(verdict):
 
 
 def _bloc_liste(titre, entrees):
-    entrees = [str(e) for e in entrees or () if str(e).strip()]
+    entrees = [motif_lisible(e) for e in entrees or () if str(e).strip()]
     if not entrees:
         return ''
     return ('<p class="grandeur">%s</p><ul>%s</ul>'
@@ -131,7 +132,8 @@ def html_de_section(contexte):
     blocs.append(_bloc_liste("Motifs de non-engageabilité",
                              verdict.get('motifs_non_engageable')))
 
-    avertissements = [str(a) for a in resultat.get('avertissements') or ()
+    # ACAL1656 — le rapport remis au client : aucun chemin ni code interne.
+    avertissements = [motif_lisible(a) for a in resultat.get('avertissements') or ()
                       if str(a).strip()]
     if avertissements:
         blocs.append('<p class="grandeur">Avertissements du moteur</p>'

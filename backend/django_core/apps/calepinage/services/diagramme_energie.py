@@ -23,7 +23,7 @@ from __future__ import annotations
 from html import escape
 
 from .diagramme_pertes import (
-    ID_HACHURE, DiagrammeRefuse, _est_nombre, _n, _texte,
+    ID_HACHURE, DiagrammeRefuse, _est_nombre, _n, _texte, kwh_entiers,
 )
 
 __all__ = ['svg_d_energie', 'svg_de_l_energie_du_calepinage']
@@ -91,8 +91,6 @@ def _lignes(texte):
 def _bloc(x0, titre, flux, textes, langue, notes=()):
     """Un bloc : ``flux`` = [(code, libellé, kWh ou None, motif)] ;
     rend ``(morceaux, y)`` — ``y`` : le bas du bloc (ACAL1635)."""
-    from .rapport import nombre_tel_que_servi
-
     valeurs = [v for _c, _l, v, _m in flux if _est_nombre(v)]
     plus_grand = max(valeurs) if valeurs else 0
     echelle = LARGEUR_BARRE_MAX_PX / plus_grand if plus_grand else 0.0
@@ -102,7 +100,7 @@ def _bloc(x0, titre, flux, textes, langue, notes=()):
     y = MARGE_HAUTE_PX
     for code, nom, kwh, motif in flux:
         if _est_nombre(kwh):
-            ligne = '%s — %s kWh' % (nom, nombre_tel_que_servi(kwh, langue))
+            ligne = '%s — %s kWh' % (nom, kwh_entiers(kwh, langue))
         else:
             ligne = '%s — %s — %s' % (nom, textes['energie_non_calcule'],
                                       motif or '—')
@@ -188,17 +186,15 @@ def _flux_b(autoconsommation, textes):
 
 
 def _notes_batterie(resultat, textes, langue):
-    from .rapport import nombre_tel_que_servi
-
     energie = ((resultat.get('autoconsommation') or {}).get('energie') or {})
     total = ((resultat.get('batterie') or {}).get('total') or {})
     if not energie.get('apres_batterie') or not isinstance(total, dict):
         return ()
     return ('%s : %s kWh · %s : %s kWh' % (
         textes['energie_batterie'],
-        nombre_tel_que_servi(total.get('energie_restituee_kwh'), langue),
+        kwh_entiers(total.get('energie_restituee_kwh'), langue),
         textes['energie_pertes_batterie'],
-        nombre_tel_que_servi(
+        kwh_entiers(
             (total.get('energie') or {}).get('pertes_batterie_kwh'), langue)),)
 
 

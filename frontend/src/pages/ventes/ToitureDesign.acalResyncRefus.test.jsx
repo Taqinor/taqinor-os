@@ -112,6 +112,8 @@ describe('Resynchro du devis lié refusée — motif serveur décodé', () => {
     const lie = { ...CTX.calepinage.devis_lie, statut: 'envoye' }
     calepinageApi.calepinages.designContext.mockResolvedValue(
       { data: { ...CTX, calepinage: { ...CTX.calepinage, devis_lie: lie } } })
+    // Jamais enregistrée (aucune version servie) : l'état est inconnu, le bouton est offert (D-ACAL-180).
+    calepinageApi.calepinages.get.mockResolvedValue({ data: { id: CTX.calepinage.id } })
     await enregistrer()
     await waitFor(() => expect(calepinageApi.calepinages.enregistrerLayoutCalepinageConditionnel).toHaveBeenCalledTimes(1))
     expect(await screen.findByText(/Le devis envoyé n’est pas modifié par l’enregistrement/)).toBeInTheDocument()
@@ -126,6 +128,8 @@ describe('Resynchro du devis lié refusée — motif serveur décodé', () => {
       { data: { ...CTX, calepinage: { ...CTX.calepinage, devis_lie: lie } } })
     calepinageApi.calepinages.enregistrerLayoutCalepinageConditionnel.mockResolvedValue(
       { data: { inchange: false, version: 4, empreinte_document: 'b'.repeat(64) }, config: { _passeOutre: true } })
+    // Jamais enregistrée (aucune version servie) : l'état est inconnu, le bouton est offert (D-ACAL-180).
+    calepinageApi.calepinages.get.mockResolvedValue({ data: { id: CTX.calepinage.id } })
     await enregistrer()
     await waitFor(() => expect(calepinageApi.calepinages.enregistrerLayoutCalepinageConditionnel).toHaveBeenCalledTimes(1))
     expect(await screen.findByText(/Le devis accepté n’est pas modifié par l’enregistrement/)).toBeInTheDocument()

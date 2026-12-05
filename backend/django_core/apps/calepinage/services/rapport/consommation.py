@@ -15,6 +15,7 @@ from __future__ import annotations
 from html import escape
 
 from . import nombre_tel_que_servi
+from ..documents.libelles_document import LIBELLES, libelle
 from .production import _mois_libelle
 
 __all__ = ['CSS_SECTION', 'html_de_section']
@@ -36,8 +37,8 @@ ORIGINES_COURBE = {
 }
 
 
-def _n(valeur):
-    return nombre_tel_que_servi(valeur)
+def _n(valeur, langue='fr'):
+    return nombre_tel_que_servi(valeur, langue)
 
 
 def _table(entetes, lignes):
@@ -53,51 +54,62 @@ def _texte(valeur):
     return escape(str(valeur))
 
 
-def _totaux(bloc):
+def _origine(origine, langue):
+    code = 'cons_origine_%s' % origine
+    if code in LIBELLES:
+        return libelle(code, langue)
+    return ORIGINES_COURBE.get(origine, origine)
+
+
+def _totaux(bloc, langue='fr'):
     lignes = [
-        ('Origine de la courbe', _texte(ORIGINES_COURBE.get(
-            bloc.get('courbe_origine'), bloc.get('courbe_origine')))),
-        ('Consommation annuelle (kWh)', _n(bloc.get('total_kwh'))),
-        ('Part base (kWh)', _n(bloc.get('total_base_kwh'))),
-        ('Part charges ajoutées (kWh)', _n(bloc.get('total_charges_kwh'))),
+        (libelle('cons_origine', langue),
+         _texte(_origine(bloc.get('courbe_origine'), langue))),
+        (libelle('cons_annuelle', langue), _n(bloc.get('total_kwh'), langue)),
+        (libelle('cons_base', langue), _n(bloc.get('total_base_kwh'), langue)),
+        (libelle('cons_charges', langue),
+         _n(bloc.get('total_charges_kwh'), langue)),
     ]
     return ''.join('<tr><th>%s</th><td>%s</td></tr>' % (escape(libelle_), v)
                    for libelle_, v in lignes)
 
 
-def _charges(charges):
+def _charges(charges, langue='fr'):
     if not charges:
-        return '<p class="note">Aucune charge ajoutée.</p>'
+        return '<p class="note">%s</p>' % libelle('cons_aucune_charge', langue)
     lignes = []
     for charge in charges:
         hypotheses = charge.get('hypotheses')
         lignes.append([
             '<td>%s</td>' % _texte(charge.get('libelle')),
-            '<td class="valeur">%s</td>' % _n(charge.get('kwh_an')),
+            '<td class="valeur">%s</td>' % _n(charge.get('kwh_an'), langue),
             '<td>%s</td>' % _texte(charge.get('methode')),
             '<td>%s</td>' % _texte(charge.get('source')),
             '<td>%s</td>' % (escape('; '.join(str(h) for h in hypotheses))
                              if hypotheses else '—'),
         ])
-    return _table(['Charge ajoutée', 'kWh par an', 'Méthode', 'Source',
-                   'Hypothèses'], lignes)
+    return _table([libelle(c, langue) for c in (
+        'cons_charge', 'cons_kwh_an', 'cons_methode', 'gen_source',
+        'cons_hypotheses')], lignes)
 
 
-def _profil(profil):
-    return _table(['Mois', 'Consommation (kWh)'], [
-        ['<td>%s</td>' % _mois_libelle(m.get('mois')),  # ACAL1744 — en lettres
-         '<td class="valeur">%s</td>' % _n(m.get('kwh'))]
+def _profil(profil, langue='fr'):
+    return _table([libelle('gen_mois', langue),
+                   libelle('auto_consommation', langue)], [
+        ['<td>%s</td>' % _mois_libelle(m.get('mois'), langue),  # ACAL1744
+         '<td class="valeur">%s</td>' % _n(m.get('kwh'), langue)]
         for m in profil])
 
 
 def html_de_section(contexte):
     """Le corps de la section ``consommation`` — servi, jamais recalculé."""
     bloc = (contexte.get('resultat') or {}).get('consommation') or {}
+    langue = contexte.get('langue') or 'fr'
     charges = [c for c in bloc.get('charges') or () if isinstance(c, dict)]
     profil = [m for m in bloc.get('profil_mensuel') or ()
               if isinstance(m, dict)]
     blocs = ['<table class="consommation generique">%s</table>'
-             % _totaux(bloc), _charges(charges)]
+             % _totaux(bloc, langue), _charges(charges, langue)]
     if profil:
-        blocs.append(_profil(profil))
+        blocs.append(_profil(profil, langue))
     return ''.join(blocs)

@@ -1,0 +1,16 @@
+# APUB - sondes hote rejouees en phase 1 (sha audite -> tete 4666a1f322)
+# colonnes : sonde | taches | avant (sha audite) repro | apres (tete) repro | sonde adaptee | verdict | note
+
+C-APUB-001 | APUB1(P0),APUB2(P0),APUB3(P0) | avant repro=True | apres repro=False | adaptee | PASS | Sonde originale repro True APRÈS = sonde trop stricte : APUB1 (0efc344675) garde la vue historique par une surcharge list() qui lève PermissionDenied hors Directeur/Administrateur (core/export_registry.py l.310-313), non lue par la sonde. Adaptée (vrai list exécuté) : False ; True sur ae5a7ae4c. Par
+C-APUB-002 | APUB4(P0) | avant repro=True | apres repro=False | originale | PASS | 
+C-APUB-003 | APUB5(P1) | avant repro=True | apres repro=False | adaptee | PASS | 
+C-APUB-004 | APUB6(P1),APUB7(P1),APUB75(P3) | avant repro=True | apres repro=False | originale | PASS | 
+C-APUB-005 | APUB8(P1) | avant repro=True | apres repro=False | adaptee | PASS | 
+C-APUB-007 | APUB10(P1),APUB75(P3) | avant repro=True | apres repro=False | originale | PASS | 
+C-APUB-008 | APUB11(P1) | avant repro=True | apres repro=False | adaptee | PASS | 
+C-APUB-009 | APUB12(P1) | avant repro=True | apres repro=False | originale | PASS | 
+C-APUB-010 | APUB13(P1),APUB14(P1) | avant repro=True | apres repro=False | adaptee | PASS | 
+C-APUB-037 | APUB70(P1),APUB71(P1),APUB72(P3) | avant repro=True | apres repro=False | adaptee | PASS | 
+C-APUB-038 | APUB73(P1) | avant repro=True | apres repro=False | originale | PASS | 
+
+Total 11 sondes : 11 PASS

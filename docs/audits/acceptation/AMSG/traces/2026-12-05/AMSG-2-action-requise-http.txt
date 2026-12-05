@@ -1,0 +1,8 @@
+# AMSG2 — GET /ventes/devis/action-requise/ en acc_comresp
+buckets.engagement_relance.ids=[3458, 3459, 3460, 3461]
+wa_drafts keys=['3458']
+devis ok id=3458 in_engagement=True wa_draft=True ligne={"id": 3458, "reference": "AMSG83-ENV-ok", "client_nom": "AMSG83 client", "client_telephone": "0600830999", "client_whatsapp": "0600830001", "total_ttc": "0.00", "prochaine_touche_crm": null}
+devis oppose id=3459 in_engagement=True wa_draft=False ligne={"id": 3459, "reference": "AMSG83-ENV-oppose", "client_nom": "AMSG83 client", "client_telephone": null, "client_whatsapp": null, "total_ttc": "0.00", "prochaine_touche_crm": null}
+devis perdu id=3460 in_engagement=True wa_draft=False ligne={"id": 3460, "reference": "AMSG83-ENV-perdu", "client_nom": "AMSG83 client", "client_telephone": null, "client_whatsapp": null, "total_ttc": "0.00", "prochaine_touche_crm": null}
+devis archive id=3461 in_engagement=True wa_draft=False ligne={"id": 3461, "reference": "AMSG83-ENV-archive", "client_nom": "AMSG83 client", "client_telephone": null, "client_whatsapp": null, "total_ttc": "0.00", "prochaine_touche_crm": null}
+status=200

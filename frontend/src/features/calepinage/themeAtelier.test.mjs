@@ -321,5 +321,126 @@ test('ACAL1977 : #rp9-map de la coque lit --cal-carte-fond', () => {
   const src = readFileSync(new URL('../../styles/calepinage/50-coque-atelier.css', import.meta.url), 'utf8')
   const r = regles(src.replace(/\/\*[\s\S]*?\*\//g, '')).find((x) => x.sel === '.cal-coque #rp9-map')
   assert.ok(r, 'règle `.cal-coque #rp9-map` absente')
-  assert.match(r.corps, /background-color:\s*var\(--cal-carte-fond\)/)
+  assert.equal(declarations(r.corps)['background-color'], 'var(--cal-carte-fond)')
+})
+
+/* Défauts d'écran prouvés en direct (preuves T5, 05/12/2026) : règles de feuille figées. */
+const feuille = (chemin) => readFileSync(new URL(`../../styles/${chemin}`, import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+const valeursFeuille = (src, selecteur) => Object.assign(
+  {}, ...regles(src).filter((r) => r.sel === selecteur).map((r) => declarations(r.corps)),
+)
+
+test('ACAL1276 : à 820 px les grappes de droite de l’en-tête ne rétrécissent pas (le titre cède)', () => {
+  const src = feuille('deploy/12-progression-mobile.css')
+  const i = src.indexOf('@media (min-width: 769px) and (max-width: 900px)')
+  assert.ok(i >= 0, 'palier tablette absent')
+  const bloc = src.slice(i)
+  const droite = regles(bloc.slice(bloc.indexOf('{') + 1)).find((r) => r.sel === '.header-right')
+  assert.ok(droite, 'règle .header-right du palier tablette absente')
+  assert.equal(declarations(droite.corps).flex, '0 0 auto')
+})
+
+test('ACAL1808 : au doigt, consignes sous la carte d’adresse et boutons du tracé au-dessus de la barre d’outils', () => {
+  const src = feuille('calepinage/56-coque-responsive.css')
+  const tel = src.slice(src.indexOf('@media (max-width: 639px)'))
+  const vide = regles(tel).find((r) => r.sel === ".rp9-host.cal-coque[data-avance='0'] #rp9-etat-vide")
+  assert.ok(vide && /top:\s*80px/.test(vide.corps), 'consigne #rp9-etat-vide sous la carte d’adresse')
+  const adresse = regles(tel).find((r) => /#rp9-search$/.test(r.sel) && /sans-toit/.test(r.sel))
+  assert.ok(adresse && declarations(adresse.corps)['flex-direction'] === 'row', 'carte d’adresse sur une rangée')
+  const finir = regles(tel).find((r) => /has\(> #rp9-finish\)/.test(r.sel))
+  assert.ok(finir && /var\(--cal-tiroir\)/.test(finir.corps), '« Terminer le tracé » au-dessus du tiroir et de la barre d’outils')
+})
+
+test('ACAL1819 : au téléphone « Comparer » / « Filtres » sont sur la rangée de la recherche (44 × 44)', () => {
+  const src = feuille('calepinage/57-liste.css')
+  const tel = src.slice(src.indexOf('@media (max-width: 639px)'))
+  const outils = valeursFeuille(tel, '.cliste .cliste-outils')
+  assert.equal(outils.position, 'absolute')
+  assert.equal(outils.right, '0')
+  assert.equal(valeursFeuille(tel, '.cliste .cliste-outils > button').width, '44px')
+  assert.equal(valeursFeuille(tel, '.cliste .cliste-recherche').width, 'calc(100% - 100px)')
+})
+
+test('ACAL1825 : « Nouveau calepinage » de la liste = bouton doré v2 (46 px, rayon 13, texte bleu nuit, graisse 700, ombre dorée)', () => {
+  const bureau = feuille('calepinage/57-liste.css').split('@media (max-width: 639px)')[0] // le téléphone (44 × 44) est ACAL1819
+  const a = valeursFeuille(bureau, '.cliste .cliste-action')
+  assert.equal(a.height, '46px')
+  assert.equal(a['border-radius'], '13px')
+  assert.equal(a['font-weight'], '700')
+  assert.equal(a.background, 'var(--cal-action)')
+  assert.equal(a.color, 'var(--cal-action-texte)')
+  assert.equal(a['box-shadow'], 'var(--cal-action-ombre)')
+})
+
+// ACAL1725 — « Prêt à envoyer ? » à 1440 × 900 : aucune liste à défilement interne (les groupes Électrique et Résultats
+// étaient coupés sous une liste de 561 px sur 1 249) et un détail de contrôle coupé à deux lignes, qui se déplie.
+// Mutant : remettre `overflow-y: auto` sur `.cdoc-groupes` ou retirer le `line-clamp` ⇒ échec.
+test('ACAL1725 : la liste des contrôles ne défile pas en interne et le détail est coupé à deux lignes', () => {
+  const src = feuille('calepinage/55-etape-documents.css')
+  const groupes = valeursFeuille(src, '.cdoc-groupes')
+  assert.equal(groupes['overflow-y'], 'visible')
+  assert.equal(groupes['min-height'], undefined)
+  assert.equal(groupes.height, undefined)
+  assert.equal(groupes['max-height'], undefined)
+  assert.equal(valeursFeuille(src, '.cdoc-colonne:last-child')['overflow-y'], 'visible')
+  assert.equal(valeursFeuille(src, '.cdoc-colonne > .cdoc-pret').flex, 'none')
+  const ecran = valeursFeuille(src, '.cdoc-ecran')
+  assert.equal(ecran['grid-template-rows'], 'none')
+  assert.equal(ecran['min-height'], 'auto')
+  const detail = valeursFeuille(src, '.cdoc-ligne-detail')
+  assert.equal(detail['-webkit-line-clamp'], '2')
+  assert.equal(detail.overflow, 'hidden')
+  assert.equal(valeursFeuille(src, ".cdoc-ligne-detail[data-ouvert='oui']").overflow, 'visible')
+})
+
+/** Règles d'un bloc @media (de son ouverture à sa fermeture en colonne 0). */
+const blocMedia = (src, entete) => {
+  const debut = src.indexOf(entete)
+  assert.ok(debut >= 0, `bloc ${entete} absent`)
+  return regles(src.slice(debut, src.indexOf('\n}\n', debut)))
+}
+const px = (v) => Number(/^(\d+)px$/.exec(v)?.[1])
+
+test('bureau : « Terminer le tracé » désactivé se tait aussi en Expert, et la rangée passe au-dessus de la pastille d’état', () => {
+  const toit = regles(feuille('calepinage/51-etape-toit.css'))
+  const fantome = toit.find((r) => /#rp9-finish:disabled$/.test(r.sel))
+  assert.ok(fantome, 'règle du bouton désactivé')
+  assert.doesNotMatch(fantome.sel, /data-avance/, 'aucune restriction au mode Guidé')
+  assert.equal(declarations(fantome.corps).display, 'none')
+  const rangee = toit.find((r) => /has\(> #rp9-finish\)$/.test(r.sel))
+  const pastille = regles(feuille('calepinage/50-coque-atelier.css')).find((r) => /^\.cal-coque \.cal-coque-statut$/.test(r.sel))
+  // bas de la rangée > haut de la pastille (88 + 40) : la bande n'est plus partagée.
+  assert.ok(px(declarations(rangee.corps).bottom) >= px(declarations(pastille.corps).bottom) + 40)
+})
+
+test('ACAL1272 : tablette étroite, « Terminer le tracé » est au-dessus du repère Soleil (bande non partagée)', () => {
+  const tab = blocMedia(feuille('calepinage/56-coque-responsive.css'), '@media (min-width: 640px) and (max-width: 1023px)')
+  const soleil = tab.find((r) => /\.cal-toit-soleil$/.test(r.sel))
+  const finir = tab.find((r) => /has\(> #rp9-finish\)/.test(r.sel))
+  assert.ok(soleil && finir, 'règles Soleil et Terminer du palier tablette')
+  // bas du repère = 28 + 56 + 12 ; hauteur du repère = 56 (51-etape-toit.css) ; écart 12 : le bandeau commence au-dessus.
+  const basSoleil = 28 + 56 + 12
+  assert.equal(declarations(soleil.corps).bottom, 'calc(28px + 56px + 12px)')
+  assert.equal(declarations(finir.corps).bottom, `calc(28px + 56px + 12px + 56px + 12px)`)
+  assert.equal(basSoleil + 56 + 12, 164)
+  const toit = feuille('calepinage/51-etape-toit.css')
+  const reperes = regles(toit).find((r) => /cal-coque-sur-carte \.cal-toit-soleil$/.test(r.sel))
+  assert.equal(declarations(reperes.corps).height, '56px')
+})
+
+test('ACAL1807 : téléphone, puce d’une rangée (phrase tronquée sur une ligne), pastille et légende au-dessus du lecteur', () => {
+  const tel = blocMedia(feuille('calepinage/56-coque-responsive.css'), '@media (max-width: 639px)')
+  const phrase = tel.find((r) => /p\.cal-pan-puce-phrase$/.test(r.sel))
+  assert.ok(phrase, 'règle de la phrase de la puce au téléphone')
+  const d = declarations(phrase.corps)
+  assert.equal(d['white-space'], 'nowrap')
+  assert.equal(d.overflow, 'hidden')
+  assert.equal(d['text-overflow'], 'ellipsis')
+  const legende = tel.filter((r) => /cal-pan-legende$/.test(r.sel)).map((r) => declarations(r.corps)).filter((x) => px(x.bottom) > 0).pop()
+  // lecteur : bas 12, hauteur 56 -> la légende commence au-dessus (écart ≥ 8) sans mordre sur lui.
+  assert.ok(px(legende.bottom) >= 12 + 56 + 8, 'légende au-dessus du lecteur du soleil')
+  assert.ok(px(legende.bottom) < 88, 'légende descendue sous l’ancien 88 px')
+  const statut = tel.filter((r) => /cal-coque-statut$/.test(r.sel)).map((r) => declarations(r.corps))
+  assert.ok(statut.some((s) => s['white-space'] === 'nowrap' && s['text-overflow'] === 'ellipsis'), 'pastille sur une ligne')
+  assert.ok(statut.some((s) => s.top === '88px'), 'pastille sous la bande de chiffres')
 })

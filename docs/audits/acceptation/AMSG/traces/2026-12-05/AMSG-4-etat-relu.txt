@@ -1,0 +1,8 @@
+modele JournalDestruction present: False
+LX 4527 nom= Anonymisé prenom= None email= None tel= None wa= None etapes_a_faire= 0 etapes_total= 1
+LY 4528 nom= AMSG4 Lead lie Y prenom= Ly email= amsg4ly@acc-demo.org tel= 0600840053 wa= 0600840053 etapes_a_faire= 1 etapes_total= 1
+X 3539 nom= Client anonymisé #3539 email= None tel= None is_anonymized= True
+  AuditLog update Anonymisation RGPD (effacement des données personnelles)
+  AuditLog update 
+Y 3540 nom= AMSG4 Client Y email= amsg4y@acc-demo.org tel= 0600840051 is_anonymized= False
+NB avant (setup): LX nom='AMSG4 Lead lie X' email=amsg4lead@acc-demo.org tel/wa=0600840043, 1 touche a_faire ; LY idem intact attendu. Note: pas d'etat 'avant' relu par script (le premier relevé a planté) : l'avant est celui du script de création setup4.out

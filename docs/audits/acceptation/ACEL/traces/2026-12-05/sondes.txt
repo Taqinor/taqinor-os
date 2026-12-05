@@ -1,0 +1,17 @@
+Sondes S2 du groupe ACEL jouees en phase 1 sur l hote (sans pile) ; source : phase1/ACEL/sondes.json et resume.md
+
+docs/audits/sondes/ACEL/C-ACEL-001.py taches=['ACEL1', 'ACEL31'] avant.repro=True apres.repro=False verdict=PASS
+   avant True, après False (beat crontab 6-23 ; rapport 7/8/9 h dû une fois à son heure ; sans heure / 3 h dû à 6 h).
+docs/audits/sondes/ACEL/C-ACEL-002.py taches=['ACEL61'] avant.repro=True apres.repro=None verdict=PASS
+   sonde d'origine après en NameError `PieceJointeImportee` (le marqueur EST le correctif ACEL61). Adaptée (marqueur dans le faux ORM, SET_NULL à la purge comme models.py) : True sur 3acfee471, False sur la tête (lundi 2 : 0 document, skipped 1).
+docs/audits/sondes/ACEL/C-ACEL-003.py taches=['ACEL62'] avant.repro=True apres.repro=False verdict=PASS
+   sonde d'origine après = repro False VACUEUX (« inconclusif : 'QS' object has no attribute 'order_by' »). Adaptée (order_by, controles, VRAIE alertes_integrite.py) : False sur la tête (2 notifications ERP, consigner_echec_tache ×2, archive introuvable alertée). Ne tourne pas sur 3acfee471 (alertes_integrite.py créé par ACEL62) ; avant : sonde d'origine True.
+docs/audits/sondes/ACEL/C-ACEL-004.py taches=['ACEL39', 'ACEL45'] avant.repro=True apres.repro=False verdict=PASS
+   sonde d'origine après = repro False VACUEUX (NameError active_companies, « defaut » faux car exception). Adaptée (active_companies, filtre par société, verdict strict) : True sur 3acfee471, False sur la tête (B traitée, consigner_echec_tache ×1 par tâche). Partie ast : 4 except dans boucle, tous consignent (ACEL45 couvert par lecture ast seulement).
+
+Rappel phase 1 (resume.md) :
+- 001 PASS : True -> False.
+- 002 PASS par sonde ADAPTEE (l originale plante NameError PieceJointeImportee, ce marqueur est le correctif) : True sur 3acfee471, False sur la tete.
+- 003 PASS par sonde ADAPTEE (l originale rend repro False vacueux) : False sur la tete ; AVANT = sonde d origine (True).
+- 004 PASS par sonde ADAPTEE (l originale rend repro False vacueux) : True sur 3acfee471, False sur la tete.
+Les gestes sur pile (phase 2) rejouent les memes comportements en vrai : voir les traces ACEL1-31, ACEL39-45, ACEL61, ACEL62.

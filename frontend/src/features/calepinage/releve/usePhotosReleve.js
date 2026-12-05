@@ -14,6 +14,9 @@ export default function usePhotosReleve(calepinageId) {
   /* T4-U4-021 — les genres ENVOYÉS par le rejeu mais pas encore relus dans la liste du serveur : ils restent comptés
      (« envoyée ») jusqu'à la relecture, jamais une tuile vidée et un compteur qui redescend pendant qu'elle se fait. */
   const [genresEnvoyes, setGenresEnvoyes] = useState([])
+  /* ACAL1974 — les genres dont la photo gardée a été REFUSÉE au rejeu (vrai refus, 400) : la tuile le dit et rouvre
+     l'appareil photo, jamais « en attente d'envoi » pour une photo qui n'est plus dans la file. */
+  const [genresRefuses, setGenresRefuses] = useState([])
   const enFileRef = useRef([])
   const [enCours, setEnCours] = useState(null)
   const [message, setMessage] = useState(null)
@@ -34,14 +37,17 @@ export default function usePhotosReleve(calepinageId) {
     rejeuEnCours.current = true
     Promise.resolve(rejouerFile(calepinageId)).finally(() => { rejeuEnCours.current = false }).then(async (r) => {
       setEnAttente(r?.restantes ?? 0)
-      if (r?.envoyees) {
-        // T4-X8-003 — les genres encore en file restent « en attente d'envoi » ; ceux partis passent « envoyée ».
+      const refuses = (r?.refusees ?? []).map((x) => x?.genre).filter(Boolean)
+      if (r?.envoyees || r?.refusees?.length) {
+        // T4-X8-003 — les genres encore en file restent « en attente d'envoi » ; ceux partis passent « envoyée »,
+        // sauf les refusés (ACAL1974), qui sortent aussi de la file et se disent refusés.
         const restants = r.restantes ? await Promise.resolve(genresEnAttente(calepinageId)).catch(() => enFileRef.current) : []
-        const partis = enFileRef.current.filter((g) => !(restants ?? []).includes(g))
+        const partis = enFileRef.current.filter((g) => !(restants ?? []).includes(g) && !refuses.includes(g))
         enFileRef.current = restants ?? []
         setGenresEnvoyes((e) => [...e, ...partis])
+        setGenresRefuses((e) => [...new Set([...e, ...refuses])])
         setGenresEnFile(enFileRef.current)
-        recharger()
+        if (r.envoyees) recharger()
       }
       if (r?.refusees?.length) setMessage(r.refusees[0].message || 'Une photo gardée a été refusée par le serveur.')
     }).catch(() => {})
@@ -68,6 +74,7 @@ export default function usePhotosReleve(calepinageId) {
     if (!fichier || !calepinageId) return null
     setEnCours(genre)
     setMessage(null)
+    setGenresRefuses((e) => e.filter((g) => g !== genre))
     try {
       const { enFile, res } = await deposerOuMettreEnFile(calepinageId, fichier, { genre, prise_le: dateDuJour() })
       if (enFile) {
@@ -88,5 +95,5 @@ export default function usePhotosReleve(calepinageId) {
     }
   }
 
-  return { photos, enAttente, genresEnFile, genresEnvoyes, enCours, message, deposer, recharger, envoyer: envoyerLaFile }
+  return { photos, enAttente, genresEnFile, genresEnvoyes, genresRefuses, enCours, message, deposer, recharger, envoyer: envoyerLaFile }
 }

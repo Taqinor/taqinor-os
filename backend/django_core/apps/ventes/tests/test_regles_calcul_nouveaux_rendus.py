@@ -134,27 +134,20 @@ class ReglesCalculTests(SimpleTestCase):
         for apercu in (None, SimpleNamespace()):
             self.assertTrue(hybrides_ht_ouverts(apercu))
 
-    def test_acal1259_kw_derive_pompe_existante_nouveaux_rendus(self):
-        # ACAL1259 (lot 11) — production d'une pompe existante en CV seuls sur
-        # le kW dérivé : un devis envoyé avant le 06/12/2026 garde son étude.
-        from datetime import datetime, timezone
+    def test_acal1259_kw_derive_pompe_existante_sans_coupure(self):
+        # ACAL1259 + D-ACAL-181 (fondateur 05/12/2026) — plus AUCUNE coupure
+        # datée : le kW dérivé des CV sert la production de tous les devis,
+        # envoyés compris ; ni constante ni prédicat ne subsistent.
+        import inspect
 
-        from apps.ventes.domain.regles_calcul import (
-            COUPURE_KW_DERIVE_POMPE_EXISTANTE, kw_derive_pompe_existante_ouvert)
-        self.assertEqual(COUPURE_KW_DERIVE_POMPE_EXISTANTE, (2026, 12, 6))
-        avant = datetime(2026, 12, 5, 18, 0, tzinfo=timezone.utc)
-        apres = datetime(2026, 12, 6, 8, 0, tzinfo=timezone.utc)
-
-        def devis(**champs):
-            return SimpleNamespace(**dict({'regles_calcul': 14, 'date_creation': avant,
-                                           'mode_installation': 'agricole'}, **champs))
-        ouvert = kw_derive_pompe_existante_ouvert
-        self.assertTrue(ouvert(devis(statut='brouillon', date_envoi=None)))
-        self.assertFalse(ouvert(devis(statut='envoye', date_envoi=avant)))
-        self.assertFalse(ouvert(devis(statut='accepte', date_envoi=avant)))
-        self.assertTrue(ouvert(devis(statut='envoye', date_envoi=apres)))
-        for apercu in (None, SimpleNamespace()):
-            self.assertTrue(ouvert(apercu))
+        from apps.ventes.domain import pompage, regles_calcul
+        from core.pompage import conception, tailles
+        self.assertFalse(hasattr(regles_calcul, 'COUPURE_KW_DERIVE_POMPE_EXISTANTE'))
+        self.assertFalse(hasattr(regles_calcul, 'kw_derive_pompe_existante_ouvert'))
+        self.assertFalse(hasattr(pompage, '_kw_derive_ouvert'))
+        for fonction in (conception.pompe_existante, tailles.proposer_tailles):
+            self.assertNotIn('kw_derive_en_production', inspect.signature(fonction).parameters)
+        self.assertNotIn('kw_derive_ouvert', inspect.signature(pompage._systeme_facture).parameters)
 
     def test_d_acal_102_phrases_profil_nouveaux_rendus(self):
         # D-ACAL-102 (fondateur 25/11/2026 « Live now ») — les deux phrases

@@ -1,0 +1,4 @@
+# ALEC27-scorecard
+[acc_tech] GET reporting/insights/technicien-scorecard/?technicien=7668 -> 403 | {"detail":"Vous n'avez pas la permission d'effectuer cette action.","error":{"code":"permission_denied","message":"Vous n'avez pas la permission d'effectuer cette action.","fields":null,"request_id":"1bd540fd4f2f46d3bf1b9d761f79583a"}}
+[acc_techresp] GET reporting/insights/technicien-scorecard/?technicien=7668 -> 404 | {"detail":"Technicien introuvable."}
+[acc_directeur] GET reporting/insights/technicien-scorecard/?technicien=7668 -> 200 | {"scorecard":{"technicien_id":7668,"technicien":"acc_tech2","interventions_total":1,"interventions_terminees":1,"duree_reelle_moyenne_jours":null,"nb_recidives":0,"taux_recidive_pct":null,"ponctualite_pct":null,"utilisation_pct":null},"moyenne_equipe":{"nb_techniciens":5,"interventions_terminees":0.2,"duree_reelle_moyenne_jours":null,"taux_recidive_pct":null,"ponctualite_pct":null,"utilisation_pct":null}}

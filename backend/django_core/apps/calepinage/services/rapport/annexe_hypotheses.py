@@ -136,7 +136,7 @@ def _ligne_hypothese(poste, langue):
     texte_source = escape(source) if source else escape(SOURCE_NON_RENSEIGNEE)
     reference = str(poste.get('reference') or '').strip()
     if reference:
-        texte_source += '<span class="detail">%s</span>' % escape(reference)
+        texte_source += '<span class="detail">%s</span>' % escape(motif_lisible(reference))
     date_saisie = str(poste.get('date_saisie') or '').strip()
     return (
         '<tr%s><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td></tr>'
@@ -218,7 +218,7 @@ def _table_non_calcule(lignes):
 #: ACAL313 — la provenance d'un coefficient de norme, en clair.
 SOURCES_COEFFICIENT = {
     'societe': 'saisi par la société',
-    'noyau': 'jeu du moteur (core.electrique)',
+    'noyau': 'jeu du moteur (calcul électrique)',
 }
 
 #: ACAL313 — la phrase imprimée quand aucune norme n'est applicable.
@@ -262,7 +262,7 @@ def _coefficients_appliques(resultat):
         if not isinstance(entree, dict):
             continue
         lignes.append((cle, entree.get('valeur'),
-                       str(entree.get('reference') or ''),
+                       motif_lisible(str(entree.get('reference') or '')),
                        SOURCES_COEFFICIENT.get(entree.get('source'),
                                                str(entree.get('source') or ''))))
     return lignes, ''

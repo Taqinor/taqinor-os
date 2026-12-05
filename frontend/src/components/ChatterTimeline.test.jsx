@@ -1,3 +1,4 @@
+import process from 'node:process'
 import { describe, it, expect, afterEach } from 'vitest'
 import { render, screen, cleanup } from '@testing-library/react'
 import ChatterTimeline, { parseMarketingTouch } from './ChatterTimeline'
@@ -171,5 +172,25 @@ describe('ChatterTimeline — note automatique sans auteur', () => {
     expect(items.some((n) => n.textContent.trim().startsWith('?'))).toBe(false)
     expect(screen.queryByText('?')).toBeNull()
     expect(screen.getByTitle('Sami Test')).toBeInTheDocument()
+  })
+})
+
+describe('ChatterTimeline — date sans heure (ACAL1233)', () => {
+  it('une date nue du jalon se lit comme date locale : même jour dans un fuseau à l’ouest', () => {
+    const avant = process.env.TZ
+    process.env.TZ = 'America/Los_Angeles'
+    try {
+      render(
+        <ChatterTimeline
+          entries={[{ id: 1, kind: 'devis_accepte', body: 'Devis accepté', user_nom: null, created_at: '2026-10-30' }]}
+        />,
+      )
+      expect(screen.getByText('30 octobre 2026')).toBeInTheDocument()
+      const meta = document.querySelector('.chatter-meta').textContent
+      expect(meta).toContain('30/10/2026')
+    } finally {
+      if (avant === undefined) delete process.env.TZ
+      else process.env.TZ = avant
+    }
   })
 })

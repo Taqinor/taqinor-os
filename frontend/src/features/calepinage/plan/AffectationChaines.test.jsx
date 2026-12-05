@@ -517,6 +517,11 @@ describe('AffectationChaines (ACAL1662) — l’avertissement « aucune norme »
     expect(bloc.tagName).toBe('DETAILS')
     expect(bloc.open).toBe(false)
     expect(screen.getAllByTestId('calx53-avertissement')).toHaveLength(2) // le détail replié + l'autre phrase
+    // Les autres avertissements : un résumé d'une ligne, replié (la grille reste en haut de l'écran).
+    const autres = screen.getByTestId('acal1662-autres')
+    expect(autres.tagName).toBe('DETAILS')
+    expect(autres.open).toBe(false)
+    expect(autres.querySelector('summary')).toHaveTextContent('1 avertissement à lire')
   })
 })
 

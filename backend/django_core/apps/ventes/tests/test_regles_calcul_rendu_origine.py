@@ -242,9 +242,9 @@ CLES_HORS_RENDU_ORIGINE = (
     # chiffre (lignes sans rôle rangé : mots-clés d'hier). Jamais sur un devis
     # envoyé : le test ci-dessous l'exige à part.
     ('classe_par_role',),
-    # ACAL1217 reprise (lot 11, coupure 06/12/2026) — drapeau de RENDU du cas ouvert : une-page
-    # ou agricole à étude vide d'un brouillon (téléphone formaté, adresse sans ville répétée),
-    # aucun chiffre. Jamais sur un devis envoyé : le test ci-dessous l'exige à part.
+    # ACAL1217 reprise (lot 11 ; coupure retirée par D-ACAL-181, 05/12/2026) — drapeau de RENDU :
+    # une-page ou agricole à étude vide, tout devis (téléphone formaté, adresse sans ville
+    # répétée), aucun chiffre.
     ('pdf_lot10_neuf',),
     ('libelles_document', 'res_facture_recalculee_tranches'),
     ('libelles_document', 'agr_base_besoin_agronomique'),
@@ -534,9 +534,9 @@ class RenduReglesOrigineTests(TestCase):
                     # Le masque de ``classe_par_role`` ne couvre que les brouillons :
                     # un devis sorti du brouillon (créé le 01/10, bien avant toute
                     # coupure) ne porte JAMAIS la clé, quelle que soit sa date.
-                    # Idem ``pdf_lot10_neuf`` (coupure 06/12/2026) : un devis sorti du
-                    # brouillon avant la coupure garde le texte reçu du une-page.
-                    if frais.statut != 'brouillon' and ({'classe_par_role', 'pdf_lot10_neuf'} & set(data)):
+                    # ``pdf_lot10_neuf`` n'est plus exclu : D-ACAL-181 (05/12/2026) retire sa
+                    # coupure, un devis envoyé à étude vide (une-page ou agricole) la reçoit.
+                    if frais.statut != 'brouillon' and ('classe_par_role' in data):
                         envoyes_reclasses.append(cle)
                     transaction.set_rollback(True)
         self.assertEqual(envoyes_reclasses, [])

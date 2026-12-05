@@ -2,6 +2,26 @@
 // Les trois montages (`monterChampsCoupures`, `monterChampsChassis`, `monterChampPortee`) rangent leur rubrique dans
 // `#rp9-layout-panel`, caché tant que le mode déplacement est éteint : ce groupe les en sort, tels quels.
 
+/** Le pan actif ou le document a changé : les rubriques relisent le pan et remplissent leurs champs. Sans cela, une
+ *  rubrique ouverte avant l'hydratation (ouverte au montage) ne recevrait jamais d'événement `toggle`. */
+export const EVENEMENT_PAN_ACTIF = 'rp9:pan-actif';
+export function signalerPanActif(doc: Document | undefined = typeof document !== 'undefined' ? document : undefined): void {
+  if (!doc) return;
+  const ev = doc.createEvent('Event'); // de CE document (un test peut en substituer un autre)
+  ev.initEvent(EVENEMENT_PAN_ACTIF, false, false);
+  doc.dispatchEvent(ev);
+}
+/** Relie `remplir` au `toggle` ET au changement de pan ; jamais pendant qu'on tape dans la rubrique. */
+export function relierRemplissage(bloc: HTMLElement, remplir: () => void): void {
+  const garde = () => {
+    if (!bloc.isConnected) return; // rubrique remplacée : sa relation ne doit pas écrire dans la nouvelle
+    if (!bloc.contains(bloc.ownerDocument.activeElement)) remplir();
+  };
+  bloc.addEventListener('toggle', garde);
+  bloc.ownerDocument.addEventListener(EVENEMENT_PAN_ACTIF, garde);
+  garde();
+}
+
 const RUBRIQUES = ['rp9-coupures', 'rp9-portee', 'rp9-chassis'] as const;
 
 /** Range les rubriques déjà montées dans un seul groupe, ouvertes, juste avant le panneau de déplacement. */

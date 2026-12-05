@@ -371,6 +371,23 @@ describe('PanneauProduction — bouton de calcul (CALX48, ACAL125)', () => {
     expect(calepinageApi.calepinages.simuler).toHaveBeenLastCalledWith(1, { forcer: true })
   })
 
+  it('ACAL1622 — job tué deux fois : le motif d’interruption du serveur est affiché tel quel avec « Réessayer » qui relance', async () => {
+    const motif = 'le calcul a été interrompu par le serveur (mémoire) : réessayez ou réduisez la fenêtre météo'
+    calepinageApi.calepinages.resultat.mockResolvedValue(vide())
+    calepinageApi.calepinages.simuler.mockResolvedValue({ data: accuse })
+    calepinageApi.moteur.resultat.mockResolvedValue({
+      data: { ...refusServi, message_erreur: motif, elements: [{ statut: 'failed', champ: '', motif }] },
+    })
+    rendre()
+    await screen.findByTestId('cal236-panneau')
+    fireEvent.click(screen.getByTestId('calx48-lancer-bouton'))
+    const refus = await screen.findByTestId('calx48-refus')
+    expect(refus).toHaveTextContent(motif)
+    expect(refus).not.toHaveTextContent('La simulation a échoué')
+    fireEvent.click(within(refus).getByRole('button', { name: 'Réessayer' }))
+    await waitFor(() => expect(calepinageApi.calepinages.simuler).toHaveBeenCalledTimes(2))
+  })
+
   it('T4-V1-012 — un nom d’exception brut n’atteint jamais l’écran (ancien job) : phrase française et « Réessayer »', async () => {
     calepinageApi.calepinages.resultat.mockResolvedValue(vide())
     calepinageApi.calepinages.simuler.mockResolvedValue({ data: accuse })
@@ -782,6 +799,23 @@ describe("PanneauProduction — Où va l'énergie (ACAL762)", () => {
     expect(flux).toHaveTextContent('non calculé')
     expect(flux.textContent).not.toContain(' 0 kWh')
     expect(flux).toHaveTextContent('Aucune simulation lancée')
+  })
+
+  it("ACAL1654 : deux étapes d'un poste de même motif ne le disent qu'une fois", async () => {
+    localStorage.setItem(CLE_EXPERT, '1')
+    calepinageApi.calepinages.diagrammeEnergie.mockResolvedValue({ data: new Blob(['<svg/>']) })
+    const servi = reponseContrat('calepinage', 'calepinage_resultat', 'exemple')
+    const phrase = "L'ombre sur chaque panneau n'est pas encore calculée."
+    servi.data.cascade.postes_lisibles.postes[0] = {
+      ...servi.data.cascade.postes_lisibles.postes[0], statut: 'non_compte', perte_kwh: null,
+      etapes: [{ motif_omission: phrase }, { motif_omission: phrase }],
+    }
+    const code = servi.data.cascade.postes_lisibles.postes[0].poste
+    calepinageApi.calepinages.resultat.mockResolvedValue(servi)
+    rendre()
+    await ouvrir()
+    const ligne = screen.getByTestId(`acal762-flux-${code}`)
+    expect(ligne.textContent.split(phrase)).toHaveLength(2)
   })
 
   it('un refus 409 du schéma montre son motif et garde la liste', async () => {

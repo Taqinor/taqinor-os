@@ -239,6 +239,8 @@
   .cal-coque[data-expert='0'] { --cal-tiroir: 96px; }
   .cal-coque .cal-coque-corps { flex-direction: column; }
   .cal-coque .cal-coque-sur-carte .cal-carte-flottante { max-width: calc(100vw - 24px); overflow-x: auto; }
+  /* ACAL1906 — le lecteur du soleil ne défile pas : `overflow-x: auto` rognait la zone tactile de 44 px du curseur (marge -19 px). */
+  .cal-coque .cal-coque-sur-carte .cal-carte-flottante.cal-pan-lecteur { overflow: visible; }
   /* T4-X8-009 — la barre d'outils de la carte défile à 390 px (427 px dans 364) : le choix Plan / 3D, LE contrôle dont le
      téléphone a besoin, passe en tête (ordre visuel seul : l'ordre lu reste celui de la maquette), suivi de son filet ;
      les autres outils défilent après lui. */
@@ -325,11 +327,29 @@
     right: auto;
     max-width: calc(100% - 24px);
   }
+  /* ACAL1807 — toit lisible au tiroir réduit : la phrase des deux tailles (et les phrases d'alerte) de la puce tient sur UNE
+     ligne tronquée (la bande finit à ~80 px, sous la pastille d'état), la pastille tient sur une ligne, la légende se pose
+     juste au-dessus du lecteur du soleil (12 + 56 + 8 px). Le texte entier reste dans le tiroir et dans le DOM. */
+  .rp9-host.cal-coque[data-expert='0'] .cal-coque-sur-carte .cal-pan-puce > p.cal-pan-puce-phrase {
+    padding: 2px 10px 0; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .cal-coque[data-expert='0'] .cal-carte-soleil .cal-pan-legende { bottom: 76px; }
+  .cal-coque.cal-coque[data-expert='0'][data-cadre='carte']:not([data-presentation='1']) .cal-coque-statut {
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
   .cal-coque .cal-panneau-etape-controle { justify-content: stretch; }
   .cal-coque .cal-panneau-etape-controle:empty { display: none; }
   .cal-coque .cal-panneau-etape[data-tiroir='1'] .cal-bouton-or-plein { height: 48px; padding: 0 14px; font-size: 0.875rem; }
   .cal-coque .cal-coque-plein { padding: 16px; }
   .cal-coque .cal-coque-statut { max-width: calc(100% - 32px); }
+  /* ACAL1808 — tracer au doigt : la carte d'adresse (« Localiser ») tient sur UNE rangée de 56 px au lieu de s'empiler sur
+     120 px, et la consigne de fermeture et la ligne d'état se posent SOUS elle (elles étaient dessous, illisibles) ;
+     « Terminer le tracé » et « Annuler le dernier point » flottent au-dessus de la barre d'outils et du tiroir réduit. */
+  .cal-coque[data-avance='0'][data-sans-toit='1'] .cal-coque-scene #rp9-search { flex-direction: row; }
+  .cal-coque[data-avance='0'][data-sans-toit='1'] .cal-coque-scene #rp9-search > .relative { min-width: 0; }
+  .rp9-host.cal-coque[data-avance='0'] #rp9-etat-vide { top: 80px !important; }
+  .cal-coque.cal-coque[data-expert='0'][data-sans-toit='1'][data-cadre='carte']:not([data-presentation='1']) .cal-coque-statut { top: 164px; }
+  .cal-coque .rp9-map-wrap:not([data-plein-ecran='1']) > div:has(> #rp9-finish) { bottom: calc(var(--cal-tiroir) + 28px + 56px + 12px); }
   /* ACAL1745 — une alerte à boutons (GPS du lead corrigé…) ne tient pas sur UNE ligne à 390 px : le texte passe à la
      ligne, les boutons s'empilent en colonne, chacun de 44 px de haut, rien ne sort de l'écran. */
   .cal-coque .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > :not(.sr-only) {
@@ -473,6 +493,9 @@
   .cal-coque[data-avance='0'] .maplibregl-ctrl-top-right { top: calc(var(--cal-libre-haut) + 74px); }
   .rp9-host.cal-coque[data-avance='0'] .rp9-chip.rp9-carte-puce.cal-carte-plein-ecran { top: calc(var(--cal-libre-haut) + 74px + 89px); }
   .cal-coque .cal-carte-soleil .cal-pan-legende { bottom: calc(28px + 56px + 12px); }
+  /* ACAL1272 (tablette) — « Terminer le tracé » / « Annuler le dernier point » partageaient la bande du repère « Soleil »
+     (96 px) : ils se posent au-dessus de lui (barre 56 + écart 12 + Soleil 56 + écart 12), jamais dans sa bande. */
+  .cal-coque .rp9-map-wrap:not([data-plein-ecran='1']) > div:has(> #rp9-finish) { bottom: calc(28px + 56px + 12px + 56px + 12px); }
   .cal-coque .cal-carte-soleil .cal-pan-lecteur { left: 16px; right: 16px; }
   .cal-coque .cal-carte-soleil .cal-pan-curseur { flex: 1 1 0; width: auto; min-width: 0; }
   /* La ligne d'état au-dessus de la légende (lecteur 56 + légende 80 + écarts), sur toute la largeur de la zone. */

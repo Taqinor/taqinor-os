@@ -1,0 +1,4 @@
+{
+ "repro": false,
+ "observe": "index(restart django_core) < index(migrate) : auto backend seul=False (31, None), auto frontend+backend=False (32, None), manuel=False (None, None) ; 2 cycles auto avec migrate en échec : restarts=1, ECHEC au journal=1, last_deployed_commit=OLD (inchangé)"
+}

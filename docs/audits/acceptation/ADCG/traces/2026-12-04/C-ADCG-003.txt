@@ -1,0 +1,4 @@
+{
+ "repro": false,
+ "observe": "sorties non nulles SANS rollback : 9/9 -> ['verrou 45 min (rien touché)', 'build ciblé (rien touché)', 'up -d (rien touché)', 'restart backend (rien touché)', 'UNAPPLIED≠0 (rien touché)', 'init_roles (rien touché)', 'restart nginx (rien touché)', 'caddy reload (rien touché)', 'préchauffage (rien touché)'] ; bloc PowerShell « rollback automatique effectué » pour tout code ≠ 0 : False"
+}

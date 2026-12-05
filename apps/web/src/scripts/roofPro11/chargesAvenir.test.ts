@@ -30,7 +30,7 @@ describe('ACAL780 — panneau des charges à venir', () => {
     const c = ouvrirAtelier({ id: 9, geometrie: { roof_layout: doc as unknown as SerializedLayout }, cibleVendue: false }).c;
     const hote = monter(c);
     saisir(hote, { km_par_jour: '30', kwh_par_100km: '16', fenetre_recharge: '22-24' });
-    const voiture: ChargeAvenir = { type: 'vehicule', km_par_jour: 30, kwh_par_100km: 16, fenetre_recharge: [22, 23, 0] };
+    const voiture: ChargeAvenir = { type: 'vehicule', km_par_jour: 30, kwh_par_100km: 16, fenetre_recharge: [22, 23] };
     const ecrit = enregistrerAtelier(c).consumption as { charges?: ChargeAvenir[] };
     expect(ecrit.charges).toEqual([voiture]);
     // rechargement : le document enregistré rouvre la liste, sans toucher à l'écran
@@ -53,7 +53,7 @@ describe('ACAL780 — panneau des charges à venir', () => {
     choix.dispatchEvent(new Event('change', { bubbles: true }));
     saisir(hote, { btu: '12000', eer: '10', heures_fonctionnement: '10-15' });
     // puissance_kw = BTU/h ÷ EER ÷ 1000 (définition de l'EER) : c'est ce que le serveur lit pour `clim`
-    const clim: ChargeAvenir = { type: 'clim', btu: 12000, eer: 10, puissance_kw: 1.2, heures_fonctionnement: [10, 11, 12, 13, 14, 15] };
+    const clim: ChargeAvenir = { type: 'clim', btu: 12000, eer: 10, puissance_kw: 1.2, heures_fonctionnement: [10, 11, 12, 13, 14] };
     const ecrit = enregistrerAtelier(c).consumption as { charges?: ChargeAvenir[] };
     expect(ecrit.charges).toEqual([clim]);
     const rouvert = ouvrirAtelier({
@@ -62,6 +62,18 @@ describe('ACAL780 — panneau des charges à venir', () => {
     const hote2 = monter(rouvert);
     expect(hote2.textContent).toContain('Climatisation');
     expect((enregistrerAtelier(rouvert).consumption as { charges?: ChargeAvenir[] }).charges).toEqual([clim]);
+  });
+
+  it('ACAL1645 — le résumé lit les heures sans ambiguïté : « 6 » = de 6 h à 7 h, 1 h par jour ; le calcul ne change pas', () => {
+    const c = ouvrirAtelier({ id: 9, geometrie: { roof_layout: documentRiche() }, cibleVendue: false }).c;
+    const hote = monter(c);
+    const choix = hote.querySelector<HTMLSelectElement>('[data-cons-charge-type]')!;
+    choix.value = 'clim';
+    choix.dispatchEvent(new Event('change', { bubbles: true }));
+    saisir(hote, { btu: '12000', eer: '10', heures_fonctionnement: '6' });
+    expect(c.consCharges?.[0]).toMatchObject({ heures_fonctionnement: [6] });
+    expect(hote.textContent).toContain('de 6 h à 7 h · 1 h par jour');
+    expect(hote.textContent).not.toContain('EER 10 · 6 h');
   });
 
   it('un champ vide est refusé sous le champ, rien n’est écrit ; « déjà dans mes factures » se coche et se relit', () => {

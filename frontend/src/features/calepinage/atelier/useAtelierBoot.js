@@ -174,7 +174,7 @@ export function useAtelierBoot(ctx) {
   // ACAL85 — « la scène est hydratée » : posé par `onHydrationTerminee` dans les TROIS
   // modes. `onApiReady` arrive AVANT l'hydratation (roof-tool-pro11) : une référence
   // prise là compterait l'hydratation elle-même comme une modification.
-  const { setSceneHydratee } = ctx
+  const { setSceneHydratee, setRepriseBrouillon } = ctx
   // T4-U4-013 — l'état de localisation du site, suivi par l'atelier (bandeau « Site non localisé »).
   const { setSiteLocalise } = ctx
   // ACAL192 — refus serveur du recentrage automatique (calepinage verrouillé…), en français.
@@ -636,6 +636,7 @@ export function useAtelierBoot(ctx) {
       // rechargé : ce boot-ci part de lui, sans re-proposer le bandeau.
       const reprise = consommerReprise(stockageSessionLocal(), idsBrouillon)
       if (reprise) {
+        setRepriseBrouillon?.(true) // la scène vient du brouillon : non enregistrée tant qu'un enregistrement n'a pas réussi
         await poursuivreBootCalepinage(reprise.layout)
         return
       }

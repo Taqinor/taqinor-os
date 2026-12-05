@@ -1036,7 +1036,8 @@ describe('« Affiner ma consommation » — les quatre tuiles chiffrées ne se c
     const bandeau = hote.querySelector('#rp9-cons-panel > dl')
     expect(bandeau.children).toHaveLength(4)
     expect(getComputedStyle(bandeau).getPropertyValue('grid-template-columns').trim()).toMatch(/^repeat\(2,/)
-    for (const libelle of bandeau.querySelectorAll('dt')) expect(getComputedStyle(libelle).overflowWrap).toBe('anywhere')
+    // Mot coupé « AUTOCONSOMMAT / ION » : jamais de coupe n'importe où dans un mot ; au pire un trait d'union (fr).
+    for (const libelle of bandeau.querySelectorAll('dt')) expect(getComputedStyle(libelle).overflowWrap).not.toBe('anywhere')
   })
 })
 
@@ -1136,7 +1137,11 @@ describe('ACAL1904 — carte d’adresse sans toit', () => {
 
   it('au repos la carte ne tient que la hauteur d’un champ ; elle ne déplie notes et date que pendant la saisie', async () => {
     const carte = await rendreCarte()
-    expect(parseFloat(cs(carte).paddingTop)).toBeLessThanOrEqual(8)
+    // 44 px : aucun remplissage ni filet autour d'un champ de 44 px et d'un bouton de 44 px.
+    expect(cs(carte).minHeight).toBe('44px')
+    expect(parseFloat(cs(carte).paddingTop) + parseFloat(cs(carte).paddingBottom)).toBe(0)
+    expect(parseFloat(cs(carte).borderTopWidth) || 0).toBe(0)
+    expect(cs(document.getElementById('rp9-address')).height).toBe('44px')
     for (const id of ['rp9-geocode-country', 'rp9-image-source']) expect(cs(document.getElementById(id)).display).toBe('none')
     expect(cs(document.querySelector('.rp9-image-capture')).display).toBe('none')
   })
@@ -1147,6 +1152,16 @@ describe('ACAL1904 — carte d’adresse sans toit', () => {
     expect(cs(document.getElementById('rp9-geocode-country')).display).toBe('block')
     expect(cs(document.getElementById('rp9-image-source')).display).toBe('block')
     expect(cs(document.querySelector('.rp9-image-capture')).display).toBe('block')
+  })
+
+  // ACAL1904 — après « Localiser » le focus reste sur le bouton : la carte se replie (44 px), le premier clic de tracé
+  // ne tombe plus sur un libellé « Date de la photo » déplié.
+  it('après « Localiser » (focus sur le bouton, plus dans l’adresse), notes et champs de date sont repliés', async () => {
+    await rendreCarte() // (le style calculé n'est lu qu'APRÈS le focus : jsdom le garde jusqu'à une mutation)
+    document.querySelector('#rp9-search button[type="submit"]').focus()
+    expect(cs(document.querySelector('.rp9-image-capture')).display).toBe('none')
+    expect(cs(document.getElementById('rp9-geocode-country')).display).toBe('none')
+    expect(cs(document.getElementById('rp9-image-source')).display).toBe('none')
   })
 })
 

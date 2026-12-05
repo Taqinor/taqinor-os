@@ -197,12 +197,16 @@ def _intitule_champ(chemin):
         return ' / '.join(parts) + suite if all(parts) else ''
     sans = _CROCHETS.sub('', texte)
     if sans in INTITULES_CHEMINS:
-        return INTITULES_CHEMINS[sans] + suite
-    prefixe, _, cle = sans.partition('.')
-    if not cle:
-        prefixe, cle = '', sans
-    libelle = _registre_ou_fiche(prefixe, cle)
-    return libelle + suite if libelle else ''
+        libelle = INTITULES_CHEMINS[sans]
+    else:
+        prefixe, _, cle = sans.partition('.')
+        if not cle:
+            prefixe, cle = '', sans
+        libelle = _registre_ou_fiche(prefixe, cle)
+    if not libelle:
+        return ''
+    # La mention qui répète le libellé traduit n'est pas recollée.
+    return libelle if suite.strip(' ()') == libelle else libelle + suite
 
 
 def _traduire_liste(texte, *, remplacer_inconnu):

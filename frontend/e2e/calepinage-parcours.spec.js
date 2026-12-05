@@ -478,7 +478,9 @@ test('CALX130: angles droits, sommet inséré, obstacle polygonal, cible d’opt
   await expect(enregistrer).toBeVisible()
   await enregistrer.click()
   await expect(page.getByTestId('cal-erreur-enregistrement')).toHaveCount(0, { timeout: 15_000 })
-  await expect(enregistrer).toBeEnabled({ timeout: 15_000 })
+  // Enregistré : le bouton disparaît, l'état « ✓ Enregistré … » le remplace (rien n'a changé depuis).
+  await expect(page.getByTestId('cal-etat-enregistrement')).toContainText(/Enregistré/, { timeout: 15_000 })
+  await expect(enregistrer).toHaveCount(0)
 
   // ── 9. RELU À L'IDENTIQUE, PAR LE DOCUMENT SERVEUR — la preuve la plus
   // stable : le document `roof_layout` enregistré porte la forme réelle de

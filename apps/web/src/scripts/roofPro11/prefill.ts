@@ -1233,7 +1233,10 @@ const CLES_PAN_ATELIER = new Set([
   'neededPanels', 'neededAuto', 'geometry', 'buildingId', 'edges', 'result',
 ]);
 
-const memeJson = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
+/** Clés triées : le jsonb de PostgreSQL rend un objet dans un autre ordre que celui émis (ACAL1552). */
+const clesTriees = (_k: string, x: unknown): unknown => (x && typeof x === 'object' && !Array.isArray(x)
+  ? Object.fromEntries(Object.entries(x).sort(([p], [q]) => (p < q ? -1 : 1))) : x);
+export const memeJson = (a: unknown, b: unknown): boolean => JSON.stringify(a, clesTriees) === JSON.stringify(b, clesTriees);
 const copieJson = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 /** ACAL367 / D-ACAL-VER2-1 — entrées d'ombrage (clés triées) et signature de la production émise (`result.signatureOmbrage`, aucune sans ombrage). */
 const ombrageCanon = (d: Record<string, unknown>): string => JSON.stringify([d.horizonProfile ?? null, d.shading12x24 ?? null, d.shadeObstructions ?? null],

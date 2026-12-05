@@ -142,12 +142,15 @@ def _energie_livree(cascade):
     return None
 
 
-def _ligne_etape(contexte, etape, langue):
+def _ligne_etape(contexte, etape, langue, rang=''):
+    # ACAL1656 — la première colonne porte le RANG de l'étape, jamais son code.
     omise = bool(str(etape.get('motif_omission') or '').strip())
     non_source = not str(etape.get('source') or '').strip()
     classes = ' '.join(filter(None, ('omise' if omise else '',
                                      'non-source' if non_source else '')))
-    poste = escape(str(etape.get('libelle') or etape.get('etape') or ''))
+    code = str(etape.get('etape') or '')
+    poste = escape(str(etape.get('libelle') or libelle_de_poste(code)
+                       or code.replace('_', ' ')))
     if omise:
         poste += '<span class="detail">%s</span>' % escape(
             motif_lisible(etape['motif_omission']))
@@ -162,7 +165,7 @@ def _ligne_etape(contexte, etape, langue):
             '</td><td>%s</td></tr>'
             % (' class="%s"' % classes if classes else '',
                escape(str(etape.get('etape') or ''), quote=True),
-               escape(str(etape.get('etape') or '')), poste, part,
+               escape(str(rang)), poste, part,
                nombre_tel_que_servi(etape.get('kwh_avant'), langue),
                nombre_tel_que_servi(etape.get('kwh_apres'), langue),
                _source(contexte, etape)))
@@ -200,12 +203,12 @@ def _table_iam(contexte, cascade, langue):
                escape(_libelle(contexte, 'iam_col_facteur')), lignes, legende))
 
 
-def _ligne_etape_sans_kwh(contexte, etape, langue):
+def _ligne_etape_sans_kwh(contexte, etape, langue, rang=''):
     """Décision fondateur 6 — la ligne d'étape d'un calepinage de POMPAGE :
     les mêmes cellules, sans les deux colonnes kWh (l'énergie qui sort de la
     chaîne EST la production, sans objet pour une pompe)."""
     return re.sub(r'<td class="kwh kwh-(?:avant|apres)">.*?</td>', '',
-                  _ligne_etape(contexte, etape, langue))
+                  _ligne_etape(contexte, etape, langue, rang))
 
 
 def _table_cascade_pompage(contexte, cascade, langue):
@@ -216,8 +219,8 @@ def _table_cascade_pompage(contexte, cascade, langue):
     entete = ''.join('<th>%s</th>' % escape(_libelle(contexte, code))
                      for code in ('col_etape', 'col_poste', 'col_part',
                                   'col_source'))
-    lignes = ''.join(_ligne_etape_sans_kwh(contexte, etape, langue)
-                     for etape in _etapes(cascade))
+    lignes = ''.join(_ligne_etape_sans_kwh(contexte, etape, langue, rang)
+                     for rang, etape in enumerate(_etapes(cascade), start=1))
     total = ('<tr class="total"><th colspan="2">%s</th><td>%s</td><td>—</td>'
              '</tr>' % (escape(_libelle(contexte, 'total_chaine')),
                         nombre_tel_que_servi(cascade.get('total_pct'),
@@ -235,7 +238,8 @@ def _table_cascade(contexte, cascade, langue):
                            else '', escape(_libelle(contexte, code)))
         for code in ('col_etape', 'col_poste', 'col_part', 'col_kwh_avant',
                      'col_kwh_apres', 'col_source'))
-    lignes = ''.join(_ligne_etape(contexte, etape, langue) for etape in etapes)
+    lignes = ''.join(_ligne_etape(contexte, etape, langue, rang)
+                     for rang, etape in enumerate(etapes, start=1))
     incidente = etapes[0].get('kwh_avant') if etapes else None
     total = ('<tr class="total"><th colspan="2">%s</th><td>%s</td>'
              '<td class="kwh kwh-avant">%s<span class="detail">%s</span></td>'

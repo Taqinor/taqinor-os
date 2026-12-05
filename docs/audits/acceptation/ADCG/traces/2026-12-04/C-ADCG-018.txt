@@ -1,0 +1,4 @@
+{
+ "repro": false,
+ "observe": "kind écrivable=True, validate_kind=True ; _executer termine un restore_drill via executer_sauvegarde=True ; KPI sans le faux run=60, avec le run de la société 7=60 (franchi=True) — aucun filtre company dans le KPI"
+}

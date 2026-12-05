@@ -13,7 +13,7 @@
 # préfixe+numéro quand le fichier n'en donne pas (D-ASEC-4, D-QJR5-659...) ; `ouverte` quand le fichier ne donne pas la réponse.
 
 version: 1
-date_maj: "2026-11-23"
+date_maj: "2026-12-04"
 
 decisions:
 
@@ -6689,3 +6689,86 @@ decisions:
     date: "2026-12-04"
     source: "fondateur, 04/12/2026 ; lot 11 lane pompage. Conséquence pour le code : services/documents inventaire_des_documents et services/rapport (resultat_du_rapport, construire_rapport) servent le rapport d'un pompage sans simulation ; le parcours « prêt à envoyer » ne demande ni onduleur ni simulation à un pompage"
     taches: []
+  - id: D-ACAL-179
+    question: "Quand le texte d'une tâche et la maquette v2 de l'atelier ne disent pas la même chose (en-tête « Étape 4 sur 5 — Les résultats » visible ou non ; hauteur du bouton doré de l'étape Résultats), lequel fait foi ?"
+    options:
+      - cle: maquette
+        texte: "La maquette v2 fait foi : l'en-tête d'étape reste lu par les lecteurs d'écran seulement, le bouton doré garde la taille de la maquette ; le texte des tâches ACAL1727 et ACAL1958 est à lire avec cette décision"
+      - cle: texte_de_la_tache
+        texte: "Le texte de la tâche fait foi : en-tête visible, bouton à la taille écrite"
+    reponse: maquette
+    date: "2026-12-05"
+    source: "fondateur, 05/12/2026 (« garde la maquette pour les deux ») ; constat de la relecture docs/audits/l5-calepinage/lot11/verification-preuves-lot12-k.md"
+    taches: [ACAL1727, ACAL1958, ACAL1803, ACAL1986]
+  - id: D-ACAL-180
+    question: "Dans l'atelier, « Enregistrer le calepinage » est visible dès l'ouverture d'un calepinage déjà enregistré (34 commandes pour un plafond de 33). Le garder ou le masquer ?"
+    options:
+      - cle: masquer_tant_que_rien_n_a_change
+        texte: "Le bouton n'apparaît qu'au premier vrai changement et disparaît après un enregistrement réussi ; il reste pour un calepinage neuf, un brouillon repris, un enregistrement en échec"
+      - cle: relever_le_plafond
+        texte: "Garder le bouton et relever le plafond à 34"
+    reponse: masquer_tant_que_rien_n_a_change
+    date: "2026-12-05"
+    source: "fondateur, 05/12/2026 (« masque le bouton Enregistrer tant que rien n'a changé »)"
+    taches: [ACAL1661, ACAL1293, ACAL1286]
+  - id: D-ACAL-181
+    question: "Un devis déjà envoyé doit-il garder les chiffres que le client a reçus quand une correction de chiffre arrive (règle du 08/10/2026 : nouveaux rendus seulement, date de coupure à chaque correction) ?"
+    options:
+      - cle: partout_des_maintenant
+        texte: "Plus aucune date de coupure : toute correction de chiffre s'applique à tous les devis, envoyés compris, dès qu'on régénère leur PDF ou qu'on les rouvre ; un client peut voir un chiffre différent de celui qu'il a reçu"
+      - cle: niveau_15_seulement
+        texte: "Seul le passage au niveau 15 touche aussi les devis envoyés ; le reste garde la règle du 08/10"
+      - cle: rien_ne_change
+        texte: "Garder la règle du 08/10 : un devis envoyé garde ce que le client a reçu"
+    reponse: partout_des_maintenant
+    date: "2026-12-05"
+    source: "fondateur, 05/12/2026 (« j'ai pas du tout de probleme que les devis envoyer change », puis réponse « Partout, à partir de maintenant » à la question posée). Remplace la règle du 08/10/2026 (docs/claude-memory/devis-envoyes-nouveaux-rendus.md) pour toute correction FUTURE. Conséquences pour le code : plus de nouvelle coupure datée ; les deux coupures du 06/12/2026 (COUPURE_KW_DERIVE_POMPE_EXISTANTE, COUPURE_PDF_LOT10) sont retirées ; la bascule au niveau 15 relève aussi les devis envoyés. Les niveaux de règles 1 à 14 déjà rangés sur les devis existants ne sont pas réécrits par cette décision : leur retrait est un chantier à part, à décider. La preuve de signature d'un devis signé électroniquement reste intouchée."
+    taches: []
+  - id: D-APOD-1
+    question: "Le passe-outre du Directeur reconnaît le Directeur au droit « Voir le journal », que tout Administrateur peut octroyer à n'importe quel rôle : qui est Directeur ?"
+    options:
+      - cle: marque_dediee
+        texte: "Un droit dédié au passe-outre, que seul un Directeur peut octroyer (comme « encaisser ») ; « Voir le journal » redevient un simple droit de lecture ; une seule règle remplace les quatre copies"
+      - cle: journal_verrouille
+        texte: "Garder « Voir le journal » comme marque mais le rendre non octroyable sauf par un Directeur"
+      - cle: laisser
+        texte: "Laisser tel quel"
+    reponse: marque_dediee
+    date: "2026-12-04"
+    source: "fondateur, questions interactives du 04/12/2026 (option recommandée), audit PF13 (dossier docs/audits/2026-12-04-parcours-PF13.md)"
+    taches: [APOD1, APOD2, APOD10, APOD17, APOD20, APOD42, APOD78, APOD79]
+  - id: D-APOD-2
+    question: "Supprimer une facture émise par passe-outre (fait une fois en production : FAC-202610-0004, trou 0003 → 0005) : quelle règle ?"
+    options:
+      - cle: supprimer_sans_reprise
+        texte: "Toujours permis au Directeur, mais son numéro légal n'est jamais réattribué (trou gardé, expliqué au journal) ; une facture transmise à la DGI reste fermée à tous ; avoirs, retours remis en stock et paiements en ligne bloquent ou sont annoncés avant le oui"
+      - cle: annuler_par_avoir
+        texte: "Pour une facture émise, le passe-outre l'annule par un avoir au lieu de la supprimer"
+    reponse: supprimer_sans_reprise
+    date: "2026-12-04"
+    source: "fondateur, questions interactives du 04/12/2026 (option recommandée), audit PF13"
+    taches: [APOD36, APOD61, APOD62, APOD65, APOD75]
+  - id: D-APOD-3
+    question: "Un devis ACCEPTÉ modifié sur place par le Directeur garde « Accepté le … par … » sur son nouveau contenu, sans copie de la version acceptée : que faire ?"
+    options:
+      - cle: copie_et_mention
+        texte: "Garder une copie de la version acceptée avant la première modification ; le PDF et la page client disent « modifié le … après acceptation »"
+      - cle: copie_sans_mention
+        texte: "Garder la copie ; le PDF ne montre que le nouveau contenu avec le tampon d'origine"
+      - cle: rien
+        texte: "Le devis modifié remplace l'accepté en silence"
+    reponse: copie_et_mention
+    date: "2026-12-04"
+    source: "fondateur, questions interactives du 04/12/2026 (option recommandée), audit PF13"
+    taches: [APOD31, APOD32, APOD76, APOD77]
+  - id: D-APOD-4
+    question: "Un paiement d'une remise d'encaissement clôturée ne peut pas être changé et le refus dit de « le retirer de la remise », ce qui est impossible : le Directeur peut-il passer outre ?"
+    options:
+      - cle: ferme_message_honnete
+        texte: "Fermé à tous, Directeur compris (fait bancaire) ; le refus dit ce qui est possible"
+      - cle: passe_outre
+        texte: "En faire un gel par statut que le Directeur peut passer outre"
+    reponse: ferme_message_honnete
+    date: "2026-12-04"
+    source: "fondateur, questions interactives du 04/12/2026 (option recommandée), audit PF13"
+    taches: [APOD68]

@@ -15,7 +15,7 @@ Run :
 from unittest import mock
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from rest_framework.test import APIClient
 
 from apps.crm.models import Client, Lead
@@ -257,3 +257,28 @@ class ConceptionSurLaFicheLeadTest(TestCase):
         self.assertTrue(lignes)
         for ligne in lignes:
             self.assertNotIn('conception', ligne)
+
+
+class VerdictsPoseSansConceptionElectriqueTest(SimpleTestCase):
+    """ACAL2016 — l'option retenue n'a pas de conception électrique (verdicts rangés « non calculé ») : la pose,
+    même de même compte que la conception, est jugée par la porte du moteur, jamais « Non calculé »."""
+
+    def test_pose_de_meme_compte_jugee_par_la_porte_du_moteur(self):
+        from apps.ventes.conception import porte_calepinage
+        from apps.ventes.selectors_conception import verdicts_pour_le_calepinage
+
+        ligne = {'produit': 7, 'designation': 'Onduleur', 'quantite': 1}
+        non_calcule = {'ratio_dc_ac': None, 'capacite_hybride': None, 'longueur_chaine': None,
+                       'non_calcule': "Conception électrique calculée pour l'autre option seulement"}
+        conception = {'lead': 9, 'option_retenue': 'avec', 'valeurs': {'avec': {
+            'nb_panneaux': {'valeur': 6}, 'puissance_kwc': {'valeur': 4.26}, 'onduleurs': {'valeur': [ligne]},
+            'verdicts': {'valeur': non_calcule}}}}
+        pose = {'nb_panneaux': 6, 'kwc': 4.26, 'ratio': 0.85, 'onduleur_produit': 7, 'chaines': [{'nb_modules': 6}]}
+        jugees = {'ratio_dc_ac': {'valeur': 0.85, 'conforme': True}, 'capacite_hybride': None,
+                  'longueur_chaine': None}
+        with mock.patch.object(porte_calepinage, 'verdicts_electriques', return_value=jugees) as regle:
+            rendus, note, a_recalculer = verdicts_pour_le_calepinage(mock.Mock(), conception, pose)
+        regle.assert_called_once()
+        self.assertEqual(rendus['ratio_dc_ac']['valeur'], 0.85)
+        self.assertIsNone(rendus['non_calcule'])
+        self.assertEqual((note, a_recalculer), ('', False))

@@ -1,0 +1,13 @@
+== AVANT
+site 4529 company 2 nom= AMSG5 fiche site email= amsg5.site@acc-demo.org tel= 0600850055 anon= -
+meta 4530 company 2 nom= AMSG5 fiche Meta email= None tel= 0600850055 anon= -
+client 3541 company 2 nom= AMSG5 Client lie email= amsg5.site@acc-demo.org tel= 0600850055 anon= False
+autre_societe 4531 company 4 nom= AMSG5 autre societe email= amsg5.site@acc-demo.org tel= 0600850055 anon= -
+temoin_autre_personne 4532 company 2 nom= AMSG5 temoin autre personne email= amsg5.autre@acc-demo.org tel= 0600850099 anon= -
+dsr.effacer(company 2, amsg5.site@acc-demo.org ) -> {'calepinage': {'anonymises': 0}, 'stock': {'pseudonymises': 0, 'motif_conservation': "La personne morale fournisseur (raison sociale, ICE/IF/RC/RIB) et l'historique d'achat sont conservés : ce ne sont pas des données personnelles et ils relèvent d'obligations comptables et fiscales. Seul le contact physique a été pseudonymisé."}, 'taches': 0, 'ventes': {'pseudonymises': 0, 'motif_conservation': "Les enregistrements de signature électronique (loi 53-05) et les pièces comptables sont conservés : ils font foi et relèvent d'une obligation légale de conservation. Seules les données de contact et de correspondance détenues par les Ventes ont été pseudonymisées."}, 'notifications': 0, 'audit_reperage': 2, 'crm': 3, 'audit': 0}
+== APRES
+site 4529 company 2 nom= Anonymisé email= None tel= None anon= -
+meta 4530 company 2 nom= Anonymisé email= None tel= None anon= -
+client 3541 company 2 nom= Anonymisé email= None tel= None anon= True
+autre_societe 4531 company 4 nom= AMSG5 autre societe email= amsg5.site@acc-demo.org tel= 0600850055 anon= -
+temoin_autre_personne 4532 company 2 nom= AMSG5 temoin autre personne email= amsg5.autre@acc-demo.org tel= 0600850099 anon= -

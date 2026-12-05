@@ -1,0 +1,4 @@
+{
+ "repro": false,
+ "observe": "web-full : npm test à l'étape 5, npm run build à l'étape 4, tests lisant dist/client=True ; spec NTI18N47 : 0 clic(s) sur « Créer le devis », retour anticipé AGNR73 au 1er clic=True"
+}

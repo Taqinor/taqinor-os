@@ -64,7 +64,7 @@ export const CHAMPS_PAR_TYPE: Record<TypeCharge, ReadonlyArray<{ cle: string; li
 
 export const LIBELLE_TYPE: Record<TypeCharge, string> = { vehicule: 'Voiture électrique', pac: 'Pompe à chaleur', clim: 'Climatisation' };
 
-/** « 22-24 » → [22, 23, 0] : de la première à la dernière heure INCLUSE, modulo 24 ; « 7 » → [7]. */
+/** « 22-24 » → [22, 23] : de la première heure à la FIN EXCLUE (22 h à 24 h = 2 h), modulo 24 ; « 22-2 » → 4 h ; « 7 » → [7]. */
 export function fenetreDepuisTexte(texte: string): number[] | null {
   const m = /^\s*(\d{1,2})\s*(?:[-–]\s*(\d{1,2}))?\s*$/.exec(texte);
   if (!m) return null;
@@ -73,7 +73,8 @@ export function fenetreDepuisTexte(texte: string): number[] | null {
   if (debut > 24 || fin > 24) return null;
   const dernier = fin >= debut ? fin : fin + 24; // 22-6 : la nuit, jusqu'au lendemain
   const heures: number[] = [];
-  for (let h = debut; h <= dernier; h += 1) heures.push(h % 24);
+  const dernierCreneau = fin === debut ? debut : dernier - 1; // la borne de fin n'est pas une heure de plus
+  for (let h = debut; h <= dernierCreneau; h += 1) heures.push(h % 24);
   return Array.from(new Set(heures));
 }
 
@@ -116,11 +117,21 @@ export function releireCharges(documentConsumption: unknown): ChargeAvenir[] {
   return brut.filter((c): c is ChargeAvenir => !!c && typeof c === 'object' && (['vehicule', 'pac', 'clim'] as string[]).includes((c as ChargeAvenir).type));
 }
 
+/**
+ * Les heures d'une charge lues sans ambiguïté : chaque heure est un créneau (« 6 » = de 6 h à 7 h), donc
+ * « de 6 h à 7 h · 1 h par jour ». Lecture seule : le calcul (fenetreDepuisTexte) ne change pas.
+ */
+const lireHeures = (heures: readonly number[] | undefined): string => {
+  const liste = heures || [];
+  if (liste.length === 0) return '';
+  return `de ${liste[0]} h à ${(liste[liste.length - 1] + 1) % 24 || 24} h · ${liste.length} h par jour`;
+};
+
 const resume = (c: ChargeAvenir): string => (c.type === 'vehicule'
-  ? `${c.km_par_jour} km/jour · ${c.kwh_par_100km} kWh/100 km · ${(c.fenetre_recharge || []).join(', ')} h`
+  ? `${c.km_par_jour} km/jour · ${c.kwh_par_100km} kWh/100 km · ${lireHeures(c.fenetre_recharge)}`
   : c.type === 'clim'
-    ? `${c.btu} BTU/h · EER ${c.eer} · ${(c.heures_fonctionnement || []).join(', ')} h`
-    : `${c.puissance_kw} kW · COP ${c.cop} · ${(c.heures_fonctionnement || []).join(', ')} h`);
+    ? `${c.btu} BTU/h · EER ${c.eer} · ${lireHeures(c.heures_fonctionnement)}`
+    : `${c.puissance_kw} kW · COP ${c.cop} · ${lireHeures(c.heures_fonctionnement)}`);
 
 /** Accès de l'écran à la liste : `lire` rend la liste COURANTE (écran, sinon relue), `ecrire` la pose. */
 export interface AccesCharges {
