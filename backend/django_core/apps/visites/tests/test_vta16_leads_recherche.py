@@ -26,6 +26,7 @@ from rest_framework_simplejwt.tokens import AccessToken
 
 from apps.crm import stages
 from apps.crm.models import Client, Lead
+from apps.notifications.models import WorkingHoursConfig
 from apps.roles.models import Role
 from apps.ventes.models import Devis
 from apps.visites import selectors_delais
@@ -325,3 +326,15 @@ class DelaisVisitesTests(TestCase):
         self.assertEqual([r['type'] for r in resp.data['en_retard']],
                          ['visite_non_validee'])
         self.assertEqual(resp.data['en_retard_total'], 2)
+
+    def test_jours_ouvres_du_calendrier_de_la_societe(self):
+        # Société ouverte 7 j / 7 : 14 jours calendaires = 14 jours ouvrés
+        # (le lundi-vendredi codé en dur en comptait toujours 10).
+        WorkingHoursConfig.objects.update_or_create(
+            company=self.company, defaults={'working_days': 0b1111111})
+        lead = self._lead('Ouvert 7 sur 7', 20)
+        self._visite(lead, cree=_il_y_a(16), statut='terminee',
+                     realisee=_il_y_a(14))
+        ligne, = [r for r in self._get().data['en_retard']
+                  if r['type'] == 'visite_non_validee']
+        self.assertEqual(ligne['jours'], 14)

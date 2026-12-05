@@ -30,18 +30,15 @@ ETAPES_DELAIS = (
 )
 
 
-def _jours_ouvres_entre(debut, fin):
-    """Jours ouvrés (lundi-vendredi) écoulés entre deux dates ``debut`` < ``fin``."""
-    import datetime
+def _jours_ouvres_entre(debut, fin, ouvres):
+    """Jours ouvrés de la société écoulés dans ``]debut, fin]`` ; ``ouvres`` =
+    liste TRIÉE de ses jours ouvrés, lue une fois par
+    ``notifications.calendar_utils.jours_ouvres_entre`` (réglage de la société
+    + fériés — correction T2, plus de lundi-vendredi codé en dur)."""
+    import bisect
     if debut is None or fin is None or fin <= debut:
         return 0
-    n = 0
-    jour = debut
-    while jour < fin:
-        jour += datetime.timedelta(days=1)
-        if jour.weekday() < 5:
-            n += 1
-    return n
+    return bisect.bisect_right(ouvres, fin) - bisect.bisect_right(ouvres, debut)
 
 
 def _jours_entre(debut, fin):
@@ -75,22 +72,16 @@ def _dossiers_en_retard(leads, visites_base, company, aujourd_hui):
     from django.utils import timezone
 
     from apps.crm import selectors as crm_selectors
+    from apps.notifications import calendar_utils
     from apps.ventes import selectors as ventes_selectors
 
     from .models import VisiteTerrain
 
     retards = []
-    terminees = visites_base.filter(statut=VisiteTerrain.Statut.TERMINEE)
-    for v in terminees.select_related('lead', 'commercial'):
-        ref = timezone.localtime(v.date_realisee or v.updated_at).date()
-        age = _jours_ouvres_entre(ref, aujourd_hui)
-        if age > SEUIL_VISITE_NON_VALIDEE_JOURS_OUVRES:
-            retards.append({
-                'type': 'visite_non_validee', 'visite_id': v.id,
-                'lead_id': v.lead_id, 'lead_nom': v.lead.nom,
-                'technicien': _nom_utilisateur(v.commercial),
-                'depuis': ref.isoformat(), 'jours': age,
-                'url': f'/visites/{v.id}'})
+    terminees = [
+        (v, timezone.localtime(v.date_realisee or v.updated_at).date())
+        for v in visites_base.filter(statut=VisiteTerrain.Statut.TERMINEE)
+        .select_related('lead', 'commercial')]
     # Correction T2 — « validée sans devis » : seulement les leads VIVANTS
     # (ni archivés — déjà hors de ``leads`` —, ni perdus, ni signés).
     vivants = leads.filter(perdu=False).exclude(crm_selectors.lead_signe_q())
@@ -102,18 +93,26 @@ def _dossiers_en_retard(leads, visites_base, company, aujourd_hui):
     for ligne in ventes_selectors.devis_envoyes_par_lead(
             company, [v.lead_id for v in validees]):
         envois_val.setdefault(ligne['lead_id'], []).append(ligne['date_envoi'])
-    for v in validees:
-        if any(d >= v.validee_le for d in envois_val.get(v.lead_id, [])):
-            continue
-        ref = timezone.localtime(v.validee_le).date()
-        age = _jours_ouvres_entre(ref, aujourd_hui)
-        if age > SEUIL_VALIDEE_SANS_DEVIS_JOURS_OUVRES:
-            retards.append({
-                'type': 'validee_sans_devis', 'visite_id': v.id,
-                'lead_id': v.lead_id, 'lead_nom': v.lead.nom,
-                'technicien': _nom_utilisateur(v.commercial),
-                'depuis': ref.isoformat(), 'jours': age,
-                'url': f'/visites/{v.id}'})
+    validees = [
+        (v, timezone.localtime(v.validee_le).date()) for v in validees
+        if not any(d >= v.validee_le for d in envois_val.get(v.lead_id, []))]
+    # Jours ouvrés de la société lus UNE fois (deux requêtes) depuis la plus
+    # ancienne référence.
+    refs = [ref for _, ref in terminees + validees]
+    ouvres = sorted(calendar_utils.jours_ouvres_entre(
+        company, min(refs), aujourd_hui)) if refs else []
+    for type_, seuil, lignes in (
+            ('visite_non_validee', SEUIL_VISITE_NON_VALIDEE_JOURS_OUVRES, terminees),
+            ('validee_sans_devis', SEUIL_VALIDEE_SANS_DEVIS_JOURS_OUVRES, validees)):
+        for v, ref in lignes:
+            age = _jours_ouvres_entre(ref, aujourd_hui, ouvres)
+            if age > seuil:
+                retards.append({
+                    'type': type_, 'visite_id': v.id,
+                    'lead_id': v.lead_id, 'lead_nom': v.lead.nom,
+                    'technicien': _nom_utilisateur(v.commercial),
+                    'depuis': ref.isoformat(), 'jours': age,
+                    'url': f'/visites/{v.id}'})
     seuil_lead = timezone.now() - datetime.timedelta(
         days=SEUIL_LEAD_SANS_VISITE_JOURS)
     fenetre = timezone.now() - datetime.timedelta(
