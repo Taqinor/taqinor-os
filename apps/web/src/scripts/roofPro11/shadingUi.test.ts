@@ -1234,6 +1234,78 @@ describe('ACAL1407 + ACAL1501 — ombre proche mesurée sur les panneaux posés'
     expect(ui.solarAccess()!.count).toBe(6);
   });
 
+  // Lot 20 — après « Retirer ces modules », la carte restait sur l'ancien texte (mêmes modules, bouton actif) alors que
+  // l'en-tête disait le nouveau nombre : la carte doit se recalculer sur l'état APRÈS retrait.
+  function carteAvecDixModules(redessinEnPanne: { actif: boolean }) {
+    document.body.innerHTML = '<div id="parent"><div id="rp9-solar-access"></div></div>';
+    const grand = { ...cheminee(0, 0.5), lengthM: 3, widthM: 3, heightM: 8 };
+    const ctx = ctxPan(grand);
+    (ctx as unknown as { opts: unknown }).opts = { chiffrage: {} }; // l'atelier ERP : une pose tenue existe
+    const candidats = [...rangee(1.5), ...rangee(-3)];
+    const occupe = () => (ctx as unknown as { layoutState: { occupied: Set<number> } }).layoutState.occupied;
+    const ui = createShadingUi(ctx, {
+      map: new Proxy({}, { get: () => () => undefined }) as never, setStatus: () => {}, applyHeatmap: () => {},
+      // Comme l'écran : le redessin re-résout (rendu optimiseur : plan neuf, pose remise à zéro), puis la pose tenue est remise.
+      recalcDisplays: () => {
+        if (redessinEnPanne.actif) throw new Error('redessin en panne');
+        ctx.layoutPlan = { ...ctx.layoutPlan } as never;
+        ctx.layoutState = null;
+        ctx.layoutOptimalCount = 10;
+      },
+      renderPoseTenue: () => {},
+      removePanels: (indices) => {
+        const cibles = indices.filter((i) => occupe().has(i));
+        for (const i of cibles) occupe().delete(i);
+        return cibles.length;
+      },
+    });
+    poserChoixOptimisation({ seuilAccesSolaire: 0.95 });
+    Object.assign(ctx, {
+      layoutPlan: { grid: { panels: candidats.map((p) => ({ cx: p.x, cy: p.y })), kwc: 5 } },
+      layoutState: { cells: candidats.map((p) => ({ cx: p.x, cy: p.y })), occupied: new Set(candidats.map((_, i) => i)) },
+      layoutOptimalCount: 10,
+    });
+    ui.recomputeShading();
+    return { ui, bloc: document.getElementById('rp9-solar-access')!, occupe };
+  }
+
+  it('Lot 20 — après « Retirer ces modules », la carte se recalcule : plus les modules retirés, plus la même proposition', () => {
+    try {
+      const { bloc, occupe } = carteAvecDixModules({ actif: false });
+      const avant = bloc.textContent!;
+      expect(avant).toContain('sur 10 module(s)');
+      bloc.querySelector<HTMLElement>('#rp9-solar-access-apply')!.click();
+      expect(occupe().size).toBeLessThan(10);
+      expect(bloc.textContent).toContain(`sur ${occupe().size} module(s)`);
+      expect(bloc.textContent).not.toContain('sur 10 module(s)');
+      expect(bloc.querySelector('#rp9-solar-access-apply')).toBeNull(); // plus rien d'ombragé sous le seuil à proposer
+    } finally { poserChoixOptimisation(null); }
+  });
+
+  it('Lot 20 — un redessin qui échoue après le retrait ne laisse pas la carte sur l’ancien texte', () => {
+    const panne = { actif: false };
+    const ignorer = (e: ErrorEvent) => e.preventDefault();
+    window.addEventListener('error', ignorer);
+    try {
+      const { bloc, occupe } = carteAvecDixModules(panne);
+      panne.actif = true;
+      bloc.querySelector<HTMLElement>('#rp9-solar-access-apply')!.click();
+      expect(occupe().size).toBeLessThan(10);
+      expect(bloc.textContent).toContain(`sur ${occupe().size} module(s)`);
+      expect(bloc.textContent).not.toContain('sur 10 module(s)');
+    } finally { window.removeEventListener('error', ignorer); poserChoixOptimisation(null); }
+  });
+
+  it('Lot 20 — un redessin après une retouche de la pose (même plan, autres modules posés) relit la carte', () => {
+    try {
+      const { ui, bloc, occupe } = carteAvecDixModules({ actif: false });
+      expect(bloc.textContent).toContain('sur 10 module(s)');
+      for (const i of [0, 1, 2]) occupe().delete(i); // retrait à la main / annulation : le plan, lui, ne change pas
+      ui.refreshHeatmap();
+      expect(bloc.textContent).toContain('sur 7 module(s)');
+    } finally { poserChoixOptimisation(null); }
+  });
+
   it('ACAL1532 — aucune obstruction : rien n’est publié', () => {
     document.body.innerHTML = '<div id="parent"><div id="rp9-solar-access"></div></div>';
     const ctx = ctxPan(cheminee(0, 0));
