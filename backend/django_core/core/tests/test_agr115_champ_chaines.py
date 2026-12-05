@@ -477,7 +477,8 @@ class ControleChaine(unittest.TestCase):
     def test_fiche_vide_ou_module_incomplet_non_verifiable(self):
         r = controle_chaine_variateur(_var(3, 2.2, 380), PANNEAU, 12)
         self.assertEqual(r["verdict"], "non_verifiable")
-        self.assertEqual(r["motif"], "fiche du variateur non saisie")
+        self.assertTrue(r["motif"].startswith("fiche du variateur non saisie"))
+        self.assertIn("tension MPPT", r["motif"])  # ACAL811 : le champ est nommé
         r = controle_chaine_variateur(self.VAR, dict(PANNEAU, voc_v=None), 12)
         self.assertEqual(r["verdict"], "non_verifiable")
         self.assertIn("module incomplet", r["motif"])
