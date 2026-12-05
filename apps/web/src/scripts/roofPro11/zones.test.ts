@@ -1036,6 +1036,22 @@ describe('ACAL1431 — pan existant : étiquette dans la liste et le tableau', (
     for (const texte of [r.liste, r.parPan, r.site]) expect(texte).toContain('· Existant 2019');
     expect(r.autre).not.toContain('Existant');
   });
+  it('tri par ensoleillement, pan non posé : « non calculé » n’est dit qu’une fois dans la ligne', () => {
+    const areas = [panDeTest('area-1', { vertices: [...rectRing(12, 9)] }), panDeTest('area-2', { vertices: [...rectRing(6, 5)] })];
+    const g = globalThis as unknown as { document?: Document };
+    const avant = g.document;
+    g.document = new JSDOM('<!doctype html><body><div id="rp9-areas"><ul id="liste"></ul></div></body>').window.document;
+    try {
+      const ctx = { ...ctxDeBase(areas, 'area-1'), activeArea: () => areas[0], closed: true,
+        dom: { areasWindowEl: document.getElementById('rp9-areas'), areasListEl: document.getElementById('liste') } } as unknown as Ctx;
+      const zones = createZones(ctx, { setStatus: vi.fn() });
+      zones.renderAreasPanel();
+      (document.getElementById('rp9-areas-tri') as HTMLButtonElement).click();
+      const ligne = document.querySelector('[data-area-row="area-2"]')?.textContent ?? '';
+      expect(ligne).toContain('non calculé');
+      expect(ligne.split('non calculé').length - 1).toBe(1);
+    } finally { g.document = avant; }
+  });
   it('année non saisie : dite comme telle', async () => {
     expect((await rendre(null)).liste).toContain('· Existant (année non saisie)');
   });
