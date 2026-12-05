@@ -1269,11 +1269,8 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
       azimuth: c.row.azimuthAxis === 'aligned' ? 'aligned' : 'south',
       margin: c.row.margin,
     };
-    ctx.pinned.add('family');
-    ctx.pinned.add('tilt');
-    ctx.pinned.add('orient');
-    ctx.pinned.add('azimuth');
-    ctx.pinned.add('margin');
+    for (const axe of ['family', 'tilt', 'orient', 'azimuth', 'margin'] as const) ctx.pinned.add(axe);
+    if (c.id === 'couvre-besoin') { ctx.neededPanels = c.count; ctx.neededAuto = false; } // lot 17 (ACAL547) — la carte pose SON nombre, comme « Panneaux nécessaires »
     ctx.useRecommended = false;
     liveResolveFlat();
     renderVariantCards(); // reflète la carte désormais sélectionnée

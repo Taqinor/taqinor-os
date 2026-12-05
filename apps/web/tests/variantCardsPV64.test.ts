@@ -1,9 +1,10 @@
 // PV64 — TROIS VARIANTES LISIBLES du balayage V6 déjà calculé (densité max plein sud /
 // Est-Ouest / aligné toit). Couche d'AFFICHAGE + SÉLECTION uniquement : `pickVariantCards`
 // est pure, ne pave rien, ne résout rien, et ne fait que refléter des lignes existantes.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { fineGridMatrixV6, type MatrixEvalV6, type MatrixV6Result } from '../src/lib/estimatorBrainV6';
-import { phraseCouvertureMax, pickVariantCards } from '../src/scripts/roofPro11/optimizer';
+import { createOptimizer, phraseCouvertureMax, pickVariantCards } from '../src/scripts/roofPro11/optimizer';
+import { montagePlat } from '../src/scripts/roofPro11/montageOptimiseur.testutil'; // lot 17 — le clic sur la carte
 import { type LngLat } from '../src/lib/roof';
 
 const DEG = Math.PI / 180;
@@ -180,5 +181,20 @@ describe('ACAL547 — la carte « Couvre le besoin »', () => {
     expect(sansServie).toBe('Aucune pose ne couvre le besoin, même au maximum du toit (26 panneaux).');
     expect(phraseCouvertureMax(r, 0, { pct: 68.1, panneaux: 20 })).not.toMatch(/%/); // la servie d’une autre pose : aucun pourcentage
     expect(phraseCouvertureMax(r, 0, { pct: 104, panneaux: 26 })).toBeNull(); // la servie couvre : pas de « aucune pose »
+  });
+});
+
+describe('ACAL547 — cliquer « Couvre le besoin » pose SON nombre', () => {
+  it('24 posés, besoin bien plus petit : le clic pose le nombre de la carte (besoin non automatique), pas les 24', () => {
+    document.body.innerHTML = '<div id="rp9-results"><div id="rp9-variants"></div></div><p id="rp9-need-note"></p>';
+    const vertices = rotatedRect(20, 15, 0);
+    const { ctx, deps } = montagePlat(vertices, {}, 24);
+    createOptimizer(ctx, deps).buildMatrix(vertices as never, 300);
+    const carte = document.querySelector<HTMLButtonElement>('button[data-variant="couvre-besoin"]')!;
+    const n = Number(/^(\d+) panneaux suffisent/.exec(carte.querySelector('.rp9-variant-why')!.textContent ?? '')![1]);
+    expect(n).toBeLessThan(24);
+    carte.click();
+    expect([ctx.neededPanels, ctx.neededAuto]).toEqual([n, false]);
+    expect(vi.mocked(deps.renderScene).mock.calls.at(-1)![4]).toBe(n); // la scène pose n panneaux
   });
 });
