@@ -47,10 +47,12 @@ def signature(self, request, pk=None):
     refus = self._refus_si_gelee(visite) or self._refus_si_pas_l_assigne(visite)
     if refus is not None:
         return refus
+    # AVIS38 — un corps JSON non objet (``[1]``, ``-3``) n'est pas un 500.
+    corps = request.data if isinstance(request.data, dict) else {}
     erreurs = services.enregistrer_signature(
-        visite, nom=request.data.get('nom'),
+        visite, nom=corps.get('nom'),
         fichier=request.FILES.get('fichier'),
-        data_url=request.data.get('data_url'))
+        data_url=corps.get('data_url'))
     if erreurs:
         champ, message = next(iter(erreurs.items()))
         return _erreur(champ, message)

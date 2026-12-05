@@ -15,6 +15,8 @@ Nouveau fichier car : un gabarit de document n'a pas sa place dans
 ``services.py`` (réécrit en parallèle par la lane L1).
 """
 import base64
+import io
+import re
 from html import escape
 
 from django.utils import timezone
@@ -25,6 +27,10 @@ from . import selectors, visite_checklist as checklist
 #: Vignettes par emplacement : au-delà, le document s'alourdit sans rien dire
 #: de plus au client.
 MAX_PHOTOS_PAR_EMPLACEMENT = 4
+#: AVIS36 — plafonds mémoire : total de vignettes d'un document et largeur.
+MAX_PHOTOS_TOTAL = 30
+LARGEUR_MAX_VIGNETTE_PX = 800
+MAX_OCTETS_NON_REDUITE = 200 * 1024
 _MIMES_IMAGE = ('image/png', 'image/jpeg', 'image/webp')
 
 _STYLE = """
@@ -67,8 +73,9 @@ def _mime_image(octets):
     return None
 
 
-def _image(cle):
-    """Data URI d'une image stockée, ou ``None`` (absente, illisible)."""
+def _image(cle, reduire=False):
+    """Data URI d'une image stockée, ou ``None`` (absente, illisible) ;
+    ``reduire`` ramène une photo à une vignette JPEG (AVIS36)."""
     from apps.records.storage import fetch_attachment
 
     if not cle:
@@ -77,7 +84,35 @@ def _image(cle):
     if message or not octets:
         return None
     mime = _mime_image(octets)
-    return _data_uri(octets, mime) if mime in _MIMES_IMAGE else None
+    if mime not in _MIMES_IMAGE:
+        return None
+    if reduire:
+        reduit = _vignette(octets)
+        if reduit:
+            return _data_uri(reduit, 'image/jpeg')
+        # Illisible par Pillow : gardée telle quelle seulement si déjà légère.
+        return (_data_uri(octets, mime)
+                if len(octets) <= MAX_OCTETS_NON_REDUITE else None)
+    return _data_uri(octets, mime)
+
+
+def _vignette(octets):
+    """AVIS36 — JPEG ≤ ``LARGEUR_MAX_VIGNETTE_PX`` de large, ou ``None`` si
+    l'image est illisible (l'original, jusqu'à 10 Mo, n'est jamais encodé)."""
+    from PIL import Image
+
+    try:
+        with Image.open(io.BytesIO(octets)) as image:
+            image = image.convert('RGB')
+            if image.width > LARGEUR_MAX_VIGNETTE_PX:
+                hauteur = max(1, round(
+                    image.height * LARGEUR_MAX_VIGNETTE_PX / image.width))
+                image = image.resize((LARGEUR_MAX_VIGNETTE_PX, hauteur))
+            sortie = io.BytesIO()
+            image.save(sortie, 'JPEG', quality=70)
+            return sortie.getvalue()
+    except Exception:  # noqa: BLE001 — image corrompue : on l'omet
+        return None
 
 
 def _entete(company):
@@ -129,13 +164,20 @@ def _section_photos(visite, blocs):
     cles = {m.id: m.attachment.file_key
             for m in visite.medias.select_related('attachment')}
     parties = []
+    total = 0
     for bloc in blocs:
         for slot in bloc.get('slots', []):
             photos = slot.get('photos') or []
             if not photos:
                 continue
-            images = [_image(cles.get(p['id']))
-                      for p in photos[-MAX_PHOTOS_PAR_EMPLACEMENT:]]
+            images = []
+            for p in photos[-MAX_PHOTOS_PAR_EMPLACEMENT:]:
+                if total >= MAX_PHOTOS_TOTAL:
+                    break
+                src = _image(cles.get(p['id']), reduire=True)
+                if src:
+                    total += 1
+                images.append(src)
             balises = ''.join(f'<img src="{src}" alt="">'
                               for src in images if src)
             if balises:
@@ -151,8 +193,9 @@ def _suite_convenue(qualification):
     if not isinstance(qualification, dict) or not qualification.get('devis'):
         return ''
     gabarit = vocabulaire.LIBELLES['devis'].get(qualification['devis'], '')
-    texte = gabarit.replace('{details}',
-                            qualification.get('devis_details') or '')
+    # AVIS35 — D-VIS-4 : aucun prix au client ; le détail libre tapé par le
+    # commercial n'entre JAMAIS dans le document, seul le libellé fixe.
+    texte = re.sub(r'\s*:?\s*\{details\}', '', gabarit)
     return f'<h2>Suite convenue</h2><p>{_e(texte)}</p>' if texte else ''
 
 
