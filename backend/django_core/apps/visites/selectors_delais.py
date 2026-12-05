@@ -69,6 +69,7 @@ def _dossiers_en_retard(leads, visites_base, company, aujourd_hui):
     validée, validée sans devis, lead sans visite), triés du plus ancien."""
     import datetime
 
+    from django.db.models import Exists, OuterRef
     from django.utils import timezone
 
     from apps.crm import selectors as crm_selectors
@@ -117,9 +118,13 @@ def _dossiers_en_retard(leads, visites_base, company, aujourd_hui):
         days=SEUIL_LEAD_SANS_VISITE_JOURS)
     fenetre = timezone.now() - datetime.timedelta(
         days=FENETRE_LEADS_SANS_VISITE_JOURS)
+    # Correction T2 — un lead dont TOUTES les visites sont annulées est « sans
+    # visite » : seule une visite non annulée lève ce retard.
+    visite_non_annulee = VisiteTerrain.objects.filter(
+        lead_id=OuterRef('pk')).exclude(statut=VisiteTerrain.Statut.ANNULEE)
     sans_visite = vivants.filter(
         date_creation__lte=seuil_lead, date_creation__gte=fenetre,
-        visites_terrain__isnull=True)
+    ).exclude(Exists(visite_non_annulee))
     for lead in sans_visite:
         ref = timezone.localtime(lead.date_creation).date()
         retards.append({

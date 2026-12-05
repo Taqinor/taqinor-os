@@ -338,3 +338,14 @@ class DelaisVisitesTests(TestCase):
         ligne, = [r for r in self._get().data['en_retard']
                   if r['type'] == 'visite_non_validee']
         self.assertEqual(ligne['jours'], 14)
+
+    def test_lead_aux_visites_toutes_annulees_est_sans_visite(self):
+        annulees = self._lead('Toutes annulees', 20)
+        for age in (18, 12):
+            self._visite(annulees, cree=_il_y_a(age), statut='annulee')
+        planifiee = self._lead('Une planifiee', 20)
+        self._visite(planifiee, cree=_il_y_a(18), statut='annulee')
+        self._visite(planifiee, cree=_il_y_a(12), statut='brouillon')
+        sans_visite = [r['lead_id'] for r in self._get().data['en_retard']
+                       if r['type'] == 'lead_sans_visite']
+        self.assertEqual(sans_visite, [annulees.id])
