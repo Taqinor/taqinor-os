@@ -36,6 +36,26 @@ Historique des points précédents : `etat-archive.md`. Vague 1 (AVIS1-43) merg�
   `check_api_shapes.py` (bloqué > 25 min, poste saturé), `ci_guards stage-names` / `backend-lint-fast`, eslint, vitest,
   pytest → à lancer au pli. Seuils : 2 j ouvrés terminée→validée, 3 j ouvrés validée→devis, 5 j lead sans visite.
   À plier dans `dev-visites-l5-t1` (branche poussée, = origin/main@51378db3c au départ).
+- **12:30 UTC — acceptation jouée** (rejoueur `acc`, opus) : 34 tâches AVIS, **24 PASS, 7 FAIL, 3 NA**
+  (`T1/acceptation-avis.md`). FAIL : AVIS3 (`?forme=resume` ignoré, paramètre inconnu en 200), AVIS5 (PATCH lead
+  date passée → 409 au lieu de 400 nommant `visite_prevue_le`), AVIS12 (aucun écran ne passe `visiteId` à
+  `MessageVisiteDialog` : messages de la visite inaccessibles depuis le lead), AVIS20 (file hors ligne non vidée au
+  démarrage à froid en ligne), AVIS22 (barre d'actions 44 px et recouverte par la barre d'onglets), AVIS23
+  (`ma-journee` ne sert pas `heure_debut` → « sans heure », tri cassé ; bouton 44 px), AVIS31 (boutons signature /
+  compte rendu 44 px). NA : AVIS4, AVIS38, AVIS41 (migration 0014 appliquée sur `l5vis`). AVIS7/37 : GPS relu en base
+  par l'orchestrateur (visite 63 : 33.5731 / -7.6298 / précision 10). Agent d'enregistrement (sonnet, worktree) en vol :
+  `docs/audits/acceptation/AVIS/2026-12-05-51378db3c.md` + coches `[x]` des PASS sur `dev-visites-l5-t1`.
+- **F1 fini** (19 constats : S1 1, S2 7, S3 8, S4 3 — `T1/F1.md`). S1 : mesures saisies hors ligne perdues après
+  fermeture/réouverture (K12). S2 : « sans heure » (= AVIS23), vignettes photo 404 pour le technicien, messages client
+  absents côté technicien (≈ AVIS12), « Vérifier et terminer » caché sous la barre du bas (≈ AVIS22), qualification
+  pré-remplie sur une visite jamais qualifiée, retour terrain expiré non mis en file puis perdu, 404 photo lents qui
+  saturent. Gestes K6 : démarrer 2 OK, reprendre 2 KO, photo 3 KO.
+- **Lane délais pliée** dans `dev-visites-l5-t1` (`b95ba27bd1`) + correctif orchestrateur `7a3d5dfb0e` (eslint
+  `set-state-in-effect`, test des libellés répétés) ; eslint vert, vitest 4/4, check_api_shapes vert ; flake8 = seuls
+  des E501 préexistants ; `ci_guards stage-names` plante sur l'encodage cp1252 sans `PYTHONIOENCODING=utf-8` (relancé).
+  Worktree de pli : `.claude/worktrees/visites-fold` (node_modules = jonction vers visites-instr).
+- En vol : `F2` (bureau, fonction, liens K13, rv_b1f), `S1` (simplicité iPhone, rv_t1s). Restent : `B1` (beauté
+  iPhone, rv_t1b), `B2` (beauté bureau clair+sombre, rv_b1b) — deux navigateurs à la fois au plus.
 - Points ouverts (vague 1) : darija des messages non relue par un natif ; « détail du devis » libre imprimé au compte
   rendu ; AVIS24 calque = dernière photo.
 
