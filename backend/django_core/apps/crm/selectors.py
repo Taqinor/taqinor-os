@@ -247,3 +247,25 @@ def lead_efface_sous_verrou(company, lead_id):
     nom = (Lead.all_objects.select_for_update().filter(company=company, pk=lead_id)
            .values_list('nom', flat=True).first())
     return nom is None or nom == LEAD_NOM_ANONYMISE
+
+
+def renvois_de_visite_par_lead(company, lead_ids):
+    """AVIS70 — ``{lead_id: [horodatages]}`` des notes « visite renvoyée au
+    commercial » (``visites_retour_lead._VISITE_CHATTER['a_refaire']``) posées
+    au chatter des leads ``lead_ids`` de ``company``. Le renvoi n'a AUCUNE
+    autre trace durable (la photo à refaire est remplacée, la mesure vidée) :
+    le tableau de bord des visites (« validée du premier coup ») le lit ICI,
+    en lecture seule, une requête pour N leads."""
+    from .models import LeadActivity
+    from .visites_retour_lead import _VISITE_CHATTER
+
+    ids = list(lead_ids or [])
+    if not ids or company is None:
+        return {}
+    par_lead = {}
+    for lead_id, quand in LeadActivity.objects.filter(
+            company=company, lead_id__in=ids, kind=LeadActivity.Kind.NOTE,
+            body__startswith=_VISITE_CHATTER['a_refaire'],
+    ).values_list('lead_id', 'created_at'):
+        par_lead.setdefault(lead_id, []).append(quand)
+    return par_lead

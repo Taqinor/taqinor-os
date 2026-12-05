@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5356, operations: 8222, components: 4134}
+counts: {paths: 5360, operations: 8226, components: 4136}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -4099,6 +4099,8 @@ operations:
 - post /api/django/ventes/toiture/charge/ -> django_ventes_toiture_charge_create
 - get /api/django/visites/leads-recherche/ -> django_visites_leads_recherche_retrieve
 - get /api/django/visites/ma-journee/ -> django_visites_ma_journee_retrieve
+- get /api/django/visites/tableau-de-bord/ -> django_visites_tableau_de_bord_retrieve
+- get /api/django/visites/tableau-de-bord/liste/ -> django_visites_tableau_de_bord_liste_retrieve
 - get /api/django/visites/visites/ -> django_visites_visites_list
 - post /api/django/visites/visites/ -> django_visites_visites_create
 - get /api/django/visites/visites/agenda/ -> django_visites_visites_agenda_retrieve
@@ -8212,6 +8214,8 @@ operations:
 - post /api/v1/ventes/toiture/charge/ -> v1_ventes_toiture_charge_create
 - get /api/v1/visites/leads-recherche/ -> v1_visites_leads_recherche_retrieve
 - get /api/v1/visites/ma-journee/ -> v1_visites_ma_journee_retrieve
+- get /api/v1/visites/tableau-de-bord/ -> v1_visites_tableau_de_bord_retrieve
+- get /api/v1/visites/tableau-de-bord/liste/ -> v1_visites_tableau_de_bord_liste_retrieve
 - get /api/v1/visites/visites/ -> v1_visites_visites_list
 - post /api/v1/visites/visites/ -> v1_visites_visites_create
 - get /api/v1/visites/visites/agenda/ -> v1_visites_visites_agenda_retrieve
@@ -9080,6 +9084,8 @@ query_params:
   get /api/django/ventes/tests-pr-reception/: chantier ordering page page_size search verdict
   get /api/django/visites/leads-recherche/: limit q
   get /api/django/visites/ma-journee/: tous
+  get /api/django/visites/tableau-de-bord/: periode
+  get /api/django/visites/tableau-de-bord/liste/: indicateur periode semaine technicien
   get /api/django/visites/visites/: lead mine ordering page page_size search
   get /api/django/visites/visites/agenda/: au commercial du filtre limite
   get /api/django/visites/visites/charge/: du jours
@@ -9932,6 +9938,8 @@ query_params:
   get /api/v1/ventes/tests-pr-reception/: chantier ordering page page_size search verdict
   get /api/v1/visites/leads-recherche/: limit q
   get /api/v1/visites/ma-journee/: tous
+  get /api/v1/visites/tableau-de-bord/: periode
+  get /api/v1/visites/tableau-de-bord/liste/: indicateur periode semaine technicien
   get /api/v1/visites/visites/: lead mine ordering page page_size search
   get /api/v1/visites/visites/agenda/: au commercial du filtre limite
   get /api/v1/visites/visites/charge/: du jours
@@ -14017,6 +14025,8 @@ components:
 - VisitesErreurAssistant
 - VisitesLeadsRecherche
 - VisitesMaJournee
+- VisitesTableauDeBord
+- VisitesTableauDeBordListe
 - VitalsVitalsP75Reponse
 - VoiceMemo
 - VoiceMemoCibleEnum
