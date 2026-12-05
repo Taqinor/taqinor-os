@@ -189,6 +189,12 @@ MENTION_FENETRES_IGNOREES = (
     'Les fenêtres de charge et de décharge saisies pilotent la stratégie de décalage, pas '
     '« {strategie} » : elles sont ignorées, la batterie est simulée sans elles.')
 
+#: Le libellé lisible d'une stratégie dans un avertissement (jamais son code).
+LIBELLES_STRATEGIES = {
+    'autoconso': 'Autoconsommation', 'peak_shaving': 'Effacement de pointe',
+    'backup': 'Secours (backup)', 'decalage': 'Décalage horaire',
+}
+
 #: CALX270 — la réserve DÉDUITE des appareils, dite en clair dans le bloc.
 MENTION_RESERVE_APPAREILS = (
     'Réserve de secours déduite de {nombre} appareil(s) secouru(s) : '
@@ -672,7 +678,8 @@ def _bloc_batterie_dispatch(serie, contexte=None, *, charge=None):
                            heure_de_depart=heure_de_depart)
     if declaration.get('fenetres') is not None and strategie != 'decalage':
         bloc['avertissements'].append(
-            MENTION_FENETRES_IGNOREES.format(strategie=strategie))
+            MENTION_FENETRES_IGNOREES.format(
+                strategie=LIBELLES_STRATEGIES.get(strategie, strategie)))
     if isinstance(reserve, dict):
         bloc['avertissements'].append(MENTION_RESERVE_APPAREILS.format(
             nombre=len(reserve['detail']), energie=reserve['energie_kwh'],

@@ -83,6 +83,7 @@ function nonCalculee(valeur, rendu) {
 }
 
 const kwh = (v) => nonCalculee(v, (x) => `${formatNumber(x, { decimals: 0 })} kWh`)
+const capaciteKwh = (v) => nonCalculee(v, (x) => `${formatNumber(x)} kWh`)
 const heuresFmt = (v) => nonCalculee(v, (x) => `${formatNumber(x, { decimals: 0 })} h`)
 const pourcent01 = (v) => nonCalculee(v, (x) => formatPercent(x * 100, { decimals: 1 }))
 const pourcentBrut = (v) => nonCalculee(v, (x) => formatPercent(x, { decimals: 1 }))
@@ -290,12 +291,12 @@ function DeclarationBatterie({ id, onRelancer, reserve = null, secours = null, s
 function LigneGroupe({ groupe }) {
   return (
     <tr className="border-t border-border/60" data-testid="calx14-groupe">
-      <td className="py-1">{groupe.groupe}</td>
-      <td className="py-1 text-right tabular-nums">{formatNumber(groupe.packs, { decimals: 0 })}</td>
-      <td className="py-1 text-right tabular-nums">{kwh(groupe.capacite_utile_kwh)}</td>
-      <td className="py-1">{libelleStrategie(groupe.strategie) || 'non calculée'}</td>
-      <td className="py-1 text-right tabular-nums">{kwh(groupe.energie_restituee_kwh)}</td>
-      <td className="py-1 text-right tabular-nums">
+      <td className="px-3 py-1">{groupe.groupe}</td>
+      <td className="px-3 py-1 text-right tabular-nums">{formatNumber(groupe.packs, { decimals: 0 })}</td>
+      <td className="px-3 py-1 text-right tabular-nums">{capaciteKwh(groupe.capacite_utile_kwh)}</td>
+      <td className="px-3 py-1">{libelleStrategie(groupe.strategie) || 'non calculée'}</td>
+      <td className="px-3 py-1 text-right tabular-nums">{kwh(groupe.energie_restituee_kwh)}</td>
+      <td className="px-3 py-1 text-right tabular-nums">
         {nonCalculee(groupe.profondeur_decharge_pct, (x) => `${formatNumber(x, { decimals: 0 })} %`)}
       </td>
     </tr>
@@ -321,7 +322,7 @@ function BlocBatterie({ batterie }) {
         <Stat label={<>Stratégie retenue<Pourquoi cle="batterie.strategie" valeurs={v} /></>}
           value={libelleStrategie(total?.strategie) || 'non calculée'} />
         <Stat label={<>Capacité utile<Pourquoi cle="batterie.capacite_utile" valeurs={v} /></>}
-          value={kwh(total?.capacite_utile_kwh)} />
+          value={capaciteKwh(total?.capacite_utile_kwh)} />
         <Stat label={<>Énergie stockée<Pourquoi cle="batterie.energie_stockee" valeurs={v} /></>}
           value={kwh(total?.energie_stockee_kwh)} />
         <Stat label={<>Énergie restituée<Pourquoi cle="batterie.energie_restituee" valeurs={v} /></>}
@@ -356,12 +357,12 @@ function BlocBatterie({ batterie }) {
         <table className="w-full text-sm" data-testid="calx14-groupes">
           <thead>
             <tr className="text-left text-xs text-muted-foreground">
-              <th className="py-1 font-normal">Groupe</th>
-              <th className="py-1 text-right font-normal">Packs</th>
-              <th className="py-1 text-right font-normal">Capacité utile</th>
-              <th className="py-1 font-normal">Stratégie</th>
-              <th className="py-1 text-right font-normal">Énergie restituée</th>
-              <th className="py-1 text-right font-normal">DoD</th>
+              <th className="px-3 py-1 font-normal">Groupe</th>
+              <th className="px-3 py-1 text-right font-normal">Packs</th>
+              <th className="px-3 py-1 text-right font-normal">Capacité utile</th>
+              <th className="px-3 py-1 font-normal">Stratégie</th>
+              <th className="px-3 py-1 text-right font-normal">Énergie restituée</th>
+              <th className="px-3 py-1 text-right font-normal">DoD</th>
             </tr>
           </thead>
           <tbody>
@@ -437,7 +438,7 @@ function ListeCandidates({ liste }) {
                   <span className="block text-xs text-muted-foreground">{ligne.motif_absence}</span>
                 )}
               </td>
-              <td className="py-1 text-right tabular-nums">{kwh(ligne.capacite_utile_kwh)}</td>
+              <td className="py-1 text-right tabular-nums">{capaciteKwh(ligne.capacite_utile_kwh)}</td>
               <td className="py-1 text-right tabular-nums">{valeurIndicateur(liste.indicateur, ligne.valeur)}</td>
             </tr>
           ))}
@@ -566,7 +567,7 @@ function BlocHorsReseau({ horsReseau }) {
       {horsReseau.banque && (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4" data-testid="calx14-hors-reseau-banque">
           <Stat label={<>Capacité utile<Pourquoi cle="hors_reseau.capacite_utile" valeurs={v} /></>}
-            value={kwh(horsReseau.banque.capacite_utile_kwh)} />
+            value={capaciteKwh(horsReseau.banque.capacite_utile_kwh)} />
           <Stat label={<>Capacité nominale<Pourquoi cle="hors_reseau.capacite_nominale" valeurs={v} /></>}
             value={kwh(horsReseau.banque.capacite_nominale_kwh)} />
           <Stat label={<>Jours d&apos;autonomie<Pourquoi cle="hors_reseau.jours_autonomie" valeurs={v} /></>}

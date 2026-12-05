@@ -206,8 +206,9 @@ class OmissionsTest(SimpleTestCase):
         qui n'en a pas ne font plus omettre tout le bloc : ignorées, dites en clair."""
         fenetres = {'charge': [{'heures': [10, 11, 12]}],
                     'decharge': [{'heures': [18, 19, 20]}]}
-        for strategie, extra in (('autoconso', {}),
-                                 ('backup', {'reserve_backup_kwh': 4.0})):
+        for strategie, extra, libelle in (
+                ('autoconso', {}, 'Autoconsommation'),
+                ('backup', {'reserve_backup_kwh': 4.0}, 'Secours (backup)')):
             with self.subTest(strategie=strategie):
                 contexte = contexte_de_test(strategie=strategie, heures=48,
                                             fenetres=fenetres, **extra)
@@ -216,7 +217,8 @@ class OmissionsTest(SimpleTestCase):
                 self.assertEqual(resultat['motif_absence'], '')
                 self.assertIsNotNone(resultat['total'])
                 self.assertTrue(
-                    any('fenêtres' in texte and strategie in texte
+                    any('fenêtres' in texte and libelle in texte
+                        and f'« {strategie} »' not in texte
                         for texte in resultat['avertissements']),
                     resultat['avertissements'])
         # Sans fenêtre saisie, aucun avertissement de ce genre.
@@ -409,16 +411,15 @@ class VerdictDeLaBatterieTest(SimpleTestCase):
     def test_sans_reglage_verdict_null_et_motif_nomme_les_deux_cles(self):
         total = self._bloc()['total']
         self.assertIsNone(total['verdict'])
-        for cle in ('batterie_seuil_nuits_pct',
-                    'batterie_seuil_jours_pleine_pct'):
-            self.assertIn(cle, total['motif_verdict'])
+        for libelle in ('Part de nuits au plancher', 'Part de jours pleine'):
+            self.assertIn(libelle, total['motif_verdict'])
+        self.assertNotIn('batterie_seuil', total['motif_verdict'])
 
     def test_un_seul_reglage_nomme_celui_qui_manque(self):
         total = self._bloc(nuits=50.0)['total']
         self.assertIsNone(total['verdict'])
-        self.assertIn('batterie_seuil_jours_pleine_pct',
-                      total['motif_verdict'])
-        self.assertNotIn('batterie_seuil_nuits_pct', total['motif_verdict'])
+        self.assertIn('Part de jours pleine', total['motif_verdict'])
+        self.assertNotIn('Part de nuits au plancher', total['motif_verdict'])
 
     def test_les_trois_mots_suivent_les_faits_de_la_serie(self):
         # Faits (série de 2 jours, conso 0,1) : 1 nuit au plancher sur 2
