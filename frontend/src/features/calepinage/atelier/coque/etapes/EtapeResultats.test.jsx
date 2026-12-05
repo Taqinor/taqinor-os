@@ -915,8 +915,8 @@ describe('Étape Résultats — le bandeau suit la fin du calcul (ACAL1653)', ()
     )
     await screen.findByTestId('cal-resultats-tuiles')
     const attendu = `Simulation à jour · ${formaterHeureBrouillon('2026-11-26T14:32:00Z')}`
-    await waitFor(() => expect(screen.getByRole('button', { name: new RegExp(attendu) })).toBeInTheDocument())
-    expect(screen.queryByRole('button', { name: new RegExp(formaterHeureBrouillon('2026-11-26T13:10:00Z')) })).toBeNull()
+    await waitFor(() => expect(screen.getByTestId('cal-etat-enregistrement')).toHaveTextContent(attendu))
+    expect(screen.getByTestId('cal-etat-enregistrement')).not.toHaveTextContent(formaterHeureBrouillon('2026-11-26T13:10:00Z'))
   })
 })
 
