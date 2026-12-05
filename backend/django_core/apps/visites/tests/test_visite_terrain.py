@@ -1424,3 +1424,135 @@ class SchemaVisitesPublieTests(SimpleTestCase):
             'application/json']['schema'])
         self.assertEqual(corps['properties']['motif']['pattern'],
                          MOTIF_NON_BLANC_SANS_NUL)
+
+
+class CreneauVisiteTests(VisiteTerrainBase):
+    """AVIS1 (D-VIS-1) — heure de début + durée, durée par défaut du gabarit."""
+
+    def _demain(self):
+        return (timezone.localdate() + datetime.timedelta(days=1)).isoformat()
+
+    def test_creation_avec_heure_et_duree_par_defaut_du_gabarit(self):
+        from apps.visites import services
+
+        self.assertEqual(services.DUREE_PAR_DEFAUT_MIN,
+                         {'toiture': 60, 'point_eau': 90, 'ci': 120})
+        resp = self.api.post(
+            '/api/django/visites/visites/',
+            {'lead': self.lead.id, 'date_prevue': self._demain(),
+             'heure_debut': '09:30'}, format='json')
+        self.assertEqual(resp.status_code, 201, resp.data)
+        visite = VisiteTerrain.objects.get(pk=resp.data['id'])
+        self.assertEqual(visite.heure_debut, datetime.time(9, 30))
+        self.assertEqual(visite.duree_minutes,
+                         services.DUREE_PAR_DEFAUT_MIN[visite.gabarit])
+
+    def test_duree_du_corps_prime_et_patch_les_accepte(self):
+        resp = self.api.post(
+            '/api/django/visites/visites/',
+            {'lead': self.lead.id, 'date_prevue': self._demain(),
+             'heure_debut': '14:00', 'duree_minutes': 45}, format='json')
+        self.assertEqual(resp.status_code, 201, resp.data)
+        visite = VisiteTerrain.objects.get(pk=resp.data['id'])
+        self.assertEqual(visite.duree_minutes, 45)
+        patch = self.api.patch(
+            f'/api/django/visites/visites/{visite.id}/',
+            {'heure_debut': '10:15', 'duree_minutes': 75}, format='json')
+        self.assertEqual(patch.status_code, 200, patch.data)
+        visite.refresh_from_db()
+        self.assertEqual((visite.heure_debut, visite.duree_minutes),
+                         (datetime.time(10, 15), 75))
+
+    def test_sans_heure_reste_null_et_duree_hors_bornes_refusee(self):
+        resp = self.api.post('/api/django/visites/visites/',
+                             {'lead': self.lead.id}, format='json')
+        self.assertEqual(resp.status_code, 201, resp.data)
+        self.assertIsNone(VisiteTerrain.objects.get(
+            pk=resp.data['id']).heure_debut)
+        for mauvaise in (0, 601):
+            refus = self.api.post(
+                '/api/django/visites/visites/',
+                {'lead': self.lead.id, 'duree_minutes': mauvaise},
+                format='json')
+            self.assertEqual(refus.status_code, 400, refus.data)
+            self.assertIn('duree_minutes', refus.data)
+
+
+class ContexteCreneauLiensTests(VisiteTerrainBase):
+    """AVIS2 — l'agrégat sert créneau, fin prévue, liens et complétude chiffrée."""
+
+    #: la fixture devis de ``PanneauClientDevisTests`` (client + devis envoyé).
+    _devis = PanneauClientDevisTests._devis
+
+    def _visite_creneau(self, **champs):
+        return VisiteTerrain.objects.create(
+            company=self.company, lead=self.lead, commercial=self.commercial,
+            **champs)
+
+    def test_creneau_et_fin_prevue_fuseau_casablanca(self):
+        visite = self._visite_creneau(
+            date_prevue=datetime.date(2026, 12, 10),
+            heure_debut=datetime.time(9, 30), duree_minutes=60)
+        detail = self.api.get(f'/api/django/visites/visites/{visite.id}/')
+        self.assertEqual(detail.status_code, 200, detail.data)
+        self.assertEqual(detail.data['heure_debut'], '09:30')
+        self.assertEqual(detail.data['duree_minutes'], 60)
+        self.assertEqual(detail.data['fin_prevue'],
+                         '2026-12-10T10:30:00+01:00')
+
+    def test_sans_heure_ou_sans_duree_pas_de_fin_prevue(self):
+        sans_heure = self._visite_creneau(
+            date_prevue=datetime.date(2026, 12, 10), duree_minutes=60)
+        sans_duree = self._visite_creneau(
+            date_prevue=datetime.date(2026, 12, 10),
+            heure_debut=datetime.time(9, 0))
+        for visite in (sans_heure, sans_duree):
+            detail = self.api.get(
+                f'/api/django/visites/visites/{visite.id}/')
+            self.assertIsNone(detail.data['fin_prevue'])
+        self.assertIsNone(self.api.get(
+            f'/api/django/visites/visites/{sans_heure.id}/'
+        ).data['heure_debut'])
+
+    def test_liens_lead_client_devis_sans_montant(self):
+        devis = self._devis()
+        visite = self._visite_creneau()
+        liens = self.api.get(
+            f'/api/django/visites/visites/{visite.id}/').data['liens']
+        self.assertEqual(liens['lead'],
+                         {'id': self.lead.id, 'nom': 'Karim Bennani'})
+        self.assertEqual(liens['client']['id'], self.lead.client_id)
+        self.assertIsNone(liens['chantier'])
+        self.assertEqual(liens['devis'], [{
+            'id': devis.id, 'reference': devis.reference,
+            'statut': Devis.Statut.ENVOYE}])
+
+    def test_liens_sans_client_ni_devis(self):
+        visite = self._visite_creneau()
+        liens = self.api.get(
+            f'/api/django/visites/visites/{visite.id}/').data['liens']
+        self.assertIsNone(liens['client'])
+        self.assertIsNone(liens['chantier'])
+        self.assertEqual(liens['devis'], [])
+
+    def test_completude_chiffree_suit_la_regle_des_manquants(self):
+        visite = self._visite_creneau()
+        completude = self.api.get(
+            f'/api/django/visites/visites/{visite.id}/').data['completude']
+        manquants = len(completude['manquants'])
+        self.assertGreater(manquants, 0)
+        self.assertEqual(completude['faits'],
+                         completude['total'] - manquants)
+        self.assertEqual(
+            completude['pourcent'],
+            round(100 * completude['faits'] / completude['total']))
+        self.assertFalse(completude['complet'])
+
+    def test_completude_complete_vaut_100(self):
+        visite_id = self.creer_visite()
+        self.remplir(visite_id)
+        completude = self.api.get(
+            f'/api/django/visites/visites/{visite_id}/').data['completude']
+        self.assertTrue(completude['complet'])
+        self.assertEqual(completude['pourcent'], 100)
+        self.assertEqual(completude['faits'], completude['total'])

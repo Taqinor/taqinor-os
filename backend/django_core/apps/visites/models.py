@@ -95,6 +95,14 @@ class VisiteTerrain(TenantModel):
         verbose_name='Gabarit de visite')
     date_prevue = models.DateField(
         null=True, blank=True, verbose_name='Date prévue')
+    #: AVIS1 (D-VIS-1) — le CRÉNEAU du rendez-vous : heure de début (heure
+    #: locale du projet) et durée en minutes. NULL = visite « sans heure »
+    #: (journée entière au calendrier). La durée par défaut d'un gabarit vit
+    #: dans ``services.DUREE_PAR_DEFAUT_MIN``, jamais recopiée ailleurs.
+    heure_debut = models.TimeField(
+        null=True, blank=True, verbose_name='Heure de début')
+    duree_minutes = models.PositiveSmallIntegerField(
+        null=True, blank=True, verbose_name='Durée prévue (minutes)')
     date_realisee = models.DateTimeField(
         null=True, blank=True, verbose_name='Date de réalisation')
     notes = models.TextField(
