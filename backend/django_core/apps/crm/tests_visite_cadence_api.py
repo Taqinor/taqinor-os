@@ -102,8 +102,10 @@ class ListeVisitesTests(VisiteApiBase):
         ligne = reponse.data['visites'][0]
         self.assertEqual(
             sorted(ligne),
-            ['commercial_nom', 'date_prevue', 'date_realisee', 'id', 'notes',
-             'retour_disponible', 'statut', 'statut_libelle'])
+            # AVIS320 — heure_debut, duree_minutes, url ajoutées (journal K10).
+            ['commercial_nom', 'date_prevue', 'date_realisee', 'duree_minutes',
+             'heure_debut', 'id', 'notes', 'retour_disponible', 'statut',
+             'statut_libelle', 'url'])
         self.assertEqual(ligne['date_prevue'], DEMAIN.isoformat())
         self.assertIs(ligne['retour_disponible'], True)
 
@@ -158,8 +160,10 @@ class PlanifierVisiteApiTests(VisiteApiBase):
         ligne = reponse.data['visite']
         self.assertEqual(
             sorted(ligne),
-            ['commercial_nom', 'date_prevue', 'date_realisee', 'id', 'notes',
-             'retour_disponible', 'statut', 'statut_libelle'])
+            # AVIS320 — heure_debut, duree_minutes, url ajoutées (journal K10).
+            ['commercial_nom', 'date_prevue', 'date_realisee', 'duree_minutes',
+             'heure_debut', 'id', 'notes', 'retour_disponible', 'statut',
+             'statut_libelle', 'url'])
         self.assertEqual(ligne['statut'], 'brouillon')
         self.assertEqual(ligne['date_prevue'], DEMAIN.isoformat())
 
