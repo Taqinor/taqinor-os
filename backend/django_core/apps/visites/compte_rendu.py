@@ -139,11 +139,13 @@ def _vignette(octets, annotation=None, largeur_max=None):
     (l'original, jusqu'à 10 Mo, n'est jamais encodé).
     AVIS44 — la couche d'annotation est dessinée sur cette COPIE réduite."""
     largeur_max = largeur_max or LARGEUR_MAX_VIGNETTE_PX
-    from PIL import Image
+    from PIL import Image, ImageOps
 
     try:
         with Image.open(io.BytesIO(octets)) as image:
-            image = image.convert('RGB')
+            # Correction T2 — redressée selon l'EXIF AVANT toute largeur : une
+            # photo portrait de téléphone n'est plus servie couchée.
+            image = ImageOps.exif_transpose(image).convert('RGB')
             if image.width > largeur_max:
                 hauteur = max(1, round(image.height * largeur_max / image.width))
                 image = image.resize((largeur_max, hauteur))

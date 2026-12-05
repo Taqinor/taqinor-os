@@ -88,3 +88,17 @@ class CompteRenduGrillePhotosTests(SimpleTestCase):
         html = self._html('Devis 1500 MAD', [(40, 30)])
         self.assertNotIn('1500', html)
         self.assertIn(compte_rendu.MONTANT_RETIRE, html)
+
+    def test_vignette_redresse_photo_portrait_exif(self):
+        """Correction T2 — photo de téléphone portrait stockée couchée
+        (Orientation=6) : la vignette est redressée, donc plus haute que large,
+        et la grille la classe en portrait."""
+        exif = Image.Exif()
+        exif[0x0112] = 6  # Orientation : rotation de 90° à l'affichage
+        brut = io.BytesIO()
+        Image.new('RGB', (40, 30), 'gray').save(brut, 'JPEG', exif=exif.tobytes())
+        vignette = compte_rendu._vignette(brut.getvalue())
+        with Image.open(io.BytesIO(vignette)) as image:
+            self.assertGreater(image.height, image.width)
+        self.assertTrue(compte_rendu._est_portrait(
+            'data:image/jpeg;base64,' + base64.b64encode(vignette).decode('ascii')))
