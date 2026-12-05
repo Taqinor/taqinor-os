@@ -15,6 +15,10 @@ from core.champs_stricts import ChaineStricte, IdInconnu404Mixin
 from core.serializers import CompanyScopedRelationsMixin
 
 from .models import VisiteTerrain
+from .services import DUREE_MAX, DUREE_MIN
+
+#: AVIS1 — même message que ``services.erreur_duree`` pour les deux bornes.
+_MESSAGE_DUREE = f'Durée de visite : entre {DUREE_MIN} et {DUREE_MAX} minutes.'
 
 
 class VisiteTerrainSerializer(IdInconnu404Mixin, CompanyScopedRelationsMixin, serializers.ModelSerializer):
@@ -29,6 +33,15 @@ class VisiteTerrainSerializer(IdInconnu404Mixin, CompanyScopedRelationsMixin, se
         read_only_fields = [
             'id', 'statut', 'date_realisee',
         ]
+        # CI api-fuzz (PR #1601) — les bornes de durée sont DÉCLARÉES au
+        # schéma (minimum/maximum) : une valeur hors bornes n'est plus un corps
+        # « conforme » refusé. Le message reste celui de ``erreur_duree``.
+        extra_kwargs = {
+            'duree_minutes': {
+                'min_value': DUREE_MIN, 'max_value': DUREE_MAX,
+                'error_messages': {'min_value': _MESSAGE_DUREE,
+                                   'max_value': _MESSAGE_DUREE}},
+        }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
