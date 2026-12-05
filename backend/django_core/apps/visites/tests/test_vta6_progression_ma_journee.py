@@ -34,6 +34,7 @@ from apps.crm.models import Lead
 from apps.roles.models import Role
 from apps.roles.permissions_registre import COMMERCIAL_TERRAIN_PERMISSIONS
 from apps.visites.models import VisiteTerrain
+from apps.visites.tests.test_visite_terrain import VisiteTerrainBase
 from authentication.models import Company
 
 User = get_user_model()
@@ -874,3 +875,21 @@ class GpsArriveeTests(VtaBase):
         visite.refresh_from_db()
         self.assertIsNone(visite.arrivee_le)
         self.assertIsNone(visite.arrivee_lat)
+
+
+class ListePointsTests(VisiteTerrainBase):
+    """AVIS331 (T2) — ici et non dans test_visite_terrain.py (≥ 2 000 lignes,
+    ne grossit plus) : la liste sert « N/M points »."""
+
+    def test_avis331_liste_sert_les_points_faits_sur_total(self):
+        """AVIS331 (T2) — la liste dit « N/M points » : mêmes nombres que
+        ``completude.faits`` / ``total`` de l'agrégat, jamais recalculés."""
+        visite_id = self.creer_visite()
+        ligne = self.api.get('/api/django/visites/visites/').data['results'][0]
+        agregat = self.api.get(f'/api/django/visites/visites/{visite_id}/').data
+        self.assertEqual(
+            (ligne['points_faits'], ligne['points_total']),
+            (agregat['completude']['faits'], agregat['completude']['total']))
+        self.assertEqual(ligne['manquants_count'],
+                         ligne['points_total'] - ligne['points_faits'])
+        self.assertGreater(ligne['points_total'], 0)
