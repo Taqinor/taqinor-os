@@ -603,6 +603,9 @@ Contre-visite `vérifie ACHT` du 01/11/2026 (dossier `docs/audits/2026-11-01-cha
 
 ### AVIS — L3 chantier
 
+
+
+
 ## DONE LOG
 - 2026-11-18 — ADRG148 — rejeu en direct PASS sur runner GitHub (docs/audits/acceptation/ADRG/2026-11-18-ed9668a67.md, run 44209948217), relu adversement ; vague claude/all-plans-loop-work-5l08a9 (PR #1461).
 - 2026-11-18 — ADRG149 — rejeu en direct PASS sur runner GitHub (docs/audits/acceptation/ADRG/2026-11-18-ed9668a67.md, run 44209948217), relu adversement ; vague claude/all-plans-loop-work-5l08a9 (PR #1461).

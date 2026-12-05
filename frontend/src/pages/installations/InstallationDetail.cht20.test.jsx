@@ -20,6 +20,15 @@ beforeAll(polyfillResizeObserver)
 
 const mocks = vi.hoisted(() => ({
   getReglementaire: vi.fn(),
+  getVisites: vi.fn(),
+  getVisite: vi.fn(),
+}))
+
+vi.mock('../../api/visitesApi', () => ({
+  default: {
+    getVisites: (...a) => mocks.getVisites(...a),
+    getVisite: (...a) => mocks.getVisite(...a),
+  },
 }))
 
 vi.mock('../../api/installationsApi', async () => ({
@@ -95,5 +104,40 @@ describe('InstallationDetail — « Autour de ce chantier » (CHT20)', () => {
     await waitFor(() => expect(
       screen.queryByRole('button', { name: /Dossier réglementaire/ }),
     ).toBeNull())
+  })
+})
+
+// AVIS16/AVIS17 — bloc « Visite technique » du chantier (feu vert, photos, mesures).
+describe('InstallationDetail — AVIS16 : visite technique du chantier', () => {
+  const AUTH = { role: 'admin', permissions: ['installation_gerer', 'visites_voir'] }
+
+  it('feu vert + vignettes par emplacement + mesures de la visite validée', async () => {
+    mocks.getVisites.mockResolvedValue({ data: [{
+      id: 88, statut: 'validee', statut_libelle: 'Validée (feu vert)', date_prevue: '2026-11-17',
+      heure_debut: '09:30', duree_minutes: 60, technicien: null, completude_pourcent: 100,
+      photos_count: 1, url: '/visites/88',
+    }] })
+    mocks.getVisite.mockResolvedValue({ data: {
+      checklist: [{ categorie: 'toiture', libelle: 'Toiture', slots: [{
+        code: 'toit_vue', libelle: 'Vue générale du toit',
+        photos: [{ id: 31, url: '/api/django/records/attachments/31/telecharger/', filename: 'toit-1.jpg' }],
+      }] }],
+      mesures: { toiture: { pente_deg: 15, orientation: 'sud', obstacles_notes: '' } },
+    } })
+    renderInstallationDetail(CHANTIER, AUTH)
+    await waitFor(() => expect(screen.getByTestId('visite-chantier-feu')).toHaveTextContent('Feu vert'))
+    expect(mocks.getVisites).toHaveBeenCalledWith({ installation: CHANTIER.id })
+    expect(mocks.getVisite).toHaveBeenCalledWith(88)
+    await waitFor(() => expect(screen.getByAltText('toit-1.jpg')).toBeInTheDocument())
+    expect(screen.getByText('pente deg')).toBeInTheDocument()
+    expect(screen.getByText('sud')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Ouvrir' })).toHaveAttribute('href', '/visites/88')
+  })
+
+  it('sans visite : état vide explicite', async () => {
+    mocks.getVisites.mockResolvedValue({ data: [] })
+    renderInstallationDetail(CHANTIER, AUTH)
+    await waitFor(() => expect(screen.getByText('Aucune visite technique pour ce chantier.')).toBeInTheDocument())
+    expect(mocks.getVisite).not.toHaveBeenCalled()
   })
 })
