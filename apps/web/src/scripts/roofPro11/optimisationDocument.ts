@@ -52,12 +52,8 @@ export function semerOptimisationDepuisDocument(json: unknown): ChoixOptimisatio
 export function ecrireOptimisationDansDocument(layout: unknown, relu?: Record<string, unknown> | null): boolean {
   const cible = layout as Record<string, unknown> | null | undefined;
   if (!cible || typeof cible !== 'object') return false;
-  ecrireMotifsDansDocument(cible, relu); // ACAL1970 — un pan inchangé garde le motif LU ; ACAL549 — clé `motifsPansVides`, même crochet d'écriture
   const choix = choixOptimisationCourant();
-  if (!choix) {
-    delete cible[CLE_OPTIMISATION];
-    return false;
-  }
-  cible[CLE_OPTIMISATION] = { ...choix };
-  return true;
+  if (choix) cible[CLE_OPTIMISATION] = { ...choix }; else delete cible[CLE_OPTIMISATION];
+  ecrireMotifsDansDocument(cible, relu); // ACAL1970 — un pan inchangé garde le motif LU ; ACAL549 — clé `motifsPansVides`, après l'objectif (le seuil y entre)
+  return choix != null;
 }
