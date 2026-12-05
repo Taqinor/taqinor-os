@@ -1,5 +1,5 @@
 {
-  "sha256": "7b2adde2a1bb37a7be554474cb85e65ae99e2da6386e1ef0c23f625bfe4e47d5",
+  "sha256": "c9a0c32df0ee4ee5d357b752138a5b6435d3169c6cf0409cf182583358784395",
   "cles": [
     "ref",
     "date",
@@ -121,7 +121,12 @@
     "validity_days",
     "delais",
     "devise",
-    "montants_tranches"
+    "montants_tranches",
+    "echeancier_option_signee",
+    "classe_par_role",
+    "phrases_pdf_2511",
+    "phrases_pdf_2611",
+    "visite_avant_signature"
   ],
   "sharelinks": 0
 }

@@ -169,3 +169,36 @@ particulier `golden/regles_calcul_origine.json` (raisonné inchangé : fixtures 
 brouillon, déjà ouvertes ; les deux fixtures acceptées sont résidentielles) et les goldens de
 conception agricole (`golden/conception/agr_pompe_*.json`, qui citent « marche à sec » : statut de
 leurs fixtures non vérifié).
+
+Lane `lot20/coupures-4` (05/12/2026) :
+
+- #3 `COUPURE_PDF_2511` — RETIRÉE (`phrases_pdf_2511_ouvertes` → `_ouvert_hors_signature_anterieure` ;
+  lecteurs inchangés : `drapeaux_pdf_2511` (builder), `conditions_commerciales.branche_echeancier`,
+  `etude_chiffrage.divergence_par_kwc`, gabarits résidentiel / agricole qui lisent le drapeau ; front : aucun).
+  Tests adaptés : `test_regles_calcul_nouveaux_rendus::test_d_acal_111_114_une_coupure_un_predicat_cas_ouvert`
+  (envoyé / accepté avant non signé : ouvert, drapeau posé ; signé électroniquement avant : fermé, aucune clé ;
+  signé après : ouvert) et `test_qjr666_premium_residentiel_options::test_drapeau_pose_par_le_builder_cas_ouvert_seulement`
+  (option acceptée d'un devis envoyé le 20/11 non signé : `echeancier_option_signee` posé ; signé avant : rien).
+  Ce que voit le client : le PDF d'un devis résidentiel ou agricole déjà envoyé prend la phrase sous la facture
+  recalculée, un titre sans numéro quand il n'a qu'une option, un échéancier d'une seule option quand une option
+  est acceptée, et le devis final de pompage perd « à vérifier ». Golden moteur `accepte_signe__*` : à recapturer
+  (Linux seulement).
+  Commit : 1af02e0a9.
+- #12 `COUPURE_PDF_2611` — RETIRÉE (`phrases_pdf_2611_ouvertes` → `_ouvert_hors_signature_anterieure` ;
+  lecteurs inchangés : `drapeaux_pdf_2611` (builder, `etude_restitution.economie_unique_ouverte`),
+  `rib_devis_final.drapeau_rib`, gabarits qui lisent `phrases_pdf_2611` ; front : aucun). Tests adaptés :
+  `test_regles_calcul_nouveaux_rendus::test_lot_8_une_coupure_un_drapeau_marches_dont_le_pdf_change`
+  (envoyé avant non signé : drapeau posé ; signé électroniquement avant : aucune clé ; signé après : posé),
+  `::test_t4_u1_009_rib_sous_echeancier_nouveaux_rendus_seulement` (le cas fermé est signé),
+  `::test_d_acal_102_phrases_profil_nouveaux_rendus` (l'industriel envoyé avant non signé porte aussi
+  `phrases_pdf_2611`) et `test_qjr157_facture_actuelle::test_le_predicat_suit_la_coupure_du_lot_8`.
+  Ce que voit le client : le PDF résidentiel d'un devis déjà envoyé imprime une seule économie « avec batterie »
+  (l'exemple chiffré de la facture avec solaire en dérive), la puce CGV « barème national de référence », et, en
+  industriel, la ligne courte des bases du calcul et le RIB sous l'échéancier du devis final. Golden moteur
+  `accepte_signe__*` : à recapturer (Linux seulement).
+  Commit : 56a84a31d.
+- Recapture golden `accepte_signe__*` (8 cas) — sous Linux, conteneur jetable `l5t-django:t0` + base
+  Postgres jetable dédiée (ni la pile de revue ni `test_erp_db`), `UPDATE_GOLDEN=1` sur
+  `test_moteur_golden_build_quote_data`. Diff relu fichier par fichier : seuls `sha256` et 5 clés ajoutées à
+  `cles` (`echeancier_option_signee`, `classe_par_role`, `phrases_pdf_2511`, `phrases_pdf_2611`,
+  `visite_avant_signature`) ; `sharelinks` inchangé. Les 96 autres cas : aucun changement de contenu.
