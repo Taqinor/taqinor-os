@@ -25,13 +25,18 @@ vi.mock('../../api/visitesApi', () => ({
 // compressImage est inopérant hors navigateur (pas de canvas) : on le neutralise
 // pour que le test porte sur le BRANCHEMENT, pas sur la recette de compression.
 vi.mock('../../ui/file-utils', () => ({ compressImage: vi.fn(async (f) => f) }))
+// AVIS301 — le refus applicatif d'un envoi marqué silencieux est montré par le branchement.
+vi.mock('../../lib/toast', async (importOriginal) => ({
+  ...(await importOriginal()), toastError: vi.fn(),
+}))
 
 import visitesApi from '../../api/visitesApi'
 import { compressImage } from '../../ui/file-utils'
+import { toastError } from '../../lib/toast'
 import {
   MODULE_VISITES, VISITE_OPS, enregistrerMesures, envoyerPhotoVisite,
   pointerJalon, enregistrerQualification, enregistrerRetourTerrain, terminerVisite,
-  installerVidageAuPremierPlan, viderFilesVisites,
+  installerVidageAuPremierPlan, viderFilesVisites, opsEnAttente, CONFIG_ENVOI_VISITE,
   etatSynchro, EtatSynchro, LIBELLE_SYNCHRO,
   demanderStockagePersistant, _oublierPersistance, sondeReseau, URL_SONDE,
   lireBrouillon, ecrireBrouillon, effacerBrouillon, compterFileVisites, phraseFileVisites,
@@ -41,7 +46,8 @@ import { CADRAGE_GENERIQUE, cadragePourEmplacement, emplacementSuivantManquant }
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import {
-  OFFLINE_MODULES, Outbox, getModuleOutbox, purgeModuleOutboxes, setModuleSender,
+  OFFLINE_MODULES, Outbox, getModuleOutbox, oublierFilesModules, purgeModuleOutboxes,
+  setModuleSender,
 } from '../../lib/offlineOutbox'
 import { createModuleOutboxStore } from '../../lib/offlineStore'
 import { binaryOutbox, BINARY_OPS } from '../installations/offline/fieldOutbox'
@@ -73,7 +79,7 @@ describe('VTA10 — branchement de l’app Visites sur la primitive offline', ()
     const res = await enregistrerMesures(7, 'local_onduleur', { largeur_mur_cm: 120 })
     expect(res.queued).toBe(false)
     expect(visitesApi.patchVisiteMesures).toHaveBeenCalledWith(
-      7, 'local_onduleur', { largeur_mur_cm: 120 })
+      7, 'local_onduleur', { largeur_mur_cm: 120 }, CONFIG_ENVOI_VISITE)
     expect(await getModuleOutbox(MODULE_VISITES).pending()).toHaveLength(0)
   })
 
@@ -217,9 +223,9 @@ describe('AVIS20 — fin de visite hors ligne', () => {
     await pointerJalon(7, 'demarrer_route', GPS)
     await pointerJalon(7, 'arriver')
     const fin = await terminerVisite('7')
-    expect(visitesApi.demarrerRouteVisite).toHaveBeenCalledWith(7, { gps: GPS })
-    expect(visitesApi.arriverVisite).toHaveBeenCalledWith(7)
-    expect(visitesApi.terminerVisite).toHaveBeenCalledWith('7')
+    expect(visitesApi.demarrerRouteVisite).toHaveBeenCalledWith(7, { gps: GPS }, CONFIG_ENVOI_VISITE)
+    expect(visitesApi.arriverVisite).toHaveBeenCalledWith(7, undefined, CONFIG_ENVOI_VISITE)
+    expect(visitesApi.terminerVisite).toHaveBeenCalledWith('7', CONFIG_ENVOI_VISITE)
     expect(fin).toEqual({ queued: false, data: { id: 7, statut: 'terminee' } })
     expect(await getModuleOutbox(MODULE_VISITES).pending()).toHaveLength(0)
   })
@@ -281,6 +287,137 @@ describe('AVIS20 — fin de visite hors ligne', () => {
     etat('visible')
     document.dispatchEvent(new Event('visibilitychange'))
     expect(vider).toHaveBeenCalledTimes(3)
+  })
+})
+
+/* AVIS49 — démarrage à FROID (T1-F1-012, P-AVIS-20) : la page se rouvre EN LIGNE,
+   aucune file n'est encore ouverte dans sa mémoire, les ops persistées doivent partir
+   au montage — et la page d'une visite doit pouvoir relire SES ops en attente. */
+describe('AVIS49 — file vidée à froid, ops en attente relues', () => {
+  beforeEach(async () => {
+    vi.clearAllMocks()
+    setModuleSender(null)
+    await purgeModuleOutboxes()
+    await binaryOutbox.clear()
+  })
+
+  // AVIS71 a remplacé la garde `navigator.onLine` (iOS ment dans les deux sens) : le
+  // vidage part à chaque installation ; sans réseau il échoue et les ops restent en file.
+  it('installation ⇒ un vidage immédiat, sans consulter navigator.onLine', () => {
+    const vider = vi.fn()
+    const enLigne = Object.getOwnPropertyDescriptor(window.navigator, 'onLine')
+    try {
+      const desinstaller = installerVidageAuPremierPlan({ vider, persister: vi.fn() })
+      expect(vider).toHaveBeenCalledTimes(1)
+      desinstaller()
+      Object.defineProperty(window.navigator, 'onLine', { configurable: true, get: () => false })
+      installerVidageAuPremierPlan({ vider, persister: vi.fn() })()
+      expect(vider).toHaveBeenCalledTimes(2)
+    } finally {
+      if (enLigne) Object.defineProperty(window.navigator, 'onLine', enLigne)
+      else delete window.navigator.onLine
+    }
+  })
+
+  it('page rouverte en ligne : les ops persistées partent au montage', async () => {
+    visitesApi.patchVisiteMesures.mockRejectedValue(erreurReseau())
+    visitesApi.terminerVisite.mockRejectedValue(erreurReseau())
+    await enregistrerMesures(49, 'toiture', { pente_deg: 15 })
+    await terminerVisite(49)
+    oublierFilesModules() // fermer → rouvrir : mémoire de la page vidée, magasin intact
+    const envoyes = []
+    setModuleSender(async (ops) => {
+      envoyes.push(...ops.map((o) => o.op_type))
+      return { results: ops.map((o) => ({ client_op_id: o.client_op_id, status: 'applied' })) }
+    })
+    const desinstaller = installerVidageAuPremierPlan()
+    await vi.waitFor(() => expect(envoyes).toEqual([VISITE_OPS.MESURES, VISITE_OPS.TERMINER]))
+    desinstaller()
+    oublierFilesModules()
+    expect(await getModuleOutbox(MODULE_VISITES).pending()).toHaveLength(0)
+  })
+
+  it('opsEnAttente(49) ne rend que les ops de la visite 49, état serveur compris', async () => {
+    visitesApi.updateVisite.mockRejectedValue(erreurReseau())
+    visitesApi.terminerVisite.mockRejectedValue(erreurReseau())
+    const r49 = await enregistrerRetourTerrain(49, 'Toit sain.')
+    await enregistrerRetourTerrain(50, 'Autre visite.')
+    const t49 = await terminerVisite('49')
+    await getModuleOutbox(MODULE_VISITES).store.update((cur) => cur.map((o) => (
+      o.client_op_id === t49.clientOpId ? { ...o, serverError: 'Il manque.' } : o)))
+    oublierFilesModules() // relu à froid aussi
+    expect(await opsEnAttente(49)).toEqual([
+      {
+        clientOpId: r49.clientOpId,
+        opType: VISITE_OPS.RETOUR_TERRAIN,
+        payload: { visite: 49, retour_terrain: 'Toit sain.' },
+        serverError: null,
+      },
+      {
+        clientOpId: t49.clientOpId,
+        opType: VISITE_OPS.TERMINER,
+        payload: { visite: 49 },
+        serverError: 'Il manque.',
+      },
+    ])
+    expect(await opsEnAttente('50')).toHaveLength(1)
+    expect(await opsEnAttente(51)).toEqual([])
+  })
+})
+
+/* AVIS301 — un envoi SANS réponse finale (délai dépassé, passerelle 502/503/504) part en
+   file avec UN seul message, celui de l'écran : l'appel est marqué pour que
+   l'intercepteur global ne toaste ni « connexion expirée » ni l'erreur de passerelle. */
+describe('AVIS301 — envoi expiré ou passerelle : en file, un seul message', () => {
+  const MARQUE = expect.objectContaining({ silencieuxExpiration: true, suppressErrorToast: true })
+  const expire = () => Object.assign(new Error('timeout of 20000ms exceeded'), {
+    code: 'ECONNABORTED', response: undefined,
+  })
+  const passerelle = (status) => Object.assign(new Error(`HTTP ${status}`), {
+    response: { status, data: '<html>Bad Gateway</html>' },
+  })
+
+  beforeEach(async () => {
+    vi.clearAllMocks()
+    await purgeModuleOutboxes()
+  })
+
+  for (const [cas, erreur] of [['504', () => passerelle(504)], ['ECONNABORTED', expire]]) {
+    it(`retour terrain sur ${cas} ⇒ en file, appel parti silencieux`, async () => {
+      visitesApi.updateVisite.mockRejectedValue(erreur())
+      const res = await enregistrerRetourTerrain(7, 'Toit sain.')
+      expect(res.queued).toBe(true)
+      expect(visitesApi.updateVisite).toHaveBeenCalledWith(7, { retour_terrain: 'Toit sain.' }, MARQUE)
+      const ops = await getModuleOutbox(MODULE_VISITES).pending()
+      expect(ops.map((o) => [o.client_op_id, o.op_type])).toEqual([
+        [res.clientOpId, VISITE_OPS.RETOUR_TERRAIN]])
+    })
+  }
+
+  it('chaque envoi de fin de visite part marqué (mesures, jalon, qualification, terminer)', async () => {
+    for (const m of ['patchVisiteMesures', 'arriverVisite', 'qualifierVisite', 'terminerVisite']) {
+      visitesApi[m].mockRejectedValue(passerelle(502))
+    }
+    const res = [
+      await enregistrerMesures(7, 'toiture', { pente_deg: 15 }),
+      await pointerJalon(7, 'arriver'),
+      await enregistrerQualification(7, { temperature: 'chaud' }),
+      await terminerVisite(7),
+    ]
+    expect(res.every((r) => r.queued)).toBe(true)
+    expect(visitesApi.patchVisiteMesures).toHaveBeenCalledWith(7, 'toiture', { pente_deg: 15 }, MARQUE)
+    expect(visitesApi.arriverVisite).toHaveBeenCalledWith(7, undefined, MARQUE)
+    expect(visitesApi.qualifierVisite).toHaveBeenCalledWith(7, { temperature: 'chaud' }, MARQUE)
+    expect(visitesApi.terminerVisite).toHaveBeenCalledWith(7, MARQUE)
+  })
+
+  it('erreur applicative 400 : relancée ET montrée (toast), jamais en file', async () => {
+    visitesApi.updateVisite.mockRejectedValue(Object.assign(new Error('Bad'), {
+      response: { status: 400, data: { detail: 'Visite déjà terminée.' } },
+    }))
+    await expect(enregistrerRetourTerrain(7, 'x')).rejects.toBeTruthy()
+    expect(await getModuleOutbox(MODULE_VISITES).pending()).toHaveLength(0)
+    expect(toastError).toHaveBeenCalledWith('Visite déjà terminée.')
   })
 })
 

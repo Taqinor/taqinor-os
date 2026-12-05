@@ -53,3 +53,11 @@ describe('ODY27 — recherche globale filtrée par app installée', () => {
     expect(screen.getByText('Lead Casablanca')).toBeInTheDocument()
   })
 })
+
+describe('AVIS338 — champ de recherche : surface suivant le thème', () => {
+  afterEach(() => cleanup())
+  it('le champ porte la classe de surface thémée (sombre en thème sombre)', () => {
+    renderSearch()
+    expect(screen.getByRole('combobox')).toHaveClass('gs-input-themed')
+  })
+})

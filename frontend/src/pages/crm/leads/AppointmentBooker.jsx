@@ -243,7 +243,7 @@ export default function AppointmentBooker({ leadId }) {
           aria-controls="appt-booker-form"
           onClick={() => setOpen(true)}
         >
-          + Planifier une visite
+          + Planifier un rendez-vous
         </Button>
       ) : (
         // LW6 — une balise `form` ici imbriquait un formulaire DANS le
@@ -256,7 +256,7 @@ export default function AppointmentBooker({ leadId }) {
         <div
           id="appt-booker-form"
           role="group"
-          aria-label="Planifier une visite"
+          aria-label="Planifier un rendez-vous"
           onKeyDown={(e) => {
             if (e.key === 'Enter' && e.target.tagName === 'INPUT' && !saving) {
               e.preventDefault()

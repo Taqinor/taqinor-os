@@ -49,7 +49,7 @@ function CarteGenerique({ carte, testId, className }) {
       {wa && (
         <a
           href={wa} target="_blank" rel="noopener noreferrer"
-          className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'mt-2.5 min-h-10')}
+          className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'mt-2.5 min-h-11')}
         >
           Ouvrir WhatsApp
         </a>
@@ -132,7 +132,7 @@ export function CarteProposition({ carte, index, carteIdx, variant = 'page' }) {
       {(etat === ETATS.A_CONFIRMER || enCours) && (
         <div className="mt-2.5 flex flex-wrap gap-2">
           <Button
-            size="sm" className="min-h-10 flex-1"
+            size="sm" className="min-h-11 flex-1"
             disabled={!carte.confirm_token || enCours} loading={enCours}
             onClick={() => dispatch(confirmAgentAction({ token: carte.confirm_token, index, carte: carteIdx }))}
           >
@@ -140,7 +140,7 @@ export function CarteProposition({ carte, index, carteIdx, variant = 'page' }) {
             Confirmer
           </Button>
           <Button
-            variant="outline" size="sm" className="min-h-10" disabled={enCours}
+            variant="outline" size="sm" className="min-h-11" disabled={enCours}
             onClick={() => dispatch(dismissProposal({ index, carte: carteIdx }))}
           >
             <X className="size-4" aria-hidden="true" />

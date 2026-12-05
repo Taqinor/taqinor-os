@@ -95,11 +95,11 @@ function EtatTraite({ traitee, onAnnuler, onSuivante, occupe, erreur }) {
         {traitee.geste === 'sauter' ? 'Sautée' : 'Fait'} — prochaine touche : {ligneProchaine(traitee.prochaine)}
       </p>
       <div className="mt-2 flex flex-wrap gap-2">
-        <Button variant="outline" size="sm" className="min-h-10" disabled={occupe} onClick={onAnnuler}>
+        <Button variant="outline" size="sm" className="min-h-11" disabled={occupe} onClick={onAnnuler}>
           <Undo2 className="size-4" aria-hidden="true" />
           Annuler
         </Button>
-        <Button size="sm" className="min-h-10" disabled={occupe} onClick={onSuivante}>
+        <Button size="sm" className="min-h-11" disabled={occupe} onClick={onSuivante}>
           Touche suivante
         </Button>
       </div>
@@ -304,7 +304,7 @@ export default function CarteTouche({ carte, index, carteIdx }) {
             onOuvrirMessage={ouvrirWhatsApp}
           />
           {messageTouche && touche.statut === 'a_faire' && (
-            <Button variant="ghost" size="sm" className="mt-1 min-h-10" onClick={() => setDialogue(touche)}>
+            <Button variant="ghost" size="sm" className="mt-1 min-h-11" onClick={() => setDialogue(touche)}>
               <Languages className="size-4" aria-hidden="true" />
               Langue et aperçu complet
             </Button>

@@ -306,8 +306,10 @@ class VisitesPourLeadTests(VisiteCadenceBase):
                          [recente.id, ancienne.id])
         self.assertEqual(
             sorted(lignes[0]),
-            ['commercial_nom', 'date_prevue', 'date_realisee', 'id', 'notes',
-             'retour_disponible', 'statut', 'statut_libelle'])
+            # AVIS320 — heure_debut, duree_minutes, url ajoutées (journal K10).
+            ['commercial_nom', 'date_prevue', 'date_realisee', 'duree_minutes',
+             'heure_debut', 'id', 'notes', 'retour_disponible', 'statut',
+             'statut_libelle', 'url'])
         # Visite non assignée → nom VIDE, jamais un « — » inventé.
         self.assertEqual(lignes[0]['commercial_nom'], '')
         self.assertIs(lignes[0]['retour_disponible'], False)

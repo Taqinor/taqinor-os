@@ -140,6 +140,27 @@ describe('VISCAD5 SectionVisite', () => {
     expect(screen.queryByTestId('visite-sans-devis')).toBeNull()
   })
 
+  // AVIS334 — ligne cliquable + créneau + avertissement lisible + RDV général distinct.
+  it('AVIS334 — chaque visite est un lien /visites/<id> qui dit son créneau', async () => {
+    const avecDevis = documentContrat('crm', 'lead_visites').exemple
+    crmApi.getLeadVisites.mockResolvedValue({ data: avecDevis })
+    render(<SectionVisite state={initState({ lead: { id: 1489 }, mode: 'edit' })} {...base} />)
+    await screen.findByText('Brouillon')
+    const lien = screen.getAllByTestId('section-visite-row')[0].closest('a')
+      || screen.getAllByTestId('section-visite-row')[0].querySelector('a')
+    expect(lien).toHaveAttribute('href', '/visites/12')
+    expect(lien).toHaveTextContent('15:00–16:00')
+  })
+
+  it('AVIS334 — avertissement en jeton text-warning-text ; RDV général nommé sans « Planifier une visite »', async () => {
+    const sansDevis = documentContrat('crm', 'lead_visites').exemple_sans_devis
+    crmApi.getLeadVisites.mockResolvedValue({ data: sansDevis })
+    render(<SectionVisite state={initState({ lead: { id: 1489 }, mode: 'edit' })} {...base} />)
+    const note = await screen.findByTestId('visite-sans-devis')
+    expect(note.querySelector('p').className).toMatch(/text-warning-text/)
+    expect(screen.getByText(/rendez-vous qui n.est pas une visite technique/)).toBeInTheDocument()
+  })
+
   it('en CRÉATION (pas de leadId) : ni liste de visites, ni disclosure RDV, aucun appel réseau', () => {
     render(
       <SectionVisite

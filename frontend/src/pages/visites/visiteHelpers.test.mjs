@@ -8,7 +8,7 @@ import assert from 'node:assert/strict'
 import {
   trierCategories, progressionPhotos, manquantsMesures, manquantsPhotos,
   whatsappUrl, mapsUrl, labelQualification, ligneQualification, QUALIFICATION_DEFAULTS,
-  MESURES_SCHEMA, schemaMesures, formDepuisValeurs, payloadDepuisForm,
+  MESURES_SCHEMA, schemaMesures, formDepuisValeurs, payloadDepuisForm, heureServeur,
 } from './visiteHelpers.js'
 
 const CHECKLIST = [
@@ -169,4 +169,55 @@ test('valeurVersPayload — un booléen requis jamais répondu part null', () =>
   const payload = payloadDepuisForm(schema, repondu)
   assert.equal(payload.local_abrite, true)
   assert.equal(payload.local_ventile, false)
+})
+
+test('AVIS328 — « non mesurable » coupe son champ ; la pompe se masque sur « Non » ; clés inchangées', () => {
+  const eau = MESURES_SCHEMA.point_eau
+  const rang = (cle) => eau.findIndex((c) => c.key === cle)
+  assert.equal(eau[rang('niveau_statique_m')].desactiveSi, 'niveau_non_mesurable')
+  assert.equal(eau[rang('debit_mesure_m3h')].desactiveSi, 'debit_non_mesurable')
+  assert.deepEqual(eau.map((c) => c.key).sort(), [
+    'bassin_volume_m3', 'debit_mesure_m3h', 'debit_methode', 'debit_non_mesurable', 'diametre_conduite_mm',
+    'diametre_tubage_mm', 'hauteur_refoulement_m', 'longueur_conduite_m', 'niveau_dynamique_m',
+    'niveau_non_mesurable', 'niveau_statique_m', 'profondeur_forage_m', 'source_eau',
+  ])
+  const pompe = MESURES_SCHEMA.pompe_existante
+  assert.deepEqual(pompe.map((c) => c.key), [
+    'pompe_presente', 'pompe_actuelle_type', 'pompe_actuelle_cv', 'pompe_actuelle_kw', 'tension_v', 'alimentation',
+  ])
+  for (const champ of pompe.slice(1)) assert.deepEqual(champ.masqueSi, ['pompe_presente', 'non'], champ.key)
+})
+
+test('AVIS328 (T2) — `aEffacer` : un champ qui vient de se masquer part à null une fois', () => {
+  const schema = MESURES_SCHEMA.pompe_existante
+  const out = payloadDepuisForm(schema, { pompe_presente: 'non', pompe_actuelle_cv: '' }, new Set(['pompe_actuelle_cv']))
+  assert.equal(out.pompe_actuelle_cv, null)
+  assert.equal(Object.hasOwn(out, 'tension_v'), false)
+})
+
+test('AVIS328 (T2) — un champ masqué (masqueSi) n’est pas envoyé, ni null ni son ancienne valeur', () => {
+  const schema = MESURES_SCHEMA.pompe_existante
+  const masque = payloadDepuisForm(schema, { pompe_presente: 'non', pompe_actuelle_cv: '5', tension_v: '380' })
+  assert.equal(masque.pompe_presente, false)
+  for (const cle of ['pompe_actuelle_type', 'pompe_actuelle_cv', 'pompe_actuelle_kw', 'tension_v', 'alimentation']) {
+    assert.equal(Object.hasOwn(masque, cle), false, `${cle} masqué ne doit pas partir`)
+  }
+  const visible = payloadDepuisForm(schema, { pompe_presente: 'oui', pompe_actuelle_cv: '5' })
+  assert.equal(visible.pompe_actuelle_cv, 5)
+  assert.equal(Object.hasOwn(visible, 'tension_v'), true)
+})
+test('AVIS47 (T2) — « En route depuis HH:MM » sort à l’heure de Casablanca, quel que soit le fuseau du poste', () => {
+  // Date d'été 2026 (Casablanca UTC+1 pour TOUTES les tzdata, avant comme après
+  // le décret 2.26.530) : le test ne dépend pas de la version ICU du poste.
+  const avant = process.env.TZ
+  try {
+    process.env.TZ = 'Europe/Paris'
+    assert.equal(heureServeur('2026-06-05T08:00:00+00:00'), '09:00')
+    process.env.TZ = 'America/New_York'
+    assert.equal(heureServeur('2026-06-05T08:00:00+00:00'), '09:00')
+    assert.equal(heureServeur(null), '')
+  } finally {
+    if (avant === undefined) delete process.env.TZ
+    else process.env.TZ = avant
+  }
 })

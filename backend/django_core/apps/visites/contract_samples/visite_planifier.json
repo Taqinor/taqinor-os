@@ -42,14 +42,16 @@
             "photos": [
               {
                 "id": 31,
-                "url": "/api/django/records/attachments/31/telecharger/",
+                "url": "/api/django/visites/visites/7/photos/31/fichier/?taille=vignette",
                 "filename": "toit-1.jpg",
                 "gps_lat": 33.5731,
                 "gps_lng": -7.5898,
                 "commentaire": "",
                 "a_refaire": false,
                 "motif_refaire": "",
-                "annotation": null
+                "url_originale": "/api/django/visites/visites/7/photos/31/fichier/?taille=originale",
+                "annotation": null,
+                "prise_le": "2026-12-05T10:12:00+01:00"
               }
             ],
             "photo_precedente": null
@@ -64,17 +66,53 @@
             "photos": [
               {
                 "id": 32,
-                "url": "/api/django/records/attachments/32/telecharger/",
+                "url": "/api/django/visites/visites/7/photos/32/fichier/?taille=vignette",
                 "filename": "obstacle-1.jpg",
                 "gps_lat": null,
                 "gps_lng": null,
                 "commentaire": "",
                 "a_refaire": true,
                 "motif_refaire": "Photo floue — reprendre l'antenne côté est.",
-                "annotation": null
+                "url_originale": "/api/django/visites/visites/7/photos/32/fichier/?taille=originale",
+                "annotation": null,
+                "prise_le": "2026-12-05T10:14:00+01:00"
               }
             ],
             "photo_precedente": null
+          }
+        ],
+        "champs": [
+          {
+            "code": "longueur_m",
+            "libelle": "Longueur de la zone utile (m)"
+          },
+          {
+            "code": "largeur_m",
+            "libelle": "Largeur de la zone utile (m)"
+          },
+          {
+            "code": "pente_deg",
+            "libelle": "Pente du toit (°)"
+          },
+          {
+            "code": "toit_plat",
+            "libelle": "Toit plat"
+          },
+          {
+            "code": "orientation",
+            "libelle": "Orientation du pan"
+          },
+          {
+            "code": "type_couverture",
+            "libelle": "Type de couverture"
+          },
+          {
+            "code": "etat_couverture",
+            "libelle": "État de la couverture"
+          },
+          {
+            "code": "obstacles_notes",
+            "libelle": "Notes sur les obstacles"
           }
         ]
       },
@@ -92,6 +130,20 @@
             "photos": [],
             "photo_precedente": null
           }
+        ],
+        "champs": [
+          {
+            "code": "calibre_disjoncteur_a",
+            "libelle": "Calibre du disjoncteur principal (A)"
+          },
+          {
+            "code": "type_alimentation",
+            "libelle": "Type d’alimentation"
+          },
+          {
+            "code": "emplacements_libres",
+            "libelle": "Emplacements libres au tableau"
+          }
         ]
       },
       {
@@ -107,6 +159,32 @@
             "etat": "manquant",
             "photos": [],
             "photo_precedente": null
+          }
+        ],
+        "champs": [
+          {
+            "code": "largeur_mur_cm",
+            "libelle": "Largeur du mur libre (cm)"
+          },
+          {
+            "code": "hauteur_mur_cm",
+            "libelle": "Hauteur du mur libre (cm)"
+          },
+          {
+            "code": "profondeur_degagement_cm",
+            "libelle": "Profondeur de dégagement devant le mur (cm)"
+          },
+          {
+            "code": "distance_tableau_m",
+            "libelle": "Distance jusqu’au tableau électrique (m)"
+          },
+          {
+            "code": "local_abrite",
+            "libelle": "Local abrité"
+          },
+          {
+            "code": "local_ventile",
+            "libelle": "Local ventilé"
           }
         ]
       },
@@ -124,6 +202,12 @@
             "photos": [],
             "photo_precedente": null
           }
+        ],
+        "champs": [
+          {
+            "code": "longueur_estimee_m",
+            "libelle": "Longueur estimée du cheminement (m)"
+          }
         ]
       },
       {
@@ -140,7 +224,8 @@
             "photos": [],
             "photo_precedente": null
           }
-        ]
+        ],
+        "champs": []
       }
     ],
     "mesures": {

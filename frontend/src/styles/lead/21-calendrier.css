@@ -106,6 +106,13 @@
   border-radius: 999px;
 }
 
+/* AVIS336 — en thème sombre `--cat-gold-soft` (brass-50, crème) restait clair :
+   la case du jour garde le fond sombre de la grille ; le liseré et la pastille
+   du numéro suffisent à la marquer. */
+.dark .cal-cell-today {
+  background: var(--card);
+}
+
 .cal-day-number {
   position: absolute;
   top: 4px;
@@ -325,19 +332,30 @@
   border: 1px solid var(--cp-chip-color);
   font-size: 0.8rem;
   background: var(--cp-chip-color);
-  color: var(--primary-foreground, #fff);
+  /* AVIS336 — `--primary-foreground` est le texte SOMBRE de la primary brass :
+     sur les accents foncés (nuit, azur, brass-600) il donnait sombre sur
+     sombre. Blanc par défaut en clair ; texte sombre sur les accents clairs
+     (warning, lune en clair ; tous en thème sombre). */
+  color: var(--cp-fg, #fff);
+}
+
+.cp-t-intervention,
+.cp-t-visite,
+.dark .cp-type-chip,
+.dark .cp-event {
+  --cp-fg: var(--warning-foreground, #1a1505);
 }
 
 .cp-type-chip-off {
   background: transparent;
-  color: var(--cp-chip-color);
+  color: var(--foreground);
 }
 
 .cp-type-dot {
   width: 8px;
   height: 8px;
   border-radius: 999px;
-  background: var(--primary-foreground, #fff);
+  background: var(--cp-fg, #fff);
 }
 
 .cp-type-chip-off .cp-type-dot {
@@ -357,13 +375,17 @@
    colonne déjà fourni par MonthGrid/CalendarView), fond de couleur pleine
    (type d'évènement) au lieu du fond carte + point des pastilles lead. */
 .cp-event {
-  color: var(--primary-foreground, #fff);
+  color: var(--cp-fg, #fff);
   border-radius: 4px;
   padding: 2px 6px;
   font-size: 0.72rem;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.cp-event-heure {
+  font-weight: 700;
 }
 
 /* Évènement passé (date < aujourd'hui) : atténué + bord d'alerte. */

@@ -19,9 +19,9 @@
 // terminer, ServiceTitan Field), en-tête compact (client, créneau, statut,
 // complétude %) et boutons rapides Appeler / Itinéraire / WhatsApp.
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
-  AlertTriangle, CheckCircle2, Clock, MessageCircle, Navigation, Phone,
+  AlertTriangle, CheckCircle2, Clock, MessageCircle, Navigation, Phone, X,
 } from 'lucide-react'
 import visitesApi from '../../api/visitesApi'
 import {
@@ -41,16 +41,27 @@ import { toast, useConfirmDialog } from '../../ui/confirm'
 import {
   trierCategories, progressionPhotos, titreVisite, estVisitePointEau, estVisiteCi,
   ETAT_SLOT_LABEL, ETAT_SLOT_TONE, STATUT_VISITE_LABEL,
-  libelleCreneau, etapeTerrain, ligneQualification, whatsappUrl, geoUrl, mapsUrl,
+  libelleCreneau, etapeTerrain, ligneQualification, geoUrl, mapsUrl,
+  finCreneau, heureServeur, schemaMesures, valeurReleve, trierParHeure,
+  libellesServis, estMasque, formDepuisValeurs,
 } from './visiteHelpers'
 import VisiteMesuresForm from './VisiteMesuresForm'
 import VisiteClientDevisPanel from './VisiteClientDevisPanel'
 import VisiteHistoriquePanel from './VisiteHistoriquePanel'
 import VisiteQualificationForm from './VisiteQualificationForm'
 import SignatureClientBloc from './SignatureClientBloc'
+import MessageVisiteDialog from '../../features/crm/relances/MessageVisiteDialog'
+import PreVisitePanel from './PreVisitePanel'
 import { PhotoAnnotee, PhotoAnnotationEditeur } from './PhotoAnnotation'
 import { openPdfBlob, openPdfInGesture } from '../../utils/pdfBlob'
 import { frenchError } from '../../lib/frenchError'
+
+// AVIS55 — sur mobile (≤ 768 px) la barre d'onglets de l'appli (`.bottom-tabbar`,
+// ~53 px + zone de sécurité iOS) occupe le bas de l'écran : les barres d'actions
+// de la visite se posent AU-DESSUS (z-index seul n'y suffit pas : le toucher
+// partait vers « Ma journée »). Le jeton `--tabbar-h` prime s'il est posé.
+const STATUTS_CLOS_VISITE = ['terminee', 'validee']
+const DECALAGE_TABBAR = 'max-[768px]:bottom-[calc(var(--tabbar-h,53px)+env(safe-area-inset-bottom,0px))]'
 
 // Une tuile photo — état/motif/guide TOUJOURS tels que renvoyés par le
 // serveur, jamais reformulés ici (RÈGLE fondateur : erreurs/motifs = texte
@@ -96,7 +107,9 @@ function SlotTile({
         majEnvoi(cle, { etat: 'appareil', clientOpId: res.clientOpId })
       } else {
         majEnvoi(cle, { etat: 'envoye' })
-        onChanged()
+        // AVIS57 — l'agrégat rendu par `POST …/photos/` est appliqué tel quel
+        // (état et compteur à jour sans relecture, qui échoue en réseau lent).
+        onChanged(res.data?.data)
       }
     } catch (err) {
       majEnvoi(cle, { etat: 'echec' })
@@ -115,12 +128,23 @@ function SlotTile({
     return envoyer(cle, file, geo)
   }
 
-  const supprimer = async (mediaId, filename) => {
+  const supprimer = async (mediaId, filename, p) => {
     // AERR106 — suppression DÉFINITIVE côté serveur : confirmation nommée
     // (pas d'« Annuler » différé : suppression dure).
     const ok = await confirmDelete({
       title: `Supprimer la photo « ${filename} » (${slot.libelle}) ?`,
-      description: 'Elle ne pourra pas être récupérée.',
+      description: (
+        <span className="flex items-center gap-3">
+          {p && (
+            <PhotoAnnotee
+              photo={p}
+              alt={`Photo — ${slot.libelle}`}
+              className="h-16 w-auto max-w-32 rounded-md border border-border"
+            />
+          )}
+          <span>{slot.libelle} — elle ne pourra pas être récupérée.</span>
+        </span>
+      ),
       confirmLabel: 'Supprimer',
       cancelLabel: 'Garder',
     })
@@ -138,12 +162,18 @@ function SlotTile({
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="text-sm font-medium">
-            {slot.libelle}{!slot.requis && <span className="text-muted-foreground"> (optionnel)</span>}
+            {slot.libelle}
           </p>
           {slot.guide && <p className="text-xs text-muted-foreground">{slot.guide}</p>}
+          {slot.min_photos > 1 && (
+            <p className="text-xs font-medium" data-testid={`slot-demande-${slot.code}`}>
+              {slot.min_photos} photos demandées — {slot.photos.length}/{slot.min_photos}
+            </p>
+          )}
         </div>
         <Badge tone={ETAT_SLOT_TONE[slot.etat] ?? 'neutral'} className="shrink-0">
-          {ETAT_SLOT_LABEL[slot.etat] ?? slot.etat}
+          {/* AVIS325 — un emplacement non requis encore vide est « Facultatif », jamais « Manquant ». */}
+          {!slot.requis && slot.etat === 'manquant' ? 'Facultatif' : (ETAT_SLOT_LABEL[slot.etat] ?? slot.etat)}
         </Badge>
       </div>
 
@@ -156,7 +186,7 @@ function SlotTile({
       {slot.photos.length > 0 && (
         <div className="mt-2 flex flex-wrap gap-2" aria-label={`Photos — ${slot.libelle}`}>
           {slot.photos.map((p) => (
-            <div key={p.id} className="relative">
+            <div key={p.id} className="flex flex-col items-center gap-1">
               {/* AVIS44 — toucher la vignette ouvre l'annotation ; la vignette
                   garde le cadrage de la photo pour que la couche tombe juste. */}
               <button
@@ -170,14 +200,24 @@ function SlotTile({
                   className="h-16 w-auto max-w-32 rounded-md border border-border"
                 />
               </button>
-              <button
-                type="button"
-                aria-label={`Supprimer la photo ${p.filename}`}
-                className="absolute -right-1.5 -top-1.5 grid size-5 place-items-center rounded-full bg-destructive text-[10px] text-destructive-foreground"
-                onClick={() => supprimer(p.id, p.filename)}
-              >
-                ×
-              </button>
+              {/* AVIS150 — envoyée par le client (pré-visite) : ne remplit pas l'emplacement. */}
+              {p.provenance === 'client' && (
+                <span className="rounded bg-foreground/75 px-1 text-center text-[10px] text-background">Client</span>
+              )}
+              {/* AVIS325 — icône discrète (zone tactile ≥ 48 px), absente en lecture seule.
+                  T2/E3 : SOUS la vignette (plus en absolu) — elle ne recouvre plus le centre du bouton « Annoter ». */}
+              {!lectureSeule && (
+                <button
+                  type="button"
+                  aria-label={`Supprimer la photo ${p.filename}`}
+                  className="grid size-12 place-items-center"
+                  onClick={() => supprimer(p.id, p.filename, p)}
+                >
+                  <span className="grid size-6 place-items-center rounded-full bg-background/80 text-muted-foreground shadow-sm">
+                    <X size={12} strokeWidth={2} aria-hidden="true" />
+                  </span>
+                </button>
+              )}
             </div>
           ))}
         </div>
@@ -215,7 +255,8 @@ function SlotTile({
         </ul>
       )}
 
-      {ouvert ? (
+      {/* AVIS326 (T2) — visite terminée : aucun moyen d'ajouter une photo, même caméra restée ouverte. */}
+      {ouvert && !lectureSeule ? (
         <div className="mt-2">
           {/* AVIS24 / AVIS61 — photo avant / après : la photo du même emplacement à la
               visite PRÉCÉDENTE du lead (`slot.photo_precedente`) en calque
@@ -253,7 +294,7 @@ function SlotTile({
             </Button>
           )}
         </div>
-      ) : (
+      ) : !lectureSeule && (
         <Button
           type="button" variant="outline" className="mt-2 min-h-12"
           onClick={() => setOuvert(true)}
@@ -265,7 +306,72 @@ function SlotTile({
   )
 }
 
+// AVIS326 — une valeur saisie, lisible (« 10 m », « 20° », « Sud », « Oui ») ;
+// vide → « — ». Les champs de type pièce/liste ne sont pas relus ligne à ligne.
+function lignesValeurs(c, visite) {
+  const valeurs = visite.mesures?.[c.categorie] ?? {}
+  const schema = schemaMesures(c.categorie, visite.gabarit)
+  const form = formDepuisValeurs(schema, valeurs)
+  // AVIS53 — le libellé SERVI (checklist[].champs[]) prime : Vérifier dit le même nom que
+  // le formulaire et la liste « Il manque encore ».
+  const servis = libellesServis(c)
+  // AVIS328 (T2) — un champ masqué (« pas de pompe ») n'est pas relu ; la question Oui/Non l'est.
+  return schema
+    .filter((ch) => ['number', 'text', 'bool', 'select', 'tribool'].includes(ch.type) && !estMasque(ch, form))
+    .map((ch) => {
+      const v = valeurs[ch.key]
+      let texte
+      if (v === null || v === undefined || v === '') texte = '—'
+      else if (ch.type === 'bool' || ch.type === 'tribool') texte = (v === true || v === 'oui') ? 'Oui' : 'Non'
+      else if (ch.type === 'select') texte = ch.options?.find((o) => o.value === v)?.label ?? String(v)
+      else texte = valeurReleve(v, ch.unite === '°' ? '' : ch.unite) + (ch.unite === '°' ? '°' : '')
+      return { cle: ch.key, texte: `${servis[ch.key] ?? ch.label} : ${texte}` }
+    })
+}
+
+const PHRASE_CORRECTION = 'Pour corriger, le bureau d’études doit vous renvoyer la visite.'
+
+// AVIS325 — avancement d'une section, DÉRIVÉ des valeurs servies : points =
+// emplacements requis + mesures renseignées + mesures manquantes ; faits =
+// points − manquants SERVEUR de la catégorie. « ✓ » quand le serveur n'en liste aucun.
+function avancementSection(c, visite) {
+  const manquants = (visite.completude?.manquants ?? []).filter((m) => m.categorie === c.categorie)
+  if (manquants.length === 0) return '✓'
+  const vides = (v) => v === null || v === undefined || v === '' || (Array.isArray(v) && v.length === 0)
+  const renseignees = Object.values(visite.mesures?.[c.categorie] ?? {}).filter((v) => !vides(v)).length
+  const total = c.slots.filter((sl) => sl.requis).length
+    + renseignees + manquants.filter((m) => m.type === 'mesure').length
+  return `${Math.max(total - manquants.length, 0)}/${Math.max(total, manquants.length)}`
+}
+
+// AVIS324 — les liens servis par `liens` (lead, fiche client, devis) ; un lien
+// absent n'est pas affiché (le serveur ne sert pas `devis` sans droit).
+function LiensVisite({ liens, lead }) {
+  const idLead = liens?.lead?.id ?? lead
+  const devis = Array.isArray(liens?.devis) ? liens.devis : []
+  if (!liens || (!idLead && !liens.client && devis.length === 0)) return null
+  const lien = 'inline-flex min-h-12 items-center text-sm font-medium text-foreground underline'
+  return (
+    <p className="mb-3 flex flex-wrap gap-x-4" data-testid="visite-liens">
+      {idLead && <Link className={lien} to={`/crm/leads/${idLead}`}>Lead</Link>}
+      {liens.client?.id && <Link className={lien} to={`/crm?id=${liens.client.id}`}>Fiche client</Link>}
+      {devis.map((d) => (
+        <Link key={d.id} className={lien} to={`/ventes/devis?devis=${d.id}`}>
+          {devis.length > 1 ? `Devis ${d.reference}` : 'Devis'}
+        </Link>
+      ))}
+    </p>
+  )
+}
+
+// AVIS326 — « Visite suivante » change seulement l'id de l'URL : la clé remonte
+// tout l'état (retour terrain, onglet, fin de visite) au lieu de le garder d'une visite à l'autre.
 export default function VisiteWizardPage() {
+  const { id } = useParams()
+  return <VisiteWizard key={id} />
+}
+
+function VisiteWizard() {
   const { id } = useParams()
   const navigate = useNavigate()
   const [visite, setVisite] = useState(null)
@@ -293,6 +399,11 @@ export default function VisiteWizardPage() {
   // AVIS21 — état de synchro du retour terrain et de la qualification.
   const [retourSynchro, setRetourSynchro] = useState(null)
   const [qualifSynchro, setQualifSynchro] = useState(null)
+  // AVIS56 (D-VIS-3) — type du message client ouvert (null = dialogue fermé).
+  const [messageType, setMessageType] = useState(null)
+  // AVIS326 — écran de fin après « Terminer » réussi en ligne : `{suivante}`
+  // (visite suivante de la journée ou null).
+  const [fin, setFin] = useState(null)
 
   const recharger = useCallback(() => {
     visitesApi.getVisite(id)
@@ -318,6 +429,18 @@ export default function VisiteWizardPage() {
   }, [id])
 
   useEffect(() => { recharger() }, [recharger])
+
+  // AVIS57 — un agrégat complet rendu par le serveur remplace l'état ; sinon
+  // (suppression, réponse sans forme d'agrégat) on relit.
+  const appliquerAgregat = useCallback((data) => {
+    if (data && Array.isArray(data.checklist)) {
+      visiteRef.current = data
+      setPasAJour(false)
+      setVisite(data)
+    } else {
+      recharger()
+    }
+  }, [recharger])
 
   // AVIS20 — la file se vide au retour au premier plan / du réseau.
   useEffect(() => installerVidageAuPremierPlan(), [])
@@ -376,6 +499,17 @@ export default function VisiteWizardPage() {
     })
   }
 
+  // AVIS325 — un manquant touché ouvre sa section et fait défiler jusqu'à l'élément.
+  const aller = (m) => {
+    if (m.categorie) setCategorieActive(m.categorie)
+    window.requestAnimationFrame?.(() => {
+      const cible = (m.type === 'mesure' && document.getElementById(`visite-mesure-${m.categorie}-${m.code}`))
+        || document.querySelector(`[data-testid="visite-slot-${m.code}"]`)
+        || document.getElementById('visite-sections')
+      cible?.scrollIntoView?.({ block: 'center' })
+    })
+  }
+
   // AVIS22 — « Modifier » de la page Vérifier : retour sur la section visée.
   const modifier = (cible) => {
     setVerifier(false)
@@ -400,9 +534,16 @@ export default function VisiteWizardPage() {
         setTermineeEnFile(res.clientOpId)
         toast.success('Visite terminée sur l’appareil — elle partira au bureau d’études au retour du réseau.')
       } else {
-        setVisite(res.data)
+        // AVIS326 — l'agrégat est RELU : `modifiable: false` vient du serveur,
+        // plus aucun « Enregistrer » qui répondrait 400.
+        let relue = null
+        try { relue = (await visitesApi.getVisite(id)).data } catch { relue = null }
+        const finale = relue ?? { ...res.data, modifiable: false }
+        visiteRef.current = finale
+        setVisite(finale)
         setVerifier(false)
-        toast.success('Visite terminée — envoyée au bureau d’études.')
+        setSlotOuvert(null)
+        setFin({ suivante: await visiteSuivante() })
       }
     } catch (err) {
       const data = err?.response?.data
@@ -414,6 +555,18 @@ export default function VisiteWizardPage() {
       recharger()
     } finally {
       setTerminant(false)
+    }
+  }
+
+  // AVIS326 — la visite suivante de la journée (première non terminée, par heure).
+  const visiteSuivante = async () => {
+    try {
+      const res = await visitesApi.getMaJournee()
+      const prochaine = trierParHeure(res?.data?.visites ?? []).find(
+        (v) => String(v.id) !== String(id) && !['terminee', 'validee', 'annulee'].includes(v.statut))
+      return prochaine ?? null
+    } catch {
+      return null
     }
   }
 
@@ -436,7 +589,8 @@ export default function VisiteWizardPage() {
 
   const categories = trierCategories(visite.checklist)
   const { done, total } = progressionPhotos(visite.checklist)
-  const lectureSeule = !visite.modifiable
+  // AVIS326 — une visite terminée est en lecture seule même si le serveur dit encore modifiable.
+  const lectureSeule = !visite.modifiable || visite.statut === 'terminee'
   const etape = termineeEnFile ? null : etapeTerrain(visite, jalonsLocaux)
   const complet = !!visite.completude?.complet
   const manquants = visite.completude?.manquants ?? []
@@ -446,18 +600,31 @@ export default function VisiteWizardPage() {
   const nomClient = visite.client_panel?.lead_nom || visite.liens?.lead?.nom || ''
   const cp = visite.client_panel ?? {}
   const tel = cp.telephone || ''
-  const wa = whatsappUrl(cp.whatsapp || cp.telephone)
+  // AVIS56 — un toucher ouvre les messages RÉDIGÉS par le serveur (FR/darija,
+  // journalisés), jamais un wa.me nu ; sans numéro, aucun bouton.
+  const joignable = !!(cp.whatsapp || cp.telephone)
+  const terminee = !!termineeEnFile || STATUTS_CLOS_VISITE.includes(visite.statut)
+  const typeWhatsapp = terminee ? 'compte_rendu' : 'confirmation'
   const itineraire = geoUrl(cp.gps_lat, cp.gps_lng, nomClient) || mapsUrl(cp.gps_lat, cp.gps_lng)
-  const libelleStatut = STATUT_VISITE_LABEL[visite.statut] ?? visite.statut
-  const lienRapide = 'inline-flex min-h-12 flex-1 items-center justify-center gap-1.5 rounded-md border border-border px-3 text-sm font-medium'
+  // AVIS324 — où j'en suis : « Prévue · 09:00–10:00 », « En route depuis 13:26 »
+  // (heure SERVEUR), jamais « Brouillon » ; les autres statuts : libellé commun.
+  let libelleStatut = STATUT_VISITE_LABEL[visite.statut] ?? visite.statut
+  if (visite.statut === 'brouillon') {
+    const heureRoute = heureServeur(visite.en_route_le)
+    const debut = visite.heure_debut ? String(visite.heure_debut).slice(0, 5) : ''
+    const fin = debut ? finCreneau(debut, visite.duree_minutes) : ''
+    if (visite.en_route_le) libelleStatut = heureRoute ? `En route depuis ${heureRoute}` : 'En route'
+    else if (jalonsLocaux.route) libelleStatut = 'En route'
+    else libelleStatut = debut ? `Prévue · ${debut}${fin ? `–${fin}` : ''}` : 'Prévue'
+  }
+  const sousTitre = estVisitePointEau(visite) || estVisiteCi(visite) ? titre : 'Visite de toiture'
+  const lienRapide = 'inline-flex min-h-12 flex-1 items-center justify-center gap-1.5 rounded-md border border-border px-3 text-sm font-medium text-foreground'
 
   return (
-    <div className="page max-w-[820px] pb-28">
+    <div className="page max-w-[820px] pb-28 max-[768px]:pb-[calc(var(--tabbar-h,53px)+8rem)]">
       <PageHeader
-        title={titre}
-        subtitle={(estVisitePointEau(visite) || estVisiteCi(visite))
-          ? `${visite.client_panel?.lead_nom ?? `Visite #${visite.id}`} — ${libelleStatut}`
-          : libelleStatut}
+        title={nomClient || titre}
+        subtitle={sousTitre}
         actions={<Button type="button" variant="ghost" onClick={() => navigate('/visites')}>Retour</Button>}
       />
       <EtatFileVisites className="mb-3" />
@@ -467,9 +634,6 @@ export default function VisiteWizardPage() {
       <Card className="mb-3 space-y-2 p-3" data-testid="visite-entete">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            {nomClient && nomClient !== titre && (
-              <p className="truncate text-sm font-medium">{nomClient}</p>
-            )}
             <p className="flex items-center gap-1 text-sm text-muted-foreground" data-testid="visite-creneau">
               <Clock size={14} strokeWidth={1.75} aria-hidden="true" className="shrink-0" />
               <span>
@@ -481,11 +645,11 @@ export default function VisiteWizardPage() {
           <div className="flex shrink-0 flex-col items-end gap-1">
             <Badge tone="neutral">{libelleStatut}</Badge>
             {typeof pourcent === 'number' && (
-              <span className="text-xs font-medium" data-testid="visite-pourcent">{pourcent} % complète</span>
+              <span className="text-xs font-medium" data-testid="visite-pourcent">Visite complète à {pourcent} %</span>
             )}
           </div>
         </div>
-        {(tel || itineraire || wa) && (
+        {(tel || itineraire || joignable) && (
           <div className="flex flex-wrap gap-2">
             {tel && (
               <a href={`tel:${tel}`} className={lienRapide}>
@@ -497,18 +661,22 @@ export default function VisiteWizardPage() {
                 <Navigation size={16} strokeWidth={1.75} aria-hidden="true" />Itinéraire
               </a>
             )}
-            {wa && (
-              <a href={wa} target="_blank" rel="noreferrer" className={lienRapide}>
+            {joignable && (
+              <button type="button" className={lienRapide} onClick={() => setMessageType(typeWhatsapp)}>
                 <MessageCircle size={16} strokeWidth={1.75} aria-hidden="true" />WhatsApp
-              </a>
+              </button>
             )}
           </div>
         )}
-        {/* AVIS31 — le compte rendu de visite (PDF sans aucun prix). */}
-        <Button type="button" variant="outline" className="min-h-12 w-full" onClick={ouvrirCompteRendu}>
-          Compte rendu PDF
-        </Button>
+        {/* AVIS31 — le compte rendu de visite (PDF sans aucun prix) ; AVIS324 :
+            seulement une fois la visite terminée. */}
+        {terminee && (
+          <Button type="button" variant="outline" className="min-h-12 w-full" onClick={ouvrirCompteRendu}>
+            Compte rendu PDF
+          </Button>
+        )}
       </Card>
+      <LiensVisite liens={visite.liens} lead={visite.lead} />
 
       {pasAJour && (
         <div role="status" data-testid="visite-pas-a-jour" className="mb-3 flex flex-wrap items-center gap-2">
@@ -517,9 +685,35 @@ export default function VisiteWizardPage() {
         </div>
       )}
 
-      {lectureSeule && visite.raison_lecture_seule && (
+      {fin && (
+        <section
+          className="mb-3 space-y-3 rounded-lg border border-border bg-card p-4" data-testid="visite-fin"
+          aria-labelledby="visite-fin-titre"
+        >
+          <h2 id="visite-fin-titre" className="text-lg font-semibold">Visite envoyée au bureau d’études</h2>
+          {fin.suivante ? (
+            <>
+              <p className="text-sm">
+                Visite suivante : {fin.suivante.lead_nom}
+                {fin.suivante.heure_debut ? ` · ${String(fin.suivante.heure_debut).slice(0, 5)}` : ''}
+              </p>
+              <Button type="button" className="min-h-14 w-full" onClick={() => { setFin(null); navigate(`/visites/${fin.suivante.id}`) }}>
+                Visite suivante
+              </Button>
+            </>
+          ) : null}
+          <Button
+            type="button" variant={fin.suivante ? 'outline' : 'default'} className="min-h-12 w-full"
+            onClick={() => navigate('/visites')}
+          >
+            Retour à ma journée
+          </Button>
+        </section>
+      )}
+
+      {lectureSeule && (visite.raison_lecture_seule || terminee) && (
         <p role="status" className="mb-3 rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
-          {visite.raison_lecture_seule}
+          {visite.raison_lecture_seule || PHRASE_CORRECTION}
         </p>
       )}
 
@@ -537,6 +731,9 @@ export default function VisiteWizardPage() {
                   <div className="min-w-0">
                     <dt className="text-sm font-medium">{c.libelle}</dt>
                     <dd className="mt-0.5 text-sm">
+                      <ul className="mb-1 space-y-0.5 text-muted-foreground">
+                        {lignesValeurs(c, visite).map((l) => <li key={l.cle}>{l.texte}</li>)}
+                      </ul>
                       {siens.length === 0 ? (
                         <span className="inline-flex items-center gap-1">
                           <CheckCircle2 size={14} strokeWidth={1.75} aria-hidden="true" />Complet
@@ -584,7 +781,19 @@ export default function VisiteWizardPage() {
             <div className="flex items-start justify-between gap-3 p-3" data-testid="verifier-retour">
               <div className="min-w-0">
                 <dt className="text-sm font-medium">Retour terrain</dt>
-                <dd className="mt-0.5 whitespace-pre-line text-sm">{(retour ?? '').trim() || 'Vide'}</dd>
+                {/* AVIS58 — le texte SERVI (ou en file), jamais le seul texte tapé :
+                    un envoi en échec ne se présente pas comme enregistré. */}
+                <dd className="mt-0.5 whitespace-pre-line text-sm">{(visite.retour_terrain ?? '').trim() || 'Vide'}</dd>
+                {retourSynchro && (
+                  <EtatSynchro
+                    className="mt-1"
+                    libelle="Retour terrain"
+                    {...retourSynchro}
+                    onReessayer={retourSynchro.clientOpId
+                      ? undefined
+                      : () => enregistrerRetour().catch(() => undefined)}
+                  />
+                )}
               </div>
               <Button
                 type="button" variant="link" className="min-h-12 shrink-0"
@@ -611,20 +820,32 @@ export default function VisiteWizardPage() {
 
       <div hidden={verifier} id="visite-corps">
         <div className="mb-3">
-          <ChecklistProgress done={done} total={total} noun="photo" />
+          <ChecklistProgress done={done} total={total} noun="photo" show="count" />
         </div>
 
-        <VisiteClientDevisPanel clientPanel={visite.client_panel} devis={visite.devis} />
+        <VisiteClientDevisPanel
+          clientPanel={visite.client_panel} devis={visite.devis}
+          onWhatsapp={() => setMessageType(typeWhatsapp)}
+          sansContact
+        />
         {/* VTA11 — ce que ce client a DÉJÀ eu comme visites, en lecture seule. */}
         <VisiteHistoriquePanel leadId={visite.lead} visiteCouranteId={visite.id} />
+        {/* AVIS150 — pré-visite à distance : lien client + ses photos et réponses. */}
+        <PreVisitePanel visiteId={visite.id} statut={visite.statut} />
 
         <Tabs value={categorieActive} onValueChange={setCategorieActive} className="mt-3" id="visite-sections">
-          <TabsList className="flex-wrap">
+          {/* AVIS325 — une seule ligne défilante ; chaque section dit son avancement en texte. */}
+          <TabsList className="max-w-full flex-nowrap justify-start overflow-x-auto">
             {categories.map((c) => (
-              <TabsTrigger key={c.categorie} value={c.categorie}>{c.libelle}</TabsTrigger>
+              <TabsTrigger
+                key={c.categorie} value={c.categorie} aria-label={c.libelle}
+                className="min-h-12 shrink-0 whitespace-nowrap"
+              >
+                {c.libelle} {avancementSection(c, visite)}
+              </TabsTrigger>
             ))}
           </TabsList>
-          {categories.map((c) => (
+          {categories.map((c, ic) => (
             // ACVI57 — monté même inactif (patron VX105) : la saisie non enregistrée
             // survit au changement d'onglet.
             <TabsContent key={c.categorie} value={c.categorie} forceMount hidden={categorieActive !== c.categorie} className="space-y-3 pt-3">
@@ -632,7 +853,7 @@ export default function VisiteWizardPage() {
                 const prochain = emplacementSuivantManquant(categories, slot.code)
                 return (
                   <SlotTile
-                    key={slot.code} visiteId={id} slot={slot} onChanged={recharger}
+                    key={slot.code} visiteId={id} slot={slot} onChanged={appliquerAgregat}
                     ouvert={slotOuvert === slot.code}
                     setOuvert={(v) => setSlotOuvert(v ? slot.code : null)}
                     suivant={prochain?.libelle ?? null}
@@ -649,6 +870,7 @@ export default function VisiteWizardPage() {
                 gabarit={visite.gabarit}
                 nonReleves={visite._non_releves}
                 declare={visite.declare?.[c.categorie]}
+                libelles={libellesServis(c)}
                 baseUpdatedAt={visite.updated_at}
                 lectureSeule={lectureSeule}
                 onSaved={recharger}
@@ -656,8 +878,21 @@ export default function VisiteWizardPage() {
               {/* VT11 — calage du toit réaliste : n'a de sens que sur la
                   catégorie toiture, une fois au moins une photo prise. */}
               {c.categorie === 'toiture' && c.slots.some((s) => s.photos.length > 0) && (
-                <Button type="button" variant="outline" onClick={() => navigate(`/visites/${id}/calage`)}>
-                  Calage du toit
+                <div>
+                  <Button type="button" variant="outline" className="min-h-12" onClick={() => navigate(`/visites/${id}/calage`)}>
+                    Calage du toit
+                  </Button>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Facultatif — aide le bureau d’études à placer les panneaux
+                  </p>
+                </div>
+              )}
+              {categories[ic + 1] && (
+                <Button
+                  type="button" variant="outline" className="min-h-12 w-full"
+                  onClick={() => { setCategorieActive(categories[ic + 1].categorie) }}
+                >
+                  Section suivante : {categories[ic + 1].libelle}
                 </Button>
               )}
             </TabsContent>
@@ -669,7 +904,11 @@ export default function VisiteWizardPage() {
             <p className="font-medium">Il manque encore :</p>
             <ul className="mt-1 list-disc pl-5">
               {manquants.map((m, i) => (
-                <li key={`${m.type}-${m.categorie}-${m.code ?? i}`}>{m.libelle}</li>
+                <li key={`${m.type}-${m.categorie}-${m.code ?? i}`}>
+                  <button type="button" className="min-h-12 text-left underline" onClick={() => aller(m)}>
+                    {m.libelle}
+                  </button>
+                </li>
               ))}
             </ul>
           </div>
@@ -720,9 +959,16 @@ export default function VisiteWizardPage() {
         )}
       </div>
 
+      {joignable && visite.lead && (
+        <MessageVisiteDialog
+          leadId={visite.lead} visiteId={visite.id} type={messageType ?? typeWhatsapp}
+          open={messageType !== null} onOpenChange={(o) => { if (!o) setMessageType(null) }}
+        />
+      )}
+
       {!lectureSeule && termineeEnFile && (
         <div
-          className="fixed inset-x-0 bottom-0 z-[var(--z-sticky-raised)] space-y-1 border-t border-border bg-background p-3 text-sm"
+          className={`fixed inset-x-0 bottom-0 ${DECALAGE_TABBAR} z-[var(--z-sticky-raised)] space-y-1 border-t border-border bg-background p-3 text-sm`}
           data-testid="visite-terminee-en-file"
         >
           <p>Visite terminée sur l’appareil — elle partira au bureau d’études au retour du réseau.</p>
@@ -735,7 +981,7 @@ export default function VisiteWizardPage() {
         // Rejeu CSV11 (390 px) : la barre d'onglets de l'app (`--z-sticky`)
         // peinte par-dessus avalait l'action — elle prime (cran `.gen-actions-sticky`, MB6).
         <div
-          className="fixed inset-x-0 bottom-0 z-[var(--z-sticky-raised)] space-y-2 border-t border-border bg-background p-3"
+          className={`fixed inset-x-0 bottom-0 ${DECALAGE_TABBAR} z-[var(--z-sticky-raised)] space-y-2 border-t border-border bg-background p-3`}
           data-testid="visite-barre-terminer"
           data-etape={verifier ? 'verifier' : etape}
         >
@@ -768,9 +1014,16 @@ export default function VisiteWizardPage() {
               </Button>
             </div>
           ) : etape === 'arrivee' ? (
-            <Button type="button" className="min-h-14 w-full" disabled={jalonEnVol} onClick={() => progresser('arrivee')}>
-              Arrivé
-            </Button>
+            <div className="flex gap-2">
+              <Button type="button" className="min-h-14 flex-1" disabled={jalonEnVol} onClick={() => progresser('arrivee')}>
+                Arrivé
+              </Button>
+              {joignable && (
+                <Button type="button" variant="outline" className="min-h-14" onClick={() => setMessageType('en_route')}>
+                  Prévenir le client
+                </Button>
+              )}
+            </div>
           ) : complet ? (
             <Button type="button" className="min-h-14 w-full" onClick={() => setVerifier(true)}>
               Vérifier et terminer

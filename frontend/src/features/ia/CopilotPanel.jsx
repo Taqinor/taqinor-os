@@ -237,7 +237,7 @@ export default function CopilotPanel() {
               : 'Posez une question sur vos données — réponses en temps réel.'}
           </SheetDescription>
           <Button
-            variant="outline" size="sm" className="min-h-10 self-start"
+            variant="outline" size="sm" className="min-h-11 self-start"
             onClick={() => setSignalement((v) => (v == null ? '' : null))}
           >
             <Bug className="size-4" aria-hidden="true" />
@@ -252,7 +252,7 @@ export default function CopilotPanel() {
               placeholder="Que faisiez-vous quand ça s’est mal passé ?"
               aria-label="Que faisiez-vous ?"
             />
-            <Button size="sm" className="min-h-10" disabled={!signalement.trim() || agentLoading} onClick={envoyerSignalement}>
+            <Button size="sm" className="min-h-11" disabled={!signalement.trim() || agentLoading} onClick={envoyerSignalement}>
               Envoyer le signalement
             </Button>
           </div>

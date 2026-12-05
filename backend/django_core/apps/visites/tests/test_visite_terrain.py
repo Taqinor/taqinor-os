@@ -1398,7 +1398,10 @@ class SchemaVisitesPublieTests(SimpleTestCase):
         self.assertEqual(
             set(ligne['properties']),
             {'id', 'lead', 'lead_nom', 'ville', 'statut', 'date_prevue',
-             'complet', 'manquants_count'})
+             'complet', 'manquants_count',
+             # AVIS320 — créneau, technicien, complétude chiffrée.
+             'heure_debut', 'duree_minutes', 'technicien',
+             'completude_pourcent', 'points_faits', 'points_total'})
 
     def test_le_put_publie_l_entete(self):
         entete = self._composant(self._reponse('put', 'visites/{id}/'))
@@ -1988,7 +1991,7 @@ class CompteRenduVisiteTests(VisiteTerrainBase):
         html = html_compte_rendu(visite)
         for attendu in ('Compte rendu de visite technique', 'Karim Bennani',
                         '10/12/2026 · 09:30–10:30', 'Tableau ouvert',
-                        'Longueur de la zone utile (m)', '12.5',
+                        'Longueur de la zone utile (m)', '12,5',
                         'Devis à modifier',
                         'Signature du client', 'data:image/png;base64,'):
             self.assertIn(attendu, html)

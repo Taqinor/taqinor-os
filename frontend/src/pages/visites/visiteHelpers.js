@@ -12,6 +12,11 @@ import { todayLocalIso } from '../../lib/dateLocale.js'
 
 // Schéma d'affichage des mesures par catégorie — clé → {label, unite, type}.
 // `type` pilote le rendu du champ : 'number' | 'text' | 'bool' | 'select'.
+// AVIS328 — `masqueSi: [clé, valeur]` masque un champ sans objet ; `desactiveSi:
+// clé` le coupe (et le vide) quand la case `clé` est cochée, affichée juste avant ; `groupe` réunit des
+// champs en UNE question ; `conversion` affiche l'équivalent, jamais écrit.
+const SANS_POMPE = ['pompe_presente', 'non']
+const PUISSANCE_POMPE = 'Puissance de la pompe (l’une ou l’autre)'
 export const MESURES_SCHEMA = {
   toiture: [
     { key: 'longueur_m', label: 'Longueur de la zone utile', unite: 'm', type: 'number' },
@@ -63,7 +68,7 @@ export const MESURES_SCHEMA = {
   local_onduleur: [
     { key: 'largeur_mur_cm', label: 'Largeur du mur libre', unite: 'cm', type: 'number' },
     { key: 'hauteur_mur_cm', label: 'Hauteur du mur libre', unite: 'cm', type: 'number' },
-    { key: 'profondeur_degagement_cm', label: 'Profondeur de dégagement', unite: 'cm', type: 'number' },
+    { key: 'profondeur_degagement_cm', label: 'Profondeur de dégagement devant le mur', unite: 'cm', type: 'number' },
     { key: 'distance_tableau_m', label: 'Distance au tableau électrique', unite: 'm', type: 'number' },
     { key: 'local_abrite', label: 'Local abrité', unite: '', type: 'tribool' },
     { key: 'local_ventile', label: 'Local ventilé', unite: '', type: 'tribool' },
@@ -82,10 +87,12 @@ export const MESURES_SCHEMA = {
       key: 'source_eau', label: 'Source d\'eau', unite: '', type: 'select',
       options: [{ value: 'puits', label: 'Puits' }, { value: 'forage', label: 'Forage' }, { value: 'bassin', label: 'Bassin' }, { value: 'riviere', label: 'Rivière' }],
     },
-    { key: 'niveau_statique_m', label: 'Niveau statique (pompe arrêtée)', unite: 'm', type: 'number' },
+    // AVIS328 — l'ordre reste celui du contrat ; l'écran affiche la case « non
+    // mesurable » AVANT le champ qu'elle coupe (`desactiveSi`).
+    { key: 'niveau_statique_m', label: 'Niveau statique (pompe arrêtée)', unite: 'm', type: 'number', desactiveSi: 'niveau_non_mesurable' },
     { key: 'niveau_non_mesurable', label: 'Niveau non mesurable sur place', unite: '', type: 'bool' },
     { key: 'niveau_dynamique_m', label: 'Niveau dynamique (pompe en marche)', unite: 'm', type: 'number' },
-    { key: 'debit_mesure_m3h', label: 'Débit mesuré', unite: 'm³/h', type: 'number' },
+    { key: 'debit_mesure_m3h', label: 'Débit mesuré', unite: 'm³/h', type: 'number', desactiveSi: 'debit_non_mesurable' },
     { key: 'debit_non_mesurable', label: 'Débit non mesurable sur place', unite: '', type: 'bool' },
     {
       key: 'debit_methode', label: 'Méthode de mesure du débit', unite: '', type: 'select',
@@ -100,15 +107,23 @@ export const MESURES_SCHEMA = {
   ],
   pompe_existante: [
     { key: 'pompe_presente', label: 'Une pompe est-elle déjà installée ?', unite: '', type: 'tribool' },
+    // AVIS328 — sans objet (masqués, jamais vidés) quand il n'y a pas de pompe ;
+    // CV et kW = UNE question, la conversion est affichée, jamais écrite.
     {
-      key: 'pompe_actuelle_type', label: 'Type de la pompe actuelle', unite: '', type: 'select',
+      key: 'pompe_actuelle_type', label: 'Type de la pompe actuelle', unite: '', type: 'select', masqueSi: SANS_POMPE,
       options: [{ value: 'immergee', label: 'Immergée' }, { value: 'surface', label: 'De surface' }, { value: 'ne_sait_pas', label: 'Ne sait pas' }],
     },
-    { key: 'pompe_actuelle_cv', label: 'Puissance de la pompe actuelle', unite: 'CV', type: 'number' },
-    { key: 'pompe_actuelle_kw', label: 'Puissance plaque de la pompe actuelle', unite: 'kW', type: 'number' },
-    { key: 'tension_v', label: 'Tension de la pompe actuelle', unite: 'V', type: 'number' },
     {
-      key: 'alimentation', label: 'Alimentation de la pompe actuelle', unite: '', type: 'select',
+      key: 'pompe_actuelle_cv', label: 'Puissance de la pompe actuelle', unite: 'CV', type: 'number', masqueSi: SANS_POMPE,
+      groupe: PUISSANCE_POMPE, conversion: { facteur: 0.7355, unite: 'kW' },
+    },
+    {
+      key: 'pompe_actuelle_kw', label: 'Puissance plaque de la pompe actuelle', unite: 'kW', type: 'number', masqueSi: SANS_POMPE,
+      groupe: PUISSANCE_POMPE, conversion: { facteur: 1 / 0.7355, unite: 'CV' },
+    },
+    { key: 'tension_v', label: 'Tension de la pompe actuelle', unite: 'V', type: 'number', masqueSi: SANS_POMPE },
+    {
+      key: 'alimentation', label: 'Alimentation de la pompe actuelle', unite: '', type: 'select', masqueSi: SANS_POMPE,
       options: [{ value: 'mono', label: 'Monophasé' }, { value: 'tri', label: 'Triphasé' }],
     },
   ],
@@ -134,7 +149,7 @@ export const MESURES_SCHEMA = {
       options: [{ value: 'oui', label: 'Oui' }, { value: 'non', label: 'Non' }, { value: 'en_cours', label: 'En cours' }, { value: 'ne_sait_pas', label: 'Ne sait pas' }],
     },
     { key: 'autorisation_numero', label: 'Numéro d\'autorisation', unite: '', type: 'text' },
-    { key: 'autorisation_debit_l_s', label: 'Débit autorisé', unite: 'L/s', type: 'number' },
+    { key: 'autorisation_debit_l_s', label: 'Débit autorisé', unite: 'L/s', type: 'number', conversion: { facteur: 3.6, unite: 'm³/h' } },
     { key: 'autorisation_volume_m3_an', label: 'Volume annuel autorisé', unite: 'm³/an', type: 'number' },
     { key: 'compteur_eau', label: 'Compteur d\'eau sur le forage', unite: '', type: 'tribool' },
     { key: 'justificatif_foncier', label: 'Justificatif foncier', unite: '', type: 'text' },
@@ -229,7 +244,7 @@ export const ETAT_SLOT_TONE = {
 }
 
 export const STATUT_VISITE_LABEL = {
-  brouillon: 'Brouillon',
+  brouillon: 'Prévue',
   en_cours: 'En cours',
   terminee: 'Terminée — à revoir',
   validee: 'Validée',
@@ -260,11 +275,13 @@ export function geoUrl(lat, lng, libelle) {
 // VTA9 — heure courte d'un horodatage SERVEUR (`en_route_le`/`arrivee_le`).
 // L'écran n'horodate JAMAIS localement : il réaffiche ce que le serveur a
 // écrit. Valeur absente/illisible → chaîne vide (aucune heure inventée).
+// AVIS47 (T2) — l'heure sort dans le fuseau MÉTIER (Africa/Casablanca, comme
+// `formatDateTime(…, { timeZone })`), jamais dans celui du poste qui consulte.
 export function heureServeur(iso) {
   if (!iso) return ''
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return ''
-  return d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+  return d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Casablanca' })
 }
 
 // AVIS22 — créneau D-VIS-1 (`heure_debut` "HH:MM" + `duree_minutes`) : fin
@@ -710,6 +727,15 @@ export function schemaMesures(categorie, gabarit) {
   return MESURES_SCHEMA[categorie] ?? []
 }
 
+// E8 (T2) — libellés SERVIS d'une catégorie de checklist (champs: [{code, libelle}]), {} si le serveur n'en sert pas.
+export function libellesServis(categorieChecklist) {
+  const out = {}
+  for (const ch of categorieChecklist?.champs ?? []) {
+    if (ch?.code && ch?.libelle) out[ch.code] = ch.libelle
+  }
+  return out
+}
+
 // CIQ601 — motifs FERMÉS de « non relevé » (contrat `non_releves_motifs`) et
 // leur libellé lisible.
 export const MOTIFS_NON_RELEVE = [
@@ -759,6 +785,11 @@ export function formDepuisValeurs(schema, valeurs) {
   return out
 }
 
+// Le champ est-il masqué par `masqueSi` pour ces valeurs de formulaire ?
+export function estMasque(champ, form) {
+  return Boolean(champ.masqueSi && form?.[champ.masqueSi[0]] === champ.masqueSi[1])
+}
+
 export function valeurVersPayload(champ, v) {
   if (champ.type === 'tribool') return v === 'oui' ? true : v === 'non' ? false : null
   if (champ.type === 'bool') return Boolean(v)
@@ -779,9 +810,18 @@ export function valeurVersPayload(champ, v) {
   return v
 }
 
-export function payloadDepuisForm(schema, form) {
+// AVIS328 (T2) — un champ masqué (`masqueSi`) n'est pas envoyé du tout, SAUF une fois :
+// `aEffacer` (ensemble de clés) porte les champs qui viennent de se masquer ; ils partent
+// à `null` pour que le serveur oublie l'ancienne valeur, puis l'appelant les retire.
+export function payloadDepuisForm(schema, form, aEffacer) {
   const out = {}
-  for (const champ of schema) out[champ.key] = valeurVersPayload(champ, form?.[champ.key])
+  for (const champ of schema) {
+    if (champ.masqueSi && form?.[champ.masqueSi[0]] === champ.masqueSi[1]) {
+      if (aEffacer?.has(champ.key)) out[champ.key] = null
+      continue
+    }
+    out[champ.key] = valeurVersPayload(champ, form?.[champ.key])
+  }
   return out
 }
 
