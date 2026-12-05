@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 // PV64 — TROIS VARIANTES LISIBLES du balayage V6 déjà calculé (densité max plein sud /
 // Est-Ouest / aligné toit). Couche d'AFFICHAGE + SÉLECTION uniquement : `pickVariantCards`
 // est pure, ne pave rien, ne résout rien, et ne fait que refléter des lignes existantes.
