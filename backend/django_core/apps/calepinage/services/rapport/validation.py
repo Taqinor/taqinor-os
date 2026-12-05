@@ -16,7 +16,7 @@ import pathlib
 from html import escape
 
 from . import nombre_tel_que_servi
-from .champs_lisibles import _minuscule, libelle_de_poste
+from .champs_lisibles import _minuscule, libelle_de_poste, motif_lisible
 
 __all__ = ['CSS_SECTION', 'MENTION_ECART_INFORMATIF', 'html_de_section']
 
@@ -32,6 +32,7 @@ MENTION_ECART_INFORMATIF = (
     "validation indépendante n'est revendiquée.")
 
 NON_CALCULE = 'non calculé — lancez la simulation'
+NON_CALCULE_SANS_MOTIF = 'écart non calculé (aucun motif servi)'
 
 CSS_SECTION = (
     '.note-validation th,.note-validation td{padding:1.2mm;'
@@ -72,8 +73,16 @@ def _table_mensuelle(sites):
 
 
 def _ligne_etude(bloc):
-    if not isinstance(bloc, dict) or bloc.get('ecart_pct') is None:
+    if not isinstance(bloc, dict):
         return '<p class="note">Cette étude : %s.</p>' % escape(NON_CALCULE)
+    if bloc.get('ecart_pct') is None:
+        # ACAL756 — le motif SERVI (``validation._bloc_vide``) ; la constante
+        # « lancez la simulation » serait fausse quand la simulation est à
+        # jour (ACAL1654 : série déposée, plusieurs orientations, délai…).
+        motif = bloc.get('motif') or bloc.get('avertissement')
+        return '<p class="note">Cette étude : %s.</p>' % escape(
+            motif_lisible(str(motif).rstrip('.')) if motif
+            else NON_CALCULE_SANS_MOTIF)
     tol = bloc.get('tolerance_pct')
     if tol is None:
         texte_tol = 'tolérance non saisie'

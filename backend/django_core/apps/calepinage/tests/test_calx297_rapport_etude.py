@@ -185,6 +185,10 @@ class NoteDeValidationTest(unittest.TestCase):
         self.assertIn('réglage société', page)
         sans = self.html(validation=None)
         self.assertIn('non calculé — lancez la simulation', sans)
+        motivee = self.html(validation={
+            'ecart_pct': None, 'motif': 'Plusieurs orientations.'})
+        self.assertIn('Cette étude : Plusieurs orientations.', motivee)
+        self.assertNotIn('lancez la simulation', motivee)
         self.assertNotRegex(page + sans, r'(?i)\bvalidée?s?\b')
 
 
@@ -641,6 +645,27 @@ class SyntheseTest(unittest.TestCase):
         self.assertIn('71,0 %', page)  # taux_couverture 0.71 x 100
         self.assertIn('aucun contrôle non conforme', page)
         self.assertLessEqual(page.count('<tr>'), 12)
+
+    def test_la_synthese_en_anglais_traduit_et_utilise_le_point_decimal(self):
+        from apps.calepinage.services.rapport import synthese
+        res = resultat()
+        res['pose']['kwc'] = 10.725
+        page = synthese.html_de_section({'resultat': res, 'langue': 'en'})
+        self.assertIn('Peak power', page)
+        self.assertIn('10.725 kWc', page)
+        self.assertNotIn('10,725', page)
+        self.assertNotIn('Puissance crête', page)
+        self.assertIn('no non-compliant check', page)
+        vide = synthese.html_de_section(
+            {'resultat': resultat('exemple_vide'), 'langue': 'en'})
+        self.assertIn('not calculated', vide)
+        self.assertNotIn('non calculée', vide)
+
+    def test_acal756_l_ecart_absent_dit_le_motif_servi(self):
+        res = resultat()
+        res['validation'] = {'ecart_pct': None, 'motif': 'Série déposée.',
+                             'avertissement': None}
+        self.assertIn('non calculée — Série déposée.', self.synthese(res))
 
     def test_la_synthese_suit_la_garde_dans_le_rapport(self):
         page = html_du_rapport(NU, resultat=resultat(), site=SITE,

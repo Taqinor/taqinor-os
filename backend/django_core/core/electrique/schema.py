@@ -710,18 +710,50 @@ def _bloc_svg(x, y, bloc):
         '<rect x="%s" y="%s" width="%s" height="%s" rx="6" fill="%s" '
         'stroke="%s" stroke-width="2"/>'
         % (_n(x), _n(y), _n(_BLOC_L), _n(_BLOC_H), _teinte(bloc.clef), _TRAIT),
-        '<text x="%s" y="%s" text-anchor="middle" font-size="12" '
-        'font-weight="600" fill="%s">%s</text>'
-        % (_n(cx), _n(y + 22), _TRAIT, _esc(_tronquer(bloc.titre,
-                                                      _CARACTERES_TITRE))),
     ]
+    lignes_titre = _lignes_titre(bloc.titre)
+    for rang, ligne in enumerate(lignes_titre):
+        parties.append(
+            '<text x="%s" y="%s" text-anchor="middle" font-size="12" '
+            'font-weight="600" fill="%s">%s</text>'
+            % (_n(cx), _n(y + 22 + rang * _PAS_TITRE), _TRAIT, _esc(ligne)))
+    decalage = (len(lignes_titre) - 1) * _PAS_TITRE
     for rang, ligne in enumerate(_lignes_sous_titre(bloc.sous_titre)):
         parties.append(
             '<text x="%s" y="%s" text-anchor="middle" font-size="9" '
             'fill="%s">%s</text>'
-            % (_n(cx), _n(y + 38 + rang * 13), _TEXTE_SECONDAIRE, _esc(ligne)))
+            % (_n(cx), _n(y + 38 + decalage + rang * 13), _TEXTE_SECONDAIRE,
+               _esc(ligne)))
     parties.append('</g>')
     return "".join(parties)
+
+
+#: Interligne du titre sur deux lignes (12 pt) ; le sous-titre descend d'autant.
+#: La boîte fait ``_BLOC_H`` = 68 : titre 2 lignes (22 et 35) + 2 lignes de
+#: détail (51 et 64) tiennent, le dernier trait de 9 pt s'arrêtant sous 68.
+_PAS_TITRE = 13.0
+
+
+def _lignes_titre(titre):
+    """Le titre d'un bloc en une ou deux lignes, JAMAIS coupé au milieu d'un
+    mot ou d'un modèle (un « SUN2000-10KTL-M1 » coupé en « SUN2000-10KT… » ne
+    se lit plus). Une ligne si elle tient ; sinon coupe à la dernière espace
+    qui laisse une première ligne pleine et un reste qui tient ; sinon la
+    seconde ligne reçoit une ellipse propre (``_tronquer``) ; un titre d'un
+    seul mot trop long garde l'ellipse d'avant."""
+    titre = " ".join(str(titre).split())
+    if len(titre) <= _CARACTERES_TITRE:
+        return (titre,)
+    coupe = titre.rfind(" ", 0, _CARACTERES_TITRE + 1)
+    if coupe <= 0:
+        return (_tronquer(titre, _CARACTERES_TITRE),)
+    reste = titre[coupe + 1:]
+    if len(reste) > _CARACTERES_TITRE:
+        # Ellipse propre : au dernier mot ENTIER qui tient avec le « … ».
+        fin = reste.rfind(" ", 0, _CARACTERES_TITRE)
+        reste = (reste[:fin] + "…") if fin > 0 else _tronquer(
+            reste, _CARACTERES_TITRE)
+    return (titre[:coupe], reste)
 
 
 def _lignes_sous_titre(texte):
