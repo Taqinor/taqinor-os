@@ -230,6 +230,21 @@ describe('Montrer au client — repli 2D, avec les seules données servies', () 
     expect(bouton).toBeEnabled()
   })
 
+  it('D-ACAL-191 — share-link refuse (403) : la raison dit que l’envoi du lien est réservé aux responsables', async () => {
+    ventesApi.shareLinkDevis.mockRejectedValue(Object.assign(new Error('interdit'), { response: { status: 403 } }))
+    const onglet = ongletFactice()
+    const ouvrir = vi.spyOn(window, 'open').mockReturnValue(onglet)
+    onTestFinished(() => ouvrir.mockRestore())
+    rendre()
+    const bouton = await screen.findByTestId('client-envoyer-lien')
+    await waitFor(() => expect(bouton).toBeEnabled())
+    await userEvent.click(bouton)
+    await waitFor(() => expect(onglet.close).toHaveBeenCalledTimes(1))
+    const raison = await screen.findByTestId('client-lien-raison')
+    expect(raison).toHaveTextContent('L’envoi du lien au client est réservé aux responsables.')
+    expect(raison).not.toHaveTextContent('Réessayez')
+  })
+
   it('D-ACAL-191 — sans devis lié : « Envoyer le lien » grisé, la raison écrite en français, rien n’est demandé', async () => {
     const ctx = contexteAvec(CHIFFRAGE)
     ctx.data.calepinage.devis_lie = null

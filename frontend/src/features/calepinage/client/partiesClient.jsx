@@ -22,6 +22,8 @@ import { DEPUIS_RELEVE } from './vueClient.helpers'
 const RAISON_SANS_DEVIS = 'Aucun devis n’est lié à ce calepinage : le lien de la page client se crée avec le devis.'
 const RAISON_LECTURE = 'Recherche du devis lié…'
 const RAISON_ECHEC = 'Le lien de la page client n’a pas pu être préparé. Réessayez.'
+// `share-link` est réservé aux responsables (IsResponsableOrAdmin) : un 403 le dit simplement, sans « Réessayez ».
+const RAISON_DROITS = 'L’envoi du lien au client est réservé aux responsables.'
 
 /** Le toit enregistré vu de dessus (pans + modules du document). */
 export function PlanDessus({ plan }) {
@@ -215,7 +217,8 @@ export function PiedClient({ id, contexte = null }) {
   const depuisReleve = etatAdresse?.depuis === DEPUIS_RELEVE.depuis
   const [envoi, setEnvoi] = useState({ enCours: false, echec: false })
   const devisId = contexte?.calepinage?.devis_lie?.id ?? null
-  const raison = !contexte ? RAISON_LECTURE : devisId == null ? RAISON_SANS_DEVIS : envoi.echec ? RAISON_ECHEC : null
+  const raison = !contexte ? RAISON_LECTURE : devisId == null ? RAISON_SANS_DEVIS
+    : envoi.echec === 'droits' ? RAISON_DROITS : envoi.echec ? RAISON_ECHEC : null
   const envoyer = async () => {
     // Motif VX48 / ACAL1271 (IdentityRail) : Safari iOS bloque un `window.open` après un await ; l'onglet s'ouvre
     // donc vide DANS le geste, puis reçoit l'adresse WhatsApp quand le lien est prêt.
@@ -229,9 +232,9 @@ export function PiedClient({ id, contexte = null }) {
       if (onglet) onglet.location.href = lien
       else navigation.aller(lien)
       setEnvoi({ enCours: false, echec: false })
-    } catch {
+    } catch (err) {
       onglet?.close()
-      setEnvoi({ enCours: false, echec: true })
+      setEnvoi({ enCours: false, echec: err?.response?.status === 403 ? 'droits' : true })
     }
   }
   return (
