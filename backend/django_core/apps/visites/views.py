@@ -115,6 +115,8 @@ _VISITE_CONTEXTE = inline_serializer('VisiteTerrainContexte', {
     'duree_minutes': serializers.IntegerField(allow_null=True),
     'fin_prevue': serializers.CharField(allow_null=True),
     'liens': serializers.JSONField(allow_null=True),
+    # AVIS29 — la signature du client : {nom, signee_le, url} | null.
+    'signature': serializers.JSONField(allow_null=True),
     '_non_releves': serializers.JSONField(required=False, allow_null=True),
     'releve_ci': serializers.JSONField(required=False, allow_null=True),
 })
@@ -360,6 +362,8 @@ class VisiteTerrainViewSet(CompanyScopedModelViewSet):
         # Technicien responsable (sans ``visites_modifier``) renvoie, le
         # Commercial terrain ne se renvoie pas sa propre visite validée.
         'renvoyer': 'visites_valider',
+        # AVIS29 (D-VIS-4) — la signature du client : un geste de l'assigné.
+        'signature': 'visites_modifier',
     }
 
     @property
@@ -1204,3 +1208,9 @@ class LeadsRechercheView(APIView):
             terme,
             limit=limite or 10,
             user=request.user)})
+
+
+# AVIS29-30 (D-VIS-4) — signature du client et compte rendu PDF : actions
+# attachées à ``VisiteTerrainViewSet`` par leur propre module (patron de
+# ``apps/calepinage/views/documents.py``). Importé APRÈS la classe.
+from . import views_compte_rendu  # noqa: E402,F401

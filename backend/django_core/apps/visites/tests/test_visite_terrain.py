@@ -1701,3 +1701,97 @@ class CalendrierVisitesTests(VisiteTerrainBase):
         bureau = selectors.visites_pour_calendrier(
             self.company, self.DEBUT, self.FIN, self.bureau)
         self.assertEqual(len(bureau), 2)
+
+
+class SignatureClientTests(VisiteTerrainBase):
+    """AVIS29 (D-VIS-4) — signature facultative du client, servie dans
+    l'agrégat ; réservée à l'assigné, refusée sur une visite gelée."""
+
+    def _url(self, visite_id):
+        return f'/api/django/visites/visites/{visite_id}/signature/'
+
+    def _data_url(self, octets=PNG):
+        import base64
+        return 'data:image/png;base64,' + base64.b64encode(octets).decode()
+
+    def test_sans_signature_la_cle_vaut_null(self):
+        visite_id = self.creer_visite()
+        resp = self.api.get(f'/api/django/visites/visites/{visite_id}/')
+        self.assertIsNone(resp.data['signature'])
+
+    def test_signature_data_url_rend_l_agregat(self):
+        visite_id = self.creer_visite()
+        resp = self.api.post(self._url(visite_id), {
+            'nom': '  Karim Bennani ', 'data_url': self._data_url()},
+            format='json')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertIn('checklist', resp.data)  # PACT10 : l'agrégat complet
+        signature = resp.data['signature']
+        self.assertEqual(signature['nom'], 'Karim Bennani')
+        self.assertIsNotNone(signature['signee_le'])
+        self.assertEqual(
+            signature['url'],
+            f'/api/django/visites/visites/{visite_id}/signature-image/')
+        visite = VisiteTerrain.objects.get(pk=visite_id)
+        self.assertTrue(visite.signature_client_key)
+        self.assertEqual(visite.signature_nom, 'Karim Bennani')
+        self.assertIsNotNone(visite.signee_le)
+        image = self.api.get(signature['url'])
+        self.assertEqual(image.status_code, 200)
+        self.assertEqual(image['Content-Type'], 'image/png')
+        self.assertTrue(image.content.startswith(b'\x89PNG'))
+
+    def test_signature_multipart_et_remplacement(self):
+        visite_id = self.creer_visite()
+        self.api.post(self._url(visite_id), {
+            'nom': 'Premier', 'data_url': self._data_url()}, format='json')
+        premiere = VisiteTerrain.objects.get(pk=visite_id).signature_client_key
+        upload = SimpleUploadedFile('sig.png', PNG, content_type='image/png')
+        resp = self.api.post(self._url(visite_id), {
+            'nom': 'Second', 'fichier': upload}, format='multipart')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        visite = VisiteTerrain.objects.get(pk=visite_id)
+        self.assertEqual(visite.signature_nom, 'Second')
+        self.assertNotEqual(visite.signature_client_key, premiere)
+
+    def test_refus_nommant_le_champ(self):
+        visite_id = self.creer_visite()
+        cas = [
+            ({'nom': '', 'data_url': self._data_url()}, 'nom'),
+            ({'nom': 'K'}, 'fichier'),
+            ({'nom': 'K', 'data_url': 'data:image/jpeg;base64,AAAA'},
+             'fichier'),
+            ({'nom': 'K', 'data_url': self._data_url(b'GIF89a' + b'0' * 20)},
+             'fichier'),
+            ({'nom': 'K', 'data_url': self._data_url(
+                PNG + b'\x00' * (512 * 1024))}, 'fichier'),
+        ]
+        for corps, champ in cas:
+            with self.subTest(champ=champ, corps=str(corps)[:60]):
+                resp = self.api.post(self._url(visite_id), corps,
+                                     format='json')
+                self.assertEqual(resp.status_code, 400, resp.data)
+                self.assertIn(champ, resp.data['erreurs'])
+        self.assertIsNone(VisiteTerrain.objects.get(pk=visite_id).signee_le)
+
+    def test_reservee_a_l_assigne_et_refusee_si_gelee(self):
+        visite_id = self.creer_visite()
+        corps = {'nom': 'K', 'data_url': self._data_url()}
+        resp = auth(self.bureau).post(self._url(visite_id), corps,
+                                      format='json')
+        self.assertEqual(resp.status_code, 403)
+        self.assertIn('commercial', resp.data['erreurs'])
+        VisiteTerrain.objects.filter(pk=visite_id).update(
+            statut=VisiteTerrain.Statut.VALIDEE)
+        resp = self.api.post(self._url(visite_id), corps, format='json')
+        self.assertEqual(resp.status_code, 409)
+        self.assertIn('statut', resp.data['erreurs'])
+
+    def test_image_absente_409_et_autre_societe_404(self):
+        visite_id = self.creer_visite()
+        resp = self.api.get(
+            f'/api/django/visites/visites/{visite_id}/signature-image/')
+        self.assertEqual(resp.status_code, 409)
+        resp = auth(self.etranger).post(self._url(visite_id), {
+            'nom': 'K', 'data_url': self._data_url()}, format='json')
+        self.assertEqual(resp.status_code, 404)
