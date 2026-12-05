@@ -19,3 +19,13 @@ export function refuserGestePente(pan: Pick<AreaRecord, 'verrouille' | 'label'> 
   dire(motif); remettre();
   return true;
 }
+
+/** D-ACAL-196 — mémoire d'un curseur numérique : `lire()` rend la valeur finie et la retient comme « dernière valeur
+ *  acceptée » (ou `null` si elle n'est pas finie) ; `remettre()` la rétablit quand le geste est refusé (pan verrouillé). */
+export function memoireCurseur(el: HTMLInputElement): { lire: () => number | null; remettre: () => void } {
+  let derniere = el.value;
+  return {
+    lire: () => { const v = Number(el.value); if (!Number.isFinite(v)) return null; derniere = el.value; return v; },
+    remettre: () => { el.value = derniere; },
+  };
+}
