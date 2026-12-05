@@ -62,6 +62,8 @@ def _visite_photo(media):
         'commentaire': media.commentaire or '',
         'a_refaire': bool(media.a_refaire),
         'motif_refaire': media.motif_refaire or '',
+        # AVIS44 — la couche d'annotation (``annotation.py``), ``None`` sinon.
+        'annotation': media.annotation or None,
     }
 
 
