@@ -63,11 +63,14 @@ export function planDessus(document, moteur = null) {
   const versM = (p) => lngLatVersMetres(repere, p, ORDRE_LNGLAT)
   const pans = zones.map((z) => z.vertices.map(versM))
   // ACAL1353 — sans moteur : les pans seuls (aucun module n'est deviné), `sansModules` le dit.
-  const modules = !moteur ? [] : moteur.modulesDuDocument(document).flatMap((pan) => pan.quads.map((q) => q.map(versM)))
+  const pansModules = !moteur ? [] : moteur.modulesDuDocument(document)
+  const modules = pansModules.flatMap((pan) => pan.quads.map((q) => q.map(versM)))
+  // Un pan posé mais non dessinable (module introuvable…) : le motif du moteur est gardé, jamais perdu en silence.
+  const motifs = [...new Set(pansModules.map((pan) => pan.motif).filter(Boolean))]
   const tous = [...pans.flat(), ...modules.flat()]
   const xs = tous.map((p) => p.x)
   const ys = tous.map((p) => p.y)
-  return { pans, modules, sansModules: !moteur, minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys) }
+  return { pans, modules, motifs, sansModules: !moteur, minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys) }
 }
 
 /** Le nombre de panneaux POSÉS dans le document enregistré (centres des modules), ou `null`. */
