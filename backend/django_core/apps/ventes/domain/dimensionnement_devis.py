@@ -961,8 +961,9 @@ def _echelle_paliers_batterie(devis, plancher_vendu=False, ttc_offert=None):
     if not cibles:
         return []
 
-    etude_kwargs = dict(kwargs_moteur_de_l_etude(entrees, devis),
-                        conso_kwh_mensuelles=conso)  # RSIZ7 : + ombrage ; angle rangé (03/12/2026)
+    # RSIZ7 : + ombrage ; angle rangé (03/12/2026)
+    etude_kwargs = dict(kwargs_moteur_de_l_etude(entrees, devis), conso_kwh_mensuelles=conso,
+                        **_rendement_de_la_fiche(devis))  # 05/12/2026 : le rendement de la fiche, comme l'étude
 
     sondes = {}
 
@@ -1235,6 +1236,12 @@ def _payback_servi(data, variante, *, repli):
 # EN BAS À DESSEIN (voir la docstring du module) : cet import et le bloc de
 # ré-exports de ``dimensionnement.py`` ferment un cycle que seule cette
 # position rend sûre dans les deux ordres de chargement. Ne pas le remonter.
+def _rendement_de_la_fiche(devis):
+    """``{batterie_rendement, batterie_rendement_source}`` : le rendement de la fiche (05/12/2026)."""
+    from apps.ventes.horaire.batterie_lignes import rendement_kwargs_du_devis
+    return rendement_kwargs_du_devis(devis)
+
+
 from apps.ventes.dimensionnement import (  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
     FACTEUR_MAX_FALAISE,
     MAX_PALIERS_STOCKAGE,

@@ -404,6 +404,13 @@ def rendement_batterie_des_lignes(lignes, roles=None):
     return resultat
 
 
+def rendement_kwargs_du_devis(devis):
+    """Les arguments ``batterie_rendement`` / ``batterie_rendement_source`` du moteur horaire pour
+    ce devis (05/12/2026 : paliers et couverture au rendement de la fiche, comme l'étude)."""
+    rdt = rendement_batterie_du_devis(devis) or {}
+    return {'batterie_rendement': rdt.get('rendement'), 'batterie_rendement_source': rdt.get('source')}
+
+
 def rendement_batterie_du_devis(devis):
     """:func:`rendement_batterie_des_lignes` sur les lignes d'un devis."""
     try:

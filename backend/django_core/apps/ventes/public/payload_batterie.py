@@ -481,6 +481,11 @@ def _paliers_curseur_batterie(balayage, nb_packs_devis,
     return max(int(nb_packs_devis or 0), plafond or 3)
 
 
+def _rendement_de_la_fiche(devis):
+    from ..horaire.batterie_lignes import rendement_kwargs_du_devis
+    return rendement_kwargs_du_devis(devis)
+
+
 def _couverture_batterie_publique(devis, data, est_residentiel, balayage):
     """COUVBAT (ordre fondateur, 26/08/2026) — clé ``couverture_batterie`` :
     pour CHAQUE cran du curseur « N batteries », la part de la consommation du
@@ -540,7 +545,8 @@ def _couverture_batterie_publique(devis, data, est_residentiel, balayage):
             jour_reference=_jour_reference_publique(devis),
             perte_ombrage_pct=perte_ombrage_du_devis(devis),
             base_production=base_de_production(devis),  # ACAL999
-            angle_deg=angle_de_l_etude(devis))  # 03/12/2026 : l'angle rangé de l'étude
+            angle_deg=angle_de_l_etude(devis),  # 03/12/2026 : l'angle rangé de l'étude
+            **_rendement_de_la_fiche(devis))  # 05/12/2026 : le rendement de la fiche, comme l'étude
     except Exception:  # noqa: BLE001 — voir _economies_mensuelles_publiques (D-ENF22-BLE001)
         logger.warning('couverture_batterie indisponible', exc_info=True)
         return None
