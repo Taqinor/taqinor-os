@@ -207,7 +207,10 @@ class SeuilTest(SimpleTestCase):
         libelle = bloc['verdict'].libelle
         self.assertIsNone(bloc['desequilibre_pct'])
         self.assertIn('ONDU7', libelle)
-        self.assertNotIn('est publié', libelle)
+        # La cause elle-même dit « aucune puissance n'est publiée sur la fiche » :
+        # c'est la phrase sur le DÉSÉQUILIBRE qui ne doit pas apparaître.
+        self.assertNotIn('le déséquilibre est publié', libelle)
+        self.assertIn("n'est pas calculable", libelle)
 
     def test_un_seuil_sans_source_ne_fonde_aucun_verdict(self):
         bloc = repartition_des_phases(
