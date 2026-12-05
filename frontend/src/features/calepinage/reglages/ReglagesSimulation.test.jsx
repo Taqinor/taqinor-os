@@ -1335,6 +1335,8 @@ describe('ACAL561 — retraits par type d’arête', () => {
     await screen.findByTestId('acal561-carte')
     fireEvent.click(screen.getByTestId('acal561-enregistrer'))
     expect(await screen.findByTestId('acal561-erreur-egout')).toHaveTextContent('la source manque')
+    // Dit une fois, sous la ligne : la requête coupe le toast de l'intercepteur.
+    expect(mocks.putParametres.mock.calls[0][1]).toEqual({ suppressErrorToast: true })
   })
 })
 
