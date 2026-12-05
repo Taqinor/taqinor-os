@@ -90,7 +90,7 @@ function ChampScalaire({ champ, id, valeur, onChange, disabled, erreur }) {
   return (
     <div>
       <Label htmlFor={id}>
-        {champ.label}{champ.unite ? ` (${champ.unite})` : ''}
+        {champ.label}{champ.unite && !champ.labelAvecUnite ? ` (${champ.unite})` : ''}
       </Label>
       <Input
         id={id}
@@ -183,10 +183,14 @@ function GardeSortie() {
 
 export default function VisiteMesuresForm({
   visiteId, categorie, libelle, valeurs, onSaved, lectureSeule, gabarit, nonReleves, declare,
-  baseUpdatedAt, bornes,
+  baseUpdatedAt, bornes, libelles,
 }) {
-  const schema = schemaMesures(categorie, gabarit).map(
-    (c) => (bornes?.[c.key] ? { ...c, ...bornes[c.key] } : c))
+  // E8 (T2) — le libellé SERVI (checklist[].champs[].libelle, unité comprise) prime sur le local :
+  // l'onglet et la liste « Il manque encore » disent la même chose. Repli sur le libellé local.
+  const schema = schemaMesures(categorie, gabarit).map((c0) => {
+    const c = libelles?.[c0.key] ? { ...c0, label: libelles[c0.key], labelAvecUnite: true } : c0
+    return bornes?.[c.key] ? { ...c, ...bornes[c.key] } : c
+  })
   const ci = gabarit === GABARIT_CI
   const [form, setForm] = useState(() => formDepuisValeurs(schema, valeurs))
   const [nr, setNr] = useState(() => (ci ? nonRelevesDeCategorie(nonReleves, categorie) : {}))

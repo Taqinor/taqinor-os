@@ -1,5 +1,6 @@
-import { describe, it, expect, vi, afterEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, cleanup, waitFor, screen, fireEvent } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 
 /* T4-X8-017 — « Assigner à » ne propose que les comptes qui peuvent OUVRIR une
@@ -13,7 +14,9 @@ vi.mock('../../api/axios', () => ({
 }))
 
 import PlanifierVisitePage from './PlanifierVisitePage'
+import { installerShimsJsdom } from '../../test/shimsEcran'
 
+beforeEach(() => { installerShimsJsdom({ pointerCapture: true }) })
 afterEach(() => { cleanup(); vi.clearAllMocks() })
 
 describe('PlanifierVisitePage — T4-X8-017', () => {
@@ -40,6 +43,13 @@ describe('PlanifierVisitePage — AVIS28 (créneau et conflits)', () => {
     </MemoryRouter>,
   )
 
+  // AVIS333 (T2) — Type = le Select de ../../ui, comme Technicien : on l'ouvre puis on choisit l'option.
+  const choisirType = async (libelle) => {
+    const user = userEvent.setup()
+    await user.click(screen.getByLabelText('Type de visite'))
+    await user.click(await screen.findByRole('option', { name: libelle }))
+  }
+
   const choisirClient = async () => {
     get.mockImplementation((url) => Promise.resolve({
       data: url.includes('leads-recherche')
@@ -56,15 +66,14 @@ describe('PlanifierVisitePage — AVIS28 (créneau et conflits)', () => {
     rendre()
     const duree = screen.getByLabelText('Durée (minutes)')
     expect(duree).toHaveValue(60) // AVIS333 : pré-remplie dès le montage (type par défaut)
-    const type = screen.getByLabelText('Type de visite')
-    fireEvent.change(type, { target: { value: 'ci' } })
+    await choisirType('Commercial · site professionnel')
     expect(duree).toHaveValue(120)
-    fireEvent.change(type, { target: { value: 'point_eau' } })
+    await choisirType('Agricole · pompage')
     expect(duree).toHaveValue(90)
-    fireEvent.change(type, { target: { value: 'toiture' } })
+    await choisirType('Résidentiel · toiture')
     expect(duree).toHaveValue(60)
     fireEvent.change(duree, { target: { value: '45' } })
-    fireEvent.change(type, { target: { value: 'ci' } })
+    await choisirType('Commercial · site professionnel')
     expect(duree).toHaveValue(45) // la saisie de l'utilisateur n'est jamais écrasée
   })
 
@@ -73,7 +82,7 @@ describe('PlanifierVisitePage — AVIS28 (créneau et conflits)', () => {
     await choisirClient()
     fireEvent.change(screen.getByLabelText('Date prévue'), { target: { value: '2026-12-10' } })
     fireEvent.change(screen.getByLabelText('Heure de début'), { target: { value: '09:30' } })
-    fireEvent.change(screen.getByLabelText('Type de visite'), { target: { value: 'ci' } })
+    await choisirType('Commercial · site professionnel')
     fireEvent.click(screen.getByRole('button', { name: 'Planifier la visite' }))
     await waitFor(() => expect(post).toHaveBeenCalledWith('/visites/visites/', {
       lead: 9, date_prevue: '2026-12-10', heure_debut: '09:30', duree_minutes: 120,
@@ -86,11 +95,25 @@ describe('PlanifierVisitePage — AVIS28 (créneau et conflits)', () => {
     rendre()
     expect(document.querySelector('label[for="visite-commercial"]')).toHaveTextContent('Technicien')
     expect(screen.queryByText('Assigner à')).not.toBeInTheDocument()
-    expect(screen.getByRole('option', { name: 'Résidentiel · toiture' })).toBeInTheDocument()
+    const user = userEvent.setup()
+    await user.click(screen.getByLabelText('Type de visite'))
+    expect(await screen.findByRole('option', { name: 'Résidentiel · toiture' })).toBeInTheDocument()
     expect(screen.getByRole('option', { name: 'Agricole · pompage' })).toBeInTheDocument()
     expect(screen.getByRole('option', { name: 'Commercial · site professionnel' })).toBeInTheDocument()
+    await user.keyboard('{Escape}')
     expect(screen.getByTestId('planifier-colonne').className).toContain('max-w-[640px]')
     expect(screen.getByRole('button', { name: 'Planifier la visite' }).className).not.toContain('w-full')
+  })
+
+  it('AVIS333 (T2) : Type et Technicien sont le MÊME contrôle (Select de ../../ui), jamais un <select> natif', async () => {
+    get.mockResolvedValue({ data: [] })
+    rendre()
+    const type = screen.getByLabelText('Type de visite')
+    const technicien = screen.getByLabelText('Technicien')
+    expect(type).toHaveAttribute('role', 'combobox')
+    expect(technicien).toHaveAttribute('role', 'combobox')
+    expect(type.className).toBe(technicien.className)
+    expect(document.querySelector('select#visite-gabarit')).toBeNull()
   })
 
   it('sans durée saisie, la durée par défaut du type par défaut est envoyée', async () => {

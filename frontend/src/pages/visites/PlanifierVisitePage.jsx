@@ -221,14 +221,15 @@ export default function PlanifierVisitePage() {
         <div className="grid gap-3 sm:grid-cols-3">
           <div>
             <Label htmlFor="visite-gabarit">Type de visite</Label>
-            <select
-              id="visite-gabarit"
-              className="min-h-12 w-full rounded-md border border-border bg-background px-2 text-sm"
-              value={gabarit}
-              onChange={(e) => setGabarit(e.target.value)}
-            >
-              {TYPES_VISITE.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
-            </select>
+            {/* AVIS333 (T2) — même contrôle que « Technicien » : le Select de ../../ui. */}
+            <Select value={gabarit} onValueChange={setGabarit}>
+              <SelectTrigger id="visite-gabarit">
+                <SelectValue placeholder="Type de visite" />
+              </SelectTrigger>
+              <SelectContent>
+                {TYPES_VISITE.map((t) => <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>)}
+              </SelectContent>
+            </Select>
           </div>
           <div>
             <Label htmlFor="visite-heure">Heure de début</Label>

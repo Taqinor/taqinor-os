@@ -2,7 +2,7 @@
 // (règle maison), et affiche l'erreur SERVEUR sous le champ fautif exact
 // (PATCH .../mesures/ -> 400 {erreurs:{champ:message}}).
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, Link, RouterProvider } from 'react-router-dom'
 import { ConfirmProvider } from '../../providers/ConfirmProvider'
@@ -20,6 +20,7 @@ vi.mock('../../features/visites/visitesOffline', async (importOriginal) => ({
 }))
 
 import VisiteMesuresForm from './VisiteMesuresForm'
+import { notifyOfflineOutboxChange } from '../../lib/offlineOutbox'
 import { documentContrat } from '../../test/fixtures/contractSamples'
 
 beforeEach(() => { vi.clearAllMocks(); opsEnAttente.mockResolvedValue([]) })
@@ -202,6 +203,21 @@ describe('VisiteMesuresForm — AVIS51 (relire la file au montage)', () => {
     expect(opsEnAttente).toHaveBeenCalledWith(49)
   })
 
+  it('AVIS51 (T2) : l’op PART de la file (opsEnAttente vide) → « Envoyé » et onSaved appelé, jamais l’ancien état', async () => {
+    opsEnAttente.mockResolvedValueOnce([op(49, 'toiture', { longueur_m: 10 })]).mockResolvedValue([])
+    const onSaved = vi.fn()
+    render(
+      <VisiteMesuresForm visiteId={49} categorie="toiture" libelle="Toiture" valeurs={{}} onSaved={onSaved} />,
+    )
+    expect(await screen.findByText(/Enregistré sur l’appareil/)).toBeInTheDocument()
+    expect(onSaved).not.toHaveBeenCalled()
+    act(() => { notifyOfflineOutboxChange() }) // la file se vide : l'op est partie
+    const etat = await screen.findByTestId('etat-synchro')
+    await vi.waitFor(() => expect(etat).toHaveAttribute('data-etat', 'envoye'))
+    expect(etat).toHaveTextContent('Mesures : Envoyé')
+    expect(onSaved).toHaveBeenCalledTimes(1)
+    expect(screen.queryByText(/Enregistré sur l’appareil/)).not.toBeInTheDocument()
+  })
   it('ignore l’op d’une autre catégorie : champ vide, aucun état', async () => {
     opsEnAttente.mockResolvedValue([op(49, 'tableau', { longueur_m: 10 })])
     render(
@@ -219,6 +235,24 @@ describe('VisiteMesuresForm — AVIS51 (relire la file au montage)', () => {
       <VisiteMesuresForm visiteId={49} categorie="toiture" libelle="Toiture" valeurs={{}} onSaved={() => {}} />,
     )
     expect(await screen.findByRole('button', { name: /Réessayer/ })).toBeInTheDocument()
+  })
+})
+
+describe('VisiteMesuresForm — libellé servi (T2/E8)', () => {
+  it('prend le libellé SERVI (checklist[].champs[].libelle), unité comprise, sans la doubler ; repli local sinon', () => {
+    const { unmount } = render(
+      <VisiteMesuresForm
+        visiteId={49} categorie="local_onduleur" libelle="Emplacement onduleur" valeurs={{}} onSaved={() => {}}
+        libelles={{ profondeur_degagement_cm: 'Profondeur de dégagement devant le mur (cm)' }}
+      />,
+    )
+    expect(screen.getByLabelText('Profondeur de dégagement devant le mur (cm)')).toBeInTheDocument()
+    expect(screen.queryByLabelText(/devant le mur \(cm\) \(cm\)/)).not.toBeInTheDocument()
+    // un champ sans libellé servi garde le libellé local + son unité
+    expect(screen.getByLabelText('Largeur du mur libre (cm)')).toBeInTheDocument()
+    unmount()
+    render(<VisiteMesuresForm visiteId={49} categorie="local_onduleur" libelle="Emplacement onduleur" valeurs={{}} onSaved={() => {}} />)
+    expect(screen.getByLabelText('Profondeur de dégagement devant le mur (cm)')).toBeInTheDocument()
   })
 })
 

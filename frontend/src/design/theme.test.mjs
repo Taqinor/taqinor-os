@@ -169,3 +169,16 @@ test('AVIS337: onglet actif de la barre du bas ≥ 7:1 et marqué par une forme'
   assert.ok(ratio(m[1], '#f6f8fc') >= 7)
   assert.match(m[0], /box-shadow:\s*inset/) // trait : pas la seule couleur
 })
+
+test('AVIS337 (T2): onglet INACTIF de la barre du bas ≥ 7:1 sur blanc, par un jeton (plus de #64748b en dur)', () => {
+  const css = readFileSync(
+    fileURLToPath(new URL('../styles/deploy/12-progression-mobile.css', import.meta.url)), 'utf8',
+  )
+  const regle = css.match(/\n\s*\.bottom-tab\s*\{[^}]*\}/)
+  assert.ok(regle, 'règle .bottom-tab attendue')
+  assert.doesNotMatch(regle[0], /#64748b/i)
+  assert.match(regle[0], /color:\s*var\(--tab-inactif[,)]/)
+  const jeton = tokenValue('--tab-inactif')
+  assert.match(jeton, /^#[0-9a-fA-F]{6}$/)
+  assert.ok(ratio(jeton, '#ffffff') >= 7, `tab inactif : ${ratio(jeton, '#ffffff').toFixed(2)}:1`)
+})

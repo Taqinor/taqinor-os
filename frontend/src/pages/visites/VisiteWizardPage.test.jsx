@@ -373,6 +373,18 @@ describe('VisiteWizardPage — VISITE-QUALIF', () => {
     expect(bloc).toHaveTextContent('Froid')
     expect(screen.queryByRole('button', { name: /enregistrer la qualification/i })).not.toBeInTheDocument()
   })
+
+  it('AVIS326 : visite terminée mais `modifiable: true` servi → lecture seule quand même', async () => {
+    getVisite.mockResolvedValue({
+      data: { ...VISITE_INCOMPLETE, statut: 'terminee', modifiable: true, completude: { complet: true, manquants: [] } },
+    })
+    withProviders()
+    await screen.findByTestId('visite-qualification')
+    expect(screen.queryByRole('button', { name: /enregistrer les mesures/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /enregistrer la qualification/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Supprimer la photo/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Ajouter une photo' })).not.toBeInTheDocument()
+  })
 })
 
 /* AGR422 — gabarit « relevé du point d'eau » : le mock est l'`exemple_point_eau`
@@ -1480,6 +1492,14 @@ describe('VisiteWizardPage — AVIS325 (sections de la visite)', () => {
     const croix = await screen.findByRole('button', { name: 'Supprimer la photo toit-1.jpg' })
     expect(croix.className).toContain('size-12')
     expect(croix.className).not.toContain('bg-destructive')
+    // E3 (T2) — la croix ne recouvre PLUS la vignette : sous elle, hors du bouton « Annoter », jamais en absolu.
+    expect(croix.className).not.toContain('absolute')
+    const annoter = screen.getByRole('button', { name: 'Annoter la photo toit-1.jpg' })
+    expect(annoter.contains(croix)).toBe(false)
+    expect(annoter.className).toContain('min-h-16')
+    expect(croix.parentElement).toBe(annoter.parentElement)
+    expect(croix.parentElement.className).toContain('flex-col')
+    expect(annoter.compareDocumentPosition(croix) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     await user.click(croix)
     const boite = await screen.findByRole('alertdialog')
     expect(within(boite).getByRole('img', { name: /Vue générale du toit/ })).toBeInTheDocument()

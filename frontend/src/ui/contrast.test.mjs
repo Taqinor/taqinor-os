@@ -134,3 +134,16 @@ test('thème clair : --success-text sur la pastille success/12 ≥ 4.5:1 (et sur
     `contraste ${contrastRatio(texte, pastille).toFixed(2)}:1`)
   assert.ok(contrastRatio(texte, [255, 255, 255]) >= AA_TEXT)
 })
+
+// AVIS338 — le Badge `warning` (bg-warning/15 + text-warning-text) est posé sur
+// la carte, le fond de page ET le fond muted : le texte tient AA sur les TROIS.
+test('thème clair : --warning-text sur warning/15 composé sur carte, fond et muted ≥ 4.5:1', () => {
+  const texte = tokenClair('warning-text')
+  const avertissement = tokenClair('warning')
+  const compose = (fond) => avertissement.map((c, i) => Math.round(0.15 * c + 0.85 * fond[i]))
+  for (const nom of ['card', 'background', 'muted']) {
+    const pastille = compose(tokenClair(nom))
+    const r = contrastRatio(texte, pastille)
+    assert.ok(r >= AA_TEXT, `warning-text sur warning/15 sur ${nom} : ${r.toFixed(2)}:1`)
+  }
+})
