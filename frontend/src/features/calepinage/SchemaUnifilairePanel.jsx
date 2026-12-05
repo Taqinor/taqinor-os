@@ -527,7 +527,7 @@ export default function SchemaUnifilairePanel({ calepinageId, lectureSeule = fal
           <>
             <div
               data-testid="cal195-svg"
-              className="max-w-full overflow-x-auto [&>svg]:block [&>svg]:max-w-none"
+              className="max-w-full overflow-x-auto [&>svg]:block [&>svg]:h-auto [&>svg]:max-w-full"
               /* Le SVG vient du serveur, jamais d'une saisie. Il passe malgré
                  tout par `renderTrustedSvg` (VX120, défense en profondeur) :
                  un balisage capable d'exécuter du code n'est PAS inséré — on
