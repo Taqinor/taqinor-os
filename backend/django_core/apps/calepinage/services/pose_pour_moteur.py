@@ -68,6 +68,7 @@ def _manquants(calepinage, materiel=None):
 def pose_servie(company, calepinage_id):
     """La pose du calepinage ``calepinage_id`` de ``company`` (``None`` s'il est
     introuvable pour elle), lue sans aucune écriture."""
+    from .devis_retenu import lecture_de_liste
     from .mesures import mesures_du_document
     from .modules_pans import _produit_du_module_pose
 
@@ -76,12 +77,18 @@ def pose_servie(company, calepinage_id):
         return None
     layout = calepinage.roof_layout if isinstance(calepinage.roof_layout, dict) else {}
     mesures = mesures_du_document(layout)
-    _contexte, _meta, manquants = _manquants(calepinage)
+    # Bascule 15 — lue PAR le moteur pendant le calcul de la conception du lead (``pose_reelle``) :
+    # la conception rangée y est lue telle quelle, sans rien du moteur (ni péremption, ni relance
+    # en file : sinon chaque relance d'un lead à calepinage remettait une relance d'elle-même en
+    # file, et son marqueur restait « en file » sous un jeton qu'aucune tâche ne prenait).
+    with lecture_de_liste():
+        _contexte, _meta, manquants = _manquants(calepinage)
+        module_produit = _produit_du_module_pose(layout)
     nb = mesures['modules']
     return {'nb_panneaux': nb, 'kwc': mesures['kwc'], 'complete': bool(nb) and not manquants,
             'a_la_main': bool(nb) and _a_la_main(layout, nb),
             'empreinte_pose': calepinage.layout_hash or '', 'manquants': manquants,
-            'module_produit': _produit_du_module_pose(layout)}
+            'module_produit': module_produit}
 
 
 def simuler_pose(calepinage, *, materiel=None, client=None):
