@@ -13,7 +13,7 @@
 # préfixe+numéro quand le fichier n'en donne pas (D-ASEC-4, D-QJR5-659...) ; `ouverte` quand le fichier ne donne pas la réponse.
 
 version: 1
-date_maj: "2026-12-04"
+date_maj: "2026-12-05"
 
 decisions:
 
@@ -6816,3 +6816,171 @@ decisions:
     date: "2026-12-05"
     source: "fondateur, lot de décisions du tour 0 de la campagne L5 Visites (05/12/2026, option recommandée)"
     taches: [AVIS29, AVIS30, AVIS35]
+  - id: D-ACTR-1
+    question: "Quand la vente change après l'émission d'un acte (V2 acceptée, dés-acceptation puis ré-acceptation, échéancier d'un accepté réécrit), que devient l'acte ?"
+    options:
+      - cle: brouillon_auto
+        texte: "Un acte émis non signé repasse en brouillon automatiquement ; un acte signé porte un avertissement et la prochaine action devient « avenant à faire signer »"
+      - cle: avertir_bloquer
+        texte: "Rien ne se rouvre, avertissement affiché et signature refusée tant que l'acte n'est pas régénéré"
+      - cle: refuser_v2
+        texte: "Refuser l'acceptation d'une V2 tant qu'un contrat est émis ou signé"
+    reponse: brouillon_auto
+    date: "2026-12-05"
+    source: "fondateur, questions interactives du 05/12/2026, audit PF14 (dossier docs/audits/2026-12-05-parcours-PF14.md)"
+    taches: [ACTR1, ACTR2, ACTR3, ACTR4, ACTR5]
+  - id: D-ACTR-2
+    question: "Le lien WhatsApp de signature « mort si l'acte est rouvert » (04/12) revit à la ré-émission et la régénération ne le coupe jamais : jusqu'où est-il mort ?"
+    options:
+      - cle: mort_definitif
+        texte: "Le lien porte la version : une ré-émission exige un nouvel envoi"
+      - cle: mort_et_liste
+        texte: "Même chose, plus une liste des liens envoyés révocables un par un"
+      - cle: laisser
+        texte: "Mort seulement tant que l'acte est brouillon (comme aujourd'hui)"
+    reponse: mort_definitif
+    date: "2026-12-05"
+    source: "fondateur, questions interactives du 05/12/2026, audit PF14 (dossier docs/audits/2026-12-05-parcours-PF14.md)"
+    taches: [ACTR33]
+  - id: D-ACTR-3
+    question: "Le PV de réception et le quitus s'émettent et se signent avant la pose (garanties qui courent dès ce jour) : les bloquer ?"
+    options:
+      - cle: bloquer
+        texte: "PV de réception seulement chantier « Installé », quitus seulement « Réceptionné »"
+      - cle: avertir
+        texte: "Permis, avec un avertissement à l'écran"
+      - cle: laisser
+        texte: "Aucun contrôle du statut du chantier"
+    reponse: avertir
+    date: "2026-12-05"
+    source: "fondateur, questions interactives du 05/12/2026, audit PF14 (dossier docs/audits/2026-12-05-parcours-PF14.md)"
+    taches: [ACTR63]
+  - id: D-ACTR-4
+    question: "PV de livraison, PV de réception et quitus citent « le contrat CTR-… » même quand aucun contrat n'a été émis : que citer ?"
+    options:
+      - cle: citer_devis
+        texte: "Le devis accepté tant qu'aucun contrat n'est émis, puis le contrat"
+      - cle: exiger_contrat
+        texte: "Refuser leur émission tant que le contrat n'est pas émis"
+    reponse: citer_devis
+    date: "2026-12-05"
+    source: "fondateur, questions interactives du 05/12/2026, audit PF14 (dossier docs/audits/2026-12-05-parcours-PF14.md)"
+    taches: [ACTR60]
+  - id: D-ACTR-5
+    question: "Le PV de réception rend exigibles « à la signature » les jalons C&I tardifs (réception définitive, retenue, part de l'organisme financeur) : comment corriger ?"
+    options:
+      - cle: exclure_tardifs
+        texte: "Jalons tardifs hors de la somme exigible au PV, affichés « À venir » ; l'article du financeur nomme l'organisme, pas le client"
+      - cle: garder_reformuler
+        texte: "Les garder ; le PV dit « payable aux échéances du contrat »"
+    reponse: exclure_tardifs
+    date: "2026-12-05"
+    source: "fondateur, questions interactives du 05/12/2026, audit PF14 (dossier docs/audits/2026-12-05-parcours-PF14.md)"
+    taches: [ACTR9, ACTR10]
+  - id: D-ACTR-6
+    question: "La frise des paiements des actes suit l'échéancier convenu alors que les factures suivent le montant tapé (D-VNT-3) : laquelle suivre ?"
+    options:
+      - cle: montant_facture
+        texte: "Le plan de facturation : le montant tapé fait foi, comme pour les factures"
+      - cle: convenu
+        texte: "Garder l'échéancier convenu"
+    reponse: montant_facture
+    date: "2026-12-05"
+    source: "fondateur, questions interactives du 05/12/2026, audit PF14 (dossier docs/audits/2026-12-05-parcours-PF14.md)"
+    taches: [ACTR12]
+  - id: D-ACTR-7
+    question: "La garantie de pose imprimée sur les actes (24 mois par défaut ou du modèle) n'est jamais écrite sur le chantier : le SAV ne compte que 12 mois. Comment corriger ?"
+    options:
+      - cle: ecrire_a_l_emission
+        texte: "L'émission écrit la durée imprimée sur le chantier"
+      - cle: plus_de_defaut
+        texte: "L'acte n'imprime plus 24 mois quand le chantier n'a rien"
+    reponse: ecrire_a_l_emission
+    date: "2026-12-05"
+    source: "fondateur, questions interactives du 05/12/2026, audit PF14 (dossier docs/audits/2026-12-05-parcours-PF14.md)"
+    taches: [ACTR8]
+  - id: D-ACTR-8
+    question: "Signature à distance : n'importe quel nom tapé et un tracé vide sont acceptés. Que faire ?"
+    options:
+      - cle: avertir
+        texte: "Un nom qui ne correspond pas au client particulier pose un avertissement au dossier, jamais un blocage ; un tracé vide est refusé"
+      - cle: refuser
+        texte: "Refuser la signature si le nom ne correspond pas"
+      - cle: laisser
+        texte: "Tout accepter"
+    reponse: avertir
+    date: "2026-12-05"
+    source: "fondateur, questions interactives du 05/12/2026, audit PF14 (dossier docs/audits/2026-12-05-parcours-PF14.md)"
+    taches: [ACTR40, ACTR41]
+  - id: D-ACTR-9
+    question: "La preuve de signature ne garde que l'empreinte du contenu, pas celle du PDF signé (les PDF des actes signés sont refaits au rendu, choix du 04/12) : que garder ?"
+    options:
+      - cle: empreinte_pdf
+        texte: "Ajouter à la preuve l'empreinte et la version GED du PDF signé ; le re-rendu reste"
+      - cle: ne_plus_refaire
+        texte: "Ne plus refaire le PDF d'un acte signé"
+      - cle: laisser
+        texte: "Empreinte du contenu seulement"
+    reponse: empreinte_pdf
+    date: "2026-12-05"
+    source: "fondateur, questions interactives du 05/12/2026, audit PF14 (dossier docs/audits/2026-12-05-parcours-PF14.md)"
+    taches: [ACTR38]
+  - id: D-ACTR-10
+    question: "Page publique : quand l'aperçu du PDF échoue sur le téléphone du client, le formulaire « Signer » reste proposé. Que faire ?"
+    options:
+      - cle: apres_telechargement
+        texte: "Le formulaire n'apparaît qu'après un clic sur « Télécharger »"
+      - cle: sur_place
+        texte: "Pas de signature à distance, signature sur place seulement"
+      - cle: laisser
+        texte: "Formulaire proposé quand même"
+    reponse: apres_telechargement
+    date: "2026-12-05"
+    source: "fondateur, questions interactives du 05/12/2026, audit PF14 (dossier docs/audits/2026-12-05-parcours-PF14.md)"
+    taches: [ACTR48]
+  - id: D-ACTR-11
+    question: "« Émis électroniquement le … » imprime la date du document, modifiable librement (1er janvier 2030 accepté), jamais la vraie date d'émission : quelle date ?"
+    options:
+      - cle: vraie_date
+        texte: "La vraie date d'émission ; la date modifiable reste la date du document"
+      - cle: borner
+        texte: "Garder la date modifiable, refuser le futur et une date antérieure au chantier"
+    reponse: vraie_date
+    date: "2026-12-05"
+    source: "fondateur, questions interactives du 05/12/2026, audit PF14 (dossier docs/audits/2026-12-05-parcours-PF14.md)"
+    taches: [ACTR65]
+  - id: D-ACTR-12
+    question: "L'envoi WhatsApp d'un acte ignore un client « ne plus contacter » (devis et SAV refusent) : que fait l'envoi d'un acte ?"
+    options:
+      - cle: permis_affiche
+        texte: "Envoi permis (document contractuel), l'opposition est affichée à l'agent avant d'ouvrir WhatsApp"
+      - cle: refuser
+        texte: "409, comme pour l'envoi d'un devis"
+    reponse: permis_affiche
+    date: "2026-12-05"
+    source: "fondateur, questions interactives du 05/12/2026, audit PF14 (dossier docs/audits/2026-12-05-parcours-PF14.md)"
+    taches: [ACTR32, ACTR47]
+  - id: D-ACTR-13
+    question: "Un PV de livraison (« tranche réglée ») ou de réception (« reste dû X ») est émis ; avant la signature du client, les paiements changent (chèque rejeté, avoir, ou simple paiement enregistré). Que fait la signature ?"
+    options:
+      - cle: refuser_si_pire
+        texte: "Refuser la signature seulement si le payé enregistré baisse ou si le reste dû monte, avec un message qui dit de régénérer ; un nouveau paiement ne bloque jamais"
+      - cle: brouillon_auto
+        texte: "L'acte repasse en brouillon automatiquement, comme le quitus après un chèque rejeté"
+      - cle: avertir
+        texte: "Signature permise ; un avertissement s'affiche au dossier"
+    reponse: avertir
+    date: "2026-12-05"
+    source: "fondateur, questions interactives du 05/12/2026 (après la relecture des tâches), audit PF14 (dossier docs/audits/2026-12-05-parcours-PF14.md)"
+    taches: [ACTR6]
+  - id: D-ACTR-14
+    question: "Un acompte libre tapé différent du montant convenu réécrit l'échéancier du devis accepté : est-ce un changement de la vente au sens de D-ACTR-1 (contrat émis rouvert, avenant si signé) ?"
+    options:
+      - cle: pas_un_changement
+        texte: "Non : seule une modification de l'échéancier convenu par l'équipe rouvre le contrat ; un acompte tapé ne déplace que la frise des paiements (D-ACTR-6)"
+      - cle: rouvrir_aussi
+        texte: "Oui : toute réécriture de l'échéancier, acompte compris, rouvre le contrat"
+    reponse: pas_un_changement
+    date: "2026-12-05"
+    source: "fondateur, questions interactives du 05/12/2026 (après la relecture des tâches), audit PF14 (dossier docs/audits/2026-12-05-parcours-PF14.md)"
+    taches: [ACTR1, ACTR2, ACTR5]
