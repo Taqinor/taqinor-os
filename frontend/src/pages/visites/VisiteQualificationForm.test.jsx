@@ -26,7 +26,7 @@ const PAYLOAD_DEFAUT = {
   conseil_closing: '',
 }
 
-beforeEach(() => { vi.clearAllMocks() })
+beforeEach(() => { vi.clearAllMocks(); localStorage.clear() })
 
 describe('VisiteQualificationForm — VISITE-QUALIF', () => {
   it('affiche les 6 questions avec leur DÉFAUT déjà pré-sélectionné au montage', () => {
@@ -126,5 +126,23 @@ describe('VisiteQualificationForm — VISITE-QUALIF', () => {
   it('lectureSeule sans qualification enregistrée affiche un texte de repli, jamais un cadre vide', () => {
     render(<VisiteQualificationForm visiteId={7} lectureSeule qualification={null} onSaved={() => {}} />)
     expect(screen.getByText('Qualification non renseignée.')).toBeInTheDocument()
+  })
+})
+
+/* AVIS70 — la qualification en cours survit à la fermeture de l'appli. */
+describe('VisiteQualificationForm — AVIS70 (brouillon)', () => {
+  it('choix + conseil tapés, appli fermée, rouverte : tout revient ; envoyé ⇒ brouillon effacé', async () => {
+    const user = userEvent.setup()
+    const premier = render(<VisiteQualificationForm visiteId={7} qualification={null} onSaved={() => {}} />)
+    await user.click(screen.getByRole('button', { name: 'Chaud — prêt à signer' }))
+    await user.type(screen.getByLabelText(/conseil pour l’appel de closing/i), 'Rappeler après 18 h')
+    premier.unmount()
+    render(<VisiteQualificationForm visiteId={7} qualification={null} onSaved={() => {}} />)
+    expect(screen.getByRole('button', { name: 'Chaud — prêt à signer' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByLabelText(/conseil pour l’appel de closing/i)).toHaveValue('Rappeler après 18 h')
+    qualifierVisite.mockResolvedValue({ data: { id: 7 } })
+    await user.click(screen.getByRole('button', { name: /enregistrer/i }))
+    await vi.waitFor(() => expect(qualifierVisite).toHaveBeenCalled())
+    expect(localStorage.getItem('taqinor:visites:brouillon:qualification:7')).toBeNull()
   })
 })

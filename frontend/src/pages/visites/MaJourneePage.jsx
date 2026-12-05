@@ -20,6 +20,7 @@ import { useNavigate } from 'react-router-dom'
 import { Navigation, MapPin, Play } from 'lucide-react'
 import visitesApi from '../../api/visitesApi'
 import PageHeader from '../../components/layout/PageHeader'
+import EtatFileVisites from '../../features/visites/EtatFileVisites'
 import { Button, Card, Badge, Spinner, EmptyState } from '../../ui'
 import { toast } from '../../ui/confirm'
 import { lireToutesLesPages } from '../../utils/fetchAllPages'
@@ -162,6 +163,7 @@ export default function MaJourneePage() {
         title="Ma journée"
         subtitle={journee?.date ? `Visites du ${journee.date}` : 'Vos visites terrain'}
       />
+      <EtatFileVisites className="mb-3" />
 
       <div className="mb-3 inline-flex rounded-lg border border-border p-1" role="group" aria-label="Période affichée">
         {VUES.map((o) => (
