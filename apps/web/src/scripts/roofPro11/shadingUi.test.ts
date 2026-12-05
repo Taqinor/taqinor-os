@@ -1258,7 +1258,7 @@ describe('ACAL1407 + ACAL1501 — ombre proche mesurée sur les panneaux posés'
 
   // Lot 20 — après « Retirer ces modules », la carte restait sur l'ancien texte (mêmes modules, bouton actif) alors que
   // l'en-tête disait le nouveau nombre : la carte doit se recalculer sur l'état APRÈS retrait.
-  function carteAvecDixModules(redessinEnPanne: { actif: boolean }) {
+  function carteAvecDixModules(redessinEnPanne: { actif: boolean }, vides: number[] = []) {
     document.body.innerHTML = '<div id="parent"><div id="rp9-solar-access"></div></div>';
     const grand = { ...cheminee(0, 0.5), lengthM: 3, widthM: 3, heightM: 8 };
     const ctx = ctxPan(grand);
@@ -1284,8 +1284,8 @@ describe('ACAL1407 + ACAL1501 — ombre proche mesurée sur les panneaux posés'
     poserChoixOptimisation({ seuilAccesSolaire: 0.95 });
     Object.assign(ctx, {
       layoutPlan: { grid: { panels: candidats.map((p) => ({ cx: p.x, cy: p.y })), kwc: 5 } },
-      layoutState: { cells: candidats.map((p) => ({ cx: p.x, cy: p.y })), occupied: new Set(candidats.map((_, i) => i)) },
-      layoutOptimalCount: 10,
+      layoutState: { cells: candidats.map((p) => ({ cx: p.x, cy: p.y })), occupied: new Set(candidats.map((_, i) => i).filter((i) => !vides.includes(i))) },
+      layoutOptimalCount: 10 - vides.length,
     });
     ui.recomputeShading();
     return { ui, bloc: document.getElementById('rp9-solar-access')!, occupe };
@@ -1301,6 +1301,21 @@ describe('ACAL1407 + ACAL1501 — ombre proche mesurée sur les panneaux posés'
       expect(bloc.textContent).toContain(`sur ${occupe().size} module(s)`);
       expect(bloc.textContent).not.toContain('sur 10 module(s)');
       expect(bloc.querySelector('#rp9-solar-access-apply')).toBeNull(); // plus rien d'ombragé sous le seuil à proposer
+    } finally { poserChoixOptimisation(null); }
+  });
+
+  it('Lot 21 — avec des cellules vides, « Retirer nº… » nomme les modules réellement retirés (rang posé)', () => {
+    try {
+      const vides = [0, 2];
+      const { bloc, occupe } = carteAvecDixModules({ actif: false }, vides);
+      const posesAvant = [...occupe()].sort((a, b) => a - b);
+      expect(posesAvant.length).toBe(8);
+      const texte = bloc.textContent!;
+      const nomme = (texte.match(/nº(\d+)/g) ?? []).map((m) => Number(m.slice(2)));
+      expect(nomme.length).toBeGreaterThan(0);
+      bloc.querySelector<HTMLElement>('#rp9-solar-access-apply')!.click();
+      const retires = posesAvant.filter((c) => !occupe().has(c)).map((c) => posesAvant.indexOf(c) + 1);
+      expect(nomme).toEqual(retires);
     } finally { poserChoixOptimisation(null); }
   });
 
@@ -1325,6 +1340,66 @@ describe('ACAL1407 + ACAL1501 — ombre proche mesurée sur les panneaux posés'
       for (const i of [0, 1, 2]) occupe().delete(i); // retrait à la main / annulation : le plan, lui, ne change pas
       ui.refreshHeatmap();
       expect(bloc.textContent).toContain('sur 7 module(s)');
+    } finally { poserChoixOptimisation(null); }
+  });
+
+  // Lot 21 — en placement LIBRE la proposition s'affichait sans bouton et sans explication. Les modules n'ont pas de cellule :
+  // le retrait vise l'IDENTITÉ du module posé (son centre), relue au clic — jamais un rang périmé.
+  function carteEnPlacementLibre() {
+    document.body.innerHTML = '<div id="parent"><div id="rp9-solar-access"></div></div>';
+    const grand = { ...cheminee(0, 0.5), lengthM: 3, widthM: 3, heightM: 8 };
+    const ctx = ctxPan(grand);
+    const poses = [...rangee(-3), ...rangee(1.5)];
+    const libres = () => (ctx as unknown as { freeState: { panels: { cx: number; cy: number }[] } }).freeState.panels;
+    const appels: number[][] = [];
+    const ui = createShadingUi(ctx, {
+      map: new Proxy({}, { get: () => () => undefined }) as never, setStatus: () => {}, recalcDisplays: () => {}, applyHeatmap: () => {},
+      // Comme l'éditeur en placement libre : retire les panneaux posés aux rangs demandés, jamais le pan entier.
+      removePanels: (rangs) => {
+        appels.push([...rangs]);
+        const cibles = new Set(rangs.filter((i) => i >= 0 && i < libres().length));
+        if (!cibles.size || cibles.size >= libres().length) return 0;
+        const reste = libres().filter((_, i) => !cibles.has(i));
+        (ctx as unknown as { freeState: { panels: unknown[] } }).freeState.panels = reste;
+        return cibles.size;
+      },
+    });
+    poserChoixOptimisation({ seuilAccesSolaire: 0.95 });
+    Object.assign(ctx, {
+      freeMode: true,
+      freeState: { panels: poses.map((p) => ({ cx: p.x, cy: p.y })) },
+      layoutPlan: { grid: { panels: poses.map((p) => ({ cx: p.x, cy: p.y })), kwc: 5 } },
+      layoutOptimalCount: poses.length,
+    });
+    ui.recomputeShading();
+    return { ui, ctx, libres, appels, bloc: document.getElementById('rp9-solar-access')! };
+  }
+
+  it('Lot 21 — placement libre : la proposition offre « Retirer ces modules » et retire les modules visés par leur identité', () => {
+    try {
+      const { bloc, libres, appels } = carteEnPlacementLibre();
+      const avant = libres().length;
+      const bouton = bloc.querySelector<HTMLElement>('#rp9-solar-access-apply');
+      expect(bouton).not.toBeNull();
+      expect(bloc.textContent).not.toContain('Retrait non applicable');
+      const visibles = bloc.textContent!.match(/Modules visés : ([^.]*)\./)![1].split(', ').length;
+      bouton!.click();
+      expect(appels).toHaveLength(1);
+      expect(libres().length).toBe(avant - visibles);
+      expect(bloc.textContent).toContain(`sur ${libres().length} module(s)`); // la carte se relit sur la pose d'après retrait
+    } finally { poserChoixOptimisation(null); }
+  });
+
+  it('Lot 21 — placement libre : un module déplacé entre l’affichage et le clic n’est jamais retiré à sa place', () => {
+    try {
+      const { bloc, libres, appels } = carteEnPlacementLibre();
+      const avant = libres().map((p) => ({ ...p }));
+      for (const p of libres()) { p.cx += 0.37; p.cy += 0.37; } // tous les modules ont bougé, aucun rang ne désigne plus le même
+      const bouton = bloc.querySelector<HTMLElement>('#rp9-solar-access-apply');
+      expect(bouton).not.toBeNull();
+      bouton!.click();
+      expect(appels).toEqual([]);
+      expect(libres()).toHaveLength(avant.length);
     } finally { poserChoixOptimisation(null); }
   });
 

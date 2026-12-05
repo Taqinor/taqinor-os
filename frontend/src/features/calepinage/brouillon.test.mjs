@@ -19,7 +19,7 @@ import {
   brouillonPertinent, creerGestionnaireBrouillon,
   purgerBrouillonsOrphelins, memoriserReprise, consommerReprise, estPanneReseau,
 } from './brouillon.js'
-import { baseServeur, brouillonLocalAProposer, creerStockageMiroir, empreinteSansVue, lireBrouillonServeur, sansVue, suivreGestes } from './brouillonServeur.js'
+import { baseServeur, brouillonEcritParCePoste, brouillonLocalAProposer, creerStockageMiroir, empreinteSansVue, lireBrouillonServeur, sansVue, suivreGestes } from './brouillonServeur.js'
 import { documentContrat } from '../../test/fixtures/contractSamples.js'
 
 /** Stockage en mémoire — MÊME contrat que `localStorage` (getItem/setItem/removeItem). */
@@ -944,4 +944,34 @@ test('R5A-N5 — naviguer n’est pas éditer : un clic dans une barre de naviga
   cible.dispatchEvent(lettre)
   assert.equal(suivi.aGeste(), true)
   assert.equal(appels, 1)
+})
+
+test('Lot 21 — le brouillon que CE poste a écrit sur le serveur n’est jamais annoncé « d’un autre poste »', async () => {
+  const base = stockageFactice()
+  const miroir = creerStockageMiroir({
+    base, calepinageId: 41, envoyer: () => Promise.resolve(),
+  })
+  const cle = construireCle({ calepinageId: 41, utilisateurId: 7, hashBase: 'E1' })
+  miroir.setItem(cle, JSON.stringify({ layout: { zones: ['a'] }, horodatage: '2026-12-05T10:00:00Z' }))
+  const serveur = {
+    layout: { zones: ['a'] }, horodatage: '2026-12-05T10:00:00Z', base_empreinte: 'E1',
+  }
+  const lire = () => Promise.resolve({ data: serveur })
+  const ids = { calepinageId: 41, utilisateurId: 7 }
+  const propose = await lireBrouillonServeur({ lire, calepinageId: 41, hashBase: 'E1', base, utilisateurId: 7 })
+  assert.equal(propose.serveur, true)
+  assert.equal(propose.cePoste, true, 'écrit par ce navigateur : même poste')
+  assert.equal(brouillonEcritParCePoste(base, ids, serveur.horodatage), true)
+  // Un autre compte sur le même navigateur n'est pas « ce poste ».
+  const autreCompte = await lireBrouillonServeur({ lire, calepinageId: 41, hashBase: 'E1', base, utilisateurId: 8 })
+  assert.notEqual(autreCompte.cePoste, true)
+  // Un brouillon d'un autre poste (horodatage jamais écrit ici) reste annoncé comme tel.
+  const etranger = await lireBrouillonServeur({
+    lire: () => Promise.resolve({ data: { ...serveur, horodatage: '2026-12-05T11:00:00Z' } }),
+    calepinageId: 41, hashBase: 'E1', base, utilisateurId: 7,
+  })
+  assert.notEqual(etranger.cePoste, true)
+  // Sans stockage (hors ligne, navigation privée) : comportement d'avant.
+  const sans = await lireBrouillonServeur({ lire, calepinageId: 41, hashBase: 'E1' })
+  assert.notEqual(sans.cePoste, true)
 })

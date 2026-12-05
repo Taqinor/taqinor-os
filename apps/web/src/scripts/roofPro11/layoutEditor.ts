@@ -65,7 +65,7 @@ import {
   moveFreePanels,
   placeFreePanels,
   addFreePanel,
-  removeFreePanel,
+  removeFreePanel, retirerPanneauxPoses,
   checkPanelAt,
   findFreeSpot,
   copyFreeState,
@@ -162,7 +162,7 @@ export interface LayoutEditor {
   /** CAL235 — RETIRE des modules de la disposition lattice (geste explicite venu d'une
    *  proposition d'ombrage). Photographie l'atelier AVANT (donc Ctrl+Z l'annule, CAL100),
    *  puis re-rend. Renvoie le nombre RÉELLEMENT retiré ; 0 = rien n'a changé (pas d'état
-   *  de disposition, placement libre actif, ou aucun index occupé visé). */
+   *  de disposition, ou aucun index occupé visé ; en placement libre : rangs des panneaux posés). */
   removeCells: (indices: readonly number[]) => number;
   /** PV26 — annule / rétablit la dernière action de disposition (true si effectué). */
   undo: () => boolean;
@@ -1054,14 +1054,11 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
    *  TOUJOURS poussée au moins autant que `history`/`freeHistory`, cf. `recordHistory`/
    *  `recordFreeHistory` ci-dessus) : un `undo()` restaure tracé/obstacles/zones/pose ET
    *  l'occupation lattice/l'état libre courants, en un seul geste cohérent. */
-  /**
-   * CAL235 — retire des modules de la disposition lattice, sur geste EXPLICITE (la
-   * proposition d'ombrage ne s'applique jamais d'elle-même). L'atelier est photographié
-   * AVANT (recordHistory → workshopHistory), donc Ctrl+Z restaure les modules retirés.
-   * Renvoie le nombre réellement retiré ; 0 ⇒ rien n'a bougé.
-   */
+  /** CAL235 — retire des modules sur geste EXPLICITE (la proposition d'ombrage ne s'applique jamais d'elle-même), annulable :
+   *  par rang de cellule en lattice ; Lot 21 — par rang du panneau posé en placement libre, en UN pas d'historique.
+   *  Renvoie le nombre réellement retiré ; 0 ⇒ rien n'a bougé. */
   function removeCells(indices: readonly number[]): number {
-    if (ctx.freeMode) return 0; // placement libre : autre modèle, on ne devine pas
+    if (ctx.freeMode) return ctx.freeState ? retirerPanneauxPoses(ctx.freeState, indices, { avant: recordFreeHistory, annuler: dropFreeHistory, apres: () => { setSelection([]); renderCustomLayout(); renderLayoutPanel(); } }) : 0; // jamais le pan entier
     ensureLayoutState();
     const st = ctx.layoutState;
     if (!st) return 0;
