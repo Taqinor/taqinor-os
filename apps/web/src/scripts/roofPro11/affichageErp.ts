@@ -208,7 +208,7 @@ export function productionSansServie(chiffrage: ChiffrageAtelier | null | undefi
 }
 
 /** Le P50 de la simulation À JOUR (`chiffrage.simulation`, fourni par la page hôte), sinon `null`. */
-function p50ADate(chiffrage: ChiffrageAtelier | null | undefined): number | null {
+export function p50ADate(chiffrage: ChiffrageAtelier | null | undefined): number | null {
   const sim = (chiffrage as { simulation?: { p50_kwh?: number | null; a_jour?: boolean } | null } | null | undefined)?.simulation;
   return sim?.a_jour === true && typeof sim.p50_kwh === 'number' && sim.p50_kwh > 0 ? sim.p50_kwh : null;
 }

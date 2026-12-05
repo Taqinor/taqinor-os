@@ -13,6 +13,8 @@ export interface ResultatCible {
   maxKwhAn: number;
   /** ACAL1618 — le sens de pose du maximum (dit seulement quand l'objectif est plafonné). */
   sens?: SensPose;
+  /** lot 17 (D-ACAL-86) — vrai quand le rendement n'est ni servi ni simulé : la phrase le dit. */
+  estimation?: boolean;
 }
 
 export function panneauxPourCible(
@@ -48,22 +50,23 @@ export function maxDuSolveur<W extends { placedCount: number; layout: string }>(
  *  la production dite est celle de CE maximum (ACAL1903), sinon le rendement de la carte affichée. */
 export function cibleDepuisCarte(
   objectifKwhAn: number,
-  e: { kwhParPanneau: number; tiennent: number; maxSens?: MaxDuToit | null } | null,
+  e: { kwhParPanneau: number; tiennent: number; maxSens?: MaxDuToit | null; estimation?: boolean } | null,
   clamp: (n: number) => number,
 ): ResultatCible | null {
   if (!e) return null;
   const max = e.maxSens;
-  const r = panneauxPourCible(objectifKwhAn, e.kwhParPanneau, max?.n ?? e.tiennent, clamp, max?.sens);
+  const b = panneauxPourCible(objectifKwhAn, e.kwhParPanneau, max?.n ?? e.tiennent, clamp, max?.sens);
+  const r = b && e.estimation ? { ...b, estimation: true } : b;
   return r?.plafonne && max?.kwhAn != null && r.panneaux === max.n ? { ...r, maxKwhAn: Math.round(max.kwhAn) } : r;
 }
 
 const SENS_FR: Record<SensPose, string> = { portrait: 'portrait', landscape: 'paysage' };
 
 export function phraseCible(r: ResultatCible): string {
-  const f = (n: number) => n.toLocaleString('fr-FR');
+  const f = (n: number) => n.toLocaleString('fr-FR'), est = r.estimation ? ' (estimation)' : '';
   return r.plafonne
-    ? `Le toit donne au plus ${f(r.maxKwhAn)} kWh/an avec ${f(r.panneaux)} panneaux${r.sens ? ` en ${SENS_FR[r.sens]}` : ''}.`
-    : `${f(r.panneaux)} panneaux donnent ${f(r.maxKwhAn)} kWh/an.`;
+    ? `Le toit donne au plus ${f(r.maxKwhAn)} kWh/an avec ${f(r.panneaux)} panneaux${r.sens ? ` en ${SENS_FR[r.sens]}` : ''}${est}.`
+    : `${f(r.panneaux)} panneaux donnent ${f(r.maxKwhAn)} kWh/an${est}.`;
 }
 
 /** ACAL547 — le plus petit nombre de panneaux d'une ligne du balayage qui atteint le besoin : ⌈besoin ÷ kWh par panneau⌉,
