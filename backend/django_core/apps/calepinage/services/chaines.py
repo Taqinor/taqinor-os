@@ -1492,6 +1492,8 @@ def _chainage(conception):
     if conception.resultat is None or not conception.chaines:
         return None
     longueurs = {r.longueur_chaine for r in conception.repartitions}
+    puissances = ({s.pmax_wc for _p, s in getattr(conception, 'modules_par_pan', ())}
+                  or {conception.entree.module.pmax_wc})  # ACAL885 : modules mixtes
     return {
         'modules': sum(pan.modules for pan in conception.pans),
         # Longueurs différentes d'un pan à l'autre : aucun nombre unique
@@ -1501,7 +1503,7 @@ def _chainage(conception):
                                else None),
         'chaines': conception.resultat.nb_chaines,
         'reste': conception.resultat.reste_total,
-        'puissance_module_wc': conception.entree.module.pmax_wc,
+        'puissance_module_wc': puissances.pop() if len(puissances) == 1 else None,
     }
 
 
