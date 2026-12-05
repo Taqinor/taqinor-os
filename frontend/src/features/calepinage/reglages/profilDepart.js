@@ -120,7 +120,7 @@ export const LIBELLES_SANS_SOURCE = {
   bifacial_pas_rangee_m: "Pas entre rangées retenu pour la face arrière (repli quand le document ne le porte pas)",
   seuil_derivation_acces: "Seuil d’accès solaire sous lequel un module est dérivé de sa chaîne",
   plafond_modules_simules: "Plafond de modules simulés un par un (au-delà, seul l’agrégat est publié)",
-  seuil_desequilibre_pct: "Seuil de déséquilibre entre chaînes",
+  seuil_desequilibre_pct: "Seuil de déséquilibre entre phases",
   borne_usuelle_dc_ac: "Borne usuelle du rapport DC/AC",
   seuil_alerte_dc_ac: "Seuil d’alerte du rapport DC/AC",
   correspondances_nomenclature: "Correspondances de nomenclature du bordereau",

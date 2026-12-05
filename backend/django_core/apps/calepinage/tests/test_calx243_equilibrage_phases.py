@@ -179,6 +179,14 @@ class SeuilTest(SimpleTestCase):
         self.assertIsNone(bloc['verdict'].borne)
         self.assertIn(_reglage_nom(CLE_SEUIL_DESEQUILIBRE), bloc['verdict'].libelle)
 
+    def test_le_reglage_se_nomme_entre_phases_pas_entre_chaines(self):
+        # Lot 21 — le contrôle porte sur les PHASES, le geste doit le dire.
+        nom = _reglage_nom(CLE_SEUIL_DESEQUILIBRE)
+        self.assertIn('entre phases', nom)
+        self.assertNotIn('chaînes', nom)
+        bloc = repartition_des_phases(_parc(4), 3)
+        self.assertNotIn('chaînes', bloc['verdict'].libelle)
+
     def test_un_seuil_sans_source_ne_fonde_aucun_verdict(self):
         bloc = repartition_des_phases(
             _parc(4), 3,
