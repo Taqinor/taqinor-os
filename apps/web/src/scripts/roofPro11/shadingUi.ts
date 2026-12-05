@@ -1255,8 +1255,8 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
     // ombragés. Chaque chiffre vient des calculs existants : compte, kWc perdu (puissance
     // unitaire RÉELLE du plan), effet sur l'accès solaire moyen. Aucun modèle nouveau.
     const seuil = seuilRetrait();
-    // Lot 20 — les indices de la proposition sont des rangs parmi les modules POSÉS ; le retrait et les numéros attendent
-    // des rangs de CELLULE du pavage. Lot 21 — en placement libre les modules n'ont pas de cellule : la proposition garde
+    // Lot 20 — les indices de la proposition sont des rangs parmi les modules POSÉS ; le retrait attend des rangs de CELLULE
+    // du pavage, mais les numéros (registre de l'atelier, modules POSÉS) gardent le rang posé. Lot 21 — en placement libre les modules n'ont pas de cellule : la proposition garde
     // l'IDENTITÉ (le centre) de chaque module visé, relue au clic pour retrouver son rang d'alors.
     const proposalBrute = proposeShadedRemoval(s.perModule, panelKwcOfPlan(), seuil);
     const libre = !!(ctx.freeMode && ctx.freeState);
@@ -1265,7 +1265,7 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
     const posesLibres = libre ? (ctx.freeState?.panels ?? []) : [];
     lastProposal = proposal ? { indices: proposal.indices, identites: libre ? proposal.indices.map((i) => ({ x: posesLibres[i].cx, y: posesLibres[i].cy })) : null } : null;
     const origineSeuil = seuilEffectif()?.origine ?? 'societe';
-    const proposalHtml = htmlProposition(proposal, seuil, !!deps.removePanels,proposal ? proposal.indices.map(etiquetteModule).join(', ') : '', origineSeuil);
+    const proposalHtml = htmlProposition(proposal, seuil, !!deps.removePanels,proposalBrute ? proposalBrute.indices.map(etiquetteModule).join(', ') : '', origineSeuil);
     el.innerHTML =
       `<div><span class="font-semibold text-white">Accès solaire (${esc(periode)})</span> — ` +
       `moyenne du pan <span class="fig">${esc(pct(s.average))}</span> sur ${s.count} module(s), ` +

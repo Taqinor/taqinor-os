@@ -1258,7 +1258,7 @@ describe('ACAL1407 + ACAL1501 — ombre proche mesurée sur les panneaux posés'
 
   // Lot 20 — après « Retirer ces modules », la carte restait sur l'ancien texte (mêmes modules, bouton actif) alors que
   // l'en-tête disait le nouveau nombre : la carte doit se recalculer sur l'état APRÈS retrait.
-  function carteAvecDixModules(redessinEnPanne: { actif: boolean }) {
+  function carteAvecDixModules(redessinEnPanne: { actif: boolean }, vides: number[] = []) {
     document.body.innerHTML = '<div id="parent"><div id="rp9-solar-access"></div></div>';
     const grand = { ...cheminee(0, 0.5), lengthM: 3, widthM: 3, heightM: 8 };
     const ctx = ctxPan(grand);
@@ -1284,8 +1284,8 @@ describe('ACAL1407 + ACAL1501 — ombre proche mesurée sur les panneaux posés'
     poserChoixOptimisation({ seuilAccesSolaire: 0.95 });
     Object.assign(ctx, {
       layoutPlan: { grid: { panels: candidats.map((p) => ({ cx: p.x, cy: p.y })), kwc: 5 } },
-      layoutState: { cells: candidats.map((p) => ({ cx: p.x, cy: p.y })), occupied: new Set(candidats.map((_, i) => i)) },
-      layoutOptimalCount: 10,
+      layoutState: { cells: candidats.map((p) => ({ cx: p.x, cy: p.y })), occupied: new Set(candidats.map((_, i) => i).filter((i) => !vides.includes(i))) },
+      layoutOptimalCount: 10 - vides.length,
     });
     ui.recomputeShading();
     return { ui, bloc: document.getElementById('rp9-solar-access')!, occupe };
@@ -1301,6 +1301,21 @@ describe('ACAL1407 + ACAL1501 — ombre proche mesurée sur les panneaux posés'
       expect(bloc.textContent).toContain(`sur ${occupe().size} module(s)`);
       expect(bloc.textContent).not.toContain('sur 10 module(s)');
       expect(bloc.querySelector('#rp9-solar-access-apply')).toBeNull(); // plus rien d'ombragé sous le seuil à proposer
+    } finally { poserChoixOptimisation(null); }
+  });
+
+  it('Lot 21 — avec des cellules vides, « Retirer nº… » nomme les modules réellement retirés (rang posé)', () => {
+    try {
+      const vides = [0, 2];
+      const { bloc, occupe } = carteAvecDixModules({ actif: false }, vides);
+      const posesAvant = [...occupe()].sort((a, b) => a - b);
+      expect(posesAvant.length).toBe(8);
+      const texte = bloc.textContent!;
+      const nomme = (texte.match(/nº(\d+)/g) ?? []).map((m) => Number(m.slice(2)));
+      expect(nomme.length).toBeGreaterThan(0);
+      bloc.querySelector<HTMLElement>('#rp9-solar-access-apply')!.click();
+      const retires = posesAvant.filter((c) => !occupe().has(c)).map((c) => posesAvant.indexOf(c) + 1);
+      expect(nomme).toEqual(retires);
     } finally { poserChoixOptimisation(null); }
   });
 
