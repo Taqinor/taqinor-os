@@ -96,7 +96,19 @@ Lane `lot20/coupures-2` (suite, même procédé) :
   (signé avant : 180° / 0° ; non signé : inclinaison omise). Golden d'origine raisonné inchangé : aucune
   de ses fixtures ne porte de calepinage ni de `roof_layout`.
 
-Restent 9 coupures (#2, #3, #4, #7, #8, #10, #11, #12, #13) pour les raisons listées plus haut.
+- #10 `COUPURE_CLASSE_PAR_ROLE` — RETIRÉE (`classe_par_role_ouverte` → `_ouvert_hors_signature_anterieure` ;
+  lecteurs serveur et écran inchangés : l'écran lit le booléen servi `classe_par_role`) ; contrat
+  `devis_classe_par_role.json` mis à jour (envoyé avant non signé : vrai ; signé avant : faux) ; tests
+  adaptés : `test_regles_calcul_rendu_origine::test_devis_envoye_rendu_comme_avant_les_correctifs`
+  (les fixtures sorties du brouillon non signées PORTENT la clé ; signées avant : drapeau absent),
+  `test_classification_parite`, `test_l_choix_avec_sld`, `test_offres_tailles_role_range`,
+  `test_stkcat23_role_ligne`, `test_regles_calcul_nouveaux_rendus` (chaque cas « avant » est signé, un
+  cas non signé lit le rôle). Golden d'origine raisonné inchangé : clé masquée, `make_produit` ne range
+  aucun rôle ni fiche, les lignes des fixtures acceptées classent pareil par mots-clés. Point de
+  performance : `DevisSerializer.get_classe_par_role` lit `signature` d'un vieux devis envoyé non signé
+  (une requête par devis d'une liste sans `select_related('signature')`).
+
+Restent 8 coupures (#2, #3, #4, #7, #8, #11, #12, #13) pour les raisons listées plus haut.
 Non vérifié localement (Django absent de l'hôte) : l'exécution des suites ; la CI tranche, en
 particulier `golden/regles_calcul_origine.json` (raisonné inchangé : fixtures agricole et C&I en
 brouillon, déjà ouvertes ; les deux fixtures acceptées sont résidentielles) et les goldens de

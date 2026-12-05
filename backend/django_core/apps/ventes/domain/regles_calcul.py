@@ -460,14 +460,18 @@ def toit_plat_ouvert(devis) -> bool:
 #: 10 n'était ni fusionné ni déployé, et un devis envoyé entre le 28/11 et son
 #: déploiement aurait été relu par rôle après coup — à repousser encore si le
 #: lot 10 n'est pas déployé le 04/12 au plus tard).
+#: D-ACAL-194 (fondateur 05/12/2026) : coupure RETIRÉE — tout devis, envoyé
+#: compris, classe ses lignes par le rôle ; la date ne reconnaît plus qu'un
+#: devis SIGNÉ électroniquement avant elle.
 COUPURE_CLASSE_PAR_ROLE = (2026, 12, 5)
 
 
 def classe_par_role_ouverte(devis) -> bool:
     """Lecteurs en aval — ce devis classe-t-il ses lignes par le rôle et la
-    fiche du produit avant les mots-clés ? Voir :data:`COUPURE_CLASSE_PAR_ROLE`."""
-    return _ouvert_aux_nouveaux_rendus(devis, REGLES_POSE_REELLE_2111,
-                                       COUPURE_CLASSE_PAR_ROLE)
+    fiche du produit avant les mots-clés ? Voir :data:`COUPURE_CLASSE_PAR_ROLE`.
+    D-ACAL-194 : ouvert à tout devis sauf un signé électroniquement avant."""
+    return _ouvert_hors_signature_anterieure(devis, REGLES_POSE_REELLE_2111,
+                                             COUPURE_CLASSE_PAR_ROLE)
 
 
 #: D-ACAL-168 (fondateur, 26/11/2026) — un toit PLAT sur lequel aucune table n'est encore posée

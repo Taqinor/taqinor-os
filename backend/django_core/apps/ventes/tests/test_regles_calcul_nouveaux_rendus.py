@@ -212,8 +212,13 @@ class ReglesCalculTests(SimpleTestCase):
         self.assertTrue(classe_par_role_ouverte(None))
         self.assertTrue(classe_par_role_ouverte(devis(statut='brouillon', date_envoi=None)))
         self.assertTrue(classe_par_role_ouverte(devis(statut='envoye', date_envoi=coupure)))
-        self.assertFalse(classe_par_role_ouverte(devis(statut='envoye', date_envoi=avant)))
-        self.assertFalse(classe_par_role_ouverte(devis(statut='accepte', date_envoi=avant)))
+        # D-ACAL-194 (05/12/2026) — coupure retirée : envoyé / accepté avant la date,
+        # non signé électroniquement : ouvert ; signé électroniquement avant : fermé.
+        self.assertTrue(classe_par_role_ouverte(devis(statut='envoye', date_envoi=avant)))
+        self.assertTrue(classe_par_role_ouverte(devis(statut='accepte', date_envoi=avant)))
+        self.assertFalse(classe_par_role_ouverte(devis(statut='accepte', date_envoi=avant, signature=object())))
+        self.assertFalse(classe_par_role_ouverte(devis(statut='accepte', date_envoi=None, signature=object())))
+        self.assertTrue(classe_par_role_ouverte(devis(statut='accepte', date_envoi=coupure, signature=object())))
 
     def test_t4_u1_009_rib_sous_echeancier_nouveaux_rendus_seulement(self):
         # T4-U1-009 / T4-X7-020 — « Devis final » commercial / industriel /

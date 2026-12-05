@@ -239,8 +239,8 @@ CLES_HORS_RENDU_ORIGINE = (
     ('visite_avant_signature',), ('libelles_document', 'res_visite_gratuite'),
     # Lecteurs aval (lot 10) — drapeau de RENDU du cas ouvert : la classe d'une
     # ligne lue sur son rôle rangé ; un brouillon jamais envoyé le porte, aucun
-    # chiffre (lignes sans rôle rangé : mots-clés d'hier). Jamais sur un devis
-    # envoyé : le test ci-dessous l'exige à part.
+    # chiffre (lignes sans rôle rangé : mots-clés d'hier). D-ACAL-194 : tout devis
+    # non signé électroniquement avant la date le porte ; le test ci-dessous le vérifie.
     ('classe_par_role',),
     # ACAL1217 reprise (lot 11 ; coupure retirée par D-ACAL-181, 05/12/2026) — drapeau de RENDU :
     # une-page ou agricole à étude vide, tout devis (téléphone formaté, adresse sans ville
@@ -518,7 +518,9 @@ class RenduReglesOrigineTests(TestCase):
         from apps.ventes.coherence.contexte import rendu_sans_reseau
         from apps.ventes.quote_engine.builder import build_quote_data
         golden = json.loads(GOLDEN.read_text(encoding='utf-8'))['cas']
-        ecarts, envoyes_reclasses = [], []
+        from apps.ventes.models import DevisSignature
+        from apps.ventes.quote_engine.lignes_classement import _drapeau_classe_par_role
+        ecarts, envoyes_non_reclasses, envoyes = [], [], []
         for nom_fx, devis in self._fixtures().items():
             for nom_opt, opts in OPTIONS.items():
                 cle = f'{nom_fx}__{nom_opt}'
@@ -531,15 +533,21 @@ class RenduReglesOrigineTests(TestCase):
                             build_quote_data(frais, dict(opts)))
                     if _empreinte(self, frais, data) != golden.get(cle):
                         ecarts.append(cle)
-                    # Le masque de ``classe_par_role`` ne couvre que les brouillons :
-                    # un devis sorti du brouillon (créé le 01/10, bien avant toute
-                    # coupure) ne porte JAMAIS la clé, quelle que soit sa date.
+                    # D-ACAL-194 (05/12/2026) — coupure ``classe_par_role`` retirée : un
+                    # devis sorti du brouillon (créé le 01/10, avant la date) NON signé
+                    # électroniquement porte la clé ; signé avant la date, jamais (plus bas).
                     # ``pdf_lot10_neuf`` n'est plus exclu : D-ACAL-181 (05/12/2026) retire sa
                     # coupure, un devis envoyé à étude vide (une-page ou agricole) la reçoit.
-                    if frais.statut != 'brouillon' and ('classe_par_role' in data):
-                        envoyes_reclasses.append(cle)
+                    if frais.statut != 'brouillon':
+                        envoyes.append(frais)
+                        if 'classe_par_role' not in data:
+                            envoyes_non_reclasses.append(cle)
                     transaction.set_rollback(True)
-        self.assertEqual(envoyes_reclasses, [])
+        self.assertTrue(envoyes)
+        self.assertEqual(envoyes_non_reclasses, [])
+        for frais in envoyes:
+            frais.signature = DevisSignature()  # signé électroniquement avant la date
+            self.assertEqual(_drapeau_classe_par_role(frais), {})
         self.assertEqual(len(golden), 18 * len(OPTIONS))
         self.assertEqual(ecarts, [], 'devis aux règles d\'origine rendu '
                                      'autrement qu\'avant #898 : %s' % ecarts)
