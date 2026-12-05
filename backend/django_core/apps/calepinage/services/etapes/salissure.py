@@ -235,6 +235,8 @@ def _mois_absents(serie):
 
 def _mois(point):
     valeur = point.get('mois')
+    if type(valeur) is int:  # lot 21 : int(x) rend x — même lecture, sans try
+        return valeur if 1 <= valeur <= 12 else None
     if isinstance(valeur, bool):
         return None
     try:
@@ -283,6 +285,9 @@ def _appliquer_par_mois(serie, valeurs):
         facteur = facteurs[mois - 1]
         for nom in colonnes:
             brut = copie.get(nom)
+            if type(brut) is float:  # lot 21 : float(x) rend x — même produit, sans try
+                copie[nom] = brut * facteur
+                continue
             if brut is None or isinstance(brut, bool):
                 continue
             try:
