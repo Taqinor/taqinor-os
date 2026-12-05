@@ -673,7 +673,16 @@
   --ui-text: 0.875rem;        /* 14px */
 }
 
-/* ── EZ9 — Mode « Plein soleil » (terrain) ────────────────────────────────
+/* AVIS337 — écran tactile (terrain, plein jour) en thème clair : le texte
+   secondaire passe à ≥ 7:1 (était 5,14:1 sur --muted). Bureau et sombre
+   inchangés ; placé AVANT « Plein soleil » (EZ9), qui continue de gagner. */
+@media (pointer: coarse) {
+  :root:not(.dark) {
+    --muted-foreground: #434c70;
+  }
+}
+
+/* ── EZ9— Mode « Plein soleil » (terrain) ────────────────────────────────
    Le technicien PV travaille littéralement au soleil : en lumière directe, le
    contraste PERÇU s'effondre (reflets + iris fermé). On ne grossit PAS la
    police (le vrai problème est le contraste, pas la taille) : on repousse les
