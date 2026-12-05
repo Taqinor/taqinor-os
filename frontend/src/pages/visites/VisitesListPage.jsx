@@ -504,3 +504,6 @@ export default function VisitesListPage() {
 // Le tableau des délais (AVIS300) se charge DANS le morceau de cette liste : une page de plus ne
 // fait pas un morceau de plus (plafond du nombre de morceaux, check_bundle_budget).
 export { default as VisitesDelaisPage } from './VisitesDelaisPage'
+// Même raison (plafond du nombre de morceaux) : le tableau de bord du responsable
+// (AVIS70) se charge avec la liste des visites.
+export { default as TableauDeBordVisitesPage } from './TableauDeBordVisitesPage'

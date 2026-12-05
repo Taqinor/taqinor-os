@@ -31,7 +31,7 @@ const VisiteBureauEtudesPage = lazy(() => import('../../pages/visites/VisiteBure
 const PlanifierVisitePage = lazy(() => import('../../pages/visites/PlanifierVisitePage'))
 const VisitesDelaisPage = lazy(() => import('../../pages/visites/VisitesListPage').then((m) => ({ default: m.VisitesDelaisPage })))
 const CalageToitPage = lazy(() => import('../../pages/visites/CalageToitPage'))
-const TableauDeBordVisitesPage = lazy(() => import('../../pages/visites/TableauDeBordVisitesPage'))
+const TableauDeBordVisitesPage = lazy(() => import('../../pages/visites/VisitesListPage').then((m) => ({ default: m.TableauDeBordVisitesPage })))
 
 const navIcon = (Comp) => createElement(Comp, { size: 17, strokeWidth: 1.75, 'aria-hidden': 'true' })
 
