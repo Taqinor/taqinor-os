@@ -207,7 +207,14 @@
   }
   /* M156 — onglet actif en BRASS (accent énergie de la marque), pas le bleu vif :
      repère discret + petit point sous l'icône pour confirmer la position. */
-  .bottom-tab.active { color: #b8860b; font-weight: 600; }
+  /* AVIS337 — ≥ 7:1 (était #b8860b, 3,25:1) + trait haut : l'état actif ne
+     tient plus à la seule couleur. Le thème sombre garde sa règle jumelle. */
+  :root:not(.dark) .bottom-tab.active {
+    color: #6b4b00;
+    font-weight: 600;
+    box-shadow: inset 0 2px 0 #6b4b00;
+  }
+  .dark .bottom-tab.active { color: #b8860b; font-weight: 600; }
   .bottom-tab.active::after {
     content: '';
     width: 4px;
