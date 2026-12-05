@@ -874,6 +874,19 @@ describe('PanneauProduction — charges ajoutées (ACAL781)', () => {
     expect(detail).toHaveTextContent('plafonnée par la borne')
   })
 
+  it('deux charges du même type : clé et testid uniques, le premier garde l’ancien testid', async () => {
+    const conso = avecCharges((c) => { c.charges = [c.charges[0], { ...c.charges[0] }] })
+    const erreurs = vi.spyOn(console, 'error').mockImplementation(() => {})
+    rendre()
+    const ligne = await screen.findByTestId('calx-charges-ajoutees')
+    const code = conso.charges[0].code
+    expect(within(ligne).getAllByTestId(new RegExp(`^calx-charge-${code}`))).toHaveLength(2)
+    expect(within(ligne).getByTestId(`calx-charge-${code}`)).toBeInTheDocument()
+    expect(within(ligne).getByTestId(`calx-charge-${code}-2`)).toBeInTheDocument()
+    expect(erreurs.mock.calls.some((a) => String(a[0]).includes('same key'))).toBe(false)
+    erreurs.mockRestore()
+  })
+
   it('ACAL1646 — une charge ignorée par le serveur est nommée en mots : « Voiture électrique : ignorée — <motif> », sans le code', async () => {
     avecCharges((c) => {
       c.avertissements = [

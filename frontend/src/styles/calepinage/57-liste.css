@@ -110,7 +110,9 @@
 /* ACAL1819 — au téléphone, le premier écran lit la première carte : titre et « + » (44 × 44) sur une ligne, la recherche
    dessous, les pastilles d'état derrière « Filtres » (un filtre actif les garde à la vue). Le libellé reste le nom du bouton. */
 @media (max-width: 639px) {
-  .cliste-tete-titre { order: 1; min-width: 0; }
+  /* ACAL957 — la base `flex-1` (basis 0) laissait la recherche monter sur la rangée du titre : le bloc titre + « + » prend toute
+     la largeur (44 px + 16 px d'écart), la recherche passe donc à la ligne, au-dessus de laquelle `.cliste-outils` (top 60 px) se pose. */
+  .cliste-tete-titre { order: 1; min-width: 0; flex: 1 1 calc(100% - 60px); }
   .cliste .cliste-action { order: 2; width: 44px; height: 44px; padding: 0; }
   .cliste-action-texte { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .cliste .cliste-recherche { order: 3; }

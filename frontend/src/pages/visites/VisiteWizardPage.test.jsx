@@ -25,6 +25,7 @@ const VISITE_INCOMPLETE = {
           code: 'toiture_vue_generale', libelle: 'Vue générale du toit',
           guide: 'Cadrer tout le pan de toit utile.', requis: true, min_photos: 2, etat: 'ok',
           photos: [{ id: 31, url: '/media/toit-1.jpg', filename: 'toit-1.jpg', gps_lat: 33.5, gps_lng: -7.5, commentaire: '', a_refaire: false, motif_refaire: '' }],
+          photo_precedente: { url: '/media/toit-avant.jpg', visite_id: 4, date: '2026-03-02T10:15:00+00:00' },
         },
         {
           code: 'toiture_obstacles', libelle: 'Obstacles et ombrages',
@@ -1049,10 +1050,10 @@ describe('VisiteWizardPage — AVIS22 (visite guidée)', () => {
   })
 })
 
-/* AVIS24 — photo avant / après : la dernière photo de l'emplacement en calque
-   transparent au-dessus de la caméra en direct. L'agrégat ne sert aucune photo
-   d'une visite précédente du lead : le calque vient de l'emplacement lui-même,
-   rien d'inventé quand il est vide. */
+/* AVIS24 — photo avant / après : la photo du MÊME emplacement à la visite
+   précédente du lead (`slot.photo_precedente`, servie par l'agrégat) en calque
+   transparent au-dessus de la caméra en direct ; jamais une photo de la visite
+   en cours, rien d'inventé sans visite précédente. */
 describe('VisiteWizardPage — AVIS24 (calque photo précédente)', () => {
   const avecCamera = () => Object.defineProperty(navigator, 'mediaDevices', {
     configurable: true,
@@ -1066,13 +1067,14 @@ describe('VisiteWizardPage — AVIS24 (calque photo précédente)', () => {
   })
   afterEach(() => { delete navigator.mediaDevices })
 
-  it('emplacement déjà photographié : la dernière photo en calque transparent, non cliquable', async () => {
+  it('emplacement photographié à la visite précédente : cette photo en calque transparent, non cliquable', async () => {
     const user = userEvent.setup()
     withProviders()
     const tuile = await screen.findByTestId('visite-slot-toiture_vue_generale')
     await user.click(within(tuile).getByRole('button', { name: 'Ajouter une photo' }))
     const calque = within(tuile).getByTestId('calque-photo-precedente')
-    expect(calque).toHaveAttribute('src', '/media/toit-1.jpg')
+    // La photo de la visite PRÉCÉDENTE, pas la dernière de la visite en cours.
+    expect(calque).toHaveAttribute('src', '/media/toit-avant.jpg')
     expect(calque.className).toContain('opacity-40')
     expect(calque.className).toContain('pointer-events-none')
   })
@@ -1098,6 +1100,15 @@ describe('VisiteWizardPage — AVIS24 (calque photo précédente)', () => {
     // L'emplacement vit dans l'onglet « Tableau électrique » : les onglets
     // inactifs restent montés mais `hidden` (ACVI57) — on l'ouvre d'abord.
     await user.click(screen.getByRole('tab', { name: 'Tableau électrique' }))
+    await user.click(within(tuile).getByRole('button', { name: 'Ajouter une photo' }))
+    expect(within(tuile).queryByTestId('calque-photo-precedente')).not.toBeInTheDocument()
+    expect(within(tuile).queryByRole('button', { name: /photo précédente/ })).not.toBeInTheDocument()
+  })
+
+  it('emplacement photographié à cette visite mais pas à la précédente : aucun calque', async () => {
+    const user = userEvent.setup()
+    withProviders()
+    const tuile = await screen.findByTestId('visite-slot-toiture_obstacles')
     await user.click(within(tuile).getByRole('button', { name: 'Ajouter une photo' }))
     expect(within(tuile).queryByTestId('calque-photo-precedente')).not.toBeInTheDocument()
     expect(within(tuile).queryByRole('button', { name: /photo précédente/ })).not.toBeInTheDocument()

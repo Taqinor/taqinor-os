@@ -372,6 +372,31 @@ describe('ACAL1405 — date de la photo relue à la réouverture', () => {
     draw.relireImageCapture();
     expect(val('rp9-image-date')).toBe('');
   });
+
+  it('date vidée, future ou sans source : le refus s\'affiche ET l\'ancienne date quitte la mémoire', () => {
+    document.body.innerHTML = '<form id="rp9-search"><input id="rp9-address"></form>';
+    const map = { getSource: () => undefined, ...methodesCarteInertes(), getZoom: () => 19, getCenter: () => ({ lng: -7.62, lat: 33.58 }), getCanvas: () => ({ clientWidth: 800, clientHeight: 600 }) };
+    const ctx = { opts: { maptilerKey: 'K', imagery: { pays: 'ma' }, reducedMotion: true }, vertices: [], obstacles: [], areas: [], activeAreaId: 'a1', closed: false, centroid: [-7.62, 33.58] } as unknown as Ctx;
+    semerImageCapture({ imageCapture: { date: '2026-06-21', source: 'page du fournisseur' } });
+    createMapDraw(ctx, { map: map as never, setStatus: vi.fn(), updateAreaReadout: vi.fn() });
+    const champ = (id: string) => document.getElementById(id) as HTMLInputElement;
+    const saisir = (date: string, source: string) => {
+      champ('rp9-image-date').value = date;
+      champ('rp9-image-date-source').value = source;
+      champ('rp9-image-date').dispatchEvent(new Event('change'));
+    };
+    const cas: [string, string, string][] = [
+      ['', 'page du fournisseur', 'rp9-image-date-erreur'], // date vidée, source gardée
+      ['2999-01-01', 'page du fournisseur', 'rp9-image-date-erreur'], // date future
+      ['2026-06-21', '', 'rp9-image-date-source-erreur'], // date sans source
+    ];
+    for (const [date, source, erreur] of cas) {
+      semerImageCapture({ imageCapture: { date: '2026-06-21', source: 'page du fournisseur' } });
+      saisir(date, source);
+      expect(champ(erreur).textContent).not.toBe('');
+      expect(dateImageCapturee()).toBeNull();
+    }
+  });
 });
 
 // ACAL1421 — l'atelier ERP passe enfin `imagery` : la ligne d'origine de l'image apparaît et l'adresse suit le pays réglé.

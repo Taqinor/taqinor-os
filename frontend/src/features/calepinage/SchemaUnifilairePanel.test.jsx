@@ -112,6 +112,18 @@ describe('SchemaUnifilairePanel (CAL195)', () => {
 })
 
 describe('SchemaUnifilairePanel — croquis de principe grisé (ACAL1028)', () => {
+  it('aucun onduleur désigné : le titre ne dit pas « fiche incomplète », le motif du serveur reste mot pour mot', async () => {
+    const motif = 'onduleur : aucun onduleur désigné — désignez-le dans l’onglet Matériel électrique'
+    servir({ calepinage: 12, svg: null, bloquants: [], manquantes: [motif] })
+
+    rendre()
+
+    const liste = await screen.findByTestId('cal195-manquantes')
+    expect(within(liste).queryByText('Fiche technique incomplète')).toBeNull()
+    expect(within(liste).getByText('Onduleur à désigner')).toBeInTheDocument()
+    expect(screen.getByText(motif)).toBeInTheDocument()
+  })
+
   it('fiche incomplète : croquis et légende AU-DESSUS de la liste, sans aucune valeur ni nombre', async () => {
     servir({ calepinage: 12, svg: null, bloquants: [], manquantes: ['module : Isc (A)'] })
 

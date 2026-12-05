@@ -26,16 +26,24 @@ export function documentVierge(doc: unknown): boolean {
   return !zones.some((z) => ((z as { geometry?: { panels?: unknown[] } } | null)?.geometry?.panels?.length ?? 0) > 0);
 }
 
-/** La taille posée d'elle-même, si elle est EN VIGUEUR : atelier ERP, payload de boot à cible servie d'origine connue,
- *  document vierge, nombre voulu = cible, pose non tenue. `null` sinon (ajustée, relue, site public). */
+/** Lot 18 (pose écrasée) — la SEULE définition de « la taille peut se poser d'elle-même » : atelier ERP, document relu
+ *  vierge, pose non tenue. Une pose enregistrée, posée à la main ou choisie par une carte n'est jamais re-posée ; l'hôte
+ *  la lit par `RoofToolApi.tailleAutoPermise` avant d'appliquer une cible arrivée tard. */
+export function tailleAutoPermise(ctx: CtxTaille): boolean {
+  if (ctx.opts?.chiffrage === undefined) return false;
+  const geometrie = ctx.opts?.hydrate?.devis?.geometrie as { roof_layout?: unknown } | null | undefined;
+  return documentVierge(geometrie?.roof_layout) && !poseTenue(ctx);
+}
+
+/** La taille posée d'elle-même, si elle est EN VIGUEUR : taille automatique permise (`tailleAutoPermise`), payload de boot
+ *  à cible servie d'origine connue, nombre voulu = cible. `null` sinon (ajustée, relue, site public). */
 export function tailleAutoEnVigueur(ctx: CtxTaille): { panneaux: number; origine: string; apres: string } | null {
-  if (ctx.opts?.chiffrage === undefined) return null;
   const p = ctx.opts?.hydrate?.devis;
   const origine = typeof p?.origineCible === 'string' && ORIGINES[p.origineCible] ? p.origineCible : null;
   const panneaux = Math.round(Number((p?.cible as { panneaux?: unknown } | null | undefined)?.panneaux));
-  if (!origine || !(panneaux > 0) || !documentVierge((p?.geometrie as { roof_layout?: unknown } | null)?.roof_layout)) return null;
+  if (!origine || !(panneaux > 0) || ctx.neededPanels !== panneaux || !tailleAutoPermise(ctx)) return null;
   const mots = typeof p?.libelleApresOrigineCible === 'string' ? p.libelleApresOrigineCible.trim() : '';
-  return ctx.neededPanels === panneaux && !poseTenue(ctx) ? { panneaux, origine, apres: mots || ORIGINES[origine] } : null;
+  return { panneaux, origine, apres: mots || ORIGINES[origine] };
 }
 
 /** La note du nombre de panneaux (`rp9-need-note`) quand la taille posée est celle de la cible : « Posé d'après la

@@ -487,19 +487,25 @@ export function etiquetteFlottante(texte: string, pastille: string | null = null
  *  (repère de la scène, m) du dessus de ses modules. */
 export interface ChaineAPoser { libelle: string; couleur: { r: number; g: number; b: number }; points: readonly (readonly [number, number, number])[] }
 
-/** ACAL1944 — les étiquettes « Chaîne n » de l'étape Électrique : une pilule par chaîne, au nord de ses modules,
- *  point à sa couleur servie. Aucune chaîne servie : un groupe VIDE (rien d'inventé). */
+/** ACAL1944 — les étiquettes « Chaîne n » de l'étape Électrique : une pilule par chaîne, point à sa couleur servie, à
+ *  l'aplomb du barycentre de ses modules (est-ouest) mais au nord de TOUT le champ, hors des modules. Lot 18 — au nord de
+ *  SA seule chaîne, « Chaîne 2 » tombait sur les modules de la chaîne 1 posée plus au nord. Deux pilules qui se
+ *  chevaucheraient s'empilent vers le nord. Aucune chaîne servie : un groupe VIDE (rien d'inventé). */
 export function etiquettesChaines(chaines: readonly ChaineAPoser[]): THREE.Group {
   const groupe = new THREE.Group();
   groupe.userData = { role: 'etiquettes-chaines' };
-  for (const c of chaines) {
-    if (!c.points.length) continue;
+  const posees = chaines.filter((c) => c.points.length);
+  if (!posees.length) return groupe;
+  const nordDuChamp = Math.max(...posees.flatMap((c) => c.points.map((p) => p[1]))) + 1.4; // bas de la pilule : hors des modules
+  const z = Math.max(...posees.flatMap((c) => c.points.map((p) => p[2])));
+  for (const c of posees) {
     const n = c.points.length;
     const x = c.points.reduce((a, p) => a + p[0] / n, 0);
-    const y = Math.max(...c.points.map((p) => p[1])) + 1.4; // au nord de sa rangée la plus haute, hors des modules (maquette)
-    const z = Math.max(...c.points.map((p) => p[2]));
     const css = `rgb(${[c.couleur.r, c.couleur.g, c.couleur.b].map((v) => Math.round(Math.min(1, Math.max(0, v)) * 255)).join(', ')})`;
     const etiquette = etiquetteFlottante(c.libelle, css);
+    const pas = etiquette.scale.y * 1.2; // une pilule et un liseré
+    let y = nordDuChamp + etiquette.scale.y / 2;
+    while (groupe.children.some((e) => Math.abs(e.position.x - x) < etiquette.scale.x && Math.abs(e.position.y - y) < pas)) y += pas;
     etiquette.position.set(x, y, z + ETIQUETTE_HAUTEUR_M * 2);
     groupe.add(etiquette);
   }

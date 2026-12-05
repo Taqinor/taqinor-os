@@ -173,13 +173,14 @@ describe('CALX122 — lecture géométrique d’ombrage par module (heures + pre
     let expectedHours = 0;
     let expectedFirstMonth: number | null = null;
     matrix.forEach((row, m) => {
-      const maskedInMonth = row.filter((v) => v < 1).length;
+      // ACAL500 : une heure partielle compte pour sa part masquée (1 − v) / (1 − diffus).
+      const maskedInMonth = row.reduce((s, v) => s + (1 - v) / (1 - DIFFUSE_FRACTION_WHEN_SHADED), 0);
       if (maskedInMonth > 0) {
         expectedHours += maskedInMonth;
         if (expectedFirstMonth == null) expectedFirstMonth = m;
       }
     });
-    expect(reading.maskedHours).toBe(expectedHours);
+    expect(reading.maskedHours).toBeCloseTo(expectedHours, 9);
     expect(reading.firstMonthIndex).toBe(expectedFirstMonth);
     expect(reading.maskedHours).toBeGreaterThan(0);
   });
@@ -189,9 +190,9 @@ describe('CALX122 — lecture géométrique d’ombrage par module (heures + pre
     const matrixFar = hourlyShadeFactors(LAT, [cheminee], 40, 0);
     let expectedFarHours = 0;
     matrixFar.forEach((row) => {
-      for (const v of row) if (v < 1) expectedFarHours++;
+      for (const v of row) expectedFarHours += (1 - v) / (1 - DIFFUSE_FRACTION_WHEN_SHADED);
     });
-    expect(far.maskedHours).toBe(expectedFarHours);
+    expect(far.maskedHours).toBeCloseTo(expectedFarHours, 9);
     const near = moduleShadeReading(LAT, [cheminee], 0, 0);
     expect(far.maskedHours).toBeLessThan(near.maskedHours);
   });
@@ -218,8 +219,10 @@ describe('T4-U1-023 — phraseOmbrageParModule : sur les panneaux posés seuleme
     x: 0, y: -3, effHeightM: 5, halfWidthM: Math.hypot(3, 3) / 2,
     footprint: [[-1.5, -4.5], [1.5, -4.5], [1.5, -1.5], [-1.5, -1.5]],
   };
-  // 6 cellules : les 3 premières à l'ombre de la cheminée, les 3 suivantes à 40 m ; 3 posées (0, 1, 4).
-  const grille = [{ cx: 0, cy: 0 }, { cx: 0.5, cy: 0 }, { cx: -0.5, cy: 0 }, { cx: 40, cy: 0 }, { cx: 41, cy: 0 }, { cx: 42, cy: 0 }];
+  // 6 cellules : les 3 premières à l'ombre de la cheminée, les 3 suivantes à 43 m AU NORD (sommet vu sous 7°, le
+  // soleil de midi ne descend jamais sous 33°) ; 3 posées (0, 1, 4). ACAL500 : à 40 m à l'est, le coucher de
+  // printemps rase la cheminée quelques minutes, désormais vues.
+  const grille = [{ cx: 0, cy: 0 }, { cx: 0.5, cy: 0 }, { cx: -0.5, cy: 0 }, { cx: 0, cy: 40 }, { cx: 1, cy: 40 }, { cx: 2, cy: 40 }];
   it('3 posés (dont 2 à l’ombre) sur 6 cellules : « 2 module(s) sur 3 », jamais « sur 6 »', () => {
     const lectures = moduleShadeReadingsForPanels(LAT, [cheminee], grille, true) as ModuleShadeReading[];
     const phrase = phraseOmbrageParModule(lectures, [0, 1, 4], 6) as string;
@@ -1045,7 +1048,8 @@ describe('ACAL1407 + ACAL1501 — ombre proche mesurée sur les panneaux posés'
     const mats = points.map((p) => hourlyShadeFactors(LAT, enu, p.x, p.y));
     return mats[0].map((row, m) => row.map((_v, h) => mats.reduce((s, mat) => s + mat[m][h], 0) / mats.length));
   }
-  const egales = (a: number[][] | null, b: number[][]) => a!.forEach((row, m) => row.forEach((v, h) => expect(v).toBeCloseTo(b[m][h], 9)));
+  // La matrice enregistrée est arrondie au millième ; ACAL500 : les heures partielles le rendent visible.
+  const egales = (a: number[][] | null, b: number[][]) => a!.forEach((row, m) => row.forEach((v, h) => expect(Math.abs(v - b[m][h])).toBeLessThanOrEqual(5e-4 + 1e-9)));
 
   it('cheminée au centre, panneaux posés ailleurs (rangée 3 m au sud) : perte proche de 0, plus les −72 % du centroïde', () => {
     const ctx = ctxPan(cheminee(0, 0));
