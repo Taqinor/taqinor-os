@@ -177,6 +177,21 @@ export function documentSurfacePose(saisie, reponse, kind) {
 
 const texte = (v) => (v === null || v === undefined ? undefined : String(v))
 
+/** Cotes [largeur, profondeur] d'un contour de 4 coins en rectangle droit, posé en [0,0]
+ *  (formulaire) ou centré (contour tracé, arrondi au mm) ; sinon `null`. */
+function cotesRectangle(contour) {
+  if (contour.length !== 4) return null
+  const [a, b, c, d] = contour
+  if (![a, b, c, d].every((p) => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]))) return null
+  const egal = (x, y) => Math.abs(x - y) < 1e-3
+  if (!(egal(a[1], b[1]) && egal(b[0], c[0]) && egal(c[1], d[1]) && egal(d[0], a[0]))) return null
+  const l = Math.abs(b[0] - a[0])
+  const p = Math.abs(c[1] - b[1])
+  if (!(l > 0 && p > 0)) return null
+  const mm = (v) => String(Math.round(v * 1000) / 1000)
+  return a[0] === 0 && a[1] === 0 ? [String(l), String(p)] : [mm(l), mm(p)]
+}
+
 /**
  * La saisie d'ORIGINE relue d'une surface persistée (champs texte des
  * formulaires). Une valeur absente de la surface n'apparaît PAS dans le
@@ -185,12 +200,13 @@ const texte = (v) => (v === null || v === undefined ? undefined : String(v))
 export function saisieDepuisSurface(surface) {
   const s = surface ?? {}
   const contour = Array.isArray(s.contourM) ? s.contourM : []
+  const cotes = cotesRectangle(contour)
   const brut = {
     repere: s.id,
     label: s.label,
     buildingId: s.buildingId,
-    largeurM: contour.length === 4 ? texte(contour[1]?.[0]) : undefined,
-    profondeurM: contour.length === 4 ? texte(contour[2]?.[1]) : undefined,
+    largeurM: cotes?.[0],
+    profondeurM: cotes?.[1],
     penteTerrainDeg: texte(s.terrainSlopeDeg),
     rowAzimuthDeg: s.kind === KIND_OMBRIERE ? undefined : texte(s.rowAzimuthDeg),
     flowAzimuthDeg: texte(s.flowAzimuthDeg),

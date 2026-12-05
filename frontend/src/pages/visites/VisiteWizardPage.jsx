@@ -30,6 +30,7 @@ import {
 } from '../../features/visites/visitesOffline'
 import PageHeader from '../../components/layout/PageHeader'
 import CameraCapture from '../../features/pwa/CameraCapture'
+import { cadragePourEmplacement, emplacementSuivantManquant } from '../../features/visites/cadragePhoto'
 import {
   Button, Card, Spinner, Badge, ChecklistProgress, Label, Textarea,
   Tabs, TabsList, TabsTrigger, TabsContent,
@@ -52,8 +53,11 @@ import { frenchError } from '../../lib/frenchError'
 // Une tuile photo — état/motif/guide TOUJOURS tels que renvoyés par le
 // serveur, jamais reformulés ici (RÈGLE fondateur : erreurs/motifs = texte
 // serveur exact).
-function SlotTile({ visiteId, slot, onChanged, lectureSeule = false }) {
-  const [ouvert, setOuvert] = useState(false)
+// AVPH1 — `ouvert`/`setOuvert` tenus par la page (passage automatique à
+// l'emplacement suivant manquant) ; `suivant` = son libellé ou `null`.
+function SlotTile({
+  visiteId, slot, onChanged, ouvert, setOuvert, suivant, onSuivante, lectureSeule = false,
+}) {
   // AVIS44 — photo ouverte dans l'éditeur d'annotation (couche à part).
   const [annotee, setAnnotee] = useState(null)
   // AVIS21 — un état PAR PHOTO prise dans cette tuile (texte + icône) :
@@ -222,6 +226,9 @@ function SlotTile({ visiteId, slot, onChanged, lectureSeule = false }) {
               filename={`${slot.code}.jpg`}
               onCapture={capturer}
               onClose={() => setOuvert(false)}
+              cadrage={cadragePourEmplacement(slot.code)}
+              suivant={suivant}
+              onSuivante={onSuivante}
             />
             {calque && calqueVisible && (
               <img
@@ -268,6 +275,8 @@ export default function VisiteWizardPage() {
   const [jalonsLocaux, setJalonsLocaux] = useState({})
   const [jalonEnVol, setJalonEnVol] = useState(false)
   const [categorieActive, setCategorieActive] = useState(null)
+  // AVPH1 — emplacement photo dont la caméra est ouverte (un seul à la fois).
+  const [slotOuvert, setSlotOuvert] = useState(null)
   // ACVI55 — saisie locale : un rechargement (photo, mesures) ne l'écrase pas.
   const [retour, setRetour] = useState(null)
   // AERR107 — une RELECTURE ratée (visite déjà là) n'est qu'un avis : l'écran
@@ -343,6 +352,18 @@ export default function VisiteWizardPage() {
     } finally {
       setJalonEnVol(false)
     }
+  }
+
+  // AVPH1 — « Suivante » de la caméra : ouvre l'emplacement suivant manquant
+  // (onglet compris) et l'amène à l'écran ; aucun ⇒ la caméra se ferme.
+  const ouvrirEmplacement = (prochain) => {
+    if (!prochain) { setSlotOuvert(null); return }
+    setCategorieActive(prochain.categorie)
+    setSlotOuvert(prochain.code)
+    window.requestAnimationFrame?.(() => {
+      document.querySelector(`[data-testid="visite-slot-${prochain.code}"]`)
+        ?.scrollIntoView?.({ block: 'start' })
+    })
   }
 
   // AVIS22 — « Modifier » de la page Vérifier : retour sur la section visée.
@@ -596,9 +617,19 @@ export default function VisiteWizardPage() {
             // ACVI57 — monté même inactif (patron VX105) : la saisie non enregistrée
             // survit au changement d'onglet.
             <TabsContent key={c.categorie} value={c.categorie} forceMount hidden={categorieActive !== c.categorie} className="space-y-3 pt-3">
-              {c.slots.map((slot) => (
-                <SlotTile key={slot.code} visiteId={id} slot={slot} onChanged={recharger} lectureSeule={lectureSeule} />
-              ))}
+              {c.slots.map((slot) => {
+                const prochain = emplacementSuivantManquant(categories, slot.code)
+                return (
+                  <SlotTile
+                    key={slot.code} visiteId={id} slot={slot} onChanged={recharger}
+                    ouvert={slotOuvert === slot.code}
+                    setOuvert={(v) => setSlotOuvert(v ? slot.code : null)}
+                    suivant={prochain?.libelle ?? null}
+                    onSuivante={() => ouvrirEmplacement(prochain)}
+                    lectureSeule={lectureSeule}
+                  />
+                )
+              })}
               <VisiteMesuresForm
                 visiteId={id}
                 categorie={c.categorie}

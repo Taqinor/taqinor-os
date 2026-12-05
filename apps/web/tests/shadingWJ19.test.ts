@@ -126,9 +126,32 @@ describe('WJ19 — matrice horaire de dérate + application aux profils PVGIS', 
     expect(shadedHours(11)).toBeGreaterThan(0);
     // L'hiver est plus masqué que juin (soleil d'été bien plus haut à midi).
     expect(shadedHours(11)).toBeGreaterThanOrEqual(shadedHours(5));
-    // Une heure masquée conserve exactement la part diffuse.
-    const shaded = f[11].find((v) => v < 1);
-    expect(shaded).toBe(DIFFUSE_FRACTION_WHEN_SHADED);
+    // Une heure ENTIÈREMENT masquée conserve exactement la part diffuse (ACAL500 : la première heure
+    // masquée n'est qu'en partie derrière le mur, voir le test suivant).
+    expect(f[11]).toContain(DIFFUSE_FRACTION_WHEN_SHADED);
+  });
+
+  it('ACAL500 — l’heure où le soleil passe derrière le mur ne perd que sa part masquée, tirée de l’azimut', () => {
+    const obs: ShadeObstructionENU[] = [{ x: 0, y: -8, effHeightM: 12, halfWidthM: 10 }];
+    // Décembre : le soleil reste sous atan(12/8) ≈ 56°, il est donc masqué ssi |azimut − 180°| ≤ atan(10/8) ≈ 51,3°.
+    // Instant d'entrée t : azimut(t) = 180° − 51,3°, azimut par la formule standard (angle horaire 15°/h).
+    const RAD = Math.PI / 180;
+    const decl = -23.44 * Math.cos((2 * Math.PI * (MID_MONTH_DAY_OF_YEAR[11] + 10)) / 365) * RAD;
+    const phi = CASA_LAT * RAD;
+    const azimut = (t: number) => {
+      const H = (t - 12) * 15 * RAD;
+      return 180 + Math.atan2(Math.sin(H), Math.cos(H) * Math.sin(phi) - Math.tan(decl) * Math.cos(phi)) / RAD;
+    };
+    const bord = 180 - Math.atan2(10, 8) / RAD;
+    let [a, b] = [6, 12];
+    for (let i = 0; i < 60; i++) [a, b] = azimut((a + b) / 2) < bord ? [(a + b) / 2, b] : [a, (a + b) / 2];
+    const h = Math.floor(a);
+    const f = hourlyShadeFactors(CASA_LAT, obs)[11];
+    const part = (1 - f[h]) / (1 - DIFFUSE_FRACTION_WHEN_SHADED);
+    expect(Math.abs(part - (h + 1 - a))).toBeLessThanOrEqual(1 / 12); // un instant de 5 min
+    expect(f[h - 1]).toBe(1);
+    for (let k = h + 1; k < 23 - h; k++) expect(f[k]).toBe(DIFFUSE_FRACTION_WHEN_SHADED);
+    expect(f[23 - h]).toBe(f[h]); // sortie symétrique autour de midi solaire
   });
 
   it('applyShadeFactors : totaux re-intégrés cohérents, jamais de production gonflée', () => {
