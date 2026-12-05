@@ -19,8 +19,16 @@ from .valeurs import nombre as _nombre
 
 MOTIF_FICHIER = ("Météo d'un fichier déposé : aucune série horizontale PVGIS "
                  "n'est demandée, le gain d'inclinaison n'est pas publié.")
-MOTIF_REFUS = ("La série horizontale PVGIS (inclinaison 0°) n'a pas pu être "
-               'obtenue : {motif}')
+# Lot 18 — motifs PROPRES au gain : le message de l'exception est écrit pour
+# une simulation arrêtée (« aucune production n'est publiée »), jamais recopié.
+MOTIF_INDISPONIBLE = (
+    "Le gain d'inclinaison n'a pas pu être calculé : le service "
+    "d'ensoleillement (PVGIS) n'a pas répondu pour la série horizontale. "
+    "La production publiée n'est pas touchée.")
+MOTIF_ENTREE_REFUSEE = (
+    "Le gain d'inclinaison n'a pas pu être calculé : la série horizontale "
+    "n'a pas pu être demandée au service d'ensoleillement (PVGIS) avec les "
+    "données de ce calepinage. La production publiée n'est pas touchée.")
 MOTIF_SANS_POINT = "La série horizontale PVGIS reçue ne porte aucun point."
 MOTIF_PLAN_INCOMPLET = ("L'irradiation du plan n'est pas connue pour les "
                         'douze mois : aucune somme partielle n\'est publiée.')
@@ -78,8 +86,10 @@ def demander(client, plan, decision, fichier, compteur, production):
             aspect_deg=0.0, annee_debut=debut, annee_fin=fin,
             base=BASE_PAR_DEFAUT, composantes=True,
             masque_dans_la_geometrie=True)
-    except (EntreeInvalide, PvgisIndisponible) as refus:
-        return _bloc_vide(MOTIF_REFUS.format(motif=refus))
+    except PvgisIndisponible:
+        return _bloc_vide(MOTIF_INDISPONIBLE)
+    except EntreeInvalide:
+        return _bloc_vide(MOTIF_ENTREE_REFUSEE)
     if not (reponse or {}).get('depuis_cache'):
         compteur['appels'] = compteur.get('appels', 0) + 1
     return depuis_serie(reponse, (production or {}).get(

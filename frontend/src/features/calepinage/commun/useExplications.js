@@ -35,7 +35,9 @@ export const NON_PUBLIEE = 'valeur non publiée'
 /** La phrase de l'entrée, trous remplis par les valeurs servies (absente ⇒ « valeur non publiée », jamais 0). */
 export function remplirPhrase(entree, source) {
   // ACAL1741 — l'unité qui suit un trou est dite AVEC la valeur : absente, elle part avec elle.
-  return entree.phrase.replace(/\{([^{}]+)\}( ?(?:kWh|kWc|kW|m³\/h|ans|%))?/g, (_, nom, unite = '') => {
+  // Lot 18 — toutes les unités du registre (kVA, mm², °C, m, heures, jours) ; jamais le début d'un mot (« mois »).
+  const unites = /\{([^{}]+)\}( ?(?:kWh|kWc|kW|kVA|m³\/h|mm²|m|°C|ans|heures|jours|%)(?![\p{L}\d]))?/gu
+  return entree.phrase.replace(unites, (_, nom, unite = '') => {
     const chemin = entree.valeurs?.[nom]
     const v = chemin ? lireChemin(source, chemin) : undefined
     if (v === null || v === undefined || v === '') return NON_PUBLIEE
