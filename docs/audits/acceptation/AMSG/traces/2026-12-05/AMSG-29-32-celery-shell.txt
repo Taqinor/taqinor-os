@@ -1,0 +1,26 @@
+today(Casablanca)= 2026-12-05 Saturday
+niveaux societe 2: [(1, 'Rappel courtois', 'email'), (2, 'Relance', 'email'), (3, 'Relance ferme', 'email')]
+== AMSG29 sous console (backend reel):
+backend_email_envoie()= False
+retours = {'relance_reminders': 0, 'pre_echeance_reminders': 0, 'releve_mensuel_reminders': 0} | avant {'prochaine_relance': '2026-12-05', 'RelanceLog': 0, 'EmailLog': 0} | apres {'prochaine_relance': '2026-12-05', 'RelanceLog': 0, 'EmailLog': 0}
+== AMSG29 sous locmem + niveaux WhatsApp:
+backend_email_envoie()= False
+E-mail non remis (destinataire hors liste autorisée) : m***@demo.local
+E-mail non remis (destinataire hors liste autorisée) : m***@demo.local
+E-mail non remis (destinataire hors liste autorisée) : m***@demo.local
+E-mail non remis (destinataire hors liste autorisée) : a***@anon.invalid
+E-mail non remis (destinataire hors liste autorisée) : n***@demo.local
+E-mail non remis (destinataire hors liste autorisée) : c***@demo.local
+E-mail non remis (destinataire hors liste autorisée) : a***@anon.invalid
+E-mail non remis (destinataire hors liste autorisée) : m***@demo.local
+E-mail non remis (destinataire hors liste autorisée) : m***@demo.local
+relance_reminders -> 11 | avant {'prochaine_relance': '2026-12-05', 'RelanceLog': 0, 'EmailLog': 0} | apres {'prochaine_relance': '2026-12-14', 'RelanceLog': 1, 'EmailLog': 0} | Activity avant 0
+Activity WhatsApp: [('Relance WhatsApp à envoyer — facture AMSG83-R-relance', 'https://wa.me/212600290129?text=Bonjour%20AMSG29%20a%2C%20pe', 'acc_responsable')]
+RelanceLog: [(1, 'Rappel courtois', 'whatsapp')]
+== AMSG32 pre_echeance sous locmem (temoin + exclusions):
+pre_echeance_reminders -> 1 | mail.outbox = 1 [['amsg29t@acc-demo.org']]
+  temoin EmailLog ::pre_echeance = 1 | tout EmailLog = 1
+  contestee EmailLog ::pre_echeance = 0 | tout EmailLog = 0
+  manuel EmailLog ::pre_echeance = 0 | tout EmailLog = 0
+  promesse EmailLog ::pre_echeance = 0 | tout EmailLog = 0
+(transaction annulee : aucune donnee gardee)
