@@ -52,7 +52,7 @@ class ReglesCalculTests(SimpleTestCase):
 
     def test_niveau_15_courant_pour_les_seuls_neufs(self):
         # Bascule 15 (fondateur, lot 12) — un devis NEUF (et l'aperçu) naît en
-        # 15 ; un devis resté au 14 (envoyé, ou sorti du brouillon) n'y passe pas.
+        # 15 ; un devis resté au 14 (signé électroniquement, D-ACAL-181) n'y passe pas.
         from apps.ventes.models import Devis
         self.assertEqual(REGLES_POSE_REELLE_2111, 15)
         self.assertEqual(REGLES_COURANTES, 15)
@@ -62,15 +62,16 @@ class ReglesCalculTests(SimpleTestCase):
         self.assertFalse(regles_au_moins(
             SimpleNamespace(regles_calcul=14), REGLES_POSE_REELLE_2111))
 
-    def test_migration_0165_enregistre_puis_ne_monte_que_les_brouillons(self):
-        """Bascule 15 — aller : la liste des montés est écrite AVANT la
-        moindre mise à jour, et seuls les brouillons jamais envoyés au 14 montent."""
+    def test_migration_0165_enregistre_puis_monte_chaque_lot_non_signe(self):
+        """Bascule 15 (D-ACAL-181) — aller : chaque lot est noté AVANT d'être
+        monté ; tout devis au 14 non signé électroniquement monte, envoyés compris."""
         mod = importlib.import_module(
             'apps.ventes.migrations.0165_regles_calcul_niveau_15')
+        self.assertEqual(mod.STATUTS_RELEVES,
+                         ('brouillon', 'envoye', 'accepte', 'refuse', 'expire'))
+        self.assertEqual(mod.NON_SIGNE, {'signature__isnull': True})
         journal = []
         Devis = mock.MagicMock()
-        Devis.objects.filter.return_value.order_by.return_value \
-            .values_list.return_value = [81, 82]
         Devis.objects.filter.return_value.update.side_effect = \
             lambda **champs: journal.append(('monte', champs))
         schema_editor = mock.MagicMock()
@@ -78,31 +79,31 @@ class ReglesCalculTests(SimpleTestCase):
         curseur.executemany.side_effect = lambda sql, lignes: journal.append(('note', list(lignes)))
         apps = mock.MagicMock()
         apps.get_model.return_value = Devis
-        mod.brouillons_au_niveau_15(apps, schema_editor)
-        self.assertEqual(Devis.objects.filter.call_args_list[0], mock.call(
-            statut='brouillon', date_envoi__isnull=True, regles_calcul=14))
-        Devis.objects.filter.assert_called_with(
-            pk__in=[81, 82], statut='brouillon', date_envoi__isnull=True, regles_calcul=14)
-        self.assertEqual(journal, [('note', [(81,), (82,)]),
-                                   ('monte', {'regles_calcul': 15})])
-        self.assertIn(mod.TABLE_MONTES, curseur.executemany.call_args[0][0])
+        with mock.patch.object(mod, '_lots_a_monter', return_value=iter([[81, 82], [90]])):
+            mod.devis_au_niveau_15(apps, schema_editor)
+        self.assertEqual(Devis.objects.filter.call_args_list, [
+            mock.call(pk__in=[81, 82], regles_calcul=14, signature__isnull=True),
+            mock.call(pk__in=[90], regles_calcul=14, signature__isnull=True)])
+        self.assertEqual(journal, [('note', [(81,), (82,)]), ('monte', {'regles_calcul': 15}),
+                                   ('note', [(90,)]), ('monte', {'regles_calcul': 15})])
+        self.assertIn('ventes_bascule_regles_15', curseur.executemany.call_args[0][0])
         self.assertEqual(mod.Migration.dependencies,
                          [('ventes', '0164_acal1217_pdf_historique_lot10')])
 
-    def test_migration_0165_retour_ne_descend_que_la_liste_encore_brouillon(self):
+    def test_migration_0165_retour_ne_descend_que_la_liste_encore_au_15_non_signee(self):
         """Bascule 15 — retour : jamais « tous les 15 » (le défaut de 0159) ;
-        seuls les identifiants notés, encore brouillons jamais envoyés, au 15."""
+        seuls les identifiants notés, toujours au 15 et non signés, par lots."""
         mod = importlib.import_module(
             'apps.ventes.migrations.0165_regles_calcul_niveau_15')
         Devis = mock.MagicMock()
         schema_editor = mock.MagicMock()
         curseur = schema_editor.connection.cursor.return_value.__enter__.return_value
-        curseur.fetchall.return_value = [(81,), (82,)]
+        curseur.fetchmany.side_effect = [[(81,), (82,)], []]
         apps = mock.MagicMock()
         apps.get_model.return_value = Devis
         mod.retour_niveau_14(apps, schema_editor)
         self.assertEqual(Devis.objects.filter.call_args_list, [mock.call(
-            pk__in=[81, 82], statut='brouillon', date_envoi__isnull=True, regles_calcul=15)])
+            pk__in=[81, 82], regles_calcul=15, signature__isnull=True)])
         Devis.objects.filter.return_value.update.assert_called_once_with(regles_calcul=14)
         self.assertIn('DROP TABLE', schema_editor.execute.call_args[0][0])
 
@@ -1174,39 +1175,65 @@ class ReglesCalculTests(SimpleTestCase):
 
 
 class Bascule15EnBaseTests(TestCase):
-    """Bascule 15 jouée sur des devis en base (requête O2 de niveau15-a-lire)."""
+    """Bascule 15 jouée sur des devis en base (D-ACAL-181 : envoyés compris,
+    signés électroniquement exclus, niveau déjà 15 inchangé)."""
 
-    def test_o2_aucun_non_brouillon_au_15_et_retour_cible(self):
-        from django.apps import apps as registre
-        from django.db import connection
+    def setUp(self):
         from django.utils import timezone
         from apps.ventes.models import Devis
         from apps.ventes.tests.test_l_niv_niveau import make_client, make_company, make_devis, make_user
-        mod = importlib.import_module('apps.ventes.migrations.0165_regles_calcul_niveau_15')
-        co = make_company('bascule15')
-        user, client = make_user(co), make_client(co)
-        brouillon, envoye, accepte, neuf, envoye_ensuite = (
-            make_devis(co, user, client, f'DEV-B15-{n}') for n in 'ABCDE')
-        Devis.objects.filter(pk__in=[brouillon.pk, envoye.pk, accepte.pk, envoye_ensuite.pk]).update(
-            regles_calcul=14, statut='brouillon', date_envoi=None)
-        Devis.objects.filter(pk=envoye.pk).update(statut='envoye', date_envoi=timezone.now())
-        Devis.objects.filter(pk=accepte.pk).update(statut='accepte')
-        Devis.objects.filter(pk=neuf.pk).update(regles_calcul=15, statut='brouillon', date_envoi=None)
+        self.mod = importlib.import_module('apps.ventes.migrations.0165_regles_calcul_niveau_15')
+        self.co = make_company('bascule15')
+        user, client = make_user(self.co), make_client(self.co)
+        self.devis = {n: make_devis(self.co, user, client, f'DEV-B15-{n}') for n in 'ABCDEFGH'}
+        etats = {'A': ('brouillon', 14, False), 'B': ('envoye', 14, True), 'C': ('accepte', 14, True),
+                 'D': ('refuse', 14, True), 'E': ('expire', 14, True), 'F': ('envoye', 15, True),
+                 'G': ('accepte', 14, True), 'H': ('envoye', 13, True)}
+        for n, (statut, niveau, envoye) in etats.items():
+            Devis.objects.filter(pk=self.devis[n].pk).update(
+                statut=statut, regles_calcul=niveau, date_envoi=timezone.now() if envoye else None)
+        self._signer('G')
 
-        def niveaux():
-            return dict(Devis.objects.filter(company=co).values_list('reference', 'regles_calcul'))
+    def _signer(self, n):
+        from django.utils import timezone
+        from apps.ventes.models import DevisSignature
+        DevisSignature.objects.create(
+            company=self.co, devis=self.devis[n], signataire_nom='Client',
+            consentement_explicite=True, signed_at=timezone.now())
+
+    def _niveaux(self):
+        from apps.ventes.models import Devis
+        return {ref[-1]: niveau for ref, niveau in Devis.objects.filter(
+            company=self.co).values_list('reference', 'regles_calcul')}
+
+    def _jouer(self, sens):
+        from django.apps import apps as registre
+        from django.db import connection
         with connection.schema_editor() as editeur:
-            mod.brouillons_au_niveau_15(registre, editeur)
-        self.assertEqual(niveaux(), {'DEV-B15-A': 15, 'DEV-B15-B': 14, 'DEV-B15-C': 14,
-                                     'DEV-B15-D': 15, 'DEV-B15-E': 15})
-        # O2 : aucun devis sorti du brouillon n'est au niveau 15.
-        self.assertEqual(Devis.objects.filter(regles_calcul__gte=15).exclude(statut='brouillon').count(), 0)
-        # Envoyé entre la bascule et un éventuel retour : il garde ce que le client a reçu.
-        Devis.objects.filter(pk=envoye_ensuite.pk).update(statut='envoye', date_envoi=timezone.now())
-        with connection.schema_editor() as editeur:
-            mod.retour_niveau_14(registre, editeur)
-        self.assertEqual(niveaux(), {'DEV-B15-A': 14, 'DEV-B15-B': 14, 'DEV-B15-C': 14,
-                                     'DEV-B15-D': 15, 'DEV-B15-E': 15})
+            sens(registre, editeur)
+
+    def test_devis_envoye_releve_au_15(self):
+        self._jouer(self.mod.devis_au_niveau_15)
+        niveaux = self._niveaux()
+        for n in 'ABCDE':  # brouillon, envoyé, accepté, refusé, expiré
+            self.assertEqual(niveaux[n], 15, n)
+
+    def test_devis_signe_electroniquement_laisse(self):
+        self._jouer(self.mod.devis_au_niveau_15)
+        self.assertEqual(self._niveaux()['G'], 14)
+
+    def test_niveau_deja_15_inchange_et_niveaux_anciens_non_reecrits(self):
+        self._jouer(self.mod.devis_au_niveau_15)
+        niveaux = self._niveaux()
+        self.assertEqual(niveaux['F'], 15)
+        self.assertEqual(niveaux['H'], 13)  # D-ACAL-181 : les niveaux 1 à 13 restent rangés
+
+    def test_retour_cible_les_seuls_notes_encore_non_signes(self):
+        self._jouer(self.mod.devis_au_niveau_15)
+        self._signer('B')  # signé au 15 entre l'aller et le retour : garde le niveau de son PDF signé
+        self._jouer(self.mod.retour_niveau_14)
+        self.assertEqual(self._niveaux(), {'A': 14, 'B': 15, 'C': 14, 'D': 14, 'E': 14,
+                                           'F': 15, 'G': 14, 'H': 13})
 
 
 class ReglesCalculDryrunCommandeTests(TestCase):
