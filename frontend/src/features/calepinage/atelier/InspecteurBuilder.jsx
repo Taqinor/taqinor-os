@@ -76,19 +76,19 @@ export default function InspecteurBuilder({ estCalepinage = false, sansReseau = 
           <dl className="mt-4 grid grid-cols-[repeat(auto-fit,minmax(7rem,1fr))] gap-x-6 gap-y-4" aria-live="polite">
             <div>
               <dd id="rp9-areas-total-panels" className="fig text-lg text-foreground sm:text-xl">—</dd>
-              <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mt-0.5">Panneaux</dt>
+              <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mt-0.5">Panneaux<Pourquoi cle="toit.total_panneaux" /></dt>
             </div>
             <div>
               <dd id="rp9-areas-total-kwc" className="fig text-lg text-foreground sm:text-xl">—</dd>
-              <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mt-0.5">Puissance</dt>
+              <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mt-0.5">Puissance<Pourquoi cle="toit.total_puissance" /></dt>
             </div>
             <div hidden={sansReseau}>
               <dd id="rp9-areas-total-prod" className="fig text-lg text-foreground sm:text-xl">—</dd>
-              <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mt-0.5">Production estimée</dt>
+              <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mt-0.5">Production estimée<Pourquoi cle="toit.total_production" /></dt>
             </div>
             <div hidden={sansReseau}>
               <dd id="rp9-areas-total-savings" className="fig text-lg text-primary-text sm:text-xl">—</dd>
-              <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mt-0.5">Économies estimées</dt>
+              <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mt-0.5">Économies estimées<Pourquoi cle="toit.total_economies" /></dt>
             </div>
           </dl>
           {/* Liste des zones (script-rendu) : libellé, panneaux, kWc, « Voir » + suppr. La
