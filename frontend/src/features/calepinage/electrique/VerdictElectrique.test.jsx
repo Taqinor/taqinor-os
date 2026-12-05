@@ -672,7 +672,7 @@ describe('EtapeElectrique — étape guidée de la coque (maquette Électrique)'
     expect(ecran.lastElementChild).toHaveClass('cel-avances') // en dernier, après la carte Schéma
   })
 
-  it('ACAL1830 — tous bons ⇒ section « Contrôles · N bons » repliée avec son compte ; carte verte, aucun « Régler »', async () => {
+  it('ACAL1830 — tous bons ⇒ section « Contrôles · N bons » DÉPLIÉE (maquette : toutes les lignes) avec son compte ; carte verte, aucun « Régler »', async () => {
     const p = pret()
     servirEtape({ p })
     rendreEtape()
@@ -680,7 +680,7 @@ describe('EtapeElectrique — étape guidée de la coque (maquette Électrique)'
     const nbOk = p.controles.filter((c) => c.etat === 'ok').length
     expect(nbOk).toBeGreaterThan(0)
     const bons = screen.getByTestId('cal-pret-bons')
-    expect(bons.open).toBe(false)
+    expect(bons.open).toBe(true)
     expect(bons.querySelector('summary')).toHaveTextContent(`Contrôles · ${nbOk} ${nbOk > 1 ? 'bons' : 'bon'}`)
     expect(screen.getByTestId('cal-pret-a-envoyer').querySelector('.cel-pret-carte')).toHaveAttribute('data-ton', 'ok')
     expect(screen.queryByRole('button', { name: 'Régler' })).toBeNull()
