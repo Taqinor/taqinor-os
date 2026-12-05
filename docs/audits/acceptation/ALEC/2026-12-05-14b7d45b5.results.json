@@ -1,5 +1,5 @@
 {
-  "sha": "a432aab24df7dceecaea048b91d514758ef0e636",
+  "sha": "14b7d45b55dfccfc172f6dd0d3db80a855b9cc91",
   "date": "2026-12-05",
   "groupe": "ALEC",
   "verdict": "PASS",
@@ -37,7 +37,9 @@
     "ALEC42",
     "ALEC43",
     "ALEC45",
-    "ALEC53"
+    "ALEC53",
+    "ALEC52",
+    "ALEC40"
   ],
   "couvre_avec_ecart": [],
   "etapes": [
@@ -77,7 +79,8 @@
         "ALEC42",
         "ALEC43",
         "ALEC45",
-        "ALEC53"
+        "ALEC53",
+        "ALEC40"
       ],
       "verdict": "PASS",
       "base_verdict": null,
@@ -834,6 +837,28 @@
       "base_verdict": null,
       "corps": "PASS",
       "trace": "docs/audits/acceptation/ALEC/traces/2026-12-05/ALEC-exports-prix-achat.txt",
+      "oracles": {
+        "1": "NA",
+        "2": "NA",
+        "3": "NA",
+        "4": "NA",
+        "5": "NA",
+        "6": "NA",
+        "7": "NA",
+        "8": "NA",
+        "9": "NA",
+        "10": "NA"
+      }
+    },
+    {
+      "id": "ALEC-52-assistant-runner",
+      "taches": [
+        "ALEC52"
+      ],
+      "verdict": "PASS",
+      "base_verdict": null,
+      "corps": "PASS",
+      "trace": "docs/audits/acceptation/ALEC/traces/2026-12-05/ALEC52-assistant-runner.txt",
       "oracles": {
         "1": "NA",
         "2": "NA",
