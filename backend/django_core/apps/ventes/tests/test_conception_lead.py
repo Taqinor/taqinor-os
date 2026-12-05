@@ -2509,6 +2509,24 @@ class VerdictsDuMoteurTests(TestCase):
             self.assertEqual(verdicts_pour_le_calepinage(self.company, ancienne, pose), (None, '', True))
         en_file.assert_called_once_with(self.company.pk, lead_id=9, origine='filet', champs=[])
 
+    def test_acal2016_option_retenue_sans_conception_electrique_pose_jugee(self):
+        """ACAL2016 — verdicts rangés « non calculé » (conception électrique bâtie pour l'autre option) :
+        la pose, même de même compte, est jugée par la porte du moteur ; jamais « Non calculé »."""
+        from apps.ventes.selectors_conception import verdicts_pour_le_calepinage
+
+        ligne = {'produit': self.reseau.pk, 'designation': self.reseau.nom, 'quantite': 1}
+        non_calcule = {'ratio_dc_ac': None, 'capacite_hybride': None, 'longueur_chaine': None,
+                       'non_calcule': "Conception électrique calculée pour l'autre option seulement"}
+        conception = {'lead': 9, 'option_retenue': 'avec', 'valeurs': {'avec': {
+            'nb_panneaux': {'valeur': 6}, 'puissance_kwc': {'valeur': 4.26}, 'onduleurs': {'valeur': [ligne]},
+            'verdicts': {'valeur': non_calcule}}}}
+        pose = {'nb_panneaux': 6, 'kwc': 4.26, 'ratio': 0.85, 'onduleur_produit': self.reseau.pk,
+                'chaines': [{'nb_modules': 6}]}
+        jugees, note, a_recalculer = verdicts_pour_le_calepinage(self.company, conception, pose)
+        self.assertEqual(jugees['ratio_dc_ac']['valeur'], 0.85)
+        self.assertIsNone(jugees['non_calcule'])
+        self.assertEqual((note, a_recalculer), ('', False))
+
 
 class PariteStockeeTests(_emprunt(RelanceConceptionTests, '_relancer'),
                          _emprunt(FigeageDevisAutoTests, 'setUp', '_patcher', '_utilisateur', '_residentiel',
