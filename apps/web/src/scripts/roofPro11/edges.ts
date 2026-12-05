@@ -108,10 +108,12 @@ export function fusionnerAretesSaisies(
   for (const e of existantes ?? []) {
     if (e && Number.isInteger(e.index)) saisieParIndex.set(e.index, e);
   }
-  // Lot 20 — un retrait marqué « société » (ACAL562) suit le TYPE courant de l'arête : re-dérivé
-  // de la table à chaque fusion, jamais recopié d'un ancien type. Un pan qui ne porte AUCUN
-  // retrait société (plan rejoué, pan jamais fermé sous table) n'en reçoit pas ici. Un retrait
-  // SAISI (sans marque) reste intact.
+  // Lot 20 — un retrait marqué « société » (ACAL562) suit le TYPE courant de l'arête : celui d'un
+  // autre type est re-dérivé de la table, jamais recopié. Un pan qui ne porte AUCUN retrait
+  // société (plan rejoué, pan jamais fermé sous table) n'en reçoit pas ici. Un retrait SAISI
+  // (sans marque) reste intact. Lot 21 (a) — une table VIDE (non servie : `chargerReglagesAtelier`
+  // → null) n'est pas une table : rien n'est re-dérivé.
+  const table = tableSociete && Object.keys(tableSociete).length ? tableSociete : undefined;
   const panSociete = panSousTable(saisieParIndex.values());
   return deduites.map((d) => {
     const saisie = saisieParIndex.get(d.index);
@@ -122,17 +124,18 @@ export function fusionnerAretesSaisies(
     const deSociete = retraitSaisi !== undefined && saisie?.retraitOrigine === 'societe';
     let retrait: number | undefined;
     let origine: 'societe' | undefined;
-    if (retraitSaisi !== undefined && !deSociete) {
-      retrait = retraitSaisi; // une mesure saisie : jamais touchée
-    } else if (tableSociete && panSociete) {
-      const valeur = tableSociete[type];
+    if (retraitSaisi !== undefined && (!deSociete || saisie?.type === type)) {
+      // Une mesure saisie : jamais touchée. Lot 21 (a, a2) — un retrait société du MÊME type est
+      // celui que la séance a pavé : gardé tel quel, que la table soit absente ou ait changé depuis
+      // (ACAL562 « posé une fois » ; ACAL1330 : « Enregistrer » n'écrit pas ce que l'écran n'a pas posé).
+      retrait = retraitSaisi;
+      if (deSociete) origine = 'societe';
+    } else if (table && panSociete) {
+      const valeur = table[type];
       if (type !== 'inconnue' && valeur !== undefined) {
         retrait = valeur;
         origine = 'societe';
       }
-    } else if (deSociete && saisie?.type === type) {
-      retrait = retraitSaisi; // sans table lisible : gardé seulement si le type n'a pas changé
-      origine = 'societe';
     }
     return {
       index: d.index,

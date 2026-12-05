@@ -288,9 +288,10 @@ describe('ACAL562 — retraits de la société posés sur les arêtes typées', 
     // Sans table lisible : un retrait société dont le type a changé n'est PAS recopié (jamais faux).
     const sansTable = fusionnerAretesSaisies(posees, toutRive)!;
     expect(sansTable.map((e) => e.retraitM)).toEqual([undefined, 0.3, undefined, 0.3]);
-    // Type absent de la table : plus aucun retrait société.
+    // Type absent de la table (changée depuis la pose) : l'arête qui a CHANGÉ de type n'en reçoit plus ; celle
+    // qui garde son type garde le retrait que la séance a pavé (lot 21, a2), jamais la table neuve en silence.
     const faitageSeul = lireTableRetraits({ retraits_par_arete: [{ type: 'faitage', retrait_m: 0.2 }] });
-    expect(fusionnerAretesSaisies(posees, toutRive, faitageSeul)!.every((e) => e.retraitM === undefined)).toBe(true);
+    expect(fusionnerAretesSaisies(posees, toutRive, faitageSeul)!.map((e) => e.retraitM)).toEqual([undefined, 0.3, undefined, 0.3]);
   });
 
   // Demande croisée — le premier pavage d'un pan neuf voit déjà les retraits de la société.

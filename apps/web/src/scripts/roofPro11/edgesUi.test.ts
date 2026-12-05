@@ -312,6 +312,19 @@ describe('ACAL562 — retyper à la main une arête déduite « inconnue » (ce 
     expect(retraits(relus[0].edges)).toEqual({ 1: 0.3, 3: 0.2 });
   });
 
+  it('(a) table non servie (`chargerReglagesAtelier` → null) / (a2) table changée depuis la pose : le document garde le retrait de la séance', () => {
+    for (const plusTard of [null, { retraits_par_arete: [{ type: 'egout', retrait_m: 0.8 }] }]) {
+      const { areas, ctx } = ctxSousTable(degagements);
+      poserRetraitsSurPanActif(ctx); // fermeture : égout 0,4 (ce que la séance pave)
+      expect(retraits(areas[0].edges)).toEqual({ 0: 0.4 });
+      (ctx as unknown as { opts: unknown }).opts = { reglagesAtelier: plusTard && { degagements: plusTard } };
+      const { doc, rouvert, reenregistre } = allerRetour(ctx);
+      expect(retraits(doc)).toEqual({ 0: 0.4 });
+      expect(supplementsParArete(rouvert, 0)).toEqual(supplementsParArete(areas[0].edges, 0));
+      expect(reenregistre).toEqual(doc);
+    }
+  });
+
   it('sans table : aucun retrait posé par un retypage', () => {
     const { areas, ctx } = ctxSousTable(undefined);
     createEdgesUi(ctx, { anchor: hote() }).setEdgeType(1, 'rive');
