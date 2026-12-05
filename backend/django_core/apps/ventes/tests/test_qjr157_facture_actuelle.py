@@ -263,7 +263,10 @@ class UneSeuleEconomieAvecBatterieTests(SimpleTestCase):
                                            'mode_installation': mode}, **champs))
         self.assertTrue(economie_unique_ouverte(devis(statut='brouillon', date_envoi=None)))
         self.assertTrue(economie_unique_ouverte(devis(statut='envoye', date_envoi=coupure)))
-        self.assertFalse(economie_unique_ouverte(devis(statut='envoye', date_envoi=avant)))
+        # D-ACAL-194 (05/12/2026) — coupure retirée : envoyé avant NON signé : ouvert ;
+        # SIGNÉ électroniquement avant : il garde l'exemple signé.
+        self.assertTrue(economie_unique_ouverte(devis(statut='envoye', date_envoi=avant)))
+        self.assertFalse(economie_unique_ouverte(devis(statut='envoye', date_envoi=avant, signature=object())))
         self.assertFalse(economie_unique_ouverte(devis('commercial', statut='brouillon', date_envoi=None)))
         self.assertFalse(economie_unique_ouverte(devis('industriel', statut='brouillon', date_envoi=None)))
         self.assertTrue(economie_unique_ouverte(devis(regles_calcul=REGLES_POSE_REELLE_2111,

@@ -183,3 +183,16 @@ Lane `lot20/coupures-4` (05/12/2026) :
   recalculée, un titre sans numéro quand il n'a qu'une option, un échéancier d'une seule option quand une option
   est acceptée, et le devis final de pompage perd « à vérifier ». Golden moteur `accepte_signe__*` : à recapturer
   (Linux seulement).
+  Commit : 1af02e0a9.
+- #12 `COUPURE_PDF_2611` — RETIRÉE (`phrases_pdf_2611_ouvertes` → `_ouvert_hors_signature_anterieure` ;
+  lecteurs inchangés : `drapeaux_pdf_2611` (builder, `etude_restitution.economie_unique_ouverte`),
+  `rib_devis_final.drapeau_rib`, gabarits qui lisent `phrases_pdf_2611` ; front : aucun). Tests adaptés :
+  `test_regles_calcul_nouveaux_rendus::test_lot_8_une_coupure_un_drapeau_marches_dont_le_pdf_change`
+  (envoyé avant non signé : drapeau posé ; signé électroniquement avant : aucune clé ; signé après : posé),
+  `::test_t4_u1_009_rib_sous_echeancier_nouveaux_rendus_seulement` (le cas fermé est signé),
+  `::test_d_acal_102_phrases_profil_nouveaux_rendus` (l'industriel envoyé avant non signé porte aussi
+  `phrases_pdf_2611`) et `test_qjr157_facture_actuelle::test_le_predicat_suit_la_coupure_du_lot_8`.
+  Ce que voit le client : le PDF résidentiel d'un devis déjà envoyé imprime une seule économie « avec batterie »
+  (l'exemple chiffré de la facture avec solaire en dérive), la puce CGV « barème national de référence », et, en
+  industriel, la ligne courte des bases du calcul et le RIB sous l'échéancier du devis final. Golden moteur
+  `accepte_signe__*` : à recapturer (Linux seulement).

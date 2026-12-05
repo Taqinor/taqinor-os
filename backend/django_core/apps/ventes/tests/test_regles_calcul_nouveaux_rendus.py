@@ -149,7 +149,8 @@ class ReglesCalculTests(SimpleTestCase):
                          {'phrases_profil_ouvertes': True, 'phrases_pdf_2611': True,
                           'visite_avant_signature': True})
         self.assertEqual(_avec_regles_pose_reelle({}, False, devis(statut='envoye', date_envoi=avant)),
-                         {'phrases_profil_ouvertes': True, 'visite_avant_signature': True})
+                         {'phrases_profil_ouvertes': True, 'phrases_pdf_2611': True,
+                          'visite_avant_signature': True})
         self.assertEqual(_avec_regles_pose_reelle(
             {}, False, devis(statut='envoye', date_envoi=avant, signature=object())), {})
         self.assertEqual(_avec_regles_pose_reelle({}, True, None),
@@ -206,7 +207,14 @@ class ReglesCalculTests(SimpleTestCase):
             for ouvert in (devis(mode, statut='brouillon', date_envoi=None),
                            devis(mode, statut='envoye', date_envoi=coupure)):
                 self.assertEqual(drapeaux_pdf_2611(ouvert), {'phrases_pdf_2611': True})
-            self.assertEqual(drapeaux_pdf_2611(devis(mode, statut='envoye', date_envoi=avant)), {})
+            # D-ACAL-194 (05/12/2026) — coupure retirée : envoyé avant NON signé : ouvert ;
+            # SIGNÉ électroniquement avant : fermé, aucune clé (il garde le PDF signé).
+            self.assertEqual(drapeaux_pdf_2611(devis(mode, statut='envoye', date_envoi=avant)),
+                             {'phrases_pdf_2611': True})
+            self.assertEqual(drapeaux_pdf_2611(devis(mode, statut='envoye', date_envoi=avant,
+                                                     signature=object())), {})
+            self.assertEqual(drapeaux_pdf_2611(devis(mode, statut='accepte', date_envoi=coupure,
+                                                     signature=object())), {'phrases_pdf_2611': True})
         for mode in ('commercial', 'agricole'):
             self.assertEqual(drapeaux_pdf_2611(devis(mode, statut='brouillon', date_envoi=None)), {})
         self.assertIn('phrases_pdf_2611', drapeaux_nouveaux_rendus(devis(statut='brouillon', date_envoi=None)))
@@ -238,7 +246,8 @@ class ReglesCalculTests(SimpleTestCase):
     def test_t4_u1_009_rib_sous_echeancier_nouveaux_rendus_seulement(self):
         # T4-U1-009 / T4-X7-020 — « Devis final » commercial / industriel /
         # agricole : le RIB du profil sous l'échéancier, même coupure que les
-        # corrections du 26/11 ; un devis envoyé avant n'a pas la clé.
+        # corrections du 26/11 ; D-ACAL-194 (05/12/2026) : coupure retirée, seul un
+        # devis SIGNÉ électroniquement avant n'a pas la clé.
         from datetime import datetime, time, timedelta, timezone
 
         from apps.ventes.domain.regles_calcul import COUPURE_PDF_2611
@@ -256,9 +265,10 @@ class ReglesCalculTests(SimpleTestCase):
             for ouvert in (devis(mode, statut='brouillon', date_envoi=None),
                            devis(mode, statut='envoye', date_envoi=coupure)):
                 self.assertEqual(drapeau_rib(ouvert, data), {CLE: True})
-            ferme = devis(mode, statut='envoye', date_envoi=avant)
+            self.assertEqual(drapeau_rib(devis(mode, statut='envoye', date_envoi=avant), data), {CLE: True})
+            ferme = devis(mode, statut='envoye', date_envoi=avant, signature=object())
             self.assertEqual(drapeau_rib(ferme, data), {})
-            # La charge utile d'un devis envoyé avant : clé ABSENTE (jamais False).
+            # La charge utile d'un devis signé électroniquement avant : clé ABSENTE (jamais False).
             self.assertNotIn(CLE, drapeaux_rendu(ferme, data))
             self.assertNotIn(CLE, _avec_regles_pose_reelle(dict(data), False, ferme))
         ouvert = devis('commercial', statut='brouillon', date_envoi=None)
