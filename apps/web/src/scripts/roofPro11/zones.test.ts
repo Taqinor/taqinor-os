@@ -13,7 +13,7 @@ import { motifPanExistant } from './panExistant'; // ACAL574
 import { ctxDeBase, panDeTest, ptM, rectRing } from './harnaisAtelier'; // ACAL574, ACAL1328
 import { fileURLToPath } from 'node:url';
 import { CHEMINS_TOURNES, CLES_REFUSEES, pivoterSite } from './siteRotation'; // ACAL514
-import { memoireCurseur, motifPanVerrouille, poserValeurCurseur, refuserGestePente } from './panVerrouille'; // ACAL520, ACAL574
+import { gesteCurseurPente, memoireCurseur, motifPanVerrouille, poserValeurCurseur, refuserGestePente } from './panVerrouille'; // ACAL520, ACAL574, D-ACAL-196
 import { boutonReporterReglages } from './zones'; // ACAL554
 import {
   EXCLUSION_NATURES,
@@ -941,35 +941,29 @@ describe('ACAL520 — motifPanVerrouille', () => {
 
 // D-ACAL-196 — « Inclinaison fine » (toit plat) passe par le même refus de pan verrouillé que les autres gestes de pente.
 describe('D-ACAL-196 — le curseur « Inclinaison fine » refuse sur un pan verrouillé', () => {
-  // `onTilt` (roof-tool-pro11.ts) n'est pas montable sans l'outil entier : on EXÉCUTE ici les deux fonctions pures qu'il
-  // enchaîne, comme lui — `memoireCurseur(curseur)` puis `refuserGestePente(pan, rang, dire, memo.remettre)`.
-  const geste = (pan: { verrouille?: boolean; label?: string }, curseur: { value: string; dataset: Record<string, string> }, dites: string[]) => {
-    const memo = memoireCurseur(curseur as unknown as HTMLInputElement);
-    return (valeur: string) => {
-      curseur.value = valeur;
-      if (refuserGestePente(pan, 0, (m) => dites.push(m), memo.remettre)) return false;
-      return memo.lire() !== null;
-    };
+  // `onTilt` (roof-tool-pro11.ts) EST le gestionnaire rendu par `gesteCurseurPente` : on exécute ce vrai chemin (pan actif lu,
+  // refus AVANT toute écriture, curseur remis), rien n'est recomposé ici. Ôter le refus de ce chemin fait échouer ces tests.
+  const monter = (pan: { verrouille?: boolean; label?: string }, valeur: string) => {
+    const curseur = { value: valeur, dataset: {} as Record<string, string>, ownerDocument: { activeElement: null } }; // la mémoire lit `el.dataset`
+    const dites: string[] = []; const appliquees: number[] = [];
+    const onTilt = gesteCurseurPente(curseur as unknown as HTMLInputElement, () => ({ pan, index: 0 }), (m) => dites.push(m), (v) => appliquees.push(v));
+    return { curseur, dites, appliquees, bouger: (v: string) => { curseur.value = v; onTilt(); } };
   };
-  it('pan verrouillé : geste refusé, phrase dite, curseur remis à sa dernière valeur', () => {
-    const curseur = { value: '30', dataset: {} as Record<string, string>, ownerDocument: { activeElement: null } }; // la mémoire lit `el.dataset`
-    const dites: string[] = [];
+  it('pan verrouillé : geste refusé avant toute écriture, phrase dite, curseur remis à sa dernière valeur', () => {
     const pan = { verrouille: false, label: 'Pan 1' };
-    const bouger = geste(pan, curseur, dites);
-    expect(bouger('35')).toBe(true); // pan libre : la valeur passe et devient la dernière acceptée
+    const g = monter(pan, '30');
+    g.bouger('35'); expect(g.appliquees).toEqual([35]); // pan libre : la valeur passe et devient la dernière acceptée
     pan.verrouille = true;
-    expect(bouger('50')).toBe(false);
-    expect(curseur.value).toBe('35');
-    expect(dites).toHaveLength(1);
-    expect(dites[0]).toMatch(/verrouill/);
+    g.bouger('50');
+    expect(g.appliquees).toEqual([35]); // rien d'écrit (ni `pinned`, ni `sel`)
+    expect(g.curseur.value).toBe('35');
+    expect(g.dites).toEqual([motifPanVerrouille(pan, 0)]);
   });
-  it('pan libre : aucune phrase, la valeur du curseur est gardée', () => {
-    const curseur = { value: '10', dataset: {} as Record<string, string>, ownerDocument: { activeElement: null } }; // la mémoire lit `el.dataset`
-    const dites: string[] = [];
-    const bouger = geste({ verrouille: false }, curseur, dites);
-    expect(bouger('12.5')).toBe(true);
-    expect(curseur.value).toBe('12.5');
-    expect(dites).toEqual([]);
+  it('pan libre : aucune phrase, la valeur est appliquée ; une valeur non finie ne l’est pas', () => {
+    const g = monter({ verrouille: false }, '10');
+    g.bouger('12.5'); expect(g.appliquees).toEqual([12.5]); expect(g.curseur.value).toBe('12.5');
+    g.bouger('abc'); expect(g.appliquees).toEqual([12.5]);
+    expect(g.dites).toEqual([]);
   });
 });
 

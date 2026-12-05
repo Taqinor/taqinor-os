@@ -143,7 +143,7 @@ import {
   poserModuleDeDepart, ajoutDePanEnCours, monterToitGriseSousTrace, // ACAL1273, ACAL1329
 } from './roofPro11/zones';
 import { monterAlignementRangees, pavageCellulesDe, pavagePoseDe } from './roofPro11/alignementRangees'; // ACAL584
-import { memoireCurseur, motifPanVerrouille, refuserGestePente } from './roofPro11/panVerrouille'; // ACAL520, ACAL574, D-ACAL-196
+import { gesteCurseurPente, motifPanVerrouille, refuserGestePente } from './roofPro11/panVerrouille'; // ACAL520, ACAL574, D-ACAL-196
 import { monterCotesAretes } from './roofPro11/cotesAretes'; // ACAL1328
 import { monterObjetsSite } from './roofPro11/objetsSite'; // ACAL533
 // CALX109/CALX110 câblage — le catalogue de modules de la société (`opts.modulesDisponibles`)
@@ -3658,7 +3658,8 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
   }
   const confirmerPente = (avantDeg: number = pitchDeg) => { const a = activeArea(); if (a) { a.pitchSource = sourcePenteClic(pitchDeg); propagerPenteDecoupe(areas, idsDecoupe, a.id, avantDeg, pitchDeg, a.pitchSource as Record<string, unknown>); } }; // ACAL1735
   const remettrePente = () => { if (pitchRangeEl) pitchRangeEl.value = String(Math.round(pitchDeg)); };
-  const penteRefusee = (remettre: () => void) => { const i = areas.findIndex((a) => a.id === activeAreaId); return refuserGestePente(areas[i], i, (m) => setStatus(m), remettre); }; // ACAL574 — pan verrouillé : refus nommé, rien d'écrit
+  const panActifRang = () => { const i = areas.findIndex((a) => a.id === activeAreaId); return { pan: areas[i], index: i }; };
+  const penteRefusee = (remettre: () => void) => { const { pan, index } = panActifRang(); return refuserGestePente(pan, index, (m) => setStatus(m), remettre); }; // ACAL574 — pan verrouillé : refus nommé, rien d'écrit
   document.querySelectorAll<HTMLButtonElement>('[data-pitch]').forEach((b) => {
     b.addEventListener('click', () => {
       if (penteRefusee(remettrePente)) return; const avant = pitchDeg;
@@ -3727,11 +3728,8 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     tiltRangeEl.min = String(TILT_SWEEP_MIN);
     tiltRangeEl.max = '35';
     tiltRangeEl.step = '1';
-    const memoTilt = memoireCurseur(tiltRangeEl);
-    const onTilt = () => {
-      if (penteRefusee(memoTilt.remettre)) return; // D-ACAL-196 — pan verrouillé : même refus que les autres gestes de pente
-      const v = memoTilt.lire();
-      if (v === null) return;
+    // D-ACAL-196 — `gesteCurseurPente` (panVerrouille.ts) : pan verrouillé ⇒ même refus que les autres gestes de pente, rien d'écrit.
+    const onTilt = gesteCurseurPente(tiltRangeEl, panActifRang, (m) => setStatus(m), (v) => {
       // W34 — le curseur VERROUILLE l'inclinaison ; les autres axes se re-résolvent
       // autour (via liveResolveFlat). PVGIS de l'inclinaison hors grille est affiné
       // en arrière-plan (ensurePvgisForLockedTilt).
@@ -3739,7 +3737,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
       sel = { ...sel, tilt: v };
       if (tiltValueEl) tiltValueEl.textContent = `${Math.round(v)}°`;
       renderSelection();
-    };
+    });
     tiltRangeEl.addEventListener('input', onTilt);
   }
   // W87 — heure du soleil : déplace ctx.sunHour (6–18 h, midi = 12) et re-rend la scène
