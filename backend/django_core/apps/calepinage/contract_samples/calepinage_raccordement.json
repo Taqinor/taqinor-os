@@ -245,7 +245,7 @@
         "code": "desequilibre_phases",
         "libelle": "Déséquilibre entre les phases",
         "statut": "omis",
-        "detail": "le seuil de déséquilibre acceptable n'est pas réglé pour la société : le déséquilibre est publié, aucun verdict n'est prononcé. Réglez « Seuil de déséquilibre entre chaînes » avec sa source dans les réglages du module.",
+        "detail": "le seuil de déséquilibre acceptable n'est pas réglé pour la société, et le déséquilibre n'est pas calculable (le nombre de phases du branchement n'est pas saisi) : aucun verdict n'est prononcé. Réglez « Seuil de déséquilibre entre chaînes » avec sa source dans les réglages du module.",
         "source": null
       },
       {
