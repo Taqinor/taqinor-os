@@ -1,0 +1,75 @@
+{
+  "endpoint": "GET /api/django/public/visites/pre-visite/<token>/ ; POST …/photos/ (multipart demande + fichier) ; POST …/reponses/ ({reponses: {code: valeur}})",
+  "pourquoi": "AVIS150 (L5 visites, 05/12/2026) — la page PUBLIQUE de pré-visite, sans login. Jeton inconnu, révoqué, expiré, ou visite terminée / validée / annulée : 404 `{detail}` (indiscernables). Rien d'autre que la visite du jeton : prénom du client, nom AFFICHÉ de la société, date prévue — jamais d'adresse, de téléphone, de prix ni d'id interne. Photos : images seulement (octets PNG / JPEG / WebP vérifiés côté serveur), 10 Mo au plus, 6 par demande et 18 par lien ; refus 400 `{erreurs: {fichier|demande}}`. Réponses : fusion (une question non envoyée garde sa valeur) ; choix fermés, `facture_mensuelle_dh` = nombre 0..1 000 000 ; refus 400 nommant la question. Débit limité par (IP, jeton). Réponse des trois routes : ce payload. Source : `apps/visites/pre_visite.py::payload_public`.",
+  "exemple": {
+    "societe": "TAQINOR",
+    "prenom": "Karim",
+    "date_prevue": "2026-12-10",
+    "expires_at": "2026-12-19T10:00:00+00:00",
+    "demandes": [
+      {
+        "code": "compteur",
+        "libelle": "Votre compteur électrique",
+        "libelle_darija": "الكونتور ديال الضو",
+        "aide": "De face : les chiffres et la plaque bien lisibles.",
+        "recues": 1,
+        "max": 6
+      },
+      {
+        "code": "tableau",
+        "libelle": "Votre tableau électrique",
+        "libelle_darija": "الطابلو ديال الضو",
+        "aide": "Ouvrez le capot seulement si vous pouvez le faire sans risque ; les disjoncteurs visibles.",
+        "recues": 0,
+        "max": 6
+      },
+      {
+        "code": "toiture",
+        "libelle": "Votre toit",
+        "libelle_darija": "السطح",
+        "aide": "Une vue d'ensemble, depuis le toit ou depuis la rue. Ne montez pas sur un toit dangereux.",
+        "recues": 1,
+        "max": 6
+      }
+    ],
+    "questions": [
+      {
+        "code": "type_toit",
+        "libelle": "Quel est votre type de toit ?",
+        "libelle_darija": "شنو هو النوع ديال السطح ديالكم؟",
+        "type": "choix",
+        "choix": [
+          {
+            "code": "terrasse",
+            "libelle": "Terrasse (toit plat en béton)"
+          },
+          {
+            "code": "tuiles",
+            "libelle": "Tuiles"
+          },
+          {
+            "code": "tole",
+            "libelle": "Tôle ou bac acier"
+          },
+          {
+            "code": "ne_sait_pas",
+            "libelle": "Autre / je ne sais pas"
+          }
+        ]
+      },
+      {
+        "code": "facture_mensuelle_dh",
+        "libelle": "Combien payez-vous d'électricité par mois, en moyenne (DH) ?",
+        "libelle_darija": "شحال كتخلصو ديال الضو فالشهر تقريبا (درهم)؟",
+        "type": "nombre"
+      }
+    ],
+    "reponses": {
+      "type_toit": "terrasse",
+      "alimentation": null,
+      "facture_mensuelle_dh": 850,
+      "acces_toit": null
+    },
+    "reponses_envoyees": true
+  }
+}

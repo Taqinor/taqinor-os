@@ -22,6 +22,7 @@ from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
 from .views import LeadsRechercheView, MaJourneeView, VisiteTerrainViewSet
+from .views_pre_visite import PreVisiteJournaliserView, PreVisiteView
 
 router = DefaultRouter()
 router.register(r'visites', VisiteTerrainViewSet, basename='visites-visite')
@@ -38,5 +39,12 @@ urlpatterns = [
     # `path()` explicite, monté AVANT le routeur.
     path('leads-recherche/', LeadsRechercheView.as_view(),
          name='visites-leads-recherche'),
+    # AVIS150 — pré-visite à distance (lien public du client). Vue à part
+    # montée AVANT le routeur : la table de droits du viewset est figée (K10).
+    path('visites/<int:pk>/pre-visite/', PreVisiteView.as_view(),
+         name='visites-pre-visite'),
+    path('visites/<int:pk>/pre-visite/journaliser/',
+         PreVisiteJournaliserView.as_view(),
+         name='visites-pre-visite-journaliser'),
     path('', include(router.urls)),
 ]

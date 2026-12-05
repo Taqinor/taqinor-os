@@ -266,6 +266,17 @@ class VisiteMedia(TenantModel):
     gps_lng = models.DecimalField(
         max_digits=9, decimal_places=6, null=True, blank=True,
         verbose_name='Longitude de la prise de vue')
+    #: AVIS150 — qui a pris la photo : le terrain (technicien, commercial) ou
+    #: le CLIENT lui-même par le lien de pré-visite. Une photo du client est
+    #: montrée au terrain et en revue, mais ne remplit JAMAIS un emplacement
+    #: (la complétude ne compte que les photos du terrain).
+    PROVENANCE_TERRAIN = 'terrain'
+    PROVENANCE_CLIENT = 'client'
+    provenance = models.CharField(
+        max_length=10, default=PROVENANCE_TERRAIN,
+        choices=[(PROVENANCE_TERRAIN, 'Terrain'),
+                 (PROVENANCE_CLIENT, 'Client (pré-visite)')],
+        verbose_name='Provenance de la photo')
 
     class Meta:
         # Table PHYSIQUE historique — le move ne déplace AUCUNE donnée.
@@ -280,3 +291,70 @@ class VisiteMedia(TenantModel):
 
     def __str__(self):
         return f'{self.slot_code} — visite {self.visite_id}'
+
+
+def _jeton_pre_visite():
+    import secrets
+
+    return secrets.token_urlsafe(32)
+
+
+def _expiration_pre_visite():
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    return timezone.now() + timedelta(days=PreVisiteLien.DUREE_JOURS)
+
+
+class PreVisiteLien(TenantModel):
+    """AVIS150 — lien PUBLIC de pré-visite à distance (pratique Arka 360 /
+    Tesla / SunPower / SiteCapture) : le client photographie son compteur, son
+    tableau électrique et son toit, et répond à quelques questions, avant le
+    passage du technicien.
+
+    Même mécanisme sûr que ``ventes.ShareLink`` : jeton long et imprévisible
+    (``secrets.token_urlsafe(32)``, 256 bits), expirant, révocable ; le jeton
+    ne donne accès qu'à CETTE visite, jamais à un identifiant devinable ni à
+    une autre fiche. Un seul lien actif par visite (``pre_visite.py``)."""
+
+    DUREE_JOURS = 14
+
+    visite = models.ForeignKey(
+        VisiteTerrain,
+        on_delete=models.CASCADE,  # on_delete: le lien n'a pas de sens sans sa visite
+        related_name='pre_visite_liens',
+        verbose_name='Visite')
+    token = models.CharField(
+        max_length=64, unique=True, default=_jeton_pre_visite,
+        editable=False, verbose_name='Jeton')
+    expires_at = models.DateTimeField(
+        default=_expiration_pre_visite, verbose_name='Expire le')
+    revoque_le = models.DateTimeField(
+        null=True, blank=True, verbose_name='Révoqué le')
+    cree_par = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,  # on_delete: garder le lien si l'auteur part
+        null=True, blank=True, related_name='+',
+        verbose_name='Créé par')
+    reponses = models.JSONField(
+        default=dict, blank=True, verbose_name='Réponses du client')
+    reponses_le = models.DateTimeField(
+        null=True, blank=True, verbose_name='Réponses reçues le')
+    ouvert_le = models.DateTimeField(
+        null=True, blank=True, verbose_name='Première ouverture')
+
+    class Meta:
+        verbose_name = 'Lien de pré-visite'
+        verbose_name_plural = 'Liens de pré-visite'
+        ordering = ['-id']
+
+    def __str__(self):
+        return f'Pré-visite — visite {self.visite_id}'
+
+    @property
+    def is_valid(self):
+        """Non révoqué et non expiré (contrat d'expiry YRBAC9)."""
+        from django.utils import timezone
+
+        return self.revoque_le is None and self.expires_at > timezone.now()

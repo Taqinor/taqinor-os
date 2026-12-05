@@ -172,7 +172,9 @@ def _section_photos(visite, blocs):
     total = 0
     for bloc in blocs:
         for slot in bloc.get('slots', []):
-            photos = slot.get('photos') or []
+            # AVIS150 — le compte rendu montre le relevé du terrain seul.
+            photos = [p for p in slot.get('photos') or []
+                      if p.get('provenance') != 'client']
             if not photos:
                 continue
             images = []

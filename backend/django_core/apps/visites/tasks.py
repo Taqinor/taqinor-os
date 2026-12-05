@@ -66,6 +66,7 @@ def _photos_toiture(visite):
              if slot['categorie'] == 'toiture']
     medias = (visite.medias
               .filter(slot_code__in=codes, a_refaire=False)
+              .exclude(provenance='client')  # AVIS150 — pré-visite exclue
               .select_related('attachment')
               .order_by('id'))
     octets = []
