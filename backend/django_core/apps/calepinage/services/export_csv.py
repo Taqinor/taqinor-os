@@ -72,7 +72,7 @@ MOTIF_PERTE_NON_CONSERVEE = (
     "non publiée : la perte envoyée au service météo n'est pas conservée "
     'avec la simulation')
 MOTIF_POSTES_ABSENTS = (
-    "non publiés : aucune simulation à jour ne porte de poste de pertes")
+    "non publiés : aucun poste de pertes n'est servi avec cette simulation")
 LIBELLE_EMPREINTE_LAYOUT = 'Empreinte du calepinage'
 LIBELLE_EMPREINTE_SIMULATION = "Empreinte d'entrée de la simulation"
 
