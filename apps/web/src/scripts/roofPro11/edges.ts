@@ -92,6 +92,11 @@ export function panSousTable(edges: Iterable<SerializedEdge> | undefined, fermeS
  *    jamais — sans cela, toute correction serait perdue à la sérialisation suivante) ;
  *  - un `retraitM` SAISI (CALX81) est reporté tel quel, qu'il y ait eu correction de type
  *    ou non : c'est une mesure, pas une déduction ;
+ *  - lot 21 (a, a2, b) — un retrait posé par la société (`retraitOrigine: 'societe'`) est reporté
+ *    tel quel lui aussi : c'est celui que la séance a pavé. Ni table relue, ni re-dérivation ici,
+ *    même si le type DÉDUIT a changé depuis (face, pente, voisin) : le document ne déplace jamais un
+ *    retrait que l'écran n'a pas déplacé. Le retrait société suit le type au RETYPAGE, en séance
+ *    (`edgesUi.ts::setEdgeType`), d'où il arrive ici ;
  *  - une arête sans saisie prend le type DÉDUIT, inchangé ;
  *  - une saisie dont l'`index` n'existe plus dans le contour (sommet supprimé) est
  *    ABANDONNÉE — jamais rattachée à un autre segment, jamais réinventée.
@@ -101,42 +106,18 @@ export function panSousTable(edges: Iterable<SerializedEdge> | undefined, fermeS
 export function fusionnerAretesSaisies(
   existantes: readonly SerializedEdge[] | undefined,
   deduites: readonly SerializedEdge[] | undefined,
-  tableSociete?: Partial<Record<EdgeType, number>>,
 ): SerializedEdge[] | undefined {
   if (!deduites || !deduites.length) return undefined;
   const saisieParIndex = new Map<number, SerializedEdge>();
   for (const e of existantes ?? []) {
     if (e && Number.isInteger(e.index)) saisieParIndex.set(e.index, e);
   }
-  // Lot 20 — un retrait marqué « société » (ACAL562) suit le TYPE courant de l'arête : celui d'un
-  // autre type est re-dérivé de la table, jamais recopié. Un pan qui ne porte AUCUN retrait
-  // société (plan rejoué, pan jamais fermé sous table) n'en reçoit pas ici. Un retrait SAISI
-  // (sans marque) reste intact. Lot 21 (a) — une table VIDE (non servie : `chargerReglagesAtelier`
-  // → null) n'est pas une table : rien n'est re-dérivé.
-  const table = tableSociete && Object.keys(tableSociete).length ? tableSociete : undefined;
-  const panSociete = panSousTable(saisieParIndex.values());
   return deduites.map((d) => {
     const saisie = saisieParIndex.get(d.index);
-    if (!saisie && !panSociete) return { index: d.index, type: d.type };
     const manuel = !!saisie && saisie.manuel === true && isEdgeType(saisie.type);
     const type: EdgeType = manuel && saisie ? saisie.type : d.type;
-    const retraitSaisi = retraitValide(saisie);
-    const deSociete = retraitSaisi !== undefined && saisie?.retraitOrigine === 'societe';
-    let retrait: number | undefined;
-    let origine: 'societe' | undefined;
-    if (retraitSaisi !== undefined && (!deSociete || saisie?.type === type)) {
-      // Une mesure saisie : jamais touchée. Lot 21 (a, a2) — un retrait société du MÊME type est
-      // celui que la séance a pavé : gardé tel quel, que la table soit absente ou ait changé depuis
-      // (ACAL562 « posé une fois » ; ACAL1330 : « Enregistrer » n'écrit pas ce que l'écran n'a pas posé).
-      retrait = retraitSaisi;
-      if (deSociete) origine = 'societe';
-    } else if (table && panSociete) {
-      const valeur = table[type];
-      if (type !== 'inconnue' && valeur !== undefined) {
-        retrait = valeur;
-        origine = 'societe';
-      }
-    }
+    const retrait = retraitValide(saisie); // ACAL562 « posé une fois » ; ACAL1330 : « Enregistrer » n'écrit pas ce que l'écran n'a pas posé
+    const origine = retrait !== undefined && saisie?.retraitOrigine === 'societe' ? 'societe' as const : undefined;
     return {
       index: d.index,
       type,

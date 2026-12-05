@@ -325,6 +325,18 @@ describe('ACAL562 — retyper à la main une arête déduite « inconnue » (ce 
     }
   });
 
+  it('(b) type re-déduit après la fermeture (face 180 → 0, puce « Face du pan ») : le document garde le retrait où la séance l’a pavé', () => {
+    const { areas, ctx } = ctxSousTable(degagements);
+    poserRetraitsSurPanActif(ctx); // fermeture : égout 0,4 sur l'arête 0
+    expect(retraits(areas[0].edges)).toEqual({ 0: 0.4 });
+    areas[0].facingAzimuthDeg = 0;
+    (ctx as unknown as { facingAzimuthDeg: number }).facingAzimuthDeg = 0;
+    const { doc, rouvert, reenregistre } = allerRetour(ctx);
+    expect(retraits(doc)).toEqual({ 0: 0.4 });
+    expect(supplementsParArete(rouvert, 0)).toEqual(supplementsParArete(areas[0].edges, 0));
+    expect(reenregistre).toEqual(doc);
+  });
+
   it('sans table : aucun retrait posé par un retypage', () => {
     const { areas, ctx } = ctxSousTable(undefined);
     createEdgesUi(ctx, { anchor: hote() }).setEdgeType(1, 'rive');

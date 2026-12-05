@@ -276,22 +276,18 @@ describe('ACAL562 — retraits de la société posés sur les arêtes typées', 
     expect(fusion![0]).toMatchObject({ retraitM: 0.4, retraitOrigine: 'societe' });
   });
 
-  // Lot 20 — pan « en pente » -> « toit plat » : le retrait société suit le TYPE courant.
-  it('changement de type déduit : le retrait société est re-dérivé de la table ; le retrait saisi reste intact', () => {
+  // Lot 20 → lot 21 (b) — pan « en pente » -> « toit plat » APRÈS la fermeture : le type DÉDUIT change, mais le
+  // document garde les retraits que la séance a pavés, arête par arête (le retrait société suit le type au
+  // RETYPAGE en séance, `edgesUi.ts::setEdgeType`) ; le retrait saisi reste intact.
+  it('changement de type déduit : le document garde les retraits de la séance (société comme saisi), le type suit la déduction', () => {
     const posees = poserRetraitsSociete(undefined, quatre, table).edges!; // egout .4, rive .3, faitage .2, rive .3
     const toutRive = quatre.map((e) => ({ index: e.index, type: 'rive' as const }));
     const avecSaisie = posees.map((e) => (e.index === 3 ? { index: 3, type: 'rive' as const, retraitM: 0.9 } : e));
-    const fusion = fusionnerAretesSaisies(avecSaisie, toutRive, table)!;
-    expect(fusion.map((e) => e.retraitM)).toEqual([0.3, 0.3, 0.3, 0.9]);
+    const fusion = fusionnerAretesSaisies(avecSaisie, toutRive)!;
+    expect(fusion.map((e) => e.type)).toEqual(['rive', 'rive', 'rive', 'rive']);
+    expect(fusion.map((e) => e.retraitM)).toEqual([0.4, 0.3, 0.2, 0.9]);
     expect(fusion.slice(0, 3).every((e) => e.retraitOrigine === 'societe')).toBe(true);
     expect(fusion[3].retraitOrigine).toBeUndefined();
-    // Sans table lisible : un retrait société dont le type a changé n'est PAS recopié (jamais faux).
-    const sansTable = fusionnerAretesSaisies(posees, toutRive)!;
-    expect(sansTable.map((e) => e.retraitM)).toEqual([undefined, 0.3, undefined, 0.3]);
-    // Type absent de la table (changée depuis la pose) : l'arête qui a CHANGÉ de type n'en reçoit plus ; celle
-    // qui garde son type garde le retrait que la séance a pavé (lot 21, a2), jamais la table neuve en silence.
-    const faitageSeul = lireTableRetraits({ retraits_par_arete: [{ type: 'faitage', retrait_m: 0.2 }] });
-    expect(fusionnerAretesSaisies(posees, toutRive, faitageSeul)!.map((e) => e.retraitM)).toEqual([undefined, 0.3, undefined, 0.3]);
   });
 
   // Demande croisée — le premier pavage d'un pan neuf voit déjà les retraits de la société.
