@@ -83,6 +83,43 @@ class FusibleDeChaineAuSeuil(unittest.TestCase):
         self.assertEqual(fusible.quantite, 6)
         self.assertIn("IEC 62548", fusible.regle_source)
 
+    def test_modules_mixtes_le_calibre_suit_le_plus_fort_isc_pose(self):
+        # Lot 15 — toit à modules MIXTES : une chaîne porte un module à Isc
+        # plus fort que le module par défaut de l'entrée. Le calibre unique
+        # F1 doit tenir ce courant-là, pas celui du défaut.
+        from dataclasses import replace
+        entree = _entree(nb_modules=18, longueur=6, n_mppt=1)
+        chaines = concevoir_chaines(entree)
+        fort = 20.0
+        mixte = replace(chaines, chaines=(replace(chaines.chaines[0],
+                                                  isc_a=fort),)
+                        + chaines.chaines[1:])
+        resultat = concevoir_protections(entree, mixte,
+                                         dimensionner_onduleurs(entree))
+        attendu, _motif = calibre_fusible_chaine(fort)
+        self.assertNotEqual(attendu,
+                            calibre_fusible_chaine(entree.module.isc_a)[0])
+        self.assertEqual(resultat.calibre_fusible_a, attendu)
+        self.assertIn("%g A / 1000 V DC" % attendu,
+                      _repere(resultat, "F1").calibre)
+        self.assertFalse(any("module posé le plus faible" in a
+                             for a in resultat.alertes))
+        # Un module posé si faible que le calibre dépasse SES 2,4 × Isc : dit.
+        faible = replace(mixte, chaines=mixte.chaines[:-1] + (replace(
+            mixte.chaines[-1], isc_a=attendu / FACTEUR_FUSIBLE_MAX / 2),))
+        resultat = concevoir_protections(entree, faible,
+                                         dimensionner_onduleurs(entree))
+        self.assertTrue(any("module posé le plus faible" in a
+                            for a in resultat.alertes))
+
+    def test_mono_module_le_calibre_reste_celui_du_module(self):
+        entree = _entree(nb_modules=18, longueur=6, n_mppt=1)
+        resultat = _protections(entree)
+        self.assertEqual(resultat.calibre_fusible_a,
+                         calibre_fusible_chaine(entree.module.isc_a)[0])
+        self.assertIn("1,5 × Isc ; 2,4 × Isc", _repere(resultat, "F1")
+                      .regle_source)
+
     def test_le_seuil_est_bien_trois(self):
         self.assertEqual(SEUIL_CHAINES_PARALLELES_FUSIBLE, 3)
 
