@@ -14,8 +14,11 @@
 // Dans les deux cas : on tente D'ABORD en ligne ; seule une panne RÉSEAU
 // (aucune réponse serveur) met en file. Une erreur applicative 4xx est
 // relancée — l'utilisateur doit la voir, jamais l'enterrer dans une file.
+import { createElement as h, useEffect, useState } from 'react'
+import { AlertTriangle, CheckCircle2, Smartphone, UploadCloud } from 'lucide-react'
 import {
-  getModuleOutbox, queueIfOffline, notifyOfflineOutboxChange,
+  getModuleOutbox, queueIfOffline, notifyOfflineOutboxChange, flushModuleOutboxes,
+  onOfflineOutboxChange,
 } from '../../lib/offlineOutbox'
 import {
   BINARY_OPS, binaryOutbox, OutboxQuotaError, requestBackgroundSync,
@@ -27,8 +30,24 @@ export const MODULE_VISITES = 'visites'
 
 // Types d'op JSON — DOIVENT correspondre aux clés enregistrées côté serveur
 // (`apps/offlinesync/handlers.py`).
+//
+// AVIS20 — toute la FIN de visite part aussi en file (K12) : jalons de
+// progression, qualification, retour terrain, Terminer. Moitié serveur : un
+// handler par type dans `apps/offlinesync/handlers.py` (lane serveur). Tant
+// qu'il manque, l'op rejouée est REFUSÉE par le serveur et reste visible en
+// « Échec — Réessayer » : jamais perdue.
 export const VISITE_OPS = {
   MESURES: 'visite.mesures',
+  JALON: 'visite.jalon',
+  QUALIFICATION: 'visite.qualification',
+  RETOUR_TERRAIN: 'visite.retour_terrain',
+  TERMINER: 'visite.terminer',
+}
+
+// Jalons de progression : clé de l'op → méthode en ligne de `visitesApi`.
+export const JALONS = {
+  demarrer_route: 'demarrerRouteVisite',
+  arriver: 'arriverVisite',
 }
 
 export { OutboxQuotaError }
@@ -101,4 +120,191 @@ export async function envoyerPhotoVisite(visiteId, { slotCode, fichier, gpsLat, 
     requestBackgroundSync()
     return { queued: true, clientOpId }
   }
+}
+
+/**
+ * AVIS20 — position de l'appareil, au mieux : `{lat, lng, precision_m}` ou
+ * `null` (refus, absence, délai). Jamais bloquante au-delà de `delaiMs`.
+ */
+export function positionAppareil({ delaiMs = 3000 } = {}) {
+  return new Promise((resolve) => {
+    const geo = typeof navigator !== 'undefined' ? navigator.geolocation : undefined
+    if (!geo || typeof geo.getCurrentPosition !== 'function') { resolve(null); return }
+    let fini = false
+    const finir = (v) => { if (!fini) { fini = true; resolve(v) } }
+    setTimeout(() => finir(null), delaiMs + 200)
+    try {
+      geo.getCurrentPosition(
+        (pos) => finir({
+          lat: pos.coords.latitude,
+          lng: pos.coords.longitude,
+          precision_m: pos.coords.accuracy ?? null,
+        }),
+        () => finir(null),
+        { enableHighAccuracy: true, timeout: delaiMs, maximumAge: 60000 },
+      )
+    } catch { finir(null) }
+  })
+}
+
+/**
+ * AVIS20 — pointe un jalon (`demarrer_route` | `arriver`). En ligne : l'action
+ * existante (horodatage SERVEUR, idempotente) ; le corps `{gps}` ne part que si
+ * l'appareil a donné une position. Hors ligne : op `visite.jalon` en file.
+ */
+export async function pointerJalon(visiteId, jalon, gps = null) {
+  const methode = JALONS[jalon]
+  if (!methode) throw new Error(`Jalon inconnu : ${jalon}.`)
+  const corps = gps ? { gps } : null
+  return queueIfOffline(
+    MODULE_VISITES,
+    () => (corps ? visitesApi[methode](visiteId, corps) : visitesApi[methode](visiteId)),
+    VISITE_OPS.JALON,
+    { visite: Number(visiteId), jalon, ...(corps || {}) },
+    { target: visiteId },
+  )
+}
+
+/** AVIS20 — qualification de fin de visite (même corps que la route en ligne). */
+export async function enregistrerQualification(visiteId, payload) {
+  return queueIfOffline(
+    MODULE_VISITES,
+    () => visitesApi.qualifierVisite(visiteId, payload),
+    VISITE_OPS.QUALIFICATION,
+    { visite: Number(visiteId), qualification: payload },
+    { target: visiteId },
+  )
+}
+
+/** AVIS20 — le texte « Retour terrain » (seul texte envoyé au lead). */
+export async function enregistrerRetourTerrain(visiteId, texte) {
+  return queueIfOffline(
+    MODULE_VISITES,
+    () => visitesApi.updateVisite(visiteId, { retour_terrain: texte }),
+    VISITE_OPS.RETOUR_TERRAIN,
+    { visite: Number(visiteId), retour_terrain: texte },
+    { target: visiteId },
+  )
+}
+
+/**
+ * AVIS20 — « Terminer ». Mis en file APRÈS ce qui y est déjà (ordre de la file
+ * = ordre des gestes) ; le serveur rejoue la garde de complétude à l'application.
+ */
+export async function terminerVisite(visiteId) {
+  return queueIfOffline(
+    MODULE_VISITES,
+    () => visitesApi.terminerVisite(visiteId),
+    VISITE_OPS.TERMINER,
+    { visite: Number(visiteId) },
+    { target: visiteId },
+  )
+}
+
+/**
+ * AVIS20 — vide la file photo PUIS la file de module (une photo doit arriver
+ * avant le « Terminer » qui l'exige). Ne lève jamais : réseau absent = on
+ * retentera au prochain retour au premier plan.
+ */
+export async function viderFilesVisites() {
+  const photos = await binaryOutbox.flush().catch(() => null)
+  const modules = await flushModuleOutboxes().catch(() => null)
+  notifyOfflineOutboxChange()
+  return { photos, modules }
+}
+
+/**
+ * AVIS20 — iPhone n'a pas de synchro d'arrière-plan : la file se vide au
+ * RETOUR AU PREMIER PLAN (`visibilitychange` visible) et au retour du réseau
+ * (`online`). Renvoie la fonction de désinstallation (à appeler au démontage).
+ */
+export function installerVidageAuPremierPlan({ vider = viderFilesVisites } = {}) {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return () => {}
+  const enLigne = () => typeof navigator === 'undefined' || navigator.onLine !== false
+  const auPremierPlan = () => {
+    if (document.visibilityState === 'visible' && enLigne()) vider()
+  }
+  const auReseau = () => { vider() }
+  document.addEventListener('visibilitychange', auPremierPlan)
+  window.addEventListener('online', auReseau)
+  return () => {
+    document.removeEventListener('visibilitychange', auPremierPlan)
+    window.removeEventListener('online', auReseau)
+  }
+}
+
+// ── AVIS21 — ÉTAT DE SYNCHRO PAR ÉLÉMENT (web.dev hors ligne, K12) ──────────
+// Chaque photo, mesure ou action dit où elle en est, en TEXTE + icône (jamais
+// la couleur seule) : sur l'appareil, envoyée, ou en échec avec « Réessayer ».
+// L'état d'une op en file est LU dans la file persistée (par `client_op_id`),
+// jamais tenu dans React seul : après rechargement il est toujours juste.
+// Aucun chargeur bloquant : l'état s'affiche à côté de l'élément.
+
+export const LIBELLE_SYNCHRO = {
+  envoi: 'Envoi en cours',
+  appareil: 'Enregistré sur l’appareil',
+  envoye: 'Envoyé',
+  echec: 'Échec',
+}
+
+/**
+ * État d'une op d'après la file : `appareil` (en attente), `echec` (refusée par
+ * le serveur, gardée), `envoye` (retirée de la file = acceptée).
+ */
+export async function etatSynchro(clientOpId) {
+  if (!clientOpId) return 'envoye'
+  const json = await getModuleOutbox(MODULE_VISITES).pending().catch(() => [])
+  const photos = await binaryOutbox.pending().catch(() => [])
+  const op = [...json, ...photos].find((o) => o.client_op_id === clientOpId)
+  if (!op) return 'envoye'
+  return op.serverError ? 'echec' : 'appareil'
+}
+
+/** Hook : l'état d'une op en file, relu à chaque changement de file. */
+export function useEtatSynchro(clientOpId) {
+  const [etat, setEtat] = useState('appareil')
+  useEffect(() => {
+    if (!clientOpId) return undefined
+    let vivant = true
+    const lire = () => etatSynchro(clientOpId)
+      .then((e) => { if (vivant) setEtat(e) })
+      .catch(() => undefined)
+    lire()
+    const desabonner = onOfflineOutboxChange(lire)
+    return () => { vivant = false; desabonner() }
+  }, [clientOpId])
+  return clientOpId ? etat : null
+}
+
+const ICONE_SYNCHRO = {
+  envoi: UploadCloud, appareil: Smartphone, envoye: CheckCircle2, echec: AlertTriangle,
+}
+
+/**
+ * Pastille d'état : `etat` direct (envoi / envoye / echec d'un appel en ligne)
+ * ou `clientOpId` (op en file : état lu dans la file). `libelle` préfixe le
+ * texte (« Photo 2 », « Mesures », « Terminer »). En échec : bouton
+ * « Réessayer » ≥ 48 px (`onReessayer`, sinon on revide la file).
+ */
+export function EtatSynchro({ etat, clientOpId, libelle, onReessayer, className = '' }) {
+  const lu = useEtatSynchro(clientOpId)
+  const courant = lu || etat
+  if (!courant) return null
+  const Icone = ICONE_SYNCHRO[courant] || UploadCloud
+  const texte = `${libelle ? `${libelle} : ` : ''}${LIBELLE_SYNCHRO[courant] ?? courant}`
+  const reessayer = onReessayer || (clientOpId ? () => { viderFilesVisites() } : null)
+  return h('span', {
+    role: 'status',
+    'data-testid': 'etat-synchro',
+    'data-etat': courant,
+    className: `inline-flex flex-wrap items-center gap-1.5 text-xs ${
+      courant === 'echec' ? 'text-destructive' : 'text-muted-foreground'} ${className}`,
+  },
+  h(Icone, { size: 14, strokeWidth: 1.75, 'aria-hidden': 'true', className: 'shrink-0' }),
+  h('span', null, texte),
+  courant === 'echec' && reessayer ? h('button', {
+    type: 'button',
+    onClick: reessayer,
+    className: 'min-h-12 rounded-md border border-border px-3 text-sm font-medium text-foreground',
+  }, 'Réessayer') : null)
 }

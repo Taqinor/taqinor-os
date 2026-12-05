@@ -37,7 +37,8 @@ const visitesApi = {
     api.get('/crm/assignable-users/', { ...config, params: { permission: 'visites_voir' } }),
 
   getVisites: (params, config) => api.get('/visites/visites/', { params, ...config }),
-  // AVIS3 — forme courte « résumé de visite » (contrat visite_resume.json) : ?lead= / ?client= / ?installation=.
+  // AVIS3 — forme courte `{count, results}` (contrat visite_resume.json) : ?lead= / ?client= / ?installation=,
+  // même portée que la liste (`mine=1` compris).
   getVisitesResume: (params, config) => api.get('/visites/visites/resume/', { params, ...config }),
   getVisite: (id) => api.get(`/visites/visites/${id}/`),
   createVisite: (data) => api.post('/visites/visites/', data),
@@ -97,8 +98,10 @@ const visitesApi = {
   // VTA6 — progression terrain. Horodatage SERVEUR (`en_route_le`/`arrivee_le`
   // de l'agrégat), idempotentes, réservées à l'assigné : l'écran n'invente
   // JAMAIS l'heure localement, il réaffiche celle que le serveur renvoie.
-  demarrerRouteVisite: (id) => api.post(`/visites/visites/${id}/demarrer-route/`),
-  arriverVisite: (id) => api.post(`/visites/visites/${id}/arriver/`),
+  // AVIS20 — corps FACULTATIF `{gps: {lat, lng, precision_m}}` quand l'appareil
+  // donne une position (le serveur l'ignore tant qu'il ne le lit pas).
+  demarrerRouteVisite: (id, corps) => api.post(`/visites/visites/${id}/demarrer-route/`, corps),
+  arriverVisite: (id, corps) => api.post(`/visites/visites/${id}/arriver/`, corps),
 }
 
 export default visitesApi

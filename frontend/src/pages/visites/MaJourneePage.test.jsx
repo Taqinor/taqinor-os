@@ -24,10 +24,20 @@ import { exempleContrat, reponseContrat } from '../../test/fixtures/contractSamp
 const getMaJournee = vi.fn()
 const demarrerRouteVisite = vi.fn()
 const arriverVisite = vi.fn()
+const getVisites = vi.fn()
+const getVisitesResume = vi.fn()
+const naviguer = vi.fn()
+
+vi.mock('react-router-dom', async (importOriginal) => ({
+  ...(await importOriginal()),
+  useNavigate: () => naviguer,
+}))
 
 vi.mock('../../api/visitesApi', () => ({
   default: {
     getMaJournee: (...a) => getMaJournee(...a),
+    getVisites: (...a) => getVisites(...a),
+    getVisitesResume: (...a) => getVisitesResume(...a),
     demarrerRouteVisite: (...a) => demarrerRouteVisite(...a),
     arriverVisite: (...a) => arriverVisite(...a),
   },
@@ -118,5 +128,122 @@ describe('MaJourneePage — VTA9/VTA12', () => {
     getMaJournee.mockRejectedValue(new Error('boom'))
     rendre()
     expect(await screen.findByRole('alert')).toHaveTextContent(/journée impossible/i)
+  })
+})
+
+/* AVIS20/AVIS21 — un jalon pointé hors réseau part en file, l'écran avance
+   (sans inventer d'heure) et dit l'état de synchro en texte. */
+describe('MaJourneePage — AVIS20/AVIS21 (jalon hors réseau)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    getMaJournee.mockResolvedValue(reponseContrat('visites', 'ma_journee'))
+  })
+
+  it('« En route » hors réseau : « Départ : Enregistré sur l’appareil », puis « Arrivé » proposé', async () => {
+    const user = userEvent.setup()
+    demarrerRouteVisite.mockRejectedValue(Object.assign(new Error('Network Error'), { response: undefined }))
+    rendre()
+    await screen.findByText('Client Démo')
+    await user.click(screen.getByRole('button', { name: 'En route' }))
+    expect(await screen.findByText('Départ : Enregistré sur l’appareil')).toBeInTheDocument()
+    // Aucune heure inventée : seul le serveur horodate.
+    expect(screen.queryByText(/En route à/)).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Arrivé' })).toBeInTheDocument()
+  })
+})
+
+/* AVIS23 (K6) — démarrer la visite du jour en ≤ 2 gestes, reprendre en 1 ;
+   tri par heure ; vue « Semaine » (7 jours, créneaux) chargée au choix. */
+describe('MaJourneePage — AVIS23 (gestes, tri, semaine)', () => {
+  const V = JOURNEE.visites[0]
+  beforeEach(() => {
+    vi.clearAllMocks()
+    getMaJournee.mockResolvedValue(reponseContrat('visites', 'ma_journee'))
+  })
+
+  it('tri par heure : 08:00 avant 14:00, sans heure en dernier', async () => {
+    getMaJournee.mockResolvedValue({
+      data: {
+        ...JOURNEE,
+        visites: [
+          { ...V, id: 1, lead_nom: 'Sans heure', heure_debut: null },
+          { ...V, id: 2, lead_nom: 'Après-midi', heure_debut: '14:00' },
+          { ...V, id: 3, lead_nom: 'Matin', heure_debut: '08:00' },
+        ],
+      },
+    })
+    rendre()
+    await screen.findByText('Matin')
+    const ids = screen.getAllByTestId(/^journee-visite-/).map((c) => c.getAttribute('data-testid'))
+    expect(ids).toEqual(['journee-visite-3', 'journee-visite-2', 'journee-visite-1'])
+  })
+
+  it('démarrer en ≤ 2 gestes : « En route » (≥ 56 px) est sur la carte dès l’ouverture', async () => {
+    rendre()
+    await screen.findByText('Client Démo')
+    expect(screen.getByRole('button', { name: 'En route' }).className).toContain('min-h-14')
+  })
+
+  it('reprendre en 1 geste : « Reprendre la visite en cours » ouvre la visite arrivée', async () => {
+    const user = userEvent.setup()
+    getMaJournee.mockResolvedValue({
+      data: {
+        ...JOURNEE,
+        visites: [{ ...V, en_route_le: '2026-09-14T08:12:00Z', arrivee_le: '2026-09-14T08:41:00Z' }],
+      },
+    })
+    rendre()
+    await screen.findByText('Client Démo')
+    await user.click(screen.getByRole('button', { name: /Reprendre la visite en cours/ }))
+    expect(naviguer).toHaveBeenCalledWith('/visites/7')
+  })
+
+  it('aucune reprise proposée tant que personne n’est arrivé', async () => {
+    rendre()
+    await screen.findByText('Client Démo')
+    expect(screen.queryByRole('button', { name: /Reprendre la visite/ })).not.toBeInTheDocument()
+  })
+
+  it('« Semaine » : chargée au choix seulement, 7 jours, créneaux servis, jour vide dit', async () => {
+    const user = userEvent.setup()
+    getVisites.mockResolvedValue({
+      data: [
+        { ...V, date_prevue: '2026-09-14' },
+        { ...V, id: 8, lead_nom: 'Autre client', date_prevue: '2026-09-16' },
+      ],
+    })
+    // Forme courte AVIS3 (contrat visite_resume.json) : seule la 7 a un créneau.
+    getVisitesResume.mockResolvedValue({
+      data: { count: 2, results: [
+        { id: 7, date_prevue: '2026-09-14', heure_debut: '09:30', duree_minutes: 60 },
+        { id: 8, date_prevue: '2026-09-16', heure_debut: null, duree_minutes: null },
+      ] },
+    })
+    rendre()
+    await screen.findByText('Client Démo')
+    expect(getVisites).not.toHaveBeenCalled()
+    expect(getVisitesResume).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Semaine' }))
+    const semaine = await screen.findByTestId('journee-semaine')
+    expect(screen.getByRole('button', { name: 'Semaine' })).toHaveAttribute('aria-pressed', 'true')
+    expect(semaine.querySelectorAll('section')).toHaveLength(7)
+    expect(await screen.findByText('09:30–10:30')).toBeInTheDocument()
+    // La visite 8 n'a pas de créneau servi : « sans heure », rien d'inventé.
+    expect(screen.getByTestId('semaine-2026-09-16')).toHaveTextContent('sans heure')
+    expect(screen.getByTestId('semaine-2026-09-15')).toHaveTextContent('Aucune visite')
+    expect(getVisites).toHaveBeenCalledWith(expect.objectContaining({ mine: 1 }))
+    expect(getVisitesResume).toHaveBeenCalledWith({ mine: 1 })
+    await user.click(screen.getByRole('button', { name: /Autre client/ }))
+    expect(naviguer).toHaveBeenCalledWith('/visites/8')
+  })
+
+  it('« Semaine » sans la forme courte (serveur plus ancien) : visites listées sans heure', async () => {
+    const user = userEvent.setup()
+    getVisites.mockResolvedValue({ data: [{ ...V, date_prevue: '2026-09-14' }] })
+    getVisitesResume.mockRejectedValue(Object.assign(new Error('404'), { response: { status: 404 } }))
+    rendre()
+    await screen.findByText('Client Démo')
+    await user.click(screen.getByRole('button', { name: 'Semaine' }))
+    expect(await screen.findByTestId('semaine-2026-09-14')).toHaveTextContent('sans heure')
   })
 })

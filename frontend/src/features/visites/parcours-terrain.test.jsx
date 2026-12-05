@@ -182,6 +182,10 @@ describe('VTA15 — parcours du Commercial terrain', () => {
     getVisite.mockResolvedValue({ data: VISITE_COMPLETE })
     terminerVisite.mockResolvedValue({ data: { ...VISITE_COMPLETE, statut: 'terminee' } })
     rendreApp('/visites/7')
+    // AVIS22 — « Terminer » ne vit que sur la page « Vérifier avant de terminer ».
+    const verifier = await screen.findByRole('button', { name: 'Vérifier et terminer' })
+    expect(verifier).toBeEnabled()
+    await user.click(verifier)
     const ok = await screen.findByRole('button', { name: 'Terminer la visite' })
     expect(ok).toBeEnabled()
     await user.click(ok)

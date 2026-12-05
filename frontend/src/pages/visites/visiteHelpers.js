@@ -265,6 +265,88 @@ export function heureServeur(iso) {
   return d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
 }
 
+// AVIS22 — créneau D-VIS-1 (`heure_debut` "HH:MM" + `duree_minutes`) : fin
+// calculée par simple addition d'horloge (même jour), "" si illisible.
+export function finCreneau(heure, duree) {
+  const m = /^(\d{1,2}):(\d{2})/.exec(String(heure ?? ''))
+  const d = Number(duree)
+  if (!m || !Number.isFinite(d) || d <= 0) return ''
+  const total = Number(m[1]) * 60 + Number(m[2]) + d
+  if (total >= 24 * 60) return ''
+  return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`
+}
+
+// "2026-12-10" → "10/12/2026" (date servie, jamais reconvertie en fuseau).
+export function dateCourte(iso) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso ?? ''))
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : ''
+}
+
+// AVIS22 — « 10/12/2026 · 09:30–10:30 », « 10/12/2026 · sans heure »,
+// « Non planifiée ». Rien d'inventé : sans heure servie, on le DIT.
+export function libelleCreneau(visite) {
+  const date = dateCourte(visite?.date_prevue)
+  if (!date) return 'Non planifiée'
+  const heure = visite?.heure_debut ? String(visite.heure_debut).slice(0, 5) : ''
+  if (!heure) return `${date} · sans heure`
+  const fin = finCreneau(heure, visite?.duree_minutes)
+  return `${date} · ${heure}${fin ? `–${fin}` : ''}`
+}
+
+// AVIS22 — étape terrain de la barre d'actions (ServiceTitan Field) :
+// 'route' → 'arrivee' → 'terminer', ou null (visite terminée/validée/annulée
+// ou non modifiable). `local` = jalons pointés hors réseau (en file).
+// Par défaut on suit le STATUT : seule une visite `brouillon` (pas encore
+// commencée) propose les jalons — une visite `en_cours` se termine. Avec
+// `parHorodatage` (Ma journée), on suit les horodatages servis.
+const STATUTS_CLOS = ['terminee', 'validee', 'annulee']
+export function etapeTerrain(visite, local = {}, { parHorodatage = false } = {}) {
+  if (!visite || visite.modifiable === false) return null
+  if (STATUTS_CLOS.includes(visite.statut)) return null
+  const route = !!(visite.en_route_le || local.route)
+  const arrivee = !!(visite.arrivee_le || local.arrivee)
+  if (parHorodatage || visite.statut === 'brouillon') {
+    if (arrivee) return 'terminer'
+    return route ? 'arrivee' : 'route'
+  }
+  return 'terminer'
+}
+
+// AVIS23 — tri « dans l'ordre où il va rouler » : date prévue, puis heure de
+// début (sans heure en dernier), puis id (ordre stable). Ne mute pas l'entrée.
+export function trierParHeure(visites) {
+  const cle = (v) => [
+    String(v?.date_prevue ?? '9999-99-99'),
+    v?.heure_debut ? String(v.heure_debut).slice(0, 5) : '99:99',
+    Number(v?.id) || 0,
+  ]
+  return [...(visites ?? [])].sort((a, b) => {
+    const [da, ha, ia] = cle(a)
+    const [db, hb, ib] = cle(b)
+    if (da !== db) return da < db ? -1 : 1
+    if (ha !== hb) return ha < hb ? -1 : 1
+    return ia - ib
+  })
+}
+
+// AVIS23 — 7 dates ISO consécutives à partir de `iso` (calcul en UTC : aucune
+// dérive de fuseau). Date illisible → [].
+export function joursDeLaSemaine(iso) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso ?? ''))
+  if (!m) return []
+  const base = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]))
+  return Array.from({ length: 7 }, (_, i) => new Date(base + i * 86400000).toISOString().slice(0, 10))
+}
+
+const JOURS_FR = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi']
+// AVIS23 — « Mardi 15/09 ».
+export function libelleJour(iso) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso ?? ''))
+  if (!m) return ''
+  const jour = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]))).getUTCDay()
+  return `${JOURS_FR[jour]} ${m[3]}/${m[2]}`
+}
+
 // VISITE-QUALIF — schéma des 6 questions à un tap de la « Qualification
 // client » (fin de visite terrain). Chaque question porte un DÉFAUT
 // (`defaut`) TOUJOURS pré-sélectionné à l'écran (rapide, mains gantées) — les

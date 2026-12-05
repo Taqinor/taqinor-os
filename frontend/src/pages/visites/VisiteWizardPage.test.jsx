@@ -4,7 +4,7 @@
 // incomplète, et le panneau devis n'affiche jamais `prix_achat`. Le fixture
 // ci-dessous copie la forme du contrat committé
 // `apps/crm/contract_samples/visite_terrain.json` (PACT10).
-import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
@@ -75,11 +75,17 @@ const VISITE_INCOMPLETE = {
   ],
 }
 
-const { getVisite, terminerVisite, qualifierVisite, patchVisiteMesures } = vi.hoisted(() => ({
+const {
+  getVisite, terminerVisite, qualifierVisite, patchVisiteMesures, uploadVisitePhoto,
+  demarrerRouteVisite, arriverVisite,
+} = vi.hoisted(() => ({
   getVisite: vi.fn(),
   terminerVisite: vi.fn(),
   qualifierVisite: vi.fn(),
   patchVisiteMesures: vi.fn(),
+  uploadVisitePhoto: vi.fn(),
+  demarrerRouteVisite: vi.fn(),
+  arriverVisite: vi.fn(),
 }))
 
 vi.mock('../../api/visitesApi', () => ({
@@ -87,7 +93,9 @@ vi.mock('../../api/visitesApi', () => ({
     getVisite: (...a) => getVisite(...a),
     terminerVisite: (...a) => terminerVisite(...a),
     qualifierVisite: (...a) => qualifierVisite(...a),
-    uploadVisitePhoto: vi.fn(),
+    uploadVisitePhoto: (...a) => uploadVisitePhoto(...a),
+    demarrerRouteVisite: (...a) => demarrerRouteVisite(...a),
+    arriverVisite: (...a) => arriverVisite(...a),
     deleteVisitePhoto: vi.fn(),
     patchVisiteMesures: (...a) => patchVisiteMesures(...a),
     // VTA11 — l'historique des visites du même lead (panneau en lecture seule
@@ -110,6 +118,13 @@ vi.mock('../../ui/confirm', async (importOriginal) => {
   }
 })
 
+// AVIS21 — la compression (canvas) n'existe pas sous jsdom : neutralisée, le
+// test porte sur l'état de synchro, pas sur la recette de compression.
+vi.mock('../../ui/file-utils', async (importOriginal) => ({
+  ...(await importOriginal()),
+  compressImage: vi.fn(async (f) => f),
+}))
+
 import VisiteWizardPage from './VisiteWizardPage'
 import { MESURES_SCHEMA, MESURES_SCHEMA_CI } from './visiteHelpers'
 import { documentContrat } from '../../test/fixtures/contractSamples'
@@ -125,6 +140,14 @@ function withProviders() {
       </MemoryRouter>
     </ConfirmProvider>,
   )
+}
+
+// AVIS22 — « Terminer » ne vit que sur la page « Vérifier avant de terminer » :
+// barre « Vérifier et terminer » → page Vérifier → « Terminer la visite ».
+async function terminerViaVerifier(user, nom = /^terminer la visite$/i) {
+  await user.click(await screen.findByRole('button', { name: /vérifier et terminer/i }))
+  await screen.findByTestId('visite-verifier')
+  await user.click(screen.getByRole('button', { name: nom }))
 }
 
 beforeEach(() => {
@@ -217,7 +240,7 @@ describe('VisiteWizardPage — VT10', () => {
       data: { ...VISITE_INCOMPLETE, completude: { complet: true, manquants: [] } },
     })
     withProviders()
-    const bouton = await screen.findByRole('button', { name: /terminer la visite/i })
+    const bouton = await screen.findByRole('button', { name: /vérifier et terminer/i })
     expect(bouton).not.toBeDisabled()
     // Rejeu CSV11 (390 px) : la barre passe AU-DESSUS de la barre d'onglets
     // de l'app (`--z-sticky`), sinon le pouce touche la navigation.
@@ -244,7 +267,8 @@ describe('VisiteWizardPage — VT10', () => {
     withProviders()
     const panneau = await screen.findByTestId('visite-client-devis-panel')
     expect(panneau).toHaveTextContent('Client Démo')
-    const wa = screen.getByRole('link', { name: /whatsapp/i })
+    // AVIS22 — l'en-tête porte aussi un bouton rapide WhatsApp : on lit celui du panneau.
+    const wa = within(panneau).getByRole('link', { name: /whatsapp/i })
     expect(wa).toHaveAttribute('href', 'https://wa.me/212600000000')
   })
 })
@@ -260,11 +284,11 @@ describe('VisiteWizardPage — VISITE-QUALIF', () => {
     expect(screen.getByRole('button', { name: 'Tiède' })).toHaveAttribute('aria-pressed', 'true')
   })
 
-  it('« Terminer » sans qualification : le 1er clic NE termine PAS, le 2e (assumé) termine', async () => {
+  it('« Terminer » sans qualification : la page Vérifier le DIT, seul le clic assumé termine', async () => {
     // Le retour vers l'historique du lead part au moment de terminer/ — une
-    // qualification enregistrée après coup n'y serait plus. Le 1er clic
-    // s'arrête donc et propose de l'enregistrer ; le bouton devient
-    // « Terminer sans qualification » et seul CE clic assumé termine.
+    // qualification enregistrée après coup n'y serait plus. AVIS22 : la page
+    // « Vérifier » affiche « Non enregistrée » et le bouton devient
+    // « Terminer sans qualification » : seul CE clic assumé termine.
     getVisite.mockResolvedValue({
       data: { ...VISITE_INCOMPLETE, completude: { complet: true, manquants: [] } },
     })
@@ -273,10 +297,10 @@ describe('VisiteWizardPage — VISITE-QUALIF', () => {
     })
     const user = userEvent.setup()
     withProviders()
-    const bouton = await screen.findByRole('button', { name: /terminer la visite/i })
-    await user.click(bouton)
-    expect(toastMessage).toHaveBeenCalled()
+    await user.click(await screen.findByRole('button', { name: /vérifier et terminer/i }))
     expect(terminerVisite).not.toHaveBeenCalled()
+    expect(screen.getByTestId('verifier-qualification')).toHaveTextContent('Non enregistrée')
+    expect(screen.queryByRole('button', { name: /^terminer la visite$/i })).not.toBeInTheDocument()
     const assume = await screen.findByRole(
       'button', { name: /terminer sans qualification/i })
     await user.click(assume)
@@ -300,8 +324,7 @@ describe('VisiteWizardPage — VISITE-QUALIF', () => {
     terminerVisite.mockResolvedValue({ data: { ...VISITE_INCOMPLETE, statut: 'terminee' } })
     const user = userEvent.setup()
     withProviders()
-    const bouton = await screen.findByRole('button', { name: /terminer la visite/i })
-    await user.click(bouton)
+    await terminerViaVerifier(user)
     expect(toastMessage).not.toHaveBeenCalled()
     expect(terminerVisite).toHaveBeenCalledWith('7')
     await vi.waitFor(() => expect(toastSuccess).toHaveBeenCalled())
@@ -414,7 +437,7 @@ describe('VisiteWizardPage — AGR422 (gabarit point_eau)', () => {
       data: { ...POINT_EAU, completude: { complet: true, manquants: [] } },
     })
     withProviders()
-    const bouton = await screen.findByRole('button', { name: /terminer la visite/i })
+    const bouton = await screen.findByRole('button', { name: /vérifier et terminer/i })
     expect(bouton).not.toBeDisabled()
     expect(screen.queryByText('Longueur de la zone utile')).not.toBeInTheDocument()
   })
@@ -606,7 +629,7 @@ describe('VisiteWizardPage — CIQ609 (gabarit ci)', () => {
     terminerVisite.mockResolvedValue({ data: { ...CI, statut: 'terminee' } })
     const user = userEvent.setup()
     withProviders()
-    await user.click(await screen.findByRole('button', { name: /terminer la visite/i }))
+    await terminerViaVerifier(user)
     expect(terminerVisite).toHaveBeenCalledWith('7')
     await vi.waitFor(() => expect(toastSuccess).toHaveBeenCalled())
   })
@@ -737,7 +760,7 @@ describe('VisiteWizardPage — CIQ653 (site commerce)', () => {
     terminerVisite.mockResolvedValue({ data: { ...COMMERCE, statut: 'terminee' } })
     const user = userEvent.setup()
     withProviders()
-    await user.click(await screen.findByRole('button', { name: /terminer la visite/i }))
+    await terminerViaVerifier(user)
     expect(terminerVisite).toHaveBeenCalledWith('7')
     await vi.waitFor(() => expect(toastSuccess).toHaveBeenCalled())
   })
@@ -897,8 +920,185 @@ describe('VisiteWizardPage — CIQ661 (supplément MT)', () => {
     terminerVisite.mockResolvedValue({ data: { ...visiteMt, statut: 'terminee' } })
     const user = userEvent.setup()
     withProviders()
-    await user.click(await screen.findByRole('button', { name: /terminer la visite/i }))
+    await terminerViaVerifier(user)
     expect(terminerVisite).toHaveBeenCalledWith('7')
     await vi.waitFor(() => expect(toastSuccess).toHaveBeenCalled())
+  })
+})
+
+/* AVIS21 — chaque photo dit son état de synchro (texte + icône), lu dans la
+   file : une photo prise hors réseau est « Enregistré sur l’appareil ». */
+describe('VisiteWizardPage — AVIS21 (état de synchro par photo)', () => {
+  const photo = () => new File([new Uint8Array([1, 2, 3])], 'toit.jpg', { type: 'image/jpeg' })
+
+  it('photo hors réseau : « Photo 1 : Enregistré sur l’appareil », sans chargeur bloquant', async () => {
+    uploadVisitePhoto.mockRejectedValue(Object.assign(new Error('Network Error'), { response: undefined }))
+    const user = userEvent.setup()
+    withProviders()
+    const tuile = await screen.findByTestId('visite-slot-toiture_vue_generale')
+    await user.click(within(tuile).getByRole('button', { name: 'Ajouter une photo' }))
+    await user.upload(within(tuile).getByTestId('camera-file-fallback'), photo())
+    expect(await within(tuile).findByText('Photo 1 : Enregistré sur l’appareil')).toBeInTheDocument()
+    expect(within(tuile).getByTestId('etat-synchro')).toHaveAttribute('data-etat', 'appareil')
+  })
+
+  it('photo refusée : « Échec » + « Réessayer » qui renvoie la même photo', async () => {
+    uploadVisitePhoto.mockRejectedValue(Object.assign(new Error('Bad'), {
+      response: { status: 400, data: { detail: 'Fichier illisible.' } },
+    }))
+    const user = userEvent.setup()
+    withProviders()
+    const tuile = await screen.findByTestId('visite-slot-toiture_vue_generale')
+    await user.click(within(tuile).getByRole('button', { name: 'Ajouter une photo' }))
+    await user.upload(within(tuile).getByTestId('camera-file-fallback'), photo())
+    expect(await within(tuile).findByText('Photo 1 : Échec')).toBeInTheDocument()
+    uploadVisitePhoto.mockResolvedValue({ data: { id: 7 } })
+    await user.click(within(tuile).getByRole('button', { name: 'Réessayer' }))
+    expect(await within(tuile).findByText('Photo 1 : Envoyé')).toBeInTheDocument()
+    expect(uploadVisitePhoto).toHaveBeenCalledTimes(2)
+  })
+})
+
+/* AVIS22 — visite guidée à la ServiceTitan Field : barre basse pilotée par le
+   statut, en-tête compact (créneau, statut, complétude %), boutons rapides,
+   page « Vérifier avant de terminer » (GOV.UK) avec liens « Modifier ». Le
+   mock est l'`exemple` du contrat partagé `visite_terrain.json` (AVIS2). */
+describe('VisiteWizardPage — AVIS22 (visite guidée)', () => {
+  const contrat = documentContrat('visites', 'visite_terrain')
+  const EXEMPLE = contrat.exemple
+
+  it('en-tête : créneau « date · début–fin (durée) », statut en texte, complétude % servie', async () => {
+    getVisite.mockResolvedValue({ data: EXEMPLE })
+    withProviders()
+    const entete = await screen.findByTestId('visite-entete')
+    expect(within(entete).getByTestId('visite-creneau')).toHaveTextContent('15/09/2026 · 09:30–10:30 (60 min)')
+    expect(entete).toHaveTextContent('En cours')
+    expect(within(entete).getByTestId('visite-pourcent')).toHaveTextContent('67 % complète')
+  })
+
+  it('sans heure servie : « sans heure », rien d’inventé', async () => {
+    getVisite.mockResolvedValue({ data: { ...EXEMPLE, heure_debut: null, duree_minutes: null } })
+    withProviders()
+    expect(await screen.findByTestId('visite-creneau')).toHaveTextContent('15/09/2026 · sans heure')
+  })
+
+  it('boutons rapides : Appeler (tel:), Itinéraire (geo:), WhatsApp (wa.me), ≥ 48 px', async () => {
+    getVisite.mockResolvedValue({ data: EXEMPLE })
+    withProviders()
+    const entete = await screen.findByTestId('visite-entete')
+    const appeler = within(entete).getByRole('link', { name: 'Appeler' })
+    expect(appeler).toHaveAttribute('href', 'tel:+212600000000')
+    expect(within(entete).getByRole('link', { name: 'Itinéraire' }))
+      .toHaveAttribute('href', expect.stringContaining('geo:33.4589,-7.6528'))
+    expect(within(entete).getByRole('link', { name: 'WhatsApp' }))
+      .toHaveAttribute('href', 'https://wa.me/212600000000')
+    expect(appeler.className).toContain('min-h-12')
+  })
+
+  it('barre pilotée par le statut : brouillon → « En route » (≥ 56 px) → « Arrivé » → « Vérifier et terminer »', async () => {
+    const brouillon = { ...EXEMPLE, statut: 'brouillon', completude: { ...EXEMPLE.completude, complet: true, manquants: [] } }
+    getVisite.mockResolvedValue({ data: brouillon })
+    demarrerRouteVisite.mockResolvedValue({ data: { ...brouillon, en_route_le: '2026-09-15T08:10:00Z' } })
+    arriverVisite.mockResolvedValue({
+      data: { ...brouillon, statut: 'en_cours', en_route_le: '2026-09-15T08:10:00Z', arrivee_le: '2026-09-15T08:40:00Z' },
+    })
+    const user = userEvent.setup()
+    withProviders()
+    const enRoute = await screen.findByRole('button', { name: 'En route' })
+    expect(enRoute.className).toContain('min-h-14')
+    expect(screen.queryByRole('button', { name: /vérifier et terminer/i })).not.toBeInTheDocument()
+    await user.click(enRoute)
+    expect(demarrerRouteVisite).toHaveBeenCalledWith('7')
+    await user.click(await screen.findByRole('button', { name: 'Arrivé' }))
+    expect(arriverVisite).toHaveBeenCalledWith('7')
+    expect(await screen.findByRole('button', { name: /vérifier et terminer/i })).toBeEnabled()
+  })
+
+  it('« Terminer la visite » n’existe PAS dans la barre : seulement sur la page Vérifier', async () => {
+    getVisite.mockResolvedValue({ data: { ...EXEMPLE, completude: { ...EXEMPLE.completude, complet: true, manquants: [] } } })
+    withProviders()
+    await screen.findByRole('button', { name: /vérifier et terminer/i })
+    expect(screen.queryByRole('button', { name: /^terminer la visite$/i })).not.toBeInTheDocument()
+  })
+
+  it('page Vérifier : chaque section, ses manquants SERVEUR, et « Modifier » ramène sur la section', async () => {
+    getVisite.mockResolvedValue({ data: EXEMPLE })
+    const user = userEvent.setup()
+    withProviders()
+    // Incomplète : « Terminer » reste bloqué, mais « Voir ce qui manque » ouvre Vérifier.
+    expect(await screen.findByRole('button', { name: /il manque des éléments/i })).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: 'Voir ce qui manque' }))
+    const page = await screen.findByTestId('visite-verifier')
+    expect(within(page).getByRole('heading', { name: 'Vérifier avant de terminer' })).toBeInTheDocument()
+    expect(screen.getByTestId('verifier-tableau')).toHaveTextContent('1 manquant(s)')
+    expect(screen.getByTestId('verifier-tableau')).toHaveTextContent('Tableau ouvert (disjoncteurs visibles)')
+    expect(screen.getByTestId('verifier-cheminement')).toHaveTextContent('Complet')
+    // Terminer présent mais désactivé tant que le serveur ne dit pas « complet ».
+    expect(screen.getByRole('button', { name: /^terminer la visite$/i })).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: 'Modifier — Tableau électrique' }))
+    expect(screen.queryByTestId('visite-verifier')).not.toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Tableau électrique' })).toHaveAttribute('aria-selected', 'true')
+  })
+})
+
+/* AVIS24 — photo avant / après : la dernière photo de l'emplacement en calque
+   transparent au-dessus de la caméra en direct. L'agrégat ne sert aucune photo
+   d'une visite précédente du lead : le calque vient de l'emplacement lui-même,
+   rien d'inventé quand il est vide. */
+describe('VisiteWizardPage — AVIS24 (calque photo précédente)', () => {
+  const avecCamera = () => Object.defineProperty(navigator, 'mediaDevices', {
+    configurable: true,
+    value: {
+      getUserMedia: vi.fn(() => Promise.reject(Object.assign(new Error('refus'), { name: 'NotAllowedError' }))),
+    },
+  })
+  beforeEach(() => {
+    getVisite.mockResolvedValue({ data: VISITE_INCOMPLETE })
+    avecCamera()
+  })
+  afterEach(() => { delete navigator.mediaDevices })
+
+  it('emplacement déjà photographié : la dernière photo en calque transparent, non cliquable', async () => {
+    const user = userEvent.setup()
+    withProviders()
+    const tuile = await screen.findByTestId('visite-slot-toiture_vue_generale')
+    await user.click(within(tuile).getByRole('button', { name: 'Ajouter une photo' }))
+    const calque = within(tuile).getByTestId('calque-photo-precedente')
+    expect(calque).toHaveAttribute('src', '/media/toit-1.jpg')
+    expect(calque.className).toContain('opacity-40')
+    expect(calque.className).toContain('pointer-events-none')
+  })
+
+  it('« Masquer la photo précédente » retire le calque, « Afficher » le remet', async () => {
+    const user = userEvent.setup()
+    withProviders()
+    const tuile = await screen.findByTestId('visite-slot-toiture_vue_generale')
+    await user.click(within(tuile).getByRole('button', { name: 'Ajouter une photo' }))
+    const bouton = within(tuile).getByRole('button', { name: 'Masquer la photo précédente' })
+    expect(bouton).toHaveAttribute('aria-pressed', 'true')
+    expect(bouton.className).toContain('min-h-12')
+    await user.click(bouton)
+    expect(within(tuile).queryByTestId('calque-photo-precedente')).not.toBeInTheDocument()
+    await user.click(within(tuile).getByRole('button', { name: 'Afficher la photo précédente' }))
+    expect(within(tuile).getByTestId('calque-photo-precedente')).toBeInTheDocument()
+  })
+
+  it('emplacement sans photo : aucun calque, aucun bouton (rien d’inventé)', async () => {
+    const user = userEvent.setup()
+    withProviders()
+    const tuile = await screen.findByTestId('visite-slot-tableau_ouvert')
+    await user.click(within(tuile).getByRole('button', { name: 'Ajouter une photo' }))
+    expect(within(tuile).queryByTestId('calque-photo-precedente')).not.toBeInTheDocument()
+    expect(within(tuile).queryByRole('button', { name: /photo précédente/ })).not.toBeInTheDocument()
+  })
+
+  it('sans caméra en direct (repli fichier) : pas de calque', async () => {
+    delete navigator.mediaDevices
+    const user = userEvent.setup()
+    withProviders()
+    const tuile = await screen.findByTestId('visite-slot-toiture_vue_generale')
+    await user.click(within(tuile).getByRole('button', { name: 'Ajouter une photo' }))
+    expect(within(tuile).getByTestId('camera-file-fallback')).toBeInTheDocument()
+    expect(within(tuile).queryByTestId('calque-photo-precedente')).not.toBeInTheDocument()
   })
 })
