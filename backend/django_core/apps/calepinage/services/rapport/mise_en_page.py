@@ -94,12 +94,12 @@ def _pages_du_bloc(rapport, corps, *, css_extra='', cache=None):
     jamais d'écriture de PDF. ``cache`` (dict local à l'appel de
     ``_pages_attendues``, empreinte de l'HTML -> pages) évite de mettre deux
     fois en page un bloc identique."""
-    from hashlib import sha1
+    from hashlib import sha256
 
     from core.pdf import compter_pages_html
 
     html = _html_autonome(rapport, corps, css_extra=css_extra)
-    cle = sha1(html.encode('utf-8')).hexdigest()
+    cle = sha256(html.encode('utf-8')).hexdigest()
     if cache is not None and cle in cache:
         return cache[cle]
     # Un bloc imprimé occupe TOUJOURS au moins une page — un compte à 0 se
