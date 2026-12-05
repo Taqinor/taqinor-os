@@ -1637,8 +1637,7 @@ def simuler_calepinage(calepinage, *, forcer=False, client=None,
         mode_meteo=decision['mode'])  # revue lot 6 : une année type reste UNE année
 
     reponse_pvgis = None
-    identiques = _orientations_identiques(plans_chaine)
-    if fichier is None and identiques:
+    if fichier is None and _orientations_identiques(plans_chaine):
         # Une série DÉPOSÉE n'a pas de contrepartie « PVGIS a calculé la même
         # installation » : l'écart est alors publié SANS mesure, avec son
         # motif, plutôt que confronté à un autre point que celui du fichier.
@@ -1647,12 +1646,9 @@ def simuler_calepinage(calepinage, *, forcer=False, client=None,
         reponse_pvgis = reponse_pvcalculation(
             client, reference, site, decision, cascade, meta['kwc'],
             echeance=echeance)
-    blocs['validation'] = ecart_vs_pvcalc(
-        serie_reference, contexte, reponse_pvgis, kwc=meta['kwc'],
-        maintenant=maintenant, sortie=serie_production, cascade=cascade,
-        motif_absence=motif_sans_comparaison(
-            fichier=fichier, orientations_identiques=identiques,
-            echeance=echeance))
+    blocs['validation'] = ecart_vs_pvcalc(serie_reference, contexte, reponse_pvgis, kwc=meta['kwc'],
+                                          maintenant=maintenant, sortie=serie_production, cascade=cascade,
+                                          motif_absence=motif_sans_comparaison(fichier, _orientations_identiques(plans_chaine), echeance))
     _ajouter_avertissement(blocs, blocs['validation'].get('avertissement'))
     _franchir(progression, 'validation')
 

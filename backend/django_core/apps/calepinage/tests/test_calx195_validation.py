@@ -659,9 +659,7 @@ class RefusNommesTest(SimpleTestCase):
             v.MOTIF_PVGIS_SANS_REPONSE: (None, True, None),
         }
         for attendu, (fichier, identiques, echeance) in cas.items():
-            motif = v.motif_sans_comparaison(
-                fichier=fichier, orientations_identiques=identiques,
-                echeance=echeance)
+            motif = v.motif_sans_comparaison(fichier, identiques, echeance)
             self.assertEqual(motif, attendu)
             bloc = v.ecart_vs_pvcalc(serie_entree(), contexte(), None,
                                      motif_absence=motif)

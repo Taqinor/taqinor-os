@@ -163,7 +163,7 @@ MOTIF_PVGIS_SANS_REPONSE = (
     'manque.')
 
 
-def motif_sans_comparaison(*, fichier, orientations_identiques, echeance):
+def motif_sans_comparaison(fichier, orientations_identiques, echeance):
     """Le motif en clair de CETTE absence de réponse PVcalc (une cause chacun)."""
     if fichier is not None:
         return MOTIF_SERIE_DEPOSEE
