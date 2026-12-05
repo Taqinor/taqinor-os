@@ -203,14 +203,29 @@ def _non_releves_plats(visite):
 
 def _visite_manquants(blocs, mesures_rendues, gabarit=None,
                       non_releves=None, contexte=None):
+    return _visite_exigences(blocs, mesures_rendues, gabarit, non_releves,
+                             contexte)[0]
+
+
+def _visite_exigences(blocs, mesures_rendues, gabarit=None,
+                      non_releves=None, contexte=None):
+    """AVIS2 — LA règle des manquants, avec le NOMBRE d'exigences qu'elle a
+    parcourues : ``(manquants, total)``. Une seule traversée : la complétude
+    chiffrée (``faits = total - len(manquants)``) ne peut pas diverger de la
+    liste. Une exigence = un slot requis (ou à refaire), une mesure requise ;
+    une mesure ``LISTE`` compte ce qui lui manque (une liste complète n'ajoute
+    rien aux deux termes)."""
     from . import visite_checklist as checklist
 
     # CIQ601 — une mesure « non relevée » AVEC son motif est traitée : elle
     # ne bloque pas « Terminer ».
     non_releves = non_releves or {}
     manquants = []
+    total = 0
     for bloc in blocs:
         for slot in bloc['slots']:
+            if slot['etat'] == 'a_refaire' or slot['requis']:
+                total += 1
             if slot['etat'] == 'a_refaire':
                 manquants.append({
                     'type': checklist.MANQUE_PHOTO_A_REFAIRE,
@@ -231,6 +246,7 @@ def _visite_manquants(blocs, mesures_rendues, gabarit=None,
             if champ['nature'] == checklist.LISTE:
                 for code, libelle in checklist.liste_manquants(
                         champ, valeurs.get(champ['code'])):
+                    total += 1
                     if f"{cat['categorie']}.{code}" in non_releves:
                         continue
                     manquants.append({
@@ -242,6 +258,7 @@ def _visite_manquants(blocs, mesures_rendues, gabarit=None,
                 continue
             if not checklist.mesure_requise(champ, valeurs):
                 continue
+            total += 1
             valeur = valeurs.get(champ['code'])
             if (valeur is None or valeur == '') and (
                     f"{cat['categorie']}.{champ['code']}" in non_releves):
@@ -253,7 +270,7 @@ def _visite_manquants(blocs, mesures_rendues, gabarit=None,
                     'code': champ['code'],
                     'libelle': champ['libelle'],
                 })
-    return manquants
+    return manquants, total
 
 
 def _visite_client_panel(lead):
@@ -287,6 +304,83 @@ def _visite_devis(lead):
         # doit jamais empêcher le commercial d'ouvrir sa visite sur le terrain.
         logger.warning("visite devis : échec ignoré, comportement dégradé", exc_info=True)
         return []
+
+
+def _completude_chiffree(manquants, total):
+    """AVIS2 — ``pourcent`` / ``faits`` / ``total`` d'après la règle des
+    manquants (``_visite_exigences``) ; sans exigence : 100 %."""
+    total = max(total, len(manquants))
+    faits = total - len(manquants)
+    return {'pourcent': 100 if total == 0 else round(100 * faits / total),
+            'faits': faits, 'total': total}
+
+
+def _heure_hhmm(heure):
+    """AVIS2 — ``'HH:MM'`` ou ``None``."""
+    return heure.strftime('%H:%M') if heure else None
+
+
+def _debut_prevu(visite):
+    """AVIS2 — début du rendez-vous, aware (fuseau du projet, Africa/
+    Casablanca), ou ``None`` sans date ou sans heure : jamais d'heure
+    inventée."""
+    import datetime
+
+    from django.utils import timezone
+
+    if visite.date_prevue is None or visite.heure_debut is None:
+        return None
+    return timezone.make_aware(
+        datetime.datetime.combine(visite.date_prevue, visite.heure_debut),
+        timezone.get_current_timezone())
+
+
+def _fin_prevue(visite):
+    """AVIS2 — ``date_prevue`` + ``heure_debut`` + ``duree_minutes`` en ISO
+    (fuseau du projet), ou ``None`` si l'un des trois manque."""
+    import datetime
+
+    debut = _debut_prevu(visite)
+    if debut is None or visite.duree_minutes is None:
+        return None
+    fin = debut + datetime.timedelta(minutes=visite.duree_minutes)
+    return fin.isoformat()
+
+
+def _nom_complet_lead(lead):
+    nom = ' '.join(part for part in [(lead.prenom or '').strip(),
+                                     (lead.nom or '').strip()] if part)
+    return nom or (lead.nom or '')
+
+
+def _visite_liens(visite, devis):
+    """AVIS2 — ``liens`` : lead, client, chantier, devis du lead. Lectures
+    par les selectors de ``crm`` / ``installations`` ; ``devis`` est la liste
+    déjà lue (vide pour qui ne lit pas le panneau devis) réduite à
+    ``{id, reference, statut}`` — aucun montant. Le chantier est le plus
+    récent, non annulé, du client de la visite."""
+    from apps.crm import selectors as crm_selectors
+    from apps.installations import selectors as installations
+
+    lead = visite.lead
+    client = None
+    chantier = None
+    if lead.client_id:
+        libelle = crm_selectors.client_label(visite.company, lead.client_id)
+        if libelle is not None:
+            client = {'id': lead.client_id, 'nom': libelle}
+        chantiers = installations.chantiers_du_client_portail(
+            visite.company, lead.client_id)
+        if chantiers:
+            chantier = {'id': chantiers[0]['id'],
+                        'reference': chantiers[0]['reference']}
+    return {
+        'lead': {'id': lead.id, 'nom': _nom_complet_lead(lead)},
+        'client': client,
+        'chantier': chantier,
+        'devis': [{'id': d['id'], 'reference': d['numero'],
+                   'statut': d['statut']} for d in devis],
+    }
 
 
 def _medias_tries(visite):
@@ -365,9 +459,11 @@ def contexte_visite_terrain(visite, user=None):
     blocs = _visite_checklist(visite, medias)
     mesures_rendues = _visite_mesures(visite)
     non_releves = _non_releves_plats(visite)
-    manquants = _visite_manquants(blocs, mesures_rendues, _gabarit(visite),
-                                  non_releves, contexte_checklist(visite))
+    manquants, total = _visite_exigences(
+        blocs, mesures_rendues, _gabarit(visite), non_releves,
+        contexte_checklist(visite))
     commercial = visite.commercial
+    devis = _visite_devis(visite.lead) if lit_le_panneau_devis(user) else []
     agregat = {
         'id': visite.id,
         'lead': visite.lead_id,
@@ -401,9 +497,11 @@ def contexte_visite_terrain(visite, user=None):
         'completude': {
             'complet': not manquants,
             'manquants': manquants,
+            # AVIS2 — la même règle, chiffrée : jamais une seconde règle.
+            **_completude_chiffree(manquants, total),
         },
         'client_panel': _visite_client_panel(visite.lead),
-        'devis': _visite_devis(visite.lead) if lit_le_panneau_devis(user) else [],
+        'devis': devis,
         # VTA6 — jalons de progression, horodatés SERVEUR. ``None`` tant que le
         # jalon n'est pas franchi : l'écran affiche « En route » ou « Arrivé »
         # à partir de CE fait, il ne le devine pas.
@@ -416,6 +514,12 @@ def contexte_visite_terrain(visite, user=None):
         # AANA42 — la version lue de la visite : l'écran la renvoie comme
         # ``base_updated_at`` quand il met des mesures en file hors-ligne.
         'updated_at': _visite_horodatage(visite.updated_at),
+        # AVIS2 (D-VIS-1) — le créneau et la fin prévue (heure locale du projet).
+        'heure_debut': _heure_hhmm(visite.heure_debut),
+        'duree_minutes': visite.duree_minutes,
+        'fin_prevue': _fin_prevue(visite),
+        # AVIS2 — où cette visite se range dans le dossier (lecture seule).
+        'liens': _visite_liens(visite, devis),
     }
     if _gabarit(visite) == 'ci':
         # CIQ601 — les mesures « non relevées » et leur motif (contrat

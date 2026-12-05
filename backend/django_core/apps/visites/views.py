@@ -110,6 +110,11 @@ _VISITE_CONTEXTE = inline_serializer('VisiteTerrainContexte', {
     'en_route_le': serializers.JSONField(allow_null=True),
     'arrivee_le': serializers.JSONField(allow_null=True),
     'qualification': serializers.JSONField(allow_null=True),
+    # AVIS2 — créneau, fin prévue et liens du dossier.
+    'heure_debut': serializers.CharField(allow_null=True),
+    'duree_minutes': serializers.IntegerField(allow_null=True),
+    'fin_prevue': serializers.CharField(allow_null=True),
+    'liens': serializers.JSONField(allow_null=True),
     '_non_releves': serializers.JSONField(required=False, allow_null=True),
     'releve_ci': serializers.JSONField(required=False, allow_null=True),
 })
