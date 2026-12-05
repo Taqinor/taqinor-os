@@ -20,9 +20,10 @@ function SqueletteResultats() {
   )
 }
 
-/* ACAL1905 — `onRetry` : un bouton « Réessayer » sous l'erreur. Un délai dépassé (`error === MESSAGE_CALCUL_LENT`, posé par
+/* D-ACAL-197 (ACAL437) — `hauteurMin` : le squelette réserve la hauteur du contenu final (Production), l'écran ne saute pas à l'arrivée.
+   ACAL1905 — `onRetry` : un bouton « Réessayer » sous l'erreur. Un délai dépassé (`error === MESSAGE_CALCUL_LENT`, posé par
    `messageResultatIndisponible`) se dit « Calcul en cours… » en information — pas en erreur : la connexion n'est pas coupée. */
-export default function EtatEcranAtelier({ id, loading, error, testIdErreur, forme = null, onRetry = null }) {
+export default function EtatEcranAtelier({ id, loading, error, testIdErreur, forme = null, onRetry = null, hauteurMin = null }) {
   if (loading && forme === 'resultats') return <SqueletteResultats />
   const lent = !loading && error === MESSAGE_CALCUL_LENT
   return (
@@ -30,7 +31,7 @@ export default function EtatEcranAtelier({ id, loading, error, testIdErreur, for
       <RetourAtelier calepinageId={id} />
       {loading
         ? (
-          <div role="status" aria-label="Chargement…" className="mt-3 space-y-3">
+          <div role="status" aria-label="Chargement…" className="mt-3 space-y-3" style={hauteurMin ? { minHeight: hauteurMin } : undefined}>
             <SkeletonCard />
             <SkeletonText lines={2} />
           </div>

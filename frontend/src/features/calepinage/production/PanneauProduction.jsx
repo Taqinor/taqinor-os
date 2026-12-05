@@ -494,7 +494,7 @@ export default function PanneauProduction({ calepinageId, intervalleMs = 2000, p
   const [sourcesOuvertes, setSourcesOuvertes] = useState(false)
 
   if (loading || error) {
-    return <EtatEcranAtelier id={id} loading={loading} error={error} testIdErreur="cal236-erreur" onRetry={refetch} />
+    return <EtatEcranAtelier id={id} loading={loading} error={error} testIdErreur="cal236-erreur" onRetry={refetch} hauteurMin="720px" />
   }
 
   const production = data?.production || null
