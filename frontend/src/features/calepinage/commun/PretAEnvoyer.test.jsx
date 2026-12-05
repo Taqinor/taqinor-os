@@ -383,6 +383,23 @@ describe('PretAEnvoyer — la ligne d’un obstacle fautif dit le geste (ACAL197
   })
 })
 
+describe('PretAEnvoyer — un détail long se coupe et se déplie (ACAL1725)', () => {
+  it('« Tout voir » n’existe que pour un détail long et le déplie ; un détail court n’a pas de bouton', async () => {
+    const long = { ...ligne(modeleARegler, 'chutes_tension'), valeur_texte: 'Câble trop long sur la chaîne servie. '.repeat(5).trim() }
+    const court = { ...ligne(modeleARegler, 'ecart_pvgis'), valeur_texte: 'Écart faible' }
+    calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue(servi([long, court]))
+    monter({ calepinageId: 210, groupes: true })
+    const plus = await screen.findByTestId('cal-pret-plus-chutes_tension')
+    const detail = within(screen.getByTestId('cal-pret-ligne-chutes_tension')).getByText(/Câble trop long/)
+    expect(detail.dataset.ouvert).toBe('non')
+    await userEvent.click(plus)
+    expect(detail.dataset.ouvert).toBe('oui')
+    expect(plus).toHaveTextContent('Réduire')
+    expect(screen.queryByTestId('cal-pret-plus-ecart_pvgis')).toBeNull()
+    cleanup()
+  })
+})
+
 /* ACAL1729 — le « ? » (Pourquoi) s'ouvre à la touche Entrée comme à la touche Espace ; Échap le ferme. */
 describe('PretAEnvoyer — le « ? » au clavier (ACAL1729)', () => {
   const taille = { ...ligne(modeleARegler, 'taille_clavier'), libelle: 'Pentes et faces confirmées', valeur_texte: '4 pans' }
