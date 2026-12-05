@@ -333,6 +333,7 @@ def rediriger_date_visite(lead, user, date):
 
     if date is _SANS_CHANGEMENT:
         return
+    _visite = None
     if date is None:
         from .cadence_visite import annuler_rendez_vous_du_lead
         annuler_rendez_vous_du_lead(lead, user)
@@ -344,7 +345,8 @@ def rediriger_date_visite(lead, user, date):
             raise ValidationError({'visite_prevue_le': [
                 m for messages in erreurs.values() for m in messages]})
     lead.refresh_from_db(fields=['visite_prevue_le', 'saisies_humaines'])
-    if lead.visite_prevue_le != date:
+    if (lead.visite_prevue_le != date
+            or getattr(_visite, '_rdv_non_derive', False)):
         # AVIS40 — la dérivation (best-effort, ``synchroniser_rdv``) a
         # échoué : la fiche ne porte pas la date demandée. L'échec remonte —
         # la transaction du PATCH est annulée, jamais un 200 menteur.

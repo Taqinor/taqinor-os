@@ -504,7 +504,8 @@ class VisiteTerrainViewSet(CompanyScopedModelViewSet):
                              required=False),
         ],
         responses={200: _VISITE_RESUME})
-    @action(detail=False, methods=['get'], url_path='resume')
+    @action(detail=False, methods=['get'], url_path='resume',
+            permission_classes=[ScopedPermission])
     def resume_liste(self, request):
         """AVIS3 — la forme courte « résumé de visite » d'un lead, d'un
         client ou d'un chantier (``?lead=`` / ``?client=`` / ``?installation=``),
@@ -1155,7 +1156,8 @@ class VisiteTerrainViewSet(CompanyScopedModelViewSet):
                 'langue': serializers.CharField(),
                 'activite': serializers.IntegerField()})})
     @action(detail=True, methods=['post'],
-            url_path=r'messages-client/(?P<type_message>[^/.]+)/journaliser')
+            url_path=r'messages-client/(?P<type_message>[^/.]+)/journaliser',
+            permission_classes=[ScopedPermission])
     def journaliser_message_client(self, request, pk=None, type_message=None):
         """AVIS9 — le message ``type_message`` a été ouvert dans WhatsApp :
         UNE ligne au chatter du LEAD (par ``crm``), rien d'autre n'est écrit.

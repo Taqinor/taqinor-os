@@ -5,8 +5,8 @@
     "type": "visite",
     "id": 7,
     "titre": "Visite — Karim Bennani",
-    "debut": "2026-12-10T09:30:00+01:00",
-    "fin": "2026-12-10T10:30:00+01:00",
+    "debut": "2026-12-10T09:30:00+00:00",
+    "fin": "2026-12-10T10:30:00+00:00",
     "journee_entiere": false,
     "technicien": {
       "id": 5,

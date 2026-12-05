@@ -1500,7 +1500,7 @@ class ContexteCreneauLiensTests(VisiteTerrainBase):
         self.assertEqual(detail.data['heure_debut'], '09:30')
         self.assertEqual(detail.data['duree_minutes'], 60)
         self.assertEqual(detail.data['fin_prevue'],
-                         '2026-12-10T10:30:00+01:00')
+                         '2026-12-10T10:30:00+00:00')
 
     def test_sans_heure_ou_sans_duree_pas_de_fin_prevue(self):
         sans_heure = self._visite_creneau(
@@ -1655,8 +1655,8 @@ class CalendrierVisitesTests(VisiteTerrainBase):
                          [avec_heure.id, sans_heure.id])
         premiere, seconde = entrees
         self.assertEqual(premiere['type'], 'visite')
-        self.assertEqual(premiere['debut'], '2026-12-10T09:30:00+01:00')
-        self.assertEqual(premiere['fin'], '2026-12-10T10:30:00+01:00')
+        self.assertEqual(premiere['debut'], '2026-12-10T09:30:00+00:00')
+        self.assertEqual(premiere['fin'], '2026-12-10T10:30:00+00:00')
         self.assertFalse(premiere['journee_entiere'])
         self.assertEqual(premiere['titre'], 'Visite — Karim Bennani')
         self.assertEqual(premiere['technicien']['id'], self.commercial.id)
@@ -1676,7 +1676,7 @@ class CalendrierVisitesTests(VisiteTerrainBase):
                 heure_debut=datetime.time(14, 0), gabarit='point_eau')
         entree = selectors.visites_pour_calendrier(
             self.company, self.DEBUT, self.FIN, self.commercial)[0]
-        self.assertEqual(entree['fin'], '2026-12-10T15:30:00+01:00')
+        self.assertEqual(entree['fin'], '2026-12-10T15:30:00+00:00')
 
     def test_annulee_sans_date_et_hors_fenetre_exclues(self):
         self._v(date_prevue=datetime.date(2026, 12, 10),

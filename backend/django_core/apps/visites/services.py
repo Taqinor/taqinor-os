@@ -617,11 +617,17 @@ def synchroniser_rdv(visite, user, *, ancienne_date=None):
         from apps.crm.services import deriver_rdv_de_visite
 
         with transaction.atomic():
-            return deriver_rdv_de_visite(
+            resultat = deriver_rdv_de_visite(
                 visite, user, ancienne_date=ancienne_date)
+        visite._rdv_non_derive = False
+        return resultat
     except Exception:  # noqa: BLE001 — best-effort, jamais bloquant (D-ENF22-BLE001)
         logger.warning('AVIS5 : rendez-vous non dérivé (visite #%s)',
                        visite.pk, exc_info=True)
+        # AVIS40 — l'échec reste lisible par l'appelant qui ne se contente
+        # pas du best-effort (``rediriger_date_visite``) : la date du lead
+        # peut arriver par un autre chemin (événement ``visite_planifiee``).
+        visite._rdv_non_derive = True
         return None
 
 
