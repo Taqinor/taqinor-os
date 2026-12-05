@@ -152,6 +152,8 @@ _VISITE_RESUME_LIGNE = inline_serializer('VisiteTerrainResume', {
 }, many=True)
 _VISITE_RESUME = inline_serializer('VisiteTerrainResumeListe', {
     'count': serializers.IntegerField(),
+    'next': serializers.URLField(allow_null=True),
+    'previous': serializers.URLField(allow_null=True),
     'results': _VISITE_RESUME_LIGNE,
 })
 
@@ -493,6 +495,13 @@ class VisiteTerrainViewSet(CompanyScopedModelViewSet):
             # Même sens que la liste (``get_queryset``) : ``1``/``true`` =
             # seulement mes visites.
             OpenApiParameter('mine', OpenApiTypes.STR, required=False),
+            # Paginée comme la liste (StandardPagination) : le front lit
+            # toutes les pages (APRF29, ``lireToutesLesPages``).
+            OpenApiParameter('page', {'type': 'integer', 'minimum': 1},
+                             required=False),
+            OpenApiParameter('page_size',
+                             {'type': 'integer', 'minimum': 1},
+                             required=False),
         ],
         responses={200: _VISITE_RESUME})
     @action(detail=False, methods=['get'], url_path='resume')
@@ -500,7 +509,8 @@ class VisiteTerrainViewSet(CompanyScopedModelViewSet):
         """AVIS3 — la forme courte « résumé de visite » d'un lead, d'un
         client ou d'un chantier (``?lead=`` / ``?client=`` / ``?installation=``),
         de la plus récente à la plus ancienne, mêmes droits et même portée que
-        la liste (``get_queryset``). Réponse : ``{count, results}``, 200 lignes au plus."""
+        la liste (``get_queryset``). Réponse paginée comme la liste :
+        ``{count, next, previous, results}``, 200 lignes au plus."""
         def entier(nom):
             return entier_ou_400(
                 request.query_params.get(nom), nom, maxi=2 ** 31 - 1)
@@ -509,7 +519,7 @@ class VisiteTerrainViewSet(CompanyScopedModelViewSet):
             request.user.company, lead_id=entier('lead'),
             client_id=entier('client'), installation_id=entier('installation'),
             base=self.get_queryset())
-        return Response({'count': len(lignes), 'results': lignes})
+        return self.get_paginated_response(self.paginate_queryset(lignes))
 
     @extend_schema(responses=_VISITE_CONTEXTE)
     def retrieve(self, request, *args, **kwargs):

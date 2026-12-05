@@ -9081,7 +9081,7 @@ query_params:
   get /api/django/visites/visites/: lead mine ordering page page_size search
   get /api/django/visites/visites/agenda/: au commercial du filtre limite
   get /api/django/visites/visites/charge/: du jours
-  get /api/django/visites/visites/resume/: client installation lead mine
+  get /api/django/visites/visites/resume/: client installation lead mine page page_size
   get /api/public/v1/achats/demandes-achat/: ordering page page_size
   get /api/public/v1/achats/rfq/: ordering page page_size
   get /api/public/v1/calepinages/: ordering page page_size
@@ -9933,7 +9933,7 @@ query_params:
   get /api/v1/visites/visites/: lead mine ordering page page_size search
   get /api/v1/visites/visites/agenda/: au commercial du filtre limite
   get /api/v1/visites/visites/charge/: du jours
-  get /api/v1/visites/visites/resume/: client installation lead mine
+  get /api/v1/visites/visites/resume/: client installation lead mine page page_size
 components:
 - AbandonMotifEnum
 - AbonnementMonitoring
