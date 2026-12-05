@@ -50,6 +50,9 @@ vi.mock('../../../utils/downloadBlob', () => ({
   }),
 }))
 
+// ACAL1726 — pdfjs n'est pas chargé en test : la première page du PDF est une image servie par ce double.
+vi.mock('./premierePagePdf', () => ({ default: vi.fn(() => Promise.resolve('data:image/png;base64,AAAA')) }))
+
 import calepinageApi from '../../../api/calepinageApi'
 import { downloadBlob, filenameFromResponse } from '../../../utils/downloadBlob'
 import { ONGLETS } from '../atelier/onglets'
@@ -1020,6 +1023,24 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
     expect(screen.getByTestId('cal-docs-pastille-rapport_etude')).not.toHaveTextContent('Sans objet')
     expect(screen.getByTestId('cal-docs-pastille-schema')).toHaveTextContent('Sans objet pour ce projet')
     expect(screen.getByTestId('cal-docs-motif-rapport_etude')).toHaveTextContent('simulation périmée')
+  })
+
+  it('ACAL1726 : la pièce PDF choisie (Plan de pose) montre la première page du vrai PDF ; PDF refusé : le modèle de page reste', async () => {
+    servir()
+    calepinageApi.calepinages.telechargerSortie.mockResolvedValue({ data: new Blob(['%PDF-1.4']) })
+    monter()
+    const colonne = await screen.findByTestId('cal-docs-colonne-apercu')
+    const feuille = await within(colonne).findByTestId('cal-docs-colonne-feuille-pdf')
+    expect(feuille.querySelector('img')).toHaveAttribute('src', 'data:image/png;base64,AAAA')
+    expect(within(colonne).getByTestId('cal-docs-colonne-legende')).toHaveTextContent('Aperçu de la première page')
+    expect(calepinageApi.calepinages.telechargerSortie).toHaveBeenCalled()
+    cleanup()
+    calepinageApi.calepinages.telechargerSortie.mockRejectedValue(new Error('500'))
+    monter()
+    const colonne2 = await screen.findByTestId('cal-docs-colonne-apercu')
+    await waitFor(() => expect(calepinageApi.calepinages.telechargerSortie).toHaveBeenCalledTimes(2))
+    expect(within(colonne2).getByTestId('cal-docs-colonne-legende')).toHaveTextContent('Modèle de page de ce document')
+    expect(within(colonne2).queryByTestId('cal-docs-colonne-feuille-pdf')).toBeNull()
   })
 
   it('ACAL1726 : une pièce à aperçu HTML montre sa première page réelle (cadre isolé) ; sinon le modèle de page, dit comme tel', async () => {

@@ -78,7 +78,7 @@ function Carte({ carte, choisie, enCours, erreurs, onChoisir, onTelecharger }) {
 }
 
 export default function ColonneDocuments({
-  cartes, enregistreLe = null, enCoursDe, erreursDe, onTelecharger, onApercu, chargerHtml = null,
+  cartes, enregistreLe = null, enCoursDe, erreursDe, onTelecharger, onApercu, chargerHtml = null, chargerPdf = null,
 }) {
   const heure = enregistreLe ? formaterHeureBrouillon(enregistreLe) : ''
   const peutDevis = usePeutGenererDevis() // D-ACAL-106 — le Technicien n'a ni devis ni prix : la note ne les promet pas
@@ -109,7 +109,7 @@ export default function ColonneDocuments({
       ) : (
         <div className="cdoc-docs-corps">
           <ApercuDocument key={choisie.cle} carte={choisie} enCours={enCoursDe(choisie)} onApercu={onApercu}
-            onTelecharger={onTelecharger} chargerHtml={chargerHtml} note={note} />
+            onTelecharger={onTelecharger} chargerHtml={chargerHtml} chargerPdf={chargerPdf} note={note} />
           <div className="cdoc-cartes">
             {cartes.map((carte) => (
               <Carte key={carte.cle} carte={carte} choisie={carte.cle === choisie.cle} enCours={enCoursDe(carte)}

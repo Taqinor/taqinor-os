@@ -7,12 +7,22 @@ import Vignette from './Vignettes'
    « Télécharger » (le même téléchargement que la carte). Cette colonne ne FAIT que montrer :
    - pièce `documents/` à aperçu HTML servi (`apercu: 'html'`) : la PREMIÈRE PAGE RÉELLE, lue par `chargerHtml`
      (le même appel que « Aperçu »), dans un cadre isolé (`sandbox` : aucun script) ramené à la largeur de la feuille ;
-   - toute autre pièce (PDF de `sorties/`, DXF), ou lecture refusée : le MODÈLE de page de son type (la vignette
+   - pièce PDF de `sorties/` disponible : la PREMIÈRE PAGE du vrai PDF (`chargerPdf` : les mêmes octets que « Télécharger »),
+     dessinée par pdfjs chargé À LA DEMANDE (`premierePagePdf`, import dynamique) ; au-delà de DELAI_PDF_MS, ou si le PDF
+     échoue, le modèle ci-dessous reste ;
+   - toute autre pièce (DXF), ou lecture refusée : le MODÈLE de page de son type (la vignette
      agrandie), dit comme tel — jamais un faux plan du projet ni un chiffre inventé ;
    - pièce indisponible : le modèle grisé et le motif servi. */
 
 const LARGEUR_PAGE = 794 // une page A4 à 96 dpi : la largeur à laquelle le HTML servi est mis en page
 const LARGEUR_FEUILLE = 304
+const DELAI_PDF_MS = 15000 // un PDF qui tarde plus que cela : on garde le modèle de page, sans bloquer la colonne
+
+/** Une promesse qui n'attend pas plus de `ms` : au-delà, elle se résout à `null` (le modèle de page reste). */
+const avecDelai = (promesse, ms) => new Promise((resoudre, rejeter) => {
+  const minuterie = setTimeout(() => resoudre(null), ms)
+  promesse.then((v) => { clearTimeout(minuterie); resoudre(v) }, (e) => { clearTimeout(minuterie); rejeter(e) })
+})
 
 /** La première page réelle, en lecture seule. `html` est du texte servi par le serveur, jamais exécuté. */
 function PremierePage({ html, titre }) {
@@ -24,8 +34,24 @@ function PremierePage({ html, titre }) {
   )
 }
 
-export default function ApercuDocument({ carte, enCours, onApercu, onTelecharger, chargerHtml, note = null }) {
+export default function ApercuDocument({ carte, enCours, onApercu, onTelecharger, chargerHtml, chargerPdf = null, note = null }) {
   const [lu, setLu] = useState({ cle: null, html: null })
+  const [page, setPage] = useState({ cle: null, image: null })
+  const pdfReel = carte.apercu === 'pdf' && carte.disponible && typeof chargerPdf === 'function'
+  useEffect(() => {
+    if (!pdfReel) return undefined
+    let vivant = true
+    const dire = (image) => { if (vivant) setPage({ cle: carte.cle, image }) }
+    avecDelai((async () => {
+      const blob = await chargerPdf(carte)
+      if (!blob) return null
+      const { default: premierePagePdf } = await import('./premierePagePdf')
+      return premierePagePdf(blob, LARGEUR_FEUILLE)
+    })(), DELAI_PDF_MS).then((image) => dire(typeof image === 'string' && image ? image : null)).catch(() => dire(null))
+    return () => { vivant = false }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- relire seulement quand la pièce choisie change
+  }, [pdfReel, carte.cle])
+  const image = pdfReel && page.cle === carte.cle ? page.image : null
   const reel = carte.apercu === 'html' && carte.disponible && typeof chargerHtml === 'function'
   useEffect(() => {
     if (!reel) return undefined
@@ -41,13 +67,17 @@ export default function ApercuDocument({ carte, enCours, onApercu, onTelecharger
     <div className="cdoc-apercu-col" data-testid="cal-docs-colonne-apercu" data-document={carte.cle}>
       <section className="cdoc-apercu" aria-label="Aperçu du document choisi">
         <div className="cdoc-apercu-feuille" data-disponible={carte.disponible ? 'oui' : 'non'}>
-          {html ? <PremierePage html={html} titre={carte.titre} /> : <Vignette nom={carte.vignette} grande />}
+          {html ? <PremierePage html={html} titre={carte.titre} /> : image ? (
+            <span className="cdoc-feuille-reelle" data-testid="cal-docs-colonne-feuille-pdf">
+              <img src={image} alt={`Première page : ${carte.titre}`} />
+            </span>
+          ) : <Vignette nom={carte.vignette} grande />}
         </div>
         <div className="cdoc-apercu-pied">
           <div className="cdoc-apercu-titres">
             <span className="cdoc-apercu-titre">{carte.titre}</span>
             <span className="cdoc-apercu-sous" data-testid="cal-docs-colonne-legende">
-              {html ? 'Aperçu de la première page' : 'Modèle de page de ce document'}
+              {html || image ? 'Aperçu de la première page' : 'Modèle de page de ce document'}
             </span>
             {/* le motif SERVI en entier (la carte le coupe à une ligne) */}
             {!carte.disponible && carte.motif

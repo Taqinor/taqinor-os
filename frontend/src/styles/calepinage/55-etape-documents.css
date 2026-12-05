@@ -159,6 +159,7 @@
   background: var(--cal-surface); box-shadow: var(--cal-ombre-flottante);
 }
 .cdoc-feuille-reelle > iframe { position: absolute; left: 0; top: 0; border: 0; transform-origin: 0 0; pointer-events: none; background: var(--cal-surface); }
+.cdoc-feuille-reelle > img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .cdoc-apercu-pied { flex: none; display: flex; flex-direction: column; gap: 10px; padding: 14px 16px 16px; }
 .cdoc-apercu-titres { display: flex; flex-direction: column; gap: 2px; }
 .cdoc-apercu-titre { font-family: var(--font-display); font-weight: 600; font-size: 15px; }
