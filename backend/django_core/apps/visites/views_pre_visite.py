@@ -130,8 +130,8 @@ class PreVisiteJournaliserView(_PreVisiteBase):
 
     @extend_schema(
         request=inline_serializer('PreVisiteJournaliserCorps', {
-            'langue': serializers.ChoiceField(choices=pre_visite.LANGUES,
-                                              required=False)}),
+            'langue': serializers.CharField(
+                required=False, help_text='fr (défaut) ou darija')}),
         responses={201: inline_serializer('PreVisiteJournalise', {
             'langue': serializers.CharField(),
             'activite': serializers.IntegerField()}),

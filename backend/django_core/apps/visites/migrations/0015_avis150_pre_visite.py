@@ -53,7 +53,7 @@ class Migration(migrations.Migration):
                     verbose_name='Première ouverture')),
                 ('company', models.ForeignKey(
                     on_delete=django.db.models.deletion.CASCADE,
-                    related_name='visites_previsitelien_set',
+                    related_name='%(app_label)s_%(class)s_set',
                     to='authentication.company', verbose_name='Société')),
                 ('cree_par', models.ForeignKey(
                     blank=True, null=True,
