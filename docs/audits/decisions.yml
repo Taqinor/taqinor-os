@@ -6931,6 +6931,54 @@ decisions:
     date: "2026-12-05"
     source: "fondateur, 05/12/2026, questions à choix posées en conversation"
     taches: [ACAL643, ACAL1719]
+  - id: D-ACAL-205
+    question: "Calepinage copié vers un autre lead : quel onduleur porte le devis qui en sort (question Q1 « Onduleur » du lot 20) ?"
+    options:
+      - cle: celui_de_la_copie_s_il_convient
+        texte: "« Celui de la copie s'il convient » : le devis reprend l'onduleur de l'original quand il est conforme à la nouvelle pose ; sinon il choisit le sien et l'écran dit pourquoi"
+      - cle: le_devis_choisit_toujours
+        texte: "Le devis choisit toujours son onduleur ; l'écran annonce l'écart"
+      - cle: aucun_changement
+        texte: "Aucun changement"
+    reponse: celui_de_la_copie_s_il_convient
+    date: "2026-12-05"
+    source: "fondateur, 05/12/2026, réponse mot pour mot à la question Q1 de lot20/questions-ouvertes.md"
+    taches: [ACAL1253]
+  - id: D-ACAL-206
+    question: "Niveau 15 pour les anciens devis (niveaux 1 à 13) : comment procéder (question Q2 « Niveau 15 » du lot 20) ?"
+    options:
+      - cle: essai_a_blanc_d_abord
+        texte: "« Essai à blanc d'abord » : la commande est jouée à blanc sur la copie anonymisée (jamais la production) et on montre au fondateur, devis par devis, quels chiffres bougeraient ; il confirme ensuite"
+      - cle: confirmer_sans_essai
+        texte: "Confirmer la liste telle quelle, sans commande à blanc"
+    reponse: essai_a_blanc_d_abord
+    date: "2026-12-05"
+    source: "fondateur, 05/12/2026, réponse mot pour mot à la question Q2 de lot20/questions-ouvertes.md"
+    taches: []
+  - id: D-ACAL-207
+    question: "Dernière ancienne date de coupure (tracé du câble côté panneaux, coupure n° 13) : que faire (question Q3 « Liaison DC » du lot 20) ?"
+    options:
+      - cle: garder_la_date_pour_l_existant
+        texte: "« Garder la date pour l'existant » : les simulations déjà enregistrées gardent leur tracé ; toute nouvelle simulation prend la règle neuve ; rien n'est recalculé"
+      - cle: recalculer_puis_retirer
+        texte: "Recalculer toutes les simulations rangées, puis retirer la date"
+      - cle: garder_indefiniment
+        texte: "Garder la date indéfiniment"
+    reponse: garder_la_date_pour_l_existant
+    date: "2026-12-05"
+    source: "fondateur, 05/12/2026, réponse mot pour mot à la question Q3 de lot20/questions-ouvertes.md"
+    taches: []
+  - id: D-ACAL-208
+    question: "Écran Résultats : la tuile « Écart avec PVGIS » quand l'écart n'est pas calculé (question Q4 « Tuile PVGIS » du lot 20) ?"
+    options:
+      - cle: elle_disparait
+        texte: "« Elle disparaît » quand l'écart n'est pas calculé (trois tuiles, quatre quand il l'est) ; les autres tuiles gardent « — » et leur raison. Précise D-ACAL-187 pour cette seule tuile"
+      - cle: tuile_en_place_tiret_et_raison
+        texte: "La tuile reste à sa place avec « — » et la raison (D-ACAL-187 telle quelle)"
+    reponse: elle_disparait
+    date: "2026-12-05"
+    source: "fondateur, 05/12/2026, réponse mot pour mot à la question Q4 de lot20/questions-ouvertes.md ; précise D-ACAL-187 (non modifiée)"
+    taches: [ACAL1302]
   - id: D-APOD-1
     question: "Le passe-outre du Directeur reconnaît le Directeur au droit « Voir le journal », que tout Administrateur peut octroyer à n'importe quel rôle : qui est Directeur ?"
     options:
