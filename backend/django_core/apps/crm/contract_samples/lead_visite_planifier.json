@@ -1,6 +1,6 @@
 {
   "endpoint": "POST /api/django/crm/leads/<id>/visites/planifier/",
-  "pourquoi": "VISITE-CADENCE : POSER le rendez-vous depuis la fiche lead (la visite se propose apres l'envoi du devis, comme outil de closing). Corps : {date_prevue: 'AAAA-MM-JJ', commercial?: <id utilisateur>, notes?: <texte>, replanifier?: <bool>, etape?: <id RelanceEtape de CE lead>, note_etape?: <texte>}. Reponse 201 portant la MEME ligne que l'onglet « Visites » — l'ecran n'a donc aucune forme a reconstituer apres l'appel — et `prochaine_touche` (SUIVI E18, 30/09/2026 : la prochaine etape a faire du lead, forme E9 {due_at, due_date, canal, libelle, cle}, ou null). Les effets de bord (cadence apres-devis suspendue, deux gestes du rendez-vous poses, chatter, notification a l'assigne) naissent de l'evenement `visite_planifiee`.",
+  "pourquoi": "VISITE-CADENCE : POSER le rendez-vous depuis la fiche lead (la visite se propose apres l'envoi du devis, comme outil de closing). Corps : {date_prevue: 'AAAA-MM-JJ', commercial?: <id utilisateur>, notes?: <texte>, replanifier?: <bool>, etape?: <id RelanceEtape de CE lead>, note_etape?: <texte>, heure_debut?: 'HH:MM', duree_minutes?: <1-600>}. AVIS33 (05/12/2026) : le creneau est facultatif — sans heure, la visite reste « sans heure » et la duree vaut celle du gabarit ; la reponse porte `conflits`, les visites du MEME technicien dont le creneau chevauche celui-ci ({id, debut, fin, lead_nom}, ISO Casablanca, bornes exclusives ; meme fonction que `visite_planifier.json` : `apps/visites/services.py::conflits_creneau`) — un AVERTISSEMENT, jamais un refus ; [] sans heure. Reponse 201 portant la MEME ligne que l'onglet « Visites » — l'ecran n'a donc aucune forme a reconstituer apres l'appel — et `prochaine_touche` (SUIVI E18, 30/09/2026 : la prochaine etape a faire du lead, forme E9 {due_at, due_date, canal, libelle, cle}, ou null). Les effets de bord (cadence apres-devis suspendue, deux gestes du rendez-vous poses, chatter, notification a l'assigne) naissent de l'evenement `visite_planifiee`.",
   "exemple": {
     "visite": {
       "id": 13,
@@ -18,7 +18,20 @@
       "canal": "whatsapp",
       "libelle": "Confirmer la visite (veille)",
       "cle": "confirmation"
-    }
+    },
+    "conflits": [
+      {
+        "id": 12,
+        "debut": "2026-09-24T09:30:00+01:00",
+        "fin": "2026-09-24T10:30:00+01:00",
+        "lead_nom": "Sara Alaoui"
+      }
+    ]
+  },
+  "exemple_erreur_heure": {
+    "heure_debut": [
+      "Heure illisible (format HH:MM attendu)."
+    ]
   },
   "exemple_erreur_date_passee": {
     "date_prevue": [
