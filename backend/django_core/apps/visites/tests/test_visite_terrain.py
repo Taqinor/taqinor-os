@@ -1556,3 +1556,77 @@ class ContexteCreneauLiensTests(VisiteTerrainBase):
         self.assertTrue(completude['complet'])
         self.assertEqual(completude['pourcent'], 100)
         self.assertEqual(completude['faits'], completude['total'])
+
+
+class ResumeVisitesTests(VisiteTerrainBase):
+    """AVIS3 — forme courte « résumé de visite » + filtres lead/client/chantier."""
+
+    URL = '/api/django/visites/visites/resume/'
+
+    def _v(self, lead=None, **champs):
+        champs.setdefault('commercial', self.commercial)
+        return VisiteTerrain.objects.create(
+            company=self.company, lead=lead or self.lead, **champs)
+
+    def test_lignes_triees_par_date_decroissante_sans_date_en_dernier(self):
+        ancienne = self._v(date_prevue=datetime.date(2026, 12, 1))
+        sans_date = self._v()
+        recente = self._v(date_prevue=datetime.date(2026, 12, 12),
+                          heure_debut=datetime.time(9, 30), duree_minutes=60)
+        resp = self.api.get(self.URL, {'lead': self.lead.id})
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertEqual([ligne['id'] for ligne in resp.data['results']],
+                         [recente.id, ancienne.id, sans_date.id])
+        self.assertEqual(resp.data['count'], 3)
+        ligne = resp.data['results'][0]
+        modele = json.loads((Path(__file__).resolve().parents[1]
+                             / 'contract_samples' / 'visite_resume.json'
+                             ).read_text(encoding='utf-8')
+                            )['exemple']['results'][0]
+        self.assertEqual(sorted(ligne), sorted(modele))
+        self.assertEqual(ligne['statut_libelle'], 'Brouillon')
+        self.assertEqual(ligne['heure_debut'], '09:30')
+        self.assertEqual(ligne['technicien']['id'], self.commercial.id)
+        self.assertEqual(ligne['url'], f'/visites/{recente.id}')
+        self.assertEqual(ligne['photos_count'], 0)
+        self.assertIsNone(ligne['validee_le'])
+
+    def test_filtre_client_et_chantier(self):
+        client = Client.objects.create(
+            company=self.company, nom='Client Resume',
+            email='resume@example.com', telephone='+212600000009')
+        lead_client = Lead.objects.create(
+            company=self.company, nom='Du client', client=client)
+        du_client = self._v(lead=lead_client)
+        self._v()  # un lead sans client : jamais retourné
+        resp = self.api.get(self.URL, {'client': client.id})
+        self.assertEqual([ligne['id'] for ligne in resp.data['results']],
+                         [du_client.id])
+        from apps.installations.models import Installation
+
+        chantier = Installation.objects.create(
+            company=self.company, reference='CHT-AVIS3-1', client=client)
+        resp = self.api.get(self.URL, {'installation': chantier.id})
+        self.assertEqual([ligne['id'] for ligne in resp.data['results']],
+                         [du_client.id])
+        self.assertEqual(self.api.get(
+            self.URL, {'installation': 999999}).data['results'], [])
+
+    def test_portee_commercial_et_societe(self):
+        autre_commercial = make_user(self.company, 'avis3-autre', TERRAIN)
+        mienne = self._v()
+        self._v(commercial=autre_commercial)
+        VisiteTerrain.objects.create(
+            company=self.autre, lead=self.lead_etranger)
+        resp = self.api.get(self.URL)
+        self.assertEqual([ligne['id'] for ligne in resp.data['results']],
+                         [mienne.id])
+        bureau = auth(self.bureau).get(self.URL)
+        self.assertEqual(bureau.data['count'], 2)
+        etranger = auth(self.etranger).get(self.URL)
+        self.assertEqual(etranger.data['count'], 1)
+
+    def test_entier_invalide_refuse_400(self):
+        resp = self.api.get(self.URL, {'client': 'abc'})
+        self.assertEqual(resp.status_code, 400, resp.data)
+        self.assertIn('client', resp.data)

@@ -1204,6 +1204,90 @@ def lead_ids_des_visites_assignees_a(company_id, user_ids):
         company_id=company_id, commercial_id__in=ids).values('lead_id')
 
 
+#: AVIS3 — plafond des lignes de la forme courte (une fiche client ou un
+#: chantier n'en porte jamais autant ; protège un appel sans filtre).
+LIMITE_RESUME = 200
+
+
+def visites_filtrees(company, base=None, *, lead_id=None, client_id=None,
+                     installation_id=None):
+    """AVIS3 — les visites de ``company`` (ou de ``base``, déjà bornée par la
+    portée du lecteur) d'un lead, d'un client (via le client du lead) ou d'un
+    chantier (via le client du chantier, lu par ``installations.selectors``),
+    de la plus récente à la plus ancienne (sans date en dernier). Un chantier
+    inconnu ou sans client ne rend aucune visite."""
+    from django.db.models import F
+
+    from .models import VisiteTerrain
+
+    if base is None:
+        base = (VisiteTerrain.objects.filter(company=company)
+                .select_related('lead', 'commercial')
+                .prefetch_related('medias__attachment'))
+    if lead_id is not None:
+        base = base.filter(lead_id=lead_id)
+    if client_id is not None:
+        base = base.filter(lead__client_id=client_id)
+    if installation_id is not None:
+        from apps.installations import selectors as installations
+
+        client_du_chantier = installations.chantier_client_id(
+            company, installation_id)
+        if client_du_chantier is None:
+            return base.none()
+        base = base.filter(lead__client_id=client_du_chantier)
+    return (base.prefetch_related('medias__attachment')
+            .order_by(F('date_prevue').desc(nulls_last=True), '-id'))
+
+
+def ligne_resume_visite(visite):
+    """AVIS3 — UNE ligne de la forme courte « résumé de visite »
+    (``contract_samples/visite_resume.json``) : de quoi montrer la visite sur
+    une fiche client ou un chantier, sans prix."""
+    from .models import VisiteTerrain
+
+    medias = _medias_tries(visite)
+    manquants, total = _visite_exigences(
+        _visite_checklist(visite, medias), _visite_mesures(visite),
+        _gabarit(visite), _non_releves_plats(visite),
+        contexte_checklist(visite))
+    commercial = visite.commercial
+    return {
+        'id': visite.id,
+        'statut': visite.statut,
+        'statut_libelle': VisiteTerrain.Statut(visite.statut).label,
+        'gabarit': _gabarit(visite),
+        'date_prevue': (visite.date_prevue.isoformat()
+                        if visite.date_prevue else None),
+        'heure_debut': _heure_hhmm(visite.heure_debut),
+        'duree_minutes': visite.duree_minutes,
+        'technicien': None if commercial is None else {
+            'id': commercial.id,
+            'nom': commercial.get_full_name() or commercial.username,
+        },
+        'completude_pourcent': _completude_chiffree(
+            manquants, total)['pourcent'],
+        'photos_count': len(medias),
+        'validee_le': _visite_horodatage(visite.validee_le),
+        'url': f'/visites/{visite.id}',
+    }
+
+
+def visites_resume(company, *, lead_id=None, client_id=None,
+                   installation_id=None, base=None):
+    """AVIS3 — LE sélecteur de la forme courte : les lignes
+    ``ligne_resume_visite`` des visites d'un lead, d'un client ou d'un
+    chantier, par date décroissante. ``base`` : un queryset déjà borné par la
+    portée du lecteur (``visites_visibles``) — la vue le passe toujours ; une
+    autre app qui lit pour le compte de la société entière l'omet. Les autres
+    apps (fiche client, chantier) lisent par CE sélecteur, jamais le modèle."""
+    visites = visites_filtrees(
+        company, base, lead_id=lead_id, client_id=client_id,
+        installation_id=installation_id)
+    return [ligne_resume_visite(visite)
+            for visite in visites[:LIMITE_RESUME]]
+
+
 def ligne_visite_terrain(visite):
     """UNE ligne de la liste ``GET /visites/visites/`` (badge de complétude)."""
     manquants = visite_terrain_manquants(visite)
