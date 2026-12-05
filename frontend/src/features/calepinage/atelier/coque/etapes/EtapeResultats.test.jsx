@@ -1729,14 +1729,16 @@ describe('Étape Résultats — devis lié sans écart chiffré (D-ACAL-203)', (
     unmount()
   })
 
-  it('sans devis lié, ou sans motif servi ⇒ aucune ligne', async () => {
+  it('conception incomplète (aucun devis_lie servi) mais motif servi ⇒ « Devis lié : motif », sans nom ni chiffre', async () => {
     const d = COMPLET()
     d.ecart_devis_motif = MOTIF
     servir(d)
-    const { unmount } = rendre()
-    await screen.findByTestId('cal-resultats-tuiles')
-    expect(screen.queryByTestId('cal-res-devis-sans-ecart')).toBeNull()
-    unmount()
+    rendre()
+    const ligne = await screen.findByTestId('cal-res-devis-sans-ecart')
+    expect(ligne.textContent).toBe(`Devis lié : ${MOTIF}`)
+  })
+
+  it('motif vide (aucun devis lié, ou écart servi) ⇒ aucune ligne', async () => {
     const e = COMPLET()
     e.ecart_devis_motif = ''
     e.conception = { devis_envoye: null, devis_lie: { devis: 1, reference: 'DEV-1', statut: 'brouillon', a_jour: true }, designations: [] }

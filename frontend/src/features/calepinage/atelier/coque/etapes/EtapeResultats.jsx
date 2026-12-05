@@ -291,13 +291,14 @@ function DevisAnnonce({ ecart, complet }) {
 }
 
 /** D-ACAL-203 — un devis est lié mais l'écart n'est pas chiffré : une ligne nomme le devis (`conception.devis_lie.reference`,
-    telle que servie) et dit POURQUOI, avec le motif du serveur (`ecart_devis_motif`) mot pour mot. Aucun chiffre calculé ici ;
-    sans devis lié, avec un écart servi ou sans motif servi : rien. */
+    telle que servie) et dit POURQUOI, avec le motif du serveur (`ecart_devis_motif`) mot pour mot. Le motif n'est servi que
+    pour un devis lié ; la conception (donc `devis_lie`) n'est servie que si elle est complète : sans elle, la ligne dit
+    « Devis lié : motif » sans nom (jamais un nom ni un chiffre déduit). Écart servi ou motif vide : rien. */
 function DevisSansEcart({ data }) {
   const lie = data?.conception?.devis_lie
   const motif = data?.ecart_devis_motif
-  if (!lie || data?.ecart_devis != null || typeof motif !== 'string' || !motif) return null
-  const nom = typeof lie.reference === 'string' && lie.reference ? lie.reference : null
+  if (data?.ecart_devis != null || typeof motif !== 'string' || !motif) return null
+  const nom = typeof lie?.reference === 'string' && lie.reference ? lie.reference : null
   return (
     <p className="cal-res-sourdine m-0" data-testid="cal-res-devis-sans-ecart">
       {nom ? `Le devis lié ${nom} : ${motif}` : `Devis lié : ${motif}`}
