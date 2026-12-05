@@ -61,7 +61,7 @@ function Chiffre({ valeur, libelle, onOuvrir, className = '' }) {
       type="button"
       onClick={onOuvrir}
       aria-label={`Voir la liste : ${libelle} (${valeur})`}
-      className={`min-h-[44px] min-w-[44px] rounded-md px-2 tabular-nums font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring ${className}`}
+      className={`min-h-[44px] min-w-[44px] rounded-md px-2 tabular-nums font-semibold text-foreground underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring ${className}`}
     >
       {nombreFr(valeur)}
     </button>
@@ -77,6 +77,7 @@ function CarteDelai({ delai, onOuvrir }) {
         De « {delai.depart} » à « {delai.arrivee} »
       </p>
       {mesure ? (
+        <>
         <dl className="mt-3 grid grid-cols-2 gap-2">
           <div>
             <dt className="text-xs text-muted-foreground">Médiane</dt>
@@ -86,7 +87,8 @@ function CarteDelai({ delai, onOuvrir }) {
             <dt className="text-xs text-muted-foreground">8 visites sur 10 en moins de</dt>
             <dd className="text-2xl font-semibold tabular-nums">{joursFr(delai.p80_jours)}</dd>
           </div>
-          <div className="col-span-2 text-sm">
+        </dl>
+          <p className="mt-2 text-sm">
             Mesuré sur{' '}
             <Chiffre
               valeur={delai.echantillon}
@@ -94,8 +96,8 @@ function CarteDelai({ delai, onOuvrir }) {
               onOuvrir={() => onOuvrir({ indicateur: delai.indicateur })}
             />{' '}
             visite{delai.echantillon > 1 ? 's' : ''}
-          </div>
-        </dl>
+          </p>
+        </>
       ) : (
         <p className="mt-3 text-sm text-muted-foreground">Pas encore de mesure sur la période.</p>
       )}
