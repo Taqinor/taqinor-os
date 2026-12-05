@@ -67,17 +67,17 @@ const visitesApi = {
   journaliserPreVisite: (id, langue) =>
     api.post(`/visites/visites/${id}/pre-visite/journaliser/`, { langue }),
   // Page PUBLIQUE du client (contrat `pre_visite_public.json`), sans login.
-  getPreVisitePublique: (token) => api.get(`/public/visites/pre-visite/${token}/`),
+  getPreVisitePublique: (token) => api.get(`/public/visites/pre-visite/${encodeURIComponent(token)}/`),
   envoyerPhotoPreVisite: (token, demande, fichier) => {
     const form = new FormData()
     form.append('demande', demande)
     form.append('fichier', fichier)
-    return api.post(`/public/visites/pre-visite/${token}/photos/`, form, {
+    return api.post(`/public/visites/pre-visite/${encodeURIComponent(token)}/photos/`, form, {
       headers: { 'Content-Type': 'multipart/form-data' },
     })
   },
   envoyerReponsesPreVisite: (token, reponses) =>
-    api.post(`/public/visites/pre-visite/${token}/reponses/`, { reponses }),
+    api.post(`/public/visites/pre-visite/${encodeURIComponent(token)}/reponses/`, { reponses }),
 
   // `valeurs` : objet plat des champs de la catégorie (mêmes clés que
   // `mesures.<categorie>` du contrat). 400 possible : `{erreurs:{champ:msg}}`.

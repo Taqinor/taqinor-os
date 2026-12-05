@@ -179,6 +179,8 @@ def creer_lien(visite, user, *, regenerer=False):
     from .models import PreVisiteLien
 
     with transaction.atomic():
+        # Verrou sur la visite : deux POST simultanés = un seul lien vivant.
+        type(visite).objects.select_for_update().filter(pk=visite.pk).first()
         actif = lien_actif(visite)
         if actif is not None and not regenerer:
             return actif
@@ -347,7 +349,7 @@ def deposer_photo(lien, code_demande, fichier):
     from django.contrib.contenttypes.models import ContentType
 
     from apps.records.models import Attachment
-    from apps.records.storage import store_attachment
+    from apps.records.storage import delete_attachment, store_attachment
 
     from .models import VisiteMedia
 
@@ -374,16 +376,24 @@ def deposer_photo(lien, code_demande, fichier):
         if message:
             return 'fichier', message
         if meta['mime'] not in MIMES_PHOTO:  # défense en profondeur
+            delete_attachment(meta['file_key'])
             return 'fichier', 'Envoyez une photo (JPEG, PNG ou WebP).'
-        content_type = ContentType.objects.get(app_label='crm', model='lead')
-        attachment = Attachment.objects.create(
-            company_id=visite.company_id, content_type=content_type,
-            object_id=visite.lead_id, uploaded_by=None, **meta)
-        VisiteMedia.objects.create(
-            company_id=visite.company_id, visite=visite, attachment=attachment,
-            slot_code=slot_pour(visite, code_demande),
-            commentaire='Photo envoyée par le client (pré-visite).',
-            provenance=VisiteMedia.PROVENANCE_CLIENT)
+        try:
+            content_type = ContentType.objects.get(
+                app_label='crm', model='lead')
+            attachment = Attachment.objects.create(
+                company_id=visite.company_id, content_type=content_type,
+                object_id=visite.lead_id, uploaded_by=None, **meta)
+            VisiteMedia.objects.create(
+                company_id=visite.company_id, visite=visite,
+                attachment=attachment,
+                slot_code=slot_pour(visite, code_demande),
+                commentaire='Photo envoyée par le client (pré-visite).',
+                provenance=VisiteMedia.PROVENANCE_CLIENT)
+        except Exception:
+            # Aucun objet orphelin dans le stockage si l'écriture échoue.
+            delete_attachment(meta['file_key'])
+            raise
     return None, None
 
 
@@ -429,9 +439,10 @@ def enregistrer_reponses(lien, corps):
         if message:
             return {code: message}
         propres[code] = valeur
-    premiere = lien.reponses_le is None
     with transaction.atomic():
         frais = type(lien).objects.select_for_update().get(pk=lien.pk)
+        # Lu SOUS le verrou : deux premières réponses simultanées = une note.
+        premiere = frais.reponses_le is None
         actuelles = frais.reponses if isinstance(frais.reponses, dict) else {}
         actuelles.update(propres)
         frais.reponses = actuelles

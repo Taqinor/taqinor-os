@@ -25,7 +25,8 @@ from . import pre_visite
 
 
 class PreVisiteThrottle(SimpleRateThrottle):
-    """Anti-brute-force du jeton : clé (IP, jeton), 30 lectures / min."""
+    """Débit par (IP, jeton), 30 lectures / min ; doublé par
+    :class:`PreVisiteIpThrottle` (IP seule) contre l'essai de jetons."""
     scope = 'visites_pre_visite'
     rate = '30/min'
 
@@ -33,6 +34,20 @@ class PreVisiteThrottle(SimpleRateThrottle):
         kwargs = getattr(view, 'kwargs', None) or {}
         ident = f"{self.get_ident(request)}:{kwargs.get('token', '')}"
         return self.cache_format % {'scope': self.scope, 'ident': ident}
+
+    def get_rate(self):
+        return self.rate
+
+
+class PreVisiteIpThrottle(SimpleRateThrottle):
+    """Plafond par IP SEULE, tous jetons confondus : changer de jeton ne
+    remet pas le compteur à zéro (deviner un jeton reste borné)."""
+    scope = 'visites_pre_visite_ip'
+    rate = '120/min'
+
+    def get_cache_key(self, request, view):
+        return self.cache_format % {'scope': self.scope,
+                                    'ident': self.get_ident(request)}
 
     def get_rate(self):
         return self.rate
@@ -69,7 +84,7 @@ _ERREURS = inline_serializer('PreVisitePubliqueErreur', {
 class _PublicBase(APIView):
     permission_classes = [AllowAny]
     authentication_classes = []
-    throttle_classes = [PreVisiteThrottle]
+    throttle_classes = [PreVisiteThrottle, PreVisiteIpThrottle]
 
     def finalize_response(self, request, response, *args, **kwargs):
         response = super().finalize_response(request, response, *args, **kwargs)
@@ -86,6 +101,9 @@ class _PublicBase(APIView):
 
 class PreVisitePubliqueView(_PublicBase):
     """La page du client : ce qu'on lui demande et où il en est."""
+    permission_classes = [AllowAny]
+    authentication_classes = []
+    throttle_classes = [PreVisiteThrottle, PreVisiteIpThrottle]
 
     @extend_schema(responses={200: _PAYLOAD, 404: None})
     def get(self, request, token):
@@ -98,7 +116,9 @@ class PreVisitePubliqueView(_PublicBase):
 
 class PreVisitePhotoPubliqueView(_PublicBase):
     """Une photo, champ ``demande`` (compteur / tableau / toiture) + ``fichier``."""
-    throttle_classes = [PreVisitePhotoThrottle]
+    permission_classes = [AllowAny]
+    authentication_classes = []
+    throttle_classes = [PreVisitePhotoThrottle, PreVisiteIpThrottle]
     parser_classes = [MultiPartParser]
 
     @extend_schema(
@@ -110,7 +130,8 @@ class PreVisitePhotoPubliqueView(_PublicBase):
         lien = pre_visite.lien_public(token)
         if lien is None:
             return self._invalide()
-        demande = request.data.get('demande') if hasattr(request.data, 'get') else None
+        corps = request.data if isinstance(request.data, dict) else {}
+        demande = corps.get('demande')
         champ, message = pre_visite.deposer_photo(
             lien, demande, request.FILES.get('fichier'))
         if champ:
@@ -122,7 +143,9 @@ class PreVisitePhotoPubliqueView(_PublicBase):
 
 class PreVisiteReponsesPubliqueView(_PublicBase):
     """Les réponses aux questions, ``{reponses: {code: valeur}}`` (fusion)."""
-    throttle_classes = [PreVisiteReponsesThrottle]
+    permission_classes = [AllowAny]
+    authentication_classes = []
+    throttle_classes = [PreVisiteReponsesThrottle, PreVisiteIpThrottle]
     parser_classes = [JSONParser]
 
     @extend_schema(
