@@ -6749,7 +6749,7 @@ decisions:
     reponse: brouillon_auto
     date: "2026-12-05"
     source: "fondateur, questions interactives du 05/12/2026, audit PF14 (dossier docs/audits/2026-12-05-parcours-PF14.md)"
-    taches: []
+    taches: [ACTR1, ACTR2, ACTR3, ACTR4, ACTR5]
   - id: D-ACTR-2
     question: "Le lien WhatsApp de signature « mort si l'acte est rouvert » (04/12) revit à la ré-émission et la régénération ne le coupe jamais : jusqu'où est-il mort ?"
     options:
@@ -6762,7 +6762,7 @@ decisions:
     reponse: mort_definitif
     date: "2026-12-05"
     source: "fondateur, questions interactives du 05/12/2026, audit PF14 (dossier docs/audits/2026-12-05-parcours-PF14.md)"
-    taches: []
+    taches: [ACTR33]
   - id: D-ACTR-3
     question: "Le PV de réception et le quitus s'émettent et se signent avant la pose (garanties qui courent dès ce jour) : les bloquer ?"
     options:
@@ -6775,7 +6775,7 @@ decisions:
     reponse: avertir
     date: "2026-12-05"
     source: "fondateur, questions interactives du 05/12/2026, audit PF14 (dossier docs/audits/2026-12-05-parcours-PF14.md)"
-    taches: []
+    taches: [ACTR63]
   - id: D-ACTR-4
     question: "PV de livraison, PV de réception et quitus citent « le contrat CTR-… » même quand aucun contrat n'a été émis : que citer ?"
     options:
@@ -6786,7 +6786,7 @@ decisions:
     reponse: citer_devis
     date: "2026-12-05"
     source: "fondateur, questions interactives du 05/12/2026, audit PF14 (dossier docs/audits/2026-12-05-parcours-PF14.md)"
-    taches: []
+    taches: [ACTR60]
   - id: D-ACTR-5
     question: "Le PV de réception rend exigibles « à la signature » les jalons C&I tardifs (réception définitive, retenue, part de l'organisme financeur) : comment corriger ?"
     options:
@@ -6797,7 +6797,7 @@ decisions:
     reponse: exclure_tardifs
     date: "2026-12-05"
     source: "fondateur, questions interactives du 05/12/2026, audit PF14 (dossier docs/audits/2026-12-05-parcours-PF14.md)"
-    taches: []
+    taches: [ACTR9, ACTR10]
   - id: D-ACTR-6
     question: "La frise des paiements des actes suit l'échéancier convenu alors que les factures suivent le montant tapé (D-VNT-3) : laquelle suivre ?"
     options:
@@ -6808,7 +6808,7 @@ decisions:
     reponse: montant_facture
     date: "2026-12-05"
     source: "fondateur, questions interactives du 05/12/2026, audit PF14 (dossier docs/audits/2026-12-05-parcours-PF14.md)"
-    taches: []
+    taches: [ACTR12]
   - id: D-ACTR-7
     question: "La garantie de pose imprimée sur les actes (24 mois par défaut ou du modèle) n'est jamais écrite sur le chantier : le SAV ne compte que 12 mois. Comment corriger ?"
     options:
@@ -6819,7 +6819,7 @@ decisions:
     reponse: ecrire_a_l_emission
     date: "2026-12-05"
     source: "fondateur, questions interactives du 05/12/2026, audit PF14 (dossier docs/audits/2026-12-05-parcours-PF14.md)"
-    taches: []
+    taches: [ACTR8]
   - id: D-ACTR-8
     question: "Signature à distance : n'importe quel nom tapé et un tracé vide sont acceptés. Que faire ?"
     options:
@@ -6832,7 +6832,7 @@ decisions:
     reponse: avertir
     date: "2026-12-05"
     source: "fondateur, questions interactives du 05/12/2026, audit PF14 (dossier docs/audits/2026-12-05-parcours-PF14.md)"
-    taches: []
+    taches: [ACTR40, ACTR41]
   - id: D-ACTR-9
     question: "La preuve de signature ne garde que l'empreinte du contenu, pas celle du PDF signé (les PDF des actes signés sont refaits au rendu, choix du 04/12) : que garder ?"
     options:
@@ -6845,7 +6845,7 @@ decisions:
     reponse: empreinte_pdf
     date: "2026-12-05"
     source: "fondateur, questions interactives du 05/12/2026, audit PF14 (dossier docs/audits/2026-12-05-parcours-PF14.md)"
-    taches: []
+    taches: [ACTR38]
   - id: D-ACTR-10
     question: "Page publique : quand l'aperçu du PDF échoue sur le téléphone du client, le formulaire « Signer » reste proposé. Que faire ?"
     options:
@@ -6858,7 +6858,7 @@ decisions:
     reponse: apres_telechargement
     date: "2026-12-05"
     source: "fondateur, questions interactives du 05/12/2026, audit PF14 (dossier docs/audits/2026-12-05-parcours-PF14.md)"
-    taches: []
+    taches: [ACTR48]
   - id: D-ACTR-11
     question: "« Émis électroniquement le … » imprime la date du document, modifiable librement (1er janvier 2030 accepté), jamais la vraie date d'émission : quelle date ?"
     options:
@@ -6869,7 +6869,7 @@ decisions:
     reponse: vraie_date
     date: "2026-12-05"
     source: "fondateur, questions interactives du 05/12/2026, audit PF14 (dossier docs/audits/2026-12-05-parcours-PF14.md)"
-    taches: []
+    taches: [ACTR65]
   - id: D-ACTR-12
     question: "L'envoi WhatsApp d'un acte ignore un client « ne plus contacter » (devis et SAV refusent) : que fait l'envoi d'un acte ?"
     options:
@@ -6880,4 +6880,4 @@ decisions:
     reponse: permis_affiche
     date: "2026-12-05"
     source: "fondateur, questions interactives du 05/12/2026, audit PF14 (dossier docs/audits/2026-12-05-parcours-PF14.md)"
-    taches: []
+    taches: [ACTR32, ACTR47]
