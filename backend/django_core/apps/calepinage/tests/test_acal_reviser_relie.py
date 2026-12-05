@@ -13,6 +13,7 @@ Run :
 import copy
 from decimal import Decimal
 
+from django.test import SimpleTestCase
 from django.utils import timezone
 
 from apps.calepinage import selectors
@@ -743,3 +744,46 @@ class SuitLeDevisEnvoyeTest(BaseApiCalepinage):
         call_command('relier_calepinages_devis_envoye', '--appliquer', stdout=io.StringIO())
         self.c.refresh_from_db()
         self.assertEqual(self.c.devis_id, self.d2.pk)
+
+
+class RelieLisibleMalgreLesClesPriveesTest(SimpleTestCase):
+    """Lot 20 — un devis REMPLACÉ dont la conception figée est son
+    ``Devis.roof_layout`` (rangé par ``_calepinage_range`` : clés privées
+    ``_pans_geometry`` / ``_designations``) reste lisible tant que la
+    conception n'a PAS changé ; une vraie modification le rend illisible."""
+
+    _LAYOUT = {'version': 2, 'zones': [{'vertices': [[0, 0], [8, 0], [8, 5]]}],
+               'scenario': 'reseau'}
+
+    def _lire(self, figee):
+        from types import SimpleNamespace
+        from unittest import mock
+
+        calepinage = SimpleNamespace(pk=41, devis_id=9,
+                                     roof_layout=copy.deepcopy(self._LAYOUT))
+        with mock.patch.object(selectors, 'calepinage_du_devis',
+                               return_value=calepinage), \
+                mock.patch.object(selectors, 'variante_portant_le_devis',
+                                  return_value=None), \
+                mock.patch.object(selectors, '_conception_figee',
+                                  return_value={'roof_layout': figee}):
+            return selectors._calepinage_lisible_pour_devis(7, object()), calepinage
+
+    def _range(self):
+        from apps.ventes.domain.creation_calepinage import _calepinage_range
+
+        vendu, _etude = _calepinage_range(
+            copy.deepcopy(self._LAYOUT), {'pans': [{'label': 'Pan 1'}]}, None,
+            designations={'module': 'Module de test'})
+        return vendu
+
+    def test_conception_inchangee_avec_cles_privees_reste_lisible(self):
+        figee = self._range()
+        self.assertIn('_pans_geometry', figee)
+        self.assertIn('_designations', figee)
+        lu, calepinage = self._lire(figee)
+        self.assertIs(lu, calepinage)
+
+    def test_vraie_modification_rend_none(self):
+        lu, _calepinage = self._lire(dict(self._range(), scenario='autre'))
+        self.assertIsNone(lu)

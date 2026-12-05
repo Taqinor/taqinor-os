@@ -267,6 +267,44 @@ class PlanDePoseDuDevisTest(SimpleTestCase):
         self.assertIsNotNone(plan['svg'])
         self.assertEqual(plan['motif'], '')
 
+    @staticmethod
+    def _range_par_le_devis(roof_layout):
+        """Le VRAI ``Devis.roof_layout`` : le document du calepinage rangé par
+        ``_calepinage_range`` (``_pans_geometry`` et ``_designations``
+        ajoutées), comme ``build_devis_from_layout`` le fige."""
+        from apps.ventes.domain.creation_calepinage import _calepinage_range
+
+        vendu, _etude = _calepinage_range(
+            roof_layout, {'pans': [{'label': 'Pan 1', 'pente': 10}]}, None,
+            designations={'module': 'Module de test'})
+        return vendu
+
+    def test_layout_range_par_le_devis_et_inchange_rend_le_svg(self):
+        from apps.calepinage.services.asbuilt import SOURCE_DEVIS_ACCEPTE
+
+        calepinage = _calepinage_de_pose()
+        vendu = self._range_par_le_devis(calepinage.roof_layout)
+        self.assertIn('_pans_geometry', vendu)
+        self.assertIn('_designations', vendu)
+        plan = self._appeler(
+            calepinage, conception=(vendu, SOURCE_DEVIS_ACCEPTE))
+        self.assertEqual(plan['motif'], '')
+        self.assertIn('<svg', plan['svg'])
+
+    def test_vraie_modification_apres_le_rangement_rend_le_motif(self):
+        from apps.calepinage.services.asbuilt import SOURCE_DEVIS_ACCEPTE
+        from apps.calepinage.selectors_chantier import (
+            MOTIF_CONCEPTION_CHANGEE,
+        )
+
+        calepinage = _calepinage_de_pose()
+        vendu = dict(self._range_par_le_devis(calepinage.roof_layout),
+                     scenario='conception-vendue-differente')
+        plan = self._appeler(
+            calepinage, conception=(vendu, SOURCE_DEVIS_ACCEPTE))
+        self.assertIsNone(plan['svg'])
+        self.assertEqual(plan['motif'], MOTIF_CONCEPTION_CHANGEE)
+
     def test_document_sans_geometrie_nomme_son_motif(self):
         from apps.calepinage.services.planche import PlancheRefusee
 

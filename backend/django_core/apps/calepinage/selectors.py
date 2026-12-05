@@ -863,11 +863,16 @@ def _calepinage_lisible_pour_devis(devis_id, company):
         return calepinage
     if variante_portant_le_devis(calepinage, devis_id) is not None:
         return calepinage  # ACON80 — grandeurs de SITE du conteneur
+    from .services.creation import _sans_cles_privees
     from .services.layout import empreinte_document
 
+    # Lot 20 — la conception figée ``Devis.roof_layout`` porte les clés
+    # PRIVÉES du devis (``_pans_geometry``, ``_designations``) : retirées des
+    # deux côtés, sinon un devis remplacé n'est JAMAIS lisible.
     document = _conception_figee(calepinage, devis_id)['roof_layout']
-    if document is None or (empreinte_document(document)
-                            != empreinte_document(calepinage.roof_layout)):
+    if document is None or (
+            empreinte_document(_sans_cles_privees(document))
+            != empreinte_document(_sans_cles_privees(calepinage.roof_layout))):
         return None
     return calepinage
 

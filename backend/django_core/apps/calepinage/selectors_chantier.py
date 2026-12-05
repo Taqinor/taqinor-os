@@ -25,6 +25,7 @@ def plan_pose_svg_pour_devis(devis_id, company):
     if calepinage_retenu_pour_devis(devis_id, company) is None:
         return None
     from .services.asbuilt import SOURCE_DEVIS_ACCEPTE, conception_du_chantier
+    from .services.creation import _sans_cles_privees
     from .services.layout import empreinte_document
     from .services.planche import PlancheRefusee, _rendre_plan_pose_svg
 
@@ -32,9 +33,13 @@ def plan_pose_svg_pour_devis(devis_id, company):
     resultat = {'calepinage_id': calepinage.pk, 'svg': None,
                 'empreinte': calepinage.layout_hash, 'motif': ''}
     document, source = conception_du_chantier(calepinage)
+    # Lot 20 — ``Devis.roof_layout`` porte les clés PRIVÉES du devis
+    # (``_pans_geometry``, ``_designations`` : ``_calepinage_range``), jamais
+    # recopiées dans la conception : elles sont retirées des DEUX côtés avant
+    # de comparer, sinon la conception « change » toujours.
     if (source == SOURCE_DEVIS_ACCEPTE
-            and empreinte_document(document)
-            != empreinte_document(calepinage.roof_layout)):
+            and empreinte_document(_sans_cles_privees(document))
+            != empreinte_document(_sans_cles_privees(calepinage.roof_layout))):
         resultat['motif'] = MOTIF_CONCEPTION_CHANGEE
         return resultat
     try:
