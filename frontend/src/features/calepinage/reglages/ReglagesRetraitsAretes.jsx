@@ -64,7 +64,8 @@ export default function ReglagesRetraitsAretes({ servi, peutGerer }) {
     setErreurs({})
     setEnvoi(true)
     try {
-      const res = await calepinageApi.parametres.update({ degagements: section })
+      // ACAL1434 (jumeau) — le refus se dit une fois, sous la ligne : pas de toast à clé interne.
+      const res = await calepinageApi.parametres.update({ degagements: section }, { suppressErrorToast: true })
       const relu = res?.data?.degagements ?? section
       setDernierServi(relu)
       setLignes(lignesDepuis(relu))

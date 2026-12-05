@@ -405,6 +405,21 @@ describe('T4-X3-019 — les tables se saisissent en champs lisibles, pas en JSON
     })
   })
 
+  it('Uc/Uv : la source se choisit dans la liste (« Texte cité »), sans mot brut, et le stockage reste le code', async () => {
+    const servie = { dos_isole: { source: 'texte', uc_w_m2k: 15 }, pose_libre: { source: 'texte', uc_w_m2k: 29 } }
+    servirTable({ thermique_par_pose: { valeur: servie, source: 'texte', reference: '' } })
+    rendre()
+    await screen.findByTestId('calx69-ligne-thermique_par_pose')
+    const source = screen.getByTestId('calx69-thermique_par_pose-dos_isole-source')
+    expect(source.tagName).toBe('SELECT')
+    expect(source).toHaveValue('texte')
+    expect(source).toHaveDisplayValue('Texte cité')
+    fireEvent.change(source, { target: { value: 'mesure' } })
+    fireEvent.click(screen.getByTestId('calx69-enregistrer'))
+    await waitFor(() => expect(mocks.putParametres).toHaveBeenCalledTimes(1))
+    expect(mocks.putParametres.mock.calls[0][0].simulation.thermique_par_pose.valeur.dos_isole.source).toBe('mesure')
+  })
+
   it('une table servie se lit en champs remplis ; un aller-retour sans geste renvoie la valeur servie', async () => {
     const servie = { dos_isole: { source: 'texte', uc_w_m2k: 15 }, pose_libre: { source: 'texte', uc_w_m2k: 29, uv_w_m3sk: 0 } }
     servirTable({ thermique_par_pose: { valeur: servie, source: 'texte', reference: '' } })
@@ -1335,6 +1350,8 @@ describe('ACAL561 — retraits par type d’arête', () => {
     await screen.findByTestId('acal561-carte')
     fireEvent.click(screen.getByTestId('acal561-enregistrer'))
     expect(await screen.findByTestId('acal561-erreur-egout')).toHaveTextContent('la source manque')
+    // Dit une fois, sous la ligne : la requête coupe le toast de l'intercepteur.
+    expect(mocks.putParametres.mock.calls[0][1]).toEqual({ suppressErrorToast: true })
   })
 })
 
