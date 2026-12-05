@@ -62,6 +62,8 @@ def _visite_photo(media):
         'commentaire': media.commentaire or '',
         'a_refaire': bool(media.a_refaire),
         'motif_refaire': media.motif_refaire or '',
+        # AVIS150 — « client » : envoyée par le client (pré-visite).
+        'provenance': getattr(media, 'provenance', None) or 'terrain',
         # AVIS44 — la couche d'annotation (``annotation.py``), ``None`` sinon.
         'annotation': media.annotation or None,
     }
@@ -75,7 +77,9 @@ def _visite_etat_slot(declaration, photos):
     """
     if any(photo['a_refaire'] for photo in photos):
         return 'a_refaire'
-    servies = [photo for photo in photos if not photo['a_refaire']]
+    # AVIS150 — une photo du CLIENT (pré-visite) ne remplit jamais le slot.
+    servies = [photo for photo in photos if not photo['a_refaire']
+               and photo.get('provenance') != 'client']
     if len(servies) >= declaration['min_photos']:
         return 'ok'
     return 'manquant'
@@ -1710,7 +1714,9 @@ def releve_pour_calepinage(lead):
         if visites.exists():
             return dict(vide, motif_absence=MOTIF_VISITE_NON_VALIDEE)
         return vide
-    medias = visite.medias.filter(company_id=lead.company_id).order_by('id')
+    # AVIS150 — les photos du client (pré-visite) ne sont pas un relevé.
+    medias = (visite.medias.filter(company_id=lead.company_id)
+              .exclude(provenance='client').order_by('id'))
     releve = {
         'visite_id': visite.id,
         # CIQ604 — la date du feu vert, posée par ``valider_visite`` ; ``None``

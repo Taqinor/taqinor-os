@@ -48,6 +48,7 @@ import VisiteClientDevisPanel from './VisiteClientDevisPanel'
 import VisiteHistoriquePanel from './VisiteHistoriquePanel'
 import VisiteQualificationForm from './VisiteQualificationForm'
 import SignatureClientBloc from './SignatureClientBloc'
+import PreVisitePanel from './PreVisitePanel'
 import { PhotoAnnotee, PhotoAnnotationEditeur } from './PhotoAnnotation'
 import { openPdfBlob, openPdfInGesture } from '../../utils/pdfBlob'
 import { frenchError } from '../../lib/frenchError'
@@ -170,6 +171,12 @@ function SlotTile({
                   className="h-16 w-auto max-w-32 rounded-md border border-border"
                 />
               </button>
+              {/* AVIS150 — envoyée par le client (pré-visite) : ne remplit pas l'emplacement. */}
+              {p.provenance === 'client' && (
+                <span className="pointer-events-none absolute inset-x-0 bottom-0 rounded-b-md bg-foreground/75 text-center text-[10px] text-background">
+                  Client
+                </span>
+              )}
               <button
                 type="button"
                 aria-label={`Supprimer la photo ${p.filename}`}
@@ -617,6 +624,8 @@ export default function VisiteWizardPage() {
         <VisiteClientDevisPanel clientPanel={visite.client_panel} devis={visite.devis} />
         {/* VTA11 — ce que ce client a DÉJÀ eu comme visites, en lecture seule. */}
         <VisiteHistoriquePanel leadId={visite.lead} visiteCouranteId={visite.id} />
+        {/* AVIS150 — pré-visite à distance : lien client + ses photos et réponses. */}
+        <PreVisitePanel visiteId={visite.id} statut={visite.statut} />
 
         <Tabs value={categorieActive} onValueChange={setCategorieActive} className="mt-3" id="visite-sections">
           <TabsList className="flex-wrap">

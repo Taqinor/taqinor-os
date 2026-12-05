@@ -11,6 +11,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import visitesApi from '../../api/visitesApi'
+import PreVisitePanel from './PreVisitePanel'
 import { lireToutesLesPages } from '../../utils/fetchAllPages'
 import calepinageApi from '../../api/calepinageApi'
 import { apiErrorMessage } from '../../lib/apiError'
@@ -159,6 +160,8 @@ function PhotosParCategorie({ checklist, visiteId, modifiable, onChanged }) {
                       onClick={() => setAgrandie({ ...p, slotLibelle: slot.libelle })}
                     >
                       <PhotoAnnotee photo={p} className="h-20 w-auto max-w-40 rounded-md border border-border" />
+                      {/* AVIS150 — photo de pré-visite envoyée par le client. */}
+                      {p.provenance === 'client' && <span className="block text-[10px]">Photo du client</span>}
                     </button>
                   ))}
                 </div>
@@ -546,6 +549,8 @@ function DetailVisite({ visite, onRetour, onChanged, precedente, suivante, onNav
               {visite.qualification ? ligneQualification(visite.qualification) : 'Qualification non renseignée.'}
             </p>
           </Card>
+          {/* AVIS150 — ce que le client a envoyé avant la visite (lecture seule). */}
+          <PreVisitePanel visiteId={visite.id} statut={visite.statut} lectureSeule />
         </div>
       </div>
 
