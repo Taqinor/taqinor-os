@@ -11,15 +11,22 @@
 // « Terminer la visite » (VisiteQualificationForm) : son propre POST, jamais
 // fusionné dans terminer/. Le compte-rendu vers l'historique du lead part AU
 // MOMENT de « Terminer » — une qualification enregistrée après coup n'y
-// serait plus : le premier clic sans qualification NE termine donc PAS (il
-// propose d'abord de l'enregistrer), et « Terminer sans qualification »
-// reste possible d'un second clic assumé.
+// serait plus. AVIS22 : « Terminer » ne vit plus que sur la page « Vérifier
+// avant de terminer » (GOV.UK), qui DIT l'absence de qualification et
+// propose « Terminer sans qualification » d'un clic assumé.
+//
+// AVIS22 — barre basse pilotée par le statut (En route → Arrivé → Vérifier et
+// terminer, ServiceTitan Field), en-tête compact (client, créneau, statut,
+// complétude %) et boutons rapides Appeler / Itinéraire / WhatsApp.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
+import {
+  AlertTriangle, CheckCircle2, Clock, MessageCircle, Navigation, Phone,
+} from 'lucide-react'
 import visitesApi from '../../api/visitesApi'
 import {
   envoyerPhotoVisite, enregistrerRetourTerrain, installerVidageAuPremierPlan,
-  terminerVisite as terminerVisiteFile, EtatSynchro,
+  terminerVisite as terminerVisiteFile, EtatSynchro, pointerJalon, positionAppareil,
 } from '../../features/visites/visitesOffline'
 import PageHeader from '../../components/layout/PageHeader'
 import CameraCapture from '../../features/pwa/CameraCapture'
@@ -31,6 +38,7 @@ import { toast, useConfirmDialog } from '../../ui/confirm'
 import {
   trierCategories, progressionPhotos, titreVisite, estVisitePointEau, estVisiteCi,
   ETAT_SLOT_LABEL, ETAT_SLOT_TONE, STATUT_VISITE_LABEL,
+  libelleCreneau, etapeTerrain, ligneQualification, whatsappUrl, geoUrl, mapsUrl,
 } from './visiteHelpers'
 import VisiteMesuresForm from './VisiteMesuresForm'
 import VisiteClientDevisPanel from './VisiteClientDevisPanel'
@@ -189,9 +197,11 @@ export default function VisiteWizardPage() {
   const [loading, setLoading] = useState(true)
   const [erreur, setErreur] = useState(null)
   const [terminant, setTerminant] = useState(false)
-  // VISITE-QUALIF — armé par un premier clic « Terminer » sans qualification
-  // enregistrée : le clic suivant termine SANS elle, en toute connaissance.
-  const [sansQualifAssume, setSansQualifAssume] = useState(false)
+  // AVIS22 — page « Vérifier avant de terminer » ouverte ; jalons pointés
+  // hors réseau (`{route, arrivee}` = clé de l'op en file) ; jalon en vol.
+  const [verifier, setVerifier] = useState(false)
+  const [jalonsLocaux, setJalonsLocaux] = useState({})
+  const [jalonEnVol, setJalonEnVol] = useState(false)
   const [categorieActive, setCategorieActive] = useState(null)
   // ACVI55 — saisie locale : un rechargement (photo, mesures) ne l'écrase pas.
   const [retour, setRetour] = useState(null)
@@ -249,17 +259,43 @@ export default function VisiteWizardPage() {
     }
   }
 
-  const terminer = async () => {
-    // VISITE-QUALIF — la qualification est son PROPRE POST (jamais fusionné
-    // dans terminer/), mais le retour vers l'historique du lead part ICI :
-    // premier clic sans elle → on arrête et on propose de l'enregistrer ;
-    // le bouton devient « Terminer sans qualification » pour le clic assumé.
-    if (!visite.qualification && !qualifEnFile && !sansQualifAssume) {
-      setSansQualifAssume(true)
-      toast.message('Qualification non enregistrée — enregistrez-la '
-        + 'ci-dessus, ou confirmez « Terminer sans qualification ».')
-      return
+  // AVIS22 — jalons pointés depuis la barre basse (GPS si l'appareil le
+  // donne ; hors réseau : en file, l'écran avance sans inventer d'heure).
+  const progresser = async (etape) => {
+    setJalonEnVol(true)
+    try {
+      const gps = await positionAppareil()
+      const res = await pointerJalon(id, etape === 'route' ? 'demarrer_route' : 'arriver', gps)
+      if (res.queued) {
+        setJalonsLocaux((j) => ({ ...j, [etape]: res.clientOpId }))
+      } else if (res.data) {
+        setVisite(res.data)
+      }
+    } catch {
+      toast.error(etape === 'route'
+        ? 'Impossible d’enregistrer le départ.'
+        : 'Impossible d’enregistrer l’arrivée.')
+    } finally {
+      setJalonEnVol(false)
     }
+  }
+
+  // AVIS22 — « Modifier » de la page Vérifier : retour sur la section visée.
+  const modifier = (cible) => {
+    setVerifier(false)
+    if (cible && cible.startsWith('categorie:')) {
+      setCategorieActive(cible.slice('categorie:'.length))
+    }
+    const idCible = cible?.startsWith('categorie:') ? 'visite-sections' : cible
+    window.requestAnimationFrame?.(() => {
+      document.getElementById(idCible)?.scrollIntoView?.({ block: 'start' })
+    })
+  }
+
+  // AVIS22 — « Terminer » n'existe que sur la page Vérifier : la
+  // qualification manquante y est DITE (le bouton devient « Terminer sans
+  // qualification »), plus de premier clic qui ne fait rien.
+  const terminer = async () => {
     setTerminant(true)
     try {
       await enregistrerRetour()
@@ -269,6 +305,7 @@ export default function VisiteWizardPage() {
         toast.success('Visite terminée sur l’appareil — elle partira au bureau d’études au retour du réseau.')
       } else {
         setVisite(res.data)
+        setVerifier(false)
         toast.success('Visite terminée — envoyée au bureau d’études.')
       }
     } catch (err) {
@@ -290,16 +327,73 @@ export default function VisiteWizardPage() {
   const categories = trierCategories(visite.checklist)
   const { done, total } = progressionPhotos(visite.checklist)
   const lectureSeule = !visite.modifiable
+  const etape = termineeEnFile ? null : etapeTerrain(visite, jalonsLocaux)
+  const complet = !!visite.completude?.complet
+  const manquants = visite.completude?.manquants ?? []
+  const qualifiee = !!(visite.qualification || qualifEnFile)
+  const pourcent = visite.completude?.pourcent
+  const titre = titreVisite(visite)
+  const nomClient = visite.client_panel?.lead_nom || visite.liens?.lead?.nom || ''
+  const cp = visite.client_panel ?? {}
+  const tel = cp.telephone || ''
+  const wa = whatsappUrl(cp.whatsapp || cp.telephone)
+  const itineraire = geoUrl(cp.gps_lat, cp.gps_lng, nomClient) || mapsUrl(cp.gps_lat, cp.gps_lng)
+  const libelleStatut = STATUT_VISITE_LABEL[visite.statut] ?? visite.statut
+  const lienRapide = 'inline-flex min-h-12 flex-1 items-center justify-center gap-1.5 rounded-md border border-border px-3 text-sm font-medium'
 
   return (
-    <div className="page max-w-[820px] pb-24">
+    <div className="page max-w-[820px] pb-28">
       <PageHeader
-        title={titreVisite(visite)}
+        title={titre}
         subtitle={(estVisitePointEau(visite) || estVisiteCi(visite))
-          ? `${visite.client_panel?.lead_nom ?? `Visite #${visite.id}`} — ${STATUT_VISITE_LABEL[visite.statut] ?? visite.statut}`
-          : (STATUT_VISITE_LABEL[visite.statut] ?? visite.statut)}
+          ? `${visite.client_panel?.lead_nom ?? `Visite #${visite.id}`} — ${libelleStatut}`
+          : libelleStatut}
         actions={<Button type="button" variant="ghost" onClick={() => navigate('/visites')}>Retour</Button>}
       />
+
+      {/* AVIS22 — en-tête compact à la ServiceTitan : client, créneau, statut
+          (texte), complétude chiffrée SERVEUR ; boutons rapides au pouce. */}
+      <Card className="mb-3 space-y-2 p-3" data-testid="visite-entete">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            {nomClient && nomClient !== titre && (
+              <p className="truncate text-sm font-medium">{nomClient}</p>
+            )}
+            <p className="flex items-center gap-1 text-sm text-muted-foreground" data-testid="visite-creneau">
+              <Clock size={14} strokeWidth={1.75} aria-hidden="true" className="shrink-0" />
+              <span>
+                {libelleCreneau(visite)}
+                {visite.heure_debut && visite.duree_minutes ? ` (${visite.duree_minutes} min)` : ''}
+              </span>
+            </p>
+          </div>
+          <div className="flex shrink-0 flex-col items-end gap-1">
+            <Badge tone="neutral">{libelleStatut}</Badge>
+            {typeof pourcent === 'number' && (
+              <span className="text-xs font-medium" data-testid="visite-pourcent">{pourcent} % complète</span>
+            )}
+          </div>
+        </div>
+        {(tel || itineraire || wa) && (
+          <div className="flex flex-wrap gap-2">
+            {tel && (
+              <a href={`tel:${tel}`} className={lienRapide}>
+                <Phone size={16} strokeWidth={1.75} aria-hidden="true" />Appeler
+              </a>
+            )}
+            {itineraire && (
+              <a href={itineraire} className={lienRapide}>
+                <Navigation size={16} strokeWidth={1.75} aria-hidden="true" />Itinéraire
+              </a>
+            )}
+            {wa && (
+              <a href={wa} target="_blank" rel="noreferrer" className={lienRapide}>
+                <MessageCircle size={16} strokeWidth={1.75} aria-hidden="true" />WhatsApp
+              </a>
+            )}
+          </div>
+        )}
+      </Card>
 
       {pasAJour && (
         <div role="status" data-testid="visite-pas-a-jour" className="mb-3 flex flex-wrap items-center gap-2">
@@ -314,103 +408,186 @@ export default function VisiteWizardPage() {
         </p>
       )}
 
-      <div className="mb-3">
-        <ChecklistProgress done={done} total={total} noun="photo" />
-      </div>
-
-      <VisiteClientDevisPanel clientPanel={visite.client_panel} devis={visite.devis} />
-      {/* VTA11 — ce que ce client a DÉJÀ eu comme visites, en lecture seule. */}
-      <VisiteHistoriquePanel leadId={visite.lead} visiteCouranteId={visite.id} />
-
-      <Tabs value={categorieActive} onValueChange={setCategorieActive} className="mt-3">
-        <TabsList className="flex-wrap">
-          {categories.map((c) => (
-            <TabsTrigger key={c.categorie} value={c.categorie}>{c.libelle}</TabsTrigger>
-          ))}
-        </TabsList>
-        {categories.map((c) => (
-          // ACVI57 — monté même inactif (patron VX105) : la saisie non enregistrée
-          // survit au changement d'onglet.
-          <TabsContent key={c.categorie} value={c.categorie} forceMount hidden={categorieActive !== c.categorie} className="space-y-3 pt-3">
-            {c.slots.map((slot) => (
-              <SlotTile key={slot.code} visiteId={id} slot={slot} onChanged={recharger} />
-            ))}
-            <VisiteMesuresForm
-              visiteId={id}
-              categorie={c.categorie}
-              libelle={c.libelle}
-              valeurs={visite.mesures?.[c.categorie]}
-              gabarit={visite.gabarit}
-              nonReleves={visite._non_releves}
-              declare={visite.declare?.[c.categorie]}
-              baseUpdatedAt={visite.updated_at}
-              lectureSeule={lectureSeule}
-              onSaved={recharger}
-            />
-            {/* VT11 — calage du toit réaliste : n'a de sens que sur la
-                catégorie toiture, une fois au moins une photo prise. */}
-            {c.categorie === 'toiture' && c.slots.some((s) => s.photos.length > 0) && (
-              <Button type="button" variant="outline" onClick={() => navigate(`/visites/${id}/calage`)}>
-                Calage du toit
+      {/* AVIS22 — page « Vérifier avant de terminer » (GOV.UK) : chaque section,
+          ses manquants SERVEUR et un lien « Modifier ». Le corps de la visite
+          reste MONTÉ (caché) : aucune saisie non enregistrée n'est perdue. */}
+      {verifier && (
+        <section aria-labelledby="visite-verifier-titre" data-testid="visite-verifier" className="space-y-3">
+          <h2 id="visite-verifier-titre" className="text-lg font-semibold">Vérifier avant de terminer</h2>
+          <dl className="divide-y divide-border rounded-lg border border-border">
+            {categories.map((c) => {
+              const siens = manquants.filter((m) => m.categorie === c.categorie)
+              return (
+                <div key={c.categorie} className="flex items-start justify-between gap-3 p-3" data-testid={`verifier-${c.categorie}`}>
+                  <div className="min-w-0">
+                    <dt className="text-sm font-medium">{c.libelle}</dt>
+                    <dd className="mt-0.5 text-sm">
+                      {siens.length === 0 ? (
+                        <span className="inline-flex items-center gap-1">
+                          <CheckCircle2 size={14} strokeWidth={1.75} aria-hidden="true" />Complet
+                        </span>
+                      ) : (
+                        <>
+                          <span className="inline-flex items-center gap-1 font-medium">
+                            <AlertTriangle size={14} strokeWidth={1.75} aria-hidden="true" />
+                            {siens.length} manquant(s)
+                          </span>
+                          <ul className="mt-1 list-disc pl-5 text-muted-foreground">
+                            {siens.map((m, i) => <li key={`${m.type}-${m.code ?? i}`}>{m.libelle}</li>)}
+                          </ul>
+                        </>
+                      )}
+                    </dd>
+                  </div>
+                  <Button
+                    type="button" variant="link" className="min-h-12 shrink-0"
+                    aria-label={`Modifier — ${c.libelle}`}
+                    onClick={() => modifier(`categorie:${c.categorie}`)}
+                  >
+                    Modifier
+                  </Button>
+                </div>
+              )
+            })}
+            <div className="flex items-start justify-between gap-3 p-3" data-testid="verifier-qualification">
+              <div className="min-w-0">
+                <dt className="text-sm font-medium">Qualification client</dt>
+                <dd className="mt-0.5 text-sm">
+                  {visite.qualification
+                    ? ligneQualification(visite.qualification)
+                    : (qualifEnFile ? 'Enregistrée sur l’appareil' : 'Non enregistrée')}
+                </dd>
+              </div>
+              <Button
+                type="button" variant="link" className="min-h-12 shrink-0"
+                aria-label="Modifier — Qualification client"
+                onClick={() => modifier('visite-qualification-ancre')}
+              >
+                Modifier
               </Button>
-            )}
-          </TabsContent>
-        ))}
-      </Tabs>
+            </div>
+            <div className="flex items-start justify-between gap-3 p-3" data-testid="verifier-retour">
+              <div className="min-w-0">
+                <dt className="text-sm font-medium">Retour terrain</dt>
+                <dd className="mt-0.5 whitespace-pre-line text-sm">{(retour ?? '').trim() || 'Vide'}</dd>
+              </div>
+              <Button
+                type="button" variant="link" className="min-h-12 shrink-0"
+                aria-label="Modifier — Retour terrain"
+                onClick={() => modifier('visite-retour-terrain')}
+              >
+                Modifier
+              </Button>
+            </div>
+          </dl>
+          {!qualifiee && (
+            <p role="status" className="text-sm">
+              La qualification client n’est pas enregistrée : le bureau ne saura pas ce que vous avez compris du client.
+            </p>
+          )}
+        </section>
+      )}
 
-      {(visite.completude?.manquants?.length ?? 0) > 0 && (
-        <div role="alert" className="mt-4 rounded-lg border border-warning/30 bg-warning/10 p-3 text-sm" data-testid="visite-manquants">
-          <p className="font-medium">Il manque encore :</p>
-          <ul className="mt-1 list-disc pl-5">
-            {visite.completude.manquants.map((m, i) => (
-              <li key={`${m.type}-${m.categorie}-${m.code ?? i}`}>{m.libelle}</li>
-            ))}
-          </ul>
+      <div hidden={verifier} id="visite-corps">
+        <div className="mb-3">
+          <ChecklistProgress done={done} total={total} noun="photo" />
         </div>
-      )}
 
-      {/* ACVI55 — le SEUL texte qui part en « Retour terrain » sur le lead. */}
-      <Card className="mt-4 p-3">
-        <Label htmlFor="visite-retour-terrain">Retour terrain</Label>
-        <Textarea
-          id="visite-retour-terrain"
-          className="mt-1"
-          value={retour ?? ''}
-          disabled={!['brouillon', 'en_cours', 'a_refaire'].includes(visite.statut)}
-          onChange={(e) => setRetour(e.target.value)}
-          onBlur={() => enregistrerRetour().catch(() => toast.error('Retour terrain non enregistré.'))}
-        />
-        {retourSynchro && (
-          <EtatSynchro
-            className="mt-1"
-            libelle="Retour terrain"
-            {...retourSynchro}
-            onReessayer={retourSynchro.clientOpId
-              ? undefined
-              : () => enregistrerRetour().catch(() => undefined)}
-          />
+        <VisiteClientDevisPanel clientPanel={visite.client_panel} devis={visite.devis} />
+        {/* VTA11 — ce que ce client a DÉJÀ eu comme visites, en lecture seule. */}
+        <VisiteHistoriquePanel leadId={visite.lead} visiteCouranteId={visite.id} />
+
+        <Tabs value={categorieActive} onValueChange={setCategorieActive} className="mt-3" id="visite-sections">
+          <TabsList className="flex-wrap">
+            {categories.map((c) => (
+              <TabsTrigger key={c.categorie} value={c.categorie}>{c.libelle}</TabsTrigger>
+            ))}
+          </TabsList>
+          {categories.map((c) => (
+            // ACVI57 — monté même inactif (patron VX105) : la saisie non enregistrée
+            // survit au changement d'onglet.
+            <TabsContent key={c.categorie} value={c.categorie} forceMount hidden={categorieActive !== c.categorie} className="space-y-3 pt-3">
+              {c.slots.map((slot) => (
+                <SlotTile key={slot.code} visiteId={id} slot={slot} onChanged={recharger} />
+              ))}
+              <VisiteMesuresForm
+                visiteId={id}
+                categorie={c.categorie}
+                libelle={c.libelle}
+                valeurs={visite.mesures?.[c.categorie]}
+                gabarit={visite.gabarit}
+                nonReleves={visite._non_releves}
+                declare={visite.declare?.[c.categorie]}
+                baseUpdatedAt={visite.updated_at}
+                lectureSeule={lectureSeule}
+                onSaved={recharger}
+              />
+              {/* VT11 — calage du toit réaliste : n'a de sens que sur la
+                  catégorie toiture, une fois au moins une photo prise. */}
+              {c.categorie === 'toiture' && c.slots.some((s) => s.photos.length > 0) && (
+                <Button type="button" variant="outline" onClick={() => navigate(`/visites/${id}/calage`)}>
+                  Calage du toit
+                </Button>
+              )}
+            </TabsContent>
+          ))}
+        </Tabs>
+
+        {manquants.length > 0 && (
+          <div role="alert" className="mt-4 rounded-lg border border-warning/30 bg-warning/10 p-3 text-sm" data-testid="visite-manquants">
+            <p className="font-medium">Il manque encore :</p>
+            <ul className="mt-1 list-disc pl-5">
+              {manquants.map((m, i) => (
+                <li key={`${m.type}-${m.categorie}-${m.code ?? i}`}>{m.libelle}</li>
+              ))}
+            </ul>
+          </div>
         )}
-      </Card>
 
-      {/* VISITE-QUALIF — qualification rapide du client, juste avant de
-          terminer. Rendue dans les DEUX modes : formulaire à chips en édition,
-          résumé lecture seule si la visite n'est plus modifiable (validée). */}
-      <VisiteQualificationForm
-        visiteId={id}
-        qualification={visite.qualification}
-        lectureSeule={lectureSeule}
-        onSaved={(_data, meta) => {
-          setSansQualifAssume(false)
-          // AVIS20 — qualification en file : comptée comme faite sur l'appareil.
-          if (meta?.queued) setQualifEnFile(meta.clientOpId)
-          // AVIS21 — et son état de synchro est dit sous le bloc.
-          setQualifSynchro(meta?.queued ? { clientOpId: meta.clientOpId } : { etat: 'envoye' })
-          recharger()
-        }}
-      />
-      {qualifSynchro && (
-        <EtatSynchro className="mb-3" libelle="Qualification" {...qualifSynchro} />
-      )}
+        {/* ACVI55 — le SEUL texte qui part en « Retour terrain » sur le lead. */}
+        <Card className="mt-4 p-3">
+          <Label htmlFor="visite-retour-terrain">Retour terrain</Label>
+          <Textarea
+            id="visite-retour-terrain"
+            className="mt-1"
+            value={retour ?? ''}
+            disabled={!['brouillon', 'en_cours', 'a_refaire'].includes(visite.statut)}
+            onChange={(e) => setRetour(e.target.value)}
+            onBlur={() => enregistrerRetour().catch(() => toast.error('Retour terrain non enregistré.'))}
+          />
+          {retourSynchro && (
+            <EtatSynchro
+              className="mt-1"
+              libelle="Retour terrain"
+              {...retourSynchro}
+              onReessayer={retourSynchro.clientOpId
+                ? undefined
+                : () => enregistrerRetour().catch(() => undefined)}
+            />
+          )}
+        </Card>
+
+        {/* VISITE-QUALIF — qualification rapide du client, juste avant de
+            terminer. Rendue dans les DEUX modes : formulaire à chips en édition,
+            résumé lecture seule si la visite n'est plus modifiable (validée). */}
+        <div id="visite-qualification-ancre">
+          <VisiteQualificationForm
+            visiteId={id}
+            qualification={visite.qualification}
+            lectureSeule={lectureSeule}
+            onSaved={(_data, meta) => {
+              // AVIS20 — qualification en file : comptée comme faite sur l'appareil.
+              if (meta?.queued) setQualifEnFile(meta.clientOpId)
+              // AVIS21 — et son état de synchro est dit sous le bloc.
+              setQualifSynchro(meta?.queued ? { clientOpId: meta.clientOpId } : { etat: 'envoye' })
+              recharger()
+            }}
+          />
+        </div>
+        {qualifSynchro && (
+          <EtatSynchro className="mb-3" libelle="Qualification" {...qualifSynchro} />
+        )}
+      </div>
 
       {!lectureSeule && termineeEnFile && (
         <div
@@ -421,27 +598,62 @@ export default function VisiteWizardPage() {
           <EtatSynchro libelle="Terminer" clientOpId={termineeEnFile} />
         </div>
       )}
-      {!lectureSeule && !termineeEnFile && (
-        // Rejeu CSV11 (390 px) : la barre d'onglets de l'app (`--z-sticky`) peinte
-        // par-dessus avalait « Terminer la visite » — l'action prime (même cran
-        // que `.gen-actions-sticky`, MB6).
+      {!lectureSeule && etape && (
+        // AVIS22 — barre basse PILOTÉE PAR LE STATUT (ServiceTitan Field) :
+        // En route → Arrivé → Vérifier et terminer, action principale ≥ 56 px.
+        // Rejeu CSV11 (390 px) : la barre d'onglets de l'app (`--z-sticky`)
+        // peinte par-dessus avalait l'action — elle prime (cran `.gen-actions-sticky`, MB6).
         <div
-          className="fixed inset-x-0 bottom-0 z-[var(--z-sticky-raised)] border-t border-border bg-background p-3"
+          className="fixed inset-x-0 bottom-0 z-[var(--z-sticky-raised)] space-y-2 border-t border-border bg-background p-3"
           data-testid="visite-barre-terminer"
+          data-etape={verifier ? 'verifier' : etape}
         >
-          <Button
-            type="button" className="w-full"
-            disabled={!visite.completude?.complet || terminant}
-            onClick={terminer}
-          >
-            {(() => {
-              if (!visite.completude?.complet) return 'Il manque des éléments'
-              if (!visite.qualification && !qualifEnFile && sansQualifAssume) {
-                return 'Terminer sans qualification'
-              }
-              return 'Terminer la visite'
-            })()}
-          </Button>
+          {(jalonsLocaux.route || jalonsLocaux.arrivee) && (
+            <div className="flex flex-col gap-1">
+              {jalonsLocaux.route && <EtatSynchro libelle="Départ" clientOpId={jalonsLocaux.route} />}
+              {jalonsLocaux.arrivee && <EtatSynchro libelle="Arrivée" clientOpId={jalonsLocaux.arrivee} />}
+            </div>
+          )}
+          {verifier ? (
+            <div className="flex gap-2">
+              <Button type="button" variant="outline" className="min-h-14" onClick={() => setVerifier(false)}>
+                Revenir à la visite
+              </Button>
+              <Button
+                type="button" className="min-h-14 flex-1"
+                disabled={!complet || terminant}
+                onClick={terminer}
+              >
+                {qualifiee ? 'Terminer la visite' : 'Terminer sans qualification'}
+              </Button>
+            </div>
+          ) : etape === 'route' ? (
+            <div className="flex gap-2">
+              <Button type="button" className="min-h-14 flex-1" disabled={jalonEnVol} onClick={() => progresser('route')}>
+                En route
+              </Button>
+              <Button type="button" variant="outline" className="min-h-14" disabled={jalonEnVol} onClick={() => progresser('arrivee')}>
+                Déjà sur place
+              </Button>
+            </div>
+          ) : etape === 'arrivee' ? (
+            <Button type="button" className="min-h-14 w-full" disabled={jalonEnVol} onClick={() => progresser('arrivee')}>
+              Arrivé
+            </Button>
+          ) : complet ? (
+            <Button type="button" className="min-h-14 w-full" onClick={() => setVerifier(true)}>
+              Vérifier et terminer
+            </Button>
+          ) : (
+            <div className="flex gap-2">
+              <Button type="button" className="min-h-14 flex-1" disabled>
+                Il manque des éléments
+              </Button>
+              <Button type="button" variant="outline" className="min-h-14" onClick={() => setVerifier(true)}>
+                Voir ce qui manque
+              </Button>
+            </div>
+          )}
         </div>
       )}
     </div>
