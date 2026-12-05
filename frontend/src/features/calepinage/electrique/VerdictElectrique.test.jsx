@@ -30,6 +30,9 @@
         l'onglet RESPONSABLE, nommé par le registre `atelier/onglets.js`. */
 import { describe, it, expect, vi, beforeEach, afterEach, onTestFinished } from 'vitest'
 import { render, screen, cleanup, fireEvent, waitFor, within, act } from '@testing-library/react'
+import process from 'node:process'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { exempleContrat } from '../../../test/fixtures/contractSamples'
 import { MemoryRouter, Route, Routes, useLocation, useSearchParams } from 'react-router-dom'
 
@@ -1501,6 +1504,13 @@ describe('EtapeElectrique — étape guidée de la coque (maquette Électrique)'
     fireEvent.click(within(carte).getByRole('button', { name: 'Raccorder automatiquement' }))
     expect(await screen.findByTestId('cal-elec-onduleur')).toBeTruthy()
     expect(screen.queryByTestId('cal234-ecran')).toBeNull()
+  })
+
+  it('lot 20 — la bulle « à revoir » de la barre et la pastille d’état (#rp9-status) s’empilent, ne se superposent pas', () => {
+    const css = readFileSync(resolve(process.cwd(), 'src/styles/calepinage/56-coque-responsive.css'), 'utf8')
+    const regle = css.match(/[^{}]*\[data-etape='electrique'\]:has\(\.cel-barre-message\)[^{}]*\.cal-coque-statut[^{}]*\{[^}]*\}/)
+    expect(regle, 'règle d’empilement de la pastille au-dessus de la bulle').not.toBeNull()
+    expect(regle[0]).toMatch(/bottom:\s*calc\(/)
   })
 
   it('ACAL1317 — après un geste sur l’onduleur, l’ANCIENNE longueur n’est pas montrée tant que l’atelier n’est pas enregistré et relu', async () => {
