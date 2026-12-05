@@ -28,7 +28,7 @@ import { type Ctx } from './context';
 import { panDeTest, ctxMinimal } from './harnaisAtelier';
 import { type AreaRecord } from './types';
 import { creerCoucheElectrique } from './electrique3d';
-import { basculerSensDePose, reposerSensDuPan } from './orientationDocument'; // lot 21
+import { basculerSensDePose, changerSensSiPermis, reposerSensDuPan, SENS_NON_CHANGE } from './orientationDocument'; // lot 21
 
 const zone = panDeTest;
 
@@ -781,6 +781,18 @@ describe('Lot 21 — le sens de pose choisi suit son pan', () => {
     expect(ctx.sel.orient).toBe('portrait');
     basculerSensDePose(ctx, 'auto');
     expect('orientationChoisie' in ctx.areas[0]).toBe(false);
+  });
+
+  it('refus de la confirmation : sens inchangé et message dit sur la ligne d’état ; accord : sens changé, rien dit', () => {
+    const ctx = sens([zone('A', { roofType: 'flat' })]);
+    const dit: string[] = [];
+    expect(changerSensSiPermis(ctx, 'portrait', () => false, (m) => dit.push(m))).toBe(false);
+    expect(dit).toEqual([SENS_NON_CHANGE]);
+    expect(SENS_NON_CHANGE).toBe('Orientation non changée : vous avez gardé votre placement manuel.');
+    expect(ctx.pinned.has('orient')).toBe(false);
+    expect(changerSensSiPermis(ctx, 'portrait', () => true, (m) => dit.push(m))).toBe(true);
+    expect(dit).toHaveLength(1);
+    expect(ctx.sel.orient).toBe('portrait');
   });
 
   it('toit en pente : le verrou de pose du pan revient avec lui, jamais celui du pan précédent', () => {

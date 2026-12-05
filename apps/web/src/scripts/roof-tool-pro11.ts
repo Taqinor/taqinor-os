@@ -247,7 +247,7 @@ import { majBadgesReco } from './roofPro11/recoBadges'; // ACAL562
 import { poserRetraitsPuisRecalculer } from './roofPro11/fermetureDuPan'; // ACAL562
 import { ensureMixedOrientChip } from './roofPro11/puceMixte'; // PV62
 import { marquerSensDePose } from './roofPro11/orientationOmbre'; // lot 20 — « Au mieux » reste le choix enfoncé
-import { basculerSensDePose, reposerSensDuPan } from './roofPro11/orientationDocument'; // lot 21
+import { changerSensSiPermis, reposerSensDuPan } from './roofPro11/orientationDocument'; // lot 21
 
 let booted = false;
 
@@ -3495,8 +3495,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
 
   document.querySelectorAll<HTMLButtonElement>('[data-orient]').forEach((b) => {
     b.addEventListener('click', () => {
-      if (!axisChangeAllowed()) return; // PV28
-      basculerSensDePose(ctx, b.dataset.orient as OrientMode); // W35 — « Auto » ou re-clic → AUTO ; lot 21 — mémorisé sur le pan
+      if (!changerSensSiPermis(ctx, b.dataset.orient as OrientMode, axisChangeAllowed, setStatus)) return; // PV28 ; W35 « Auto »/re-clic → AUTO ; lot 21 mémorisé sur le pan, refus dit à l'écran
       renderActive();
     });
   });

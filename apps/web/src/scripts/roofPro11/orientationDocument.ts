@@ -73,3 +73,20 @@ export function basculerSensDePose(ctx: EtatSens, o: OrientMode): void {
   }
   memoriserSensDuPan(ctx.activeArea(), ctx);
 }
+
+/** Lot 21 — message VISIBLE (ligne d'état) quand l'utilisateur refuse de perdre son placement manuel en changeant le sens. */
+export const SENS_NON_CHANGE = 'Orientation non changée : vous avez gardé votre placement manuel.';
+
+/**
+ * Lot 21 — clic sur une puce de sens : demande d'abord (`permis`), puis bascule. Un refus laisse
+ * tout intact et le DIT sur la ligne d'état visible (la note du panneau de disposition est masquée).
+ * Renvoie true si le sens a changé.
+ */
+export function changerSensSiPermis(ctx: EtatSens, o: OrientMode, permis: () => boolean, dire: (msg: string) => void): boolean {
+  if (!permis()) {
+    dire(SENS_NON_CHANGE);
+    return false;
+  }
+  basculerSensDePose(ctx, o);
+  return true;
+}
