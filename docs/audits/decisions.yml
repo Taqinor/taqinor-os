@@ -6699,7 +6699,7 @@ decisions:
     reponse: maquette
     date: "2026-12-05"
     source: "fondateur, 05/12/2026 (« garde la maquette pour les deux ») ; constat de la relecture docs/audits/l5-calepinage/lot11/verification-preuves-lot12-k.md"
-    taches: [ACAL1727, ACAL1958]
+    taches: [ACAL1727, ACAL1958, ACAL1803, ACAL1986]
   - id: D-ACAL-180
     question: "Dans l'atelier, « Enregistrer le calepinage » est visible dès l'ouverture d'un calepinage déjà enregistré (34 commandes pour un plafond de 33). Le garder ou le masquer ?"
     options:
