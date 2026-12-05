@@ -1816,11 +1816,12 @@ class EchellePlancherVenduTests(SimpleTestCase):
 
     def test_le_toit_trop_petit_plafonne_et_le_dit(self):
         """(d) le toit mesuré tient 18 panneaux, la banque en demande 25 :
-        palier montré à 18, ne se remplit pas, ``toit_accueille`` faux, puis
-        l'échelle s'arrête."""
+        palier montré à 18, ne se remplit pas, ``toit_accueille`` faux ; les
+        tailles suivantes restent montrées, grisées, jusqu'à 8 (05/12/2026)."""
         echelle = paliers_plancher_vendu.echelle_plancher_vendu(self._ctx(
             {4.6: 12, 9.2: 25, 13.8: 30}, contenance=18, max_champ=18))
-        self.assertEqual(len(echelle), 2)
+        self.assertEqual(len(echelle), 3)
+        self.assertFalse(echelle[2]['remplissage_ok'])
         plafonne = echelle[1]
         self.assertEqual(plafonne['nb_panneaux'], 18)
         self.assertEqual(plafonne['panneaux_ajoutes'], 2)

@@ -844,6 +844,7 @@ def _echelle_paliers_batterie(devis, plancher_vendu=False, ttc_offert=None):
     from apps.ventes.horaire.batterie_lignes import (
         # L-DECH — SOURCE UNIQUE des bornes de puissance batterie.
         puissances_batterie_des_lignes,
+        rendement_kwargs_du_devis,  # 05/12/2026 : le rendement de la fiche, comme l'étude
     )
     from apps.ventes.domain.etudes import entrees_dimensionnement_du_devis
     from apps.ventes.domain.etape_composer import (
@@ -961,8 +962,9 @@ def _echelle_paliers_batterie(devis, plancher_vendu=False, ttc_offert=None):
     if not cibles:
         return []
 
-    etude_kwargs = dict(kwargs_moteur_de_l_etude(entrees, devis),
-                        conso_kwh_mensuelles=conso)  # RSIZ7 : + ombrage ; angle rangé (03/12/2026)
+    # RSIZ7 : + ombrage ; angle rangé (03/12/2026)
+    etude_kwargs = dict(kwargs_moteur_de_l_etude(entrees, devis), conso_kwh_mensuelles=conso,
+                        **rendement_kwargs_du_devis(devis))
 
     sondes = {}
 

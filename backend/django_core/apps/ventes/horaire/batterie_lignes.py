@@ -185,6 +185,8 @@ def banque_batterie_du_devis(devis, option='avec'):
                                 if puissances.get('ond_decharge_kw') else None),
             'ond_charge_kw': (float(puissances['ond_charge_kw'])
                               if puissances.get('ond_charge_kw') else None),
+            # 05/12/2026 — ``rendement`` / ``rendement_source`` de la fiche (couverture = étude).
+            **{cle.replace('batterie_', ''): v for cle, v in rendement_kwargs_du_devis(devis).items()},
         }
     except Exception:  # noqa: BLE001 — lignes illisibles ⇒ pas de banque (D-ENF22-BLE001)
         logger.warning('banque batterie illisible', exc_info=True)
@@ -402,6 +404,13 @@ def rendement_batterie_des_lignes(lignes, roles=None):
         logger.warning('rendement batterie illisible', exc_info=True)
         return {'rendement': None, 'source': RENDEMENT_SOURCE_HYPOTHESE}
     return resultat
+
+
+def rendement_kwargs_du_devis(devis):
+    """Les arguments ``batterie_rendement`` / ``batterie_rendement_source`` du moteur horaire pour
+    ce devis (05/12/2026 : paliers et couverture au rendement de la fiche, comme l'étude)."""
+    rdt = rendement_batterie_du_devis(devis) or {}
+    return {'batterie_rendement': rdt.get('rendement'), 'batterie_rendement_source': rdt.get('source')}
 
 
 def rendement_batterie_du_devis(devis):
