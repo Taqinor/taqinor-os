@@ -1,0 +1,17 @@
+# ALEC16-sql-module-portee
+[acc_tech] SELECT reference FROM ventes_facture
+    -> REFUS(RefusDeDroit) Table ventes_facture : droit du module ventes manquant — lecture refusee.
+[acc_tech] SELECT reference FROM installations_installation
+    -> REFUS(RefusDeDroit) Portee restreinte : lecture refusee (utilisez l'ecran). Ces donnees se lisent par les outi
+[acc_commercial] SELECT reference FROM ventes_devis
+    -> REFUS(RefusDeDroit) Portee restreinte : lecture refusee (utilisez l'ecran). Ces donnees se lisent par les outi
+[acc_directeur] SELECT reference FROM ventes_facture
+    -> OK  company_id=2 present=True
+[acc_directeur] SELECT reference FROM ventes_devis
+    -> OK  company_id=2 present=True
+[acc_directeur] SELECT reference FROM installations_installation
+    -> OK  company_id=2 present=True
+[sans permissions] SELECT reference FROM ventes_devis
+    -> OK  company_id=2 present=True
+# droits derives (prix_achat_voir, client_pii_voir): {"acc_directeur": [true, true], "acc_commercial": [false, true], "acc_tech": [false, true], "acc_comresp": [false, true]}
+# permissions lues par GET auth/me/ sur la pile (comptes acc_*); fonction reelle svc._validate_and_secure du depot (tete), company_id=2

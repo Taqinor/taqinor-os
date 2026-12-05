@@ -1,0 +1,15 @@
+
+pieces jointes existantes societe A avant = 31 | deja marquees importees = 0
+objet MinIO stocke : {'file_key': 'attachments/2/6a3a9aed8d704a2f8467b70971593fb6.pdf', 'filename': 'ACEL61_piece.pdf', 'size': 42, 'mime': 'application/pdf'} None
+LUNDI 1 : import_attachments(company=A) -> {'documents': 1, 'liens': 0, 'skipped': 31}
+  Document importe 446 ACEL61_piece.pdf | marqueur PieceJointeImportee 1 document = 446
+  purge definitive : Document existe encore ? False | DocumentVersion ? False
+  marqueur apres purge : present, document = None
+  piece jointe d origine intacte : True | objet MinIO relu : b'%PDF-1.4 ACEL61 cont'
+LUNDI 2 : avant -> Document A = 56  DocumentVersion A = 58 | pieces jointes A = 33
+  import_attachments(company=A) -> {'documents': 0, 'liens': 0, 'skipped': 33}
+  ged.migrer_pieces_jointes (tache, toutes societes actives [2, 4, 6, 6915] ) -> {'documents': 0, 'liens': 0, 'skipped': 33}
+  apres -> Document A = 56  DocumentVersion A = 58
+  Document recree pour ACEL61_piece ? False | pour ACEL61_lead ? False
+  pieces jointes d origine intactes : 2 / 2 ; objet MinIO att1 : True
+  marqueurs : [{'attachment_id': 163, 'document_id': None}]

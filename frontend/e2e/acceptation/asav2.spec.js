@@ -66,7 +66,7 @@ async function choisir(page, declencheur, option) {
 }
 
 // ── ASAV115 : le balayage SLA retient l'échéance horodatée dépassée le jour même ────────────
-etape('P115.1', ['ASAV115'], async () => {
+etape('P115.1', ['ASAV115'], async ({ page }) => {
   const r = py(`
 import json
 from datetime import timedelta
@@ -114,6 +114,8 @@ print('@@JSON@@' + json.dumps({'p1': p1, 'p2': p2}))
   expect(r.p1.depasse, '1er passage : ticket en retard signalé le jour même').toEqual({ sla_breach: true, notifs: 1 })
   expect(r.p1.futur, 'échéance future : rien').toEqual({ sla_breach: false, notifs: 0 })
   expect(r.p2, '2e passage : idempotent').toEqual(r.p1)
+  await page.goto('/sav') // capture : file SAV après le balayage
+  await expect(page.getByRole('heading').first()).toBeVisible({ timeout: 30_000 })
 })
 
 // ── ASAV116 : « sans référence » sur la vue parc ───────────────────────────────────────────
@@ -309,6 +311,8 @@ print('@@JSON@@' + json.dumps({'company': co.pk, 'slug': co.slug, 'violations_to
   mkdirSync(dossier, { recursive: true })
   writeFileSync(join(dossier, 'ACCEPTATION-ASAV-audit_coherence.json'), `${JSON.stringify(sortie, null, 2)}
 `, 'utf8')
+  await page.goto('/sav') // capture : écran jugé (posée AVANT les assertions)
+  await expect(page.getByRole('heading').first()).toBeVisible({ timeout: 30_000 })
   console.log(`[audit_coherence] société ${sortie.slug} — contrôlés ${JSON.stringify(sortie.checked)} — total ${sortie.violations_total} (hors rejeu) — du rejeu ${sortie.violations_documents_du_rejeu.length} — ${JSON.stringify(sortie.par_regle)}`)
   expect(sortie.violations_documents_du_rejeu, 'aucune violation sur les documents du rejeu').toEqual([])
   suivi.verifie(10)

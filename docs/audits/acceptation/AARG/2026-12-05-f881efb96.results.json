@@ -1,0 +1,334 @@
+{
+  "sha": "f881efb96c986d0072b2a41a836e260ef4c314ff",
+  "date": "2026-12-05",
+  "groupe": "AARG",
+  "verdict": "PASS",
+  "couvre": [
+    "AARG1",
+    "AARG2",
+    "AARG4",
+    "AARG5",
+    "AARG6",
+    "AARG7",
+    "AARG8",
+    "AARG9",
+    "AARG11",
+    "AARG12",
+    "AARG13",
+    "AARG14",
+    "AARG15",
+    "AARG24",
+    "AARG25",
+    "AARG27",
+    "AARG28",
+    "AARG33",
+    "AARG37",
+    "AARG49",
+    "AARG53",
+    "AARG55",
+    "AARG56",
+    "AARG57",
+    "AARG58",
+    "AARG65",
+    "AARG66",
+    "AARG50"
+  ],
+  "couvre_avec_ecart": [],
+  "etapes": [
+    {
+      "id": "AARG-sonde-pa4",
+      "taches": [
+        "AARG50"
+      ],
+      "verdict": "PASS",
+      "base_verdict": null,
+      "corps": "PASS",
+      "trace": "docs/audits/acceptation/AARG/traces/2026-12-05/00-sonde-parcours-PA4.txt",
+      "oracles": {
+        "1": "NA",
+        "2": "NA",
+        "3": "NA",
+        "4": "NA",
+        "5": "NA",
+        "6": "NA",
+        "7": "NA",
+        "8": "NA",
+        "9": "NA",
+        "10": "NA"
+      }
+    },
+    {
+      "id": "AARG-nominal-bc-facture",
+      "taches": [
+        "AARG50"
+      ],
+      "verdict": "PASS",
+      "base_verdict": null,
+      "corps": "PASS",
+      "trace": "docs/audits/acceptation/AARG/traces/2026-12-05/01-nominal-bc-facture.txt",
+      "oracles": {
+        "1": "NA",
+        "2": "NA",
+        "3": "NA",
+        "4": "NA",
+        "5": "NA",
+        "6": "NA",
+        "7": "NA",
+        "8": "NA",
+        "9": "NA",
+        "10": "NA"
+      }
+    },
+    {
+      "id": "AARG-nominal-acompte-tranches",
+      "taches": [
+        "AARG50"
+      ],
+      "verdict": "PASS",
+      "base_verdict": null,
+      "corps": "PASS",
+      "trace": "docs/audits/acceptation/AARG/traces/2026-12-05/02-nominal-acompte-tranches.txt",
+      "oracles": {
+        "1": "NA",
+        "2": "NA",
+        "3": "NA",
+        "4": "NA",
+        "5": "NA",
+        "6": "NA",
+        "7": "NA",
+        "8": "NA",
+        "9": "NA",
+        "10": "NA"
+      }
+    },
+    {
+      "id": "AARG-sondes-aarg",
+      "taches": [
+        "AARG1",
+        "AARG2",
+        "AARG4",
+        "AARG5",
+        "AARG6",
+        "AARG7",
+        "AARG12",
+        "AARG13",
+        "AARG14",
+        "AARG27",
+        "AARG24",
+        "AARG55"
+      ],
+      "verdict": "PASS",
+      "base_verdict": null,
+      "corps": "PASS",
+      "trace": "docs/audits/acceptation/AARG/traces/2026-12-05/03-sondes-AARG.txt",
+      "oracles": {
+        "1": "NA",
+        "2": "NA",
+        "3": "NA",
+        "4": "NA",
+        "5": "NA",
+        "6": "NA",
+        "7": "NA",
+        "8": "NA",
+        "9": "NA",
+        "10": "NA"
+      }
+    },
+    {
+      "id": "AARG-F1-sans-encaisser",
+      "taches": [
+        "AARG7",
+        "AARG8",
+        "AARG9",
+        "AARG11"
+      ],
+      "verdict": "PASS",
+      "base_verdict": null,
+      "corps": "PASS",
+      "trace": "docs/audits/acceptation/AARG/traces/2026-12-05/10-famille1-sans-encaisser.txt",
+      "oracles": {
+        "1": "NA",
+        "2": "NA",
+        "3": "NA",
+        "4": "NA",
+        "5": "NA",
+        "6": "NA",
+        "7": "NA",
+        "8": "NA",
+        "9": "NA",
+        "10": "NA"
+      }
+    },
+    {
+      "id": "AARG-F2-lectures-portee",
+      "taches": [
+        "AARG12",
+        "AARG13",
+        "AARG65",
+        "AARG66"
+      ],
+      "verdict": "PASS",
+      "base_verdict": null,
+      "corps": "PASS",
+      "trace": "docs/audits/acceptation/AARG/traces/2026-12-05/11-famille2-lectures-portee.txt",
+      "oracles": {
+        "1": "NA",
+        "2": "NA",
+        "3": "NA",
+        "4": "NA",
+        "5": "NA",
+        "6": "NA",
+        "7": "NA",
+        "8": "NA",
+        "9": "NA",
+        "10": "NA"
+      }
+    },
+    {
+      "id": "AARG-F3-overrides",
+      "taches": [
+        "AARG14",
+        "AARG15"
+      ],
+      "verdict": "PASS",
+      "base_verdict": null,
+      "corps": "PASS",
+      "trace": "docs/audits/acceptation/AARG/traces/2026-12-05/12-famille3-overrides-commercial.txt",
+      "oracles": {
+        "1": "NA",
+        "2": "NA",
+        "3": "NA",
+        "4": "NA",
+        "5": "NA",
+        "6": "NA",
+        "7": "NA",
+        "8": "NA",
+        "9": "NA",
+        "10": "NA"
+      }
+    },
+    {
+      "id": "AARG-F4-avoirs-ras-groupe-releve",
+      "taches": [
+        "AARG1",
+        "AARG2",
+        "AARG37",
+        "AARG4",
+        "AARG5",
+        "AARG6",
+        "AARG33"
+      ],
+      "verdict": "PASS",
+      "base_verdict": null,
+      "corps": "PASS",
+      "trace": "docs/audits/acceptation/AARG/traces/2026-12-05/13-famille4-avoirs-ras-groupe-releve.txt",
+      "oracles": {
+        "1": "NA",
+        "2": "NA",
+        "3": "NA",
+        "4": "NA",
+        "5": "NA",
+        "6": "NA",
+        "7": "NA",
+        "8": "NA",
+        "9": "NA",
+        "10": "NA"
+      }
+    },
+    {
+      "id": "AARG-F5-patch-figes",
+      "taches": [
+        "AARG28",
+        "AARG49",
+        "AARG56"
+      ],
+      "verdict": "PASS",
+      "base_verdict": null,
+      "corps": "PASS",
+      "trace": "docs/audits/acceptation/AARG/traces/2026-12-05/14-famille5-patch-figes.txt",
+      "oracles": {
+        "1": "NA",
+        "2": "NA",
+        "3": "NA",
+        "4": "NA",
+        "5": "NA",
+        "6": "NA",
+        "7": "NA",
+        "8": "NA",
+        "9": "NA",
+        "10": "NA"
+      }
+    },
+    {
+      "id": "AARG-F6-nd-rejet-escompte",
+      "taches": [
+        "AARG53",
+        "AARG55",
+        "AARG57"
+      ],
+      "verdict": "PASS",
+      "base_verdict": null,
+      "corps": "PASS",
+      "trace": "docs/audits/acceptation/AARG/traces/2026-12-05/15-famille6-nd-rejet-escompte.txt",
+      "oracles": {
+        "1": "NA",
+        "2": "NA",
+        "3": "NA",
+        "4": "NA",
+        "5": "NA",
+        "6": "NA",
+        "7": "NA",
+        "8": "NA",
+        "9": "NA",
+        "10": "NA"
+      }
+    },
+    {
+      "id": "AARG-F7-mail-pdf-ubl",
+      "taches": [
+        "AARG24",
+        "AARG25",
+        "AARG27",
+        "AARG58"
+      ],
+      "verdict": "PASS",
+      "base_verdict": null,
+      "corps": "PASS",
+      "trace": "docs/audits/acceptation/AARG/traces/2026-12-05/16-famille7-mail-relance-pdf-ubl-ice.txt",
+      "oracles": {
+        "1": "NA",
+        "2": "NA",
+        "3": "NA",
+        "4": "NA",
+        "5": "NA",
+        "6": "NA",
+        "7": "NA",
+        "8": "NA",
+        "9": "NA",
+        "10": "NA"
+      }
+    },
+    {
+      "id": "AARG-audit-coherence",
+      "taches": [
+        "AARG50"
+      ],
+      "verdict": "PASS",
+      "base_verdict": null,
+      "corps": "PASS",
+      "trace": "docs/audits/acceptation/AARG/traces/2026-12-05/20-audit-coherence.txt",
+      "oracles": {
+        "1": "NA",
+        "2": "NA",
+        "3": "NA",
+        "4": "NA",
+        "5": "NA",
+        "6": "NA",
+        "7": "NA",
+        "8": "NA",
+        "9": "NA",
+        "10": "NA"
+      }
+    }
+  ]
+}

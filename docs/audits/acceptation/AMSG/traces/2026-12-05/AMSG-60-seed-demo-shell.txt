@@ -1,0 +1,14 @@
+Python 3.11.11 (main, Apr  8 2025, 01:39:46) [GCC 12.2.0] on linux
+Type "help", "copyright", "credits" or "license" for more information.
+(InteractiveConsole)
+>>> 
+now exiting InteractiveConsole...
+nnu (demo_admin/demo_resp). Relancez avec --force si vous êtes certai
+--- garde 2 (lecture seule) : refus_societe_non_demo(slug) = "Refus : la société « taqinor-demo » n'est pas une société de démonstration (Company.est_demo=False). Les commandes et l'assistant de démonstration ne touchent QUE les sociétés est_demo=True."
+(seed reel et retournement de est_demo NON rejoues : societe partagee avec les autres rejoueurs)
+--- domaines e-mail des fiches de la societe demo
+Client {'gmail.com': 2, '(vide)': 164, 'menara.ma': 1, 'outlook.com': 1, 'example.test': 47, 'yahoo.fr': 1, 'example.invalid': 129, 'acceptation.test': 1, 'exemple.invalid': 3, 'example.com': 3, 'acc-demo.org': 5}
+Fournisseur {'sunpro.ma': 1, 'electra.ma': 1, '(vide)': 5, 'acc-demo.org': 1}
+Lead {'example.invalid': 82, '(vide)': 222, 'acc-demo.org': 2, 'example.test': 44, 'acceptation.test': 2}
+Clients du seed: [('Alaoui', 'k.alaoui@gmail.com', '+212 6 61 11 22 33'), ('Bennani', 's.bennani@menara.ma', '+212 6 62 22 33 44'), ('Tazi', 'omar.tazi@outlook.com', '+212 6 63 33 44 55'), ('Chraibi', 'fz.chraibi@gmail.com', '+212 6 64 44 55 66'), ('Berrada', 'y.berrada@yahoo.fr', '+212 6 65 55 66 77')]
+Fournisseurs du seed: []

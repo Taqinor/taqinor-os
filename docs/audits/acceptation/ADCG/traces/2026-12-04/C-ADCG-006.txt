@@ -1,0 +1,4 @@
+{
+ "repro": false,
+ "observe": "lot frontend+backend : rc auto=1, rc manuel=127 ; build frontend auto=True, manuel=False ; restart django_core auto=True, manuel=False ; étapes du manuel absentes de l'auto : []"
+}

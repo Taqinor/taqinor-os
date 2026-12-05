@@ -41,6 +41,8 @@ MOTEUR_SIMULATION = 'moteur_simulation'
 #: Fondateur 04/12/2026 (D1) — le job d'écrêtage de l'onduleur vendu
 #: (``domain/ecretage_onduleur.calculer_et_ranger``).
 MOTEUR_ECRETAGE = 'moteur_ecretage'
+#: Fondateur 05/12/2026 — la commande ``comparer_pose`` (``domain/comparaison_pose``).
+MOTEUR_COMPARAISON_POSE = 'moteur_comparaison_pose'
 #: Le calepinage 3D (``build_devis_from_layout`` / ``sync_devis_from_layout``).
 CALEPINAGE = 'calepinage'
 #: La création automatique depuis un lead (``services.build_devis_auto``).
@@ -238,6 +240,11 @@ SCHEMA = {
                               'avec son empreinte : lu par la page client '
                               '(`public/payload_onduleur.py`) et l’échelle '
                               'des batteries (D2).'),
+    'comparaison_pose': _cle((dict,), MOTEUR_COMPARAISON_POSE, DERIVEE,
+                             'Fondateur 05/12/2026 — panneaux × inclinaison '
+                             'comparés (rendements de la pose réelle, TTC '
+                             'd’un panneau) avec leur empreinte : lu par la '
+                             'page client (`public/payload_comparaison_pose.py`).'),
     'puissance_kwc': _cle((int, float), CALEPINAGE, DERIVEE,
                           'QJR63 lui donne UN propriétaire : le registre, '
                           'sinon la dérivation depuis les LIGNES.'),

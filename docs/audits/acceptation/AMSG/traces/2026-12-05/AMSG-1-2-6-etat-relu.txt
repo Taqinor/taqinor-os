@@ -1,0 +1,16 @@
+ok 4517 QuestionnaireLien= 1 notes_lien_questionnaire= 1 acts_total= 1 stage= NEW ne_plus_contacter= False
+oppose 4518 QuestionnaireLien= 0 notes_lien_questionnaire= 0 acts_total= 0 stage= NEW ne_plus_contacter= True
+perdu 4519 QuestionnaireLien= 0 notes_lien_questionnaire= 0 acts_total= 0 stage= NEW ne_plus_contacter= False
+archive 4520 QuestionnaireLien= 0 notes_lien_questionnaire= 0 acts_total= 0 stage= NEW ne_plus_contacter= False
+devis_brouillon statut= brouillon date_envoi= None
+RelanceEtape lead_ok= 0
+AuditLog whatsapp (lead ok)= 1
+AuditLog fields ['id', 'company', 'user', 'actor_username', 'action', 'content_type', 'object_id', 'object_repr', 'detail', 'changes', 'prev_hash', 'entry_hash', 'via_portail', 'timestamp']
+AuditLog 23604 login   Connexion 2026-12-05 00:24:58.468935+00:00
+AuditLog 23603 update acc_directeur 7646  2026-12-05 00:24:58.372065+00:00
+AuditLog 23602 login   Connexion 2026-12-05 00:24:56.389827+00:00
+AuditLog 23601 update acc_admin 7647  2026-12-05 00:24:56.267619+00:00
+AuditLog 23600 login   Connexion 2026-12-05 00:24:54.968616+00:00
+AuditLog 23599 update acc_admin 7647  2026-12-05 00:24:54.900491+00:00
+whatsapp AuditLog on lead_ok or devis_brouillon: 0
+activities lead ok: [('note', 'Lien questionnaire créé (sections : présence en journée, équipements, énergie, toiture, localisation GPS, photo de la facture, photo du compteur, photo du tableau électrique, coordonnées)')]

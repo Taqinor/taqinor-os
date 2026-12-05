@@ -1255,6 +1255,13 @@ CELERY_TASK_TIME_LIMIT = 180
 CELERY_TASK_ACKS_LATE = True
 CELERY_TASK_REJECT_ON_WORKER_LOST = True
 CELERY_WORKER_PREFETCH_MULTIPLIER = 1
+# ADEP107 — prod lue le 04/12/2026 : 4 processus (un par cœur) gardaient
+# 345-597 Mo chacun après leurs calculs, 1,85 Go sur 2 au repos, OOM du cgroup
+# sur une simulation pluriannuelle (≈ 1,1 Gio). Processus remplacé au-delà de
+# 400 Mo (Kio) ou après 50 tâches ; 2 processus par défaut (`--concurrency` gagne).
+CELERY_WORKER_MAX_TASKS_PER_CHILD = 50
+CELERY_WORKER_MAX_MEMORY_PER_CHILD = 400_000
+CELERY_WORKER_CONCURRENCY = 2
 
 # YOPSB9 — isolation des queues Celery par classe de travail. Sans ceci,
 # toutes les tâches (rendu PDF interactif déclenché par un commercial, digests

@@ -61,8 +61,9 @@ etape('P126.1', ['ASAV126'], async ({ page, suivi }) => {
   await lireJson(await r.post(`${API}/records/attachments/`, { ...T, multipart: { model: 'sav.ticket', id: String(doublon.id), file: { name: nomPhoto, mimeType: 'image/png', buffer: PNG_1PX } } }), 'pièce du doublon')
   // Modèle de checklist et item du doublon : posés au shell (paramétrage hors de l'étape).
   const libelle = `Serrage MC4 ${m}`
-  await py(`from apps.sav.models import TicketChecklistItem
-TicketChecklistItem.objects.create(company_id=1, ticket_id=${doublon.id}, cle='mc4_${m}', libelle='${libelle}')
+  await py(`from apps.sav.models import TicketChecklistItem, Ticket
+client_co = Ticket.objects.get(pk=${doublon.id}).company_id
+TicketChecklistItem.objects.create(company_id=client_co, ticket_id=${doublon.id}, cle='mc4_${m}', libelle='${libelle}')
 sortie(1)`)
   await page.goto(`/sav?id=${principal.id}`)
   await expect(page.getByText('Fusionner un ticket doublon'), 'la fiche du principal').toBeVisible({ timeout: 60_000 })

@@ -1,0 +1,4 @@
+{
+ "repro": false,
+ "observe": "A (page) : drill echec d'hier → joursDrill=1, drillPerime=False, drillEchec=True ; B (resume_sauvegardes) : filtre de statut sur dernier_drill=False, tri -termine_le sans nulls_last=False, restore_drill : 8 branches echec et 1 seule affectation de termine_le (succès) → un échec a termine_le nul et passe en tête sous Postgres"
+}

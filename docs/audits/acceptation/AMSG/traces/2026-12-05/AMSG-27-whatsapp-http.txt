@@ -1,0 +1,10 @@
+# AMSG27 — POST /ventes/factures/<id>/whatsapp/ en Responsable (acc_responsable)
+## facture contestee id=1169 modele=relance
+[acc_responsable] POST /ventes/factures/1169/whatsapp/ body={"modele": "relance"} -> 409
+  {"detail": "Facture contestée : la relance est suspendue."}
+## facture jumelle id=1170 modele=relance
+[acc_responsable] POST /ventes/factures/1170/whatsapp/ body={"modele": "relance"} -> 200
+  {"wa_url": "https://wa.me/212600270027?text=Bonjour%20AMSG27%20client%2C%20petit%20rappel%20concernant%20votre%20facture%20TAQINOR%20D%C3%A9mo%20%28AMSG83-F-jumelle%29%20%3A%20http%3A//localhost/api/django/public/document/gjxl03EFr430_NBe8JUBZGFEIYGRnx712Ghvj0VNh7Q/", "phone": "0600270027", "message": "Bonjour AMSG27 client, petit rappel concernant votre facture TAQINOR Démo (AMSG83-F-jumelle) : http://localhost/api/django/public/document/gjxl03EFr430_NBe8JUBZGFEIYGRnx712Ghvj0VNh7Q/", "url": "http://localhost/api/django/public/document/gjxl03EFr430_NBe8JUBZGFEIYGRnx712Ghvj0VNh7Q/"}
+## facture contestee id=1169 modele=facture
+[acc_responsable] POST /ventes/factures/1169/whatsapp/ body={"modele": "facture"} -> 200
+  {"wa_url": "https://wa.me/212600270027?text=Bonjour%20AMSG27%20client%2C%20voici%20votre%20facture%20TAQINOR%20D%C3%A9mo%20%28AMSG83-F-contestee%29%20%3A%20http%3A//localhost/api/django/public/document/Ir2eaHcpsP9yudynEqCujyZ5sle_gLQiLpucsnEaUO0/", "phone": "0600270027", "message": "Bonjour AMSG27 client, voici votre facture TAQINOR Démo (AMSG83-F-contestee) : http://localhost/api/django/public/document/Ir2eaHcpsP9yudynEqCujyZ5sle_gLQiLpucsnEaUO0/", "url": "http://localhost/api/django/public/document/Ir2eaHcpsP9yudynEqCujyZ5sle_gLQiLpucsnEaUO0/"}

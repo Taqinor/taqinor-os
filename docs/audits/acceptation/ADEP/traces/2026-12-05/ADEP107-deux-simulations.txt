@@ -1,0 +1,65 @@
+# ADEP107 — rejeu local 2026-12-05 (pile privée erp_acc, conteneur acc-worker --memory 2g, code de la branche)
+## Démarrage du worker (sans --concurrency)
+- *** --- * --- .> concurrency: 2 (prefork)
+## Simulations (calepinages 282, 283 ; mode pluriannuel, fenêtre 2016-2020)
+[2026-12-05 01:03:50,257: INFO/MainProcess] Task calepinage.simuler[3ce99d07-7baf-4054-95e7-c455d9e440c8] received
+[2026-12-05 01:04:38,306: INFO/ForkPoolWorker-2] Task calepinage.simuler[3ce99d07-7baf-4054-95e7-c455d9e440c8] succeeded in 48.049342852000336s: {'statut': 'done', 'calepinage': 282}
+[2026-12-05 01:04:39,639: INFO/MainProcess] Task calepinage.simuler[9e90422f-56af-4f40-b31f-93688550fc91] received
+[2026-12-05 01:05:16,727: INFO/ForkPoolWorker-3] Task calepinage.simuler[9e90422f-56af-4f40-b31f-93688550fc91] succeeded in 37.0888504680006s: {'statut': 'done', 'calepinage': 283}
+## Mémoire du conteneur (docker stats, échantillons)
+00:03:47 620.6MiB / 2GiB
+00:03:50 622.7MiB / 2GiB
+00:03:55 624.2MiB / 2GiB
+00:03:59 721.2MiB / 2GiB
+00:04:02 750.9MiB / 2GiB
+00:04:05 733.4MiB / 2GiB
+00:04:08 768MiB / 2GiB
+00:04:11 774.7MiB / 2GiB
+00:04:15 782.4MiB / 2GiB
+00:04:18 783.5MiB / 2GiB
+00:04:21 793.9MiB / 2GiB
+00:04:25 806.7MiB / 2GiB
+00:04:28 859.2MiB / 2GiB
+00:04:32 860.1MiB / 2GiB
+00:04:39 588.2MiB / 2GiB
+00:04:42 609.4MiB / 2GiB
+00:04:45 694.6MiB / 2GiB
+00:04:48 711.7MiB / 2GiB
+00:04:51 694.8MiB / 2GiB
+00:04:55 736.2MiB / 2GiB
+00:04:59 743.3MiB / 2GiB
+00:05:02 745.9MiB / 2GiB
+00:05:05 761.4MiB / 2GiB
+00:05:09 829.7MiB / 2GiB
+00:05:12 838.3MiB / 2GiB
+00:05:17 515.5MiB / 2GiB
+00:05:20 526.1MiB / 2GiB
+00:05:23 533.1MiB / 2GiB
+00:05:28 533MiB / 2GiB
+00:05:33 532.8MiB / 2GiB
+00:05:36 532.8MiB / 2GiB
+00:05:39 533.1MiB / 2GiB
+00:05:42 533.1MiB / 2GiB
+00:05:45 533.1MiB / 2GiB
+4:58 739.8MiB / 2GiB
+00:05:02 745.9MiB / 2GiB
+00:05:06 761.4MiB / 2GiB
+00:05:11 830.5MiB / 2GiB
+00:05:15 515.5MiB / 2GiB
+00:05:20 526.1MiB / 2GiB
+00:05:24 533.1MiB / 2GiB
+00:05:28 533MiB / 2GiB
+00:05:34 532.8MiB / 2GiB
+00:05:38 532.8MiB / 2GiB
+00:05:42 533.1MiB / 2GiB
+00:05:46 533.4MiB / 2GiB
+GiB
+00:05:30 533MiB / 2GiB
+00:05:35 532.8MiB / 2GiB
+00:05:39 533.1MiB / 2GiB
+00:05:43 533.1MiB / 2GiB
+## RSS des processus après les deux simulations
+pid 134 VmRSS:	 286116 kB
+pid 16 VmRSS:	 312200 kB
+pid 185 VmRSS:	 1688 kB
+pid 97 VmRSS:	 305740 kB

@@ -1,0 +1,27 @@
+# ALEC45-sql-phone-key
+[acc_commercial] SELECT phone_key, crm_lead_id FROM adsengine_metaleadmirror
+    -> REFUS(RefusDeDroit) Colonne confidentielle de compte (mot de passe / 2FA / privileges) — lecture refusee.
+[acc_directeur] SELECT phone_key, crm_lead_id FROM adsengine_metaleadmirror
+    -> REFUS(RefusDeDroit) Colonne confidentielle de compte (mot de passe / 2FA / privileges) — lecture refusee.
+[sans permissions] SELECT phone_key, crm_lead_id FROM adsengine_metaleadmirror
+    -> REFUS(RefusDeDroit) Colonne confidentielle de compte (mot de passe / 2FA / privileges) — lecture refusee.
+[acc_commercial] SELECT * FROM adsengine_metaleadmirror
+    -> REFUS(RefusDeDroit) Colonne confidentielle de compte (mot de passe / 2FA / privileges) — lecture refusee.
+[acc_directeur] SELECT * FROM adsengine_metaleadmirror
+    -> REFUS(RefusDeDroit) Colonne confidentielle de compte (mot de passe / 2FA / privileges) — lecture refusee.
+[sans permissions] SELECT * FROM adsengine_metaleadmirror
+    -> REFUS(RefusDeDroit) Colonne confidentielle de compte (mot de passe / 2FA / privileges) — lecture refusee.
+[acc_commercial] SELECT COUNT(*) FROM adsengine_metaleadmirror WHERE phone_key = '661028028'
+    -> REFUS(RefusDeDroit) Colonne confidentielle de compte (mot de passe / 2FA / privileges) — lecture refusee.
+[acc_directeur] SELECT COUNT(*) FROM adsengine_metaleadmirror WHERE phone_key = '661028028'
+    -> REFUS(RefusDeDroit) Colonne confidentielle de compte (mot de passe / 2FA / privileges) — lecture refusee.
+[sans permissions] SELECT COUNT(*) FROM adsengine_metaleadmirror WHERE phone_key = '661028028'
+    -> REFUS(RefusDeDroit) Colonne confidentielle de compte (mot de passe / 2FA / privileges) — lecture refusee.
+[acc_commercial] SELECT COUNT(*) FROM adsengine_metaleadmirror WHERE campaign_id = '123'
+    -> OK  company_id=2 present=True
+[acc_directeur] SELECT COUNT(*) FROM adsengine_metaleadmirror WHERE campaign_id = '123'
+    -> OK  company_id=2 present=True
+[sans permissions] SELECT COUNT(*) FROM adsengine_metaleadmirror WHERE campaign_id = '123'
+    -> OK  company_id=2 present=True
+# droits derives (prix_achat_voir, client_pii_voir): {"acc_directeur": [true, true], "acc_commercial": [false, true], "acc_tech": [false, true], "acc_comresp": [false, true]}
+# permissions lues par GET auth/me/ sur la pile (comptes acc_*); fonction reelle svc._validate_and_secure du depot (tete), company_id=2

@@ -1,0 +1,7 @@
+# AMSG58 (suite) / AMSG92 — POST /portail/mon-equipe/ en administrateur portail (amsg58@acc-demo.org, premier compte provisionne)
+[amsg58@acc-demo.org] GET /portail/mon-equipe/ body=null -> 200
+  {"results": [], "peut_gerer": true}
+[amsg58@acc-demo.org] POST /portail/mon-equipe/ body={"email": "collegue@example.invalid", "role": "lecture"} -> 201
+  {"id": 6, "email": "collegue@example.invalid", "role": "lecture", "role_display": "Lecture seule", "statut": "en_attente", "statut_display": "En attente", "date_creation": "2026-12-05T00:45:05.870938+00:00", "date_acceptation": null, "email_envoye": false}
+[amsg58@acc-demo.org] POST /portail/mon-equipe/ body={"email": "amsg92col@acc-demo.org", "role": "lecture"} -> 201
+  {"id": 7, "email": "amsg92col@acc-demo.org", "role": "lecture", "role_display": "Lecture seule", "statut": "en_attente", "statut_display": "En attente", "date_creation": "2026-12-05T00:45:06.047758+00:00", "date_acceptation": null, "email_envoye": false}

@@ -1,0 +1,5 @@
+autres societes [4, 6, 6915]
+AVANT STOP {'A': True, 'B': True, 'D': True, 'E': True, 'C': True}
+tracer_opposition_registre -> 0600830311 — marketing (retiré)
+APRES STOP {"A": {"ne_plus_contacter": true, "peut_contacter": false, "chatter": []}, "B": {"ne_plus_contacter": true, "peut_contacter": false, "chatter": [["Non", "Oui"]]}, "D": {"ne_plus_contacter": true, "peut_contacter": false, "chatter": [["Non", "Oui"]]}, "E": {"ne_plus_contacter": false, "peut_contacter": true, "chatter": []}, "C": {"ne_plus_contacter": false, "peut_contacter": true, "chatter": []}}
+JSON{"A": 4522, "B": 4523, "D": 4524, "E": 4525, "C": 4526}

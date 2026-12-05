@@ -145,7 +145,7 @@ async function chantierDepuisDevis(request, t) {
   await lireJson(await request.post(`${API_DJANGO}/ventes/devis/${devis.id}/replace-lines/`, {
     data: {
       lignes: [{
-        produit: produit.id, designation: produit.nom, quantite: '2.00', prix_unitaire: '1000.00',
+        produit: produit.id, designation: `Onduleur réseau ${produit.nom}`, quantite: '2.00', prix_unitaire: '1000.00',
         remise: '0.00', taux_tva: '20.00', type_ligne: 'produit', ordre: 0,
       }],
     },
@@ -217,14 +217,17 @@ etape('P114.1', ['ASAV104', 'ASAV114'], async ({ page, context, suivi, testInfo 
         await connexionApi(p.request, TECH)
         suivi.attendre(new RegExp(`/sav/tickets/${tk.id}/facturer/`), 403)
         await ouvrirTicket(p, tk.id)
+        // D-ACAL-106/152 : le rôle Technicien n'a plus `ventes_creer` — l'écran ne lui propose plus « Facturer » du tout
+        // (plus restrictif que le 403 d'avant). Si le bouton existe encore (rôle ancien), il doit finir en 403.
         const bouton = p.getByRole('button', { name: /^Facturer$/ })
-        await expect(bouton).toBeVisible()
-        const rep = p.waitForResponse((r) => r.url().includes(`/sav/tickets/${tk.id}/facturer/`), { timeout: 120_000 })
-        // La barre d'actions de la fiche déborde du panneau (bouton rogné, clic souris
-        // intercepté) : activé au clavier, comme un utilisateur au Tab.
-        await bouton.press('Enter')
-        expect((await rep).status(), 'Facturer en Technicien').toBe(403)
-        await expect(p.getByText(/override responsable requis/i).first()).toBeVisible()
+        if (await bouton.count()) {
+          const rep = p.waitForResponse((r) => r.url().includes(`/sav/tickets/${tk.id}/facturer/`), { timeout: 120_000 })
+          await bouton.press('Enter')
+          expect((await rep).status(), 'Facturer en Technicien').toBe(403)
+          await expect(p.getByText(/override responsable requis/i).first()).toBeVisible()
+        }
+        const sans = await p.request.post(`${SAV}/tickets/${tk.id}/facturer/`, { data: {} })
+        expect(sans.status(), 'POST facturer sans override en Technicien').toBe(403)
         await expect(p.getByRole('button', { name: /Facturer quand même/ })).toHaveCount(0)
         const force = await p.request.post(`${SAV}/tickets/${tk.id}/facturer/`, { data: { override: true } })
         expect(force.status(), 'POST facturer override en Technicien').toBe(403)
@@ -234,6 +237,7 @@ etape('P114.1', ['ASAV104', 'ASAV114'], async ({ page, context, suivi, testInfo 
       } finally { await ctx.close() }
       const relu = await lireTicket(page.request, tk.id)
       expect(relu.facture_id_ext, 'aucune facture').toBeNull()
+      await ouvrirTicket(page, tk.id) // capture : fiche du ticket récidive (admin)
     })
   } finally { await tech.api.dispose() }
 })
@@ -303,6 +307,7 @@ etape('P114.3', ['ASAV106', 'ASAV114'], async ({ page, context, suivi, testInfo 
       await page.request.get(`${SAV}/tickets/?equipement=${eq.id}&page_size=50`), 'tickets de l’équipement'))
     for (const x of tickets) if (!t.tickets.includes(x.id)) t.tickets.push(x.id)
     expect(tickets.length, 'ancien + nouveau ticket').toBe(2)
+    await ouvrirTicket(page, tickets[0].id) // capture : fiche ticket
   })
 })
 
@@ -447,14 +452,15 @@ etape('P114.10', ['ASAV113', 'ASAV114'], async ({ page }) => {
       `${API_DJANGO}/records/activities/?model=crm.client&id=${client.id}`), 'activités du client'))
     const prop = acts.filter((a) => /Proposer le contrat d'entretien/.test(a.summary || ''))
     expect(prop.length, 'une activité « Proposer le contrat d’entretien »').toBe(1)
+    await page.goto("/chantiers") // capture : liste des chantiers après réception
+    await expect(page.getByRole('heading').first()).toBeVisible({ timeout: 30_000 })
   })
 })
 
 // ════════════════════════════════════════════════════════════════════════════
 // ASAV99 — parcours J4 parc → ticket → SLA → contrat → facture → page publique
-// → alarmes → production → réglages (acceptation de groupe ASAV). Les étapes
-// suspendues (remplacement d'onduleur ASAV9, quotas > 50 lignes) ne sont pas
-// jouées : voir le rapport de l'orchestrateur.
+// → alarmes → production → réglages (acceptation de groupe ASAV). Le remplacement d'onduleur (P99.5) et les
+// affirmations ajoutées (double clic, D-ASAV-5, récidive, 51 lignes, PR) sont dans `asav5.spec.js`.
 // ════════════════════════════════════════════════════════════════════════════
 
 // Réglages SLA société : lus, modifiés le temps de l'étape, TOUJOURS restaurés.
@@ -552,6 +558,7 @@ etape('P99.3', ['ASAV99'], async ({ page, testInfo }) => {
       const relu = await lireTicket(page.request, autre.id)
       expect(relu.priorite).toBe('normale')
       expect(relu.annule).toBe(false)
+      await ouvrirTicket(page, autre.id) // capture : le ticket d'un autre, intact
     })
   } finally { await tech.api.dispose() }
 })
@@ -609,6 +616,7 @@ etape('P99.6', ['ASAV99'], async ({ page, context, suivi, testInfo }) => {
     const ids = listeDe(await lireJson(await page.request.get(
       `${SAV}/tickets/?equipement=${eq.id}&ouvert=tous&page_size=50`), 'tickets de l’équipement')).map((x) => x.id)
     expect(ids, 'aucun ticket créé par le refus').toEqual([tk.id])
+    await ouvrirTicket(page, tk.id) // capture : le ticket annulé
   })
 })
 

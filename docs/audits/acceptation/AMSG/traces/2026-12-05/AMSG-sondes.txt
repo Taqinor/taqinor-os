@@ -1,0 +1,17 @@
+# AMSG-sondes — resume des sondes hote de la phase 1 (sans pile) ; source : scratchpad/phase1/AMSG/sondes.json
+# sonde | taches | avant (repro) | apres (repro) | verdict | note
+C-AMSG-001.py | AMSG1 | True | False | PASS | avant True@3acfee471, après False (409 opposé/perdu/archivé, témoin 200).
+C-AMSG-002.py | AMSG2 | True | False | PASS | avant True, après False (aucun brouillon ni numéro pour les 3 leads clos).
+C-AMSG-003.py | AMSG3 | True | False | PASS | avant True, après False (B existante, C créée, D recollée : ne_plus_contacter).
+C-AMSG-004.py | AMSG4 | True | None | PASS | sonde d'origine en exception après (ImportError `from . import activity` dans leads_doublons.py, puis anonymize appelle apps.facturation/core.dsr — ASUP2/12/62/70). Adaptée (bouchons de ces dépendances, core.dsr.effacer no-op pour isoler la boucle AMSG4) : True sur 3acfee471, False sur la tête (lead
+C-AMSG-005.py | AMSG5 | True | None | PASS | sonde d'origine en exception (import activity + Lead.all_objects d'ASUP8). Adaptée : True sur 3acfee471, False sur la tête (la sœur au téléphone seul est effacée par la demande e-mail).
+C-AMSG-006.py | AMSG27 | True | False | PASS | avant True, après False (409 « Facture contestée : la relance est suspendue. », témoin 200).
+C-AMSG-007.py | AMSG6 | True | None | PASS | sonde d'origine en NameError (`langue_effective_devis`, T4-X1-010, puis ctx.company_id lu par FND7). Adaptée (3 bouchons) : True sur 3acfee471, False sur la tête — l'action appelle whatsapp-devis-apercu, devis reste brouillon, 0 effet.
+C-AMSG-008.py | AMSG28,AMSG29 | True | False | PASS | AVANT joué avec la version d'origine de la sonde (git 9f526f6bab) : la version actuelle lit core/email_backends.py (AMSG61) absent de 3acfee471. Après (version actuelle) False : 0 relance comptée, 0 EmailLog/RelanceLog sous console.
+C-AMSG-009.py | AMSG56,AMSG57,AMSG58,AMSG59 | True | False | PASS | avant True, après False (aucun emplacement ne dit « envoyé », 2 tâches WhatsApp créées).
+C-AMSG-010.py | AMSG60,AMSG61,AMSG31 | True | False | PASS | avant True, après False (11 adresses du seed en domaine réservé ; EnveloppeEmailBackend branché). AMSG31 cite aussi 010 dans son Constat.
+C-AMSG-011.py | AMSG31 | True | None | PASS | sonde d'origine après en NameError `DroitDeLaGrille` (ADRG109). Adaptée : False sur la tête (lot ok:false brouillon/annulée, unitaire 409, 0 message). AVANT : version d'origine (9f526f6bab) → True ; l'adaptée ne tourne pas sur 3acfee471 (lit core/email_backends.py).
+C-AMSG-012.py | AMSG32 | True | None | PASS | sonde d'origine après en AttributeError (CompanyProfile.lire). Adaptée : True sur 3acfee471, False sur la tête (seul le témoin reçoit le rappel ; trace « feries_entre échoué : Holiday » = best-effort, sans effet).
+C-AMSG-VER2-101.py | AMSG92 | True | False | PASS | avant True@d64fa1e4e, après False (201 + email_envoye:false sous console).
+C-AMSG-VER3-100.py | AMSG97 | True | True | PASS | sonde d'origine True APRÈS : attendu — elle mesure la chaîne automatique (STOP/save) que AMSG97 ne change pas ; la correction d'AMSG97 est une COMMANDE de réparation (`opposer_fiches_soeurs`, dry-run puis --appliquer), et sa ligne « Preuve en direct » dit « sonde rejouée après la commande ⇒ B cochée
+C-AMSG-VER4-400.py | AMSG106 | None | False | PASS (hors P1) | AMSG106 est P2 : relevée sans verdict de rejeu ; avant non joué (0d834aa12, hors P0/P1) ; après False.

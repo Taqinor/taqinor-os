@@ -1,0 +1,4 @@
+{
+ "repro": false,
+ "observe": "sans variables : statut=termine, offsite=off ; copie distante en échec : statut=termine, offsite=echec (cible distante injoignable) ; message du run='pg_dump réussi et déposé dans MinIO. — copie hors serveur EN ÉCHEC : cible distante injoignable' ; ExtraArgs de chiffrement passés=False"
+}

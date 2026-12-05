@@ -641,6 +641,8 @@ CLES_DERIVEES_NON_COPIEES = (
     # Fondateur 04/12/2026 (D1) — l'écrêtage simulé appartient au devis qui
     # l'a calculé : une copie le recalcule sur sa propre conception.
     'onduleur_ecretage',
+    # Fondateur 05/12/2026 — la comparaison panneaux × inclinaison décrit SES lignes.
+    'comparaison_pose',
 ) + tuple(
     # AGR122 — TOUTES les dérivées du moteur pompage (v2 + les sept clés v1
     # lues par le rendu) : une copie/V2 les RECALCULE (AGR123) sur ses
