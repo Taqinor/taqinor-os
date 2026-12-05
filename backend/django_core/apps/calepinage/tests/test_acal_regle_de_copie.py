@@ -693,6 +693,72 @@ class OnduleurReprisLuParSesLecteursTest(SimpleTestCase):
             self.assertIn(raison, avertissements[0])
             self.assertNotIn('n’est plus désigné', avertissements[0])
 
+    def test_les_phrases_de_la_resynchro_disent_repris_de_l_original_jamais_designe(self):
+        """Lot 22 (critique lot 21-e, reste de C3) — chaque phrase de la resynchronisation qui nomme l'onduleur
+        dit « repris de l'original » quand il l'est (``repris`` de la décision ou de ``cible.onduleur_impose``) :
+        suit, changé, changé à la main, plus chiffrable, non appliqué, devis d'avant la règle, envoyé sans
+        aperçu. Un onduleur désigné à la main garde ses phrases « désigné »."""
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from apps.calepinage.services import devis_apercu as service
+        from apps.ventes.domain import creation_calepinage as cc
+
+        mot = service.MOT_ONDULEUR_REPRIS
+        for gabarit, jumelle in cc.PHRASES_ONDULEUR_REPRIS.items():
+            with self.subTest(gabarit=gabarit):
+                self.assertIn(mot, jumelle)
+                self.assertNotIn('onduleur désigné', jumelle)
+                self.assertEqual(jumelle.count('%'), gabarit.count('%'))
+                self.assertIs(cc._phrase_onduleur(gabarit, False), gabarit)
+                self.assertIs(cc._phrase_onduleur(gabarit, True), jumelle)
+
+        # Poser l'onduleur imposé : suit / changé / changé à la main.
+        produit = SimpleNamespace(pk=42, nom='Onduleur 5kW')
+        impose = {'produit_id': 42, 'categorie': 'onduleur_reseau', 'nombre': 1}
+        for precedent, produit_ligne, attendu in (
+                (None, 7, cc.MSG_RESYNC_SUIT_REPRIS % ('Onduleur 5kW', 'Onduleur 3kW')),
+                (7, 7, cc.MSG_RESYNC_CHANGE_REPRIS % ('Onduleur 5kW', 'Onduleur 3kW')),
+                (42, 7, cc.MSG_RESYNC_CHANGE_A_LA_MAIN_REPRIS % ('Onduleur 3kW', 'Onduleur 5kW'))):
+            avertissements = []
+            ligne = SimpleNamespace(produit_id=produit_ligne, designation='Onduleur 3kW')
+            with self.subTest(precedent=precedent), \
+                    mock.patch('apps.ventes.domain.etape_composer._fiche_tarifee', return_value=produit), \
+                    mock.patch.object(cc, '_poser_produit', return_value=True):
+                cc._poser_le_designe(SimpleNamespace(company=None), impose, [ligne], cc.COMPOSITION_SANS,
+                                     precedent, {}, avertissements, repris=True)
+            self.assertEqual(avertissements, [attendu])
+
+        # Plus chiffrable : la ligne déjà changée à la main est gardée ; le repli le dit « repris ».
+        repli = cc.repli_onduleur_designe('Onduleur 5kW', 'sans_prix', repris=True)
+        avertissements = []
+        cc._reprendre_le_catalogue(SimpleNamespace(company=None), [], 42, False, {}, None, False, avertissements,
+                                   decision=repli)
+        self.assertEqual(avertissements, [cc.MSG_RESYNC_NON_APPLIQUE_REPRIS % ('Onduleur 5kW', repli['raison'], '')])
+
+        # Devis d'avant la règle / envoyé sans aperçu : « Le calepinage porte un onduleur repris de l'original ».
+        repris = {'produit_id': 42, 'nombre': 1, 'nombre_illisible': False, 'repris': True}
+        for statut, stocke, gabarit in (('brouillon', None, cc.MSG_RESYNC_AVANT_LA_REGLE_REPRIS),
+                                        ('envoye', {}, cc.MSG_RESYNC_ENVOYE_SANS_APERCU_REPRIS)):
+            avertissements = []
+            intention = SimpleNamespace(cible=cc.cible_des_designations(repris))
+            with self.subTest(statut=statut), \
+                    mock.patch.object(cc, 'designations_appliquees', return_value=False), \
+                    mock.patch.object(cc, 'marqueur_stocke', return_value=stocke), \
+                    mock.patch.object(cc, '_resynchro_inchangee', return_value=None):
+                cc.appliquer_designations_a_la_resynchro(SimpleNamespace(statut=statut), intention, {}, False,
+                                                         avertissements)
+            self.assertEqual(avertissements, [gabarit % 'un onduleur repris de l’original'])
+            self.assertNotIn('désign', avertissements[0])
+
+        # Désigné à la main : les phrases d'avant, inchangées.
+        designe = dict(repris)
+        del designe['repris']
+        self.assertEqual(cc._quoi_est_designe(cc.cible_des_designations(designe)), 'un onduleur')
+        self.assertEqual(cc._quoi_est_designe(cc.cible_des_designations(repris, {'produit_id': 3})),
+                         'un onduleur repris de l’original et une batterie désignée')
+        self.assertFalse(cc._onduleur_repris(cc.cible_des_designations(designe)))
+
     def test_la_conception_du_lead_n_impose_pas_un_onduleur_repris(self):
         from types import SimpleNamespace
         from unittest import mock
