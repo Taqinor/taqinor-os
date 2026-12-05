@@ -75,6 +75,19 @@ def _erreur(champ, message, code=status.HTTP_400_BAD_REQUEST):
 # moteur ``apps.offlinesync``. Deux copies seraient deux vérités.
 
 
+#: AVIS9 — les quatre messages client d'une visite (``services.messages_client``).
+_MESSAGES_CLIENT = inline_serializer('VisiteMessagesClient', {
+    'messages': inline_serializer('VisiteMessageClient', {
+        'type': serializers.CharField(),
+        'libelle': serializers.CharField(),
+        'corps_fr': serializers.CharField(allow_blank=True),
+        'corps_darija': serializers.CharField(allow_blank=True),
+        'wa_url_fr': serializers.CharField(allow_null=True),
+        'wa_url_darija': serializers.CharField(allow_null=True),
+    }, many=True),
+})
+
+
 #: ERR-ENF11-FUZZ-VISITES — UNE ligne de la liste
 #: (``selectors.ligne_visite_terrain``). drf-spectacular enveloppe lui-même la
 #: réponse d'un ``list`` dans un tableau : publier un tableau ici donnait un
@@ -360,6 +373,9 @@ class VisiteTerrainViewSet(CompanyScopedModelViewSet):
         # Technicien responsable (sans ``visites_modifier``) renvoie, le
         # Commercial terrain ne se renvoie pas sa propre visite validée.
         'renvoyer': 'visites_valider',
+        # AVIS9 — journaliser le message client ouvert dans WhatsApp : un
+        # geste de terrain (technicien ou commercial), comme arriver/terminer.
+        'journaliser_message_client': 'visites_modifier',
     }
 
     @property
@@ -1112,6 +1128,50 @@ class VisiteTerrainViewSet(CompanyScopedModelViewSet):
             return Response(refus.corps(), status=refus.statut)
         services.annuler_visite(visite, request.user, motif=corps.validated_data['motif'])
         return Response(assistant.resume_visite(visite))
+
+    @extend_schema(responses={200: _MESSAGES_CLIENT})
+    @action(detail=True, methods=['get'], url_path='messages-client',
+            permission_classes=[ScopedPermission])
+    def messages_client(self, request, pk=None):
+        """AVIS9 (D-VIS-3) — les quatre messages client de la visite
+        (confirmation, rappel la veille, « en route », compte rendu), FR +
+        darija, avec leur lien wa.me construit par le serveur. Rien n'est
+        envoyé. Rôle sans ``client_pii_voir`` : liens ``null`` (aucun numéro
+        ne sort — même règle que ``crm.serializers.pii_masquee_pour``)."""
+        visite = self.get_object()
+        masquer = not getattr(request.user, 'can_view_client_pii', True)
+        return Response({'messages': services.messages_client(
+            visite, request.user, masquer_numero=masquer)})
+
+    @extend_schema(
+        request=inline_serializer('VisiteMessageClientJournaliserCorps', {
+            'langue': serializers.ChoiceField(
+                choices=services.LANGUES_MESSAGE_CLIENT, required=False)}),
+        responses={201: inline_serializer(
+            'VisiteMessageClientJournalise', {
+                'type': serializers.CharField(),
+                'langue': serializers.CharField(),
+                'activite': serializers.IntegerField()})})
+    @action(detail=True, methods=['post'],
+            url_path=r'messages-client/(?P<type_message>[^/.]+)/journaliser')
+    def journaliser_message_client(self, request, pk=None, type_message=None):
+        """AVIS9 — le message ``type_message`` a été ouvert dans WhatsApp :
+        UNE ligne au chatter du LEAD (par ``crm``), rien d'autre n'est écrit.
+        Type inconnu : 400 nommant ``type`` ; langue inconnue : 400 nommant
+        ``langue`` (défaut ``fr``)."""
+        visite = self.get_object()
+        if type_message not in services.types_message_client():
+            return _erreur('type', 'Type de message inconnu : '
+                           + ', '.join(services.types_message_client()) + '.')
+        corps = request.data if isinstance(request.data, dict) else {}
+        langue = corps.get('langue') or 'fr'
+        if langue not in services.LANGUES_MESSAGE_CLIENT:
+            return _erreur('langue', 'Langue inconnue : fr ou darija.')
+        activite = services.journaliser_message_client(
+            visite, request.user, type_message, langue)
+        return Response({'type': type_message, 'langue': langue,
+                         'activite': activite.pk},
+                        status=status.HTTP_201_CREATED)
 
 
 def _coordonnee(brute, limite):

@@ -707,6 +707,115 @@ def journaliser_visite(visite, user, moment, detail=''):
     return visites_retour_lead.journaliser_visite(visite, user, moment, detail=detail)
 
 
+# ── AVIS9 (D-VIS-3) — les quatre messages client d'une visite ──────────────
+#
+# Prêts à copier ou à ouvrir dans WhatsApp, en français et en darija ; le
+# serveur REND, il n'ENVOIE jamais (aucune clé WhatsApp Cloud, D-ADEP-3). La
+# confirmation est le gabarit SOCIÉTÉ ``visite_confirmation`` (même rendu que
+# ``message-visite`` du lead, à la date de LA visite) ; les trois autres
+# viennent de la table ci-dessous, rendue par la MÊME machinerie du CRM
+# (``apps.crm.services.rendre_message_visite_texte`` : civilité, prénom,
+# phrase omise quand une valeur manque, liens wa.me du serveur). Aucun prix,
+# aucun montant. Darija : traduction phrase par phrase du français, à faire
+# relire par un locuteur natif avant tout envoi réel (comme CADM1).
+
+#: L'ordre de service des messages, avec leur libellé d'écran.
+MESSAGES_CLIENT_VISITE = (
+    ('confirmation', 'Confirmation de la visite'),
+    ('rappel_veille', 'Rappel la veille'),
+    ('en_route', 'Technicien en route'),
+    ('compte_rendu', 'Compte rendu de visite'),
+)
+
+#: Type de message → clé de journalisation du chatter (``crm``).
+_CLE_JOURNAL_MESSAGE = {'confirmation': 'visite_confirmation'}
+
+TEXTES_MESSAGES_CLIENT = {
+    'rappel_veille': {
+        'fr': ("Bonjour {civilite} {prenom}, petit rappel : la visite technique est prévue demain, "
+               "{date_visite}, à {heure}. Le technicien vérifie le toit, la charpente et le tableau "
+               "électrique — prévoyez l'accès au compteur. En cas d'empêchement, répondez-moi ici. "
+               "— {conseiller}"),
+        'darija': ("السلام عليكم {civilite} {prenom}، تذكير صغير: الزيارة التقنية مبرمجة غدا، "
+                   "{date_visite}، مع {heure}. التقني غادي يشوف السطح، الهيكل والطابلو ديال الضو "
+                   "— وجدو ليه الوصول للكونتور. إلا طرا ليكم شي مانع، جاوبوني هنا. — {conseiller}"),
+    },
+    'en_route': {
+        'fr': ("Bonjour {civilite} {prenom}, c'est {technicien}, le technicien de {marque}. "
+               "Je suis en route pour votre visite technique. J'arrive vers {heure}. "
+               "À tout de suite."),
+        'darija': ("السلام عليكم {civilite} {prenom}، أنا {technicien}، التقني ديال {marque}. "
+                   "أنا فالطريق للزيارة التقنية ديالكم. غادي نوصل تقريبا مع {heure}. "
+                   "نتلاقاو دابا."),
+    },
+    'compte_rendu': {
+        'fr': ("Bonjour {civilite} {prenom}, merci pour votre accueil lors de la visite technique "
+               "du {date_visite}. Nous avons relevé tout ce qu'il faut pour préparer votre "
+               "proposition. {conseiller} revient vers vous avec la suite. Pour toute question, "
+               "répondez-moi ici."),
+        'darija': ("السلام عليكم {civilite} {prenom}، شكرا على الاستقبال ديالكم فالزيارة التقنية "
+                   "ديال {date_visite}. خدينا كاع المعلومات اللي خاصين باش نوجدو العرض ديالكم. "
+                   "{conseiller} غادي يرجع ليكم بالخطوة الجاية. إلا عندكم شي سؤال، جاوبوني هنا."),
+    },
+}
+
+LANGUES_MESSAGE_CLIENT = ('fr', 'darija')
+
+
+def _heure_parlee(heure):
+    """``9h30`` (la forme qu'on écrit à un client), ``''`` sans heure : la
+    phrase qui la porte est alors OMISE, jamais une heure inventée."""
+    return f'{heure.hour}h{heure.minute:02d}' if heure else ''
+
+
+def types_message_client():
+    """Les types de message que la visite sert, dans l'ordre."""
+    return [type_message for type_message, _ in MESSAGES_CLIENT_VISITE]
+
+
+def messages_client(visite, user, *, masquer_numero=False):
+    """AVIS9 — les quatre messages client de ``visite`` :
+    ``[{type, libelle, corps_fr, corps_darija, wa_url_fr, wa_url_darija}]``.
+    ``masquer_numero`` (rôle sans ``client_pii_voir``) : liens ``None``."""
+    from apps.crm.services import (
+        message_visite_pour_lead, rendre_message_visite_texte)
+
+    lead = visite.lead
+    valeurs = {'heure': _heure_parlee(visite.heure_debut),
+               'technicien': _commercial_nom(visite)}
+    messages = []
+    for type_message, libelle in MESSAGES_CLIENT_VISITE:
+        if type_message == 'confirmation':
+            rendu = message_visite_pour_lead(
+                lead, 'visite_confirmation', user=user,
+                masquer_numero=masquer_numero, date_visite=visite.date_prevue)
+        else:
+            rendu = rendre_message_visite_texte(
+                lead, TEXTES_MESSAGES_CLIENT[type_message], user=user,
+                masquer_numero=masquer_numero, date_visite=visite.date_prevue,
+                valeurs=valeurs)
+        messages.append({
+            'type': type_message, 'libelle': libelle,
+            'corps_fr': rendu['corps_fr'], 'corps_darija': rendu['corps_darija'],
+            'wa_url_fr': rendu['wa_url_fr'],
+            'wa_url_darija': rendu['wa_url_darija'],
+        })
+    return messages
+
+
+def journaliser_message_client(visite, user, type_message, langue):
+    """AVIS9 — le message ``type_message`` a été OUVERT dans WhatsApp (clic
+    humain) : UNE ligne au chatter du lead, par le CRM
+    (``journaliser_message_visite_ouvert``). Rien d'autre n'est écrit sur la
+    visite. Le type et la langue sont validés par la vue."""
+    from apps.crm.services import journaliser_message_visite_ouvert
+
+    return journaliser_message_visite_ouvert(
+        visite.lead, user,
+        cle=_CLE_JOURNAL_MESSAGE.get(type_message, type_message),
+        langue=langue)
+
+
 def codes_slots_toiture():
     """Les slots photo qui NOURRISSENT l'assemblage du toit (catégorie
     ``toiture`` de la checklist — ceux que lit ``tasks._photos_toiture``)."""

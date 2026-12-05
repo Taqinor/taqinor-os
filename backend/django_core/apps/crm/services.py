@@ -46,7 +46,10 @@ from .visites_retour_lead import journaliser_visite  # façade
 from .cadence_messages import (  # façade
     _corps_pour_segment,
     _omettre_phrases_incompletes,
+    journaliser_message_visite_ouvert,
     message_pour_etape,
+    message_visite_pour_lead,
+    rendre_message_visite_texte,
 )
 
 from .fiche_funnel import (  # façade
@@ -205,6 +208,7 @@ __all__ = [
     'find_lead_by_phone', 'handle_parrainage_signup', 'historique_appareil',
     'import_external_notes_for_contact', 'ip_de_requete', 'ip_visiteur_de_requete',
     'is_strong_identity_match',
+    'journaliser_message_visite_ouvert', 'message_visite_pour_lead', 'rendre_message_visite_texte',
     'journaliser_visite', 'lead_notification_recipients', 'lire_photo_facture', 'maybe_assign_mql', 'merge_clients',
     'message_pour_etape', 'motif_refus_valide', 'normalize_email', 'normalize_phone',
     'noter_devis_corrige', 'noter_devis_envoye', 'noter_devis_ouvert', 'noter_devis_reouvert',
