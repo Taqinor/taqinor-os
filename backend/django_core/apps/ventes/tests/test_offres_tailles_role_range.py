@@ -47,7 +47,7 @@ class LecteursAvalRoleRangeTaillesTests(SimpleTestCase):
     HYBRIDE = 'DEYE SUN-80K-SG02HP3-EU-EM6'
     BATTERIE = 'Deye BOS-B Pro-A3 16 kWh'
 
-    def _devis(self, *, envoye_avant=False):
+    def _devis(self, *, envoye_avant=False, signe=True):
         from datetime import date, timedelta
 
         from apps.ventes.domain.regles_calcul import COUPURE_CLASSE_PAR_ROLE
@@ -60,7 +60,8 @@ class LecteursAvalRoleRangeTaillesTests(SimpleTestCase):
                   ligne(self.HYBRIDE, 'onduleur_hybride', '1', '90000'),
                   ligne(self.BATTERIE, 'batterie', '2', '30000')]
         if envoye_avant:
-            etat = {'statut': 'envoye',
+            # D-ACAL-194 — seul un devis SIGNÉ électroniquement avant garde la lecture d'hier.
+            etat = {'statut': 'envoye', 'signature': object() if signe else None,
                     'date_envoi': date(*COUPURE_CLASSE_PAR_ROLE) - timedelta(days=1)}
         else:
             etat = {'statut': 'brouillon', 'date_envoi': None}
@@ -114,6 +115,10 @@ class LecteursAvalRoleRangeTaillesTests(SimpleTestCase):
         porter.assert_not_called()
         self.assertEqual([ot._role_de_la_ligne(li.designation, li, devis) for li in lignes],
                          [ot._role_de_la_ligne(li.designation) for li in lignes])
+        # D-ACAL-194 (05/12/2026) — le même envoi d'avant, NON signé : la lecture par rôle.
+        devis, lignes = self._devis(envoye_avant=True, signe=False)
+        self.assertEqual(ot._compter_panneaux_du_devis(devis), 30)
+        self.assertEqual(_compter_modules_du_devis(devis), 2)
 
 
 class AppliquerAuDevisTests(_Base):

@@ -466,9 +466,13 @@ class RoleRangeParLaFicheTest(SimpleTestCase):
         from types import SimpleNamespace
 
         from apps.ventes.domain.regles_calcul import COUPURE_CLASSE_PAR_ROLE
-        avant = SimpleNamespace(statut='envoye', regles_calcul=14,
+        # D-ACAL-194 (05/12/2026) — seul un devis SIGNÉ électroniquement avant la
+        # date garde les deux rangs d'hier ; non signé, il lit la fiche.
+        avant = SimpleNamespace(statut='envoye', regles_calcul=14, signature=object(),
                                 date_envoi=date(*COUPURE_CLASSE_PAR_ROLE) - timedelta(days=1))
         champs = self._champs('Deye BOS-B Pro-A3 16 kWh', self._Fiche('batterie'))
         self.assertIsNone(_role_a_la_creation(champs, avant))
+        avant.signature = None
+        self.assertEqual(_role_a_la_creation(champs, avant), 'batterie')
         self.assertEqual(_role_a_la_creation(champs, SimpleNamespace(
             statut='brouillon', date_envoi=None, regles_calcul=14)), 'batterie')

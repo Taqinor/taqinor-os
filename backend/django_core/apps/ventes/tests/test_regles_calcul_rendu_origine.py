@@ -239,8 +239,8 @@ CLES_HORS_RENDU_ORIGINE = (
     ('visite_avant_signature',), ('libelles_document', 'res_visite_gratuite'),
     # Lecteurs aval (lot 10) — drapeau de RENDU du cas ouvert : la classe d'une
     # ligne lue sur son rôle rangé ; un brouillon jamais envoyé le porte, aucun
-    # chiffre (lignes sans rôle rangé : mots-clés d'hier). Jamais sur un devis
-    # envoyé : le test ci-dessous l'exige à part.
+    # chiffre (lignes sans rôle rangé : mots-clés d'hier). D-ACAL-194 : tout devis
+    # non signé électroniquement avant la date le porte ; le test ci-dessous le vérifie.
     ('classe_par_role',),
     # ACAL1217 reprise (lot 11 ; coupure retirée par D-ACAL-181, 05/12/2026) — drapeau de RENDU :
     # une-page ou agricole à étude vide, tout devis (téléphone formaté, adresse sans ville
@@ -518,7 +518,9 @@ class RenduReglesOrigineTests(TestCase):
         from apps.ventes.coherence.contexte import rendu_sans_reseau
         from apps.ventes.quote_engine.builder import build_quote_data
         golden = json.loads(GOLDEN.read_text(encoding='utf-8'))['cas']
-        ecarts, envoyes_reclasses = [], []
+        from apps.ventes.models import DevisSignature
+        from apps.ventes.quote_engine.lignes_classement import _drapeau_classe_par_role
+        ecarts, envoyes_non_reclasses, envoyes = [], [], []
         for nom_fx, devis in self._fixtures().items():
             for nom_opt, opts in OPTIONS.items():
                 cle = f'{nom_fx}__{nom_opt}'
@@ -531,15 +533,21 @@ class RenduReglesOrigineTests(TestCase):
                             build_quote_data(frais, dict(opts)))
                     if _empreinte(self, frais, data) != golden.get(cle):
                         ecarts.append(cle)
-                    # Le masque de ``classe_par_role`` ne couvre que les brouillons :
-                    # un devis sorti du brouillon (créé le 01/10, bien avant toute
-                    # coupure) ne porte JAMAIS la clé, quelle que soit sa date.
+                    # D-ACAL-194 (05/12/2026) — coupure ``classe_par_role`` retirée : un
+                    # devis sorti du brouillon (créé le 01/10, avant la date) NON signé
+                    # électroniquement porte la clé ; signé avant la date, jamais (plus bas).
                     # ``pdf_lot10_neuf`` n'est plus exclu : D-ACAL-181 (05/12/2026) retire sa
                     # coupure, un devis envoyé à étude vide (une-page ou agricole) la reçoit.
-                    if frais.statut != 'brouillon' and ('classe_par_role' in data):
-                        envoyes_reclasses.append(cle)
+                    if frais.statut != 'brouillon':
+                        envoyes.append(frais)
+                        if 'classe_par_role' not in data:
+                            envoyes_non_reclasses.append(cle)
                     transaction.set_rollback(True)
-        self.assertEqual(envoyes_reclasses, [])
+        self.assertTrue(envoyes)
+        self.assertEqual(envoyes_non_reclasses, [])
+        for frais in envoyes:
+            frais.signature = DevisSignature()  # signé électroniquement avant la date
+            self.assertEqual(_drapeau_classe_par_role(frais), {})
         self.assertEqual(len(golden), 18 * len(OPTIONS))
         self.assertEqual(ecarts, [], 'devis aux règles d\'origine rendu '
                                      'autrement qu\'avant #898 : %s' % ecarts)
@@ -651,9 +659,10 @@ class ToitPlatNouveauxRendusTests(SimpleTestCase):
     """D-ACAL-149 — la pente d'un toit plat lue 0, NOUVEAUX RENDUS seulement.
     Les instants viennent de la constante : seule sa date épinglée bouge."""
 
-    def _devis(self, statut='envoye', envoi=None, creation=None, regles=1):
+    def _devis(self, statut='envoye', envoi=None, creation=None, regles=1, signe=False):
         from types import SimpleNamespace
-        return SimpleNamespace(statut=statut, date_envoi=envoi,
+        # ``signature`` : la ``DevisSignature`` d'un devis signé électroniquement.
+        return SimpleNamespace(statut=statut, date_envoi=envoi, signature=object() if signe else None,
                                date_creation=creation, regles_calcul=regles)
 
     def _instants(self):
@@ -673,14 +682,20 @@ class ToitPlatNouveauxRendusTests(SimpleTestCase):
         self.assertTrue(toit_plat_ouvert(self._devis(statut='brouillon')))
         self.assertTrue(toit_plat_ouvert(self._devis(envoi=jour)))
         self.assertTrue(toit_plat_ouvert(self._devis(envoi=veille, regles=15)))
-        self.assertFalse(toit_plat_ouvert(self._devis(envoi=veille)))
+        # D-ACAL-194 (05/12/2026) — coupure retirée : envoyé / accepté avant, non
+        # signé électroniquement : ouvert ; signé électroniquement avant : fermé.
+        self.assertTrue(toit_plat_ouvert(self._devis(envoi=veille)))
+        self.assertTrue(toit_plat_ouvert(self._devis(statut='accepte', creation=veille)))
+        self.assertFalse(toit_plat_ouvert(self._devis(statut='accepte', envoi=veille, signe=True)))
         self.assertFalse(toit_plat_ouvert(
-            self._devis(statut='accepte', creation=veille)))
+            self._devis(statut='accepte', creation=veille, signe=True)))
+        self.assertTrue(toit_plat_ouvert(self._devis(statut='accepte', envoi=jour, signe=True)))
 
     def test_la_planche_du_pdf_suit_la_coupure(self):
-        """La planche du PDF /proposal d'un devis envoyé avant la coupure est
-        demandée avec la lecture d'avant ; un brouillon ou un envoi depuis la
-        coupure avec la pente 0 (conception courante et conception figée)."""
+        """La planche du PDF /proposal d'un devis SIGNÉ électroniquement avant la
+        coupure est demandée avec la lecture d'avant ; un brouillon, un envoi
+        depuis la coupure ou un envoi d'avant non signé (D-ACAL-194) avec la
+        pente 0 (conception courante et conception figée)."""
         from apps.calepinage import selectors as cal_selectors
         from apps.calepinage import services as cal_services
         from apps.ventes.quote_engine import artefacts_rendu
@@ -688,7 +703,8 @@ class ToitPlatNouveauxRendusTests(SimpleTestCase):
         calepinage = mock.Mock(layout_hash='c' * 64, version_moteur='v1')
         figees = (None, {'roof_layout': {'zones': []}, 'layout_hash': 'f' * 64})
         for figee in figees:
-            for devis, attendu in ((self._devis(envoi=veille), False),
+            for devis, attendu in ((self._devis(envoi=veille, signe=True), False),
+                                   (self._devis(envoi=veille), True),
                                    (self._devis(envoi=jour), True),
                                    (self._devis(statut='brouillon'), True)):
                 devis.pk, devis.company, devis.roof_layout = 7, None, None

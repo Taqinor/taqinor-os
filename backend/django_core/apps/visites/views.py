@@ -37,6 +37,7 @@ from core.openapi_operations import mots_operation
 from core.permissions import ScopedPermission, _user_has_or_legacy
 from core.viewsets import CompanyScopedModelViewSet
 
+from . import annotation as annotation_photo
 from . import assistant
 from . import qualification as vocabulaire_qualification
 from . import selectors, services, visite_checklist as checklist
@@ -336,6 +337,31 @@ class PhotoVisiteSerializer(serializers.Serializer):
         required=False, min_value=-LIMITE_LNG, max_value=LIMITE_LNG)
 
 
+class FormeAnnotationSerializer(serializers.Serializer):
+    """AVIS44 — une forme (``annotation.py`` : coordonnées en fractions)."""
+    type = serializers.ChoiceField(choices=annotation_photo.TYPES)
+    couleur = serializers.ChoiceField(
+        choices=list(annotation_photo.COULEURS), required=False)
+    points = serializers.ListField(
+        child=serializers.ListField(
+            child=serializers.FloatField(min_value=0, max_value=1),
+            min_length=2, max_length=2),
+        min_length=1, max_length=annotation_photo.MAX_POINTS_TRAIT)
+    texte = ChaineStricte(
+        required=False, allow_blank=True,
+        max_length=annotation_photo.MAX_TEXTE)
+
+
+class AnnotationPhotoSerializer(serializers.Serializer):
+    """AVIS44 — la couche ENTIÈRE (remplace la précédente ; ``[]`` l'efface)."""
+    formes = FormeAnnotationSerializer(
+        many=True, max_length=annotation_photo.MAX_FORMES)
+
+
+_CORPS_OBLIGATOIRE_ANNOTATION = {
+    EXTENSION_CORPS_RESSERRE: {'required': ['formes']}}
+
+
 class NotesVisiteSerializer(serializers.Serializer):
     notes = serializers.CharField(required=False, allow_blank=True)
     retour_terrain = serializers.CharField(required=False, allow_blank=True)
@@ -390,6 +416,9 @@ class VisiteTerrainViewSet(CompanyScopedModelViewSet):
         # AVIS9 — journaliser le message client ouvert dans WhatsApp : un
         # geste de terrain (technicien ou commercial), comme arriver/terminer.
         'journaliser_message_client': 'visites_modifier',
+        # AVIS44 — annoter une photo : un geste de celui qui relève (comme
+        # ajouter ou retirer une photo) ; la couche ne touche pas l'original.
+        'annoter_photo': 'visites_modifier',
     }
 
     @property
@@ -743,6 +772,41 @@ class VisiteTerrainViewSet(CompanyScopedModelViewSet):
         services.supprimer_media(media)
         # ALEA14 — la suppression a pu remettre l'assemblage à zéro.
         visite.refresh_from_db()
+        return self._agregat(visite)
+
+    @extend_schema(
+        request=AnnotationPhotoSerializer, responses={200: _VISITE_CONTEXTE},
+        extensions=_CORPS_OBLIGATOIRE_ANNOTATION,
+        parameters=[OpenApiParameter(
+            'media_id', int, OpenApiParameter.PATH,
+            description='Identifiant du VisiteMedia à annoter.')])
+    @action(detail=True, methods=['patch'],
+            url_path=r'photos/(?P<media_id>[^/.]+)/annotation',
+            parser_classes=[JSONParser],
+            permission_classes=[ScopedPermission])
+    def annoter_photo(self, request, pk=None, media_id=None):
+        """AVIS44 — pose (ou efface, ``formes: []``) la couche d'annotation
+        d'UNE photo ; la pièce jointe d'origine n'est jamais modifiée.
+
+        Permis tant que la visite n'est pas gelée (validée ou annulée) — y
+        compris une visite terminée, que le bureau d'études relit.
+        """
+        visite = self.get_object()
+        refus = self._refus_si_gelee(visite)
+        if refus is not None:
+            return refus
+        if not isinstance(request.data, dict) or 'formes' not in request.data:
+            return _erreur('formes', 'Le champ « formes » (liste) est requis.')
+        media = None
+        if str(media_id).isdigit() and len(str(media_id)) <= 9:
+            media = visite.medias.filter(pk=int(media_id)).first()
+        if media is None:
+            return _erreur('media_id', 'Cette photo n’existe pas sur cette '
+                                       'visite.', status.HTTP_404_NOT_FOUND)
+        propre, message = annotation_photo.valider(request.data.get('formes'))
+        if message:
+            return _erreur('formes', message)
+        annotation_photo.enregistrer(media, propre)
         return self._agregat(visite)
 
     # ── Mesures par catégorie ────────────────────────────────────────────────

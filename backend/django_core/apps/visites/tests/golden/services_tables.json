@@ -54,7 +54,8 @@
     "annuler": "visites_modifier",
     "renvoyer": "visites_valider",
     "signature": "visites_modifier",
-    "journaliser_message_client": "visites_modifier"
+    "journaliser_message_client": "visites_modifier",
+    "annoter_photo": "visites_modifier"
   },
   "gabarit_pour_lead": {
     "agricole": "point_eau",

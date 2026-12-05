@@ -41,7 +41,7 @@ class GardeCodesActionsTests(SimpleTestCase):
         for attendu in ('photos', 'supprimer_photo', 'mesures', 'terminer',
                         'valider', 'renvoyer', 'qualification', 'calage',
                         'assembler_photos', 'arriver', 'demarrer_route',
-                        'annuler'):
+                        'annuler', 'annoter_photo'):
             self.assertIn(attendu, noms)
         # GET seulement : jamais une action d'écriture (copilote vague 2 : les
         # lectures de l'assistant n'ont pas à figurer dans la table).
@@ -76,3 +76,6 @@ class GardeCodesActionsTests(SimpleTestCase):
         # Copilote vague 2 (VIS7) — annuler un rendez-vous en attente : un
         # geste de celui qui planifie, jamais refusé faute de code déclaré.
         self.assertEqual(_vue('annuler').write_permission, 'visites_modifier')
+        # AVIS44 — annoter une photo : geste de celui qui relève.
+        self.assertEqual(_vue('annoter_photo').write_permission,
+                         'visites_modifier')

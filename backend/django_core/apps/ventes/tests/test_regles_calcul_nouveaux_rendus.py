@@ -76,9 +76,14 @@ class ReglesCalculTests(SimpleTestCase):
 
         def devis(**champs):
             return SimpleNamespace(**dict({'regles_calcul': 14, 'date_creation': avant}, **champs))
-        # Envoyé (ou sorti du brouillon sans envoi) avant la coupure : fermé.
-        self.assertFalse(hybrides_ht_ouverts(devis(statut='envoye', date_envoi=avant)))
-        self.assertFalse(hybrides_ht_ouverts(devis(statut='accepte', date_envoi=None)))
+        # D-ACAL-194 (05/12/2026) — coupure retirée : envoyé (ou sorti du brouillon
+        # sans envoi) avant la date, non signé électroniquement : ouvert.
+        self.assertTrue(hybrides_ht_ouverts(devis(statut='envoye', date_envoi=avant)))
+        self.assertTrue(hybrides_ht_ouverts(devis(statut='accepte', date_envoi=None)))
+        # Signé électroniquement (``devis.signature``) avant la date : fermé, il garde ce qu'il a signé.
+        self.assertFalse(hybrides_ht_ouverts(devis(statut='accepte', date_envoi=avant, signature=object())))
+        self.assertFalse(hybrides_ht_ouverts(devis(statut='accepte', date_envoi=None, signature=object())))
+        self.assertTrue(hybrides_ht_ouverts(devis(statut='accepte', date_envoi=apres, signature=object())))
         # Brouillon jamais envoyé, même créé avant : rien n'a été montré, ouvert.
         self.assertTrue(hybrides_ht_ouverts(devis(statut='brouillon', date_envoi=None)))
         # Le même devis, envoyé après la coupure : le client l'a reçu avec, ouvert.
@@ -120,25 +125,33 @@ class ReglesCalculTests(SimpleTestCase):
             return SimpleNamespace(**dict({'regles_calcul': 14, 'date_creation': avant,
                                            'mode_installation': 'industriel'}, **champs))
         self.assertTrue(phrases_profil_ouvertes(devis(statut='brouillon', date_envoi=None)))
-        self.assertFalse(phrases_profil_ouvertes(devis(statut='envoye', date_envoi=avant)))
+        # D-ACAL-194 (05/12/2026) — coupure retirée : envoyé avant NON signé : ouvert ;
+        # SIGNÉ électroniquement avant : fermé (il garde la phrase signée).
+        self.assertTrue(phrases_profil_ouvertes(devis(statut='envoye', date_envoi=avant)))
+        self.assertFalse(phrases_profil_ouvertes(devis(statut='envoye', date_envoi=avant, signature=object())))
         self.assertTrue(phrases_profil_ouvertes(devis(statut='envoye', date_envoi=apres)))
+        self.assertTrue(phrases_profil_ouvertes(devis(statut='envoye', date_envoi=apres, signature=object())))
         self.assertTrue(phrases_profil_ouvertes(devis(regles_calcul=15, statut='envoye', date_envoi=avant)))
         for apercu in (None, SimpleNamespace()):
             self.assertTrue(phrases_profil_ouvertes(apercu))
         # Le drapeau de rendu marque le cas OUVERT (le rendu change : l'empreinte
-        # des données bouge) ; un devis qui garde son rendu (envoyé avant la
+        # des données bouge) ; un devis qui garde son rendu (signé avant la
         # coupure, autre marché) n'en reçoit aucun : charge utile inchangée.
         for ouvert in (devis(statut='brouillon', date_envoi=None),
+                       devis(statut='envoye', date_envoi=avant),
                        devis(statut='envoye', date_envoi=apres)):
             self.assertEqual(drapeaux_phrases_profil(ouvert), {'phrases_profil_ouvertes': True})
-        for ferme in (devis(statut='envoye', date_envoi=avant),
+        for ferme in (devis(statut='envoye', date_envoi=avant, signature=object()),
                       devis(statut='brouillon', date_envoi=None, mode_installation='residentiel')):
             self.assertEqual(drapeaux_phrases_profil(ferme), {})
         from apps.ventes.quote_engine.builder import _avec_regles_pose_reelle
         self.assertEqual(_avec_regles_pose_reelle({}, False, devis(statut='brouillon', date_envoi=None)),
                          {'phrases_profil_ouvertes': True, 'phrases_pdf_2611': True,
                           'visite_avant_signature': True})
-        self.assertEqual(_avec_regles_pose_reelle({}, False, devis(statut='envoye', date_envoi=avant)), {})
+        self.assertEqual(_avec_regles_pose_reelle({}, False, devis(statut='envoye', date_envoi=avant)),
+                         {'phrases_profil_ouvertes': True, 'visite_avant_signature': True})
+        self.assertEqual(_avec_regles_pose_reelle(
+            {}, False, devis(statut='envoye', date_envoi=avant, signature=object())), {})
         self.assertEqual(_avec_regles_pose_reelle({}, True, None),
                          {'regles_pose_reelle': True, 'phrases_pdf_2511': True,
                           'phrases_pdf_2611': True, 'visite_avant_signature': True})
@@ -207,8 +220,13 @@ class ReglesCalculTests(SimpleTestCase):
         self.assertTrue(classe_par_role_ouverte(None))
         self.assertTrue(classe_par_role_ouverte(devis(statut='brouillon', date_envoi=None)))
         self.assertTrue(classe_par_role_ouverte(devis(statut='envoye', date_envoi=coupure)))
-        self.assertFalse(classe_par_role_ouverte(devis(statut='envoye', date_envoi=avant)))
-        self.assertFalse(classe_par_role_ouverte(devis(statut='accepte', date_envoi=avant)))
+        # D-ACAL-194 (05/12/2026) — coupure retirée : envoyé / accepté avant la date,
+        # non signé électroniquement : ouvert ; signé électroniquement avant : fermé.
+        self.assertTrue(classe_par_role_ouverte(devis(statut='envoye', date_envoi=avant)))
+        self.assertTrue(classe_par_role_ouverte(devis(statut='accepte', date_envoi=avant)))
+        self.assertFalse(classe_par_role_ouverte(devis(statut='accepte', date_envoi=avant, signature=object())))
+        self.assertFalse(classe_par_role_ouverte(devis(statut='accepte', date_envoi=None, signature=object())))
+        self.assertTrue(classe_par_role_ouverte(devis(statut='accepte', date_envoi=coupure, signature=object())))
 
     def test_t4_u1_009_rib_sous_echeancier_nouveaux_rendus_seulement(self):
         # T4-U1-009 / T4-X7-020 — « Devis final » commercial / industriel /
@@ -597,11 +615,17 @@ class ReglesCalculTests(SimpleTestCase):
         brouillon = devis(statut='brouillon', date_envoi=None)
         envoye_01 = devis(statut='envoye', date_envoi=le_01)
         envoye_02 = devis(statut='envoye', date_envoi=le_02)
-        # Brouillon jamais envoyé : ouvert ; envoyé le 01/12 : fermé ; le 02/12 : ouvert.
+        # D-ACAL-194 (05/12/2026) — coupure retirée : envoyé le 01/12 NON signé : ouvert ;
+        # SIGNÉ électroniquement le 01/12 : fermé ; le 02/12, signé ou non : ouvert.
+        signe_01 = devis(statut='accepte', date_envoi=le_01, signature=object())
         self.assertTrue(visite_avant_signature_ouverte(brouillon))
-        self.assertFalse(visite_avant_signature_ouverte(envoye_01))
+        self.assertTrue(visite_avant_signature_ouverte(envoye_01))
+        self.assertFalse(visite_avant_signature_ouverte(signe_01))
         self.assertTrue(visite_avant_signature_ouverte(envoye_02))
-        self.assertFalse(visite_avant_signature_ouverte(devis(statut='accepte', date_envoi=None, date_creation=le_01)))
+        self.assertTrue(visite_avant_signature_ouverte(devis(statut='accepte', date_envoi=le_02, signature=object())))
+        self.assertTrue(visite_avant_signature_ouverte(devis(statut='accepte', date_envoi=None, date_creation=le_01)))
+        self.assertFalse(visite_avant_signature_ouverte(
+            devis(statut='accepte', date_envoi=None, date_creation=le_01, signature=object())))
         for apercu in (None, SimpleNamespace()):
             self.assertTrue(visite_avant_signature_ouverte(apercu))
         # Drapeau de RENDU du seul cas ouvert, pour les marchés dont un support
@@ -609,12 +633,15 @@ class ReglesCalculTests(SimpleTestCase):
         # l'agricole sert déjà ses propres étapes, visite en tête : jamais.
         for mode in ('residentiel', '', 'commercial', 'industriel'):
             for ouvert in (devis(mode, statut='brouillon', date_envoi=None),
+                           devis(mode, statut='envoye', date_envoi=le_01),
                            devis(mode, statut='envoye', date_envoi=le_02)):
                 self.assertEqual(drapeaux_visite_avant_signature(ouvert), {'visite_avant_signature': True})
-            self.assertEqual(drapeaux_visite_avant_signature(devis(mode, statut='envoye', date_envoi=le_01)), {})
+            self.assertEqual(drapeaux_visite_avant_signature(
+                devis(mode, statut='accepte', date_envoi=le_01, signature=object())), {})
         self.assertEqual(drapeaux_visite_avant_signature(devis('agricole', statut='brouillon', date_envoi=None)), {})
         self.assertIn('visite_avant_signature', drapeaux_nouveaux_rendus(brouillon))
-        self.assertNotIn('visite_avant_signature', drapeaux_nouveaux_rendus(envoye_01))
+        self.assertIn('visite_avant_signature', drapeaux_nouveaux_rendus(envoye_01))
+        self.assertNotIn('visite_avant_signature', drapeaux_nouveaux_rendus(signe_01))
 
     def test_t4_v2_010_protection_marche_a_sec_prouvee_par_la_fiche(self):
         # T4-V2-010 — le PDF n'imprime « protection marche à sec » sur la ligne
@@ -647,9 +674,16 @@ class ReglesCalculTests(SimpleTestCase):
                                            'mode_installation': 'agricole', 'reglages_figes': None},
                                           **champs))
         ouvert = devis(statut='brouillon', date_envoi=None)
-        ferme = devis(statut='envoye', date_envoi=avant)
+        # D-ACAL-194 (05/12/2026) — coupure retirée : un devis envoyé AVANT la date
+        # prend la description prouvée ; seul un devis signé électroniquement
+        # (``DevisSignature``, ``devis.signature``) avant la date garde l'ancienne.
+        envoye_avant = devis(statut='envoye', date_envoi=avant)
+        ferme = devis(statut='accepte', date_envoi=avant, signature=object())
         self.assertTrue(protection_fiche_ouverte(ouvert))
         self.assertTrue(protection_fiche_ouverte(devis(statut='envoye', date_envoi=apres)))
+        self.assertTrue(protection_fiche_ouverte(envoye_avant))
+        self.assertTrue(protection_fiche_ouverte(devis(statut='accepte', date_envoi=avant, signature=None)))
+        self.assertTrue(protection_fiche_ouverte(devis(statut='accepte', date_envoi=apres, signature=object())))
         self.assertFalse(protection_fiche_ouverte(ferme))
         # Fiche muette (None) ou négative (False) : l'affirmation disparaît, le
         # reste de la ligne demeure.
@@ -660,7 +694,11 @@ class ReglesCalculTests(SimpleTestCase):
             self.assertIn('Compatible pompes AC', texte)
         # Fiche qui la publie : la phrase reste.
         self.assertEqual(_item_du_devis(ligne(True), Decimal('20'), ouvert)['description'], desc)
-        # Devis envoyé avant la coupure : l'item reste celui que le client a reçu.
+        # Devis envoyé avant la date, non signé : nouveau rendu, la phrase non prouvée part.
+        self.assertEqual(_item_du_devis(ligne(None), Decimal('20'), envoye_avant)['description'],
+                         _item_du_devis(ligne(None), Decimal('20'), ouvert)['description'])
+        self.assertNotIn('marche à sec', _item_du_devis(ligne(None), Decimal('20'), envoye_avant)['description'])
+        # Devis signé électroniquement avant la date : l'item reste celui qu'il a signé.
         self.assertEqual(_item_du_devis(ligne(None), Decimal('20'), ferme)['description'], desc)
         # Un autre produit (sonde de niveau, sans fiche de variateur) garde son texte.
         sonde = ligne(None, role='sonde_niveau')
@@ -711,24 +749,48 @@ class ReglesCalculTests(SimpleTestCase):
             return SimpleNamespace(designation=produit.nom, produit=produit, quantite=1,
                                    prix_unitaire=Decimal('1'), remise=0, taux_tva=20)
 
-        def envoye(date_envoi, **fige):
+        def envoye(date_envoi, signature=None, **fige):
             produit = dict({'marque': 'VEICHI', 'description': desc, 'garantie': '',
                             'garantie_mois': None, 'garantie_production_mois': None}, **fige)
             return SimpleNamespace(regles_calcul=14, statut='envoye', date_envoi=date_envoi,
                                    date_creation=date_envoi, mode_installation='agricole',
+                                   signature=signature,
                                    clauses_appliquees=[{'type': 'reglages_figes', 'produits': {'7': produit}}])
 
         def texte(devis, protection_du_jour):
             return _item_du_devis(ligne(protection_du_jour), Decimal('20'), devis)['description']
-        # Envoyé avant la coupure (instantané sans la clé, d'avant ce gel) : octet-identique.
-        self.assertEqual(texte(envoye(avant), None), desc)
+        # D-ACAL-194 — envoyé avant la date (instantané sans la clé, d'avant ce gel),
+        # non signé : la fiche du jour prouve (ou non) la phrase.
+        self.assertEqual(texte(envoye(avant), None), 'Pilotage automatique lever/coucher du soleil')
         self.assertEqual(texte(envoye(avant), True), desc)
+        # Signé électroniquement avant la date : octet-identique à ce qu'il a signé.
+        self.assertEqual(texte(envoye(avant, signature=object()), None), desc)
+        self.assertEqual(texte(envoye(avant, signature=object()), True), desc)
         # Envoyé après, fiche muette à l'envoi, remplie ensuite : toujours SANS la phrase.
         self.assertEqual(texte(envoye(apres, protection_marche_a_sec=None), True),
                          'Pilotage automatique lever/coucher du soleil')
         # Envoyé après, fiche vraie à l'envoi, vidée ensuite : toujours AVEC la phrase.
         self.assertEqual(texte(envoye(apres, protection_marche_a_sec=True), None), desc)
         self.assertEqual(texte(envoye(apres, protection_marche_a_sec=True), False), desc)
+
+    def test_d_acal_194_chaines_inegales_sans_coupure_sauf_signe(self):
+        # D-ACAL-194 (05/12/2026) — l'étude d'un devis envoyé AVANT la date peut
+        # câbler des chaînes inégales ; seul un devis signé électroniquement
+        # (``devis.signature``) avant la date garde l'ancienne règle.
+        from datetime import datetime, timedelta, timezone
+
+        from apps.ventes.domain.regles_calcul import (
+            COUPURE_CHAINES_INEGALES, chaines_inegales_ouvertes)
+        avant = datetime(*COUPURE_CHAINES_INEGALES, 8, 0, tzinfo=timezone.utc) - timedelta(days=1)
+
+        def devis(**champs):
+            return SimpleNamespace(**dict({'regles_calcul': 14, 'date_creation': avant}, **champs))
+        self.assertTrue(chaines_inegales_ouvertes(devis(statut='envoye', date_envoi=avant)))
+        self.assertTrue(chaines_inegales_ouvertes(devis(statut='accepte', date_envoi=None)))
+        self.assertTrue(chaines_inegales_ouvertes(devis(statut='brouillon', date_envoi=None)))
+        self.assertFalse(chaines_inegales_ouvertes(
+            devis(statut='accepte', date_envoi=avant, signature=object())))
+        self.assertTrue(chaines_inegales_ouvertes(None))
 
     # ── Niveau 3 (corrections résidentielles du 27/10/2026) ──
     def test_devis_envoye_au_niveau_2_hors_corrections_2710(self):
