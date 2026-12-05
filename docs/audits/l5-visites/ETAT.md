@@ -3,7 +3,17 @@
 Historique des points précédents : `etat-archive.md`. Vague 1 (AVIS1-43) mergée sur `main` par PR #1601
 (`48ede4fc3e`), NON déployée.
 
-## REPRENDRE ICI — point du 05/12/2026 ~22:15 UTC (#1624 mergée, #1626 = tour 7 en CI)
+## REPRENDRE ICI — point du 05/12/2026 ~23:00 UTC (#1626 mergée, aucune PR ouverte)
+
+- #1617 (`504ed7d1dc`), #1624 (`8cc5b86939`), #1626 (`6645021820`) MERGÉES, **rien n'est déployé** (geste de Reda :
+  `scripts/deploy-prod.ps1`). Aucune PR du module ouverte, claims libérées. **51 tâches prouvées en direct.**
+- Prochain tour (session neuve conseillée) : réécrire la clause périmée d'AVIS22, AVIS12, AVIS31, AVIS3, AVIS5
+  (voir le point de 22:15 ci-dessous) puis les cocher ; les trois défauts vus en passant ; AVPH1 sur un vrai
+  téléphone avec Reda ; puis les niveaux suivants de L5 (gardes par classe, WebKit, semaine simulée).
+- Instrument encore debout (à démonter en fin de campagne) : conteneurs `l5vis-django`, `l5vis-redis`, `l5vis-minio`,
+  réseau `l5vis-net`, base `l5vis`, `vite preview` sur 4061, `scratchpad/l5vis.env`.
+
+## Point précédent — 05/12/2026 ~22:15 UTC (#1624 mergée, #1626 = tour 7 en CI)
 
 - #1624 MERGÉE (commit `8cc5b86939`), non déployée. **#1626** (`dev-visites-l5-t7`) ouverte, seule PR du module,
   auto-merge demandé, Auto-fix allumé. Après son merge : « mergé — à déployer par toi », puis libérer les claims
