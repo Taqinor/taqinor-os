@@ -19,7 +19,7 @@
 // terminer, ServiceTitan Field), en-tête compact (client, créneau, statut,
 // complétude %) et boutons rapides Appeler / Itinéraire / WhatsApp.
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
   AlertTriangle, CheckCircle2, Clock, MessageCircle, Navigation, Phone,
 } from 'lucide-react'
@@ -40,6 +40,7 @@ import {
   trierCategories, progressionPhotos, titreVisite, estVisitePointEau, estVisiteCi,
   ETAT_SLOT_LABEL, ETAT_SLOT_TONE, STATUT_VISITE_LABEL,
   libelleCreneau, etapeTerrain, ligneQualification, geoUrl, mapsUrl,
+  finCreneau, heureServeur,
 } from './visiteHelpers'
 import VisiteMesuresForm from './VisiteMesuresForm'
 import VisiteClientDevisPanel from './VisiteClientDevisPanel'
@@ -278,6 +279,26 @@ function SlotTile({
   )
 }
 
+// AVIS324 — les liens servis par `liens` (lead, fiche client, devis) ; un lien
+// absent n'est pas affiché (le serveur ne sert pas `devis` sans droit).
+function LiensVisite({ liens, lead }) {
+  const idLead = liens?.lead?.id ?? lead
+  const devis = Array.isArray(liens?.devis) ? liens.devis : []
+  if (!liens || (!idLead && !liens.client && devis.length === 0)) return null
+  const lien = 'inline-flex min-h-12 items-center text-sm font-medium text-foreground underline'
+  return (
+    <p className="mb-3 flex flex-wrap gap-x-4" data-testid="visite-liens">
+      {idLead && <Link className={lien} to={`/crm/leads/${idLead}`}>Lead</Link>}
+      {liens.client?.id && <Link className={lien} to={`/crm?id=${liens.client.id}`}>Fiche client</Link>}
+      {devis.map((d) => (
+        <Link key={d.id} className={lien} to={`/ventes/devis?devis=${d.id}`}>
+          {devis.length > 1 ? `Devis ${d.reference}` : 'Devis'}
+        </Link>
+      ))}
+    </p>
+  )
+}
+
 export default function VisiteWizardPage() {
   const { id } = useParams()
   const navigate = useNavigate()
@@ -472,16 +493,25 @@ export default function VisiteWizardPage() {
   const terminee = !!termineeEnFile || STATUTS_CLOS_VISITE.includes(visite.statut)
   const typeWhatsapp = terminee ? 'compte_rendu' : 'confirmation'
   const itineraire = geoUrl(cp.gps_lat, cp.gps_lng, nomClient) || mapsUrl(cp.gps_lat, cp.gps_lng)
-  const libelleStatut = STATUT_VISITE_LABEL[visite.statut] ?? visite.statut
-  const lienRapide = 'inline-flex min-h-12 flex-1 items-center justify-center gap-1.5 rounded-md border border-border px-3 text-sm font-medium'
+  // AVIS324 — où j'en suis : « Prévue · 09:00–10:00 », « En route depuis 13:26 »
+  // (heure SERVEUR), jamais « Brouillon » ; les autres statuts : libellé commun.
+  let libelleStatut = STATUT_VISITE_LABEL[visite.statut] ?? visite.statut
+  if (visite.statut === 'brouillon') {
+    const heureRoute = heureServeur(visite.en_route_le)
+    const debut = visite.heure_debut ? String(visite.heure_debut).slice(0, 5) : ''
+    const fin = debut ? finCreneau(debut, visite.duree_minutes) : ''
+    if (visite.en_route_le) libelleStatut = heureRoute ? `En route depuis ${heureRoute}` : 'En route'
+    else if (jalonsLocaux.route) libelleStatut = 'En route'
+    else libelleStatut = debut ? `Prévue · ${debut}${fin ? `–${fin}` : ''}` : 'Prévue'
+  }
+  const sousTitre = estVisitePointEau(visite) || estVisiteCi(visite) ? titre : 'Visite de toiture'
+  const lienRapide = 'inline-flex min-h-12 flex-1 items-center justify-center gap-1.5 rounded-md border border-border px-3 text-sm font-medium text-foreground'
 
   return (
     <div className="page max-w-[820px] pb-28 max-[768px]:pb-[calc(var(--tabbar-h,53px)+8rem)]">
       <PageHeader
-        title={titre}
-        subtitle={(estVisitePointEau(visite) || estVisiteCi(visite))
-          ? `${visite.client_panel?.lead_nom ?? `Visite #${visite.id}`} — ${libelleStatut}`
-          : libelleStatut}
+        title={nomClient || titre}
+        subtitle={sousTitre}
         actions={<Button type="button" variant="ghost" onClick={() => navigate('/visites')}>Retour</Button>}
       />
 
@@ -490,9 +520,6 @@ export default function VisiteWizardPage() {
       <Card className="mb-3 space-y-2 p-3" data-testid="visite-entete">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            {nomClient && nomClient !== titre && (
-              <p className="truncate text-sm font-medium">{nomClient}</p>
-            )}
             <p className="flex items-center gap-1 text-sm text-muted-foreground" data-testid="visite-creneau">
               <Clock size={14} strokeWidth={1.75} aria-hidden="true" className="shrink-0" />
               <span>
@@ -527,11 +554,15 @@ export default function VisiteWizardPage() {
             )}
           </div>
         )}
-        {/* AVIS31 — le compte rendu de visite (PDF sans aucun prix). */}
-        <Button type="button" variant="outline" className="min-h-12 w-full" onClick={ouvrirCompteRendu}>
-          Compte rendu PDF
-        </Button>
+        {/* AVIS31 — le compte rendu de visite (PDF sans aucun prix) ; AVIS324 :
+            seulement une fois la visite terminée. */}
+        {terminee && (
+          <Button type="button" variant="outline" className="min-h-12 w-full" onClick={ouvrirCompteRendu}>
+            Compte rendu PDF
+          </Button>
+        )}
       </Card>
+      <LiensVisite liens={visite.liens} lead={visite.lead} />
 
       {pasAJour && (
         <div role="status" data-testid="visite-pas-a-jour" className="mb-3 flex flex-wrap items-center gap-2">
@@ -652,6 +683,7 @@ export default function VisiteWizardPage() {
         <VisiteClientDevisPanel
           clientPanel={visite.client_panel} devis={visite.devis}
           onWhatsapp={() => setMessageType(typeWhatsapp)}
+          sansContact
         />
         {/* VTA11 — ce que ce client a DÉJÀ eu comme visites, en lecture seule. */}
         <VisiteHistoriquePanel leadId={visite.lead} visiteCouranteId={visite.id} />
@@ -694,9 +726,14 @@ export default function VisiteWizardPage() {
               {/* VT11 — calage du toit réaliste : n'a de sens que sur la
                   catégorie toiture, une fois au moins une photo prise. */}
               {c.categorie === 'toiture' && c.slots.some((s) => s.photos.length > 0) && (
-                <Button type="button" variant="outline" onClick={() => navigate(`/visites/${id}/calage`)}>
-                  Calage du toit
-                </Button>
+                <div>
+                  <Button type="button" variant="outline" className="min-h-12" onClick={() => navigate(`/visites/${id}/calage`)}>
+                    Calage du toit
+                  </Button>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Facultatif — aide le bureau d’études à placer les panneaux
+                  </p>
+                </div>
               )}
             </TabsContent>
           ))}

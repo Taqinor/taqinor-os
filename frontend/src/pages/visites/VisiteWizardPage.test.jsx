@@ -278,13 +278,13 @@ describe('VisiteWizardPage — VT10', () => {
     expect(input.closest('form')).toHaveAttribute('novalidate')
   })
 
-  it('affiche le panneau client (VT7) avec le lien WhatsApp et sans invention', async () => {
+  it('affiche le panneau client (VT7) : adresse, devis ; le contact vit dans l’en-tête (AVIS324)', async () => {
     withProviders()
     const panneau = await screen.findByTestId('visite-client-devis-panel')
-    expect(panneau).toHaveTextContent('Client Démo')
-    // AVIS22 — l'en-tête porte aussi un bouton rapide WhatsApp : on lit celui du panneau.
-    // AVIS56 — plus de lien wa.me nu : un bouton qui ouvre les messages rédigés.
-    expect(within(panneau).getByRole('button', { name: /whatsapp/i })).toBeInTheDocument()
+    expect(panneau).toHaveTextContent('Quartier Démo, Bouskoura')
+    // AVIS56 — plus de lien wa.me nu : le bouton WhatsApp (messages rédigés) est celui de l'en-tête.
+    expect(within(screen.getByTestId('visite-entete')).getByRole('button', { name: /whatsapp/i })).toBeInTheDocument()
+    expect(within(panneau).queryByRole('button', { name: /whatsapp/i })).not.toBeInTheDocument()
     expect(within(panneau).queryByRole('link', { name: /whatsapp/i })).not.toBeInTheDocument()
   })
 })
@@ -377,7 +377,7 @@ describe('VisiteWizardPage — AGR422 (gabarit point_eau)', () => {
   it('titre « Visite de relevé du point d’eau », jamais de champ de toit', async () => {
     getVisite.mockResolvedValue({ data: POINT_EAU })
     withProviders()
-    expect(await screen.findByRole('heading', { name: 'Visite de relevé du point d’eau' })).toBeInTheDocument()
+    expect(await screen.findByText('Visite de relevé du point d’eau')).toBeInTheDocument()
     expect(screen.queryByText('Longueur de la zone utile')).not.toBeInTheDocument()
     expect(screen.queryByText('Orientation')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /calage du toit/i })).not.toBeInTheDocument()
@@ -386,7 +386,7 @@ describe('VisiteWizardPage — AGR422 (gabarit point_eau)', () => {
   it('l’ordre des onglets suit le gabarit servi', async () => {
     getVisite.mockResolvedValue({ data: POINT_EAU })
     withProviders()
-    await screen.findByRole('heading', { name: 'Visite de relevé du point d’eau' })
+    await screen.findByText('Visite de relevé du point d’eau')
     const onglets = screen.getAllByRole('tab').map((t) => t.textContent)
     expect(onglets).toEqual(POINT_EAU.checklist.map((c) => c.libelle))
   })
@@ -434,7 +434,7 @@ describe('VisiteWizardPage — AGR422 (gabarit point_eau)', () => {
     getVisite.mockResolvedValue({ data: POINT_EAU })
     const user = userEvent.setup()
     withProviders()
-    await screen.findByRole('heading', { name: 'Visite de relevé du point d’eau' })
+    await screen.findByText('Visite de relevé du point d’eau')
     for (const categorie of ['pompe_existante', 'electricite', 'site_pv', 'administratif']) {
       const libelle = POINT_EAU.checklist.find((c) => c.categorie === categorie).libelle
       await user.click(screen.getByRole('tab', { name: libelle }))
@@ -495,7 +495,7 @@ describe('VisiteWizardPage — CIQ609 (gabarit ci)', () => {
 
   it('titre « Visite technique — site professionnel », jamais de champ de toit résidentiel', async () => {
     withProviders()
-    expect(await screen.findByRole('heading', { name: 'Visite technique — site professionnel' })).toBeInTheDocument()
+    expect(await screen.findByText('Visite technique — site professionnel')).toBeInTheDocument()
     expect(screen.queryByText('Longueur de la zone utile')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /calage du toit/i })).not.toBeInTheDocument()
   })
@@ -523,7 +523,7 @@ describe('VisiteWizardPage — CIQ609 (gabarit ci)', () => {
 
   it('l’ordre des onglets suit la checklist servie', async () => {
     withProviders()
-    await screen.findByRole('heading', { name: 'Visite technique — site professionnel' })
+    await screen.findByText('Visite technique — site professionnel')
     expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(CATEGORIES_CI)
   })
 
@@ -659,7 +659,7 @@ describe('VisiteWizardPage — CIQ609 (gabarit ci)', () => {
 
   it('le décideur « propriétaire tiers » est proposé', async () => {
     withProviders()
-    await screen.findByRole('heading', { name: 'Visite technique — site professionnel' })
+    await screen.findByText('Visite technique — site professionnel')
     expect(screen.getByRole('button', { name: 'Le propriétaire (un tiers) décide' })).toBeInTheDocument()
   })
 })
@@ -704,7 +704,7 @@ describe('VisiteWizardPage — CIQ653 (site commerce)', () => {
 
   it('l’exemple servi se rend avec tous ses champs (aucun champ du contrat oublié)', async () => {
     withProviders()
-    await screen.findByRole('heading', { name: 'Visite technique — site professionnel' })
+    await screen.findByText('Visite technique — site professionnel')
     const form = await screen.findByTestId('visite-mesures-site_commerce')
     for (const champ of MESURES_SCHEMA_CI.site_commerce) {
       if (champ.type === 'list') {
@@ -847,7 +847,7 @@ describe('VisiteWizardPage — CIQ661 (supplément MT)', () => {
 
   it('MT servi : les catégories du supplément s’affichent, dans l’ordre servi', async () => {
     withProviders()
-    await screen.findByRole('heading', { name: 'Visite technique — site professionnel' })
+    await screen.findByText('Visite technique — site professionnel')
     expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual([
       ...Object.keys(contrat.gabarit_ci), ...CATEGORIES_MT,
     ])
@@ -1206,8 +1206,9 @@ describe('VisiteWizardPage — AVIS31 (signature du client + compte rendu PDF)',
     expect(bloc).toHaveTextContent('Une nouvelle signature remplacera la précédente.')
   })
 
-  it('« Compte rendu PDF » (≥ 48 px) demande le PDF de la visite', async () => {
-    getVisite.mockResolvedValue({ data: SANS_SIGNATURE })
+  it('« Compte rendu PDF » (≥ 48 px) demande le PDF de la visite terminée', async () => {
+    // AVIS324 — le bouton n'apparaît qu'une fois la visite terminée.
+    getVisite.mockResolvedValue({ data: { ...SANS_SIGNATURE, statut: 'terminee', modifiable: false } })
     getCompteRenduPdf.mockResolvedValue({ data: new Blob(['%PDF'], { type: 'application/pdf' }) })
     vi.spyOn(window, 'open').mockReturnValue(null)
     URL.createObjectURL = vi.fn(() => 'blob:cr')
@@ -1319,10 +1320,10 @@ describe('VisiteWizardPage — AVIS57 (emplacement photo, un seul avancement, ci
     expect(screen.getByLabelText(/Avancement : \d+\/\d+ photos?/)).toBeInTheDocument()
   })
 
-  it('liens du panneau client ≥ 48 px', async () => {
+  it('liens de contact de l’en-tête ≥ 48 px (le panneau client ne les répète plus : AVIS324)', async () => {
     withProviders()
-    const panneau = await screen.findByTestId('visite-client-devis-panel')
-    within(panneau).getAllByRole('link').forEach((a) => expect(a.className).toContain('min-h-12'))
+    const entete = await screen.findByTestId('visite-entete')
+    within(entete).getAllByRole('link').forEach((a) => expect(a.className).toContain('min-h-12'))
   })
 })
 
@@ -1359,5 +1360,67 @@ describe('VisiteWizardPage — AVIS58 (page Vérifier : signature visible, retou
     expect(ligne).not.toHaveTextContent('Nouveau texte tapé')
     expect(within(ligne).getByText(/Échec/)).toBeInTheDocument()
     expect(within(ligne).getByRole('button', { name: 'Réessayer' })).toBeInTheDocument()
+  })
+})
+
+/* AVIS324 — en-tête de la visite : où j'en suis, un seul jeu de contact, liens. */
+describe('VisiteWizardPage — AVIS324 (en-tête de la visite)', () => {
+  const EXEMPLE = documentContrat('visites', 'visite_terrain').exemple
+  const BROUILLON = { ...EXEMPLE, statut: 'brouillon', en_route_le: null, arrivee_le: null }
+
+  it('brouillon non commencé : « Prévue · 09:30–10:30 », une seule fois', async () => {
+    getVisite.mockResolvedValue({ data: BROUILLON })
+    withProviders()
+    const entete = await screen.findByTestId('visite-entete')
+    expect(within(entete).getAllByText(/Prévue · 09:30–10:30/)).toHaveLength(1)
+    expect(screen.queryByText(/Brouillon/)).not.toBeInTheDocument()
+  })
+
+  it('en route : « En route depuis HH:MM » (agrégat `en_route_le`), une seule fois', async () => {
+    getVisite.mockResolvedValue({ data: { ...BROUILLON, en_route_le: '2026-09-15T12:26:00Z' } })
+    withProviders()
+    await screen.findByTestId('visite-entete')
+    expect(screen.getAllByText(/En route depuis \d{2}:\d{2}/)).toHaveLength(1)
+  })
+
+  it('un SEUL jeu Appeler / Itinéraire / WhatsApp : le bloc contact ne répète ni nom ni liens', async () => {
+    getVisite.mockResolvedValue({ data: EXEMPLE })
+    withProviders()
+    await screen.findByTestId('visite-entete')
+    expect(document.querySelectorAll('a[href^="tel:"]')).toHaveLength(1)
+    expect(screen.getAllByRole('button', { name: 'WhatsApp' })).toHaveLength(1)
+    expect(screen.getAllByRole('link', { name: 'Itinéraire' })).toHaveLength(1)
+    expect(screen.getByTestId('visite-client-devis-panel')).not.toHaveTextContent('Client Démo')
+  })
+
+  it('liens Lead / Fiche client / Devis servis par `liens` ; absents = non affichés', async () => {
+    getVisite.mockResolvedValue({ data: EXEMPLE })
+    withProviders()
+    const liens = await screen.findByTestId('visite-liens')
+    expect(within(liens).getByRole('link', { name: 'Lead' })).toHaveAttribute('href', '/crm/leads/118')
+    expect(within(liens).getByRole('link', { name: 'Fiche client' })).toHaveAttribute('href', '/crm?id=42')
+    expect(within(liens).getByRole('link', { name: 'Devis' })).toBeInTheDocument()
+  })
+
+  it('sans `liens` : aucun bloc de liens', async () => {
+    getVisite.mockResolvedValue({ data: { ...EXEMPLE, liens: undefined } })
+    withProviders()
+    await screen.findByTestId('visite-entete')
+    expect(screen.queryByTestId('visite-liens')).not.toBeInTheDocument()
+  })
+
+  it('même gabarit : client en titre, type en sous-titre (point d’eau)', async () => {
+    getVisite.mockResolvedValue({ data: { ...EXEMPLE, gabarit: 'point_eau' } })
+    withProviders()
+    expect(await screen.findByRole('heading', { name: 'Client Démo' })).toBeInTheDocument()
+    expect(screen.getByText('Visite de relevé du point d’eau')).toBeInTheDocument()
+  })
+
+  it('« Compte rendu PDF » absent sur un brouillon ; calage « Facultatif — … »', async () => {
+    getVisite.mockResolvedValue({ data: BROUILLON })
+    withProviders()
+    await screen.findByTestId('visite-entete')
+    expect(screen.queryByRole('button', { name: 'Compte rendu PDF' })).not.toBeInTheDocument()
+    expect(screen.getByText('Facultatif — aide le bureau d’études à placer les panneaux')).toBeInTheDocument()
   })
 })
