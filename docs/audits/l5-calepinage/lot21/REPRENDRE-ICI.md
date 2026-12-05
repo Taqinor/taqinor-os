@@ -57,3 +57,14 @@ la CI est la première barrière, pas de docker local en barrière ; une branche
 aucun montant ni nom de client dans les rapports ; jamais la production ; coche seulement sur verdict « sans réserve » (ou « avec test
 nommé », D-ACAL-183) d'un vérificateur opus ; budgets, goldens (Linux seulement) et listes d'exceptions jamais relevés ; coût mesuré à
 chaque fusion par `cout_session.py` (783 $ à la fusion du lot 20 pour la session du 04-05/12).
+
+## Ajout de fin de session (06/12, après l'ouverture de la PR)
+- La PR du lot 21 est OUVERTE : Taqinor/taqinor-os#1629 (`dev-lot21`, tête b0816f77a + ce qui suit), Auto-fix allumé, fusion automatique
+  armée. `lot21/ecrans-relecteurs-4` y est pliée (test de contrat fixation corrigé, verdict batterie ↔ onduleur qui nomme la fiche,
+  bandeau des écarts de visite). L'ancienne session la suit ; si elle est fermée, reprendre le suivi.
+- Cette note et la trace R38 vivent sur la branche `dev-lot19` (poussée sur origin, PAS dans la PR pour ne pas relancer sa CI) : la plier
+  dans le lot suivant (`git merge --no-ff origin/dev-lot19`).
+- Trace `preuves-R38.md` (ACAL979, 698, 877 annoncées prouvées avec un cas non joué ; ACAL1171, 807 partielles) : à faire vérifier.
+  ACAL807 demande une pompe à courbe au catalogue de la pile (D-ACAL-182, sauvegarde/restauration).
+- `lot21/coupures-goldens` : la lane n'avait pas rendu son résultat à la fermeture ; regarder si la branche existe sur origin avant de
+  relancer.
