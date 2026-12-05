@@ -1643,3 +1643,32 @@ describe('Étape Résultats — étapes que PVGIS compte et pas nous (ACAL1933)'
     expect(tuile).not.toHaveTextContent('que PVGIS compte')
   })
 })
+
+/* ACAL2015 clause 1 (D-ACAL-86 : un seul chiffre par valeur, le plus réaliste) — sans devis, à taille égale, la simulation à
+   jour est LE chiffre de production ; à une autre taille, la conception reste dite à côté. */
+describe('Étape Résultats — un seul chiffre de production sans devis, à taille égale (ACAL2015)', () => {
+  const zone = () => document.querySelector('[data-zone="production-conception"]')
+  const conceptionDeLaTaille = (kwc) => ({
+    ...JSON.parse(JSON.stringify(exempleContrat('calepinage', 'calepinage_resultat', 'acal2015_conception'))),
+    devis_envoye: null, devis_lie: null, designations: [], puissance_kwc: kwc,
+  })
+
+  it('même taille, simulation à jour : seule la production simulée est montrée, pas celle de la conception', async () => {
+    const d = COMPLET()
+    servir({ ...d, conception: conceptionDeLaTaille(d.pose.kwc) })
+    rendre()
+    await screen.findByTestId('cal-resultats-tuiles')
+    expect(zone()).toBeNull()
+    expect(document.body).not.toHaveTextContent('Production de la conception')
+    expect(document.querySelector('[data-tuile="heros"]')).not.toHaveTextContent('Production simulée de la pose')
+  })
+
+  it('autre taille : la conception reste dite à côté de la pose simulée', async () => {
+    const d = COMPLET()
+    servir({ ...d, conception: conceptionDeLaTaille(d.pose.kwc + 3) })
+    rendre()
+    await screen.findByTestId('cal-resultats-tuiles')
+    expect(zone()).toHaveTextContent('Production de la conception')
+    expect(document.querySelector('[data-tuile="heros"]')).toHaveTextContent('Production simulée de la pose')
+  })
+})

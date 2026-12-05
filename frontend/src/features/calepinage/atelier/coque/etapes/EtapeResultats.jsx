@@ -497,6 +497,13 @@ export default function EtapeResultats({
     ? <NoteValeursPubliees simulation={data?.simulation} onVoirSources={voirSources} /> : null
   const auto = data?.simulation_automatique
   const enCours = !simule && auto?.en_cours === true
+  // ACAL2015 / D-ACAL-86 — sans devis lié ni envoyé, à taille égale, la simulation à jour est LE chiffre (le plus réaliste) :
+  // la production de la conception n'est pas redite à côté ; les autres cas (autre taille, devis) restent comme avant.
+  const tailleConception = data?.conception
+    ? tailleDeLaConception(contexte.etat === 'ok' ? contexte.donnees : null, data.conception) : null
+  const uniqueChiffre = complet && !!data?.conception && !data.conception.devis_envoye && !data.conception.devis_lie
+    && !(data.conception.designations ?? []).length && memeTaille(tailleConception?.kwc, data?.pose?.kwc)
+  const nomProduction = data?.conception && !uniqueChiffre ? NOM_PRODUCTION_POSE : null
 
   return (
     <div className="cal-res" data-zone="etape-resultats">
@@ -504,8 +511,8 @@ export default function EtapeResultats({
         // Aucun panneau posé : aucune production n'est dite (ni celle de la conception du lead, ni celle d'un devis).
         ? <p className="cal-res-carte" data-zone="production-sans-panneau">Posez des panneaux pour voir la production.</p>
         : data?.conception
-          ? <ProductionDeLaConception bloc={data.conception} pose={data?.pose} simulee={complet}
-            taille={tailleDeLaConception(contexte.etat === 'ok' ? contexte.donnees : null, data.conception)} />
+          ? (uniqueChiffre ? null : (
+            <ProductionDeLaConception bloc={data.conception} pose={data?.pose} simulee={complet} taille={tailleConception} />))
           : <ProductionDuDevis bloc={blocDuDevis(data)} p50={complet ? total?.p50_kwh : null} incomplet={incomplet} />}
       <DevisAnnonce ecart={data?.ecart_devis} complet={complet} />
       {simule && <PanneauxNonRaccordes data={data} />}
@@ -520,14 +527,14 @@ export default function EtapeResultats({
       )}
       {incomplet && (
         <ResultatIncomplet calepinageId={id} data={data} parcours={parcours} onVoirEtapes={voirEtapes}
-          nomProduction={data?.conception ? NOM_PRODUCTION_POSE : null} />
+          nomProduction={nomProduction} />
       )}
       {complet && (
         <>
-          <TuilesResultat data={data} nomProduction={data?.conception ? NOM_PRODUCTION_POSE : null}
+          <TuilesResultat data={data} nomProduction={nomProduction}
             phraseCouverture={phraseCouvertureConception(data, contexte)} />
           <section className="cal-res-milieu">
-            <MoisParMois data={data} nomProduction={data?.conception ? NOM_PRODUCTION_POSE : null} />
+            <MoisParMois data={data} nomProduction={nomProduction} />
             <DuSoleilAuReseau cascade={data?.cascade} note={note} />
           </section>
         </>
