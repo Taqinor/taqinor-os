@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, beforeAll } from 'vitest'
 import { screen, cleanup, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { exempleContrat, reponseContrat } from '../../test/fixtures/contractSamples'
@@ -20,6 +20,10 @@ import { installerHooksCalepinage, initRoofToolPro8, rendreCalepinage, reinitial
 import calepinageApi from '../../api/calepinageApi'
 
 installerHooksCalepinage()
+
+// Amorçage du gros chunk paresseux de l'étape Documents (même motif que ToitureDesign.calepinage.test.jsx) :
+// sa première transformation ne compte plus dans l'attente de `cal-generer-devis`.
+beforeAll(() => import('../../features/calepinage/atelier/panneauxAtelier'), 240_000)
 
 describe('ToitureDesign — mode calepinage (CAL37)', () => {
   /* ACAL1331 (D-ACAL-76 « dimensionner », 23/11) — un calepinage vierge se pose à la taille de la cible SERVIE : l'atelier
