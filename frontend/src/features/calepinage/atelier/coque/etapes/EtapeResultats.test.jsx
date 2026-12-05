@@ -1707,6 +1707,28 @@ describe('Étape Résultats — devis lié sans écart chiffré (D-ACAL-203)', (
     expect(ligne.textContent).not.toMatch(/\d\s*%/)
   })
 
+  it('devis lié sans référence servie ⇒ « Devis lié : motif », sans double deux-points ni blanc', async () => {
+    const d = COMPLET()
+    d.ecart_devis = null
+    d.ecart_devis_motif = MOTIF
+    d.conception = { devis_envoye: null, devis_lie: { devis: 1, reference: '', statut: 'brouillon', a_jour: false }, designations: [] }
+    servir(d)
+    rendre()
+    const ligne = await screen.findByTestId('cal-res-devis-sans-ecart')
+    expect(ligne.textContent).toBe(`Devis lié : ${MOTIF}`)
+  })
+
+  it('la grille des tuiles suit le nombre de tuiles rendues (3 sans écart PVGIS servi, 4 avec)', async () => {
+    const d = COMPLET()
+    d.validation = { ...d.validation, ecart_pct: null }
+    servir(d)
+    const { unmount } = rendre()
+    const grille = await screen.findByTestId('cal-resultats-tuiles')
+    expect(grille).toHaveAttribute('data-tuiles', '3')
+    expect(grille.querySelectorAll('.cal-res-tuile')).toHaveLength(3)
+    unmount()
+  })
+
   it('sans devis lié, ou sans motif servi ⇒ aucune ligne', async () => {
     const d = COMPLET()
     d.ecart_devis_motif = MOTIF

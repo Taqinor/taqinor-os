@@ -300,7 +300,7 @@ function DevisSansEcart({ data }) {
   const nom = typeof lie.reference === 'string' && lie.reference ? lie.reference : null
   return (
     <p className="cal-res-sourdine m-0" data-testid="cal-res-devis-sans-ecart">
-      {nom ? `Le devis lié ${nom} : ` : 'Le devis lié : '}{motif}
+      {nom ? `Le devis lié ${nom} : ${motif}` : `Devis lié : ${motif}`}
     </p>
   )
 }

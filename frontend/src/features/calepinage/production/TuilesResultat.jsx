@@ -222,8 +222,10 @@ function EcartPvgis({ validation }) {
 /** `nomProduction` (relecture E5 M1) : le nom exact de la production du héros quand une AUTRE production est à
     l'écran (la conception) — `null` : le libellé historique. */
 export default function TuilesResultat({ data, nomProduction = null, phraseCouverture = null }) {
+  // La tuile d'écart n'est rendue que si l'écart est servi : la grille suit le nombre de tuiles réellement rendues.
+  const nbTuiles = nombre(data?.validation?.ecart_pct) ? 4 : 3
   return (
-    <section className="cal-res-tuiles" data-testid="cal-resultats-tuiles" aria-label="Résultats en un coup d'œil">
+    <section className="cal-res-tuiles" data-tuiles={nbTuiles} data-testid="cal-resultats-tuiles" aria-label="Résultats en un coup d'œil">
       <Heros total={data?.production?.total} data={data} nom={nomProduction} />
       <Consommation autoconsommation={data?.autoconsommation} phraseTailles={phraseCouverture} />
       <Pertes total={data?.production?.total} plages={data?.cascade?.plages} />
