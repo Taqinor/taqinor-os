@@ -10,10 +10,17 @@ vi.mock('../../api/visitesApi', () => ({
   default: { patchVisiteMesures: (...a) => patchVisiteMesures(...a) },
 }))
 
+// AVIS51 — la file persistée est simulée par `opsEnAttente` (reste réel ailleurs).
+const { opsEnAttente } = vi.hoisted(() => ({ opsEnAttente: vi.fn() }))
+vi.mock('../../features/visites/visitesOffline', async (importOriginal) => ({
+  ...(await importOriginal()),
+  opsEnAttente: (...a) => opsEnAttente(...a),
+}))
+
 import VisiteMesuresForm from './VisiteMesuresForm'
 import { documentContrat } from '../../test/fixtures/contractSamples'
 
-beforeEach(() => { vi.clearAllMocks() })
+beforeEach(() => { vi.clearAllMocks(); opsEnAttente.mockResolvedValue([]) })
 
 describe('VisiteMesuresForm — VT10', () => {
   it('accepte un nombre décimal tapé caractère par caractère sans le rejeter (step="any", noValidate)', async () => {
@@ -174,4 +181,41 @@ describe('VisiteMesuresForm — CIQ661 (supplément MT)', () => {
       await user.click(screen.getByRole('button', { name: /enregistrer les mesures/i }))
       expect(patchVisiteMesures.mock.calls[1][2]).toEqual(p1)
     })
+})
+
+// AVIS51 — après fermeture/réouverture, les mesures en file se relisent.
+describe('VisiteMesuresForm — AVIS51 (relire la file au montage)', () => {
+  const op = (visite, categorie, valeurs, serverError = null) => ({
+    clientOpId: `op-${visite}-${categorie}`, opType: 'visite.mesures',
+    payload: { visite, categorie, valeurs }, serverError,
+  })
+
+  it('superpose les valeurs en file de CETTE visite et dit « Enregistré sur l’appareil »', async () => {
+    opsEnAttente.mockResolvedValue([op(49, 'toiture', { longueur_m: 10 })])
+    render(
+      <VisiteMesuresForm visiteId={49} categorie="toiture" libelle="Toiture" valeurs={{}} onSaved={() => {}} />,
+    )
+    expect(await screen.findByText(/Enregistré sur l’appareil/)).toBeInTheDocument()
+    expect(screen.getByLabelText(/Longueur de la zone utile/i)).toHaveValue(10)
+    expect(opsEnAttente).toHaveBeenCalledWith(49)
+  })
+
+  it('ignore l’op d’une autre catégorie : champ vide, aucun état', async () => {
+    opsEnAttente.mockResolvedValue([op(49, 'tableau', { longueur_m: 10 })])
+    render(
+      <VisiteMesuresForm visiteId={49} categorie="toiture" libelle="Toiture" valeurs={{}} onSaved={() => {}} />,
+    )
+    await screen.findByLabelText(/Longueur de la zone utile/i)
+    await Promise.resolve()
+    expect(screen.getByLabelText(/Longueur de la zone utile/i)).toHaveValue(null)
+    expect(screen.queryByText(/Enregistré sur l’appareil/)).not.toBeInTheDocument()
+  })
+
+  it('une op refusée par le serveur montre « Échec » et « Réessayer »', async () => {
+    opsEnAttente.mockResolvedValue([op(49, 'toiture', { longueur_m: 10 }, 'Refusé')])
+    render(
+      <VisiteMesuresForm visiteId={49} categorie="toiture" libelle="Toiture" valeurs={{}} onSaved={() => {}} />,
+    )
+    expect(await screen.findByRole('button', { name: /Réessayer/ })).toBeInTheDocument()
+  })
 })

@@ -9,8 +9,11 @@
 // toiture, trajets de câbles…) ajoutables et supprimables, et « non relevé »
 // + motif sous chaque mesure qui peut l'être. La complétude vient TOUJOURS du
 // serveur : ce formulaire ne décide jamais qu'une mesure est « suffisante ».
-import { useState } from 'react'
-import { enregistrerMesures, EtatSynchro } from '../../features/visites/visitesOffline'
+import { useEffect, useRef, useState } from 'react'
+import {
+  enregistrerMesures, EtatSynchro, opsEnAttente, viderFilesVisites, VISITE_OPS,
+} from '../../features/visites/visitesOffline'
+import { onOfflineOutboxChange } from '../../lib/offlineOutbox'
 import { Button, Card, Input, Label, Checkbox, Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '../../ui'
 import { toast } from '../../ui/confirm'
 import {
@@ -132,6 +135,33 @@ export default function VisiteMesuresForm({
   const [saving, setSaving] = useState(false)
   // AVIS21 — `{etat}` (appel en ligne) ou `{clientOpId}` (op en file).
   const [synchro, setSynchro] = useState(null)
+  // AVIS51 — la file persistée de CETTE visite est relue au montage (et à chaque
+  // changement de file) : après fermeture/réouverture, les mesures en attente
+  // se superposent aux valeurs servies avec « Enregistré sur l'appareil ».
+  const avaitUneOp = useRef(false)
+  const onSavedRef = useRef(onSaved)
+  useEffect(() => { onSavedRef.current = onSaved })
+  useEffect(() => {
+    let vivant = true
+    const lire = () => opsEnAttente(visiteId).then((ops) => {
+      if (!vivant) return
+      const op = [...(ops || [])].reverse().find(
+        (o) => o.opType === VISITE_OPS.MESURES && o.payload?.categorie === categorie)
+      if (op) {
+        if (!avaitUneOp.current) setForm(formDepuisValeurs(schemaMesures(categorie, gabarit), op.payload.valeurs))
+        avaitUneOp.current = true
+        setSynchro({ etat: op.serverError ? 'echec' : 'appareil', file: true })
+      } else if (avaitUneOp.current) {
+        // L'op est partie : la valeur servie remplace la valeur locale.
+        avaitUneOp.current = false
+        setSynchro({ etat: 'envoye' })
+        onSavedRef.current?.()
+      }
+    }).catch(() => undefined)
+    lire()
+    const desabonner = onOfflineOutboxChange(lire)
+    return () => { vivant = false; desabonner() }
+  }, [visiteId, categorie, gabarit])
 
   if (schema.length === 0) return null
 
@@ -371,8 +401,10 @@ export default function VisiteMesuresForm({
             {synchro && (
               <EtatSynchro
                 libelle="Mesures"
-                {...synchro}
-                onReessayer={synchro.clientOpId ? undefined : () => enregistrer(form)}
+                etat={synchro.etat}
+                clientOpId={synchro.clientOpId}
+                onReessayer={synchro.clientOpId ? undefined
+                  : (synchro.file ? () => { viderFilesVisites() } : () => enregistrer(form))}
               />
             )}
           </div>
