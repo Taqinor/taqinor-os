@@ -164,6 +164,27 @@ class ModulesEquipesDOptimiseur(SimpleTestCase):
         self.assertEqual(chaine['modules_equipes'], ['PAN-A#3'])
         self.assertNotIn('raison', chaine)
 
+    def test_chaine_toute_equipee_porte_son_vrai_motif(self):
+        # Chaîne 1 = A, B (série) ; chaîne 2 = C, D, tous deux équipés : elle
+        # n'est pas « à bandes inégales », elle n'est pas contrainte. Son
+        # motif le dit ; le chiffre est celui de la chaîne 1 seule.
+        contexte = contexte_de(self.BANDES, equipes=(3, 4))
+        for ligne in contexte['affectation'][2:]:
+            ligne['chaine'] = 2
+        _, etape = diodes.appliquer(SERIE, contexte)
+        ignorees = etape['entree']['chaines_non_affinees']
+        self.assertEqual(
+            [(c['chaine'], c['raison']) for c in ignorees],
+            [(2, diodes.RAISON_CHAINE_EQUIPEE)])
+        self.assertEqual([c['chaine'] for c in etape['entree']['chaines']],
+                         [1])
+        self.assertAlmostEqual(etape['entree']['facteur_applique'], 1.0)
+
+    def test_toutes_chaines_equipees_motif_vrai(self):
+        _, etape = diodes.appliquer(
+            SERIE, contexte_de(self.BANDES, equipes=(1, 2, 3, 4)))
+        self.assertIn(diodes.MOTIF_TOUTES_EQUIPEES, etape['motif_omission'])
+
     def test_aucun_equipe_inchange(self):
         # Même chaîne sans optimiseur : 12 bandes, dérivation 9,7/3, dans
         # les bornes [4 × 0,7333 = 2,9333 ; 3,3667] ⇒ perte 0,4/10,1 = 3,96 %.

@@ -57,6 +57,16 @@ RAISON_OMBRES_EQUIPES = (
     'ombrées ne tirent pas le courant de la chaîne. Aucune perte de '
     'dérivation ne leur est comptée ici.')
 
+RAISON_CHAINE_EQUIPEE = (
+    'Tous les modules de cette chaîne portent un optimiseur ou un '
+    "micro-onduleur : aucun ne limite la chaîne, il n'y a rien à affiner et "
+    'aucune perte de dérivation ne lui est comptée.')
+
+MOTIF_TOUTES_EQUIPEES = (
+    "Toutes les chaînes ont tous leurs modules équipés d'un optimiseur ou "
+    "d'un micro-onduleur : aucune diode ne limite une chaîne, rien n'est "
+    "affiné, et aucun chiffre n'est supposé.")
+
 REFERENCE = (
     'PV*SOL et PVsyst modélisent les diodes de dérivation par sous-chaînes. '
     'Règle : une bande sous le seuil de dérivation de la société est mise '
@@ -64,7 +74,8 @@ REFERENCE = (
     'borné par les deux bornes de l\'étape « dispersion d\'ombrage ».')
 
 __all__ = ['POSTE', 'MOTIF_SANS_DONNEES', 'MOTIF_AUCUNE_CHAINE_AFFINEE',
-           'RAISON_OMBRES_EQUIPES', 'REFERENCE', 'appliquer',
+           'RAISON_OMBRES_EQUIPES', 'RAISON_CHAINE_EQUIPEE',
+           'MOTIF_TOUTES_EQUIPEES', 'REFERENCE', 'appliquer',
            'sans_donnees']
 
 
@@ -197,15 +208,21 @@ def appliquer(serie, contexte):
                  else _affiner_chaine(chaine, bandes, n, seuil))
         base += chaine['derivation']
         if rendu is None:
-            ignorees.append({'chaine': chaine['chaine'], 'pan': chaine['pan'],
-                             'raison': RAISON_NON_AFFINEE})
+            ignorees.append({
+                'chaine': chaine['chaine'], 'pan': chaine['pan'],
+                'raison': (RAISON_CHAINE_EQUIPEE if chaine['sans_contrainte']
+                           else RAISON_NON_AFFINEE)})
             affine += chaine['derivation']
             continue
         affine += rendu[0]
         affinees.append(rendu[1])
     if not affinees:
+        toutes_equipees = all(
+            chaine['sans_contrainte'] for chaine in mesure['mesures'])
         return serie, etapes.etape_omise(
-            libelle, MOTIF_AUCUNE_CHAINE_AFFINEE, champ='solarAccess.bandes')
+            libelle, (MOTIF_TOUTES_EQUIPEES if toutes_equipees
+                      else MOTIF_AUCUNE_CHAINE_AFFINEE),
+            champ='solarAccess.bandes')
 
     lineaire = sum(chaine['lineaire'] for chaine in mesure['mesures'])
     haute = sum(chaine['courant_serie'] for chaine in mesure['mesures'])
