@@ -311,7 +311,7 @@ describe('Étape Résultats — squelette de chargement (ACAL1822)', () => {
     calepinageApi.calepinages.resultat.mockReturnValue(new Promise(() => {})) // réponse qui n'arrive pas
     const { container } = rendre()
     const etat = await screen.findByRole('status')
-    expect(etat).toHaveAttribute('aria-label', 'Chargement…')
+    expect(etat).toHaveTextContent('Calcul en cours…') // ACAL1905 (a) : dit à l'écran et au lecteur d'écran, plus de blocs muets
     expect(etat).toHaveClass('cal-res-squelette')
     const blocs = etat.querySelectorAll('.cal-res-squelette-bloc')
     expect(blocs).toHaveLength(2)
