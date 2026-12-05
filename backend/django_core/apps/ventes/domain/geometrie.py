@@ -562,8 +562,10 @@ def azimut_de_face_saisi():
     + 90) ? La lecture imposée par :func:`lecture_de_face` d'abord (le niveau
     du devis porté), sinon le niveau de règles COURANT ≥ 15, lu à l'appel."""
     impose = _FACE_SAISIE_IMPOSEE.get()
+    if callable(impose):  # lue seulement par une lecture qui en a besoin (CALX390)
+        impose = impose()
     if impose is not None:
-        return impose
+        return bool(impose)
     from . import regles_calcul as RC
     return RC.REGLES_COURANTES >= RC.REGLES_POSE_REELLE_2111
 
@@ -584,8 +586,12 @@ def lecture_de_face(face_saisie):
     """ACAL921 (point C) — impose ``face_saisie`` à toute lecture de
     :func:`pans_du_document` faite dans le bloc (la simulation du calepinage
     et ses adaptateurs), sans la passer à chaque appel. ``None`` : rien
-    d'imposé."""
-    jeton = _FACE_SAISIE_IMPOSEE.set(None if face_saisie is None else bool(face_saisie))
+    d'imposé. Un appelable sans argument n'est appelé que par une lecture
+    qui en a besoin (une surface de pose) : un toit seul ne lit pas le devis
+    porté (CALX390, budgets de requêtes)."""
+    if face_saisie is not None and not callable(face_saisie):
+        face_saisie = bool(face_saisie)
+    jeton = _FACE_SAISIE_IMPOSEE.set(face_saisie)
     try:
         yield
     finally:
@@ -692,7 +698,7 @@ def pans_du_document(layout, *, toit_plat_corrige=False, face_saisie=None):
         pans.append(pan)
 
     surfaces = layout.get('poseSurfaces')
-    if face_saisie is None:
+    if face_saisie is None and surfaces:  # sans surface de pose, la face n'est pas lue
         face_saisie = azimut_de_face_saisi()
     decalage = 0.0 if face_saisie else 90.0
     for index, surface in enumerate(

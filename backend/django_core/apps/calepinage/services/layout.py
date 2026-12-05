@@ -886,14 +886,23 @@ def face_comptee_dans_l_empreinte(calepinage, document):
 def au_niveau_du_devis(fonction):
     """ACAL921 (point C) — décore un point d'entrée ``fonction(calepinage, …)``
     de la simulation : toute lecture de ``pans_du_document`` faite dedans (production,
-    chaînes, module posé…) suit :func:`face_saisie_du_calepinage`."""
+    chaînes, module posé…) suit :func:`face_saisie_du_calepinage`, lue au plus
+    une fois et seulement si une surface de pose est lue (CALX390 : un toit
+    seul ne coûte aucune requête de plus qu'avant la bascule)."""
     import functools
 
     @functools.wraps(fonction)
     def enveloppe(calepinage, *args, **kwargs):
         from apps.ventes.services import lecture_de_face
 
-        with lecture_de_face(face_saisie_du_calepinage(calepinage)):
+        lue = []
+
+        def face():
+            if not lue:
+                lue.append(face_saisie_du_calepinage(calepinage))
+            return lue[0]
+
+        with lecture_de_face(face):
             return fonction(calepinage, *args, **kwargs)
     return enveloppe
 

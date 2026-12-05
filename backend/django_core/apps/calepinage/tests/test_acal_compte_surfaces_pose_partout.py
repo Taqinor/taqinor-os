@@ -314,6 +314,27 @@ class FaceSuitLeNiveauDuDevisTest(SimpleTestCase):
             _simuler(reference)
         self.assertEqual(self._par_pan(devis_15), self._par_pan(reference))
 
+    def test_toit_seul_ne_lit_pas_le_devis_porte(self):
+        """CALX390 (budgets de requêtes) — la face du devis porté n'est lue que par une
+        surface de pose : un toit seul simulé ne relit pas son devis (aucune
+        requête de plus qu'avant la bascule) ; une surface la lit, et lit la face du devis."""
+        from apps.calepinage.services import layout as module_layout
+
+        from .test_acal_empreinte_simulation import _simuler
+        from .test_calx5_simulation import LAYOUT, _Calepinage
+
+        toit = _Calepinage(layout=copy.deepcopy(LAYOUT))
+        toit.devis_id = 7
+        avec_surface = _pivot_avec_surface(14)
+        with self._devis_lie(14), mock.patch.object(module_layout, 'face_saisie_du_calepinage',
+                                                    wraps=module_layout.face_saisie_du_calepinage) as lue:
+            _simuler(toit)
+            self.assertEqual(lue.call_count, 0)  # mutant « face lue d'avance » : rouge
+            with _au_niveau_15():
+                _simuler(avec_surface)
+            self.assertGreater(lue.call_count, 0)
+        self.assertEqual(self._par_pan(avec_surface)[1][1], 180.0)  # devis 14 : 90 + 90
+
     def test_balayage_ecrit_au_niveau_du_devis(self):
         from apps.calepinage.services.balayage import _appliquer_point
 
