@@ -6904,4 +6904,4 @@ decisions:
     reponse: pas_un_changement
     date: "2026-12-05"
     source: "fondateur, questions interactives du 05/12/2026 (après la relecture des tâches), audit PF14 (dossier docs/audits/2026-12-05-parcours-PF14.md)"
-    taches: [ACTR1, ACTR5]
+    taches: [ACTR1, ACTR2, ACTR5]
