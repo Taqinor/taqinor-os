@@ -78,8 +78,9 @@ const VISITE_INCOMPLETE = {
 
 const {
   getVisite, terminerVisite, qualifierVisite, patchVisiteMesures, uploadVisitePhoto,
-  demarrerRouteVisite, arriverVisite, signerVisite, getCompteRenduPdf,
+  demarrerRouteVisite, arriverVisite, signerVisite, getCompteRenduPdf, updateVisite,
 } = vi.hoisted(() => ({
+  updateVisite: vi.fn(),
   signerVisite: vi.fn(),
   getCompteRenduPdf: vi.fn(),
   getVisite: vi.fn(),
@@ -106,6 +107,7 @@ vi.mock('../../api/visitesApi', () => ({
     getVisites: vi.fn(async () => ({ data: [] })),
     signerVisite: (...a) => signerVisite(...a),
     getCompteRenduPdf: (...a) => getCompteRenduPdf(...a),
+    updateVisite: (...a) => updateVisite(...a),
   },
 }))
 
@@ -128,6 +130,14 @@ vi.mock('../../ui/confirm', async (importOriginal) => {
 vi.mock('../../ui/file-utils', async (importOriginal) => ({
   ...(await importOriginal()),
   compressImage: vi.fn(async (f) => f),
+}))
+
+// AVIS56 — le dialogue des messages client est monté tel quel ailleurs ; ici on
+// vérifie seulement QUI l'ouvre et avec quels props (visiteId, type).
+vi.mock('../../features/crm/relances/MessageVisiteDialog', () => ({
+  default: (p) => (p.open
+    ? <div data-testid="dialogue-message" data-visite={p.visiteId} data-lead={p.leadId} data-type={p.type} />
+    : null),
 }))
 
 import VisiteWizardPage from './VisiteWizardPage'
@@ -273,8 +283,9 @@ describe('VisiteWizardPage — VT10', () => {
     const panneau = await screen.findByTestId('visite-client-devis-panel')
     expect(panneau).toHaveTextContent('Client Démo')
     // AVIS22 — l'en-tête porte aussi un bouton rapide WhatsApp : on lit celui du panneau.
-    const wa = within(panneau).getByRole('link', { name: /whatsapp/i })
-    expect(wa).toHaveAttribute('href', 'https://wa.me/212600000000')
+    // AVIS56 — plus de lien wa.me nu : un bouton qui ouvre les messages rédigés.
+    expect(within(panneau).getByRole('button', { name: /whatsapp/i })).toBeInTheDocument()
+    expect(within(panneau).queryByRole('link', { name: /whatsapp/i })).not.toBeInTheDocument()
   })
 })
 
@@ -984,7 +995,7 @@ describe('VisiteWizardPage — AVIS22 (visite guidée)', () => {
     const entete = await screen.findByTestId('visite-entete')
     expect(within(entete).getByTestId('visite-creneau')).toHaveTextContent('15/09/2026 · 09:30–10:30 (60 min)')
     expect(entete).toHaveTextContent('En cours')
-    expect(within(entete).getByTestId('visite-pourcent')).toHaveTextContent('67 % complète')
+    expect(within(entete).getByTestId('visite-pourcent')).toHaveTextContent('Visite complète à 67 %')
   })
 
   it('sans heure servie : « sans heure », rien d’inventé', async () => {
@@ -1001,8 +1012,7 @@ describe('VisiteWizardPage — AVIS22 (visite guidée)', () => {
     expect(appeler).toHaveAttribute('href', 'tel:+212600000000')
     expect(within(entete).getByRole('link', { name: 'Itinéraire' }))
       .toHaveAttribute('href', expect.stringContaining('geo:33.4589,-7.6528'))
-    expect(within(entete).getByRole('link', { name: 'WhatsApp' }))
-      .toHaveAttribute('href', 'https://wa.me/212600000000')
+    expect(within(entete).getByRole('button', { name: 'WhatsApp' })).toBeInTheDocument()
     expect(appeler.className).toContain('min-h-12')
   })
 
@@ -1209,5 +1219,145 @@ describe('VisiteWizardPage — AVIS31 (signature du client + compte rendu PDF)',
     expect(bouton.className).toContain('min-h-12')
     await user.click(bouton)
     expect(getCompteRenduPdf).toHaveBeenCalledWith('7')
+  })
+})
+
+/* Tour 1 du L5 visites — lane terrain. Chaque bloc nomme sa tâche. */
+describe('VisiteWizardPage — AVIS55 (barre d’actions au-dessus de la barre d’onglets)', () => {
+  const EXEMPLE = documentContrat('visites', 'visite_terrain').exemple
+
+  it('la barre basse porte le décalage de la barre d’onglets (jamais bottom-0 nu sur mobile) et la page sa réserve', async () => {
+    getVisite.mockResolvedValue({ data: { ...EXEMPLE, statut: 'brouillon' } })
+    const { container } = withProviders()
+    const barre = await screen.findByTestId('visite-barre-terminer')
+    expect(barre.className).toContain('max-[768px]:bottom-[calc(var(--tabbar-h,53px)+env(safe-area-inset-bottom,0px))]')
+    expect(container.querySelector('.page').className)
+      .toContain('max-[768px]:pb-[calc(var(--tabbar-h,53px)+8rem)]')
+  })
+})
+describe('VisiteWizardPage — AVIS56 (messages client en un toucher)', () => {
+  const EXEMPLE = documentContrat('visites', 'visite_terrain').exemple
+
+  it('« WhatsApp » ouvre le dialogue de la visite : confirmation avant le départ', async () => {
+    getVisite.mockResolvedValue({ data: { ...EXEMPLE, statut: 'brouillon', en_route_le: null, arrivee_le: null } })
+    const user = userEvent.setup()
+    withProviders()
+    const entete = await screen.findByTestId('visite-entete')
+    expect(screen.queryByTestId('dialogue-message')).not.toBeInTheDocument()
+    await user.click(within(entete).getByRole('button', { name: 'WhatsApp' }))
+    const d = await screen.findByTestId('dialogue-message')
+    expect(d).toHaveAttribute('data-visite', String(EXEMPLE.id))
+    expect(d).toHaveAttribute('data-lead', String(EXEMPLE.lead))
+    expect(d).toHaveAttribute('data-type', 'confirmation')
+  })
+
+  it('visite terminée : le type est compte_rendu', async () => {
+    getVisite.mockResolvedValue({ data: { ...EXEMPLE, statut: 'terminee', modifiable: false } })
+    const user = userEvent.setup()
+    withProviders()
+    const entete = await screen.findByTestId('visite-entete')
+    await user.click(within(entete).getByRole('button', { name: 'WhatsApp' }))
+    expect(await screen.findByTestId('dialogue-message')).toHaveAttribute('data-type', 'compte_rendu')
+  })
+
+  it('« En route » abouti ⇒ « Prévenir le client » ouvre le dialogue en_route', async () => {
+    const brouillon = { ...EXEMPLE, statut: 'brouillon', en_route_le: null, arrivee_le: null }
+    getVisite.mockResolvedValue({ data: brouillon })
+    demarrerRouteVisite.mockResolvedValue({ data: { ...brouillon, en_route_le: '2026-09-15T08:10:00Z' } })
+    const user = userEvent.setup()
+    withProviders()
+    expect(screen.queryByRole('button', { name: 'Prévenir le client' })).not.toBeInTheDocument()
+    await user.click(await screen.findByRole('button', { name: 'En route' }))
+    await user.click(await screen.findByRole('button', { name: 'Prévenir le client' }))
+    expect(await screen.findByTestId('dialogue-message')).toHaveAttribute('data-type', 'en_route')
+  })
+
+  it('sans téléphone, ni WhatsApp ni « Prévenir le client » (rien d’inventé)', async () => {
+    getVisite.mockResolvedValue({
+      data: { ...EXEMPLE, statut: 'brouillon', en_route_le: '2026-09-15T08:10:00Z',
+        client_panel: { ...EXEMPLE.client_panel, telephone: '', whatsapp: '' } },
+    })
+    withProviders()
+    await screen.findByTestId('visite-entete')
+    expect(screen.queryByRole('button', { name: 'WhatsApp' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Prévenir le client' })).not.toBeInTheDocument()
+  })
+})
+
+describe('VisiteWizardPage — AVIS57 (emplacement photo, un seul avancement, cibles)', () => {
+  const EXEMPLE = documentContrat('visites', 'visite_terrain').exemple
+  const photo = () => new File([new Uint8Array([1, 2, 3])], 'toit.jpg', { type: 'image/jpeg' })
+
+  it('photo envoyée : l’agrégat rendu par le POST met l’emplacement à jour sans second GET', async () => {
+    const apres = JSON.parse(JSON.stringify(VISITE_INCOMPLETE))
+    apres.checklist[1].slots[0].etat = 'ok'
+    apres.checklist[1].slots[0].photos = [{ id: 90, url: '/media/t.jpg', filename: 't.jpg', gps_lat: null, gps_lng: null, commentaire: '', a_refaire: false, motif_refaire: '' }]
+    uploadVisitePhoto.mockResolvedValue({ data: apres })
+    const user = userEvent.setup()
+    withProviders()
+    await screen.findByTestId('visite-slot-toiture_vue_generale')
+    await user.click(screen.getByRole('tab', { name: 'Tableau électrique' }))
+    const tuile = screen.getByTestId('visite-slot-tableau_ouvert')
+    expect(within(tuile).getByText('Manquant')).toBeInTheDocument()
+    await user.click(within(tuile).getByRole('button', { name: 'Ajouter une photo' }))
+    await user.upload(within(tuile).getByTestId('camera-file-fallback'), photo())
+    expect(await within(tuile).findByText('OK')).toBeInTheDocument()
+    expect(getVisite).toHaveBeenCalledTimes(1)
+  })
+
+  it('« 2 photos demandées — 1/2 » dès que min_photos > 1, rien pour min_photos = 1', async () => {
+    withProviders()
+    expect(await screen.findByTestId('slot-demande-toiture_vue_generale')).toHaveTextContent('2 photos demandées — 1/2')
+    expect(screen.queryByTestId('slot-demande-toiture_obstacles')).not.toBeInTheDocument()
+  })
+
+  it('un seul indicateur d’avancement en %, le compte de photos nommé « photos »', async () => {
+    getVisite.mockResolvedValue({ data: EXEMPLE })
+    withProviders()
+    await screen.findByTestId('visite-entete')
+    expect(screen.queryAllByText(/\d\s*%/)).toHaveLength(1)
+    expect(screen.getByLabelText(/Avancement : \d+\/\d+ photos?/)).toBeInTheDocument()
+  })
+
+  it('liens du panneau client ≥ 48 px', async () => {
+    withProviders()
+    const panneau = await screen.findByTestId('visite-client-devis-panel')
+    within(panneau).getAllByRole('link').forEach((a) => expect(a.className).toContain('min-h-12'))
+  })
+})
+
+describe('VisiteWizardPage — AVIS58 (page Vérifier : signature visible, retour terrain honnête)', () => {
+  const EXEMPLE = documentContrat('visites', 'visite_terrain').exemple
+
+  beforeEach(() => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
+  })
+  afterEach(() => vi.restoreAllMocks())
+
+  it('signature enregistrée : une vignette <img> de signature-image est montrée', async () => {
+    getVisite.mockResolvedValue({ data: EXEMPLE })
+    const user = userEvent.setup()
+    withProviders()
+    await user.click(await screen.findByRole('button', { name: /vérifier et terminer|voir ce qui manque/i }))
+    const bloc = await screen.findByTestId('visite-signature')
+    const img = within(bloc).getByTestId('visite-signature-vignette')
+    expect(img.tagName).toBe('IMG')
+    expect(img.getAttribute('src')).toContain('signature-image')
+  })
+
+  it('retour terrain en échec : « Échec » + « Réessayer » sur la page Vérifier, texte SERVI (pas le tapé)', async () => {
+    getVisite.mockResolvedValue({ data: { ...EXEMPLE, retour_terrain: 'Ancien texte' } })
+    updateVisite.mockRejectedValue({ response: { status: 500, data: {} } })
+    const user = userEvent.setup()
+    withProviders()
+    const champ = await screen.findByLabelText('Retour terrain')
+    await user.clear(champ)
+    await user.type(champ, 'Nouveau texte tapé')
+    await user.click(await screen.findByRole('button', { name: /vérifier et terminer|voir ce qui manque/i }))
+    const ligne = await screen.findByTestId('verifier-retour')
+    expect(ligne).toHaveTextContent('Ancien texte')
+    expect(ligne).not.toHaveTextContent('Nouveau texte tapé')
+    expect(within(ligne).getByText(/Échec/)).toBeInTheDocument()
+    expect(within(ligne).getByRole('button', { name: 'Réessayer' })).toBeInTheDocument()
   })
 })
