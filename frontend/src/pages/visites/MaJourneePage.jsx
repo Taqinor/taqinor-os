@@ -110,6 +110,22 @@ const TEINTE_ETAT = {
   en_cours: 'bg-primary/10',
   clos: 'bg-success/10',
 }
+// Ligne des heures pointées (« En route à … · Arrivé à … ») — UNE source pour la
+// vue Jour et la vue Semaine. « En route depuis » est déjà dans la pastille d'une
+// visite pas encore commencée : la ligne ne le répète pas.
+function Jalons({ v, className }) {
+  const heureRoute = heureServeur(v.en_route_le)
+  const heureArrivee = heureServeur(v.arrivee_le)
+  if (!(heureArrivee || (heureRoute && v.statut !== 'brouillon'))) return null
+  return (
+    <span className={`block ${className ?? ''}`} data-testid={`jalons-${v.id}`}>
+      {heureRoute ? `En route à ${heureRoute}` : ''}
+      {heureRoute && heureArrivee ? ' · ' : ''}
+      {heureArrivee ? `Arrivé à ${heureArrivee}` : ''}
+    </span>
+  )
+}
+
 function EtatVisite({ v }) {
   let cle = CLOS.includes(v.statut) ? 'clos' : v.statut
   let contenu = <StatutVisite statut={v.statut} />
@@ -320,8 +336,6 @@ export default function MaJourneePage() {
     // AVIS323 — UNE commande d'itinéraire (`geo:`, sélecteur natif d'appli de
     // navigation) ; aucune sans GPS ni sur une visite terminée.
     const geo = fait ? null : geoUrl(v.gps_lat, v.gps_lng, v.lead_nom)
-    const heureRoute = heureServeur(v.en_route_le)
-    const heureArrivee = heureServeur(v.arrivee_le)
     const local = jalonsLocaux[v.id] || {}
     const etape = etapeDe(v)
     const reprise = estEpinglee && v === enCours
@@ -358,13 +372,7 @@ export default function MaJourneePage() {
 
         {/* AVIS323 — « En route depuis » est déjà dans la pastille d'une visite
             pas encore commencée : la ligne d'heures ne le répète pas. */}
-        {(heureArrivee || (heureRoute && v.statut !== 'brouillon')) && (
-          <p className="text-sm">
-            {heureRoute ? `En route à ${heureRoute}` : ''}
-            {heureRoute && heureArrivee ? ' · ' : ''}
-            {heureArrivee ? `Arrivé à ${heureArrivee}` : ''}
-          </p>
-        )}
+        <Jalons v={v} className="text-sm" />
 
         {/* AVIS21 — jalon pointé hors réseau : son état, en texte. */}
         {(local.route || local.arrivee) && (
@@ -541,7 +549,7 @@ function SemaineVue({ base, visites, deLaJournee = [], erreur, onOuvrir }) {
   const enrichie = (v) => {
     const j = duJourParId.get(String(v.id))
     if (!j) return v
-    return { ...v, en_route_le: v.en_route_le ?? j.en_route_le, ville: v.ville ?? j.ville }
+    return { ...v, en_route_le: v.en_route_le ?? j.en_route_le, arrivee_le: v.arrivee_le ?? j.arrivee_le, ville: v.ville ?? j.ville }
   }
   return (
     <div className="space-y-4" data-testid="journee-semaine">
@@ -581,6 +589,8 @@ function SemaineVue({ base, visites, deLaJournee = [], erreur, onOuvrir }) {
                           {/* AVIS323 — même libellé d'état que les cartes du jour. */}
                           <EtatVisite v={v} />
                         </span>
+                        {/* Mêmes heures pointées que la carte du jour. */}
+                        <Jalons v={v} className="text-sm" />
                       </span>
                     </button>
                   </li>
