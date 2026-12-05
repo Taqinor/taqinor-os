@@ -1,0 +1,219 @@
+[
+  {
+    "categorie": "toiture",
+    "libelle": "Toiture",
+    "slots": [
+      {
+        "code": "toiture_vue_generale",
+        "libelle": "Vue générale du toit",
+        "guide": "Cadrer tout le pan de toit utile, si possible depuis un point haut.",
+        "requis": true,
+        "min_photos": 2
+      },
+      {
+        "code": "toiture_obstacles",
+        "libelle": "Obstacles et ombrages",
+        "guide": "Cheminées, antennes, arbres, bâtiments voisins qui portent ombre.",
+        "requis": true,
+        "min_photos": 1
+      }
+    ],
+    "mesures": [
+      {
+        "code": "longueur_m",
+        "libelle": "Longueur de la zone utile (m)",
+        "nature": "nombre",
+        "requis": true
+      },
+      {
+        "code": "largeur_m",
+        "libelle": "Largeur de la zone utile (m)",
+        "nature": "nombre",
+        "requis": true
+      },
+      {
+        "code": "pente_deg",
+        "libelle": "Pente du toit (°)",
+        "nature": "nombre",
+        "requis": true,
+        "sauf_si": "toit_plat"
+      },
+      {
+        "code": "toit_plat",
+        "libelle": "Toit plat",
+        "nature": "booleen",
+        "requis": false
+      },
+      {
+        "code": "orientation",
+        "libelle": "Orientation du pan",
+        "nature": "choix",
+        "requis": true,
+        "choix": [
+          "nord",
+          "nord_est",
+          "est",
+          "sud_est",
+          "sud",
+          "sud_ouest",
+          "ouest",
+          "nord_ouest"
+        ]
+      },
+      {
+        "code": "type_couverture",
+        "libelle": "Type de couverture",
+        "nature": "choix",
+        "requis": true,
+        "choix": [
+          "tuile",
+          "tole",
+          "bac_acier",
+          "beton",
+          "fibrociment",
+          "autre"
+        ]
+      },
+      {
+        "code": "etat_couverture",
+        "libelle": "État de la couverture",
+        "nature": "choix",
+        "requis": true,
+        "choix": [
+          "bon",
+          "moyen",
+          "mauvais"
+        ]
+      },
+      {
+        "code": "obstacles_notes",
+        "libelle": "Notes sur les obstacles",
+        "nature": "texte",
+        "requis": false
+      }
+    ]
+  },
+  {
+    "categorie": "tableau",
+    "libelle": "Tableau électrique",
+    "slots": [
+      {
+        "code": "tableau_ouvert",
+        "libelle": "Tableau ouvert (disjoncteurs visibles)",
+        "guide": "Capot ouvert, calibres lisibles.",
+        "requis": true,
+        "min_photos": 1
+      }
+    ],
+    "mesures": [
+      {
+        "code": "calibre_disjoncteur_a",
+        "libelle": "Calibre du disjoncteur principal (A)",
+        "nature": "nombre",
+        "requis": true
+      },
+      {
+        "code": "type_alimentation",
+        "libelle": "Type d’alimentation",
+        "nature": "choix",
+        "requis": true,
+        "choix": [
+          "mono",
+          "tri"
+        ]
+      },
+      {
+        "code": "emplacements_libres",
+        "libelle": "Emplacements libres au tableau",
+        "nature": "nombre",
+        "requis": true
+      }
+    ]
+  },
+  {
+    "categorie": "local_onduleur",
+    "libelle": "Emplacement onduleur",
+    "slots": [
+      {
+        "code": "onduleur_mur",
+        "libelle": "Mur d'installation prévu",
+        "guide": "Le mur entier, avec l'espace libre autour.",
+        "requis": true,
+        "min_photos": 1
+      }
+    ],
+    "mesures": [
+      {
+        "code": "largeur_mur_cm",
+        "libelle": "Largeur du mur libre (cm)",
+        "nature": "nombre",
+        "requis": true
+      },
+      {
+        "code": "hauteur_mur_cm",
+        "libelle": "Hauteur du mur libre (cm)",
+        "nature": "nombre",
+        "requis": true
+      },
+      {
+        "code": "profondeur_degagement_cm",
+        "libelle": "Profondeur de dégagement devant le mur (cm)",
+        "nature": "nombre",
+        "requis": true
+      },
+      {
+        "code": "distance_tableau_m",
+        "libelle": "Distance jusqu’au tableau électrique (m)",
+        "nature": "nombre",
+        "requis": true
+      },
+      {
+        "code": "local_abrite",
+        "libelle": "Local abrité",
+        "nature": "booleen",
+        "requis": true
+      },
+      {
+        "code": "local_ventile",
+        "libelle": "Local ventilé",
+        "nature": "booleen",
+        "requis": true
+      }
+    ]
+  },
+  {
+    "categorie": "cheminement",
+    "libelle": "Cheminement des câbles",
+    "slots": [
+      {
+        "code": "cheminement_parcours",
+        "libelle": "Parcours toit → onduleur",
+        "guide": "Photos du trajet prévu des câbles (optionnel).",
+        "requis": false,
+        "min_photos": 1
+      }
+    ],
+    "mesures": [
+      {
+        "code": "longueur_estimee_m",
+        "libelle": "Longueur estimée du cheminement (m)",
+        "nature": "nombre",
+        "requis": false
+      }
+    ]
+  },
+  {
+    "categorie": "general",
+    "libelle": "Général",
+    "slots": [
+      {
+        "code": "general_facade",
+        "libelle": "Façade du bâtiment",
+        "guide": "Vue d'ensemble depuis la rue.",
+        "requis": true,
+        "min_photos": 1
+      }
+    ],
+    "mesures": []
+  }
+]

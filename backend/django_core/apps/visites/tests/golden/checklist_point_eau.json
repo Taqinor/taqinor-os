@@ -1,0 +1,358 @@
+[
+  {
+    "categorie": "point_eau",
+    "libelle": "Point d'eau",
+    "slots": [
+      {
+        "code": "point_eau_tete_forage",
+        "libelle": "Tête de forage",
+        "guide": "La tête du forage ou du puits, couvercle ouvert si possible.",
+        "requis": true,
+        "min_photos": 1
+      },
+      {
+        "code": "point_eau_bassin",
+        "libelle": "Bassin",
+        "guide": "Le bassin ou le réservoir existant (optionnel).",
+        "requis": false,
+        "min_photos": 1
+      }
+    ],
+    "mesures": [
+      {
+        "code": "source_eau",
+        "libelle": "Source d'eau",
+        "nature": "choix",
+        "requis": true,
+        "choix": [
+          "puits",
+          "forage",
+          "bassin",
+          "riviere"
+        ]
+      },
+      {
+        "code": "niveau_statique_m",
+        "libelle": "Niveau statique (pompe arrêtée)",
+        "unite": "m",
+        "nature": "nombre",
+        "requis": true,
+        "sauf_si": "niveau_non_mesurable"
+      },
+      {
+        "code": "niveau_non_mesurable",
+        "libelle": "Niveau non mesurable sur place",
+        "nature": "booleen",
+        "requis": false
+      },
+      {
+        "code": "niveau_dynamique_m",
+        "libelle": "Niveau dynamique (pompe en marche)",
+        "unite": "m",
+        "nature": "nombre",
+        "requis": false
+      },
+      {
+        "code": "debit_mesure_m3h",
+        "libelle": "Débit mesuré",
+        "unite": "m³/h",
+        "nature": "nombre",
+        "requis": true,
+        "sauf_si": "debit_non_mesurable"
+      },
+      {
+        "code": "debit_non_mesurable",
+        "libelle": "Débit non mesurable sur place",
+        "nature": "booleen",
+        "requis": false
+      },
+      {
+        "code": "debit_methode",
+        "libelle": "Méthode de mesure du débit",
+        "nature": "choix",
+        "requis": false,
+        "choix": [
+          "essai_pompage",
+          "seau_chronometre",
+          "compteur",
+          "declaration_foreur"
+        ]
+      },
+      {
+        "code": "profondeur_forage_m",
+        "libelle": "Profondeur du forage",
+        "unite": "m",
+        "nature": "nombre",
+        "requis": false
+      },
+      {
+        "code": "diametre_tubage_mm",
+        "libelle": "Diamètre du tubage",
+        "unite": "mm",
+        "nature": "nombre",
+        "requis": false
+      },
+      {
+        "code": "hauteur_refoulement_m",
+        "libelle": "Hauteur de refoulement",
+        "unite": "m",
+        "nature": "nombre",
+        "requis": false
+      },
+      {
+        "code": "longueur_conduite_m",
+        "libelle": "Longueur de la conduite",
+        "unite": "m",
+        "nature": "nombre",
+        "requis": false
+      },
+      {
+        "code": "diametre_conduite_mm",
+        "libelle": "Diamètre de la conduite",
+        "unite": "mm",
+        "nature": "nombre",
+        "requis": false
+      },
+      {
+        "code": "bassin_volume_m3",
+        "libelle": "Volume du bassin",
+        "unite": "m³",
+        "nature": "nombre",
+        "requis": false
+      }
+    ]
+  },
+  {
+    "categorie": "pompe_existante",
+    "libelle": "Pompe existante",
+    "slots": [
+      {
+        "code": "pompe_plaque",
+        "libelle": "Plaque de la pompe",
+        "guide": "La plaque signalétique lisible : kW, tension, phases (optionnel).",
+        "requis": false,
+        "min_photos": 1
+      }
+    ],
+    "mesures": [
+      {
+        "code": "pompe_presente",
+        "libelle": "Une pompe est-elle déjà installée ?",
+        "nature": "booleen",
+        "requis": true
+      },
+      {
+        "code": "pompe_actuelle_type",
+        "libelle": "Type de la pompe actuelle",
+        "nature": "choix",
+        "requis": false,
+        "choix": [
+          "immergee",
+          "surface",
+          "ne_sait_pas"
+        ]
+      },
+      {
+        "code": "pompe_actuelle_cv",
+        "libelle": "Puissance de la pompe actuelle",
+        "unite": "CV",
+        "nature": "nombre",
+        "requis": false
+      },
+      {
+        "code": "pompe_actuelle_kw",
+        "libelle": "Puissance plaque de la pompe actuelle",
+        "unite": "kW",
+        "nature": "nombre",
+        "requis": false
+      },
+      {
+        "code": "tension_v",
+        "libelle": "Tension de la pompe actuelle",
+        "unite": "V",
+        "nature": "nombre",
+        "requis": false
+      },
+      {
+        "code": "alimentation",
+        "libelle": "Alimentation de la pompe actuelle",
+        "nature": "choix",
+        "requis": false,
+        "choix": [
+          "mono",
+          "tri"
+        ]
+      }
+    ]
+  },
+  {
+    "categorie": "electricite",
+    "libelle": "Électricité",
+    "slots": [
+      {
+        "code": "electricite_coffret",
+        "libelle": "Coffret électrique",
+        "guide": "Le coffret ou le compteur sur place (optionnel).",
+        "requis": false,
+        "min_photos": 1
+      }
+    ],
+    "mesures": [
+      {
+        "code": "electricite_sur_place",
+        "libelle": "Électricité sur place",
+        "nature": "choix",
+        "requis": true,
+        "choix": [
+          "aucune",
+          "monophase",
+          "triphase",
+          "ne_sait_pas"
+        ]
+      }
+    ]
+  },
+  {
+    "categorie": "site_pv",
+    "libelle": "Emplacement des panneaux",
+    "slots": [
+      {
+        "code": "site_pv_emplacement",
+        "libelle": "Emplacement prévu des panneaux",
+        "guide": "Deux vues de la zone de pose au sol, depuis deux côtés.",
+        "requis": true,
+        "min_photos": 2
+      }
+    ],
+    "mesures": [
+      {
+        "code": "distance_forage_champ_m",
+        "libelle": "Distance forage → zone de pose",
+        "unite": "m",
+        "nature": "nombre",
+        "requis": true
+      },
+      {
+        "code": "type_pose",
+        "libelle": "Type de pose",
+        "nature": "choix",
+        "requis": false,
+        "choix": [
+          "sol",
+          "ombriere"
+        ]
+      },
+      {
+        "code": "cloture",
+        "libelle": "Zone clôturée",
+        "nature": "booleen",
+        "requis": false
+      },
+      {
+        "code": "gardiennage",
+        "libelle": "Site gardé",
+        "nature": "booleen",
+        "requis": false
+      },
+      {
+        "code": "ombrage_notes",
+        "libelle": "Ombrages (arbres, bâtiments)",
+        "nature": "texte",
+        "requis": false
+      }
+    ]
+  },
+  {
+    "categorie": "administratif",
+    "libelle": "Administratif",
+    "slots": [
+      {
+        "code": "admin_autorisation_abh",
+        "libelle": "Autorisation ABH",
+        "guide": "Le document d'autorisation de prélèvement (optionnel).",
+        "requis": false,
+        "min_photos": 1
+      },
+      {
+        "code": "admin_compteur_eau",
+        "libelle": "Compteur d'eau",
+        "guide": "Le compteur d'eau du forage (optionnel).",
+        "requis": false,
+        "min_photos": 1
+      },
+      {
+        "code": "admin_justificatifs_energie",
+        "libelle": "Justificatifs butane / gasoil",
+        "guide": "Factures ou bons d'achat de carburant (optionnel).",
+        "requis": false,
+        "min_photos": 1
+      }
+    ],
+    "mesures": [
+      {
+        "code": "autorisation_prelevement",
+        "libelle": "Autorisation de prélèvement ABH",
+        "nature": "choix",
+        "requis": true,
+        "choix": [
+          "oui",
+          "non",
+          "en_cours",
+          "ne_sait_pas"
+        ]
+      },
+      {
+        "code": "autorisation_numero",
+        "libelle": "Numéro d'autorisation",
+        "nature": "texte",
+        "requis": false
+      },
+      {
+        "code": "autorisation_debit_l_s",
+        "libelle": "Débit autorisé",
+        "unite": "L/s",
+        "nature": "nombre",
+        "requis": false
+      },
+      {
+        "code": "autorisation_volume_m3_an",
+        "libelle": "Volume annuel autorisé",
+        "unite": "m³/an",
+        "nature": "nombre",
+        "requis": false
+      },
+      {
+        "code": "compteur_eau",
+        "libelle": "Compteur d'eau sur le forage",
+        "nature": "booleen",
+        "requis": true
+      },
+      {
+        "code": "justificatif_foncier",
+        "libelle": "Justificatif foncier",
+        "nature": "texte",
+        "requis": false
+      },
+      {
+        "code": "foreur_permis",
+        "libelle": "Permis du foreur (forage neuf)",
+        "nature": "texte",
+        "requis": false
+      }
+    ]
+  },
+  {
+    "categorie": "general",
+    "libelle": "Général",
+    "slots": [
+      {
+        "code": "general_exploitation",
+        "libelle": "Vue d'ensemble de l'exploitation",
+        "guide": "L'exploitation entière : forage, champ, zone de pose.",
+        "requis": true,
+        "min_photos": 1
+      }
+    ],
+    "mesures": []
+  }
+]

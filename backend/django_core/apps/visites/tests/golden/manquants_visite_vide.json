@@ -1,0 +1,418 @@
+{
+  "toiture": [
+    {
+      "type": "photo",
+      "categorie": "toiture",
+      "code": "toiture_vue_generale",
+      "libelle": "Vue générale du toit"
+    },
+    {
+      "type": "photo",
+      "categorie": "toiture",
+      "code": "toiture_obstacles",
+      "libelle": "Obstacles et ombrages"
+    },
+    {
+      "type": "photo",
+      "categorie": "tableau",
+      "code": "tableau_ouvert",
+      "libelle": "Tableau ouvert (disjoncteurs visibles)"
+    },
+    {
+      "type": "photo",
+      "categorie": "local_onduleur",
+      "code": "onduleur_mur",
+      "libelle": "Mur d'installation prévu"
+    },
+    {
+      "type": "photo",
+      "categorie": "general",
+      "code": "general_facade",
+      "libelle": "Façade du bâtiment"
+    },
+    {
+      "type": "mesure",
+      "categorie": "toiture",
+      "code": "longueur_m",
+      "libelle": "Longueur de la zone utile (m)"
+    },
+    {
+      "type": "mesure",
+      "categorie": "toiture",
+      "code": "largeur_m",
+      "libelle": "Largeur de la zone utile (m)"
+    },
+    {
+      "type": "mesure",
+      "categorie": "toiture",
+      "code": "pente_deg",
+      "libelle": "Pente du toit (°)"
+    },
+    {
+      "type": "mesure",
+      "categorie": "toiture",
+      "code": "orientation",
+      "libelle": "Orientation du pan"
+    },
+    {
+      "type": "mesure",
+      "categorie": "toiture",
+      "code": "type_couverture",
+      "libelle": "Type de couverture"
+    },
+    {
+      "type": "mesure",
+      "categorie": "toiture",
+      "code": "etat_couverture",
+      "libelle": "État de la couverture"
+    },
+    {
+      "type": "mesure",
+      "categorie": "tableau",
+      "code": "calibre_disjoncteur_a",
+      "libelle": "Calibre du disjoncteur principal (A)"
+    },
+    {
+      "type": "mesure",
+      "categorie": "tableau",
+      "code": "type_alimentation",
+      "libelle": "Type d’alimentation"
+    },
+    {
+      "type": "mesure",
+      "categorie": "tableau",
+      "code": "emplacements_libres",
+      "libelle": "Emplacements libres au tableau"
+    },
+    {
+      "type": "mesure",
+      "categorie": "local_onduleur",
+      "code": "largeur_mur_cm",
+      "libelle": "Largeur du mur libre (cm)"
+    },
+    {
+      "type": "mesure",
+      "categorie": "local_onduleur",
+      "code": "hauteur_mur_cm",
+      "libelle": "Hauteur du mur libre (cm)"
+    },
+    {
+      "type": "mesure",
+      "categorie": "local_onduleur",
+      "code": "profondeur_degagement_cm",
+      "libelle": "Profondeur de dégagement devant le mur (cm)"
+    },
+    {
+      "type": "mesure",
+      "categorie": "local_onduleur",
+      "code": "distance_tableau_m",
+      "libelle": "Distance jusqu’au tableau électrique (m)"
+    },
+    {
+      "type": "mesure",
+      "categorie": "local_onduleur",
+      "code": "local_abrite",
+      "libelle": "Local abrité"
+    },
+    {
+      "type": "mesure",
+      "categorie": "local_onduleur",
+      "code": "local_ventile",
+      "libelle": "Local ventilé"
+    }
+  ],
+  "point_eau": [
+    {
+      "type": "photo",
+      "categorie": "point_eau",
+      "code": "point_eau_tete_forage",
+      "libelle": "Tête de forage"
+    },
+    {
+      "type": "photo",
+      "categorie": "site_pv",
+      "code": "site_pv_emplacement",
+      "libelle": "Emplacement prévu des panneaux"
+    },
+    {
+      "type": "photo",
+      "categorie": "general",
+      "code": "general_exploitation",
+      "libelle": "Vue d'ensemble de l'exploitation"
+    },
+    {
+      "type": "mesure",
+      "categorie": "point_eau",
+      "code": "source_eau",
+      "libelle": "Source d'eau"
+    },
+    {
+      "type": "mesure",
+      "categorie": "point_eau",
+      "code": "niveau_statique_m",
+      "libelle": "Niveau statique (pompe arrêtée)"
+    },
+    {
+      "type": "mesure",
+      "categorie": "point_eau",
+      "code": "debit_mesure_m3h",
+      "libelle": "Débit mesuré"
+    },
+    {
+      "type": "mesure",
+      "categorie": "pompe_existante",
+      "code": "pompe_presente",
+      "libelle": "Une pompe est-elle déjà installée ?"
+    },
+    {
+      "type": "mesure",
+      "categorie": "electricite",
+      "code": "electricite_sur_place",
+      "libelle": "Électricité sur place"
+    },
+    {
+      "type": "mesure",
+      "categorie": "site_pv",
+      "code": "distance_forage_champ_m",
+      "libelle": "Distance forage → zone de pose"
+    },
+    {
+      "type": "mesure",
+      "categorie": "administratif",
+      "code": "autorisation_prelevement",
+      "libelle": "Autorisation de prélèvement ABH"
+    },
+    {
+      "type": "mesure",
+      "categorie": "administratif",
+      "code": "compteur_eau",
+      "libelle": "Compteur d'eau sur le forage"
+    }
+  ],
+  "ci_commercial_bt": [
+    {
+      "type": "photo",
+      "categorie": "toiture_ci",
+      "code": "toiture_vue_generale",
+      "libelle": "Vue générale de la toiture"
+    },
+    {
+      "type": "photo",
+      "categorie": "toiture_ci",
+      "code": "toiture_structure_dessous",
+      "libelle": "Structure vue du dessous"
+    },
+    {
+      "type": "photo",
+      "categorie": "tableau_general",
+      "code": "tgbt_ouvert",
+      "libelle": "TGBT ouvert (appareil de tête et départs)"
+    },
+    {
+      "type": "photo",
+      "categorie": "comptage",
+      "code": "comptage_plaque",
+      "libelle": "Plaque du compteur"
+    },
+    {
+      "type": "photo",
+      "categorie": "acces_securite",
+      "code": "acces_toiture",
+      "libelle": "Accès à la toiture"
+    },
+    {
+      "type": "photo",
+      "categorie": "general",
+      "code": "general_facade",
+      "libelle": "Façade du bâtiment"
+    },
+    {
+      "type": "mesure",
+      "categorie": "site_commerce",
+      "code": "categorie",
+      "libelle": "Catégorie du site"
+    },
+    {
+      "type": "mesure",
+      "categorie": "site_commerce",
+      "code": "horaires_constates",
+      "libelle": "Horaires et jours d'ouverture"
+    },
+    {
+      "type": "mesure",
+      "categorie": "site_commerce",
+      "code": "besoin_continuite_service",
+      "libelle": "Besoin de continuité de service"
+    },
+    {
+      "type": "mesure",
+      "categorie": "toiture_ci",
+      "code": "zones_toiture",
+      "libelle": "Zones de toiture (une par pan / bâtiment)"
+    },
+    {
+      "type": "mesure",
+      "categorie": "tableau_general",
+      "code": "calibre_a",
+      "libelle": "Calibre de l'appareil de tête (A)"
+    },
+    {
+      "type": "mesure",
+      "categorie": "tableau_general",
+      "code": "depart_disponible",
+      "libelle": "Départ disponible pour le PV"
+    },
+    {
+      "type": "mesure",
+      "categorie": "comptage",
+      "code": "type_compteur",
+      "libelle": "Type de compteur"
+    },
+    {
+      "type": "mesure",
+      "categorie": "comptage",
+      "code": "niveau_tension_constate",
+      "libelle": "Niveau de tension constaté"
+    },
+    {
+      "type": "mesure",
+      "categorie": "comptage",
+      "code": "mise_a_la_terre",
+      "libelle": "Mise à la terre existante"
+    },
+    {
+      "type": "mesure",
+      "categorie": "cheminement",
+      "code": "trajets",
+      "libelle": "Trajets de câbles"
+    }
+  ],
+  "ci_complet_mt_locataire": [
+    {
+      "type": "photo",
+      "categorie": "toiture_ci",
+      "code": "toiture_vue_generale",
+      "libelle": "Vue générale de la toiture"
+    },
+    {
+      "type": "photo",
+      "categorie": "toiture_ci",
+      "code": "toiture_structure_dessous",
+      "libelle": "Structure vue du dessous"
+    },
+    {
+      "type": "photo",
+      "categorie": "tableau_general",
+      "code": "tgbt_ouvert",
+      "libelle": "TGBT ouvert (appareil de tête et départs)"
+    },
+    {
+      "type": "photo",
+      "categorie": "comptage",
+      "code": "comptage_plaque",
+      "libelle": "Plaque du compteur"
+    },
+    {
+      "type": "photo",
+      "categorie": "acces_securite",
+      "code": "acces_toiture",
+      "libelle": "Accès à la toiture"
+    },
+    {
+      "type": "photo",
+      "categorie": "general",
+      "code": "general_facade",
+      "libelle": "Façade du bâtiment"
+    },
+    {
+      "type": "photo",
+      "categorie": "poste_mt",
+      "code": "cellule_mt",
+      "libelle": "Cellule MT et sa protection"
+    },
+    {
+      "type": "photo",
+      "categorie": "poste_mt",
+      "code": "transformateur_plaque",
+      "libelle": "Plaque du transformateur"
+    },
+    {
+      "type": "photo",
+      "categorie": "factures_mt",
+      "code": "factures_mt",
+      "libelle": "Les 12 dernières factures (registres)"
+    },
+    {
+      "type": "mesure",
+      "categorie": "site_commerce",
+      "code": "categorie",
+      "libelle": "Catégorie du site"
+    },
+    {
+      "type": "mesure",
+      "categorie": "site_commerce",
+      "code": "horaires_constates",
+      "libelle": "Horaires et jours d'ouverture"
+    },
+    {
+      "type": "mesure",
+      "categorie": "site_commerce",
+      "code": "besoin_continuite_service",
+      "libelle": "Besoin de continuité de service"
+    },
+    {
+      "type": "mesure",
+      "categorie": "toiture_ci",
+      "code": "zones_toiture",
+      "libelle": "Zones de toiture (une par pan / bâtiment)"
+    },
+    {
+      "type": "mesure",
+      "categorie": "tableau_general",
+      "code": "calibre_a",
+      "libelle": "Calibre de l'appareil de tête (A)"
+    },
+    {
+      "type": "mesure",
+      "categorie": "tableau_general",
+      "code": "depart_disponible",
+      "libelle": "Départ disponible pour le PV"
+    },
+    {
+      "type": "mesure",
+      "categorie": "comptage",
+      "code": "type_compteur",
+      "libelle": "Type de compteur"
+    },
+    {
+      "type": "mesure",
+      "categorie": "comptage",
+      "code": "niveau_tension_constate",
+      "libelle": "Niveau de tension constaté"
+    },
+    {
+      "type": "mesure",
+      "categorie": "comptage",
+      "code": "mise_a_la_terre",
+      "libelle": "Mise à la terre existante"
+    },
+    {
+      "type": "mesure",
+      "categorie": "cheminement",
+      "code": "trajets",
+      "libelle": "Trajets de câbles"
+    },
+    {
+      "type": "mesure",
+      "categorie": "poste_mt",
+      "code": "cellule_protection",
+      "libelle": "Cellule et protection existantes"
+    },
+    {
+      "type": "mesure",
+      "categorie": "poste_mt",
+      "code": "transformateurs",
+      "libelle": "Transformateurs"
+    }
+  ]
+}
