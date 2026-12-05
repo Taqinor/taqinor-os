@@ -187,6 +187,17 @@ class SeuilTest(SimpleTestCase):
         bloc = repartition_des_phases(_parc(4), 3)
         self.assertNotIn('chaînes', bloc['verdict'].libelle)
 
+    def test_triphase_sans_seuil_puissance_manquante_dit_la_vraie_cause(self):
+        # Lot 21 — aucune valeur n'est publiée : le motif ne doit pas dire
+        # « le déséquilibre est publié » mais nommer l'onduleur sans puissance.
+        bloc = repartition_des_phases(
+            [{'repere': 'ONDU7', 'phases': 1}], 3)
+
+        libelle = bloc['verdict'].libelle
+        self.assertIsNone(bloc['desequilibre_pct'])
+        self.assertIn('ONDU7', libelle)
+        self.assertNotIn('est publié', libelle)
+
     def test_un_seuil_sans_source_ne_fonde_aucun_verdict(self):
         bloc = repartition_des_phases(
             _parc(4), 3,

@@ -982,6 +982,19 @@ def _verdict_desequilibre(desequilibre, seuil, source_seuil, motif):
             code=CODE_DESEQUILIBRE, nature=NATURE_FONCTIONNELLE,
             statut=STATUT_NON_VERIFIABLE, libelle=MOTIF_RESEAU_MONOPHASE,
             borne=seuil, valeur=None, source='')
+    if (seuil is None and desequilibre is None and motif
+            and motif != MOTIF_SANS_PHASES):
+        # Lot 21 — aucune valeur n'est publiée : on dit la vraie cause (par
+        # ex. les puissances manquantes), pas « le déséquilibre est publié ».
+        return VerdictElectrique(
+            code=CODE_DESEQUILIBRE, nature=NATURE_FONCTIONNELLE,
+            statut=STATUT_NON_VERIFIABLE,
+            libelle="le déséquilibre entre phases n'est pas calculable : %s "
+                    "Le seuil n'est pas réglé non plus : réglez « %s » avec "
+                    "sa source dans les réglages du module."
+                    % (motif if motif.endswith('.') else motif + '.',
+                       _reglage_nom('seuil_desequilibre_pct')),
+            borne=None, valeur=None, source='')
     if seuil is None:
         return VerdictElectrique(
             code=CODE_DESEQUILIBRE, nature=NATURE_FONCTIONNELLE,
