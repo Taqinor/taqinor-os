@@ -835,6 +835,78 @@ def moteur_simule_la_pose():
     return ouverte()
 
 
+def face_saisie_du_calepinage(calepinage):
+    """ACAL921 (point C de la bascule du niveau 15) — ``rowAzimuthDeg`` d'une
+    surface de pose est-il lu comme la FACE dans la simulation de CE
+    calepinage ? Le niveau du DEVIS lié (``regles_au_moins(devis, 15)``) : un
+    devis envoyé au niveau 14 re-simulé après la bascule lit comme avant ; le
+    niveau courant seulement sans devis (lu par les portes de ``ventes``).
+
+    Coût (CALX390, budgets de requêtes) : chaque point d'entrée décoré par
+    :func:`au_niveau_du_devis` la demande ; le devis déjà chargé sur le
+    calepinage (``select_related``) sert tel quel, sinon il est lu UNE fois
+    par requête et par devis (``core.request_cache``, clé portant la
+    société) — le niveau d'un devis ne change pas pendant une requête."""
+    from apps.ventes.services import face_saisie_du_devis
+
+    devis_id = getattr(calepinage, 'devis_id', None)
+    company_id = getattr(calepinage, 'company_id', None)
+    if not devis_id:
+        return face_saisie_du_devis(None)
+    charge = getattr(getattr(calepinage, '_state', None), 'fields_cache', {}).get('devis')
+    if charge is not None and getattr(charge, 'pk', None) == devis_id:
+        return face_saisie_du_devis(charge if getattr(charge, 'company_id', None) == company_id else None)
+
+    def _lire():
+        from apps.ventes.selectors import get_devis_by_pk
+
+        devis = get_devis_by_pk(devis_id)
+        if devis is not None and getattr(devis, 'company_id', None) != company_id:
+            devis = None  # jamais le niveau du devis d'une autre société
+        return face_saisie_du_devis(devis)
+
+    from core import request_cache
+
+    return request_cache.memoize(('calepinage.face_saisie_du_devis', company_id, devis_id), _lire)
+
+
+def face_comptee_dans_l_empreinte(calepinage, document):
+    """ACAL921 (point C) — la clé ``azimut_de_face`` de l'empreinte de simulation : la face lue
+    du DEVIS (:func:`face_saisie_du_calepinage`), seulement si ``document`` porte une surface de
+    pose avec un ``rowAzimuthDeg`` (la seule valeur que les deux lectures lisent autrement). Un
+    toit seul se simule à l'identique sous les deux lectures : la bascule ne périme pas sa
+    simulation (ni sa perte d'ombrage servie au devis), et le devis n'est pas relu."""
+    surfaces = document.get('poseSurfaces') if isinstance(document, dict) else None
+    if not any(isinstance(surface, dict) and surface.get('rowAzimuthDeg') is not None
+               for surface in (surfaces if isinstance(surfaces, list) else ())):
+        return False
+    return face_saisie_du_calepinage(calepinage)
+
+
+def au_niveau_du_devis(fonction):
+    """ACAL921 (point C) — décore un point d'entrée ``fonction(calepinage, …)``
+    de la simulation : toute lecture de ``pans_du_document`` faite dedans (production,
+    chaînes, module posé…) suit :func:`face_saisie_du_calepinage`, lue au plus
+    une fois et seulement si une surface de pose est lue (CALX390 : un toit
+    seul ne coûte aucune requête de plus qu'avant la bascule)."""
+    import functools
+
+    @functools.wraps(fonction)
+    def enveloppe(calepinage, *args, **kwargs):
+        from apps.ventes.services import lecture_de_face
+
+        lue = []
+
+        def face():
+            if not lue:
+                lue.append(face_saisie_du_calepinage(calepinage))
+            return lue[0]
+
+        with lecture_de_face(face):
+            return fonction(calepinage, *args, **kwargs)
+    return enveloppe
+
+
 def relancer_le_moteur(calepinage, *, user):
     """ACAL2019 — le bouton « Relancer » au niveau 15 : LA relance FORCÉE du moteur unique
     pour ce calepinage (porteur : son lead, sinon lui-même), qui exécute la simulation de la

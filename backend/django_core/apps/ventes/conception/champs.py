@@ -29,6 +29,9 @@ provenance du devis en sont exclus : ils ne calculent rien.
 _SOUHAITS = ('taille_souhaitee_kwc', 'batterie_souhaitee')
 
 _LIEU = ('type_installation', 'ville', 'ville_reference', 'gps_lat', 'gps_lng')
+#: Bascule 15 (ADEV155, D-ACAL-108) — l'épingle du client (repère toit, ``crm.selectors.repere_toit``) situe
+#: le PLAN PAR DÉFAUT simulé d'un lead sans toit tracé (marchés solaires : jamais le pompage, D-ACAL-46).
+_EPINGLE = ('roof_point',)
 
 _RESIDENTIEL = _LIEU + (
     'facture_hiver', 'facture_ete', 'ete_differente', 'conso_mensuelle_kwh',
@@ -44,7 +47,7 @@ _RESIDENTIEL = _LIEU + (
     'equip_clim_pieces', 'equip_clim_kw', 'equip_clim_creneau',
     'equip_chauffe_eau_electrique', 'equip_chauffe_eau_kw',
     'equip_chauffe_eau_creneau',
-) + _SOUHAITS
+) + _SOUHAITS + _EPINGLE
 
 _CI = _LIEU + (
     # Consommation et contrat.
@@ -68,7 +71,7 @@ _CI = _LIEU + (
     'facture_ete', 'ete_differente',
     # Tracé du toit (bornes de taille, ``dimensionnement_devis``).
     'roof_outline',
-) + _SOUHAITS
+) + _SOUHAITS + _EPINGLE
 
 _AGRICOLE = _LIEU + (
     # Point d'eau, besoin et HMT.

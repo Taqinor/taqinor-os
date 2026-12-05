@@ -169,6 +169,10 @@ class MoteurGoldenBuildQuoteDataTests(TestCase):
     # ── fixtures ────────────────────────────────────────────────────────────
     def _d(self, ref, lignes, **kw):
         etude = kw.pop('etude_params', None)
+        # Bascule 15 : ce golden a été capturé au niveau 14 (défaut d'alors) ; il
+        # est rejoué EXPLICITEMENT à ce niveau, jamais recapturé ici. Le niveau 15
+        # (défaut du modèle) reste rendu par les ``test_quote_engine_*`` (``make_devis``).
+        kw.setdefault('regles_calcul', 14)
         devis = make_devis(self.company, self.user, self.client_obj, lignes,
                            remise_globale=kw.pop('remise_globale', '0'),
                            reference=ref, etude_params=etude)

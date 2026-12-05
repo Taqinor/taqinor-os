@@ -9,6 +9,8 @@ Ne lève jamais.
 """
 from __future__ import annotations
 
+import contextlib
+import contextvars
 import logging
 
 from apps.ventes.coherence.registre import TOLERANCES
@@ -121,6 +123,36 @@ def _base_du_plan_rangee(devis):
             'pertes_incluses': True, 'source': SOURCE_PLAN_PAR_DEFAUT}
 
 
+#: Bascule 15 — le servi d'un brouillon, lu UNE fois par construction (:func:`servi_lu_une_fois`) ;
+#: ``None`` hors d'un tel bloc : chaque lecture relit le calepinage (chemin d'aujourd'hui).
+_SERVI_MEMO = contextvars.ContextVar('productible_pose_servi_memo', default=None)
+
+
+@contextlib.contextmanager
+def servi_lu_une_fois():
+    """Bascule 15 — le bloc où le devis CONSTRUIT n'est lié à aucun calepinage (``build_devis_auto`` ne
+    lie rien) : sa pose servie y est lue une fois. Sans lui, le prix, les entrées et l'étude du
+    brouillon neuf la relisaient à chaque lecture (calepinage, variante, devis : 3 requêtes chacune)."""
+    jeton = _SERVI_MEMO.set({})
+    try:
+        yield
+    finally:
+        _SERVI_MEMO.reset(jeton)
+
+
+def _servi_du_brouillon(devis):
+    from apps.calepinage.selectors_devis import productible_pose_servi
+
+    company = getattr(devis, 'company', None)
+    memo, cle = _SERVI_MEMO.get(), (devis.pk, getattr(company, 'pk', None))
+    if memo is not None and cle in memo:
+        return memo[cle]
+    servi = productible_pose_servi(devis.pk, company, tolerance_kwc_ratio=TOLERANCES['kwc_calepinage_ratio'])
+    if memo is not None:
+        memo[cle] = servi
+    return servi
+
+
 def _kwc_du_devis(devis):
     from apps.ventes.domain.scenario import puissance_kwc_du_devis
     return puissance_kwc_du_devis(devis)
@@ -147,16 +179,17 @@ def diagnostic_base_de_production(devis, *, kwc=None, marches=('residentiel',)):
     if getattr(devis, 'statut', 'brouillon') != 'brouillon':
         return _base_rangee(devis)
     try:
-        from apps.calepinage.selectors_devis import productible_pose_servi
-        servi = productible_pose_servi(
-            devis.pk, getattr(devis, 'company', None),
-            tolerance_kwc_ratio=TOLERANCES['kwc_calepinage_ratio'])
+        servi = _servi_du_brouillon(devis)
         rangee = _base_du_plan_rangee(devis) if servi is None else None
         if rangee:
             # ADEV155 — brouillon né du moteur d'un lead SANS toit tracé (résidentiel ou C&I) : il
             # garde la base du plan par défaut rangée (aucune simulation au rendu) tant
             # qu'aucune pose n'est servie.
             return rangee, ''
+        if not isinstance(servi, dict) or servi.get('perime'):
+            # Bascule 15 (budget de requêtes) : verdict rendu avant le kWc et les lignes, que
+            # ``base_depuis_servi`` ne lit pas ici — un brouillon sans pose ne les relit plus.
+            return base_depuis_servi(servi)
         return base_depuis_servi(
             servi, kwc=_kwc_du_devis(devis) if kwc is None else kwc,
             produits=_produits_du_devis(devis))

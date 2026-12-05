@@ -487,6 +487,9 @@ def _devis_deye(nb_modules, *, envoye_le=None, lignes=()):
         from datetime import datetime
 
         devis.statut, devis.date_envoi = "envoye", datetime(*envoye_le)
+        # Bascule 15 : un devis envoyé avant le go reste au niveau 14 en base
+        # (migration 0165 : seuls les brouillons jamais envoyés montent).
+        devis.regles_calcul = 14
     return devis
 
 

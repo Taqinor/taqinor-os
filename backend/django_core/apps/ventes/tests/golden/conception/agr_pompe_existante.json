@@ -11,7 +11,7 @@
   "overrides": null,
   "prix_cible_kwc": null,
   "prix_par_kwc": "5528.17",
-  "regles_calcul": 14,
+  "regles_calcul": 15,
   "remise_globale": "0.00",
   "roof_layout": null,
   "statut": "brouillon",
@@ -464,6 +464,15 @@
    ],
    "mode": "debit_declare",
    "plafond_forage_m3h": 50.0,
+   "plan_irradiation": {
+    "motif": "devis non enregistré",
+    "pans": [],
+    "plan_reference": {
+     "aspect_deg": 0,
+     "inclinaison_deg": 20
+    },
+    "source": "site_reference"
+   },
    "source_irradiation": "pvgis"
   },
   "provenance": {

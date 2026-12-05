@@ -303,10 +303,16 @@ class PeremptionParUnReglageSocieteTest(SimpleTestCase):
 
     def test_l_empreinte_d_un_dossier_fixe_est_inchangee(self):
         # Le motif est le SEUL changement d'ACAL1647 : l'empreinte d'un dossier
-        # fixe (littéral relevé avant la correction) ne bouge pas.
-        empreinte = resultat_calepinage(
-            _Calepinage(LAYOUT), materiel=MATERIEL,
-            reglages=self.AVANT)['hash_entree']
+        # fixe (littéral relevé avant la correction) ne bouge pas. Littéral
+        # relevé à la lecture de face du niveau 14 (celle d'un devis envoyé
+        # avant la bascule 15, ACAL921 point C) : la lecture est imposée ici,
+        # ce calepinage d'essai n'a pas de devis.
+        from unittest import mock
+        with mock.patch('apps.calepinage.services.layout.face_saisie_du_calepinage',
+                        return_value=False):
+            empreinte = resultat_calepinage(
+                _Calepinage(LAYOUT), materiel=MATERIEL,
+                reglages=self.AVANT)['hash_entree']
         self.assertEqual(
             empreinte,
             '394cdd83e85290aaed8afc9ccfe14bae358a804da7d2fcb4e67041bba6dace6e')
