@@ -1767,6 +1767,64 @@ describe('ACAL1526 — seuil d’accès : la note dit la pose dessinée', () => 
   });
 });
 
+// Lot 13 (seuil) — quand le seuil d'accès solaire écarte des emplacements, le compte, le plan et l'état que le document
+// ENREGISTRE (`serializeLayout`) sont ceux DESSINÉS : avant, le rendu sous seuil ne mettait plus à jour `layoutOptimalCount`
+// et l'en-tête comme l'enregistrement relisaient la pose d'avant le seuil (6 panneaux exportés, 0 dessiné).
+describe('Lot 13 — seuil d’accès : le document enregistre la pose dessinée', () => {
+  /** Pan plat 10 × 7 avec une cheminée de 1,1 m ; on pose SANS seuil, puis avec `seuil` (0..1), par `chemin`. */
+  const poser = (seuil: number, chemin: 'live' | 'config') => {
+    const g = globalThis as unknown as { document?: Document };
+    const avant = g.document;
+    g.document = new JSDOM('<!doctype html><body><p id="rp9-need-note"></p><tbody id="rp9-compare"></tbody></body>').window.document;
+    const vertices = rectRing(10, 7);
+    const { ctx, pan, deps } = montagePlat(vertices, { chiffrage: null, rendementPvgis: null }, 0);
+    const [cLng, cLat] = ctx.centroid;
+    const cheminee = { id: 'o1', type: 'cheminee', centerLng: cLng, centerLat: cLat, lengthM: 0.6, widthM: 0.6, heightM: 1.1 };
+    Object.assign(pan, { obstacles: [cheminee] });
+    Object.assign(ctx, { obstacles: [cheminee], cibleVendue: false });
+    const opt = createOptimizer(ctx, deps);
+    const rendre = () => {
+      if (chemin === 'live') { opt.liveResolveFlat(); return; }
+      const pack = packConfig(vertices, cLat, { family: 'south', tiltDeg: 13 });
+      opt.renderConfig({ pack, grid: pack.best, family: 'south', tiltDeg: 13, azimuthDeg: 180, isReco: true, title: 't', why: 'w', rowId: null });
+    };
+    try {
+      rendre();
+      const sansSeuil = serializeLayout(ctx, null).zones[0].geometry?.count ?? 0;
+      poserChoixOptimisation({ seuilAccesSolaire: seuil });
+      rendre();
+      const appel = (deps.renderScene as unknown as { mock: { lastCall: unknown[] } }).mock.lastCall;
+      const [, grille, , , n, , occ] = appel as [unknown, { panels: { cx: number; cy: number }[] }, unknown, unknown, number, unknown, Set<number> | undefined];
+      const dessines = occ ? grille.panels.filter((_, i) => occ.has(i)) : grille.panels.slice(0, n);
+      const geo = serializeLayout(ctx, null).zones[0].geometry;
+      return { sansSeuil, dessines, geo, ctx };
+    } finally {
+      poserChoixOptimisation(null);
+      g.document = avant;
+    }
+  };
+
+  for (const chemin of ['live', 'config'] as const) {
+    it(`${chemin} — tout écarté ⇒ 0 panneau exporté (et plus la pose d’avant le seuil)`, () => {
+      const r = poser(1, chemin);
+      expect(r.sansSeuil).toBeGreaterThan(0);
+      expect(r.dessines).toHaveLength(0);
+      expect(r.geo?.count ?? 0).toBe(0);
+      expect(r.ctx.layoutOptimalCount).toBe(0);
+    });
+
+    it(`${chemin} — une partie écartée ⇒ compte, cellules et état exportés = ceux dessinés`, () => {
+      const r = poser(0.99, chemin);
+      expect(r.dessines.length).toBeGreaterThan(0);
+      expect(r.dessines.length).toBeLessThan(r.sansSeuil);
+      expect(r.geo?.count).toBe(r.dessines.length);
+      expect(r.geo?.panels.map((p) => [p.cx, p.cy])).toEqual(r.dessines.map((p) => [p.cx, p.cy]));
+      expect(r.ctx.layoutOptimalCount).toBe(r.dessines.length);
+      expect(r.geo?.poseManuelle).toBe(false); // une pose rognée par le seuil n'est pas une pose « à la main »
+    });
+  }
+});
+
 // ACAL1533 — le chiffre annoncé par « Portrait / Paysage » (sous les puces de pose, Expert, toit ombré) est celui
 // qu'on obtient au clic : même seuil d'accès (`poseSousSeuil`), même marge, et la ligne marquée suit la pose affichée.
 describe('ACAL1533 — le chiffre annoncé par Portrait est le nombre posé après le clic', () => {

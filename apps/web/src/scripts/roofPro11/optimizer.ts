@@ -110,6 +110,7 @@ import { type CardData, type ChiffrageAtelier, type RenderConfigOpts, type Rende
 import { type Ctx } from './context';
 import { besoinAutoRelu } from './cible'; // ACAL367
 import { lignesSensDePose, afficherSensDePose } from './orientationOmbre'; // ACAL552
+import { grilleSansEcartes } from './grilleRetenue'; // lot 13 (seuil) — la pose rognée est rendue, mémorisée et exportée telle que dessinée
 import { maxDuSolveur, phraseCouvertureMax, type MaxDuToit } from './cibleProduction'; // ACAL547, ACAL1903
 import { heatmapAccessValues } from './shadingUi'; // ACAL552
 import { causeDuPanVide, contourPanENU, mesurerPanVide, motifPenteNord, noterMotifPanVide, retraitApplique, type MotifPanVide } from './motifPanVide'; // ACAL549, ACAL1970
@@ -529,7 +530,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
    * Aucun seuil saisi, seuil refusé, ou aucun emplacement sous le seuil ⇒ valeurs
    * STRICTEMENT identiques à aujourd'hui (`placedFor`, aucun jeu de cellules).
    */
-  function poseSousSeuil(grid: PanelGrid, annoncer = true): { placed: number; occupied?: Set<number>; ecartes: number } {
+  function poseSousSeuil(grid: PanelGrid, annoncer = true): { placed: number; occupied?: Set<number>; ecartes: number; grille?: PanelGrid } {
     const plafond = placedFor(grid);
     const f = filtrageSeuil(grid.panels);
     if (!f) return { placed: plafond, ecartes: 0 };
@@ -550,7 +551,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
     for (let i = 0; i < grid.panels.length && occupied.size < placed; i++) {
       if (!ecartes.has(i)) occupied.add(i);
     }
-    return { placed: occupied.size, occupied, ecartes: f.ecartes.length }; // ACAL1526 — le nombre écarté, pour la note
+    return { placed: occupied.size, occupied, ecartes: f.ecartes.length, grille: grilleSansEcartes(grid, ecartes) }; // ACAL1526 — le nombre écarté ; lot 13 — `occupied` = les `placed` premières de `grille`
   }
 
   // — DOM propre à l'optimiseur (mêmes nœuds que l'entrée ; getElementById idempotent) —
@@ -695,7 +696,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
   function renderConfig(o: RenderConfigOpts) {
     // CALX115 — la pose suit le seuil d'accès solaire SAISI ; sans seuil, `placed` vaut
     // exactement `placedFor(o.grid)` et `occupied` est absent (rendu d'aujourd'hui).
-    const { placed, occupied, ecartes } = poseSousSeuil(o.grid);
+    const { placed, grille, ecartes } = poseSousSeuil(o.grid);
     const kwc = o.grid.count > 0 ? (o.grid.kwc * placed) / o.grid.count : 0;
     // W1 : production à l'aspect réel (le rendement/panneau baisse honnêtement
     // quand l'array suit un toit tourné).
@@ -707,7 +708,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
       (o.isReco && ctx.pvgisPerKwc != null ? ctx.pvgisPerKwc * kwc : tableAnnual) * facteurDerateAnnuel(ctx);
     const target = ctx.rec && ctx.rec.targetAnnualKwh > 0 ? ctx.rec.targetAnnualKwh : billToAnnualKwh(factureCarte()); // ACAL777
     const savings = annualSavingsMad(annualKwh, target); // plafonné à la conso
-    renderScene(o.pack, o.grid, o.tiltDeg, o.family, placed, false, occupied); // CALX115
+    renderScene(o.pack, grille ?? o.grid, o.tiltDeg, o.family, placed, false); // CALX115 ; lot 13 — la grille retenue : plan, compte et état mémorisés = la pose dessinée
     majNoteChassis(o.pack, o.grid); // ACAL585 — « n châssis de N × M posés » ou le motif
     afficherSensDePose(lignesSensDePose(o.pack, accesSolaireDe, (g) => poseSousSeuil(g as PanelGrid, false)), { // ACAL552, ACAL1533
       affichee: o.grid === o.pack.portrait ? 'portrait' : o.grid === o.pack.landscape ? 'landscape' : undefined,
@@ -855,9 +856,9 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
     // CALX115 — le seuil d'accès solaire SAISI retire ses emplacements du posable AVANT
     // que la pose ne les retienne ; sans seuil, `placedCount` vaut exactement
     // `placedFor(grid)` et `occupied` est absent — chiffres et 3D INCHANGÉS.
-    const { placed: placedCount, occupied, ecartes } = poseSousSeuil(grid);
+    const { placed: placedCount, grille, ecartes } = poseSousSeuil(grid);
     const gapScale = w.placedCount > 0 ? placedCount / w.placedCount : placedCount > 0 ? 1 : 0;
-    renderScene(pack, grid, w.tiltDeg, w.family, placedCount, false, occupied);
+    renderScene(pack, grille ?? grid, w.tiltDeg, w.family, placedCount, false); // lot 13 — la grille retenue (plan, compte, état = la pose dessinée)
     majNoteChassis(pack, grid); // ACAL1523 — « n châssis de N × M posés » ou le motif, comme renderConfig
     afficherSensDePose(lignesSensDePose(pack, accesSolaireDe, (g) => poseSousSeuil(g as PanelGrid, false)), { // ACAL552, ACAL1533
       affichee: w.layout,
