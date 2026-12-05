@@ -1368,8 +1368,8 @@ describe('R2-16/17 — carte de résultat : production, bande, estimation, pose 
       const bande = s.t('rp9-reco-band');
       expect(bande).toContain(`(${fmtMad(7420)}/an).`);
       expect(bande.match(MAD)).toHaveLength(1);
-      expect(bande).not.toContain('Année 25'); // ACAL1612 — la fiche ne porte pas sa dégradation : omise avec sa raison
-      expect(bande).toContain('la fiche du module ne porte pas sa dégradation');
+      expect(bande).not.toContain('Année 25'); // ACAL1612 — aucune durée servie à ce stade : omise, sans taux ni accusation de la fiche
+      expect(bande).toContain('Dans la durée : non estimée dans l’atelier.');
       expect(n.t('rp9-reco-band')).toContain(`Année 1 ~${fmt(12345)} kWh/an.`); // ACAL2022 — économie non servie : aucun montant estimé
       expect(n.t('rp9-reco-band')).not.toMatch(MAD);
       expect(n.t('rp9-reco-band')).not.toMatch(/%\/an/);

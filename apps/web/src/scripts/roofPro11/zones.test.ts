@@ -1280,10 +1280,31 @@ describe('ACAL1612 — bande sans taux inventé ; Total qui nomme la simulation'
   it('fiche sans dégradation (ERP) : aucun taux affiché, la raison est dite, l’année 1 est la SERVIE (ACAL2022 : jamais l’estimation)', () => {
     expect(bande(true, SERVI)).not.toMatch(/%\/an/);
     expect(bande(true, SERVI)).toContain(`Année 1 ~${(5000).toLocaleString('fr-FR')} kWh/an`);
-    expect(bande(true, SERVI)).toContain('la fiche du module ne porte pas sa dégradation');
     expect(bande(true, SERVI)).not.toContain('Année 25');
+    expect(bande(true, SERVI)).toContain('Dans la durée : non estimée dans l’atelier.'); // simulation non lue : l'atelier ne prétend rien de la fiche
     expect(bande(true)).toContain('Année 1 : production au prochain enregistrement'); // pendant le dessin : rien d'estimé
     expect(bande(true)).not.toContain('4');
+  });
+  // ACAL1612 — la phrase « la fiche du module ne porte pas sa dégradation » suit ce que la simulation À JOUR a servi sur la durée.
+  it('durée servie : fiche SANS dégradation (motif servi) → la raison ; fiche AVEC dégradation (projection servie) → les deux nombres, jamais un taux', () => {
+    const sans = { ...(SERVI as object), simulation: { p50_kwh: 5131, a_jour: true, duree: { projection: [{ annee: 1, p50_kwh: 5131 }],
+      motif_omission: 'La fiche du module ne porte pas sa dégradation : le tableau pluriannuel est OMIS et seule l’année 1 est publiée.' } } };
+    expect(bande(true, sans)).toContain('la fiche du module ne porte pas sa dégradation');
+    const avec = { ...(SERVI as object), simulation: { p50_kwh: 5131, a_jour: true, duree: { motif_omission: '',
+      projection: [{ annee: 1, p50_kwh: 5131 }, { annee: 25, p50_kwh: 4300 }] } } };
+    const t = bande(true, avec);
+    expect(t).not.toContain('ne porte pas sa dégradation');
+    expect(t).not.toMatch(/%\/an/);
+    expect(t).toContain(`Année 25 ~${(4300).toLocaleString('fr-FR')} kWh/an (projection de la simulation`);
+    // même cas sans la production de la conception servie : l'Année 1 lit la simulation
+    expect(bande(true, { simulation: avec.simulation })).toContain(`Année 25 ~${(4300).toLocaleString('fr-FR')} kWh/an`);
+    // autre motif (modèle de dégradation non choisi) : ni la fiche accusée à tort, ni un chiffre
+    const autre = { ...(SERVI as object), simulation: { p50_kwh: 5131, a_jour: true, duree: { projection: [{ annee: 1, p50_kwh: 5131 }],
+      motif_omission: 'Aucun modèle de dégradation choisi.' } } };
+    expect(bande(true, autre)).toContain('la simulation ne l’a pas projetée');
+    expect(bande(true, autre)).not.toContain('ne porte pas sa dégradation');
+    // simulation périmée : la durée servie n'est pas lue
+    expect(bande(true, { ...(SERVI as object), simulation: { ...avec.simulation, a_jour: false } })).toContain('non estimée dans l’atelier');
   });
   it('T4-X2-006 (rejeu R5B) — Année 1 : la simulation À JOUR est lue (même chiffre que le Total) ; périmée ou absente : « au prochain enregistrement » ; site public inchangé', () => {
     const p50 = (5131).toLocaleString('fr-FR');
