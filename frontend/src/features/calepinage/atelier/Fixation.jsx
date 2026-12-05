@@ -288,13 +288,13 @@ export default function Fixation({ calepinageId: idPropose = null }) {
           </p>
         ) : (
           <div className="mt-2 max-w-full overflow-x-auto">
-          <table className="w-full text-left text-sm [overflow-wrap:anywhere]" data-testid="calx360-tableau">
+          <table className="w-full min-w-[32rem] text-left text-sm" data-testid="calx360-tableau">
             <thead>
               <tr className="text-xs uppercase text-muted-foreground">
-                <th scope="col" className="py-1">Composant</th>
-                <th scope="col" className="py-1">Rôle</th>
-                <th scope="col" className="py-1">Règle appliquée</th>
-                <th scope="col" className="py-1">Quantité</th>
+                <th scope="col" className="py-1 pr-2 [overflow-wrap:normal] [word-break:normal]">Composant</th>
+                <th scope="col" className="py-1 pr-2 [overflow-wrap:normal] [word-break:normal]">Rôle</th>
+                <th scope="col" className="py-1 pr-2 [overflow-wrap:normal] [word-break:normal]">Règle appliquée</th>
+                <th scope="col" className="py-1 pr-2 [overflow-wrap:normal] [word-break:normal]">Quantité</th>
               </tr>
             </thead>
             <tbody>

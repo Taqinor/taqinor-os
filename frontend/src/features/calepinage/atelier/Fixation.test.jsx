@@ -94,6 +94,20 @@ describe('Fixation (CALX360) — système et lignes', () => {
   })
 })
 
+describe('Fixation — en-têtes du tableau', () => {
+  it('les titres ne se coupent jamais au milieu d’un mot', async () => {
+    servir('exemple')
+    servirSorties('exemple')
+    rendre()
+    const tableau = await screen.findByTestId('calx360-tableau')
+    expect(tableau.className).not.toMatch(/anywhere|break-all|break-word/)
+    tableau.querySelectorAll('th').forEach((th) => {
+      expect(th.className).not.toMatch(/anywhere|break-all|break-word/)
+    })
+    expect(tableau.className).toMatch(/min-w-/)
+  })
+})
+
 describe('Fixation (ACAL1518) — quantité à la française', () => {
   it('la quantité 13.24 s’écrit « 13,24 m », jamais le nombre brut', async () => {
     const reponse = reponseContrat('calepinage', 'calepinage_fixation_bom', 'exemple')
