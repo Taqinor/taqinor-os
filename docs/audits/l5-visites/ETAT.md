@@ -3,7 +3,27 @@
 Historique des points précédents : `etat-archive.md`. Vague 1 (AVIS1-43) mergée sur `main` par PR #1601
 (`48ede4fc3e`), NON déployée.
 
-## REPRENDRE ICI — point du 05/12/2026 ~15:25 UTC (tour 2 commencé, corrections en vol)
+## REPRENDRE ICI — point du 05/12/2026 ~16:50 UTC (tour 2 : corrections pliées, fusion de main #1611 en cours)
+
+- PR #1617 (`dev-visites-l5-t1`), dernière tête poussée `a5714a3ffb` ; en LOCAL dans `visites-fold` (non poussé) :
+  acceptation du tour 2 (2 enregistrements, 21 tâches cochées), lanes `avis-t2-preuves` et `avis-t2-retouches` pliées,
+  correctif du seul rouge serveur du run d'`a5714a3ffb` (échantillon `tableau_de_bord_liste.json` + `ville`), et une
+  fusion de `origin/main` (#1611, passe beauté d'une autre session) ARRÊTÉE sur des conflits dans
+  `MaJourneePage.jsx`, `PlanifierVisitePage.jsx`, `VisitesListPage.jsx` et leurs tests : un agent les résout
+  (structure de main, nos comportements par-dessus) ; `docs/CODEMAP.md` : prendre un côté puis
+  `codemap_fingerprint.py --write`. Main a porté le plafond de morceaux à 635.
+- Ensuite : commit de la fusion, gardes (`check_*`, eslint, vitest visites), push, CI ; reconstruire l'instrument,
+  rejouer Ma journée / liste / Planifier (écrans refondus par #1611 : AVIS323, 331, 332, 333 à re-prouver) et les
+  retouches (AVIS45 48 px, AVIS326 écran de fin, AVIS328 champ masqué, AVIS333 640 px, AVIS335 modale, AVIS329 PDF) ;
+  enregistrement d'acceptation ; merge par la file ; libérer les claims (TTL ≈ 22:50 UTC).
+- Tour 2, constats : `T2/constats.md`. Établi : Casablanca = UTC+0 au 05/12/2026 (tzdata 2026.6, conteneur et hôte) ;
+  le « défaut de fuseau » d'AVIS47 était un faux positif. Ouvert, à l'échelle du dépôt : un navigateur dont l'ICU
+  date d'avant ce changement affiche +1 h avec `timeZone: 'Africa/Casablanca'` (suivi à proposer).
+- Laissés bloqués, connus : AVIS53 (bornes non servies), AVIS327 (dialogue Rester / Quitter non observé), AVIS58
+  (état de synchro non joué), AVIS338 (aucun badge ambre dans le jeu), AVIS3, AVIS5, les plafonds `max-w-[…]` battus
+  par `.page` sur 5 autres écrans visites (déduit, non mesuré).
+
+## Point précédent — 05/12/2026 ~15:25 UTC
 
 - PR #1617 (`dev-visites-l5-t1`), tête `39a255ed7c` : tour 1 entier plié (≈ 40 tâches), rouges CI du premier run
   corrigés (lanes `avis-ci-t1` et `avis-ci-t1-serveur` pliées, instantané OpenAPI repris de l'artefact CI, CODEMAP

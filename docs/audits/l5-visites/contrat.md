@@ -62,3 +62,8 @@ En-tête
   (annotation des photos, AVIS44, PR #1614), ajoutée en fin ; seul le golden `services_tables.json` change.
 - 05/12/2026 — K10, correction nommée : `ma_journee` (`GET visites/ma-journee/`, `ligne_ma_journee`) gagne `heure_debut`, `duree_minutes`, `fin_prevue` en fin de ligne (AVIS47) ; seule l'assertion `GelSelecteursTests.test_ma_journee_forme_et_ordre` de `test_l5_gel.py` change.
 - 05/12/2026 — K10, correction nommée : `checklist[].photos[].url` change de valeur (route de la visite `photos/<id>/fichier/?taille=vignette`, plus `records/attachments/<id>/download/`) et gagne `url_originale` en fin (AVIS302) ; aucun test gelé de `test_l5_gel.py` ne lit ces clés.
+- 05/12/2026 (tour 2) — K10 nommés : `checklist[].slots[].photos[].prise_le` (AVIS322, ISO, création du média) ;
+  `points_faits` / `points_total` sur la ligne de `GET /visites/visites/` (AVIS331, posés avant `heure_debut` : le gel
+  fige les 4 dernières clés) ; `photo_precedente.url` passe par la route de la visite courante (AVIS302) ; l'échantillon
+  `tableau_de_bord_liste.json` (AVIS70, autre session) suit la clé `ville` de `ligne_resume_visite` (AVIS320) ;
+  goldens DOM de ventes régénérés pour la seule classe `text-warning` → `text-warning-text` du Badge (AVIS338).
