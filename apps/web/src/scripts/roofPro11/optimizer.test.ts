@@ -1066,6 +1066,27 @@ describe('ACAL549 — causeDuPanVide', () => {
     expect(ecrireMotifsDansDocument(doc)).toBe(false);
     semerMotifsDepuisDocument({});
   });
+
+  // ACAL549 (lot 17) — un changement d'une entrée RACINE qui entre dans le motif (retrait de rive, zones d'exclusion,
+  // seuil d'accès solaire) invalide le « pan inchangé » : le motif est réécrit avec la valeur courante, jamais le relu.
+  it('retrait de rive changé seul : le pan inchangé réécrit le motif courant (0,80), le relu (0,50) ne revient pas', () => {
+    const ancien = causeDuPanVide(mesures({ largeurPanM: 1.5, retraitM: 0.5 }));
+    const courant = causeDuPanVide(mesures({ largeurPanM: 1.5, retraitM: 0.8 }));
+    const pan = { id: 'z1', vertices: [[0, 0]], roofType: 'flat', neededAuto: true, geometry: { count: 0 } };
+    const relu = { zones: [pan], setbacksM: { lateralM: 0.5 }, motifsPansVides: { z1: ancien } };
+    semerMotifsDepuisDocument(relu);
+    noterMotifPanVide('z1', courant);
+    const memeRacine: Record<string, unknown> = { zones: [pan], setbacksM: { lateralM: 0.5 } };
+    ecrireMotifsDansDocument(memeRacine, relu);
+    expect(memeRacine.motifsPansVides).toEqual({ z1: ancien }); // rien n'a changé : le motif lu est gardé
+    for (const racine of [{ setbacksM: { lateralM: 0.8 } }, { setbacksM: { lateralM: 0.5 }, exclusionZones: [{ id: 'x' }] },
+      { setbacksM: { lateralM: 0.5 }, optimisation: { seuilAccesSolaire: 0.9 } }]) {
+      const doc: Record<string, unknown> = { zones: [pan], ...racine };
+      ecrireMotifsDansDocument(doc, relu);
+      expect(doc.motifsPansVides).toEqual({ z1: courant });
+    }
+    semerMotifsDepuisDocument({});
+  });
 });
 
 // ACAL1970 — chemin « toit en pente » : un pan à 22° tourné au nord (azimut 0°), un besoin, aucun module posé ⇒ le
