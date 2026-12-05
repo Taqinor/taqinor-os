@@ -291,6 +291,7 @@ function AtelierToiture({
   // non bloquant).
   const [hashBaseBrouillon, setHashBaseBrouillon] = useState(null)
   const [brouillonPropose, setBrouillonPropose] = useState(null)
+  const [brouillonDetailOuvert, setBrouillonDetailOuvert] = useState(false) // lot 20 — détail du bandeau, replié au téléphone
   const gestionnaireBrouillonRef = useRef(null)
   const enregistrementEnVolRef = useRef(false) // T4-U4-025 — aucun brouillon pendant un enregistrement réel
   // ACAL85 — la scène est HYDRATÉE (`onHydrationTerminee`, posé par le boot dans
@@ -1239,7 +1240,7 @@ function AtelierToiture({
         <Link
           to={`/crm/leads/${leadFiche}`}
           data-testid="rp9-vers-fiche-lead"
-          className="inline-flex items-center gap-2 border border-brass-400 px-5 py-3 text-base font-bold text-primary-text"
+          className="inline-flex items-center gap-2 border border-brass-400 px-3 py-2 text-sm font-bold text-primary-text sm:px-5 sm:py-3 sm:text-base"
         >
           Ouvrir la fiche lead
         </Link>
@@ -1282,18 +1283,24 @@ function AtelierToiture({
             le brouillon, « Effacer ce brouillon » l'efface — « rien n'est
             réhydraté sans le geste ». */}
         {estCalepinage && brouillonPropose && (
-          <div className="rounded-xl border border-border bg-card mt-4 border-brass-400/40 p-4"
+          <div className="rounded-xl border border-border bg-card mt-2 sm:mt-4 border-brass-400/40 p-3 sm:p-4"
             data-testid="cal-brouillon-bandeau">
             <p className="text-xs font-semibold uppercase tracking-wide text-primary-text">
               {brouillonPropose.serveur ? 'Brouillon d’un autre poste' : 'Brouillon local'}
             </p>
-            <p className="mt-1 text-sm text-foreground" role="status">
+            <p className={`mt-1 text-sm text-foreground ${brouillonDetailOuvert ? '' : 'hidden'} sm:block`} role="status"
+              data-testid="cal-brouillon-detail">
               Un brouillon non enregistré du{' '}
               {formaterHeureBrouillon(brouillonPropose.horodatage)} a été
               trouvé {brouillonPropose.serveur ? 'sur le serveur (enregistré par votre compte depuis un autre poste)' : 'sur cet appareil'} — reprendre où vous en étiez, ou
               l’effacer et garder la dernière conception enregistrée.
             </p>
-            <div className="mt-3 flex flex-wrap gap-3">
+            <button type="button" className="mt-1 text-xs font-semibold text-primary-text underline sm:hidden"
+              data-testid="cal-brouillon-detail-toggle" aria-expanded={brouillonDetailOuvert}
+              onClick={() => setBrouillonDetailOuvert((o) => !o)}>
+              {brouillonDetailOuvert ? 'Masquer le détail' : 'Voir le détail'}
+            </button>
+            <div className="mt-2 flex flex-wrap gap-2 sm:mt-3 sm:gap-3">
               <button
                 type="button"
                 onClick={reprendreBrouillon}
@@ -1306,7 +1313,7 @@ function AtelierToiture({
                 type="button"
                 onClick={ignorerBrouillon}
                 data-testid="cal-brouillon-ignorer"
-                className="inline-flex items-center gap-2 px-5 py-3 text-base font-semibold text-muted-foreground"
+                className="inline-flex items-center gap-2 px-3 py-2 text-sm font-semibold text-muted-foreground sm:px-5 sm:py-3 sm:text-base"
               >
                 Effacer ce brouillon
               </button>
