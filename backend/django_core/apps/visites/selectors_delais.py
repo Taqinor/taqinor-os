@@ -74,6 +74,7 @@ def _dossiers_en_retard(leads, visites_base, company, aujourd_hui):
 
     from django.utils import timezone
 
+    from apps.crm import selectors as crm_selectors
     from apps.ventes import selectors as ventes_selectors
 
     from .models import VisiteTerrain
@@ -113,9 +114,10 @@ def _dossiers_en_retard(leads, visites_base, company, aujourd_hui):
         days=SEUIL_LEAD_SANS_VISITE_JOURS)
     fenetre = timezone.now() - datetime.timedelta(
         days=FENETRE_LEADS_SANS_VISITE_JOURS)
-    for lead in leads.filter(perdu=False, date_creation__lte=seuil_lead,
-                             date_creation__gte=fenetre,
-                             visites_terrain__isnull=True):
+    sans_visite = leads.filter(
+        perdu=False, date_creation__lte=seuil_lead, date_creation__gte=fenetre,
+        visites_terrain__isnull=True).exclude(crm_selectors.lead_signe_q())
+    for lead in sans_visite:
         ref = timezone.localtime(lead.date_creation).date()
         retards.append({
             'type': 'lead_sans_visite', 'visite_id': None,
@@ -152,9 +154,9 @@ def delais_visites(user, jours=PERIODE_DELAIS_DEFAUT_JOURS, *, aujourd_hui=None)
     debut = timezone.now() - datetime.timedelta(days=jours)
     company = user.company
 
-    leads = (crm_selectors.leads_en_portee(user)
-             .filter(is_archived=False)
-             .exclude(crm_selectors.lead_signe_q()))
+    # Correction T2 — un lead SIGNÉ compte dans les médianes et dans ``leads`` :
+    # l'exclusion « signé » ne vaut que pour le retard ``lead_sans_visite``.
+    leads = crm_selectors.leads_en_portee(user).filter(is_archived=False)
     leads_periode = list(leads.filter(date_creation__gte=debut)
                          .select_related('owner'))
     visites_base = visites_visibles(user).exclude(

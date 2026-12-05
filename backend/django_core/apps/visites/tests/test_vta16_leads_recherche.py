@@ -23,6 +23,7 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
+from apps.crm import stages
 from apps.crm.models import Client, Lead
 from apps.roles.models import Role
 from apps.ventes.models import Devis
@@ -277,3 +278,23 @@ class DelaisVisitesTests(TestCase):
         self.assertEqual(set(resp.data['en_retard'][0]),
                          set(attendu['en_retard'][0]))
         self.assertNotIn('prix', json.dumps(resp.data).lower())
+
+    # ── Corrections T2 (L5 visites) ───────────────────────────────────────────
+    def _signer(self, lead):
+        Lead.objects.filter(pk=lead.pk).update(stage=stages.SIGNED)
+
+    def test_lead_signe_compte_dans_les_medianes_pas_dans_les_retards(self):
+        signe = self._lead('Signe mesure', 10)
+        self._visite(signe, cree=_il_y_a(8), statut='validee',
+                     realisee=_il_y_a(5), validee=_il_y_a(4))
+        self._devis_envoye(signe, 'DEV-T2-S3', _il_y_a(2))
+        self._signer(signe)
+        signe_sans_visite = self._lead('Signe sans visite', 20)
+        self._signer(signe_sans_visite)
+        resp = self._get()
+        self.assertEqual(resp.data['leads'], 2)
+        par_cle = {e['cle']: e for e in resp.data['etapes']}
+        self.assertEqual(par_cle['validee_devis']['n'], 1)
+        self.assertEqual(par_cle['lead_visite_planifiee']['mediane'], 2.0)
+        self.assertNotIn(signe_sans_visite.id,
+                         [r['lead_id'] for r in resp.data['en_retard']])
