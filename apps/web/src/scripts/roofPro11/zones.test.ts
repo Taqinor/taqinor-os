@@ -13,7 +13,7 @@ import { motifPanExistant } from './panExistant'; // ACAL574
 import { ctxDeBase, panDeTest, ptM, rectRing } from './harnaisAtelier'; // ACAL574, ACAL1328
 import { fileURLToPath } from 'node:url';
 import { CHEMINS_TOURNES, CLES_REFUSEES, pivoterSite } from './siteRotation'; // ACAL514
-import { motifPanVerrouille } from './panVerrouille'; // ACAL520
+import { motifPanVerrouille, refuserGestePente } from './panVerrouille'; // ACAL520, ACAL574
 import { boutonReporterReglages } from './zones'; // ACAL554
 import {
   EXCLUSION_NATURES,
@@ -909,6 +909,17 @@ describe('ACAL520 — motifPanVerrouille', () => {
     expect(motifPanVerrouille({ verrouille: false, label: 'Pan 1' })).toBeNull();
     expect(motifPanVerrouille({ label: 'Pan 1' })).toBeNull();
     expect(motifPanVerrouille(undefined)).toBeNull();
+  });
+  // ACAL574 — inclinaison et azimut : même refus nommé, valeur du curseur remise, rien d'écrit.
+  it('refuserGestePente : pan verrouillé ⇒ dit le motif, remet le curseur, rend true ; sinon false et muet', () => {
+    const dire = vi.fn(); const remettre = vi.fn();
+    expect(refuserGestePente({ verrouille: true, label: 'Pan 1' }, 0, dire, remettre)).toBe(true);
+    expect(dire).toHaveBeenCalledWith(motifPanVerrouille({ verrouille: true, label: 'Pan 1' }, 0));
+    expect(remettre).toHaveBeenCalledTimes(1);
+    dire.mockClear(); remettre.mockClear();
+    expect(refuserGestePente({ label: 'Pan 1' }, 0, dire, remettre)).toBe(false);
+    expect(refuserGestePente(undefined, 0, dire, remettre)).toBe(false);
+    expect(dire).not.toHaveBeenCalled(); expect(remettre).not.toHaveBeenCalled();
   });
 });
 

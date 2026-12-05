@@ -9,3 +9,12 @@ export function motifPanVerrouille(pan: Pick<AreaRecord, 'verrouille' | 'label'>
   if (!pan?.verrouille) return null;
   return `${index >= 0 ? areaLabel(index) : pan.label || areaLabel(0)} verrouillé — déverrouillez-le d’abord.`;
 }
+
+/** ACAL574 — garde des curseurs d'inclinaison et d'azimut : sur un pan verrouillé, le refus est dit, la valeur du curseur
+ *  remise (`remettre`) et le geste s'arrête (`true`) AVANT toute écriture — le recalcul n'écrase donc pas le message. */
+export function refuserGestePente(pan: Pick<AreaRecord, 'verrouille' | 'label'> | null | undefined, index: number, dire: (m: string) => void, remettre: () => void): boolean {
+  const motif = motifPanVerrouille(pan, index);
+  if (!motif) return false;
+  dire(motif); remettre();
+  return true;
+}
