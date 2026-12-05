@@ -1036,6 +1036,9 @@ ANNONCEE = 'apps.ventes.selectors_calepinage.production_annoncee_du_devis'
 class _DevisPose:
     pk = 41
 
+    def __init__(self, date_creation=None):
+        self.date_creation = date_creation
+
 
 class UnSeulChiffreTest(SimpleTestCase):
     """ACAL1171 — le chiffre que le PDF du devis imprimera : la pose ou la ville."""
@@ -1102,7 +1105,28 @@ class UnSeulChiffreTest(SimpleTestCase):
         self.assertEqual(controle['etat'], 'a_regler')
         self.assertEqual(controle['cause'], motif)
 
+    def test_acal1709_devis_recent_a_regles_anciennes_a_resynchroniser(self):
+        from datetime import datetime
+
+        for creation in (datetime(2026, 11, 23, 10, 0), datetime(2026, 11, 22)):
+            controle, _ = self._controle(
+                self._lu('base de la ville', regles=False),
+                devis=_DevisPose(date_creation=creation))
+            self.assertEqual(controle['etat'], 'a_regler', creation)
+            self.assertEqual(controle['geste'], 'Resynchroniser le devis')
+            self.assertEqual(controle['cible']['etape'], 'documents')
+            self.assertEqual(controle['valeur_texte'],
+                             'Le devis retombera sur le standard de la ville')
+            self.assertIn('21/11', controle['cause'])
+
     def test_info_sans_verdict_ni_geste(self):
+        from datetime import datetime
+
+        ancien = _DevisPose(date_creation=datetime(2026, 11, 21, 18, 0))
+        controle, _ = self._controle(
+            self._lu('règles d’avant le 21/11', regles=False), devis=ancien)
+        self.assertEqual(controle['etat'], 'info')
+        self.assertEqual(controle['geste'], '')
         cas = (self._lu('règles d’avant le 21/11', regles=False),
                self._lu('marché non résidentiel'),
                self._lu('aucune base rangée au bloc horaire'),
