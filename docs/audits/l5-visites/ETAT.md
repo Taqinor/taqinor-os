@@ -3,7 +3,21 @@
 Historique des points précédents : `etat-archive.md`. Vague 1 (AVIS1-43) mergée sur `main` par PR #1601
 (`48ede4fc3e`), NON déployée.
 
-## REPRENDRE ICI — point du 05/12/2026 ~18:40 UTC (tour 1, corrections partie b en vol)
+## REPRENDRE ICI — point du 05/12/2026 ~15:25 UTC (tour 2 commencé, corrections en vol)
+
+- PR #1617 (`dev-visites-l5-t1`), tête `39a255ed7c` : tour 1 entier plié (≈ 40 tâches), rouges CI du premier run
+  corrigés (lanes `avis-ci-t1` et `avis-ci-t1-serveur` pliées, instantané OpenAPI repris de l'artefact CI, CODEMAP
+  réparé). Run CI en cours sur cette tête ; non mergé.
+- Instrument : sert `ac2ad6113b` (migration 0015 appliquée, build refait, contrôle « instrument sur »).
+- Tour 2 : constats dans `T2/constats.md`. En vol : `lane/avis-t2-serveur` (12 points), `lane/avis-t2-ecran`
+  (9 points), un agent de preuves en direct (≈ 35 tâches, comptes `rv_t1acc` / `rv_b1acc`).
+- Ensuite : plier les deux lanes (`resplan.py` inutile : aucune ligne de plan), pousser, CI ; reconstruire
+  l'instrument sur la tête ; rejouer les tâches corrigées ; écrire l'enregistrement d'acceptation du tour 2 et
+  cocher les tâches à PASS ; merge par la file ; libérer les claims (TTL ≈ 22:50 UTC).
+- Captures Playwright : seulement sous `C:\dev	aqinor-os\logs
+ightly-qa\playwright\`.
+
+## Point précédent — 05/12/2026 (tour 1, corrections partie b en vol)
 - Quota hebdomadaire ~5 % à 16:00 UTC (remise 12/12 11:00).
 - **Branche d'intégration `dev-visites-l5-t1` (PR #1617, PRÊTE, Auto-fix allumé), tête `5fe60d95a9`** : acceptation
   du tour 1 (25 tâches cochées), vague 2 délais (AVIS300, 45, 46), partie a entière (AVIS47-49, 51-59, 62, 301-303),
