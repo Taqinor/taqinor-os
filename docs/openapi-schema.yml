@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5354, operations: 8220, components: 4130}
+counts: {paths: 5356, operations: 8222, components: 4134}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -4120,6 +4120,7 @@ operations:
 - get /api/django/visites/visites/{id}/photo-toit/ -> django_visites_visites_photo_toit_retrieve
 - post /api/django/visites/visites/{id}/photos/ -> django_visites_visites_photos_create
 - delete /api/django/visites/visites/{id}/photos/{media_id}/ -> django_visites_visites_photos_destroy
+- patch /api/django/visites/visites/{id}/photos/{media_id}/annotation/ -> django_visites_visites_photos_annotation_partial_update
 - post /api/django/visites/visites/{id}/qualification/ -> django_visites_visites_qualification_create
 - post /api/django/visites/visites/{id}/renvoyer/ -> django_visites_visites_renvoyer_create
 - get /api/django/visites/visites/{id}/resume/ -> django_visites_visites_resume_retrieve
@@ -8232,6 +8233,7 @@ operations:
 - get /api/v1/visites/visites/{id}/photo-toit/ -> v1_visites_visites_photo_toit_retrieve
 - post /api/v1/visites/visites/{id}/photos/ -> v1_visites_visites_photos_create
 - delete /api/v1/visites/visites/{id}/photos/{media_id}/ -> v1_visites_visites_photos_destroy
+- patch /api/v1/visites/visites/{id}/photos/{media_id}/annotation/ -> v1_visites_visites_photos_annotation_partial_update
 - post /api/v1/visites/visites/{id}/qualification/ -> v1_visites_visites_qualification_create
 - post /api/v1/visites/visites/{id}/renvoyer/ -> v1_visites_visites_renvoyer_create
 - get /api/v1/visites/visites/{id}/resume/ -> v1_visites_visites_resume_retrieve
@@ -10752,6 +10754,7 @@ components:
 - CorpsWhatsappRequest
 - CosPhiSourceEnum
 - CoteAcDcEnum
+- CouleurEnum
 - CouvertureEnum
 - CouverturesEnum
 - CreativeAsset
@@ -11359,6 +11362,8 @@ components:
 - ForecastEntryCategorieEnum
 - ForecastEntryRequest
 - FormatEnum
+- FormeAnnotationRequest
+- FormeAnnotationTypeEnum
 - FormulaireChampReutilisable
 - FormulaireChampReutilisableRequest
 - FormulaireChampReutilisableTypeEnum
@@ -12333,6 +12338,7 @@ components:
 - PatchedAlerteRappelRequest
 - PatchedAnnonceRequest
 - PatchedAnnotationDocumentRequest
+- PatchedAnnotationPhotoRequest
 - PatchedAnnotationRequest
 - PatchedApiUsagePlanRequest
 - PatchedAppelCommandeRequest
