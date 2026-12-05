@@ -74,6 +74,24 @@ describe('SchemaUnifilairePanel (CAL195)', () => {
     expect(hote.textContent).toContain('SLD')
   })
 
+  // Lot 20 — la planche serveur a une largeur propre (width/height en px) : dans le panneau étroit elle était COUPÉE à
+  // droite (bandeau « Norme électrique… » compris). La planche défile à l'horizontale dans la largeur du panneau,
+  // au lieu d'être rognée ; le panneau, lui, ne déborde pas de sa colonne.
+  it('Lot 20 — la planche défile à l’horizontale dans la largeur du panneau, elle n’est pas rognée', async () => {
+    servir({
+      calepinage: 12, svg: '<svg width="1122" height="794"><text>Calibres et sections non calculés : aucune norme</text></svg>',
+      bloquants: [], manquantes: [],
+    })
+
+    rendre()
+
+    const hote = await screen.findByTestId('cal195-svg')
+    expect(hote.className).toContain('overflow-x-auto')
+    expect(hote.className).toContain('max-w-full')
+    expect(hote.className).toContain('[&>svg]:max-w-none') // la planche garde sa taille : on la fait défiler, on ne l'écrase pas
+    expect(screen.getByTestId('cal195-panneau').className).toContain('min-w-0')
+  })
+
   it('fiche incomplète : aucun schéma, et les motifs du SERVEUR mot pour mot', async () => {
     servir({
       calepinage: 12, svg: null, bloquants: [],

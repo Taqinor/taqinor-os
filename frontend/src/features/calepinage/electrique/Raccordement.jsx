@@ -431,7 +431,13 @@ export default function Raccordement({ calepinageId, lectureSeule = false } = {}
             <strong data-testid="calx244-desequilibre">
               {formatPercent(calcul.desequilibre_pct, { decimals: 2 })}
             </strong>
-            <Pourquoi cle="electrique.desequilibre_phases" valeurs={bloc} />
+            <Pourquoi
+              cle="electrique.desequilibre_phases"
+              valeurs={bloc}
+              motif={calcul.desequilibre_pct === null || calcul.desequilibre_pct === undefined
+                ? verdicts.find((v) => v.code === 'desequilibre_phases')?.detail ?? null
+                : null}
+            />
           </span>
         </section>
 

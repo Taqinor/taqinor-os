@@ -1367,6 +1367,36 @@ describe('feuille de l’atelier — boutons refusés et champs de la photo (ACA
     document.querySelector('.cal-coque').dataset.expert = '0'
     expect(valeur(document.getElementById('rp9-chassis-rangs'), 'background')).not.toBe('var(--cal-surface)')
   })
+
+  // Lot 20 — le panneau des zones (obstaclesUi.ts : « Zone préférée », « Gabarit réglementaire », liste « Interdite — … »)
+  // débordait de la colonne de droite : boutons à une ligne, libellé + liste sans `min-width: 0`, listes plus larges que le
+  // panneau. Chaque pièce doit pouvoir rétrécir à la colonne et replier son texte.
+  it('Lot 20 — le panneau des zones tient dans la colonne : texte replié, min-width 0, liste à la largeur du panneau', () => {
+    document.body.innerHTML = `<div class="rp9-host"><div id="rp9-zone-panel" class="rp9-zone-panel mt-2">
+      <div class="flex flex-wrap gap-2"><button id="ajout" type="button" data-zone-add="PREFEREE" class="rp9-btn">Zone préférée</button></div>
+      <div class="mt-2 flex flex-wrap items-center gap-2 text-xs">
+        <label id="gabarit-libelle" class="inline-flex items-center gap-1" for="rp9-zone-gabarit">Gabarit réglementaire
+          <select id="rp9-zone-gabarit" class="rp9-input"></select></label>
+        <button id="poser" type="button" class="rp9-btn">Poser une zone depuis ce gabarit</button></div>
+      <ul id="rp9-zone-list" class="mt-2 flex flex-col gap-1 text-xs"><li id="ligne" class="flex flex-wrap items-center gap-2 border p-2">
+        <select id="nature" class="rp9-input"><option>Interdite — retirée du posable — le compte baisse</option></select></li></ul></div></div>`
+    const vise = (el, sel) => { try { return el.matches(sel) } catch { return false } }
+    const valeur = (id, prop) => [...style.sheet.cssRules]
+      .filter((r) => r.selectorText && vise(document.getElementById(id), r.selectorText) && r.style.getPropertyValue(prop))
+      .map((r) => r.style.getPropertyValue(prop)).pop()?.replace(/^0px$/, '0')
+    expect(valeur('rp9-zone-panel', 'min-width')).toBe('0')
+    expect(valeur('rp9-zone-panel', 'max-width')).toBe('100%')
+    for (const id of ['ajout', 'poser']) {
+      expect(valeur(id, 'white-space'), `${id} : texte replié`).toBe('normal')
+      expect(valeur(id, 'max-width'), id).toBe('100%')
+    }
+    for (const id of ['gabarit-libelle', 'rp9-zone-list', 'ligne']) expect(valeur(id, 'min-width'), id).toBe('0')
+    expect(valeur('rp9-zone-list', 'width')).toBe('100%')
+    for (const id of ['rp9-zone-gabarit', 'nature']) {
+      expect(valeur(id, 'min-width'), id).toBe('0')
+      expect(valeur(id, 'max-width'), id).toBe('100%')
+    }
+  })
 })
 
 /* ACAL1340 — la palette d'ensoleillement n'est PAS posée par l'étape Panneaux : le démarrage de l'atelier

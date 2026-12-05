@@ -276,6 +276,23 @@ describe('ACAL562 — retraits de la société posés sur les arêtes typées', 
     expect(fusion![0]).toMatchObject({ retraitM: 0.4, retraitOrigine: 'societe' });
   });
 
+  // Lot 20 — pan « en pente » -> « toit plat » : le retrait société suit le TYPE courant.
+  it('changement de type déduit : le retrait société est re-dérivé de la table ; le retrait saisi reste intact', () => {
+    const posees = poserRetraitsSociete(undefined, quatre, table).edges!; // egout .4, rive .3, faitage .2, rive .3
+    const toutRive = quatre.map((e) => ({ index: e.index, type: 'rive' as const }));
+    const avecSaisie = posees.map((e) => (e.index === 3 ? { index: 3, type: 'rive' as const, retraitM: 0.9 } : e));
+    const fusion = fusionnerAretesSaisies(avecSaisie, toutRive, table)!;
+    expect(fusion.map((e) => e.retraitM)).toEqual([0.3, 0.3, 0.3, 0.9]);
+    expect(fusion.slice(0, 3).every((e) => e.retraitOrigine === 'societe')).toBe(true);
+    expect(fusion[3].retraitOrigine).toBeUndefined();
+    // Sans table lisible : un retrait société dont le type a changé n'est PAS recopié (jamais faux).
+    const sansTable = fusionnerAretesSaisies(posees, toutRive)!;
+    expect(sansTable.map((e) => e.retraitM)).toEqual([undefined, 0.3, undefined, 0.3]);
+    // Type absent de la table : plus aucun retrait société.
+    const faitageSeul = lireTableRetraits({ retraits_par_arete: [{ type: 'faitage', retrait_m: 0.2 }] });
+    expect(fusionnerAretesSaisies(posees, toutRive, faitageSeul)!.every((e) => e.retraitM === undefined)).toBe(true);
+  });
+
   // Demande croisée — le premier pavage d'un pan neuf voit déjà les retraits de la société.
   it('à la fin du tracé, les retraits sont posés AVANT le premier recalc (jamais juste après)', () => {
     const pan = panDeTest('area-1', { vertices: polyM([[0, 0], [10, 0], [10, 6], [0, 6]]), roofType: 'flat' });

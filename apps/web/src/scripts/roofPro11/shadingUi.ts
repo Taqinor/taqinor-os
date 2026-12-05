@@ -1149,7 +1149,7 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
   let cleAccesPublie: string | null = null;
   let planAccesPublie: unknown = null;
   function rafraichirAccesPublie() {
-    const cle = JSON.stringify([signatureSourcesOmbrage(ctx), hasShadeSources(), heatmapMonth, seuilRetrait(), ctx.vertices.length, ctx.layoutPlan?.grid.panels.length ?? 0]);
+    const cle = JSON.stringify([signatureSourcesOmbrage(ctx), hasShadeSources(), heatmapMonth, seuilRetrait(), ctx.vertices.length, ctx.layoutPlan?.grid.panels.length ?? 0, empreinteDesPoses(pointsPosesDuPan(ctx))]); // Lot 20 — + les modules POSÉS : retirer ou annuler change la carte sans changer le plan
     if (cle === cleAccesPublie && ctx.layoutPlan === planAccesPublie) return;
     cleAccesPublie = cle;
     planAccesPublie = ctx.layoutPlan;
@@ -1575,6 +1575,9 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
       return;
     }
     setStatus(`${removed} module(s) retiré(s) — Ctrl+Z annule ce geste.`);
+    // Lot 20 — la carte se relit D'ABORD sur la pose d'après retrait : un redessin qui échoue (ou une pose remise plus tard) ne la
+    // laisse jamais sur l'ancienne proposition (mêmes modules, bouton encore actif) pendant que l'en-tête dit le nouveau compte.
+    rafraichirAccesPublie();
     recomputeShading();
   });
 
