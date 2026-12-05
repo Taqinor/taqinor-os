@@ -213,6 +213,7 @@ export function useDonneesClient(id, { contexte: contexteServi = null, lireConte
   const ville = (contexte?.calepinage?.client_ville ?? '').trim()
   return {
     doc,
+    contexte, // D-ACAL-191 — le pied y lit le devis lié et le lead (« Envoyer le lien »)
     plan: ok ? planDessus(document, moteur) : null,
     moteurEchec, // ACAL1353 — le moteur n'a pas pu se charger : plan 2D des pans seul ; l'écran le dit (`AvisMoteurEchec`)
     // ACAL2023 — la conception courante servie (bloc `chiffrage` du design-context) : la vue ne calcule rien.

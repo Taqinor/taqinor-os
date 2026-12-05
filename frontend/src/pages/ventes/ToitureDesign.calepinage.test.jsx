@@ -1242,8 +1242,8 @@ describe('ACAL869 — le panneau « Personnaliser la disposition » en mode guid
     const volet = document.getElementById('rp9-layout-avance')
     expect(volet.open).toBe(false)
     expect(volet.querySelector('summary')).toHaveTextContent('Réglages avancés')
-    // aucun id rp9-* retiré : les autres boutons restent dans le DOM, repliés (8 + « Ajouter un panneau » du placement libre, caché).
-    expect(volet.querySelectorAll('button')).toHaveLength(9)
+    // aucun id rp9-* retiré : les autres boutons restent dans le DOM, repliés (9 + « Ajouter un panneau » du placement libre, caché).
+    expect(volet.querySelectorAll('button')).toHaveLength(10)
   })
 
   it('mode expert : le volet est ouvert d’office', async () => {

@@ -13,7 +13,7 @@
 # préfixe+numéro quand le fichier n'en donne pas (D-ASEC-4, D-QJR5-659...) ; `ouverte` quand le fichier ne donne pas la réponse.
 
 version: 1
-date_maj: "2026-12-04"
+date_maj: "2026-12-05"
 
 decisions:
 
@@ -6724,6 +6724,213 @@ decisions:
     date: "2026-12-05"
     source: "fondateur, 05/12/2026 (« j'ai pas du tout de probleme que les devis envoyer change », puis réponse « Partout, à partir de maintenant » à la question posée). Remplace la règle du 08/10/2026 (docs/claude-memory/devis-envoyes-nouveaux-rendus.md) pour toute correction FUTURE. Conséquences pour le code : plus de nouvelle coupure datée ; les deux coupures du 06/12/2026 (COUPURE_KW_DERIVE_POMPE_EXISTANTE, COUPURE_PDF_LOT10) sont retirées ; la bascule au niveau 15 relève aussi les devis envoyés. Les niveaux de règles 1 à 14 déjà rangés sur les devis existants ne sont pas réécrits par cette décision : leur retrait est un chantier à part, à décider. La preuve de signature d'un devis signé électroniquement reste intouchée."
     taches: []
+  - id: D-ACAL-182
+    question: "Les relecteurs peuvent-ils modifier le catalogue et les réglages société sur la pile de revue ?"
+    options:
+      - cle: modifier_librement
+        texte: "Oui, librement, sur la pile de revue (copie anonymisée, jamais la production) ; un instantané est pris avant"
+      - cle: lecture_seule
+        texte: "Non, lecture seule"
+    reponse: modifier_librement
+    date: "2026-12-05"
+    source: "fondateur, 05/12/2026, questions à choix posées en conversation"
+    taches: []
+  - id: D-ACAL-183
+    question: "Quand une tâche peut-elle être cochée si une clause ne se rejoue pas à l'écran ?"
+    options:
+      - cle: preuve_ecran_plus_test_nomme
+        texte: "Quand sa preuve principale est vue à l'écran et que la clause restante, impossible à rejouer à l'écran, est couverte par un test automatique NOMMÉ dans la coche"
+      - cle: ecran_seul
+        texte: "Preuve à l'écran seule"
+    reponse: preuve_ecran_plus_test_nomme
+    date: "2026-12-05"
+    source: "fondateur, 05/12/2026, questions à choix posées en conversation"
+    taches: []
+  - id: D-ACAL-184
+    question: "Un devis de pompage sans aucun panneau posé est-il « prêt à envoyer » (règle d'ACAL864) ?"
+    options:
+      - cle: non_et_dit_pourquoi
+        texte: "Non : il n'est PAS « prêt à envoyer » et l'écran dit pourquoi ; change la règle d'ACAL864"
+      - cle: oui
+        texte: "Oui, comme avant"
+    reponse: non_et_dit_pourquoi
+    date: "2026-12-05"
+    source: "fondateur, 05/12/2026, questions à choix posées en conversation"
+    taches: [ACAL864]
+  - id: D-ACAL-185
+    question: "Les devis rangés aux niveaux de règles 1 à 13 passent-ils aussi au niveau 15 ?"
+    options:
+      - cle: oui_apres_liste_confirmee
+        texte: "Oui, APRÈS une liste montrée au fondateur (devis et chiffres qui bougent) et sa confirmation ; signés électroniquement intouchés"
+      - cle: non
+        texte: "Non"
+    reponse: oui_apres_liste_confirmee
+    date: "2026-12-05"
+    source: "fondateur, 05/12/2026, questions à choix posées en conversation"
+    taches: []
+  - id: D-ACAL-186
+    question: "Migration du niveau 15 (PR #1606, migration 0165) : garder son périmètre ?"
+    options:
+      - cle: garder_telle_quelle
+        texte: "Gardée telle quelle : les devis envoyés ou acceptés du niveau 14 passent au niveau 15, sauf signés électroniquement"
+      - cle: restreindre
+        texte: "Restreindre le périmètre"
+    reponse: garder_telle_quelle
+    date: "2026-12-05"
+    source: "fondateur, 05/12/2026, questions à choix posées en conversation"
+    taches: []
+  - id: D-ACAL-187
+    question: "Écran Résultats : une tuile non servie (ex. « Écart avec PVGIS ») : que montrer (arbitrage A4 d'ACAL1302) ?"
+    options:
+      - cle: tuile_en_place_tiret_et_raison
+        texte: "La tuile reste à sa place et affiche « — » avec la raison"
+      - cle: masquer
+        texte: "Masquer la tuile"
+    reponse: tuile_en_place_tiret_et_raison
+    date: "2026-12-05"
+    source: "fondateur, 05/12/2026, questions à choix posées en conversation"
+    taches: [ACAL1302]
+  - id: D-ACAL-188
+    question: "Écran Résultats, graphique mensuel : qui fait foi entre l'écran actuel et le texte d'ACAL1303 (arbitrage A1) ?"
+    options:
+      - cle: ecran_actuel
+        texte: "L'écran actuel fait foi (barres pour la production, courbe pour la consommation, maquette v2) ; le texte d'ACAL1303 est à corriger"
+      - cle: texte_de_la_tache
+        texte: "Le texte d'ACAL1303 fait foi (douze paires de barres)"
+    reponse: ecran_actuel
+    date: "2026-12-05"
+    source: "fondateur, 05/12/2026, questions à choix posées en conversation"
+    taches: [ACAL1303]
+  - id: D-ACAL-189
+    question: "Arbitrages A2 (ACAL1302), A3 (ACAL1304) et A5 (ACAL995) de l'écran Résultats : quelle réponse ?"
+    options:
+      - cle: a_trancher_apres_captures
+        texte: "À trancher après avoir vu des captures"
+    reponse: ouverte
+    date: "2026-12-05"
+    source: "fondateur, 05/12/2026, questions à choix posées en conversation"
+    taches: [ACAL1302, ACAL1304, ACAL995]
+  - id: D-ACAL-190
+    question: "La décision D-ACAL-179 (« la maquette fait foi ») s'étend-elle à la coque de l'atelier (ACAL1282 à ACAL1285) ?"
+    options:
+      - cle: etendre
+        texte: "Oui : elle s'étend à ACAL1282, ACAL1283, ACAL1284, ACAL1285"
+      - cle: non
+        texte: "Non"
+    reponse: etendre
+    date: "2026-12-05"
+    source: "fondateur, 05/12/2026, questions à choix posées en conversation"
+    taches: [ACAL1282, ACAL1283, ACAL1284, ACAL1285]
+  - id: D-ACAL-191
+    question: "ACAL1314 : le bouton « Envoyer le lien » de la vue téléphone « Montrer au client » est-il activé ?"
+    options:
+      - cle: active_whatsapp
+        texte: "Activé : il ouvre WhatsApp avec le lien de la page client du devis (un toucher, rien d'automatique) ; grisé seulement sans devis lié, avec la raison écrite"
+      - cle: grise
+        texte: "Grisé"
+    reponse: active_whatsapp
+    date: "2026-12-05"
+    source: "fondateur, 05/12/2026, questions à choix posées en conversation"
+    taches: [ACAL1314]
+  - id: D-ACAL-192
+    question: "ACAL869 : où va le bouton « Lasso » ?"
+    options:
+      - cle: volet_avance
+        texte: "Dans le volet « Avancé » ; on reste à 5 gestes de base"
+      - cle: gestes_de_base
+        texte: "Parmi les gestes de base"
+    reponse: volet_avance
+    date: "2026-12-05"
+    source: "fondateur, 05/12/2026, questions à choix posées en conversation"
+    taches: [ACAL869]
+  - id: D-ACAL-193
+    question: "ACAL441 : couleur de la rampe de la légende d'ensoleillement dans l'atelier ?"
+    options:
+      - cle: bleu_or
+        texte: "Elle reste bleu → or (décision du 22/11, maquette) ; le texte de la tâche est à corriger"
+      - cle: rouge_jaune_vert
+        texte: "Rouge → jaune → vert, comme le texte de la tâche"
+    reponse: bleu_or
+    date: "2026-12-05"
+    source: "fondateur, 05/12/2026, questions à choix posées en conversation"
+    taches: [ACAL441]
+  - id: D-ACAL-194
+    question: "Les 13 anciennes dates de coupure encore dans le code (suite de D-ACAL-181) : que faire ?"
+    options:
+      - cle: retirer_toutes_directement
+        texte: "Les retirer toutes, directement ; signés électroniquement intouchés"
+      - cle: garder
+        texte: "Les garder"
+    reponse: retirer_toutes_directement
+    date: "2026-12-05"
+    source: "fondateur, 05/12/2026, questions à choix posées en conversation"
+    taches: []
+  - id: D-ACAL-195
+    question: "ACAL628 : le message du Contrôle rapide d'une chaîne dit « Trop haut : … V — tension maximale absolue de l'onduleur (… V) » (écran) ; le texte de la tâche dit « … pour … V autorisés » : lequel fait foi ?"
+    options:
+      - cle: ecran_fait_foi
+        texte: "Le message de l'écran est gardé (forme d'ACAL1546) ; le texte de la tâche est amendé"
+      - cle: texte_de_la_tache
+        texte: "Le texte de la tâche (« … pour … V autorisés »)"
+    reponse: ecran_fait_foi
+    date: "2026-12-05"
+    source: "fondateur, 05/12/2026, questions à choix posées en conversation"
+    taches: [ACAL628, ACAL1546]
+  - id: D-ACAL-196
+    question: "Zone de toit verrouillée : le verrou bloque-t-il aussi le curseur « Inclinaison fine » des panneaux d'un toit plat ?"
+    options:
+      - cle: bloque_aussi
+        texte: "Oui, avec le même message « Zone verrouillée — déverrouillez-la d'abord » (complète ACAL520)"
+      - cle: ne_bloque_pas
+        texte: "Non, le curseur reste libre"
+    reponse: bloque_aussi
+    date: "2026-12-05"
+    source: "fondateur, 05/12/2026, questions à choix posées en conversation"
+    taches: [ACAL520]
+  - id: D-ACAL-197
+    question: "ACAL437 : l'écran de chargement de Production réserve-t-il la hauteur du contenu final ?"
+    options:
+      - cle: reserver_hauteur
+        texte: "Oui : rien ne saute quand le contenu arrive (à corriger dans le code)"
+      - cle: laisser
+        texte: "Laisser tel quel"
+    reponse: reserver_hauteur
+    date: "2026-12-05"
+    source: "fondateur, 05/12/2026, questions à choix posées en conversation"
+    taches: [ACAL437]
+  - id: D-ACAL-198
+    question: "ACAL858 : la ligne « À compléter » du « prêt à envoyer ? » s'affiche sans le nombre de points (depuis ACAL1539) : écran ou texte de la tâche ?"
+    options:
+      - cle: ecran_fait_foi
+        texte: "L'écran fait foi ; le texte de la tâche est amendé"
+      - cle: texte_de_la_tache
+        texte: "Le texte de la tâche"
+    reponse: ecran_fait_foi
+    date: "2026-12-05"
+    source: "fondateur, 05/12/2026, questions à choix posées en conversation"
+    taches: [ACAL858, ACAL1539]
+  - id: D-ACAL-199
+    question: "ACAL735 : la ligne s'intitule « Plage de tension de l'onduleur » (depuis ACAL1652) : écran ou texte de la tâche ?"
+    options:
+      - cle: ecran_fait_foi
+        texte: "L'écran fait foi ; le texte de la tâche est amendé"
+      - cle: texte_de_la_tache
+        texte: "Le texte de la tâche"
+    reponse: ecran_fait_foi
+    date: "2026-12-05"
+    source: "fondateur, 05/12/2026, questions à choix posées en conversation"
+    taches: [ACAL735, ACAL1652]
+  - id: D-ACAL-200
+    question: "ACAL643 : la flèche de chaîne du plan de pose est noire avec « + » et « − » (depuis ACAL1719) : écran ou texte de la tâche ?"
+    options:
+      - cle: ecran_fait_foi
+        texte: "L'écran fait foi ; le texte de la tâche est amendé"
+      - cle: texte_de_la_tache
+        texte: "Le texte de la tâche"
+    reponse: ecran_fait_foi
+    date: "2026-12-05"
+    source: "fondateur, 05/12/2026, questions à choix posées en conversation"
+    taches: [ACAL643, ACAL1719]
   - id: D-APOD-1
     question: "Le passe-outre du Directeur reconnaît le Directeur au droit « Voir le journal », que tout Administrateur peut octroyer à n'importe quel rôle : qui est Directeur ?"
     options:
@@ -6816,3 +7023,171 @@ decisions:
     date: "2026-12-05"
     source: "fondateur, lot de décisions du tour 0 de la campagne L5 Visites (05/12/2026, option recommandée)"
     taches: [AVIS29, AVIS30, AVIS35]
+  - id: D-ACTR-1
+    question: "Quand la vente change après l'émission d'un acte (V2 acceptée, dés-acceptation puis ré-acceptation, échéancier d'un accepté réécrit), que devient l'acte ?"
+    options:
+      - cle: brouillon_auto
+        texte: "Un acte émis non signé repasse en brouillon automatiquement ; un acte signé porte un avertissement et la prochaine action devient « avenant à faire signer »"
+      - cle: avertir_bloquer
+        texte: "Rien ne se rouvre, avertissement affiché et signature refusée tant que l'acte n'est pas régénéré"
+      - cle: refuser_v2
+        texte: "Refuser l'acceptation d'une V2 tant qu'un contrat est émis ou signé"
+    reponse: brouillon_auto
+    date: "2026-12-05"
+    source: "fondateur, questions interactives du 05/12/2026, audit PF14 (dossier docs/audits/2026-12-05-parcours-PF14.md)"
+    taches: [ACTR1, ACTR2, ACTR3, ACTR4, ACTR5]
+  - id: D-ACTR-2
+    question: "Le lien WhatsApp de signature « mort si l'acte est rouvert » (04/12) revit à la ré-émission et la régénération ne le coupe jamais : jusqu'où est-il mort ?"
+    options:
+      - cle: mort_definitif
+        texte: "Le lien porte la version : une ré-émission exige un nouvel envoi"
+      - cle: mort_et_liste
+        texte: "Même chose, plus une liste des liens envoyés révocables un par un"
+      - cle: laisser
+        texte: "Mort seulement tant que l'acte est brouillon (comme aujourd'hui)"
+    reponse: mort_definitif
+    date: "2026-12-05"
+    source: "fondateur, questions interactives du 05/12/2026, audit PF14 (dossier docs/audits/2026-12-05-parcours-PF14.md)"
+    taches: [ACTR33]
+  - id: D-ACTR-3
+    question: "Le PV de réception et le quitus s'émettent et se signent avant la pose (garanties qui courent dès ce jour) : les bloquer ?"
+    options:
+      - cle: bloquer
+        texte: "PV de réception seulement chantier « Installé », quitus seulement « Réceptionné »"
+      - cle: avertir
+        texte: "Permis, avec un avertissement à l'écran"
+      - cle: laisser
+        texte: "Aucun contrôle du statut du chantier"
+    reponse: avertir
+    date: "2026-12-05"
+    source: "fondateur, questions interactives du 05/12/2026, audit PF14 (dossier docs/audits/2026-12-05-parcours-PF14.md)"
+    taches: [ACTR63]
+  - id: D-ACTR-4
+    question: "PV de livraison, PV de réception et quitus citent « le contrat CTR-… » même quand aucun contrat n'a été émis : que citer ?"
+    options:
+      - cle: citer_devis
+        texte: "Le devis accepté tant qu'aucun contrat n'est émis, puis le contrat"
+      - cle: exiger_contrat
+        texte: "Refuser leur émission tant que le contrat n'est pas émis"
+    reponse: citer_devis
+    date: "2026-12-05"
+    source: "fondateur, questions interactives du 05/12/2026, audit PF14 (dossier docs/audits/2026-12-05-parcours-PF14.md)"
+    taches: [ACTR60]
+  - id: D-ACTR-5
+    question: "Le PV de réception rend exigibles « à la signature » les jalons C&I tardifs (réception définitive, retenue, part de l'organisme financeur) : comment corriger ?"
+    options:
+      - cle: exclure_tardifs
+        texte: "Jalons tardifs hors de la somme exigible au PV, affichés « À venir » ; l'article du financeur nomme l'organisme, pas le client"
+      - cle: garder_reformuler
+        texte: "Les garder ; le PV dit « payable aux échéances du contrat »"
+    reponse: exclure_tardifs
+    date: "2026-12-05"
+    source: "fondateur, questions interactives du 05/12/2026, audit PF14 (dossier docs/audits/2026-12-05-parcours-PF14.md)"
+    taches: [ACTR9, ACTR10]
+  - id: D-ACTR-6
+    question: "La frise des paiements des actes suit l'échéancier convenu alors que les factures suivent le montant tapé (D-VNT-3) : laquelle suivre ?"
+    options:
+      - cle: montant_facture
+        texte: "Le plan de facturation : le montant tapé fait foi, comme pour les factures"
+      - cle: convenu
+        texte: "Garder l'échéancier convenu"
+    reponse: montant_facture
+    date: "2026-12-05"
+    source: "fondateur, questions interactives du 05/12/2026, audit PF14 (dossier docs/audits/2026-12-05-parcours-PF14.md)"
+    taches: [ACTR12]
+  - id: D-ACTR-7
+    question: "La garantie de pose imprimée sur les actes (24 mois par défaut ou du modèle) n'est jamais écrite sur le chantier : le SAV ne compte que 12 mois. Comment corriger ?"
+    options:
+      - cle: ecrire_a_l_emission
+        texte: "L'émission écrit la durée imprimée sur le chantier"
+      - cle: plus_de_defaut
+        texte: "L'acte n'imprime plus 24 mois quand le chantier n'a rien"
+    reponse: ecrire_a_l_emission
+    date: "2026-12-05"
+    source: "fondateur, questions interactives du 05/12/2026, audit PF14 (dossier docs/audits/2026-12-05-parcours-PF14.md)"
+    taches: [ACTR8]
+  - id: D-ACTR-8
+    question: "Signature à distance : n'importe quel nom tapé et un tracé vide sont acceptés. Que faire ?"
+    options:
+      - cle: avertir
+        texte: "Un nom qui ne correspond pas au client particulier pose un avertissement au dossier, jamais un blocage ; un tracé vide est refusé"
+      - cle: refuser
+        texte: "Refuser la signature si le nom ne correspond pas"
+      - cle: laisser
+        texte: "Tout accepter"
+    reponse: avertir
+    date: "2026-12-05"
+    source: "fondateur, questions interactives du 05/12/2026, audit PF14 (dossier docs/audits/2026-12-05-parcours-PF14.md)"
+    taches: [ACTR40, ACTR41]
+  - id: D-ACTR-9
+    question: "La preuve de signature ne garde que l'empreinte du contenu, pas celle du PDF signé (les PDF des actes signés sont refaits au rendu, choix du 04/12) : que garder ?"
+    options:
+      - cle: empreinte_pdf
+        texte: "Ajouter à la preuve l'empreinte et la version GED du PDF signé ; le re-rendu reste"
+      - cle: ne_plus_refaire
+        texte: "Ne plus refaire le PDF d'un acte signé"
+      - cle: laisser
+        texte: "Empreinte du contenu seulement"
+    reponse: empreinte_pdf
+    date: "2026-12-05"
+    source: "fondateur, questions interactives du 05/12/2026, audit PF14 (dossier docs/audits/2026-12-05-parcours-PF14.md)"
+    taches: [ACTR38]
+  - id: D-ACTR-10
+    question: "Page publique : quand l'aperçu du PDF échoue sur le téléphone du client, le formulaire « Signer » reste proposé. Que faire ?"
+    options:
+      - cle: apres_telechargement
+        texte: "Le formulaire n'apparaît qu'après un clic sur « Télécharger »"
+      - cle: sur_place
+        texte: "Pas de signature à distance, signature sur place seulement"
+      - cle: laisser
+        texte: "Formulaire proposé quand même"
+    reponse: apres_telechargement
+    date: "2026-12-05"
+    source: "fondateur, questions interactives du 05/12/2026, audit PF14 (dossier docs/audits/2026-12-05-parcours-PF14.md)"
+    taches: [ACTR48]
+  - id: D-ACTR-11
+    question: "« Émis électroniquement le … » imprime la date du document, modifiable librement (1er janvier 2030 accepté), jamais la vraie date d'émission : quelle date ?"
+    options:
+      - cle: vraie_date
+        texte: "La vraie date d'émission ; la date modifiable reste la date du document"
+      - cle: borner
+        texte: "Garder la date modifiable, refuser le futur et une date antérieure au chantier"
+    reponse: vraie_date
+    date: "2026-12-05"
+    source: "fondateur, questions interactives du 05/12/2026, audit PF14 (dossier docs/audits/2026-12-05-parcours-PF14.md)"
+    taches: [ACTR65]
+  - id: D-ACTR-12
+    question: "L'envoi WhatsApp d'un acte ignore un client « ne plus contacter » (devis et SAV refusent) : que fait l'envoi d'un acte ?"
+    options:
+      - cle: permis_affiche
+        texte: "Envoi permis (document contractuel), l'opposition est affichée à l'agent avant d'ouvrir WhatsApp"
+      - cle: refuser
+        texte: "409, comme pour l'envoi d'un devis"
+    reponse: permis_affiche
+    date: "2026-12-05"
+    source: "fondateur, questions interactives du 05/12/2026, audit PF14 (dossier docs/audits/2026-12-05-parcours-PF14.md)"
+    taches: [ACTR32, ACTR47]
+  - id: D-ACTR-13
+    question: "Un PV de livraison (« tranche réglée ») ou de réception (« reste dû X ») est émis ; avant la signature du client, les paiements changent (chèque rejeté, avoir, ou simple paiement enregistré). Que fait la signature ?"
+    options:
+      - cle: refuser_si_pire
+        texte: "Refuser la signature seulement si le payé enregistré baisse ou si le reste dû monte, avec un message qui dit de régénérer ; un nouveau paiement ne bloque jamais"
+      - cle: brouillon_auto
+        texte: "L'acte repasse en brouillon automatiquement, comme le quitus après un chèque rejeté"
+      - cle: avertir
+        texte: "Signature permise ; un avertissement s'affiche au dossier"
+    reponse: avertir
+    date: "2026-12-05"
+    source: "fondateur, questions interactives du 05/12/2026 (après la relecture des tâches), audit PF14 (dossier docs/audits/2026-12-05-parcours-PF14.md)"
+    taches: [ACTR6]
+  - id: D-ACTR-14
+    question: "Un acompte libre tapé différent du montant convenu réécrit l'échéancier du devis accepté : est-ce un changement de la vente au sens de D-ACTR-1 (contrat émis rouvert, avenant si signé) ?"
+    options:
+      - cle: pas_un_changement
+        texte: "Non : seule une modification de l'échéancier convenu par l'équipe rouvre le contrat ; un acompte tapé ne déplace que la frise des paiements (D-ACTR-6)"
+      - cle: rouvrir_aussi
+        texte: "Oui : toute réécriture de l'échéancier, acompte compris, rouvre le contrat"
+    reponse: pas_un_changement
+    date: "2026-12-05"
+    source: "fondateur, questions interactives du 05/12/2026 (après la relecture des tâches), audit PF14 (dossier docs/audits/2026-12-05-parcours-PF14.md)"
+    taches: [ACTR1, ACTR2, ACTR5]
