@@ -24,10 +24,10 @@ export function libelleEtat(etat, points) {
 }
 
 /** ACAL1535 — l'état à afficher pour une proposition : l'état à chaud du verdict, SAUF quand il dit « prêt » et que
-    le dossier enregistré (`publication`, servi par `evaluer-electrique` sans corps) reste « à compléter » : le
+    le dossier enregistré (`publication`, servi par `evaluer-electrique` sans corps) reste « à compléter » ou « bloquant » : le
     résumé ne contredit alors pas le dossier. `null` quand aucun des deux états n'est lu. */
 export function etatAffiche(verdict, publication) {
-  if (verdict?.etat === 'pret' && publication?.etat === 'a_completer') {
+  if (verdict?.etat === 'pret' && (publication?.etat === 'a_completer' || publication?.etat === 'bloquant')) {
     return libelleDe(publication.etat, publication.points)
   }
   return libelleDe(verdict?.etat, verdict?.points)
