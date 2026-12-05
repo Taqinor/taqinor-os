@@ -60,6 +60,7 @@ from .public.payload_variantes import (
     _gammes_public, _remplace_par_public, _variant_summaries,
 )
 from .public.payload_onduleur import onduleur_ecretage_public
+from .public.payload_comparaison_pose import comparaison_pose_publique
 from .public.pose_modules import pose_du_module, pose_du_pan
 from .public.visionneuse_soleil import visionneuse_soleil_publique
 from .quote_engine import clean_pdf_options, generate_premium_devis_pdf
@@ -512,11 +513,9 @@ def _safe_zone_geometry(brut) -> dict | None:
     geo = {}
     for cle in ('azimuthDeg', 'tiltDeg', 'kwc'):
         valeur = _nombre_publiable(brut.get(cle))
-        if valeur is not None:
-            geo[cle] = valeur
+        if valeur is not None: geo[cle] = valeur  # noqa: E701
     compte = _nombre_publiable(brut.get('count'))
-    if compte is not None:
-        geo['count'] = int(compte)
+    if compte is not None: geo['count'] = int(compte)  # noqa: E701
     if brut.get('family') in _FAMILLES_CONNUES:
         geo['family'] = brut['family']
     if isinstance(brut.get('flush'), bool): geo['flush'] = brut['flush']  # noqa: E701
@@ -525,8 +524,7 @@ def _safe_zone_geometry(brut) -> dict | None:
     # le mode de pose : deux identifiants courts, jamais une fiche produit.
     for cle in ('moduleId', 'mode'):
         texte = _texte_publiable(brut.get(cle))
-        if texte is not None:
-            geo[cle] = texte
+        if texte is not None: geo[cle] = texte  # noqa: E701
 
     # Origine ENU : exactement deux nombres (lng, lat), sinon rien.
     origine = brut.get('origin')
@@ -1833,6 +1831,10 @@ def proposal_data(request, token):
         # (contrat ``onduleur_ecretage.json``). Une ligne logique (E701, C20) ; `avenant` de même.
         if (_ecretage := onduleur_ecretage_public(devis, data) if _section_servie(
                 link, 'economies') else None) is not None: payload['onduleur_ecretage'] = _ecretage  # noqa: E701
+        # Fondateur 05/12/2026 — `comparaison_pose` : panneaux × inclinaison, mis à l'échelle des chiffres
+        # ci-dessus (contrat ``comparaison_pose.json``) ; même case, clé ABSENTE sans bloc frais.
+        if (_pose := comparaison_pose_publique(devis, data) if _section_servie(
+                link, 'economies') else None) is not None: payload['comparaison_pose'] = _pose  # noqa: E701
         # AUDIT #23 — `parametres_site` : l'annexe « paramètres du site »
         # (orientation/inclinaison du pan principal, source d'irradiation
         # NOMMÉE, résumé des chaînes déjà publiques, ombrage seulement s'il a

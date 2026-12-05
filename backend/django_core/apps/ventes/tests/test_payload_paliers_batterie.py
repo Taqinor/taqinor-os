@@ -24,7 +24,8 @@ from apps.crm.models import Client, Lead
 from apps.stock.models import Produit
 from apps.ventes.models import Devis, LigneDevis, ShareLink
 from apps.ventes.domain import ecretage_onduleur
-from apps.ventes.public import payload_onduleur
+from apps.ventes.public import payload_comparaison_pose, payload_onduleur
+from apps.ventes.domain import comparaison_pose
 from apps.ventes.public.payload_batterie import _echelle_paliers_batterie_publique
 
 User = get_user_model()
@@ -353,3 +354,55 @@ class FraicheurTests(SimpleTestCase):
         agrandi = ecretage_onduleur.ecretage_au_champ(option, 11.44 * 1.3)
         self.assertGreater(agrandi['pct'], ecretage_onduleur.ecretage_au_champ(option, 11.5)['pct'])
         self.assertIsNone(ecretage_onduleur.ecretage_au_champ({}, 11.44))
+
+
+class ComparaisonPoseTests(SimpleTestCase):
+    """Fondateur 05/12/2026 — panneaux × inclinaison : la ligne du devis reprend EXACTEMENT le haut de
+    page ; les autres poses suivent leur rendement simulé et le TTC d'un panneau posé."""
+
+    BLOC = {'version': comparaison_pose.VERSION, 'empreinte': 'e',
+            'retenu': {'panneaux': 17, 'inclinaison_deg': 15.0}, 'ttc_par_panneau': 4950.0,
+            'rendements': [{'inclinaison_deg': 15.0, 'kwh_kwc_an': 1700.0},
+                           {'inclinaison_deg': 20.0, 'kwh_kwc_an': 1720.0}],
+            'scenarios': [{'panneaux': 16, 'inclinaison_deg': 15.0}, {'panneaux': 15, 'inclinaison_deg': 20.0}]}
+    DATA = {'avec_ok': True, 'recommended': 'Avec batterie', 'prod_kwh_avec': 18640.0, 'eco_a_ann': 13420.0,
+            'total_avec': 141300.0, 'roi_a': 6.2, 'puissance_kwc': 10.71}
+
+    def _servi(self, bloc=None, data=None, empreinte='e'):
+        devis = SimpleNamespace(pk=1, etude_params={comparaison_pose.CLE: bloc or self.BLOC})
+        with mock.patch.object(comparaison_pose, 'empreinte', return_value=empreinte):
+            return payload_comparaison_pose.comparaison_pose_publique(devis, self.DATA if data is None else data)
+
+    def test_ligne_retenue_egale_au_haut_de_page(self):
+        servi = self._servi()
+        retenu = servi['lignes'][0]
+        self.assertTrue(retenu['retenu'])
+        chiffres = ('production_kwh_an', 'economie_an', 'prix_ttc', 'retour_annees')
+        self.assertEqual(tuple(retenu[c] for c in chiffres), (18640, 13420, 141300, 6.2))
+        self.assertEqual(servi['option'], 'avec')
+
+    def test_autres_poses_mises_a_l_echelle(self):
+        seize, quinze = self._servi()['lignes'][1:]
+        self.assertEqual(seize['prix_ttc'], 141300 - 4950)
+        self.assertEqual(seize['production_kwh_an'], round(18640 * 16 / 17))
+        self.assertEqual(quinze['production_kwh_an'], round(18640 * 15 * 1720 / (17 * 1700)))
+        self.assertGreater(quinze['retour_annees'], 6.2)
+        self.assertTrue(self._servi()['retenu_meilleur'])
+
+    def test_empreinte_perimee_ou_chiffres_absents_rien(self):
+        self.assertIsNone(self._servi(empreinte='autre'))
+        self.assertIsNone(self._servi(data={'avec_ok': True, 'prod_kwh_avec': 0}))
+        self.assertIsNone(self._servi(data={}))
+
+    def test_calculer_refuse_sans_scenario_et_range_les_rendements_injectes(self):
+        devis = SimpleNamespace(pk=1)
+        with mock.patch.multiple(comparaison_pose, nombre_de_panneaux=mock.Mock(return_value=16),
+                                 inclinaison_du_devis=mock.Mock(return_value=15.0),
+                                 ttc_par_panneau=mock.Mock(return_value=4950.0), empreinte=mock.Mock(return_value='e')):
+            self.assertIsInstance(comparaison_pose.calculer(devis, [(16, 15)]), str)
+            self.assertIsInstance(comparaison_pose.calculer(devis, [(15, 20)], rendements={15.0: 1700.0}), str)
+            bloc = comparaison_pose.calculer(devis, [(17, 15), (15, 20)], rendements={15.0: 1700.04, 20.0: 1720.0})
+        self.assertEqual(bloc['retenu'], {'panneaux': 16, 'inclinaison_deg': 15.0})
+        self.assertEqual(bloc['scenarios'], [{'panneaux': 17, 'inclinaison_deg': 15.0},
+                                             {'panneaux': 15, 'inclinaison_deg': 20.0}])
+        self.assertEqual(bloc['rendements'][0], {'inclinaison_deg': 15.0, 'kwh_kwc_an': 1700.0})

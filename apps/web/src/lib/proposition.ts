@@ -2999,15 +2999,11 @@ function parseZoneGeometry(raw: unknown): RoofLayoutZoneGeometry | null {
   if (!raw || typeof raw !== 'object') return null;
   const g = raw as Record<string, unknown>;
   if (!isFiniteNum(g.azimuthDeg) || !isFiniteNum(g.tiltDeg)) return null;
-  const family: 'south' | 'eastwest' | null =
-    g.family === 'south' || g.family === 'eastwest' ? g.family : null;
+  const family: 'south' | 'eastwest' | null = g.family === 'south' || g.family === 'eastwest' ? g.family : null;
   if (!family) return null;
-  const originRaw = g.origin;
-  if (!Array.isArray(originRaw) || originRaw.length < 2) return null;
-  const olng = originRaw[0];
-  const olat = originRaw[1];
-  if (!isFiniteNum(olng) || !isFiniteNum(olat)) return null;
-  if (olng < -180 || olng > 180 || olat < -90 || olat > 90) return null;
+  if (!Array.isArray(g.origin) || g.origin.length < 2) return null;
+  const [olng, olat] = g.origin as unknown[];
+  if (!isFiniteNum(olng) || !isFiniteNum(olat) || olng < -180 || olng > 180 || olat < -90 || olat > 90) return null;
   const panelsRaw = Array.isArray(g.panels) ? g.panels : [];
   const panels: RoofLayoutGeometryPanel[] = [];
   for (const p of panelsRaw) {
@@ -3017,7 +3013,7 @@ function parseZoneGeometry(raw: unknown): RoofLayoutZoneGeometry | null {
     const face: RoofLayoutPanelFace | undefined = po.face === 'E' || po.face === 'W' ? po.face : undefined;
     const cell: RoofLayoutGeometryPanel = face ? { cx: po.cx, cy: po.cy, face } : { cx: po.cx, cy: po.cy };
     if (isFiniteNum(po.angleDeg)) cell.angleDeg = po.angleDeg;
-    if (po.orient === 'portrait' || po.orient === 'landscape') cell.orient = po.orient;
+    if (po.orient === 'portrait' || po.orient === 'landscape') cell.orient = po.orient; // fondateur 05/12/2026
     panels.push(cell);
   }
   if (panels.length === 0) return null;
@@ -3035,9 +3031,7 @@ function parseZoneGeometry(raw: unknown): RoofLayoutZoneGeometry | null {
     panels,
     ...(typeof g.moduleId === 'string' && g.moduleId.trim() ? { moduleId: g.moduleId.trim() } : {}),
     ...(typeof g.mode === 'string' && g.mode.trim() ? { mode: g.mode.trim() } : {}),
-    ...(g.panelOrientation === 'portrait' || g.panelOrientation === 'landscape' || g.panelOrientation === 'mixed'
-      ? { panelOrientation: g.panelOrientation }
-      : {}),
+    ...(['portrait', 'landscape', 'mixed'].includes(g.panelOrientation as string) ? { panelOrientation: g.panelOrientation as 'portrait' | 'landscape' | 'mixed' } : {}),
   };
 }
 
@@ -3351,15 +3345,6 @@ const VIEWER_POSE_PITCH_TOL_M = 0.15;
  * aucun des deux (pavage MIXTE PV62, où la pose change de rangée en rangée et
  * n'est de toute façon pas exportée). Pur, ne jette jamais.
  */
-/**
- * Fondateur 05/12/2026 — la pose ÉCRITE par l'atelier (`geometry.panelOrientation`), ou `null` (ancien devis,
- * pose mixte). Elle passe AVANT toute déduction : sur un placement libre irrégulier, les écarts entre panneaux
- * ne donnent aucun pas commun et la page dessinait tout en paysage (DEV-202612-0012).
- */
-export function poseEcrite(g: RoofLayoutZoneGeometry): ViewerPanelPose | null {
-  return g.panelOrientation === 'portrait' || g.panelOrientation === 'landscape' ? g.panelOrientation : null;
-}
-
 export function inferPanelPose(g: RoofLayoutZoneGeometry): ViewerPanelPose | null {
   if (g.panels.length < 2) return null;
   const az = g.azimuthDeg * VIEWER_DEG2RAD;

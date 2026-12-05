@@ -28,7 +28,6 @@ import { type Obstacle } from '../../lib/obstacles';
 import { PANEL2_LONG_M, PANEL2_SHORT_M, PANEL2_WATT } from '../../lib/roofPro2';
 import {
   inferPanelPose,
-  poseEcrite,
   type RoofLayoutModule,
   type RoofLayout,
   type RoofLayoutZone,
@@ -163,6 +162,16 @@ function cotesDuModuleDuPan(
 /** ACAL262 — le panneau porte son `angleDeg` (mode free) quand il est publié. */
 function withAngle(p: PackedPanel, angleDeg: number | undefined): PackedPanel {
   return typeof angleDeg === 'number' ? ({ ...p, angleDeg } as PackedPanel) : p;
+}
+
+
+/**
+ * Fondateur 05/12/2026 — la pose ÉCRITE par l'atelier (`geometry.panelOrientation`), ou `null` (ancien devis,
+ * pose mixte). Elle passe AVANT toute déduction : sur un placement libre irrégulier, les écarts entre panneaux
+ * ne donnent aucun pas commun et la page dessinait tout en paysage (DEV-202612-0012).
+ */
+export function poseEcrite(g: RoofLayoutZoneGeometry): ViewerPanelPose | null {
+  return g.panelOrientation === 'portrait' || g.panelOrientation === 'landscape' ? g.panelOrientation : null;
 }
 
 /**
