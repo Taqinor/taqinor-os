@@ -52,7 +52,8 @@ export function empreinteSansVue(layout) {
   const copie = { ...vue }
   for (const cle of CLES_DERIVEES_DU_PAN_ACTIF) delete copie[cle]
   if (copie.pinSource !== 'manuel') delete copie.pin
-  return hacherLayout(copie)
+  // Comparaison seulement : re-sérialiser un pan laisse des écarts de ~1e-10 ; arrondi au micro-unité (jamais dans ce qu'on enregistre).
+  return hacherLayout(JSON.parse(JSON.stringify(copie, (_c, v) => (typeof v === 'number' ? Math.round(v * 1e6) / 1e6 : v))))
 }
 
 /** L'empreinte que le serveur compare (`""` pour un document encore vide). */
