@@ -76,9 +76,14 @@ class ReglesCalculTests(SimpleTestCase):
 
         def devis(**champs):
             return SimpleNamespace(**dict({'regles_calcul': 14, 'date_creation': avant}, **champs))
-        # Envoyé (ou sorti du brouillon sans envoi) avant la coupure : fermé.
-        self.assertFalse(hybrides_ht_ouverts(devis(statut='envoye', date_envoi=avant)))
-        self.assertFalse(hybrides_ht_ouverts(devis(statut='accepte', date_envoi=None)))
+        # D-ACAL-194 (05/12/2026) — coupure retirée : envoyé (ou sorti du brouillon
+        # sans envoi) avant la date, non signé électroniquement : ouvert.
+        self.assertTrue(hybrides_ht_ouverts(devis(statut='envoye', date_envoi=avant)))
+        self.assertTrue(hybrides_ht_ouverts(devis(statut='accepte', date_envoi=None)))
+        # Signé électroniquement (``devis.signature``) avant la date : fermé, il garde ce qu'il a signé.
+        self.assertFalse(hybrides_ht_ouverts(devis(statut='accepte', date_envoi=avant, signature=object())))
+        self.assertFalse(hybrides_ht_ouverts(devis(statut='accepte', date_envoi=None, signature=object())))
+        self.assertTrue(hybrides_ht_ouverts(devis(statut='accepte', date_envoi=apres, signature=object())))
         # Brouillon jamais envoyé, même créé avant : rien n'a été montré, ouvert.
         self.assertTrue(hybrides_ht_ouverts(devis(statut='brouillon', date_envoi=None)))
         # Le même devis, envoyé après la coupure : le client l'a reçu avec, ouvert.

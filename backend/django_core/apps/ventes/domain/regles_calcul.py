@@ -142,6 +142,9 @@ REGLES_POSE_REELLE_2111 = 15
 REGLES_HYBRIDES_HT_2411 = 16
 #: Jour (inclus) à partir duquel un devis ENVOYÉ a pu recevoir la haute tension
 #: (le lendemain de la décision ; rien n'était en ligne avant).
+#: D-ACAL-194 (fondateur 05/12/2026) : coupure RETIRÉE — tout devis, envoyé
+#: compris, peut composer la haute tension ; la date ne reconnaît plus qu'un
+#: devis SIGNÉ électroniquement avant elle.
 COUPURE_HYBRIDES_HT = (2026, 11, 25)
 #: D-ACAL-102 (fondateur 25/11/2026 « Live now », « nouveaux rendus
 #: seulement ») : les deux phrases corrigées du PDF C&I du niveau 15 —
@@ -393,8 +396,11 @@ def hybrides_ht_ouverts(devis) -> bool:
     envoyé à partir de :data:`COUPURE_HYBRIDES_HT`. Fermée pour un devis sorti
     du brouillon avant cette date (envoyé, accepté, refusé, expiré — repère :
     ``date_envoi``, à défaut ``date_creation``) : il garde ce qu'il a reçu.
+
+    D-ACAL-194 (05/12/2026) : cette fermeture ne vaut plus que pour un devis
+    SIGNÉ électroniquement avant la date ; tout autre devis est ouvert.
     """
-    return _ouvert_aux_nouveaux_rendus(devis, REGLES_HYBRIDES_HT_2411, COUPURE_HYBRIDES_HT)
+    return _ouvert_hors_signature_anterieure(devis, REGLES_HYBRIDES_HT_2411, COUPURE_HYBRIDES_HT)
 
 
 def regles_au_moins(devis, niveau: int) -> bool:

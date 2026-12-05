@@ -81,3 +81,13 @@ Non retirées dans ce lot :
   `test_devis_envoye_avant_la_date_prend_le_calcul_neuf` (nouveau calcul) +
   `test_devis_signe_avant_la_date_garde_le_calcul_d_avant` ; les comparaisons « avant » des tests
   écrêtage, conception égale et devis réel passent sur un devis signé (`_devis_deye(signe=True)`).
+- `COUPURE_HYBRIDES_HT` — RETIRÉE (même prédicat, niveau 16 inchangé) ;
+  `test_niveau_16_haute_tension_nouveaux_devis_seulement` adapté (envoyé / accepté avant non signé :
+  ouvert ; signé électroniquement avant : fermé ; signé après : ouvert).
+
+Restent 10 coupures (#2, #3, #4, #7, #8, #9, #10, #11, #12, #13) pour les raisons listées plus haut.
+Non vérifié localement (Django absent de l'hôte) : l'exécution des suites ; la CI tranche, en
+particulier `golden/regles_calcul_origine.json` (raisonné inchangé : fixtures agricole et C&I en
+brouillon, déjà ouvertes ; les deux fixtures acceptées sont résidentielles) et les goldens de
+conception agricole (`golden/conception/agr_pompe_*.json`, qui citent « marche à sec » : statut de
+leurs fixtures non vérifié).
