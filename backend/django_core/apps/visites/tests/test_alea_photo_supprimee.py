@@ -171,6 +171,16 @@ class PhotoFichierTests(VisiteTerrainBase):
         originale = self.api_tech.get(photo['url_originale'])
         self.assertEqual(originale.status_code, 200)
 
+    def test_photo_servie_porte_son_heure_de_prise(self):
+        """AVIS322 (correction T2) — ``prise_le`` = création du média, ISO."""
+        agregat = self.api_tech.get(
+            f'/api/django/visites/visites/{self.visite_id}/')
+        photo = next(p for cat in agregat.data['checklist']
+                     for slot in cat['slots'] for p in slot['photos'])
+        self.media.refresh_from_db()
+        self.assertEqual(photo['prise_le'], self.media.created_at.isoformat())
+        self.assertEqual(list(photo)[-1], 'prise_le')
+
     def test_media_d_une_autre_visite_est_404(self):
         autre_visite = self.creer_visite()
         VisiteTerrain.objects.filter(pk=autre_visite).update(

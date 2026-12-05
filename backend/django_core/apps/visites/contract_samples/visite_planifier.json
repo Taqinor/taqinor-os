@@ -50,7 +50,8 @@
                 "a_refaire": false,
                 "motif_refaire": "",
                 "url_originale": "/api/django/visites/visites/7/photos/31/fichier/?taille=originale",
-                "annotation": null
+                "annotation": null,
+                "prise_le": "2026-12-05T10:12:00+01:00"
               }
             ],
             "photo_precedente": null
@@ -73,7 +74,8 @@
                 "a_refaire": true,
                 "motif_refaire": "Photo floue — reprendre l'antenne côté est.",
                 "url_originale": "/api/django/visites/visites/7/photos/32/fichier/?taille=originale",
-                "annotation": null
+                "annotation": null,
+                "prise_le": "2026-12-05T10:14:00+01:00"
               }
             ],
             "photo_precedente": null

@@ -83,6 +83,8 @@ def _visite_photo(media):
             media.visite_id, media.id, 'originale'),
         # AVIS44 — la couche d'annotation (``annotation.py``), ``None`` sinon.
         'annotation': media.annotation or None,
+        # AVIS322 (correction T2) — heure de prise = création du média (ISO).
+        'prise_le': _visite_horodatage(media.created_at),
     }
 
 
