@@ -174,10 +174,17 @@ class ReglesCalculTests(SimpleTestCase):
                              {'phrases_pdf_2511': True})
             self.assertEqual(drapeaux_pdf_2511(devis(mode, statut='envoye', date_envoi=apres)),
                              {'phrases_pdf_2511': True})
-            self.assertEqual(drapeaux_pdf_2511(devis(mode, statut='envoye', date_envoi=avant)), {})
+            # D-ACAL-194 (05/12/2026) — coupure retirée : envoyé avant NON signé : ouvert ;
+            # SIGNÉ électroniquement avant : fermé, aucune clé (il garde le PDF signé).
+            self.assertEqual(drapeaux_pdf_2511(devis(mode, statut='envoye', date_envoi=avant)),
+                             {'phrases_pdf_2511': True})
+            self.assertEqual(drapeaux_pdf_2511(devis(mode, statut='envoye', date_envoi=avant,
+                                                     signature=object())), {})
         for mode in ('commercial', 'industriel'):
             self.assertEqual(drapeaux_pdf_2511(devis(mode, statut='brouillon', date_envoi=None)), {})
-        self.assertFalse(phrases_pdf_2511_ouvertes(devis(statut='accepte', date_envoi=avant)))
+        self.assertTrue(phrases_pdf_2511_ouvertes(devis(statut='accepte', date_envoi=avant)))
+        self.assertFalse(phrases_pdf_2511_ouvertes(devis(statut='accepte', date_envoi=avant, signature=object())))
+        self.assertTrue(phrases_pdf_2511_ouvertes(devis(statut='accepte', date_envoi=apres, signature=object())))
         self.assertEqual(drapeaux_nouveaux_rendus(devis('industriel', statut='brouillon', date_envoi=None)),
                          {'phrases_profil_ouvertes': True, 'phrases_pdf_2611': True,
                           'visite_avant_signature': True})

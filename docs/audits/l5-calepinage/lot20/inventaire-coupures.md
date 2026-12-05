@@ -169,3 +169,17 @@ particulier `golden/regles_calcul_origine.json` (raisonné inchangé : fixtures 
 brouillon, déjà ouvertes ; les deux fixtures acceptées sont résidentielles) et les goldens de
 conception agricole (`golden/conception/agr_pompe_*.json`, qui citent « marche à sec » : statut de
 leurs fixtures non vérifié).
+
+Lane `lot20/coupures-4` (05/12/2026) :
+
+- #3 `COUPURE_PDF_2511` — RETIRÉE (`phrases_pdf_2511_ouvertes` → `_ouvert_hors_signature_anterieure` ;
+  lecteurs inchangés : `drapeaux_pdf_2511` (builder), `conditions_commerciales.branche_echeancier`,
+  `etude_chiffrage.divergence_par_kwc`, gabarits résidentiel / agricole qui lisent le drapeau ; front : aucun).
+  Tests adaptés : `test_regles_calcul_nouveaux_rendus::test_d_acal_111_114_une_coupure_un_predicat_cas_ouvert`
+  (envoyé / accepté avant non signé : ouvert, drapeau posé ; signé électroniquement avant : fermé, aucune clé ;
+  signé après : ouvert) et `test_qjr666_premium_residentiel_options::test_drapeau_pose_par_le_builder_cas_ouvert_seulement`
+  (option acceptée d'un devis envoyé le 20/11 non signé : `echeancier_option_signee` posé ; signé avant : rien).
+  Ce que voit le client : le PDF d'un devis résidentiel ou agricole déjà envoyé prend la phrase sous la facture
+  recalculée, un titre sans numéro quand il n'a qu'une option, un échéancier d'une seule option quand une option
+  est acceptée, et le devis final de pompage perd « à vérifier ». Golden moteur `accepte_signe__*` : à recapturer
+  (Linux seulement).

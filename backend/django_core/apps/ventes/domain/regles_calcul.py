@@ -165,6 +165,9 @@ COUPURE_PHRASES_PROFIL = (2026, 11, 26)
 #: sans « à vérifier à la visite » — UNE coupure, UN prédicat
 #: (:func:`phrases_pdf_2511_ouvertes`), même mécanique que
 #: :data:`COUPURE_PHRASES_PROFIL` ; le niveau 15 n'est pas rendu courant.
+#: D-ACAL-194 (fondateur 05/12/2026) : coupure RETIRÉE — tout devis, envoyé
+#: compris, prend ces corrections (et l'échéancier d'une seule option d'un devis
+#: accepté) ; la date ne reconnaît plus qu'un devis SIGNÉ électroniquement avant elle.
 COUPURE_PDF_2511 = (2026, 11, 26)
 #: SCHEL-B4 (lot 6, fondateur 26/11/2026 — le schéma électrique du calepinage
 #: remplace le schéma unifilaire du devis) : l'annexe technique PV46 du PDF
@@ -299,15 +302,16 @@ def drapeaux_phrases_profil(devis) -> dict:
 
 def phrases_pdf_2511_ouvertes(devis) -> bool:
     """D-ACAL-111 à 114 — les corrections du PDF du 25/11/2026 pour ce devis ?
-    Voir :data:`COUPURE_PDF_2511`."""
-    return _ouvert_aux_nouveaux_rendus(devis, REGLES_POSE_REELLE_2111, COUPURE_PDF_2511)
+    Voir :data:`COUPURE_PDF_2511`.
+    D-ACAL-194 : ouvert à tout devis sauf un signé électroniquement avant."""
+    return _ouvert_hors_signature_anterieure(devis, REGLES_POSE_REELLE_2111, COUPURE_PDF_2511)
 
 
 def drapeaux_pdf_2511(devis) -> dict:
     """D-ACAL-111 à 114 — drapeau de RENDU du cas OUVERT : ``{'phrases_pdf_2511':
     True}`` pour un devis résidentiel ou agricole dont le rendu change, ``{}``
-    sinon (envoyé avant la coupure, commercial / industriel) : l'empreinte des
-    données bouge exactement pour les devis dont le PDF change."""
+    sinon (signé électroniquement avant la coupure, commercial / industriel) :
+    l'empreinte des données bouge exactement pour les devis dont le PDF change."""
     marche = (getattr(devis, 'mode_installation', None) or '').strip().lower()
     if marche not in ('commercial', 'industriel') and phrases_pdf_2511_ouvertes(devis):
         return {'phrases_pdf_2511': True}
