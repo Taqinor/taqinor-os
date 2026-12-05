@@ -598,6 +598,33 @@ class AutoconsommationTest(unittest.TestCase):
             total['energie']['pertes_batterie_kwh']), page)
         self.assertIn('BAT-ESSAI-1', page)
 
+    def test_autoconsommation_et_consommation_suivent_la_langue(self):
+        from apps.calepinage.services.rapport import (autoconsommation,
+                                                      consommation)
+        res = resultat()
+        res['consommation']['courbe_origine'] = 'layout'
+        res['consommation']['profil_mensuel'] = [{'mois': 1, 'kwh': 800.5}]
+        auto_fr = autoconsommation.html_de_section({'resultat': res})
+        auto_en = autoconsommation.html_de_section(
+            {'resultat': res, 'langue': 'en'})
+        self.assertIn('Taux de couverture', auto_fr)
+        self.assertIn('Coverage rate', auto_en)
+        self.assertNotIn('Taux de couverture', auto_en)
+        self.assertIn('Self-consumed (kWh)', auto_en)
+        self.assertIn('Battery totals', auto_en)
+        vide = autoconsommation.html_de_section(
+            {'resultat': {}, 'langue': 'en'})
+        self.assertIn('Self-consumption not calculated: run the simulation',
+                      vide)
+        cons_fr = consommation.html_de_section({'resultat': res})
+        cons_en = consommation.html_de_section(
+            {'resultat': res, 'langue': 'en'})
+        self.assertIn('saisie du calepinage', cons_fr)
+        self.assertIn('layout entry', cons_en)
+        self.assertIn('<td>January</td>', cons_en)
+        self.assertIn('800.5', cons_en)
+        self.assertIn('800,5', cons_fr)
+
     def test_douze_lignes_mensuelles(self):
         res = resultat()
         page = self.section(res)

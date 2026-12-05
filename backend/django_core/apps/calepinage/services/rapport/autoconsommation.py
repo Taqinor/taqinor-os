@@ -15,7 +15,8 @@ from __future__ import annotations
 from html import escape
 
 from . import nombre_tel_que_servi
-from .synthese import NON_CALCULEE, pourcentage
+from ..documents.libelles_document import libelle
+from .synthese import pourcentage
 
 __all__ = ['CSS_SECTION', 'html_de_section']
 
@@ -24,36 +25,37 @@ CSS_SECTION = (
     '.autoconsommation .motif{font-style:italic;}'
 )
 
+# (clé servie, code de libellé) — le libellé suit la langue du document.
 _ENERGIE = (
-    ('consommation_kwh', 'Consommation (kWh)'),
-    ('production_kwh', 'Production (kWh)'),
-    ('autoconsomme_kwh', 'Énergie autoconsommée (kWh)'),
-    ('surplus_kwh', 'Surplus (kWh)'),
-    ('import_reseau_kwh', 'Import réseau (kWh)'),
-    ('export_reseau_kwh', 'Export réseau (kWh)'),
-    ('production_brute_kwh', 'Production brute (kWh)'),
+    ('consommation_kwh', 'auto_consommation'),
+    ('production_kwh', 'auto_production'),
+    ('autoconsomme_kwh', 'auto_autoconsomme'),
+    ('surplus_kwh', 'auto_surplus'),
+    ('import_reseau_kwh', 'auto_import'),
+    ('export_reseau_kwh', 'auto_export'),
+    ('production_brute_kwh', 'auto_production_brute'),
 )
 
 _TAUX = (
-    ('taux_autoconsommation', "Taux d'autoconsommation"),
-    ('taux_couverture', 'Taux de couverture'),
-    ('taux_autonomie', "Taux d'autonomie"),
+    ('taux_autoconsommation', 'auto_taux_autoconsommation'),
+    ('taux_couverture', 'auto_taux_couverture'),
+    ('taux_autonomie', 'auto_taux_autonomie'),
 )
 
 _BATTERIE = (
-    ('groupe', 'Groupe'), ('packs', 'Packs'),
-    ('capacite_utile_kwh', 'Capacité utile (kWh)'),
-    ('cycles_an', 'Cycles par an'),
-    ('energie_restituee_kwh', 'Énergie restituée (kWh)'),
-    ('profondeur_decharge_pct', 'Profondeur de décharge (%)'),
-    ('source', 'Source'),
+    ('groupe', 'auto_groupe'), ('packs', 'auto_packs'),
+    ('capacite_utile_kwh', 'auto_capacite_utile'),
+    ('cycles_an', 'auto_cycles'),
+    ('energie_restituee_kwh', 'auto_restituee'),
+    ('profondeur_decharge_pct', 'auto_dod'),
+    ('source', 'gen_source'),
 )
 
 
-def _n(valeur):
+def _n(valeur, langue='fr'):
     if valeur is None:
-        return NON_CALCULEE
-    return nombre_tel_que_servi(valeur)
+        return libelle('syn_non_calculee', langue)
+    return nombre_tel_que_servi(valeur, langue)
 
 
 def _table(entetes, lignes):
@@ -68,70 +70,85 @@ def _motif(texte):
     return '<p class="motif">%s</p>' % escape(str(texte))
 
 
-def _bloc_autoconsommation(bloc):
-    taux = _table(['Indicateur', 'Valeur'], [
-        [escape(lib), NON_CALCULEE if bloc.get(cle) is None
-         else '%s %%' % nombre_tel_que_servi(pourcentage(bloc[cle]))]
-        for cle, lib in _TAUX])
+def _bloc_autoconsommation(bloc, langue='fr'):
+    valeur = libelle('gen_valeur', langue)
+    taux = _table([libelle('gen_indicateur', langue), valeur], [
+        [escape(libelle(code, langue)),
+         libelle('syn_non_calculee', langue) if bloc.get(cle) is None
+         else '%s %%' % nombre_tel_que_servi(pourcentage(bloc[cle]), langue)]
+        for cle, code in _TAUX])
     energie = bloc.get('energie') or {}
-    blocs = [taux, _table(['Énergie', 'Valeur'], [
-        [escape(lib), _n(energie.get(cle))] for cle, lib in _ENERGIE])]
+    blocs = [taux, _table([libelle('gen_energie', langue), valeur], [
+        [escape(libelle(code, langue)), _n(energie.get(cle), langue)]
+        for cle, code in _ENERGIE])]
     if energie.get('apres_batterie') is True:
-        blocs.append('<p class="note">Bilan établi après la batterie.</p>')
+        blocs.append('<p class="note">%s</p>'
+                     % libelle('auto_apres_batterie', langue))
     if bloc.get('definition'):
         blocs.append('<p class="note">%s</p>' % escape(bloc['definition']))
     plafond = bloc.get('plafond') or {}
     if plafond.get('applique'):
-        blocs.append(_table(["Plafond d'injection", 'Valeur'], [
-            ['Plafond (kW)', _n(plafond.get('plafond_kw'))],
-            ['Énergie écrêtée (kWh)', _n(plafond.get('energie_ecretee_kwh'))],
-            ['Heures écrêtées', _n(plafond.get('heures_ecretees'))]]))
+        blocs.append(_table([libelle('auto_plafond_titre', langue), valeur], [
+            [libelle('auto_plafond_kw', langue),
+             _n(plafond.get('plafond_kw'), langue)],
+            [libelle('auto_ecretee', langue),
+             _n(plafond.get('energie_ecretee_kwh'), langue)],
+            [libelle('auto_heures_ecretees', langue),
+             _n(plafond.get('heures_ecretees'), langue)]]))
     mois = [m for m in bloc.get('par_mois') or () if isinstance(m, dict)]
     if mois:
         blocs.append(_table(
-            ['Mois', 'Consommation (kWh)', 'Production (kWh)',
-             'Autoconsommée (kWh)', 'Import (kWh)', 'Export (kWh)'],
-            [[_n(m.get('mois')), _n(m.get('consommation_kwh')),
-              _n(m.get('production_kwh')), _n(m.get('autoconsomme_kwh')),
-              _n(m.get('import_reseau_kwh')), _n(m.get('export_reseau_kwh'))]
+            [libelle(c, langue) for c in (
+                'gen_mois', 'auto_consommation', 'auto_production',
+                'auto_mois_autoconsommee', 'auto_mois_import',
+                'auto_mois_export')],
+            [[_n(m.get('mois'), langue), _n(m.get('consommation_kwh'), langue),
+              _n(m.get('production_kwh'), langue),
+              _n(m.get('autoconsomme_kwh'), langue),
+              _n(m.get('import_reseau_kwh'), langue),
+              _n(m.get('export_reseau_kwh'), langue)]
              for m in mois]))
     return ''.join(blocs)
 
 
-def _bloc_batterie(bloc):
+def _bloc_batterie(bloc, langue='fr'):
     groupes = [g for g in bloc.get('groupes') or () if isinstance(g, dict)]
     blocs = []
     if groupes:
-        blocs.append(_table([lib for _, lib in _BATTERIE], [
+        blocs.append(_table([libelle(code, langue) for _, code in _BATTERIE], [
             [escape(str(g.get(cle))) if cle in ('groupe', 'source')
-             and g.get(cle) is not None else _n(g.get(cle))
+             and g.get(cle) is not None else _n(g.get(cle), langue)
              for cle, _ in _BATTERIE] for g in groupes]))
     total = bloc.get('total') or {}
     energie = total.get('energie') or {}
-    blocs.append(_table(['Totaux de la batterie', 'Valeur'], [
-        ['Énergie stockée (kWh)', _n(total.get('energie_stockee_kwh'))],
-        ['Énergie restituée (kWh)', _n(total.get('energie_restituee_kwh'))],
-        ['Pertes de la batterie (kWh)',
-         _n(energie.get('pertes_batterie_kwh'))]]))
+    blocs.append(_table([libelle('auto_batterie_totaux', langue),
+                         libelle('gen_valeur', langue)], [
+        [libelle('auto_stockee', langue),
+         _n(total.get('energie_stockee_kwh'), langue)],
+        [libelle('auto_restituee', langue),
+         _n(total.get('energie_restituee_kwh'), langue)],
+        [libelle('auto_pertes', langue),
+         _n(energie.get('pertes_batterie_kwh'), langue)]]))
     return ''.join(blocs)
 
 
 def html_de_section(contexte):
     """Le corps de la section ``autoconsommation`` (servi, non recalculé)."""
     resultat = contexte.get('resultat') or {}
+    langue = contexte.get('langue') or 'fr'
     autoconso = resultat.get('autoconsommation')
     batterie = resultat.get('batterie')
     blocs = []
     if not isinstance(autoconso, dict):
-        blocs.append(_motif('Autoconsommation %s : lancez la simulation avec '
-                            'une courbe de charge.' % NON_CALCULEE))
+        blocs.append(_motif(libelle('auto_motif_absent', langue)
+                            % libelle('syn_non_calculee', langue)))
     elif autoconso.get('motif_absence'):
         blocs.append(_motif(autoconso['motif_absence']))
     else:
-        blocs.append(_bloc_autoconsommation(autoconso))
+        blocs.append(_bloc_autoconsommation(autoconso, langue))
     if isinstance(batterie, dict):
         if batterie.get('motif_absence'):
             blocs.append(_motif(batterie['motif_absence']))
         else:
-            blocs.append(_bloc_batterie(batterie))
+            blocs.append(_bloc_batterie(batterie, langue))
     return ''.join(blocs)
