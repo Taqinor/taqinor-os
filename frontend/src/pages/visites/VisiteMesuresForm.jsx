@@ -338,6 +338,9 @@ export default function VisiteMesuresForm({
 
   const submit = (e) => {
     e.preventDefault()
+    // T5/V5 (AVIS301) — un envoi est déjà parti (sortie de champ, clic précédent) et rien n'a
+    // été retapé depuis : un second clic ne remet pas la même écriture en file.
+    if (enCours.current > 0 && !modifie.current) return chaine.current
     return enregistrer(form)
   }
 
@@ -387,7 +390,7 @@ export default function VisiteMesuresForm({
       for (const cle of efface) aEffacer.current.delete(cle)
       if (res.queued) {
         setSynchro({ clientOpId: res.clientOpId })
-        if (!silencieux) toast.success('Mesures mises en file — elles partiront au retour du réseau.')
+        // T5/V2 (AVIS301) — un seul message : l'état par élément « Enregistré sur l'appareil » le dit déjà.
       } else {
         setSynchro({ etat: 'envoye' })
         onSaved?.(res.data?.data)
