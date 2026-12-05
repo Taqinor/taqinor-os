@@ -123,6 +123,16 @@ export async function envoyerPhotoVisite(visiteId, { slotCode, fichier, gpsLat, 
 }
 
 /**
+ * AVIS20 — corps de la réponse axios : les actions de fin de visite rendent
+ * `{queued: false, data: <agrégat>}` (l'agrégat lui-même, jamais la réponse
+ * HTTP entière — sinon l'écran lirait `data.data`).
+ */
+async function corpsDe(promesse) {
+  const reponse = await promesse
+  return reponse?.data
+}
+
+/**
  * AVIS20 — position de l'appareil, au mieux : `{lat, lng, precision_m}` ou
  * `null` (refus, absence, délai). Jamais bloquante au-delà de `delaiMs`.
  */
@@ -158,7 +168,7 @@ export async function pointerJalon(visiteId, jalon, gps = null) {
   const corps = gps ? { gps } : null
   return queueIfOffline(
     MODULE_VISITES,
-    () => (corps ? visitesApi[methode](visiteId, corps) : visitesApi[methode](visiteId)),
+    () => corpsDe(corps ? visitesApi[methode](visiteId, corps) : visitesApi[methode](visiteId)),
     VISITE_OPS.JALON,
     { visite: Number(visiteId), jalon, ...(corps || {}) },
     { target: visiteId },
@@ -169,7 +179,7 @@ export async function pointerJalon(visiteId, jalon, gps = null) {
 export async function enregistrerQualification(visiteId, payload) {
   return queueIfOffline(
     MODULE_VISITES,
-    () => visitesApi.qualifierVisite(visiteId, payload),
+    () => corpsDe(visitesApi.qualifierVisite(visiteId, payload)),
     VISITE_OPS.QUALIFICATION,
     { visite: Number(visiteId), qualification: payload },
     { target: visiteId },
@@ -180,7 +190,7 @@ export async function enregistrerQualification(visiteId, payload) {
 export async function enregistrerRetourTerrain(visiteId, texte) {
   return queueIfOffline(
     MODULE_VISITES,
-    () => visitesApi.updateVisite(visiteId, { retour_terrain: texte }),
+    () => corpsDe(visitesApi.updateVisite(visiteId, { retour_terrain: texte })),
     VISITE_OPS.RETOUR_TERRAIN,
     { visite: Number(visiteId), retour_terrain: texte },
     { target: visiteId },
@@ -194,7 +204,7 @@ export async function enregistrerRetourTerrain(visiteId, texte) {
 export async function terminerVisite(visiteId) {
   return queueIfOffline(
     MODULE_VISITES,
-    () => visitesApi.terminerVisite(visiteId),
+    () => corpsDe(visitesApi.terminerVisite(visiteId)),
     VISITE_OPS.TERMINER,
     { visite: Number(visiteId) },
     { target: visiteId },

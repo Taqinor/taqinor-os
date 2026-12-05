@@ -46,6 +46,7 @@ import VisiteHistoriquePanel from './VisiteHistoriquePanel'
 import VisiteQualificationForm from './VisiteQualificationForm'
 import SignatureClientBloc from './SignatureClientBloc'
 import { openPdfBlob, openPdfInGesture } from '../../utils/pdfBlob'
+import { frenchError } from '../../lib/frenchError'
 
 // Une tuile photo — état/motif/guide TOUJOURS tels que renvoyés par le
 // serveur, jamais reformulés ici (RÈGLE fondateur : erreurs/motifs = texte
@@ -364,9 +365,9 @@ export default function VisiteWizardPage() {
     try {
       const res = await visitesApi.getCompteRenduPdf(id)
       if (!enAttente.deliver(res.data, nomFichier)) openPdfBlob(res.data, nomFichier)
-    } catch {
-      try { enAttente.win?.close() } catch { /* fenêtre déjà fermée */ }
-      toast.error('Compte rendu indisponible — réessayez.')
+    } catch (err) {
+      try { enAttente.win?.close() } catch { console.warn('VisiteWizardPage (ouvrirCompteRendu) : fenêtre déjà fermée') }
+      toast.error(frenchError(err, 'Compte rendu indisponible — réessayez.'))
     }
   }
 
