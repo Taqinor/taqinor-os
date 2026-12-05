@@ -1,0 +1,29 @@
+# TEMPORAIRE : recapture sur runner Linux des goldens de ToitureDesign. Retire dans le commit suivant.
+name: zz-scratch-recapture-goldens-toit
+on:
+  workflow_dispatch:
+  push:
+    branches: [lot16/totalaide-c49]
+jobs:
+  recapture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci --prefer-offline --no-audit --no-fund
+      - name: Recapturer
+        working-directory: frontend
+        run: VITE_UPDATE_GOLDEN=1 npx vitest run src/pages/ventes/ToitureDesign.golden.test.jsx
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: goldens-toit
+          path: frontend/src/features/calepinage/__golden__/
+          retention-days: 3
