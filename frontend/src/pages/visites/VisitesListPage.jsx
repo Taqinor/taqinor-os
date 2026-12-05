@@ -86,6 +86,39 @@ function conflitsParVisite(visites) {
   return resultat
 }
 
+// AVIS27 — une visite dans la grille : créneau, statut en texte, conflits dits
+// en texte, « Déplacer » (≥ 48 px) et glisser pour les visites non figées.
+function CarteCreneau({ v, avec, onDeplacer }) {
+  const c = creneau(v)
+  return (
+    <div
+      data-testid={`creneau-${v.id}`}
+      draggable={!STATUTS_FIGES.includes(v.statut)}
+      onDragStart={(e) => e.dataTransfer.setData('text/plain', String(v.id))}
+      className="mb-1 rounded-md border border-border p-1"
+    >
+      <p className="font-medium">
+        {c ? `${hhmm(c.debut)}–${hhmm(c.fin)}` : 'Sans heure'} · {libelleVisite(v)}
+      </p>
+      <p className="text-muted-foreground">{STATUT_VISITE_LABEL[v.statut] ?? v.statut}</p>
+      {avec && (
+        <p role="alert" className="font-medium text-destructive" data-testid={`conflit-${v.id}`}>
+          Conflit : chevauche {avec.map((b) => `${libelleVisite(b)} (${hhmm(creneau(b).debut)}–${hhmm(creneau(b).fin)})`).join(', ')}
+        </p>
+      )}
+      {!STATUTS_FIGES.includes(v.statut) && (
+        <Button
+          type="button" size="sm" variant="outline" className="mt-1 min-h-12"
+          aria-label={`Déplacer la visite ${libelleVisite(v)}`}
+          onClick={() => onDeplacer(v)}
+        >
+          Déplacer
+        </Button>
+      )}
+    </div>
+  )
+}
+
 function PlanningSemaine() {
   const [debut, setDebut] = useState(() => debutSemaine(versIso(new Date())))
   const [visites, setVisites] = useState([])
@@ -103,7 +136,7 @@ function PlanningSemaine() {
     setLoading(true)
     setErreur(null)
     // Forme courte (technicien, gabarit, heure_debut, duree_minutes) — contrat visite_resume.json.
-    lireToutesLesPages((p) => visitesApi.getVisites({ forme: 'resume', ...p }))
+    lireToutesLesPages((p) => visitesApi.getVisitesResume(p))
       .then((rows) => { if (mien === jeton.current) setVisites(rows) })
       .catch(() => { if (mien === jeton.current) setErreur('Chargement du planning impossible.') })
       .finally(() => { if (mien === jeton.current) setLoading(false) })
@@ -253,37 +286,9 @@ function PlanningSemaine() {
                         onDragOver={(e) => e.preventDefault()}
                         onDrop={(e) => surDepot(e, j)}
                       >
-                        {duJour.map((v) => {
-                          const c = creneau(v)
-                          const avec = conflits[v.id]
-                          return (
-                            <div
-                              key={v.id} data-testid={`creneau-${v.id}`}
-                              draggable={!STATUTS_FIGES.includes(v.statut)}
-                              onDragStart={(e) => e.dataTransfer.setData('text/plain', String(v.id))}
-                              className="mb-1 rounded-md border border-border p-1"
-                            >
-                              <p className="font-medium">
-                                {c ? `${hhmm(c.debut)}–${hhmm(c.fin)}` : 'Sans heure'} · {libelleVisite(v)}
-                              </p>
-                              <p className="text-muted-foreground">{STATUT_VISITE_LABEL[v.statut] ?? v.statut}</p>
-                              {avec && (
-                                <p role="alert" className="font-medium text-destructive" data-testid={`conflit-${v.id}`}>
-                                  Conflit : chevauche {avec.map((b) => `${libelleVisite(b)} (${hhmm(creneau(b).debut)}–${hhmm(creneau(b).fin)})`).join(', ')}
-                                </p>
-                              )}
-                              {!STATUTS_FIGES.includes(v.statut) && (
-                                <Button
-                                  type="button" size="sm" variant="outline" className="mt-1 min-h-12"
-                                  aria-label={`Déplacer la visite ${libelleVisite(v)}`}
-                                  onClick={() => ouvrirDeplacer(v)}
-                                >
-                                  Déplacer
-                                </Button>
-                              )}
-                            </div>
-                          )
-                        })}
+                        {duJour.map((v) => (
+                          <CarteCreneau key={v.id} v={v} avec={conflits[v.id]} onDeplacer={ouvrirDeplacer} />
+                        ))}
                       </td>
                     )
                   })}

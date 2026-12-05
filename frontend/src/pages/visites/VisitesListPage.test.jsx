@@ -5,9 +5,15 @@ import { MemoryRouter } from 'react-router-dom'
 /* AERR115 — la liste des visites n'affiche que la réponse de la DERNIÈRE
    demande : « Mes visites » lent + bascule immédiate vers « Toutes » rapide. */
 
-const { getVisites, updateVisite } = vi.hoisted(() => ({ getVisites: vi.fn(), updateVisite: vi.fn() }))
+const { getVisites, getVisitesResume, updateVisite } = vi.hoisted(() => ({
+  getVisites: vi.fn(), getVisitesResume: vi.fn(), updateVisite: vi.fn(),
+}))
 vi.mock('../../api/visitesApi', () => ({
-  default: { getVisites: (...a) => getVisites(...a), updateVisite: (...a) => updateVisite(...a) },
+  default: {
+    getVisites: (...a) => getVisites(...a),
+    getVisitesResume: (...a) => getVisitesResume(...a),
+    updateVisite: (...a) => updateVisite(...a),
+  },
 }))
 
 import VisitesListPage from './VisitesListPage'
@@ -54,8 +60,9 @@ describe('VisitesListPage — AVIS27 (planning semaine)', () => {
   ]
 
   const ouvrirSemaine = async () => {
-    getVisites.mockImplementation((params) => Promise.resolve({
-      data: params.forme === 'resume' ? LIGNES : { results: [] },
+    getVisites.mockResolvedValue({ data: { results: [] } })
+    getVisitesResume.mockImplementation(() => Promise.resolve({
+      data: { count: LIGNES.length, next: null, previous: null, results: LIGNES },
     }))
     updateVisite.mockResolvedValue({ data: {} })
     render(<MemoryRouter><VisitesListPage /></MemoryRouter>)
@@ -69,7 +76,7 @@ describe('VisitesListPage — AVIS27 (planning semaine)', () => {
     expect(c1).toHaveTextContent('09:00–10:00')
     expect(within(screen.getByTestId('cellule-5-2026-12-08')).getByTestId('creneau-2')).toBeInTheDocument()
     expect(within(screen.getByTestId('cellule-6-2026-12-09')).getByTestId('creneau-3')).toHaveTextContent('14:00–16:00')
-    expect(getVisites.mock.calls.some(([p]) => p.forme === 'resume')).toBe(true)
+    expect(getVisitesResume).toHaveBeenCalled()
   })
 
   it('signale un conflit en TEXTE sur les deux créneaux qui se chevauchent, pas sur les autres', async () => {

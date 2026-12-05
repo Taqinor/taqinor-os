@@ -309,7 +309,9 @@ const PER_CHUNK_BUDGET_KB = 350
 // 05/12/2026 (L5 Visites vague 1, PR #1601) : 4 199,7 Ko mesurés sur le runner (+ ~7,5 Ko gzip d'écrans terrain :
 // visite guidée, Ma journée, hors ligne, signature ; + blocs de liaison fiche client / chantier / devis). Règle du 04/12
 // (D-ACAL-177) : mesure arrondie aux 5 Ko, sans marge : 4195 -> 4200.
-const TOTAL_BUDGET_KB = 4200
+// L5 visites, L6 écrans bureau (AVIS25-28 : revue à deux volets, planning semaine, créneau à la planification) : 4203,9 Ko
+// mesurés sur le runner (D-ACAL-177, mesure arrondie aux 5 Ko, sans marge) : 4200 -> 4205.
+const TOTAL_BUDGET_KB = 4205
 const VENDOR_CHUNK_BUDGETS_KB = {
   recharts: 450,
   'pdfjs-dist': 450,
