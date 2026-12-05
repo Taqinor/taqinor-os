@@ -196,7 +196,7 @@ CLES_ELECTRIQUE_SOCIETE = (
      'PV*SOL — Configuration check (valeur du logiciel citée en aide, jamais préremplie)'),  # CALX145
     ('tolerance_polystring_bloquante_pct', 'Tolérance de polystring bloquante', '%',
      'PV*SOL — Configuration check (valeur du logiciel citée en aide, jamais préremplie)'),  # CALX145
-    ('seuil_desequilibre_pct', 'Seuil de déséquilibre entre chaînes', '%', 'PV*SOL — Configuration check'),  # CALX145
+    ('seuil_desequilibre_pct', 'Seuil de déséquilibre entre phases', '%', 'PV*SOL — Configuration check'),  # CALX145
     ('borne_usuelle_dc_ac', 'Borne usuelle du rapport DC/AC', '', 'PV*SOL — Configuration check'),  # CALX145
     ('seuil_alerte_dc_ac', "Seuil d'alerte du rapport DC/AC", '', 'PV*SOL — Configuration check'),  # CALX145
     ('correspondances_nomenclature', 'Correspondances de nomenclature du bordereau', '',

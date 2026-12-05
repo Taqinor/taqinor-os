@@ -940,16 +940,36 @@ describe('ACAL520 — motifPanVerrouille', () => {
 });
 
 // D-ACAL-196 — « Inclinaison fine » (toit plat) passe par le même refus de pan verrouillé que les autres gestes de pente.
-describe('D-ACAL-196 — onTilt refuse sur un pan verrouillé', () => {
-  it('onTilt appelle penteRefusee avant toute écriture (sel, pinned) et remet le curseur', () => {
-    const src = readFileSync(fileURLToPath(new URL('../roof-tool-pro11.ts', import.meta.url)), 'utf8');
-    const debut = src.indexOf('const onTilt = () => {');
-    const corps = src.slice(debut, src.indexOf("tiltRangeEl.addEventListener('input', onTilt)", debut));
-    expect(debut).toBeGreaterThan(0);
-    const iRefus = corps.indexOf('penteRefusee(');
-    expect(iRefus).toBeGreaterThan(-1);
-    expect(iRefus).toBeLessThan(corps.indexOf("pinned.add('tilt')"));
-    expect(iRefus).toBeLessThan(corps.indexOf('sel = {'));
+describe('D-ACAL-196 — le curseur « Inclinaison fine » refuse sur un pan verrouillé', () => {
+  // `onTilt` (roof-tool-pro11.ts) n'est pas montable sans l'outil entier : on EXÉCUTE ici les deux fonctions pures qu'il
+  // enchaîne, comme lui — `memoireCurseur(curseur)` puis `refuserGestePente(pan, rang, dire, memo.remettre)`.
+  const geste = (pan: { verrouille?: boolean; label?: string }, curseur: { value: string; dataset: Record<string, string> }, dites: string[]) => {
+    const memo = memoireCurseur(curseur as unknown as HTMLInputElement);
+    return (valeur: string) => {
+      curseur.value = valeur;
+      if (refuserGestePente(pan, 0, (m) => dites.push(m), memo.remettre)) return false;
+      return memo.lire() !== null;
+    };
+  };
+  it('pan verrouillé : geste refusé, phrase dite, curseur remis à sa dernière valeur', () => {
+    const curseur = { value: '30', dataset: {} as Record<string, string>, ownerDocument: { activeElement: null } }; // la mémoire lit `el.dataset`
+    const dites: string[] = [];
+    const pan = { verrouille: false, label: 'Pan 1' };
+    const bouger = geste(pan, curseur, dites);
+    expect(bouger('35')).toBe(true); // pan libre : la valeur passe et devient la dernière acceptée
+    pan.verrouille = true;
+    expect(bouger('50')).toBe(false);
+    expect(curseur.value).toBe('35');
+    expect(dites).toHaveLength(1);
+    expect(dites[0]).toMatch(/verrouill/);
+  });
+  it('pan libre : aucune phrase, la valeur du curseur est gardée', () => {
+    const curseur = { value: '10', dataset: {} as Record<string, string>, ownerDocument: { activeElement: null } }; // la mémoire lit `el.dataset`
+    const dites: string[] = [];
+    const bouger = geste({ verrouille: false }, curseur, dites);
+    expect(bouger('12.5')).toBe(true);
+    expect(curseur.value).toBe('12.5');
+    expect(dites).toEqual([]);
   });
 });
 
