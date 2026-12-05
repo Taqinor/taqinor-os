@@ -1038,6 +1038,7 @@ def _consigner_et_servir(calepinage, garde, *, user=None):
     """ACAL170 — consigne la dérogation (fil + chatter) et rend la clé
     ``electrique`` de la réponse ``{verdict, manquantes, derogation}``."""
     from .electrique import consigner_derogation_publication
+    from .pret_a_envoyer import points_a_regler  # ACAL934 / ACAL1937 — le nombre du rail
 
     trace = garde.get('derogation')
     derogation = None
@@ -1051,7 +1052,7 @@ def _consigner_et_servir(calepinage, garde, *, user=None):
         }
     return {'verdict': garde['verdict'],
             'manquantes': list(garde.get('manquantes') or ()),
-            'etat': garde['etat'], 'points': garde['points'],
+            'etat': garde['etat'], 'points': points_a_regler(calepinage, garde),
             'derogation': derogation}
 
 

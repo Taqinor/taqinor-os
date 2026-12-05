@@ -52,8 +52,7 @@ PRODUCTEURS_PAR_ETAPE = {
                  controles.controle_taille_sans_facture,
                  controles.controle_kwc_coherent,
                  controles.controle_un_seul_chiffre),
-    'electrique': (controles.controles_electriques,
-                   controles.controle_compatibilite),
+    'electrique': controles.PRODUCTEURS_ELECTRIQUE,
     'resultats': (controles.controles_de_porte,
                   controles.controles_du_resultat),
 }
