@@ -392,3 +392,43 @@ test('ACAL1725 : la liste des contrôles ne défile pas en interne et le détail
   assert.equal(detail.overflow, 'hidden')
   assert.equal(valeursFeuille(src, ".cdoc-ligne-detail[data-ouvert='oui']").overflow, 'visible')
 })
+
+/** Règles d'un bloc @media (de son ouverture à sa fermeture en colonne 0). */
+const blocMedia = (src, entete) => {
+  const debut = src.indexOf(entete)
+  assert.ok(debut >= 0, `bloc ${entete} absent`)
+  return regles(src.slice(debut, src.indexOf('\n}\n', debut)))
+}
+const px = (v) => Number(/^(\d+)px$/.exec(v)?.[1])
+
+test('ACAL1272 : tablette étroite, « Terminer le tracé » est au-dessus du repère Soleil (bande non partagée)', () => {
+  const tab = blocMedia(feuille('calepinage/56-coque-responsive.css'), '@media (min-width: 640px) and (max-width: 1023px)')
+  const soleil = tab.find((r) => /\.cal-toit-soleil$/.test(r.sel))
+  const finir = tab.find((r) => /has\(> #rp9-finish\)/.test(r.sel))
+  assert.ok(soleil && finir, 'règles Soleil et Terminer du palier tablette')
+  // bas du repère = 28 + 56 + 12 ; hauteur du repère = 56 (51-etape-toit.css) ; écart 12 : le bandeau commence au-dessus.
+  const basSoleil = 28 + 56 + 12
+  assert.equal(declarations(soleil.corps).bottom, 'calc(28px + 56px + 12px)')
+  assert.equal(declarations(finir.corps).bottom, `calc(28px + 56px + 12px + 56px + 12px)`)
+  assert.equal(basSoleil + 56 + 12, 164)
+  const toit = feuille('calepinage/51-etape-toit.css')
+  const reperes = regles(toit).find((r) => /cal-coque-sur-carte \.cal-toit-soleil$/.test(r.sel))
+  assert.equal(declarations(reperes.corps).height, '56px')
+})
+
+test('ACAL1807 : téléphone, puce d’une rangée (phrase tronquée sur une ligne), pastille et légende au-dessus du lecteur', () => {
+  const tel = blocMedia(feuille('calepinage/56-coque-responsive.css'), '@media (max-width: 639px)')
+  const phrase = tel.find((r) => /p\.cal-pan-puce-phrase$/.test(r.sel))
+  assert.ok(phrase, 'règle de la phrase de la puce au téléphone')
+  const d = declarations(phrase.corps)
+  assert.equal(d['white-space'], 'nowrap')
+  assert.equal(d.overflow, 'hidden')
+  assert.equal(d['text-overflow'], 'ellipsis')
+  const legende = tel.filter((r) => /cal-pan-legende$/.test(r.sel)).map((r) => declarations(r.corps)).filter((x) => px(x.bottom) > 0).pop()
+  // lecteur : bas 12, hauteur 56 -> la légende commence au-dessus (écart ≥ 8) sans mordre sur lui.
+  assert.ok(px(legende.bottom) >= 12 + 56 + 8, 'légende au-dessus du lecteur du soleil')
+  assert.ok(px(legende.bottom) < 88, 'légende descendue sous l’ancien 88 px')
+  const statut = tel.filter((r) => /cal-coque-statut$/.test(r.sel)).map((r) => declarations(r.corps))
+  assert.ok(statut.some((s) => s['white-space'] === 'nowrap' && s['text-overflow'] === 'ellipsis'), 'pastille sur une ligne')
+  assert.ok(statut.some((s) => s.top === '88px'), 'pastille sous la bande de chiffres')
+})
