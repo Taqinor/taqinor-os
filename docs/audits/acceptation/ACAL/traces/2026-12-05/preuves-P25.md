@@ -20,3 +20,12 @@ Pile : http://127.0.0.1:5251 (commit 2a28c75b2), compte anon_admin, 1440 x 900 c
 - Saisi janv. 520, févr. 480, mars 450 (unite kWh), enregistre par « Enregistrer le calepinage » : `GET layout/` consumption.factures_mois = [{mois:1,kwh,520},{2,480},{3,450}]. Recharge + rouverture : « janv.=520 kwh », « févr.=480 kwh », « mars=450 kwh » relus avec leur unite. Barres revenues : 12 colonnes, les 3 mois saisis en barres pleines (J 520 = 64 px, F 480 = 59 px, M 450 = 55 px), les 9 autres estimes en pointille (« 9 mois estimés par interpolation entre les mois connus »). Capture f2_1610.png (grille vue en bas), f1_1610_relu.png.
 - 4e mois : avr. 400 ajoute, enregistre : serveur a 4 mois (520, 480, 450, 400), recharge : 4 lignes relues, barre A 400 = 49 px pleine, les 8 autres en pointille (M 413 ... D 507).
 - Observation : la liste d'unite « kWh » passe a la ligne SOUS le champ et se lit comme appartenant a la ligne suivante (capture f2_1610.png).
+
+### ACAL1909 (lu, cal 329 = copie de 257 sur un lead residentiel 900/mois ; la 2041 du plan n'existe pas)
+- Janv./févr./mars = 120 / 130 / 140 kWh saisis, enregistres : `GET layout/` factures_mois = 3 entrees (mois 1-3, kwh, 120 / 130 / 140). Recharge : grille « janv.=120 kwh / févr.=130 kwh / mars=140 kwh ».
+- Avril 150 saisi, enregistre : `GET layout/` factures_mois = 4 entrees (120, 130, 140, 150) ; recharge : 4 lignes relues (« avr.=150 kwh »). Les trois premiers mois n'ont pas ete ecrases. (f1_1909.json)
+
+### ACAL1913 (lu, cal 330 = copie de 257 sur un lead residentiel 900/mois, rien saisi ; la 2040 du plan n'existe pas)
+- Expert > Toit > « Affiner ma consommation », avant tout ajout : tuile « 18,2 kWh Conso/jour » (et non 0,0), « 11,3 kWh/j Autoconsommation ». Le 18,2 est celui du plan pour 900 MAD/mois.
+- Apres « Recharge voiture électrique » + « + Ajouter » : message « Recharge voiture électrique ajouté (22,2 kWh/j). » et tuile « 40,4 kWh Conso/jour » = 18,2 + 22,2 (somme avec la charge). Autoconsommation passe a 13,9 kWh/j. Textes DOM (g2.mjs) ; la capture g2_apres.png ne montre pas les tuiles (panneau defile ailleurs), la preuve est le texte DOM.
+- Rien enregistre pour cette clause (affichage).
