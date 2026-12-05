@@ -167,7 +167,7 @@ function SlotTile({
           {slot.guide && <p className="text-xs text-muted-foreground">{slot.guide}</p>}
           {slot.min_photos > 1 && (
             <p className="text-xs font-medium" data-testid={`slot-demande-${slot.code}`}>
-              {slot.min_photos} photos demandées — {slot.photos.length}/{slot.min_photos}
+              {slot.min_photos} photos demandées — {photosTerrain(slot)}/{slot.min_photos}
             </p>
           )}
         </div>
@@ -325,23 +325,34 @@ function lignesValeurs(c, visite) {
       else if (ch.type === 'bool' || ch.type === 'tribool') texte = (v === true || v === 'oui') ? 'Oui' : 'Non'
       else if (ch.type === 'select') texte = ch.options?.find((o) => o.value === v)?.label ?? String(v)
       else texte = valeurReleve(v, ch.unite === '°' ? '' : ch.unite) + (ch.unite === '°' ? '°' : '')
-      return { cle: ch.key, texte: `${servis[ch.key] ?? ch.label} : ${texte}` }
+      const libelle = servis[ch.key] ?? ch.label
+      return { cle: ch.key, texte: `${libelle} : ${texte}` }
     })
 }
 
 const PHRASE_CORRECTION = 'Pour corriger, le bureau d’études doit vous renvoyer la visite.'
+
+// T5/V1 (AVIS57/AVIS150) — les compteurs d'avancement ne comptent que les photos du
+// TERRAIN : celle du client (pré-visite) est montrée mais ne remplit pas l'emplacement.
+function photosTerrain(slot) {
+  return (slot.photos ?? []).filter((p) => p.provenance !== 'client').length
+}
 
 // AVIS325 — avancement d'une section, DÉRIVÉ des valeurs servies : points =
 // emplacements requis + mesures renseignées + mesures manquantes ; faits =
 // points − manquants SERVEUR de la catégorie. « ✓ » quand le serveur n'en liste aucun.
 function avancementSection(c, visite) {
   const manquants = (visite.completude?.manquants ?? []).filter((m) => m.categorie === c.categorie)
-  if (manquants.length === 0) return '✓'
+  // T5/V1 — un emplacement requis que seule une photo du client « remplit » n'est pas fait.
+  const clientSeul = c.slots.filter((sl) => sl.requis && (sl.photos ?? []).some((p) => p.provenance === 'client')
+    && photosTerrain(sl) < Math.max(sl.min_photos ?? 1, 1)).length
+  if (manquants.length === 0 && clientSeul === 0) return '✓'
   const vides = (v) => v === null || v === undefined || v === '' || (Array.isArray(v) && v.length === 0)
   const renseignees = Object.values(visite.mesures?.[c.categorie] ?? {}).filter((v) => !vides(v)).length
   const total = c.slots.filter((sl) => sl.requis).length
     + renseignees + manquants.filter((m) => m.type === 'mesure').length
-  return `${Math.max(total - manquants.length, 0)}/${Math.max(total, manquants.length)}`
+  const absents = manquants.length + clientSeul
+  return `${Math.max(total - absents, 0)}/${Math.max(total, absents)}`
 }
 
 // AVIS324 — les liens servis par `liens` (lead, fiche client, devis) ; un lien
