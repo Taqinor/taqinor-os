@@ -2611,8 +2611,7 @@ def _motifs_de_la_terre(terre):
         motifs.append(_motif_publication(
             'TERRE_JUSTIFICATION_MANQUANTE', STATUT_BLOQUANT,
             "prise de terre non fournie au marché : la justification de "
-            "continuité de la terre existante reste à cocher "
-            "(terre.justification_continuite)",
+            "continuité de la terre existante reste à cocher",
             'NF C 15-100 §542'))
     motifs.extend(_motif_publication('TERRE_OMISE', STATUT_MOTIF_OMIS, motif)
                   for motif in terre.get('omissions') or ())
