@@ -1102,3 +1102,18 @@ unites:
     date: 2026-12-04
     dossier: docs/audits/2026-12-04-parcours-PF13.md
     notes: "Audit de PARCOURS (L2, 04/12/2026, base et fraîcheur 1a7cf65) : règle « le Directeur peut tout » du 03/12 ; quatre lectures (socle et écran, devis, argent, chantiers-actes-SAV-CRM), quatre vérificateurs frais (24 sondes hôtes jouées, un mutant chacune), une seconde lentille sur les S1, une critique de complétude ; 33 constats : 4 S1 (relevés de livraison du BC perdus, avoir restocké détruit avec sa facture, trop-perçu perdu après remise en brouillon, retours de chantier non déduits), 9 S2, 20 S3. Prod lue le 04/12 : un seul passe-outre (suppression de FAC-202610-0004, trou 0003→0005), 2 comptes Directeur. Calepinage exclu par le fondateur. D-APOD-1..4 répondues. Tâches APOD1-5, 10-17, 20-23, 25, 30-42, 60-73, 75-81 (52)."
+
+  - id: PF15
+    rang: 41
+    declencheur: taches-personnelles
+    titre: "Parcours PF15 « Tâches et agenda personnels » : une tâche saisie (collage, phrase, iPhone, Copilote) naît-elle avec la bonne date et la bonne récurrence, reste-t-elle privée à son auteur et à sa société, n'est-elle jamais perdue (hors ligne, purge, décalage), ses liens vers l'ERP (lead, devis, chantier) ne lisent-ils que ce que l'utilisateur a le droit de voir, et les rappels, l'agenda externe (ICS) et le jeton iPhone ne fuient-ils rien"
+    possede: []
+    perimetre_lu:
+      - "backend/django_core/apps/taches/** (modèles, moteur, saisie, services, sélecteurs, vues, auth_jeton, confidentialite, dsr, agenda_externe, nocturne, balayage, purge), frontend/src/features/taches/**, frontend/src/pages/taches/**, frontend/src/api/tachesApi*, docs/taches/README.md ; hors périmètre : apps/calepinage (fondateur, 04/12)"
+    coutures:
+      - "saisie ↔ analyseur ↔ date/récurrence ; tâche ↔ propriétaire ↔ société ; lien ERP ↔ sélecteurs des autres apps ↔ droits du rôle ; jeton iPhone ↔ API ; ICS ↔ agenda externe ; hors ligne ↔ synchronisation ; purge/DSR ↔ données ; Copilote ↔ actions"
+    P: 3
+    I: 4
+    score: 12
+    niveau: L2
+    statut: à auditer
