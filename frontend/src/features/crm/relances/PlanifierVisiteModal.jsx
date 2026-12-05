@@ -25,7 +25,7 @@ import {
   Button, Input, Textarea, FormField, FormErrorSummary,
 } from '../../../ui'
 import crmApi from '../../../api/crmApi'
-import { toastSuccess } from '../../../lib/toast'
+import { toastSuccess, toastWarning } from '../../../lib/toast'
 import MicDicteeButton from '../../../components/MicDicteeButton'
 
 // SUIVI-BLOCAGE — ce que fait chacun des deux boutons quand la modale vient
@@ -46,7 +46,26 @@ const FIELD_LABELS = {
   date_prevue: 'Date prévue',
   commercial: 'Commercial assigné',
   notes: 'Note',
+  heure_debut: 'Heure de début',
+  duree_minutes: 'Durée',
   etape: 'Étape',
+}
+
+// AVIS10 (D-VIS-1) — durée par défaut (minutes) par gabarit de visite : même
+// table que `DUREE_PAR_DEFAUT_MIN` du serveur (apps/visites/services.py).
+export const DUREE_PAR_GABARIT = { toiture: 60, point_eau: 90, ci: 120 }
+const GABARITS = [
+  ['toiture', 'Toiture'],
+  ['point_eau', 'Point d’eau'],
+  ['ci', 'Commercial / industriel'],
+]
+
+// AVIS10 — avertissement de conflit (sans blocage) : une phrase qui nomme
+// le lead déjà planifié sur le créneau.
+export function phraseConflits(conflits) {
+  if (!Array.isArray(conflits) || conflits.length === 0) return ''
+  const noms = conflits.map((c) => c.lead_nom || `visite n° ${c.id}`).join(', ')
+  return `Attention : le technicien a déjà une visite sur ce créneau (${noms}). La visite est planifiée quand même.`
 }
 
 // F1 — date du jour ancrée Casablanca (jamais le fuseau du navigateur),
@@ -78,6 +97,9 @@ export default function PlanifierVisiteModal({
   const [date, setDate] = useState('')
   const [commercial, setCommercial] = useState('')
   const [notes, setNotes] = useState('')
+  const [heure, setHeure] = useState('')
+  const [gabarit, setGabarit] = useState('toiture')
+  const [duree, setDuree] = useState(String(DUREE_PAR_GABARIT.toiture))
   const [users, setUsers] = useState([])
   const [saving, setSaving] = useState(false)
   const [erreurs, setErreurs] = useState({})
@@ -93,6 +115,7 @@ export default function PlanifierVisiteModal({
     queueMicrotask(() => {
       if (!active) return
       setDate(''); setCommercial(''); setNotes('')
+      setHeure(''); setGabarit('toiture'); setDuree(String(DUREE_PAR_GABARIT.toiture))
       setErreurs({}); setErreurGenerale(''); setSaving(false)
     })
     return () => { active = false }
@@ -121,14 +144,20 @@ export default function PlanifierVisiteModal({
     const payload = { date_prevue: date }
     if (commercial) payload.commercial = Number(commercial)
     if (notes.trim()) payload.notes = notes.trim()
+    if (heure) {
+      payload.heure_debut = heure
+      if (duree !== '' && Number.isFinite(Number(duree))) payload.duree_minutes = Number(duree)
+    }
     if (etapeId != null) payload.etape = etapeId
     if (etapeId != null && noteEtape) payload.note_etape = noteEtape
     if (replanifier) payload.replanifier = true
     try {
       const res = await crmApi.planifierVisiteLead(leadId, payload)
+      const conflit = phraseConflits(res?.data?.conflits)
       toastSuccess(replanifier
         ? 'Visite déplacée — ses étapes suivent la nouvelle date'
         : 'Visite planifiée — relances décalées après la visite')
+      if (conflit) toastWarning(conflit)
       // Le parent reçoit TOUTE la réponse (`{visite, prochaine_touche}`) :
       // c'est elle qui dit l'étape suivante, jamais un calcul d'écran.
       onPlanifie?.(res?.data)
@@ -180,6 +209,33 @@ export default function PlanifierVisiteModal({
               invalid={!!erreurs.date_prevue} value={date}
               onChange={(e) => setDate(e.target.value)}
             />
+          </FormField>
+          <div className="grid grid-cols-2 gap-3">
+            <FormField label="Heure de début" htmlFor="pv-heure-debut" error={erreurs.heure_debut?.[0]}>
+              <Input
+                id="pv-heure-debut" type="time" step="any" className="min-h-12"
+                invalid={!!erreurs.heure_debut} value={heure}
+                onChange={(e) => setHeure(e.target.value)}
+              />
+            </FormField>
+            <FormField label="Durée (minutes)" htmlFor="pv-duree" error={erreurs.duree_minutes?.[0]}>
+              <Input
+                id="pv-duree" type="number" inputMode="numeric" step="any" className="min-h-12"
+                invalid={!!erreurs.duree_minutes} value={duree}
+                onChange={(e) => setDuree(e.target.value)}
+              />
+            </FormField>
+          </div>
+          <FormField label="Type de visite" htmlFor="pv-gabarit">
+            <select
+              id="pv-gabarit" className="form-select min-h-12" value={gabarit}
+              onChange={(e) => {
+                setGabarit(e.target.value)
+                setDuree(String(DUREE_PAR_GABARIT[e.target.value] ?? 60))
+              }}
+            >
+              {GABARITS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+            </select>
           </FormField>
           <FormField label="Commercial assigné" htmlFor="pv-commercial" error={erreurs.commercial?.[0]}>
             <select
