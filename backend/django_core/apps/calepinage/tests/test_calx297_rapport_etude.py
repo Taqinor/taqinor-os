@@ -362,12 +362,39 @@ class PompageTest(unittest.TestCase):
                                paginer=False)
 
     def test_pompage_enregistre_imprime_tel_que_servi(self):
+        from datetime import datetime
+        from core.dates import TZ_METIER
+        # B-1 : l'instant attendu vient de la m\u00eame conversion de fuseau (le
+        # Maroc est \u00e0 UTC+0 avec le tzdata \u00e9pingl\u00e9, UTC+1 avec un tzdata ancien).
+        instant = datetime.fromisoformat(
+            POMPAGE_STOCKE['pompage_dernier']['enregistre_le']
+        ).astimezone(TZ_METIER).strftime('%d/%m/%Y %H:%M')
         page = self.page(copy.deepcopy(POMPAGE_STOCKE))
         self.assertIn('data-section="pompage"', page)
-        for attendu in ('62,4', 'calculee', '49,6', '4,8', '8,2', '4,0',
+        for attendu in ('62,4', '49,6', '4,8', '8,2', '4,0',
                         'Variateur VEICHI', '1\u202f441,3', '1\u202f330,1', 'pvgis_live',
-                        '103,3', '95,3', '1,3', '21/11/2026 11:15'):
+                        '103,3', '95,3', '1,3', instant):
             self.assertIn(attendu, page)
+        # B-3 : le code brut de la source de la HMT n'est jamais imprim\u00e9.
+        self.assertNotIn('calculee', page)
+        self.assertIn('calcul\u00e9e', page)
+
+    def test_reserves_des_volumes_lisibles_sans_cle_ni_formule(self):
+        stocke = copy.deepcopy(POMPAGE_STOCKE)
+        stocke['pompage_dernier']['avertissements'] = ['m\u00eame r\u00e9serve de test']
+        stocke['pompage_dernier']['volumes']['warnings'] = [
+            'm\u00eame r\u00e9serve de test',
+            'repli : d\u00e9bit \u00d7 heures de pompage du r\u00e9glage soci\u00e9t\u00e9 '
+            '(agricole_pump_hours), sans profil PVGIS',
+            'vitesse relative n = min(1, (P/P_plaque)^(1/3)) : hypoth\u00e8se '
+            'P \u221d n\u00b3 (lois de similitude) \u2014 estimation',
+            'cl\u00e9_technique_inconnue fournisseur_x']
+        page = self.page(stocke)
+        self.assertNotIn('agricole_pump_hours', page)
+        self.assertNotIn('P_plaque', page)
+        self.assertNotIn('fournisseur_x', page)
+        self.assertEqual(page.count('m\u00eame r\u00e9serve de test'), 1)
+        self.assertIn('heures de pompage habituelles', page)
         self.assertNotIn('1\u202f607,2', page)  # février plat : PVGIS prime
 
     def test_horodatage_lisible_et_reserves_des_volumes_imprimees(self):
