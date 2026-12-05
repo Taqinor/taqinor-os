@@ -86,6 +86,8 @@ const TicketSuiviPage = lazy(() => import('../pages/sav/TicketSuiviPage'))
 // compte-rendu signé ZFSM2), chacune sur son propre jeton.
 const InterventionSuiviPublicPage = lazy(() => import('../pages/installations/InterventionSuiviPublicPage'))
 const InterventionRapportPublicPage = lazy(() => import('../pages/installations/InterventionRapportPublicPage'))
+// AVIS150 — pré-visite à distance : le client envoie ses photos (sans login).
+const PreVisitePublicPage = lazy(() => import('../pages/visites/PreVisitePublicPage'))
 const DocumentsPage = lazy(() => import('../pages/ged/DocumentsPage'))
 // VX78 — Écran 404 déjà construit (ui/NotFound.jsx), jusqu'ici jamais importé
 // par le routeur : le catch-all rebondissait en silence vers /dashboard.
@@ -497,6 +499,8 @@ const router = createBrowserRouter([
   { path: '/intervention/:token', element: <RouteErrorBoundary><Suspense fallback={<Fallback />}><InterventionSuiviPublicPage /></Suspense></RouteErrorBoundary> },
   // WIR264/ZFSM2 — compte-rendu d'intervention signé, jeton DISTINCT.
   { path: '/intervention-rapport/:token', element: <RouteErrorBoundary><Suspense fallback={<Fallback />}><InterventionRapportPublicPage /></Suspense></RouteErrorBoundary> },
+  // AVIS150 — pré-visite à distance : photos + 4 questions du client (sans login).
+  { path: '/pre-visite/:token', element: <RouteErrorBoundary><Suspense fallback={<Fallback />}><PreVisitePublicPage /></Suspense></RouteErrorBoundary> },
 
   // NTPRT8 — PORTAIL CLIENT authentifié. Shell dédié (jamais le shell ERP) ;
   // `portalLoader` exige la portée EXACTE `portail_client` et renvoie tout

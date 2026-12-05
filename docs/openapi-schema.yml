@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5364, operations: 8230, components: 4137}
+counts: {paths: 5371, operations: 8241, components: 4151}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -2692,6 +2692,9 @@ operations:
 - post /api/django/public/stock/quai-checkin/ -> django_public_stock_quai_checkin_create
 - get /api/django/public/stock/tiers/{token}/solde/ -> django_public_stock_tiers_solde_retrieve
 - get /api/django/public/suivi/{token}/ -> django_public_suivi_retrieve
+- get /api/django/public/visites/pre-visite/{token}/ -> django_public_visites_pre_visite_retrieve
+- post /api/django/public/visites/pre-visite/{token}/photos/ -> django_public_visites_pre_visite_photos_create
+- post /api/django/public/visites/pre-visite/{token}/reponses/ -> django_public_visites_pre_visite_reponses_create
 - get /api/django/publicapi/catalogue/ -> django_publicapi_catalogue_retrieve
 - get /api/django/publicapi/docs/ -> django_publicapi_docs_retrieve
 - get /api/django/publicapi/keys/ -> django_publicapi_keys_list
@@ -4124,7 +4127,11 @@ operations:
 - post /api/django/visites/visites/{id}/photos/ -> django_visites_visites_photos_create
 - delete /api/django/visites/visites/{id}/photos/{media_id}/ -> django_visites_visites_photos_destroy
 - patch /api/django/visites/visites/{id}/photos/{media_id}/annotation/ -> django_visites_visites_photos_annotation_partial_update
+- delete /api/django/visites/visites/{id}/pre-visite/ -> django_visites_visites_pre_visite_destroy
 - get /api/django/visites/visites/{id}/photos/{media_id}/fichier/ -> django_visites_visites_photos_fichier_retrieve
+- get /api/django/visites/visites/{id}/pre-visite/ -> django_visites_visites_pre_visite_retrieve
+- post /api/django/visites/visites/{id}/pre-visite/ -> django_visites_visites_pre_visite_create
+- post /api/django/visites/visites/{id}/pre-visite/journaliser/ -> django_visites_visites_pre_visite_journaliser_create
 - post /api/django/visites/visites/{id}/qualification/ -> django_visites_visites_qualification_create
 - post /api/django/visites/visites/{id}/renvoyer/ -> django_visites_visites_renvoyer_create
 - get /api/django/visites/visites/{id}/resume/ -> django_visites_visites_resume_retrieve
@@ -8241,7 +8248,11 @@ operations:
 - post /api/v1/visites/visites/{id}/photos/ -> v1_visites_visites_photos_create
 - delete /api/v1/visites/visites/{id}/photos/{media_id}/ -> v1_visites_visites_photos_destroy
 - patch /api/v1/visites/visites/{id}/photos/{media_id}/annotation/ -> v1_visites_visites_photos_annotation_partial_update
+- delete /api/v1/visites/visites/{id}/pre-visite/ -> v1_visites_visites_pre_visite_destroy
 - get /api/v1/visites/visites/{id}/photos/{media_id}/fichier/ -> v1_visites_visites_photos_fichier_retrieve
+- get /api/v1/visites/visites/{id}/pre-visite/ -> v1_visites_visites_pre_visite_retrieve
+- post /api/v1/visites/visites/{id}/pre-visite/ -> v1_visites_visites_pre_visite_create
+- post /api/v1/visites/visites/{id}/pre-visite/journaliser/ -> v1_visites_visites_pre_visite_journaliser_create
 - post /api/v1/visites/visites/{id}/qualification/ -> v1_visites_visites_qualification_create
 - post /api/v1/visites/visites/{id}/renvoyer/ -> v1_visites_visites_renvoyer_create
 - get /api/v1/visites/visites/{id}/resume/ -> v1_visites_visites_resume_retrieve
@@ -10931,6 +10942,7 @@ components:
 - DemandeDocument
 - DemandeDocumentRequest
 - DemandeDocumentStatutEnum
+- DemandeEnum
 - DemandeInfoRequest
 - DemandeInscription
 - DemandeInscriptionStatutEnum
@@ -12795,6 +12807,18 @@ components:
 - PosteRequest
 - PosteStatue
 - PostesDePertesRequest
+- PreVisiteCreerRequest
+- PreVisiteErreur
+- PreVisiteJournalise
+- PreVisiteJournaliserCorpsRequest
+- PreVisiteLienEtat
+- PreVisiteMessage
+- PreVisitePhoto
+- PreVisitePhotoCorpsRequest
+- PreVisitePublique
+- PreVisitePubliqueErreur
+- PreVisiteReponse
+- PreVisiteReponsesCorpsRequest
 - PreferenceEcritureRequest
 - PreferenceEffective
 - PreferencePortail
@@ -14018,6 +14042,7 @@ components:
 - VisiteMessageClientJournalise
 - VisiteMessageClientJournaliserCorpsRequest
 - VisiteMessagesClient
+- VisitePreVisite
 - VisiteRenvoiRequest
 - VisiteResumeAssistant
 - VisiteSignatureCorpsRequest

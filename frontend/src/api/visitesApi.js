@@ -62,6 +62,27 @@ const visitesApi = {
   annoterVisitePhoto: (id, mediaId, formes) => api.patch(
     `/visites/visites/${id}/photos/${mediaId}/annotation/`, { formes }),
 
+  // AVIS150 — pré-visite à distance (contrat `visite_pre_visite.json`) :
+  // {lien|null, photos, reponses, message|null}. `creerPreVisite` rend l'actif
+  // (200) ou en crée un (201) ; `{ regenerer: true }` révoque l'ancien.
+  getPreVisite: (id) => api.get(`/visites/visites/${id}/pre-visite/`),
+  creerPreVisite: (id, data = {}) => api.post(`/visites/visites/${id}/pre-visite/`, data),
+  revoquerPreVisite: (id) => api.delete(`/visites/visites/${id}/pre-visite/`),
+  journaliserPreVisite: (id, langue) =>
+    api.post(`/visites/visites/${id}/pre-visite/journaliser/`, { langue }),
+  // Page PUBLIQUE du client (contrat `pre_visite_public.json`), sans login.
+  getPreVisitePublique: (token) => api.get(`/public/visites/pre-visite/${encodeURIComponent(token)}/`),
+  envoyerPhotoPreVisite: (token, demande, fichier) => {
+    const form = new FormData()
+    form.append('demande', demande)
+    form.append('fichier', fichier)
+    return api.post(`/public/visites/pre-visite/${encodeURIComponent(token)}/photos/`, form, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    })
+  },
+  envoyerReponsesPreVisite: (token, reponses) =>
+    api.post(`/public/visites/pre-visite/${encodeURIComponent(token)}/reponses/`, { reponses }),
+
   // `valeurs` : objet plat des champs de la catégorie (mêmes clés que
   // `mesures.<categorie>` du contrat). 400 possible : `{erreurs:{champ:msg}}`.
   // AVIS301 — `config` facultatif (toutes les écritures de fin de visite ci-dessous) : le

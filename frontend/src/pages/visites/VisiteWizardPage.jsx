@@ -51,6 +51,7 @@ import VisiteHistoriquePanel from './VisiteHistoriquePanel'
 import VisiteQualificationForm from './VisiteQualificationForm'
 import SignatureClientBloc from './SignatureClientBloc'
 import MessageVisiteDialog from '../../features/crm/relances/MessageVisiteDialog'
+import PreVisitePanel from './PreVisitePanel'
 import { PhotoAnnotee, PhotoAnnotationEditeur } from './PhotoAnnotation'
 import { openPdfBlob, openPdfInGesture } from '../../utils/pdfBlob'
 import { frenchError } from '../../lib/frenchError'
@@ -199,6 +200,10 @@ function SlotTile({
                   className="h-16 w-auto max-w-32 rounded-md border border-border"
                 />
               </button>
+              {/* AVIS150 — envoyée par le client (pré-visite) : ne remplit pas l'emplacement. */}
+              {p.provenance === 'client' && (
+                <span className="rounded bg-foreground/75 px-1 text-center text-[10px] text-background">Client</span>
+              )}
               {/* AVIS325 — icône discrète (zone tactile ≥ 48 px), absente en lecture seule.
                   T2/E3 : SOUS la vignette (plus en absolu) — elle ne recouvre plus le centre du bouton « Annoter ». */}
               {!lectureSeule && (
@@ -822,6 +827,8 @@ function VisiteWizard() {
         />
         {/* VTA11 — ce que ce client a DÉJÀ eu comme visites, en lecture seule. */}
         <VisiteHistoriquePanel leadId={visite.lead} visiteCouranteId={visite.id} />
+        {/* AVIS150 — pré-visite à distance : lien client + ses photos et réponses. */}
+        <PreVisitePanel visiteId={visite.id} statut={visite.statut} />
 
         <Tabs value={categorieActive} onValueChange={setCategorieActive} className="mt-3" id="visite-sections">
           {/* AVIS325 — une seule ligne défilante ; chaque section dit son avancement en texte. */}

@@ -262,7 +262,10 @@ def _section_photos(visite, blocs):
     figures = []
     for bloc in blocs:
         for slot in bloc.get('slots', []):
-            for p in (slot.get('photos') or [])[-MAX_PHOTOS_PAR_EMPLACEMENT:]:
+            # AVIS150 — le compte rendu montre le relevé du terrain seul.
+            photos = [p for p in slot.get('photos') or []
+                      if p.get('provenance') != 'client']
+            for p in photos[-MAX_PHOTOS_PAR_EMPLACEMENT:]:
                 if len(figures) >= MAX_PHOTOS_TOTAL:
                     break
                 media = medias.get(p['id'])
