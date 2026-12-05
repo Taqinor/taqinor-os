@@ -1,0 +1,48 @@
+{
+  "endpoint": "GET /api/django/visites/tableau-de-bord/",
+  "pourquoi": "AVIS70 (campagne L5 visites, vague 2, 05/12/2026) : le tableau de bord du RESPONSABLE. Lecture SEULE, bornee a request.user.company, droit visites_valider (403 sinon). Source de verite : apps/visites/selectors.py::tableau_de_bord_visites (moteur selectors_tableau.py) ; devis lus par apps/ventes/selectors.py::devis_envoyes_par_lead, renvois par apps/crm/selectors.py::renvois_de_visite_par_lead. Parametre `periode` = 30 (defaut) ou 90 jours ; autre valeur = 400 {periode: [message]}. `delais` : les quatre delais du parcours dans l'ordre (lead_planifiee = creation du lead -> creation de la visite ; planifiee_faite = creation -> date_realisee ; faite_validee = date_realisee -> validee_le ; validee_devis = validee_le -> premier devis envoye ensuite pour le lead), chacun range dans la fenetre par la date de son ARRIVEE ; `mediane_jours` / `p80_jours` en jours au dixieme (80e centile au rang le plus proche), null quand `echantillon` = 0. `totaux` : planifiees (creees dans la fenetre), faites (terminees sur le terrain), validees (feu vert dans la fenetre), premier_coup + avec_renvoi = validees (avec_renvoi = une note « renvoyee au commercial » au chatter du lead entre la creation et le feu vert), annulees (statut annulee, annulation dans la fenetre), non_tenues (rendez-vous date dans la fenetre, passe, jamais demarre), en_attente_revue (terminees, attendent le feu vert, ETAT ACTUEL hors fenetre). `premier_coup_pourcent` entier | null sans validee ; `en_attente_plus_ancienne_jours` | null. `par_semaine` : chaque semaine (lundi `debut`) de la fenetre, zeros compris. `par_technicien` : une ligne par technicien concerne (`technicien_id` null = sans technicien, en dernier). `indicateurs` : cle -> titre de la liste ; chaque chiffre s'ouvre par GET tableau-de-bord/liste/?indicateur=<cle>&periode=<p>[&semaine=<debut>][&technicien=<id|aucun>] (contrat tableau_de_bord_liste.json), qui sert EXACTEMENT les visites comptees. Aucun prix, aucun montant.",
+  "exemple": {
+    "periode_jours": 30,
+    "du": "2026-11-05",
+    "au": "2026-12-05",
+    "delais": [
+      {"id": "lead_planifiee", "libelle": "Lead → visite planifiée", "depart": "Création du lead", "arrivee": "Visite planifiée", "indicateur": "delai_lead_planifiee", "echantillon": 12, "mediane_jours": 2.5, "p80_jours": 6.1},
+      {"id": "planifiee_faite", "libelle": "Visite planifiée → faite", "depart": "Visite planifiée", "arrivee": "Visite terminée sur le terrain", "indicateur": "delai_planifiee_faite", "echantillon": 9, "mediane_jours": 4.0, "p80_jours": 7.3},
+      {"id": "faite_validee", "libelle": "Visite faite → validée", "depart": "Visite terminée sur le terrain", "arrivee": "Feu vert du bureau d'études", "indicateur": "delai_faite_validee", "echantillon": 7, "mediane_jours": 1.2, "p80_jours": 2.9},
+      {"id": "validee_devis", "libelle": "Visite validée → devis envoyé", "depart": "Feu vert du bureau d'études", "arrivee": "Premier devis envoyé ensuite", "indicateur": "delai_validee_devis", "echantillon": 0, "mediane_jours": null, "p80_jours": null}
+    ],
+    "totaux": {
+      "planifiees": 12,
+      "faites": 9,
+      "validees": 7,
+      "premier_coup": 6,
+      "avec_renvoi": 1,
+      "annulees": 2,
+      "non_tenues": 1,
+      "en_attente_revue": 3
+    },
+    "premier_coup_pourcent": 86,
+    "en_attente_plus_ancienne_jours": 4.2,
+    "par_semaine": [
+      {"debut": "2026-11-30", "libelle": "Semaine du 30/11", "planifiees": 3, "faites": 2, "validees": 2}
+    ],
+    "par_technicien": [
+      {"technicien_id": 5, "nom": "Commercial Démo", "planifiees": 10, "faites": 8, "validees": 6, "en_attente_revue": 2, "annulees": 1, "non_tenues": 1},
+      {"technicien_id": null, "nom": "Sans technicien", "planifiees": 2, "faites": 1, "validees": 1, "en_attente_revue": 1, "annulees": 1, "non_tenues": 0}
+    ],
+    "indicateurs": {
+      "planifiees": "Visites planifiées",
+      "faites": "Visites faites",
+      "validees": "Visites validées",
+      "premier_coup": "Validées du premier coup",
+      "avec_renvoi": "Validées après un renvoi « à refaire »",
+      "annulees": "Visites annulées",
+      "non_tenues": "Rendez-vous passés sans visite",
+      "en_attente_revue": "Terminées, en attente de revue",
+      "delai_lead_planifiee": "Délai Lead → visite planifiée",
+      "delai_planifiee_faite": "Délai Visite planifiée → faite",
+      "delai_faite_validee": "Délai Visite faite → validée",
+      "delai_validee_devis": "Délai Visite validée → devis envoyé"
+    }
+  }
+}
