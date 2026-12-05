@@ -1383,7 +1383,9 @@ describe('ACAL1612 — bande sans taux inventé ; Total qui nomme la simulation'
     expect(texteTotalProduction(4362, 3.6, true, null)).toBe('production au prochain enregistrement');
     expect(texteTotalProduction(0, 3.6, true, null)).toBe('—');
     expect(texteTotalProduction(4362, 3.6, true, { ...(SERVI as object), ...sim } as never)).toBe(
-      `${(5000).toLocaleString('fr-FR')} kWh/an · simulation : ${(5131).toLocaleString('fr-FR')} kWh/an (écart − 3 %)`);
+      `${(5000).toLocaleString('fr-FR')} kWh/an · simulation : ${(5131).toLocaleString('fr-FR')} kWh/an`); // aucun écart servi : aucun écart recalculé
+    expect(texteTotalProduction(4362, 3.6, true, { ...(SERVI as object), simulation: { p50_kwh: 5131, a_jour: true, ecart_pct: 3 } } as never)).toBe(
+      `${(5000).toLocaleString('fr-FR')} kWh/an · simulation : ${(5131).toLocaleString('fr-FR')} kWh/an (écart + 3 %)`); // l'écart servi, son signe
     expect(texteTotalProduction(4362, 3.6, false, sim as never)).toBe(`${(4362).toLocaleString('fr-FR')} kWh/an`); // site public : le texte d'avant
   });
   it('lot 11 — Total ERP : la production servie (au kWc de TOUS les posés) ne compte que la part raccordée de la toiture', () => {
