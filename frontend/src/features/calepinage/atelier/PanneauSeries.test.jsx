@@ -132,6 +132,12 @@ describe('CALX6 — les trois exports sont offerts', () => {
     }
   })
 
+  it('le rappel compte les fichiers réellement offerts (un par ligne), jamais un nombre figé', () => {
+    rendre()
+    const lignes = document.querySelectorAll('[data-testid^="cal-series-ligne-"]').length
+    expect(screen.getByTestId('cal-series-rappel')).toHaveTextContent(`Les ${lignes} fichiers sont produits`)
+  })
+
   it('le clic demande LE fichier au serveur et le remet au navigateur', async () => {
     exportCsv.mockResolvedValue({ data: 'annee;mois;jour\r\n2020;1;15\r\n' })
     rendre()
