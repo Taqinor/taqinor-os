@@ -26,7 +26,7 @@ import {
 function ChampScalaire({ champ, id, valeur, onChange, disabled, erreur }) {
   if (champ.type === 'bool') {
     return (
-      <label htmlFor={id} className="flex min-h-11 items-center gap-2 text-sm">
+      <label htmlFor={id} className="flex min-h-12 items-center gap-2 text-sm">
         <Checkbox
           id={id}
           checked={Boolean(valeur)}
@@ -69,6 +69,11 @@ function ChampScalaire({ champ, id, valeur, onChange, disabled, erreur }) {
     )
   }
   const nombre = champ.type === 'number'
+  // AVIS53 — avertissement doux (jamais bloquant) ; bornes SERVIES seulement.
+  const n = Number(valeur)
+  const inhabituel = nombre && String(valeur ?? '').trim() !== '' && Number.isFinite(n) && (
+    (champ.max_plausible != null && n > champ.max_plausible)
+    || (champ.min_plausible != null && n < champ.min_plausible))
   return (
     <div>
       <Label htmlFor={id}>
@@ -77,6 +82,7 @@ function ChampScalaire({ champ, id, valeur, onChange, disabled, erreur }) {
       <Input
         id={id}
         type={nombre ? 'number' : champ.type === 'date' ? 'date' : 'text'}
+        className={nombre ? 'min-h-12' : undefined}
         step={nombre ? 'any' : undefined}
         inputMode={nombre ? 'decimal' : undefined}
         value={valeur}
@@ -84,6 +90,11 @@ function ChampScalaire({ champ, id, valeur, onChange, disabled, erreur }) {
         aria-invalid={erreur ? 'true' : undefined}
         onChange={(e) => onChange(e.target.value)}
       />
+      {inhabituel && (
+        <p className="mt-1 text-xs text-warning">
+          Valeur inhabituelle — vérifiez : {valeur}{champ.unite ? ` ${champ.unite}` : ''}
+        </p>
+      )}
       {erreur && <p role="alert" className="mt-1 text-xs text-destructive">{erreur}</p>}
     </div>
   )
@@ -125,9 +136,10 @@ function NonReleve({ id, motif, onChange, disabled, erreur }) {
 
 export default function VisiteMesuresForm({
   visiteId, categorie, libelle, valeurs, onSaved, lectureSeule, gabarit, nonReleves, declare,
-  baseUpdatedAt,
+  baseUpdatedAt, bornes,
 }) {
-  const schema = schemaMesures(categorie, gabarit)
+  const schema = schemaMesures(categorie, gabarit).map(
+    (c) => (bornes?.[c.key] ? { ...c, ...bornes[c.key] } : c))
   const ci = gabarit === GABARIT_CI
   const [form, setForm] = useState(() => formDepuisValeurs(schema, valeurs))
   const [nr, setNr] = useState(() => (ci ? nonRelevesDeCategorie(nonReleves, categorie) : {}))

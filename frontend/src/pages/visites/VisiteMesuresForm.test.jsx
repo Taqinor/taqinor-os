@@ -219,3 +219,37 @@ describe('VisiteMesuresForm — AVIS51 (relire la file au montage)', () => {
     expect(await screen.findByRole('button', { name: /Réessayer/ })).toBeInTheDocument()
   })
 })
+
+// AVIS53 — avertir sans bloquer ; bornes lues de la déclaration servie, jamais inventées.
+describe('VisiteMesuresForm — AVIS53 (valeur peu plausible)', () => {
+  const BORNES = { calibre_disjoncteur_a: { max_plausible: 630 } }
+
+  it('4040 A : avertissement doux sous le champ, et l’enregistrement part quand même', async () => {
+    patchVisiteMesures.mockResolvedValue({ data: {} })
+    const user = userEvent.setup()
+    render(
+      <VisiteMesuresForm visiteId={7} categorie="tableau" libelle="Tableau" valeurs={{}} bornes={BORNES} onSaved={() => {}} />,
+    )
+    await user.type(screen.getByLabelText(/Calibre du disjoncteur principal/i), '4040')
+    expect(screen.getByText(/Valeur inhabituelle — vérifiez : 4040 A/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /enregistrer les mesures/i }))
+    await vi.waitFor(() => expect(patchVisiteMesures).toHaveBeenCalled())
+  })
+
+  it('sans borne servie : aucune alerte (jamais une borne inventée)', async () => {
+    const user = userEvent.setup()
+    render(
+      <VisiteMesuresForm visiteId={7} categorie="tableau" libelle="Tableau" valeurs={{}} onSaved={() => {}} />,
+    )
+    await user.type(screen.getByLabelText(/Calibre du disjoncteur principal/i), '4040')
+    expect(screen.queryByText(/Valeur inhabituelle/)).not.toBeInTheDocument()
+  })
+
+  it('champ numérique et case « Toit plat » : cible tactile ≥ 48 px (min-h-12)', () => {
+    render(
+      <VisiteMesuresForm visiteId={7} categorie="toiture" libelle="Toiture" valeurs={{}} onSaved={() => {}} />,
+    )
+    expect(screen.getByLabelText(/Longueur de la zone utile/i).className).toMatch(/min-h-12/)
+    expect(screen.getByLabelText(/Toit plat/i).closest('label').className).toMatch(/min-h-12/)
+  })
+})
