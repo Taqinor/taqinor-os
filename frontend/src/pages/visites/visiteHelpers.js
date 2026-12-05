@@ -68,7 +68,7 @@ export const MESURES_SCHEMA = {
   local_onduleur: [
     { key: 'largeur_mur_cm', label: 'Largeur du mur libre', unite: 'cm', type: 'number' },
     { key: 'hauteur_mur_cm', label: 'Hauteur du mur libre', unite: 'cm', type: 'number' },
-    { key: 'profondeur_degagement_cm', label: 'Profondeur de dégagement', unite: 'cm', type: 'number' },
+    { key: 'profondeur_degagement_cm', label: 'Profondeur de dégagement devant le mur', unite: 'cm', type: 'number' },
     { key: 'distance_tableau_m', label: 'Distance au tableau électrique', unite: 'm', type: 'number' },
     { key: 'local_abrite', label: 'Local abrité', unite: '', type: 'tribool' },
     { key: 'local_ventile', label: 'Local ventilé', unite: '', type: 'tribool' },
@@ -723,6 +723,15 @@ export const MESURES_SCHEMA_CI = {
 export function schemaMesures(categorie, gabarit) {
   if (gabarit === GABARIT_CI && MESURES_SCHEMA_CI[categorie]) return MESURES_SCHEMA_CI[categorie]
   return MESURES_SCHEMA[categorie] ?? []
+}
+
+// E8 (T2) — libellés SERVIS d'une catégorie de checklist (champs: [{code, libelle}]), {} si le serveur n'en sert pas.
+export function libellesServis(categorieChecklist) {
+  const out = {}
+  for (const ch of categorieChecklist?.champs ?? []) {
+    if (ch?.code && ch?.libelle) out[ch.code] = ch.libelle
+  }
+  return out
 }
 
 // CIQ601 — motifs FERMÉS de « non relevé » (contrat `non_releves_motifs`) et

@@ -238,6 +238,24 @@ describe('VisiteMesuresForm — AVIS51 (relire la file au montage)', () => {
   })
 })
 
+describe('VisiteMesuresForm — libellé servi (T2/E8)', () => {
+  it('prend le libellé SERVI (checklist[].champs[].libelle), unité comprise, sans la doubler ; repli local sinon', () => {
+    const { unmount } = render(
+      <VisiteMesuresForm
+        visiteId={49} categorie="local_onduleur" libelle="Emplacement onduleur" valeurs={{}} onSaved={() => {}}
+        libelles={{ profondeur_degagement_cm: 'Profondeur de dégagement devant le mur (cm)' }}
+      />,
+    )
+    expect(screen.getByLabelText('Profondeur de dégagement devant le mur (cm)')).toBeInTheDocument()
+    expect(screen.queryByLabelText(/devant le mur \(cm\) \(cm\)/)).not.toBeInTheDocument()
+    // un champ sans libellé servi garde le libellé local + son unité
+    expect(screen.getByLabelText('Largeur du mur libre (cm)')).toBeInTheDocument()
+    unmount()
+    render(<VisiteMesuresForm visiteId={49} categorie="local_onduleur" libelle="Emplacement onduleur" valeurs={{}} onSaved={() => {}} />)
+    expect(screen.getByLabelText('Profondeur de dégagement devant le mur (cm)')).toBeInTheDocument()
+  })
+})
+
 // AVIS53 — avertir sans bloquer ; bornes lues de la déclaration servie, jamais inventées.
 describe('VisiteMesuresForm — AVIS53 (valeur peu plausible)', () => {
   const BORNES = { calibre_disjoncteur_a: { max_plausible: 630 } }

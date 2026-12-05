@@ -41,6 +41,7 @@ import {
   ETAT_SLOT_LABEL, ETAT_SLOT_TONE, STATUT_VISITE_LABEL,
   libelleCreneau, etapeTerrain, ligneQualification, geoUrl, mapsUrl,
   finCreneau, heureServeur, schemaMesures, valeurReleve, trierParHeure,
+  libellesServis,
 } from './visiteHelpers'
 import VisiteMesuresForm from './VisiteMesuresForm'
 import VisiteClientDevisPanel from './VisiteClientDevisPanel'
@@ -844,6 +845,7 @@ function VisiteWizard() {
                 gabarit={visite.gabarit}
                 nonReleves={visite._non_releves}
                 declare={visite.declare?.[c.categorie]}
+                libelles={libellesServis(c)}
                 baseUpdatedAt={visite.updated_at}
                 lectureSeule={lectureSeule}
                 onSaved={recharger}
