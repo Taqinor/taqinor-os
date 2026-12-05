@@ -1209,6 +1209,20 @@ describe('Étape Résultats — la conception, et l’écart avec le devis envoy
     expect(screen.queryByRole('button', { name: 'Réviser le devis' })).toBeNull()
   })
 
+  it('devis égal à la conception mais écarté de la simulation de la pose : jamais « même chiffre », « Réviser » offert', async () => {
+    const bloc = SERVI()
+    bloc.devis_envoye.ecart_devis = [LIGNE()]
+    bloc.devis_envoye.production_annuelle_kwh = bloc.production_annuelle_kwh
+    const d = COMPLET()
+    d.production.total.p50_kwh = Math.round(bloc.production_annuelle_kwh * 1.12)
+    servir({ ...d, conception: bloc })
+    rendre()
+    await screen.findByRole('link', { name: bloc.devis_envoye.reference })
+    expect(zone()).toHaveAttribute('data-chiffre', 'deux')
+    expect(zone()).not.toHaveTextContent('porte le même chiffre')
+    expect(screen.getByRole('button', { name: 'Réviser le devis' })).toBeInTheDocument()
+  })
+
   /* T4-X5-001 — la production de la conception est celle de SA taille (`chiffrage.kwc` du design-context, le même
      lecteur que la bande Panneaux et la vue client) : à côté d'une pose d'une autre taille, la ligne nomme les deux. */
   const contexteDeTaille = (kwc, panneaux) => ({
