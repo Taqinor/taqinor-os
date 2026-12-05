@@ -500,10 +500,13 @@ export default function EtapeResultats({
 
   return (
     <div className="cal-res" data-zone="etape-resultats">
-      {data?.conception
-        ? <ProductionDeLaConception bloc={data.conception} pose={data?.pose} simulee={complet}
-          taille={tailleDeLaConception(contexte.etat === 'ok' ? contexte.donnees : null, data.conception)} />
-        : <ProductionDuDevis bloc={blocDuDevis(data)} p50={complet ? total?.p50_kwh : null} incomplet={incomplet} />}
+      {data?.pose?.total_modules === 0
+        // Aucun panneau posé : aucune production n'est dite (ni celle de la conception du lead, ni celle d'un devis).
+        ? <p className="cal-res-carte" data-zone="production-sans-panneau">Posez des panneaux pour voir la production.</p>
+        : data?.conception
+          ? <ProductionDeLaConception bloc={data.conception} pose={data?.pose} simulee={complet}
+            taille={tailleDeLaConception(contexte.etat === 'ok' ? contexte.donnees : null, data.conception)} />
+          : <ProductionDuDevis bloc={blocDuDevis(data)} p50={complet ? total?.p50_kwh : null} incomplet={incomplet} />}
       <DevisAnnonce ecart={data?.ecart_devis} complet={complet} />
       {simule && <PanneauxNonRaccordes data={data} />}
       {complet && <ProductionNulle data={data} />}
