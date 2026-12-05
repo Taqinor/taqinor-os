@@ -18,6 +18,9 @@ import PageHeader from '../../components/layout/PageHeader'
 import { Button, Card, Badge, Spinner, EmptyState } from '../../ui'
 import { toast } from '../../ui/confirm'
 import { STATUT_VISITE_LABEL, geoUrl, mapsUrl, heureServeur } from './visiteHelpers'
+import {
+  installerVidageAuPremierPlan, pointerJalon, positionAppareil,
+} from '../../features/visites/visitesOffline'
 
 export default function MaJourneePage() {
   const navigate = useNavigate()
@@ -36,8 +39,15 @@ export default function MaJourneePage() {
       .finally(() => setLoading(false))
   }, [])
 
+  // AVIS20 — jalons pointés hors réseau, par visite : `{route, arrivee}` = clé
+  // de l'op en file (l'heure reste celle du serveur, jamais inventée).
+  const [jalonsLocaux, setJalonsLocaux] = useState({})
+
   // eslint-disable-next-line react-hooks/set-state-in-effect -- chargement initial au montage (D-ENF22)
   useEffect(() => { load() }, [load])
+  // AVIS20 — la file se vide au retour au premier plan (iPhone : aucune synchro
+  // d'arrière-plan) et au retour du réseau.
+  useEffect(() => installerVidageAuPremierPlan(), [])
 
   // Remplace la visite par l'agrégat renvoyé par l'action (leçon #96 : toutes
   // les actions mutantes renvoient l'agrégat complet) — on ne devine pas
@@ -54,13 +64,21 @@ export default function MaJourneePage() {
     } : j))
   }
 
+  // AVIS20 — un jalon pointé HORS RÉSEAU part en file : l'écran avance (sans
+  // inventer d'heure : seul le serveur horodate) et le dit.
   const progresser = async (visite, etape) => {
     setEnVol(visite.id)
     try {
-      const res = etape === 'route'
-        ? await visitesApi.demarrerRouteVisite(visite.id)
-        : await visitesApi.arriverVisite(visite.id)
-      appliquer(visite.id, res.data)
+      const gps = await positionAppareil()
+      const res = await pointerJalon(
+        visite.id, etape === 'route' ? 'demarrer_route' : 'arriver', gps)
+      if (res.queued) {
+        setJalonsLocaux((j) => ({
+          ...j, [visite.id]: { ...(j[visite.id] || {}), [etape]: res.clientOpId },
+        }))
+      } else {
+        appliquer(visite.id, res.data)
+      }
     } catch {
       toast.error(etape === 'route'
         ? 'Impossible d’enregistrer le départ.'
@@ -108,6 +126,9 @@ export default function MaJourneePage() {
                 const maps = mapsUrl(v.gps_lat, v.gps_lng)
                 const heureRoute = heureServeur(v.en_route_le)
                 const heureArrivee = heureServeur(v.arrivee_le)
+                const local = jalonsLocaux[v.id] || {}
+                const enRoute = !!(v.en_route_le || local.route)
+                const arrive = !!(v.arrivee_le || local.arrivee)
                 return (
                   <li key={v.id}>
                     <Card className="space-y-3 p-3">
@@ -141,7 +162,7 @@ export default function MaJourneePage() {
                       )}
 
                       <div className="flex flex-wrap items-center gap-2">
-                        {!v.en_route_le && (
+                        {!enRoute && !arrive && (
                           <Button
                             type="button"
                             className="min-h-11 flex-1"
@@ -151,7 +172,7 @@ export default function MaJourneePage() {
                             En route
                           </Button>
                         )}
-                        {v.en_route_le && !v.arrivee_le && (
+                        {enRoute && !arrive && (
                           <Button
                             type="button"
                             className="min-h-11 flex-1"
@@ -163,7 +184,7 @@ export default function MaJourneePage() {
                         )}
                         <Button
                           type="button"
-                          variant={v.arrivee_le ? 'default' : 'outline'}
+                          variant={arrive ? 'default' : 'outline'}
                           className="min-h-11 flex-1"
                           onClick={() => navigate(`/visites/${v.id}`)}
                         >

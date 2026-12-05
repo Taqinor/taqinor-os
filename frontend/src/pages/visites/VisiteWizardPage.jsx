@@ -17,7 +17,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import visitesApi from '../../api/visitesApi'
-import { envoyerPhotoVisite } from '../../features/visites/visitesOffline'
+import {
+  envoyerPhotoVisite, enregistrerRetourTerrain, installerVidageAuPremierPlan,
+  terminerVisite as terminerVisiteFile,
+} from '../../features/visites/visitesOffline'
 import PageHeader from '../../components/layout/PageHeader'
 import CameraCapture from '../../features/pwa/CameraCapture'
 import {
@@ -168,6 +171,10 @@ export default function VisiteWizardPage() {
   // et la saisie locale restent ; « introuvable » = premier chargement raté.
   const [pasAJour, setPasAJour] = useState(false)
   const visiteRef = useRef(null)
+  // AVIS20 — « Terminer » mis en file hors réseau : clé de l'op (la visite est
+  // terminée SUR L'APPAREIL ; le serveur l'appliquera au rejeu).
+  const [termineeEnFile, setTermineeEnFile] = useState(null)
+  const [qualifEnFile, setQualifEnFile] = useState(null)
 
   const recharger = useCallback(() => {
     visitesApi.getVisite(id)
@@ -188,10 +195,19 @@ export default function VisiteWizardPage() {
 
   useEffect(() => { recharger() }, [recharger])
 
+  // AVIS20 — la file se vide au retour au premier plan / du réseau.
+  useEffect(() => installerVidageAuPremierPlan(), [])
+
+  // AVIS20 — hors réseau, le retour terrain part en file (même ordre que les
+  // autres gestes) ; l'écran garde le texte tapé.
   const enregistrerRetour = async () => {
     if ((retour ?? '') === (visite.retour_terrain ?? '')) return
-    const res = await visitesApi.updateVisite(id, { retour_terrain: retour })
-    setVisite((v) => ({ ...v, retour_terrain: res.data.retour_terrain }))
+    const res = await enregistrerRetourTerrain(id, retour)
+    if (res.queued) {
+      setVisite((v) => ({ ...v, retour_terrain: retour }))
+    } else {
+      setVisite((v) => ({ ...v, retour_terrain: res.data.retour_terrain }))
+    }
   }
 
   const terminer = async () => {
@@ -199,7 +215,7 @@ export default function VisiteWizardPage() {
     // dans terminer/), mais le retour vers l'historique du lead part ICI :
     // premier clic sans elle → on arrête et on propose de l'enregistrer ;
     // le bouton devient « Terminer sans qualification » pour le clic assumé.
-    if (!visite.qualification && !sansQualifAssume) {
+    if (!visite.qualification && !qualifEnFile && !sansQualifAssume) {
       setSansQualifAssume(true)
       toast.message('Qualification non enregistrée — enregistrez-la '
         + 'ci-dessus, ou confirmez « Terminer sans qualification ».')
@@ -208,9 +224,14 @@ export default function VisiteWizardPage() {
     setTerminant(true)
     try {
       await enregistrerRetour()
-      const res = await visitesApi.terminerVisite(id)
-      setVisite(res.data)
-      toast.success('Visite terminée — envoyée au bureau d’études.')
+      const res = await terminerVisiteFile(id)
+      if (res.queued) {
+        setTermineeEnFile(res.clientOpId)
+        toast.success('Visite terminée sur l’appareil — elle partira au bureau d’études au retour du réseau.')
+      } else {
+        setVisite(res.data)
+        toast.success('Visite terminée — envoyée au bureau d’études.')
+      }
     } catch (err) {
       const data = err?.response?.data
       if (data?.manquants) {
@@ -329,10 +350,24 @@ export default function VisiteWizardPage() {
         visiteId={id}
         qualification={visite.qualification}
         lectureSeule={lectureSeule}
-        onSaved={() => { setSansQualifAssume(false); recharger() }}
+        onSaved={(_data, meta) => {
+          setSansQualifAssume(false)
+          // AVIS20 — qualification en file : comptée comme faite sur l'appareil.
+          if (meta?.queued) setQualifEnFile(meta.clientOpId)
+          recharger()
+        }}
       />
 
-      {!lectureSeule && (
+      {!lectureSeule && termineeEnFile && (
+        <div
+          role="status"
+          className="fixed inset-x-0 bottom-0 z-[var(--z-sticky-raised)] border-t border-border bg-background p-3 text-sm"
+          data-testid="visite-terminee-en-file"
+        >
+          Visite terminée sur l’appareil — elle partira au bureau d’études au retour du réseau.
+        </div>
+      )}
+      {!lectureSeule && !termineeEnFile && (
         // Rejeu CSV11 (390 px) : la barre d'onglets de l'app (`--z-sticky`) peinte
         // par-dessus avalait « Terminer la visite » — l'action prime (même cran
         // que `.gen-actions-sticky`, MB6).
@@ -347,7 +382,7 @@ export default function VisiteWizardPage() {
           >
             {(() => {
               if (!visite.completude?.complet) return 'Il manque des éléments'
-              if (!visite.qualification && sansQualifAssume) {
+              if (!visite.qualification && !qualifEnFile && sansQualifAssume) {
                 return 'Terminer sans qualification'
               }
               return 'Terminer la visite'

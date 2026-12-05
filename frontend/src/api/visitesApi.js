@@ -95,8 +95,10 @@ const visitesApi = {
   // VTA6 — progression terrain. Horodatage SERVEUR (`en_route_le`/`arrivee_le`
   // de l'agrégat), idempotentes, réservées à l'assigné : l'écran n'invente
   // JAMAIS l'heure localement, il réaffiche celle que le serveur renvoie.
-  demarrerRouteVisite: (id) => api.post(`/visites/visites/${id}/demarrer-route/`),
-  arriverVisite: (id) => api.post(`/visites/visites/${id}/arriver/`),
+  // AVIS20 — corps FACULTATIF `{gps: {lat, lng, precision_m}}` quand l'appareil
+  // donne une position (le serveur l'ignore tant qu'il ne le lit pas).
+  demarrerRouteVisite: (id, corps) => api.post(`/visites/visites/${id}/demarrer-route/`, corps),
+  arriverVisite: (id, corps) => api.post(`/visites/visites/${id}/arriver/`, corps),
 }
 
 export default visitesApi
