@@ -66,8 +66,6 @@ la LISTE PLATE des postes saisis (D-CALX 11).
 """
 from __future__ import annotations
 
-import copy
-
 from apps.calepinage.services import etapes as _etapes
 from apps.calepinage.services import orientation as _orientation
 from apps.calepinage.services.pvgis_serie import (
@@ -147,10 +145,6 @@ ETAPES_ONDULEUR = ('mppt', 'onduleur', 'ecretage', 'ohmique_ac',
                    'transformateur')
 ETAPES_SITE = ('auxiliaires', 'indisponibilite')
 PHASES = {'pan': ETAPES_PAN, 'onduleur': ETAPES_ONDULEUR, 'site': ETAPES_SITE}
-
-#: Lot 21 — les étapes AVANT l'accès module : aucune ne lit le module simulé
-#: (preuve dans ``prefixe_commun``), elles se jouent donc UNE fois par pan.
-ETAPES_PREFIXE_COMMUN = ORDRE_ETAPES[:ORDRE_ETAPES.index('acces_module')]
 
 #: ACAL53 — les étapes d'OMBRAGE d'un pan : leur perte cumulée est la
 #: ``perte_ombrage_pct`` publiée par pan dans ``resultat['ombrage']``.
@@ -450,8 +444,6 @@ __all__ = ['ORDRE_ETAPES', 'LIBELLES', 'CLES_ETAPE_PUBLIEE',
            'bloc_serie_horaire',
            # ACAL143 — la perte d'ombrage d'une cascade servie.
            'perte_ombrage_de_la_cascade',
-           # Lot 21 — le préfixe commun aux modules d'un pan.
-           'ETAPES_PREFIXE_COMMUN', 'prefixe_commun',
            'ChaineInvalide', 'appliquer_chaine']
 
 
@@ -482,7 +474,7 @@ class MeteoIndecise(ValueError):
 
 
 def appliquer_chaine(serie, contexte=None, resultat=None, *, phase=None,
-                     omettre=None, prefixe=None):
+                     omettre=None, jusqu_a=None, prefixe=None):
     """Parcourt ``ORDRE_ETAPES`` et rend ``(serie, cascade)``.
 
     ACAL53 — ``phase`` (``'pan'`` | ``'onduleur'`` | ``'site'``) ne parcourt
@@ -493,10 +485,20 @@ def appliquer_chaine(serie, contexte=None, resultat=None, *, phase=None,
     horizon, inter-rangées et accès module. Les phases ``onduleur`` et
     ``site`` reçoivent une série DÉJÀ ré-indexée. ``omettre`` (``{étape:
     motif}``) omet une étape en publiant son motif (l'écrêtage sans table
-    d'affectation). ``phase=None`` : toute la chaîne, inchangée. Lot 21 —
-    ``prefixe`` (rendu par :func:`prefixe_commun` sur un contexte ÉCRIT de
-    la même façon) reprend la chaîne entière à l'accès module ; ``serie``
-    est alors ignorée.
+    d'affectation). ``phase=None`` : toute la chaîne, inchangée.
+
+    Lot 21 — ``jusqu_a`` (un nom d'étape, chaîne entière seulement) arrête
+    la chaîne AVANT cette étape et rend ``(serie, etat)`` : l'état
+    ``(courante, premiere, dernier_connu, appliquees, irradiation, publiees)``
+    au lieu de la cascade. ``prefixe`` reprend un tel état (``publiees``
+    RECOPIÉE par l'appelant, la reprise y ajoute ses étapes) sur un contexte
+    écrit comme le préfixe l'a écrit ; ``serie`` est alors ignorée. Preuve
+    que les étapes avant l'accès module (préambule, horizon, ombrage proche)
+    ne lisent rien du module simulé : seule ``acces_module`` lit
+    ``CLE_ACCES_REDUIT`` ; l'exclusivité d'``ombrage_proche`` ne lit de
+    l'accès que sa méthode et ses hypothèses (``refus_de_methode``) ;
+    horizon lit ``meteo``, ``horizon``, ``site`` et les réglages ; le
+    préambule lit la série, ``meteo`` et ``site``.
 
     Args:
         serie: le document horaire de CALX142 — ``{points, pas_minutes,
@@ -528,71 +530,9 @@ def appliquer_chaine(serie, contexte=None, resultat=None, *, phase=None,
                              etape=str(phase))
     etapes = PHASES[phase] if phase is not None else ORDRE_ETAPES
     omettre = omettre if isinstance(omettre, dict) else {}
-    if prefixe is not None:
-        # Lot 21 — reprise APRÈS le préfixe commun (``prefixe_commun``).
-        if phase is not None or omettre:
-            raise ChaineInvalide(
-                'Un préfixe commun ne se reprend que sur la chaîne entière, '
-                'sans étape omise par l\'appelant.', etape='prefixe')
-        etat = _reprendre(prefixe)
-        etapes = etapes[len(ETAPES_PREFIXE_COMMUN):]
-    else:
-        etat = _ouvrir(serie, contexte, phase)
-    _parcourir(etapes, contexte, omettre, etat)
-    courante = etat['courante']
-    publiees = etat['publiees']
-    cascade = {
-        'etapes': publiees,
-        'ordre': [etape['etape'] for etape in publiees],
-        'total_pct': _total_pct(etat['premiere'], etat['dernier_connu'],
-                                etat['appliquees']),
-        'postes_non_sources': _postes_non_sources(contexte),
-        'hash_entree': contexte.get('hash_entree'),
-        # ACAL49 — les étapes OMISES de cette chaîne, dans l'ordre.
-        'etapes_omises': [etape['etape'] for etape in publiees
-                          if etape['motif_omission']],
-        # ACAL128 — Σ G(i) × Δt de la série d'ENTRÉE (kWh/m², fenêtre
-        # entière, comme les kWh de la cascade) ; ``None`` pour les phases
-        # onduleur et site, qui ne reçoivent plus d'irradiance.
-        'irradiation_incidente_kwh_m2': etat['irradiation_incidente'],
-    }
-    if isinstance(resultat, dict):
-        _publier(resultat, courante, contexte, cascade)
-    return courante, cascade
-
-
-def prefixe_commun(serie, contexte):
-    """Lot 21 — joue UNE fois le préambule et ``ETAPES_PREFIXE_COMMUN``.
-
-    La simulation module par module (CALX182) rejouait la chaîne entière
-    pour chaque accès solaire distinct d'un pan ; or rien AVANT l'étape
-    « accès module » ne lit le module simulé (``CLE_ACCES_REDUIT``) : le
-    préambule lit la série, ``meteo`` et ``site`` ; ``horizon`` lit
-    ``meteo``, ``horizon``, ``site`` et les réglages ; ``ombrage_proche``
-    lit ``ombrage``, le pan et ``site``, et son exclusivité ne lit de
-    l'accès du module que sa méthode et ses hypothèses (``refus_de_methode``),
-    jamais ses valeurs. Ce préfixe est donc le même pour tous les modules
-    d'un pan : il est calculé une fois, sur ``contexte`` (qu'il ÉCRIT comme
-    la chaîne entière l'aurait écrit), et chaque module reprend la chaîne à
-    l'accès module par ``appliquer_chaine(…, prefixe=…)``. Chiffres, ordre
-    des étapes et arrondis restent ceux de la chaîne entière.
-    """
-    contexte = contexte if isinstance(contexte, dict) else {}
-    etat = _ouvrir(serie, contexte, None)
-    _parcourir(ETAPES_PREFIXE_COMMUN, contexte, {}, etat)
-    return etat
-
-
-def _reprendre(prefixe):
-    """L'état du préfixe, recopié : chaque reprise publie SA cascade."""
-    etat = dict(prefixe)
-    etat['publiees'] = copy.deepcopy(prefixe['publiees'])
-    return etat
-
-
-def _ouvrir(serie, contexte, phase):
-    """Le préambule de la chaîne : l'état avant la première étape."""
-    if phase in (None, 'pan'):
+    # Lot 21 — un ``prefixe`` (l'état rendu par ``jusqu_a``) reprend la chaîne
+    # là où il s'est arrêté, SANS rejouer le préambule déjà joué pour le pan.
+    if prefixe is None and phase in (None, 'pan'):
         if phase == 'pan' and 'heure' not in (contexte.get('meteo') or {}):
             raise ChaineInvalide(
                 'Chaîne de pan sans « meteo.heure » : la météo doit être '
@@ -609,21 +549,15 @@ def _ouvrir(serie, contexte, phase):
         irradiation_incidente = irradiation_kwh_m2(serie)
         # ACAL451 — la même lecture, mois par mois (publiée par la production).
         contexte[_irr.CLE_IRRADIATION_MENSUELLE] = _irr.par_mois(serie)
-    else:
+    elif prefixe is None:
         _installer_meteo_partagee(contexte)
         irradiation_incidente = None
-    premiere = _arrondi(_etapes.energie_kwh(serie))
-    return {'courante': serie, 'premiere': premiere, 'dernier_connu': premiere,
-            'publiees': [], 'appliquees': 0,
-            'irradiation_incidente': irradiation_incidente}
-
-
-def _parcourir(etapes, contexte, omettre, etat):
-    """La boucle des étapes, reprise là où ``etat`` s'est arrêté."""
-    courante = etat['courante']
-    dernier_connu = etat['dernier_connu']
-    publiees = etat['publiees']
-    appliquees = etat['appliquees']
+    if prefixe is None:
+        premiere = _arrondi(_etapes.energie_kwh(serie))
+        prefixe = (serie, premiere, premiere, 0, irradiation_incidente, [])
+    (courante, premiere, dernier_connu, appliquees, irradiation_incidente,
+     publiees) = prefixe
+    etapes = etapes[len(publiees):etapes.index(jusqu_a) if jusqu_a else None]
 
     for nom in etapes:
         rang = ORDRE_ETAPES.index(nom) + 1
@@ -657,8 +591,25 @@ def _parcourir(etapes, contexte, omettre, etat):
         if kwh_apres is not None:
             dernier_connu = kwh_apres
 
-    etat.update(courante=courante, dernier_connu=dernier_connu,
-                appliquees=appliquees)
+    cascade = {
+        'etapes': publiees,
+        'ordre': [etape['etape'] for etape in publiees],
+        'total_pct': _total_pct(premiere, dernier_connu, appliquees),
+        'postes_non_sources': _postes_non_sources(contexte),
+        'hash_entree': contexte.get('hash_entree'),
+        # ACAL49 — les étapes OMISES de cette chaîne, dans l'ordre.
+        'etapes_omises': [etape['etape'] for etape in publiees
+                          if etape['motif_omission']],
+        # ACAL128 — Σ G(i) × Δt de la série d'ENTRÉE (kWh/m², fenêtre
+        # entière, comme les kWh de la cascade) ; ``None`` pour les phases
+        # onduleur et site, qui ne reçoivent plus d'irradiance.
+        'irradiation_incidente_kwh_m2': irradiation_incidente,
+    }
+    if isinstance(resultat, dict):
+        _publier(resultat, courante, contexte, cascade)
+    return courante, (cascade if not jusqu_a else (
+        courante, premiere, dernier_connu, appliquees, irradiation_incidente,
+        publiees))
 
 
 # ── CALX154 — le bloc ``resultat['meteo']`` ─────────────────────────────

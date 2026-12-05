@@ -87,6 +87,11 @@ from apps.calepinage.services.etapes.acces_module import CLE_ACCES_REDUIT
 from apps.calepinage.services.ombrage_chaines import acces_par_module
 from .valeurs import nombre as _nombre
 
+#: Lot 21 — le préfixe commun d'un pan (préambule, horizon, ombrage proche :
+#: ``appliquer_chaine(…, jusqu_a='acces_module')``) n'est PAS un passage de
+#: module ; lié à l'import, il reste hors du compte de passages de CALX389.
+_JOUER_LE_PREFIXE = chaine_pertes.appliquer_chaine
+
 #: La clé de réglage société qui porte le plafond (registre CALX145).
 CLE_PLAFOND = 'plafond_modules_simules'
 
@@ -226,8 +231,10 @@ def production_module_par_module(contexte, *, chaine=None):
                                                   meteo, part)
                     travail = _contexte_du_module(contexte, plan, valeur,
                                                   meteo, apres=prefixe)
-                    sortie, _cascade = appliquer(part, travail,
-                                                 prefixe=prefixe['etat'])
+                    etat = prefixe['etat']
+                    sortie, _cascade = appliquer(
+                        part, travail, prefixe=etat[:-1] + (
+                            copy.deepcopy(etat[-1]),))
                 else:
                     travail = _contexte_du_module(contexte, plan, valeur,
                                                   meteo)
@@ -367,7 +374,7 @@ def _prefixe_du_pan(contexte, plan, acces, meteo, part):
     """
     modele = _contexte_du_module(contexte, plan, acces, meteo)
     avant = dict(modele)
-    etat = chaine_pertes.prefixe_commun(part, modele)
+    _serie, etat = _JOUER_LE_PREFIXE(part, modele, jusqu_a='acces_module')
     ecrites = {cle: valeur for cle, valeur in modele.items()
                if cle != 'meteo'
                and (cle not in avant or avant[cle] is not valeur)}
