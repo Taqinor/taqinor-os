@@ -69,7 +69,7 @@ Historique des points précédents : `etat-archive.md`. Vague 1 (AVIS1-43) merg�
   diff serveur (opus, ou Fable cas a si ≥ 40 tâches pliées), PR prête + `gh pr merge --auto --merge`, release claims.
 - Instrument : pour le servir sur une nouvelle tête, `git -C .claude/worktrees/visites-instr merge --ff-only
   origin/<branche>` puis `npm run build` (front) — jamais pendant qu'un relecteur s'en sert ; rejouer `controle.sh`.
-- **13:40 UTC — relecteurs finis** : F2 24 constats (S2 3 : planning « Visite #60 » sans client ni ville, lecture en
+- **~12:45 UTC — relecteurs finis** : F2 24 constats (S2 3 : planning « Visite #60 » sans client ni ville, lecture en
   échec affichée « aucune visite à revoir », notes du technicien absentes à la revue ; K13 5/6, chantier non vérifié ;
   planifier depuis le lead 5 gestes > 4), S1 18 (S2 1 : mesures perdues en quittant sans « Enregistrer » ; « Arrivé »
   aussi sous la barre du bas ; manquants non touchables ; « Vérifier » sans les valeurs ; visite planifiée affichée
@@ -77,7 +77,7 @@ Historique des points précédents : `etat-archive.md`. Vague 1 (AVIS1-43) merg�
   contraste secondaire 5,1-5,8:1, 7-9 tailles de texte, cibles 44 px, liens or 1,89:1). Script de mesure DOM
   réutilisable : `scratchpad/T1/B1/mesures.js`. En vol : `B2` (bureau beauté clair+sombre), consolidation T1-a.
   Ensuite : consolidation T1-b (F2, S1, B1, B2) — ids après ceux de T1-a.
-- **14:10 UTC — consolidation T1-a faite** (`T1/consolidation-a.md`, commit plans `2e6c5d45e` sur dev-visites-l5-t1) :
+- **~13:05 UTC — consolidation T1-a faite** (`T1/consolidation-a.md`, commit plans `2e6c5d45e` sur dev-visites-l5-t1) :
   26 vus, 24 retenus (S1 1, S2 11, S3 9, S4 3), 2 écartés `ecarte-faux` (AVIS3 : forme courte servie à `resume/`, le
   `?bidon=1` → 200 vient de `API_QUERY_PARAMS_STRICT=0` de l'instrument ; AVIS5 : 409 voulu par api-fuzz #1601) →
   AVIS3 et AVIS5 à COCHER avec cette note au prochain pli. 7 classes (`classes/K-*.md`). Tâches AVIS47-62 (lead 12,
@@ -88,6 +88,11 @@ Historique des points précédents : `etat-archive.md`. Vague 1 (AVIS1-43) merg�
   `t1-file` (AVIS49, 50, opus) ; À LANCER après le pli de la Lane 0 : `t1-saisie` (AVIS51-54, sonnet, `@after AVIS49`
   → après `t1-file`), `t1-terrain` (AVIS55-59), `t1-pdf` (AVIS61), `t1-accueil` (AVIS62). Relecteur `B2` en vol.
   Puis consolidation T1-b (F2 24, S1 18, B1 11, B2) → tâches AVIS63+.
+- **13:20 UTC** — B2 fini (12 constats, 0 S1-S2 ; 3 paires sur 3 préfèrent la référence ; K6 valider = 3 gestes
+  souris, « Valider » sous la ligne de flottaison). **Lane 0 pliée** dans `dev-visites-l5-t1` (`b784dd5a06` ; AVIS47
+  `bbe0fde288`, AVIS60 `ccb8b9cbd1`, AVIS48 `3a896a3ea4` ; vitest 62 verts, tests Django NON exécutés → CI ; K10
+  consigné dans `contrat.md` de la branche dev). En vol : `t1-file`, `t1-terrain`, `t1-pdf`, `t1-accueil`,
+  consolidation T1-b. À lancer après le pli de `t1-file` : `t1-saisie` (AVIS51-54).
 - Points ouverts (vague 1) : darija des messages non relue par un natif ; « détail du devis » libre imprimé au compte
   rendu ; AVIS24 calque = dernière photo.
 
