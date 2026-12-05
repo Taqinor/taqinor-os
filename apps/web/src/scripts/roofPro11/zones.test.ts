@@ -13,7 +13,7 @@ import { motifPanExistant } from './panExistant'; // ACAL574
 import { ctxDeBase, panDeTest, ptM, rectRing } from './harnaisAtelier'; // ACAL574, ACAL1328
 import { fileURLToPath } from 'node:url';
 import { CHEMINS_TOURNES, CLES_REFUSEES, pivoterSite } from './siteRotation'; // ACAL514
-import { motifPanVerrouille, refuserGestePente } from './panVerrouille'; // ACAL520, ACAL574
+import { memoireCurseur, motifPanVerrouille, poserValeurCurseur, refuserGestePente } from './panVerrouille'; // ACAL520, ACAL574
 import { boutonReporterReglages } from './zones'; // ACAL554
 import {
   EXCLUSION_NATURES,
@@ -920,6 +920,22 @@ describe('ACAL520 — motifPanVerrouille', () => {
     expect(refuserGestePente({ label: 'Pan 1' }, 0, dire, remettre)).toBe(false);
     expect(refuserGestePente(undefined, 0, dire, remettre)).toBe(false);
     expect(dire).not.toHaveBeenCalled(); expect(remettre).not.toHaveBeenCalled();
+  });
+  // Lot 21 — le moteur ramène le curseur à 18 pendant qu'il a le focus : un refus remet 18 (le libellé), pas 25.
+  it('memoireCurseur : après un refus, le curseur reprend la valeur que le moteur a affichée en dernier', () => {
+    const doc = { activeElement: null as unknown };
+    const el = { value: '10', dataset: {} as Record<string, string>, ownerDocument: doc } as unknown as HTMLInputElement; // ce module de test tourne sans DOM
+    const memo = memoireCurseur(el);
+    el.value = '25'; expect(memo.lire()).toBe(25);
+    doc.activeElement = el; // le curseur tient le focus
+    poserValeurCurseur(el, 18); // le curseur tient le focus : non écrit, mais retenu
+    expect(el.value).toBe('25');
+    el.value = '30'; // glissement refusé
+    memo.remettre();
+    expect(el.value).toBe('18');
+    doc.activeElement = null; poserValeurCurseur(el, 12); expect(el.value).toBe('12');
+    el.value = '20'; expect(memo.lire()).toBe(20);
+    el.value = '33'; memo.remettre(); expect(el.value).toBe('20'); // geste accepté puis refusé : la dernière acceptée
   });
 });
 
