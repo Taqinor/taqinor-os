@@ -595,7 +595,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
   // ACAL470 — énergie/panneau de la carte affichée + ce qui tient (lus par `cibleProduction`).
   // R3-04 — aussi la couverture (`pct`) de la tuile affichée ; R2-16 — et `factureInconnue`, pour repeindre la bande « Année 1 ».
   let derniereCarte: (CardData & { factureInconnue: boolean; sourceLabel?: string }) | null = null;
-  let dernierFit = 0;
+  let dernierFit = 0; let maxMemo: { pack: PackResult | null; n: number | null } | null = null;
   let derniereNote: { fit: number; famille: string; motif?: MotifPanVide | null; ecartes?: number; pack?: PackResult | null } | null = null; // R2-13, ACAL1618
   /** ACAL1903 — le maximum que « + » ATTEINT : le gagnant vivant (mêmes verrous, besoin non plafonné) RE-PAVÉ et passé au seuil
    *  d'accès solaire comme au rendu (`paveDuGagnant`, `poseSousSeuil`), sa production écrêtée + dératée comme la carte ; `null` en pente. */
@@ -643,7 +643,9 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
     }
     if (needMinusEl) needMinusEl.disabled = !active || ctx.neededPanels <= 1;
     if (needPlusEl) needPlusEl.disabled = !editable || ctx.neededPanels >= 400;
-    if (!needNoteEl) return;
+    if (!needNoteEl) return; // ACAL1514 — `data-tiennent` = le compte de la carte « Le plus » (re-résolu à chaque nouvelle pose seulement)
+    if (maxMemo?.pack !== pack) maxMemo = { pack, n: pack && ctx.closed && ctx.roofType === 'flat' ? maxSensCarte()?.n ?? null : null };
+    if (maxMemo.n == null) delete needNoteEl.dataset.tiennent; else needNoteEl.dataset.tiennent = String(maxMemo.n);
     if (!active) {
       // CAL37 — trois situations DISTINCTES, jamais la phrase d'une autre : un devis
       // sans ligne panneau (cible vendue de zéro), un calepinage sans cible du tout
@@ -1703,6 +1705,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
       setbacksM: keepSetbacks(), // PV63
       optimisation: choixOptimisation, // CALX114 — l'objectif SAISI, null = celui d'hier
       neededPanelsPose: ctx.neededPanels, // ACAL1918 — même plafond que le tableau « Comparer les poses »
+      moduleWatt: wattPose(), // ACAL1514 — le kWc du tableau suit le module posé, comme matrix.ts::recomputeMatrix
     });
     paintComparison();
     renderMatrixOptimumCard();

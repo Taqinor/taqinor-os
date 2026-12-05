@@ -85,7 +85,7 @@ export const ONGLETS = [
 
   { cle: 'fixation', libelle: 'Fixation', groupe: 'Système', ordre: 195, composant: lazy(() => import('./panneauxAtelier').then((m) => ({ default: m.P_Fixation }))) }, // CALX360
   { cle: 'reprise-visite', libelle: 'Reprise de la visite', groupe: 'Site', ordre: 165, composant: lazy(() => import('./panneauxAtelier').then((m) => ({ default: m.P_RepriseVisite }))) }, // CALX365
-  { cle: 'pose-reelle', libelle: 'Pose réelle', groupe: 'Dossiers', ordre: 186, composant: lazy(() => import('./panneauxAtelier').then((m) => ({ default: m.P_PoseReelle }))) }, // CALX367 (ordre 186 : 185 collisionnait avec « diff-versions » CALX346, fold M5)
+  { cle: 'pose-reelle', libelle: 'Pose réelle', groupe: 'Dossiers', ordre: 186, composant: lazy(() => import('./panneauxChantier').then((m) => ({ default: m.P_PoseReelle }))) }, // CALX367 (ordre 186 : 185 collisionnait avec « diff-versions » CALX346, fold M5)
   { cle: 'projet', libelle: 'Projet', groupe: 'Dossiers', ordre: 270, composant: lazy(() => import('./panneauxAtelier').then((m) => ({ default: m.P_PanneauProjet }))) }, // CALX371
 
   { cle: 'diff-versions', libelle: 'Comparer les versions', groupe: 'Dossiers', ordre: 185, composant: lazy(() => import('./panneauxAtelier').then((m) => ({ default: m.P_DiffVersions }))) }, // CALX346
