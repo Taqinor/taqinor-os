@@ -284,6 +284,10 @@ MESSAGE_VISITE_EFFECTUEE_DERIVEE = (
     '« Visite effectuée » se pose quand la visite technique est terminée : '
     'ouvrez la visite (onglet Visite) au lieu de cocher la case.')
 _SANS_CHANGEMENT = object()
+#: AVIS40 — la date de visite n'a pas pu être reportée sur la fiche.
+MESSAGE_DATE_VISITE_NON_DERIVEE = (
+    'La date de visite n’a pas pu être enregistrée (rendez-vous non mis à '
+    'jour) : rien n’a été modifié, réessayez.')
 
 
 def separer_date_visite(lead, validated_data):
@@ -329,6 +333,13 @@ def rediriger_date_visite(lead, user, date):
             raise ValidationError({'visite_prevue_le': [
                 m for messages in erreurs.values() for m in messages]})
     lead.refresh_from_db(fields=['visite_prevue_le', 'saisies_humaines'])
+    if lead.visite_prevue_le != date:
+        # AVIS40 — la dérivation (best-effort, ``synchroniser_rdv``) a
+        # échoué : la fiche ne porte pas la date demandée. L'échec remonte —
+        # la transaction du PATCH est annulée, jamais un 200 menteur.
+        from rest_framework.exceptions import APIException
+
+        raise APIException(MESSAGE_DATE_VISITE_NON_DERIVEE)
     # AVIS34 — la date vient d'être écrite ET journalisée par la visite
     # (``_ecrire_date_visite``) : le PATCH qui suit (``log_changes``) ne
     # l'écrit pas une seconde fois au chatter.

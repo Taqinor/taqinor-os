@@ -591,11 +591,21 @@ def synchroniser_rdv(visite, user, *, ancienne_date=None):
     paresseux). Appelée après planifier, déplacer, annuler, terminer, et après
     un PATCH du créneau. ``ancienne_date`` : le jour d'avant un déplacement ou
     une annulation (le rendez-vous à retrouver). Best-effort, comme tout retour
-    vers le CRM : le geste sur la visite est déjà acté."""
+    vers le CRM : le geste sur la visite est déjà acté.
+
+    AVIS40 — l'échec est rendu à un POINT DE SAUVEGARDE : les appelants sont
+    en transaction (PATCH du lead, rejeu hors ligne) ; une erreur SQL avalée
+    sans lui laissait la transaction cassée (500 plus loin). Un appelant qui
+    ne peut pas se contenter du best-effort le vérifie lui-même
+    (``apps.crm.visites_rdv.rediriger_date_visite``)."""
+    from django.db import transaction
+
     try:
         from apps.crm.services import deriver_rdv_de_visite
 
-        return deriver_rdv_de_visite(visite, user, ancienne_date=ancienne_date)
+        with transaction.atomic():
+            return deriver_rdv_de_visite(
+                visite, user, ancienne_date=ancienne_date)
     except Exception:  # noqa: BLE001 — best-effort, jamais bloquant (D-ENF22-BLE001)
         logger.warning('AVIS5 : rendez-vous non dérivé (visite #%s)',
                        visite.pk, exc_info=True)

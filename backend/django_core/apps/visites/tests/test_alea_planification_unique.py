@@ -343,6 +343,45 @@ class SourceUniqueRendezVousTests(VisiteTerrainBase):
         self.lead.refresh_from_db()
         self.assertFalse(self.lead.visite_effectuee)
 
+    def test_avis40_derivation_en_echec_pas_de_200_menteur(self):
+        """AVIS40 — la date tapée sur la fiche n'a pas pu être dérivée : la
+        réponse n'est pas 200 et la transaction du PATCH est annulée."""
+        from unittest.mock import patch
+
+        visite_id = self._planifier(self.j3)
+        with patch('apps.crm.services.deriver_rdv_de_visite',
+                   side_effect=RuntimeError('panne')):
+            resp = self.api_admin.patch(
+                f'/api/django/crm/leads/{self.lead.id}/',
+                {'visite_prevue_le': self.j5.isoformat()}, format='json')
+        self.assertNotEqual(resp.status_code, 200, resp.data)
+        self.assertIn('date de visite', str(resp.data))
+        self.lead.refresh_from_db()
+        self.assertEqual(self.lead.visite_prevue_le, self.j3)
+        self.assertEqual(VisiteTerrain.objects.get(pk=visite_id).date_prevue,
+                         self.j3)
+
+    def test_avis40_erreur_sql_rendue_au_point_de_sauvegarde(self):
+        """AVIS40 — une erreur SQL dans la dérivation ne casse plus la
+        transaction de l'appelant : la requête suivante passe."""
+        from unittest.mock import patch
+
+        from django.db import connection
+
+        from apps.visites import services
+
+        visite = VisiteTerrain.objects.get(pk=self._planifier(self.j3))
+
+        def sql_en_echec(*args, **kwargs):
+            with connection.cursor() as curseur:
+                curseur.execute('SELECT * FROM table_inexistante_avis40')
+
+        with patch('apps.crm.services.deriver_rdv_de_visite',
+                   side_effect=sql_en_echec):
+            self.assertIsNone(services.synchroniser_rdv(visite, self.admin))
+        # Sans point de sauvegarde : TransactionManagementError ici.
+        self.assertEqual(VisiteTerrain.objects.filter(pk=visite.pk).count(), 1)
+
     def test_agenda_deplace_la_visite(self):
         visite_id = self._planifier(self.j3)
         rdv = self._rdvs()[0]
