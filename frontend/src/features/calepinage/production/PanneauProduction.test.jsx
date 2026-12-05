@@ -801,6 +801,23 @@ describe("PanneauProduction — Où va l'énergie (ACAL762)", () => {
     expect(flux).toHaveTextContent('Aucune simulation lancée')
   })
 
+  it("ACAL1654 : deux étapes d'un poste de même motif ne le disent qu'une fois", async () => {
+    localStorage.setItem(CLE_EXPERT, '1')
+    calepinageApi.calepinages.diagrammeEnergie.mockResolvedValue({ data: new Blob(['<svg/>']) })
+    const servi = reponseContrat('calepinage', 'calepinage_resultat', 'exemple')
+    const phrase = "L'ombre sur chaque panneau n'est pas encore calculée."
+    servi.data.cascade.postes_lisibles.postes[0] = {
+      ...servi.data.cascade.postes_lisibles.postes[0], statut: 'non_compte', perte_kwh: null,
+      etapes: [{ motif_omission: phrase }, { motif_omission: phrase }],
+    }
+    const code = servi.data.cascade.postes_lisibles.postes[0].poste
+    calepinageApi.calepinages.resultat.mockResolvedValue(servi)
+    rendre()
+    await ouvrir()
+    const ligne = screen.getByTestId(`acal762-flux-${code}`)
+    expect(ligne.textContent.split(phrase)).toHaveLength(2)
+  })
+
   it('un refus 409 du schéma montre son motif et garde la liste', async () => {
     localStorage.setItem(CLE_EXPERT, '1')
     calepinageApi.calepinages.diagrammeEnergie.mockRejectedValue({
