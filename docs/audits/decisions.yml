@@ -6689,3 +6689,25 @@ decisions:
     date: "2026-12-04"
     source: "fondateur, 04/12/2026 ; lot 11 lane pompage. Conséquence pour le code : services/documents inventaire_des_documents et services/rapport (resultat_du_rapport, construire_rapport) servent le rapport d'un pompage sans simulation ; le parcours « prêt à envoyer » ne demande ni onduleur ni simulation à un pompage"
     taches: []
+  - id: D-ACAL-179
+    question: "Quand le texte d'une tâche et la maquette v2 de l'atelier ne disent pas la même chose (en-tête « Étape 4 sur 5 — Les résultats » visible ou non ; hauteur du bouton doré de l'étape Résultats), lequel fait foi ?"
+    options:
+      - cle: maquette
+        texte: "La maquette v2 fait foi : l'en-tête d'étape reste lu par les lecteurs d'écran seulement, le bouton doré garde la taille de la maquette ; le texte des tâches ACAL1727 et ACAL1958 est à lire avec cette décision"
+      - cle: texte_de_la_tache
+        texte: "Le texte de la tâche fait foi : en-tête visible, bouton à la taille écrite"
+    reponse: maquette
+    date: "2026-12-05"
+    source: "fondateur, 05/12/2026 (« garde la maquette pour les deux ») ; constat de la relecture docs/audits/l5-calepinage/lot11/verification-preuves-lot12-k.md"
+    taches: [ACAL1727, ACAL1958]
+  - id: D-ACAL-180
+    question: "Dans l'atelier, « Enregistrer le calepinage » est visible dès l'ouverture d'un calepinage déjà enregistré (34 commandes pour un plafond de 33). Le garder ou le masquer ?"
+    options:
+      - cle: masquer_tant_que_rien_n_a_change
+        texte: "Le bouton n'apparaît qu'au premier vrai changement et disparaît après un enregistrement réussi ; il reste pour un calepinage neuf, un brouillon repris, un enregistrement en échec"
+      - cle: relever_le_plafond
+        texte: "Garder le bouton et relever le plafond à 34"
+    reponse: masquer_tant_que_rien_n_a_change
+    date: "2026-12-05"
+    source: "fondateur, 05/12/2026 (« masque le bouton Enregistrer tant que rien n'a changé »)"
+    taches: [ACAL1661, ACAL1293, ACAL1286]
