@@ -85,7 +85,18 @@ Non retirées dans ce lot :
   `test_niveau_16_haute_tension_nouveaux_devis_seulement` adapté (envoyé / accepté avant non signé :
   ouvert ; signé électroniquement avant : fermé ; signé après : ouvert).
 
-Restent 10 coupures (#2, #3, #4, #7, #8, #9, #10, #11, #12, #13) pour les raisons listées plus haut.
+Lane `lot20/coupures-2` (suite, même procédé) :
+
+- #9 `COUPURE_TOIT_PLAT` — RETIRÉE (`toit_plat_ouvert` → `_ouvert_hors_signature_anterieure`,
+  lecteurs inchangés, docstrings de `geometrie`, `planche`, `artefacts_rendu` mis à jour) ; tests
+  adaptés : `ToitPlatNouveauxRendusTests` (envoyé / accepté avant non signé : ouvert ; signé
+  électroniquement avant : fermé ; planche du PDF idem), `test_acal_orientation_pose::
+  test_annexe_et_planche_concordent_de_part_et_d_autre_de_la_coupure` (cas fermé = signé ; envoyé
+  non signé = pente 0, inclinaison omise), `test_calepinage_options::test_zone_est_ouest_sans_pans_geometry`
+  (signé avant : 180° / 0° ; non signé : inclinaison omise). Golden d'origine raisonné inchangé : aucune
+  de ses fixtures ne porte de calepinage ni de `roof_layout`.
+
+Restent 9 coupures (#2, #3, #4, #7, #8, #10, #11, #12, #13) pour les raisons listées plus haut.
 Non vérifié localement (Django absent de l'hôte) : l'exécution des suites ; la CI tranche, en
 particulier `golden/regles_calcul_origine.json` (raisonné inchangé : fixtures agricole et C&I en
 brouillon, déjà ouvertes ; les deux fixtures acceptées sont résidentielles) et les goldens de

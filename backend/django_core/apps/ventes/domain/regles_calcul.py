@@ -435,14 +435,18 @@ def calcul_corrige(devis) -> bool:
 #: :data:`COUPURE_CHAINES_INEGALES` (prédicat seul, aucun drapeau de rendu) ;
 #: le niveau 15 n'est pas rendu courant. Date À POSER par l'orchestrateur (le
 #: lendemain du déploiement) : un devis envoyé avant garde ce qu'il a reçu.
+#: D-ACAL-194 (fondateur 05/12/2026) : coupure RETIRÉE — tout devis, envoyé
+#: compris, lit la pente d'un toit plat 0 ; la date ne reconnaît plus qu'un
+#: devis SIGNÉ électroniquement avant elle.
 COUPURE_TOIT_PLAT = (2026, 11, 28)
 
 
 def toit_plat_ouvert(devis) -> bool:
     """D-ACAL-149 — ce devis lit-il la pente d'un toit plat comme 0 (et non la
-    valeur du curseur) ? Voir :data:`COUPURE_TOIT_PLAT`."""
-    return _ouvert_aux_nouveaux_rendus(devis, REGLES_POSE_REELLE_2111,
-                                       COUPURE_TOIT_PLAT)
+    valeur du curseur) ? Voir :data:`COUPURE_TOIT_PLAT`.
+    D-ACAL-194 : ouvert à tout devis sauf un signé électroniquement avant."""
+    return _ouvert_hors_signature_anterieure(devis, REGLES_POSE_REELLE_2111,
+                                             COUPURE_TOIT_PLAT)
 
 
 #: Lecteurs en aval (fondateur 24/11/2026, « un produit se reconnaît à son rôle

@@ -307,8 +307,8 @@ def _planche_calepinage(devis):
                                       getattr(devis, 'company', None))
         if calepinage is None:
             return "", ""
-        # D-ACAL-149 — un devis envoyé avant la coupure garde la pente d'un toit
-        # plat qu'il a reçue (la valeur du curseur) ; sinon elle vaut 0.
+        # D-ACAL-149 / D-ACAL-194 — seul un devis SIGNÉ électroniquement avant la date
+        # garde la pente d'un toit plat signée (la valeur du curseur) ; sinon 0.
         toit_plat = toit_plat_ouvert(devis)
         # ACAL92 (D-ACAL-3) — un devis REMPLACÉ (calepinage re-lié à sa
         # remplaçante) se rend de SA conception figée (« Version envoyée »,

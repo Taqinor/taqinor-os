@@ -1365,8 +1365,10 @@ class AnnexeEnvoyeeTests(SimpleTestCase):
         {'label': 'Toit — face ouest', 'kwc': 5.0, 'azimut_deg': 270, 'inclinaison_deg': 10},
         {'label': 'Sud', 'kwc': 6.0, 'azimut_deg': 180, 'inclinaison_deg': 20}]
 
-    def _annexe(self, layout, statut, regles, envoi=None):
-        return co.parametres_site_publics(_devis_annexe(layout, statut, regles, envoi), layout)
+    def _annexe(self, layout, statut, regles, envoi=None, signe=False):
+        devis = _devis_annexe(layout, statut, regles, envoi)
+        devis.signature = object() if signe else None  # ``DevisSignature`` (signé électroniquement)
+        return co.parametres_site_publics(devis, layout)
 
     def test_zone_est_ouest_sans_pans_geometry(self):
         import datetime
@@ -1375,9 +1377,14 @@ class AnnexeEnvoyeeTests(SimpleTestCase):
         avant = datetime.datetime(*COUPURE_TOIT_PLAT) - datetime.timedelta(days=1)
         layout = {'zones': [copy.deepcopy(self.ZONE_EO)]}
         for statut in ('envoye', 'accepte', 'refuse', 'expire'):
-            annexe = self._annexe(layout, statut, 14, envoi=avant)
+            # D-ACAL-194 (05/12/2026) — seul un devis SIGNÉ électroniquement avant la
+            # date garde la lecture d'avant ; non signé, il lit comme un brouillon.
+            annexe = self._annexe(layout, statut, 14, envoi=avant, signe=True)
             self.assertEqual((annexe['orientation_deg'], annexe['inclinaison_deg']),
                              (180.0, 0.0), statut)
+            annexe = self._annexe(layout, statut, 14, envoi=avant)
+            self.assertEqual(annexe['orientation_deg'], 180.0, statut)
+            self.assertNotIn('inclinaison_deg', annexe, statut)
         # D-ACAL-149 — un brouillon aux règles 14 lit le toit plat sans tables
         # (la lecture d'avant ACAL911 les écarte) : aucune inclinaison n'est
         # tirée du curseur, elle est omise ; l'orientation reste celle du toit.

@@ -651,9 +651,10 @@ class ToitPlatNouveauxRendusTests(SimpleTestCase):
     """D-ACAL-149 — la pente d'un toit plat lue 0, NOUVEAUX RENDUS seulement.
     Les instants viennent de la constante : seule sa date épinglée bouge."""
 
-    def _devis(self, statut='envoye', envoi=None, creation=None, regles=1):
+    def _devis(self, statut='envoye', envoi=None, creation=None, regles=1, signe=False):
         from types import SimpleNamespace
-        return SimpleNamespace(statut=statut, date_envoi=envoi,
+        # ``signature`` : la ``DevisSignature`` d'un devis signé électroniquement.
+        return SimpleNamespace(statut=statut, date_envoi=envoi, signature=object() if signe else None,
                                date_creation=creation, regles_calcul=regles)
 
     def _instants(self):
@@ -673,14 +674,20 @@ class ToitPlatNouveauxRendusTests(SimpleTestCase):
         self.assertTrue(toit_plat_ouvert(self._devis(statut='brouillon')))
         self.assertTrue(toit_plat_ouvert(self._devis(envoi=jour)))
         self.assertTrue(toit_plat_ouvert(self._devis(envoi=veille, regles=15)))
-        self.assertFalse(toit_plat_ouvert(self._devis(envoi=veille)))
+        # D-ACAL-194 (05/12/2026) — coupure retirée : envoyé / accepté avant, non
+        # signé électroniquement : ouvert ; signé électroniquement avant : fermé.
+        self.assertTrue(toit_plat_ouvert(self._devis(envoi=veille)))
+        self.assertTrue(toit_plat_ouvert(self._devis(statut='accepte', creation=veille)))
+        self.assertFalse(toit_plat_ouvert(self._devis(statut='accepte', envoi=veille, signe=True)))
         self.assertFalse(toit_plat_ouvert(
-            self._devis(statut='accepte', creation=veille)))
+            self._devis(statut='accepte', creation=veille, signe=True)))
+        self.assertTrue(toit_plat_ouvert(self._devis(statut='accepte', envoi=jour, signe=True)))
 
     def test_la_planche_du_pdf_suit_la_coupure(self):
-        """La planche du PDF /proposal d'un devis envoyé avant la coupure est
-        demandée avec la lecture d'avant ; un brouillon ou un envoi depuis la
-        coupure avec la pente 0 (conception courante et conception figée)."""
+        """La planche du PDF /proposal d'un devis SIGNÉ électroniquement avant la
+        coupure est demandée avec la lecture d'avant ; un brouillon, un envoi
+        depuis la coupure ou un envoi d'avant non signé (D-ACAL-194) avec la
+        pente 0 (conception courante et conception figée)."""
         from apps.calepinage import selectors as cal_selectors
         from apps.calepinage import services as cal_services
         from apps.ventes.quote_engine import artefacts_rendu
@@ -688,7 +695,8 @@ class ToitPlatNouveauxRendusTests(SimpleTestCase):
         calepinage = mock.Mock(layout_hash='c' * 64, version_moteur='v1')
         figees = (None, {'roof_layout': {'zones': []}, 'layout_hash': 'f' * 64})
         for figee in figees:
-            for devis, attendu in ((self._devis(envoi=veille), False),
+            for devis, attendu in ((self._devis(envoi=veille, signe=True), False),
+                                   (self._devis(envoi=veille), True),
                                    (self._devis(envoi=jour), True),
                                    (self._devis(statut='brouillon'), True)):
                 devis.pk, devis.company, devis.roof_layout = 7, None, None
