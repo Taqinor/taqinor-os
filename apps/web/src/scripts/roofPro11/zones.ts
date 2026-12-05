@@ -563,7 +563,9 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
     const anyResult = results.some((r) => r != null);
     // ACAL410 (acceptation ACAL490) — plusieurs pans sans résultat (« 4 pans » dont le premier
     // regarde le nord) : la liste est quand même redessinée, jamais la ligne périmée d'avant.
-    areasWindowEl.hidden = !anyResult && areas.length < 2;
+    // Le bouton « Annuler : rétablir le pan de tracé » vit dans cette fenêtre : tant qu'il est offert, elle reste visible.
+    const annulationOfferte = areasWindowEl.querySelector<HTMLElement>('[data-pose-annuler]')?.hidden === false;
+    areasWindowEl.hidden = !anyResult && areas.length < 2 && !annulationOfferte;
     if (areasWindowEl.hidden) return;
     // WB20 — toutes les zones résolvent contre la MÊME facture globale (pas une part
     // par zone) : chaque `r.savings*` est déjà plafonné à TOUTE la facture, donc les
