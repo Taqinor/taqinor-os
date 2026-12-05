@@ -484,13 +484,18 @@ class GelSelecteursTests(VisiteTerrainBase):
                  'gps_lat': None, 'gps_lng': None,
                  'date_prevue': '2026-12-01', 'statut': 'en_cours',
                  'en_route_le': None, 'arrivee_le': None, 'complet': False,
-                 'manquants_count': manquants},
+                 'manquants_count': manquants,
+                 # K10 (correction nommée, 05/12/2026) — AVIS47 : le créneau.
+                 'heure_debut': None, 'duree_minutes': None,
+                 'fin_prevue': None},
                 {'id': du_jour.id, 'lead_nom': 'Alaoui',
                  'ville': 'Casablanca', 'adresse': '',
                  'gps_lat': None, 'gps_lng': None,
                  'date_prevue': '2026-12-07', 'statut': 'brouillon',
                  'en_route_le': None, 'arrivee_le': None, 'complet': False,
-                 'manquants_count': manquants},
+                 'manquants_count': manquants,
+                 'heure_debut': None, 'duree_minutes': None,
+                 'fin_prevue': None},
             ],
         })
 

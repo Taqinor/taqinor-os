@@ -123,7 +123,7 @@ export function VisiteValideeApercu({ visiteId }) {
             <p className="text-xs text-muted-foreground">{s.libelle}</p>
             <div className="flex flex-wrap gap-2">
               {s.photos.map((p) => (
-                <a key={p.id} href={p.url} target="_blank" rel="noreferrer">
+                <a key={p.id} href={p.url_originale ?? p.url} target="_blank" rel="noreferrer">
                   <img src={p.url} alt={p.filename || s.libelle}
                        className="size-20 rounded-md border border-border object-cover" />
                 </a>

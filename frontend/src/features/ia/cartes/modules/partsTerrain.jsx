@@ -76,7 +76,7 @@ export function BoutonEcran({ chemin, libelle = 'Ouvrir' }) {
   const ouvrir = useOuvrirEcran()
   if (!cheminAutorise(chemin)) return null
   return (
-    <Button variant="outline" size="sm" className="mt-2 min-h-10 max-w-full" onClick={() => ouvrir(chemin)}>
+    <Button variant="outline" size="sm" className="mt-2 min-h-11 max-w-full" onClick={() => ouvrir(chemin)}>
       <ExternalLink className="size-4 shrink-0" aria-hidden="true" />
       <span className="truncate">{libelle}</span>
     </Button>

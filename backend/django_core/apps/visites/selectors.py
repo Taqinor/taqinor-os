@@ -36,9 +36,12 @@ __all__ = [
 logger = logging.getLogger(__name__)
 
 
-def _visite_url_photo(attachment_id):
-    """URL du proxy Django qui sert une pièce jointe (jamais MinIO direct)."""
-    return f'/api/django/records/attachments/{attachment_id}/download/'
+def _visite_url_photo(visite_id, media_id, taille='vignette'):
+    """AVIS60 — URL de la route de la VISITE qui sert la photo (proxy Django,
+    jamais MinIO direct) : bornée par la portée de la visite, lisible par le
+    technicien assigné même sans accès au lead qui range la pièce."""
+    return (f'/api/django/visites/visites/{visite_id}/photos/{media_id}/'
+            f'fichier/?taille={taille}')
 
 
 def _visite_decimal(valeur):
@@ -55,13 +58,16 @@ def _visite_photo(media):
     attachment = media.attachment
     return {
         'id': media.id,
-        'url': _visite_url_photo(media.attachment_id),
+        'url': _visite_url_photo(media.visite_id, media.id),
         'filename': getattr(attachment, 'filename', '') or '',
         'gps_lat': _visite_decimal(media.gps_lat),
         'gps_lng': _visite_decimal(media.gps_lng),
         'commentaire': media.commentaire or '',
         'a_refaire': bool(media.a_refaire),
         'motif_refaire': media.motif_refaire or '',
+        # AVIS60 — le fichier d'origine (revue bureau), clé ajoutée en fin.
+        'url_originale': _visite_url_photo(
+            media.visite_id, media.id, 'originale'),
     }
 
 
@@ -1398,6 +1404,10 @@ def ligne_ma_journee(visite):
         'arrivee_le': _visite_horodatage(visite.arrivee_le),
         'complet': not manquants,
         'manquants_count': len(manquants),
+        # AVIS47 — le créneau (mêmes formats que l'agrégat AVIS2).
+        'heure_debut': _heure_hhmm(visite.heure_debut),
+        'duree_minutes': visite.duree_minutes,
+        'fin_prevue': _fin_prevue(visite),
     }
 
 
@@ -1416,6 +1426,8 @@ def ma_journee(visites, *, aujourdhui):
     retard" : on ne peut pas etre en retard sur un rendez-vous qu'on n'a pas
     pris (elle reste visible dans la liste complete de l'app).
     """
+    import datetime
+
     from .models import VisiteTerrain
 
     closes = (VisiteTerrain.Statut.TERMINEE, VisiteTerrain.Statut.VALIDEE)
@@ -1427,7 +1439,11 @@ def ma_journee(visites, *, aujourdhui):
         list(en_retard) + list(du_jour),
         # Les retards d'abord (la dette la plus ancienne en tete), puis le
         # jour ; tri DETERMINISTE (l'id departage), jamais laisse au SGBD.
-        key=lambda visite: (visite.date_prevue or aujourdhui, visite.id))
+        # AVIS47 — dans le jour, par heure de début, sans heure en dernier.
+        key=lambda visite: (visite.date_prevue or aujourdhui,
+                            visite.heure_debut is None,
+                            visite.heure_debut or datetime.time.min,
+                            visite.id))
     return {
         'date': aujourdhui.isoformat(),
         'en_retard_count': en_retard.count(),

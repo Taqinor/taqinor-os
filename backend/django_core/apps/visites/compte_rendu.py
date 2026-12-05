@@ -100,18 +100,19 @@ def _image(cle, reduire=False):
     return _data_uri(octets, mime)
 
 
-def _vignette(octets):
-    """AVIS36 — JPEG ≤ ``LARGEUR_MAX_VIGNETTE_PX`` de large, ou ``None`` si
-    l'image est illisible (l'original, jusqu'à 10 Mo, n'est jamais encodé)."""
+def _vignette(octets, largeur_max=None):
+    """AVIS36 — JPEG ≤ ``LARGEUR_MAX_VIGNETTE_PX`` de large (ou ``largeur_max``,
+    AVIS60 : la vignette de l'écran), ou ``None`` si l'image est illisible
+    (l'original, jusqu'à 10 Mo, n'est jamais encodé)."""
+    largeur_max = largeur_max or LARGEUR_MAX_VIGNETTE_PX
     from PIL import Image
 
     try:
         with Image.open(io.BytesIO(octets)) as image:
             image = image.convert('RGB')
-            if image.width > LARGEUR_MAX_VIGNETTE_PX:
-                hauteur = max(1, round(
-                    image.height * LARGEUR_MAX_VIGNETTE_PX / image.width))
-                image = image.resize((LARGEUR_MAX_VIGNETTE_PX, hauteur))
+            if image.width > largeur_max:
+                hauteur = max(1, round(image.height * largeur_max / image.width))
+                image = image.resize((largeur_max, hauteur))
             sortie = io.BytesIO()
             image.save(sortie, 'JPEG', quality=70)
             return sortie.getvalue()
