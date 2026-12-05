@@ -25,6 +25,15 @@ const saisir = (hote: HTMLElement, valeurs: Record<string, string>) => {
 };
 
 describe('ACAL780 — panneau des charges à venir', () => {
+  it('Lot 20 — le sous-formulaire porte les classes des autres formulaires de l’atelier', () => {
+    const c = ouvrirAtelier(exempleRoofLayoutV2() as unknown as SerializedLayout);
+    const hote = monter(c);
+    hote.querySelectorAll('[data-cons-charge-champ], [data-cons-charge-type]').forEach((el) => {
+      expect(el.classList.contains('rp9-input')).toBe(true);
+    });
+    expect(hote.querySelector('[data-cons-charge-ajouter]')!.classList.contains('rp9-btn')).toBe(true);
+  });
+
   it('une voiture saisie (30 km, 16 kWh/100 km, 22-24) sort dans le document et se relit à l’identique', () => {
     const doc = documentRiche() as unknown as { consumption: Record<string, unknown> };
     const c = ouvrirAtelier({ id: 9, geometrie: { roof_layout: doc as unknown as SerializedLayout }, cibleVendue: false }).c;
