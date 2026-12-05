@@ -420,16 +420,15 @@ export function annualShadeFactor(prod: PerKwcProduction, factors: number[][] | 
  *  = part diffuse + réfléchie de sa tranche ({@link HORIZON_KEPT_BY_ELEVATION}, plancher la case) ;
  *  jour-type non PVGIS ⇒ perte du mois pesée sur la course du soleil (Meinel), étalée sur ses heures masquées. */
 function keptShareFactors(lat: number, factors: number[][], prod: PerKwcProduction): number[][] {
-  // ACAL500 — part masquée de l'heure, relue de son facteur (1 − part × (1 − diffus)) : une heure masquée
-  // en partie ne garde plus le plancher d'une heure entière ; seule sa part masquée descend au plancher.
+  // ACAL500 — la case reste un PLANCHER (une matrice relue à 0,8 rend 0,8) ; seul l'étalement de la perte
+  // du mois suit la part masquée de chaque heure (1 − f) / (1 − diffus), au lieu de compter « f < 1 » entière.
   const part = (f: number) => Math.min(1, Math.max(0, (1 - f) / (1 - DIFFUSE_FRACTION_WHEN_SHADED)));
   return factors.map((row, m) => {
     let [sky, skyKept] = [0, 0];
     const out = row.map((f, h) => {
       const elev = sunDirection(lat, MID_MONTH_DAY_OF_YEAR[m], h + 0.5).elevationDeg;
       if (elev <= 0) return f;
-      const plancher = Math.min(1, Math.max(DIFFUSE_FRACTION_WHEN_SHADED, HORIZON_KEPT_BY_ELEVATION.find(([d]) => elev < d)?.[1] ?? 0));
-      const kept = f < 1 ? 1 - part(f) * (1 - plancher) : 1;
+      const kept = f < 1 ? Math.min(1, Math.max(0, f, HORIZON_KEPT_BY_ELEVATION.find(([d]) => elev < d)?.[1] ?? 0)) : 1;
       const sinE = Math.sin(elev * DEG2RAD);
       const w = sinE * 0.7 ** ((1 / sinE) ** 0.678);
       [sky, skyKept] = [sky + w, skyKept + kept * w];
