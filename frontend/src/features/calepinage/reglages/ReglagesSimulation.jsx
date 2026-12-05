@@ -309,14 +309,15 @@ function LigneReglage({ r, ligne, erreur, disabled, onChange }) {
           />
         </label>
       </div>
-      {Object.entries(r.nonServies || {}).map(([valeur, motif]) => (
+      {/* Le motif ne s'affiche que si cette valeur est RÉELLEMENT choisie. */}
+      {Object.entries(r.nonServies || {}).filter(([valeur]) => ligne.valeurTexte === valeur).map(([valeur, motif]) => (
         <p
           key={valeur}
           role="status"
           data-testid={`acal770-motif-${r.cle}-${valeur}`}
           className="mt-2 text-sm text-muted-foreground"
         >
-          {ligne.valeurTexte === valeur ? `Valeur enregistrée — attention. ${motif}` : motif}
+          {`Valeur enregistrée — attention. ${motif}`}
         </p>
       ))}
       {erreur && (
