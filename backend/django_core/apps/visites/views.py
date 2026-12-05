@@ -110,10 +110,38 @@ _VISITE_CONTEXTE = inline_serializer('VisiteTerrainContexte', {
     'en_route_le': serializers.JSONField(allow_null=True),
     'arrivee_le': serializers.JSONField(allow_null=True),
     'qualification': serializers.JSONField(allow_null=True),
+    # AVIS2 — créneau, fin prévue et liens du dossier.
+    'heure_debut': serializers.CharField(allow_null=True),
+    'duree_minutes': serializers.IntegerField(allow_null=True),
+    'fin_prevue': serializers.CharField(allow_null=True),
+    'liens': serializers.JSONField(allow_null=True),
     '_non_releves': serializers.JSONField(required=False, allow_null=True),
     'releve_ci': serializers.JSONField(required=False, allow_null=True),
 })
 
+
+#: AVIS3 — la forme courte « résumé de visite »
+#: (``contract_samples/visite_resume.json``), lue par la fiche client et le chantier.
+_VISITE_RESUME_LIGNE = inline_serializer('VisiteTerrainResume', {
+    'id': serializers.IntegerField(),
+    'statut': serializers.CharField(),
+    'statut_libelle': serializers.CharField(),
+    'gabarit': serializers.CharField(),
+    'date_prevue': serializers.CharField(allow_null=True),
+    'heure_debut': serializers.CharField(allow_null=True),
+    'duree_minutes': serializers.IntegerField(allow_null=True),
+    'technicien': serializers.JSONField(allow_null=True),
+    'completude_pourcent': serializers.IntegerField(),
+    'photos_count': serializers.IntegerField(),
+    'validee_le': serializers.CharField(allow_null=True),
+    'url': serializers.CharField(),
+})
+_VISITE_RESUME = inline_serializer('VisiteTerrainResumeListe', {
+    'count': serializers.IntegerField(),
+    'results': _VISITE_RESUME_LIGNE(many=True),
+})
+
+_ENTIER_ID = {'type': 'integer', 'minimum': 1, 'maximum': 2 ** 31 - 1}
 
 #: Copilote vague 2 (VIS3) — l'agenda de l'assistant : ``contract_samples/
 #: assistant_agenda.json``. Les paramètres sont DÉCLARÉS ici : un paramètre de
@@ -429,6 +457,29 @@ class VisiteTerrainViewSet(CompanyScopedModelViewSet):
         return self.get_paginated_response(
             [selectors.ligne_visite_terrain(visite) for visite in page])
 
+    @extend_schema(
+        parameters=[
+            OpenApiParameter('lead', _ENTIER_ID, required=False),
+            OpenApiParameter('client', _ENTIER_ID, required=False),
+            OpenApiParameter('installation', _ENTIER_ID, required=False),
+        ],
+        responses={200: _VISITE_RESUME})
+    @action(detail=False, methods=['get'], url_path='resume')
+    def resume_liste(self, request):
+        """AVIS3 — la forme courte « résumé de visite » d'un lead, d'un
+        client ou d'un chantier (``?lead=`` / ``?client=`` / ``?installation=``),
+        de la plus récente à la plus ancienne, mêmes droits et même portée que
+        la liste (``get_queryset``). Réponse : ``{count, results}``, 200 lignes au plus."""
+        def entier(nom):
+            return entier_ou_400(
+                request.query_params.get(nom), nom, maxi=2 ** 31 - 1)
+
+        lignes = selectors.visites_resume(
+            request.user.company, lead_id=entier('lead'),
+            client_id=entier('client'), installation_id=entier('installation'),
+            base=self.get_queryset())
+        return Response({'count': len(lignes), 'results': lignes})
+
     @extend_schema(responses=_VISITE_CONTEXTE)
     def retrieve(self, request, *args, **kwargs):
         visite = self.get_object()
@@ -462,7 +513,9 @@ class VisiteTerrainViewSet(CompanyScopedModelViewSet):
             commercial=donnees.get('commercial'),
             notes=donnees.get('notes') or '',
             replanifier=True, date_requise=False,
-            assigne_par_defaut=request.user)
+            assigne_par_defaut=request.user,
+            heure_debut=donnees.get('heure_debut'),
+            duree_minutes=donnees.get('duree_minutes'))
         if erreurs:
             # CI #997 fuzz : une date déjà passée dépend de l'HORLOGE (état),
             # pas de la forme du corps : 409, même corps ``{date_prevue: […]}``

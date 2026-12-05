@@ -1,0 +1,40 @@
+{
+  "endpoint": "GET /api/django/visites/visites/resume/",
+  "pourquoi": "AVIS3 (D-VIS-1, 05/12/2026) : la forme COURTE « resume de visite » que la fiche client, le chantier et la fiche lead lisent pour montrer les visites d'un dossier sans ouvrir l'agregat complet. Une ACTION `resume/` du viewset (la liste `GET visites/visites/` garde sa forme paginee par defaut : elle sert deja le badge de completude). Source de verite : apps/visites/selectors.py::visites_resume (autres apps : par ce selecteur, jamais le modele). Filtres de requete combinables (`?lead=`, `?client=`, `?installation=`) : `lead` (id du lead), `client` (visites des leads de ce client), `installation` (visites des leads du client du chantier ; chantier inconnu = tableau vide) ; entier invalide = 400 {champ: [message]}. Reponse : {count, results} — `results` = les lignes (200 au plus), `count` = leur nombre, de la plus recente a la plus ancienne (sans date en dernier). Memes droits que la liste (visites_voir) et meme portee : sans visites_valider, uniquement les visites dont on est le commercial ; une autre societe ne sort jamais. Aucun prix. `heure_debut` 'HH:MM' | null ; `completude_pourcent` = pourcent de la completude de l'agregat (meme regle) ; `photos_count` = nombre de photos ; `validee_le` ISO | null ; `url` = route de l'ecran de la visite.",
+  "exemple": {
+    "count": 2,
+    "results": [
+      {
+        "id": 7,
+        "statut": "validee",
+        "statut_libelle": "Validée (feu vert)",
+        "gabarit": "toiture",
+        "date_prevue": "2026-12-10",
+        "heure_debut": "09:30",
+        "duree_minutes": 60,
+        "technicien": {
+          "id": 5,
+          "nom": "Commercial Démo"
+        },
+        "completude_pourcent": 100,
+        "photos_count": 14,
+        "validee_le": "2026-12-10T14:05:11.000000+01:00",
+        "url": "/visites/7"
+      },
+      {
+        "id": 4,
+        "statut": "brouillon",
+        "statut_libelle": "Brouillon",
+        "gabarit": "toiture",
+        "date_prevue": null,
+        "heure_debut": null,
+        "duree_minutes": 60,
+        "technicien": null,
+        "completude_pourcent": 0,
+        "photos_count": 0,
+        "validee_le": null,
+        "url": "/visites/4"
+      }
+    ]
+  }
+}
