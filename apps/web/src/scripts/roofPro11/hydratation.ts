@@ -45,6 +45,8 @@ import { type CoucheElectrique } from './electrique3d';
 import { type AffectationModules } from './moduleSelect';
 import { lireBatiments } from './batiment'; // ACAL31
 import { lireParcelle } from './parcelle'; // ACAL233
+import { reposerSensDuPanRelu } from './orientationDocument'; // lot 21 (C1)
+import { type AreaRecord } from './types';
 
 /** Ce que l'hydratation peut poser dans le ctx — chaque clé ABSENTE est laissée intacte
  *  (c'est ce qui permet d'appliquer UNE section sans toucher aux autres). */
@@ -53,6 +55,9 @@ export type HydratationAtelier = Partial<CouchesDocument & ConsumptionHydration>
   alleeTechnique?: Ctx['alleeTechnique'];
   /** ACAL366 — les pans rendus par `layout/section/` (`cle: 'zones'`). */
   zonesSection?: ReadonlyArray<Record<string, unknown>>;
+  /** Lot 21 (C1) — les pans relus et le pan actif du document (`hydrateFromDevis`). */
+  zones?: readonly AreaRecord[] | null;
+  activeAreaId?: string | null;
 };
 
 /** Copie profonde JSON-sûre (le document est un JSON pur) : aucun alias entre le payload
@@ -133,6 +138,7 @@ export function appliquerHydratationAuCtx(ctx: Ctx, h: HydratationAtelier): void
       ctx.choixConceptionRelu = null;
     }
   }
+  if (h.zones !== undefined) reposerSensDuPanRelu(ctx, h.zones, h.activeAreaId); // lot 21 (C1) — le pan actif, comme `loadArea` les autres
   // ACAL31 — le document relu : il porte aussi les couches que le boot devis lisait EN LIGNE
   // (mesures, zones d'exclusion, retraits, horizon, scène, bâtiments, fond) — désormais lues
   // ici, pour les DEUX boots, par les mêmes lecteurs.

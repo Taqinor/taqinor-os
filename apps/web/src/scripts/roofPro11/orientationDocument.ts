@@ -61,6 +61,14 @@ export function reposerSensDuPan(ctx: EtatSens, pan: AreaRecord): void {
   else delete ctx.pitchedLocks.layout;
 }
 
+/** Lot 21 (C1) — au chargement du document : le sens choisi du pan ACTIF relu (même choix que le boot :
+ *  `activeAreaId`, sinon le premier pan) revient avant le premier pavage, sinon le premier « Enregistrer »
+ *  l'effaçait. Un pan relu sans sens choisi ne touche à rien (document d'avant le lot 21 : démarrage inchangé). */
+export function reposerSensDuPanRelu(ctx: EtatSens, zones: readonly AreaRecord[] | null | undefined, actifId: string | null | undefined): void {
+  const pan = zones?.find((z) => z.id === actifId) ?? zones?.[0];
+  if (pan && estSens(pan.orientationChoisie)) reposerSensDuPan(ctx, pan);
+}
+
 /** Lot 21 — clic sur une puce de sens (W35) : « Auto » ou re-clic → automatique, sinon épinglé ; le choix est mémorisé sur le pan. */
 export function basculerSensDePose(ctx: EtatSens, o: OrientMode): void {
   if (ctx.roofType === 'pitched') {
