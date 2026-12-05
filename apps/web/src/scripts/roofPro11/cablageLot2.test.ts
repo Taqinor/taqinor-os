@@ -7,7 +7,7 @@ import { resolve } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createZones } from './zones';
 import { couleursAretes, EDGE_COLOR_BY_TYPE, type EdgeDeductionZone } from './edges';
-import { deserializeLayout, geometrieZoneActive, selectionSansChangement, serializeLayout } from './prefill'; // ACAL1916
+import { deserializeLayout, geometrieZoneActive, memeJson, selectionSansChangement, serializeLayout } from './prefill'; // ACAL1916
 import { etiquette, registreAtelier, reinitialiserNumerotation } from './numerotation';
 import { createLayoutEditor } from './layoutEditor';
 import { createWorkshopHistory, photoAtelierDepuisCtx, restaurerEnvZonesMesures } from './layoutHistory'; // ACAL515
@@ -421,5 +421,59 @@ describe('ACAL1916 — choisir un pan intact ne capture rien (entrée `selectAre
     expect(selectionSansChangement(areas[0], vif, geometrieZoneActive(ctx))).toBe(true);
     ctx.layoutState!.occupied.delete(5); // un panneau retiré à la main
     expect(selectionSansChangement(areas[0], vif, geometrieZoneActive(ctx))).toBe(false);
+  });
+});
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// ACAL1330 / ACAL1552 (D-ACAL-75 « rejouer ») — un plan de 60 panneaux servi se rouvre à 60, sans écriture.
+// ═══════════════════════════════════════════════════════════════════════════════
+describe('ACAL1330 / ACAL1552 — un plan de 60 panneaux servi ⇒ 60 à l’écran, aucun écrit au chargement', () => {
+  const centres = Array.from({ length: 60 }, (_, i) => ({ cx: -2 * (i % 10), cy: 2 * Math.floor(i / 10) }));
+  const monter = (areas: AreaRecord[], mode: 'lattice' | 'free') => {
+    const conteneur = document.createElement('div');
+    document.body.appendChild(conteneur);
+    const ctx = {
+      ...(makeCtx(areas, 'z1') as unknown as Record<string, unknown>),
+      layoutMode: true,
+      layoutPlan: {
+        pack: { origin: [LNG0, LAT0], ringENU: [[-60, -60], [60, -60], [60, 60], [-60, 60]], azimuthDeg: 0 },
+        grid: { rowWidthM: 2, footprintPerPanelM2: 2, slopeLenM: 1, kwc: 60 * 0.72, panels: centres },
+        tiltDeg: 0, family: 'south', flush: false,
+      } as unknown as LayoutPlan,
+      layoutState: createLayoutState(centres, mode === 'lattice' ? 60 : 0),
+      layoutOptimalCount: 60,
+      layoutSel: null, freeMode: false, freeState: null,
+    } as unknown as Ctx;
+    return { ctx, editor: createLayoutEditor(ctx, depsEditeur(carteEditeurFactice(conteneur))) };
+  };
+  const vif = (ctx: Ctx) => ({ vertices: ctx.vertices, obstacles: ctx.obstacles, roofType: ctx.roofType, pitchDeg: ctx.pitchDeg, facingAzimuthDeg: ctx.facingAzimuthDeg, facingManual: ctx.facingManual, neededPanels: ctx.neededPanels, neededAuto: ctx.neededAuto });
+
+  for (const mode of ['lattice', 'free'] as const) {
+    it(`pose ${mode} : 60 enregistrés ⇒ 60 relus, enregistrer sans geste n’écrit rien ; un panneau retiré ⇒ 59`, () => {
+      const z1 = panDeTest('z1', { vertices: [...CARRE], roofType: 'flat', neededPanels: 60, neededAuto: false });
+      const premier = monter([z1], mode);
+      if (mode === 'free') expect(premier.editor.hydrateLayout(centres, undefined, 'free')).toBe(true);
+      const doc = JSON.parse(JSON.stringify(serializeLayout(premier.ctx)));
+      expect(doc.zones[0].geometry.panels).toHaveLength(60);
+      // Réouverture : le pan relu est repavé (base), PUIS la pose enregistrée est reposée (`applyDevisHydration`).
+      const areas = deserializeLayout(doc);
+      const { ctx, editor } = monter(areas, mode);
+      ctx.layoutState!.occupied.clear(); // le re-pavage de base n'est pas la pose : seul le rejeu compte
+      expect(editor.hydrateLayout(doc.zones[0].geometry.panels, doc.zones[0].geometry.origin, mode)).toBe(true);
+      const relue = geometrieZoneActive(ctx);
+      expect(relue?.panels).toHaveLength(60); // 60 à l'écran, pas 55
+      expect(selectionSansChangement(areas[0], vif(ctx), relue)).toBe(true); // 0 écriture : « Enregistrer » sans geste
+      expect(memeJson(serializeLayout(ctx).zones[0].geometry, doc.zones[0].geometry)).toBe(true);
+      if (mode === 'lattice') ctx.layoutState!.occupied.delete(5);
+      else ctx.freeState!.panels.pop();
+      expect(geometrieZoneActive(ctx)?.panels).toHaveLength(59);
+      expect(selectionSansChangement(areas[0], vif(ctx), geometrieZoneActive(ctx))).toBe(false);
+    });
+  }
+
+  it('l’hydratation referme le tracé en « plan rejoué » PUIS repose la pose : jamais un re-pavage après', () => {
+    const debut = SOURCE_ENTREE.indexOf('close(Boolean(posed?.panels?.length));');
+    expect(debut).toBeGreaterThan(0);
+    expect(SOURCE_ENTREE.indexOf('layoutEditor.hydrateLayout(posed.panels', debut)).toBeGreaterThan(debut);
   });
 });
