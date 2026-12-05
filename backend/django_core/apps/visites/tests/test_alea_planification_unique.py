@@ -294,6 +294,35 @@ class SourceUniqueRendezVousTests(VisiteTerrainBase):
         self.lead.refresh_from_db()
         self.assertEqual(self.lead.visite_prevue_le, self.j5)
 
+    def _lignes_date_visite(self):
+        return LeadActivity.objects.filter(
+            lead=self.lead, kind=LeadActivity.Kind.MODIFICATION,
+            field='visite_prevue_le')
+
+    def test_avis34_fiche_lead_une_seule_ligne_visite_prevue_le(self):
+        """AVIS34 — déplacer la date depuis la fiche écrit UNE ligne
+        « Visite prévue le » (celle de la visite, D-VIS-2), pas deux."""
+        self._planifier(self.j3)
+        avant = self._lignes_date_visite().count()
+        url = f'/api/django/crm/leads/{self.lead.id}/'
+        resp = self.api_admin.patch(
+            url, {'visite_prevue_le': self.j5.isoformat()}, format='json')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertEqual(self._lignes_date_visite().count() - avant, 1)
+        # Vider la date : une ligne aussi.
+        avant = self._lignes_date_visite().count()
+        resp = self.api_admin.patch(url, {'visite_prevue_le': None},
+                                    format='json')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertEqual(self._lignes_date_visite().count() - avant, 1)
+        # Un autre champ du même PATCH garde sa ligne.
+        resp = self.api_admin.patch(
+            url, {'visite_prevue_le': self.j5.isoformat(),
+                  'ville': 'Settat'}, format='json')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertEqual(LeadActivity.objects.filter(
+            lead=self.lead, field='ville').count(), 1)
+
     def test_fiche_lead_vider_la_date_annule_le_rendez_vous(self):
         visite_id = self._planifier(self.j3)
         resp = self.api_admin.patch(

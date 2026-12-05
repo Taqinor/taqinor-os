@@ -410,8 +410,15 @@ def log_creation(lead: Lead, user, *, origine: str = ''):
 
 
 def log_changes(old: Lead, new: Lead, user):
-    """Compare tracked fields between the pre-save and post-save instances."""
+    """Compare tracked fields between the pre-save and post-save instances.
+
+    AVIS34 — un champ que l'écriture a DÉJÀ journalisé par sa propre porte
+    (``new._champs_deja_journalises``, posé par
+    ``visites_rdv.rediriger_date_visite``) n'a pas de seconde ligne."""
+    deja = new.__dict__.pop('_champs_deja_journalises', None) or ()
     for field, label in TRACKED_FIELDS.items():
+        if field in deja:
+            continue
         old_val = getattr(old, field)
         new_val = getattr(new, field)
         if old_val == new_val:
