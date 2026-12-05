@@ -214,6 +214,25 @@ class FeuilleVerificationTest(SimpleTestCase):
         self.assertIn('N × Voc × (1 + (β %/°C ÷ 100) × (Tmin − 25))', ligne[1])
         self.assertFalse(ligne[1].startswith('='))
 
+    def test_module_pose_different_du_defaut_la_fiche_du_pan(self):
+        # Pan B : module 400 posé, module par défaut 550. La feuille doit
+        # montrer la fiche du module POSÉ, celle avec laquelle la chaîne a
+        # été calculée, sinon le lecteur ne retrouve pas le résultat.
+        from .test_acal_module_par_pan import (
+            FICHE_400, FICHES, _concevoir, _layout)
+
+        conception = _concevoir(_layout(), FICHES)
+        lignes = self._lignes(conception)[:-1]
+        self.assertTrue(any('(B)' in ligne[0] for ligne in lignes))
+        for ligne in lignes:
+            n, voc, beta, tmin = self._nombres(ligne[2])
+            refait = n * voc * (1 + (beta / 100) * (tmin - 25))
+            self.assertAlmostEqual(self._nombres(ligne[3])[0], refait,
+                                   delta=0.1, msg=ligne)
+            if '(B)' in ligne[0]:
+                self.assertEqual((voc, beta), (FICHE_400['voc_v'],
+                                               FICHE_400['temp_coeff_voc_pct_c']))
+
     def test_fiche_sans_beta_non_publiee(self):
         ligne = self._lignes(self._conception(
             ('temp_coeff_voc_pct_c',)))[0]
