@@ -7318,3 +7318,66 @@ decisions:
     date: "2026-12-05"
     source: "décision PRISE PAR L'ORCHESTRATEUR (consigne du fondateur du 17/11/2026 « ne plus poser de question » sur le module Tâches), option la plus sûre et réversible, À CONFIRMER — audit PF15 du 05/12/2026"
     taches: [ATCH65]
+  - id: D-ADNV-1
+    question: "« Batteries au départ » (devis C&I à deux options) : que recomposer ?"
+    options:
+      - cle: recomposer_avec_seulement
+        texte: "Recomposer seulement l'option « avec batterie » ; l'option « sans », les lignes communes et les lignes ajoutées à la main restent intactes"
+      - cle: refuser_si_retouche
+        texte: "Refuser quand des lignes ont été retouchées, en les listant"
+      - cle: tout_remplacer_annonce
+        texte: "Tout remplacer, mais l'annoncer et lister les lignes changées"
+    reponse: recomposer_avec_seulement
+    date: "2026-12-05"
+    source: "fondateur, 05/12/2026, lot de décisions de l'audit PF16 (question interactive, option recommandée)"
+    taches: [ADNV1]
+  - id: D-ADNV-2
+    question: "Devis résidentiel automatique : kWh mensuel déclaré sur le lead et facture d'été différente ?"
+    options:
+      - cle: garder_et_dire
+        texte: "Garder 12 × le kWh déclaré et le DIRE au vendeur (supposition annoncée : facture d'été non utilisée)"
+      - cle: moduler
+        texte: "Moduler par le rapport été/hiver des factures"
+      - cle: laisser
+        texte: "Ne rien changer"
+    reponse: garder_et_dire
+    date: "2026-12-05"
+    source: "fondateur, 05/12/2026, lot de décisions de l'audit PF16 (question interactive, option recommandée)"
+    taches: [ADNV4]
+  - id: D-ADNV-3
+    question: "Copilote : « accepter le devis » et « convertir en bon de commande » s'exécutent sans carte ; accepter crée l'acompte, le chantier et réserve le stock. Que faire ? (consigne aussi D-COP-5 du 21/11 : sans carte seulement ce qui ne touche ni argent, ni client, ni suppression, ni stock)"
+    options:
+      - cle: carte_accepter
+        texte: "« Accepter » demande une carte d'un toucher ; « convertir en BC » reste direct"
+      - cle: carte_les_deux
+        texte: "Les deux demandent une carte"
+      - cle: statu_quo
+        texte: "Les deux restent directs"
+    reponse: carte_accepter
+    date: "2026-12-05"
+    source: "fondateur, 05/12/2026, lot de décisions de l'audit PF16 (question interactive, option recommandée)"
+    taches: [ADNV38]
+  - id: D-ADNV-4
+    question: "Copilote : produit ajouté à un devis à deux options sans nommer l'option ?"
+    options:
+      - cle: bonne_option_et_dire
+        texte: "Une batterie (ou pièce propre à l'option batterie) va dans la seule option « avec batterie », les autres produits dans les deux, et la réponse le dit"
+      - cle: demander_option
+        texte: "Refuser et demander l'option"
+    reponse: bonne_option_et_dire
+    date: "2026-12-05"
+    source: "fondateur, 05/12/2026, lot de décisions de l'audit PF16 (question interactive, option recommandée)"
+    taches: [ADNV31]
+  - id: D-ADNV-5
+    question: "Règle du 04/12 (capacité NOMINALE de la batterie côté client) : couvre-t-elle le PDF C&I (texte de l'option avec, départ à une batterie, page finance à deux options) qui imprime aujourd'hui les kWh UTILES ?"
+    options:
+      - cle: nominal_partout
+        texte: "Oui : nominal sur tout document lu par le client, PDF C&I compris"
+      - cle: residentiel_seul
+        texte: "Seulement la page client résidentielle"
+      - cle: nominal_et_utiles
+        texte: "Nominal, puis « dont X utiles »"
+    reponse: nominal_partout
+    date: "2026-12-05"
+    source: "fondateur, 05/12/2026, audit PF16 (question interactive, option recommandée)"
+    taches: [ADNV30, ADNV32, ADNV39]
