@@ -16,9 +16,14 @@ vi.mock('../../api/visitesApi', () => ({
   },
 }))
 
+const { valideur } = vi.hoisted(() => ({ valideur: { current: false } }))
+vi.mock('../../hooks/useHasPermission', () => ({
+  useHasPermission: () => valideur.current,
+}))
+
 import VisitesListPage from './VisitesListPage'
 
-afterEach(() => { cleanup(); vi.clearAllMocks() })
+afterEach(() => { cleanup(); vi.clearAllMocks(); valideur.current = false })
 
 const visite = (id, nom) => ({
   id, lead_nom: nom, statut: 'en_cours', complet: false, manquants_count: 1,
@@ -116,5 +121,76 @@ describe('VisitesListPage — AVIS27 (planning semaine)', () => {
     await ouvrirSemaine()
     fireEvent.drop(screen.getByTestId('cellule-6-2026-12-10'), { dataTransfer: { getData: () => '3' } })
     await waitFor(() => expect(updateVisite).toHaveBeenCalledWith(3, { date_prevue: '2026-12-10' }))
+  })
+})
+
+/* AVIS331 — « Toutes les visites » : portée d'équipe par défaut pour un valideur,
+   ligne datée/créneau/technicien, annulées repliées, recherche. */
+describe('VisitesListPage — AVIS331 (liste d’équipe)', () => {
+  const ligne = (id, nom, extra = {}) => ({
+    id, lead_nom: nom, ville: 'Mohammedia', statut: 'brouillon', complet: false, manquants_count: 3,
+    date_prevue: '2026-12-12', heure_debut: '15:00', duree_minutes: 60,
+    technicien: { id: 9, nom: 'Youssef Technicien' }, completude_pourcent: 40, ...extra,
+  })
+  const ouvrir = async (rows) => {
+    getVisites.mockResolvedValue({ data: { results: rows } })
+    render(<MemoryRouter><VisitesListPage /></MemoryRouter>)
+    await waitFor(() => expect(getVisites).toHaveBeenCalled())
+  }
+
+  it('un valideur atterrit sur « Toutes » (sans mine=1), un technicien sur « Mes visites »', async () => {
+    valideur.current = true
+    await ouvrir([ligne(1, 'Fatima Tazi')])
+    expect(getVisites.mock.calls[0][0]).not.toHaveProperty('mine')
+    cleanup(); vi.clearAllMocks(); valideur.current = false
+    await ouvrir([ligne(1, 'Fatima Tazi')])
+    expect(getVisites.mock.calls[0][0]).toMatchObject({ mine: 1 })
+  })
+
+  it('la ligne dit date française, créneau et technicien ; plus de « prévue le » ISO', async () => {
+    await ouvrir([ligne(1, 'Fatima Tazi'), ligne(2, 'Sans Heure', { heure_debut: null })])
+    expect(await screen.findByText(/samedi 12 décembre · 15:00–16:00 · Youssef Technicien/)).toBeInTheDocument()
+    expect(screen.getByText(/sans heure · Youssef Technicien/)).toBeInTheDocument()
+    expect(screen.queryByText(/prévue le/)).not.toBeInTheDocument()
+    expect(screen.getByText('Planning et liste des visites de l’équipe')).toBeInTheDocument()
+  })
+
+  it('les annulées sont repliées sous « Annulées (N) », sans « manquant(s) »', async () => {
+    await ouvrir([ligne(1, 'Fatima Tazi'), ligne(2, 'Karim Annule', { statut: 'annulee' })])
+    expect(await screen.findByText('Fatima Tazi')).toBeInTheDocument()
+    expect(screen.queryByText('Karim Annule')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Annulées (1)' }))
+    const carte = screen.getByText('Karim Annule').closest('[role="button"]')
+    expect(carte).not.toHaveTextContent('manquant')
+  })
+
+  it('la recherche filtre les lignes chargées (client, ville)', async () => {
+    await ouvrir([ligne(1, 'Fatima Tazi'), ligne(2, 'Karim Bennani', { ville: 'Bouskoura' })])
+    await screen.findByText('Fatima Tazi')
+    fireEvent.change(screen.getByLabelText('Rechercher (client, ville)'), { target: { value: 'tazi' } })
+    expect(screen.getByText('Fatima Tazi')).toBeInTheDocument()
+    expect(screen.queryByText('Karim Bennani')).not.toBeInTheDocument()
+  })
+})
+
+/* AVIS332 — cartes du planning : client + ville, statut en pastille, jour courant. */
+describe('VisitesListPage — AVIS332 (cartes du planning)', () => {
+  it('la carte dit client et ville, le statut a une icône, la colonne du jour est marquée', async () => {
+    const aujourdhui = new Date()
+    const iso = `${aujourdhui.getFullYear()}-${String(aujourdhui.getMonth() + 1).padStart(2, '0')}-${String(aujourdhui.getDate()).padStart(2, '0')}`
+    getVisites.mockResolvedValue({ data: { results: [] } })
+    getVisitesResume.mockResolvedValue({ data: { results: [{
+      id: 60, statut: 'en_cours', gabarit: 'toiture', date_prevue: iso, heure_debut: '09:00',
+      duree_minutes: 60, technicien: { id: 5, nom: 'Karim' }, lead_nom: 'Fatima Tazi', ville: 'Mohammedia',
+    }] } })
+    render(<MemoryRouter><VisitesListPage /></MemoryRouter>)
+    fireEvent.click(await screen.findByRole('radio', { name: 'Semaine' }))
+    const carte = await screen.findByTestId('creneau-60')
+    expect(carte).toHaveTextContent('09:00–10:00 · Fatima Tazi · Mohammedia')
+    expect(carte).not.toHaveTextContent('Visite #60')
+    expect(within(carte).getByTestId('statut-icone-en_cours')).toBeInTheDocument()
+    expect(within(carte).getByText('En cours')).toBeInTheDocument()
+    expect(document.querySelector('[aria-current="date"]')).not.toBeNull()
+    expect(screen.getByRole('button', { name: 'Déplacer la visite Fatima Tazi' })).toBeInTheDocument()
   })
 })
