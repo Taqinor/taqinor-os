@@ -68,3 +68,48 @@ chaque fusion par `cout_session.py` (783 $ à la fusion du lot 20 pour la sessio
   ACAL807 demande une pompe à courbe au catalogue de la pile (D-ACAL-182, sauvegarde/restauration).
 - `lot21/coupures-goldens` : la lane n'avait pas rendu son résultat à la fermeture ; regarder si la branche existe sur origin avant de
   relancer.
+
+## Complément pratique (ce que l'ancienne session savait et n'avait pas écrit)
+### Mécanique
+- Plier une lane : `git fetch -q origin <branche> && git merge --no-ff FETCH_HEAD` — UNE référence à la fois (deux références d'un coup
+  ont donné une fusion pieuvre avec conflit). Les lanes poussent par `git push origin HEAD:refs/heads/<branche>`.
+- Gardes hôte avant chaque poussée (`PYTHONIOENCODING=utf-8`) : `check_forme_code.py --base origin/main`, `check_tests_source_regex.py`,
+  `check_test_placement.py --base origin/main`, `check_decisions.py`, `codemap_fingerprint.py --check`.
+- File de fusion : `gh pr merge <n> --repo Taqinor/taqinor-os --auto` (PAS `--merge` : refusé, la stratégie vient de la file).
+  Journal d'un job rouge : `gh api repos/Taqinor/taqinor-os/actions/jobs/<id>/logs` puis grep `FAIL:|ERROR:|FAILED \(`.
+- Conflit sur `docs/CODEMAP.md` : `git checkout --theirs docs/CODEMAP.md ; python scripts/codemap_fingerprint.py --write ; git add ;
+  git commit --no-edit ; --check`. Conflit sur `decisions.yml` / mémoire : ce sont des ajouts des deux côtés, garder les deux.
+- Les coches de `dev-lot19` avaient touché `PLAN_AUDIT_DEPLOY.md` et `PLAN_AUDIT_TRANSVERSE.md` (conflit au pliage) : la version de
+  `main` a été gardée pour ces deux fichiers ; vérifier que l'outil de coche ne les réécrit pas.
+- Coche : `A=$(python -c "import json; d=json.load(open('docs/audits/acceptation/ACAL/2026-12-05-2a28c75b2.results.json',encoding='utf-8'));
+  print(' '.join(f\"{t}={e['trace'].split('/')[-1]}\" for e in d['etapes'] for t in e['taches']))")` puis
+  `python docs/audits/l5-calepinage/lot21/outils/cocher06.py 2a28c75b2 "preuves en direct lots précédents" "<phrase>" $A ACALxxxx=preuves-Rnn.md …`
+  (≈ 5 min, à lancer en arrière-plan), puis `git add -A docs && git commit`. Un nouvel enregistrement daté sera à ouvrir pour le 06/12.
+- Sur ce poste : Django n'est pas installé hors d'un venv `.venv_test` (certains worktrees) ; `weasyprint` ne s'importe pas ; les tests à
+  base ne tournent pas → la CI tranche. Les agents se bloquent parfois sur une demande de permission : seul Reda peut y répondre.
+- Mesure du coût : `python .claude/skills/go-deep/outils/cout_session.py "<dossier des transcripts de la session>"`.
+
+### Règles de la pile de revue
+- UN seul relecteur à la fois lance des simulations ; UN seul écrit les réglages société (sauvegarde avant, restauration prouvée après,
+  D-ACAL-182). Chaque relecteur n'écrit que dans `tmp/preuves/R<n>/` et que sur ses propres objets. Jamais d'envoi de devis.
+- `pompage_dernier` du calepinage 500 a été écrasé par R34 (non restaurable). Objets d'essai jusqu'au lead 1793, calepinage 520, devis 707.
+
+### Signature électronique et dates
+- `apps/ventes/domain/regles_calcul.py` : `RETRAIT_COUPURES_LE`, `_signe_electroniquement_avant_retrait`, `_ouvert_hors_signature_anterieure`.
+  Un devis au niveau 15 est toujours ouvert (ligne `regles_au_moins`) AVANT le garde de signature : un test qui veut « signé avant »
+  doit poser `regles_calcul=14` (la migration 0165 ne monte jamais un devis signé ni envoyé).
+- Coupures n° 4 (`schema_electrique_ouvert`) et n° 7 (`schema_ats_srm_ouvert`) : si elles sont retirées, les devis envoyés gagnent le
+  schéma électrique, l'annexe par option (+1 page) et ATS / « Compteur SRM » → à annoncer à Reda ; constante de date À PART.
+- La lane `lot21/coupures-goldens` était ENCORE VIVANTE à la fermeture (en attente d'un conteneur Linux) : elle peut encore pousser.
+
+### Constats non traités
+- R36 : l'écran Résultats arrondit une garantie servie à 84,9 en « 85 % » (PDF et API disent 84,9) ; le « % » passe seul à la ligne ;
+  mode guidé › Électrique sans section Verdict (clause d'ACAL712) ; tableau de 25 lignes du PDF sans en-tête répété.
+- R38 : « 13 comptés contre 16 lignes marquées » (ACAL698) ; JSON et clés brutes dans le tableau des réglages ; en-tête
+  « 6 / 30 panneaux » sur le calepinage 519 ; deux 403 en console à l'ouverture de l'onglet Pompage.
+- Plus anciens : texte de verdict peu contrasté (ACAL811) ; cause de la ligne de compatibilité seulement derrière « ? » ; champs
+  désactivés non grisés (ACAL572) ; lien du lexique sans ancre ; cotes qui se chevauchent sur une copie rouverte ; `removeCells` en
+  mode libre ne met pas à jour la note « Panneau retiré » ; branche `else` morte dans `raccordement.py::_verdict_desequilibre`.
+- Essai à blanc du niveau 15 : 4 devis sur 180 diffèrent entre deux passages (cause non établie) ; le devis 61 ne se rend plus du tout.
+- Questions du critique e pour Reda : onduleur désigné À LA MAIN sur l'original puis copié = imposé sans contrôle (est-ce voulu ?) ;
+  onduleur repris hybride qui fait basculer le devis « avec batterie » sans geste du vendeur.
