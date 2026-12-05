@@ -16,3 +16,41 @@ Cal. 405, Toit, Zone 1 (15 modules) active, carte zoomee une fois. Cadenas `[dat
 - 3e geste, « Pivoter le pan » (10°) : meme texte sous le champ, en rouge (`#rp9-pan-geometry-erreur`) et statut ; « Appliquer les cotes » : meme refus (a520_5_pivot_refuse.png, lue : texte rouge sous « Pivoter le site »).
 - Zone 2 reste modifiable : « Zone 2 pivoté de 10° — ses obstacles ont suivi. » (a520_6_zone2_pivote.png). Deverrouiller (aria-pressed=false) : « Zone 1 pivoté de 10° — ses obstacles ont suivi. ».
 - Ecart a la lettre de la clause : le texte porte le nom de l'ecran du pan (« Zone 1 »), pas « Pan 1 » ; apostrophe typographique. Je le tiens pour conforme (le nom cite est celui du pan).
+
+## ACAL510 : PROUVEE (clause 2 vue sur le bouton, pas sur un glisse de module)
+Cal. 404, Toit, Zone 1, bloc replie « Pan existant » (a510b.out, a510_1 a a510_4).
+- Case cochee : liste et stats « Zone 1 · Existant (annee non saisie) ». Annees « abc », « 2.5 », « 0 » : erreur sous le champ « un nombre entier (ex. 2019) » ; « 3000 » : « au plus 2026 ». 2019 : « Zone 1 · Existant 2019 ».
+- Apres enregistrement, l'API porte existant=true, annee 2019 ; reouverture : case cochee, annee 2019 (flag survit).
+- Refus : a574b.out, a574_4/5 : sur l'etape Panneaux, `#rp9-layout-toggle` « Deplacer les panneaux » est desactive (disabled=true) ; son title (et le statut) : « Zone 1 : pan existant (deja pose) — ses modules ne se modifient pas ; decochez « Pan existant » pour le modifier ». Aucun glisse de module n'a pu etre tente (le mode glisse est ferme) : le refus est vu sur le bouton, pas sur un panneau.
+
+## ACAL511 : PROUVEE (maquette non comparee)
+- Liste des pans : « Zone 1 · Existant 2019 » (a574b.out).
+- Etape Panneaux > bouton « Vue 2D — plan » (c'est un bouton, pas un `role=tab`) : plan orthographique, 15 modules du pan existant hachures, texte « Modules deja en place » (a511b.out, a511_2_vue2d.png, lue). La legende est du texte sans pastille de hachure.
+- Comparaison a la maquette v2 : NON FAITE (non lue faute de budget) ; la tache 728 note que Panneaux.dc.html n'a pas de plan 2D.
+
+## ACAL574 : DEFAUT (affichage) + a verifier
+Cal. 404, Zone 1 existant 2019, 15 modules / 10,73 kWc (a574.out, a574_1 a 3, a574b.out, a574c.out).
+- Pivoter le pan (10) : refus nomme, texte rouge « Zone 1 : pan existant (deja pose) — ses modules ne se modifient pas… », liste inchangee (15, 10,73 kWc). PROUVEE.
+- Appliquer les cotes (9 x 12,4) : meme refus, liste inchangee. PROUVEE.
+- Changer le module (« Module du pan » : 715 -> 710) : meme refus rouge et pose inchangee (45 panneaux au total), MAIS le selecteur affiche « Panneau Canadien Solar 710W » alors que la ligne sous lui dit « Canadien Solar 715W — module de depart » et que rien n'a ete applique (a574_3_repaver.png, lue) : DEFAUT. Reproduction : cal. 404, Toit, Zone 1 existant active, `#rp9-pan-module-select`, choisir un autre module.
+- Inclinaison / azimut (re-pavage) : sur l'etape Panneaux, `#rp9-pitch-range` 22 -> 30 et `#rp9-facing-range` 180 -> 150 sont acceptes (valeurs 30 / 150 relues, bouton Enregistrer reapparait) ; le compte reste 45 panneaux ; AUCUN refus propre a ce geste n'a ete vu (la note existante etait deja a l'ecran) : A VERIFIER, ecart probable avec la clause « refuse en nommant le pan » (a574c.out, a574_6_repave.png).
+- Deplacer les panneaux : desactive (voir ACAL510). Apparence grise (fond rgb(238,241,248)), motif en title seulement, aucune phrase sous le bouton (c'est l'objet d'ACAL1524, a574b.out).
+
+## ACAL728 : PROUVEE en partie (le classement n'a pas ete discrimine)
+- Cal. 404 (aucun acces calcule) : bouton « Trier par ensoleillement », aria-pressed false -> true ; les trois pans portent « · non calculé » (ordre inchange, tous en dernier) ; deuxieme clic : retour a l'etat d'origine (a728.out, a728_1/2).
+- Cal. 390 (lecture seule, non enregistre) : apres tri, Zone 1 « · accès solaire 97 % » en tete, Zone 2 « · non calculé » en dernier (a728b.out, a728_3_390.png) : l'acces est en clair et le non-calcule range en dernier. Un seul pan calcule : l'ordre decroissant entre deux pans calcules n'a pas ete vu (aurait demande une simulation). Observation : sur la 404 Zone 2 la ligne dit « — panneaux · non calculé · non calculé » (doublon apres tri).
+
+## ACAL554 : NON JOUEE
+Le bouton « Appliquer ces réglages à… » est present sur chaque ligne (3 pans, a728.out) ; le module 550 Wc n'est pas au catalogue (options : 715, 710, 710, defaut 720), pas d'ecriture catalogue permise. Pas clique (ecrase la pose de mon 404 sans pouvoir prouver la clause 550 Wc).
+
+## ACAL584, ACAL553, ACAL551 : NON JOUEES
+Placement libre active (`#rp9-layout-mode-free`, a584_6_libre.png) sur la Zone 3 de la 404, mais `#rp9-alignement-select` reste invisible (`isVisible=false`, a584e.out, a553.out) et « Aucun panneau sélectionné » ; je n'ai pas trouve le geste qui l'affiche. Copier/coller entre pans et silhouette rouge de glisse exigent des panneaux libres selectionnes et des glisses au canevas : non tentes (budget). A reprendre avec un pan pose en libre.
+
+## Autres observations
+- Un calepinage rouvert sur l'etape Panneaux affiche « Modifications non enregistrees » sans geste de ma part (a584_3.png).
+- Statut persistant « Mode pente : pose affleurante… » sur un champ au sol (a584_3.png).
+- Erreurs console : deux 403 par chargement (Failed to load resource), sans effet visible.
+- Selecteur « Module du pan » desynchronise (voir 574).
+
+## Objets crees
+Leads d'essai « Preuve-L9 R3 A » et « R3 B » ; calepinages 404 (copie de 353 ; Zone 1 marquee existant 2019 et enregistree) et 405 (2 pans sans pose + 1 arbre). Aucun autre objet ecrit ; 390 et 273 ouverts en lecture seule.
