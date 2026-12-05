@@ -115,7 +115,19 @@ Lane `lot20/coupures-2` (suite, même procédé) :
   Goldens raisonnés inchangés : fixtures C&I du golden d'origine en brouillon (déjà ouvertes), goldens
   moteur tous ouverts (ils portent déjà `classe_par_role`, coupure plus tardive).
 
-Restent 7 coupures (#3, #4, #7, #8, #11, #12, #13) pour les raisons listées plus haut.
+- #8 `COUPURE_VISITE_AVANT_SIGNATURE` — RETIRÉE (`visite_avant_signature_ouverte` →
+  `_ouvert_hors_signature_anterieure` ; lecteurs serveur `generate_devis_premium.py`, `residential/trust.py`
+  et apps/web `proposition.ts`, `propositionEtapes.ts` inchangés : ils lisent le drapeau) ; contrats jumeaux
+  `proposal_data.json` (serveur et apps/web) mis à jour à l'identique ; tests adaptés :
+  `test_regles_calcul_nouveaux_rendus::test_visite_avant_signature_nouveaux_rendus_coupure_du_02_12`
+  (envoyé avant non signé : ouvert, drapeau posé ; signé électroniquement avant : fermé, aucune clé) et
+  `test_d_acal_102_phrases_profil_nouveaux_rendus` (le devis envoyé avant non signé porte aussi la visite).
+  Golden d'origine raisonné inchangé : les clés `visite_avant_signature` et `libelles_document` y sont
+  masquées ; goldens moteur tous ouverts.
+- #3 `COUPURE_PDF_2511` et #12 `COUPURE_PDF_2611` — NON RETIRÉES dans ce lot : elles changent textes et
+  données du PDF des fixtures résidentielles acceptées (non signées) du golden d'origine, qui bougerait.
+
+Restent 6 coupures (#3, #4, #7, #11, #12, #13) pour les raisons listées plus haut.
 Non vérifié localement (Django absent de l'hôte) : l'exécution des suites ; la CI tranche, en
 particulier `golden/regles_calcul_origine.json` (raisonné inchangé : fixtures agricole et C&I en
 brouillon, déjà ouvertes ; les deux fixtures acceptées sont résidentielles) et les goldens de

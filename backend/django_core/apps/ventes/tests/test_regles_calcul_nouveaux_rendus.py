@@ -149,7 +149,7 @@ class ReglesCalculTests(SimpleTestCase):
                          {'phrases_profil_ouvertes': True, 'phrases_pdf_2611': True,
                           'visite_avant_signature': True})
         self.assertEqual(_avec_regles_pose_reelle({}, False, devis(statut='envoye', date_envoi=avant)),
-                         {'phrases_profil_ouvertes': True})
+                         {'phrases_profil_ouvertes': True, 'visite_avant_signature': True})
         self.assertEqual(_avec_regles_pose_reelle(
             {}, False, devis(statut='envoye', date_envoi=avant, signature=object())), {})
         self.assertEqual(_avec_regles_pose_reelle({}, True, None),
@@ -615,11 +615,17 @@ class ReglesCalculTests(SimpleTestCase):
         brouillon = devis(statut='brouillon', date_envoi=None)
         envoye_01 = devis(statut='envoye', date_envoi=le_01)
         envoye_02 = devis(statut='envoye', date_envoi=le_02)
-        # Brouillon jamais envoyé : ouvert ; envoyé le 01/12 : fermé ; le 02/12 : ouvert.
+        # D-ACAL-194 (05/12/2026) — coupure retirée : envoyé le 01/12 NON signé : ouvert ;
+        # SIGNÉ électroniquement le 01/12 : fermé ; le 02/12, signé ou non : ouvert.
+        signe_01 = devis(statut='accepte', date_envoi=le_01, signature=object())
         self.assertTrue(visite_avant_signature_ouverte(brouillon))
-        self.assertFalse(visite_avant_signature_ouverte(envoye_01))
+        self.assertTrue(visite_avant_signature_ouverte(envoye_01))
+        self.assertFalse(visite_avant_signature_ouverte(signe_01))
         self.assertTrue(visite_avant_signature_ouverte(envoye_02))
-        self.assertFalse(visite_avant_signature_ouverte(devis(statut='accepte', date_envoi=None, date_creation=le_01)))
+        self.assertTrue(visite_avant_signature_ouverte(devis(statut='accepte', date_envoi=le_02, signature=object())))
+        self.assertTrue(visite_avant_signature_ouverte(devis(statut='accepte', date_envoi=None, date_creation=le_01)))
+        self.assertFalse(visite_avant_signature_ouverte(
+            devis(statut='accepte', date_envoi=None, date_creation=le_01, signature=object())))
         for apercu in (None, SimpleNamespace()):
             self.assertTrue(visite_avant_signature_ouverte(apercu))
         # Drapeau de RENDU du seul cas ouvert, pour les marchés dont un support
@@ -627,12 +633,15 @@ class ReglesCalculTests(SimpleTestCase):
         # l'agricole sert déjà ses propres étapes, visite en tête : jamais.
         for mode in ('residentiel', '', 'commercial', 'industriel'):
             for ouvert in (devis(mode, statut='brouillon', date_envoi=None),
+                           devis(mode, statut='envoye', date_envoi=le_01),
                            devis(mode, statut='envoye', date_envoi=le_02)):
                 self.assertEqual(drapeaux_visite_avant_signature(ouvert), {'visite_avant_signature': True})
-            self.assertEqual(drapeaux_visite_avant_signature(devis(mode, statut='envoye', date_envoi=le_01)), {})
+            self.assertEqual(drapeaux_visite_avant_signature(
+                devis(mode, statut='accepte', date_envoi=le_01, signature=object())), {})
         self.assertEqual(drapeaux_visite_avant_signature(devis('agricole', statut='brouillon', date_envoi=None)), {})
         self.assertIn('visite_avant_signature', drapeaux_nouveaux_rendus(brouillon))
-        self.assertNotIn('visite_avant_signature', drapeaux_nouveaux_rendus(envoye_01))
+        self.assertIn('visite_avant_signature', drapeaux_nouveaux_rendus(envoye_01))
+        self.assertNotIn('visite_avant_signature', drapeaux_nouveaux_rendus(signe_01))
 
     def test_t4_v2_010_protection_marche_a_sec_prouvee_par_la_fiche(self):
         # T4-V2-010 — le PDF n'imprime « protection marche à sec » sur la ligne

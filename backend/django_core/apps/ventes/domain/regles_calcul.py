@@ -224,6 +224,9 @@ COUPURE_SCHEMA_ATS_SRM = (2026, 12, 2)
 #: au client qui l'a soulevée impriment aussi la visite d'abord. Un devis
 #: envoyé avant garde ses étapes. À reporter au jour du déploiement si le
 #: déploiement glisse.
+#: D-ACAL-194 (fondateur 05/12/2026) : coupure RETIRÉE — tout devis, envoyé
+#: compris, annonce la visite d'abord ; la date ne reconnaît plus qu'un devis
+#: SIGNÉ électroniquement avant elle.
 COUPURE_VISITE_AVANT_SIGNATURE = (2026, 12, 2)
 #: Les marchés dont rien de client ne change avec
 #: :data:`COUPURE_VISITE_AVANT_SIGNATURE` (leur charge utile ne reçoit pas le
@@ -334,9 +337,10 @@ def schema_ats_srm_ouvert(devis) -> bool:
 def visite_avant_signature_ouverte(devis) -> bool:
     """Fondateur 03/12/2026 — les « Prochaines étapes » de ce devis
     annoncent-elles la visite technique (gratuite, sans engagement) avant la
-    signature ? Voir :data:`COUPURE_VISITE_AVANT_SIGNATURE`."""
-    return _ouvert_aux_nouveaux_rendus(devis, REGLES_POSE_REELLE_2111,
-                                       COUPURE_VISITE_AVANT_SIGNATURE)
+    signature ? Voir :data:`COUPURE_VISITE_AVANT_SIGNATURE`.
+    D-ACAL-194 : ouvert à tout devis sauf un signé électroniquement avant."""
+    return _ouvert_hors_signature_anterieure(devis, REGLES_POSE_REELLE_2111,
+                                             COUPURE_VISITE_AVANT_SIGNATURE)
 
 
 def drapeaux_visite_avant_signature(devis) -> dict:
