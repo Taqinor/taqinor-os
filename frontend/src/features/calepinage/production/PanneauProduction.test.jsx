@@ -1346,6 +1346,21 @@ describe('PanneauProduction — sur la durée (ACAL710)', () => {
     expect(screen.getByTestId('acal710-annee-1')).toHaveTextContent('non calculée')
   })
 
+  it('ACAL710 — une garantie servie à 84,9 s’affiche 84,9 (pas 85), ligne et tableau, comme le PDF', async () => {
+    localStorage.setItem(CLE_EXPERT, '1')
+    servirDuree((p) => {
+      p.projection = projectionSur(25)
+      p.duree_de_vie.garantie = { ...p.duree_de_vie.garantie, pct_a_10_ans: 90.5, pct_a_25_ans: 84.9 }
+    })
+    rendre()
+    expect(await screen.findByTestId('acal710-derniere')).toHaveTextContent('(garantie fabricant : 84,9 %)')
+    expect(screen.getByTestId('acal710-annee-25')).toHaveTextContent('84,9 %')
+    expect(screen.getByTestId('acal710-annee-10')).toHaveTextContent('90,5 %')
+    // le « % » reste collé à son chiffre : espace insécable, jamais une espace de coupure
+    expect(screen.getByTestId('acal710-annee-25').textContent).toContain('84,9 %')
+    expect(screen.getByTestId('acal710-derniere').textContent).toContain('84,9 %')
+  })
+
   it('omission : le motif servi remplace le tableau ; guidé : rien', async () => {
     localStorage.setItem(CLE_EXPERT, '1')
     servirDuree((p) => { p.duree_de_vie.motif_omission = 'Dégradation absente de la fiche produit.'; p.projection = projectionSur(1) })

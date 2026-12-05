@@ -15,6 +15,10 @@ import { libelleAnneeBasse, cibleDuMotifDuree } from './LigneSurLaDuree.helpers'
 
 const GARANTIE_PAR_ANNEE = { 10: 'pct_a_10_ans', 25: 'pct_a_25_ans' }
 
+/* Un seul chiffre par valeur : la garantie est dite telle que servie (84,9 reste 84,9, comme le PDF), et le « % »
+   reste collé à son chiffre (espace insécable). */
+const pourcent = (pct) => `${formatNumber(pct, { maxDecimals: 4 })}\u00a0%`
+
 const garantieDe = (annee, garantie) => {
   const pct = garantie?.[GARANTIE_PAR_ANNEE[annee]]
   return typeof pct === 'number' ? pct : null
@@ -41,7 +45,7 @@ export default function LigneSurLaDuree({ production, incertitude = null }) {
         {!omis && (
           <span data-testid="acal710-derniere">
             {' · '}Dans {derniere.annee} ans : {kwh(derniere.p50_kwh)}
-            {garantieFinale !== null && ` (garantie fabricant : ${formatNumber(garantieFinale, { decimals: 0 })} %)`}
+            {garantieFinale !== null && ` (garantie fabricant : ${pourcent(garantieFinale)})`}
           </span>
         )}
       </p>
@@ -65,7 +69,7 @@ export default function LigneSurLaDuree({ production, incertitude = null }) {
                     <td>{ligne.annee}</td>
                     <td>{kwh(ligne.p50_kwh)}</td>
                     <td>{nonCalculee(ligne.facteur, (x) => formatNumber(x, { decimals: 4 }))}</td>
-                    <td>{pct === null ? '' : `${formatNumber(pct, { decimals: 0 })} %`}</td>
+                    <td>{pct === null ? '' : pourcent(pct)}</td>
                   </tr>
                 )
               })}
