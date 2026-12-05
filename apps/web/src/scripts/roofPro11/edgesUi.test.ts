@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { areteAuPoint, createEdgesUi, EDGE_PICK_TOL_M, type EdgeMapLike } from './edgesUi';
 import { EDGE_COLOR_BY_TYPE, EDGE_TYPE_LABELS, fusionnerAretesSaisies, type SerializedEdge } from './edges';
 import { serializeLayout } from './prefill';
+import { poserRetraitsSurPanActif } from './retraitsSociete';
 import { type Ctx } from './context';
 import { panDeTest, ctxDeBase, ptM, TRIANGLE_SUD, TRIANGLE_EST, DIAGONALE_SUD } from './harnaisAtelier';
 import { type AreaRecord } from './types';
@@ -210,6 +211,55 @@ describe('CALX94 — la correction voyage par le document', () => {
     const ctx = makeCtx([sud, est]);
     const edges = serializeLayout(ctx).zones[0].edges!;
     expect(edges[DIAGONALE_SUD].type).toBe('inconnue');
+  });
+});
+
+describe('ACAL562 — retyper à la main une arête déduite « inconnue » (ce que la déduction produit)', () => {
+  const degagements = {
+    retraits_par_arete: [
+      { type: 'egout', retrait_m: 0.4, source: 'notice X' },
+      { type: 'rive', retrait_m: 0.3, source: 'notice X' },
+      { type: 'faitage', retrait_m: 0.2, source: 'notice X' },
+    ],
+  };
+  function ctxSousTable(table: unknown) {
+    const areas = [zone('z1', polyM(CARRE), { facingAzimuthDeg: 180 })];
+    const ctx = makeCtx(areas);
+    (ctx as unknown as { opts: unknown }).opts = { reglagesAtelier: { degagements: table } };
+    return { areas, ctx };
+  }
+
+  it('2 rives + 1 faîtage retypés sur des arêtes inconnues, 1 égout déduit ⇒ 3 retraits distincts société', () => {
+    const { areas, ctx } = ctxSousTable(degagements);
+    poserRetraitsSurPanActif(ctx); // fermeture du pan : seul l'égout déduit reçoit 0,4
+    const ui = createEdgesUi(ctx, { anchor: hote() });
+    ui.setEdgeType(1, 'rive');
+    ui.setEdgeType(2, 'faitage');
+    ui.setEdgeType(3, 'rive');
+    // L'état écrit par le retypage lui-même (avant toute re-fusion à la sérialisation).
+    expect(areas[0].edges!.map((e) => e.retraitM)).toEqual([0.4, 0.3, 0.2, 0.3]);
+    serializeLayout(ctx);
+    const edges = serializeLayout(ctx).zones[0].edges!;
+    expect(edges.map((e) => e.retraitM)).toEqual([0.4, 0.3, 0.2, 0.3]);
+    expect(edges.every((e) => e.retraitOrigine === 'societe')).toBe(true);
+    expect(new Set(edges.map((e) => e.retraitM)).size).toBe(3);
+  });
+
+  it('un retrait SAISI n’est jamais écrasé ; un type absent de la table ne reçoit aucun chiffre', () => {
+    const { areas, ctx } = ctxSousTable(degagements);
+    areas[0].edges = [{ index: 1, type: 'inconnue', retraitM: 0.9 }];
+    const ui = createEdgesUi(ctx, { anchor: hote() });
+    ui.setEdgeType(1, 'rive');
+    ui.setEdgeType(2, 'noue');
+    const edges = areas[0].edges!;
+    expect(edges.find((e) => e.index === 1)).toEqual({ index: 1, type: 'rive', manuel: true, retraitM: 0.9 });
+    expect(edges.find((e) => e.index === 2)).toEqual({ index: 2, type: 'noue', manuel: true });
+  });
+
+  it('sans table : aucun retrait posé par un retypage', () => {
+    const { areas, ctx } = ctxSousTable(undefined);
+    createEdgesUi(ctx, { anchor: hote() }).setEdgeType(1, 'rive');
+    expect(areas[0].edges!.find((e) => e.index === 1)).toEqual({ index: 1, type: 'rive', manuel: true });
   });
 });
 
