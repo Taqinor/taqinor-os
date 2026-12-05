@@ -979,6 +979,10 @@ export const ALL_HOOKS = [
   'cal-res-poste-motif',
   'cal-res-mois-sans-conso',
   'cal-resultats-pied-motif',
+  'cal-terrain--aide',
+  'cal-pret-plus',
+  'cal-pret-geste',
+  'cal-docs-colonne-feuille-pdf',
 ]
 
 function readDoc() {
