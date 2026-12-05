@@ -3,7 +3,23 @@
 Historique des points précédents : `etat-archive.md`. Vague 1 (AVIS1-43) mergée sur `main` par PR #1601
 (`48ede4fc3e`), NON déployée.
 
-## REPRENDRE ICI — point du 05/12/2026 ~23:50 UTC (#1627 = tour 8 en CI)
+## REPRENDRE ICI — point du 06/12/2026 ~00:45 UTC (#1627 mergée, aucune PR ouverte, instrument démonté)
+
+- #1617 (`504ed7d1dc`), #1624 (`8cc5b86939`), #1626 (`6645021820`), #1627 (`2e49f06dc4`) MERGÉES, **rien n'est
+  déployé** (geste de Reda : `scripts/deploy-prod.ps1`). Aucune PR du module ouverte, claims libérées.
+- **56 tâches prouvées en direct.** Restent `[BLOCKED]` : AVPH1 (vrai téléphone, avec Reda), AVIS4 (sans objet
+  avant L4).
+- Instrument DÉMONTÉ (conteneurs `l5vis-*`, réseau, base `l5vis`, `vite preview`, `l5vis.env`). Pour un prochain
+  tour : le relancer par `scratchpad/instr/lancer.sh` (le fichier d'environnement est à régénérer) ; le checkout
+  `visites-instr` reste détaché sur `509957411f`.
+- Leçon du tour 8 : toucher `crm/visites_rdv.py::book_appointment` demande de recapturer son empreinte dans
+  `apps/crm/golden/services_split_ast.json` (garde SPL1, rouge en CI sinon).
+- Suivis non faits : « Niveau statique : 12 » sans unité sur la page Vérifier ; repli 404 d'AVIS12 et refus serveur
+  sous la signature d'AVIS31 non rejoués en direct (tenus par leurs tests) ; coût de session non mesuré
+  (`cout_session.py` n'a rien rendu) ; niveaux suivants de L5 (gardes par classe, WebKit, semaine simulée, vraie
+  vie avec Reda).
+
+## Point précédent — 05/12/2026 ~23:50 UTC (#1627 = tour 8 en CI)
 
 - **#1627** (`dev-visites-l5-t8`) ouverte, seule PR du module, auto-merge demandé, Auto-fix allumé. Elle porte : un
   seul bandeau « Hors ligne » (état réseau partagé), heure de visite à la minute depuis `book_appointment`, lien
