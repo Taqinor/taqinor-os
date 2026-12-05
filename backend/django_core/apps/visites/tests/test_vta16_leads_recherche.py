@@ -298,3 +298,17 @@ class DelaisVisitesTests(TestCase):
         self.assertEqual(par_cle['lead_visite_planifiee']['mediane'], 2.0)
         self.assertNotIn(signe_sans_visite.id,
                          [r['lead_id'] for r in resp.data['en_retard']])
+
+    def test_validee_sans_devis_seulement_pour_les_leads_vivants(self):
+        leads = {}
+        for nom in ('vivant', 'perdu', 'archive', 'signe'):
+            leads[nom] = self._lead(f'Validee {nom}', 30)
+            self._visite(leads[nom], cree=_il_y_a(25), statut='validee',
+                         realisee=_il_y_a(20), validee=_il_y_a(15))
+        Lead.objects.filter(pk=leads['perdu'].pk).update(perdu=True)
+        Lead.objects.filter(pk=leads['archive'].pk).update(is_archived=True)
+        self._signer(leads['signe'])
+        resp = self._get()
+        self.assertEqual(
+            [r['lead_id'] for r in resp.data['en_retard']
+             if r['type'] == 'validee_sans_devis'], [leads['vivant'].id])

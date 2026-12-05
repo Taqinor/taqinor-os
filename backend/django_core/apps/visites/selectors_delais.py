@@ -91,8 +91,12 @@ def _dossiers_en_retard(leads, visites_base, company, aujourd_hui):
                 'technicien': _nom_utilisateur(v.commercial),
                 'depuis': ref.isoformat(), 'jours': age,
                 'url': f'/visites/{v.id}'})
+    # Correction T2 — « validée sans devis » : seulement les leads VIVANTS
+    # (ni archivés — déjà hors de ``leads`` —, ni perdus, ni signés).
+    vivants = leads.filter(perdu=False).exclude(crm_selectors.lead_signe_q())
     validees = list(visites_base.filter(
-        statut=VisiteTerrain.Statut.VALIDEE, validee_le__isnull=False
+        statut=VisiteTerrain.Statut.VALIDEE, validee_le__isnull=False,
+        lead_id__in=vivants.values('pk'),
     ).select_related('lead', 'commercial'))
     envois_val = {}
     for ligne in ventes_selectors.devis_envoyes_par_lead(
@@ -114,9 +118,9 @@ def _dossiers_en_retard(leads, visites_base, company, aujourd_hui):
         days=SEUIL_LEAD_SANS_VISITE_JOURS)
     fenetre = timezone.now() - datetime.timedelta(
         days=FENETRE_LEADS_SANS_VISITE_JOURS)
-    sans_visite = leads.filter(
-        perdu=False, date_creation__lte=seuil_lead, date_creation__gte=fenetre,
-        visites_terrain__isnull=True).exclude(crm_selectors.lead_signe_q())
+    sans_visite = vivants.filter(
+        date_creation__lte=seuil_lead, date_creation__gte=fenetre,
+        visites_terrain__isnull=True)
     for lead in sans_visite:
         ref = timezone.localtime(lead.date_creation).date()
         retards.append({
