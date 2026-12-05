@@ -14,7 +14,6 @@ Run :
 """
 from __future__ import annotations
 
-import contextlib
 import copy
 import io
 from types import SimpleNamespace
@@ -49,6 +48,13 @@ PAN_NON_PAVE = {
 class CompteSurfacesPosePartoutTest(SimpleTestCase):
 
     def test_sol_seul_340_partout(self):
+        # Témoin du niveau 14 (la lecture « rangée + 90 ») : joué EXPLICITEMENT
+        # à 14 ; la face lue telle quelle au niveau 15 est tenue par
+        # ``ConventionFaceTest``.
+        with _au_niveau_14():
+            self._sol_seul_340_partout()
+
+    def _sol_seul_340_partout(self):
         primitive = pans_du_document(SOL_340)
         self.assertEqual([p['modules'] for p in primitive], [340])
 
@@ -145,7 +151,9 @@ class EcartsAzimutSurfacesTest(SimpleTestCase):
         # La règle recopiée est bien celle du lecteur d'aujourd'hui.
         layout = _surface('sol', 180)
         layout['poseSurfaces'][0].update(moduleWc=550, engine={'modules': 2})
-        pan, = pans_du_document(layout)
+        # « aujourd'hui » = le lecteur d'avant la bascule, donc le niveau 14.
+        with _au_niveau_14():
+            pan, = pans_du_document(layout)
         self.assertEqual(pan['azimut_deg'], ligne['face_aujourdhui'])
 
     def test_facade_90_lue_180_aujourd_hui_90_apres(self):
@@ -169,6 +177,12 @@ def _au_niveau_15():
     """ACAL921 — le niveau de règles 15 (``REGLES_POSE_REELLE_2111``) rendu
     COURANT, comme la bascule ACAL1001 le fera."""
     return mock.patch('apps.ventes.domain.regles_calcul.REGLES_COURANTES', 15)
+
+
+def _au_niveau_14():
+    """Le niveau 14 (``REGLES_SENSIBILITES_1911``) rendu courant : les
+    témoins de la lecture d'avant ACAL921 le jouent EXPLICITEMENT."""
+    return mock.patch('apps.ventes.domain.regles_calcul.REGLES_COURANTES', 14)
 
 
 def _surface_posee(kind, azimut):
@@ -199,7 +213,8 @@ class ConventionFaceTest(SimpleTestCase):
                 self.assertEqual(pan['azimut_deg'], float(valeur), kind)
 
     def test_niveau_14_lecture_d_avant_inchangee(self):
-        pan, = pans_du_document(_surface_posee('sol', 180))
+        with _au_niveau_14():
+            pan, = pans_du_document(_surface_posee('sol', 180))
         self.assertEqual(pan['azimut_deg'], 270.0)
 
     def test_balayage_ecrit_la_face(self):
@@ -207,7 +222,7 @@ class ConventionFaceTest(SimpleTestCase):
 
         layout = _surface_posee('sol', 90)
         for porte, ecrit in ((_au_niveau_15, 180.0),
-                             (contextlib.nullcontext, 90.0)):
+                             (_au_niveau_14, 90.0)):
             with porte():
                 copie = _appliquer_point(layout, 's1', {'azimut_deg': 180.0})
                 pan, = pans_du_document(copie)
@@ -217,8 +232,10 @@ class ConventionFaceTest(SimpleTestCase):
     def test_simulation_rangee_avant_servie_perimee(self):
         from .test_acal_empreinte_simulation import _pivot_simule, _servi
 
-        pivot = _pivot_simule()
-        self.assertFalse(_servi(pivot)['simulation_perimee'])
+        # Rangée au niveau 14, servie au niveau 15 : périmée.
+        with _au_niveau_14():
+            pivot = _pivot_simule()
+            self.assertFalse(_servi(pivot)['simulation_perimee'])
         with _au_niveau_15():
             self.assertTrue(_servi(pivot)['simulation_perimee'])
 
