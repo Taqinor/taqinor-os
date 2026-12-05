@@ -109,6 +109,12 @@ const visitesApi = {
   // donne une position (le serveur l'ignore tant qu'il ne le lit pas).
   demarrerRouteVisite: (id, corps) => api.post(`/visites/visites/${id}/demarrer-route/`, corps),
   arriverVisite: (id, corps) => api.post(`/visites/visites/${id}/arriver/`, corps),
+
+  // AVIS44/AVIS45 — tableau de bord des DÉLAIS du responsable. Contrat
+  // `delais.json` : {jours, du, au, leads, seuils, etapes, par_technicien,
+  // par_commercial, en_retard, en_retard_total}. `visites_valider` côté serveur.
+  getDelaisVisites: (params, config) =>
+    api.get('/visites/visites/delais/', { params, ...config }),
 }
 
 export default visitesApi
