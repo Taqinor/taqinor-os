@@ -190,7 +190,306 @@ LIBELLES = {
     'syn_renvoi_volumes': {
         'fr': 'voir les volumes mensuels de la section Pompage',
         'en': 'see the monthly volumes in the Pumping section'},
+    'syn_verdict_dans_la_tolerance': {'fr': 'dans la tolerance',
+                                      'en': 'within tolerance'},
+    'syn_verdict_hors_tolerance': {'fr': 'hors tolerance',
+                                   'en': 'outside tolerance'},
+    'syn_sans_onduleur': {'fr': 'aucun onduleur désigné',
+                          'en': 'no inverter selected'},
+    'syn_sans_chaine': {'fr': 'aucune chaîne calculée',
+                        'en': 'no string calculated'},
+    'syn_sans_pompage': {'fr': 'aucun dimensionnement de pompage enregistré',
+                         'en': 'no pumping sizing recorded'},
+
+    # ── ACAL756 — section « Production » du rapport d'étude ────────────────
+    'prod_non_publie': {'fr': 'non publié', 'en': 'not published'},
+    'prod_resultat_incomplet': {'fr': 'résultat incomplet',
+                                'en': 'incomplete result'},
+    'prod_p50_annuel': {'fr': 'Production annuelle P50 (kWh)',
+                        'en': 'Annual yield P50 (kWh)'},
+    'prod_specifique': {'fr': 'Productible spécifique (kWh/kWc)',
+                        'en': 'Specific yield (kWh/kWp)'},
+    'prod_mois': {'fr': 'Mois', 'en': 'Month'},
+    'prod_p50_mensuel': {'fr': 'Production P50 (kWh)',
+                         'en': 'P50 yield (kWh)'},
+    'prod_irradiation_plan': {'fr': 'Irradiation dans le plan (kWh/m²)',
+                              'en': 'In-plane irradiation (kWh/m²)'},
+    'prod_irradiation_horizontale': {
+        'fr': 'Irradiation horizontale (kWh/m²)',
+        'en': 'Horizontal irradiation (kWh/m²)'},
+    'prod_temperature': {'fr': 'Température ambiante (°C)',
+                         'en': 'Ambient temperature (°C)'},
+    'prod_pr': {'fr': 'PR', 'en': 'PR'},
+    'prod_irradiation_absente': {
+        'fr': 'Irradiation mensuelle non publiée par cette simulation : '
+              'relancez-la.',
+        'en': 'Monthly irradiation not published by this simulation: '
+              'run it again.'},
+    'prod_pan': {'fr': 'Pan', 'en': 'Roof plane'},
+    'prod_modules': {'fr': 'Modules', 'en': 'Modules'},
+    'prod_puissance': {'fr': 'Puissance (kWc)', 'en': 'Power (kWp)'},
+    'prod_annee_par_annee': {'fr': 'Production année par année',
+                             'en': 'Year-by-year yield'},
+    'prod_annee': {'fr': 'Année', 'en': 'Year'},
+    'prod_facteur': {'fr': 'Facteur', 'en': 'Factor'},
+    'prod_garantie': {'fr': 'Garantie du fabricant (%)',
+                      'en': 'Manufacturer warranty (%)'},
+    'prod_annee_rang': {'fr': "L'année est un rang, pas un millésime.",
+                        'en': 'The year is a rank, not a calendar year.'},
+    'prod_source_absente': {'fr': 'source non renseignée',
+                            'en': 'source not provided'},
+    'prod_annees': {'fr': 'années', 'en': 'years'},
+    'prod_nature_pvgis': {'fr': 'mesurée sur la série météo',
+                          'en': 'measured on the weather series'},
+    'prod_nature_societe': {'fr': 'hypothèse saisie par la société',
+                            'en': 'assumption entered by the company'},
+    'prod_nature_texte': {'fr': 'publication citée',
+                          'en': 'cited publication'},
+    'prod_p75': {'fr': 'P75 (kWh)', 'en': 'P75 (kWh)'},
+    'prod_p90': {'fr': 'P90 (kWh)', 'en': 'P90 (kWh)'},
+    'prod_p95': {'fr': 'P95 (kWh)', 'en': 'P95 (kWh)'},
+    'prod_p50': {'fr': 'P50 (kWh)', 'en': 'P50 (kWh)'},
+    'prod_variabilite': {'fr': 'Variabilité interannuelle',
+                         'en': 'Inter-annual variability'},
+    'prod_quantiles_annuels': {
+        'fr': "Les valeurs P50, P75 et P90 ci-dessus sont des quantiles "
+              "ANNUELS : elles décrivent la variabilité d'une année "
+              "d'exploitation, pas une garantie sur la durée de vie de "
+              "l'installation.",
+        'en': 'The P50, P75 and P90 values above are ANNUAL quantiles: they '
+              'describe the variability of one year of operation, not a '
+              'guarantee over the lifetime of the installation.'},
+    'prod_devis_et_simulation': {
+        'fr': 'Production — devis %s et simulation de la pose (kWh/an)',
+        'en': 'Yield — quote %s and layout simulation (kWh/year)'},
+    'prod_devis_remis': {
+        'fr': 'Production retenue par le devis %s, déjà remise au client '
+              '(kWh/an)',
+        'en': 'Yield used by quote %s, already given to the client '
+              '(kWh/year)'},
+    'prod_simulee': {
+        'fr': 'Production simulée de la pose, le chiffre le plus réaliste '
+              '(kWh/an)',
+        'en': 'Simulated yield of the layout, the most realistic figure '
+              '(kWh/year)'},
+    'prod_ecart_devis': {'fr': 'Écart simulation / devis',
+                         'en': 'Simulation / quote difference'},
 }
+
+# Les douze mois, une seule fois (production, consommation, hors réseau).
+for _numero, _long_fr, _long_en, _court_fr, _court_en in (
+        (1, 'Janvier', 'January', 'janv.', 'Jan.'),
+        (2, 'Février', 'February', 'févr.', 'Feb.'),
+        (3, 'Mars', 'March', 'mars', 'Mar.'),
+        (4, 'Avril', 'April', 'avr.', 'Apr.'),
+        (5, 'Mai', 'May', 'mai', 'May'),
+        (6, 'Juin', 'June', 'juin', 'Jun.'),
+        (7, 'Juillet', 'July', 'juil.', 'Jul.'),
+        (8, 'Août', 'August', 'août', 'Aug.'),
+        (9, 'Septembre', 'September', 'sept.', 'Sep.'),
+        (10, 'Octobre', 'October', 'oct.', 'Oct.'),
+        (11, 'Novembre', 'November', 'nov.', 'Nov.'),
+        (12, 'Décembre', 'December', 'déc.', 'Dec.')):
+    LIBELLES['mois_%d' % _numero] = {'fr': _long_fr, 'en': _long_en}
+    LIBELLES['mois_court_%d' % _numero] = {'fr': _court_fr, 'en': _court_en}
+
+# Libellés des sections Autoconsommation et Consommation (ACAL757, ACAL832).
+for _code, _fr, _en in (
+        ('gen_mois', 'Mois', 'Month'),
+        ('gen_valeur', 'Valeur', 'Value'),
+        ('gen_source', 'Source', 'Source'),
+        ('gen_energie', 'Énergie', 'Energy'),
+        ('gen_indicateur', 'Indicateur', 'Indicator'),
+        ('auto_consommation', 'Consommation (kWh)', 'Consumption (kWh)'),
+        ('auto_production', 'Production (kWh)', 'Production (kWh)'),
+        ('auto_autoconsomme', 'Énergie autoconsommée (kWh)',
+         'Self-consumed energy (kWh)'),
+        ('auto_surplus', 'Surplus (kWh)', 'Surplus (kWh)'),
+        ('auto_import', 'Import réseau (kWh)', 'Grid import (kWh)'),
+        ('auto_export', 'Export réseau (kWh)', 'Grid export (kWh)'),
+        ('auto_production_brute', 'Production brute (kWh)',
+         'Gross production (kWh)'),
+        ('auto_taux_autoconsommation', "Taux d'autoconsommation",
+         'Self-consumption rate'),
+        ('auto_taux_couverture', 'Taux de couverture', 'Coverage rate'),
+        ('auto_taux_autonomie', "Taux d'autonomie", 'Autonomy rate'),
+        ('auto_groupe', 'Groupe', 'Group'),
+        ('auto_packs', 'Packs', 'Packs'),
+        ('auto_capacite_utile', 'Capacité utile (kWh)', 'Usable capacity (kWh)'),
+        ('auto_cycles', 'Cycles par an', 'Cycles per year'),
+        ('auto_restituee', 'Énergie restituée (kWh)', 'Energy returned (kWh)'),
+        ('auto_dod', 'Profondeur de décharge (%)', 'Depth of discharge (%)'),
+        ('auto_apres_batterie', 'Bilan établi après la batterie.',
+         'Balance established after the battery.'),
+        ('auto_plafond_titre', "Plafond d'injection", 'Injection cap'),
+        ('auto_plafond_kw', 'Plafond (kW)', 'Cap (kW)'),
+        ('auto_ecretee', 'Énergie écrêtée (kWh)', 'Clipped energy (kWh)'),
+        ('auto_heures_ecretees', 'Heures écrêtées', 'Clipped hours'),
+        ('auto_mois_autoconsommee', 'Autoconsommée (kWh)',
+         'Self-consumed (kWh)'),
+        ('auto_mois_import', 'Import (kWh)', 'Import (kWh)'),
+        ('auto_mois_export', 'Export (kWh)', 'Export (kWh)'),
+        ('auto_batterie_totaux', 'Totaux de la batterie', 'Battery totals'),
+        ('auto_stockee', 'Énergie stockée (kWh)', 'Stored energy (kWh)'),
+        ('auto_pertes', 'Pertes de la batterie (kWh)',
+         'Battery losses (kWh)'),
+        ('auto_motif_absent',
+         'Autoconsommation %s : lancez la simulation avec une courbe de '
+         'charge.',
+         'Self-consumption %s: run the simulation with a load curve.'),
+        ('cons_origine', 'Origine de la courbe', 'Curve origin'),
+        ('cons_origine_layout', 'saisie du calepinage', 'layout entry'),
+        ('cons_origine_import_intervalle', 'relevé importé',
+         'imported meter data'),
+        ('cons_origine_profil_mensuel', 'profil mensuel saisi',
+         'monthly profile entered'),
+        ('cons_origine_profil_type', "profil type d'activité",
+         'typical activity profile'),
+        ('cons_origine_facture_lead', 'profil de la facture',
+         'profile of the bill'),
+        ('cons_annuelle', 'Consommation annuelle (kWh)',
+         'Annual consumption (kWh)'),
+        ('cons_base', 'Part base (kWh)', 'Base share (kWh)'),
+        ('cons_charges', 'Part charges ajoutées (kWh)',
+         'Added loads share (kWh)'),
+        ('cons_aucune_charge', 'Aucune charge ajoutée.', 'No load added.'),
+        ('cons_charge', 'Charge ajoutée', 'Added load'),
+        ('cons_kwh_an', 'kWh par an', 'kWh per year'),
+        ('cons_methode', 'Méthode', 'Method'),
+        ('cons_hypotheses', 'Hypothèses', 'Assumptions')):
+    LIBELLES[_code] = {'fr': _fr, 'en': _en}
+
+# Libellés des sections Hors réseau et Pompage (ACAL833, ACAL834).
+for _code, _fr, _en in (
+        ('hr_defaillance', 'Défaillance annuelle (kWh)',
+         'Annual shortfall (kWh)'),
+        ('hr_heures', 'Heures défaillantes', 'Shortfall hours'),
+        ('hr_taux', 'Taux de défaillance', 'Shortfall rate'),
+        ('hr_soc', 'État de charge minimal (%)', 'Minimum state of charge (%)'),
+        ('hr_pire_mois', ' (mois le plus défavorable)', ' (worst month)'),
+        ('hr_defaillance_mois', 'Défaillance (kWh)', 'Shortfall (kWh)'),
+        ('hr_capacite_nominale', 'Capacité nominale (kWh)',
+         'Nominal capacity (kWh)'),
+        ('hr_jours_autonomie', "Jours d'autonomie", 'Days of autonomy'),
+        ('pmp_hmt_saisie', 'HMT saisie (m)', 'Entered TDH (m)'),
+        ('pmp_debit_souhaite', 'Débit souhaité (m³/h)', 'Desired flow (m³/h)'),
+        ('pmp_heures', 'Heures de pompage par jour', 'Pumping hours per day'),
+        ('pmp_reservoir', 'Réservoir (m³)', 'Tank (m³)'),
+        ('pmp_besoin', 'Besoin (m³/jour)', 'Demand (m³/day)'),
+        ('pmp_niveau_dynamique', 'Niveau dynamique (m)', 'Dynamic level (m)'),
+        ('pmp_denivele', 'Dénivelé (m)', 'Elevation difference (m)'),
+        ('pmp_pertes_lineaires', 'Pertes linéaires (m)', 'Linear losses (m)'),
+        ('pmp_pertes_singulieres', 'Pertes singulières (m)', 'Minor losses (m)'),
+        ('pmp_pression', 'Pression de service (m)', 'Service pressure (m)'),
+        ('pmp_hmt_retenue', 'HMT retenue (m)', 'Selected TDH (m)'),
+        ('pmp_hmt_source', 'Source de la HMT', 'TDH source'),
+        ('pmp_pompe', 'Pompe', 'Pump'),
+        ('pmp_pompe_kw', 'Puissance de la pompe (kW)', 'Pump power (kW)'),
+        ('pmp_point_debit', 'Point de fonctionnement : débit (m³/h)',
+         'Operating point: flow (m³/h)'),
+        ('pmp_point_hmt', 'Point de fonctionnement : HMT (m)',
+         'Operating point: TDH (m)'),
+        ('pmp_variateur', 'Variateur', 'Drive'),
+        ('pmp_variateur_insuffisant', 'Variateur insuffisant',
+         'Drive undersized'),
+        ('pmp_oui', 'oui', 'yes'),
+        ('pmp_non', 'non', 'no'),
+        ('pmp_volumes_absents', 'Volumes mensuels : non calculés.',
+         'Monthly volumes: not calculated.'),
+        ('pmp_volume', 'Volume (m³)', 'Volume (m³)'),
+        ('pmp_couverture', 'Couverture du besoin (%)', 'Demand coverage (%)'),
+        ('pmp_source_irradiation', "Source d'irradiation : %s.",
+         'Irradiation source: %s.'),
+        ('pmp_autonomie', 'Autonomie (jours)', 'Autonomy (days)'),
+        ('pmp_dimensionnement', 'Dimensionnement du %s.', 'Sizing of %s.')):
+    LIBELLES[_code] = {'fr': _fr, 'en': _en}
+
+# Libellés des sections Ombrage et Note de validation (CALX302, ACAL475).
+for _code, _fr, _en in (
+        ('omb_pan', 'Pan', 'Roof plane'),
+        ('omb_acces', 'Accès solaire moyen (%)', 'Average solar access (%)'),
+        ('omb_titre_electrique', 'Ombrage électrique des chaînes',
+         'Electrical shading of the strings'),
+        ('omb_non_calcule', 'non calculé : %s', 'not calculated: %s'),
+        ('omb_bornes_non_publiees',
+         'bornes par pan non publiées : l’ombrage électrique n’est pas '
+         'détaillé pour un toit à plusieurs pans.',
+         'per-plane bounds not published: electrical shading is not '
+         'detailed for a roof with several planes.'),
+        ('omb_bornes',
+         'Borne basse (retenue) : %s %% de perte de chaîne ; borne haute : '
+         '%s %% ; écart des deux excédents : %s points ; granularité « %s ». '
+         'Seuil de dérivation : %s (source : %s). %s',
+         'Lower bound (retained): %s %% string loss; upper bound: %s %%; '
+         'difference between the two excesses: %s points; granularity '
+         '"%s". Derivation threshold: %s (source: %s). %s'),
+        ('omb_non_releve', 'non relevé', 'not surveyed'),
+        ('omb_ciel_horizon',
+         '%s — inclut l’horizon, non appliqué (l’horizon a son propre poste)',
+         '%s — includes the horizon, not applied (the horizon has its own '
+         'loss item)'),
+        ('omb_direct_lue', 'lue : %d hauteurs × %d azimuts',
+         'read: %d heights × %d azimuths'),
+        ('omb_direct_illisible', 'illisible — la matrice 12 × 24 sert',
+         'unreadable — the 12 × 24 matrix is used'),
+        ('omb_direct_absente', 'absente — la matrice 12 × 24 sert',
+         'absent — the 12 × 24 matrix is used'),
+        ('omb_titre_diffus', 'Ombrage du diffus et du direct par pan',
+         'Diffuse and direct shading per roof plane'),
+        ('omb_facteur_ciel', 'Facteur de vue du ciel', 'Sky view factor'),
+        ('omb_table_directe', 'Table d’ombrage direct',
+         'Direct shading table'),
+        ('omb_aucun_acces',
+         'Aucun accès solaire par module mesuré : ni accès solaire moyen, ni '
+         'TOF, ni TSRF ne sont publiés pour ce toit.',
+         'No solar access measured per module: neither average solar access, '
+         'TOF nor TSRF is published for this roof.'),
+        ('omb_titre_matrice', 'Matrice d’ombrage horaire (12 mois × 24 h)',
+         'Hourly shading matrix (12 months × 24 h)'),
+        ('omb_matrice_absente',
+         'Matrice d’ombrage horaire (12 × 24) non disponible : aucune ombre '
+         'n’a été tracée sur ce toit, ou la matrice enregistrée est '
+         'incomplète.',
+         'Hourly shading matrix (12 × 24) not available: no shadow was drawn '
+         'on this roof, or the saved matrix is incomplete.'),
+        ('omb_titre_carte', 'Carte de chaleur (déposée depuis l’atelier)',
+         'Heat map (uploaded from the workshop)'),
+        ('val_methode',
+         'Méthode : la production de notre chaîne (%s) est rejouée sur des '
+         'sites marocains et comparée aux réponses PVGIS enregistrées '
+         '(PVcalc) et à pvlib ; mesure du %s.',
+         'Method: the output of our calculation chain (%s) is replayed on '
+         'Moroccan sites and compared with the recorded PVGIS answers '
+         '(PVcalc) and with pvlib; measured on %s.'),
+        ('val_site', 'Site', 'Site'),
+        ('val_ecart_pvcalc', 'Écart annuel contre PVcalc (%)',
+         'Annual difference vs PVcalc (%)'),
+        ('val_ecart_pvlib', 'Écart annuel contre pvlib (%)',
+         'Annual difference vs pvlib (%)'),
+        ('val_total_moteur', 'Total du moteur (kWh)', 'Engine total (kWh)'),
+        ('val_ecart_mensuel', 'Écart mensuel contre PVcalc (%)',
+         'Monthly difference vs PVcalc (%)'),
+        ('val_informatif',
+         "Ces écarts sont INFORMATIFS : ils mesurent la distance entre notre "
+         "chaîne de calcul et un outil de référence sur des sites types, ils "
+         "ne garantissent pas la production d'une installation donnée. "
+         "Aucune validation indépendante n'est revendiquée.",
+         'These differences are INFORMATIVE: they measure the distance '
+         'between our calculation chain and a reference tool on typical '
+         'sites, they do not guarantee the output of a given installation. '
+         'No independent validation is claimed.'),
+        ('val_non_calcule', 'non calculé — lancez la simulation',
+         'not calculated — run the simulation'),
+        ('val_sans_motif', 'écart non calculé (aucun motif servi)',
+         'difference not calculated (no reason served)'),
+        ('val_cette_etude', 'Cette étude : %s.', 'This study: %s.'),
+        ('val_tolerance_absente', 'tolérance non saisie',
+         'tolerance not entered'),
+        ('val_tolerance', 'tolérance %s %% (source : %s)',
+         'tolerance %s %% (source: %s)'),
+        ('val_ligne_etude', 'Cette étude : écart de %s %% contre PVcalc, %s.',
+         'This study: difference of %s %% vs PVcalc, %s.')):
+    LIBELLES[_code] = {'fr': _fr, 'en': _en}
 
 
 class LibelleInconnu(KeyError):

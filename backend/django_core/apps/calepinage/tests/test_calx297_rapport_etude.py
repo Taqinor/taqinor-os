@@ -177,6 +177,34 @@ class NoteDeValidationTest(unittest.TestCase):
             for valeur in site['ecart_pvcalc_mensuel_pct'].values():
                 self.assertIn('>%s<' % nombre_tel_que_servi(valeur), page)
 
+    def test_validation_et_ombrage_suivent_la_langue(self):
+        from apps.calepinage.services.documents.libelles_document import libelle
+        from apps.calepinage.services.rapport import ombrage, validation
+        res = resultat()
+        res['validation'] = {'ecart_pct': 3.25, 'tolerance_pct': 5.0,
+                             'tolerance_source': 'societe'}
+        fr = validation.html_de_section({'resultat': res})
+        en = validation.html_de_section({'resultat': res, 'langue': 'en'})
+        self.assertIn('Cette étude : écart de 3,25 % contre PVcalc', fr)
+        self.assertIn('This study: difference of 3.25 % vs PVcalc', en)
+        self.assertIn('Engine total (kWh)', en)
+        self.assertNotIn('Total du moteur', en)
+        self.assertEqual(libelle('val_informatif', 'fr'),
+                         validation.MENTION_ECART_INFORMATIF)
+        self.assertIn('INFORMATIVE', en)
+        self.assertEqual(libelle('val_non_calcule', 'fr'),
+                         validation.NON_CALCULE)
+        self.assertEqual(libelle('val_sans_motif', 'fr'),
+                         validation.NON_CALCULE_SANS_MOTIF)
+        res['ombrage'] = {'par_pan': [{'pan': 'A',
+                                       'acces_solaire_moyen_pct': 91.5}]}
+        ofr = ombrage.html_de_section({'resultat': res})
+        oen = ombrage.html_de_section({'resultat': res, 'langue': 'en'})
+        self.assertIn('Accès solaire moyen (%)', ofr)
+        self.assertIn('Average solar access (%)', oen)
+        self.assertIn('91.5', oen)
+        self.assertIn('91,5', ofr)
+
     def test_la_ligne_de_cette_etude_et_aucun_mot_valide(self):
         page = self.html(validation={
             'ecart_pct': -1.96, 'tolerance_pct': 5.0,
@@ -525,6 +553,27 @@ class HorsReseauTest(unittest.TestCase):
         self.assertNotIn('Novembre (mois le plus défavorable)', page)
         self.assertNotIn('12 (mois le plus défavorable)', page)
 
+    def test_hors_reseau_et_pompage_suivent_la_langue(self):
+        from apps.calepinage.services.rapport import hors_reseau, pompage
+        res = resultat()
+        res['hors_reseau'] = copy.deepcopy(self.BLOC)
+        fr = hors_reseau.html_de_section({'resultat': res})
+        en = hors_reseau.html_de_section({'resultat': res, 'langue': 'en'})
+        self.assertIn('December (worst month)', en)
+        self.assertIn('Nominal capacity (kWh)', en)
+        self.assertIn('250.0', en)
+        self.assertNotIn('Défaillance', en)
+        self.assertIn('Décembre (mois le plus défavorable)', fr)
+        self.assertIn('250,0', fr)
+        contexte = {'resultat_stocke': copy.deepcopy(POMPAGE_STOCKE)}
+        pfr = pompage.html_de_section(contexte)
+        pen = pompage.html_de_section(dict(contexte, langue='en'))
+        self.assertIn('HMT retenue (m)', pfr)
+        self.assertIn('Selected TDH (m)', pen)
+        self.assertNotIn('HMT retenue', pen)
+        self.assertIn('<th>Feb.</th>', pen)
+        self.assertIn('<th>févr.</th>', pfr)
+
     def test_raccorde_la_section_est_absente(self):
         res = resultat()
         res['hors_reseau'] = dict(self.BLOC, defaillance_kwh=None)
@@ -598,6 +647,33 @@ class AutoconsommationTest(unittest.TestCase):
             total['energie']['pertes_batterie_kwh']), page)
         self.assertIn('BAT-ESSAI-1', page)
 
+    def test_autoconsommation_et_consommation_suivent_la_langue(self):
+        from apps.calepinage.services.rapport import (autoconsommation,
+                                                      consommation)
+        res = resultat()
+        res['consommation']['courbe_origine'] = 'layout'
+        res['consommation']['profil_mensuel'] = [{'mois': 1, 'kwh': 800.5}]
+        auto_fr = autoconsommation.html_de_section({'resultat': res})
+        auto_en = autoconsommation.html_de_section(
+            {'resultat': res, 'langue': 'en'})
+        self.assertIn('Taux de couverture', auto_fr)
+        self.assertIn('Coverage rate', auto_en)
+        self.assertNotIn('Taux de couverture', auto_en)
+        self.assertIn('Self-consumed (kWh)', auto_en)
+        self.assertIn('Battery totals', auto_en)
+        vide = autoconsommation.html_de_section(
+            {'resultat': {}, 'langue': 'en'})
+        self.assertIn('Self-consumption not calculated: run the simulation',
+                      vide)
+        cons_fr = consommation.html_de_section({'resultat': res})
+        cons_en = consommation.html_de_section(
+            {'resultat': res, 'langue': 'en'})
+        self.assertIn('saisie du calepinage', cons_fr)
+        self.assertIn('layout entry', cons_en)
+        self.assertIn('<td>January</td>', cons_en)
+        self.assertIn('800.5', cons_en)
+        self.assertIn('800,5', cons_fr)
+
     def test_douze_lignes_mensuelles(self):
         res = resultat()
         page = self.section(res)
@@ -666,6 +742,26 @@ class SyntheseTest(unittest.TestCase):
         res['validation'] = {'ecart_pct': None, 'motif': 'Série déposée.',
                              'avertissement': None}
         self.assertIn('non calculée — Série déposée.', self.synthese(res))
+
+    def test_la_production_et_les_restes_de_la_synthese_suivent_la_langue(self):
+        from apps.calepinage.services.rapport import production, synthese
+        res = resultat()
+        fr = production.html_de_section({'resultat': res})
+        en = production.html_de_section({'resultat': res, 'langue': 'en'})
+        self.assertIn('Production annuelle P50 (kWh)', fr)
+        self.assertIn('Annual yield P50 (kWh)', en)
+        self.assertNotIn('Production annuelle', en)
+        self.assertIn('ANNUAL quantiles', en)
+        total = {'complete': False, 'mention': 'borne haute — 1 perte',
+                 'p75_kwh_motif': 'x'}
+        self.assertEqual(production.texte_non_publie(total, 'p90_kwh'),
+                         'non publié — résultat incomplet')
+        self.assertEqual(production.texte_non_publie(total, 'p90_kwh', 'en'),
+                         'not published — incomplete result')
+        verdict = {'validation': {'ecart_pct': 3.25,
+                                  'verdict': 'dans_la_tolerance'}}
+        self.assertIn('dans la tolerance', synthese._ecart(verdict))
+        self.assertIn('within tolerance', synthese._ecart(verdict, 'en'))
 
     def test_la_synthese_suit_la_garde_dans_le_rapport(self):
         page = html_du_rapport(NU, resultat=resultat(), site=SITE,
