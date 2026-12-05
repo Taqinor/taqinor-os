@@ -6,14 +6,11 @@ import { Icone } from './coque/primitives'
    2xx, rien n'est stocké, aucun enregistrement automatique n'est inventé.
    Coque (maquettes 22/11) — FORME BARRE DU HAUT : à droite du bandeau du projet.
    - Scène PROPRE et état connu (« Enregistré à HH:MM », ou « Simulation à jour · HH:MM » que la
-     coque lit sur le serveur) : la barre se lit exactement comme la maquette, « ✓ Enregistré à
-     14:32 » en vert, SANS bouton « Enregistrer le calepinage » visible. Cet état reste le MÊME
-     élément bouton (nom accessible « … · Enregistrer le calepinage à nouveau ») : un clic ré-écrit
-     la conception à l'identique (geste des specs qui forcent une écriture complète), au survol il
-     le dit (« Enregistrer à nouveau »). Rien n'est caché : le geste est nommé, au clavier comme à
-     la souris.
-   - Scène MODIFIÉE (ou jamais enregistrée) : « Modifications non enregistrées » + le bouton
-     « Enregistrer le calepinage » plein.
+     coque lit sur le serveur) : l'état se lit seul, « ✓ Enregistré à 14:32 » en vert, SANS aucun
+     bouton (décision du fondateur 05/12/2026 : « masque le bouton Enregistrer tant que rien n'a
+     changé »). Il revient au premier vrai changement, et disparaît après un enregistrement réussi.
+   - Scène MODIFIÉE, jamais enregistrée (état inconnu), enregistrement en cours, refusé ou en échec :
+     le bouton « Enregistrer le calepinage » plein, avec « Modifications non enregistrées » s'il y a lieu.
    Les messages (statut, erreur) s'affichent sous la barre. Le bouton de l'étape suivante n'est
    PLUS ici : il est au pied du panneau d'étape (un seul bouton « suivant » par étape). */
 /** « Enregistré à HH:MM » (aujourd'hui) ou « Enregistré le JJ/MM à HH:MM » ; rien si l'horodatage est illisible. */
@@ -38,8 +35,8 @@ export default function BarreEnregistrement({
   const heure = derniereVersionLe || enregistreLe
   const propre = !modifiee && !enCours && !refus
   const textePropre = etatPropre || texteEnregistre(heure)
-  // Scène propre et état connu : l'état SE LIT comme la maquette (« ✓ Enregistré à HH:MM ») et porte le geste.
-  const etatSeul = propre && !!textePropre
+  // Scène propre, état connu et aucune erreur : l'état seul, sans bouton (rien à enregistrer).
+  const etatSeul = propre && !!textePropre && !erreur
   return (
     <div className="cal-barre-enregistrement" data-testid="cal-enregistrer-calepinage">
       {(modifiee || refus) && (
@@ -47,21 +44,22 @@ export default function BarreEnregistrement({
           {refus || 'Modifications non enregistrées'}
         </p>
       )}
-      <button type="button" onClick={onEnregistrer} disabled={desactive}
-        className={etatSeul ? 'cal-bouton-enregistrer cal-bouton-enregistrer-etat' : 'cal-bouton-enregistrer'}
-        aria-label={etatSeul ? `${textePropre} · ${libelle} à nouveau` : undefined}
-        title={etatSeul ? 'Enregistrer à nouveau' : undefined}>
-        {enCours && (
-          <span aria-hidden="true"
-            className="h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-current border-t-transparent"></span>
-        )}
-        {etatSeul ? (
+      {etatSeul ? (
+        <div className="cal-bouton-enregistrer cal-bouton-enregistrer-etat">
           <span className="cal-etat-ok" role="status" data-testid="cal-etat-enregistrement">
             <Icone nom="coche" taille={16} epaisseur={2.2} />
             {textePropre}
           </span>
-        ) : <span>{enCours ? 'Enregistrement en cours…' : libelle}</span>}
-      </button>
+        </div>
+      ) : (
+        <button type="button" onClick={onEnregistrer} disabled={desactive} className="cal-bouton-enregistrer">
+          {enCours && (
+            <span aria-hidden="true"
+              className="h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-current border-t-transparent"></span>
+          )}
+          <span>{enCours ? 'Enregistrement en cours…' : libelle}</span>
+        </button>
+      )}
       {(statut || erreur) && (
         <div className="cal-barre-messages">
           {statut && <p className="text-sm text-muted-foreground" aria-live="polite">{statut}</p>}

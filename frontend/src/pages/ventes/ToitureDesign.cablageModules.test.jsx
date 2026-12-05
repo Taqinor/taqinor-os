@@ -378,7 +378,8 @@ describe('ACAL311 — consommation proposée par le serveur', () => {
     const bouton = await screen.findByTestId('cal-resynchroniser-devis')
     await waitFor(() => expect(bouton).toBeEnabled())
     expect(initRoofToolPro8).not.toHaveBeenCalled()
-    expect(screen.getByRole('button', { name: /Enregistrer le calepinage/ })).toBeDisabled()
+    // Rien n'a changé et la dernière version est connue : l'état seul, sans bouton « Enregistrer le calepinage ».
+    expect(screen.queryByRole('button', { name: /Enregistrer le calepinage/ })).toBeNull()
     await userEvent.click(bouton)
     const refus = await screen.findByTestId('cal-devis-refus')
     expect(refus.textContent).toContain(MESSAGE_ENREGISTREMENT_ECHOUE)
