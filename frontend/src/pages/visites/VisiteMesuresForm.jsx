@@ -338,6 +338,9 @@ export default function VisiteMesuresForm({
 
   const submit = (e) => {
     e.preventDefault()
+    // T5/V5 (AVIS301) — un envoi est déjà parti (sortie de champ, clic précédent) et rien n'a
+    // été retapé depuis : un second clic ne remet pas la même écriture en file.
+    if (enCours.current > 0 && !modifie.current) return chaine.current
     return enregistrer(form)
   }
 

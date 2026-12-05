@@ -2,7 +2,7 @@
 // (règle maison), et affiche l'erreur SERVEUR sous le champ fautif exact
 // (PATCH .../mesures/ -> 400 {erreurs:{champ:message}}).
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { act, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, Link, RouterProvider } from 'react-router-dom'
 import { ConfirmProvider } from '../../providers/ConfirmProvider'
@@ -469,5 +469,25 @@ describe('VisiteMesuresForm — T5/V2 (un seul message pour un envoi mis en file
     expect(await screen.findByText(/Enregistré sur l’appareil/)).toBeInTheDocument()
     expect(succes).not.toHaveBeenCalledWith(expect.stringMatching(/mises en file/))
     succes.mockRestore()
+  })
+})
+
+describe('VisiteMesuresForm — T5/V5 (un clic = un envoi)', () => {
+  it('sortie de champ (sans cible de focus, iOS) puis clic sur « Enregistrer » : UN seul PATCH', async () => {
+    let fin
+    patchVisiteMesures.mockImplementation(() => new Promise((res) => { fin = () => res({ data: { data: {} } }) }))
+    const user = userEvent.setup()
+    render(
+      <VisiteMesuresForm visiteId={7} categorie="toiture" libelle="Toiture" valeurs={{}} onSaved={() => {}} />,
+    )
+    const champ = screen.getByLabelText(/Longueur de la zone utile/i)
+    await user.type(champ, '12')
+    fireEvent.blur(champ) // un bouton ne prend pas le focus : relatedTarget = null
+    fireEvent.click(screen.getByRole('button', { name: /enregistrer les mesures/i }))
+    fireEvent.click(screen.getByRole('button', { name: /enregistrer les mesures/i }))
+    await vi.waitFor(() => expect(patchVisiteMesures).toHaveBeenCalled())
+    fin()
+    await act(async () => { await Promise.resolve() })
+    expect(patchVisiteMesures).toHaveBeenCalledTimes(1)
   })
 })
