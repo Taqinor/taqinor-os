@@ -1,5 +1,5 @@
 {
-  "sha": "a432aab24df7dceecaea048b91d514758ef0e636",
+  "sha": "c0112990fe8f0737fb77df162b0ef8377b61adc3",
   "date": "2026-12-05",
   "groupe": "APUB",
   "verdict": "PASS",
@@ -18,7 +18,10 @@
     "APUB13",
     "APUB14",
     "APUB70",
-    "APUB71"
+    "APUB71",
+    "APUB3",
+    "APUB73",
+    "APUB74"
   ],
   "couvre_avec_ecart": [],
   "etapes": [
@@ -38,7 +41,8 @@
         "APUB13",
         "APUB14",
         "APUB70",
-        "APUB71"
+        "APUB71",
+        "APUB74"
       ],
       "verdict": "PASS",
       "base_verdict": null,
@@ -353,6 +357,50 @@
       "base_verdict": null,
       "corps": "PASS",
       "trace": "docs/audits/acceptation/APUB/traces/2026-12-05/APUB70-71-portail-fournisseur.txt",
+      "oracles": {
+        "1": "NA",
+        "2": "NA",
+        "3": "NA",
+        "4": "NA",
+        "5": "NA",
+        "6": "NA",
+        "7": "NA",
+        "8": "NA",
+        "9": "NA",
+        "10": "NA"
+      }
+    },
+    {
+      "id": "PF5.2-APUB3",
+      "taches": [
+        "APUB3"
+      ],
+      "verdict": "PASS",
+      "base_verdict": null,
+      "corps": "PASS",
+      "trace": "docs/qa-explorer/captures/2026-12-05/ACCEPTATION-APUB-PF5.2-APUB3.jpg",
+      "oracles": {
+        "1": "NA",
+        "2": "NA",
+        "3": "NA",
+        "4": "NA",
+        "5": "NA",
+        "6": "NA",
+        "7": "NA",
+        "8": "NA",
+        "9": "NA",
+        "10": "NA"
+      }
+    },
+    {
+      "id": "APUB-73-cors-prod",
+      "taches": [
+        "APUB73"
+      ],
+      "verdict": "PASS",
+      "base_verdict": null,
+      "corps": "PASS",
+      "trace": "docs/audits/acceptation/APUB/traces/2026-12-05/APUB73-cors-prod-lecture.txt",
       "oracles": {
         "1": "NA",
         "2": "NA",
