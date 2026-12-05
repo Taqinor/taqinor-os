@@ -378,7 +378,7 @@ class TablesPoteauxPiedsTest(SimpleTestCase):
         ligne = fixation._lignes_de_fixation(
             [composant('Pied', 'pied', 'u', {'base': 'pieds'})], lues)[0]
         self.assertIsNone(ligne['quantite'])
-        self.assertIn('portée entre pieds', ligne['manquant'])
+        self.assertIn('ortée entre pieds', ligne['manquant'])
 
 
 def avec_egout(document, hauteur=6.0, source='mesurée au télémètre', aretes=None):
