@@ -109,6 +109,15 @@ const visitesApi = {
   // donne une position (le serveur l'ignore tant qu'il ne le lit pas).
   demarrerRouteVisite: (id, corps) => api.post(`/visites/visites/${id}/demarrer-route/`, corps),
   arriverVisite: (id, corps) => api.post(`/visites/visites/${id}/arriver/`, corps),
+
+  // AVIS70 — tableau de bord du responsable (visites_valider), lecture seule.
+  // Contrats `tableau_de_bord.json` ({periode_jours, delais, totaux, par_semaine,
+  // par_technicien, …}) et `tableau_de_bord_liste.json` ({indicateur, titre,
+  // count, results}) : la liste sert EXACTEMENT les visites que le chiffre compte.
+  getTableauDeBord: (params, config) =>
+    api.get('/visites/tableau-de-bord/', { params, ...config }),
+  getTableauDeBordListe: (params, config) =>
+    api.get('/visites/tableau-de-bord/liste/', { params, ...config }),
 }
 
 export default visitesApi

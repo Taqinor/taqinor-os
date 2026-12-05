@@ -1,0 +1,31 @@
+{
+  "endpoint": "GET /api/django/visites/tableau-de-bord/liste/",
+  "pourquoi": "AVIS70 : la liste derriere UN chiffre du tableau de bord (contrat tableau_de_bord.json). Memes droits (visites_valider) et meme societe. Parametres : `indicateur` (obligatoire, une cle de `indicateurs` du tableau ; inconnu = 400 {indicateur: [message]}), `periode` (30 | 90), `semaine` (lundi AAAA-MM-JJ, facultatif ; autre jour = 400), `technicien` (id ou « aucun », facultatif). Source : apps/visites/selectors.py::liste_tableau_de_bord — LA meme repartition que les chiffres, donc `count` = le chiffre clique (au plus 200 lignes). Chaque ligne = la forme courte visite_resume.json + `lead_nom`, `jour` (AAAA-MM-JJ, jour de l'evenement qui range la visite dans l'indicateur) et `jours` (duree mesuree au dixieme pour un delai ou l'attente de revue, sinon null). Tri : plus longue duree d'abord pour un delai ou l'attente, plus recente d'abord sinon. Aucun prix.",
+  "exemple": {
+    "indicateur": "en_attente_revue",
+    "titre": "Terminées, en attente de revue",
+    "count": 1,
+    "results": [
+      {
+        "id": 7,
+        "statut": "terminee",
+        "statut_libelle": "Terminée",
+        "gabarit": "toiture",
+        "date_prevue": "2026-12-01",
+        "heure_debut": "09:30",
+        "duree_minutes": 60,
+        "technicien": {
+          "id": 5,
+          "nom": "Commercial Démo"
+        },
+        "completude_pourcent": 100,
+        "photos_count": 14,
+        "validee_le": null,
+        "url": "/visites/7",
+        "lead_nom": "Karim Bennani",
+        "jour": "2026-12-01",
+        "jours": 4.2
+      }
+    ]
+  }
+}
