@@ -4,6 +4,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { createMemoryRouter, Link, RouterProvider } from 'react-router-dom'
+import { ConfirmProvider } from '../../providers/ConfirmProvider'
 
 const { patchVisiteMesures } = vi.hoisted(() => ({ patchVisiteMesures: vi.fn() }))
 vi.mock('../../api/visitesApi', () => ({
@@ -251,5 +253,66 @@ describe('VisiteMesuresForm — AVIS53 (valeur peu plausible)', () => {
     )
     expect(screen.getByLabelText(/Longueur de la zone utile/i).className).toMatch(/min-h-12/)
     expect(screen.getByLabelText(/Toit plat/i).closest('label').className).toMatch(/min-h-12/)
+  })
+})
+
+// AVIS327 — des mesures tapées ne se perdent jamais en quittant la visite.
+describe('VisiteMesuresForm — AVIS327 (enregistrement à la sortie du champ)', () => {
+  const monter = () => {
+    const router = createMemoryRouter([
+      {
+        path: '/visites/49',
+        element: (
+          <>
+            <VisiteMesuresForm visiteId={49} categorie="toiture" libelle="Toiture" valeurs={{}} onSaved={() => {}} />
+            <Link to="/ma-journee">Ma journée</Link>
+          </>
+        ),
+      },
+      { path: '/ma-journee', element: <p>Page Ma journée</p> },
+    ], { initialEntries: ['/visites/49'] })
+    return render(<ConfirmProvider><RouterProvider router={router} /></ConfirmProvider>)
+  }
+
+  it('10 / 6 / 20 puis « Ma journée » : une écriture par champ quitté, la dernière porte les trois valeurs', async () => {
+    patchVisiteMesures.mockResolvedValue({ data: {} })
+    const user = userEvent.setup()
+    monter()
+    await user.type(screen.getByLabelText(/Longueur de la zone utile/i), '10')
+    await user.click(screen.getByLabelText(/Largeur de la zone utile/i))
+    await user.keyboard('6')
+    await user.click(screen.getByLabelText(/^Pente/i))
+    await user.keyboard('20')
+    await user.click(screen.getByRole('link', { name: 'Ma journée' }))
+    // Jamais une requête par frappe (5 frappes, 3 champs quittés).
+    await vi.waitFor(() => expect(patchVisiteMesures).toHaveBeenCalledTimes(3))
+    expect(patchVisiteMesures.mock.calls[2][2]).toMatchObject({ longueur_m: 10, largeur_m: 6, pente_deg: 20 })
+  })
+
+  it('écriture encore en cours au moment de quitter : « Mesures non enregistrées — Rester / Quitter quand même »', async () => {
+    patchVisiteMesures.mockReturnValue(new Promise(() => {}))
+    const user = userEvent.setup()
+    monter()
+    await user.type(screen.getByLabelText(/Longueur de la zone utile/i), '10')
+    await user.click(screen.getByRole('link', { name: 'Ma journée' }))
+    expect(await screen.findByText('Mesures non enregistrées')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Rester' }))
+    expect(screen.getByLabelText(/Longueur de la zone utile/i)).toHaveValue(10)
+    await user.click(screen.getByRole('link', { name: 'Ma journée' }))
+    await user.click(await screen.findByRole('button', { name: 'Quitter quand même' }))
+    expect(await screen.findByText('Page Ma journée')).toBeInTheDocument()
+  })
+
+  it('démontage sans sortie du champ : la saisie part quand même (même écriture, file comprise)', async () => {
+    patchVisiteMesures.mockResolvedValue({ data: {} })
+    const user = userEvent.setup()
+    const vue = render(
+      <VisiteMesuresForm visiteId={49} categorie="toiture" libelle="Toiture" valeurs={{}} onSaved={() => {}} />,
+    )
+    await user.type(screen.getByLabelText(/Longueur de la zone utile/i), '10')
+    expect(patchVisiteMesures).not.toHaveBeenCalled()
+    vue.unmount()
+    await vi.waitFor(() => expect(patchVisiteMesures).toHaveBeenCalledTimes(1))
+    expect(patchVisiteMesures.mock.calls[0][2]).toMatchObject({ longueur_m: 10 })
   })
 })
