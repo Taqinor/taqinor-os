@@ -57,3 +57,24 @@ test('SPL282 — aucun fichier de styles/<propriétaire>/ n\'est orphelin', () =
   const orphelins = presents.filter((p) => !importes.has(p))
   assert.deepEqual(orphelins, [], `fichier(s) jamais importé(s) par index.css : ${orphelins.join(', ')}`)
 })
+
+// AVIS48 — le plancher tactile de 44 px vit dans `@layer base` : hors couche il
+// l'emportait sur les utilitaires Tailwind et rabotait `min-h-12` / `min-h-14`.
+test('AVIS48 — la règle du plancher tactile de 44 px est dans un bloc @layer base', () => {
+  const css = readFileSync(join(HERE, 'deploy', '01-base.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+  const pile = []
+  let debut = 0
+  let enveloppes = null
+  for (let i = 0; i < css.length; i += 1) {
+    if (css[i] === '{') { pile.push(css.slice(debut, i).trim()); debut = i + 1 }
+    else if (css[i] === '}') { pile.pop(); debut = i + 1 }
+    else if (css[i] === ';') { debut = i + 1 }
+    else if (css.startsWith('min-height: 44px', i) && pile.some((p) => p.includes('[role="button"]'))) {
+      enveloppes = [...pile]
+      break
+    }
+  }
+  assert.ok(enveloppes, 'règle min-height: 44px du plancher tactile introuvable')
+  assert.ok(enveloppes.includes('@layer base'), `règle hors @layer base : ${enveloppes.join(' > ')}`)
+  assert.ok(enveloppes.some((p) => p.startsWith('@media') && p.includes('pointer: coarse')), 'doit rester sous @media (pointer: coarse)')
+})

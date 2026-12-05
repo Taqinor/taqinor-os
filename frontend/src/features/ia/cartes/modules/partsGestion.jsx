@@ -74,7 +74,7 @@ export function BoutonLien({ lien, texte = 'Ouvrir' }) {
   const ouvrir = useOuvrirEcran()
   if (!cheminAutorise(lien)) return null
   return (
-    <Button variant="outline" size="sm" className="mt-1.5 min-h-10 max-w-full" onClick={() => ouvrir(lien)}>
+    <Button variant="outline" size="sm" className="mt-1.5 min-h-11 max-w-full" onClick={() => ouvrir(lien)}>
       <ExternalLink className="size-4 shrink-0" aria-hidden="true" />
       <span className="truncate">{texte}</span>
     </Button>

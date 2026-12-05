@@ -271,11 +271,15 @@ button:active, [role="button"]:active, a.btn:active,
 }
 
 @media (pointer: coarse) {
-  /* Cibles tactiles confortables : ≥ 44 px de haut sur tout ce qui agit. */
-  button, [role="button"], .btn, .btn-sm,
-  .form-select, .form-control, select, input[type="checkbox"],
-  input[type="radio"], a.btn {
-    min-height: 44px;
+  /* Cibles tactiles confortables : ≥ 44 px de haut sur tout ce qui agit.
+     AVIS48 — dans `@layer base` : une règle HORS couche l'emportait sur les
+     utilitaires Tailwind (`min-h-12` / `min-h-14` rabotés à 44 px). */
+  @layer base {
+    button, [role="button"], .btn, .btn-sm,
+    .form-select, .form-control, select, input[type="checkbox"],
+    input[type="radio"], a.btn {
+      min-height: 44px;
+    }
   }
   /* Champs de saisie : ≥ 16 px pour ne jamais déclencher le zoom auto iOS. */
   input, select, textarea, .form-control, .form-select { font-size: 16px; }
