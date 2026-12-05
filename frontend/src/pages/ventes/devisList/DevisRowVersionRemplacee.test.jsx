@@ -7,7 +7,7 @@ import { configureStore } from '@reduxjs/toolkit'
 import DevisRow from './DevisRow'
 import visitesApi from '../../../api/visitesApi'
 
-vi.mock('../../../api/visitesApi', () => ({ default: { getVisites: vi.fn() } }))
+vi.mock('../../../api/visitesApi', () => ({ default: { getVisitesResume: vi.fn() } }))
 import { exempleContrat } from '../../../test/fixtures/contractSamples'
 
 // ADEV8 — le VRAI DevisRow est rendu ; une version envoyée REMPLACÉE
@@ -103,16 +103,16 @@ describe('AVIS15 — lien « Visite technique » du devis', () => {
   const AUTH = { user: {}, permissions: ['visites_voir'] }
 
   it('au clic : la visite la plus récente du lead, en lien vers son écran', async () => {
-    visitesApi.getVisites.mockResolvedValue({ data: [
+    visitesApi.getVisitesResume.mockResolvedValue({ data: [
       { id: 5, statut: 'planifiee', statut_libelle: 'Planifiée', date_prevue: '2026-10-01', url: '/visites/5' },
       { id: 9, statut: 'validee', statut_libelle: 'Validée (feu vert)', date_prevue: '2026-11-17', heure_debut: '09:30', url: '/visites/9' },
     ] })
     rendre({ ...BASE, lead: 77, lead_nom: 'Aziz' }, AUTH)
-    expect(visitesApi.getVisites).not.toHaveBeenCalled()
+    expect(visitesApi.getVisitesResume).not.toHaveBeenCalled()
     await userEvent.click(screen.getByRole('button', { name: 'Visite technique' }))
     const lien = await screen.findByRole('link', { name: /Validée \(feu vert\)/ })
     expect(lien).toHaveAttribute('href', '/visites/9')
-    expect(visitesApi.getVisites).toHaveBeenCalledWith({ lead: 77 })
+    expect(visitesApi.getVisitesResume).toHaveBeenCalledWith({ lead: 77 })
   })
 
   it('sans lead ou sans le droit visites_voir : aucun lien', () => {

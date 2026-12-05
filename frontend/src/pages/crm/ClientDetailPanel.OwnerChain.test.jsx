@@ -7,7 +7,7 @@ import { screen, cleanup, waitFor } from '@testing-library/react'
 vi.mock('../../api/axios', () => ({
   default: { get: vi.fn() },
 }))
-vi.mock('../../api/visitesApi', () => ({ default: { getVisites: vi.fn() } }))
+vi.mock('../../api/visitesApi', () => ({ default: { getVisitesResume: vi.fn() } }))
 
 import api from '../../api/axios'
 import visitesApi from '../../api/visitesApi'
@@ -63,14 +63,14 @@ describe('ClientDetailPanel — AVIS14 : visites techniques du client', () => {
   const auth = { role: 'admin', permissions: ['visites_voir'] }
 
   it('liste statut, date + créneau, technicien, complétude, photos et le lien Ouvrir', async () => {
-    visitesApi.getVisites.mockResolvedValue({ data: [{
+    visitesApi.getVisitesResume.mockResolvedValue({ data: [{
       id: 88, statut: 'validee', statut_libelle: 'Validée (feu vert)', date_prevue: '2026-11-17',
       heure_debut: '09:30', duree_minutes: 60, technicien: { id: 7, nom: 'Youssef Alami' },
       completude_pourcent: 100, photos_count: 14, url: '/visites/88',
     }] })
     renderPanel(client, { documents, auth })
     await waitFor(() => expect(screen.getByText('Validée (feu vert)')).toBeInTheDocument())
-    expect(visitesApi.getVisites).toHaveBeenCalledWith({ client: 9 })
+    expect(visitesApi.getVisitesResume).toHaveBeenCalledWith({ client: 9 })
     expect(screen.getByText(/Youssef Alami/)).toBeInTheDocument()
     expect(screen.getByText(/09:30/)).toBeInTheDocument()
     expect(screen.getByText(/100 %/)).toBeInTheDocument()
@@ -78,8 +78,8 @@ describe('ClientDetailPanel — AVIS14 : visites techniques du client', () => {
     expect(screen.getByRole('link', { name: 'Ouvrir' })).toHaveAttribute('href', '/visites/88')
   })
 
-  it('état vide explicite quand le client n'a aucune visite', async () => {
-    visitesApi.getVisites.mockResolvedValue({ data: [] })
+  it("état vide explicite quand le client n'a aucune visite", async () => {
+    visitesApi.getVisitesResume.mockResolvedValue({ data: [] })
     renderPanel(client, { documents, auth })
     await waitFor(() => expect(screen.getByText('Aucune visite technique.')).toBeInTheDocument())
   })
@@ -87,7 +87,7 @@ describe('ClientDetailPanel — AVIS14 : visites techniques du client', () => {
   it('sans le droit visites_voir : aucun bloc, aucun appel', async () => {
     renderPanel(client, { documents })
     await waitFor(() => expect(screen.getByText('Devis')).toBeInTheDocument())
-    expect(visitesApi.getVisites).not.toHaveBeenCalled()
+    expect(visitesApi.getVisitesResume).not.toHaveBeenCalled()
     expect(screen.queryByText('Visites techniques')).not.toBeInTheDocument()
   })
 })

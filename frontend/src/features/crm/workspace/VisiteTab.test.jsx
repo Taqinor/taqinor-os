@@ -61,7 +61,7 @@ describe('AVIS13 — historique des visites du lead', () => {
     visitesApi.getVisite.mockResolvedValue({ data: AGREGAT })
     monter()
     await waitFor(() => expect(visitesApi.getVisites).toHaveBeenCalled())
-    expect(visitesApi.getVisites.mock.calls[0][0]).toMatchObject({ lead: 118, forme: 'resume' })
+    expect(visitesApi.getVisites.mock.calls[0][0]).toMatchObject({ lead: 118 })
     const dates = await screen.findAllByTestId('visite-ligne-date')
     expect(dates).toHaveLength(3)
     expect(dates[0].textContent).toContain('09:30 · 60 min')

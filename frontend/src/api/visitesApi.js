@@ -37,6 +37,8 @@ const visitesApi = {
     api.get('/crm/assignable-users/', { ...config, params: { permission: 'visites_voir' } }),
 
   getVisites: (params, config) => api.get('/visites/visites/', { params, ...config }),
+  // AVIS3 — forme courte « résumé de visite » (contrat visite_resume.json) : ?lead= / ?client= / ?installation=.
+  getVisitesResume: (params, config) => api.get('/visites/visites/resume/', { params, ...config }),
   getVisite: (id) => api.get(`/visites/visites/${id}/`),
   createVisite: (data) => api.post('/visites/visites/', data),
 

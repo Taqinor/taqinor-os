@@ -236,7 +236,9 @@ CLES_CONTEXTE = [
     'date_realisee', 'notes', 'retour_terrain', 'modifiable',
     'raison_lecture_seule', 'photo_toit', 'checklist', 'mesures',
     'completude', 'client_panel', 'devis', 'en_route_le', 'arrivee_le',
-    'qualification', 'updated_at']
+    'qualification', 'updated_at',
+    # K10 (correction nommée, 05/12/2026) — AVIS2 ajoute le créneau et les liens.
+    'heure_debut', 'duree_minutes', 'fin_prevue', 'liens']
 #: Ajoutées pour le gabarit ``ci`` (même fonction, bloc ``if gabarit == 'ci'``).
 CLES_CONTEXTE_CI = ['_non_releves', 'releve_ci', 'declare']
 
@@ -419,9 +421,16 @@ class GelSelecteursTests(VisiteTerrainBase):
             'assemblage_etat': 'aucun', 'assemblage_erreur': '',
             'url': None, 'texture_calage': None})
         self.assertEqual(agregat['devis'], [])
-        self.assertEqual(agregat['completude'], {
-            'complet': False,
-            'manquants': golden('manquants_visite_vide')['toiture']})
+        # K10 (correction nommée, 05/12/2026) — AVIS2 ajoute pourcent / faits /
+        # total ; `complet` et `manquants` restent figés.
+        completude = dict(agregat['completude'])
+        self.assertEqual(sorted(completude), [
+            'complet', 'faits', 'manquants', 'pourcent', 'total'])
+        self.assertEqual(
+            {k: completude[k] for k in ('complet', 'manquants')}, {
+                'complet': False,
+                'manquants': golden('manquants_visite_vide')['toiture']})
+        self.assertLess(completude['pourcent'], 100)
         self.assertEqual(
             agregat['client_panel'],
             {'lead_nom': 'Karim Bennani', 'telephone': '+212600000001',

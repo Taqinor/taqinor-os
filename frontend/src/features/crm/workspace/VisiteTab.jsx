@@ -97,7 +97,7 @@ export default function VisiteTab({ leadId }) {
     if (!leadId) return
     setLoading(true)
     // ADCG50 : la liste est paginée — toutes les pages du lead.
-    lireToutesLesPages((p) => visitesApi.getVisites({ lead: leadId, forme: 'resume', ...p }))
+    lireToutesLesPages((p) => visitesApi.getVisites({ lead: leadId, ...p }))
       .then((l) => {
         const triees = trierVisitesRecentesDabord(l)
         setVisites(triees)

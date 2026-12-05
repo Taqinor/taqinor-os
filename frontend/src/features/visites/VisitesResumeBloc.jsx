@@ -11,7 +11,7 @@ import { formatDate } from '../../lib/format'
 
 // Droit `visites_voir`, lu SANS exiger un Provider Redux (la fiche client se
 // monte aussi hors store dans ses tests) : pas de store => pas de bloc.
-export function useVoitVisites() {
+function useVoitVisites() {
   const ctx = useContext(ReactReduxContext)
   const permissions = ctx?.store?.getState?.()?.auth?.permissions
   return Array.isArray(permissions) && permissions.includes('visites_voir')
@@ -24,7 +24,7 @@ function lignes(data) {
     String(b.date_prevue || '').localeCompare(String(a.date_prevue || '')) || (b.id - a.id))
 }
 
-export function libelleCreneau(v) {
+function libelleCreneau(v) {
   const date = v?.date_prevue ? formatDate(v.date_prevue) : 'date à fixer'
   const heure = v?.heure_debut ? ` à ${String(v.heure_debut).slice(0, 5)}` : ''
   const duree = v?.duree_minutes ? ` (${v.duree_minutes} min)` : ''
@@ -36,13 +36,13 @@ function lienVisite(v) {
 }
 
 // Charge les visites d'un contexte ; `filtre` = { client } | { lead } | { installation }.
-export function useVisitesResume(filtre, actif = true) {
+function useVisitesResume(filtre, actif = true) {
   const cle = JSON.stringify(filtre)
   const [etat, setEtat] = useState({ cle: null, rows: [], erreur: false })
   useEffect(() => {
     if (!actif) return undefined
     let vivant = true
-    visitesApi.getVisites(JSON.parse(cle))
+    visitesApi.getVisitesResume(JSON.parse(cle))
       .then((res) => { if (vivant) setEtat({ cle, rows: lignes(res?.data), erreur: false }) })
       .catch(() => { if (vivant) setEtat({ cle, rows: [], erreur: true }) })
     return () => { vivant = false }

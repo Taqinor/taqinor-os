@@ -53,3 +53,6 @@ En-tête
 ## 4. Journal du contrat
 - 05/12/2026 — contrat écrit au tour 0.
 - 05/12/2026 — D1-D4 répondues par Reda (toutes l'option recommandée).
+- 05/12/2026 — K10, correction nommée : l'agrégat `contexte_visite_terrain` gagne `heure_debut`, `duree_minutes`,
+  `fin_prevue`, `liens` (AVIS2) et `completude` gagne `pourcent`, `faits`, `total` ; `complet` et `manquants` restent
+  figés. Seuls `CLES_CONTEXTE` et l'assertion `completude` de `test_l5_gel.py` changent.

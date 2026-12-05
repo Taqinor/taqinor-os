@@ -20,13 +20,13 @@ beforeAll(polyfillResizeObserver)
 
 const mocks = vi.hoisted(() => ({
   getReglementaire: vi.fn(),
-  getVisites: vi.fn(),
+  getVisitesResume: vi.fn(),
   getVisite: vi.fn(),
 }))
 
 vi.mock('../../api/visitesApi', () => ({
   default: {
-    getVisites: (...a) => mocks.getVisites(...a),
+    getVisitesResume: (...a) => mocks.getVisitesResume(...a),
     getVisite: (...a) => mocks.getVisite(...a),
   },
 }))
@@ -112,7 +112,7 @@ describe('InstallationDetail — AVIS16 : visite technique du chantier', () => {
   const AUTH = { role: 'admin', permissions: ['installation_gerer', 'visites_voir'] }
 
   it('feu vert + vignettes par emplacement + mesures de la visite validée', async () => {
-    mocks.getVisites.mockResolvedValue({ data: [{
+    mocks.getVisitesResume.mockResolvedValue({ data: [{
       id: 88, statut: 'validee', statut_libelle: 'Validée (feu vert)', date_prevue: '2026-11-17',
       heure_debut: '09:30', duree_minutes: 60, technicien: null, completude_pourcent: 100,
       photos_count: 1, url: '/visites/88',
@@ -126,7 +126,7 @@ describe('InstallationDetail — AVIS16 : visite technique du chantier', () => {
     } })
     renderInstallationDetail(CHANTIER, AUTH)
     await waitFor(() => expect(screen.getByTestId('visite-chantier-feu')).toHaveTextContent('Feu vert'))
-    expect(mocks.getVisites).toHaveBeenCalledWith({ installation: CHANTIER.id })
+    expect(mocks.getVisitesResume).toHaveBeenCalledWith({ installation: CHANTIER.id })
     expect(mocks.getVisite).toHaveBeenCalledWith(88)
     await waitFor(() => expect(screen.getByAltText('toit-1.jpg')).toBeInTheDocument())
     expect(screen.getByText('pente deg')).toBeInTheDocument()
@@ -135,7 +135,7 @@ describe('InstallationDetail — AVIS16 : visite technique du chantier', () => {
   })
 
   it('sans visite : état vide explicite', async () => {
-    mocks.getVisites.mockResolvedValue({ data: [] })
+    mocks.getVisitesResume.mockResolvedValue({ data: [] })
     renderInstallationDetail(CHANTIER, AUTH)
     await waitFor(() => expect(screen.getByText('Aucune visite technique pour ce chantier.')).toBeInTheDocument())
     expect(mocks.getVisite).not.toHaveBeenCalled()
