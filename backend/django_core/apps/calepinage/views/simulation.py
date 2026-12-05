@@ -247,12 +247,8 @@ def simuler(self, request, pk=None):
       épingle du site, températures saisies (ACAL126), variante sans
       conception.
     """
-    from core.jobs import submit
-
-    from ..tasks import (
-        KIND_CALEPINAGE, NATURE_SIMULATION,
-        simuler_calepinage as tache_de_simulation,
-    )
+    from ..tasks import NATURE_SIMULATION, soumettre_sur_calepinage
+    from ..tasks import simuler_calepinage as tache_de_simulation
 
     calepinage = self.get_object()  # borné société par get_queryset
     # ACON85 — un calepinage FIGÉ (devis accepté, archivé) ne se re-simule
@@ -328,11 +324,12 @@ def simuler(self, request, pk=None):
         job = soumettre_relance_du_moteur(calepinage, user=request.user, hash_entree=meta['hash_entree'])
         return Response(accuse_de_simulation(job), status=status.HTTP_202_ACCEPTED)
 
-    job = submit(KIND_CALEPINAGE, tache_de_simulation,
-                 company=calepinage.company, user=request.user,
-                 calepinage_id=calepinage.pk, nature=NATURE_SIMULATION,
-                 forcer=forcer,
-                 variante_id=(variante.pk if variante is not None else None))
+    job = soumettre_sur_calepinage(
+        tache_de_simulation,
+        company=calepinage.company, user=request.user,
+        calepinage_id=calepinage.pk, nature=NATURE_SIMULATION,
+        forcer=forcer,
+        variante_id=(variante.pk if variante is not None else None))
     accuse = accuse_de_simulation(job)
     if variante is not None:
         accuse['variante_id'] = variante.pk
