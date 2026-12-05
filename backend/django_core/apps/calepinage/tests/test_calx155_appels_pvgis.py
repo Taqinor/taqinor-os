@@ -194,10 +194,13 @@ def _client_enregistre(cache=None):
 def _simuler_enregistre(cal, *, variante, client):
     """Une « simulation » qui ne fait que l'appel PVGIS du plan du point
     (angle = tiltDeg, aspect = azimut de face PVGIS) et rend un rendement
-    maximal à 20° / Sud."""
+    maximal à 20° / Sud. La face est lue comme la simulation de CE calepinage la lit
+    (ACAL921 : ``rowAzimuthDeg`` EST la face au niveau 15, rangée + 90 au niveau 14)."""
+    from apps.calepinage.services.layout import face_saisie_du_calepinage
+
     surface = variante.roof_layout['poseSurfaces'][0]
     angle = surface['tiltDeg']
-    face = (surface['rowAzimuthDeg'] + 90.0) % 360.0
+    face = (surface['rowAzimuthDeg'] + (0.0 if face_saisie_du_calepinage(cal) else 90.0)) % 360.0
     client._appeler('seriescalc', {'lat': 33.57, 'lon': -7.59,
                                    'angle': angle, 'aspect': face - 180.0})
     rendement = 1500.0 - abs(angle - 20.0) * 10 - abs(face - 180.0)
@@ -264,16 +267,22 @@ class BalayageAppelsPvgisTest(unittest.TestCase):
 
     def test_optimum_grille_et_forme_du_contrat(self):
         import json
+        from unittest import mock
 
         from apps.calepinage.services.balayage import balayer
 
-        client, _ = _client_enregistre()
-        cal = self._cal()
-        avant = json.dumps(cal.roof_layout, sort_keys=True)
-        sortie = balayer(cal, CORPS_3X3, client=client,
-                         simuler=_simuler_enregistre)
-        self.assertEqual(sortie['optimum']['inclinaison_deg'], 20.0)
-        self.assertEqual(sortie['optimum']['azimut_deg'], 180.0)
+        # Bascule 15 : l'optimum est la FACE sud aux deux niveaux (ACAL921, le
+        # point écrit dans la lecture que la simulation fera).
+        for niveau in (14, 15):
+            with self.subTest(niveau=niveau), mock.patch(
+                    'apps.ventes.domain.regles_calcul.REGLES_COURANTES', niveau):
+                client, _ = _client_enregistre()
+                cal = self._cal()
+                avant = json.dumps(cal.roof_layout, sort_keys=True)
+                sortie = balayer(cal, CORPS_3X3, client=client,
+                                 simuler=_simuler_enregistre)
+                self.assertEqual(sortie['optimum']['inclinaison_deg'], 20.0)
+                self.assertEqual(sortie['optimum']['azimut_deg'], 180.0)
         self.assertEqual(json.dumps(cal.roof_layout, sort_keys=True), avant,
                          'le document du calepinage ne doit pas bouger')
         # Sans ``critere`` : les clés du critère (ACAL812) ne sortent pas.
