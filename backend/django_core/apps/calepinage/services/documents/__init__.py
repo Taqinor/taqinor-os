@@ -379,6 +379,12 @@ def _etat_du_document(code, calepinage, resultat, refus_rapport=None):
         # navigateur (genre ``sankey``) reste une pièce jointe facultative.
         if valeur_au_chemin(resultat, 'cascade')[0]:
             return True, None, []
+        # Aucune simulation lancée : le MÊME motif que le rapport d'étude
+        # (dire quoi faire), « aucune cascade » reste pour une simulation
+        # lancée dont la cascade manque.
+        if not (resultat or {}).get('simule'):
+            return (False, MOTIF_SANS_SIMULATION_DOCUMENT,
+                    [MANQUE_CASCADE_DIAGRAMME])
         return False, MOTIF_SANS_DIAGRAMME, [MANQUE_CASCADE_DIAGRAMME]
 
     # export_projet_json / presentation_compacte : la BASE

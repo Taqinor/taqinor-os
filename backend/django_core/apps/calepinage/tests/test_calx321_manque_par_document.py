@@ -317,6 +317,16 @@ class ChampReellementLeveTest(unittest.TestCase):
         self.assertFalse(document['disponible'])
         self.assertEqual(document['manque'][0]['champ'], 'cascade')
 
+    def test_diagramme_sans_simulation_dit_le_meme_motif_que_le_rapport(self):
+        """Sans simulation lancee, le diagramme dit « lancez la simulation »
+        (le motif du rapport d'etude), pas « aucune cascade calculee »."""
+        from apps.calepinage.services.documents import (
+            MOTIF_SANS_SIMULATION_DOCUMENT)
+        document = self.par_code['diagramme_pertes']
+        self.assertFalse(document['disponible'])
+        self.assertEqual(document['motif_indisponible'], MOTIF_SANS_SIMULATION_DOCUMENT)
+        self.assertNotIn('Aucune cascade', document['motif_indisponible'])
+
 
 class SortiesInchangeTest(unittest.TestCase):
     """``sorties/`` (CAL175) continue de servir sa forme d'ORIGINE — cette
