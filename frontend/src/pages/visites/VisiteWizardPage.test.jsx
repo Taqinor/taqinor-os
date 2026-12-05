@@ -373,6 +373,18 @@ describe('VisiteWizardPage — VISITE-QUALIF', () => {
     expect(bloc).toHaveTextContent('Froid')
     expect(screen.queryByRole('button', { name: /enregistrer la qualification/i })).not.toBeInTheDocument()
   })
+
+  it('AVIS326 : visite terminée mais `modifiable: true` servi → lecture seule quand même', async () => {
+    getVisite.mockResolvedValue({
+      data: { ...VISITE_INCOMPLETE, statut: 'terminee', modifiable: true, completude: { complet: true, manquants: [] } },
+    })
+    withProviders()
+    await screen.findByTestId('visite-qualification')
+    expect(screen.queryByRole('button', { name: /enregistrer les mesures/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /enregistrer la qualification/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Supprimer la photo/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Ajouter une photo' })).not.toBeInTheDocument()
+  })
 })
 
 /* AGR422 — gabarit « relevé du point d'eau » : le mock est l'`exemple_point_eau`

@@ -565,7 +565,8 @@ function VisiteWizard() {
 
   const categories = trierCategories(visite.checklist)
   const { done, total } = progressionPhotos(visite.checklist)
-  const lectureSeule = !visite.modifiable
+  // AVIS326 — une visite terminée est en lecture seule même si le serveur dit encore modifiable.
+  const lectureSeule = !visite.modifiable || visite.statut === 'terminee'
   const etape = termineeEnFile ? null : etapeTerrain(visite, jalonsLocaux)
   const complet = !!visite.completude?.complet
   const manquants = visite.completude?.manquants ?? []
