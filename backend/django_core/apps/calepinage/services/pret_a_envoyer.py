@@ -980,7 +980,7 @@ def controle_taille_sans_facture(calepinage):
                          'Puissance inconnue', cible=CIBLE_FACTURE)
     return _controle(
         'taille_sans_facture', libelle, 'a_regler',
-        'le toit est rempli : %s kWc' % fr(kwc, 0),
+        'le toit est rempli : %s kWc' % fr(kwc, 2),
         cause='aucune facture ni taille souhaitée : le système n’est pas '
               'dimensionné sur la consommation',
         geste='Saisir la facture', cible=CIBLE_FACTURE)
