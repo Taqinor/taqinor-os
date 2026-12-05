@@ -367,6 +367,31 @@ class LectureDeLaCarteSansBaseTest(SimpleTestCase):
             self.assertIsNone(kwc_pose(sans))
         self.assertIsNone(lecture.call_args.args[1])
 
+    def test_acal1309_un_seul_kwc_entre_la_carte_et_le_detail(self):
+        """C2 (lot 15) — le kWc de la carte et celui de la production qu'elle sert : un seul chiffre.
+        Sans bloc ``pose``, ``production.total.kwc`` (le kWc du détail) complète un document sans
+        fiche ; une simulation faite à un autre kWc que le document ne sert pas son P50."""
+        from apps.calepinage.services.lecture_liste import kwc_pose, production_annuelle
+
+        def ligne(mesures, kwc_production, **autres):
+            return SimpleNamespace(_liste_mesures=mesures, _liste_p50_texte='30500',
+                                   _liste_modules_simules_texte=None, _liste_kwc_simule_texte=None,
+                                   _liste_kwc_production_texte=kwc_production, **autres)
+
+        sans_fiche = ligne({'modules': 30, 'kwc': None}, '21.45')
+        self.assertEqual(kwc_pose(sans_fiche), 21.45)
+        self.assertEqual(production_annuelle(sans_fiche), 30500)
+        autre_kwc = ligne({'modules': 30, 'kwc': 21.45}, '20.02')
+        self.assertEqual(kwc_pose(autre_kwc), 21.45)
+        self.assertIsNone(production_annuelle(autre_kwc))
+        meme_kwc = ligne({'modules': 30, 'kwc': 21.45}, '21.45')
+        self.assertEqual(production_annuelle(meme_kwc), 30500)
+        # Le kWc d'une simulation d'un AUTRE toit (autre compte de modules) ne complète rien.
+        autre_toit = ligne({'modules': 30, 'kwc': None}, '20.02')
+        autre_toit._liste_modules_simules_texte = '28'
+        self.assertIsNone(kwc_pose(autre_toit))
+        self.assertIsNone(production_annuelle(autre_toit))
+
 
 class CompteursEtCarteDeLaListeTest(BaseApiCalepinage):
     """D07-L6 — « compteurs_statut » et les deux chiffres de la carte (test à base : non lancé)."""

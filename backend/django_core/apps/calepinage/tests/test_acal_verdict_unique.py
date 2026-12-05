@@ -270,6 +270,32 @@ class VerdictUnique(BaseApiCalepinage):
         self.assertEqual(sorted(verdict_de_conception(calepinage)),
                          sorted(contrat['electrique']))
 
+    def test_acal934_par_http_un_seul_nombre_de_points(self):
+        """C1 (lot 15) — « à compléter » : la racine et le bloc ``publication`` de
+        ``evaluer-electrique`` et le bloc électrique du résumé de l'assistant disent
+        le nombre du rail (ACAL1937), jamais le compte brut des motifs à côté.
+        Mutant : retirer l'alignement de la racine ou du résumé ⇒ motifs ≠ 2."""
+        from unittest import mock
+
+        calepinage = self._calepinage(module_produit=None, onduleur_produit=None)
+        motifs = verdict_publiable(calepinage)['points']
+        self.assertNotEqual(motifs, 2)  # sinon le cas ne distingue rien
+        rail = {'calepinage': calepinage.pk, 'etape': 'electrique', 'pret': False,
+                'nombre_bloquants': 0, 'nombre_a_regler': 2, 'controles': []}
+        url = '/api/django/calepinage/calepinages/%s/' % calepinage.pk
+        with mock.patch('apps.calepinage.services.pret_a_envoyer.agreger',
+                        return_value=rail):
+            evaluation = self.api.post(url + 'evaluer-electrique/', {}, format='json')
+            resume = self.api.get(url + 'resume/')
+        self.assertEqual(evaluation.status_code, 200, evaluation.content)
+        self.assertEqual(resume.status_code, 200, resume.content)
+        evaluation, electrique = evaluation.json(), resume.json()['electrique']
+        lus = {(evaluation['etat'], evaluation['points']),
+               (evaluation['publication']['etat'], evaluation['publication']['points']),
+               (electrique['etat'], electrique['points'])}
+        self.assertEqual(lus, {('a_completer', 2)})
+        self.assertEqual(evaluation['publication']['titre'], 'À compléter : 2 points')
+
     def test_bloquant_puis_lectures_identiques(self):
         imposee = [{'module': 'a#%d' % rang, 'chaine': 2, 'mppt': 1,
                     'onduleur': 1} for rang in range(1, 21)]

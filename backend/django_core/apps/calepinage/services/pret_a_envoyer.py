@@ -1152,3 +1152,21 @@ def agreger(calepinage, producteurs, *, etape=None):
             'pret': not (bloquants or a_regler),
             'nombre_bloquants': bloquants, 'nombre_a_regler': a_regler,
             'controles': controles}
+
+
+#: H3 / ACAL1937 — les producteurs de l'étape Électrique (``?etape=electrique``) : la vue les lit ICI.
+PRODUCTEURS_ELECTRIQUE = (controles_electriques, controle_compatibilite)
+
+
+def points_a_regler(calepinage, lecture):
+    """ACAL934 / ACAL1937 — LE nombre de points du dossier électrique, le seul servi.
+
+    « À compléter » : le compte du rail de l'étape Électrique (``nombre_a_regler`` +
+    ``nombre_bloquants``), celui du rail, de la pastille et du titre du Verdict ; sinon (ou
+    rail muet) les ``points`` de ``lecture`` (``etat_dossier_electrique``). Lu par la racine et
+    le bloc ``publication`` de ``evaluer-electrique``, le résumé de l'assistant et le devis."""
+    points = (lecture or {}).get('points')
+    if not lecture or lecture.get('etat') != 'a_completer':
+        return points
+    lu = agreger(calepinage, PRODUCTEURS_ELECTRIQUE, etape='electrique')
+    return (lu['nombre_a_regler'] + lu['nombre_bloquants']) or points
