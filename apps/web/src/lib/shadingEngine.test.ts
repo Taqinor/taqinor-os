@@ -466,4 +466,10 @@ describe('ACAL381 — ombrage proche : écart au moteur sous 2 points (jumeau d�
     expect(annualShadeFactor(fallbackPerKwc(), null, LAT)).toBe(1);
     expect(annualShadeFactor(fallbackPerKwc(), hourlyShadeFactors(LAT, []), LAT)).toBeCloseTo(1, 12);
   });
+
+  it('une matrice RELUE uniforme à 0,8 rend 0,8 : la case est un plancher, jamais relue comme une heure partielle', () => {
+    // Chaque case garde max(0,8 ; tranche d'élévation ≤ 0,57) = 0,8 ; perte du mois = 20 % étalée sur toutes ses heures.
+    const matrice = Array.from({ length: 12 }, () => Array<number>(24).fill(0.8));
+    expect(annualShadeFactor(fallbackPerKwc(), matrice, LAT)).toBeCloseTo(0.8, 9);
+  });
 });
