@@ -76,9 +76,14 @@ const compte = (n) => (n === 1 ? '1 panneau' : `${n} panneaux`)
     « Panneau » ci-dessus) ; aucune puissance n'est recalculée ici. */
 const PUISSANCE_NULLE = /^0(?:[.,]0+)?\s*kWc$/
 const MODULE_A_CHOISIR = 'module à choisir'
-function sansPuissanceNulle(figures) {
-  return figures?.panneaux > 0 && PUISSANCE_NULLE.test((figures.kwc ?? '').trim())
-    ? { ...figures, kwc: MODULE_A_CHOISIR } : figures
+function sansPuissanceNulle(figures, site = null) {
+  const nulle = PUISSANCE_NULLE.test((figures?.kwc ?? '').trim())
+  // La carte du constructeur ne compte que les PANS : un site posé au sol / sous ombrière lit « 0 panneaux · 0,00 kWc »
+  // alors que le document en porte (`site`, `totalPose`). Puissance omise, phrase des deux tailles retirée (elle citait 0,00).
+  const posee = figures?.panneaux > 0 || site?.panneaux > 0
+  if (!figures || !nulle || !posee) return figures
+  const tailles = /(?:^|[^\d.,])0(?:[.,]0+)?\s*kWc/.test(figures.tailles ?? '') ? null : figures.tailles
+  return { ...figures, tailles, kwc: figures.panneaux > 0 ? MODULE_A_CHOISIR : null }
 }
 const selectData = { select: (r) => r?.data ?? null }
 const sansParenthese = (t) => (t ?? '').replace(/\s*\([^)]*\)\s*$/, '')
@@ -516,8 +521,8 @@ function AlerteOmbre({ ombre, g }) {
     (T4-X7-002 : énergie autoconsommée ÷ consommation, le nom et la grandeur des Résultats ; tue par `partDeLaConception`). */
 function PuceResume({ figures, publiee, site = null, aRefaire = false, partDeLaConception = true, resultat = null, incomplete = null }) {
   // ACAL2022 (T4-X2-009) — le site compte plus que ce pan (champ au sol, autre pan) : la bande dit qu'elle compte CE pan et le total du site est dit.
-  const autrePan = !publiee && site?.panneaux > 0 && figures.panneaux > 0 && site.panneaux !== figures.panneaux
-  const pan = autrePan ? ' · ce pan' : ''
+  const autrePan = !publiee && site?.panneaux > 0 && site.panneaux !== (figures.panneaux || 0)
+  const pan = autrePan && figures.panneaux > 0 ? ' · ce pan' : ''
   // ACAL1728 (reprise d'ACAL876) — chaque chiffre porte son « ? » (phrase du REGISTRE servi, `commun/Pourquoi.jsx`) : la
   // production publiée, celles de l'étape Résultats ; la pose du constructeur, celles de sa carte « Recommandation ».
   const indicateurs = publiee
@@ -529,7 +534,7 @@ function PuceResume({ figures, publiee, site = null, aRefaire = false, partDeLaC
     : [
       [`Panneaux${pan}`, figures.panneaux ? String(figures.panneaux) : null, <Pourquoi key="?" cle="toit.reco_panneaux" />],
       [`Puissance${pan}`, figures.kwc, <Pourquoi key="?" cle="toit.reco_puissance" />],
-      ...(autrePan ? [['Total du site', [`${site.panneaux} panneaux`, site.kwc].filter(Boolean).join(' · ')]] : []),
+      ...(autrePan ? [['Total du site', [`${site.panneaux} panneaux`, PUISSANCE_NULLE.test((site.kwc ?? '').trim()) ? null : site.kwc].filter(Boolean).join(' · ')]] : []),
       // ACAL2022 — la production est celle de la conception SERVIE ; pendant le dessin, « au prochain enregistrement ».
       [...(figures.productionKwh != null ? ['Production · conception', figures.production]
         // M5 — la raison est celle que dit le constructeur (`affichageErp.raisonSansValeur`) : « au prochain enregistrement » seulement là où il
@@ -632,8 +637,8 @@ export default function EtapePanneaux({
   builderApi = null,
 }) {
   const [lu, rafraichir] = useConstructeur()
-  const etat = { ...lu, figures: sansPuissanceNulle(lu.figures) } // ACAL1749
   const site = usePoseVivante(true, builderApi)
+  const etat = { ...lu, figures: sansPuissanceNulle(lu.figures, site) } // ACAL1749
   // Chaque geste part au vrai contrôle, puis la lecture est refaite tout de suite (sinon elle suit 0,4 s plus tard).
   const g = Object.fromEntries(Object.entries(gestes).map(([nom, geste]) => [
     nom, (...args) => { geste(...args); rafraichir() },
