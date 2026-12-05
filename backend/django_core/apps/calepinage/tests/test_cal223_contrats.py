@@ -988,7 +988,7 @@ class InventaireDesEchantillonsTest(unittest.TestCase):
             'perime', 'motif', 'source', 'calcule_le', 'kwc_simule',
             'kwc_document', 'p50_kwh', 'kwh_kwc_annuel', 'kwh_kwc_mensuel',
             'complete', 'etapes_omises', 'pertes_et_ombrage_inclus',
-            'couvre_toutes_les_surfaces', 'pans'])
+            'couvre_toutes_les_surfaces', 'pans', 'materiel_simule'])
         for nom in ('exemple', 'exemple_perime', 'exemple_incomplet'):
             charge = donnees[nom]
             self.assertEqual(sorted(charge), cles, nom)

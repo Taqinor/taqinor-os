@@ -64,6 +64,18 @@ describe('ACAL780 — panneau des charges à venir', () => {
     expect((enregistrerAtelier(rouvert).consumption as { charges?: ChargeAvenir[] }).charges).toEqual([clim]);
   });
 
+  it('ACAL1645 — le résumé lit les heures sans ambiguïté : « 6 » = de 6 h à 7 h, 1 h par jour ; le calcul ne change pas', () => {
+    const c = ouvrirAtelier({ id: 9, geometrie: { roof_layout: documentRiche() }, cibleVendue: false }).c;
+    const hote = monter(c);
+    const choix = hote.querySelector<HTMLSelectElement>('[data-cons-charge-type]')!;
+    choix.value = 'clim';
+    choix.dispatchEvent(new Event('change', { bubbles: true }));
+    saisir(hote, { btu: '12000', eer: '10', heures_fonctionnement: '6' });
+    expect(c.consCharges?.[0]).toMatchObject({ heures_fonctionnement: [6] });
+    expect(hote.textContent).toContain('de 6 h à 7 h · 1 h par jour');
+    expect(hote.textContent).not.toContain('EER 10 · 6 h');
+  });
+
   it('un champ vide est refusé sous le champ, rien n’est écrit ; « déjà dans mes factures » se coche et se relit', () => {
     const doc = documentRiche() as unknown as SerializedLayout;
     const c = ouvrirAtelier({ id: 9, geometrie: { roof_layout: doc }, cibleVendue: false }).c;

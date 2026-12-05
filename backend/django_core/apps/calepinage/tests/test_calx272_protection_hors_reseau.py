@@ -319,6 +319,27 @@ class DemarrageSousLaVeilleServiTest(SimpleTestCase):
                             for a in servi['avertissements']),
                         servi['avertissements'])
 
+    def test_le_get_sert_l_avertissement_de_la_declaration_stockee(self):
+        from apps.calepinage.services.electrique import entree_electrique_servie
+
+        from .test_acal_contrats_f06 import _Nu
+
+        declaration = self._servi_declaration(20)
+        servi = entree_electrique_servie(_Nu(), {'hors_reseau': declaration})
+        self.assertTrue(any('groupe démarre sous le seuil de veille' in a
+                            for a in servi['avertissements']), servi['avertissements'])
+        ok = entree_electrique_servie(_Nu(), {'hors_reseau': self._servi_declaration(45)})
+        self.assertEqual(ok['avertissements'], [])
+        self.assertEqual(entree_electrique_servie(_Nu(), {})['avertissements'], [])
+
+    @staticmethod
+    def _servi_declaration(demarrage):
+        return {'actif': True, 'jours_autonomie': 2,
+                'seuils': {'veille_pct': 30, 'entretien_pct': 20, 'arret_pct': 10},
+                'groupe': {'actif': True, 'puissance_kw': 5,
+                           'soc_demarrage_pct': demarrage, 'soc_arret_pct': 90,
+                           'heures_max_par_jour': 8}}
+
     def test_un_demarrage_correct_n_ajoute_rien(self):
         servi = self._servi(45)
         self.assertFalse(any('groupe démarre sous' in a

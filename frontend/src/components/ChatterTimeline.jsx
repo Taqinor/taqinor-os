@@ -54,13 +54,23 @@ export function parseMarketingTouch(body) {
   return { type: m[1] === 'Campagne' ? 'campagne' : 'sequence', nom: m[2] }
 }
 
+// ACAL1233 — une date SANS heure (« AAAA-MM-JJ », jalon sans activité) est une
+// date civile : `new Date('2026-10-30')` la lit comme minuit UTC et l'affiche la
+// veille dans un fuseau à l'ouest. On la construit en date locale.
+const DATE_NUE_RE = /^(\d{4})-(\d{2})-(\d{2})$/
+function lireDate(iso) {
+  const m = typeof iso === 'string' ? DATE_NUE_RE.exec(iso) : null
+  return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : new Date(iso)
+}
+
 function timeAgo(iso) {
+  if (typeof iso === 'string' && DATE_NUE_RE.test(iso)) return lireDate(iso).toLocaleDateString('fr-FR')
   const mins = Math.round((Date.now() - new Date(iso).getTime()) / 60000)
   if (mins < 1) return "à l'instant"
   if (mins < 60) return `il y a ${mins} min`
   const h = Math.round(mins / 60)
   if (h < 24) return `il y a ${h} h`
-  return new Date(iso).toLocaleDateString('fr-FR')
+  return lireDate(iso).toLocaleDateString('fr-FR')
 }
 
 // Libellé de groupe jour : « Aujourd'hui » / « Hier » / date FR complète.
@@ -70,7 +80,7 @@ function timeAgo(iso) {
 // deux calendriers qui divergent d'un rendu à l'autre.
 // eslint-disable-next-line react-refresh/only-export-components -- helper co-localisé (testable) (D-ENF22)
 export function dayLabel(iso) {
-  const d = new Date(iso)
+  const d = lireDate(iso)
   if (Number.isNaN(d.getTime())) return 'Date inconnue'
   const startOf = (date) => new Date(date.getFullYear(), date.getMonth(), date.getDate())
   const day = startOf(d)
@@ -86,7 +96,7 @@ export function dayLabel(iso) {
 function buildFeed(entries, attachments) {
   const acts = (entries ?? []).map((a) => ({ ...a, __feedKind: 'activity', __at: a.created_at }))
   const atts = (attachments ?? []).map((a) => ({ ...a, __feedKind: 'attachment', __at: a.created_at }))
-  return [...acts, ...atts].sort((x, y) => new Date(y.__at) - new Date(x.__at))
+  return [...acts, ...atts].sort((x, y) => lireDate(y.__at) - lireDate(x.__at))
 }
 
 // Regroupe une chronologie triée en sections { label, items[] } par jour,

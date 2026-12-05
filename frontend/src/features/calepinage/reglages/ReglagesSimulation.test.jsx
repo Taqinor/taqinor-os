@@ -654,6 +654,30 @@ describe('ACAL405 — Démarrage rapide', () => {
 
   const profilA = (etat) => ({ ...PROFIL, valeurs: [{ ...PROFIL.valeurs[0], etat }] })
 
+  // ACAL1737 — `/calepinage/reglages#site` : le défilement vers l'ancre attend que Démarrage rapide (au-dessus) ait fini
+  // de charger son profil, sinon il grandit après le défilement et repousse la section hors écran.
+  it('ACAL1737 — l’ancre #site ne défile qu’APRÈS la lecture du profil de départ', async () => {
+    const defile = vi.fn()
+    const avant = Element.prototype.scrollIntoView
+    Element.prototype.scrollIntoView = defile
+    window.location.hash = '#site'
+    try {
+      let livrer
+      mocks.profilDepart.mockReturnValueOnce(new Promise((ok) => { livrer = ok }))
+      servirReglages({})
+      rendre()
+      await screen.findAllByTestId('acal405-ligne-en-lecture')
+      await new Promise((r) => { setTimeout(r, 350) })
+      expect(defile).not.toHaveBeenCalled()
+      livrer({ data: PROFIL })
+      await screen.findByTestId(`acal405-etat-${CLE}`)
+      await waitFor(() => expect(defile).toHaveBeenCalled())
+    } finally {
+      Element.prototype.scrollIntoView = avant
+      window.location.hash = ''
+    }
+  })
+
   it('l’état affiché est celui que le serveur sert, ligne par ligne', async () => {
     mocks.profilDepart.mockResolvedValue({ data: PROFIL })
     servirReglages({})

@@ -595,7 +595,10 @@ export default function ReglagesSimulation() {
     return () => { annule = true }
   }, [relecture, poserLignes])
 
-  useOuvrirChamp(chargement ? '' : decodeURIComponent((window.location.hash || '').slice(1)), chargement)
+  // ACAL1737 — Démarrage rapide (au-dessus des ancres) charge son profil de façon asynchrone et grandit : on défile après.
+  const [demarrageLu, setDemarrageLu] = useState(false)
+  const demarrageFini = useCallback(() => setDemarrageLu(true), [])
+  useOuvrirChamp(chargement || !demarrageLu ? '' : decodeURIComponent((window.location.hash || '').slice(1)), chargement)
 
   const changer = (section) => (cle, champ, valeur) => setLignesParSection((courant) => ({
     ...courant,
@@ -720,6 +723,7 @@ export default function ReglagesSimulation() {
         reglages={servis}
         peutApprouver={peutApprouver}
         onChange={() => setRelecture((n) => n + 1)}
+        onLecture={demarrageFini}
       />
 
       <ReglagesSite imagerie={imagerie} />
