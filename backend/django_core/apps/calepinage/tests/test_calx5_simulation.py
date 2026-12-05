@@ -1195,6 +1195,11 @@ class SimulationAutomatiqueTest(TestCase):
         lead = Lead.objects.create(company=self.societe, nom='Toiture 1987')
         self.calepinage = Calepinage.objects.create(
             company=self.societe, lead_id=lead.pk, titre='Pose 1987')
+        # La tâche directe est le chemin du niveau 14, joué EXPLICITEMENT ; au
+        # niveau 15 la pose part par la file du moteur (SimulationParLeMoteurTest).
+        niveau_14 = mock.patch('apps.ventes.domain.regles_calcul.REGLES_COURANTES', 14)
+        niveau_14.start()
+        self.addCleanup(niveau_14.stop)
 
     def _enregistrer(self, layout, *, user='auteur'):
         """``enregistrer_layout`` sous matériel et réglages du cas, les
