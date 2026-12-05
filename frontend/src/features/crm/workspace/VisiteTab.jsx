@@ -2,14 +2,13 @@
 // (peut y en avoir plusieurs — renvoyée « à refaire » = une nouvelle boucle
 // sur la MÊME visite, jamais un doublon) + le bouton de création qui pré-
 // remplit `lead` (c'est le « bouton de création depuis la fiche lead » de
-// VT5). Aucune mesure/complétude n'est recalculée ici : `complet`/
-// `manquants_count` viennent tels quels de `GET /visites/visites/?lead=<id>`.
+// VT5). Aucune mesure/complétude n'est recalculée ici : la complétude
+// `completude_pourcent` vient tels quels de `GET /visites/visites/resume/?lead=<id>` (AVIS13).
 // VTA8 — l'onglet RESTE dans le CRM (c'est une lecture de la fiche lead) mais
 // consomme `api/visitesApi` et lie vers l'app Visites (`/visites/:id`).
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import visitesApi from '../../../api/visitesApi'
-import { lireToutesLesPages } from '../../../utils/fetchAllPages'
 import frenchError from '../../../lib/frenchError'
 import { Button, Card, Spinner, Badge } from '../../../ui'
 import { toast } from '../../../ui/confirm'
@@ -49,7 +48,7 @@ const TONE_STATUT = { validee: 'success', terminee: 'success', annulee: 'neutral
 // devis / chantier, bouton « Ouvrir la visite » (≥ 48 px). Chaque ligne est
 // omise quand sa donnée manque : jamais « undefined ».
 function CarteVisiteRiche({ visite, ligne, onOuvrir }) {
-  const statut = visite.statut_libelle ?? ligne?.statut_libelle ?? STATUT_VISITE_LABEL[visite.statut] ?? visite.statut
+  const statut = ligne?.statut_libelle ?? STATUT_VISITE_LABEL[visite.statut] ?? visite.statut
   const debut = visite.heure_debut ? String(visite.heure_debut).slice(0, 5) : ''
   const fin = heureFin(visite.fin_prevue)
   const technicien = visite.commercial?.nom_affiche ?? visite.commercial?.nom ?? ligne?.technicien?.nom
@@ -96,9 +95,12 @@ export default function VisiteTab({ leadId }) {
   const load = useCallback(() => {
     if (!leadId) return
     setLoading(true)
-    // ADCG50 : la liste est paginée — toutes les pages du lead.
-    lireToutesLesPages((p) => visitesApi.getVisites({ lead: leadId, ...p }))
-      .then((l) => {
+    // AVIS13 — la forme courte « résumé » (statut_libelle, photos_count, créneau)
+    // de `GET /visites/visites/resume/?lead=` : l'agrégat ne sert ni l'un ni l'autre.
+    visitesApi.getVisitesResume({ lead: leadId })
+      .then((res) => {
+        const d = res?.data
+        const l = Array.isArray(d) ? d : (Array.isArray(d?.results) ? d.results : [])
         const triees = trierVisitesRecentesDabord(l)
         setVisites(triees)
         // AVIS11 — l'agrégat de la plus récente (liens, créneau, complétude) ;

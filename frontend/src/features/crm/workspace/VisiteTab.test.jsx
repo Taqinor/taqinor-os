@@ -16,7 +16,7 @@ vi.mock('react-router-dom', async (orig) => ({
   useNavigate: () => navigate,
 }))
 vi.mock('../../../api/visitesApi', () => ({
-  default: { getVisites: vi.fn(), getVisite: vi.fn(), createVisite: vi.fn() },
+  default: { getVisitesResume: vi.fn(), getVisite: vi.fn(), createVisite: vi.fn() },
 }))
 vi.mock('../../../ui/confirm', () => ({ toast: { error: vi.fn() } }))
 
@@ -31,7 +31,7 @@ const ligne = (o) => ({
 })
 
 const AGREGAT = {
-  id: 3, statut: 'en_cours', statut_libelle: 'En cours', gabarit: 'toiture',
+  id: 3, statut: 'en_cours', gabarit: 'toiture',
   date_prevue: '2026-12-10', heure_debut: '09:30', duree_minutes: 60,
   fin_prevue: '2026-12-10T10:30:00+01:00',
   commercial: { id: 4, nom: 'Karim' },
@@ -42,7 +42,6 @@ const AGREGAT = {
     devis: [{ id: 40, reference: 'DEV-202612-0007', statut: 'envoye' }],
   },
   completude: { complet: false, pourcent: 70, faits: 7, total: 10, manquants: [] },
-  photos: [{ id: 1 }, { id: 2 }],
 }
 
 const monter = () => render(<MemoryRouter><VisiteTab leadId={118} /></MemoryRouter>)
@@ -51,7 +50,7 @@ afterEach(() => { cleanup(); vi.clearAllMocks() })
 
 describe('AVIS13 — historique des visites du lead', () => {
   it('lit les visites du lead en forme résumé, la plus récente d’abord', async () => {
-    visitesApi.getVisites.mockResolvedValue({
+    visitesApi.getVisitesResume.mockResolvedValue({
       data: [
         ligne({ id: 1, date_prevue: '2026-11-01', statut_libelle: 'Validée' }),
         ligne({ id: 3, date_prevue: '2026-12-10', heure_debut: '09:30', duree_minutes: 60, technicien: { id: 4, nom: 'Karim' } }),
@@ -60,8 +59,8 @@ describe('AVIS13 — historique des visites du lead', () => {
     })
     visitesApi.getVisite.mockResolvedValue({ data: AGREGAT })
     monter()
-    await waitFor(() => expect(visitesApi.getVisites).toHaveBeenCalled())
-    expect(visitesApi.getVisites.mock.calls[0][0]).toMatchObject({ lead: 118 })
+    await waitFor(() => expect(visitesApi.getVisitesResume).toHaveBeenCalled())
+    expect(visitesApi.getVisitesResume.mock.calls[0][0]).toMatchObject({ lead: 118 })
     const dates = await screen.findAllByTestId('visite-ligne-date')
     expect(dates).toHaveLength(3)
     expect(dates[0].textContent).toContain('09:30 · 60 min')
@@ -69,7 +68,7 @@ describe('AVIS13 — historique des visites du lead', () => {
   })
 
   it('sans visite : message vide', async () => {
-    visitesApi.getVisites.mockResolvedValue({ data: [] })
+    visitesApi.getVisitesResume.mockResolvedValue({ data: [] })
     monter()
     expect(await screen.findByText(/Aucune visite technique planifiée/)).toBeInTheDocument()
   })
@@ -77,7 +76,7 @@ describe('AVIS13 — historique des visites du lead', () => {
 
 describe('AVIS11 — carte visite riche', () => {
   it('montre statut texte, créneau, technicien, complétude, photos, liens et « Ouvrir la visite »', async () => {
-    visitesApi.getVisites.mockResolvedValue({
+    visitesApi.getVisitesResume.mockResolvedValue({
       data: [ligne({ id: 3, date_prevue: '2026-12-10', statut: 'en_cours', statut_libelle: 'En cours', photos_count: 2 })],
     })
     visitesApi.getVisite.mockResolvedValue({ data: AGREGAT })
@@ -99,9 +98,9 @@ describe('AVIS11 — carte visite riche', () => {
   })
 
   it('un agrégat sans créneau ni liens n’affiche ni « undefined » ni ligne vide', async () => {
-    visitesApi.getVisites.mockResolvedValue({ data: [ligne({ id: 3 })] })
+    visitesApi.getVisitesResume.mockResolvedValue({ data: [ligne({ id: 3 })] })
     visitesApi.getVisite.mockResolvedValue({
-      data: { id: 3, statut: 'brouillon', statut_libelle: 'Planifiée', date_prevue: null },
+      data: { id: 3, statut: 'brouillon', date_prevue: null },
     })
     monter()
     const carte = await screen.findByTestId('visite-carte-riche')
