@@ -1248,14 +1248,16 @@ describe('EtapeElectrique — étape guidée de la coque (maquette Électrique)'
     expect(within(barre).queryByText(/Déplacer l/)).toBeNull()
   })
 
-  it('carte : un câble non mesuré est OMIS (jamais une longueur inventée) ; sans constructeur, aucune légende', async () => {
+  it('carte : un câble non mesuré garde sa ligne et DIT pourquoi (jamais une longueur inventée) ; sans constructeur, aucune légende', async () => {
     const r = resultat()
     r.troncons = null
     servirEtape({ r })
     const carte = rendreEtape()
     const pastille = await within(carte).findByTestId('cal-sur-carte-resume')
     await waitFor(() => expect(pastille).toHaveTextContent('Chaînes'))
-    expect(pastille).not.toHaveTextContent('Câble côté panneaux')
+    // Maquette : la case « Câble côté panneaux » est toujours là ; sans cheminement tracé elle le dit, sans chiffre.
+    expect(pastille).toHaveTextContent('Câble côté panneauxaucun cheminement tracé sur ce plan')
+    expect(pastille.textContent).not.toMatch(/\d+\s*m(?![a-zé])/)
     expect(within(carte).queryByRole('group', { name: 'Couleurs des chaînes' })).toBeNull()
   })
 
