@@ -96,6 +96,10 @@ jobs:
           testdb-cache-into: test_erp_db
           prebuilt-image: 'true'
           testdb-save: 'false'
+      - name: Diagnostic - pile de mettre_en_file (RelanceEnTacheTests)
+        if: always()
+        working-directory: backend/django_core
+        run: python zz_scratch_diag_relance.py 2>&1 | grep -E "DIAG|FAIL|Ran |OK|Error" | head -150 || true
       - name: Preuve - les 3 suites du niveau 15 (SANS || true)
         working-directory: backend/django_core
         run: |
