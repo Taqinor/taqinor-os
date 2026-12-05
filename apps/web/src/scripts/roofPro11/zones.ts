@@ -460,6 +460,8 @@ export interface ZonesDeps {
   redrawTrace?: () => void;
   /** Re-dessine le calque des obstacles du pan actif. */
   redrawObstacles?: () => void;
+  /** ACAL515 — re-dessine l'environnement (arbres, objets voisins) : il tourne avec le site. */
+  redrawEnvironment?: () => void;
   /** Re-pavage + production après un changement de géométrie. */
   recalc?: () => void;
   /** Bandeau de statut (refus nommés, confirmations). */
@@ -881,6 +883,7 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
     }
     deps.redrawTrace?.();
     deps.redrawObstacles?.();
+    deps.redrawEnvironment?.(); // ACAL515
     deps.recalc?.();
     renderAreasPanel();
     deps.setStatus?.(`Site pivoté de ${angleDeg}° — les obstacles gardent leur orientation nord-sud.`);

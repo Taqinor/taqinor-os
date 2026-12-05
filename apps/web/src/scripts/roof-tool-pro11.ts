@@ -1162,7 +1162,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
   // lus qu'à l'exécution du crochet (même patron que `createConsumption` ci-dessous).
   const zones = createZones(ctx, {
     redrawTrace: () => redrawTrace(), // CALX97 câblage
-    redrawObstacles: () => redrawObstacles(), // CALX97 câblage
+    redrawObstacles: () => redrawObstacles(), redrawEnvironment: () => obstaclesUi.redrawEnvironment(), // CALX97 câblage · ACAL515
     recalc: () => recalc(), // CALX97 câblage
     setStatus: (msg: string) => setStatus(msg), // CALX97 câblage
     apresRendu: () => { formesToit.rafraichir(); toitParCotes.rafraichir(); }, // ACAL410 · ACAL422

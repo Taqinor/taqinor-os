@@ -79,7 +79,7 @@ describe('CALX97/98 câblage — la carte se redessine après une transformation
     expect(SOURCE_ENTREE).toContain('const zones = createZones(ctx, {');
     for (const crochet of [
       'redrawTrace: () => redrawTrace(), // CALX97 câblage',
-      'redrawObstacles: () => redrawObstacles(), // CALX97 câblage',
+      'redrawObstacles: () => redrawObstacles(), redrawEnvironment: () => obstaclesUi.redrawEnvironment(), // CALX97 câblage · ACAL515',
       'recalc: () => recalc(), // CALX97 câblage',
       'setStatus: (msg: string) => setStatus(msg), // CALX97 câblage',
     ]) {
@@ -309,6 +309,15 @@ describe('ACAL515 — pivoterSiteActif', () => {
     expect(ctx.facingAzimuthDeg).toBe(270); // le pan vivant tourne aussi
     expect(ctx.vertices).toEqual(areas[0].vertices);
     expect(setStatus).toHaveBeenCalledWith('Site pivoté de 90° — les obstacles gardent leur orientation nord-sud.');
+  });
+
+  it('l’environnement est REDESSINÉ après le pivot (arbres et voisins suivent à l’écran)', () => {
+    const { ctx, zones } = montage();
+    const redrawEnvironment = vi.fn();
+    const avec = createZones(ctx, { redrawTrace: vi.fn(), redrawObstacles: vi.fn(), redrawEnvironment, recalc: vi.fn(), setStatus: vi.fn() });
+    expect(zones).toBeDefined();
+    expect(avec.pivoterSiteActif(90)).toBe(true);
+    expect(redrawEnvironment).toHaveBeenCalledTimes(1);
   });
 
   it('Annuler restaure aussi environnement, zones d’exclusion et mesures', () => {
