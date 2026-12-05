@@ -1,6 +1,7 @@
 # Vérification m — preuves P2 et P6 du 2026-12-05 (relecteur adverse)
 
-Base : branche `dev-lot13` (tête `0f276cf0b`) ; la pile servait `2a28c75b2` (100 commits plus tôt).
+Base : branche `dev-lot13` (tête `9a5736961`) ; la pile servait `2a28c75b2` (125 commits plus tôt, `git rev-list --count`).
+« Aucun commit depuis `2a28c75b2` » ci-dessous = `git log 2a28c75b2..HEAD -- <fichiers cités>` vide à cette tête.
 Lu : `docs/audits/acceptation/ACAL/traces/2026-12-05/preuves-P2.md`, `preuves-P6.md`, les lignes entières du plan
 (`docs/plans/PLAN_AUDIT_CALEPINAGE.md` l. 1633, 1649, 1683, 1561, 1725, 1577, 1745, 1724, 1975, 1960, 1876, 1715, 1846,
 1792, 1629, 1764), les captures et JSON sous `C:/dev/taqinor-pile-revue/tmp/preuves/P2/` et `.../P6/`, le code de la tête.

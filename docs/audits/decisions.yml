@@ -6711,3 +6711,16 @@ decisions:
     date: "2026-12-05"
     source: "fondateur, 05/12/2026 (« masque le bouton Enregistrer tant que rien n'a changé »)"
     taches: [ACAL1661, ACAL1293, ACAL1286]
+  - id: D-ACAL-181
+    question: "Un devis déjà envoyé doit-il garder les chiffres que le client a reçus quand une correction de chiffre arrive (règle du 08/10/2026 : nouveaux rendus seulement, date de coupure à chaque correction) ?"
+    options:
+      - cle: partout_des_maintenant
+        texte: "Plus aucune date de coupure : toute correction de chiffre s'applique à tous les devis, envoyés compris, dès qu'on régénère leur PDF ou qu'on les rouvre ; un client peut voir un chiffre différent de celui qu'il a reçu"
+      - cle: niveau_15_seulement
+        texte: "Seul le passage au niveau 15 touche aussi les devis envoyés ; le reste garde la règle du 08/10"
+      - cle: rien_ne_change
+        texte: "Garder la règle du 08/10 : un devis envoyé garde ce que le client a reçu"
+    reponse: partout_des_maintenant
+    date: "2026-12-05"
+    source: "fondateur, 05/12/2026 (« j'ai pas du tout de probleme que les devis envoyer change », puis réponse « Partout, à partir de maintenant » à la question posée). Remplace la règle du 08/10/2026 (docs/claude-memory/devis-envoyes-nouveaux-rendus.md) pour toute correction FUTURE. Conséquences pour le code : plus de nouvelle coupure datée ; les deux coupures du 06/12/2026 (COUPURE_KW_DERIVE_POMPE_EXISTANTE, COUPURE_PDF_LOT10) sont retirées ; la bascule au niveau 15 relève aussi les devis envoyés. Les niveaux de règles 1 à 14 déjà rangés sur les devis existants ne sont pas réécrits par cette décision : leur retrait est un chantier à part, à décider. La preuve de signature d'un devis signé électroniquement reste intouchée."
+    taches: []
