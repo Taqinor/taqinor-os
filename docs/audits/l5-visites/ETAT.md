@@ -3,7 +3,27 @@
 Historique des points précédents : `etat-archive.md`. Vague 1 (AVIS1-43) mergée sur `main` par PR #1601
 (`48ede4fc3e`), NON déployée.
 
-## REPRENDRE ICI — point du 05/12/2026 ~20:35 UTC (#1624 en CI, tour 6 rejoué)
+## REPRENDRE ICI — point du 05/12/2026 ~21:40 UTC (tour 7 préparé sur une branche, #1624 en fin de CI)
+
+- **Une seule PR ouverte à la fois** (consigne de Reda). #1624 (`dev-visites-l5-t4`, tête `48177637f9`) : CI presque
+  finie, auto-merge demandé. Le tour 7 attend sur la branche `dev-visites-l5-t7` (poussée, SANS PR, tête
+  `437679fa44`) : ouvrir sa PR seulement quand #1624 est mergée (refusionner `origin/main` d'abord).
+- Tour 7, fait par l'orchestrateur en direct : défaut trouvé et corrigé — le bandeau général « Hors ligne » du Layout
+  croyait `navigator.onLine` (affiché avec le réseau présent) ; il passe par la sonde (`lib/sondeReseau.js`,
+  `ui/OfflineState.jsx`, test dans `visitesOffline.test.jsx`). Prouvées et cochées : AVIS71, AVIS320, AVIS41
+  (enregistrement `2026-12-05-6bda1f0cf`) → **48 tâches prouvées** une fois le tour 7 mergé.
+- **Liste exacte des tâches encore `[BLOCKED]`** (la liste du point précédent était incomplète) : AVIS3, AVIS5,
+  AVIS12, AVIS20, AVIS22, AVIS23, AVIS31 (échec au tour 1, corrigées depuis par les AVIS3xx mais jamais rejouées),
+  AVIS35 (jamais jouée), AVIS4 (« sans objet avant L4 »), AVPH1 (téléphone réel). Un relecteur rejoue les huit
+  premières sur l'instrument : rapport attendu dans le dossier de notes des sessions, `rapport-rejeu-t7.md`
+  (brief : `brief-rejeu-t7.md`). À son retour : enregistrement + coches sur `dev-visites-l5-t7`, corrections s'il en
+  trouve.
+- Instrument : `visites-instr` détaché sur `6bda1f0cf7` (écran reconstruit, serveur inchangé).
+- Suivis non faits : deux bandeaux « Hors ligne » superposés sur les écrans de visite quand le réseau est vraiment
+  coupé ; `lib/contactLinks.js::waHref` accepte un numéro étranger sans « + » que le serveur refuse (décision
+  produit, fichier partagé) ; boutons de période du tableau de bord à 32 px (fichier d'une autre équipe).
+
+## Point précédent — 05/12/2026 ~20:35 UTC (#1624 en CI, tour 6 rejoué)
 
 - PR #1624 (`dev-visites-l5-t4`), tête `48177637f9`, auto-merge demandé, Auto-fix allumé, CI en cours. Elle porte en
   plus : le test d'`envoyerLot` rangé dans `src/api/stockApi.test.js` (garde AMET84 : pas de fichier de test neuf),
