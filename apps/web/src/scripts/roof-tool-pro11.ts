@@ -143,7 +143,7 @@ import {
   poserModuleDeDepart, ajoutDePanEnCours, monterToitGriseSousTrace, // ACAL1273, ACAL1329
 } from './roofPro11/zones';
 import { monterAlignementRangees, pavageCellulesDe, pavagePoseDe } from './roofPro11/alignementRangees'; // ACAL584
-import { motifPanVerrouille } from './roofPro11/panVerrouille'; // ACAL520
+import { motifPanVerrouille, refuserGestePente } from './roofPro11/panVerrouille'; // ACAL520, ACAL574
 import { monterCotesAretes } from './roofPro11/cotesAretes'; // ACAL1328
 import { monterObjetsSite } from './roofPro11/objetsSite'; // ACAL533
 // CALX109/CALX110 câblage — le catalogue de modules de la société (`opts.modulesDisponibles`)
@@ -1162,7 +1162,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
   // lus qu'à l'exécution du crochet (même patron que `createConsumption` ci-dessous).
   const zones = createZones(ctx, {
     redrawTrace: () => redrawTrace(), // CALX97 câblage
-    redrawObstacles: () => redrawObstacles(), // CALX97 câblage
+    redrawObstacles: () => redrawObstacles(), redrawEnvironment: () => obstaclesUi.redrawEnvironment(), // CALX97 câblage · ACAL515
     recalc: () => recalc(), // CALX97 câblage
     setStatus: (msg: string) => setStatus(msg), // CALX97 câblage
     apresRendu: () => { formesToit.rafraichir(); toitParCotes.rafraichir(); }, // ACAL410 · ACAL422
@@ -3658,28 +3658,28 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     else facingNoteEl.textContent = etatHypotheses(h).noteFace;
   }
   const confirmerPente = (avantDeg: number = pitchDeg) => { const a = activeArea(); if (a) { a.pitchSource = sourcePenteClic(pitchDeg); propagerPenteDecoupe(areas, idsDecoupe, a.id, avantDeg, pitchDeg, a.pitchSource as Record<string, unknown>); } }; // ACAL1735
+  const remettrePente = () => { if (pitchRangeEl) pitchRangeEl.value = String(Math.round(pitchDeg)); };
+  const penteRefusee = (remettre: () => void) => { const i = areas.findIndex((a) => a.id === activeAreaId); return refuserGestePente(areas[i], i, (m) => setStatus(m), remettre); }; // ACAL574 — pan verrouillé : refus nommé, rien d'écrit
   document.querySelectorAll<HTMLButtonElement>('[data-pitch]').forEach((b) => {
     b.addEventListener('click', () => {
-      const avant = pitchDeg;
+      if (penteRefusee(remettrePente)) return; const avant = pitchDeg;
       pitchDeg = Number(b.dataset.pitch);
       if (pitchRangeEl) pitchRangeEl.value = String(Math.round(pitchDeg));
       if (pitchValueEl) pitchValueEl.textContent = `${Math.round(pitchDeg)}°`;
-      confirmerPente(avant);
-      syncPitchChips();
+      confirmerPente(avant); syncPitchChips();
       if (roofType === 'pitched' && closed) pitchedRecompute();
     });
   });
   pitchRangeEl?.addEventListener('input', () => {
-    const v = Number(pitchRangeEl.value);
-    if (!Number.isFinite(v)) return;
-    const avant = pitchDeg;
-    pitchDeg = v;
+    if (penteRefusee(remettrePente)) return;
+    const v = Number(pitchRangeEl.value); if (!Number.isFinite(v)) return;
+    const avant = pitchDeg; pitchDeg = v;
     if (pitchValueEl) pitchValueEl.textContent = `${Math.round(v)}°`;
-    confirmerPente(avant);
-    syncPitchChips();
+    confirmerPente(avant); syncPitchChips();
     if (roofType === 'pitched' && closed) pitchedRecompute();
   });
   monterAidePente(pitchRangeEl?.parentElement ?? null, (deg, source) => { // ACAL416 — pente en %, ou portée + hauteur
+    if (penteRefusee(remettrePente)) return;
     pitchDeg = deg;
     if (pitchRangeEl) pitchRangeEl.value = String(Math.round(deg));
     if (pitchValueEl) pitchValueEl.textContent = `${Math.round(deg)}°`;
@@ -3689,15 +3689,14 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
   });
   document.querySelectorAll<HTMLButtonElement>('[data-facing]').forEach((b) => {
     b.addEventListener('click', () => {
+      if (penteRefusee(syncFacingSlider)) return;
       facingAzimuthDeg = Number(b.dataset.facing);
       // W106 — choix manuel : il GAGNE et est PER-ZONE (persisté via snapshotActiveAreaGeometry) ;
       // l'auto-inférence d'adjacence ne l'écrasera plus pour cette zone.
-      facingManual = true;
-      facingAutoInferred = false;
+      facingManual = true; facingAutoInferred = false;
       const a = activeArea();
       if (a) a.facingManual = true;
-      syncFacingChips();
-      syncFacingSlider();
+      syncFacingChips(); syncFacingSlider();
       if (roofType === 'pitched' && closed) pitchedRecompute();
     });
   });
@@ -3705,8 +3704,8 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
   // par zone, sans jamais rejeter le nombre tapé. Normalise dans [0,360) puis
   // re-résout la pose en pente (zone fermée), exactement comme les boutons cardinaux.
   facingRangeEl?.addEventListener('input', () => {
-    const v = Number(facingRangeEl.value);
-    if (!Number.isFinite(v)) return;
+    if (penteRefusee(syncFacingSlider)) return;
+    const v = Number(facingRangeEl.value); if (!Number.isFinite(v)) return;
     facingAzimuthDeg = ((v % 360) + 360) % 360;
     if (facingValueEl) facingValueEl.textContent = `${facingName(facingAzimuthDeg)} · ${Math.round(facingAzimuthDeg)}°`;
     syncFacingChips();
