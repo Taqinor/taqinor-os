@@ -11,6 +11,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import visitesApi from '../../api/visitesApi'
+import PreVisitePanel from './PreVisitePanel'
 import { lireToutesLesPages } from '../../utils/fetchAllPages'
 import calepinageApi from '../../api/calepinageApi'
 import { apiErrorMessage } from '../../lib/apiError'
@@ -151,7 +152,9 @@ function PhotosParCategorie({ checklist }) {
                       aria-label={`Agrandir ${p.filename}`}
                       onClick={() => setAgrandie(p)}
                     >
-                      <img src={p.url} alt={p.filename} className="size-20 rounded-md border border-border object-cover" />
+                      <img src={p.url} alt={p.provenance === 'client' ? `Photo du client — ${p.filename}` : p.filename} className="size-20 rounded-md border border-border object-cover" />
+                      {/* AVIS150 — photo de pré-visite envoyée par le client. */}
+                      {p.provenance === 'client' && <span className="block text-[10px]">Photo du client</span>}
                     </button>
                   ))}
                 </div>
@@ -510,6 +513,8 @@ function DetailVisite({ visite, onRetour, onChanged, precedente, suivante, onNav
               {visite.qualification ? ligneQualification(visite.qualification) : 'Qualification non renseignée.'}
             </p>
           </Card>
+          {/* AVIS150 — ce que le client a envoyé avant la visite (lecture seule). */}
+          <PreVisitePanel visiteId={visite.id} statut={visite.statut} lectureSeule />
         </div>
       </div>
 
