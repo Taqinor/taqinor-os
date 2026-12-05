@@ -171,3 +171,133 @@ describe('CameraCapture — repli choix de fichier quand la caméra est bloquée
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 })
+
+// AVPH1 — L5 Visites : cadrage, contrôle local flou/sombre (jamais bloquant),
+// « Reprendre » / « Suivante », définition utile gardée (≥ 2000 px).
+describe('CameraCapture — AVPH1 (cadrage, qualité, suivante)', () => {
+  // Pixels servis à l'analyse : `valeur` uniforme (0-255) ou damier net.
+  function installPixels(mode) {
+    const draws = []
+    HTMLCanvasElement.prototype.getContext = vi.fn(function getContext() {
+      const canvas = this
+      return {
+        drawImage: vi.fn((...args) => draws.push({ w: canvas.width, h: canvas.height, args })),
+        getImageData: vi.fn((x, y, w, h) => {
+          const data = new Uint8ClampedArray(w * h * 4)
+          for (let i = 0; i < w * h; i += 1) {
+            const px = i % w
+            const py = Math.floor(i / w)
+            const v = mode === 'sombre' ? 10 : ((px + py) % 2 ? 230 : 40)
+            data[i * 4] = v; data[i * 4 + 1] = v; data[i * 4 + 2] = v; data[i * 4 + 3] = 255
+          }
+          return { data }
+        }),
+      }
+    })
+    return draws
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    installCameraMocks()
+    installGeolocation('error')
+  })
+  afterEach(() => {
+    cleanup()
+    delete navigator.geolocation
+  })
+
+  it('affiche l’exemple de cadrage sur le flux, puis le retire sur l’aperçu', async () => {
+    installPixels('net')
+    const user = userEvent.setup()
+    render(<CameraCapture onCapture={vi.fn()} cadrage="Compteur en gros plan, chiffres lisibles." />)
+    expect(screen.getByTestId('camera-cadrage')).toHaveTextContent('Compteur en gros plan, chiffres lisibles.')
+    await takeOnePhoto(user)
+    await screen.findByRole('button', { name: /utiliser cette photo/i }, { timeout: 5000 })
+    expect(screen.queryByTestId('camera-cadrage')).toBeNull()
+  })
+
+  it('photo sombre et floue : propose « Reprendre » sans bloquer la photo', async () => {
+    installPixels('sombre')
+    const onCapture = vi.fn()
+    const user = userEvent.setup()
+    render(<CameraCapture onCapture={onCapture} onClose={vi.fn()} />)
+    await takeOnePhoto(user)
+    expect(await screen.findByTestId('camera-qualite', {}, { timeout: 5000 }))
+      .toHaveTextContent(/sombre et floue/i)
+    expect(screen.getByRole('button', { name: /reprendre/i })).toBeEnabled()
+    const garder = screen.getByRole('button', { name: /utiliser cette photo/i })
+    expect(garder).toBeEnabled()
+    await user.click(garder)
+    await waitFor(() => expect(onCapture).toHaveBeenCalledTimes(1))
+  })
+
+  it('photo nette et claire : aucun avertissement', async () => {
+    installPixels('net')
+    const user = userEvent.setup()
+    render(<CameraCapture onCapture={vi.fn()} />)
+    await takeOnePhoto(user)
+    await screen.findByRole('button', { name: /utiliser cette photo/i }, { timeout: 5000 })
+    expect(screen.queryByTestId('camera-qualite')).toBeNull()
+  })
+
+  it('« Reprendre » relance la caméra et efface l’avertissement', async () => {
+    installPixels('sombre')
+    const user = userEvent.setup()
+    render(<CameraCapture onCapture={vi.fn()} />)
+    await takeOnePhoto(user)
+    await user.click(await screen.findByRole('button', { name: /reprendre/i }, { timeout: 5000 }))
+    await waitFor(() => expect(screen.queryByTestId('camera-qualite')).toBeNull())
+    expect(navigator.mediaDevices.getUserMedia).toHaveBeenCalledTimes(2)
+  })
+
+  it('« Suivante » garde la photo PUIS passe à l’emplacement suivant', async () => {
+    installPixels('net')
+    const ordre = []
+    const onCapture = vi.fn(() => ordre.push('capture'))
+    const onSuivante = vi.fn(() => ordre.push('suivante'))
+    const user = userEvent.setup()
+    render(<CameraCapture multiple onCapture={onCapture} onSuivante={onSuivante} suivant="Plaque du compteur" />)
+    await takeOnePhoto(user)
+    await user.click(await screen.findByRole('button', { name: 'Suivante : Plaque du compteur' }, { timeout: 5000 }))
+    await waitFor(() => expect(onSuivante).toHaveBeenCalledTimes(1))
+    expect(ordre).toEqual(['capture', 'suivante'])
+  })
+
+  it('plus aucun emplacement manquant : le bouton dit « Terminer »', async () => {
+    installPixels('net')
+    const onSuivante = vi.fn()
+    const user = userEvent.setup()
+    render(<CameraCapture onCapture={vi.fn()} onSuivante={onSuivante} suivant={null} />)
+    await takeOnePhoto(user)
+    await user.click(await screen.findByRole('button', { name: /^terminer$/i }, { timeout: 5000 }))
+    await waitFor(() => expect(onSuivante).toHaveBeenCalledTimes(1))
+  })
+
+  it('demande la haute définition et borne la prise à 2560 px (≥ 2000 gardés)', async () => {
+    const draws = installPixels('net')
+    Object.defineProperty(HTMLVideoElement.prototype, 'videoWidth', { configurable: true, value: 4032 })
+    Object.defineProperty(HTMLVideoElement.prototype, 'videoHeight', { configurable: true, value: 3024 })
+    const user = userEvent.setup()
+    render(<CameraCapture onCapture={vi.fn()} />)
+    await takeOnePhoto(user)
+    await screen.findByRole('button', { name: /utiliser cette photo/i }, { timeout: 5000 })
+    const contraintes = navigator.mediaDevices.getUserMedia.mock.calls[0][0].video
+    expect(contraintes.width.ideal).toBeGreaterThanOrEqual(2000)
+    const prise = draws.find((d) => d.w > 1000)
+    expect(prise).toMatchObject({ w: 2560, h: 1920 })
+  })
+
+  it('cibles tactiles ≥ 48 px sur l’aperçu', async () => {
+    installPixels('net')
+    const user = userEvent.setup()
+    render(<CameraCapture onCapture={vi.fn()} onClose={vi.fn()} onSuivante={vi.fn()} suivant="Façade" />)
+    expect(screen.getByRole('button', { name: /fermer la caméra/i }).className).toMatch(/size-12/)
+    await takeOnePhoto(user)
+    const boutons = [
+      await screen.findByRole('button', { name: /reprendre/i }, { timeout: 5000 }),
+      screen.getByRole('button', { name: /suivante : façade/i }),
+    ]
+    boutons.forEach((b) => expect(b.className).toMatch(/min-h-12/))
+  })
+})

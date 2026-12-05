@@ -118,7 +118,8 @@ describe('VTA10 — branchement de l’app Visites sur la primitive offline', ()
     visitesApi.uploadVisitePhoto.mockResolvedValue({ data: { id: 7 } })
     const res = await envoyerPhotoVisite(7, { slotCode: 'toiture_vue_generale', fichier: fichier() })
     expect(res.queued).toBe(false)
-    expect(compressImage).toHaveBeenCalled()
+    // AVPH1 — définition utile gardée : bord long ≥ 2000 px (2560), q0.85.
+    expect(compressImage).toHaveBeenCalledWith(expect.any(Object), { maxDimension: 2560, quality: 0.85 })
     expect(await binaryOutbox.count()).toBe(0)
   })
 
