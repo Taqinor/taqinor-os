@@ -68,8 +68,9 @@ function Cartouche({ lignes }) {
   )
 }
 
-/** Les deux téléchargements du pied : le schéma unifilaire dessiné, en PDF A3 et en DXF (ACAL1508). */
-function Telechargements({ id, schemaServi, reference }) {
+/** Les deux téléchargements du pied : le schéma unifilaire dessiné, en PDF A3 et en DXF (ACAL1508).
+    Montés seulement quand le serveur a dessiné un schéma (ACAL1028 : absents, jamais grisés, sans `svg`). */
+function Telechargements({ id, reference }) {
   const [enCours, setEnCours] = useState(null)
   const [erreurs, setErreurs] = useState(null)
   const telecharger = (cle, extension, appel, motifDuRefus) => {
@@ -90,13 +91,13 @@ function Telechargements({ id, schemaServi, reference }) {
         </div>
       )}
       <div className="csch-pied-boutons">
-        <BoutonOr plein disabled={!schemaServi || enCours !== null}
+        <BoutonOr plein disabled={enCours !== null}
           onClick={() => telecharger('pdf', 'pdf', calepinageApi.calepinages.sldPdf, motifPdf)}>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"
             strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14" /></svg>
           {enCours === 'pdf' ? 'Préparation…' : 'Télécharger (PDF)'}
         </BoutonOr>
-        <button type="button" className="csch-dxf" disabled={!schemaServi || enCours !== null}
+        <button type="button" className="csch-dxf" disabled={enCours !== null}
           onClick={() => telecharger('dxf', 'dxf', calepinageApi.calepinages.sldDxf, motifDxf)}>
           {enCours === 'dxf' ? '…' : 'DXF'}
         </button>
@@ -169,7 +170,7 @@ export default function EtapeSchema({ calepinageId: id }) {
         </section>
       </DansPanneau>
       <PiedEtape>
-        <Telechargements id={id} schemaServi={Boolean(balisage)} reference={schema?.calepinage} />
+        {balisage && <Telechargements id={id} reference={schema?.calepinage} />}
       </PiedEtape>
     </div>
   )

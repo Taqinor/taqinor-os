@@ -212,6 +212,9 @@ class Conception:
     #: fenêtre), …)`` ; vide = un seul modèle, ``resultat.fenetre`` vaut pour
     #: tous les pans. Lue par ``verdict_affectation`` ; hors de toute empreinte.
     fenetres_par_pan: Tuple[Tuple[str, object], ...] = ()
+    #: ACAL885 — la fiche (``SpecModule``) de CHAQUE pan de ce même champ ;
+    #: vide = ``entree.module`` vaut pour tous. Lue par l'export « Vérification ».
+    modules_par_pan: Tuple[Tuple[str, object], ...] = ()
 
     @property
     def fiche_incomplete(self):
@@ -847,11 +850,11 @@ def _concevoir_par_module(pans, fiches_par_pan, module, onduleur,
                           for m in manque)
         specs_modeles.append(spec)
     if manquantes:
-        return None, tuple(manquantes), (), ()
+        return None, tuple(manquantes), (), ((), ())
 
     parts, depasse = _parts_mppt(onduleur.n_mppt, len(ordre))
     chaines, repartitions, bloquants, alertes, verdicts = [], [], [], [], []
-    fenetres = {}  # la fenêtre de tension de CHAQUE pan : celle de SON module
+    fenetres, modules = {}, {}  # fenêtre et fiche de CHAQUE pan : SON module
     premier, decalage = None, 0
     for (cle_modele, _fiche), spec, part in zip(ordre, specs_modeles, parts):
         sous_pans = groupes[cle_modele]
@@ -868,6 +871,7 @@ def _concevoir_par_module(pans, fiches_par_pan, module, onduleur,
         resultat = concevoir_chaines(entree)
         for repartition in resultat.repartitions:
             fenetres.setdefault(repartition.pan, resultat.fenetre)
+            modules.setdefault(repartition.pan, spec)
         if premier is None:
             premier = resultat
         for chaine in resultat.chaines:
@@ -896,7 +900,8 @@ def _concevoir_par_module(pans, fiches_par_pan, module, onduleur,
         alertes=tuple(alertes), longueur_forcee=premier.longueur_forcee,
         longueur_forcee_acceptee=premier.longueur_forcee_acceptee,
         verdicts=tuple(verdicts))
-    return resultat, (), tuple(messages), tuple(fenetres.items())
+    return resultat, (), tuple(messages), (tuple(fenetres.items()),
+                                           tuple(modules.items()))
 
 
 def modules_par_pan(layout, defaut, fiches, manquants):
@@ -1039,6 +1044,8 @@ def concevoir_par_pan(layout, *, module_specs, onduleur_specs, temperatures,
                                      **options),
             alertes=(MOTIF_MICRO_SEUL,), temperatures=temperatures,
             coefficients_non_sources=tuple(module.coefficients_non_sources))
+    if not onduleur_specs and not onduleur_designation:  # aucun onduleur : le dire, pas 6 champs
+        manque_onduleur = ["aucun onduleur désigné — désignez-le dans l'onglet Matériel électrique"]
     manquantes = tuple(['module : %s' % m for m in manque_module]
                        + ['onduleur : %s' % m for m in manque_onduleur])
     if manquantes:
@@ -1051,9 +1058,9 @@ def concevoir_par_pan(layout, *, module_specs, onduleur_specs, temperatures,
 
     entree = entree_electrique(layout, module, onduleur, temperatures,
                                **options)
-    ecarts, fenetres = (), ()
+    ecarts, (fenetres, modules) = (), ((), ())
     if fiches_par_pan:
-        resultat, manquantes, par_module, fenetres = _concevoir_par_module(
+        resultat, manquantes, par_module, (fenetres, modules) = _concevoir_par_module(
             pans, fiches_par_pan, module, onduleur, temperatures, options)
         if manquantes:
             return Conception(pans=pans, manquantes=manquantes,
@@ -1079,7 +1086,7 @@ def concevoir_par_pan(layout, *, module_specs, onduleur_specs, temperatures,
         fusions=tuple(tuple(p.cle_stable for p in f) for f in _fusions_de_pans(
             pans, options.get('tolerance_orientation_deg')) if len(f) > 1),
         nombre_onduleurs=int(nombre_onduleurs) if nombre_onduleurs else None,
-        fenetres_par_pan=fenetres)
+        fenetres_par_pan=fenetres, modules_par_pan=modules)
 
 
 # ═══════════════════════════════════════════════════════════════════════════
