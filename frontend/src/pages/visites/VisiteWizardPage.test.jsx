@@ -497,6 +497,19 @@ describe('VisiteWizardPage — AGR422 (gabarit point_eau)', () => {
     expect(await screen.findByRole('heading', { name: 'Client Démo' })).toBeInTheDocument()
     expect(screen.getByText('Longueur de la zone utile (m)')).toBeInTheDocument()
   })
+
+  it('AVIS53 (correction T3) — le formulaire affiche le libellé SERVI (checklist[].champs[].libelle)', async () => {
+    getVisite.mockResolvedValue({
+      data: {
+        ...VISITE_INCOMPLETE,
+        gabarit: 'toiture',
+        checklist: VISITE_INCOMPLETE.checklist.map((c) => (c.categorie === 'toiture'
+          ? { ...c, champs: [{ code: 'pente_deg', libelle: 'Pente du toit (°)' }] } : c)),
+      },
+    })
+    withProviders()
+    expect(await screen.findByLabelText('Pente du toit (°)')).toBeInTheDocument()
+  })
 })
 
 /* CIQ609 — gabarit `ci` (site professionnel) : le mock est l'`exemple_ci` du
