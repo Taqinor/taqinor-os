@@ -304,6 +304,19 @@ describe('ACAL527 — bandeau « n écarts avec la visite »', () => {
     expect(within(tableau).getAllByText('pans à rapprocher à la main')).toHaveLength(4)
   })
 
+  it('ACAL527 — une grandeur « non relevé » n’est pas présentée comme comparée : le bandeau compte les non relevées', async () => {
+    const base = echantillon('exemple_avant_reprise')
+    const ligne = (mesure, visite, dessin, ecart, motif) => ({ pan: 'z1', mesure, visite, dessin, ecart, ...(motif ? { motif } : {}) })
+    calepinageApi.calepinages.releveVisite.mockResolvedValue({ data: { ...base, ecart_dessin: [
+      ligne('pente', null, 15, null, 'non relevé'), ligne('longueur', 10, 10, 0), ligne('largeur', 6, 6, 0),
+    ] } })
+    rendre()
+    const bandeau = await screen.findByTestId('cal-reprise-ecarts')
+    expect(bandeau).toHaveTextContent('Aucun écart sur les grandeurs relevées ; 1 non relevée')
+    expect(bandeau).not.toHaveTextContent('Aucun écart mesurable')
+    expect(bandeau).toHaveAttribute('role', 'status')
+  })
+
   it('aucun écart mesurable', async () => {
     const base = echantillon('exemple_avant_reprise')
     calepinageApi.calepinages.releveVisite.mockResolvedValue({ data: { ...base, ecart_dessin: [] } })

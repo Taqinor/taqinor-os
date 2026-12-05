@@ -122,8 +122,13 @@ function EcartsAvecVisite({ etat }) {
   // ACAL1411 — une ligne qui porte la valeur de la visite, un motif et aucun écart : la comparaison n'a pas pu se faire
   // (pans à rapprocher à la main) ; jamais « aucun écart » pour une comparaison non faite. Le motif est celui du serveur.
   const aMain = n === 0 ? lignes.find((l) => l.motif && l.ecart == null && l.visite != null) : null
+  // Une grandeur « non relevé » (visite muette, aucun écart, pas de motif de rapprochement) n'a PAS été comparée :
+  // le bandeau le dit au lieu de laisser croire qu'elle l'a été. L'orientation se lit côte à côte, sans écart par nature.
+  const nonReleves = lignes.filter((l) => l.mesure !== 'orientation' && l.ecart == null && l.visite == null).length
+  const suffixe = nonReleves > 0 ? ` ; ${nonReleves} non relevée${nonReleves > 1 ? 's' : ''}` : ''
   const titre = aMain ? 'Comparaison à faire à la main'
-    : n === 0 ? 'Aucun écart mesurable avec la visite' : `${n} écart${n > 1 ? 's' : ''} avec la visite`
+    : n === 0 ? (nonReleves > 0 ? `Aucun écart sur les grandeurs relevées${suffixe}` : 'Aucun écart mesurable avec la visite')
+      : `${n} écart${n > 1 ? 's' : ''} avec la visite${suffixe}`
   const sources = [...new Set(lignes.filter((l) => l.source_dessin).map((l) => `${LIBELLES_ECART[l.mesure] ?? l.mesure} : ${LIBELLE_SOURCE[l.source_dessin] ?? l.source_dessin}`))]
   return (
     <div className="mt-3" role="status" data-testid="cal-reprise-ecarts">
