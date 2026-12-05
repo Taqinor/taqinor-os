@@ -190,7 +190,7 @@ import {
   type KitScene,
   type DocumentMoteur,
 } from './roofPro11/entreeMoteur';
-import { createObstaclesUi } from './roofPro11/obstaclesUi';
+import { createObstaclesUi, gestesObstacle } from './roofPro11/obstaclesUi';
 import {
   createMesureUi,
   formatMeasure,
@@ -1543,9 +1543,9 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
   // clavier restait bloqué sur « trace » : les raccourcis de mesure existaient et testés,
   // mais aucune frappe ne les atteignait jamais.
   //
-  // Les gestes de MESURE sont fournis par `mesureUi.gestesMesure` ; obstacles et zones
-  // n'ont PAS de jeu de gestes dans le dépôt — non enregistrés, `mapDraw` annonce alors
-  // proprement que le geste n'y est pas disponible (jamais un geste inventé ici).
+  // Mesure : `gestesMesure`. Obstacle et zone : `gestesObstacle` (Échap quitte l'outil, rien n'est posé — Lot 15) ;
+  // les autres gestes y restent absents et `mapDraw` annonce qu'ils n'y sont pas disponibles.
+  for (const m of ['obstacle', 'zone'] as const) mapDraw.enregistrerGestesClavier(m, gestesObstacle(obstaclesUi)); // Lot 15
   mapDraw.enregistrerGestesClavier('mesure', gestesMesure(mesureUi, mapDraw.curseurClavier)); // CALX128 câblage
 
   /** Le mode clavier DÉDUIT de l'état de l'atelier — jamais un mode mémorisé à part, qui
