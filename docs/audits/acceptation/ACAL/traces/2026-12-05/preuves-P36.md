@@ -22,3 +22,56 @@ Montage : calepinage 366 (20 x 710 W = 14,2 kWc) sur Huawei 10 kW (1,42), puis H
 - À 1,42, on lit en même temps : ligne « Puissance des panneaux face à l'onduleur … 1,42 pour 1,35 au plus (règle du devis) » en alerte (`1538_a_ligne_ratio.png`), avertissement « ratio DC/AC de 1,42 au-dessus de la borne 1,35 (règle du devis : borne du moteur de devis : 1,35 au plus) » dans « Modifier une chaîne » (`1540_a_modifier_chaine.png`), pastille « À surveiller » sur la carte de comparaison (`1538_d_comparaison.png`), et dans Verdict électrique une ligne « Ratio DC/AC face à la borne du devis ou de la société » avec bouton « Passer outre » (`1538_e_verdict_ratio_142.png`). La bulle « ? » dit « un verdict n'est donné que si votre société a saisi une fourchette dans les réglages » (`1538_b_bulle_ratio.png`) : le mot « Non jugé : aucune fourchette réglée » n'apparaît nulle part.
 - À 0,71 : la ligne dit « 0,71, sous le seuil bas de 1,00 réglé par la société » en alerte (`1538_f_ligne_071.png`), la bulle dit encore « Source du seuil : règle du devis » et « un verdict n'est donné que si votre société a saisi une fourchette », et la carte de comparaison de ce même onduleur dit « Conforme · Rapport DC/AC 0,71 » (`1538_h_compar_071.png`) : deux verdicts opposés sur la même étape.
 - Reproduction : calepinage 366, Électrique, Guidé ; liste Onduleur › Huawei 20 kW ; « Comparer avec 2 autres onduleurs ».
+
+### ACAL1547 — PROUVEE (avec réserve de montage)
+Montage : calepinage 366, mode Expert › onglet « Cheminement & câbles », bloc « Parcours du câble, par pan » : Zone 1, motif « Aller-retour », point de collecte « Module n° 14 », bouton « Enregistrer le parcours », puis rechargement complet de la page.
+- Après rechargement, les deux listes relues à l'écran affichent « Aller-retour » et « Module n° 14 » (`1547_c_rechargee.png`, lu : « Zone 1 — parcours / Aller-retour / Module n° 14 »). Avant enregistrement : `1547_a_avant_enregistrer.png`.
+- Réserve : le plan est une copie (pas tracé à la main) ; le bloc dessous dit « Aucun tronçon mesurable » (aucun cheminement tracé), ce qui est cohérent.
+
+### ACAL1540 — DEFAUT
+Montage : calepinage 366 ; ce calepinage A une norme sélectionnée, donc le cas « sans norme » (avertissement de norme publié une seule fois) n'a PAS pu être reproduit sans écrire aux réglages société : clause « une fois » = non vue.
+- Clause « aucune clé du code n'est lue » FAUSSE : onglet « Verdict électrique », bloc « Dossier électrique › Ce qui l'empêche » : « prise de terre non fournie au marché : la justification de continuité de la terre existante reste à cocher (terre.justification_continuite) » — capture `879_a_verdict_puissance.png`. La clé `terre.justification_continuite` est lue par l'utilisateur.
+- Aussi vu (propre) : la liste de 10 avertissements de « Contrôle rapide » (`1540_modif_avert.txt`) est en phrases de métier, sans clé.
+- Reproduction : calepinage 366, Expert, onglet Verdict électrique, défiler jusqu'à « Dossier électrique ».
+
+### ACAL1188 — NON-JOUEE (cas micro-onduleurs non monté) + observation
+- Le sixième contrôle existe : « Limitation de l'injection » avec le statut « Non calculé » et « aucun plafond d'injection n'est saisi : il n'y a pas de limitation à contrôler » (`1188_d_apres_enreg0.png`). Le champ « Dispositif qui limite l'injection » existe dans le DOM (#calx244-champ-dispositif_limitation_injection) mais n'est PAS visible après saisie de 0 dans « Plafond d'injection (kW) » (`1188_b_plafond0.png`) ; après « Enregistrer le raccordement » avec 0, le contrôle reste « Non calculé / aucun plafond » et le plafond relu après rechargement est vide.
+- Je n'ai pas monté le cas micro-onduleurs (changer le matériel du calepinage vers un micro-onduleur) : « À surveiller », l'erreur sous le champ et « Conforme » après saisie du dispositif ne sont donc pas vus. Un plafond 0 kW qui ne se conserve pas est à vérifier (peut venir de l'absence de micro-onduleurs).
+
+### ACAL1541 — PROUVEE
+Montage : calepinage 366, Guidé › « Modifier une chaîne », bloc « Importer un plan de chaînes (CSV) » ; fichier `plan_chaines.csv` créé (20 lignes module;chaine;mppt;onduleur) et choisi par setInputFiles.
+- Avant : bouton « Choisir un fichier », hauteur mesurée 44 px (boundingBox), `1541_a_avant_choix.png`.
+- Après : le nom « plan_chaines.csv » s'affiche à côté du bouton et « 20 module(s) proposés : vérifiez le verdict puis enregistrez. » (`1541_b_fichier_choisi.png`). Aucun texte anglais vu dans le bloc.
+- Réserve : l'URL `?onglet=affectation&mode=expert` n'ouvre pas le bloc ici ; accès par le bouton « Modifier une chaîne ».
+
+### ACAL1535 — DEFAUT
+Montage : même import (20 modules, 2 chaînes de 10), dossier électrique non complet (pastille du rail « Électrique : 3 à régler », « Résultats : 1 à régler »).
+- Le résumé sous l'affectation dit « Verdict du serveur : Prêt » (`1535_a_resume_apres_import.png`, élément `cal234-verdict-etat`), alors que le rail annonce « 3 à régler » et que l'onglet Verdict électrique affiche « Bloquant : 1 point du dossier ». La promesse (ne plus dire « Prêt » quand le dossier est à compléter) n'est pas tenue.
+- Réserve : le libellé exact « À compléter : 10 points » n'a pas été obtenu (dossier ici = 1 bloquant).
+- Reproduction : calepinage 366, Guidé › Modifier une chaîne › importer plan_chaines.csv › lire « Verdict du serveur ».
+
+### ACAL879 — DEFAUT
+- « Un seul vocabulaire pour omis » FAUX : le même contrôle (Puissance souscrite, Régime du branchement, Tension nominale) s'écrit « Non vérifiable » dans l'onglet Verdict électrique (`879_a_verdict_puissance.png`) et « Non calculé » dans l'onglet Raccordement (`1188_d_apres_enreg0.png`, « Tension nominale employée par le calcul — Non calculé »). La tâche demandait « Non calculé » dans les deux écrans.
+- Chemins de code (`::`, `[]`, `.py`) : aucun trouvé dans les textes des 4 onglets (`t20_*.txt`) ; mais le Verdict montre une clé `terre.justification_continuite` et « champ « cheminements de câble » » (`879_b_verdict_troncon.png`).
+- Garde de test serveur : non vérifiable à l'écran.
+
+## Tableau final
+| id | verdict | clauses vues | capture | reproduction (DEFAUT) |
+|---|---|---|---|---|
+| ACAL1537 | PROUVEE | bulle « ? » : Imp > courant admissible, ÉCRÊTAGE | 1537_b_bulle_compat.png | |
+| ACAL1516 | PROUVEE | chaînes colorées après rechargement, Chromium+WebKit | 1516_c / 1516_d | |
+| ACAL1538 | DEFAUT | verdicts contradictoires à 1,42 et 0,71 ; « Non jugé » absent | 1538_a/f/g | cf section |
+| ACAL1547 | PROUVEE | parcours + point conservés après rechargement | 1547_c_rechargee.png | |
+| ACAL1540 | DEFAUT | clé `terre.justification_continuite` lisible ; « une fois » non joué | 879_a_verdict_puissance.png | Verdict électrique › Dossier électrique |
+| ACAL1188 | NON-JOUEE | 6e contrôle « Non calculé » vu ; micro-onduleurs non montés | 1188_d, 1188_b | |
+| ACAL1541 | PROUVEE | bouton 44 px, nom du fichier, français | 1541_a / 1541_b | |
+| ACAL1535 | DEFAUT | « Prêt » malgré « 3 à régler » | 1535_a | cf section |
+| ACAL879 | DEFAUT | « Non vérifiable » vs « Non calculé » | 879_a / 1188_d | Verdict vs Raccordement |
+
+## Autres observations
+- Une bannière « Brouillon d'un autre poste » (reprise du brouillon) revient à chaque ouverture du calepinage 366, y compris juste après un enregistrement (sans verdict).
+- Après « Enregistrer l'affectation manuelle », la carte garde le rendu uniforme jusqu'au rechargement (voir ACAL1516).
+- Le champ « Dispositif qui limite l'injection » est masqué à l'écran tant qu'aucune condition (non identifiée) ne l'affiche.
+
+## Objets créés
+Lead 1638 « Preuve-P36 montage », calepinage 366 (copie de 294) : onduleur passé à Huawei 20 kW, chaînes 1/2 affectées, parcours Zone 1 enregistré (aller-retour, module 14), CSV plan_chaines.csv importé (non enregistré). Aucun devis, aucune écriture au catalogue ni aux réglages société.

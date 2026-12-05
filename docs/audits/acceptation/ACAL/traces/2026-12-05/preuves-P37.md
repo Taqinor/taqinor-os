@@ -43,3 +43,34 @@ Observation : la trame (pas 3 m) est centrée autour de l'obstacle d'origine : d
 Montage : calepinage 369 (pan plat 10 x 7 m, 1 cheminée existante) ; lucarne tracée à la souris à cheval sur la rive est du pan (outil obstacle), type « Chien-assis / lucarne » (`863_b_lucarne.png`), puis « Enregistrer le calepinage » (« Conception enregistrée »). Document relu : obstacle `chien_assis` dont le centre tombe sur le bord est du pan. Scripts `t863b.mjs`, `t863h.mjs`.
 - (1) Étape Documents, bloc « Prêt à envoyer ? », section « Toit » : contrôle orange (triangle d'avertissement) « Obstacles dans leur pan — Chien-assis / lucarne dépasse du pan Zone 1 — Sélectionnez l'obstacle « Chien-assis / lucarne » et ramenez-le dans le pan Zone 1 », bouton « Régler dans Toit » ; aucune distance affichée : `863_g_documents.png`. (Le même contrôle est servi par l'API `pret-a-envoyer/` : `obstacle_hors_pan`, `a_regler`.) Il n'apparaît PAS dans la carte « Prêt à envoyer ? » de l'étape Électrique (3 points, tous électriques : `863_d_electrique_recharge.png`).
 Réserves : le libellé dit « Chien-assis / lucarne … pan Zone 1 » (type + nom du pan) et non « la lucarne dépasse du pan A ». La cheminée et la lucarne de T1-F1-021 n'existent pas sur la pile : cas remonté avec ma propre lucarne.
+
+## ACAL981 — tableau « Site — pans de toit et surfaces de pose » — PROUVEE (avec réserve)
+Montage : calepinage 367 (lead 1639), mode Expert, tableau `#rp9-areas-stats` amené au centre avant capture.
+- Clause « libellé de pan lisible, pas de « Bâtiment sans id » ni « contour du pan non tracé » » : capture `981_f_tableau.png` lit « Zone 1 — Pan de toit · Bâtiment 1 — 20 modules — 14,2 kWc — 70 m² » puis « Total Bâtiment 1 ». Vu.
+- Réserve : le cas « toit tout juste fermé » n'a pas été reproduit. Mon tracé libre (4 clics + double-clic, `981_d_trace_libre.png`, `981_e_ferme.png`) n'a pas ajouté de pan (le tableau est resté à Zone 1). Cela peut venir de mes gestes ; non conclu.
+
+## ACAL1249 — NON-JOUEE
+Le cas exige un devis antérieur à X4 (sélection partielle / badge « à resynchroniser ») ou la commande de simulation à blanc dans le conteneur (docker interdit). Aucun montage possible sans écrire hors de mes objets.
+
+## Tableau final
+| id | verdict | capture |
+|---|---|---|
+| 1341 | PROUVEE (réserves) | 1341_*.png |
+| 1328 | PROUVEE (réserves) | 1328_a..d.png |
+| 1249 | NON-JOUEE | — |
+| 1291 | PROUVEE (réserves) | 1291_b..e.png |
+| 1290 | PROUVEE (réserves) | 1290_a..e.png |
+| 981 | PROUVEE (réserve : toit fraîchement fermé non reproduit) | 981_f_tableau.png |
+| 863 | PROUVEE (réserves) | 863_b,d,e,g.png |
+| 1032 | PROUVEE (réserves) | 1032_b..g.png |
+
+## Autres observations
+- Bandeau « BROUILLON D'UN AUTRE POSTE » présent à l'ouverture de plusieurs calepinages dupliqués ; titre « Calepinage (copie) (copie)… » qui s'allonge.
+- Copies de la pose en série posées hors du pan, sans avertissement immédiat.
+- pitchSource écrit sur les deux pans ; ~3 s de latence après Confirmer.
+- Échap ne quitte pas l'outil obstacle.
+- Contrôle 863 : situé dans l'étape Documents, absent de la carte Électrique ; libellé à relire.
+- Erreurs console 403 observées pendant les parcours.
+
+## Objets créés
+Leads 1639, 1640, 1641 (« Preuve-P37 ») ; calepinages 367, 368, 369 (367 : toit plat confirmé ; 368 : pitchSource confirmé ; 369 : lucarne ajoutée et enregistrée). Aucun devis envoyé.
