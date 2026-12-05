@@ -26,6 +26,7 @@ const demarrerRouteVisite = vi.fn()
 const arriverVisite = vi.fn()
 const getVisites = vi.fn()
 const getVisitesResume = vi.fn()
+const getVisite = vi.fn()
 const naviguer = vi.fn()
 
 vi.mock('react-router-dom', async (importOriginal) => ({
@@ -38,6 +39,7 @@ vi.mock('../../api/visitesApi', () => ({
     getMaJournee: (...a) => getMaJournee(...a),
     getVisites: (...a) => getVisites(...a),
     getVisitesResume: (...a) => getVisitesResume(...a),
+    getVisite: (...a) => getVisite(...a),
     demarrerRouteVisite: (...a) => demarrerRouteVisite(...a),
     arriverVisite: (...a) => arriverVisite(...a),
   },
@@ -81,7 +83,7 @@ describe('MaJourneePage — VTA9/VTA12', () => {
   it('propose un lien de navigation quand le lead a des coordonnées', async () => {
     rendre()
     await screen.findByText('Client Démo')
-    const geo = screen.getByRole('link', { name: /Y aller/i })
+    const geo = screen.getByRole('link', { name: /Itinéraire/i })
     expect(geo).toHaveAttribute('href', expect.stringContaining('geo:33.4589,-7.6528'))
     expect(screen.getByRole('link', { name: /Google Maps/i }))
       .toHaveAttribute('href', expect.stringContaining('33.4589,-7.6528'))
@@ -110,10 +112,12 @@ describe('MaJourneePage — VTA9/VTA12', () => {
     await user.click(screen.getByRole('button', { name: 'Arrivé' }))
     await waitFor(() => expect(arriverVisite).toHaveBeenCalledWith(7))
     expect(await screen.findByText(/Arrivé à/)).toBeInTheDocument()
-    // Une fois arrivé, plus de bouton de progression : il reste la visite.
+    // Une fois arrivé, plus de bouton de progression : la carte épinglée
+    // propose la reprise (AVIS50 — bouton principal piloté par le statut).
     expect(screen.queryByRole('button', { name: 'En route' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Arrivé' })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Ouvrir la visite/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Reprendre la visite en cours/ })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'En cours' })).toBeInTheDocument()
   })
 
   it('état vide HONNÊTE quand rien n’est planifié', async () => {
@@ -221,8 +225,8 @@ describe('MaJourneePage — AVIS23 (gestes, tri, semaine)', () => {
     })
     rendre()
     await screen.findByText('Client Démo')
+    // La liste complète ne se charge qu'au choix de « Semaine ».
     expect(getVisites).not.toHaveBeenCalled()
-    expect(getVisitesResume).not.toHaveBeenCalled()
     await user.click(screen.getByRole('button', { name: 'Semaine' }))
     const semaine = await screen.findByTestId('journee-semaine')
     expect(screen.getByRole('button', { name: 'Semaine' })).toHaveAttribute('aria-pressed', 'true')
@@ -246,5 +250,81 @@ describe('MaJourneePage — AVIS23 (gestes, tri, semaine)', () => {
     await screen.findByText('Client Démo')
     await user.click(screen.getByRole('button', { name: 'Semaine' }))
     expect(await screen.findByTestId('semaine-2026-09-14')).toHaveTextContent('sans heure')
+  })
+})
+
+/* AVIS50 (K6/K7) — Jobber « aujourd'hui » : la prochaine visite épinglée,
+   bouton principal selon le statut, Appeler / WhatsApp / Itinéraire en un
+   toucher ; l'heure du créneau lue sur la forme courte ; statut = icône + texte. */
+describe('MaJourneePage — AVIS50 (épinglée, un toucher, statut lisible)', () => {
+  const V = JOURNEE.visites[0]
+  const PANEL = exempleContrat('visites', 'visite_terrain').client_panel
+  beforeEach(() => {
+    vi.clearAllMocks()
+    getMaJournee.mockResolvedValue(reponseContrat('visites', 'ma_journee'))
+    getVisite.mockResolvedValue({ data: { id: 7, client_panel: PANEL } })
+  })
+
+  it('épingle la prochaine visite avec Appeler et WhatsApp (contact de son agrégat)', async () => {
+    rendre()
+    expect(await screen.findByRole('heading', { name: 'Prochaine visite' })).toBeInTheDocument()
+    expect(getVisite).toHaveBeenCalledWith(7)
+    const appeler = await screen.findByRole('link', { name: /Appeler/ })
+    expect(appeler).toHaveAttribute('href', `tel:${PANEL.telephone}`)
+    expect(appeler.className).toContain('min-h-12')
+    expect(screen.getByRole('link', { name: /WhatsApp/ }))
+      .toHaveAttribute('href', expect.stringContaining('https://wa.me/'))
+  })
+
+  it('sans numéro servi : aucun lien d’appel inventé', async () => {
+    getVisite.mockResolvedValue({ data: { id: 7, client_panel: { ...PANEL, telephone: '', whatsapp: '' } } })
+    rendre()
+    await screen.findByRole('heading', { name: 'Prochaine visite' })
+    await waitFor(() => expect(getVisite).toHaveBeenCalled())
+    expect(screen.queryByRole('link', { name: /Appeler/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /WhatsApp/ })).not.toBeInTheDocument()
+  })
+
+  it('l’heure du créneau vient de la forme courte, lue sans bloquer la journée', async () => {
+    getVisitesResume.mockResolvedValue({
+      data: { count: 1, results: [{ id: 7, date_prevue: V.date_prevue, heure_debut: '09:30', duree_minutes: 60 }] },
+    })
+    rendre()
+    expect(await screen.findByText('09:30–10:30')).toBeInTheDocument()
+    expect(getVisitesResume).toHaveBeenCalledWith(expect.objectContaining({ mine: 1 }))
+  })
+
+  it('forme courte indisponible : la journée s’affiche « sans heure »', async () => {
+    getVisitesResume.mockRejectedValue(new Error('404'))
+    rendre()
+    expect(await screen.findByText('Client Démo')).toBeInTheDocument()
+    expect(screen.getByTestId('journee-visite-7')).toHaveTextContent('sans heure')
+  })
+
+  it('statut et complétude en TEXTE avec une icône, jamais la couleur seule', async () => {
+    rendre()
+    const carte = await screen.findByTestId('journee-visite-7')
+    expect(carte).toHaveTextContent('En cours')
+    expect(carte).toHaveTextContent('3 manquant(s)')
+    // Une icône (svg masqué aux lecteurs d'écran) accompagne le statut.
+    const statut = Array.from(carte.querySelectorAll('span')).find((el) => el.textContent === 'En cours')
+    expect(statut.querySelector('svg[aria-hidden="true"]')).not.toBeNull()
+  })
+
+  it('les visites suivantes viennent sous « Ensuite », dans l’ordre des heures', async () => {
+    getMaJournee.mockResolvedValue({
+      data: {
+        ...JOURNEE,
+        visites: [
+          { ...V, id: 2, lead_nom: 'Après-midi', heure_debut: '14:00' },
+          { ...V, id: 3, lead_nom: 'Matin', heure_debut: '08:00' },
+        ],
+      },
+    })
+    getVisite.mockResolvedValue({ data: { id: 3, client_panel: PANEL } })
+    rendre()
+    expect(await screen.findByRole('heading', { name: 'Ensuite' })).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: 'En route' })).toHaveLength(2)
+    expect(getVisite).toHaveBeenCalledWith(3)
   })
 })
