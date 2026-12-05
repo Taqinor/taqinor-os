@@ -15,6 +15,8 @@
     "ACAL1428",
     "ACAL1542",
     "ACAL1344",
+    "ACAL1353",
+    "ACAL1976",
     "ACAL1922",
     "ACAL1544",
     "ACAL1938",
@@ -26,8 +28,8 @@
     "ACAL1627",
     "ACAL1624",
     "ACAL1269",
-    "ACAL1353",
-    "ACAL1976"
+    "ACAL1814",
+    "ACAL1739"
   ],
   "couvre_avec_ecart": [],
   "etapes": [
@@ -350,6 +352,29 @@
     },
     {
       "id": "L12.15",
+      "taches": [
+        "ACAL1814",
+        "ACAL1739"
+      ],
+      "verdict": "PASS",
+      "base_verdict": null,
+      "corps": "PASS",
+      "trace": "docs/audits/acceptation/ACAL/traces/2026-12-05/preuves-RJd.md",
+      "oracles": {
+        "1": "NA",
+        "2": "NA",
+        "3": "NA",
+        "4": "NA",
+        "5": "NA",
+        "6": "NA",
+        "7": "NA",
+        "8": "NA",
+        "9": "NA",
+        "10": "NA"
+      }
+    },
+    {
+      "id": "L12.16",
       "taches": [
         "ACAL1269"
       ],
