@@ -75,7 +75,8 @@ from .bifacial_sheds import CLE_HORIZONTALE_LEGALE
 from .horizon import profil_depuis_document
 from .site import site_dit
 from .simulation_modules import production_module_par_module
-from .validation import ecart_vs_pvcalc, reponse_pvcalculation
+from .validation import (
+    ecart_vs_pvcalc, motif_sans_comparaison, reponse_pvcalculation)
 from .valeurs import nombre as _nombre
 
 __all__ = [
@@ -1636,7 +1637,8 @@ def simuler_calepinage(calepinage, *, forcer=False, client=None,
         mode_meteo=decision['mode'])  # revue lot 6 : une année type reste UNE année
 
     reponse_pvgis = None
-    if fichier is None and _orientations_identiques(plans_chaine):
+    identiques = _orientations_identiques(plans_chaine)
+    if fichier is None and identiques:
         # Une série DÉPOSÉE n'a pas de contrepartie « PVGIS a calculé la même
         # installation » : l'écart est alors publié SANS mesure, avec son
         # motif, plutôt que confronté à un autre point que celui du fichier.
@@ -1647,7 +1649,10 @@ def simuler_calepinage(calepinage, *, forcer=False, client=None,
             echeance=echeance)
     blocs['validation'] = ecart_vs_pvcalc(
         serie_reference, contexte, reponse_pvgis, kwc=meta['kwc'],
-        maintenant=maintenant, sortie=serie_production, cascade=cascade)
+        maintenant=maintenant, sortie=serie_production, cascade=cascade,
+        motif_absence=motif_sans_comparaison(
+            fichier=fichier, orientations_identiques=identiques,
+            echeance=echeance))
     _ajouter_avertissement(blocs, blocs['validation'].get('avertissement'))
     _franchir(progression, 'validation')
 
