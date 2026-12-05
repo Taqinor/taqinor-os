@@ -373,13 +373,27 @@ class PointsDeControlePoseTest(SimpleTestCase):
         self.assertIn('entrée MPPT 2', rendu['points'][2]['libelle'])
         self.assertEqual(rendu['points'][1]['source'], 'affectation')
 
-    def test_l_ordre_est_celui_de_l_affectation_pas_un_tri(self):
-        affectation = ([_ligne('z1#13', 'Sud', 2, 2)]
-                       + [_ligne('z1#1', 'Sud', 1, 1)])
+    def test_les_chaines_sont_rangees_par_numero(self):
+        # Lot 20 (ACAL597) — l'affectation publiée émet la chaîne 2 d'abord
+        # (par pan, puis par rang) : la check-list montre Chaîne 1 puis 2.
+        affectation = ([_ligne('z1#%d' % n, 'Sud', 2, 1) for n in (4, 5, 6)]
+                       + [_ligne('z1#%d' % n, 'Sud', 1, 1) for n in (1, 2, 3)])
         libelles = [p['libelle'] for p in self._appeler(
             affectation, systeme=False)['points']]
-        self.assertTrue(libelles[0].startswith('Chaîne 2'))
-        self.assertTrue(libelles[1].startswith('Chaîne 1'))
+        self.assertTrue(libelles[0].startswith('Chaîne 1 : 3 modules, du n°1 '
+                                               'au n°3'), libelles)
+        self.assertTrue(libelles[1].startswith('Chaîne 2 : 3 modules, du n°4 '
+                                               'au n°6'), libelles)
+
+    def test_rangement_par_onduleur_mppt_puis_chaine_numerique(self):
+        affectation = ([_ligne('z1#30', 'Sud', 10, 1, 2)]
+                       + [_ligne('z1#20', 'Sud', 3, 2, 1)]
+                       + [_ligne('z1#10', 'Sud', 2, 1, 1)]
+                       + [_ligne('z1#11', 'Sud', 9, 1, 2)])
+        libelles = [p['libelle'] for p in self._appeler(
+            affectation, systeme=False)['points']]
+        self.assertEqual([libelle.split(' :')[0] for libelle in libelles],
+                         ['Chaîne 2', 'Chaîne 3', 'Chaîne 9', 'Chaîne 10'])
 
     def test_sans_systeme_une_omission_nommee(self):
         rendu = self._appeler(_deux_chaines(), systeme=False)

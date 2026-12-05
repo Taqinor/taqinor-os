@@ -132,12 +132,31 @@ def _libelle_de_chaine(chaine, lignes):
     return texte
 
 
+def _rang(valeur):
+    """Un numéro (onduleur, MPPT, chaîne) triable : les entiers d'abord, dans
+    l'ordre numérique ; un numéro absent ou non numérique ensuite."""
+    texte = str(valeur if valeur is not None else '').strip()
+    return (0, int(texte), '') if texte.isdigit() else (1, 0, texte)
+
+
+def _cle_de_chaine(element):
+    """Lot 20 (ACAL597) — une chaîne se range par onduleur, entrée MPPT puis
+    numéro de chaîne (« Chaîne 1 » avant « Chaîne 2 ») ; l'onduleur et le MPPT
+    sont ceux de sa première ligne."""
+    chaine, lignes = element
+    premiere = lignes[0] if lignes else {}
+    return (_rang(premiere.get('onduleur')), _rang(premiere.get('mppt')),
+            _rang(chaine))
+
+
 def points_de_controle_pose(devis_id, company):
     """ACAL596 — les points de contrôle de pose d'un calepinage retenu.
 
     Rend ``{calepinage_id, points, omissions}`` : une ligne de système de
-    fixation puis une ligne par chaîne publiée, dans l'ordre de
-    l'affectation ; ce qui manque est NOMMÉ dans ``omissions``. ``None`` sans
+    fixation puis une ligne par chaîne publiée, rangées par onduleur, MPPT
+    puis numéro de chaîne (lot 20, ACAL597) — à l'intérieur d'une chaîne, les
+    modules gardent l'ordre de l'affectation ; ce qui manque est NOMMÉ dans
+    ``omissions``. ``None`` sans
     calepinage retenu. Lecture pure : aucun montant, aucune valeur devinée.
     """
     retenu = calepinage_retenu_pour_devis(devis_id, company)
@@ -162,7 +181,7 @@ def points_de_controle_pose(devis_id, company):
             par_chaine.setdefault(ligne['chaine'], []).append(ligne)
     if not par_chaine:
         omissions.append(OMISSION_SANS_CHAINE)
-    for chaine, lignes in par_chaine.items():
+    for chaine, lignes in sorted(par_chaine.items(), key=_cle_de_chaine):
         points.append({'code': 'chaine', 'source': 'affectation',
                        'libelle': _libelle_de_chaine(chaine, lignes)})
     return {'calepinage_id': calepinage.pk, 'points': points,
