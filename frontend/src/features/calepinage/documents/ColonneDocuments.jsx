@@ -49,6 +49,13 @@ function Carte({ carte, choisie, enCours, erreurs, onChoisir, onTelecharger }) {
         <span className="cdoc-pastille" data-ton={etat.ton} data-testid={`cal-docs-pastille-${carte.cle}`}>
           <span className="cdoc-pastille-point" aria-hidden="true" />{etat.texte}
         </span>
+        {carte.livre ? (
+          // ACAL1723 — la carte livre le schéma ; le plan de câblage (modules teintés), même pièce qu'en Expert, reste à côté.
+          <button type="button" className="cdoc-carte-lien" disabled={!disponible || enCours}
+            data-testid={`cal-docs-plan-cablage-${carte.cle}`} onClick={() => onTelecharger({ ...carte, livre: undefined })}>
+            Plan de câblage
+          </button>
+        ) : null}
         {!disponible && carte.motif ? (
           <p className="cdoc-carte-motif" data-testid={`cal-docs-motif-${carte.cle}`}>{carte.motif}</p>
         ) : null}

@@ -1243,6 +1243,22 @@ describe('EtapeDocuments — la carte « Schéma électrique » livre le schéma
     expect(calepinageApi.calepinages.telechargerDocument).not.toHaveBeenCalled()
   })
 
+  it('un lien « Plan de câblage » reste à côté de la carte du schéma et télécharge la pièce `plan_cablage`, comme en Expert', async () => {
+    servirPieceCablagePrete()
+    calepinageApi.calepinages.telechargerDocument.mockResolvedValue({
+      data: new Blob(['x']), headers: { 'content-disposition': 'attachment; filename="plan-cablage.pdf"' } })
+    const utilisateur = userEvent.setup()
+    monter()
+    const lien = await screen.findByTestId('cal-docs-plan-cablage-schema')
+    expect(lien).toHaveTextContent('Plan de câblage')
+    expect(screen.queryByTestId('cal-docs-plan-cablage-plan_pose')).toBeNull()
+    await waitFor(() => expect(lien).not.toBeDisabled())
+    await utilisateur.click(lien)
+    await waitFor(() => expect(downloadBlob).toHaveBeenCalledWith(expect.any(Blob), 'plan-cablage.pdf'))
+    expect(calepinageApi.calepinages.sldPdf).not.toHaveBeenCalled()
+    expect(calepinageApi.calepinages.telechargerDocument.mock.calls[0][0]).toEqual(expect.stringContaining('plan'))
+  })
+
   it('« Aperçu » de la colonne ouvre l’onglet AVANT la réponse, y pose le PDF puis révoque l’URL ; un refus ferme l’onglet et est dit sous la carte', async () => {
     servirPieceCablagePrete()
     const onglet = { location: { href: '' }, close: vi.fn(), opener: 'x' }
