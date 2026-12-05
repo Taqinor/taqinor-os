@@ -1272,7 +1272,7 @@ describe('EtapeElectrique — étape guidée de la coque (maquette Électrique)'
     expect(await within(carte).findByText('Aucun onduleur désigné : chaînage impossible.')).toBeTruthy()
   })
 
-  it('S3 — « Raccorder automatiquement » lancé depuis l’éditeur d’affectation le rafraîchit (plus d’ancien état jusqu’au rechargement)', async () => {
+  it('S3 — « Raccorder automatiquement » lancé depuis l’éditeur d’affectation relit le résultat (plus d’ancien état jusqu’au rechargement)', async () => {
     const avant = resultat()
     const apres = resultat()
     apres.electrique.affectation.forEach((l) => { if (l.chaine != null) l.chaine = 3 })
@@ -1289,8 +1289,11 @@ describe('EtapeElectrique — étape guidée de la coque (maquette Électrique)'
     const legende = await screen.findByTestId('cal234-legende')
     await waitFor(() => expect(legende).toHaveTextContent('Chaîne 1'))
     fireEvent.click(within(carte).getByRole('button', { name: 'Raccorder automatiquement' }))
-    await waitFor(() => expect(screen.getByTestId('cal234-legende')).toHaveTextContent('Chaîne 3'))
-    expect(screen.getByTestId('cal234-legende')).not.toHaveTextContent('Chaîne 1')
+    // Lot 20 — le raccordement réussi ramène au verdict (l'éditeur se ferme) : le résultat est RELU, plus d'ancien état.
+    expect(await screen.findByTestId('cal-elec-onduleur')).toBeTruthy()
+    expect(screen.queryByTestId('cal234-legende')).toBeNull()
+    expect(reclame).toBe(true)
+    await waitFor(() => expect(calepinageApi.calepinages.resultat.mock.calls.length).toBeGreaterThan(1))
   })
 
   describe('D-ACAL-157 — désigner une batterie (sélecteur à côté de celui de l’onduleur)', () => {
@@ -1484,6 +1487,20 @@ describe('EtapeElectrique — étape guidée de la coque (maquette Électrique)'
     expect(await screen.findByTestId('cal234-ecran')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Raccordement' }))
     expect(await screen.findByTestId('cal-elec-onduleur')).toBeTruthy()
+  })
+
+  it('lot 20 — après « Raccorder automatiquement » depuis l’éditeur de chaîne, le panneau revient au verdict', async () => {
+    servirEtape()
+    calepinageApi.calepinages.evaluerElectrique.mockResolvedValue({ data: { modules_sous_seuil: [] } })
+    calepinageApi.calepinages.enregistrerEntreeElectrique.mockResolvedValue({ data: { electrique: {
+      affectation: [{ module: 'm1', chaine: 1 }], verdicts: [],
+    } } })
+    const carte = rendreEtape()
+    fireEvent.click(await within(carte).findByRole('button', { name: 'Modifier une chaîne' }))
+    expect(await screen.findByTestId('cal234-ecran')).toBeTruthy()
+    fireEvent.click(within(carte).getByRole('button', { name: 'Raccorder automatiquement' }))
+    expect(await screen.findByTestId('cal-elec-onduleur')).toBeTruthy()
+    expect(screen.queryByTestId('cal234-ecran')).toBeNull()
   })
 
   it('ACAL1317 — après un geste sur l’onduleur, l’ANCIENNE longueur n’est pas montrée tant que l’atelier n’est pas enregistré et relu', async () => {
