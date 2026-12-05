@@ -1288,6 +1288,61 @@ def visites_resume(company, *, lead_id=None, client_id=None,
             for visite in visites[:LIMITE_RESUME]]
 
 
+def visites_pour_calendrier(company, debut, fin, user):
+    """AVIS4 — les visites planifiées entre ``debut`` et ``fin`` (dates, ou
+    datetimes réduites à leur jour ; bornes comprises), dans la forme d'une
+    entrée de calendrier (``contract_samples/calendrier_visite.json``) que le
+    reporting lit. Portée = ``visites_visibles(user)`` (sans ``visites_valider``,
+    ses seules visites) ; jamais une société étrangère ; les visites annulées
+    et sans date n'ont pas de place au calendrier. Une visite SANS heure est
+    « journée entière » (``debut``/``fin`` = le jour) ; avec heure, ``debut`` et
+    ``fin`` sont des datetimes ISO du fuseau du projet (durée absente : celle
+    du gabarit, ``services.DUREE_PAR_DEFAUT_MIN``)."""
+    import datetime
+
+    from .models import VisiteTerrain
+    from .services import DUREE_PAR_DEFAUT_MIN
+
+    jour = datetime.datetime
+    debut = debut.date() if isinstance(debut, jour) else debut
+    fin = fin.date() if isinstance(fin, jour) else fin
+    base = (VisiteTerrain.objects
+            .filter(company=company, date_prevue__gte=debut,
+                    date_prevue__lte=fin)
+            .exclude(statut=VisiteTerrain.Statut.ANNULEE)
+            .select_related('lead', 'commercial'))
+    visites = visites_visibles(user, base=base).order_by(
+        'date_prevue', 'heure_debut', 'id')
+    entrees = []
+    for visite in visites:
+        commercial = visite.commercial
+        entree_debut = _debut_prevu(visite)
+        if entree_debut is None:
+            valeur_debut = valeur_fin = visite.date_prevue.isoformat()
+        else:
+            duree = (visite.duree_minutes if visite.duree_minutes is not None
+                     else DUREE_PAR_DEFAUT_MIN.get(_gabarit(visite), 60))
+            valeur_debut = entree_debut.isoformat()
+            valeur_fin = (entree_debut
+                          + datetime.timedelta(minutes=duree)).isoformat()
+        entrees.append({
+            'type': 'visite',
+            'id': visite.id,
+            'titre': f'Visite — {_nom_complet_lead(visite.lead)}',
+            'debut': valeur_debut,
+            'fin': valeur_fin,
+            'journee_entiere': entree_debut is None,
+            'technicien': None if commercial is None else {
+                'id': commercial.id,
+                'nom': commercial.get_full_name() or commercial.username,
+            },
+            'statut': visite.statut,
+            'statut_libelle': VisiteTerrain.Statut(visite.statut).label,
+            'url': f'/visites/{visite.id}',
+        })
+    return entrees
+
+
 def ligne_visite_terrain(visite):
     """UNE ligne de la liste ``GET /visites/visites/`` (badge de complétude)."""
     manquants = visite_terrain_manquants(visite)
