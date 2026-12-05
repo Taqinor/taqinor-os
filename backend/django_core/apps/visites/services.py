@@ -349,9 +349,14 @@ def pointer_arrivee(visite, lat=None, lng=None, precision=None):
 
 
 def poser_retour_terrain(visite, texte):
-    """POSE le texte « Retour terrain » (last-write-wins)."""
+    """POSE le texte « Retour terrain » (last-write-wins).
+
+    AVIS39 — ``updated_at`` n'est PAS rafraîchi : c'est la version des
+    MESURES (garde de conflit AANA40/42). Un retour terrain mis en file hors
+    ligne avant la première op ``visite.mesures`` (qui porte
+    ``base_updated_at``) la faisait partir en faux conflit."""
     visite.retour_terrain = texte
-    visite.save(update_fields=['retour_terrain', 'updated_at'])
+    visite.save(update_fields=['retour_terrain'])
     return visite
 
 

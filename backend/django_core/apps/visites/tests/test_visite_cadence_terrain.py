@@ -682,3 +682,47 @@ class EvenementsEtEventTypesTests(TestCase):
                          'visite_terrain_a_valider')
         self.assertNotEqual(EventType.VISITE_TERRAIN_A_VALIDER,
                             EventType.VISITE_TERRAIN_VALIDEE)
+
+
+class RetourTerrainHorsLigneVersionTests(VisiteCadenceBase):
+    """AVIS39 — le retour terrain ne rafraîchit pas ``updated_at`` (version des
+    MESURES, garde AANA40/42) : la première op ``visite.mesures`` mise en file
+    après lui ne part plus en faux conflit."""
+
+    BATCH = '/api/django/offlinesync/operations/batch/'
+
+    def setUp(self):
+        super().setUp()
+        self.visite = VisiteTerrain.objects.create(
+            company=self.company, lead=self.lead, commercial=self.commercial)
+
+    def test_poser_retour_terrain_ne_touche_pas_updated_at(self):
+        VisiteTerrain.objects.filter(pk=self.visite.pk).update(
+            updated_at=datetime.datetime(2020, 1, 1,
+                                         tzinfo=datetime.timezone.utc))
+        self.visite.refresh_from_db()
+        avant = self.visite.updated_at
+        services.poser_retour_terrain(self.visite, 'Tableau saturé.')
+        self.visite.refresh_from_db()
+        self.assertEqual(self.visite.retour_terrain, 'Tableau saturé.')
+        self.assertEqual(self.visite.updated_at, avant)
+
+    def test_retour_terrain_puis_mesures_en_file_sans_faux_conflit(self):
+        base = self.visite.updated_at.isoformat()
+        ops = [
+            {'client_op_id': 'avis39-retour', 'op_type': 'visite.retour_terrain',
+             'payload': {'visite': self.visite.id,
+                         'retour_terrain': 'Tableau saturé.'}},
+            {'client_op_id': 'avis39-mesures', 'op_type': 'visite.mesures',
+             'payload': {'visite': self.visite.id, 'categorie': 'toiture',
+                         'valeurs': {'longueur_m': 12.5},
+                         'base_updated_at': base}},
+        ]
+        reponse = self.api.post(self.BATCH, {'ops': ops}, format='json')
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        self.assertEqual([r['status'] for r in reponse.data['results']],
+                         ['applied', 'applied'], reponse.data)
+        self.assertEqual(reponse.data['conflicts'], 0)
+        self.visite.refresh_from_db()
+        self.assertEqual(self.visite.retour_terrain, 'Tableau saturé.')
+        self.assertEqual(self.visite.mesures['toiture']['longueur_m'], 12.5)
