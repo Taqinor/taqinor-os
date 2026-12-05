@@ -9,7 +9,7 @@ import { annualShadeFactor, MID_MONTH_DAY_OF_YEAR, DIFFUSE_FRACTION_WHEN_SHADED 
 import { tableOmbrage, recomposerMatrice, ajouterTableOmbrage, garderTableRelue, signerSources } from './tableOmbrage'; // ACAL459
 import { facteurVueCiel, vueCielDuPan, ajouterVueCiel, garderVueCielRelue } from './vueCiel'; // ACAL460
 import { describe, expect, it } from 'vitest';
-import { htmlLegendeAcces, phraseCouleursAcces, poserLegendeAcces } from './legendeAcces'; // ACAL441, ACAL1821
+import { composerAvecLegende, hauteurBandeauLegende, htmlLegendeAcces, phraseCouleursAcces, poserLegendeAcces, type Toile2d } from './legendeAcces'; // ACAL441, ACAL1821
 import { choisirPaletteAcces, solarAccessColorRGB } from '../../lib/shadingEngine'; // ACAL441, ACAL1821
 import {
   effectiveBuildingHeightM,
@@ -715,6 +715,36 @@ describe('ACAL726 — executerAvecCarte', () => {
     expect(await ui.avecCarteDAcces(async () => { captures += 1; return 'png'; })).toBe('png');
     expect(captures).toBe(1);
     expect(typeof teintes[0]).toBe('function'); // la carte est TEINTÉE pendant la capture
+    expect(await ui.avecCarteDAcces(async (periode) => periode)).toBe('année entière'); // ACAL1621 — la légende nomme la période
+  });
+});
+
+// ACAL1621 — l'image déposée porte son bandeau de légende : mêmes couleurs et mêmes mots que la légende de l'écran.
+describe('ACAL1621 — composition de l’image de la carte de chaleur', () => {
+  it('dessine l’image puis un bandeau dont les couleurs et les libellés sont ceux de la légende de l’écran', () => {
+    const textes: string[] = [];
+    const arrets: [number, string][] = [];
+    const dessins: unknown[] = [];
+    const toile: Toile2d = {
+      fillStyle: '', font: '', textAlign: '', textBaseline: '',
+      fillRect: () => {}, fillText: (t) => { textes.push(t); }, drawImage: (img) => { dessins.push(img); },
+      createLinearGradient: () => ({ addColorStop: (o, c) => { arrets.push([o, c]); } }),
+    };
+    const image = { carte: true };
+    const total = composerAvecLegende(toile, image, 1200, 800, 'mars');
+
+    expect(dessins).toEqual([image]);
+    expect(total).toBe(800 + hauteurBandeauLegende(1200));
+    expect(total).toBeGreaterThan(800);
+    const ecran = document.createElement('div');
+    ecran.innerHTML = htmlLegendeAcces('mars');
+    const libellesEcran = Array.from(ecran.querySelectorAll('span')).map((s) => s.textContent);
+    expect(libellesEcran.length).toBe(2);
+    libellesEcran.forEach((l) => expect(textes).toContain(l));
+    expect(textes).toContain('Période évaluée : mars');
+    const degradeEcran = (ecran.firstElementChild as HTMLElement).style.background.replace(/ /g, '');
+    arrets.forEach(([, couleur]) => expect(degradeEcran).toContain(couleur));
+    expect(arrets.map(([o]) => o)).toEqual([0, 0.5, 1]);
   });
 });
 

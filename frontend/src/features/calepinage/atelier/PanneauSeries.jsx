@@ -249,7 +249,7 @@ export default function PanneauSeries({ calepinageId: idPropose } = {}) {
                   className="mt-2 text-sm text-destructive"
                   data-testid={`cal-series-motif-${quoi}`}
                 >
-                  {sortie.champ ? `${sortie.champ} : ` : ''}{sortie.motif}
+                  {sortie.motif}
                 </p>
               )}
               {sortie.etat === 'ok' && (
