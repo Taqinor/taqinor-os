@@ -8,6 +8,7 @@ import { ReactReduxContext } from 'react-redux'
 import { Link } from 'react-router-dom'
 import visitesApi from '../../api/visitesApi'
 import { formatDate } from '../../lib/format'
+import fetchAllPages from '../../utils/fetchAllPages'
 
 // Droit `visites_voir`, lu SANS exiger un Provider Redux (la fiche client se
 // monte aussi hors store dans ses tests) : pas de store => pas de bloc.
@@ -38,15 +39,18 @@ function lienVisite(v) {
 // Charge les visites d'un contexte ; `filtre` = { client } | { lead } | { installation }.
 function useVisitesResume(filtre, actif = true) {
   const cle = JSON.stringify(filtre)
+  const { lead, client, installation } = filtre || {}
   const [etat, setEtat] = useState({ cle: null, rows: [], erreur: false })
   useEffect(() => {
     if (!actif) return undefined
     let vivant = true
-    visitesApi.getVisitesResume(JSON.parse(cle))
-      .then((res) => { if (vivant) setEtat({ cle, rows: lignes(res?.data), erreur: false }) })
+    // ADOC38 — l'endpoint rend {count, results} complet (200 lignes au plus) :
+    // fetchAllPages le lit en entier, sans paramètre de page ajouté.
+    fetchAllPages(() => visitesApi.getVisitesResume({ lead, client, installation }).then((r) => r.data))
+      .then((res) => { if (vivant) setEtat({ cle, rows: lignes(res), erreur: false }) })
       .catch(() => { if (vivant) setEtat({ cle, rows: [], erreur: true }) })
     return () => { vivant = false }
-  }, [cle, actif])
+  }, [cle, actif, lead, client, installation])
   const charge = etat.cle === cle
   return { rows: charge ? etat.rows : [], erreur: charge && etat.erreur, chargement: actif && !charge }
 }
