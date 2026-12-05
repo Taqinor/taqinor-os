@@ -212,6 +212,10 @@ function Ligne({ controle, onRegler }) {
       <span className="cdoc-ligne-texte">
         <span className="cdoc-ligne-titre">{controle.libelle}</span>
         {controle.valeur_texte ? <span className="cdoc-ligne-detail">{valeurAffichee(controle)}</span> : null}
+        {/* ACAL1971 — un obstacle précis est visé : la ligne dit le geste (« Sélectionnez l'obstacle … »), servi. */}
+        {aRegler && cible?.champ && controle.geste ? (
+          <span className="cdoc-ligne-geste" data-testid={`cal-pret-geste-${controle.code}`}>{controle.geste}</span>
+        ) : null}
       </span>
       <Pourquoi controle={controle} />
       {aRegler && (

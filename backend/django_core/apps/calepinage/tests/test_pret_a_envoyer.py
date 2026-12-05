@@ -775,7 +775,10 @@ class ObstacleHorsPanTest(SimpleTestCase):
         self.assertEqual(controle['etat'], 'a_regler')
         self.assertEqual(controle['valeur_texte'],
                          'Cheminée / souche dépasse du pan A')
-        self.assertEqual(controle['geste'], "Déplacer l'obstacle")
+        # ACAL1971 — le geste nomme l'obstacle et le pan.
+        self.assertEqual(controle['geste'],
+                         "Sélectionnez l'obstacle « Cheminée / souche » "
+                         'et ramenez-le dans le pan A')
         self.assertNotRegex(controle['valeur_texte'], r'\d')
 
     def test_pan_deja_nomme_pan_aucun_mot_double(self):

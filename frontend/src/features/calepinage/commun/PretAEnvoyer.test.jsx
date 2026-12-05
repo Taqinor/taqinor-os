@@ -366,6 +366,23 @@ describe('PretAEnvoyer — le bouton d’une fiche incomplète (ACAL1983)', () =
   })
 })
 
+describe('PretAEnvoyer — la ligne d’un obstacle fautif dit le geste (ACAL1971)', () => {
+  it('« Sélectionnez l’obstacle … » est écrit sur la ligne ; sans obstacle visé, la ligne ne répète pas le geste', async () => {
+    const geste = "Sélectionnez l'obstacle « Cheminée / souche » et ramenez-le dans le pan A"
+    const obstacle = {
+      ...ligne(modeleARegler, 'obstacle_hors_pan'), valeur_texte: 'Cheminée / souche dépasse du pan A', geste,
+      cible: { etape: 'toit', onglet: 'pente', champ: 'obstacle-1' },
+    }
+    const autre = { ...ligne(modeleARegler, 'pentes_confirmees'), geste: 'Confirmer les pentes' }
+    calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue(servi([obstacle, autre]))
+    monter({ calepinageId: 209, groupes: true })
+    const lignee = await screen.findByTestId('cal-pret-ligne-obstacle_hors_pan')
+    expect(within(lignee).getByTestId('cal-pret-geste-obstacle_hors_pan')).toHaveTextContent(geste)
+    expect(screen.queryByTestId('cal-pret-geste-pentes_confirmees')).toBeNull()
+    cleanup()
+  })
+})
+
 /* ACAL1729 — le « ? » (Pourquoi) s'ouvre à la touche Entrée comme à la touche Espace ; Échap le ferme. */
 describe('PretAEnvoyer — le « ? » au clavier (ACAL1729)', () => {
   const taille = { ...ligne(modeleARegler, 'taille_clavier'), libelle: 'Pentes et faces confirmées', valeur_texte: '4 pans' }

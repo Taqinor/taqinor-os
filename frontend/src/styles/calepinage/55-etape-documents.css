@@ -88,6 +88,7 @@
 .cdoc-ligne[data-etat='a_regler'] .cdoc-ligne-detail, .cdoc-ligne[data-etat='bloquant'] .cdoc-ligne-detail {
   color: var(--cal-surveiller-texte);
 }
+.cdoc-ligne-geste { font-size: 12px; line-height: 1.35; font-weight: 500; color: var(--cal-texte-1); }
 .cdoc-ico { flex: none; }
 
 /* « ? » : zone tactile 44 × 44, cercle de 26 */
