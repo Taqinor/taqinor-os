@@ -6881,3 +6881,27 @@ decisions:
     date: "2026-12-05"
     source: "fondateur, questions interactives du 05/12/2026, audit PF14 (dossier docs/audits/2026-12-05-parcours-PF14.md)"
     taches: [ACTR32, ACTR47]
+  - id: D-ACTR-13
+    question: "Un PV de livraison (« tranche réglée ») ou de réception (« reste dû X ») est émis ; avant la signature du client, les paiements changent (chèque rejeté, avoir, ou simple paiement enregistré). Que fait la signature ?"
+    options:
+      - cle: refuser_si_pire
+        texte: "Refuser la signature seulement si le payé enregistré baisse ou si le reste dû monte, avec un message qui dit de régénérer ; un nouveau paiement ne bloque jamais"
+      - cle: brouillon_auto
+        texte: "L'acte repasse en brouillon automatiquement, comme le quitus après un chèque rejeté"
+      - cle: avertir
+        texte: "Signature permise ; un avertissement s'affiche au dossier"
+    reponse: avertir
+    date: "2026-12-05"
+    source: "fondateur, questions interactives du 05/12/2026 (après la relecture des tâches), audit PF14 (dossier docs/audits/2026-12-05-parcours-PF14.md)"
+    taches: [ACTR6]
+  - id: D-ACTR-14
+    question: "Un acompte libre tapé différent du montant convenu réécrit l'échéancier du devis accepté : est-ce un changement de la vente au sens de D-ACTR-1 (contrat émis rouvert, avenant si signé) ?"
+    options:
+      - cle: pas_un_changement
+        texte: "Non : seule une modification de l'échéancier convenu par l'équipe rouvre le contrat ; un acompte tapé ne déplace que la frise des paiements (D-ACTR-6)"
+      - cle: rouvrir_aussi
+        texte: "Oui : toute réécriture de l'échéancier, acompte compris, rouvre le contrat"
+    reponse: pas_un_changement
+    date: "2026-12-05"
+    source: "fondateur, questions interactives du 05/12/2026 (après la relecture des tâches), audit PF14 (dossier docs/audits/2026-12-05-parcours-PF14.md)"
+    taches: [ACTR1, ACTR5]
