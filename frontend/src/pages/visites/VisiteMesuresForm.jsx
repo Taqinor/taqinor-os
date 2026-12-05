@@ -10,12 +10,13 @@
 // + motif sous chaque mesure qui peut l'être. La complétude vient TOUJOURS du
 // serveur : ce formulaire ne décide jamais qu'une mesure est « suffisante ».
 import { useEffect, useRef, useState } from 'react'
+import { useBlocker } from 'react-router-dom'
 import {
   enregistrerMesures, EtatSynchro, opsEnAttente, viderFilesVisites, VISITE_OPS,
 } from '../../features/visites/visitesOffline'
 import { onOfflineOutboxChange } from '../../lib/offlineOutbox'
 import { Button, Card, Input, Label, Checkbox, Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '../../ui'
-import { toast } from '../../ui/confirm'
+import { toast, useConfirmDialog } from '../../ui/confirm'
 import {
   GABARIT_CI, MOTIFS_NON_RELEVE, schemaMesures, cleNonReleve, formDepuisValeurs,
   payloadDepuisForm, nouvelleLigne, nonRelevesDeCategorie,
@@ -38,16 +39,27 @@ function ChampScalaire({ champ, id, valeur, onChange, disabled, erreur }) {
     )
   }
   if (champ.type === 'tribool') {
+    // AVIS328 — Oui / Non en un toucher ; « Effacer » revient à « pas encore relevé ».
+    const choix = (v, texte) => (
+      <Button
+        type="button" className="min-h-12 min-w-16" variant={valeur === v ? 'default' : 'outline'}
+        aria-pressed={valeur === v} disabled={disabled} onClick={() => onChange(v)}
+      >
+        {texte}
+      </Button>
+    )
     return (
       <div>
-        <Label htmlFor={id}>{champ.label}</Label>
-        <Select value={valeur || undefined} onValueChange={onChange} disabled={disabled}>
-          <SelectTrigger id={id}><SelectValue placeholder="— (pas encore relevé)" /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="oui">Oui</SelectItem>
-            <SelectItem value="non">Non</SelectItem>
-          </SelectContent>
-        </Select>
+        <p id={`${id}-libelle`} className="text-sm font-medium">{champ.label}</p>
+        <div id={id} role="group" aria-labelledby={`${id}-libelle`} className="mt-1 flex flex-wrap items-center gap-2">
+          {choix('oui', 'Oui')}
+          {choix('non', 'Non')}
+          {valeur ? (
+            <Button type="button" variant="ghost" className="min-h-12" disabled={disabled} onClick={() => onChange('')}>
+              Effacer
+            </Button>
+          ) : <span className="text-xs text-muted-foreground">— (pas encore relevé)</span>}
+        </div>
         {erreur && <p role="alert" className="mt-1 text-xs text-destructive">{erreur}</p>}
       </div>
     )
@@ -90,6 +102,11 @@ function ChampScalaire({ champ, id, valeur, onChange, disabled, erreur }) {
         aria-invalid={erreur ? 'true' : undefined}
         onChange={(e) => onChange(e.target.value)}
       />
+      {champ.conversion && String(valeur ?? '').trim() !== '' && Number.isFinite(n) && (
+        <p className="mt-1 text-xs text-muted-foreground">
+          ≈ {(n * champ.conversion.facteur).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} {champ.conversion.unite}
+        </p>
+      )}
       {inhabituel && (
         <p className="mt-1 text-xs text-warning">
           Valeur inhabituelle — vérifiez : {valeur}{champ.unite ? ` ${champ.unite}` : ''}
@@ -134,6 +151,35 @@ function NonReleve({ id, motif, onChange, disabled, erreur }) {
   )
 }
 
+// AVIS327 — mesures pas encore parties, toutes catégories (le wizard monte un
+// formulaire par onglet) ; UN seul formulaire porte la garde de sortie, car un
+// routeur n'accepte qu'un `useBlocker` à la fois.
+const enAttente = new Set()
+const gardien = new Set()
+
+function GardeSortie() {
+  const { confirm } = useConfirmDialog()
+  let blocker = null
+  try {
+    // eslint-disable-next-line react-hooks/rules-of-hooks -- repli hors routeur data, comme useNavigationGuard
+    blocker = useBlocker(({ currentLocation, nextLocation }) => (
+      enAttente.size > 0 && currentLocation.pathname !== nextLocation.pathname))
+  } catch {
+    blocker = null
+  }
+  useEffect(() => {
+    if (blocker?.state !== 'blocked') return undefined
+    let vivant = true
+    confirm({
+      title: 'Mesures non enregistrées',
+      description: 'Une mesure tapée n’est pas encore partie.',
+      cancelLabel: 'Rester', confirmLabel: 'Quitter quand même', destructive: true,
+    }).then((ok) => { if (vivant) (ok ? blocker.proceed?.() : blocker.reset?.()) })
+    return () => { vivant = false }
+  }, [blocker, blocker?.state, confirm])
+  return null
+}
+
 export default function VisiteMesuresForm({
   visiteId, categorie, libelle, valeurs, onSaved, lectureSeule, gabarit, nonReleves, declare,
   baseUpdatedAt, bornes,
@@ -151,6 +197,25 @@ export default function VisiteMesuresForm({
   // changement de file) : après fermeture/réouverture, les mesures en attente
   // se superposent aux valeurs servies avec « Enregistré sur l'appareil ».
   const avaitUneOp = useRef(false)
+  // AVIS327 — `modifie` = saisie pas encore envoyée ; les envois sont
+  // sérialisés ; au démontage, la saisie restante part par la MÊME écriture
+  // (file comprise). `saisi` : la file relue n'écrase jamais une frappe.
+  const moi = useRef({})
+  const modifie = useRef(false)
+  const saisi = useRef(false)
+  const enCours = useRef(0)
+  const chaine = useRef(Promise.resolve())
+  const dernier = useRef(null)
+  const [garde, setGarde] = useState(false)
+  useEffect(() => () => {
+    const jeton = moi.current
+    enAttente.delete(jeton)
+    gardien.delete(jeton)
+    if (modifie.current && dernier.current) {
+      modifie.current = false
+      enregistrerMesures(visiteId, ...dernier.current).catch(() => undefined)
+    }
+  }, [visiteId, categorie])
   const onSavedRef = useRef(onSaved)
   useEffect(() => { onSavedRef.current = onSaved })
   useEffect(() => {
@@ -160,7 +225,7 @@ export default function VisiteMesuresForm({
       const op = [...(ops || [])].reverse().find(
         (o) => o.opType === VISITE_OPS.MESURES && o.payload?.categorie === categorie)
       if (op) {
-        if (!avaitUneOp.current) setForm(formDepuisValeurs(schemaMesures(categorie, gabarit), op.payload.valeurs))
+        if (!avaitUneOp.current && !saisi.current) setForm(formDepuisValeurs(schemaMesures(categorie, gabarit), op.payload.valeurs))
         avaitUneOp.current = true
         setSynchro({ etat: op.serverError ? 'echec' : 'appareil', file: true })
       } else if (avaitUneOp.current) {
@@ -175,12 +240,31 @@ export default function VisiteMesuresForm({
     return () => { vivant = false; desabonner() }
   }, [visiteId, categorie, gabarit])
 
-  if (schema.length === 0) return null
 
-  const effacerErreur = (cle) => setErreurs((prev) => (prev[cle] ? { ...prev, [cle]: undefined } : prev))
+  const suivre = () => {
+    if (modifie.current || enCours.current > 0) enAttente.add(moi.current)
+    else enAttente.delete(moi.current)
+  }
+  const touche = () => {
+    modifie.current = true
+    saisi.current = true
+    suivre()
+    if (gardien.size === 0) gardien.add(moi.current)
+    if (gardien.has(moi.current)) setGarde(true)
+  }
+
+  const effacerErreur = (cle) => {
+    touche()
+    setErreurs((prev) => (prev[cle] ? { ...prev, [cle]: undefined } : prev))
+  }
 
   const setChamp = (key, v) => {
-    setForm((prev) => ({ ...prev, [key]: v }))
+    setForm((prev) => {
+      const suite = { ...prev, [key]: v }
+      // AVIS328 — cocher « non mesurable » vide le champ qu'elle coupe.
+      if (v === true) for (const c of schema) if (c.desactiveSi === key) suite[c.key] = ''
+      return suite
+    })
     effacerErreur(key)
   }
 
@@ -206,6 +290,7 @@ export default function VisiteMesuresForm({
   }
 
   const setSousObjet = (listeKey, index, objetKey, sousKey, v) => {
+    touche()
     setForm((prev) => {
       const lignes = prev[listeKey].map((l, i) => (
         i === index ? { ...l, [objetKey]: { ...l[objetKey], [sousKey]: v } } : l))
@@ -214,10 +299,12 @@ export default function VisiteMesuresForm({
   }
 
   const ajouterLigne = (champ) => {
+    touche()
     setForm((prev) => ({ ...prev, [champ.key]: [...prev[champ.key], nouvelleLigne(champ, prev[champ.key])] }))
   }
 
   const supprimerLigne = (champ, index) => {
+    touche()
     setForm((prev) => ({ ...prev, [champ.key]: prev[champ.key].filter((_, i) => i !== index) }))
   }
 
@@ -230,6 +317,9 @@ export default function VisiteMesuresForm({
     }
     return out
   }
+  useEffect(() => { dernier.current = [categorie, payload(), baseUpdatedAt] })
+
+  if (schema.length === 0) return null
 
   const submit = (e) => {
     e.preventDefault()
@@ -245,22 +335,41 @@ export default function VisiteMesuresForm({
     return enregistrer(suite)
   }
 
-  const enregistrer = async (formCourant) => {
+  // AVIS327 — une écriture à la fois ; la charge utile est figée à l'appel.
+  const enregistrer = (formCourant, silencieux = false) => {
+    const corps = payload(formCourant)
+    modifie.current = false
+    enCours.current += 1
+    suivre()
+    const envoi = chaine.current.then(() => envoyer(corps, silencieux))
+    chaine.current = envoi
+    return envoi.finally(() => { enCours.current -= 1; suivre() })
+  }
+
+  // AVIS327 — quitter un champ modifié l'enregistre (jamais à chaque frappe) ;
+  // vers « Enregistrer les mesures », c'est ce bouton qui enregistre ; quitter un
+  // simple bouton (Ajouter, Supprimer…) n'est pas quitter un champ.
+  const surSortieChamp = (e) => {
+    const t = e.target
+    const champ = t.tagName !== 'BUTTON' || t.getAttribute('role') || t.hasAttribute('aria-pressed')
+    if (champ && !lectureSeule && modifie.current && e.relatedTarget?.type !== 'submit') enregistrer(form, true)
+  }
+
+  const envoyer = async (corps, silencieux) => {
     setSaving(true)
     setErreurs({})
     setSynchro({ etat: 'envoi' })
     try {
       // VTA10 — même appel, mais via le branchement offline : hors réseau
       // l'op part dans la file de module `visites` et on le DIT.
-      const res = await enregistrerMesures(
-        visiteId, categorie, payload(formCourant), baseUpdatedAt)
+      const res = await enregistrerMesures(visiteId, categorie, corps, baseUpdatedAt)
       if (res.queued) {
         setSynchro({ clientOpId: res.clientOpId })
-        toast.success('Mesures mises en file — elles partiront au retour du réseau.')
+        if (!silencieux) toast.success('Mesures mises en file — elles partiront au retour du réseau.')
       } else {
         setSynchro({ etat: 'envoye' })
         onSaved?.(res.data?.data)
-        toast.success('Mesures enregistrées.')
+        if (!silencieux) toast.success('Mesures enregistrées.')
       }
     } catch (err) {
       const data = err?.response?.data
@@ -285,7 +394,7 @@ export default function VisiteMesuresForm({
       <div key={champ.key}>
         <ChampScalaire
           champ={champ} id={id} valeur={form[champ.key]}
-          disabled={lectureSeule || motif !== undefined}
+          disabled={lectureSeule || motif !== undefined || Boolean(champ.desactiveSi && form[champ.desactiveSi])}
           erreur={erreurs[champ.key]}
           onChange={(v) => setChamp(champ.key, v)}
         />
@@ -391,17 +500,39 @@ export default function VisiteMesuresForm({
   // ALEA64 : toute clé d'erreur ni champ du schéma (ni sous-clé de liste) ni
   // `_non_releves.*` (ex. `statut`, `corps`, `categorie`) est affichée en
   // alerte — sinon le refus serveur reste muet.
+  // AVIS328 — un champ sans objet (ex. pompe actuelle quand il n'y en a pas) est
+  // masqué : il ne se remplit pas, sa valeur n'est ni vidée ni envoyée vide.
+  // La case « non mesurable » s'affiche juste AVANT le champ qu'elle coupe.
+  const coupeurs = new Set(schema.map((c) => c.desactiveSi).filter(Boolean))
+  const visibles = schema
+    .filter((c) => !coupeurs.has(c.key) && !(c.masqueSi && form[c.masqueSi[0]] === c.masqueSi[1]))
+    .flatMap((c) => (c.desactiveSi ? [schema.find((d) => d.key === c.desactiveSi), c].filter(Boolean) : [c]))
+
   const erreursHorsChamp = Object.entries(erreurs).filter(
     ([k]) => !k.startsWith('_non_releves.')
       && !schema.some((c) => k === c.key || k.startsWith(`${c.key}.`) || k.startsWith(`${c.key}[`)),
   )
 
+
   return (
     <Card className="p-3" data-testid={`visite-mesures-${categorie}`}>
-      <form noValidate onSubmit={submit} className="space-y-3">
+      {garde && <GardeSortie />}
+      <form noValidate onSubmit={submit} onBlur={surSortieChamp} className="space-y-3">
         <p className="text-sm font-medium">Mesures — {libelle}</p>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {schema.map((champ) => (champ.type === 'list' ? rendreListe(champ) : rendreChampTop(champ)))}
+          {visibles.map((champ, i) => {
+            if (champ.type === 'list') return rendreListe(champ)
+            if (!champ.groupe) return rendreChampTop(champ)
+            if (visibles[i - 1]?.groupe === champ.groupe) return null
+            return (
+              <fieldset key={champ.groupe} className="space-y-2 rounded-md border border-border p-2 sm:col-span-2">
+                <legend className="px-1 text-sm font-medium">{champ.groupe}</legend>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  {visibles.filter((c) => c.groupe === champ.groupe).map(rendreChampTop)}
+                </div>
+              </fieldset>
+            )
+          })}
         </div>
         {erreursHorsChamp.map(([k, msg]) => (
           <p key={k} role="alert" className="text-xs text-destructive">{String(msg)}</p>

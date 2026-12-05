@@ -206,6 +206,10 @@ describe('VisiteWizardPage — VT10', () => {
     const champ = form.querySelector('#visite-mesure-toiture-longueur_m')
     await user.clear(champ)
     await user.type(champ, '9.5')
+    // AVIS327 — quitter le champ l'enregistre puis relit la visite : on attend cette relecture.
+    const lectures = getVisite.mock.calls.length
+    await user.tab()
+    await vi.waitFor(() => expect(getVisite.mock.calls.length).toBeGreaterThan(lectures))
     getVisite.mockRejectedValueOnce(new Error('réseau'))
     // une photo supprimée (confirmée) déclenche `recharger`
     await user.click(screen.getByRole('button', { name: 'Supprimer la photo toit-1.jpg' }))
@@ -235,7 +239,8 @@ describe('VisiteWizardPage — VT10', () => {
     expect(form).not.toBeVisible()
     await user.click(screen.getByRole('tab', { name: 'Toiture' }))
     expect(screen.getByTestId('visite-mesures-toiture').querySelector('#visite-mesure-toiture-longueur_m').value).toBe('9.5')
-    expect(patchVisiteMesures).not.toHaveBeenCalled()
+    // AVIS327 — quitter le champ (changer d'onglet) l'a enregistré.
+    expect(patchVisiteMesures.mock.calls.at(-1)[2]).toMatchObject({ longueur_m: 9.5 })
   })
 
   it('la tuile « à refaire » montre le motif serveur', async () => {
@@ -542,7 +547,7 @@ describe('VisiteWizardPage — CIQ609 (gabarit ci)', () => {
     await user.type(pente, '12.5')
     expect(pente).toHaveValue(12.5)
     await user.click(screen.getByRole('button', { name: /enregistrer les mesures/i }))
-    const [visiteId, categorie, valeurs] = patchVisiteMesures.mock.calls[0]
+    const [visiteId, categorie, valeurs] = patchVisiteMesures.mock.calls.at(-1)
     expect([String(visiteId), categorie]).toEqual(['7', 'toiture_ci'])
     expect(valeurs.zones_toiture.map((z) => z.id)).toEqual(['z1', 'z2'])
     expect(valeurs.zones_toiture[1]).toMatchObject({ libelle: 'Atelier sud', pente_deg: 12.5 })
@@ -574,7 +579,7 @@ describe('VisiteWizardPage — CIQ609 (gabarit ci)', () => {
     await user.click(form.querySelector(`#${catId('comptage', 'type_compteur')}-motif`))
     await user.click(await screen.findByRole('option', { name: 'Site fermé' }))
     await user.click(screen.getByRole('button', { name: /enregistrer les mesures/i }))
-    expect(patchVisiteMesures.mock.calls[0][2]._non_releves).toEqual({
+    expect(patchVisiteMesures.mock.calls.at(-1)[2]._non_releves).toEqual({
       puissance_souscrite_kva_constatee: 'a_faire_par_electricien',
       type_compteur: 'site_ferme',
     })
@@ -731,10 +736,10 @@ describe('VisiteWizardPage — CIQ653 (site commerce)', () => {
     await user.click(screen.getByRole('button', { name: 'Ajouter un circuit critique' }))
     await user.click(form.querySelector('#visite-mesure-site_commerce-circuits_critiques-0-circuit'))
     await user.click(await screen.findByRole('option', { name: 'Matériel médical' }))
-    await user.click(screen.getByLabelText('Besoin de continuité de service'))
-    await user.click(await screen.findByRole('option', { name: 'Oui' }))
+    // AVIS328 — un tri-état se répond par le bouton « Oui ».
+    await user.click(within(screen.getByRole('group', { name: 'Besoin de continuité de service' })).getByRole('button', { name: 'Oui' }))
     await user.click(screen.getByRole('button', { name: /enregistrer les mesures/i }))
-    const valeurs = patchVisiteMesures.mock.calls[0][2]
+    const valeurs = patchVisiteMesures.mock.calls.at(-1)[2]
     expect(Object.keys(valeurs).sort()).toEqual([...Object.keys(SITE_CONTRAT.mesures), '_non_releves'].sort())
     expect(valeurs.horaires_constates).toBe('8 h–20 h, lun–sam')
     expect(valeurs.circuits_critiques).toEqual([{ circuit: 'medical', precision: null }])
@@ -905,7 +910,7 @@ describe('VisiteWizardPage — CIQ661 (supplément MT)', () => {
     await user.click(form.querySelector(`#${catId('reactif_secours', 'condensateurs_etat')}-motif`))
     await user.click(await screen.findByRole('option', { name: 'Dangereux' }))
     await user.click(screen.getByRole('button', { name: /enregistrer les mesures/i }))
-    expect(patchVisiteMesures.mock.calls[0][2]._non_releves).toEqual({
+    expect(patchVisiteMesures.mock.calls.at(-1)[2]._non_releves).toEqual({
       condensateurs_kvar: 'acces_refuse', condensateurs_etat: 'dangereux',
     })
   })

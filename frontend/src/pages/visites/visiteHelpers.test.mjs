@@ -170,3 +170,20 @@ test('valeurVersPayload — un booléen requis jamais répondu part null', () =>
   assert.equal(payload.local_abrite, true)
   assert.equal(payload.local_ventile, false)
 })
+
+test('AVIS328 — « non mesurable » coupe son champ ; la pompe se masque sur « Non » ; clés inchangées', () => {
+  const eau = MESURES_SCHEMA.point_eau
+  const rang = (cle) => eau.findIndex((c) => c.key === cle)
+  assert.equal(eau[rang('niveau_statique_m')].desactiveSi, 'niveau_non_mesurable')
+  assert.equal(eau[rang('debit_mesure_m3h')].desactiveSi, 'debit_non_mesurable')
+  assert.deepEqual(eau.map((c) => c.key).sort(), [
+    'bassin_volume_m3', 'debit_mesure_m3h', 'debit_methode', 'debit_non_mesurable', 'diametre_conduite_mm',
+    'diametre_tubage_mm', 'hauteur_refoulement_m', 'longueur_conduite_m', 'niveau_dynamique_m',
+    'niveau_non_mesurable', 'niveau_statique_m', 'profondeur_forage_m', 'source_eau',
+  ])
+  const pompe = MESURES_SCHEMA.pompe_existante
+  assert.deepEqual(pompe.map((c) => c.key), [
+    'pompe_presente', 'pompe_actuelle_type', 'pompe_actuelle_cv', 'pompe_actuelle_kw', 'tension_v', 'alimentation',
+  ])
+  for (const champ of pompe.slice(1)) assert.deepEqual(champ.masqueSi, ['pompe_presente', 'non'], champ.key)
+})
