@@ -18,7 +18,7 @@ import { STATUT_VISITE_LABEL } from '../../../pages/visites/visiteHelpers'
 
 // AVIS13 — la plus récente d'abord : date prévue décroissante, puis id
 // décroissant (une visite sans date passe après celles qui en ont une).
-export function trierVisitesRecentesDabord(visites) {
+function trierVisitesRecentesDabord(visites) {
   return [...visites].sort((a, b) => {
     const da = a.date_prevue || ''
     const db = b.date_prevue || ''
@@ -28,7 +28,7 @@ export function trierVisitesRecentesDabord(visites) {
 }
 
 // AVIS13 — créneau lisible « 09:30 · 60 min » (rien si pas d'heure).
-export function libelleCreneau(v) {
+function libelleCreneau(v) {
   if (!v?.heure_debut) return ''
   const heure = String(v.heure_debut).slice(0, 5)
   return v.duree_minutes ? `${heure} · ${v.duree_minutes} min` : heure

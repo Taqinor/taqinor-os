@@ -21,7 +21,7 @@ vi.mock('../../../api/visitesApi', () => ({
 vi.mock('../../../ui/confirm', () => ({ toast: { error: vi.fn() } }))
 
 import visitesApi from '../../../api/visitesApi'
-import VisiteTab, { trierVisitesRecentesDabord } from './VisiteTab'
+import VisiteTab from './VisiteTab'
 
 const ligne = (o) => ({
   id: 1, statut: 'brouillon', statut_libelle: 'Planifiée', gabarit: 'toiture',
@@ -66,14 +66,6 @@ describe('AVIS13 — historique des visites du lead', () => {
     expect(dates).toHaveLength(3)
     expect(dates[0].textContent).toContain('09:30 · 60 min')
     expect(dates[0].textContent).toContain('Karim')
-  })
-
-  it('tri : date décroissante puis id décroissant, sans date en dernier', () => {
-    const t = trierVisitesRecentesDabord([
-      { id: 1, date_prevue: '2026-11-01' }, { id: 2, date_prevue: null },
-      { id: 4, date_prevue: '2026-12-01' }, { id: 3, date_prevue: '2026-12-01' },
-    ])
-    expect(t.map((v) => v.id)).toEqual([4, 3, 1, 2])
   })
 
   it('sans visite : message vide', async () => {

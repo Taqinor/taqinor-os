@@ -53,7 +53,7 @@ const FIELD_LABELS = {
 
 // AVIS10 (D-VIS-1) — durée par défaut (minutes) par gabarit de visite : même
 // table que `DUREE_PAR_DEFAUT_MIN` du serveur (apps/visites/services.py).
-export const DUREE_PAR_GABARIT = { toiture: 60, point_eau: 90, ci: 120 }
+const DUREE_PAR_GABARIT = { toiture: 60, point_eau: 90, ci: 120 }
 const GABARITS = [
   ['toiture', 'Toiture'],
   ['point_eau', 'Point d’eau'],
@@ -62,7 +62,7 @@ const GABARITS = [
 
 // AVIS10 — avertissement de conflit (sans blocage) : une phrase qui nomme
 // le lead déjà planifié sur le créneau.
-export function phraseConflits(conflits) {
+function phraseConflits(conflits) {
   if (!Array.isArray(conflits) || conflits.length === 0) return ''
   const noms = conflits.map((c) => c.lead_nom || `visite n° ${c.id}`).join(', ')
   return `Attention : le technicien a déjà une visite sur ce créneau (${noms}). La visite est planifiée quand même.`

@@ -18,12 +18,34 @@
 import { useEffect, useState } from 'react'
 import { Send, Copy } from 'lucide-react'
 import crmApi from '../../../api/crmApi'
+import api from '../../../api/axios'
 import { toastSuccess } from '../../../lib/toast'
 import { refusConflit } from '../../../lib/apiError'
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
   Button, Spinner,
 } from '../../../ui'
+
+// AVIS12 (D-VIS-3) — messages client d'une VISITE (confirmation, rappel la
+// veille, « en route », compte rendu), rédigés côté serveur en FR + darija :
+// `GET /visites/visites/<id>/messages-client/` → {<type>: {fr, darija,
+// wa_me_url}}. Le serveur est la source (jamais un texte retapé ici).
+
+const TITRES_TYPE = {
+  confirmation: 'Message — confirmer la visite',
+  rappel_veille: 'Message — rappel de la veille',
+  en_route: 'Message — « nous sommes en route »',
+  compte_rendu: 'Message — compte rendu de visite',
+}
+
+// Le serveur ne sert qu'UN lien wa.me par type (celui du texte français) :
+// pour le darija on garde l'adresse (numéro E.164 du serveur) et on remplace
+// seulement le texte.
+function lienPourLangue(waUrl, texte) {
+  if (!waUrl) return null
+  const base = String(waUrl).split('?')[0]
+  return `${base}?text=${encodeURIComponent(texte || '')}`
+}
 
 const TITRE_DEFAUT = 'Message — proposer la visite'
 // AGR418 — la visite de relevé du point d'eau (AGR414), proposée en fin
@@ -36,11 +58,15 @@ export default function MessageVisiteDialog({
   leadId, cle = 'visite_proposition', open, onOpenChange,
   // CAD111 — la touche depuis laquelle le message est ouvert (facultatif).
   etapeId = null,
+  // AVIS12 — la visite et le type de message client : serveur d'abord, les
+  // textes locaux du lead en repli (404 = serveur pas encore déployé).
+  visiteId = null, type = 'confirmation',
 }) {
   const [loading, setLoading] = useState(false)
   const [erreur, setErreur] = useState(null)
   const [rendu, setRendu] = useState(null)
   const [langue, setLangue] = useState('fr')
+  const [source, setSource] = useState('lead')
 
   // Même patron que `ToucheMessageDialog.jsx` — `queueMicrotask` plutôt qu'un
   // `setState` synchrone direct dans l'effet (règle react-hooks v7).
@@ -54,13 +80,34 @@ export default function MessageVisiteDialog({
       if (!active) return
       setLangue('fr'); setLoading(true); setErreur(null)
     })
-    crmApi.getMessageVisite(leadId, cle)
-      .then((r) => { if (active) setRendu(r.data) })
+    const viaLead = () => crmApi.getMessageVisite(leadId, cle)
+      .then((r) => { if (active) { setRendu(r.data); setSource('lead') } })
+    const requete = visiteId
+      ? api.get(`/visites/visites/${visiteId}/messages-client/`)
+        .then((r) => {
+          const m = r.data?.[type]
+          if (!m) return viaLead()
+          if (!active) return undefined
+          setSource('serveur')
+          setRendu({
+            corps_fr: m.fr,
+            corps_darija: m.darija,
+            wa_url_fr: m.wa_me_url,
+            wa_url_darija: lienPourLangue(m.wa_me_url, m.darija),
+          })
+          return undefined
+        })
+        .catch((err) => {
+          if (err?.response?.status === 404) return viaLead()
+          throw err
+        })
+      : viaLead()
+    requete
       // ACVI44 — un 409 dit pourquoi (ne plus contacter, lead perdu…) : montré tel quel.
       .catch((err) => { if (active) setErreur(refusConflit(err, 'Message indisponible pour le moment.')) })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
-  }, [open, leadId, cle])
+  }, [open, leadId, cle, visiteId, type])
 
   const message = langue === 'darija' ? rendu?.corps_darija : rendu?.corps_fr
   // CAD111 — le lien du SERVEUR (E.164), jamais reconstruit ici.
@@ -81,6 +128,14 @@ export default function MessageVisiteDialog({
     // Le clic humain d'abord (le message est déjà écrit) ; la trace suit, en
     // best-effort : elle ne bloque jamais l'ouverture déjà faite.
     window.open(wa, '_blank', 'noopener')
+    if (source === 'serveur' && visiteId) {
+      // AVIS12 — journalisé côté serveur APRÈS l'ouverture, best-effort.
+      Promise.resolve()
+        .then(() => api.post(`/visites/visites/${visiteId}/messages-client/${type}/journaliser/`, { langue }))
+        .catch(() => {})
+      onOpenChange(false)
+      return
+    }
     if (typeof crmApi.journaliserMessageVisiteOuvert === 'function') {
       const payload = { cle, langue }
       if (etapeId != null) payload.etape = etapeId
@@ -98,7 +153,7 @@ export default function MessageVisiteDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{TITRES[cle] || TITRE_DEFAUT}</DialogTitle>
+          <DialogTitle>{(visiteId && TITRES_TYPE[type]) || TITRES[cle] || TITRE_DEFAUT}</DialogTitle>
         </DialogHeader>
         {loading ? (
           <Spinner />
@@ -146,7 +201,7 @@ export default function MessageVisiteDialog({
           </Button>
           <Button onClick={ouvrirWhatsApp} disabled={!wa}>
             <Send className="mr-1 size-4" aria-hidden="true" />
-            Ouvrir WhatsApp
+            {source === 'serveur' ? 'Envoyer sur WhatsApp' : 'Ouvrir WhatsApp'}
           </Button>
         </DialogFooter>
       </DialogContent>
