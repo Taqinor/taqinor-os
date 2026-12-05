@@ -267,3 +267,40 @@ class TestCalendar(TestCase):
         p['A_T'].refresh_from_db()
         self.assertEqual(p['A_T'].due_date.isoformat(), cible)
         self.assertEqual(bouger(p['D'], p['A']), 200)
+
+
+class TestCalendarVisitesTerrain(TestCase):
+    """AVIS18 — visites terrain au calendrier via ``visites_pour_calendrier``.
+
+    La fonction est livrée par L0 (``lane/avis-l0``) : simulée ici avec
+    ``create=True`` ; le test reste valide une fois L0 fusionnée.
+    """
+
+    setUp = TestCalendar.setUp
+
+    def test_visite_incluse_etiquetee_et_liee(self):
+        from unittest import mock
+        ligne = {
+            'type': 'visite', 'id': 7, 'titre': 'Alaoui',
+            'debut': '2026-12-10T09:00:00+01:00',
+            'fin': '2026-12-10T10:00:00+01:00', 'journee_entiere': False,
+            'technicien': {'id': self.user.pk, 'nom': 'Tech'},
+            'statut': 'brouillon', 'statut_libelle': 'Brouillon',
+            'url': '/visites/7'}
+        url = '/api/django/reporting/calendar/?from=2026-12-01&to=2026-12-31'
+        with mock.patch('apps.visites.selectors.visites_pour_calendrier',
+                        create=True, return_value=[ligne]) as m:
+            resp = self.api.get(url)
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(m.call_args[0][0], self.company)
+        ev = [e for e in resp.data['events'] if e['type'] == 'visite']
+        self.assertEqual(len(ev), 1)
+        self.assertEqual(ev[0]['type_label'], 'Visite')
+        self.assertEqual(ev[0]['title'], 'Visite — Alaoui')
+        self.assertEqual(ev[0]['date'], '2026-12-10')
+        self.assertEqual(ev[0]['url'], '/visites/7')
+        self.assertFalse(ev[0]['editable'])
+        with mock.patch('apps.visites.selectors.visites_pour_calendrier',
+                        create=True, return_value=[ligne]):
+            r2 = self.api.get(url + '&types=pose')
+        self.assertFalse([e for e in r2.data['events'] if e['type'] == 'visite'])

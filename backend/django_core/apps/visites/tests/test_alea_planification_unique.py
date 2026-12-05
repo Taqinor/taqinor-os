@@ -11,7 +11,7 @@ from django.utils import timezone
 from apps.crm.models import LeadActivity
 from apps.visites.models import VisiteTerrain
 from apps.visites.tests.test_visite_terrain import (
-    BUREAU, VisiteTerrainBase, auth, make_user)
+    BUREAU, User, VisiteTerrainBase, auth, make_user)
 
 URL = '/api/django/visites/visites/'
 
@@ -182,3 +182,335 @@ class DatePrevueTests(VisiteTerrainBase):
             lead=self.lead, kind=LeadActivity.Kind.NOTE,
             body__startswith='Visite technique planifiée').count()
         self.assertEqual(notes, 1)
+
+
+class SourceUniqueRendezVousTests(VisiteTerrainBase):
+    """AVIS5 (D-VIS-2) — la VISITE est la seule source du rendez-vous :
+    l'``Appointment`` d'agenda et les champs du lead en DÉCOULENT, par une
+    seule fonction du CRM ; la fiche et l'agenda déplacent la visite."""
+
+    def setUp(self):
+        super().setUp()
+        import zoneinfo
+
+        self.tz = zoneinfo.ZoneInfo('Africa/Casablanca')
+        self.j3 = timezone.localdate() + datetime.timedelta(days=3)
+        self.j5 = timezone.localdate() + datetime.timedelta(days=5)
+        self.admin = User.objects.create_user(
+            username='avis5-admin', password='x', company=self.company,
+            role_legacy='admin')
+        self.api_admin = auth(self.admin)
+
+    def _rdvs(self):
+        from apps.crm.models import Appointment
+        return list(Appointment.objects.filter(lead=self.lead))
+
+    def _quand(self, jour, heure, minute=0):
+        return datetime.datetime.combine(
+            jour, datetime.time(heure, minute), tzinfo=self.tz)
+
+    def _planifier(self, jour, heure='10:00'):
+        corps = {'lead': self.lead.id, 'date_prevue': jour.isoformat()}
+        if heure:
+            corps['heure_debut'] = heure
+        resp = self.api.post(URL, corps, format='json')
+        self.assertEqual(resp.status_code, 201, resp.data)
+        return resp.data['id']
+
+    def test_planifier_avec_heure_cree_un_rendez_vous_et_date_le_lead(self):
+        from apps.crm.models import Appointment
+        self._planifier(self.j3)
+        rdvs = self._rdvs()
+        self.assertEqual(len(rdvs), 1)
+        self.assertEqual(rdvs[0].scheduled_at, self._quand(self.j3, 10))
+        self.assertEqual(rdvs[0].statut, Appointment.Statut.PLANIFIE)
+        self.lead.refresh_from_db()
+        self.assertEqual(self.lead.visite_prevue_le, self.j3)
+
+    def test_sans_heure_aucun_rendez_vous_invente(self):
+        self._planifier(self.j3, heure=None)
+        self.assertEqual(self._rdvs(), [])
+        self.lead.refresh_from_db()
+        self.assertEqual(self.lead.visite_prevue_le, self.j3)
+
+    def test_deplacer_la_visite_deplace_le_meme_rendez_vous(self):
+        visite_id = self._planifier(self.j3)
+        rdv = self._rdvs()[0]
+        rdv.reminder_sent = True
+        rdv.save(update_fields=['reminder_sent'])
+        resp = self.api.patch(f'{URL}{visite_id}/',
+                              {'date_prevue': self.j5.isoformat()},
+                              format='json')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        rdvs = self._rdvs()
+        self.assertEqual([r.pk for r in rdvs], [rdv.pk])
+        self.assertEqual(rdvs[0].scheduled_at, self._quand(self.j5, 10))
+        self.assertFalse(rdvs[0].reminder_sent)
+        self.lead.refresh_from_db()
+        self.assertEqual(self.lead.visite_prevue_le, self.j5)
+        # L'heure seule bouge : le rendez-vous suit.
+        resp = self.api.patch(f'{URL}{visite_id}/', {'heure_debut': '15:30'},
+                              format='json')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertEqual(self._rdvs()[0].scheduled_at,
+                         self._quand(self.j5, 15, 30))
+
+    def test_annuler_la_visite_annule_le_rendez_vous(self):
+        from apps.crm.models import Appointment
+        visite_id = self._planifier(self.j3)
+        resp = self.api.post(f'{URL}{visite_id}/annuler/',
+                             {'motif': 'Le client a reporté.'}, format='json')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertEqual(self._rdvs()[0].statut, Appointment.Statut.ANNULE)
+
+    def test_terminer_la_visite_rend_le_rendez_vous_effectue(self):
+        from apps.crm.models import Appointment
+        visite_id = self._planifier(timezone.localdate())
+        self.remplir(visite_id)
+        resp = self.api.post(f'{URL}{visite_id}/terminer/', {}, format='json')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertEqual(self._rdvs()[0].statut, Appointment.Statut.EFFECTUE)
+        self.lead.refresh_from_db()
+        self.assertTrue(self.lead.visite_effectuee)
+
+    def test_fiche_lead_deplace_la_visite_au_lieu_d_ecrire_la_date(self):
+        visite_id = self._planifier(self.j3)
+        url = f'/api/django/crm/leads/{self.lead.id}/'
+        resp = self.api_admin.patch(
+            url, {'visite_prevue_le': self.j5.isoformat()}, format='json')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        visite = VisiteTerrain.objects.get(pk=visite_id)
+        self.assertEqual(visite.date_prevue, self.j5)
+        self.assertEqual(VisiteTerrain.objects.filter(lead=self.lead).count(), 1)
+        self.assertEqual(self._rdvs()[0].scheduled_at, self._quand(self.j5, 10))
+        self.lead.refresh_from_db()
+        self.assertEqual(self.lead.visite_prevue_le, self.j5)
+        # Date passée : refus qui nomme le champ, rien n'est écrit.
+        hier = timezone.localdate() - datetime.timedelta(days=1)
+        resp = self.api_admin.patch(
+            url, {'visite_prevue_le': hier.isoformat()}, format='json')
+        self.assertEqual(resp.status_code, 409, resp.data)
+        self.assertIn('visite_prevue_le', resp.data)
+        self.lead.refresh_from_db()
+        self.assertEqual(self.lead.visite_prevue_le, self.j5)
+
+    def _lignes_date_visite(self):
+        return LeadActivity.objects.filter(
+            lead=self.lead, kind=LeadActivity.Kind.MODIFICATION,
+            field='visite_prevue_le')
+
+    def test_avis34_fiche_lead_une_seule_ligne_visite_prevue_le(self):
+        """AVIS34 — déplacer la date depuis la fiche écrit UNE ligne
+        « Visite prévue le » (celle de la visite, D-VIS-2), pas deux."""
+        self._planifier(self.j3)
+        avant = self._lignes_date_visite().count()
+        url = f'/api/django/crm/leads/{self.lead.id}/'
+        resp = self.api_admin.patch(
+            url, {'visite_prevue_le': self.j5.isoformat()}, format='json')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertEqual(self._lignes_date_visite().count() - avant, 1)
+        # Vider la date : une ligne aussi.
+        avant = self._lignes_date_visite().count()
+        resp = self.api_admin.patch(url, {'visite_prevue_le': None},
+                                    format='json')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertEqual(self._lignes_date_visite().count() - avant, 1)
+        # Un autre champ du même PATCH garde sa ligne.
+        resp = self.api_admin.patch(
+            url, {'visite_prevue_le': self.j5.isoformat(),
+                  'ville': 'Settat'}, format='json')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertEqual(LeadActivity.objects.filter(
+            lead=self.lead, field='ville').count(), 1)
+
+    def test_fiche_lead_vider_la_date_annule_le_rendez_vous(self):
+        visite_id = self._planifier(self.j3)
+        resp = self.api_admin.patch(
+            f'/api/django/crm/leads/{self.lead.id}/',
+            {'visite_prevue_le': None}, format='json')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertEqual(VisiteTerrain.objects.get(pk=visite_id).statut,
+                         VisiteTerrain.Statut.ANNULEE)
+        self.lead.refresh_from_db()
+        self.assertIsNone(self.lead.visite_prevue_le)
+
+    def test_fiche_lead_visite_effectuee_refusee(self):
+        resp = self.api_admin.patch(
+            f'/api/django/crm/leads/{self.lead.id}/',
+            {'visite_effectuee': True}, format='json')
+        self.assertEqual(resp.status_code, 400, resp.data)
+        self.assertIn('visite_effectuee', resp.data)
+        self.lead.refresh_from_db()
+        self.assertFalse(self.lead.visite_effectuee)
+
+    def test_avis40_derivation_en_echec_pas_de_200_menteur(self):
+        """AVIS40 — la date tapée sur la fiche n'a pas pu être dérivée : la
+        réponse n'est pas 200 et la transaction du PATCH est annulée."""
+        from unittest.mock import patch
+
+        visite_id = self._planifier(self.j3)
+        with patch('apps.crm.services.deriver_rdv_de_visite',
+                   side_effect=RuntimeError('panne')):
+            resp = self.api_admin.patch(
+                f'/api/django/crm/leads/{self.lead.id}/',
+                {'visite_prevue_le': self.j5.isoformat()}, format='json')
+        self.assertNotEqual(resp.status_code, 200, resp.data)
+        self.assertIn('date de visite', str(resp.data))
+        self.lead.refresh_from_db()
+        self.assertEqual(self.lead.visite_prevue_le, self.j3)
+        self.assertEqual(VisiteTerrain.objects.get(pk=visite_id).date_prevue,
+                         self.j3)
+
+    def test_avis40_erreur_sql_rendue_au_point_de_sauvegarde(self):
+        """AVIS40 — une erreur SQL dans la dérivation ne casse plus la
+        transaction de l'appelant : la requête suivante passe."""
+        from unittest.mock import patch
+
+        from django.db import connection
+
+        from apps.visites import services
+
+        visite = VisiteTerrain.objects.get(pk=self._planifier(self.j3))
+
+        def sql_en_echec(*args, **kwargs):
+            with connection.cursor() as curseur:
+                curseur.execute('SELECT * FROM table_inexistante_avis40')
+
+        with patch('apps.crm.services.deriver_rdv_de_visite',
+                   side_effect=sql_en_echec):
+            self.assertIsNone(services.synchroniser_rdv(visite, self.admin))
+        # Sans point de sauvegarde : TransactionManagementError ici.
+        self.assertEqual(VisiteTerrain.objects.filter(pk=visite.pk).count(), 1)
+
+    def test_avis42_derivation_relit_le_statut_sous_verrou(self):
+        """AVIS42 — une instance périmée (« brouillon ») d'une visite annulée
+        en base : le rendez-vous est ANNULÉ, jamais gardé ni recréé."""
+        from apps.crm.models import Appointment
+        from apps.crm.visites_rdv import deriver_rdv_de_visite
+
+        visite_id = self._planifier(self.j3)
+        perimee = VisiteTerrain.objects.get(pk=visite_id)
+        VisiteTerrain.objects.filter(pk=visite_id).update(
+            statut=VisiteTerrain.Statut.ANNULEE, date_prevue=None)
+        deriver_rdv_de_visite(perimee, self.admin)
+        rdvs = self._rdvs()
+        self.assertEqual(len(rdvs), 1)
+        self.assertEqual(rdvs[0].statut, Appointment.Statut.ANNULE)
+
+    def test_agenda_deplace_la_visite(self):
+        visite_id = self._planifier(self.j3)
+        rdv = self._rdvs()[0]
+        resp = self.api_admin.patch(
+            f'/api/django/crm/appointments/{rdv.pk}/',
+            {'scheduled_at': self._quand(self.j5, 9).isoformat()},
+            format='json')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        visite = VisiteTerrain.objects.get(pk=visite_id)
+        self.assertEqual(visite.date_prevue, self.j5)
+        self.assertEqual(visite.heure_debut, datetime.time(9, 0))
+        self.assertEqual([r.pk for r in self._rdvs()], [rdv.pk])
+        self.assertEqual(self._rdvs()[0].scheduled_at, self._quand(self.j5, 9))
+
+    def test_book_appointment_un_seul_rendez_vous_derive(self):
+        from apps.crm.visites_rdv import book_appointment
+        quand = self._quand(self.j3, 11)
+        appt = book_appointment(lead=self.lead, scheduled_at=quand,
+                                notes='Portail bleu', user=self.admin)
+        self.assertEqual([r.pk for r in self._rdvs()], [appt.pk])
+        self.assertEqual(appt.notes, 'Portail bleu')
+        self.assertEqual(appt.created_by_id, self.admin.id)
+        visite = VisiteTerrain.objects.get(lead=self.lead)
+        self.assertEqual(visite.heure_debut, datetime.time(11, 0))
+
+    def test_un_seul_chemin_ecrit_les_champs_derives(self):
+        """Hors tests, seules les fonctions de dérivation écrivent la date et
+        « effectuée » du lead (grep statique sur ``apps/``)."""
+        import re
+        from pathlib import Path
+
+        racine = Path(__file__).resolve().parents[2]
+        motif = re.compile(
+            r'\.(visite_prevue_le|visite_effectuee)\s*=(?!=)')
+        ecrivains = set()
+        for fichier in racine.rglob('*.py'):
+            rel = fichier.relative_to(racine).as_posix()
+            if '/tests' in rel or '/test_' in rel or '/tests_' in rel \
+                    or '/migrations/' in rel:
+                continue
+            for ligne in fichier.read_text(encoding='utf-8').splitlines():
+                if motif.search(ligne) and not ligne.lstrip().startswith('#'):
+                    ecrivains.add(rel)
+        self.assertEqual(ecrivains, {'crm/cadence_visite.py',
+                                     'crm/visites_retour_lead.py'})
+
+
+class RepriseHeureRdvMigrationTests(VisiteTerrainBase):
+    """AVIS41 — la migration de données ``0014_avis41_reprise_heure_rdv`` donne
+    aux visites sans heure l'heure LOCALE de leur rendez-vous d'agenda actif
+    (même lead, même jour), et la durée du gabarit si elle manque."""
+
+    def setUp(self):
+        super().setUp()
+        import importlib
+        import zoneinfo
+
+        from django.apps import apps as registre
+
+        self.tz = zoneinfo.ZoneInfo('Africa/Casablanca')
+        self.jour = timezone.localdate() + datetime.timedelta(days=4)
+        module = importlib.import_module(
+            'apps.visites.migrations.0014_avis41_reprise_heure_rdv')
+        self.migrer = lambda: module.reprendre_heure_rdv(registre, None)
+
+    def _visite(self, jour=None, **champs):
+        return VisiteTerrain.objects.create(
+            company=self.company, lead=self.lead,
+            date_prevue=jour or self.jour, **champs)
+
+    def _rdv(self, heure, statut='planifie', jour=None):
+        from apps.crm.models import Appointment
+        return Appointment.objects.create(
+            company=self.company, lead=self.lead, statut=statut, notes='',
+            scheduled_at=datetime.datetime.combine(
+                jour or self.jour, heure, tzinfo=self.tz))
+
+    def test_heure_locale_et_duree_du_gabarit_reprises(self):
+        visite = self._visite(gabarit='ci')
+        self._rdv(datetime.time(9, 0))
+        self._rdv(datetime.time(14, 0))  # plus tard le même jour : ignoré
+        avant = VisiteTerrain.objects.get(pk=visite.pk).updated_at
+        self.migrer()
+        visite.refresh_from_db()
+        # Heure LOCALE (Casablanca), jamais l'heure UTC stockée.
+        self.assertEqual(visite.heure_debut, datetime.time(9, 0))
+        self.assertEqual(visite.duree_minutes, 120)
+        self.assertEqual(visite.updated_at, avant)
+
+    def test_duree_existante_gardee(self):
+        visite = self._visite(gabarit='toiture', duree_minutes=45)
+        self._rdv(datetime.time(10, 30))
+        self.migrer()
+        visite.refresh_from_db()
+        self.assertEqual(visite.heure_debut, datetime.time(10, 30))
+        self.assertEqual(visite.duree_minutes, 45)
+
+    def test_rien_d_ecrase_ni_d_invente(self):
+        avec_heure = self._visite(heure_debut=datetime.time(16, 0))
+        annulee = self._visite(
+            jour=self.jour + datetime.timedelta(days=1),
+            statut=VisiteTerrain.Statut.ANNULEE)
+        sans_rdv_actif = self._visite(
+            jour=self.jour + datetime.timedelta(days=2))
+        self._rdv(datetime.time(9, 0))
+        self._rdv(datetime.time(9, 0),
+                  jour=self.jour + datetime.timedelta(days=1))
+        self._rdv(datetime.time(9, 0), statut='annule',
+                  jour=self.jour + datetime.timedelta(days=2))
+        self.migrer()
+        for visite in (avec_heure, annulee, sans_rdv_actif):
+            visite.refresh_from_db()
+        self.assertEqual(avec_heure.heure_debut, datetime.time(16, 0))
+        self.assertIsNone(annulee.heure_debut)
+        self.assertIsNone(sans_rdv_actif.heure_debut)
+        self.assertEqual(VisiteTerrain.objects.filter(lead=self.lead).count(),
+                         3)

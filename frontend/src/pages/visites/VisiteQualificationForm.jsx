@@ -12,7 +12,7 @@
 // Lecture seule (visite `validée`) : rendu en résumé texte, jamais les chips
 // interactives — mêmes libellés que `visiteHelpers.labelQualification`.
 import { useState } from 'react'
-import visitesApi from '../../api/visitesApi'
+import { enregistrerQualification } from '../../features/visites/visitesOffline'
 import { Button, Card, Input, Label, Textarea } from '../../ui'
 import { toast } from '../../ui/confirm'
 import { cn } from '../../lib/cn'
@@ -137,9 +137,16 @@ export default function VisiteQualificationForm({ visiteId, qualification, lectu
       conseil_closing: form.conseil_closing.trim(),
     }
     try {
-      const res = await visitesApi.qualifierVisite(visiteId, payload)
-      onSaved?.(res.data)
-      toast.success('Qualification enregistrée.')
+      // AVIS20 — même POST, via le branchement hors ligne : sans réseau la
+      // qualification part en file et l'écran le DIT.
+      const res = await enregistrerQualification(visiteId, payload)
+      if (res.queued) {
+        onSaved?.(null, { queued: true, clientOpId: res.clientOpId })
+        toast.success('Qualification enregistrée sur l’appareil — elle partira au retour du réseau.')
+      } else {
+        onSaved?.(res.data)
+        toast.success('Qualification enregistrée.')
+      }
     } catch (err) {
       // Revue Fable (15/09) — le serveur ENVELOPPE toujours ses erreurs de
       // champ : {erreurs: {champ: [message]}} (même forme que mesures/ —

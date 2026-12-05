@@ -92,18 +92,11 @@ def book_appointment(*, lead, scheduled_at, notes=None, user=None):
     # Company is always forced from the lead (never from request body).
     company = lead.company
 
-    appointment = Appointment.objects.create(
-        company=company,
-        lead=lead,
-        scheduled_at=scheduled_at,
-        statut=Appointment.Statut.PLANIFIE,
-        notes=notes or '',
-        created_by=user,
-    )
-
     # ACVI63 (D-ACVI-8) — ce rendez-vous EST la visite technique : la porte
     # unique crée ou déplace la visite, date la fiche, recale la cadence et pose
-    # la note. L'``Appointment`` garde l'heure et le rappel.
+    # la note. AVIS5 (D-VIS-2) — la VISITE est la seule source : elle porte
+    # l'heure, et c'est elle qui dérive ce rendez-vous d'agenda
+    # (``deriver_rdv_de_visite``) ; on le relit ici au lieu d'en créer un second.
     from apps.visites.services import erreur_commercial, planifier_visite
     from . import horaires
     from .activity import log_note
@@ -114,7 +107,26 @@ def book_appointment(*, lead, scheduled_at, notes=None, user=None):
     local = scheduled_at.astimezone(horaires.CASABLANCA)
     visite, erreurs = planifier_visite(
         lead, user, local.date(), notes=notes or '', replanifier=True,
-        assigne_par_defaut=None if refus_assigne else assigne)
+        assigne_par_defaut=None if refus_assigne else assigne,
+        heure_debut=local.time())
+    appointment = (None if erreurs
+                   else _rdv_actif_du_jour(lead.pk, local.date()))
+    if appointment is None:
+        # La visite n'a pas pu être posée (date passée…) : le rendez-vous
+        # d'agenda reste enregistré tel que demandé, la fiche dit pourquoi.
+        appointment = Appointment.objects.create(
+            company=company,
+            lead=lead,
+            scheduled_at=scheduled_at,
+            statut=Appointment.Statut.PLANIFIE,
+            notes=notes or '',
+            created_by=user,
+        )
+    else:
+        appointment.notes = notes or appointment.notes or ''
+        appointment.created_by = appointment.created_by or user
+        appointment.save(update_fields=['notes', 'created_by',
+                                        'date_modification'])
     if erreurs:
         logger.warning('ACVI63 : RDV #%s sans visite : %s', appointment.pk, erreurs)
         # La porte des visites n'a rien écrit : la fiche dit ce qui manque.
@@ -150,6 +162,201 @@ def annuler_rendez_vous_du_jour(lead_id, jour):
         scheduled_at__lt=debut + datetime.timedelta(days=1),
         statut__in=[Appointment.Statut.PLANIFIE, Appointment.Statut.CONFIRME],
     ).update(statut=Appointment.Statut.ANNULE)
+
+
+def _rdv_actif_du_jour(lead_id, jour):
+    """AVIS5 — le rendez-vous d'agenda PLANIFIÉ/CONFIRMÉ du lead dont la date
+    locale (Casablanca) est ``jour`` (le plus tôt), ou ``None``. C'est le lien
+    entre une visite et son rendez-vous : même critère que
+    ``annuler_rendez_vous_du_jour`` (D-ACVI-8 : le rendez-vous EST la visite)."""
+    import zoneinfo
+
+    from .models import Appointment
+
+    if jour is None:
+        return None
+    debut = datetime.datetime.combine(
+        jour, datetime.time.min, tzinfo=zoneinfo.ZoneInfo(RAMADAN_TZ))
+    return Appointment.objects.filter(
+        lead_id=lead_id, scheduled_at__gte=debut,
+        scheduled_at__lt=debut + datetime.timedelta(days=1),
+        statut__in=[Appointment.Statut.PLANIFIE, Appointment.Statut.CONFIRME],
+    ).order_by('scheduled_at', 'pk').first()
+
+
+def deriver_rdv_de_visite(visite, user=None, *, ancienne_date=None):
+    """AVIS5 (D-VIS-2) — la VISITE est la seule source du rendez-vous : cette
+    fonction, appelée par ``apps.visites.services.synchroniser_rdv`` (jamais
+    l'inverse), écrit ce qui en DÉCOULE côté CRM :
+
+    * l'``Appointment`` d'agenda de la visite (celui du jour ``ancienne_date``,
+      sinon de sa date) : créé au créneau de la visite quand elle a une HEURE,
+      déplacé avec elle (rappel réarmé), ANNULÉ avec elle, EFFECTUÉ quand elle
+      est terminée ou validée. Une visite sans heure ne crée aucun rendez-vous
+      (aucune heure inventée) ; un rendez-vous existant garde alors son heure ;
+    * ``Lead.visite_prevue_le`` (date de la visite planifiée ou déplacée) et
+      ``Lead.visite_effectuee`` (visite terminée), par leurs écrivains existants
+      (``_ecrire_date_visite``, ``ecrire_retour_lead_visite`` : idempotents).
+
+    La société est celle de la visite (jamais d'un corps). Renvoie le rendez-
+    vous concerné, ou ``None``."""
+    import zoneinfo
+
+    from django.db import transaction
+
+    from .cadence_visite import _ecrire_date_visite
+    from .models import Appointment
+    from .visites_retour_lead import ecrire_retour_lead_visite
+
+    # AVIS42 (YDATA16) — le statut est RELU sous verrou : décider sur une
+    # instance lue avant (requête concurrente qui a terminé ou annulé la
+    # visite entre-temps) recréerait ou déplacerait un rendez-vous mort.
+    # Le jour lu par l'appelant reste le repli : une annulation concurrente a
+    # vidé ``date_prevue`` en base.
+    jour_appelant = visite.date_prevue
+    with transaction.atomic():
+        visite = (type(visite).objects.select_for_update()
+                  .filter(pk=visite.pk).first()) or visite
+        jour = ancienne_date or visite.date_prevue or jour_appelant
+        if visite.statut == 'annulee':
+            annuler_rendez_vous_du_jour(visite.lead_id, jour)
+            return None
+        rdv = _rdv_actif_du_jour(visite.lead_id, jour)
+        if visite.statut in ('terminee', 'validee'):
+            if rdv is not None:
+                rdv.statut = Appointment.Statut.EFFECTUE
+                rdv.save(update_fields=['statut', 'date_modification'])
+            ecrire_retour_lead_visite(visite.lead, '')
+            return rdv
+        if visite.date_prevue is None:
+            return rdv
+        tz = zoneinfo.ZoneInfo(RAMADAN_TZ)
+        heure = visite.heure_debut
+        if heure is None and rdv is not None:
+            heure = rdv.scheduled_at.astimezone(tz).time()
+        if heure is not None:
+            quand = datetime.datetime.combine(visite.date_prevue, heure, tzinfo=tz)
+            if rdv is None:
+                rdv = Appointment.objects.create(
+                    company_id=visite.company_id, lead_id=visite.lead_id,
+                    scheduled_at=quand, statut=Appointment.Statut.PLANIFIE,
+                    notes='', created_by=user)
+            elif rdv.scheduled_at != quand:
+                rdv.scheduled_at = quand
+                rdv.reminder_sent = False
+                rdv.save(update_fields=['scheduled_at', 'reminder_sent',
+                                        'date_modification'])
+        lead = visite.lead
+        lead.refresh_from_db(fields=['visite_prevue_le', 'saisies_humaines'])
+        if lead.visite_prevue_le != visite.date_prevue:
+            _ecrire_date_visite(lead, user, visite.date_prevue)
+        return rdv
+
+
+def deplacer_visite_du_rdv(rdv, validated_data, user):
+    """AVIS5 (D-VIS-2) — un PATCH qui change l'heure d'un rendez-vous d'agenda
+    porté par la visite EN ATTENTE du lead (même jour local) déplace la VISITE
+    (``planifier_visite`` en replanification, avec l'heure) ; la visite dérive
+    alors ce même rendez-vous. ``rdv`` est relu : l'enregistrement du PATCH qui
+    suit n'écrase rien. Un refus de la visite (date passée…) est un 400 nommant
+    ``scheduled_at``. Rend ``True`` si la visite a été déplacée."""
+    from rest_framework.exceptions import ValidationError
+
+    from apps.visites.services import planifier_visite, visite_en_attente
+
+    from .models import Appointment
+
+    actifs = (Appointment.Statut.PLANIFIE, Appointment.Statut.CONFIRME)
+    nouveau = validated_data.get('scheduled_at')
+    if (nouveau is None or nouveau == rdv.scheduled_at
+            or rdv.statut not in actifs
+            or validated_data.get('statut', rdv.statut) not in actifs
+            or validated_data.get('lead', rdv.lead) != rdv.lead):
+        return False
+    from . import horaires
+    visite = visite_en_attente(rdv.lead)
+    if (visite is None or visite.date_prevue
+            != rdv.scheduled_at.astimezone(horaires.CASABLANCA).date()):
+        return False
+    local = nouveau.astimezone(horaires.CASABLANCA)
+    _visite, erreurs = planifier_visite(
+        rdv.lead, user, local.date(), replanifier=True,
+        heure_debut=local.time())
+    if erreurs:
+        raise ValidationError({'scheduled_at': [
+            m for messages in erreurs.values() for m in messages]})
+    rdv.refresh_from_db()
+    return True
+
+
+#: AVIS5 — champs du lead DÉRIVÉS de la visite : un PATCH de la fiche ne les
+#: écrit jamais en direct (D-VIS-2).
+MESSAGE_VISITE_EFFECTUEE_DERIVEE = (
+    '« Visite effectuée » se pose quand la visite technique est terminée : '
+    'ouvrez la visite (onglet Visite) au lieu de cocher la case.')
+_SANS_CHANGEMENT = object()
+#: AVIS40 — la date de visite n'a pas pu être reportée sur la fiche.
+MESSAGE_DATE_VISITE_NON_DERIVEE = (
+    'La date de visite n’a pas pu être enregistrée (rendez-vous non mis à '
+    'jour) : rien n’a été modifié, réessayez.')
+
+
+def separer_date_visite(lead, validated_data):
+    """AVIS5 (D-VIS-2) — retire du corps d'un PATCH de la fiche les champs que
+    la VISITE possède. Un changement de ``visite_effectuee`` est refusé (400
+    nommant le champ) ; une nouvelle ``visite_prevue_le`` est rendue à part pour
+    ``rediriger_date_visite`` (jamais écrite en direct). Renvoie
+    ``(validated_data, date)`` — ``date`` vaut ``_SANS_CHANGEMENT`` sans changement."""
+    from rest_framework.exceptions import ValidationError
+
+    if ('visite_effectuee' in validated_data
+            and bool(validated_data['visite_effectuee'])
+            != bool(lead.visite_effectuee)):
+        raise ValidationError(
+            {'visite_effectuee': [MESSAGE_VISITE_EFFECTUEE_DERIVEE]})
+    corps = {k: v for k, v in validated_data.items()
+             if k not in ('visite_prevue_le', 'visite_effectuee')}
+    date = validated_data.get('visite_prevue_le', _SANS_CHANGEMENT)
+    if date is not _SANS_CHANGEMENT and date == lead.visite_prevue_le:
+        date = _SANS_CHANGEMENT
+    return corps, date
+
+
+def rediriger_date_visite(lead, user, date):
+    """AVIS5 (D-VIS-2) — la date de visite tapée sur la fiche déplace la VISITE :
+    une date planifie (ou déplace le rendez-vous en attente) par
+    ``planifier_visite`` ; ``None`` annule le rendez-vous en attente
+    (``annuler_rendez_vous_du_lead``). La fiche reçoit ensuite la date que la
+    visite a dérivée. Un refus (date passée…) est un 400 nommant
+    ``visite_prevue_le`` — l'appelant est dans la transaction du PATCH."""
+    from rest_framework.exceptions import ValidationError
+
+    if date is _SANS_CHANGEMENT:
+        return
+    _visite = None
+    if date is None:
+        from .cadence_visite import annuler_rendez_vous_du_lead
+        annuler_rendez_vous_du_lead(lead, user)
+    else:
+        from apps.visites.services import planifier_visite
+        _visite, erreurs = planifier_visite(
+            lead, user, date, replanifier=True, assigne_par_defaut=user)
+        if erreurs:
+            raise ValidationError({'visite_prevue_le': [
+                m for messages in erreurs.values() for m in messages]})
+    lead.refresh_from_db(fields=['visite_prevue_le', 'saisies_humaines'])
+    if (lead.visite_prevue_le != date
+            or getattr(_visite, '_rdv_non_derive', False)):
+        # AVIS40 — la dérivation (best-effort, ``synchroniser_rdv``) a
+        # échoué : la fiche ne porte pas la date demandée. L'échec remonte —
+        # la transaction du PATCH est annulée, jamais un 200 menteur.
+        from rest_framework.exceptions import APIException
+
+        raise APIException(MESSAGE_DATE_VISITE_NON_DERIVEE)
+    # AVIS34 — la date vient d'être écrite ET journalisée par la visite
+    # (``_ecrire_date_visite``) : le PATCH qui suit (``log_changes``) ne
+    # l'écrit pas une seconde fois au chatter.
+    lead._champs_deja_journalises = {'visite_prevue_le'}
 
 
 # ── VX245(b) — confirmation WhatsApp POST-RDV (aperçu date/heure + .ics) ────

@@ -95,6 +95,14 @@ class VisiteTerrain(TenantModel):
         verbose_name='Gabarit de visite')
     date_prevue = models.DateField(
         null=True, blank=True, verbose_name='Date prévue')
+    #: AVIS1 (D-VIS-1) — le CRÉNEAU du rendez-vous : heure de début (heure
+    #: locale du projet) et durée en minutes. NULL = visite « sans heure »
+    #: (journée entière au calendrier). La durée par défaut d'un gabarit vit
+    #: dans ``services.DUREE_PAR_DEFAUT_MIN``, jamais recopiée ailleurs.
+    heure_debut = models.TimeField(
+        null=True, blank=True, verbose_name='Heure de début')
+    duree_minutes = models.PositiveSmallIntegerField(
+        null=True, blank=True, verbose_name='Durée prévue (minutes)')
     date_realisee = models.DateTimeField(
         null=True, blank=True, verbose_name='Date de réalisation')
     notes = models.TextField(
@@ -135,6 +143,17 @@ class VisiteTerrain(TenantModel):
         null=True, blank=True, verbose_name='Départ vers le site')
     arrivee_le = models.DateTimeField(
         null=True, blank=True, verbose_name='Arrivée sur le site')
+    #: AVIS7 — position FACULTATIVE envoyée par le téléphone au pointage de
+    #: l'arrivée (jamais exigée ; NULL = non envoyée). Même précision que
+    #: ``VisiteMedia.gps_lat/gps_lng``.
+    arrivee_lat = models.DecimalField(
+        max_digits=9, decimal_places=6, null=True, blank=True,
+        verbose_name="Latitude à l'arrivée")
+    arrivee_lng = models.DecimalField(
+        max_digits=9, decimal_places=6, null=True, blank=True,
+        verbose_name="Longitude à l'arrivée")
+    arrivee_precision_m = models.PositiveIntegerField(
+        null=True, blank=True, verbose_name="Précision GPS à l'arrivée (m)")
     # ── VISITE-CADENCE — LA QUALIFICATION DE FIN DE VISITE ──────────────────
     #
     # Ordre fondateur du 15/09/2026 : le commercial terrain QUALIFIE le client
@@ -169,6 +188,19 @@ class VisiteTerrain(TenantModel):
         related_name='visites_validees',
         verbose_name='Validée par',
     )
+    # ── AVIS29 (D-VIS-4) — LA SIGNATURE FACULTATIVE DU CLIENT ────────────────
+    #
+    # Rangée comme l'image de toit (``records.storage``, proxy Django en
+    # lecture) ; ``signee_le`` est posé par le SERVEUR. Vide / NULL tant que le
+    # client n'a pas signé — jamais une signature supposée.
+    signature_client_key = models.CharField(
+        max_length=500, blank=True, default='',
+        verbose_name='Clé de stockage de la signature du client')
+    signature_nom = models.CharField(
+        max_length=120, blank=True, default='',
+        verbose_name='Nom du signataire')
+    signee_le = models.DateTimeField(
+        null=True, blank=True, verbose_name='Signée le')
 
     class Meta:
         # Table PHYSIQUE historique — le move ne déplace AUCUNE donnée.

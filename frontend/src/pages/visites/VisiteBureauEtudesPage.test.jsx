@@ -151,7 +151,8 @@ describe('VisiteBureauEtudesPage — AGR422 (gabarit point_eau)', () => {
     render(<MemoryRouter><VisiteBureauEtudesPage /></MemoryRouter>)
     await user.click(await screen.findByText('Lead A'))
     expect(await screen.findByRole('heading', { name: 'Visite de relevé du point d’eau' })).toBeInTheDocument()
-    const dt = (libelle) => screen.getByText(libelle).nextElementSibling
+    // AVIS25 — le libellé figure aussi dans le volet des manquants : on lit le <dt> des mesures.
+    const dt = (libelle) => screen.getAllByText(libelle).find((el) => el.tagName === 'DT').nextElementSibling
     expect(dt('Niveau statique (pompe arrêtée)')).toHaveTextContent('32 m')
     expect(dt("Source d'eau")).toHaveTextContent('Forage')
     expect(dt('Méthode de mesure du débit')).toHaveTextContent('Seau chronométré')
@@ -271,10 +272,12 @@ describe('VisiteBureauEtudesPage — renvoi au contrat serveur', () => {
     await user.click(await screen.findByRole('button', { name: /renvoyer/i }))
     expect(screen.queryByRole('button', { name: /valider \(feu vert\)/i })).not.toBeInTheDocument()
     await user.click(await screen.findByRole('checkbox', { name: `${VISITE.checklist[0].libelle} — ${slot.libelle}` }))
+    await user.clear(screen.getByLabelText(/Motif/))
     await user.type(screen.getByLabelText(/Motif/), 'Validée par erreur')
     await user.click(screen.getByRole('button', { name: /^renvoyer$/i }))
+    // AVIS26 — « Obstacles et ombrages » (photo à refaire) est pré-cochée par les manquants.
     expect(renvoyerVisite).toHaveBeenCalledWith(VISITE.id, expect.objectContaining({
-      photos: slot.photos.map((p) => p.id), motif: 'Validée par erreur',
+      photos: VISITE.checklist[0].slots.flatMap((s) => s.photos.map((p) => p.id)), motif: 'Validée par erreur',
     }))
   })
 
@@ -288,11 +291,16 @@ describe('VisiteBureauEtudesPage — renvoi au contrat serveur', () => {
     await user.click(await screen.findByRole('button', { name: /renvoyer/i }))
     await user.click(await screen.findByRole('checkbox', { name: `${VISITE.checklist[0].libelle} — ${slot.libelle}` }))
     await user.click(screen.getByRole('checkbox', { name: 'Toiture — Longueur de la zone utile' }))
+    await user.clear(screen.getByLabelText(/Motif/))
     await user.type(screen.getByLabelText(/Motif/), 'Photo floue')
     await user.click(screen.getByRole('button', { name: /^renvoyer$/i }))
+    // AVIS26 — les manquants du serveur (photo à refaire, mesure du mur) sont pré-cochés.
     expect(renvoyerVisite).toHaveBeenCalledWith(VISITE.id, {
-      photos: slot.photos.map((p) => p.id),
-      mesures: [{ categorie: 'toiture', code: 'longueur_m' }],
+      photos: VISITE.checklist[0].slots.flatMap((s) => s.photos.map((p) => p.id)),
+      mesures: [
+        { categorie: 'local_onduleur', code: 'largeur_mur_cm' },
+        { categorie: 'toiture', code: 'longueur_m' },
+      ],
       motif: 'Photo floue',
     })
   })
@@ -458,5 +466,94 @@ describe('VisiteBureauEtudesPage — AERR112 (ouvrir A puis B)', () => {
     expect(await screen.findByTestId('visite-qualification-resume')).toBeInTheDocument()
     expect(getVisite).toHaveBeenCalledWith(2)
     expect(screen.queryByText('Lead A')).not.toBeInTheDocument()
+  })
+})
+
+/* AVIS25 / AVIS26 — revue à deux volets, Valider en deux gestes, raccourcis
+   clavier annoncés, « Demander un complément » pré-rempli par les manquants. */
+describe('VisiteBureauEtudesPage — AVIS25/26 (revue à deux volets)', () => {
+  const VISITE = documentContrat('visites', 'visite_terrain').exemple
+
+  beforeEach(() => {
+    getVisites.mockResolvedValue({
+      data: [
+        { id: 1, lead: 10, lead_nom: 'Lead A', ville: 'Casablanca', statut: 'terminee', complet: true, manquants_count: 0 },
+        { id: 2, lead: 11, lead_nom: 'Lead B', ville: 'Rabat', statut: 'terminee', complet: true, manquants_count: 0 },
+      ],
+    })
+    getVisite.mockImplementation((id) => Promise.resolve({ data: { ...VISITE, id, statut: 'terminee' } }))
+    validerVisite.mockResolvedValue({ data: {} })
+  })
+
+  it('complétude du serveur en tête, photos à gauche, manquants et données à droite', async () => {
+    const user = userEvent.setup()
+    render(<MemoryRouter><VisiteBureauEtudesPage /></MemoryRouter>)
+    await user.click(await screen.findByText('Lead A'))
+    const completude = await screen.findByTestId('visite-completude')
+    expect(completude).toHaveTextContent('67 %')
+    expect(completude).toHaveTextContent('6/9')
+    expect(screen.getByRole('progressbar', { name: /complétude/i })).toHaveAttribute('aria-valuenow', '67')
+    const volets = screen.getByTestId('visite-deux-volets')
+    expect(within(volets).getByTestId('visite-manquants')).toHaveTextContent('Largeur du mur libre (cm)')
+    // la complétude précède les volets dans le document
+    expect(completude.compareDocumentPosition(volets) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('Valider : deux gestes (ouvrir, valider), sans boîte intermédiaire', async () => {
+    const user = userEvent.setup()
+    render(<MemoryRouter><VisiteBureauEtudesPage /></MemoryRouter>)
+    await user.click(await screen.findByText('Lead A'))
+    await user.click(await screen.findByRole('button', { name: /valider \(feu vert\)/i }))
+    expect(validerVisite).toHaveBeenCalledTimes(1)
+    expect(validerVisite).toHaveBeenCalledWith(1)
+  })
+
+  it('les raccourcis sont annoncés à l’écran', async () => {
+    const user = userEvent.setup()
+    render(<MemoryRouter><VisiteBureauEtudesPage /></MemoryRouter>)
+    await user.click(await screen.findByText('Lead A'))
+    expect(await screen.findByTestId('visite-raccourcis')).toHaveTextContent('V valider')
+  })
+
+  it('la touche V valide ; elle est ignorée dans un champ de saisie', async () => {
+    const user = userEvent.setup()
+    render(<MemoryRouter><VisiteBureauEtudesPage /></MemoryRouter>)
+    await user.click(await screen.findByText('Lead A'))
+    await screen.findByTestId('visite-raccourcis')
+    await user.keyboard('r')
+    const motif = await screen.findByLabelText(/Motif/)
+    await user.type(motif, 'v')
+    expect(validerVisite).not.toHaveBeenCalled()
+  })
+
+  it('la touche V valide hors champ de saisie', async () => {
+    const user = userEvent.setup()
+    render(<MemoryRouter><VisiteBureauEtudesPage /></MemoryRouter>)
+    await user.click(await screen.findByText('Lead A'))
+    await screen.findByTestId('visite-raccourcis')
+    await user.keyboard('v')
+    expect(validerVisite).toHaveBeenCalledWith(1)
+  })
+
+  it('→ ouvre la visite suivante de la liste, ← la précédente', async () => {
+    const user = userEvent.setup()
+    render(<MemoryRouter><VisiteBureauEtudesPage /></MemoryRouter>)
+    await user.click(await screen.findByText('Lead A'))
+    await screen.findByTestId('visite-raccourcis')
+    await user.keyboard('{ArrowRight}')
+    await vi.waitFor(() => expect(getVisite).toHaveBeenLastCalledWith(2))
+    await vi.waitFor(() => expect(getVisite.mock.calls.length).toBeGreaterThan(1))
+  })
+
+  it('« Demander un complément » : cases et motif pré-remplis depuis les manquants', async () => {
+    const user = userEvent.setup()
+    render(<MemoryRouter><VisiteBureauEtudesPage /></MemoryRouter>)
+    await user.click(await screen.findByText('Lead A'))
+    await user.click(await screen.findByRole('button', { name: /demander un complément/i }))
+    expect(await screen.findByRole('checkbox', { name: 'Toiture — Obstacles et ombrages' })).toBeChecked()
+    expect(screen.getByRole('checkbox', { name: 'Emplacement onduleur — Largeur du mur libre' })).toBeChecked()
+    expect(screen.getByRole('checkbox', { name: 'Toiture — Vue générale du toit' })).not.toBeChecked()
+    expect(screen.getByLabelText(/Motif/).value).toContain('Obstacles et ombrages')
+    expect(screen.getByRole('button', { name: /^renvoyer$/i })).toBeEnabled()
   })
 })

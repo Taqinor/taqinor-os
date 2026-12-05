@@ -1,0 +1,124 @@
+{
+  "mesures_toiture": [
+    {
+      "code": "longueur_m",
+      "libelle": "Longueur de la zone utile (m)",
+      "valeur": 12.5,
+      "unite": "m"
+    },
+    {
+      "code": "largeur_m",
+      "libelle": "Largeur de la zone utile (m)",
+      "valeur": 8,
+      "unite": "m"
+    },
+    {
+      "code": "pente_deg",
+      "libelle": "Pente du toit (°)",
+      "valeur": 15,
+      "unite": "°"
+    },
+    {
+      "code": "toit_plat",
+      "libelle": "Toit plat",
+      "valeur": false,
+      "unite": null
+    },
+    {
+      "code": "orientation",
+      "libelle": "Orientation du pan",
+      "valeur": "sud",
+      "unite": null
+    },
+    {
+      "code": "type_couverture",
+      "libelle": "Type de couverture",
+      "valeur": "tuile",
+      "unite": null
+    },
+    {
+      "code": "etat_couverture",
+      "libelle": "État de la couverture",
+      "valeur": "bon",
+      "unite": null
+    },
+    {
+      "code": "calibre_disjoncteur_a",
+      "libelle": "Calibre du disjoncteur principal (A)",
+      "valeur": 63,
+      "unite": "A"
+    },
+    {
+      "code": "type_alimentation",
+      "libelle": "Type d’alimentation",
+      "valeur": "mono",
+      "unite": null
+    },
+    {
+      "code": "emplacements_libres",
+      "libelle": "Emplacements libres au tableau",
+      "valeur": 4,
+      "unite": null
+    },
+    {
+      "code": "largeur_mur_cm",
+      "libelle": "Largeur du mur libre (cm)",
+      "valeur": 200,
+      "unite": "cm"
+    },
+    {
+      "code": "hauteur_mur_cm",
+      "libelle": "Hauteur du mur libre (cm)",
+      "valeur": 250,
+      "unite": "cm"
+    },
+    {
+      "code": "profondeur_degagement_cm",
+      "libelle": "Profondeur de dégagement devant le mur (cm)",
+      "valeur": 80,
+      "unite": "cm"
+    },
+    {
+      "code": "distance_tableau_m",
+      "libelle": "Distance jusqu’au tableau électrique (m)",
+      "valeur": 5,
+      "unite": "m"
+    },
+    {
+      "code": "local_abrite",
+      "libelle": "Local abrité",
+      "valeur": true,
+      "unite": null
+    },
+    {
+      "code": "local_ventile",
+      "libelle": "Local ventilé",
+      "valeur": true,
+      "unite": null
+    }
+  ],
+  "photos_retenues": [
+    {
+      "slot_code": "toiture_vue_generale",
+      "libelle": "Vue générale du toit",
+      "attachment_id": 11
+    },
+    {
+      "slot_code": "general_facade",
+      "libelle": "Façade du bâtiment",
+      "attachment_id": 12
+    }
+  ],
+  "mesures_point_eau": {
+    "point_eau": {
+      "source_eau": "forage",
+      "niveau_statique_m": 0,
+      "niveau_non_mesurable": false,
+      "hauteur_refoulement_m": 25.5
+    },
+    "pompe_existante": {
+      "pompe_presente": false
+    }
+  },
+  "mesures_point_eau_sur_toiture": {}
+}
