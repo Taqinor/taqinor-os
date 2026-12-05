@@ -80,6 +80,40 @@
             ],
             "photo_precedente": null
           }
+        ],
+        "champs": [
+          {
+            "code": "longueur_m",
+            "libelle": "Longueur de la zone utile (m)"
+          },
+          {
+            "code": "largeur_m",
+            "libelle": "Largeur de la zone utile (m)"
+          },
+          {
+            "code": "pente_deg",
+            "libelle": "Pente du toit (°)"
+          },
+          {
+            "code": "toit_plat",
+            "libelle": "Toit plat"
+          },
+          {
+            "code": "orientation",
+            "libelle": "Orientation du pan"
+          },
+          {
+            "code": "type_couverture",
+            "libelle": "Type de couverture"
+          },
+          {
+            "code": "etat_couverture",
+            "libelle": "État de la couverture"
+          },
+          {
+            "code": "obstacles_notes",
+            "libelle": "Notes sur les obstacles"
+          }
         ]
       },
       {
@@ -95,6 +129,20 @@
             "etat": "manquant",
             "photos": [],
             "photo_precedente": null
+          }
+        ],
+        "champs": [
+          {
+            "code": "calibre_disjoncteur_a",
+            "libelle": "Calibre du disjoncteur principal (A)"
+          },
+          {
+            "code": "type_alimentation",
+            "libelle": "Type d’alimentation"
+          },
+          {
+            "code": "emplacements_libres",
+            "libelle": "Emplacements libres au tableau"
           }
         ]
       },
@@ -112,6 +160,32 @@
             "photos": [],
             "photo_precedente": null
           }
+        ],
+        "champs": [
+          {
+            "code": "largeur_mur_cm",
+            "libelle": "Largeur du mur libre (cm)"
+          },
+          {
+            "code": "hauteur_mur_cm",
+            "libelle": "Hauteur du mur libre (cm)"
+          },
+          {
+            "code": "profondeur_degagement_cm",
+            "libelle": "Profondeur de dégagement devant le mur (cm)"
+          },
+          {
+            "code": "distance_tableau_m",
+            "libelle": "Distance jusqu’au tableau électrique (m)"
+          },
+          {
+            "code": "local_abrite",
+            "libelle": "Local abrité"
+          },
+          {
+            "code": "local_ventile",
+            "libelle": "Local ventilé"
+          }
         ]
       },
       {
@@ -127,6 +201,12 @@
             "etat": "manquant",
             "photos": [],
             "photo_precedente": null
+          }
+        ],
+        "champs": [
+          {
+            "code": "longueur_estimee_m",
+            "libelle": "Longueur estimée du cheminement (m)"
           }
         ]
       },
@@ -144,7 +224,8 @@
             "photos": [],
             "photo_precedente": null
           }
-        ]
+        ],
+        "champs": []
       }
     ],
     "mesures": {

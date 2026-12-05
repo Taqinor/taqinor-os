@@ -181,3 +181,29 @@ class PhotoPrecedenteTests(VisiteTerrainBase):
         self.assertEqual(precedente['visite_id'], recente.id)
         media_attendu = VisiteMedia.objects.get(attachment=attendue)
         self.assertIn(f'/photos/{media_attendu.id}/fichier/', precedente['url'])
+
+
+class ChampsServisTests(VisiteTerrainBase):
+    """AVIS53 (correction T3) — chaque bloc de ``checklist`` sert ``champs``
+    = ``[{code, libelle}]`` des mesures déclarées, dans l'ordre de
+    ``visite_checklist.categories(...)[i]['mesures']`` (l'écran lit ce libellé
+    au lieu d'un libellé local) ; aucune borne plausible inventée."""
+
+    def test_champs_servis_dans_l_ordre_declare(self):
+        from apps.visites import visite_checklist
+        visite = VisiteTerrain.objects.create(
+            company=self.company, lead=self.lead,
+            statut=VisiteTerrain.Statut.EN_COURS)
+        blocs = selectors.contexte_visite_terrain(visite)['checklist']
+        declares = visite_checklist.categories('toiture')
+        self.assertEqual([b['categorie'] for b in blocs],
+                         [c['categorie'] for c in declares])
+        for bloc, cat in zip(blocs, declares):
+            with self.subTest(categorie=bloc['categorie']):
+                self.assertEqual(
+                    bloc['champs'],
+                    [{'code': m['code'], 'libelle': m['libelle']}
+                     for m in cat['mesures']])
+        toiture = next(b for b in blocs if b['categorie'] == 'toiture')
+        libelles = {c['code']: c['libelle'] for c in toiture['champs']}
+        self.assertEqual(libelles['pente_deg'], 'Pente du toit (°)')
