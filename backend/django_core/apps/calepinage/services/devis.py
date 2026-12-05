@@ -331,7 +331,8 @@ def raison_onduleur_repris_inadapte(calepinage):
 
     try:
         evaluation = evaluer_onduleurs(conception_du_calepinage(calepinage)[0])
-    except ValueError:  # températures illisibles (``TemperaturesInvalides``) : rien n'est établi
+    # Critique lot 21-e : comme le jumeau ``_nombre_du_schema``, l'aperçu ne tombe jamais (températures, données).
+    except Exception:  # noqa: BLE001 — conception illisible : non évalué, repli annoncé (D-ENF22-BLE001)
         return RAISON_REPRIS_NON_EVALUE
     if evaluation is None or not getattr(evaluation, 'nombre', None):
         return RAISON_REPRIS_NON_EVALUE

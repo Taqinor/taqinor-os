@@ -405,8 +405,9 @@ def onduleur_repris_valide(resultat):
 def onduleur_designe_a_la_main(calepinage):
     """L'onduleur de l'entrée électrique est-il une désignation DU VENDEUR ? Faux sans onduleur, et faux
     quand il est « repris de l'original » (:func:`onduleur_repris_valide`) : la copie n'a pas choisi cet
-    onduleur, il n'est ni imposé au moteur du lead (``ventes.conception.porte_calepinage``) ni chiffré
-    comme une désignation par le devis (``services.devis._onduleur_designe``). Un choix fait à la main
+    onduleur, il n'est pas imposé au moteur du lead (``ventes.conception.porte_calepinage``) ; le devis le
+    propose comme une désignation S'IL CONVIENT à la pose de la copie, sinon choisit le sien (D-ACAL-205,
+    ``services.devis._onduleur_designe``), et le dit « repris de l'original ». Un choix fait à la main
     ensuite (autre onduleur) rend le marqueur caduc : la désignation redevient celle du vendeur."""
     resultat = getattr(calepinage, 'resultat', None)
     from .electrique import entree_stockee

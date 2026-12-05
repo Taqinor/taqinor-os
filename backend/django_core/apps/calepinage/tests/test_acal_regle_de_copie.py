@@ -439,6 +439,7 @@ class OnduleurReprisLuParSesLecteursTest(SimpleTestCase):
             (42, hors, 'il ne convient pas à cette pose : Tension de circuit ouvert > 1000 V'),
             (42, None, devis.RAISON_REPRIS_NON_EVALUE),
             (42, ValueError('températures'), devis.RAISON_REPRIS_NON_EVALUE),
+            (42, KeyError('pans'), devis.RAISON_REPRIS_NON_EVALUE),  # lot 21-e : l'aperçu ne tombe pas
         )
         for actif, evaluation, attendu in cas:
             with self.subTest(actif=actif, evaluation=evaluation), \
