@@ -161,7 +161,9 @@ describe('Header — ODY5 : la topbar dit dans quelle app on est, et comment en 
         </MemoryRouter>
       </Provider>,
     )
-    expect(container.querySelector('.breadcrumb-current').textContent).toBe('Nouveau devis solaire')
+    // AVIS338 — redevenu égal au titre de la page : le maillon n'est plus répété.
+    expect(container.querySelector('.breadcrumb-current')).toBeNull()
+    expect(container.querySelector('.header-title').textContent).toBe('Nouveau devis solaire')
   })
 })
 
@@ -263,5 +265,23 @@ describe('Header — TCH123 : ✓+ visible avec taches_voir seulement', () => {
     expect(screen.queryByRole('button', { name: /Tâches liées à cette fiche/ })).toBeNull()
     expect(tachesApiMock.listerTaches).not.toHaveBeenCalled()
     expect(container.querySelector('.tch-ici')).toBeNull()
+  })
+})
+
+/* ── AVIS338 — lisibilité de la coque (pastille ambre, avatar) ──────────── */
+describe('Header — AVIS338', () => {
+  it('Badge warning utilise --warning-text (jamais text-warning, 2,3:1 en clair)', async () => {
+    const { badgeVariants } = await import('../../ui/Badge')
+    const cls = badgeVariants({ tone: 'warning' })
+    expect(cls).toMatch(/text-warning-text/)
+    expect(cls).not.toMatch(/(^|\s)text-warning(\s|$)/)
+  })
+
+  it('la lettre de l\'avatar n\'est plus blanche sur or (1,89:1)', () => {
+    const { container } = renderHeader()
+    const fallback = container.querySelector('.header-user-avatar-rt span')
+    expect(fallback).toBeInTheDocument()
+    expect(fallback.className).toMatch(/text-primary-foreground/)
+    expect(fallback.className).not.toMatch(/text-white/)
   })
 })

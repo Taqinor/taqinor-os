@@ -99,3 +99,24 @@ describe('VX11 — 1er segment cliquable vers le cockpit du module', () => {
     expect(window.localStorage.getItem('taqinor.lastModule')).toBe('visites')
   })
 })
+
+describe('AVIS338 — fil d\'Ariane sans doublon avec le titre', () => {
+  it('le dernier maillon égal au titre de la page n\'est pas répété', () => {
+    renderCrumbs({ pathname: '/visites/toutes', title: 'Visites — Toutes les visites' })
+    expect(screen.queryByText('Visites — Toutes les visites')).not.toBeInTheDocument()
+    expect(screen.getByText('Visites')).toBeInTheDocument()
+  })
+
+  it('sans titre fourni, le dernier maillon reste (comportement inchangé)', () => {
+    renderCrumbs({ pathname: '/ventes/devis' })
+    expect(screen.getByText('Devis')).toHaveAttribute('aria-current', 'page')
+  })
+
+  it('/carte est titrée « Carte » (plus « ERP Agentique »)', async () => {
+    const { titleFor } = await import('./routes.meta')
+    expect(titleFor('/carte')).toBe('Carte')
+    renderCrumbs({ pathname: '/carte' })
+    expect(screen.getByText('Carte')).toBeInTheDocument()
+    expect(screen.queryByText('ERP Agentique')).not.toBeInTheDocument()
+  })
+})

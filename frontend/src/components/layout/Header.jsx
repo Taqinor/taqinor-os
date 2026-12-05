@@ -176,7 +176,7 @@ export default function Header({ onMenu }) {
         <div className="header-heading">
           {/* ODY5 — en immersion, le 1er segment est l'APP et pointe vers son
               cockpit (VX11) ; le fil reste une hiérarchie app › section › fiche. */}
-          <Breadcrumbs pathname={location.pathname} app={activeApp}
+          <Breadcrumbs pathname={location.pathname} app={activeApp} title={title}
                        crumbs={libelleFil
                          ? breadcrumbsFor(location.pathname, activeApp)
                            .map((c) => (c.current ? { ...c, label: libelleFil } : c))
@@ -264,7 +264,7 @@ export default function Header({ onMenu }) {
               <button type="button" className="header-usermenu-trigger"
                       aria-label={`${initials(username) || 'U'} ${username} — Menu utilisateur`}>
                 <Avatar className="header-user-avatar-rt">
-                  <AvatarFallback className="text-white">{initials(username) || 'U'}</AvatarFallback>
+                  <AvatarFallback className="text-primary-foreground">{initials(username) || 'U'}</AvatarFallback>
                 </Avatar>
                 <span className="header-user-name">{` ${username}`}</span>
               </button>
