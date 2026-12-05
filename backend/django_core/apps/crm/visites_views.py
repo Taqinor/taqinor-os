@@ -218,6 +218,33 @@ class AppointmentViewSet(CompanyScopedModelViewSet):
         })
 
 
+def _creneau_du_corps(donnees):
+    """AVIS33 (D-VIS-1) — ``(heure_debut, duree_minutes)`` lus du corps de
+    « Planifier la visite », tous deux facultatifs (``None`` absents). Une
+    heure illisible ou une durée non entière est un 400 nommant son champ ;
+    les BORNES de la durée sont celles de ``planifier_visite``
+    (``erreur_duree``), jamais une seconde copie."""
+    from django.utils.dateparse import parse_time
+
+    from core.champs_stricts import entier_ou_400
+
+    brute = donnees.get('heure_debut') if hasattr(donnees, 'get') else None
+    heure = None
+    if brute not in (None, ''):
+        try:
+            heure = parse_time(brute) if isinstance(brute, str) else None
+        except ValueError:
+            heure = None
+        if heure is None:
+            raise DRFValidationError({'heure_debut': [
+                'Heure illisible (format HH:MM attendu).']})
+        heure = heure.replace(tzinfo=None, microsecond=0)
+    duree = entier_ou_400(
+        donnees.get('duree_minutes') if hasattr(donnees, 'get') else None,
+        'duree_minutes')
+    return heure, duree
+
+
 class LeadVisitesActionsMixin:
     """SPL79 — actions visite de LeadViewSet (lecture des visites,
     planification, message de visite et son ouverture), déplacées de
@@ -276,10 +303,18 @@ class LeadVisitesActionsMixin:
                                     # ERR-ENF11-FUZZ-CRM — publiés sans caractère nul (refusé 400).
                                     note_etape=ChaineStricte(required=False, allow_blank=True),
                                     notes=ChaineStricte(required=False, allow_blank=True),
-                                    replanifier=serializers.BooleanField(required=False)),
+                                    replanifier=serializers.BooleanField(required=False),
+                                    # AVIS33 (D-VIS-1) — le créneau, facultatif.
+                                    heure_debut=serializers.TimeField(
+                                        required=False, allow_null=True),
+                                    duree_minutes=serializers.IntegerField(
+                                        required=False, allow_null=True,
+                                        min_value=1, max_value=600)),
                    responses={201: inline_serializer('CrmLeadVisitePlanifiee', {
                        'visite': serializers.DictField(),
                        'prochaine_touche': serializers.DictField(allow_null=True),
+                       'conflits': serializers.ListField(
+                           child=serializers.DictField()),
                    }),
                        # ENF11 : « pas dans le passé » dépend de l'horloge du
                        # serveur, pas du corps → refus d'ÉTAT, 409.
@@ -313,7 +348,8 @@ class LeadVisitesActionsMixin:
         from django.utils.dateparse import parse_date
 
         from apps.visites.selectors import ligne_visite_pour_lead
-        from apps.visites.services import erreur_date_passee, planifier_visite
+        from apps.visites.services import (
+            conflits_creneau, erreur_date_passee, planifier_visite)
 
         from .cadence_visite import clore_etape_apres_planification
         from .cadence_plan import _prochaine_touche_a_faire
@@ -387,12 +423,15 @@ class LeadVisitesActionsMixin:
 
         # ENF11 — date passée = refus d'ÉTAT (horloge serveur) : 409, même
         # corps ``{date_prevue: [message]}`` que l'ancien 400.
+        heure_debut, duree_minutes = _creneau_du_corps(request.data)
+
         passee = erreur_date_passee(date_prevue)
         if passee:
             raise ConflitEtat({'date_prevue': [passee]})
         visite, erreurs = planifier_visite(
             lead, request.user, date_prevue, commercial=commercial,
-            notes=(request.data.get('notes') or ''), replanifier=replanifier)
+            notes=(request.data.get('notes') or ''), replanifier=replanifier,
+            heure_debut=heure_debut, duree_minutes=duree_minutes)
         if erreurs:
             # ERR-ENF11-FUZZ-CRM — un commercial désactivé (société déjà
             # vérifiée plus haut) est un refus d'ÉTAT : 409, même corps.
@@ -404,9 +443,12 @@ class LeadVisitesActionsMixin:
                 etape, request.user,
                 note=(request.data.get('note_etape') or ''),
                 echeance_avant=echeance_avant)
+        # AVIS33 — chevauchements du technicien : avertissement, jamais refus
+        # (même fonction que la création côté visites, AVIS6).
         return Response({'visite': ligne_visite_pour_lead(visite),
                          'prochaine_touche': _prochaine_touche_publique(
-                             _prochaine_touche_a_faire(lead))},
+                             _prochaine_touche_a_faire(lead)),
+                         'conflits': conflits_creneau(visite)},
                         status=status.HTTP_201_CREATED)
 
     @extend_schema(parameters=[sd.param('cle', enum=[*CLES_MESSAGE_VISITE], required=True,

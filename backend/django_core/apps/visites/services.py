@@ -271,6 +271,211 @@ def enregistrer_qualification(visite, valeurs):
     return visite, {}
 
 
+# ── AVIS32 (K12) — gestes de fin de visite : UNE copie, en ligne et hors ligne ─
+#
+# Les actions de la route (``demarrer-route``, ``arriver``, ``terminer``, le
+# PATCH du retour terrain) et le rejeu de la file hors ligne
+# (``apps.offlinesync`` : ``visite.jalon`` / ``qualification`` /
+# ``retour_terrain`` / ``terminer``) appellent les MÊMES fonctions : un
+# horodatage, une garde de complétude, un seul jeu d'effets.
+
+#: Bornes publiées des coordonnées GPS (degrés).
+LIMITE_LAT, LIMITE_LNG = 90, 180
+
+
+def coordonnee_gps(brute, limite):
+    """(Decimal|None, message|None) — une coordonnée GPS optionnelle, dans
+    ±``limite`` (le schéma publie ces bornes) et arrondie à la colonne."""
+    from decimal import Decimal, InvalidOperation
+
+    if brute in (None, ''):
+        return None, None
+    try:
+        valeur = Decimal(str(brute))
+    except (InvalidOperation, ValueError, TypeError):
+        return None, 'Coordonnée GPS invalide.'
+    if not valeur.is_finite() or abs(valeur) > limite:
+        return None, 'Coordonnée GPS hors amplitude.'
+    return valeur.quantize(Decimal('0.000001')), None
+
+
+def precision_gps(brute):
+    """AVIS7 — (int|None, message|None) : précision GPS facultative, en mètres
+    entiers positifs (arrondie)."""
+    from decimal import Decimal, InvalidOperation
+
+    if brute in (None, ''):
+        return None, None
+    if isinstance(brute, bool):
+        return None, 'Précision GPS invalide (mètres attendus).'
+    try:
+        valeur = Decimal(str(brute))
+    except (InvalidOperation, ValueError, TypeError):
+        return None, 'Précision GPS invalide (mètres attendus).'
+    if not valeur.is_finite() or valeur < 0 or valeur > 100000:
+        return None, 'Précision GPS hors amplitude (0 à 100 000 m).'
+    return int(valeur.to_integral_value()), None
+
+
+def pointer_depart(visite):
+    """Pointe le DÉPART vers le site : horodatage SERVEUR, idempotent (un
+    second pointage ne repousse jamais le jalon)."""
+    from django.utils import timezone
+
+    if visite.en_route_le is None:
+        visite.en_route_le = timezone.now()
+        visite.save(update_fields=['en_route_le'])
+    return visite
+
+
+def pointer_arrivee(visite, lat=None, lng=None, precision=None):
+    """Pointe l'ARRIVÉE (horodatage serveur, idempotent) ; la position
+    (déjà validée par ``coordonnee_gps``/``precision_gps``) n'est posée
+    qu'une fois (AVIS7). La visite passe « en cours »."""
+    from django.utils import timezone
+
+    champs = []
+    if visite.arrivee_le is None:
+        visite.arrivee_le = timezone.now()
+        champs.append('arrivee_le')
+    if lat is not None and lng is not None and visite.arrivee_lat is None:
+        visite.arrivee_lat, visite.arrivee_lng = lat, lng
+        visite.arrivee_precision_m = precision
+        champs += ['arrivee_lat', 'arrivee_lng', 'arrivee_precision_m']
+    if champs:
+        visite.save(update_fields=champs)
+    marquer_en_cours(visite)
+    return visite
+
+
+def poser_retour_terrain(visite, texte):
+    """POSE le texte « Retour terrain » (last-write-wins)."""
+    visite.retour_terrain = texte
+    visite.save(update_fields=['retour_terrain', 'updated_at'])
+    return visite
+
+
+def message_terminer_incomplet(manquants):
+    return ('La visite ne peut pas être terminée : '
+            f'{len(manquants)} élément(s) manquent encore.')
+
+
+def terminer_visite(visite, user):
+    """« Terminer » (garde de complétude SERVEUR). Renvoie
+    ``(visite, manquants)`` : ``manquants`` non vide = rien n'est écrit.
+
+    IDEMPOTENT (revue Fable 15/09) : une visite DÉJÀ terminée est rendue telle
+    quelle, sans rien ré-émettre (note chatter, notifications, débrief)."""
+    from django.utils import timezone
+
+    from . import selectors
+    from .models import VisiteTerrain
+
+    if visite.statut == VisiteTerrain.Statut.TERMINEE:
+        return visite, []
+    manquants = selectors.visite_terrain_manquants(visite)
+    if manquants:
+        return None, manquants
+    # ACVI61 — après un renvoi le lead a déjà eu son retour : le bureau
+    # d'études est re-prévenu, le lead reçoit UNE note et rien d'autre.
+    reprise = visite.statut == VisiteTerrain.Statut.A_REFAIRE
+    visite.statut = VisiteTerrain.Statut.TERMINEE
+    visite.date_realisee = timezone.now()
+    visite.save(update_fields=['statut', 'date_realisee'])
+    # AVIS5 (D-VIS-2) — rendez-vous d'agenda EFFECTUÉ, lead « visite effectuée ».
+    synchroniser_rdv(visite, user)
+    # VISITE-CADENCE — la note fixe horodate le geste ; l'ÉVÉNEMENT emporte le
+    # RETOUR TERRAIN (et déclenche le rappel « sous 24-48 h » au responsable).
+    if not reprise:
+        journaliser_visite(visite, user, 'terminee')
+    emettre_visite_terminee(visite, user, reprise=reprise)
+    # …et le bureau d'études apprend qu'une visite attend son feu vert.
+    notifier_valideurs_visite(visite, acteur=user)
+    return visite, []
+
+
+#: Gestes réservés à l'ASSIGNÉ (comme en ligne : ``_refus_si_pas_l_assigne``).
+GESTES_ASSIGNE_SEUL = ('demarrer_route', 'arriver', 'qualification')
+GESTES_HORS_LIGNE = GESTES_ASSIGNE_SEUL + ('retour_terrain', 'terminer')
+
+
+def appliquer_geste_hors_ligne(company, user, visite_id, geste, donnees=None):
+    """Rejeu HORS LIGNE d'un geste de fin de visite — ``(resultat, motif)``.
+
+    La porte que ``apps.offlinesync`` appelle (jamais les modèles de cette
+    app). Refait, dans l'ordre, les gardes de la route en ligne — une file
+    hors ligne n'est jamais un raccourci de permission :
+
+    1. la SOCIÉTÉ et la PORTÉE (``selectors.visites_visibles``, celle du
+       viewset) : hors portée = indiscernable d'un id inconnu ;
+    2. ``visites_modifier`` (le code des quatre actions en ligne) ;
+    3. le gel VT3 (validée / annulée) ;
+    4. l'ASSIGNÉ seul pour les jalons et la qualification ;
+    5. ALEA7 : qualification et retour terrain d'une visite terminée refusés.
+
+    ``motif`` : message FR prêt à afficher, ``None`` en cas de succès. Les
+    gestes sont idempotents (jalons non repoussés, Terminer déjà fait rendu
+    tel quel, qualification et texte POSÉS)."""
+    from core.permissions import _user_has_or_legacy
+
+    from . import selectors
+    from .models import VisiteTerrain
+
+    donnees = donnees if isinstance(donnees, dict) else {}
+    if geste not in GESTES_HORS_LIGNE:
+        return None, f'Geste de visite inconnu : {geste}.'
+    if isinstance(visite_id, bool) or not str(visite_id or '').isdigit():
+        return None, 'Visite inconnue.'
+    visite = selectors.visites_visibles(
+        user, base=VisiteTerrain.objects.filter(company=company)).filter(
+        pk=int(visite_id)).first()
+    if visite is None:
+        return None, 'Visite inconnue.'
+    if not _user_has_or_legacy(user, 'visites_modifier'):
+        return None, 'Droit manquant (visites_modifier) : geste non enregistré.'
+    if not visite.modifiable:
+        return None, visite.raison_lecture_seule
+    if (geste in GESTES_ASSIGNE_SEUL
+            and visite.commercial_id != getattr(user, 'id', None)):
+        return None, ('Seul le commercial assigné à cette visite peut '
+                      'pointer sa progression sur le terrain.')
+
+    if geste == 'demarrer_route':
+        pointer_depart(visite)
+    elif geste == 'arriver':
+        gps = donnees.get('gps') if isinstance(donnees.get('gps'), dict) else {}
+        lat, message = coordonnee_gps(gps.get('lat'), LIMITE_LAT)
+        lng, message_lng = coordonnee_gps(gps.get('lng'), LIMITE_LNG)
+        precision, message_precision = precision_gps(gps.get('precision_m'))
+        message = message or message_lng or message_precision
+        if message:
+            return None, message
+        pointer_arrivee(visite, lat, lng, precision)
+    elif geste == 'qualification':
+        if refus_transition(visite, 'qualification') is not None:
+            return None, _MESSAGE_TERMINEE
+        visite, erreurs = enregistrer_qualification(
+            visite, donnees.get('qualification'))
+        if erreurs:
+            return None, ' '.join(
+                ' '.join(m) if isinstance(m, (list, tuple)) else str(m)
+                for m in erreurs.values())
+    elif geste == 'retour_terrain':
+        texte = donnees.get('retour_terrain')
+        texte = '' if texte is None else texte
+        if not isinstance(texte, str):
+            return None, 'Le retour terrain doit être un texte.'
+        if (texte != (visite.retour_terrain or '')
+                and refus_transition(visite, 'notes') is not None):
+            return None, _MESSAGE_TERMINEE
+        poser_retour_terrain(visite, texte)
+    else:  # terminer
+        visite, manquants = terminer_visite(visite, user)
+        if manquants:
+            return None, message_terminer_incomplet(manquants)
+    return {'visite': visite.id, 'geste': geste, 'statut': visite.statut}, None
+
+
 def visite_en_attente(lead):
     """SUIVI E5 — LE rendez-vous encore EN ATTENTE du lead : une visite au
     statut BROUILLON, jamais commencée (ni départ ni arrivée pointés), avec

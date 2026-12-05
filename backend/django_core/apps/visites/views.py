@@ -21,8 +21,6 @@ Deux règles de la maison sont câblées ici :
   d'une mesure, jamais si sa valeur est « suffisante ». Aucun seuil technique
   n'existe dans ce module.
 """
-from decimal import Decimal, InvalidOperation
-
 from django.utils import timezone
 from drf_spectacular.utils import (
     OpenApiParameter, OpenApiResponse, extend_schema, inline_serializer)
@@ -62,7 +60,7 @@ CODE_ACTION_NON_DECLAREE = 'visites_action_non_declaree'
 
 #: ERR-ENF11-FUZZ-VISITES — amplitude GPS de la prise de vue (colonnes
 #: ``numeric(9,6)`` : au-delà, l'écriture levait une erreur SQL).
-LIMITE_LAT, LIMITE_LNG = 90, 180
+LIMITE_LAT, LIMITE_LNG = services.LIMITE_LAT, services.LIMITE_LNG  # AVIS32
 
 
 def _erreur(champ, message, code=status.HTTP_400_BAD_REQUEST):
@@ -788,9 +786,7 @@ class VisiteTerrainViewSet(CompanyScopedModelViewSet):
             visite)
         if refus is not None:
             return refus
-        if visite.en_route_le is None:
-            visite.en_route_le = timezone.now()
-            visite.save(update_fields=['en_route_le'])
+        services.pointer_depart(visite)  # AVIS32 — même geste hors ligne
         return self._agregat(visite)
 
     @extend_schema(
@@ -836,17 +832,8 @@ class VisiteTerrainViewSet(CompanyScopedModelViewSet):
         precision, message = _precision_gps(corps.get('precision_m'))
         if message:
             return _erreur('precision_m', message)
-        champs = []
-        if visite.arrivee_le is None:
-            visite.arrivee_le = timezone.now()
-            champs.append('arrivee_le')
-        if lat is not None and lng is not None and visite.arrivee_lat is None:
-            visite.arrivee_lat, visite.arrivee_lng = lat, lng
-            visite.arrivee_precision_m = precision
-            champs += ['arrivee_lat', 'arrivee_lng', 'arrivee_precision_m']
-        if champs:
-            visite.save(update_fields=champs)
-        _marquer_en_cours(visite)
+        # AVIS32 — même geste que le rejeu hors ligne (``visite.jalon``).
+        services.pointer_arrivee(visite, lat, lng, precision)
         return self._agregat(visite)
 
     # ── VISITE-CADENCE — la QUALIFICATION de fin de visite ───────────────────
@@ -898,40 +885,17 @@ class VisiteTerrainViewSet(CompanyScopedModelViewSet):
         refus = self._refus_si_gelee(visite)
         if refus is not None:
             return refus
-        # IDEMPOTENT (revue Fable 15/09) : une visite DÉJÀ terminée renvoie
-        # l'agrégat tel quel, sans rien ré-émettre — un double clic ou un
-        # retry réseau dupliquait la note chatter, les notifications
-        # (responsable + valideurs) et ré-avançait le débrief.
-        if visite.statut == VisiteTerrain.Statut.TERMINEE:
-            return self._agregat(visite)
-        manquants = selectors.visite_terrain_manquants(visite)
+        # AVIS32 — LE geste « terminer » (garde de complétude, idempotence,
+        # effets) vit dans le service, partagé avec le rejeu hors ligne.
+        terminee, manquants = services.terminer_visite(visite, request.user)
         if manquants:
             # ERR-ENF11-FUZZ-VISITES — la requête est bien formée, c'est
             # l'ÉTAT de la visite (complétude) qui empêche : 409, même corps.
-            message = ('La visite ne peut pas être terminée : '
-                       f'{len(manquants)} élément(s) manquent encore.')
+            message = services.message_terminer_incomplet(manquants)
             return Response({'manquants': manquants, 'message': message,
                              'detail': message},
                             status=status.HTTP_409_CONFLICT)
-        # ACVI61 — après un renvoi le lead a déjà eu son retour : le bureau
-        # d'études est re-prévenu, le lead reçoit UNE note et rien d'autre.
-        reprise = visite.statut == VisiteTerrain.Statut.A_REFAIRE
-        visite.statut = VisiteTerrain.Statut.TERMINEE
-        visite.date_realisee = timezone.now()
-        visite.save(update_fields=['statut', 'date_realisee'])
-        # AVIS5 (D-VIS-2) — rendez-vous d'agenda EFFECTUÉ, lead « visite effectuée ».
-        services.synchroniser_rdv(visite, request.user)
-        # VISITE-CADENCE — la note fixe historique reste (elle horodate le
-        # geste) ; l'ÉVÉNEMENT, lui, emporte le RETOUR TERRAIN (texte libre +
-        # commentaires de photos), que le CRM inscrit dans l'historique du
-        # lead et qui déclenche le rappel « sous 24-48 h » au responsable.
-        if not reprise:
-            services.journaliser_visite(visite, request.user, 'terminee')
-        services.emettre_visite_terminee(visite, request.user, reprise=reprise)
-        # …et le bureau d'études apprend qu'une visite attend son feu vert :
-        # avant, personne n'était prévenu et le dossier pouvait dormir.
-        services.notifier_valideurs_visite(visite, acteur=request.user)
-        return self._agregat(visite)
+        return self._agregat(terminee)
 
     # ── VT3 — Feu vert du bureau d'études ────────────────────────────────────
 
@@ -1178,34 +1142,10 @@ class VisiteTerrainViewSet(CompanyScopedModelViewSet):
                         status=status.HTTP_201_CREATED)
 
 
-def _coordonnee(brute, limite):
-    """(Decimal|None, message|None) — une coordonnée GPS optionnelle, dans
-    ±``limite`` (le schéma publie ces bornes) et arrondie à la colonne."""
-    if brute in (None, ''):
-        return None, None
-    try:
-        valeur = Decimal(str(brute))
-    except (InvalidOperation, ValueError, TypeError):
-        return None, 'Coordonnée GPS invalide.'
-    if not valeur.is_finite() or abs(valeur) > limite:
-        return None, 'Coordonnée GPS hors amplitude.'
-    return valeur.quantize(Decimal('0.000001')), None
-
-
-def _precision_gps(brute):
-    """AVIS7 — (int|None, message|None) : précision GPS facultative, en mètres
-    entiers positifs (arrondie)."""
-    if brute in (None, ''):
-        return None, None
-    if isinstance(brute, bool):
-        return None, 'Précision GPS invalide (mètres attendus).'
-    try:
-        valeur = Decimal(str(brute))
-    except (InvalidOperation, ValueError, TypeError):
-        return None, 'Précision GPS invalide (mètres attendus).'
-    if not valeur.is_finite() or valeur < 0 or valeur > 100000:
-        return None, 'Précision GPS hors amplitude (0 à 100 000 m).'
-    return int(valeur.to_integral_value()), None
+#: AVIS32 — validateurs GPS déplacés dans le service (partagés avec le rejeu
+#: hors ligne du jalon « arriver ») ; alias gardés pour la prise de vue.
+_coordonnee = services.coordonnee_gps
+_precision_gps = services.precision_gps
 
 
 #: VTA10 — alias du service (source unique, partagée avec le rejeu hors-ligne).

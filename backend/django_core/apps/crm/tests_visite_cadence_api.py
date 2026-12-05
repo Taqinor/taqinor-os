@@ -251,6 +251,61 @@ class PlanifierVisiteApiTests(VisiteApiBase):
         self.assertEqual(reponse.status_code, 403, reponse.status_code)
         self.assertEqual(VisiteTerrain.objects.count(), 0)
 
+    # ── AVIS33 — créneau (heure + durée) et conflit du technicien ──────────
+    def _planifier(self, **corps):
+        with frozen(MAINTENANT):
+            return self.api.post(self._url(self.URL), {
+                'date_prevue': DEMAIN.isoformat(),
+                'commercial': self.commerciale.id, **corps}, format='json')
+
+    def _visite_existante(self, heure, duree=60):
+        autre = Lead.objects.create(company=self.company, nom='Alaoui',
+                                    prenom='Sara')
+        return VisiteTerrain.objects.create(
+            company=self.company, lead=autre, commercial=self.commerciale,
+            statut=VisiteTerrain.Statut.BROUILLON, date_prevue=DEMAIN,
+            heure_debut=heure, duree_minutes=duree, gabarit='toiture')
+
+    def test_avis33_creneau_pose_et_conflit_servi(self):
+        existante = self._visite_existante(datetime.time(9, 30))
+        reponse = self._planifier(heure_debut='10:00', duree_minutes=45)
+        self.assertEqual(reponse.status_code, 201, reponse.data)
+        visite = VisiteTerrain.objects.get(pk=reponse.data['visite']['id'])
+        self.assertEqual(visite.heure_debut, datetime.time(10, 0))
+        self.assertEqual(visite.duree_minutes, 45)
+        conflits = reponse.data['conflits']
+        self.assertEqual([c['id'] for c in conflits], [existante.id])
+        self.assertEqual(sorted(conflits[0]),
+                         ['debut', 'fin', 'id', 'lead_nom'])
+        self.assertEqual(conflits[0]['lead_nom'], 'Sara Alaoui')
+
+    def test_avis33_sans_heure_aucun_conflit_et_duree_du_gabarit(self):
+        self._visite_existante(datetime.time(9, 30))
+        reponse = self._planifier()
+        self.assertEqual(reponse.status_code, 201, reponse.data)
+        self.assertEqual(reponse.data['conflits'], [])
+        visite = VisiteTerrain.objects.get(pk=reponse.data['visite']['id'])
+        self.assertIsNone(visite.heure_debut)
+        self.assertEqual(visite.duree_minutes, 60)
+
+    def test_avis33_creneau_contigu_sans_conflit(self):
+        self._visite_existante(datetime.time(9, 30))
+        reponse = self._planifier(heure_debut='10:30')
+        self.assertEqual(reponse.status_code, 201, reponse.data)
+        self.assertEqual(reponse.data['conflits'], [])
+
+    def test_avis33_heure_ou_duree_illisible_nomme_son_champ(self):
+        for corps, champ in (({'heure_debut': '25h'}, 'heure_debut'),
+                             ({'heure_debut': ['x']}, 'heure_debut'),
+                             ({'heure_debut': '10:00', 'duree_minutes': 'abc'},
+                              'duree_minutes'),
+                             ({'heure_debut': '10:00', 'duree_minutes': 900},
+                              'duree_minutes')):
+            reponse = self._planifier(**corps)
+            self.assertEqual(reponse.status_code, 400, reponse.content)
+            self.assertIn(champ, reponse.data)
+        self.assertEqual(VisiteTerrain.objects.count(), 0)
+
     def test_fuzz_1176_commercial_ou_textes_mal_formes_400(self):
         """api-fuzz PR #1176 — ``commercial: {}`` levait dans le filtre
         (« Field 'id' expected a number », 500) ; ``notes`` non texte et un

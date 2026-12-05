@@ -329,6 +329,10 @@ def rediriger_date_visite(lead, user, date):
             raise ValidationError({'visite_prevue_le': [
                 m for messages in erreurs.values() for m in messages]})
     lead.refresh_from_db(fields=['visite_prevue_le', 'saisies_humaines'])
+    # AVIS34 — la date vient d'être écrite ET journalisée par la visite
+    # (``_ecrire_date_visite``) : le PATCH qui suit (``log_changes``) ne
+    # l'écrit pas une seconde fois au chatter.
+    lead._champs_deja_journalises = {'visite_prevue_le'}
 
 
 # ── VX245(b) — confirmation WhatsApp POST-RDV (aperçu date/heure + .ics) ────
