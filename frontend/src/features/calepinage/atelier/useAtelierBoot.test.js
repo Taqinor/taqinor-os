@@ -231,6 +231,12 @@ describe('T4-X2-006 — la production simulée fraîche de la pose (useSimulatio
     expect(chiffrageAvecSimulation(sansLead, 27197)).toEqual({ ...sansLead, simulation: { p50_kwh: 27197, a_jour: true } })
     expect(chiffrageAvecSimulation(null, 27197)).toEqual({ simulation: { p50_kwh: 27197, a_jour: true } })
     expect(chiffrageAvecSimulation(sansLead, null)).toBe(sansLead)
+    // ACAL1612 — la durée servie accompagne la simulation fraîche, telle quelle ; sans simulation fraîche, rien.
+    const { dureeFraiche } = await import('./simulationFraiche')
+    const frais = { simule: true, simulation_perimee: false, production: { total: { p50_kwh: 27197 }, projection: [{ annee: 1, p50_kwh: 27197, x: 1 }, { annee: 25, p50_kwh: 22000 }], duree_de_vie: { motif_omission: '' } } }
+    expect(dureeFraiche(frais)).toEqual({ projection: [{ annee: 1, p50_kwh: 27197 }, { annee: 25, p50_kwh: 22000 }], motif_omission: '' })
+    expect(dureeFraiche({ ...frais, simulation_perimee: true })).toBeNull()
+    expect(chiffrageAvecSimulation(sansLead, 27197, dureeFraiche(frais)).simulation.duree.projection).toHaveLength(2)
   })
 })
 

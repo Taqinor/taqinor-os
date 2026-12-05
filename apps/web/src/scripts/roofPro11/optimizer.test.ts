@@ -1111,10 +1111,10 @@ describe('ACAL777 — factureCarteDe / lireFactureSaisie', () => {
     const doc = new JSDOM('<!doctype html><body><dd id="rp9-reco-kwc"></dd><dd id="rp9-reco-prod"></dd><dl><dd id="rp9-reco-savings"></dd></dl>'
       + '<dd id="rp9-reco-cover"></dd><p id="rp9-reco-band"></p><p id="rp9-reco-why"></p></body>').window.document;
     g.document = doc;
-    const lancer = (factureServie: number | null, erp = false) => {
+    const lancer = (factureServie: number | null, erp = false, chiffrage: unknown = null) => {
       const ctx = {
         closed: true, vertices: rectRing(10, 8), roofType: 'pitched', pitchDeg: 25, facingAzimuthDeg: 200, centroidLat: 33.5,
-        areas: [], activeAreaId: null, opts: erp ? { chiffrage: null } : {}, neededAuto: true, neededPanels: 0, pinned: new Set(),
+        areas: [], activeAreaId: null, opts: erp ? { chiffrage } : {}, neededAuto: true, neededPanels: 0, pinned: new Set(),
         pitchedYieldCache: new Map(), pitchedLocks: {}, overhangM: 0, documentRelu: null, batiments: [], environment: [], shadeObstructions: [], obstacles: [],
         activeArea: () => null, dom: {}, centroid: [-7, 33],
       } as unknown as Ctx;
@@ -1137,6 +1137,11 @@ describe('ACAL777 — factureCarteDe / lireFactureSaisie', () => {
       const erpAvec = lancer(1350, true);
       expect(erpAvec('rp9-reco-cover')).toBe('—');
       expect(erpAvec('rp9-reco-why')).not.toContain('Facture inconnue');
+      // Case « Production » : une simulation À JOUR est lue (comme le Total et la bande), plus « au prochain enregistrement ».
+      expect(erpAvec('rp9-reco-prod')).toBe('production au prochain enregistrement');
+      const erpSimule = lancer(1350, true, { simulation: { p50_kwh: 5131, a_jour: true } });
+      expect(erpSimule('rp9-reco-prod')).toBe(`${(5131).toLocaleString('fr-FR')} kWh/an · simulation`);
+      expect(lancer(1350, true, { simulation: { p50_kwh: 5131, a_jour: false } })('rp9-reco-prod')).toBe('production au prochain enregistrement');
     } finally { g.document = avant; }
   });
   it('lireFactureSaisie : espaces et virgule décimale lus, vide ou illisible = 0', () => {
@@ -1363,8 +1368,8 @@ describe('R2-16/17 — carte de résultat : production, bande, estimation, pose 
       const bande = s.t('rp9-reco-band');
       expect(bande).toContain(`(${fmtMad(7420)}/an).`);
       expect(bande.match(MAD)).toHaveLength(1);
-      expect(bande).not.toContain('Année 25'); // ACAL1612 — la fiche ne porte pas sa dégradation : omise avec sa raison
-      expect(bande).toContain('la fiche du module ne porte pas sa dégradation');
+      expect(bande).not.toContain('Année 25'); // ACAL1612 — aucune durée servie à ce stade : omise, sans taux ni accusation de la fiche
+      expect(bande).toContain('Dans la durée : non estimée dans l’atelier.');
       expect(n.t('rp9-reco-band')).toContain(`Année 1 ~${fmt(12345)} kWh/an.`); // ACAL2022 — économie non servie : aucun montant estimé
       expect(n.t('rp9-reco-band')).not.toMatch(MAD);
       expect(n.t('rp9-reco-band')).not.toMatch(/%\/an/);
