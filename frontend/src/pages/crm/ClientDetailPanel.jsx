@@ -251,7 +251,8 @@ export default function ClientDetailPanel({ client, onClose, onNewDevis, onChang
             </TabsContent>
           </Tabs>
         </div>
-        <div className="modal-footer">
+        {/* AVIS335 (T2) — retour à la ligne : sans lui, les cinq boutons élargissent la modale (512 → ~621 px). */}
+        <div className="modal-footer flex-wrap">
           {/* WR9/FG26 — export d'accès du sujet + anonymisation (gatés rôle). */}
           <ClientRgpdActions
             client={client}
