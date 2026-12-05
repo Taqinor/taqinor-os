@@ -56,6 +56,13 @@ function SlotTile({ visiteId, slot, onChanged }) {
   const [envois, setEnvois] = useState([])
   const compteur = useRef(0)
   const { confirmDelete } = useConfirmDialog()
+  // AVIS24 — calque « avant » : dernière photo servie de l'emplacement, et
+  // seulement quand la caméra en direct existe sur l'appareil.
+  const [calqueVisible, setCalqueVisible] = useState(true)
+  const derniere = slot.photos.length ? slot.photos[slot.photos.length - 1] : null
+  const cameraDirecte = typeof navigator !== 'undefined'
+    && typeof navigator.mediaDevices?.getUserMedia === 'function'
+  const calque = derniere?.url && cameraDirecte ? derniere : null
 
   const majEnvoi = (cle, patch) => setEnvois((liste) => liste.map(
     (e) => (e.cle === cle ? { ...e, ...patch } : e)))
@@ -171,12 +178,38 @@ function SlotTile({ visiteId, slot, onChanged }) {
 
       {ouvert ? (
         <div className="mt-2">
-          <CameraCapture
-            multiple
-            filename={`${slot.code}.jpg`}
-            onCapture={capturer}
-            onClose={() => setOuvert(false)}
-          />
+          {/* AVIS24 — photo avant / après : la DERNIÈRE photo de l'emplacement
+              en calque transparent au-dessus du flux caméra (même cadrage).
+              L'agrégat ne sert pas les photos d'une visite précédente du lead :
+              on n'en invente aucune, on prend celle de l'emplacement. Calque
+              seulement avec la caméra en direct (le repli fichier n'a pas de
+              flux à recouvrir), jamais cliquable, masquable. */}
+          <div className="relative">
+            <CameraCapture
+              multiple
+              filename={`${slot.code}.jpg`}
+              onCapture={capturer}
+              onClose={() => setOuvert(false)}
+            />
+            {calque && calqueVisible && (
+              <img
+                src={calque.url}
+                alt=""
+                aria-hidden="true"
+                data-testid="calque-photo-precedente"
+                className="pointer-events-none absolute inset-x-0 top-0 aspect-video w-full rounded-xl object-cover opacity-40"
+              />
+            )}
+          </div>
+          {calque && (
+            <Button
+              type="button" variant="outline" className="mt-2 min-h-12"
+              aria-pressed={calqueVisible}
+              onClick={() => setCalqueVisible((v) => !v)}
+            >
+              {calqueVisible ? 'Masquer la photo précédente' : 'Afficher la photo précédente'}
+            </Button>
+          )}
         </div>
       ) : (
         <Button

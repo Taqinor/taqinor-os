@@ -4,7 +4,7 @@
 // incomplète, et le panneau devis n'affiche jamais `prix_achat`. Le fixture
 // ci-dessous copie la forme du contrat committé
 // `apps/crm/contract_samples/visite_terrain.json` (PACT10).
-import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
@@ -1038,5 +1038,67 @@ describe('VisiteWizardPage — AVIS22 (visite guidée)', () => {
     await user.click(screen.getByRole('button', { name: 'Modifier — Tableau électrique' }))
     expect(screen.queryByTestId('visite-verifier')).not.toBeInTheDocument()
     expect(screen.getByRole('tab', { name: 'Tableau électrique' })).toHaveAttribute('aria-selected', 'true')
+  })
+})
+
+/* AVIS24 — photo avant / après : la dernière photo de l'emplacement en calque
+   transparent au-dessus de la caméra en direct. L'agrégat ne sert aucune photo
+   d'une visite précédente du lead : le calque vient de l'emplacement lui-même,
+   rien d'inventé quand il est vide. */
+describe('VisiteWizardPage — AVIS24 (calque photo précédente)', () => {
+  const avecCamera = () => Object.defineProperty(navigator, 'mediaDevices', {
+    configurable: true,
+    value: {
+      getUserMedia: vi.fn(() => Promise.reject(Object.assign(new Error('refus'), { name: 'NotAllowedError' }))),
+    },
+  })
+  beforeEach(() => {
+    getVisite.mockResolvedValue({ data: VISITE_INCOMPLETE })
+    avecCamera()
+  })
+  afterEach(() => { delete navigator.mediaDevices })
+
+  it('emplacement déjà photographié : la dernière photo en calque transparent, non cliquable', async () => {
+    const user = userEvent.setup()
+    withProviders()
+    const tuile = await screen.findByTestId('visite-slot-toiture_vue_generale')
+    await user.click(within(tuile).getByRole('button', { name: 'Ajouter une photo' }))
+    const calque = within(tuile).getByTestId('calque-photo-precedente')
+    expect(calque).toHaveAttribute('src', '/media/toit-1.jpg')
+    expect(calque.className).toContain('opacity-40')
+    expect(calque.className).toContain('pointer-events-none')
+  })
+
+  it('« Masquer la photo précédente » retire le calque, « Afficher » le remet', async () => {
+    const user = userEvent.setup()
+    withProviders()
+    const tuile = await screen.findByTestId('visite-slot-toiture_vue_generale')
+    await user.click(within(tuile).getByRole('button', { name: 'Ajouter une photo' }))
+    const bouton = within(tuile).getByRole('button', { name: 'Masquer la photo précédente' })
+    expect(bouton).toHaveAttribute('aria-pressed', 'true')
+    expect(bouton.className).toContain('min-h-12')
+    await user.click(bouton)
+    expect(within(tuile).queryByTestId('calque-photo-precedente')).not.toBeInTheDocument()
+    await user.click(within(tuile).getByRole('button', { name: 'Afficher la photo précédente' }))
+    expect(within(tuile).getByTestId('calque-photo-precedente')).toBeInTheDocument()
+  })
+
+  it('emplacement sans photo : aucun calque, aucun bouton (rien d’inventé)', async () => {
+    const user = userEvent.setup()
+    withProviders()
+    const tuile = await screen.findByTestId('visite-slot-tableau_ouvert')
+    await user.click(within(tuile).getByRole('button', { name: 'Ajouter une photo' }))
+    expect(within(tuile).queryByTestId('calque-photo-precedente')).not.toBeInTheDocument()
+    expect(within(tuile).queryByRole('button', { name: /photo précédente/ })).not.toBeInTheDocument()
+  })
+
+  it('sans caméra en direct (repli fichier) : pas de calque', async () => {
+    delete navigator.mediaDevices
+    const user = userEvent.setup()
+    withProviders()
+    const tuile = await screen.findByTestId('visite-slot-toiture_vue_generale')
+    await user.click(within(tuile).getByRole('button', { name: 'Ajouter une photo' }))
+    expect(within(tuile).getByTestId('camera-file-fallback')).toBeInTheDocument()
+    expect(within(tuile).queryByTestId('calque-photo-precedente')).not.toBeInTheDocument()
   })
 })
