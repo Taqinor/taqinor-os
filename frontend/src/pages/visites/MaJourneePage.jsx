@@ -17,7 +17,7 @@
 // (7 jours, créneaux) à côté d'« Aujourd'hui », chargée au premier choix.
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Navigation, MapPin, Play } from 'lucide-react'
+import { Navigation, MapPin, Play, Clock, Truck, CircleDot, CheckCircle2 } from 'lucide-react'
 import visitesApi from '../../api/visitesApi'
 import PageHeader from '../../components/layout/PageHeader'
 import { Button, Card, Badge, Spinner, EmptyState } from '../../ui'
@@ -25,7 +25,7 @@ import { toast } from '../../ui/confirm'
 import MessageVisiteDialog from '../../features/crm/relances/MessageVisiteDialog'
 import { lireToutesLesPages } from '../../utils/fetchAllPages'
 import {
-  STATUT_VISITE_LABEL, geoUrl, mapsUrl, heureServeur, libelleCreneau, etapeTerrain,
+  STATUT_VISITE_LABEL, geoUrl, heureServeur, libelleCreneau, etapeTerrain,
   trierParHeure, joursDeLaSemaine, libelleJour, finCreneau,
 } from './visiteHelpers'
 import {
@@ -70,6 +70,36 @@ function jourEnFrancais(iso) {
   if (!m) return String(iso ?? '')
   return new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])))
     .toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })
+}
+
+// AVIS323 — libellé d'état du technicien (jamais « Brouillon ») : « Prévue »,
+// « En route depuis HH:MM » (heure SERVEUR), « En cours », puis les statuts clos.
+const CLOS = ['terminee', 'validee', 'annulee']
+function etatVisite(v) {
+  if (v.statut === 'brouillon') {
+    const h = heureServeur(v.en_route_le)
+    if (v.en_route_le) return { cle: 'route', texte: h ? `En route depuis ${h}` : 'En route', Icone: Truck, teinte: 'bg-warning/10 text-warning' }
+    return { cle: 'prevue', texte: 'Prévue', Icone: Clock, teinte: 'bg-muted text-foreground' }
+  }
+  if (v.statut === 'en_cours') return { cle: 'cours', texte: 'En cours', Icone: CircleDot, teinte: 'bg-primary/10 text-foreground' }
+  return {
+    cle: 'clos',
+    texte: STATUT_VISITE_LABEL[v.statut] ?? v.statut,
+    Icone: CheckCircle2,
+    teinte: 'bg-success/10 text-success',
+  }
+}
+
+const TYPE_VISITE = {
+  toiture: 'Résidentiel · toiture',
+  point_eau: 'Agricole · pompage',
+  ci: 'Commercial · site professionnel',
+}
+
+// AVIS323 — « N/M points » servis ; repli sur les manquants si non servis.
+function avancement(v) {
+  if (v.points_total != null && v.points_faits != null) return `${v.points_faits}/${v.points_total} points`
+  return `${v.manquants_count ?? 0} manquant(s)`
 }
 
 function heureDe(v) {
@@ -181,7 +211,13 @@ export default function MaJourneePage() {
     }
   }
 
-  const visites = trierParHeure(journee?.visites ?? [])
+  // AVIS323 — les visites faites passent en fin de liste (ordre horaire gardé).
+  const triees = trierParHeure(journee?.visites ?? [])
+  const visites = [
+    ...triees.filter((v) => !CLOS.includes(v.statut)),
+    ...triees.filter((v) => CLOS.includes(v.statut)),
+  ]
+  const prochaineId = visites.find((v) => !CLOS.includes(v.statut))?.id
   const enRetard = journee?.en_retard_count ?? 0
   const etapeDe = (v) => etapeTerrain(v, jalonsLocaux[v.id] || {}, { parHorodatage: true })
   // AVIS23 — la visite déjà commencée (arrivé) : reprise en UN geste.
@@ -254,20 +290,31 @@ export default function MaJourneePage() {
             <ul className="space-y-3">
               {visites.map((v) => {
                 const geo = geoUrl(v.gps_lat, v.gps_lng, v.lead_nom)
-                const maps = mapsUrl(v.gps_lat, v.gps_lng)
                 const heureRoute = heureServeur(v.en_route_le)
                 const heureArrivee = heureServeur(v.arrivee_le)
                 const local = jalonsLocaux[v.id] || {}
                 const etape = etapeDe(v)
+                const etat = etatVisite(v)
+                const fait = CLOS.includes(v.statut)
+                const prochaine = v.id === prochaineId
+                const grand = prochaine ? 'min-h-14' : 'min-h-12'
                 return (
                   <li key={v.id}>
-                    <Card className="space-y-3 p-3" data-testid={`journee-visite-${v.id}`}>
+                    <Card className={`space-y-3 p-3 ${fait ? 'opacity-70' : ''}`} data-testid={`journee-visite-${v.id}`}>
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
                           <p className="truncate text-sm font-medium">{v.lead_nom}</p>
                           <p className="text-xs text-muted-foreground">
-                            {v.date_prevue ? `${libelleCreneau(v)} · ` : ''}
-                            {STATUT_VISITE_LABEL[v.statut] ?? v.statut}
+                            {v.date_prevue ? `${libelleCreneau(v)}` : ''}
+                          </p>
+                          <p className="mt-1 flex flex-wrap items-center gap-2 text-xs">
+                            <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 ${etat.teinte}`}>
+                              <etat.Icone size={13} strokeWidth={1.75} aria-hidden="true" />
+                              {etat.texte}
+                            </span>
+                            {TYPE_VISITE[v.gabarit] && (
+                              <span className="text-muted-foreground">{TYPE_VISITE[v.gabarit]}</span>
+                            )}
                           </p>
                           {(v.ville || v.adresse) && (
                             <p className="mt-1 flex items-start gap-1 text-xs text-muted-foreground">
@@ -279,11 +326,11 @@ export default function MaJourneePage() {
                           )}
                         </div>
                         <Badge tone={v.complet ? 'success' : 'neutral'} className="shrink-0">
-                          {v.complet ? 'Complète' : `${v.manquants_count ?? 0} manquant(s)`}
+                          {v.complet ? 'Complète' : avancement(v)}
                         </Badge>
                       </div>
 
-                      {(heureRoute || heureArrivee) && (
+                      {(heureArrivee || (heureRoute && v.statut !== 'brouillon')) && (
                         <p className="text-xs text-muted-foreground">
                           {heureRoute ? `En route à ${heureRoute}` : ''}
                           {heureRoute && heureArrivee ? ' · ' : ''}
@@ -303,7 +350,8 @@ export default function MaJourneePage() {
                         {etape === 'route' && (
                           <Button
                             type="button"
-                            className="min-h-14 flex-1"
+                            variant={prochaine ? 'default' : 'outline'}
+                            className={`${grand} flex-1`}
                             disabled={enVol === v.id}
                             onClick={() => progresser(v, 'route')}
                           >
@@ -313,7 +361,8 @@ export default function MaJourneePage() {
                         {etape === 'arrivee' && (
                           <Button
                             type="button"
-                            className="min-h-14 flex-1"
+                            variant={prochaine ? 'default' : 'outline'}
+                            className={`${grand} flex-1`}
                             disabled={enVol === v.id}
                             onClick={() => progresser(v, 'arrivee')}
                           >
@@ -332,32 +381,22 @@ export default function MaJourneePage() {
                         )}
                         <Button
                           type="button"
-                          variant={etape === 'terminer' ? 'default' : 'outline'}
-                          className={`${etape === 'terminer' ? 'min-h-14' : 'min-h-12'} flex-1`}
+                          variant={prochaine && etape === 'terminer' ? 'default' : 'outline'}
+                          className={`${prochaine && etape === 'terminer' ? 'min-h-14' : 'min-h-12'} flex-1`}
                           onClick={() => navigate(`/visites/${v.id}`)}
                         >
                           Ouvrir la visite
                         </Button>
-                        {/* `geo:` d'abord (sélecteur natif d'appli de
-                            navigation), repli Google Maps sur navigateur de
-                            bureau. Aucun lien si le lead n'a pas de GPS. */}
-                        {geo && (
+                        {/* AVIS323 — UNE commande d'itinéraire : `geo:` (sélecteur
+                            natif d'appli de navigation). Aucun lien sans GPS ni
+                            sur une visite terminée. */}
+                        {geo && !fait && (
                           <a
                             href={geo}
                             className="inline-flex min-h-12 items-center gap-1 rounded-md border px-3 text-sm"
                           >
                             <Navigation size={15} strokeWidth={1.75} aria-hidden="true" />
-                            Y aller
-                          </a>
-                        )}
-                        {maps && (
-                          <a
-                            href={maps}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="inline-flex min-h-12 items-center px-2 text-sm underline"
-                          >
-                            Google Maps
+                            Itinéraire
                           </a>
                         )}
                       </div>
@@ -413,7 +452,7 @@ function SemaineVue({ base, visites, erreur, onOuvrir }) {
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm">{v.lead_nom || `Visite ${v.id}`}</span>
                         <span className="block text-xs text-muted-foreground">
-                          {[v.ville, STATUT_VISITE_LABEL[v.statut] ?? v.statut].filter(Boolean).join(' · ')}
+                          {[v.ville, etatVisite(v).texte].filter(Boolean).join(' · ')}
                         </span>
                       </span>
                     </button>
