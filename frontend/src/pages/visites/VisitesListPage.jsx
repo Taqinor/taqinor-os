@@ -11,7 +11,7 @@
 // glisser (WCAG 2.5.7) — les deux appellent la même écriture existante
 // (`PATCH /visites/visites/<id>/` : `date_prevue` + `heure_debut`).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import visitesApi from '../../api/visitesApi'
 import PageHeader from '../../components/layout/PageHeader'
 import {
@@ -358,6 +358,9 @@ export default function VisitesListPage() {
       <PageHeader title="Visites techniques" subtitle="Checklist photos/mesures guidée sur le terrain" />
 
       <div className="mb-3 flex flex-wrap gap-2">
+        <Link to="/visites/delais" className="inline-flex min-h-12 items-center rounded-md border border-border px-3 text-sm">
+          Délais et retards
+        </Link>
         <Segmented
           value={vue}
           onChange={setVue}
