@@ -44,6 +44,8 @@ import VisiteMesuresForm from './VisiteMesuresForm'
 import VisiteClientDevisPanel from './VisiteClientDevisPanel'
 import VisiteHistoriquePanel from './VisiteHistoriquePanel'
 import VisiteQualificationForm from './VisiteQualificationForm'
+import SignatureClientBloc from './SignatureClientBloc'
+import { openPdfBlob, openPdfInGesture } from '../../utils/pdfBlob'
 
 // Une tuile photo — état/motif/guide TOUJOURS tels que renvoyés par le
 // serveur, jamais reformulés ici (RÈGLE fondateur : erreurs/motifs = texte
@@ -354,6 +356,20 @@ export default function VisiteWizardPage() {
     }
   }
 
+  // AVIS31 — compte rendu PDF (sans prix) : onglet ouvert DANS le geste
+  // (Safari iOS bloque un window.open après un await), puis le blob y est livré.
+  const ouvrirCompteRendu = async () => {
+    const nomFichier = `compte-rendu-visite-${id}.pdf`
+    const enAttente = openPdfInGesture()
+    try {
+      const res = await visitesApi.getCompteRenduPdf(id)
+      if (!enAttente.deliver(res.data, nomFichier)) openPdfBlob(res.data, nomFichier)
+    } catch {
+      try { enAttente.win?.close() } catch { /* fenêtre déjà fermée */ }
+      toast.error('Compte rendu indisponible — réessayez.')
+    }
+  }
+
   if (loading) return <div className="page"><Spinner /></div>
   if (!visite) return <div className="page"><p role="alert" className="text-sm text-destructive">{erreur}</p></div>
 
@@ -426,6 +442,10 @@ export default function VisiteWizardPage() {
             )}
           </div>
         )}
+        {/* AVIS31 — le compte rendu de visite (PDF sans aucun prix). */}
+        <Button type="button" variant="outline" className="min-h-12 w-full" onClick={ouvrirCompteRendu}>
+          Compte rendu PDF
+        </Button>
       </Card>
 
       {pasAJour && (
@@ -518,6 +538,12 @@ export default function VisiteWizardPage() {
               La qualification client n’est pas enregistrée : le bureau ne saura pas ce que vous avez compris du client.
             </p>
           )}
+          {/* AVIS31 (D-VIS-4) — signature facultative : l'agrégat renvoyé
+              remplace l'état (jamais une signature seulement locale). */}
+          <SignatureClientBloc
+            visite={visite}
+            onEnregistree={(data) => { visiteRef.current = data; setVisite(data) }}
+          />
         </section>
       )}
 

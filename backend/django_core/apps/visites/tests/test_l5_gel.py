@@ -238,7 +238,9 @@ CLES_CONTEXTE = [
     'completude', 'client_panel', 'devis', 'en_route_le', 'arrivee_le',
     'qualification', 'updated_at',
     # K10 (correction nommée, 05/12/2026) — AVIS2 ajoute le créneau et les liens.
-    'heure_debut', 'duree_minutes', 'fin_prevue', 'liens']
+    'heure_debut', 'duree_minutes', 'fin_prevue', 'liens',
+    # K10 (correction nommée, 05/12/2026) — AVIS29 ajoute la signature du client.
+    'signature']
 #: Ajoutées pour le gabarit ``ci`` (même fonction, bloc ``if gabarit == 'ci'``).
 CLES_CONTEXTE_CI = ['_non_releves', 'releve_ci', 'declare']
 

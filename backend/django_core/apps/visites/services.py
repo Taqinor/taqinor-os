@@ -1474,3 +1474,86 @@ def appliquer_mesures_hors_ligne(company, user, visite_id, categorie, valeurs):
         return None, ' '.join(str(message) for message in erreurs.values())
     return {'visite': visite.id, 'categorie': categorie,
             'mesures': visite.mesures.get(categorie, {})}, None
+
+
+# ── AVIS29 (D-VIS-4) — LA SIGNATURE FACULTATIVE DU CLIENT ────────────────────
+
+#: Poids maximal d'une signature (PNG d'un tracé au doigt : quelques dizaines
+#: de Ko). Au-delà, ce n'est pas une signature : 400 nommant ``fichier``.
+SIGNATURE_MAX_OCTETS = 512 * 1024
+SIGNATURE_NOM_MAX = 120
+_PREFIXE_DATA_URL_PNG = 'data:image/png;base64,'
+_OCTETS_MAGIQUES_PNG = b'\x89PNG\r\n\x1a\n'
+_SIGNATURE_TROP_LOURDE = 'Signature trop lourde (512 Ko au plus).'
+_SIGNATURE_PAS_PNG = 'La signature doit être une image PNG.'
+
+
+def _octets_signature(fichier=None, data_url=None):
+    """(octets, None) ou (None, message FR) — un PNG borné, venu d'un champ
+    multipart ``fichier`` OU d'une ``data_url`` « data:image/png;base64,… »."""
+    import base64
+    import binascii
+
+    if fichier is not None:
+        if fichier.size > SIGNATURE_MAX_OCTETS:
+            return None, _SIGNATURE_TROP_LOURDE
+        octets = fichier.read()
+    elif data_url:
+        texte = str(data_url).strip()
+        if not texte.startswith(_PREFIXE_DATA_URL_PNG):
+            return None, _SIGNATURE_PAS_PNG
+        charge = texte[len(_PREFIXE_DATA_URL_PNG):]
+        # Base64 : 4 caractères pour 3 octets — on borne AVANT de décoder.
+        if len(charge) > (SIGNATURE_MAX_OCTETS * 4) // 3 + 4:
+            return None, _SIGNATURE_TROP_LOURDE
+        try:
+            octets = base64.b64decode(charge, validate=True)
+        except (binascii.Error, ValueError):
+            return None, 'Image de signature illisible.'
+    else:
+        return None, 'Aucune signature reçue.'
+    if len(octets) > SIGNATURE_MAX_OCTETS:
+        return None, _SIGNATURE_TROP_LOURDE
+    if not octets.startswith(_OCTETS_MAGIQUES_PNG):
+        return None, _SIGNATURE_PAS_PNG
+    return octets, None
+
+
+def enregistrer_signature(visite, *, nom, fichier=None, data_url=None):
+    """AVIS29 — range la signature du client et la rattache à la visite.
+
+    Rend ``None`` en cas de succès, sinon ``{champ: message}`` (400 nommant le
+    champ). Le PNG passe par ``records.storage.store_attachment`` (même
+    validation et même magasin que les photos de visite) ; ``signee_le`` est
+    l'heure du SERVEUR. Une nouvelle signature remplace l'ancienne, dont
+    l'objet est effacé une fois la transaction validée. Les gardes d'état et
+    d'assignation sont celles de la vue (gel, assigné seul)."""
+    from django.core.files.base import ContentFile
+    from django.db import transaction
+    from django.utils import timezone
+
+    from apps.records.storage import delete_attachment, store_attachment
+
+    nom = (nom or '').strip() if isinstance(nom, str) else ''
+    if not nom:
+        return {'nom': 'Le nom du signataire est obligatoire.'}
+    if len(nom) > SIGNATURE_NOM_MAX or '\x00' in nom:
+        return {'nom': f'Nom du signataire invalide ({SIGNATURE_NOM_MAX} '
+                       'caractères au plus).'}
+    octets, message = _octets_signature(fichier, data_url)
+    if message:
+        return {'fichier': message}
+    meta, message = store_attachment(
+        ContentFile(octets, name=f'signature-visite-{visite.pk}.png'),
+        company=visite.company)
+    if message:
+        return {'fichier': message}
+    ancienne = visite.signature_client_key
+    visite.signature_client_key = meta['file_key']
+    visite.signature_nom = nom
+    visite.signee_le = timezone.now()
+    visite.save(update_fields=['signature_client_key', 'signature_nom',
+                               'signee_le', 'updated_at'])
+    if ancienne and ancienne != meta['file_key']:
+        transaction.on_commit(lambda: delete_attachment(ancienne))
+    return None

@@ -520,6 +520,8 @@ def contexte_visite_terrain(visite, user=None):
         'fin_prevue': _fin_prevue(visite),
         # AVIS2 — où cette visite se range dans le dossier (lecture seule).
         'liens': _visite_liens(visite, devis),
+        # AVIS29 (D-VIS-4) — la signature facultative du client, ou ``None``.
+        'signature': signature_de_visite(visite),
     }
     if _gabarit(visite) == 'ci':
         # CIQ601 — les mesures « non relevées » et leur motif (contrat
@@ -1711,6 +1713,19 @@ def visite_feu_vert(company_id, lead_id):
         'visite_id': visite.id,
         'validee_le': visite.validee_le,
         'validee_par_id': visite.validee_par_id,
+    }
+
+
+def signature_de_visite(visite):
+    """AVIS29 (D-VIS-4) — ``{nom, signee_le, url}`` ou ``None`` tant que le
+    client n'a pas signé. L'image est servie par le proxy Django
+    (``signature-image``), jamais par une URL de stockage directe."""
+    if not visite.signature_client_key:
+        return None
+    return {
+        'nom': visite.signature_nom or '',
+        'signee_le': _visite_horodatage(visite.signee_le),
+        'url': f'/api/django/visites/visites/{visite.id}/signature-image/',
     }
 
 

@@ -1703,6 +1703,100 @@ class CalendrierVisitesTests(VisiteTerrainBase):
         self.assertEqual(len(bureau), 2)
 
 
+class SignatureClientTests(VisiteTerrainBase):
+    """AVIS29 (D-VIS-4) — signature facultative du client, servie dans
+    l'agrégat ; réservée à l'assigné, refusée sur une visite gelée."""
+
+    def _url(self, visite_id):
+        return f'/api/django/visites/visites/{visite_id}/signature/'
+
+    def _data_url(self, octets=PNG):
+        import base64
+        return 'data:image/png;base64,' + base64.b64encode(octets).decode()
+
+    def test_sans_signature_la_cle_vaut_null(self):
+        visite_id = self.creer_visite()
+        resp = self.api.get(f'/api/django/visites/visites/{visite_id}/')
+        self.assertIsNone(resp.data['signature'])
+
+    def test_signature_data_url_rend_l_agregat(self):
+        visite_id = self.creer_visite()
+        resp = self.api.post(self._url(visite_id), {
+            'nom': '  Karim Bennani ', 'data_url': self._data_url()},
+            format='json')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertIn('checklist', resp.data)  # PACT10 : l'agrégat complet
+        signature = resp.data['signature']
+        self.assertEqual(signature['nom'], 'Karim Bennani')
+        self.assertIsNotNone(signature['signee_le'])
+        self.assertEqual(
+            signature['url'],
+            f'/api/django/visites/visites/{visite_id}/signature-image/')
+        visite = VisiteTerrain.objects.get(pk=visite_id)
+        self.assertTrue(visite.signature_client_key)
+        self.assertEqual(visite.signature_nom, 'Karim Bennani')
+        self.assertIsNotNone(visite.signee_le)
+        image = self.api.get(signature['url'])
+        self.assertEqual(image.status_code, 200)
+        self.assertEqual(image['Content-Type'], 'image/png')
+        self.assertTrue(image.content.startswith(b'\x89PNG'))
+
+    def test_signature_multipart_et_remplacement(self):
+        visite_id = self.creer_visite()
+        self.api.post(self._url(visite_id), {
+            'nom': 'Premier', 'data_url': self._data_url()}, format='json')
+        premiere = VisiteTerrain.objects.get(pk=visite_id).signature_client_key
+        upload = SimpleUploadedFile('sig.png', PNG, content_type='image/png')
+        resp = self.api.post(self._url(visite_id), {
+            'nom': 'Second', 'fichier': upload}, format='multipart')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        visite = VisiteTerrain.objects.get(pk=visite_id)
+        self.assertEqual(visite.signature_nom, 'Second')
+        self.assertNotEqual(visite.signature_client_key, premiere)
+
+    def test_refus_nommant_le_champ(self):
+        visite_id = self.creer_visite()
+        cas = [
+            ({'nom': '', 'data_url': self._data_url()}, 'nom'),
+            ({'nom': 'K'}, 'fichier'),
+            ({'nom': 'K', 'data_url': 'data:image/jpeg;base64,AAAA'},
+             'fichier'),
+            ({'nom': 'K', 'data_url': self._data_url(b'GIF89a' + b'0' * 20)},
+             'fichier'),
+            ({'nom': 'K', 'data_url': self._data_url(
+                PNG + b'\x00' * (512 * 1024))}, 'fichier'),
+        ]
+        for corps, champ in cas:
+            with self.subTest(champ=champ, corps=str(corps)[:60]):
+                resp = self.api.post(self._url(visite_id), corps,
+                                     format='json')
+                self.assertEqual(resp.status_code, 400, resp.data)
+                self.assertIn(champ, resp.data['erreurs'])
+        self.assertIsNone(VisiteTerrain.objects.get(pk=visite_id).signee_le)
+
+    def test_reservee_a_l_assigne_et_refusee_si_gelee(self):
+        visite_id = self.creer_visite()
+        corps = {'nom': 'K', 'data_url': self._data_url()}
+        resp = auth(self.bureau).post(self._url(visite_id), corps,
+                                      format='json')
+        self.assertEqual(resp.status_code, 403)
+        self.assertIn('commercial', resp.data['erreurs'])
+        VisiteTerrain.objects.filter(pk=visite_id).update(
+            statut=VisiteTerrain.Statut.VALIDEE)
+        resp = self.api.post(self._url(visite_id), corps, format='json')
+        self.assertEqual(resp.status_code, 409)
+        self.assertIn('statut', resp.data['erreurs'])
+
+    def test_image_absente_409_et_autre_societe_404(self):
+        visite_id = self.creer_visite()
+        resp = self.api.get(
+            f'/api/django/visites/visites/{visite_id}/signature-image/')
+        self.assertEqual(resp.status_code, 409)
+        resp = auth(self.etranger).post(self._url(visite_id), {
+            'nom': 'K', 'data_url': self._data_url()}, format='json')
+        self.assertEqual(resp.status_code, 404)
+
+
 class ConflitCreneauTests(VisiteTerrainBase):
     """AVIS6 — la planification signale les visites du même technicien qui
     chevauchent le créneau : un avertissement (201), jamais un refus."""
@@ -1851,3 +1945,73 @@ class MessagesClientTests(VisiteTerrainBase):
         self.assertEqual([m['type'] for m in exemple['messages']],
                          [m['type'] for m in servi])
         self.assertEqual(set(exemple['messages'][0]), set(servi[0]))
+
+
+class CompteRenduVisiteTests(VisiteTerrainBase):
+    """AVIS30 (D-VIS-4) — le compte rendu PDF de visite, SANS AUCUN prix."""
+
+    def _visite_complete(self):
+        import base64
+
+        visite_id = self.creer_visite()
+        self.assertEqual(
+            self.poster_photo(visite_id, 'tableau_ouvert').status_code, 200)
+        self.api.patch(f'/api/django/visites/visites/{visite_id}/mesures/', {
+            'categorie': 'toiture',
+            'valeurs': MESURES_COMPLETES['toiture']}, format='json')
+        VisiteTerrain.objects.filter(pk=visite_id).update(
+            date_prevue=datetime.date(2026, 12, 10),
+            heure_debut=datetime.time(9, 30), duree_minutes=60,
+            # Lecture commerciale INTERNE : jamais dans le document client.
+            qualification={'temperature': 'chaud', 'devis': 'a_modifier',
+                           'devis_details': 'Ajouter une batterie.',
+                           'frein': 'prix', 'decideur': 'seul',
+                           'conseil_closing': 'Relancer vite.'})
+        self.api.post(f'/api/django/visites/visites/{visite_id}/signature/', {
+            'nom': 'Karim Bennani', 'data_url': 'data:image/png;base64,'
+            + base64.b64encode(PNG).decode()}, format='json')
+        return VisiteTerrain.objects.get(pk=visite_id)
+
+    def test_html_porte_la_visite_et_aucun_prix(self):
+        import re
+
+        from apps.visites.compte_rendu import html_compte_rendu
+
+        visite = self._visite_complete()
+        # Un devis au lead : il ne doit PAS entrer dans le compte rendu.
+        client = Client.objects.create(company=self.company, nom='Bennani')
+        Devis.objects.create(
+            company=self.company, reference='DEV-AVIS30-0001', client=client,
+            lead=self.lead, statut=Devis.Statut.ENVOYE,
+            taux_tva=Decimal('20.00'))
+        html = html_compte_rendu(visite)
+        for attendu in ('Compte rendu de visite technique', 'Karim Bennani',
+                        '10/12/2026 · 09:30–10:30', 'Tableau ouvert',
+                        'Longueur de la zone utile (m)', '12.5',
+                        'Devis à modifier : Ajouter une batterie.',
+                        'Signature du client', 'data:image/png;base64,'):
+            self.assertIn(attendu, html)
+        texte = re.sub(r'data:[^"]+', '', html)  # images retirées
+        self.assertNotRegex(texte, re.compile(r'prix', re.IGNORECASE))
+        self.assertNotIn('DEV-AVIS30-0001', texte)
+        self.assertNotRegex(texte, re.compile(
+            r'\d[\d\s.,]*\s*(DH|MAD|dirhams?)\b', re.IGNORECASE))
+        for interne in ('Client chaud', 'Relancer vite', 'Décide seul'):
+            self.assertNotIn(interne, html)
+
+    def test_pdf_servi_et_portee(self):
+        from unittest import mock
+
+        visite = self._visite_complete()
+        url = f'/api/django/visites/visites/{visite.id}/compte-rendu.pdf/'
+        with mock.patch('core.pdf.render_pdf',
+                        return_value=b'%PDF-1.7 rendu') as rendu:
+            resp = self.api.get(url)
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp['Content-Type'], 'application/pdf')
+        self.assertEqual(resp.content, b'%PDF-1.7 rendu')
+        self.assertIn('Compte rendu de visite',
+                      rendu.call_args.kwargs['html'])
+        collegue = make_user(self.company, 'avis30-collegue', TERRAIN)
+        self.assertEqual(auth(collegue).get(url).status_code, 404)
+        self.assertEqual(auth(self.etranger).get(url).status_code, 404)

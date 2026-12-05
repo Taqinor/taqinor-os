@@ -188,6 +188,19 @@ class VisiteTerrain(TenantModel):
         related_name='visites_validees',
         verbose_name='Validée par',
     )
+    # ── AVIS29 (D-VIS-4) — LA SIGNATURE FACULTATIVE DU CLIENT ────────────────
+    #
+    # Rangée comme l'image de toit (``records.storage``, proxy Django en
+    # lecture) ; ``signee_le`` est posé par le SERVEUR. Vide / NULL tant que le
+    # client n'a pas signé — jamais une signature supposée.
+    signature_client_key = models.CharField(
+        max_length=500, blank=True, default='',
+        verbose_name='Clé de stockage de la signature du client')
+    signature_nom = models.CharField(
+        max_length=120, blank=True, default='',
+        verbose_name='Nom du signataire')
+    signee_le = models.DateTimeField(
+        null=True, blank=True, verbose_name='Signée le')
 
     class Meta:
         # Table PHYSIQUE historique — le move ne déplace AUCUNE donnée.

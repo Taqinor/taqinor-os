@@ -5,7 +5,7 @@
 // ci-dessous copie la forme du contrat committé
 // `apps/crm/contract_samples/visite_terrain.json` (PACT10).
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { ConfirmProvider } from '../../providers/ConfirmProvider'
@@ -77,8 +77,10 @@ const VISITE_INCOMPLETE = {
 
 const {
   getVisite, terminerVisite, qualifierVisite, patchVisiteMesures, uploadVisitePhoto,
-  demarrerRouteVisite, arriverVisite,
+  demarrerRouteVisite, arriverVisite, signerVisite, getCompteRenduPdf,
 } = vi.hoisted(() => ({
+  signerVisite: vi.fn(),
+  getCompteRenduPdf: vi.fn(),
   getVisite: vi.fn(),
   terminerVisite: vi.fn(),
   qualifierVisite: vi.fn(),
@@ -101,6 +103,8 @@ vi.mock('../../api/visitesApi', () => ({
     // VTA11 — l'historique des visites du même lead (panneau en lecture seule
     // monté par le wizard). Liste vide ici : ces cas testent le wizard.
     getVisites: vi.fn(async () => ({ data: [] })),
+    signerVisite: (...a) => signerVisite(...a),
+    getCompteRenduPdf: (...a) => getCompteRenduPdf(...a),
   },
 }))
 
@@ -1100,5 +1104,87 @@ describe('VisiteWizardPage — AVIS24 (calque photo précédente)', () => {
     await user.click(within(tuile).getByRole('button', { name: 'Ajouter une photo' }))
     expect(within(tuile).getByTestId('camera-file-fallback')).toBeInTheDocument()
     expect(within(tuile).queryByTestId('calque-photo-precedente')).not.toBeInTheDocument()
+  })
+})
+
+describe('VisiteWizardPage — AVIS31 (signature du client + compte rendu PDF)', () => {
+  const EXEMPLE = documentContrat('visites', 'visite_terrain').exemple
+  const SANS_SIGNATURE = { ...EXEMPLE, signature: null }
+  const PNG = 'data:image/png;base64,iVBORw0KGgo='
+
+  beforeEach(() => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
+    vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue(PNG)
+  })
+  afterEach(() => vi.restoreAllMocks())
+
+  async function ouvrirVerifier(user) {
+    await user.click(await screen.findByRole('button', { name: /vérifier et terminer/i }))
+    return screen.findByTestId('visite-signature')
+  }
+
+  it('bouton désactivé tant que la zone est vide ; tracé + nom ⇒ envoi du PNG, agrégat renvoyé affiché', async () => {
+    getVisite.mockResolvedValue({ data: SANS_SIGNATURE })
+    signerVisite.mockResolvedValue({
+      data: { ...SANS_SIGNATURE, signature: { nom: 'Karim Bennani', signee_le: '2026-09-15T11:42:07+00:00', url: '/x/' } },
+    })
+    const user = userEvent.setup()
+    withProviders()
+    const bloc = await ouvrirVerifier(user)
+    expect(bloc).toHaveTextContent('Signature du client (facultatif)')
+    const enregistrer = within(bloc).getByRole('button', { name: 'Enregistrer la signature' })
+    expect(enregistrer).toBeDisabled()
+    expect(enregistrer.className).toContain('min-h-12')
+    fireEvent.pointerDown(within(bloc).getByTestId('visite-signature-zone'), { clientX: 10, clientY: 10 })
+    fireEvent.pointerMove(within(bloc).getByTestId('visite-signature-zone'), { clientX: 40, clientY: 20 })
+    fireEvent.pointerUp(within(bloc).getByTestId('visite-signature-zone'))
+    const champNom = within(bloc).getByLabelText('Nom du signataire')
+    await user.clear(champNom)
+    expect(enregistrer).toBeDisabled()
+    await user.type(champNom, 'Karim Bennani')
+    expect(enregistrer).toBeEnabled()
+    await user.click(enregistrer)
+    expect(signerVisite).toHaveBeenCalledWith(7, { nom: 'Karim Bennani', data_url: PNG })
+    expect(await screen.findByTestId('visite-signature-enregistree')).toHaveTextContent('Signée par Karim Bennani le 15/09/2026')
+  })
+
+  it('« Effacer » vide la zone ; un refus serveur s’affiche sous le bloc', async () => {
+    getVisite.mockResolvedValue({ data: SANS_SIGNATURE })
+    signerVisite.mockRejectedValue({ response: { status: 400, data: { erreurs: { fichier: 'La signature doit être une image PNG.' } } } })
+    const user = userEvent.setup()
+    withProviders()
+    const bloc = await ouvrirVerifier(user)
+    const zone = within(bloc).getByTestId('visite-signature-zone')
+    fireEvent.pointerDown(zone, { clientX: 5, clientY: 5 })
+    const effacer = within(bloc).getByRole('button', { name: 'Effacer' })
+    await user.click(effacer)
+    expect(within(bloc).getByRole('button', { name: 'Enregistrer la signature' })).toBeDisabled()
+    fireEvent.pointerDown(zone, { clientX: 5, clientY: 5 })
+    await user.click(within(bloc).getByRole('button', { name: 'Enregistrer la signature' }))
+    expect(await within(bloc).findByRole('alert')).toHaveTextContent('La signature doit être une image PNG.')
+  })
+
+  it('signature servie : lue (nom + date), une nouvelle la remplacera', async () => {
+    getVisite.mockResolvedValue({ data: EXEMPLE })
+    const user = userEvent.setup()
+    withProviders()
+    const bloc = await ouvrirVerifier(user)
+    expect(within(bloc).getByTestId('visite-signature-enregistree')).toHaveTextContent(`Signée par ${EXEMPLE.signature.nom}`)
+    expect(bloc).toHaveTextContent('Une nouvelle signature remplacera la précédente.')
+  })
+
+  it('« Compte rendu PDF » (≥ 48 px) demande le PDF de la visite', async () => {
+    getVisite.mockResolvedValue({ data: SANS_SIGNATURE })
+    getCompteRenduPdf.mockResolvedValue({ data: new Blob(['%PDF'], { type: 'application/pdf' }) })
+    vi.spyOn(window, 'open').mockReturnValue(null)
+    URL.createObjectURL = vi.fn(() => 'blob:cr')
+    URL.revokeObjectURL = vi.fn()
+    const user = userEvent.setup()
+    withProviders()
+    const entete = await screen.findByTestId('visite-entete')
+    const bouton = within(entete).getByRole('button', { name: 'Compte rendu PDF' })
+    expect(bouton.className).toContain('min-h-12')
+    await user.click(bouton)
+    expect(getCompteRenduPdf).toHaveBeenCalledWith('7')
   })
 })
