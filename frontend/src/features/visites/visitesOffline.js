@@ -60,7 +60,7 @@ export { OutboxQuotaError }
  * passerelle 502/503/504) part en file et l'écran le dit par son état de synchro ;
  * l'intercepteur global n'y ajoute ni « connexion expirée » ni l'erreur de passerelle.
  */
-export const CONFIG_ENVOI_VISITE = Object.freeze({ silencieuxExpiration: true, suppressErrorToast: true })
+export const CONFIG_ENVOI_VISITE = { silencieuxExpiration: true, suppressErrorToast: true }
 
 /**
  * AVIS301 — le toast global étant coupé, un REFUS de l'application (relancé par

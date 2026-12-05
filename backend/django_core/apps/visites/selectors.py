@@ -1940,6 +1940,66 @@ def _nom_utilisateur(user):
     return None if user is None else (user.get_full_name() or user.username)
 
 
+def _dossiers_en_retard(leads, visites_base, company, aujourd_hui):
+    """AVIS300 — les dossiers EN RETARD du tableau des délais (visite terminée non
+    validée, validée sans devis, lead sans visite), triés du plus ancien."""
+    import datetime
+
+    from django.utils import timezone
+
+    from apps.ventes import selectors as ventes_selectors
+
+    from .models import VisiteTerrain
+
+    retards = []
+    terminees = visites_base.filter(statut=VisiteTerrain.Statut.TERMINEE)
+    for v in terminees.select_related('lead', 'commercial'):
+        ref = timezone.localtime(v.date_realisee or v.updated_at).date()
+        age = _jours_ouvres_entre(ref, aujourd_hui)
+        if age > SEUIL_VISITE_NON_VALIDEE_JOURS_OUVRES:
+            retards.append({
+                'type': 'visite_non_validee', 'visite_id': v.id,
+                'lead_id': v.lead_id, 'lead_nom': v.lead.nom,
+                'technicien': _nom_utilisateur(v.commercial),
+                'depuis': ref.isoformat(), 'jours': age,
+                'url': f'/visites/{v.id}'})
+    validees = list(visites_base.filter(
+        statut=VisiteTerrain.Statut.VALIDEE, validee_le__isnull=False
+    ).select_related('lead', 'commercial'))
+    envois_val = {}
+    for ligne in ventes_selectors.devis_envoyes_par_lead(
+            company, [v.lead_id for v in validees]):
+        envois_val.setdefault(ligne['lead_id'], []).append(ligne['date_envoi'])
+    for v in validees:
+        if any(d >= v.validee_le for d in envois_val.get(v.lead_id, [])):
+            continue
+        ref = timezone.localtime(v.validee_le).date()
+        age = _jours_ouvres_entre(ref, aujourd_hui)
+        if age > SEUIL_VALIDEE_SANS_DEVIS_JOURS_OUVRES:
+            retards.append({
+                'type': 'validee_sans_devis', 'visite_id': v.id,
+                'lead_id': v.lead_id, 'lead_nom': v.lead.nom,
+                'technicien': _nom_utilisateur(v.commercial),
+                'depuis': ref.isoformat(), 'jours': age,
+                'url': f'/visites/{v.id}'})
+    seuil_lead = timezone.now() - datetime.timedelta(
+        days=SEUIL_LEAD_SANS_VISITE_JOURS)
+    fenetre = timezone.now() - datetime.timedelta(
+        days=FENETRE_LEADS_SANS_VISITE_JOURS)
+    for lead in leads.filter(perdu=False, date_creation__lte=seuil_lead,
+                             date_creation__gte=fenetre,
+                             visites_terrain__isnull=True):
+        ref = timezone.localtime(lead.date_creation).date()
+        retards.append({
+            'type': 'lead_sans_visite', 'visite_id': None,
+            'lead_id': lead.id, 'lead_nom': lead.nom,
+            'technicien': None, 'depuis': ref.isoformat(),
+            'jours': (aujourd_hui - ref).days,
+            'url': f'/crm/leads/{lead.id}'})
+    retards.sort(key=lambda r: (-r['jours'], r['lead_id']))
+    return retards
+
+
 def delais_visites(user, jours=PERIODE_DELAIS_DEFAUT_JOURS, *, aujourd_hui=None):
     """AVIS300 — le tableau des DÉLAIS du responsable (contrat
     ``contract_samples/delais.json``) : pour les leads créés sur les ``jours``
@@ -2021,53 +2081,7 @@ def delais_visites(user, jours=PERIODE_DELAIS_DEFAUT_JOURS, *, aujourd_hui=None)
             ({'id': g['id'], 'nom': g['nom'], 'etapes': etapes(g['valeurs'])}
              for g in registre.values()), key=lambda g: g['nom'])
 
-    # ── dossiers en retard ──
-    retards = []
-    terminees = visites_base.filter(statut=VisiteTerrain.Statut.TERMINEE)
-    for v in terminees.select_related('lead', 'commercial'):
-        ref = timezone.localtime(v.date_realisee or v.updated_at).date()
-        age = _jours_ouvres_entre(ref, aujourd_hui)
-        if age > SEUIL_VISITE_NON_VALIDEE_JOURS_OUVRES:
-            retards.append({
-                'type': 'visite_non_validee', 'visite_id': v.id,
-                'lead_id': v.lead_id, 'lead_nom': v.lead.nom,
-                'technicien': _nom_utilisateur(v.commercial),
-                'depuis': ref.isoformat(), 'jours': age,
-                'url': f'/visites/{v.id}'})
-    validees = list(visites_base.filter(
-        statut=VisiteTerrain.Statut.VALIDEE, validee_le__isnull=False
-    ).select_related('lead', 'commercial'))
-    envois_val = {}
-    for ligne in ventes_selectors.devis_envoyes_par_lead(
-            company, [v.lead_id for v in validees]):
-        envois_val.setdefault(ligne['lead_id'], []).append(ligne['date_envoi'])
-    for v in validees:
-        if any(d >= v.validee_le for d in envois_val.get(v.lead_id, [])):
-            continue
-        ref = timezone.localtime(v.validee_le).date()
-        age = _jours_ouvres_entre(ref, aujourd_hui)
-        if age > SEUIL_VALIDEE_SANS_DEVIS_JOURS_OUVRES:
-            retards.append({
-                'type': 'validee_sans_devis', 'visite_id': v.id,
-                'lead_id': v.lead_id, 'lead_nom': v.lead.nom,
-                'technicien': _nom_utilisateur(v.commercial),
-                'depuis': ref.isoformat(), 'jours': age,
-                'url': f'/visites/{v.id}'})
-    seuil_lead = timezone.now() - datetime.timedelta(
-        days=SEUIL_LEAD_SANS_VISITE_JOURS)
-    fenetre = timezone.now() - datetime.timedelta(
-        days=FENETRE_LEADS_SANS_VISITE_JOURS)
-    for lead in leads.filter(perdu=False, date_creation__lte=seuil_lead,
-                             date_creation__gte=fenetre,
-                             visites_terrain__isnull=True):
-        ref = timezone.localtime(lead.date_creation).date()
-        retards.append({
-            'type': 'lead_sans_visite', 'visite_id': None,
-            'lead_id': lead.id, 'lead_nom': lead.nom,
-            'technicien': None, 'depuis': ref.isoformat(),
-            'jours': (aujourd_hui - ref).days,
-            'url': f'/crm/leads/{lead.id}'})
-    retards.sort(key=lambda r: (-r['jours'], r['lead_id']))
+    retards = _dossiers_en_retard(leads, visites_base, company, aujourd_hui)
 
     return {
         'jours': jours,
