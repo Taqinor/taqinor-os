@@ -286,6 +286,31 @@ class ContexteDepuisLaConceptionTest(SimpleTestCase):
         self.assertEqual(contexte_lu['dc']['i_service_a'], MODULE['imp_a'])
         self.assertEqual(contexte_lu['ac']['phases'], ONDULEUR['phases'])
 
+    def test_modules_mixtes_le_cote_dc_suit_le_plus_fort_isc_pose(self):
+        # ACAL885 — le pan B porte un module à PLUS FORT Isc que le défaut :
+        # un tronçon DC non rattaché ne se dimensionne plus sur le défaut.
+        fort = dict(MODULE, isc_a=20.0, imp_a=18.9, pmax_wc=720.0)
+        zones = [{'id': pan, 'label': pan, 'facingAzimuthDeg': 180.0,
+                  'pitchDeg': 15.0, 'geometry': {'count': 6, 'moduleId': m}}
+                 for pan, m in (('A', 'm1'), ('B', 'm2'))]
+        mixte = concevoir_par_pan(
+            {'version': 2, 'zones': zones, 'modules': [
+                {'id': 'm1', 'produitId': 1, 'pmaxWc': 710},
+                {'id': 'm2', 'produitId': 2, 'pmaxWc': 720}]},
+            module_specs=MODULE, onduleur_specs=ONDULEUR,
+            temperatures=temperatures_site(saisie={
+                'temperature_min_c': -5.0, 'temperature_max_c': 70.0}),
+            onduleur_designation='Onduleur d essai',
+            fiches_modules={2: {'specs': fort, 'designation': 'Module fort'}})
+        mono = conception_reelle()
+        self.assertTrue(mixte.modules_par_pan)
+        self.assertFalse(mono.modules_par_pan)  # mono-module : rien ne change
+        dc = service._contexte_electrique(mixte, NORME_FR)['dc']
+        dc_mono = service._contexte_electrique(mono, NORME_FR)['dc']
+        self.assertEqual(dc['i_service_a'], fort['imp_a'])
+        self.assertAlmostEqual(dc['ib_a'] / dc_mono['ib_a'],
+                               fort['isc_a'] / MODULE['isc_a'])
+
     def test_sans_chaine_le_contexte_dit_ce_qui_manque(self):
         contexte_lu = service._contexte_electrique(None, NORME_FR)
         self.assertIsNone(contexte_lu['dc'])
