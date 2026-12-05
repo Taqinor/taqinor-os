@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest'
 import { screen, cleanup, waitFor, within, act, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { exempleContrat, reponseContrat } from '../../test/fixtures/contractSamples'
@@ -43,6 +43,11 @@ const CTX_VIDE = exempleContrat('calepinage', 'calepinage_design_context',
 installerHooksCalepinage()
 
 describe('ToitureDesign — mode calepinage (CAL37)', () => {
+  // L'écran Documents est un chunk paresseux (`lazy(import('./panneauxAtelier'))`, un gros barrel) : sa première
+  // transformation sous vitest dépasse les 15 s d'attente de ACAL1275 / ACAL1437 quand la machine est chargée (le
+  // squelette « Chargement… » restait à l'écran). On l'amorce une fois, hors du délai des tests ; aucune assertion changée.
+  beforeAll(async () => { await import('../../features/calepinage/atelier/panneauxAtelier') }, 240_000)
+
   it('boote sur UN SEUL appel design-context et hydrate depuis le calepinage', async () => {
     calepinageApi.calepinages.designContext.mockResolvedValue(
       reponseContrat('calepinage', 'calepinage_design_context'))
