@@ -126,10 +126,59 @@ def _etendue_du_pan(pan, modules_du_pan, zones=()):
     return (min(xs), min(ys), max(xs), max(ys))
 
 
-def _dessin_du_module(module, vers_feuille):
+#: Lot 19 (ACAL590) — la flèche de chaîne (liseré de 6 traits de pan) passe par les centres : un numéro posé au
+#: centre y est barré. Le numéro se décale, perpendiculairement au trace, de l'une de ces distances (mm de feuille)
+#: jusqu'à dégager le liseré ; la première qui dégage est retenue.
+_DECALAGES_DU_NUMERO = (0.0, 3.4, -3.4, 5.0, -5.0)
+_DEMI_LISERE = 3.0 * 0.4  # TRAIT_PAN (0,4) × 6 / 2
+_CORPS_NUMERO = 3.0
+
+
+def _distance_au_segment(p, a, b):
+    ax, ay = a
+    dx, dy = b[0] - ax, b[1] - ay
+    long2 = dx * dx + dy * dy
+    t = 0.0 if long2 == 0 else max(0.0, min(1.0, ((p[0] - ax) * dx + (p[1] - ay) * dy) / long2))
+    return math.hypot(p[0] - (ax + t * dx), p[1] - (ay + t * dy))
+
+
+def _numero_degage(centre, trace, perp, nb_car):
+    """Le centre (x, y) du numéro d'un module : au plus près du centre, hors du liseré de la flèche
+    (``trace`` : les points de la feuille de la chaîne)."""
+    demi_l = 0.3 * _CORPS_NUMERO * nb_car
+    demi_h = _CORPS_NUMERO / 2.0
+    rayon = _DEMI_LISERE + math.hypot(demi_l, demi_h)
+    for decalage in _DECALAGES_DU_NUMERO:
+        x, y = centre[0] + perp[0] * decalage, centre[1] + perp[1] * decalage
+        milieu = (x, y + 3.2 - demi_h)
+        if all(_distance_au_segment(milieu, a, b) >= rayon for a, b in zip(trace, trace[1:])):
+            return x, y
+    return centre[0] + perp[0] * _DECALAGES_DU_NUMERO[1], centre[1] + perp[1] * _DECALAGES_DU_NUMERO[1]
+
+
+def _positions_des_numeros(modules_du_pan, chaines, vers_feuille):
+    """``{id(module): (x, y)}`` — le point du numéro de chaque module : son centre, décalé hors de la flèche
+    de sa chaîne quand elle le traverse (une chaîne d'un module n'a pas de flèche)."""
+    positions = {}
+    for chaine in chaines:
+        lot = chaine['modules']
+        if len(lot) < 2:
+            continue
+        trace = [vers_feuille(m['centre']) for m in lot]
+        for rang, module in enumerate(lot):
+            voisin = trace[rang + 1] if rang + 1 < len(lot) else trace[rang - 1]
+            dx, dy = voisin[0] - trace[rang][0], voisin[1] - trace[rang][1]
+            longueur = math.hypot(dx, dy) or 1.0
+            positions[id(module)] = _numero_degage(trace[rang], trace, (-dy / longueur, dx / longueur),
+                                                   len(_numero(module)))
+    return positions
+
+
+def _dessin_du_module(module, vers_feuille, position_numero=None):
     """Un module teinté de sa chaîne, avec son numéro (neutre sans chaîne)."""
     couleur = module['couleur']
     centre = vers_feuille(module['centre'])
+    place = position_numero or centre
     if module['coins'] is None:
         forme = ('<circle cx="%s" cy="%s" r="1.4" fill="%s" />'
                  % (_n(centre[0]), _n(centre[1]),
@@ -140,7 +189,7 @@ def _dessin_du_module(module, vers_feuille):
                           remplissage=couleur or 'none', trait=TRAIT_MODULE)
     texte = ('<text x="%s" y="%s" font-size="3" font-weight="bold" '
              'text-anchor="middle" fill="%s">%s</text>'
-             % (_n(centre[0]), _n(centre[1] + 3.2),
+             % (_n(place[0]), _n(place[1] + 3.2),
                 '#ffffff' if couleur else GRIS_TEXTE,
                 escape(_numero(module))))
     return forme + texte
@@ -358,11 +407,11 @@ def _boites_se_recoupent(a, b):
     return a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]
 
 
-def _numeros_de_modules(modules_du_pan, vers_feuille):
+def _numeros_de_modules(modules_du_pan, vers_feuille, positions=None):
     """Les boîtes des numéros de module, telles que ``_dessin_du_module`` les écrit."""
     boites = []
     for module in modules_du_pan:
-        centre = vers_feuille(module['centre'])
+        centre = (positions or {}).get(id(module)) or vers_feuille(module['centre'])
         boites.append(_boite_de_texte(centre[0], centre[1] + 3.2, 3.0, len(_numero(module)), 'middle'))
     return boites
 
@@ -701,9 +750,10 @@ def _feuille_de_pan(pan, modules, entrees, pans, pied, zones=(),
         _polygone(pan['points'], vers_feuille, contour=NOIR,
                   remplissage=GRIS_PAN, trait=TRAIT_PAN),
     ]
-    corps += [_dessin_du_module(m, vers_feuille) for m in modules_du_pan]
+    positions = _positions_des_numeros(modules_du_pan, chaines, vers_feuille)
+    corps += [_dessin_du_module(m, vers_feuille, positions.get(id(m))) for m in modules_du_pan]
     corps += _cotes_dessinees(distances, cotes_de_zones, vers_feuille,
-                              _numeros_de_modules(modules_du_pan, vers_feuille))
+                              _numeros_de_modules(modules_du_pan, vers_feuille, positions))
     for chaine in chaines:
         corps += _reperes_de_chaine(chaine, vers_feuille)
     corps += _reperes_de_chantier(reperes, vers_feuille, echelle)

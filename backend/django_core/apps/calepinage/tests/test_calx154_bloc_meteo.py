@@ -295,7 +295,9 @@ class ComparaisonDeBasesTest(unittest.TestCase):
         self.assertEqual(bloc['motif'], MOTIF_ANNEES)
 
     def test_autre_base_indisponible_motif_et_appel_compte(self):
-        from apps.calepinage.services.meteo_comparee import comparer_bases
+        from apps.calepinage.services.meteo_comparee import (
+            MOTIF_AUTRE_BASE_INDISPONIBLE, comparer_bases,
+        )
         from apps.calepinage.services.pvgis_serie import PvgisIndisponible
 
         class Client:
@@ -316,7 +318,9 @@ class ComparaisonDeBasesTest(unittest.TestCase):
         compteur = {'appels': 0}
         refus = comparer_bases(Client(True), plan, decision, {}, None, compteur)
         self.assertIsNone(refus['ecart_pct'])
-        self.assertIn('PVGIS ne répond pas', refus['motif'])
+        # Lot 19 : la phrase française du service, jamais le texte du fournisseur.
+        self.assertEqual(refus['motif'], MOTIF_AUTRE_BASE_INDISPONIBLE)
+        self.assertNotIn('PVGIS ne répond pas', refus['motif'])
         client = Client(False)
         bloc = comparer_bases(client, plan, decision, {}, None, compteur)
         self.assertEqual(client.bases, ['PVGIS-SARAH3', 'PVGIS-ERA5'])
@@ -326,6 +330,25 @@ class ComparaisonDeBasesTest(unittest.TestCase):
                                  {'identite': {}}, compteur)
         self.assertIsNone(fichier['ecart_pct'])
         self.assertTrue(fichier['motif'])
+
+    def test_lot19_entree_refusee_motif_francais_sans_texte_du_fournisseur(self):
+        from apps.calepinage.services.meteo_comparee import (
+            MOTIF_AUTRE_BASE_ENTREE_REFUSEE, comparer_bases,
+        )
+        from apps.calepinage.services.pvgis_serie import EntreeInvalide
+
+        class Client:
+            def serie_irradiance(self, *, base, **_demande):
+                raise EntreeInvalide('HTTP 400 {"message": "Location over the sea"}')
+
+        plan = {'lat': 33.57, 'lon': -7.59, 'inclinaison_deg': 30,
+                'azimut_pvgis_deg': 0}
+        bloc = comparer_bases(Client(), plan, {'fenetre_annees': (2019, 2020)},
+                              {}, None, {'appels': 0})
+        self.assertIsNone(bloc['ecart_pct'])
+        self.assertEqual(bloc['motif'], MOTIF_AUTRE_BASE_ENTREE_REFUSEE)
+        self.assertNotIn('HTTP 400', bloc['motif'])
+        self.assertNotIn('over the sea', bloc['motif'])
 
     def test_lot11_duree_autre_base_une_tentative_au_temps_restant(self):
         """Lot 11 (durée) — la base comparée (ERA5) est FACULTATIVE : passé l'échéance de la

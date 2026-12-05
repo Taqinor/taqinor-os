@@ -123,6 +123,27 @@ class TableTest(unittest.TestCase):
         self.assertIn('source non renseignée', ligne.group(0))
         self.assertIn('Indisponibilité réseau et maintenance', ligne.group(0))
 
+    def test_lot19_colonnes_courtes_sur_une_ligne_et_nom_hors_trame(self):
+        """Lot 19 — « omis », « Part (%) », les nombres ne se coupent jamais en
+        lettres ; la trame hachurée ne couvre pas le nom du poste."""
+        from apps.calepinage.services.rapport.pertes import CSS_SECTION
+
+        def regle(selecteur):
+            return next(r for r in CSS_SECTION.split('}')
+                        if r.startswith(selecteur))
+
+        sans_coupure = regle('.pertes-cascade tr:not(.total)>:nth-child(1)')
+        self.assertIn(':nth-child(3)', sans_coupure)
+        self.assertIn('.kwh', sans_coupure)
+        self.assertIn('white-space:nowrap', sans_coupure)
+        self.assertIn('overflow-wrap:normal', sans_coupure)
+        for etape in re.findall(r'<tr[^>]*non-source[^>]*>.*?</tr>',
+                                self.html):
+            cellules = re.findall(r'<td[^>]*>', etape)
+            self.assertEqual(cellules[1], '<td class="poste">')
+        self.assertIn('tr.non-source td.poste{background:#f2f2f2;}',
+                      CSS_SECTION)
+
     def test_une_etape_omise_dit_omis_et_son_motif_jamais_zero(self):
         ligne = re.search(r'<tr[^>]*data-etape="spectral">.*?</tr>',
                           self.html).group(0)
