@@ -1,0 +1,13 @@
+settings.EMAIL_BACKEND= core.email_backends.EnveloppeEmailBackend | reel= django.core.mail.backends.locmem.EmailBackend | DEBUG= True
+send_mail -> quelquun@gmail.com: valeur de retour=0 remis dans mail.outbox=0 journal=['E-mail non remis (destinataire hors liste autorisée) : q***@gmail.com']
+send_mail -> x@example.invalid: valeur de retour=0 remis dans mail.outbox=0 journal=['E-mail non remis (destinataire hors liste autorisée) : x***@example.invalid']
+send_mail -> liste@acc-demo.org: valeur de retour=1 remis dans mail.outbox=1 journal=[]
+mail.outbox total: [['liste@acc-demo.org']]
+--- backend_email_envoie() selon le backend reel sous enveloppe
+backends -> False
+backends -> False
+backends -> True
+--- liste vide, DEBUG vrai : rien de remis meme pour une adresse non reservee
+remis = 0
+E-mail non remis (destinataire hors liste autorisée) : x***@example.invalid
+.invalid MEME present dans la liste autorisee: retour= 0 remis= 0

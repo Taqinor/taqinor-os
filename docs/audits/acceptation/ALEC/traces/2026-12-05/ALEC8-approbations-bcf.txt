@@ -1,0 +1,9 @@
+# ALEC8-approbations-bcf
+[acc_tech] GET installations/approbations-bcf/?bcf=2784 -> 200 | {"count":1,"next":null,"previous":null,"results":[{"id":3,"bcf":2784,"palier":"admin","palier_display":"Administrateur","approuve_par":7646,"note":null,"date_approbation":"2026-12-05T00:34:32.181859Z"}]}
+  >> acc_tech installations/approbations-bcf/?bcf=2784: palier=admin approuve_par=7646 date=True montant_approuve=ABSENT
+[acc_tech] GET installations/approbations-bcf/3/ -> 200 | {"id":3,"bcf":2784,"palier":"admin","palier_display":"Administrateur","approuve_par":7646,"note":null,"date_approbation":"2026-12-05T00:34:32.181859Z"}
+  >> acc_tech installations/approbations-bcf/3/: palier=admin approuve_par=7646 date=True montant_approuve=ABSENT
+[acc_directeur] GET installations/approbations-bcf/?bcf=2784 -> 200 | {"count":1,"next":null,"previous":null,"results":[{"id":3,"bcf":2784,"palier":"admin","palier_display":"Administrateur","montant_approuve":"10000.00","approuve_par":7646,"note":null,"date_approbation":"2026-12-05T00:34:32.181859Z"}]}
+  >> acc_directeur installations/approbations-bcf/?bcf=2784: palier=admin approuve_par=7646 date=True montant_approuve=10000.00
+[acc_directeur] GET installations/approbations-bcf/3/ -> 200 | {"id":3,"bcf":2784,"palier":"admin","palier_display":"Administrateur","montant_approuve":"10000.00","approuve_par":7646,"note":null,"date_approbation":"2026-12-05T00:34:32.181859Z"}
+  >> acc_directeur installations/approbations-bcf/3/: palier=admin approuve_par=7646 date=True montant_approuve=10000.00

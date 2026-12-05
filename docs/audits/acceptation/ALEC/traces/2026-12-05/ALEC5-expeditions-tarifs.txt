@@ -1,0 +1,5 @@
+# ALEC5-expeditions-tarifs
+[acc_commercial] GET stock/expeditions/tarifs/?unite_logistique=348 -> 200 | {"unite_logistique":348,"offres":[{"source":"interne","code":"106","libelle":"ALEC40 Transp A","cout":null,"devise":"MAD","delai_jours":null},{"source":"interne","code":"107","libelle":"ALEC40 Transp B","cout":null,"devise":"MAD","delai_jours":null}]}
+  >> acc_commercial offres: [('ALEC40 Transp A', None, None, 'interne'), ('ALEC40 Transp B', None, None, 'interne')]
+[acc_directeur] GET stock/expeditions/tarifs/?unite_logistique=348 -> 200 | {"unite_logistique":348,"offres":[{"source":"interne","code":"106","libelle":"ALEC40 Transp A","cout":350.0,"devise":"MAD","delai_jours":null},{"source":"interne","code":"107","libelle":"ALEC40 Transp B","cout":500.0,"devise":"MAD","delai_jours":null}]}
+  >> acc_directeur offres: [('ALEC40 Transp A', 350.0, None, 'interne'), ('ALEC40 Transp B', 500.0, None, 'interne')]

@@ -6737,3 +6737,47 @@ decisions:
     date: "2026-12-04"
     source: "fondateur, questions interactives du 04/12/2026 (option recommandée), audit PF13"
     taches: [APOD68]
+  - id: D-VIS-1
+    question: "Une visite technique a-t-elle une heure et une durée (créneau) ?"
+    options:
+      - cle: heure_duree
+        texte: "Oui : heure de début + durée, durée par défaut selon le type (toiture 60, point d'eau 90, C&I 120 min), modifiable"
+      - cle: date_seule
+        texte: "Non : la date seule, comme avant"
+    reponse: heure_duree
+    date: "2026-12-05"
+    source: "fondateur, lot de décisions du tour 0 de la campagne L5 Visites (05/12/2026, option recommandée) ; docs/claude-memory/visites-decisions-l5.md"
+    taches: [AVIS1, AVIS10]
+  - id: D-VIS-2
+    question: "Où vit le rendez-vous de visite (VisiteTerrain, Appointment du CRM, champs du lead) ?"
+    options:
+      - cle: visite_seule_source
+        texte: "La visite est la seule source ; l'Appointment et les champs du lead en dérivent ; rien supprimé"
+      - cle: trois_copies
+        texte: "Garder trois copies synchronisées au mieux"
+    reponse: visite_seule_source
+    date: "2026-12-05"
+    source: "fondateur, lot de décisions du tour 0 de la campagne L5 Visites (05/12/2026, option recommandée)"
+    taches: [AVIS5, AVIS34]
+  - id: D-VIS-3
+    question: "Comment partent les messages au client (confirmation, rappel la veille, en route, compte rendu) ?"
+    options:
+      - cle: un_toucher_whatsapp
+        texte: "Prêts en un toucher (wa.me, FR + darija), journalisés ; envoi automatique seulement quand la clé WhatsApp Cloud est posée en prod"
+      - cle: copier_coller
+        texte: "Rester au copier-coller actuel"
+    reponse: un_toucher_whatsapp
+    date: "2026-12-05"
+    source: "fondateur, lot de décisions du tour 0 de la campagne L5 Visites (05/12/2026, option recommandée)"
+    taches: [AVIS9, AVIS12]
+  - id: D-VIS-4
+    question: "Signature du client et compte rendu de visite ?"
+    options:
+      - cle: signature_facultative_compte_rendu_sans_prix
+        texte: "Signature facultative en fin de visite + compte rendu PDF (photos, relevés) sans aucun prix"
+      - cle: rien
+        texte: "Ni signature ni compte rendu"
+    reponse: signature_facultative_compte_rendu_sans_prix
+    date: "2026-12-05"
+    source: "fondateur, lot de décisions du tour 0 de la campagne L5 Visites (05/12/2026, option recommandée)"
+    taches: [AVIS29, AVIS30, AVIS35]

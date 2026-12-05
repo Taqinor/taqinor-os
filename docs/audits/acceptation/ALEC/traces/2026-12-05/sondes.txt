@@ -1,0 +1,33 @@
+# ALEC - sondes hote rejouees en phase 1 (sha audite -> tete 4666a1f322)
+# colonnes : sonde | taches | avant (sha audite) repro | apres (tete) repro | sonde adaptee | verdict | note
+
+C-ALEC-001 | ALEC1(P0),ALEC2(P0) | avant repro=True | apres repro=False | adaptee | PASS | 
+C-ALEC-002 | ALEC3(P1),ALEC30(P3) | avant repro=True | apres repro=False | adaptee | PASS | 
+C-ALEC-003 | ALEC4(P1) | avant repro=True | apres repro=False | adaptee | PASS | Sonde originale repro True APRÈS = sonde trop stricte, pas un écart : son Q bouchonné aplatit les feuilles et ignore la négation (~), elle cherche « achats » parmi les app_labels exclus ; le correctif ALEC4 (records/views.py::pieces_visibles l.277-281) exclut toute cible NON déclarée par hors |= ~de
+C-ALEC-004 | ALEC5(P1),ALEC6(P1) | avant repro=True | apres repro=False | originale | PASS | 
+C-ALEC-005 | ALEC7(P1) | avant repro=True | apres repro=False | adaptee | PASS | 
+C-ALEC-006 | ALEC8(P1) | avant repro=True | apres repro=False | originale | PASS | 
+C-ALEC-007 | ALEC9(P1) | avant repro=True | apres repro=False | adaptee | PASS | 
+C-ALEC-008 | ALEC10(P1) | avant repro=True | apres repro=False | adaptee | PASS | 
+C-ALEC-009 | ALEC11(P1) | avant repro=True | apres repro=False | adaptee | PASS | 
+C-ALEC-010 | ALEC12(P1) | avant repro=True | apres repro=False | adaptee | PASS | 
+C-ALEC-011 | ALEC13(P1) | avant repro=True | apres repro=False | originale | PASS | 
+C-ALEC-012 | ALEC14(P1) | avant repro=True | apres repro=False | adaptee | PASS | 
+C-ALEC-013 | ALEC15(P1) | avant repro=True | apres repro=False | originale | PASS | 
+C-ALEC-014 | ALEC16(P1) | avant repro=True | apres repro=False | originale | PASS | 
+C-ALEC-016 | ALEC18(P1) | avant repro=True | apres repro=False | originale | PASS | avant : sonde actuelle plante sur ae5a7ae4c (TypeError toutes_permissions, harnais réparé par ALEC50 2bbaf0b2c6) ; version auditée e31991df81 jouée : True.
+C-ALEC-017 | ALEC19(P1) | avant repro=True | apres repro=False | adaptee | PASS | 
+C-ALEC-018 | ALEC20(P1) | avant repro=True | apres repro=False | adaptee | PASS | 
+C-ALEC-019 | ALEC21(P1) | avant repro=True | apres repro=False | adaptee | PASS | 
+C-ALEC-020 | ALEC22(P1),ALEC23(P1),ALEC24(P1) | avant repro=True | apres repro=False | originale | PASS | avant : version auditée e31991df81 jouée (même raison que 016).
+C-ALEC-021 | ALEC25(P1) | avant repro=True | apres repro=False | adaptee | PASS | 
+C-ALEC-022 | ALEC26(P1) | avant repro=True | apres repro=False | adaptee | PASS | 
+C-ALEC-023 | ALEC27(P1) | avant repro=True | apres repro=False | adaptee | PASS | 
+C-ALEC-024 | ALEC28(P1) | avant repro=True | apres repro=False | originale | PASS | avant : version auditée e31991df81 jouée (même raison que 016).
+C-ALEC-025 | ALEC29(P1) | avant repro=True | apres repro=False | adaptee | PASS | avant : version auditée e31991df81 jouée ; après : sonde actuelle plante (NameError lit_par_le_seul_releve, ajout D-ACAL-106 postérieur, pas le correctif ALEC29) → adaptée False.
+C-ALEC-VER1-101 | ALEC41(P1) | avant repro=True | apres repro=False | adaptee | PASS | 
+C-ALEC-VER1-102 | ALEC42(P1),ALEC43(P1) | avant repro=True | apres repro=False | originale | PASS | avant : version auditée 8a447794d4 jouée sur d64fa1e4e : True.
+C-ALEC-VER2-201 | ALEC45(P1) | avant repro=True | apres repro=False | adaptee | PASS | 
+C-ALEC-VER3-301 | ALEC53(P3) | avant repro=True | apres repro=False | originale | PASS | 
+
+Total 28 sondes : 28 PASS

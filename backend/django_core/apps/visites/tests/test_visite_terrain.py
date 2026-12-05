@@ -1988,7 +1988,7 @@ class CompteRenduVisiteTests(VisiteTerrainBase):
         for attendu in ('Compte rendu de visite technique', 'Karim Bennani',
                         '10/12/2026 · 09:30–10:30', 'Tableau ouvert',
                         'Longueur de la zone utile (m)', '12.5',
-                        'Devis à modifier : Ajouter une batterie.',
+                        'Devis à modifier',
                         'Signature du client', 'data:image/png;base64,'):
             self.assertIn(attendu, html)
         texte = re.sub(r'data:[^"]+', '', html)  # images retirées
@@ -1996,8 +1996,40 @@ class CompteRenduVisiteTests(VisiteTerrainBase):
         self.assertNotIn('DEV-AVIS30-0001', texte)
         self.assertNotRegex(texte, re.compile(
             r'\d[\d\s.,]*\s*(DH|MAD|dirhams?)\b', re.IGNORECASE))
-        for interne in ('Client chaud', 'Relancer vite', 'Décide seul'):
+        for interne in ('Client chaud', 'Relancer vite', 'Décide seul',
+                        'Ajouter une batterie'):
             self.assertNotIn(interne, html)
+
+    def test_detail_libre_du_devis_n_entre_jamais_au_document(self):
+        """AVIS35 — « baisser à 45 000 DH » tapé par le commercial."""
+        from apps.visites.compte_rendu import html_compte_rendu
+
+        visite = self._visite_complete()
+        VisiteTerrain.objects.filter(pk=visite.pk).update(
+            qualification={'devis': 'nouveau',
+                           'devis_details': 'baisser à 45 000 DH'})
+        html = html_compte_rendu(VisiteTerrain.objects.get(pk=visite.pk))
+        self.assertNotIn('45 000', html)
+        self.assertNotIn('DH', html.replace('data:', ''))
+        self.assertIn('Veut un nouveau devis', html)
+
+    def test_vignette_reduite_en_jpeg_et_plafonnee(self):
+        """AVIS36 — jamais l'image d'origine : JPEG ≤ 800 px de large."""
+        import io
+
+        from PIL import Image
+
+        from apps.visites import compte_rendu
+
+        tampon = io.BytesIO()
+        Image.new('RGB', (3000, 2000), (200, 30, 30)).save(tampon, 'PNG')
+        reduit = compte_rendu._vignette(tampon.getvalue())
+        image = Image.open(io.BytesIO(reduit))
+        self.assertEqual(image.format, 'JPEG')
+        self.assertEqual(image.width, compte_rendu.LARGEUR_MAX_VIGNETTE_PX)
+        self.assertLess(len(reduit), len(tampon.getvalue()))
+        self.assertIsNone(compte_rendu._vignette(b'pas une image'))
+        self.assertGreater(compte_rendu.MAX_PHOTOS_TOTAL, 0)
 
     def test_pdf_servi_et_portee(self):
         from unittest import mock
@@ -2015,3 +2047,16 @@ class CompteRenduVisiteTests(VisiteTerrainBase):
         collegue = make_user(self.company, 'avis30-collegue', TERRAIN)
         self.assertEqual(auth(collegue).get(url).status_code, 404)
         self.assertEqual(auth(self.etranger).get(url).status_code, 404)
+
+
+class SignatureCorpsNonObjetTests(VisiteTerrainBase):
+    """AVIS38 — un corps JSON non objet n'est jamais un 500."""
+
+    def test_corps_liste_ou_nombre_refuse_en_400(self):
+        visite_id = self.creer_visite()
+        url = f'/api/django/visites/visites/{visite_id}/signature/'
+        for corps in ('[1]', '-3', '"x"'):
+            with self.subTest(corps=corps):
+                resp = self.api.post(url, corps,
+                                     content_type='application/json')
+                self.assertEqual(resp.status_code, 400, resp.content)

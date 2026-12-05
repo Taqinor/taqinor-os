@@ -1,0 +1,27 @@
+# ATST2-mutant — rejeu mutant, conteneur acc-test (copie jetable git archive HEAD, base test_erp_acc --keepdb), 2026-12-05T01:06:41Z
+## commande : (cd backend/django_core) python manage.py test apps.ventes.tests.test_wir281_plans_commission_rest.TestGarde.test_roles_livres_sans_prix_achat_voir_refuses --keepdb --noinput -v 1
+## VERT sans mutant
+Found 1 test(s).
+Using existing test database for alias 'default'...
+Ran 1 test in 3.161s
+OK
+## MUTANT
+MUTANT applique dans apps/ventes/views/plan_commission.py :
+  - from authentication.permissions import HasPermissionOrLegacy
+  + from authentication.permissions import HasPermissionOrLegacy, IsResponsableOrAdmin
+MUTANT applique dans apps/ventes/views/plan_commission.py :
+  - PLAN_COMMISSION_PERMISSION = HasPermissionOrLegacy('prix_achat_voir')
+  + PLAN_COMMISSION_PERMISSION = HasPermissionOrLegacy('prix_achat_voir') | IsResponsableOrAdmin
+## ROUGE attendu avec mutant
+Found 1 test(s).
+Using existing test database for alias 'default'...
+FAIL: test_roles_livres_sans_prix_achat_voir_refuses (apps.ventes.tests.test_wir281_plans_commission_rest.TestGarde.test_roles_livres_sans_prix_achat_voir_refuses)
+  File "/srv/repo/backend/django_core/apps/ventes/tests/test_wir281_plans_commission_rest.py", line 88, in test_roles_livres_sans_prix_achat_voir_refuses
+AssertionError: 200 != 403 : ('Commercial', b'{"count":2,"next":null,"previous":null,"results":[{"id":5,"owner":6198,"owner_nom":"atst2-vendeur","base":"ca_devis_signe","base_display":"CA des devis sign\xc3\xa9s","taux_pct":"7.00","montant_par_kwc":null,"paliers":null,"actif":true,"created_at":"2026-12-05T01:07:36.514054Z"},{"id":4,"owner":null,"owner_nom":null,"base":"ca_devis_signe","base_display":"CA des devis sign\xc3\xa9s","taux_pct":"2.00","montant_par_kwc":null,"paliers":null,"actif":true,"created_at":"2026-12-05T01:07:36.508246Z"}]}')
+Ran 1 test in 0.340s
+FAILED (failures=1)
+## restauration (git archive HEAD) + re-run VERT
+Found 1 test(s).
+Using existing test database for alias 'default'...
+Ran 1 test in 0.644s
+OK

@@ -202,44 +202,55 @@ def deriver_rdv_de_visite(visite, user=None, *, ancienne_date=None):
     vous concerné, ou ``None``."""
     import zoneinfo
 
+    from django.db import transaction
+
     from .cadence_visite import _ecrire_date_visite
     from .models import Appointment
     from .visites_retour_lead import ecrire_retour_lead_visite
 
-    jour = ancienne_date or visite.date_prevue
-    if visite.statut == 'annulee':
-        annuler_rendez_vous_du_jour(visite.lead_id, jour)
-        return None
-    rdv = _rdv_actif_du_jour(visite.lead_id, jour)
-    if visite.statut in ('terminee', 'validee'):
-        if rdv is not None:
-            rdv.statut = Appointment.Statut.EFFECTUE
-            rdv.save(update_fields=['statut', 'date_modification'])
-        ecrire_retour_lead_visite(visite.lead, '')
+    # AVIS42 (YDATA16) — le statut est RELU sous verrou : décider sur une
+    # instance lue avant (requête concurrente qui a terminé ou annulé la
+    # visite entre-temps) recréerait ou déplacerait un rendez-vous mort.
+    # Le jour lu par l'appelant reste le repli : une annulation concurrente a
+    # vidé ``date_prevue`` en base.
+    jour_appelant = visite.date_prevue
+    with transaction.atomic():
+        visite = (type(visite).objects.select_for_update()
+                  .filter(pk=visite.pk).first()) or visite
+        jour = ancienne_date or visite.date_prevue or jour_appelant
+        if visite.statut == 'annulee':
+            annuler_rendez_vous_du_jour(visite.lead_id, jour)
+            return None
+        rdv = _rdv_actif_du_jour(visite.lead_id, jour)
+        if visite.statut in ('terminee', 'validee'):
+            if rdv is not None:
+                rdv.statut = Appointment.Statut.EFFECTUE
+                rdv.save(update_fields=['statut', 'date_modification'])
+            ecrire_retour_lead_visite(visite.lead, '')
+            return rdv
+        if visite.date_prevue is None:
+            return rdv
+        tz = zoneinfo.ZoneInfo(RAMADAN_TZ)
+        heure = visite.heure_debut
+        if heure is None and rdv is not None:
+            heure = rdv.scheduled_at.astimezone(tz).time()
+        if heure is not None:
+            quand = datetime.datetime.combine(visite.date_prevue, heure, tzinfo=tz)
+            if rdv is None:
+                rdv = Appointment.objects.create(
+                    company_id=visite.company_id, lead_id=visite.lead_id,
+                    scheduled_at=quand, statut=Appointment.Statut.PLANIFIE,
+                    notes='', created_by=user)
+            elif rdv.scheduled_at != quand:
+                rdv.scheduled_at = quand
+                rdv.reminder_sent = False
+                rdv.save(update_fields=['scheduled_at', 'reminder_sent',
+                                        'date_modification'])
+        lead = visite.lead
+        lead.refresh_from_db(fields=['visite_prevue_le', 'saisies_humaines'])
+        if lead.visite_prevue_le != visite.date_prevue:
+            _ecrire_date_visite(lead, user, visite.date_prevue)
         return rdv
-    if visite.date_prevue is None:
-        return rdv
-    tz = zoneinfo.ZoneInfo(RAMADAN_TZ)
-    heure = visite.heure_debut
-    if heure is None and rdv is not None:
-        heure = rdv.scheduled_at.astimezone(tz).time()
-    if heure is not None:
-        quand = datetime.datetime.combine(visite.date_prevue, heure, tzinfo=tz)
-        if rdv is None:
-            rdv = Appointment.objects.create(
-                company_id=visite.company_id, lead_id=visite.lead_id,
-                scheduled_at=quand, statut=Appointment.Statut.PLANIFIE,
-                notes='', created_by=user)
-        elif rdv.scheduled_at != quand:
-            rdv.scheduled_at = quand
-            rdv.reminder_sent = False
-            rdv.save(update_fields=['scheduled_at', 'reminder_sent',
-                                    'date_modification'])
-    lead = visite.lead
-    lead.refresh_from_db(fields=['visite_prevue_le', 'saisies_humaines'])
-    if lead.visite_prevue_le != visite.date_prevue:
-        _ecrire_date_visite(lead, user, visite.date_prevue)
-    return rdv
 
 
 def deplacer_visite_du_rdv(rdv, validated_data, user):
@@ -284,6 +295,10 @@ MESSAGE_VISITE_EFFECTUEE_DERIVEE = (
     '« Visite effectuée » se pose quand la visite technique est terminée : '
     'ouvrez la visite (onglet Visite) au lieu de cocher la case.')
 _SANS_CHANGEMENT = object()
+#: AVIS40 — la date de visite n'a pas pu être reportée sur la fiche.
+MESSAGE_DATE_VISITE_NON_DERIVEE = (
+    'La date de visite n’a pas pu être enregistrée (rendez-vous non mis à '
+    'jour) : rien n’a été modifié, réessayez.')
 
 
 def separer_date_visite(lead, validated_data):
@@ -329,6 +344,13 @@ def rediriger_date_visite(lead, user, date):
             raise ValidationError({'visite_prevue_le': [
                 m for messages in erreurs.values() for m in messages]})
     lead.refresh_from_db(fields=['visite_prevue_le', 'saisies_humaines'])
+    if lead.visite_prevue_le != date:
+        # AVIS40 — la dérivation (best-effort, ``synchroniser_rdv``) a
+        # échoué : la fiche ne porte pas la date demandée. L'échec remonte —
+        # la transaction du PATCH est annulée, jamais un 200 menteur.
+        from rest_framework.exceptions import APIException
+
+        raise APIException(MESSAGE_DATE_VISITE_NON_DERIVEE)
     # AVIS34 — la date vient d'être écrite ET journalisée par la visite
     # (``_ecrire_date_visite``) : le PATCH qui suit (``log_changes``) ne
     # l'écrit pas une seconde fois au chatter.

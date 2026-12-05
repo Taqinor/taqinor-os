@@ -1,0 +1,4 @@
+{
+ "repro": false,
+ "observe": "codes de sortie avec garde=1 : {'Garde HIGH/CRITICAL (backend)': 1, 'npm audit (frontend, prod deps, HIGH/CRITICAL bloquant)': 1} ; manifestes audités : {'backend/fastapi_ia/requirements.txt': False, 'apps/web/package-lock.json': False, 'apps/yanbow-web/package-lock.json': False}"
+}

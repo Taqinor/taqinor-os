@@ -1,0 +1,10 @@
+# AMSG31 — lot puis unitaire en Responsable (acc_responsable)
+## lot a(brouillon),b(annulee),e(emise)
+[acc_responsable] POST /ventes/factures/bulk/ body={"action": "envoyer-email", "ids": [1171, 1172, 1173]} -> 200
+  {"1171": {"ok": false, "detail": "Statut Brouillon : seule une facture émise, payée ou en retard part au client."}, "1172": {"ok": false, "detail": "Statut Annulée : seule une facture émise, payée ou en retard part au client."}, "1173": {"ok": true, "detail": "Email envoyé à amsg27@acc-demo.org.", "reference": "AMSG83-F-e_emise"}}
+## unitaire a_brouillon
+[acc_responsable] POST /ventes/factures/1171/envoyer-email/ body={} -> 409
+  {"detail": "Statut Brouillon : seule une facture émise, payée ou en retard part au client."}
+## unitaire b_annulee
+[acc_responsable] POST /ventes/factures/1172/envoyer-email/ body={} -> 409
+  {"detail": "Statut Annulée : seule une facture émise, payée ou en retard part au client."}

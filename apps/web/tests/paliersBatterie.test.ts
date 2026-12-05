@@ -19,6 +19,7 @@ import { fileURLToPath } from 'node:url';
 import { paliersBatterie, palierBatterieRetenu, palierCapaciteAffichee, explicationPanneauxAjoutes } from '../src/lib/proposition';
 import { lirePageProposition } from './astroBlocsHelper';
 import { onduleurEcretage, textesOnduleurEcretage } from '../src/lib/onduleurEcretage';
+import { comparaisonPose, libellePose, textesComparaisonPose } from '../src/lib/comparaisonPose';
 
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
 const PAGE = lirePageProposition().replace(/\r\n/g, '\n');
@@ -276,5 +277,45 @@ describe('textesOnduleurEcretage — ce que le client lit', () => {
 
   it('la page le rend sur la carte de chaque option', () => {
     expect(lirePageProposition()).toContain('<OnduleurEcretage data={data} option={figOption(opt)} />');
+  });
+});
+
+// Fondateur 05/12/2026 — tableau « Pourquoi ce nombre de panneaux et cette inclinaison », lu depuis la clé
+// `comparaison_pose` (contrat src/contract_samples/comparaison_pose.json).
+const EXEMPLE_POSE = JSON.parse(read('../src/contract_samples/comparaison_pose.json')).exemple;
+
+describe('comparaisonPose — lecture stricte du contrat', () => {
+  it('lit l’exemple partagé : la ligne du devis d’abord, une seule retenue', () => {
+    const c = comparaisonPose(EXEMPLE_POSE);
+    expect(c?.lignes).toHaveLength(3);
+    expect(c?.lignes[0]).toMatchObject({ panneaux: 17, inclinaisonDeg: 15, prixTtc: 141300, retourAnnees: 6.2, retenu: true });
+    expect(c?.lignes[2]).toMatchObject({ panneaux: 15, inclinaisonDeg: 20, retenu: false });
+    expect(c).toMatchObject({ valeurKwh: 0.72, retenuMeilleur: true });
+  });
+
+  it('clé absente, ligne illisible, une seule ligne ou zéro/deux retenues → null', () => {
+    const lignes = EXEMPLE_POSE.comparaison_pose.lignes;
+    expect(comparaisonPose({})).toBeNull();
+    expect(comparaisonPose(null)).toBeNull();
+    expect(comparaisonPose({ comparaison_pose: { ...EXEMPLE_POSE.comparaison_pose, lignes: [lignes[0]] } })).toBeNull();
+    expect(comparaisonPose({ comparaison_pose: { ...EXEMPLE_POSE.comparaison_pose, lignes: [lignes[0], { panneaux: 16 }] } })).toBeNull();
+    expect(comparaisonPose({ comparaison_pose: { ...EXEMPLE_POSE.comparaison_pose, lignes: [lignes[1], lignes[2]] } })).toBeNull();
+    expect(comparaisonPose({ comparaison_pose: { ...EXEMPLE_POSE.comparaison_pose, lignes: [lignes[0], lignes[0]] } })).toBeNull();
+  });
+
+  it('textes : explication, valeur du kWh, recommandation seulement si le devis rembourse le plus vite', () => {
+    const c = comparaisonPose(EXEMPLE_POSE);
+    expect(libellePose(c!.lignes[0]).fr).toBe('17 panneaux à 15°');
+    const t = textesComparaisonPose(c);
+    expect(t).toHaveLength(3);
+    expect(t[1].fr).toContain('0,72 DH par kWh');
+    expect(t[2].fr).toContain('17 panneaux à 15°');
+    expect(textesComparaisonPose({ ...c!, retenuMeilleur: false })).toHaveLength(2);
+    expect(textesComparaisonPose(null)).toEqual([]);
+  });
+
+  it('Source pin : la page rend le composant dans le bloc d’économies', () => {
+    const page = lirePageProposition();
+    expect(page).toContain('<ComparaisonPose data={data} />');
   });
 });

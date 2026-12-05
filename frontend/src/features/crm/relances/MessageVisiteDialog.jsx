@@ -38,14 +38,8 @@ const TITRES_TYPE = {
   compte_rendu: 'Message — compte rendu de visite',
 }
 
-// Le serveur ne sert qu'UN lien wa.me par type (celui du texte français) :
-// pour le darija on garde l'adresse (numéro E.164 du serveur) et on remplace
-// seulement le texte.
-function lienPourLangue(waUrl, texte) {
-  if (!waUrl) return null
-  const base = String(waUrl).split('?')[0]
-  return `${base}?text=${encodeURIComponent(texte || '')}`
-}
+// Contrat visite_messages_client : le serveur sert les DEUX liens wa.me
+// (wa_url_fr, wa_url_darija), gardés par le contact ; rien n'est recomposé ici.
 
 const TITRE_DEFAUT = 'Message — proposer la visite'
 // AGR418 — la visite de relevé du point d'eau (AGR414), proposée en fin
@@ -85,15 +79,15 @@ export default function MessageVisiteDialog({
     const requete = visiteId
       ? api.get(`/visites/visites/${visiteId}/messages-client/`)
         .then((r) => {
-          const m = r.data?.[type]
+          const m = (r.data?.messages || []).find((x) => x.type === type)
           if (!m) return viaLead()
           if (!active) return undefined
           setSource('serveur')
           setRendu({
-            corps_fr: m.fr,
-            corps_darija: m.darija,
-            wa_url_fr: m.wa_me_url,
-            wa_url_darija: lienPourLangue(m.wa_me_url, m.darija),
+            corps_fr: m.corps_fr,
+            corps_darija: m.corps_darija,
+            wa_url_fr: m.wa_url_fr,
+            wa_url_darija: m.wa_url_darija,
           })
           return undefined
         })

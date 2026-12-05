@@ -1,0 +1,347 @@
+Running 33 tests using 1 worker
+  ok  1 [setup] › e2e\auth.setup.js:9:1 › authenticate (4.6s)
+  ok  2 [acceptation] › e2e\acceptation\_oracles.js:116:5 › P114.1 — ASAV104, ASAV114 (11.9s)
+  ok  3 [acceptation] › e2e\acceptation\_oracles.js:116:5 › P114.2 — ASAV105, ASAV114 (12.7s)
+  ok  4 [acceptation] › e2e\acceptation\_oracles.js:116:5 › P114.3 — ASAV106, ASAV114 (10.6s)
+  ok  5 [acceptation] › e2e\acceptation\_oracles.js:116:5 › P114.4 — ASAV107, ASAV114 (4.2s)
+  ok  6 [acceptation] › e2e\acceptation\_oracles.js:116:5 › P114.5 — ASAV108, ASAV114 (9.5s)
+  ok  7 [acceptation] › e2e\acceptation\_oracles.js:116:5 › P114.6 — ASAV109, ASAV114 (11.5s)
+  ok  8 [acceptation] › e2e\acceptation\_oracles.js:116:5 › P114.7 — ASAV110, ASAV114 (9.5s)
+  ok  9 [acceptation] › e2e\acceptation\_oracles.js:116:5 › P114.8 — ASAV111, ASAV114 (10.6s)
+  ok 10 [acceptation] › e2e\acceptation\_oracles.js:116:5 › P114.9 — ASAV112, ASAV114 (5.1s)
+  ok 11 [acceptation] › e2e\acceptation\_oracles.js:116:5 › P114.10 — ASAV113, ASAV114 (9.0s)
+  ok 12 [acceptation] › e2e\acceptation\_oracles.js:116:5 › P99.1 — ASAV99 (7.3s)
+  ok 13 [acceptation] › e2e\acceptation\_oracles.js:116:5 › P99.2 — ASAV99 (14.7s)
+  ok 14 [acceptation] › e2e\acceptation\_oracles.js:116:5 › P99.3 — ASAV99 (7.7s)
+  ok 15 [acceptation] › e2e\acceptation\_oracles.js:116:5 › P99.4 — ASAV99 (12.6s)
+  ok 16 [acceptation] › e2e\acceptation\_oracles.js:116:5 › P99.6 — ASAV99 (5.8s)
+  ok 17 [acceptation] › e2e\acceptation\_oracles.js:116:5 › P99.7 — ASAV99 (4.6s)
+  ok 18 [acceptation] › e2e\acceptation\_oracles.js:116:5 › P99.8 — ASAV99 (2.1s)
+[acceptation] FAIL — C:\dev\taqinor-os\.claude\worktrees\relaxed-napier-78393e\docs\audits\acceptation\ASAV\2026-12-05-c2585de1b.md
+  ok 19 [acceptation] › e2e\acceptation\_oracles.js:116:5 › P99.9 — ASAV99 (3.8s)
+  ok 20 [acceptation] › e2e\acceptation\_oracles.js:116:5 › P115.1 — ASAV115 (26.7s)
+  ok 21 [acceptation] › e2e\acceptation\_oracles.js:116:5 › P116.1 — ASAV116 (3.7s)
+  ok 22 [acceptation] › e2e\acceptation\_oracles.js:116:5 › P117.1 — ASAV117 (17.1s)
+  ok 23 [acceptation] › e2e\acceptation\_oracles.js:116:5 › P118.1 — ASAV118 (6.4s)
+  ok 24 [acceptation] › e2e\acceptation\_oracles.js:116:5 › P119.1 — ASAV119 (10.0s)
+  ok 25 [acceptation] › e2e\acceptation\_oracles.js:116:5 › P122.1 — ASAV122 (9.2s)
+[audit_coherence] société taqinor-demo — contrôlés {"devis":400,"facture":356} — total 470 (hors rejeu) — du rejeu 2 — {"DOC_ACCEPTE_SANS_DATE/avertissement":12,"QUOTE_BUILD/critique":215,"DOC_VALIDITE_AVANT_CREATION/avertissement":1,"ETU_I5_FACTURE_ACTUELLE/critique":60,"CAL_MODULES_DEV
+[acceptation] FAIL — C:\dev\taqinor-os\.claude\worktrees\relaxed-napier-78393e\docs\audits\acceptation\ASAV\2026-12-05-c2585de1b.md
+  x  26 [acceptation] › e2e\acceptation\_oracles.js:116:5 › P121.1 — ASAV121, ASAV114 (2.2m)
+  ok 27 [acceptation] › e2e\acceptation\_oracles.js:116:5 › P125.1 — ASAV125 (11.7s)
+[acceptation] FAIL — C:\dev\taqinor-os\.claude\worktrees\relaxed-napier-78393e\docs\audits\acceptation\ASAV\2026-12-05-c2585de1b.md
+  x  28 [acceptation] › e2e\acceptation\_oracles.js:116:5 › P126.1 — ASAV126 (10.7s)
+  ok 29 [acceptation] › e2e\acceptation\_oracles.js:116:5 › P99.5 — ASAV9, ASAV99 (22.6s)
+  ok 30 [acceptation] › e2e\acceptation\_oracles.js:116:5 › P99.2b — ASAV99 (31.6s)
+  ok 31 [acceptation] › e2e\acceptation\_oracles.js:116:5 › P99.4b — ASAV99 (10.3s)
+[acceptation] FAIL — C:\dev\taqinor-os\.claude\worktrees\relaxed-napier-78393e\docs\audits\acceptation\ASAV\2026-12-05-c2585de1b.md
+  x  32 [acceptation] › e2e\acceptation\_oracles.js:116:5 › P99.7b — ASAV99 (1.0m)
+[acceptation] FAIL — C:\dev\taqinor-os\.claude\worktrees\relaxed-napier-78393e\docs\audits\acceptation\ASAV\2026-12-05-c2585de1b.md
+  ok 33 [acceptation] › e2e\acceptation\_oracles.js:116:5 › P99.8b — ASAV99 (21.5s)
+  1) [acceptation] › e2e\acceptation\_oracles.js:116:5 › P121.1 — ASAV121, ASAV114 ─────────────────
+    Error: aucune violation sur les documents du rejeu
+    expect(received).toEqual(expected) // deep equality
+    - Expected  -  1
+    + Received  + 26
+    - Array []
+    + Array [
+    +   Object {
+    +     "company": "taqinor-demo",
+    +     "message": "ValueError: Devis DEV-202612-0149 : aucune option ne contient d'onduleur — génération du PDF à options refusée (règle de sécurité).",
+    +     "object_id": 3656,
+    +     "object_type": "devis",
+    +     "reference": "DEV-202612-0149",
+    +     "rule": "QUOTE_BUILD",
+    +     "severity": "critique",
+    +     "values": Object {
+    +       "attendu": null,
+    +     },
+    +   },
+    +   Object {
+    +     "company": "taqinor-demo",
+    +     "message": "ValueError: Devis DEV-202612-0150 : aucune option ne contient d'onduleur — génération du PDF à options refusée (règle de sécurité).",
+    +     "object_id": 3657,
+    +     "object_type": "devis",
+    +     "reference": "DEV-202612-0150",
+    +     "rule": "QUOTE_BUILD",
+    +     "severity": "critique",
+    +     "values": Object {
+    +       "attendu": null,
+    +     },
+    +   },
+    + ]
+       at acceptation\asav2.spec.js:313
+      311 | `, 'utf8')
+      312 |   console.log(`[audit_coherence] société ${sortie.slug} — contrôlés ${JSON.stringify(sortie.checked)} — total ${sortie.violations_total} (hors rejeu) — du rejeu ${sortie.violations_documents_du_rejeu.length} — ${JSON.stringify(sortie.par_regle)}`)
+    > 313 |   expect(sortie.violations_documents_du_rejeu, 'aucune violation sur les documents du rejeu').toEqual([])
+          |                                                                                               ^
+      314 |   suivi.verifie(10)
+      315 |   await page.goto('/sav')
+      316 | })
+        at corps (C:\dev\taqinor-os\.claude\worktrees\relaxed-napier-78393e\frontend\e2e\acceptation\asav2.spec.js:313:95)
+        at C:\dev\taqinor-os\.claude\worktrees\relaxed-napier-78393e\frontend\e2e\acceptation\_oracles.js:121:15
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\acceptation-asav2-P121-1-—-ASAV121-ASAV114-acceptation\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+    Error Context: test-results\acceptation-asav2-P121-1-—-ASAV121-ASAV114-acceptation\error-context.md
+    Error Context: test-results\acceptation-asav2-P121-1-—-ASAV121-ASAV114-acceptation\error-context.md
+    attachment #4: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\acceptation-asav2-P121-1-—-ASAV121-ASAV114-acceptation\trace.zip
+    Usage:
+        npx playwright show-trace test-results\acceptation-asav2-P121-1-—-ASAV121-ASAV114-acceptation\trace.zip
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+  2) [acceptation] › e2e\acceptation\_oracles.js:116:5 › P126.1 — ASAV126 ──────────────────────────
+    Error: shell Django : getattr(self.get_queryset(), name)(*args, **kwargs)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      File "/usr/local/lib/python3.11/site-packages/django/db/models/query.py", line 1873, in _insert
+        return query.get_compiler(using=using).execute_sql(returning_fields)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      File "/usr/local/lib/python3.11/site-packages/django/db/models/sql/compiler.py", line 1882, in execute_sql
+        cursor.execute(sql, params)
+      File "/usr/local/lib/python3.11/site-packages/django/db/backends/utils.py", line 122, in execute
+        return super().execute(sql, params)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      File "/usr/local/lib/python3.11/site-packages/django/db/backends/utils.py", line 79, in execute
+        return self._execute_with_wrappers(
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      File "/usr/local/lib/python3.11/site-packages/django/db/backends/utils.py", line 92, in _execute_with_wrappers
+        return executor(sql, params, many, context)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      File "/usr/local/lib/python3.11/site-packages/django/db/backends/utils.py", line 100, in _execute
+        with self.db.wrap_database_errors:
+      File "/usr/local/lib/python3.11/site-packages/django/db/utils.py", line 91, in __exit__
+        raise dj_exc_value.with_traceback(traceback) from exc_value
+      File "/usr/local/lib/python3.11/site-packages/django/db/backends/utils.py", line 105, in _execute
+        return self.cursor.execute(sql, params)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    django.db.utils.IntegrityError: insert or update on table "sav_ticketchecklistitem" violates foreign key constraint "sav_ticketchecklisti_company_id_f5b74918_fk_authentic"
+    DETAIL:  Key (company_id)=(1) is not present in table "authentication_company".
+       at acceptation\_django.js:77
+      75 |     serveur.proc.stdin.write(`${Buffer.from(`${PRELUDE}\n${code}`).toString('base64')}\n`)
+      76 |   })
+    > 77 |   if (!rep.ok) throw new Error(`shell Django : ${rep.err}`)
+         |                      ^
+      78 |   const l = rep.out.split('\n').filter((x) => x.startsWith('@@')).pop()
+      79 |   return l ? JSON.parse(l.slice(2)) : null
+      80 | }
+        at py (C:\dev\taqinor-os\.claude\worktrees\relaxed-napier-78393e\frontend\e2e\acceptation\_django.js:77:22)
+        at C:\dev\taqinor-os\.claude\worktrees\relaxed-napier-78393e\frontend\e2e\acceptation\asav3.spec.js:64:3
+        at C:\dev\taqinor-os\.claude\worktrees\relaxed-napier-78393e\frontend\e2e\acceptation\_oracles.js:121:9
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\acceptation-asav3-P126-1-—-ASAV126-acceptation\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+    Error Context: test-results\acceptation-asav3-P126-1-—-ASAV126-acceptation\error-context.md
+    Error Context: test-results\acceptation-asav3-P126-1-—-ASAV126-acceptation\error-context.md
+    Error Context: test-results\acceptation-asav3-P126-1-—-ASAV126-acceptation\error-context.md
+    attachment #5: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\acceptation-asav3-P126-1-—-ASAV126-acceptation\trace.zip
+    Usage:
+        npx playwright show-trace test-results\acceptation-asav3-P126-1-—-ASAV126-acceptation\trace.zip
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+  3) [acceptation] › e2e\acceptation\_oracles.js:116:5 › P99.7b — ASAV99 ───────────────────────────
+    Error: 51e contrat visible
+    expect(locator).toBeVisible() failed
+    Locator:  getByText('ASAV128 Kmx9smfcy16 C51').first()
+    Expected: visible
+    Received: hidden
+    Timeout:  30000ms
+    Call log:
+      - 51e contrat visible getByText('ASAV128 Kmx9smfcy16 C51').first() with timeout 30000ms
+      - waiting for getByText('ASAV128 Kmx9smfcy16 C51').first()
+        53 × locator resolved to <option value="3920">ASAV128 Kmx9smfcy16 C51 Quota</option>
+           - unexpected value "hidden"
+       at acceptation\asav5.spec.js:306
+      304 |     await expect(page.getByText(`Visites préventives — ${contratsApres} contrats`), 'total des contrats = API').toBeVisible({ timeout: 60_000 })
+      305 |     await page.getByLabel('Lignes par page').selectOption('100')
+    > 306 |     await expect(page.getByText(`ASAV128 ${m} C51`).first(), '51e contrat visible').toBeVisible({ timeout: 30_000 })
+          |                                                                                     ^
+      307 |     await expect(page.getByText(`ASAV128 ${m} C01`).first()).toBeVisible()
+      308 |     await expect(page.getByText(new RegExp(`sur ${contratsApres}\\b`)).first(), 'pied de tableau = total API').toBeVisible()
+      309 |     await page.reload()
+        at C:\dev\taqinor-os\.claude\worktrees\relaxed-napier-78393e\frontend\e2e\acceptation\asav5.spec.js:306:85
+        at C:\dev\taqinor-os\.claude\worktrees\relaxed-napier-78393e\frontend\e2e\acceptation\_oracles.js:121:9
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\acceptation-asav5-P99-7b-—-ASAV99-acceptation\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+    Error Context: test-results\acceptation-asav5-P99-7b-—-ASAV99-acceptation\error-context.md
+    Error Context: test-results\acceptation-asav5-P99-7b-—-ASAV99-acceptation\error-context.md
+    Error Context: test-results\acceptation-asav5-P99-7b-—-ASAV99-acceptation\error-context.md
+    attachment #5: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\acceptation-asav5-P99-7b-—-ASAV99-acceptation\trace.zip
+    Usage:
+        npx playwright show-trace test-results\acceptation-asav5-P99-7b-—-ASAV99-acceptation\trace.zip
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+  3 failed
+    [acceptation] › e2e\acceptation\_oracles.js:116:5 › P121.1 — ASAV121, ASAV114 ──────────────────
+    [acceptation] › e2e\acceptation\_oracles.js:116:5 › P126.1 — ASAV126 ───────────────────────────
+    [acceptation] › e2e\acceptation\_oracles.js:116:5 › P99.7b — ASAV99 ────────────────────────────
+  30 passed (9.1m)
+FINI
+Running 5 tests using 1 worker
+  ok 1 [setup] › e2e\auth.setup.js:9:1 › authenticate (7.2s)
+[acceptation] FAIL — C:\dev\taqinor-os\.claude\worktrees\relaxed-napier-78393e\docs\audits\acceptation\ASAV\2026-12-05-c2585de1b.md
+  ok 2 [acceptation] › e2e\acceptation\_oracles.js:116:5 › P114.10 — ASAV113, ASAV114 (8.3s)
+[audit_coherence] société taqinor-demo — contrôlés {"devis":399,"facture":358} — total 471 (hors rejeu) — du rejeu 1 — {"DOC_ACCEPTE_SANS_DATE/avertissement":12,"QUOTE_BUILD/critique":213,"DOC_VALIDITE_AVANT_CREATION/avertissement":1,"ETU_I5_FACTURE_ACTUELLE/critique":60,"CAL_MODULES_DEV
+[acceptation] FAIL — C:\dev\taqinor-os\.claude\worktrees\relaxed-napier-78393e\docs\audits\acceptation\ASAV\2026-12-05-c2585de1b.md
+  x  3 [acceptation] › e2e\acceptation\_oracles.js:116:5 › P121.1 — ASAV121, ASAV114 (3.1m)
+[acceptation] FAIL — C:\dev\taqinor-os\.claude\worktrees\relaxed-napier-78393e\docs\audits\acceptation\ASAV\2026-12-05-c2585de1b.md
+  ok 4 [acceptation] › e2e\acceptation\_oracles.js:116:5 › P126.1 — ASAV126 (29.5s)
+[acceptation] FAIL — C:\dev\taqinor-os\.claude\worktrees\relaxed-napier-78393e\docs\audits\acceptation\ASAV\2026-12-05-c2585de1b.md
+  ok 5 [acceptation] › e2e\acceptation\_oracles.js:116:5 › P99.7b — ASAV99 (31.7s)
+  1) [acceptation] › e2e\acceptation\_oracles.js:116:5 › P121.1 — ASAV121, ASAV114 ─────────────────
+    Error: aucune violation sur les documents du rejeu
+    expect(received).toEqual(expected) // deep equality
+    - Expected  -  1
+    + Received  + 16
+    - Array []
+    + Array [
+    +   Object {
+    +     "company": "taqinor-demo",
+    +     "message": "Option sans : économie annuelle 0 ≤ 0.",
+    +     "object_id": 3658,
+    +     "object_type": "devis",
+    +     "reference": "DEV-202612-0149",
+    +     "rule": "ETU_I6_ECONOMIES",
+    +     "severity": "avertissement",
+    +     "values": Object {
+    +       "attendu": "> 0",
+    +       "economie": 0,
+    +       "option": "sans",
+    +     },
+    +   },
+    + ]
+       at acceptation\asav2.spec.js:313
+      311 | `, 'utf8')
+      312 |   console.log(`[audit_coherence] société ${sortie.slug} — contrôlés ${JSON.stringify(sortie.checked)} — total ${sortie.violations_total} (hors rejeu) — du rejeu ${sortie.violations_documents_du_rejeu.length} — ${JSON.stringify(sortie.par_regle)}`)
+    > 313 |   expect(sortie.violations_documents_du_rejeu, 'aucune violation sur les documents du rejeu').toEqual([])
+          |                                                                                               ^
+      314 |   suivi.verifie(10)
+      315 |   await page.goto('/sav')
+      316 | })
+        at corps (C:\dev\taqinor-os\.claude\worktrees\relaxed-napier-78393e\frontend\e2e\acceptation\asav2.spec.js:313:95)
+        at C:\dev\taqinor-os\.claude\worktrees\relaxed-napier-78393e\frontend\e2e\acceptation\_oracles.js:121:15
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\acceptation-asav2-P121-1-—-ASAV121-ASAV114-acceptation\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+    Error Context: test-results\acceptation-asav2-P121-1-—-ASAV121-ASAV114-acceptation\error-context.md
+    Error Context: test-results\acceptation-asav2-P121-1-—-ASAV121-ASAV114-acceptation\error-context.md
+    attachment #4: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\acceptation-asav2-P121-1-—-ASAV121-ASAV114-acceptation\trace.zip
+    Usage:
+        npx playwright show-trace test-results\acceptation-asav2-P121-1-—-ASAV121-ASAV114-acceptation\trace.zip
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+  1 failed
+    [acceptation] › e2e\acceptation\_oracles.js:116:5 › P121.1 — ASAV121, ASAV114 ──────────────────
+  4 passed (4.5m)
+Running 8 tests using 1 worker
+  ok 1 [setup] › e2e\auth.setup.js:9:1 › authenticate (4.6s)
+  ok 2 [acceptation] › e2e\acceptation\_oracles.js:116:5 › P114.1 — ASAV104, ASAV114 (11.5s)
+  ok 3 [acceptation] › e2e\acceptation\_oracles.js:116:5 › P114.3 — ASAV106, ASAV114 (8.9s)
+  ok 4 [acceptation] › e2e\acceptation\_oracles.js:116:5 › P114.10 — ASAV113, ASAV114 (7.6s)
+  ok 5 [acceptation] › e2e\acceptation\_oracles.js:116:5 › P99.3 — ASAV99 (7.9s)
+[acceptation] FAIL — C:\dev\taqinor-os\.claude\worktrees\relaxed-napier-78393e\docs\audits\acceptation\ASAV\2026-12-05-c2585de1b.md
+  ok 6 [acceptation] › e2e\acceptation\_oracles.js:116:5 › P99.6 — ASAV99 (6.9s)
+  ok 7 [acceptation] › e2e\acceptation\_oracles.js:116:5 › P115.1 — ASAV115 (10.4s)
+[audit_coherence] société taqinor-demo — contrôlés {"devis":400,"facture":359} — total 472 (hors rejeu) — du rejeu 2 — {"DOC_ACCEPTE_SANS_DATE/avertissement":12,"QUOTE_BUILD/critique":213,"DOC_VALIDITE_AVANT_CREATION/avertissement":1,"ETU_I5_FACTURE_ACTUELLE/critique":60,"CAL_MODULES_DEV
+[acceptation] FAIL — C:\dev\taqinor-os\.claude\worktrees\relaxed-napier-78393e\docs\audits\acceptation\ASAV\2026-12-05-c2585de1b.md
+  x  8 [acceptation] › e2e\acceptation\_oracles.js:116:5 › P121.1 — ASAV121, ASAV114 (2.1m)
+  1) [acceptation] › e2e\acceptation\_oracles.js:116:5 › P121.1 — ASAV121, ASAV114 ─────────────────
+    Error: aucune violation sur les documents du rejeu
+    expect(received).toEqual(expected) // deep equality
+    - Expected  -  1
+    + Received  + 30
+    - Array []
+    + Array [
+    +   Object {
+    +     "company": "taqinor-demo",
+    +     "message": "Option sans : économie annuelle 0 ≤ 0.",
+    +     "object_id": 3658,
+    +     "object_type": "devis",
+    +     "reference": "DEV-202612-0149",
+    +     "rule": "ETU_I6_ECONOMIES",
+    +     "severity": "avertissement",
+    +     "values": Object {
+    +       "attendu": "> 0",
+    +       "economie": 0,
+    +       "option": "sans",
+    +     },
+    +   },
+    +   Object {
+    +     "company": "taqinor-demo",
+    +     "message": "Option sans : économie annuelle 0 ≤ 0.",
+    +     "object_id": 3659,
+    +     "object_type": "devis",
+    +     "reference": "DEV-202612-0150",
+    +     "rule": "ETU_I6_ECONOMIES",
+    +     "severity": "avertissement",
+    +     "values": Object {
+    +       "attendu": "> 0",
+    +       "economie": 0,
+    +       "option": "sans",
+    +     },
+    +   },
+    + ]
+       at acceptation\asav2.spec.js:317
+      315 |   await expect(page.getByRole('heading').first()).toBeVisible({ timeout: 30_000 })
+      316 |   console.log(`[audit_coherence] société ${sortie.slug} — contrôlés ${JSON.stringify(sortie.checked)} — total ${sortie.violations_total} (hors rejeu) — du rejeu ${sortie.violations_documents_du_rejeu.length} — ${JSON.stringify(sortie.par_regle)}`)
+    > 317 |   expect(sortie.violations_documents_du_rejeu, 'aucune violation sur les documents du rejeu').toEqual([])
+          |                                                                                               ^
+      318 |   suivi.verifie(10)
+      319 |   await page.goto('/sav')
+      320 | })
+        at C:\dev\taqinor-os\.claude\worktrees\relaxed-napier-78393e\frontend\e2e\acceptation\asav2.spec.js:317:95
+        at C:\dev\taqinor-os\.claude\worktrees\relaxed-napier-78393e\frontend\e2e\acceptation\_oracles.js:121:9
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\acceptation-asav2-P121-1-—-ASAV121-ASAV114-acceptation\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+    Error Context: test-results\acceptation-asav2-P121-1-—-ASAV121-ASAV114-acceptation\error-context.md
+    Error Context: test-results\acceptation-asav2-P121-1-—-ASAV121-ASAV114-acceptation\error-context.md
+    attachment #4: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\acceptation-asav2-P121-1-—-ASAV121-ASAV114-acceptation\trace.zip
+    Usage:
+        npx playwright show-trace test-results\acceptation-asav2-P121-1-—-ASAV121-ASAV114-acceptation\trace.zip
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+  1 failed
+    [acceptation] › e2e\acceptation\_oracles.js:116:5 › P121.1 — ASAV121, ASAV114 ──────────────────
+  7 passed (3.1m)
+Running 4 tests using 1 worker
+  ok 1 [setup] › e2e\auth.setup.js:9:1 › authenticate (9.6s)
+  ok 2 [acceptation] › e2e\acceptation\_oracles.js:116:5 › P99.4b — ASAV99 (24.4s)
+  ok 3 [acceptation] › e2e\acceptation\_oracles.js:116:5 › P99.7b — ASAV99 (1.2m)
+[acceptation] FAIL — C:\dev\taqinor-os\.claude\worktrees\relaxed-napier-78393e\docs\audits\acceptation\ASAV\2026-12-05-c2585de1b.md
+  x  4 [acceptation] › e2e\acceptation\_oracles.js:116:5 › P99.8b — ASAV99 (1.6m)
+  1) [acceptation] › e2e\acceptation\_oracles.js:116:5 › P99.8b — ASAV99 ───────────────────────────
+    Error: PR du rapport = API
+    expect(locator).toBeVisible() failed
+    Locator: locator('div').filter({ has: getByText('PR', { exact: true }) }).filter({ hasText: /80,3\s*%/ }).first()
+    Expected: visible
+    Timeout: 60000ms
+    Error: element(s) not found
+    Call log:
+      - PR du rapport = API locator('div').filter({ has: getByText('PR', { exact: true }) }).filter({ hasText: /80,3\s*%/ }).first() with timeout 60000ms
+      - waiting for locator('div').filter({ has: getByText('PR', { exact: true }) }).filter({ hasText: /80,3\s*%/ }).first()
+       at acceptation\asav5.spec.js:414
+      412 |     await choisirSysteme(page, sys.inst, sys.client)
+      413 |     await page.getByRole('radio', { name: 'Trimestriel' }).click().catch(() => page.getByText('Trimestriel', { exact: true }).first().click())
+    > 414 |     if (api.pr_pct != null) await expect(carte(page, 'PR', api.pr_pct), 'PR du rapport = API').toBeVisible({ timeout: 60_000 })
+          |                                                                                                ^
+      415 |     if (api.availability_pct != null) await expect(page.getByText(reCarte(api.availability_pct)).first(), 'disponibilité du rapport = API').toBeVisible()
+      416 |     const badge = page.getByText('Salissure suspectée')
+      417 |     if (attendSalissure) await expect(badge.first()).toBeVisible()
+        at rapport (C:\dev\taqinor-os\.claude\worktrees\relaxed-napier-78393e\frontend\e2e\acceptation\asav5.spec.js:414:96)
+        at C:\dev\taqinor-os\.claude\worktrees\relaxed-napier-78393e\frontend\e2e\acceptation\asav5.spec.js:422:3
+        at C:\dev\taqinor-os\.claude\worktrees\relaxed-napier-78393e\frontend\e2e\acceptation\_oracles.js:121:9
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\acceptation-asav5-P99-8b-—-ASAV99-acceptation\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+    Error Context: test-results\acceptation-asav5-P99-8b-—-ASAV99-acceptation\error-context.md
+    Error Context: test-results\acceptation-asav5-P99-8b-—-ASAV99-acceptation\error-context.md
+    Error Context: test-results\acceptation-asav5-P99-8b-—-ASAV99-acceptation\error-context.md
+    attachment #5: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\acceptation-asav5-P99-8b-—-ASAV99-acceptation\trace.zip
+    Usage:
+        npx playwright show-trace test-results\acceptation-asav5-P99-8b-—-ASAV99-acceptation\trace.zip
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+  1 failed
+    [acceptation] › e2e\acceptation\_oracles.js:116:5 › P99.8b — ASAV99 ────────────────────────────
+  3 passed (3.5m)

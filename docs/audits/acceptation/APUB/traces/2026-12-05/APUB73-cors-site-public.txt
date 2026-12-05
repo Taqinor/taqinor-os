@@ -1,0 +1,4 @@
+# APUB73 — non joue : site public, hors pile
+La tache APUB73 vise le reglage de PRODUCTION (settings.prod : CORS_ALLOWED_ORIGINS / CSRF_TRUSTED_ORIGINS, origines https://taqinor.ma et https://www.taqinor.ma)
+et le site public taqinor.ma. Consigne de l'orchestrateur : ne pas toucher le site public ; la pile privee sert settings.dev, sans nginx ni Caddy.
+Aucune requete n'a ete emise vers taqinor.ma ni api.taqinor.ma. Geste non rejoue.

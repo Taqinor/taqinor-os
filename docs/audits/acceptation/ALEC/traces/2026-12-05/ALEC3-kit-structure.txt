@@ -1,0 +1,10 @@
+# ALEC3-kit-structure
+[acc_commercial] GET stock/kits/259/structure/ -> 200 | {"kit_id":259,"kit_nom":"ALEC40 Kit","composants":[{"niveau":0,"type":"produit","produit_id":18125,"sku":"ALEC40-1","designation":"ALEC40 Onduleur","quantite":2.0,"quantite_disponible":20.0,"prix_vente":1500.0}],"prix_vente_total":3000.0,"disponibilite_potentielle":10}
+  >> acc_commercial cles cout: {'cout_unitaire': False, 'cout_total': False, 'marge': False, 'cout_rollup': False, 'cout': False, 'prix_achat': False}
+  >> composants/disponibilite presents: {'composants': True, 'disponibilite_potentielle': True}
+[acc_tech] GET stock/kits/259/structure/ -> 200 | {"kit_id":259,"kit_nom":"ALEC40 Kit","composants":[{"niveau":0,"type":"produit","produit_id":18125,"sku":"ALEC40-1","designation":"ALEC40 Onduleur","quantite":2.0,"quantite_disponible":20.0}],"disponibilite_potentielle":10}
+  >> acc_tech cles cout: {'cout_unitaire': False, 'cout_total': False, 'marge': False, 'cout_rollup': False, 'cout': False, 'prix_achat': False}
+  >> composants/disponibilite presents: {'composants': True, 'disponibilite_potentielle': True}
+[acc_directeur] GET stock/kits/259/structure/ -> 200 | {"kit_id":259,"kit_nom":"ALEC40 Kit","composants":[{"niveau":0,"type":"produit","produit_id":18125,"sku":"ALEC40-1","designation":"ALEC40 Onduleur","quantite":2.0,"quantite_disponible":20.0,"cout_unitaire":900.0,"cout_total":1800.0,"prix_vente":1500.0}],"cout_total_roll_up":"1800.00","prix_vente_total":3000.0,"marge":"1200.00","disponibilite_potentielle":10}
+  >> acc_directeur cles cout: {'cout_unitaire': True, 'cout_total': True, 'marge': True, 'cout_rollup': False, 'cout': False, 'prix_achat': False}
+  >> composants/disponibilite presents: {'composants': True, 'disponibilite_potentielle': True}

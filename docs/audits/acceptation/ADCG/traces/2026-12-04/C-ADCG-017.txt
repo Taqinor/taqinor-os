@@ -1,0 +1,4 @@
+{
+ "repro": false,
+ "observe": "statut=echec ; message='Base restaurée incomplète : authentication_customuser 0 ligne (live 5) ; ventes_devis 0 ligne (live 5) ; crm_lead 0 ligne (live 5) ; société 1 sans données restaurées' ; comptages={'authentication_customuser': 0, 'ventes_devis': 0, 'crm_lead': 0} ; comptages_par_societe={'1': {'live': 1640, 'restore': 0}} ; ecarts_tenant=['1']"
+}

@@ -313,6 +313,8 @@ const CONTRAT_DEDIE = [
   'schema_electrique',
   // Fondateur 04/12/2026 (D3) — `onduleur_ecretage.json`, bloc « Votre onduleur » des cartes d'option.
   'onduleur_ecretage',
+  // Fondateur 05/12/2026 — `comparaison_pose.json`, tableau « Pourquoi ce nombre de panneaux ».
+  'comparaison_pose',
 ] as const;
 
 /** Les trois exemples du contrat — la charge utile ; le reste est de la prose. */
@@ -440,6 +442,7 @@ const NON_LU: Readonly<Record<string, string>> = {
   'paliers_batterie[]': 'Paliers de dimensionnement batterie : forme gardée par `paliers_batterie.json`, lue par le curseur batterie.',
   'profils_comparatifs': 'Simulation par profil d’occupation : forme gardée par `profils_comparatifs.json`, rendue par le frontmatter.',
   'schema_electrique': 'SCHEL-B3 — schéma électrique du devis, un document par option servie : forme gardée par `schema_electrique.json`, lue par `lib/schemaElectrique.ts::choisirSld` dans le frontmatter (section #sld, `SchemaElectrique.astro`), jamais par le lecteur typé.',
+  'comparaison_pose': 'Fondateur 05/12/2026 — panneaux × inclinaison comparés : forme gardée par `comparaison_pose.json`, lue par `lib/comparaisonPose.ts::comparaisonPose` dans le composant `ComparaisonPose.astro` (bloc d’économies), jamais par le lecteur typé.',
   'onduleur_ecretage': 'Fondateur 04/12/2026 (D3) — écrêtage de l’onduleur vendu par option : forme gardée par `onduleur_ecretage.json`, lue par `lib/onduleurEcretage.ts::onduleurEcretage` dans le composant `OnduleurEcretage.astro` (carte de chaque option), jamais par le lecteur typé.',
   'visionneuse_soleil': 'D-ACAL-132 — visionneuse au soleil des liens de confiance : forme gardée par `visionneuse_soleil.json`, lue par `lib/visionneuseSoleil.ts::lireVisionneuseSoleil` dans le frontmatter (barre sous la scène 3D, puis `scripts/roofPro11/viewerSoleil.ts`), jamais par le lecteur typé.',
 

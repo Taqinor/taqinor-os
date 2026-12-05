@@ -1,0 +1,4 @@
+{
+ "repro": false,
+ "observe": "Caddyfile modifié + reload refusé : rc=1, reload tenté=True, journal OK=False, commit marqué déployé=False ; fichiers CI/deploy qui valident la conf proxy : ['.github\\\\workflows\\\\ci.yml', 'scripts\\\\auto-deploy.sh']"
+}

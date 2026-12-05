@@ -1,0 +1,15 @@
+# APUB7-expiration-90j
+--- intervention 714 : 404 attendu (J-91)
+[anon] GET public/installations/intervention-rapport/eHCv_94-gDfuhOmDh2dcWR_GBolQvh-1vjBW6KdcJHA/ -> 404 | {"detail":"Lien invalide ou expiré."}
+[anon] GET public/installations/intervention-rapport/eHCv_94-gDfuhOmDh2dcWR_GBolQvh-1vjBW6KdcJHA/pdf/ -> 404 | {"detail":"Lien invalide ou expiré."}
+[anon] GET public/installations/intervention-rapport/eHCv_94-gDfuhOmDh2dcWR_GBolQvh-1vjBW6KdcJHA/photos/166/ -> 404 | {"detail":"Lien invalide ou expiré."}
+--- intervention 715 : 200 attendu (J-89)
+[anon] GET public/installations/intervention-rapport/JSsmNuPEqbYdta_gK0EabhRbqKw4X4htqTx_Cj8E14w/ -> 200 | {"statut":"validee","statut_display":"Validée","type_intervention_display":"Pose","chantier_reference":"CHT-APUB74","site_ville":null,"date_realisee":null,"equipe":["TAQINOR Démo"],"photos":{"avant":[{"libelle":"Toiture avant pose","url":"http://localhost/api/django/public/installations/intervention-rapport/JSsmNuPEqbYdta_gK0EabhRbqKw4X4htqTx_Cj8E14w/photo/167/"}],"pendant":[],"apres":[]},"serials":[],"consommation":[],"reserves":[],"signataire_nom":"Client","signe_le":null,"pdf_url":"http://localhost/api/django/public/installations/intervention-rapport/JSsmNuPEqbYdta_gK0EabhRbqKw4X4htqTx_Cj8E14w/pdf/"}
+[anon] GET public/installations/intervention-rapport/JSsmNuPEqbYdta_gK0EabhRbqKw4X4htqTx_Cj8E14w/pdf/ -> 200 | <17612 bytes application/pdf>
+[anon] GET public/installations/intervention-rapport/JSsmNuPEqbYdta_gK0EabhRbqKw4X4htqTx_Cj8E14w/photos/167/ -> 200 | <22 bytes image/jpeg>
+--- intervention 716 : 404 attendu (date_realisee J-120)
+[anon] GET public/installations/intervention-rapport/imSBliHJkNDLTJK3-fxkB8RDhuc2YJjgc9T3zbL7S30/ -> 404 | {"detail":"Lien invalide ou expiré."}
+[anon] GET public/installations/intervention-rapport/imSBliHJkNDLTJK3-fxkB8RDhuc2YJjgc9T3zbL7S30/pdf/ -> 404 | {"detail":"Lien invalide ou expiré."}
+[anon] GET public/installations/intervention-rapport/imSBliHJkNDLTJK3-fxkB8RDhuc2YJjgc9T3zbL7S30/photos/168/ -> 404 | {"detail":"Lien invalide ou expiré."}
+[acc_techresp] GET installations/interventions/714/lien-rapport/ -> 200 | {"token":"eHCv_94-gDfuhOmDh2dcWR_GBolQvh-1vjBW6KdcJHA","path":"/intervention-rapport/eHCv_94-gDfuhOmDh2dcWR_GBolQvh-1vjBW6KdcJHA","url":"http://localhost/intervention-rapport/eHCv_94-gDfuhOmDh2dcWR_GBolQvh-1vjBW6KdcJHA"}
+  >> lien-rapport sur la 1re : meme jeton=True (200)

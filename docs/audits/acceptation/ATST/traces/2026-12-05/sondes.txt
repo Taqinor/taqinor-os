@@ -1,0 +1,55 @@
+# ATST-sondes — resume de phase1/ATST/sondes.json (9 sondes, jouees en phase 1 sur l hote, sans pile ; non rejouees ici)
+
+sonde docs/audits/sondes/ATST/C-ATST-001.py  taches=['ATST1']
+  avant (base de la vague) : repro=True
+  apres (tete)             : repro=False
+  verdict phase 1 : PASS
+  note : Detecteur : apres = 'le test faible (role fabrique) n'existe plus'. Preuve forte = mutant ATST1 (mutants.json).
+
+sonde docs/audits/sondes/ATST/C-ATST-002.py  taches=['ATST2']
+  avant (base de la vague) : repro=True
+  apres (tete)             : repro=False
+  verdict phase 1 : PASS
+  note : Idem : tests faibles retires ; preuve forte = mutant ATST2.
+
+sonde docs/audits/sondes/ATST/C-ATST-003.py  taches=['ATST21']
+  avant (base de la vague) : repro=True
+  apres (tete)             : repro=False
+  verdict phase 1 : PASS
+  note : Idem ; ATTENTION mutant ecrit dans ATST21 perime (garde ADRG11 par droit parametres_modifier, plus par nom de role) â€” mutant equivalent dans mutants.json.
+
+sonde docs/audits/sondes/ATST/C-ATST-004.py  taches=['ATST22']
+  avant (base de la vague) : repro=True
+  apres (tete)             : repro=False
+  verdict phase 1 : PASS
+  note : Le test non tague M10SectionsMasqueesHtmlTests existe (verifie par ast, aucun @tag).
+
+sonde docs/audits/sondes/ATST/C-ATST-005.py  taches=['ATST23']
+  avant (base de la vague) : repro=True
+  apres (tete)             : repro=False
+  verdict phase 1 : PASS
+  note : Le test non tague TestHtmlRemiseParLigne existe (verifie par ast).
+
+sonde docs/audits/sondes/ATST/C-ATST-006.py  taches=['ATST41']
+  avant (base de la vague) : repro=True
+  apres (tete)             : repro=False
+  verdict phase 1 : PASS
+  note : scripts/tests/test_check_company_fk.py existe ; joue sans mutant sur l'hote : 3 tests OK (python -m unittest scripts.tests.test_check_company_fk).
+
+sonde docs/audits/sondes/ATST/C-ATST-007.py  taches=['ATST3']
+  avant (base de la vague) : repro=True
+  apres (tete)             : repro=False
+  verdict phase 1 : PASS
+  note : Detecteur : test faible retire ; preuve forte = mutant ATST3.
+
+sonde docs/audits/sondes/ATST/C-ATST-008.py  taches=['ATST4']
+  avant (base de la vague) : repro=True
+  apres (tete)             : repro=True
+  verdict phase 1 : PASS
+  note : Sonde d'origine True a HEAD : trop stricte â€” elle juge la route XLSX aveugle des que l'exemption Â« 'json' not in Â» existe ; ATST4 l'a gardee (PDF/HTML) mais ouvre tout XLSX AVANT (test_astk_garde_prix_achat.py l.200-204, entetes_achat). Adaptee : True a ae5a7ae4c, False a HEAD ; inventaires-annuels deja False avec la sonde d'origine (setUp seede un inventaire fige).
+
+sonde docs/audits/sondes/ATST/C-ATST-009.py  taches=[]
+  avant (base de la vague) : repro=True
+  apres (tete)             : repro=False
+  verdict phase 1 : PASS
+  note : Aucune tache ATST ne porte C-ATST-009 (grep plans + done_task : seule ATST55 la cite) : sonde relevee sans verdict de tache ; False a HEAD.

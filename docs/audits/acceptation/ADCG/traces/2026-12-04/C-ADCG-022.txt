@@ -1,0 +1,4 @@
+{
+ "repro": false,
+ "observe": "Redis tombé : health/ready → 503 {'status': 'degraded', 'detail': 'Redis injoignable : Error -2 connecting to redis:6379. Name or service not known.', 'dernier_demarrage': None, 'dernier_tri_problemes': None} ; healthcheck: dans compose={'docker-compose.yml': True, 'docker-compose.prod.yml': False} ; 'health' dans Caddyfile=False"
+}

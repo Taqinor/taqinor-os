@@ -1,0 +1,6 @@
+# ALEC52-guc-societe
+# NON JOUE EN DIRECT : le service FastAPI et le role sql_agent_ro ne tournent pas sur la pile privee (acc-django/acc-worker/acc-redis seulement).
+# Exercice HOTE de la fonction reelle _apply_tenant_guc (moteur postgresql sans connexion, evenement begin declenche avec un faux curseur) :
+  postgresql, company 2 -> executes: [("SELECT set_config('app.current_company', %s, true)", ('2',))]
+  postgresql, sans societe -> executes: []
+  sqlite (tests) -> executes: []

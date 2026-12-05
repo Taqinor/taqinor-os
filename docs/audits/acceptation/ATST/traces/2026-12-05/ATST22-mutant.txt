@@ -1,0 +1,24 @@
+# ATST22-mutant — rejeu mutant, conteneur acc-test (copie jetable git archive HEAD, base test_erp_acc --keepdb), 2026-12-05T01:23:23Z
+## commande : (cd backend/django_core) python manage.py test apps.ventes.tests.test_moteur_zero_invention.M10SectionsMasqueesHtmlTests.test_economies_decochees_aucun_montant_au_html --keepdb --noinput -v 1
+## VERT sans mutant
+Found 1 test(s).
+Using existing test database for alias 'default'...
+Ran 1 test in 7.371s
+OK
+## MUTANT
+MUTANT applique dans apps/ventes/quote_engine/etude_chiffrage.py :
+  -     masquer_economies |= "economies" in opts.get("sections_masquees", ())
+  +     pass
+## ROUGE attendu avec mutant
+Found 1 test(s).
+Using existing test database for alias 'default'...
+FAIL: test_economies_decochees_aucun_montant_au_html (apps.ventes.tests.test_moteur_zero_invention.M10SectionsMasqueesHtmlTests.test_economies_decochees_aucun_montant_au_html)
+  File "/srv/repo/backend/django_core/apps/ventes/tests/test_moteur_zero_invention.py", line 924, in test_economies_decochees_aucun_montant_au_html
+AssertionError: False is not True
+Ran 1 test in 0.190s
+FAILED (failures=1)
+## restauration (git archive HEAD) + re-run VERT
+Found 1 test(s).
+Using existing test database for alias 'default'...
+Ran 1 test in 12.341s
+OK
