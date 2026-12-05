@@ -255,30 +255,25 @@ def _figure_photo(src, slot, media):
 
 
 def _section_photos(visite, blocs):
+    # AVIS329 (T2) — UNE grille continue pour tous les emplacements (3 par
+    # ligne) : une grille par emplacement sortait une photo par ligne. Chaque
+    # légende garde son emplacement (``_figure_photo``).
     medias = {m.id: m for m in visite.medias.select_related('attachment')}
-    parties = []
-    total = 0
+    figures = []
     for bloc in blocs:
         for slot in bloc.get('slots', []):
-            photos = slot.get('photos') or []
-            if not photos:
-                continue
-            figures = []
-            for p in photos[-MAX_PHOTOS_PAR_EMPLACEMENT:]:
-                if total >= MAX_PHOTOS_TOTAL:
+            for p in (slot.get('photos') or [])[-MAX_PHOTOS_PAR_EMPLACEMENT:]:
+                if len(figures) >= MAX_PHOTOS_TOTAL:
                     break
                 media = medias.get(p['id'])
                 src = _image(media.attachment.file_key if media else None,
                              reduire=True,
                              annotation=media.annotation if media else None)
                 if src:
-                    total += 1
                     figures.append(_figure_photo(src, slot, media))
-            if figures:
-                parties.append(f'<h3>{_libre(bloc["libelle"])} — '
-                               f'{_libre(slot["libelle"])}</h3>'
-                               f'<div class="vignettes">{"".join(figures)}</div>')
-    return ''.join(parties) or '<p class="vide">Aucune photo.</p>'
+    if not figures:
+        return '<p class="vide">Aucune photo.</p>'
+    return f'<div class="vignettes">{"".join(figures)}</div>'
 
 
 def _suite_convenue(qualification):

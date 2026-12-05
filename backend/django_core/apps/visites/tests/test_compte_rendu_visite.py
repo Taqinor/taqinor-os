@@ -84,6 +84,30 @@ class CompteRenduGrillePhotosTests(SimpleTestCase):
         self.assertEqual(html.count(
             f'<figcaption>Vue générale du toit · {heure}</figcaption>'), 4)
 
+    def test_une_seule_grille_pour_tous_les_emplacements(self):
+        """AVIS329 (T2) — 6 photos sur 4 emplacements : UNE grille continue
+        (3 par ligne, les 6 sur une page), l'emplacement dans chaque légende ;
+        plus un intertitre + une grille par emplacement (une photo par ligne)."""
+        prise = datetime(2026, 12, 5, 10, 12, tzinfo=dt_timezone.utc)
+        medias = {i: SimpleNamespace(
+            id=i, attachment=SimpleNamespace(file_key=f'k{i}'),
+            annotation=None, created_at=prise) for i in range(6)}
+        visite = SimpleNamespace(medias=SimpleNamespace(
+            select_related=lambda *_: list(medias.values())))
+        repartition = {'Façade': [0], 'Vue générale': [1, 2],
+                       'Obstacles': [3], 'Tableau': [4, 5]}
+        blocs = [{'libelle': 'Visite', 'slots': [
+            {'libelle': nom, 'photos': [{'id': i} for i in ids]}
+            for nom, ids in repartition.items()]}]
+        uri = self._uri(40, 30)
+        with patch.object(compte_rendu, '_image', side_effect=lambda cle, **_: uri):
+            html = compte_rendu._section_photos(visite, blocs)
+        self.assertEqual(html.count('class="vignettes"'), 1)
+        self.assertEqual(html.count('<figure>'), 6)
+        self.assertNotIn('<h3>', html)
+        for nom, ids in repartition.items():
+            self.assertEqual(html.count(f'<figcaption>{nom} · '), len(ids))
+
     def test_legende_sans_montant(self):
         html = self._html('Devis 1500 MAD', [(40, 30)])
         self.assertNotIn('1500', html)
