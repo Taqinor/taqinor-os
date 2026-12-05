@@ -367,3 +367,18 @@ ightly-qa\playwright\`.
 |---|---|---|
 | c (points par tour) | 21 | — |
 | quota au tour 0 | — | 73 % |
+
+## 06/12 ~00:10 UTC (heure de Casablanca 05/12 soir) — finale en cours
+
+- #1628 MERGÉE (`540c7c4e75`, tour 9 : unité des mesures sur la page Vérifier) — NON déployée.
+- Finale du contrat de sortie lancée sur quatre sessions déjà en place, mesure seule, sans PR, rapports attendus dans
+  le dossier de notes partagé (`rapport-finale-A.md` … `-D.md`, brief `brief-finale-l5.md`) :
+  A = K5/K9/K13 (visites-e2e), B = K6/K7/K8 (visites-beaute), C = K12 (visites-horsligne), D = semaine simulée (visites-plateforme).
+- K11 (critique adverse du code serveur, opus, lecture seule, `1a7cf659e..origin/main`, 60 fichiers) : 0 bloquant confirmé.
+  Plausibles non confirmés : retour terrain / qualification hors ligne « dernier écrit gagne » (deux appareils) ;
+  tableau de bord borné société et non `visites_visibles` (sans effet tant que le responsable voit tout) ;
+  mesures en file après signature → conflit à résoudre à la main (rien perdu).
+- K10 : goldens tenus par la CI de chaque merge ; corrections nommées au journal du contrat.
+- Instrument EN MARCHE (`l5vis-*`, base `l5vis`, front 4061) : à démonter à la fin de la finale.
+- Consigne de Reda (05/12 soir) : ne pas saturer la machine — un navigateur par session, aucun docker ni build en plus.
+- Reste : rassembler les rapports, corriger les S1-S2 en UNE PR, verdict L5, gestes de Reda (déploiement, AVPH1 sur vrai téléphone, étape vraie vie).
