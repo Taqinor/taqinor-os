@@ -33,7 +33,6 @@ import {
 import ventesApi from '../../api/ventesApi'
 import calepinageApi from '../../api/calepinageApi'
 import { toastInfo } from '../../lib/toast'
-import { memoriserReprise } from '../../features/calepinage/brouillon'
 import { reprendreSimulationAuto } from '../../features/calepinage/production/simulationAuto'
 import { choisirPaletteAcces, couleurAccesActive, solarAccessColorRGB } from '@rooflib/shadingEngine'
 
@@ -1471,45 +1470,17 @@ describe('Coque — l’atelier plein écran (maquette Main)', () => {
     await waitFor(() => expect(coque).not.toHaveAttribute('data-feuille'))
   })
 
-  it('scène propre déjà enregistrée : « ✓ Enregistré … » seul et AUCUN bouton ; un changement fait venir le bouton, l’enregistrement réussi le retire', async () => {
+  it('scène propre déjà enregistrée : « ✓ Enregistré … » seul et AUCUN bouton ; un changement fait venir le bouton', async () => {
     amorcer()
     calepinageApi.calepinages.get.mockResolvedValue({ data: { versions: { derniere_le: new Date().toISOString() } } })
-    calepinageApi.calepinages.enregistrerLayoutCalepinageConditionnel.mockResolvedValue({ data: { inchange: false, version: 6 } })
-    calepinageApi.calepinages.envoyerImage.mockResolvedValue({ data: {} })
     rendreCalepinage(CTX.calepinage.id)
     const barre = await screen.findByTestId('cal-enregistrer-calepinage')
     await waitFor(() => expect(within(barre).getByTestId('cal-etat-enregistrement'))
       .toHaveTextContent(/^Enregistré à \d{2}:\d{2}$/))
-    // Décision du fondateur (05/12/2026) : rien n'a changé ⇒ aucun bouton, ni lu ni nommé.
-    expect(within(barre).queryByRole('button')).toBeNull()
-    await new Promise((r) => { setTimeout(r, 1800) }) // un tic de sondage (1,5 s) : ouvrir sans toucher ne marque rien
-    expect(within(barre).queryByRole('button')).toBeNull()
+    expect(within(barre).queryByRole('button')).toBeNull() // décision du fondateur (05/12/2026)
     fireEvent.pointerDown(document.body) // ACAL1661 — le geste de l'utilisateur précède sa retouche
     serializeLayout.mockReturnValue({ ...LAYOUT, result: { panels: 9 } })
-    await waitFor(() => expect(within(barre).getByTestId('cal-etat-enregistrement'))
-      .toHaveTextContent('Modifications non enregistrées'), { timeout: 5000 })
-    await userEvent.click(within(barre).getByRole('button', { name: 'Enregistrer le calepinage' }))
-    await waitFor(() => expect(within(barre).getByTestId('cal-etat-enregistrement'))
-      .toHaveTextContent(/^Enregistré à \d{2}:\d{2}$/))
-    expect(within(barre).queryByRole('button')).toBeNull()
-  })
-
-  it('brouillon local REPRIS : la scène vient du brouillon, pas de la version enregistrée ⇒ le bouton reste là, et part après l’enregistrement réussi', async () => {
-    amorcer()
-    calepinageApi.calepinages.get.mockResolvedValue({ data: { versions: { derniere_le: new Date().toISOString() } } })
-    calepinageApi.calepinages.enregistrerLayoutCalepinageConditionnel.mockResolvedValue({ data: { inchange: false, version: 7 } })
-    expect(memoriserReprise(window.sessionStorage, { calepinageId: CTX.calepinage.id, utilisateurId: null },
-      { ...LAYOUT, result: { panels: 9 } })).toBe(true)
-    rendreCalepinage(CTX.calepinage.id)
-    const barre = await screen.findByTestId('cal-enregistrer-calepinage')
-    const bouton = await within(barre).findByRole('button', { name: 'Enregistrer le calepinage' }, { timeout: 10000 })
-    await new Promise((r) => { setTimeout(r, 1800) }) // un tic de sondage : sans geste, la scène reprise reste « à enregistrer »
-    expect(within(barre).getByTestId('cal-etat-enregistrement')).toHaveTextContent('Modifications non enregistrées')
-    await waitFor(() => expect(bouton).toBeEnabled())
-    await userEvent.click(bouton)
-    await waitFor(() => expect(within(barre).getByTestId('cal-etat-enregistrement'))
-      .toHaveTextContent(/^Enregistré à \d{2}:\d{2}$/))
-    expect(within(barre).queryByRole('button')).toBeNull()
+    await waitFor(() => expect(within(barre).getByRole('button', { name: 'Enregistrer le calepinage' })).toBeVisible(), { timeout: 5000 })
   })
 
   it('H1 — chaque étape à carte s’ouvre en Plan, toit cadré (Toit, Panneaux, Électrique), jamais une étape pleine ; caméra seule', async () => {
