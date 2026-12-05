@@ -904,10 +904,24 @@ describe('étape Panneaux — sur la carte', () => {
     expect(facture).not.toHaveTextContent('0,00')
   })
 
-  it('puce : les quatre chiffres lus ; un chiffre absent est omis', () => {
+  it('puce : tant que resultat/ n’a pas répondu, aucun chiffre de production qui va changer (un seul chiffre)', async () => {
+    monterConstructeur()
+    let repondre
+    calepinageApi.calepinages.resultat.mockReturnValue(new Promise((r) => { repondre = r }))
+    rendre()
+    const puce = within(noeudCarte).getByTestId('cal-sur-carte-resume')
+    expect(puce).toHaveTextContent('Calcul en cours')
+    expect(puce).not.toHaveTextContent('11 480')
+    repondre({ data: { simule: false } })
+    await waitFor(() => expect(puce).toHaveTextContent('11 480'))
+    expect(puce).not.toHaveTextContent('Calcul en cours')
+  })
+
+  it('puce : les quatre chiffres lus ; un chiffre absent est omis', async () => {
     monterConstructeur()
     rendre()
     const puce = within(noeudCarte).getByTestId('cal-sur-carte-resume')
+    await waitFor(() => expect(puce).toHaveTextContent('11 480'))
     for (const t of ['Panneaux', '12', 'Puissance', '6,96 kWc', 'Production · conception', '11 480 kWh / an', 'De la consommation', '≈ 82 %']) {
       expect(puce).toHaveTextContent(t)
     }
@@ -916,6 +930,8 @@ describe('étape Panneaux — sur la carte', () => {
     monterConstructeur({ prod: '—', cover: '—' })
     rendre()
     const reduite = within(noeudCarte).getByTestId('cal-sur-carte-resume')
+    await waitFor(() => expect(calepinageApi.calepinages.resultat).toHaveBeenCalled())
+    await new Promise((r) => { setTimeout(r, 50) })
     expect(reduite).not.toHaveTextContent('Production')
     expect(reduite).not.toHaveTextContent('De la consommation')
   })
@@ -996,12 +1012,12 @@ describe('étape Panneaux — sur la carte', () => {
     expect(puce).not.toHaveTextContent('6 926')
   })
 
-  it('ACAL2022 — pendant le dessin : « au prochain enregistrement » à la place de la production, jamais une estimation', () => {
+  it('ACAL2022 — pendant le dessin : « au prochain enregistrement » à la place de la production, jamais une estimation', async () => {
     monterConstructeur({ prod: 'production au prochain enregistrement', cover: '—' })
     rendre()
     const puce = within(noeudCarte).getByTestId('cal-sur-carte-resume')
     expect(puce).toHaveTextContent('Production')
-    expect(puce).toHaveTextContent('au prochain enregistrement')
+    await waitFor(() => expect(puce).toHaveTextContent('au prochain enregistrement'))
     expect(puce).not.toHaveTextContent('estimation')
     expect(puce).not.toHaveTextContent('kWh')
     expect(puce).toHaveTextContent('6,96 kWc') // seuls les panneaux et le kWc posés

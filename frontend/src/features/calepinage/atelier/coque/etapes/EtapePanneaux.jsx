@@ -98,8 +98,9 @@ function useServi(calepinageId, enregistreLe, servi = null, attendre = false) {
   const contexte = useLectureServie('contexte', calepinageId, { servi, actif: !attendre })
   const catalogue = useResource((id) => calepinageApi.calepinages.modulesDisponibles(id), calepinageId, selectData).data
   const entree = useResource((id) => calepinageApi.calepinages.entreeElectrique(id), calepinageId, selectData).data
-  const resultat = useResource((p) => calepinageApi.calepinages.resultat(p.id), { id: calepinageId, enregistreLe },
-    selectData).data
+  const lectureResultat = useResource((p) => calepinageApi.calepinages.resultat(p.id), { id: calepinageId, enregistreLe },
+    selectData)
+  const resultat = lectureResultat.data
   return {
     leadId: facture.leadId,
     facture,
@@ -117,6 +118,8 @@ function useServi(calepinageId, enregistreLe, servi = null, attendre = false) {
     kwcSelonWatt: catalogue?.kwc_selon_watt ?? {}, // T4-X8-011 — le kWc de ce compte dans ce module, servi
     servis: modulesServis(entree),
     publiee: productionPubliee(resultat),
+    // D-ACAL-86 — un seul chiffre de production : tant que `resultat/` n'a pas répondu, celui de la conception va changer.
+    resultatEnAttente: !!lectureResultat.loading && resultat == null,
     resultat, // ACAL1728 — les valeurs des « ? » de la production publiée
     aRefaire: simulationARefaire(resultat), // T4-X2-002
     incomplete: simulationIncomplete(resultat), // ACAL1914 — la simulation dit son chiffre à côté de l'estimation
@@ -521,7 +524,7 @@ function AlerteOmbre({ ombre, g }) {
 /** La puce de la carte. Production publiée FRAÎCHE et COMPLÈTE → la pose simulée et sa production, libellé de l'étape
     Résultats ; sinon la pose du constructeur, son estimation nommée « estimation » et la part de la consommation servie
     (T4-X7-002 : énergie autoconsommée ÷ consommation, le nom et la grandeur des Résultats ; tue par `partDeLaConception`). */
-function PuceResume({ figures, publiee, site = null, aRefaire = false, partDeLaConception = true, resultat = null, incomplete = null }) {
+function PuceResume({ figures, publiee, site = null, aRefaire = false, partDeLaConception = true, resultat = null, incomplete = null, enAttente = false }) {
   // ACAL2022 (T4-X2-009) — le site compte plus que ce pan (champ au sol, autre pan) : la bande dit qu'elle compte CE pan et le total du site est dit.
   const autrePan = !publiee && site?.panneaux > 0 && site.panneaux !== (figures.panneaux || 0)
   const pan = autrePan && figures.panneaux > 0 ? ' · ce pan' : ''
@@ -538,7 +541,8 @@ function PuceResume({ figures, publiee, site = null, aRefaire = false, partDeLaC
       [`Puissance${pan}`, figures.kwc, <Pourquoi key="?" cle="toit.reco_puissance" />],
       ...(autrePan ? [['Total du site', [`${site.panneaux} panneaux`, PUISSANCE_NULLE.test((site.kwc ?? '').trim()) ? null : site.kwc].filter(Boolean).join(' · ')]] : []),
       // ACAL2022 — la production est celle de la conception SERVIE ; pendant le dessin, « au prochain enregistrement ».
-      [...(figures.productionKwh != null ? ['Production · conception', figures.production]
+      [...(enAttente ? ['Production', 'Calcul en cours']
+        : figures.productionKwh != null ? ['Production · conception', figures.production]
         // M5 — la raison est celle que dit le constructeur (`affichageErp.raisonSansValeur`) : « au prochain enregistrement » seulement là où il
         // est vrai, sinon « calculée pour la conception du lead : X kWc — votre pose en compte Y kWc ».
         : ['Production', figures.production ? figures.production.replace(/^production\s+/i, '') : null]),
@@ -679,7 +683,7 @@ export default function EtapePanneaux({
       <AvisOmbresNonComptees manque={parcours?.manque} />
       <SurCarte>
         <PuceResume figures={etat.figures} publiee={publieePourLaPose(servi.publiee, site)} site={site} aRefaire={servi.aRefaire} incomplete={servi.incomplete}
-          partDeLaConception={servi.partDeLaConception} resultat={servi.resultat} />
+          partDeLaConception={servi.partDeLaConception} resultat={servi.resultat} enAttente={servi.resultatEnAttente} />
         <div className="cal-carte-soleil" data-testid="cal-carte-soleil">
           {etat.soleil.carte && <LegendeSoleil carte={etat.soleil.carte} g={g} />}
           <LecteurSoleil soleil={etat.soleil} g={g} />

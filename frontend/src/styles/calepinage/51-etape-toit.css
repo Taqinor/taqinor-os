@@ -277,6 +277,8 @@
 .cal-coque #rp9-obs-edit:has(#rp9-obs-dims) > div:has(> #rp9-obs-dims) { flex-wrap: wrap; }
 .cal-coque #rp9-obs-edit .rp9-obs-type-row,
 .cal-coque #rp9-obs-edit .rp9-obs-provenance-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; font-size: 0.875rem; }
+/* Le sélecteur « Provenance » se contient dans la carte : sans min-width: 0, son texte le plus long l'élargit hors de la carte. */
+.cal-coque #rp9-obs-edit .rp9-obs-provenance-row #rp9-obs-provenance { flex: 1 1 0; min-width: 0; max-width: 100%; text-overflow: ellipsis; }
 
 /* ── Panneau Expert (ACAL1442) : étiquettes au-dessus des champs, boutons sur deux lignes, rien hors du panneau ───── */
 .cal-coque .rp9-setbacks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
