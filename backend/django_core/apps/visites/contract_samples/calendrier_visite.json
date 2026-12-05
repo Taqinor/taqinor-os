@@ -1,0 +1,31 @@
+{
+  "endpoint": "GET /api/django/reporting/calendar/",
+  "pourquoi": "AVIS4 (D-VIS-1, 05/12/2026) : la forme d'UNE visite dans le calendrier (entree `type: \"visite\"` a ajouter au tableau d'evenements de reporting/calendar.py en L4). Source de verite : apps/visites/selectors.py::visites_pour_calendrier(company, debut, fin, user) — reporting la lit par ce selecteur, jamais le modele. `debut`/`fin` : datetime ISO du fuseau Africa/Casablanca quand la visite a une heure (fin = debut + duree, ou la duree par defaut du gabarit), sinon `journee_entiere: true` et `debut`/`fin` = le jour (AAAA-MM-JJ). Les visites annulees et sans date ne sont pas servies ; portee = celle de la liste des visites (sans visites_valider : ses seules visites) ; aucune autre societe. `url` = route de l'ecran de la visite. Aucun prix.",
+  "exemple": {
+    "type": "visite",
+    "id": 7,
+    "titre": "Visite — Karim Bennani",
+    "debut": "2026-12-10T09:30:00+01:00",
+    "fin": "2026-12-10T10:30:00+01:00",
+    "journee_entiere": false,
+    "technicien": {
+      "id": 5,
+      "nom": "Commercial Démo"
+    },
+    "statut": "brouillon",
+    "statut_libelle": "Brouillon",
+    "url": "/visites/7"
+  },
+  "exemple_journee_entiere": {
+    "type": "visite",
+    "id": 8,
+    "titre": "Visite — Samira Alaoui",
+    "debut": "2026-12-11",
+    "fin": "2026-12-11",
+    "journee_entiere": true,
+    "technicien": null,
+    "statut": "brouillon",
+    "statut_libelle": "Brouillon",
+    "url": "/visites/8"
+  }
+}
