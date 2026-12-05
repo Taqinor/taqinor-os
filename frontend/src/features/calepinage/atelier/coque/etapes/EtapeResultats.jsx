@@ -321,7 +321,9 @@ function CeQueCeResultatSuppose({ cascade }) {
     <section className="cal-res-carte flex flex-col gap-1" data-testid="cal-res-suppose-pertes">
       <h3 className="cal-res-sourdine m-0 font-medium">Ce que ce résultat suppose</h3>
       <ul className="m-0 list-disc pl-5 text-sm">
-        {lignes.map(([nom, pct]) => <li key={nom}>{`${nom} : ${formatNumber(pct, { decimals: 1 })} %`}</li>)}
+        {lignes.map(([nom, pct]) => (
+          // Une perte servie mais sous 0,05 % s'arrondirait à « 0,0 % » (faux : elle n'est pas nulle) ; un zéro servi reste « 0,0 % ».
+          <li key={nom}>{pct > 0 && pct < 0.05 ? `${nom} : moins de 0,1 %` : `${nom} : ${formatNumber(pct, { decimals: 1 })} %`}</li>))}
       </ul>
     </section>
   )

@@ -1671,6 +1671,16 @@ describe('Étape Résultats — « Ce que ce résultat suppose » (D-ACAL-202)',
     ])
   })
 
+  it('une perte servie sous 0,05 % ⇒ « moins de 0,1 % », jamais « 0,0 % » ; un zéro servi reste 0,0 %', async () => {
+    const d = COMPLET()
+    d.cascade.etapes = [etape('salissure', 0.03), etape('lid', 0), etape('mismatch_fabricant', 0.05)]
+    servir(d)
+    rendre()
+    const bloc = await screen.findByTestId('cal-res-suppose-pertes')
+    const puces = [...bloc.querySelectorAll('li')].map((li) => li.textContent.replace(/\s/g, ' '))
+    expect(puces).toEqual(['Poussière et salissure : moins de 0,1 %', 'Vieillissement initial : 0,0 %', 'Écarts entre panneaux : 0,1 %'])
+  })
+
   it('une perte non servie est omise (jamais un chiffre de la maquette) ; aucune servie ⇒ aucun bloc', async () => {
     const d = COMPLET()
     d.cascade.etapes = [etape('salissure', 2.5), etape('lid', null)]
