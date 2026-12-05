@@ -241,7 +241,7 @@ function cibleDuModule(cible, module, entrees, servi, wattPose) {
     conception: `${ecart} La conception du lead compte ${auModule.conception}${cible.kwc != null ? `, ${formatKwc(cible.kwc)}` : ''}.` }
 }
 
-function CombienDePanneaux({ etat, servi, lectureSeule, g }) {
+function CombienDePanneaux({ etat, servi, lectureSeule, g, builderApi = null }) {
   const { besoin, figures, memoire } = etat
   const cible = cibleDuModule(servi.cible, etat.module, servi.entrees, servi, figures.watt)
   // La carte choisie est celle de la cible ACTUELLE ; ni l'une ni l'autre → « Pose actuelle : N panneaux · kWc ».
@@ -266,20 +266,23 @@ function CombienDePanneaux({ etat, servi, lectureSeule, g }) {
   // ACAL1331 — lead sans position : la cible des factures arrive APRÈS le premier rendu (le calcul de la conception finit
   // plus tard). La pose de départ (« le plus de panneaux ») suit alors la facture, UNE fois ; un choix fait à la main
   // (carte « Le plus de panneaux », retrait d'un panneau → la pose n'est plus « le plus ») n'est jamais remplacé.
+  // Lot 18 (pose écrasée) — seulement pour un document VIERGE dont la pose n'est pas tenue, dit par le constructeur
+  // (`tailleAutoPermise`, la seule définition) : une pose enregistrée qui remplit le toit n'est jamais re-posée.
   const calculVu = useRef(false)
   const aLaMain = useRef(false)
   const calculEnCours = servi.facture.calculEnCours
   const cibleServie = cible?.panneaux
   const departEditable = Boolean(besoin?.editable)
+  const permise = builderApi?.tailleAutoPermise
   useEffect(() => {
     if (calculEnCours) calculVu.current = true
-    if (!calculVu.current || aLaMain.current || lectureSeule) return
+    if (!calculVu.current || aLaMain.current || lectureSeule || typeof permise !== 'function') return
     if (cibleServie > 0 && departEditable && etat.max) {
       aLaMain.current = true
-      g.besoin(cibleServie)
+      if (permise() === true) g.besoin(cibleServie)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [calculEnCours, cibleServie, departEditable, etat.max, lectureSeule])
+  }, [calculEnCours, cibleServie, departEditable, etat.max, lectureSeule, permise])
   const [gardee, setGardee] = useState(null)
   if (partLue && (gardee?.pour !== cible.panneaux || gardee.watt !== figures.watt || gardee.texte !== partLue)) {
     setGardee({ pour: cible.panneaux, watt: figures.watt, texte: partLue })
@@ -664,7 +667,7 @@ export default function EtapePanneaux({
     <div className="cal-pan">
       <ChoixModule etat={etat} entrees={servi.entrees} servis={servi.servis} lectureSeule={lectureSeule} g={g}
         departExplication={servi.departExplication} />
-      <CombienDePanneaux etat={etat} servi={servi} lectureSeule={lectureSeule} g={gestesEcran} />
+      <CombienDePanneaux etat={etat} servi={servi} lectureSeule={lectureSeule} g={gestesEcran} builderApi={builderApi} />
       <RetirerUnPanneau etat={etat} lectureSeule={lectureSeule} g={g} />
       <section className="cal-pan-section">
         <h2 className="cal-pan-titre">Sens de pose</h2>

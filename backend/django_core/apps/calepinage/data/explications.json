@@ -1149,6 +1149,42 @@
       "geste": "Elle suit le nombre de panneaux : changez-le pour l'ajuster.",
       "lexique": "puissance crête",
       "ecrans": []
+    },
+    {
+      "cle": "toit.total_economies",
+      "famille": "toit",
+      "phrase": "Économies estimées sur la facture d'électricité, additionnées sur toutes les zones, à partir de la production estimée de chacune.",
+      "valeurs": {},
+      "geste": "Le chiffre qui engage est celui du devis.",
+      "lexique": null,
+      "ecrans": []
+    },
+    {
+      "cle": "toit.total_panneaux",
+      "famille": "toit",
+      "phrase": "Nombre de panneaux posés, additionné sur toutes les zones tracées.",
+      "valeurs": {},
+      "geste": "Pour le changer, ajustez le nombre de panneaux de chaque zone.",
+      "lexique": null,
+      "ecrans": []
+    },
+    {
+      "cle": "toit.total_production",
+      "famille": "toit",
+      "phrase": "Production estimée sur une année, additionnée sur toutes les zones : chaque zone est calculée d'après l'ensoleillement du site, son orientation et son inclinaison.",
+      "valeurs": {},
+      "geste": "Ouvrez l'étape Résultats pour le détail mois par mois.",
+      "lexique": null,
+      "ecrans": []
+    },
+    {
+      "cle": "toit.total_puissance",
+      "famille": "toit",
+      "phrase": "Puissance crête de toute l'installation : la somme des puissances des panneaux posés dans toutes les zones.",
+      "valeurs": {},
+      "geste": "Elle suit le nombre de panneaux : changez-le pour l'ajuster.",
+      "lexique": "puissance crête",
+      "ecrans": []
     }
   ]
 }

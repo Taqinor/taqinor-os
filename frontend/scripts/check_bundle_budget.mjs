@@ -312,7 +312,9 @@ const PER_CHUNK_BUDGET_KB = 350
 // L5 visites, L6 écrans bureau (AVIS25-28 : revue à deux volets, planning semaine, créneau à la planification) : 4203,9 Ko
 // mesurés sur le runner (D-ACAL-177, mesure arrondie aux 5 Ko, sans marge) : 4200 -> 4205.
 // Intégration de main (calepinage, PR #1599) au-dessus de la vague 1 : 4208,2 Ko mesurés sur le runner (D-ACAL-177) : 4205 -> 4210.
-const TOTAL_BUDGET_KB = 4210
+// 05/12/2026 (AVPH1, photos de visite lisibles : cadrage, contrôle flou/sombre, passage à l'emplacement suivant) :
+// 4211,6 Ko mesurés sur le runner (D-ACAL-177, mesure arrondie aux 5 Ko, sans marge) : 4210 -> 4215.
+const TOTAL_BUDGET_KB = 4215
 const VENDOR_CHUNK_BUDGETS_KB = {
   recharts: 450,
   'pdfjs-dist': 450,

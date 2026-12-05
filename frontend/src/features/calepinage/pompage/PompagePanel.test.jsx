@@ -75,6 +75,13 @@ describe('CAL159 — la saisie du puits, du besoin et du réservoir', () => {
       debit_souhaite_m3h: '8.25', niveau_statique_m: '40',
     }))
   })
+  it('la grille des champs suit la largeur du PANNEAU (conteneur), pas celle de la fenêtre : une colonne dans un panneau étroit', () => {
+    rendre()
+    expect(screen.getByTestId('cal-pompage-panel')).toHaveClass('@container')
+    const grille = screen.getByTestId('cal-pompage-groupe-puits').querySelector('div.grid')
+    expect(grille).toHaveClass('grid-cols-1', '@lg:grid-cols-3')
+    expect(grille.className).not.toMatch(/(^|\s)sm:grid-cols/)
+  })
 })
 
 describe('CAL159 — le rendu d’un dimensionnement SERVI', () => {
@@ -397,8 +404,16 @@ describe('ACAL821 — plusieurs pompes sur le même variateur', () => {
     rendre()
     calculer()
     const ligne = await screen.findByTestId('cal-pompage-pompes')
-    expect(ligne).toHaveTextContent('À vérifier : kW de plaque ou mode non saisi')
-    expect(ligne).toHaveTextContent('mode de marche non saisi')
+    expect(ligne).toHaveTextContent('À vérifier : mode de marche non saisi')
+    expect(ligne.textContent.split('mode de marche non saisi')).toHaveLength(2)
+    cleanup()
+    pompage.mockResolvedValue({ data: avecPompes({ verdict: 'non_verifiable', kw_demande: null,
+      kw_variateur: null, reserve_kw: null, motif: 'aucun variateur retenu' }) })
+    rendre()
+    calculer()
+    const sansVariateur = await screen.findByTestId('cal-pompage-pompes')
+    expect(sansVariateur).toHaveTextContent('À vérifier : aucun variateur retenu')
+    expect(sansVariateur).not.toHaveTextContent('kW de plaque ou mode non saisi')
     cleanup()
     pompage.mockResolvedValue({ data: RESULTAT_VIDE })
     rendre()

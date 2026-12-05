@@ -1,6 +1,6 @@
 {
   "endpoint": "GET /api/django/visites/visites/<int:pk>/",
-  "pourquoi": "Groupe VTA (fondateur 2026-09-12) : l'agregat UNIQUE de l'app autonome VISITES (sortie du CRM). Meme forme que le contrat VT d'origine, servie desormais par apps/visites (source de verite : apps/visites/selectors.py::contexte_visite_terrain). PACT10 ETENDU (lecon #96) : les ACTIONS MUTANTES renvoient TOUTES cet agregat complet — POST <pk>/photos/, DELETE <pk>/photos/<media_id>/, PATCH <pk>/mesures/ (400 {\"erreurs\": {champ: message}}), POST <pk>/terminer/ (400 {\"manquants\": [...], \"message\"} tant qu'incomplet), POST <pk>/valider/, POST <pk>/renvoyer/ {photos, mesures, motif}, POST <pk>/assembler-photos/, PATCH <pk>/calage/, et les actions de progression POST <pk>/demarrer-route/ et POST <pk>/arriver/ (horodatage SERVEUR, idempotentes, reservees a l'assigne). Portee DURE : sans visites_valider, toutes les routes ne servent que commercial=self. en_route_le/arrivee_le : null tant que non horodates. VISITE-CADENCE (fondateur 15/09/2026) : POST <pk>/qualification/ rejoint les actions mutantes — la QUALIFICATION de fin de visite {temperature, devis, devis_details, decideur, frein, declencheur, rappel, conseil_closing}, vocabulaire FERME (apps/visites/qualification.py), reservee a l'ASSIGNE comme les jalons de progression, refusee en 400 {\"erreurs\": {champ: [message]}} sur toute valeur inconnue ou champ obligatoire manquant. La cle `qualification` de l'agregat vaut null tant que rien n'a ete saisi — jamais un objet de valeurs par defaut. terminer n'est PAS bloque par son absence. Le panneau client+devis reste sans prix_achat (garde testee). AANA42 : l'agregat porte `updated_at` (version lue de la visite, ISO) — l'ecran la renvoie comme `base_updated_at` quand il met des mesures en file hors-ligne, et chaque enregistrement de mesures la rafraichit. AVIS2 (D-VIS-1, 05/12/2026) : l'agregat sert aussi `heure_debut` (\"HH:MM\" | null), `duree_minutes` (int | null), `fin_prevue` (ISO datetime fuseau Africa/Casablanca | null = date_prevue + heure_debut + duree), `liens` = {lead:{id,nom}, client:{id,nom}|null, chantier:{id,reference}|null (le plus recent non annule du client), devis:[{id,reference,statut}] (vide sans droit au panneau devis, jamais de montant)} et `completude` enrichie de `pourcent` (0-100), `faits`, `total` (faits = total - len(manquants), meme regle que les manquants). AVIS1 : POST/PATCH /visites/visites/ acceptent `heure_debut` et `duree_minutes` (1-600, defaut par gabarit : toiture 60, point_eau 90, ci 120). AVIS29 (D-VIS-4, 05/12/2026) : l'agregat sert `signature` = {nom, signee_le (ISO), url \"/api/django/visites/visites/<id>/signature-image/\"} | null tant que le client n'a pas signe. POST <pk>/signature/ {nom, data_url \"data:image/png;base64,...\"} (ou multipart `fichier`) rejoint les actions mutantes : reserve a l'ASSIGNE (403 nommant commercial), refuse sur une visite validee ou annulee (409 nommant statut), 400 {\"erreurs\": {nom|fichier: message}} (nom vide, image non PNG, plus de 512 Ko). GET <pk>/signature-image/ sert le PNG (proxy Django, 409 sans signature). AVIS30 : GET <pk>/compte-rendu.pdf/ sert le compte rendu PDF de la visite SANS AUCUN prix (pas un PDF de devis).",
+  "pourquoi": "Groupe VTA (fondateur 2026-09-12) : l'agregat UNIQUE de l'app autonome VISITES (sortie du CRM). Meme forme que le contrat VT d'origine, servie desormais par apps/visites (source de verite : apps/visites/selectors.py::contexte_visite_terrain). PACT10 ETENDU (lecon #96) : les ACTIONS MUTANTES renvoient TOUTES cet agregat complet — POST <pk>/photos/, DELETE <pk>/photos/<media_id>/, PATCH <pk>/mesures/ (400 {\"erreurs\": {champ: message}}), POST <pk>/terminer/ (400 {\"manquants\": [...], \"message\"} tant qu'incomplet), POST <pk>/valider/, POST <pk>/renvoyer/ {photos, mesures, motif}, POST <pk>/assembler-photos/, PATCH <pk>/calage/, et les actions de progression POST <pk>/demarrer-route/ et POST <pk>/arriver/ (horodatage SERVEUR, idempotentes, reservees a l'assigne). Portee DURE : sans visites_valider, toutes les routes ne servent que commercial=self. en_route_le/arrivee_le : null tant que non horodates. VISITE-CADENCE (fondateur 15/09/2026) : POST <pk>/qualification/ rejoint les actions mutantes — la QUALIFICATION de fin de visite {temperature, devis, devis_details, decideur, frein, declencheur, rappel, conseil_closing}, vocabulaire FERME (apps/visites/qualification.py), reservee a l'ASSIGNE comme les jalons de progression, refusee en 400 {\"erreurs\": {champ: [message]}} sur toute valeur inconnue ou champ obligatoire manquant. La cle `qualification` de l'agregat vaut null tant que rien n'a ete saisi — jamais un objet de valeurs par defaut. terminer n'est PAS bloque par son absence. Le panneau client+devis reste sans prix_achat (garde testee). AANA42 : l'agregat porte `updated_at` (version lue de la visite, ISO) — l'ecran la renvoie comme `base_updated_at` quand il met des mesures en file hors-ligne, et chaque enregistrement de mesures la rafraichit. AVIS2 (D-VIS-1, 05/12/2026) : l'agregat sert aussi `heure_debut` (\"HH:MM\" | null), `duree_minutes` (int | null), `fin_prevue` (ISO datetime fuseau Africa/Casablanca | null = date_prevue + heure_debut + duree), `liens` = {lead:{id,nom}, client:{id,nom}|null, chantier:{id,reference}|null (le plus recent non annule du client), devis:[{id,reference,statut}] (vide sans droit au panneau devis, jamais de montant)} et `completude` enrichie de `pourcent` (0-100), `faits`, `total` (faits = total - len(manquants), meme regle que les manquants). AVIS1 : POST/PATCH /visites/visites/ acceptent `heure_debut` et `duree_minutes` (1-600, defaut par gabarit : toiture 60, point_eau 90, ci 120). AVIS29 (D-VIS-4, 05/12/2026) : l'agregat sert `signature` = {nom, signee_le (ISO), url \"/api/django/visites/visites/<id>/signature-image/\"} | null tant que le client n'a pas signe. POST <pk>/signature/ {nom, data_url \"data:image/png;base64,...\"} (ou multipart `fichier`) rejoint les actions mutantes : reserve a l'ASSIGNE (403 nommant commercial), refuse sur une visite validee ou annulee (409 nommant statut), 400 {\"erreurs\": {nom|fichier: message}} (nom vide, image non PNG, plus de 512 Ko). GET <pk>/signature-image/ sert le PNG (proxy Django, 409 sans signature). AVIS30 : GET <pk>/compte-rendu.pdf/ sert le compte rendu PDF de la visite SANS AUCUN prix (pas un PDF de devis). AVIS61 (correction d AVIS24, vague 2, 05/12/2026) : chaque slot de `checklist[].slots[]` porte `photo_precedente` = {url, visite_id, date (ISO | null)} = la derniere photo retenue du MEME emplacement a la visite PRECEDENTE du lead (la plus recente avant celle-ci, terminee ou validee), ou null sans elle — le calque avant / apres de la camera ; jamais la photo de la visite en cours.",
   "exemple": {
     "id": 7,
     "lead": 118,
@@ -46,7 +46,12 @@
                 "motif_refaire": "",
                 "url_originale": "/api/django/visites/visites/7/photos/31/fichier/?taille=originale"
               }
-            ]
+            ],
+            "photo_precedente": {
+              "url": "/api/django/records/attachments/12/download/",
+              "visite_id": 4,
+              "date": "2026-03-02T10:15:00+00:00"
+            }
           },
           {
             "code": "toiture_obstacles",
@@ -67,7 +72,8 @@
                 "motif_refaire": "Photo floue — reprendre l'antenne côté est.",
                 "url_originale": "/api/django/visites/visites/7/photos/32/fichier/?taille=originale"
               }
-            ]
+            ],
+            "photo_precedente": null
           }
         ]
       },
@@ -82,7 +88,8 @@
             "requis": true,
             "min_photos": 1,
             "etat": "manquant",
-            "photos": []
+            "photos": [],
+            "photo_precedente": null
           }
         ]
       },
@@ -97,7 +104,8 @@
             "requis": true,
             "min_photos": 1,
             "etat": "manquant",
-            "photos": []
+            "photos": [],
+            "photo_precedente": null
           }
         ]
       },
@@ -112,7 +120,8 @@
             "requis": false,
             "min_photos": 1,
             "etat": "manquant",
-            "photos": []
+            "photos": [],
+            "photo_precedente": null
           }
         ]
       },
@@ -127,7 +136,8 @@
             "requis": true,
             "min_photos": 1,
             "etat": "manquant",
-            "photos": []
+            "photos": [],
+            "photo_precedente": null
           }
         ]
       }
@@ -556,7 +566,8 @@
                 "motif_refaire": "",
                 "url_originale": "/api/django/visites/visites/7/photos/51/fichier/?taille=originale"
               }
-            ]
+            ],
+            "photo_precedente": null
           },
           {
             "code": "point_eau_bassin",
@@ -565,7 +576,8 @@
             "requis": false,
             "min_photos": 1,
             "etat": "manquant",
-            "photos": []
+            "photos": [],
+            "photo_precedente": null
           }
         ]
       },
@@ -580,7 +592,8 @@
             "requis": false,
             "min_photos": 1,
             "etat": "manquant",
-            "photos": []
+            "photos": [],
+            "photo_precedente": null
           }
         ]
       },
@@ -595,7 +608,8 @@
             "requis": false,
             "min_photos": 1,
             "etat": "manquant",
-            "photos": []
+            "photos": [],
+            "photo_precedente": null
           }
         ]
       },
@@ -610,7 +624,8 @@
             "requis": true,
             "min_photos": 2,
             "etat": "manquant",
-            "photos": []
+            "photos": [],
+            "photo_precedente": null
           }
         ]
       },
@@ -625,7 +640,8 @@
             "requis": false,
             "min_photos": 1,
             "etat": "manquant",
-            "photos": []
+            "photos": [],
+            "photo_precedente": null
           },
           {
             "code": "admin_compteur_eau",
@@ -634,7 +650,8 @@
             "requis": false,
             "min_photos": 1,
             "etat": "manquant",
-            "photos": []
+            "photos": [],
+            "photo_precedente": null
           },
           {
             "code": "admin_justificatifs_energie",
@@ -643,7 +660,8 @@
             "requis": false,
             "min_photos": 1,
             "etat": "manquant",
-            "photos": []
+            "photos": [],
+            "photo_precedente": null
           }
         ]
       },
@@ -658,7 +676,8 @@
             "requis": true,
             "min_photos": 1,
             "etat": "manquant",
-            "photos": []
+            "photos": [],
+            "photo_precedente": null
           }
         ]
       }
@@ -1334,7 +1353,8 @@
             "requis": true,
             "min_photos": 1,
             "etat": "manquant",
-            "photos": []
+            "photos": [],
+            "photo_precedente": null
           }
         ]
       }
@@ -1564,7 +1584,8 @@
             "requis": true,
             "min_photos": 1,
             "etat": "manquant",
-            "photos": []
+            "photos": [],
+            "photo_precedente": null
           }
         ]
       }
@@ -1840,7 +1861,8 @@
             "requis": true,
             "min_photos": 1,
             "etat": "manquant",
-            "photos": []
+            "photos": [],
+            "photo_precedente": null
           }
         ]
       }

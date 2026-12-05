@@ -17,14 +17,21 @@ import CroquisSchemaGrise from './CroquisSchemaGrise'
 /* ACAL44 — le motif d'un bouton d'écriture en lecture seule (devis lié figé). */
 const MOTIF_LECTURE_SEULE = 'Conception figée : révisez le devis (nouvelle version) pour la modifier.'
 
+/* Le titre suit le motif servi : « aucun onduleur désigné » n'est pas une fiche incomplète. */
+const SANS_ONDULEUR = /aucun onduleur désigné/i
+const titreManquantes = (lignes) => (lignes.some((l) => SANS_ONDULEUR.test(l)) ? 'Onduleur à désigner' : 'Fiche technique incomplète')
+
 const LISTES = [
-  { cle: 'manquantes', titre: 'Fiche technique incomplète' },
+  { cle: 'manquantes', titre: titreManquantes },
   { cle: 'bloquants', titre: 'Conception non conforme' },
 ]
 
 export function MotifsSchema({ donnees }) {
   const blocs = LISTES
-    .map(({ cle, titre }) => ({ titre, cle, lignes: donnees?.[cle] || [] }))
+    .map(({ cle, titre }) => {
+      const lignes = donnees?.[cle] || []
+      return { titre: typeof titre === 'function' ? titre(lignes) : titre, cle, lignes }
+    })
     .filter((bloc) => bloc.lignes.length > 0)
   if (!blocs.length) {
     return (

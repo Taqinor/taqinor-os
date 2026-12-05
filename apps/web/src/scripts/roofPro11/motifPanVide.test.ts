@@ -7,7 +7,7 @@ import { anneauPosableParArete } from '../../lib/estimatorBrainV7';
 import { cotesDePavage } from '../../lib/roofPro2';
 import type { LngLat } from '../../lib/roof';
 import { STATUT_PAN_TROP_PETIT, statutSurfaceTropPetite } from './statutPanVide';
-import { autreSensDe, causeDuPanVide, contourPanENU, mesurerPanVide, retraitApplique } from './motifPanVide';
+import { autreSensDe, causeDuPanVide, contourPanENU, ecrireMotifsDansDocument, mesurerPanVide, noterMotifPanVide, retraitApplique, semerMotifsDepuisDocument } from './motifPanVide';
 
 const MODULE = cotesDePavage(undefined);
 const LAT = 33.57;
@@ -98,5 +98,29 @@ describe('ACAL1966 — statutSurfaceTropPetite', () => {
   });
   it('contour dégénéré : la phrase générique, aucune cause inventée', () => {
     expect(statutSurfaceTropPetite('p1', [pt(0, 0), pt(1, 0)], LAT, 0.8)).toBe(STATUT_PAN_TROP_PETIT);
+  });
+});
+
+// ACAL549 (lot 17) — un changement d'une entrée RACINE qui entre dans le motif (retrait de rive, zones d'exclusion, seuil
+// d'accès solaire) invalide le « pan inchangé » : le motif est réécrit avec la valeur courante, jamais le motif relu.
+describe('ACAL549 — entrées racine du motif', () => {
+  const vide = { largeurPanM: 1.5, retraitM: 0.5, coteCourtM: 1.1, coteLongM: 1.7, aireM2: 4.5, surfacePosableM2: 1, candidats: 0, seuil: null, ecartes: 0 };
+  it('retrait de rive changé seul : le pan inchangé réécrit le motif courant (0,80), le relu (0,50) ne revient pas', () => {
+    const ancien = causeDuPanVide(vide);
+    const courant = causeDuPanVide({ ...vide, retraitM: 0.8 });
+    const pan = { id: 'z1', vertices: [[0, 0]], roofType: 'flat', neededAuto: true, geometry: { count: 0 } };
+    const relu = { zones: [pan], setbacksM: { lateralM: 0.5 }, motifsPansVides: { z1: ancien } };
+    semerMotifsDepuisDocument(relu);
+    noterMotifPanVide('z1', courant);
+    const memeRacine: Record<string, unknown> = { zones: [pan], setbacksM: { lateralM: 0.5 } };
+    ecrireMotifsDansDocument(memeRacine, relu);
+    expect(memeRacine.motifsPansVides).toEqual({ z1: ancien }); // rien n'a changé : le motif lu est gardé
+    for (const racine of [{ setbacksM: { lateralM: 0.8 } }, { setbacksM: { lateralM: 0.5 }, exclusionZones: [{ id: 'x' }] },
+      { setbacksM: { lateralM: 0.5 }, optimisation: { seuilAccesSolaire: 0.9 } }]) {
+      const doc: Record<string, unknown> = { zones: [pan], ...racine };
+      ecrireMotifsDansDocument(doc, relu);
+      expect(doc.motifsPansVides).toEqual({ z1: courant });
+    }
+    semerMotifsDepuisDocument({});
   });
 });

@@ -26,6 +26,7 @@ import {
 import { compressImage } from '../../ui/file-utils'
 import { errorMessageFrom, toastError } from '../../lib/toast'
 import { apiErrorMessageServi } from '../../lib/apiError'
+import { PHOTO_GRAND_COTE_MAX, PHOTO_QUALITE_JPEG } from '../pwa/qualitePhoto'
 import visitesApi from '../../api/visitesApi'
 
 export const MODULE_VISITES = 'visites'
@@ -116,14 +117,18 @@ export async function enregistrerMesures(visiteId, categorie, valeurs, baseUpdat
 
 /**
  * Envoie une photo de checklist. La photo est COMPRESSÉE avant tout (VX77/
- * NTMOB16 — `compressImage`, bord long ≤1600 px, JPEG q0.75) : c'est la même
- * compression que partout ailleurs dans l'app, jamais une deuxième recette.
+ * NTMOB16 — `compressImage`, la même fonction que partout ailleurs dans
+ * l'app, jamais une deuxième recette). AVPH1 : réglée pour la visite à bord
+ * long ≤ PHOTO_GRAND_COTE_MAX (2560 px) et JPEG q0.85 — une plaque de
+ * compteur réduite à 1600 px en q0.75 devenait illisible ; on garde ≥ 2000 px.
  * Sur panne RÉSEAU elle rejoint la file binaire UNIQUE ; `OutboxQuotaError`
  * (file pleine / stockage saturé) remonte avec son message français prêt à
  * afficher, pour que l'échec soit VISIBLE et non silencieux.
  */
 export async function envoyerPhotoVisite(visiteId, { slotCode, fichier, gpsLat, gpsLng }) {
-  const compresse = await compressImage(fichier)
+  const compresse = await compressImage(fichier, {
+    maxDimension: PHOTO_GRAND_COTE_MAX, quality: PHOTO_QUALITE_JPEG,
+  })
   try {
     const data = await visitesApi.uploadVisitePhoto(visiteId, {
       slotCode, fichier: compresse, gpsLat, gpsLng,

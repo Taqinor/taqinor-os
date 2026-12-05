@@ -51,7 +51,8 @@
                 "motif_refaire": "",
                 "url_originale": "/api/django/visites/visites/7/photos/31/fichier/?taille=originale"
               }
-            ]
+            ],
+            "photo_precedente": null
           },
           {
             "code": "toiture_obstacles",
@@ -72,7 +73,8 @@
                 "motif_refaire": "Photo floue — reprendre l'antenne côté est.",
                 "url_originale": "/api/django/visites/visites/7/photos/32/fichier/?taille=originale"
               }
-            ]
+            ],
+            "photo_precedente": null
           }
         ]
       },
@@ -87,7 +89,8 @@
             "requis": true,
             "min_photos": 1,
             "etat": "manquant",
-            "photos": []
+            "photos": [],
+            "photo_precedente": null
           }
         ]
       },
@@ -102,7 +105,8 @@
             "requis": true,
             "min_photos": 1,
             "etat": "manquant",
-            "photos": []
+            "photos": [],
+            "photo_precedente": null
           }
         ]
       },
@@ -117,7 +121,8 @@
             "requis": false,
             "min_photos": 1,
             "etat": "manquant",
-            "photos": []
+            "photos": [],
+            "photo_precedente": null
           }
         ]
       },
@@ -132,7 +137,8 @@
             "requis": true,
             "min_photos": 1,
             "etat": "manquant",
-            "photos": []
+            "photos": [],
+            "photo_precedente": null
           }
         ]
       }

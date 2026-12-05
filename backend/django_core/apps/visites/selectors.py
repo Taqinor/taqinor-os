@@ -116,9 +116,40 @@ def contexte_checklist(visite):
     }
 
 
-def _visite_checklist(visite, medias):
+def photos_visite_precedente(visite):
+    """AVIS61 (AVIS24 corrigée) — ``{slot_code: photo}`` de la visite PRÉCÉDENTE du même lead :
+    la plus récente avant celle-ci (``id`` inférieur, aucune horloge, comme
+    ACVI64), ``terminee`` ou ``validee``, même société. Pour chaque emplacement,
+    sa dernière photo retenue (une photo « à refaire » n'est pas une
+    référence). ``{}`` sans visite précédente : rien d'inventé."""
+    from .models import VisiteMedia, VisiteTerrain
+
+    precedente = _visites_du_lead(visite.company_id, visite.lead_id).filter(
+        id__lt=visite.id,
+        statut__in=(VisiteTerrain.Statut.TERMINEE,
+                    VisiteTerrain.Statut.VALIDEE),
+    ).order_by('-id').first()
+    if precedente is None:
+        return {}
+    date = precedente.date_realisee or precedente.date_prevue
+    par_slot = {}
+    for media in VisiteMedia.objects.filter(
+            visite=precedente, a_refaire=False).order_by('id'):
+        par_slot[media.slot_code] = {
+            'url': _visite_url_photo(media.attachment_id),
+            'visite_id': precedente.id,
+            'date': date.isoformat() if date else None,
+        }
+    return par_slot
+
+
+def _visite_checklist(visite, medias, precedentes=None):
+    """``precedentes`` (AVIS61) : :func:`photos_visite_precedente`, servi
+    par l'agrégat complet seulement — ailleurs ``photo_precedente`` vaut
+    ``None`` (aucune requête de plus par ligne de liste)."""
     from . import visite_checklist as checklist
 
+    precedentes = precedentes or {}
     par_slot = {}
     for media in medias:
         par_slot.setdefault(media.slot_code, []).append(_visite_photo(media))
@@ -136,6 +167,9 @@ def _visite_checklist(visite, medias):
                 'min_photos': declaration['min_photos'],
                 'etat': _visite_etat_slot(declaration, photos),
                 'photos': photos,
+                # AVIS61 — le MÊME emplacement à la visite précédente du lead
+                # (calque avant / après), ou ``None``.
+                'photo_precedente': precedentes.get(declaration['code']),
             })
         blocs.append({
             'categorie': cat['categorie'],
@@ -466,7 +500,8 @@ def contexte_visite_terrain(visite, user=None):
     sans devis, jamais un montant.
     """
     medias = _medias_tries(visite)
-    blocs = _visite_checklist(visite, medias)
+    blocs = _visite_checklist(visite, medias,
+                              photos_visite_precedente(visite))
     mesures_rendues = _visite_mesures(visite)
     non_releves = _non_releves_plats(visite)
     manquants, total = _visite_exigences(
