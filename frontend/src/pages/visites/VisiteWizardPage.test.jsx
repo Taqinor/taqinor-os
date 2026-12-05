@@ -5,6 +5,7 @@
 // ci-dessous copie la forme du contrat committé
 // `apps/crm/contract_samples/visite_terrain.json` (PACT10).
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest'
+import { binaryOutbox } from '../../features/installations/offline/fieldOutbox'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
@@ -169,6 +170,9 @@ async function terminerViaVerifier(user, nom = /^terminer la visite$/i) {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  // AVIS71 — un brouillon (retour terrain, qualification) laissé par un cas ne doit
+  // pas revenir dans le suivant.
+  localStorage.clear()
   getVisite.mockResolvedValue({ data: VISITE_INCOMPLETE })
 })
 
@@ -970,12 +974,9 @@ describe('VisiteWizardPage — CIQ661 (supplément MT)', () => {
    file : une photo prise hors réseau est « Enregistré sur l’appareil ». */
 describe('VisiteWizardPage — AVIS21 (état de synchro par photo)', () => {
   const photo = () => new File([new Uint8Array([1, 2, 3])], 'toit.jpg', { type: 'image/jpeg' })
-  // AVIS49 — la page vide la file au montage (démarrage à froid) : une photo laissée en
-  // file par le test précédent serait renvoyée ici et fausserait le compte d'envois.
-  beforeEach(async () => {
-    const { binaryOutbox } = await import('../../features/installations/offline/fieldOutbox')
-    await binaryOutbox.clear()
-  })
+  // AVIS71 — l'écran vide la file à l'ouverture : une photo laissée en file
+  // par le cas précédent serait rejouée ici (vrai comportement, autre cas).
+  beforeEach(async () => { await binaryOutbox.clear() })
 
   it('photo hors réseau : « Photo 1 : Enregistré sur l’appareil », sans chargeur bloquant', async () => {
     uploadVisitePhoto.mockRejectedValue(Object.assign(new Error('Network Error'), { response: undefined }))
@@ -1599,5 +1600,24 @@ describe('VisiteWizardPage — AVIS326 (fin de visite)', () => {
     const fin = await screen.findByTestId('visite-fin')
     expect(within(fin).getByRole('button', { name: 'Retour à ma journée' })).toBeInTheDocument()
     expect(within(fin).queryByRole('button', { name: /Visite suivante/ })).not.toBeInTheDocument()
+  })
+})
+
+/* AVIS71 — le texte tapé survit à la fermeture de l'appli (brouillon local). */
+describe('VisiteWizardPage — AVIS71 (brouillon du retour terrain)', () => {
+  beforeEach(async () => {
+    localStorage.clear()
+    await binaryOutbox.clear()
+  })
+
+  it('tapé, appli fermée avant l’envoi, rouverte : le texte revient « Enregistré sur l’appareil »', async () => {
+    const premier = withProviders()
+    const champ = await screen.findByLabelText('Retour terrain')
+    fireEvent.change(champ, { target: { value: 'Compteur à déplacer' } })
+    premier.unmount() // fermeture sans blur : rien n'est parti
+    withProviders()
+    const rouvert = await screen.findByLabelText('Retour terrain')
+    expect(rouvert).toHaveValue('Compteur à déplacer')
+    expect(await screen.findByText('Retour terrain : Enregistré sur l’appareil')).toBeInTheDocument()
   })
 })

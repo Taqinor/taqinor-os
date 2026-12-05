@@ -45,12 +45,16 @@ Module de SERVICE (réseau INJECTÉ par le client) : aucune base, aucun prix.
 """
 from __future__ import annotations
 
+import logging
+
 from core.calepinage.geo import aspect_vers_boussole
 
 from apps.calepinage.services.ombrage_chaines import acces_par_module
 from apps.calepinage.services.pvgis_serie import (
     BASE_PAR_DEFAUT, EntreeInvalide, PvgisIndisponible)
 from .valeurs import nombre as _nombre
+
+logger = logging.getLogger(__name__)
 
 #: Le service PVGIS qui sait optimiser les angles (``seriescalc`` ne le sait
 #: pas : ``optimalangles`` n'est pas un de ses paramètres).
@@ -109,6 +113,15 @@ MOTIF_OPTIMAL_SANS_IRRADIATION = (
     'La réponse PVcalc de PVGIS ne porte pas l\'irradiation annuelle du plan '
     'optimal (« H(i)_y ») : le TOF n\'est pas publié.')
 
+MOTIF_OPTIMAL_INDISPONIBLE = (
+    "Le plan optimal du site n'a pas pu être demandé : le service "
+    "d'ensoleillement (PVGIS) n'a pas répondu, le TOF n'est pas publié.")
+
+MOTIF_OPTIMAL_ENTREE_REFUSEE = (
+    "Le plan optimal du site n'a pas pu être demandé : le service "
+    "d'ensoleillement (PVGIS) n'a pas accepté la demande avec les données de "
+    "ce calepinage, le TOF n'est pas publié.")
+
 MOTIF_SANS_ACCES_SOLAIRE = (
     "L'ombre de ce pan n'est pas encore calculée : la part du soleil qu'il "
     "reçoit, ombre comprise, n'est pas publiée. Lancez le calcul des ombres "
@@ -119,6 +132,7 @@ __all__ = ['SERVICE_PVCALC', 'METHODE', 'SOURCE_PVGIS', 'REFERENCE',
            'PARAMETRES_EXIGES_PVCALC', 'MOTIF_SANS_CLIENT',
            'MOTIF_SANS_SITE', 'MOTIF_SANS_SERIE',
            'MOTIF_SERIE_SANS_IRRADIANCE', 'MOTIF_OPTIMAL_SANS_IRRADIATION',
+           'MOTIF_OPTIMAL_INDISPONIBLE', 'MOTIF_OPTIMAL_ENTREE_REFUSEE',
            'MOTIF_SANS_ACCES_SOLAIRE', 'CLES_ORIENTATION',
            'plan_optimal', 'tof_du_pan', 'acces_solaire_moyen_pct']
 
@@ -173,7 +187,11 @@ def plan_optimal(lat, lon, *, client, base=BASE_PAR_DEFAUT):
     try:
         charge, depuis_cache = appeler(SERVICE_PVCALC, params)
     except (PvgisIndisponible, EntreeInvalide, TypeError, ValueError) as refus:
-        return _optimal_omis(str(refus) or MOTIF_OPTIMAL_SANS_IRRADIATION)
+        # Lot 19 : le détail technique va au journal, l'écran reçoit une phrase.
+        logger.warning('Plan optimal PVGIS omis : %s', refus)
+        return _optimal_omis(MOTIF_OPTIMAL_INDISPONIBLE
+                             if isinstance(refus, PvgisIndisponible)
+                             else MOTIF_OPTIMAL_ENTREE_REFUSEE)
 
     totaux = _sous_bloc(_sous_bloc(_sous_bloc(charge, 'outputs'), 'totals'),
                         'fixed')

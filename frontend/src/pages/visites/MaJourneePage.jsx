@@ -34,6 +34,7 @@ import {
 } from 'lucide-react'
 import visitesApi from '../../api/visitesApi'
 import PageHeader from '../../components/layout/PageHeader'
+import EtatFileVisites from '../../features/visites/EtatFileVisites'
 import { Badge, Button, Card, Spinner, EmptyState } from '../../ui'
 import { toast } from '../../ui/confirm'
 import MessageVisiteDialog from '../../features/crm/relances/MessageVisiteDialog'
@@ -444,6 +445,7 @@ export default function MaJourneePage() {
         title="Ma journée"
         subtitle={journee?.date ? `Visites du ${jourEnFrancais(journee.date)}` : 'Vos visites terrain'}
       />
+      <EtatFileVisites className="mb-3" />
 
       <div className="mb-4 grid grid-cols-2 gap-1 rounded-lg border border-border p-1" role="group" aria-label="Période affichée">
         {VUES.map((o) => (

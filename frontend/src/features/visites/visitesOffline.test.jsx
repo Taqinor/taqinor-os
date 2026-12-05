@@ -38,7 +38,10 @@ import {
   pointerJalon, enregistrerQualification, enregistrerRetourTerrain, terminerVisite,
   installerVidageAuPremierPlan, viderFilesVisites, opsEnAttente, CONFIG_ENVOI_VISITE,
   etatSynchro, EtatSynchro, LIBELLE_SYNCHRO,
+  demanderStockagePersistant, _oublierPersistance, sondeReseau, URL_SONDE,
+  lireBrouillon, ecrireBrouillon, effacerBrouillon, compterFileVisites, phraseFileVisites,
 } from './visitesOffline'
+import EtatFileVisites from './EtatFileVisites'
 import { CADRAGE_GENERIQUE, cadragePourEmplacement, emplacementSuivantManquant } from './cadragePhoto'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -265,24 +268,25 @@ describe('AVIS20 — fin de visite hors ligne', () => {
 
   it('retour au premier plan (`visibilitychange`) et du réseau (`online`) ⇒ vidage', () => {
     const vider = vi.fn()
-    const desinstaller = installerVidageAuPremierPlan({ vider })
-    vider.mockClear() // AVIS49 : le vidage à l'installation a son propre test ci-dessous
+    const desinstaller = installerVidageAuPremierPlan({ vider, persister: vi.fn() })
+    // AVIS71 — l'appli (ré)ouverte vide d'abord ce qui attend.
+    expect(vider).toHaveBeenCalledTimes(1)
     const etat = (v) => Object.defineProperty(document, 'visibilityState', {
       configurable: true, get: () => v,
     })
     etat('visible')
     document.dispatchEvent(new Event('visibilitychange'))
-    expect(vider).toHaveBeenCalledTimes(1)
-    window.dispatchEvent(new Event('online'))
     expect(vider).toHaveBeenCalledTimes(2)
+    window.dispatchEvent(new Event('online'))
+    expect(vider).toHaveBeenCalledTimes(3)
     // Passage à l'arrière-plan : rien n'est envoyé.
     etat('hidden')
     document.dispatchEvent(new Event('visibilitychange'))
-    expect(vider).toHaveBeenCalledTimes(2)
+    expect(vider).toHaveBeenCalledTimes(3)
     desinstaller()
     etat('visible')
     document.dispatchEvent(new Event('visibilitychange'))
-    expect(vider).toHaveBeenCalledTimes(2)
+    expect(vider).toHaveBeenCalledTimes(3)
   })
 })
 
@@ -297,16 +301,18 @@ describe('AVIS49 — file vidée à froid, ops en attente relues', () => {
     await binaryOutbox.clear()
   })
 
-  it('installation EN LIGNE ⇒ un vidage immédiat ; hors ligne ⇒ rien', () => {
+  // AVIS71 a remplacé la garde `navigator.onLine` (iOS ment dans les deux sens) : le
+  // vidage part à chaque installation ; sans réseau il échoue et les ops restent en file.
+  it('installation ⇒ un vidage immédiat, sans consulter navigator.onLine', () => {
     const vider = vi.fn()
     const enLigne = Object.getOwnPropertyDescriptor(window.navigator, 'onLine')
     try {
-      const desinstaller = installerVidageAuPremierPlan({ vider })
+      const desinstaller = installerVidageAuPremierPlan({ vider, persister: vi.fn() })
       expect(vider).toHaveBeenCalledTimes(1)
       desinstaller()
       Object.defineProperty(window.navigator, 'onLine', { configurable: true, get: () => false })
-      installerVidageAuPremierPlan({ vider })()
-      expect(vider).toHaveBeenCalledTimes(1)
+      installerVidageAuPremierPlan({ vider, persister: vi.fn() })()
+      expect(vider).toHaveBeenCalledTimes(2)
     } finally {
       if (enLigne) Object.defineProperty(window.navigator, 'onLine', enLigne)
       else delete window.navigator.onLine
@@ -472,6 +478,149 @@ describe('AVIS21 — état de synchro par élément', () => {
     const { clientOpId } = await terminerVisite(7)
     render(<EtatSynchro libelle="Terminer" clientOpId={clientOpId} />)
     expect(await screen.findByText('Terminer : Enregistré sur l’appareil')).toBeInTheDocument()
+  })
+})
+
+/* AVIS71 — hors ligne fiable sur iPhone : stockage persistant, vraie sonde
+   réseau, vidage sans `navigator.onLine`, brouillons du texte, compteur. */
+describe('AVIS71 — hors ligne fiable sur iPhone', () => {
+  const etatVisible = (v) => Object.defineProperty(document, 'visibilityState', {
+    configurable: true, get: () => v,
+  })
+  const enLigneNavigateur = (v) => Object.defineProperty(navigator, 'onLine', {
+    configurable: true, get: () => v,
+  })
+
+  beforeEach(async () => {
+    vi.clearAllMocks()
+    setModuleSender(null)
+    await purgeModuleOutboxes()
+    await binaryOutbox.clear()
+    localStorage.clear()
+    _oublierPersistance()
+    enLigneNavigateur(true)
+  })
+
+  it('demande UNE fois un stockage persistant ; ne lève jamais', async () => {
+    const storage = { persisted: vi.fn(async () => false), persist: vi.fn(async () => true) }
+    expect(await demanderStockagePersistant(storage)).toBe(true)
+    expect(await demanderStockagePersistant(storage)).toBe(true)
+    expect(storage.persist).toHaveBeenCalledTimes(1)
+    _oublierPersistance()
+    expect(await demanderStockagePersistant({ persist: () => { throw new Error('x') } })).toBe(false)
+    _oublierPersistance()
+    expect(await demanderStockagePersistant(undefined)).toBe(false)
+  })
+
+  it('l’installation du vidage demande le stockage persistant', () => {
+    const persister = vi.fn()
+    const desinstaller = installerVidageAuPremierPlan({ vider: vi.fn(), persister })
+    expect(persister).toHaveBeenCalledTimes(1)
+    desinstaller()
+  })
+
+  it('sonde : toute réponse HTTP = réseau présent ; échec du transport = absent', async () => {
+    const repond = vi.fn(async () => ({ status: 401 }))
+    expect(await sondeReseau({ fetchImpl: repond })).toBe(true)
+    expect(repond.mock.calls[0][0]).toContain(URL_SONDE)
+    expect(repond.mock.calls[0][1]).toMatchObject({ cache: 'no-store' })
+    expect(await sondeReseau({ fetchImpl: async () => { throw new TypeError('Load failed') } })).toBe(false)
+  })
+
+  it('sonde : un délai dépassé vaut « absent »', async () => {
+    const pendu = (url, { signal }) => new Promise((_, rejeter) => {
+      signal.addEventListener('abort', () => rejeter(new Error('abort')))
+    })
+    expect(await sondeReseau({ fetchImpl: pendu, delaiMs: 10 })).toBe(false)
+  })
+
+  it('iPhone dit « hors ligne » à tort : le retour au premier plan vide QUAND MÊME', () => {
+    enLigneNavigateur(false)
+    const vider = vi.fn()
+    const desinstaller = installerVidageAuPremierPlan({ vider, persister: vi.fn() })
+    etatVisible('visible')
+    document.dispatchEvent(new Event('visibilitychange'))
+    window.dispatchEvent(new Event('pageshow'))
+    expect(vider).toHaveBeenCalledTimes(3) // ouverture + premier plan + pageshow
+    desinstaller()
+  })
+
+  it('brouillon : gardé à chaque frappe, relu après fermeture, effacé après envoi', () => {
+    expect(lireBrouillon('retour:7')).toBeNull()
+    ecrireBrouillon('retour:7', 'Toiture ')
+    ecrireBrouillon('retour:7', 'Toiture en bon état')
+    // « Fermeture de l'appli » : rien en mémoire, seul le stockage local reste.
+    expect(lireBrouillon('retour:7')).toBe('Toiture en bon état')
+    expect(lireBrouillon('retour:8')).toBeNull()
+    effacerBrouillon('retour:7')
+    expect(lireBrouillon('retour:7')).toBeNull()
+  })
+
+  it('phrases en langage d’action, jamais la couleur seule', () => {
+    expect(phraseFileVisites({ enAttente: 0, echecs: 0, enLigne: true })).toBeNull()
+    expect(phraseFileVisites({ enAttente: 2, enLigne: true }))
+      .toMatchObject({ cle: 'attente', texte: '2 en attente d’envoi', action: 'Envoyer maintenant' })
+    expect(phraseFileVisites({ enAttente: 1, enLigne: false }).texte)
+      .toBe('Hors ligne — 1 élément enregistré sur l’appareil, envoi au retour du réseau')
+    expect(phraseFileVisites({ enAttente: 3, echecs: 1, enLigne: true }))
+      .toMatchObject({ cle: 'echec', action: 'Réessayer' })
+  })
+
+  it('mode avion → fermeture → reprise : rien perdu, la file se vide au retour', async () => {
+    // Mode avion : quatre gestes, tous en file.
+    visitesApi.arriverVisite.mockRejectedValue(erreurReseau())
+    visitesApi.updateVisite.mockRejectedValue(erreurReseau())
+    visitesApi.qualifierVisite.mockRejectedValue(erreurReseau())
+    visitesApi.terminerVisite.mockRejectedValue(erreurReseau())
+    visitesApi.uploadVisitePhoto.mockRejectedValue(erreurReseau())
+    await pointerJalon(7, 'arriver')
+    await envoyerPhotoVisite(7, { slotCode: 'toiture_vue_generale', fichier: fichier() })
+    await enregistrerRetourTerrain(7, 'RAS')
+    await enregistrerQualification(7, { temperature: 'chaud' })
+    await terminerVisite(7)
+    expect(await compterFileVisites()).toEqual({ enAttente: 5, echecs: 0 })
+
+    // Fermeture de l'appli : un NOUVEAU moteur sur le même magasin relit tout.
+    const relu = new Outbox({ store: createModuleOutboxStore(MODULE_VISITES), sender: async () => ({ results: [] }) })
+    expect((await relu.pending()).map((o) => o.op_type)).toEqual([
+      VISITE_OPS.JALON, VISITE_OPS.RETOUR_TERRAIN, VISITE_OPS.QUALIFICATION, VISITE_OPS.TERMINER,
+    ])
+
+    // Reprise : l'appli revient au premier plan, le réseau répond.
+    const recus = []
+    setModuleSender(async (ops) => {
+      recus.push(...ops.map((o) => o.op_type))
+      return { results: ops.map((o) => ({ client_op_id: o.client_op_id, status: 'applied' })) }
+    })
+    await viderFilesVisites()
+    expect(recus).toEqual([
+      VISITE_OPS.JALON, VISITE_OPS.RETOUR_TERRAIN, VISITE_OPS.QUALIFICATION, VISITE_OPS.TERMINER,
+    ])
+    const { enAttente } = await compterFileVisites()
+    expect(enAttente).toBeLessThanOrEqual(1) // reste au plus la photo (envoi binaire hors de ce test)
+  })
+
+  it('en-tête : « N en attente » + Envoyer maintenant ; « Hors ligne » seulement si la sonde échoue', async () => {
+    visitesApi.terminerVisite.mockRejectedValue(erreurReseau())
+    await terminerVisite(7)
+    const sonde = vi.fn(async () => true)
+    const { unmount } = render(<EtatFileVisites sonde={sonde} />)
+    expect(await screen.findByText('1 en attente d’envoi')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Envoyer maintenant' })).toBeInTheDocument()
+    unmount()
+
+    const sondeKo = vi.fn(async () => false)
+    render(<EtatFileVisites sonde={sondeKo} />)
+    expect(await screen.findByText(/Hors ligne — 1 élément enregistré sur l’appareil/)).toBeInTheDocument()
+  })
+
+  it('en-tête : rien à dire ⇒ rien affiché, même si navigator.onLine ment', async () => {
+    enLigneNavigateur(false)
+    const sonde = vi.fn(async () => true)
+    render(<EtatFileVisites sonde={sonde} />)
+    window.dispatchEvent(new Event('offline'))
+    await vi.waitFor(() => expect(sonde).toHaveBeenCalled())
+    expect(screen.queryByTestId('etat-file-visites')).toBeNull()
   })
 })
 

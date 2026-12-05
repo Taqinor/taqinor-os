@@ -27,8 +27,10 @@ import visitesApi from '../../api/visitesApi'
 import {
   envoyerPhotoVisite, enregistrerRetourTerrain, installerVidageAuPremierPlan,
   terminerVisite as terminerVisiteFile, EtatSynchro, pointerJalon, positionAppareil,
+  lireBrouillon, ecrireBrouillon, effacerBrouillon,
 } from '../../features/visites/visitesOffline'
 import PageHeader from '../../components/layout/PageHeader'
+import EtatFileVisites from '../../features/visites/EtatFileVisites'
 import CameraCapture from '../../features/pwa/CameraCapture'
 import { cadragePourEmplacement, emplacementSuivantManquant } from '../../features/visites/cadragePhoto'
 import {
@@ -402,7 +404,13 @@ function VisiteWizard() {
         setPasAJour(false)
         setErreur(null)
         setVisite(res.data)
-        setRetour((prev) => prev ?? res.data.retour_terrain ?? '')
+        // AVIS71 — un texte tapé puis l'appli fermée avant l'envoi revient.
+        const brouillon = lireBrouillon(`retour:${id}`)
+        const serveur = res.data.retour_terrain ?? ''
+        setRetour((prev) => prev ?? brouillon ?? serveur)
+        if (brouillon != null && brouillon !== serveur) {
+          setRetourSynchro((prev) => prev ?? { etat: 'appareil' })
+        }
         setCategorieActive((prev) => prev ?? trierCategories(res.data.checklist)[0]?.categorie)
       })
       .catch(() => {
@@ -436,6 +444,7 @@ function VisiteWizard() {
     setRetourSynchro({ etat: 'envoi' })
     try {
       const res = await enregistrerRetourTerrain(id, retour)
+      effacerBrouillon(`retour:${id}`) // envoyé ou en file (IndexedDB)
       if (res.queued) {
         setRetourSynchro({ clientOpId: res.clientOpId })
         setVisite((v) => ({ ...v, retour_terrain: retour }))
@@ -610,6 +619,7 @@ function VisiteWizard() {
         subtitle={sousTitre}
         actions={<Button type="button" variant="ghost" onClick={() => navigate('/visites')}>Retour</Button>}
       />
+      <EtatFileVisites className="mb-3" />
 
       {/* AVIS22 — en-tête compact à la ServiceTitan : client, créneau, statut
           (texte), complétude chiffrée SERVEUR ; boutons rapides au pouce. */}
@@ -902,7 +912,7 @@ function VisiteWizard() {
             className="mt-1"
             value={retour ?? ''}
             disabled={!['brouillon', 'en_cours', 'a_refaire'].includes(visite.statut)}
-            onChange={(e) => setRetour(e.target.value)}
+            onChange={(e) => { setRetour(e.target.value); ecrireBrouillon(`retour:${id}`, e.target.value) }}
             onBlur={() => enregistrerRetour().catch(() => toast.error('Retour terrain non enregistré.'))}
           />
           {retourSynchro && (

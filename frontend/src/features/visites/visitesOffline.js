@@ -14,7 +14,9 @@
 // Dans les deux cas : on tente D'ABORD en ligne ; seule une panne RÉSEAU
 // (aucune réponse serveur) met en file. Une erreur applicative 4xx est
 // relancée — l'utilisateur doit la voir, jamais l'enterrer dans une file.
-import { createElement as h, useEffect, useState } from 'react'
+import {
+  createElement as h, useCallback, useEffect, useRef, useState,
+} from 'react'
 import { AlertTriangle, CheckCircle2, Smartphone, UploadCloud } from 'lucide-react'
 import {
   getModuleOutbox, queueIfOffline, notifyOfflineOutboxChange, flushModuleOutboxes,
@@ -28,6 +30,7 @@ import { errorMessageFrom, toastError } from '../../lib/toast'
 import { apiErrorMessageServi } from '../../lib/apiError'
 import { PHOTO_GRAND_COTE_MAX, PHOTO_QUALITE_JPEG } from '../pwa/qualitePhoto'
 import visitesApi from '../../api/visitesApi'
+import { safeGet, safeRemove, safeSet } from '../../lib/safeStorage'
 
 export const MODULE_VISITES = 'visites'
 
@@ -249,26 +252,91 @@ export async function viderFilesVisites() {
   return { photos, modules }
 }
 
+// ── AVIS71 — HORS LIGNE FIABLE SUR IPHONE (K12) ────────────────────────────
+// iOS n'a ni synchro d'arrière-plan ni `navigator.onLine` digne de foi (il
+// ment dans les deux sens). D'où quatre règles :
+//   1. le stockage est demandé PERSISTANT (`navigator.storage.persist()`) pour
+//      que Safari n'évince pas la file au bout de quelques jours ;
+//   2. la file se vide au retour au premier plan, au retour d'une page mise en
+//      cache (`pageshow`), au réseau (`online`) et à la réouverture de l'appli —
+//      SANS consulter `navigator.onLine` : un vidage sans réseau ne coûte rien,
+//      les ops restent en file ;
+//   3. « Hors ligne » ne s'affiche qu'après l'échec d'une VRAIE requête
+//      (`sondeReseau`), jamais sur la seule foi de `navigator.onLine` ;
+//   4. le texte tapé est gardé en brouillon local à chaque frappe et restauré
+//      après fermeture de l'appli (`lireBrouillon` / `ecrireBrouillon`).
+
+let _persistance = null
+
+/** Demande (une fois) un stockage persistant. Ne lève jamais ; `true` si accordé. */
+export function demanderStockagePersistant(
+  storage = typeof navigator !== 'undefined' ? navigator.storage : undefined,
+) {
+  if (_persistance) return _persistance
+  _persistance = (async () => {
+    try {
+      if (!storage || typeof storage.persist !== 'function') return false
+      if (typeof storage.persisted === 'function' && await storage.persisted()) return true
+      return !!(await storage.persist())
+    } catch {
+      return false
+    }
+  })()
+  return _persistance
+}
+
+/** Tests seulement : oublie la demande déjà faite. */
+export function _oublierPersistance() { _persistance = null }
+
+// Sonde : endpoint vivant, sans base ni session, jamais mis en cache par le
+// service worker (règle `/api/` = réseau pur de `sw.js`).
+export const URL_SONDE = '/api/django/core/health/live/'
+
 /**
- * AVIS20 — iPhone n'a pas de synchro d'arrière-plan : la file se vide au
- * RETOUR AU PREMIER PLAN (`visibilitychange` visible) et au retour du réseau
- * (`online`). Renvoie la fonction de désinstallation (à appeler au démontage).
+ * Le réseau RÉPOND-il ? N'importe quelle réponse HTTP (même 401/404/503) vaut
+ * « oui » : seul l'échec du transport (exception, délai) vaut « non ».
  */
-export function installerVidageAuPremierPlan({ vider = viderFilesVisites } = {}) {
-  if (typeof window === 'undefined' || typeof document === 'undefined') return () => {}
-  const enLigne = () => typeof navigator === 'undefined' || navigator.onLine !== false
-  const auPremierPlan = () => {
-    if (document.visibilityState === 'visible' && enLigne()) vider()
+export async function sondeReseau({
+  fetchImpl = typeof fetch === 'function' ? fetch : undefined, delaiMs = 4000,
+} = {}) {
+  if (typeof fetchImpl !== 'function') return true // rien pour vérifier : jamais de faux « hors ligne »
+  const ctrl = typeof AbortController === 'function' ? new AbortController() : null
+  const minuterie = setTimeout(() => ctrl?.abort(), delaiMs)
+  try {
+    await fetchImpl(`${URL_SONDE}?t=${Date.now()}`, {
+      method: 'GET', cache: 'no-store', credentials: 'omit', signal: ctrl?.signal,
+    })
+    return true
+  } catch {
+    return false
+  } finally {
+    clearTimeout(minuterie)
   }
-  const auReseau = () => { vider() }
+}
+
+/**
+ * AVIS20/AVIS71 — iPhone n'a pas de synchro d'arrière-plan : la file se vide à
+ * l'installation (réouverture de l'appli), au RETOUR AU PREMIER PLAN
+ * (`visibilitychange` visible, `pageshow`) et au retour du réseau (`online`).
+ * Renvoie la fonction de désinstallation (à appeler au démontage).
+ */
+export function installerVidageAuPremierPlan({ vider = viderFilesVisites, persister = demanderStockagePersistant } = {}) {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return () => {}
+  persister()
+  // Un vidage raté (réseau absent) laisse les ops en file : rien à afficher,
+  // l'état par élément et l'en-tête le disent déjà.
+  const lancer = () => { Promise.resolve(vider()).catch(() => undefined) }
+  const auPremierPlan = () => {
+    if (document.visibilityState === 'visible') lancer()
+  }
   document.addEventListener('visibilitychange', auPremierPlan)
-  window.addEventListener('online', auReseau)
-  // AVIS49 — démarrage à froid : la page s'ouvre déjà en ligne, aucun événement ne
-  // viendra ; on vide UNE fois à l'installation (T1-F1-012).
-  if (enLigne()) vider()
+  window.addEventListener('pageshow', lancer)
+  window.addEventListener('online', lancer)
+  lancer() // l'appli vient d'être (ré)ouverte : ce qui attend part maintenant
   return () => {
     document.removeEventListener('visibilitychange', auPremierPlan)
-    window.removeEventListener('online', auReseau)
+    window.removeEventListener('pageshow', lancer)
+    window.removeEventListener('online', lancer)
   }
 }
 
@@ -288,6 +356,113 @@ export async function opsEnAttente(visiteId) {
       payload: op.payload,
       serverError: op.serverError || null,
     }))
+}
+
+// ── AVIS71 — brouillons du texte tapé ──────────────────────────────────────
+const PREFIXE_BROUILLON = 'taqinor:visites:brouillon:'
+
+/** Texte gardé sur l'appareil pour `cle` (ex. `retour:12`), ou `null`. */
+export function lireBrouillon(cle) {
+  const v = safeGet(PREFIXE_BROUILLON + cle)
+  return v && typeof v.texte === 'string' ? v.texte : null
+}
+
+/** Garde le texte à chaque frappe. `false` si l'appareil a refusé (quota, privé). */
+export function ecrireBrouillon(cle, texte) {
+  return safeSet(PREFIXE_BROUILLON + cle, { texte: String(texte ?? ''), savedAt: new Date().toISOString() },
+    { prefix: PREFIXE_BROUILLON })
+}
+
+/** Le texte est envoyé ou mis en file (IndexedDB) : le brouillon n'a plus lieu d'être. */
+export function effacerBrouillon(cle) {
+  safeRemove(PREFIXE_BROUILLON + cle)
+}
+
+// ── AVIS71 — compteur de la file des visites (en-tête des écrans) ───────────
+/** `{enAttente, echecs}` : ops visites (JSON) + photos de visite en file. */
+export async function compterFileVisites() {
+  const json = await getModuleOutbox(MODULE_VISITES).pending().catch(() => [])
+  const photos = (await binaryOutbox.pending().catch(() => []))
+    .filter((op) => op.op_type === BINARY_OPS.PHOTO_VISITE)
+  const tout = [...json, ...photos]
+  const echecs = tout.filter((op) => !!op.serverError).length
+  return { enAttente: tout.length - echecs, echecs }
+}
+
+/**
+ * Phrase d'état de la file, en langage d'action (web.dev) : ce qui est arrivé
+ * et ce que l'appli va faire. `null` quand il n'y a rien à dire.
+ */
+export function phraseFileVisites({ enAttente = 0, echecs = 0, enLigne = true } = {}) {
+  const s = (n) => (n > 1 ? 's' : '')
+  if (echecs > 0) {
+    return { cle: 'echec', texte: `${echecs} envoi${s(echecs)} refusé${s(echecs)} — touchez Réessayer`, action: 'Réessayer' }
+  }
+  if (!enLigne) {
+    return enAttente > 0
+      ? { cle: 'hors_ligne', texte: `Hors ligne — ${enAttente} élément${s(enAttente)} enregistré${s(enAttente)} sur l’appareil, envoi au retour du réseau`, action: null }
+      : { cle: 'hors_ligne', texte: 'Hors ligne — vos saisies restent sur l’appareil', action: null }
+  }
+  if (enAttente > 0) {
+    return { cle: 'attente', texte: `${enAttente} en attente d’envoi`, action: 'Envoyer maintenant' }
+  }
+  return null
+}
+
+/**
+ * Hook : compteur + état réseau VÉRIFIÉ. `enLigne` part à `true` et ne passe à
+ * `false` qu'après l'échec d'une vraie requête (`sonde`).
+ */
+export function useFileVisites({ sonde = sondeReseau } = {}) {
+  const [compte, setCompte] = useState({ enAttente: 0, echecs: 0 })
+  const [enLigne, setEnLigne] = useState(true)
+  const [envoi, setEnvoi] = useState(false)
+  const vivant = useRef(true)
+
+  const relire = useCallback(() => compterFileVisites()
+    .then((c) => { if (vivant.current) setCompte(c) })
+    .catch(() => undefined), [])
+
+  const verifier = useCallback(() => Promise.resolve(sonde())
+    .then((ok) => { if (vivant.current) setEnLigne(!!ok) })
+    .catch(() => undefined), [sonde])
+
+  const envoyer = useCallback(async () => {
+    setEnvoi(true)
+    try {
+      await viderFilesVisites()
+      await verifier()
+    } finally {
+      if (vivant.current) setEnvoi(false)
+      await relire()
+    }
+  }, [relire, verifier])
+
+  useEffect(() => {
+    vivant.current = true
+    relire()
+    const desabonner = onOfflineOutboxChange(relire)
+    const auReseau = () => { verifier() }
+    const auPremierPlan = () => { if (document.visibilityState === 'visible') verifier() }
+    window.addEventListener('online', auReseau)
+    window.addEventListener('offline', auReseau)
+    document.addEventListener('visibilitychange', auPremierPlan)
+    return () => {
+      vivant.current = false
+      desabonner()
+      window.removeEventListener('online', auReseau)
+      window.removeEventListener('offline', auReseau)
+      document.removeEventListener('visibilitychange', auPremierPlan)
+    }
+  }, [relire, verifier])
+
+  // Des éléments restent en file après un vidage : on vérifie le réseau pour
+  // dire « Hors ligne » seulement si c'est vrai.
+  useEffect(() => {
+    if (compte.enAttente > 0) verifier()
+  }, [compte.enAttente, verifier])
+
+  return { ...compte, enLigne, envoi, envoyer }
 }
 
 // ── AVIS21 — ÉTAT DE SYNCHRO PAR ÉLÉMENT (web.dev hors ligne, K12) ──────────
