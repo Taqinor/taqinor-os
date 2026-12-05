@@ -24,6 +24,8 @@ import {
   BINARY_OPS, binaryOutbox, OutboxQuotaError, requestBackgroundSync,
 } from '../installations/offline/fieldOutbox'
 import { compressImage } from '../../ui/file-utils'
+import { errorMessageFrom, toastError } from '../../lib/toast'
+import { apiErrorMessageServi } from '../../lib/apiError'
 import visitesApi from '../../api/visitesApi'
 
 export const MODULE_VISITES = 'visites'
@@ -53,6 +55,30 @@ export const JALONS = {
 export { OutboxQuotaError }
 
 /**
+ * AVIS50 — option des écritures de visite : un envoi SANS réponse finale (délai dépassé,
+ * passerelle 502/503/504) part en file et l'écran le dit par son état de synchro ;
+ * l'intercepteur global n'y ajoute ni « connexion expirée » ni l'erreur de passerelle.
+ */
+export const CONFIG_ENVOI_VISITE = Object.freeze({ silencieuxExpiration: true, suppressErrorToast: true })
+
+/**
+ * AVIS50 — le toast global étant coupé, un REFUS de l'application (relancé par
+ * `queueIfOffline`) est montré ici, comme l'intercepteur le faisait (401/404 exceptés).
+ */
+async function envoyerOuFiler(visiteId, appel, opType, payload) {
+  try {
+    return await queueIfOffline(MODULE_VISITES, appel, opType, payload, { target: visiteId })
+  } catch (err) {
+    const statut = err?.response?.status
+    const enCours = statut === 409 && err.response.data?.code === 'idempotency_en_cours'
+    if (statut && statut !== 401 && statut !== 404 && !enCours) {
+      toastError(err.response.data?.erreurs ? await apiErrorMessageServi(err) : errorMessageFrom(err))
+    }
+    throw err
+  }
+}
+
+/**
  * AANA42 — la VERSION de la visite que le terminal a lue (`updated_at` de
  * l'agrégat) est la base de la garde de conflit (NTMOB2, résolveur AANA40) :
  * le serveur refuse d'écraser une mesure corrigée au bureau depuis cette
@@ -80,12 +106,11 @@ async function baseDeLaFile(visiteId, baseUpdatedAt) {
  */
 export async function enregistrerMesures(visiteId, categorie, valeurs, baseUpdatedAt) {
   const base = await baseDeLaFile(visiteId, baseUpdatedAt)
-  return queueIfOffline(
-    MODULE_VISITES,
-    () => visitesApi.patchVisiteMesures(visiteId, categorie, valeurs),
+  return envoyerOuFiler(
+    visiteId,
+    () => visitesApi.patchVisiteMesures(visiteId, categorie, valeurs, CONFIG_ENVOI_VISITE),
     VISITE_OPS.MESURES,
     { visite: Number(visiteId), categorie, valeurs, ...base },
-    { target: visiteId },
   )
 }
 
@@ -166,34 +191,31 @@ export async function pointerJalon(visiteId, jalon, gps = null) {
   const methode = JALONS[jalon]
   if (!methode) throw new Error(`Jalon inconnu : ${jalon}.`)
   const corps = gps ? { gps } : null
-  return queueIfOffline(
-    MODULE_VISITES,
-    () => corpsDe(corps ? visitesApi[methode](visiteId, corps) : visitesApi[methode](visiteId)),
+  return envoyerOuFiler(
+    visiteId,
+    () => corpsDe(visitesApi[methode](visiteId, corps || undefined, CONFIG_ENVOI_VISITE)),
     VISITE_OPS.JALON,
     { visite: Number(visiteId), jalon, ...(corps || {}) },
-    { target: visiteId },
   )
 }
 
 /** AVIS20 — qualification de fin de visite (même corps que la route en ligne). */
 export async function enregistrerQualification(visiteId, payload) {
-  return queueIfOffline(
-    MODULE_VISITES,
-    () => corpsDe(visitesApi.qualifierVisite(visiteId, payload)),
+  return envoyerOuFiler(
+    visiteId,
+    () => corpsDe(visitesApi.qualifierVisite(visiteId, payload, CONFIG_ENVOI_VISITE)),
     VISITE_OPS.QUALIFICATION,
     { visite: Number(visiteId), qualification: payload },
-    { target: visiteId },
   )
 }
 
 /** AVIS20 — le texte « Retour terrain » (seul texte envoyé au lead). */
 export async function enregistrerRetourTerrain(visiteId, texte) {
-  return queueIfOffline(
-    MODULE_VISITES,
-    () => corpsDe(visitesApi.updateVisite(visiteId, { retour_terrain: texte })),
+  return envoyerOuFiler(
+    visiteId,
+    () => corpsDe(visitesApi.updateVisite(visiteId, { retour_terrain: texte }, CONFIG_ENVOI_VISITE)),
     VISITE_OPS.RETOUR_TERRAIN,
     { visite: Number(visiteId), retour_terrain: texte },
-    { target: visiteId },
   )
 }
 
@@ -202,12 +224,11 @@ export async function enregistrerRetourTerrain(visiteId, texte) {
  * = ordre des gestes) ; le serveur rejoue la garde de complétude à l'application.
  */
 export async function terminerVisite(visiteId) {
-  return queueIfOffline(
-    MODULE_VISITES,
-    () => corpsDe(visitesApi.terminerVisite(visiteId)),
+  return envoyerOuFiler(
+    visiteId,
+    () => corpsDe(visitesApi.terminerVisite(visiteId, CONFIG_ENVOI_VISITE)),
     VISITE_OPS.TERMINER,
     { visite: Number(visiteId) },
-    { target: visiteId },
   )
 }
 

@@ -582,11 +582,13 @@ export async function queueOperation(module, opType, payload, { target, clientOp
 
 /**
  * Tente l'appel EN LIGNE d'abord ; si le réseau échoue (aucune réponse
- * serveur), met l'op en file et renvoie `{ queued: true }`. Une vraie erreur
+ * serveur, ou une passerelle 502/503/504 — AVIS50), met l'op en file et renvoie `{ queued: true }`. Une vraie erreur
  * applicative (réponse 4xx) est RELANCÉE — ce n'est pas un problème réseau,
  * l'utilisateur doit la voir. Pendant jumeau de `withOfflineFallback` (terrain),
  * généralisé aux autres modules.
  */
+const STATUTS_PASSERELLE = new Set([502, 503, 504])
+
 export async function queueIfOffline(module, onlineCall, opType, payload, { target } = {}) {
   // ADEP16 — UNE clé d'idempotence par action, générée AVANT l'appel : un timeout
   // (ECONNABORTED, aucune réponse) peut survenir APRÈS l'effet serveur ; l'op mise en
@@ -597,7 +599,10 @@ export async function queueIfOffline(module, onlineCall, opType, payload, { targ
     const data = await onlineCall(clientOpId)
     return { queued: false, data }
   } catch (err) {
-    if (err?.response) throw err // erreur applicative : jamais filée en silence
+    // AVIS50 — une PASSERELLE 502/503/504 (déploiement, proxy) n'est pas la réponse de
+    // l'application : comme un délai dépassé, l'effet a pu avoir lieu ou non → file,
+    // même clé (rejeu = `replayed`). Toute autre réponse (4xx, 500) est relancée.
+    if (err?.response && !STATUTS_PASSERELLE.has(err.response.status)) throw err
     await queueOperation(module, opType, payload, { target, clientOpId })
     return { queued: true, clientOpId }
   }
