@@ -175,7 +175,7 @@ describe('ChatterTimeline — note automatique sans auteur', () => {
 })
 
 describe('ChatterTimeline — date sans heure (ACAL1233)', () => {
-  it('une date nue du jalon se lit comme date locale : même jour dans un fuseau à l'ouest', () => {
+  it('une date nue du jalon se lit comme date locale : même jour dans un fuseau à l’ouest', () => {
     const avant = process.env.TZ
     process.env.TZ = 'America/Los_Angeles'
     try {
