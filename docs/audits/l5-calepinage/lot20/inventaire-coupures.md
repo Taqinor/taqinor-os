@@ -1,0 +1,72 @@
+# Lot 20 — inventaire des dates de coupure (D-ACAL-194)
+
+Décision fondateur du 05/12/2026 (D-ACAL-194, suite de D-ACAL-181) : les anciennes dates de
+coupure encore dans le code sont retirées ; tout devis prend le rendu d'aujourd'hui, envoyé compris ;
+**les devis signés électroniquement restent intouchés**.
+
+Hors périmètre : les NIVEAUX de règles 1 à 16 (`Devis.regles_calcul`, D-ACAL-185) — rien n'y est touché.
+
+## Compte réel : 13 constantes `COUPURE_*`
+
+Toutes dans `backend/django_core/apps/ventes/domain/regles_calcul.py`. Douze passent par
+`_ouvert_aux_nouveaux_rendus(devis, niveau, coupure)` : ouvert pour `None` (aperçu), une doublure sans
+champ, un devis au niveau, un brouillon jamais envoyé, et tout devis dont le repère (`date_envoi`, à
+défaut `date_creation`) est au jour de la coupure ou après ; fermé (ancien rendu) sinon. La treizième
+(`COUPURE_LIAISON_DC_TRACEE`) est datée par le JOUR DU CALCUL du calepinage, sans devis.
+
+(La 14e historique, `COUPURE_KW_DERIVE_POMPE_EXISTANTE`, a déjà été retirée par D-ACAL-181, commit
+d8742c24a.)
+
+## Comment le dépôt reconnaît un devis signé électroniquement
+
+`DevisSignature` (`apps/ventes/models.py:1486`, loi 53-05, IMMUABLE, sceau `content_hash`,
+`signed_pdf_key`) en OneToOne `related_name='signature'` : `devis.signature` existe seulement pour un
+devis signé électroniquement. Un devis « accepté » à la main (sans `DevisSignature`) n'est pas signé
+électroniquement. L'exemplaire signé figé est servi par `public_views._octets_pdf_signe` et produit par
+`domain/pdf_signe.py` après vérification du sceau.
+
+Mécanique retenue pour une coupure retirée (prédicat seul, lecteurs inchangés) :
+`_ouvert_hors_signature_anterieure(devis, niveau, coupure)` = ouvert si l'ancienne règle l'ouvrait, SINON
+ouvert sauf si le devis porte une `DevisSignature`. La requête `devis.signature` ne part que pour un devis
+envoyé avant la coupure. La date ne sert plus qu'à reconnaître un devis signé électroniquement AVANT elle
+(il a signé l'ancien rendu et le garde).
+
+## Les 13 coupures
+
+| # | fichier::symbole (date) | Prédicat / drapeau | Ce que l'ancien rendu garde | Lecteurs (back / front) | Tests, goldens, contract_samples porteurs | Ce que voit le client si la coupure part |
+|---|---|---|---|---|---|---|
+| 1 | `regles_calcul::COUPURE_HYBRIDES_HT` (2026-11-25) | `hybrides_ht_ouverts` (niveau 16) | L'option C&I « avec batterie » composée en basse tension seulement (hybrides HT nommés, pas de recomposition HT) | `domain/etude_ci.py:1538` (`regles_ht=`), `domain/etude_ci_batterie_ht.py:122` ; front : aucun | `test_regles_calcul_nouveaux_rendus.py::test_niveau_16_haute_tension_nouveaux_devis_seulement` (l.64–89) ; `test_ciq116_taille_ci.py` l.1523–1567 (paramètre `regles_ht`, pas la date) ; golden d'origine : fixtures C&I en brouillon (déjà ouvertes) → inchangé | Un devis C&I déjà envoyé, recalculé, peut voir son option « avec batterie » composée avec un onduleur hybride haute tension et des batteries HT (matériel et prix de l'option changent) |
+| 2 | `COUPURE_PHRASES_PROFIL` (2026-11-26) | `phrases_profil_ouvertes`, drapeau `phrases_profil_ouvertes` (commercial / industriel) | Les deux phrases C&I d'avant T4-U2-019 / 020 | `ci/synthese.py:1046`, `industriel/finance.py:1080`, `builder` via `drapeaux_nouveaux_rendus` ; front : aucun | `test_regles_calcul_nouveaux_rendus.py::test_d_acal_102*` (l.106–144) ; tests à drapeau en données (ciq307, ciq342, cj2b, moteur_zero_invention) ; goldens moteur : fixtures brouillon / aperçu | Le PDF C&I d'un devis déjà envoyé affiche les deux phrases corrigées sur le profil de consommation |
+| 3 | `COUPURE_PDF_2511` (2026-11-26) | `phrases_pdf_2511_ouvertes`, drapeau `phrases_pdf_2511` (hors commercial / industriel) | D-ACAL-111 à 114 d'avant : pas de ligne sous la facture recalculée, titre numéroté du devis à une option, « à vérifier » sur le devis de pompage final | `agricole/pages.py:546`, `agricole/synthese.py:806`, `conditions_commerciales.py:223/275`, `etude_chiffrage.py:44`, `generate_devis_premium.py:3808`, `legacy_etude.py:765`, `residential/cover.py:126` ; front : aucun | `test_d_acal_111_114` (l.146–170), `test_t4_u1_009_rib` (l.213–246) ; agr304, agr310, qjr121, qjr666, quote_engine (drapeau en données) ; golden d'origine : clé masquée mais textes du PDF | Le PDF d'un devis résidentiel ou agricole déjà envoyé prend la phrase sous la facture recalculée, un titre sans numéro (une option) et perd le « à vérifier » du devis de pompage final |
+| 4 | `COUPURE_SCHEMA_ELECTRIQUE` (2026-11-27) | `schema_electrique_ouvert`, drapeau `schema_electrique_annexe` | L'annexe PV46 avec l'ancienne planche (`_sld_svg`) | `quote_engine/artefacts_rendu.py:413` ; front : aucun | `test_regles_calcul_rendu_origine.py::SchemaElectriqueNouveauxRendusTests` (l.567–647) ; golden d'origine `golden/regles_calcul_origine.json` : 2 fixtures `accepte` SANS `DevisSignature` × option `include_annexe_technique` → peut bouger si elles portent une conception électrique | L'annexe technique d'un devis déjà envoyé dessine le schéma électrique (et une page par option quand les deux conceptions sont rangées) |
+| 5 | `COUPURE_CHAINES_INEGALES` (2026-11-27) | `chaines_inegales_ouvertes` | Étude électrique sans chaînes inégales entre entrées MPPT | `electrical_service.py:876` ; front : aucun | Aucun test sur la date ; hors empreinte (une étude rangée n'est jamais recalculée) | Rien tant que l'étude rangée n'est pas recalculée ; recalculée, l'étude électrique d'un devis déjà envoyé peut répartir des chaînes de longueurs différentes entre les entrées de l'onduleur |
+| 6 | `COUPURE_PROTECTION_FICHE` (2026-11-28) | `protection_fiche_ouverte` | La description du variateur de pompage garde « protection marche à sec » même si sa fiche ne la publie pas | `quote_engine/lignes_classement.py:441` ; front : aucun | `test_regles_calcul_nouveaux_rendus.py::test_t4_v2_010_protection_marche_a_sec_prouvee_par_la_fiche` (l.619–668) et `::test_t4_v2_010_la_preuve_est_figee_a_l_envoi` (l.694–731) ; golden d'origine : fixture agricole en brouillon (déjà ouverte) → inchangé | Sur un devis de pompage déjà envoyé, la ligne du variateur n'affirme plus « protection marche à sec » si la fiche technique du produit ne la publie pas |
+| 7 | `COUPURE_SCHEMA_ATS_SRM` (2026-12-02) | `schema_ats_srm_ouvert` | Schéma sans ATS dans le coffret réseau, compteur « ONEE » ; l'ancien dessin de l'annexe PV46 | `electrical_service.py:1768` et `:1897` ; front : aucun | `test_regles_calcul_rendu_origine.py::test_02_12_ats_et_compteur_srm_*` (l.594–609) ; même risque de golden d'origine que #4 | Le schéma électrique d'un devis déjà envoyé dessine l'ATS (options avec batterie) et « Compteur SRM », et l'annexe passe au schéma en blocs |
+| 8 | `COUPURE_VISITE_AVANT_SIGNATURE` (2026-12-02) | `visite_avant_signature_ouverte`, drapeau `visite_avant_signature` (hors agricole) | « Prochaines étapes » d'avant (visite après signature) | `residential/trust.py:574`, `generate_devis_premium.py:3808`, `i18n_labels.py:1571` ; front : `apps/web` `proposition.ts:139`, `propositionEtapes.ts`, `[...token].astro:2158` | `test_visite_avant_signature` (l.578–617) ; contract_samples `ventes/contract_samples/proposal_data.json:23` et `apps/web/src/contract_samples/proposal_data.json:23` ; `apps/web/tests/propositionPayload.test.ts:460` | Le PDF et la page en ligne d'un devis déjà envoyé annoncent la visite technique gratuite AVANT la signature |
+| 9 | `COUPURE_TOIT_PLAT` (2026-11-28) | `toit_plat_ouvert` | La pente d'un toit plat lue sur le curseur (22° par défaut) | `calepinage_options.py:1395`, `geometrie.py:1242`, `resynchronisation.py:450`, `quote_engine/artefacts_rendu.py:312` ; docstring `calepinage/services/planche.py` ; front : aucun | `test_regles_calcul_rendu_origine.py` l.650–743 ; `test_acal_orientation_pose.py:150` ; `test_calepinage_options.py:1374` | Un devis déjà envoyé sur toit plat, re-synchronisé, compte une pente 0 : production et planche peuvent changer |
+| 10 | `COUPURE_CLASSE_PAR_ROLE` (2026-12-05) | `classe_par_role_ouverte`, drapeau `classe_par_role` | Classement des lignes par mots-clés | `domain/classe_ligne.py:93`, `domain/lignes.py:627`, `quote_engine/lignes_classement.py:545`, `serializers.py:346/762` ; commentaires dans conditions_commerciales, pipeline, overrides, scenario, offres_tailles, etude_horaire_view, selectors_conception, valeurs ; front : `reouverture.js`, `solar.js` (+ tests `DevisListEnvoiPdf.test.jsx`, `compositionDesLignesRole.test.js`, `solar.batterie.test.mjs`) | `test_classification_parite.py` (l.447–664), `test_l_choix_avec_sld.py:864`, `test_offres_tailles_role_range.py:53/64`, `test_stkcat23_role_ligne.py:468` ; `test_regles_calcul_rendu_origine.py::test_devis_envoye_rendu_comme_avant_les_correctifs` exige l'ABSENCE de `classe_par_role` sur un envoyé (l.539) ; contract_sample `devis_classe_par_role.json:4` | Les lignes d'un devis déjà envoyé se classent par le rôle du produit (icône, regroupement, lecture batterie/onduleur) au lieu des mots du nom |
+| 11 | `COUPURE_INCLINAISON_20` (2026-12-04) | `inclinaison_20_ouverte`, `angle_suppose_du_devis` | Inclinaison SUPPOSÉE 30° (au lieu de 20°) quand aucune n'est déclarée ni rangée | `inclinaison_etudes.py:48/58/60`, `inclinaison_residentielle.py:212`, `etude.py:189`, doc `etude_horaire.py` ; front : aucun | Tests inclinaison `test_regles_calcul_nouveaux_rendus.py` l.278–420 ; golden d'origine : 2 fixtures `accepte` sans production rangée → chiffres de production susceptibles de bouger | Un devis déjà envoyé SANS production rangée (5 sur 122 mesurés) recalcule sa production à 20° : la production et les économies imprimées changent |
+| 12 | `COUPURE_PDF_2611` (2026-11-28) | `phrases_pdf_2611_ouvertes`, drapeau `phrases_pdf_2611` (hors commercial, agricole) | D-AMOT-9 (deux économies), puce CGV « ONEE/SRM », pas de ligne courte « Bases du calcul » industrielle, pas de RIB sous l'échéancier | `clauses_cgv.py:216`, `residential/renderer.py:119`, `etude_restitution.py:107`, `industriel/bases_courtes.py:61`, `rib_devis_final.py:42` ; front : aucun | `test_lot_8` (l.172–192), `test_t4_u1_009_rib` ; `test_qjr157_facture_actuelle.py:256` ; amot14, amot21, documents (drapeau en données) | Le PDF résidentiel/industriel d'un devis déjà envoyé imprime une seule économie « avec batterie », la puce CGV « barème national de référence », la ligne courte des bases du calcul et le RIB sous l'échéancier |
+| 13 | `COUPURE_LIAISON_DC_TRACEE` (2026-12-05) | `liaison_dc_tracee_ouverte(jour)` | Liaison DC de la simulation sans le tracé mesuré du plan | `selectors_calepinage.py:785` → `calepinage/services/equipements.py:318` → `cables.py:629` | `calepinage/tests/test_elec_cables_longueurs_plan.py:238` ; contract_sample `calepinage/contract_samples/calepinage_resultat.json:2896` | Daté par le jour du calcul, sans devis : AUCUN moyen d'y distinguer un devis signé électroniquement → **non retirée ici, à trancher** |
+
+## Ordre de retrait (au plus 5 dans ce lot, du plus simple au plus lié)
+
+1. `COUPURE_PROTECTION_FICHE` — 1 lecteur, golden d'origine non touché (fixture agricole brouillon).
+2. `COUPURE_CHAINES_INEGALES` — 1 lecteur, hors empreinte.
+3. `COUPURE_HYBRIDES_HT` — 2 lecteurs (un seul prédicat), golden d'origine non touché (C&I brouillon).
+
+Non retirées dans ce lot :
+
+- #4 `SCHEMA_ELECTRIQUE` et #7 `SCHEMA_ATS_SRM` : **golden à recapturer en CI** possible
+  (`golden/regles_calcul_origine.json`, fixtures `accepte_signe` / `variante_signee` sans
+  `DevisSignature` × `include_annexe_technique`).
+- #11 `INCLINAISON_20` : **golden à recapturer en CI** (production des fixtures acceptées).
+- #10 `CLASSE_PAR_ROLE` : le test d'origine exige l'absence du drapeau sur un envoyé ; lot dédié.
+- #2, #3, #8, #12 (drapeaux PDF) : nombreux lecteurs, contract_samples back et front ; lot dédié.
+- #9 `TOIT_PLAT` : 4 lecteurs, deux suites calepinage ; lot dédié.
+- #13 `LIAISON_DC_TRACEE` : aucun devis à cet endroit, l'exception « signé électroniquement » ne
+  peut pas y être tenue.
+
+## État après ce lot
+
+(complété commit par commit ci-dessous)
