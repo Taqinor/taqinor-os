@@ -45,9 +45,24 @@ export function sansVue(layout) {
    `pin` ne s'ignore que s'il n'a pas été posé à la main (`pinSource: 'manuel'`) : une épingle déplacée EST une donnée. */
 export const CLES_DERIVEES_DU_PAN_ACTIF = Object.freeze(['activeAreaId', 'outline'])
 
+/** D1 — `zones[].geometry.solarAccess.computedAt` est l'horodatage d'un calcul (re-posé à chaque re-sérialisation) : jamais une donnée.
+    Comparaison seulement : le document enregistré et le contenu du brouillon le gardent. */
+function sansHorodatageCalcul(layout) {
+  if (!layout || !Array.isArray(layout.zones)) return layout
+  return {
+    ...layout,
+    zones: layout.zones.map((z) => {
+      const acces = z?.geometry?.solarAccess
+      if (!acces || typeof acces !== 'object' || !('computedAt' in acces)) return z
+      const { computedAt: _calcule, ...reste } = acces
+      return { ...z, geometry: { ...z.geometry, solarAccess: reste } }
+    }),
+  }
+}
+
 /** L'empreinte de comparaison d'un document : sans l'état de vue (`sansVue`) ni ce que le pan actif seul détermine. */
 export function empreinteSansVue(layout) {
-  const vue = sansVue(layout)
+  const vue = sansHorodatageCalcul(sansVue(layout))
   if (!vue || typeof vue !== 'object' || Array.isArray(vue)) return hacherLayout(vue)
   const copie = { ...vue }
   for (const cle of CLES_DERIVEES_DU_PAN_ACTIF) delete copie[cle]
@@ -88,7 +103,7 @@ function canonique(valeur) {
   return valeur
 }
 // T4-U1-013 — comparés SANS l'état de vue (`scene`) : le brouillon est écrit sans lui (`sansVue`), le document servi le porte.
-const memeDocument = (a, b) => JSON.stringify(canonique(sansVue(a))) === JSON.stringify(canonique(sansVue(b)))
+const memeDocument = (a, b) => JSON.stringify(canonique(sansHorodatageCalcul(sansVue(a)))) === JSON.stringify(canonique(sansHorodatageCalcul(sansVue(b))))
 
 /** T4-U1-013 — le brouillon LOCAL à proposer au bandeau, ou `null` : un brouillon identique au document que le serveur
     sert (dernier enregistrement) ne porte rien de non enregistré — il n'est jamais proposé. */

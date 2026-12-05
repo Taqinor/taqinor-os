@@ -736,6 +736,15 @@ test('ACAL1345 — trois pans : choisir le pan 2, le 3, revenir au 1 ne change p
   assert.notEqual(empreinteSansVue(manuel), empreinteSansVue({ ...manuel, pin: { lat: 34, lng: -7 } }))
 })
 
+test('D1 — solarAccess.computedAt (horodatage de calcul) est ignoré à la comparaison, jamais dans le contenu enregistré', () => {
+  const doc = (computedAt, ombre = 0.1) => ({ version: 2, zones: [{ id: 'p1', geometry: { solarAccess: { computedAt, ombre } } }] })
+  assert.equal(empreinteSansVue(doc('2026-12-05T05:57:05.949Z')), empreinteSansVue(doc('2026-12-05T06:21:45.681Z')))
+  assert.notEqual(empreinteSansVue(doc('a')), empreinteSansVue(doc('a', 0.2)), 'une vraie valeur de l’accès solaire reste comparée')
+  const b = { layout: doc('2026-12-05T06:21:45.681Z') }
+  assert.equal(brouillonLocalAProposer(b, doc('2026-12-05T05:57:05.949Z')), null, 'pas de faux brouillon d’un autre poste')
+  assert.equal(b.layout.zones[0].geometry.solarAccess.computedAt, '2026-12-05T06:21:45.681Z', 'le contenu garde l’horodatage')
+})
+
 test('ACAL1345 — écarts de 1e-10 à la re-sérialisation : même empreinte ; 1 cm ou un obstacle : empreinte différente', () => {
   const doc = (dx, obstacles = []) => ({
     version: 2, zones: [{ id: 'p1', vertices: [{ lat: 33.5 + dx, lng: -7.6 + dx }, { lat: 33.50001, lng: -7.6 }] }],
