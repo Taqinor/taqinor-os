@@ -104,6 +104,15 @@ export default function SignatureClientBloc({ visite, onEnregistree }) {
           Signée par {signature.nom}{signature.signee_le ? ` le ${dateFr(signature.signee_le)}` : ''}
         </p>
       )}
+      {/* AVIS58 — la signature enregistrée se VOIT (route `signature-image`),
+          le cadre ci-dessous ne sert qu'à en tracer une nouvelle. */}
+      {signature?.url && (
+        <img
+          src={signature.url} alt={`Signature de ${signature.nom || 'le client'}`}
+          data-testid="visite-signature-vignette"
+          className="h-20 w-auto max-w-full rounded-md border border-border bg-white object-contain"
+        />
+      )}
       {modifiable && (
         <>
           <p className="text-xs text-muted-foreground">

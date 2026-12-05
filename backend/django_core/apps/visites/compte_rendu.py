@@ -52,8 +52,14 @@ h3{font-size:9.5pt;margin:10px 0 4px;}
 table{border-collapse:collapse;width:100%;}
 td{padding:3px 6px;border-bottom:1px solid #f1f5f9;vertical-align:top;}
 td.k{color:#6b7280;width:45%;}
-.vignettes img{width:42mm;height:32mm;object-fit:cover;margin:0 4px 4px 0;
+.vignettes{font-size:0;}
+.vignettes figure{display:inline-block;width:31%;margin:0 1.5% 6px 0;
+  vertical-align:top;page-break-inside:avoid;}
+.vignettes figure.portrait{width:47%;margin-right:2%;}
+.vignettes img{width:100%;height:42mm;object-fit:cover;
   border:1px solid #e5e7eb;}
+.vignettes figure.portrait img{height:62mm;}
+.vignettes figcaption{font-size:7pt;color:#4b5563;padding-top:2px;}
 .vide{color:#9ca3af;font-style:italic;}
 .signature img{max-height:30mm;max-width:80mm;border-bottom:1px solid #94a3b8;}
 .pied{margin-top:22px;font-size:7.5pt;color:#9ca3af;text-align:center;}
@@ -127,19 +133,20 @@ def _image(cle, reduire=False, annotation=None):
     return _data_uri(octets, mime)
 
 
-def _vignette(octets, annotation=None):
-    """AVIS36 — JPEG ≤ ``LARGEUR_MAX_VIGNETTE_PX`` de large, ou ``None`` si
-    l'image est illisible (l'original, jusqu'à 10 Mo, n'est jamais encodé).
+def _vignette(octets, annotation=None, largeur_max=None):
+    """AVIS36 — JPEG ≤ ``LARGEUR_MAX_VIGNETTE_PX`` de large (ou ``largeur_max``,
+    AVIS302 : la vignette de l'écran), ou ``None`` si l'image est illisible
+    (l'original, jusqu'à 10 Mo, n'est jamais encodé).
     AVIS44 — la couche d'annotation est dessinée sur cette COPIE réduite."""
+    largeur_max = largeur_max or LARGEUR_MAX_VIGNETTE_PX
     from PIL import Image
 
     try:
         with Image.open(io.BytesIO(octets)) as image:
             image = image.convert('RGB')
-            if image.width > LARGEUR_MAX_VIGNETTE_PX:
-                hauteur = max(1, round(
-                    image.height * LARGEUR_MAX_VIGNETTE_PX / image.width))
-                image = image.resize((LARGEUR_MAX_VIGNETTE_PX, hauteur))
+            if image.width > largeur_max:
+                hauteur = max(1, round(image.height * largeur_max / image.width))
+                image = image.resize((largeur_max, hauteur))
             image = annotation_photo.dessiner(image, annotation)
             sortie = io.BytesIO()
             image.save(sortie, 'JPEG', quality=70)
@@ -163,6 +170,29 @@ def _entete(company):
     return f'<div class="hdr"><div>{gauche}</div><div>{coord}</div></div>'
 
 
+_LIBELLES_CHOIX = {'mono': 'Monophasé', 'tri': 'Triphasé'}
+
+
+def _libelle_choix(declaration, valeur):
+    """Libellé de l'option (déclaration en dict), sinon libellé usuel, sinon
+    le code lisible : « sud_est » → « Sud est », « mono » → « Monophasé »."""
+    for option in declaration.get('choix') or []:
+        if isinstance(option, dict) and option.get('value') == valeur:
+            return option.get('label') or valeur
+    code = str(valeur)
+    if code in _LIBELLES_CHOIX:
+        return _LIBELLES_CHOIX[code]
+    texte = code.replace('_', ' ')
+    return texte[:1].upper() + texte[1:]
+
+
+def _nombre_fr(valeur):
+    """8.5 -> « 8,5 » ; 6.0 -> « 6 » (jamais de « .0 » ni de point décimal)."""
+    if isinstance(valeur, float) and valeur.is_integer():
+        valeur = int(valeur)
+    return str(valeur).replace('.', ',')
+
+
 def _valeur_mesure(declaration, valeur):
     if isinstance(valeur, bool):
         return 'Oui' if valeur else 'Non'
@@ -172,7 +202,9 @@ def _valeur_mesure(declaration, valeur):
         return ', '.join(f'{_e(k)} : {_valeur_mesure(None, v)}'
                          for k, v in valeur.items())
     if declaration and declaration.get('nature') == checklist.CHOIX:
-        return _libre(str(valeur).replace('_', ' '))
+        return _libre(_libelle_choix(declaration, valeur))
+    if isinstance(valeur, (int, float)):
+        return _e(_nombre_fr(valeur))
     return _libre(valeur)
 
 
@@ -194,6 +226,30 @@ def _section_mesures(visite, mesures):
     return ''.join(lignes) or '<p class="vide">Aucune mesure relevée.</p>'
 
 
+def _est_portrait(src):
+    """Vrai si la vignette (data URI) est plus haute que large."""
+    from PIL import Image
+
+    try:
+        brut = base64.b64decode(src.split(',', 1)[1])
+        with Image.open(io.BytesIO(brut)) as image:
+            return image.height > image.width
+    except Exception:  # noqa: BLE001 — orientation inconnue : paysage
+        return False
+
+
+def _figure_photo(src, slot, media):
+    """AVIS329 — une photo de la grille (3 par ligne, 2 en portrait), légendée
+    par son emplacement et son heure de prise ; légende sans montant."""
+    legende = _libre(slot['libelle'])
+    prise = getattr(media, 'created_at', None)
+    if prise:
+        legende += ' · ' + timezone.localtime(prise).strftime('%d/%m/%Y %H:%M')
+    classe = ' class="portrait"' if _est_portrait(src) else ''
+    return (f'<figure{classe}><img src="{src}" alt="">'
+            f'<figcaption>{legende}</figcaption></figure>')
+
+
 def _section_photos(visite, blocs):
     medias = {m.id: m for m in visite.medias.select_related('attachment')}
     parties = []
@@ -203,7 +259,7 @@ def _section_photos(visite, blocs):
             photos = slot.get('photos') or []
             if not photos:
                 continue
-            images = []
+            figures = []
             for p in photos[-MAX_PHOTOS_PAR_EMPLACEMENT:]:
                 if total >= MAX_PHOTOS_TOTAL:
                     break
@@ -213,13 +269,11 @@ def _section_photos(visite, blocs):
                              annotation=media.annotation if media else None)
                 if src:
                     total += 1
-                images.append(src)
-            balises = ''.join(f'<img src="{src}" alt="">'
-                              for src in images if src)
-            if balises:
-                parties.append(f'<h3>{_e(bloc["libelle"])} — '
-                               f'{_e(slot["libelle"])}</h3>'
-                               f'<div class="vignettes">{balises}</div>')
+                    figures.append(_figure_photo(src, slot, media))
+            if figures:
+                parties.append(f'<h3>{_libre(bloc["libelle"])} — '
+                               f'{_libre(slot["libelle"])}</h3>'
+                               f'<div class="vignettes">{"".join(figures)}</div>')
     return ''.join(parties) or '<p class="vide">Aucune photo.</p>'
 
 

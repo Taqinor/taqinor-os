@@ -24,6 +24,8 @@ import {
   BINARY_OPS, binaryOutbox, OutboxQuotaError, requestBackgroundSync,
 } from '../installations/offline/fieldOutbox'
 import { compressImage } from '../../ui/file-utils'
+import { errorMessageFrom, toastError } from '../../lib/toast'
+import { apiErrorMessageServi } from '../../lib/apiError'
 import { PHOTO_GRAND_COTE_MAX, PHOTO_QUALITE_JPEG } from '../pwa/qualitePhoto'
 import visitesApi from '../../api/visitesApi'
 
@@ -54,6 +56,30 @@ export const JALONS = {
 export { OutboxQuotaError }
 
 /**
+ * AVIS301 — option des écritures de visite : un envoi SANS réponse finale (délai dépassé,
+ * passerelle 502/503/504) part en file et l'écran le dit par son état de synchro ;
+ * l'intercepteur global n'y ajoute ni « connexion expirée » ni l'erreur de passerelle.
+ */
+export const CONFIG_ENVOI_VISITE = Object.freeze({ silencieuxExpiration: true, suppressErrorToast: true })
+
+/**
+ * AVIS301 — le toast global étant coupé, un REFUS de l'application (relancé par
+ * `queueIfOffline`) est montré ici, comme l'intercepteur le faisait (401/404 exceptés).
+ */
+async function envoyerOuFiler(visiteId, appel, opType, payload) {
+  try {
+    return await queueIfOffline(MODULE_VISITES, appel, opType, payload, { target: visiteId })
+  } catch (err) {
+    const statut = err?.response?.status
+    const enCours = statut === 409 && err.response.data?.code === 'idempotency_en_cours'
+    if (statut && statut !== 401 && statut !== 404 && !enCours) {
+      toastError(err.response.data?.erreurs ? await apiErrorMessageServi(err) : errorMessageFrom(err))
+    }
+    throw err
+  }
+}
+
+/**
  * AANA42 — la VERSION de la visite que le terminal a lue (`updated_at` de
  * l'agrégat) est la base de la garde de conflit (NTMOB2, résolveur AANA40) :
  * le serveur refuse d'écraser une mesure corrigée au bureau depuis cette
@@ -81,12 +107,11 @@ async function baseDeLaFile(visiteId, baseUpdatedAt) {
  */
 export async function enregistrerMesures(visiteId, categorie, valeurs, baseUpdatedAt) {
   const base = await baseDeLaFile(visiteId, baseUpdatedAt)
-  return queueIfOffline(
-    MODULE_VISITES,
-    () => visitesApi.patchVisiteMesures(visiteId, categorie, valeurs),
+  return envoyerOuFiler(
+    visiteId,
+    () => visitesApi.patchVisiteMesures(visiteId, categorie, valeurs, CONFIG_ENVOI_VISITE),
     VISITE_OPS.MESURES,
     { visite: Number(visiteId), categorie, valeurs, ...base },
-    { target: visiteId },
   )
 }
 
@@ -171,34 +196,31 @@ export async function pointerJalon(visiteId, jalon, gps = null) {
   const methode = JALONS[jalon]
   if (!methode) throw new Error(`Jalon inconnu : ${jalon}.`)
   const corps = gps ? { gps } : null
-  return queueIfOffline(
-    MODULE_VISITES,
-    () => corpsDe(corps ? visitesApi[methode](visiteId, corps) : visitesApi[methode](visiteId)),
+  return envoyerOuFiler(
+    visiteId,
+    () => corpsDe(visitesApi[methode](visiteId, corps || undefined, CONFIG_ENVOI_VISITE)),
     VISITE_OPS.JALON,
     { visite: Number(visiteId), jalon, ...(corps || {}) },
-    { target: visiteId },
   )
 }
 
 /** AVIS20 — qualification de fin de visite (même corps que la route en ligne). */
 export async function enregistrerQualification(visiteId, payload) {
-  return queueIfOffline(
-    MODULE_VISITES,
-    () => corpsDe(visitesApi.qualifierVisite(visiteId, payload)),
+  return envoyerOuFiler(
+    visiteId,
+    () => corpsDe(visitesApi.qualifierVisite(visiteId, payload, CONFIG_ENVOI_VISITE)),
     VISITE_OPS.QUALIFICATION,
     { visite: Number(visiteId), qualification: payload },
-    { target: visiteId },
   )
 }
 
 /** AVIS20 — le texte « Retour terrain » (seul texte envoyé au lead). */
 export async function enregistrerRetourTerrain(visiteId, texte) {
-  return queueIfOffline(
-    MODULE_VISITES,
-    () => corpsDe(visitesApi.updateVisite(visiteId, { retour_terrain: texte })),
+  return envoyerOuFiler(
+    visiteId,
+    () => corpsDe(visitesApi.updateVisite(visiteId, { retour_terrain: texte }, CONFIG_ENVOI_VISITE)),
     VISITE_OPS.RETOUR_TERRAIN,
     { visite: Number(visiteId), retour_terrain: texte },
-    { target: visiteId },
   )
 }
 
@@ -207,12 +229,11 @@ export async function enregistrerRetourTerrain(visiteId, texte) {
  * = ordre des gestes) ; le serveur rejoue la garde de complétude à l'application.
  */
 export async function terminerVisite(visiteId) {
-  return queueIfOffline(
-    MODULE_VISITES,
-    () => corpsDe(visitesApi.terminerVisite(visiteId)),
+  return envoyerOuFiler(
+    visiteId,
+    () => corpsDe(visitesApi.terminerVisite(visiteId, CONFIG_ENVOI_VISITE)),
     VISITE_OPS.TERMINER,
     { visite: Number(visiteId) },
-    { target: visiteId },
   )
 }
 
@@ -242,10 +263,31 @@ export function installerVidageAuPremierPlan({ vider = viderFilesVisites } = {})
   const auReseau = () => { vider() }
   document.addEventListener('visibilitychange', auPremierPlan)
   window.addEventListener('online', auReseau)
+  // AVIS49 — démarrage à froid : la page s'ouvre déjà en ligne, aucun événement ne
+  // viendra ; on vide UNE fois à l'installation (T1-F1-012).
+  if (enLigne()) vider()
   return () => {
     document.removeEventListener('visibilitychange', auPremierPlan)
     window.removeEventListener('online', auReseau)
   }
+}
+
+/**
+ * AVIS49 — ops du module `visites` encore en file pour UNE visite (relues dans la file
+ * persistée, démarrage à froid compris), dans l'ordre des gestes. Contrat lu par AVIS51 :
+ * `[{ clientOpId, opType, payload, serverError }]` — `serverError` = message du refus
+ * serveur, `null` tant que l'op attend simplement son envoi. Ne lève jamais.
+ */
+export async function opsEnAttente(visiteId) {
+  const ops = await getModuleOutbox(MODULE_VISITES).pending().catch(() => [])
+  return ops
+    .filter((op) => String(op?.payload?.visite) === String(visiteId))
+    .map((op) => ({
+      clientOpId: op.client_op_id,
+      opType: op.op_type,
+      payload: op.payload,
+      serverError: op.serverError || null,
+    }))
 }
 
 // ── AVIS21 — ÉTAT DE SYNCHRO PAR ÉLÉMENT (web.dev hors ligne, K12) ──────────

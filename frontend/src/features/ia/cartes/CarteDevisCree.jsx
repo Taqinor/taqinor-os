@@ -90,7 +90,7 @@ export default function CarteDevisCree({ carte }) {
       )}
       {id && (
         <div className="mt-2.5 flex flex-wrap items-center gap-2">
-          <Button size="sm" className="min-h-10" onClick={() => navigate(`/ventes/devis?devis=${id}`)}>
+          <Button size="sm" className="min-h-11" onClick={() => navigate(`/ventes/devis?devis=${id}`)}>
             Ouvrir le devis
           </Button>
           <BoutonTelechargerDevis devisId={id} reference={reference} label="Télécharger le PDF" />

@@ -22,6 +22,7 @@ import visitesApi from '../../api/visitesApi'
 import PageHeader from '../../components/layout/PageHeader'
 import { Button, Card, Badge, Spinner, EmptyState } from '../../ui'
 import { toast } from '../../ui/confirm'
+import MessageVisiteDialog from '../../features/crm/relances/MessageVisiteDialog'
 import { lireToutesLesPages } from '../../utils/fetchAllPages'
 import {
   STATUT_VISITE_LABEL, geoUrl, mapsUrl, heureServeur, libelleCreneau, etapeTerrain,
@@ -62,6 +63,15 @@ async function chargerSemaine() {
   })
 }
 
+// AVIS59 — « samedi 5 décembre » (fr-FR), jamais la date ISO brute. Parse
+// explicite en UTC : aucun décalage de fuseau sur une date sans heure.
+function jourEnFrancais(iso) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso ?? ''))
+  if (!m) return String(iso ?? '')
+  return new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])))
+    .toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })
+}
+
 function heureDe(v) {
   if (!v.heure_debut) return 'sans heure'
   const debut = String(v.heure_debut).slice(0, 5)
@@ -84,6 +94,10 @@ export default function MaJourneePage() {
   const [vue, setVue] = useState('jour')
   const [semaine, setSemaine] = useState(null)
   const [semaineErreur, setSemaineErreur] = useState(null)
+  // AVIS56 (D-VIS-3) — « Prévenir le client » : visites dont « En route » a
+  // abouti (en ligne ou en file) ; `message` = dialogue ouvert {leadId, visiteId}.
+  const [parti, setParti] = useState({})
+  const [message, setMessage] = useState(null)
 
   const load = useCallback(() => {
     setLoading(true)
@@ -140,12 +154,30 @@ export default function MaJourneePage() {
       } else {
         appliquer(visite.id, res.data)
       }
+      if (etape === 'route') setParti((p) => ({ ...p, [visite.id]: true }))
     } catch {
       toast.error(etape === 'route'
         ? 'Impossible d’enregistrer le départ.'
         : 'Impossible d’enregistrer l’arrivée.')
     } finally {
       setEnVol(null)
+    }
+  }
+
+  // AVIS56 — l'identité du lead et le numéro ne sont pas dans la ligne de la
+  // journée : on lit l'agrégat de la visite au toucher (un seul appel), puis
+  // le dialogue sert les textes rédigés. Sans numéro : on le dit, rien d'inventé.
+  const prevenir = async (visite) => {
+    try {
+      const res = await visitesApi.getVisite(visite.id)
+      const cp = res.data?.client_panel ?? {}
+      if (!res.data?.lead || !(cp.whatsapp || cp.telephone)) {
+        toast.error('Aucun numéro pour ce client — impossible de le prévenir.')
+        return
+      }
+      setMessage({ leadId: res.data.lead, visiteId: visite.id })
+    } catch {
+      toast.error('Messages indisponibles pour le moment — réessayez avec du réseau.')
     }
   }
 
@@ -160,7 +192,7 @@ export default function MaJourneePage() {
     <div className="page max-w-[720px]">
       <PageHeader
         title="Ma journée"
-        subtitle={journee?.date ? `Visites du ${journee.date}` : 'Vos visites terrain'}
+        subtitle={journee?.date ? `Visites du ${jourEnFrancais(journee.date)}` : 'Vos visites terrain'}
       />
 
       <div className="mb-3 inline-flex rounded-lg border border-border p-1" role="group" aria-label="Période affichée">
@@ -288,6 +320,16 @@ export default function MaJourneePage() {
                             Arrivé
                           </Button>
                         )}
+                        {parti[v.id] && etape === 'arrivee' && (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            className="min-h-12"
+                            onClick={() => prevenir(v)}
+                          >
+                            Prévenir le client
+                          </Button>
+                        )}
                         <Button
                           type="button"
                           variant={etape === 'terminer' ? 'default' : 'outline'}
@@ -326,6 +368,12 @@ export default function MaJourneePage() {
             </ul>
           )}
         </>
+      )}
+      {message && (
+        <MessageVisiteDialog
+          leadId={message.leadId} visiteId={message.visiteId} type="en_route"
+          open onOpenChange={(o) => { if (!o) setMessage(null) }}
+        />
       )}
     </div>
   )

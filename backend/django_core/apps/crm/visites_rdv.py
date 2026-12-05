@@ -11,7 +11,7 @@ from core.dates import aujourd_hui_local
 from .leads_socle import lead_notification_recipients
 from .models import LeadActivity
 import logging
-from .activity import journal_systeme
+from .activity import creer_activite, journal_systeme
 
 logger = logging.getLogger(__name__)
 
@@ -242,10 +242,19 @@ def deriver_rdv_de_visite(visite, user=None, *, ancienne_date=None):
                     scheduled_at=quand, statut=Appointment.Statut.PLANIFIE,
                     notes='', created_by=user)
             elif rdv.scheduled_at != quand:
+                ancien_creneau = rdv.scheduled_at
                 rdv.scheduled_at = quand
                 rdv.reminder_sent = False
                 rdv.save(update_fields=['scheduled_at', 'reminder_sent',
                                         'date_modification'])
+                # AVIS339 — un déplacement réel laisse UNE note au chatter
+                # (rien si le créneau est inchangé : branche non prise).
+                creer_activite(
+                    company_id=visite.company_id, lead_id=visite.lead_id,
+                    user=user, kind=LeadActivity.Kind.NOTE,
+                    body=(f'Visite technique déplacée du '
+                          f'{_quand_local(ancien_creneau)} au '
+                          f'{_quand_local(quand)}.'))
         lead = visite.lead
         lead.refresh_from_db(fields=['visite_prevue_le', 'saisies_humaines'])
         if lead.visite_prevue_le != visite.date_prevue:

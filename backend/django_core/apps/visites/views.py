@@ -101,6 +101,10 @@ _VISITE_LIGNE = inline_serializer('VisiteTerrainLigne', {
     'date_prevue': serializers.CharField(allow_null=True),
     'complet': serializers.BooleanField(),
     'manquants_count': serializers.IntegerField(),
+    'heure_debut': serializers.CharField(allow_null=True),
+    'duree_minutes': serializers.IntegerField(allow_null=True),
+    'technicien': serializers.JSONField(allow_null=True),
+    'completude_pourcent': serializers.IntegerField(),
 })
 
 _VISITE_CONTEXTE = inline_serializer('VisiteTerrainContexte', {
@@ -150,6 +154,8 @@ _VISITE_RESUME_LIGNE = inline_serializer('VisiteTerrainResume', {
     'photos_count': serializers.IntegerField(),
     'validee_le': serializers.CharField(allow_null=True),
     'url': serializers.CharField(),
+    'lead_nom': serializers.CharField(allow_blank=True),
+    'ville': serializers.CharField(allow_blank=True),
 }, many=True)
 _VISITE_RESUME = inline_serializer('VisiteTerrainResumeListe', {
     'count': serializers.IntegerField(),
@@ -196,6 +202,20 @@ _AGENDA_ASSISTANT = inline_serializer('VisitesAgendaAssistant', {
     'limite': serializers.IntegerField(),
     'lignes': serializers.ListField(child=serializers.DictField()),
     'lien': serializers.CharField(),
+})
+
+#: AVIS300 — le tableau des délais (``contract_samples/delais.json``).
+_DELAIS_VISITES = inline_serializer('VisitesDelais', {
+    'jours': serializers.IntegerField(),
+    'du': serializers.CharField(),
+    'au': serializers.CharField(),
+    'leads': serializers.IntegerField(),
+    'seuils': serializers.DictField(child=serializers.IntegerField()),
+    'etapes': serializers.ListField(child=serializers.DictField()),
+    'par_technicien': serializers.ListField(child=serializers.DictField()),
+    'par_commercial': serializers.ListField(child=serializers.DictField()),
+    'en_retard': serializers.ListField(child=serializers.DictField()),
+    'en_retard_total': serializers.IntegerField(),
 })
 
 #: Copilote vague 2 (VIS5) — la charge d'équipe, au jour près
@@ -1153,6 +1173,31 @@ class VisiteTerrainViewSet(CompanyScopedModelViewSet):
         jalons, complétude, qualification, retour terrain, photos à refaire.
         Hors portée ou autre société : 404, comme le détail."""
         return Response(assistant.resume_visite(self.get_object()))
+
+    @extend_schema(
+        parameters=[OpenApiParameter(
+            'jours', {'type': 'integer', 'minimum': 1,
+                      'maximum': selectors.PERIODE_DELAIS_MAX_JOURS},
+            OpenApiParameter.QUERY, required=False,
+            description='Période en jours (défaut 30).')],
+        responses={200: _DELAIS_VISITES})
+    @action(detail=False, methods=['get'], url_path='delais',
+            permission_classes=[ScopedPermission])
+    def delais(self, request):
+        """AVIS300 — le tableau de bord des DÉLAIS du responsable
+        (``contract_samples/delais.json``) : délais lead → visite planifiée →
+        réalisée → validée → premier devis, médiane et 80e centile, et dossiers
+        en retard. Lecture ``visites_voir`` + ``visites_valider`` ; aucun prix."""
+        if not _user_has_or_legacy(request.user, 'visites_valider'):
+            return Response(
+                {'detail': "Réservé au responsable des visites."},
+                status=status.HTTP_403_FORBIDDEN)
+        jours = entier_ou_400(
+            request.query_params.get('jours'), 'jours',
+            defaut=selectors.PERIODE_DELAIS_DEFAUT_JOURS, mini=1)
+        if jours > selectors.PERIODE_DELAIS_MAX_JOURS:
+            raise ValidationError({'jours': ['Valeur hors plage.']})
+        return Response(selectors.delais_visites(request.user, jours))
 
     @extend_schema(parameters=_PARAMETRES_CHARGE,
                    responses={200: _CHARGE_ASSISTANT, 400: _ERREUR_ASSISTANT,

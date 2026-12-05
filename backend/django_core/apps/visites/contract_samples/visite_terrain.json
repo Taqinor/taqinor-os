@@ -37,13 +37,14 @@
             "photos": [
               {
                 "id": 31,
-                "url": "/api/django/records/attachments/31/telecharger/",
+                "url": "/api/django/visites/visites/7/photos/31/fichier/?taille=vignette",
                 "filename": "toit-1.jpg",
                 "gps_lat": 33.5731,
                 "gps_lng": -7.5898,
                 "commentaire": "",
                 "a_refaire": false,
                 "motif_refaire": "",
+                "url_originale": "/api/django/visites/visites/7/photos/31/fichier/?taille=originale",
                 "annotation": null
               }
             ],
@@ -63,13 +64,14 @@
             "photos": [
               {
                 "id": 32,
-                "url": "/api/django/records/attachments/32/telecharger/",
+                "url": "/api/django/visites/visites/7/photos/32/fichier/?taille=vignette",
                 "filename": "obstacle-1.jpg",
                 "gps_lat": null,
                 "gps_lng": null,
                 "commentaire": "",
                 "a_refaire": true,
                 "motif_refaire": "Photo floue — reprendre l'antenne côté est.",
+                "url_originale": "/api/django/visites/visites/7/photos/32/fichier/?taille=originale",
                 "annotation": null
               }
             ],
@@ -557,13 +559,14 @@
             "photos": [
               {
                 "id": 51,
-                "url": "/api/django/records/attachments/51/telecharger/",
+                "url": "/api/django/visites/visites/7/photos/51/fichier/?taille=vignette",
                 "filename": "forage-1.jpg",
                 "gps_lat": 30.47,
                 "gps_lng": -8.88,
                 "commentaire": "",
                 "a_refaire": false,
                 "motif_refaire": "",
+                "url_originale": "/api/django/visites/visites/7/photos/51/fichier/?taille=originale",
                 "annotation": null
               }
             ],

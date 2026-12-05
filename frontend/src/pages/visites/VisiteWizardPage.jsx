@@ -39,16 +39,24 @@ import { toast, useConfirmDialog } from '../../ui/confirm'
 import {
   trierCategories, progressionPhotos, titreVisite, estVisitePointEau, estVisiteCi,
   ETAT_SLOT_LABEL, ETAT_SLOT_TONE, STATUT_VISITE_LABEL,
-  libelleCreneau, etapeTerrain, ligneQualification, whatsappUrl, geoUrl, mapsUrl,
+  libelleCreneau, etapeTerrain, ligneQualification, geoUrl, mapsUrl,
 } from './visiteHelpers'
 import VisiteMesuresForm from './VisiteMesuresForm'
 import VisiteClientDevisPanel from './VisiteClientDevisPanel'
 import VisiteHistoriquePanel from './VisiteHistoriquePanel'
 import VisiteQualificationForm from './VisiteQualificationForm'
 import SignatureClientBloc from './SignatureClientBloc'
+import MessageVisiteDialog from '../../features/crm/relances/MessageVisiteDialog'
 import { PhotoAnnotee, PhotoAnnotationEditeur } from './PhotoAnnotation'
 import { openPdfBlob, openPdfInGesture } from '../../utils/pdfBlob'
 import { frenchError } from '../../lib/frenchError'
+
+// AVIS55 — sur mobile (≤ 768 px) la barre d'onglets de l'appli (`.bottom-tabbar`,
+// ~53 px + zone de sécurité iOS) occupe le bas de l'écran : les barres d'actions
+// de la visite se posent AU-DESSUS (z-index seul n'y suffit pas : le toucher
+// partait vers « Ma journée »). Le jeton `--tabbar-h` prime s'il est posé.
+const STATUTS_CLOS_VISITE = ['terminee', 'validee']
+const DECALAGE_TABBAR = 'max-[768px]:bottom-[calc(var(--tabbar-h,53px)+env(safe-area-inset-bottom,0px))]'
 
 // Une tuile photo — état/motif/guide TOUJOURS tels que renvoyés par le
 // serveur, jamais reformulés ici (RÈGLE fondateur : erreurs/motifs = texte
@@ -94,7 +102,9 @@ function SlotTile({
         majEnvoi(cle, { etat: 'appareil', clientOpId: res.clientOpId })
       } else {
         majEnvoi(cle, { etat: 'envoye' })
-        onChanged()
+        // AVIS57 — l'agrégat rendu par `POST …/photos/` est appliqué tel quel
+        // (état et compteur à jour sans relecture, qui échoue en réseau lent).
+        onChanged(res.data?.data)
       }
     } catch (err) {
       majEnvoi(cle, { etat: 'echec' })
@@ -139,6 +149,11 @@ function SlotTile({
             {slot.libelle}{!slot.requis && <span className="text-muted-foreground"> (optionnel)</span>}
           </p>
           {slot.guide && <p className="text-xs text-muted-foreground">{slot.guide}</p>}
+          {slot.min_photos > 1 && (
+            <p className="text-xs font-medium" data-testid={`slot-demande-${slot.code}`}>
+              {slot.min_photos} photos demandées — {slot.photos.length}/{slot.min_photos}
+            </p>
+          )}
         </div>
         <Badge tone={ETAT_SLOT_TONE[slot.etat] ?? 'neutral'} className="shrink-0">
           {ETAT_SLOT_LABEL[slot.etat] ?? slot.etat}
@@ -291,6 +306,8 @@ export default function VisiteWizardPage() {
   // AVIS21 — état de synchro du retour terrain et de la qualification.
   const [retourSynchro, setRetourSynchro] = useState(null)
   const [qualifSynchro, setQualifSynchro] = useState(null)
+  // AVIS56 (D-VIS-3) — type du message client ouvert (null = dialogue fermé).
+  const [messageType, setMessageType] = useState(null)
 
   const recharger = useCallback(() => {
     visitesApi.getVisite(id)
@@ -310,6 +327,18 @@ export default function VisiteWizardPage() {
   }, [id])
 
   useEffect(() => { recharger() }, [recharger])
+
+  // AVIS57 — un agrégat complet rendu par le serveur remplace l'état ; sinon
+  // (suppression, réponse sans forme d'agrégat) on relit.
+  const appliquerAgregat = useCallback((data) => {
+    if (data && Array.isArray(data.checklist)) {
+      visiteRef.current = data
+      setPasAJour(false)
+      setVisite(data)
+    } else {
+      recharger()
+    }
+  }, [recharger])
 
   // AVIS20 — la file se vide au retour au premier plan / du réseau.
   useEffect(() => installerVidageAuPremierPlan(), [])
@@ -437,13 +466,17 @@ export default function VisiteWizardPage() {
   const nomClient = visite.client_panel?.lead_nom || visite.liens?.lead?.nom || ''
   const cp = visite.client_panel ?? {}
   const tel = cp.telephone || ''
-  const wa = whatsappUrl(cp.whatsapp || cp.telephone)
+  // AVIS56 — un toucher ouvre les messages RÉDIGÉS par le serveur (FR/darija,
+  // journalisés), jamais un wa.me nu ; sans numéro, aucun bouton.
+  const joignable = !!(cp.whatsapp || cp.telephone)
+  const terminee = !!termineeEnFile || STATUTS_CLOS_VISITE.includes(visite.statut)
+  const typeWhatsapp = terminee ? 'compte_rendu' : 'confirmation'
   const itineraire = geoUrl(cp.gps_lat, cp.gps_lng, nomClient) || mapsUrl(cp.gps_lat, cp.gps_lng)
   const libelleStatut = STATUT_VISITE_LABEL[visite.statut] ?? visite.statut
   const lienRapide = 'inline-flex min-h-12 flex-1 items-center justify-center gap-1.5 rounded-md border border-border px-3 text-sm font-medium'
 
   return (
-    <div className="page max-w-[820px] pb-28">
+    <div className="page max-w-[820px] pb-28 max-[768px]:pb-[calc(var(--tabbar-h,53px)+8rem)]">
       <PageHeader
         title={titre}
         subtitle={(estVisitePointEau(visite) || estVisiteCi(visite))
@@ -471,11 +504,11 @@ export default function VisiteWizardPage() {
           <div className="flex shrink-0 flex-col items-end gap-1">
             <Badge tone="neutral">{libelleStatut}</Badge>
             {typeof pourcent === 'number' && (
-              <span className="text-xs font-medium" data-testid="visite-pourcent">{pourcent} % complète</span>
+              <span className="text-xs font-medium" data-testid="visite-pourcent">Visite complète à {pourcent} %</span>
             )}
           </div>
         </div>
-        {(tel || itineraire || wa) && (
+        {(tel || itineraire || joignable) && (
           <div className="flex flex-wrap gap-2">
             {tel && (
               <a href={`tel:${tel}`} className={lienRapide}>
@@ -487,10 +520,10 @@ export default function VisiteWizardPage() {
                 <Navigation size={16} strokeWidth={1.75} aria-hidden="true" />Itinéraire
               </a>
             )}
-            {wa && (
-              <a href={wa} target="_blank" rel="noreferrer" className={lienRapide}>
+            {joignable && (
+              <button type="button" className={lienRapide} onClick={() => setMessageType(typeWhatsapp)}>
                 <MessageCircle size={16} strokeWidth={1.75} aria-hidden="true" />WhatsApp
-              </a>
+              </button>
             )}
           </div>
         )}
@@ -574,7 +607,19 @@ export default function VisiteWizardPage() {
             <div className="flex items-start justify-between gap-3 p-3" data-testid="verifier-retour">
               <div className="min-w-0">
                 <dt className="text-sm font-medium">Retour terrain</dt>
-                <dd className="mt-0.5 whitespace-pre-line text-sm">{(retour ?? '').trim() || 'Vide'}</dd>
+                {/* AVIS58 — le texte SERVI (ou en file), jamais le seul texte tapé :
+                    un envoi en échec ne se présente pas comme enregistré. */}
+                <dd className="mt-0.5 whitespace-pre-line text-sm">{(visite.retour_terrain ?? '').trim() || 'Vide'}</dd>
+                {retourSynchro && (
+                  <EtatSynchro
+                    className="mt-1"
+                    libelle="Retour terrain"
+                    {...retourSynchro}
+                    onReessayer={retourSynchro.clientOpId
+                      ? undefined
+                      : () => enregistrerRetour().catch(() => undefined)}
+                  />
+                )}
               </div>
               <Button
                 type="button" variant="link" className="min-h-12 shrink-0"
@@ -601,10 +646,13 @@ export default function VisiteWizardPage() {
 
       <div hidden={verifier} id="visite-corps">
         <div className="mb-3">
-          <ChecklistProgress done={done} total={total} noun="photo" />
+          <ChecklistProgress done={done} total={total} noun="photo" show="count" />
         </div>
 
-        <VisiteClientDevisPanel clientPanel={visite.client_panel} devis={visite.devis} />
+        <VisiteClientDevisPanel
+          clientPanel={visite.client_panel} devis={visite.devis}
+          onWhatsapp={() => setMessageType(typeWhatsapp)}
+        />
         {/* VTA11 — ce que ce client a DÉJÀ eu comme visites, en lecture seule. */}
         <VisiteHistoriquePanel leadId={visite.lead} visiteCouranteId={visite.id} />
 
@@ -622,7 +670,7 @@ export default function VisiteWizardPage() {
                 const prochain = emplacementSuivantManquant(categories, slot.code)
                 return (
                   <SlotTile
-                    key={slot.code} visiteId={id} slot={slot} onChanged={recharger}
+                    key={slot.code} visiteId={id} slot={slot} onChanged={appliquerAgregat}
                     ouvert={slotOuvert === slot.code}
                     setOuvert={(v) => setSlotOuvert(v ? slot.code : null)}
                     suivant={prochain?.libelle ?? null}
@@ -710,9 +758,16 @@ export default function VisiteWizardPage() {
         )}
       </div>
 
+      {joignable && visite.lead && (
+        <MessageVisiteDialog
+          leadId={visite.lead} visiteId={visite.id} type={messageType ?? typeWhatsapp}
+          open={messageType !== null} onOpenChange={(o) => { if (!o) setMessageType(null) }}
+        />
+      )}
+
       {!lectureSeule && termineeEnFile && (
         <div
-          className="fixed inset-x-0 bottom-0 z-[var(--z-sticky-raised)] space-y-1 border-t border-border bg-background p-3 text-sm"
+          className={`fixed inset-x-0 bottom-0 ${DECALAGE_TABBAR} z-[var(--z-sticky-raised)] space-y-1 border-t border-border bg-background p-3 text-sm`}
           data-testid="visite-terminee-en-file"
         >
           <p>Visite terminée sur l’appareil — elle partira au bureau d’études au retour du réseau.</p>
@@ -725,7 +780,7 @@ export default function VisiteWizardPage() {
         // Rejeu CSV11 (390 px) : la barre d'onglets de l'app (`--z-sticky`)
         // peinte par-dessus avalait l'action — elle prime (cran `.gen-actions-sticky`, MB6).
         <div
-          className="fixed inset-x-0 bottom-0 z-[var(--z-sticky-raised)] space-y-2 border-t border-border bg-background p-3"
+          className={`fixed inset-x-0 bottom-0 ${DECALAGE_TABBAR} z-[var(--z-sticky-raised)] space-y-2 border-t border-border bg-background p-3`}
           data-testid="visite-barre-terminer"
           data-etape={verifier ? 'verifier' : etape}
         >
@@ -758,9 +813,16 @@ export default function VisiteWizardPage() {
               </Button>
             </div>
           ) : etape === 'arrivee' ? (
-            <Button type="button" className="min-h-14 w-full" disabled={jalonEnVol} onClick={() => progresser('arrivee')}>
-              Arrivé
-            </Button>
+            <div className="flex gap-2">
+              <Button type="button" className="min-h-14 flex-1" disabled={jalonEnVol} onClick={() => progresser('arrivee')}>
+                Arrivé
+              </Button>
+              {joignable && (
+                <Button type="button" variant="outline" className="min-h-14" onClick={() => setMessageType('en_route')}>
+                  Prévenir le client
+                </Button>
+              )}
+            </div>
           ) : complet ? (
             <Button type="button" className="min-h-14 w-full" onClick={() => setVerifier(true)}>
               Vérifier et terminer

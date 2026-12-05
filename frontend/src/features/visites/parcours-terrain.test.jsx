@@ -189,7 +189,7 @@ describe('VTA15 — parcours du Commercial terrain', () => {
     const ok = await screen.findByRole('button', { name: 'Terminer la visite' })
     expect(ok).toBeEnabled()
     await user.click(ok)
-    await waitFor(() => expect(terminerVisite).toHaveBeenCalledWith('7'))
+    await waitFor(() => expect(terminerVisite).toHaveBeenCalledWith('7', expect.objectContaining({ silencieuxExpiration: true })))
   })
 
   it('refus d’interface côté CRM : plus aucune entrée ni route « visite » n’y subsiste', async () => {

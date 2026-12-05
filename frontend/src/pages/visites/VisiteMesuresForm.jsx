@@ -9,8 +9,11 @@
 // toiture, trajets de câbles…) ajoutables et supprimables, et « non relevé »
 // + motif sous chaque mesure qui peut l'être. La complétude vient TOUJOURS du
 // serveur : ce formulaire ne décide jamais qu'une mesure est « suffisante ».
-import { useState } from 'react'
-import { enregistrerMesures, EtatSynchro } from '../../features/visites/visitesOffline'
+import { useEffect, useRef, useState } from 'react'
+import {
+  enregistrerMesures, EtatSynchro, opsEnAttente, viderFilesVisites, VISITE_OPS,
+} from '../../features/visites/visitesOffline'
+import { onOfflineOutboxChange } from '../../lib/offlineOutbox'
 import { Button, Card, Input, Label, Checkbox, Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '../../ui'
 import { toast } from '../../ui/confirm'
 import {
@@ -23,7 +26,7 @@ import {
 function ChampScalaire({ champ, id, valeur, onChange, disabled, erreur }) {
   if (champ.type === 'bool') {
     return (
-      <label htmlFor={id} className="flex min-h-11 items-center gap-2 text-sm">
+      <label htmlFor={id} className="flex min-h-12 items-center gap-2 text-sm">
         <Checkbox
           id={id}
           checked={Boolean(valeur)}
@@ -66,6 +69,11 @@ function ChampScalaire({ champ, id, valeur, onChange, disabled, erreur }) {
     )
   }
   const nombre = champ.type === 'number'
+  // AVIS53 — avertissement doux (jamais bloquant) ; bornes SERVIES seulement.
+  const n = Number(valeur)
+  const inhabituel = nombre && String(valeur ?? '').trim() !== '' && Number.isFinite(n) && (
+    (champ.max_plausible != null && n > champ.max_plausible)
+    || (champ.min_plausible != null && n < champ.min_plausible))
   return (
     <div>
       <Label htmlFor={id}>
@@ -74,6 +82,7 @@ function ChampScalaire({ champ, id, valeur, onChange, disabled, erreur }) {
       <Input
         id={id}
         type={nombre ? 'number' : champ.type === 'date' ? 'date' : 'text'}
+        className={nombre ? 'min-h-12' : undefined}
         step={nombre ? 'any' : undefined}
         inputMode={nombre ? 'decimal' : undefined}
         value={valeur}
@@ -81,6 +90,11 @@ function ChampScalaire({ champ, id, valeur, onChange, disabled, erreur }) {
         aria-invalid={erreur ? 'true' : undefined}
         onChange={(e) => onChange(e.target.value)}
       />
+      {inhabituel && (
+        <p className="mt-1 text-xs text-warning">
+          Valeur inhabituelle — vérifiez : {valeur}{champ.unite ? ` ${champ.unite}` : ''}
+        </p>
+      )}
       {erreur && <p role="alert" className="mt-1 text-xs text-destructive">{erreur}</p>}
     </div>
   )
@@ -122,9 +136,10 @@ function NonReleve({ id, motif, onChange, disabled, erreur }) {
 
 export default function VisiteMesuresForm({
   visiteId, categorie, libelle, valeurs, onSaved, lectureSeule, gabarit, nonReleves, declare,
-  baseUpdatedAt,
+  baseUpdatedAt, bornes,
 }) {
-  const schema = schemaMesures(categorie, gabarit)
+  const schema = schemaMesures(categorie, gabarit).map(
+    (c) => (bornes?.[c.key] ? { ...c, ...bornes[c.key] } : c))
   const ci = gabarit === GABARIT_CI
   const [form, setForm] = useState(() => formDepuisValeurs(schema, valeurs))
   const [nr, setNr] = useState(() => (ci ? nonRelevesDeCategorie(nonReleves, categorie) : {}))
@@ -132,6 +147,33 @@ export default function VisiteMesuresForm({
   const [saving, setSaving] = useState(false)
   // AVIS21 — `{etat}` (appel en ligne) ou `{clientOpId}` (op en file).
   const [synchro, setSynchro] = useState(null)
+  // AVIS51 — la file persistée de CETTE visite est relue au montage (et à chaque
+  // changement de file) : après fermeture/réouverture, les mesures en attente
+  // se superposent aux valeurs servies avec « Enregistré sur l'appareil ».
+  const avaitUneOp = useRef(false)
+  const onSavedRef = useRef(onSaved)
+  useEffect(() => { onSavedRef.current = onSaved })
+  useEffect(() => {
+    let vivant = true
+    const lire = () => opsEnAttente(visiteId).then((ops) => {
+      if (!vivant) return
+      const op = [...(ops || [])].reverse().find(
+        (o) => o.opType === VISITE_OPS.MESURES && o.payload?.categorie === categorie)
+      if (op) {
+        if (!avaitUneOp.current) setForm(formDepuisValeurs(schemaMesures(categorie, gabarit), op.payload.valeurs))
+        avaitUneOp.current = true
+        setSynchro({ etat: op.serverError ? 'echec' : 'appareil', file: true })
+      } else if (avaitUneOp.current) {
+        // L'op est partie : la valeur servie remplace la valeur locale.
+        avaitUneOp.current = false
+        setSynchro({ etat: 'envoye' })
+        onSavedRef.current?.()
+      }
+    }).catch(() => undefined)
+    lire()
+    const desabonner = onOfflineOutboxChange(lire)
+    return () => { vivant = false; desabonner() }
+  }, [visiteId, categorie, gabarit])
 
   if (schema.length === 0) return null
 
@@ -371,8 +413,10 @@ export default function VisiteMesuresForm({
             {synchro && (
               <EtatSynchro
                 libelle="Mesures"
-                {...synchro}
-                onReessayer={synchro.clientOpId ? undefined : () => enregistrer(form)}
+                etat={synchro.etat}
+                clientOpId={synchro.clientOpId}
+                onReessayer={synchro.clientOpId ? undefined
+                  : (synchro.file ? () => { viderFilesVisites() } : () => enregistrer(form))}
               />
             )}
           </div>

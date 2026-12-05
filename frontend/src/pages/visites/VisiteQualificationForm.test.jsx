@@ -15,6 +15,14 @@ vi.mock('../../api/visitesApi', () => ({
 
 import VisiteQualificationForm from './VisiteQualificationForm'
 
+// AVIS52 — plus aucune réponse présélectionnée : le test répond lui-même.
+const REPONSES = ['Tiède', 'Le devis convient', 'Seul', 'Aucun', 'Les économies', 'Demain matin']
+async function repondre(user, sauf = []) {
+  for (const nom of REPONSES) {
+    if (!sauf.includes(nom)) await user.click(screen.getByRole('button', { name: nom }))
+  }
+}
+
 const PAYLOAD_DEFAUT = {
   temperature: 'tiede',
   devis: 'convient',
@@ -29,18 +37,28 @@ const PAYLOAD_DEFAUT = {
 beforeEach(() => { vi.clearAllMocks() })
 
 describe('VisiteQualificationForm — VISITE-QUALIF', () => {
-  it('affiche les 6 questions avec leur DÉFAUT déjà pré-sélectionné au montage', () => {
+  it('AVIS52 — aucune réponse présélectionnée sur une visite jamais qualifiée', () => {
     render(<VisiteQualificationForm visiteId={7} qualification={null} onSaved={() => {}} />)
-    expect(screen.getByRole('button', { name: 'Tiède' })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByRole('button', { name: 'Chaud — prêt à signer' })).toHaveAttribute('aria-pressed', 'false')
-    expect(screen.getByRole('button', { name: 'Le devis convient' })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByRole('button', { name: 'Seul' })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByRole('button', { name: 'Aucun' })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByRole('button', { name: 'Les économies' })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByRole('button', { name: 'Demain matin' })).toHaveAttribute('aria-pressed', 'true')
-    // Le champ conditionnel « Quoi changer ? » n'apparaît PAS tant que le
-    // devis convient (défaut) — jamais un champ requis inutilement affiché.
+    for (const nom of REPONSES) {
+      expect(screen.getByRole('button', { name: nom })).toHaveAttribute('aria-pressed', 'false')
+    }
     expect(screen.queryByLabelText(/quoi changer/i)).not.toBeInTheDocument()
+  })
+
+  it('AVIS52 — « Enregistrer » sans réponses nomme les questions manquantes et n’envoie rien', async () => {
+    const user = userEvent.setup()
+    render(<VisiteQualificationForm visiteId={7} qualification={null} onSaved={() => {}} />)
+    await user.click(screen.getByRole('button', { name: /enregistrer la qualification/i }))
+    const alertes = await screen.findAllByRole('alert')
+    expect(alertes.map((a) => a.textContent).join(' ')).toMatch(/Le client est/)
+    expect(qualifierVisite).not.toHaveBeenCalled()
+  })
+
+  it('AVIS52 — une qualification déjà enregistrée se rouvre avec ses réponses', () => {
+    render(<VisiteQualificationForm visiteId={7} qualification={PAYLOAD_DEFAUT} onSaved={() => {}} />)
+    for (const nom of REPONSES) {
+      expect(screen.getByRole('button', { name: nom })).toHaveAttribute('aria-pressed', 'true')
+    }
   })
 
   it('« Enregistrer » poste EXACTEMENT le payload par défaut quand rien n’a été touché', async () => {
@@ -48,8 +66,9 @@ describe('VisiteQualificationForm — VISITE-QUALIF', () => {
     const user = userEvent.setup()
     const onSaved = vi.fn()
     render(<VisiteQualificationForm visiteId={7} qualification={null} onSaved={onSaved} />)
+    await repondre(user)
     await user.click(screen.getByRole('button', { name: /enregistrer la qualification/i }))
-    expect(qualifierVisite).toHaveBeenCalledWith(7, PAYLOAD_DEFAUT)
+    expect(qualifierVisite).toHaveBeenCalledWith(7, PAYLOAD_DEFAUT, expect.objectContaining({ silencieuxExpiration: true }))
     // `onSaved` n'arrive qu'APRÈS résolution de la promesse mockée — on
     // attend l'appel plutôt que de vérifier un état DOM déjà présent
     // (un bouton désactivé reste « trouvable », `findByRole` ne suffit pas).
@@ -59,10 +78,14 @@ describe('VisiteQualificationForm — VISITE-QUALIF', () => {
   it('choisir « À modifier » exige « Quoi changer ? » — garde CLIENT sous le champ, aucun appel réseau', async () => {
     const user = userEvent.setup()
     render(<VisiteQualificationForm visiteId={7} qualification={null} onSaved={() => {}} />)
+    await repondre(user, ['Le devis convient'])
     await user.click(screen.getByRole('button', { name: /modifier/i }))
     expect(screen.getByLabelText(/quoi changer/i)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /enregistrer la qualification/i }))
     expect(await screen.findByText('Précisez ce qu’il faut changer.')).toBeInTheDocument()
+    // AVIS52 — l'écran vient au champ fautif : focus + erreur annoncée.
+    expect(screen.getByLabelText(/quoi changer/i)).toHaveFocus()
+    expect(screen.getByText('Précisez ce qu’il faut changer.')).toHaveAttribute('role', 'alert')
     expect(qualifierVisite).not.toHaveBeenCalled()
   })
 
@@ -71,6 +94,7 @@ describe('VisiteQualificationForm — VISITE-QUALIF', () => {
     const user = userEvent.setup()
     const onSaved = vi.fn()
     render(<VisiteQualificationForm visiteId={7} qualification={null} onSaved={onSaved} />)
+    await repondre(user, ['Le devis convient'])
     await user.click(screen.getByRole('button', { name: /modifier/i }))
     await user.type(screen.getByLabelText(/quoi changer/i), 'Ajouter une batterie')
     await user.click(screen.getByRole('button', { name: /enregistrer la qualification/i }))
@@ -78,7 +102,7 @@ describe('VisiteQualificationForm — VISITE-QUALIF', () => {
       ...PAYLOAD_DEFAUT,
       devis: 'a_modifier',
       devis_details: 'Ajouter une batterie',
-    })
+    }, expect.objectContaining({ silencieuxExpiration: true }))
     await vi.waitFor(() => expect(onSaved).toHaveBeenCalled())
   })
 
@@ -90,6 +114,7 @@ describe('VisiteQualificationForm — VISITE-QUALIF', () => {
     })
     const user = userEvent.setup()
     render(<VisiteQualificationForm visiteId={7} qualification={null} onSaved={() => {}} />)
+    await repondre(user)
     await user.click(screen.getByRole('button', { name: /enregistrer la qualification/i }))
     expect(await screen.findByText('Choix de frein invalide.')).toBeInTheDocument()
   })
@@ -100,6 +125,7 @@ describe('VisiteQualificationForm — VISITE-QUALIF', () => {
     })
     const user = userEvent.setup()
     render(<VisiteQualificationForm visiteId={7} qualification={null} onSaved={() => {}} />)
+    await repondre(user)
     await user.click(screen.getByRole('button', { name: /enregistrer la qualification/i }))
     const alerte = await screen.findByText('Visite terminée : qualification verrouillée.')
     expect(alerte).toHaveAttribute('role', 'alert')

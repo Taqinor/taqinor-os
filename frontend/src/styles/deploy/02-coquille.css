@@ -558,6 +558,12 @@
   margin-bottom: 1px;
 }
 .breadcrumb-segment { display: inline-flex; align-items: center; gap: 0.15rem; min-width: 0; }
+/* AVIS338 — sous 640 px le fil se réduit au maillon parent (le dernier visible
+   une fois le titre retiré) : jamais « V… › Visit… ». */
+@media (max-width: 639px) {
+  .breadcrumb-segment:not(:last-child),
+  .breadcrumb-segment:last-child .breadcrumb-sep { display: none; }
+}
 .breadcrumb-sep { color: var(--border); flex-shrink: 0; }
 /* I137 — chaque libellé tronque visuellement s'il est trop large (le title
    restitue le plein libellé). */

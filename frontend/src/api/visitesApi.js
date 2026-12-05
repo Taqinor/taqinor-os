@@ -64,22 +64,25 @@ const visitesApi = {
 
   // `valeurs` : objet plat des champs de la catégorie (mêmes clés que
   // `mesures.<categorie>` du contrat). 400 possible : `{erreurs:{champ:msg}}`.
-  patchVisiteMesures: (id, categorie, valeurs) =>
-    api.patch(`/visites/visites/${id}/mesures/`, { categorie, valeurs }),
+  // AVIS301 — `config` facultatif (toutes les écritures de fin de visite ci-dessous) : le
+  // branchement hors ligne y passe `silencieuxExpiration` + `suppressErrorToast`.
+  patchVisiteMesures: (id, categorie, valeurs, config) =>
+    api.patch(`/visites/visites/${id}/mesures/`, { categorie, valeurs }, config),
 
   // ACVI55 — PATCH d'entête (retour terrain). 400 : visite déjà terminée.
-  updateVisite: (id, payload) => api.patch(`/visites/visites/${id}/`, payload),
+  updateVisite: (id, payload, config) => api.patch(`/visites/visites/${id}/`, payload, config),
 
   // VISITE-QUALIF — qualification client à un tap, juste avant de terminer.
   // `payload` : {temperature, devis, devis_details, decideur, frein,
   // declencheur, rappel, conseil_closing} (clés/valeurs EXACTES du contrat).
   // 400 possible : `{champ: message}` par champ fautif, affiché SOUS le champ
   // — jamais un message générique (règle fondateur erreurs).
-  qualifierVisite: (id, payload) => api.post(`/visites/visites/${id}/qualification/`, payload),
+  qualifierVisite: (id, payload, config) =>
+    api.post(`/visites/visites/${id}/qualification/`, payload, config),
 
   // 400 possible : `{manquants:[...], message}` — l'écran affiche la liste du
   // serveur, jamais une re-dérivation locale.
-  terminerVisite: (id) => api.post(`/visites/visites/${id}/terminer/`),
+  terminerVisite: (id, config) => api.post(`/visites/visites/${id}/terminer/`, undefined, config),
   // AVIS29 (D-VIS-4) — signature facultative du client : `{nom, data_url}`
   // (PNG « data:image/png;base64,… ») → l'agrégat complet ; 400 `{erreurs}`.
   signerVisite: (id, payload) => api.post(`/visites/visites/${id}/signature/`, payload),
@@ -111,8 +114,15 @@ const visitesApi = {
   // JAMAIS l'heure localement, il réaffiche celle que le serveur renvoie.
   // AVIS20 — corps FACULTATIF `{gps: {lat, lng, precision_m}}` quand l'appareil
   // donne une position (le serveur l'ignore tant qu'il ne le lit pas).
-  demarrerRouteVisite: (id, corps) => api.post(`/visites/visites/${id}/demarrer-route/`, corps),
-  arriverVisite: (id, corps) => api.post(`/visites/visites/${id}/arriver/`, corps),
+  demarrerRouteVisite: (id, corps, config) =>
+    api.post(`/visites/visites/${id}/demarrer-route/`, corps, config),
+  arriverVisite: (id, corps, config) => api.post(`/visites/visites/${id}/arriver/`, corps, config),
+
+  // AVIS300/AVIS45 — tableau de bord des DÉLAIS du responsable. Contrat
+  // `delais.json` : {jours, du, au, leads, seuils, etapes, par_technicien,
+  // par_commercial, en_retard, en_retard_total}. `visites_valider` côté serveur.
+  getDelaisVisites: (params, config) =>
+    api.get('/visites/visites/delais/', { params, ...config }),
 }
 
 export default visitesApi

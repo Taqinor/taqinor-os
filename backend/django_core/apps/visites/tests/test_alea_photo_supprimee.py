@@ -132,6 +132,61 @@ class PhotoSupprimeeTests(VisiteTerrainBase):
         self.assertTrue(Attachment.objects.filter(pk=media.attachment_id).exists())
 
 
+class PhotoFichierTests(VisiteTerrainBase):
+    """AVIS302 — la route de la visite sert la photo (vignette / original) au
+    technicien assigné, sans ``crm_voir`` ni lead dans sa portée."""
+
+    def setUp(self):
+        super().setUp()
+        from apps.visites.tests.test_visite_terrain import auth, make_user
+        self.technicien = make_user(
+            self.company, 'avis60-tech', ['visites_voir', 'visites_modifier'])
+        self.api_tech = auth(self.technicien)
+        self.visite_id = self.creer_visite()
+        VisiteTerrain.objects.filter(pk=self.visite_id).update(
+            commercial=self.technicien)
+        resp = self.poster_photo(self.visite_id, 'general_facade')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.media = VisiteMedia.objects.filter(
+            visite_id=self.visite_id).latest('id')
+
+    def _url(self, taille=None, visite_id=None, media_id=None):
+        suite = f'?taille={taille}' if taille else ''
+        return (f'/api/django/visites/visites/{visite_id or self.visite_id}'
+                f'/photos/{media_id or self.media.id}/fichier/{suite}')
+
+    def test_technicien_lit_vignette_et_originale(self):
+        agregat = self.api_tech.get(
+            f'/api/django/visites/visites/{self.visite_id}/')
+        self.assertEqual(agregat.status_code, 200, agregat.data)
+        photo = next(p for cat in agregat.data['checklist']
+                     for slot in cat['slots'] for p in slot['photos'])
+        self.assertEqual(photo['url'], self._url('vignette'))
+        self.assertEqual(photo['url_originale'], self._url('originale'))
+        vignette = self.api_tech.get(photo['url'])
+        self.assertEqual(vignette.status_code, 200)
+        self.assertEqual(vignette['Content-Type'], 'image/jpeg')
+        originale = self.api_tech.get(photo['url_originale'])
+        self.assertEqual(originale.status_code, 200)
+
+    def test_media_d_une_autre_visite_est_404(self):
+        autre_visite = self.creer_visite()
+        VisiteTerrain.objects.filter(pk=autre_visite).update(
+            commercial=self.technicien)
+        resp = self.api_tech.get(self._url('vignette', visite_id=autre_visite))
+        self.assertEqual(resp.status_code, 404)
+
+    def test_autre_societe_est_404(self):
+        from apps.visites.tests.test_visite_terrain import auth
+        resp = auth(self.etranger).get(self._url('vignette'))
+        self.assertEqual(resp.status_code, 404)
+
+    def test_taille_hors_liste_nomme_le_champ(self):
+        resp = self.api_tech.get(self._url('bidon'))
+        self.assertEqual(resp.status_code, 400)
+        self.assertIn('taille', resp.data['erreurs'])
+
+
 class PhotoAnnotationTests(VisiteTerrainBase):
     """AVIS44 — annotation d'une photo : une COUCHE vectorielle à part,
     l'original (pièce jointe et objet de stockage) n'est jamais touché."""
