@@ -8,6 +8,8 @@
 // aucun chiffre métier : ce sont les clés déjà présentes dans le contrat
 // `apps/crm/contract_samples/visite_terrain.json` (PACT10).
 
+import { todayLocalIso } from '../../lib/dateLocale.js'
+
 // Schéma d'affichage des mesures par catégorie — clé → {label, unite, type}.
 // `type` pilote le rendu du champ : 'number' | 'text' | 'bool' | 'select'.
 export const MESURES_SCHEMA = {
@@ -329,13 +331,14 @@ export function trierParHeure(visites) {
   })
 }
 
-// AVIS23 — 7 dates ISO consécutives à partir de `iso` (calcul en UTC : aucune
-// dérive de fuseau). Date illisible → [].
+// AVIS23 — 7 dates ISO consécutives à partir de `iso`. Date illisible → [].
 export function joursDeLaSemaine(iso) {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso ?? ''))
   if (!m) return []
-  const base = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]))
-  return Array.from({ length: 7 }, (_, i) => new Date(base + i * 86400000).toISOString().slice(0, 10))
+  // Midi UTC : à Casablanca (UTC+0/+1) c'est toujours le même jour civil ;
+  // la date ISO passe par la forme unique `todayLocalIso` (ADEV73).
+  const base = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12)
+  return Array.from({ length: 7 }, (_, i) => todayLocalIso(new Date(base + i * 86400000)))
 }
 
 const JOURS_FR = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi']
