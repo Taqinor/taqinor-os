@@ -131,7 +131,7 @@ function Chiffre({ tuile }) {
   const [nombre, unite] = pourcent ? [pourcent[1], '%'] : [tuile.valeur, null]
   return (
     <div className="cal-client-marine-chiffre" data-testid={`client-tuile-${tuile.cle}`}>
-      <span className="cal-client-marine-valeur">{nombre}{unite && <small>{` ${unite}`}</small>}</span>
+      <span className={`cal-client-marine-valeur${/\d/.test(nombre) ? '' : ' cal-client-marine-valeur-texte'}`}>{nombre}{unite && <small>{` ${unite}`}</small>}</span>
       <span className="cal-client-marine-libelle">{tuile.libelle}</span>
     </div>
   )
