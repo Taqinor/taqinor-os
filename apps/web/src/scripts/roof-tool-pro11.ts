@@ -3728,9 +3728,13 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     tiltRangeEl.min = String(TILT_SWEEP_MIN);
     tiltRangeEl.max = '35';
     tiltRangeEl.step = '1';
+    let derniereInclinaison = tiltRangeEl.value;
+    const remettreInclinaison = () => { tiltRangeEl.value = derniereInclinaison; };
     const onTilt = () => {
+      if (penteRefusee(remettreInclinaison)) return; // D-ACAL-196 — pan verrouillé : même refus que les autres gestes de pente
       const v = Number(tiltRangeEl.value);
       if (!Number.isFinite(v)) return;
+      derniereInclinaison = tiltRangeEl.value;
       // W34 — le curseur VERROUILLE l'inclinaison ; les autres axes se re-résolvent
       // autour (via liveResolveFlat). PVGIS de l'inclinaison hors grille est affiné
       // en arrière-plan (ensurePvgisForLockedTilt).
