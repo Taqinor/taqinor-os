@@ -589,7 +589,7 @@ describe('CALX35 — dupliquer un calepinage depuis sa fiche', () => {
     await userEvent.click(screen.getByTestId('cal-fiche-dupliquer-confirmer'))
 
     await waitFor(() => expect(calepinageApi.calepinages.dupliquer)
-      .toHaveBeenCalledWith(DETAIL.id, { avec_variantes: true, lead: LEAD_CIBLE.id }))
+      .toHaveBeenCalledWith(DETAIL.id, { avec_variantes: true, lead: LEAD_CIBLE.id }, { suppressErrorToast: true }))
     // Le bouton OUVRE la copie.
     expect(navigateMock).toHaveBeenCalledWith('/calepinage/77')
   })
@@ -609,7 +609,7 @@ describe('CALX35 — dupliquer un calepinage depuis sa fiche', () => {
     await userEvent.click(screen.getByTestId('cal-fiche-dupliquer-confirmer'))
 
     await waitFor(() => expect(calepinageApi.calepinages.dupliquer)
-      .toHaveBeenCalledWith(DETAIL.id, { avec_variantes: false, lead: LEAD_CIBLE.id }))
+      .toHaveBeenCalledWith(DETAIL.id, { avec_variantes: false, lead: LEAD_CIBLE.id }, { suppressErrorToast: true }))
   })
 
   it('« Annuler » referme sans rien dupliquer', async () => {
@@ -664,6 +664,9 @@ describe('CALX35 — dupliquer un calepinage depuis sa fiche', () => {
     expect(await screen.findByTestId('cal-fiche-dupliquer-erreur-lead'))
       .toHaveTextContent(CONFLIT.lead)
     expect(navigateMock).not.toHaveBeenCalled()
+    // Lot 21 — l'écran dit lui-même le refus (sous le champ) : aucun toast global ne doit doubler ni brouiller le motif.
+    expect(calepinageApi.calepinages.dupliquer).toHaveBeenCalledWith(
+      DETAIL.id, expect.any(Object), { suppressErrorToast: true })
   })
 
   it('archivé : la duplication n’est plus proposée', async () => {
