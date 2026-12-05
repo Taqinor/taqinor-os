@@ -416,7 +416,7 @@
       },
       {
         "libelle": "Détail des pertes",
-        "valeur": "non publiés : aucune simulation à jour ne porte de poste de pertes"
+        "valeur": "non publiés : aucun poste de pertes n'est servi avec cette simulation"
       },
       {
         "libelle": "Empreinte du calepinage",
