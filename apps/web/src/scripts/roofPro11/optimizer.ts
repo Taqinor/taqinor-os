@@ -111,7 +111,7 @@ import { type Ctx } from './context';
 import { besoinAutoRelu } from './cible'; // ACAL367
 import { lignesSensDePose, afficherSensDePose } from './orientationOmbre'; // ACAL552
 import { grilleSansEcartes } from './grilleRetenue'; // lot 13 (seuil) — la pose rognée est rendue, mémorisée et exportée telle que dessinée
-import { maxDuSolveur, phraseCouvertureMax, type MaxDuToit } from './cibleProduction'; // ACAL547, ACAL1903
+import { maxDuSolveur, panneauxQuiCouvrent, phraseCouvertureMax, type MaxDuToit } from './cibleProduction'; // ACAL547, ACAL1903
 import { heatmapAccessValues } from './shadingUi'; // ACAL552
 import { autreSensDe, causeDuPanVide, contourPanENU, mesurerPanVide, motifPenteNord, noterMotifPanVide, retraitApplique, type MotifPanVide } from './motifPanVide'; // ACAL549, ACAL1970
 import { cotesDePavage } from '../../lib/roofPro2';
@@ -185,11 +185,11 @@ export function pickVariantCards(result: MatrixV6Result | null | undefined): Var
   };
   const candidates: { id: VariantCardId; row: MatrixEvalV6 | null; reason: (r: MatrixEvalV6) => string }[] = [
     {
-      // ACAL547 — le plus petit nombre de panneaux qui atteint le besoin du balayage (≥ 100 %) ;
-      // c'est une ESTIMATION du navigateur (production annuelle ÷ besoin), dite telle quelle.
+      // ACAL547 — le plus petit n = ⌈besoin ÷ kWh par panneau⌉ qui tient (la ligne est plafonnée au nombre posé) ; à n égal,
+      // le meilleur rendement par panneau. ESTIMATION du navigateur, dite telle quelle.
       id: 'couvre-besoin',
-      row: pick((r) => r.pctOfTarget >= 100, (r) => -r.placedCount),
-      reason: (r) => `${r.placedCount} panneaux suffisent (estimation : ${Math.round(r.pctOfTarget)} % du besoin) à ${r.tiltDeg}°, ${r.layoutLabel}.`,
+      row: pick((r) => panneauxQuiCouvrent(r) != null, (r) => -(panneauxQuiCouvrent(r) as number) + r.annualKwh / r.placedCount / 1e7),
+      reason: (r) => { const n = panneauxQuiCouvrent(r) as number; return `${n} panneaux suffisent (estimation : ${Math.round((r.pctOfTarget * n) / r.placedCount)} % du besoin) à ${r.tiltDeg}°, ${r.layoutLabel}.`; },
     },
     {
       id: 'south-max',
@@ -215,15 +215,8 @@ export function pickVariantCards(result: MatrixV6Result | null | undefined): Var
     const key = variantRowKey(c.row);
     if (seen.has(key)) continue;
     seen.add(key);
-    cards.push({
-      id: c.id,
-      title: VARIANT_TITLES[c.id],
-      reason: c.reason(c.row),
-      count: c.row.placedCount,
-      kwc: c.row.kwc,
-      annualKwh: c.row.annualKwh,
-      row: c.row,
-    });
+    const n = c.id === 'couvre-besoin' ? (panneauxQuiCouvrent(c.row) as number) : c.row.placedCount, k = n / c.row.placedCount; // ACAL547 — son nombre, au rendement de la ligne
+    cards.push({ id: c.id, title: VARIANT_TITLES[c.id], reason: c.reason(c.row), count: n, kwc: c.row.kwc * k, annualKwh: c.row.annualKwh * k, row: c.row });
   }
   return cards;
 }

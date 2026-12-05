@@ -39,8 +39,9 @@ describe('PV64 — extraction des trois variantes', () => {
     }
   });
 
-  it('chaque carte REFLÈTE sa ligne de balayage (aucun chiffre recalculé)', () => {
+  it('chaque carte REFLÈTE sa ligne de balayage (« Couvre le besoin » : son nombre, au rendement de la ligne)', () => {
     for (const c of pickVariantCards(MATRIX)) {
+      if (c.id === 'couvre-besoin') { expect(c.annualKwh).toBeCloseTo((c.row.annualKwh * c.count) / c.row.placedCount, 6); continue; }
       expect(c.count).toBe(c.row.placedCount);
       expect(c.kwc).toBe(c.row.kwc);
       expect(c.annualKwh).toBe(c.row.annualKwh);
@@ -118,7 +119,7 @@ describe('ACAL547 — la carte « Couvre le besoin »', () => {
   const ligne = (placedCount: number, pctOfTarget: number, annualKwh = 1000, over: Record<string, unknown> = {}) =>
     ({
       family: 'south', tiltDeg: 15, azimuthDeg: 180, aspect: 0, orientation: 'portrait', margin: 'keep',
-      azimuthAxis: 'south', fitCount: 40, placedCount, kwc: placedCount * 0.72, annualKwh, pctOfTarget,
+      azimuthAxis: 'south', fitCount: placedCount, placedCount, kwc: placedCount * 0.72, annualKwh, pctOfTarget,
       layoutLabel: 'portrait', ...over,
     }) as unknown as MatrixEvalV6;
   const balayage = (...rows: MatrixEvalV6[]) => ({ rows }) as unknown as MatrixV6Result;
@@ -130,6 +131,17 @@ describe('ACAL547 — la carte « Couvre le besoin »', () => {
     expect(premiere.title).toBe('Couvre le besoin');
     expect(premiere.count).toBe(18);
     expect(premiere.reason).toBe('18 panneaux suffisent (estimation : 101 % du besoin) à 20°, portrait.');
+  });
+
+  it('lignes plafonnées au nombre posé (24 à 735 %) : la carte pose ⌈besoin ÷ kWh par panneau⌉, borné par ce qui tient', () => {
+    const r = balayage(ligne(24, 735, 24000, { fitCount: 30, tiltDeg: 10 }), ligne(24, 600, 19600, { fitCount: 24, tiltDeg: 30 }));
+    const [premiere] = pickVariantCards(r);
+    expect(premiere.count).toBe(4); // ⌈24 × 100 ÷ 735⌉ = 4, jamais les 24 posés
+    expect(premiere.annualKwh).toBe(4000);
+    expect(premiere.reason).toBe('4 panneaux suffisent (estimation : 123 % du besoin) à 10°, portrait.');
+    expect(pickVariantCards(balayage(ligne(10, 60, 6000, { fitCount: 12 }))).some((c) => c.id === 'couvre-besoin')).toBe(false); // 17 > 12 qui tiennent
+    expect(phraseCouvertureMax(balayage(ligne(10, 60, 6000, { fitCount: 30 })))).toBeNull(); // le toit plein couvre : pas de « aucune pose »
+    expect(phraseCouvertureMax(balayage(ligne(10, 60, 6000, { fitCount: 12 })))).toBe('Aucune pose ne couvre le besoin (estimation) : le toit donne au plus 72 % (12 panneaux).');
   });
 
   it('à égalité de panneaux, la plus productive gagne ; jamais doublée avec une autre carte', () => {
