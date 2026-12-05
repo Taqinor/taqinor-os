@@ -58,3 +58,5 @@ En-tête
   figés. Seuls `CLES_CONTEXTE` et l'assertion `completude` de `test_l5_gel.py` changent.
 - 05/12/2026 — K10, correction nommée : l'agrégat `contexte_visite_terrain` gagne `signature`
   (`{nom, signee_le, url}` | null, AVIS29, D-VIS-4), ajoutée en fin ; seule `CLES_CONTEXTE` de `test_l5_gel.py` change.
+- 05/12/2026 — K10, correction nommée : `PERMISSIONS_ECRITURE` gagne `annoter_photo` → `visites_modifier`
+  (annotation des photos, AVIS44, PR #1614), ajoutée en fin ; seul le golden `services_tables.json` change.
