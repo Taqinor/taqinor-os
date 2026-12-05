@@ -507,7 +507,11 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
     })
       .then((r) => {
         appliquerResultat(r.data)
-        setEnregistre('Modules équipés d’un optimiseur.')
+        // Le bouton voisin « Enregistrer l'affectation manuelle » reste grisé (aucune proposition manuelle en cours) :
+        // l'écran dit donc ce qui s'est passé, avec le nombre — l'écriture a déjà eu lieu.
+        setEnregistre(marques.length === 1
+          ? '1 module équipé d’un optimiseur — enregistré'
+          : `${marques.length} modules équipés d’un optimiseur — enregistré`)
       })
       .catch((err) => {
         const corps = err?.response?.data

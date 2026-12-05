@@ -819,6 +819,36 @@ describe('AffectationChaines (ACAL647) — modules ombrés proposés pour un opt
   })
 })
 
+describe('Lot 20 — « Les équiper » dit ce qui s’est passé', () => {
+  // « Les équiper » enregistre aussitôt ; le bouton voisin « Enregistrer l'affectation manuelle » reste grisé (aucune
+  // proposition manuelle en cours) : l'écran doit dire que c'est enregistré, et combien de modules.
+  it('après « Les équiper » : « 3 modules équipés d’un optimiseur — enregistré », et le bouton grisé ne dit pas le contraire', async () => {
+    const proposes = [A1, B1, B3]
+    calepinageApi.calepinages.evaluerElectrique.mockResolvedValue({
+      data: { ...VERDICT_CONFORME, modules_sous_seuil: proposes },
+    })
+    calepinageApi.calepinages.enregistrerEntreeElectrique.mockResolvedValue(contratResultat())
+    rendre()
+    await screen.findByTestId('cal234-ecran')
+    await screen.findByTestId('acal647-phrase')
+    fireEvent.click(screen.getByTestId('acal647-equiper'))
+    expect(await screen.findByTestId('cal234-enregistre')).toHaveTextContent('3 modules équipés d’un optimiseur — enregistré')
+    expect(screen.getByTestId('cal234-enregistrer')).toBeDisabled()
+  })
+
+  it('un seul module : singulier', async () => {
+    calepinageApi.calepinages.evaluerElectrique.mockResolvedValue({
+      data: { ...VERDICT_CONFORME, modules_sous_seuil: [A1] },
+    })
+    calepinageApi.calepinages.enregistrerEntreeElectrique.mockResolvedValue(contratResultat())
+    rendre()
+    await screen.findByTestId('cal234-ecran')
+    await screen.findByTestId('acal647-phrase')
+    fireEvent.click(screen.getByTestId('acal647-equiper'))
+    expect(await screen.findByTestId('cal234-enregistre')).toHaveTextContent('1 module équipé d’un optimiseur — enregistré')
+  })
+})
+
 /* ACAL1317 (D-ACAL-70) — placer / déplacer / retirer l'onduleur depuis la barre de l'étape Électrique. La couche
    électrique de la scène (`electrique3d.ts`, prouvée par ses propres tests) est remplacée par une couche d'essai qui
    tient le même document et prévient l'écran comme elle (`ecouter`) ; la barre et le crochet sont les VRAIS. */
