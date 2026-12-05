@@ -102,7 +102,12 @@ export default function ReglagesGabaritsObstacle({ zonesTypes = null }) {
   const lignes = Object.entries(servi).filter(([, e]) => estObstacle(e))
   const zones = Object.entries(servi).filter(([, e]) => estZone(e))
   const [zone, setZone] = useState(null) // ACAL495
+  // ACAL1434 — un refus déjà posé sous un champ VISIBLE ne se redit pas en bandeau : le bandeau ne garde que
+  // les refus sans champ à l'écran.
   const champsFautifs = Object.keys(erreurs).filter((c) => c !== '_general')
+  const sansChamp = (visibles) => champsFautifs.filter((c) => !visibles.includes(c))
+  const obstacleSansChamp = sansChamp(['type', ...CHAMPS.filter((c) => !c.formes || c.formes.includes(brouillon?.forme)).map((c) => c.cle)])
+  const zoneSansChamp = sansChamp(CHAMPS_ZONE.map((c) => c.cle))
 
   const envoyer = async (section) => {
     setMessage(null)
@@ -177,9 +182,9 @@ export default function ReglagesGabaritsObstacle({ zonesTypes = null }) {
 
       {brouillon && (
         <div className="mt-3" data-testid="acal494-formulaire">
-          {champsFautifs.length > 0 && (
+          {obstacleSansChamp.length > 0 && (
             <p role="alert" data-testid="acal494-bandeau" className="rounded border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-              Gabarit refusé — à corriger : {champsFautifs.join(', ')}.
+              Gabarit refusé — à corriger : {obstacleSansChamp.join(', ')}.
             </p>
           )}
           <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -241,9 +246,9 @@ export default function ReglagesGabaritsObstacle({ zonesTypes = null }) {
       )}
       {zone && (
         <div className="mt-3" data-testid="acal495-formulaire">
-          {champsFautifs.length > 0 && (
+          {zoneSansChamp.length > 0 && (
             <p role="alert" data-testid="acal495-bandeau" className="rounded border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-              Zone refusée — à corriger : {champsFautifs.join(', ')}.
+              Zone refusée — à corriger : {zoneSansChamp.join(', ')}.
             </p>
           )}
           <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
