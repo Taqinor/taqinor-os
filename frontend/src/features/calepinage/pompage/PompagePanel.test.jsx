@@ -75,6 +75,13 @@ describe('CAL159 — la saisie du puits, du besoin et du réservoir', () => {
       debit_souhaite_m3h: '8.25', niveau_statique_m: '40',
     }))
   })
+  it('la grille des champs suit la largeur du PANNEAU (conteneur), pas celle de la fenêtre : une colonne dans un panneau étroit', () => {
+    rendre()
+    expect(screen.getByTestId('cal-pompage-panel')).toHaveClass('@container')
+    const grille = screen.getByTestId('cal-pompage-groupe-puits').querySelector('div.grid')
+    expect(grille).toHaveClass('grid-cols-1', '@lg:grid-cols-3')
+    expect(grille.className).not.toMatch(/(^|\s)sm:grid-cols/)
+  })
 })
 
 describe('CAL159 — le rendu d’un dimensionnement SERVI', () => {

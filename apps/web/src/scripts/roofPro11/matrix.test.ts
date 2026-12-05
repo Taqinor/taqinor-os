@@ -282,6 +282,18 @@ describe('ACAL1918 — aucune ligne en double ; le nombre annoncé égale le nom
   });
 });
 
+describe('lot 17 — la pastille d’orientation pressée suit la ligne cliquée', () => {
+  it('ligne « aligné » : seule la pastille aligné est pressée ; ligne qui n’est ni sud ni alignée : aucune', () => {
+    document.body.insertAdjacentHTML('beforeend', '<button data-azimuth="south" aria-pressed="true"></button><button data-azimuth="aligned" aria-pressed="false"></button>');
+    const ctx = makeCtx(), m = matrice(ctx), ligne = ctx.matrixResult!.rows[0];
+    const pressees = () => Array.from(document.querySelectorAll<HTMLElement>('[data-azimuth]')).filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.dataset.azimuth);
+    m.renderMatrixRow({ ...ligne, azimuthAxis: 'aligned' });
+    expect(pressees()).toEqual(['aligned']);
+    m.renderMatrixRow({ ...ligne, azimuthAxis: 'span' });
+    expect(pressees()).toEqual([]);
+  });
+});
+
 describe('ACAL1916b — le filtre annonce le nombre de lignes réellement montrées', () => {
   it('« Toutes les orientations (N configs) » égale le nombre de lignes du tableau', () => {
     document.body.innerHTML =
