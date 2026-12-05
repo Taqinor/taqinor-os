@@ -18,6 +18,17 @@ L3 `lane/avis-l3` AVIS14-17 sonnet · L4 `lane/avis-l4` AVIS18-19 sonnet · L5 `
 L6 `lane/avis-l6` AVIS25-28 sonnet. Reste pour la vague 2 : D-VIS-4 (signature + compte rendu PDF sans prix),
 annotation photo, tableau de bord des délais. Fable (97 %) réservé à la critique finale du diff serveur.
 Suite : fold `--no-ff` sur `dev-visites-l5`, PR brouillon + Auto-fix, CI, merge par la file ; arrêt dur à 100 %.
+**05/12 ~03:20 UTC — point d'étape (quota 78 %, contexte orchestrateur 68 %).** PR brouillon #1601 (`dev-visites-l5`,
+Auto-fix allumé). Pliées : L0 (AVIS1-4), L1 (AVIS5-9), L2 (AVIS10-13), L3 (AVIS14-17, plan transverse), L4 (AVIS18-19,
+tâches écrites après coup au plan transverse), L5 (AVIS20-24), D4 (AVIS29-31 signature + compte rendu PDF sans prix,
+migration 0013). Couture faite par l'orchestrateur : résumé lu par `resume/`, schéma OpenAPI `many=True` (CI rouge
+« not callable »), carte visite du lead lit le résumé (check_api_shapes), K10 nommé (CLES_CONTEXTE + completude + signature).
+En cours : L6 (AVIS25-28 bureau ; a attendu une autorisation Bash de Reda), L7 (AVIS32-34 : rejeu hors ligne serveur des
+4 actions, `conflits` sur planifier-visite du lead, double ligne chatter). Contrôles locaux verts sur la tête 9b4adbacbf :
+eslint de tout le front modifié, makemigrations --check (stub weasyprint dans le scratchpad), check_api_shapes, plans.
+Reste avant merge : CI verte, critique adverse du diff serveur (Fable, cas a), passer la PR en prête + file.
+Points ouverts : darija des messages non relue par un natif ; « détail du devis » en texte libre imprimé tel quel au
+compte rendu (un montant tapé y apparaîtrait) ; AVIS24 sans photo de la visite précédente (calque = dernière photo).
 **Prochaine action unique** : après la réouverture de la fenêtre hebdomadaire (05/12 11:00 UTC) ET de l'espace disque,
 lancer la vague 1 (figeage fait) (« Lanes prévues » ci-dessous), D1-D4 répondues le 05/12 (`docs/claude-memory/visites-decisions-l5.md`).
 
