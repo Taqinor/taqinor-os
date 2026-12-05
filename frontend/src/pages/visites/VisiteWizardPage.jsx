@@ -40,7 +40,7 @@ import {
   trierCategories, progressionPhotos, titreVisite, estVisitePointEau, estVisiteCi,
   ETAT_SLOT_LABEL, ETAT_SLOT_TONE, STATUT_VISITE_LABEL,
   libelleCreneau, etapeTerrain, ligneQualification, geoUrl, mapsUrl,
-  finCreneau, heureServeur,
+  finCreneau, heureServeur, schemaMesures, valeurReleve, trierParHeure,
 } from './visiteHelpers'
 import VisiteMesuresForm from './VisiteMesuresForm'
 import VisiteClientDevisPanel from './VisiteClientDevisPanel'
@@ -284,7 +284,7 @@ function SlotTile({
             </Button>
           )}
         </div>
-      ) : (
+      ) : !lectureSeule && (
         <Button
           type="button" variant="outline" className="mt-2 min-h-12"
           onClick={() => setOuvert(true)}
@@ -295,6 +295,25 @@ function SlotTile({
     </Card>
   )
 }
+
+// AVIS326 — une valeur saisie, lisible (« 10 m », « 20° », « Sud », « Oui ») ;
+// vide → « — ». Les champs de type pièce/liste ne sont pas relus ligne à ligne.
+function lignesValeurs(c, visite) {
+  const valeurs = visite.mesures?.[c.categorie] ?? {}
+  return schemaMesures(c.categorie, visite.gabarit)
+    .filter((ch) => ['number', 'text', 'bool', 'select'].includes(ch.type))
+    .map((ch) => {
+      const v = valeurs[ch.key]
+      let texte
+      if (v === null || v === undefined || v === '') texte = '—'
+      else if (ch.type === 'bool') texte = v ? 'Oui' : 'Non'
+      else if (ch.type === 'select') texte = ch.options?.find((o) => o.value === v)?.label ?? String(v)
+      else texte = valeurReleve(v, ch.unite === '°' ? '' : ch.unite) + (ch.unite === '°' ? '°' : '')
+      return { cle: ch.key, texte: `${ch.label} : ${texte}` }
+    })
+}
+
+const PHRASE_CORRECTION = 'Pour corriger, le bureau d’études doit vous renvoyer la visite.'
 
 // AVIS325 — avancement d'une section, DÉRIVÉ des valeurs servies : points =
 // emplacements requis + mesures renseignées + mesures manquantes ; faits =
@@ -329,7 +348,14 @@ function LiensVisite({ liens, lead }) {
   )
 }
 
+// AVIS326 — « Visite suivante » change seulement l'id de l'URL : la clé remonte
+// tout l'état (retour terrain, onglet, fin de visite) au lieu de le garder d'une visite à l'autre.
 export default function VisiteWizardPage() {
+  const { id } = useParams()
+  return <VisiteWizard key={id} />
+}
+
+function VisiteWizard() {
   const { id } = useParams()
   const navigate = useNavigate()
   const [visite, setVisite] = useState(null)
@@ -359,6 +385,9 @@ export default function VisiteWizardPage() {
   const [qualifSynchro, setQualifSynchro] = useState(null)
   // AVIS56 (D-VIS-3) — type du message client ouvert (null = dialogue fermé).
   const [messageType, setMessageType] = useState(null)
+  // AVIS326 — écran de fin après « Terminer » réussi en ligne : `{suivante}`
+  // (visite suivante de la journée ou null).
+  const [fin, setFin] = useState(null)
 
   const recharger = useCallback(() => {
     visitesApi.getVisite(id)
@@ -482,9 +511,15 @@ export default function VisiteWizardPage() {
         setTermineeEnFile(res.clientOpId)
         toast.success('Visite terminée sur l’appareil — elle partira au bureau d’études au retour du réseau.')
       } else {
-        setVisite(res.data)
+        // AVIS326 — l'agrégat est RELU : `modifiable: false` vient du serveur,
+        // plus aucun « Enregistrer » qui répondrait 400.
+        let relue = null
+        try { relue = (await visitesApi.getVisite(id)).data } catch { relue = null }
+        const finale = relue ?? { ...res.data, modifiable: false }
+        visiteRef.current = finale
+        setVisite(finale)
         setVerifier(false)
-        toast.success('Visite terminée — envoyée au bureau d’études.')
+        setFin({ suivante: await visiteSuivante() })
       }
     } catch (err) {
       const data = err?.response?.data
@@ -496,6 +531,18 @@ export default function VisiteWizardPage() {
       recharger()
     } finally {
       setTerminant(false)
+    }
+  }
+
+  // AVIS326 — la visite suivante de la journée (première non terminée, par heure).
+  const visiteSuivante = async () => {
+    try {
+      const res = await visitesApi.getMaJournee()
+      const prochaine = trierParHeure(res?.data?.visites ?? []).find(
+        (v) => String(v.id) !== String(id) && !['terminee', 'validee', 'annulee'].includes(v.statut))
+      return prochaine ?? null
+    } catch {
+      return null
     }
   }
 
@@ -612,9 +659,35 @@ export default function VisiteWizardPage() {
         </div>
       )}
 
-      {lectureSeule && visite.raison_lecture_seule && (
+      {fin && (
+        <section
+          className="mb-3 space-y-3 rounded-lg border border-border bg-card p-4" data-testid="visite-fin"
+          aria-labelledby="visite-fin-titre"
+        >
+          <h2 id="visite-fin-titre" className="text-lg font-semibold">Visite envoyée au bureau d’études</h2>
+          {fin.suivante ? (
+            <>
+              <p className="text-sm">
+                Visite suivante : {fin.suivante.lead_nom}
+                {fin.suivante.heure_debut ? ` · ${String(fin.suivante.heure_debut).slice(0, 5)}` : ''}
+              </p>
+              <Button type="button" className="min-h-14 w-full" onClick={() => { setFin(null); navigate(`/visites/${fin.suivante.id}`) }}>
+                Visite suivante
+              </Button>
+            </>
+          ) : null}
+          <Button
+            type="button" variant={fin.suivante ? 'outline' : 'default'} className="min-h-12 w-full"
+            onClick={() => navigate('/visites')}
+          >
+            Retour à ma journée
+          </Button>
+        </section>
+      )}
+
+      {lectureSeule && (visite.raison_lecture_seule || terminee) && (
         <p role="status" className="mb-3 rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
-          {visite.raison_lecture_seule}
+          {visite.raison_lecture_seule || PHRASE_CORRECTION}
         </p>
       )}
 
@@ -632,6 +705,9 @@ export default function VisiteWizardPage() {
                   <div className="min-w-0">
                     <dt className="text-sm font-medium">{c.libelle}</dt>
                     <dd className="mt-0.5 text-sm">
+                      <ul className="mb-1 space-y-0.5 text-muted-foreground">
+                        {lignesValeurs(c, visite).map((l) => <li key={l.cle}>{l.texte}</li>)}
+                      </ul>
                       {siens.length === 0 ? (
                         <span className="inline-flex items-center gap-1">
                           <CheckCircle2 size={14} strokeWidth={1.75} aria-hidden="true" />Complet

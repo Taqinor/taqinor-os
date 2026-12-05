@@ -78,8 +78,9 @@ const VISITE_INCOMPLETE = {
 
 const {
   getVisite, terminerVisite, qualifierVisite, patchVisiteMesures, uploadVisitePhoto,
-  demarrerRouteVisite, arriverVisite, signerVisite, getCompteRenduPdf, updateVisite,
+  demarrerRouteVisite, arriverVisite, signerVisite, getCompteRenduPdf, updateVisite, getMaJournee,
 } = vi.hoisted(() => ({
+  getMaJournee: vi.fn(),
   updateVisite: vi.fn(),
   signerVisite: vi.fn(),
   getCompteRenduPdf: vi.fn(),
@@ -105,6 +106,7 @@ vi.mock('../../api/visitesApi', () => ({
     // VTA11 — l'historique des visites du même lead (panneau en lecture seule
     // monté par le wizard). Liste vide ici : ces cas testent le wizard.
     getVisites: vi.fn(async () => ({ data: [] })),
+    getMaJournee: (...a) => getMaJournee(...a),
     signerVisite: (...a) => signerVisite(...a),
     getCompteRenduPdf: (...a) => getCompteRenduPdf(...a),
     updateVisite: (...a) => updateVisite(...a),
@@ -323,7 +325,8 @@ describe('VisiteWizardPage — VISITE-QUALIF', () => {
     expect(terminerVisite).toHaveBeenCalledWith('7', expect.objectContaining({ silencieuxExpiration: true }))
     // Laisse le POST terminer/ (mocké résolu) se résoudre avant la fin du test
     // — sinon la mise à jour d'état arrive après le démontage (act warning).
-    await vi.waitFor(() => expect(toastSuccess).toHaveBeenCalled())
+    // AVIS326 — l'écran de fin remplace le toast de fin.
+    await screen.findByTestId('visite-fin')
   })
 
   it('« Terminer » avec une qualification déjà enregistrée ne déclenche AUCUN rappel', async () => {
@@ -343,7 +346,8 @@ describe('VisiteWizardPage — VISITE-QUALIF', () => {
     await terminerViaVerifier(user)
     expect(toastMessage).not.toHaveBeenCalled()
     expect(terminerVisite).toHaveBeenCalledWith('7', expect.objectContaining({ silencieuxExpiration: true }))
-    await vi.waitFor(() => expect(toastSuccess).toHaveBeenCalled())
+    // AVIS326 — l'écran de fin remplace le toast de fin.
+    await screen.findByTestId('visite-fin')
   })
 
   it('visite non modifiable (validée) : résumé lecture seule, jamais les chips interactives', async () => {
@@ -647,7 +651,8 @@ describe('VisiteWizardPage — CIQ609 (gabarit ci)', () => {
     withProviders()
     await terminerViaVerifier(user)
     expect(terminerVisite).toHaveBeenCalledWith('7', expect.objectContaining({ silencieuxExpiration: true }))
-    await vi.waitFor(() => expect(toastSuccess).toHaveBeenCalled())
+    // AVIS326 — l'écran de fin remplace le toast de fin.
+    await screen.findByTestId('visite-fin')
   })
 
   it('la complétude vient TOUJOURS du serveur : manquants affichés tels quels', async () => {
@@ -778,7 +783,8 @@ describe('VisiteWizardPage — CIQ653 (site commerce)', () => {
     withProviders()
     await terminerViaVerifier(user)
     expect(terminerVisite).toHaveBeenCalledWith('7', expect.objectContaining({ silencieuxExpiration: true }))
-    await vi.waitFor(() => expect(toastSuccess).toHaveBeenCalled())
+    // AVIS326 — l'écran de fin remplace le toast de fin.
+    await screen.findByTestId('visite-fin')
   })
 
   it('enregistrer → rouvrir → enregistrer sans toucher = même PATCH', async () => {
@@ -938,7 +944,8 @@ describe('VisiteWizardPage — CIQ661 (supplément MT)', () => {
     withProviders()
     await terminerViaVerifier(user)
     expect(terminerVisite).toHaveBeenCalledWith('7', expect.objectContaining({ silencieuxExpiration: true }))
-    await vi.waitFor(() => expect(toastSuccess).toHaveBeenCalled())
+    // AVIS326 — l'écran de fin remplace le toast de fin.
+    await screen.findByTestId('visite-fin')
   })
 })
 
@@ -1477,5 +1484,61 @@ describe('VisiteWizardPage — AVIS325 (sections de la visite)', () => {
     withProviders()
     await screen.findByTestId('visite-slot-toiture_vue_generale')
     expect(screen.queryByRole('button', { name: /Supprimer la photo/ })).not.toBeInTheDocument()
+  })
+})
+
+/* AVIS326 — fin de visite : « Vérifier » relit chaque valeur, écran de fin. */
+describe('VisiteWizardPage — AVIS326 (fin de visite)', () => {
+  const COMPLETE = { ...VISITE_INCOMPLETE, completude: { complet: true, manquants: [] } }
+  const JOURNEE = { data: { date: '2026-09-15', en_retard_count: 0, visites: [
+    { id: 7, lead_nom: 'Client Démo', date_prevue: '2026-09-15', heure_debut: '09:00', statut: 'en_cours' },
+    { id: 9, lead_nom: 'Fatima Tazi', date_prevue: '2026-09-15', heure_debut: '11:00', statut: 'brouillon' },
+  ] } }
+
+  it('page Vérifier : chaque valeur saisie, une par ligne, « — » si vide', async () => {
+    getVisite.mockResolvedValue({ data: COMPLETE })
+    const user = userEvent.setup()
+    withProviders()
+    await user.click(await screen.findByRole('button', { name: /vérifier et terminer/i }))
+    const toiture = await screen.findByTestId('verifier-toiture')
+    expect(toiture).toHaveTextContent('Longueur de la zone utile : 12.5 m')
+    expect(toiture).toHaveTextContent('Pente : 15°')
+    expect(toiture).toHaveTextContent('Orientation : Sud')
+    expect(toiture).toHaveTextContent('Type de couverture : Tuile')
+    expect(screen.getByTestId('verifier-local_onduleur')).toHaveTextContent(/Largeur du mur[^:]* : —/)
+  })
+
+  it('« Terminer » réussi : agrégat relu, écran de fin, visite suivante, lecture seule', async () => {
+    getVisite.mockResolvedValueOnce({ data: COMPLETE })
+      .mockResolvedValue({ data: { ...COMPLETE, statut: 'terminee', modifiable: false } })
+    // Le POST terminer rend un agrégat qui ne dit pas encore `modifiable: false` (cas du constat).
+    terminerVisite.mockResolvedValue({ data: { ...COMPLETE, statut: 'terminee' } })
+    getMaJournee.mockResolvedValue(JOURNEE)
+    const user = userEvent.setup()
+    withProviders()
+    await terminerViaVerifier(user, /terminer sans qualification/i)
+    const fin = await screen.findByTestId('visite-fin')
+    expect(fin).toHaveTextContent('Visite envoyée au bureau d’études')
+    expect(getVisite).toHaveBeenCalledTimes(2)
+    expect(fin).toHaveTextContent('Fatima Tazi · 11:00')
+    expect(screen.queryByRole('button', { name: /enregistrer les mesures/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Supprimer la photo/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Ajouter une photo' })).not.toBeInTheDocument()
+    expect(screen.getByText(/le bureau d’études doit vous renvoyer la visite/)).toBeInTheDocument()
+    await user.click(within(fin).getByRole('button', { name: /Visite suivante/ }))
+    await vi.waitFor(() => expect(getVisite).toHaveBeenLastCalledWith('9'))
+  })
+
+  it('sans visite suivante : « Retour à ma journée »', async () => {
+    getVisite.mockResolvedValueOnce({ data: COMPLETE })
+      .mockResolvedValue({ data: { ...COMPLETE, statut: 'terminee', modifiable: false } })
+    terminerVisite.mockResolvedValue({ data: { ...COMPLETE, statut: 'terminee' } })
+    getMaJournee.mockResolvedValue({ data: { ...JOURNEE.data, visites: [JOURNEE.data.visites[0]] } })
+    const user = userEvent.setup()
+    withProviders()
+    await terminerViaVerifier(user, /terminer sans qualification/i)
+    const fin = await screen.findByTestId('visite-fin')
+    expect(within(fin).getByRole('button', { name: 'Retour à ma journée' })).toBeInTheDocument()
+    expect(within(fin).queryByRole('button', { name: /Visite suivante/ })).not.toBeInTheDocument()
   })
 })
