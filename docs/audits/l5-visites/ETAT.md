@@ -2,8 +2,7 @@
 
 Dernière écriture : 05/12/2026 ~01:00 UTC, session du poste fixe, branche `claude/quizzical-brattain-d981a2`.
 **Prochaine action unique** : après la réouverture de la fenêtre hebdomadaire (05/12 11:00 UTC) ET de l'espace disque,
-lancer la lane de figeage (goldens des gabarits, manquants, relevés servis à calepinage / devis C&I / lead, sur
-`1a7cf659e`) puis la vague 1 (« Lanes prévues » ci-dessous), D1-D4 répondues le 05/12 (`docs/claude-memory/visites-decisions-l5.md`).
+lancer la vague 1 (figeage fait) (« Lanes prévues » ci-dessous), D1-D4 répondues le 05/12 (`docs/claude-memory/visites-decisions-l5.md`).
 
 ## Demande et cadre
 - Demande mot pour mot : voir `contrat.md`. Niveau L5 · régime MIXTE lu sur `origin/main@1a7cf659e` (F = 93,
@@ -23,6 +22,10 @@ lancer la lane de figeage (goldens des gabarits, manquants, relevés servis à c
 - Recherche : 4 lanes (solaire, terrain, conception, avis réels) → `recherche.md`, `recherche-sources.md`.
 - État des lieux : `inventaire.md` (10 promesses, 10 liens manquants).
 - Contrat : `contrat.md` (K1-K14, décisions D1-D4).
+
+## Figeage (fait le 05/12, commit 98a7a8f8c5)
+- `apps/visites/tests/test_l5_gel.py` + `tests/golden/*.json` (8) : gabarits toiture / point_eau / ci (6 variantes), constantes, TRANSITIONS, droits d'écriture, `gabarit_pour_lead`, qualification, manquants d'une visite vide, relevés purs — 3 tests statiques verts en local ; `GelSelecteursTests` (manquants, `releve_pour_calepinage`, `visite_feu_vert`, `releve_ci_pour_lead`, `contexte_visite_terrain`, `ma_journee`) écrits à la lecture du code, JAMAIS exécutés : leur premier passage est la CI de la vague 1 — un rouge là = corriger l'attendu d'après le code de `1a7cf659e`, jamais le code.
+- Aucune lane ne modifie ces fichiers (seule régénération : `L5_GEL_REGENERER=1`, correction voulue nommée au contrat K10).
 
 ## Lanes prévues pour la vague 1 (file-disjointes ; à confirmer par `plan_lanes.py` une fois les tâches écrites)
 - L0 contrat d'abord (seul sur main) : `contract_samples` visite enrichie (créneau, liens, complétude), lecture
