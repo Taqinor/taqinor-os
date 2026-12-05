@@ -13,6 +13,7 @@ import { ResponsiveDialog } from '../../ui/ResponsiveDialog'
 import { Table } from '../reporting/Table'
 import ClientRgpdActions from './ClientRgpdActions'
 import OwnerChain from '../../components/OwnerChain'
+import VisitesResumeBloc from '../../features/visites/VisitesResumeBloc'
 // WIR16/NTCRM11 — Plan de compte (SWOT + objectifs + potentiel + timeline des
 // revues), conçu pour `clientId`/`planId` en props — `plans-compte/`/
 // `revues-compte/` déjà complets côté API.
@@ -241,6 +242,9 @@ export default function ClientDetailPanel({ client, onClose, onNewDevis, onChang
                   />
                 </>
               )}
+              {/* AVIS14 — visites techniques du client (lecture, lien « Ouvrir »). */}
+              <VisitesResumeBloc className="mt-4" filtre={{ client: client.id }} />
+
             </TabsContent>
             <TabsContent value="plan-compte">
               <PlanComptePage clientId={client.id} />

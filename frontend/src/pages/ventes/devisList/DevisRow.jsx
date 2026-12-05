@@ -38,6 +38,7 @@ import { peutFacturerAcompte, peutFacturerSolde, peutFacturerComplete } from '..
 import { reviserEtOuvrir } from '../../../features/ventes/reviserDevis.js'
 import { STATUT_DISPLAY } from './devisListConstants.js'
 import HistoriqueActivitesListe from '../HistoriqueActivitesListe'
+import { VisiteDevisLien } from '../../../features/visites/VisitesResumeBloc'
 import { TableauLignes } from '../../../ui/TableauDefilant'
 import MenuActionsLigne from '../../../ui/MenuActionsLigne'
 
@@ -369,6 +370,8 @@ export default function DevisRow({ d, ctx }) {
             >
               ↗ {d.lead_nom ?? 'Lead'}
             </button>
+            {/* AVIS15 — lien « Visite technique » (statut + date) du lead ; rien dans le PDF. */}
+            <div className="mt-1"><VisiteDevisLien leadId={d.lead} /></div>
             {/* PUB53 — traçabilité retour : ce devis vient (via son lead) d'une
                 ad Meta → lien direct vers sa fiche « histoire complète »
                 (PUB44). Gaté aux rôles qui voient /publicite. */}

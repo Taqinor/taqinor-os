@@ -25,6 +25,7 @@ const TYPES = [
   { key: 'chantier', label: 'Chantiers', tone: 'warning', color: 'var(--warning)' },
   { key: 'installe', label: 'Systèmes installés', tone: 'success', color: 'var(--success)' },
   { key: 'visite', label: 'Visites prévues', tone: 'primary', color: 'var(--primary)' },
+  { key: 'visite_terrain', label: 'Visites terrain', tone: 'danger', color: 'var(--destructive)' },
 ]
 const COLOR = Object.fromEntries(TYPES.map((t) => [t.key, t.color]))
 

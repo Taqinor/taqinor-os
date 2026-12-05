@@ -38,14 +38,18 @@ from .leads_doublons import (  # façade
 
 from .leads_consentement import enregistrer_consentements_intake_web  # façade
 
-from .visites_rdv import public_booking_url, send_due_appointment_reminders  # façade
+from .visites_rdv import (  # façade
+    deriver_rdv_de_visite, public_booking_url, send_due_appointment_reminders)
 
 from .visites_retour_lead import journaliser_visite  # façade
 
 from .cadence_messages import (  # façade
     _corps_pour_segment,
     _omettre_phrases_incompletes,
+    journaliser_message_visite_ouvert,
     message_pour_etape,
+    message_visite_pour_lead,
+    rendre_message_visite_texte,
 )
 
 from .fiche_funnel import (  # façade
@@ -196,6 +200,7 @@ __all__ = [
     'create_lead_from_public_api', 'create_minimal_lead_from_ctwa', 'creer_lead_meta_pull',
     'creer_relance_lead',
     'default_responsable_for', 'delete_leads_for_company', 'demarrer_cadence_contact',
+    'deriver_rdv_de_visite',
     'detecter_concurrent', 'devis_envoyes_pour_relance', 'domaine_cookies_equipe',
     'ecrire_identite_client', 'enregistrer_appareil_equipe', 'enregistrer_consentements_intake_web',
     'enregistrer_visite_externe', 'est_appareil_equipe', 'fetch_meta_lead_node',
@@ -203,6 +208,7 @@ __all__ = [
     'find_lead_by_phone', 'handle_parrainage_signup', 'historique_appareil',
     'import_external_notes_for_contact', 'ip_de_requete', 'ip_visiteur_de_requete',
     'is_strong_identity_match',
+    'journaliser_message_visite_ouvert', 'message_visite_pour_lead', 'rendre_message_visite_texte',
     'journaliser_visite', 'lead_notification_recipients', 'lire_photo_facture', 'maybe_assign_mql', 'merge_clients',
     'message_pour_etape', 'motif_refus_valide', 'normalize_email', 'normalize_phone',
     'noter_devis_corrige', 'noter_devis_envoye', 'noter_devis_ouvert', 'noter_devis_reouvert',

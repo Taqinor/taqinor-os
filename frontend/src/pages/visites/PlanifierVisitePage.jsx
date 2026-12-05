@@ -25,6 +25,19 @@ import { toast } from '../../ui/confirm'
 const MIN_CARACTERES = 2
 const DELAI_FRAPPE_MS = 300
 
+// AVIS28 (D-VIS-1) — durée proposée par type de visite ; ce sont les mêmes
+// valeurs que `DUREE_PAR_DEFAUT_MIN` du serveur (toiture 60, point d'eau 90,
+// site professionnel 120). Le type n'est qu'une AIDE de pré-remplissage : le
+// gabarit réel de la visite reste décidé par le serveur d'après le lead.
+const DUREE_PAR_GABARIT = { toiture: 60, point_eau: 90, ci: 120 }
+const TYPES_VISITE = [
+  { value: 'toiture', label: 'Toiture' },
+  { value: 'point_eau', label: 'Point d’eau' },
+  { value: 'ci', label: 'Site professionnel' },
+]
+// « 2026-12-10T09:30:00+01:00 » -> « 09:30 » ; une valeur sans heure est rendue telle quelle.
+const heureDe = (iso) => (String(iso).includes('T') ? String(iso).slice(11, 16) : String(iso))
+
 export default function PlanifierVisitePage() {
   const navigate = useNavigate()
   const [q, setQ] = useState('')
@@ -32,6 +45,12 @@ export default function PlanifierVisitePage() {
   const [cherche, setCherche] = useState(false)
   const [lead, setLead] = useState(null)
   const [datePrevue, setDatePrevue] = useState('')
+  const [heureDebut, setHeureDebut] = useState('')
+  const [gabarit, setGabarit] = useState('')
+  // null = non touchée : la durée affichée suit alors le type choisi.
+  const [dureeSaisie, setDureeSaisie] = useState(null)
+  const [conflits, setConflits] = useState([])
+  const [creee, setCreee] = useState(null)
   const [commercial, setCommercial] = useState('')
   const [membres, setMembres] = useState([])
   const [creation, setCreation] = useState(false)
@@ -72,6 +91,8 @@ export default function PlanifierVisitePage() {
 
   useEffect(() => () => abort.current?.abort(), [])
 
+  const duree = dureeSaisie ?? (gabarit ? String(DUREE_PAR_GABARIT[gabarit]) : '')
+
   const peutCreer = useMemo(() => Boolean(lead) && !creation, [lead, creation])
   // Dérivés (jamais un setState d'effet) : sous le seuil, ou une fois le
   // client choisi, il n'y a rien à proposer.
@@ -86,8 +107,18 @@ export default function PlanifierVisitePage() {
       const corps = { lead: lead.id }
       if (datePrevue) corps.date_prevue = datePrevue
       if (commercial) corps.commercial = Number(commercial)
+      if (heureDebut) corps.heure_debut = heureDebut
+      if (duree !== '') corps.duree_minutes = Number(duree)
       const res = await visitesApi.createVisite(corps)
       toast.success('Visite planifiée.')
+      // AVIS28 — des conflits de créneau sont un AVERTISSEMENT : la visite est
+      // créée dans tous les cas. On les dit en texte et on laisse ouvrir la visite.
+      const avertissements = Array.isArray(res.data?.conflits) ? res.data.conflits : []
+      if (avertissements.length > 0) {
+        setConflits(avertissements)
+        setCreee(res.data.id)
+        return
+      }
       navigate(`/visites/${res.data.id}`)
     } catch (err) {
       // Erreurs SERVEUR sous le champ fautif (règle fondateur), jamais un
@@ -187,6 +218,41 @@ export default function PlanifierVisitePage() {
           )}
         </div>
 
+        <div className="grid gap-3 sm:grid-cols-3">
+          <div>
+            <Label htmlFor="visite-gabarit">Type de visite</Label>
+            <select
+              id="visite-gabarit"
+              className="min-h-12 w-full rounded-md border border-border bg-background px-2 text-sm"
+              value={gabarit}
+              onChange={(e) => setGabarit(e.target.value)}
+            >
+              <option value="">Selon le client</option>
+              {TYPES_VISITE.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+            </select>
+          </div>
+          <div>
+            <Label htmlFor="visite-heure">Heure de début</Label>
+            <Input
+              id="visite-heure" type="time" className="min-h-12"
+              value={heureDebut} onChange={(e) => setHeureDebut(e.target.value)}
+            />
+            {msg('heure_debut') && (
+              <p role="alert" className="mt-1 text-xs text-destructive">{msg('heure_debut')}</p>
+            )}
+          </div>
+          <div>
+            <Label htmlFor="visite-duree">Durée (minutes)</Label>
+            <Input
+              id="visite-duree" type="number" inputMode="numeric" step="any" className="min-h-12"
+              value={duree} onChange={(e) => setDureeSaisie(e.target.value)}
+            />
+            {msg('duree_minutes') && (
+              <p role="alert" className="mt-1 text-xs text-destructive">{msg('duree_minutes')}</p>
+            )}
+          </div>
+        </div>
+
         <div>
           <Label htmlFor="visite-commercial">Assigner à</Label>
           <Select value={commercial} onValueChange={setCommercial}>
@@ -206,7 +272,21 @@ export default function PlanifierVisitePage() {
           )}
         </div>
 
-        <Button type="button" className="min-h-11 w-full" disabled={!peutCreer} onClick={planifier}>
+        {conflits.length > 0 && (
+          <div role="status" className="rounded-md border border-border p-3 text-sm" data-testid="visite-conflits">
+            <p className="font-medium">Visite planifiée, mais le créneau chevauche :</p>
+            <ul className="mt-1 list-disc pl-5 text-xs">
+              {conflits.map((c) => (
+                <li key={c.id}>{c.lead_nom} ({heureDe(c.debut)}–{heureDe(c.fin)})</li>
+              ))}
+            </ul>
+            <Button type="button" className="mt-2 min-h-12" onClick={() => navigate(`/visites/${creee}`)}>
+              Ouvrir la visite
+            </Button>
+          </div>
+        )}
+
+        <Button type="button" className="min-h-14 w-full" disabled={!peutCreer || creee != null} onClick={planifier}>
           Planifier la visite
         </Button>
       </Card>

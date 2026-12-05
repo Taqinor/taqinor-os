@@ -368,13 +368,47 @@ def message_visite_pour_lead(lead, cle, *, user=None, masquer_numero=False,
     l'appelant (la vue) qui en fait un 400 nommant le champ.
     """
     from apps.parametres.models_messages import MessageTemplate
-    from apps.ventes.utils.whatsapp import build_wa_url, render_message_template
 
     # AGR526 — une clé de DOSSIER n'est rendue qu'au lead dont le playbook de
     # segment la confirme ; sinon ``None`` (la vue en fait un 400 sur ``cle``).
     if not cle_message_visite_autorisee(lead, cle):
         return None
 
+    def corps_de(langue):
+        corps = MessageTemplate.get_corps(lead.company, cle, langue) or ''
+        # CAD126 — variante de SEGMENT par exception (pompage / B2B).
+        return _corps_pour_segment(corps, cle, lead, langue)
+
+    return _rendre_textes_visite(
+        lead, corps_de, user=user, masquer_numero=masquer_numero,
+        date_visite=date_visite)
+
+
+def rendre_message_visite_texte(lead, textes, *, user=None,
+                                masquer_numero=False, date_visite=None,
+                                valeurs=None):
+    """AVIS9 — un texte de visite FOURNI par l'appelant (``textes`` =
+    ``{'fr': str, 'darija': str}``, la table de ``apps.visites``), rendu par
+    la MÊME machinerie que ``message_visite_pour_lead`` : civilité, prénom,
+    conseiller, marque, date parlée, phrase OMISE quand un placeholder n'a pas
+    de valeur réelle (MRY13) — ``valeurs`` y ajoute les siens (heure,
+    technicien) soumis à la même règle — et liens wa.me du serveur (numéro
+    joignable, aucun lien à un refusé ni sans droit PII). Même forme de
+    retour."""
+    return _rendre_textes_visite(
+        lead, lambda langue: textes.get(langue) or '', user=user,
+        masquer_numero=masquer_numero, date_visite=date_visite,
+        valeurs=valeurs)
+
+
+def _rendre_textes_visite(lead, corps_de, *, user, masquer_numero,
+                          date_visite, valeurs=None):
+    """Le rendu commun des messages de visite (FR + darija + liens wa.me)."""
+    from apps.ventes.utils.whatsapp import build_wa_url, render_message_template
+
+    valeurs = {cle: ('' if val is None else str(val))
+               for cle, val in (valeurs or {}).items()}
+    surveilles = tuple(_PLACEHOLDERS_RENDUS) + tuple(valeurs)
     # AMSG11 — la date d'un rendez-vous précis prime sur `visite_prevue_le`.
     date_visite = _date_visite_francais(
         date_visite or getattr(lead, 'visite_prevue_le', None))
@@ -391,13 +425,12 @@ def message_visite_pour_lead(lead, cle, *, user=None, masquer_numero=False,
             'date_visite': date_visite,
             # CIQ500 — la raison sociale, vide ⇒ phrase omise (MRY13).
             'societe': _societe_du_lead(lead),
+            **valeurs,
         }
-        corps = MessageTemplate.get_corps(lead.company, cle, langue) or ''
-        # CAD126 — variante de SEGMENT par exception (pompage / B2B).
-        corps = _corps_pour_segment(corps, cle, lead, langue)
+        corps = corps_de(langue)
         # CAD65 — civilité inconnue : salutation neutre, jamais omise.
         corps = _placer_civilite(corps, civilite)
-        manquants = [c for c in _PLACEHOLDERS_RENDUS
+        manquants = [c for c in surveilles
                      if '{' + c + '}' in corps
                      and not str(contexte.get(c, '')).strip()]
         rendu[champ] = render_message_template(
@@ -469,6 +502,10 @@ def journaliser_message_visite_ouvert(lead, user, *, cle, langue, etape=None):
         # AGR526 — les textes de dossier des playbooks de segment.
         'dossier_fda': 'demander où en est le dossier de subvention FDA',
         'dossier_8221': 'demander où en est le dossier du site',
+        # AVIS9 — les trois messages de la visite servis par ``apps.visites``.
+        'rappel_veille': 'rappel la veille',
+        'en_route': 'technicien en route',
+        'compte_rendu': 'compte rendu de visite',
     }.get(cle, 'confirmer la visite')
     langue_txt = 'darija' if langue == 'darija' else 'français'
     if etape is not None:
