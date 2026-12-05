@@ -187,6 +187,8 @@ describe('PanneauProduction (CAL236)', () => {
     await screen.findByTestId('cal236-panneau')
     const parPan = screen.getByTestId('cal236-par-pan')
     for (const cellule of parPan.querySelectorAll('th, td')) expect(cellule).toHaveClass('px-3')
+    // Le nom du pan et ses kWh restent chacun sur une ligne.
+    for (const cellule of parPan.querySelectorAll('td')) expect(cellule).toHaveClass('whitespace-nowrap')
     const ligne = within(parPan).getByText('PAN-A').closest('tr')
     expect(within(ligne).queryByText('non calculée')).toBeNull()
     for (const absent of within(ligne).getAllByTitle('non calculée')) expect(absent).toHaveTextContent(/^—$/)

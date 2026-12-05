@@ -333,6 +333,60 @@ class ValeursAttenduesParChaineTest(SimpleTestCase):
         lignes, _ = self.attendues(table=[{'module': 'z1#1', 'chaine': None}])
         self.assertIsNone(lignes)
 
+    def test_modules_mixtes_chaque_chaine_lit_la_fiche_de_son_pan(self):
+        # Lot 15 — le pan B porte un AUTRE module : sa chaîne lit SA fiche.
+        table = ([dict(ligne, pan='A') for ligne in _table_665(10)]
+                 + [{'module': 'z2#%d' % k, 'chaine': 2, 'pan': 'B'}
+                    for k in range(4)])
+        fort = dict(FICHE_665, voc_v=50.0, isc_a=18.0, pmax_wc=720.0)
+        from apps.calepinage.services.valeurs_attendues import (
+            valeurs_attendues)
+        lignes, manquants = valeurs_attendues(
+            table, FICHE_665, 'Module X', fiches_par_pan={'B': (fort, 'Fort')})
+        self.assertEqual(manquants, [])
+        self.assertEqual([(c['voc_stc_v'], c['isc_stc_a'], c['pmax_stc_w'],
+                           c['sources']) for c in lignes], [
+            (495.0, 13.9, 7100.0, ['fiche module Module X']),
+            (200.0, 18.0, 2880.0, ['fiche module Fort'])])
+        # Mono-module : le même appel sans fiche de pan rend l'existant.
+        self.assertEqual(valeurs_attendues(table, FICHE_665, 'Module X'),
+                         self.attendues(table=table))
+        # Le coefficient absent de la fiche du pan est NOMMÉ, pas emprunté
+        # au module par défaut.
+        sans_beta = {k: v for k, v in fort.items()
+                     if k != 'temp_coeff_voc_pct_c'}
+        lignes, manquants = valeurs_attendues(
+            table, FICHE_665, 'Module X', temperature_c=45.0,
+            eclairement_w_m2=800.0, fiches_par_pan={'B': (sans_beta, 'Fort')})
+        self.assertIsNone(lignes)
+        self.assertEqual(manquants, ['module « Fort » : coefficient de Voc'])
+
+    def test_le_selecteur_passe_la_fiche_du_pan_lue_sur_la_conception(self):
+        from types import SimpleNamespace as Objet
+        from unittest import mock
+        from apps.calepinage import selectors_chantier as sel
+
+        fort = dict(FICHE_665, isc_a=18.0)
+        conception = Objet(
+            modules_par_pan=(('A', object()), ('B', object())),
+            pans=(Objet(label='A', module=Objet(produit_id=None)),
+                  Objet(label='B', module=Objet(produit_id=2))))
+        materiel = {'module': FICHE_665, 'designations': {'module': 'X'},
+                    'fiches_modules': {2: {'specs': fort,
+                                           'designation': 'Fort'}}}
+        table = [{'module': 'z1#1', 'chaine': 1, 'pan': 'A'},
+                 {'module': 'z2#1', 'chaine': 2, 'pan': 'B'}]
+        with mock.patch.object(sel, 'calepinage_retenu_pour_devis',
+                               return_value={'id': 1}), \
+                mock.patch.object(sel, 'calepinage_du_devis'), \
+                mock.patch.object(sel, 'resultat_servi', return_value={
+                    'electrique': {'affectation': table}}), \
+                mock.patch('apps.calepinage.services.electrique.'
+                           'conception_du_calepinage',
+                           return_value=(conception, materiel, {}, {})):
+            lignes = sel.valeurs_attendues_par_chaine(1, None)
+        self.assertEqual([c['isc_stc_a'] for c in lignes], [13.9, 18.0])
+
     def test_le_selecteur_rend_none_sans_calepinage_retenu(self):
         from unittest import mock
         from apps.calepinage import selectors_chantier as sel

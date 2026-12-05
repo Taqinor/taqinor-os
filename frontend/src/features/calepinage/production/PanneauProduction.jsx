@@ -455,24 +455,24 @@ function TableauParPan({ parPan, total = null }) {
       <tbody>
         {parPan.map((pan) => (
           <tr key={pan.pan} className="border-t border-border/60">
-            <td className="px-3 py-1">{pan.pan}</td>
+            <td className="whitespace-nowrap px-3 py-1">{pan.pan}</td>
             {/* Un pan sans module reste un vrai `0`, jamais « non calculée » :
                 `formatNumber(0)` rend « 0 », distinct de `null`. */}
-            <td className="px-3 py-1 text-right tabular-nums">{formatNumber(pan.modules, { decimals: 0 })}</td>
-            <td className="px-3 py-1 text-right tabular-nums">
+            <td className="whitespace-nowrap px-3 py-1 text-right tabular-nums">{formatNumber(pan.modules, { decimals: 0 })}</td>
+            <td className="whitespace-nowrap px-3 py-1 text-right tabular-nums">
               {tiret(pan.kwc, (x) => formatNumber(x, { decimals: 2 }))}
             </td>
-            <td className="px-3 py-1 text-right tabular-nums">{tiret(pan.p50_kwh, kwh)}</td>
-            <td className="px-3 py-1 text-right tabular-nums">
+            <td className="whitespace-nowrap px-3 py-1 text-right tabular-nums">{tiret(pan.p50_kwh, kwh)}</td>
+            <td className="whitespace-nowrap px-3 py-1 text-right tabular-nums">
               {incomplet ? nonPublie(total?.p75_kwh_motif) : tiret(pan.p75_kwh, kwh)}
             </td>
-            <td className="px-3 py-1 text-right tabular-nums">
+            <td className="whitespace-nowrap px-3 py-1 text-right tabular-nums">
               {incomplet ? nonPublie(total?.p90_kwh_motif) : tiret(pan.p90_kwh, kwh)}
             </td>
-            <td className="px-3 py-1 text-right tabular-nums">
+            <td className="whitespace-nowrap px-3 py-1 text-right tabular-nums">
               {incomplet ? nonPublie(total?.performance_ratio_motif) : tiret(pan.performance_ratio, pourcentagePerf)}
             </td>
-            <td className="px-3 py-1 text-right tabular-nums">{tiret(pan.specific_yield_kwh_kwc, kwhParKwc)}</td>
+            <td className="whitespace-nowrap px-3 py-1 text-right tabular-nums">{tiret(pan.specific_yield_kwh_kwc, kwhParKwc)}</td>
           </tr>
         ))}
       </tbody>

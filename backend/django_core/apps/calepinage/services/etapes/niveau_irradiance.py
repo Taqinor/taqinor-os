@@ -61,7 +61,7 @@ CHAMP_COURBE = 'rendement_par_irradiance'
 
 #: Le champ tel qu'on le NOMME à l'écran quand il manque — l'utilisateur va
 #: le chercher sur la fiche technique, pas dans un dict de specs.
-CHAMP_AFFICHE = f'FicheTechnique.{CHAMP_COURBE}'
+CHAMP_AFFICHE = f'fiche_module.{CHAMP_COURBE}'
 
 #: La colonne d'irradiance de la série horaire (CALX142 / pvgis_serie).
 COLONNE_IRRADIANCE = 'gi_w_m2'

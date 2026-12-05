@@ -152,6 +152,20 @@ class ModuleParPanTest(SimpleTestCase):
         self.assertEqual(pose['kwc'], 11.0)
         self.assertEqual(pose['puissance_module_wc'], 550.0)
 
+    def test_chainage_puissance_du_module_pose(self):
+        # ACAL885 — le bloc ``chainage`` suit ``pose`` : deux puissances
+        # posées, aucun nombre unique (jamais les 550 Wc du défaut) ; un seul
+        # module, sa puissance, comme avant.
+        from apps.calepinage.services.chaines import _chainage
+
+        mixte = _chainage(_concevoir(_layout(), FICHES))
+        self.assertIsNotNone(mixte)
+        self.assertIsNone(mixte['puissance_module_wc'])
+        layout = copy.deepcopy(_layout())
+        layout['zones'][1]['geometry']['moduleId'] = 'm550'
+        self.assertEqual(_chainage(_concevoir(layout))['puissance_module_wc'],
+                         550.0)
+
     def test_chaine_ne_melange_pas_deux_modules(self):
         conception = _concevoir(_layout(), FICHES)
 

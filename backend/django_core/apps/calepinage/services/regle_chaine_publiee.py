@@ -13,8 +13,26 @@ def _regle_chaine_publiee(conception, optimiseur_specs, designation,
     """La règle de chaîne appliquée — fiche module lue sur la conception."""
     from .electrique import _regle_de_chaine
 
-    module = getattr(conception.entree, 'module', None)
-    specs = ({'voc_v': module.voc_v, 'isc_a': module.isc_a,
-              'pmax_wc': module.pmax_wc} if module is not None else {})
-    return _regle_de_chaine(specs, None, optimiseur_specs,
-                            designation=designation, onduleur_sku=onduleur_sku)
+    return _regle_de_chaine(specs_module_de_regle(conception), None,
+                            optimiseur_specs, designation=designation,
+                            onduleur_sku=onduleur_sku)
+
+
+def specs_module_de_regle(conception):
+    """Voc, Isc, Pmax confrontés aux bornes d'entrée de l'optimiseur.
+
+    Mono-module : la fiche de l'entrée, telle quelle. Modules mixtes
+    (``Conception.modules_par_pan``, ACAL885) : borne par borne, la valeur du
+    module POSÉ le plus contraignant — chaque module passe par un optimiseur.
+    """
+    modules = [spec for _pan, spec in getattr(
+        conception, 'modules_par_pan', ()) or ()] or [
+        getattr(conception.entree, 'module', None)]
+    modules = [spec for spec in modules if spec is not None]
+    if not modules:
+        return {}
+    specs = {}
+    for cle in ('voc_v', 'isc_a', 'pmax_wc'):
+        valeurs = [getattr(spec, cle) for spec in modules]
+        specs[cle] = None if None in valeurs else max(valeurs)
+    return specs

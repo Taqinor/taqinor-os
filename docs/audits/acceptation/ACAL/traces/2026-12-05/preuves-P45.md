@@ -1,0 +1,31 @@
+# Preuves P45 — Résultats guidé / onglet Production (1440×900)
+
+Scripts, sorties JSON et captures : `C:/dev/taqinor-pile-revue/tmp/preuves/P45/` (r1, mq, t1, p1, q1, q2, c3_388, m1, m2, x1-x4, p2).
+Montage : REV-COUTURE n'existe pas sur la pile ; calepinage 372 (copie du 9, simulé), 388 (devis lié, chiffrage indisponible), 397 (le mien, devis brouillon lié, simulé), 391 (non simulé).
+
+| id | verdict | clauses vues (texte lu) | capture | reproduction / réserve |
+|---|---|---|---|---|
+| ACAL1304 | DEFAUT | Étape 4 guidée sur 372 : pied « Année basse … 9961 kWh », note « Valeurs publiées », bouton « Préparer les documents → », « Simulation à jour · 07:36 » vus. Pas de « Dans 25 ans » (dégradation non servie, motif servi : cohérent). Pas de bandeau « Simulation à jour » sur 391 non simulé (« Enregistré à 08:08 »). Maquette : PROCHE. | r1_resultats_haut.png, r1_resultats_bas.png, mq_resultats.png | Un bloc de messages techniques (« Production de la conception : 4 465 kWh… », « Onduleur désigné à la main… », « Module désigné… ») est affiché au-dessus des tuiles en guidé alors que la tâche les réserve à Avancé. Ouvrir 372, étape Résultats, mode guidé. Cas périmé non joué. |
+| ACAL1303 | PROUVEE | Graphe mensuel + tableau « Valeurs mensuelles » = 12 valeurs servies (janv. 715 … déc. 677 kWh ; API 714,5 … 677), conso 510 kWh. « Du soleil au réseau » : Poussière −2,9 %, Chaleur −12,0 %, Câbles et onduleur −3,7 %, Autres −6,9 %, Électricité produite 74,5 %. « Voir les 26 étapes » présent. Aucune clé brute ni CALX (regex nulle). | r1_resultats_bas.png | Obs : consommation tracée en ligne (maquette : barres appariées). |
+| ACAL1302 | DEFAUT | Tuiles lues : « Production simulée de la pose 10 569 kWh » (API p50 10568,6), « De la consommation 51 % » (3132/6124), « Pertes au total 25,5 % ». | r1_resultats_haut.png | Tuile 1 s'intitule « Production simulée de la pose » et non « Production la première année » ; aucune tuile « Écart avec PVGIS » (pas de clé ecart_pvgis, ni « — » avec motif). Ouvrir 372, étape Résultats. |
+| ACAL995 | DEFAUT (partiel) | Non servi : sur 388 `acal995-devis-annonce` = « Le devis n'est pas encore chiffré : Données insuffisantes pour dimensionner le devis : renseignez la facture d'électricité d'hiver (ou la taille souhaitée en kWc) du lead. » (dit pourquoi). Sur 397 (devis brouillon lié, simulé) : « Conception du lead (2,84 kWc) : 4 465 kWh/an — production standard de la ville », guidé et expert. | p2_397_guide.png, p2_397_expert_production.png, p1_388_expert_haut.png | Pas de « Le devis annonce : N kWh/an … (étude technique : −X %) » sur 397 : le code ne nomme le devis que si `devis_lie.a_jour` ; ici la ligne nomme la conception sans écart. Écart à la tâche à arbitrer. Cas `calepinage_enregistre` non montable (aucun calepinage ne le sert). |
+| ACAL994 | NON JOUABLE (partiel) | Expert sur 397 : carte `rp9-reco-prod` « 10 569 kWh/an · simulation », `rp9-reco-savings` « — » ; ne montrent pas le 4465 servi, libellé « simulation » et non « au dernier enregistrement ». | p2_397_expert_production.png, p2_397_apres_enreg.png | Enregistrement non joué : bouton « Enregistrer le calepinage » introuvable (timeout 30 s), libellé réel non identifié. Le « Enregistré à 08:41 » lu vient du brouillon d'un autre poste. |
+| ACAL993 | PROUVEE (forme) | Interception réseau de design-context à l'ouverture de 372 (x2) et 397 : `chiffrage` avec kwc, production_annuelle_kwh (4464,61, standard_ville, servi), économie année 1 (servi, sans_batterie), autoconsommation, couverture, omissions, en forme {valeur, unite, source, etat}. 391 : tout `indisponible`, valeurs nulles ; 397 avant simulation : `omis`. | x1_372.json, x1_391.json | Non vus : calepinage sans lead ⇒ non_servi ; « calculé à l'ouverture et à l'enregistrement, pas à chaque geste » (2 appels vus à l'ouverture seulement). |
+| ACAL980 | PROUVEE (allée) | `suppose[]` = allee_par_defaut ; à l'écran sous le graphe : « Ce qui est supposé • allée technique de 0,60 m (valeur du moteur : rien n'est réglé) À renseigner : panneau Allées de l'atelier (largeur de l'allée technique) ». | r1_resultats_bas.png | Entrée `longueur_chaine_dossier` (présente en API sur 391 et 383) non lue à l'écran ; absente sur 372 (origine « fiche »), cohérent. |
+| ACAL884 | NON JOUABLE | Onglet `cal-onglet-variantes` existe en Avancé ; deux variantes de réglages différents non créées, phrase sous le tableau non lue. | — | À jouer : créer 2 variantes sur 397 et lire « Mêmes hypothèses de pertes et de météo… ». |
+| ACAL876 | PROUVEE (coupe, Recommandation) | Onglet Coupe sur 388 : « ? » sur Inclinaison, Pas, Hauteur hors-tout (rayon solaire, longueur d'ombre dans la liste) ; bulle du pas : « Distance entre deux rangées, calculée pour que la rangée avant ne fasse pas d'ombre à celle de derrière… Voir le lexique complet ». 372 : « Coupe non calculée — Moins de deux rangées », sans « ? ». Carte Recommandation : « ? » sur kWc, panneaux, production, couverture, économies, 44×44 px. | c3_388_coupe_pas.png | Carte « Total — toutes les zones » non vérifiée (ids rp9-total-* nuls). |
+| ACAL873 | PROUVEE | Chaque tuile a un « ? » ; bulle P90 : « Année basse : la production l'atteint ou la dépasse neuf années sur dix ; ici 9 960,5 kWh » (API 9960,5) ; P75 « trois années sur quatre ; ici 10 248,6 » ; P95 « dix-neuf années sur vingt ; 9 788,1 ». Onglet Pertes : « ? » sur les 26 étapes, aucune clé brute. | q2_production_p90_kwh.png, q1_372.json | Obs : « Du soleil au réseau » guidé n'a pas de « ? ». |
+
+## Autres observations
+- Erreur console 403 « Failed to load resource » sur chaque page.
+- Bandeau « BROUILLON D'UN AUTRE POSTE » sur 372 et 388 (brouillons d'autres relecteurs, non touchés).
+- Maquette Résultats : graphe très haut avec barres seulement dans la moitié basse ; « Du soleil au réseau » déplié par défaut.
+- Aucun écart_devis / production_devis servi (null partout).
+
+## Objets créés
+- Lead 1670 « Preuve-P45 A ».
+- Calepinage 397 « Preuve-P45 A » (dupliqué de 372), simulé (job 473).
+- Devis brouillon 701 (DEV-202612-0032), non envoyé.
+
+## Non joué
+REV-COUTURE (inexistant), enregistrement (994), variantes (884), cas `calepinage_enregistre` (995), sans-lead non_servi (993), cas périmé (1304), carte Total (876), tuile Écart PVGIS (absente).

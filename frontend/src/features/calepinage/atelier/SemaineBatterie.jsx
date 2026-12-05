@@ -60,7 +60,7 @@ export default function SemaineBatterie({ calepinageId }) {
 
   let raison = motif
   if (!raison && !points.length) raison = 'série horaire indisponible'
-  else if (!raison && agregee) raison = serie?.motif_troncature || AGREGEE
+  else if (!raison && agregee) raison = serie?.motif_troncature ? `${AGREGEE} — ${serie.motif_troncature}` : AGREGEE
   else if (!raison && !(serie?.colonnes || []).includes('batterie_soc_pct')) raison = SANS_COLONNE
   else if (!raison && !donnees.some((d) => d.soc !== null)) raison = `aucun état de charge servi pour ${MOIS[mois - 1]}`
 

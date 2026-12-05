@@ -65,8 +65,8 @@ CHAMP_MIN = 'tolerance_pmax_min_pct'
 CHAMP_MAX = 'tolerance_pmax_max_pct'
 
 #: Les champs tels qu'on les NOMME à l'écran quand ils manquent.
-CHAMP_MIN_AFFICHE = f'FicheTechnique.{CHAMP_MIN}'
-CHAMP_MAX_AFFICHE = f'FicheTechnique.{CHAMP_MAX}'
+CHAMP_MIN_AFFICHE = f'fiche_module.{CHAMP_MIN}'
+CHAMP_MAX_AFFICHE = f'fiche_module.{CHAMP_MAX}'
 
 #: Le réglage société qui dit QUOI FAIRE de la tolérance (registre CALX145).
 CLE_REGLAGE = 'regle_qualite_module'
