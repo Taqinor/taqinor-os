@@ -177,6 +177,13 @@ MESSAGE_ONDULEUR_NON_CHIFFRE = ('L’onduleur désigné à l’étape Électriqu
 #: D-ACAL-159 (fondateur, 26/11/2026) — un hybride désigné sur un devis « sans batterie » le fait
 #: passer en « avec batterie » ; la phrase dite au vendeur (génération et aperçu).
 MESSAGE_BASCULE_AVEC_BATTERIE = 'Le devis passe en « avec batterie » : l’onduleur désigné « %s » est un hybride.'
+#: D-ACAL-205 (fondateur, 05/12/2026) — l'onduleur « repris de l'original » (copie, ACAL1253) proposé comme
+#: une désignation n'est pas DÉSIGNÉ : ses deux phrases disent « repris de l'original », le mot des jumeaux de
+#: la revue du 26/11 (``calepinage.services.devis_retenu.bloc_devis_retenu``, ``devis._onduleur_juge``).
+MESSAGE_ONDULEUR_REPRIS_NON_CHIFFRE = ('L’onduleur repris de l’original (« %s ») n’est pas chiffré : %s ; '
+                                       + SUITE_REPLI_ONDULEUR + '.')
+MESSAGE_BASCULE_REPRIS_AVEC_BATTERIE = ('Le devis passe en « avec batterie » : l’onduleur repris de l’original '
+                                        '« %s » est un hybride.')
 MOTIFS_REPLI_ONDULEUR = {
     'introuvable': 'il n’est pas au catalogue de vente de la société (inconnu ou archivé)',
     'sans_prix': 'il n’a pas de prix de vente au catalogue',
@@ -253,18 +260,21 @@ def famille_lue_au_nom(nom):
     return None
 
 
-def repli_onduleur_designe(nom, motif, famille=None):
-    """La décision de REPLI (la composition d'aujourd'hui) et sa phrase. Fonction PURE."""
+def repli_onduleur_designe(nom, motif, famille=None, *, repris=False):
+    """La décision de REPLI (la composition d'aujourd'hui) et sa phrase. ``repris`` (D-ACAL-205) :
+    l'onduleur est « repris de l'original », pas désigné — la phrase le dit. Fonction PURE."""
     texte = MOTIFS_REPLI_ONDULEUR[motif]
     if motif == 'nom_muet':
         texte = texte % LIBELLE_FAMILLE_ONDULEUR[famille]
-    return {'impose': None, 'option': None, 'nom': nom, 'batterie_a_verifier': False, 'raison': texte,
-            'motif': '%s ; %s' % (texte, SUITE_REPLI_ONDULEUR),
-            'message': MESSAGE_ONDULEUR_NON_CHIFFRE % (nom, texte)}
+    gabarit = MESSAGE_ONDULEUR_REPRIS_NON_CHIFFRE if repris else MESSAGE_ONDULEUR_NON_CHIFFRE
+    return dict({'impose': None, 'option': None, 'nom': nom, 'batterie_a_verifier': False, 'raison': texte,
+                 'motif': '%s ; %s' % (texte, SUITE_REPLI_ONDULEUR), 'message': gabarit % (nom, texte)},
+                **({'repris': True} if repris else {}))
 
 
 def decision_onduleur_designe(*, produit_id, nom, etat, famille, famille_au_nom, scenario, hors_reseau,
-                              nombre=None, nombre_illisible=False, phase_client=None, triphase=None):
+                              nombre=None, nombre_illisible=False, phase_client=None, triphase=None,
+                              repris=False):
     """D-ACAL-148 — que fait le devis de l'onduleur DÉSIGNÉ ? Fonction PURE.
 
     ``etat`` : ``'tarife'`` (au catalogue, avec un prix de vente) ou la clé du motif de repli
@@ -297,7 +307,10 @@ def decision_onduleur_designe(*, produit_id, nom, etat, famille, famille_au_nom,
 
     ``nombre`` — le nombre d'onduleurs que le CALEPINAGE retient (accepté à l'étape Électrique,
     sinon celui de son schéma), jamais la règle du catalogue : sans lui (``None``) ou illisible
-    (``nombre_illisible``), repli annoncé — le devis et le schéma ne se contrediront pas."""
+    (``nombre_illisible``), repli annoncé — le devis et le schéma ne se contrediront pas.
+
+    ``repris`` (D-ACAL-205) — l'onduleur « repris de l'original » d'une copie, proposé comme une
+    désignation : même jugement, mais ses phrases disent « repris de l'original » (clé ``repris``)."""
     motif = None if etat == 'tarife' else etat
     nom_muet = famille is not None and famille_au_nom != famille
     if motif is None:
@@ -318,7 +331,7 @@ def decision_onduleur_designe(*, produit_id, nom, etat, famille, famille_au_nom,
     if motif is None and (nombre_illisible or not _nombre_valide(nombre)):
         motif = 'nombre_illisible' if nombre_illisible else 'nombre_inconnu'
     if motif is not None:
-        return repli_onduleur_designe(nom, motif, famille)
+        return repli_onduleur_designe(nom, motif, famille, repris=repris)
     option = ''
     if scenario == COMPOSITION_LES_DEUX and not hors_reseau:
         option = 'sans' if famille == 'onduleur_reseau' else 'avec'
@@ -328,9 +341,11 @@ def decision_onduleur_designe(*, produit_id, nom, etat, famille, famille_au_nom,
     compose = COMPOSITION_AVEC if bascule else scenario
     porte_la_batterie = famille in ('onduleur_hybride', 'onduleur_offgrid') and (
         hors_reseau or compose in (COMPOSITION_AVEC, COMPOSITION_LES_DEUX))
-    return {'impose': {'produit_id': int(produit_id), 'categorie': famille, 'nombre': int(nombre)},
-            'option': option, 'nom': nom, 'batterie_a_verifier': porte_la_batterie, 'scenario': compose,
-            'motif': None, 'message': MESSAGE_BASCULE_AVEC_BATTERIE % nom if bascule else None}
+    gabarit = MESSAGE_BASCULE_REPRIS_AVEC_BATTERIE if repris else MESSAGE_BASCULE_AVEC_BATTERIE
+    return dict({'impose': {'produit_id': int(produit_id), 'categorie': famille, 'nombre': int(nombre)},
+                 'option': option, 'nom': nom, 'batterie_a_verifier': porte_la_batterie, 'scenario': compose,
+                 'motif': None, 'message': gabarit % nom if bascule else None},
+                **({'repris': True} if repris else {}))
 
 
 def _batterie_composee(intention):
@@ -352,7 +367,8 @@ def juger_la_batterie(decision, intention):
     lui. Même juge à la création et à la resynchronisation."""
     if (decision is not None and decision['impose'] and decision['batterie_a_verifier']
             and not _batterie_composee(intention)):
-        return repli_onduleur_designe(decision['nom'], 'batterie_non_composee')
+        return repli_onduleur_designe(decision['nom'], 'batterie_non_composee',
+                                      repris=bool(decision.get('repris')))
     return decision
 
 
@@ -386,7 +402,8 @@ def onduleur_designe_pour_le_devis(company, designe, *, scenario, hors_reseau, p
     try:
         cle = int(designe.get('produit_id'))
     except (TypeError, ValueError):
-        return repli_onduleur_designe('fiche produit %s' % designe.get('produit_id'), 'introuvable')
+        return repli_onduleur_designe('fiche produit %s' % designe.get('produit_id'), 'introuvable',
+                                      repris=bool(designe.get('repris')))
     produit = next((p for p in catalogue_de_la_societe(company) if getattr(p, 'pk', None) == cle), None)
     if produit is None:
         lu = get_produit_scoped(company, cle)
@@ -403,7 +420,8 @@ def onduleur_designe_pour_le_devis(company, designe, *, scenario, hors_reseau, p
         hors_reseau=hors_reseau, nombre=(designe or {}).get('nombre'),
         nombre_illisible=bool((designe or {}).get('nombre_illisible')),
         phase_client=normaliser_phase(phase),
-        triphase=bool(est_triphase_produit(produit)) if produit is not None else None)
+        triphase=bool(est_triphase_produit(produit)) if produit is not None else None,
+        repris=bool(designe.get('repris')))
 
 
 # ── D-ACAL-164 (fondateur, 26/11/2026) — LA BATTERIE DÉSIGNÉE À L'ÉTAPE ÉLECTRIQUE ──────────

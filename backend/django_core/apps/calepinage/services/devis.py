@@ -278,15 +278,19 @@ def _onduleur_designe(calepinage):
     # D-ACAL-205 (fondateur, 05/12/2026, « Celui de la copie s'il convient ») — un onduleur « repris de
     # l'original » (copie, ACAL1253) est proposé COMME une désignation quand il convient à la pose de la
     # copie ; sinon la composition choisit le sien (l'aperçu dit pourquoi : ``devis_apercu._ecarts_repris``).
-    if not onduleur_designe_a_la_main(calepinage) and raison_onduleur_repris_inadapte(calepinage) is not None:
+    repris = not onduleur_designe_a_la_main(calepinage)
+    if repris and raison_onduleur_repris_inadapte(calepinage) is not None:
         return None
+    # Critique lot 21-e (C3) — ``repris`` : les phrases de ``ventes`` le disent « repris de l'original ».
+    marque = {'repris': True} if repris else {}
     brut = entree.get('nombre_onduleurs')
     if brut in (None, ''):  # aucun nombre accepté : celui que le SCHÉMA dessine
         return {'produit_id': entree['onduleur_produit'], 'nombre': _nombre_du_schema(calepinage),
-                'nombre_illisible': False}
+                'nombre_illisible': False, **marque}
     entier = (int(brut) if isinstance(brut, (int, float)) and not isinstance(brut, bool)
               and float(brut).is_integer() and brut >= 1 else None)
-    return {'produit_id': entree['onduleur_produit'], 'nombre': entier, 'nombre_illisible': entier is None}
+    return {'produit_id': entree['onduleur_produit'], 'nombre': entier, 'nombre_illisible': entier is None,
+            **marque}
 
 
 #: D-ACAL-205 — les raisons pour lesquelles l'onduleur repris de l'original ne convient pas à la pose de

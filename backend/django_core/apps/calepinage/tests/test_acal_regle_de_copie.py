@@ -411,7 +411,7 @@ class OnduleurReprisLuParSesLecteursTest(SimpleTestCase):
         repris = self._calepinage({'onduleur_produit': 42, 'nombre_onduleurs': 1}, marque)
         with mock.patch.object(devis, 'raison_onduleur_repris_inadapte', return_value=None):
             self.assertEqual(devis._onduleur_designe(repris),
-                             {'produit_id': 42, 'nombre': 1, 'nombre_illisible': False})
+                             {'produit_id': 42, 'nombre': 1, 'nombre_illisible': False, 'repris': True})
         with mock.patch.object(devis, 'raison_onduleur_repris_inadapte',
                                return_value=devis.RAISON_REPRIS_HORS_CATALOGUE):
             self.assertIsNone(devis._onduleur_designe(repris))
@@ -553,6 +553,49 @@ class OnduleurReprisLuParSesLecteursTest(SimpleTestCase):
             '(« Onduleur 10kW ») : il n’a pas de prix de vente. La conception affiche l’onduleur repris de '
             'l’original, le devis portera un autre onduleur.')}])
         self.assertEqual(ecart_passage, [{'champ': 'onduleur_produit', 'message': 'phrase du passage avec batterie'}])
+
+    def test_les_phrases_de_ventes_disent_repris_de_l_original_jamais_designe(self):
+        """Critique lot 21-e (C3) — un onduleur repris n'est pas « désigné » : le passage « avec batterie »
+        (D-ACAL-159) et le repli « n'est pas chiffré » (y compris celui de la batterie non composée) disent
+        « repris de l'original », le mot des jumeaux du 26/11 (``devis_apercu.MOT_ONDULEUR_REPRIS``) ; l'aperçu
+        rend cette phrase telle quelle. Un onduleur désigné à la main garde ses phrases."""
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from apps.calepinage.services import devis
+        from apps.calepinage.services import devis_apercu as service
+        from apps.ventes.domain import creation_calepinage as cc
+
+        nom = 'Hybride 6kW'
+        commun = dict(produit_id=9, nom=nom, etat='tarife', famille='onduleur_hybride',
+                      famille_au_nom='onduleur_hybride', scenario=cc.COMPOSITION_SANS, hors_reseau=False, nombre=1)
+        bascule = cc.decision_onduleur_designe(**commun, repris=True)
+        repli = cc.repli_onduleur_designe(nom, 'sans_prix', repris=True)
+        with mock.patch.object(cc, '_batterie_composee', return_value=False):
+            sans_batterie = cc.juger_la_batterie(bascule, intention=None)
+        for decision in (bascule, repli, sans_batterie):
+            with self.subTest(message=decision['message']):
+                self.assertIn(service.MOT_ONDULEUR_REPRIS, decision['message'])
+                self.assertNotIn('désigné', decision['message'])
+                self.assertTrue(decision['repris'])
+        self.assertEqual(bascule['message'], 'Le devis passe en « avec batterie » : l’onduleur repris de '
+                                             'l’original « Hybride 6kW » est un hybride.')
+        self.assertIsNone(sans_batterie['impose'])  # aucune batterie composée : repli, toujours « repris »
+        main = cc.decision_onduleur_designe(**commun)
+        self.assertEqual(main['message'], cc.MESSAGE_BASCULE_AVEC_BATTERIE % nom)
+        self.assertNotIn('repris', main)
+        self.assertNotIn('repris', cc.repli_onduleur_designe(nom, 'sans_prix'))
+
+        marque = {'calepinage': 11, 'onduleur_produit': 9}
+        calepinage = self._calepinage({'onduleur_produit': 9, 'nombre_onduleurs': 1}, marque)
+        sans = {'option': 'sans', 'libelle': 'Sans batterie', 'onduleur': 'Onduleur 5kW', 'onduleur_produit': 7,
+                'module': None, 'module_produit': None}
+        avec = dict(sans, option='avec', libelle='Avec batterie', onduleur=nom, onduleur_produit=9)
+        with (mock.patch('apps.calepinage.services.devis_retenu.conception_du_calepinage', return_value={}),
+              mock.patch('apps.stock.selectors.get_produit_scoped', return_value=SimpleNamespace(nom=nom)),
+              mock.patch.object(devis, 'raison_onduleur_repris_inadapte', side_effect=AssertionError('rejugé'))):
+            self.assertEqual(service._ecarts(calepinage, [sans, avec], bascule),
+                             [{'champ': 'onduleur_produit', 'message': bascule['message']}])
 
     def test_la_resynchro_dit_pourquoi_le_repris_porte_par_le_devis_n_est_plus_retenu(self):
         """Critique lot 21-e (C1) — D-ACAL-205 : le repris que le devis porte ne convient plus (pose changée,
