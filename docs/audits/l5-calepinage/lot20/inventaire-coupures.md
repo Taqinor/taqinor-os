@@ -128,6 +128,42 @@ Lane `lot20/coupures-2` (suite, même procédé) :
   données du PDF des fixtures résidentielles acceptées (non signées) du golden d'origine, qui bougerait.
 
 Restent 6 coupures (#3, #4, #7, #11, #12, #13) pour les raisons listées plus haut.
+
+Lane `lot20/coupures-3` (05/12/2026) — AUCUNE coupure retirée, arrêt demandé par le brief dès qu'un
+fichier de référence devrait être recapturé (jamais sous Windows) :
+
+- #3 `COUPURE_PDF_2511` — ARRÊT. Le golden `golden/moteur/build_quote_data/accepte_signe__*.json`
+  (8 cas, `test_moteur_golden_build_quote_data`) rend un devis `accepte` SANS `DevisSignature`, créé le
+  01/10/2026 (temps figé) : aujourd'hui fermé, sa liste `cles` ne porte pas `phrases_pdf_2511`. Retirée,
+  `_ouvert_hors_signature_anterieure` l'ouvre : `drapeaux_rendu` (builder `_avec_regles_pose_reelle`)
+  ajoute `phrases_pdf_2511`, et `conditions_commerciales.branche_echeancier` ajoute
+  `echeancier_option_signee` (option acceptée) → sha256 et `cles` changent, recapture runner requise.
+  Le golden d'origine (`regles_calcul_origine.json`) reste raisonné inchangé : ces deux clés y sont
+  masquées et `divergence_par_kwc` ne bouge pas (mêmes panneaux pour les deux options des fixtures acceptées).
+  Ce que verrait le client : le PDF d'un devis résidentiel ou agricole déjà envoyé prend la phrase sous
+  la facture recalculée, un titre sans numéro quand il n'a qu'une option, un échéancier d'une seule option
+  quand une option est acceptée, et le devis final de pompage perd « à vérifier ».
+- #12 `COUPURE_PDF_2611` — ARRÊT. Même golden `accepte_signe__*` (8 cas) : `phrases_pdf_2611` entre dans
+  `cles`, et `etude_restitution.economie_unique_ouverte` s'ouvre (fixture résidentielle aux règles
+  COURANTES) → l'exemple chiffré change de valeur dans `build_quote_data` : recapture runner requise.
+  Golden d'origine raisonné inchangé (niveau 1 : économie unique fermée ; `phrases_pdf_2611` et la puce
+  CGV masquées ; RIB réservé aux marchés commercial / industriel / agricole, fixtures acceptées résidentielles).
+  Ce que verrait le client : le PDF résidentiel d'un devis déjà envoyé imprime une seule économie « avec
+  batterie » (l'exemple chiffré de la facture avec solaire en dérive), la puce CGV « barème national de
+  référence », et, en industriel, la ligne courte des bases du calcul et le RIB sous l'échéancier du devis final.
+- #13 `COUPURE_LIAISON_DC_TRACEE` — NON SIMPLE, non retirée. Sans devis (le jour du calcul décide) ; une
+  LECTURE rejoue la date de la simulation servie (`cables.jour_du_calcul_servi`) pour que le câble W1
+  affiché reste celui dont la simulation rangée a tiré ses pertes. Retirer la date ferait afficher pour une
+  simulation rangée d'avant le 05/12 une liaison DC différente de celle de ses pertes (deux chiffres pour une
+  valeur) ; tests porteurs `calepinage/tests/test_elec_cables_longueurs_plan.py`
+  (`test_avant_la_coupure_le_trace_ne_sert_pas`, `test_simulation_fraiche_d_avant_la_coupure_le_w1_reste_celui_qu_elle_a_compte`).
+  À trancher : recalculer les simulations rangées, ou garder la date pour elles seules.
+
+Constat sur la lane `lot20/coupures-2` (non corrigé ici, hors brief) : le même golden
+`accepte_signe__*` (8 cas) ne porte ni `classe_par_role` ni `visite_avant_signature` dans `cles` ; après
+le retrait de #10 et #8 ce devis accepté non signé électroniquement les reçoit → ce golden est rouge sur
+`lot20/coupures-2` tant qu'il n'est pas recapturé sur un runner (l'inventaire disait « goldens moteur tous
+ouverts » : faux pour ce cas). Une seule recapture runner de ces 8 cas peut couvrir #8, #10, #3 et #12.
 Non vérifié localement (Django absent de l'hôte) : l'exécution des suites ; la CI tranche, en
 particulier `golden/regles_calcul_origine.json` (raisonné inchangé : fixtures agricole et C&I en
 brouillon, déjà ouvertes ; les deux fixtures acceptées sont résidentielles) et les goldens de
