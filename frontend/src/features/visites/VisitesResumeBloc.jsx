@@ -3,7 +3,8 @@
 // liste résumée des visites (contrat L0 `visite_resume`, filtres ?lead= ?client=
 // ?installation=) et l'agrégat `visite_terrain.json` pour les photos et mesures
 // d'une visite validée. Lecture seule : jamais de prix, jamais d'écriture.
-import { useContext, useEffect, useState } from 'react'
+import { useContext, useEffect, useRef, useState } from 'react'
+import { MapPin } from 'lucide-react'
 import { ReactReduxContext } from 'react-redux'
 import { Link } from 'react-router-dom'
 import visitesApi from '../../api/visitesApi'
@@ -57,18 +58,18 @@ function useVisitesResume(filtre, actif = true) {
 function LigneVisite({ v }) {
   const pct = v.completude_pourcent
   return (
-    <li className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-border px-3 py-2 text-sm"
+    <li className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-border px-3 py-2 text-sm"
         data-testid="visite-resume-ligne">
-      <span className="font-medium">{v.statut_libelle || v.statut}</span>
-      <span>{libelleCreneau(v)}</span>
-      <span className="text-muted-foreground">
+      <span className="min-w-0 break-words font-medium">{v.statut_libelle || v.statut}</span>
+      <span className="min-w-0 break-words">{libelleCreneau(v)}</span>
+      <span className="min-w-0 break-words text-muted-foreground">
         {v.technicien?.nom ? `Technicien : ${v.technicien.nom}` : 'Technicien : non assigné'}
       </span>
       <span className="text-muted-foreground">
         Complétude : {pct != null ? `${pct} %` : '—'}
       </span>
       <span className="text-muted-foreground">Photos : {v.photos_count ?? 0}</span>
-      <Link className="link-blue ml-auto inline-flex min-h-12 items-center" to={lienVisite(v)}>
+      <Link className="link-blue ml-auto inline-flex min-h-12 shrink-0 items-center" to={lienVisite(v)}>
         Ouvrir
       </Link>
     </li>
@@ -152,18 +153,31 @@ export function VisiteValideeApercu({ visiteId }) {
 
 // AVIS16 — bloc « Visite technique » du chantier : feu vert / statut, date,
 // complétude, lien ; la visite validée la plus récente déroule photos + mesures.
-export function VisiteChantierBloc({ installationId }) {
+export function VisiteChantierBloc({ installationId, leadId = null }) {
   const peut = useVoitVisites()
   const { rows, erreur, chargement } = useVisitesResume({ installation: installationId }, peut)
   if (!peut) return null
   const validee = rows.find((v) => v.statut === 'validee')
   return (
-    <section aria-label="Visite technique" className="space-y-2">
-      <h4 className="text-sm font-semibold">Visite technique</h4>
+    // AVIS335 — gabarit des cartes voisines du chantier : cadre + icône.
+    <section aria-label="Visite technique" className="space-y-2 rounded-lg border border-border bg-card p-4">
+      <h4 className="flex items-center gap-2 text-sm font-semibold">
+        <MapPin className="size-4" aria-hidden="true" /> Visite technique
+      </h4>
       {chargement && <p className="text-sm text-muted-foreground">Chargement…</p>}
       {!chargement && erreur && <p className="text-sm text-muted-foreground">Visite indisponible pour le moment.</p>}
       {!chargement && !erreur && rows.length === 0 && (
-        <p className="text-sm text-muted-foreground">Aucune visite technique pour ce chantier.</p>
+        <p className="text-sm text-muted-foreground">
+          Aucune visite technique pour ce chantier.
+          {leadId && (
+            <>
+              {' '}
+              <Link className="link-blue inline-flex min-h-12 items-center" to={`/crm/leads?lead=${leadId}`}>
+                Voir les visites du lead
+              </Link>
+            </>
+          )}
+        </p>
       )}
       {!chargement && !erreur && rows.length > 0 && (
         <p className="text-sm font-medium" data-testid="visite-chantier-feu">
@@ -182,17 +196,22 @@ export function VisiteChantierBloc({ installationId }) {
 // du devis. Chargée au clic (une liste de devis ne tire jamais N requêtes).
 export function VisiteDevisLien({ leadId }) {
   const peut = useVoitVisites()
-  const [ouvert, setOuvert] = useState(false)
-  const { rows, erreur, chargement } = useVisitesResume({ lead: leadId }, peut && ouvert)
+  // AVIS335 — plus de bouton à déplier : le lien est direct. La requête ne part
+  // que quand la ligne entre dans l'écran (une liste de devis ne tire pas N
+  // requêtes d'un coup) ; sans IntersectionObserver, elle part au montage.
+  const [vu, setVu] = useState(typeof IntersectionObserver === 'undefined')
+  const ancre = useRef(null)
+  useEffect(() => {
+    if (vu || !ancre.current) return undefined
+    const obs = new IntersectionObserver((e) => { if (e.some((x) => x.isIntersecting)) setVu(true) })
+    obs.observe(ancre.current)
+    return () => obs.disconnect()
+  }, [vu])
+  const { rows, erreur, chargement } = useVisitesResume({ lead: leadId }, peut && vu)
   if (!peut || !leadId) return null
-  if (!ouvert) {
-    return (
-      <button type="button" className="link-blue text-xs underline" onClick={() => setOuvert(true)}>
-        Visite technique
-      </button>
-    )
+  if (!vu || chargement) {
+    return <span ref={ancre} className="text-xs text-muted-foreground">Visite technique : chargement…</span>
   }
-  if (chargement) return <span className="text-xs text-muted-foreground">Visite technique : chargement…</span>
   if (erreur) return <span className="text-xs text-muted-foreground">Visite technique : indisponible</span>
   const recente = rows[0]
   if (!recente) return <span className="text-xs text-muted-foreground">Visite technique : aucune</span>
