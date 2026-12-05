@@ -143,7 +143,7 @@ import {
   poserModuleDeDepart, ajoutDePanEnCours, monterToitGriseSousTrace, // ACAL1273, ACAL1329
 } from './roofPro11/zones';
 import { monterAlignementRangees, pavageCellulesDe, pavagePoseDe } from './roofPro11/alignementRangees'; // ACAL584
-import { motifPanVerrouille, refuserGestePente } from './roofPro11/panVerrouille'; // ACAL520, ACAL574
+import { memoireCurseur, motifPanVerrouille, refuserGestePente } from './roofPro11/panVerrouille'; // ACAL520, ACAL574, D-ACAL-196
 import { monterCotesAretes } from './roofPro11/cotesAretes'; // ACAL1328
 import { monterObjetsSite } from './roofPro11/objetsSite'; // ACAL533
 // CALX109/CALX110 câblage — le catalogue de modules de la société (`opts.modulesDisponibles`)
@@ -3727,13 +3727,11 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     tiltRangeEl.min = String(TILT_SWEEP_MIN);
     tiltRangeEl.max = '35';
     tiltRangeEl.step = '1';
-    let derniereInclinaison = tiltRangeEl.value;
-    const remettreInclinaison = () => { tiltRangeEl.value = derniereInclinaison; };
+    const memoTilt = memoireCurseur(tiltRangeEl);
     const onTilt = () => {
-      if (penteRefusee(remettreInclinaison)) return; // D-ACAL-196 — pan verrouillé : même refus que les autres gestes de pente
-      const v = Number(tiltRangeEl.value);
-      if (!Number.isFinite(v)) return;
-      derniereInclinaison = tiltRangeEl.value;
+      if (penteRefusee(memoTilt.remettre)) return; // D-ACAL-196 — pan verrouillé : même refus que les autres gestes de pente
+      const v = memoTilt.lire();
+      if (v === null) return;
       // W34 — le curseur VERROUILLE l'inclinaison ; les autres axes se re-résolvent
       // autour (via liveResolveFlat). PVGIS de l'inclinaison hors grille est affiné
       // en arrière-plan (ensurePvgisForLockedTilt).

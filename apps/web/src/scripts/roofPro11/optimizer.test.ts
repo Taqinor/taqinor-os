@@ -1952,32 +1952,6 @@ describe('ACAL1533 — le chiffre annoncé par Portrait est le nombre posé apr�
       }
     }
   });
-
-  // Lot 20 — « Au mieux » reste le choix enfoncé tant qu'aucun sens n'est épinglé ; le sens que le moteur a retenu
-  // est publié à côté (`data-retenu` sur la puce « auto »), jamais substitué au choix. Il survit au rechargement
-  // parce que le choix est l'ABSENCE d'épingle `orient` (ACAL29 : `choixConception.epingles`).
-  it('« Au mieux » reste enfoncé après le clic et publie le sens retenu ; un sens épinglé reste enfoncé', () => {
-    const m = monter(null, 10);
-    try {
-      const chip = (sens: string) => document.querySelector<HTMLElement>(`[data-orient="${sens}"]`)!;
-      const pressees = () => Array.from(document.querySelectorAll<HTMLElement>('[data-orient]')).filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.dataset.orient);
-      // Démarrage : aucun sens épinglé, un besoin imposé (⇒ le moteur n'est plus en « recommandé »).
-      expect(m.ctx.pinned.has('orient')).toBe(false);
-      expect(pressees()).toEqual(['auto']);
-      const retenu = chip('auto').dataset.retenu;
-      expect(['portrait', 'landscape']).toContain(retenu);
-      expect(retenu).toBe(m.ctx.sel.orient);
-      // On épingle un sens : c'est lui qui est enfoncé.
-      const autre = retenu === 'portrait' ? 'landscape' : 'portrait';
-      chip(autre).click();
-      expect(pressees()).toEqual([autre]);
-      // On revient à « Au mieux » : il redevient le choix enfoncé, et le sens du moteur est dit à côté.
-      chip('auto').click();
-      expect(m.ctx.pinned.has('orient')).toBe(false);
-      expect(pressees()).toEqual(['auto']);
-      expect(chip('auto').dataset.retenu).toBe(m.ctx.sel.orient);
-    } finally { m.fin(); }
-  });
 });
 
 describe('R3-25 (b) / R3-04 — cartes de variante espacées, phrase « aucune pose ne couvre »', () => {

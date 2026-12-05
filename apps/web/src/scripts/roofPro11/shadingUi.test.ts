@@ -4,7 +4,7 @@
 // ce fichier couvre uniquement la résolution PURE de la hauteur (le reste de
 // `createShadingUi` a besoin d'une carte MapLibre + du DOM, hors de portée d'un test pur).
 import { sunDirection } from '../../lib/roofPro2'; // ACAL459
-import { afficherSensDePose, lignesSensDePose } from './orientationOmbre'; // ACAL552, Lot 13 (seuil)
+import { afficherSensDePose, lignesSensDePose, marquerSensDePose } from './orientationOmbre'; // ACAL552, Lot 13 (seuil), lot 20
 import { annualShadeFactor, MID_MONTH_DAY_OF_YEAR, DIFFUSE_FRACTION_WHEN_SHADED } from '../../lib/shadingEngine'; // ACAL459
 import { tableOmbrage, recomposerMatrice, ajouterTableOmbrage, garderTableRelue, signerSources } from './tableOmbrage'; // ACAL459
 import { facteurVueCiel, vueCielDuPan, ajouterVueCiel, garderVueCielRelue } from './vueCiel'; // ACAL460
@@ -620,6 +620,28 @@ describe('ACAL552 — lignesSensDePose', () => {
       document.body.innerHTML = '';
       delete document.body.dataset.modeExpert;
     }
+  });
+});
+
+// Lot 20 — « Au mieux » reste le choix enfoncé tant qu'aucun sens n'est épinglé ; le sens que le moteur a retenu est
+// publié à côté (`data-retenu` sur la puce « auto »), jamais substitué au choix (le choix = l'ABSENCE d'épingle `orient`).
+describe('Lot 20 — marquerSensDePose : « Au mieux » reste enfoncé et publie le sens retenu', () => {
+  const pressees = () => Array.from(document.querySelectorAll<HTMLElement>('[data-orient]')).filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.dataset.orient);
+  it('aucun sens épinglé ⇒ « auto » enfoncé + data-retenu ; sens épinglé ⇒ lui seul ; retour à « auto »', () => {
+    document.body.innerHTML = '<div><button data-orient="auto"></button><button data-orient="portrait"></button><button data-orient="landscape"></button></div>';
+    try {
+      const auto = document.querySelector<HTMLElement>('[data-orient="auto"]')!;
+      marquerSensDePose(null, 'landscape');
+      expect(pressees()).toEqual(['auto']);
+      expect(auto.dataset.retenu).toBe('landscape');
+      marquerSensDePose('portrait', 'portrait');
+      expect(pressees()).toEqual(['portrait']);
+      marquerSensDePose(null, 'portrait');
+      expect(pressees()).toEqual(['auto']);
+      expect(auto.dataset.retenu).toBe('portrait');
+      marquerSensDePose(null, 'auto');
+      expect(auto.dataset.retenu).toBeUndefined();
+    } finally { document.body.innerHTML = ''; }
   });
 });
 
