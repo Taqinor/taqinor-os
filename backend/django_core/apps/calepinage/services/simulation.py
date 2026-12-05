@@ -1648,7 +1648,8 @@ def simuler_calepinage(calepinage, *, forcer=False, client=None,
             echeance=echeance)
     blocs['validation'] = ecart_vs_pvcalc(serie_reference, contexte, reponse_pvgis, kwc=meta['kwc'],
                                           maintenant=maintenant, sortie=serie_production, cascade=cascade,
-                                          motif_absence=motif_sans_comparaison(fichier, _orientations_identiques(plans_chaine), echeance))
+                                          motif_absence=motif_sans_comparaison(
+                                              fichier, _orientations_identiques(plans_chaine), echeance))
     _ajouter_avertissement(blocs, blocs['validation'].get('avertissement'))
     _franchir(progression, 'validation')
 
