@@ -58,7 +58,7 @@ import { downloadBlob, filenameFromResponse } from '../../../utils/downloadBlob'
 import { ONGLETS } from '../atelier/onglets'
 import { OPTIONS_TELECHARGEMENT } from './telechargement'
 import PanneauDocuments from './PanneauDocuments'
-import EtapeDocuments from './EtapeDocuments'
+import EtapeDocuments, { DocumentsExpert } from './EtapeDocuments'
 import PretAEnvoyer from '../commun/PretAEnvoyer'
 import { cartesGuide } from './cartesGuide'
 
@@ -1253,6 +1253,14 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
     monter()
     await screen.findByTestId('cal-docs-liste')
     expect(document.querySelectorAll('[data-vignette]')).toHaveLength(6) // cinq cartes + la feuille de l'aperçu
+  })
+  it('mode Expert : l’onglet Documents montre aussi « Prêt à envoyer ? », au-dessus du panneau d’origine', async () => {
+    servir()
+    expect(ONGLETS.find((o) => o.cle === 'documents')).toBeTruthy()
+    render(<MemoryRouter><DocumentsExpert calepinageId={1} /></MemoryRouter>)
+    expect(await screen.findByTestId('cal-pret-a-envoyer')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Prêt à envoyer ?' })).toBeTruthy()
+    expect(screen.queryByTestId('cal-docs-liste')).toBeNull() // pas l'écran guidé : le panneau d'origine
   })
   it('PretAEnvoyer `filtre` : seule l’étape demandée, compte compris ; sans `groupes` la présentation d’origine', async () => {
     servir()

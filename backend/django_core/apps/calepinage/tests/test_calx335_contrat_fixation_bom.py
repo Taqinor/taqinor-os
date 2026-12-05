@@ -96,11 +96,20 @@ class ContratFixationBomTest(unittest.TestCase):
                 self.assertTrue(str(ligne['manquant'] or '').strip())
 
     def test_une_ligne_calculee_ne_porte_aucun_manquant(self):
+        # Seule exception : une rangée mixte (base `rangees_*`) garde sa
+        # quantité ET le motif de l'approximation (ACAL569, B-2).
+        approchees = 0
         for ligne in CONTRAT['exemple']['lignes']:
             if ligne['quantite'] is not None:
                 with self.subTest(composant=ligne['composant']):
-                    self.assertIsNone(ligne['manquant'])
                     self.assertGreater(ligne['quantite'], 0)
+                    if ligne['manquant'] is None:
+                        continue
+                    approchees += 1
+                    self.assertIn('rangées en ', ligne['regle'])
+                    self.assertIn('mixte', ligne['manquant'])
+        self.assertEqual(approchees, 1, "L'exemple montre UNE rangée mixte.")
+        self.assertIn('SAUF une ligne calculée', CONTRAT['pourquoi'])
 
     def test_aucune_quantite_de_repli_a_zero(self):
         for etat in ('exemple', 'exemple_vide'):

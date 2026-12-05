@@ -66,6 +66,9 @@ MENTION_TEMPERATURES_REPLI = (
 _ITERATIONS_MAX = 500
 
 _CHAMPS_FENETRE = ("ond_mppt_v_min", "ond_mppt_v_max", "ond_v_max_abs")
+# ACAL811 — le champ à saisir est NOMMÉ (en clair, jamais la clé technique).
+_CHAMPS_FICHE_A_SAISIR = (" : renseignez la tension MPPT minimale ou maximale, "
+                          "ou la tension d'entrée maximale, dans la fiche")
 
 
 def _alerte(code, champ, message):
@@ -388,12 +391,16 @@ def _chaines_pour(variateur, module, nb, temperatures):
     alertes, suivant)`` ; ``suivant`` True ⇒ essayer le variateur suivant."""
     nom = variateur.get("nom") or "variateur"
     if not fiche_saisie(variateur):
-        motif = ("chaîne PV non vérifiable : fiche du variateur %s non saisie"
-                 % nom)
+        # Aucune des trois bornes n'est saisie : elles sont nommées (la fiche
+        # peut exister, seules ses limites de tension sont vides).
+        motif = ("chaîne PV non vérifiable : aucune tension MPPT minimale ni "
+                 "maximale, ni tension d'entrée maximale, saisie sur la fiche "
+                 "du variateur %s" % nom + _CHAMPS_FICHE_A_SAISIR)
         return nb, _chaines_vides(motif), [_alerte(
             "chaine_non_verifiable", "variateur.fiche",
-            "Chaîne PV non vérifiable : la fiche du variateur %s n'est pas "
-            "saisie." % nom)], False
+            "Chaîne PV non vérifiable : aucune borne de tension (MPPT "
+            "minimale, MPPT maximale, entrée maximale) saisie sur la fiche "
+            "du variateur %s%s." % (nom, _CHAMPS_FICHE_A_SAISIR))], False
 
     froid, chaud, source, mention = _temperatures(temperatures)
     onduleur = spec_variateur(variateur)
@@ -485,7 +492,7 @@ def controle_chaine_variateur(variateur, module, serie, paralleles=1,
               "alertes": []}
     spec = spec_module(module)
     if not variateur or not fiche_saisie(variateur):
-        sortie["motif"] = "fiche du variateur non saisie"
+        sortie["motif"] = "fiche du variateur non saisie" + _CHAMPS_FICHE_A_SAISIR
         return sortie
     if spec is None or not serie or serie < 1:
         sortie["motif"] = ("module incomplet (Vmp, Voc, Isc, Imp, Pmax)"

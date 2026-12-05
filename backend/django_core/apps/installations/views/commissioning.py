@@ -241,10 +241,19 @@ class CommissioningRecordViewSet(oa.JsonOnlyMixin, UsageGuardedDestroyMixin,
         bornée à la société du demandeur par ``get_object``."""
         from ..selectors_recette import valeurs_attendues_du_chantier
         record = self.get_object()
+        temperature_c = oa.nombre_requete(request, 'temperature_c')
+        eclairement_w_m2 = oa.nombre_requete(request, 'eclairement_w_m2')
+        # La correction exige les DEUX conditions : un seul paramètre serait
+        # ignoré en silence ; refus 400 qui nomme celui qui manque.
+        if (temperature_c is None) != (eclairement_w_m2 is None):
+            manquant = 'eclairement_w_m2' if eclairement_w_m2 is None else 'temperature_c'
+            raise ValidationError({manquant: (
+                "Paramètre manquant : la correction des valeurs attendues "
+                "exige la température cellule ET l'éclairement ; renseignez "
+                "les deux, ou aucun pour les valeurs STC.")})
         return Response(valeurs_attendues_du_chantier(
-            record.installation,
-            temperature_c=oa.nombre_requete(request, 'temperature_c'),
-            eclairement_w_m2=oa.nombre_requete(request, 'eclairement_w_m2')))
+            record.installation, temperature_c=temperature_c,
+            eclairement_w_m2=eclairement_w_m2))
 
 
 MESSAGE_RECETTE_VERROUILLEE = (

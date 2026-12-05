@@ -33,6 +33,9 @@ ZÉRO CHIFFRE INVENTÉ (D-CALX 7) : une règle non saisie, un paramètre déclar
 mais non saisi (clé présente à ``null``), une grandeur illisible sur le
 document ou un composant de référence non calculé donnent ``quantite: None``
 et un ``manquant`` qui NOMME ce qui manque — jamais une quantité de repli.
+Une ligne CALCULÉE porte ``manquant: None``, sauf sur une base ``rangees_*`` en
+présence d'une rangée mixte : elle garde sa quantité ET le motif de l'approximation
+(ACAL569). Seul ``quantite: None`` dit « non calculée », jamais ``manquant``.
 Un test de surface relit CE fichier et refuse toute constante numérique hors
 0 / 1 / 2 : aucune valeur normative n'y vit.
 
@@ -505,12 +508,19 @@ def _lignes_de_fixation(composants, grandeurs, produits_valides=frozenset()):
             else:
                 valeur_base = valeurs.get(base)
                 motif = motifs.get(base) or (
+                    "Portée entre pieds non saisie (porteeEntrePieds) : les "
+                    "pieds ne sont pas comptés."
+                    if base == 'pieds' else
                     f"Grandeur « {_libelle_base(base)} » illisible sur le "
                     "document.")
             if valeur_base is None:
                 quantite, manquant = None, motif
             else:
                 quantite, manquant = _quantite(composant, regle, valeur_base)
+                if quantite is not None and not base.startswith(PREFIXE_ROLE):
+                    # ACAL569 — grandeur chiffrée mais approchée (rangée
+                    # mixte) : la ligne garde sa quantité ET dit pourquoi.
+                    manquant = motifs.get(base)
             lignes[rang] = _ligne(composant, quantite, manquant)
             calculees.setdefault(composant.role, (quantite, manquant))
         if len(restants) == len(en_attente):
