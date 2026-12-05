@@ -3,7 +3,30 @@
 Historique des points précédents : `etat-archive.md`. Vague 1 (AVIS1-43) mergée sur `main` par PR #1601
 (`48ede4fc3e`), NON déployée.
 
-## REPRENDRE ICI — point du 05/12/2026 ~17:35 UTC (tour 2 clos côté code ; CI en cours ; tour 3 = preuves restantes)
+## REPRENDRE ICI — point du 05/12/2026 ~18:25 UTC (tour 3 plié dans #1617, CI en cours)
+
+- **Consigne de Reda (relayée 18:15 UTC) : UNE seule PR ouverte à la fois pour le L5 visites.** Les lanes poussent des
+  branches, jamais de PR ; une PR par tour, ouverte seulement quand la précédente est mergée ; aucune session lancée
+  qui ouvrirait sa PR.
+- PR #1617 (`dev-visites-l5-t1`), tête `df9894d3fc` : `main` fusionné jusqu'à #1610 (hors ligne iPhone : son vidage
+  remplace celui d'AVIS49, `opsEnAttente` gardé), **35 tâches prouvées et cochées** (5 de plus au tour 3 : AVIS300, 45,
+  46, 51, 58, ajoutées à l'enregistrement `2026-12-05-1c71deff1`), corrections du tour 3 pliées (lanes
+  `avis-t3-serveur` : `checklist[].champs` servi ; `avis-t3-ecran` : qualification 48 px, légende en date française,
+  vue Semaine alignée sur la vue Jour, « Prévue » pour `brouillon`, Vérifier lit le libellé servi). CI en cours.
+  Vert → `gh pr merge 1617 --auto --merge` ; « mergé — à déployer par toi » ; libérer les claims.
+- Branche locale de pli : `dev-visites-l5-t3` dans `elastic-vaughan-cef042` (= tête poussée).
+- **Tour 4 (PR suivante, après le merge)** : reconstruire l'instrument sur la tête, rejouer AVIS53 (libellés servis),
+  AVIS49 (vidage de #1610), AVIS301 (délai dépassé, qualification, jalon, Terminer), AVIS320 (ordre des clés), et les
+  tâches d'autres équipes jamais prouvées : AVIS70 (ce qu'ouvrent les chiffres), AVIS50, AVIS44, AVIS60, AVIS61, AVPH1,
+  AVIS4, AVIS41. Rapport du tour 3 : trace `preuves-T3.md` de l'enregistrement.
+- Suites à planifier (non faites) : `lib/contactLinks.js::waHref` accepte un numéro étranger sans « + » que le serveur
+  refuse (`33612345678`) → la carte offre wa.me, le dialogue dit « Aucun numéro WhatsApp exploitable » ; la carte ne
+  vérifie ni « ne plus contacter » ni le droit `client_pii_voir` (à établir) ; boutons de période du tableau de bord
+  32 px (fichier d'une autre équipe) ; modale d'accueil qui revient à chaque navigation complète ; aucune borne
+  plausible déclarée dans `visite_checklist.py` (AVIS53 : l'avertissement n'a rien à lire) ; plus les suites du point
+  de 17:35.
+
+## Point précédent — 05/12/2026 ~17:35 UTC (tour 2 clos côté code ; CI en cours ; tour 3 = preuves restantes)
 
 - PR #1617 (`dev-visites-l5-t1`), tête poussée `e140d134f9` : tour 1 (≈ 40 tâches), corrections du tour 2, `main`
   fusionné jusqu'à #1611 / #1615, trois enregistrements d'acceptation (`2026-12-05-ac2ad6113`, `-a5714a3ff`,

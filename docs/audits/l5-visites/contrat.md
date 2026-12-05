@@ -67,3 +67,6 @@ En-tête
   fige les 4 dernières clés) ; `photo_precedente.url` passe par la route de la visite courante (AVIS302) ; l'échantillon
   `tableau_de_bord_liste.json` (AVIS70, autre session) suit la clé `ville` de `ligne_resume_visite` (AVIS320) ;
   goldens DOM de ventes régénérés pour la seule classe `text-warning` → `text-warning-text` du Badge (AVIS338).
+- 05/12/2026 (tour 3) — K10 nommé : `checklist[].champs` = `[{code, libelle}]` (AVIS53, libellés des mesures comme déclarés ;
+  `min_plausible` / `max_plausible` seulement si la déclaration en porte, aucune aujourd'hui) sur l'agrégat de la visite et sur
+  `visite_planifier` ; `test_l5_gel.py` inchangé ; `STATUT_VISITE_LABEL.brouillon` se lit « Prévue » (écran seulement).
