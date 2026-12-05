@@ -227,6 +227,49 @@ class SurfacesPlateformeAvis8Tests(TestCase):
         self.assertEqual(self._visites_trouvees(self.etranger),
                          [self.etrangere.id])
 
+    def test_recherche_par_commercial_et_date(self):
+        """VIS-PLAT1 — le nom du commercial terrain et la date prévue saisie
+        en clair retrouvent la visite, toujours bornée à la portée."""
+        from datetime import date
+
+        from apps.visites.models import VisiteTerrain
+
+        VisiteTerrain.objects.filter(pk=self.mienne.pk).update(
+            date_prevue=date(2026, 12, 5))
+        VisiteTerrain.objects.filter(pk=self.sienne.pk).update(
+            date_prevue=date(2026, 12, 5))
+        self.assertEqual(self._visites_trouvees(self.moi, 'avis8-moi'),
+                         [self.mienne.id])
+        # Le nom du collègue ne lui ouvre pas les visites du collègue.
+        self.assertEqual(self._visites_trouvees(self.moi, 'avis8-collegue'), [])
+        for saisie in ('05/12/2026', '5.12.2026', '2026-12-05'):
+            self.assertEqual(self._visites_trouvees(self.moi, saisie),
+                             [self.mienne.id], saisie)
+        self.assertEqual(self._visites_trouvees(self.moi, '06/12/2026'), [])
+        self.assertEqual(self._visites_trouvees(self.etranger, '05/12/2026'), [])
+
+    def test_adresse_reservee_a_client_pii_voir(self):
+        """VIS-PLAT1 — l'adresse du lead est une donnée personnelle : sans
+        ``client_pii_voir`` elle ne sert pas de critère."""
+        from apps.crm.models import Lead
+
+        Lead.objects.filter(pk=self.mienne.lead_id).update(
+            adresse='12 rue des Orangers')
+        self.assertEqual(self._visites_trouvees(self.moi, 'Orangers'), [])
+        self.moi.role.permissions = [*self.moi.role.permissions,
+                                     'client_pii_voir']
+        self.moi.role.save(update_fields=['permissions'])
+        self.assertEqual(self._visites_trouvees(self.moi, 'Orangers'),
+                         [self.mienne.id])
+
+    def test_surfaces_refusees_restent_vides(self):
+        """Pas de chatter propre (le journal d'une visite est celui du LEAD)
+        ni de champs personnalisés (aucun ``custom_data`` sur le modèle)."""
+        from apps.visites.platform import PLATFORM
+
+        self.assertEqual(PLATFORM['record_targets'], [])
+        self.assertEqual(PLATFORM['customfield_models'], [])
+
     def test_tuiles_kpi(self):
         from datetime import timedelta
 
