@@ -253,20 +253,18 @@ class ComportementPublicTests(TestCase):
 
     def _scenarios(self):
         from apps.ventes.models import Devis
-        # Bascule 15 : ``make_devis`` crée des devis ENVOYÉS, datés du jour de
-        # capture (avant le go) ; en base ils restent au niveau 14 (migration
-        # 0165 : seuls les brouillons jamais envoyés montent). Le défaut du
-        # modèle (15) est posé ici à 14 : le golden est celui de ce niveau.
-        _creer = make_devis
+        # Bascule 15 : le golden de ce découpage (digests publics) a été
+        # capturé au niveau 14 ; il est rejoué EXPLICITEMENT à ce niveau (le
+        # défaut du modèle est 15), jamais recapturé ici.
 
-        def make_devis(*args, **kwargs):  # noqa: N802 — masque l'import, même nom
-            devis = _creer(*args, **kwargs)
+        def devis_14(*args, **kwargs):
+            devis = make_devis(*args, **kwargs)
             Devis.objects.filter(pk=devis.pk).update(regles_calcul=14)
             devis.regles_calcul = 14
             return devis
         res = {}
-        devis = make_devis(self.company, self.user, self.client_obj,
-                           'DEV-SPLPV-0001')
+        devis = devis_14(self.company, self.user, self.client_obj,
+                         'DEV-SPLPV-0001')
         lien = self._lien(devis)
         res['data_standard'] = _reponse(self._data(lien))
         lien.refresh_from_db()
@@ -284,12 +282,12 @@ class ComportementPublicTests(TestCase):
         res['data_confiance'] = _reponse(self._data(
             self._lien(devis, 'confiance')))
 
-        devis_layout = make_devis(self.company, self.user, self.client_obj,
-                                  'DEV-SPLPV-0002', roof_layout=sample_layout())
+        devis_layout = devis_14(self.company, self.user, self.client_obj,
+                                'DEV-SPLPV-0002', roof_layout=sample_layout())
         res['data_confiance_calepinage'] = _reponse(self._data(
             self._lien(devis_layout, 'confiance')))
 
-        devis_kit = add_kit_lines(make_devis(
+        devis_kit = add_kit_lines(devis_14(
             self.company, self.user, self.client_obj, 'DEV-SPLPV-0003'))
         res['data_standard_kit'] = _reponse(self._data(self._lien(devis_kit)))
 
