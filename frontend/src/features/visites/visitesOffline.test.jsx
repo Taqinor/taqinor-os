@@ -43,7 +43,8 @@ import {
 } from './visitesOffline'
 import EtatFileVisites from './EtatFileVisites'
 import { CADRAGE_GENERIQUE, cadragePourEmplacement, emplacementSuivantManquant } from './cadragePhoto'
-import { render, screen } from '@testing-library/react'
+import { render, screen, act } from '@testing-library/react'
+import { OfflineBanner } from '../../ui/OfflineState'
 import userEvent from '@testing-library/user-event'
 import {
   OFFLINE_MODULES, Outbox, getModuleOutbox, oublierFilesModules, purgeModuleOutboxes,
@@ -525,6 +526,18 @@ describe('AVIS71 — hors ligne fiable sur iPhone', () => {
     expect(repond.mock.calls[0][0]).toContain(URL_SONDE)
     expect(repond.mock.calls[0][1]).toMatchObject({ cache: 'no-store' })
     expect(await sondeReseau({ fetchImpl: async () => { throw new TypeError('Load failed') } })).toBe(false)
+  })
+
+  it('bandeau général : « Hors ligne » seulement après une vraie requête ratée (jamais sur navigator.onLine seul)', async () => {
+    enLigneNavigateur(false)
+    const reseauPresent = render(<OfflineBanner sonde={async () => true} />)
+    await act(async () => { window.dispatchEvent(new Event('offline')) })
+    expect(screen.queryByText(/Hors ligne/)).toBeNull()
+    reseauPresent.unmount()
+    render(<OfflineBanner sonde={async () => false} />)
+    expect(await screen.findByText(/Hors ligne/)).toBeInTheDocument()
+    await act(async () => { window.dispatchEvent(new Event('online')) })
+    expect(screen.queryByText(/Hors ligne/)).toBeNull()
   })
 
   it('sonde : un délai dépassé vaut « absent »', async () => {
