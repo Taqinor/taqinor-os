@@ -1440,6 +1440,15 @@ describe('R2-16/17 — carte de résultat : production, bande, estimation, pose 
     } finally { e.fin(); s.fin(); autreKwc.fin(); p.fin(); }
   });
 
+  it('lot 17 (ACAL470, D-ACAL-86) — « Production visée » part du chiffre PEINT : servi ÷ panneaux ; sans lui, « estimation » dite', () => {
+    const e = erp(servi()), p = monter({}), f = (n: number) => n.toLocaleString('fr-FR');
+    const lue = (o: typeof e) => { const c = o.opt.etatCarte()!; return { kwhParPanneau: c.kwhParPanneau, tiennent: 40, estimation: c.estimation }; }; // sans le getter du solveur
+    try {
+      expect(lue(e)).toEqual({ kwhParPanneau: 1234.5, tiennent: 40, estimation: false }); // 12 345 kWh/an peints ÷ 10 panneaux
+      expect(phraseCible(cibleDepuisCarte(2469, lue(e), clampNeeded)!)).toBe(`2 panneaux donnent ${f(2469)} kWh/an.`);
+      expect(phraseCible(cibleDepuisCarte(2469, lue(p), clampNeeded)!)).toMatch(/ kWh\/an \(estimation\)\.$/);
+    } finally { e.fin(); p.fin(); }
+  });
   it('T4-X5-005 — après un enregistrement, la production et la part production ÷ consommation changent ENSEMBLE (la part n’est jamais celle d’une estimation d’avant)', () => {
     const e = erp(servi({ production_annuelle_kwh: { valeur: 8619, etat: 'servi' }, couverture_pct: { valeur: 123, etat: 'servi' } }));
     try {
