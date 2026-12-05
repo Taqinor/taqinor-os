@@ -804,6 +804,15 @@ MOTIF_SANS_SEUIL_DESEQUILIBRE = (
     + _reglage_nom('seuil_desequilibre_pct')
     + " » avec sa source dans les réglages du module.")
 
+#: Le motif publié quand le seuil manque ET que le déséquilibre n'est pas
+#: calculable faute de phases saisies — texte de ``exemple_vide`` du contrat.
+MOTIF_SANS_SEUIL_ET_SANS_PHASES = (
+    "le seuil de déséquilibre acceptable n'est pas réglé pour la société, et "
+    "le déséquilibre n'est pas calculable (le nombre de phases du "
+    "branchement n'est pas saisi) : aucun verdict n'est prononcé. Réglez « "
+    + _reglage_nom('seuil_desequilibre_pct')
+    + " » avec sa source dans les réglages du module.")
+
 #: Le motif publié sur un branchement MONOPHASÉ : il n'y a rien à équilibrer.
 MOTIF_RESEAU_MONOPHASE = (
     "Branchement monophasé : pas de déséquilibre entre phases à vérifier")
@@ -983,10 +992,22 @@ def _verdict_desequilibre(desequilibre, seuil, source_seuil, motif):
             statut=STATUT_NON_VERIFIABLE, libelle=MOTIF_RESEAU_MONOPHASE,
             borne=seuil, valeur=None, source='')
     if seuil is None:
+        if desequilibre is None:
+            # Rien à « publier » : on dit ce qui manque à la saisie.
+            libelle = (
+                MOTIF_SANS_SEUIL_ET_SANS_PHASES if motif == MOTIF_SANS_PHASES
+                else "le seuil de déséquilibre acceptable n'est pas réglé "
+                     "pour la société, et le déséquilibre n'est pas "
+                     "calculable (%s) : aucun verdict n'est prononcé. "
+                     "Réglez « %s » avec sa source dans les réglages du "
+                     "module." % (motif.rstrip(' .'),
+                                  _reglage_nom('seuil_desequilibre_pct')))
+        else:
+            libelle = MOTIF_SANS_SEUIL_DESEQUILIBRE
         return VerdictElectrique(
             code=CODE_DESEQUILIBRE, nature=NATURE_FONCTIONNELLE,
             statut=STATUT_NON_VERIFIABLE,
-            libelle=MOTIF_SANS_SEUIL_DESEQUILIBRE,
+            libelle=libelle,
             borne=None, valeur=desequilibre, source='')
     source = 'réglage société — %s, source : %s' % (CLE_SEUIL_DESEQUILIBRE,
                                                     source_seuil)

@@ -76,6 +76,25 @@ import ColonneDocuments from './ColonneDocuments'
    ========================================================================== */
 
 /** La liste des motifs/signalements d'une carte — jamais en tête de panneau. */
+/** Le retour VISIBLE d'une remise : version créée (201) ou « déjà remise »
+    (200 `deja_remise`, même contenu). Jamais de silence après le clic. */
+function retourDeRemise(donnees) {
+  const numero = donnees?.numero
+  const version = numero ? `v${numero}` : 'la dernière version'
+  return donnees?.deja_remise
+    ? `Déjà remise : ce document est identique à ${version}, aucune nouvelle version n'a été créée.`
+    : `Document remis : ${version} est enregistrée.`
+}
+
+function RetourRemise({ retour, code }) {
+  if (!retour) return null
+  return (
+    <p role="status" className="mt-2 text-xs text-foreground" data-testid={`cal-doc-remise-retour-${code}`}>
+      {retour}
+    </p>
+  )
+}
+
 function ErreursSortie({ erreurs }) {
   if (!erreurs?.length) return null
   return (
@@ -242,7 +261,7 @@ function ResultatPost({ resultat }) {
     entrées), Remettre (versionne), Aperçu HTML, DXF, méthode POST. */
 function CarteDocument({
   entree, calepinageId, enCours, onTelecharger, erreurs,
-  langue, onLangue, onRemettre, enRemise, onApercu, onAutreFormat, resultatPost,
+  langue, onLangue, onRemettre, enRemise, onApercu, onAutreFormat, resultatPost, retourRemise,
 }) {
   const estPost = entree.methode === 'POST'
   const langues = entree.langues || []
@@ -339,6 +358,7 @@ function CarteDocument({
       <VersionsDocument versions={entree.versions} code={entree.code} />
       <ResultatPost resultat={resultatPost} />
       <ErreursSortie erreurs={erreurs} />
+      <RetourRemise retour={retourRemise} code={entree.code} />
     </div>
   )
 }
@@ -519,7 +539,7 @@ const SORTIES_REMETTABLES = new Set([
     servie est affichée telle quelle (libellé, format, motif) ; l'`endpoint`
     vient de l'entrée, jamais reconstruit. */
 function SectionSorties({
-  sorties, enCours, enRemise, erreurs, resultatPack, onTelecharger, onRemettre, onApercu,
+  sorties, enCours, enRemise, erreurs, resultatPack, onTelecharger, onRemettre, onApercu, retoursRemise,
 }) {
   const [expert] = useModeExpert()
   if (!sorties?.length) return null
@@ -590,6 +610,7 @@ function SectionSorties({
               )}
               {pack && <ResultatPost resultat={resultatPack} />}
               <ErreursSortie erreurs={erreurs[sortie.code]} />
+              <RetourRemise retour={retoursRemise?.[sortie.code]} code={sortie.code} />
             </div>
           )
         })}
@@ -671,6 +692,7 @@ export default function PanneauDocuments({
   const [langues, setLangues] = useState({})
   const [resultatsPost, setResultatsPost] = useState({})
   const [enRemise, setEnRemise] = useState(null)
+  const [retoursRemise, setRetoursRemise] = useState({})
 
   /** La langue d'une carte : une carte à deux langues suit le choix puis
       `data.langue` ; une carte française seule vaut toujours `fr`. */
@@ -784,9 +806,11 @@ export default function PanneauDocuments({
     const entree = parCode.get(code)
     if (!entree) return
     setErreurs((precedent) => ({ ...precedent, [code]: null }))
+    setRetoursRemise((precedent) => ({ ...precedent, [code]: null }))
     setEnRemise(code)
     try {
-      await calepinageApi.calepinages.remettreDocument(id, { code, langue: langueDe(entree) })
+      const reponse = await calepinageApi.calepinages.remettreDocument(id, { code, langue: langueDe(entree) })
+      setRetoursRemise((precedent) => ({ ...precedent, [code]: retourDeRemise(reponse?.data) }))
       await refetch()
     } catch (erreur) {
       const details = await erreurDeTelechargement(erreur)
@@ -848,9 +872,11 @@ export default function PanneauDocuments({
   async function remettreSortie(sortie) {
     const code = sortie.code
     setErreursSorties((precedent) => ({ ...precedent, [code]: null }))
+    setRetoursRemise((precedent) => ({ ...precedent, [code]: null }))
     setEnRemiseSortie(code)
     try {
-      await calepinageApi.calepinages.remettreDocument(id, { code })
+      const reponse = await calepinageApi.calepinages.remettreDocument(id, { code })
+      setRetoursRemise((precedent) => ({ ...precedent, [code]: retourDeRemise(reponse?.data) }))
       await refetch()
     } catch (erreur) {
       const details = await erreurDeTelechargement(erreur)
@@ -985,6 +1011,7 @@ export default function PanneauDocuments({
           onApercu={() => apercu(entree.code)}
           onAutreFormat={(format) => telechargerAutreFormat(entree.code, format)}
           resultatPost={resultatsPost[entree.code]}
+          retourRemise={retoursRemise[entree.code]}
         />
       ))}
       {/* ACAL228 — la section « Plans et exports » : l'inventaire `sorties/`. */}
@@ -993,6 +1020,7 @@ export default function PanneauDocuments({
         enCours={enCoursSortie}
         enRemise={enRemiseSortie}
         erreurs={erreursSorties}
+        retoursRemise={retoursRemise}
         resultatPack={resultatPack}
         onTelecharger={telechargerSortie}
         onRemettre={remettreSortie}
