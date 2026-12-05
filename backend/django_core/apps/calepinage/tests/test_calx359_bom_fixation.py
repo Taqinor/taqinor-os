@@ -372,7 +372,8 @@ class TablesPoteauxPiedsTest(SimpleTestCase):
 
     def test_sans_surface_ni_portee_les_six_bases_inchangees(self):
         lues = fixation._grandeurs_du_document(layout(deux_rangees_de_cinq(), pose='portrait'))
-        self.assertEqual(lues['manquants'], {})
+        self.assertEqual(set(lues['manquants']), {'pieds'})
+        self.assertIn('Portée entre pieds non saisie sur le(s) pan(s)', lues['manquants']['pieds'])
         self.assertEqual((lues['valeurs']['modules'], lues['valeurs']['jonctions']), (10, 8))
         ligne = fixation._lignes_de_fixation(
             [composant('Pied', 'pied', 'u', {'base': 'pieds'})], lues)[0]

@@ -249,8 +249,6 @@ def _grandeur_pieds(roof_layout, pans):
 
     portees = {str(zone.get('id') or f'PAN-{rang}'): _portee(zone)
                for rang, zone in enumerate(_zones(roof_layout), start=1)}
-    if not any(portees.get(pan['repere']) for pan in pans):
-        return None, None
     total, sans = 0, []
     for pan in pans:
         portee = portees.get(pan['repere'])
@@ -263,9 +261,10 @@ def _grandeur_pieds(roof_layout, pans):
         total += sum(math.ceil(len(segment) / k) + 1
                      for positions in lignes for segment in _segments(positions, pas))
     if sans:
+        # Aussi quand AUCUN pan n'a de portée : le message nomme alors tous les pans.
         return None, ('Portée entre pieds non saisie sur le(s) pan(s) « ' + '», «'.join(sans)
                       + ' » (porteeEntrePieds) : les pieds ne sont pas comptés.')
-    return total, None
+    return (total, None) if pans else (None, None)
 
 
 def _egouts_du_document(roof_layout, pans):
