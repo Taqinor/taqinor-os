@@ -243,6 +243,49 @@ class ReglesCalculTests(SimpleTestCase):
         self.assertFalse(classe_par_role_ouverte(devis(statut='accepte', date_envoi=None, signature=object())))
         self.assertTrue(classe_par_role_ouverte(devis(statut='accepte', date_envoi=coupure, signature=object())))
 
+    def test_d_acal_194_un_devis_signe_garde_le_rendu_sous_lequel_il_a_ete_signe(self):
+        # Critique finale lot 20, A1 — la date de la signature décide, pas sa seule présence.
+        from datetime import datetime, timedelta, timezone
+
+        from apps.ventes.domain.regles_calcul import (
+            RETRAIT_COUPURES_LE, classe_par_role_ouverte, drapeaux_pdf_2611, phrases_pdf_2611_ouvertes,
+            toit_plat_ouvert, visite_avant_signature_ouverte)
+        from zoneinfo import ZoneInfo
+        self.assertEqual(RETRAIT_COUPURES_LE.tzinfo, ZoneInfo('Africa/Casablanca'))
+        self.assertEqual(RETRAIT_COUPURES_LE.replace(tzinfo=None), datetime(2026, 12, 6, 0, 0))
+        envoi_avant = datetime(2026, 11, 20, 9, 0, tzinfo=timezone.utc)
+        envoi_apres = datetime(2026, 12, 5, 9, 0, tzinfo=timezone.utc)
+
+        def devis(signe_le='aucune', date_envoi=envoi_avant):
+            champs = {'regles_calcul': 14, 'statut': 'accepte', 'date_envoi': date_envoi,
+                      'date_creation': envoi_avant, 'mode_installation': 'residentiel'}
+            if signe_le != 'aucune':
+                champs['signature'] = SimpleNamespace(signed_at=signe_le)
+            return SimpleNamespace(**champs)
+        predicats = (phrases_pdf_2611_ouvertes, classe_par_role_ouverte, toit_plat_ouvert,
+                     visite_avant_signature_ouverte)
+        signe_avant = datetime(2026, 11, 21, 9, 0, tzinfo=timezone.utc)
+        signe_apres = datetime(2026, 12, 10, 9, 0, tzinfo=timezone.utc)
+        for predicat in predicats:
+            with self.subTest(predicat=predicat.__name__):
+                # Pas de signature : règle neuve (inchangé).
+                self.assertTrue(predicat(devis()))
+                # Envoyé avant l'ancienne coupure, signé AVANT le retrait : ancien rendu, à l'identique.
+                self.assertFalse(predicat(devis(signe_avant)))
+                self.assertFalse(predicat(devis(RETRAIT_COUPURES_LE - timedelta(seconds=1))))
+                # signed_at absent : traité comme antérieur (rendu inchangé).
+                self.assertFalse(predicat(devis(None)))
+                # Envoyé avant l'ancienne coupure, signé À PARTIR du retrait : le rendu neuf qu'il a signé.
+                self.assertTrue(predicat(devis(signe_apres)))
+                self.assertTrue(predicat(devis(RETRAIT_COUPURES_LE)))
+                # Envoyé après l'ancienne coupure, signé avant le retrait : l'ancienne règle l'ouvrait déjà.
+                self.assertTrue(predicat(devis(signe_avant, date_envoi=envoi_apres)))
+        # Un horodatage naïf est lu à l'heure de Casablanca.
+        self.assertTrue(phrases_pdf_2611_ouvertes(devis(datetime(2026, 12, 6, 0, 0))))
+        self.assertFalse(phrases_pdf_2611_ouvertes(devis(datetime(2026, 12, 5, 23, 59))))
+        self.assertEqual(drapeaux_pdf_2611(devis(signe_apres)), {'phrases_pdf_2611': True})
+        self.assertEqual(drapeaux_pdf_2611(devis(signe_avant)), {})
+
     def test_t4_u1_009_rib_sous_echeancier_nouveaux_rendus_seulement(self):
         # T4-U1-009 / T4-X7-020 — « Devis final » commercial / industriel /
         # agricole : le RIB du profil sous l'échéancier, même coupure que les

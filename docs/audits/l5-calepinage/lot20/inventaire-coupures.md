@@ -27,9 +27,11 @@ devis signé électroniquement. Un devis « accepté » à la main (sans `DevisS
 
 Mécanique retenue pour une coupure retirée (prédicat seul, lecteurs inchangés) :
 `_ouvert_hors_signature_anterieure(devis, niveau, coupure)` = ouvert si l'ancienne règle l'ouvrait, SINON
-ouvert sauf si le devis porte une `DevisSignature`. La requête `devis.signature` ne part que pour un devis
-envoyé avant la coupure. La date ne sert plus qu'à reconnaître un devis signé électroniquement AVANT elle
-(il a signé l'ancien rendu et le garde).
+ouvert sauf si le devis porte une `DevisSignature` dont `signed_at` précède `RETRAIT_COUPURES_LE`
+(06/12/2026 00:00, heure de Casablanca, mise en service du retrait ; `signed_at` absent = antérieure). La
+signature n'est lue que pour un devis envoyé avant la coupure. Un devis envoyé avant la coupure et signé
+avant le retrait a signé l'ancien rendu et le garde ; signé à partir du retrait, il a signé le rendu neuf
+et le garde (critique finale A1).
 
 ## Les 13 coupures
 
