@@ -20,6 +20,7 @@ vi.mock('../../../api/calepinageApi', () => ({
 
 import calepinageApi from '../../../api/calepinageApi'
 import Pourquoi from './Pourquoi'
+import InspecteurBuilder from '../atelier/InspecteurBuilder'
 import { chiffresSansGrandeur, remplirPhrase } from './useExplications'
 
 const REGISTRE = JSON.parse(readFileSync(
@@ -118,5 +119,19 @@ describe('ACAL872 — la bulle', () => {
     servir()
     const { container } = rendre({ cle: 'inconnue.nulle_part' })
     await vi.waitFor(() => expect(container).toBeEmptyDOMElement())
+  })
+
+  it('la carte « Total — toutes les zones » porte un « ? » sur ses quatre lignes', async () => {
+    servir()
+    const { container } = render(createElement(MemoryRouter, null, createElement(InspecteurBuilder)))
+    const cles = ['panels', 'kwc', 'prod', 'savings']
+    const ids = cles.map((c) => `rp9-areas-total-${c}`)
+    const attendues = ['toit.total_panneaux', 'toit.total_puissance', 'toit.total_production', 'toit.total_economies']
+    await vi.waitFor(() => expect(container.querySelectorAll('#rp9-areas-window [data-grandeur]')).toHaveLength(4))
+    ids.forEach((id, i) => {
+      const ligne = container.querySelector(`[id="${id}"]`).parentElement
+      expect(ligne.querySelector('[data-grandeur]')).toHaveAttribute('data-grandeur', attendues[i])
+      expect(REGISTRE.some((e) => e.cle === attendues[i])).toBe(true)
+    })
   })
 })
