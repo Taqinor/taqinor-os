@@ -78,8 +78,9 @@ const VISITE_INCOMPLETE = {
 
 const {
   getVisite, terminerVisite, qualifierVisite, patchVisiteMesures, uploadVisitePhoto,
-  demarrerRouteVisite, arriverVisite, signerVisite, getCompteRenduPdf, updateVisite,
+  demarrerRouteVisite, arriverVisite, signerVisite, getCompteRenduPdf, updateVisite, getMaJournee,
 } = vi.hoisted(() => ({
+  getMaJournee: vi.fn(),
   updateVisite: vi.fn(),
   signerVisite: vi.fn(),
   getCompteRenduPdf: vi.fn(),
@@ -105,6 +106,7 @@ vi.mock('../../api/visitesApi', () => ({
     // VTA11 — l'historique des visites du même lead (panneau en lecture seule
     // monté par le wizard). Liste vide ici : ces cas testent le wizard.
     getVisites: vi.fn(async () => ({ data: [] })),
+    getMaJournee: (...a) => getMaJournee(...a),
     signerVisite: (...a) => signerVisite(...a),
     getCompteRenduPdf: (...a) => getCompteRenduPdf(...a),
     updateVisite: (...a) => updateVisite(...a),
@@ -283,13 +285,13 @@ describe('VisiteWizardPage — VT10', () => {
     expect(input.closest('form')).toHaveAttribute('novalidate')
   })
 
-  it('affiche le panneau client (VT7) avec le lien WhatsApp et sans invention', async () => {
+  it('affiche le panneau client (VT7) : adresse, devis ; le contact vit dans l’en-tête (AVIS324)', async () => {
     withProviders()
     const panneau = await screen.findByTestId('visite-client-devis-panel')
-    expect(panneau).toHaveTextContent('Client Démo')
-    // AVIS22 — l'en-tête porte aussi un bouton rapide WhatsApp : on lit celui du panneau.
-    // AVIS56 — plus de lien wa.me nu : un bouton qui ouvre les messages rédigés.
-    expect(within(panneau).getByRole('button', { name: /whatsapp/i })).toBeInTheDocument()
+    expect(panneau).toHaveTextContent('Quartier Démo, Bouskoura')
+    // AVIS56 — plus de lien wa.me nu : le bouton WhatsApp (messages rédigés) est celui de l'en-tête.
+    expect(within(screen.getByTestId('visite-entete')).getByRole('button', { name: /whatsapp/i })).toBeInTheDocument()
+    expect(within(panneau).queryByRole('button', { name: /whatsapp/i })).not.toBeInTheDocument()
     expect(within(panneau).queryByRole('link', { name: /whatsapp/i })).not.toBeInTheDocument()
   })
 })
@@ -328,7 +330,8 @@ describe('VisiteWizardPage — VISITE-QUALIF', () => {
     expect(terminerVisite).toHaveBeenCalledWith('7', expect.objectContaining({ silencieuxExpiration: true }))
     // Laisse le POST terminer/ (mocké résolu) se résoudre avant la fin du test
     // — sinon la mise à jour d'état arrive après le démontage (act warning).
-    await vi.waitFor(() => expect(toastSuccess).toHaveBeenCalled())
+    // AVIS326 — l'écran de fin remplace le toast de fin.
+    await screen.findByTestId('visite-fin')
   })
 
   it('« Terminer » avec une qualification déjà enregistrée ne déclenche AUCUN rappel', async () => {
@@ -348,7 +351,8 @@ describe('VisiteWizardPage — VISITE-QUALIF', () => {
     await terminerViaVerifier(user)
     expect(toastMessage).not.toHaveBeenCalled()
     expect(terminerVisite).toHaveBeenCalledWith('7', expect.objectContaining({ silencieuxExpiration: true }))
-    await vi.waitFor(() => expect(toastSuccess).toHaveBeenCalled())
+    // AVIS326 — l'écran de fin remplace le toast de fin.
+    await screen.findByTestId('visite-fin')
   })
 
   it('visite non modifiable (validée) : résumé lecture seule, jamais les chips interactives', async () => {
@@ -382,7 +386,7 @@ describe('VisiteWizardPage — AGR422 (gabarit point_eau)', () => {
   it('titre « Visite de relevé du point d’eau », jamais de champ de toit', async () => {
     getVisite.mockResolvedValue({ data: POINT_EAU })
     withProviders()
-    expect(await screen.findByRole('heading', { name: 'Visite de relevé du point d’eau' })).toBeInTheDocument()
+    expect(await screen.findByText('Visite de relevé du point d’eau')).toBeInTheDocument()
     expect(screen.queryByText('Longueur de la zone utile')).not.toBeInTheDocument()
     expect(screen.queryByText('Orientation')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /calage du toit/i })).not.toBeInTheDocument()
@@ -391,8 +395,8 @@ describe('VisiteWizardPage — AGR422 (gabarit point_eau)', () => {
   it('l’ordre des onglets suit le gabarit servi', async () => {
     getVisite.mockResolvedValue({ data: POINT_EAU })
     withProviders()
-    await screen.findByRole('heading', { name: 'Visite de relevé du point d’eau' })
-    const onglets = screen.getAllByRole('tab').map((t) => t.textContent)
+    await screen.findByText('Visite de relevé du point d’eau')
+    const onglets = screen.getAllByRole('tab').map((t) => t.getAttribute('aria-label'))
     expect(onglets).toEqual(POINT_EAU.checklist.map((c) => c.libelle))
   })
 
@@ -439,7 +443,7 @@ describe('VisiteWizardPage — AGR422 (gabarit point_eau)', () => {
     getVisite.mockResolvedValue({ data: POINT_EAU })
     const user = userEvent.setup()
     withProviders()
-    await screen.findByRole('heading', { name: 'Visite de relevé du point d’eau' })
+    await screen.findByText('Visite de relevé du point d’eau')
     for (const categorie of ['pompe_existante', 'electricite', 'site_pv', 'administratif']) {
       const libelle = POINT_EAU.checklist.find((c) => c.categorie === categorie).libelle
       await user.click(screen.getByRole('tab', { name: libelle }))
@@ -500,7 +504,7 @@ describe('VisiteWizardPage — CIQ609 (gabarit ci)', () => {
 
   it('titre « Visite technique — site professionnel », jamais de champ de toit résidentiel', async () => {
     withProviders()
-    expect(await screen.findByRole('heading', { name: 'Visite technique — site professionnel' })).toBeInTheDocument()
+    expect(await screen.findByText('Visite technique — site professionnel')).toBeInTheDocument()
     expect(screen.queryByText('Longueur de la zone utile')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /calage du toit/i })).not.toBeInTheDocument()
   })
@@ -528,8 +532,8 @@ describe('VisiteWizardPage — CIQ609 (gabarit ci)', () => {
 
   it('l’ordre des onglets suit la checklist servie', async () => {
     withProviders()
-    await screen.findByRole('heading', { name: 'Visite technique — site professionnel' })
-    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(CATEGORIES_CI)
+    await screen.findByText('Visite technique — site professionnel')
+    expect(screen.getAllByRole('tab').map((t) => t.getAttribute('aria-label'))).toEqual(CATEGORIES_CI)
   })
 
   it('ajoute une 2e zone de toiture et enregistre les deux, sans arrondir un nombre tapé', async () => {
@@ -652,7 +656,8 @@ describe('VisiteWizardPage — CIQ609 (gabarit ci)', () => {
     withProviders()
     await terminerViaVerifier(user)
     expect(terminerVisite).toHaveBeenCalledWith('7', expect.objectContaining({ silencieuxExpiration: true }))
-    await vi.waitFor(() => expect(toastSuccess).toHaveBeenCalled())
+    // AVIS326 — l'écran de fin remplace le toast de fin.
+    await screen.findByTestId('visite-fin')
   })
 
   it('la complétude vient TOUJOURS du serveur : manquants affichés tels quels', async () => {
@@ -664,7 +669,7 @@ describe('VisiteWizardPage — CIQ609 (gabarit ci)', () => {
 
   it('le décideur « propriétaire tiers » est proposé', async () => {
     withProviders()
-    await screen.findByRole('heading', { name: 'Visite technique — site professionnel' })
+    await screen.findByText('Visite technique — site professionnel')
     expect(screen.getByRole('button', { name: 'Le propriétaire (un tiers) décide' })).toBeInTheDocument()
   })
 })
@@ -709,7 +714,7 @@ describe('VisiteWizardPage — CIQ653 (site commerce)', () => {
 
   it('l’exemple servi se rend avec tous ses champs (aucun champ du contrat oublié)', async () => {
     withProviders()
-    await screen.findByRole('heading', { name: 'Visite technique — site professionnel' })
+    await screen.findByText('Visite technique — site professionnel')
     const form = await screen.findByTestId('visite-mesures-site_commerce')
     for (const champ of MESURES_SCHEMA_CI.site_commerce) {
       if (champ.type === 'list') {
@@ -783,7 +788,8 @@ describe('VisiteWizardPage — CIQ653 (site commerce)', () => {
     withProviders()
     await terminerViaVerifier(user)
     expect(terminerVisite).toHaveBeenCalledWith('7', expect.objectContaining({ silencieuxExpiration: true }))
-    await vi.waitFor(() => expect(toastSuccess).toHaveBeenCalled())
+    // AVIS326 — l'écran de fin remplace le toast de fin.
+    await screen.findByTestId('visite-fin')
   })
 
   it('enregistrer → rouvrir → enregistrer sans toucher = même PATCH', async () => {
@@ -852,8 +858,8 @@ describe('VisiteWizardPage — CIQ661 (supplément MT)', () => {
 
   it('MT servi : les catégories du supplément s’affichent, dans l’ordre servi', async () => {
     withProviders()
-    await screen.findByRole('heading', { name: 'Visite technique — site professionnel' })
-    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual([
+    await screen.findByText('Visite technique — site professionnel')
+    expect(screen.getAllByRole('tab').map((t) => t.getAttribute('aria-label'))).toEqual([
       ...Object.keys(contrat.gabarit_ci), ...CATEGORIES_MT,
     ])
   })
@@ -943,7 +949,8 @@ describe('VisiteWizardPage — CIQ661 (supplément MT)', () => {
     withProviders()
     await terminerViaVerifier(user)
     expect(terminerVisite).toHaveBeenCalledWith('7', expect.objectContaining({ silencieuxExpiration: true }))
-    await vi.waitFor(() => expect(toastSuccess).toHaveBeenCalled())
+    // AVIS326 — l'écran de fin remplace le toast de fin.
+    await screen.findByTestId('visite-fin')
   })
 })
 
@@ -1211,8 +1218,9 @@ describe('VisiteWizardPage — AVIS31 (signature du client + compte rendu PDF)',
     expect(bloc).toHaveTextContent('Une nouvelle signature remplacera la précédente.')
   })
 
-  it('« Compte rendu PDF » (≥ 48 px) demande le PDF de la visite', async () => {
-    getVisite.mockResolvedValue({ data: SANS_SIGNATURE })
+  it('« Compte rendu PDF » (≥ 48 px) demande le PDF de la visite terminée', async () => {
+    // AVIS324 — le bouton n'apparaît qu'une fois la visite terminée.
+    getVisite.mockResolvedValue({ data: { ...SANS_SIGNATURE, statut: 'terminee', modifiable: false } })
     getCompteRenduPdf.mockResolvedValue({ data: new Blob(['%PDF'], { type: 'application/pdf' }) })
     vi.spyOn(window, 'open').mockReturnValue(null)
     URL.createObjectURL = vi.fn(() => 'blob:cr')
@@ -1324,10 +1332,10 @@ describe('VisiteWizardPage — AVIS57 (emplacement photo, un seul avancement, ci
     expect(screen.getByLabelText(/Avancement : \d+\/\d+ photos?/)).toBeInTheDocument()
   })
 
-  it('liens du panneau client ≥ 48 px', async () => {
+  it('liens de contact de l’en-tête ≥ 48 px (le panneau client ne les répète plus : AVIS324)', async () => {
     withProviders()
-    const panneau = await screen.findByTestId('visite-client-devis-panel')
-    within(panneau).getAllByRole('link').forEach((a) => expect(a.className).toContain('min-h-12'))
+    const entete = await screen.findByTestId('visite-entete')
+    within(entete).getAllByRole('link').forEach((a) => expect(a.className).toContain('min-h-12'))
   })
 })
 
@@ -1364,5 +1372,178 @@ describe('VisiteWizardPage — AVIS58 (page Vérifier : signature visible, retou
     expect(ligne).not.toHaveTextContent('Nouveau texte tapé')
     expect(within(ligne).getByText(/Échec/)).toBeInTheDocument()
     expect(within(ligne).getByRole('button', { name: 'Réessayer' })).toBeInTheDocument()
+  })
+})
+
+/* AVIS324 — en-tête de la visite : où j'en suis, un seul jeu de contact, liens. */
+describe('VisiteWizardPage — AVIS324 (en-tête de la visite)', () => {
+  const EXEMPLE = documentContrat('visites', 'visite_terrain').exemple
+  const BROUILLON = { ...EXEMPLE, statut: 'brouillon', en_route_le: null, arrivee_le: null }
+
+  it('brouillon non commencé : « Prévue · 09:30–10:30 », une seule fois', async () => {
+    getVisite.mockResolvedValue({ data: BROUILLON })
+    withProviders()
+    const entete = await screen.findByTestId('visite-entete')
+    expect(within(entete).getAllByText(/Prévue · 09:30–10:30/)).toHaveLength(1)
+    expect(screen.queryByText(/Brouillon/)).not.toBeInTheDocument()
+  })
+
+  it('en route : « En route depuis HH:MM » (agrégat `en_route_le`), une seule fois', async () => {
+    getVisite.mockResolvedValue({ data: { ...BROUILLON, en_route_le: '2026-09-15T12:26:00Z' } })
+    withProviders()
+    await screen.findByTestId('visite-entete')
+    expect(screen.getAllByText(/En route depuis \d{2}:\d{2}/)).toHaveLength(1)
+  })
+
+  it('un SEUL jeu Appeler / Itinéraire / WhatsApp : le bloc contact ne répète ni nom ni liens', async () => {
+    getVisite.mockResolvedValue({ data: EXEMPLE })
+    withProviders()
+    await screen.findByTestId('visite-entete')
+    expect(document.querySelectorAll('a[href^="tel:"]')).toHaveLength(1)
+    expect(screen.getAllByRole('button', { name: 'WhatsApp' })).toHaveLength(1)
+    expect(screen.getAllByRole('link', { name: 'Itinéraire' })).toHaveLength(1)
+    expect(screen.getByTestId('visite-client-devis-panel')).not.toHaveTextContent('Client Démo')
+  })
+
+  it('liens Lead / Fiche client / Devis servis par `liens` ; absents = non affichés', async () => {
+    getVisite.mockResolvedValue({ data: EXEMPLE })
+    withProviders()
+    const liens = await screen.findByTestId('visite-liens')
+    expect(within(liens).getByRole('link', { name: 'Lead' })).toHaveAttribute('href', '/crm/leads/118')
+    expect(within(liens).getByRole('link', { name: 'Fiche client' })).toHaveAttribute('href', '/crm?id=42')
+    expect(within(liens).getByRole('link', { name: 'Devis' })).toBeInTheDocument()
+  })
+
+  it('sans `liens` : aucun bloc de liens', async () => {
+    getVisite.mockResolvedValue({ data: { ...EXEMPLE, liens: undefined } })
+    withProviders()
+    await screen.findByTestId('visite-entete')
+    expect(screen.queryByTestId('visite-liens')).not.toBeInTheDocument()
+  })
+
+  it('même gabarit : client en titre, type en sous-titre (point d’eau)', async () => {
+    getVisite.mockResolvedValue({ data: { ...EXEMPLE, gabarit: 'point_eau' } })
+    withProviders()
+    expect(await screen.findByRole('heading', { name: 'Client Démo' })).toBeInTheDocument()
+    expect(screen.getByText('Visite de relevé du point d’eau')).toBeInTheDocument()
+  })
+
+  it('« Compte rendu PDF » absent sur un brouillon ; calage « Facultatif — … »', async () => {
+    getVisite.mockResolvedValue({ data: BROUILLON })
+    withProviders()
+    await screen.findByTestId('visite-entete')
+    expect(screen.queryByRole('button', { name: 'Compte rendu PDF' })).not.toBeInTheDocument()
+    expect(screen.getByText('Facultatif — aide le bureau d’études à placer les panneaux')).toBeInTheDocument()
+  })
+})
+
+/* AVIS325 — sections : avancement par section, « Section suivante », manquants
+   touchables, « Facultatif », suppression de photo discrète. */
+describe('VisiteWizardPage — AVIS325 (sections de la visite)', () => {
+  it('chaque onglet dit son avancement en texte (« Toiture 8/9 », « Cheminement des câbles ✓ »)', async () => {
+    withProviders()
+    const toiture = await screen.findByRole('tab', { name: 'Toiture' })
+    expect(toiture).toHaveTextContent('Toiture 8/9')
+    expect(screen.getByRole('tab', { name: 'Tableau électrique' })).toHaveTextContent(/Tableau électrique \d+\/\d+/)
+    expect(screen.getByRole('tab', { name: 'Cheminement des câbles' })).toHaveTextContent('Cheminement des câbles ✓')
+  })
+
+  it('« Section suivante : <nom> » ouvre la suivante dans l’ordre servi', async () => {
+    const user = userEvent.setup()
+    withProviders()
+    await screen.findByRole('tab', { name: 'Toiture' })
+    await user.click(screen.getByRole('button', { name: /Section suivante : Tableau électrique/ }))
+    expect(screen.getByRole('tab', { name: 'Tableau électrique' })).toHaveAttribute('aria-selected', 'true')
+  })
+
+  it('un manquant est un bouton qui ouvre sa section', async () => {
+    const user = userEvent.setup()
+    withProviders()
+    const bloc = await screen.findByTestId('visite-manquants')
+    await user.click(within(bloc).getByRole('button', { name: 'Largeur du mur libre (cm)' }))
+    expect(screen.getByRole('tab', { name: 'Emplacement onduleur' })).toHaveAttribute('aria-selected', 'true')
+  })
+
+  it('emplacement non requis : « Facultatif », jamais « Manquant »', async () => {
+    const user = userEvent.setup()
+    withProviders()
+    await screen.findByRole('tab', { name: 'Toiture' })
+    await user.click(screen.getByRole('tab', { name: 'Cheminement des câbles' }))
+    const tuile = screen.getByTestId('visite-slot-cheminement_parcours')
+    expect(within(tuile).getByText('Facultatif')).toBeInTheDocument()
+    expect(within(tuile).queryByText('Manquant')).not.toBeInTheDocument()
+  })
+
+  it('suppression de photo : icône discrète ≥ 48 px, absente en lecture seule, confirmation avec vignette', async () => {
+    const user = userEvent.setup()
+    const { unmount } = withProviders()
+    const croix = await screen.findByRole('button', { name: 'Supprimer la photo toit-1.jpg' })
+    expect(croix.className).toContain('size-12')
+    expect(croix.className).not.toContain('bg-destructive')
+    await user.click(croix)
+    const boite = await screen.findByRole('alertdialog')
+    expect(within(boite).getByRole('img', { name: /Vue générale du toit/ })).toBeInTheDocument()
+    await user.click(within(boite).getByRole('button', { name: 'Garder' }))
+    unmount()
+    getVisite.mockResolvedValue({ data: { ...VISITE_INCOMPLETE, modifiable: false, raison_lecture_seule: 'Visite validée.' } })
+    withProviders()
+    await screen.findByTestId('visite-slot-toiture_vue_generale')
+    expect(screen.queryByRole('button', { name: /Supprimer la photo/ })).not.toBeInTheDocument()
+  })
+})
+
+/* AVIS326 — fin de visite : « Vérifier » relit chaque valeur, écran de fin. */
+describe('VisiteWizardPage — AVIS326 (fin de visite)', () => {
+  const COMPLETE = { ...VISITE_INCOMPLETE, completude: { complet: true, manquants: [] } }
+  const JOURNEE = { data: { date: '2026-09-15', en_retard_count: 0, visites: [
+    { id: 7, lead_nom: 'Client Démo', date_prevue: '2026-09-15', heure_debut: '09:00', statut: 'en_cours' },
+    { id: 9, lead_nom: 'Fatima Tazi', date_prevue: '2026-09-15', heure_debut: '11:00', statut: 'brouillon' },
+  ] } }
+
+  it('page Vérifier : chaque valeur saisie, une par ligne, « — » si vide', async () => {
+    getVisite.mockResolvedValue({ data: COMPLETE })
+    const user = userEvent.setup()
+    withProviders()
+    await user.click(await screen.findByRole('button', { name: /vérifier et terminer/i }))
+    const toiture = await screen.findByTestId('verifier-toiture')
+    expect(toiture).toHaveTextContent('Longueur de la zone utile : 12.5 m')
+    expect(toiture).toHaveTextContent('Pente : 15°')
+    expect(toiture).toHaveTextContent('Orientation : Sud')
+    expect(toiture).toHaveTextContent('Type de couverture : Tuile')
+    expect(screen.getByTestId('verifier-local_onduleur')).toHaveTextContent(/Largeur du mur[^:]* : —/)
+  })
+
+  it('« Terminer » réussi : agrégat relu, écran de fin, visite suivante, lecture seule', async () => {
+    getVisite.mockResolvedValueOnce({ data: COMPLETE })
+      .mockResolvedValue({ data: { ...COMPLETE, statut: 'terminee', modifiable: false } })
+    // Le POST terminer rend un agrégat qui ne dit pas encore `modifiable: false` (cas du constat).
+    terminerVisite.mockResolvedValue({ data: { ...COMPLETE, statut: 'terminee' } })
+    getMaJournee.mockResolvedValue(JOURNEE)
+    const user = userEvent.setup()
+    withProviders()
+    await terminerViaVerifier(user, /terminer sans qualification/i)
+    const fin = await screen.findByTestId('visite-fin')
+    expect(fin).toHaveTextContent('Visite envoyée au bureau d’études')
+    expect(getVisite).toHaveBeenCalledTimes(2)
+    expect(fin).toHaveTextContent('Fatima Tazi · 11:00')
+    expect(screen.queryByRole('button', { name: /enregistrer les mesures/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Supprimer la photo/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Ajouter une photo' })).not.toBeInTheDocument()
+    expect(screen.getByText(/le bureau d’études doit vous renvoyer la visite/)).toBeInTheDocument()
+    await user.click(within(fin).getByRole('button', { name: /Visite suivante/ }))
+    await vi.waitFor(() => expect(getVisite).toHaveBeenLastCalledWith('9'))
+  })
+
+  it('sans visite suivante : « Retour à ma journée »', async () => {
+    getVisite.mockResolvedValueOnce({ data: COMPLETE })
+      .mockResolvedValue({ data: { ...COMPLETE, statut: 'terminee', modifiable: false } })
+    terminerVisite.mockResolvedValue({ data: { ...COMPLETE, statut: 'terminee' } })
+    getMaJournee.mockResolvedValue({ data: { ...JOURNEE.data, visites: [JOURNEE.data.visites[0]] } })
+    const user = userEvent.setup()
+    withProviders()
+    await terminerViaVerifier(user, /terminer sans qualification/i)
+    const fin = await screen.findByTestId('visite-fin')
+    expect(within(fin).getByRole('button', { name: 'Retour à ma journée' })).toBeInTheDocument()
+    expect(within(fin).queryByRole('button', { name: /Visite suivante/ })).not.toBeInTheDocument()
   })
 })
