@@ -1533,9 +1533,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     setStatus,
     updateAreaReadout,
   });
-  const redrawTrace = mapDraw.redrawTrace;
-  const addVertex = mapDraw.addVertex;
-  const geocode = mapDraw.geocode;
+  const { redrawTrace, addVertex, geocode } = mapDraw;
 
   // ═══════════ CALX128 câblage — L'ATELIER AU CLAVIER SUIT L'OUTIL COURANT ═══════════
   // `mapDraw` sert les gestes du mode `trace` et attend que l'hôte (a) lui DISE quel outil
