@@ -398,7 +398,7 @@ describe('ACAL821 — plusieurs pompes sur le même variateur', () => {
     calculer()
     const ligne = await screen.findByTestId('cal-pompage-pompes')
     expect(ligne).toHaveTextContent('À vérifier : mode de marche non saisi')
-    expect(ligne.textContent.match(/mode de marche non saisi/g)).toHaveLength(1)
+    expect(ligne.textContent.split('mode de marche non saisi')).toHaveLength(2)
     cleanup()
     pompage.mockResolvedValue({ data: avecPompes({ verdict: 'non_verifiable', kw_demande: null,
       kw_variateur: null, reserve_kw: null, motif: 'aucun variateur retenu' }) })
