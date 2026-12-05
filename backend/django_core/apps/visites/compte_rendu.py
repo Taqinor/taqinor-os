@@ -24,6 +24,7 @@ from django.utils import timezone
 
 from . import qualification as vocabulaire
 
+from . import annotation as annotation_photo
 from . import selectors, visite_checklist as checklist
 
 logger = logging.getLogger(__name__)
@@ -63,6 +64,31 @@ def _e(valeur):
     return escape(str(valeur if valeur is not None else ''))
 
 
+#: AVIS60 (D-VIS-4) — un montant tapé dans un champ LIBRE (remarque de
+#: mesure, nom, adresse) : un nombre accolé à une devise, dans les deux sens
+#: (« 45 000 DH », « 1.200,50 MAD », « 300€ », « € 300 », « MAD 9000 »).
+_DEVISE = r'(?:DHS?|MAD|dirhams?|EUR|euros?)\b|€'
+# ``\s`` (motif str) couvre déjà les espaces insécables U+00A0 / U+202F.
+_NOMBRE = r"\d(?:[\d\s.,']*\d)?"
+_MONTANT = re.compile(
+    rf'(?:{_NOMBRE}\s*(?:{_DEVISE}))|(?:(?:{_DEVISE})\s*{_NOMBRE})',
+    re.IGNORECASE)
+MONTANT_RETIRE = '(montant retiré)'
+
+
+def _sans_montant(texte):
+    """Le texte libre sans aucun montant : le compte rendu part au client et
+    ne porte AUCUN prix (D-VIS-4), quel que soit ce que le terrain a tapé."""
+    if texte is None:
+        return ''
+    return _MONTANT.sub(MONTANT_RETIRE, str(texte))
+
+
+def _libre(valeur):
+    """Un texte saisi (jamais un libellé du gabarit), échappé et sans montant."""
+    return _e(_sans_montant(valeur))
+
+
 def _data_uri(octets, mime):
     return f'data:{mime};base64,' + base64.b64encode(octets).decode('ascii')
 
@@ -77,9 +103,10 @@ def _mime_image(octets):
     return None
 
 
-def _image(cle, reduire=False):
+def _image(cle, reduire=False, annotation=None):
     """Data URI d'une image stockée, ou ``None`` (absente, illisible) ;
-    ``reduire`` ramène une photo à une vignette JPEG (AVIS36)."""
+    ``reduire`` ramène une photo à une vignette JPEG (AVIS36), sur laquelle
+    est posée l'``annotation`` de la photo (AVIS44 — jamais sur l'original)."""
     from apps.records.storage import fetch_attachment
 
     if not cle:
@@ -91,7 +118,7 @@ def _image(cle, reduire=False):
     if mime not in _MIMES_IMAGE:
         return None
     if reduire:
-        reduit = _vignette(octets)
+        reduit = _vignette(octets, annotation)
         if reduit:
             return _data_uri(reduit, 'image/jpeg')
         # Illisible par Pillow : gardée telle quelle seulement si déjà légère.
@@ -100,9 +127,10 @@ def _image(cle, reduire=False):
     return _data_uri(octets, mime)
 
 
-def _vignette(octets):
+def _vignette(octets, annotation=None):
     """AVIS36 — JPEG ≤ ``LARGEUR_MAX_VIGNETTE_PX`` de large, ou ``None`` si
-    l'image est illisible (l'original, jusqu'à 10 Mo, n'est jamais encodé)."""
+    l'image est illisible (l'original, jusqu'à 10 Mo, n'est jamais encodé).
+    AVIS44 — la couche d'annotation est dessinée sur cette COPIE réduite."""
     from PIL import Image
 
     try:
@@ -112,6 +140,7 @@ def _vignette(octets):
                 hauteur = max(1, round(
                     image.height * LARGEUR_MAX_VIGNETTE_PX / image.width))
                 image = image.resize((LARGEUR_MAX_VIGNETTE_PX, hauteur))
+            image = annotation_photo.dessiner(image, annotation)
             sortie = io.BytesIO()
             image.save(sortie, 'JPEG', quality=70)
             return sortie.getvalue()
@@ -143,8 +172,8 @@ def _valeur_mesure(declaration, valeur):
         return ', '.join(f'{_e(k)} : {_valeur_mesure(None, v)}'
                          for k, v in valeur.items())
     if declaration and declaration.get('nature') == checklist.CHOIX:
-        return _e(str(valeur).replace('_', ' '))
-    return _e(valeur)
+        return _libre(str(valeur).replace('_', ' '))
+    return _libre(valeur)
 
 
 def _section_mesures(visite, mesures):
@@ -166,8 +195,7 @@ def _section_mesures(visite, mesures):
 
 
 def _section_photos(visite, blocs):
-    cles = {m.id: m.attachment.file_key
-            for m in visite.medias.select_related('attachment')}
+    medias = {m.id: m for m in visite.medias.select_related('attachment')}
     parties = []
     total = 0
     for bloc in blocs:
@@ -181,7 +209,10 @@ def _section_photos(visite, blocs):
             for p in photos[-MAX_PHOTOS_PAR_EMPLACEMENT:]:
                 if total >= MAX_PHOTOS_TOTAL:
                     break
-                src = _image(cles.get(p['id']), reduire=True)
+                media = medias.get(p['id'])
+                src = _image(media.attachment.file_key if media else None,
+                             reduire=True,
+                             annotation=media.annotation if media else None)
                 if src:
                     total += 1
                 images.append(src)
@@ -227,8 +258,8 @@ def html_compte_rendu(visite):
     infos = [('Client', client.get('lead_nom')), ('Adresse', adresse),
              ('Date et créneau', _creneau(agregat)),
              ('Technicien', technicien)]
-    tableau = ''.join(f'<tr><td class="k">{_e(k)}</td><td>{_e(v or "—")}</td>'
-                      '</tr>' for k, v in infos)
+    tableau = ''.join(f'<tr><td class="k">{_e(k)}</td>'
+                      f'<td>{_libre(v or "—")}</td></tr>' for k, v in infos)
     signature = ''
     if agregat.get('signature'):
         image = _image(visite.signature_client_key)
@@ -237,7 +268,7 @@ def html_compte_rendu(visite):
         signature = (
             '<h2>Signature du client</h2><div class="signature">'
             + (f'<img src="{image}" alt="Signature">' if image else '')
-            + f'<p>{_e(visite.signature_nom)} — le {_e(signee)}</p></div>')
+            + f'<p>{_libre(visite.signature_nom)} — le {_e(signee)}</p></div>')
     return (
         '<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">'
         f'<title>Compte rendu de visite {visite.pk}</title>'

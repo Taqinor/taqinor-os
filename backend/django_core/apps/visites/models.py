@@ -277,6 +277,13 @@ class VisiteMedia(TenantModel):
         choices=[(PROVENANCE_TERRAIN, 'Terrain'),
                  (PROVENANCE_CLIENT, 'Client (pré-visite)')],
         verbose_name='Provenance de la photo')
+    # AVIS44 — annotation (flèches, cercles, traits, texte) : une COUCHE
+    # vectorielle à part, coordonnées en fractions de l'image (forme validée
+    # par ``annotation.valider``). La pièce jointe d'origine n'est JAMAIS
+    # retouchée ; ``None`` = photo sans annotation.
+    annotation = models.JSONField(
+        null=True, blank=True, default=None,
+        verbose_name='Annotation de la photo')
 
     class Meta:
         # Table PHYSIQUE historique — le move ne déplace AUCUNE donnée.

@@ -172,19 +172,28 @@ function panInchange(z: Record<string, unknown>, rz: Record<string, unknown> | u
     && empreintePose((z.geometry as { panels?: unknown } | undefined)?.panels) === empreintePose((rz.geometry as { panels?: unknown } | undefined)?.panels);
 }
 
+/** ACAL549 (lot 17) — les entrées RACINE qui entrent dans le motif (retrait de rive, zones d'exclusion, seuil d'accès
+ *  solaire) sont-elles celles du document relu ? Sinon aucun pan n'est « inchangé » : son motif lu serait périmé. */
+function racinesInchangees(cible: Record<string, unknown>, relu: Record<string, unknown>): boolean {
+  const seuil = (d: Record<string, unknown>) => (d.optimisation as { seuilAccesSolaire?: unknown } | undefined)?.seuilAccesSolaire ?? null;
+  return JSON.stringify(cible.setbacksM ?? null) === JSON.stringify(relu.setbacksM ?? null)
+    && JSON.stringify(cible.exclusionZones ?? null) === JSON.stringify(relu.exclusionZones ?? null) && seuil(cible) === seuil(relu);
+}
+
 /** À LA SÉRIALISATION — un motif par pan VIDE du dessin ; aucun ⇒ la clé est retirée. ACAL1970 — `relu` (le
  *  document rouvert) : un pan inchangé garde le motif LU ; seul un pan touché dans la session écrit le sien. */
 export function ecrireMotifsDansDocument(layout: unknown, relu?: Record<string, unknown> | null): boolean {
   const cible = layout as Record<string, unknown> | null | undefined;
   if (!cible || typeof cible !== 'object') return false;
   const sortie: Record<string, MotifPanVide> = {};
+  const racines = relu != null && racinesInchangees(cible, relu);
   const lus = (relu?.[CLE_MOTIFS_PANS_VIDES] ?? {}) as Record<string, MotifPanVide>;
   const zonesRelues = new Map((Array.isArray(relu?.zones) ? (relu!.zones as Array<Record<string, unknown>>) : [])
     .map((z) => [z?.id, z]));
   for (const z of Array.isArray(cible.zones) ? (cible.zones as Array<Record<string, unknown>>) : []) {
     const g = (z?.geometry ?? {}) as { count?: number; panels?: unknown[] };
     const garni = Number(g.count) > 0 || (Array.isArray(g.panels) && g.panels.length > 0);
-    const inchange = relu != null && typeof z?.id === 'string' && panInchange(z, zonesRelues.get(z.id));
+    const inchange = racines && relu != null && typeof z?.id === 'string' && panInchange(z, zonesRelues.get(z.id));
     const m = typeof z?.id === 'string' ? (inchange ? lus[z.id] : memoire.get(z.id)) : undefined;
     if (m && (inchange || !garni)) sortie[z.id as string] = JSON.parse(JSON.stringify(m));
   }

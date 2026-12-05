@@ -30,6 +30,7 @@ import {
 } from '../../features/visites/visitesOffline'
 import PageHeader from '../../components/layout/PageHeader'
 import CameraCapture from '../../features/pwa/CameraCapture'
+import { cadragePourEmplacement, emplacementSuivantManquant } from '../../features/visites/cadragePhoto'
 import {
   Button, Card, Spinner, Badge, ChecklistProgress, Label, Textarea,
   Tabs, TabsList, TabsTrigger, TabsContent,
@@ -46,27 +47,34 @@ import VisiteHistoriquePanel from './VisiteHistoriquePanel'
 import VisiteQualificationForm from './VisiteQualificationForm'
 import SignatureClientBloc from './SignatureClientBloc'
 import PreVisitePanel from './PreVisitePanel'
+import { PhotoAnnotee, PhotoAnnotationEditeur } from './PhotoAnnotation'
 import { openPdfBlob, openPdfInGesture } from '../../utils/pdfBlob'
 import { frenchError } from '../../lib/frenchError'
 
 // Une tuile photo — état/motif/guide TOUJOURS tels que renvoyés par le
 // serveur, jamais reformulés ici (RÈGLE fondateur : erreurs/motifs = texte
 // serveur exact).
-function SlotTile({ visiteId, slot, onChanged }) {
-  const [ouvert, setOuvert] = useState(false)
+// AVPH1 — `ouvert`/`setOuvert` tenus par la page (passage automatique à
+// l'emplacement suivant manquant) ; `suivant` = son libellé ou `null`.
+function SlotTile({
+  visiteId, slot, onChanged, ouvert, setOuvert, suivant, onSuivante, lectureSeule = false,
+}) {
+  // AVIS44 — photo ouverte dans l'éditeur d'annotation (couche à part).
+  const [annotee, setAnnotee] = useState(null)
   // AVIS21 — un état PAR PHOTO prise dans cette tuile (texte + icône) :
   // `{cle, etat, clientOpId, file, geo}` ; jamais un chargeur bloquant — on
   // peut reprendre une photo pendant que la précédente part.
   const [envois, setEnvois] = useState([])
   const compteur = useRef(0)
   const { confirmDelete } = useConfirmDialog()
-  // AVIS24 — calque « avant » : dernière photo servie de l'emplacement, et
-  // seulement quand la caméra en direct existe sur l'appareil.
+  // AVIS24 / AVIS61 — calque « avant » : la photo du MÊME emplacement à la visite
+  // précédente du lead (servie par l'agrégat), et seulement quand la caméra
+  // en direct existe sur l'appareil. Aucune visite précédente ⇒ aucun calque.
   const [calqueVisible, setCalqueVisible] = useState(true)
-  const derniere = slot.photos.length ? slot.photos[slot.photos.length - 1] : null
+  const precedente = slot.photo_precedente ?? null
   const cameraDirecte = typeof navigator !== 'undefined'
     && typeof navigator.mediaDevices?.getUserMedia === 'function'
-  const calque = derniere?.url && cameraDirecte ? derniere : null
+  const calque = precedente?.url && cameraDirecte ? precedente : null
 
   const majEnvoi = (cle, patch) => setEnvois((liste) => liste.map(
     (e) => (e.cle === cle ? { ...e, ...patch } : e)))
@@ -148,13 +156,22 @@ function SlotTile({ visiteId, slot, onChanged }) {
         <div className="mt-2 flex flex-wrap gap-2" aria-label={`Photos — ${slot.libelle}`}>
           {slot.photos.map((p) => (
             <div key={p.id} className="relative">
-              <img
-                src={p.url} alt={p.provenance === 'client' ? `Photo du client — ${p.filename}` : p.filename}
-                className="size-16 rounded-md border border-border object-cover"
-              />
+              {/* AVIS44 — toucher la vignette ouvre l'annotation ; la vignette
+                  garde le cadrage de la photo pour que la couche tombe juste. */}
+              <button
+                type="button"
+                aria-label={lectureSeule ? `Voir la photo ${p.filename}` : `Annoter la photo ${p.filename}`}
+                className="block min-h-16 min-w-12 rounded-md"
+                onClick={() => setAnnotee(p)}
+              >
+                <PhotoAnnotee
+                  photo={p}
+                  className="h-16 w-auto max-w-32 rounded-md border border-border"
+                />
+              </button>
               {/* AVIS150 — envoyée par le client (pré-visite) : ne remplit pas l'emplacement. */}
               {p.provenance === 'client' && (
-                <span className="absolute inset-x-0 bottom-0 rounded-b-md bg-foreground/75 text-center text-[10px] text-background">
+                <span className="pointer-events-none absolute inset-x-0 bottom-0 rounded-b-md bg-foreground/75 text-center text-[10px] text-background">
                   Client
                 </span>
               )}
@@ -169,6 +186,23 @@ function SlotTile({ visiteId, slot, onChanged }) {
             </div>
           ))}
         </div>
+      )}
+
+      {slot.photos.length > 0 && !lectureSeule && (
+        <p className="mt-1 text-xs text-muted-foreground">
+          Touchez une photo pour l’annoter (flèche, cercle, trait, texte).
+        </p>
+      )}
+
+      {annotee && (
+        <PhotoAnnotationEditeur
+          visiteId={visiteId}
+          photo={annotee}
+          titre={slot.libelle}
+          lectureSeule={lectureSeule}
+          onFermer={() => setAnnotee(null)}
+          onEnregistre={() => { setAnnotee(null); onChanged() }}
+        />
       )}
 
       {envois.length > 0 && (
@@ -188,18 +222,21 @@ function SlotTile({ visiteId, slot, onChanged }) {
 
       {ouvert ? (
         <div className="mt-2">
-          {/* AVIS24 — photo avant / après : la DERNIÈRE photo de l'emplacement
-              en calque transparent au-dessus du flux caméra (même cadrage).
-              L'agrégat ne sert pas les photos d'une visite précédente du lead :
-              on n'en invente aucune, on prend celle de l'emplacement. Calque
-              seulement avec la caméra en direct (le repli fichier n'a pas de
-              flux à recouvrir), jamais cliquable, masquable. */}
+          {/* AVIS24 / AVIS61 — photo avant / après : la photo du même emplacement à la
+              visite PRÉCÉDENTE du lead (`slot.photo_precedente`) en calque
+              transparent au-dessus du flux caméra (même cadrage) ; jamais une
+              photo de la visite en cours. Calque seulement avec la caméra en
+              direct (le repli fichier n'a pas de flux à recouvrir), jamais
+              cliquable, masquable. */}
           <div className="relative">
             <CameraCapture
               multiple
               filename={`${slot.code}.jpg`}
               onCapture={capturer}
               onClose={() => setOuvert(false)}
+              cadrage={cadragePourEmplacement(slot.code)}
+              suivant={suivant}
+              onSuivante={onSuivante}
             />
             {calque && calqueVisible && (
               <img
@@ -246,6 +283,8 @@ export default function VisiteWizardPage() {
   const [jalonsLocaux, setJalonsLocaux] = useState({})
   const [jalonEnVol, setJalonEnVol] = useState(false)
   const [categorieActive, setCategorieActive] = useState(null)
+  // AVPH1 — emplacement photo dont la caméra est ouverte (un seul à la fois).
+  const [slotOuvert, setSlotOuvert] = useState(null)
   // ACVI55 — saisie locale : un rechargement (photo, mesures) ne l'écrase pas.
   const [retour, setRetour] = useState(null)
   // AERR107 — une RELECTURE ratée (visite déjà là) n'est qu'un avis : l'écran
@@ -321,6 +360,18 @@ export default function VisiteWizardPage() {
     } finally {
       setJalonEnVol(false)
     }
+  }
+
+  // AVPH1 — « Suivante » de la caméra : ouvre l'emplacement suivant manquant
+  // (onglet compris) et l'amène à l'écran ; aucun ⇒ la caméra se ferme.
+  const ouvrirEmplacement = (prochain) => {
+    if (!prochain) { setSlotOuvert(null); return }
+    setCategorieActive(prochain.categorie)
+    setSlotOuvert(prochain.code)
+    window.requestAnimationFrame?.(() => {
+      document.querySelector(`[data-testid="visite-slot-${prochain.code}"]`)
+        ?.scrollIntoView?.({ block: 'start' })
+    })
   }
 
   // AVIS22 — « Modifier » de la page Vérifier : retour sur la section visée.
@@ -576,9 +627,19 @@ export default function VisiteWizardPage() {
             // ACVI57 — monté même inactif (patron VX105) : la saisie non enregistrée
             // survit au changement d'onglet.
             <TabsContent key={c.categorie} value={c.categorie} forceMount hidden={categorieActive !== c.categorie} className="space-y-3 pt-3">
-              {c.slots.map((slot) => (
-                <SlotTile key={slot.code} visiteId={id} slot={slot} onChanged={recharger} />
-              ))}
+              {c.slots.map((slot) => {
+                const prochain = emplacementSuivantManquant(categories, slot.code)
+                return (
+                  <SlotTile
+                    key={slot.code} visiteId={id} slot={slot} onChanged={recharger}
+                    ouvert={slotOuvert === slot.code}
+                    setOuvert={(v) => setSlotOuvert(v ? slot.code : null)}
+                    suivant={prochain?.libelle ?? null}
+                    onSuivante={() => ouvrirEmplacement(prochain)}
+                    lectureSeule={lectureSeule}
+                  />
+                )
+              })}
               <VisiteMesuresForm
                 visiteId={id}
                 categorie={c.categorie}

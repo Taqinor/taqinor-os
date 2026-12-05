@@ -251,7 +251,7 @@ describe('ToitureDesign — mode devis (PV20)', () => {
 
         // On retire 3 panneaux : la sérialisation change.
         fireEvent.pointerDown(document.body) // ACAL1661 — une vraie retouche suit un geste de l'utilisateur
-        serializeLayout.mockReturnValue({ ...LAYOUT, result: { panels: 9 } })
+        serializeLayout.mockReturnValue({ ...LAYOUT, zones: [{ id: 'z1', neededAuto: false, neededPanels: 9 }] })
         await waitFor(() => expect(beforeunloadArme()).toBe(true), { timeout: 5000 })
 
         confirmMock.mockResolvedValueOnce(false)
@@ -276,13 +276,13 @@ describe('ToitureDesign — mode devis (PV20)', () => {
       await screen.findByTestId('cal-retour-liste')
       await waitFor(() => expect(serializeLayout).toHaveBeenCalled())
       // La pose se recalcule d'elle-même après l'ouverture : plus de deux sondages (1,5 s) sans geste, rien d'armé.
-      serializeLayout.mockReturnValue({ ...LAYOUT, result: { panels: 9 } })
+      serializeLayout.mockReturnValue({ ...LAYOUT, zones: [{ id: 'z1', neededAuto: false, neededPanels: 9 }] })
       await new Promise((r) => { setTimeout(r, 3300) })
       expect(beforeunloadArme()).toBe(false)
       // Le geste fige la référence d'avant lui ; la retouche qui le suit se voit.
       fireEvent.keyDown(document.body, { key: 'a' })
       expect(beforeunloadArme()).toBe(false)
-      serializeLayout.mockReturnValue({ ...LAYOUT, result: { panels: 12 } })
+      serializeLayout.mockReturnValue({ ...LAYOUT, zones: [{ id: 'z1', neededAuto: false, neededPanels: 12 }] })
       await waitFor(() => expect(beforeunloadArme()).toBe(true), { timeout: 5000 })
     }, 20000)
 
@@ -317,7 +317,7 @@ describe('ToitureDesign — mode devis (PV20)', () => {
         rendreDevis(DEVIS_ID)
         const fermer = await screen.findByTestId('cal-retour-liste') // Coque (22/11) : « ‹ Devis » du bandeau referme l'atelier
         await waitFor(() => expect(serializeLayout).toHaveBeenCalled())
-        const modifie = { ...LAYOUT, result: { panels: CTX_CAL.cible.panneaux } }
+        const modifie = { ...LAYOUT, zones: [{ id: 'z1', neededAuto: false, neededPanels: CTX_CAL.cible.panneaux }] }
         fireEvent.pointerDown(document.body) // ACAL1661 — idem
         serializeLayout.mockReturnValue(modifie)
         await waitFor(() => expect(beforeunloadArme()).toBe(true), { timeout: 5000 })

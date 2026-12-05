@@ -13,7 +13,7 @@ class Migration(migrations.Migration):
     dependencies = [
         ('authentication', '0030_aud704_identite_employeur'),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
-        ('visites', '0014_avis41_reprise_heure_rdv'),
+        ('visites', '0015_visitemedia_annotation'),
     ]
 
     operations = [

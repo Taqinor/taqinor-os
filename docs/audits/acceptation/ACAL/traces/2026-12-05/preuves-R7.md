@@ -1,0 +1,25 @@
+# Preuves R7 — 2026-12-05 (pile de revue, compte anon_admin, 1440 x 900, clair)
+Captures et .out : C:/dev/taqinor-pile-revue/tmp/preuves/R7/
+
+| id | verdict | clauses vues (texte lu) | capture / .out |
+|---|---|---|---|
+| ACAL1295 | PROUVEE (deux cartes + sens) | Deux cartes « selon la facture » / « maximum » ; clic carte facture : tête « 6 panneaux · 4,26 kWc », carte 1 active ; clic max depuis 6 : « 16 panneaux · 11,36 kWc », carte 2 active ; boutons Portrait / Paysage / Au mieux : un seul actif à la fois, bascule vue | a1295_0..5*.png, a1295c_2_max_depuis_6.png ; a1295.out, a1295b.out, a1295c.out |
+| ACAL1296 | NON JOUABLE | Cas « panneaux posés sous le seuil » introuvable : calepinage 1 = 16 panneaux sans ombre ; copies de 53 avec seuil dossier 0,99 : l'optimiseur retire les emplacements ombrés au chargement, l'alerte « Retirer ces N panneaux / Garder » n'apparaît jamais (a1296_414_0_alerte.png). Il faut un dossier avec pose manuelle sur emplacements ombrés ou un seuil société servi par l'API (calepinage/parametres/ n'en sert pas) | a1296_414_0_alerte.png ; a1296_415_*.out |
+| ACAL1297 | PROUVEE | Pastille cal-sur-carte-resume « Panneaux 16 / Puissance 11,36 kWc » + explication (conception du lead 4,26 kWc vs pose 11,36) ; lecteur cal-carte-soleil : légende « Ombragé → Plein soleil », heure 12 h, bascule Hiver (20 décembre) / Été (20 juin), curseur d'heure change (11) | a1297_0.png, a1297_1_ete.png, a1297_3_lecture.png ; a1297.out |
+| ACAL1298 | NON-JOUEE (verdict FIDÈLE) | Écran Panneaux ouvert et comparé à maquette_Panneaux.png, mais l'alerte d'ombre (1296) n'a pas pu être vue : assemblage incomplet. Aucun verdict FIDÈLE rendu | maquette_Panneaux.png, o2_panneaux.png |
+| ACAL1299 | PROUVEE en partie (DEFAUT possible : persistance) | Carte Électrique : chaînes colorées (bleu rangées 1-2, orange 3-4), pastilles « Chaîne 1 / Chaîne 2 », légende « Chaîne 1 · entrée 1 / Chaîne 2 · entrée 2 ». « Raccorder automatiquement » cliqué : aucun changement visible, rien relu côté serveur (le layout serveur reste identique avant/après, 0 clé d'affectation) ; « Modifier une chaîne » ouvre l'onglet Affectation des chaînes (puces de modules colorées par chaîne). Persistance après rechargement non prouvée | a1299_1_auto.png, a1299_2_modifier.png ; b1.out |
+| ACAL1300 | NON-JOUEE (verdict FIDÈLE non rendu) | Observé : ordre = « Prêt à envoyer ? » (2 points à régler) puis Onduleur (carte « Onduleur hybride … 10 kW · 2 entrées · proposé pour 16 panneaux »), Comparer, Batterie « Aucune », « Contrôles · 7 bons sur 10 » repliés, carte Schéma électrique + « Voir » (ouvre le Schéma unifilaire avec légende des chaînes), « Réglages avancés ». Écarts probables vs maquette : Prêt à envoyer en tête, seuls les contrôles en échec listés. Comparaison ligne à ligne avec maquette_Electrique.png non terminée | a1300_1_controles.png, a1300_2_voir_schema.png, maquette_Electrique.png ; a1300.out |
+| ACAL935 | NON-JOUEE | Il faut un calepinage de 8 modules SANS équipement. Ma copie (16 modules + onduleur) : « Générer le devis » du bandeau ouvre l'étape Documents « Prêt à envoyer ? 14 contrôles sur 17 sont bons. 3 points à régler » et non un cadre « À compléter : N points ». Cas non reproduit | a935_1_devis.png ; b1.out |
+| ACAL619 | PROUVEE en partie | 12 modules affectés à la chaîne 3 (Chaîne 3 / MPPT 1 / Onduleur 1, « Affecter la sélection »). Texte lu dans le retour : « Chaîne 3 : 12 modules — Voc à froid 610 V / 800 V, Vmp à chaud 422 V ≥ démarrage 160 V » (tension de la chaîne affichée). La capture ne montre que le formulaire rempli (le retour est sous le pli) ; le tableau « Tension par temps froid » du Verdict n'a PAS été vu | a619_2_bulle.png ; b3.out |
+| ACAL642 | NON-JOUEE | Besoin d'un pan 2 x 10 (U) ; aucune copie construite, aucun pan 2 x 10 trouvé à l'écran | — |
+
+## Autres observations
+- Possible perte de données : à l'entrée dans l'étape Panneaux, la pose a été silencieusement remplacée par le nombre recommandé (cal 411 : 16 -> 6 ; cal 414 : 19 -> 6), non reproduit sur 412 et 415 (o2_panneaux.png, o4_b.png, a1296_414_0_alerte.png).
+- Le lecteur de soleil propose l'année 2028 (« 2028-12-20 ») alors que nous sommes en 2026 (a1297.out).
+- Carte Électrique en 2D : l'étiquette « Chaîne 2 » recouvre des modules de la carte (a1299_1_auto.png).
+- Un bandeau « Brouillon d'un autre poste » persiste sur mes copies, créé par mes propres écritures (a1300_1_controles.png).
+- Une erreur console 403 « Failed to load resource » à chaque ouverture de calepinage (b1.out).
+- « Raccorder automatiquement » sans retour visible (aucun message de confirmation) : l'utilisateur ne sait pas si l'action a eu lieu.
+
+## Objets créés (pile de revue)
+Leads 1684-1688 (+ leads de l'essai rep.mjs échoué) ; calepinages 411, 412, 413 (copies de 1), 414, 415 (copies de 53) ; seuil dossier 0,99 écrit sur 414 et 415, pose manuelle sur 414 ; brouillons serveur sur 411, 412 ; duplicatas « R7 rep0..3 » probables. Rien écrit au catalogue ni aux réglages société ; aucun devis envoyé.

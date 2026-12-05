@@ -20,6 +20,7 @@ vi.mock('../../../api/calepinageApi', () => ({
 
 import calepinageApi from '../../../api/calepinageApi'
 import Pourquoi from './Pourquoi'
+import InspecteurBuilder from '../atelier/InspecteurBuilder'
 import { chiffresSansGrandeur, remplirPhrase } from './useExplications'
 
 const REGISTRE = JSON.parse(readFileSync(
@@ -108,6 +109,15 @@ describe('ACAL872 — la bulle', () => {
     expect(avec).toMatch(/9\s?000 kWh\./)
   })
 
+  it('Lot 18 — aucune phrase du registre ne colle une unité à « valeur non publiée » (kVA, mm², °C, m, heures, jours…)', () => {
+    // Les unités qui suivent un trou dans le registre (relevées par script le 05/12/2026).
+    const collee = /valeur non publiée (?:kWh|kWc|kW|kVA|m³\/h|mm²|m|°C|ans|heures|jours|%)(?![\p{L}\d])/u
+    expect(REGISTRE.map((e) => remplirPhrase(e, {})).filter((p) => collee.test(p))).toEqual([])
+    const kva = { phrase: 'Le compteur est de {p} kVA.', valeurs: { p: 'compteur.kva' } }
+    expect(remplirPhrase(kva, { compteur: { kva: 12 } })).toBe('Le compteur est de 12 kVA.')
+    expect(remplirPhrase({ phrase: 'Il y a {n} mois.', valeurs: { n: 'n' } }, { n: 3 })).toBe('Il y a 3 mois.')
+  })
+
   it('la phrase de l’horizon dit l’horizon du devis (ACAL1742)', () => {
     const entree = REGISTRE.find((e) => e.cle === 'economie.horizon')
     expect(remplirPhrase(entree, { horizon_ans: 25 })).toContain('sur le devis, 25 ans :')
@@ -118,5 +128,19 @@ describe('ACAL872 — la bulle', () => {
     servir()
     const { container } = rendre({ cle: 'inconnue.nulle_part' })
     await vi.waitFor(() => expect(container).toBeEmptyDOMElement())
+  })
+
+  it('la carte « Total — toutes les zones » porte un « ? » sur ses quatre lignes', async () => {
+    servir()
+    const { container } = render(createElement(MemoryRouter, null, createElement(InspecteurBuilder)))
+    const cles = ['panels', 'kwc', 'prod', 'savings']
+    const ids = cles.map((c) => `rp9-areas-total-${c}`)
+    const attendues = ['toit.total_panneaux', 'toit.total_puissance', 'toit.total_production', 'toit.total_economies']
+    await vi.waitFor(() => expect(container.querySelectorAll('#rp9-areas-window [data-grandeur]')).toHaveLength(4))
+    ids.forEach((id, i) => {
+      const ligne = container.querySelector(`[id="${id}"]`).parentElement
+      expect(ligne.querySelector('[data-grandeur]')).toHaveAttribute('data-grandeur', attendues[i])
+      expect(REGISTRE.some((e) => e.cle === attendues[i])).toBe(true)
+    })
   })
 })

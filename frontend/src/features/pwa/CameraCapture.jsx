@@ -24,6 +24,16 @@
 // utilisateur, navigateur sans getUserMedia), le composant rend désormais un
 // VRAI `<input type=file accept=image/* capture=environment>` (appareil photo
 // natif du mobile ou galerie) qui alimente le MÊME `onCapture(file, geo)`.
+//
+// AVPH1 (L5 Visites — photos floues, sombres, illisibles = retour sur site) :
+//   - `cadrage` : exemple de cadrage écrit DANS la vue caméra ;
+//   - après la prise, contrôle LOCAL du flou (variance du laplacien sur une
+//     version réduite) et de l'obscurité (luminance moyenne) : il PROPOSE
+//     « Reprendre », il ne bloque jamais (`qualitePhoto.js`) ;
+//   - aperçu immédiat « Reprendre » / « Suivante » : `onSuivante` (fourni par
+//     le parent) garde la photo puis passe à l'emplacement suivant manquant ;
+//   - prise à la définition utile : flux demandé en haute définition, image
+//     bornée à PHOTO_GRAND_COTE_MAX (≥ 2000 px gardés quand le capteur les a).
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Camera, RefreshCw, Check, X, ImagePlus } from 'lucide-react'
 import { Button } from '../../ui'
@@ -31,6 +41,9 @@ import { hapticTap } from '../../lib/haptics'
 import useWakeLock from '../../hooks/useWakeLock'
 import { attacherFlux } from './flux'
 import { RepliNonSupporte } from './RepliNonSupporte'
+import {
+  PHOTO_GRAND_COTE_MAX, analyserSource, messageQualite, tailleCapture,
+} from './qualitePhoto'
 
 function cameraCaptureSupported() {
   return (
@@ -103,6 +116,13 @@ export default function CameraCapture({
   className = '',
   // NTMOB11 — capture multi-photos avec pellicule (voir en-tête de fichier).
   multiple = false,
+  // AVPH1 — exemple de cadrage montré sur le flux (texte court).
+  cadrage = null,
+  // AVPH1 — passage à l'emplacement suivant : `onSuivante()` est appelé APRÈS
+  // `onCapture` ; `suivant` = libellé de l'emplacement suivant manquant, ou
+  // `null` quand il n'en reste aucun (le bouton dit alors « Terminer »).
+  onSuivante = null,
+  suivant = null,
 }) {
   const [supported] = useState(cameraCaptureSupported)
   const [active, setActive] = useState(false)
@@ -110,6 +130,8 @@ export default function CameraCapture({
   // NTMOB29 — écran maintenu allumé tant que la caméra est ouverte.
   useWakeLock(active)
   const [preview, setPreview] = useState(null) // dataURL de l'aperçu figé
+  // AVPH1 — verdict local `{sombre, floue}` de l'aperçu (jamais bloquant).
+  const [qualite, setQualite] = useState(null)
   // NTMOB11 — miniatures LOCALES des photos déjà validées cette session
   // (mode `multiple` uniquement) ; jamais relu du serveur, purement visuel.
   const [shots, setShots] = useState([])
@@ -132,11 +154,18 @@ export default function CameraCapture({
 
   const start = useCallback(async () => {
     if (!supported) { setError('indisponible'); return }
-    setError(null); setPreview(null); blobRef.current = null
+    setError(null); setPreview(null); setQualite(null); blobRef.current = null
     stoppedRef.current = false
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: 'environment' } },
+        // AVPH1 — haute définition DEMANDÉE (`ideal` : jamais un échec si
+        // l'appareil ne l'a pas) ; sans cela beaucoup de navigateurs
+        // livrent 640×480, illisible pour une plaque de compteur.
+        video: {
+          facingMode: { ideal: 'environment' },
+          width: { ideal: 4032 },
+          height: { ideal: 3024 },
+        },
         audio: false,
       })
       if (stoppedRef.current) { stream.getTracks().forEach((t) => t.stop()); return }
@@ -154,10 +183,12 @@ export default function CameraCapture({
     const video = videoRef.current
     if (!video || !video.videoWidth) return
     const canvas = document.createElement('canvas')
-    canvas.width = video.videoWidth
-    canvas.height = video.videoHeight
+    const { width, height } = tailleCapture(video.videoWidth, video.videoHeight, PHOTO_GRAND_COTE_MAX)
+    canvas.width = width
+    canvas.height = height
     const ctx = canvas.getContext('2d')
     ctx.drawImage(video, 0, 0, canvas.width, canvas.height)
+    setQualite(analyserSource(canvas, width, height))
     setPreview(canvas.toDataURL('image/jpeg', quality))
     canvas.toBlob((blob) => { blobRef.current = blob }, 'image/jpeg', quality)
     // On fige : coupe le flux caméra tant que l'utilisateur décide.
@@ -165,7 +196,9 @@ export default function CameraCapture({
   }, [quality, stopStream])
 
   // Reprend une nouvelle photo (relance le flux).
-  const retake = useCallback(() => { setPreview(null); blobRef.current = null; start() }, [start])
+  const retake = useCallback(() => {
+    setPreview(null); setQualite(null); blobRef.current = null; start()
+  }, [start])
 
   // Nom de fichier unique par prise (mode `multiple` : la valeur par défaut
   // partagée collisionnerait sinon entre plusieurs photos de la même étape).
@@ -177,16 +210,35 @@ export default function CameraCapture({
     return `${base}-${n + 1}${ext}`
   }, [filename, multiple])
 
+  // Libère les URLs objet des miniatures de la pellicule (mode `multiple`).
+  const releaseShots = useCallback(() => {
+    setShots((prev) => {
+      prev.forEach((s) => { try { URL.revokeObjectURL(s.url) } catch (err) { console.warn('CameraCapture.CameraCapture : déjà libéré', err) } })
+      return []
+    })
+  }, [])
+
   // Valide l'aperçu : capture la géoloc best-effort, construit le File et le
   // remet au flux d'upload existant. En mode `multiple`, ajoute à la
-  // pellicule locale et relance la caméra au lieu de fermer.
-  const confirm = useCallback(async () => {
+  // pellicule locale et relance la caméra au lieu de fermer. AVPH1 —
+  // `versSuivante` : garde la photo puis rend la main au parent, qui ouvre
+  // l'emplacement suivant manquant (ou ferme s'il n'en reste aucun).
+  const confirm = useCallback(async (versSuivante = false) => {
     const blob = blobRef.current
     if (!blob) return
     const geo = await captureGeoBestEffort()
     const file = new File([blob], nextFilename(shots.length), { type: 'image/jpeg' })
     onCapture?.(file, geo)
     hapticTap()
+    setQualite(null)
+    if (versSuivante === true && onSuivante) {
+      setPreview(null); blobRef.current = null
+      stoppedRef.current = true
+      stopStream()
+      releaseShots()
+      onSuivante()
+      return
+    }
     if (multiple) {
       const thumbUrl = URL.createObjectURL(blob)
       setShots((prev) => [...prev, { id: `${Date.now()}-${prev.length}`, url: thumbUrl }])
@@ -196,7 +248,7 @@ export default function CameraCapture({
     }
     setPreview(null); blobRef.current = null
     onClose?.()
-  }, [multiple, nextFilename, onCapture, onClose, shots.length, start])
+  }, [multiple, nextFilename, onCapture, onClose, onSuivante, releaseShots, shots.length, start, stopStream])
 
   // ERR-QAH-VISITES-PHOTOS-CAMERA-BLOQUEE — photos choisies via le repli
   // fichier : même contrat que la capture en direct (géoloc best-effort, un
@@ -209,14 +261,6 @@ export default function CameraCapture({
     hapticTap()
     if (!multiple) onClose?.()
   }, [multiple, onCapture, onClose])
-
-  // Libère les URLs objet des miniatures de la pellicule (mode `multiple`).
-  const releaseShots = useCallback(() => {
-    setShots((prev) => {
-      prev.forEach((s) => { try { URL.revokeObjectURL(s.url) } catch (err) { console.warn('CameraCapture.CameraCapture : déjà libéré', err) } })
-      return []
-    })
-  }, [])
 
   const close = useCallback(() => {
     stoppedRef.current = true
@@ -237,6 +281,8 @@ export default function CameraCapture({
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps -- démarrage et libération de la caméra au montage/démontage uniquement; start/stopStream dépendent de la configuration du parent (D-ENF22)
   }, [])
+
+  const avertissement = qualite ? messageQualite(qualite) : null
 
   if (!supported) {
     return (
@@ -261,10 +307,19 @@ export default function CameraCapture({
           <video ref={videoRef} playsInline muted
             className="aspect-video w-full object-cover" />
         )}
+        {/* AVPH1 — exemple de cadrage, lisible sur n'importe quel flux
+            (blanc sur noir à 85 % : contraste ≥ 7:1 même sur fond blanc). */}
+        {cadrage && !preview && (
+          <p data-testid="camera-cadrage"
+            className="absolute inset-x-2 bottom-2 rounded-lg bg-black/85 px-3 py-2 text-sm font-medium text-white">
+            <span className="sr-only">Exemple de cadrage : </span>{cadrage}
+          </p>
+        )}
         {onClose && (
           <button type="button" onClick={close} title="Fermer la caméra"
-            className="absolute right-2 top-2 rounded-full bg-black/60 p-1.5 text-white">
-            <X className="size-4" aria-hidden="true" />
+            aria-label="Fermer la caméra"
+            className="absolute right-1 top-1 grid size-12 place-items-center rounded-full bg-black/85 text-white">
+            <X className="size-5" aria-hidden="true" />
           </button>
         )}
       </div>
@@ -296,24 +351,47 @@ export default function CameraCapture({
           <FileFallback onFiles={fromFiles} multiple={multiple} />
         </div>
       ) : preview ? (
-        <div className="flex items-center gap-2">
-          <Button size="sm" onClick={confirm}>
-            <Check className="size-4" aria-hidden="true" />
-            {multiple ? 'Garder et continuer' : 'Utiliser cette photo'}
-          </Button>
-          <Button size="sm" variant="outline" onClick={retake}>
-            <RefreshCw className="size-4" aria-hidden="true" /> Reprendre
-          </Button>
+        <div className="flex flex-col gap-2">
+          {/* AVPH1 — contrôle local : propose « Reprendre », ne bloque jamais. */}
+          {avertissement && (
+            <p role="status" data-testid="camera-qualite"
+              className="rounded-lg border-2 border-warning bg-background p-2 text-sm font-medium text-foreground">
+              {avertissement}
+            </p>
+          )}
+          <div className="flex flex-wrap items-center gap-2">
+            <Button className="min-h-12" variant={avertissement ? 'default' : 'outline'} onClick={retake}>
+              <RefreshCw className="size-4" aria-hidden="true" /> Reprendre
+            </Button>
+            {onSuivante ? (
+              <Button className="min-h-12" variant={avertissement ? 'outline' : 'default'}
+                onClick={() => confirm(true)}>
+                <Check className="size-4" aria-hidden="true" />
+                {suivant ? `Suivante : ${suivant}` : 'Terminer'}
+              </Button>
+            ) : (
+              <Button className="min-h-12" variant={avertissement ? 'outline' : 'default'}
+                onClick={() => confirm(false)}>
+                <Check className="size-4" aria-hidden="true" />
+                {multiple ? 'Garder et continuer' : 'Utiliser cette photo'}
+              </Button>
+            )}
+            {onSuivante && multiple && (
+              <Button className="min-h-12" variant="outline" onClick={() => confirm(false)}>
+                <ImagePlus className="size-4" aria-hidden="true" /> Garder et continuer ici
+              </Button>
+            )}
+          </div>
         </div>
       ) : (
-        <div className="flex items-center gap-2">
-          <Button size="sm" disabled={!active} onClick={snap}>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button className="min-h-12" disabled={!active} onClick={snap}>
             <Camera className="size-4" aria-hidden="true" />
             {multiple && shots.length > 0 ? 'Photo suivante' : 'Prendre la photo'}
           </Button>
           {/* NTMOB11 — validation finale de la pellicule (mode `multiple`). */}
           {multiple && shots.length > 0 && (
-            <Button size="sm" variant="secondary" onClick={close}>
+            <Button className="min-h-12" variant="secondary" onClick={close}>
               <ImagePlus className="size-4" aria-hidden="true" /> Terminé
             </Button>
           )}

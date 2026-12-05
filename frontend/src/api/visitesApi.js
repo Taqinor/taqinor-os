@@ -57,6 +57,10 @@ const visitesApi = {
     })
   },
   deleteVisitePhoto: (id, mediaId) => api.delete(`/visites/visites/${id}/photos/${mediaId}/`),
+  // AVIS44 — couche d'annotation d'une photo (remplace la précédente ; `[]`
+  // l'efface) ; rend l'agrégat. L'original de la photo n'est jamais modifié.
+  annoterVisitePhoto: (id, mediaId, formes) => api.patch(
+    `/visites/visites/${id}/photos/${mediaId}/annotation/`, { formes }),
 
   // AVIS150 — pré-visite à distance (contrat `visite_pre_visite.json`) :
   // {lien|null, photos, reponses, message|null}. `creerPreVisite` rend l'actif

@@ -48,9 +48,11 @@
                 "gps_lng": -7.5898,
                 "commentaire": "",
                 "a_refaire": false,
-                "motif_refaire": ""
+                "motif_refaire": "",
+                "annotation": null
               }
-            ]
+            ],
+            "photo_precedente": null
           },
           {
             "code": "toiture_obstacles",
@@ -68,9 +70,11 @@
                 "gps_lng": null,
                 "commentaire": "",
                 "a_refaire": true,
-                "motif_refaire": "Photo floue — reprendre l'antenne côté est."
+                "motif_refaire": "Photo floue — reprendre l'antenne côté est.",
+                "annotation": null
               }
-            ]
+            ],
+            "photo_precedente": null
           }
         ]
       },
@@ -85,7 +89,8 @@
             "requis": true,
             "min_photos": 1,
             "etat": "manquant",
-            "photos": []
+            "photos": [],
+            "photo_precedente": null
           }
         ]
       },
@@ -100,7 +105,8 @@
             "requis": true,
             "min_photos": 1,
             "etat": "manquant",
-            "photos": []
+            "photos": [],
+            "photo_precedente": null
           }
         ]
       },
@@ -115,7 +121,8 @@
             "requis": false,
             "min_photos": 1,
             "etat": "manquant",
-            "photos": []
+            "photos": [],
+            "photo_precedente": null
           }
         ]
       },
@@ -130,7 +137,8 @@
             "requis": true,
             "min_photos": 1,
             "etat": "manquant",
-            "photos": []
+            "photos": [],
+            "photo_precedente": null
           }
         ]
       }
