@@ -1,0 +1,229 @@
+"""AVIS300 — tableau de bord des DÉLAIS des visites (responsable).
+
+Sorti de ``selectors.py`` (correction T2 du L5 visites : le module repasse sous
+2 000 lignes). ``selectors.py`` ré-exporte ``delais_visites`` et les constantes
+publiques : les appelants (``views.py``) ne changent pas.
+
+FRONTIÈRE M3 : les lectures de ``crm`` / ``ventes`` passent par LEURS
+selectors, en import PARESSEUX (fonction-local) — jamais par leurs modèles.
+"""
+
+# ── AVIS300 — tableau de bord des délais (responsable) ────────────────────────
+#
+# Seuils de « dossier en retard » : CHOIX DE L'ORCHESTRATEUR (05/12/2026),
+# modifiables ici seulement (jamais recopiés dans un écran ni dans un test).
+SEUIL_VISITE_NON_VALIDEE_JOURS_OUVRES = 2
+SEUIL_VALIDEE_SANS_DEVIS_JOURS_OUVRES = 3
+SEUIL_LEAD_SANS_VISITE_JOURS = 5
+#: Fenêtre de lecture des leads « sans visite planifiée » (au-delà, le dossier
+#: est un ancien lead, pas un retard de la visite).
+FENETRE_LEADS_SANS_VISITE_JOURS = 90
+PERIODE_DELAIS_DEFAUT_JOURS = 30
+PERIODE_DELAIS_MAX_JOURS = 365
+LIMITE_LIGNES_EN_RETARD = 200
+
+ETAPES_DELAIS = (
+    ('lead_visite_planifiee', 'Lead créé → visite planifiée'),
+    ('planifiee_realisee', 'Visite planifiée → réalisée'),
+    ('realisee_validee', 'Visite réalisée → validée'),
+    ('validee_devis', 'Visite validée → premier devis envoyé'),
+)
+
+
+def _jours_ouvres_entre(debut, fin):
+    """Jours ouvrés (lundi-vendredi) écoulés entre deux dates ``debut`` < ``fin``."""
+    import datetime
+    if debut is None or fin is None or fin <= debut:
+        return 0
+    n = 0
+    jour = debut
+    while jour < fin:
+        jour += datetime.timedelta(days=1)
+        if jour.weekday() < 5:
+            n += 1
+    return n
+
+
+def _jours_entre(debut, fin):
+    """Délai en jours (décimal, 1 chiffre) ; ``None`` si une borne manque ou si
+    l'ordre est inversé (donnée reprise : jamais un délai négatif)."""
+    if debut is None or fin is None or fin < debut:
+        return None
+    return round((fin - debut).total_seconds() / 86400, 1)
+
+
+def _mediane_p80(valeurs):
+    """``{n, mediane, p80}`` (jours) — rang le plus proche pour le 80e centile."""
+    import math
+    import statistics
+    v = sorted(x for x in valeurs if x is not None)
+    if not v:
+        return {'n': 0, 'mediane': None, 'p80': None}
+    return {'n': len(v), 'mediane': round(statistics.median(v), 1),
+            'p80': v[max(math.ceil(0.8 * len(v)) - 1, 0)]}
+
+
+def _nom_utilisateur(user):
+    return None if user is None else (user.get_full_name() or user.username)
+
+
+def _dossiers_en_retard(leads, visites_base, company, aujourd_hui):
+    """AVIS300 — les dossiers EN RETARD du tableau des délais (visite terminée non
+    validée, validée sans devis, lead sans visite), triés du plus ancien."""
+    import datetime
+
+    from django.utils import timezone
+
+    from apps.ventes import selectors as ventes_selectors
+
+    from .models import VisiteTerrain
+
+    retards = []
+    terminees = visites_base.filter(statut=VisiteTerrain.Statut.TERMINEE)
+    for v in terminees.select_related('lead', 'commercial'):
+        ref = timezone.localtime(v.date_realisee or v.updated_at).date()
+        age = _jours_ouvres_entre(ref, aujourd_hui)
+        if age > SEUIL_VISITE_NON_VALIDEE_JOURS_OUVRES:
+            retards.append({
+                'type': 'visite_non_validee', 'visite_id': v.id,
+                'lead_id': v.lead_id, 'lead_nom': v.lead.nom,
+                'technicien': _nom_utilisateur(v.commercial),
+                'depuis': ref.isoformat(), 'jours': age,
+                'url': f'/visites/{v.id}'})
+    validees = list(visites_base.filter(
+        statut=VisiteTerrain.Statut.VALIDEE, validee_le__isnull=False
+    ).select_related('lead', 'commercial'))
+    envois_val = {}
+    for ligne in ventes_selectors.devis_envoyes_par_lead(
+            company, [v.lead_id for v in validees]):
+        envois_val.setdefault(ligne['lead_id'], []).append(ligne['date_envoi'])
+    for v in validees:
+        if any(d >= v.validee_le for d in envois_val.get(v.lead_id, [])):
+            continue
+        ref = timezone.localtime(v.validee_le).date()
+        age = _jours_ouvres_entre(ref, aujourd_hui)
+        if age > SEUIL_VALIDEE_SANS_DEVIS_JOURS_OUVRES:
+            retards.append({
+                'type': 'validee_sans_devis', 'visite_id': v.id,
+                'lead_id': v.lead_id, 'lead_nom': v.lead.nom,
+                'technicien': _nom_utilisateur(v.commercial),
+                'depuis': ref.isoformat(), 'jours': age,
+                'url': f'/visites/{v.id}'})
+    seuil_lead = timezone.now() - datetime.timedelta(
+        days=SEUIL_LEAD_SANS_VISITE_JOURS)
+    fenetre = timezone.now() - datetime.timedelta(
+        days=FENETRE_LEADS_SANS_VISITE_JOURS)
+    for lead in leads.filter(perdu=False, date_creation__lte=seuil_lead,
+                             date_creation__gte=fenetre,
+                             visites_terrain__isnull=True):
+        ref = timezone.localtime(lead.date_creation).date()
+        retards.append({
+            'type': 'lead_sans_visite', 'visite_id': None,
+            'lead_id': lead.id, 'lead_nom': lead.nom,
+            'technicien': None, 'depuis': ref.isoformat(),
+            'jours': (aujourd_hui - ref).days,
+            'url': f'/crm/leads/{lead.id}'})
+    retards.sort(key=lambda r: (-r['jours'], r['lead_id']))
+    return retards
+
+
+def delais_visites(user, jours=PERIODE_DELAIS_DEFAUT_JOURS, *, aujourd_hui=None):
+    """AVIS300 — le tableau des DÉLAIS du responsable (contrat
+    ``contract_samples/delais.json``) : pour les leads créés sur les ``jours``
+    derniers jours (portée de ``user``), les délais lead créé → visite planifiée
+    → réalisée → validée → premier devis envoyé après la validation (médiane et
+    80e centile par étape, globalement, par technicien et par commercial), et
+    les dossiers EN RETARD (seuils nommés ci-dessus).
+
+    Lecture seule, bornée à la société de ``user`` ; jamais un prix ni un
+    montant — seulement des dates et des comptes. Les devis se lisent via
+    ``ventes.selectors`` (jamais ses modèles)."""
+    import datetime
+
+    from django.utils import timezone
+
+    from apps.crm import selectors as crm_selectors
+    from apps.ventes import selectors as ventes_selectors
+
+    from .models import VisiteTerrain
+    from .selectors import visites_visibles
+
+    aujourd_hui = aujourd_hui or timezone.localdate()
+    debut = timezone.now() - datetime.timedelta(days=jours)
+    company = user.company
+
+    leads = (crm_selectors.leads_en_portee(user)
+             .filter(is_archived=False)
+             .exclude(crm_selectors.lead_signe_q()))
+    leads_periode = list(leads.filter(date_creation__gte=debut)
+                         .select_related('owner'))
+    visites_base = visites_visibles(user).exclude(
+        statut=VisiteTerrain.Statut.ANNULEE)
+
+    # Une visite de référence par lead : la plus ancienne non annulée.
+    premiere = {}
+    for v in visites_base.filter(
+            lead_id__in=[lead.id for lead in leads_periode]
+    ).select_related('commercial').order_by('created_at', 'id'):
+        premiere.setdefault(v.lead_id, v)
+
+    envois = {}
+    for ligne in ventes_selectors.devis_envoyes_par_lead(
+            company, [lead.id for lead in leads_periode]):
+        envois.setdefault(ligne['lead_id'], []).append(ligne['date_envoi'])
+
+    par_etape = {cle: [] for cle, _ in ETAPES_DELAIS}
+    par_tech, par_comm = {}, {}
+
+    def groupe(registre, cle, nom):
+        return registre.setdefault(
+            cle, {'id': cle, 'nom': nom or 'Non assigné',
+                  'valeurs': {k: [] for k, _ in ETAPES_DELAIS}})
+
+    for lead in leads_periode:
+        v = premiere.get(lead.id)
+        if v is None:
+            continue
+        envoi = next((d for d in sorted(envois.get(lead.id, []))
+                      if v.validee_le and d >= v.validee_le), None)
+        delais = {
+            'lead_visite_planifiee': _jours_entre(lead.date_creation, v.created_at),
+            'planifiee_realisee': _jours_entre(v.created_at, v.date_realisee),
+            'realisee_validee': _jours_entre(v.date_realisee, v.validee_le),
+            'validee_devis': _jours_entre(v.validee_le, envoi),
+        }
+        tech = v.commercial
+        cibles = (groupe(par_tech, tech.id if tech else None, _nom_utilisateur(tech)),
+                  groupe(par_comm, lead.owner_id, _nom_utilisateur(lead.owner)))
+        for cle, valeur in delais.items():
+            par_etape[cle].append(valeur)
+            for g in cibles:
+                g['valeurs'][cle].append(valeur)
+
+    def etapes(valeurs):
+        return [{'cle': cle, 'libelle': libelle, **_mediane_p80(valeurs[cle])}
+                for cle, libelle in ETAPES_DELAIS]
+
+    def groupes(registre):
+        return sorted(
+            ({'id': g['id'], 'nom': g['nom'], 'etapes': etapes(g['valeurs'])}
+             for g in registre.values()), key=lambda g: g['nom'])
+
+    retards = _dossiers_en_retard(leads, visites_base, company, aujourd_hui)
+
+    return {
+        'jours': jours,
+        'du': timezone.localtime(debut).date().isoformat(),
+        'au': aujourd_hui.isoformat(),
+        'leads': len(leads_periode),
+        'seuils': {
+            'visite_non_validee_jours_ouvres': SEUIL_VISITE_NON_VALIDEE_JOURS_OUVRES,
+            'validee_sans_devis_jours_ouvres': SEUIL_VALIDEE_SANS_DEVIS_JOURS_OUVRES,
+            'lead_sans_visite_jours': SEUIL_LEAD_SANS_VISITE_JOURS,
+        },
+        'etapes': etapes(par_etape),
+        'par_technicien': groupes(par_tech),
+        'par_commercial': groupes(par_comm),
+        'en_retard': retards[:LIMITE_LIGNES_EN_RETARD],
+        'en_retard_total': len(retards),
+    }
