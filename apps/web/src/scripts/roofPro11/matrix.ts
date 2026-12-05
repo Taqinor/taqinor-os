@@ -247,6 +247,7 @@ export function createMatrix(ctx: Ctx, deps: MatrixDeps): Matrix {
   function renderMatrixRow(r: MatrixEvalV6) {
     if (!ctx.closed || ctx.vertices.length < 3) return;
     ctx.useRecommended = false;
+    for (const b of Array.from(document.querySelectorAll<HTMLElement>('[data-azimuth]'))) b.setAttribute('aria-pressed', String(b.dataset.azimuth === r.azimuthAxis)); // lot 17 — la pastille suit la ligne ; « span » (ni sud ni alignée) : aucune
     const ring: LngLat[] = anneauPose(); // ACAL1504
     const setbackM = r.margin === 'keep' ? PERIMETER_SETBACK_M : 0;
     const pack = packConfig(ring, ctx.centroidLat, {

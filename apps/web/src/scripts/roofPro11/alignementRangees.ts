@@ -208,6 +208,10 @@ export function monterAlignementRangees(d: DepsAlignement): void {
     + `<select id="rp9-alignement-select" class="rp9-input">${MODES_ALIGNEMENT.map((m) => `<option value="${m.id}">${m.label}</option>`).join('')}</select>`
     + '<p id="rp9-alignement-note" class="rp9-note" role="status"></p>';
   ancre.insertAdjacentElement('afterend', wrap);
+  // Le mode Expert se change après le montage (corps de page ou adresse) : le sélecteur le suit.
+  const suivreMode = () => { wrap.hidden = !modeExpertActif(); };
+  if (typeof MutationObserver !== 'undefined') new MutationObserver(suivreMode).observe(document.body, { attributes: true, attributeFilter: ['data-mode-expert'] });
+  window.addEventListener('popstate', suivreMode);
   const note = wrap.querySelector<HTMLElement>('#rp9-alignement-note')!;
   const select = wrap.querySelector('select')!;
   let enCours = false; // le geste du sélecteur lui-même : sa note et sa valeur font foi

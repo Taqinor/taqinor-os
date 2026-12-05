@@ -35,6 +35,7 @@ import {
   pointSolarAccessMonth,
   solarAccessSummary,
   proposeShadedRemoval,
+  DIFFUSE_FRACTION_WHEN_SHADED, // ACAL500 : part masquée d'une heure partielle
   couleurAccesActive, // maquette Panneaux : palette choisie par l'hôte (site = solarAccessColorRGB)
   type SolarAccessSummary,
   type ShadeRemovalProposal,
@@ -359,7 +360,8 @@ export function moduleShadeReading(
   let firstMonthIndex: number | null = null;
   matrix.forEach((row, m) => {
     let maskedInMonth = 0;
-    for (const v of row) if (v < 1) maskedInMonth++;
+    // ACAL500 — une heure masquée en partie compte pour sa part (facteur = 1 − part × (1 − diffus)).
+    for (const v of row) if (v < 1) maskedInMonth += (1 - v) / (1 - DIFFUSE_FRACTION_WHEN_SHADED);
     if (maskedInMonth > 0) {
       maskedHours += maskedInMonth;
       if (firstMonthIndex == null) firstMonthIndex = m;
@@ -386,6 +388,10 @@ export function moduleShadeReadingsForPanels(
   return panels.map((p) => moduleShadeReading(latitudeDeg, obstructions, p.cx, p.cy));
 }
 
+/** ACAL500 — heures masquées lisibles : au dixième (une part d'heure compte), « moins de 0,1 » plutôt qu'un faux 0. */
+const heuresLisibles = (h: number): string =>
+  h > 0 && h < 0.05 ? 'moins de 0,1' : h.toLocaleString('fr-FR', { maximumFractionDigits: 1 });
+
 /** Item 14 (T4-U1-023) — la phrase « Ombrage par module » sur les panneaux POSÉS seulement : les cellules rendues
  *  (`indicesPoses`, ordre du rendu 3D), sinon les `count` premières cellules du pavage — la même règle que
  *  `scene3d.ts` pour choisir les cellules posées. Avant : toutes les cellules du pavage (« 3 module(s) sur 6 » pour 3
@@ -408,7 +414,7 @@ export function phraseOmbrageParModule(
   const firstMonths = shaded.map((r) => r.firstMonthIndex).filter((m): m is number => m != null);
   const earliestMonth = firstMonths.length ? Math.min(...firstMonths) : null;
   return 'Ombrage par module (lecture géométrique, sur 288 heures représentatives = 12 mois × 24 h) : '
-    + `${shaded.length} module(s) sur ${posees.length} couvert(s) par une obstruction, de ${Math.min(...hours)} à ${Math.max(...hours)} heure(s)`
+    + `${shaded.length} module(s) sur ${posees.length} couvert(s) par une obstruction, de ${heuresLisibles(Math.min(...hours))} à ${heuresLisibles(Math.max(...hours))} heure(s)`
     + (earliestMonth != null ? `, dès ${HEATMAP_MONTH_LABELS[earliestMonth]}` : '')
     + '. Aucune production n’est calculée ici.';
 }
@@ -1295,7 +1301,7 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
     const r = cellIndex >= 0 && cellIndex < readings.length ? readings[cellIndex] : null;
     if (!r) return null;
     const ombrage = r.maskedHours > 0 && r.firstMonthIndex != null
-      ? `Ombrage : ${r.maskedHours} heure(s) sur 288 masquée(s) par une obstruction, dès ${HEATMAP_MONTH_LABELS[r.firstMonthIndex]}.`
+      ? `Ombrage : ${heuresLisibles(r.maskedHours)} heure(s) sur 288 masquée(s) par une obstruction, dès ${HEATMAP_MONTH_LABELS[r.firstMonthIndex]}.`
       : 'Ombrage : aucune heure masquée pour ce module.';
     // ACAL729 — accès annuel du module et sa chaîne (table servie), en TÊTE ; rien d'inventé sinon.
     return teteInfoBulleModule(accesAnnuelDuModule(cellIndex), chaine) + ombrage;

@@ -199,6 +199,23 @@ export function texteTotalProduction(annualKwh: number, kwc: number | null, erp:
   return annualKwh > 0 ? productionSansServie(chiffrage, kwc) : '—';
 }
 
+/** Le Total « Production estimée » est en grande police : seul le chiffre (avec son unité « kWh/an ») y reste ; le reste de la
+ *  phrase (« · simulation », « production au prochain enregistrement »…) passe en petit, dans le MÊME élément — le texte lu
+ *  (`textContent`, lecteurs d'écran) est mot pour mot la phrase de `texteTotalProduction`. « — » seul reste tel quel. */
+export function peindreTotalProduction(el: HTMLElement, texte: string): void {
+  const m = /^(.*?kWh\/an)([\s\S]*)$/.exec(texte);
+  const [gros, petit] = m ? [m[1], m[2]] : texte === '—' ? [texte, ''] : ['', texte];
+  el.textContent = '';
+  const doc = el.ownerDocument;
+  for (const [t, classe] of [[gros, ''], [petit, 'block text-xs font-normal leading-snug opacity-80']] as const) {
+    if (!t) continue;
+    const span = doc.createElement('span');
+    span.textContent = t;
+    if (classe) span.className = classe;
+    el.appendChild(span);
+  }
+}
+
 /** ACAL2022 (T4-X2-006) — LA phrase d'une production que la conception servie ne donne pas (à kWc égal) : la simulation À JOUR
  *  si elle existe (« 5 131 kWh/an · simulation », l'estimation de l'atelier n'est plus montrée à côté), sinon la raison vraie.
  *  Lue par le Total ET par la case « Production » de la recommandation : un seul chiffre par valeur. */
@@ -208,7 +225,7 @@ export function productionSansServie(chiffrage: ChiffrageAtelier | null | undefi
 }
 
 /** Le P50 de la simulation À JOUR (`chiffrage.simulation`, fourni par la page hôte), sinon `null`. */
-function p50ADate(chiffrage: ChiffrageAtelier | null | undefined): number | null {
+export function p50ADate(chiffrage: ChiffrageAtelier | null | undefined): number | null {
   const sim = (chiffrage as { simulation?: { p50_kwh?: number | null; a_jour?: boolean } | null } | null | undefined)?.simulation;
   return sim?.a_jour === true && typeof sim.p50_kwh === 'number' && sim.p50_kwh > 0 ? sim.p50_kwh : null;
 }

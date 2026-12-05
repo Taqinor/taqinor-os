@@ -118,3 +118,23 @@ describe('ACAL1521 — Ctrl+Z après « Droite » et lecture du mode à la réou
     expect(select).toBeTruthy();
   });
 });
+
+// Le sélecteur d'alignement suit le mode Expert après le montage (il ne le lisait qu'une fois).
+describe('alignement des rangées — suit le mode Expert', () => {
+  it('caché hors Expert, montré quand on passe en Expert après coup, recaché au retour', async () => {
+    document.body.innerHTML = '<div class="rp9-priorite"></div>';
+    delete document.body.dataset.modeExpert;
+    monterAlignementRangees({
+      ctx: { layoutPlan: null, obstacles: [] } as never, pose: () => [], retraitM: () => 0,
+      ancre: () => document.querySelector<HTMLElement>('.rp9-priorite'), poser: () => true, photo: () => undefined,
+    });
+    const wrap = document.getElementById('rp9-alignement-rangees') as HTMLElement;
+    expect(wrap.hidden).toBe(true);
+    document.body.dataset.modeExpert = '1';
+    await new Promise((r) => setTimeout(r, 0));
+    expect(wrap.hidden).toBe(false);
+    delete document.body.dataset.modeExpert;
+    await new Promise((r) => setTimeout(r, 0));
+    expect(wrap.hidden).toBe(true);
+  });
+});

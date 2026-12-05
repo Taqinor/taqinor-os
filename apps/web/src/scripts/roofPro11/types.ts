@@ -213,6 +213,9 @@ export interface RoofToolApi {
   /** ACAL1329 — vrai du premier clic au dernier point d'un pan AJOUTÉ (pan actif ouvert, toit déjà tracé) : l'hôte
    *  suspend l'écriture du brouillon ; `serializeLayout` dit toujours le vrai (le pan en cours y figure). */
   ajoutDePanEnCours?: () => boolean;
+  /** Lot 18 — vrai seulement pour un document relu VIERGE dont la pose n'est pas tenue (`tailleAuto.ts::tailleAutoPermise`) :
+   *  l'hôte n'applique une cible arrivée tard qu'à cette condition (une pose enregistrée n'est jamais re-posée). */
+  tailleAutoPermise?: () => boolean;
   /** ACAL26 — applique UNE section du document (`horizonProfile`, `poseSurfaces`,
    *  `underlay`, `environment`, `alleeTechnique` — ACAL258) par la MÊME fonction d'hydratation que le boot
    *  (`hydratation.ts::appliquerHydratationAuCtx`) — pour les onglets du Rail. */

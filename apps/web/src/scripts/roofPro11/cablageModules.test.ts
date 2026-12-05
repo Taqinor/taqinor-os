@@ -420,3 +420,29 @@ describe('CALX109 câblage — l’optimiseur passe les cotes du pan ACTIF', () 
     expect(source.split('module: cotesDuModuleDuPanActif(), // CALX109').length - 1).toBe(2); // ACAL1523 : le rendu du gagnant porte un 3e appel (// ACAL1523), hors solveurs
   });
 });
+
+// ACAL574 — un pan « existant » refuse le changement de module : le sélecteur réaffiche le module RÉEL du pan.
+describe('ACAL574 — sélecteur « Module du pan » après un refus', () => {
+  it('pan existant : le choix refusé ne reste pas affiché, même sélecteur au focus', () => {
+    const areas = [zone('area-1', { moduleId: 'produit-1', existant: true } as Partial<AreaRecord>)];
+    const ctx = ctxAvecDom(areas, reponseCatalogue());
+    const zones = createZones(ctx, { recalc: vi.fn(), setStatus: vi.fn() });
+    const select = document.getElementById('rp9-pan-module-select') as HTMLSelectElement;
+    select.focus(); // l'utilisateur vient de l'ouvrir : la garde de focus de `syncModulePicker` joue
+    select.value = 'produit-2';
+    expect(zones.choisirModuleDuPanActif('produit-2')).toBe(false);
+    expect(areas[0].moduleId).toBe('produit-1');
+    expect(select.value).toBe('produit-1');
+  });
+
+  it('modèle grisé refusé : le sélecteur revient aussi au module du pan', () => {
+    const areas = [zone('area-1', { moduleId: 'produit-1' })];
+    const ctx = ctxAvecDom(areas, reponseCatalogue());
+    const zones = createZones(ctx, { recalc: vi.fn(), setStatus: vi.fn() });
+    const select = document.getElementById('rp9-pan-module-select') as HTMLSelectElement;
+    select.focus();
+    select.value = 'produit-2';
+    expect(zones.choisirModuleDuPanActif('produit-3')).toBe(false);
+    expect(select.value).toBe('produit-1');
+  });
+});

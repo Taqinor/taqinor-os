@@ -28,9 +28,12 @@ vi.mock('../../api/calepinageApi', () => ({
   },
 }))
 
+let peutRegler = true
+vi.mock('./commun/useReglagesSociete', () => ({ usePeutReglerSociete: () => peutRegler }))
+
 const { default: PanneauAllees } = await import('./PanneauAllees')
 
-beforeEach(() => { vi.clearAllMocks() })
+beforeEach(() => { vi.clearAllMocks(); peutRegler = true })
 afterEach(() => { cleanup() })
 
 const ENTREE = { surfaces: [{ id: 'PAN-A' }] }
@@ -128,5 +131,16 @@ describe('ACAL893 — le défaut de la société se règle dans les Réglages, p
     // l'allée de CE calepinage reste dans l'atelier
     expect(screen.getByTestId('cal-allees-calepinage')).toBeInTheDocument()
     expect(updateParametres).not.toHaveBeenCalled()
+  })
+
+  it('sans le droit d’écrire les réglages de la société, aucun lien vers Réglages › Allées', async () => {
+    peutRegler = false
+    getParametres.mockResolvedValue({ data: { degagements: { retrait_rive_m: 0.5 } } })
+    render(<PanneauAllees entree={ENTREE} calepinageId={9} builderApi={builder()} />)
+    await screen.findByTestId('cal-panneau-allees')
+
+    expect(screen.queryByTestId('acal893-lien-reglages')).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Régler le défaut de la société' })).toBeNull()
+    expect(screen.getByTestId('cal-allees-calepinage')).toBeInTheDocument()
   })
 })
