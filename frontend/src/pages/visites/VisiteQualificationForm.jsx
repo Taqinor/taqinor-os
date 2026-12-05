@@ -261,7 +261,7 @@ export default function VisiteQualificationForm({ visiteId, qualification, lectu
             />
           </div>
         </div>
-        <Button type="submit" size="sm" disabled={saving}>Enregistrer la qualification</Button>
+        <Button type="submit" className="min-h-12" disabled={saving}>Enregistrer la qualification</Button>
       </form>
     </Card>
   )

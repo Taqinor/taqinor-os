@@ -49,6 +49,16 @@ describe('VisitesListPage — AERR115', () => {
   })
 })
 
+describe('VisitesListPage — AVIS331 (correction T3 : un seul mot pour « planifiée »)', () => {
+  it('une visite au statut brouillon se lit « Prévue » (liste et filtre), jamais « Brouillon »', async () => {
+    getVisites.mockResolvedValue({ data: { results: [{ ...visite(5, 'Client Planifié'), statut: 'brouillon' }] } })
+    render(<MemoryRouter><VisitesListPage /></MemoryRouter>)
+    await screen.findByText('Client Planifié')
+    expect(screen.getAllByText('Prévue').length).toBeGreaterThan(0)
+    expect(screen.queryByText('Brouillon')).not.toBeInTheDocument()
+  })
+})
+
 /* AVIS27 — planning d'équipe : vue semaine × technicien, conflits en texte,
    filtres, replanifier par glisser ET par le bouton « Déplacer » (WCAG 2.5.7). */
 describe('VisitesListPage — AVIS27 (planning semaine)', () => {
@@ -75,6 +85,13 @@ describe('VisitesListPage — AVIS27 (planning semaine)', () => {
     fireEvent.change(await screen.findByLabelText('Semaine du'), { target: { value: '2026-12-07' } })
     return screen.findByTestId('creneau-1')
   }
+
+  it('AVIS331 (correction T3) — la légende du planning dit la date en français, jamais l’ISO', async () => {
+    await ouvrirSemaine()
+    const legende = document.querySelector('caption')
+    expect(legende).toHaveTextContent('Planning de la semaine du 7 décembre 2026, par technicien')
+    expect(legende.textContent).not.toMatch(/\d{4}-\d{2}-\d{2}/)
+  })
 
   it('place les créneaux par technicien et par jour, avec heure de fin', async () => {
     const c1 = await ouvrirSemaine()

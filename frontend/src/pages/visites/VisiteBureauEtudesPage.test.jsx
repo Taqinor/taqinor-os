@@ -125,6 +125,27 @@ describe('VisiteBureauEtudesPage — VT10', () => {
     expect(bloc).toHaveTextContent('Qualification non renseignée.')
   })
 
+  it('AVIS53 (correction T3) — la page Vérifier affiche le libellé SERVI des mesures, repli local sinon', async () => {
+    getVisite.mockResolvedValue({
+      data: {
+        id: 1, lead: 10, statut: 'terminee',
+        checklist: [{
+          categorie: 'toiture', libelle: 'Toiture',
+          champs: [{ code: 'pente_deg', libelle: 'Pente du toit (°)' }],
+          slots: [{ code: 's1', libelle: 'Vue', requis: true, etat: 'ok', photos: [] }],
+        }],
+        mesures: { toiture: { longueur_m: 12, largeur_m: 8, pente_deg: 15, orientation: 'sud' } },
+        client_panel: { lead_nom: 'Lead A' },
+      },
+    })
+    const user = userEvent.setup()
+    render(<MemoryRouter><VisiteBureauEtudesPage /></MemoryRouter>)
+    await user.click(await screen.findByText('Lead A'))
+    expect(await screen.findByText('Pente du toit (°)')).toBeInTheDocument()
+    expect(screen.queryByText('Pente')).not.toBeInTheDocument()
+    expect(screen.getByText('Longueur de la zone utile')).toBeInTheDocument()
+  })
+
   it('avec une qualification enregistrée : ligne compacte des libellés choisis', async () => {
     getVisite.mockResolvedValue({
       data: {

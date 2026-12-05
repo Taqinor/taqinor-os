@@ -466,6 +466,7 @@ export default function MaJourneePage() {
         <SemaineVue
           base={baseSemaine}
           visites={semaine}
+          deLaJournee={visites}
           erreur={semaineErreur}
           onOuvrir={(id) => navigate(`/visites/${id}`)}
         />
@@ -531,9 +532,17 @@ export default function MaJourneePage() {
 // AVIS23 — la semaine : 7 jours à partir de la date servie, chaque jour avec
 // ses visites triées par heure (« 09:30–10:30 » ou « sans heure ») ; un jour
 // vide le DIT ; un toucher ouvre la visite.
-function SemaineVue({ base, visites, erreur, onOuvrir }) {
+function SemaineVue({ base, visites, deLaJournee = [], erreur, onOuvrir }) {
   if (visites === null) return <Spinner />
   const jours = joursDeLaSemaine(base)
+  // La liste complète ne sert ni `en_route_le` ni `ville` : on les prend sur la
+  // même visite de la journée, pour dire le MÊME état que la vue Jour.
+  const duJourParId = new Map(deLaJournee.map((j) => [String(j.id), j]))
+  const enrichie = (v) => {
+    const j = duJourParId.get(String(v.id))
+    if (!j) return v
+    return { ...v, en_route_le: v.en_route_le ?? j.en_route_le, ville: v.ville ?? j.ville }
+  }
   return (
     <div className="space-y-4" data-testid="journee-semaine">
       {erreur && (
@@ -543,7 +552,7 @@ function SemaineVue({ base, visites, erreur, onOuvrir }) {
         </p>
       )}
       {jours.map((jour) => {
-        const duJour = trierParHeure(visites.filter((v) => v.date_prevue === jour && v.statut !== 'annulee'))
+        const duJour = trierParHeure(visites.filter((v) => v.date_prevue === jour && v.statut !== 'annulee').map(enrichie))
         return (
           <section key={jour} aria-labelledby={`jour-${jour}`} data-testid={`semaine-${jour}`}>
             <h2 id={`jour-${jour}`} className="mb-1 text-sm font-semibold">
@@ -567,7 +576,8 @@ function SemaineVue({ base, visites, erreur, onOuvrir }) {
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-base">{v.lead_nom || `Visite ${v.id}`}</span>
                         <span className="block text-sm">
-                          {v.ville ? `${v.ville} · ` : ''}
+                          {/* Le séparateur n'existe qu'avec une ville voisine. */}
+                          {v.ville ? <span>{v.ville}<span aria-hidden="true"> · </span></span> : null}
                           {/* AVIS323 — même libellé d'état que les cartes du jour. */}
                           <EtatVisite v={v} />
                         </span>

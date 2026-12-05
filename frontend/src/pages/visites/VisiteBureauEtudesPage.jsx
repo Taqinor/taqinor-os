@@ -24,7 +24,7 @@ import { useHasPermission } from '../../hooks/useHasPermission'
 import { PhotoAnnotee, PhotoAnnotationEditeur } from './PhotoAnnotation'
 import {
   trierCategories, STATUT_VISITE_LABEL, estVisitePointEau, estVisiteCi, titreVisite,
-  schemaMesures, nonRelevesDeCategorie, libelleMotifNonReleve,
+  schemaMesures, libellesServis, nonRelevesDeCategorie, libelleMotifNonReleve,
   LIGNES_RELEVE_CI, valeurReleve, libelleEcart,
   libelleCreneau, heureServeur, QUALIFICATION_SCHEMA, labelQualification,
 } from './visiteHelpers'
@@ -104,7 +104,11 @@ function MesuresRecap({ mesures, checklist, gabarit, nonReleves }) {
   return (
     <div className="space-y-3">
       {categories.map((c) => {
+        // AVIS53 — le libellé SERVI (checklist[].champs[]) prime sur le local,
+        // comme dans le formulaire : les deux écrans disent la même chose.
+        const servis = libellesServis(c)
         const schema = schemaMesures(c.categorie, gabarit)
+          .map((champ) => (servis[champ.key] ? { ...champ, label: servis[champ.key] } : champ))
         if (schema.length === 0) return null
         const valeurs = mesures?.[c.categorie] ?? {}
         const etats = nonRelevesDeCategorie(nonReleves, c.categorie)

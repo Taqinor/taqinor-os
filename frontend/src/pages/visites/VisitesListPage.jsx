@@ -29,6 +29,7 @@ import {
 import { toast } from '../../ui/confirm'
 import { apiErrorMessage } from '../../lib/apiError'
 import { lireToutesLesPages } from '../../utils/fetchAllPages'
+import { formatDate } from '../../lib/format'
 import { useHasPermission } from '../../hooks/useHasPermission'
 import { STATUT_VISITE_LABEL } from './visiteHelpers'
 import { StatutVisite, CompletudeVisite } from './StatutVisite'
@@ -323,7 +324,7 @@ function PlanningSemaine() {
       ) : (
         <div className="max-h-[70vh] overflow-auto">
           <table className="w-full table-fixed border-collapse text-xs">
-            <caption className="sr-only">Planning de la semaine du {debut}, par technicien</caption>
+            <caption className="sr-only">Planning de la semaine du {formatDate(depuisIso(debut), { long: true })}, par technicien</caption>
             <colgroup>
               <col className="w-28" />
               {jours.map((j) => <col key={j} className={joursPleins.has(j) ? undefined : 'w-14'} />)}

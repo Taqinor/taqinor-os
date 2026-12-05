@@ -333,6 +333,25 @@ describe('MaJourneePage — AVIS323 (lecture d’un coup d’œil)', () => {
     expect(screen.queryByText(/Brouillon/)).not.toBeInTheDocument()
   })
 
+  it('Semaine (correction T3) — « En route » dit comme la vue Jour ; aucun « · » orphelin sans ville', async () => {
+    const user = userEvent.setup()
+    const date = TROIS[1].date_prevue ?? JOURNEE.date
+    // La liste complète ne sert ni `en_route_le` ni `ville` ; la journée les porte.
+    const ligne = (id, nom) => ({ id, lead_nom: nom, statut: 'brouillon', date_prevue: date, heure_debut: '11:00', duree_minutes: 60 })
+    getVisites.mockResolvedValue({ data: [ligne(2, 'Tazi'), ligne(9, 'Sans ville')] })
+    getVisitesResume.mockResolvedValue({ data: { count: 0, results: [] } })
+    rendre()
+    await screen.findByText('Benali')
+    await user.click(screen.getByRole('button', { name: 'Semaine' }))
+    const tazi = (await screen.findByRole('button', { name: /Tazi/ })).textContent
+    expect(tazi).toMatch(/En route depuis \d{2}:\d{2}/)
+    expect(tazi).not.toMatch(/Prévue/)
+    const sansVille = screen.getByRole('button', { name: /Sans ville/ }).textContent
+    expect(sansVille).toMatch(/Prévue/)
+    expect(sansVille).not.toContain('·')
+    expect(sansVille).not.toMatch(/Brouillon/)
+  })
+
   it('une seule commande d’itinéraire par carte, aucune sur la visite terminée', async () => {
     rendre()
     await screen.findByText('Benali')

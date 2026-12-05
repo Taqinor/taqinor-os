@@ -156,6 +156,13 @@ describe('VisiteQualificationForm — VISITE-QUALIF', () => {
 })
 
 /* AVIS71 — la qualification en cours survit à la fermeture de l'appli. */
+describe('VisiteQualificationForm — AVIS52 (correction T3 : cible tactile)', () => {
+  it('« Enregistrer la qualification » est une cible ≥ 48 px (min-h-12), comme les actions du wizard', () => {
+    render(<VisiteQualificationForm visiteId={7} qualification={null} onSaved={() => {}} />)
+    expect(screen.getByRole('button', { name: 'Enregistrer la qualification' }).className).toMatch(/min-h-12/)
+  })
+})
+
 describe('VisiteQualificationForm — AVIS71 (brouillon)', () => {
   it('choix + conseil tapés, appli fermée, rouverte : tout revient ; envoyé ⇒ brouillon effacé', async () => {
     const user = userEvent.setup()
