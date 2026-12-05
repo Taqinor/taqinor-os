@@ -29,6 +29,18 @@ eslint de tout le front modifié, makemigrations --check (stub weasyprint dans l
 Reste avant merge : CI verte, critique adverse du diff serveur (Fable, cas a), passer la PR en prête + file.
 Points ouverts : darija des messages non relue par un natif ; « détail du devis » en texte libre imprimé tel quel au
 compte rendu (un montant tapé y apparaîtrait) ; AVIS24 sans photo de la visite précédente (calque = dernière photo).
+**05/12 ~04:00 UTC — REPRENDRE ICI (quota 79 %, contexte orchestrateur 81 %).** Branche `dev-visites-l5`, PR #1601
+(brouillon, Auto-fix). Pliés en plus : crit-a (AVIS35-38, critique Fable : 0 bloquant, 7 à corriger), ci-f2 (gardes
+front ACRM50/ADOC38/ENF D1), origin/main intégré, D-VIS-1..4 dans decisions.yml (tags `=clé`), « Nouveau fichier car : »
+VisiteTab.test.jsx, 28 tâches à preuve en direct passées en `[BLOCKED: code livré … ; preuve en direct due au tour 1]`
+(AMET88), CODEMAP §4 + empreinte. Lanes encore en vol, à plier : `lane/avis-crit-b` (AVIS39-42 : updated_at du retour
+terrain, savepoint synchroniser_rdv, migration 0014 reprise de l'heure des RDV, YDATA16 select_for_update),
+`lane/avis-ci-f1` (vitest MaJournee/Qualification/Wizard/visitesOffline, ADEV73, ADOC38 MaJourneePage, EZ16),
+`lane/avis-ci-b` (openapi régénéré + warnings, paramètres de `resume/` déclarés, api-fuzz duree_minutes / visite_prevue_le /
+type_message), L6 `lane/avis-l6` (AVIS25-28, peut-être bloquée sur une autorisation Bash). Après chaque pli : tâches
+à preuve en direct → même `[BLOCKED…]` ; `codemap_fingerprint.py --write` ; `python scripts/ci_guards.py stage-names`
+puis `backend-lint-fast` VERTS AVANT de pousser (leçon : la 1re CI a pris 10 rouges de gardes jamais lancées en local).
+Puis push, CI verte, PR prête, `gh pr merge --auto --merge`. Ne pas déployer.
 **Prochaine action unique** : après la réouverture de la fenêtre hebdomadaire (05/12 11:00 UTC) ET de l'espace disque,
 lancer la vague 1 (figeage fait) (« Lanes prévues » ci-dessous), D1-D4 répondues le 05/12 (`docs/claude-memory/visites-decisions-l5.md`).
 
