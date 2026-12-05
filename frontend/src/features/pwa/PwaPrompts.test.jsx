@@ -5,7 +5,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, screen, act, cleanup } from '@testing-library/react'
 import PwaPrompts from './PwaPrompts'
 
-afterEach(() => { cleanup(); document.querySelectorAll('.cal-coque').forEach((n) => n.remove()) })
+afterEach(() => { cleanup(); document.querySelectorAll('.cal-coque, .cal-tel').forEach((n) => n.remove()) })
 
 describe('ACAL1277 — croix du bandeau d’installation', () => {
   beforeEach(() => {
@@ -38,6 +38,17 @@ describe('ACAL1824 — bandeau d’installation et atelier calepinage', () => {
     await act(async () => { document.body.appendChild(atelier); await Promise.resolve() })
     expect(screen.queryByRole('dialog', { name: 'Installer Taqinor OS' })).toBeNull()
     await act(async () => { atelier.remove(); await Promise.resolve() })
+    expect(screen.queryByRole('dialog', { name: 'Installer Taqinor OS' })).not.toBeNull()
+  })
+
+  it('se tait aussi sur l’écran téléphone du relevé (`.cal-tel`, sans `.cal-coque`) : sa barre du bas reste visible', async () => {
+    render(<PwaPrompts />)
+    expect(screen.queryByRole('dialog', { name: 'Installer Taqinor OS' })).not.toBeNull()
+    const releve = document.createElement('div')
+    releve.className = 'cal-tel cal-tel-releve'
+    await act(async () => { document.body.appendChild(releve); await Promise.resolve() })
+    expect(screen.queryByRole('dialog', { name: 'Installer Taqinor OS' })).toBeNull()
+    await act(async () => { releve.remove(); await Promise.resolve() })
     expect(screen.queryByRole('dialog', { name: 'Installer Taqinor OS' })).not.toBeNull()
   })
 })

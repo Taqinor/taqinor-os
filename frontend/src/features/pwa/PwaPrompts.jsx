@@ -49,14 +49,15 @@ const ghostBtn = {
   fontSize: 20, lineHeight: 1, cursor: 'pointer', padding: '0 4px', minWidth: 44, minHeight: 44,
 }
 
-/* ACAL1824 — l'atelier calepinage (`.cal-coque`) a sa barre du bas : le bandeau fixe ne doit jamais la
-   couvrir. Il se tait tant que l'atelier est monté (le routeur est hors de ce composant : on lit le DOM). */
+/* ACAL1824 — l'atelier calepinage (`.cal-coque`) et l'écran téléphone du relevé (`.cal-tel`, sans coque) ont leur
+   barre du bas : le bandeau fixe ne doit jamais la couvrir. Il se tait tant que l'un d'eux est monté (le routeur est
+   hors de ce composant : on lit le DOM). */
 const abonnerAtelier = (notifier) => {
   const obs = new MutationObserver(notifier)
   obs.observe(document.body, { childList: true, subtree: true })
   return () => obs.disconnect()
 }
-const atelierOuvert = () => !!document.querySelector('.cal-coque')
+const atelierOuvert = () => !!document.querySelector('.cal-coque, .cal-tel')
 
 function eligible() {
   return !isStandalone() && localStorage.getItem(DISMISS_KEY) !== '1'
