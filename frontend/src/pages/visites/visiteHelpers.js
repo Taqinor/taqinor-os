@@ -275,11 +275,13 @@ export function geoUrl(lat, lng, libelle) {
 // VTA9 — heure courte d'un horodatage SERVEUR (`en_route_le`/`arrivee_le`).
 // L'écran n'horodate JAMAIS localement : il réaffiche ce que le serveur a
 // écrit. Valeur absente/illisible → chaîne vide (aucune heure inventée).
+// AVIS47 (T2) — l'heure sort dans le fuseau MÉTIER (Africa/Casablanca, comme
+// `formatDateTime(…, { timeZone })`), jamais dans celui du poste qui consulte.
 export function heureServeur(iso) {
   if (!iso) return ''
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return ''
-  return d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+  return d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Casablanca' })
 }
 
 // AVIS22 — créneau D-VIS-1 (`heure_debut` "HH:MM" + `duree_minutes`) : fin
