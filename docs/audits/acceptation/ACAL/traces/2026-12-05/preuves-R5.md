@@ -1,0 +1,25 @@
+# Preuves R5 — 2026-12-05
+
+Pile de revue (front 5251, API 8041), compte anon_admin. Captures et .out sous `C:/dev/taqinor-pile-revue/tmp/preuves/R5/`.
+
+| id | verdict | clauses vues (texte lu) | capture / .out | reproduction (DEFAUT) |
+|---|---|---|---|---|
+| ACAL458 | PROUVEE | Onglet « Horizon lointain », champ `cal-horizon-fichier`. Sans convention choisie, « Importer » est désactivé. Fichier 8 directions (0° = Sud, + vers l'Ouest) : points à 0,45…315° avec hauteurs 3.0, 5.5, 8.0, 2.0, 1.0, 4.0, 6.0, 7.0. Message « Fichier h8_sud.txt importé (deux colonnes, 0° = Sud, + vers l’Ouest) — à enregistrer pour l’appliquer. ». Enregistré, puis rechargé : mêmes 8 points. Refus : « Import refusé — ligne 4 illisible : « 135;abc ». » ; « Import refusé — Le calcul exige un tour complet : au moins 8 directions. ». NON joués : fichier à une colonne, azimut hors domaine, convention Nord. | ACAL458_01_onglet.png, _02 à _06 ; ACAL458.out, ACAL458_01.out | — |
+| ACAL527 | PROUVEE | Visite validée à 22° ; pan passé en « Toit en pente / tuiles » ~15°, enregistré. Onglet « Reprise de la visite » : bandeau « 3 écarts avec la visite » (role=status), replié, s'ouvre au clic. Tableau Mesure / Visite / Dessin / Écart : Pente 22° / 15° / 7° ; Longueur 12.4 m / 10 m / 2.4 m ; Largeur 8.6 m / 6 m / 2.6 m ; Orientation sud / 180° / —. Maquette v2 non comparée. | ACAL527_01_onglet.png, _02_ouvert.png, _03_pente15.png ; ACAL527_01..03.out | — |
+| ACAL593 | PROUVEE (recentrage par l'API) | Rayon vide, 0 et -3 : « Rayon (m) : saisissez un rayon supérieur à 0 (en mètres). ». Rayon 2 + « Ancre test » : « Point d'accroche (antichute) — Ancre test · 2 m / Retirer », cercle en pointillés. Après enregistrement et réouverture : liste, point et cercle présents. Recentrage : le bouton « Recentrer sur le GPS du lead » n'était PAS visible dans l'atelier ; j'ai appelé POST `recentrer-sur-lead/` directement. Point avant [-7.5898006, 33.5731039], après [-7.5398006, 33.6031039], rayon 2 m inchangé, repère à sa place après rechargement. | ACAL593_00 à _06 (dont _06_apres_recentrage.png) ; ACAL593_a/b/c.out | — |
+| ACAL948 | PROUVEE | Calepinage #303 sans titre. API et écran : « #303 », « Calepinage #303 » et « # 303 » (avec espaces) trouvent #303 (CAL-2612-0303) ; « #30 » trouve #30 seul (égalité, pas préfixe). Bibliothèque, combobox « marquer » : mêmes résultats ; rien marqué comme modèle. | ACAL948_liste_A..D.png, ACAL948_biblio_A/B/D.png ; ACAL948.out, ACAL948_biblio.out (ACAL948_liste.out partiel, voir la sortie console) | — |
+| ACAL529 | PROUVEE (calage posé par l'API) | Photo 10 (500×300, bordure rouge 4 px), genre drone. Calage posé par PATCH API sur les 4 coins de la boîte des modules. À l'écran : « Voir sur la photo », « Image pour le client », « Les modules sont projetés comme si le toit était plat. », « Télécharger l’image » ; fichier `calepinage-407-sur-photo.png`. PNG téléchargé : modules bord à bord, pixels partiels en x=0, x=499, y=0, y=299 (coins à 1 px). NON joués : calage absent, aucun module. | ACAL529_01_page.png, _02_canvas.png, _03_vue.png, ACAL529_telecharge.png ; ACAL529_calage.out, _ui.out, _pixels.out | — |
+| ACAL549 | PROUVEE | Pan plat 3 × 1,5 m, retraits à 0,8 : « Aucun module : le retrait de rive (0,80 m de chaque côté) ne laisse que 0,00 m sur 1,50 m de large. », affiché sous « 0 posés / 6 cible… », conservé à la réouverture. Avec 0,5 par défaut : « …(0,50 m de chaque côté) ne laisse que 0,50 m sur 1,50 m de large ». Après enregistrement, `motifsPansVides` contient `retrait_rive` avec les mesures (retraitM 0.8, largeurUtileM 0). Maquette Panneaux.dc.html non comparée. | ACAL549_01_note.png, _02_reouverture.png, _03_apres_enreg.png ; ACAL549_a.out, _b.out | — |
+| ACAL466 | NON JOUABLE | Onglet Terrain vu (« Lire la pente du relief », bouton actif seulement après « Enregistrer le champ »). Je n'ai pas obtenu de champ au sol enregistré : au dernier essai (j2.mjs) le champ `cal-terrain-largeurM` n'a pas été trouvé dans le délai. Aucune lecture du relief vue : pente, azimut, source, attribution, « Utiliser cette pente » et le cas hors ligne ne sont pas vus. | ACAL466_01_lecture.png non produite | — |
+
+## Autres observations (sans verdict)
+- 527 : la légende de l'écart affiche le code brut « degres » (sans accent) : « Pente : degres ».
+- 549 : modifier seulement les retraits n'affiche pas « Enregistrer le calepinage ». Après Ctrl+S, `setbacksM` valait 0,8 mais `motifsPansVides` gardait les anciennes valeurs 0,50 jusqu'à un autre changement qui force un enregistrement.
+- 549 : la phrase est placée sous le bloc « PANNEAUX À POSER / PRODUCTION VISÉE ».
+- 593 : bouton « Recentrer sur le GPS du lead » non visible dans l'atelier après changement du GPS du lead.
+- Pile lente : l'écran liste demande ~9 s d'attente.
+
+## Objets créés
+- Leads d'essai 1680, 1681, 1683 (le GPS du lead 1680 a été modifié pour 593).
+- Calepinages 407, 408, 410 ; visite 3 (validée) ; photo 10 sur le calepinage 407.
+- Aucun devis envoyé, aucune écriture au catalogue ni aux réglages société. Le calepinage #303 d'un autre relecteur a été lu seulement.

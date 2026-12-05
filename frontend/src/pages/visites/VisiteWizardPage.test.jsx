@@ -24,6 +24,7 @@ const VISITE_INCOMPLETE = {
           code: 'toiture_vue_generale', libelle: 'Vue générale du toit',
           guide: 'Cadrer tout le pan de toit utile.', requis: true, min_photos: 2, etat: 'ok',
           photos: [{ id: 31, url: '/media/toit-1.jpg', filename: 'toit-1.jpg', gps_lat: 33.5, gps_lng: -7.5, commentaire: '', a_refaire: false, motif_refaire: '' }],
+          photo_precedente: { url: '/media/toit-avant.jpg', visite_id: 4, date: '2026-03-02T10:15:00+00:00' },
         },
         {
           code: 'toiture_obstacles', libelle: 'Obstacles et ombrages',
@@ -308,7 +309,7 @@ describe('VisiteWizardPage — VISITE-QUALIF', () => {
     const assume = await screen.findByRole(
       'button', { name: /terminer sans qualification/i })
     await user.click(assume)
-    expect(terminerVisite).toHaveBeenCalledWith('7')
+    expect(terminerVisite).toHaveBeenCalledWith('7', expect.objectContaining({ silencieuxExpiration: true }))
     // Laisse le POST terminer/ (mocké résolu) se résoudre avant la fin du test
     // — sinon la mise à jour d'état arrive après le démontage (act warning).
     await vi.waitFor(() => expect(toastSuccess).toHaveBeenCalled())
@@ -330,7 +331,7 @@ describe('VisiteWizardPage — VISITE-QUALIF', () => {
     withProviders()
     await terminerViaVerifier(user)
     expect(toastMessage).not.toHaveBeenCalled()
-    expect(terminerVisite).toHaveBeenCalledWith('7')
+    expect(terminerVisite).toHaveBeenCalledWith('7', expect.objectContaining({ silencieuxExpiration: true }))
     await vi.waitFor(() => expect(toastSuccess).toHaveBeenCalled())
   })
 
@@ -634,7 +635,7 @@ describe('VisiteWizardPage — CIQ609 (gabarit ci)', () => {
     const user = userEvent.setup()
     withProviders()
     await terminerViaVerifier(user)
-    expect(terminerVisite).toHaveBeenCalledWith('7')
+    expect(terminerVisite).toHaveBeenCalledWith('7', expect.objectContaining({ silencieuxExpiration: true }))
     await vi.waitFor(() => expect(toastSuccess).toHaveBeenCalled())
   })
 
@@ -765,7 +766,7 @@ describe('VisiteWizardPage — CIQ653 (site commerce)', () => {
     const user = userEvent.setup()
     withProviders()
     await terminerViaVerifier(user)
-    expect(terminerVisite).toHaveBeenCalledWith('7')
+    expect(terminerVisite).toHaveBeenCalledWith('7', expect.objectContaining({ silencieuxExpiration: true }))
     await vi.waitFor(() => expect(toastSuccess).toHaveBeenCalled())
   })
 
@@ -925,7 +926,7 @@ describe('VisiteWizardPage — CIQ661 (supplément MT)', () => {
     const user = userEvent.setup()
     withProviders()
     await terminerViaVerifier(user)
-    expect(terminerVisite).toHaveBeenCalledWith('7')
+    expect(terminerVisite).toHaveBeenCalledWith('7', expect.objectContaining({ silencieuxExpiration: true }))
     await vi.waitFor(() => expect(toastSuccess).toHaveBeenCalled())
   })
 })
@@ -934,6 +935,12 @@ describe('VisiteWizardPage — CIQ661 (supplément MT)', () => {
    file : une photo prise hors réseau est « Enregistré sur l’appareil ». */
 describe('VisiteWizardPage — AVIS21 (état de synchro par photo)', () => {
   const photo = () => new File([new Uint8Array([1, 2, 3])], 'toit.jpg', { type: 'image/jpeg' })
+  // AVIS49 — la page vide la file au montage (démarrage à froid) : une photo laissée en
+  // file par le test précédent serait renvoyée ici et fausserait le compte d'envois.
+  beforeEach(async () => {
+    const { binaryOutbox } = await import('../../features/installations/offline/fieldOutbox')
+    await binaryOutbox.clear()
+  })
 
   it('photo hors réseau : « Photo 1 : Enregistré sur l’appareil », sans chargeur bloquant', async () => {
     uploadVisitePhoto.mockRejectedValue(Object.assign(new Error('Network Error'), { response: undefined }))
@@ -1012,9 +1019,9 @@ describe('VisiteWizardPage — AVIS22 (visite guidée)', () => {
     expect(enRoute.className).toContain('min-h-14')
     expect(screen.queryByRole('button', { name: /vérifier et terminer/i })).not.toBeInTheDocument()
     await user.click(enRoute)
-    expect(demarrerRouteVisite).toHaveBeenCalledWith('7')
+    expect(demarrerRouteVisite).toHaveBeenCalledWith('7', undefined, expect.objectContaining({ silencieuxExpiration: true }))
     await user.click(await screen.findByRole('button', { name: 'Arrivé' }))
-    expect(arriverVisite).toHaveBeenCalledWith('7')
+    expect(arriverVisite).toHaveBeenCalledWith('7', undefined, expect.objectContaining({ silencieuxExpiration: true }))
     expect(await screen.findByRole('button', { name: /vérifier et terminer/i })).toBeEnabled()
   })
 
@@ -1045,10 +1052,10 @@ describe('VisiteWizardPage — AVIS22 (visite guidée)', () => {
   })
 })
 
-/* AVIS24 — photo avant / après : la dernière photo de l'emplacement en calque
-   transparent au-dessus de la caméra en direct. L'agrégat ne sert aucune photo
-   d'une visite précédente du lead : le calque vient de l'emplacement lui-même,
-   rien d'inventé quand il est vide. */
+/* AVIS24 — photo avant / après : la photo du MÊME emplacement à la visite
+   précédente du lead (`slot.photo_precedente`, servie par l'agrégat) en calque
+   transparent au-dessus de la caméra en direct ; jamais une photo de la visite
+   en cours, rien d'inventé sans visite précédente. */
 describe('VisiteWizardPage — AVIS24 (calque photo précédente)', () => {
   const avecCamera = () => Object.defineProperty(navigator, 'mediaDevices', {
     configurable: true,
@@ -1062,13 +1069,14 @@ describe('VisiteWizardPage — AVIS24 (calque photo précédente)', () => {
   })
   afterEach(() => { delete navigator.mediaDevices })
 
-  it('emplacement déjà photographié : la dernière photo en calque transparent, non cliquable', async () => {
+  it('emplacement photographié à la visite précédente : cette photo en calque transparent, non cliquable', async () => {
     const user = userEvent.setup()
     withProviders()
     const tuile = await screen.findByTestId('visite-slot-toiture_vue_generale')
     await user.click(within(tuile).getByRole('button', { name: 'Ajouter une photo' }))
     const calque = within(tuile).getByTestId('calque-photo-precedente')
-    expect(calque).toHaveAttribute('src', '/media/toit-1.jpg')
+    // La photo de la visite PRÉCÉDENTE, pas la dernière de la visite en cours.
+    expect(calque).toHaveAttribute('src', '/media/toit-avant.jpg')
     expect(calque.className).toContain('opacity-40')
     expect(calque.className).toContain('pointer-events-none')
   })
@@ -1094,6 +1102,15 @@ describe('VisiteWizardPage — AVIS24 (calque photo précédente)', () => {
     // L'emplacement vit dans l'onglet « Tableau électrique » : les onglets
     // inactifs restent montés mais `hidden` (ACVI57) — on l'ouvre d'abord.
     await user.click(screen.getByRole('tab', { name: 'Tableau électrique' }))
+    await user.click(within(tuile).getByRole('button', { name: 'Ajouter une photo' }))
+    expect(within(tuile).queryByTestId('calque-photo-precedente')).not.toBeInTheDocument()
+    expect(within(tuile).queryByRole('button', { name: /photo précédente/ })).not.toBeInTheDocument()
+  })
+
+  it('emplacement photographié à cette visite mais pas à la précédente : aucun calque', async () => {
+    const user = userEvent.setup()
+    withProviders()
+    const tuile = await screen.findByTestId('visite-slot-toiture_obstacles')
     await user.click(within(tuile).getByRole('button', { name: 'Ajouter une photo' }))
     expect(within(tuile).queryByTestId('calque-photo-precedente')).not.toBeInTheDocument()
     expect(within(tuile).queryByRole('button', { name: /photo précédente/ })).not.toBeInTheDocument()

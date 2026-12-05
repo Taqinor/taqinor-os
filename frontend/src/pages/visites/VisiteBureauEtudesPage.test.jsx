@@ -557,3 +557,30 @@ describe('VisiteBureauEtudesPage — AVIS25/26 (revue à deux volets)', () => {
     expect(screen.getByRole('button', { name: /^renvoyer$/i })).toBeEnabled()
   })
 })
+
+describe('VisiteBureauEtudesPage — AVIS302 (photos)', () => {
+  it('la vignette lit `url`, l’agrandissement lit `url_originale`', async () => {
+    getVisite.mockResolvedValue({
+      data: {
+        id: 1, lead: 10, statut: 'terminee',
+        checklist: [{ categorie: 'toiture', libelle: 'Toiture', slots: [{
+          code: 's1', libelle: 'Vue', requis: true, etat: 'ok',
+          photos: [{
+            id: 9, filename: 'toit.jpg',
+            url: '/api/django/visites/visites/1/photos/9/fichier/?taille=vignette',
+            url_originale: '/api/django/visites/visites/1/photos/9/fichier/?taille=originale',
+          }],
+        }] }],
+        mesures: {}, client_panel: { lead_nom: 'Lead A' },
+      },
+    })
+    const user = userEvent.setup()
+    render(<MemoryRouter><VisiteBureauEtudesPage /></MemoryRouter>)
+    await user.click(await screen.findByText('Lead A'))
+    const bouton = await screen.findByRole('button', { name: 'Agrandir toit.jpg' })
+    expect(within(bouton).getByRole('img').getAttribute('src')).toContain('taille=vignette')
+    await user.click(bouton)
+    const agrandie = await screen.findByAltText('toit.jpg (agrandie)')
+    expect(agrandie.getAttribute('src')).toContain('taille=originale')
+  })
+})

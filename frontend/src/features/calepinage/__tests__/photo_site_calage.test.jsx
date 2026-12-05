@@ -25,6 +25,9 @@ const get = vi.fn()
 const calerPhoto = vi.fn()
 const layout = vi.fn()
 const enregistrerSectionLayout = vi.fn()
+// Rendu hors Provider : le droit d'écrire les réglages de la société (ACAL893) est accordé.
+vi.mock('../commun/useReglagesSociete', () => ({ usePeutReglerSociete: () => true }))
+
 vi.mock('../../../api/calepinageApi', async () => (await import('../../../test/fixtures/calepinageApiMock'))
   .apiCalepinages({ photos, get, calerPhoto, layout, enregistrerSectionLayout }, {
     // CAL70 — `AtelierPanneaux` (monté ici pour le test d'atteignabilité)

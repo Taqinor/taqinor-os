@@ -28,3 +28,17 @@ export function noteToitRempli(count: number, besoin: number, fmt: (n: number) =
     ? `Toit rempli automatiquement — ${fmt(count)} panneaux (le maximum qui tient). C’est plus que votre besoin (${fmt(besoin)}) : le surplus produit n’est pas rémunéré. Retirez-en avec « − » pour coller au besoin.`
     : `Toit rempli automatiquement — ${fmt(count)} panneaux (le maximum qui tient sur ce toit).`;
 }
+
+/** Le refus s'affiche près du bouton « Remplir » (visible volet replié), porteur créé à la demande ;
+ *  `null` efface le message précédent sans rien créer. */
+export function afficherRefusRemplir(bouton: HTMLElement | null, refus: string | null): void {
+  let p = document.getElementById('rp9-layout-fill-refus');
+  if (!p && refus) {
+    p = document.createElement('p');
+    p.id = 'rp9-layout-fill-refus';
+    p.setAttribute('role', 'status');
+    p.className = 'w-full text-xs leading-relaxed text-foreground';
+    (bouton?.parentElement ?? document.body).insertAdjacentElement('afterend', p);
+  }
+  if (p) p.textContent = refus ?? '';
+}

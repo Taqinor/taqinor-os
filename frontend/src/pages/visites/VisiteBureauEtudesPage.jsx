@@ -164,7 +164,7 @@ function PhotosParCategorie({ checklist }) {
         <DialogContent className="max-w-3xl">
           <DialogHeader><DialogTitle>{agrandie?.filename ?? 'Photo'}</DialogTitle></DialogHeader>
           {agrandie && (
-            <img src={agrandie.url} alt={`${agrandie.filename} (agrandie)`} className="max-h-[70vh] w-full object-contain" />
+            <img src={agrandie.url_originale ?? agrandie.url} alt={`${agrandie.filename} (agrandie)`} className="max-h-[70vh] w-full object-contain" />
           )}
         </DialogContent>
       </Dialog>

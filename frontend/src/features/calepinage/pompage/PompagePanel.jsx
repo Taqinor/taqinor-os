@@ -310,7 +310,7 @@ const uneDecimale = (x) => (x == null ? '—' : Number(x).toFixed(1).replace('.'
 function ComparaisonReservoir({ comparaison }) {
   if (!comparaison) return null
   return (
-    <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2" data-testid="cal-pompage-comparaison">
+    <div className="mt-2 grid grid-cols-1 gap-3 @lg:grid-cols-2" data-testid="cal-pompage-comparaison">
       {OPTIONS_COMPARAISON.map(([cle, titre]) => {
         const option = comparaison[cle]
         return (
@@ -351,7 +351,7 @@ function PompesParVariateur({ pompes = [], mode, onChange }) {
         Plusieurs pompes sur ce variateur
       </legend>
       {pompes.map((p, i) => (
-        <div key={i /* lignes sans identifiant : l'ordre de saisie fait la clé */} className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
+        <div key={i /* lignes sans identifiant : l'ordre de saisie fait la clé */} className="mt-2 grid grid-cols-1 gap-2 @lg:grid-cols-3">
           {[['nom', `Nom de la pompe ${i + 1}`, 'text'], ['kw', `kW de plaque de la pompe ${i + 1}`, 'number']]
             .map(([cle, libelle, type]) => (
               <input key={cle} type={type} step="any" aria-label={libelle} placeholder={libelle}
@@ -381,11 +381,11 @@ function LignePompes({ bloc }) {
   const [texte, couleur] = {
     conforme: [`${demande} : conforme (réserve ${uneDecimale(bloc.reserve_kw)} kW)`, 'text-emerald-300'],
     depasse: [`${demande} : le variateur est trop petit`, 'text-red-300'],
-  }[bloc.verdict] ?? ['À vérifier : kW de plaque ou mode non saisi', 'text-amber-200']
+  }[bloc.verdict] ?? [bloc.motif ? `À vérifier : ${bloc.motif}` : 'À vérifier : kW de plaque ou mode non saisi', 'text-amber-200']
   return (
     <div className={`mt-2 text-sm ${couleur}`} data-testid="cal-pompage-pompes">
       <p>{texte}</p>
-      {bloc.motif && <p className="text-xs">{bloc.motif}</p>}
+      {bloc.motif && bloc.verdict !== 'non_verifiable' && <p className="text-xs">{bloc.motif}</p>}
     </div>
   )
 }
@@ -528,7 +528,7 @@ export default function PompagePanel({ calepinageId: idPropose }) {
   return (
     <>
       <RetourAtelier calepinageId={calepinageId} />
-      <div className="rounded-xl border border-border bg-card mt-6 p-6" data-testid="cal-pompage-panel">
+      <div className="@container rounded-xl border border-border bg-card mt-6 p-6" data-testid="cal-pompage-panel">
       <p className="text-xs font-semibold uppercase tracking-wide text-primary-text">Pompage solaire</p>
 
       {/* LE BANDEAU NOMME LES CHAMPS FAUTIFS — jamais un refus générique. */}
@@ -560,7 +560,7 @@ export default function PompagePanel({ calepinageId: idPropose }) {
         {CHAMPS.map(([groupe, titre, champs]) => (
           <fieldset key={groupe} className="mt-4" data-testid={`cal-pompage-groupe-${groupe}`}>
             <legend className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{titre}</legend>
-            <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className="mt-2 grid grid-cols-1 gap-3 @lg:grid-cols-3">
               {champs.map(([cle, label, type]) => (
                 <Champ
                   key={cle}
@@ -600,7 +600,7 @@ export default function PompagePanel({ calepinageId: idPropose }) {
 
       {resultat && (
         <div className="mt-6 border-t border-border pt-5">
-          <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
+          <dl className="grid grid-cols-2 gap-x-6 gap-y-4 @lg:grid-cols-4">
             <div data-testid="cal-pompage-hmt">
               <dd className="fig text-lg text-foreground">
                 {valeur(resultat.hmt?.hmt_m, ' m')}

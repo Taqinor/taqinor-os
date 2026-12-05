@@ -49,7 +49,7 @@ describe('VisiteQualificationForm — VISITE-QUALIF', () => {
     const onSaved = vi.fn()
     render(<VisiteQualificationForm visiteId={7} qualification={null} onSaved={onSaved} />)
     await user.click(screen.getByRole('button', { name: /enregistrer la qualification/i }))
-    expect(qualifierVisite).toHaveBeenCalledWith(7, PAYLOAD_DEFAUT)
+    expect(qualifierVisite).toHaveBeenCalledWith(7, PAYLOAD_DEFAUT, expect.objectContaining({ silencieuxExpiration: true }))
     // `onSaved` n'arrive qu'APRÈS résolution de la promesse mockée — on
     // attend l'appel plutôt que de vérifier un état DOM déjà présent
     // (un bouton désactivé reste « trouvable », `findByRole` ne suffit pas).
@@ -78,7 +78,7 @@ describe('VisiteQualificationForm — VISITE-QUALIF', () => {
       ...PAYLOAD_DEFAUT,
       devis: 'a_modifier',
       devis_details: 'Ajouter une batterie',
-    })
+    }, expect.objectContaining({ silencieuxExpiration: true }))
     await vi.waitFor(() => expect(onSaved).toHaveBeenCalled())
   })
 

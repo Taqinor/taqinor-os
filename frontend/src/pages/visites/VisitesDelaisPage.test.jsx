@@ -3,7 +3,7 @@ import { render, screen, cleanup, waitFor, fireEvent } from '@testing-library/re
 import { MemoryRouter } from 'react-router-dom'
 
 /* AVIS45 — page « Délais des visites ». Les données de test sont l'EXEMPLE du
-   contrat serveur (`delais.json`, AVIS44), jamais une forme écrite à la main. */
+   contrat serveur (`delais.json`, AVIS300), jamais une forme écrite à la main. */
 import DELAIS from '../../../../backend/django_core/apps/visites/contract_samples/delais.json'
 
 const { getDelaisVisites } = vi.hoisted(() => ({ getDelaisVisites: vi.fn() }))

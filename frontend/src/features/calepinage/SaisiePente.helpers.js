@@ -159,3 +159,10 @@ export function suggestionsEnAttente(document) {
       suggestedAt: z.pitchSuggestion.suggestedAt ?? '',
     }))
 }
+
+/** Les libellés lisibles de la source d'une pente (`degres`, `pourcentage`, `cotes`) : UNE table, pour la saisie et l'écart de la visite. */
+export const LIBELLE_SOURCE = {
+  degres: 'saisie en degrés',
+  pourcentage: 'convertie depuis un pourcentage de pente',
+  cotes: 'mesurée aux cotes (portée et hauteur de faîtage)',
+}

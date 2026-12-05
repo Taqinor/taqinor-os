@@ -1,7 +1,7 @@
 // AVIS45 — Tableau de bord des DÉLAIS du responsable : lead créé → visite
 // planifiée → réalisée → validée → premier devis envoyé (médiane et 80e
 // centile par étape, par technicien et par commercial) + dossiers en retard.
-// Forme servie : `contract_samples/delais.json` (AVIS44). Aucun prix.
+// Forme servie : `contract_samples/delais.json` (AVIS300). Aucun prix.
 // Le type d'un retard est écrit en toutes lettres (jamais la couleur seule).
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'

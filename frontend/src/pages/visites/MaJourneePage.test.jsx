@@ -103,12 +103,12 @@ describe('MaJourneePage — VTA9/VTA12', () => {
     await screen.findByText('Client Démo')
 
     await user.click(screen.getByRole('button', { name: 'En route' }))
-    await waitFor(() => expect(demarrerRouteVisite).toHaveBeenCalledWith(7))
+    await waitFor(() => expect(demarrerRouteVisite).toHaveBeenCalledWith(7, undefined, expect.objectContaining({ silencieuxExpiration: true })))
     // L'heure vient de la RÉPONSE serveur, jamais d'une horloge locale.
     expect(await screen.findByText(/En route à/)).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Arrivé' }))
-    await waitFor(() => expect(arriverVisite).toHaveBeenCalledWith(7))
+    await waitFor(() => expect(arriverVisite).toHaveBeenCalledWith(7, undefined, expect.objectContaining({ silencieuxExpiration: true })))
     expect(await screen.findByText(/Arrivé à/)).toBeInTheDocument()
     // Une fois arrivé, plus de bouton de progression : il reste la visite.
     expect(screen.queryByRole('button', { name: 'En route' })).not.toBeInTheDocument()

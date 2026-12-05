@@ -13,7 +13,8 @@ collègue ou d'une autre société répond 404 comme le détail. Importé à la 
   pas un PDF de devis : la règle #4 ne le concerne pas).
 """
 from drf_spectacular.types import OpenApiTypes
-from drf_spectacular.utils import OpenApiResponse, extend_schema, inline_serializer
+from drf_spectacular.utils import (
+    OpenApiParameter, OpenApiResponse, extend_schema, inline_serializer)
 from rest_framework import serializers, status
 from rest_framework.decorators import action
 from rest_framework.parsers import JSONParser, MultiPartParser
@@ -80,6 +81,59 @@ def signature_image(self, request, pk=None):
     return HttpResponse(data, content_type='image/png')
 
 
+#: AVIS302 — largeur de la vignette servie à l'écran (la revue lit l'original).
+LARGEUR_VIGNETTE_ECRAN_PX = 400
+
+
+@extend_schema(
+    parameters=[
+        OpenApiParameter('media_id', int, OpenApiParameter.PATH),
+        OpenApiParameter('taille', {'type': 'string',
+                                    'enum': ['vignette', 'originale']},
+                         OpenApiParameter.QUERY)],
+    responses={(200, 'image/jpeg'): OpenApiTypes.BINARY,
+               400: OpenApiResponse(description='`taille` hors liste.'),
+               404: None})
+@action(detail=True, methods=['get'],
+        url_path=r'photos/(?P<media_id>[^/.]+)/fichier',
+        url_name='photo-fichier')
+def photo_fichier(self, request, pk=None, media_id=None):
+    """AVIS302 — le fichier d'UNE photo de la visite par le proxy Django :
+    vignette JPEG ≤ 400 px (défaut) ou original. La visite passe par
+    ``get_object()`` (société + portée « mes visites »), le média doit
+    appartenir à CETTE visite : un technicien sans accès au lead lit ses
+    propres photos (la pièce est rangée sur le lead)."""
+    from django.http import HttpResponse
+
+    from apps.records.storage import fetch_attachment
+
+    from .compte_rendu import _vignette
+
+    taille = request.query_params.get('taille', 'vignette')
+    if taille not in ('vignette', 'originale'):
+        return _erreur('taille', 'Valeur attendue : vignette ou originale.')
+    visite = self.get_object()
+    media = (visite.medias.select_related('attachment')
+             .filter(pk=media_id if str(media_id).isdigit() else 0).first())
+    if media is None:
+        return _erreur('media_id', 'Cette photo n’existe pas sur cette '
+                                   'visite.', status.HTTP_404_NOT_FOUND)
+    data, message = fetch_attachment(media.attachment.file_key)
+    if message:
+        return _erreur('media_id', message, status.HTTP_404_NOT_FOUND)
+    if taille == 'originale':
+        # Jamais un type fourni par le client tel quel (HTML ⇒ XSS) : images.
+        type_mime = media.attachment.mime or ''
+        if not type_mime.startswith('image/'):
+            type_mime = 'application/octet-stream'
+        return HttpResponse(data, content_type=type_mime)
+    reduit = _vignette(data, LARGEUR_VIGNETTE_ECRAN_PX)
+    if reduit is None:
+        return _erreur('media_id', 'Photo illisible.',
+                       status.HTTP_404_NOT_FOUND)
+    return HttpResponse(reduit, content_type='image/jpeg')
+
+
 @extend_schema(responses={(200, 'application/pdf'): OpenApiTypes.BINARY,
                           404: None})
 @action(detail=True, methods=['get'], url_path=r'compte-rendu\.pdf',
@@ -102,4 +156,5 @@ def compte_rendu_pdf(self, request, pk=None):
 
 VisiteTerrainViewSet.signature = signature
 VisiteTerrainViewSet.signature_image = signature_image
+VisiteTerrainViewSet.photo_fichier = photo_fichier
 VisiteTerrainViewSet.compte_rendu_pdf = compte_rendu_pdf
