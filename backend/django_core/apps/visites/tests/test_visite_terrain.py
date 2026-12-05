@@ -1424,3 +1424,55 @@ class SchemaVisitesPublieTests(SimpleTestCase):
             'application/json']['schema'])
         self.assertEqual(corps['properties']['motif']['pattern'],
                          MOTIF_NON_BLANC_SANS_NUL)
+
+
+class CreneauVisiteTests(VisiteTerrainBase):
+    """AVIS1 (D-VIS-1) — heure de début + durée, durée par défaut du gabarit."""
+
+    def _demain(self):
+        return (timezone.localdate() + datetime.timedelta(days=1)).isoformat()
+
+    def test_creation_avec_heure_et_duree_par_defaut_du_gabarit(self):
+        from apps.visites import services
+
+        self.assertEqual(services.DUREE_PAR_DEFAUT_MIN,
+                         {'toiture': 60, 'point_eau': 90, 'ci': 120})
+        resp = self.api.post(
+            '/api/django/visites/visites/',
+            {'lead': self.lead.id, 'date_prevue': self._demain(),
+             'heure_debut': '09:30'}, format='json')
+        self.assertEqual(resp.status_code, 201, resp.data)
+        visite = VisiteTerrain.objects.get(pk=resp.data['id'])
+        self.assertEqual(visite.heure_debut, datetime.time(9, 30))
+        self.assertEqual(visite.duree_minutes,
+                         services.DUREE_PAR_DEFAUT_MIN[visite.gabarit])
+
+    def test_duree_du_corps_prime_et_patch_les_accepte(self):
+        resp = self.api.post(
+            '/api/django/visites/visites/',
+            {'lead': self.lead.id, 'date_prevue': self._demain(),
+             'heure_debut': '14:00', 'duree_minutes': 45}, format='json')
+        self.assertEqual(resp.status_code, 201, resp.data)
+        visite = VisiteTerrain.objects.get(pk=resp.data['id'])
+        self.assertEqual(visite.duree_minutes, 45)
+        patch = self.api.patch(
+            f'/api/django/visites/visites/{visite.id}/',
+            {'heure_debut': '10:15', 'duree_minutes': 75}, format='json')
+        self.assertEqual(patch.status_code, 200, patch.data)
+        visite.refresh_from_db()
+        self.assertEqual((visite.heure_debut, visite.duree_minutes),
+                         (datetime.time(10, 15), 75))
+
+    def test_sans_heure_reste_null_et_duree_hors_bornes_refusee(self):
+        resp = self.api.post('/api/django/visites/visites/',
+                             {'lead': self.lead.id}, format='json')
+        self.assertEqual(resp.status_code, 201, resp.data)
+        self.assertIsNone(VisiteTerrain.objects.get(
+            pk=resp.data['id']).heure_debut)
+        for mauvaise in (0, 601):
+            refus = self.api.post(
+                '/api/django/visites/visites/',
+                {'lead': self.lead.id, 'duree_minutes': mauvaise},
+                format='json')
+            self.assertEqual(refus.status_code, 400, refus.data)
+            self.assertIn('duree_minutes', refus.data)

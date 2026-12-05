@@ -24,7 +24,7 @@ class VisiteTerrainSerializer(IdInconnu404Mixin, CompanyScopedRelationsMixin, se
         model = VisiteTerrain
         fields = [
             'id', 'lead', 'commercial', 'statut', 'date_prevue',
-            'date_realisee', 'notes', 'retour_terrain',
+            'heure_debut', 'duree_minutes', 'date_realisee', 'notes', 'retour_terrain',
         ]
         read_only_fields = [
             'id', 'statut', 'date_realisee',
@@ -85,6 +85,15 @@ class VisiteTerrainSerializer(IdInconnu404Mixin, CompanyScopedRelationsMixin, se
             # (et la date du jour) s'opposent à une date bien formée → 409.
             from core.conflit_etat import ConflitEtat
             raise ConflitEtat({'date_prevue': [message]})
+        return value
+
+    def validate_duree_minutes(self, value):
+        """AVIS1 — durée de 1 à 600 minutes (la borne vit dans ``services``)."""
+        from . import services
+
+        message = services.erreur_duree(value)
+        if message:
+            raise serializers.ValidationError(message)
         return value
 
     def validate_commercial(self, value):

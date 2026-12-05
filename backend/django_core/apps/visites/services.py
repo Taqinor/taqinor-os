@@ -330,7 +330,8 @@ def recaler_gabarit(visite):
     return True
 
 
-def _deplacer_visite(visite, user, date_prevue, commercial, notes):
+def _deplacer_visite(visite, user, date_prevue, commercial, notes,
+                     heure_debut=None, duree_minutes=None):
     """SUIVI E5 — DÉPLACE le rendez-vous existant (jamais une seconde
     visite) : nouvelle date, nouvel assigné s'il est fourni, notes
     complétées (une ligne dit d'où la visite a été déplacée). L'assigné est
@@ -346,6 +347,13 @@ def _deplacer_visite(visite, user, date_prevue, commercial, notes):
     if commercial is not None and visite.commercial_id != commercial.pk:
         visite.commercial = commercial
         champs.append('commercial')
+    # AVIS1 — le déplacement CONSERVE heure et durée ; un créneau fourni les remplace.
+    if heure_debut is not None and visite.heure_debut != heure_debut:
+        visite.heure_debut = heure_debut
+        champs.append('heure_debut')
+    if duree_minutes is not None and visite.duree_minutes != duree_minutes:
+        visite.duree_minutes = duree_minutes
+        champs.append('duree_minutes')
     lignes = []
     if 'date_prevue' in champs and ancienne_date is not None:
         lignes.append(f'Rendez-vous du {ancienne_date:%d/%m/%Y} déplacé au '
@@ -489,9 +497,25 @@ def erreur_modification_date_prevue(visite, date_prevue):
     return erreur_date_passee(date_prevue)
 
 
+#: AVIS1 (D-VIS-1) — durée par défaut d'une visite, en minutes, par gabarit :
+#: l'UNIQUE copie (l'agrégat, le calendrier et l'écran la lisent d'ici).
+DUREE_PAR_DEFAUT_MIN = {'toiture': 60, 'point_eau': 90, 'ci': 120}
+#: Bornes de la durée saisie (minutes) : au moins 1, au plus une journée de 10 h.
+DUREE_MIN, DUREE_MAX = 1, 600
+
+
+def erreur_duree(duree_minutes):
+    """AVIS1 — message FR si la durée saisie est hors bornes, sinon ``None``."""
+    if duree_minutes is not None and not DUREE_MIN <= duree_minutes <= DUREE_MAX:
+        return (f'Durée de visite : entre {DUREE_MIN} et {DUREE_MAX} '
+                'minutes.')
+    return None
+
+
 def planifier_visite(lead, user, date_prevue, commercial=None, notes='',
                      replanifier=False, date_requise=True,
-                     assigne_par_defaut=None):
+                     assigne_par_defaut=None, heure_debut=None,
+                     duree_minutes=None):
     """VISITE-CADENCE — POSE un rendez-vous de visite technique sur un lead.
 
     C'est la porte que le CRM appelle depuis la fiche lead (frontière M3 : il
@@ -553,6 +577,9 @@ def planifier_visite(lead, user, date_prevue, commercial=None, notes='',
         message = erreur_commercial(commercial, lead.company_id)
         if message:
             erreurs['commercial'] = [message]
+    message = erreur_duree(duree_minutes)
+    if message:
+        erreurs['duree_minutes'] = [message]
     if erreurs:
         return None, erreurs
 
@@ -560,13 +587,19 @@ def planifier_visite(lead, user, date_prevue, commercial=None, notes='',
         en_attente = visite_en_attente(lead)
         if en_attente is not None:
             return (_deplacer_visite(en_attente, user, date_prevue,
-                                     commercial, notes), {})
+                                     commercial, notes, heure_debut,
+                                     duree_minutes), {})
 
+    gabarit = gabarit_pour_lead(lead)
     visite = VisiteTerrain.objects.create(
         company=lead.company, lead=lead,
         commercial=commercial if commercial is not None else assigne_par_defaut,
         statut=VisiteTerrain.Statut.BROUILLON, date_prevue=date_prevue,
-        notes=(notes or '').strip(), gabarit=gabarit_pour_lead(lead))
+        heure_debut=heure_debut,
+        # AVIS1 — durée absente : celle du gabarit (une seule table).
+        duree_minutes=(duree_minutes if duree_minutes is not None
+                       else DUREE_PAR_DEFAUT_MIN.get(gabarit)),
+        notes=(notes or '').strip(), gabarit=gabarit)
     if date_prevue is None:
         # ALEA9 — sans date, aucun ``visite_planifiee`` ne dira rien au
         # chatter : la note de création est la seule trace du geste.

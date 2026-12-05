@@ -462,7 +462,9 @@ class VisiteTerrainViewSet(CompanyScopedModelViewSet):
             commercial=donnees.get('commercial'),
             notes=donnees.get('notes') or '',
             replanifier=True, date_requise=False,
-            assigne_par_defaut=request.user)
+            assigne_par_defaut=request.user,
+            heure_debut=donnees.get('heure_debut'),
+            duree_minutes=donnees.get('duree_minutes'))
         if erreurs:
             # CI #997 fuzz : une date déjà passée dépend de l'HORLOGE (état),
             # pas de la forme du corps : 409, même corps ``{date_prevue: […]}``
