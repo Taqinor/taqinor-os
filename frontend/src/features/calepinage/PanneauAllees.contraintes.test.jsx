@@ -7,6 +7,9 @@ import { documentContrat } from '../../test/fixtures/contractSamples'
 
 const getParametres = vi.fn()
 const updateCalepinage = vi.fn()
+// Rendu hors Provider : le droit d'écrire les réglages de la société (ACAL893) est accordé.
+vi.mock('./commun/useReglagesSociete', () => ({ usePeutReglerSociete: () => true }))
+
 vi.mock('../../api/calepinageApi', () => ({
   default: {
     parametres: { get: (...a) => getParametres(...a), update: vi.fn() },
