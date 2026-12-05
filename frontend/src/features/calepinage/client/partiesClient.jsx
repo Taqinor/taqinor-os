@@ -185,7 +185,7 @@ export function TuilesClient({ tuiles, ville, bureau = false }) {
     aucun changement de statut ; le lien existant est réutilisé) ouvert dans WhatsApp avec un texte court, sans prix ni
     prénom ; le numéro du lead servi (WhatsApp, sinon téléphone) ; aucun numéro : WhatsApp sans destinataire. Rien
     n'est envoyé : le commercial appuie lui-même sur « envoyer » dans WhatsApp. */
-async function ouvrirWhatsappLien(devisId, leadId) {
+async function lienWhatsapp(devisId, leadId) {
   const res = await ventesApi.shareLinkDevis(devisId)
   const path = res?.data?.path
   if (!path) throw new Error('lien indisponible')
@@ -198,8 +198,12 @@ async function ouvrirWhatsappLien(devisId, leadId) {
     } catch { /* lead illisible : WhatsApp s'ouvre sans destinataire */ }
   }
   const texte = proposalWhatsappText('', url)
-  window.open(waHref(numero, texte) ?? `https://wa.me/?text=${encodeURIComponent(texte)}`, '_blank', 'noopener')
+  return waHref(numero, texte) ?? `https://wa.me/?text=${encodeURIComponent(texte)}`
 }
+
+/** Repli quand le navigateur refuse l'onglet : la page elle-même va vers WhatsApp (objet exporté pour les tests). */
+// eslint-disable-next-line react-refresh/only-export-components -- helper co-localisé, espionné par VueClient.test.jsx (D-ENF22)
+export const navigation = { aller: (url) => window.location.assign(url) }
 
 /** Le pied : « Retour » là d'où l'on vient (T4-X8-007 — du relevé : « Retour au relevé » ; de l'atelier ou d'une adresse
     ouverte directement : « Retour à l'atelier », au téléphone comme au bureau) + « Envoyer le lien » doré, désactivé avec
@@ -213,11 +217,20 @@ export function PiedClient({ id, contexte = null }) {
   const devisId = contexte?.calepinage?.devis_lie?.id ?? null
   const raison = !contexte ? RAISON_LECTURE : devisId == null ? RAISON_SANS_DEVIS : envoi.echec ? RAISON_ECHEC : null
   const envoyer = async () => {
+    // Motif VX48 / ACAL1271 (IdentityRail) : Safari iOS bloque un `window.open` après un await ; l'onglet s'ouvre
+    // donc vide DANS le geste, puis reçoit l'adresse WhatsApp quand le lien est prêt.
+    const onglet = window.open('', '_blank')
+    if (onglet) {
+      try { onglet.opener = null } catch { /* navigateur qui refuse : sans conséquence */ }
+    }
     setEnvoi({ enCours: true, echec: false })
     try {
-      await ouvrirWhatsappLien(devisId, contexte?.calepinage?.lead ?? null)
+      const lien = await lienWhatsapp(devisId, contexte?.calepinage?.lead ?? null)
+      if (onglet) onglet.location.href = lien
+      else navigation.aller(lien)
       setEnvoi({ enCours: false, echec: false })
     } catch {
+      onglet?.close()
       setEnvoi({ enCours: false, echec: true })
     }
   }
