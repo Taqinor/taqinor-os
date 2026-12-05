@@ -83,6 +83,18 @@ describe('CAL96 — l’écran', () => {
     expect(screen.getByText(/Latitude du site inconnue/)).toBeInTheDocument()
   })
 
+  it('la graduation « 90° » garde une marge au-dessus : son texte n’est pas rogné par le haut du cadre', async () => {
+    layout.mockResolvedValue(reponseLayoutSite([ZONE]))
+    rendre()
+    await screen.findByTestId('cal-course-soleil')
+    const g90 = screen.getByTestId('cal-sundiagram').querySelectorAll('text')
+    const t90 = [...g90].find((t) => t.textContent === '90°')
+    const t0 = [...g90].find((t) => t.textContent === '0°')
+    // la ligne de base du « 90° » laisse la hauteur d'une police au-dessus d'elle
+    expect(Number(t90.getAttribute('y')) - Number(t90.getAttribute('font-size'))).toBeGreaterThanOrEqual(0)
+    expect(Number(t0.getAttribute('y'))).toBeGreaterThan(Number(t90.getAttribute('y')))
+  })
+
   it('avec repère GPS, la course est tracée et les obstructions apparaissent', async () => {
     layout.mockResolvedValue(reponseLayoutSite([ZONE]))
     rendre()
