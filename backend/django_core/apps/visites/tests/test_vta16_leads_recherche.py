@@ -146,7 +146,7 @@ class LeadsRechercheTests(TestCase):
         self.assertEqual(resp.status_code, 200, resp.content)
 
 
-# ── AVIS44 — tableau de bord des délais ──────────────────────────────────────
+# ── AVIS300 — tableau de bord des délais ──────────────────────────────────────
 URL_DELAIS = '/api/django/visites/visites/delais/'
 CONTRAT_DELAIS = (Path(__file__).resolve().parents[1]
                   / 'contract_samples' / 'delais.json')
@@ -161,8 +161,8 @@ class DelaisVisitesTests(TestCase):
 
     @classmethod
     def setUpTestData(cls):
-        cls.company = Company.objects.create(nom='AVIS44 Solaire', slug='avis44-a')
-        cls.autre = Company.objects.create(nom='AVIS44 Autre', slug='avis44-b')
+        cls.company = Company.objects.create(nom='AVIS300 Solaire', slug='avis44-a')
+        cls.autre = Company.objects.create(nom='AVIS300 Autre', slug='avis44-b')
         cls.terrain = LeadsRechercheTests._user(cls.company, 'a44-terrain', TERRAIN)
         cls.bureau = LeadsRechercheTests._user(cls.company, 'a44-bureau', BUREAU)
         cls.bureau_autre = LeadsRechercheTests._user(cls.autre, 'a44-autre', BUREAU)

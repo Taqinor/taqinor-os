@@ -37,7 +37,7 @@ logger = logging.getLogger(__name__)
 
 
 def _visite_url_photo(visite_id, media_id, taille='vignette'):
-    """AVIS60 — URL de la route de la VISITE qui sert la photo (proxy Django,
+    """AVIS302 — URL de la route de la VISITE qui sert la photo (proxy Django,
     jamais MinIO direct) : bornée par la portée de la visite, lisible par le
     technicien assigné même sans accès au lead qui range la pièce."""
     return (f'/api/django/visites/visites/{visite_id}/photos/{media_id}/'
@@ -65,7 +65,7 @@ def _visite_photo(media):
         'commentaire': media.commentaire or '',
         'a_refaire': bool(media.a_refaire),
         'motif_refaire': media.motif_refaire or '',
-        # AVIS60 — le fichier d'origine (revue bureau), clé ajoutée en fin.
+        # AVIS302 — le fichier d'origine (revue bureau), clé ajoutée en fin.
         'url_originale': _visite_url_photo(
             media.visite_id, media.id, 'originale'),
     }
@@ -1781,7 +1781,7 @@ def kpi_visites(company):
     ]
 
 
-# ── AVIS44 — tableau de bord des délais (responsable) ────────────────────────
+# ── AVIS300 — tableau de bord des délais (responsable) ────────────────────────
 #
 # Seuils de « dossier en retard » : CHOIX DE L'ORCHESTRATEUR (05/12/2026),
 # modifiables ici seulement (jamais recopiés dans un écran ni dans un test).
@@ -1841,7 +1841,7 @@ def _nom_utilisateur(user):
 
 
 def delais_visites(user, jours=PERIODE_DELAIS_DEFAUT_JOURS, *, aujourd_hui=None):
-    """AVIS44 — le tableau des DÉLAIS du responsable (contrat
+    """AVIS300 — le tableau des DÉLAIS du responsable (contrat
     ``contract_samples/delais.json``) : pour les leads créés sur les ``jours``
     derniers jours (portée de ``user``), les délais lead créé → visite planifiée
     → réalisée → validée → premier devis envoyé après la validation (médiane et

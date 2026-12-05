@@ -197,7 +197,7 @@ _AGENDA_ASSISTANT = inline_serializer('VisitesAgendaAssistant', {
     'lien': serializers.CharField(),
 })
 
-#: AVIS44 — le tableau des délais (``contract_samples/delais.json``).
+#: AVIS300 — le tableau des délais (``contract_samples/delais.json``).
 _DELAIS_VISITES = inline_serializer('VisitesDelais', {
     'jours': serializers.IntegerField(),
     'du': serializers.CharField(),
@@ -1114,7 +1114,7 @@ class VisiteTerrainViewSet(CompanyScopedModelViewSet):
     @action(detail=False, methods=['get'], url_path='delais',
             permission_classes=[ScopedPermission])
     def delais(self, request):
-        """AVIS44 — le tableau de bord des DÉLAIS du responsable
+        """AVIS300 — le tableau de bord des DÉLAIS du responsable
         (``contract_samples/delais.json``) : délais lead → visite planifiée →
         réalisée → validée → premier devis, médiane et 80e centile, et dossiers
         en retard. Lecture ``visites_voir`` + ``visites_valider`` ; aucun prix."""

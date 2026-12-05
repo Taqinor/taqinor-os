@@ -81,7 +81,7 @@ def signature_image(self, request, pk=None):
     return HttpResponse(data, content_type='image/png')
 
 
-#: AVIS60 — largeur de la vignette servie à l'écran (la revue lit l'original).
+#: AVIS302 — largeur de la vignette servie à l'écran (la revue lit l'original).
 LARGEUR_VIGNETTE_ECRAN_PX = 400
 
 
@@ -98,7 +98,7 @@ LARGEUR_VIGNETTE_ECRAN_PX = 400
         url_path=r'photos/(?P<media_id>[^/.]+)/fichier',
         url_name='photo-fichier')
 def photo_fichier(self, request, pk=None, media_id=None):
-    """AVIS60 — le fichier d'UNE photo de la visite par le proxy Django :
+    """AVIS302 — le fichier d'UNE photo de la visite par le proxy Django :
     vignette JPEG ≤ 400 px (défaut) ou original. La visite passe par
     ``get_object()`` (société + portée « mes visites »), le média doit
     appartenir à CETTE visite : un technicien sans accès au lead lit ses

@@ -119,12 +119,12 @@ test('une nouvelle op part normalement après un échec HTTP', async () => {
   assert.equal((await ob.failed()).length, 2, 'les refusées restent visibles jusqu’à l’abandon')
 })
 
-// AVIS50 — une PASSERELLE 502/503/504 n'est pas la réponse de l'application : l'effet a
+// AVIS301 — une PASSERELLE 502/503/504 n'est pas la réponse de l'application : l'effet a
 // pu avoir lieu ou non, exactement comme un délai dépassé. L'op part en file avec la clé
 // déjà générée (le rejeu d'un effet appliqué reste un `replayed`, ADEP16) ; une erreur
 // applicative (4xx) ou une 500 de l'application est relancée, jamais filée.
 for (const statut of [502, 503, 504]) {
-  test(`AVIS50 — queueIfOffline : passerelle ${statut} ⇒ en file, même clé`, async () => {
+  test(`AVIS301 — queueIfOffline : passerelle ${statut} ⇒ en file, même clé`, async () => {
     await purgeModuleOutboxes()
     let cle = null
     const res = await queueIfOffline('visites', async (clientOpId) => {
@@ -140,7 +140,7 @@ for (const statut of [502, 503, 504]) {
 }
 
 for (const statut of [400, 409, 500]) {
-  test(`AVIS50 — queueIfOffline : ${statut} relancé, rien en file`, async () => {
+  test(`AVIS301 — queueIfOffline : ${statut} relancé, rien en file`, async () => {
     await purgeModuleOutboxes()
     await assert.rejects(() => queueIfOffline('visites', async () => { throw erreurHttp(statut) },
       'visite.terminer', { visite: 7 }, { target: 7 }), new RegExp(`HTTP ${statut}`))

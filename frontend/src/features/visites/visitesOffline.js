@@ -55,14 +55,14 @@ export const JALONS = {
 export { OutboxQuotaError }
 
 /**
- * AVIS50 — option des écritures de visite : un envoi SANS réponse finale (délai dépassé,
+ * AVIS301 — option des écritures de visite : un envoi SANS réponse finale (délai dépassé,
  * passerelle 502/503/504) part en file et l'écran le dit par son état de synchro ;
  * l'intercepteur global n'y ajoute ni « connexion expirée » ni l'erreur de passerelle.
  */
 export const CONFIG_ENVOI_VISITE = Object.freeze({ silencieuxExpiration: true, suppressErrorToast: true })
 
 /**
- * AVIS50 — le toast global étant coupé, un REFUS de l'application (relancé par
+ * AVIS301 — le toast global étant coupé, un REFUS de l'application (relancé par
  * `queueIfOffline`) est montré ici, comme l'intercepteur le faisait (401/404 exceptés).
  */
 async function envoyerOuFiler(visiteId, appel, opType, payload) {

@@ -558,7 +558,7 @@ describe('VisiteBureauEtudesPage — AVIS25/26 (revue à deux volets)', () => {
   })
 })
 
-describe('VisiteBureauEtudesPage — AVIS60 (photos)', () => {
+describe('VisiteBureauEtudesPage — AVIS302 (photos)', () => {
   it('la vignette lit `url`, l’agrandissement lit `url_originale`', async () => {
     getVisite.mockResolvedValue({
       data: {

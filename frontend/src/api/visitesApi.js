@@ -60,7 +60,7 @@ const visitesApi = {
 
   // `valeurs` : objet plat des champs de la catégorie (mêmes clés que
   // `mesures.<categorie>` du contrat). 400 possible : `{erreurs:{champ:msg}}`.
-  // AVIS50 — `config` facultatif (toutes les écritures de fin de visite ci-dessous) : le
+  // AVIS301 — `config` facultatif (toutes les écritures de fin de visite ci-dessous) : le
   // branchement hors ligne y passe `silencieuxExpiration` + `suppressErrorToast`.
   patchVisiteMesures: (id, categorie, valeurs, config) =>
     api.patch(`/visites/visites/${id}/mesures/`, { categorie, valeurs }, config),
@@ -114,7 +114,7 @@ const visitesApi = {
     api.post(`/visites/visites/${id}/demarrer-route/`, corps, config),
   arriverVisite: (id, corps, config) => api.post(`/visites/visites/${id}/arriver/`, corps, config),
 
-  // AVIS44/AVIS45 — tableau de bord des DÉLAIS du responsable. Contrat
+  // AVIS300/AVIS45 — tableau de bord des DÉLAIS du responsable. Contrat
   // `delais.json` : {jours, du, au, leads, seuils, etapes, par_technicien,
   // par_commercial, en_retard, en_retard_total}. `visites_valider` côté serveur.
   getDelaisVisites: (params, config) =>

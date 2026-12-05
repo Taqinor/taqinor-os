@@ -133,7 +133,7 @@ class PhotoSupprimeeTests(VisiteTerrainBase):
 
 
 class PhotoFichierTests(VisiteTerrainBase):
-    """AVIS60 — la route de la visite sert la photo (vignette / original) au
+    """AVIS302 — la route de la visite sert la photo (vignette / original) au
     technicien assigné, sans ``crm_voir`` ni lead dans sa portée."""
 
     def setUp(self):

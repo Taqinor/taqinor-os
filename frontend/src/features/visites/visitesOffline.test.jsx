@@ -25,7 +25,7 @@ vi.mock('../../api/visitesApi', () => ({
 // compressImage est inopérant hors navigateur (pas de canvas) : on le neutralise
 // pour que le test porte sur le BRANCHEMENT, pas sur la recette de compression.
 vi.mock('../../ui/file-utils', () => ({ compressImage: vi.fn(async (f) => f) }))
-// AVIS50 — le refus applicatif d'un envoi marqué silencieux est montré par le branchement.
+// AVIS301 — le refus applicatif d'un envoi marqué silencieux est montré par le branchement.
 vi.mock('../../lib/toast', async (importOriginal) => ({
   ...(await importOriginal()), toastError: vi.fn(),
 }))
@@ -357,10 +357,10 @@ describe('AVIS49 — file vidée à froid, ops en attente relues', () => {
   })
 })
 
-/* AVIS50 — un envoi SANS réponse finale (délai dépassé, passerelle 502/503/504) part en
+/* AVIS301 — un envoi SANS réponse finale (délai dépassé, passerelle 502/503/504) part en
    file avec UN seul message, celui de l'écran : l'appel est marqué pour que
    l'intercepteur global ne toaste ni « connexion expirée » ni l'erreur de passerelle. */
-describe('AVIS50 — envoi expiré ou passerelle : en file, un seul message', () => {
+describe('AVIS301 — envoi expiré ou passerelle : en file, un seul message', () => {
   const MARQUE = expect.objectContaining({ silencieuxExpiration: true, suppressErrorToast: true })
   const expire = () => Object.assign(new Error('timeout of 20000ms exceeded'), {
     code: 'ECONNABORTED', response: undefined,

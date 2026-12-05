@@ -1,4 +1,4 @@
-"""AVIS61 (T1-F1-014) — compte rendu PDF de visite : libellés français des
+"""AVIS303 (T1-F1-014) — compte rendu PDF de visite : libellés français des
 choix et nombres au format français. Le document part au client : toujours
 sans prix (AVIS35 inchangé). Nouveau fichier : test_visite_terrain.py dépasse
 2 000 lignes et ne grossit plus.

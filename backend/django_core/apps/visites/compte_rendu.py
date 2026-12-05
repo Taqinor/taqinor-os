@@ -102,7 +102,7 @@ def _image(cle, reduire=False):
 
 def _vignette(octets, largeur_max=None):
     """AVIS36 — JPEG ≤ ``LARGEUR_MAX_VIGNETTE_PX`` de large (ou ``largeur_max``,
-    AVIS60 : la vignette de l'écran), ou ``None`` si l'image est illisible
+    AVIS302 : la vignette de l'écran), ou ``None`` si l'image est illisible
     (l'original, jusqu'à 10 Mo, n'est jamais encodé)."""
     largeur_max = largeur_max or LARGEUR_MAX_VIGNETTE_PX
     from PIL import Image
