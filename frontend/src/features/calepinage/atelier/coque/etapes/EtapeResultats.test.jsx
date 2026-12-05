@@ -1112,6 +1112,16 @@ describe('Étape Résultats — la conception, et l’écart avec le devis envoy
     expect(screen.queryByRole('button', { name: 'Réviser le devis' })).toBeNull()
   })
 
+  it('aucun panneau posé : aucune production de la conception, « Posez des panneaux » à la place', async () => {
+    const d = COMPLET()
+    servir({ ...d, pose: { ...d.pose, total_modules: 0, kwc: 0 }, conception: sans() })
+    rendre()
+    await screen.findByTestId('cal-resultats-tuiles')
+    expect(zone()).toBeNull()
+    expect(document.querySelector('[data-zone="production-sans-panneau"]')).toHaveTextContent('Posez des panneaux')
+    expect(document.body).not.toHaveTextContent('Production de la conception')
+  })
+
   it('D-ACAL-109 / 110 — les phrases servies sur le matériel désigné sont affichées telles quelles ; aucune sans désignation', async () => {
     const bloc = sans()
     servir({ ...COMPLET(), conception: bloc })

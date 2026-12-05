@@ -294,8 +294,10 @@ function CombienDePanneaux({ etat, servi, lectureSeule, g }) {
     ? [`${compte(cible.panneaux)} de ${formatNumber(cible.watt)} W`, cible.kwc != null ? formatKwc(cible.kwc) : null, partFacture]
       .filter(Boolean).join(' · ')
     : null
-  const ligneFacture = cible && (cible.conception ? (ligneTaille ?? ligneConversion) : (ligneTaille ?? [
-    compte(cible.panneaux), cible.kwc != null ? fmtKwc(cible.kwc) : null, sourceCible,
+  // ACAL1749 — jamais « 0 panneaux · 0,00 kWc » : une cible sans panneau (pose au sol / sous ombrière, le pan n'en porte aucun)
+  // ne dit aucune ligne de taille ; la puissance nulle est omise.
+  const ligneFacture = cible?.panneaux > 0 && (cible.conception ? (ligneTaille ?? ligneConversion) : (ligneTaille ?? [
+    compte(cible.panneaux), cible.kwc > 0 ? fmtKwc(cible.kwc) : null, sourceCible,
     partFacture,
   ].filter(Boolean).join(' · ')))
   const posee = factureChoisie && cible && figures.panneaux > 0 && figures.kwc
