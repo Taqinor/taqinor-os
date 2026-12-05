@@ -105,7 +105,7 @@ import {
   type FiltrageAccesSolaire,
 } from './shadingUi'; // CALX115 — le seuil d'accès solaire lu par le posable
 import { $, celluleEconomies, fmt, fmtKwc, fmtMad, renommerDt } from './dom';
-import { besoinDeLaFacture, estPompage, estLePlus, noteLePlus, peindreChampBesoin, raisonSansValeur, VALEURS_HORS_LIGNE, compteDevis, couvertureServie, phraseSurplus, peindreBande, phraseTaillesDuChiffrage, productionServie, quiDuDevis, suiteAuDevis, texteEconomie, texteSurDevis, cibleDeLAtelier, phraseTiennent } from './affichageErp'; import { peindrePhraseTailles, suiteCouverture } from './tailleConception'; // R2-13/16/17, ACAL2022, T4-X9-007
+import { besoinDeLaFacture, estPompage, estLePlus, noteLePlus, peindreChampBesoin, productionSansServie, raisonSansValeur, VALEURS_HORS_LIGNE, compteDevis, couvertureServie, phraseSurplus, peindreBande, phraseTaillesDuChiffrage, productionServie, quiDuDevis, suiteAuDevis, texteEconomie, texteSurDevis, cibleDeLAtelier, phraseTiennent } from './affichageErp'; import { peindrePhraseTailles, suiteCouverture } from './tailleConception'; // R2-13/16/17, ACAL2022, T4-X9-007
 import { type CardData, type ChiffrageAtelier, type RenderConfigOpts, type RenderSceneFn } from './types';
 import { type Ctx } from './context';
 import { besoinAutoRelu } from './cible'; // ACAL367
@@ -1139,7 +1139,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
     set('rp9-reco-panels', watt ? `${fmt(d.count)} × ${fmt(watt)} W` : `${fmt(d.count)} panneaux`);
     // R2-17 — à kWc égal, la production SERVIE (celle du PDF) remplace l'estimation du navigateur (`prodServieAuKwc`).
     const pServie = modeErp() && prodServieAuKwc(kwc) != null ? prodPose : null, cServie /* lot 11 — la servie × part raccordée */ = modeErp() ? couvertureServie(etatEco(ctx).chiffrage, kwc) : null;
-    set('rp9-reco-prod', modeErp() ? (pServie != null ? `${fmt(Math.round(pServie))} kWh/an` : raisonSansValeur(etatEco(ctx).chiffrage, kwc, 'production')) : prodPose != null ? `${fmt(Math.round(prodPose))} kWh/an` : '—');
+    set('rp9-reco-prod', modeErp() ? (pServie != null ? `${fmt(Math.round(pServie))} kWh/an` : productionSansServie(etatEco(ctx).chiffrage, kwc)) : prodPose != null ? `${fmt(Math.round(prodPose))} kWh/an` : '—');
     renommerDt($('rp9-reco-cover'), modeErp() ? 'De la consommation' : null, true); // R2-05 — l'ERP : jamais « couverture » (mot du PDF) ; T4-X7-002 — la part servie (`couverture_pct`) est l'énergie autoconsommée ÷ consommation : le nom des Résultats
     set('rp9-reco-cover', modeErp() ? (cServie != null ? `${Math.round(cServie)} %` : '—') : d.pct > 0 ? `${Math.round(d.pct)} %` : '—');
     // R2-08 — l'ERP donne UNE estimation (la borne prudente) : la fourchette 75-100 % n'encadrait rien du calcul du serveur.

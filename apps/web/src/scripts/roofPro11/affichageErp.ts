@@ -179,10 +179,15 @@ export function texteTotalProduction(annualKwh: number, kwc: number | null, erp:
   const brute = productionServie(chiffrage, kwc); // lot 11 — servie au kWc de TOUS les posés : ramenée à la part raccordée
   const servie = brute == null ? null : brute * (part ?? 1);
   if (servie != null) return `${fmt(Math.round(servie))} kWh/an${texteSimulation(servie, chiffrage)}`;
-  // ACAL2022 (T4-X2-006) — une simulation à jour existe : l'estimation de l'atelier n'est plus montrée à côté d'elle.
+  return annualKwh > 0 ? productionSansServie(chiffrage, kwc) : '—';
+}
+
+/** ACAL2022 (T4-X2-006) — LA phrase d'une production que la conception servie ne donne pas (à kWc égal) : la simulation À JOUR
+ *  si elle existe (« 5 131 kWh/an · simulation », l'estimation de l'atelier n'est plus montrée à côté), sinon la raison vraie.
+ *  Lue par le Total ET par la case « Production » de la recommandation : un seul chiffre par valeur. */
+export function productionSansServie(chiffrage: ChiffrageAtelier | null | undefined, kwc: number | null): string {
   const p50 = p50ADate(chiffrage);
-  if (p50 != null) return `${fmt(Math.round(p50))} kWh/an · simulation`;
-  return annualKwh > 0 ? raisonSansValeur(chiffrage, kwc, 'production') : '—';
+  return p50 != null ? `${fmt(Math.round(p50))} kWh/an · simulation` : raisonSansValeur(chiffrage, kwc, 'production');
 }
 
 /** Le P50 de la simulation À JOUR (`chiffrage.simulation`, fourni par la page hôte), sinon `null`. */

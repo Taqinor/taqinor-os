@@ -1111,10 +1111,10 @@ describe('ACAL777 — factureCarteDe / lireFactureSaisie', () => {
     const doc = new JSDOM('<!doctype html><body><dd id="rp9-reco-kwc"></dd><dd id="rp9-reco-prod"></dd><dl><dd id="rp9-reco-savings"></dd></dl>'
       + '<dd id="rp9-reco-cover"></dd><p id="rp9-reco-band"></p><p id="rp9-reco-why"></p></body>').window.document;
     g.document = doc;
-    const lancer = (factureServie: number | null, erp = false) => {
+    const lancer = (factureServie: number | null, erp = false, chiffrage: unknown = null) => {
       const ctx = {
         closed: true, vertices: rectRing(10, 8), roofType: 'pitched', pitchDeg: 25, facingAzimuthDeg: 200, centroidLat: 33.5,
-        areas: [], activeAreaId: null, opts: erp ? { chiffrage: null } : {}, neededAuto: true, neededPanels: 0, pinned: new Set(),
+        areas: [], activeAreaId: null, opts: erp ? { chiffrage } : {}, neededAuto: true, neededPanels: 0, pinned: new Set(),
         pitchedYieldCache: new Map(), pitchedLocks: {}, overhangM: 0, documentRelu: null, batiments: [], environment: [], shadeObstructions: [], obstacles: [],
         activeArea: () => null, dom: {}, centroid: [-7, 33],
       } as unknown as Ctx;
@@ -1137,6 +1137,11 @@ describe('ACAL777 — factureCarteDe / lireFactureSaisie', () => {
       const erpAvec = lancer(1350, true);
       expect(erpAvec('rp9-reco-cover')).toBe('—');
       expect(erpAvec('rp9-reco-why')).not.toContain('Facture inconnue');
+      // Case « Production » : une simulation À JOUR est lue (comme le Total et la bande), plus « au prochain enregistrement ».
+      expect(erpAvec('rp9-reco-prod')).toBe('production au prochain enregistrement');
+      const erpSimule = lancer(1350, true, { simulation: { p50_kwh: 5131, a_jour: true } });
+      expect(erpSimule('rp9-reco-prod')).toBe(`${(5131).toLocaleString('fr-FR')} kWh/an · simulation`);
+      expect(lancer(1350, true, { simulation: { p50_kwh: 5131, a_jour: false } })('rp9-reco-prod')).toBe('production au prochain enregistrement');
     } finally { g.document = avant; }
   });
   it('lireFactureSaisie : espaces et virgule décimale lus, vide ou illisible = 0', () => {
