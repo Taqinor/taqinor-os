@@ -1,0 +1,6 @@
+# 00-sonde-parcours-PA4 — docs/audits/sondes/AARG/parcours-PA4.py exécutée dans acc-django (shell Django, société neuve, transaction annulée)
+Potential unnecessary eager load detected on `Paiement.affectations`
+etapes [('accepter', 200, ''), ('convertir-bc', 201, ''), ('confirmer', 200, ''), ('bc-lecture', 200, ''), ('creer-facture', 201, ''), ('emettre', 200, ''), ('paiement', 201, ''), ('avoir', 201, ''), ('facture-lecture', 200, '')]
+ttc_devis 12000.00 obs {'statut': 'emise', 'reference': 'FAC-202612-0001', 'ttc_facture': '12000.00', 'paye': '6000.00', 'avoirs': '1200.00', 'du': '4800.00', 'du_attendu': '4800.00'} fuites_prix_achat []
+RESULT {"repro": false, "etapes": [["accepter", 200, ""], ["convertir-bc", 201, ""], ["confirmer", 200, ""], ["bc-lecture", 200, ""], ["creer-facture", 201, ""], ["emettre", 200, ""], ["paiement", 201, ""], ["avoir", 201, ""], ["facture-lecture", 200, ""]], "ttc_devis": "12000.00", "obs": {"statut": "emise", "reference": "FAC-202612-0001", "ttc_facture": "12000.00", "paye": "6000.00", "avoirs": "1200.00", "du": "4800.00", "du_attendu": "4800.00"}, "fuites": []}
+VERDICT PASS (repro:false = aucun écart : 9 étapes 2xx, TTC facture = TTC devis, dû = TTC - payé - avoir, aucun prix_achat)
