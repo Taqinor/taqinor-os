@@ -368,8 +368,28 @@ def _deplacer_visite(visite, user, date_prevue, commercial, notes,
         visite.save(update_fields=champs)
     if 'commercial' in champs or 'date_prevue' in champs:
         notifier_assignation(visite, acteur=user)
+    synchroniser_rdv(visite, user, ancienne_date=ancienne_date)  # AVIS5
     emettre_visite_planifiee(visite, user)
     return visite
+
+
+def synchroniser_rdv(visite, user, *, ancienne_date=None):
+    """AVIS5 (D-VIS-2) — LA porte par laquelle la visite, seule source du
+    rendez-vous, fait écrire ce qui en découle côté CRM (``Appointment`` lié,
+    ``Lead.visite_prevue_le`` / ``visite_effectuee``) : la fonction fine
+    ``apps.crm.services.deriver_rdv_de_visite`` (frontière M3, import
+    paresseux). Appelée après planifier, déplacer, annuler, terminer, et après
+    un PATCH du créneau. ``ancienne_date`` : le jour d'avant un déplacement ou
+    une annulation (le rendez-vous à retrouver). Best-effort, comme tout retour
+    vers le CRM : le geste sur la visite est déjà acté."""
+    try:
+        from apps.crm.services import deriver_rdv_de_visite
+
+        return deriver_rdv_de_visite(visite, user, ancienne_date=ancienne_date)
+    except Exception:  # noqa: BLE001 — best-effort, jamais bloquant (D-ENF22-BLE001)
+        logger.warning('AVIS5 : rendez-vous non dérivé (visite #%s)',
+                       visite.pk, exc_info=True)
+        return None
 
 
 def annuler_rendez_vous(lead, user, motif=''):
@@ -419,9 +439,9 @@ def _poser_annulation(visite, user, date_prevue, motif=''):
     visite.date_prevue = None
     visite.statut = VisiteTerrain.Statut.ANNULEE
     visite.save(update_fields=['date_prevue', 'notes', 'statut'])
-    # AMSG16 — le rendez-vous d'agenda de cette visite est annulé avec elle.
-    from apps.crm.visites_rdv import annuler_rendez_vous_du_jour
-    annuler_rendez_vous_du_jour(visite.lead_id, date_prevue)
+    # AMSG16 — le rendez-vous d'agenda de cette visite est annulé avec elle
+    # (AVIS5 : par LA porte de dérivation).
+    synchroniser_rdv(visite, user, ancienne_date=date_prevue)
     if visite.commercial_id is not None and (
             user is None
             or visite.commercial_id != getattr(user, 'id', None)):
@@ -510,6 +530,60 @@ def erreur_duree(duree_minutes):
         return (f'Durée de visite : entre {DUREE_MIN} et {DUREE_MAX} '
                 'minutes.')
     return None
+
+
+def bornes_creneau(visite):
+    """AVIS6 — ``(debut, fin)`` du créneau de ``visite`` (datetimes à l'heure
+    de Casablanca), ou ``None`` pour une visite sans date ou sans heure. Une
+    durée absente vaut celle du gabarit (``DUREE_PAR_DEFAUT_MIN``)."""
+    import datetime
+    import zoneinfo
+
+    if visite.date_prevue is None or visite.heure_debut is None:
+        return None
+    debut = datetime.datetime.combine(
+        visite.date_prevue, visite.heure_debut,
+        tzinfo=zoneinfo.ZoneInfo('Africa/Casablanca'))
+    duree = (visite.duree_minutes
+             or DUREE_PAR_DEFAUT_MIN.get(visite.gabarit) or 60)
+    return debut, debut + datetime.timedelta(minutes=duree)
+
+
+def conflits_creneau(visite):
+    """AVIS6 — les visites du MÊME technicien (même société, même jour, non
+    annulées, avec une heure) dont le créneau chevauche celui de ``visite`` :
+    ``[{id, debut, fin, lead_nom}]`` (ISO, Casablanca), bornes exclusives (une
+    visite qui commence à la fin d'une autre ne la chevauche pas). Un
+    AVERTISSEMENT servi à la planification, jamais un refus. Vide pour une
+    visite sans heure ou sans technicien."""
+    from .models import VisiteTerrain
+
+    bornes = bornes_creneau(visite)
+    if bornes is None or visite.commercial_id is None:
+        return []
+    debut, fin = bornes
+    autres = (VisiteTerrain.objects
+              .filter(company_id=visite.company_id,
+                      commercial_id=visite.commercial_id,
+                      date_prevue=visite.date_prevue,
+                      heure_debut__isnull=False)
+              .exclude(pk=visite.pk)
+              .exclude(statut=VisiteTerrain.Statut.ANNULEE)
+              .select_related('lead').order_by('heure_debut', 'id'))
+    conflits = []
+    for autre in autres:
+        a_debut, a_fin = bornes_creneau(autre)
+        if a_debut < fin and debut < a_fin:
+            lead = autre.lead
+            conflits.append({
+                'id': autre.pk,
+                'debut': a_debut.isoformat(),
+                'fin': a_fin.isoformat(),
+                'lead_nom': ' '.join(filter(None, [
+                    (getattr(lead, 'prenom', '') or '').strip(),
+                    (getattr(lead, 'nom', '') or '').strip()])),
+            })
+    return conflits
 
 
 def planifier_visite(lead, user, date_prevue, commercial=None, notes='',
@@ -610,6 +684,8 @@ def planifier_visite(lead, user, date_prevue, commercial=None, notes='',
     # au-dessus de « Visite technique planifiée le … » — deux lignes pour un
     # seul geste dans un historique qu'un humain doit pouvoir lire.
     notifier_assignation(visite, acteur=user)
+    if date_prevue is not None:
+        synchroniser_rdv(visite, user)  # AVIS5 — avant l'événement
     emettre_visite_planifiee(visite, user)
     return visite, {}
 
@@ -629,6 +705,115 @@ def journaliser_visite(visite, user, moment, detail=''):
     from apps.crm import visites_retour_lead
 
     return visites_retour_lead.journaliser_visite(visite, user, moment, detail=detail)
+
+
+# ── AVIS9 (D-VIS-3) — les quatre messages client d'une visite ──────────────
+#
+# Prêts à copier ou à ouvrir dans WhatsApp, en français et en darija ; le
+# serveur REND, il n'ENVOIE jamais (aucune clé WhatsApp Cloud, D-ADEP-3). La
+# confirmation est le gabarit SOCIÉTÉ ``visite_confirmation`` (même rendu que
+# ``message-visite`` du lead, à la date de LA visite) ; les trois autres
+# viennent de la table ci-dessous, rendue par la MÊME machinerie du CRM
+# (``apps.crm.services.rendre_message_visite_texte`` : civilité, prénom,
+# phrase omise quand une valeur manque, liens wa.me du serveur). Aucun prix,
+# aucun montant. Darija : traduction phrase par phrase du français, à faire
+# relire par un locuteur natif avant tout envoi réel (comme CADM1).
+
+#: L'ordre de service des messages, avec leur libellé d'écran.
+MESSAGES_CLIENT_VISITE = (
+    ('confirmation', 'Confirmation de la visite'),
+    ('rappel_veille', 'Rappel la veille'),
+    ('en_route', 'Technicien en route'),
+    ('compte_rendu', 'Compte rendu de visite'),
+)
+
+#: Type de message → clé de journalisation du chatter (``crm``).
+_CLE_JOURNAL_MESSAGE = {'confirmation': 'visite_confirmation'}
+
+TEXTES_MESSAGES_CLIENT = {
+    'rappel_veille': {
+        'fr': ("Bonjour {civilite} {prenom}, petit rappel : la visite technique est prévue demain, "
+               "{date_visite}, à {heure}. Le technicien vérifie le toit, la charpente et le tableau "
+               "électrique — prévoyez l'accès au compteur. En cas d'empêchement, répondez-moi ici. "
+               "— {conseiller}"),
+        'darija': ("السلام عليكم {civilite} {prenom}، تذكير صغير: الزيارة التقنية مبرمجة غدا، "
+                   "{date_visite}، مع {heure}. التقني غادي يشوف السطح، الهيكل والطابلو ديال الضو "
+                   "— وجدو ليه الوصول للكونتور. إلا طرا ليكم شي مانع، جاوبوني هنا. — {conseiller}"),
+    },
+    'en_route': {
+        'fr': ("Bonjour {civilite} {prenom}, c'est {technicien}, le technicien de {marque}. "
+               "Je suis en route pour votre visite technique. J'arrive vers {heure}. "
+               "À tout de suite."),
+        'darija': ("السلام عليكم {civilite} {prenom}، أنا {technicien}، التقني ديال {marque}. "
+                   "أنا فالطريق للزيارة التقنية ديالكم. غادي نوصل تقريبا مع {heure}. "
+                   "نتلاقاو دابا."),
+    },
+    'compte_rendu': {
+        'fr': ("Bonjour {civilite} {prenom}, merci pour votre accueil lors de la visite technique "
+               "du {date_visite}. Nous avons relevé tout ce qu'il faut pour préparer votre "
+               "proposition. {conseiller} revient vers vous avec la suite. Pour toute question, "
+               "répondez-moi ici."),
+        'darija': ("السلام عليكم {civilite} {prenom}، شكرا على الاستقبال ديالكم فالزيارة التقنية "
+                   "ديال {date_visite}. خدينا كاع المعلومات اللي خاصين باش نوجدو العرض ديالكم. "
+                   "{conseiller} غادي يرجع ليكم بالخطوة الجاية. إلا عندكم شي سؤال، جاوبوني هنا."),
+    },
+}
+
+LANGUES_MESSAGE_CLIENT = ('fr', 'darija')
+
+
+def _heure_parlee(heure):
+    """``9h30`` (la forme qu'on écrit à un client), ``''`` sans heure : la
+    phrase qui la porte est alors OMISE, jamais une heure inventée."""
+    return f'{heure.hour}h{heure.minute:02d}' if heure else ''
+
+
+def types_message_client():
+    """Les types de message que la visite sert, dans l'ordre."""
+    return [type_message for type_message, _ in MESSAGES_CLIENT_VISITE]
+
+
+def messages_client(visite, user, *, masquer_numero=False):
+    """AVIS9 — les quatre messages client de ``visite`` :
+    ``[{type, libelle, corps_fr, corps_darija, wa_url_fr, wa_url_darija}]``.
+    ``masquer_numero`` (rôle sans ``client_pii_voir``) : liens ``None``."""
+    from apps.crm.services import (
+        message_visite_pour_lead, rendre_message_visite_texte)
+
+    lead = visite.lead
+    valeurs = {'heure': _heure_parlee(visite.heure_debut),
+               'technicien': _commercial_nom(visite)}
+    messages = []
+    for type_message, libelle in MESSAGES_CLIENT_VISITE:
+        if type_message == 'confirmation':
+            rendu = message_visite_pour_lead(
+                lead, 'visite_confirmation', user=user,
+                masquer_numero=masquer_numero, date_visite=visite.date_prevue)
+        else:
+            rendu = rendre_message_visite_texte(
+                lead, TEXTES_MESSAGES_CLIENT[type_message], user=user,
+                masquer_numero=masquer_numero, date_visite=visite.date_prevue,
+                valeurs=valeurs)
+        messages.append({
+            'type': type_message, 'libelle': libelle,
+            'corps_fr': rendu['corps_fr'], 'corps_darija': rendu['corps_darija'],
+            'wa_url_fr': rendu['wa_url_fr'],
+            'wa_url_darija': rendu['wa_url_darija'],
+        })
+    return messages
+
+
+def journaliser_message_client(visite, user, type_message, langue):
+    """AVIS9 — le message ``type_message`` a été OUVERT dans WhatsApp (clic
+    humain) : UNE ligne au chatter du lead, par le CRM
+    (``journaliser_message_visite_ouvert``). Rien d'autre n'est écrit sur la
+    visite. Le type et la langue sont validés par la vue."""
+    from apps.crm.services import journaliser_message_visite_ouvert
+
+    return journaliser_message_visite_ouvert(
+        visite.lead, user,
+        cle=_CLE_JOURNAL_MESSAGE.get(type_message, type_message),
+        langue=langue)
 
 
 def codes_slots_toiture():

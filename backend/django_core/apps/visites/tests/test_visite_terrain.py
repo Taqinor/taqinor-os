@@ -1795,3 +1795,153 @@ class SignatureClientTests(VisiteTerrainBase):
         resp = auth(self.etranger).post(self._url(visite_id), {
             'nom': 'K', 'data_url': self._data_url()}, format='json')
         self.assertEqual(resp.status_code, 404)
+
+
+class ConflitCreneauTests(VisiteTerrainBase):
+    """AVIS6 — la planification signale les visites du même technicien qui
+    chevauchent le créneau : un avertissement (201), jamais un refus."""
+
+    URL = '/api/django/visites/visites/'
+
+    def setUp(self):
+        super().setUp()
+        import zoneinfo
+
+        self.tz = zoneinfo.ZoneInfo('Africa/Casablanca')
+        self.jour = timezone.localdate() + datetime.timedelta(days=2)
+        self.lead2 = Lead.objects.create(company=self.company, nom='Alaoui')
+        premiere = self.api.post(self.URL, {
+            'lead': self.lead.id, 'date_prevue': self.jour.isoformat(),
+            'heure_debut': '09:30'}, format='json')
+        self.assertEqual(premiere.status_code, 201, premiere.data)
+        self.premiere_id = premiere.data['id']
+
+    def _planifier(self, heure, api=None):
+        resp = (api or self.api).post(self.URL, {
+            'lead': self.lead2.id, 'date_prevue': self.jour.isoformat(),
+            'heure_debut': heure}, format='json')
+        self.assertEqual(resp.status_code, 201, resp.data)
+        return resp
+
+    def _iso(self, heure, minute):
+        return datetime.datetime.combine(
+            self.jour, datetime.time(heure, minute), tzinfo=self.tz).isoformat()
+
+    def test_chevauchement_signale_sans_refus(self):
+        resp = self._planifier('10:00')
+        self.assertEqual(resp.data['conflits'], [{
+            'id': self.premiere_id, 'debut': self._iso(9, 30),
+            'fin': self._iso(10, 30), 'lead_nom': 'Karim Bennani'}])
+        self.assertTrue(VisiteTerrain.objects.filter(pk=resp.data['id']).exists())
+
+    def test_creneau_contigu_sans_conflit(self):
+        self.assertEqual(self._planifier('10:30').data['conflits'], [])
+
+    def test_autre_technicien_sans_conflit(self):
+        self.assertEqual(
+            self._planifier('10:00', api=auth(self.bureau)).data['conflits'], [])
+
+    def test_visite_annulee_ne_compte_pas(self):
+        annule = self.api.post(f'{self.URL}{self.premiere_id}/annuler/',
+                               {'motif': 'Le client a reporté.'}, format='json')
+        self.assertEqual(annule.status_code, 200, annule.data)
+        self.assertEqual(self._planifier('10:00').data['conflits'], [])
+
+    def test_patch_du_creneau_rend_l_avertissement(self):
+        seconde = self._planifier('11:00')
+        self.assertEqual(seconde.data['conflits'], [])
+        patch = self.api.patch(f"{self.URL}{seconde.data['id']}/",
+                               {'heure_debut': '09:00'}, format='json')
+        self.assertEqual(patch.status_code, 200, patch.data)
+        self.assertEqual([c['id'] for c in patch.data['conflits']],
+                         [self.premiere_id])
+
+
+class MessagesClientTests(VisiteTerrainBase):
+    """AVIS9 (D-VIS-3) — les quatre messages client d'une visite, FR + darija,
+    liens wa.me du serveur, journalisation au chatter du lead ; rien envoyé."""
+
+    def setUp(self):
+        super().setUp()
+        self.technicien = make_user(
+            self.company, 'avis9-technicien', TERRAIN + ['client_pii_voir'])
+        self.technicien.first_name, self.technicien.last_name = 'Youssef', 'Alami'
+        self.technicien.save(update_fields=['first_name', 'last_name'])
+        self.visite = VisiteTerrain.objects.create(
+            company=self.company, lead=self.lead, commercial=self.technicien,
+            date_prevue=datetime.date(2026, 12, 10),
+            heure_debut=datetime.time(9, 30))
+        self.url = f'/api/django/visites/visites/{self.visite.id}/messages-client/'
+
+    def _messages(self, user=None):
+        reponse = auth(user or self.technicien).get(self.url)
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        return reponse.data['messages']
+
+    def test_quatre_messages_dans_l_ordre_avec_liens(self):
+        messages = self._messages()
+        self.assertEqual([m['type'] for m in messages],
+                         ['confirmation', 'rappel_veille', 'en_route', 'compte_rendu'])
+        for message in messages:
+            self.assertEqual(set(message), {
+                'type', 'libelle', 'corps_fr', 'corps_darija', 'wa_url_fr', 'wa_url_darija'})
+            self.assertTrue(message['corps_fr'] and message['corps_darija'])
+            self.assertTrue(message['wa_url_fr'].startswith('https://wa.me/212600000001'))
+            self.assertNotIn('DH', message['corps_fr'])
+        par_type = {m['type']: m for m in messages}
+        # La confirmation : le gabarit société, à la date de LA visite.
+        self.assertIn('jeudi 10 décembre', par_type['confirmation']['corps_fr'])
+        self.assertIn('9h30', par_type['en_route']['corps_fr'])
+        self.assertIn('Youssef Alami', par_type['en_route']['corps_fr'])
+        self.assertIn('9h30', par_type['rappel_veille']['corps_darija'])
+
+    def test_sans_heure_la_phrase_d_heure_est_omise(self):
+        VisiteTerrain.objects.filter(pk=self.visite.pk).update(heure_debut=None)
+        en_route = {m['type']: m for m in self._messages()}['en_route']
+        self.assertNotIn("J'arrive vers", en_route['corps_fr'])
+        self.assertNotIn('{heure}', en_route['corps_fr'])
+        self.assertIn('Je suis en route', en_route['corps_fr'])
+
+    def test_liens_nuls_sans_numero_opposition_ou_droit_pii(self):
+        Lead.objects.filter(pk=self.lead.pk).update(telephone='')
+        self.assertTrue(all(m['wa_url_fr'] is None and m['wa_url_darija'] is None
+                            for m in self._messages()))
+        Lead.objects.filter(pk=self.lead.pk).update(
+            telephone='+212600000001', ne_plus_contacter=True)
+        self.assertTrue(all(m['wa_url_fr'] is None for m in self._messages()))
+        Lead.objects.filter(pk=self.lead.pk).update(ne_plus_contacter=False)
+        # Le même geste par un technicien sans ``client_pii_voir`` : liens nuls.
+        sans_pii = make_user(self.company, 'avis9-sans-pii', TERRAIN)
+        VisiteTerrain.objects.filter(pk=self.visite.pk).update(commercial=sans_pii)
+        self.assertTrue(all(m['wa_url_fr'] is None
+                            for m in self._messages(sans_pii)))
+
+    def test_journaliser_ecrit_une_ligne_au_chatter_du_lead(self):
+        avant = LeadActivity.objects.filter(lead=self.lead).count()
+        reponse = auth(self.technicien).post(
+            f'{self.url}en_route/journaliser/', {'langue': 'darija'}, format='json')
+        self.assertEqual(reponse.status_code, 201, reponse.data)
+        lignes = LeadActivity.objects.filter(lead=self.lead).order_by('-id')
+        self.assertEqual(lignes.count(), avant + 1)
+        self.assertEqual(
+            lignes.first().body,
+            'WhatsApp ouvert — message de visite « technicien en route » en '
+            'darija : message préparé, rien n’est marqué fait.')
+        self.assertEqual(reponse.data['activite'], lignes.first().pk)
+
+    def test_type_ou_langue_inconnus_refuses(self):
+        api = auth(self.technicien)
+        reponse = api.post(f'{self.url}inconnu/journaliser/', {}, format='json')
+        self.assertEqual(reponse.status_code, 400, reponse.data)
+        self.assertIn('type', reponse.data['erreurs'])
+        reponse = api.post(f'{self.url}en_route/journaliser/', {'langue': 'en'},
+                           format='json')
+        self.assertEqual(reponse.status_code, 400, reponse.data)
+        self.assertIn('langue', reponse.data['erreurs'])
+
+    def test_echantillon_de_contrat_a_la_forme_servie(self):
+        exemple = echantillon('visite_messages_client')['exemple']
+        servi = self._messages()
+        self.assertEqual([m['type'] for m in exemple['messages']],
+                         [m['type'] for m in servi])
+        self.assertEqual(set(exemple['messages'][0]), set(servi[0]))
