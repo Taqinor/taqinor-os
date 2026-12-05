@@ -1,6 +1,14 @@
 # L5 visites — état du chantier (à lire EN PREMIER pour reprendre)
 
 Dernière écriture : 05/12/2026 ~01:00 UTC, session du poste fixe, branche `claude/quizzical-brattain-d981a2`.
+**Reprise tentée le 05/12 ~01:40 UTC (session `claude/mystifying-hertz-ae6e53`) — ARRÊTÉE, rien construit** :
+quota « Weekly · all models » relu = 74 % (remise à zéro 05/12 10:59 UTC, pas encore rouverte), Fable 97 % ;
+k = ⌊(90 − 74 − 10) / 21⌋ = 0 → aucune vague. Disque C: 21 Go libres (≥ 18 : OK). Claims NON prises (bail de 6 h,
+elles expireraient avant la réouverture) : à prendre à la reprise (`file:docs/plans/PLAN_AUDIT_LEAD.md app:visites`
++ plans `analyse` (reporting/calendar.py, geo.py) et `chantiers` (InstallationDetail.jsx) qui recevront des tâches ;
+`ClientDetailPanel.jsx` n'a AUCUN propriétaire dans `docs/ownership.yml` → `PLAN_AUDIT_TRANSVERSE.md` ou entrée
+d'ownership à ajouter). Format du plan propriétaire : tâches v3 complètes (14 clauses, `@model` obligatoire,
+`check_taches_cablage.py` bloquant).
 **Prochaine action unique** : après la réouverture de la fenêtre hebdomadaire (05/12 11:00 UTC) ET de l'espace disque,
 lancer la vague 1 (figeage fait) (« Lanes prévues » ci-dessous), D1-D4 répondues le 05/12 (`docs/claude-memory/visites-decisions-l5.md`).
 
