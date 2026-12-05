@@ -1,9 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import crmApi from '../../../api/crmApi'
 import ventesApi from '../../../api/ventesApi'
-import { waHref } from '../../../lib/contactLinks'
-import { clientProposalUrl, proposalWhatsappText } from '../../ventes/clientProposalLink'
 import usePeutGenererDevis from '../usePeutGenererDevis'
 import { Icone } from '../atelier/coque/primitives'
 import { DEPUIS_RELEVE } from './vueClient.helpers'
@@ -13,8 +11,8 @@ import { DEPUIS_RELEVE } from './vueClient.helpers'
    présentation, `HabillageClient`) et de son repli 2D (`VueClient2D`).
    CHIFFRES : document enregistré + résultat publié seulement (vueClient.helpers) ;
    jamais un montant. PARTAGE (D-ACAL-191) : « Envoyer le lien » ouvre WhatsApp avec le lien de la PAGE CLIENT du
-   DEVIS LIÉ (`share-link` SANS `envoi` : le statut du devis ne change pas), prêt à envoyer — rien ne part seul ;
-   sans devis lié, grisé avec sa raison ; aucune porte publique neuve (D-ACAL-69).
+   DEVIS LIÉ (`whatsapp-preview` : lien servi, contact gardé, statut du devis inchangé), prêt à envoyer — rien ne part
+   seul ; sans devis lié ou lead opposé, grisé avec sa raison ; aucune porte publique neuve (D-ACAL-69).
    Deux dispositions, mêmes pièces : le téléphone (390 px, feuille du bas) et le BUREAU
    (≥ 1024 px, maquette Presentation : scène plein écran, carte héros à droite, barre du soleil en bas).
    ========================================================================== */
@@ -24,6 +22,9 @@ const RAISON_LECTURE = 'Recherche du devis lié…'
 const RAISON_ECHEC = 'Le lien de la page client n’a pas pu être préparé. Réessayez.'
 // `share-link` est réservé aux responsables (IsResponsableOrAdmin) : un 403 le dit simplement, sans « Réessayez ».
 const RAISON_DROITS = 'L’envoi du lien au client est réservé aux responsables.'
+// Les motifs de la garde de contact du serveur (`MOTIF_CONTACT_REFUSE`, `MOTIF_LEAD_PERDU_ARCHIVE`), dits AVANT le geste.
+const RAISON_OPPOSE = 'Contact refusé : la personne a demandé à ne plus être contactée.'
+const RAISON_PERDU_ARCHIVE = 'Envoi refusé : le lead de ce devis est perdu ou archivé.'
 
 /** Le toit enregistré vu de dessus (pans + modules du document). */
 export function PlanDessus({ plan }) {
@@ -183,24 +184,23 @@ export function TuilesClient({ tuiles, ville, bureau = false }) {
   )
 }
 
-/** D-ACAL-191 — le lien de la PAGE CLIENT du devis lié (chemin public servi par `share-link`, appelé SANS `envoi` :
-    aucun changement de statut ; le lien existant est réutilisé) ouvert dans WhatsApp avec un texte court, sans prix ni
-    prénom ; le numéro du lead servi (WhatsApp, sinon téléphone) ; aucun numéro : WhatsApp sans destinataire. Rien
-    n'est envoyé : le commercial appuie lui-même sur « envoyer » dans WhatsApp. */
-async function lienWhatsapp(devisId, leadId) {
-  const res = await ventesApi.shareLinkDevis(devisId)
-  const path = res?.data?.path
-  if (!path) throw new Error('lien indisponible')
-  const url = clientProposalUrl(path, import.meta.env.VITE_PUBLIC_SITE_URL)
-  let numero = ''
-  if (leadId != null) {
-    try {
-      const lead = (await crmApi.getLead(leadId))?.data ?? {}
-      numero = String(lead.whatsapp || lead.telephone || '').trim()
-    } catch { /* lead illisible : WhatsApp s'ouvre sans destinataire */ }
-  }
-  const texte = proposalWhatsappText('', url)
-  return waHref(numero, texte) ?? `https://wa.me/?text=${encodeURIComponent(texte)}`
+/** D-ACAL-191 — le lien WhatsApp de la PAGE CLIENT du devis lié, tel que le SERVEUR le rend (`whatsapp-preview`,
+    le chemin d'aperçu de la liste des devis) : aucun changement de statut ; le lien public existant est réutilisé ;
+    le serveur garde le contact (409 pour un lead opposé, perdu ou archivé — `exiger_contact_permis`) et choisit le
+    numéro (lead : WhatsApp, sinon téléphone ; client en repli). L'écran n'assemble aucun lien wa.me. Rien n'est
+    envoyé : le commercial appuie lui-même sur « envoyer » dans WhatsApp. */
+async function lienWhatsapp(devisId) {
+  const lien = (await ventesApi.whatsappPreviewDevis(devisId))?.data?.wa_url
+  if (!lien) throw new Error('lien indisponible')
+  return lien
+}
+
+/** La raison, lue sur le lead servi, pour laquelle on ne peut pas lui écrire (mêmes motifs que la garde serveur). */
+function refusContact(lead) {
+  if (!lead) return null
+  if (lead.ne_plus_contacter) return RAISON_OPPOSE
+  if (lead.perdu || lead.is_archived) return RAISON_PERDU_ARCHIVE
+  return null
 }
 
 /** Repli quand le navigateur refuse l'onglet : la page elle-même va vers WhatsApp (objet exporté pour les tests). */
@@ -217,8 +217,21 @@ export function PiedClient({ id, contexte = null }) {
   const depuisReleve = etatAdresse?.depuis === DEPUIS_RELEVE.depuis
   const [envoi, setEnvoi] = useState({ enCours: false, echec: false })
   const devisId = contexte?.calepinage?.devis_lie?.id ?? null
-  const raison = !contexte ? RAISON_LECTURE : devisId == null ? RAISON_SANS_DEVIS
-    : envoi.echec === 'droits' ? RAISON_DROITS : envoi.echec ? RAISON_ECHEC : null
+  const leadId = contexte?.calepinage?.lead ?? null
+  // Le lead servi, lu une fois : un lead opposé (ou perdu, archivé) grise le bouton AVANT le geste.
+  const [lead, setLead] = useState(null)
+  useEffect(() => {
+    if (!peutDevis || devisId == null || leadId == null) return undefined
+    let vivant = true
+    crmApi.getLead(leadId).then((res) => { if (vivant) setLead(res?.data ?? null) }, () => {
+      // Lead illisible : rien n'est grisé d'avance, la garde du serveur (409) répond au geste.
+      if (vivant) setLead(null)
+    })
+    return () => { vivant = false }
+  }, [peutDevis, devisId, leadId])
+  const refus = refusContact(lead)
+  const raison = !contexte ? RAISON_LECTURE : devisId == null ? RAISON_SANS_DEVIS : refus
+    || (envoi.echec === 'droits' ? RAISON_DROITS : envoi.echec ? RAISON_ECHEC : null)
   const envoyer = async () => {
     // Motif VX48 / ACAL1271 (IdentityRail) : Safari iOS bloque un `window.open` après un await ; l'onglet s'ouvre
     // donc vide DANS le geste, puis reçoit l'adresse WhatsApp quand le lien est prêt.
@@ -228,7 +241,7 @@ export function PiedClient({ id, contexte = null }) {
     }
     setEnvoi({ enCours: true, echec: false })
     try {
-      const lien = await lienWhatsapp(devisId, contexte?.calepinage?.lead ?? null)
+      const lien = await lienWhatsapp(devisId)
       if (onglet) onglet.location.href = lien
       else navigation.aller(lien)
       setEnvoi({ enCours: false, echec: false })
@@ -252,7 +265,7 @@ export function PiedClient({ id, contexte = null }) {
         </Link>
       )}
       {peutDevis && (
-        <button type="button" className="cal-tel-pied-or" disabled={devisId == null || envoi.enCours}
+        <button type="button" className="cal-tel-pied-or" disabled={devisId == null || !!refus || envoi.enCours}
           aria-busy={envoi.enCours || undefined} aria-describedby={raison ? 'client-lien-raison' : undefined}
           onClick={envoyer} data-testid="client-envoyer-lien">
           <Icone nom="partager" taille={18} epaisseur={2} />

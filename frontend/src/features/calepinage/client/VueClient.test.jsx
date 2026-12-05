@@ -25,6 +25,8 @@ const { navigation } = await import('./partiesClient')
 
 /** L'onglet ouvert vide dans le geste (D-ACAL-191) : on y lit l'adresse posée ensuite. */
 const ongletFactice = () => ({ opener: window, location: { href: '' }, close: vi.fn() })
+/** Le lien wa.me tel que le SERVEUR le rend (`whatsapp-preview`) : l'écran ne l'assemble jamais. */
+const WA_SERVI = 'https://wa.me/212661234567?text=Bonjour%20%E2%80%94%20https%3A%2F%2Ftaqinor.ma%2Fproposition%2Fjeton-public'
 const { oublierLecturesServies } = await import('../atelier/coque/etapes/panneaux/lectures')
 
 const ZONE = {
@@ -83,6 +85,8 @@ beforeEach(() => {
   // Le contexte COMMITTÉ (contrat), au titre et à la ville de la maquette.
   api.designContext.mockResolvedValue(contexteAvec(CHIFFRAGE))
   api.resultat.mockResolvedValue({ data: RESULTAT })
+  // D-ACAL-191 — le lead du devis lié est lu au chargement (contact permis ?) ; par défaut, contactable.
+  vi.spyOn(crmApi, 'getLead').mockResolvedValue({ data: { id: 1 } })
 })
 afterEach(() => { cleanup(); oublierLecturesServies(); delete window.matchMedia })
 
@@ -150,11 +154,9 @@ describe('Montrer au client — repli 2D, avec les seules données servies', () 
     expect(api.layout).toHaveBeenCalledTimes(1)
   })
 
-  it('D-ACAL-191 — devis lié : « Envoyer le lien » actif ouvre WhatsApp au numéro du lead avec le lien de la page client, sans changer le statut', async () => {
+  it('D-ACAL-191 — devis lié : « Envoyer le lien » ouvre le lien WhatsApp SERVI (aperçu gardé, sans changer le statut)', async () => {
     let rendreLien
-    ventesApi.shareLinkDevis.mockReturnValue(new Promise((ok) => { rendreLien = ok }))
-    const getLead = vi.spyOn(crmApi, 'getLead').mockResolvedValue({ data: { whatsapp: '', telephone: '06 61 23 45 67' } })
-    onTestFinished(() => getLead.mockRestore())
+    ventesApi.whatsappPreviewDevis.mockReturnValue(new Promise((ok) => { rendreLien = ok }))
     const onglet = ongletFactice()
     const ouvrir = vi.spyOn(window, 'open').mockReturnValue(onglet)
     onTestFinished(() => ouvrir.mockRestore())
@@ -168,40 +170,44 @@ describe('Montrer au client — repli 2D, avec les seules données servies', () 
     expect(ouvrir).toHaveBeenCalledTimes(1)
     expect(ouvrir).toHaveBeenCalledWith('', '_blank')
     expect(onglet.opener).toBeNull()
-    rendreLien({ data: { token: 'jeton-public', path: '/proposition/jeton-public' } })
-    await waitFor(() => expect(onglet.location.href).not.toBe(''))
+    rendreLien({ data: { wa_url: WA_SERVI, devis_statut: 'brouillon', preview: true } })
+    await waitFor(() => expect(onglet.location.href).toBe(WA_SERVI))
     expect(ouvrir).toHaveBeenCalledTimes(1)
-    // Le devis LIÉ du contrat (id 1), SANS `envoi` : le chemin qui ne marque pas le devis envoyé.
-    expect(ventesApi.shareLinkDevis).toHaveBeenCalledWith(1)
-    expect(getLead).toHaveBeenCalledWith(1)
-    const adresse = new URL(onglet.location.href)
-    expect(`${adresse.origin}${adresse.pathname}`).toBe('https://wa.me/212661234567')
-    const texte = adresse.searchParams.get('text')
-    expect(texte).toMatch(/^Bonjour, voici votre proposition d'installation solaire : https?:\/\/\S+\/proposition\/jeton-public /)
-    expect(texte).not.toMatch(/MAD|DH|€|Bennani/)
+    // Le devis LIÉ du contrat (id 1), par l'APERÇU : le serveur garde le contact (409 opposé) et ne marque rien envoyé.
+    expect(ventesApi.whatsappPreviewDevis).toHaveBeenCalledWith(1)
+    expect(ventesApi.shareLinkDevis).not.toHaveBeenCalled()
   })
 
-  it('D-ACAL-191 — devis lié, lead sans numéro : WhatsApp s’ouvre sans destinataire, avec le texte', async () => {
-    ventesApi.shareLinkDevis.mockResolvedValue({ data: { token: 'jeton-public', path: '/proposition/jeton-public' } })
-    const getLead = vi.spyOn(crmApi, 'getLead').mockResolvedValue({ data: { whatsapp: '', telephone: '' } })
-    onTestFinished(() => getLead.mockRestore())
-    const onglet = ongletFactice()
-    const ouvrir = vi.spyOn(window, 'open').mockReturnValue(onglet)
+  it('D-ACAL-191 — lead opposé au contact : « Envoyer le lien » grisé avec la raison, aucun onglet ni lien demandé', async () => {
+    crmApi.getLead.mockResolvedValue({ data: { id: 1, ne_plus_contacter: true } })
+    const ouvrir = vi.spyOn(window, 'open')
     onTestFinished(() => ouvrir.mockRestore())
     rendre()
-    const bouton = await screen.findByTestId('client-envoyer-lien')
-    await waitFor(() => expect(bouton).toBeEnabled())
+    const raison = await screen.findByText('Contact refusé : la personne a demandé à ne plus être contactée.')
+    expect(raison).toHaveAttribute('data-testid', 'client-lien-raison')
+    const bouton = screen.getByTestId('client-envoyer-lien')
+    expect(bouton).toBeDisabled()
+    expect(bouton.getAttribute('aria-describedby')).toBe('client-lien-raison')
     await userEvent.click(bouton)
-    await waitFor(() => expect(onglet.location.href).not.toBe(''))
-    const adresse = new URL(onglet.location.href)
-    expect(`${adresse.origin}${adresse.pathname}`).toBe('https://wa.me/')
-    expect(adresse.searchParams.get('text')).toContain('/proposition/jeton-public')
+    expect(ouvrir).not.toHaveBeenCalled()
+    expect(ventesApi.whatsappPreviewDevis).not.toHaveBeenCalled()
+    expect(crmApi.getLead).toHaveBeenCalledWith(1)
+  })
+
+  it('D-ACAL-191 — lead perdu ou archivé : grisé, la raison le dit', async () => {
+    for (const lead of [{ perdu: true }, { is_archived: true }]) {
+      crmApi.getLead.mockResolvedValue({ data: { id: 1, ...lead } })
+      rendre()
+      await waitFor(() => expect(screen.getByTestId('client-lien-raison'))
+        .toHaveTextContent('Envoi refusé : le lead de ce devis est perdu ou archivé.'))
+      expect(screen.getByTestId('client-envoyer-lien')).toBeDisabled()
+      cleanup()
+    }
+    expect(ventesApi.whatsappPreviewDevis).not.toHaveBeenCalled()
   })
 
   it('D-ACAL-191 — onglet refusé par le navigateur (null) : la page elle-même va vers WhatsApp', async () => {
-    ventesApi.shareLinkDevis.mockResolvedValue({ data: { token: 'jeton-public', path: '/proposition/jeton-public' } })
-    const getLead = vi.spyOn(crmApi, 'getLead').mockResolvedValue({ data: { whatsapp: '0661234567', telephone: '' } })
-    onTestFinished(() => getLead.mockRestore())
+    ventesApi.whatsappPreviewDevis.mockResolvedValue({ data: { wa_url: WA_SERVI } })
     const ouvrir = vi.spyOn(window, 'open').mockReturnValue(null)
     onTestFinished(() => ouvrir.mockRestore())
     const aller = vi.spyOn(navigation, 'aller').mockImplementation(() => {})
@@ -211,12 +217,12 @@ describe('Montrer au client — repli 2D, avec les seules données servies', () 
     await waitFor(() => expect(bouton).toBeEnabled())
     await userEvent.click(bouton)
     await waitFor(() => expect(aller).toHaveBeenCalledTimes(1))
-    expect(aller.mock.calls[0][0]).toMatch(/^https:\/\/wa\.me\/212661234567\?text=/)
+    expect(aller).toHaveBeenCalledWith(WA_SERVI)
     expect(ouvrir).toHaveBeenCalledTimes(1)
   })
 
   it('D-ACAL-191 — le lien ne vient pas : l’onglet ouvert est refermé et la raison est dite sous le bouton', async () => {
-    ventesApi.shareLinkDevis.mockRejectedValue(Object.assign(new Error('réseau'), { response: { status: 500 } }))
+    ventesApi.whatsappPreviewDevis.mockRejectedValue(Object.assign(new Error('réseau'), { response: { status: 400 } }))
     const onglet = ongletFactice()
     const ouvrir = vi.spyOn(window, 'open').mockReturnValue(onglet)
     onTestFinished(() => ouvrir.mockRestore())
@@ -230,8 +236,8 @@ describe('Montrer au client — repli 2D, avec les seules données servies', () 
     expect(bouton).toBeEnabled()
   })
 
-  it('D-ACAL-191 — share-link refuse (403) : la raison dit que l’envoi du lien est réservé aux responsables', async () => {
-    ventesApi.shareLinkDevis.mockRejectedValue(Object.assign(new Error('interdit'), { response: { status: 403 } }))
+  it('D-ACAL-191 — le serveur refuse (403) : la raison dit que l’envoi du lien est réservé aux responsables', async () => {
+    ventesApi.whatsappPreviewDevis.mockRejectedValue(Object.assign(new Error('interdit'), { response: { status: 403 } }))
     const onglet = ongletFactice()
     const ouvrir = vi.spyOn(window, 'open').mockReturnValue(onglet)
     onTestFinished(() => ouvrir.mockRestore())
@@ -255,7 +261,7 @@ describe('Montrer au client — repli 2D, avec les seules données servies', () 
     expect(bouton).toHaveTextContent('Envoyer le lien')
     expect(bouton).toBeDisabled()
     expect(bouton.getAttribute('aria-describedby')).toBe('client-lien-raison')
-    expect(ventesApi.shareLinkDevis).not.toHaveBeenCalled()
+    expect(ventesApi.whatsappPreviewDevis).not.toHaveBeenCalled()
   })
 
   it('une simulation périmée retire les tuiles servies par elle ; sans toit, rien n’est dessiné', async () => {
