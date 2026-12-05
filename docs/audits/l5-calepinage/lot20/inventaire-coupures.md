@@ -108,7 +108,14 @@ Lane `lot20/coupures-2` (suite, même procédé) :
   performance : `DevisSerializer.get_classe_par_role` lit `signature` d'un vieux devis envoyé non signé
   (une requête par devis d'une liste sans `select_related('signature')`).
 
-Restent 8 coupures (#2, #3, #4, #7, #8, #11, #12, #13) pour les raisons listées plus haut.
+- #2 `COUPURE_PHRASES_PROFIL` — RETIRÉE (`phrases_profil_ouvertes` → `_ouvert_hors_signature_anterieure` ;
+  lecteurs `ci/synthese.py`, `industriel/finance.py` inchangés : ils lisent le drapeau ; front : aucun) ;
+  test adapté : `test_regles_calcul_nouveaux_rendus::test_d_acal_102_phrases_profil_nouveaux_rendus`
+  (envoyé avant non signé : ouvert et drapeau posé ; signé électroniquement avant : fermé, aucune clé).
+  Goldens raisonnés inchangés : fixtures C&I du golden d'origine en brouillon (déjà ouvertes), goldens
+  moteur tous ouverts (ils portent déjà `classe_par_role`, coupure plus tardive).
+
+Restent 7 coupures (#3, #4, #7, #8, #11, #12, #13) pour les raisons listées plus haut.
 Non vérifié localement (Django absent de l'hôte) : l'exécution des suites ; la CI tranche, en
 particulier `golden/regles_calcul_origine.json` (raisonné inchangé : fixtures agricole et C&I en
 brouillon, déjà ouvertes ; les deux fixtures acceptées sont résidentielles) et les goldens de

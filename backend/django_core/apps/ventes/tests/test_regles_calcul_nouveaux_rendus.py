@@ -125,25 +125,33 @@ class ReglesCalculTests(SimpleTestCase):
             return SimpleNamespace(**dict({'regles_calcul': 14, 'date_creation': avant,
                                            'mode_installation': 'industriel'}, **champs))
         self.assertTrue(phrases_profil_ouvertes(devis(statut='brouillon', date_envoi=None)))
-        self.assertFalse(phrases_profil_ouvertes(devis(statut='envoye', date_envoi=avant)))
+        # D-ACAL-194 (05/12/2026) — coupure retirée : envoyé avant NON signé : ouvert ;
+        # SIGNÉ électroniquement avant : fermé (il garde la phrase signée).
+        self.assertTrue(phrases_profil_ouvertes(devis(statut='envoye', date_envoi=avant)))
+        self.assertFalse(phrases_profil_ouvertes(devis(statut='envoye', date_envoi=avant, signature=object())))
         self.assertTrue(phrases_profil_ouvertes(devis(statut='envoye', date_envoi=apres)))
+        self.assertTrue(phrases_profil_ouvertes(devis(statut='envoye', date_envoi=apres, signature=object())))
         self.assertTrue(phrases_profil_ouvertes(devis(regles_calcul=15, statut='envoye', date_envoi=avant)))
         for apercu in (None, SimpleNamespace()):
             self.assertTrue(phrases_profil_ouvertes(apercu))
         # Le drapeau de rendu marque le cas OUVERT (le rendu change : l'empreinte
-        # des données bouge) ; un devis qui garde son rendu (envoyé avant la
+        # des données bouge) ; un devis qui garde son rendu (signé avant la
         # coupure, autre marché) n'en reçoit aucun : charge utile inchangée.
         for ouvert in (devis(statut='brouillon', date_envoi=None),
+                       devis(statut='envoye', date_envoi=avant),
                        devis(statut='envoye', date_envoi=apres)):
             self.assertEqual(drapeaux_phrases_profil(ouvert), {'phrases_profil_ouvertes': True})
-        for ferme in (devis(statut='envoye', date_envoi=avant),
+        for ferme in (devis(statut='envoye', date_envoi=avant, signature=object()),
                       devis(statut='brouillon', date_envoi=None, mode_installation='residentiel')):
             self.assertEqual(drapeaux_phrases_profil(ferme), {})
         from apps.ventes.quote_engine.builder import _avec_regles_pose_reelle
         self.assertEqual(_avec_regles_pose_reelle({}, False, devis(statut='brouillon', date_envoi=None)),
                          {'phrases_profil_ouvertes': True, 'phrases_pdf_2611': True,
                           'visite_avant_signature': True})
-        self.assertEqual(_avec_regles_pose_reelle({}, False, devis(statut='envoye', date_envoi=avant)), {})
+        self.assertEqual(_avec_regles_pose_reelle({}, False, devis(statut='envoye', date_envoi=avant)),
+                         {'phrases_profil_ouvertes': True})
+        self.assertEqual(_avec_regles_pose_reelle(
+            {}, False, devis(statut='envoye', date_envoi=avant, signature=object())), {})
         self.assertEqual(_avec_regles_pose_reelle({}, True, None),
                          {'regles_pose_reelle': True, 'phrases_pdf_2511': True,
                           'phrases_pdf_2611': True, 'visite_avant_signature': True})

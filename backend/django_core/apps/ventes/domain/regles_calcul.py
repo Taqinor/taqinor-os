@@ -155,6 +155,9 @@ COUPURE_HYBRIDES_HT = (2026, 11, 25)
 #: brouillons jamais envoyés et aux devis envoyés à partir de ce jour (le
 #: lendemain de la décision ; rien n'était en ligne avant), fermée aux devis
 #: envoyés avant — ils gardent la phrase reçue. Rien d'autre du niveau 15.
+#: D-ACAL-194 (fondateur 05/12/2026) : coupure RETIRÉE — tout devis, envoyé
+#: compris, imprime les deux phrases corrigées ; la date ne reconnaît plus
+#: qu'un devis SIGNÉ électroniquement avant elle.
 COUPURE_PHRASES_PROFIL = (2026, 11, 26)
 #: D-ACAL-111 à 114 (fondateur 25/11/2026, « nouveaux rendus seulement ») :
 #: la ligne sous la facture actuelle recalculée (résidentiel), le titre sans
@@ -272,8 +275,9 @@ def _ouvert_hors_signature_anterieure(devis, niveau, coupure) -> bool:
 
 def phrases_profil_ouvertes(devis) -> bool:
     """D-ACAL-102 — les deux phrases corrigées du PDF C&I (T4-U2-019,
-    T4-U2-020) pour ce devis ? Voir :data:`COUPURE_PHRASES_PROFIL`."""
-    return _ouvert_aux_nouveaux_rendus(devis, REGLES_POSE_REELLE_2111, COUPURE_PHRASES_PROFIL)
+    T4-U2-020) pour ce devis ? Voir :data:`COUPURE_PHRASES_PROFIL`.
+    D-ACAL-194 : ouvert à tout devis sauf un signé électroniquement avant."""
+    return _ouvert_hors_signature_anterieure(devis, REGLES_POSE_REELLE_2111, COUPURE_PHRASES_PROFIL)
 
 
 def drapeaux_phrases_profil(devis) -> dict:
