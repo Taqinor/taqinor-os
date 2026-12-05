@@ -728,6 +728,21 @@ class InventaireDesEchantillonsTest(unittest.TestCase):
                                       f'{service} : « {phrase[:90]} » porte une clé technique')
                 self.assertNotIn(phrase.strip(), brutes, f'{service} : valeur brute « {phrase} »')
 
+    def test_acal1538_l_aide_du_ratio_dit_la_regle_appliquee(self):
+        # ACAL1538 — l'aide « ? » disait « un verdict n'est donné que si votre société a saisi une
+        # fourchette » alors que ``ratio_devis.juger_ratio`` juge TOUJOURS : elle nomme chaque borne.
+        import json as _json
+
+        from apps.calepinage.services import ratio_devis
+        from apps.calepinage.services.explications import FICHIER_EXPLICATIONS
+
+        entrees = _json.loads(FICHIER_EXPLICATIONS.read_text(encoding='utf-8'))['entrees']
+        phrase = next(e['phrase'] for e in entrees if e['cle'] == 'controle.ratio_dc_ac')
+        self.assertNotIn("n'est donné que si", phrase)
+        for source in (ratio_devis.SOURCE_BORNE_MARCHE, ratio_devis.SOURCE_BORNE_CAPACITE,
+                       ratio_devis.SOURCE_BORNE_SOCIETE, ratio_devis.SOURCE_BORNE_DEVIS, 'seuil bas'):
+            self.assertIn(source, phrase)
+
     def test_etat_conception_du_detail(self):
         # ACAL1005 — `rapide` | `complet` ; `complet` sans motif, `rapide` motivé.
         donnees = _charger('calepinage_detail.json')
