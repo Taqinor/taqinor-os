@@ -208,6 +208,14 @@ class PhotoFichierTests(VisiteTerrainBase):
         self.assertEqual(resp.status_code, 400)
         self.assertIn('taille', resp.data['erreurs'])
 
+    def test_media_id_non_entier_ascii_est_404(self):
+        """Correction T2 — « ² » passait ``isdigit()`` puis faisait une 500 ;
+        un chiffre non ASCII ou plus de 9 chiffres est un 404, jamais une 500."""
+        from urllib.parse import quote
+        for brut in ('²', '٣', '1234567890', 'abc'):
+            resp = self.api_tech.get(self._url('vignette', media_id=quote(brut)))
+            self.assertEqual(resp.status_code, 404, brut)
+
 
 class PhotoAnnotationTests(VisiteTerrainBase):
     """AVIS44 — annotation d'une photo : une COUCHE vectorielle à part,

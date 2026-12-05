@@ -116,7 +116,13 @@ def photo_fichier(self, request, pk=None, media_id=None):
     from . import selectors
 
     visite = self.get_object()
-    pk_media = media_id if str(media_id).isdigit() else 0
+    # Correction T2 — entier ASCII de 9 chiffres au plus, sinon 404 : « ² »
+    # passait ``isdigit()`` et faisait une 500 (de même un id hors entier).
+    brut = str(media_id or '')
+    if not (brut.isascii() and brut.isdigit() and len(brut) <= 9):
+        return _erreur('media_id', 'Cette photo n’existe pas sur cette '
+                                   'visite.', status.HTTP_404_NOT_FOUND)
+    pk_media = int(brut)
     media = (visite.medias.select_related('attachment')
              .filter(pk=pk_media).first())
     if media is None:
