@@ -14,8 +14,11 @@
 // Dans les deux cas : on tente D'ABORD en ligne ; seule une panne RÉSEAU
 // (aucune réponse serveur) met en file. Une erreur applicative 4xx est
 // relancée — l'utilisateur doit la voir, jamais l'enterrer dans une file.
+import { createElement as h, useEffect, useState } from 'react'
+import { AlertTriangle, CheckCircle2, Smartphone, UploadCloud } from 'lucide-react'
 import {
   getModuleOutbox, queueIfOffline, notifyOfflineOutboxChange, flushModuleOutboxes,
+  onOfflineOutboxChange,
 } from '../../lib/offlineOutbox'
 import {
   BINARY_OPS, binaryOutbox, OutboxQuotaError, requestBackgroundSync,
@@ -228,4 +231,80 @@ export function installerVidageAuPremierPlan({ vider = viderFilesVisites } = {})
     document.removeEventListener('visibilitychange', auPremierPlan)
     window.removeEventListener('online', auReseau)
   }
+}
+
+// ── AVIS21 — ÉTAT DE SYNCHRO PAR ÉLÉMENT (web.dev hors ligne, K12) ──────────
+// Chaque photo, mesure ou action dit où elle en est, en TEXTE + icône (jamais
+// la couleur seule) : sur l'appareil, envoyée, ou en échec avec « Réessayer ».
+// L'état d'une op en file est LU dans la file persistée (par `client_op_id`),
+// jamais tenu dans React seul : après rechargement il est toujours juste.
+// Aucun chargeur bloquant : l'état s'affiche à côté de l'élément.
+
+export const LIBELLE_SYNCHRO = {
+  envoi: 'Envoi en cours',
+  appareil: 'Enregistré sur l’appareil',
+  envoye: 'Envoyé',
+  echec: 'Échec',
+}
+
+/**
+ * État d'une op d'après la file : `appareil` (en attente), `echec` (refusée par
+ * le serveur, gardée), `envoye` (retirée de la file = acceptée).
+ */
+export async function etatSynchro(clientOpId) {
+  if (!clientOpId) return 'envoye'
+  const json = await getModuleOutbox(MODULE_VISITES).pending().catch(() => [])
+  const photos = await binaryOutbox.pending().catch(() => [])
+  const op = [...json, ...photos].find((o) => o.client_op_id === clientOpId)
+  if (!op) return 'envoye'
+  return op.serverError ? 'echec' : 'appareil'
+}
+
+/** Hook : l'état d'une op en file, relu à chaque changement de file. */
+export function useEtatSynchro(clientOpId) {
+  const [etat, setEtat] = useState('appareil')
+  useEffect(() => {
+    if (!clientOpId) return undefined
+    let vivant = true
+    const lire = () => etatSynchro(clientOpId)
+      .then((e) => { if (vivant) setEtat(e) })
+      .catch(() => undefined)
+    lire()
+    const desabonner = onOfflineOutboxChange(lire)
+    return () => { vivant = false; desabonner() }
+  }, [clientOpId])
+  return clientOpId ? etat : null
+}
+
+const ICONE_SYNCHRO = {
+  envoi: UploadCloud, appareil: Smartphone, envoye: CheckCircle2, echec: AlertTriangle,
+}
+
+/**
+ * Pastille d'état : `etat` direct (envoi / envoye / echec d'un appel en ligne)
+ * ou `clientOpId` (op en file : état lu dans la file). `libelle` préfixe le
+ * texte (« Photo 2 », « Mesures », « Terminer »). En échec : bouton
+ * « Réessayer » ≥ 48 px (`onReessayer`, sinon on revide la file).
+ */
+export function EtatSynchro({ etat, clientOpId, libelle, onReessayer, className = '' }) {
+  const lu = useEtatSynchro(clientOpId)
+  const courant = lu || etat
+  if (!courant) return null
+  const Icone = ICONE_SYNCHRO[courant] || UploadCloud
+  const texte = `${libelle ? `${libelle} : ` : ''}${LIBELLE_SYNCHRO[courant] ?? courant}`
+  const reessayer = onReessayer || (clientOpId ? () => { viderFilesVisites() } : null)
+  return h('span', {
+    role: 'status',
+    'data-testid': 'etat-synchro',
+    'data-etat': courant,
+    className: `inline-flex flex-wrap items-center gap-1.5 text-xs ${
+      courant === 'echec' ? 'text-destructive' : 'text-muted-foreground'} ${className}`,
+  },
+  h(Icone, { size: 14, strokeWidth: 1.75, 'aria-hidden': 'true', className: 'shrink-0' }),
+  h('span', null, texte),
+  courant === 'echec' && reessayer ? h('button', {
+    type: 'button',
+    onClick: reessayer,
+    className: 'min-h-12 rounded-md border border-border px-3 text-sm font-medium text-foreground',
+  }, 'Réessayer') : null)
 }

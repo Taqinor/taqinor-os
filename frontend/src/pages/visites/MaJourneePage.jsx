@@ -19,7 +19,7 @@ import { Button, Card, Badge, Spinner, EmptyState } from '../../ui'
 import { toast } from '../../ui/confirm'
 import { STATUT_VISITE_LABEL, geoUrl, mapsUrl, heureServeur } from './visiteHelpers'
 import {
-  installerVidageAuPremierPlan, pointerJalon, positionAppareil,
+  EtatSynchro, installerVidageAuPremierPlan, pointerJalon, positionAppareil,
 } from '../../features/visites/visitesOffline'
 
 export default function MaJourneePage() {
@@ -159,6 +159,14 @@ export default function MaJourneePage() {
                           {heureRoute && heureArrivee ? ' · ' : ''}
                           {heureArrivee ? `Arrivé à ${heureArrivee}` : ''}
                         </p>
+                      )}
+
+                      {/* AVIS21 — jalon pointé hors réseau : son état, en texte. */}
+                      {(local.route || local.arrivee) && (
+                        <div className="flex flex-col gap-1">
+                          {local.route && <EtatSynchro libelle="Départ" clientOpId={local.route} />}
+                          {local.arrivee && <EtatSynchro libelle="Arrivée" clientOpId={local.arrivee} />}
+                        </div>
                       )}
 
                       <div className="flex flex-wrap items-center gap-2">

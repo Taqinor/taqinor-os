@@ -32,7 +32,10 @@ import {
   MODULE_VISITES, VISITE_OPS, enregistrerMesures, envoyerPhotoVisite,
   pointerJalon, enregistrerQualification, enregistrerRetourTerrain, terminerVisite,
   installerVidageAuPremierPlan, viderFilesVisites,
+  etatSynchro, EtatSynchro, LIBELLE_SYNCHRO,
 } from './visitesOffline'
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import {
   OFFLINE_MODULES, Outbox, getModuleOutbox, purgeModuleOutboxes, setModuleSender,
 } from '../../lib/offlineOutbox'
@@ -271,5 +274,65 @@ describe('AVIS20 — fin de visite hors ligne', () => {
     etat('visible')
     document.dispatchEvent(new Event('visibilitychange'))
     expect(vider).toHaveBeenCalledTimes(2)
+  })
+})
+
+/* AVIS21 — état de synchro PAR ÉLÉMENT, lu dans la file persistée. */
+describe('AVIS21 — état de synchro par élément', () => {
+  beforeEach(async () => {
+    vi.clearAllMocks()
+    setModuleSender(null)
+    await purgeModuleOutboxes()
+    await binaryOutbox.clear()
+  })
+
+  it('op en file ⇒ « appareil » ; refusée ⇒ « echec » ; retirée ⇒ « envoye »', async () => {
+    visitesApi.terminerVisite.mockRejectedValue(erreurReseau())
+    const { clientOpId } = await terminerVisite(7)
+    expect(await etatSynchro(clientOpId)).toBe('appareil')
+
+    setModuleSender(async (ops) => ({
+      results: ops.map((o) => ({ client_op_id: o.client_op_id, status: 'error', error: 'Refus.' })),
+    }))
+    await viderFilesVisites()
+    expect(await etatSynchro(clientOpId)).toBe('echec')
+
+    setModuleSender(async (ops) => ({
+      results: ops.map((o) => ({ client_op_id: o.client_op_id, status: 'applied' })),
+    }))
+    await viderFilesVisites()
+    expect(await etatSynchro(clientOpId)).toBe('envoye')
+  })
+
+  it('une photo en file binaire est aussi « sur l’appareil »', async () => {
+    visitesApi.uploadVisitePhoto.mockRejectedValue(erreurReseau())
+    const { clientOpId } = await envoyerPhotoVisite(7, {
+      slotCode: 'toiture_vue_generale', fichier: fichier(),
+    })
+    expect(await etatSynchro(clientOpId)).toBe('appareil')
+  })
+
+  it('libellés en TEXTE (jamais la couleur seule)', () => {
+    expect(LIBELLE_SYNCHRO).toEqual({
+      envoi: 'Envoi en cours',
+      appareil: 'Enregistré sur l’appareil',
+      envoye: 'Envoyé',
+      echec: 'Échec',
+    })
+  })
+
+  it('le composant dit l’état et propose « Réessayer » en échec', async () => {
+    const reessayer = vi.fn()
+    render(<EtatSynchro libelle="Mesures" etat="echec" onReessayer={reessayer} />)
+    expect(screen.getByTestId('etat-synchro')).toHaveTextContent('Mesures : Échec')
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(reessayer).toHaveBeenCalledTimes(1)
+  })
+
+  it('le composant relit la file : « Enregistré sur l’appareil » pour une op en attente', async () => {
+    visitesApi.terminerVisite.mockRejectedValue(erreurReseau())
+    const { clientOpId } = await terminerVisite(7)
+    render(<EtatSynchro libelle="Terminer" clientOpId={clientOpId} />)
+    expect(await screen.findByText('Terminer : Enregistré sur l’appareil')).toBeInTheDocument()
   })
 })

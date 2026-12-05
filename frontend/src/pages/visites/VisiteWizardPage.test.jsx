@@ -75,11 +75,17 @@ const VISITE_INCOMPLETE = {
   ],
 }
 
-const { getVisite, terminerVisite, qualifierVisite, patchVisiteMesures } = vi.hoisted(() => ({
+const {
+  getVisite, terminerVisite, qualifierVisite, patchVisiteMesures, uploadVisitePhoto,
+  demarrerRouteVisite, arriverVisite,
+} = vi.hoisted(() => ({
   getVisite: vi.fn(),
   terminerVisite: vi.fn(),
   qualifierVisite: vi.fn(),
   patchVisiteMesures: vi.fn(),
+  uploadVisitePhoto: vi.fn(),
+  demarrerRouteVisite: vi.fn(),
+  arriverVisite: vi.fn(),
 }))
 
 vi.mock('../../api/visitesApi', () => ({
@@ -87,7 +93,9 @@ vi.mock('../../api/visitesApi', () => ({
     getVisite: (...a) => getVisite(...a),
     terminerVisite: (...a) => terminerVisite(...a),
     qualifierVisite: (...a) => qualifierVisite(...a),
-    uploadVisitePhoto: vi.fn(),
+    uploadVisitePhoto: (...a) => uploadVisitePhoto(...a),
+    demarrerRouteVisite: (...a) => demarrerRouteVisite(...a),
+    arriverVisite: (...a) => arriverVisite(...a),
     deleteVisitePhoto: vi.fn(),
     patchVisiteMesures: (...a) => patchVisiteMesures(...a),
     // VTA11 — l'historique des visites du même lead (panneau en lecture seule
@@ -109,6 +117,13 @@ vi.mock('../../ui/confirm', async (importOriginal) => {
     toast: { ...actual.toast, message: toastMessage, success: toastSuccess, error: toastError },
   }
 })
+
+// AVIS21 — la compression (canvas) n'existe pas sous jsdom : neutralisée, le
+// test porte sur l'état de synchro, pas sur la recette de compression.
+vi.mock('../../ui/file-utils', async (importOriginal) => ({
+  ...(await importOriginal()),
+  compressImage: vi.fn(async (f) => f),
+}))
 
 import VisiteWizardPage from './VisiteWizardPage'
 import { MESURES_SCHEMA, MESURES_SCHEMA_CI } from './visiteHelpers'
@@ -900,5 +915,38 @@ describe('VisiteWizardPage — CIQ661 (supplément MT)', () => {
     await user.click(await screen.findByRole('button', { name: /terminer la visite/i }))
     expect(terminerVisite).toHaveBeenCalledWith('7')
     await vi.waitFor(() => expect(toastSuccess).toHaveBeenCalled())
+  })
+})
+
+/* AVIS21 — chaque photo dit son état de synchro (texte + icône), lu dans la
+   file : une photo prise hors réseau est « Enregistré sur l’appareil ». */
+describe('VisiteWizardPage — AVIS21 (état de synchro par photo)', () => {
+  const photo = () => new File([new Uint8Array([1, 2, 3])], 'toit.jpg', { type: 'image/jpeg' })
+
+  it('photo hors réseau : « Photo 1 : Enregistré sur l’appareil », sans chargeur bloquant', async () => {
+    uploadVisitePhoto.mockRejectedValue(Object.assign(new Error('Network Error'), { response: undefined }))
+    const user = userEvent.setup()
+    withProviders()
+    const tuile = await screen.findByTestId('visite-slot-toiture_vue_generale')
+    await user.click(within(tuile).getByRole('button', { name: 'Ajouter une photo' }))
+    await user.upload(within(tuile).getByTestId('camera-file-fallback'), photo())
+    expect(await within(tuile).findByText('Photo 1 : Enregistré sur l’appareil')).toBeInTheDocument()
+    expect(within(tuile).getByTestId('etat-synchro')).toHaveAttribute('data-etat', 'appareil')
+  })
+
+  it('photo refusée : « Échec » + « Réessayer » qui renvoie la même photo', async () => {
+    uploadVisitePhoto.mockRejectedValue(Object.assign(new Error('Bad'), {
+      response: { status: 400, data: { detail: 'Fichier illisible.' } },
+    }))
+    const user = userEvent.setup()
+    withProviders()
+    const tuile = await screen.findByTestId('visite-slot-toiture_vue_generale')
+    await user.click(within(tuile).getByRole('button', { name: 'Ajouter une photo' }))
+    await user.upload(within(tuile).getByTestId('camera-file-fallback'), photo())
+    expect(await within(tuile).findByText('Photo 1 : Échec')).toBeInTheDocument()
+    uploadVisitePhoto.mockResolvedValue({ data: { id: 7 } })
+    await user.click(within(tuile).getByRole('button', { name: 'Réessayer' }))
+    expect(await within(tuile).findByText('Photo 1 : Envoyé')).toBeInTheDocument()
+    expect(uploadVisitePhoto).toHaveBeenCalledTimes(2)
   })
 })

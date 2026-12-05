@@ -19,7 +19,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import visitesApi from '../../api/visitesApi'
 import {
   envoyerPhotoVisite, enregistrerRetourTerrain, installerVidageAuPremierPlan,
-  terminerVisite as terminerVisiteFile,
+  terminerVisite as terminerVisiteFile, EtatSynchro,
 } from '../../features/visites/visitesOffline'
 import PageHeader from '../../components/layout/PageHeader'
 import CameraCapture from '../../features/pwa/CameraCapture'
@@ -42,14 +42,21 @@ import VisiteQualificationForm from './VisiteQualificationForm'
 // serveur exact).
 function SlotTile({ visiteId, slot, onChanged }) {
   const [ouvert, setOuvert] = useState(false)
-  const [envoi, setEnvoi] = useState(false)
+  // AVIS21 — un état PAR PHOTO prise dans cette tuile (texte + icône) :
+  // `{cle, etat, clientOpId, file, geo}` ; jamais un chargeur bloquant — on
+  // peut reprendre une photo pendant que la précédente part.
+  const [envois, setEnvois] = useState([])
+  const compteur = useRef(0)
   const { confirmDelete } = useConfirmDialog()
+
+  const majEnvoi = (cle, patch) => setEnvois((liste) => liste.map(
+    (e) => (e.cle === cle ? { ...e, ...patch } : e)))
 
   // VTA10 — passe par le BRANCHEMENT offline de la plateforme : compression
   // (VX77) puis envoi en ligne ; sur panne RÉSEAU la photo rejoint l'UNIQUE
-  // file binaire et l'utilisateur le voit (badge d'en-tête + message ici).
-  const capturer = async (file, geo) => {
-    setEnvoi(true)
+  // file binaire et l'utilisateur le voit (état sous la tuile).
+  const envoyer = async (cle, file, geo) => {
+    majEnvoi(cle, { etat: 'envoi', clientOpId: null })
     try {
       const res = await envoyerPhotoVisite(visiteId, {
         slotCode: slot.code,
@@ -58,19 +65,26 @@ function SlotTile({ visiteId, slot, onChanged }) {
         gpsLng: geo?.longitude,
       })
       if (res.queued) {
-        toast.success(`Photo « ${slot.libelle} » mise en file — elle partira au retour du réseau.`)
+        majEnvoi(cle, { etat: 'appareil', clientOpId: res.clientOpId })
       } else {
+        majEnvoi(cle, { etat: 'envoye' })
         onChanged()
       }
     } catch (err) {
-      // File pleine / stockage saturé : message SERVEUR-LIBRE mais explicite,
-      // jamais un échec muet (OutboxQuotaError porte déjà son texte français).
+      majEnvoi(cle, { etat: 'echec' })
+      // File pleine / stockage saturé : message explicite, jamais un échec
+      // muet (OutboxQuotaError porte déjà son texte français).
       toast.error(err?.quota
         ? err.message
         : `Envoi de la photo « ${slot.libelle} » impossible.`)
-    } finally {
-      setEnvoi(false)
     }
+  }
+
+  const capturer = (file, geo) => {
+    compteur.current += 1
+    const cle = compteur.current
+    setEnvois((liste) => [...liste, { cle, etat: 'envoi', clientOpId: null, file, geo }])
+    return envoyer(cle, file, geo)
   }
 
   const supprimer = async (mediaId, filename) => {
@@ -132,6 +146,21 @@ function SlotTile({ visiteId, slot, onChanged }) {
         </div>
       )}
 
+      {envois.length > 0 && (
+        <ul className="mt-2 space-y-1" aria-label={`Envois — ${slot.libelle}`}>
+          {envois.map((e, i) => (
+            <li key={e.cle}>
+              <EtatSynchro
+                libelle={`Photo ${i + 1}`}
+                etat={e.etat}
+                clientOpId={e.etat === 'appareil' ? e.clientOpId : null}
+                onReessayer={e.clientOpId ? undefined : () => envoyer(e.cle, e.file, e.geo)}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
+
       {ouvert ? (
         <div className="mt-2">
           <CameraCapture
@@ -143,8 +172,7 @@ function SlotTile({ visiteId, slot, onChanged }) {
         </div>
       ) : (
         <Button
-          type="button" size="sm" variant="outline" className="mt-2"
-          disabled={envoi}
+          type="button" variant="outline" className="mt-2 min-h-12"
           onClick={() => setOuvert(true)}
         >
           Ajouter une photo
@@ -175,6 +203,9 @@ export default function VisiteWizardPage() {
   // terminée SUR L'APPAREIL ; le serveur l'appliquera au rejeu).
   const [termineeEnFile, setTermineeEnFile] = useState(null)
   const [qualifEnFile, setQualifEnFile] = useState(null)
+  // AVIS21 — état de synchro du retour terrain et de la qualification.
+  const [retourSynchro, setRetourSynchro] = useState(null)
+  const [qualifSynchro, setQualifSynchro] = useState(null)
 
   const recharger = useCallback(() => {
     visitesApi.getVisite(id)
@@ -202,11 +233,19 @@ export default function VisiteWizardPage() {
   // autres gestes) ; l'écran garde le texte tapé.
   const enregistrerRetour = async () => {
     if ((retour ?? '') === (visite.retour_terrain ?? '')) return
-    const res = await enregistrerRetourTerrain(id, retour)
-    if (res.queued) {
-      setVisite((v) => ({ ...v, retour_terrain: retour }))
-    } else {
-      setVisite((v) => ({ ...v, retour_terrain: res.data.retour_terrain }))
+    setRetourSynchro({ etat: 'envoi' })
+    try {
+      const res = await enregistrerRetourTerrain(id, retour)
+      if (res.queued) {
+        setRetourSynchro({ clientOpId: res.clientOpId })
+        setVisite((v) => ({ ...v, retour_terrain: retour }))
+      } else {
+        setRetourSynchro({ etat: 'envoye' })
+        setVisite((v) => ({ ...v, retour_terrain: res.data.retour_terrain }))
+      }
+    } catch (err) {
+      setRetourSynchro({ etat: 'echec' })
+      throw err
     }
   }
 
@@ -341,6 +380,16 @@ export default function VisiteWizardPage() {
           onChange={(e) => setRetour(e.target.value)}
           onBlur={() => enregistrerRetour().catch(() => toast.error('Retour terrain non enregistré.'))}
         />
+        {retourSynchro && (
+          <EtatSynchro
+            className="mt-1"
+            libelle="Retour terrain"
+            {...retourSynchro}
+            onReessayer={retourSynchro.clientOpId
+              ? undefined
+              : () => enregistrerRetour().catch(() => undefined)}
+          />
+        )}
       </Card>
 
       {/* VISITE-QUALIF — qualification rapide du client, juste avant de
@@ -354,17 +403,22 @@ export default function VisiteWizardPage() {
           setSansQualifAssume(false)
           // AVIS20 — qualification en file : comptée comme faite sur l'appareil.
           if (meta?.queued) setQualifEnFile(meta.clientOpId)
+          // AVIS21 — et son état de synchro est dit sous le bloc.
+          setQualifSynchro(meta?.queued ? { clientOpId: meta.clientOpId } : { etat: 'envoye' })
           recharger()
         }}
       />
+      {qualifSynchro && (
+        <EtatSynchro className="mb-3" libelle="Qualification" {...qualifSynchro} />
+      )}
 
       {!lectureSeule && termineeEnFile && (
         <div
-          role="status"
-          className="fixed inset-x-0 bottom-0 z-[var(--z-sticky-raised)] border-t border-border bg-background p-3 text-sm"
+          className="fixed inset-x-0 bottom-0 z-[var(--z-sticky-raised)] space-y-1 border-t border-border bg-background p-3 text-sm"
           data-testid="visite-terminee-en-file"
         >
-          Visite terminée sur l’appareil — elle partira au bureau d’études au retour du réseau.
+          <p>Visite terminée sur l’appareil — elle partira au bureau d’études au retour du réseau.</p>
+          <EtatSynchro libelle="Terminer" clientOpId={termineeEnFile} />
         </div>
       )}
       {!lectureSeule && !termineeEnFile && (

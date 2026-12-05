@@ -120,3 +120,24 @@ describe('MaJourneePage — VTA9/VTA12', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(/journée impossible/i)
   })
 })
+
+/* AVIS20/AVIS21 — un jalon pointé hors réseau part en file, l'écran avance
+   (sans inventer d'heure) et dit l'état de synchro en texte. */
+describe('MaJourneePage — AVIS20/AVIS21 (jalon hors réseau)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    getMaJournee.mockResolvedValue(reponseContrat('visites', 'ma_journee'))
+  })
+
+  it('« En route » hors réseau : « Départ : Enregistré sur l’appareil », puis « Arrivé » proposé', async () => {
+    const user = userEvent.setup()
+    demarrerRouteVisite.mockRejectedValue(Object.assign(new Error('Network Error'), { response: undefined }))
+    rendre()
+    await screen.findByText('Client Démo')
+    await user.click(screen.getByRole('button', { name: 'En route' }))
+    expect(await screen.findByText('Départ : Enregistré sur l’appareil')).toBeInTheDocument()
+    // Aucune heure inventée : seul le serveur horodate.
+    expect(screen.queryByText(/En route à/)).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Arrivé' })).toBeInTheDocument()
+  })
+})
