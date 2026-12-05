@@ -74,6 +74,16 @@ export function isEdgeType(v: unknown): v is EdgeType {
   return typeof v === 'string' && (EDGE_TYPES as readonly string[]).includes(v);
 }
 
+/** Un `retraitM` exploitable (fini, ≥ 0 — un 0 saisi compte), sinon `undefined`. */
+const retraitValide = (e: SerializedEdge | undefined): number | undefined =>
+  e && typeof e.retraitM === 'number' && Number.isFinite(e.retraitM) && e.retraitM >= 0 ? e.retraitM : undefined;
+
+/** Lot 21 (D1) — le pan est-il « sous table » : porte-t-il au moins un retrait POSÉ par la société ?
+ *  Même critère pour `fusionnerAretesSaisies` (enregistrement) et `edgesUi.ts::setEdgeType` (séance). */
+export function panSousTable(edges: Iterable<SerializedEdge> | undefined): boolean {
+  return [...(edges ?? [])].some((e) => retraitValide(e) !== undefined && e.retraitOrigine === 'societe');
+}
+
 /**
  * CALX94 — fusionne ce que l'UTILISATEUR a saisi sur les arêtes (`existantes`) avec ce que
  * la déduction vient de produire (`deduites`), segment par segment :
@@ -97,13 +107,11 @@ export function fusionnerAretesSaisies(
   for (const e of existantes ?? []) {
     if (e && Number.isInteger(e.index)) saisieParIndex.set(e.index, e);
   }
-  const retraitValide = (e: SerializedEdge | undefined): number | undefined =>
-    e && typeof e.retraitM === 'number' && Number.isFinite(e.retraitM) && e.retraitM >= 0 ? e.retraitM : undefined;
   // Lot 20 — un retrait marqué « société » (ACAL562) suit le TYPE courant de l'arête : re-dérivé
   // de la table à chaque fusion, jamais recopié d'un ancien type. Un pan qui ne porte AUCUN
   // retrait société (plan rejoué, pan jamais fermé sous table) n'en reçoit pas ici. Un retrait
   // SAISI (sans marque) reste intact.
-  const panSociete = [...saisieParIndex.values()].some((e) => retraitValide(e) !== undefined && e.retraitOrigine === 'societe');
+  const panSociete = panSousTable(saisieParIndex.values());
   return deduites.map((d) => {
     const saisie = saisieParIndex.get(d.index);
     if (!saisie && !panSociete) return { index: d.index, type: d.type };

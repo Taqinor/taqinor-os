@@ -5,7 +5,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { areteAuPoint, createEdgesUi, EDGE_PICK_TOL_M, type EdgeMapLike } from './edgesUi';
 import { EDGE_COLOR_BY_TYPE, EDGE_TYPE_LABELS, fusionnerAretesSaisies, type SerializedEdge } from './edges';
-import { serializeLayout } from './prefill';
+import { deserializeLayout, serializeLayout } from './prefill';
+import { supplementsParArete } from '../../lib/roofSetbackEdge';
 import { poserRetraitsSurPanActif } from './retraitsSociete';
 import { type Ctx } from './context';
 import { panDeTest, ctxDeBase, ptM, TRIANGLE_SUD, TRIANGLE_EST, DIAGONALE_SUD } from './harnaisAtelier';
@@ -254,6 +255,43 @@ describe('ACAL562 — retyper à la main une arête déduite « inconnue » (ce 
     const edges = areas[0].edges!;
     expect(edges.find((e) => e.index === 1)).toEqual({ index: 1, type: 'rive', manuel: true, retraitM: 0.9 });
     expect(edges.find((e) => e.index === 2)).toEqual({ index: 2, type: 'noue', manuel: true });
+  });
+
+  /** Lot 21 (D1) — `index → retraitM` porté par des arêtes (0 compris) : ce que la séance pave / ce que le document déclare. */
+  const retraits = (edges: readonly SerializedEdge[] | undefined) =>
+    Object.fromEntries((edges ?? []).filter((e) => e.retraitM !== undefined).map((e) => [e.index, e.retraitM]));
+  /** Enregistrer, rouvrir (plan rejoué : arêtes relues telles quelles), ré-enregistrer sans geste. */
+  function allerRetour(ctx: Ctx) {
+    const doc = JSON.parse(JSON.stringify(serializeLayout(ctx))) as ReturnType<typeof serializeLayout>;
+    const relus = deserializeLayout(doc);
+    const ctx2 = makeCtx(relus);
+    (ctx2 as unknown as { opts: unknown }).opts = (ctx as unknown as { opts: unknown }).opts;
+    return { doc: doc.zones[0].edges, rouvert: relus[0].edges, reenregistre: serializeLayout(ctx2).zones[0].edges };
+  }
+
+  it('D1 — pan SANS retrait société (fermé avant la table, plan rejoué) : retyper une arête n’en pose aucun ; séance = document ; rouvrir puis enregistrer ne change rien', () => {
+    const { areas, ctx } = ctxSousTable(degagements);
+    createEdgesUi(ctx, { anchor: hote() }).setEdgeType(1, 'faitage');
+    expect(retraits(areas[0].edges)).toEqual({}); // (iii) en séance
+    const { doc, rouvert, reenregistre } = allerRetour(ctx);
+    expect(retraits(doc)).toEqual(retraits(areas[0].edges)); // (i) le document dit ce que la séance a pavé
+    expect(retraits(doc)).toEqual({}); // (iii) l'enregistrement n'en invente aucun
+    expect(supplementsParArete(rouvert, 0)).toEqual(supplementsParArete(areas[0].edges, 0)); // (ii) même anneau posable
+    expect(reenregistre).toEqual(doc); // (ii)
+  });
+
+  it('D1 — pan SOUS table : retypes + retrait saisi 0 gardé ; séance = document ; rouvrir puis enregistrer ne change rien', () => {
+    const { areas, ctx } = ctxSousTable(degagements);
+    poserRetraitsSurPanActif(ctx); // fermeture : égout 0,4
+    areas[0].edges = [...areas[0].edges!, { index: 2, type: 'inconnue', retraitM: 0 }]; // mesuré à ras, saisi
+    const ui = createEdgesUi(ctx, { anchor: hote() });
+    ui.setEdgeType(1, 'rive');
+    ui.setEdgeType(2, 'faitage');
+    expect(retraits(areas[0].edges)).toEqual({ 0: 0.4, 1: 0.3, 2: 0 }); // (iv) rive reçoit la table ; (v) le 0 saisi reste
+    const { doc, rouvert, reenregistre } = allerRetour(ctx);
+    expect(retraits(doc)).toEqual(retraits(areas[0].edges)); // (i)
+    expect(supplementsParArete(rouvert, 0)).toEqual(supplementsParArete(areas[0].edges, 0)); // (ii)
+    expect(reenregistre).toEqual(doc); // (ii)
   });
 
   it('sans table : aucun retrait posé par un retypage', () => {
