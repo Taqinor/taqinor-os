@@ -371,7 +371,7 @@ async function systemeSupervise(r, facteurs) {
 const nombre = (txt) => Number(String(txt).replace(/[^\d,.-]/g, '').replace(',', '.'))
 const reCarte = (v) => new RegExp(`${new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(Number(v))}\\s*%`)
 
-async function choisirSysteme(page, inst, client) {
+async function choisirSysteme(page, inst) {
   await page.getByRole('combobox', { name: 'Choisir un système supervisé' }).click()
   await page.getByRole('option', { name: new RegExp(`(${inst.reference}|Système #${inst.id})`) }).first().click({ timeout: 30_000 })
 }

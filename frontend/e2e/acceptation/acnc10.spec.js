@@ -2,35 +2,20 @@
 // « Émettre la facture… ? » (AERR137) que la spec d'origine ne confirmait pas ; ici on confirme (double clic sur « Confirmer »).
 import { expect } from '@playwright/test'
 import { groupe } from './_oracles.js'
-import { lireJson, telephoneMobileUnique } from '../helpers.js'
 import {
-  monter,
   API,
   T,
   marque,
   AUJ,
-  f2,
-  cents,
-  plat,
-  statuts,
-  note,
   ECART_TOURNEE,
-  bd,
   acteur,
   navigateur,
   onglet,
   tenir,
-  couper,
-  reponse,
   venteAcceptee,
-  lireF,
-  factureEmise,
-  payer,
   brouillonAcompte,
   etatFacture,
   LEGALE,
-  ligneFacture,
-  enCours,
 } from './_acnc.js'
 
 const etape = groupe('ACNC', ['ACNC5'])

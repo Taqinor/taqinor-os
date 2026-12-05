@@ -14,12 +14,9 @@
 // Règle de preuve : les gestes sont joués sous le rôle LIVRÉ « Directeur » (compte d'essai du registre) ; l'API est appelée
 // sous ce rôle, les écrans par un navigateur à froid du même compte ; la base est relue par le shell Django.
 import { test, expect } from '@playwright/test'
-import { spawnSync } from 'node:child_process'
-import { join } from 'node:path'
 import { RACINE } from './_enregistrement.js'
 import { groupe } from './_oracles.js'
 import { py } from './_django.js'
-import { lireJson } from '../helpers.js'
 import { monter, API, T, marque, SOC, AUJ, note, acteur, navigateur, onglet } from './_acnc.js'
 
 const etape = groupe('ACNC', ['ACNC24'])
@@ -31,40 +28,7 @@ test.afterEach(async () => {
 })
 const chemin = (u) => new URL(u).pathname
 const STOCK = `${API}/stock`
-const avecCle = (cle) => ({ 'Idempotency-Key': cle })
 
-/** Fournisseur + produit + BCF (1 ligne) créés par le shell. */
-const preparer = (m, { stock = 0, statut = 'envoye', qte = 10, pu = '1000', lignes2 = false } = {}) => py(`from decimal import Decimal as D
-import datetime
-from apps.stock.models import Fournisseur, Produit
-from apps.achats.models import BonCommandeFournisseur, LigneBonCommandeFournisseur
-f = Fournisseur.objects.create(company_id=${SOC}, nom='Fournisseur ACNC ${m}')
-p = Produit.objects.create(company_id=${SOC}, nom='Panneau ACNC ${m}', sku='ACNC-${m}', prix_vente=D('2000'), prix_achat=D('${pu}'), quantite_stock=${stock})
-b = BonCommandeFournisseur.objects.create(company_id=${SOC}, reference='BCF-ACNC-${m}', fournisseur=f, statut='${statut}', date_commande=datetime.date.today())
-l = LigneBonCommandeFournisseur.objects.create(bon_commande=b, produit=p, quantite=${qte}, prix_achat_unitaire=D('${pu}'))
-out = dict(f=f.pk, p=p.pk, b=b.pk, l=l.pk, ref=b.reference, nom=p.nom, fnom=f.nom, version=b.lock_version)
-if ${lignes2 ? 'True' : 'False'}:
-    p2 = Produit.objects.create(company_id=${SOC}, nom='Onduleur ACNC ${m}', sku='ACNC2-${m}', prix_vente=D('3000'), prix_achat=D('${pu}'), quantite_stock=0)
-    l2 = LigneBonCommandeFournisseur.objects.create(bon_commande=b, produit=p2, quantite=3, prix_achat_unitaire=D('${pu}'))
-    p3 = Produit.objects.create(company_id=${SOC}, nom='Batterie ACNC ${m}', sku='ACNC3-${m}', prix_vente=D('4000'), prix_achat=D('50'), quantite_stock=0)
-    out.update(p2=p2.pk, l2=l2.pk, p3=p3.pk)
-sortie(out)`)
-/** Nettoyage tolérant : chaque suppression est essayée seule. */
-const nettoyer = (m) => py(`from apps.stock.models import Fournisseur, Produit, MouvementStock, AcompteFournisseur
-from apps.achats.models import (BonCommandeFournisseur, ReceptionFournisseur, FactureFournisseur, PaiementFournisseur, RetourFournisseur)
-f = Fournisseur.objects.filter(nom__contains='ACNC ${m}')
-qs = [PaiementFournisseur.objects.filter(facture__fournisseur__in=f), FactureFournisseur.objects.filter(fournisseur__in=f),
-      AcompteFournisseur.objects.filter(bon_commande__fournisseur__in=f), RetourFournisseur.objects.filter(fournisseur__in=f),
-      ReceptionFournisseur.objects.filter(bon_commande__fournisseur__in=f), BonCommandeFournisseur.objects.filter(fournisseur__in=f),
-      MouvementStock.objects.filter(produit__nom__contains='ACNC ${m}'), Produit.objects.filter(nom__contains='ACNC ${m}'), f]
-for q in qs:
-    try: q.delete()
-    except Exception as exc: print('nettoyage', exc)
-sortie(True)`)
-const stockDe = (id) => py(`from apps.stock.models import Produit
-sortie(Produit.objects.get(pk=${id}).quantite_stock)`)
-const lireBcf = async (ctx, id) => lireJson(await ctx.get(`${STOCK}/bons-commande-fournisseur/${id}/`, T), `BCF ${id}`)
-const lignesPayload = (bcf) => bcf.lignes.map((l) => ({ id: l.id, produit: l.produit, quantite: l.quantite, prix_achat_unitaire: l.prix_achat_unitaire }))
 
 // ════════════════════════════════════════════════════════════════════════════════════════════
 // ACNC21 — jeton de version du BCF : le second enregistrement est refusé et ne supprime pas la ligne du premier
