@@ -207,7 +207,7 @@ class OnepageAdresseTelephoneAcal1217Tests(SimpleTestCase):
     def test_brouillon_sans_ligne_etude_vide_telephone_formate(self):
         """ACAL1217 (reprise) — un brouillon SANS ligne (étude vide) porte le drapeau de rendu
         ``pdf_lot10_neuf`` du builder : téléphone formaté, adresse sans ville répétée ; sans le
-        drapeau (envoyé avant la coupure), l'étude vide garde le brut reçu."""
+        drapeau (charge utile hors builder), l'étude vide rend le brut."""
         from apps.ventes.tests import _moteur_fixtures as F
 
         def rendre(**plus):
@@ -222,20 +222,25 @@ class OnepageAdresseTelephoneAcal1217Tests(SimpleTestCase):
         self.assertIn('margin-top:1px;">0612345678</div>', recu)
         self.assertIn('Agadir, Agadir', recu)
 
-    def test_drapeau_pdf_lot10_brouillon_neuf_envoye_avant_coupure_non(self):
+    def test_drapeau_pdf_lot10_sans_coupure_datee(self):
+        """D-ACAL-181 (fondateur 05/12/2026) — plus aucune coupure datée : ni constante ni
+        prédicat daté ; un devis envoyé AVANT le 06/12/2026 reçoit le drapeau comme un brouillon."""
         from datetime import datetime
         from types import SimpleNamespace as NS
-        from apps.ventes.quote_engine.ci.onepage import drapeaux_pdf_lot10
-        self.assertEqual(drapeaux_pdf_lot10(NS(statut='brouillon', date_envoi=None)), {'pdf_lot10_neuf': True})
-        self.assertEqual(drapeaux_pdf_lot10(None), {'pdf_lot10_neuf': True})
-        envoye = NS(statut='envoye', date_envoi=datetime(2026, 12, 1), regles_calcul=14)
-        self.assertEqual(drapeaux_pdf_lot10(envoye), {})
-        apres = NS(statut='envoye', date_envoi=datetime(2026, 12, 6), regles_calcul=14)
-        self.assertEqual(drapeaux_pdf_lot10(apres), {'pdf_lot10_neuf': True})
+        from apps.ventes.quote_engine.ci import onepage
+        self.assertFalse(hasattr(onepage, 'COUPURE_PDF_LOT10'))
+        self.assertFalse(hasattr(onepage, 'drapeaux_pdf_lot10'))
+        charge = {'etude': {}, 'pdf_mode': 'onepage'}
+        for statut, envoi in (('brouillon', None), ('envoye', datetime(2026, 12, 1)),
+                              ('accepte', datetime(2026, 10, 1)), ('envoye', datetime(2026, 12, 6))):
+            with self.subTest(statut=statut, envoi=envoi):
+                devis = NS(statut=statut, date_envoi=envoi, regles_calcul=14, mode_installation='residentiel')
+                self.assertEqual(onepage.drapeau_pdf_lot10_rendu(devis, dict(charge)), {'pdf_lot10_neuf': True})
 
     def test_drapeau_pdf_lot10_dans_la_charge_seulement_si_le_rendu_change(self):
         """La clé n'entre dans la charge utile que si un lecteur la lit : étude vide ET une-page ou
-        agricole ; un devis envoyé avant le 06/12/2026 ne la reçoit jamais (rendu reçu, à l'octet)."""
+        agricole ; un devis envoyé avant le 06/12/2026 la reçoit aussi (D-ACAL-181) : l'empreinte
+        de ses données change, son PDF stocké est re-rendu avec le texte corrigé."""
         from datetime import datetime
         from types import SimpleNamespace as NS
         from apps.ventes.quote_engine.rib_devis_final import drapeaux_rendu
@@ -251,7 +256,8 @@ class OnepageAdresseTelephoneAcal1217Tests(SimpleTestCase):
                 (brouillon, {'etude': {'kwc': 5}, 'pdf_mode': 'onepage'}, {}),
                 (brouillon, {'etude': {}, 'pdf_mode': 'full'}, {}),
                 (brouillon, {}, {}),
-                (envoye, {'etude': {}, 'pdf_mode': 'onepage'}, {})):
+                (envoye, {'etude': {}, 'pdf_mode': 'onepage'}, neuf),
+                (envoye, {'etude': {'kwc': 5}, 'pdf_mode': 'onepage'}, {})):
             with self.subTest(devis=devis, data=data):
                 self.assertEqual({k: v for k, v in drapeaux_rendu(devis, dict(data)).items()
                                   if k == 'pdf_lot10_neuf'}, attendu)

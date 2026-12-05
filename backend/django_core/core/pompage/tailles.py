@@ -161,7 +161,7 @@ def proposer_tailles(*, mode_pompe="neuve", choix_pompe=None, plaque=None,
                      e_d_kwh_kwc_mois=None, temperatures=None,
                      salissure_pct=None, agricole_pump_hours=None,
                      kit=None, coordonnees=None, reponse_pvgis=None,
-                     plafond_m3h=None, kw_derive_en_production=False):
+                     plafond_m3h=None):
     """AGR120 — ``{tailles, tailles_omises, defaut, alertes}``.
 
     * mode ``neuve`` : ``choix_pompe`` = sortie de
@@ -187,7 +187,7 @@ def proposer_tailles(*, mode_pompe="neuve", choix_pompe=None, plaque=None,
             plaque=plaque, variateurs=variateurs, panneau=panneau,
             besoin_m3_jour_mois=besoin_m3_jour_mois, hmt_m=hmt_m,
             debit_declare_m3h=debit_declare_m3h, type_pompe=type_pompe,
-            kw_derive_en_production=kw_derive_en_production, **commun)
+            **commun)
         champ = res["champ"] or {}
         # D-ACAL-118 — protections choisies sur la plaque relevée (phases,
         # courant) ; sans phases, l'alimentation demandée.
