@@ -135,6 +135,29 @@ def _entete(company):
     return f'<div class="hdr"><div>{gauche}</div><div>{coord}</div></div>'
 
 
+_LIBELLES_CHOIX = {'mono': 'Monophasé', 'tri': 'Triphasé'}
+
+
+def _libelle_choix(declaration, valeur):
+    """Libellé de l'option (déclaration en dict), sinon libellé usuel, sinon
+    le code lisible : « sud_est » → « Sud est », « mono » → « Monophasé »."""
+    for option in declaration.get('choix') or []:
+        if isinstance(option, dict) and option.get('value') == valeur:
+            return option.get('label') or valeur
+    code = str(valeur)
+    if code in _LIBELLES_CHOIX:
+        return _LIBELLES_CHOIX[code]
+    texte = code.replace('_', ' ')
+    return texte[:1].upper() + texte[1:]
+
+
+def _nombre_fr(valeur):
+    """8.5 -> « 8,5 » ; 6.0 -> « 6 » (jamais de « .0 » ni de point décimal)."""
+    if isinstance(valeur, float) and valeur.is_integer():
+        valeur = int(valeur)
+    return str(valeur).replace('.', ',')
+
+
 def _valeur_mesure(declaration, valeur):
     if isinstance(valeur, bool):
         return 'Oui' if valeur else 'Non'
@@ -144,7 +167,9 @@ def _valeur_mesure(declaration, valeur):
         return ', '.join(f'{_e(k)} : {_valeur_mesure(None, v)}'
                          for k, v in valeur.items())
     if declaration and declaration.get('nature') == checklist.CHOIX:
-        return _e(str(valeur).replace('_', ' '))
+        return _e(_libelle_choix(declaration, valeur))
+    if isinstance(valeur, (int, float)):
+        return _e(_nombre_fr(valeur))
     return _e(valeur)
 
 
