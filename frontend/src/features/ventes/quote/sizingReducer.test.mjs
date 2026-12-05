@@ -254,6 +254,24 @@ test('LEAD_APPLIQUE (ACAL1260) : sans raccordement, les phases de la pompe actue
   assert.equal(garde.pompeAlim, 'mono')
 })
 
+test('LEAD_APPLIQUE (ACAL1260) : « Électricité au forage » de la fiche choisit la tension d’alimentation (forme servie du lead agricole)', () => {
+  // Forme réelle du lead servi (trace T6, lead à pompe existante 10 CV) : aucune plaque saisie,
+  // `raccordement` absent, l'alimentation du site est portée par `electricite_sur_place`.
+  const lead = {
+    type_installation: 'agricole', projet_pompage: 'existant', pompe_actuelle_cv: '10.00',
+    pompe_actuelle_phases: null, pompe_actuelle_kw: null, pompe_actuelle_tension_v: null,
+    electricite_sur_place: 'triphase',
+  }
+  assert.equal(sizingReducer(ETAT_INITIAL, { type: 'LEAD_APPLIQUE', lead }).pompeAlim, 'tri')
+  assert.equal(sizingReducer(ETAT_INITIAL, {
+    type: 'LEAD_APPLIQUE', lead: { ...lead, electricite_sur_place: 'monophase' } }).pompeAlim, 'mono')
+  // « aucune » / « ne sait pas » n'écrivent rien ; le raccordement et la plaque restent prioritaires.
+  assert.equal(sizingReducer(ETAT_INITIAL, {
+    type: 'LEAD_APPLIQUE', lead: { ...lead, electricite_sur_place: 'ne_sait_pas' } }).pompeAlim, ETAT_INITIAL.pompeAlim)
+  assert.equal(sizingReducer(ETAT_INITIAL, {
+    type: 'LEAD_APPLIQUE', lead: { ...lead, pompe_actuelle_phases: 'mono' } }).pompeAlim, 'mono')
+})
+
 test('LEAD_APPLIQUE : la taille souhaitée est PRIORITAIRE sur la facture', () => {
   const s = sizingReducer(ETAT_INITIAL, {
     type: 'LEAD_APPLIQUE',

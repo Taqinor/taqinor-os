@@ -165,6 +165,34 @@ describe('ACAL1212 — ?lead= : aucun Auto-remplir résidentiel avant l\'applica
   })
 })
 
+describe('ACAL1211 — le refus « données insuffisantes » nomme le champ exact de la fiche et y mène', () => {
+  it('409 {detail, field: facture_hiver} du dry-run ⇒ message du serveur + libellé exact du champ + lien vers la fiche du lead', async () => {
+    const { render } = await import('@testing-library/react')
+    const { MemoryRouter } = await import('react-router-dom')
+    const { createElement } = await import('react')
+    const { default: fieldLabels } = await import('../../features/crm/workspace/fieldLabels')
+    const { composerDevis, ctx, monte } = await bancAutoFill()
+    const detail = "Données insuffisantes pour dimensionner le devis : renseignez la facture d'électricité d'hiver (ou la taille souhaitée en kWc) du lead."
+    composerDevis.mockRejectedValueOnce({ response: { status: 409, data: { detail, field: 'facture_hiver' } } })
+    const setCompositionErreur = vi.fn()
+    const { result } = monte(ctx({ setCompositionErreur, selectedLead: { id: 7 } }))
+    await act(async () => { await result.current.handleAutoFill() })
+    const dernier = setCompositionErreur.mock.calls.at(-1)[0]
+    const { container } = render(createElement(MemoryRouter, null, dernier))
+    expect(container.textContent).toContain(detail)
+    expect(container.textContent).toContain(`« ${fieldLabels.facture_hiver.label} »`)
+    expect(container.querySelector('a[href="/crm/leads/7"]')).not.toBeNull()
+  })
+  it('refus sans champ connu de la fiche ⇒ texte du serveur seul, inchangé', async () => {
+    const { composerDevis, ctx, monte } = await bancAutoFill()
+    composerDevis.mockRejectedValueOnce({ response: { status: 409, data: { detail: 'Refus X.', field: 'dimensionnement' } } })
+    const setCompositionErreur = vi.fn()
+    const { result } = monte(ctx({ setCompositionErreur }))
+    await act(async () => { await result.current.handleAutoFill() })
+    expect(setCompositionErreur.mock.calls.at(-1)[0]).toBe('Refus X.')
+  })
+})
+
 describe('ACAL1205 —Auto-remplir attend l\'étude horaire (taille « avec batterie »)', () => {
   it('clic pendant le chargement de l\'étude ⇒ rien composé + « en cours » ; après l\'étude ⇒ la composition porte la taille avec batterie', async () => {
     const { etat, composerDevis, ctx, monte } = await bancAutoFill()
@@ -179,6 +207,24 @@ describe('ACAL1205 —Auto-remplir attend l\'étude horaire (taille « avec batt
     await act(async () => { await result.current.handleAutoFill() })
     expect(composerDevis).toHaveBeenCalledTimes(1)
     expect(composerDevis.mock.calls[0][0].dimensionnement_avec).toMatchObject({ nb_panneaux: 8, kwc: 5.68 })
+  })
+
+  // Trace T6 — lead AVEC factures : `LEAD_APPLIQUE` pose `attenteMoteur` (le moteur serveur n'a pas encore
+  // rendu la taille), `nbPanneaux` est vide donc `kwp` vaut 0 : le premier clic ne doit JAMAIS dire « Aucune taille ».
+  it('lead à factures, moteur encore attendu (kwp 0) ⇒ « en cours », jamais « Aucune taille » ; la taille arrivée, le même clic compose', async () => {
+    const { etat, composerDevis, ctx, monte } = await bancAutoFill()
+    const attente = { nbPanneaux: '', attenteMoteur: true, touche: {} }
+    const { result, rerender } = monte(ctx({ kwp: 0, selectedLead: { id: 7, facture_hiver: '1200' }, sizing: attente }))
+    await act(async () => { await result.current.handleAutoFill() })
+    expect(composerDevis).not.toHaveBeenCalled()
+    expect(etat.erreurs.autofill).toMatch(/Dimensionnement en cours/)
+    expect(JSON.stringify(etat.erreurs.autofill)).not.toMatch(/Aucune taille/)
+    await act(async () => {
+      rerender(ctx({ kwp: 4.26, selectedLead: { id: 7, facture_hiver: '1200' }, sizing: { nbPanneaux: '6', attenteMoteur: false, touche: {} } }))
+    })
+    await waitFor(() => expect(etat.erreurs.autofill).toMatch(/Dimensionnement prêt/))
+    await act(async () => { await result.current.handleAutoFill() })
+    expect(composerDevis).toHaveBeenCalledTimes(1)
   })
 
   // Revue 4 — `chargement` repasse à vrai à CHAQUE changement des lignes (clé de l'aperçu = leur TTC) alors que

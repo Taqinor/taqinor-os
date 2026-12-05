@@ -1,3 +1,4 @@
+import process from 'node:process'
 import { describe, it, expect, afterEach } from 'vitest'
 import { render, screen, cleanup } from '@testing-library/react'
 import ChatterTimeline, { parseMarketingTouch } from './ChatterTimeline'
@@ -175,7 +176,7 @@ describe('ChatterTimeline — note automatique sans auteur', () => {
 })
 
 describe('ChatterTimeline — date sans heure (ACAL1233)', () => {
-  it('une date nue du jalon se lit comme date locale : même jour dans un fuseau à l'ouest', () => {
+  it('une date nue du jalon se lit comme date locale : même jour dans un fuseau à l’ouest', () => {
     const avant = process.env.TZ
     process.env.TZ = 'America/Los_Angeles'
     try {
