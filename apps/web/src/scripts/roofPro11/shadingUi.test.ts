@@ -4,7 +4,7 @@
 // ce fichier couvre uniquement la résolution PURE de la hauteur (le reste de
 // `createShadingUi` a besoin d'une carte MapLibre + du DOM, hors de portée d'un test pur).
 import { sunDirection } from '../../lib/roofPro2'; // ACAL459
-import { lignesSensDePose } from './orientationOmbre'; // ACAL552
+import { afficherSensDePose, lignesSensDePose } from './orientationOmbre'; // ACAL552, Lot 13 (seuil)
 import { annualShadeFactor, MID_MONTH_DAY_OF_YEAR, DIFFUSE_FRACTION_WHEN_SHADED } from '../../lib/shadingEngine'; // ACAL459
 import { tableOmbrage, recomposerMatrice, ajouterTableOmbrage, garderTableRelue, signerSources } from './tableOmbrage'; // ACAL459
 import { facteurVueCiel, vueCielDuPan, ajouterVueCiel, garderVueCielRelue } from './vueCiel'; // ACAL460
@@ -602,6 +602,21 @@ describe('ACAL552 — lignesSensDePose', () => {
   });
   it('sans source (accès null) ⇒ null, jamais 100 %', () => {
     expect(lignesSensDePose(pack, () => null, (g) => g.panels.length)).toBeNull();
+  });
+  // Lot 13 (seuil) — un sens qui ne pose AUCUN module n'a pas d'accès moyen (moyenne sur rien) : jamais « 0 % ».
+  it('0 module posé ⇒ accès null, la ligne affiche « — » et jamais « accès solaire moyen 0 % »', () => {
+    const lignes = lignesSensDePose(pack, (p) => p.map(() => 0.9), (g) => (g === pack.portrait ? 0 : { placed: 2, occupied: new Set([0, 1]) }));
+    expect(lignes).toEqual([{ sens: 'portrait', n: 0, acces: null }, { sens: 'landscape', n: 2, acces: 0.9 }]);
+    document.body.innerHTML = '<div><button data-orient="portrait"></button><button data-orient="landscape"></button></div>';
+    document.body.dataset.modeExpert = '1';
+    try {
+      afficherSensDePose(lignes, { affichee: 'landscape' });
+      const textes = Array.from(document.querySelectorAll('[data-orient-ombre]')).map((b) => b.textContent);
+      expect(textes).toEqual(['Portrait : 0 panneaux, accès solaire moyen —', 'Paysage : 2 panneaux, accès solaire moyen 90 %']);
+    } finally {
+      document.body.innerHTML = '';
+      delete document.body.dataset.modeExpert;
+    }
   });
 });
 

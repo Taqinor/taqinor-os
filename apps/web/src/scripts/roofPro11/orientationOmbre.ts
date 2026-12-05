@@ -13,8 +13,9 @@ export type SensDePose = 'portrait' | 'landscape';
 export interface LigneSensDePose {
   sens: SensDePose;
   n: number;
-  /** Moyenne de l'accès solaire (0..1) sur les `n` premiers emplacements. */
-  acces: number;
+  /** Moyenne de l'accès solaire (0..1) sur les `n` premiers emplacements ; `null` quand aucun module n'est posé
+   *  (Lot 13 — une moyenne sur rien n'est pas « 0 % »). */
+  acces: number | null;
 }
 
 /** La pose d'une grille : un plafond, ou (ACAL1533) la pose EFFECTIVE `poseSousSeuil` — nombre posé et cellules
@@ -37,7 +38,7 @@ export function lignesSensDePose(
     // ACAL1533 — l'accès moyen des cellules RÉELLEMENT posées (seuil appliqué), sinon des `n` premières.
     const vus = accesDe(occupees ? g.panels.filter((_, i) => occupees.has(i)) : g.panels.slice(0, n));
     if (!vus) return null;
-    const acces = vus.length ? vus.reduce((a, b) => a + b, 0) / vus.length : 0;
+    const acces = vus.length ? vus.reduce((a, b) => a + b, 0) / vus.length : null;
     lignes.push({ sens, n, acces });
   }
   return lignes;
@@ -96,7 +97,8 @@ export function afficherSensDePose(
   box.innerHTML = lignes
     .map((l) => {
       const nom = l.sens === 'portrait' ? 'Portrait' : 'Paysage';
-      const txt = `${nom} : ${l.n} panneaux, accès solaire moyen ${Math.round(l.acces * 100)} %`;
+      const moyen = l.acces === null ? '—' : `${Math.round(l.acces * 100)} %`;
+      const txt = `${nom} : ${l.n} panneaux, accès solaire moyen ${moyen}`;
       const marque = choisie === l.sens ? ' font-semibold text-brass-300' : '';
       return `<button type="button" data-orient-ombre="${l.sens}" aria-pressed="${choisie === l.sens}"
         class="block min-h-[44px] w-full text-left${marque}">${esc(txt)}</button>`;
