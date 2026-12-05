@@ -20,3 +20,8 @@
 - **Cible du tour suivant** : oui. **Propriétaire** : lead (`PLAN_AUDIT_LEAD.md`).
 - **Ce qu'elle ne couvre pas** : l'affichage (l'écran lit déjà `heure_debut`).
 - **Question de sortie** : oui, par la forme gelée de `ma_journee`.
+
+## Partie b (consolidation T1-b)
+- **Nouveaux constats** : T1-F2-002 (planning semaine sans nom ni ville : `ligne_resume_visite`), T1-F2-003 (liste : date ISO sans heure), T1-F2-006 (fiche lead : `ligne_visite_pour_lead` sans heure ni url), T1-F2-019 (calendrier, probable), T1-S1-004 (Ma journée : ni gabarit ni points faits / total).
+- **Endroits ajoutés à la matrice** : `ligne_resume_visite` (nom, ville), `ligne_visite_terrain` (heure, durée, technicien, complétude), `ligne_visite_pour_lead` (heure, durée, url), `ligne_ma_journee` (gabarit, points) — toutes servies par AVIS320 (lane `avis/t1-l0`, `@after AVIS47, AVIS302`), puis lues par AVIS323, AVIS331, AVIS332, AVIS334, AVIS336.
+- **Contrat** : AVIS320 ajoute des clés à `visite_resume.json`, `ma_journee.json`, `crm/contract_samples/lead_visites.json` et à la ligne de liste → à inscrire au journal K10 de `contrat.md` par l'orchestrateur.

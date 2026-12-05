@@ -13,3 +13,6 @@
 - **Garde** : test de classe dans `frontend/src/pages/visites/VisiteWizardPage.test.jsx` (décalage dérivé du jeton) + mesure `elementFromPoint` au rejeu WebKit.
 - **Cible du tour suivant** : oui. **Propriétaire** : lead.
 - **Question de sortie** : partiellement (classe) ; la géométrie reste au rejeu.
+
+## Partie b (consolidation T1-b)
+- **Doublons** : T1-S1-006 et T1-B1-001 ont la même racine que T1-F1-009 (barre d'action sous la barre d'onglets) → couverts par AVIS55, aucune tâche réécrite. Le complément d'en-tête de S1-006 va dans AVIS324.

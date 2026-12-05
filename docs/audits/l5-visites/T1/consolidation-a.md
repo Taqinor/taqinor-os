@@ -12,9 +12,9 @@ Sorties : `registre/evenements/T1-consolidation.jsonl` (26 lignes), `registre/cl
 | K-PLANCHER-TACTILE-ECRASE | sur tactile, min-h-12/14 = 48/56 px | T1-F1-019, acc-AVIS31 (+ acc-AVIS22/23 en partie) | 45 `min-h-1[24]` dans visites ; 14 `min-h-(0..10)` à relire | structure.test.mjs — AVIS48 |
 | K-BARRE-BASSE-RECOUVERTE | barre fixe jamais sous la barre d'onglets | T1-F1-009, acc-AVIS22 | 3 `fixed inset-x-0 bottom-0` (2 visites, 1 BulkActionBar) | VisiteWizardPage.test — AVIS55 |
 | K-FILE-NON-VIDEE-A-FROID | une op en file part à l'ouverture en ligne et se relit | T1-F1-012, acc-AVIS20 | 6 `_moduleOutboxes.get(` | offlineOutbox.test.mjs — AVIS49 (+AVIS51) |
-| K-DELAI-DEPASSE | délai / passerelle ⇒ file + un seul message | T1-F1-010, T1-F1-013 | 5 `queueIfOffline(` | erreurHttp.test.mjs — AVIS50 (+AVIS58) |
+| K-DELAI-DEPASSE | délai / passerelle ⇒ file + un seul message | T1-F1-010, T1-F1-013 | 5 `queueIfOffline(` | erreurHttp.test.mjs — AVIS301 (+AVIS58) |
 | K-MESSAGES-NON-BRANCHES | 4 messages client en un toucher partout | T1-F1-008, acc-AVIS12 | 3 appelants sans `visiteId`, 2 wa.me nus | VisiteTab/MaJournee/Wizard tests — AVIS54, AVIS56 |
-| K-PHOTO-ILLISIBLE | toute photo servie est lisible par qui voit la visite | T1-F1-003, T1-F1-017 | `_visite_url_photo` + 2 contract samples | test_alea_photo_supprimee — AVIS60 |
+| K-PHOTO-ILLISIBLE | toute photo servie est lisible par qui voit la visite | T1-F1-003, T1-F1-017 | `_visite_url_photo` + 2 contract samples | test_alea_photo_supprimee — AVIS302 |
 Toutes ouvertes : cibles des relecteurs du tour 2.
 
 ## § 1. Corrections retenues (S1-S2 d'abord)
@@ -23,9 +23,9 @@ Toutes ouvertes : cibles des relecteurs du tour 2.
 | AVIS49 | T1-F1-012, acc-AVIS20 | S1 | `offlineOutbox.js::flushModuleOutboxes` saute les files jamais ouvertes (lue) | TRANSVERSE | t1-file |
 | AVIS51 | T1-F1-012 (relecture) | S1 | `VisiteMesuresForm.jsx::VisiteMesuresForm` ne relit pas la file (lue) | LEAD | t1-saisie |
 | AVIS47 | T1-F1-001, acc-AVIS23 | S2 | `selectors.py::ligne_ma_journee` sans heure (lue) | LEAD | t1-l0 |
-| AVIS60 | T1-F1-003, 017 | S2 | `selectors.py::_visite_url_photo` → `records::pieces_visibles` 404 (lue) | LEAD | t1-l0 |
+| AVIS302 | T1-F1-003, 017 | S2 | `selectors.py::_visite_url_photo` → `records::pieces_visibles` 404 (lue) | LEAD | t1-l0 |
 | AVIS48 | T1-F1-019, acc-AVIS22/23/31 | S2/S3 | `01-base.css` plancher hors couche (lue) | DEPLOY | t1-l0 |
-| AVIS50 | T1-F1-010, 013 | S2/S3 | `offlineOutbox.js::queueIfOffline` relance les 5xx de passerelle (probable pour 013, lue pour 010) | TRANSVERSE | t1-file |
+| AVIS301 | T1-F1-010, 013 | S2/S3 | `offlineOutbox.js::queueIfOffline` relance les 5xx de passerelle (probable pour 013, lue pour 010) | TRANSVERSE | t1-file |
 | AVIS52 | T1-F1-011, 016 | S2/S3 | `VisiteQualificationForm.jsx::toForm` défauts (lue) | LEAD | t1-saisie |
 | AVIS54 | acc-AVIS12 | S2 | `VisiteTab.jsx::CarteVisiteRiche` sans `visiteId` (lue) | LEAD | t1-saisie |
 | AVIS55 | T1-F1-009, acc-AVIS22 | S2 | `VisiteWizardPage.jsx` barre posée sur la tabbar (probable) | LEAD | t1-terrain |
@@ -33,7 +33,7 @@ Toutes ouvertes : cibles des relecteurs du tour 2.
 | AVIS58 | T1-F1-015, 013 (écran) | S2/S4 | récapitulatif lit le texte tapé ; tracé jamais montré (probable) | LEAD | t1-terrain |
 | AVIS53 | T1-F1-006, 007 | S3/S4 | `VisiteMesuresForm.jsx::ChampScalaire` (probable) | LEAD | t1-saisie |
 | AVIS57 | T1-F1-004, 005, 019 (reste) | S3 | `VisiteWizardPage.jsx::SlotTile` ignore l'agrégat rendu (lue) | LEAD | t1-terrain |
-| AVIS61 | T1-F1-014 | S3 | `compte_rendu.py::_valeur_mesure` (lue) | LEAD | t1-pdf |
+| AVIS303 | T1-F1-014 | S3 | `compte_rendu.py::_valeur_mesure` (lue) | LEAD | t1-pdf |
 | AVIS62 | T1-F1-018 | S3 | `prefs.js::resolveLandingPath` repli `/apps` (lue) | DEPLOY | t1-accueil |
 | AVIS59 | T1-F1-002 | S4 | sous-titre ISO (lue) | LEAD | t1-terrain |
 S1 : rejeu par l'orchestrateur dû avant correction (registre § 4) — T1-F1-012 non rejoué ici.
@@ -59,13 +59,13 @@ Vérifiés avant de garder (consigne) : les 404 de vignettes sont réels (code, 
 ## § 4. Lanes (sortie de `plan_lanes.py` sur les trois plans, `--only AVIS47,…,AVIS62` : 0 refus, 0 fusion)
 | Lane | Tâches | Fichiers principaux | Modèle |
 |---|---|---|---|
-| avis/t1-l0 (Lane 0, seule d'abord) | AVIS47, AVIS60, AVIS48 | visites/selectors.py, views_compte_rendu.py, contract_samples ma_journee/visite_terrain/visite_planifier, crm assistant_digest_matin.json, styles/deploy/01-base.css, VisiteBureauEtudesPage.jsx | sonnet |
-| avis/t1-file | AVIS49, AVIS50 | lib/offlineOutbox.js, features/visites/visitesOffline.js, api/visitesApi.js (+ tests) | opus |
+| avis/t1-l0 (Lane 0, seule d'abord) | AVIS47, AVIS302, AVIS48 | visites/selectors.py, views_compte_rendu.py, contract_samples ma_journee/visite_terrain/visite_planifier, crm assistant_digest_matin.json, styles/deploy/01-base.css, VisiteBureauEtudesPage.jsx | sonnet |
+| avis/t1-file | AVIS49, AVIS301 | lib/offlineOutbox.js, features/visites/visitesOffline.js, api/visitesApi.js (+ tests) | opus |
 | avis/t1-saisie | AVIS51-54 | VisiteMesuresForm.jsx, VisiteQualificationForm.jsx, crm/workspace/VisiteTab.jsx (+ tests) | sonnet |
 | avis/t1-terrain | AVIS55-59 | VisiteWizardPage.jsx, MaJourneePage.jsx, VisiteClientDevisPanel.jsx, SignatureClientBloc.jsx (+ tests) | sonnet (AVIS59 haiku) |
-| avis/t1-pdf | AVIS61 | visites/compte_rendu.py, tests/test_compte_rendu_visite.py (nouveau : test_visite_terrain.py > 2 000 l.) | sonnet |
+| avis/t1-pdf | AVIS303 | visites/compte_rendu.py, tests/test_compte_rendu_visite.py (nouveau : test_visite_terrain.py > 2 000 l.) | sonnet |
 | avis/t1-accueil | AVIS62 | pages/home/HomeMenu.jsx (+ test) | sonnet |
-Identifiants partagés : contrat `ma_journee.json` (Lane 0 ; lecteurs MaJourneePage, CartesVisites, digest crm, taches) ; `url`/`url_originale` des photos (Lane 0 ; lecteurs SlotTile, PhotosParCategorie, VisitesResumeBloc) ; interface `opsEnAttente(visiteId)` (t1-file → t1-saisie, `@after AVIS49`) ; plancher tactile (Lane 0, tous écrans tactiles). Le journal K10 de `contrat.md` reçoit AVIS47 et AVIS60 (corrections nommées).
+Identifiants partagés : contrat `ma_journee.json` (Lane 0 ; lecteurs MaJourneePage, CartesVisites, digest crm, taches) ; `url`/`url_originale` des photos (Lane 0 ; lecteurs SlotTile, PhotosParCategorie, VisitesResumeBloc) ; interface `opsEnAttente(visiteId)` (t1-file → t1-saisie, `@after AVIS49`) ; plancher tactile (Lane 0, tous écrans tactiles). Le journal K10 de `contrat.md` reçoit AVIS47 et AVIS302 (corrections nommées).
 Piège : sans `--only`, les tâches CADV ouvertes qui touchent `visites/selectors.py` rejoignent t1-l0 et PACT11 refuse les moitiés front (CADV124 compris).
 
 ## § 5. Compte

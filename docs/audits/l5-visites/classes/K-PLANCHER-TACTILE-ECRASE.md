@@ -15,3 +15,6 @@
 - **Cible du tour suivant** : oui (mesure DOM K7 sur tous les écrans du périmètre). **Propriétaire** : deploy (`PLAN_AUDIT_DEPLOY.md`).
 - **Ce qu'elle ne couvre pas** : les champs `Input` (40 px par `--control-h`) et les liens texte (20 px) — AVIS57.
 - **Question de sortie** : oui pour le plancher ; non pour un nouveau lien texte trop petit → mesure K7 du relecteur.
+
+## Partie b (consolidation T1-b)
+- **Doublon** : T1-B1-007 a la même racine que T1-F1-019 (plancher tactile hors couche) → couvert par AVIS48. Complément Ma journée (boutons « Y aller » / « Google Maps » fusionnés en une commande Itinéraire ≥ 48 px) dans AVIS323.

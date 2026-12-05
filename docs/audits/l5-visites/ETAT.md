@@ -3,7 +3,36 @@
 Historique des points précédents : `etat-archive.md`. Vague 1 (AVIS1-43) mergée sur `main` par PR #1601
 (`48ede4fc3e`), NON déployée.
 
-## REPRENDRE ICI — tour 1 (05/12/2026 ~10:00 UTC, session `claude/elastic-vaughan-cef042`, poste fixe)
+## REPRENDRE ICI — point du 05/12/2026 ~16:10 UTC (tour 1, corrections en cours)
+- Quota hebdomadaire 5 % à 16:00 UTC (remise 12/12 11:00). Contexte de l'orchestrateur 54 %.
+- **Branche d'intégration `dev-visites-l5-t1` (PR brouillon #1617, Auto-fix allumé), tête `1d21423e23`** : contient
+  acceptation du tour 1 (25 tâches cochées), vague 2 délais, Lane 0, t1-pdf, t1-accueil, t1-file, t1-terrain, et
+  `origin/main` fusionné (#1612 inclus ; 5 conflits résolus à la main : compte_rendu.py `_libre(_libelle_choix…)`,
+  visitesOffline.js imports, plans, CODEMAP recalculé). vitest visites 224/224, eslint propre. CI pas encore lancée
+  (PR en brouillon).
+- **RENUMÉROTATION (collision avec les sessions parallèles)** : nos anciens AVIS44 / 50 / 60 / 61 sont devenus
+  **AVIS300 / 301 / 302 / 303** (code, tests, plans, notes). Registre partagé des ids :
+  `side-session-notes/…/ids-avis-vague2.md` (nous : 45-49, 51-59, 62, 300-303, plage 320-399).
+- **Sessions parallèles sur le module (PR ouvertes, pas à nous)** : #1610 hors ligne iPhone (AVIS70), #1611 beauté
+  Ma journée / liste / Planifier (AVIS50), #1614 annotation des photos (AVIS44), #1615 tableau de bord du
+  responsable (AVIS70 aussi), #1616 pré-visite à distance (AVIS150-151) ; #1612 (AVIS60-61) est MERGÉE. Recouvrements
+  de fond probables : #1615 vs notre page Délais (AVIS300, 45, 46) ; #1610 vs AVIS49 / AVIS301 (offlineOutbox.js) ;
+  #1611 vs AVIS59, AVIS323, AVIS331-333. Le premier mergé gagne, l'autre refusionne main.
+- AVIS3 et AVIS5 : échec du tour 1 écarté-faux (consolidation T1-a) ; restent `[BLOCKED … rejeu dû au tour 2]`
+  (une coche exige un PASS dans un enregistrement).
+- **En vol** : lane `t1-saisie` (AVIS51-54 + cibles 48 px de VisiteMesuresForm), base = t1-file plié.
+- **Consolidation T1-b rendue** (`T1/consolidation-b.md`) : 65 constats vus, 56 retenus (0 S1, 4 S2), 3 classes
+  neuves, **20 tâches AVIS320-339** (lead 17, deploy 3) ; lignes de plan sur la branche locale `t1-conso-b`
+  (worktree agent-a91e…, commits f509f3004f+) — à fusionner dans `dev-visites-l5-t1` après correction des renvois
+  renumérotés. Lanes : queues t1-l0 (AVIS320-322, D'ABORD : AVIS320 sert heure/nom/url aux autres), t1-terrain
+  (323-326), t1-saisie (327-328), t1-pdf (329), t1-accueil (330) ; neuves t1b-liste (331-332), t1b-planif (333),
+  t1b-couture (334-336), t1b-chrome (337-338), t1b-serveur (339). t1b-chrome et t1b-serveur partent tout de suite.
+- **Ensuite** : plier, couture sur l'instrument (avancer `visites-instr` sur la tête, `npm run build`, `controle.sh`,
+  vues « après »), PR prête → CI → critique du diff serveur (Fable si ≥ 40 tâches pliées) → `gh pr merge --auto
+  --merge` → « mergé — à déployer par toi » ; relâcher les claims ; tour 2 = contre-vérification + preuves en direct
+  de toutes les tâches `[BLOCKED … tour 2]`. Démontage de l'instrument à la toute fin.
+
+## Journal du tour 1 jusqu'à 13:20 UTC (archive)
 - Quota « Weekly · all models » 80 % à 09:40 UTC (remise à zéro 11:00 UTC), Fable 97 %. Disque C: 26 Go libres,
   8 cœurs, mémoire libre 1,9-2,7 Go / 16 → **2 agents à navigateur à la fois au plus**.
 - Claims prises (hôte `<hostname>/dev-visites-l5-t1`) : PLAN_AUDIT_LEAD, TRANSVERSE, ANALYSE, CHANTIERS ; apps visites,
