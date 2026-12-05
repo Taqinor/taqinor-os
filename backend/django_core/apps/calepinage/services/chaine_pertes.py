@@ -2201,9 +2201,9 @@ def _nombre_obligatoire(valeur, champ):
 
 
 def _refuser_si_modifiee(nom, avant, apres):
-    """Une étape OMISE laisse la série inchangée — sinon elle est nommée."""
+    """Une étape OMISE laisse la série inchangée — sinon elle est nommée (lot 21 : même objet, lu une fois)."""
     energie_avant = _arrondi(_etapes.energie_kwh(avant))
-    energie_apres = _arrondi(_etapes.energie_kwh(apres))
+    energie_apres = energie_avant if apres is avant else _arrondi(_etapes.energie_kwh(apres))
     if not _memes_energies(energie_apres, energie_avant):
         raise ChaineInvalide(
             f'L\'étape « {nom} » se déclare OMISE mais a modifié la série '

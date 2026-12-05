@@ -179,6 +179,9 @@ def energie_kwh(serie):
         valeur = point.get(nom)
         if valeur is None:
             continue
+        if type(valeur) is float:  # lot 21 : float(x) rend x lui-même, sans try
+            total += valeur
+            continue
         try:
             total += float(valeur)
         except (TypeError, ValueError):
