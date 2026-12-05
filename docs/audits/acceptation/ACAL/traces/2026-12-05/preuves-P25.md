@@ -43,3 +43,35 @@ Pile : http://127.0.0.1:5251 (commit 2a28c75b2), compte anon_admin, 1440 x 900 c
 - Atelier Guidé > « Générer le devis » > etape Documents (bandeau « Données insuffisantes pour dimensionner le devis : renseignez la facture d'électricité d'hiver (ou la taille souhaitée en kWc) du lead. ») > bouton « Générer le devis » : POST `generer-devis/` = 409, code `confirmation_taille`, `kwc` = 4.29 (nombre), `total_ttc` servi, detail « Aucune facture ni taille souhaitée sur le lead : le devis remplit le toit (4,29 kWc, <TTC> MAD TTC). Confirmez, ou renseignez la facture du lead. » ; l'ecran affiche « 6 panneaux · 4,29 kWc » en en-tete : meme valeur (en francais, virgule). Boutons « Confirmer et générer » / « Renseigner la facture du lead » visibles. Capture q2_327.png (apres clic), q2_327.json.
 - Observation : la ligne de controle « Facture ou taille souhaitée renseignée » dit « le toit est rempli : 4 kWc » (arrondi a l'entier) alors que la phrase du 409 et l'en-tete disent 4,29 kWc.
 - Clause 2 (409 `module_substitue` si le kWc compose differe du dessine) : NON-JOUEE — il faudrait un lead dont la composition du devis (module/kWc) differe du dessin, ex. un calepinage dont le module choisi n'est plus au catalogue, ce que je ne peux pas monter sans toucher au catalogue. « Confirmer et générer » non clique (aurait cree un devis).
+
+### ACAL1419 (lead 1609, devis 687 brouillon non envoye, cal 340)
+- Clause 1 (devis automatique ouvert dans l'atelier = conception rapide) : « Devis automatique » clique sur la fiche lead, puis `/ventes/devis/687/design`. API `etat_conception` = `rapide`, motif « ouvert depuis un devis automatique : à vérifier sur place ». Ecran : bandeau « Conception rapide — à vérifier sur place (…) » et bouton « J'ai vérifié le toit ». Capture `r3_design.png`, donnees `r3.json`. VU. Reserve : le devis ouvert l'a ete par la route design directe, 0 zone dans le document de cal 340.
+- Clause 2 (un calepinage dessine a la main reste `complet`) : API sur cal 338 et cal 327 (traces a la main) = `complet`, motif null (script r4.mjs). VU par l'API ; pas de capture d'ecran de l'absence de bandeau.
+- Verdict : PROUVEE.
+
+### ACAL913
+- Lecture API : cal 338 et 327 portent 1 zone, `geometry.moduleId` = `produit-1165`, `modules[]` = [1165]. Le select `rp9-pan-module-select` et la mention « module de départ, à confirmer » n'ont pas ete rejoues a l'ecran dans ce passage.
+- Verdict : NON-JOUEE. Il faudrait : ouvrir cal 338 dans l'atelier, ouvrir le panneau Panneaux, lire le select de module et la mention, capture ; puis changer de module sur une copie et relire `layout/`.
+
+## Tableau (verdicts finaux)
+| id | verdict | clauses vues | capture |
+|---|---|---|---|
+| ACAL1321 | PROUVEE (avec reserve : rejeu a 8 panneaux, a 6 panneaux la tuile reste « — ») | 1, 2, 3 | g2_apres.png |
+| ACAL1610 | PROUVEE | toutes | f2_1610.png |
+| ACAL1909 | PROUVEE | toutes | f1_1909.json |
+| ACAL1913 | PROUVEE | toutes | voir section |
+| ACAL1418 | PROUVEE (libelle clause 2 different, meme mot sur 3 lectures) | toutes | k2_338.png |
+| ACAL1417 | NON-JOUEE | clause 1 vue ; clause 2 non atteinte : il faut un lead avec facture ET taille souhaitee, calepinage de meme kWc | q2_327.png |
+| ACAL1419 | PROUVEE | 1 (ecran), 2 (API) | r3_design.png |
+| ACAL913 | NON-JOUEE | API seulement | — |
+
+## Autres observations
+- Le select d'unite passe a la ligne.
+- Etat « modifie » des l'ouverture du panneau.
+- Les copies gardent le nom de la source.
+- Arrondi a 4 kWc dans la ligne de controle de 1417.
+- Cal 316 affiche 77 % uniquement parce qu'il coincide avec la conception du lead.
+- Les chiffres du plan (4 636 kWh/an, 538 %) ne s'appliquent pas : la pile donne 8 992 kWh/an et 68 %.
+
+## Objets crees
+Leads et calepinages « Preuve-P25 … » : cals 316-340 environ (copies de 257, montages m/n), leads dont 1589 (orphelin), 1609 ; devis 687 brouillon non envoye ; doublons issus de la reexecution de m3.mjs. Aucune ecriture catalogue ni reglages societe.
