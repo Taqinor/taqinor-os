@@ -70,3 +70,10 @@ En-tête
 - 05/12/2026 (tour 3) — K10 nommé : `checklist[].champs` = `[{code, libelle}]` (AVIS53, libellés des mesures comme déclarés ;
   `min_plausible` / `max_plausible` seulement si la déclaration en porte, aucune aujourd'hui) sur l'agrégat de la visite et sur
   `visite_planifier` ; `test_l5_gel.py` inchangé ; `STATUT_VISITE_LABEL.brouillon` se lit « Prévue » (écran seulement).
+- 05/12/2026 (tour 8) — clauses de tâches réécrites pour décrire le code, sans changer aucune forme servie : AVIS22
+  (libellé « Visite complète à N % »), AVIS12 (`messages-client/` sert `{messages: [{type, libelle, corps_fr,
+  corps_darija, wa_url_fr, wa_url_darija}]}`), AVIS31 (« Compte rendu PDF » dans l'en-tête d'une visite terminée,
+  AVIS324), AVIS3 (forme courte à `visites/visites/resume/`, `?forme=` ignoré sur la liste), AVIS5 (date passée =
+  409 `state_conflict` nommant `visite_prevue_le`). K10 nommé : `phraseFileVisites` ne rend plus « Hors ligne — … »
+  (le bandeau général le dit seul) ; `waHref` refuse un numéro étranger sans « + » ni « 00 » ; `book_appointment`
+  pose l'heure de la visite à la minute.

@@ -3,7 +3,18 @@
 Historique des points précédents : `etat-archive.md`. Vague 1 (AVIS1-43) mergée sur `main` par PR #1601
 (`48ede4fc3e`), NON déployée.
 
-## REPRENDRE ICI — point du 05/12/2026 ~23:00 UTC (#1626 mergée, aucune PR ouverte)
+## REPRENDRE ICI — point du 05/12/2026 ~23:50 UTC (#1627 = tour 8 en CI)
+
+- **#1627** (`dev-visites-l5-t8`) ouverte, seule PR du module, auto-merge demandé, Auto-fix allumé. Elle porte : un
+  seul bandeau « Hors ligne » (état réseau partagé), heure de visite à la minute depuis `book_appointment`, lien
+  WhatsApp de la carte comme le serveur, clauses réécrites d'AVIS22, 12, 31, 3, 5 et leur preuve (enregistrement
+  `2026-12-05-509957411`) → **56 tâches prouvées**. Après merge : « mergé — à déployer par toi », libérer les claims
+  (`app:crm app:visites file:docs/plans/PLAN_AUDIT_LEAD.md`, propriétaire `DESKTOP-APTAHF6/dev-visites-l5-t1`),
+  démonter l'instrument.
+- Restent : AVPH1 (vrai téléphone, avec Reda), AVIS4 (sans objet avant L4). Le 403 technicien du tour 7 n'existe pas.
+- Vu en passant, non corrigé : « Niveau statique : 12 » sans unité sur la page Vérifier.
+
+## Point précédent — 05/12/2026 ~23:00 UTC (#1626 mergée, aucune PR ouverte)
 
 - #1617 (`504ed7d1dc`), #1624 (`8cc5b86939`), #1626 (`6645021820`) MERGÉES, **rien n'est déployé** (geste de Reda :
   `scripts/deploy-prod.ps1`). Aucune PR du module ouverte, claims libérées. **51 tâches prouvées en direct.**
