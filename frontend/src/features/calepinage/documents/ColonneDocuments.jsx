@@ -28,9 +28,11 @@ function Erreurs({ erreurs }) {
 function etatDeLaCarte(carte) {
   if (carte.disponible) return { ton: 'pret', texte: `Prêt · ${String(carte.entree?.format || 'PDF').toUpperCase()}` }
   const manque = carte.entree?.manque?.[0]?.libelle
-  // N2 (lot 11) — indisponible SANS « manque » servi mais avec un motif : la pièce est sans objet pour ce projet (un
-  // pompage n'a pas d'onduleur) ; ce n'est ni « Il manque » ni « Pas encore prête ». Le motif servi est dit sous la carte.
-  if (!manque && carte.motif) return { ton: 'manque', texte: 'Sans objet pour ce projet' }
+  // N2 (lot 11) — « Sans objet » est réservé au schéma d'un POMPAGE (pas d'onduleur) : indisponible sans « manque » servi,
+  // avec son motif. Une simulation PÉRIMÉE est à relancer, pas « sans objet » ; tout autre motif sans manque : « Pas encore
+  // prête ». Le motif servi est dit sous la carte dans les trois cas.
+  if (!manque && carte.motif && carte.code === 'plan_cablage') return { ton: 'manque', texte: 'Sans objet pour ce projet' }
+  if (!manque && /périmée/i.test(carte.motif || '')) return { ton: 'manque', texte: 'Simulation à relancer' }
   return { ton: 'manque', texte: manque ? `Il manque : ${manque}` : 'Pas encore prête' }
 }
 

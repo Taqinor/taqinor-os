@@ -1005,6 +1005,23 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
     expect(screen.getByTestId('cal-docs-telecharger-schema')).toBeDisabled()
   })
 
+  it('une simulation PÉRIMÉE se dit « à relancer », jamais « sans objet » ; un autre motif sans manque : « Pas encore prête »', async () => {
+    servir()
+    const servi = reponseContrat(APP, NOM, 'exemple')
+    servi.data.documents = servi.data.documents.map((d) => {
+      if (d.code === 'rapport_etude') return { ...d, disponible: false, manque: [], motif_indisponible: 'simulation périmée : la conception a changé.' }
+      if (d.code === 'plan_cablage') return { ...d, disponible: false, manque: [], motif_indisponible: 'Un autre motif servi.' }
+      return d
+    })
+    calepinageApi.calepinages.documents.mockResolvedValue(servi)
+    monter()
+    await screen.findByTestId('cal-docs-liste')
+    expect(screen.getByTestId('cal-docs-pastille-rapport_etude')).toHaveTextContent('Simulation à relancer')
+    expect(screen.getByTestId('cal-docs-pastille-rapport_etude')).not.toHaveTextContent('Sans objet')
+    expect(screen.getByTestId('cal-docs-pastille-schema')).toHaveTextContent('Sans objet pour ce projet')
+    expect(screen.getByTestId('cal-docs-motif-rapport_etude')).toHaveTextContent('simulation périmée')
+  })
+
   it('ACAL1726 : une pièce à aperçu HTML montre sa première page réelle (cadre isolé) ; sinon le modèle de page, dit comme tel', async () => {
     servir()
     calepinageApi.calepinages.apercuDocument.mockResolvedValue({ data: '<html><body><h1>Rapport servi</h1></body></html>' })
@@ -1183,7 +1200,7 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
     console.info(`ACAL1193 contrôles visibles (écran guidé, 10 contrôles) : ${n} :: ${controlesVisibles(container).map((e) => e.getAttribute('aria-label') || e.textContent.trim()).join(' | ')}`)
     expect(n).toBeLessThanOrEqual(26)
   })
-  it('F4 — gabarit de la maquette : aucune marge propre à l’écran, les contrôles défilent DANS leur carte, vignettes à plat', async () => {
+  it('F4 — gabarit de la maquette : aucune marge propre à l’écran, vignettes à plat', async () => {
     const css = readFileSync('src/styles/calepinage/55-etape-documents.css', 'utf8')
       .split(String.fromCharCode(13)).join('')
     const bloc = (sel) => {
@@ -1191,8 +1208,7 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
       return debut < 0 ? '' : css.slice(debut, css.indexOf('}', debut))
     }
     expect(bloc('.cdoc-ecran')).not.toMatch(/padding/) // le centre de l'atelier donne déjà 24 / 28 px
-    expect(bloc('.cdoc-groupes')).toMatch(/overflow-y: auto/)
-    expect(bloc('.cdoc-groupes')).toMatch(/min-height: 0/)
+    // ACAL1725 — plus de défilement interne : la règle est figée par `themeAtelier.test.mjs` (déclarations parsées)
     expect(bloc('.cdoc-pied')).toMatch(/flex: none/) // la légende et « Générer le devis » ne défilent pas
     servir()
     monter()
