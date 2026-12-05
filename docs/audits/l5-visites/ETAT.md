@@ -3,7 +3,25 @@
 Historique des points précédents : `etat-archive.md`. Vague 1 (AVIS1-43) mergée sur `main` par PR #1601
 (`48ede4fc3e`), NON déployée.
 
-## REPRENDRE ICI — point du 05/12/2026 ~21:40 UTC (tour 7 préparé sur une branche, #1624 en fin de CI)
+## REPRENDRE ICI — point du 05/12/2026 ~22:15 UTC (#1624 mergée, #1626 = tour 7 en CI)
+
+- #1624 MERGÉE (commit `8cc5b86939`), non déployée. **#1626** (`dev-visites-l5-t7`) ouverte, seule PR du module,
+  auto-merge demandé, Auto-fix allumé. Après son merge : « mergé — à déployer par toi », puis libérer les claims
+  (`plan_claims.py release --owner "DESKTOP-APTAHF6/dev-visites-l5-t1" app:crm app:visites
+  file:docs/plans/PLAN_AUDIT_LEAD.md file:docs/plans/PLAN_AUDIT_TRANSVERSE.md`).
+- #1626 porte : bandeau général « Hors ligne » par la sonde réseau ; enregistrement `2026-12-05-6bda1f0cf` :
+  AVIS71, AVIS320, AVIS41 (orchestrateur) + AVIS23, AVIS20, AVIS35 (relecteur neuf) → **51 tâches prouvées**.
+- Restent `[BLOCKED]` : AVIS22 (« Vérifier et terminer » à 100 % non rejoué + libellé « Visite complète à N % »),
+  AVIS12 (forme servie `{messages:[…]}` ≠ texte), AVIS31 (« Compte rendu PDF » dans l'en-tête d'une visite terminée,
+  plus sur Vérifier), AVIS3 (`?forme=resume` ignoré, la forme courte vit à `/resume/`), AVIS5 (409 `state_conflict`
+  là où le texte écrit 400) : le code est prouvé, la CLAUSE du texte est à réécrire (décision de plan) avant de
+  cocher ; AVIS4 (sans objet avant L4) ; AVPH1 (téléphone réel, geste de Reda).
+- Vus en passant au tour 7 (non corrigés) : 403 en console quand le technicien ouvre sa visite (appel
+  `crm/leads/<id>/visites/` sans le droit CRM) ; `heure_debut` avec microsecondes quand le rendez-vous vient de
+  `book_appointment` ; fuseau de l'image Docker de l'instrument (Casablanca = UTC+0), à vérifier en prod en lecture.
+- Instrument toujours debout (`l5vis-*`, vite 4061) sur `6bda1f0cf7` ; données d'essai du tour 7 : visites 139-143.
+
+## Point précédent — 05/12/2026 ~21:40 UTC (tour 7 préparé sur une branche, #1624 en fin de CI)
 
 - **Une seule PR ouverte à la fois** (consigne de Reda). #1624 (`dev-visites-l5-t4`, tête `48177637f9`) : CI presque
   finie, auto-merge demandé. Le tour 7 attend sur la branche `dev-visites-l5-t7` (poussée, SANS PR, tête
