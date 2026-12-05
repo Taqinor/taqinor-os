@@ -738,6 +738,19 @@ class ListeFiltreLeadTests(AssertQueryBudgetMixin, VisiteTerrainBase):
         self.assertEqual(resp.status_code, 200, resp.data)
         self.assertEqual([r['id'] for r in resp.data['results']], [visite_id])
 
+    def test_avis331_liste_sert_les_points_faits_sur_total(self):
+        """AVIS331 (T2) — la liste dit « N/M points » : mêmes nombres que
+        ``completude.faits`` / ``total`` de l'agrégat, jamais recalculés."""
+        visite_id = self.creer_visite()
+        ligne = self.api.get('/api/django/visites/visites/').data['results'][0]
+        agregat = self.api.get(f'/api/django/visites/visites/{visite_id}/').data
+        self.assertEqual(
+            (ligne['points_faits'], ligne['points_total']),
+            (agregat['completude']['faits'], agregat['completude']['total']))
+        self.assertEqual(ligne['manquants_count'],
+                         ligne['points_total'] - ligne['points_faits'])
+        self.assertGreater(ligne['points_total'], 0)
+
     def test_liste_paginee_250_visites(self):
         """ADCG50 — enveloppe standard, 50 par page ; `?lead=` paginé aussi.
         Mutant : remettre `pagination_class = None` ⇒ 250 lignes nues."""
@@ -1401,7 +1414,9 @@ class SchemaVisitesPublieTests(SimpleTestCase):
              'complet', 'manquants_count',
              # AVIS320 — créneau, technicien, complétude chiffrée.
              'heure_debut', 'duree_minutes', 'technicien',
-             'completude_pourcent'})
+             'completude_pourcent',
+             # AVIS331 (T2) — « N/M points ».
+             'points_faits', 'points_total'})
 
     def test_le_put_publie_l_entete(self):
         entete = self._composant(self._reponse('put', 'visites/{id}/'))

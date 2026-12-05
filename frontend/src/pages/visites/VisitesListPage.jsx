@@ -424,7 +424,8 @@ export default function VisitesListPage() {
           <StatutPastille statut={v.statut} />
           {v.statut !== 'annulee' && (
             <span className="text-xs text-muted-foreground">
-              {v.complet ? 'Complète' : `${v.completude_pourcent ?? 0} % · ${v.manquants_count ?? 0} manquant(s)`}
+              {/* AVIS331 (T2) — « N/M points », nombres servis par la liste (jamais recalculés). */}
+              {v.complet ? 'Complète' : `${v.points_faits ?? 0}/${v.points_total ?? 0} points`}
             </span>
           )}
         </div>
