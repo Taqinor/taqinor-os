@@ -330,9 +330,13 @@ def _debut_prevu(visite):
 
     if visite.date_prevue is None or visite.heure_debut is None:
         return None
+    from core.dates import TZ_METIER
+
+    # Fuseau MÉTIER explicite : jamais le fuseau « courant », qu'un test ou un
+    # middleware voisin peut avoir laissé activé sur UTC (vu en CI).
     return timezone.make_aware(
         datetime.datetime.combine(visite.date_prevue, visite.heure_debut),
-        timezone.get_current_timezone())
+        TZ_METIER)
 
 
 def _fin_prevue(visite):

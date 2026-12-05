@@ -1405,6 +1405,7 @@ class SchemaVisitesPublieTests(SimpleTestCase):
         self.assertEqual(
             set(entete['properties']),
             {'id', 'lead', 'commercial', 'statut', 'date_prevue',
+             'heure_debut', 'duree_minutes',
              'date_realisee', 'notes', 'retour_terrain'})
 
     def test_la_qualification_publie_un_corps_obligatoire(self):
