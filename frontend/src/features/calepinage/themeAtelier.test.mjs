@@ -371,3 +371,24 @@ test('ACAL1825 : « Nouveau calepinage » de la liste = bouton doré v2 (46 px, 
   assert.equal(a.color, 'var(--cal-action-texte)')
   assert.equal(a['box-shadow'], 'var(--cal-action-ombre)')
 })
+
+// ACAL1725 — « Prêt à envoyer ? » à 1440 × 900 : aucune liste à défilement interne (les groupes Électrique et Résultats
+// étaient coupés sous une liste de 561 px sur 1 249) et un détail de contrôle coupé à deux lignes, qui se déplie.
+// Mutant : remettre `overflow-y: auto` sur `.cdoc-groupes` ou retirer le `line-clamp` ⇒ échec.
+test('ACAL1725 : la liste des contrôles ne défile pas en interne et le détail est coupé à deux lignes', () => {
+  const src = feuille('calepinage/55-etape-documents.css')
+  const groupes = valeursFeuille(src, '.cdoc-groupes')
+  assert.equal(groupes['overflow-y'], 'visible')
+  assert.equal(groupes['min-height'], undefined)
+  assert.equal(groupes.height, undefined)
+  assert.equal(groupes['max-height'], undefined)
+  assert.equal(valeursFeuille(src, '.cdoc-colonne:last-child')['overflow-y'], 'visible')
+  assert.equal(valeursFeuille(src, '.cdoc-colonne > .cdoc-pret').flex, 'none')
+  const ecran = valeursFeuille(src, '.cdoc-ecran')
+  assert.equal(ecran['grid-template-rows'], 'none')
+  assert.equal(ecran['min-height'], 'auto')
+  const detail = valeursFeuille(src, '.cdoc-ligne-detail')
+  assert.equal(detail['-webkit-line-clamp'], '2')
+  assert.equal(detail.overflow, 'hidden')
+  assert.equal(valeursFeuille(src, ".cdoc-ligne-detail[data-ouvert='oui']").overflow, 'visible')
+})

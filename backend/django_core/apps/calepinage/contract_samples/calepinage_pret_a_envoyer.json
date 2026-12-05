@@ -148,7 +148,7 @@
       "etat": "a_regler",
       "valeur_texte": "Cheminée / souche dépasse du pan A",
       "cause": "Cheminée / souche dépasse du pan A",
-      "geste": "Déplacer l'obstacle",
+      "geste": "Sélectionnez l'obstacle « Cheminée / souche » et ramenez-le dans le pan A",
       "cible": {"etape": "toit", "onglet": "pente", "champ": "obstacle-1"},
       "seuil_source": null,
       "points": []

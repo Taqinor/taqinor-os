@@ -5,20 +5,20 @@
 .cdoc-ecran {
   display: grid;
   grid-template-columns: minmax(0, 580px) minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr);
+  grid-template-rows: none;
   gap: 16px;
   align-items: stretch;
   /* Le centre (`.cal-coque-plein`) donne déjà 24 / 28 px : aucune marge ici. L'écran prend la hauteur
-     du centre ; les contrôles défilent DANS leur carte seulement s'ils ne tiennent pas (les groupes sans
-     point à régler sont repliés), l'en-tête et le pied de carte restent fixes. */
-  flex: 1 1 auto;
-  min-height: 0;
+     du centre ; ACAL1725 — aucune liste ne défile DANS sa carte : l'écran prend la hauteur de ses contenus et
+     c'est la page qui défile (les groupes sans point à régler sont repliés, les détails coupés à deux lignes). */
+  flex: none;
+  min-height: auto;
   min-width: 0;
   color: var(--cal-texte-1);
 }
 .cdoc-colonne { display: flex; flex-direction: column; gap: 0.75rem; min-width: 0; min-height: 0; }
-.cdoc-colonne:last-child { overflow-y: auto; }
-.cdoc-colonne > .cdoc-pret { flex: 1 1 auto; min-height: 0; }
+.cdoc-colonne:last-child { overflow-y: visible; }
+.cdoc-colonne > .cdoc-pret { flex: none; }
 @media (max-width: 520px) {
   /* Téléphone : « Régler dans … » passe sous le texte de la ligne, qui garde toute sa largeur. */
   .cdoc-ligne[data-etat='a_regler'], .cdoc-ligne[data-etat='bloquant'] { flex-wrap: wrap; }
@@ -55,7 +55,7 @@
 }
 .cdoc-badge[data-ton='ok'] { background: color-mix(in srgb, var(--cal-ok) 14%, var(--cal-surface)); color: var(--cal-ok); }
 .cdoc-groupes {
-  display: flex; flex: 1 1 auto; min-height: 0; overflow-y: auto; flex-direction: column; gap: 10px;
+  display: flex; overflow-y: visible; flex-direction: column; gap: 10px;
 }
 .cdoc-groupe { display: flex; flex-direction: column; gap: 5px; }
 .cdoc-groupe-titre { margin: 0; font-size: 12px; font-weight: 600; color: var(--cal-texte-3); }
@@ -84,10 +84,20 @@
 .cdoc-ligne-texte { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .cdoc-ligne-titre { font-weight: 500; }
 .cdoc-ligne[data-etat='a_regler'] .cdoc-ligne-titre, .cdoc-ligne[data-etat='bloquant'] .cdoc-ligne-titre { font-weight: 600; }
-.cdoc-ligne-detail { font-size: 12px; line-height: 1.35; color: var(--cal-texte-2); }
+/* ACAL1725 — le détail tient sur deux lignes ; le reste se déplie (« Tout voir »), jamais une colonne de huit lignes. */
+.cdoc-ligne-detail {
+  font-size: 12px; line-height: 1.35; color: var(--cal-texte-2);
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
+}
+.cdoc-ligne-detail[data-ouvert='oui'] { display: block; -webkit-line-clamp: unset; line-clamp: unset; overflow: visible; }
+.cdoc-ligne-plus {
+  align-self: flex-start; min-height: 24px; padding: 0; border: 0; background: transparent; cursor: pointer;
+  font-size: 12px; font-weight: 600; text-decoration: underline; color: var(--cal-texte-2);
+}
 .cdoc-ligne[data-etat='a_regler'] .cdoc-ligne-detail, .cdoc-ligne[data-etat='bloquant'] .cdoc-ligne-detail {
   color: var(--cal-surveiller-texte);
 }
+.cdoc-ligne-geste { font-size: 12px; line-height: 1.35; font-weight: 500; color: var(--cal-texte-1); }
 .cdoc-ico { flex: none; }
 
 /* « ? » : zone tactile 44 × 44, cercle de 26 */
@@ -149,6 +159,7 @@
   background: var(--cal-surface); box-shadow: var(--cal-ombre-flottante);
 }
 .cdoc-feuille-reelle > iframe { position: absolute; left: 0; top: 0; border: 0; transform-origin: 0 0; pointer-events: none; background: var(--cal-surface); }
+.cdoc-feuille-reelle > img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .cdoc-apercu-pied { flex: none; display: flex; flex-direction: column; gap: 10px; padding: 14px 16px 16px; }
 .cdoc-apercu-titres { display: flex; flex-direction: column; gap: 2px; }
 .cdoc-apercu-titre { font-family: var(--font-display); font-weight: 600; font-size: 15px; }
