@@ -77,8 +77,9 @@ const VISITE_INCOMPLETE = {
 
 const {
   getVisite, terminerVisite, qualifierVisite, patchVisiteMesures, uploadVisitePhoto,
-  demarrerRouteVisite, arriverVisite, signerVisite, getCompteRenduPdf,
+  demarrerRouteVisite, arriverVisite, signerVisite, getCompteRenduPdf, updateVisite,
 } = vi.hoisted(() => ({
+  updateVisite: vi.fn(),
   signerVisite: vi.fn(),
   getCompteRenduPdf: vi.fn(),
   getVisite: vi.fn(),
@@ -105,6 +106,7 @@ vi.mock('../../api/visitesApi', () => ({
     getVisites: vi.fn(async () => ({ data: [] })),
     signerVisite: (...a) => signerVisite(...a),
     getCompteRenduPdf: (...a) => getCompteRenduPdf(...a),
+    updateVisite: (...a) => updateVisite(...a),
   },
 }))
 
@@ -986,7 +988,7 @@ describe('VisiteWizardPage — AVIS22 (visite guidée)', () => {
     const entete = await screen.findByTestId('visite-entete')
     expect(within(entete).getByTestId('visite-creneau')).toHaveTextContent('15/09/2026 · 09:30–10:30 (60 min)')
     expect(entete).toHaveTextContent('En cours')
-    expect(within(entete).getByTestId('visite-pourcent')).toHaveTextContent('67 % complète')
+    expect(within(entete).getByTestId('visite-pourcent')).toHaveTextContent('Visite complète à 67 %')
   })
 
   it('sans heure servie : « sans heure », rien d’inventé', async () => {
@@ -1262,5 +1264,83 @@ describe('VisiteWizardPage — AVIS56 (messages client en un toucher)', () => {
     await screen.findByTestId('visite-entete')
     expect(screen.queryByRole('button', { name: 'WhatsApp' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Prévenir le client' })).not.toBeInTheDocument()
+  })
+})
+
+describe('VisiteWizardPage — AVIS57 (emplacement photo, un seul avancement, cibles)', () => {
+  const EXEMPLE = documentContrat('visites', 'visite_terrain').exemple
+  const photo = () => new File([new Uint8Array([1, 2, 3])], 'toit.jpg', { type: 'image/jpeg' })
+
+  it('photo envoyée : l’agrégat rendu par le POST met l’emplacement à jour sans second GET', async () => {
+    const apres = JSON.parse(JSON.stringify(VISITE_INCOMPLETE))
+    apres.checklist[1].slots[0].etat = 'ok'
+    apres.checklist[1].slots[0].photos = [{ id: 90, url: '/media/t.jpg', filename: 't.jpg', gps_lat: null, gps_lng: null, commentaire: '', a_refaire: false, motif_refaire: '' }]
+    uploadVisitePhoto.mockResolvedValue({ data: apres })
+    const user = userEvent.setup()
+    withProviders()
+    await screen.findByTestId('visite-slot-toiture_vue_generale')
+    await user.click(screen.getByRole('tab', { name: 'Tableau électrique' }))
+    const tuile = screen.getByTestId('visite-slot-tableau_ouvert')
+    expect(within(tuile).getByText('Manquant')).toBeInTheDocument()
+    await user.click(within(tuile).getByRole('button', { name: 'Ajouter une photo' }))
+    await user.upload(within(tuile).getByTestId('camera-file-fallback'), photo())
+    expect(await within(tuile).findByText('OK')).toBeInTheDocument()
+    expect(getVisite).toHaveBeenCalledTimes(1)
+  })
+
+  it('« 2 photos demandées — 1/2 » dès que min_photos > 1, rien pour min_photos = 1', async () => {
+    withProviders()
+    expect(await screen.findByTestId('slot-demande-toiture_vue_generale')).toHaveTextContent('2 photos demandées — 1/2')
+    expect(screen.queryByTestId('slot-demande-toiture_obstacles')).not.toBeInTheDocument()
+  })
+
+  it('un seul indicateur d’avancement en %, le compte de photos nommé « photos »', async () => {
+    getVisite.mockResolvedValue({ data: EXEMPLE })
+    withProviders()
+    await screen.findByTestId('visite-entete')
+    expect(screen.queryAllByText(/\d\s*%/)).toHaveLength(1)
+    expect(screen.getByLabelText(/Avancement : \d+\/\d+ photos?/)).toBeInTheDocument()
+  })
+
+  it('liens du panneau client ≥ 48 px', async () => {
+    withProviders()
+    const panneau = await screen.findByTestId('visite-client-devis-panel')
+    within(panneau).getAllByRole('link').forEach((a) => expect(a.className).toContain('min-h-12'))
+  })
+})
+
+describe('VisiteWizardPage — AVIS58 (page Vérifier : signature visible, retour terrain honnête)', () => {
+  const EXEMPLE = documentContrat('visites', 'visite_terrain').exemple
+
+  beforeEach(() => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
+  })
+  afterEach(() => vi.restoreAllMocks())
+
+  it('signature enregistrée : une vignette <img> de signature-image est montrée', async () => {
+    getVisite.mockResolvedValue({ data: EXEMPLE })
+    const user = userEvent.setup()
+    withProviders()
+    await user.click(await screen.findByRole('button', { name: /vérifier et terminer|voir ce qui manque/i }))
+    const bloc = await screen.findByTestId('visite-signature')
+    const img = within(bloc).getByTestId('visite-signature-vignette')
+    expect(img.tagName).toBe('IMG')
+    expect(img.getAttribute('src')).toContain('signature-image')
+  })
+
+  it('retour terrain en échec : « Échec » + « Réessayer » sur la page Vérifier, texte SERVI (pas le tapé)', async () => {
+    getVisite.mockResolvedValue({ data: { ...EXEMPLE, retour_terrain: 'Ancien texte' } })
+    updateVisite.mockRejectedValue({ response: { status: 500, data: {} } })
+    const user = userEvent.setup()
+    withProviders()
+    const champ = await screen.findByLabelText('Retour terrain')
+    await user.clear(champ)
+    await user.type(champ, 'Nouveau texte tapé')
+    await user.click(await screen.findByRole('button', { name: /vérifier et terminer|voir ce qui manque/i }))
+    const ligne = await screen.findByTestId('verifier-retour')
+    expect(ligne).toHaveTextContent('Ancien texte')
+    expect(ligne).not.toHaveTextContent('Nouveau texte tapé')
+    expect(within(ligne).getByText(/Échec/)).toBeInTheDocument()
+    expect(within(ligne).getByRole('button', { name: 'Réessayer' })).toBeInTheDocument()
   })
 })

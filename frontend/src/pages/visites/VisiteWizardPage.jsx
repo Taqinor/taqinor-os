@@ -94,7 +94,9 @@ function SlotTile({ visiteId, slot, onChanged }) {
         majEnvoi(cle, { etat: 'appareil', clientOpId: res.clientOpId })
       } else {
         majEnvoi(cle, { etat: 'envoye' })
-        onChanged()
+        // AVIS57 — l'agrégat rendu par `POST …/photos/` est appliqué tel quel
+        // (état et compteur à jour sans relecture, qui échoue en réseau lent).
+        onChanged(res.data?.data)
       }
     } catch (err) {
       majEnvoi(cle, { etat: 'echec' })
@@ -139,6 +141,11 @@ function SlotTile({ visiteId, slot, onChanged }) {
             {slot.libelle}{!slot.requis && <span className="text-muted-foreground"> (optionnel)</span>}
           </p>
           {slot.guide && <p className="text-xs text-muted-foreground">{slot.guide}</p>}
+          {slot.min_photos > 1 && (
+            <p className="text-xs font-medium" data-testid={`slot-demande-${slot.code}`}>
+              {slot.min_photos} photos demandées — {slot.photos.length}/{slot.min_photos}
+            </p>
+          )}
         </div>
         <Badge tone={ETAT_SLOT_TONE[slot.etat] ?? 'neutral'} className="shrink-0">
           {ETAT_SLOT_LABEL[slot.etat] ?? slot.etat}
@@ -281,6 +288,18 @@ export default function VisiteWizardPage() {
   }, [id])
 
   useEffect(() => { recharger() }, [recharger])
+
+  // AVIS57 — un agrégat complet rendu par le serveur remplace l'état ; sinon
+  // (suppression, réponse sans forme d'agrégat) on relit.
+  const appliquerAgregat = useCallback((data) => {
+    if (data && Array.isArray(data.checklist)) {
+      visiteRef.current = data
+      setPasAJour(false)
+      setVisite(data)
+    } else {
+      recharger()
+    }
+  }, [recharger])
 
   // AVIS20 — la file se vide au retour au premier plan / du réseau.
   useEffect(() => installerVidageAuPremierPlan(), [])
@@ -434,7 +453,7 @@ export default function VisiteWizardPage() {
           <div className="flex shrink-0 flex-col items-end gap-1">
             <Badge tone="neutral">{libelleStatut}</Badge>
             {typeof pourcent === 'number' && (
-              <span className="text-xs font-medium" data-testid="visite-pourcent">{pourcent} % complète</span>
+              <span className="text-xs font-medium" data-testid="visite-pourcent">Visite complète à {pourcent} %</span>
             )}
           </div>
         </div>
@@ -537,7 +556,19 @@ export default function VisiteWizardPage() {
             <div className="flex items-start justify-between gap-3 p-3" data-testid="verifier-retour">
               <div className="min-w-0">
                 <dt className="text-sm font-medium">Retour terrain</dt>
-                <dd className="mt-0.5 whitespace-pre-line text-sm">{(retour ?? '').trim() || 'Vide'}</dd>
+                {/* AVIS58 — le texte SERVI (ou en file), jamais le seul texte tapé :
+                    un envoi en échec ne se présente pas comme enregistré. */}
+                <dd className="mt-0.5 whitespace-pre-line text-sm">{(visite.retour_terrain ?? '').trim() || 'Vide'}</dd>
+                {retourSynchro && (
+                  <EtatSynchro
+                    className="mt-1"
+                    libelle="Retour terrain"
+                    {...retourSynchro}
+                    onReessayer={retourSynchro.clientOpId
+                      ? undefined
+                      : () => enregistrerRetour().catch(() => undefined)}
+                  />
+                )}
               </div>
               <Button
                 type="button" variant="link" className="min-h-12 shrink-0"
@@ -564,7 +595,7 @@ export default function VisiteWizardPage() {
 
       <div hidden={verifier} id="visite-corps">
         <div className="mb-3">
-          <ChecklistProgress done={done} total={total} noun="photo" />
+          <ChecklistProgress done={done} total={total} noun="photo" show="count" />
         </div>
 
         <VisiteClientDevisPanel
@@ -585,7 +616,7 @@ export default function VisiteWizardPage() {
             // survit au changement d'onglet.
             <TabsContent key={c.categorie} value={c.categorie} forceMount hidden={categorieActive !== c.categorie} className="space-y-3 pt-3">
               {c.slots.map((slot) => (
-                <SlotTile key={slot.code} visiteId={id} slot={slot} onChanged={recharger} />
+                <SlotTile key={slot.code} visiteId={id} slot={slot} onChanged={appliquerAgregat} />
               ))}
               <VisiteMesuresForm
                 visiteId={id}
