@@ -55,7 +55,7 @@ export default function ActionsSurfacePose({ pose, persister, prefixe, libelles,
                   aria-pressed={surface.id === repereCourant}
                   className="rounded border border-border px-3 py-1 text-sm text-foreground aria-pressed:bg-muted"
                 >
-                  {`${surface.label || libelles.defaut} (${surface.id})`}
+                  {surface.label || libelles.defaut}
                 </button>
               </li>
             ))}

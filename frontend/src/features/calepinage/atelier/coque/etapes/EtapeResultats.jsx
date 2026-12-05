@@ -187,7 +187,7 @@ function phraseCouvertureConception(data, contexte) {
 const ditTaille = ({ panneaux, kwc, watt = null }) => `${formatNumber(kwc, { decimals: 2 })} kWc${
   typeof panneaux === 'number' ? ` (${panneauxDuModule(panneaux, watt)})` : ''}`
 
-function ProductionDeLaConception({ bloc, taille = null, pose = null, simulee = false }) {
+function ProductionDeLaConception({ bloc, taille = null, pose = null, simulee = false, p50 = null }) {
   const kwh = typeof bloc.production_annuelle_kwh === 'number' ? bloc.production_annuelle_kwh : null
   const dit = (n) => `${formatNumber(n, { decimals: 0 })} kWh par an`
   // T4-X5-001 — une pose d'une AUTRE taille que la conception : le chiffre de la conception dit sa taille, la pose est
@@ -199,7 +199,10 @@ function ProductionDeLaConception({ bloc, taille = null, pose = null, simulee = 
   // Relecture E5 M2 — la production QUE LE DEVIS ENVOYÉ A RANGÉE (`devis_envoye.production_annuelle_kwh`, servie par
   // le serveur), comparée au chiffre AFFICHÉ ici : jamais déduite de l'absence d'une ligne d'écart.
   const duDevis = typeof envoye?.production_annuelle_kwh === 'number' ? envoye.production_annuelle_kwh : null
-  const different = duDevis != null && (kwh == null || Math.round(duDevis) !== Math.round(kwh))
+  // D-ACAL-86/96 : le chiffre le plus réaliste est la simulation de la pose (`p50`, complète) ; « même chiffre » ne se dit
+  // que si le devis égale les deux chiffres servis.
+  const different = duDevis != null && (kwh == null || Math.round(duDevis) !== Math.round(kwh)
+    || (typeof p50 === 'number' && Math.round(duDevis) !== Math.round(p50)))
   const reviserPossible = ecarts.length === 0 || ecarts.some((e) => e?.reviser_possible)
   const option = different && envoye?.option && envoye.option !== bloc.option ? ` (${LIBELLE_OPTION[envoye.option] ?? envoye.option})` : ''
   const [enCours, reviser] = useReviser(envoye, { surLaConception: true })  // T4-X5-011 : V2 sur la conception
@@ -497,13 +500,24 @@ export default function EtapeResultats({
     ? <NoteValeursPubliees simulation={data?.simulation} onVoirSources={voirSources} /> : null
   const auto = data?.simulation_automatique
   const enCours = !simule && auto?.en_cours === true
+  // ACAL2015 / D-ACAL-86 — sans devis lié ni envoyé, à taille égale, la simulation à jour est LE chiffre (le plus réaliste) :
+  // la production de la conception n'est pas redite à côté ; les autres cas (autre taille, devis) restent comme avant.
+  const tailleConception = data?.conception
+    ? tailleDeLaConception(contexte.etat === 'ok' ? contexte.donnees : null, data.conception) : null
+  const uniqueChiffre = complet && !!data?.conception && !data.conception.devis_envoye && !data.conception.devis_lie
+    && !(data.conception.designations ?? []).length && memeTaille(tailleConception?.kwc, data?.pose?.kwc)
+  const nomProduction = data?.conception && !uniqueChiffre ? NOM_PRODUCTION_POSE : null
 
   return (
     <div className="cal-res" data-zone="etape-resultats">
-      {data?.conception
-        ? <ProductionDeLaConception bloc={data.conception} pose={data?.pose} simulee={complet}
-          taille={tailleDeLaConception(contexte.etat === 'ok' ? contexte.donnees : null, data.conception)} />
-        : <ProductionDuDevis bloc={blocDuDevis(data)} p50={complet ? total?.p50_kwh : null} incomplet={incomplet} />}
+      {data?.pose?.total_modules === 0
+        // Aucun panneau posé : aucune production n'est dite (ni celle de la conception du lead, ni celle d'un devis).
+        ? <p className="cal-res-carte" data-zone="production-sans-panneau">Posez des panneaux pour voir la production.</p>
+        : data?.conception
+          ? (uniqueChiffre ? null : (
+            <ProductionDeLaConception bloc={data.conception} pose={data?.pose} simulee={complet} taille={tailleConception}
+              p50={complet ? total?.p50_kwh : null} />))
+          : <ProductionDuDevis bloc={blocDuDevis(data)} p50={complet ? total?.p50_kwh : null} incomplet={incomplet} />}
       <DevisAnnonce ecart={data?.ecart_devis} complet={complet} />
       {simule && <PanneauxNonRaccordes data={data} />}
       {complet && <ProductionNulle data={data} />}
@@ -517,14 +531,14 @@ export default function EtapeResultats({
       )}
       {incomplet && (
         <ResultatIncomplet calepinageId={id} data={data} parcours={parcours} onVoirEtapes={voirEtapes}
-          nomProduction={data?.conception ? NOM_PRODUCTION_POSE : null} />
+          nomProduction={nomProduction} />
       )}
       {complet && (
         <>
-          <TuilesResultat data={data} nomProduction={data?.conception ? NOM_PRODUCTION_POSE : null}
+          <TuilesResultat data={data} nomProduction={nomProduction}
             phraseCouverture={phraseCouvertureConception(data, contexte)} />
           <section className="cal-res-milieu">
-            <MoisParMois data={data} nomProduction={data?.conception ? NOM_PRODUCTION_POSE : null} />
+            <MoisParMois data={data} nomProduction={nomProduction} />
             <DuSoleilAuReseau cascade={data?.cascade} note={note} />
           </section>
         </>

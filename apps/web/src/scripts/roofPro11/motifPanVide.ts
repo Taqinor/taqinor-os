@@ -68,7 +68,17 @@ const listeRetraits = (v: number[]): string => v.length === 1 ? `${fr(v[0])} m`
   : v.length <= 4 ? `${v.slice(0, -1).map((x) => `${fr(x)} m`).join(', ')} et ${fr(v[v.length - 1])} m`
     : `de ${fr(Math.min(...v))} à ${fr(Math.max(...v))} m`;
 
-export function causeDuPanVide(m: MesuresPanVide): MotifPanVide {
+/** Lot 13 (seuil) — l'AUTRE sens de pose (portrait ↔ paysage) du pack et ce qu'il pose sous le même seuil (`poseDe`,
+ *  la pose effective `poseSousSeuil` de l'optimiseur) ; `undefined` pour une pose mixte (aucun « autre » sens). */
+export interface AutreSens { sens: 'portrait' | 'landscape'; n: number }
+export function autreSensDe(pack: { portrait: PanelGrid; landscape: PanelGrid }, grid: PanelGrid, poseDe: (g: PanelGrid) => number): AutreSens | undefined {
+  const sens = grid === pack.portrait ? 'landscape' : grid === pack.landscape ? 'portrait' : null;
+  return sens ? { sens, n: poseDe(pack[sens]) } : undefined;
+}
+
+/** `autreSens` (lot 13) — lu seulement quand le seuil vide le pan : le sens est choisi AVANT le seuil, la cause dit
+ *  donc ce que l'autre sens poserait sous ce même seuil (le choix automatique du sens, lui, ne change pas). */
+export function causeDuPanVide(m: MesuresPanVide, autreSens?: () => AutreSens | undefined): MotifPanVide {
   const utile = Math.max(0, m.largeurPanM - 2 * (m.retraitM ?? 0));
   const aretes = m.anneauVide ? m.retraitsAretesM ?? [] : [];
   if (aretes.length > 0) {
@@ -95,8 +105,11 @@ export function causeDuPanVide(m: MesuresPanVide): MotifPanVide {
       mesures: { surfacePosableM2: 0 } };
   }
   if (m.seuil != null && m.candidats > 0 && m.ecartes >= m.candidats) {
+    const a = autreSens?.();
+    const ailleurs = a && a.n > 0
+      ? ` — en ${a.sens === 'portrait' ? 'portrait' : 'paysage'}, ${a.n} ${a.n > 1 ? 'panneaux tiennent' : 'panneau tient'} sous ce seuil` : '';
     return { code: 'seuil_acces_solaire',
-      message: `Aucun module : le seuil d'accès solaire de ${Math.round(m.seuil * 100)} % a écarté les ${m.ecartes} emplacements`,
+      message: `Aucun module : le seuil d'accès solaire de ${Math.round(m.seuil * 100)} % a écarté les ${m.ecartes} emplacements${ailleurs}`,
       mesures: { seuil: m.seuil, ecartes: m.ecartes } };
   }
   if (m.candidats === 0) {

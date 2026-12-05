@@ -21,3 +21,9 @@ branchent sur `regles_au_moins(devis, REGLES_CORRIGEES_2710)`, jamais sur `calcu
 **Why:** un client ne doit jamais voir changer les chiffres d'une offre qu'il a déjà reçue.
 **How to apply:** tout futur correctif de chiffres du moteur passe par `calcul_corrige` ; voir aussi
 [[reconfirm-client-visible-repairs]].
+
+## 05/12/2026 — règle REMPLACÉE par Reda (D-ACAL-181)
+
+Reda, 05/12/2026 : « j'ai pas du tout de probleme que les devis envoyer change », puis, à la question posée, « Partout, à partir de maintenant ».
+Pour toute correction FUTURE : plus de date de coupure ; une correction de chiffre s'applique à tous les devis, envoyés compris, dès qu'on régénère leur PDF. Dire quand même à Reda, dans le rapport, quels chiffres vus par des clients bougent.
+Non couvert par cette réponse (à lui redemander avant d'y toucher) : réécrire les niveaux de règles 1 à 14 déjà rangés sur les anciens devis ; toute réparation de données en production (règle « liste montrée d'abord » inchangée) ; un devis signé électroniquement.

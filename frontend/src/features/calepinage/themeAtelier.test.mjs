@@ -371,3 +371,76 @@ test('ACAL1825 : « Nouveau calepinage » de la liste = bouton doré v2 (46 px, 
   assert.equal(a.color, 'var(--cal-action-texte)')
   assert.equal(a['box-shadow'], 'var(--cal-action-ombre)')
 })
+
+// ACAL1725 — « Prêt à envoyer ? » à 1440 × 900 : aucune liste à défilement interne (les groupes Électrique et Résultats
+// étaient coupés sous une liste de 561 px sur 1 249) et un détail de contrôle coupé à deux lignes, qui se déplie.
+// Mutant : remettre `overflow-y: auto` sur `.cdoc-groupes` ou retirer le `line-clamp` ⇒ échec.
+test('ACAL1725 : la liste des contrôles ne défile pas en interne et le détail est coupé à deux lignes', () => {
+  const src = feuille('calepinage/55-etape-documents.css')
+  const groupes = valeursFeuille(src, '.cdoc-groupes')
+  assert.equal(groupes['overflow-y'], 'visible')
+  assert.equal(groupes['min-height'], undefined)
+  assert.equal(groupes.height, undefined)
+  assert.equal(groupes['max-height'], undefined)
+  assert.equal(valeursFeuille(src, '.cdoc-colonne:last-child')['overflow-y'], 'visible')
+  assert.equal(valeursFeuille(src, '.cdoc-colonne > .cdoc-pret').flex, 'none')
+  const ecran = valeursFeuille(src, '.cdoc-ecran')
+  assert.equal(ecran['grid-template-rows'], 'none')
+  assert.equal(ecran['min-height'], 'auto')
+  const detail = valeursFeuille(src, '.cdoc-ligne-detail')
+  assert.equal(detail['-webkit-line-clamp'], '2')
+  assert.equal(detail.overflow, 'hidden')
+  assert.equal(valeursFeuille(src, ".cdoc-ligne-detail[data-ouvert='oui']").overflow, 'visible')
+})
+
+/** Règles d'un bloc @media (de son ouverture à sa fermeture en colonne 0). */
+const blocMedia = (src, entete) => {
+  const debut = src.indexOf(entete)
+  assert.ok(debut >= 0, `bloc ${entete} absent`)
+  return regles(src.slice(debut, src.indexOf('\n}\n', debut)))
+}
+const px = (v) => Number(/^(\d+)px$/.exec(v)?.[1])
+
+test('bureau : « Terminer le tracé » désactivé se tait aussi en Expert, et la rangée passe au-dessus de la pastille d’état', () => {
+  const toit = regles(feuille('calepinage/51-etape-toit.css'))
+  const fantome = toit.find((r) => /#rp9-finish:disabled$/.test(r.sel))
+  assert.ok(fantome, 'règle du bouton désactivé')
+  assert.doesNotMatch(fantome.sel, /data-avance/, 'aucune restriction au mode Guidé')
+  assert.equal(declarations(fantome.corps).display, 'none')
+  const rangee = toit.find((r) => /has\(> #rp9-finish\)$/.test(r.sel))
+  const pastille = regles(feuille('calepinage/50-coque-atelier.css')).find((r) => /^\.cal-coque \.cal-coque-statut$/.test(r.sel))
+  // bas de la rangée > haut de la pastille (88 + 40) : la bande n'est plus partagée.
+  assert.ok(px(declarations(rangee.corps).bottom) >= px(declarations(pastille.corps).bottom) + 40)
+})
+
+test('ACAL1272 : tablette étroite, « Terminer le tracé » est au-dessus du repère Soleil (bande non partagée)', () => {
+  const tab = blocMedia(feuille('calepinage/56-coque-responsive.css'), '@media (min-width: 640px) and (max-width: 1023px)')
+  const soleil = tab.find((r) => /\.cal-toit-soleil$/.test(r.sel))
+  const finir = tab.find((r) => /has\(> #rp9-finish\)/.test(r.sel))
+  assert.ok(soleil && finir, 'règles Soleil et Terminer du palier tablette')
+  // bas du repère = 28 + 56 + 12 ; hauteur du repère = 56 (51-etape-toit.css) ; écart 12 : le bandeau commence au-dessus.
+  const basSoleil = 28 + 56 + 12
+  assert.equal(declarations(soleil.corps).bottom, 'calc(28px + 56px + 12px)')
+  assert.equal(declarations(finir.corps).bottom, `calc(28px + 56px + 12px + 56px + 12px)`)
+  assert.equal(basSoleil + 56 + 12, 164)
+  const toit = feuille('calepinage/51-etape-toit.css')
+  const reperes = regles(toit).find((r) => /cal-coque-sur-carte \.cal-toit-soleil$/.test(r.sel))
+  assert.equal(declarations(reperes.corps).height, '56px')
+})
+
+test('ACAL1807 : téléphone, puce d’une rangée (phrase tronquée sur une ligne), pastille et légende au-dessus du lecteur', () => {
+  const tel = blocMedia(feuille('calepinage/56-coque-responsive.css'), '@media (max-width: 639px)')
+  const phrase = tel.find((r) => /p\.cal-pan-puce-phrase$/.test(r.sel))
+  assert.ok(phrase, 'règle de la phrase de la puce au téléphone')
+  const d = declarations(phrase.corps)
+  assert.equal(d['white-space'], 'nowrap')
+  assert.equal(d.overflow, 'hidden')
+  assert.equal(d['text-overflow'], 'ellipsis')
+  const legende = tel.filter((r) => /cal-pan-legende$/.test(r.sel)).map((r) => declarations(r.corps)).filter((x) => px(x.bottom) > 0).pop()
+  // lecteur : bas 12, hauteur 56 -> la légende commence au-dessus (écart ≥ 8) sans mordre sur lui.
+  assert.ok(px(legende.bottom) >= 12 + 56 + 8, 'légende au-dessus du lecteur du soleil')
+  assert.ok(px(legende.bottom) < 88, 'légende descendue sous l’ancien 88 px')
+  const statut = tel.filter((r) => /cal-coque-statut$/.test(r.sel)).map((r) => declarations(r.corps))
+  assert.ok(statut.some((s) => s['white-space'] === 'nowrap' && s['text-overflow'] === 'ellipsis'), 'pastille sur une ligne')
+  assert.ok(statut.some((s) => s.top === '88px'), 'pastille sous la bande de chiffres')
+})

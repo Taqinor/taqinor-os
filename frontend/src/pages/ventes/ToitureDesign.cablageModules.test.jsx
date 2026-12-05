@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { act, screen, cleanup, waitFor } from '@testing-library/react'
+import { act, fireEvent, screen, cleanup, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { exempleContrat, reponseContrat } from '../../test/fixtures/contractSamples'
 
@@ -29,6 +29,7 @@ import {
 } from '../../test/toitureDesignHarness'
 import api from '../../api/axios'
 import calepinageApi from '../../api/calepinageApi'
+import { memoriserReprise } from '../../features/calepinage/brouillon'
 // ACAL311 — la VRAIE application et le VRAI sérialiseur de la consommation de l'atelier.
 import { createConsumption, hydratationDeProposition } from '@roofpro/consumption'
 import { ctxAtelierNeuf } from '@roofpro/harnaisDocument' // ERR-ACAL311-PANNEAU-ABSENT-ERP
@@ -378,6 +379,8 @@ describe('ACAL311 — consommation proposée par le serveur', () => {
     const bouton = await screen.findByTestId('cal-resynchroniser-devis')
     await waitFor(() => expect(bouton).toBeEnabled())
     expect(initRoofToolPro8).not.toHaveBeenCalled()
+    // Carte absente : la scène n'a jamais été lue (jamais hydratée), le bouton « Enregistrer le calepinage » est donc GARDÉ
+    // (D-ACAL-180 ne le masque qu'une scène lue et propre) — mais désactivé, rien n'est à écrire.
     expect(screen.getByRole('button', { name: /Enregistrer le calepinage/ })).toBeDisabled()
     await userEvent.click(bouton)
     const refus = await screen.findByTestId('cal-devis-refus')
@@ -402,5 +405,55 @@ describe('ACAL311 — consommation proposée par le serveur', () => {
     expect(bouton).toBeDisabled()
     await act(async () => { options.onHydrationTerminee?.() })
     await waitFor(() => expect(screen.getByTestId('cal-resynchroniser-devis')).toBeEnabled())
+  })
+
+  // Décision du fondateur (05/12/2026) : « masque le bouton Enregistrer tant que rien n'a changé ».
+  describe('bouton « Enregistrer le calepinage » : absent tant que rien n’a changé', () => {
+    const SCENE = { version: 2, zones: [{ id: 'z1' }] }
+    const enregistrer = () => calepinageApi.calepinages.enregistrerLayoutCalepinageConditionnel
+    const ouvrir = (scene) => {
+      calepinageApi.calepinages.designContext.mockResolvedValue(reponseContrat('calepinage', 'calepinage_design_context'))
+      calepinageApi.calepinages.get.mockResolvedValue({ data: { versions: { derniere_le: new Date().toISOString() } } })
+      calepinageApi.calepinages.envoyerImage.mockResolvedValue({ data: {} })
+      enregistrer().mockResolvedValue({ data: { inchange: false, version: 6 } })
+      const serializeLayout = vi.fn(() => scene)
+      initRoofToolPro8.mockImplementation((o) => {
+        o.onApiReady?.({ serializeLayout, snapshot: vi.fn(() => null) })
+        o.onHydrationTerminee?.()
+      })
+      rendreCalepinage(CTX.calepinage.id)
+      return serializeLayout
+    }
+    const etat = (barre) => within(barre).getByTestId('cal-etat-enregistrement')
+
+    it('document enregistré ouvert : aucun bouton, même après un tic de sondage ; un changement le fait venir ; l’enregistrement réussi le retire', async () => {
+      const serializeLayout = ouvrir(SCENE)
+      const barre = await screen.findByTestId('cal-enregistrer-calepinage')
+      await waitFor(() => expect(etat(barre)).toHaveTextContent(/^Enregistré à \d{2}:\d{2}$/))
+      expect(within(barre).queryByRole('button')).toBeNull()
+      await new Promise((r) => { setTimeout(r, 1800) }) // un tic de sondage (1,5 s) : ouvrir sans toucher ne marque rien
+      expect(within(barre).queryByRole('button')).toBeNull()
+      fireEvent.pointerDown(document.body) // ACAL1661 — le geste précède la retouche
+      serializeLayout.mockReturnValue({ ...SCENE, result: { panels: 9 } })
+      await waitFor(() => expect(etat(barre)).toHaveTextContent('Modifications non enregistrées'), { timeout: 5000 })
+      await userEvent.click(within(barre).getByRole('button', { name: 'Enregistrer le calepinage' }))
+      await waitFor(() => expect(etat(barre)).toHaveTextContent(/^Enregistré à \d{2}:\d{2}$/))
+      expect(enregistrer()).toHaveBeenCalledTimes(1)
+      expect(within(barre).queryByRole('button')).toBeNull()
+    })
+
+    it('brouillon local REPRIS : la scène vient du brouillon, pas de la version enregistrée ⇒ le bouton reste, et part après l’enregistrement réussi', async () => {
+      expect(memoriserReprise(window.sessionStorage, { calepinageId: CTX.calepinage.id, utilisateurId: null },
+        { ...SCENE, result: { panels: 9 } })).toBe(true)
+      ouvrir(SCENE)
+      const barre = await screen.findByTestId('cal-enregistrer-calepinage')
+      const bouton = await within(barre).findByRole('button', { name: 'Enregistrer le calepinage' }, { timeout: 10000 })
+      await new Promise((r) => { setTimeout(r, 1800) }) // sans geste, la scène reprise reste « à enregistrer »
+      expect(etat(barre)).toHaveTextContent('Modifications non enregistrées')
+      await waitFor(() => expect(bouton).toBeEnabled())
+      await userEvent.click(bouton)
+      await waitFor(() => expect(etat(barre)).toHaveTextContent(/^Enregistré à \d{2}:\d{2}$/))
+      expect(within(barre).queryByRole('button')).toBeNull()
+    })
   })
 })

@@ -533,7 +533,7 @@ describe('ACAL25 — une seule fonction de surface de pose (module et allée per
     await waitFor(() => {
       expect(screen.getByTestId('cal-ombriere-puissanceWc').value).toBe('620')
     })
-    fireEvent.click(screen.getByRole('button', { name: 'Parking B (OMB-B)' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Parking B' }))
     expect(screen.getByTestId('cal-ombriere-tiltDeg').value).toBe('5')
     fireEvent.change(screen.getByTestId('cal-ombriere-tiltDeg'), { target: { value: '9' } })
     fireEvent.click(screen.getByTestId('cal-ombriere-calculer'))

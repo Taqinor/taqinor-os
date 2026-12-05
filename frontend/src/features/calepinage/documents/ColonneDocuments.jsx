@@ -28,9 +28,11 @@ function Erreurs({ erreurs }) {
 function etatDeLaCarte(carte) {
   if (carte.disponible) return { ton: 'pret', texte: `Prêt · ${String(carte.entree?.format || 'PDF').toUpperCase()}` }
   const manque = carte.entree?.manque?.[0]?.libelle
-  // N2 (lot 11) — indisponible SANS « manque » servi mais avec un motif : la pièce est sans objet pour ce projet (un
-  // pompage n'a pas d'onduleur) ; ce n'est ni « Il manque » ni « Pas encore prête ». Le motif servi est dit sous la carte.
-  if (!manque && carte.motif) return { ton: 'manque', texte: 'Sans objet pour ce projet' }
+  // N2 (lot 11) — « Sans objet » est réservé au schéma d'un POMPAGE (pas d'onduleur) : indisponible sans « manque » servi,
+  // avec son motif. Une simulation PÉRIMÉE est à relancer, pas « sans objet » ; tout autre motif sans manque : « Pas encore
+  // prête ». Le motif servi est dit sous la carte dans les trois cas.
+  if (!manque && carte.motif && carte.code === 'plan_cablage') return { ton: 'manque', texte: 'Sans objet pour ce projet' }
+  if (!manque && /périmée/i.test(carte.motif || '')) return { ton: 'manque', texte: 'Simulation à relancer' }
   return { ton: 'manque', texte: manque ? `Il manque : ${manque}` : 'Pas encore prête' }
 }
 
@@ -49,6 +51,13 @@ function Carte({ carte, choisie, enCours, erreurs, onChoisir, onTelecharger }) {
         <span className="cdoc-pastille" data-ton={etat.ton} data-testid={`cal-docs-pastille-${carte.cle}`}>
           <span className="cdoc-pastille-point" aria-hidden="true" />{etat.texte}
         </span>
+        {carte.livre ? (
+          // ACAL1723 — la carte livre le schéma ; le plan de câblage (modules teintés), même pièce qu'en Expert, reste à côté.
+          <button type="button" className="cdoc-carte-lien" disabled={!disponible || enCours}
+            data-testid={`cal-docs-plan-cablage-${carte.cle}`} onClick={() => onTelecharger({ ...carte, livre: undefined })}>
+            Plan de câblage
+          </button>
+        ) : null}
         {!disponible && carte.motif ? (
           <p className="cdoc-carte-motif" data-testid={`cal-docs-motif-${carte.cle}`}>{carte.motif}</p>
         ) : null}
@@ -69,7 +78,7 @@ function Carte({ carte, choisie, enCours, erreurs, onChoisir, onTelecharger }) {
 }
 
 export default function ColonneDocuments({
-  cartes, enregistreLe = null, enCoursDe, erreursDe, onTelecharger, onApercu, chargerHtml = null,
+  cartes, enregistreLe = null, enCoursDe, erreursDe, onTelecharger, onApercu, chargerHtml = null, chargerPdf = null,
 }) {
   const heure = enregistreLe ? formaterHeureBrouillon(enregistreLe) : ''
   const peutDevis = usePeutGenererDevis() // D-ACAL-106 — le Technicien n'a ni devis ni prix : la note ne les promet pas
@@ -100,7 +109,7 @@ export default function ColonneDocuments({
       ) : (
         <div className="cdoc-docs-corps">
           <ApercuDocument key={choisie.cle} carte={choisie} enCours={enCoursDe(choisie)} onApercu={onApercu}
-            onTelecharger={onTelecharger} chargerHtml={chargerHtml} note={note} />
+            onTelecharger={onTelecharger} chargerHtml={chargerHtml} chargerPdf={chargerPdf} note={note} />
           <div className="cdoc-cartes">
             {cartes.map((carte) => (
               <Carte key={carte.cle} carte={carte} choisie={carte.cle === choisie.cle} enCours={enCoursDe(carte)}

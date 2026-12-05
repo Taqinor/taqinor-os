@@ -1,4 +1,4 @@
-import { createContext, useContext } from 'react'
+import { createContext, useContext, useState } from 'react'
 import { ChevronRight, Info } from 'lucide-react'
 import calepinageApi from '../../../api/calepinageApi'
 import useResource from '../../../hooks/useResource'
@@ -202,7 +202,11 @@ const libelleBouton = (controle, etape) => {
   return etape ? `Régler dans ${etape}` : 'Régler'
 }
 
+/* ACAL1725 — au-delà de ce nombre de signes le détail est coupé à deux lignes et se déplie. */
+const DETAIL_LONG = 90
+
 function Ligne({ controle, onRegler }) {
+  const [deplie, setDeplie] = useState(false)
   const cible = cibleDuReglage(controle) // T4-U4-007 — la cible du point servi
   const aRegler = (controle.etat === 'a_regler' || controle.etat === 'bloquant') && Boolean(cible?.onglet)
   const etape = libelleEtape(cible)
@@ -211,7 +215,19 @@ function Ligne({ controle, onRegler }) {
       <Pastille etat={controle.etat} />
       <span className="cdoc-ligne-texte">
         <span className="cdoc-ligne-titre">{controle.libelle}</span>
-        {controle.valeur_texte ? <span className="cdoc-ligne-detail">{valeurAffichee(controle)}</span> : null}
+        {controle.valeur_texte ? (
+          <span className="cdoc-ligne-detail" data-ouvert={deplie ? 'oui' : 'non'}>{valeurAffichee(controle)}</span>
+        ) : null}
+        {controle.valeur_texte && valeurAffichee(controle).length > DETAIL_LONG ? (
+          <button type="button" className="cdoc-ligne-plus" aria-expanded={deplie}
+            data-testid={`cal-pret-plus-${controle.code}`} onClick={() => setDeplie((v) => !v)}>
+            {deplie ? 'Réduire' : 'Tout voir'}
+          </button>
+        ) : null}
+        {/* ACAL1971 — un obstacle précis est visé : la ligne dit le geste (« Sélectionnez l'obstacle … »), servi. */}
+        {aRegler && cible?.champ && controle.geste ? (
+          <span className="cdoc-ligne-geste" data-testid={`cal-pret-geste-${controle.code}`}>{controle.geste}</span>
+        ) : null}
       </span>
       <Pourquoi controle={controle} />
       {aRegler && (

@@ -7,7 +7,7 @@ import { anneauPosableParArete } from '../../lib/estimatorBrainV7';
 import { cotesDePavage } from '../../lib/roofPro2';
 import type { LngLat } from '../../lib/roof';
 import { STATUT_PAN_TROP_PETIT, statutSurfaceTropPetite } from './statutPanVide';
-import { causeDuPanVide, contourPanENU, mesurerPanVide, retraitApplique } from './motifPanVide';
+import { autreSensDe, causeDuPanVide, contourPanENU, mesurerPanVide, retraitApplique } from './motifPanVide';
 
 const MODULE = cotesDePavage(undefined);
 const LAT = 33.57;
@@ -60,6 +60,32 @@ describe('ACAL1966 — pan vide, anneau posable et retraits d\'arête', () => {
     const m = causeDuPanVide(mesurerPanVide(pack, grille, retraitApplique(undefined, 0.8), MODULE, null, [[0, 0], [3, 0], [3, 1.5], [0, 1.5]]));
     expect(m.message).toBe('Aucun module : aucun anneau posable — le retrait de rive (0,80 m de chaque côté) ne laisse aucune surface sur ce pan de 1,50 m de large');
     expect(m.mesures).toMatchObject({ retraitM: 0.8, largeurPanM: 1.5, largeurUtileM: 0 });
+  });
+});
+
+// Lot 13 (seuil) — le sens de pose est choisi AVANT le seuil : quand le seuil vide le sens retenu alors que l'AUTRE
+// sens pose encore des panneaux sous ce même seuil, la cause le dit (le choix automatique du sens ne change pas).
+describe('Lot 13 — pan vidé par le seuil : la cause dit ce que l’autre sens poserait', () => {
+  const pack = packConfig(rect(10, 7), LAT, { family: 'south', tiltDeg: 13 });
+  const sousSeuil = (grille: typeof pack.portrait, autre: ReturnType<typeof autreSensDe>) => causeDuPanVide(
+    mesurerPanVide(pack, grille, null, MODULE, { ecartes: grille.panels.map((_, i) => i), seuilApplique: 0.98 }), () => autre);
+
+  it('portrait vidé, paysage en pose 5 sous ce seuil ⇒ « en paysage, 5 panneaux tiennent sous ce seuil »', () => {
+    const autre = autreSensDe(pack, pack.portrait, (g) => (g === pack.landscape ? 5 : 0));
+    expect(autre).toEqual({ sens: 'landscape', n: 5 });
+    const m = sousSeuil(pack.portrait, autre);
+    expect(m.code).toBe('seuil_acces_solaire');
+    expect(m.message).toBe(`Aucun module : le seuil d'accès solaire de 98 % a écarté les ${pack.portrait.panels.length} emplacements — en paysage, 5 panneaux tiennent sous ce seuil`);
+  });
+
+  it('paysage vidé, portrait en pose 1 ⇒ singulier ; l’autre sens vidé aussi ⇒ phrase d’avant', () => {
+    expect(sousSeuil(pack.landscape, autreSensDe(pack, pack.landscape, () => 1)).message).toMatch(/— en portrait, 1 panneau tient sous ce seuil$/);
+    expect(sousSeuil(pack.portrait, autreSensDe(pack, pack.portrait, () => 0)).message)
+      .toBe(`Aucun module : le seuil d'accès solaire de 98 % a écarté les ${pack.portrait.panels.length} emplacements`);
+  });
+
+  it('pose mixte (ni portrait ni paysage) : aucun autre sens annoncé', () => {
+    expect(autreSensDe(pack, { ...pack.portrait }, () => 9)).toBeUndefined();
   });
 });
 

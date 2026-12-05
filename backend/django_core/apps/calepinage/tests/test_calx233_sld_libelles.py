@@ -361,3 +361,27 @@ class CartoucheClientDuLeadTest(SimpleTestCase):
 
         self.assertEqual(
             cartouche_du_calepinage(self._calepinage())['client'], '')
+
+
+class TitreDeBlocLongTest(SimpleTestCase):
+    """Un titre de bloc trop long n'est jamais coupé au milieu d'un mot."""
+
+    def test_un_titre_court_reste_sur_une_ligne(self):
+        from core.electrique.schema import _lignes_titre
+        self.assertEqual(_lignes_titre('Onduleur'), ('Onduleur',))
+
+    def test_un_modele_long_passe_sur_deux_lignes_sans_etre_coupe(self):
+        from core.electrique.schema import _lignes_titre
+        lignes = _lignes_titre('Jinko Tiger Neo JKM575N-72HL4-BDV')
+        self.assertEqual(lignes, ('Jinko Tiger Neo', 'JKM575N-72HL4-BDV'))
+
+    def test_un_reste_trop_long_finit_par_une_ellipse_au_mot_entier(self):
+        from core.electrique.schema import _lignes_titre
+        lignes = _lignes_titre('Module bifacial Jinko Tiger Neo type N '
+                               'monocristallin 575 Wc')
+        self.assertTrue(lignes[1].endswith('…'))
+        self.assertLessEqual(len(lignes[1]), 22)
+
+    def test_un_mot_unique_trop_long_garde_l_ellipse(self):
+        from core.electrique.schema import _lignes_titre
+        self.assertEqual(_lignes_titre('A' * 30), ('A' * 21 + '…',))

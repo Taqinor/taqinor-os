@@ -417,10 +417,42 @@ def _cote_verticale_hors_des_numeros(trace, lx, ly, numeros):
     return trace, lx
 
 
+def _valeur_courte_dans_le_contour(trace, cote, a, b, demi):
+    """ACAL1935 — une cote plus courte que son texte (``2 × demi`` mm) ne centre plus sa valeur sur son segment : le
+    trait de rive (au bout ``b``) la traversait. La valeur se pose contre la rive, du côté du dessin (jamais
+    de l'autre côté : la marge est trop étroite), et ``(trace, centre)`` rend son nouveau centre."""
+    horizontal = cote in 'EO'
+    axe = 0 if horizontal else 1
+    if abs(a[axe] - b[axe]) >= 2.0 * demi:
+        return trace, (a[axe] + b[axe]) / 2.0
+    milieu_cadre = (CADRE_DESSIN_MM[axe] + CADRE_DESSIN_MM[axe + 2]) / 2.0
+    sens = 1.0 if milieu_cadre >= b[axe] else -1.0
+    centre = b[axe] + sens * (demi + 1.0)
+    texte = re.search(r'<text x="([^"]*)" y="([^"]*)"', trace)
+    if horizontal:
+        nouveau = '<text x="%s" y="%s"' % (_n(centre), texte.group(2))
+    else:
+        nouveau = '<text x="%s" y="%s"' % (texte.group(1), _n(centre))
+        trace = re.sub(r'rotate\(-90 ([^ ]*) [^)]*\)',
+                       lambda m: 'rotate(-90 %s %s)' % (m.group(1), _n(centre)), trace, 1)
+    return trace.replace(texte.group(0), nouveau, 1), centre
+
+
+def _boites_des_textes(trace):
+    """Les boîtes des textes d'une cote (valeur centrée ; tournée de −90° pour une cote nord / sud)."""
+    boites = []
+    for m in re.finditer(r'<text x="([^"]*)" y="([^"]*)"([^>]*)>([^<]*)</text>', trace):
+        x, y, long = float(m.group(1)), float(m.group(2)), 0.6 * 3.2 * len(m.group(4))
+        boites.append((x - 3.2, y - long / 2.0, x, y + long / 2.0) if 'rotate(-90' in m.group(3)
+                      else (x - long / 2.0, y - 3.2, x + long / 2.0, y))
+    return boites
+
+
 def _cotes_dessinees(distances, zones, vers_feuille, numeros=()):
     """Les cotes de rive (lettre + valeur) et les cotes d'emprise des zones. ``numeros`` : les boîtes des numéros de
     module, que ni la valeur d'une cote est/ouest ni sa lettre ne recouvrent."""
     morceaux = []
+    posees = []  # ACAL1935 — les boîtes des valeurs et lettres de cote déjà posées : des obstacles pour la suivante
     for cote, mesure in distances.items():
         (x0, y0), (x1, y1) = mesure['depart'], mesure['arrivee']
         trace = (_cote_horizontale(x0, x1, y0, vers_feuille) if cote in 'EO'
@@ -435,8 +467,9 @@ def _cotes_dessinees(distances, zones, vers_feuille, numeros=()):
         # caractère) : une cote courte n'a plus sa valeur sous la lettre E / O, ni sa lettre N / S sur la valeur.
         a, b = vers_feuille((x0, y0)), vers_feuille((x1, y1))
         demi = 0.6 * 3.2 * len(texte_de_longueur(abs((x1 - x0) if cote in 'EO' else (y1 - y0)))) / 2.0
+        trace, centre_valeur = _valeur_courte_dans_le_contour(trace, cote, a, b, demi)
         if cote in 'EO':
-            milieu = (a[0] + b[0]) / 2.0
+            milieu = centre_valeur
             # Les deux lettres E et O se posent À DROITE de leur valeur : le bord gauche de la feuille est
             # déjà pris par les cotes verticales tournées.
             lx = max(lx, milieu + demi + 1.0) if dx >= 0 else milieu + demi + 1.0
@@ -446,14 +479,16 @@ def _cotes_dessinees(distances, zones, vers_feuille, numeros=()):
             if lx + largeur_lettre > CADRE_DESSIN_MM[2]:
                 lx = milieu - demi - 1.0 - largeur_lettre
         else:
-            milieu = (a[1] + b[1]) / 2.0
+            milieu = centre_valeur
             ly = min(ly, milieu - demi - 1.0) if dy < 0 else max(ly, milieu + demi + 1.0 + 3.2)
         lx = min(max(lx, 1.0), FORMAT_A4_MM[0] - 4.0)
         ly = min(max(ly, 4.0), FORMAT_A4_MM[1] - 1.0)
-        if cote in 'EO' and numeros:
-            trace, lx, ly = _cote_hors_des_numeros(trace, lx, ly, milieu, demi, numeros)
-        elif numeros:
-            trace, lx = _cote_verticale_hors_des_numeros(trace, lx, ly, numeros)
+        obstacles = list(numeros) + posees
+        if cote in 'EO' and obstacles:
+            trace, lx, ly = _cote_hors_des_numeros(trace, lx, ly, milieu, demi, obstacles)
+        elif obstacles:
+            trace, lx = _cote_verticale_hors_des_numeros(trace, lx, ly, obstacles)
+        posees += [b for b in _boites_des_textes(trace)] + [_boite_de_texte(lx, ly, 3.2, 1)]
         morceaux.append('<g data-cote="%s">%s<text x="%s" y="%s" '
                         'font-size="3.2" font-weight="bold" fill="%s">%s'
                         '</text></g>' % (cote, trace, _n(lx), _n(ly), NOIR, cote))

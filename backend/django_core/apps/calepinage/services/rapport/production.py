@@ -35,6 +35,7 @@ from decimal import Decimal
 from html import escape
 
 from . import nombre_tel_que_servi
+from ..documents.libelles_document import libelle
 from .champs_lisibles import motif_lisible
 
 __all__ = ['CSS_SECTION', 'MENTION_QUANTILES_ANNUELS', 'MOTIF_PAR_DEFAUT',
@@ -64,31 +65,33 @@ def mention_borne_haute(total):
     return str(total.get('mention') or '')
 
 
-def texte_non_publie(total, cle):
+def texte_non_publie(total, cle, langue='fr'):
     """« non publié — <motif> » à la place de ``cle`` (PR, P75, P90, P95)
     sur un résultat incomplet ; ``None`` sinon (la valeur s'imprime comme
     avant). Jamais 100 %, jamais 0 : sur un résultat incomplet, la valeur
-    n'est jamais imprimée."""
+    n'est jamais imprimée. ``langue`` traduit « non publié » et le motif par
+    défaut ; le motif SERVI par le moteur reste dans sa langue."""
     if not _resultat_incomplet(total):
         return None
     # ACAL1928 — imprimé en mots : « Pertes non renseignées (salissure, LID
     # (première exposition)…) », jamais les codes de poste ni un chemin pointé.
-    motif = motif_lisible(total.get('%s_motif' % cle) or MOTIF_PAR_DEFAUT)
-    return 'non publié — %s' % motif
+    motif = motif_lisible(total.get('%s_motif' % cle) or libelle(
+        'prod_resultat_incomplet', langue))
+    return '%s — %s' % (libelle('prod_non_publie', langue), motif)
 
 
-def _valeur_ou_non_publie(total, cle):
-    texte = texte_non_publie(total, cle)
+def _valeur_ou_non_publie(total, cle, langue='fr'):
+    texte = texte_non_publie(total, cle, langue)
     if texte is not None:
         return '<span class="non-publie">%s</span>' % escape(texte)
-    return nombre_tel_que_servi(total.get(cle))
+    return nombre_tel_que_servi(total.get(cle), langue)
 
 
-def _p50_et_mention(total, cle='p50_kwh'):
+def _p50_et_mention(total, cle='p50_kwh', langue='fr'):
     """La valeur ``cle`` servie et, sur un résultat incomplet, la mention
     « borne haute » (ACAL1701 : le productible spécifique est le P50 divisé
     par les kWc — la même borne haute, jamais imprimée comme une mesure)."""
-    p50 = nombre_tel_que_servi(total.get(cle))
+    p50 = nombre_tel_que_servi(total.get(cle), langue)
     mention = mention_borne_haute(total)
     if not mention:
         return p50
@@ -116,37 +119,36 @@ MENTION_QUANTILES_ANNUELS = (
 #: incertitude.json``, CALX144) — trois origines seulement, aucune quatrième
 #: inventée.
 _NATURE_SOURCE = {
-    'pvgis': 'mesurée sur la série météo',
-    'societe': 'hypothèse saisie par la société',
-    'texte': 'publication citée',
+    'pvgis': 'prod_nature_pvgis',
+    'societe': 'prod_nature_societe',
+    'texte': 'prod_nature_texte',
 }
 
-_LIBELLE_MOIS = {
-    1: 'Janvier', 2: 'Février', 3: 'Mars', 4: 'Avril', 5: 'Mai', 6: 'Juin',
-    7: 'Juillet', 8: 'Août', 9: 'Septembre', 10: 'Octobre', 11: 'Novembre',
-    12: 'Décembre',
-}
+_NUMEROS_DE_MOIS = frozenset(range(1, 13))
 
 
-def _ligne(libelle_, valeur):
-    return '<tr><th>%s</th><td>%s</td></tr>' % (escape(str(libelle_)), valeur)
+def _ligne(code, valeur, langue='fr'):
+    return '<tr><th>%s</th><td>%s</td></tr>' % (
+        escape(libelle(code, langue)), valeur)
 
 
-def _mois_libelle(mois):
-    if mois in _LIBELLE_MOIS:
-        return _LIBELLE_MOIS[mois]
-    return nombre_tel_que_servi(mois)
+def _mois_libelle(mois, langue='fr'):
+    if mois in _NUMEROS_DE_MOIS:
+        return libelle('mois_%d' % mois, langue)
+    return nombre_tel_que_servi(mois, langue)
 
 
-def _bloc_totaux(total):
+def _bloc_totaux(total, langue='fr'):
     lignes = [
         # ACAL50 — la mention « borne haute » SOUS le P50 ; le PR d'un
         # résultat incomplet est « non publié — <motif> ».
-        _ligne('Production annuelle P50 (kWh)', _p50_et_mention(total)),
-        _ligne('Ratio de performance (PR)',
-               _valeur_ou_non_publie(total, 'performance_ratio')),
-        _ligne('Productible spécifique (kWh/kWc)',
-               _p50_et_mention(total, 'specific_yield_kwh_kwc')),
+        _ligne('prod_p50_annuel', _p50_et_mention(total, langue=langue),
+               langue),
+        _ligne('syn_pr',
+               _valeur_ou_non_publie(total, 'performance_ratio', langue),
+               langue),
+        _ligne('prod_specifique', _p50_et_mention(
+            total, 'specific_yield_kwh_kwc', langue), langue),
     ]
     return '<table class="production-totaux generique">%s</table>' % \
         ''.join(lignes)
@@ -160,7 +162,8 @@ def _par_mois(blocs, cle):
     return {e.get('mois'): e.get(cle) for e in blocs if isinstance(e, dict)}
 
 
-def _table_mensuelle(mensuel, irradiation=None, bilan=None, ghi=None):
+def _table_mensuelle(mensuel, irradiation=None, bilan=None, ghi=None,
+                     langue='fr'):
     """ACAL452 — ``irradiation`` : ``production.irradiation_mensuelle``
     (liste ``{mois, irradiation_plan_kwh_m2}``) ou ``None`` : sans elle la
     colonne est omise. ACAL708 — ``bilan`` (``production.bilan_mensuel`` :
@@ -169,61 +172,62 @@ def _table_mensuelle(mensuel, irradiation=None, bilan=None, ghi=None):
     leurs colonnes ; un bloc absent omet sa colonne, une valeur ``null``
     imprime « — ». Les valeurs sont imprimées telles que servies."""
     par_mois = _par_mois(irradiation, 'irradiation_plan_kwh_m2')
-    colonnes = [('Production P50 (kWh)', {m.get('mois'): m.get('p50_kwh')
-                                          for m in mensuel})]
+    colonnes = [('prod_p50_mensuel', {m.get('mois'): m.get('p50_kwh')
+                                      for m in mensuel})]
     if par_mois is not None:
-        colonnes.append(('Irradiation dans le plan (kWh/m²)', par_mois))
+        colonnes.append(('prod_irradiation_plan', par_mois))
     for titre, blocs, cle in (
-            ('Irradiation horizontale (kWh/m²)', ghi, 'ghi_kwh_m2'),
-            ('Température ambiante (°C)', bilan, 'temperature_ambiante_c'),
-            ('PR', bilan, 'pr')):
+            ('prod_irradiation_horizontale', ghi, 'ghi_kwh_m2'),
+            ('prod_temperature', bilan, 'temperature_ambiante_c'),
+            ('prod_pr', bilan, 'pr')):
         valeurs = _par_mois(blocs, cle)
         if valeurs is not None:
             colonnes.append((titre, valeurs))
     lignes = ''.join(
         '<tr><td>%s</td>%s</tr>'
-        % (escape(_mois_libelle(m.get('mois'))),
+        % (escape(_mois_libelle(m.get('mois'), langue)),
            ''.join('<td class="valeur">%s</td>'
-                   % nombre_tel_que_servi(valeurs.get(m.get('mois')))
+                   % nombre_tel_que_servi(valeurs.get(m.get('mois')), langue)
                    for _, valeurs in colonnes))
         for m in mensuel)
-    entete = '<th>Mois</th>' + ''.join(
-        '<th>%s</th>' % escape(titre) for titre, _ in colonnes)
+    entete = '<th>%s</th>' % libelle('prod_mois', langue) + ''.join(
+        '<th>%s</th>' % escape(libelle(titre, langue))
+        for titre, _ in colonnes)
     table = ('<table class="production-mensuelle generique"><tr>%s</tr>%s'
              '</table>' % (entete, lignes))
     if par_mois is None:
-        table += ('<p class="note">Irradiation mensuelle non publiée par '
-                  'cette simulation : relancez-la.</p>')
+        table += '<p class="note">%s</p>' % libelle(
+            'prod_irradiation_absente', langue)
     return table
 
 
-def _table_par_pan(par_pan):
+def _table_par_pan(par_pan, langue='fr'):
     lignes = ''.join(
         '<tr><td>%s</td><td class="valeur">%s</td>'
         '<td class="valeur">%s</td><td class="valeur">%s</td>'
         '<td class="valeur">%s</td><td class="valeur">%s</td></tr>'
         % (escape(str(p.get('pan') or '')),
-           nombre_tel_que_servi(p.get('modules')),
-           nombre_tel_que_servi(p.get('kwc')),
-           nombre_tel_que_servi(p.get('p50_kwh')),
-           nombre_tel_que_servi(p.get('performance_ratio')),
-           nombre_tel_que_servi(p.get('specific_yield_kwh_kwc')))
+           nombre_tel_que_servi(p.get('modules'), langue),
+           nombre_tel_que_servi(p.get('kwc'), langue),
+           nombre_tel_que_servi(p.get('p50_kwh'), langue),
+           nombre_tel_que_servi(p.get('performance_ratio'), langue),
+           nombre_tel_que_servi(p.get('specific_yield_kwh_kwc'), langue))
         for p in par_pan)
-    entete = ('<th>Pan</th><th>Modules</th><th>Puissance (kWc)</th>'
-              '<th>Production P50 (kWh)</th><th>PR</th>'
-              '<th>Productible spécifique (kWh/kWc)</th>')
+    entete = ''.join('<th>%s</th>' % libelle(code, langue) for code in (
+        'prod_pan', 'prod_modules', 'prod_puissance', 'prod_p50_mensuel',
+        'prod_pr', 'prod_specifique'))
     return ('<table class="production-par-pan generique"><tr>%s</tr>%s'
             '</table>' % (entete, lignes))
 
 
-def _table_pluriannuelle(projection, duree):
+def _table_pluriannuelle(projection, duree, langue='fr'):
     """ACAL694 — « Production année par année » : ``production.projection``
     et ``production.duree_de_vie`` TELS QUE SERVIS (aucune arithmétique, aucun
     verdict « garantie tenue »). Un ``motif_omission`` servi remplace la
     table ; sans table ni motif, rien n'est imprimé."""
     duree = duree if isinstance(duree, dict) else {}
     motif = duree.get('motif_omission')
-    titre = '<h3>Production année par année</h3>'
+    titre = '<h3>%s</h3>' % libelle('prod_annee_par_annee', langue)
     if motif:
         return '%s<p class="note">%s</p>' % (titre, escape(motif_lisible(motif)))
     lignes = [p for p in projection or () if isinstance(p, dict)]
@@ -239,15 +243,15 @@ def _table_pluriannuelle(projection, duree):
         servi = par_annee.get(annee) if annee in par_annee else None
         corps += ('<tr><td>%s</td><td class="valeur">%s</td>'
                   '<td class="valeur">%s</td><td class="valeur">%s</td></tr>'
-                  % (nombre_tel_que_servi(annee),
-                     nombre_tel_que_servi(ligne.get('p50_kwh')),
-                     nombre_tel_que_servi(ligne.get('facteur')),
-                     nombre_tel_que_servi(servi)))
-    entete = ('<th>Année</th><th>Production P50 (kWh)</th><th>Facteur</th>'
-              '<th>Garantie du fabricant (%)</th>')
+                  % (nombre_tel_que_servi(annee, langue),
+                     nombre_tel_que_servi(ligne.get('p50_kwh'), langue),
+                     nombre_tel_que_servi(ligne.get('facteur'), langue),
+                     nombre_tel_que_servi(servi, langue)))
+    entete = ''.join('<th>%s</th>' % libelle(code, langue) for code in (
+        'prod_annee', 'prod_p50_mensuel', 'prod_facteur', 'prod_garantie'))
     return ('%s<table class="production-pluriannuelle generique"><tr>%s</tr>'
-            "%s</table><p class=\"note\">L'année est un rang, pas un "
-            "millésime.</p>" % (titre, entete, corps))
+            '%s</table><p class="note">%s</p>' % (
+                titre, entete, corps, libelle('prod_annee_rang', langue)))
 
 
 def _composante_variabilite(incertitude):
@@ -258,47 +262,53 @@ def _composante_variabilite(incertitude):
     return None
 
 
-def _nature_variabilite(composante):
+def _nature_variabilite(composante, langue='fr'):
+    absente = libelle('prod_source_absente', langue)
     if not composante:
-        return escape('source non renseignée')
+        return escape(absente)
     source = composante.get('source')
-    nature = _NATURE_SOURCE.get(source, escape(str(source)) if source
-                                else 'source non renseignée')
+    nature = (libelle(_NATURE_SOURCE[source], langue)
+              if source in _NATURE_SOURCE
+              else escape(str(source)) if source else absente)
     annees = composante.get('annees')
     if annees is not None:
-        return escape('%s (%s années)' % (nature, nombre_tel_que_servi(
-            annees)))
+        return escape('%s (%s %s)' % (nature, nombre_tel_que_servi(
+            annees, langue), libelle('prod_annees', langue)))
     return escape(nature)
 
 
-def _variabilite_en_pourcent(fraction):
+def _variabilite_en_pourcent(fraction, langue='fr'):
     """R3-18 (Q3) — la fraction servie (0,0753) imprimée en pourcentage
     lisible (7,53 %) : un décalage EXACT de la virgule (``Decimal``), jamais
     un arrondi ni un flottant ``* 100`` ; la fraction non numérique reste
     imprimée telle que servie."""
     if isinstance(fraction, bool) or not isinstance(
             fraction, (int, float)):
-        return nombre_tel_que_servi(fraction)
+        return nombre_tel_que_servi(fraction, langue)
     pourcent = format(Decimal(repr(float(fraction))).scaleb(2).normalize(),
                       'f')
-    return '%s %%' % nombre_tel_que_servi(float(pourcent))
+    return '%s %%' % nombre_tel_que_servi(float(pourcent), langue)
 
 
-def _bloc_quantiles(total, incertitude):
+def _bloc_quantiles(total, incertitude, langue='fr'):
     composante = _composante_variabilite(incertitude)
     variabilite = '%s <span class="detail">%s</span>' % (
-        _variabilite_en_pourcent(total.get('annual_variability')),
-        _nature_variabilite(composante))
+        _variabilite_en_pourcent(total.get('annual_variability'), langue),
+        _nature_variabilite(composante, langue))
     lignes = [
-        _ligne('P50 (kWh)', _p50_et_mention(total)),
-        _ligne('P75 (kWh)', _valeur_ou_non_publie(total, 'p75_kwh')),
-        _ligne('P90 (kWh)', _valeur_ou_non_publie(total, 'p90_kwh')),
-        _ligne('P95 (kWh)', _valeur_ou_non_publie(total, 'p95_kwh')),
-        _ligne('Variabilité interannuelle', variabilite),
+        _ligne('prod_p50', _p50_et_mention(total, langue=langue), langue),
+        _ligne('prod_p75', _valeur_ou_non_publie(total, 'p75_kwh', langue),
+               langue),
+        _ligne('prod_p90', _valeur_ou_non_publie(total, 'p90_kwh', langue),
+               langue),
+        _ligne('prod_p95', _valeur_ou_non_publie(total, 'p95_kwh', langue),
+               langue),
+        _ligne('prod_variabilite', variabilite, langue),
     ]
     return ('<table class="production-quantiles generique">%s</table>'
             '<p class="note">%s</p>'
-            % (''.join(lignes), escape(MENTION_QUANTILES_ANNUELS)))
+            % (''.join(lignes),
+               escape(libelle('prod_quantiles_annuels', langue))))
 
 
 def _signe(pct):
@@ -312,7 +322,12 @@ def _meme_chiffre(devis_kwh, p50_kwh):
             and round(devis_kwh) == round(p50_kwh))
 
 
-def _bloc_ecart_devis(ecart, total):
+def _ligne_devis(texte, valeur):
+    """Une ligne dont le libellé porte déjà la référence du devis."""
+    return '<tr><th>%s</th><td>%s</td></tr>' % (escape(texte), valeur)
+
+
+def _bloc_ecart_devis(ecart, total, langue='fr'):
     """ACAL104 + ACAL1755 (D-ACAL-86, D-ACAL-96) — la production du DEVIS et
     celle de la SIMULATION DE LA POSE, LUES dans ``resultat.ecart_devis``
     (mêmes valeurs que ``GET resultat/``). Égales au kWh près : UN seul
@@ -323,21 +338,21 @@ def _bloc_ecart_devis(ecart, total):
         return ''
     reference = ecart.get('reference') or ''
     devis_kwh, p50_kwh = ecart.get('production_devis_kwh'), ecart.get('p50_calepinage_kwh')
-    simulation = _p50_et_mention(dict(total or {}, p50_kwh=p50_kwh))
+    simulation = _p50_et_mention(dict(total or {}, p50_kwh=p50_kwh),
+                                 langue=langue)
     if _meme_chiffre(devis_kwh, p50_kwh):
         return ('<table class="production-ecart-devis generique">%s</table>'
-                % _ligne('Production — devis %s et simulation de la pose (kWh/an)'
-                         % reference, simulation))
+                % _ligne_devis(libelle('prod_devis_et_simulation', langue)
+                               % reference, simulation))
     pct = ecart.get('ecart_pct')
-    texte_pct = ('%s%s %%' % (_signe(pct), nombre_tel_que_servi(pct))
+    texte_pct = ('%s%s %%' % (_signe(pct), nombre_tel_que_servi(pct, langue))
                  if isinstance(pct, (int, float)) else
-                 nombre_tel_que_servi(pct))
+                 nombre_tel_que_servi(pct, langue))
     lignes = [
-        _ligne('Production retenue par le devis %s, déjà remise au client (kWh/an)'
-               % reference, nombre_tel_que_servi(devis_kwh)),
-        _ligne('Production simulée de la pose, le chiffre le plus réaliste (kWh/an)',
-               simulation),
-        _ligne('Écart simulation / devis', escape(texte_pct)),
+        _ligne_devis(libelle('prod_devis_remis', langue) % reference,
+                     nombre_tel_que_servi(devis_kwh, langue)),
+        _ligne('prod_simulee', simulation, langue),
+        _ligne('prod_ecart_devis', escape(texte_pct), langue),
     ]
     return ('<table class="production-ecart-devis generique">%s</table>'
             '<p class="note">%s</p>'
@@ -347,6 +362,7 @@ def _bloc_ecart_devis(ecart, total):
 def html_de_section(contexte):
     """Le corps de la section ``production`` (le titre est posé par
     l'assembleur)."""
+    langue = contexte.get('langue') or 'fr'
     resultat = contexte.get('resultat') or {}
     production = resultat.get('production') or {}
     total = production.get('total') or {}
@@ -356,20 +372,21 @@ def html_de_section(contexte):
         p, dict)]
     incertitude = resultat.get('incertitude') or {}
 
-    blocs = [_bloc_totaux(total)]
+    blocs = [_bloc_totaux(total, langue)]
     if mensuel:
         gain = production.get('gain_inclinaison')
         blocs.append(_table_mensuelle(
             mensuel, production.get('irradiation_mensuelle'),
             production.get('bilan_mensuel'),
             (gain or {}).get('ghi_mensuel')
-            if isinstance(gain, dict) else None))
+            if isinstance(gain, dict) else None, langue))
     if par_pan:
-        blocs.append(_table_par_pan(par_pan))
-    blocs.append(_bloc_quantiles(total, incertitude))
+        blocs.append(_table_par_pan(par_pan, langue))
+    blocs.append(_bloc_quantiles(total, incertitude, langue))
     # ACAL104 — l'écart devis / étude, seulement quand il est servi.
-    blocs.append(_bloc_ecart_devis(resultat.get('ecart_devis'), total))
+    blocs.append(_bloc_ecart_devis(resultat.get('ecart_devis'), total,
+                                   langue))
     # ACAL694 — le tableau pluriannuel, en fin de section.
     blocs.append(_table_pluriannuelle(production.get('projection'),
-                                      production.get('duree_de_vie')))
+                                      production.get('duree_de_vie'), langue))
     return ''.join(blocs)

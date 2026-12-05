@@ -79,6 +79,9 @@ export function obstructionsDesObstacles(origine, obstacles) {
     .filter(Boolean)
 }
 
+/** Le nom d'un objet d'environnement sans libellé saisi : son vrai genre (mêmes mots que l'atelier, `environment.ts`). */
+const LIBELLE_GENRE_ENVIRONNEMENT = { arbre: 'Arbre', batiment: 'Bâtiment voisin', poteau: 'Poteau', ligne: 'Haie ou mur' }
+
 /**
  * Les objets d'ENVIRONNEMENT (CAL67, arbres/bâtiments voisins) convertis en
  * azimut/hauteur angulaire, RÉFÉRENCÉS AU SOL : leur hauteur EFFECTIVE au-dessus du
@@ -94,7 +97,7 @@ export function obstructionsDeLEnvironnement(origine, environment, roofHeightM =
       if (effectif <= 0) return null
       const pos = azimutHauteur(origine.lng, origine.lat, o.centerLng, o.centerLat, effectif)
       if (!pos) return null
-      return { ...pos, label: o.label || (o.kind === 'arbre' ? 'Arbre' : 'Bâtiment') }
+      return { ...pos, label: o.label || LIBELLE_GENRE_ENVIRONNEMENT[o.kind] || 'Bâtiment voisin' }
     })
     .filter(Boolean)
 }

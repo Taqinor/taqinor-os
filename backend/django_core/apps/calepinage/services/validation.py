@@ -149,6 +149,33 @@ MOTIF_OMISES_VS_PVGIS = (
 MOTIF_SANS_ECART = (
     "Aucune simulation lancée : aucun écart n'a été mesuré contre PVcalc.")
 
+MOTIF_SERIE_DEPOSEE = (
+    "Écart non mesuré : la série météo a été déposée, PVGIS n'a pas calculé "
+    'la même installation.')
+MOTIF_PLUSIEURS_ORIENTATIONS = (
+    "Écart non mesuré : l'installation compte plusieurs orientations, PVcalc "
+    "n'en décrit qu'une.")
+MOTIF_DELAI_ATTEINT = (
+    "Écart non mesuré : le délai de la simulation était atteint avant la "
+    'réponse de PVcalc.')
+MOTIF_PVGIS_SANS_REPONSE = (
+    "Écart non mesuré : PVcalc n'a pas répondu, ou une donnée de la demande "
+    'manque.')
+
+
+def motif_sans_comparaison(fichier, orientations_identiques, echeance):
+    """Le motif en clair de CETTE absence de réponse PVcalc (une cause chacun)."""
+    if fichier is not None:
+        return MOTIF_SERIE_DEPOSEE
+    if not orientations_identiques:
+        return MOTIF_PLUSIEURS_ORIENTATIONS
+    from .meteo_comparee import RESTE_MINIMUM_S
+
+    if echeance is not None and echeance - time.monotonic() < RESTE_MINIMUM_S:
+        return MOTIF_DELAI_ATTEINT
+    return MOTIF_PVGIS_SANS_REPONSE
+
+
 MOTIF_SANS_TOLERANCE = (
     " Aucune tolérance d'écart n'est saisie pour cette société "
     '(« {champ} ») : l\'écart est publié SANS VERDICT. Un seuil codé en dur '
@@ -188,7 +215,7 @@ __all__ = [
     'CLE_VALIDATION', 'CLE_TOLERANCE', 'CHAMP_TOLERANCE',
     'VERDICT_DANS_LA_TOLERANCE', 'VERDICT_HORS_TOLERANCE',
     'CLES_VALIDATION', 'DECIMALES_ECART', 'EPSILON_PERTE_PCT',
-    'MOTIF_ECART_INFORMATIF', 'MOTIF_SANS_ECART', 'MOTIF_SANS_TOLERANCE',
+    'MOTIF_ECART_INFORMATIF', 'MOTIF_SANS_ECART', 'motif_sans_comparaison', 'MOTIF_SANS_TOLERANCE',
     'MOTIF_PERTES_INEGALES', 'MOTIF_PVGIS_SANS_PRODUCTION',
     'MOTIF_CHAINE_SANS_ENERGIE', 'MOTIF_PUISSANCES_DIFFERENTES',
     'AVERTISSEMENT_HORS_TOLERANCE', 'ecart_vs_pvcalc',
@@ -197,7 +224,7 @@ __all__ = [
 
 def ecart_vs_pvcalc(serie, contexte, reponse_pvgis, *, kwc=None,
                     resultat=None, maintenant=None, sortie=None,
-                    cascade=None):
+                    cascade=None, motif_absence=None):
     """Rejoue la même installation des deux côtés et PUBLIE l'écart.
 
     D'un côté notre chaîne (``appliquer_chaine`` sur ``serie``), de l'autre
@@ -229,6 +256,8 @@ def ecart_vs_pvcalc(serie, contexte, reponse_pvgis, *, kwc=None,
             de la SOMME déjà calculées par la simulation (plusieurs pans :
             la chaîne d'un seul pan ne décrit pas le site). Fournies, la
             chaîne n'est PAS rejouée sur ``serie``.
+        motif_absence: la cause réelle d'une ``reponse_pvgis`` absente ; à
+            défaut, la simulation n'a jamais été lancée.
 
     Returns:
         dict — le bloc ``validation`` des clés :data:`CLES_VALIDATION`.
@@ -237,7 +266,7 @@ def ecart_vs_pvcalc(serie, contexte, reponse_pvgis, *, kwc=None,
         # Aucune réponse à confronter : c'est l'état « jamais simulé » du
         # contrat, pas une réponse illisible. Les deux se distinguent par
         # leur motif, jamais par un total à 0.
-        return _publier(resultat, _bloc_vide(MOTIF_SANS_ECART))
+        return _publier(resultat, _bloc_vide(motif_absence or MOTIF_SANS_ECART))
 
     mesure_pvgis = _production_pvgis(reponse_pvgis)
     if mesure_pvgis is None:

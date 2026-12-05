@@ -95,7 +95,9 @@ for (const theme of THEMES) {
       await page.goto(ecran.chemin(calepinageId))
       await ecran.pret(page)
       if (ecran.carte) {
-        await expect(page.getByTestId('cal-enregistrer-calepinage').getByRole('button', { name: /Enregistrer le calepinage/ }))
+        // Atelier prêt : le bouton (calepinage neuf ou modifié) OU l'état « ✓ Enregistré … » (rien n'a changé : plus de bouton).
+        await expect(page.getByTestId('cal-enregistrer-calepinage').getByRole('button', { name: /Enregistrer le calepinage/ })
+          .or(page.getByTestId('cal-enregistrer-calepinage').getByTestId('cal-etat-enregistrement')))
           .toBeEnabled({ timeout: 240_000 })
         await expect(page.locator('#rp9-status')).not.toHaveText(/^Chargement/)
       }

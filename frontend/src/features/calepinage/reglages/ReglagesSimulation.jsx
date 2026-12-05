@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import ChoixSurfaceAlbedo from './ChoixSurfaceAlbedo'
 import ChampTableLisible from './ChampTableLisible'
-import { lireTable, erreurTable } from './tablesReglages'
+import { lireTable, erreurTable, SOURCES } from './tablesReglages'
 import calepinageApi from '../../../api/calepinageApi'
 import { useHasPermission } from '../../../hooks/useHasPermission'
 import { Badge, Button, Card, Spinner } from '../../../ui'
@@ -51,15 +51,6 @@ import { usePeutReglerSociete } from '../commun/useReglagesSociete'
    registre) restent un simple REPÈRE sous chaque ligne — jamais copiées dans
    « valeur ».
    ========================================================================== */
-
-//: `services/parametres_cles.py::SOURCES_ADMISES` — les QUATRE provenances
-//: admises par le serveur ; toute autre chaîne est refusée en la nommant.
-const SOURCES = [
-  ['societe', 'Réglage société'],
-  ['mesure', 'Mesure'],
-  ['saisie', 'Saisie'],
-  ['texte', 'Texte cité'],
-]
 
 const TITRES = { simulation: 'Simulation', electrique_societe: 'Électrique — société' }
 

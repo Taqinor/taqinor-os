@@ -317,6 +317,18 @@ class PreVerificationApiTest(_BaseApi):
         self.assertEqual(reponse.data['manquants'][0]['cible'],
                          {'onglet': 'reglages', 'champ': 'calx69-mode_meteo'})
 
+    def test_acal1639_calepinage_de_lead_vide_409_vers_l_etape_toit(self):
+        # Un calepinage de lead sans aucun document : refus nommé (jamais 500), cible « toit ».
+        self.calepinage.roof_layout = None
+        self.calepinage.save(update_fields=['roof_layout'])
+
+        reponse, soumettre = self._poster()
+
+        self.assertEqual(reponse.status_code, 409, reponse.content[:300])
+        ligne = next(m for m in reponse.data['manquants'] if m['champ'] == 'plans')
+        self.assertEqual(ligne['cible']['etape'], 'toit')
+        soumettre.assert_not_called()
+
     def test_temperature_partielle_409_pas_500(self):
         self.calepinage.resultat = {
             'entree_electrique': {'temperature_min_c': -5.0}}

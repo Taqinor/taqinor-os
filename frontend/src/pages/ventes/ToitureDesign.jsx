@@ -73,7 +73,7 @@ import { toastInfo } from '../../lib/toast'
 // diverge de la cible vendue du devis.
 import { useConfirmDialog } from '../../ui/confirm'
 import ResumeAtelier from '../../features/calepinage/atelier/ResumeAtelier'
-import { chiffrageAvecSimulation, useSimulationFraiche } from '../../features/calepinage/atelier/simulationFraiche' // T4-X2-006
+import { chiffrageAvecSimulation, useSimulationEtDuree } from '../../features/calepinage/atelier/simulationFraiche' // T4-X2-006
 import BandeauConceptionRapide from '../../features/calepinage/atelier/BandeauConceptionRapide' // ACAL1007
 import { useDirtyGuard, confirmLeaveIfDirty } from '../../ui/useDirtyGuard'
 import { reviserEtOuvrir } from '../../features/ventes/reviserDevis'
@@ -310,6 +310,9 @@ function AtelierToiture({
   const hashSceneReferenceRef = useRef(null)
   const gestesRef = useRef(null) // ACAL1661 — aucun geste depuis l'ouverture ⇒ rien à enregistrer (la référence suit la scène)
   const [sceneModifiee, setSceneModifiee] = useState(false)
+  // Brouillon local REPRIS : la scène vient du brouillon, pas du document enregistré (la référence prise après hydratation
+  // la compterait « propre ») — l'atelier est donc modifié jusqu'au prochain enregistrement réussi (le bouton reste là).
+  const [repriseBrouillon, setRepriseBrouillon] = useState(false)
   const [enregistreLe, setEnregistreLe] = useState(null) // ACAL399 — heure de la dernière réponse 2xx
   // ACAL868 — l'étape du rail (publiée par la coque) : son niveau expert ouvre les volets avancés du constructeur.
   const [etapeAtelier, setEtapeAtelier] = useState(null)
@@ -353,6 +356,7 @@ function AtelierToiture({
     setLead,
     setLoadError,
     setSceneHydratee,
+    setRepriseBrouillon,
     setSiteLocalise,
     setRepereErreur,
     setStatus,
@@ -401,6 +405,7 @@ function AtelierToiture({
       console.warn('ToitureDesign.marquerSceneEnregistree : référence de scène inchangée', err)
     }
     setSceneModifiee(false)
+    setRepriseBrouillon(false)
   }
 
   // CALX68 — décision du bandeau de reprise : « Reprendre » substitue le
@@ -505,7 +510,7 @@ function AtelierToiture({
     const id = window.setInterval(() => setSceneModifiee(sceneEstModifiee()), 1500)
     return () => window.clearInterval(id)
   }, [builderReady, sceneHydratee, lectureSeuleContexte, hacherScene, sceneEstModifiee, loadError])
-  useDirtyGuard(sceneModifiee && !lectureSeuleContexte && !loadError)
+  useDirtyGuard((sceneModifiee || repriseBrouillon) && !lectureSeuleContexte && !loadError)
 
   // VT13 — la photo réelle du toit se demande sur le LEAD, jamais sur la
   // visite : mode lead (l'id de l'URL) ou mode devis QUAND le devis porte un
@@ -562,15 +567,15 @@ function AtelierToiture({
   // Économies et le Total passent de l'estimation à la valeur du serveur. Mode lead : aucun chiffrage, rien à poser.
   // T4-X2-006 — la production SIMULÉE fraîche de la pose (relue après chaque enregistrement et tant que la simulation
   // automatique tourne) : le Total de la vue Expert la lit quand aucune conception ne la chiffre à cette taille.
-  const p50Simulation = useSimulationFraiche(estCalepinage ? calepinageId : null, enregistreLe)
+  const { p50: p50Simulation, duree: dureeSimulation } = useSimulationEtDuree(estCalepinage ? calepinageId : null, enregistreLe)
   useEffect(() => {
     // R2-13 — le compte « · K au devis » suit le devis relu ; `cible.panneaux` n'est celui du DEVIS que si `source === 'devis'`.
     if (estCalepinage && contexte) {
       const cibleActive = cibleActiveDuContexte(contexte) // QJR40 : jamais contexte.cible seul
-      builderApi.current?.majChiffrage?.(chiffrageAvecSimulation(contexte.chiffrage ?? null, p50Simulation),
+      builderApi.current?.majChiffrage?.(chiffrageAvecSimulation(contexte.chiffrage ?? null, p50Simulation, dureeSimulation),
         cibleActive.source === 'devis' ? (cibleActive.panneaux ?? null) : null)
     }
-  }, [contexte, builderReady, estCalepinage, p50Simulation])
+  }, [contexte, builderReady, estCalepinage, p50Simulation, dureeSimulation])
 
   // ACAL83 — UNE fonction relit design-context après chaque enregistrement
   // réussi : `contexte` (geometrie, avertissements, modifiable, cible) n'était
@@ -1493,7 +1498,7 @@ function AtelierToiture({
         enregistrement={lectureSeule ? null : {
           libelle: devisSynchronise ? 'Enregistrer la conception' : 'Enregistrer le calepinage',
           enCours: sending, desactive: sending || !sceneHydratee || !!loadError, onEnregistrer: enregistrerCalepinage,
-          modifiee: sceneModifiee && !loadError, enregistreLe, statut: genStatus, erreur: erreurBarre,
+          modifiee: (sceneModifiee || repriseBrouillon) && !loadError, enregistreLe, statut: genStatus, erreur: erreurBarre,
           refus: documentModifie ? 'Non enregistré : modifié ailleurs' : null, // T4-U4-027 — jamais « ✓ Enregistré » à côté du refus
           hydratee: sceneHydratee && !loadError, // T4-U4-016 — la barre ne lit le document qu'une fois la scène hydratée
           actionErreur: erreurBarre === MESSAGE_CATALOGUE_INDISPONIBLE ? { libelle: 'Réessayer', onClick: reessayerCatalogue } : null,

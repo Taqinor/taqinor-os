@@ -114,7 +114,7 @@ const reponsePassagere = (reponse) => {
   return statut === 401 || statut === 408 || statut === 429 || statut >= 500
 }
 
-/** Rejoue DANS L'ORDRE : `{ envoyees, refusees: [{message, champs}], restantes }` ; sans réseau ou sur une réponse
+/** Rejoue DANS L'ORDRE : `{ envoyees, refusees: [{message, champs, genre}], restantes }` ; sans réseau ou sur une réponse
     PASSAGÈRE (ACAL1974 : un 502 pendant un deploy rangeait la photo parmi les « refusées »), on s'arrête et la file
     reste intacte ; seul un vrai refus du serveur retire la photo et la dit. */
 export async function rejouerFile(calepinageId) {
@@ -127,7 +127,7 @@ export async function rejouerFile(calepinageId) {
       envoyees += 1
     } catch (err) {
       if (!err?.response || reponsePassagere(err.response)) break
-      refusees.push(refusServeur(err))
+      refusees.push({ ...refusServeur(err), genre: op.meta?.genre ?? null }) // ACAL1974 — la tuile du genre dit le refus
     }
     await majAtomique(file(), (cur) => cur.filter((o) => o.client_op_id !== op.client_op_id))
   }

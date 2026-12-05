@@ -266,6 +266,17 @@ class AccesEnPourcentTest(unittest.TestCase):
         self.assertIn('accès solaire 79,7 %', html)
         self.assertNotIn('0,7968', html)
 
+    def test_moyennes_mensuelles_imprimees_en_pourcent_francais(self):
+        """La matrice sert des fractions : « 0,969 » sous un titre en % devient
+        « 96,9 » ; mois sans valeur « — »."""
+        matrice = [[0.969] * 24 for _ in range(11)] + [[None] * 24]
+        moyennes = rapport_ombrage._moyennes_mensuelles(matrice)
+        html = rapport_ombrage._table_moyennes_mensuelles(moyennes)
+        self.assertIn('<th>Accès solaire moyen (%)</th>', html)
+        self.assertIn('<tr><td>1</td><td>96,9</td></tr>', html)
+        self.assertIn('<tr><td>12</td><td>—</td></tr>', html)
+        self.assertNotIn('0,969', html)
+
 
 class ChaineLaPlusFaibleTest(unittest.TestCase):
     def test_chaine_la_plus_faible_apparait_sur_son_pan(self):

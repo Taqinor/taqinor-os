@@ -321,7 +321,10 @@ def verdicts_pour_le_calepinage(company, conception, pose):
     kwc_conception = (valeurs.get('puissance_kwc') or {}).get('valeur')
     # T4-X3-009 — même compte mais autre puissance de module (8 × 710 W contre 8 × 550 W) : autre pose.
     meme_pose = posees == nombre and not _autre_puissance(kwc_conception, (pose or {}).get('kwc'))
-    if not posees or nombre is None or meme_pose or (pose or {}).get('ratio') is None:
+    # ACAL2016 — option retenue sans conception électrique (``non_calcule`` : bâtie pour l'autre option) :
+    # la pose est jugée par la même porte, même à compte égal.
+    sans_verdict = bool(verdicts.get('non_calcule'))
+    if not posees or nombre is None or (meme_pose and not sans_verdict) or (pose or {}).get('ratio') is None:
         return verdicts, '', False
     onduleurs = (valeurs.get('onduleurs') or {}).get('valeur') or []
     produit = pose.get('onduleur_produit')
@@ -332,6 +335,8 @@ def verdicts_pour_le_calepinage(company, conception, pose):
     jugees = verdicts_electriques(company, design, lignes, pose.get('kwc'))
     if jugees is None:
         return verdicts, '', False
+    if meme_pose:
+        return dict(jugees, non_calcule=None), '', False
     return (dict(jugees, non_calcule=None),
             'jugé pour la pose : %d panneaux — la conception du lead en compte %s'
             % (posees, _compte_de_la_conception(nombre, kwc_conception)), False)

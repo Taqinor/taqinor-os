@@ -98,7 +98,7 @@ export function monterObjetsSite(
   function redessiner(): void {
     const toutes = lignesObjetsSite(ctx);
     bloc.hidden = toutes.length === 0;
-    if (toutes.length === 0) return;
+    if (toutes.length === 0) { bloc.innerHTML = ''; return; } // ACAL1901 — masqué ET vidé : jamais d'ancienne ligne relue
     const uniques = (cle: 'type' | 'provenance', label: 'typeLabel' | 'provenanceLabel'): Array<[string, string]> => [
       ...new Map(toutes.map((l) => [l[cle], l[label]] as [string, string])).entries(),
     ];

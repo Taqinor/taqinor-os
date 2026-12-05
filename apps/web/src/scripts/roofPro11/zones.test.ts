@@ -1028,6 +1028,27 @@ describe('ACAL1431 — pan existant : étiquette dans la liste et le tableau', (
   it('année non saisie : dite comme telle', async () => {
     expect((await rendre(null)).liste).toContain('· Existant (année non saisie)');
   });
+  it('cocher « Pan existant » puis saisir l’année met l’étiquette dans la liste sans autre geste', () => {
+    const areas = [panDeTest('area-1', { vertices: [...rectRing(12, 9)] }), panDeTest('area-2', { vertices: [...rectRing(6, 5)] })];
+    const g = globalThis as unknown as { document?: Document };
+    const avant = g.document;
+    g.document = new JSDOM('<!doctype html><body><div id="rp9-areas"><ul id="liste"></ul></div></body>').window.document;
+    try {
+      const ctx = { ...ctxDeBase(areas, 'area-1'), activeArea: () => areas[0], closed: true,
+        dom: { areasWindowEl: document.getElementById('rp9-areas'), areasListEl: document.getElementById('liste') } } as unknown as Ctx;
+      createZones(ctx, { setStatus: vi.fn() }).renderAreasPanel();
+      const ligne = () => document.querySelector('[data-area-row="area-1"]')?.textContent ?? '';
+      expect(ligne()).not.toContain('Existant');
+      const case_ = document.getElementById('rp9-pan-existant') as HTMLInputElement;
+      case_.checked = true;
+      case_.dispatchEvent(new document.defaultView!.Event('change', { bubbles: true }));
+      expect(ligne()).toContain('· Existant');
+      const annee = document.getElementById('rp9-pan-annee') as HTMLInputElement;
+      annee.value = '2019';
+      annee.dispatchEvent(new document.defaultView!.Event('change', { bubbles: true }));
+      expect(ligne()).toContain('· Existant 2019');
+    } finally { g.document = avant; }
+  });
 });
 
 // ACAL1510 — « Créer le toit » 12 × 9 m (premier sommet au nord-ouest) puis « 4 pans » : le pan que l'atelier CHARGE
@@ -1265,6 +1286,29 @@ describe('ACAL853 — liveActiveResult reprend le kWh de la carte peinte', () =>
   it('carte pas encore peinte : le calcul du solveur (9 000) sert', () => {
     expect(essai(null)?.annualKwh).toBe(9000);
   });
+  // ACAL1514 — « − » jusqu'à 5 : le récapitulatif lit la pose dessinée, pas le gagnant du solveur (10).
+  it('disposition personnalisée à 5 panneaux : 5 panneaux, kWc et kWh à l’échelle ; vide → rien', () => {
+    const lire = (occupes: number[]) => {
+      const g = globalThis as unknown as { document?: Document };
+      const avant = g.document;
+      g.document = new JSDOM('<!doctype html><body></body>').window.document;
+      try {
+        const areas = [panDeTest('area-1', { vertices: [ptM(-5, -5), ptM(5, -5), ptM(5, 5), ptM(-5, 5)], roofType: 'flat' })];
+        const ctx = {
+          ...ctxDeBase(areas, 'area-1'), activeArea: () => areas[0], closed: true, dom: {},
+          liveResult: { winner: { placedCount: 10, kwc: 5.4, annualKwh: 9000, savingsLow: 1, savingsHigh: 2 }, target: 8000 },
+          shadeAnnualFactor: 1, horizonAnnualFactor: 1, layoutMode: true, freeMode: false,
+          layoutState: { cells: [], occupied: new Set(occupes) },
+        } as unknown as Ctx;
+        return createZones(ctx, { redrawTrace: vi.fn(), redrawObstacles: vi.fn(), recalc: vi.fn(), setStatus: vi.fn() } as unknown as Parameters<typeof createZones>[1]).liveActiveResult();
+      } finally { g.document = avant; }
+    };
+    const r = lire([0, 1, 2, 3, 4]);
+    expect(r?.panels).toBe(5);
+    expect(r?.kwc).toBeCloseTo(2.7, 9);
+    expect(r?.annualKwh).toBeCloseTo(4500, 6);
+    expect(lire([])).toBeNull();
+  });
 });
 
 // ACAL1612 — la bande « Dans la durée » n'invente plus de taux de dégradation (la fiche n'en porte pas) et le Total
@@ -1280,10 +1324,31 @@ describe('ACAL1612 — bande sans taux inventé ; Total qui nomme la simulation'
   it('fiche sans dégradation (ERP) : aucun taux affiché, la raison est dite, l’année 1 est la SERVIE (ACAL2022 : jamais l’estimation)', () => {
     expect(bande(true, SERVI)).not.toMatch(/%\/an/);
     expect(bande(true, SERVI)).toContain(`Année 1 ~${(5000).toLocaleString('fr-FR')} kWh/an`);
-    expect(bande(true, SERVI)).toContain('la fiche du module ne porte pas sa dégradation');
     expect(bande(true, SERVI)).not.toContain('Année 25');
+    expect(bande(true, SERVI)).toContain('Dans la durée : non estimée dans l’atelier.'); // simulation non lue : l'atelier ne prétend rien de la fiche
     expect(bande(true)).toContain('Année 1 : production au prochain enregistrement'); // pendant le dessin : rien d'estimé
     expect(bande(true)).not.toContain('4');
+  });
+  // ACAL1612 — la phrase « la fiche du module ne porte pas sa dégradation » suit ce que la simulation À JOUR a servi sur la durée.
+  it('durée servie : fiche SANS dégradation (motif servi) → la raison ; fiche AVEC dégradation (projection servie) → les deux nombres, jamais un taux', () => {
+    const sans = { ...(SERVI as object), simulation: { p50_kwh: 5131, a_jour: true, duree: { projection: [{ annee: 1, p50_kwh: 5131 }],
+      motif_omission: 'La fiche du module ne porte pas sa dégradation : le tableau pluriannuel est OMIS et seule l’année 1 est publiée.' } } };
+    expect(bande(true, sans)).toContain('la fiche du module ne porte pas sa dégradation');
+    const avec = { ...(SERVI as object), simulation: { p50_kwh: 5131, a_jour: true, duree: { motif_omission: '',
+      projection: [{ annee: 1, p50_kwh: 5131 }, { annee: 25, p50_kwh: 4300 }] } } };
+    const t = bande(true, avec);
+    expect(t).not.toContain('ne porte pas sa dégradation');
+    expect(t).not.toMatch(/%\/an/);
+    expect(t).toContain(`Année 25 ~${(4300).toLocaleString('fr-FR')} kWh/an (projection de la simulation`);
+    // même cas sans la production de la conception servie : l'Année 1 lit la simulation
+    expect(bande(true, { simulation: avec.simulation })).toContain(`Année 25 ~${(4300).toLocaleString('fr-FR')} kWh/an`);
+    // autre motif (modèle de dégradation non choisi) : ni la fiche accusée à tort, ni un chiffre
+    const autre = { ...(SERVI as object), simulation: { p50_kwh: 5131, a_jour: true, duree: { projection: [{ annee: 1, p50_kwh: 5131 }],
+      motif_omission: 'Aucun modèle de dégradation choisi.' } } };
+    expect(bande(true, autre)).toContain('la simulation ne l’a pas projetée');
+    expect(bande(true, autre)).not.toContain('ne porte pas sa dégradation');
+    // simulation périmée : la durée servie n'est pas lue
+    expect(bande(true, { ...(SERVI as object), simulation: { ...avec.simulation, a_jour: false } })).toContain('non estimée dans l’atelier');
   });
   it('T4-X2-006 (rejeu R5B) — Année 1 : la simulation À JOUR est lue (même chiffre que le Total) ; périmée ou absente : « au prochain enregistrement » ; site public inchangé', () => {
     const p50 = (5131).toLocaleString('fr-FR');
@@ -1318,7 +1383,9 @@ describe('ACAL1612 — bande sans taux inventé ; Total qui nomme la simulation'
     expect(texteTotalProduction(4362, 3.6, true, null)).toBe('production au prochain enregistrement');
     expect(texteTotalProduction(0, 3.6, true, null)).toBe('—');
     expect(texteTotalProduction(4362, 3.6, true, { ...(SERVI as object), ...sim } as never)).toBe(
-      `${(5000).toLocaleString('fr-FR')} kWh/an · simulation : ${(5131).toLocaleString('fr-FR')} kWh/an (écart − 3 %)`);
+      `${(5000).toLocaleString('fr-FR')} kWh/an · simulation : ${(5131).toLocaleString('fr-FR')} kWh/an`); // aucun écart servi : aucun écart recalculé
+    expect(texteTotalProduction(4362, 3.6, true, { ...(SERVI as object), simulation: { p50_kwh: 5131, a_jour: true, ecart_pct: 3 } } as never)).toBe(
+      `${(5000).toLocaleString('fr-FR')} kWh/an · simulation : ${(5131).toLocaleString('fr-FR')} kWh/an (écart + 3 %)`); // l'écart servi, son signe
     expect(texteTotalProduction(4362, 3.6, false, sim as never)).toBe(`${(4362).toLocaleString('fr-FR')} kWh/an`); // site public : le texte d'avant
   });
   it('lot 11 — Total ERP : la production servie (au kWc de TOUS les posés) ne compte que la part raccordée de la toiture', () => {
@@ -1750,4 +1817,22 @@ describe('ACAL1665 — « le plus de panneaux » ne se lit jamais comme une cibl
   it('site public : inchangé (le nombre à poser, « au devis »)', async () => {
     expect(await noteAvec(14, {})).toMatch(/posés \/ 400 au devis/);
   });
+});
+
+// Après qu'une ombrière remplace le seul pan, « Annuler : rétablir le pan de tracé » vit dans la fenêtre des pans : elle reste visible.
+describe('fenêtre des pans — l’annulation du pan remplacé reste atteignable', () => {
+  const rendre = (annulerCache: boolean) => {
+    const g = globalThis as unknown as { document?: Document };
+    const avant = g.document;
+    g.document = new JSDOM(`<!doctype html><body><div id="rp9-areas"><button data-pose-annuler${annulerCache ? ' hidden' : ''}>Annuler</button></div></body>`).window.document;
+    try {
+      const areas = [panDeTest('area-1', {})];
+      const ctx = { ...ctxDeBase(areas, 'area-1'), activeArea: () => areas[0], closed: true,
+        dom: { areasWindowEl: document.getElementById('rp9-areas') } } as unknown as Ctx;
+      createZones(ctx, { recalc: vi.fn(), setStatus: vi.fn() }).renderAreasPanel();
+      return (document.getElementById('rp9-areas') as HTMLElement).hidden;
+    } finally { g.document = avant; }
+  };
+  it('un pan vierge sans résultat + Annuler offert ⇒ fenêtre visible', () => { expect(rendre(false)).toBe(false); });
+  it('même pan, aucune annulation à offrir ⇒ fenêtre cachée comme avant', () => { expect(rendre(true)).toBe(true); });
 });

@@ -218,6 +218,9 @@ describe('MaterielElectrique (ACAL149)', () => {
     rendre()
     await screen.findByTestId('acal149-formulaire')
     expect(screen.queryByTestId('acal149-devis-retenu')).toBeNull()
+    // ACAL2013 — le défaut est le matériel de la conception du lead, plus les lignes du devis lié
+    expect(screen.getByTestId('acal149-panneau')).toHaveTextContent('le matériel de la conception du lead')
+    expect(screen.getByTestId('acal149-panneau')).not.toHaveTextContent('les lignes du devis lié')
   })
 
   it('une lecture en panne le DIT, sans inventer de matériel', async () => {
