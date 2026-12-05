@@ -670,7 +670,6 @@ export default function EtapePanneaux({
       <ChoixModule etat={etat} entrees={servi.entrees} servis={servi.servis} lectureSeule={lectureSeule} g={g}
         departExplication={servi.departExplication} />
       <CombienDePanneaux etat={etat} servi={servi} lectureSeule={lectureSeule} g={gestesEcran} builderApi={builderApi} />
-      <RetirerUnPanneau etat={etat} lectureSeule={lectureSeule} g={g} />
       <section className="cal-pan-section">
         <h2 className="cal-pan-titre">Sens de pose</h2>
         <div data-testid="cal-panneaux-sens-pose">
@@ -691,6 +690,9 @@ export default function EtapePanneaux({
       <PersonnaliserDisposition lectureSeule={lectureSeule} rafraichir={rafraichir} />
       <AlerteOmbre key={`${etat.ombre?.n ?? 0}-${etat.ombre?.perte ?? 0}`}ombre={etat.ombre} g={g} />
       <AvisOmbresNonComptees manque={parcours?.manque} />
+      {/* Maquette v2 : pas de bouton « Retirer un panneau » sous « Combien de panneaux ? » — il garde sa fonction (T4-X7-012)
+          mais passe en zone secondaire, SOUS « Sens de pose » que le pli de l'écran ne cache plus. */}
+      <RetirerUnPanneau etat={etat} lectureSeule={lectureSeule} g={g} />
       <SurCarte>
         <PuceResume figures={etat.figures} publiee={publieePourLaPose(servi.publiee, site)} site={site} aRefaire={servi.aRefaire} incomplete={servi.incomplete}
           partDeLaConception={servi.partDeLaConception} resultat={servi.resultat} enAttente={servi.resultatEnAttente} />

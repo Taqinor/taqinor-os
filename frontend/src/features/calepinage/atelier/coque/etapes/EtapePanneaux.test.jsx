@@ -1585,6 +1585,18 @@ describe('étape Panneaux — « Retirer un panneau » (T4-X7-012)', () => {
     expect(document.getElementById('rp9-need-input').value).toBe('11')
   })
 
+  it('maquette Panneaux v2 : le bouton (absent de la maquette) est en zone secondaire, APRÈS « Sens de pose » qui reste sous « Combien de panneaux ? »', () => {
+    monterConstructeur({ besoin: '12', panneaux: '12 × 580 W', kwc: '6,96 kWc' })
+    rendre()
+    const apres = (a, b) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
+    const bouton = screen.getByTestId('cal-panneaux-retirer-un')
+    const sens = screen.getByTestId('cal-panneaux-sens-pose')
+    expect(apres(screen.getByText('Combien de panneaux ?'), sens)).toBe(true)
+    expect(apres(sens, bouton)).toBe(true)
+    // La fonction reste entière : le bouton existe et part au vrai contrôle (test précédent).
+    expect(bouton).toBeEnabled()
+  })
+
   it('« le plus de panneaux » : part de la pose (9), jamais du besoin de la facture affiché (12)', () => {
     monterConstructeur({ besoin: '12', lePlus: true, panneaux: '9 × 710 W', kwc: '6,39 kWc',
       note: 'Le plus de panneaux possible : 9 posés.' })

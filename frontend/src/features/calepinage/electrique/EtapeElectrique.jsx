@@ -325,7 +325,6 @@ export default function EtapeElectrique(props) {
         surRegler={reglerIci} />
       <CarteOnduleur id={id} entree={entree} configs={configs} resultat={resultat} lectureSeule={lectureSeule}
         onApplique={relire} />
-      <CarteBatterie id={id} entree={entree} lectureSeule={lectureSeule} onApplique={relire} />
       <section className="cel-schema" data-testid="cal-elec-schema-voir">
         <span className="cel-schema-picto" aria-hidden="true">
           <svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" strokeWidth="1.8"
@@ -340,6 +339,9 @@ export default function EtapeElectrique(props) {
         </span>
         <button type="button" className="cel-bouton-contour" onClick={() => ouvrirOnglet('schema')}>Voir</button>
       </section>
+      {/* Le sélecteur de batterie n'est pas dans la maquette : il garde sa fonction mais passe en zone secondaire,
+          SOUS la carte Schéma et au-dessus des réglages avancés (question posée au fondateur). */}
+      <CarteBatterie id={id} entree={entree} lectureSeule={lectureSeule} onApplique={relire} />
       <Accordion type="multiple" className="cel-avances" value={avances} onValueChange={setAvances}>
         <AccordionItem value="avances" data-testid="cal-electrique-avances">
           <AccordionTrigger className="cel-avances-lien">Réglages avancés</AccordionTrigger>
