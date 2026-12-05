@@ -404,6 +404,93 @@ for _code, _fr, _en in (
         ('pmp_dimensionnement', 'Dimensionnement du %s.', 'Sizing of %s.')):
     LIBELLES[_code] = {'fr': _fr, 'en': _en}
 
+# Libellés des sections Ombrage et Note de validation (CALX302, ACAL475).
+for _code, _fr, _en in (
+        ('omb_pan', 'Pan', 'Roof plane'),
+        ('omb_acces', 'Accès solaire moyen (%)', 'Average solar access (%)'),
+        ('omb_titre_electrique', 'Ombrage électrique des chaînes',
+         'Electrical shading of the strings'),
+        ('omb_non_calcule', 'non calculé : %s', 'not calculated: %s'),
+        ('omb_bornes_non_publiees',
+         'bornes par pan non publiées : l’ombrage électrique n’est pas '
+         'détaillé pour un toit à plusieurs pans.',
+         'per-plane bounds not published: electrical shading is not '
+         'detailed for a roof with several planes.'),
+        ('omb_bornes',
+         'Borne basse (retenue) : %s %% de perte de chaîne ; borne haute : '
+         '%s %% ; écart des deux excédents : %s points ; granularité « %s ». '
+         'Seuil de dérivation : %s (source : %s). %s',
+         'Lower bound (retained): %s %% string loss; upper bound: %s %%; '
+         'difference between the two excesses: %s points; granularity '
+         '"%s". Derivation threshold: %s (source: %s). %s'),
+        ('omb_non_releve', 'non relevé', 'not surveyed'),
+        ('omb_ciel_horizon',
+         '%s — inclut l’horizon, non appliqué (l’horizon a son propre poste)',
+         '%s — includes the horizon, not applied (the horizon has its own '
+         'loss item)'),
+        ('omb_direct_lue', 'lue : %d hauteurs × %d azimuts',
+         'read: %d heights × %d azimuths'),
+        ('omb_direct_illisible', 'illisible — la matrice 12 × 24 sert',
+         'unreadable — the 12 × 24 matrix is used'),
+        ('omb_direct_absente', 'absente — la matrice 12 × 24 sert',
+         'absent — the 12 × 24 matrix is used'),
+        ('omb_titre_diffus', 'Ombrage du diffus et du direct par pan',
+         'Diffuse and direct shading per roof plane'),
+        ('omb_facteur_ciel', 'Facteur de vue du ciel', 'Sky view factor'),
+        ('omb_table_directe', 'Table d’ombrage direct',
+         'Direct shading table'),
+        ('omb_aucun_acces',
+         'Aucun accès solaire par module mesuré : ni accès solaire moyen, ni '
+         'TOF, ni TSRF ne sont publiés pour ce toit.',
+         'No solar access measured per module: neither average solar access, '
+         'TOF nor TSRF is published for this roof.'),
+        ('omb_titre_matrice', 'Matrice d’ombrage horaire (12 mois × 24 h)',
+         'Hourly shading matrix (12 months × 24 h)'),
+        ('omb_matrice_absente',
+         'Matrice d’ombrage horaire (12 × 24) non disponible : aucune ombre '
+         'n’a été tracée sur ce toit, ou la matrice enregistrée est '
+         'incomplète.',
+         'Hourly shading matrix (12 × 24) not available: no shadow was drawn '
+         'on this roof, or the saved matrix is incomplete.'),
+        ('omb_titre_carte', 'Carte de chaleur (déposée depuis l’atelier)',
+         'Heat map (uploaded from the workshop)'),
+        ('val_methode',
+         'Méthode : la production de notre chaîne (%s) est rejouée sur des '
+         'sites marocains et comparée aux réponses PVGIS enregistrées '
+         '(PVcalc) et à pvlib ; mesure du %s.',
+         'Method: the output of our calculation chain (%s) is replayed on '
+         'Moroccan sites and compared with the recorded PVGIS answers '
+         '(PVcalc) and with pvlib; measured on %s.'),
+        ('val_site', 'Site', 'Site'),
+        ('val_ecart_pvcalc', 'Écart annuel contre PVcalc (%)',
+         'Annual difference vs PVcalc (%)'),
+        ('val_ecart_pvlib', 'Écart annuel contre pvlib (%)',
+         'Annual difference vs pvlib (%)'),
+        ('val_total_moteur', 'Total du moteur (kWh)', 'Engine total (kWh)'),
+        ('val_ecart_mensuel', 'Écart mensuel contre PVcalc (%)',
+         'Monthly difference vs PVcalc (%)'),
+        ('val_informatif',
+         "Ces écarts sont INFORMATIFS : ils mesurent la distance entre notre "
+         "chaîne de calcul et un outil de référence sur des sites types, ils "
+         "ne garantissent pas la production d'une installation donnée. "
+         "Aucune validation indépendante n'est revendiquée.",
+         'These differences are INFORMATIVE: they measure the distance '
+         'between our calculation chain and a reference tool on typical '
+         'sites, they do not guarantee the output of a given installation. '
+         'No independent validation is claimed.'),
+        ('val_non_calcule', 'non calculé — lancez la simulation',
+         'not calculated — run the simulation'),
+        ('val_sans_motif', 'écart non calculé (aucun motif servi)',
+         'difference not calculated (no reason served)'),
+        ('val_cette_etude', 'Cette étude : %s.', 'This study: %s.'),
+        ('val_tolerance_absente', 'tolérance non saisie',
+         'tolerance not entered'),
+        ('val_tolerance', 'tolérance %s %% (source : %s)',
+         'tolerance %s %% (source: %s)'),
+        ('val_ligne_etude', 'Cette étude : écart de %s %% contre PVcalc, %s.',
+         'This study: difference of %s %% vs PVcalc, %s.')):
+    LIBELLES[_code] = {'fr': _fr, 'en': _en}
+
 
 class LibelleInconnu(KeyError):
     """Un code sans libellé : un défaut de CODE, jamais un blanc imprimé."""

@@ -177,6 +177,34 @@ class NoteDeValidationTest(unittest.TestCase):
             for valeur in site['ecart_pvcalc_mensuel_pct'].values():
                 self.assertIn('>%s<' % nombre_tel_que_servi(valeur), page)
 
+    def test_validation_et_ombrage_suivent_la_langue(self):
+        from apps.calepinage.services.documents.libelles_document import libelle
+        from apps.calepinage.services.rapport import ombrage, validation
+        res = resultat()
+        res['validation'] = {'ecart_pct': 3.25, 'tolerance_pct': 5.0,
+                             'tolerance_source': 'societe'}
+        fr = validation.html_de_section({'resultat': res})
+        en = validation.html_de_section({'resultat': res, 'langue': 'en'})
+        self.assertIn('Cette étude : écart de 3,25 % contre PVcalc', fr)
+        self.assertIn('This study: difference of 3.25 % vs PVcalc', en)
+        self.assertIn('Engine total (kWh)', en)
+        self.assertNotIn('Total du moteur', en)
+        self.assertEqual(libelle('val_informatif', 'fr'),
+                         validation.MENTION_ECART_INFORMATIF)
+        self.assertIn('INFORMATIVE', en)
+        self.assertEqual(libelle('val_non_calcule', 'fr'),
+                         validation.NON_CALCULE)
+        self.assertEqual(libelle('val_sans_motif', 'fr'),
+                         validation.NON_CALCULE_SANS_MOTIF)
+        res['ombrage'] = {'par_pan': [{'pan': 'A',
+                                       'acces_solaire_moyen_pct': 91.5}]}
+        ofr = ombrage.html_de_section({'resultat': res})
+        oen = ombrage.html_de_section({'resultat': res, 'langue': 'en'})
+        self.assertIn('Accès solaire moyen (%)', ofr)
+        self.assertIn('Average solar access (%)', oen)
+        self.assertIn('91.5', oen)
+        self.assertIn('91,5', ofr)
+
     def test_la_ligne_de_cette_etude_et_aucun_mot_valide(self):
         page = self.html(validation={
             'ecart_pct': -1.96, 'tolerance_pct': 5.0,
