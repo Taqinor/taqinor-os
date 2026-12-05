@@ -53,7 +53,7 @@ export default function BoutonTelechargerDevis({
   }
   return (
     <span className={className}>
-      <Button variant="outline" size="sm" className="min-h-10" disabled={occupe} loading={occupe} onClick={telecharger}>
+      <Button variant="outline" size="sm" className="min-h-11" disabled={occupe} loading={occupe} onClick={telecharger}>
         <FileDown className="size-4" aria-hidden="true" />
         {label}
       </Button>

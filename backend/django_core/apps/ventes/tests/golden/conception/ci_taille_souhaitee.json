@@ -11,7 +11,7 @@
   "overrides": null,
   "prix_cible_kwc": null,
   "prix_par_kwc": "5512.61",
-  "regles_calcul": 14,
+  "regles_calcul": 15,
   "remise_globale": "0.00",
   "roof_layout": null,
   "statut": "brouillon",
@@ -2723,6 +2723,12 @@
      "source": "Σ courant d'emploi AC des onduleurs",
      "statut": "calculee",
      "valeur": 72.2
+    },
+    {
+     "cle": "base_production",
+     "source": "production de la ville : devis non enregistré",
+     "statut": "estimation",
+     "valeur": null
     }
    ],
    "production": {

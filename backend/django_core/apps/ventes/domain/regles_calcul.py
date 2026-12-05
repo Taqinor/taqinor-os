@@ -247,7 +247,8 @@ COUPURE_VISITE_AVANT_SIGNATURE = (2026, 12, 2)
 #: (AMOT92), mais leur page en ligne (``nextSteps``) commençait par la signature.
 MARCHES_HORS_VISITE_AVANT_SIGNATURE = ('agricole',)
 #: Niveau posé sur un devis neuf (défaut du modèle ``Devis.regles_calcul``).
-REGLES_COURANTES = REGLES_SENSIBILITES_1911
+#: Bascule 15 (fondateur, lot 12) : la pose réelle pour les seuls devis neufs.
+REGLES_COURANTES = REGLES_POSE_REELLE_2111
 
 
 def _ouvert_aux_nouveaux_rendus(devis, niveau, coupure) -> bool:

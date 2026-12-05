@@ -8,6 +8,7 @@
 // `AppointmentBooker` (RDV général, satellite historique) passe sous une
 // disclosure repliée — conservé, jamais supprimé.
 import { useCallback, useEffect, useState } from 'react'
+import { Link, useInRouterContext } from 'react-router-dom'
 import { MapPin } from 'lucide-react'
 import {
   FormField, Input, Button, Badge, Spinner,
@@ -18,6 +19,26 @@ import crmApi from '../../../../api/crmApi'
 import PlanifierVisiteModal from '../../relances/PlanifierVisiteModal'
 import { STATUT_VISITE_TONE } from '../../relances/visiteGuidance'
 import AppointmentBooker from '../../../../pages/crm/leads/AppointmentBooker'
+
+// AVIS334 — créneau « 09:00–10:00 » lu de `heure_debut` + `duree_minutes` (contrat
+// `lead_visites`) ; l'heure seule sans durée ; rien sans heure.
+function creneau(v) {
+  if (!v.heure_debut) return ''
+  const debut = String(v.heure_debut).slice(0, 5)
+  if (!v.duree_minutes) return debut
+  const [h, m] = debut.split(':').map(Number)
+  const fin = (h * 60 + m + v.duree_minutes) % 1440
+  const p = (n) => String(n).padStart(2, '0')
+  return `${debut}–${p(Math.floor(fin / 60))}:${p(fin % 60)}`
+}
+
+// Lien SPA quand un routeur est monté, `<a>` simple sinon (tests isolés).
+function LienVisite({ to, className, children }) {
+  const routeur = useInRouterContext()
+  return routeur
+    ? <Link to={to} className={className}>{children}</Link>
+    : <a href={to} className={className}>{children}</a>
+}
 
 export default function SectionVisite({ state, setField, errors = {}, mode, refData = {} }) {
   const v = (k) => getField(state, k) ?? ''
@@ -77,7 +98,7 @@ export default function SectionVisite({ state, setField, errors = {}, mode, refD
               data-testid="visite-sans-devis"
               className="rounded-md border border-warning/40 bg-warning/10 p-2 text-xs"
             >
-              <p className="font-medium text-warning">{avertissement.texte}</p>
+              <p className="font-medium text-warning-text">{avertissement.texte}</p>
               {avertissement.juridique && (
                 <p className="mt-1 text-muted-foreground">{avertissement.juridique}</p>
               )}
@@ -92,23 +113,27 @@ export default function SectionVisite({ state, setField, errors = {}, mode, refD
           ) : (
             <ul className="flex flex-col gap-1.5" data-testid="section-visite-liste">
               {visites.map((visite) => (
-                <li
-                  key={visite.id}
-                  data-testid="section-visite-row"
-                  className="flex flex-wrap items-center gap-1.5 rounded-md border border-border p-2 text-sm"
-                >
-                  <Badge tone={STATUT_VISITE_TONE[visite.statut] ?? 'neutral'}>
-                    {visite.statut_libelle ?? visite.statut}
-                  </Badge>
-                  {visite.date_prevue && (
-                    <span className="text-muted-foreground">Prévue le {formatDate(visite.date_prevue)}</span>
-                  )}
-                  {visite.commercial_nom && (
-                    <span className="text-muted-foreground">· {visite.commercial_nom}</span>
-                  )}
-                  {visite.retour_disponible && visite.notes && (
-                    <span className="w-full text-xs text-muted-foreground">— {visite.notes}</span>
-                  )}
+                <li key={visite.id} data-testid="section-visite-row">
+                  <LienVisite
+                    to={visite.url || `/visites/${visite.id}`}
+                    className="flex flex-wrap items-center gap-1.5 rounded-md border border-border p-2 text-sm hover:bg-muted"
+                  >
+                    <Badge tone={STATUT_VISITE_TONE[visite.statut] ?? 'neutral'}>
+                      {visite.statut_libelle ?? visite.statut}
+                    </Badge>
+                    {visite.date_prevue && (
+                      <span className="text-muted-foreground">Prévue le {formatDate(visite.date_prevue)}</span>
+                    )}
+                    {creneau(visite) && (
+                      <span className="text-muted-foreground">· {creneau(visite)}</span>
+                    )}
+                    {visite.commercial_nom && (
+                      <span className="text-muted-foreground">· {visite.commercial_nom}</span>
+                    )}
+                    {visite.retour_disponible && visite.notes && (
+                      <span className="w-full text-xs text-muted-foreground">— {visite.notes}</span>
+                    )}
+                  </LienVisite>
                 </li>
               ))}
             </ul>
@@ -163,6 +188,9 @@ export default function SectionVisite({ state, setField, errors = {}, mode, refD
             Autre rendez-vous (RDV général)
           </summary>
           <div className="border-t border-border p-3">
+            <p className="mb-2 text-xs text-muted-foreground">
+              Un rendez-vous qui n’est pas une visite technique (appel, passage, signature).
+            </p>
             <AppointmentBooker leadId={leadId} />
           </div>
         </details>

@@ -11,7 +11,7 @@ from core.dates import aujourd_hui_local
 from .leads_socle import lead_notification_recipients
 from .models import LeadActivity
 import logging
-from .activity import journal_systeme
+from .activity import creer_activite, journal_systeme
 
 logger = logging.getLogger(__name__)
 
@@ -108,7 +108,7 @@ def book_appointment(*, lead, scheduled_at, notes=None, user=None):
     visite, erreurs = planifier_visite(
         lead, user, local.date(), notes=notes or '', replanifier=True,
         assigne_par_defaut=None if refus_assigne else assigne,
-        heure_debut=local.time())
+        heure_debut=local.time().replace(second=0, microsecond=0))
     appointment = (None if erreurs
                    else _rdv_actif_du_jour(lead.pk, local.date()))
     if appointment is None:
@@ -184,7 +184,8 @@ def _rdv_actif_du_jour(lead_id, jour):
     ).order_by('scheduled_at', 'pk').first()
 
 
-def deriver_rdv_de_visite(visite, user=None, *, ancienne_date=None):
+def deriver_rdv_de_visite(visite, user=None, *, ancienne_date=None,
+                          noter_jour=True):
     """AVIS5 (D-VIS-2) — la VISITE est la seule source du rendez-vous : cette
     fonction, appelée par ``apps.visites.services.synchroniser_rdv`` (jamais
     l'inverse), écrit ce qui en DÉCOULE côté CRM :
@@ -242,10 +243,30 @@ def deriver_rdv_de_visite(visite, user=None, *, ancienne_date=None):
                     scheduled_at=quand, statut=Appointment.Statut.PLANIFIE,
                     notes='', created_by=user)
             elif rdv.scheduled_at != quand:
+                ancien_creneau = rdv.scheduled_at
                 rdv.scheduled_at = quand
                 rdv.reminder_sent = False
                 rdv.save(update_fields=['scheduled_at', 'reminder_sent',
                                         'date_modification'])
+                # AVIS339 — un déplacement réel laisse UNE note au chatter
+                # (rien si le créneau est inchangé : branche non prise).
+                creer_activite(
+                    company_id=visite.company_id, lead_id=visite.lead_id,
+                    user=user, kind=LeadActivity.Kind.NOTE,
+                    body=(f'Visite technique déplacée du '
+                          f'{_quand_local(ancien_creneau)} au '
+                          f'{_quand_local(quand)}.'))
+        elif (noter_jour and ancienne_date is not None
+              and ancienne_date != visite.date_prevue):
+            # AVIS339 (correction T2) — visite SANS heure (aucun rendez-vous à
+            # déplacer) : le JOUR seul a bougé, la note dit les deux jours.
+            # ``noter_jour=False`` : la planification d'une visite en attente
+            # écrit déjà SA note « planifiée le … » (une seule note).
+            creer_activite(
+                company_id=visite.company_id, lead_id=visite.lead_id,
+                user=user, kind=LeadActivity.Kind.NOTE,
+                body=(f'Visite technique déplacée du {ancienne_date:%d/%m/%Y} '
+                      f'au {visite.date_prevue:%d/%m/%Y}.'))
         lead = visite.lead
         lead.refresh_from_db(fields=['visite_prevue_le', 'saisies_humaines'])
         if lead.visite_prevue_le != visite.date_prevue:
@@ -281,7 +302,7 @@ def deplacer_visite_du_rdv(rdv, validated_data, user):
     local = nouveau.astimezone(horaires.CASABLANCA)
     _visite, erreurs = planifier_visite(
         rdv.lead, user, local.date(), replanifier=True,
-        heure_debut=local.time())
+        heure_debut=local.time().replace(second=0, microsecond=0))
     if erreurs:
         raise ValidationError({'scheduled_at': [
             m for messages in erreurs.values() for m in messages]})

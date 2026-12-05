@@ -184,6 +184,8 @@ urlpatterns = [
     # PDF d'un acte du dossier contractuel remis par WhatsApp — sans login.
     path('api/django/public/documents/',
          include('apps.documents.public_urls')),
+    # AVIS150 — pré-visite à distance : le client envoie ses photos (sans login).
+    path('api/django/public/visites/', include('apps.visites.public_urls')),
     # XPUR22 — Portail fournisseur en lecture seule (sans login).
     path('api/django/public/stock/', include('apps.stock.public_urls')),
     # NTPRT19 — Branding white-label de la page de login portail (sans login).

@@ -38,8 +38,10 @@ test('waHref: un numéro local marocain prend son indicatif (06… → 2126…) 
   assert.equal(waHref('06 61 23 45 67', 'x'), 'https://wa.me/212661234567?text=x')
 })
 
-test('waHref: un numéro déjà international (sans +) est gardé tel quel', () => {
-  assert.equal(waHref('8613812345678'), 'https://wa.me/8613812345678')
+test('waHref: un numéro étranger passe avec son « + », jamais sans (règle du serveur)', () => {
+  assert.equal(waHref('+86 138 1234 5678'), 'https://wa.me/8613812345678')
+  // AVIS12 — sans « + » ni « 00 », le serveur refuse : la carte aussi.
+  assert.equal(waHref('8613812345678'), null)
 })
 
 test('waHref: trop court / inexploitable → null', () => {

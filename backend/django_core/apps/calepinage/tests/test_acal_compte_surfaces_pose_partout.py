@@ -14,8 +14,9 @@ Run :
 """
 from __future__ import annotations
 
-import contextlib
+import copy
 import io
+from types import SimpleNamespace
 from unittest import mock
 
 from django.core.management import CommandError, call_command
@@ -47,6 +48,13 @@ PAN_NON_PAVE = {
 class CompteSurfacesPosePartoutTest(SimpleTestCase):
 
     def test_sol_seul_340_partout(self):
+        # Témoin du niveau 14 (la lecture « rangée + 90 ») : joué EXPLICITEMENT
+        # à 14 ; la face lue telle quelle au niveau 15 est tenue par
+        # ``ConventionFaceTest``.
+        with _au_niveau_14():
+            self._sol_seul_340_partout()
+
+    def _sol_seul_340_partout(self):
         primitive = pans_du_document(SOL_340)
         self.assertEqual([p['modules'] for p in primitive], [340])
 
@@ -143,7 +151,9 @@ class EcartsAzimutSurfacesTest(SimpleTestCase):
         # La règle recopiée est bien celle du lecteur d'aujourd'hui.
         layout = _surface('sol', 180)
         layout['poseSurfaces'][0].update(moduleWc=550, engine={'modules': 2})
-        pan, = pans_du_document(layout)
+        # « aujourd'hui » = le lecteur d'avant la bascule, donc le niveau 14.
+        with _au_niveau_14():
+            pan, = pans_du_document(layout)
         self.assertEqual(pan['azimut_deg'], ligne['face_aujourdhui'])
 
     def test_facade_90_lue_180_aujourd_hui_90_apres(self):
@@ -167,6 +177,12 @@ def _au_niveau_15():
     """ACAL921 — le niveau de règles 15 (``REGLES_POSE_REELLE_2111``) rendu
     COURANT, comme la bascule ACAL1001 le fera."""
     return mock.patch('apps.ventes.domain.regles_calcul.REGLES_COURANTES', 15)
+
+
+def _au_niveau_14():
+    """Le niveau 14 (``REGLES_SENSIBILITES_1911``) rendu courant : les
+    témoins de la lecture d'avant ACAL921 le jouent EXPLICITEMENT."""
+    return mock.patch('apps.ventes.domain.regles_calcul.REGLES_COURANTES', 14)
 
 
 def _surface_posee(kind, azimut):
@@ -197,7 +213,8 @@ class ConventionFaceTest(SimpleTestCase):
                 self.assertEqual(pan['azimut_deg'], float(valeur), kind)
 
     def test_niveau_14_lecture_d_avant_inchangee(self):
-        pan, = pans_du_document(_surface_posee('sol', 180))
+        with _au_niveau_14():
+            pan, = pans_du_document(_surface_posee('sol', 180))
         self.assertEqual(pan['azimut_deg'], 270.0)
 
     def test_balayage_ecrit_la_face(self):
@@ -205,7 +222,7 @@ class ConventionFaceTest(SimpleTestCase):
 
         layout = _surface_posee('sol', 90)
         for porte, ecrit in ((_au_niveau_15, 180.0),
-                             (contextlib.nullcontext, 90.0)):
+                             (_au_niveau_14, 90.0)):
             with porte():
                 copie = _appliquer_point(layout, 's1', {'azimut_deg': 180.0})
                 pan, = pans_du_document(copie)
@@ -213,12 +230,121 @@ class ConventionFaceTest(SimpleTestCase):
             self.assertEqual(pan['azimut_deg'], 180.0)
 
     def test_simulation_rangee_avant_servie_perimee(self):
-        from .test_acal_empreinte_simulation import _pivot_simule, _servi
+        from .test_acal_empreinte_simulation import _servi, _simuler
 
-        pivot = _pivot_simule()
-        self.assertFalse(_servi(pivot)['simulation_perimee'])
+        # Un champ au sol rangé au niveau 14, servi au niveau 15 : périmé.
+        with _au_niveau_14():
+            pivot = _pivot_avec_surface()
+            _simuler(pivot)
+            self.assertFalse(_servi(pivot)['simulation_perimee'])
         with _au_niveau_15():
             self.assertTrue(_servi(pivot)['simulation_perimee'])
+
+    def test_toit_seul_range_avant_reste_servi(self):
+        """Sans surface de pose, les deux lectures simulent la même chose : la
+        bascule ne périme pas la simulation d'un toit seul (sa perte
+        d'ombrage reste servie au devis)."""
+        from .test_acal_empreinte_simulation import _pivot_simule, _servi
+
+        with _au_niveau_14():
+            pivot = _pivot_simule()
+        with _au_niveau_15():
+            self.assertFalse(_servi(pivot)['simulation_perimee'])
+
+
+def _pivot_avec_surface(regles_du_devis=None):
+    """Un pivot (aucun ORM) : le toit de ``LAYOUT`` + un champ au sol saisi
+    à 90, lié à un devis de niveau ``regles_du_devis`` (``None`` : sans devis)."""
+    from .test_calx5_simulation import LAYOUT, _Calepinage
+
+    layout = copy.deepcopy(LAYOUT)
+    layout['poseSurfaces'] = _surface_posee('sol', 90)['poseSurfaces']
+    pivot = _Calepinage(layout=layout)
+    if regles_du_devis is not None:
+        pivot.devis_id = 7
+        pivot.devis = SimpleNamespace(regles_calcul=regles_du_devis)
+    return pivot
+
+
+class FaceSuitLeNiveauDuDevisTest(SimpleTestCase):
+    """Point C (ACAL921, bascule du niveau 15) — dans la simulation du
+    calepinage, la lecture de ``rowAzimuthDeg`` suit le niveau du DEVIS
+    porté ; le niveau courant seulement sans devis. Un devis de niveau 14
+    re-simulé après la bascule lit exactement comme avant."""
+
+    def _par_pan(self, pivot):
+        return [(p.get('pan'), p.get('azimut_deg'), p.get('p50_kwh'))
+                for p in pivot.resultat['production']['par_pan']]
+
+    def _devis_lie(self, regles):
+        """Le devis lié, relu par la porte ``ventes.selectors`` (aucun ORM)."""
+        return mock.patch('apps.ventes.selectors.get_devis_by_pk',
+                          return_value=SimpleNamespace(regles_calcul=regles,
+                                                       company_id=None))
+
+    def test_devis_14_resimule_apres_bascule_lit_comme_avant(self):
+        from .test_acal_empreinte_simulation import _simuler
+
+        with self._devis_lie(14):
+            avant = _pivot_avec_surface(14)
+            _simuler(avant)  # niveau 14 courant : la lecture d'avant (+ 90)
+            apres = _pivot_avec_surface(14)
+            with _au_niveau_15():
+                # Déjà simulé avant la bascule : l'empreinte ne bouge pas.
+                self.assertTrue(_simuler(avant)['deja_calcule'])
+                _simuler(apres)
+        with _au_niveau_15():
+            sans_devis = _pivot_avec_surface()
+            _simuler(sans_devis)
+        self.assertEqual(self._par_pan(apres), self._par_pan(avant))
+        self.assertEqual(self._par_pan(avant)[1][1], 180.0)  # 90 + 90 : la lecture d'avant
+        self.assertEqual(apres.resultat['simulation']['hash_entree'],
+                         avant.resultat['simulation']['hash_entree'])
+        # Sans devis, le niveau courant (15) : la face saisie (90).
+        self.assertEqual(self._par_pan(sans_devis)[1][1], 90.0)
+
+    def test_devis_15_lit_la_face_saisie_meme_niveau_courant_14(self):
+        from .test_acal_empreinte_simulation import _simuler
+
+        devis_15 = _pivot_avec_surface(15)
+        with self._devis_lie(15):
+            _simuler(devis_15)
+        with _au_niveau_15():
+            reference = _pivot_avec_surface()
+            _simuler(reference)
+        self.assertEqual(self._par_pan(devis_15), self._par_pan(reference))
+
+    def test_toit_seul_ne_lit_pas_le_devis_porte(self):
+        """CALX390 (budgets de requêtes) — la face du devis porté n'est lue que par une
+        surface de pose : un toit seul simulé ne relit pas son devis (aucune
+        requête de plus qu'avant la bascule) ; une surface la lit, et lit la face du devis."""
+        from apps.calepinage.services import layout as module_layout
+
+        from .test_acal_empreinte_simulation import _simuler
+        from .test_calx5_simulation import LAYOUT, _Calepinage
+
+        toit = _Calepinage(layout=copy.deepcopy(LAYOUT))
+        toit.devis_id = 7
+        avec_surface = _pivot_avec_surface(14)
+        with self._devis_lie(14), mock.patch.object(module_layout, 'face_saisie_du_calepinage',
+                                                    wraps=module_layout.face_saisie_du_calepinage) as lue:
+            _simuler(toit)
+            self.assertEqual(lue.call_count, 0)  # mutant « face lue d'avance » : rouge
+            with _au_niveau_15():
+                _simuler(avec_surface)
+            self.assertGreater(lue.call_count, 0)
+        self.assertEqual(self._par_pan(avec_surface)[1][1], 180.0)  # devis 14 : 90 + 90
+
+    def test_balayage_ecrit_au_niveau_du_devis(self):
+        from apps.calepinage.services.balayage import _appliquer_point
+
+        layout = _surface_posee('sol', 90)
+        with _au_niveau_15():
+            copie = _appliquer_point(layout, 's1', {'azimut_deg': 180.0},
+                                     face_saisie=False)
+            pan, = pans_du_document(copie, face_saisie=False)
+        self.assertEqual(copie['poseSurfaces'][0]['rowAzimuthDeg'], 90.0)
+        self.assertEqual(pan['azimut_deg'], 180.0)
 
 
 class CommandeAzimutSurfacesTest(TestCase):

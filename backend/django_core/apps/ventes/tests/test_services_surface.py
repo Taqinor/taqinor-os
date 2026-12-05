@@ -198,6 +198,9 @@ SURFACE_PUBLIQUE = (
     "expire_stale_devis",
     "expirer_liens_paiement_perimes",
     "extract_roof_config",
+    # ACAL921 point C — la convention de face suit le niveau du DEVIS
+    # (lue par calepinage : simulation, balayage, conception).
+    "face_saisie_du_devis",
     "facturables_pour_devis",
     "facture_montant_du",
     # CIQ620 — équipements figés au dépôt (domain/dossier_8221.py).
@@ -219,6 +222,7 @@ SURFACE_PUBLIQUE = (
     "jours_validite_societe",
     "layout_hash",
     "lead_from_source_devis",
+    "lecture_de_face",
     "lignes_de_variante",
     # CALX193 — lecture du fichier toiture (série horaire persistée) par
     # apps/calepinage/services/simulation.py : frontière inter-apps.

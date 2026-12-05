@@ -24,6 +24,8 @@ from unittest import mock
 
 from django.test import SimpleTestCase, TestCase
 
+from apps.ventes.tests._conception_fixtures import _absents_sans_mode_meteo, _reglages_de_la_societe
+
 DOSSIER = Path(__file__).resolve().parents[1] / 'contract_samples'
 CONTRAT = DOSSIER / 'conception_lead.json'
 
@@ -1045,19 +1047,6 @@ def _json(valeur):
     return json.loads(json.dumps(valeur, default=str, sort_keys=True))
 
 
-def _reglages_de_la_societe(company):
-    """Les singletons de réglages société naissent à leur PREMIÈRE lecture
-    (``TariffSettings.get`` : ``get_or_create``) — une lecture de réglage, pas
-    une écriture du pipeline : matérialisés AVANT la capture."""
-    from apps.parametres.models import CompanyProfile
-    from apps.parametres.models_tariff import TariffSettings
-
-    TariffSettings.get(company=company)
-    # ADEV133 — le profil société naît aussi à sa première lecture
-    # (``creation.devise_par_defaut`` : ``CompanyProfile.get``).
-    CompanyProfile.get(company=company)
-
-
 class PipelinePurTests(_emprunt(FigeageDevisAutoTests, 'setUp', '_patcher', '_utilisateur',
                                 '_residentiel', '_ci', '_agricole'), TestCase):
     """ADEV160 — le pipeline PUR extrait du devis automatique : les décisions
@@ -1248,7 +1237,8 @@ class MoteurUniqueTests(_emprunt(FigeageDevisAutoTests, 'setUp', '_patcher', '_u
         toit = (SimpleNamespace(empreinte='', plafond_panneaux=appel['plafond_toit'])
                 if 'plafond_toit' in appel else None)
         resultat = self._calculer(company, lead, toit=toit)
-        self.assertEqual((resultat.etat, resultat.absents), ('complet', {}), resultat.refus)
+        self.assertEqual((resultat.etat, resultat.absents),
+                         ('complet', _absents_sans_mode_meteo(nom.startswith('agr_'))), resultat.refus)
         etude_params = dict(resultat.etude_params)
         if appel.get('journal'):  # un appelant À JOURNAL fait ranger ses suppositions
             etude_params.update(cles_rapides(resultat.journal))
@@ -1315,7 +1305,7 @@ class MoteurUniqueTests(_emprunt(FigeageDevisAutoTests, 'setUp', '_patcher', '_u
         jamais uniforme ; hors résidentiel : ``None``."""
         company, lead = self._residentiel(facture_hiver=Decimal('1800'))
         resultat = self._calculer(company, lead)
-        self.assertEqual((resultat.etat, resultat.absents), ('complet', {}), resultat.refus)
+        self.assertEqual((resultat.etat, resultat.absents), ('complet', _absents_sans_mode_meteo()), resultat.refus)
         formes = {option: v['forme_horaire_24'] for option, v in resultat.valeurs.items()}
         for option, forme in formes.items():
             self.assertEqual(len(forme['valeur']), 24, option)  # mutant « clé absente » : rouge
@@ -1412,7 +1402,8 @@ class MoteurUniqueTests(_emprunt(FigeageDevisAutoTests, 'setUp', '_patcher', '_u
         self.assertEqual({code: champ for code, (champ, _v) in dites.items()},
                          {'suppose_presence': 'occupation_jour', 'suppose_ete_egal_hiver': 'facture_ete',
                           'suppose_kwh_depuis_facture': 'conso_mensuelle_kwh',
-                          'suppose_30_plein_sud': 'inclinaison_deg', 'froid_suppose': 'gps_lat'})
+                          'suppose_30_plein_sud': 'inclinaison_deg', 'froid_suppose': 'gps_lat',
+                          'plan_par_defaut_non_simule': 'calepinage'})  # bascule 15 : plan dit non simulé
         self.assertEqual(dites['suppose_presence'][1], 'presence_jour')
         self.assertEqual(dites['suppose_ete_egal_hiver'][1], 1800.0)
         # La valeur RETENUE à la place : la consommation MENSUELLE du calcul
@@ -1441,9 +1432,10 @@ class MoteurUniqueTests(_emprunt(FigeageDevisAutoTests, 'setUp', '_patcher', '_u
 
     def test_suppositions_residentiel_renseigne_seule_la_production_reste_supposee(self):
         """Présence, été et kWh déclarés : plus rien de supposé sur la fiche ;
-        la production à 30° plein sud reste dite (aucune pose au niveau 14)."""
+        la production à 30° plein sud reste dite, et le plan par défaut refusé (bascule 15,
+        aucun mode météo choisi) est dit non simulé."""
         dites = self._suppositions(self._calculer(*self._cas('res_kwh_declare_ete_different')))
-        self.assertEqual(set(dites), {'suppose_30_plein_sud', 'froid_suppose'})
+        self.assertEqual(set(dites), {'suppose_30_plein_sud', 'froid_suppose', 'plan_par_defaut_non_simule'})
 
     def test_cles_d_achat_retirees_de_tout_ce_que_le_resultat_expose(self):
         """Relecture ADEV134, point 5 : le retrait récursif (liste
@@ -3363,7 +3355,7 @@ class RemplirConceptionsTests(_emprunt(FigeageDevisAutoTests, 'setUp', '_patcher
             liste, progression = lancer('--company', str(company.pk), '--ecarts')
             limitee, _p = lancer('--company', str(company.pk), '--ecarts', '--limite', '1')
             seule, _p = lancer('--company', str(company.pk), '--ecarts', '--lead', str(envoye_lead.pk))
-        self.assertEqual(RC.REGLES_COURANTES, 14)  # le niveau 15 n'est jamais laissé courant
+        self.assertEqual(RC.REGLES_COURANTES, RC.REGLES_POSE_REELLE_2111)  # rétabli après la commande (bascule 15)
         self.assertTrue(simulee.called)  # la simulation a tourné (et écrit) dans la commande
         ligne = next(li for li in liste.splitlines()
                      if li.startswith(f'  lead #{brouillon_lead.pk} (calepinage #{toits[brouillon_lead.pk]})'))
@@ -4295,11 +4287,15 @@ class PoseReelleTests(_emprunt(RelanceConceptionTests, '_relancer'), _emprunt(Fi
         return resultat, lue, simulee
 
     def test_niveau_14_la_facade_n_est_jamais_appelee_parite_intacte(self):
+        # Bascule 15 (REGLES_COURANTES = 15) : le niveau 14 est joué EXPLICITEMENT ; son jumeau au
+        # niveau 15 est ``test_niveau_15_pose_complete_production_de_la_simulation``.
+        from apps.ventes.domain.regles_calcul import REGLES_SENSIBILITES_1911 as quatorze
+
         company, lead = self._cas('res_facture_dirhams')
-        resultat, lue, simulee = self._calculer(company, lead, pose=self._pose(12))
+        resultat, lue, simulee = self._calculer(company, lead, niveau=quatorze, pose=self._pose(12))
         lue.assert_not_called()  # mutant « appeler la simulation au niveau 14 » : rouge
         simulee.assert_not_called()
-        temoin, _l, _s = self._calculer(company, lead, calepinage_id=None)
+        temoin, _l, _s = self._calculer(company, lead, niveau=quatorze, calepinage_id=None)
         self.assertEqual(_json(resultat.valeurs), _json(temoin.valeurs))
         self.assertEqual(resultat.valeurs['sans']['production_annuelle']['source'], 'moteur')
 
@@ -4453,8 +4449,11 @@ class PoseReelleTests(_emprunt(RelanceConceptionTests, '_relancer'), _emprunt(Fi
             self.assertFalse([s for s in revenue.suppositions if s['code'] == 'consommation_du_releve'])
             self.assertFalse(conception_courante(company, lead.pk)['perimee'])
         # Niveau 14 courant : le relevé n'entre pas, la conception est celle du lead, au bit près.
+        # Bascule 15 (REGLES_COURANTES = 15) : le niveau 14 est joué EXPLICITEMENT, sinon le relevé
+        # entre (``moteur.consommation_imposee``, ``regles_au_moins(None, 15)``, ACAL2020).
         Calepinage.objects.filter(pk=calepinage.pk).update(roof_layout={'version': 2, 'consumption': releve})
-        with mock.patch.object(P, 'pose_du_calepinage', return_value=None):
+        with mock.patch.object(RC, 'REGLES_COURANTES', RC.REGLES_SENSIBILITES_1911), \
+                mock.patch.object(P, 'pose_du_calepinage', return_value=None):
             avec = calculer_conception(lead, company, calepinage_id=calepinage.pk)
             sans = calculer_conception(lead, company)
         self.assertEqual((_json(avec.valeurs), avec.empreinte, avec.suppositions),

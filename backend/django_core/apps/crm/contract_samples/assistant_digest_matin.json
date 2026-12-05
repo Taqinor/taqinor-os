@@ -19,7 +19,13 @@
           "en_route_le": null,
           "arrivee_le": null,
           "complet": false,
-          "manquants_count": 3
+          "manquants_count": 3,
+          "heure_debut": "09:00",
+          "duree_minutes": 60,
+          "fin_prevue": "2026-11-14T10:00:00+01:00",
+          "gabarit": "toiture",
+          "points_faits": 17,
+          "points_total": 20
         }
       ]
     },

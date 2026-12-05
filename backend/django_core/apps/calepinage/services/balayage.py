@@ -218,8 +218,11 @@ def _points_de_la_grille(axes):
     return points
 
 
-def _appliquer_point(layout, pan, point):
-    """Une COPIE du document où le pan porte l'orientation du point."""
+def _appliquer_point(layout, pan, point, *, face_saisie=None):
+    """Une COPIE du document où le pan porte l'orientation du point.
+
+    ``face_saisie`` : la lecture de face du devis porté (ACAL921, point C —
+    ``layout.face_saisie_du_calepinage``) ; ``None`` : le niveau courant."""
     copie = copy.deepcopy(layout)
     ligne, objet = _cible(copie, pan, par_cle=True)
     incl = point.get('inclinaison_deg')
@@ -238,10 +241,13 @@ def _appliquer_point(layout, pan, point):
         if incl is not None:
             objet['tiltDeg'] = incl
         if azim is not None:
-            # ACAL921 — au niveau 15, ``rowAzimuthDeg`` EST la face.
-            from .layout import moteur_simule_la_pose
+            # ACAL921 — au niveau 15, ``rowAzimuthDeg`` EST la face ; écrite
+            # dans la lecture que la simulation de CE calepinage fera.
+            if face_saisie is None:
+                from .layout import moteur_simule_la_pose
+                face_saisie = moteur_simule_la_pose()
             objet['rowAzimuthDeg'] = (
-                azim if moteur_simule_la_pose() else (azim - 90.0) % 360.0)
+                azim if face_saisie else (azim - 90.0) % 360.0)
     return copie
 
 
@@ -316,10 +322,13 @@ def balayer(calepinage, corps, *, client=None, simuler=None,
     avec_ratio = any(nom == 'ratio_dc_ac' for nom, _v in axes)
     if avec_ratio:
         base, kwc, nombre = _onduleur_au_ratio(calepinage, layout, materiel)
+    from .layout import face_saisie_du_calepinage
+    face_saisie = face_saisie_du_calepinage(calepinage)  # ACAL921 (point C)
     for index, point in enumerate(points):
         fantome = types.SimpleNamespace(
-            roof_layout=_appliquer_point(layout, pan, point), resultat=None,
-            pk=None)
+            roof_layout=_appliquer_point(layout, pan, point,
+                                         face_saisie=face_saisie),
+            resultat=None, pk=None)
         extra = {}
         if avec_ratio:
             ratio = point['ratio_dc_ac']

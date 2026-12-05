@@ -37,7 +37,7 @@
   "overrides": null,
   "prix_cible_kwc": null,
   "prix_par_kwc": "11659.09",
-  "regles_calcul": 14,
+  "regles_calcul": 15,
   "remise_globale": "0.00",
   "roof_layout": {
    "panelWatt": 710,

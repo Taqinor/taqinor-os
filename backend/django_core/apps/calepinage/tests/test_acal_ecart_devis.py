@@ -138,9 +138,15 @@ class EcartDevisTest(BaseApiCalepinage):
         aux règles corrigées (AMOT15 : le moteur du devis la recalcule), ni
         une figure C&I (le PDF imprime le moteur C&I) : aucun écart « imprimé
         au client » n'est servi. Règles d'origine : le PDF imprime la figure
-        stockée, l'écart est servi."""
+        stockée, l'écart est servi.
+
+        Bascule 15 : le niveau 15 courant est un cas, et la garde en cause est
+        dite (motif) — un toit seul (aucune surface de pose orientée) n'est
+        pas périmé par le niveau du devis : un « non servi » pour simulation
+        périmée ne passerait plus pour la garde ACAL1274."""
         calepinage = self._calepinage()
         cas = (({'production_source': 'calepinage'}, {}, False),
+               ({'production_source': 'calepinage'}, {'regles_calcul': 15}, False),
                ({'production_source': 'saisie'}, {'mode_installation': 'commercial'}, False),
                ({'production_source': 'calepinage'}, {'regles_calcul': 1}, True))
         for source, champs, servi in cas:
@@ -148,8 +154,10 @@ class EcartDevisTest(BaseApiCalepinage):
                 etude_params=dict(source, production_annuelle=PRODUCTION_DEVIS),
                 mode_installation=champs.get('mode_installation', 'residentiel'),
                 regles_calcul=champs.get('regles_calcul', 14))
-            ecart = resultat_calepinage(calepinage, materiel=MATERIEL)['ecart_devis']
-            self.assertEqual(ecart is not None, servi, (source, champs))
+            resultat = resultat_calepinage(calepinage, materiel=MATERIEL)
+            self.assertEqual(resultat['ecart_devis'] is not None, servi, (source, champs))
+            self.assertEqual(resultat['ecart_devis_motif'], (
+                '' if servi else CONTRAT['acal1915_motifs']['production_recalculee_au_rendu']), (source, champs))
 
     def test_devis_d_une_autre_conception_sans_ecart(self):
         """ACON27 (C-ACON-137) — le devis imprime une AUTRE conception (12

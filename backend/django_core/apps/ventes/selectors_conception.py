@@ -264,8 +264,9 @@ def _empreinte_des_entrees(version):
         from .conception.moteur import consommation_imposee
         from .conception.porte_calepinage import designations_du_calepinage
         imposes = designations_du_calepinage(company, calepinage_id, lu) or None
-        # Reste d'ACAL2020 — le relevé collé, relu par LA MÊME porte que l'écrivain (niveau 15).
-        lead, _conso = consommation_imposee(lead, company, calepinage_id)
+        # Reste d'ACAL2020 — le relevé collé, relu par LA MÊME porte que l'écrivain (niveau 15) ;
+        # bascule 15 (budget de requêtes) : sur le calepinage déjà lu ci-dessus, jamais relu.
+        lead, _conso = consommation_imposee(lead, company, calepinage_id, lu=lu)
     with reglages_lus_sans_creer(company):
         return empreinte_conception(entrees_pour(lead, company, toit=toit), imposes)
 

@@ -17,7 +17,7 @@
       "vertices": [[0, 0], [40, 0], [40, 25], [0, 25]],
       "moduleWc": 710,
       "tiltDeg": 20.0,
-      "rowAzimuthDeg": 90.0,
+      "rowAzimuthDeg": 180.0,
       "engine": {"modules": 24}
     }
   ],

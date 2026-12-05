@@ -311,15 +311,19 @@ def build_devis_auto(*, lead, user, company, taux_tva=None,
     conception, relance = _conception_sans_choix(lead, company, user, taux_tva, remise_globale, target_kwc,
                                                  scenario, etude_extra, plafond_toit, structure_produit_id,
                                                  structure_type)
-    # Le corps résidentiel vit dans ``creation_auto_residentiel`` (déplacé tel quel).
-    return marquer_rapide(_build_devis_auto_residentiel(
-        lead=lead, user=user, company=company, taux_tva=taux_tva,
-        remise_globale=remise_globale, target_kwc=target_kwc,
-        scenario=scenario, etude_extra=etude_extra, plafond_toit=plafond_toit,
-        journal_auto=journal_auto, origine=origine,
-        structure_produit_id=structure_produit_id,
-        structure_type=structure_type, conception=conception,
-        resultat_moteur=getattr(relance, 'resultat', None)), journal_auto)
+    # Le corps résidentiel vit dans ``creation_auto_residentiel`` (déplacé tel quel). Bascule 15 : le
+    # brouillon qu'il crée n'est lié à aucun calepinage, sa pose servie y est lue une fois.
+    from apps.ventes.horaire.productible_pose import servi_lu_une_fois
+    with servi_lu_une_fois():
+        devis = _build_devis_auto_residentiel(
+            lead=lead, user=user, company=company, taux_tva=taux_tva,
+            remise_globale=remise_globale, target_kwc=target_kwc,
+            scenario=scenario, etude_extra=etude_extra, plafond_toit=plafond_toit,
+            journal_auto=journal_auto, origine=origine,
+            structure_produit_id=structure_produit_id,
+            structure_type=structure_type, conception=conception,
+            resultat_moteur=getattr(relance, 'resultat', None))
+    return marquer_rapide(devis, journal_auto)
 
 
 def _conception_sans_choix(lead, company, user, taux_tva, remise_globale, *choix):

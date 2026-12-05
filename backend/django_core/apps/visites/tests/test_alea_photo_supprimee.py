@@ -132,6 +132,118 @@ class PhotoSupprimeeTests(VisiteTerrainBase):
         self.assertTrue(Attachment.objects.filter(pk=media.attachment_id).exists())
 
 
+class PhotoFichierTests(VisiteTerrainBase):
+    """AVIS302 — la route de la visite sert la photo (vignette / original) au
+    technicien assigné, sans ``crm_voir`` ni lead dans sa portée."""
+
+    def setUp(self):
+        super().setUp()
+        from apps.visites.tests.test_visite_terrain import auth, make_user
+        self.technicien = make_user(
+            self.company, 'avis60-tech', ['visites_voir', 'visites_modifier'])
+        self.api_tech = auth(self.technicien)
+        self.visite_id = self.creer_visite()
+        # La photo d'abord : sans ``visites_valider``, le commercial ne voit
+        # que SES visites — réassignée avant, la visite lui rend 404.
+        resp = self.poster_photo(self.visite_id, 'general_facade')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.media = VisiteMedia.objects.filter(
+            visite_id=self.visite_id).latest('id')
+        VisiteTerrain.objects.filter(pk=self.visite_id).update(
+            commercial=self.technicien)
+
+    def poster_photo(self, visite_id, slot_code, nom='p.png', **extra):
+        """Une VRAIE image : la route sert une vignette recodée (le faux PNG
+        de la base de test est illisible → 404 « Photo illisible »)."""
+        import io
+
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from PIL import Image
+
+        tampon = io.BytesIO()
+        Image.new('RGB', (40, 30), (200, 120, 40)).save(tampon, 'PNG')
+        corps = {'slot_code': slot_code, 'fichier': SimpleUploadedFile(
+            nom, tampon.getvalue(), content_type='image/png')}
+        corps.update(extra)
+        return self.api.post(
+            f'/api/django/visites/visites/{visite_id}/photos/', corps,
+            format='multipart')
+
+    def _url(self, taille=None, visite_id=None, media_id=None):
+        suite = f'?taille={taille}' if taille else ''
+        return (f'/api/django/visites/visites/{visite_id or self.visite_id}'
+                f'/photos/{media_id or self.media.id}/fichier/{suite}')
+
+    def test_technicien_lit_vignette_et_originale(self):
+        agregat = self.api_tech.get(
+            f'/api/django/visites/visites/{self.visite_id}/')
+        self.assertEqual(agregat.status_code, 200, agregat.data)
+        photo = next(p for cat in agregat.data['checklist']
+                     for slot in cat['slots'] for p in slot['photos'])
+        self.assertEqual(photo['url'], self._url('vignette'))
+        self.assertEqual(photo['url_originale'], self._url('originale'))
+        vignette = self.api_tech.get(photo['url'])
+        self.assertEqual(vignette.status_code, 200)
+        self.assertEqual(vignette['Content-Type'], 'image/jpeg')
+        originale = self.api_tech.get(photo['url_originale'])
+        self.assertEqual(originale.status_code, 200)
+
+    def test_photo_servie_porte_son_heure_de_prise(self):
+        """AVIS322 (correction T2) — ``prise_le`` = création du média, ISO."""
+        agregat = self.api_tech.get(
+            f'/api/django/visites/visites/{self.visite_id}/')
+        photo = next(p for cat in agregat.data['checklist']
+                     for slot in cat['slots'] for p in slot['photos'])
+        self.media.refresh_from_db()
+        self.assertEqual(photo['prise_le'], self.media.created_at.isoformat())
+        self.assertEqual(list(photo)[-1], 'prise_le')
+
+    def test_media_d_une_autre_visite_est_404(self):
+        autre_visite = self.creer_visite()
+        VisiteTerrain.objects.filter(pk=autre_visite).update(
+            commercial=self.technicien)
+        resp = self.api_tech.get(self._url('vignette', visite_id=autre_visite))
+        self.assertEqual(resp.status_code, 404)
+
+    def test_calque_de_la_visite_precedente_servi_par_la_courante(self):
+        """AVIS61 — ``photo_precedente`` : la photo retenue de la visite
+        PRÉCÉDENTE du lead est servie par la route de la visite COURANTE,
+        à son technicien, même si la précédente ne lui est pas assignée."""
+        VisiteTerrain.objects.filter(pk=self.visite_id).update(
+            commercial=self.commercial,
+            statut=VisiteTerrain.Statut.TERMINEE)
+        courante = self.creer_visite()
+        VisiteTerrain.objects.filter(pk=courante).update(
+            commercial=self.technicien)
+        agregat = self.api_tech.get(f'/api/django/visites/visites/{courante}/')
+        self.assertEqual(agregat.status_code, 200, agregat.data)
+        calque = next(slot['photo_precedente'] for cat in agregat.data['checklist']
+                      for slot in cat['slots'] if slot['code'] == 'general_facade')
+        self.assertEqual(calque['url'],
+                         self._url('vignette', visite_id=courante))
+        self.assertEqual(self.api_tech.get(calque['url']).status_code, 200)
+        # La précédente elle-même reste hors de sa portée.
+        self.assertEqual(self.api_tech.get(self._url('vignette')).status_code, 404)
+
+    def test_autre_societe_est_404(self):
+        from apps.visites.tests.test_visite_terrain import auth
+        resp = auth(self.etranger).get(self._url('vignette'))
+        self.assertEqual(resp.status_code, 404)
+
+    def test_taille_hors_liste_nomme_le_champ(self):
+        resp = self.api_tech.get(self._url('bidon'))
+        self.assertEqual(resp.status_code, 400)
+        self.assertIn('taille', resp.data['erreurs'])
+
+    def test_media_id_non_entier_ascii_est_404(self):
+        """Correction T2 — « ² » passait ``isdigit()`` puis faisait une 500 ;
+        un chiffre non ASCII ou plus de 9 chiffres est un 404, jamais une 500."""
+        from urllib.parse import quote
+        for brut in ('²', '٣', '1234567890', 'abc'):
+            resp = self.api_tech.get(self._url('vignette', media_id=quote(brut)))
+            self.assertEqual(resp.status_code, 404, brut)
+
+
 class PhotoAnnotationTests(VisiteTerrainBase):
     """AVIS44 — annotation d'une photo : une COUCHE vectorielle à part,
     l'original (pièce jointe et objet de stockage) n'est jamais touché."""

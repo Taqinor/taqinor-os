@@ -40,7 +40,7 @@ export default function CarteDiagnostic({ carte }) {
           {a.signalements?.length ? ` · ${a.signalements.length} signalement(s)` : ''}
         </p>
       )}
-      <Button variant="outline" size="sm" className="mt-2.5 min-h-10"
+      <Button variant="outline" size="sm" className="mt-2.5 min-h-11"
         onClick={() => copierTexte(texteDiagnostic(d, instantaneDiagnostic()))}>
         <Copy className="size-4" aria-hidden="true" />
         Copier pour Claude Code

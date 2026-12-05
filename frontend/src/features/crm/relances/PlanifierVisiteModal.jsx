@@ -44,7 +44,7 @@ const CONSIGNE_SANS_DATE = 'La date est connue : planifiez-la ici, la réponse '
 // `etape`) sont couvertes, garde dans `PlanifierVisiteModal.test.jsx`.
 const FIELD_LABELS = {
   date_prevue: 'Date prévue',
-  commercial: 'Commercial assigné',
+  commercial: 'Technicien',
   notes: 'Note',
   heure_debut: 'Heure de début',
   duree_minutes: 'Durée',
@@ -55,16 +55,23 @@ const FIELD_LABELS = {
 // table que `DUREE_PAR_DEFAUT_MIN` du serveur (apps/visites/services.py).
 const DUREE_PAR_GABARIT = { toiture: 60, point_eau: 90, ci: 120 }
 const GABARITS = [
-  ['toiture', 'Toiture'],
-  ['point_eau', 'Point d’eau'],
-  ['ci', 'Commercial / industriel'],
+  ['toiture', 'Résidentiel · toiture'],
+  ['point_eau', 'Agricole · pompage'],
+  ['ci', 'Commercial · site professionnel'],
 ]
 
 // AVIS10 — avertissement de conflit (sans blocage) : une phrase qui nomme
 // le lead déjà planifié sur le créneau.
+// AVIS333 — chaque conflit une seule fois (par id), avec son créneau.
+const heureDe = (iso) => (String(iso).includes('T') ? String(iso).slice(11, 16) : String(iso))
+const nomComplet = (u) => [u.first_name, u.last_name].filter(Boolean).join(' ') || u.username
 function phraseConflits(conflits) {
   if (!Array.isArray(conflits) || conflits.length === 0) return ''
-  const noms = conflits.map((c) => c.lead_nom || `visite n° ${c.id}`).join(', ')
+  const uniques = [...new Map(conflits.map((c) => [c.id, c])).values()]
+  const noms = uniques.map((c) => {
+    const nom = c.lead_nom || `visite n° ${c.id}`
+    return c.debut && c.fin ? `${nom} ${heureDe(c.debut)}–${heureDe(c.fin)}` : nom
+  }).join(', ')
   return `Attention : le technicien a déjà une visite sur ce créneau (${noms}). La visite est planifiée quand même.`
 }
 
@@ -237,14 +244,14 @@ export default function PlanifierVisiteModal({
               {GABARITS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
             </select>
           </FormField>
-          <FormField label="Commercial assigné" htmlFor="pv-commercial" error={erreurs.commercial?.[0]}>
+          <FormField label="Technicien" htmlFor="pv-commercial" error={erreurs.commercial?.[0]}>
             <select
               id="pv-commercial" className={erreurs.commercial ? 'form-select is-invalid' : 'form-select'}
               value={commercial} onChange={(e) => setCommercial(e.target.value)}
             >
               <option value="">— Non assigné —</option>
               {users.map((u) => (
-                <option key={u.id} value={u.id}>{u.username}</option>
+                <option key={u.id} value={u.id}>{nomComplet(u)}</option>
               ))}
             </select>
           </FormField>

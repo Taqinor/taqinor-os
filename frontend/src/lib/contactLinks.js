@@ -24,17 +24,12 @@ export function buildWaUrl(digitsE164, text) {
 }
 
 // QJR635 — lien wa.me depuis un numéro SAISI : normalisé (« 06 61… » →
-// 212661…) par `normalizePhoneE164`, sinon gardé seulement s'il est déjà
-// international (8 à 15 chiffres sans 0 initial) ; null sinon. Avant, seuls
-// les chiffres étaient gardés : « 06 61 23 45 67 » donnait wa.me/0661234567,
-// un numéro sans indicatif que WhatsApp ne trouve pas.
+// 212661…) par `normalizePhoneE164`, LA règle du serveur ; null sinon.
+// AVIS12 (tour 8 du L5 visites) — un numéro étranger sans « + » ni « 00 »
+// n'est plus accepté ici : le serveur le refuse (« Aucun numéro WhatsApp
+// exploitable »), la carte offrait donc un lien que le dialogue démentait.
 export function waHref(raw, text) {
   const s = String(raw ?? '').trim()
   if (!s) return null
-  let digits = normalizePhoneE164(s)
-  if (!digits) {
-    const brut = s.replace(/\D/g, '')
-    if (/^[1-9]\d{7,14}$/.test(brut)) digits = brut
-  }
-  return buildWaUrl(digits, text)
+  return buildWaUrl(normalizePhoneE164(s), text)
 }

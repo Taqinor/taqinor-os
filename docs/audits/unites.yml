@@ -1123,3 +1123,43 @@ unites:
     date: 2026-12-05
     dossier: docs/audits/2026-12-05-parcours-PF14.md
     notes: "Audit de PARCOURS (L2, 05/12/2026, base ce52385) : dossier contractuel du chantier (contrat, livraison, réception, quitus) et signature à distance ; quatre lectures (contenu des actes, cycle de vie, lien public et signature, écrans internes), trois vérificateurs frais (26 sondes hôtes jouées, un mutant chacune), une seconde lentille sur les S1, une critique de complétude ; 35 constats : 3 S1 (acte émis au prix de V1 signable après une V2, acte annulé rétabli aux anciens montants à la ré-acceptation, échéancier réécrit sans effet sur le contrat émis), 14 S2, 18 S3. Prod lue le 05/12 en lecture seule : 15 actes, 1 société, 3 chantiers, 3 signés (papier 1, sur place 2, à distance 0), actes égaux au devis courant donc S1 latents. Calepinage exclu par le fondateur. Sans pile locale : sondes hôtes, acceptation en direct à jouer. D-ACTR-1..14 répondues le 05/12. Tâches ACTR1-14, 30-49, 60-67, 70-77, 90 (51)."
+  - id: PF15
+    rang: 41
+    declencheur: taches-personnelles
+    titre: "Parcours PF15 « Tâches et agenda personnels » : une tâche saisie (collage, phrase, iPhone, Copilote) naît-elle avec la bonne date et la bonne récurrence, reste-t-elle privée à son auteur et à sa société, n'est-elle jamais perdue (hors ligne, purge, décalage), ses liens vers l'ERP (lead, devis, chantier) ne lisent-ils que ce que l'utilisateur a le droit de voir, et les rappels, l'agenda externe (ICS) et le jeton iPhone ne fuient-ils rien"
+    possede: []
+    perimetre_lu:
+      - "backend/django_core/apps/taches/** (modèles, moteur, saisie, services, sélecteurs, vues, auth_jeton, confidentialite, dsr, agenda_externe, nocturne, balayage, purge), frontend/src/features/taches/**, frontend/src/pages/taches/**, frontend/src/api/tachesApi*, docs/taches/README.md ; hors périmètre : apps/calepinage (fondateur, 04/12)"
+    coutures:
+      - "saisie ↔ analyseur ↔ date/récurrence ; tâche ↔ propriétaire ↔ société ; lien ERP ↔ sélecteurs des autres apps ↔ droits du rôle ; jeton iPhone ↔ API ; ICS ↔ agenda externe ; hors ligne ↔ synchronisation ; purge/DSR ↔ données ; Copilote ↔ actions"
+    P: 3
+    I: 4
+    score: 12
+    niveau: L2
+    statut: audité
+    groupe: ATCH
+    plan: docs/plans/PLAN_TACHES.md
+    plans_alimentes: [docs/plans/PLAN_TACHES.md, docs/plans/PLAN_AUDIT_DEVIS.md, docs/plans/PLAN_AUDIT_DEPLOY.md]
+    date: 2026-12-05
+    dossier: docs/audits/2026-12-05-parcours-PF15.md
+    notes: "Audit de PARCOURS (L2, 05/12/2026, base 2c98fd0) : module Tâches et agenda personnels ; quatre lectures (vie privée et jetons, dates et saisie, liens ERP et tâches de fond, écrans et hors ligne), trois vérificateurs frais et une critique de complétude (32 sondes hôtes jouées : fonctions réelles par ast, modules front sous node) ; aucun S1, 9 S2 (file hors ligne refusée invisible, rejeu en faux conflit, déconnexion qui vide sans avertir, jour de semaine qui l'emporte sur la date, « le 1er de chaque mois », rappel fantôme, nom du client gardé après effacement 09-08, Ramadan sans aucun envoi, jetons non coupés par la réinitialisation du mot de passe), le reste S3. Prod lue le 05/12 en lecture seule : 1 société, 4 tâches, 2 jetons : défauts latents. Calepinage exclu par le fondateur. D-ATCH-1..11 prises par l'orchestrateur (consigne du 17/11 « ne plus poser de question »), à confirmer. Tâches ATCH1-20, 30-42, 60-70 (44)."
+  - id: PF16
+    rang: 42
+    declencheur: devis-depuis-1111
+    titre: "Parcours PF16 « Devis : ce qui a changé depuis le 11/11 » (calepinage exclu) : un devis créé (résidentiel automatique, composition imposée, assistant Copilote, C&I avec et sans batterie, industriel à deux options) a-t-il les bons prix, les bonnes lignes et le bon chiffre client, ses règles de calcul et sa modifiabilité tiennent-elles, et l'assistant ne compose-t-il rien que le rôle n'a pas le droit de faire"
+    possede: []
+    perimetre_lu:
+      - "backend/django_core/apps/ventes/** modifiés depuis le 11/11/2026 (domain/regles_calcul, pipeline, creation_auto_residentiel, composition_imposee, resolution_catalogue, lignes_assistant, modifiabilite, etude_ci_batterie ; quote_engine/industriel/finance_deux ; agent_actions, views/assistant, selectors_assistant ; views/devis, views/bon_commande ; electrical_service), frontend/src/pages/ventes/** et features/ventes/** modifiés ; hors périmètre : apps/calepinage, ventes/conception/**, creation_calepinage, selectors_calepinage, porte_calepinage (fondateur, 04/12)"
+    coutures:
+      - "création ↔ catalogue ↔ prix ; règles de calcul ↔ PDF /proposal ↔ écran ; assistant ↔ droits du rôle ↔ actions ; modifiabilité ↔ statut du devis ↔ passe-outre ; C&I deux options ↔ batterie ↔ finance"
+    P: 5
+    I: 5
+    score: 25
+    niveau: L2
+    statut: audité
+    groupe: ADNV
+    plan: docs/plans/PLAN_AUDIT_DEVIS.md
+    plans_alimentes: [docs/plans/PLAN_AUDIT_DEVIS.md, docs/plans/PLAN_AUDIT_ANALYSE.md, docs/plans/PLAN_AUDIT_MOTEUR.md, docs/plans/PLAN_AUDIT_GENERATEUR.md, docs/plans/PLAN_AUDIT_LEAD.md, docs/plans/PLAN_AUDIT_DEPLOY.md]
+    date: 2026-12-05
+    dossier: docs/audits/2026-12-05-parcours-PF16.md
+    notes: "Audit de PARCOURS (L2, 05/12/2026, base 5fa95db) : devis modifiés depuis le 11/11 (calepinage et ventes/conception exclus) ; quatre lectures (règles de calcul et C&I, création et composition, assistant et droits, modifiabilité et écrans), deux vérificateurs frais et une critique de complétude (16 sondes hôtes jouées) ; aucun S1, 3 S2 (« Batteries au départ » remplace toutes les lignes au prix catalogue, batterie posée dans l'option sans batterie par l'assistant, acceptation sans carte par le Copilote), le reste S3 ; deux candidats déjà en cours (coupures retirées par D-ACAL-194), un réfuté. Prod lue le 05/12 en lecture seule : 101 devis depuis le 11/11 (56 envoyés), 1 société. D-ADNV-1..5 répondues par le fondateur le 05/12. Tâches ADNV1-6, 30-42 (19)."

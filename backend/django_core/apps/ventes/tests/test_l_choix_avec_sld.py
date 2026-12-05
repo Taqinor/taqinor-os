@@ -423,6 +423,7 @@ class SchemaAtsEtCompteurSrmTest(SimpleTestCase):
         envoye_le_jour = _devis_deux_options_servables()
         envoye_le_jour.statut = "envoye"
         envoye_le_jour.date_envoi = datetime.datetime(2026, 12, 2, 9, 0)
+        envoye_le_jour.regles_calcul = 14  # ouvert par la DATE, pas par le niveau
         for devis in (brouillon, envoye_le_jour):
             es.build_electrical_design(devis)
             options = es.schema_electrique_du_devis(devis)["options"]
@@ -467,6 +468,7 @@ class SchemaAtsEtCompteurSrmTest(SimpleTestCase):
         es.build_electrical_design(devis)
         devis.statut = "envoye"
         devis.date_envoi = datetime.datetime(2026, 12, 1, 18, 0)
+        devis.regles_calcul = 14  # envoyé avant le go : reste au 14 (migration 0165)
         options = es.schema_electrique_du_devis(devis)["options"]
         for doc in options.values():
             self.assertNotIn("ats", self._clefs(doc))
@@ -506,6 +508,7 @@ class AnnexeSchemaEnBlocsTest(SimpleTestCase):
         es.build_electrical_design(devis)
         devis.statut = "envoye"
         devis.date_envoi = datetime.datetime(2026, 12, 1, 18, 0)
+        devis.regles_calcul = 14  # envoyé avant le go : reste au 14 (migration 0165)
         doc = es.schema_electrique_du_devis(devis)["options"]["avec_batterie"]
         attendu = rendre_schema_electrique_svg(doc, "fr", 680)
         svg = es.rendre_schema_electrique_du_devis(devis, langue="fr", largeur_px=680,
@@ -520,6 +523,7 @@ class AnnexeSchemaEnBlocsTest(SimpleTestCase):
         es.build_electrical_design(devis)
         devis.statut, devis.clauses_appliquees = "envoye", []
         devis.date_envoi = datetime.datetime(2026, 12, 2, 9, 0)      # envoyé le jour de la règle
+        devis.regles_calcul = 14  # envoyé avant le go : reste au 14 (migration 0165)
         co.figer_conceptions_des_options(devis)
         ouvertes = es.annexes_par_option(devis, langue="fr", largeur_px=680, hauteur_max_px=400)
         self.assertEqual(len(ouvertes), 2)

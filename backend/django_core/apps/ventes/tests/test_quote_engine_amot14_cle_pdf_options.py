@@ -121,7 +121,9 @@ class EmpreintePhrasesProfilTests(TestCase):
         avant l'ancienne date, NON signé électroniquement, reçoit le rendu
         d'aujourd'hui (drapeau posé, empreinte nouvelle)."""
         from datetime import datetime, timezone
-        devis = self._devis('DEV-K1-E', statut='envoye',
+        # Bascule 15 : un devis envoyé avant le go reste au niveau 14 en base
+        # (migration 0165 : seuls les brouillons jamais envoyés montent).
+        devis = self._devis('DEV-K1-E', statut='envoye', regles_calcul=14,
                             date_envoi=datetime(2026, 11, 20, 9, 0, tzinfo=timezone.utc))
         data = builder.build_quote_data(devis, clean_pdf_options({}))
         self.assertIs(data.get('phrases_profil_ouvertes'), True)

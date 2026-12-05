@@ -554,7 +554,7 @@ def recaler_gabarit(visite):
 
 
 def _deplacer_visite(visite, user, date_prevue, commercial, notes,
-                     heure_debut=None, duree_minutes=None):
+                     heure_debut=None, duree_minutes=None, *, noter_jour=True):
     """SUIVI E5 — DÉPLACE le rendez-vous existant (jamais une seconde
     visite) : nouvelle date, nouvel assigné s'il est fourni, notes
     complétées (une ligne dit d'où la visite a été déplacée). L'assigné est
@@ -591,12 +591,13 @@ def _deplacer_visite(visite, user, date_prevue, commercial, notes,
         visite.save(update_fields=champs)
     if 'commercial' in champs or 'date_prevue' in champs:
         notifier_assignation(visite, acteur=user)
-    synchroniser_rdv(visite, user, ancienne_date=ancienne_date)  # AVIS5
+    synchroniser_rdv(visite, user, ancienne_date=ancienne_date,  # AVIS5
+                     noter_jour=noter_jour)
     emettre_visite_planifiee(visite, user)
     return visite
 
 
-def synchroniser_rdv(visite, user, *, ancienne_date=None):
+def synchroniser_rdv(visite, user, *, ancienne_date=None, noter_jour=True):
     """AVIS5 (D-VIS-2) — LA porte par laquelle la visite, seule source du
     rendez-vous, fait écrire ce qui en découle côté CRM (``Appointment`` lié,
     ``Lead.visite_prevue_le`` / ``visite_effectuee``) : la fonction fine
@@ -618,7 +619,8 @@ def synchroniser_rdv(visite, user, *, ancienne_date=None):
 
         with transaction.atomic():
             resultat = deriver_rdv_de_visite(
-                visite, user, ancienne_date=ancienne_date)
+                visite, user, ancienne_date=ancienne_date,
+                noter_jour=noter_jour)
         visite._rdv_non_derive = False
         return resultat
     except Exception:  # noqa: BLE001 — best-effort, jamais bloquant (D-ENF22-BLE001)
@@ -901,7 +903,7 @@ def planifier_visite(lead, user, date_prevue, commercial=None, notes='',
         if en_attente is not None:
             return (_deplacer_visite(en_attente, user, date_prevue,
                                      commercial, notes, heure_debut,
-                                     duree_minutes), {})
+                                     duree_minutes, noter_jour=False), {})
 
     gabarit = gabarit_pour_lead(lead)
     visite = VisiteTerrain.objects.create(

@@ -552,6 +552,45 @@ class RenduReglesOrigineTests(TestCase):
         self.assertEqual(ecarts, [], 'devis aux règles d\'origine rendu '
                                      'autrement qu\'avant #898 : %s' % ecarts)
 
+    def test_bascule_15_un_devis_envoye_rend_a_l_identique(self):
+        """Bascule 15 (lot 12) — un devis ENVOYÉ au niveau 14 (avant et après
+        la coupure du 28/11) et un devis envoyé aux règles d'origine rendent,
+        par ``build_quote_data``, EXACTEMENT le même dict quand le niveau
+        courant passe de 14 à 15 : le client garde ce qu'il a reçu."""
+        from apps.ventes.coherence.contexte import rendu_sans_reseau
+        from apps.ventes.domain import regles_calcul as RC
+        from apps.ventes.quote_engine.builder import build_quote_data
+        from apps.ventes.quote_engine.montants import poser_regles_origine
+        self.addCleanup(poser_regles_origine, False)
+        fx = self._fixtures()
+        utc = datetime.timezone.utc
+        envois = (
+            (RC.REGLES_SENSIBILITES_1911, datetime.datetime(2026, 11, 30, 10, tzinfo=utc)),
+            (RC.REGLES_SENSIBILITES_1911, datetime.datetime(2026, 11, 20, 10, tzinfo=utc)),
+            (RC.REGLES_ORIGINE, datetime.datetime(2026, 11, 20, 10, tzinfo=utc)),
+        )
+        noms = ('residentiel_deux_options', 'mono_sans', 'mono_avec', 'etude_saisie',
+                'industriel_etude', 'commercial', 'agricole')
+        ecarts = []
+        with freeze_time('2026-12-03T10:00:00+01:00'):
+            for niveau, envoi in envois:
+                for nom in noms:
+                    Devis.objects.filter(pk=fx[nom].pk).update(
+                        statut='envoye', date_envoi=envoi, regles_calcul=niveau)
+                    for nom_opt, opts in OPTIONS.items():
+                        rendus = []
+                        for courant in (RC.REGLES_SENSIBILITES_1911, RC.REGLES_POSE_REELLE_2111):
+                            with mock.patch.object(RC, 'REGLES_COURANTES', courant):
+                                frais = Devis.objects.get(pk=fx[nom].pk)
+                                with rendu_sans_reseau():
+                                    data = build_quote_data(frais, dict(opts))
+                            rendus.append(json.dumps(normaliser(data), sort_keys=True,
+                                                     default=str, ensure_ascii=False))
+                        if rendus[0] != rendus[1]:
+                            ecarts.append(f'{nom}__{nom_opt}@{niveau}/{envoi:%d%m}')
+        self.assertEqual(ecarts, [], 'devis envoyé rendu autrement après la '
+                                     'bascule 15 : %s' % ecarts)
+
     def test_nouveau_rendu_prend_les_correctifs(self):
         """Test-du-test : aux règles CORRIGÉES (2), les cas ciblés des
         correctifs (TVA 0 % AMOT11, réseau + batterie AMOT8, étude saisie
@@ -586,7 +625,7 @@ class SchemaElectriqueNouveauxRendusTests(SimpleTestCase):
     def test_coupure_et_niveau_courant(self):
         from apps.ventes.domain import regles_calcul as rc
         self.assertEqual(rc.COUPURE_SCHEMA_ELECTRIQUE, (2026, 11, 27))
-        self.assertEqual(rc.REGLES_COURANTES, rc.REGLES_SENSIBILITES_1911)
+        self.assertEqual(rc.REGLES_COURANTES, rc.REGLES_POSE_REELLE_2111)  # bascule 15 (lot 12)
 
     def test_ouvert_aux_brouillons_et_aux_envois_depuis_la_coupure(self):
         from apps.ventes.domain.regles_calcul import schema_electrique_ouvert
@@ -605,7 +644,7 @@ class SchemaElectriqueNouveauxRendusTests(SimpleTestCase):
         client qui l'a soulevée), envoyé la veille fermé ; niveau courant inchangé."""
         from apps.ventes.domain import regles_calcul as rc
         self.assertEqual(rc.COUPURE_SCHEMA_ATS_SRM, (2026, 12, 2))
-        self.assertEqual(rc.REGLES_COURANTES, rc.REGLES_SENSIBILITES_1911)
+        self.assertEqual(rc.REGLES_COURANTES, rc.REGLES_POSE_REELLE_2111)  # bascule 15 (lot 12)
         jour = datetime.datetime(2026, 12, 2, 8, 30)
         veille = datetime.datetime(2026, 12, 1, 18, 0)
         self.assertTrue(rc.schema_ats_srm_ouvert(None))
@@ -673,7 +712,7 @@ class ToitPlatNouveauxRendusTests(SimpleTestCase):
     def test_coupure_et_niveau_courant(self):
         from apps.ventes.domain import regles_calcul as rc
         self.assertEqual(rc.COUPURE_TOIT_PLAT, (2026, 11, 28))
-        self.assertEqual(rc.REGLES_COURANTES, 14)
+        self.assertEqual(rc.REGLES_COURANTES, 15)  # bascule 15 (lot 12)
 
     def test_ouvert_aux_brouillons_et_aux_envois_depuis_la_coupure(self):
         from apps.ventes.domain.regles_calcul import toit_plat_ouvert

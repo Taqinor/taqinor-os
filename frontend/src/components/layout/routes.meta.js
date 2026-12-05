@@ -13,6 +13,7 @@ const BASE_PAGE_TITLES = [
   // ODY2 — Menu d'accueil plein écran (grille des apps installées).
   ['/apps', 'Mes applications'],
   ['/dashboard', 'Tableau de bord'],
+  ['/carte', 'Carte'],
 
   // Stock
   ['/stock/modeles-bcf', 'Modèles de bon de commande'],
