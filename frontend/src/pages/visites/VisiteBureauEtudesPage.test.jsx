@@ -151,7 +151,8 @@ describe('VisiteBureauEtudesPage — AGR422 (gabarit point_eau)', () => {
     render(<MemoryRouter><VisiteBureauEtudesPage /></MemoryRouter>)
     await user.click(await screen.findByText('Lead A'))
     expect(await screen.findByRole('heading', { name: 'Visite de relevé du point d’eau' })).toBeInTheDocument()
-    const dt = (libelle) => screen.getByText(libelle).nextElementSibling
+    // AVIS25 — le libellé figure aussi dans le volet des manquants : on lit le <dt> des mesures.
+    const dt = (libelle) => screen.getAllByText(libelle).find((el) => el.tagName === 'DT').nextElementSibling
     expect(dt('Niveau statique (pompe arrêtée)')).toHaveTextContent('32 m')
     expect(dt("Source d'eau")).toHaveTextContent('Forage')
     expect(dt('Méthode de mesure du débit')).toHaveTextContent('Seau chronométré')
