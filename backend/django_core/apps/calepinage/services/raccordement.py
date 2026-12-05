@@ -101,6 +101,8 @@ INTITULES_SAISIE = {
     # phrases de verdict nomment : jamais leur clé technique.
     'ac_kw': 'la puissance AC nominale (kW)',
     's_max_kva': 'la puissance apparente maximale (kVA)',
+    # ACAL879 — le libellé du champ tel que l'écran Raccordement le nomme.
+    'dispositif_limitation_injection': 'le dispositif qui limite l’injection',
 }
 
 #: Un intitulé en début de phrase : majuscule initiale SEULEMENT (``capitalize``
@@ -1020,7 +1022,7 @@ def _verdict_limitation_injection(conception, saisie):
     plafond = any(saisie.get(cle) not in (None, '', [])
                   for cle in ('plafond_injection_kw', 'plafond_injection_a',
                               'plages_plafond_injection'))
-    source = 'saisie — %s' % champ
+    source = _saisie_de(champ)  # ACAL879 : l'intitulé de l'écran, jamais la clé
 
     def verdict(statut, libelle, source_publiee=''):
         return VerdictElectrique(
@@ -1039,8 +1041,8 @@ def _verdict_limitation_injection(conception, saisie):
         return verdict(
             STATUT_ALERTE,
             "Des micro-onduleurs ne limitent pas l'injection d'eux-mêmes : "
-            "déclarez le dispositif qui tient ce plafond (champ « %s%s »)."
-            % (PREFIXE_CHAMP, champ), source)
+            "déclarez le dispositif qui tient ce plafond (champ « %s »)."
+            % _titre(champ), source)
     return verdict(STATUT_OK,
                    "un plafond d'injection est saisi sur des "
                    "micro-onduleurs ; dispositif déclaré : %s." % dispositif,

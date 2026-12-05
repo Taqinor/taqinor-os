@@ -363,8 +363,8 @@ class LimitationInjectionTest(SimpleTestCase):
         verdict = bloc['limitation']
         self.assertEqual(verdict.statut, 'alerte')
         self.assertEqual(verdict.code, 'limitation_injection')
-        self.assertIn('raccordement.dispositif_limitation_injection',
-                      verdict.libelle)
+        # ACAL879 — le champ est nommé par son libellé d'écran, jamais par sa clé.
+        self.assertIn('« Le dispositif qui limite l’injection »', verdict.libelle)
         self.assertIn("ne limitent pas l'injection d'eux-mêmes",
                       verdict.libelle)
         # L'alerte rejoint `verdicts` : `_motifs_du_raccordement` la reprend.
