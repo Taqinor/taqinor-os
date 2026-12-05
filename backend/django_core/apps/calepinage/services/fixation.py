@@ -33,6 +33,9 @@ ZÉRO CHIFFRE INVENTÉ (D-CALX 7) : une règle non saisie, un paramètre déclar
 mais non saisi (clé présente à ``null``), une grandeur illisible sur le
 document ou un composant de référence non calculé donnent ``quantite: None``
 et un ``manquant`` qui NOMME ce qui manque — jamais une quantité de repli.
+Une ligne CALCULÉE porte ``manquant: None``, sauf sur une base ``rangees_*`` en
+présence d'une rangée mixte : elle garde sa quantité ET le motif de l'approximation
+(ACAL569). Seul ``quantite: None`` dit « non calculée », jamais ``manquant``.
 Un test de surface relit CE fichier et refuse toute constante numérique hors
 0 / 1 / 2 : aucune valeur normative n'y vit.
 
