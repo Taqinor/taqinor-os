@@ -289,7 +289,7 @@ class SourceUniqueRendezVousTests(VisiteTerrainBase):
         hier = timezone.localdate() - datetime.timedelta(days=1)
         resp = self.api_admin.patch(
             url, {'visite_prevue_le': hier.isoformat()}, format='json')
-        self.assertEqual(resp.status_code, 400, resp.data)
+        self.assertEqual(resp.status_code, 409, resp.data)
         self.assertIn('visite_prevue_le', resp.data)
         self.lead.refresh_from_db()
         self.assertEqual(self.lead.visite_prevue_le, self.j5)
