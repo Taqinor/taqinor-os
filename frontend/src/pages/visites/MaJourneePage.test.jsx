@@ -352,6 +352,22 @@ describe('MaJourneePage — AVIS323 (lecture d’un coup d’œil)', () => {
     expect(sansVille).not.toMatch(/Brouillon/)
   })
 
+  it('Semaine (T4) — une visite arrivée porte les mêmes heures pointées que sa carte du jour', async () => {
+    const user = userEvent.setup()
+    const arrivee = { ...V, id: 3, lead_nom: 'Ferme Ouled', statut: 'en_cours', heure_debut: '14:30',
+      en_route_le: '2026-09-14T13:31:00Z', arrivee_le: '2026-09-14T13:58:00Z' }
+    getMaJournee.mockResolvedValue({ data: { ...JOURNEE, visites: [arrivee] } })
+    getVisites.mockResolvedValue({ data: [{ id: 3, lead_nom: 'Ferme Ouled', statut: 'en_cours',
+      date_prevue: arrivee.date_prevue ?? JOURNEE.date, heure_debut: '14:30', duree_minutes: 60 }] })
+    getVisitesResume.mockResolvedValue({ data: { count: 0, results: [] } })
+    rendre()
+    const duJour = (await screen.findByTestId('jalons-3')).textContent
+    expect(duJour).toMatch(/En route à \d{2}:\d{2} · Arrivé à \d{2}:\d{2}/)
+    await user.click(screen.getByRole('button', { name: 'Semaine' }))
+    const ligne = await screen.findByRole('button', { name: /Ferme Ouled/ })
+    expect(ligne.querySelector('[data-testid="jalons-3"]').textContent).toBe(duJour)
+  })
+
   it('une seule commande d’itinéraire par carte, aucune sur la visite terminée', async () => {
     rendre()
     await screen.findByText('Benali')

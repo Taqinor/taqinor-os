@@ -2,7 +2,7 @@
 // (règle maison), et affiche l'erreur SERVEUR sous le champ fautif exact
 // (PATCH .../mesures/ -> 400 {erreurs:{champ:message}}).
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { act, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, Link, RouterProvider } from 'react-router-dom'
 import { ConfirmProvider } from '../../providers/ConfirmProvider'
@@ -22,6 +22,7 @@ vi.mock('../../features/visites/visitesOffline', async (importOriginal) => ({
 import VisiteMesuresForm from './VisiteMesuresForm'
 import { notifyOfflineOutboxChange } from '../../lib/offlineOutbox'
 import { documentContrat } from '../../test/fixtures/contractSamples'
+import { toast } from '../../ui/confirm'
 
 beforeEach(() => { vi.clearAllMocks(); opsEnAttente.mockResolvedValue([]) })
 
@@ -449,5 +450,44 @@ describe('VisiteMesuresForm — AVIS327 (enregistrement à la sortie du champ)',
     vue.unmount()
     await vi.waitFor(() => expect(patchVisiteMesures).toHaveBeenCalledTimes(1))
     expect(patchVisiteMesures.mock.calls[0][2]).toMatchObject({ longueur_m: 10 })
+  })
+})
+
+describe('VisiteMesuresForm — T5/V2 (un seul message pour un envoi mis en file)', () => {
+  it('envoi mis en file (503) : l’état « Enregistré sur l’appareil » suffit, aucun toast « mises en file »', async () => {
+    const succes = vi.spyOn(toast, 'success').mockImplementation(() => {})
+    patchVisiteMesures.mockRejectedValue({ response: { status: 503, data: '<html>503</html>' } })
+    opsEnAttente.mockResolvedValue([{
+      clientOpId: 'op-7-toiture', opType: 'visite.mesures',
+      payload: { visite: 7, categorie: 'toiture', valeurs: { pente_deg: 15 } }, serverError: null,
+    }])
+    const user = userEvent.setup()
+    render(
+      <VisiteMesuresForm visiteId={7} categorie="toiture" libelle="Toiture" valeurs={{ pente_deg: 15 }} onSaved={() => {}} />,
+    )
+    await user.click(screen.getByRole('button', { name: /enregistrer les mesures/i }))
+    expect(await screen.findByText(/Enregistré sur l’appareil/)).toBeInTheDocument()
+    expect(succes).not.toHaveBeenCalledWith(expect.stringMatching(/mises en file/))
+    succes.mockRestore()
+  })
+})
+
+describe('VisiteMesuresForm — T5/V5 (un clic = un envoi)', () => {
+  it('sortie de champ (sans cible de focus, iOS) puis clic sur « Enregistrer » : UN seul PATCH', async () => {
+    let fin
+    patchVisiteMesures.mockImplementation(() => new Promise((res) => { fin = () => res({ data: { data: {} } }) }))
+    const user = userEvent.setup()
+    render(
+      <VisiteMesuresForm visiteId={7} categorie="toiture" libelle="Toiture" valeurs={{}} onSaved={() => {}} />,
+    )
+    const champ = screen.getByLabelText(/Longueur de la zone utile/i)
+    await user.type(champ, '12')
+    fireEvent.blur(champ) // un bouton ne prend pas le focus : relatedTarget = null
+    fireEvent.click(screen.getByRole('button', { name: /enregistrer les mesures/i }))
+    fireEvent.click(screen.getByRole('button', { name: /enregistrer les mesures/i }))
+    await vi.waitFor(() => expect(patchVisiteMesures).toHaveBeenCalled())
+    fin()
+    await act(async () => { await Promise.resolve() })
+    expect(patchVisiteMesures).toHaveBeenCalledTimes(1)
   })
 })
