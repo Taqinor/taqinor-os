@@ -728,6 +728,8 @@ def _bloc_svg(x, y, bloc):
     return "".join(parties)
 
 
+#: Convention de mise en page de la planche (px CSS à 96 ppp) : géométrie de
+#: dessin, aucun seuil électrique.
 #: Interligne du titre sur deux lignes (12 pt) ; le sous-titre descend d'autant.
 #: La boîte fait ``_BLOC_H`` = 68 : titre 2 lignes (22 et 35) + 2 lignes de
 #: détail (51 et 64) tiennent, le dernier trait de 9 pt s'arrêtant sous 68.
