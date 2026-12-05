@@ -9,6 +9,15 @@ elles expireraient avant la réouverture) : à prendre à la reprise (`file:docs
 `ClientDetailPanel.jsx` n'a AUCUN propriétaire dans `docs/ownership.yml` → `PLAN_AUDIT_TRANSVERSE.md` ou entrée
 d'ownership à ajouter). Format du plan propriétaire : tâches v3 complètes (14 clauses, `@model` obligatoire,
 `check_taches_cablage.py` bloquant).
+**05/12 ~02:10 UTC — Reda : « Lancer maintenant », « arrête-toi pile à 100 % », « lance les autres lanes en parallèle »,
+Fable autorisé.** Claims prises (LEAD, TRANSVERSE, ANALYSE, CHANTIERS ; apps visites, crm, reporting, installations).
+Groupe AVIS posé dans les 4 plans (commit sur `dev-visites-l5`). Brief commun : dossier de notes partagé
+`brief-commun-vague1.md`. Lanes lancées à 75 % de quota, toutes en parallèle (L0 non attendue, contrat donné par écrit) :
+L0 `lane/avis-l0` AVIS1-4 sonnet · L1 `lane/avis-l1` AVIS5-9 opus · L2 `lane/avis-l2` AVIS10-13 sonnet ·
+L3 `lane/avis-l3` AVIS14-17 sonnet · L4 `lane/avis-l4` AVIS18-19 sonnet · L5 `lane/avis-l5` AVIS20-24 opus ·
+L6 `lane/avis-l6` AVIS25-28 sonnet. Reste pour la vague 2 : D-VIS-4 (signature + compte rendu PDF sans prix),
+annotation photo, tableau de bord des délais. Fable (97 %) réservé à la critique finale du diff serveur.
+Suite : fold `--no-ff` sur `dev-visites-l5`, PR brouillon + Auto-fix, CI, merge par la file ; arrêt dur à 100 %.
 **Prochaine action unique** : après la réouverture de la fenêtre hebdomadaire (05/12 11:00 UTC) ET de l'espace disque,
 lancer la vague 1 (figeage fait) (« Lanes prévues » ci-dessous), D1-D4 répondues le 05/12 (`docs/claude-memory/visites-decisions-l5.md`).
 
