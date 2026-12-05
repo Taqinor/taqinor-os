@@ -1566,7 +1566,9 @@ describe('VisiteWizardPage — AVIS326 (fin de visite)', () => {
     withProviders()
     await user.click(await screen.findByRole('button', { name: /vérifier et terminer/i }))
     const toiture = await screen.findByTestId('verifier-toiture')
-    expect(toiture).toHaveTextContent('Pente du toit (°) : 15°')
+    expect(toiture).toHaveTextContent('Pente du toit (°) : 15')
+    // T5/V4 — l'unité du libellé servi n'est pas répétée collée à la valeur.
+    expect(toiture.textContent).not.toContain('(°) : 15°')
     expect(toiture).not.toHaveTextContent('Pente : 15°')
   })
 

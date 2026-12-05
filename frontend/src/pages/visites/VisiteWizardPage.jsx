@@ -324,7 +324,14 @@ function lignesValeurs(c, visite) {
       if (v === null || v === undefined || v === '') texte = '—'
       else if (ch.type === 'bool' || ch.type === 'tribool') texte = (v === true || v === 'oui') ? 'Oui' : 'Non'
       else if (ch.type === 'select') texte = ch.options?.find((o) => o.value === v)?.label ?? String(v)
-      else texte = valeurReleve(v, ch.unite === '°' ? '' : ch.unite) + (ch.unite === '°' ? '°' : '')
+      else {
+        // T5/V4 (AVIS53) — un libellé SERVI qui porte déjà l'unité « (…) » ne la répète pas collée à la valeur.
+        const libelle0 = servis[ch.key]
+        const uniteDansLibelle = Boolean(libelle0) && /\([^()]+\)\s*$/.test(libelle0)
+        texte = uniteDansLibelle
+          ? valeurReleve(v, '')
+          : valeurReleve(v, ch.unite === '°' ? '' : ch.unite) + (ch.unite === '°' ? '°' : '')
+      }
       const libelle = servis[ch.key] ?? ch.label
       return { cle: ch.key, texte: `${libelle} : ${texte}` }
     })
