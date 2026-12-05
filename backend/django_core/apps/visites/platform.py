@@ -10,12 +10,18 @@ toute surface DÉCLARÉE et non câblée. Le move VTA ne CRÉE aucune surface
 transverse : il déplace du code existant. Les 7 surfaces restent donc vides,
 chacune avec sa raison :
 
-* ``searchable_models`` / ``record_targets`` restent VIDES. Le chatter d'une
-  visite n'a jamais existé : la visite écrit ses quatre moments dans le chatter
-  du LEAD (``crm.LeadActivity``), qui est le journal commun de tout ce qui
-  arrive à un lead — ouvrir ici un second historique serait exactement la dette
-  des 13 chatters hand-rollés. Et les deux surfaces avancent ENSEMBLE ou pas du
-  tout (déclarer l'une sans l'autre crée une dérive NOUVELLE, donc rouge).
+* ``searchable_models`` (AVIS8, 05/12/2026) : ``visites.visiteterrain`` — la
+  visite se retrouve dans la recherche globale par le nom, la société ou la
+  ville de son lead (spec ``_spec_visite`` de ``apps/reporting/search.py``,
+  bornée par ``selectors.visites_visibles``) ; AVISP1 y ajoute le commercial
+  terrain, la date prévue saisie en clair et — avec ``client_pii_voir`` —
+  l'adresse du lead. ``record_targets`` reste VIDE :
+  le chatter d'une visite n'existe pas — elle écrit ses moments dans le
+  chatter du LEAD (``crm.LeadActivity``), journal commun de tout ce qui arrive
+  à un lead ; ouvrir ici un second historique serait exactement la dette des
+  13 chatters hand-rollés. La dérive « cherchable sans chatter » qui en
+  résulte est donc ASSUMÉE et gelée dans
+  ``core.platform_coverage.BASELINE_DRIFT``.
 * ``customfield_models`` reste VIDE : aucun modèle de cette app ne porte de
   champ ``custom_data``. Le déclarer donnerait un écran de champs
   personnalisés qui accepte la saisie et la jette en silence.
@@ -30,7 +36,9 @@ chacune avec sa raison :
   l'ouvrir aux automatisations temporelles contournerait ce point de passage
   et ferait donner un feu vert par une horloge, alors que le feu vert est
   précisément la décision d'un humain.
-* ``kpi_providers`` reste VIDE : aucun fournisseur de KPI dans cette app.
+* ``kpi_providers`` (AVIS8) : ``apps.visites.selectors.kpi_visites`` — trois
+  tuiles du hub KPI fédéré (visites à venir, en attente du feu vert, validées
+  sur 30 jours). Aucun prix, aucun montant.
 """
 from __future__ import annotations
 
@@ -38,11 +46,11 @@ PLATFORM = {
     # Clé ``ModuleToggle`` — alignée sur ``VisitesConfig.module_manifest``.
     'module': 'visites',
 
-    'searchable_models': [],
+    'searchable_models': ['visites.visiteterrain'],  # AVIS8
     'record_targets': [],
     'customfield_models': [],
     'import_specs': [],
     'agent_actions_module': 'apps.visites.agent_actions',
     'automation_state_fields': [],
-    'kpi_providers': [],
+    'kpi_providers': ['apps.visites.selectors.kpi_visites'],  # AVIS8
 }

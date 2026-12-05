@@ -10,6 +10,7 @@ import { aggregateAreas, areaLabel, type AreaResult } from '../../lib/roofAreas'
 import { annualSavingsMad } from '../../lib/estimatorBrainV2';
 import { fmt, fmtMad, esc } from './dom';
 import { type Ctx } from './context';
+import { signalerPanActif } from './structurePose'; // ACAL1523 — les rubriques « Structure et pose » relisent le pan
 import { type AreaRecord, type GabaritZone } from './types';
 import { type RoofShapePan, type RoofShapePreset } from './scene3d';
 import { geodesicAreaM2, isSimplePolygon, pointInPolygon, type LngLat } from '../../lib/roof';
@@ -18,7 +19,7 @@ import { economieAffichee, facteurDerateAnnuel } from './optimizer'; // ACAL356 
 import { type Obstacle } from '../../lib/obstacles';
 import { pivoterSite } from './siteRotation'; // ACAL514
 import { motifPanVerrouille } from './panVerrouille'; // ACAL520
-import { phraseTaillesDuChiffrage, texteTotalProduction } from './affichageErp'; import { partRaccordeeTotale } from './chiffresVariante'; // ACAL1418, T4-X9-007, lot 11
+import { peindreTotalProduction, phraseTaillesDuChiffrage, texteTotalProduction } from './affichageErp'; import { partRaccordeeTotale } from './chiffresVariante'; // ACAL1418, T4-X9-007, lot 11
 import { peindrePhraseTailles } from './tailleConception'; // T4-X9-007
 import { poseAfficheeDuPan } from './poseEnregistree'; // T4-X2-010
 import { anneeValide, motifPanExistant } from './panExistant'; // ACAL510, ACAL574
@@ -459,6 +460,8 @@ export interface ZonesDeps {
   redrawTrace?: () => void;
   /** Re-dessine le calque des obstacles du pan actif. */
   redrawObstacles?: () => void;
+  /** ACAL515 — re-dessine l'environnement (arbres, objets voisins) : il tourne avec le site. */
+  redrawEnvironment?: () => void;
   /** Re-pavage + production après un changement de géométrie. */
   recalc?: () => void;
   /** Bandeau de statut (refus nommés, confirmations). */
@@ -496,7 +499,7 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
     return el;
   }
 
-  /** Résultat VIVANT de la zone active (gagnant de l'optimiseur courant) — plat
+  /** Résultat VIVANT de la zone active (gagnant de l'optimiseur courant, ou pose dessinée si elle diffère) — plat
    *  (`liveResult.winner`) ou pente (`pitchedLiveResult.winner`). null si rien de calculé
    *  ou pose nulle (zone sans panneaux). */
   function liveActiveResult(): AreaResult | null {
@@ -508,11 +511,16 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
     // ACAL356 — le dérate ombrage × horizon de la carte ; économies recalculées du kWh dératé,
     // plafonnées à la facture (1 ⇒ chiffres du solveur inchangés).
     const f = facteurDerateAnnuel(ctx);
-    const eco = f < 1 ? annualSavingsMad(w.annualKwh * f, res.target) : { low: w.savingsLow, high: w.savingsHigh };
+    // ACAL1514 — la pose DESSINÉE (« − » / « + » en disposition personnalisée) prime sur le gagnant du solveur, qui ne bouge pas.
+    const dessinee = ctx.layoutMode ? (ctx.freeMode ? ctx.freeState?.panels.length : ctx.layoutState?.occupied.size) : undefined;
+    const n = dessinee != null && dessinee !== w.placedCount ? dessinee : w.placedCount;
+    if (n <= 0) return null;
+    const echelle = n / w.placedCount;
+    const eco = f < 1 || n !== w.placedCount ? annualSavingsMad(w.annualKwh * f * echelle, res.target) : { low: w.savingsLow, high: w.savingsHigh };
     // ACAL853 — le Total reprend le kWh peint sur la carte (un seul nombre à l'écran) ; sinon le calcul d'avant.
     const carte = deps.etatCarte?.();
-    const annualKwh = carte ? carte.kwhParPanneau * w.placedCount : w.annualKwh * f;
-    return { panels: w.placedCount, kwc: w.kwc, annualKwh, savingsLow: eco.low, savingsHigh: eco.high };
+    const annualKwh = carte ? carte.kwhParPanneau * n : w.annualKwh * f * echelle;
+    return { panels: n, kwc: w.kwc * echelle, annualKwh, savingsLow: eco.low, savingsHigh: eco.high };
   }
 
   /** Écrit l'instantané du résultat vivant dans l'enregistrement de la zone active. */
@@ -550,6 +558,7 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
   function renderAreasPanel() {
     syncAddAreaButton();
     syncBoutonDisposition(); // ACAL574 — à chaque redessin (changement de pan actif compris)
+    signalerPanActif(); // ACAL1523 - champs chassis, coupures et pieds relus a l'hydratation et au changement de pan
     const { areasWindowEl, areasListEl, areasTotalPanelsEl, areasTotalKwcEl, areasTotalProdEl, areasTotalSavingsEl } = ctx.dom;
     if (!areasWindowEl) return;
     const areas = ctx.areas;
@@ -561,7 +570,9 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
     const anyResult = results.some((r) => r != null);
     // ACAL410 (acceptation ACAL490) — plusieurs pans sans résultat (« 4 pans » dont le premier
     // regarde le nord) : la liste est quand même redessinée, jamais la ligne périmée d'avant.
-    areasWindowEl.hidden = !anyResult && areas.length < 2;
+    // Le bouton « Annuler : rétablir le pan de tracé » vit dans cette fenêtre : tant qu'il est offert, elle reste visible.
+    const annulationOfferte = areasWindowEl.querySelector<HTMLElement>('[data-pose-annuler]')?.hidden === false;
+    areasWindowEl.hidden = !anyResult && areas.length < 2 && !annulationOfferte;
     if (areasWindowEl.hidden) return;
     // WB20 — toutes les zones résolvent contre la MÊME facture globale (pas une part
     // par zone) : chaque `r.savings*` est déjà plafonné à TOUTE la facture, donc les
@@ -589,7 +600,7 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
     const kwcTotal = poses.some((p) => p.module) ? (poses.some((p) => p.kwc == null) ? null
       : poses.reduce((s, p) => s + (p.kwc as number), 0)) : total.kwc;
     if (areasTotalKwcEl) areasTotalKwcEl.textContent = kwcTotal == null ? '—' : `${kwcTotal.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} kWc`;
-    if (areasTotalProdEl) areasTotalProdEl.textContent = texteTotalProduction(total.annualKwh, kwcTotal, ctx.opts?.chiffrage !== undefined, ctx.opts?.chiffrage, partRaccordeeTotale(ctx.affectationColoration, total.panels)); // ACAL1418 — la production servie, comme la carte ; lot 11 — raccordés seuls
+    if (areasTotalProdEl) peindreTotalProduction(areasTotalProdEl, texteTotalProduction(total.annualKwh, kwcTotal, ctx.opts?.chiffrage !== undefined, ctx.opts?.chiffrage, partRaccordeeTotale(ctx.affectationColoration, total.panels))); // ACAL1418 — la production servie, comme la carte ; lot 11 — raccordés seuls
     if (ctx.opts?.chiffrage !== undefined) peindrePhraseTailles(areasTotalProdEl?.closest('dl'), 'rp9-areas-tailles', phraseTaillesDuChiffrage(ctx.opts?.chiffrage, kwcTotal)); // T4-X9-007 — UNE fois, sous le Total
     if (areasTotalSavingsEl) areasTotalSavingsEl.textContent = economieAffichee(ctx, 'total', total.savingsHigh > 0 ? `${fmtMad(total.savingsLow)} – ${fmtMad(total.savingsHigh)}/an` : '—', kwcTotal); // ACAL994 ; T4-X9-003 — contrôlée au kWc posé
 
@@ -644,7 +655,7 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
           class="w-24 border border-white/15 bg-nuit-900/60 px-1.5 py-0.5 text-[11px] text-lune-soft focus:border-brass-400 focus:outline-none" />`;
         return `<li class="flex flex-wrap items-center gap-x-3 gap-y-1 border ${rowClass} p-3 text-sm" data-area-row="${a.id}">
           <span class="font-semibold text-white">${esc(areaLabel(i))}${etiquettePanExistant(a)}</span>
-          <span class="text-xs text-lune-faint">${panels} panneaux · ${kwc}${triParAcces ? ` · ${mentionAcces(accesDe(a))}` : ''}</span>
+          <span class="text-xs text-lune-faint">${panels} panneaux · ${kwc}${triParAcces && !(kwc === 'non calculé' && accesDe(a) == null) ? ` · ${mentionAcces(accesDe(a))}` : ''}</span>
           ${buildingInput}
           <span class="ml-auto flex items-center gap-2">${boutonReporterReglages(a.id, areas.length)}${lockBtn}${viewBtn}${delBtn}</span>
         </li>`;
@@ -872,6 +883,7 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
     }
     deps.redrawTrace?.();
     deps.redrawObstacles?.();
+    deps.redrawEnvironment?.(); // ACAL515
     deps.recalc?.();
     renderAreasPanel();
     deps.setStatus?.(`Site pivoté de ${angleDeg}° — les obstacles gardent leur orientation nord-sud.`);
@@ -943,11 +955,12 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
     if (t.id === 'rp9-pan-existant') {
       if (t.checked) pan.existant = true; else { delete pan.existant; delete pan.anneeMiseEnService; } // absent = pan neuf : octet pour octet
       syncBoutonDisposition(); // ACAL574
+      renderAreasPanel(); // ACAL1431 — l'étiquette « · Existant <année> » suit la case, comme le cadenas
       return;
     }
     const v = anneeValide(t.value);
     direRefusGeometrie(v.ok ? null : v.motif, 'rp9-pan-annee-erreur');
-    if (v.ok) pan.anneeMiseEnService = v.annee;
+    if (v.ok) { pan.anneeMiseEnService = v.annee; renderAreasPanel(); } // ACAL1431
   });
 
   // ACAL520 — clic sur le cadenas d'un pan : bascule `verrouille` et redessine la liste.
@@ -1163,6 +1176,9 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
     return estRefus(cotesDeModule(module)) ? null : module;
   }
 
+  /** ACAL574 — après un refus, le sélecteur réaffiche le module RÉEL du pan (la garde de focus de `syncModulePicker` l'en empêche). */
+  function remettreSelecteur(a: AreaRecord) { if (moduleSelectEl) moduleSelectEl.value = a.moduleId ?? ''; }
+
   /** CALX109 — le sélecteur suit le pan ACTIF ; la mention NOMME ce qui est posé. */
   function syncModulePicker(synthese?: SyntheseModules) {
     if (!modulePickerEl) return;
@@ -1218,7 +1234,7 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
     const a = ctx.activeArea();
     if (!a) return false;
     const existant = motifDuPanExistantActif(); // ACAL574 — changer le module re-paverait le pan
-    if (existant) { direRefusModule(existant); return false; }
+    if (existant) { direRefusModule(existant); remettreSelecteur(a); return false; }
     const id = typeof moduleId === 'string' ? moduleId.trim() : '';
     if (!id) {
       ctx.pushWorkshopHistory?.(); // CAL100 — annulable comme le reste de l'atelier
@@ -1233,19 +1249,19 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
     const grise = catalogueAtelier.grises.find((g) => g.module.id === id);
     if (grise) {
       direRefusModule(`${nomDuPanActif()} : « ${grise.module.libelle} » — ${motifGrise(grise)}`);
-      syncModulePicker();
+      remettreSelecteur(a); syncModulePicker();
       return false;
     }
     const module = resoudreModuleDuPan(catalogueAtelier.choisissables, id);
     if (estRefus(module)) {
       direRefusModule(`${nomDuPanActif()} : ${module.message}`);
-      syncModulePicker();
+      remettreSelecteur(a); syncModulePicker();
       return false;
     }
     const cotes = cotesDeModule(module);
     if (estRefus(cotes)) {
       direRefusModule(`${nomDuPanActif()} : ${cotes.message}`);
-      syncModulePicker();
+      remettreSelecteur(a); syncModulePicker();
       return false;
     }
     ctx.pushWorkshopHistory?.(); // CAL100 — annulable comme le reste de l'atelier

@@ -64,6 +64,21 @@ def _s_applique(bande, etape):
     return entree.get(condition.get('entree')) in (condition.get('valeurs') or ())
 
 
+def _motif_absence(donnees, bandes):
+    """ACAL1625 — aucune bande n'est appliquée : le motif nomme chaque page
+    essayée (``sans_bande[].pages_lues`` et les bandes citées qui ne servent
+    pas à cette ligne), sans doublon."""
+    pages = []
+    for sans in donnees.get('sans_bande') or ():
+        pages += [p.get('url') for p in sans.get('pages_lues') or () if isinstance(p, dict)]
+    pages += [b.get('url') for b in bandes.values()]
+    pages = list(dict.fromkeys(u for u in pages if u))
+    if not pages:
+        return MOTIF_AUCUNE_BANDE
+    return (f"{MOTIF_AUCUNE_BANDE} pour cette ligne : pages lues, sans bande applicable : "
+            + ' ; '.join(pages))
+
+
 def evaluer(cascade, donnees=None):
     """``{etapes: {<etape>: pastille}, total, motif_absence}``."""
     donnees = charger() if donnees is None else (donnees or {})
@@ -83,4 +98,4 @@ def evaluer(cascade, donnees=None):
     total = (_pastille(_nombre((cascade or {}).get('total_pct')), total)
              if _citee(total) else None)
     return {'etapes': etapes, 'total': total,
-            'motif_absence': '' if bandes else MOTIF_AUCUNE_BANDE}
+            'motif_absence': '' if etapes else _motif_absence(donnees, bandes)}

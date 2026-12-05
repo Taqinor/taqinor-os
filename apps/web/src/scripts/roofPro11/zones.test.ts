@@ -13,7 +13,7 @@ import { motifPanExistant } from './panExistant'; // ACAL574
 import { ctxDeBase, panDeTest, ptM, rectRing } from './harnaisAtelier'; // ACAL574, ACAL1328
 import { fileURLToPath } from 'node:url';
 import { CHEMINS_TOURNES, CLES_REFUSEES, pivoterSite } from './siteRotation'; // ACAL514
-import { motifPanVerrouille } from './panVerrouille'; // ACAL520
+import { motifPanVerrouille, refuserGestePente } from './panVerrouille'; // ACAL520, ACAL574
 import { boutonReporterReglages } from './zones'; // ACAL554
 import {
   EXCLUSION_NATURES,
@@ -54,7 +54,7 @@ import { type LngLat } from '../../lib/roof';
 import { type Obstacle } from '../../lib/obstacles';
 import { CALQUE_CONTOUR, CALQUE_COTES, cotesDesAretes, monterCotesAretes, texteCote } from './cotesAretes'; // ACAL1328, ACAL2042
 import { CALQUES_EDITION, poserEtapeAtelier, poserPresentation } from './presentationCarte'; // ACAL1328 ; suites v2 — l'étape
-import { peindreBande, phraseTaillesDuChiffrage, texteEconomie, texteTotalProduction } from './affichageErp'; // ACAL1612, T4-X9-007
+import { peindreBande, peindreTotalProduction, phraseTaillesDuChiffrage, texteEconomie, texteTotalProduction } from './affichageErp'; // ACAL1612, T4-X9-007
 import { partRaccordeeTotale } from './chiffresVariante'; // lot 11
 import { type CardData } from './types'; // ACAL1612
 
@@ -904,11 +904,22 @@ describe('ACAL514 — pivoterSite', () => {
 
 describe('ACAL520 — motifPanVerrouille', () => {
   it('pan verrouillé ⇒ motif nommant le pan (par son rang, ACAL1430) ; sinon null', () => {
-    expect(motifPanVerrouille({ verrouille: true, label: 'Pan 1' })).toBe('Zone 1 verrouillé — déverrouillez-le d’abord.');
+    expect(motifPanVerrouille({ verrouille: true, label: 'Pan 1' })).toBe('Zone 1 verrouillée — déverrouillez-la d’abord.');
     expect(motifPanVerrouille({ verrouille: true, label: '' }, 1)).toContain('verrouillé');
     expect(motifPanVerrouille({ verrouille: false, label: 'Pan 1' })).toBeNull();
     expect(motifPanVerrouille({ label: 'Pan 1' })).toBeNull();
     expect(motifPanVerrouille(undefined)).toBeNull();
+  });
+  // ACAL574 — inclinaison et azimut : même refus nommé, valeur du curseur remise, rien d'écrit.
+  it('refuserGestePente : pan verrouillé ⇒ dit le motif, remet le curseur, rend true ; sinon false et muet', () => {
+    const dire = vi.fn(); const remettre = vi.fn();
+    expect(refuserGestePente({ verrouille: true, label: 'Pan 1' }, 0, dire, remettre)).toBe(true);
+    expect(dire).toHaveBeenCalledWith(motifPanVerrouille({ verrouille: true, label: 'Pan 1' }, 0));
+    expect(remettre).toHaveBeenCalledTimes(1);
+    dire.mockClear(); remettre.mockClear();
+    expect(refuserGestePente({ label: 'Pan 1' }, 0, dire, remettre)).toBe(false);
+    expect(refuserGestePente(undefined, 0, dire, remettre)).toBe(false);
+    expect(dire).not.toHaveBeenCalled(); expect(remettre).not.toHaveBeenCalled();
   });
 });
 
@@ -993,7 +1004,7 @@ describe('ACAL1430 — après découpe en 2 pans : même nom partout', () => {
       const ligne = document.querySelector('[data-area-row="area-2"]')!;
       expect(ligne.querySelector('span')?.textContent).toBe('Zone 1');
       expect(ligne.querySelector('[data-area-lock]')?.getAttribute('aria-label')).toBe('Verrouiller Zone 1');
-      expect(motifPanVerrouille(areas[0], 0)).toBe('Zone 1 verrouillé — déverrouillez-le d’abord.');
+      expect(motifPanVerrouille(areas[0], 0)).toBe('Zone 1 verrouillée — déverrouillez-la d’abord.');
       expect(document.querySelector('[data-pan-stat="area-2"] td')?.textContent?.trim()).toBe('Zone 1');
       expect(serializeLayout(ctx).zones.map((z) => z.label)).toEqual(['Zone 1', 'Zone 2']); // le document suit l'ordre
     } finally { g.document = avant; }
@@ -1025,8 +1036,45 @@ describe('ACAL1431 — pan existant : étiquette dans la liste et le tableau', (
     for (const texte of [r.liste, r.parPan, r.site]) expect(texte).toContain('· Existant 2019');
     expect(r.autre).not.toContain('Existant');
   });
+  it('tri par ensoleillement, pan non posé : « non calculé » n’est dit qu’une fois dans la ligne', () => {
+    const areas = [panDeTest('area-1', { vertices: [...rectRing(12, 9)] }), panDeTest('area-2', { vertices: [...rectRing(6, 5)] })];
+    const g = globalThis as unknown as { document?: Document };
+    const avant = g.document;
+    g.document = new JSDOM('<!doctype html><body><div id="rp9-areas"><ul id="liste"></ul></div></body>').window.document;
+    try {
+      const ctx = { ...ctxDeBase(areas, 'area-1'), activeArea: () => areas[0], closed: true,
+        dom: { areasWindowEl: document.getElementById('rp9-areas'), areasListEl: document.getElementById('liste') } } as unknown as Ctx;
+      const zones = createZones(ctx, { setStatus: vi.fn() });
+      zones.renderAreasPanel();
+      (document.getElementById('rp9-areas-tri') as HTMLButtonElement).click();
+      const ligne = document.querySelector('[data-area-row="area-2"]')?.textContent ?? '';
+      expect(ligne).toContain('non calculé');
+      expect(ligne.split('non calculé').length - 1).toBe(1);
+    } finally { g.document = avant; }
+  });
   it('année non saisie : dite comme telle', async () => {
     expect((await rendre(null)).liste).toContain('· Existant (année non saisie)');
+  });
+  it('cocher « Pan existant » puis saisir l’année met l’étiquette dans la liste sans autre geste', () => {
+    const areas = [panDeTest('area-1', { vertices: [...rectRing(12, 9)] }), panDeTest('area-2', { vertices: [...rectRing(6, 5)] })];
+    const g = globalThis as unknown as { document?: Document };
+    const avant = g.document;
+    g.document = new JSDOM('<!doctype html><body><div id="rp9-areas"><ul id="liste"></ul></div></body>').window.document;
+    try {
+      const ctx = { ...ctxDeBase(areas, 'area-1'), activeArea: () => areas[0], closed: true,
+        dom: { areasWindowEl: document.getElementById('rp9-areas'), areasListEl: document.getElementById('liste') } } as unknown as Ctx;
+      createZones(ctx, { setStatus: vi.fn() }).renderAreasPanel();
+      const ligne = () => document.querySelector('[data-area-row="area-1"]')?.textContent ?? '';
+      expect(ligne()).not.toContain('Existant');
+      const case_ = document.getElementById('rp9-pan-existant') as HTMLInputElement;
+      case_.checked = true;
+      case_.dispatchEvent(new document.defaultView!.Event('change', { bubbles: true }));
+      expect(ligne()).toContain('· Existant');
+      const annee = document.getElementById('rp9-pan-annee') as HTMLInputElement;
+      annee.value = '2019';
+      annee.dispatchEvent(new document.defaultView!.Event('change', { bubbles: true }));
+      expect(ligne()).toContain('· Existant 2019');
+    } finally { g.document = avant; }
   });
 });
 
@@ -1265,6 +1313,29 @@ describe('ACAL853 — liveActiveResult reprend le kWh de la carte peinte', () =>
   it('carte pas encore peinte : le calcul du solveur (9 000) sert', () => {
     expect(essai(null)?.annualKwh).toBe(9000);
   });
+  // ACAL1514 — « − » jusqu'à 5 : le récapitulatif lit la pose dessinée, pas le gagnant du solveur (10).
+  it('disposition personnalisée à 5 panneaux : 5 panneaux, kWc et kWh à l’échelle ; vide → rien', () => {
+    const lire = (occupes: number[]) => {
+      const g = globalThis as unknown as { document?: Document };
+      const avant = g.document;
+      g.document = new JSDOM('<!doctype html><body></body>').window.document;
+      try {
+        const areas = [panDeTest('area-1', { vertices: [ptM(-5, -5), ptM(5, -5), ptM(5, 5), ptM(-5, 5)], roofType: 'flat' })];
+        const ctx = {
+          ...ctxDeBase(areas, 'area-1'), activeArea: () => areas[0], closed: true, dom: {},
+          liveResult: { winner: { placedCount: 10, kwc: 5.4, annualKwh: 9000, savingsLow: 1, savingsHigh: 2 }, target: 8000 },
+          shadeAnnualFactor: 1, horizonAnnualFactor: 1, layoutMode: true, freeMode: false,
+          layoutState: { cells: [], occupied: new Set(occupes) },
+        } as unknown as Ctx;
+        return createZones(ctx, { redrawTrace: vi.fn(), redrawObstacles: vi.fn(), recalc: vi.fn(), setStatus: vi.fn() } as unknown as Parameters<typeof createZones>[1]).liveActiveResult();
+      } finally { g.document = avant; }
+    };
+    const r = lire([0, 1, 2, 3, 4]);
+    expect(r?.panels).toBe(5);
+    expect(r?.kwc).toBeCloseTo(2.7, 9);
+    expect(r?.annualKwh).toBeCloseTo(4500, 6);
+    expect(lire([])).toBeNull();
+  });
 });
 
 // ACAL1612 — la bande « Dans la durée » n'invente plus de taux de dégradation (la fiche n'en porte pas) et le Total
@@ -1280,10 +1351,31 @@ describe('ACAL1612 — bande sans taux inventé ; Total qui nomme la simulation'
   it('fiche sans dégradation (ERP) : aucun taux affiché, la raison est dite, l’année 1 est la SERVIE (ACAL2022 : jamais l’estimation)', () => {
     expect(bande(true, SERVI)).not.toMatch(/%\/an/);
     expect(bande(true, SERVI)).toContain(`Année 1 ~${(5000).toLocaleString('fr-FR')} kWh/an`);
-    expect(bande(true, SERVI)).toContain('la fiche du module ne porte pas sa dégradation');
     expect(bande(true, SERVI)).not.toContain('Année 25');
+    expect(bande(true, SERVI)).toContain('Dans la durée : non estimée dans l’atelier.'); // simulation non lue : l'atelier ne prétend rien de la fiche
     expect(bande(true)).toContain('Année 1 : production au prochain enregistrement'); // pendant le dessin : rien d'estimé
     expect(bande(true)).not.toContain('4');
+  });
+  // ACAL1612 — la phrase « la fiche du module ne porte pas sa dégradation » suit ce que la simulation À JOUR a servi sur la durée.
+  it('durée servie : fiche SANS dégradation (motif servi) → la raison ; fiche AVEC dégradation (projection servie) → les deux nombres, jamais un taux', () => {
+    const sans = { ...(SERVI as object), simulation: { p50_kwh: 5131, a_jour: true, duree: { projection: [{ annee: 1, p50_kwh: 5131 }],
+      motif_omission: 'La fiche du module ne porte pas sa dégradation : le tableau pluriannuel est OMIS et seule l’année 1 est publiée.' } } };
+    expect(bande(true, sans)).toContain('la fiche du module ne porte pas sa dégradation');
+    const avec = { ...(SERVI as object), simulation: { p50_kwh: 5131, a_jour: true, duree: { motif_omission: '',
+      projection: [{ annee: 1, p50_kwh: 5131 }, { annee: 25, p50_kwh: 4300 }] } } };
+    const t = bande(true, avec);
+    expect(t).not.toContain('ne porte pas sa dégradation');
+    expect(t).not.toMatch(/%\/an/);
+    expect(t).toContain(`Année 25 ~${(4300).toLocaleString('fr-FR')} kWh/an (projection de la simulation`);
+    // même cas sans la production de la conception servie : l'Année 1 lit la simulation
+    expect(bande(true, { simulation: avec.simulation })).toContain(`Année 25 ~${(4300).toLocaleString('fr-FR')} kWh/an`);
+    // autre motif (modèle de dégradation non choisi) : ni la fiche accusée à tort, ni un chiffre
+    const autre = { ...(SERVI as object), simulation: { p50_kwh: 5131, a_jour: true, duree: { projection: [{ annee: 1, p50_kwh: 5131 }],
+      motif_omission: 'Aucun modèle de dégradation choisi.' } } };
+    expect(bande(true, autre)).toContain('la simulation ne l’a pas projetée');
+    expect(bande(true, autre)).not.toContain('ne porte pas sa dégradation');
+    // simulation périmée : la durée servie n'est pas lue
+    expect(bande(true, { ...(SERVI as object), simulation: { ...avec.simulation, a_jour: false } })).toContain('non estimée dans l’atelier');
   });
   it('T4-X2-006 (rejeu R5B) — Année 1 : la simulation À JOUR est lue (même chiffre que le Total) ; périmée ou absente : « au prochain enregistrement » ; site public inchangé', () => {
     const p50 = (5131).toLocaleString('fr-FR');
@@ -1311,6 +1403,21 @@ describe('ACAL1612 — bande sans taux inventé ; Total qui nomme la simulation'
   it('site public : le texte d’avant (taux du barème, inchangé)', () => {
     expect(bande(false)).toContain('dégradation ~0,5 %/an');
   });
+  it('Total : seul le chiffre et son unité sont en grand, le reste de la phrase en petit — le texte lu reste la phrase entière', () => {
+    const dd = new JSDOM('').window.document.createElement('dd');
+    for (const phrase of [`${(5131).toLocaleString('fr-FR')} kWh/an · simulation`, 'production au prochain enregistrement', '—', `${(5000).toLocaleString('fr-FR')} kWh/an`]) {
+      peindreTotalProduction(dd, phrase);
+      expect(dd.textContent).toBe(phrase);
+    }
+    peindreTotalProduction(dd, `${(5131).toLocaleString('fr-FR')} kWh/an · simulation`);
+    expect(dd.children[0].textContent).toBe(`${(5131).toLocaleString('fr-FR')} kWh/an`);
+    expect(dd.children[0].className).toBe('');
+    expect(dd.children[1].textContent).toBe(' · simulation');
+    expect(dd.children[1].className).toContain('text-xs');
+    peindreTotalProduction(dd, 'production au prochain enregistrement');
+    expect(dd.children).toHaveLength(1);
+    expect(dd.children[0].className).toContain('text-xs');
+  });
   it('Total (ACAL2022, T4-X2-006) : la simulation à jour remplace l’estimation ; sans simulation « production au prochain enregistrement » ; servi : la production servie', () => {
     const sim = { simulation: { p50_kwh: 5131, a_jour: true } };
     expect(texteTotalProduction(4362, 3.6, true, sim as never)).toBe(`${(5131).toLocaleString('fr-FR')} kWh/an · simulation`);
@@ -1318,7 +1425,9 @@ describe('ACAL1612 — bande sans taux inventé ; Total qui nomme la simulation'
     expect(texteTotalProduction(4362, 3.6, true, null)).toBe('production au prochain enregistrement');
     expect(texteTotalProduction(0, 3.6, true, null)).toBe('—');
     expect(texteTotalProduction(4362, 3.6, true, { ...(SERVI as object), ...sim } as never)).toBe(
-      `${(5000).toLocaleString('fr-FR')} kWh/an · simulation : ${(5131).toLocaleString('fr-FR')} kWh/an (écart − 3 %)`);
+      `${(5000).toLocaleString('fr-FR')} kWh/an · simulation : ${(5131).toLocaleString('fr-FR')} kWh/an`); // aucun écart servi : aucun écart recalculé
+    expect(texteTotalProduction(4362, 3.6, true, { ...(SERVI as object), simulation: { p50_kwh: 5131, a_jour: true, ecart_pct: 3 } } as never)).toBe(
+      `${(5000).toLocaleString('fr-FR')} kWh/an · simulation : ${(5131).toLocaleString('fr-FR')} kWh/an (écart + 3 %)`); // l'écart servi, son signe
     expect(texteTotalProduction(4362, 3.6, false, sim as never)).toBe(`${(4362).toLocaleString('fr-FR')} kWh/an`); // site public : le texte d'avant
   });
   it('lot 11 — Total ERP : la production servie (au kWc de TOUS les posés) ne compte que la part raccordée de la toiture', () => {
@@ -1750,4 +1859,22 @@ describe('ACAL1665 — « le plus de panneaux » ne se lit jamais comme une cibl
   it('site public : inchangé (le nombre à poser, « au devis »)', async () => {
     expect(await noteAvec(14, {})).toMatch(/posés \/ 400 au devis/);
   });
+});
+
+// Après qu'une ombrière remplace le seul pan, « Annuler : rétablir le pan de tracé » vit dans la fenêtre des pans : elle reste visible.
+describe('fenêtre des pans — l’annulation du pan remplacé reste atteignable', () => {
+  const rendre = (annulerCache: boolean) => {
+    const g = globalThis as unknown as { document?: Document };
+    const avant = g.document;
+    g.document = new JSDOM(`<!doctype html><body><div id="rp9-areas"><button data-pose-annuler${annulerCache ? ' hidden' : ''}>Annuler</button></div></body>`).window.document;
+    try {
+      const areas = [panDeTest('area-1', {})];
+      const ctx = { ...ctxDeBase(areas, 'area-1'), activeArea: () => areas[0], closed: true,
+        dom: { areasWindowEl: document.getElementById('rp9-areas') } } as unknown as Ctx;
+      createZones(ctx, { recalc: vi.fn(), setStatus: vi.fn() }).renderAreasPanel();
+      return (document.getElementById('rp9-areas') as HTMLElement).hidden;
+    } finally { g.document = avant; }
+  };
+  it('un pan vierge sans résultat + Annuler offert ⇒ fenêtre visible', () => { expect(rendre(false)).toBe(false); });
+  it('même pan, aucune annulation à offrir ⇒ fenêtre cachée comme avant', () => { expect(rendre(true)).toBe(true); });
 });

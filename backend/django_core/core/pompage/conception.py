@@ -540,8 +540,7 @@ def pompe_existante(*, plaque, variateurs, panneau=None,
                     profils_horaires=None, e_d_kwh_kwc_mois=None,
                     temperatures=None, salissure_pct=None,
                     agricole_pump_hours=None, mois_critique=None,
-                    coordonnees=None, reponse_pvgis=None, plafond_m3h=None,
-                    kw_derive_en_production=False):
+                    coordonnees=None, reponse_pvgis=None, plafond_m3h=None):
     """AGR118 — pompe existante : aucune ligne pompe, variateur sur la plaque.
 
     * ``plaque`` : ``{kw, tension_v, phases, cv, courant_a}`` (saisie ou
@@ -555,9 +554,9 @@ def pompe_existante(*, plaque, variateurs, panneau=None,
       variateur choisi : la conversion 0,7355 ne sert qu'à l'affichage ;
     * champ = AGR115 ; production : courbe inconnue ⇒ ``None``, sauf débit
       DÉCLARÉ de la pompe actuelle ⇒ estimation étiquetée (AGR114) ;
-    * ``kw_derive_en_production`` (ACAL1259, nouveaux rendus seulement) :
-      CV seul + débit déclaré ⇒ la production et le champ lisent le kW
-      dérivé des CV, étiqueté :data:`ETIQUETTE_KW_DERIVE_DES_CV`.
+    * ACAL1259 (toujours actif, D-ACAL-181) : CV seul + débit déclaré ⇒ la
+      production et le champ lisent le kW dérivé des CV, étiqueté
+      :data:`ETIQUETTE_KW_DERIVE_DES_CV`.
 
     Rend ``{pompe, variateur, prix_a_renseigner, puissance_retenue, champ,
     production, alertes, hypotheses}`` (formes du contrat
@@ -662,13 +661,12 @@ def pompe_existante(*, plaque, variateurs, panneau=None,
     production = None
     # ACAL1259 — CV seul + débit DÉCLARÉ : la production (débit × Σ min(1,
     # P/P_plaque)) lit le kW dérivé des CV, étiqueté ; jamais écrit dans la
-    # plaque, aucun variateur choisi dessus (ci-dessus). Drapeau posé par
-    # l'appelant (« nouveaux rendus seulement ») : absent, comportement d'hier.
+    # plaque, aucun variateur choisi dessus (ci-dessus). Toujours actif
+    # (D-ACAL-181 : plus aucune coupure datée).
     debit = _flottant(debit_declare_m3h)
     declare = debit is not None and debit > 0
     kw_production = p["kw"]
-    derive_en_production = bool(kw_derive_en_production and declare
-                                and kw_production is None
+    derive_en_production = bool(declare and kw_production is None
                                 and pompe["kw_derive"])
     if derive_en_production:
         kw_production = pompe["kw_derive"]

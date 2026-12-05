@@ -42,6 +42,7 @@ from __future__ import annotations
 from html import escape
 
 from . import nombre_tel_que_servi
+from ..documents.libelles_document import libelle
 from .champs_lisibles import motif_lisible
 
 __all__ = ['CSS_SECTION', 'html_de_section']
@@ -64,34 +65,37 @@ def _production_par_pan(resultat):
             for p in production.get('par_pan') or () if isinstance(p, dict)}
 
 
-def _ligne_orientation(ligne_ombrage, production_par_pan):
+def _ligne_orientation(ligne_ombrage, production_par_pan, langue='fr'):
     pan = str(ligne_ombrage.get('pan') or '')
     prod = production_par_pan.get(pan) or {}
     tof, tsrf = prod.get('tof'), prod.get('tsrf')
     acces = ligne_ombrage.get('acces_solaire_moyen_pct')
     motif = motif_lisible(
         str(ligne_ombrage.get('motif_omission') or '').strip())
-    cellule_tof = nombre_tel_que_servi(tof) if tof is not None else '—'
-    cellule_tsrf = nombre_tel_que_servi(tsrf) if tsrf is not None else '—'
+    cellule_tof = (nombre_tel_que_servi(tof, langue)
+                   if tof is not None else '—')
+    cellule_tsrf = (nombre_tel_que_servi(tsrf, langue)
+                    if tsrf is not None else '—')
     note = ('<div class="note">%s</div>' % escape(motif)
             if tof is None and motif else '')
     return ('<tr><td>%s</td><td class="valeur">%s</td>'
             '<td class="valeur">%s</td><td class="valeur">%s%s</td></tr>'
             % (escape(pan),
-               nombre_tel_que_servi(acces) if acces is not None else '—',
+               nombre_tel_que_servi(acces, langue)
+               if acces is not None else '—',
                cellule_tof, cellule_tsrf, note))
 
 
-def _table_orientation(ombrage_par_pan, production_par_pan):
-    entete = ('<th>Pan</th><th>Accès solaire moyen (%)</th><th>TOF</th>'
-              '<th>TSRF</th>')
-    lignes = ''.join(_ligne_orientation(ligne, production_par_pan)
+def _table_orientation(ombrage_par_pan, production_par_pan, langue='fr'):
+    entete = ('<th>%s</th><th>%s</th><th>TOF</th><th>TSRF</th>' % (
+        libelle('omb_pan', langue), libelle('omb_acces', langue)))
+    lignes = ''.join(_ligne_orientation(ligne, production_par_pan, langue)
                      for ligne in ombrage_par_pan)
     return ('<table class="ombrage-orientation generique"><tr>%s</tr>%s'
             '</table>' % (entete, lignes))
 
 
-def _paragraphe_ombrage_electrique(resultat, nombre_de_pans):
+def _paragraphe_ombrage_electrique(resultat, nombre_de_pans, langue='fr'):
     """ACAL462 — les deux bornes d'ombrage électrique de l'étape
     ``mismatch_ombrage``, LUES de la cascade servie (jamais recalculées).
 
@@ -105,35 +109,34 @@ def _paragraphe_ombrage_electrique(resultat, nombre_de_pans):
                   and e.get('etape') == 'mismatch_ombrage'), None)
     if etape is None:
         return ''
-    titre = '<p class="grandeur">Ombrage électrique des chaînes</p>'
+    titre = '<p class="grandeur">%s</p>' % libelle('omb_titre_electrique',
+                                                   langue)
     motif = motif_lisible(str(etape.get('motif_omission') or '').strip())
     if motif:
-        return titre + '<p class="note">non calculé : %s</p>' % escape(motif)
+        return titre + '<p class="note">%s</p>' % (
+            libelle('omb_non_calcule', langue) % escape(motif))
     entree = etape.get('entree')
     if nombre_de_pans > 1 or not isinstance(entree, dict):
-        return titre + ('<p class="note">bornes par pan non publiées : '
-                        'l’ombrage électrique n’est pas détaillé pour un '
-                        'toit à plusieurs pans.</p>')
+        return titre + '<p class="note">%s</p>' % libelle(
+            'omb_bornes_non_publiees', langue)
     bornes = entree.get('bornes') or {}
     seuil = entree.get('seuil_acces_derivation') or {}
     source = ' — '.join(str(x) for x in (seuil.get('source'),
                                          seuil.get('reference')) if x)
-    return titre + (
-        '<p>Borne basse (retenue) : %s %% de perte de chaîne ; borne haute : '
-        '%s %% ; écart des deux excédents : %s points ; granularité « %s ». '
-        'Seuil de dérivation : %s (source : %s). %s</p>' % (
+    return titre + '<p>%s</p>' % (
+        libelle('omb_bornes', langue) % (
             nombre_tel_que_servi((bornes.get('basse') or {}).get(
-                'perte_chaine_pct')),
+                'perte_chaine_pct'), langue),
             nombre_tel_que_servi((bornes.get('haute') or {}).get(
-                'perte_chaine_pct')),
-            nombre_tel_que_servi(entree.get('ecart_bornes_pct')),
+                'perte_chaine_pct'), langue),
+            nombre_tel_que_servi(entree.get('ecart_bornes_pct'), langue),
             escape(str(entree.get('granularite') or '—')),
-            nombre_tel_que_servi(seuil.get('valeur')),
+            nombre_tel_que_servi(seuil.get('valeur'), langue),
             escape(source) if source else '—',
             escape(str(entree.get('hypothese') or ''))))
 
 
-def _paragraphe_ciel_et_table(roof_layout):
+def _paragraphe_ciel_et_table(roof_layout, langue='fr'):
     """ACAL461/ACAL467 — par pan, ce que la chaîne de pertes LIT du document :
     le facteur de vue du ciel (étape « ombrage du diffus ») et la table
     d'ombrage direct par direction du soleil (étape « ombrage proche »).
@@ -158,29 +161,31 @@ def _paragraphe_ciel_et_table(roof_layout):
         bloc = facteur_du_pan(contexte)
         methode = (bloc or {}).get('methode')
         if not isinstance(bloc, dict) or bloc.get('facteur') is None:
-            ciel = 'non relevé'
+            ciel = libelle('omb_non_releve', langue)
         elif isinstance(methode, dict) and methode.get('horizon') is True:
-            ciel = ('%s — inclut l’horizon, non appliqué (l’horizon a son '
-                    'propre poste)' % nombre_tel_que_servi(bloc['facteur']))
+            ciel = (libelle('omb_ciel_horizon', langue)
+                    % nombre_tel_que_servi(bloc['facteur'], langue))
         else:
-            ciel = nombre_tel_que_servi(bloc['facteur'])
+            ciel = nombre_tel_que_servi(bloc['facteur'], langue)
         table = table_du_pan(contexte)
         if table is not None:
-            direct = 'lue : %d hauteurs × %d azimuts' % (len(table[1]),
-                                                         len(table[0]))
+            direct = libelle('omb_direct_lue', langue) % (
+                len(table[1]), len(table[0]))
         elif 'shadeTable' in zone['geometry']:
-            direct = 'illisible — la matrice 12 × 24 sert'
+            direct = libelle('omb_direct_illisible', langue)
         else:
-            direct = 'absente — la matrice 12 × 24 sert'
+            direct = libelle('omb_direct_absente', langue)
         lignes.append('<tr><td>%s</td><td class="valeur">%s</td><td>%s</td>'
                       '</tr>' % (escape(str(zone.get('label') or repere)),
                                  ciel, escape(direct)))
     if not lignes:
         return ''
-    return ('<p class="grandeur">Ombrage du diffus et du direct par pan</p>'
-            '<table class="ombrage-orientation generique"><tr><th>Pan</th>'
-            '<th>Facteur de vue du ciel</th><th>Table d’ombrage direct</th>'
-            '</tr>%s</table>' % ''.join(lignes))
+    return ('<p class="grandeur">%s</p>'
+            '<table class="ombrage-orientation generique"><tr><th>%s</th>'
+            '<th>%s</th><th>%s</th></tr>%s</table>' % (
+                libelle('omb_titre_diffus', langue),
+                libelle('omb_pan', langue), libelle('omb_facteur_ciel', langue),
+                libelle('omb_table_directe', langue), ''.join(lignes)))
 
 
 def _calepinage_et_roof_layout(resultat):
@@ -220,6 +225,7 @@ def html_de_section(contexte):
     )
 
     resultat = contexte.get('resultat') or {}
+    langue = contexte.get('langue') or 'fr'
     ombrage = resultat.get('ombrage') or {}
     ombrage_par_pan = [p for p in ombrage.get('par_pan') or ()
                        if isinstance(p, dict)]
@@ -227,34 +233,31 @@ def html_de_section(contexte):
 
     blocs = []
     if ombrage_par_pan:
-        blocs.append(_table_orientation(ombrage_par_pan, production_par_pan))
+        blocs.append(_table_orientation(ombrage_par_pan, production_par_pan,
+                                        langue))
     else:
-        blocs.append(
-            '<p class="note">Aucun accès solaire par module mesuré : ni '
-            'accès solaire moyen, ni TOF, ni TSRF ne sont publiés pour ce '
-            'toit.</p>')
+        blocs.append('<p class="note">%s</p>'
+                     % libelle('omb_aucun_acces', langue))
 
-    blocs.append(_paragraphe_ombrage_electrique(resultat,
-                                                len(ombrage_par_pan)))
+    blocs.append(_paragraphe_ombrage_electrique(
+        resultat, len(ombrage_par_pan), langue))
 
     calepinage = _calepinage_et_roof_layout(resultat)
     roof_layout = getattr(calepinage, 'roof_layout', None) \
         if calepinage is not None else None
-    blocs.append(_paragraphe_ciel_et_table(roof_layout))
+    blocs.append(_paragraphe_ciel_et_table(roof_layout, langue))
     matrice = _matrice_12x24(roof_layout)
     if matrice is not None:
-        blocs.append('<p class="grandeur">Matrice d’ombrage horaire '
-                     '(12 mois × 24 h)</p>')
+        blocs.append('<p class="grandeur">%s</p>'
+                     % libelle('omb_titre_matrice', langue))
         blocs.append(_table_matrice(matrice))
     else:
-        blocs.append(
-            '<p class="note">Matrice d’ombrage horaire (12 × 24) non '
-            'disponible : aucune ombre n’a été tracée sur ce toit, ou la '
-            'matrice enregistrée est incomplète.</p>')
+        blocs.append('<p class="note">%s</p>'
+                     % libelle('omb_matrice_absente', langue))
 
     if calepinage is not None:
-        blocs.append('<p class="grandeur">Carte de chaleur (déposée depuis '
-                     'l’atelier)</p>')
+        blocs.append('<p class="grandeur">%s</p>'
+                     % libelle('omb_titre_carte', langue))
         blocs.append(html_carte_de_chaleur(calepinage))
     else:
         blocs.append('<p class="note">%s</p>' % escape(MOTIF_CARTE_ABSENTE))

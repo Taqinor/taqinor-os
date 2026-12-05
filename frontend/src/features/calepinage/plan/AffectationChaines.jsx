@@ -245,7 +245,7 @@ function numeroSaisi(texte) {
   return Number.isInteger(n) && n > 0 ? n : undefined
 }
 
-export default function AffectationChaines({ calepinageId, lectureSeule = false, onModifie = null }) {
+export default function AffectationChaines({ calepinageId, lectureSeule = false, onModifie = null, onEnregistre = null }) {
   const { id: idRoute } = useParams()
   const id = calepinageId ?? idRoute
 
@@ -341,7 +341,8 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
     setSelection(new Set())
     setVerdict(null)
     setRetirees(new Set())
-  }, [])
+    onEnregistre?.() // ACAL1516 — la carte et l'en-tête relisent le résultat, sans attendre la sortie de l'éditeur
+  }, [onEnregistre])
 
   /* ── LE VERDICT EN DIRECT, ANTI-REBOND ───────────────────────────────────
      Rien n'est persisté par cet appel : la garde de `evaluer-electrique` est
@@ -565,6 +566,7 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
   // CALX53 — les avertissements publiés AVEC le résultat (coefficients de
   // température non sourcés, exemplaire d'onduleur non nommé…).
   const avertissements = resultat?.avertissements || []
+  const autresAvertissements = [...new Set(avertissements)].filter((m) => !String(m).startsWith('Aucune norme électrique'))
 
   return (
     <>
@@ -617,29 +619,34 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
         ? (
           <section className="flex flex-col gap-1" data-testid="calx53-avertissements">
             {/* ACAL1662 — chaque phrase UNE fois ; « aucune norme » = une phrase courte + le lien, le détail replié. */}
-            {[...new Set(avertissements)].map((message) => (String(message).startsWith('Aucune norme électrique')
+            {[...new Set(avertissements)].filter((m) => String(m).startsWith('Aucune norme électrique')).map((message) => (
+              <details
+                key={message}
+                className="rounded border border-border bg-muted/40 px-2 py-1 text-xs text-muted-foreground"
+                data-testid="acal1662-norme"
+              >
+                <summary className="cursor-pointer">
+                  Choisissez la norme électrique dans les{' '}
+                  <Link to="/calepinage/reglages" className="underline">réglages</Link>.
+                </summary>
+                <p data-testid="calx53-avertissement">{message}</p>
+              </details>
+            ))}
+            {autresAvertissements.length
               ? (
                 <details
-                  key={message}
                   className="rounded border border-border bg-muted/40 px-2 py-1 text-xs text-muted-foreground"
-                  data-testid="acal1662-norme"
+                  data-testid="acal1662-autres"
                 >
                   <summary className="cursor-pointer">
-                    Choisissez la norme électrique dans les{' '}
-                    <Link to="/calepinage/reglages" className="underline">réglages</Link>.
+                    {autresAvertissements.length === 1 ? '1 avertissement à lire' : `${autresAvertissements.length} avertissements à lire`}
                   </summary>
-                  <p data-testid="calx53-avertissement">{message}</p>
+                  {autresAvertissements.map((message) => (
+                    <p key={message} data-testid="calx53-avertissement">{message}</p>
+                  ))}
                 </details>
               )
-              : (
-                <p
-                  key={message}
-                  className="rounded border border-border bg-muted/40 px-2 py-1 text-xs text-muted-foreground"
-                  data-testid="calx53-avertissement"
-                >
-                  {message}
-                </p>
-              )))}
+              : null}
           </section>
         )
         : null}

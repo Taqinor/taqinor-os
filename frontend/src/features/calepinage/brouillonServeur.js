@@ -45,14 +45,46 @@ export function sansVue(layout) {
    `pin` ne s'ignore que s'il n'a pas été posé à la main (`pinSource: 'manuel'`) : une épingle déplacée EST une donnée. */
 export const CLES_DERIVEES_DU_PAN_ACTIF = Object.freeze(['activeAreaId', 'outline'])
 
-/** L'empreinte de comparaison d'un document : sans l'état de vue (`sansVue`) ni ce que le pan actif seul détermine. */
-export function empreinteSansVue(layout) {
-  const vue = sansVue(layout)
-  if (!vue || typeof vue !== 'object' || Array.isArray(vue)) return hacherLayout(vue)
-  const copie = { ...vue }
+/** D1 — `zones[].geometry.solarAccess.computedAt` est l'horodatage d'un calcul (re-posé à chaque re-sérialisation) : jamais une donnée.
+    Comparaison seulement : le document enregistré et le contenu du brouillon le gardent. */
+function sansHorodatageCalcul(layout) {
+  if (!layout || !Array.isArray(layout.zones)) return layout
+  return {
+    ...layout,
+    zones: layout.zones.map((z) => {
+      const acces = z?.geometry?.solarAccess
+      if (!acces || typeof acces !== 'object' || !('computedAt' in acces)) return z
+      const { computedAt: _calcule, ...reste } = acces
+      return { ...z, geometry: { ...z.geometry, solarAccess: reste } }
+    }),
+  }
+}
+
+/* Lot 18 — un pan RECALCULÉ sans geste : `result` (production du pan, total du document) se déduit des pans, et
+   `neededPanels` aussi tant que la taille est automatique (`neededAuto`) ; un nombre CHOISI (`neededAuto: false`) reste comparé. */
+function sansCalcule(zone) {
+  if (!zone || typeof zone !== 'object') return zone
+  const { result: _resultat, ...reste } = zone
+  if (reste.neededAuto === true) delete reste.neededPanels
+  return reste
+}
+
+/** LA forme de comparaison d'un document (brouillon écrit ? même document que le servi ?) : sans l'état de vue (`sansVue`),
+    ni ce que le pan actif seul détermine, ni ce qui se recalcule, clés triées, nombres arrondis. Jamais ce qu'on enregistre. */
+function formeComparable(layout) {
+  const vue = sansHorodatageCalcul(sansVue(layout))
+  if (!vue || typeof vue !== 'object' || Array.isArray(vue)) return vue
+  const copie = sansCalcule(vue)
   for (const cle of CLES_DERIVEES_DU_PAN_ACTIF) delete copie[cle]
   if (copie.pinSource !== 'manuel') delete copie.pin
-  return hacherLayout(copie)
+  if (Array.isArray(copie.zones)) copie.zones = copie.zones.map(sansCalcule)
+  // Re-sérialiser un pan laisse des écarts de ~1e-10 ; arrondi au micro-unité.
+  return canonique(JSON.parse(JSON.stringify(copie, (_c, v) => (typeof v === 'number' ? Math.round(v * 1e6) / 1e6 : v))))
+}
+
+/** L'empreinte de comparaison d'un document (`formeComparable`). */
+export function empreinteSansVue(layout) {
+  return hacherLayout(formeComparable(layout))
 }
 
 /** L'empreinte que le serveur compare (`""` pour un document encore vide). */
@@ -86,8 +118,8 @@ function canonique(valeur) {
   }
   return valeur
 }
-// T4-U1-013 — comparés SANS l'état de vue (`scene`) : le brouillon est écrit sans lui (`sansVue`), le document servi le porte.
-const memeDocument = (a, b) => JSON.stringify(canonique(sansVue(a))) === JSON.stringify(canonique(sansVue(b)))
+// T4-U1-013, Lot 18 — la MÊME forme que l'écriture du brouillon (`formeComparable`) : vue, dérivé et bruit ignorés.
+const memeDocument = (a, b) => JSON.stringify(formeComparable(a)) === JSON.stringify(formeComparable(b))
 
 /** T4-U1-013 — le brouillon LOCAL à proposer au bandeau, ou `null` : un brouillon identique au document que le serveur
     sert (dernier enregistrement) ne porte rien de non enregistré — il n'est jamais proposé. */

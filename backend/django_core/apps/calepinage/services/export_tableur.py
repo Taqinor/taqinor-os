@@ -490,18 +490,25 @@ def _lignes_verification(conception, evaluation):
     def g(valeur):  # la valeur EXACTE de la fiche, virgule décimale
         return ('%g' % valeur).replace('.', ',')
 
-    module = conception.entree.module
     froid = getattr(conception.temperatures, 'froid_c', None)
     if not getattr(conception.temperatures, 'sourcees', False):
         froid = None
-    beta = (None if 'temp_coeff_voc_pct_c' in conception.coefficients_non_sources
-            else module.temp_coeff_voc_pct_c)
-    manque = [nom for nom, valeur in (
-        ('Voc de la fiche', module.voc_v or None), ('β (Voc) de la fiche', beta),
-        ('température mini', froid)) if valeur is None]
+    # ACAL885 — la fiche du module POSÉ sur le pan de la chaîne (celle du
+    # calcul), le module par défaut seulement quand le champ n'en a qu'un.
+    par_pan = dict(getattr(conception, 'modules_par_pan', ()) or ())
     formule = ('Voc à froid = N × Voc × (1 + (β %/°C ÷ 100) × (Tmin − 25))')
     lignes = []
     for chaine in conception.chaines:
+        module = par_pan.get(chaine.pan) or conception.entree.module
+        non_sources = (getattr(module, 'coefficients_non_sources', ()) or ()
+                       if chaine.pan in par_pan
+                       else conception.coefficients_non_sources)
+        beta = (None if 'temp_coeff_voc_pct_c' in non_sources
+                else module.temp_coeff_voc_pct_c)
+        manque = [nom for nom, valeur in (
+            ('Voc de la fiche', module.voc_v or None),
+            ('β (Voc) de la fiche', beta),
+            ('température mini', froid)) if valeur is None]
         grandeur = 'Voc à froid — chaîne %s (%s)' % (chaine.repere, chaine.pan)
         if manque:
             lignes.append([grandeur, formule, 'Non renseigné : '

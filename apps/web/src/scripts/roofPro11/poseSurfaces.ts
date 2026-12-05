@@ -607,7 +607,7 @@ export function monterAtelierPose(ctx: Ctx, deps: AtelierPoseDeps = {}): Atelier
 
   function enregistrerContour(genre: GenrePose): VerdictSurface {
     const list = ctx.surfacesPose ?? (ctx.surfacesPose = []);
-    const verdict = saisirSurface(genre, racine!, ctx, list.length + 1);
+    const verdict = saisirSurface(genre, racine!, ctx, prochainRang(list, genre));
     if (!verdict.ok) {
       afficherRefus(racine!, verdict.champ, verdict.motif);
       deps.setStatus?.(`Surface non enregistrée — ${LIBELLE_CHAMP_POSE[verdict.champ]} : ${verdict.motif}`);
@@ -651,6 +651,7 @@ export function monterAtelierPose(ctx: Ctx, deps: AtelierPoseDeps = {}): Atelier
     if (ctx.areas.includes(pan)) return false;
     panRetire = { pan, index, surfaceId, vierge: vierge !== pan ? vierge : null };
     if (annulerEl) annulerEl.hidden = false;
+    if (ctx.dom?.areasWindowEl) ctx.dom.areasWindowEl.hidden = false; // pan unique remplacé : la fenêtre porte « Annuler », elle reste visible
     return true;
   }
   /** ACAL1412 — « Annuler » : la surface part, le pan revient à sa place et redevient le pan actif (« Voir »). */
@@ -685,6 +686,14 @@ export function monterAtelierPose(ctx: Ctx, deps: AtelierPoseDeps = {}): Atelier
   rendreListe();
 
   return { enregistrerContour, surfaces: () => (ctx.surfacesPose ?? []).slice(), attendrePlan: () => enAttente };
+}
+
+/** Rang de la prochaine surface d'un genre : un compteur PAR genre (le premier sol est « Sol 1 » même après une ombrière),
+ *  et jamais un identifiant déjà pris (sol-1 et sol-2, sol-1 supprimée : la suivante est sol-1, pas un second sol-2). */
+export function prochainRang(list: ReadonlyArray<{ id: string }>, genre: string): number {
+  let rang = 1;
+  while (list.some((s) => s.id === `${genre}-${rang}`)) rang++;
+  return rang;
 }
 
 /** Lit le panneau et construit la surface du genre demandé. Extrait pour rester

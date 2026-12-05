@@ -444,7 +444,8 @@ class MoteurResultatView(APIView):
     def get(self, request, job_id=None, *args, **kwargs):
         from core.models import BackgroundJob
 
-        from ..tasks import KIND_CALEPINAGE, resultat_du_job
+        from ..selectors import calepinages_visibles
+        from ..tasks import KIND_CALEPINAGE, cible_du_job, resultat_du_job
 
         company = getattr(request.user, 'company', None)
         job = BackgroundJob.objects.filter(
@@ -460,19 +461,23 @@ class MoteurResultatView(APIView):
         if job is None:
             return Response({'detail': 'Calcul de calepinage introuvable.'},
                             status=status.HTTP_404_NOT_FOUND)
-        charge = resultat_du_job(job) or {}
-        # ACAL1247 (D-ALEC-4) — le suivi d'une simulation d'un calepinage que
-        # le rôle ne lit pas (« tout recalculer ») est introuvable, comme lui.
-        from ..selectors import calepinages_visibles
-
-        resume = charge.get('resultat')
-        cible = (resume.get('calepinage') if isinstance(resume, dict) else next(
-            (e.get('repere') for e in charge.get('elements') or []
-             if isinstance(e, dict) and 'champ' in e), None))  # échec publié
+        # ACAL1247 (D-ALEC-4) — le suivi d'un travail sur un calepinage que le
+        # rôle ne lit pas (« tout recalculer ») est introuvable, comme lui : la
+        # cible est posée sur le job dès la file, jugée AVANT toute lecture.
+        cible = cible_du_job(job)
+        charge = None
+        if cible is None:  # job sans cible sur sa ligne (calcul, avant ACAL1247)
+            charge = resultat_du_job(job) or {}
+            resume = charge.get('resultat')
+            cible = (resume.get('calepinage') if isinstance(resume, dict) else next(
+                (e.get('repere') for e in charge.get('elements') or []
+                 if isinstance(e, dict) and 'champ' in e), None))  # échec publié
         if str(cible).isdigit() and not calepinages_visibles(
                 request.user, inclure_archives=True).filter(pk=cible).exists():
             return Response({'detail': 'Calcul de calepinage introuvable.'},
                             status=status.HTTP_404_NOT_FOUND)
+        if charge is None:
+            charge = resultat_du_job(job) or {}
         return Response({
             'job_id': job.pk,
             'kind': job.kind,

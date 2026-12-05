@@ -1,0 +1,4 @@
+ticket statut= planifie date_premiere_reponse= None
+Activity ticket: [('Envoyer ce WhatsApp', 'acc_techresp')]
+TicketEmailThread 0
+notes chatter ticket: []

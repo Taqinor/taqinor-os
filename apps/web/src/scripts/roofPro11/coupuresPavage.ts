@@ -8,6 +8,7 @@ import { ringUVBounds, uvToENU, projectRingENU } from '../../lib/roofGrid';
 import { geomAxes } from '../../lib/freeLayout';
 import { PANEL_SIDE_GAP_M, resolveSetbacks, type PerimeterSetbacks } from '../../lib/roofPro2';
 import { DEG2M } from './constants';
+import { relierRemplissage } from './structurePose';
 import { type Ctx } from './context';
 
 export interface CoupuresPavage { tousLesNModules: number; largeurCoupureM: number; source: string }
@@ -119,7 +120,7 @@ export function monterChampsCoupures(ctx: Ctx, deps: { recalc: () => void }): vo
     deps.recalc();
     peindre();
   });
-  bloc.addEventListener('toggle', () => {
+  relierRemplissage(bloc, () => {
     const c = lireCoupures(ctx.activeArea?.()?.coupuresPavage);
     const ecrire = (id: string, v: string) => { const el = document.getElementById(id) as HTMLInputElement | null; if (el) el.value = v; };
     ecrire('rp9-coupure-n', c ? String(c.tousLesNModules) : '');

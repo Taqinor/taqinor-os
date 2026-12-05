@@ -29,6 +29,12 @@ const snapshot = enregistrer('snapshot', null)
 const setReferenceContourVisible = enregistrer('setReferenceContourVisible')
 const recommencerDepuisTraceClient = enregistrer('recommencerDepuisTraceClient', true)
 
+// Rendu hors Provider : le golden fige l'écran d'un utilisateur qui a le droit d'écrire les
+// réglages de la société (ACAL893), comme avant ; le lien « Régler le défaut » reste figé.
+vi.mock('../../features/calepinage/commun/useReglagesSociete', async (importOriginal) => ({
+  ...(await importOriginal()), usePeutReglerSociete: () => true,
+}))
+
 import '../../test/toitureDesignHarnessCalepinage'
 import '../../test/toitureDesignHarnessNavigation'
 import {
@@ -82,8 +88,20 @@ async function bootEtDom(ui, { coque = false } = {}) {
     })
 }
 
+// Les SONDAGES périodiques relisent `serializeLayout` : garde de sortie et pose vivante (1500 ms),
+// résumé de l'atelier (`ResumeAtelier`, 1000 ms), brouillon (4000 ms). Sur une CI chargée, un test plus
+// long que la période y ajoutait un appel (file de fusion du lot 14 : 2 040 ms, un tic de
+// `ResumeAtelier` en fin de journal ; PR verte : 1 092 ms). Le golden fige le BOOT, pas les sondages :
+// aucun intervalle d'une seconde ou plus n'est armé (les plus courts le restent).
+const SONDAGE_MIN_MS = 1000
+let sondagesEcartes = []
 beforeEach(() => {
   vi.clearAllMocks()
+  sondagesEcartes = [...new Set([window, globalThis])].map((cible) => {
+    const vrai = cible.setInterval.bind(cible)
+    return vi.spyOn(cible, 'setInterval')
+      .mockImplementation((fn, ms, ...args) => (ms >= SONDAGE_MIN_MS ? 0 : vrai(fn, ms, ...args)))
+  })
   journalApi.length = 0
   delete window.__taqinorRoofBooted
   brancherBoot({
@@ -91,7 +109,12 @@ beforeEach(() => {
     recommencerDepuisTraceClient,
   })
 })
-afterEach(() => { cleanup(); vi.clearAllMocks() })
+afterEach(() => {
+  cleanup()
+  sondagesEcartes.forEach((espion) => espion.mockRestore())
+  sondagesEcartes = []
+  vi.clearAllMocks()
+})
 
 describe('ToitureDesign — GOLDEN des trois modes (SPL194)', () => {
   it('mode lead : DOM + journal du builder', async () => {

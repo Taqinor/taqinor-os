@@ -1,0 +1,5 @@
+AVANT
+devis 3480 statut= brouillon date_envoi= None
+APRES
+devis 3480 statut= envoye date_envoi= 2026-12-05 00:35:18.994330+00:00
+EmailLog 275 statut= envoye to= amsg27@acc-demo.org erreur= 

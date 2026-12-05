@@ -52,6 +52,8 @@ l'orchestrateur.
 """
 from __future__ import annotations
 
+import re
+
 from apps.calepinage.services import etapes
 from apps.calepinage.services.autoconsommation import (BilanInvalide,
                                                        MOTIF_SANS_COURBE,
@@ -455,6 +457,18 @@ def _par_an(valeur, annees):
     return round(float(valeur) / annees, 3) if annees > 1 else valeur
 
 
+_HEURES_ECRETEES = re.compile(r'\d+(?:\.\d+)? heure\(s\) écrêtée\(s\)\)')
+
+
+def _motif_par_an(motif, heures_par_an, annees):
+    """ACAL1960 — le motif du bilan compte les heures de TOUTE la fenêtre météo ; le champ servi
+    (``heures_ecretees``) est ramené à l'année moyenne. Le texte nomme le MÊME chiffre, « par an »."""
+    if annees <= 1 or heures_par_an is None:
+        return motif
+    nombre = int(heures_par_an) if float(heures_par_an).is_integer() else heures_par_an
+    return _HEURES_ECRETEES.sub(lambda _m: '%s heure(s) écrêtée(s) par an)' % nombre, motif)
+
+
 def _publier(serie, bilan, courbe, au_compteur, brute, apres_batterie,
              annees=1, plages=None, soutirage=None, conception=None, kwc_pose=None):
     """La série enrichie et le bloc, tirés du MÊME bilan horaire.
@@ -509,7 +523,7 @@ def _publier(serie, bilan, courbe, au_compteur, brute, apres_batterie,
             'justification': bloc_plafond['justification'],
             'energie_ecretee_kwh': _par_an(ecretee, annees),
             'heures_ecretees': heures_ecretees,
-            'motif': bloc_plafond['motif'],
+            'motif': _motif_par_an(bloc_plafond['motif'], heures_ecretees, annees),
             'plages': _plages_publiees(plages, bloc_plafond['plages'],
                                        annees),
         }

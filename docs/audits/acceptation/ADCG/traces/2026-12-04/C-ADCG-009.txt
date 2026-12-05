@@ -1,0 +1,4 @@
+{
+ "repro": false,
+ "observe": "fichier réellement embarqué={'frontend': True, 'minio': True, 'db': True} ; rejeu={'apps/web/worker/deadLetter.mjs/auto': {'build': True, 'restart': False}, 'apps/web/worker/deadLetter.mjs/manuel': {'build': False, 'restart': False}, 'backend/minio/Dockerfile/auto': {'build': True, 'restart': False}, 'backend/minio/Dockerfile/manuel': {'build': False, 'restart': False}, 'backend/db/postgresql.conf/auto': {'build': False, 'restart': False}, 'backend/db/postgresql.conf/manuel': {'build': False, 'restart': False}} ; cas inertes=4/6"
+}

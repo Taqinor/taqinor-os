@@ -187,6 +187,8 @@ describe('PanneauProduction (CAL236)', () => {
     await screen.findByTestId('cal236-panneau')
     const parPan = screen.getByTestId('cal236-par-pan')
     for (const cellule of parPan.querySelectorAll('th, td')) expect(cellule).toHaveClass('px-3')
+    // Le nom du pan et ses kWh restent chacun sur une ligne.
+    for (const cellule of parPan.querySelectorAll('td')) expect(cellule).toHaveClass('whitespace-nowrap')
     const ligne = within(parPan).getByText('PAN-A').closest('tr')
     expect(within(ligne).queryByText('non calculée')).toBeNull()
     for (const absent of within(ligne).getAllByTitle('non calculée')) expect(absent).toHaveTextContent(/^—$/)
@@ -801,6 +803,23 @@ describe("PanneauProduction — Où va l'énergie (ACAL762)", () => {
     expect(flux).toHaveTextContent('Aucune simulation lancée')
   })
 
+  it("ACAL1654 : deux étapes d'un poste de même motif ne le disent qu'une fois", async () => {
+    localStorage.setItem(CLE_EXPERT, '1')
+    calepinageApi.calepinages.diagrammeEnergie.mockResolvedValue({ data: new Blob(['<svg/>']) })
+    const servi = reponseContrat('calepinage', 'calepinage_resultat', 'exemple')
+    const phrase = "L'ombre sur chaque panneau n'est pas encore calculée."
+    servi.data.cascade.postes_lisibles.postes[0] = {
+      ...servi.data.cascade.postes_lisibles.postes[0], statut: 'non_compte', perte_kwh: null,
+      etapes: [{ motif_omission: phrase }, { motif_omission: phrase }],
+    }
+    const code = servi.data.cascade.postes_lisibles.postes[0].poste
+    calepinageApi.calepinages.resultat.mockResolvedValue(servi)
+    rendre()
+    await ouvrir()
+    const ligne = screen.getByTestId(`acal762-flux-${code}`)
+    expect(ligne.textContent.split(phrase)).toHaveLength(2)
+  })
+
   it('un refus 409 du schéma montre son motif et garde la liste', async () => {
     localStorage.setItem(CLE_EXPERT, '1')
     calepinageApi.calepinages.diagrammeEnergie.mockRejectedValue({
@@ -853,6 +872,19 @@ describe('PanneauProduction — charges ajoutées (ACAL781)', () => {
     expect(detail).toHaveTextContent('km par jour')
     expect(detail).toHaveTextContent('prévue')
     expect(detail).toHaveTextContent('plafonnée par la borne')
+  })
+
+  it('deux charges du même type : clé et testid uniques, le premier garde l’ancien testid', async () => {
+    const conso = avecCharges((c) => { c.charges = [c.charges[0], { ...c.charges[0] }] })
+    const erreurs = vi.spyOn(console, 'error').mockImplementation(() => {})
+    rendre()
+    const ligne = await screen.findByTestId('calx-charges-ajoutees')
+    const code = conso.charges[0].code
+    expect(within(ligne).getAllByTestId(new RegExp(`^calx-charge-${code}`))).toHaveLength(2)
+    expect(within(ligne).getByTestId(`calx-charge-${code}`)).toBeInTheDocument()
+    expect(within(ligne).getByTestId(`calx-charge-${code}-2`)).toBeInTheDocument()
+    expect(erreurs.mock.calls.some((a) => String(a[0]).includes('same key'))).toBe(false)
+    erreurs.mockRestore()
   })
 
   it('ACAL1646 — une charge ignorée par le serveur est nommée en mots : « Voiture électrique : ignorée — <motif> », sans le code', async () => {

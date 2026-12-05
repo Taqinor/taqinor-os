@@ -7,7 +7,7 @@ import { RAISON_LECTURE_SEULE, lireConflit } from './conflitEcriture'
 import { messageRefus } from './commun/refusServeur'
 import { demarrerCapteurs, lireInclinaison, lireVisee, arreter as arreterCapteurs } from './capteursTelephone'
 import { enregistrerPentePan } from './atelier/coque/etapes/EtapeToit.helpers'
-import { mesuresDeVisite, panParDefaut, penteRetenue, pourcentageDepuisPente, saisieDuPan, sourceDePente, suggestionsEnAttente, zonesDuDocument } from './SaisiePente.helpers'
+import { LIBELLE_SOURCE, mesuresDeVisite, panParDefaut, penteRetenue, pourcentageDepuisPente, saisieDuPan, sourceDePente, suggestionsEnAttente, zonesDuDocument } from './SaisiePente.helpers'
 
 /* ============================================================================
    CAL58 — LA PENTE : en degrés, en pourcentage, OU PAR COTES.
@@ -35,12 +35,6 @@ import { mesuresDeVisite, panParDefaut, penteRetenue, pourcentageDepuisPente, sa
 // ACAL535 — la source d'une suggestion lue sur le relief déposé (celle du serveur,
 // contrat calepinage_suggestion_pente.json › relief › source).
 const SOURCE_RELIEF = "relief fourni par l'installateur"
-
-const LIBELLE_SOURCE = {
-  degres: 'saisie en degrés',
-  pourcentage: 'convertie depuis un pourcentage de pente',
-  cotes: 'mesurée aux cotes (portée et hauteur de faîtage)',
-}
 
 /** Affichage au dixième — l'AFFICHAGE seulement : la valeur reste exacte. */
 function auDixieme(valeur) {

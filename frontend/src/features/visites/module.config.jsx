@@ -1,5 +1,5 @@
 import { createElement, lazy } from 'react'
-import { ClipboardCheck, CalendarCheck, CalendarPlus, ListChecks, Microscope } from 'lucide-react'
+import { ClipboardCheck, CalendarCheck, CalendarPlus, ListChecks, Microscope, BarChart3 } from 'lucide-react'
 import { appGlyph } from '../../lib/apps/appGlyph'
 
 /* ============================================================================
@@ -30,6 +30,7 @@ const VisiteWizardPage = lazy(() => import('../../pages/visites/VisiteWizardPage
 const VisiteBureauEtudesPage = lazy(() => import('../../pages/visites/VisiteBureauEtudesPage'))
 const PlanifierVisitePage = lazy(() => import('../../pages/visites/PlanifierVisitePage'))
 const CalageToitPage = lazy(() => import('../../pages/visites/CalageToitPage'))
+const TableauDeBordVisitesPage = lazy(() => import('../../pages/visites/TableauDeBordVisitesPage'))
 
 const navIcon = (Comp) => createElement(Comp, { size: 17, strokeWidth: 1.75, 'aria-hidden': 'true' })
 
@@ -76,12 +77,21 @@ const config = {
         roles: ROLES_VALIDER,
         perm: 'visites_valider',
       },
+      {
+        // AVIS70 — tableau de bord du responsable (délais, charge, premier coup).
+        to: '/visites/tableau-de-bord',
+        label: 'Tableau de bord',
+        icon: navIcon(BarChart3),
+        roles: ROLES_VALIDER,
+        perm: 'visites_valider',
+      },
     ],
   },
   titles: [
     ['/visites/toutes', 'Visites — Toutes les visites'],
     ['/visites/planifier', 'Visites — Planifier une visite'],
     ['/visites/revue', 'Visites — Revue technique'],
+    ['/visites/tableau-de-bord', 'Visites — Tableau de bord'],
     ['/visites/', 'Visites — Visite terrain'],
     ['/visites', 'Visites — Ma journée'],
   ],
@@ -92,6 +102,8 @@ const config = {
     { path: '/visites/toutes', component: VisitesListPage, roles: ROLES_VALIDER, perm: 'visites_valider' },
     { path: '/visites/planifier', component: PlanifierVisitePage, roles: ROLES_VALIDER, perm: 'visites_valider' },
     { path: '/visites/revue', component: VisiteBureauEtudesPage, roles: ROLES_VALIDER, perm: 'visites_valider' },
+    // AVIS70 — lecture seule, vue d'ÉQUIPE : même porte que la revue.
+    { path: '/visites/tableau-de-bord', component: TableauDeBordVisitesPage, roles: ROLES_VALIDER, perm: 'visites_valider' },
     // Wizard d'une visite : atteint depuis « Ma journée »/la liste/la fiche
     // lead, jamais depuis la nav (route dynamique, hors garde « zéro route
     // orpheline », comme `/crm/leads/:id`).

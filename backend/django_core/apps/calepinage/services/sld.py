@@ -702,11 +702,12 @@ def _lignes_d_affectation(conception, donnees):
 def _couleurs_des_chaines(conception, donnees):
     """ACAL1337 — ``(('Chaîne N', couleur), …)`` lus sur l'affectation SERVIE (manuelle
     comprise) : la couleur est celle de la carte et du plan de câblage, liée au NUMÉRO de la chaîne,
-    jamais une copie."""
+    jamais une copie. Ordre : le NUMÉRO de la chaîne, jamais celui de la première ligne servie."""
     vues = {}
     for ligne in _lignes_d_affectation(conception, donnees):
         vues.setdefault(ligne.get('chaine'), ligne.get('couleur_chaine'))
-    return tuple(('Chaîne %d' % numero, couleur) for numero, couleur in vues.items() if numero is not None)
+    return tuple(('Chaîne %d' % numero, couleur) for numero, couleur in sorted(
+        (n, c) for n, c in vues.items() if n is not None))
 
 
 def _chaines_de_l_affectation(conception, donnees):

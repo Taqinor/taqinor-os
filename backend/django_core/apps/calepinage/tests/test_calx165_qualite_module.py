@@ -76,7 +76,7 @@ class ToleranceAbsenteTest(unittest.TestCase):
 
     def test_le_motif_nomme_le_champ_de_fiche(self):
         etape = cascade(contexte_avec())
-        self.assertIn('FicheTechnique.tolerance_pmax_min_pct',
+        self.assertIn('fiche_module.tolerance_pmax_min_pct',
                       etape['motif_omission'])
 
     def test_le_motif_nomme_le_produit(self):
@@ -99,7 +99,7 @@ class ToleranceAbsenteTest(unittest.TestCase):
             self.assertEqual((etape['entree']['tolerance_min_pct'],
                               etape['entree']['tolerance_max_pct']), (0.0, 3.0))
             self.assertEqual(etape['entree']['champ_manquant'],
-                             'FicheTechnique.tolerance_pmax_min_pct')
+                             'fiche_module.tolerance_pmax_min_pct')
             self.assertIn('supposé', etape['entree']['mention'])
             self.assertIn('0 % à +3 %', etape['entree']['mention'])
             self.assertIn('Module PV 550 Wc', etape['entree']['mention'])
@@ -114,12 +114,12 @@ class ToleranceAbsenteTest(unittest.TestCase):
         for contexte in (contexte_avec(regle='aucune'),
                          contexte_avec(regle='quart_pvsyst', source=None)):
             etape = cascade(contexte)
-            self.assertIn('FicheTechnique.tolerance_pmax_min_pct',
+            self.assertIn('fiche_module.tolerance_pmax_min_pct',
                           etape['motif_omission'])
 
     def test_elle_se_tait_meme_sans_regle_saisie(self):
         etape = cascade(contexte_avec())
-        self.assertIn('FicheTechnique.tolerance_pmax_min_pct',
+        self.assertIn('fiche_module.tolerance_pmax_min_pct',
                       etape['motif_omission'])
 
     def test_aucun_chiffre_n_est_publie(self):
@@ -230,12 +230,12 @@ class AutresReglesTest(unittest.TestCase):
 
     def test_la_moyenne_exige_les_deux_bornes(self):
         etape = cascade(contexte_avec(minimum=-3, regle='moyenne'))
-        self.assertIn('FicheTechnique.tolerance_pmax_max_pct',
+        self.assertIn('fiche_module.tolerance_pmax_max_pct',
                       etape['motif_omission'])
 
     def test_le_quart_exige_les_deux_bornes(self):
         etape = cascade(contexte_avec(minimum=0, regle='quart_pvsyst'))
-        self.assertIn('FicheTechnique.tolerance_pmax_max_pct',
+        self.assertIn('fiche_module.tolerance_pmax_max_pct',
                       etape['motif_omission'])
 
     def test_la_regle_est_lue_sans_tenir_compte_de_la_casse(self):

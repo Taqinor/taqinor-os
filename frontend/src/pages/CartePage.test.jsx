@@ -70,6 +70,15 @@ describe('CartePage (VX32 — design system)', () => {
     expect(leadToggle).toHaveAttribute('aria-pressed', 'false')
   })
 
+  it('AVIS19 — le calque « Visites terrain » est une pastille activable', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    const calque = await screen.findByRole('button', { name: /Visites terrain/ })
+    expect(calque).toHaveAttribute('aria-pressed', 'true')
+    await user.click(calque)
+    expect(calque).toHaveAttribute('aria-pressed', 'false')
+  })
+
   it('le filtre de statut est un combobox Radix (pas un <select> natif)', async () => {
     renderPage()
     const combo = await screen.findByRole('combobox', { name: 'Filtrer par statut' })

@@ -42,6 +42,8 @@ function chargesIgnorees(avertissements) {
   })
 }
 
+const rangDuType = (liste, i) => liste.slice(0, i + 1).filter((x) => x.code === liste[i].code).length
+
 export default function ChargesAjoutees({ consommation }) {
   const charges = Array.isArray(consommation?.charges) ? consommation.charges : []
   const ignorees = chargesIgnorees(consommation?.avertissements)
@@ -63,8 +65,10 @@ export default function ChargesAjoutees({ consommation }) {
           </p>
         )}
         <ul className="mt-1 list-disc pl-5">
-          {charges.map((c) => (
-            <li key={c.code} data-testid={`calx-charge-${c.code}`}>
+          {charges.map((c, i) => (
+            // Deux charges du même type ont le même `code` : la 1re garde `calx-charge-<code>`, les suivantes `-<rang>`.
+            <li key={`${c.code}-${i}`} data-testid={rangDuType(charges, i) === 1
+              ? `calx-charge-${c.code}` : `calx-charge-${c.code}-${rangDuType(charges, i)}`}>
               <span>{c.libelle}</span>
               {nombre(c.kwh_an) && <span className="tabular-nums">{` — ${formatNumber(c.kwh_an, { decimals: 0 })} kWh/an`}</span>}
               {c.methode && <span>{` · ${String(c.methode).replace(/_/g, ' ')}`}</span>}

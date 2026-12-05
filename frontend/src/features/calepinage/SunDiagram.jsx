@@ -58,15 +58,16 @@ const LARGEUR = 640
 const HAUTEUR = 260
 const MARGE_G = 40
 const MARGE_B = 24
+const MARGE_H = 14 // le libellé « 90° » (police 12, ligne de base à yDe(90) + 4) ne sort plus du cadre
 const POLICE = 12 // ACAL1444 — unités du viewBox = px rendus dès que la largeur est mesurée
 const GRADUATIONS = [0, 30, 60, 90]
 
 /** ACAL1444 — le repère à la taille RENDUE : un viewBox fixe de 640 réduit à ≈ 270 px
  *  rendait les libellés à 5-6 px et le diagramme à 109 px de haut. */
 function repere(largeur, hauteur) {
-  const hautUtile = hauteur - MARGE_B - 10
+  const hautUtile = hauteur - MARGE_B - 10 - MARGE_H // le bas (yDe(0)) ne bouge pas
   const xDe = (azimuthDeg) => MARGE_G + (azimuthDeg / 360) * (largeur - MARGE_G - 10)
-  const yDe = (elevationDeg) => hautUtile - (Math.max(0, Math.min(90, elevationDeg)) / 90) * hautUtile
+  const yDe = (elevationDeg) => MARGE_H + hautUtile - (Math.max(0, Math.min(90, elevationDeg)) / 90) * hautUtile
   return { largeur, hauteur, xDe, yDe }
 }
 

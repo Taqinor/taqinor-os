@@ -18,7 +18,7 @@ vi.mock('../../../api/calepinageApi', () => ({
 }))
 
 const { default: CourseSoleil } = await import('../CourseSoleil')
-const { azimutHauteur, obstructionsDesObstacles, centroideDuContour } = await import('../obstructionMath')
+const { azimutHauteur, obstructionsDesObstacles, obstructionsDeLEnvironnement, centroideDuContour } = await import('../obstructionMath')
 
 beforeEach(() => { vi.clearAllMocks() })
 afterEach(() => { cleanup() })
@@ -30,6 +30,14 @@ const rendre = (props = {}) => render(
 /* ── 1. La géométrie pure des obstructions ──────────────────────────────── */
 
 describe('CAL96 — obstructionMath (moteur pur)', () => {
+  it('obstructionsDeLEnvironnement : chaque objet sans nom porte son vrai type (jamais « Bâtiment » pour un poteau)', () => {
+    const origine = { lng: -7.6, lat: 33.6 }
+    const objet = (kind) => ({ kind, centerLng: -7.598, centerLat: 33.6, heightM: 30 })
+    const noms = ['poteau', 'arbre', 'batiment', 'ligne'].map((k) => obstructionsDeLEnvironnement(origine, [objet(k)], 3)[0].label)
+    expect(noms).toEqual(['Poteau', 'Arbre', 'Bâtiment voisin', 'Haie ou mur'])
+    expect(obstructionsDeLEnvironnement(origine, [{ ...objet('poteau'), label: 'Mât 1' }], 3)[0].label).toBe('Mât 1')
+  })
+
   it('azimutHauteur : un point plein Est donne un azimut ≈ 90°', () => {
     // ~1 km à l'est, à la même latitude.
     const pos = azimutHauteur(-7.6, 33.5, -7.6 + 0.01, 33.5, 10)
@@ -81,6 +89,18 @@ describe('CAL96 — l’écran', () => {
     await screen.findByTestId('cal-course-soleil')
     expect(screen.getByTestId('cal-sundiagram')).toBeInTheDocument()
     expect(screen.getByText(/Latitude du site inconnue/)).toBeInTheDocument()
+  })
+
+  it('la graduation « 90° » garde une marge au-dessus : son texte n’est pas rogné par le haut du cadre', async () => {
+    layout.mockResolvedValue(reponseLayoutSite([ZONE]))
+    rendre()
+    await screen.findByTestId('cal-course-soleil')
+    const g90 = screen.getByTestId('cal-sundiagram').querySelectorAll('text')
+    const t90 = [...g90].find((t) => t.textContent === '90°')
+    const t0 = [...g90].find((t) => t.textContent === '0°')
+    // la ligne de base du « 90° » laisse la hauteur d'une police au-dessus d'elle
+    expect(Number(t90.getAttribute('y')) - Number(t90.getAttribute('font-size'))).toBeGreaterThanOrEqual(0)
+    expect(Number(t0.getAttribute('y'))).toBeGreaterThan(Number(t90.getAttribute('y')))
   })
 
   it('avec repère GPS, la course est tracée et les obstructions apparaissent', async () => {

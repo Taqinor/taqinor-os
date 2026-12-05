@@ -83,6 +83,18 @@ describe('ACAL1918 — pas de ligne en double ; le nombre voulu plafonne chaque 
   });
 });
 
+describe('ACAL1514 — le kWc du tableau suit la puissance du module choisi', () => {
+  it('sans puissance : 720 W comme avant ; avec 710 W : kWc = posés × 0,71, mêmes nombres posés', () => {
+    const base = balayage({ neededPanelsPose: 20 });
+    const choisi = balayage({ neededPanelsPose: 20, moduleWatt: 710 });
+    expect(empreinte(balayage({ neededPanelsPose: 20, moduleWatt: 0 }))).toBe(empreinte(base));
+    const r = choisi.winner;
+    expect(r.kwc).toBeCloseTo((r.placedCount * 710) / 1000, 9);
+    expect(base.winner.kwc).toBeCloseTo((base.winner.placedCount * 720) / 1000, 9);
+    expect(choisi.rows.map((x) => x.placedCount)).toEqual(base.rows.map((x) => x.placedCount));
+  });
+});
+
 describe('CALX114 — sans cible saisie, le balayage ne bouge PAS', () => {
   it('le gagnant est celui de la chaîne historique', () => {
     const res = balayage();

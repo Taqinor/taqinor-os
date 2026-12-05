@@ -407,11 +407,11 @@ class SynthesePublicationTest(unittest.TestCase):
         from apps.calepinage.services.synthese_publication import (
             synthese_de_publication,
         )
-        from apps.calepinage.views import electrique as vue
+        from apps.calepinage.services.pret_a_envoyer import points_a_regler
         publication = self._publication('a_completer', 11, STATUT_NON_VERIFIABLE, 3)
         lu = {'nombre_a_regler': 2, 'nombre_bloquants': 1}
         with mock.patch('apps.calepinage.services.pret_a_envoyer.agreger', return_value=lu):
-            rail = vue._points_du_rail(object(), publication)
+            rail = points_a_regler(object(), publication)
         self.assertEqual(rail, 3)
         servie = synthese_de_publication(publication, rail)
         self.assertEqual(servie['titre'], 'À compléter : 3 points')
@@ -421,9 +421,9 @@ class SynthesePublicationTest(unittest.TestCase):
         # Sans compte du rail, le compte des motifs reste servi tel quel.
         self.assertEqual(synthese_de_publication(publication)['titre'],
                          'À compléter : 11 points')
-        # Dossier non « à compléter » : rien à compter.
+        # Dossier non « à compléter » : le compte de la publication, tel quel (le rail n'est pas lu).
         pret = self._publication('pret', 0, STATUT_OK, 0)
-        self.assertIsNone(vue._points_du_rail(object(), pret))
+        self.assertEqual(points_a_regler(object(), pret), 0)
 
     def test_singulier(self):
         servie = self._synthese('a_completer', 1, STATUT_MOTIF_OMIS, 1)

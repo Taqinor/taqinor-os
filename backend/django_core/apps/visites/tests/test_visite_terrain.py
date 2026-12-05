@@ -35,6 +35,7 @@ from rest_framework_simplejwt.tokens import AccessToken
 
 from apps.crm.models import Client, Lead, LeadActivity
 from apps.records.models import Attachment
+from apps.visites import selectors
 from apps.visites.models import VisiteMedia, VisiteTerrain
 from apps.roles.models import Role
 from apps.ventes.models import Devis, LigneDevis
@@ -1404,6 +1405,7 @@ class SchemaVisitesPublieTests(SimpleTestCase):
         self.assertEqual(
             set(entete['properties']),
             {'id', 'lead', 'commercial', 'statut', 'date_prevue',
+             'heure_debut', 'duree_minutes',
              'date_realisee', 'notes', 'retour_terrain'})
 
     def test_la_qualification_publie_un_corps_obligatoire(self):
@@ -1424,3 +1426,638 @@ class SchemaVisitesPublieTests(SimpleTestCase):
             'application/json']['schema'])
         self.assertEqual(corps['properties']['motif']['pattern'],
                          MOTIF_NON_BLANC_SANS_NUL)
+
+
+class CreneauVisiteTests(VisiteTerrainBase):
+    """AVIS1 (D-VIS-1) — heure de début + durée, durée par défaut du gabarit."""
+
+    def _demain(self):
+        return (timezone.localdate() + datetime.timedelta(days=1)).isoformat()
+
+    def test_creation_avec_heure_et_duree_par_defaut_du_gabarit(self):
+        from apps.visites import services
+
+        self.assertEqual(services.DUREE_PAR_DEFAUT_MIN,
+                         {'toiture': 60, 'point_eau': 90, 'ci': 120})
+        resp = self.api.post(
+            '/api/django/visites/visites/',
+            {'lead': self.lead.id, 'date_prevue': self._demain(),
+             'heure_debut': '09:30'}, format='json')
+        self.assertEqual(resp.status_code, 201, resp.data)
+        visite = VisiteTerrain.objects.get(pk=resp.data['id'])
+        self.assertEqual(visite.heure_debut, datetime.time(9, 30))
+        self.assertEqual(visite.duree_minutes,
+                         services.DUREE_PAR_DEFAUT_MIN[visite.gabarit])
+
+    def test_duree_du_corps_prime_et_patch_les_accepte(self):
+        resp = self.api.post(
+            '/api/django/visites/visites/',
+            {'lead': self.lead.id, 'date_prevue': self._demain(),
+             'heure_debut': '14:00', 'duree_minutes': 45}, format='json')
+        self.assertEqual(resp.status_code, 201, resp.data)
+        visite = VisiteTerrain.objects.get(pk=resp.data['id'])
+        self.assertEqual(visite.duree_minutes, 45)
+        patch = self.api.patch(
+            f'/api/django/visites/visites/{visite.id}/',
+            {'heure_debut': '10:15', 'duree_minutes': 75}, format='json')
+        self.assertEqual(patch.status_code, 200, patch.data)
+        visite.refresh_from_db()
+        self.assertEqual((visite.heure_debut, visite.duree_minutes),
+                         (datetime.time(10, 15), 75))
+
+    def test_sans_heure_reste_null_et_duree_hors_bornes_refusee(self):
+        resp = self.api.post('/api/django/visites/visites/',
+                             {'lead': self.lead.id}, format='json')
+        self.assertEqual(resp.status_code, 201, resp.data)
+        self.assertIsNone(VisiteTerrain.objects.get(
+            pk=resp.data['id']).heure_debut)
+        for mauvaise in (0, 601):
+            refus = self.api.post(
+                '/api/django/visites/visites/',
+                {'lead': self.lead.id, 'duree_minutes': mauvaise},
+                format='json')
+            self.assertEqual(refus.status_code, 400, refus.data)
+            self.assertIn('duree_minutes', refus.data)
+
+
+class ContexteCreneauLiensTests(VisiteTerrainBase):
+    """AVIS2 — l'agrégat sert créneau, fin prévue, liens et complétude chiffrée."""
+
+    #: la fixture devis de ``PanneauClientDevisTests`` (client + devis envoyé).
+    _devis = PanneauClientDevisTests._devis
+
+    def _visite_creneau(self, **champs):
+        return VisiteTerrain.objects.create(
+            company=self.company, lead=self.lead, commercial=self.commercial,
+            **champs)
+
+    def test_creneau_et_fin_prevue_fuseau_casablanca(self):
+        visite = self._visite_creneau(
+            date_prevue=datetime.date(2026, 12, 10),
+            heure_debut=datetime.time(9, 30), duree_minutes=60)
+        detail = self.api.get(f'/api/django/visites/visites/{visite.id}/')
+        self.assertEqual(detail.status_code, 200, detail.data)
+        self.assertEqual(detail.data['heure_debut'], '09:30')
+        self.assertEqual(detail.data['duree_minutes'], 60)
+        self.assertEqual(detail.data['fin_prevue'],
+                         '2026-12-10T10:30:00+00:00')
+
+    def test_sans_heure_ou_sans_duree_pas_de_fin_prevue(self):
+        sans_heure = self._visite_creneau(
+            date_prevue=datetime.date(2026, 12, 10), duree_minutes=60)
+        sans_duree = self._visite_creneau(
+            date_prevue=datetime.date(2026, 12, 10),
+            heure_debut=datetime.time(9, 0))
+        for visite in (sans_heure, sans_duree):
+            detail = self.api.get(
+                f'/api/django/visites/visites/{visite.id}/')
+            self.assertIsNone(detail.data['fin_prevue'])
+        self.assertIsNone(self.api.get(
+            f'/api/django/visites/visites/{sans_heure.id}/'
+        ).data['heure_debut'])
+
+    def test_liens_lead_client_devis_sans_montant(self):
+        devis = self._devis()
+        visite = self._visite_creneau()
+        liens = self.api.get(
+            f'/api/django/visites/visites/{visite.id}/').data['liens']
+        self.assertEqual(liens['lead'],
+                         {'id': self.lead.id, 'nom': 'Karim Bennani'})
+        self.assertEqual(liens['client']['id'], self.lead.client_id)
+        self.assertIsNone(liens['chantier'])
+        self.assertEqual(liens['devis'], [{
+            'id': devis.id, 'reference': devis.reference,
+            'statut': Devis.Statut.ENVOYE}])
+
+    def test_liens_sans_client_ni_devis(self):
+        visite = self._visite_creneau()
+        liens = self.api.get(
+            f'/api/django/visites/visites/{visite.id}/').data['liens']
+        self.assertIsNone(liens['client'])
+        self.assertIsNone(liens['chantier'])
+        self.assertEqual(liens['devis'], [])
+
+    def test_completude_chiffree_suit_la_regle_des_manquants(self):
+        visite = self._visite_creneau()
+        completude = self.api.get(
+            f'/api/django/visites/visites/{visite.id}/').data['completude']
+        manquants = len(completude['manquants'])
+        self.assertGreater(manquants, 0)
+        self.assertEqual(completude['faits'],
+                         completude['total'] - manquants)
+        self.assertEqual(
+            completude['pourcent'],
+            round(100 * completude['faits'] / completude['total']))
+        self.assertFalse(completude['complet'])
+
+    def test_completude_complete_vaut_100(self):
+        visite_id = self.creer_visite()
+        self.remplir(visite_id)
+        completude = self.api.get(
+            f'/api/django/visites/visites/{visite_id}/').data['completude']
+        self.assertTrue(completude['complet'])
+        self.assertEqual(completude['pourcent'], 100)
+        self.assertEqual(completude['faits'], completude['total'])
+
+
+class ResumeVisitesTests(VisiteTerrainBase):
+    """AVIS3 — forme courte « résumé de visite » + filtres lead/client/chantier."""
+
+    URL = '/api/django/visites/visites/resume/'
+
+    def _v(self, lead=None, **champs):
+        champs.setdefault('commercial', self.commercial)
+        return VisiteTerrain.objects.create(
+            company=self.company, lead=lead or self.lead, **champs)
+
+    def test_lignes_triees_par_date_decroissante_sans_date_en_dernier(self):
+        ancienne = self._v(date_prevue=datetime.date(2026, 12, 1))
+        sans_date = self._v()
+        recente = self._v(date_prevue=datetime.date(2026, 12, 12),
+                          heure_debut=datetime.time(9, 30), duree_minutes=60)
+        resp = self.api.get(self.URL, {'lead': self.lead.id})
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertEqual([ligne['id'] for ligne in resp.data['results']],
+                         [recente.id, ancienne.id, sans_date.id])
+        self.assertEqual(resp.data['count'], 3)
+        ligne = resp.data['results'][0]
+        modele = json.loads((Path(__file__).resolve().parents[1]
+                             / 'contract_samples' / 'visite_resume.json'
+                             ).read_text(encoding='utf-8')
+                            )['exemple']['results'][0]
+        self.assertEqual(sorted(ligne), sorted(modele))
+        self.assertEqual(ligne['statut_libelle'], 'Brouillon')
+        self.assertEqual(ligne['heure_debut'], '09:30')
+        self.assertEqual(ligne['technicien']['id'], self.commercial.id)
+        self.assertEqual(ligne['url'], f'/visites/{recente.id}')
+        self.assertEqual(ligne['photos_count'], 0)
+        self.assertIsNone(ligne['validee_le'])
+
+    def test_filtre_client_et_chantier(self):
+        client = Client.objects.create(
+            company=self.company, nom='Client Resume',
+            email='resume@example.com', telephone='+212600000009')
+        lead_client = Lead.objects.create(
+            company=self.company, nom='Du client', client=client)
+        du_client = self._v(lead=lead_client)
+        self._v()  # un lead sans client : jamais retourné
+        resp = self.api.get(self.URL, {'client': client.id})
+        self.assertEqual([ligne['id'] for ligne in resp.data['results']],
+                         [du_client.id])
+        from apps.installations.models import Installation
+
+        chantier = Installation.objects.create(
+            company=self.company, reference='CHT-AVIS3-1', client=client)
+        resp = self.api.get(self.URL, {'installation': chantier.id})
+        self.assertEqual([ligne['id'] for ligne in resp.data['results']],
+                         [du_client.id])
+        self.assertEqual(self.api.get(
+            self.URL, {'installation': 999999}).data['results'], [])
+
+    def test_portee_commercial_et_societe(self):
+        autre_commercial = make_user(self.company, 'avis3-autre', TERRAIN)
+        mienne = self._v()
+        self._v(commercial=autre_commercial)
+        VisiteTerrain.objects.create(
+            company=self.autre, lead=self.lead_etranger)
+        resp = self.api.get(self.URL)
+        self.assertEqual([ligne['id'] for ligne in resp.data['results']],
+                         [mienne.id])
+        bureau = auth(self.bureau).get(self.URL)
+        self.assertEqual(bureau.data['count'], 2)
+        etranger = auth(self.etranger).get(self.URL)
+        self.assertEqual(etranger.data['count'], 1)
+
+    def test_entier_invalide_refuse_400(self):
+        resp = self.api.get(self.URL, {'client': 'abc'})
+        self.assertEqual(resp.status_code, 400, resp.data)
+        self.assertIn('client', resp.data)
+
+
+class CalendrierVisitesTests(VisiteTerrainBase):
+    """AVIS4 — ``visites_pour_calendrier`` : fenêtre, journée entière, portée."""
+
+    DEBUT, FIN = datetime.date(2026, 12, 8), datetime.date(2026, 12, 14)
+
+    def _v(self, lead=None, **champs):
+        champs.setdefault('commercial', self.commercial)
+        return VisiteTerrain.objects.create(
+            company=self.company, lead=lead or self.lead, **champs)
+
+    def test_entree_avec_heure_et_journee_entiere(self):
+        avec_heure = self._v(date_prevue=datetime.date(2026, 12, 10),
+                             heure_debut=datetime.time(9, 30),
+                             duree_minutes=60)
+        sans_heure = self._v(date_prevue=datetime.date(2026, 12, 11))
+        entrees = selectors.visites_pour_calendrier(
+            self.company, self.DEBUT, self.FIN, self.commercial)
+        self.assertEqual([e['id'] for e in entrees],
+                         [avec_heure.id, sans_heure.id])
+        premiere, seconde = entrees
+        self.assertEqual(premiere['type'], 'visite')
+        self.assertEqual(premiere['debut'], '2026-12-10T09:30:00+00:00')
+        self.assertEqual(premiere['fin'], '2026-12-10T10:30:00+00:00')
+        self.assertFalse(premiere['journee_entiere'])
+        self.assertEqual(premiere['titre'], 'Visite — Karim Bennani')
+        self.assertEqual(premiere['technicien']['id'], self.commercial.id)
+        self.assertEqual(premiere['url'], f'/visites/{avec_heure.id}')
+        self.assertTrue(seconde['journee_entiere'])
+        self.assertEqual((seconde['debut'], seconde['fin']),
+                         ('2026-12-11', '2026-12-11'))
+        modele = json.loads((Path(__file__).resolve().parents[1]
+                             / 'contract_samples' / 'calendrier_visite.json'
+                             ).read_text(encoding='utf-8'))
+        self.assertEqual(sorted(premiere), sorted(modele['exemple']))
+        self.assertEqual(sorted(seconde),
+                         sorted(modele['exemple_journee_entiere']))
+
+    def test_duree_absente_prend_celle_du_gabarit(self):
+        self._v(date_prevue=datetime.date(2026, 12, 10),
+                heure_debut=datetime.time(14, 0), gabarit='point_eau')
+        entree = selectors.visites_pour_calendrier(
+            self.company, self.DEBUT, self.FIN, self.commercial)[0]
+        self.assertEqual(entree['fin'], '2026-12-10T15:30:00+00:00')
+
+    def test_annulee_sans_date_et_hors_fenetre_exclues(self):
+        self._v(date_prevue=datetime.date(2026, 12, 10),
+                statut=VisiteTerrain.Statut.ANNULEE)
+        self._v()
+        self._v(date_prevue=datetime.date(2026, 12, 20))
+        dans = self._v(date_prevue=self.FIN)
+        entrees = selectors.visites_pour_calendrier(
+            self.company, self.DEBUT, self.FIN, self.commercial)
+        self.assertEqual([e['id'] for e in entrees], [dans.id])
+
+    def test_portee_et_societe(self):
+        autre_commercial = make_user(self.company, 'avis4-autre', TERRAIN)
+        mienne = self._v(date_prevue=datetime.date(2026, 12, 10))
+        self._v(date_prevue=datetime.date(2026, 12, 10),
+                commercial=autre_commercial)
+        VisiteTerrain.objects.create(
+            company=self.autre, lead=self.lead_etranger,
+            date_prevue=datetime.date(2026, 12, 10))
+        entrees = selectors.visites_pour_calendrier(
+            self.company, self.DEBUT, self.FIN, self.commercial)
+        self.assertEqual([e['id'] for e in entrees], [mienne.id])
+        bureau = selectors.visites_pour_calendrier(
+            self.company, self.DEBUT, self.FIN, self.bureau)
+        self.assertEqual(len(bureau), 2)
+
+
+class SignatureClientTests(VisiteTerrainBase):
+    """AVIS29 (D-VIS-4) — signature facultative du client, servie dans
+    l'agrégat ; réservée à l'assigné, refusée sur une visite gelée."""
+
+    def _url(self, visite_id):
+        return f'/api/django/visites/visites/{visite_id}/signature/'
+
+    def _data_url(self, octets=PNG):
+        import base64
+        return 'data:image/png;base64,' + base64.b64encode(octets).decode()
+
+    def test_sans_signature_la_cle_vaut_null(self):
+        visite_id = self.creer_visite()
+        resp = self.api.get(f'/api/django/visites/visites/{visite_id}/')
+        self.assertIsNone(resp.data['signature'])
+
+    def test_signature_data_url_rend_l_agregat(self):
+        visite_id = self.creer_visite()
+        resp = self.api.post(self._url(visite_id), {
+            'nom': '  Karim Bennani ', 'data_url': self._data_url()},
+            format='json')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertIn('checklist', resp.data)  # PACT10 : l'agrégat complet
+        signature = resp.data['signature']
+        self.assertEqual(signature['nom'], 'Karim Bennani')
+        self.assertIsNotNone(signature['signee_le'])
+        self.assertEqual(
+            signature['url'],
+            f'/api/django/visites/visites/{visite_id}/signature-image/')
+        visite = VisiteTerrain.objects.get(pk=visite_id)
+        self.assertTrue(visite.signature_client_key)
+        self.assertEqual(visite.signature_nom, 'Karim Bennani')
+        self.assertIsNotNone(visite.signee_le)
+        image = self.api.get(signature['url'])
+        self.assertEqual(image.status_code, 200)
+        self.assertEqual(image['Content-Type'], 'image/png')
+        self.assertTrue(image.content.startswith(b'\x89PNG'))
+
+    def test_signature_multipart_et_remplacement(self):
+        visite_id = self.creer_visite()
+        self.api.post(self._url(visite_id), {
+            'nom': 'Premier', 'data_url': self._data_url()}, format='json')
+        premiere = VisiteTerrain.objects.get(pk=visite_id).signature_client_key
+        upload = SimpleUploadedFile('sig.png', PNG, content_type='image/png')
+        resp = self.api.post(self._url(visite_id), {
+            'nom': 'Second', 'fichier': upload}, format='multipart')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        visite = VisiteTerrain.objects.get(pk=visite_id)
+        self.assertEqual(visite.signature_nom, 'Second')
+        self.assertNotEqual(visite.signature_client_key, premiere)
+
+    def test_refus_nommant_le_champ(self):
+        visite_id = self.creer_visite()
+        cas = [
+            ({'nom': '', 'data_url': self._data_url()}, 'nom'),
+            ({'nom': 'K'}, 'fichier'),
+            ({'nom': 'K', 'data_url': 'data:image/jpeg;base64,AAAA'},
+             'fichier'),
+            ({'nom': 'K', 'data_url': self._data_url(b'GIF89a' + b'0' * 20)},
+             'fichier'),
+            ({'nom': 'K', 'data_url': self._data_url(
+                PNG + b'\x00' * (512 * 1024))}, 'fichier'),
+        ]
+        for corps, champ in cas:
+            with self.subTest(champ=champ, corps=str(corps)[:60]):
+                resp = self.api.post(self._url(visite_id), corps,
+                                     format='json')
+                self.assertEqual(resp.status_code, 400, resp.data)
+                self.assertIn(champ, resp.data['erreurs'])
+        self.assertIsNone(VisiteTerrain.objects.get(pk=visite_id).signee_le)
+
+    def test_reservee_a_l_assigne_et_refusee_si_gelee(self):
+        visite_id = self.creer_visite()
+        corps = {'nom': 'K', 'data_url': self._data_url()}
+        resp = auth(self.bureau).post(self._url(visite_id), corps,
+                                      format='json')
+        self.assertEqual(resp.status_code, 403)
+        self.assertIn('commercial', resp.data['erreurs'])
+        VisiteTerrain.objects.filter(pk=visite_id).update(
+            statut=VisiteTerrain.Statut.VALIDEE)
+        resp = self.api.post(self._url(visite_id), corps, format='json')
+        self.assertEqual(resp.status_code, 409)
+        self.assertIn('statut', resp.data['erreurs'])
+
+    def test_image_absente_409_et_autre_societe_404(self):
+        visite_id = self.creer_visite()
+        resp = self.api.get(
+            f'/api/django/visites/visites/{visite_id}/signature-image/')
+        self.assertEqual(resp.status_code, 409)
+        resp = auth(self.etranger).post(self._url(visite_id), {
+            'nom': 'K', 'data_url': self._data_url()}, format='json')
+        self.assertEqual(resp.status_code, 404)
+
+
+class ConflitCreneauTests(VisiteTerrainBase):
+    """AVIS6 — la planification signale les visites du même technicien qui
+    chevauchent le créneau : un avertissement (201), jamais un refus."""
+
+    URL = '/api/django/visites/visites/'
+
+    def setUp(self):
+        super().setUp()
+        import zoneinfo
+
+        self.tz = zoneinfo.ZoneInfo('Africa/Casablanca')
+        self.jour = timezone.localdate() + datetime.timedelta(days=2)
+        self.lead2 = Lead.objects.create(company=self.company, nom='Alaoui')
+        premiere = self.api.post(self.URL, {
+            'lead': self.lead.id, 'date_prevue': self.jour.isoformat(),
+            'heure_debut': '09:30'}, format='json')
+        self.assertEqual(premiere.status_code, 201, premiere.data)
+        self.premiere_id = premiere.data['id']
+
+    def _planifier(self, heure, api=None):
+        resp = (api or self.api).post(self.URL, {
+            'lead': self.lead2.id, 'date_prevue': self.jour.isoformat(),
+            'heure_debut': heure}, format='json')
+        self.assertEqual(resp.status_code, 201, resp.data)
+        return resp
+
+    def _iso(self, heure, minute):
+        return datetime.datetime.combine(
+            self.jour, datetime.time(heure, minute), tzinfo=self.tz).isoformat()
+
+    def test_chevauchement_signale_sans_refus(self):
+        resp = self._planifier('10:00')
+        self.assertEqual(resp.data['conflits'], [{
+            'id': self.premiere_id, 'debut': self._iso(9, 30),
+            'fin': self._iso(10, 30), 'lead_nom': 'Karim Bennani'}])
+        self.assertTrue(VisiteTerrain.objects.filter(pk=resp.data['id']).exists())
+
+    def test_creneau_contigu_sans_conflit(self):
+        self.assertEqual(self._planifier('10:30').data['conflits'], [])
+
+    def test_autre_technicien_sans_conflit(self):
+        self.assertEqual(
+            self._planifier('10:00', api=auth(self.bureau)).data['conflits'], [])
+
+    def test_visite_annulee_ne_compte_pas(self):
+        annule = self.api.post(f'{self.URL}{self.premiere_id}/annuler/',
+                               {'motif': 'Le client a reporté.'}, format='json')
+        self.assertEqual(annule.status_code, 200, annule.data)
+        self.assertEqual(self._planifier('10:00').data['conflits'], [])
+
+    def test_patch_du_creneau_rend_l_avertissement(self):
+        seconde = self._planifier('11:00')
+        self.assertEqual(seconde.data['conflits'], [])
+        patch = self.api.patch(f"{self.URL}{seconde.data['id']}/",
+                               {'heure_debut': '09:00'}, format='json')
+        self.assertEqual(patch.status_code, 200, patch.data)
+        self.assertEqual([c['id'] for c in patch.data['conflits']],
+                         [self.premiere_id])
+
+
+class MessagesClientTests(VisiteTerrainBase):
+    """AVIS9 (D-VIS-3) — les quatre messages client d'une visite, FR + darija,
+    liens wa.me du serveur, journalisation au chatter du lead ; rien envoyé."""
+
+    def setUp(self):
+        super().setUp()
+        self.technicien = make_user(
+            self.company, 'avis9-technicien', TERRAIN + ['client_pii_voir'])
+        self.technicien.first_name, self.technicien.last_name = 'Youssef', 'Alami'
+        self.technicien.save(update_fields=['first_name', 'last_name'])
+        self.visite = VisiteTerrain.objects.create(
+            company=self.company, lead=self.lead, commercial=self.technicien,
+            date_prevue=datetime.date(2026, 12, 10),
+            heure_debut=datetime.time(9, 30))
+        self.url = f'/api/django/visites/visites/{self.visite.id}/messages-client/'
+
+    def _messages(self, user=None):
+        reponse = auth(user or self.technicien).get(self.url)
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        return reponse.data['messages']
+
+    def test_quatre_messages_dans_l_ordre_avec_liens(self):
+        messages = self._messages()
+        self.assertEqual([m['type'] for m in messages],
+                         ['confirmation', 'rappel_veille', 'en_route', 'compte_rendu'])
+        for message in messages:
+            self.assertEqual(set(message), {
+                'type', 'libelle', 'corps_fr', 'corps_darija', 'wa_url_fr', 'wa_url_darija'})
+            self.assertTrue(message['corps_fr'] and message['corps_darija'])
+            self.assertTrue(message['wa_url_fr'].startswith('https://wa.me/212600000001'))
+            self.assertNotIn('DH', message['corps_fr'])
+        par_type = {m['type']: m for m in messages}
+        # La confirmation : le gabarit société, à la date de LA visite.
+        self.assertIn('jeudi 10 décembre', par_type['confirmation']['corps_fr'])
+        self.assertIn('9h30', par_type['en_route']['corps_fr'])
+        self.assertIn('Youssef Alami', par_type['en_route']['corps_fr'])
+        self.assertIn('9h30', par_type['rappel_veille']['corps_darija'])
+
+    def test_sans_heure_la_phrase_d_heure_est_omise(self):
+        VisiteTerrain.objects.filter(pk=self.visite.pk).update(heure_debut=None)
+        en_route = {m['type']: m for m in self._messages()}['en_route']
+        self.assertNotIn("J'arrive vers", en_route['corps_fr'])
+        self.assertNotIn('{heure}', en_route['corps_fr'])
+        self.assertIn('Je suis en route', en_route['corps_fr'])
+
+    def test_liens_nuls_sans_numero_opposition_ou_droit_pii(self):
+        Lead.objects.filter(pk=self.lead.pk).update(telephone='')
+        self.assertTrue(all(m['wa_url_fr'] is None and m['wa_url_darija'] is None
+                            for m in self._messages()))
+        Lead.objects.filter(pk=self.lead.pk).update(
+            telephone='+212600000001', ne_plus_contacter=True)
+        self.assertTrue(all(m['wa_url_fr'] is None for m in self._messages()))
+        Lead.objects.filter(pk=self.lead.pk).update(ne_plus_contacter=False)
+        # Le même geste par un technicien sans ``client_pii_voir`` : liens nuls.
+        sans_pii = make_user(self.company, 'avis9-sans-pii', TERRAIN)
+        VisiteTerrain.objects.filter(pk=self.visite.pk).update(commercial=sans_pii)
+        self.assertTrue(all(m['wa_url_fr'] is None
+                            for m in self._messages(sans_pii)))
+
+    def test_journaliser_ecrit_une_ligne_au_chatter_du_lead(self):
+        avant = LeadActivity.objects.filter(lead=self.lead).count()
+        reponse = auth(self.technicien).post(
+            f'{self.url}en_route/journaliser/', {'langue': 'darija'}, format='json')
+        self.assertEqual(reponse.status_code, 201, reponse.data)
+        lignes = LeadActivity.objects.filter(lead=self.lead).order_by('-id')
+        self.assertEqual(lignes.count(), avant + 1)
+        self.assertEqual(
+            lignes.first().body,
+            'WhatsApp ouvert — message de visite « technicien en route » en '
+            'darija : message préparé, rien n’est marqué fait.')
+        self.assertEqual(reponse.data['activite'], lignes.first().pk)
+
+    def test_type_ou_langue_inconnus_refuses(self):
+        api = auth(self.technicien)
+        reponse = api.post(f'{self.url}inconnu/journaliser/', {}, format='json')
+        self.assertEqual(reponse.status_code, 400, reponse.data)
+        self.assertIn('type', reponse.data['erreurs'])
+        reponse = api.post(f'{self.url}en_route/journaliser/', {'langue': 'en'},
+                           format='json')
+        self.assertEqual(reponse.status_code, 400, reponse.data)
+        self.assertIn('langue', reponse.data['erreurs'])
+
+    def test_echantillon_de_contrat_a_la_forme_servie(self):
+        exemple = echantillon('visite_messages_client')['exemple']
+        servi = self._messages()
+        self.assertEqual([m['type'] for m in exemple['messages']],
+                         [m['type'] for m in servi])
+        self.assertEqual(set(exemple['messages'][0]), set(servi[0]))
+
+
+class CompteRenduVisiteTests(VisiteTerrainBase):
+    """AVIS30 (D-VIS-4) — le compte rendu PDF de visite, SANS AUCUN prix."""
+
+    def _visite_complete(self):
+        import base64
+
+        visite_id = self.creer_visite()
+        self.assertEqual(
+            self.poster_photo(visite_id, 'tableau_ouvert').status_code, 200)
+        self.api.patch(f'/api/django/visites/visites/{visite_id}/mesures/', {
+            'categorie': 'toiture',
+            'valeurs': MESURES_COMPLETES['toiture']}, format='json')
+        VisiteTerrain.objects.filter(pk=visite_id).update(
+            date_prevue=datetime.date(2026, 12, 10),
+            heure_debut=datetime.time(9, 30), duree_minutes=60,
+            # Lecture commerciale INTERNE : jamais dans le document client.
+            qualification={'temperature': 'chaud', 'devis': 'a_modifier',
+                           'devis_details': 'Ajouter une batterie.',
+                           'frein': 'prix', 'decideur': 'seul',
+                           'conseil_closing': 'Relancer vite.'})
+        self.api.post(f'/api/django/visites/visites/{visite_id}/signature/', {
+            'nom': 'Karim Bennani', 'data_url': 'data:image/png;base64,'
+            + base64.b64encode(PNG).decode()}, format='json')
+        return VisiteTerrain.objects.get(pk=visite_id)
+
+    def test_html_porte_la_visite_et_aucun_prix(self):
+        import re
+
+        from apps.visites.compte_rendu import html_compte_rendu
+
+        visite = self._visite_complete()
+        # Un devis au lead : il ne doit PAS entrer dans le compte rendu.
+        client = Client.objects.create(company=self.company, nom='Bennani')
+        Devis.objects.create(
+            company=self.company, reference='DEV-AVIS30-0001', client=client,
+            lead=self.lead, statut=Devis.Statut.ENVOYE,
+            taux_tva=Decimal('20.00'))
+        html = html_compte_rendu(visite)
+        for attendu in ('Compte rendu de visite technique', 'Karim Bennani',
+                        '10/12/2026 · 09:30–10:30', 'Tableau ouvert',
+                        'Longueur de la zone utile (m)', '12.5',
+                        'Devis à modifier',
+                        'Signature du client', 'data:image/png;base64,'):
+            self.assertIn(attendu, html)
+        texte = re.sub(r'data:[^"]+', '', html)  # images retirées
+        self.assertNotRegex(texte, re.compile(r'prix', re.IGNORECASE))
+        self.assertNotIn('DEV-AVIS30-0001', texte)
+        self.assertNotRegex(texte, re.compile(
+            r'\d[\d\s.,]*\s*(DH|MAD|dirhams?)\b', re.IGNORECASE))
+        for interne in ('Client chaud', 'Relancer vite', 'Décide seul',
+                        'Ajouter une batterie'):
+            self.assertNotIn(interne, html)
+
+    def test_detail_libre_du_devis_n_entre_jamais_au_document(self):
+        """AVIS35 — « baisser à 45 000 DH » tapé par le commercial."""
+        from apps.visites.compte_rendu import html_compte_rendu
+
+        visite = self._visite_complete()
+        VisiteTerrain.objects.filter(pk=visite.pk).update(
+            qualification={'devis': 'nouveau',
+                           'devis_details': 'baisser à 45 000 DH'})
+        html = html_compte_rendu(VisiteTerrain.objects.get(pk=visite.pk))
+        self.assertNotIn('45 000', html)
+        self.assertNotIn('DH', html.replace('data:', ''))
+        self.assertIn('Veut un nouveau devis', html)
+
+    def test_vignette_reduite_en_jpeg_et_plafonnee(self):
+        """AVIS36 — jamais l'image d'origine : JPEG ≤ 800 px de large."""
+        import io
+
+        from PIL import Image
+
+        from apps.visites import compte_rendu
+
+        tampon = io.BytesIO()
+        Image.new('RGB', (3000, 2000), (200, 30, 30)).save(tampon, 'PNG')
+        reduit = compte_rendu._vignette(tampon.getvalue())
+        image = Image.open(io.BytesIO(reduit))
+        self.assertEqual(image.format, 'JPEG')
+        self.assertEqual(image.width, compte_rendu.LARGEUR_MAX_VIGNETTE_PX)
+        self.assertLess(len(reduit), len(tampon.getvalue()))
+        self.assertIsNone(compte_rendu._vignette(b'pas une image'))
+        self.assertGreater(compte_rendu.MAX_PHOTOS_TOTAL, 0)
+
+    def test_pdf_servi_et_portee(self):
+        from unittest import mock
+
+        visite = self._visite_complete()
+        url = f'/api/django/visites/visites/{visite.id}/compte-rendu.pdf/'
+        with mock.patch('core.pdf.render_pdf',
+                        return_value=b'%PDF-1.7 rendu') as rendu:
+            resp = self.api.get(url)
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp['Content-Type'], 'application/pdf')
+        self.assertEqual(resp.content, b'%PDF-1.7 rendu')
+        self.assertIn('Compte rendu de visite',
+                      rendu.call_args.kwargs['html'])
+        collegue = make_user(self.company, 'avis30-collegue', TERRAIN)
+        self.assertEqual(auth(collegue).get(url).status_code, 404)
+        self.assertEqual(auth(self.etranger).get(url).status_code, 404)
+
+
+class SignatureCorpsNonObjetTests(VisiteTerrainBase):
+    """AVIS38 — un corps JSON non objet n'est jamais un 500."""
+
+    def test_corps_liste_ou_nombre_refuse_en_400(self):
+        visite_id = self.creer_visite()
+        url = f'/api/django/visites/visites/{visite_id}/signature/'
+        for corps in ('[1]', '-3', '"x"'):
+            with self.subTest(corps=corps):
+                resp = self.api.post(url, corps,
+                                     content_type='application/json')
+                self.assertEqual(resp.status_code, 400, resp.content)

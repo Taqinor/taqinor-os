@@ -305,3 +305,35 @@ class ARenseignerTest(SimpleTestCase):
                                           'motif_omission': ''}]}, [])
         self.assertEqual(bloc['lignes'], [])
         self.assertEqual(bloc['etapes_a_compter'], bloc['etapes_comptees'])
+
+    def test_un_champ_de_fiche_declare_par_une_etape_ne_part_pas_sur_le_calepinage(self):
+        # ACAL699 — niveau_irradiance et qualite_module nommaient
+        # « FicheTechnique.* » (fiche du PANNEAU) : hors registre, donc « il se
+        # corrige sur le calepinage lui-même » (faux). Chaque champ de fiche
+        # déclaré par une étape se localise comme ses jumelles ; un champ de
+        # fiche d'équipement (onduleur, optimiseur) le dit.
+        from apps.calepinage.services import a_renseigner as ar
+        from apps.calepinage.services.etapes import (
+            etape_omise, niveau_irradiance, onduleur, optimiseur,
+            qualite_module)
+
+        panneau = (niveau_irradiance.CHAMP_AFFICHE,
+                   qualite_module.CHAMP_MIN_AFFICHE,
+                   qualite_module.CHAMP_MAX_AFFICHE)
+        equipement = (onduleur.CHAMP_FICHE_RENDEMENT,
+                      optimiseur.CHAMP_RENDEMENT)
+        for champ in panneau + equipement:
+            etape = etape_omise('X', 'Absent.', champ=champ)
+            etape.update({'etape': 'x', 'libelle': 'X'})
+            bloc = ar.construire({'etapes': [etape]}, ['x'])
+            for ailleurs in bloc['non_localisables']:
+                self.assertNotIn('sur le calepinage lui-même',
+                                 ailleurs['motif'], champ)
+            if champ in panneau:
+                self.assertEqual(bloc['non_localisables'], [], champ)
+                self.assertEqual(bloc['lignes'][0]['nature'], 'fiche_panneau')
+                self.assertEqual(bloc['lignes'][0]['cible']['onglet'], 'fiches')
+            else:
+                self.assertEqual(bloc['lignes'], [], champ)
+                self.assertIn('fiche technique de',
+                              bloc['non_localisables'][0]['motif'])

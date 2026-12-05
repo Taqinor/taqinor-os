@@ -173,6 +173,19 @@ describe('AERR110 — CalendarPage : glisser demande une confirmation nommée', 
   })
 })
 
+describe('AVIS18 — CalendarPage : visites terrain', () => {
+  it('une visite s’affiche avec le libellé texte « Visite » et un filtre de type', async () => {
+    const d = new Date()
+    const jour = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-15`
+    reportingApi.getCalendar.mockResolvedValue({ data: { events: [{
+      id: 'visite-terrain-7', type: 'visite', type_label: 'Visite', title: 'Visite — Alaoui',
+      date: jour, editable: false, obj_id: 7, url: '/visites/7' }] } })
+    rendre()
+    expect(await screen.findByText('Visite — Alaoui')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Visites' })).toBeInTheDocument()
+  })
+})
+
 describe('ADRG113 — CalendarPage : employés assignables selon les droits', () => {
   it('Technicien : aucune lecture des employés assignables', async () => {
     rendre({ role: 'normal', role_nom: 'Technicien', permissions: ['installation_voir', 'installation_gerer', 'sav_gerer'] })

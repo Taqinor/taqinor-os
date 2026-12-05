@@ -786,3 +786,65 @@ class AccueilMobileTests(TestCase):
         self.assertEqual(reponse.status_code, 200, reponse.data)
         user.refresh_from_db()
         self.assertEqual(user.mobile_home_route, '/visites')
+
+
+class GpsArriveeTests(VtaBase):
+    """AVIS7 — position GPS FACULTATIVE au pointage de l'arrivée."""
+
+    def _arriver(self, visite, corps):
+        return auth(self.terrain).post(
+            f'/api/django/visites/visites/{visite.id}/arriver/', corps,
+            format='json')
+
+    def test_position_stockee_avec_l_arrivee(self):
+        from decimal import Decimal
+
+        visite = self._visite(self.terrain)
+        reponse = self._arriver(
+            visite, {'lat': 33.589886, 'lng': -7.603869, 'precision_m': 12})
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        visite.refresh_from_db()
+        self.assertEqual(visite.arrivee_lat, Decimal('33.589886'))
+        self.assertEqual(visite.arrivee_lng, Decimal('-7.603869'))
+        self.assertEqual(visite.arrivee_precision_m, 12)
+        self.assertIsNotNone(visite.arrivee_le)
+        # Un second pointage ne réécrit pas la position déjà posée.
+        self._arriver(visite, {'lat': 34.0, 'lng': -6.8, 'precision_m': 3})
+        visite.refresh_from_db()
+        self.assertEqual(visite.arrivee_lat, Decimal('33.589886'))
+
+    def test_position_en_objet_gps_comme_le_front(self):
+        """AVIS37 — le front envoie ``{gps: {lat, lng, precision_m}}``."""
+        from decimal import Decimal
+
+        visite = self._visite(self.terrain)
+        reponse = self._arriver(visite, {'gps': {
+            'lat': 33.5, 'lng': -7.6, 'precision_m': 8}})
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        visite.refresh_from_db()
+        self.assertEqual(visite.arrivee_lat, Decimal('33.5'))
+        self.assertEqual(visite.arrivee_precision_m, 8)
+
+    def test_sans_position_l_arrivee_reste_possible(self):
+        visite = self._visite(self.terrain)
+        reponse = self._arriver(visite, {})
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        visite.refresh_from_db()
+        self.assertIsNotNone(visite.arrivee_le)
+        self.assertIsNone(visite.arrivee_lat)
+        self.assertIsNone(visite.arrivee_precision_m)
+
+    def test_valeurs_hors_bornes_refusees_sans_rien_ecrire(self):
+        visite = self._visite(self.terrain)
+        for corps, champ in (
+                ({'lat': 91, 'lng': -7.6}, 'lat'),
+                ({'lat': 33.5, 'lng': -181}, 'lng'),
+                ({'lat': 33.5, 'lng': -7.6, 'precision_m': -1}, 'precision_m'),
+                ({'lat': 33.5, 'lng': -7.6, 'precision_m': 'abc'}, 'precision_m')):
+            with self.subTest(champ=champ):
+                reponse = self._arriver(visite, corps)
+                self.assertEqual(reponse.status_code, 400, reponse.data)
+                self.assertIn(champ, reponse.data['erreurs'])
+        visite.refresh_from_db()
+        self.assertIsNone(visite.arrivee_le)
+        self.assertIsNone(visite.arrivee_lat)

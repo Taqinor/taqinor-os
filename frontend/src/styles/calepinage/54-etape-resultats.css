@@ -297,7 +297,8 @@
 
 /* ── Squelette de chargement de l'étape (ACAL1822) : les boîtes de l'écran incomplet — carte héros de 540 px, puis
    « Pour un résultat complet » — pour que la carte bleu nuit ne saute pas à l'arrivée des données. ─────────────── */
-.cal-res-squelette { display: grid; grid-template-columns: minmax(0, 540px) minmax(0, 1fr); gap: 16px; }
+.cal-res-squelette { position: relative; display: grid; grid-template-columns: minmax(0, 540px) minmax(0, 1fr); gap: 16px; }
+.cal-res-squelette > .cal-res-squelette-texte { position: absolute; top: 12px; left: 16px; z-index: 1; margin: 0; font-size: 14px; color: var(--cal-texte-2); }
 .cal-res-squelette > .cal-res-squelette-bloc { min-height: 340px; border-radius: var(--cal-rayon-carte); }
 .cal-res-squelette > .cal-res-squelette-heros { min-height: 342px; }
 @media (max-width: 860px) { .cal-res-squelette { grid-template-columns: 1fr; } }

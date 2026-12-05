@@ -68,7 +68,17 @@ const listeRetraits = (v: number[]): string => v.length === 1 ? `${fr(v[0])} m`
   : v.length <= 4 ? `${v.slice(0, -1).map((x) => `${fr(x)} m`).join(', ')} et ${fr(v[v.length - 1])} m`
     : `de ${fr(Math.min(...v))} à ${fr(Math.max(...v))} m`;
 
-export function causeDuPanVide(m: MesuresPanVide): MotifPanVide {
+/** Lot 13 (seuil) — l'AUTRE sens de pose (portrait ↔ paysage) du pack et ce qu'il pose sous le même seuil (`poseDe`,
+ *  la pose effective `poseSousSeuil` de l'optimiseur) ; `undefined` pour une pose mixte (aucun « autre » sens). */
+export interface AutreSens { sens: 'portrait' | 'landscape'; n: number }
+export function autreSensDe(pack: { portrait: PanelGrid; landscape: PanelGrid }, grid: PanelGrid, poseDe: (g: PanelGrid) => number): AutreSens | undefined {
+  const sens = grid === pack.portrait ? 'landscape' : grid === pack.landscape ? 'portrait' : null;
+  return sens ? { sens, n: poseDe(pack[sens]) } : undefined;
+}
+
+/** `autreSens` (lot 13) — lu seulement quand le seuil vide le pan : le sens est choisi AVANT le seuil, la cause dit
+ *  donc ce que l'autre sens poserait sous ce même seuil (le choix automatique du sens, lui, ne change pas). */
+export function causeDuPanVide(m: MesuresPanVide, autreSens?: () => AutreSens | undefined): MotifPanVide {
   const utile = Math.max(0, m.largeurPanM - 2 * (m.retraitM ?? 0));
   const aretes = m.anneauVide ? m.retraitsAretesM ?? [] : [];
   if (aretes.length > 0) {
@@ -95,8 +105,11 @@ export function causeDuPanVide(m: MesuresPanVide): MotifPanVide {
       mesures: { surfacePosableM2: 0 } };
   }
   if (m.seuil != null && m.candidats > 0 && m.ecartes >= m.candidats) {
+    const a = autreSens?.();
+    const ailleurs = a && a.n > 0
+      ? ` — en ${a.sens === 'portrait' ? 'portrait' : 'paysage'}, ${a.n} ${a.n > 1 ? 'panneaux tiennent' : 'panneau tient'} sous ce seuil` : '';
     return { code: 'seuil_acces_solaire',
-      message: `Aucun module : le seuil d'accès solaire de ${Math.round(m.seuil * 100)} % a écarté les ${m.ecartes} emplacements`,
+      message: `Aucun module : le seuil d'accès solaire de ${Math.round(m.seuil * 100)} % a écarté les ${m.ecartes} emplacements${ailleurs}`,
       mesures: { seuil: m.seuil, ecartes: m.ecartes } };
   }
   if (m.candidats === 0) {
@@ -159,19 +172,28 @@ function panInchange(z: Record<string, unknown>, rz: Record<string, unknown> | u
     && empreintePose((z.geometry as { panels?: unknown } | undefined)?.panels) === empreintePose((rz.geometry as { panels?: unknown } | undefined)?.panels);
 }
 
+/** ACAL549 (lot 17) — les entrées RACINE qui entrent dans le motif (retrait de rive, zones d'exclusion, seuil d'accès
+ *  solaire) sont-elles celles du document relu ? Sinon aucun pan n'est « inchangé » : son motif lu serait périmé. */
+function racinesInchangees(cible: Record<string, unknown>, relu: Record<string, unknown>): boolean {
+  const seuil = (d: Record<string, unknown>) => (d.optimisation as { seuilAccesSolaire?: unknown } | undefined)?.seuilAccesSolaire ?? null;
+  return JSON.stringify(cible.setbacksM ?? null) === JSON.stringify(relu.setbacksM ?? null)
+    && JSON.stringify(cible.exclusionZones ?? null) === JSON.stringify(relu.exclusionZones ?? null) && seuil(cible) === seuil(relu);
+}
+
 /** À LA SÉRIALISATION — un motif par pan VIDE du dessin ; aucun ⇒ la clé est retirée. ACAL1970 — `relu` (le
  *  document rouvert) : un pan inchangé garde le motif LU ; seul un pan touché dans la session écrit le sien. */
 export function ecrireMotifsDansDocument(layout: unknown, relu?: Record<string, unknown> | null): boolean {
   const cible = layout as Record<string, unknown> | null | undefined;
   if (!cible || typeof cible !== 'object') return false;
   const sortie: Record<string, MotifPanVide> = {};
+  const racines = relu != null && racinesInchangees(cible, relu);
   const lus = (relu?.[CLE_MOTIFS_PANS_VIDES] ?? {}) as Record<string, MotifPanVide>;
   const zonesRelues = new Map((Array.isArray(relu?.zones) ? (relu!.zones as Array<Record<string, unknown>>) : [])
     .map((z) => [z?.id, z]));
   for (const z of Array.isArray(cible.zones) ? (cible.zones as Array<Record<string, unknown>>) : []) {
     const g = (z?.geometry ?? {}) as { count?: number; panels?: unknown[] };
     const garni = Number(g.count) > 0 || (Array.isArray(g.panels) && g.panels.length > 0);
-    const inchange = relu != null && typeof z?.id === 'string' && panInchange(z, zonesRelues.get(z.id));
+    const inchange = racines && relu != null && typeof z?.id === 'string' && panInchange(z, zonesRelues.get(z.id));
     const m = typeof z?.id === 'string' ? (inchange ? lus[z.id] : memoire.get(z.id)) : undefined;
     if (m && (inchange || !garni)) sortie[z.id as string] = JSON.parse(JSON.stringify(m));
   }

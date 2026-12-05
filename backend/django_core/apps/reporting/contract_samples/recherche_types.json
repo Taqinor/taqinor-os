@@ -15,7 +15,8 @@
     "dossier",
     "produit",
     "campagne_pub",
-    "calepinage"
+    "calepinage",
+    "visite"
   ],
   "exemple": {
     "query": "casa",

@@ -47,7 +47,8 @@ import logging
 
 logger = logging.getLogger(__name__)
 
-__all__ = ['render_pdf', 'branded_header_html', 'branded_footer_html']
+__all__ = ['render_pdf', 'compter_pages_html', 'branded_header_html',
+           'branded_footer_html']
 
 
 # ── Plomberie WeasyPrint (import paresseux — lib lourde) ─────────────────────
@@ -69,6 +70,24 @@ def _html_to_pdf_bytes(html_string):
     # RH/compta/qhse d'origine, donc les tests existants qui mockent
     # ``HTML(...).write_pdf()`` (lambda sans argument) restent compatibles.
     return weasyprint.HTML(string=html_string).write_pdf()
+
+
+def compter_pages_html(html_string):
+    """Nombre de pages qu'occupera ``html_string`` — mise en page SANS écrire
+    le PDF.
+
+    Sœur de ``_html_to_pdf_bytes`` : MÊME moteur (``weasyprint.HTML(string=)``),
+    MÊMES feuilles de style (celles de l'HTML), aucun ``base_url`` ni
+    ``url_fetcher`` propre, donc exactement la mise en page de ``write_pdf()``
+    (qui n'est que ``render()`` suivi de l'écriture) ; le compte est celui de
+    ``len(document.pages)``, que ``write_pdf`` écrirait une page chacune."""
+    try:
+        import weasyprint
+    except ImportError as exc:  # pragma: no cover - dépend de l'environnement
+        raise RuntimeError(
+            "WeasyPrint n'est pas installé : génération PDF indisponible."
+        ) from exc
+    return len(weasyprint.HTML(string=html_string).render().pages)
 
 
 # ── Branding OPT-IN depuis CompanyProfile (résolution paresseuse) ────────────

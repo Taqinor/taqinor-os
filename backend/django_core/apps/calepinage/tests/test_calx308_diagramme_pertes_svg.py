@@ -166,9 +166,9 @@ class AutonomieTest(unittest.TestCase):
 
     def test_les_bornes_sont_lues_telles_que_servies(self):
         self.assertIn('Irradiance incidente', self.svg)
-        self.assertIn('16 800,0 kWh', self.svg)
+        self.assertIn('16 800 kWh', self.svg)
         self.assertIn('Énergie livrée', self.svg)
-        self.assertIn('15 792,3 kWh', self.svg)
+        self.assertIn('15 792 kWh', self.svg)
 
     def test_sans_cascade_refus_nommant_cascade(self):
         for vide in (None, {}, CASCADE['exemple_vide']['cascade']):
@@ -184,6 +184,66 @@ class AutonomieTest(unittest.TestCase):
     def test_les_libelles_suivent_la_langue(self):
         self.assertIn('Delivered energy',
                       svg_de_cascade(cascade(), langue='en'))
+
+
+class BoitesDeTexteTest(unittest.TestCase):
+    """ACAL1635 — sur la forme réelle (calepinage de 88 350 kWh, une étape à
+    -0,75 % voisine d'une étape à 0,0 %) : aucune étiquette ne sort du cadre,
+    aucune paire ne se recoupe, les énergies s'impriment au kWh."""
+
+    PARTS = [0.0, 1.2, 0.75, 0.0, 3.1, 0.0, 0.4, 2.0, 0.0, 0.0, 1.1, 0.5,
+             0.0, 0.3, 1.5, 0.0, 0.0, 2.2, 0.6, 0.0, 0.0, 1.0, 0.2]
+
+    def _cascade(self):
+        parts = list(self.PARTS)
+        parts[2] = -0.75       # le gain (bifacial) voisin d'une étape à 0,0
+        etapes = [{'etape': 'poste_%d' % rang, 'libelle': 'Poste %d' % rang,
+                   'perte_pct': part, 'gain': part < 0, 'source': 'pvgis',
+                   'kwh_avant': 88350.429, 'kwh_apres': 56472.57}
+                  for rang, part in enumerate(parts)]
+        return {'etapes': etapes, 'total_pct': 36.0}
+
+    @staticmethod
+    def _boites(svg):
+        """Les boîtes des textes HORIZONTAUX (chiffres : 0,64 em ; gras : 0,70)."""
+        arbre = racine(svg)
+        largeur = float(arbre.get('width')[:-2])
+        boites = []
+        for texte in arbre.iter(SVG_NS + 'text'):
+            if texte.get('transform'):
+                continue
+            taille = float(texte.get('font-size'))
+            long = len(texte.text) * taille * (
+                0.70 if texte.get('font-weight') == 'bold' else 0.64)
+            x, y = float(texte.get('x')), float(texte.get('y'))
+            ancre = texte.get('text-anchor')
+            debut = x - long / 2 if ancre == 'middle' else (
+                x - long if ancre == 'end' else x)
+            boites.append((texte.text, debut, y - taille, debut + long, y))
+        return largeur, boites
+
+    def test_aucune_etiquette_hors_du_cadre(self):
+        largeur, boites = self._boites(svg_de_cascade(self._cascade()))
+        self.assertGreater(len(boites), 20)
+        for texte, x0, haut, x1, _bas in boites:
+            with self.subTest(texte=texte):
+                self.assertGreaterEqual(x0, 0)
+                self.assertLessEqual(x1, largeur)
+                self.assertGreaterEqual(haut, 0)
+
+    def test_aucune_paire_d_etiquettes_ne_se_recoupe(self):
+        _largeur, boites = self._boites(svg_de_cascade(self._cascade()))
+        for rang, a in enumerate(boites):
+            for b in boites[rang + 1:]:
+                recoupe = a[1] < b[3] and b[1] < a[3] and a[2] < b[4] and b[2] < a[4]
+                self.assertFalse(recoupe, '%r recoupe %r' % (a[0], b[0]))
+
+    def test_les_bornes_sont_au_kwh_entier(self):
+        svg = svg_de_cascade(self._cascade())
+        self.assertIn('88 350 kWh', svg)
+        self.assertIn('56 473 kWh', svg)
+        self.assertNotIn(',429', svg)
+        self.assertNotIn(',57 kWh', svg)
 
 
 class SvgEnergieTest(unittest.TestCase):
@@ -230,8 +290,8 @@ class SvgEnergieTest(unittest.TestCase):
 
     def test_les_deux_totaux_qui_different_sont_imprimes_chacun(self):
         svg = svg_d_energie(self._resultat())
-        self.assertIn('16 800,0 kWh', svg)
-        self.assertIn('13 210,0 kWh', svg)
+        self.assertIn('16 800 kWh', svg)
+        self.assertIn('13 210 kWh', svg)
 
     def test_un_flux_nul_ou_non_compte_est_hachure_et_nomme(self):
         svg = svg_d_energie(self._resultat())
@@ -251,8 +311,8 @@ class SvgEnergieTest(unittest.TestCase):
 
     def test_la_batterie_ajoute_ses_deux_valeurs_servies(self):
         svg = svg_d_energie(self._resultat())
-        self.assertIn('dont par la batterie : 2 400,0 kWh', svg)
-        self.assertIn('pertes de la batterie : 250,0 kWh', svg)
+        self.assertIn('dont par la batterie : 2 400 kWh', svg)
+        self.assertIn('pertes de la batterie : 250 kWh', svg)
 
     def test_sans_postes_lisibles_refus_nommant_cascade(self):
         resultat = self._resultat()

@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5342, operations: 8208, components: 4122}
+counts: {paths: 5360, operations: 8226, components: 4136}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -4099,10 +4099,13 @@ operations:
 - post /api/django/ventes/toiture/charge/ -> django_ventes_toiture_charge_create
 - get /api/django/visites/leads-recherche/ -> django_visites_leads_recherche_retrieve
 - get /api/django/visites/ma-journee/ -> django_visites_ma_journee_retrieve
+- get /api/django/visites/tableau-de-bord/ -> django_visites_tableau_de_bord_retrieve
+- get /api/django/visites/tableau-de-bord/liste/ -> django_visites_tableau_de_bord_liste_retrieve
 - get /api/django/visites/visites/ -> django_visites_visites_list
 - post /api/django/visites/visites/ -> django_visites_visites_create
 - get /api/django/visites/visites/agenda/ -> django_visites_visites_agenda_retrieve
 - get /api/django/visites/visites/charge/ -> django_visites_visites_charge_retrieve
+- get /api/django/visites/visites/resume/ -> django_visites_visites_resume_list
 - delete /api/django/visites/visites/{id}/ -> django_visites_visites_destroy
 - get /api/django/visites/visites/{id}/ -> django_visites_visites_retrieve
 - patch /api/django/visites/visites/{id}/ -> django_visites_visites_partial_update
@@ -4111,14 +4114,20 @@ operations:
 - post /api/django/visites/visites/{id}/arriver/ -> django_visites_visites_arriver_create
 - post /api/django/visites/visites/{id}/assembler-photos/ -> django_visites_visites_assembler_photos_create
 - patch /api/django/visites/visites/{id}/calage/ -> django_visites_visites_calage_partial_update
+- get /api/django/visites/visites/{id}/compte-rendu.pdf/ -> django_visites_visites_compte_rendu.pdf_retrieve
 - post /api/django/visites/visites/{id}/demarrer-route/ -> django_visites_visites_demarrer_route_create
+- get /api/django/visites/visites/{id}/messages-client/ -> django_visites_visites_messages_client_retrieve
+- post /api/django/visites/visites/{id}/messages-client/{type_message}/journaliser/ -> django_visites_visites_messages_client_journaliser_create
 - patch /api/django/visites/visites/{id}/mesures/ -> django_visites_visites_mesures_partial_update
 - get /api/django/visites/visites/{id}/photo-toit/ -> django_visites_visites_photo_toit_retrieve
 - post /api/django/visites/visites/{id}/photos/ -> django_visites_visites_photos_create
 - delete /api/django/visites/visites/{id}/photos/{media_id}/ -> django_visites_visites_photos_destroy
+- patch /api/django/visites/visites/{id}/photos/{media_id}/annotation/ -> django_visites_visites_photos_annotation_partial_update
 - post /api/django/visites/visites/{id}/qualification/ -> django_visites_visites_qualification_create
 - post /api/django/visites/visites/{id}/renvoyer/ -> django_visites_visites_renvoyer_create
 - get /api/django/visites/visites/{id}/resume/ -> django_visites_visites_resume_retrieve
+- get /api/django/visites/visites/{id}/signature-image/ -> django_visites_visites_signature_image_retrieve
+- post /api/django/visites/visites/{id}/signature/ -> django_visites_visites_signature_create
 - post /api/django/visites/visites/{id}/terminer/ -> django_visites_visites_terminer_create
 - post /api/django/visites/visites/{id}/valider/ -> django_visites_visites_valider_create
 - get /api/public/v1/achats/demandes-achat/ -> public_v1_achats_demandes_achat_list
@@ -8205,10 +8214,13 @@ operations:
 - post /api/v1/ventes/toiture/charge/ -> v1_ventes_toiture_charge_create
 - get /api/v1/visites/leads-recherche/ -> v1_visites_leads_recherche_retrieve
 - get /api/v1/visites/ma-journee/ -> v1_visites_ma_journee_retrieve
+- get /api/v1/visites/tableau-de-bord/ -> v1_visites_tableau_de_bord_retrieve
+- get /api/v1/visites/tableau-de-bord/liste/ -> v1_visites_tableau_de_bord_liste_retrieve
 - get /api/v1/visites/visites/ -> v1_visites_visites_list
 - post /api/v1/visites/visites/ -> v1_visites_visites_create
 - get /api/v1/visites/visites/agenda/ -> v1_visites_visites_agenda_retrieve
 - get /api/v1/visites/visites/charge/ -> v1_visites_visites_charge_retrieve
+- get /api/v1/visites/visites/resume/ -> v1_visites_visites_resume_list
 - delete /api/v1/visites/visites/{id}/ -> v1_visites_visites_destroy
 - get /api/v1/visites/visites/{id}/ -> v1_visites_visites_retrieve
 - patch /api/v1/visites/visites/{id}/ -> v1_visites_visites_partial_update
@@ -8217,14 +8229,20 @@ operations:
 - post /api/v1/visites/visites/{id}/arriver/ -> v1_visites_visites_arriver_create
 - post /api/v1/visites/visites/{id}/assembler-photos/ -> v1_visites_visites_assembler_photos_create
 - patch /api/v1/visites/visites/{id}/calage/ -> v1_visites_visites_calage_partial_update
+- get /api/v1/visites/visites/{id}/compte-rendu.pdf/ -> v1_visites_visites_compte_rendu.pdf_retrieve
 - post /api/v1/visites/visites/{id}/demarrer-route/ -> v1_visites_visites_demarrer_route_create
+- get /api/v1/visites/visites/{id}/messages-client/ -> v1_visites_visites_messages_client_retrieve
+- post /api/v1/visites/visites/{id}/messages-client/{type_message}/journaliser/ -> v1_visites_visites_messages_client_journaliser_create
 - patch /api/v1/visites/visites/{id}/mesures/ -> v1_visites_visites_mesures_partial_update
 - get /api/v1/visites/visites/{id}/photo-toit/ -> v1_visites_visites_photo_toit_retrieve
 - post /api/v1/visites/visites/{id}/photos/ -> v1_visites_visites_photos_create
 - delete /api/v1/visites/visites/{id}/photos/{media_id}/ -> v1_visites_visites_photos_destroy
+- patch /api/v1/visites/visites/{id}/photos/{media_id}/annotation/ -> v1_visites_visites_photos_annotation_partial_update
 - post /api/v1/visites/visites/{id}/qualification/ -> v1_visites_visites_qualification_create
 - post /api/v1/visites/visites/{id}/renvoyer/ -> v1_visites_visites_renvoyer_create
 - get /api/v1/visites/visites/{id}/resume/ -> v1_visites_visites_resume_retrieve
+- get /api/v1/visites/visites/{id}/signature-image/ -> v1_visites_visites_signature_image_retrieve
+- post /api/v1/visites/visites/{id}/signature/ -> v1_visites_visites_signature_create
 - post /api/v1/visites/visites/{id}/terminer/ -> v1_visites_visites_terminer_create
 - post /api/v1/visites/visites/{id}/valider/ -> v1_visites_visites_valider_create
 query_params:
@@ -9066,9 +9084,12 @@ query_params:
   get /api/django/ventes/tests-pr-reception/: chantier ordering page page_size search verdict
   get /api/django/visites/leads-recherche/: limit q
   get /api/django/visites/ma-journee/: tous
+  get /api/django/visites/tableau-de-bord/: periode
+  get /api/django/visites/tableau-de-bord/liste/: indicateur periode semaine technicien
   get /api/django/visites/visites/: lead mine ordering page page_size search
   get /api/django/visites/visites/agenda/: au commercial du filtre limite
   get /api/django/visites/visites/charge/: du jours
+  get /api/django/visites/visites/resume/: client installation lead mine page page_size
   get /api/public/v1/achats/demandes-achat/: ordering page page_size
   get /api/public/v1/achats/rfq/: ordering page page_size
   get /api/public/v1/calepinages/: ordering page page_size
@@ -9917,9 +9938,12 @@ query_params:
   get /api/v1/ventes/tests-pr-reception/: chantier ordering page page_size search verdict
   get /api/v1/visites/leads-recherche/: limit q
   get /api/v1/visites/ma-journee/: tous
+  get /api/v1/visites/tableau-de-bord/: periode
+  get /api/v1/visites/tableau-de-bord/liste/: indicateur periode semaine technicien
   get /api/v1/visites/visites/: lead mine ordering page page_size search
   get /api/v1/visites/visites/agenda/: au commercial du filtre limite
   get /api/v1/visites/visites/charge/: du jours
+  get /api/v1/visites/visites/resume/: client installation lead mine page page_size
 components:
 - AbandonMotifEnum
 - AbonnementMonitoring
@@ -10738,6 +10762,7 @@ components:
 - CorpsWhatsappRequest
 - CosPhiSourceEnum
 - CoteAcDcEnum
+- CouleurEnum
 - CouvertureEnum
 - CouverturesEnum
 - CreativeAsset
@@ -11345,6 +11370,8 @@ components:
 - ForecastEntryCategorieEnum
 - ForecastEntryRequest
 - FormatEnum
+- FormeAnnotationRequest
+- FormeAnnotationTypeEnum
 - FormulaireChampReutilisable
 - FormulaireChampReutilisableRequest
 - FormulaireChampReutilisableTypeEnum
@@ -12319,6 +12346,7 @@ components:
 - PatchedAlerteRappelRequest
 - PatchedAnnonceRequest
 - PatchedAnnotationDocumentRequest
+- PatchedAnnotationPhotoRequest
 - PatchedAnnotationRequest
 - PatchedApiUsagePlanRequest
 - PatchedAppelCommandeRequest
@@ -13976,19 +14004,29 @@ components:
 - VisitWindowPartEnum
 - VisitWindowWeekEnum
 - VisiteAnnulerRequest
+- VisiteArriverCorpsRequest
 - VisiteExterne
+- VisiteMessageClient
+- VisiteMessageClientJournalise
+- VisiteMessageClientJournaliserCorpsRequest
+- VisiteMessagesClient
 - VisiteRenvoiRequest
 - VisiteResumeAssistant
+- VisiteSignatureCorpsRequest
 - VisiteTerrain
 - VisiteTerrainContexte
 - VisiteTerrainLigne
 - VisiteTerrainRequest
+- VisiteTerrainResume
+- VisiteTerrainResumeListe
 - VisiteTerrainStatutEnum
 - VisitesAgendaAssistant
 - VisitesChargeAssistant
 - VisitesErreurAssistant
 - VisitesLeadsRecherche
 - VisitesMaJournee
+- VisitesTableauDeBord
+- VisitesTableauDeBordListe
 - VitalsVitalsP75Reponse
 - VoiceMemo
 - VoiceMemoCibleEnum

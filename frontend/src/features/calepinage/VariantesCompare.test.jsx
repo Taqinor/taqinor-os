@@ -190,10 +190,10 @@ describe('VariantesCompare (CAL42)', () => {
   })
 
   // T4-X9-010 — 409 sur « Retenir » (verdict électrique bloquant) : rien ne changeait là où l'on avait cliqué, le refus
-  // s'écrivait tout en haut, hors de la vue, avec la clé interne « (terre.justification_continuite) », sans chemin.
+  // s'écrivait tout en haut, hors de la vue, sans chemin. Lot 15 : texte tel que le serveur le sert depuis ACAL1540.
   it('T4-X9-010 — le refus se dit À CÔTÉ du bouton cliqué, sans clé interne, avec le lien vers l’étape Électrique', async () => {
     const detail = 'Cette variante ne peut pas être retenue : verdict électrique bloquant — prise de terre non fournie au '
-      + 'marché : la justification de continuité de la terre existante reste à cocher (terre.justification_continuite)'
+      + 'marché : la justification de continuité de la terre existante reste à cocher'
     mocks.retenirVariante.mockRejectedValue({ response: { status: 409, data: { detail } } })
     rendre()
     await screen.findByTestId('cal-tableau-variantes')

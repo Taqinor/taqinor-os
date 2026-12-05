@@ -547,6 +547,7 @@ export function createMapDraw(ctx: Ctx, deps: MapDrawDeps): MapDraw {
       if (!d.i.value.trim() && !s.i.value.trim()) return poserImageCapture(null);
       const lu = lireImageCapture(d.i.value, s.i.value);
       if (lu.ok) return poserImageCapture(lu.valeur);
+      poserImageCapture(null); // refusée : l'ancienne date ne reste pas en mémoire (ombre datée, enregistrement)
       (lu.champ === 'date' ? d.e : s.e).textContent = lu.motif;
     };
     d.i.addEventListener('change', valider);

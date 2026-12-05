@@ -974,6 +974,50 @@ describe('ACAL1902 — un retrait saisi retire des panneaux (pose et balayage)',
   });
 });
 
+// ACAL1514 (raccords) — la note écrit la capacité du toit (`data-tiennent`, lue par constructeur.js::lireBesoin) et le
+// tableau « Comparer les poses » refait par l'affinage PVGIS (`buildMatrix`) garde le kWc du module posé (jamais 720 W).
+describe('ACAL1514 — data-tiennent de la note et kWc du balayage affiné', () => {
+  const m400 = { id: 'produit-7', produitId: 7, libelle: 'Module 400 W', longueurMm: 1700, largeurMm: 1000, epaisseurMm: 33, poidsKg: 20, pmaxWc: 400, source: 'fiche' };
+  const catalogue = { calepinage: 1, modules: [{ module: m400, selectionnable: true, champs_manquants: [], motif: null }], champs_requis: [], motif_liste_vide: null };
+  const poser = async (besoin: number) => {
+    const g = globalThis as unknown as { document?: Document };
+    const avant = g.document;
+    g.document = new JSDOM('<!doctype html><body><p id="rp9-need-note"></p><tbody id="rp9-compare"></tbody></body>').window.document;
+    try {
+      const vertices = rectRing(10, 7);
+      const [cLng, cLat] = [(vertices[0][0] + vertices[2][0]) / 2, (vertices[0][1] + vertices[2][1]) / 2];
+      const pan = { id: 'z1', label: 'Zone 1', vertices, obstacles: [], roofType: 'flat', moduleId: 'produit-7' };
+      const ctx = {
+        closed: true, vertices, roofType: 'flat', areas: [pan], activeAreaId: 'z1', activeArea: () => pan, opts: { chiffrage: null, rendementPvgis: null, modulesDisponibles: catalogue }, dom: {},
+        centroid: [cLng, cLat], centroidLat: cLat, pinned: new Set<string>(), sel: { family: 'south', tilt: 'reco', orient: 'auto', azimuth: 'south', margin: 'keep' },
+        v4YieldCache: new Map(), overhangM: 0, documentRelu: null, batiments: [], environment: [], shadeObstructions: [], obstacles: [],
+        neededAuto: false, neededPanels: besoin, devisMode: true, cibleVendue: false, layoutPlan: null, layoutState: null, useRecommended: true,
+      } as unknown as Ctx;
+      let dessinee = -1;
+      const deps = { renderScene: (_p: unknown, _g: unknown, _t: unknown, _f: unknown, n: number) => { dessinee = n; }, paintComparison: vi.fn(), highlightRow: vi.fn(),
+        syncProductionWindow: vi.fn(), prefillLead: vi.fn(), syncChips: vi.fn(), renderMatrixOptimumCard: vi.fn(), monthlyBill: () => 0,
+        obstructionRings: () => [], obstructionClearances: () => [], setStatus: vi.fn() };
+      const opt = createOptimizer(ctx, deps as unknown as Parameters<typeof createOptimizer>[1]);
+      opt.liveResolveFlat();
+      await opt.computeMatrixPvgis();
+      const lignes = (ctx.matrixResult as unknown as { rows: { placedCount: number; kwc: number }[] }).rows;
+      return { dessinee, tiennent: document.getElementById('rp9-need-note')?.dataset.tiennent, lignes };
+    } finally { g.document = avant; }
+  };
+
+  it('besoin 4 sur un toit qui en tient plus : data-tiennent = le compte posé au maximum (besoin 400)', async () => {
+    const max = (await poser(400)).dessinee;
+    expect(max).toBeGreaterThan(4);
+    expect((await poser(4)).tiennent).toBe(String(max));
+  });
+
+  it('le balayage affiné compte le module posé (400 W) dans le kWc de chaque ligne', async () => {
+    const { lignes } = await poser(400);
+    expect(lignes.some((l) => l.placedCount > 0)).toBe(true);
+    for (const l of lignes) expect(l.kwc).toBeCloseTo(l.placedCount * 0.4, 6);
+  });
+});
+
 // ACAL549 — la cause MESURÉE d'un pan vide, dans l'ordre retrait → obstacles → seuil → module → inconnue.
 describe('ACAL549 — causeDuPanVide', () => {
   const MODULE = cotesDePavage(undefined);
@@ -1111,10 +1155,10 @@ describe('ACAL777 — factureCarteDe / lireFactureSaisie', () => {
     const doc = new JSDOM('<!doctype html><body><dd id="rp9-reco-kwc"></dd><dd id="rp9-reco-prod"></dd><dl><dd id="rp9-reco-savings"></dd></dl>'
       + '<dd id="rp9-reco-cover"></dd><p id="rp9-reco-band"></p><p id="rp9-reco-why"></p></body>').window.document;
     g.document = doc;
-    const lancer = (factureServie: number | null, erp = false) => {
+    const lancer = (factureServie: number | null, erp = false, chiffrage: unknown = null) => {
       const ctx = {
         closed: true, vertices: rectRing(10, 8), roofType: 'pitched', pitchDeg: 25, facingAzimuthDeg: 200, centroidLat: 33.5,
-        areas: [], activeAreaId: null, opts: erp ? { chiffrage: null } : {}, neededAuto: true, neededPanels: 0, pinned: new Set(),
+        areas: [], activeAreaId: null, opts: erp ? { chiffrage } : {}, neededAuto: true, neededPanels: 0, pinned: new Set(),
         pitchedYieldCache: new Map(), pitchedLocks: {}, overhangM: 0, documentRelu: null, batiments: [], environment: [], shadeObstructions: [], obstacles: [],
         activeArea: () => null, dom: {}, centroid: [-7, 33],
       } as unknown as Ctx;
@@ -1137,6 +1181,11 @@ describe('ACAL777 — factureCarteDe / lireFactureSaisie', () => {
       const erpAvec = lancer(1350, true);
       expect(erpAvec('rp9-reco-cover')).toBe('—');
       expect(erpAvec('rp9-reco-why')).not.toContain('Facture inconnue');
+      // Case « Production » : une simulation À JOUR est lue (comme le Total et la bande), plus « au prochain enregistrement ».
+      expect(erpAvec('rp9-reco-prod')).toBe('production au prochain enregistrement');
+      const erpSimule = lancer(1350, true, { simulation: { p50_kwh: 5131, a_jour: true } });
+      expect(erpSimule('rp9-reco-prod')).toBe(`${(5131).toLocaleString('fr-FR')} kWh/an · simulation`);
+      expect(lancer(1350, true, { simulation: { p50_kwh: 5131, a_jour: false } })('rp9-reco-prod')).toBe('production au prochain enregistrement');
     } finally { g.document = avant; }
   });
   it('lireFactureSaisie : espaces et virgule décimale lus, vide ou illisible = 0', () => {
@@ -1363,8 +1412,8 @@ describe('R2-16/17 — carte de résultat : production, bande, estimation, pose 
       const bande = s.t('rp9-reco-band');
       expect(bande).toContain(`(${fmtMad(7420)}/an).`);
       expect(bande.match(MAD)).toHaveLength(1);
-      expect(bande).not.toContain('Année 25'); // ACAL1612 — la fiche ne porte pas sa dégradation : omise avec sa raison
-      expect(bande).toContain('la fiche du module ne porte pas sa dégradation');
+      expect(bande).not.toContain('Année 25'); // ACAL1612 — aucune durée servie à ce stade : omise, sans taux ni accusation de la fiche
+      expect(bande).toContain('Dans la durée : non estimée dans l’atelier.');
       expect(n.t('rp9-reco-band')).toContain(`Année 1 ~${fmt(12345)} kWh/an.`); // ACAL2022 — économie non servie : aucun montant estimé
       expect(n.t('rp9-reco-band')).not.toMatch(MAD);
       expect(n.t('rp9-reco-band')).not.toMatch(/%\/an/);
@@ -1391,6 +1440,15 @@ describe('R2-16/17 — carte de résultat : production, bande, estimation, pose 
     } finally { e.fin(); s.fin(); autreKwc.fin(); p.fin(); }
   });
 
+  it('lot 17 (ACAL470, D-ACAL-86) — « Production visée » part du chiffre PEINT : servi ÷ panneaux ; sans lui, « estimation » dite', () => {
+    const e = erp(servi()), p = monter({}), f = (n: number) => n.toLocaleString('fr-FR');
+    const lue = (o: typeof e) => { const c = o.opt.etatCarte()!; return { kwhParPanneau: c.kwhParPanneau, tiennent: 40, estimation: c.estimation }; }; // sans le getter du solveur
+    try {
+      expect(lue(e)).toEqual({ kwhParPanneau: 1234.5, tiennent: 40, estimation: false }); // 12 345 kWh/an peints ÷ 10 panneaux
+      expect(phraseCible(cibleDepuisCarte(2469, lue(e), clampNeeded)!)).toBe(`2 panneaux donnent ${f(2469)} kWh/an.`);
+      expect(phraseCible(cibleDepuisCarte(2469, lue(p), clampNeeded)!)).toMatch(/ kWh\/an \(estimation\)\.$/);
+    } finally { e.fin(); p.fin(); }
+  });
   it('T4-X5-005 — après un enregistrement, la production et la part production ÷ consommation changent ENSEMBLE (la part n’est jamais celle d’une estimation d’avant)', () => {
     const e = erp(servi({ production_annuelle_kwh: { valeur: 8619, etat: 'servi' }, couverture_pct: { valeur: 123, etat: 'servi' } }));
     try {
@@ -1643,7 +1701,7 @@ describe('ACAL1418 — chiffrage servi : Total et bande = production servie ; no
     try {
       const pan = { id: 'area-1', label: '', vertices: rectRing(10, 7), obstacles: [], roofType: 'flat', pitchDeg: 22, facingAzimuthDeg: 180, facingManual: false, neededPanels: 0, neededAuto: true, result: null, renderPlan: null };
       const ctx = { opts, centroidLat: 33.5, rec: { targetAnnualKwh: 4000 }, neededPanels: 0, batiments: [], centroid: [-7, 33], environment: [], shadeObstructions: [],
-        obstacles: [], areas: [pan], activeAreaId: 'area-1', activeArea: () => pan, vertices: pan.vertices, roofType: 'flat', closed: true, pinned: new Set(),
+        obstacles: [], areas: [pan], activeAreaId: 'area-1', activeArea: () => pan, vertices: pan.vertices, roofType: 'flat', closed: true, pinned: new Set(), v4YieldCache: new Map(),
         liveResult: { winner: { placedCount: 10, kwc: 5.5, annualKwh: 4362, savingsLow: 1, savingsHigh: 2 }, target: 4000 }, shadeAnnualFactor: 1, horizonAnnualFactor: 1,
         dom: { areasWindowEl: doc.getElementById('rp9-areas'), areasTotalProdEl: doc.getElementById('tot-prod') } } as unknown as Ctx;
       const deps = { renderScene: vi.fn(), paintComparison: vi.fn(), highlightRow: vi.fn(), syncProductionWindow: vi.fn(), prefillLead: vi.fn(),
@@ -1684,7 +1742,7 @@ describe('Demande croisée — bande au kWc de la carte ; majChiffrage repeint p
     g.document = doc;
     const pan = { id: 'area-1', label: '', vertices: rectRing(10, 7), obstacles: [], roofType: 'flat', pitchDeg: 22, facingAzimuthDeg: 180, facingManual: false, neededPanels: 0, neededAuto: true, result: null, renderPlan: null, moduleId: 'produit-7' };
     const ctx = { opts: { chiffrage, modulesDisponibles: catalogue }, centroidLat: 33.5, rec: { targetAnnualKwh: 4000 }, neededPanels: 0, batiments: [], centroid: [-7, 33], environment: [], shadeObstructions: [],
-      obstacles: [], areas: [pan], activeAreaId: 'area-1', activeArea: () => pan, vertices: pan.vertices, roofType: 'flat', closed: true, pinned: new Set(),
+      obstacles: [], areas: [pan], activeAreaId: 'area-1', activeArea: () => pan, vertices: pan.vertices, roofType: 'flat', closed: true, pinned: new Set(), v4YieldCache: new Map(),
       liveResult: { winner: { placedCount: 10, kwc: 5.5, annualKwh: 4362, savingsLow: 1, savingsHigh: 2 }, target: 4000 }, shadeAnnualFactor: 1, horizonAnnualFactor: 1,
       dom: { areasWindowEl: doc.getElementById('rp9-areas'), areasTotalProdEl: doc.getElementById('tot-prod') } } as unknown as Ctx;
     const deps = { renderScene: vi.fn(), paintComparison: vi.fn(), highlightRow: vi.fn(), syncProductionWindow: vi.fn(), prefillLead: vi.fn(),
@@ -1760,6 +1818,64 @@ describe('ACAL1526 — seuil d’accès : la note dit la pose dessinée', () => 
     expect(r.note).toBe(`${fmt(r.dessines)} posés / ${fmt(sansSeuil.capacite)} cible — ${fmt(ecartes)} emplacement${ecartes > 1 ? 's' : ''} écarté${ecartes > 1 ? 's' : ''} par le seuil d’accès solaire.`);
     expect(r.note).not.toContain('il reste de la place');
   });
+});
+
+// Lot 13 (seuil) — quand le seuil d'accès solaire écarte des emplacements, le compte, le plan et l'état que le document
+// ENREGISTRE (`serializeLayout`) sont ceux DESSINÉS : avant, le rendu sous seuil ne mettait plus à jour `layoutOptimalCount`
+// et l'en-tête comme l'enregistrement relisaient la pose d'avant le seuil (6 panneaux exportés, 0 dessiné).
+describe('Lot 13 — seuil d’accès : le document enregistre la pose dessinée', () => {
+  /** Pan plat 10 × 7 avec une cheminée de 1,1 m ; on pose SANS seuil, puis avec `seuil` (0..1), par `chemin`. */
+  const poser = (seuil: number, chemin: 'live' | 'config') => {
+    const g = globalThis as unknown as { document?: Document };
+    const avant = g.document;
+    g.document = new JSDOM('<!doctype html><body><p id="rp9-need-note"></p><tbody id="rp9-compare"></tbody></body>').window.document;
+    const vertices = rectRing(10, 7);
+    const { ctx, pan, deps } = montagePlat(vertices, { chiffrage: null, rendementPvgis: null }, 0);
+    const [cLng, cLat] = ctx.centroid;
+    const cheminee = { id: 'o1', type: 'cheminee', centerLng: cLng, centerLat: cLat, lengthM: 0.6, widthM: 0.6, heightM: 1.1 };
+    Object.assign(pan, { obstacles: [cheminee] });
+    Object.assign(ctx, { obstacles: [cheminee], cibleVendue: false });
+    const opt = createOptimizer(ctx, deps);
+    const rendre = () => {
+      if (chemin === 'live') { opt.liveResolveFlat(); return; }
+      const pack = packConfig(vertices, cLat, { family: 'south', tiltDeg: 13 });
+      opt.renderConfig({ pack, grid: pack.best, family: 'south', tiltDeg: 13, azimuthDeg: 180, isReco: true, title: 't', why: 'w', rowId: null });
+    };
+    try {
+      rendre();
+      const sansSeuil = serializeLayout(ctx, null).zones[0].geometry?.count ?? 0;
+      poserChoixOptimisation({ seuilAccesSolaire: seuil });
+      rendre();
+      const appel = (deps.renderScene as unknown as { mock: { lastCall: unknown[] } }).mock.lastCall;
+      const [, grille, , , n, , occ] = appel as [unknown, { panels: { cx: number; cy: number }[] }, unknown, unknown, number, unknown, Set<number> | undefined];
+      const dessines = occ ? grille.panels.filter((_, i) => occ.has(i)) : grille.panels.slice(0, n);
+      const geo = serializeLayout(ctx, null).zones[0].geometry;
+      return { sansSeuil, dessines, geo, ctx };
+    } finally {
+      poserChoixOptimisation(null);
+      g.document = avant;
+    }
+  };
+
+  for (const chemin of ['live', 'config'] as const) {
+    it(`${chemin} — tout écarté ⇒ 0 panneau exporté (et plus la pose d’avant le seuil)`, () => {
+      const r = poser(1, chemin);
+      expect(r.sansSeuil).toBeGreaterThan(0);
+      expect(r.dessines).toHaveLength(0);
+      expect(r.geo?.count ?? 0).toBe(0);
+      expect(r.ctx.layoutOptimalCount).toBe(0);
+    });
+
+    it(`${chemin} — une partie écartée ⇒ compte, cellules et état exportés = ceux dessinés`, () => {
+      const r = poser(0.99, chemin);
+      expect(r.dessines.length).toBeGreaterThan(0);
+      expect(r.dessines.length).toBeLessThan(r.sansSeuil);
+      expect(r.geo?.count).toBe(r.dessines.length);
+      expect(r.geo?.panels.map((p) => [p.cx, p.cy])).toEqual(r.dessines.map((p) => [p.cx, p.cy]));
+      expect(r.ctx.layoutOptimalCount).toBe(r.dessines.length);
+      expect(r.geo?.poseManuelle).toBe(false); // une pose rognée par le seuil n'est pas une pose « à la main »
+    });
+  }
 });
 
 // ACAL1533 — le chiffre annoncé par « Portrait / Paysage » (sous les puces de pose, Expert, toit ombré) est celui

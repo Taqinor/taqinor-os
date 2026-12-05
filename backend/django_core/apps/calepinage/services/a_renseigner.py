@@ -42,6 +42,10 @@ OU_TROUVER_FICHE = ('Fiche technique du panneau : champ « {champ} », à lire '
 MOTIF_HORS_REGISTRE = ("« {champ} » n'est ni un réglage de la société ni un "
                        'champ de la fiche du panneau : il se corrige sur le '
                        'calepinage lui-même.')
+#: Un champ de fiche d'ÉQUIPEMENT (onduleur, optimiseur : « FicheTechnique.* »)
+#: n'a pas de ligne « fiche du panneau » : il se lit sur la fiche de l'équipement.
+MOTIF_FICHE_EQUIPEMENT = ("« {champ} » est un champ de la fiche technique de "
+                          "l'équipement : à lire sur la fiche du fabricant.")
 MOTIF_SANS_CHAMP = "L'étape ne nomme aucun champ manquant."
 
 __all__ = ['FORMAT_CHAMP_MANQUANT', 'construire', 'textes_de_completude']
@@ -92,6 +96,14 @@ def _ligne(etape, champ):
     return None
 
 
+def _motif_hors_registre(champ):
+    if not champ:
+        return MOTIF_SANS_CHAMP
+    if champ.startswith('FicheTechnique.'):
+        return MOTIF_FICHE_EQUIPEMENT.format(champ=champ)
+    return MOTIF_HORS_REGISTRE.format(champ=champ)
+
+
 def construire(cascade, non_renseignees):
     """``{etapes_comptees, etapes_a_compter, lignes[], non_localisables[]}``."""
     etapes = (cascade or {}).get('etapes') or []
@@ -115,8 +127,7 @@ def construire(cascade, non_renseignees):
             continue
         ailleurs.append({'etape': etape.get('etape'),
                          'libelle': etape.get('libelle'), 'champ': champ,
-                         'motif': (MOTIF_HORS_REGISTRE.format(champ=champ)
-                                   if champ else MOTIF_SANS_CHAMP)})
+                         'motif': _motif_hors_registre(champ)})
     comptees = sum(1 for etape in etapes if not etape.get('motif_omission'))
     return {'etapes_comptees': comptees,
             'etapes_a_compter': comptees + len(noms),

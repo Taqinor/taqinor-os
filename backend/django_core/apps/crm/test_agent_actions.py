@@ -1519,7 +1519,8 @@ class CrmAssistantVisiteEtWhatsappTest(_CopiloteBase):
             {'date_prevue': jour.isoformat(), 'commercial': self.bob.pk},
             format='json')
         self.assertEqual(resp.status_code, 201, resp.data)
-        self.assertEqual(set(resp.data), {'visite', 'prochaine_touche'})
+        # AVIS33 : la réponse porte aussi l'avertissement de créneau `conflits`.
+        self.assertEqual(set(resp.data), {'visite', 'prochaine_touche', 'conflits'})
         # REP8 — la visite est assignée à la personne désignée.
         self.assertEqual(resp.data['visite']['commercial_nom'], 'cop_bob')
 

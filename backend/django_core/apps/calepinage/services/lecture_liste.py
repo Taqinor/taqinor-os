@@ -34,17 +34,19 @@ STATUTS_COMPTES = ('brouillon', 'valide', 'perime', 'refuse')
 _ATTR_P50 = '_liste_p50_texte'
 _ATTR_MODULES_SIMULES = '_liste_modules_simules_texte'
 _ATTR_KWC_SIMULE = '_liste_kwc_simule_texte'
+_ATTR_KWC_PRODUCTION = '_liste_kwc_production_texte'
 
 
 def annoter(queryset):
-    """Extrait en SQL le P50 enregistré, le nombre de modules et le kWc simulés (clés
-    du JSON ``resultat``, bloc ``pose`` = ``chaines.bloc_pose``) sans charger
+    """Extrait en SQL le P50 et le kWc enregistrés (``production.total``), le nombre de
+    modules et le kWc simulés (bloc ``pose`` = ``chaines.bloc_pose``) sans charger
     ``resultat`` : zéro requête par ligne."""
     production = KeyTextTransform('production', 'resultat')
     total = KeyTextTransform('total', production)
     pose = KeyTextTransform('pose', 'resultat')
     return queryset.annotate(
         **{_ATTR_P50: KeyTextTransform('p50_kwh', total),
+           _ATTR_KWC_PRODUCTION: KeyTextTransform('kwc', total),
            _ATTR_MODULES_SIMULES: KeyTextTransform('total_modules', pose),
            _ATTR_KWC_SIMULE: KeyTextTransform('kwc', pose)})
 
@@ -74,23 +76,40 @@ def _mesures(calepinage):
     return memo
 
 
+def _kwc_simule(calepinage):
+    """ACAL1309 — le kWc de la simulation rangée : ``pose.kwc``, à défaut ``production.total.kwc``."""
+    return (_positif(getattr(calepinage, _ATTR_KWC_SIMULE, None))
+            or _positif(getattr(calepinage, _ATTR_KWC_PRODUCTION, None)))
+
+
+def _autre_toit(calepinage):
+    """La simulation rangée a posé un autre nombre de modules que le document."""
+    simules = _positif(getattr(calepinage, _ATTR_MODULES_SIMULES, None))
+    poses = _mesures(calepinage).get('modules')
+    return simules is not None and poses is not None and int(simules) != int(poses)
+
+
 def kwc_pose(calepinage):
-    """kWc du document de pose, arrondi au centième ; ``None`` s'il est inconnu."""
-    kwc = _mesures(calepinage).get('kwc')
+    """kWc du document de pose, arrondi au centième ; ACAL1309 — document sans fiche : le
+    kWc de la simulation rangée (sauf autre toit) ; ``None`` s'il est inconnu."""
+    mesures = _mesures(calepinage)
+    kwc = mesures.get('kwc')
+    if not (isinstance(kwc, (int, float)) and kwc > 0) and mesures.get('modules') and not _autre_toit(calepinage):
+        kwc = _kwc_simule(calepinage)
     return round(float(kwc), 2) if isinstance(kwc, (int, float)) and kwc > 0 else None
 
 
 def production_annuelle(calepinage):
-    """P50 enregistré (kWh/an, entier) ; ``None`` sans simulation lisible ou quand le
-    nombre de modules simulés n'est plus celui du document."""
+    """P50 enregistré (kWh/an, entier) ; ``None`` sans simulation lisible, quand le
+    nombre de modules simulés n'est plus celui du document ou (ACAL1309) quand elle a
+    été faite à un autre kWc que celui de la carte : jamais un P50 sous un autre kWc."""
     if not hasattr(calepinage, _ATTR_P50):
         return None  # ligne non annotée (détail, écriture) : la liste est seule à le servir
     p50 = _positif(getattr(calepinage, _ATTR_P50))
-    if p50 is None:
+    if p50 is None or _autre_toit(calepinage):
         return None
-    simules = _positif(getattr(calepinage, _ATTR_MODULES_SIMULES, None))
-    poses = _mesures(calepinage).get('modules')
-    if simules is not None and poses is not None and int(simules) != int(poses):
+    simule, carte = _kwc_simule(calepinage), kwc_pose(calepinage)
+    if simule is not None and carte is not None and round(simule, 2) != carte:
         return None
     return int(round(p50))
 

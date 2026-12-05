@@ -17,6 +17,7 @@ import {
   hydrateFromDevis,
   lireCouchesDocument,
   geometrieZoneActive,
+  memeJson,
 } from './prefill';
 import { appliquerHydratationAuCtx, hydratationDeSection } from './hydratation';
 import { uniformSetbacks, type PerimeterSetbacks } from '../../lib/roofPro2';
@@ -695,8 +696,10 @@ describe('Relecture E6 M2 — `geometry.poseManuelle` écrite à l’export (lue
     grid: { panels: Array.from({ length: nb }, (_, i) => ({ cx: i, cy: 0 })), kwc: nb * 0.5 },
     tiltDeg: 13, family: 'south', flush: false, count: nb,
   }) as unknown as AreaRecord['renderPlan'];
-  const occupation = (nb: number, occupes: number[]) => ({
+  // Lot 15 — l'occupation vivante est née de `createLayoutState(cellules, layoutOptimalCount)` : l'optimum voyage avec elle.
+  const occupation = (nb: number, occupes: number[], optimum = nb) => ({
     layoutState: { cells: Array.from({ length: nb }, (_, i) => ({ cx: i, cy: 0 })), occupied: new Set(occupes) },
+    layoutOptimalCount: optimum,
   });
   const marque = (ctx: Ctx) => serializeLayout(ctx).zones[0].geometry?.poseManuelle;
 
@@ -720,5 +723,29 @@ describe('Relecture E6 M2 — `geometry.poseManuelle` écrite à l’export (lue
     expect(marque(ctx)).toBe(true); // mutant « jamais écrite » : undefined
     Object.assign(ctx, { layoutState: null, freeMode: true, freeState: { panels: [{ cx: 0.4, cy: 0 }] } });
     expect(marque(ctx)).toBe(true);
+  });
+
+  it('Lot 15 — étape Toit (pose masquée, plan dessiné à 0 panneau) sans aucun geste : false ; un panneau ajouté au-delà de l’optimum : true', () => {
+    const masque = { ...(planDe(6) as object), count: 0 } as unknown as AreaRecord['renderPlan'];
+    const ctx = makeCtx([zone('z1', { renderPlan: masque })]);
+    Object.assign(ctx, occupation(6, [0, 1, 2, 3, 4, 5]));
+    expect(marque(ctx)).toBe(false);
+    const ajoute = makeCtx([zone('z1', { renderPlan: { ...(planDe(8) as object), count: 7 } as unknown as AreaRecord['renderPlan'] })]);
+    Object.assign(ajoute, occupation(8, [0, 1, 2, 3, 4, 5, 6], 6));
+    expect(marque(ajoute)).toBe(true);
+  });
+});
+
+// ACAL1552 — la pose relue de PostgreSQL (jsonb) a les mêmes clés dans un autre ordre : c'est la même pose.
+describe('ACAL1552 — memeJson compare le contenu, pas l’ordre des clés', () => {
+  it('deux ordres de clés du même contenu sont égaux, à tous les niveaux', () => {
+    const emise = { azimuthDeg: 180, tiltDeg: 10, family: 'south', kwc: 1.44, count: 2, origin: [-7.6, 33.5], panels: [{ cx: 0, cy: 0 }, { cx: 1.2, cy: 0 }], solarAccess: { values: [1, 0.9], computedAt: 't' } };
+    const relue = { kwc: 1.44, count: 2, family: 'south', origin: [-7.6, 33.5], tiltDeg: 10, panels: [{ cy: 0, cx: 0 }, { cy: 0, cx: 1.2 }], azimuthDeg: 180, solarAccess: { computedAt: 't', values: [1, 0.9] } };
+    expect(memeJson(emise, relue)).toBe(true);
+  });
+  it('une valeur ou un ordre de tableau différent reste différent', () => {
+    expect(memeJson({ a: 1, b: 2 }, { b: 2, a: 3 })).toBe(false);
+    expect(memeJson({ p: [{ x: 1 }, { x: 2 }] }, { p: [{ x: 2 }, { x: 1 }] })).toBe(false);
+    expect(memeJson(null, undefined)).toBe(false);
   });
 });

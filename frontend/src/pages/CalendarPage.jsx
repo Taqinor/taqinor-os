@@ -26,6 +26,7 @@ const TYPES = [
   { key: 'intervention', label: 'Interventions', token: '--module-accent-warning' },
   { key: 'visite_maintenance', label: 'Maintenance', token: '--module-accent-brass' },
   { key: 'activite', label: 'Activités', token: '--module-accent-nuit' },
+  { key: 'visite', label: 'Visites', token: '--module-accent-lune' },
 ]
 const COLOR_VAR = Object.fromEntries(TYPES.map(t => [t.key, `var(${t.token})`]))
 const ROUTE = {
@@ -116,6 +117,7 @@ export default function CalendarPage() {
   })
 
   const openEvent = (ev) => {
+    if (ev.url) { navigate(ev.url); return }
     const route = ROUTE[ev.link_type]
     if (route) navigate(route)
   }

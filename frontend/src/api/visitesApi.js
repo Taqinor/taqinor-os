@@ -37,6 +37,9 @@ const visitesApi = {
     api.get('/crm/assignable-users/', { ...config, params: { permission: 'visites_voir' } }),
 
   getVisites: (params, config) => api.get('/visites/visites/', { params, ...config }),
+  // AVIS3 — forme courte `{count, results}` (contrat visite_resume.json) : ?lead= / ?client= / ?installation=,
+  // même portée que la liste (`mine=1` compris).
+  getVisitesResume: (params, config) => api.get('/visites/visites/resume/', { params, ...config }),
   getVisite: (id) => api.get(`/visites/visites/${id}/`),
   createVisite: (data) => api.post('/visites/visites/', data),
 
@@ -54,6 +57,10 @@ const visitesApi = {
     })
   },
   deleteVisitePhoto: (id, mediaId) => api.delete(`/visites/visites/${id}/photos/${mediaId}/`),
+  // AVIS44 — couche d'annotation d'une photo (remplace la précédente ; `[]`
+  // l'efface) ; rend l'agrégat. L'original de la photo n'est jamais modifié.
+  annoterVisitePhoto: (id, mediaId, formes) => api.patch(
+    `/visites/visites/${id}/photos/${mediaId}/annotation/`, { formes }),
 
   // `valeurs` : objet plat des champs de la catégorie (mêmes clés que
   // `mesures.<categorie>` du contrat). 400 possible : `{erreurs:{champ:msg}}`.
@@ -73,6 +80,13 @@ const visitesApi = {
   // 400 possible : `{manquants:[...], message}` — l'écran affiche la liste du
   // serveur, jamais une re-dérivation locale.
   terminerVisite: (id) => api.post(`/visites/visites/${id}/terminer/`),
+  // AVIS29 (D-VIS-4) — signature facultative du client : `{nom, data_url}`
+  // (PNG « data:image/png;base64,… ») → l'agrégat complet ; 400 `{erreurs}`.
+  signerVisite: (id, payload) => api.post(`/visites/visites/${id}/signature/`, payload),
+  // AVIS30 — compte rendu PDF de visite, SANS aucun prix (pas un devis).
+  getCompteRenduPdf: (id) => api.get(`/visites/visites/${id}/compte-rendu.pdf/`, {
+    responseType: 'blob', timeout: 60000,
+  }),
   validerVisite: (id) => api.post(`/visites/visites/${id}/valider/`),
   // CSV14 — après le feu vert d'une visite C&I : recompose le devis préliminaire
   // du lead avec les mesures de la visite (service CORC2, contrat
@@ -95,8 +109,19 @@ const visitesApi = {
   // VTA6 — progression terrain. Horodatage SERVEUR (`en_route_le`/`arrivee_le`
   // de l'agrégat), idempotentes, réservées à l'assigné : l'écran n'invente
   // JAMAIS l'heure localement, il réaffiche celle que le serveur renvoie.
-  demarrerRouteVisite: (id) => api.post(`/visites/visites/${id}/demarrer-route/`),
-  arriverVisite: (id) => api.post(`/visites/visites/${id}/arriver/`),
+  // AVIS20 — corps FACULTATIF `{gps: {lat, lng, precision_m}}` quand l'appareil
+  // donne une position (le serveur l'ignore tant qu'il ne le lit pas).
+  demarrerRouteVisite: (id, corps) => api.post(`/visites/visites/${id}/demarrer-route/`, corps),
+  arriverVisite: (id, corps) => api.post(`/visites/visites/${id}/arriver/`, corps),
+
+  // AVIS70 — tableau de bord du responsable (visites_valider), lecture seule.
+  // Contrats `tableau_de_bord.json` ({periode_jours, delais, totaux, par_semaine,
+  // par_technicien, …}) et `tableau_de_bord_liste.json` ({indicateur, titre,
+  // count, results}) : la liste sert EXACTEMENT les visites que le chiffre compte.
+  getTableauDeBord: (params, config) =>
+    api.get('/visites/tableau-de-bord/', { params, ...config }),
+  getTableauDeBordListe: (params, config) =>
+    api.get('/visites/tableau-de-bord/liste/', { params, ...config }),
 }
 
 export default visitesApi

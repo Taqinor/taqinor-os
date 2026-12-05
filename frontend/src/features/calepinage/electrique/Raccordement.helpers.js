@@ -58,7 +58,7 @@ export const CHAMPS = [
     cle: 'limite_elevation_pct',
     libelle: 'Limite d’élévation de tension',
     unite: '%',
-    aide: 'Aucun barème marocain n’est présent dans ce dépôt : sans limite saisie, l’élévation est publiée mais aucun verdict n’est prononcé.',
+    aide: 'Aucun barème marocain n’est présent dans l’application : sans limite saisie, l’élévation est publiée mais aucun verdict n’est prononcé.',
   },
   {
     cle: 'source_limite',
@@ -143,6 +143,11 @@ export const CHAMPS = [
 
 /** ACAL830 — au plus trois plages horaires (la limite du serveur). */
 export const PLAGES_MAXIMUM = 3
+
+/** ACAL1188 — la clé du premier champ du pli expert qui porte une erreur (ou `null`). */
+export function champExpertEnErreur(erreurs) {
+  return Object.keys(erreurs ?? {}).find((cle) => CHAMPS.some((c) => c.expert && c.cle === cle.split('[')[0])) ?? null
+}
 
 /** ACAL830 — une valeur est-elle saisie dans l'un des champs de la section experte ? */
 export function limitesDistributeurSaisies(saisie) {

@@ -845,6 +845,171 @@ class VisiteMesuresHorsLigneTests(TestCase):
         self.assertEqual(version.updated_at, self.visite.updated_at)
 
 
+class VisiteFinHorsLigneTests(TestCase):
+    """AVIS32 (K12) — la fin de visite filée hors ligne (AVIS20 :
+    `visite.jalon`, `visite.qualification`, `visite.retour_terrain`,
+    `visite.terminer`) se rejoue côté serveur UNE fois, par le même service que
+    la route en ligne, avec ses gardes ; un refus métier est un `error` FR,
+    jamais un 500."""
+
+    TERRAIN = VisiteMesuresHorsLigneTests.TERRAIN
+    QUALIF = {'temperature': 'chaud', 'devis': 'convient', 'decideur': 'seul',
+              'frein': 'aucun', 'declencheur': 'economies',
+              'rappel': 'demain_matin'}
+
+    def setUp(self):
+        from apps.visites.models import VisiteTerrain
+
+        terrain = VisiteMesuresHorsLigneTests._terrain
+        self.co_a = make_company('ofs-avis32-a', 'Société A')
+        self.co_b = make_company('ofs-avis32-b', 'Société B')
+        self.user = terrain(self.co_a, 'ofs-avis32-com', self.TERRAIN)
+        self.collegue = terrain(self.co_a, 'ofs-avis32-com2', self.TERRAIN)
+        self.etranger = terrain(self.co_b, 'ofs-avis32-b1', self.TERRAIN)
+        self.api = auth(self.user)
+        self.lead = Lead.objects.create(company=self.co_a, nom='Alaoui')
+        self.visite = VisiteTerrain.objects.create(
+            company=self.co_a, lead=self.lead, commercial=self.user)
+
+    def _lot(self, cle, op_type, **payload):
+        return {'ops': [op(cle, op_type,
+                           {'visite': self.visite.id, **payload})]}
+
+    def _poster(self, cle, op_type, api=None, **payload):
+        return (api or self.api).post(
+            BATCH, self._lot(cle, op_type, **payload), format='json')
+
+    def test_les_quatre_ops_sont_enregistrees(self):
+        for op_type in ('visite.jalon', 'visite.qualification',
+                        'visite.retour_terrain', 'visite.terminer'):
+            self.assertEqual(registry.get(op_type)[0], 'visites', op_type)
+
+    def test_jalons_appliques_une_seule_fois_avec_gps(self):
+        from apps.visites.models import VisiteTerrain
+
+        lot = self._lot('avis32-route', 'visite.jalon', jalon='demarrer_route')
+        self.assertEqual(self.api.post(BATCH, lot, format='json')
+                         .data['applied'], 1)
+        self.visite.refresh_from_db()
+        depart = self.visite.en_route_le
+        self.assertIsNotNone(depart)
+        rejeu = self.api.post(BATCH, lot, format='json')
+        self.assertEqual(rejeu.data['replayed'], 1)
+        # Un second pointage (autre clé) ne repousse jamais le jalon.
+        self._poster('avis32-route-2', 'visite.jalon', jalon='demarrer_route')
+        self.visite.refresh_from_db()
+        self.assertEqual(self.visite.en_route_le, depart)
+
+        resp = self._poster('avis32-arrivee', 'visite.jalon', jalon='arriver',
+                            gps={'lat': 33.5731, 'lng': -7.5898,
+                                 'precision_m': 12})
+        self.assertEqual(resp.data['applied'], 1, resp.data)
+        self.visite.refresh_from_db()
+        self.assertIsNotNone(self.visite.arrivee_le)
+        self.assertEqual(str(self.visite.arrivee_lat), '33.573100')
+        self.assertEqual(self.visite.arrivee_precision_m, 12)
+        self.assertEqual(self.visite.statut, VisiteTerrain.Statut.EN_COURS)
+
+    def test_arrivee_sans_gps_acceptee(self):
+        resp = self._poster('avis32-arr-nogps', 'visite.jalon',
+                            jalon='arriver')
+        self.assertEqual(resp.data['applied'], 1, resp.data)
+        self.visite.refresh_from_db()
+        self.assertIsNone(self.visite.arrivee_lat)
+
+    def test_gps_hors_bornes_refuse_sans_effet(self):
+        resp = self._poster('avis32-gps', 'visite.jalon', jalon='arriver',
+                            gps={'lat': 120, 'lng': 0})
+        self.assertEqual(resp.data['errors'], 1)
+        self.assertIn('GPS', resp.data['results'][0]['error'])
+        self.visite.refresh_from_db()
+        self.assertIsNone(self.visite.arrivee_le)
+
+    def test_jalon_inconnu_refuse(self):
+        resp = self._poster('avis32-jx', 'visite.jalon', jalon='voler')
+        self.assertEqual(resp.data['errors'], 1)
+        self.assertIn('Jalon inconnu', resp.data['results'][0]['error'])
+
+    def test_qualification_et_retour_terrain_poses(self):
+        resp = self._poster('avis32-q', 'visite.qualification',
+                            qualification=self.QUALIF)
+        self.assertEqual(resp.data['applied'], 1, resp.data)
+        resp = self._poster('avis32-r', 'visite.retour_terrain',
+                            retour_terrain='Tableau saturé.')
+        self.assertEqual(resp.data['applied'], 1, resp.data)
+        self.visite.refresh_from_db()
+        self.assertEqual(self.visite.qualification['temperature'], 'chaud')
+        self.assertEqual(self.visite.retour_terrain, 'Tableau saturé.')
+
+    def test_qualification_invalide_nomme_le_champ(self):
+        resp = self._poster('avis32-qx', 'visite.qualification',
+                            qualification={'temperature': 'brulant'})
+        self.assertEqual(resp.data['errors'], 1)
+        self.visite.refresh_from_db()
+        self.assertIsNone(self.visite.qualification)
+
+    def test_terminer_incomplet_refuse_puis_complet_une_fois(self):
+        from apps.visites.models import VisiteTerrain
+
+        resp = self._poster('avis32-t0', 'visite.terminer')
+        self.assertEqual(resp.data['errors'], 1)
+        self.assertIn('ne peut pas être terminée',
+                      resp.data['results'][0]['error'])
+        self.visite.refresh_from_db()
+        self.assertNotEqual(self.visite.statut, VisiteTerrain.Statut.TERMINEE)
+
+        with patch('apps.visites.selectors.visite_terrain_manquants',
+                   return_value=[]):
+            lot = self._lot('avis32-t1', 'visite.terminer')
+            self.assertEqual(self.api.post(BATCH, lot, format='json')
+                             .data['applied'], 1)
+            self.visite.refresh_from_db()
+            self.assertEqual(self.visite.statut,
+                             VisiteTerrain.Statut.TERMINEE)
+            termine_le = self.visite.date_realisee
+            chatter = LeadActivity.objects.filter(lead=self.lead).count()
+            self.assertEqual(self.api.post(BATCH, lot, format='json')
+                             .data['replayed'], 1)
+            # Autre clé : « Terminer » déjà fait = rien de ré-émis.
+            resp = self._poster('avis32-t2', 'visite.terminer')
+            self.assertEqual(resp.data['applied'], 1, resp.data)
+        self.visite.refresh_from_db()
+        self.assertEqual(self.visite.date_realisee, termine_le)
+        self.assertEqual(
+            LeadActivity.objects.filter(lead=self.lead).count(), chatter)
+
+    def test_collegue_et_autre_societe_indiscernables_d_un_id_inconnu(self):
+        for rang, api in enumerate((auth(self.collegue),
+                                    auth(self.etranger))):
+            resp = self._poster(f'avis32-x-{rang}', 'visite.terminer',
+                                api=api)
+            self.assertEqual(resp.data['errors'], 1)
+            self.assertIn('Visite inconnue', resp.data['results'][0]['error'])
+        self.visite.refresh_from_db()
+        self.assertIsNone(self.visite.date_realisee)
+
+    def test_jalon_reserve_a_l_assigne(self):
+        # Un administrateur VOIT la visite (portée de l'équipe) mais ne pointe
+        # pas l'arrivée à la place de l'assigné — comme en ligne.
+        admin = make_user(self.co_a, 'ofs-avis32-adm', role_legacy='admin')
+        resp = self._poster('avis32-be', 'visite.jalon',
+                            api=auth(admin), jalon='arriver')
+        self.assertEqual(resp.data['errors'], 1)
+        self.assertIn('assigné', resp.data['results'][0]['error'])
+        self.visite.refresh_from_db()
+        self.assertIsNone(self.visite.arrivee_le)
+
+    def test_visite_validee_reste_en_lecture_seule(self):
+        from apps.visites.models import VisiteTerrain
+
+        self.visite.statut = VisiteTerrain.Statut.VALIDEE
+        self.visite.save(update_fields=['statut'])
+        resp = self._poster('avis32-gel', 'visite.retour_terrain',
+                            retour_terrain='x')
+        self.assertEqual(resp.data['errors'], 1)
+        self.assertIn('lecture seule', resp.data['results'][0]['error'])
+
+
 class VidagesCroisesConcurrenceTests(WideTeardownTimeoutMixin, TransactionTestCase):
     """ACNC64 — deux vidages du même lot sur DEUX vraies connexions : le second
     lit le journal « en attente » PENDANT le handler du premier (verrou de

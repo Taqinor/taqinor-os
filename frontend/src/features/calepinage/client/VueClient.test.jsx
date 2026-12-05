@@ -554,6 +554,8 @@ describe('ACAL2023 — la vue client lit la conception courante servie', () => {
     }))
     rendre()
     await waitFor(() => expect(screen.getByTestId('client-tuile-calcul')).toHaveTextContent('calcul en cours'))
+    // 390 px : la valeur en mots passe à la ligne (classe « texte »), elle n'est plus tronquée en « calcul en c »
+    expect(screen.getByTestId('client-tuile-calcul').querySelector('.cal-client-marine-valeur-texte')).not.toBeNull()
     expect(screen.queryByTestId('client-tuile-kwh')).toBeNull()
     expect(screen.queryByTestId('client-tuile-couverture')).toBeNull()
     expect(screen.getByTestId('cal-vue-client').textContent).not.toMatch(/\d\s?%|kWh par an/)

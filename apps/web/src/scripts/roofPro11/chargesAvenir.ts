@@ -64,7 +64,7 @@ export const CHAMPS_PAR_TYPE: Record<TypeCharge, ReadonlyArray<{ cle: string; li
 
 export const LIBELLE_TYPE: Record<TypeCharge, string> = { vehicule: 'Voiture électrique', pac: 'Pompe à chaleur', clim: 'Climatisation' };
 
-/** « 22-24 » → [22, 23, 0] : de la première à la dernière heure INCLUSE, modulo 24 ; « 7 » → [7]. */
+/** « 22-24 » → [22, 23] : de la première heure à la FIN EXCLUE (22 h à 24 h = 2 h), modulo 24 ; « 22-2 » → 4 h ; « 7 » → [7]. */
 export function fenetreDepuisTexte(texte: string): number[] | null {
   const m = /^\s*(\d{1,2})\s*(?:[-–]\s*(\d{1,2}))?\s*$/.exec(texte);
   if (!m) return null;
@@ -73,7 +73,8 @@ export function fenetreDepuisTexte(texte: string): number[] | null {
   if (debut > 24 || fin > 24) return null;
   const dernier = fin >= debut ? fin : fin + 24; // 22-6 : la nuit, jusqu'au lendemain
   const heures: number[] = [];
-  for (let h = debut; h <= dernier; h += 1) heures.push(h % 24);
+  const dernierCreneau = fin === debut ? debut : dernier - 1; // la borne de fin n'est pas une heure de plus
+  for (let h = debut; h <= dernierCreneau; h += 1) heures.push(h % 24);
   return Array.from(new Set(heures));
 }
 

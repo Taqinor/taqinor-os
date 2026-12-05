@@ -449,11 +449,14 @@ def _table_moyennes_mensuelles(moyennes):
 
     lignes = ''.join(
         '<tr><td>%s</td><td>%s</td></tr>'
-        % (m['mois'], nombre_tel_que_servi(m['moyenne_pct'])
+        % (m['mois'], nombre_tel_que_servi(_en_pourcent(m['moyenne_pct']))
            if m['moyenne_pct'] is not None else '—')
         for m in moyennes)
+    # La matrice sert des facteurs [0 ; 1] (1 = plein soleil) : la clé
+    # ``moyenne_pct`` porte une FRACTION ; le tableau l'imprime en % (une
+    # décimale au plus, virgule française), sous un titre qui dit « accès ».
     return ('<table class="generique"><tr><th>Mois</th>'
-            '<th>Moyenne d’ombrage (%%)</th></tr>%s</table>' % lignes)
+            '<th>Accès solaire moyen (%%)</th></tr>%s</table>' % lignes)
 
 
 def _table_horizon(horizon):

@@ -736,6 +736,75 @@ test('ACAL1345 — trois pans : choisir le pan 2, le 3, revenir au 1 ne change p
   assert.notEqual(empreinteSansVue(manuel), empreinteSansVue({ ...manuel, pin: { lat: 34, lng: -7 } }))
 })
 
+test('D1 — solarAccess.computedAt (horodatage de calcul) est ignoré à la comparaison, jamais dans le contenu enregistré', () => {
+  const doc = (computedAt, ombre = 0.1) => ({ version: 2, zones: [{ id: 'p1', geometry: { solarAccess: { computedAt, ombre } } }] })
+  assert.equal(empreinteSansVue(doc('2026-12-05T05:57:05.949Z')), empreinteSansVue(doc('2026-12-05T06:21:45.681Z')))
+  assert.notEqual(empreinteSansVue(doc('a')), empreinteSansVue(doc('a', 0.2)), 'une vraie valeur de l’accès solaire reste comparée')
+  const b = { layout: doc('2026-12-05T06:21:45.681Z') }
+  assert.equal(brouillonLocalAProposer(b, doc('2026-12-05T05:57:05.949Z')), null, 'pas de faux brouillon d’un autre poste')
+  assert.equal(b.layout.zones[0].geometry.solarAccess.computedAt, '2026-12-05T06:21:45.681Z', 'le contenu garde l’horodatage')
+})
+
+test('ACAL1345 — écarts de 1e-10 à la re-sérialisation : même empreinte ; 1 cm ou un obstacle : empreinte différente', () => {
+  const doc = (dx, obstacles = []) => ({
+    version: 2, zones: [{ id: 'p1', vertices: [{ lat: 33.5 + dx, lng: -7.6 + dx }, { lat: 33.50001, lng: -7.6 }] }],
+    panneaux: [{ x: 12.345678 + dx, y: 3 }], obstacles,
+  })
+  assert.equal(empreinteSansVue(doc(1e-10)), empreinteSansVue(doc(0)), 'un écart de 1e-10 n’est pas une modification')
+  assert.notEqual(empreinteSansVue(doc(1e-5)), empreinteSansVue(doc(0)), 'au-delà de 1e-6, l’écart reste vu')
+  const panneauDeplace = doc(0)
+  panneauDeplace.panneaux[0].x += 0.01
+  assert.notEqual(empreinteSansVue(panneauDeplace), empreinteSansVue(doc(0)), 'un panneau déplacé de 1 cm')
+  assert.notEqual(empreinteSansVue(doc(0, [{ id: 'o1', x: 1, y: 2 }])), empreinteSansVue(doc(0)), 'un obstacle ajouté')
+})
+
+/* Lot 18 — le document servi et sa re-sérialisation sans geste ne diffèrent que par du DÉRIVÉ (résultats recalculés,
+   besoin de panneaux redérivé en taille automatique, bruit de virgule flottante) : ni brouillon écrit, ni bandeau. */
+const docAtelier = ({ dx = 0, kwh = 9000, besoin = 10, auto = true, obstacles = [], setbacksM = { haut: 0.5 } } = {}) => ({
+  version: 2, activeAreaId: 'p1', setbacksM,
+  zones: [{
+    id: 'p1', vertices: [[-7.6 + dx, 33.5], [-7.59, 33.5 + dx], [-7.59, 33.51]], obstacles,
+    neededPanels: besoin, neededAuto: auto, result: { annualKwh: kwh },
+    geometry: { count: 10, kwc: 4.1 + dx, panels: [{ cx: 1.2 + dx, cy: 3 }] },
+  }],
+  result: { panels: 10, kwc: 4.1 + dx, annualKwh: kwh, savings: null },
+})
+
+test('Lot 18 — ouvrir sans rien toucher : résultats recalculés et bruit de 1e-11 n’écrivent AUCUN brouillon, aucun bandeau', async () => {
+  const servi = docAtelier()
+  let doc = structuredClone(servi)
+  const { g, puts, attendre } = atelierFactice({ obtenirLayout: () => doc })
+  g.demarrer()
+  doc = docAtelier({ dx: 1e-11, kwh: 9123.4, besoin: 12 }) // le calcul revient après l'ouverture
+  await attendre(60_000)
+  assert.equal(puts.length, 0, `${puts.length} PUT sans geste`)
+  assert.equal(brouillonLocalAProposer({ layout: doc, horodatage: 't' }, servi), null, 'brouillon local : même document')
+  const lire = async () => ({ data: { layout: doc, horodatage: 't', base_empreinte: 'E1' } })
+  assert.equal(await lireBrouillonServeur({ lire, calepinageId: 1, hashBase: 'E1', layoutServi: servi }), null,
+    'brouillon d’un autre poste : même document')
+})
+
+test('Lot 18 — témoin : un nombre de panneaux CHOISI, un retrait ou un obstacle restent toujours vus', async () => {
+  const servi = docAtelier()
+  const vrais = {
+    'nombre de panneaux choisi': docAtelier({ besoin: 10, auto: false }),
+    'nombre choisi modifié': [docAtelier({ besoin: 12, auto: false }), docAtelier({ besoin: 10, auto: false })],
+    'retrait modifié': docAtelier({ setbacksM: { haut: 0.8 } }),
+    'obstacle ajouté': docAtelier({ obstacles: [{ id: 'o1', centerLng: -7.595, centerLat: 33.505, lengthM: 1, widthM: 1 }] }),
+  }
+  for (const [nom, cas] of Object.entries(vrais)) {
+    const [apres, avant] = Array.isArray(cas) ? cas : [cas, servi]
+    assert.notEqual(empreinteSansVue(apres), empreinteSansVue(avant), `${nom} : empreinte différente`)
+    assert.ok(brouillonLocalAProposer({ layout: apres, horodatage: 't' }, avant), `${nom} : bandeau proposé`)
+    let doc = structuredClone(avant)
+    const { g, puts, attendre } = atelierFactice({ obtenirLayout: () => doc })
+    g.demarrer()
+    doc = apres
+    await attendre(20_000)
+    assert.equal(puts.length, 1, `${nom} : un brouillon écrit`)
+  }
+})
+
 test('ACAL945 — estPanneReseau : vrai sans réponse ou ERR_NETWORK ; faux pour ECONNABORTED et toute réponse HTTP', () => {
   assert.equal(estPanneReseau(new Error('Network Error')), true)
   assert.equal(estPanneReseau({ code: 'ERR_NETWORK' }), true)

@@ -190,7 +190,9 @@ api.interceptors.response.use(
 
     // ACNC52 — une ÉCRITURE dont la réponse a expiré a peut-être abouti côté serveur
     // (gunicorn va au bout) : ne jamais inviter à rejouer. Texte unique (lib/apiError).
-    if (estEcritureExpiree(error) && !originalRequest.suppressErrorToast) {
+    // ACAL2047 — un appel marqué `silencieuxExpiration` dit lui-même l'expiration (écran de création : carte
+    // « trop tard mais créé ») : le toast global ne s'y ajoute pas.
+    if (estEcritureExpiree(error) && !originalRequest.suppressErrorToast && !originalRequest.silencieuxExpiration) {
       toastError(MESSAGE_ECRITURE_EXPIREE)
       return Promise.reject(error)
     }

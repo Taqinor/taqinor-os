@@ -1,0 +1,3 @@
+# AMSG58 — POST /portail/comptes-portail/72/provisionner-acces/ en Administrateur
+[acc_admin] POST /portail/comptes-portail/72/provisionner-acces/ body=null -> 200
+  {"utilisateur_id": 7673, "username": "amsg58@acc-demo.org", "email": "amsg58@acc-demo.org", "actif": true, "cree": true, "email_envoye": false, "detail": "Accès portail créé — e-mail non opérationnel : identifiants non envoyés."}

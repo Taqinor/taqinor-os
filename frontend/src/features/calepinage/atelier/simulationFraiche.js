@@ -18,11 +18,24 @@ export function p50Frais(resultat) {
     ? nombre(resultat?.production?.total?.p50_kwh) : null
 }
 
-/** Le bloc `chiffrage` servi, complété de la simulation fraîche de la pose (`simulation: {p50_kwh, a_jour: true}`,
-    lue par `affichageErp.ts::texteTotalProduction`) ; sans simulation fraîche : le bloc tel quel. */
-export function chiffrageAvecSimulation(chiffrage, p50) {
+/** ACAL1612 — ce que la simulation FRAÎCHE a servi sur la durée, tel quel : `projection` (années et P50 servis) et le motif
+    d'omission du serveur (`production.duree_de_vie.motif_omission`, vide quand le tableau pluriannuel existe). `null` sans
+    simulation fraîche. Aucun calcul : lu par `affichageErp.ts` pour dire si la fiche porte ou non sa dégradation. */
+export function dureeFraiche(resultat) {
+  if (p50Frais(resultat) == null) return null
+  const projection = Array.isArray(resultat?.production?.projection) ? resultat.production.projection : []
+  return {
+    projection: projection.filter((l) => nombre(l?.annee) != null && nombre(l?.p50_kwh) != null)
+      .map((l) => ({ annee: l.annee, p50_kwh: l.p50_kwh })),
+    motif_omission: typeof resultat?.production?.duree_de_vie?.motif_omission === 'string' ? resultat.production.duree_de_vie.motif_omission : '',
+  }
+}
+
+/** Le bloc `chiffrage` servi, complété de la simulation fraîche de la pose (`simulation: {p50_kwh, a_jour: true}` et, quand
+    elle est connue, `duree`), lue par `affichageErp.ts` ; sans simulation fraîche : le bloc tel quel. */
+export function chiffrageAvecSimulation(chiffrage, p50, duree = null) {
   if (p50 == null) return chiffrage ?? null
-  return { ...(chiffrage ?? {}), simulation: { p50_kwh: p50, a_jour: true } }
+  return { ...(chiffrage ?? {}), simulation: { p50_kwh: p50, a_jour: true, ...(duree ? { duree } : {}) } }
 }
 
 /* T4-X8-013 — UN chiffre de production pour une pose : le résultat que l'étape Résultats relit (`GET resultat/`) est
@@ -45,8 +58,13 @@ export function ecouterResultat(calepinageId, f) {
 
 /** Le P50 frais du calepinage, relu à chaque `rechargerLe` (enregistrement) et tant que la simulation tourne. */
 export function useSimulationFraiche(calepinageId, rechargerLe) {
-  const [etat, setEtat] = useState({ p50: null, cle: null })
-  useEffect(() => ecouterResultat(calepinageId, (resultat) => setEtat({ p50: p50Frais(resultat), cle: calepinageId })),
+  return useSimulationEtDuree(calepinageId, rechargerLe).p50
+}
+
+/** Le P50 frais ET ce que la simulation a servi sur la durée (`dureeFraiche`) : une seule lecture, un seul état. */
+export function useSimulationEtDuree(calepinageId, rechargerLe) {
+  const [etat, setEtat] = useState({ p50: null, duree: null, cle: null })
+  useEffect(() => ecouterResultat(calepinageId, (resultat) => setEtat({ p50: p50Frais(resultat), duree: dureeFraiche(resultat), cle: calepinageId })),
     [calepinageId])
   // Le compteur de relectures appartient à UNE source (calepinage + enregistrement) : une autre source repart de zéro.
   const source = `${calepinageId ?? ''}|${rechargerLe ?? ''}`
@@ -59,12 +77,13 @@ export function useSimulationFraiche(calepinageId, rechargerLe) {
     Promise.resolve().then(() => calepinageApi.calepinages.resultat(calepinageId)).then((rep) => {
       if (annule) return
       const d = rep?.data
-      setEtat({ p50: p50Frais(d), cle: calepinageId })
+      setEtat({ p50: p50Frais(d), duree: dureeFraiche(d), cle: calepinageId })
       if (p50Frais(d) == null && d?.simulation_automatique?.en_cours === true && relecture < RELECTURES_SIMULATION) {
         minuteur = window.setTimeout(() => setRelectures({ source, n: relecture + 1 }), INTERVALLE_SIMULATION_MS)
       }
-    }).catch(() => { if (!annule) setEtat({ p50: null, cle: calepinageId }) })
+    }).catch(() => { if (!annule) setEtat({ p50: null, duree: null, cle: calepinageId }) })
     return () => { annule = true; if (minuteur != null) window.clearTimeout(minuteur) }
   }, [calepinageId, rechargerLe, relecture, source])
-  return etat.cle === calepinageId ? etat.p50 : null
+  return etat.cle === calepinageId ? etat : SANS_SIMULATION
 }
+const SANS_SIMULATION = { p50: null, duree: null, cle: null }

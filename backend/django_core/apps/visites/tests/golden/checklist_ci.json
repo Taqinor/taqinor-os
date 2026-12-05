@@ -1,0 +1,3658 @@
+{
+  "socle": [
+    {
+      "categorie": "toiture_ci",
+      "libelle": "Toiture",
+      "slots": [
+        {
+          "code": "toiture_vue_generale",
+          "libelle": "Vue générale de la toiture",
+          "guide": "Cadrer toute la toiture, si possible depuis un point haut.",
+          "requis": true,
+          "min_photos": 2
+        },
+        {
+          "code": "toiture_structure_dessous",
+          "libelle": "Structure vue du dessous",
+          "guide": "Pannes, fermes ou portiques, vus depuis le bâtiment.",
+          "requis": true,
+          "min_photos": 1
+        },
+        {
+          "code": "toiture_etancheite",
+          "libelle": "Étanchéité",
+          "guide": "Relevés d'étanchéité, joints, points d'eau.",
+          "requis": false,
+          "min_photos": 1
+        },
+        {
+          "code": "toiture_lanterneaux",
+          "libelle": "Lanterneaux et exutoires",
+          "guide": "Les ouvertures en toiture et leur état.",
+          "requis": false,
+          "min_photos": 1
+        }
+      ],
+      "mesures": [
+        {
+          "code": "zones_toiture",
+          "libelle": "Zones de toiture (une par pan / bâtiment)",
+          "nature": "liste",
+          "requis": true,
+          "id_prefixe": "z",
+          "un_groupe_parmi": [
+            [
+              "surface_utile_m2"
+            ],
+            [
+              "longueur_m",
+              "largeur_m"
+            ]
+          ],
+          "forme": [
+            {
+              "code": "libelle",
+              "libelle": "Nom de la zone",
+              "nature": "texte",
+              "requis": true
+            },
+            {
+              "code": "batiment",
+              "libelle": "Bâtiment",
+              "nature": "texte",
+              "requis": false
+            },
+            {
+              "code": "longueur_m",
+              "libelle": "Longueur (m)",
+              "nature": "nombre",
+              "requis": false
+            },
+            {
+              "code": "largeur_m",
+              "libelle": "Largeur (m)",
+              "nature": "nombre",
+              "requis": false
+            },
+            {
+              "code": "surface_utile_m2",
+              "libelle": "Surface utile (m²)",
+              "nature": "nombre",
+              "requis": false
+            },
+            {
+              "code": "pente_deg",
+              "libelle": "Pente (°)",
+              "nature": "nombre",
+              "requis": true
+            },
+            {
+              "code": "orientation",
+              "libelle": "Orientation du pan",
+              "nature": "choix",
+              "requis": true,
+              "choix": [
+                "nord",
+                "nord_est",
+                "est",
+                "sud_est",
+                "sud",
+                "sud_ouest",
+                "ouest",
+                "nord_ouest"
+              ]
+            },
+            {
+              "code": "couverture",
+              "libelle": "Type de couverture",
+              "nature": "choix",
+              "requis": true,
+              "choix": [
+                "bac_acier",
+                "beton",
+                "fibrociment",
+                "tole",
+                "tuile",
+                "autre"
+              ]
+            },
+            {
+              "code": "age_ans",
+              "libelle": "Âge de la couverture (ans)",
+              "nature": "entier",
+              "requis": false
+            },
+            {
+              "code": "structure",
+              "libelle": "Structure porteuse",
+              "nature": "choix",
+              "requis": true,
+              "choix": [
+                "portique",
+                "ferme",
+                "dalle",
+                "autre"
+              ]
+            },
+            {
+              "code": "portee_pannes_m",
+              "libelle": "Portée des pannes (m)",
+              "nature": "nombre",
+              "requis": false
+            },
+            {
+              "code": "entraxe_pannes_m",
+              "libelle": "Entraxe des pannes (m)",
+              "nature": "nombre",
+              "requis": false
+            },
+            {
+              "code": "epaisseur_bac_mm",
+              "libelle": "Épaisseur du bac (mm)",
+              "nature": "nombre",
+              "requis": false
+            },
+            {
+              "code": "etancheite",
+              "libelle": "Étanchéité",
+              "nature": "objet",
+              "requis": false,
+              "forme": [
+                {
+                  "code": "type",
+                  "libelle": "Type d'étanchéité",
+                  "nature": "texte",
+                  "requis": false
+                },
+                {
+                  "code": "age_ans",
+                  "libelle": "Âge de l'étanchéité (ans)",
+                  "nature": "entier",
+                  "requis": false
+                },
+                {
+                  "code": "sous_garantie",
+                  "libelle": "Étanchéité sous garantie",
+                  "nature": "booleen",
+                  "requis": false
+                }
+              ]
+            },
+            {
+              "code": "lanterneaux_exutoires",
+              "libelle": "Lanterneaux et exutoires",
+              "nature": "texte",
+              "requis": false
+            },
+            {
+              "code": "ligne_de_vie_existante",
+              "libelle": "Ligne de vie existante",
+              "nature": "booleen",
+              "requis": false
+            },
+            {
+              "code": "charge_admissible_declaree_kg_m2",
+              "libelle": "Charge admissible déclarée (kg/m²)",
+              "nature": "nombre",
+              "requis": false
+            },
+            {
+              "code": "charge_admissible_piece",
+              "libelle": "Pièce justifiant la charge admissible (bureau de contrôle ou propriétaire)",
+              "nature": "piece",
+              "requis": false,
+              "requis_si": "charge_admissible_declaree_kg_m2"
+            },
+            {
+              "code": "fibrociment",
+              "libelle": "Amiante possible — diagnostic requis",
+              "nature": "booleen",
+              "requis": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "categorie": "tableau_general",
+      "libelle": "Tableau général (TGBT)",
+      "slots": [
+        {
+          "code": "tgbt_ouvert",
+          "libelle": "TGBT ouvert (appareil de tête et départs)",
+          "guide": "Capot ouvert, calibres et étiquettes lisibles.",
+          "requis": true,
+          "min_photos": 1
+        }
+      ],
+      "mesures": [
+        {
+          "code": "calibre_a",
+          "libelle": "Calibre de l'appareil de tête (A)",
+          "unite": "A",
+          "nature": "nombre",
+          "requis": true
+        },
+        {
+          "code": "depart_disponible",
+          "libelle": "Départ disponible pour le PV",
+          "nature": "booleen",
+          "requis": true
+        },
+        {
+          "code": "regime_neutre",
+          "libelle": "Régime de neutre",
+          "nature": "choix",
+          "requis": false,
+          "choix": [
+            "TT",
+            "TN",
+            "IT",
+            "inconnu"
+          ]
+        },
+        {
+          "code": "parafoudre_existant",
+          "libelle": "Parafoudre existant",
+          "nature": "booleen",
+          "requis": false
+        }
+      ]
+    },
+    {
+      "categorie": "comptage",
+      "libelle": "Comptage",
+      "slots": [
+        {
+          "code": "comptage_plaque",
+          "libelle": "Plaque du compteur",
+          "guide": "Plaque lisible : type, calibre, puissance.",
+          "requis": true,
+          "min_photos": 1
+        },
+        {
+          "code": "comptage_contrat",
+          "libelle": "Contrat ou facture",
+          "guide": "La page du contrat qui porte la puissance souscrite.",
+          "requis": false,
+          "min_photos": 1
+        }
+      ],
+      "mesures": [
+        {
+          "code": "type_compteur",
+          "libelle": "Type de compteur",
+          "nature": "texte",
+          "requis": true
+        },
+        {
+          "code": "niveau_tension_constate",
+          "libelle": "Niveau de tension constaté",
+          "nature": "choix",
+          "requis": true,
+          "choix": [
+            "bt",
+            "mt",
+            "inconnu"
+          ]
+        },
+        {
+          "code": "puissance_souscrite_kva_constatee",
+          "libelle": "Puissance souscrite constatée (plaque / contrat)",
+          "unite": "kVA",
+          "nature": "nombre",
+          "requis": false
+        },
+        {
+          "code": "phases",
+          "libelle": "Phases du compteur",
+          "nature": "choix",
+          "requis": false,
+          "choix": [
+            "monophase",
+            "triphase"
+          ]
+        },
+        {
+          "code": "mise_a_la_terre",
+          "libelle": "Mise à la terre existante",
+          "nature": "choix",
+          "requis": true,
+          "choix": [
+            "conforme",
+            "a_creer",
+            "a_verifier"
+          ]
+        }
+      ]
+    },
+    {
+      "categorie": "cheminement",
+      "libelle": "Cheminement des câbles",
+      "slots": [
+        {
+          "code": "cheminement_parcours",
+          "libelle": "Parcours toit → onduleur",
+          "guide": "Photos du trajet prévu des câbles (optionnel).",
+          "requis": false,
+          "min_photos": 1
+        }
+      ],
+      "mesures": [
+        {
+          "code": "trajets",
+          "libelle": "Trajets de câbles",
+          "nature": "liste",
+          "requis": true,
+          "aide": "Mesurez chaque distance UN SEUL SENS, à la longueur réelle du trajet : le câble DC aller-retour (2 × le nombre de chaînes) est calculé pour vous, ne doublez pas. « Distance onduleur → TGBT » se mesure pour chaque onduleur. Plusieurs trajets : le plus long est retenu, pas la somme.",
+          "au_moins_un": [
+            "longueur_dc_m",
+            "longueur_ac_m"
+          ],
+          "forme": [
+            {
+              "code": "libelle",
+              "libelle": "Trajet",
+              "nature": "texte",
+              "requis": false
+            },
+            {
+              "code": "longueur_dc_m",
+              "libelle": "Distance champ → onduleur (m, un sens)",
+              "nature": "nombre",
+              "requis": false
+            },
+            {
+              "code": "longueur_ac_m",
+              "libelle": "Distance onduleur → TGBT (m)",
+              "nature": "nombre",
+              "requis": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "categorie": "acces_securite",
+      "libelle": "Accès et sécurité",
+      "slots": [
+        {
+          "code": "acces_toiture",
+          "libelle": "Accès à la toiture",
+          "guide": "Escalier, échelle, trappe : comment on monte.",
+          "requis": true,
+          "min_photos": 1
+        }
+      ],
+      "mesures": [
+        {
+          "code": "escalier",
+          "libelle": "Escalier d'accès",
+          "nature": "booleen",
+          "requis": false
+        },
+        {
+          "code": "echelle",
+          "libelle": "Échelle nécessaire",
+          "nature": "booleen",
+          "requis": false
+        },
+        {
+          "code": "nacelle",
+          "libelle": "Nacelle nécessaire",
+          "nature": "booleen",
+          "requis": false
+        },
+        {
+          "code": "grue_possible",
+          "libelle": "Grue possible",
+          "nature": "booleen",
+          "requis": false
+        },
+        {
+          "code": "horaires_acces",
+          "libelle": "Horaires d'accès au site",
+          "nature": "texte",
+          "requis": false
+        },
+        {
+          "code": "zones_fragiles",
+          "libelle": "Zones fragiles (lanterneaux, bac corrodé…)",
+          "nature": "texte",
+          "requis": false
+        }
+      ]
+    },
+    {
+      "categorie": "autres_autorisations",
+      "libelle": "Autres autorisations",
+      "slots": [],
+      "mesures": [
+        {
+          "code": "texte",
+          "libelle": "Autres autorisations à confirmer avec le client (décret 2.25.100 art. 26)",
+          "nature": "texte",
+          "requis": false
+        }
+      ]
+    },
+    {
+      "categorie": "general",
+      "libelle": "Général",
+      "slots": [
+        {
+          "code": "general_facade",
+          "libelle": "Façade du bâtiment",
+          "guide": "Vue d'ensemble depuis la rue.",
+          "requis": true,
+          "min_photos": 1
+        }
+      ],
+      "mesures": []
+    }
+  ],
+  "commerce_requise": [
+    {
+      "categorie": "site_commerce",
+      "libelle": "Site commerce",
+      "slots": [
+        {
+          "code": "secours_existant",
+          "libelle": "Secours existant (groupe, onduleur UPS, inverseur)",
+          "guide": "Plaque ou vue du groupe, de l'onduleur UPS ou de l'inverseur de source.",
+          "requis": false,
+          "min_photos": 1
+        }
+      ],
+      "mesures": [
+        {
+          "code": "categorie",
+          "libelle": "Catégorie du site",
+          "nature": "choix",
+          "requis": true,
+          "choix": [
+            "hotel",
+            "restaurant",
+            "cafe",
+            "boulangerie",
+            "commerce",
+            "supermarche",
+            "boucherie",
+            "pharmacie",
+            "coiffure",
+            "pressing",
+            "bureau",
+            "sante",
+            "ecole",
+            "salle_sport",
+            "hammam",
+            "garage",
+            "atelier",
+            "imprimerie",
+            "station_service",
+            "entrepot",
+            "froid",
+            "mosquee",
+            "autre"
+          ]
+        },
+        {
+          "code": "horaires_constates",
+          "libelle": "Horaires et jours d'ouverture",
+          "nature": "texte",
+          "requis": true
+        },
+        {
+          "code": "equipements_principaux",
+          "libelle": "Équipements principaux",
+          "nature": "texte",
+          "requis": false
+        },
+        {
+          "code": "circuits_critiques",
+          "libelle": "Circuits critiques",
+          "nature": "liste",
+          "requis": false,
+          "forme": [
+            {
+              "code": "circuit",
+              "libelle": "Circuit critique",
+              "nature": "choix",
+              "requis": true,
+              "choix": [
+                "froid",
+                "medical",
+                "informatique",
+                "cuisine",
+                "autre"
+              ]
+            },
+            {
+              "code": "precision",
+              "libelle": "Précision",
+              "nature": "texte",
+              "requis": false
+            }
+          ]
+        },
+        {
+          "code": "secours_groupe",
+          "libelle": "Groupe électrogène existant",
+          "nature": "booleen",
+          "requis": false
+        },
+        {
+          "code": "secours_ups",
+          "libelle": "Onduleur UPS existant",
+          "nature": "booleen",
+          "requis": false
+        },
+        {
+          "code": "secours_inverseur",
+          "libelle": "Inverseur de source existant",
+          "nature": "booleen",
+          "requis": false
+        },
+        {
+          "code": "acces_pendant_ouverture",
+          "libelle": "Contraintes d'accès pendant l'ouverture",
+          "nature": "texte",
+          "requis": false
+        },
+        {
+          "code": "besoin_continuite_service",
+          "libelle": "Besoin de continuité de service",
+          "nature": "booleen",
+          "requis": true
+        }
+      ]
+    },
+    {
+      "categorie": "toiture_ci",
+      "libelle": "Toiture",
+      "slots": [
+        {
+          "code": "toiture_vue_generale",
+          "libelle": "Vue générale de la toiture",
+          "guide": "Cadrer toute la toiture, si possible depuis un point haut.",
+          "requis": true,
+          "min_photos": 2
+        },
+        {
+          "code": "toiture_structure_dessous",
+          "libelle": "Structure vue du dessous",
+          "guide": "Pannes, fermes ou portiques, vus depuis le bâtiment.",
+          "requis": true,
+          "min_photos": 1
+        },
+        {
+          "code": "toiture_etancheite",
+          "libelle": "Étanchéité",
+          "guide": "Relevés d'étanchéité, joints, points d'eau.",
+          "requis": false,
+          "min_photos": 1
+        },
+        {
+          "code": "toiture_lanterneaux",
+          "libelle": "Lanterneaux et exutoires",
+          "guide": "Les ouvertures en toiture et leur état.",
+          "requis": false,
+          "min_photos": 1
+        }
+      ],
+      "mesures": [
+        {
+          "code": "zones_toiture",
+          "libelle": "Zones de toiture (une par pan / bâtiment)",
+          "nature": "liste",
+          "requis": true,
+          "id_prefixe": "z",
+          "un_groupe_parmi": [
+            [
+              "surface_utile_m2"
+            ],
+            [
+              "longueur_m",
+              "largeur_m"
+            ]
+          ],
+          "forme": [
+            {
+              "code": "libelle",
+              "libelle": "Nom de la zone",
+              "nature": "texte",
+              "requis": true
+            },
+            {
+              "code": "batiment",
+              "libelle": "Bâtiment",
+              "nature": "texte",
+              "requis": false
+            },
+            {
+              "code": "longueur_m",
+              "libelle": "Longueur (m)",
+              "nature": "nombre",
+              "requis": false
+            },
+            {
+              "code": "largeur_m",
+              "libelle": "Largeur (m)",
+              "nature": "nombre",
+              "requis": false
+            },
+            {
+              "code": "surface_utile_m2",
+              "libelle": "Surface utile (m²)",
+              "nature": "nombre",
+              "requis": false
+            },
+            {
+              "code": "pente_deg",
+              "libelle": "Pente (°)",
+              "nature": "nombre",
+              "requis": true
+            },
+            {
+              "code": "orientation",
+              "libelle": "Orientation du pan",
+              "nature": "choix",
+              "requis": true,
+              "choix": [
+                "nord",
+                "nord_est",
+                "est",
+                "sud_est",
+                "sud",
+                "sud_ouest",
+                "ouest",
+                "nord_ouest"
+              ]
+            },
+            {
+              "code": "couverture",
+              "libelle": "Type de couverture",
+              "nature": "choix",
+              "requis": true,
+              "choix": [
+                "bac_acier",
+                "beton",
+                "fibrociment",
+                "tole",
+                "tuile",
+                "autre"
+              ]
+            },
+            {
+              "code": "age_ans",
+              "libelle": "Âge de la couverture (ans)",
+              "nature": "entier",
+              "requis": false
+            },
+            {
+              "code": "structure",
+              "libelle": "Structure porteuse",
+              "nature": "choix",
+              "requis": true,
+              "choix": [
+                "portique",
+                "ferme",
+                "dalle",
+                "autre"
+              ]
+            },
+            {
+              "code": "portee_pannes_m",
+              "libelle": "Portée des pannes (m)",
+              "nature": "nombre",
+              "requis": false
+            },
+            {
+              "code": "entraxe_pannes_m",
+              "libelle": "Entraxe des pannes (m)",
+              "nature": "nombre",
+              "requis": false
+            },
+            {
+              "code": "epaisseur_bac_mm",
+              "libelle": "Épaisseur du bac (mm)",
+              "nature": "nombre",
+              "requis": false
+            },
+            {
+              "code": "etancheite",
+              "libelle": "Étanchéité",
+              "nature": "objet",
+              "requis": false,
+              "forme": [
+                {
+                  "code": "type",
+                  "libelle": "Type d'étanchéité",
+                  "nature": "texte",
+                  "requis": false
+                },
+                {
+                  "code": "age_ans",
+                  "libelle": "Âge de l'étanchéité (ans)",
+                  "nature": "entier",
+                  "requis": false
+                },
+                {
+                  "code": "sous_garantie",
+                  "libelle": "Étanchéité sous garantie",
+                  "nature": "booleen",
+                  "requis": false
+                }
+              ]
+            },
+            {
+              "code": "lanterneaux_exutoires",
+              "libelle": "Lanterneaux et exutoires",
+              "nature": "texte",
+              "requis": false
+            },
+            {
+              "code": "ligne_de_vie_existante",
+              "libelle": "Ligne de vie existante",
+              "nature": "booleen",
+              "requis": false
+            },
+            {
+              "code": "charge_admissible_declaree_kg_m2",
+              "libelle": "Charge admissible déclarée (kg/m²)",
+              "nature": "nombre",
+              "requis": false
+            },
+            {
+              "code": "charge_admissible_piece",
+              "libelle": "Pièce justifiant la charge admissible (bureau de contrôle ou propriétaire)",
+              "nature": "piece",
+              "requis": false,
+              "requis_si": "charge_admissible_declaree_kg_m2"
+            },
+            {
+              "code": "fibrociment",
+              "libelle": "Amiante possible — diagnostic requis",
+              "nature": "booleen",
+              "requis": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "categorie": "tableau_general",
+      "libelle": "Tableau général (TGBT)",
+      "slots": [
+        {
+          "code": "tgbt_ouvert",
+          "libelle": "TGBT ouvert (appareil de tête et départs)",
+          "guide": "Capot ouvert, calibres et étiquettes lisibles.",
+          "requis": true,
+          "min_photos": 1
+        }
+      ],
+      "mesures": [
+        {
+          "code": "calibre_a",
+          "libelle": "Calibre de l'appareil de tête (A)",
+          "unite": "A",
+          "nature": "nombre",
+          "requis": true
+        },
+        {
+          "code": "depart_disponible",
+          "libelle": "Départ disponible pour le PV",
+          "nature": "booleen",
+          "requis": true
+        },
+        {
+          "code": "regime_neutre",
+          "libelle": "Régime de neutre",
+          "nature": "choix",
+          "requis": false,
+          "choix": [
+            "TT",
+            "TN",
+            "IT",
+            "inconnu"
+          ]
+        },
+        {
+          "code": "parafoudre_existant",
+          "libelle": "Parafoudre existant",
+          "nature": "booleen",
+          "requis": false
+        }
+      ]
+    },
+    {
+      "categorie": "comptage",
+      "libelle": "Comptage",
+      "slots": [
+        {
+          "code": "comptage_plaque",
+          "libelle": "Plaque du compteur",
+          "guide": "Plaque lisible : type, calibre, puissance.",
+          "requis": true,
+          "min_photos": 1
+        },
+        {
+          "code": "comptage_contrat",
+          "libelle": "Contrat ou facture",
+          "guide": "La page du contrat qui porte la puissance souscrite.",
+          "requis": false,
+          "min_photos": 1
+        }
+      ],
+      "mesures": [
+        {
+          "code": "type_compteur",
+          "libelle": "Type de compteur",
+          "nature": "texte",
+          "requis": true
+        },
+        {
+          "code": "niveau_tension_constate",
+          "libelle": "Niveau de tension constaté",
+          "nature": "choix",
+          "requis": true,
+          "choix": [
+            "bt",
+            "mt",
+            "inconnu"
+          ]
+        },
+        {
+          "code": "puissance_souscrite_kva_constatee",
+          "libelle": "Puissance souscrite constatée (plaque / contrat)",
+          "unite": "kVA",
+          "nature": "nombre",
+          "requis": false
+        },
+        {
+          "code": "phases",
+          "libelle": "Phases du compteur",
+          "nature": "choix",
+          "requis": false,
+          "choix": [
+            "monophase",
+            "triphase"
+          ]
+        },
+        {
+          "code": "mise_a_la_terre",
+          "libelle": "Mise à la terre existante",
+          "nature": "choix",
+          "requis": true,
+          "choix": [
+            "conforme",
+            "a_creer",
+            "a_verifier"
+          ]
+        }
+      ]
+    },
+    {
+      "categorie": "cheminement",
+      "libelle": "Cheminement des câbles",
+      "slots": [
+        {
+          "code": "cheminement_parcours",
+          "libelle": "Parcours toit → onduleur",
+          "guide": "Photos du trajet prévu des câbles (optionnel).",
+          "requis": false,
+          "min_photos": 1
+        }
+      ],
+      "mesures": [
+        {
+          "code": "trajets",
+          "libelle": "Trajets de câbles",
+          "nature": "liste",
+          "requis": true,
+          "aide": "Mesurez chaque distance UN SEUL SENS, à la longueur réelle du trajet : le câble DC aller-retour (2 × le nombre de chaînes) est calculé pour vous, ne doublez pas. « Distance onduleur → TGBT » se mesure pour chaque onduleur. Plusieurs trajets : le plus long est retenu, pas la somme.",
+          "au_moins_un": [
+            "longueur_dc_m",
+            "longueur_ac_m"
+          ],
+          "forme": [
+            {
+              "code": "libelle",
+              "libelle": "Trajet",
+              "nature": "texte",
+              "requis": false
+            },
+            {
+              "code": "longueur_dc_m",
+              "libelle": "Distance champ → onduleur (m, un sens)",
+              "nature": "nombre",
+              "requis": false
+            },
+            {
+              "code": "longueur_ac_m",
+              "libelle": "Distance onduleur → TGBT (m)",
+              "nature": "nombre",
+              "requis": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "categorie": "acces_securite",
+      "libelle": "Accès et sécurité",
+      "slots": [
+        {
+          "code": "acces_toiture",
+          "libelle": "Accès à la toiture",
+          "guide": "Escalier, échelle, trappe : comment on monte.",
+          "requis": true,
+          "min_photos": 1
+        }
+      ],
+      "mesures": [
+        {
+          "code": "escalier",
+          "libelle": "Escalier d'accès",
+          "nature": "booleen",
+          "requis": false
+        },
+        {
+          "code": "echelle",
+          "libelle": "Échelle nécessaire",
+          "nature": "booleen",
+          "requis": false
+        },
+        {
+          "code": "nacelle",
+          "libelle": "Nacelle nécessaire",
+          "nature": "booleen",
+          "requis": false
+        },
+        {
+          "code": "grue_possible",
+          "libelle": "Grue possible",
+          "nature": "booleen",
+          "requis": false
+        },
+        {
+          "code": "horaires_acces",
+          "libelle": "Horaires d'accès au site",
+          "nature": "texte",
+          "requis": false
+        },
+        {
+          "code": "zones_fragiles",
+          "libelle": "Zones fragiles (lanterneaux, bac corrodé…)",
+          "nature": "texte",
+          "requis": false
+        }
+      ]
+    },
+    {
+      "categorie": "autres_autorisations",
+      "libelle": "Autres autorisations",
+      "slots": [],
+      "mesures": [
+        {
+          "code": "texte",
+          "libelle": "Autres autorisations à confirmer avec le client (décret 2.25.100 art. 26)",
+          "nature": "texte",
+          "requis": false
+        }
+      ]
+    },
+    {
+      "categorie": "general",
+      "libelle": "Général",
+      "slots": [
+        {
+          "code": "general_facade",
+          "libelle": "Façade du bâtiment",
+          "guide": "Vue d'ensemble depuis la rue.",
+          "requis": true,
+          "min_photos": 1
+        }
+      ],
+      "mesures": []
+    }
+  ],
+  "commerce_facultative": [
+    {
+      "categorie": "site_commerce",
+      "libelle": "Site commerce",
+      "slots": [
+        {
+          "code": "secours_existant",
+          "libelle": "Secours existant (groupe, onduleur UPS, inverseur)",
+          "guide": "Plaque ou vue du groupe, de l'onduleur UPS ou de l'inverseur de source.",
+          "requis": false,
+          "min_photos": 1
+        }
+      ],
+      "mesures": [
+        {
+          "code": "categorie",
+          "libelle": "Catégorie du site",
+          "nature": "choix",
+          "requis": false,
+          "choix": [
+            "hotel",
+            "restaurant",
+            "cafe",
+            "boulangerie",
+            "commerce",
+            "supermarche",
+            "boucherie",
+            "pharmacie",
+            "coiffure",
+            "pressing",
+            "bureau",
+            "sante",
+            "ecole",
+            "salle_sport",
+            "hammam",
+            "garage",
+            "atelier",
+            "imprimerie",
+            "station_service",
+            "entrepot",
+            "froid",
+            "mosquee",
+            "autre"
+          ]
+        },
+        {
+          "code": "horaires_constates",
+          "libelle": "Horaires et jours d'ouverture",
+          "nature": "texte",
+          "requis": false
+        },
+        {
+          "code": "equipements_principaux",
+          "libelle": "Équipements principaux",
+          "nature": "texte",
+          "requis": false
+        },
+        {
+          "code": "circuits_critiques",
+          "libelle": "Circuits critiques",
+          "nature": "liste",
+          "requis": false,
+          "forme": [
+            {
+              "code": "circuit",
+              "libelle": "Circuit critique",
+              "nature": "choix",
+              "requis": true,
+              "choix": [
+                "froid",
+                "medical",
+                "informatique",
+                "cuisine",
+                "autre"
+              ]
+            },
+            {
+              "code": "precision",
+              "libelle": "Précision",
+              "nature": "texte",
+              "requis": false
+            }
+          ]
+        },
+        {
+          "code": "secours_groupe",
+          "libelle": "Groupe électrogène existant",
+          "nature": "booleen",
+          "requis": false
+        },
+        {
+          "code": "secours_ups",
+          "libelle": "Onduleur UPS existant",
+          "nature": "booleen",
+          "requis": false
+        },
+        {
+          "code": "secours_inverseur",
+          "libelle": "Inverseur de source existant",
+          "nature": "booleen",
+          "requis": false
+        },
+        {
+          "code": "acces_pendant_ouverture",
+          "libelle": "Contraintes d'accès pendant l'ouverture",
+          "nature": "texte",
+          "requis": false
+        },
+        {
+          "code": "besoin_continuite_service",
+          "libelle": "Besoin de continuité de service",
+          "nature": "booleen",
+          "requis": false
+        }
+      ]
+    },
+    {
+      "categorie": "toiture_ci",
+      "libelle": "Toiture",
+      "slots": [
+        {
+          "code": "toiture_vue_generale",
+          "libelle": "Vue générale de la toiture",
+          "guide": "Cadrer toute la toiture, si possible depuis un point haut.",
+          "requis": true,
+          "min_photos": 2
+        },
+        {
+          "code": "toiture_structure_dessous",
+          "libelle": "Structure vue du dessous",
+          "guide": "Pannes, fermes ou portiques, vus depuis le bâtiment.",
+          "requis": true,
+          "min_photos": 1
+        },
+        {
+          "code": "toiture_etancheite",
+          "libelle": "Étanchéité",
+          "guide": "Relevés d'étanchéité, joints, points d'eau.",
+          "requis": false,
+          "min_photos": 1
+        },
+        {
+          "code": "toiture_lanterneaux",
+          "libelle": "Lanterneaux et exutoires",
+          "guide": "Les ouvertures en toiture et leur état.",
+          "requis": false,
+          "min_photos": 1
+        }
+      ],
+      "mesures": [
+        {
+          "code": "zones_toiture",
+          "libelle": "Zones de toiture (une par pan / bâtiment)",
+          "nature": "liste",
+          "requis": true,
+          "id_prefixe": "z",
+          "un_groupe_parmi": [
+            [
+              "surface_utile_m2"
+            ],
+            [
+              "longueur_m",
+              "largeur_m"
+            ]
+          ],
+          "forme": [
+            {
+              "code": "libelle",
+              "libelle": "Nom de la zone",
+              "nature": "texte",
+              "requis": true
+            },
+            {
+              "code": "batiment",
+              "libelle": "Bâtiment",
+              "nature": "texte",
+              "requis": false
+            },
+            {
+              "code": "longueur_m",
+              "libelle": "Longueur (m)",
+              "nature": "nombre",
+              "requis": false
+            },
+            {
+              "code": "largeur_m",
+              "libelle": "Largeur (m)",
+              "nature": "nombre",
+              "requis": false
+            },
+            {
+              "code": "surface_utile_m2",
+              "libelle": "Surface utile (m²)",
+              "nature": "nombre",
+              "requis": false
+            },
+            {
+              "code": "pente_deg",
+              "libelle": "Pente (°)",
+              "nature": "nombre",
+              "requis": true
+            },
+            {
+              "code": "orientation",
+              "libelle": "Orientation du pan",
+              "nature": "choix",
+              "requis": true,
+              "choix": [
+                "nord",
+                "nord_est",
+                "est",
+                "sud_est",
+                "sud",
+                "sud_ouest",
+                "ouest",
+                "nord_ouest"
+              ]
+            },
+            {
+              "code": "couverture",
+              "libelle": "Type de couverture",
+              "nature": "choix",
+              "requis": true,
+              "choix": [
+                "bac_acier",
+                "beton",
+                "fibrociment",
+                "tole",
+                "tuile",
+                "autre"
+              ]
+            },
+            {
+              "code": "age_ans",
+              "libelle": "Âge de la couverture (ans)",
+              "nature": "entier",
+              "requis": false
+            },
+            {
+              "code": "structure",
+              "libelle": "Structure porteuse",
+              "nature": "choix",
+              "requis": true,
+              "choix": [
+                "portique",
+                "ferme",
+                "dalle",
+                "autre"
+              ]
+            },
+            {
+              "code": "portee_pannes_m",
+              "libelle": "Portée des pannes (m)",
+              "nature": "nombre",
+              "requis": false
+            },
+            {
+              "code": "entraxe_pannes_m",
+              "libelle": "Entraxe des pannes (m)",
+              "nature": "nombre",
+              "requis": false
+            },
+            {
+              "code": "epaisseur_bac_mm",
+              "libelle": "Épaisseur du bac (mm)",
+              "nature": "nombre",
+              "requis": false
+            },
+            {
+              "code": "etancheite",
+              "libelle": "Étanchéité",
+              "nature": "objet",
+              "requis": false,
+              "forme": [
+                {
+                  "code": "type",
+                  "libelle": "Type d'étanchéité",
+                  "nature": "texte",
+                  "requis": false
+                },
+                {
+                  "code": "age_ans",
+                  "libelle": "Âge de l'étanchéité (ans)",
+                  "nature": "entier",
+                  "requis": false
+                },
+                {
+                  "code": "sous_garantie",
+                  "libelle": "Étanchéité sous garantie",
+                  "nature": "booleen",
+                  "requis": false
+                }
+              ]
+            },
+            {
+              "code": "lanterneaux_exutoires",
+              "libelle": "Lanterneaux et exutoires",
+              "nature": "texte",
+              "requis": false
+            },
+            {
+              "code": "ligne_de_vie_existante",
+              "libelle": "Ligne de vie existante",
+              "nature": "booleen",
+              "requis": false
+            },
+            {
+              "code": "charge_admissible_declaree_kg_m2",
+              "libelle": "Charge admissible déclarée (kg/m²)",
+              "nature": "nombre",
+              "requis": false
+            },
+            {
+              "code": "charge_admissible_piece",
+              "libelle": "Pièce justifiant la charge admissible (bureau de contrôle ou propriétaire)",
+              "nature": "piece",
+              "requis": false,
+              "requis_si": "charge_admissible_declaree_kg_m2"
+            },
+            {
+              "code": "fibrociment",
+              "libelle": "Amiante possible — diagnostic requis",
+              "nature": "booleen",
+              "requis": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "categorie": "tableau_general",
+      "libelle": "Tableau général (TGBT)",
+      "slots": [
+        {
+          "code": "tgbt_ouvert",
+          "libelle": "TGBT ouvert (appareil de tête et départs)",
+          "guide": "Capot ouvert, calibres et étiquettes lisibles.",
+          "requis": true,
+          "min_photos": 1
+        }
+      ],
+      "mesures": [
+        {
+          "code": "calibre_a",
+          "libelle": "Calibre de l'appareil de tête (A)",
+          "unite": "A",
+          "nature": "nombre",
+          "requis": true
+        },
+        {
+          "code": "depart_disponible",
+          "libelle": "Départ disponible pour le PV",
+          "nature": "booleen",
+          "requis": true
+        },
+        {
+          "code": "regime_neutre",
+          "libelle": "Régime de neutre",
+          "nature": "choix",
+          "requis": false,
+          "choix": [
+            "TT",
+            "TN",
+            "IT",
+            "inconnu"
+          ]
+        },
+        {
+          "code": "parafoudre_existant",
+          "libelle": "Parafoudre existant",
+          "nature": "booleen",
+          "requis": false
+        }
+      ]
+    },
+    {
+      "categorie": "comptage",
+      "libelle": "Comptage",
+      "slots": [
+        {
+          "code": "comptage_plaque",
+          "libelle": "Plaque du compteur",
+          "guide": "Plaque lisible : type, calibre, puissance.",
+          "requis": true,
+          "min_photos": 1
+        },
+        {
+          "code": "comptage_contrat",
+          "libelle": "Contrat ou facture",
+          "guide": "La page du contrat qui porte la puissance souscrite.",
+          "requis": false,
+          "min_photos": 1
+        }
+      ],
+      "mesures": [
+        {
+          "code": "type_compteur",
+          "libelle": "Type de compteur",
+          "nature": "texte",
+          "requis": true
+        },
+        {
+          "code": "niveau_tension_constate",
+          "libelle": "Niveau de tension constaté",
+          "nature": "choix",
+          "requis": true,
+          "choix": [
+            "bt",
+            "mt",
+            "inconnu"
+          ]
+        },
+        {
+          "code": "puissance_souscrite_kva_constatee",
+          "libelle": "Puissance souscrite constatée (plaque / contrat)",
+          "unite": "kVA",
+          "nature": "nombre",
+          "requis": false
+        },
+        {
+          "code": "phases",
+          "libelle": "Phases du compteur",
+          "nature": "choix",
+          "requis": false,
+          "choix": [
+            "monophase",
+            "triphase"
+          ]
+        },
+        {
+          "code": "mise_a_la_terre",
+          "libelle": "Mise à la terre existante",
+          "nature": "choix",
+          "requis": true,
+          "choix": [
+            "conforme",
+            "a_creer",
+            "a_verifier"
+          ]
+        }
+      ]
+    },
+    {
+      "categorie": "cheminement",
+      "libelle": "Cheminement des câbles",
+      "slots": [
+        {
+          "code": "cheminement_parcours",
+          "libelle": "Parcours toit → onduleur",
+          "guide": "Photos du trajet prévu des câbles (optionnel).",
+          "requis": false,
+          "min_photos": 1
+        }
+      ],
+      "mesures": [
+        {
+          "code": "trajets",
+          "libelle": "Trajets de câbles",
+          "nature": "liste",
+          "requis": true,
+          "aide": "Mesurez chaque distance UN SEUL SENS, à la longueur réelle du trajet : le câble DC aller-retour (2 × le nombre de chaînes) est calculé pour vous, ne doublez pas. « Distance onduleur → TGBT » se mesure pour chaque onduleur. Plusieurs trajets : le plus long est retenu, pas la somme.",
+          "au_moins_un": [
+            "longueur_dc_m",
+            "longueur_ac_m"
+          ],
+          "forme": [
+            {
+              "code": "libelle",
+              "libelle": "Trajet",
+              "nature": "texte",
+              "requis": false
+            },
+            {
+              "code": "longueur_dc_m",
+              "libelle": "Distance champ → onduleur (m, un sens)",
+              "nature": "nombre",
+              "requis": false
+            },
+            {
+              "code": "longueur_ac_m",
+              "libelle": "Distance onduleur → TGBT (m)",
+              "nature": "nombre",
+              "requis": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "categorie": "acces_securite",
+      "libelle": "Accès et sécurité",
+      "slots": [
+        {
+          "code": "acces_toiture",
+          "libelle": "Accès à la toiture",
+          "guide": "Escalier, échelle, trappe : comment on monte.",
+          "requis": true,
+          "min_photos": 1
+        }
+      ],
+      "mesures": [
+        {
+          "code": "escalier",
+          "libelle": "Escalier d'accès",
+          "nature": "booleen",
+          "requis": false
+        },
+        {
+          "code": "echelle",
+          "libelle": "Échelle nécessaire",
+          "nature": "booleen",
+          "requis": false
+        },
+        {
+          "code": "nacelle",
+          "libelle": "Nacelle nécessaire",
+          "nature": "booleen",
+          "requis": false
+        },
+        {
+          "code": "grue_possible",
+          "libelle": "Grue possible",
+          "nature": "booleen",
+          "requis": false
+        },
+        {
+          "code": "horaires_acces",
+          "libelle": "Horaires d'accès au site",
+          "nature": "texte",
+          "requis": false
+        },
+        {
+          "code": "zones_fragiles",
+          "libelle": "Zones fragiles (lanterneaux, bac corrodé…)",
+          "nature": "texte",
+          "requis": false
+        }
+      ]
+    },
+    {
+      "categorie": "autres_autorisations",
+      "libelle": "Autres autorisations",
+      "slots": [],
+      "mesures": [
+        {
+          "code": "texte",
+          "libelle": "Autres autorisations à confirmer avec le client (décret 2.25.100 art. 26)",
+          "nature": "texte",
+          "requis": false
+        }
+      ]
+    },
+    {
+      "categorie": "general",
+      "libelle": "Général",
+      "slots": [
+        {
+          "code": "general_facade",
+          "libelle": "Façade du bâtiment",
+          "guide": "Vue d'ensemble depuis la rue.",
+          "requis": true,
+          "min_photos": 1
+        }
+      ],
+      "mesures": []
+    }
+  ],
+  "mt": [
+    {
+      "categorie": "toiture_ci",
+      "libelle": "Toiture",
+      "slots": [
+        {
+          "code": "toiture_vue_generale",
+          "libelle": "Vue générale de la toiture",
+          "guide": "Cadrer toute la toiture, si possible depuis un point haut.",
+          "requis": true,
+          "min_photos": 2
+        },
+        {
+          "code": "toiture_structure_dessous",
+          "libelle": "Structure vue du dessous",
+          "guide": "Pannes, fermes ou portiques, vus depuis le bâtiment.",
+          "requis": true,
+          "min_photos": 1
+        },
+        {
+          "code": "toiture_etancheite",
+          "libelle": "Étanchéité",
+          "guide": "Relevés d'étanchéité, joints, points d'eau.",
+          "requis": false,
+          "min_photos": 1
+        },
+        {
+          "code": "toiture_lanterneaux",
+          "libelle": "Lanterneaux et exutoires",
+          "guide": "Les ouvertures en toiture et leur état.",
+          "requis": false,
+          "min_photos": 1
+        }
+      ],
+      "mesures": [
+        {
+          "code": "zones_toiture",
+          "libelle": "Zones de toiture (une par pan / bâtiment)",
+          "nature": "liste",
+          "requis": true,
+          "id_prefixe": "z",
+          "un_groupe_parmi": [
+            [
+              "surface_utile_m2"
+            ],
+            [
+              "longueur_m",
+              "largeur_m"
+            ]
+          ],
+          "forme": [
+            {
+              "code": "libelle",
+              "libelle": "Nom de la zone",
+              "nature": "texte",
+              "requis": true
+            },
+            {
+              "code": "batiment",
+              "libelle": "Bâtiment",
+              "nature": "texte",
+              "requis": false
+            },
+            {
+              "code": "longueur_m",
+              "libelle": "Longueur (m)",
+              "nature": "nombre",
+              "requis": false
+            },
+            {
+              "code": "largeur_m",
+              "libelle": "Largeur (m)",
+              "nature": "nombre",
+              "requis": false
+            },
+            {
+              "code": "surface_utile_m2",
+              "libelle": "Surface utile (m²)",
+              "nature": "nombre",
+              "requis": false
+            },
+            {
+              "code": "pente_deg",
+              "libelle": "Pente (°)",
+              "nature": "nombre",
+              "requis": true
+            },
+            {
+              "code": "orientation",
+              "libelle": "Orientation du pan",
+              "nature": "choix",
+              "requis": true,
+              "choix": [
+                "nord",
+                "nord_est",
+                "est",
+                "sud_est",
+                "sud",
+                "sud_ouest",
+                "ouest",
+                "nord_ouest"
+              ]
+            },
+            {
+              "code": "couverture",
+              "libelle": "Type de couverture",
+              "nature": "choix",
+              "requis": true,
+              "choix": [
+                "bac_acier",
+                "beton",
+                "fibrociment",
+                "tole",
+                "tuile",
+                "autre"
+              ]
+            },
+            {
+              "code": "age_ans",
+              "libelle": "Âge de la couverture (ans)",
+              "nature": "entier",
+              "requis": false
+            },
+            {
+              "code": "structure",
+              "libelle": "Structure porteuse",
+              "nature": "choix",
+              "requis": true,
+              "choix": [
+                "portique",
+                "ferme",
+                "dalle",
+                "autre"
+              ]
+            },
+            {
+              "code": "portee_pannes_m",
+              "libelle": "Portée des pannes (m)",
+              "nature": "nombre",
+              "requis": false
+            },
+            {
+              "code": "entraxe_pannes_m",
+              "libelle": "Entraxe des pannes (m)",
+              "nature": "nombre",
+              "requis": false
+            },
+            {
+              "code": "epaisseur_bac_mm",
+              "libelle": "Épaisseur du bac (mm)",
+              "nature": "nombre",
+              "requis": false
+            },
+            {
+              "code": "etancheite",
+              "libelle": "Étanchéité",
+              "nature": "objet",
+              "requis": false,
+              "forme": [
+                {
+                  "code": "type",
+                  "libelle": "Type d'étanchéité",
+                  "nature": "texte",
+                  "requis": false
+                },
+                {
+                  "code": "age_ans",
+                  "libelle": "Âge de l'étanchéité (ans)",
+                  "nature": "entier",
+                  "requis": false
+                },
+                {
+                  "code": "sous_garantie",
+                  "libelle": "Étanchéité sous garantie",
+                  "nature": "booleen",
+                  "requis": false
+                }
+              ]
+            },
+            {
+              "code": "lanterneaux_exutoires",
+              "libelle": "Lanterneaux et exutoires",
+              "nature": "texte",
+              "requis": false
+            },
+            {
+              "code": "ligne_de_vie_existante",
+              "libelle": "Ligne de vie existante",
+              "nature": "booleen",
+              "requis": false
+            },
+            {
+              "code": "charge_admissible_declaree_kg_m2",
+              "libelle": "Charge admissible déclarée (kg/m²)",
+              "nature": "nombre",
+              "requis": false
+            },
+            {
+              "code": "charge_admissible_piece",
+              "libelle": "Pièce justifiant la charge admissible (bureau de contrôle ou propriétaire)",
+              "nature": "piece",
+              "requis": false,
+              "requis_si": "charge_admissible_declaree_kg_m2"
+            },
+            {
+              "code": "fibrociment",
+              "libelle": "Amiante possible — diagnostic requis",
+              "nature": "booleen",
+              "requis": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "categorie": "tableau_general",
+      "libelle": "Tableau général (TGBT)",
+      "slots": [
+        {
+          "code": "tgbt_ouvert",
+          "libelle": "TGBT ouvert (appareil de tête et départs)",
+          "guide": "Capot ouvert, calibres et étiquettes lisibles.",
+          "requis": true,
+          "min_photos": 1
+        }
+      ],
+      "mesures": [
+        {
+          "code": "calibre_a",
+          "libelle": "Calibre de l'appareil de tête (A)",
+          "unite": "A",
+          "nature": "nombre",
+          "requis": true
+        },
+        {
+          "code": "depart_disponible",
+          "libelle": "Départ disponible pour le PV",
+          "nature": "booleen",
+          "requis": true
+        },
+        {
+          "code": "regime_neutre",
+          "libelle": "Régime de neutre",
+          "nature": "choix",
+          "requis": false,
+          "choix": [
+            "TT",
+            "TN",
+            "IT",
+            "inconnu"
+          ]
+        },
+        {
+          "code": "parafoudre_existant",
+          "libelle": "Parafoudre existant",
+          "nature": "booleen",
+          "requis": false
+        }
+      ]
+    },
+    {
+      "categorie": "comptage",
+      "libelle": "Comptage",
+      "slots": [
+        {
+          "code": "comptage_plaque",
+          "libelle": "Plaque du compteur",
+          "guide": "Plaque lisible : type, calibre, puissance.",
+          "requis": true,
+          "min_photos": 1
+        },
+        {
+          "code": "comptage_contrat",
+          "libelle": "Contrat ou facture",
+          "guide": "La page du contrat qui porte la puissance souscrite.",
+          "requis": false,
+          "min_photos": 1
+        }
+      ],
+      "mesures": [
+        {
+          "code": "type_compteur",
+          "libelle": "Type de compteur",
+          "nature": "texte",
+          "requis": true
+        },
+        {
+          "code": "niveau_tension_constate",
+          "libelle": "Niveau de tension constaté",
+          "nature": "choix",
+          "requis": true,
+          "choix": [
+            "bt",
+            "mt",
+            "inconnu"
+          ]
+        },
+        {
+          "code": "puissance_souscrite_kva_constatee",
+          "libelle": "Puissance souscrite constatée (plaque / contrat)",
+          "unite": "kVA",
+          "nature": "nombre",
+          "requis": false
+        },
+        {
+          "code": "phases",
+          "libelle": "Phases du compteur",
+          "nature": "choix",
+          "requis": false,
+          "choix": [
+            "monophase",
+            "triphase"
+          ]
+        },
+        {
+          "code": "mise_a_la_terre",
+          "libelle": "Mise à la terre existante",
+          "nature": "choix",
+          "requis": true,
+          "choix": [
+            "conforme",
+            "a_creer",
+            "a_verifier"
+          ]
+        }
+      ]
+    },
+    {
+      "categorie": "cheminement",
+      "libelle": "Cheminement des câbles",
+      "slots": [
+        {
+          "code": "cheminement_parcours",
+          "libelle": "Parcours toit → onduleur",
+          "guide": "Photos du trajet prévu des câbles (optionnel).",
+          "requis": false,
+          "min_photos": 1
+        }
+      ],
+      "mesures": [
+        {
+          "code": "trajets",
+          "libelle": "Trajets de câbles",
+          "nature": "liste",
+          "requis": true,
+          "aide": "Mesurez chaque distance UN SEUL SENS, à la longueur réelle du trajet : le câble DC aller-retour (2 × le nombre de chaînes) est calculé pour vous, ne doublez pas. « Distance onduleur → TGBT » se mesure pour chaque onduleur. Plusieurs trajets : le plus long est retenu, pas la somme.",
+          "au_moins_un": [
+            "longueur_dc_m",
+            "longueur_ac_m"
+          ],
+          "forme": [
+            {
+              "code": "libelle",
+              "libelle": "Trajet",
+              "nature": "texte",
+              "requis": false
+            },
+            {
+              "code": "longueur_dc_m",
+              "libelle": "Distance champ → onduleur (m, un sens)",
+              "nature": "nombre",
+              "requis": false
+            },
+            {
+              "code": "longueur_ac_m",
+              "libelle": "Distance onduleur → TGBT (m)",
+              "nature": "nombre",
+              "requis": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "categorie": "acces_securite",
+      "libelle": "Accès et sécurité",
+      "slots": [
+        {
+          "code": "acces_toiture",
+          "libelle": "Accès à la toiture",
+          "guide": "Escalier, échelle, trappe : comment on monte.",
+          "requis": true,
+          "min_photos": 1
+        }
+      ],
+      "mesures": [
+        {
+          "code": "escalier",
+          "libelle": "Escalier d'accès",
+          "nature": "booleen",
+          "requis": false
+        },
+        {
+          "code": "echelle",
+          "libelle": "Échelle nécessaire",
+          "nature": "booleen",
+          "requis": false
+        },
+        {
+          "code": "nacelle",
+          "libelle": "Nacelle nécessaire",
+          "nature": "booleen",
+          "requis": false
+        },
+        {
+          "code": "grue_possible",
+          "libelle": "Grue possible",
+          "nature": "booleen",
+          "requis": false
+        },
+        {
+          "code": "horaires_acces",
+          "libelle": "Horaires d'accès au site",
+          "nature": "texte",
+          "requis": false
+        },
+        {
+          "code": "zones_fragiles",
+          "libelle": "Zones fragiles (lanterneaux, bac corrodé…)",
+          "nature": "texte",
+          "requis": false
+        }
+      ]
+    },
+    {
+      "categorie": "autres_autorisations",
+      "libelle": "Autres autorisations",
+      "slots": [],
+      "mesures": [
+        {
+          "code": "texte",
+          "libelle": "Autres autorisations à confirmer avec le client (décret 2.25.100 art. 26)",
+          "nature": "texte",
+          "requis": false
+        }
+      ]
+    },
+    {
+      "categorie": "general",
+      "libelle": "Général",
+      "slots": [
+        {
+          "code": "general_facade",
+          "libelle": "Façade du bâtiment",
+          "guide": "Vue d'ensemble depuis la rue.",
+          "requis": true,
+          "min_photos": 1
+        }
+      ],
+      "mesures": []
+    },
+    {
+      "categorie": "poste_mt",
+      "libelle": "Poste de livraison et TGBT",
+      "slots": [
+        {
+          "code": "cellule_mt",
+          "libelle": "Cellule MT et sa protection",
+          "guide": "Cellule et protection existantes, plaque lisible.",
+          "requis": true,
+          "min_photos": 1
+        },
+        {
+          "code": "transformateur_plaque",
+          "libelle": "Plaque du transformateur",
+          "guide": "Puissance et tension lisibles sur la plaque.",
+          "requis": true,
+          "min_photos": 1
+        }
+      ],
+      "mesures": [
+        {
+          "code": "cellule_protection",
+          "libelle": "Cellule et protection existantes",
+          "nature": "texte",
+          "requis": true
+        },
+        {
+          "code": "transformateurs",
+          "libelle": "Transformateurs",
+          "nature": "liste",
+          "requis": true,
+          "forme": [
+            {
+              "code": "nb",
+              "libelle": "Nombre",
+              "nature": "entier",
+              "requis": true
+            },
+            {
+              "code": "kva",
+              "libelle": "Puissance (kVA)",
+              "nature": "nombre",
+              "requis": true
+            }
+          ]
+        },
+        {
+          "code": "tgbt_courant_assigne_a",
+          "libelle": "TGBT : courant assigné (A)",
+          "unite": "A",
+          "nature": "nombre",
+          "requis": false
+        },
+        {
+          "code": "tgbt_jeu_de_barres",
+          "libelle": "TGBT : jeu de barres",
+          "nature": "texte",
+          "requis": false
+        }
+      ]
+    },
+    {
+      "categorie": "factures_mt",
+      "libelle": "Factures MT et cos φ",
+      "slots": [
+        {
+          "code": "factures_mt",
+          "libelle": "Les 12 dernières factures (registres)",
+          "guide": "Registres pointe / pleines / creuses lisibles.",
+          "requis": true,
+          "min_photos": 1
+        }
+      ],
+      "mesures": [
+        {
+          "code": "registres",
+          "libelle": "12 factures : registres pointe / pleines / creuses (photos)",
+          "nature": "liste",
+          "requis": false,
+          "forme": [
+            {
+              "code": "mois",
+              "libelle": "Mois (AAAA-MM)",
+              "nature": "texte",
+              "requis": false
+            },
+            {
+              "code": "pointe_kwh",
+              "libelle": "Pointe (kWh)",
+              "nature": "nombre",
+              "requis": false
+            },
+            {
+              "code": "pleines_kwh",
+              "libelle": "Pleines (kWh)",
+              "nature": "nombre",
+              "requis": false
+            },
+            {
+              "code": "creuses_kwh",
+              "libelle": "Creuses (kWh)",
+              "nature": "nombre",
+              "requis": false
+            }
+          ]
+        },
+        {
+          "code": "cos_phi_constate",
+          "libelle": "cos φ constaté",
+          "nature": "nombre",
+          "requis": false
+        },
+        {
+          "code": "source_cos_phi",
+          "libelle": "Source du cos φ",
+          "nature": "choix",
+          "requis": false,
+          "requis_si": "cos_phi_constate",
+          "choix": [
+            "facture",
+            "mesure",
+            "inconnu"
+          ]
+        }
+      ]
+    },
+    {
+      "categorie": "reactif_secours",
+      "libelle": "Compensation et groupe électrogène",
+      "slots": [],
+      "mesures": [
+        {
+          "code": "condensateurs_kvar",
+          "libelle": "Batterie de condensateurs (kvar)",
+          "unite": "kvar",
+          "nature": "nombre",
+          "requis": false
+        },
+        {
+          "code": "condensateurs_etat",
+          "libelle": "État de la batterie de condensateurs",
+          "nature": "texte",
+          "requis": false
+        },
+        {
+          "code": "groupe_kva",
+          "libelle": "Groupe électrogène (kVA)",
+          "unite": "kVA",
+          "nature": "nombre",
+          "requis": false
+        },
+        {
+          "code": "groupe_inverseur",
+          "libelle": "Inverseur de source",
+          "nature": "booleen",
+          "requis": false
+        }
+      ]
+    },
+    {
+      "categorie": "charges_principales",
+      "libelle": "Charges principales",
+      "slots": [],
+      "mesures": [
+        {
+          "code": "charges",
+          "libelle": "Charges principales (moteurs, variateurs, fours, soudage)",
+          "nature": "liste",
+          "requis": false,
+          "forme": [
+            {
+              "code": "libelle",
+              "libelle": "Charge",
+              "nature": "texte",
+              "requis": true
+            },
+            {
+              "code": "puissance_kw",
+              "libelle": "Puissance (kW)",
+              "nature": "nombre",
+              "requis": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "categorie": "reseau_assurance",
+      "libelle": "Réseau et assurance",
+      "slots": [],
+      "mesures": [
+        {
+          "code": "poste_source",
+          "libelle": "Poste source",
+          "nature": "texte",
+          "requis": false
+        },
+        {
+          "code": "capacite_poste_source",
+          "libelle": "Capacité lue sur la plateforme ANRE (saisie manuelle, aucun scraping — règle #5)",
+          "nature": "texte",
+          "requis": false
+        },
+        {
+          "code": "capacite_consultee_le",
+          "libelle": "Date de consultation de la plateforme",
+          "nature": "date",
+          "requis": false
+        },
+        {
+          "code": "assureur",
+          "libelle": "Assureur du site",
+          "nature": "texte",
+          "requis": false
+        },
+        {
+          "code": "exigences_assureur_piece",
+          "libelle": "Exigences écrites de l'assureur",
+          "nature": "piece",
+          "requis": false
+        },
+        {
+          "code": "compartimentage_sprinklers",
+          "libelle": "Compartimentage / sprinklers",
+          "nature": "texte",
+          "requis": false
+        },
+        {
+          "code": "profil_charge_mesure_fichier",
+          "libelle": "Fichier de profil de charge mesuré (facultatif)",
+          "nature": "piece",
+          "requis": false
+        }
+      ]
+    }
+  ],
+  "commerce_requise_locataire": [
+    {
+      "categorie": "site_commerce",
+      "libelle": "Site commerce",
+      "slots": [
+        {
+          "code": "secours_existant",
+          "libelle": "Secours existant (groupe, onduleur UPS, inverseur)",
+          "guide": "Plaque ou vue du groupe, de l'onduleur UPS ou de l'inverseur de source.",
+          "requis": false,
+          "min_photos": 1
+        },
+        {
+          "code": "accord_proprietaire",
+          "libelle": "Accord du propriétaire",
+          "guide": "Pièce signée du propriétaire : le lead est locataire.",
+          "requis": false,
+          "min_photos": 1
+        }
+      ],
+      "mesures": [
+        {
+          "code": "categorie",
+          "libelle": "Catégorie du site",
+          "nature": "choix",
+          "requis": true,
+          "choix": [
+            "hotel",
+            "restaurant",
+            "cafe",
+            "boulangerie",
+            "commerce",
+            "supermarche",
+            "boucherie",
+            "pharmacie",
+            "coiffure",
+            "pressing",
+            "bureau",
+            "sante",
+            "ecole",
+            "salle_sport",
+            "hammam",
+            "garage",
+            "atelier",
+            "imprimerie",
+            "station_service",
+            "entrepot",
+            "froid",
+            "mosquee",
+            "autre"
+          ]
+        },
+        {
+          "code": "horaires_constates",
+          "libelle": "Horaires et jours d'ouverture",
+          "nature": "texte",
+          "requis": true
+        },
+        {
+          "code": "equipements_principaux",
+          "libelle": "Équipements principaux",
+          "nature": "texte",
+          "requis": false
+        },
+        {
+          "code": "circuits_critiques",
+          "libelle": "Circuits critiques",
+          "nature": "liste",
+          "requis": false,
+          "forme": [
+            {
+              "code": "circuit",
+              "libelle": "Circuit critique",
+              "nature": "choix",
+              "requis": true,
+              "choix": [
+                "froid",
+                "medical",
+                "informatique",
+                "cuisine",
+                "autre"
+              ]
+            },
+            {
+              "code": "precision",
+              "libelle": "Précision",
+              "nature": "texte",
+              "requis": false
+            }
+          ]
+        },
+        {
+          "code": "secours_groupe",
+          "libelle": "Groupe électrogène existant",
+          "nature": "booleen",
+          "requis": false
+        },
+        {
+          "code": "secours_ups",
+          "libelle": "Onduleur UPS existant",
+          "nature": "booleen",
+          "requis": false
+        },
+        {
+          "code": "secours_inverseur",
+          "libelle": "Inverseur de source existant",
+          "nature": "booleen",
+          "requis": false
+        },
+        {
+          "code": "acces_pendant_ouverture",
+          "libelle": "Contraintes d'accès pendant l'ouverture",
+          "nature": "texte",
+          "requis": false
+        },
+        {
+          "code": "besoin_continuite_service",
+          "libelle": "Besoin de continuité de service",
+          "nature": "booleen",
+          "requis": true
+        }
+      ]
+    },
+    {
+      "categorie": "toiture_ci",
+      "libelle": "Toiture",
+      "slots": [
+        {
+          "code": "toiture_vue_generale",
+          "libelle": "Vue générale de la toiture",
+          "guide": "Cadrer toute la toiture, si possible depuis un point haut.",
+          "requis": true,
+          "min_photos": 2
+        },
+        {
+          "code": "toiture_structure_dessous",
+          "libelle": "Structure vue du dessous",
+          "guide": "Pannes, fermes ou portiques, vus depuis le bâtiment.",
+          "requis": true,
+          "min_photos": 1
+        },
+        {
+          "code": "toiture_etancheite",
+          "libelle": "Étanchéité",
+          "guide": "Relevés d'étanchéité, joints, points d'eau.",
+          "requis": false,
+          "min_photos": 1
+        },
+        {
+          "code": "toiture_lanterneaux",
+          "libelle": "Lanterneaux et exutoires",
+          "guide": "Les ouvertures en toiture et leur état.",
+          "requis": false,
+          "min_photos": 1
+        }
+      ],
+      "mesures": [
+        {
+          "code": "zones_toiture",
+          "libelle": "Zones de toiture (une par pan / bâtiment)",
+          "nature": "liste",
+          "requis": true,
+          "id_prefixe": "z",
+          "un_groupe_parmi": [
+            [
+              "surface_utile_m2"
+            ],
+            [
+              "longueur_m",
+              "largeur_m"
+            ]
+          ],
+          "forme": [
+            {
+              "code": "libelle",
+              "libelle": "Nom de la zone",
+              "nature": "texte",
+              "requis": true
+            },
+            {
+              "code": "batiment",
+              "libelle": "Bâtiment",
+              "nature": "texte",
+              "requis": false
+            },
+            {
+              "code": "longueur_m",
+              "libelle": "Longueur (m)",
+              "nature": "nombre",
+              "requis": false
+            },
+            {
+              "code": "largeur_m",
+              "libelle": "Largeur (m)",
+              "nature": "nombre",
+              "requis": false
+            },
+            {
+              "code": "surface_utile_m2",
+              "libelle": "Surface utile (m²)",
+              "nature": "nombre",
+              "requis": false
+            },
+            {
+              "code": "pente_deg",
+              "libelle": "Pente (°)",
+              "nature": "nombre",
+              "requis": true
+            },
+            {
+              "code": "orientation",
+              "libelle": "Orientation du pan",
+              "nature": "choix",
+              "requis": true,
+              "choix": [
+                "nord",
+                "nord_est",
+                "est",
+                "sud_est",
+                "sud",
+                "sud_ouest",
+                "ouest",
+                "nord_ouest"
+              ]
+            },
+            {
+              "code": "couverture",
+              "libelle": "Type de couverture",
+              "nature": "choix",
+              "requis": true,
+              "choix": [
+                "bac_acier",
+                "beton",
+                "fibrociment",
+                "tole",
+                "tuile",
+                "autre"
+              ]
+            },
+            {
+              "code": "age_ans",
+              "libelle": "Âge de la couverture (ans)",
+              "nature": "entier",
+              "requis": false
+            },
+            {
+              "code": "structure",
+              "libelle": "Structure porteuse",
+              "nature": "choix",
+              "requis": true,
+              "choix": [
+                "portique",
+                "ferme",
+                "dalle",
+                "autre"
+              ]
+            },
+            {
+              "code": "portee_pannes_m",
+              "libelle": "Portée des pannes (m)",
+              "nature": "nombre",
+              "requis": false
+            },
+            {
+              "code": "entraxe_pannes_m",
+              "libelle": "Entraxe des pannes (m)",
+              "nature": "nombre",
+              "requis": false
+            },
+            {
+              "code": "epaisseur_bac_mm",
+              "libelle": "Épaisseur du bac (mm)",
+              "nature": "nombre",
+              "requis": false
+            },
+            {
+              "code": "etancheite",
+              "libelle": "Étanchéité",
+              "nature": "objet",
+              "requis": false,
+              "forme": [
+                {
+                  "code": "type",
+                  "libelle": "Type d'étanchéité",
+                  "nature": "texte",
+                  "requis": false
+                },
+                {
+                  "code": "age_ans",
+                  "libelle": "Âge de l'étanchéité (ans)",
+                  "nature": "entier",
+                  "requis": false
+                },
+                {
+                  "code": "sous_garantie",
+                  "libelle": "Étanchéité sous garantie",
+                  "nature": "booleen",
+                  "requis": false
+                }
+              ]
+            },
+            {
+              "code": "lanterneaux_exutoires",
+              "libelle": "Lanterneaux et exutoires",
+              "nature": "texte",
+              "requis": false
+            },
+            {
+              "code": "ligne_de_vie_existante",
+              "libelle": "Ligne de vie existante",
+              "nature": "booleen",
+              "requis": false
+            },
+            {
+              "code": "charge_admissible_declaree_kg_m2",
+              "libelle": "Charge admissible déclarée (kg/m²)",
+              "nature": "nombre",
+              "requis": false
+            },
+            {
+              "code": "charge_admissible_piece",
+              "libelle": "Pièce justifiant la charge admissible (bureau de contrôle ou propriétaire)",
+              "nature": "piece",
+              "requis": false,
+              "requis_si": "charge_admissible_declaree_kg_m2"
+            },
+            {
+              "code": "fibrociment",
+              "libelle": "Amiante possible — diagnostic requis",
+              "nature": "booleen",
+              "requis": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "categorie": "tableau_general",
+      "libelle": "Tableau général (TGBT)",
+      "slots": [
+        {
+          "code": "tgbt_ouvert",
+          "libelle": "TGBT ouvert (appareil de tête et départs)",
+          "guide": "Capot ouvert, calibres et étiquettes lisibles.",
+          "requis": true,
+          "min_photos": 1
+        }
+      ],
+      "mesures": [
+        {
+          "code": "calibre_a",
+          "libelle": "Calibre de l'appareil de tête (A)",
+          "unite": "A",
+          "nature": "nombre",
+          "requis": true
+        },
+        {
+          "code": "depart_disponible",
+          "libelle": "Départ disponible pour le PV",
+          "nature": "booleen",
+          "requis": true
+        },
+        {
+          "code": "regime_neutre",
+          "libelle": "Régime de neutre",
+          "nature": "choix",
+          "requis": false,
+          "choix": [
+            "TT",
+            "TN",
+            "IT",
+            "inconnu"
+          ]
+        },
+        {
+          "code": "parafoudre_existant",
+          "libelle": "Parafoudre existant",
+          "nature": "booleen",
+          "requis": false
+        }
+      ]
+    },
+    {
+      "categorie": "comptage",
+      "libelle": "Comptage",
+      "slots": [
+        {
+          "code": "comptage_plaque",
+          "libelle": "Plaque du compteur",
+          "guide": "Plaque lisible : type, calibre, puissance.",
+          "requis": true,
+          "min_photos": 1
+        },
+        {
+          "code": "comptage_contrat",
+          "libelle": "Contrat ou facture",
+          "guide": "La page du contrat qui porte la puissance souscrite.",
+          "requis": false,
+          "min_photos": 1
+        }
+      ],
+      "mesures": [
+        {
+          "code": "type_compteur",
+          "libelle": "Type de compteur",
+          "nature": "texte",
+          "requis": true
+        },
+        {
+          "code": "niveau_tension_constate",
+          "libelle": "Niveau de tension constaté",
+          "nature": "choix",
+          "requis": true,
+          "choix": [
+            "bt",
+            "mt",
+            "inconnu"
+          ]
+        },
+        {
+          "code": "puissance_souscrite_kva_constatee",
+          "libelle": "Puissance souscrite constatée (plaque / contrat)",
+          "unite": "kVA",
+          "nature": "nombre",
+          "requis": false
+        },
+        {
+          "code": "phases",
+          "libelle": "Phases du compteur",
+          "nature": "choix",
+          "requis": false,
+          "choix": [
+            "monophase",
+            "triphase"
+          ]
+        },
+        {
+          "code": "mise_a_la_terre",
+          "libelle": "Mise à la terre existante",
+          "nature": "choix",
+          "requis": true,
+          "choix": [
+            "conforme",
+            "a_creer",
+            "a_verifier"
+          ]
+        }
+      ]
+    },
+    {
+      "categorie": "cheminement",
+      "libelle": "Cheminement des câbles",
+      "slots": [
+        {
+          "code": "cheminement_parcours",
+          "libelle": "Parcours toit → onduleur",
+          "guide": "Photos du trajet prévu des câbles (optionnel).",
+          "requis": false,
+          "min_photos": 1
+        }
+      ],
+      "mesures": [
+        {
+          "code": "trajets",
+          "libelle": "Trajets de câbles",
+          "nature": "liste",
+          "requis": true,
+          "aide": "Mesurez chaque distance UN SEUL SENS, à la longueur réelle du trajet : le câble DC aller-retour (2 × le nombre de chaînes) est calculé pour vous, ne doublez pas. « Distance onduleur → TGBT » se mesure pour chaque onduleur. Plusieurs trajets : le plus long est retenu, pas la somme.",
+          "au_moins_un": [
+            "longueur_dc_m",
+            "longueur_ac_m"
+          ],
+          "forme": [
+            {
+              "code": "libelle",
+              "libelle": "Trajet",
+              "nature": "texte",
+              "requis": false
+            },
+            {
+              "code": "longueur_dc_m",
+              "libelle": "Distance champ → onduleur (m, un sens)",
+              "nature": "nombre",
+              "requis": false
+            },
+            {
+              "code": "longueur_ac_m",
+              "libelle": "Distance onduleur → TGBT (m)",
+              "nature": "nombre",
+              "requis": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "categorie": "acces_securite",
+      "libelle": "Accès et sécurité",
+      "slots": [
+        {
+          "code": "acces_toiture",
+          "libelle": "Accès à la toiture",
+          "guide": "Escalier, échelle, trappe : comment on monte.",
+          "requis": true,
+          "min_photos": 1
+        }
+      ],
+      "mesures": [
+        {
+          "code": "escalier",
+          "libelle": "Escalier d'accès",
+          "nature": "booleen",
+          "requis": false
+        },
+        {
+          "code": "echelle",
+          "libelle": "Échelle nécessaire",
+          "nature": "booleen",
+          "requis": false
+        },
+        {
+          "code": "nacelle",
+          "libelle": "Nacelle nécessaire",
+          "nature": "booleen",
+          "requis": false
+        },
+        {
+          "code": "grue_possible",
+          "libelle": "Grue possible",
+          "nature": "booleen",
+          "requis": false
+        },
+        {
+          "code": "horaires_acces",
+          "libelle": "Horaires d'accès au site",
+          "nature": "texte",
+          "requis": false
+        },
+        {
+          "code": "zones_fragiles",
+          "libelle": "Zones fragiles (lanterneaux, bac corrodé…)",
+          "nature": "texte",
+          "requis": false
+        }
+      ]
+    },
+    {
+      "categorie": "autres_autorisations",
+      "libelle": "Autres autorisations",
+      "slots": [],
+      "mesures": [
+        {
+          "code": "texte",
+          "libelle": "Autres autorisations à confirmer avec le client (décret 2.25.100 art. 26)",
+          "nature": "texte",
+          "requis": false
+        }
+      ]
+    },
+    {
+      "categorie": "general",
+      "libelle": "Général",
+      "slots": [
+        {
+          "code": "general_facade",
+          "libelle": "Façade du bâtiment",
+          "guide": "Vue d'ensemble depuis la rue.",
+          "requis": true,
+          "min_photos": 1
+        }
+      ],
+      "mesures": []
+    }
+  ],
+  "complet_mt_locataire": [
+    {
+      "categorie": "site_commerce",
+      "libelle": "Site commerce",
+      "slots": [
+        {
+          "code": "secours_existant",
+          "libelle": "Secours existant (groupe, onduleur UPS, inverseur)",
+          "guide": "Plaque ou vue du groupe, de l'onduleur UPS ou de l'inverseur de source.",
+          "requis": false,
+          "min_photos": 1
+        },
+        {
+          "code": "accord_proprietaire",
+          "libelle": "Accord du propriétaire",
+          "guide": "Pièce signée du propriétaire : le lead est locataire.",
+          "requis": false,
+          "min_photos": 1
+        }
+      ],
+      "mesures": [
+        {
+          "code": "categorie",
+          "libelle": "Catégorie du site",
+          "nature": "choix",
+          "requis": true,
+          "choix": [
+            "hotel",
+            "restaurant",
+            "cafe",
+            "boulangerie",
+            "commerce",
+            "supermarche",
+            "boucherie",
+            "pharmacie",
+            "coiffure",
+            "pressing",
+            "bureau",
+            "sante",
+            "ecole",
+            "salle_sport",
+            "hammam",
+            "garage",
+            "atelier",
+            "imprimerie",
+            "station_service",
+            "entrepot",
+            "froid",
+            "mosquee",
+            "autre"
+          ]
+        },
+        {
+          "code": "horaires_constates",
+          "libelle": "Horaires et jours d'ouverture",
+          "nature": "texte",
+          "requis": true
+        },
+        {
+          "code": "equipements_principaux",
+          "libelle": "Équipements principaux",
+          "nature": "texte",
+          "requis": false
+        },
+        {
+          "code": "circuits_critiques",
+          "libelle": "Circuits critiques",
+          "nature": "liste",
+          "requis": false,
+          "forme": [
+            {
+              "code": "circuit",
+              "libelle": "Circuit critique",
+              "nature": "choix",
+              "requis": true,
+              "choix": [
+                "froid",
+                "medical",
+                "informatique",
+                "cuisine",
+                "autre"
+              ]
+            },
+            {
+              "code": "precision",
+              "libelle": "Précision",
+              "nature": "texte",
+              "requis": false
+            }
+          ]
+        },
+        {
+          "code": "secours_groupe",
+          "libelle": "Groupe électrogène existant",
+          "nature": "booleen",
+          "requis": false
+        },
+        {
+          "code": "secours_ups",
+          "libelle": "Onduleur UPS existant",
+          "nature": "booleen",
+          "requis": false
+        },
+        {
+          "code": "secours_inverseur",
+          "libelle": "Inverseur de source existant",
+          "nature": "booleen",
+          "requis": false
+        },
+        {
+          "code": "acces_pendant_ouverture",
+          "libelle": "Contraintes d'accès pendant l'ouverture",
+          "nature": "texte",
+          "requis": false
+        },
+        {
+          "code": "besoin_continuite_service",
+          "libelle": "Besoin de continuité de service",
+          "nature": "booleen",
+          "requis": true
+        }
+      ]
+    },
+    {
+      "categorie": "toiture_ci",
+      "libelle": "Toiture",
+      "slots": [
+        {
+          "code": "toiture_vue_generale",
+          "libelle": "Vue générale de la toiture",
+          "guide": "Cadrer toute la toiture, si possible depuis un point haut.",
+          "requis": true,
+          "min_photos": 2
+        },
+        {
+          "code": "toiture_structure_dessous",
+          "libelle": "Structure vue du dessous",
+          "guide": "Pannes, fermes ou portiques, vus depuis le bâtiment.",
+          "requis": true,
+          "min_photos": 1
+        },
+        {
+          "code": "toiture_etancheite",
+          "libelle": "Étanchéité",
+          "guide": "Relevés d'étanchéité, joints, points d'eau.",
+          "requis": false,
+          "min_photos": 1
+        },
+        {
+          "code": "toiture_lanterneaux",
+          "libelle": "Lanterneaux et exutoires",
+          "guide": "Les ouvertures en toiture et leur état.",
+          "requis": false,
+          "min_photos": 1
+        }
+      ],
+      "mesures": [
+        {
+          "code": "zones_toiture",
+          "libelle": "Zones de toiture (une par pan / bâtiment)",
+          "nature": "liste",
+          "requis": true,
+          "id_prefixe": "z",
+          "un_groupe_parmi": [
+            [
+              "surface_utile_m2"
+            ],
+            [
+              "longueur_m",
+              "largeur_m"
+            ]
+          ],
+          "forme": [
+            {
+              "code": "libelle",
+              "libelle": "Nom de la zone",
+              "nature": "texte",
+              "requis": true
+            },
+            {
+              "code": "batiment",
+              "libelle": "Bâtiment",
+              "nature": "texte",
+              "requis": false
+            },
+            {
+              "code": "longueur_m",
+              "libelle": "Longueur (m)",
+              "nature": "nombre",
+              "requis": false
+            },
+            {
+              "code": "largeur_m",
+              "libelle": "Largeur (m)",
+              "nature": "nombre",
+              "requis": false
+            },
+            {
+              "code": "surface_utile_m2",
+              "libelle": "Surface utile (m²)",
+              "nature": "nombre",
+              "requis": false
+            },
+            {
+              "code": "pente_deg",
+              "libelle": "Pente (°)",
+              "nature": "nombre",
+              "requis": true
+            },
+            {
+              "code": "orientation",
+              "libelle": "Orientation du pan",
+              "nature": "choix",
+              "requis": true,
+              "choix": [
+                "nord",
+                "nord_est",
+                "est",
+                "sud_est",
+                "sud",
+                "sud_ouest",
+                "ouest",
+                "nord_ouest"
+              ]
+            },
+            {
+              "code": "couverture",
+              "libelle": "Type de couverture",
+              "nature": "choix",
+              "requis": true,
+              "choix": [
+                "bac_acier",
+                "beton",
+                "fibrociment",
+                "tole",
+                "tuile",
+                "autre"
+              ]
+            },
+            {
+              "code": "age_ans",
+              "libelle": "Âge de la couverture (ans)",
+              "nature": "entier",
+              "requis": false
+            },
+            {
+              "code": "structure",
+              "libelle": "Structure porteuse",
+              "nature": "choix",
+              "requis": true,
+              "choix": [
+                "portique",
+                "ferme",
+                "dalle",
+                "autre"
+              ]
+            },
+            {
+              "code": "portee_pannes_m",
+              "libelle": "Portée des pannes (m)",
+              "nature": "nombre",
+              "requis": false
+            },
+            {
+              "code": "entraxe_pannes_m",
+              "libelle": "Entraxe des pannes (m)",
+              "nature": "nombre",
+              "requis": false
+            },
+            {
+              "code": "epaisseur_bac_mm",
+              "libelle": "Épaisseur du bac (mm)",
+              "nature": "nombre",
+              "requis": false
+            },
+            {
+              "code": "etancheite",
+              "libelle": "Étanchéité",
+              "nature": "objet",
+              "requis": false,
+              "forme": [
+                {
+                  "code": "type",
+                  "libelle": "Type d'étanchéité",
+                  "nature": "texte",
+                  "requis": false
+                },
+                {
+                  "code": "age_ans",
+                  "libelle": "Âge de l'étanchéité (ans)",
+                  "nature": "entier",
+                  "requis": false
+                },
+                {
+                  "code": "sous_garantie",
+                  "libelle": "Étanchéité sous garantie",
+                  "nature": "booleen",
+                  "requis": false
+                }
+              ]
+            },
+            {
+              "code": "lanterneaux_exutoires",
+              "libelle": "Lanterneaux et exutoires",
+              "nature": "texte",
+              "requis": false
+            },
+            {
+              "code": "ligne_de_vie_existante",
+              "libelle": "Ligne de vie existante",
+              "nature": "booleen",
+              "requis": false
+            },
+            {
+              "code": "charge_admissible_declaree_kg_m2",
+              "libelle": "Charge admissible déclarée (kg/m²)",
+              "nature": "nombre",
+              "requis": false
+            },
+            {
+              "code": "charge_admissible_piece",
+              "libelle": "Pièce justifiant la charge admissible (bureau de contrôle ou propriétaire)",
+              "nature": "piece",
+              "requis": false,
+              "requis_si": "charge_admissible_declaree_kg_m2"
+            },
+            {
+              "code": "fibrociment",
+              "libelle": "Amiante possible — diagnostic requis",
+              "nature": "booleen",
+              "requis": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "categorie": "tableau_general",
+      "libelle": "Tableau général (TGBT)",
+      "slots": [
+        {
+          "code": "tgbt_ouvert",
+          "libelle": "TGBT ouvert (appareil de tête et départs)",
+          "guide": "Capot ouvert, calibres et étiquettes lisibles.",
+          "requis": true,
+          "min_photos": 1
+        }
+      ],
+      "mesures": [
+        {
+          "code": "calibre_a",
+          "libelle": "Calibre de l'appareil de tête (A)",
+          "unite": "A",
+          "nature": "nombre",
+          "requis": true
+        },
+        {
+          "code": "depart_disponible",
+          "libelle": "Départ disponible pour le PV",
+          "nature": "booleen",
+          "requis": true
+        },
+        {
+          "code": "regime_neutre",
+          "libelle": "Régime de neutre",
+          "nature": "choix",
+          "requis": false,
+          "choix": [
+            "TT",
+            "TN",
+            "IT",
+            "inconnu"
+          ]
+        },
+        {
+          "code": "parafoudre_existant",
+          "libelle": "Parafoudre existant",
+          "nature": "booleen",
+          "requis": false
+        }
+      ]
+    },
+    {
+      "categorie": "comptage",
+      "libelle": "Comptage",
+      "slots": [
+        {
+          "code": "comptage_plaque",
+          "libelle": "Plaque du compteur",
+          "guide": "Plaque lisible : type, calibre, puissance.",
+          "requis": true,
+          "min_photos": 1
+        },
+        {
+          "code": "comptage_contrat",
+          "libelle": "Contrat ou facture",
+          "guide": "La page du contrat qui porte la puissance souscrite.",
+          "requis": false,
+          "min_photos": 1
+        }
+      ],
+      "mesures": [
+        {
+          "code": "type_compteur",
+          "libelle": "Type de compteur",
+          "nature": "texte",
+          "requis": true
+        },
+        {
+          "code": "niveau_tension_constate",
+          "libelle": "Niveau de tension constaté",
+          "nature": "choix",
+          "requis": true,
+          "choix": [
+            "bt",
+            "mt",
+            "inconnu"
+          ]
+        },
+        {
+          "code": "puissance_souscrite_kva_constatee",
+          "libelle": "Puissance souscrite constatée (plaque / contrat)",
+          "unite": "kVA",
+          "nature": "nombre",
+          "requis": false
+        },
+        {
+          "code": "phases",
+          "libelle": "Phases du compteur",
+          "nature": "choix",
+          "requis": false,
+          "choix": [
+            "monophase",
+            "triphase"
+          ]
+        },
+        {
+          "code": "mise_a_la_terre",
+          "libelle": "Mise à la terre existante",
+          "nature": "choix",
+          "requis": true,
+          "choix": [
+            "conforme",
+            "a_creer",
+            "a_verifier"
+          ]
+        }
+      ]
+    },
+    {
+      "categorie": "cheminement",
+      "libelle": "Cheminement des câbles",
+      "slots": [
+        {
+          "code": "cheminement_parcours",
+          "libelle": "Parcours toit → onduleur",
+          "guide": "Photos du trajet prévu des câbles (optionnel).",
+          "requis": false,
+          "min_photos": 1
+        }
+      ],
+      "mesures": [
+        {
+          "code": "trajets",
+          "libelle": "Trajets de câbles",
+          "nature": "liste",
+          "requis": true,
+          "aide": "Mesurez chaque distance UN SEUL SENS, à la longueur réelle du trajet : le câble DC aller-retour (2 × le nombre de chaînes) est calculé pour vous, ne doublez pas. « Distance onduleur → TGBT » se mesure pour chaque onduleur. Plusieurs trajets : le plus long est retenu, pas la somme.",
+          "au_moins_un": [
+            "longueur_dc_m",
+            "longueur_ac_m"
+          ],
+          "forme": [
+            {
+              "code": "libelle",
+              "libelle": "Trajet",
+              "nature": "texte",
+              "requis": false
+            },
+            {
+              "code": "longueur_dc_m",
+              "libelle": "Distance champ → onduleur (m, un sens)",
+              "nature": "nombre",
+              "requis": false
+            },
+            {
+              "code": "longueur_ac_m",
+              "libelle": "Distance onduleur → TGBT (m)",
+              "nature": "nombre",
+              "requis": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "categorie": "acces_securite",
+      "libelle": "Accès et sécurité",
+      "slots": [
+        {
+          "code": "acces_toiture",
+          "libelle": "Accès à la toiture",
+          "guide": "Escalier, échelle, trappe : comment on monte.",
+          "requis": true,
+          "min_photos": 1
+        }
+      ],
+      "mesures": [
+        {
+          "code": "escalier",
+          "libelle": "Escalier d'accès",
+          "nature": "booleen",
+          "requis": false
+        },
+        {
+          "code": "echelle",
+          "libelle": "Échelle nécessaire",
+          "nature": "booleen",
+          "requis": false
+        },
+        {
+          "code": "nacelle",
+          "libelle": "Nacelle nécessaire",
+          "nature": "booleen",
+          "requis": false
+        },
+        {
+          "code": "grue_possible",
+          "libelle": "Grue possible",
+          "nature": "booleen",
+          "requis": false
+        },
+        {
+          "code": "horaires_acces",
+          "libelle": "Horaires d'accès au site",
+          "nature": "texte",
+          "requis": false
+        },
+        {
+          "code": "zones_fragiles",
+          "libelle": "Zones fragiles (lanterneaux, bac corrodé…)",
+          "nature": "texte",
+          "requis": false
+        }
+      ]
+    },
+    {
+      "categorie": "autres_autorisations",
+      "libelle": "Autres autorisations",
+      "slots": [],
+      "mesures": [
+        {
+          "code": "texte",
+          "libelle": "Autres autorisations à confirmer avec le client (décret 2.25.100 art. 26)",
+          "nature": "texte",
+          "requis": false
+        }
+      ]
+    },
+    {
+      "categorie": "general",
+      "libelle": "Général",
+      "slots": [
+        {
+          "code": "general_facade",
+          "libelle": "Façade du bâtiment",
+          "guide": "Vue d'ensemble depuis la rue.",
+          "requis": true,
+          "min_photos": 1
+        }
+      ],
+      "mesures": []
+    },
+    {
+      "categorie": "poste_mt",
+      "libelle": "Poste de livraison et TGBT",
+      "slots": [
+        {
+          "code": "cellule_mt",
+          "libelle": "Cellule MT et sa protection",
+          "guide": "Cellule et protection existantes, plaque lisible.",
+          "requis": true,
+          "min_photos": 1
+        },
+        {
+          "code": "transformateur_plaque",
+          "libelle": "Plaque du transformateur",
+          "guide": "Puissance et tension lisibles sur la plaque.",
+          "requis": true,
+          "min_photos": 1
+        }
+      ],
+      "mesures": [
+        {
+          "code": "cellule_protection",
+          "libelle": "Cellule et protection existantes",
+          "nature": "texte",
+          "requis": true
+        },
+        {
+          "code": "transformateurs",
+          "libelle": "Transformateurs",
+          "nature": "liste",
+          "requis": true,
+          "forme": [
+            {
+              "code": "nb",
+              "libelle": "Nombre",
+              "nature": "entier",
+              "requis": true
+            },
+            {
+              "code": "kva",
+              "libelle": "Puissance (kVA)",
+              "nature": "nombre",
+              "requis": true
+            }
+          ]
+        },
+        {
+          "code": "tgbt_courant_assigne_a",
+          "libelle": "TGBT : courant assigné (A)",
+          "unite": "A",
+          "nature": "nombre",
+          "requis": false
+        },
+        {
+          "code": "tgbt_jeu_de_barres",
+          "libelle": "TGBT : jeu de barres",
+          "nature": "texte",
+          "requis": false
+        }
+      ]
+    },
+    {
+      "categorie": "factures_mt",
+      "libelle": "Factures MT et cos φ",
+      "slots": [
+        {
+          "code": "factures_mt",
+          "libelle": "Les 12 dernières factures (registres)",
+          "guide": "Registres pointe / pleines / creuses lisibles.",
+          "requis": true,
+          "min_photos": 1
+        }
+      ],
+      "mesures": [
+        {
+          "code": "registres",
+          "libelle": "12 factures : registres pointe / pleines / creuses (photos)",
+          "nature": "liste",
+          "requis": false,
+          "forme": [
+            {
+              "code": "mois",
+              "libelle": "Mois (AAAA-MM)",
+              "nature": "texte",
+              "requis": false
+            },
+            {
+              "code": "pointe_kwh",
+              "libelle": "Pointe (kWh)",
+              "nature": "nombre",
+              "requis": false
+            },
+            {
+              "code": "pleines_kwh",
+              "libelle": "Pleines (kWh)",
+              "nature": "nombre",
+              "requis": false
+            },
+            {
+              "code": "creuses_kwh",
+              "libelle": "Creuses (kWh)",
+              "nature": "nombre",
+              "requis": false
+            }
+          ]
+        },
+        {
+          "code": "cos_phi_constate",
+          "libelle": "cos φ constaté",
+          "nature": "nombre",
+          "requis": false
+        },
+        {
+          "code": "source_cos_phi",
+          "libelle": "Source du cos φ",
+          "nature": "choix",
+          "requis": false,
+          "requis_si": "cos_phi_constate",
+          "choix": [
+            "facture",
+            "mesure",
+            "inconnu"
+          ]
+        }
+      ]
+    },
+    {
+      "categorie": "reactif_secours",
+      "libelle": "Compensation et groupe électrogène",
+      "slots": [],
+      "mesures": [
+        {
+          "code": "condensateurs_kvar",
+          "libelle": "Batterie de condensateurs (kvar)",
+          "unite": "kvar",
+          "nature": "nombre",
+          "requis": false
+        },
+        {
+          "code": "condensateurs_etat",
+          "libelle": "État de la batterie de condensateurs",
+          "nature": "texte",
+          "requis": false
+        },
+        {
+          "code": "groupe_kva",
+          "libelle": "Groupe électrogène (kVA)",
+          "unite": "kVA",
+          "nature": "nombre",
+          "requis": false
+        },
+        {
+          "code": "groupe_inverseur",
+          "libelle": "Inverseur de source",
+          "nature": "booleen",
+          "requis": false
+        }
+      ]
+    },
+    {
+      "categorie": "charges_principales",
+      "libelle": "Charges principales",
+      "slots": [],
+      "mesures": [
+        {
+          "code": "charges",
+          "libelle": "Charges principales (moteurs, variateurs, fours, soudage)",
+          "nature": "liste",
+          "requis": false,
+          "forme": [
+            {
+              "code": "libelle",
+              "libelle": "Charge",
+              "nature": "texte",
+              "requis": true
+            },
+            {
+              "code": "puissance_kw",
+              "libelle": "Puissance (kW)",
+              "nature": "nombre",
+              "requis": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "categorie": "reseau_assurance",
+      "libelle": "Réseau et assurance",
+      "slots": [],
+      "mesures": [
+        {
+          "code": "poste_source",
+          "libelle": "Poste source",
+          "nature": "texte",
+          "requis": false
+        },
+        {
+          "code": "capacite_poste_source",
+          "libelle": "Capacité lue sur la plateforme ANRE (saisie manuelle, aucun scraping — règle #5)",
+          "nature": "texte",
+          "requis": false
+        },
+        {
+          "code": "capacite_consultee_le",
+          "libelle": "Date de consultation de la plateforme",
+          "nature": "date",
+          "requis": false
+        },
+        {
+          "code": "assureur",
+          "libelle": "Assureur du site",
+          "nature": "texte",
+          "requis": false
+        },
+        {
+          "code": "exigences_assureur_piece",
+          "libelle": "Exigences écrites de l'assureur",
+          "nature": "piece",
+          "requis": false
+        },
+        {
+          "code": "compartimentage_sprinklers",
+          "libelle": "Compartimentage / sprinklers",
+          "nature": "texte",
+          "requis": false
+        },
+        {
+          "code": "profil_charge_mesure_fichier",
+          "libelle": "Fichier de profil de charge mesuré (facultatif)",
+          "nature": "piece",
+          "requis": false
+        }
+      ]
+    }
+  ]
+}

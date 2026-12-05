@@ -143,7 +143,7 @@ import {
   poserModuleDeDepart, ajoutDePanEnCours, monterToitGriseSousTrace, // ACAL1273, ACAL1329
 } from './roofPro11/zones';
 import { monterAlignementRangees, pavageCellulesDe, pavagePoseDe } from './roofPro11/alignementRangees'; // ACAL584
-import { motifPanVerrouille } from './roofPro11/panVerrouille'; // ACAL520
+import { motifPanVerrouille, refuserGestePente } from './roofPro11/panVerrouille'; // ACAL520, ACAL574
 import { monterCotesAretes } from './roofPro11/cotesAretes'; // ACAL1328
 import { monterObjetsSite } from './roofPro11/objetsSite'; // ACAL533
 // CALX109/CALX110 câblage — le catalogue de modules de la société (`opts.modulesDisponibles`)
@@ -172,7 +172,7 @@ import {
   type HydratationAtelier,
 } from './roofPro11/hydratation'; // ACAL26 — une seule hydratation pour les deux boots
 import { reinitialiserDepuisTraceClient } from './roofPro11/edges'; // ACAL78
-import { appliquerObjectifsConserves, besoinAutoRelu, repartirCibleVendue } from './roofPro11/cible'; import { heriterDuPanDecoupe } from './roofPro11/tailleAuto'; // ACAL99, ACAL367, ACAL1448
+import { appliquerObjectifsConserves, besoinAutoRelu, repartirCibleVendue } from './roofPro11/cible'; import { heriterDuPanDecoupe, tailleAutoPermise } from './roofPro11/tailleAuto'; // ACAL99, ACAL367, ACAL1448, lot 18
 import { createConsumption } from './roofPro11/consumption';
 import { createProdWindow } from './roofPro11/prodWindow';
 import { createMatrix } from './roofPro11/matrix';
@@ -190,7 +190,7 @@ import {
   type KitScene,
   type DocumentMoteur,
 } from './roofPro11/entreeMoteur';
-import { createObstaclesUi } from './roofPro11/obstaclesUi';
+import { createObstaclesUi, gestesObstacle } from './roofPro11/obstaclesUi';
 import {
   createMesureUi,
   formatMeasure,
@@ -201,7 +201,7 @@ import {
 } from './roofPro11/mesureUi';
 import { createParcelleUi } from './roofPro11/parcelle'; import { poserPlansEnregistres } from './roofPro11/poseEnregistree'; // ACAL233, T4-X2-010
 import { type ModeClavier } from './roofPro11/clavier'; // CALX128 câblage
-import { createShadingUi } from './roofPro11/shadingUi';
+import { createShadingUi } from './roofPro11/shadingUi'; import { ajouterLegendeAuPng } from './roofPro11/legendeAcces'; // ACAL1621
 import { createMapDraw } from './roofPro11/mapDraw';
 import { createEdgesUi } from './roofPro11/edgesUi'; // CALX94 câblage
 import { monterFormesToit, propagerPenteDecoupe } from './roofPro11/formesToit'; // ACAL410, ACAL1735
@@ -1162,7 +1162,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
   // lus qu'à l'exécution du crochet (même patron que `createConsumption` ci-dessous).
   const zones = createZones(ctx, {
     redrawTrace: () => redrawTrace(), // CALX97 câblage
-    redrawObstacles: () => redrawObstacles(), // CALX97 câblage
+    redrawObstacles: () => redrawObstacles(), redrawEnvironment: () => obstaclesUi.redrawEnvironment(), // CALX97 câblage · ACAL515
     recalc: () => recalc(), // CALX97 câblage
     setStatus: (msg: string) => setStatus(msg), // CALX97 câblage
     apresRendu: () => { formesToit.rafraichir(); toitParCotes.rafraichir(); }, // ACAL410 · ACAL422
@@ -1533,9 +1533,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     setStatus,
     updateAreaReadout,
   });
-  const redrawTrace = mapDraw.redrawTrace;
-  const addVertex = mapDraw.addVertex;
-  const geocode = mapDraw.geocode;
+  const { redrawTrace, addVertex, geocode } = mapDraw;
 
   // ═══════════ CALX128 câblage — L'ATELIER AU CLAVIER SUIT L'OUTIL COURANT ═══════════
   // `mapDraw` sert les gestes du mode `trace` et attend que l'hôte (a) lui DISE quel outil
@@ -1543,9 +1541,9 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
   // clavier restait bloqué sur « trace » : les raccourcis de mesure existaient et testés,
   // mais aucune frappe ne les atteignait jamais.
   //
-  // Les gestes de MESURE sont fournis par `mesureUi.gestesMesure` ; obstacles et zones
-  // n'ont PAS de jeu de gestes dans le dépôt — non enregistrés, `mapDraw` annonce alors
-  // proprement que le geste n'y est pas disponible (jamais un geste inventé ici).
+  // Mesure : `gestesMesure`. Obstacle et zone : `gestesObstacle` (Échap quitte l'outil, rien n'est posé — Lot 15) ;
+  // les autres gestes y restent absents et `mapDraw` annonce qu'ils n'y sont pas disponibles.
+  for (const m of ['obstacle', 'zone'] as const) mapDraw.enregistrerGestesClavier(m, gestesObstacle(obstaclesUi)); // Lot 15
   mapDraw.enregistrerGestesClavier('mesure', gestesMesure(mesureUi, mapDraw.curseurClavier)); // CALX128 câblage
 
   /** Le mode clavier DÉDUIT de l'état de l'atelier — jamais un mode mémorisé à part, qui
@@ -3660,28 +3658,28 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     else facingNoteEl.textContent = etatHypotheses(h).noteFace;
   }
   const confirmerPente = (avantDeg: number = pitchDeg) => { const a = activeArea(); if (a) { a.pitchSource = sourcePenteClic(pitchDeg); propagerPenteDecoupe(areas, idsDecoupe, a.id, avantDeg, pitchDeg, a.pitchSource as Record<string, unknown>); } }; // ACAL1735
+  const remettrePente = () => { if (pitchRangeEl) pitchRangeEl.value = String(Math.round(pitchDeg)); };
+  const penteRefusee = (remettre: () => void) => { const i = areas.findIndex((a) => a.id === activeAreaId); return refuserGestePente(areas[i], i, (m) => setStatus(m), remettre); }; // ACAL574 — pan verrouillé : refus nommé, rien d'écrit
   document.querySelectorAll<HTMLButtonElement>('[data-pitch]').forEach((b) => {
     b.addEventListener('click', () => {
-      const avant = pitchDeg;
+      if (penteRefusee(remettrePente)) return; const avant = pitchDeg;
       pitchDeg = Number(b.dataset.pitch);
       if (pitchRangeEl) pitchRangeEl.value = String(Math.round(pitchDeg));
       if (pitchValueEl) pitchValueEl.textContent = `${Math.round(pitchDeg)}°`;
-      confirmerPente(avant);
-      syncPitchChips();
+      confirmerPente(avant); syncPitchChips();
       if (roofType === 'pitched' && closed) pitchedRecompute();
     });
   });
   pitchRangeEl?.addEventListener('input', () => {
-    const v = Number(pitchRangeEl.value);
-    if (!Number.isFinite(v)) return;
-    const avant = pitchDeg;
-    pitchDeg = v;
+    if (penteRefusee(remettrePente)) return;
+    const v = Number(pitchRangeEl.value); if (!Number.isFinite(v)) return;
+    const avant = pitchDeg; pitchDeg = v;
     if (pitchValueEl) pitchValueEl.textContent = `${Math.round(v)}°`;
-    confirmerPente(avant);
-    syncPitchChips();
+    confirmerPente(avant); syncPitchChips();
     if (roofType === 'pitched' && closed) pitchedRecompute();
   });
   monterAidePente(pitchRangeEl?.parentElement ?? null, (deg, source) => { // ACAL416 — pente en %, ou portée + hauteur
+    if (penteRefusee(remettrePente)) return;
     pitchDeg = deg;
     if (pitchRangeEl) pitchRangeEl.value = String(Math.round(deg));
     if (pitchValueEl) pitchValueEl.textContent = `${Math.round(deg)}°`;
@@ -3691,15 +3689,14 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
   });
   document.querySelectorAll<HTMLButtonElement>('[data-facing]').forEach((b) => {
     b.addEventListener('click', () => {
+      if (penteRefusee(syncFacingSlider)) return;
       facingAzimuthDeg = Number(b.dataset.facing);
       // W106 — choix manuel : il GAGNE et est PER-ZONE (persisté via snapshotActiveAreaGeometry) ;
       // l'auto-inférence d'adjacence ne l'écrasera plus pour cette zone.
-      facingManual = true;
-      facingAutoInferred = false;
+      facingManual = true; facingAutoInferred = false;
       const a = activeArea();
       if (a) a.facingManual = true;
-      syncFacingChips();
-      syncFacingSlider();
+      syncFacingChips(); syncFacingSlider();
       if (roofType === 'pitched' && closed) pitchedRecompute();
     });
   });
@@ -3707,8 +3704,8 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
   // par zone, sans jamais rejeter le nombre tapé. Normalise dans [0,360) puis
   // re-résout la pose en pente (zone fermée), exactement comme les boutons cardinaux.
   facingRangeEl?.addEventListener('input', () => {
-    const v = Number(facingRangeEl.value);
-    if (!Number.isFinite(v)) return;
+    if (penteRefusee(syncFacingSlider)) return;
+    const v = Number(facingRangeEl.value); if (!Number.isFinite(v)) return;
     facingAzimuthDeg = ((v % 360) + 360) % 360;
     if (facingValueEl) facingValueEl.textContent = `${facingName(facingAzimuthDeg)} · ${Math.round(facingAzimuthDeg)}°`;
     syncFacingChips();
@@ -4184,12 +4181,11 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     pleinEcran: basculerPleinEcran,
   });
 
-  // W114/W115 — expose une petite API à la page de design (étude Meriem) : sérialiser
-  // le layout finalisé (W113) + instantané PNG de la 3D (W115). Boot complet seulement
-  // (jamais en capture). Absent → aucun effet.
+  // W114/W115 — API de la page de design : layout sérialisé (W113), PNG de la 3D (W115). Boot complet seulement ; absent → aucun effet.
   opts.onApiReady?.({
     // ACAL1329 — un pan AJOUTÉ est en cours de tracé (du premier clic au dernier point) : l'hôte n'écrit aucun brouillon.
     ajoutDePanEnCours: () => ajoutDePanEnCours(areas, activeAreaId, closed),
+    tailleAutoPermise: () => tailleAutoPermise(ctx), // lot 18 — document vierge et pose non tenue, seuls cas où une cible tardive se pose
     // ACAL26 — le wrapper délègue au sérialiseur CÂBLÉ (`hydratation.ts`) : la composition
     // de la meta (origine devis, accès solaire, retraits, horizon, modules) est la même
     // qu'avant, et ses DEUX branches portent désormais la couche électrique.
@@ -4266,7 +4262,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     snapshot: () => scene3d.snapshot(),
     // CAL180 — export « image HD » : rendu hors écran 2×/3×, blob PNG rendu à la page.
     renderImageHd: (scale) => scene3d.renderOffscreen(scale),
-    renderCarteAccesHd: (scale) => shadingUi.avecCarteDAcces(() => scene3d.renderOffscreen(scale)), // ACAL726
+    renderCarteAccesHd: (scale) => shadingUi.avecCarteDAcces(async (periode) => ajouterLegendeAuPng(await scene3d.renderOffscreen(scale), periode)), // ACAL726, ACAL1621 — légende dans l'image
     exporterSceneGltf: () => scene3d.exporterSceneGltf(), // ACAL537
     enregistrerOrbite: (o) => enregistrerOrbite(map, o), // ACAL896 — vidéo d'orbite, hors /proposal
     ...apiCamera(map, { anneaux: () => [vertices, ...areas.filter((a) => a.id !== activeAreaId).map((a) => a.vertices)], azimut: () => facingAzimuthDeg, trace: () => drawing, volume: () => scene3d.volumeScene() }, !!opts.reducedMotion), // ACAL435 + F6 ; ACAL1839 — volume

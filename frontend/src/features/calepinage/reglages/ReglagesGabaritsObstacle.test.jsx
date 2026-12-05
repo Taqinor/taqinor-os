@@ -73,10 +73,24 @@ describe('ReglagesGabaritsObstacle (ACAL494)', () => {
     const ligne = await screen.findByTestId('acal494-champ-source')
     expect(within(ligne).getByTestId('acal494-erreur-source')).toHaveTextContent('sans SOURCE')
     expect(champ('source')).toHaveAttribute('aria-invalid', 'true')
-    expect(screen.getByTestId('acal494-bandeau')).toHaveTextContent('source')
+    // Le refus est déjà sous le champ visible : aucun bandeau ne le redit.
+    expect(screen.queryByTestId('acal494-bandeau')).toBeNull()
     // ACAL1434 — la requête coupe le toast de l'intercepteur : le refus n'est
     // dit qu'une fois, sous le champ. Mutant : retirer l'option ⇒ échec.
     expect(espions.putParametres.mock.calls[0][1]).toEqual({ suppressErrorToast: true })
+  })
+
+  it('refus 400 sur un champ absent du formulaire : le bandeau le garde', async () => {
+    espions.putParametres.mockRejectedValueOnce({
+      response: { data: { 'zones_types.souche_type_2.nature': ['Nature refusée.'] } },
+    })
+    render(<ReglagesGabaritsObstacle zonesTypes={SERVI} />)
+
+    fireEvent.click(screen.getByTestId('acal494-nouveau'))
+    remplir(SOUCHE)
+    fireEvent.click(screen.getByTestId('acal494-enregistrer'))
+
+    expect(await screen.findByTestId('acal494-bandeau')).toHaveTextContent('nature')
   })
 
   it('cercle : demande son rayon, aucune longueur ni largeur envoyée', async () => {

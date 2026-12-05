@@ -1,0 +1,23 @@
+== base neuve acc_seed (clone du gabarit migré + migrate), DEBUG vrai, settings.EMAIL_BACKEND :
+core.email_backends.EnveloppeEmailBackend True
+== manage.py seed_demo
+  Propriétaire demo_admin → Directeur
+
+Migration des rôles terminée.
+Chantier démo : 68 — technicien demo_tech, intervention Pose #2
+
+Demo data seeded for "TAQINOR Démo".
+Logins:  demo_admin / Demo@2026!   (administrateur)
+         demo_resp  / Demo@2026!   (responsable)
+== adresses e-mail semées (domaines)
+est_demo True
+leads {}
+clients {'example.invalid': 5}
+users {'taqinor.local': 5}
+clients example.invalid +212600000611
+clients example.invalid +212600000612
+clients example.invalid +212600000613
+clients example.invalid +212600000614
+clients example.invalid +212600000615
+fournisseurs example.invalid +212600000601
+fournisseurs example.invalid +212600000602

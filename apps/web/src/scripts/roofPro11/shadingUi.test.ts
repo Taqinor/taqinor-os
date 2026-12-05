@@ -4,12 +4,12 @@
 // ce fichier couvre uniquement la résolution PURE de la hauteur (le reste de
 // `createShadingUi` a besoin d'une carte MapLibre + du DOM, hors de portée d'un test pur).
 import { sunDirection } from '../../lib/roofPro2'; // ACAL459
-import { lignesSensDePose } from './orientationOmbre'; // ACAL552
+import { afficherSensDePose, lignesSensDePose } from './orientationOmbre'; // ACAL552, Lot 13 (seuil)
 import { annualShadeFactor, MID_MONTH_DAY_OF_YEAR, DIFFUSE_FRACTION_WHEN_SHADED } from '../../lib/shadingEngine'; // ACAL459
 import { tableOmbrage, recomposerMatrice, ajouterTableOmbrage, garderTableRelue, signerSources } from './tableOmbrage'; // ACAL459
 import { facteurVueCiel, vueCielDuPan, ajouterVueCiel, garderVueCielRelue } from './vueCiel'; // ACAL460
 import { describe, expect, it } from 'vitest';
-import { htmlLegendeAcces, phraseCouleursAcces, poserLegendeAcces } from './legendeAcces'; // ACAL441, ACAL1821
+import { composerAvecLegende, hauteurBandeauLegende, htmlLegendeAcces, phraseCouleursAcces, poserLegendeAcces, type Toile2d } from './legendeAcces'; // ACAL441, ACAL1821
 import { choisirPaletteAcces, solarAccessColorRGB } from '../../lib/shadingEngine'; // ACAL441, ACAL1821
 import {
   effectiveBuildingHeightM,
@@ -173,13 +173,14 @@ describe('CALX122 — lecture géométrique d’ombrage par module (heures + pre
     let expectedHours = 0;
     let expectedFirstMonth: number | null = null;
     matrix.forEach((row, m) => {
-      const maskedInMonth = row.filter((v) => v < 1).length;
+      // ACAL500 : une heure partielle compte pour sa part masquée (1 − v) / (1 − diffus).
+      const maskedInMonth = row.reduce((s, v) => s + (1 - v) / (1 - DIFFUSE_FRACTION_WHEN_SHADED), 0);
       if (maskedInMonth > 0) {
         expectedHours += maskedInMonth;
         if (expectedFirstMonth == null) expectedFirstMonth = m;
       }
     });
-    expect(reading.maskedHours).toBe(expectedHours);
+    expect(reading.maskedHours).toBeCloseTo(expectedHours, 9);
     expect(reading.firstMonthIndex).toBe(expectedFirstMonth);
     expect(reading.maskedHours).toBeGreaterThan(0);
   });
@@ -189,9 +190,9 @@ describe('CALX122 — lecture géométrique d’ombrage par module (heures + pre
     const matrixFar = hourlyShadeFactors(LAT, [cheminee], 40, 0);
     let expectedFarHours = 0;
     matrixFar.forEach((row) => {
-      for (const v of row) if (v < 1) expectedFarHours++;
+      for (const v of row) expectedFarHours += (1 - v) / (1 - DIFFUSE_FRACTION_WHEN_SHADED);
     });
-    expect(far.maskedHours).toBe(expectedFarHours);
+    expect(far.maskedHours).toBeCloseTo(expectedFarHours, 9);
     const near = moduleShadeReading(LAT, [cheminee], 0, 0);
     expect(far.maskedHours).toBeLessThan(near.maskedHours);
   });
@@ -218,8 +219,10 @@ describe('T4-U1-023 — phraseOmbrageParModule : sur les panneaux posés seuleme
     x: 0, y: -3, effHeightM: 5, halfWidthM: Math.hypot(3, 3) / 2,
     footprint: [[-1.5, -4.5], [1.5, -4.5], [1.5, -1.5], [-1.5, -1.5]],
   };
-  // 6 cellules : les 3 premières à l'ombre de la cheminée, les 3 suivantes à 40 m ; 3 posées (0, 1, 4).
-  const grille = [{ cx: 0, cy: 0 }, { cx: 0.5, cy: 0 }, { cx: -0.5, cy: 0 }, { cx: 40, cy: 0 }, { cx: 41, cy: 0 }, { cx: 42, cy: 0 }];
+  // 6 cellules : les 3 premières à l'ombre de la cheminée, les 3 suivantes à 43 m AU NORD (sommet vu sous 7°, le
+  // soleil de midi ne descend jamais sous 33°) ; 3 posées (0, 1, 4). ACAL500 : à 40 m à l'est, le coucher de
+  // printemps rase la cheminée quelques minutes, désormais vues.
+  const grille = [{ cx: 0, cy: 0 }, { cx: 0.5, cy: 0 }, { cx: -0.5, cy: 0 }, { cx: 0, cy: 40 }, { cx: 1, cy: 40 }, { cx: 2, cy: 40 }];
   it('3 posés (dont 2 à l’ombre) sur 6 cellules : « 2 module(s) sur 3 », jamais « sur 6 »', () => {
     const lectures = moduleShadeReadingsForPanels(LAT, [cheminee], grille, true) as ModuleShadeReading[];
     const phrase = phraseOmbrageParModule(lectures, [0, 1, 4], 6) as string;
@@ -603,6 +606,21 @@ describe('ACAL552 — lignesSensDePose', () => {
   it('sans source (accès null) ⇒ null, jamais 100 %', () => {
     expect(lignesSensDePose(pack, () => null, (g) => g.panels.length)).toBeNull();
   });
+  // Lot 13 (seuil) — un sens qui ne pose AUCUN module n'a pas d'accès moyen (moyenne sur rien) : jamais « 0 % ».
+  it('0 module posé ⇒ accès null, la ligne affiche « — » et jamais « accès solaire moyen 0 % »', () => {
+    const lignes = lignesSensDePose(pack, (p) => p.map(() => 0.9), (g) => (g === pack.portrait ? 0 : { placed: 2, occupied: new Set([0, 1]) }));
+    expect(lignes).toEqual([{ sens: 'portrait', n: 0, acces: null }, { sens: 'landscape', n: 2, acces: 0.9 }]);
+    document.body.innerHTML = '<div><button data-orient="portrait"></button><button data-orient="landscape"></button></div>';
+    document.body.dataset.modeExpert = '1';
+    try {
+      afficherSensDePose(lignes, { affichee: 'landscape' });
+      const textes = Array.from(document.querySelectorAll('[data-orient-ombre]')).map((b) => b.textContent);
+      expect(textes).toEqual(['Portrait : 0 panneaux, accès solaire moyen —', 'Paysage : 2 panneaux, accès solaire moyen 90 %']);
+    } finally {
+      document.body.innerHTML = '';
+      delete document.body.dataset.modeExpert;
+    }
+  });
 });
 
 // ACAL714 — le seuil de retrait est le RÉGLAGE société ; sans lui, aucune proposition et le dire.
@@ -715,6 +733,36 @@ describe('ACAL726 — executerAvecCarte', () => {
     expect(await ui.avecCarteDAcces(async () => { captures += 1; return 'png'; })).toBe('png');
     expect(captures).toBe(1);
     expect(typeof teintes[0]).toBe('function'); // la carte est TEINTÉE pendant la capture
+    expect(await ui.avecCarteDAcces(async (periode) => periode)).toBe('année entière'); // ACAL1621 — la légende nomme la période
+  });
+});
+
+// ACAL1621 — l'image déposée porte son bandeau de légende : mêmes couleurs et mêmes mots que la légende de l'écran.
+describe('ACAL1621 — composition de l’image de la carte de chaleur', () => {
+  it('dessine l’image puis un bandeau dont les couleurs et les libellés sont ceux de la légende de l’écran', () => {
+    const textes: string[] = [];
+    const arrets: [number, string][] = [];
+    const dessins: unknown[] = [];
+    const toile: Toile2d = {
+      fillStyle: '', font: '', textAlign: '', textBaseline: '',
+      fillRect: () => {}, fillText: (t) => { textes.push(t); }, drawImage: (img) => { dessins.push(img); },
+      createLinearGradient: () => ({ addColorStop: (o, c) => { arrets.push([o, c]); } }),
+    };
+    const image = { carte: true };
+    const total = composerAvecLegende(toile, image, 1200, 800, 'mars');
+
+    expect(dessins).toEqual([image]);
+    expect(total).toBe(800 + hauteurBandeauLegende(1200));
+    expect(total).toBeGreaterThan(800);
+    const ecran = document.createElement('div');
+    ecran.innerHTML = htmlLegendeAcces('mars');
+    const libellesEcran = Array.from(ecran.querySelectorAll('span')).map((s) => s.textContent);
+    expect(libellesEcran.length).toBe(2);
+    libellesEcran.forEach((l) => expect(textes).toContain(l));
+    expect(textes).toContain('Période évaluée : mars');
+    const degradeEcran = (ecran.firstElementChild as HTMLElement).style.background.replace(/ /g, '');
+    arrets.forEach(([, couleur]) => expect(degradeEcran).toContain(couleur));
+    expect(arrets.map(([o]) => o)).toEqual([0, 0.5, 1]);
   });
 });
 
@@ -1000,7 +1048,8 @@ describe('ACAL1407 + ACAL1501 — ombre proche mesurée sur les panneaux posés'
     const mats = points.map((p) => hourlyShadeFactors(LAT, enu, p.x, p.y));
     return mats[0].map((row, m) => row.map((_v, h) => mats.reduce((s, mat) => s + mat[m][h], 0) / mats.length));
   }
-  const egales = (a: number[][] | null, b: number[][]) => a!.forEach((row, m) => row.forEach((v, h) => expect(v).toBeCloseTo(b[m][h], 9)));
+  // La matrice enregistrée est arrondie au millième ; ACAL500 : les heures partielles le rendent visible.
+  const egales = (a: number[][] | null, b: number[][]) => a!.forEach((row, m) => row.forEach((v, h) => expect(Math.abs(v - b[m][h])).toBeLessThanOrEqual(5e-4 + 1e-9)));
 
   it('cheminée au centre, panneaux posés ailleurs (rangée 3 m au sud) : perte proche de 0, plus les −72 % du centroïde', () => {
     const ctx = ctxPan(cheminee(0, 0));

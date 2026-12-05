@@ -141,8 +141,7 @@ class PompeExistante(unittest.TestCase):
             plaque={"cv": 7.5, "tension_v": 380, "phases": 3},
             variateurs=VARIATEURS, panneau=PANNEAU,
             besoin_m3_jour_mois=[60.0] * 12, hmt_m=50,
-            debit_declare_m3h=12, profils_horaires=PROFILS,
-            kw_derive_en_production=True)
+            debit_declare_m3h=12, profils_horaires=PROFILS)
         self.assertIsNotNone(res["production"])
         self.assertEqual(res["production"]["mode"], "debit_declare")
         self.assertTrue(any("dérivée des CV" in e
@@ -155,11 +154,11 @@ class PompeExistante(unittest.TestCase):
         self.assertNotIn("production_omise", codes)
 
     def test_acal1259_cause_vraie_quand_le_debit_est_declare(self):
-        """ACAL1259 — devis envoyé avant la coupure (drapeau absent) : la
-        production reste omise, mais la cause dite est la vraie (kW de
-        plaque à relever), jamais « sans courbe ni débit déclaré »."""
+        """ACAL1259 — plaque sans kW NI CV (aucun kW dérivé possible) + débit
+        déclaré : la production reste omise, mais la cause dite est la vraie
+        (kW de plaque à relever), jamais « sans courbe ni débit déclaré »."""
         res = pompe_existante(
-            plaque={"cv": 7.5, "tension_v": 380, "phases": 3},
+            plaque={"tension_v": 380, "phases": 3},
             variateurs=VARIATEURS, panneau=PANNEAU,
             besoin_m3_jour_mois=[60.0] * 12, hmt_m=50,
             debit_declare_m3h=12, profils_horaires=PROFILS)
@@ -173,7 +172,7 @@ class PompeExistante(unittest.TestCase):
             plaque={"kw": 4, "tension_v": 380, "phases": 3},
             variateurs=VARIATEURS, panneau=PANNEAU,
             besoin_m3_jour_mois=[60.0] * 12, hmt_m=50,
-            profils_horaires=PROFILS, kw_derive_en_production=True)
+            profils_horaires=PROFILS)
         message = [a["message"] for a in sans_debit["alertes"]
                    if a["code"] == "production_omise"][0]
         self.assertIn("sans courbe ni débit déclaré", message)

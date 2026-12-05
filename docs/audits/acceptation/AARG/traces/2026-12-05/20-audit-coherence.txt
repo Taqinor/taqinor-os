@@ -1,0 +1,10 @@
+# 20-audit-coherence — python manage.py audit_coherence --json --no-persist (acc-django, toutes sociétés)
+checked={'devis': 744, 'facture': 338} companies=['taqinor-demo', 'taqinor-anon', 'taqinor-demo-full', 'acel-b', 'apub74-autre', 'apub74-revue'] violations=1063 rule_errors=0 duree=598.67s
+objets AARG50 rejoués (ids relevés dans les traces 01-16) : devis=51, facture=43, client=3, avoir=3, bc=10
+violations portant sur CES objets : 52
+par règle : {'QUOTE_BUILD': 51, 'DOC_ECHEANCE_AVANT_EMISSION': 1}
+AUTRE: {"rule": "DOC_ECHEANCE_AVANT_EMISSION", "severity": "avertissement", "object_type": "facture", "object_id": 1367, "reference": "FAC-202612-0087", "company": "taqinor-demo", "message": "Échéance 2026-10-01 antérieure à l'émission 2026-12-05.", "values": {"date_echeance": "2026-10-01", "date_emission": "2026-12-05", "attendu": ">= 2026-12-05"}}
+QUOTE_BUILD (51 devis) message type : ValueError: Devis DEV-202612-0008 : aucune option ne contient d'onduleur — génération du PDF à options refusée (règle de sécurité).
+QUOTE_BUILD sur TOUTE la base : 209 violations (158 hors objets AARG50) : règle du PDF /proposal, produits de test sans rôle onduleur, hors périmètre argent
+Règles argent/facturation sur mes objets : ['DOC_ECHEANCE_AVANT_EMISSION']
+Lecture : DOC_ECHEANCE_AVANT_EMISSION sur facture 1367 = état posé par le shell du rejeu (échéance forcée au 01/10/2026 pour le mail de relance, geste de la famille 7) ; aucune règle de facturation autre.

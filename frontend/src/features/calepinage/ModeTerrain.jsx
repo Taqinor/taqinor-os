@@ -66,13 +66,13 @@ const CHAMPS = [
   ['largeurM', 'Largeur du terrain (m)'],
   ['profondeurM', 'Profondeur du terrain (m)'],
   ['penteTerrainDeg', 'Pente du terrain (°)'],
-  ['rowAzimuthDeg', 'Orientation des rangées (°, 180 = sud)'],
+  ['rowAzimuthDeg', 'Orientation des rangées (°)', '180 = plein sud.'],
   ['tiltDeg', 'Inclinaison des tables (°)'],
   ['moduleLongM', 'Module — grand côté (m)'],
   ['moduleCourtM', 'Module — petit côté (m)'],
   ['puissanceWc', 'Module — puissance (Wc)'],
   ['modulesParTable', 'Modules par table'],
-  ['alleeM', 'Allée imposée entre rangées (m) — vide = calculée contre l’ombre d’hiver'],
+  ['alleeM', 'Allée entre rangées (m)', 'Imposée par vous ; laissée vide, elle est calculée contre l’ombre d’hiver.'],
 ]
 
 /** ENF19 — les `data-testid` du tracé du champ (le tracé lui-même est `TracePlanPose`). */
@@ -245,7 +245,7 @@ export default function ModeTerrain({ calepinageId: idPropose = null, persister 
         </p>
 
         <div className="mt-4 grid grid-cols-1 gap-3 @lg:grid-cols-3">
-          {CHAMPS.map(([cle, label]) => (
+          {CHAMPS.map(([cle, label, aide]) => (
             // ACAL75 — la pente du terrain n'entre PAS dans le calcul (la demande
             // part avec `pente_deg: 0`) : le champ est grisé et le dit ; la valeur
             // reste persistée pour le rendu 3D.
@@ -259,10 +259,13 @@ export default function ModeTerrain({ calepinageId: idPropose = null, persister 
                 step="any"
                 value={saisie[cle]}
                 data-testid={`cal-terrain-${cle}`}
-                aria-describedby={cle === 'penteTerrainDeg' ? 'cal-terrain-pente-mention' : undefined}
+                aria-describedby={cle === 'penteTerrainDeg' ? 'cal-terrain-pente-mention' : aide ? `cal-terrain-${cle}-aide` : undefined}
                 onChange={(e) => majChamp(cle, e.target.value)}
                 className="mt-1 w-full rounded border border-border bg-transparent px-2 py-1 text-foreground"
               />
+              {aide && (
+                <span id={`cal-terrain-${cle}-aide`} data-testid={`cal-terrain-${cle}-aide`} className="mt-1 block text-xs text-muted-foreground">{aide}</span>
+              )}
               {cle === 'penteTerrainDeg' && (
                 <span id="cal-terrain-pente-mention" className="mt-1 block text-xs text-muted-foreground">
                   {MENTION_PENTE_NON_PRISE_EN_COMPTE}

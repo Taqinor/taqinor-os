@@ -652,8 +652,12 @@
     detail:texte, devis_statut:inconnu, gamme:inconnu, message:inconnu, message_relance:inconnu, phone:inconnu, preview:booleen, url:inconnu, wa_url:inconnu
 - frontend/src/api/visitesApi.js :: getMaJournee -> /api/django/visites/ma-journee
     date:texte, en_retard_count:nombre, visites:liste
+- frontend/src/api/visitesApi.js :: getTableauDeBord -> /api/django/visites/tableau-de-bord
+    au:texte, delais:inconnu, du:texte, en_attente_plus_ancienne_jours:inconnu, indicateurs:objet, par_semaine:inconnu, par_technicien:inconnu, periode_jours:inconnu, premier_coup_pourcent:inconnu, totaux:inconnu
+- frontend/src/api/visitesApi.js :: getTableauDeBordListe -> /api/django/visites/tableau-de-bord/liste
+    count:nombre, indicateur:inconnu, results:inconnu, titre:inconnu
 - frontend/src/api/visitesApi.js :: getVisite -> /api/django/visites/visites/<>
-    _non_releves:inconnu, arrivee_le:inconnu, checklist:inconnu, client_panel:objet, commercial:inconnu, completude:objet, date_prevue:inconnu, date_realisee:inconnu, declare:inconnu, devis:inconnu, en_route_le:inconnu, gabarit:inconnu, id:inconnu, lead:inconnu, mesures:inconnu, modifiable:inconnu, notes:texte, photo_toit:inconnu, qualification:inconnu, raison_lecture_seule:inconnu, releve_ci:inconnu, retour_terrain:texte, statut:inconnu, updated_at:inconnu
+    _non_releves:inconnu, arrivee_le:inconnu, checklist:inconnu, client_panel:objet, commercial:inconnu, completude:objet, date_prevue:inconnu, date_realisee:inconnu, declare:inconnu, devis:inconnu, duree_minutes:inconnu, en_route_le:inconnu, fin_prevue:inconnu, gabarit:inconnu, heure_debut:inconnu, id:inconnu, lead:inconnu, liens:objet, mesures:inconnu, modifiable:inconnu, notes:texte, photo_toit:inconnu, qualification:inconnu, raison_lecture_seule:inconnu, releve_ci:inconnu, retour_terrain:texte, signature:inconnu, statut:inconnu, updated_at:inconnu
 - frontend/src/api/visitesApi.js :: rechercherLeads -> /api/django/visites/leads-recherche
     results:inconnu
 - frontend/src/api/visitesApi.js :: reviserDevisApresVisite -> /api/django/ventes/etude-ci/reviser-apres-visite

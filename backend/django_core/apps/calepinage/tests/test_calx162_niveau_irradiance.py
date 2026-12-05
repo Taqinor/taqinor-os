@@ -81,7 +81,7 @@ class CourbeAbsenteTest(unittest.TestCase):
 
     def test_le_motif_nomme_le_champ_et_le_produit(self):
         etape = cascade(contexte_avec(None))
-        self.assertIn('FicheTechnique.rendement_par_irradiance',
+        self.assertIn('fiche_module.rendement_par_irradiance',
                       etape['motif_omission'])
         self.assertIn('Module PV 550 Wc', etape['motif_omission'])
 
@@ -94,7 +94,7 @@ class CourbeAbsenteTest(unittest.TestCase):
     def test_une_fiche_vide_nomme_ce_module(self):
         etape = cascade({'fiche_module': {}})
         self.assertIn('ce module', etape['motif_omission'])
-        self.assertIn('FicheTechnique.rendement_par_irradiance',
+        self.assertIn('fiche_module.rendement_par_irradiance',
                       etape['motif_omission'])
 
     def test_un_contexte_sans_fiche_omet_aussi(self):

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { PlugZap } from 'lucide-react'
 import calepinageApi from '../../../api/calepinageApi'
@@ -9,7 +9,7 @@ import RetourAtelier from '../atelier/RetourAtelier'
 import RegimeEtInjection from './RegimeEtInjection'
 import Pourquoi from '../commun/Pourquoi'
 import {
-  CHAMPS, PLAGES_MAXIMUM, TONS_STATUT, corpsDeSaisie, erreursParChamp, libelleStatut, limitesDistributeurSaisies, saisieVide,
+  CHAMPS, PLAGES_MAXIMUM, champExpertEnErreur, TONS_STATUT, corpsDeSaisie, erreursParChamp, libelleStatut, limitesDistributeurSaisies, saisieVide,
 } from './Raccordement.helpers'
 
 /* ACAL44 — le motif d'un bouton d'écriture en lecture seule (devis lié figé). */
@@ -269,6 +269,14 @@ export default function Raccordement({ calepinageId, lectureSeule = false } = {}
   const [blocPoste, setBlocPoste] = useState(null)
   const [erreurs, setErreurs] = useState({})
   const [enregistrement, setEnregistrement] = useState(false)
+  // ACAL1188 — une erreur sur un champ du pli expert l'ouvre et y place le focus.
+  const pliExpert = useRef(null)
+  useEffect(() => {
+    const cle = champExpertEnErreur(erreurs)
+    if (!cle || !pliExpert.current) return
+    pliExpert.current.open = true
+    document.getElementById(idChamp(cle.split('[')[0]))?.focus()
+  }, [erreurs])
 
   const bloc = blocPoste ?? data
   const saisie = brouillon ?? bloc?.saisie ?? {}
@@ -371,7 +379,7 @@ export default function Raccordement({ calepinageId, lectureSeule = false } = {}
             ))}
           </div>
           {/* ACAL830 — limites du distributeur : replié, niveau expert ; ouvert si une valeur y est déjà saisie. */}
-          <details open={limitesDistributeurSaisies(bloc?.saisie) || undefined} data-testid="acal830-limites">
+          <details ref={pliExpert} open={limitesDistributeurSaisies(bloc?.saisie) || undefined} data-testid="acal830-limites">
             <summary className="min-h-11 cursor-pointer py-2 text-sm font-medium">
               Limites imposées par le distributeur
             </summary>

@@ -311,7 +311,7 @@ describe('Étape Résultats — squelette de chargement (ACAL1822)', () => {
     calepinageApi.calepinages.resultat.mockReturnValue(new Promise(() => {})) // réponse qui n'arrive pas
     const { container } = rendre()
     const etat = await screen.findByRole('status')
-    expect(etat).toHaveAttribute('aria-label', 'Chargement…')
+    expect(etat).toHaveTextContent('Calcul en cours…') // ACAL1905 (a) : dit à l'écran et au lecteur d'écran, plus de blocs muets
     expect(etat).toHaveClass('cal-res-squelette')
     const blocs = etat.querySelectorAll('.cal-res-squelette-bloc')
     expect(blocs).toHaveLength(2)
@@ -915,8 +915,8 @@ describe('Étape Résultats — le bandeau suit la fin du calcul (ACAL1653)', ()
     )
     await screen.findByTestId('cal-resultats-tuiles')
     const attendu = `Simulation à jour · ${formaterHeureBrouillon('2026-11-26T14:32:00Z')}`
-    await waitFor(() => expect(screen.getByRole('button', { name: new RegExp(attendu) })).toBeInTheDocument())
-    expect(screen.queryByRole('button', { name: new RegExp(formaterHeureBrouillon('2026-11-26T13:10:00Z')) })).toBeNull()
+    await waitFor(() => expect(screen.getByTestId('cal-etat-enregistrement')).toHaveTextContent(attendu))
+    expect(screen.getByTestId('cal-etat-enregistrement')).not.toHaveTextContent(formaterHeureBrouillon('2026-11-26T13:10:00Z'))
   })
 })
 
@@ -975,6 +975,44 @@ describe('Coque au téléphone — lien Expert vers un onglet (ACAL1815)', () =>
     rendre('?onglet=production&mode=expert', true)
     await waitFor(() => expect(document.querySelector('.cal-panneau-etape[data-tiroir="1"]')).not.toBeNull())
     expect(document.querySelector('.cal-panneau-etape[data-tiroir="1"]').getAttribute('data-deplie')).toBe('0')
+  })
+})
+
+/* ACAL1292 — en Guidé, la feuille « Avancé » porte les réglages de tracé ; chaque bouton clique le contrôle d'origine. */
+describe('Coque guidée — feuille « Avancé » : réglages de tracé (ACAL1292)', () => {
+  it('quatre réglages ; un clic bascule le contrôle du constructeur et relit son état', async () => {
+    calepinageApi.calepinages.parcours.mockResolvedValue({ data: { etapes: [], manque: [] } })
+    calepinageApi.calepinages.get.mockResolvedValue({ data: {} })
+    calepinageApi.calepinages.resultat.mockResolvedValue(lecture({ ...COMPLET(), simulation_perimee: false }))
+    const origine = document.createElement('div') // les puces posées par le constructeur (mapDraw.ts), masquées en Guidé
+    origine.innerHTML = '<button id="rp9-snap-angle" aria-pressed="false"></button><button id="rp9-snap-zones" aria-pressed="true"></button>'
+      + '<button id="rp9-grille-chip" aria-pressed="false"></button><select id="rp9-grille-axe"><option value="">Nord vrai</option><option value="a1">Pan 1</option></select>'
+    document.body.appendChild(origine)
+    ;['rp9-snap-angle', 'rp9-snap-zones', 'rp9-grille-chip'].forEach((id) => document.getElementById(id).addEventListener('click', (e) => {
+      e.currentTarget.setAttribute('aria-pressed', String(e.currentTarget.getAttribute('aria-pressed') !== 'true'))
+    }))
+    document.getElementById('rp9-grille-axe').value = 'a1'
+    render(
+      <MemoryRouter initialEntries={['/calepinage/1']}>
+        <Routes><Route path="/calepinage/:id" element={(
+          <CoqueAtelier calepinageId={1} titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }}
+            enregistrement={{ libelle: 'Enregistrer le calepinage', enregistreLe: null }} />
+        )} /></Routes>
+      </MemoryRouter>,
+    )
+    fireEvent.click(await screen.findByTestId('cal-rail-avance'))
+    const trace = within(await screen.findByRole('dialog', { name: 'Avancé' })).getByRole('group', { name: 'Tracé' })
+    expect(within(trace).getAllByRole('button').map((b) => b.textContent)).toEqual(['Angles droits', 'Aimanter aux pans', 'Grille', 'Nord vrai'])
+    expect(within(trace).getByRole('button', { name: 'Aimanter aux pans' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(within(trace).getByRole('button', { name: 'Angles droits' }))
+    expect(document.getElementById('rp9-snap-angle')).toHaveAttribute('aria-pressed', 'true')
+    expect(within(trace).getByRole('button', { name: 'Angles droits' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(within(trace).getByRole('button', { name: 'Grille' }))
+    expect(document.getElementById('rp9-grille-chip')).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(within(trace).getByRole('button', { name: 'Nord vrai' }))
+    expect(document.getElementById('rp9-grille-axe').value).toBe('')
+    expect(within(trace).getByRole('button', { name: 'Nord vrai' })).toHaveAttribute('aria-pressed', 'true')
+    origine.remove()
   })
 })
 
@@ -1112,6 +1150,16 @@ describe('Étape Résultats — la conception, et l’écart avec le devis envoy
     expect(screen.queryByRole('button', { name: 'Réviser le devis' })).toBeNull()
   })
 
+  it('aucun panneau posé : aucune production de la conception, « Posez des panneaux » à la place', async () => {
+    const d = COMPLET()
+    servir({ ...d, pose: { ...d.pose, total_modules: 0, kwc: 0 }, conception: sans() })
+    rendre()
+    await screen.findByTestId('cal-resultats-tuiles')
+    expect(zone()).toBeNull()
+    expect(document.querySelector('[data-zone="production-sans-panneau"]')).toHaveTextContent('Posez des panneaux')
+    expect(document.body).not.toHaveTextContent('Production de la conception')
+  })
+
   it('D-ACAL-109 / 110 — les phrases servies sur le matériel désigné sont affichées telles quelles ; aucune sans désignation', async () => {
     const bloc = sans()
     servir({ ...COMPLET(), conception: bloc })
@@ -1197,6 +1245,20 @@ describe('Étape Résultats — la conception, et l’écart avec le devis envoy
     expect(zone()).not.toHaveTextContent(`Devis ${bloc.devis_envoye.reference} envoyé le`)
     expect(zone()).toHaveTextContent('porte le même chiffre')
     expect(screen.queryByRole('button', { name: 'Réviser le devis' })).toBeNull()
+  })
+
+  it('devis égal à la conception mais écarté de la simulation de la pose : jamais « même chiffre », « Réviser » offert', async () => {
+    const bloc = SERVI()
+    bloc.devis_envoye.ecart_devis = [LIGNE()]
+    bloc.devis_envoye.production_annuelle_kwh = bloc.production_annuelle_kwh
+    const d = COMPLET()
+    d.production.total.p50_kwh = Math.round(bloc.production_annuelle_kwh * 1.12)
+    servir({ ...d, conception: bloc })
+    rendre()
+    await screen.findByRole('link', { name: bloc.devis_envoye.reference })
+    expect(zone()).toHaveAttribute('data-chiffre', 'deux')
+    expect(zone()).not.toHaveTextContent('porte le même chiffre')
+    expect(screen.getByRole('button', { name: 'Réviser le devis' })).toBeInTheDocument()
   })
 
   /* T4-X5-001 — la production de la conception est celle de SA taille (`chiffrage.kwc` du design-context, le même
@@ -1631,5 +1693,34 @@ describe('Étape Résultats — étapes que PVGIS compte et pas nous (ACAL1933)'
     rendre()
     const tuile = (await screen.findByTestId('cal-resultats-tuiles')).querySelector('[data-tuile="ecart-pvgis"]')
     expect(tuile).not.toHaveTextContent('que PVGIS compte')
+  })
+})
+
+/* ACAL2015 clause 1 (D-ACAL-86 : un seul chiffre par valeur, le plus réaliste) — sans devis, à taille égale, la simulation à
+   jour est LE chiffre de production ; à une autre taille, la conception reste dite à côté. */
+describe('Étape Résultats — un seul chiffre de production sans devis, à taille égale (ACAL2015)', () => {
+  const zone = () => document.querySelector('[data-zone="production-conception"]')
+  const conceptionDeLaTaille = (kwc) => ({
+    ...JSON.parse(JSON.stringify(exempleContrat('calepinage', 'calepinage_resultat', 'acal2015_conception'))),
+    devis_envoye: null, devis_lie: null, designations: [], puissance_kwc: kwc,
+  })
+
+  it('même taille, simulation à jour : seule la production simulée est montrée, pas celle de la conception', async () => {
+    const d = COMPLET()
+    servir({ ...d, conception: conceptionDeLaTaille(d.pose.kwc) })
+    rendre()
+    await screen.findByTestId('cal-resultats-tuiles')
+    expect(zone()).toBeNull()
+    expect(document.body).not.toHaveTextContent('Production de la conception')
+    expect(document.querySelector('[data-tuile="heros"]')).not.toHaveTextContent('Production simulée de la pose')
+  })
+
+  it('autre taille : la conception reste dite à côté de la pose simulée', async () => {
+    const d = COMPLET()
+    servir({ ...d, conception: conceptionDeLaTaille(d.pose.kwc + 3) })
+    rendre()
+    await screen.findByTestId('cal-resultats-tuiles')
+    expect(zone()).toHaveTextContent('Production de la conception')
+    expect(document.querySelector('[data-tuile="heros"]')).toHaveTextContent('Production simulée de la pose')
   })
 })

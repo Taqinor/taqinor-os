@@ -1053,15 +1053,13 @@ def etudier_pompage(company, entrees, *, devis=None, lead=None,
             plaque=plaque, variateurs=variateurs, panneau=panneau,
             besoin_m3_jour_mois=serie, hmt_m=hmt_m,
             debit_declare_m3h=_num(res.valeur('besoin.debit_actuel_m3h')),
-            type_pompe=type_pompe,
-            kw_derive_en_production=_kw_derive_ouvert(devis), **commun)
+            type_pompe=type_pompe, **commun)
         tailles = proposer_tailles(
             mode_pompe='existante', plaque=plaque,
             debit_declare_m3h=_num(res.valeur('besoin.debit_actuel_m3h')),
             besoin_m3_jour_mois=serie, hmt_m=hmt_m, alimentation=alim,
             type_pompe=type_pompe, variateurs=variateurs, panneau=panneau,
-            besoin_agronomique=agro, kit=kit_params,
-            kw_derive_en_production=_kw_derive_ouvert(devis), **commun)
+            besoin_agronomique=agro, kit=kit_params, **commun)
         pompe = existante['pompe']
         variateur = existante['variateur']
         puissance = existante['puissance_retenue']
@@ -1161,8 +1159,7 @@ def etudier_pompage(company, entrees, *, devis=None, lead=None,
                 plaque_kw=plaque_kw,
                 debit_declare=_num(res.valeur('besoin.debit_actuel_m3h')),
                 commun=commun, pompe_actuelle=pompe,
-                puissance_actuelle=puissance, variateur_actuel=variateur,
-                kw_derive_ouvert=_kw_derive_ouvert(devis)))
+                puissance_actuelle=puissance, variateur_actuel=variateur))
         alertes_moteur.extend(alertes_facture)
 
     production = _production_du_champ(champ_complet, plan_irr, alertes_moteur)
@@ -1245,18 +1242,9 @@ def etudier_pompage(company, entrees, *, devis=None, lead=None,
 
 # ── 5. AGR123 — LE RAFRAÎCHISSEUR : l'étude suit la pompe FACTURÉE ───────────
 
-def _kw_derive_ouvert(devis):
-    """ACAL1259 — CV seul + débit déclaré : la production lit le kW dérivé des
-    CV pour les nouveaux rendus seulement (un devis envoyé avant la coupure
-    garde son étude). Import local : ``regles_calcul`` reste hors du chargement."""
-    from .regles_calcul import kw_derive_pompe_existante_ouvert
-    return kw_derive_pompe_existante_ouvert(devis)
-
-
 def _systeme_facture(facture, *, mode_pompe, hmt_m, serie, plaque_kw,
                      debit_declare, commun, pompe_actuelle,
-                     puissance_actuelle, variateur_actuel,
-                     kw_derive_ouvert=False):
+                     puissance_actuelle, variateur_actuel):
     """``(pompe, puissance, variateur, champ, alertes)`` du système FACTURÉ.
 
     ÉVALUE le système des lignes (pompe → kW plaque et courbe ; variateur ;
@@ -1279,11 +1267,11 @@ def _systeme_facture(facture, *, mode_pompe, hmt_m, serie, plaque_kw,
     if mode_pompe == 'existante':
         pompe, puissance, p_kw = pompe_actuelle, puissance_actuelle, plaque_kw
         declare = debit_declare
-        # ACAL1259 — CV seul + débit déclaré (nouveaux rendus) : la production
-        # lit le kW dérivé des CV servi par ``pompe_existante``, étiqueté.
+        # ACAL1259 — CV seul + débit déclaré : la production lit le kW dérivé
+        # des CV servi par ``pompe_existante``, étiqueté (D-ACAL-181 : plus de
+        # coupure datée, tous les devis, envoyés compris).
         derive = _num((pompe_actuelle or {}).get('kw_derive'))
-        if (kw_derive_ouvert and p_kw is None and derive
-                and (declare or 0) > 0):
+        if p_kw is None and derive and (declare or 0) > 0:
             p_kw, kw_des_cv = derive, True
     elif facture.get('nb_pompes', 0) > 1:
         # AGM7 — plusieurs pompes facturées : aucune ne représente le système

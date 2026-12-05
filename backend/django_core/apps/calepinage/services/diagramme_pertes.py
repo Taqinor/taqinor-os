@@ -40,7 +40,7 @@ from html import escape
 
 __all__ = [
     'DiagrammeRefuse', 'ID_HACHURE', 'LARGEUR_DEFAUT_MM', 'HAUTEUR_TRACE_PX',
-    'svg_de_cascade', 'svg_embarquable',
+    'svg_de_cascade', 'svg_embarquable', 'kwh_entiers',
     'svg_du_calepinage',
 ]
 
@@ -59,6 +59,51 @@ MARGE_LATERALE_PX = 8.0
 #: Charte d'impression du gabarit (noir/gris) — aucune couleur de plus.
 _NOIR, _GRIS_TEXTE, _GRIS_TRAIT, _GRIS_FOND = '#111', '#555', '#999', '#f2f2f2'
 _POLICE = 'DejaVu Sans, Arial, sans-serif'
+
+
+#: Largeur moyenne d'un caractère, en em (chiffres de DejaVu Sans : 0,64 ; en
+#: gras : 0,70) — une estimation PRUDENTE pour poser les étiquettes (ACAL1635).
+_EM_CHIFFRE, _EM_CHIFFRE_GRAS = 0.64, 0.70
+
+
+def kwh_entiers(valeur, langue='fr'):
+    """ACAL1635 — une énergie imprimée au kWh entier, milliers groupés. Mise en
+    forme de l'AFFICHAGE : la valeur servie, elle, n'est pas modifiée."""
+    from .rapport import _grouper_milliers
+
+    if not isinstance(valeur, (int, float)) or isinstance(valeur, bool):
+        return '—'
+    return _grouper_milliers(str(int(round(valeur))), langue, 4)
+
+
+def _boite(x, y, contenu, taille, ancre, gras):
+    """La boîte ``[x0, haut, x1, bas]`` estimée d'un texte horizontal."""
+    largeur = len(contenu) * taille * (_EM_CHIFFRE_GRAS if gras else _EM_CHIFFRE)
+    debut = x - largeur / 2 if ancre == 'middle' else (
+        x - largeur if ancre == 'end' else x)
+    return [debut, y - taille, debut + largeur, y + 2]
+
+
+def _se_recoupent(a, b):
+    return a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]
+
+
+def _poser(deja, x, y, contenu, *, largeur, taille=9, ancre='middle',
+           gras=False):
+    """``(x, y)`` où poser un texte : dans le cadre (décalé vers l'intérieur)
+    et hors des boîtes déjà posées (relevé d'une ligne tant qu'il les
+    recoupe). La boîte posée est ajoutée à ``deja``."""
+    boite = _boite(x, y, contenu, taille, ancre, gras)
+    if boite[0] < 2:
+        x += 2 - boite[0]
+    elif boite[2] > largeur - 2:
+        x += largeur - 2 - boite[2]
+    boite = _boite(x, y, contenu, taille, ancre, gras)
+    while boite[1] > 2 + taille and any(_se_recoupent(boite, b) for b in deja):
+        y -= taille + 1
+        boite = _boite(x, y, contenu, taille, ancre, gras)
+    deja.append(boite)
+    return x, y
 
 
 class DiagrammeRefuse(ValueError):
@@ -180,6 +225,7 @@ def svg_de_cascade(cascade, *, largeur_mm=LARGEUR_DEFAUT_MM, langue='fr'):
     bornes = ((0, textes['irradiance_incidente'], etapes[0].get('kwh_avant')),
               (colonnes - 1, textes['energie_livree'],
                _energie_livree(etapes)))
+    posees = []
     for rang, texte, kwh in bornes:
         x = centre(rang)
         morceaux.append(
@@ -187,9 +233,17 @@ def svg_de_cascade(cascade, *, largeur_mm=LARGEUR_DEFAUT_MM, langue='fr'):
             'fill="none" stroke="%s" stroke-width="1" stroke-dasharray="3 2" '
             '/>' % (_n(x - epaisseur / 2), _n(MARGE_HAUTE_PX),
                     _n(epaisseur), _n(HAUTEUR_TRACE_PX), _GRIS_TRAIT))
-        morceaux.append(_texte(x, MARGE_HAUTE_PX - 6, '%s kWh'
-                               % nombre_tel_que_servi(kwh, langue),
-                               taille=8, gras=True))
+        # ACAL1635 — kWh entiers ; la borne de gauche s'ancre à gauche, celle
+        # de droite à droite : le texte part vers l'INTÉRIEUR du cadre.
+        contenu = '%s kWh' % kwh_entiers(kwh, langue)
+        ancre = 'start' if rang == 0 else 'end'
+        x_texte = (MARGE_LATERALE_PX if rang == 0
+                   else largeur - MARGE_LATERALE_PX)
+        x_texte, y_texte = _poser(posees, x_texte, MARGE_HAUTE_PX - 6, contenu,
+                                  largeur=largeur, taille=8, ancre=ancre,
+                                  gras=True)
+        morceaux.append(_texte(x_texte, y_texte, contenu, taille=8,
+                               ancre=ancre, gras=True))
         morceaux.append(libelle_sous(rang, texte))
 
     for index, etape in enumerate(etapes, start=1):
@@ -212,7 +266,9 @@ def svg_de_cascade(cascade, *, largeur_mm=LARGEUR_DEFAUT_MM, langue='fr'):
                    'non' if non_source else 'oui', _n(x - epaisseur / 2),
                    _n(base - haut), _n(epaisseur), _n(haut), remplissage,
                    _NOIR))
-            morceaux.append(_texte(x, base - haut - 4, texte_pct, taille=8))
+            x_pct, y_pct = _poser(posees, x, base - haut - 4, texte_pct,
+                                  largeur=largeur, taille=8)
+            morceaux.append(_texte(x_pct, y_pct, texte_pct, taille=8))
         else:
             # Étape OMISE : une case hachurée et « omis », jamais « 0 % ».
             morceaux.append(
@@ -222,9 +278,13 @@ def svg_de_cascade(cascade, *, largeur_mm=LARGEUR_DEFAUT_MM, langue='fr'):
                 % (escape(code, quote=True), 'non' if non_source else 'oui',
                    _n(x - epaisseur / 2), _n(base - 8), _n(epaisseur),
                    ID_HACHURE, _GRIS_TRAIT))
-            morceaux.append(_texte(x, base - 12, textes['poste_omis'],
+            x_omis, y_omis = _poser(posees, x, base - 12, textes['poste_omis'],
+                                    largeur=largeur, taille=8)
+            morceaux.append(_texte(x_omis, y_omis, textes['poste_omis'],
                                    taille=8, couleur=_GRIS_TEXTE))
-        libelle = str(etape.get('libelle') or code)
+        # ACAL1656 — jamais le code interne de l'étape à l'écran : son libellé français.
+        from .chaine_pertes import LIBELLES
+        libelle = str(etape.get('libelle') or LIBELLES.get(code) or code.replace('_', ' '))
         if non_source:
             libelle = '%s (%s)' % (libelle, textes['source_non_renseignee'])
         morceaux.append(libelle_sous(index, libelle))

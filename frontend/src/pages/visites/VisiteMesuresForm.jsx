@@ -10,7 +10,7 @@
 // + motif sous chaque mesure qui peut l'être. La complétude vient TOUJOURS du
 // serveur : ce formulaire ne décide jamais qu'une mesure est « suffisante ».
 import { useState } from 'react'
-import { enregistrerMesures } from '../../features/visites/visitesOffline'
+import { enregistrerMesures, EtatSynchro } from '../../features/visites/visitesOffline'
 import { Button, Card, Input, Label, Checkbox, Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '../../ui'
 import { toast } from '../../ui/confirm'
 import {
@@ -130,6 +130,8 @@ export default function VisiteMesuresForm({
   const [nr, setNr] = useState(() => (ci ? nonRelevesDeCategorie(nonReleves, categorie) : {}))
   const [erreurs, setErreurs] = useState({})
   const [saving, setSaving] = useState(false)
+  // AVIS21 — `{etat}` (appel en ligne) ou `{clientOpId}` (op en file).
+  const [synchro, setSynchro] = useState(null)
 
   if (schema.length === 0) return null
 
@@ -204,19 +206,24 @@ export default function VisiteMesuresForm({
   const enregistrer = async (formCourant) => {
     setSaving(true)
     setErreurs({})
+    setSynchro({ etat: 'envoi' })
     try {
       // VTA10 — même appel, mais via le branchement offline : hors réseau
       // l'op part dans la file de module `visites` et on le DIT.
       const res = await enregistrerMesures(
         visiteId, categorie, payload(formCourant), baseUpdatedAt)
       if (res.queued) {
+        setSynchro({ clientOpId: res.clientOpId })
         toast.success('Mesures mises en file — elles partiront au retour du réseau.')
       } else {
+        setSynchro({ etat: 'envoye' })
         onSaved?.(res.data?.data)
         toast.success('Mesures enregistrées.')
       }
     } catch (err) {
       const data = err?.response?.data
+      // Erreur sous champ : c'est le champ qui le dit, pas un « échec » d'envoi.
+      setSynchro(data?.erreurs ? null : { etat: 'echec' })
       if (data?.erreurs) setErreurs(data.erreurs)
       else toast.error('Enregistrement des mesures impossible.')
     } finally {
@@ -358,7 +365,17 @@ export default function VisiteMesuresForm({
           <p key={k} role="alert" className="text-xs text-destructive">{String(msg)}</p>
         ))}
         {!lectureSeule && (
-          <Button type="submit" size="sm" disabled={saving}>Enregistrer les mesures</Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button type="submit" className="min-h-12" disabled={saving}>Enregistrer les mesures</Button>
+            {/* AVIS21 — l'état de synchro des mesures, en texte + icône. */}
+            {synchro && (
+              <EtatSynchro
+                libelle="Mesures"
+                {...synchro}
+                onReessayer={synchro.clientOpId ? undefined : () => enregistrer(form)}
+              />
+            )}
+          </div>
         )}
       </form>
     </Card>

@@ -1,0 +1,27 @@
+== VER4-400 : reglement fournisseur identique, deux cles (fiche + registre)
+fiche 1er 201
+fiche meme cle rejoue 201 meme id
+fiche 2e autre cle sans confirmation 409 paiement_similaire Un règlement de 3 000 MAD a déjà été enregistré aujourd'hui sur cette facture : confirmer ?
+fiche relu apres 409: 699 objects imported automatically (use -v 2 for details).
+
+N 1 7000.00
+fiche 2e confirme 201
+fiche relu final: 699 objects imported automatically (use -v 2 for details).
+
+N 2 4000.00
+fiche 2 envois paralleles meme cle (3e reglement identique): [409, 409] ['idempotency_en_cours', 'paiement_similaire'] 699 objects imported automatically (use -v 2 for details).
+
+N 2 4000.00
+registre 1er 201
+registre meme cle rejoue 201 meme id
+registre 2e autre cle sans confirmation 409 paiement_similaire Un règlement de 3 000 MAD a déjà été enregistré aujourd'hui sur cette facture : confirmer ?
+registre relu apres 409: 699 objects imported automatically (use -v 2 for details).
+
+N 1 7000.00
+registre 2e confirme 201
+registre relu final: 699 objects imported automatically (use -v 2 for details).
+
+N 2 4000.00
+registre 2 envois paralleles meme cle (3e reglement identique): [409, 409] ['paiement_similaire', 'idempotency_en_cours'] 699 objects imported automatically (use -v 2 for details).
+
+N 2 4000.00

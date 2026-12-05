@@ -21,8 +21,6 @@ Deux règles de la maison sont câblées ici :
   d'une mesure, jamais si sa valeur est « suffisante ». Aucun seuil technique
   n'existe dans ce module.
 """
-from decimal import Decimal, InvalidOperation
-
 from django.utils import timezone
 from drf_spectacular.utils import (
     OpenApiParameter, OpenApiResponse, extend_schema, inline_serializer)
@@ -35,9 +33,11 @@ from rest_framework.views import APIView
 from authentication.permissions import HasPermissionOrLegacy
 from core.champs_stricts import MOTIF_SANS_NUL, ChaineStricte, entier_ou_400
 from core.openapi_erreurs import EXTENSION_CORPS_RESSERRE
+from core.openapi_operations import mots_operation
 from core.permissions import ScopedPermission, _user_has_or_legacy
 from core.viewsets import CompanyScopedModelViewSet
 
+from . import annotation as annotation_photo
 from . import assistant
 from . import qualification as vocabulaire_qualification
 from . import selectors, services, visite_checklist as checklist
@@ -62,7 +62,7 @@ CODE_ACTION_NON_DECLAREE = 'visites_action_non_declaree'
 
 #: ERR-ENF11-FUZZ-VISITES — amplitude GPS de la prise de vue (colonnes
 #: ``numeric(9,6)`` : au-delà, l'écriture levait une erreur SQL).
-LIMITE_LAT, LIMITE_LNG = 90, 180
+LIMITE_LAT, LIMITE_LNG = services.LIMITE_LAT, services.LIMITE_LNG  # AVIS32
 
 
 def _erreur(champ, message, code=status.HTTP_400_BAD_REQUEST):
@@ -73,6 +73,19 @@ def _erreur(champ, message, code=status.HTTP_400_BAD_REQUEST):
 # VTA10 — la validation/écriture d'une mesure vit dans ``services.py`` : la
 # MÊME fonction sert la route en ligne (ci-dessous) et le rejeu hors-ligne du
 # moteur ``apps.offlinesync``. Deux copies seraient deux vérités.
+
+
+#: AVIS9 — les quatre messages client d'une visite (``services.messages_client``).
+_MESSAGES_CLIENT = inline_serializer('VisiteMessagesClient', {
+    'messages': inline_serializer('VisiteMessageClient', {
+        'type': serializers.CharField(),
+        'libelle': serializers.CharField(),
+        'corps_fr': serializers.CharField(allow_blank=True),
+        'corps_darija': serializers.CharField(allow_blank=True),
+        'wa_url_fr': serializers.CharField(allow_null=True),
+        'wa_url_darija': serializers.CharField(allow_null=True),
+    }, many=True),
+})
 
 
 #: ERR-ENF11-FUZZ-VISITES — UNE ligne de la liste
@@ -110,10 +123,47 @@ _VISITE_CONTEXTE = inline_serializer('VisiteTerrainContexte', {
     'en_route_le': serializers.JSONField(allow_null=True),
     'arrivee_le': serializers.JSONField(allow_null=True),
     'qualification': serializers.JSONField(allow_null=True),
+    # AVIS2 — créneau, fin prévue et liens du dossier.
+    'heure_debut': serializers.CharField(allow_null=True),
+    'duree_minutes': serializers.IntegerField(allow_null=True),
+    'fin_prevue': serializers.CharField(allow_null=True),
+    'liens': serializers.JSONField(allow_null=True),
+    # AVIS29 — la signature du client : {nom, signee_le, url} | null.
+    'signature': serializers.JSONField(allow_null=True),
     '_non_releves': serializers.JSONField(required=False, allow_null=True),
     'releve_ci': serializers.JSONField(required=False, allow_null=True),
 })
 
+
+#: AVIS3 — la forme courte « résumé de visite »
+#: (``contract_samples/visite_resume.json``), lue par la fiche client et le chantier.
+_VISITE_RESUME_LIGNE = inline_serializer('VisiteTerrainResume', {
+    'id': serializers.IntegerField(),
+    'statut': serializers.CharField(),
+    'statut_libelle': serializers.CharField(),
+    'gabarit': serializers.CharField(),
+    'date_prevue': serializers.CharField(allow_null=True),
+    'heure_debut': serializers.CharField(allow_null=True),
+    'duree_minutes': serializers.IntegerField(allow_null=True),
+    'technicien': serializers.JSONField(allow_null=True),
+    'completude_pourcent': serializers.IntegerField(),
+    'photos_count': serializers.IntegerField(),
+    'validee_le': serializers.CharField(allow_null=True),
+    'url': serializers.CharField(),
+}, many=True)
+_VISITE_RESUME = inline_serializer('VisiteTerrainResumeListe', {
+    'count': serializers.IntegerField(),
+    'next': serializers.URLField(allow_null=True),
+    'previous': serializers.URLField(allow_null=True),
+    'results': _VISITE_RESUME_LIGNE,
+})
+
+_ENTIER_ID = {'type': 'integer', 'minimum': 1, 'maximum': 2 ** 31 - 1}
+
+#: AVIS9 — les langues d'un message client, libellées comme
+#: ``crm.MessageTemplate.Langue`` (schéma uniquement ; la vue valide contre
+#: ``services.LANGUES_MESSAGE_CLIENT``).
+_CHOIX_LANGUE_MESSAGE = [('fr', 'Français'), ('darija', 'Darija')]
 
 #: Copilote vague 2 (VIS3) — l'agenda de l'assistant : ``contract_samples/
 #: assistant_agenda.json``. Les paramètres sont DÉCLARÉS ici : un paramètre de
@@ -287,6 +337,31 @@ class PhotoVisiteSerializer(serializers.Serializer):
         required=False, min_value=-LIMITE_LNG, max_value=LIMITE_LNG)
 
 
+class FormeAnnotationSerializer(serializers.Serializer):
+    """AVIS44 — une forme (``annotation.py`` : coordonnées en fractions)."""
+    type = serializers.ChoiceField(choices=annotation_photo.TYPES)
+    couleur = serializers.ChoiceField(
+        choices=list(annotation_photo.COULEURS), required=False)
+    points = serializers.ListField(
+        child=serializers.ListField(
+            child=serializers.FloatField(min_value=0, max_value=1),
+            min_length=2, max_length=2),
+        min_length=1, max_length=annotation_photo.MAX_POINTS_TRAIT)
+    texte = ChaineStricte(
+        required=False, allow_blank=True,
+        max_length=annotation_photo.MAX_TEXTE)
+
+
+class AnnotationPhotoSerializer(serializers.Serializer):
+    """AVIS44 — la couche ENTIÈRE (remplace la précédente ; ``[]`` l'efface)."""
+    formes = FormeAnnotationSerializer(
+        many=True, max_length=annotation_photo.MAX_FORMES)
+
+
+_CORPS_OBLIGATOIRE_ANNOTATION = {
+    EXTENSION_CORPS_RESSERRE: {'required': ['formes']}}
+
+
 class NotesVisiteSerializer(serializers.Serializer):
     notes = serializers.CharField(required=False, allow_blank=True)
     retour_terrain = serializers.CharField(required=False, allow_blank=True)
@@ -302,6 +377,10 @@ class VisiteTerrainViewSet(CompanyScopedModelViewSet):
     # `list` sert l'enveloppe count/next/previous/results (schéma
     # PaginatedVisiteTerrainLigneList), plus un tableau nu sans plafond (ENF11).
     read_permission = 'visites_voir'
+    #: CI #1601 (ENF11) — ``…/resume/`` (AVIS3, la liste courte) et
+    #: ``…/{id}/resume/`` (VIS4, la fiche de l'assistant) ont les mêmes jetons
+    #: de chemin : la liste est ``…_resume_list``, la fiche garde son nom.
+    schema = mots_operation(resume_liste='list')
 
     #: ALEA24 — code d'écriture EXPLICITE pour CHAQUE action d'écriture du
     #: viewset (CRUD + toute ``@action`` non GET). Plus aucun repli implicite
@@ -332,6 +411,14 @@ class VisiteTerrainViewSet(CompanyScopedModelViewSet):
         # Technicien responsable (sans ``visites_modifier``) renvoie, le
         # Commercial terrain ne se renvoie pas sa propre visite validée.
         'renvoyer': 'visites_valider',
+        # AVIS29 (D-VIS-4) — la signature du client : un geste de l'assigné.
+        'signature': 'visites_modifier',
+        # AVIS9 — journaliser le message client ouvert dans WhatsApp : un
+        # geste de terrain (technicien ou commercial), comme arriver/terminer.
+        'journaliser_message_client': 'visites_modifier',
+        # AVIS44 — annoter une photo : un geste de celui qui relève (comme
+        # ajouter ou retirer une photo) ; la couche ne touche pas l'original.
+        'annoter_photo': 'visites_modifier',
     }
 
     @property
@@ -429,6 +516,41 @@ class VisiteTerrainViewSet(CompanyScopedModelViewSet):
         return self.get_paginated_response(
             [selectors.ligne_visite_terrain(visite) for visite in page])
 
+    @extend_schema(
+        parameters=[
+            OpenApiParameter('lead', _ENTIER_ID, required=False),
+            OpenApiParameter('client', _ENTIER_ID, required=False),
+            OpenApiParameter('installation', _ENTIER_ID, required=False),
+            # Même sens que la liste (``get_queryset``) : ``1``/``true`` =
+            # seulement mes visites.
+            OpenApiParameter('mine', OpenApiTypes.STR, required=False),
+            # Paginée comme la liste (StandardPagination) : le front lit
+            # toutes les pages (APRF29, ``lireToutesLesPages``).
+            OpenApiParameter('page', {'type': 'integer', 'minimum': 1},
+                             required=False),
+            OpenApiParameter('page_size',
+                             {'type': 'integer', 'minimum': 1},
+                             required=False),
+        ],
+        responses={200: _VISITE_RESUME})
+    @action(detail=False, methods=['get'], url_path='resume',
+            permission_classes=[ScopedPermission])
+    def resume_liste(self, request):
+        """AVIS3 — la forme courte « résumé de visite » d'un lead, d'un
+        client ou d'un chantier (``?lead=`` / ``?client=`` / ``?installation=``),
+        de la plus récente à la plus ancienne, mêmes droits et même portée que
+        la liste (``get_queryset``). Réponse paginée comme la liste :
+        ``{count, next, previous, results}``, 200 lignes au plus."""
+        def entier(nom):
+            return entier_ou_400(
+                request.query_params.get(nom), nom, maxi=2 ** 31 - 1)
+
+        lignes = selectors.visites_resume(
+            request.user.company, lead_id=entier('lead'),
+            client_id=entier('client'), installation_id=entier('installation'),
+            base=self.get_queryset())
+        return self.get_paginated_response(self.paginate_queryset(lignes))
+
     @extend_schema(responses=_VISITE_CONTEXTE)
     def retrieve(self, request, *args, **kwargs):
         visite = self.get_object()
@@ -462,7 +584,9 @@ class VisiteTerrainViewSet(CompanyScopedModelViewSet):
             commercial=donnees.get('commercial'),
             notes=donnees.get('notes') or '',
             replanifier=True, date_requise=False,
-            assigne_par_defaut=request.user)
+            assigne_par_defaut=request.user,
+            heure_debut=donnees.get('heure_debut'),
+            duree_minutes=donnees.get('duree_minutes'))
         if erreurs:
             # CI #997 fuzz : une date déjà passée dépend de l'HORLOGE (état),
             # pas de la forme du corps : 409, même corps ``{date_prevue: […]}``
@@ -472,8 +596,12 @@ class VisiteTerrainViewSet(CompanyScopedModelViewSet):
             return Response(erreurs, status=(
                 status.HTTP_409_CONFLICT if date_passee
                 else status.HTTP_400_BAD_REQUEST))
-        return Response(selectors.contexte_visite_terrain(visite, self.request.user),
-                        status=status.HTTP_201_CREATED)
+        # AVIS6 — chevauchements du technicien : avertissement, jamais refus
+        # (contrat ``visite_planifier.json``).
+        return Response({
+            **selectors.contexte_visite_terrain(visite, self.request.user),
+            'conflits': services.conflits_creneau(visite)},
+            status=status.HTTP_201_CREATED)
 
     # ── Garde de lecture seule (VT3 : une visite validée est gelée) ───────────
 
@@ -524,6 +652,7 @@ class VisiteTerrainViewSet(CompanyScopedModelViewSet):
         # ne touche pas la date n'emet rien -- sinon chaque correction de
         # notes reprogrammerait le suivi du lead.
         date_avant = visite.date_prevue
+        creneau_avant = (visite.heure_debut, visite.duree_minutes)
         reponse = super().update(request, *args, **kwargs)
         visite.refresh_from_db()
         date_changee = (visite.date_prevue != date_avant
@@ -543,6 +672,12 @@ class VisiteTerrainViewSet(CompanyScopedModelViewSet):
             visite.date_prevue = date_avant
             services._deplacer_visite(visite, request.user, nouvelle, None, '')
             reponse.data['notes'] = visite.notes
+        elif (visite.heure_debut, visite.duree_minutes) != creneau_avant:
+            # AVIS5 — l'heure seule a bougé : le rendez-vous d'agenda la suit.
+            services.synchroniser_rdv(visite, request.user)
+        if date_changee or (visite.heure_debut,
+                            visite.duree_minutes) != creneau_avant:
+            reponse.data['conflits'] = services.conflits_creneau(visite)  # AVIS6
         return reponse
 
     # ── Photos par slot ──────────────────────────────────────────────────────
@@ -639,6 +774,41 @@ class VisiteTerrainViewSet(CompanyScopedModelViewSet):
         visite.refresh_from_db()
         return self._agregat(visite)
 
+    @extend_schema(
+        request=AnnotationPhotoSerializer, responses={200: _VISITE_CONTEXTE},
+        extensions=_CORPS_OBLIGATOIRE_ANNOTATION,
+        parameters=[OpenApiParameter(
+            'media_id', int, OpenApiParameter.PATH,
+            description='Identifiant du VisiteMedia à annoter.')])
+    @action(detail=True, methods=['patch'],
+            url_path=r'photos/(?P<media_id>[^/.]+)/annotation',
+            parser_classes=[JSONParser],
+            permission_classes=[ScopedPermission])
+    def annoter_photo(self, request, pk=None, media_id=None):
+        """AVIS44 — pose (ou efface, ``formes: []``) la couche d'annotation
+        d'UNE photo ; la pièce jointe d'origine n'est jamais modifiée.
+
+        Permis tant que la visite n'est pas gelée (validée ou annulée) — y
+        compris une visite terminée, que le bureau d'études relit.
+        """
+        visite = self.get_object()
+        refus = self._refus_si_gelee(visite)
+        if refus is not None:
+            return refus
+        if not isinstance(request.data, dict) or 'formes' not in request.data:
+            return _erreur('formes', 'Le champ « formes » (liste) est requis.')
+        media = None
+        if str(media_id).isdigit() and len(str(media_id)) <= 9:
+            media = visite.medias.filter(pk=int(media_id)).first()
+        if media is None:
+            return _erreur('media_id', 'Cette photo n’existe pas sur cette '
+                                       'visite.', status.HTTP_404_NOT_FOUND)
+        propre, message = annotation_photo.valider(request.data.get('formes'))
+        if message:
+            return _erreur('formes', message)
+        annotation_photo.enregistrer(media, propre)
+        return self._agregat(visite)
+
     # ── Mesures par catégorie ────────────────────────────────────────────────
 
     @extend_schema(request=MesuresSerializer, responses=_VISITE_CONTEXTE,
@@ -704,12 +874,21 @@ class VisiteTerrainViewSet(CompanyScopedModelViewSet):
             visite)
         if refus is not None:
             return refus
-        if visite.en_route_le is None:
-            visite.en_route_le = timezone.now()
-            visite.save(update_fields=['en_route_le'])
+        services.pointer_depart(visite)  # AVIS32 — même geste hors ligne
         return self._agregat(visite)
 
-    @extend_schema(request=None, responses=_VISITE_CONTEXTE)
+    @extend_schema(
+        request=inline_serializer('VisiteArriverCorps', {
+            'lat': serializers.DecimalField(
+                max_digits=9, decimal_places=6, required=False,
+                allow_null=True, min_value=-LIMITE_LAT, max_value=LIMITE_LAT),
+            'lng': serializers.DecimalField(
+                max_digits=9, decimal_places=6, required=False,
+                allow_null=True, min_value=-LIMITE_LNG, max_value=LIMITE_LNG),
+            'precision_m': serializers.IntegerField(
+                required=False, allow_null=True, min_value=0, max_value=100000),
+        }),
+        responses=_VISITE_CONTEXTE)
     @action(detail=True, methods=['post'], url_path='arriver')
     def arriver(self, request, pk=None):
         """Pointe l'ARRIVEE sur le site (horodatage serveur, idempotent).
@@ -719,16 +898,34 @@ class VisiteTerrainViewSet(CompanyScopedModelViewSet):
         refuser l'arrivee parce qu'il a oublie un bouton serait une donnee
         perdue pour rien. Le depart reste alors simplement ``null``, ce qui est
         la verite.
+
+        AVIS7 — le corps PEUT porter la position du téléphone
+        (``{lat, lng, precision_m}``) : jamais exigée ; une valeur hors bornes
+        est refusée en 400 nommant son champ, AVANT toute écriture ; une
+        position déjà posée n'est jamais réécrite (même idempotence que
+        l'heure d'arrivée).
         """
         visite = self.get_object()
         refus = self._refus_si_gelee(visite) or self._refus_si_pas_l_assigne(
             visite)
         if refus is not None:
             return refus
-        if visite.arrivee_le is None:
-            visite.arrivee_le = timezone.now()
-            visite.save(update_fields=['arrivee_le'])
-        _marquer_en_cours(visite)
+        corps = request.data if isinstance(request.data, dict) else {}
+        # AVIS37 — le front envoie ``{gps: {lat, lng, precision_m}}`` ; la forme
+        # à plat reste acceptée (l'objet ``gps`` est prioritaire).
+        if isinstance(corps.get('gps'), dict):
+            corps = corps['gps']
+        lat, message = _coordonnee(corps.get('lat'), LIMITE_LAT)
+        if message:
+            return _erreur('lat', message)
+        lng, message = _coordonnee(corps.get('lng'), LIMITE_LNG)
+        if message:
+            return _erreur('lng', message)
+        precision, message = _precision_gps(corps.get('precision_m'))
+        if message:
+            return _erreur('precision_m', message)
+        # AVIS32 — même geste que le rejeu hors ligne (``visite.jalon``).
+        services.pointer_arrivee(visite, lat, lng, precision)
         return self._agregat(visite)
 
     # ── VISITE-CADENCE — la QUALIFICATION de fin de visite ───────────────────
@@ -780,38 +977,17 @@ class VisiteTerrainViewSet(CompanyScopedModelViewSet):
         refus = self._refus_si_gelee(visite)
         if refus is not None:
             return refus
-        # IDEMPOTENT (revue Fable 15/09) : une visite DÉJÀ terminée renvoie
-        # l'agrégat tel quel, sans rien ré-émettre — un double clic ou un
-        # retry réseau dupliquait la note chatter, les notifications
-        # (responsable + valideurs) et ré-avançait le débrief.
-        if visite.statut == VisiteTerrain.Statut.TERMINEE:
-            return self._agregat(visite)
-        manquants = selectors.visite_terrain_manquants(visite)
+        # AVIS32 — LE geste « terminer » (garde de complétude, idempotence,
+        # effets) vit dans le service, partagé avec le rejeu hors ligne.
+        terminee, manquants = services.terminer_visite(visite, request.user)
         if manquants:
             # ERR-ENF11-FUZZ-VISITES — la requête est bien formée, c'est
             # l'ÉTAT de la visite (complétude) qui empêche : 409, même corps.
-            message = ('La visite ne peut pas être terminée : '
-                       f'{len(manquants)} élément(s) manquent encore.')
+            message = services.message_terminer_incomplet(manquants)
             return Response({'manquants': manquants, 'message': message,
                              'detail': message},
                             status=status.HTTP_409_CONFLICT)
-        # ACVI61 — après un renvoi le lead a déjà eu son retour : le bureau
-        # d'études est re-prévenu, le lead reçoit UNE note et rien d'autre.
-        reprise = visite.statut == VisiteTerrain.Statut.A_REFAIRE
-        visite.statut = VisiteTerrain.Statut.TERMINEE
-        visite.date_realisee = timezone.now()
-        visite.save(update_fields=['statut', 'date_realisee'])
-        # VISITE-CADENCE — la note fixe historique reste (elle horodate le
-        # geste) ; l'ÉVÉNEMENT, lui, emporte le RETOUR TERRAIN (texte libre +
-        # commentaires de photos), que le CRM inscrit dans l'historique du
-        # lead et qui déclenche le rappel « sous 24-48 h » au responsable.
-        if not reprise:
-            services.journaliser_visite(visite, request.user, 'terminee')
-        services.emettre_visite_terminee(visite, request.user, reprise=reprise)
-        # …et le bureau d'études apprend qu'une visite attend son feu vert :
-        # avant, personne n'était prévenu et le dossier pouvait dormir.
-        services.notifier_valideurs_visite(visite, acteur=request.user)
-        return self._agregat(visite)
+        return self._agregat(terminee)
 
     # ── VT3 — Feu vert du bureau d'études ────────────────────────────────────
 
@@ -1013,19 +1189,63 @@ class VisiteTerrainViewSet(CompanyScopedModelViewSet):
         services.annuler_visite(visite, request.user, motif=corps.validated_data['motif'])
         return Response(assistant.resume_visite(visite))
 
+    @extend_schema(responses={200: _MESSAGES_CLIENT})
+    @action(detail=True, methods=['get'], url_path='messages-client',
+            permission_classes=[ScopedPermission])
+    def messages_client(self, request, pk=None):
+        """AVIS9 (D-VIS-3) — les quatre messages client de la visite
+        (confirmation, rappel la veille, « en route », compte rendu), FR +
+        darija, avec leur lien wa.me construit par le serveur. Rien n'est
+        envoyé. Rôle sans ``client_pii_voir`` : liens ``null`` (aucun numéro
+        ne sort — même règle que ``crm.serializers.pii_masquee_pour``)."""
+        visite = self.get_object()
+        masquer = not getattr(request.user, 'can_view_client_pii', True)
+        return Response({'messages': services.messages_client(
+            visite, request.user, masquer_numero=masquer)})
 
-def _coordonnee(brute, limite):
-    """(Decimal|None, message|None) — une coordonnée GPS optionnelle, dans
-    ±``limite`` (le schéma publie ces bornes) et arrondie à la colonne."""
-    if brute in (None, ''):
-        return None, None
-    try:
-        valeur = Decimal(str(brute))
-    except (InvalidOperation, ValueError, TypeError):
-        return None, 'Coordonnée GPS invalide.'
-    if not valeur.is_finite() or abs(valeur) > limite:
-        return None, 'Coordonnée GPS hors amplitude.'
-    return valeur.quantize(Decimal('0.000001')), None
+    @extend_schema(
+        # CI #1601 — le type est DÉCLARÉ (chaîne, les quatre types servis) :
+        # drf-spectacular ne le devinait pas (aucun champ du modèle).
+        parameters=[OpenApiParameter(
+            'type_message', OpenApiTypes.STR, OpenApiParameter.PATH,
+            enum=services.types_message_client())],
+        # Mêmes libellés que ``crm.MessageTemplate.Langue`` : le schéma
+        # réutilise ``LangueEnum`` (pas de nouvelle énumération « langue »).
+        request=inline_serializer('VisiteMessageClientJournaliserCorps', {
+            'langue': serializers.ChoiceField(
+                choices=_CHOIX_LANGUE_MESSAGE, required=False)}),
+        responses={201: inline_serializer(
+            'VisiteMessageClientJournalise', {
+                'type': serializers.CharField(),
+                'langue': serializers.CharField(),
+                'activite': serializers.IntegerField()})})
+    @action(detail=True, methods=['post'],
+            url_path=r'messages-client/(?P<type_message>[^/.]+)/journaliser',
+            permission_classes=[ScopedPermission])
+    def journaliser_message_client(self, request, pk=None, type_message=None):
+        """AVIS9 — le message ``type_message`` a été ouvert dans WhatsApp :
+        UNE ligne au chatter du LEAD (par ``crm``), rien d'autre n'est écrit.
+        Type inconnu : 400 nommant ``type`` ; langue inconnue : 400 nommant
+        ``langue`` (défaut ``fr``)."""
+        visite = self.get_object()
+        if type_message not in services.types_message_client():
+            return _erreur('type', 'Type de message inconnu : '
+                           + ', '.join(services.types_message_client()) + '.')
+        corps = request.data if isinstance(request.data, dict) else {}
+        langue = corps.get('langue') or 'fr'
+        if langue not in services.LANGUES_MESSAGE_CLIENT:
+            return _erreur('langue', 'Langue inconnue : fr ou darija.')
+        activite = services.journaliser_message_client(
+            visite, request.user, type_message, langue)
+        return Response({'type': type_message, 'langue': langue,
+                         'activite': activite.pk},
+                        status=status.HTTP_201_CREATED)
+
+
+#: AVIS32 — validateurs GPS déplacés dans le service (partagés avec le rejeu
+#: hors ligne du jalon « arriver ») ; alias gardés pour la prise de vue.
+_coordonnee = services.coordonnee_gps
+_precision_gps = services.precision_gps
 
 
 #: VTA10 — alias du service (source unique, partagée avec le rejeu hors-ligne).
@@ -1151,3 +1371,9 @@ class LeadsRechercheView(APIView):
             terme,
             limit=limite or 10,
             user=request.user)})
+
+
+# AVIS29-30 (D-VIS-4) — signature du client et compte rendu PDF : actions
+# attachées à ``VisiteTerrainViewSet`` par leur propre module (patron de
+# ``apps/calepinage/views/documents.py``). Importé APRÈS la classe.
+from . import views_compte_rendu  # noqa: E402,F401

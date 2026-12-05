@@ -1,0 +1,4 @@
+{
+ "repro": false,
+ "observe": "est_allege=False sur un run complet ; lignes recopiées retenues : ['# (dependabot, api-fuzz, branches du fondateur). Le mot `allege=true`', 'allege=true']"
+}

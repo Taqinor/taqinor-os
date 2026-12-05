@@ -72,11 +72,14 @@ export const sorties = {
     releve: (id) => api.get(`${pivot(id)}releve/`, { silencieuxExpiration: true, timeout: 60000 }), // J3 : lecture lente du relevé
     // ACAL1949 — `idempotencyKey` (celle du relevé gardé hors ligne, la même au rejeu) part en `Idempotency-Key` : un
     // rejeu coupé après la réponse du serveur ne crée pas de second relevé. Sans clé, l'appel reste celui d'avant.
-    enregistrerReleve: (id, corps, { idempotencyKey } = {}) =>
-      api.post(`${pivot(id)}releve/`, corps, idempotencyKey ? { headers: { 'Idempotency-Key': idempotencyKey } } : undefined),
+    // Toast global coupé : chaque écran appelant dit déjà le refus en clair (la clé serveur `chaines[n]` remontait
+    // brute dans le toast, « Chaines[0] : … », en double du message de l'écran).
+    enregistrerReleve: (id, corps, { idempotencyKey } = {}) => api.post(`${pivot(id)}releve/`, corps, {
+      suppressErrorToast: true, ...(idempotencyKey ? { headers: { 'Idempotency-Key': idempotencyKey } } : {}),
+    }),
     // ACAL204/205 — corriger (PATCH, le MÊME relevé) ou retirer (DELETE) un
     // relevé de saisie ; GET releve/ rend aussi `releve_courant_id`.
-    corrigerReleve: (id, releveId, corps) => api.patch(`${pivot(id)}releve/${releveId}/`, corps),
+    corrigerReleve: (id, releveId, corps) => api.patch(`${pivot(id)}releve/${releveId}/`, corps, { suppressErrorToast: true }),
     supprimerReleve: (id, releveId) => api.delete(`${pivot(id)}releve/${releveId}/`),
 
     // CALX31 — le chatter GÉNÉRIQUE de la plateforme (`records`), hérité par

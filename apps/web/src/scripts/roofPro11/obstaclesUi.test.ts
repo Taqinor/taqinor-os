@@ -14,7 +14,9 @@ import {
   deplacementSommetAdmis, // ACAL77
   MOTIF_SOMMET_CROISE, // ACAL77
   obstacleHorsDesPans, // T4-U1-024
+  gestesObstacle, // Lot 15
 } from './obstaclesUi';
+import { createClavier } from './clavier'; // Lot 15
 import {
   newEnvironmentObject,
   environmentShadeEntries,
@@ -667,6 +669,38 @@ describe('ACAL1441 — titre de la carte obstacle avant les menus', () => {
   });
 });
 
+// Lot 15 — Échap quitte l'outil obstacle (table des raccourcis : « Sortir du mode en cours (rien n'est posé) »).
+describe('Lot 15 — Échap en mode obstacle ou zone', () => {
+  function monter() {
+    document.body.innerHTML = '<div><button id="rp9-obstacle"></button></div>';
+    const ctx = { obstacles: [], exclusionZones: [], selectedObsId: null, obstacleMode: false, environment: [], closed: true } as unknown as Ctx;
+    const map = { getSource: () => undefined, getLayer: () => undefined, getCanvas: () => ({ style: {} }), on: () => {}, dragPan: { enable() {}, disable() {} }, queryRenderedFeatures: () => [] } as never;
+    const ui = createObstaclesUi(ctx, { map, recalc: () => {}, setStatus: () => {}, redrawTrace: () => {} });
+    const clavier = createClavier({ mode: () => (ctx.pendingZoneNature ? 'zone' : 'obstacle'), gestes: () => gestesObstacle(ui) });
+    return { ctx, ui, clavier };
+  }
+  it('un rectangle commencé est abandonné et l’outil quitté, sans rien poser ni retirer', () => {
+    const { ctx, ui, clavier } = monter();
+    ctx.obstacles.push({ id: 'obs-1' } as never);
+    ui.setObstacleMode(true);
+    ui.beginDraw(REF, { x: 10, y: 10 } as never);
+    const annonce = clavier.frappe({ key: 'Escape' });
+    expect(annonce?.texte).toContain('rien n’a été posé');
+    expect(ctx.obstacleMode).toBe(false);
+    expect(ctx.drawing).toBe(false);
+    ui.endDraw(REF, { x: 90, y: 90 } as never); // le relâché qui suit ne pose rien
+    expect(ctx.obstacles.map((o) => o.id)).toEqual(['obs-1']);
+  });
+  it('une zone armée est désarmée ; hors outil, Échap le dit sans rien toucher', () => {
+    const { ctx, ui, clavier } = monter();
+    ui.beginZone('INTERDITE' as never);
+    expect(clavier.frappe({ key: 'Escape' })?.texte).toContain('Outil zone quitté');
+    expect(ctx.obstacleMode).toBe(false);
+    expect(ctx.pendingZoneNature).toBeNull();
+    expect(clavier.frappe({ key: 'Escape' })?.texte).toContain('rien à quitter');
+  });
+});
+
 // ACAL1409 — le tableau « Objets du site » suit chaque pose d'obstacle et la réouverture (même pan).
 describe('ACAL1409 — Objets du site à chaque pose et à la réouverture', () => {
   it('poser un obstacle puis hydrater : le bloc objets-site porte deux boutons `data-objet`', () => {
@@ -692,6 +726,19 @@ describe('ACAL1409 — Objets du site à chaque pose et à la réouverture', () 
     expect(boutons()[0].textContent).toContain('0,8 × 0,8 m · hauteur 1,2 m');
     boutons()[1].click();
     expect(selectionnes).toEqual(['obs-2']);
+  });
+
+  it('ACAL1901 : le dernier obstacle retiré, la liste est masquée ET vidée (aucune ligne périmée à compter)', () => {
+    document.body.innerHTML = '<div id="rp9-env-panel"></div><div><button id="rp9-obstacle"></button></div>';
+    const ctx = { obstacles: [], selectedObsId: null, obstacleMode: false, environment: [], activeAreaId: 'a1', areas: [{ id: 'a1', label: 'Pan 1', obstacles: [] }] } as unknown as Ctx;
+    const objetsSite = monterObjetsSite(ctx, { selectArea: () => {}, selectObstacle: () => {} });
+    ctx.obstacles = [{ id: 'obs-1', centerLng: -7.6, centerLat: 33.5, lengthM: 0.8, widthM: 0.8, heightM: 1.2, type: 'cheminee' }] as never;
+    objetsSite.redessiner();
+    expect(document.querySelectorAll('#rp9-objets-site [data-objet]')).toHaveLength(1);
+    ctx.obstacles = [];
+    objetsSite.redessiner();
+    expect(document.getElementById('rp9-objets-site')?.hidden).toBe(true);
+    expect(document.querySelectorAll('#rp9-objets-site [data-objet]')).toHaveLength(0);
   });
 });
 

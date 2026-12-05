@@ -72,6 +72,8 @@ MENTION_HORIZON_ABSENT = (
 _LIBELLE_SOURCE_REPERE = {
     'lead_roof_point': 'épingle posée par le client',
     'lead_gps': 'coordonnées GPS du lead',
+    'roof_point': 'épingle posée par le client',
+    'gps': 'coordonnées GPS',
 }
 
 
@@ -132,8 +134,18 @@ def _horizon_disponible(meteo):
     return horizon
 
 
+#: ACAL1656 — l'origine du profil d'horizon (``meteo.horizon.origine``), en
+#: mots ; un code inconnu s'imprime sans soulignés, jamais brut.
+_ORIGINE_HORIZON = {
+    'dem_pvgis': 'modèle de terrain de PVGIS',
+    'profil_mesure': "profil d'horizon mesuré",
+    'saisie': "profil d'horizon saisi",
+}
+
+
 def _ligne_horizon(horizon):
-    origine = escape(str(horizon.get('origine')))
+    code = str(horizon.get('origine'))
+    origine = escape(_ORIGINE_HORIZON.get(code) or code.replace('_', ' '))
     hauteur = horizon.get('hauteur_max_deg')
     if hauteur is None:
         return origine
@@ -181,7 +193,9 @@ _NOM_MODELE = {
 
 def _modele_nomme(code, reference):
     nom = escape(_NOM_MODELE.get(code, str(code)))
-    return _avec_source(nom, escape(str(reference))) if reference else nom
+    # ACAL1656 — la référence imprimée sans code de tâche ni chemin interne.
+    reference = motif_lisible(str(reference)) if reference else ''
+    return _avec_source(nom, escape(reference)) if reference else nom
 
 
 def _modele_d_etape(cascade, code_etape):

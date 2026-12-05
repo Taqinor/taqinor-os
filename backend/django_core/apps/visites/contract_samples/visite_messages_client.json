@@ -1,0 +1,40 @@
+{
+  "endpoint": "GET /api/django/visites/visites/<id>/messages-client/",
+  "pourquoi": "AVIS9 (L5 visites, 05/12/2026, D-VIS-3) — les quatre messages client d'une visite, prêts à copier ou à ouvrir dans WhatsApp, en français et en darija, dans cet ordre : `confirmation` (le gabarit société `visite_confirmation`, même rendu que `message-visite` du lead, à la date de LA visite), `rappel_veille`, `en_route`, `compte_rendu` (une table serveur unique : `apps/visites/services.py::TEXTES_MESSAGES_CLIENT`). Chaque entrée `{type, libelle, corps_fr, corps_darija, wa_url_fr, wa_url_darija}` ; une phrase dont la valeur manque (heure, technicien, date) est OMISE, jamais remplie au hasard. Liens wa.me construits par le serveur (numéro E.164) ; `null` pour un lead sans numéro joignable, un lead opposé à WhatsApp ou un rôle sans `client_pii_voir`. Aucun prix, aucun montant ; rien n'est envoyé. Ouvrir un message : `POST /api/django/visites/visites/<id>/messages-client/<type>/journaliser/` `{langue: 'fr'|'darija'}` → 201 `{type, langue, activite}` et UNE ligne au chatter du lead ; type inconnu → 400 `{erreurs: {type}}`. Source : `apps/visites/services.py::messages_client`.",
+  "exemple": {
+    "messages": [
+      {
+        "type": "confirmation",
+        "libelle": "Confirmation de la visite",
+        "corps_fr": "Bonjour, on confirme la visite technique prévue jeudi 10 décembre chez vous. Le technicien vérifie le toit, la charpente et le tableau électrique — prévoyez l'accès au compteur. Votre présence est importante : c'est l'occasion de répondre à toutes vos questions sur place. En cas d'empêchement, répondez-moi ici et on recale le passage. — Meryem",
+        "corps_darija": "السلام عليكم، كنأكدو ليكم الزيارة التقنية المبرمجة jeudi 10 décembre عندكم. التقني غادي يشوف السطح، الهيكل والطابلو ديال الضو — وجدو ليه الوصول للكونتور. الحضور ديالكم مهم: هي الفرصة باش نجاوبو على جميع الأسئلة ديالكم فعين المكان. إلا طرا ليكم شي مانع، جاوبوني هنا ونعاودو نبرمجو الزيارة. — Meryem",
+        "wa_url_fr": "https://wa.me/212612345678?text=Bonjour%2C%20on%20confirme%20la%20visite",
+        "wa_url_darija": "https://wa.me/212612345678?text=%D8%A7%D9%84%D8%B3%D9%84%D8%A7%D9%85"
+      },
+      {
+        "type": "rappel_veille",
+        "libelle": "Rappel la veille",
+        "corps_fr": "Bonjour M. Karim, petit rappel : la visite technique est prévue demain, jeudi 10 décembre, à 9h30. Le technicien vérifie le toit, la charpente et le tableau électrique — prévoyez l'accès au compteur. En cas d'empêchement, répondez-moi ici. — Meryem",
+        "corps_darija": "السلام عليكم السي Karim، تذكير صغير: الزيارة التقنية مبرمجة غدا، jeudi 10 décembre، مع 9h30. التقني غادي يشوف السطح، الهيكل والطابلو ديال الضو — وجدو ليه الوصول للكونتور. إلا طرا ليكم شي مانع، جاوبوني هنا. — Meryem",
+        "wa_url_fr": "https://wa.me/212612345678?text=Bonjour%20M.%20Karim",
+        "wa_url_darija": "https://wa.me/212612345678?text=%D8%A7%D9%84%D8%B3%D9%84%D8%A7%D9%85"
+      },
+      {
+        "type": "en_route",
+        "libelle": "Technicien en route",
+        "corps_fr": "Bonjour M. Karim, c'est Youssef Alami, le technicien de TAQINOR. Je suis en route pour votre visite technique. J'arrive vers 9h30. À tout de suite.",
+        "corps_darija": "السلام عليكم السي Karim، أنا Youssef Alami، التقني ديال TAQINOR. أنا فالطريق للزيارة التقنية ديالكم. غادي نوصل تقريبا مع 9h30. نتلاقاو دابا.",
+        "wa_url_fr": "https://wa.me/212612345678?text=Bonjour%20M.%20Karim",
+        "wa_url_darija": "https://wa.me/212612345678?text=%D8%A7%D9%84%D8%B3%D9%84%D8%A7%D9%85"
+      },
+      {
+        "type": "compte_rendu",
+        "libelle": "Compte rendu de visite",
+        "corps_fr": "Bonjour M. Karim, merci pour votre accueil lors de la visite technique du jeudi 10 décembre. Nous avons relevé tout ce qu'il faut pour préparer votre proposition. Meryem revient vers vous avec la suite. Pour toute question, répondez-moi ici.",
+        "corps_darija": "السلام عليكم السي Karim، شكرا على الاستقبال ديالكم فالزيارة التقنية ديال jeudi 10 décembre. خدينا كاع المعلومات اللي خاصين باش نوجدو العرض ديالكم. Meryem غادي يرجع ليكم بالخطوة الجاية. إلا عندكم شي سؤال، جاوبوني هنا.",
+        "wa_url_fr": "https://wa.me/212612345678?text=Bonjour%20M.%20Karim%2C%20merci",
+        "wa_url_darija": "https://wa.me/212612345678?text=%D8%A7%D9%84%D8%B3%D9%84%D8%A7%D9%85"
+      }
+    ]
+  }
+}

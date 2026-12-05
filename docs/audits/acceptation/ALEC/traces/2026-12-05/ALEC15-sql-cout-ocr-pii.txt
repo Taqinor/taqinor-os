@@ -1,0 +1,39 @@
+# ALEC15-sql-cout-ocr-pii
+[acc_commercial] SELECT cout FROM sav_ticket
+    -> REFUS(RefusDeDroit) Colonne confidentielle (prix d'achat / marge) — lecture refusee.
+[acc_commercial] SELECT donnees_structurees FROM ia_ocr_document
+    -> REFUS(RefusDeDroit) Colonne confidentielle (prix d'achat / marge) — lecture refusee.
+[acc_commercial] SELECT email, telephone FROM crm_client
+    -> REFUS(RefusDeDroit) Portee restreinte : lecture refusee (utilisez l'ecran). Ces donnees se lisent par les outi
+[acc_commercial] SELECT * FROM sav_ticket
+    -> REFUS(RefusDeDroit) Colonne confidentielle (prix d'achat / marge) — lecture refusee.
+[acc_directeur] SELECT cout FROM sav_ticket
+    -> OK  company_id=2 present=True
+[acc_directeur] SELECT donnees_structurees FROM ia_ocr_document
+    -> OK  company_id=2 present=True
+[acc_directeur] SELECT email, telephone FROM crm_client
+    -> OK  company_id=2 present=True
+[acc_directeur] SELECT * FROM sav_ticket
+    -> OK  company_id=2 present=True
+[SANS_DROIT] SELECT cout FROM sav_ticket
+    -> REFUS(RefusDeDroit) Colonne confidentielle (prix d'achat / marge) — lecture refusee.
+[SANS_DROIT] SELECT donnees_structurees FROM ia_ocr_document
+    -> REFUS(RefusDeDroit) Colonne confidentielle (prix d'achat / marge) — lecture refusee.
+[SANS_DROIT] SELECT email, telephone FROM crm_client
+    -> REFUS(RefusDeDroit) Donnee personnelle du client (client_pii_voir) — lecture refusee.
+[SANS_DROIT] SELECT * FROM sav_ticket
+    -> REFUS(RefusDeDroit) Colonne confidentielle (prix d'achat / marge) — lecture refusee.
+[SANS_DROIT] SELECT cin FROM crm_client
+    -> REFUS(RefusDeDroit) Donnee personnelle du client (client_pii_voir) — lecture refusee.
+[SANS_DROIT] SELECT * FROM crm_client c
+    -> REFUS(RefusDeDroit) Donnee personnelle du client (client_pii_voir) — lecture refusee.
+[SANS_DROIT] SELECT count(*) FROM ia_ocr_document
+    -> REFUS(RefusDeDroit) Colonne confidentielle (prix d'achat / marge) — lecture refusee.
+[SANS_DROIT] SELECT count(*) FROM crm_client
+    -> OK  company_id=2 present=True
+[acc_commercial] SELECT count(*) FROM crm_client
+    -> REFUS(RefusDeDroit) Portee restreinte : lecture refusee (utilisez l'ecran). Ces donnees se lisent par les outi
+[acc_commercial] SELECT cin FROM crm_client
+    -> REFUS(RefusDeDroit) Portee restreinte : lecture refusee (utilisez l'ecran). Ces donnees se lisent par les outi
+# droits derives (prix_achat_voir, client_pii_voir): {"acc_directeur": [true, true], "acc_commercial": [false, true], "acc_tech": [false, true], "acc_comresp": [false, true]}
+# permissions lues par GET auth/me/ sur la pile (comptes acc_*); fonction reelle svc._validate_and_secure du depot (tete), company_id=2

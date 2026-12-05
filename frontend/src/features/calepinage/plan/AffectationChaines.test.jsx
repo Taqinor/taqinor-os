@@ -91,6 +91,15 @@ beforeEach(() => {
 })
 afterEach(() => { cleanup(); vi.clearAllMocks() })
 
+describe('etatAffiche (ACAL1535) — un seul verdict : celui du serveur', () => {
+  it('suit publication.etat quand il est bloquant, même si le verdict à chaud dit prêt', async () => {
+    const { etatAffiche } = await import('../electrique/etatVerdict')
+    expect(etatAffiche({ etat: 'pret', points: 0 }, { etat: 'bloquant', points: 1 }).libelle)
+      .toBe('Bloquant : 1 point du dossier')
+    expect(etatAffiche({ etat: 'pret', points: 0 }, { etat: 'pret', points: 0 }).libelle).toBe('Prêt')
+  })
+})
+
 describe('AffectationChaines (CAL234) — le geste', () => {
   it('glisser sur une suite de modules les sélectionne', async () => {
     rendre()
@@ -154,6 +163,10 @@ describe('AffectationChaines (ACAL631) — importer un plan de chaînes (CSV)', 
     expect(screen.getByTestId('acal1541-nom')).toHaveTextContent('Aucun fichier choisi')
     deposer('module;chaine;mppt;onduleur')
     await waitFor(() => expect(screen.getByTestId('acal1541-nom')).toHaveTextContent('chaines.csv'))
+    // Lot 18 — l'import (FileReader puis POST) va au bout DANS ce test : sinon sa lecture, finie après la fin du
+    // test sur une CI chargée, compte un second appel dans le test suivant (« called 1 times, but got 2 »).
+    await waitFor(() => expect(calepinageApi.calepinages.importerAffectation).toHaveBeenCalledTimes(1))
+    expect(await screen.findByTestId('acal631-refus')).toBeInTheDocument()
   })
 
   it('CSV valide : la proposition est remplie, le verdict relancé, RIEN n’est enregistré', async () => {
@@ -517,6 +530,11 @@ describe('AffectationChaines (ACAL1662) — l’avertissement « aucune norme »
     expect(bloc.tagName).toBe('DETAILS')
     expect(bloc.open).toBe(false)
     expect(screen.getAllByTestId('calx53-avertissement')).toHaveLength(2) // le détail replié + l'autre phrase
+    // Les autres avertissements : un résumé d'une ligne, replié (la grille reste en haut de l'écran).
+    const autres = screen.getByTestId('acal1662-autres')
+    expect(autres.tagName).toBe('DETAILS')
+    expect(autres.open).toBe(false)
+    expect(autres.querySelector('summary')).toHaveTextContent('1 avertissement à lire')
   })
 })
 

@@ -62,6 +62,8 @@ def _visite_photo(media):
         'commentaire': media.commentaire or '',
         'a_refaire': bool(media.a_refaire),
         'motif_refaire': media.motif_refaire or '',
+        # AVIS44 — la couche d'annotation (``annotation.py``), ``None`` sinon.
+        'annotation': media.annotation or None,
     }
 
 
@@ -110,9 +112,40 @@ def contexte_checklist(visite):
     }
 
 
-def _visite_checklist(visite, medias):
+def photos_visite_precedente(visite):
+    """AVIS61 (AVIS24 corrigée) — ``{slot_code: photo}`` de la visite PRÉCÉDENTE du même lead :
+    la plus récente avant celle-ci (``id`` inférieur, aucune horloge, comme
+    ACVI64), ``terminee`` ou ``validee``, même société. Pour chaque emplacement,
+    sa dernière photo retenue (une photo « à refaire » n'est pas une
+    référence). ``{}`` sans visite précédente : rien d'inventé."""
+    from .models import VisiteMedia, VisiteTerrain
+
+    precedente = _visites_du_lead(visite.company_id, visite.lead_id).filter(
+        id__lt=visite.id,
+        statut__in=(VisiteTerrain.Statut.TERMINEE,
+                    VisiteTerrain.Statut.VALIDEE),
+    ).order_by('-id').first()
+    if precedente is None:
+        return {}
+    date = precedente.date_realisee or precedente.date_prevue
+    par_slot = {}
+    for media in VisiteMedia.objects.filter(
+            visite=precedente, a_refaire=False).order_by('id'):
+        par_slot[media.slot_code] = {
+            'url': _visite_url_photo(media.attachment_id),
+            'visite_id': precedente.id,
+            'date': date.isoformat() if date else None,
+        }
+    return par_slot
+
+
+def _visite_checklist(visite, medias, precedentes=None):
+    """``precedentes`` (AVIS61) : :func:`photos_visite_precedente`, servi
+    par l'agrégat complet seulement — ailleurs ``photo_precedente`` vaut
+    ``None`` (aucune requête de plus par ligne de liste)."""
     from . import visite_checklist as checklist
 
+    precedentes = precedentes or {}
     par_slot = {}
     for media in medias:
         par_slot.setdefault(media.slot_code, []).append(_visite_photo(media))
@@ -130,6 +163,9 @@ def _visite_checklist(visite, medias):
                 'min_photos': declaration['min_photos'],
                 'etat': _visite_etat_slot(declaration, photos),
                 'photos': photos,
+                # AVIS61 — le MÊME emplacement à la visite précédente du lead
+                # (calque avant / après), ou ``None``.
+                'photo_precedente': precedentes.get(declaration['code']),
             })
         blocs.append({
             'categorie': cat['categorie'],
@@ -203,14 +239,29 @@ def _non_releves_plats(visite):
 
 def _visite_manquants(blocs, mesures_rendues, gabarit=None,
                       non_releves=None, contexte=None):
+    return _visite_exigences(blocs, mesures_rendues, gabarit, non_releves,
+                             contexte)[0]
+
+
+def _visite_exigences(blocs, mesures_rendues, gabarit=None,
+                      non_releves=None, contexte=None):
+    """AVIS2 — LA règle des manquants, avec le NOMBRE d'exigences qu'elle a
+    parcourues : ``(manquants, total)``. Une seule traversée : la complétude
+    chiffrée (``faits = total - len(manquants)``) ne peut pas diverger de la
+    liste. Une exigence = un slot requis (ou à refaire), une mesure requise ;
+    une mesure ``LISTE`` compte ce qui lui manque (une liste complète n'ajoute
+    rien aux deux termes)."""
     from . import visite_checklist as checklist
 
     # CIQ601 — une mesure « non relevée » AVEC son motif est traitée : elle
     # ne bloque pas « Terminer ».
     non_releves = non_releves or {}
     manquants = []
+    total = 0
     for bloc in blocs:
         for slot in bloc['slots']:
+            if slot['etat'] == 'a_refaire' or slot['requis']:
+                total += 1
             if slot['etat'] == 'a_refaire':
                 manquants.append({
                     'type': checklist.MANQUE_PHOTO_A_REFAIRE,
@@ -231,6 +282,7 @@ def _visite_manquants(blocs, mesures_rendues, gabarit=None,
             if champ['nature'] == checklist.LISTE:
                 for code, libelle in checklist.liste_manquants(
                         champ, valeurs.get(champ['code'])):
+                    total += 1
                     if f"{cat['categorie']}.{code}" in non_releves:
                         continue
                     manquants.append({
@@ -242,6 +294,7 @@ def _visite_manquants(blocs, mesures_rendues, gabarit=None,
                 continue
             if not checklist.mesure_requise(champ, valeurs):
                 continue
+            total += 1
             valeur = valeurs.get(champ['code'])
             if (valeur is None or valeur == '') and (
                     f"{cat['categorie']}.{champ['code']}" in non_releves):
@@ -253,7 +306,7 @@ def _visite_manquants(blocs, mesures_rendues, gabarit=None,
                     'code': champ['code'],
                     'libelle': champ['libelle'],
                 })
-    return manquants
+    return manquants, total
 
 
 def _visite_client_panel(lead):
@@ -287,6 +340,87 @@ def _visite_devis(lead):
         # doit jamais empêcher le commercial d'ouvrir sa visite sur le terrain.
         logger.warning("visite devis : échec ignoré, comportement dégradé", exc_info=True)
         return []
+
+
+def _completude_chiffree(manquants, total):
+    """AVIS2 — ``pourcent`` / ``faits`` / ``total`` d'après la règle des
+    manquants (``_visite_exigences``) ; sans exigence : 100 %."""
+    total = max(total, len(manquants))
+    faits = total - len(manquants)
+    return {'pourcent': 100 if total == 0 else round(100 * faits / total),
+            'faits': faits, 'total': total}
+
+
+def _heure_hhmm(heure):
+    """AVIS2 — ``'HH:MM'`` ou ``None``."""
+    return heure.strftime('%H:%M') if heure else None
+
+
+def _debut_prevu(visite):
+    """AVIS2 — début du rendez-vous, aware (fuseau du projet, Africa/
+    Casablanca), ou ``None`` sans date ou sans heure : jamais d'heure
+    inventée."""
+    import datetime
+
+    from django.utils import timezone
+
+    if visite.date_prevue is None or visite.heure_debut is None:
+        return None
+    from core.dates import TZ_METIER
+
+    # Fuseau MÉTIER explicite : jamais le fuseau « courant », qu'un test ou un
+    # middleware voisin peut avoir laissé activé sur UTC (vu en CI).
+    return timezone.make_aware(
+        datetime.datetime.combine(visite.date_prevue, visite.heure_debut),
+        TZ_METIER)
+
+
+def _fin_prevue(visite):
+    """AVIS2 — ``date_prevue`` + ``heure_debut`` + ``duree_minutes`` en ISO
+    (fuseau du projet), ou ``None`` si l'un des trois manque."""
+    import datetime
+
+    debut = _debut_prevu(visite)
+    if debut is None or visite.duree_minutes is None:
+        return None
+    fin = debut + datetime.timedelta(minutes=visite.duree_minutes)
+    return fin.isoformat()
+
+
+def _nom_complet_lead(lead):
+    nom = ' '.join(part for part in [(lead.prenom or '').strip(),
+                                     (lead.nom or '').strip()] if part)
+    return nom or (lead.nom or '')
+
+
+def _visite_liens(visite, devis):
+    """AVIS2 — ``liens`` : lead, client, chantier, devis du lead. Lectures
+    par les selectors de ``crm`` / ``installations`` ; ``devis`` est la liste
+    déjà lue (vide pour qui ne lit pas le panneau devis) réduite à
+    ``{id, reference, statut}`` — aucun montant. Le chantier est le plus
+    récent, non annulé, du client de la visite."""
+    from apps.crm import selectors as crm_selectors
+    from apps.installations import selectors as installations
+
+    lead = visite.lead
+    client = None
+    chantier = None
+    if lead.client_id:
+        libelle = crm_selectors.client_label(visite.company, lead.client_id)
+        if libelle is not None:
+            client = {'id': lead.client_id, 'nom': libelle}
+        chantiers = installations.chantiers_du_client_portail(
+            visite.company, lead.client_id)
+        if chantiers:
+            chantier = {'id': chantiers[0]['id'],
+                        'reference': chantiers[0]['reference']}
+    return {
+        'lead': {'id': lead.id, 'nom': _nom_complet_lead(lead)},
+        'client': client,
+        'chantier': chantier,
+        'devis': [{'id': d['id'], 'reference': d['numero'],
+                   'statut': d['statut']} for d in devis],
+    }
 
 
 def _medias_tries(visite):
@@ -362,12 +496,15 @@ def contexte_visite_terrain(visite, user=None):
     sans devis, jamais un montant.
     """
     medias = _medias_tries(visite)
-    blocs = _visite_checklist(visite, medias)
+    blocs = _visite_checklist(visite, medias,
+                              photos_visite_precedente(visite))
     mesures_rendues = _visite_mesures(visite)
     non_releves = _non_releves_plats(visite)
-    manquants = _visite_manquants(blocs, mesures_rendues, _gabarit(visite),
-                                  non_releves, contexte_checklist(visite))
+    manquants, total = _visite_exigences(
+        blocs, mesures_rendues, _gabarit(visite), non_releves,
+        contexte_checklist(visite))
     commercial = visite.commercial
+    devis = _visite_devis(visite.lead) if lit_le_panneau_devis(user) else []
     agregat = {
         'id': visite.id,
         'lead': visite.lead_id,
@@ -401,9 +538,11 @@ def contexte_visite_terrain(visite, user=None):
         'completude': {
             'complet': not manquants,
             'manquants': manquants,
+            # AVIS2 — la même règle, chiffrée : jamais une seconde règle.
+            **_completude_chiffree(manquants, total),
         },
         'client_panel': _visite_client_panel(visite.lead),
-        'devis': _visite_devis(visite.lead) if lit_le_panneau_devis(user) else [],
+        'devis': devis,
         # VTA6 — jalons de progression, horodatés SERVEUR. ``None`` tant que le
         # jalon n'est pas franchi : l'écran affiche « En route » ou « Arrivé »
         # à partir de CE fait, il ne le devine pas.
@@ -416,6 +555,14 @@ def contexte_visite_terrain(visite, user=None):
         # AANA42 — la version lue de la visite : l'écran la renvoie comme
         # ``base_updated_at`` quand il met des mesures en file hors-ligne.
         'updated_at': _visite_horodatage(visite.updated_at),
+        # AVIS2 (D-VIS-1) — le créneau et la fin prévue (heure locale du projet).
+        'heure_debut': _heure_hhmm(visite.heure_debut),
+        'duree_minutes': visite.duree_minutes,
+        'fin_prevue': _fin_prevue(visite),
+        # AVIS2 — où cette visite se range dans le dossier (lecture seule).
+        'liens': _visite_liens(visite, devis),
+        # AVIS29 (D-VIS-4) — la signature facultative du client, ou ``None``.
+        'signature': signature_de_visite(visite),
     }
     if _gabarit(visite) == 'ci':
         # CIQ601 — les mesures « non relevées » et leur motif (contrat
@@ -1100,6 +1247,145 @@ def lead_ids_des_visites_assignees_a(company_id, user_ids):
         company_id=company_id, commercial_id__in=ids).values('lead_id')
 
 
+#: AVIS3 — plafond des lignes de la forme courte (une fiche client ou un
+#: chantier n'en porte jamais autant ; protège un appel sans filtre).
+LIMITE_RESUME = 200
+
+
+def visites_filtrees(company, base=None, *, lead_id=None, client_id=None,
+                     installation_id=None):
+    """AVIS3 — les visites de ``company`` (ou de ``base``, déjà bornée par la
+    portée du lecteur) d'un lead, d'un client (via le client du lead) ou d'un
+    chantier (via le client du chantier, lu par ``installations.selectors``),
+    de la plus récente à la plus ancienne (sans date en dernier). Un chantier
+    inconnu ou sans client ne rend aucune visite."""
+    from django.db.models import F
+
+    from .models import VisiteTerrain
+
+    if base is None:
+        base = (VisiteTerrain.objects.filter(company=company)
+                .select_related('lead', 'commercial')
+                .prefetch_related('medias__attachment'))
+    if lead_id is not None:
+        base = base.filter(lead_id=lead_id)
+    if client_id is not None:
+        base = base.filter(lead__client_id=client_id)
+    if installation_id is not None:
+        from apps.installations import selectors as installations
+
+        client_du_chantier = installations.chantier_client_id(
+            company, installation_id)
+        if client_du_chantier is None:
+            return base.none()
+        base = base.filter(lead__client_id=client_du_chantier)
+    return (base.prefetch_related('medias__attachment')
+            .order_by(F('date_prevue').desc(nulls_last=True), '-id'))
+
+
+def ligne_resume_visite(visite):
+    """AVIS3 — UNE ligne de la forme courte « résumé de visite »
+    (``contract_samples/visite_resume.json``) : de quoi montrer la visite sur
+    une fiche client ou un chantier, sans prix."""
+    from .models import VisiteTerrain
+
+    medias = _medias_tries(visite)
+    manquants, total = _visite_exigences(
+        _visite_checklist(visite, medias), _visite_mesures(visite),
+        _gabarit(visite), _non_releves_plats(visite),
+        contexte_checklist(visite))
+    commercial = visite.commercial
+    return {
+        'id': visite.id,
+        'statut': visite.statut,
+        'statut_libelle': VisiteTerrain.Statut(visite.statut).label,
+        'gabarit': _gabarit(visite),
+        'date_prevue': (visite.date_prevue.isoformat()
+                        if visite.date_prevue else None),
+        'heure_debut': _heure_hhmm(visite.heure_debut),
+        'duree_minutes': visite.duree_minutes,
+        'technicien': None if commercial is None else {
+            'id': commercial.id,
+            'nom': commercial.get_full_name() or commercial.username,
+        },
+        'completude_pourcent': _completude_chiffree(
+            manquants, total)['pourcent'],
+        'photos_count': len(medias),
+        'validee_le': _visite_horodatage(visite.validee_le),
+        'url': f'/visites/{visite.id}',
+    }
+
+
+def visites_resume(company, *, lead_id=None, client_id=None,
+                   installation_id=None, base=None):
+    """AVIS3 — LE sélecteur de la forme courte : les lignes
+    ``ligne_resume_visite`` des visites d'un lead, d'un client ou d'un
+    chantier, par date décroissante. ``base`` : un queryset déjà borné par la
+    portée du lecteur (``visites_visibles``) — la vue le passe toujours ; une
+    autre app qui lit pour le compte de la société entière l'omet. Les autres
+    apps (fiche client, chantier) lisent par CE sélecteur, jamais le modèle."""
+    visites = visites_filtrees(
+        company, base, lead_id=lead_id, client_id=client_id,
+        installation_id=installation_id)
+    return [ligne_resume_visite(visite)
+            for visite in visites[:LIMITE_RESUME]]
+
+
+def visites_pour_calendrier(company, debut, fin, user):
+    """AVIS4 — les visites planifiées entre ``debut`` et ``fin`` (dates, ou
+    datetimes réduites à leur jour ; bornes comprises), dans la forme d'une
+    entrée de calendrier (``contract_samples/calendrier_visite.json``) que le
+    reporting lit. Portée = ``visites_visibles(user)`` (sans ``visites_valider``,
+    ses seules visites) ; jamais une société étrangère ; les visites annulées
+    et sans date n'ont pas de place au calendrier. Une visite SANS heure est
+    « journée entière » (``debut``/``fin`` = le jour) ; avec heure, ``debut`` et
+    ``fin`` sont des datetimes ISO du fuseau du projet (durée absente : celle
+    du gabarit, ``services.DUREE_PAR_DEFAUT_MIN``)."""
+    import datetime
+
+    from .models import VisiteTerrain
+    from .services import DUREE_PAR_DEFAUT_MIN
+
+    jour = datetime.datetime
+    debut = debut.date() if isinstance(debut, jour) else debut
+    fin = fin.date() if isinstance(fin, jour) else fin
+    base = (VisiteTerrain.objects
+            .filter(company=company, date_prevue__gte=debut,
+                    date_prevue__lte=fin)
+            .exclude(statut=VisiteTerrain.Statut.ANNULEE)
+            .select_related('lead', 'commercial'))
+    visites = visites_visibles(user, base=base).order_by(
+        'date_prevue', 'heure_debut', 'id')
+    entrees = []
+    for visite in visites:
+        commercial = visite.commercial
+        entree_debut = _debut_prevu(visite)
+        if entree_debut is None:
+            valeur_debut = valeur_fin = visite.date_prevue.isoformat()
+        else:
+            duree = (visite.duree_minutes if visite.duree_minutes is not None
+                     else DUREE_PAR_DEFAUT_MIN.get(_gabarit(visite), 60))
+            valeur_debut = entree_debut.isoformat()
+            valeur_fin = (entree_debut
+                          + datetime.timedelta(minutes=duree)).isoformat()
+        entrees.append({
+            'type': 'visite',
+            'id': visite.id,
+            'titre': f'Visite — {_nom_complet_lead(visite.lead)}',
+            'debut': valeur_debut,
+            'fin': valeur_fin,
+            'journee_entiere': entree_debut is None,
+            'technicien': None if commercial is None else {
+                'id': commercial.id,
+                'nom': commercial.get_full_name() or commercial.username,
+            },
+            'statut': visite.statut,
+            'statut_libelle': VisiteTerrain.Statut(visite.statut).label,
+            'url': f'/visites/{visite.id}',
+        })
+    return entrees
+
+
 def ligne_visite_terrain(visite):
     """UNE ligne de la liste ``GET /visites/visites/`` (badge de complétude)."""
     manquants = visite_terrain_manquants(visite)
@@ -1469,3 +1755,72 @@ def visite_feu_vert(company_id, lead_id):
         'validee_le': visite.validee_le,
         'validee_par_id': visite.validee_par_id,
     }
+
+
+def signature_de_visite(visite):
+    """AVIS29 (D-VIS-4) — ``{nom, signee_le, url}`` ou ``None`` tant que le
+    client n'a pas signé. L'image est servie par le proxy Django
+    (``signature-image``), jamais par une URL de stockage directe."""
+    if not visite.signature_client_key:
+        return None
+    return {
+        'nom': visite.signature_nom or '',
+        'signee_le': _visite_horodatage(visite.signee_le),
+        'url': f'/api/django/visites/visites/{visite.id}/signature-image/',
+    }
+
+
+def kpi_visites(company):
+    """AVIS8 — trois tuiles du hub KPI fédéré (``reporting.kpi_federes``) :
+    visites à venir (brouillon ou en cours, datées d'aujourd'hui ou plus tard,
+    même règle que ``lead_ids_visite_a_venir``), visites en attente du feu vert
+    (terminées) et visites validées sur 30 jours. Lecture seule, bornée à la
+    société ; aucun prix, aucun montant."""
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from .models import VisiteTerrain
+
+    base = VisiteTerrain.objects.filter(company=company)
+    aujourd_hui = timezone.localdate()
+    return [
+        {'id': 'visites_a_venir', 'label': 'Visites à venir',
+         'valeur': base.filter(
+             date_prevue__gte=aujourd_hui,
+             statut__in=(VisiteTerrain.Statut.BROUILLON,
+                         VisiteTerrain.Statut.EN_COURS)).count(),
+         'unite': ''},
+        {'id': 'visites_attente_feu_vert', 'label': 'En attente du feu vert',
+         'valeur': base.filter(statut=VisiteTerrain.Statut.TERMINEE).count(),
+         'unite': ''},
+        {'id': 'visites_validees_30j', 'label': 'Visites validées (30 j)',
+         'valeur': base.filter(
+             statut=VisiteTerrain.Statut.VALIDEE,
+             validee_le__gte=timezone.now() - timedelta(days=30)).count(),
+         'unite': ''},
+    ]
+
+
+# ── AVIS70 — le tableau de bord du responsable (moteur : selectors_tableau) ──
+
+def tableau_de_bord_visites(company, periode, maintenant=None):
+    """AVIS70 — les chiffres du tableau de bord des visites de ``company`` sur
+    ``periode`` jours (contrat ``contract_samples/tableau_de_bord.json``) :
+    délais du parcours (médiane, 80e centile), visites par semaine et par
+    technicien, part validée du premier coup, annulations, rendez-vous non
+    tenus, visites terminées en attente de revue. Lecture seule, sans prix."""
+    from .selectors_tableau import calculer_tableau
+
+    return calculer_tableau(company, periode, maintenant)
+
+
+def liste_tableau_de_bord(company, periode, indicateur, *, semaine=None,
+                          technicien=None, maintenant=None):
+    """AVIS70 — les visites derrière UN chiffre du tableau de bord (contrat
+    ``contract_samples/tableau_de_bord_liste.json``) : exactement celles que
+    le chiffre compte."""
+    from .selectors_tableau import calculer_liste
+
+    return calculer_liste(company, periode, indicateur, semaine=semaine,
+                          technicien=technicien, maintenant=maintenant)

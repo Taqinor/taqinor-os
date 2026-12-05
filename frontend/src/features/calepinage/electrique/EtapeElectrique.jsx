@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useRef, useState } from 'react'
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import calepinageApi from '../../../api/calepinageApi'
 import useResource from '../../../hooks/useResource'
@@ -232,7 +232,9 @@ export default function EtapeElectrique(props) {
   const [editeur, setEditeur] = useState(false)
   const [editeurModifie, setEditeurModifie] = useState(false) // S3 — brouillon non enregistré de l'éditeur d'affectation
   const relire = () => setRelecture((n) => n + 1)
-  const cle = { id, relecture, enregistreLe } // ACAL1317 — un enregistrement de l'atelier relit la longueur mesurée
+  const [lectureSaisie, setLectureSaisie] = useState(0) // ACAL1516 — un enregistrement de l'éditeur relit le résultat
+  const apresSaisie = useCallback(() => setLectureSaisie((n) => n + 1), [])
+  const cle = { id, relecture, enregistreLe, lectureSaisie } // ACAL1317 — un enregistrement de l'atelier relit la longueur mesurée
   // ACAL1317 — le résultat garde l'enregistrement de l'atelier pour lequel il a été LU : la longueur mesurée n'est
   // montrée que lue après le dernier enregistrement (relecture en cours ⇒ « à mesurer »).
   const { data: resultatLu, loading: resultatEnCours } = useResource(
@@ -310,7 +312,7 @@ export default function EtapeElectrique(props) {
         </button>
         {/* S3 — « Raccorder automatiquement » (barre ci-dessus) efface l'affectation manuelle et fait `relire` : sans
             cette clé, l'éditeur gardait SA copie du résultat (anciennes chaînes, ancien verdict) jusqu'au rechargement. */}
-        <AffectationChaines key={relecture} calepinageId={id} lectureSeule={lectureSeule} onModifie={setEditeurModifie} />
+        <AffectationChaines key={relecture} calepinageId={id} lectureSeule={lectureSeule} onModifie={setEditeurModifie} onEnregistre={apresSaisie} />
       </div>
     )
   }

@@ -194,6 +194,18 @@ describe('Demande croisée — recomputeMatrix passe retraits, dégagements et d
   });
 });
 
+describe('ACAL1514 — recomputeMatrix compte en kWc avec le module choisi', () => {
+  it('un module de 600 W sur le pan actif : kWc = posés × 0,6 ; sans choix : 0,72', () => {
+    const module = { id: 'produit-9', produitId: 9, libelle: 'Module test', longueurMm: 2384, largeurMm: 1303, epaisseurMm: 35, poidsKg: null, pmaxWc: 600, source: 'test' };
+    const avec = { ...makeCtx(), matrixResult: null, modulesDuDocument: [module], activeArea: () => ({ moduleId: 'produit-9' }) } as unknown as Ctx;
+    matrice(avec).recomputeMatrix();
+    for (const r of avec.matrixResult!.rows) expect(r.kwc).toBeCloseTo((r.placedCount * 600) / 1000, 9);
+    const sans = { ...makeCtx(), matrixResult: null } as unknown as Ctx;
+    matrice(sans).recomputeMatrix();
+    for (const r of sans.matrixResult!.rows) expect(r.kwc).toBeCloseTo((r.placedCount * 720) / 1000, 9);
+  });
+});
+
 // ACAL1525 — « Comparer les poses » dans la colonne de 320 px : de vraies puces, jamais un texte collé, et « — » sans cible.
 describe('ACAL1525 — puces séparées ; % du besoin « — » sans cible', () => {
   it('chaque puce est un élément espacé ; le texte lu sépare le titre et chaque objectif', () => {
@@ -267,6 +279,18 @@ describe('ACAL1918 — aucune ligne en double ; le nombre annoncé égale le nom
       expect(Number((tr.querySelectorAll('td')[1].textContent ?? '').replace(/\D/g, ''))).toBeLessThanOrEqual(5);
     }
     expect(ctx.matrixResult!.winner.placedCount).toBe(5);
+  });
+});
+
+describe('lot 17 — la pastille d’orientation pressée suit la ligne cliquée', () => {
+  it('ligne « aligné » : seule la pastille aligné est pressée ; ligne qui n’est ni sud ni alignée : aucune', () => {
+    document.body.insertAdjacentHTML('beforeend', '<button data-azimuth="south" aria-pressed="true"></button><button data-azimuth="aligned" aria-pressed="false"></button>');
+    const ctx = makeCtx(), m = matrice(ctx), ligne = ctx.matrixResult!.rows[0];
+    const pressees = () => Array.from(document.querySelectorAll<HTMLElement>('[data-azimuth]')).filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.dataset.azimuth);
+    m.renderMatrixRow({ ...ligne, azimuthAxis: 'aligned' });
+    expect(pressees()).toEqual(['aligned']);
+    m.renderMatrixRow({ ...ligne, azimuthAxis: 'span' });
+    expect(pressees()).toEqual([]);
   });
 });
 

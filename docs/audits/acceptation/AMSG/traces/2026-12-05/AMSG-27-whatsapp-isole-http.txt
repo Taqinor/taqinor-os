@@ -1,0 +1,3 @@
+# AMSG27 (temoin isole) — facture contestee 1185 : relance puis facture
+[acc_responsable] POST /ventes/factures/1185/whatsapp/ body={"modele": "relance"} -> 409
+  {"detail": "Facture contestée : la relance est suspendue."}

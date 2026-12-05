@@ -1137,7 +1137,11 @@ describe('ACAL1904 — carte d’adresse sans toit', () => {
 
   it('au repos la carte ne tient que la hauteur d’un champ ; elle ne déplie notes et date que pendant la saisie', async () => {
     const carte = await rendreCarte()
-    expect(parseFloat(cs(carte).paddingTop)).toBeLessThanOrEqual(8)
+    // 44 px : aucun remplissage ni filet autour d'un champ de 44 px et d'un bouton de 44 px.
+    expect(cs(carte).minHeight).toBe('44px')
+    expect(parseFloat(cs(carte).paddingTop) + parseFloat(cs(carte).paddingBottom)).toBe(0)
+    expect(parseFloat(cs(carte).borderTopWidth) || 0).toBe(0)
+    expect(cs(document.getElementById('rp9-address')).height).toBe('44px')
     for (const id of ['rp9-geocode-country', 'rp9-image-source']) expect(cs(document.getElementById(id)).display).toBe('none')
     expect(cs(document.querySelector('.rp9-image-capture')).display).toBe('none')
   })
@@ -1148,6 +1152,16 @@ describe('ACAL1904 — carte d’adresse sans toit', () => {
     expect(cs(document.getElementById('rp9-geocode-country')).display).toBe('block')
     expect(cs(document.getElementById('rp9-image-source')).display).toBe('block')
     expect(cs(document.querySelector('.rp9-image-capture')).display).toBe('block')
+  })
+
+  // ACAL1904 — après « Localiser » le focus reste sur le bouton : la carte se replie (44 px), le premier clic de tracé
+  // ne tombe plus sur un libellé « Date de la photo » déplié.
+  it('après « Localiser » (focus sur le bouton, plus dans l’adresse), notes et champs de date sont repliés', async () => {
+    await rendreCarte() // (le style calculé n'est lu qu'APRÈS le focus : jsdom le garde jusqu'à une mutation)
+    document.querySelector('#rp9-search button[type="submit"]').focus()
+    expect(cs(document.querySelector('.rp9-image-capture')).display).toBe('none')
+    expect(cs(document.getElementById('rp9-geocode-country')).display).toBe('none')
+    expect(cs(document.getElementById('rp9-image-source')).display).toBe('none')
   })
 })
 

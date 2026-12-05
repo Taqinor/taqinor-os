@@ -94,8 +94,8 @@ export default function MaterielElectrique({ calepinageId, lectureSeule = false,
           <div className="flex flex-col gap-1">
             <h2 className="text-base font-semibold">Matériel électrique</h2>
             <p className="text-sm text-muted-foreground">
-              Le module, l’onduleur et l’optimiseur du calcul électrique. Par défaut, les lignes du
-              devis lié ; rien n’est supposé quand elles manquent.
+              Le module, l’onduleur et l’optimiseur du calcul électrique. Par défaut, le matériel de
+              la conception du lead ; rien n’est supposé quand elles manquent.
             </p>
           </div>
         </header>

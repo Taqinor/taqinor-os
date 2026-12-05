@@ -277,6 +277,8 @@
 .cal-coque #rp9-obs-edit:has(#rp9-obs-dims) > div:has(> #rp9-obs-dims) { flex-wrap: wrap; }
 .cal-coque #rp9-obs-edit .rp9-obs-type-row,
 .cal-coque #rp9-obs-edit .rp9-obs-provenance-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; font-size: 0.875rem; }
+/* Le sélecteur « Provenance » se contient dans la carte : sans min-width: 0, son texte le plus long l'élargit hors de la carte. */
+.cal-coque #rp9-obs-edit :is(.rp9-obs-provenance-row #rp9-obs-provenance, .rp9-obs-type-row #rp9-obs-type) { flex: 1 1 0; min-width: 0; max-width: 100%; text-overflow: ellipsis; }
 
 /* ── Panneau Expert (ACAL1442) : étiquettes au-dessus des champs, boutons sur deux lignes, rien hors du panneau ───── */
 .cal-coque .rp9-setbacks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
@@ -410,8 +412,10 @@
 .cal-coque .cal-toit-soleil-texte > span:last-child { font-size: 0.875rem; font-weight: 600; color: var(--cal-texte-1); white-space: nowrap; }
 
 /* « Terminer le tracé » / « Annuler le dernier point » montent au-dessus de la barre ; désactivé, il se tait. */
-.cal-coque .rp9-map-wrap > div:has(> #rp9-finish) { bottom: 92px; }
-.cal-coque[data-avance='0'] #rp9-finish:disabled { display: none; }
+/* Bureau : la pastille d'état (bottom 88 px, ~40 px de haut, voir 50-coque-atelier.css) est dans la bande de 92 px : la rangée se pose au-dessus (88 + 40 + 8). */
+.cal-coque .rp9-map-wrap > div:has(> #rp9-finish) { bottom: 136px; }
+/* Désactivé, il se tait en Guidé comme en Expert (aucun bouton fantôme). */
+.cal-coque #rp9-finish:disabled { display: none; }
 
 /* La pile de zoom (+, −, plein écran) et la boussole : dans 50-coque-atelier.css (toutes les étapes à carte). */
 

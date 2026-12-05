@@ -15,6 +15,10 @@ from core.champs_stricts import ChaineStricte, IdInconnu404Mixin
 from core.serializers import CompanyScopedRelationsMixin
 
 from .models import VisiteTerrain
+from .services import DUREE_MAX, DUREE_MIN
+
+#: AVIS1 — même message que ``services.erreur_duree`` pour les deux bornes.
+_MESSAGE_DUREE = f'Durée de visite : entre {DUREE_MIN} et {DUREE_MAX} minutes.'
 
 
 class VisiteTerrainSerializer(IdInconnu404Mixin, CompanyScopedRelationsMixin, serializers.ModelSerializer):
@@ -24,11 +28,20 @@ class VisiteTerrainSerializer(IdInconnu404Mixin, CompanyScopedRelationsMixin, se
         model = VisiteTerrain
         fields = [
             'id', 'lead', 'commercial', 'statut', 'date_prevue',
-            'date_realisee', 'notes', 'retour_terrain',
+            'heure_debut', 'duree_minutes', 'date_realisee', 'notes', 'retour_terrain',
         ]
         read_only_fields = [
             'id', 'statut', 'date_realisee',
         ]
+        # CI api-fuzz (PR #1601) — les bornes de durée sont DÉCLARÉES au
+        # schéma (minimum/maximum) : une valeur hors bornes n'est plus un corps
+        # « conforme » refusé. Le message reste celui de ``erreur_duree``.
+        extra_kwargs = {
+            'duree_minutes': {
+                'min_value': DUREE_MIN, 'max_value': DUREE_MAX,
+                'error_messages': {'min_value': _MESSAGE_DUREE,
+                                   'max_value': _MESSAGE_DUREE}},
+        }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -85,6 +98,15 @@ class VisiteTerrainSerializer(IdInconnu404Mixin, CompanyScopedRelationsMixin, se
             # (et la date du jour) s'opposent à une date bien formée → 409.
             from core.conflit_etat import ConflitEtat
             raise ConflitEtat({'date_prevue': [message]})
+        return value
+
+    def validate_duree_minutes(self, value):
+        """AVIS1 — durée de 1 à 600 minutes (la borne vit dans ``services``)."""
+        from . import services
+
+        message = services.erreur_duree(value)
+        if message:
+            raise serializers.ValidationError(message)
         return value
 
     def validate_commercial(self, value):

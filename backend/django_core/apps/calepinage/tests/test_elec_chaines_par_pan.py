@@ -171,6 +171,16 @@ class FicheIncompleteTest(SimpleTestCase):
         self.assertTrue(conception.fiche_incomplete)
         self.assertIn('onduleur : haut de plage MPPT', conception.manquantes)
 
+    def test_aucun_onduleur_designe_le_dit_au_lieu_de_lister_ses_champs(self):
+        conception = concevoir_par_pan(
+            _layout(12), module_specs=MODULE, onduleur_specs={},
+            temperatures=_temperatures())
+
+        self.assertTrue(conception.fiche_incomplete)
+        self.assertEqual(conception.manquantes, (
+            "onduleur : aucun onduleur désigné — désignez-le dans l'onglet "
+            "Matériel électrique",))
+
     def test_aucun_module_pose_le_dit_sans_bloquer(self):
         conception = _concevoir({'zones': []})
 

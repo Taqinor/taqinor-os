@@ -132,3 +132,47 @@ def _visite_ou_none(company, payload):
 
 register('visite.mesures', 'visites', h_visite_mesures,
          resolveur=_visite_ou_none)
+
+
+# ── AVIS32 (K12) — FIN DE VISITE HORS LIGNE ─────────────────────────────────
+#
+# L'écran file aussi la fin de visite (AVIS20, `visitesOffline.js`) : jalons
+# (`demarrer_route` / `arriver`, GPS facultatif), qualification, texte
+# « Retour terrain » et « Terminer ». Chaque op rejoue LE service de l'action
+# en ligne (`apps.visites.services.appliquer_geste_hors_ligne`), qui refait ses
+# gardes : société + portée, `visites_modifier`, gel, assigné seul pour les
+# jalons et la qualification. Idempotence : le moteur sur `client_op_id`, et
+# des gestes qui POSENT (jalon jamais repoussé, Terminer déjà fait = rien).
+
+#: op_type → geste du service (les clés DOIVENT rester celles de
+#: `frontend/src/features/visites/visitesOffline.js::VISITE_OPS`).
+_GESTES_VISITE = {
+    'visite.qualification': 'qualification',
+    'visite.retour_terrain': 'retour_terrain',
+    'visite.terminer': 'terminer',
+}
+_JALONS_VISITE = ('demarrer_route', 'arriver')
+
+
+def h_visite_fin(op_type):
+    """Fabrique le handler d'une op de fin de visite (`op_type` fixé)."""
+    def handler(company, user, payload):
+        from apps.visites import services as visites_services
+
+        if op_type == 'visite.jalon':
+            geste = str(payload.get('jalon') or '').strip()
+            if geste not in _JALONS_VISITE:
+                raise OfflineOpError(f'Jalon inconnu : {geste or "(vide)"}.')
+        else:
+            geste = _GESTES_VISITE[op_type]
+        resultat, motif = visites_services.appliquer_geste_hors_ligne(
+            company, user, payload.get('visite'), geste, payload)
+        if motif:
+            raise OfflineOpError(motif)
+        return resultat
+    handler.__name__ = 'h_' + op_type.replace('.', '_')
+    return handler
+
+
+for _op_type in ('visite.jalon', *_GESTES_VISITE):
+    register(_op_type, 'visites', h_visite_fin(_op_type))

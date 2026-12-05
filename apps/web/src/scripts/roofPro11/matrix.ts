@@ -26,6 +26,7 @@ import {
   cibleOptimisationSaisie,
   poserCibleOptimisation,
 } from './optimizer';
+import { catalogueAvecModulesDuDocument, estRefus, lireModulesDisponibles, resoudreModuleDuPan } from './moduleSelect'; // ACAL1514
 import { PERIMETER_SETBACK_M, type PerimeterSetbacks } from '../../lib/roofPro2';
 import { type LngLat } from '../../lib/roof';
 import { $, celluleEconomies, esc, fmt } from './dom';
@@ -246,6 +247,7 @@ export function createMatrix(ctx: Ctx, deps: MatrixDeps): Matrix {
   function renderMatrixRow(r: MatrixEvalV6) {
     if (!ctx.closed || ctx.vertices.length < 3) return;
     ctx.useRecommended = false;
+    for (const b of Array.from(document.querySelectorAll<HTMLElement>('[data-azimuth]'))) b.setAttribute('aria-pressed', String(b.dataset.azimuth === r.azimuthAxis)); // lot 17 — la pastille suit la ligne ; « span » (ni sud ni alignée) : aucune
     const ring: LngLat[] = anneauPose(); // ACAL1504
     const setbackM = r.margin === 'keep' ? PERIMETER_SETBACK_M : 0;
     const pack = packConfig(ring, ctx.centroidLat, {
@@ -281,6 +283,15 @@ export function createMatrix(ctx: Ctx, deps: MatrixDeps): Matrix {
     }
   }
 
+  /** ACAL1514 — la puissance du module CHOISI sur le pan actif (celle de l'en-tête), `undefined` sans choix connu. */
+  function wattDuModuleChoisi(): number | undefined {
+    const moduleId = ctx.activeArea?.()?.moduleId;
+    if (!moduleId) return undefined;
+    const catalogue = catalogueAvecModulesDuDocument(lireModulesDisponibles(ctx.opts?.modulesDisponibles).choisissables, ctx.modulesDuDocument).catalogue;
+    const module = resoudreModuleDuPan(catalogue, moduleId);
+    return estRefus(module) || !((module.pmaxWc ?? 0) > 0) ? undefined : (module.pmaxWc as number);
+  }
+
   /** Recalcule la matrice (estimation instantanée) et la peint. Le balayage PVGIS au
    *  GPS exact suit en asynchrone (computeMatrixPvgis). */
   function recomputeMatrix() {
@@ -299,6 +310,7 @@ export function createMatrix(ctx: Ctx, deps: MatrixDeps): Matrix {
       obstructionClearancesM: deps.obstructionClearances?.(),
       setbacksM: deps.setbacksOf?.(),
       optimisation: choixOptimisationCourant(),
+      moduleWatt: wattDuModuleChoisi(), // ACAL1514 — un seul chiffre par valeur : le kWc du tableau suit le module de l'en-tête
       neededPanelsPose: ctx.neededPanels, // ACAL1918 — le nombre annoncé est celui que la pose affiche au clic
     });
     paintComparison();

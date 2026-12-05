@@ -389,6 +389,65 @@ def _spec_calepinage(co, q, user=None):
         'sublabel': getattr(c.client, 'nom', '') or c.get_statut_display()}
 
 
+def _spec_visite(co, q, user=None):
+    """AVIS8 — une visite technique se retrouve par le NOM, la société ou la
+    ville de son lead (le téléphone et l'adresse seulement avec
+    ``client_pii_voir``) ; VIS-PLAT1 ajoute le nom du commercial terrain et la
+    date prévue saisie en clair (« 05/12/2026 » ou « 2026-12-05 »).
+
+    La recherche part du prédicat d'accès des visites
+    (``apps.visites.selectors.visites_visibles`` : société + « mes visites »
+    sans ``visites_valider``), jamais d'une requête bornée société seule.
+    Sans utilisateur, rien n'est rendu (fermé par défaut)."""
+    from apps.visites.models import VisiteTerrain
+    from apps.visites.selectors import visites_visibles
+
+    if user is None:
+        return 'visite', 'Visites', VisiteTerrain.objects.none(), None
+    critere = (Q(lead__nom__icontains=q) | Q(lead__prenom__icontains=q)
+               | Q(lead__societe__icontains=q) | Q(lead__ville__icontains=q)
+               | Q(commercial__first_name__icontains=q)
+               | Q(commercial__last_name__icontains=q)
+               | Q(commercial__username__icontains=q))
+    if _voit_pii(user):
+        # VIS-PLAT1 — l'adresse du lead est une donnée personnelle, comme le
+        # téléphone : cherchable seulement avec ``client_pii_voir``.
+        critere |= (Q(lead__telephone__icontains=q)
+                    | Q(lead__adresse__icontains=q))
+    jour = _date_saisie(q)
+    if jour is not None:
+        critere |= Q(date_prevue=jour)
+    qs = visites_visibles(
+        user, base=VisiteTerrain.objects.filter(**co).select_related('lead'))
+    qs = qs.filter(critere).order_by('-date_prevue', '-id')
+
+    def ligne(v):
+        nom = ' '.join(filter(None, [(v.lead.prenom or '').strip(),
+                                     (v.lead.nom or '').strip()]))
+        quand = (f' · {v.date_prevue:%d/%m/%Y}' if v.date_prevue else '')
+        return {'id': v.id, 'label': f'Visite — {nom or v.lead_id}',
+                'sublabel': f'{v.get_statut_display()}{quand}'}
+    return 'visite', 'Visites', qs, ligne
+
+
+_DATE_SAISIE_RE = re.compile(
+    r'^\s*(?:(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{4})|(\d{4})-(\d{1,2})-(\d{1,2}))\s*$')
+
+
+def _date_saisie(q):
+    """VIS-PLAT1 — « 05/12/2026 », « 5.12.2026 » ou « 2026-12-05 » → la date ;
+    toute autre saisie (ou une date impossible) → ``None``."""
+    m = _DATE_SAISIE_RE.match(q or '')
+    if not m:
+        return None
+    j, mo, a = (m.group(1), m.group(2), m.group(3)) if m.group(1) else (
+        m.group(6), m.group(5), m.group(4))
+    try:
+        return date(int(a), int(mo), int(j))
+    except ValueError:
+        return None
+
+
 def _voit_pii(user):
     """APFS24 — coordonnées personnelles (téléphone, e-mail) : ``client_pii_voir``."""
     return user is not None and bool(getattr(user, 'can_view_client_pii', False))
@@ -406,6 +465,7 @@ _DROIT_DES_GROUPES = {
     'installations.installation': 'installation_voir',
     'sav.equipement': 'equipement_voir', 'sav.ticket': 'sav_voir',
     'sav.contratmaintenance': 'sav_voir', 'stock.produit': 'stock_voir',
+    'visites.visiteterrain': 'visites_voir',  # AVIS8
 }
 
 
@@ -444,6 +504,8 @@ _SEARCH_SPECS = [
     ('adsengine.adcampaignmirror', _spec_campagne),
     # CAL27 — le module Calepinage (titre + client).
     ('calepinage.calepinage', _spec_calepinage),
+    # AVIS8 — les visites techniques (portée des visites).
+    ('visites.visiteterrain', _spec_visite),
 ]
 
 

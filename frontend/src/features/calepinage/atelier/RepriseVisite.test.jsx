@@ -264,6 +264,21 @@ describe('ACAL527 — bandeau « n écarts avec la visite »', () => {
     expect(bandeau.innerHTML).not.toMatch(/red|destructive|alert/)
   })
 
+  it('la source de pente servie sous sa clé brute (degres, pourcentage, cotes) se lit en libellé, jamais en code', async () => {
+    for (const [cle, libelle] of [['degres', 'saisie en degrés'], ['pourcentage', 'convertie depuis un pourcentage de pente'],
+      ['cotes', 'mesurée aux cotes (portée et hauteur de faîtage)']]) {
+      const base = echantillon('exemple_avant_reprise')
+      calepinageApi.calepinages.releveVisite.mockResolvedValue({ data: { ...base, ecart_dessin: [
+        { pan: 'z1', mesure: 'pente', visite: 22, dessin: 15, ecart: 7, source_dessin: cle }] } })
+      const { unmount } = rendre()
+      const bandeau = await screen.findByTestId('cal-reprise-ecarts')
+      fireEvent.click(within(bandeau).getByRole('button'))
+      expect(bandeau).toHaveTextContent(`Pente : ${libelle}`)
+      expect(bandeau).not.toHaveTextContent(new RegExp(`: ${cle}`))
+      unmount()
+    }
+  })
+
   it('ACAL1411 — lignes à motif sans écart : « Comparaison à faire à la main », jamais « Aucun écart mesurable »', async () => {
     const base = echantillon('exemple_avant_reprise')
     calepinageApi.calepinages.releveVisite.mockResolvedValue({
@@ -275,6 +290,18 @@ describe('ACAL527 — bandeau « n écarts avec la visite »', () => {
     expect(bandeau).not.toHaveTextContent('Aucun écart mesurable')
     fireEvent.click(within(bandeau).getByRole('button'))
     expect(within(bandeau).getByRole('table')).toHaveTextContent('15°') // la valeur de la visite est gardée
+  })
+
+  it('ACAL1411 — tableau déplié, plusieurs pans : la colonne Écart porte le motif servi, jamais « non relevé » pour une valeur relevée', async () => {
+    const base = echantillon('exemple_avant_reprise')
+    calepinageApi.calepinages.releveVisite.mockResolvedValue({
+      data: { ...base, ecart_dessin: echantillon('exemple_ecart_dessin_plusieurs_pans') } })
+    rendre()
+    const bandeau = await screen.findByTestId('cal-reprise-ecarts')
+    fireEvent.click(within(bandeau).getByRole('button'))
+    const tableau = within(bandeau).getByRole('table')
+    expect(within(tableau).queryByText('non relevé')).toBeNull()
+    expect(within(tableau).getAllByText('pans à rapprocher à la main')).toHaveLength(4)
   })
 
   it('aucun écart mesurable', async () => {

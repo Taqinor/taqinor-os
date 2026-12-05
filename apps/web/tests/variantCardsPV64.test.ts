@@ -1,9 +1,11 @@
+// @vitest-environment jsdom
 // PV64 — TROIS VARIANTES LISIBLES du balayage V6 déjà calculé (densité max plein sud /
 // Est-Ouest / aligné toit). Couche d'AFFICHAGE + SÉLECTION uniquement : `pickVariantCards`
 // est pure, ne pave rien, ne résout rien, et ne fait que refléter des lignes existantes.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { fineGridMatrixV6, type MatrixEvalV6, type MatrixV6Result } from '../src/lib/estimatorBrainV6';
-import { phraseCouvertureMax, pickVariantCards } from '../src/scripts/roofPro11/optimizer';
+import { createOptimizer, phraseCouvertureMax, pickVariantCards } from '../src/scripts/roofPro11/optimizer';
+import { montagePlat } from '../src/scripts/roofPro11/montageOptimiseur.testutil'; // lot 17 — le clic sur la carte
 import { type LngLat } from '../src/lib/roof';
 
 const DEG = Math.PI / 180;
@@ -39,8 +41,9 @@ describe('PV64 — extraction des trois variantes', () => {
     }
   });
 
-  it('chaque carte REFLÈTE sa ligne de balayage (aucun chiffre recalculé)', () => {
+  it('chaque carte REFLÈTE sa ligne de balayage (« Couvre le besoin » : son nombre, au rendement de la ligne)', () => {
     for (const c of pickVariantCards(MATRIX)) {
+      if (c.id === 'couvre-besoin') { expect(c.annualKwh).toBeCloseTo((c.row.annualKwh * c.count) / c.row.placedCount, 6); continue; }
       expect(c.count).toBe(c.row.placedCount);
       expect(c.kwc).toBe(c.row.kwc);
       expect(c.annualKwh).toBe(c.row.annualKwh);
@@ -118,7 +121,7 @@ describe('ACAL547 — la carte « Couvre le besoin »', () => {
   const ligne = (placedCount: number, pctOfTarget: number, annualKwh = 1000, over: Record<string, unknown> = {}) =>
     ({
       family: 'south', tiltDeg: 15, azimuthDeg: 180, aspect: 0, orientation: 'portrait', margin: 'keep',
-      azimuthAxis: 'south', fitCount: 40, placedCount, kwc: placedCount * 0.72, annualKwh, pctOfTarget,
+      azimuthAxis: 'south', fitCount: placedCount, placedCount, kwc: placedCount * 0.72, annualKwh, pctOfTarget,
       layoutLabel: 'portrait', ...over,
     }) as unknown as MatrixEvalV6;
   const balayage = (...rows: MatrixEvalV6[]) => ({ rows }) as unknown as MatrixV6Result;
@@ -130,6 +133,17 @@ describe('ACAL547 — la carte « Couvre le besoin »', () => {
     expect(premiere.title).toBe('Couvre le besoin');
     expect(premiere.count).toBe(18);
     expect(premiere.reason).toBe('18 panneaux suffisent (estimation : 101 % du besoin) à 20°, portrait.');
+  });
+
+  it('lignes plafonnées au nombre posé (24 à 735 %) : la carte pose ⌈besoin ÷ kWh par panneau⌉, borné par ce qui tient', () => {
+    const r = balayage(ligne(24, 735, 24000, { fitCount: 30, tiltDeg: 10 }), ligne(24, 600, 19600, { fitCount: 24, tiltDeg: 30 }));
+    const [premiere] = pickVariantCards(r);
+    expect(premiere.count).toBe(4); // ⌈24 × 100 ÷ 735⌉ = 4, jamais les 24 posés
+    expect(premiere.annualKwh).toBe(4000);
+    expect(premiere.reason).toBe('4 panneaux suffisent (estimation : 123 % du besoin) à 10°, portrait.');
+    expect(pickVariantCards(balayage(ligne(10, 60, 6000, { fitCount: 12 }))).some((c) => c.id === 'couvre-besoin')).toBe(false); // 17 > 12 qui tiennent
+    expect(phraseCouvertureMax(balayage(ligne(10, 60, 6000, { fitCount: 30 })))).toBeNull(); // le toit plein couvre : pas de « aucune pose »
+    expect(phraseCouvertureMax(balayage(ligne(10, 60, 6000, { fitCount: 12 })))).toBe('Aucune pose ne couvre le besoin (estimation) : le toit donne au plus 72 % (12 panneaux).');
   });
 
   it('à égalité de panneaux, la plus productive gagne ; jamais doublée avec une autre carte', () => {
@@ -159,5 +173,29 @@ describe('ACAL547 — la carte « Couvre le besoin »', () => {
     expect(phraseCouvertureMax(r, 100)).toBeNull();
     expect(phraseCouvertureMax(r, 99)).toBe('Aucune pose ne couvre le besoin (estimation) : le toit donne au plus 92 % (26 panneaux).');
     expect(phraseCouvertureMax(r)).toContain('au plus 92 %'); // appel d’avant (site public) : inchangé
+  });
+
+  it('lot 14 — en ERP, un seul chiffre par valeur : la couverture SERVIE de la pose, jamais l’estimation à côté', () => {
+    const r = balayage(ligne(20, 70), ligne(26, 92));
+    expect(phraseCouvertureMax(r, 0, { pct: 68.1, panneaux: 26 })).toBe('Aucune pose ne couvre le besoin : le toit donne au plus 68 % (26 panneaux).');
+    const sansServie = phraseCouvertureMax(r, 0, { pct: null, panneaux: 26 });
+    expect(sansServie).toBe('Aucune pose ne couvre le besoin, même au maximum du toit (26 panneaux).');
+    expect(phraseCouvertureMax(r, 0, { pct: 68.1, panneaux: 20 })).not.toMatch(/%/); // la servie d’une autre pose : aucun pourcentage
+    expect(phraseCouvertureMax(r, 0, { pct: 104, panneaux: 26 })).toBeNull(); // la servie couvre : pas de « aucune pose »
+  });
+});
+
+describe('ACAL547 — cliquer « Couvre le besoin » pose SON nombre', () => {
+  it('24 posés, besoin bien plus petit : le clic pose le nombre de la carte (besoin non automatique), pas les 24', () => {
+    document.body.innerHTML = '<div id="rp9-results"><div id="rp9-variants"></div></div><p id="rp9-need-note"></p>';
+    const vertices = rotatedRect(20, 15, 0);
+    const { ctx, deps } = montagePlat(vertices, {}, 24);
+    createOptimizer(ctx, deps).buildMatrix(vertices as never, 300);
+    const carte = document.querySelector<HTMLButtonElement>('button[data-variant="couvre-besoin"]')!;
+    const n = Number(/^(\d+) panneaux suffisent/.exec(carte.querySelector('.rp9-variant-why')!.textContent ?? '')![1]);
+    expect(n).toBeLessThan(24);
+    carte.click();
+    expect([ctx.neededPanels, ctx.neededAuto]).toEqual([n, false]);
+    expect(vi.mocked(deps.renderScene).mock.calls.at(-1)![4]).toBe(n); // la scène pose n panneaux
   });
 });

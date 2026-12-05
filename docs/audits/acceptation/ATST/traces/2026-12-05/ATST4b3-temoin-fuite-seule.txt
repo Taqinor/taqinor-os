@@ -1,0 +1,21 @@
+# ATST4b3-temoin-fuite-seule — rejeu mutant, conteneur acc-test (copie jetable git archive HEAD, base test_erp_acc --keepdb), 2026-12-05T01:33:26Z
+## commande : (cd backend/django_core) python manage.py test apps.stock.test_astk_garde_prix_achat.GardePrixAchat.test_aucune_route_ne_sert_de_prix --keepdb --noinput -v 1
+## VERT sans mutant
+Found 1 test(s).
+Using existing test database for alias 'default'...
+Ran 1 test in 15.011s
+OK
+## MUTANT
+MUTANT applique dans apps/stock/exports_valorisation.py :
+  -     if not cache_montants_achat(request):
+  +     if True:
+## ROUGE attendu avec mutant
+Found 1 test(s).
+Using existing test database for alias 'default'...
+Ran 1 test in 16.145s
+OK
+## restauration (git archive HEAD) + re-run VERT
+Found 1 test(s).
+Using existing test database for alias 'default'...
+Ran 1 test in 16.942s
+OK
