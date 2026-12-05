@@ -50,7 +50,10 @@ const construireOmbriere = vi.fn((plan, opts) => {
       : 'hauteur libre non renseignée : la couverture n’est pas levée (aucune hauteur supposée)',
   })
 })
+// `useSurfacePose` déstructure LES DEUX placeurs : vitest lève sur un export absent de la
+// doublure, donc l'autre placeur est déclaré `undefined` (= « absent ») au lieu d'être omis.
 vi.mock('@roofpro/scene3d', () => ({
+  construireChampPose: undefined,
   construireOmbriere: (...args) => construireOmbriere(...args),
 }))
 

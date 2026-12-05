@@ -1103,6 +1103,26 @@ unites:
     dossier: docs/audits/2026-12-04-parcours-PF13.md
     notes: "Audit de PARCOURS (L2, 04/12/2026, base et fraîcheur 1a7cf65) : règle « le Directeur peut tout » du 03/12 ; quatre lectures (socle et écran, devis, argent, chantiers-actes-SAV-CRM), quatre vérificateurs frais (24 sondes hôtes jouées, un mutant chacune), une seconde lentille sur les S1, une critique de complétude ; 33 constats : 4 S1 (relevés de livraison du BC perdus, avoir restocké détruit avec sa facture, trop-perçu perdu après remise en brouillon, retours de chantier non déduits), 9 S2, 20 S3. Prod lue le 04/12 : un seul passe-outre (suppression de FAC-202610-0004, trou 0003→0005), 2 comptes Directeur. Calepinage exclu par le fondateur. D-APOD-1..4 répondues. Tâches APOD1-5, 10-17, 20-23, 25, 30-42, 60-73, 75-81 (52)."
 
+  - id: PF14
+    rang: 40
+    declencheur: dossier-contractuel
+    titre: "Parcours PF14 « Dossier contractuel du chantier et signature à distance » : les quatre actes (contrat, livraison, réception, quitus et garanties) naissent-ils justes avec le chantier, disent-ils au client exactement ce qui a été vendu (devis accepté, montants, garanties, raison sociale + ICE), restent-ils figés une fois émis ou signés, et le lien public (WhatsApp, 30 jours, nom tapé + signature au doigt) ne laisse-t-il signer que le bon acte, une seule fois, par le bon client, avec une preuve qui tient"
+    possede: []
+    perimetre_lu:
+      - "backend/django_core/apps/documents/contrats/**, backend/django_core/apps/documents/{views_contrats,serializers_contrats,public_views,receivers,models,urls}.py, frontend/src/pages/installations/contrats/**, docs/contrats/** ; hors périmètre : apps/calepinage (fondateur, 04/12)"
+    coutures:
+      - "chantier créé ↔ quatre actes ; devis accepté ↔ contenu de l'acte (montants, garanties, identité client) ; acte émis ↔ PDF ↔ GED ↔ portail ; lien public ↔ jeton ↔ acte ↔ signature ↔ preuve ; signé ↔ gel ↔ passe-outre ; arabe ↔ français"
+    P: 4
+    I: 5
+    score: 20
+    niveau: L2
+    statut: audité
+    groupe: ACTR
+    plan: docs/plans/PLAN_AUDIT_DOCUMENTS.md
+    plans_alimentes: [docs/plans/PLAN_AUDIT_DOCUMENTS.md, docs/plans/PLAN_AUDIT_CHANTIERS.md, docs/plans/PLAN_AUDIT_FACTURATION.md, docs/plans/PLAN_AUDIT_TRANSVERSE.md]
+    date: 2026-12-05
+    dossier: docs/audits/2026-12-05-parcours-PF14.md
+    notes: "Audit de PARCOURS (L2, 05/12/2026, base ce52385) : dossier contractuel du chantier (contrat, livraison, réception, quitus) et signature à distance ; quatre lectures (contenu des actes, cycle de vie, lien public et signature, écrans internes), trois vérificateurs frais (26 sondes hôtes jouées, un mutant chacune), une seconde lentille sur les S1, une critique de complétude ; 35 constats : 3 S1 (acte émis au prix de V1 signable après une V2, acte annulé rétabli aux anciens montants à la ré-acceptation, échéancier réécrit sans effet sur le contrat émis), 14 S2, 18 S3. Prod lue le 05/12 en lecture seule : 15 actes, 1 société, 3 chantiers, 3 signés (papier 1, sur place 2, à distance 0), actes égaux au devis courant donc S1 latents. Calepinage exclu par le fondateur. Sans pile locale : sondes hôtes, acceptation en direct à jouer. D-ACTR-1..14 répondues le 05/12. Tâches ACTR1-14, 30-49, 60-67, 70-77, 90 (51)."
   - id: PF15
     rang: 41
     declencheur: taches-personnelles

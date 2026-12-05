@@ -324,6 +324,36 @@ class FeuilleDePanTest(SimpleTestCase):
         self.assertEqual(svg.count('class="fleche-chaine"'), 2)
         self.assertIn('calepinage aaaaaaaaaaaa', svg)
 
+    def test_lot19_aucun_numero_de_module_sous_la_fleche_de_sa_chaine(self):
+        """ACAL590 (R12) - la fleche passe par les centres : chaque numero de
+        module est decale hors du lisere de la fleche (mesure : aucun point
+        du trace ne tombe dans la boite du texte)."""
+        svg = self.feuilles(layout_six_modules(), self.deux_chaines())[0]
+        traces = [[tuple(map(float, p.split(','))) for p in t.split()]
+                  for t in fleches(svg)]
+        demi_lisere = 0.4 * 6 / 2.0
+        numeros = re.findall(
+            r'<text x="([^"]+)" y="([^"]+)" font-size="3" '
+            r'font-weight="bold" text-anchor="middle" fill="[^"]+">(\d+)'
+            r'</text>', svg)
+        self.assertEqual(len(numeros), 6)
+        for x, y, texte in numeros:
+            x, y = float(x), float(y)
+            demi_l = 0.6 * 3.0 * len(texte) / 2.0
+            boite = (x - demi_l, y - 3.0, x + demi_l, y)
+            for trace in traces:
+                for (xa, ya), (xb, yb) in zip(trace, trace[1:]):
+                    for i in range(201):
+                        px = xa + (xb - xa) * i / 200.0
+                        py = ya + (yb - ya) * i / 200.0
+                        dedans = (boite[0] - demi_lisere < px
+                                  < boite[2] + demi_lisere
+                                  and boite[1] - demi_lisere < py
+                                  < boite[3] + demi_lisere)
+                        self.assertFalse(
+                            dedans, 'le numero %s est sous la fleche'
+                            % texte)
+
     def test_la_fleche_suit_le_rang_publie_de_la_chaine(self):
         """ACAL1719 (revue) - la fleche suit le rang du module dans sa chaine
         (l'ordre de l'affectation publiee, l'attribut N du DXF), comme le plan

@@ -877,8 +877,34 @@ class PansVidesTest(SimpleTestCase):
         self.assertEqual(controle['geste'], 'Remplir le pan')
 
     def test_tous_garnis_ok_et_sans_pan_info(self):
-        self.assertEqual(self._controle([_pan('A', 8)])['etat'], 'ok')
-        self.assertEqual(self._controle([])['etat'], 'info')
+        # Hors pompage, « sans pan » reste une information (règle ACAL864 inchangée).
+        with mock.patch(EST_POMPAGE, return_value=False):
+            self.assertEqual(self._controle([_pan('A', 8)])['etat'], 'ok')
+            self.assertEqual(self._controle([])['etat'], 'info')
+
+    def test_pompage_sans_aucun_panneau_pose_a_regler(self):
+        """Décision fondateur 05/12/2026 — un devis de pompage sans panneau posé
+        n'est pas prêt à envoyer : à régler, motif en français, champ pointé."""
+        with mock.patch(EST_POMPAGE, return_value=True):
+            controle = self._controle([])
+            self.assertEqual(controle['etat'], 'a_regler')
+            self.assertEqual(controle['code'], 'pans_vides')
+            self.assertIn('aucun panneau posé', controle['valeur_texte'])
+            self.assertEqual(controle['geste'], 'Poser les panneaux')
+            self.assertEqual(controle['cible']['etape'], 'panneaux')
+            # Un pan dessiné mais garni reste ok ; un pan vide reste à régler.
+            self.assertEqual(self._controle([_pan('A', 8)])['etat'], 'ok')
+            self.assertEqual(
+                self._controle([_pan('B', 0, 'non pavé')])['etat'], 'a_regler')
+
+    def test_pompage_sans_pan_mais_modules_comptes_reste_info(self):
+        # Ancien document sans pans mais compté à la racine : des panneaux existent.
+        from apps.calepinage.services.pret_a_envoyer import controle_pans_vides
+
+        with mock.patch(EST_POMPAGE, return_value=True), \
+                mock.patch(MESURES, return_value={'pans': [], 'modules': 12}):
+            controle = controle_pans_vides(_Document([]))
+        self.assertEqual(controle['etat'], 'info')
 
 
 class _Layout:

@@ -46,8 +46,12 @@ vi.mock('../../../api/calepinageApi', async () => (await import('../../../test/f
 const construireChampPose = vi.fn((plan, opts) => champPoseMock(plan, opts, {
   altitude: Number.isFinite(opts?.hauteurLibreM) ? opts.hauteurLibreM : 0, pente: 'siAbsente',
 }))
+// `useSurfacePose` déstructure LES DEUX placeurs : vitest lève sur un export absent de la
+// doublure, donc l'autre placeur est déclaré `undefined` (= « absent », comme le vrai module
+// le serait pour un nom inconnu) au lieu d'être omis.
 vi.mock('@roofpro/scene3d', () => ({
   construireChampPose: (...args) => construireChampPose(...args),
+  construireOmbriere: undefined,
 }))
 
 const { default: ModeTerrain } = await import('../ModeTerrain')

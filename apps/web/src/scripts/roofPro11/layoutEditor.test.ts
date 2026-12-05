@@ -27,6 +27,8 @@ import { carteEditeurFactice, depsEditeur } from './harnaisAtelier';
 import { viderCollage } from './collage'; // ACAL553
 import { natureSilhouette, silhouetteDuLot, silhouetteGeoJSON, peindreSilhouette, texteDeMesure } from './silhouetteGlisse'; // ACAL551
 import type { FreeCheck, FreeGeom } from '../../lib/freeLayout'; // ACAL551
+import { enregistrerAtelier, exempleRoofLayoutV2, ouvrirAtelier } from './harnaisDocument'; // ACAL549
+import { reinitialiserNumerotation } from './numerotation'; // ACAL549
 
 /** Un contour CARRÉ centré sur l'origine ENU, de demi-côté `halfWidthM`. */
 function squareRingENU(halfWidthM: number): [number, number][] {
@@ -979,5 +981,49 @@ describe('ACAL1945 — à l’étape Toit en Guidé, la carte ne montre aucun pa
     const { editor, dernierRendu } = monter();
     editor.renderCustomLayout();
     expect(dernierRendu()).toEqual({ maxCount: 5, occupes: 5 });
+  });
+});
+
+/* ACAL549 — l'ERP montre « Enregistrer » quand l'empreinte du document sérialisé change (D-ACAL-180). Un réglage de pose
+   saisi SEUL (retrait de rive, écart entre panneaux, orientation) doit donc changer ce document ; le retour à la valeur
+   d'avant le rend identique, et un document rouvert redonne la valeur saisie au champ. */
+describe('ACAL549 — un réglage de pose saisi seul change le document enregistré', () => {
+  const rouvrir = (doc: unknown) => ouvrirAtelier({ id: null, geometrie: { roof_layout: JSON.parse(JSON.stringify(doc)) }, cibleVendue: false }).c;
+  function atelier(doc: unknown = exempleRoofLayoutV2()) {
+    reinitialiserNumerotation();
+    const c = rouvrir(doc);
+    if (!c.freeMargins) c.freeMargins = { ...DEFAULT_FREE_MARGINS }; // l'hôte (roof-tool-pro11.ts) part de ces marges
+    createLayoutEditor(c, makeDeps(makeMap().map));
+    return { c, doc: () => JSON.stringify(enregistrerAtelier(c)) };
+  }
+  const saisir = (id: string, valeur: string) => {
+    const champ = document.getElementById(id) as HTMLInputElement;
+    champ.value = valeur;
+    champ.dispatchEvent(new Event('change'));
+  };
+  it.each([['rp9-free-setback', '30'], ['rp9-free-gap', '5']])('%s saisi seul : le document change, revenir le rend identique', (id, valeur) => {
+    const { c, doc } = atelier();
+    const avant = doc();
+    expect(doc()).toBe(avant); // témoin : sans geste, rien ne bouge
+    saisir(id, valeur);
+    expect(c.freeMargins[id === 'rp9-free-setback' ? 'setbackM' : 'gapM']).toBeCloseTo(Number(valeur) / 100, 9); // l'outil a pris la saisie
+    expect(doc()).not.toBe(avant);
+    saisir(id, id === 'rp9-free-setback' ? String(DEFAULT_FREE_MARGINS.setbackM * 100) : String(DEFAULT_FREE_MARGINS.gapM * 100));
+    expect(doc()).toBe(avant);
+  });
+  it('orientation épinglée seule (portrait → paysage) : le document change', () => {
+    const { c, doc } = atelier();
+    const avant = doc();
+    c.pinned!.add('orient');
+    c.sel = { ...c.sel, orient: 'landscape' };
+    expect(doc()).not.toBe(avant);
+  });
+  it('un retrait enregistré revient au champ à la réouverture, et le document rouvert reste identique', () => {
+    const { doc } = atelier();
+    saisir('rp9-free-setback', '30');
+    const enregistre = JSON.parse(doc());
+    const { c, doc: docRouvert } = atelier(enregistre);
+    expect(c.freeMargins.setbackM).toBeCloseTo(0.3, 9);
+    expect(JSON.parse(docRouvert())).toEqual(enregistre);
   });
 });

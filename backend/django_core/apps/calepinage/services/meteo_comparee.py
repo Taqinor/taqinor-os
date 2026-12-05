@@ -25,6 +25,14 @@ MOTIF_FICHIER = ("La météo vient d'un fichier déposé : aucune autre base "
                  "PVGIS ne lui est comparée.")
 MOTIF_ANNEES = ("Les deux bases ne couvrent pas les mêmes années : "
                 "l'écart n'est pas calculé.")
+MOTIF_AUTRE_BASE_INDISPONIBLE = (
+    "La comparaison à l'autre base PVGIS est omise : le service "
+    "d'ensoleillement (PVGIS) n'a pas répondu. La production publiée n'est "
+    "pas touchée.")
+MOTIF_AUTRE_BASE_ENTREE_REFUSEE = (
+    "La comparaison à l'autre base PVGIS est omise : le service "
+    "d'ensoleillement (PVGIS) n'a pas accepté la demande avec les données de "
+    "ce calepinage. La production publiée n'est pas touchée.")
 MOTIF_NASA_FICHIER = ("La météo vient d'un fichier déposé : NASA POWER ne lui "
                       "est pas comparé.")
 MOTIF_NASA_FENETRE = ("Aucune fenêtre d'années PVGIS (année type) : NASA POWER "
@@ -139,8 +147,13 @@ def comparer_bases(client, plan, decision, document, fichier, compteur,
         principale = client.serie_irradiance(base=BASE_PAR_DEFAUT, **demande)
         comparee = client_compare.serie_irradiance(base=autre, **demande)
     except (EntreeInvalide, PvgisIndisponible) as refus:
+        # Lot 19 : le détail technique va au journal, l'écran reçoit une phrase.
+        logger.warning('Comparaison de bases omise : %s', refus)
+        motif = (MOTIF_AUTRE_BASE_INDISPONIBLE
+                 if isinstance(refus, PvgisIndisponible)
+                 else MOTIF_AUTRE_BASE_ENTREE_REFUSEE)
         return _bloc_comparaison(None, None, base_principale=BASE_PAR_DEFAUT,
-                                 base_comparee=autre, motif=str(refus))
+                                 base_comparee=autre, motif=motif)
     for reponse in (principale, comparee):
         if not reponse.get('depuis_cache'):
             compteur['appels'] += 1
