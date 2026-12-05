@@ -563,3 +563,38 @@ describe('Raccordement — limitation de l’injection (ACAL1188)', () => {
     await waitFor(() => expect(screen.getByTestId('calx244-statut-limitation_injection')).toHaveTextContent('Conforme'))
   })
 })
+
+describe('Raccordement — branchement monophasé (Lot 20)', () => {
+  const MOTIF = 'Branchement monophasé : pas de déséquilibre entre phases à vérifier'
+
+  it('le « ? » du déséquilibre dit le motif servi, jamais « valeur non publiée » seule', async () => {
+    const { readFileSync } = await import('node:fs')
+    const { join } = await import('node:path')
+    const { fichierContrat } = await import('../../../test/fixtures/contractSamples')
+    const registre = JSON.parse(readFileSync(
+      join(fichierContrat('calepinage', 'x'), '..', '..', 'data', 'explications.json'), 'utf8')).entrees
+    calepinageApi.calepinages.explications.mockResolvedValue({ data: { entrees: registre } })
+    servir({
+      ...CONTRAT.exemple,
+      saisie: { ...CONTRAT.exemple.saisie, phases: 1 },
+      calcul: { ...CONTRAT.exemple.calcul, desequilibre_pct: null },
+      verdicts: CONTRAT.exemple.verdicts.map((v) => (v.code === 'desequilibre_phases'
+        ? { ...v, statut: 'omis', detail: MOTIF } : v)),
+    })
+
+    rendre()
+
+    await screen.findByTestId('calx244-panneau')
+    expect(screen.getByTestId('calx244-desequilibre')).toHaveTextContent('—')
+    expect(screen.getByTestId('calx244-detail-desequilibre_phases')).toHaveTextContent(MOTIF)
+    await userEvent.click(await waitFor(() => {
+      const bouton = document.querySelector('[data-grandeur="electrique.desequilibre_phases"]')
+      expect(bouton).not.toBeNull()
+      return bouton
+    }))
+    const bulle = await screen.findByRole('dialog')
+    expect(bulle).toHaveTextContent(MOTIF)
+    expect(bulle.textContent).not.toContain('valeur non publiée')
+    expect(bulle.textContent).not.toContain('Répartissez les onduleurs')
+  })
+})

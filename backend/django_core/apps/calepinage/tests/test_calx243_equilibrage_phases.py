@@ -125,6 +125,22 @@ class OmissionsTest(SimpleTestCase):
         self.assertTrue(any('monophasé' in motif
                             for motif in bloc['omissions']))
 
+    def test_reseau_monophase_le_verdict_dit_le_branchement_pas_le_seuil(self):
+        # Lot 20 — sans seuil réglé, le verdict disait « le déséquilibre est
+        # publié » alors que la valeur est absente (une seule phase) : le motif
+        # servi est celui du branchement, dans les deux cas (seuil réglé ou non).
+        phrase = ('Branchement monophasé : pas de déséquilibre entre phases '
+                  'à vérifier')
+        sans_seuil = repartition_des_phases(_parc(3), 1)
+        avec_seuil = repartition_des_phases(
+            _parc(3), 1, reglages={'seuil_desequilibre_pct': {
+                'valeur': 10, 'source': 'norme du site'}})
+
+        for bloc in (sans_seuil, avec_seuil):
+            self.assertEqual(bloc['verdict'].libelle, phrase)
+            self.assertEqual(bloc['omissions'], [phrase])
+            self.assertNotIn('publié', bloc['verdict'].libelle)
+
     def test_regime_non_saisi_nomme_le_champ(self):
         bloc = repartition_des_phases(_parc(3), None)
 
