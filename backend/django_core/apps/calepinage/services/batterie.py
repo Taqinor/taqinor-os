@@ -277,16 +277,16 @@ def _serie(valeurs, *, champ):
 def _heures(valeurs, *, champ):
     if not valeurs:
         raise StrategieInvalide(
-            f'Les heures « {champ} » sont obligatoires pour la stratégie de '
-            'décalage : aucune heure n’est devinée (aucun tarif n’est connu '
-            'de ce module).', champ=champ)
+            'Les heures sont obligatoires pour la stratégie de décalage : '
+            'aucune heure n’est devinée (aucun tarif n’est connu de ce '
+            'module).', champ=champ)
     heures = set()
     for valeur in valeurs:
         nombre = _nombre(valeur)
         if nombre is None or not 0 <= int(nombre) <= 23:
             raise StrategieInvalide(
-                f'Heure invalide dans « {champ} » (reçu : {valeur!r}) : les '
-                'heures se comptent de 0 à 23.', champ=champ)
+                f'Heure invalide (reçu : {valeur!r}) : les heures se comptent '
+                'de 0 à 23.', champ=champ)
         heures.add(int(nombre))
     return heures
 
@@ -332,7 +332,7 @@ def _fenetres_saisies(liste, *, sorte):
         communes = heures & deja
         if communes:
             raise StrategieInvalide(
-                f'La fenêtre « {nom} » recouvre une fenêtre de {sorte} '
+                f'Cette fenêtre recouvre une fenêtre de {sorte} '
                 f'précédente (heures {sorted(communes)}) : une heure ne suit '
                 'qu’une seule consigne.', champ=nom, etat=True)
         deja |= heures

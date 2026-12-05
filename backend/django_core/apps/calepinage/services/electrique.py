@@ -1242,6 +1242,8 @@ def entree_electrique_servie(calepinage, stockee):
         'entree': entree,
         'materiel': materiel,
         'absents': [role for role in ROLES_MATERIEL if materiel[role] is None],
+        # ACAL1667 — l'avertissement de la déclaration STOCKÉE, relu à chaque GET (rouvrir ⇒ le revoir)
+        'avertissements': _avertissements_hors_reseau(stockee.get('hors_reseau')),
         'candidats': _validation_batterie.enrichir_candidats(calepinage, _candidats_materiel(calepinage), resolu),
         'devis_retenu': bloc_devis_retenu(calepinage, stockee, resolu),  # ACAL1952
     }
