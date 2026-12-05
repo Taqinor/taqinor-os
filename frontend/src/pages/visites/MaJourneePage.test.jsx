@@ -25,6 +25,7 @@ const getMaJournee = vi.fn()
 const demarrerRouteVisite = vi.fn()
 const arriverVisite = vi.fn()
 const getVisites = vi.fn()
+const getVisitesResume = vi.fn()
 const naviguer = vi.fn()
 
 vi.mock('react-router-dom', async (importOriginal) => ({
@@ -36,6 +37,7 @@ vi.mock('../../api/visitesApi', () => ({
   default: {
     getMaJournee: (...a) => getMaJournee(...a),
     getVisites: (...a) => getVisites(...a),
+    getVisitesResume: (...a) => getVisitesResume(...a),
     demarrerRouteVisite: (...a) => demarrerRouteVisite(...a),
     arriverVisite: (...a) => arriverVisite(...a),
   },
@@ -204,17 +206,23 @@ describe('MaJourneePage — AVIS23 (gestes, tri, semaine)', () => {
 
   it('« Semaine » : chargée au choix seulement, 7 jours, créneaux servis, jour vide dit', async () => {
     const user = userEvent.setup()
-    getVisites.mockImplementation((params = {}) => Promise.resolve({
-      data: params.forme === 'resume'
-        ? [{ id: 7, heure_debut: '09:30', duree_minutes: 60 }]
-        : [
-            { ...V, date_prevue: '2026-09-14' },
-            { ...V, id: 8, lead_nom: 'Autre client', date_prevue: '2026-09-16' },
-          ],
-    }))
+    getVisites.mockResolvedValue({
+      data: [
+        { ...V, date_prevue: '2026-09-14' },
+        { ...V, id: 8, lead_nom: 'Autre client', date_prevue: '2026-09-16' },
+      ],
+    })
+    // Forme courte AVIS3 (contrat visite_resume.json) : seule la 7 a un créneau.
+    getVisitesResume.mockResolvedValue({
+      data: { count: 2, results: [
+        { id: 7, date_prevue: '2026-09-14', heure_debut: '09:30', duree_minutes: 60 },
+        { id: 8, date_prevue: '2026-09-16', heure_debut: null, duree_minutes: null },
+      ] },
+    })
     rendre()
     await screen.findByText('Client Démo')
     expect(getVisites).not.toHaveBeenCalled()
+    expect(getVisitesResume).not.toHaveBeenCalled()
     await user.click(screen.getByRole('button', { name: 'Semaine' }))
     const semaine = await screen.findByTestId('journee-semaine')
     expect(screen.getByRole('button', { name: 'Semaine' })).toHaveAttribute('aria-pressed', 'true')
@@ -224,15 +232,15 @@ describe('MaJourneePage — AVIS23 (gestes, tri, semaine)', () => {
     expect(screen.getByTestId('semaine-2026-09-16')).toHaveTextContent('sans heure')
     expect(screen.getByTestId('semaine-2026-09-15')).toHaveTextContent('Aucune visite')
     expect(getVisites).toHaveBeenCalledWith(expect.objectContaining({ mine: 1 }))
+    expect(getVisitesResume).toHaveBeenCalledWith({ mine: 1 })
     await user.click(screen.getByRole('button', { name: /Autre client/ }))
     expect(naviguer).toHaveBeenCalledWith('/visites/8')
   })
 
   it('« Semaine » sans la forme courte (serveur plus ancien) : visites listées sans heure', async () => {
     const user = userEvent.setup()
-    getVisites.mockImplementation((params = {}) => (params.forme === 'resume'
-      ? Promise.reject(Object.assign(new Error('400'), { response: { status: 400 } }))
-      : Promise.resolve({ data: [{ ...V, date_prevue: '2026-09-14' }] })))
+    getVisites.mockResolvedValue({ data: [{ ...V, date_prevue: '2026-09-14' }] })
+    getVisitesResume.mockRejectedValue(Object.assign(new Error('404'), { response: { status: 404 } }))
     rendre()
     await screen.findByText('Client Démo')
     await user.click(screen.getByRole('button', { name: 'Semaine' }))

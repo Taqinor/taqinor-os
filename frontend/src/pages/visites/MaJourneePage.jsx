@@ -44,12 +44,13 @@ function aujourdhuiIso() {
 }
 
 // AVIS23 — la semaine : la liste « mes visites » (nom, ville, complétude) +
-// la forme courte d'AVIS3 (`forme=resume` : heure, durée), fusionnées par id.
-// Sans la forme courte (serveur plus ancien), la semaine s'affiche sans heure.
+// la forme courte d'AVIS3 (`visites/resume/` : heure, durée), fusionnées par
+// id. Sans la forme courte (serveur plus ancien), la semaine s'affiche sans heure.
 async function chargerSemaine() {
   const [lignes, courtes] = await Promise.all([
     lireToutesLesPages((p) => visitesApi.getVisites({ mine: 1, ...p })),
-    lireToutesLesPages((p) => visitesApi.getVisites({ mine: 1, forme: 'resume', ...p }))
+    visitesApi.getVisitesResume({ mine: 1 })
+      .then((r) => r.data?.results ?? [])
       .catch(() => []),
   ])
   const parId = new Map((courtes || []).map((c) => [String(c.id), c]))
