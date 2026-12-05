@@ -32,7 +32,7 @@ from apps.calepinage.services.raccordement import (
     CLE_SEUIL_DESEQUILIBRE, CODE_DESEQUILIBRE, CODE_ELEVATION,
     CODE_PUISSANCE_SOUSCRITE, CODE_REGIME_PHASES, CODE_TENSION_NOMINALE,
     LIBELLES, MOTIF_SANS_LIMITE, MOTIF_SANS_PHASES,
-    MOTIF_SANS_PUISSANCE_SOUSCRITE, MOTIF_SANS_SEUIL_DESEQUILIBRE,
+    MOTIF_SANS_PUISSANCE_SOUSCRITE, MOTIF_SANS_SEUIL_ET_SANS_PHASES,
     MOTIF_SANS_TENSION_NOMINALE, REFUS_COS_PHI_SANS_SOURCE,
     REFUS_LIMITE_SANS_SOURCE, _reglage_nom, repartition_des_phases,
 )
@@ -141,6 +141,17 @@ class OmissionsTest(SimpleTestCase):
             self.assertEqual(bloc['omissions'], [phrase])
             self.assertNotIn('publié', bloc['verdict'].libelle)
 
+    def test_sans_seuil_ni_phases_le_verdict_ne_dit_pas_publie(self):
+        # Sans seuil ET sans phases saisies, aucune valeur n'est publiée : le
+        # motif nomme la saisie manquante, comme l'exemple vide du contrat.
+        libelle = repartition_des_phases(_parc(3), None)['verdict'].libelle
+        publies = {verdict['code']: verdict['detail']
+                   for verdict in RACCORDEMENT['exemple_vide']['verdicts']}
+
+        self.assertEqual(libelle, publies[CODE_DESEQUILIBRE])
+        self.assertNotIn('est publié', libelle)
+        self.assertIn('nombre de phases', libelle)
+
     def test_regime_non_saisi_nomme_le_champ(self):
         bloc = repartition_des_phases(_parc(3), None)
 
@@ -232,7 +243,7 @@ class ContratCalx205Test(SimpleTestCase):
         self.assertEqual(publies[CODE_TENSION_NOMINALE],
                          MOTIF_SANS_TENSION_NOMINALE)
         self.assertEqual(publies[CODE_DESEQUILIBRE],
-                         MOTIF_SANS_SEUIL_DESEQUILIBRE)
+                         MOTIF_SANS_SEUIL_ET_SANS_PHASES)
 
     def test_les_deux_refus_sont_ceux_du_contrat(self):
         self.assertEqual(
