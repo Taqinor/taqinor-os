@@ -1,0 +1,56 @@
+# Vérification des preuves — lot 22, lot d (`a-juger-03.txt`, 13 tâches) — 06/12/2026
+
+Vérificateur neuf, lecture seule. Le dépôt est à `ac6c858c6`, branche `lot22/pan-neuf-cablage`.
+Les traces sont dans `docs/audits/acceptation/ACAL/traces/2026-12-05/` : `preuves-P16.md` à `preuves-P20.md` et `preuves-RJd.md`. Les captures sont sous `C:/dev/taqinor-pile-revue/tmp/preuves/<trace>/`.
+Aucun montant ni nom de client dans ce fichier.
+
+## Constat préalable : les 13 tâches ont déjà été jugées, et aucune trace plus récente n'existe
+
+- J'ai cherché les 13 identifiants dans `docs/audits/acceptation/` avec `grep -rlE`. Ils n'apparaissent que dans P16, P17, P18, P19, P20 et RJd.
+- Chacune de ces traces a déjà été relue par un rapport de `docs/audits/l5-calepinage/lot11/` :
+  - lot12-u pour P16 ;
+  - lot12-t pour P17 ;
+  - lot12-v pour P18 ;
+  - lot12-z pour P19 ;
+  - lot12-w pour P20 ;
+  - lot14-a pour RJd.
+- Aucun de ces rapports n'a jugé l'une des 13 tâches cochable.
+- `docs/audits/decisions.yml` ne contient aucune décision qui lève une réserve :
+  - `grep ACAL1821` ne trouve rien ;
+  - `grep ACAL1411|pans à rapprocher` ne trouve rien ;
+  - D-ACAL-183 (l. 6738) ne vaut que pour une clause qui ne peut pas être rejouée à l'écran.
+- Je reporte donc ces verdicts. J'ai aussi revérifié les points décisifs, en ouvrant les captures et en lisant le code et le `git log`. Les commits de correction faits APRÈS le code servi sont signalés : ils obligent à rejouer la preuve.
+
+Commits servis par les traces :
+- P16 à P20 servaient `2a28c75b2` (en-têtes des traces P17 à P20 ; lot12-u pour P16).
+- RJd servait `c5ea98c4e`.
+
+## Tableau
+
+| tâche | verdict | preuve (trace, capture, test) | reste (geste ou défaut) |
+|---|---|---|---|
+| ACAL1821 | **non cochable** (écart texte / code, rien à rejouer) | Trace P16. J'ai ouvert `P16/e3_annee.png` : la note dit « teinte de chaque panneau selon la légende ci-dessous, de l'ombre (0 %) au plein soleil (100 %) », sans « vert / rouge », et les bornes sont aux deux bouts de la barre. Le « fini quand » tient donc. Code à la tête : `apps/web/src/scripts/roofPro11/legendeAcces.ts::phraseCouleursAcces` (l. 14-18) ne nomme aucune couleur sur la palette de l'atelier, et `::htmlLegendeAcces` utilise `justify-content:space-between`. Verdict antérieur : lot12-u, RÉSERVE. | Le Then dit « la note NOMME les couleurs de la palette active (lue de `couleurAccesActive`) ». Le code servi n'en nomme aucune. Il faut une décision du fondateur : soit amender le Then pour dire « renvoie à la légende », soit faire nommer les couleurs bleu nuit → or. Aucune décision n'est inscrite au fichier. |
+| ACAL1801 | **non cochable** | P17 : `#rp9-map` 1440 × 900, pièces opaques à Résultats et Documents (`b_253_dark.json`, `g_254_light.json`, relus par lot12-t). | La trace dit elle-même (l. 5) que la planche v1 \| v2 \| réel n'a pas été produite et qu'aucun verdict de relecteur neuf n'a été rendu. Or la ligne du plan exige ce verdict. L'état du Given (2 pans, 2 obstacles) a été remplacé par un toit plat d'un seul pan. Tablette et téléphone : seulement « vu », sans référence. Geste : à la tête, produire la planche avec `frontend/e2e/calepinage-maquettes.spec.js` sur 2 pans et 2 obstacles, faire rendre le verdict par un relecteur neuf, rejouer tablette et téléphone. |
+| ACAL1977 | **non cochable** (code corrigé après la trace) | P17 : fond nuit vu sur le commit servi (`b_253_dark.json`), mais `--cal-carte-fond` y valait '' (la trace le note : « jeton absent »). À la tête, le jeton existe : `frontend/src/styles/calepinage/49-jetons-v2.css` l. 75 et l. 88, utilisé dans `50-coque-atelier.css` l. 45 (`grep`). | La valeur servie à la tête (`rgb(10 15 42)` en sombre) n'a jamais été vue en direct. Aucune capture n'a été posée à côté de `ToitSombre.dc.html`. Geste : pile à la tête, thème sombre, calepinage sans imagerie. Lire `--cal-carte-fond` et le fond de `#rp9-map` sur Toit, Panneaux et Électrique, puis capturer à côté de la maquette. |
+| ACAL2042 | **non cochable** | P17 : `d_254_light_contour.png`, `j_254_dark_contour.png`, `layout_hash` inchangé après un clic. | Épaisseur de 2 px non mesurée. En clair, un trait sombre recouvre le bord haut (lot12-t). L'état du Given (12,4 × 8,1) a été remplacé par 28 × 12. Le statut du plan demande des « planches jugées par un relecteur neuf puis un test utilisateur de la partie 2 » : rien de cela n'a été fait. Geste : captures claire et sombre à côté de `Main.dc.html` et de `ToitSombre.dc.html`, jugées par un relecteur neuf ; `map.getPaintProperty` de la couche `rp9-contour-choisi` ; puis le test utilisateur. |
+| ACAL1438 | **non cochable** (preuve insuffisante) | P18 : `h1.json` donne glb/vid = 0/0 en Guidé, puis 1/1 en Expert, puis 0/0 au retour. | J'ai lu `P18/h1.mjs` : le compte vient de `page.getByText(...).count()`, qui compte aussi les éléments cachés. J'ai ouvert `P18/h1_c.png`, prise juste après le clic sur « Expert » : le panneau Avancé est fermé et aucun des deux boutons n'est à l'écran. « Sans recharger » ne repose que sur une URL identique. Geste (repris de lot12-v) : en Guidé, Avancé ouvert sur Image HD, poser `window.__marque = 1`, cliquer Expert ; capture avec les deux boutons, `isVisible()` vrai et `__marque === 1` ; puis cliquer Guidé : les boutons disparaissent et la marque reste. |
+| ACAL1441 | **non cochable** (code corrigé après RJd) | P18 (`c4_light_a`, `c4_dark_a`) et RJd (`a1441_1_carte`, en clair) : titre en tête, − et + 44 × 44, × Supprimer 44 px de haut, phrase en 14 px sur une ligne. | Côte à côte avec `Main.dc.html` : jamais fait. Verdict d'un relecteur neuf sur la planche : absent. Sur le code de RJd, le sélecteur « Type d'obstacle » dépassait de la carte (lot14-a). Le correctif `a44375fdf`, « Sélecteur Type d'obstacle : se contient dans la carte », n'est PAS dans `c5ea98c4e` (`git merge-base --is-ancestor` : faux), et le sombre de RJd n'a pas été joué. Geste : pile à la tête, thème de l'appli en sombre puis en clair, Ajouter un obstacle puis clic sur le toit ; capture à côté de la maquette ; verdict d'un relecteur neuf. |
+| ACAL1444 | **non cochable** | RJd `a1444_light` : SVG 240 × 220, libellés en 12 px, « 90° » entier. Le correctif du rognage, `2c5a1fdab`, est bien dans `c5ea98c4e` (ancêtre). | Le sombre n'a pas été vu sur le code corrigé : la capture sombre de RJd est identique à la claire (la trace l'admet), et la capture sombre de P18 date d'avant le correctif. Le Given avec 3 obstacles (cheminée, poteau, arbre) n'a pas été rejoué dans RJd. Geste : pile ≥ `2c5a1fdab`, bascule de thème de l'appli, `?onglet=course-soleil` sur un calepinage avec cheminée, poteau et arbre ; captures en clair et en sombre, en lisant « 90° » entier. |
+| ACAL1410 | **non cochable** (code corrigé après la trace) | P19 : `#rp9-search` 832 × 64 en Guidé ; 0 × 0 après la fermeture du contour ; Expert inchangé. | « 44 px de haut » : le champ mesurait 50 px sur `2a28c75b2`. Corrigé ensuite par `55dcc5b92` (`50-coque-atelier.css` l. 316 : `#rp9-address { height: 44px }`), pas rejoué. Preuve en direct « Agadir + Localiser centre la carte » : pas de géocodeur sur la pile. Capture à côté de la maquette : absente. Geste : pile à la tête AVEC une clé de géocodeur ; mesurer `#rp9-address` ; « Agadir » puis Localiser ; capture à côté de `Main.dc.html`. |
+| ACAL1420 | **non cochable** | P19 : ligne du pan et total à la même surface, pas de « non tracé » (`m2_avec_annee.png`, `l_expert.txt`, relus par lot12-z). | La clause « un pan réellement sans contour garde ce motif » n'a pas été jouée, alors qu'elle peut l'être à l'écran : D-ACAL-183 ne s'applique donc pas. Geste : en Expert, « Ajouter un pan » sans le tracer ; lire le tableau Site : « contour du pan non tracé ». |
+| ACAL1422 | **non cochable** | P19 : la vue reste en Plan ; « Toit créé : 12,4 × 8,6 m. » ; cadrage d'environ 41 % par le bouton. | J'ai ouvert `P19/e_dbl_2_ferme.png` : après un double-clic, le toit occupe environ 70 px de large (x ≈ 600 à 672) sur la carte, donc il n'est pas cadré à ≥ 40 %. La trace a remplacé la mesure par un texte. « Créer le toit » cadre à environ 34 % (lot12-z, `j1_cree.png`). Aucun coin n'a été glissé. Pas de capture à côté de la maquette. Aucun commit sur `vueFermetureToit.ts` depuis `2a28c75b2` (`git log`). C'est donc soit un défaut (double-clic non cadré), soit un geste à rejouer. Geste : calepinage neuf, tracé de 9 × 7 zoomé à environ 450 px ; double-clic, puis bouton, puis « Créer le toit » ; mesurer chaque fois la boîte du toit sur `#rp9-map` ; glisser un coin. |
+| ACAL1920 | **non cochable** | P19 : clause 1 vue en Expert seulement. J'ai ouvert `P19/q3_rouvert.png` : en Expert, la barre d'état porte « Imagerie satellite indisponible… », et aucun motif de refus n'est visible. | La clause 1 n'a pas été jouée en Guidé (lot12-z). La clause 2 (« sur un geste refusé, elle dit le motif ») n'a pas été jouée : la trace le reconnaît. Geste : rouvrir le cal 313 (ou un pan existant enregistré) en Guidé puis en Expert, sans geste, et capturer `#rp9-status` ; ensuite, sur le pan existant, essayer de changer le module ou la disposition : le motif « pan existant (déjà posé) » doit être visible. |
+| ACAL1411 | **non cochable** (écart de texte et code corrigé après la trace) | P20 : j'ai ouvert `P20/t_reprise_303.png`. Elle montre « Comparaison à faire à la main », puis « Motif : pans à rapprocher à la main », et « Pente du toit (°) : 30 ° ». | Le « fini quand » demande « Comparaison à faire à la main : deux pans », et le Then « ce toit a deux pans, la visite n'a qu'un jeu de mesures ». Le serveur sert `reprise_visite.py::MOTIF_PANS_A_RAPPROCHER = 'pans à rapprocher à la main'` (l. 138). Il faut arbitrer le libellé : amender le texte ou changer le motif serveur. Aucune décision n'est inscrite. Le défaut de la colonne Écart (« non relevé », lot12-w) est corrigé par `89a01808d` (`RepriseVisite.jsx` l. 152 `l.motif ?? …`), après `2a28c75b2` : à rejouer en dépliant le tableau. |
+| ACAL1442 | **non cochable** (la trace elle-même dit « partielle ») | P20 : libellés au-dessus en clair et en sombre, boutons d'environnement 150 × 60 sur 2 rangées. | La valeur 0,5 du « Retrait d'acrotère » n'a jamais été capturée : la capture montre un autre champ (lot12-w). Les totaux sans chevauchement n'ont pas été vus. La liste des pans en sombre n'a pas été capturée : `cmp P20/q3_liste_dark.png P20/q3_env_dark.png` donne IDENTICAL, c'est le même fichier. Pas de capture à côté de `Main.dc.html`. Geste : sur un toit à 2 pans en Expert, `scrollIntoView` du « Retrait d'acrotère » en clair et en sombre ; « TOTAL — TOUTES LES ZONES » après une simulation, avec `getBoundingClientRect` enregistré dans un fichier ; liste des pans en sombre ; capture à côté de la maquette. |
+
+## Décompte
+- Sans réserve : 0.
+- Avec test nommé : 0.
+- Non cochable : 13. Dont 2 attendent une décision de texte (ACAL1821, ACAL1411) et 4 ont été corrigées dans le code après la trace, la preuve étant à rejouer (ACAL1977, ACAL1441, ACAL1410, ACAL1411).
+- Périmée : 0.
+
+## Non couvert
+- Je n'ai pas rouvert toutes les captures. J'ai ouvert h1_c, e_dbl_2_ferme, e3_annee, t_reprise_303 et q3_rouvert. Pour les autres clauses, je m'appuie sur les rapports lot12-t, u, v, w, z et lot14-a, que j'ai lus.
+- Aucun test lancé, aucune pile servie, aucun rendu des maquettes.
+
+COCHABLES:
