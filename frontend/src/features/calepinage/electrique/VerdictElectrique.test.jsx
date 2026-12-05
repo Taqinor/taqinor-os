@@ -371,6 +371,9 @@ describe('VerdictElectrique (CALX249)', () => {
   it('nomme un statut inconnu plutôt que de le taire', () => {
     expect(libelleStatut('bloquant')).toBe('Bloquant')
     expect(libelleStatut('lunaire')).toBe('statut « lunaire »')
+    // ACAL879 — un contrôle non évalué se lit pareil ici et dans Raccordement : « Non calculé ».
+    expect(libelleStatut('non_verifiable')).toBe(libelleStatut('omis'))
+    expect(libelleStatut('non_verifiable')).toBe('Non calculé')
   })
 
   it('R3-09 — jamais un code brut : intitulé de métier, repli lisible pour un code inconnu', async () => {
@@ -1419,6 +1422,15 @@ describe('EtapeElectrique — étape guidée de la coque (maquette Électrique)'
       fireEvent.click(within(carte).getByRole('button', { name: 'Raccorder automatiquement' }))
       await waitFor(() => expect(calepinageApi.calepinages.enregistrerEntreeElectrique).toHaveBeenCalled())
       expect(within(carte).queryByText(/Confirmez pour continuer/)).toBeNull()
+    })
+
+    it('ACAL1516 — enregistrer l’affectation à la main relit le résultat de la carte sans quitter l’éditeur', async () => {
+      await ouvrirEditeur()
+      salirLEditeur()
+      const lectures = calepinageApi.calepinages.resultat.mock.calls.length
+      fireEvent.click(await screen.findByTestId('cal234-enregistrer'))
+      await screen.findByTestId('cal234-enregistre')
+      await waitFor(() => expect(calepinageApi.calepinages.resultat.mock.calls.length).toBeGreaterThan(lectures))
     })
 
     it('éditeur avec brouillon : la barre demande confirmation, rien n’est envoyé ; confirmer envoie puis relit', async () => {
