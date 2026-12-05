@@ -143,12 +143,14 @@ class PhotoFichierTests(VisiteTerrainBase):
             self.company, 'avis60-tech', ['visites_voir', 'visites_modifier'])
         self.api_tech = auth(self.technicien)
         self.visite_id = self.creer_visite()
-        VisiteTerrain.objects.filter(pk=self.visite_id).update(
-            commercial=self.technicien)
+        # La photo d'abord : sans ``visites_valider``, le commercial ne voit
+        # que SES visites — réassignée avant, la visite lui rend 404.
         resp = self.poster_photo(self.visite_id, 'general_facade')
         self.assertEqual(resp.status_code, 200, resp.data)
         self.media = VisiteMedia.objects.filter(
             visite_id=self.visite_id).latest('id')
+        VisiteTerrain.objects.filter(pk=self.visite_id).update(
+            commercial=self.technicien)
 
     def _url(self, taille=None, visite_id=None, media_id=None):
         suite = f'?taille={taille}' if taille else ''
