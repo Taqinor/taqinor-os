@@ -1484,7 +1484,8 @@ def sync_devis_from_layout(devis, layout, user=None, *, cible_exacte=False, desi
 
     resultat = appliquer(devis, IntentionDevis(
         cible=(cible_des_designations(designations.get('onduleur'), designations.get('batterie'),
-                                      apercu_confirme=bool(designations.get('apercu_confirme')))
+                                      apercu_confirme=bool(designations.get('apercu_confirme')),
+                                      onduleur_ecarte=designations.get('onduleur_ecarte'))
                if designations is not None else None),
         origine=ORIGINE_RESYNCHRONISATION,
         company=getattr(devis, 'company', None),

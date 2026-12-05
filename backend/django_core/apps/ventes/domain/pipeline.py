@@ -163,6 +163,10 @@ class CibleDevis:
     #: ``None`` (LE DÉFAUT) ⇒ pipeline strictement inchangé.
     onduleur_impose: object = None
     batterie_imposee: object = None
+    #: D-ACAL-205 (critique lot 21-e, C1) — resynchronisation depuis une copie : l'onduleur REPRIS de
+    #: l'original qui ne convient plus (``{'produit_id', 'raison'}``), pour que la phrase dise pourquoi.
+    #: ``None`` (LE DÉFAUT) ⇒ inchangé.
+    onduleur_ecarte: object = None
     #: D-ACAL-169 — le panneau PAR DÉFAUT de la société (id ``stock.Produit``),
     #: posé seulement quand la cible d'un devis NOUVEAU est à SA puissance
     #: (``panneau_defaut.PanneauAuto.prefere``). ``None`` (LE DÉFAUT) ⇒ inchangé.
