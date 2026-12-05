@@ -40,17 +40,19 @@ def moyenne(bandes):
 
 
 def contexte_de(bandes_par_module, *, n=3, seuil=SEUIL, valeurs=None,
-                avec_bandes=True):
+                avec_bandes=True, equipes=()):
     """Une chaîne de modules ; l'accès par module = moyenne de ses bandes,
-    sauf ``valeurs`` donné."""
+    sauf ``valeurs`` donné. ``equipes`` : les rangs (1…) portant un
+    optimiseur (drapeau par ligne, ACAL733)."""
     valeurs = valeurs or [moyenne(b) for b in bandes_par_module]
     acces = {'values': list(valeurs), 'method': dict(METHODE)}
     if avec_bandes:
         acces['bandes'] = [list(b) for b in bandes_par_module]
     return {
         'affectation': [
-            {'module': 'PAN-A#%d' % rang, 'pan': 'PAN-A', 'chaine': 1,
-             'onduleur': 1, 'mppt': 1, 'source': 'automatique'}
+            dict({'module': 'PAN-A#%d' % rang, 'pan': 'PAN-A', 'chaine': 1,
+                  'onduleur': 1, 'mppt': 1, 'source': 'automatique'},
+                 **({'optimiseur': True} if rang in equipes else {}))
             for rang in range(1, len(bandes_par_module) + 1)],
         'ombrage': {'layout': {'zones': [{
             'id': 'PAN-A', 'label': 'PAN-A',
@@ -118,6 +120,58 @@ class ChaineAffineeParBande(SimpleTestCase):
         self.assertIn(diodes.MOTIF_AUCUNE_CHAINE_AFFINEE,
                       etape['motif_omission'])
         self.assertIsNone(etape['source'])
+
+
+class ModulesEquipesDOptimiseur(SimpleTestCase):
+    """Lot 21 — la règle d'ACAL724 bande par bande : un module équipé d'un
+    optimiseur travaille à son propre point, ses bandes ombrées ne tirent pas
+    le courant de la chaîne. Chaîne A [1,1,1] (1,0) ; B [0,9 ×3] (0,9) ;
+    C et D [1, 1, 0,2] (0,7333) ; linéaire = 10,1/3 = 3,3667."""
+
+    BANDES = [[1, 1, 1], [0.9, 0.9, 0.9], [1, 1, 0.2], [1, 1, 0.2]]
+
+    def test_tous_les_modules_ombres_equipes_perte_nulle(self):
+        # C, D équipés : ils valent leur accès (2 × 0,7333). A, B en série :
+        # bandes ≥ 0,6 ⇒ dérivation 5,7/3 = 1,9 ⇒ affiné 3,3667 = linéaire.
+        # Sans la règle : 9,7/3 = 3,2333, ramené à la borne haute
+        # 1,4667 + 2 × 0,9 = 3,2667, soit 0,1/3,3667 = 2,97 % retirés.
+        serie, etape = diodes.appliquer(
+            SERIE, contexte_de(self.BANDES, equipes=(3, 4)))
+        self.assertEqual(etape['motif_omission'], '')
+        entree = etape['entree']
+        self.assertAlmostEqual(entree['excedent_par_bande_pct'], 0.0)
+        self.assertAlmostEqual(entree['facteur_applique'], 1.0)
+        chaine = entree['chaines'][0]
+        self.assertAlmostEqual(chaine['excedent_par_bande_pct'], 0.0)
+        self.assertAlmostEqual(chaine['excedent_borne_pct'], 0.0)
+        self.assertEqual(chaine['modules_equipes'], ['PAN-A#3', 'PAN-A#4'])
+        self.assertEqual(chaine['raison'], diodes.RAISON_OMBRES_EQUIPES)
+        self.assertAlmostEqual(serie['points'][0]['p_w'], 4000.0)
+
+    def test_partiellement_equipee_seuls_les_non_equipes_comptent(self):
+        # C seul équipé (0,7333). A, B, D en série : Σ bandes ≥ 0,6 = 7,7/3 ;
+        # série 9 × 0,2/3 = 0,6 ⇒ dérivation 0,7333 + 2,5667 = 3,3 ; bornes
+        # [3 × 0,7333 + 0,7333 = 2,9333 ; 3,3667] ⇒ affiné 3,3 :
+        # perte 0,2/10,1 = 1,98 % (la bande de D seule). Sans la règle, la
+        # bande de C compte aussi : 0,4/10,1 = 3,96 %.
+        _, etape = diodes.appliquer(
+            SERIE, contexte_de(self.BANDES, equipes=(3,)))
+        entree = etape['entree']
+        self.assertAlmostEqual(entree['excedent_par_bande_pct'],
+                               100 * 0.2 / 10.1, 3)
+        self.assertAlmostEqual(entree['facteur_applique'], 9.9 / 10.1, 5)
+        chaine = entree['chaines'][0]
+        self.assertEqual(chaine['modules_equipes'], ['PAN-A#3'])
+        self.assertNotIn('raison', chaine)
+
+    def test_aucun_equipe_inchange(self):
+        # Même chaîne sans optimiseur : 12 bandes, dérivation 9,7/3, dans
+        # les bornes [4 × 0,7333 = 2,9333 ; 3,3667] ⇒ perte 0,4/10,1 = 3,96 %.
+        _, etape = diodes.appliquer(SERIE, contexte_de(self.BANDES))
+        entree = etape['entree']
+        self.assertAlmostEqual(entree['excedent_par_bande_pct'],
+                               100 * 0.4 / 10.1, 3)
+        self.assertEqual(entree['chaines'][0]['modules_equipes'], [])
 
 
 class SansDonnees(SimpleTestCase):

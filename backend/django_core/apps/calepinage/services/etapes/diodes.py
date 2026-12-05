@@ -51,6 +51,12 @@ RAISON_NON_AFFINEE = (
     'Un module de cette chaîne n\'a pas de bandes en nombre égal aux '
     'sous-chaînes de la fiche : la chaîne garde son calcul par module.')
 
+RAISON_OMBRES_EQUIPES = (
+    'Les modules ombrés de cette chaîne portent un optimiseur ou un '
+    'micro-onduleur : chacun travaille à son propre point, leurs bandes '
+    'ombrées ne tirent pas le courant de la chaîne. Aucune perte de '
+    'dérivation ne leur est comptée ici.')
+
 REFERENCE = (
     'PV*SOL et PVsyst modélisent les diodes de dérivation par sous-chaînes. '
     'Règle : une bande sous le seuil de dérivation de la société est mise '
@@ -58,7 +64,8 @@ REFERENCE = (
     'borné par les deux bornes de l\'étape « dispersion d\'ombrage ».')
 
 __all__ = ['POSTE', 'MOTIF_SANS_DONNEES', 'MOTIF_AUCUNE_CHAINE_AFFINEE',
-           'REFERENCE', 'appliquer', 'sans_donnees']
+           'RAISON_OMBRES_EQUIPES', 'REFERENCE', 'appliquer',
+           'sans_donnees']
 
 
 def _sous_chaines(contexte):
@@ -117,31 +124,49 @@ def _affiner_chaine(mesure, bandes, n, seuil):
     bande : les bandes sous le seuil sortent de la chaîne, sinon le courant
     série est celui de la plus faible. L'énergie est ramenée à la perte
     linéaire de la chaîne, puis BORNÉE entre ses deux bornes.
+
+    ACAL724, bande par bande (lot 21) : un module ÉQUIPÉ (optimiseur,
+    micro-onduleur — ``mesure['modules_equipes']``, la liste de
+    ``mismatch_ombrage._modules_equipes``) travaille à son propre point : il
+    compte pour son accès et ses bandes ne tirent pas le courant de la
+    chaîne. Seules les bandes des modules NON équipés restent en série.
     """
-    toutes = []
+    equipes = {str(module) for module in mesure.get('modules_equipes') or ()}
+    libres, serie, ombres_equipes = 0.0, [], []
     for module in mesure['modules']:
         if module['acces'] is None:
             continue
         lues = bandes.get(str(module['module']))
+        if str(module['module']) in equipes:
+            libres += module['acces']
+            if min(lues or (module['acces'],)) < seuil:
+                ombres_equipes.append(str(module['module']))
+            continue
         if lues is None or len(lues) != n:
             return None
-        toutes.extend(lues)
-    lineaire_b = sum(toutes) / n
+        serie.extend(lues)
+    lineaire_b = libres + sum(serie) / n
     if lineaire_b <= 0:
         return None
-    serie_b = len(toutes) * min(toutes) / n
-    derivation_b = max(sum(b for b in toutes if b >= seuil) / n, serie_b)
+    serie_b = len(serie) * min(serie, default=0.0) / n
+    derivation_b = libres + max(sum(b for b in serie if b >= seuil) / n,
+                                serie_b)
     brute = mesure['lineaire'] * derivation_b / lineaire_b
     affinee = min(max(brute, mesure['courant_serie']), mesure['derivation'])
     lineaire = mesure['lineaire']
-    return affinee, {
+    publiee = {
         'chaine': mesure['chaine'], 'pan': mesure['pan'],
         'excedent_par_bande_pct': _pct(lineaire_b, derivation_b, lineaire_b),
         'excedent_borne_pct': _pct(lineaire, affinee, lineaire),
         'borne_basse_pct': _pct(lineaire, mesure['derivation'], lineaire),
         'borne_haute_pct': _pct(lineaire, mesure['courant_serie'], lineaire),
         'bornee': abs(affinee - brute) > 1e-12,
+        'modules_equipes': [str(module) for module in
+                            mesure.get('modules_equipes') or ()],
     }
+    if ombres_equipes and all(b >= seuil for b in serie):
+        publiee['raison'] = RAISON_OMBRES_EQUIPES
+    return affinee, publiee
 
 
 def appliquer(serie, contexte):
