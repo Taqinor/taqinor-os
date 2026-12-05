@@ -424,12 +424,14 @@ def couverture_batterie_publique(*, kwc, conso_kwh_mensuelles,
 
         # QJR412 — LE RENDEMENT ALLER-RETOUR VIENT DE LA FICHE QUAND ELLE LE
         # PUBLIE (même résolution que QJR137 dans :func:`calculer_etude_horaire`).
-        rendement = _num(batterie_rendement)
+        # 05/12/2026 — sans rendement passé, celui que la banque du devis porte (fiche).
+        banque = puissances_par_pack if isinstance(puissances_par_pack, dict) else {}
+        rendement = _num(banque.get('rendement') if batterie_rendement is None else batterie_rendement)
         if not 0 < rendement <= 1:
             rendement = BATTERY_ROUNDTRIP
             rendement_source = RENDEMENT_SOURCE_HYPOTHESE
         else:
-            rendement_source = (batterie_rendement_source
+            rendement_source = (batterie_rendement_source or banque.get('rendement_source')
                                 or RENDEMENT_SOURCE_FICHE)
         try:
             n_max = int(nb_packs_max)

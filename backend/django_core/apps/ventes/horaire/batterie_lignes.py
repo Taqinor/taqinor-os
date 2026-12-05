@@ -185,6 +185,8 @@ def banque_batterie_du_devis(devis, option='avec'):
                                 if puissances.get('ond_decharge_kw') else None),
             'ond_charge_kw': (float(puissances['ond_charge_kw'])
                               if puissances.get('ond_charge_kw') else None),
+            # 05/12/2026 — ``rendement`` / ``rendement_source`` de la fiche (couverture = étude).
+            **{cle.replace('batterie_', ''): v for cle, v in rendement_kwargs_du_devis(devis).items()},
         }
     except Exception:  # noqa: BLE001 — lignes illisibles ⇒ pas de banque (D-ENF22-BLE001)
         logger.warning('banque batterie illisible', exc_info=True)
