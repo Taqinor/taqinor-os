@@ -532,6 +532,60 @@ def erreur_duree(duree_minutes):
     return None
 
 
+def bornes_creneau(visite):
+    """AVIS6 — ``(debut, fin)`` du créneau de ``visite`` (datetimes à l'heure
+    de Casablanca), ou ``None`` pour une visite sans date ou sans heure. Une
+    durée absente vaut celle du gabarit (``DUREE_PAR_DEFAUT_MIN``)."""
+    import datetime
+    import zoneinfo
+
+    if visite.date_prevue is None or visite.heure_debut is None:
+        return None
+    debut = datetime.datetime.combine(
+        visite.date_prevue, visite.heure_debut,
+        tzinfo=zoneinfo.ZoneInfo('Africa/Casablanca'))
+    duree = (visite.duree_minutes
+             or DUREE_PAR_DEFAUT_MIN.get(visite.gabarit) or 60)
+    return debut, debut + datetime.timedelta(minutes=duree)
+
+
+def conflits_creneau(visite):
+    """AVIS6 — les visites du MÊME technicien (même société, même jour, non
+    annulées, avec une heure) dont le créneau chevauche celui de ``visite`` :
+    ``[{id, debut, fin, lead_nom}]`` (ISO, Casablanca), bornes exclusives (une
+    visite qui commence à la fin d'une autre ne la chevauche pas). Un
+    AVERTISSEMENT servi à la planification, jamais un refus. Vide pour une
+    visite sans heure ou sans technicien."""
+    from .models import VisiteTerrain
+
+    bornes = bornes_creneau(visite)
+    if bornes is None or visite.commercial_id is None:
+        return []
+    debut, fin = bornes
+    autres = (VisiteTerrain.objects
+              .filter(company_id=visite.company_id,
+                      commercial_id=visite.commercial_id,
+                      date_prevue=visite.date_prevue,
+                      heure_debut__isnull=False)
+              .exclude(pk=visite.pk)
+              .exclude(statut=VisiteTerrain.Statut.ANNULEE)
+              .select_related('lead').order_by('heure_debut', 'id'))
+    conflits = []
+    for autre in autres:
+        a_debut, a_fin = bornes_creneau(autre)
+        if a_debut < fin and debut < a_fin:
+            lead = autre.lead
+            conflits.append({
+                'id': autre.pk,
+                'debut': a_debut.isoformat(),
+                'fin': a_fin.isoformat(),
+                'lead_nom': ' '.join(filter(None, [
+                    (getattr(lead, 'prenom', '') or '').strip(),
+                    (getattr(lead, 'nom', '') or '').strip()])),
+            })
+    return conflits
+
+
 def planifier_visite(lead, user, date_prevue, commercial=None, notes='',
                      replanifier=False, date_requise=True,
                      assigne_par_defaut=None, heure_debut=None,

@@ -474,8 +474,12 @@ class VisiteTerrainViewSet(CompanyScopedModelViewSet):
             return Response(erreurs, status=(
                 status.HTTP_409_CONFLICT if date_passee
                 else status.HTTP_400_BAD_REQUEST))
-        return Response(selectors.contexte_visite_terrain(visite, self.request.user),
-                        status=status.HTTP_201_CREATED)
+        # AVIS6 — chevauchements du technicien : avertissement, jamais refus
+        # (contrat ``visite_planifier.json``).
+        return Response({
+            **selectors.contexte_visite_terrain(visite, self.request.user),
+            'conflits': services.conflits_creneau(visite)},
+            status=status.HTTP_201_CREATED)
 
     # ── Garde de lecture seule (VT3 : une visite validée est gelée) ───────────
 
@@ -549,6 +553,9 @@ class VisiteTerrainViewSet(CompanyScopedModelViewSet):
         elif (visite.heure_debut, visite.duree_minutes) != creneau_avant:
             # AVIS5 — l'heure seule a bougé : le rendez-vous d'agenda la suit.
             services.synchroniser_rdv(visite, request.user)
+        if date_changee or (visite.heure_debut,
+                            visite.duree_minutes) != creneau_avant:
+            reponse.data['conflits'] = services.conflits_creneau(visite)  # AVIS6
         return reponse
 
     # ── Photos par slot ──────────────────────────────────────────────────────

@@ -1476,3 +1476,63 @@ class CreneauVisiteTests(VisiteTerrainBase):
                 format='json')
             self.assertEqual(refus.status_code, 400, refus.data)
             self.assertIn('duree_minutes', refus.data)
+
+
+class ConflitCreneauTests(VisiteTerrainBase):
+    """AVIS6 — la planification signale les visites du même technicien qui
+    chevauchent le créneau : un avertissement (201), jamais un refus."""
+
+    URL = '/api/django/visites/visites/'
+
+    def setUp(self):
+        super().setUp()
+        import zoneinfo
+
+        self.tz = zoneinfo.ZoneInfo('Africa/Casablanca')
+        self.jour = timezone.localdate() + datetime.timedelta(days=2)
+        self.lead2 = Lead.objects.create(company=self.company, nom='Alaoui')
+        premiere = self.api.post(self.URL, {
+            'lead': self.lead.id, 'date_prevue': self.jour.isoformat(),
+            'heure_debut': '09:30'}, format='json')
+        self.assertEqual(premiere.status_code, 201, premiere.data)
+        self.premiere_id = premiere.data['id']
+
+    def _planifier(self, heure, api=None):
+        resp = (api or self.api).post(self.URL, {
+            'lead': self.lead2.id, 'date_prevue': self.jour.isoformat(),
+            'heure_debut': heure}, format='json')
+        self.assertEqual(resp.status_code, 201, resp.data)
+        return resp
+
+    def _iso(self, heure, minute):
+        return datetime.datetime.combine(
+            self.jour, datetime.time(heure, minute), tzinfo=self.tz).isoformat()
+
+    def test_chevauchement_signale_sans_refus(self):
+        resp = self._planifier('10:00')
+        self.assertEqual(resp.data['conflits'], [{
+            'id': self.premiere_id, 'debut': self._iso(9, 30),
+            'fin': self._iso(10, 30), 'lead_nom': 'Karim Bennani'}])
+        self.assertTrue(VisiteTerrain.objects.filter(pk=resp.data['id']).exists())
+
+    def test_creneau_contigu_sans_conflit(self):
+        self.assertEqual(self._planifier('10:30').data['conflits'], [])
+
+    def test_autre_technicien_sans_conflit(self):
+        self.assertEqual(
+            self._planifier('10:00', api=auth(self.bureau)).data['conflits'], [])
+
+    def test_visite_annulee_ne_compte_pas(self):
+        annule = self.api.post(f'{self.URL}{self.premiere_id}/annuler/',
+                               {'motif': 'Le client a reporté.'}, format='json')
+        self.assertEqual(annule.status_code, 200, annule.data)
+        self.assertEqual(self._planifier('10:00').data['conflits'], [])
+
+    def test_patch_du_creneau_rend_l_avertissement(self):
+        seconde = self._planifier('11:00')
+        self.assertEqual(seconde.data['conflits'], [])
+        patch = self.api.patch(f"{self.URL}{seconde.data['id']}/",
+                               {'heure_debut': '09:00'}, format='json')
+        self.assertEqual(patch.status_code, 200, patch.data)
+        self.assertEqual([c['id'] for c in patch.data['conflits']],
+                         [self.premiere_id])
