@@ -127,11 +127,12 @@ PROJETS = {
                    'facingAzimuthDeg': 90.0,
                    'geometry': {'count': 20, 'azimuthDeg': 90.0,
                                 'tiltDeg': 10.0, 'family': 'eastwest'}}]},
+    # ACAL921 : ``rowAzimuthDeg`` est l'azimut de FACE au niveau 15 (180 = sud).
     'champ_sol_sud': {
         'version': 2, 'pin': LAYOUT_PIN, 'zones': [],
         'poseSurfaces': [{'id': 'champ-1', 'kind': 'sol',
                           'label': 'CHAMP-SOL', 'moduleWc': 710,
-                          'tiltDeg': 20.0, 'rowAzimuthDeg': 90.0,
+                          'tiltDeg': 20.0, 'rowAzimuthDeg': 180.0,
                           'engine': {'modules': 24}}]},
 }
 
