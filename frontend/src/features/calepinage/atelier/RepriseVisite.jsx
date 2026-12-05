@@ -143,7 +143,7 @@ function EcartsAvecVisite({ etat }) {
                   <td>{LIBELLES_ECART[l.mesure] ?? l.mesure}</td>
                   <td>{valeurEcart(l.visite, l.mesure)}</td>
                   <td>{valeurEcart(l.dessin, l.mesure)}</td>
-                  <td>{typeof l.ecart === 'number' ? valeurEcart(l.ecart, l.mesure) : (l.mesure === 'orientation' ? '—' : 'non relevé')}</td>
+                  <td>{typeof l.ecart === 'number' ? valeurEcart(l.ecart, l.mesure) : (l.motif ?? (l.mesure === 'orientation' ? '—' : 'non relevé'))}</td>
                 </tr>
               ))}
             </tbody>
