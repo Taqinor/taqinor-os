@@ -272,11 +272,9 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
   // CALX116 — bascule CADRE/LASSO (défaut CADRE), créée si l'hôte ne la fournit pas (patron d'`ensureTypePicker`).
   function ensureLassoToggle(): HTMLButtonElement | null {
     const existing = $<HTMLButtonElement>('rp9-layout-lasso');
-    if (existing) return existing;
-    if (typeof document === 'undefined' || typeof document.createElement !== 'function') return null;
+    if (existing) return existing; if (typeof document === 'undefined' || typeof document.createElement !== 'function') return null;
     const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.id = 'rp9-layout-lasso';
+    btn.type = 'button'; btn.id = 'rp9-layout-lasso';
     btn.setAttribute('aria-pressed', 'false');
     btn.textContent = '◔ Lasso';
     const volet = $('rp9-layout-avance')?.querySelector('div'); // ACAL869 — rangé dans le volet : 5 gestes de base hors volet
@@ -344,8 +342,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
   // deux points cliqués — la généralisation d'« une arête désignée au clic »).
   function ensureMirrorButton(): HTMLButtonElement | null {
     const existing = $<HTMLButtonElement>('rp9-free-mirror');
-    if (existing) return existing;
-    if (typeof document === 'undefined' || !freeControlsEl) return null;
+    if (existing) return existing; if (typeof document === 'undefined' || !freeControlsEl) return null;
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.id = 'rp9-free-mirror';
