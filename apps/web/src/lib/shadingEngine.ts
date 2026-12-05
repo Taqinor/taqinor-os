@@ -282,11 +282,81 @@ export function isSunBlocked(
   return false;
 }
 
+/** ACAL500 — instants contrôlés dans chaque heure (milieux de tranches de 5 min). Le soleil tourne d'environ
+ *  15° d'azimut par heure : un seul contrôle à h + 0,5 laisse passer un objet étroit (un poteau de 0,3 m vu à
+ *  6 m couvre ≈ 3°). À 12 instants, deux contrôles sont espacés d'≈ 1,25° à 15°/h, moins de la moitié de ces
+ *  3° : l'ombre du poteau est vue au moins deux fois. */
+export const INSTANTS_PAR_HEURE = 12;
+
+/** ACAL500 — l'obstruction peut-elle masquer le soleil pendant l'heure [h ; h+1[ ? Tri PRUDENT (jamais un faux
+ *  « non ») : l'arc d'azimut parcouru croise le cône de l'objet (rayon englobant) et le soleil passe sous son sommet. */
+const rayonsEnglobants = new WeakMap<ShadeObstructionENU, number>();
+function peutMasquerDansLHeure(px: number, py: number, o: ShadeObstructionENU, s0: SunPos, s1: SunPos, sMid: SunPos): boolean {
+  let rayon = rayonsEnglobants.get(o);
+  if (rayon === undefined) {
+    rayon = Math.max(o.halfWidthM, ...(o.footprint ?? []).map(([fx, fy]) => Math.hypot(fx - o.x, fy - o.y)));
+    rayonsEnglobants.set(o, rayon);
+  }
+  const d = Math.hypot(o.x - px, o.y - py);
+  if (d <= rayon + 0.5) return true;
+  if (Math.min(s0.elevationDeg, s1.elevationDeg) >= Math.atan2(o.effHeightM, d - rayon) / DEG2RAD) return false;
+  const arc = (s1.azimuthDeg - s0.azimuthDeg + 360) % 360; // course croissante (est → sud → ouest)
+  if (arc > 180 || (sMid.azimuthDeg - s0.azimuthDeg + 360) % 360 > arc) return true; // course atypique : tout contrôler
+  const ecart = Math.abs(azimuthDiffDeg(s0.azimuthDeg + arc / 2, (Math.atan2(o.x - px, o.y - py) / DEG2RAD + 360) % 360));
+  return ecart <= arc / 2 + Math.asin(Math.min(1, rayon / d)) / DEG2RAD + 1e-9;
+}
+type SunPos = { elevationDeg: number; azimuthDeg: number };
+
+/** Course du soleil d'un jour (bornes et milieux d'heures, instants fins), ne dépendant que du lieu et du jour :
+ *  calculée une fois pour tous les modules (mémo borné, sans effet sur le résultat). */
+const coursesDuSoleil = new Map<string, { bornes: SunPos[]; milieux: SunPos[]; instants: SunPos[] }>();
+function courseDuSoleil(lat: number, jour: number) {
+  const cle = `${lat}|${jour}`;
+  let c = coursesDuSoleil.get(cle);
+  if (!c) {
+    if (coursesDuSoleil.size >= 48) coursesDuSoleil.clear();
+    const n = INSTANTS_PAR_HEURE;
+    c = {
+      bornes: Array.from({ length: 25 }, (_, h) => sunDirection(lat, jour, h)),
+      milieux: Array.from({ length: 24 }, (_, h) => sunDirection(lat, jour, h + 0.5)),
+      instants: Array.from({ length: 24 * n }, (_, i) => sunDirection(lat, jour, Math.floor(i / n) + ((i % n) + 0.5) / n)),
+    };
+    coursesDuSoleil.set(cle, c);
+  }
+  return c;
+}
+
+/** ACAL500 — part (0–1) des instants DIURNES de l'heure [h ; h+1[ où le soleil est masqué au point (px, py) ;
+ *  0 de nuit. Seules les heures où un objet est proche de la course du soleil sont sous-échantillonnées. PUR. */
+export function partMasqueeDeLHeure(
+  latitudeDeg: number,
+  obstructions: readonly ShadeObstructionENU[],
+  px: number,
+  py: number,
+  dayOfYear: number,
+  h: number,
+): number {
+  const { bornes, milieux, instants } = courseDuSoleil(latitudeDeg, dayOfYear);
+  const [s0, s1] = [bornes[h], bornes[h + 1]];
+  if (s0.elevationDeg <= 0 && s1.elevationDeg <= 0) return 0; // nuit : midi (12 h) est une borne, jamais l'intérieur
+  const proches = obstructions.filter((o) => peutMasquerDansLHeure(px, py, o, s0, s1, milieux[h]));
+  if (!proches.length) return 0;
+  let [jour, masques] = [0, 0];
+  for (let k = 0; k < INSTANTS_PAR_HEURE; k++) {
+    const sun = instants[h * INSTANTS_PAR_HEURE + k];
+    if (sun.elevationDeg <= 0) continue;
+    jour++;
+    if (isSunBlocked(px, py, proches, sun.elevationDeg, sun.azimuthDeg)) masques++;
+  }
+  return jour ? masques / jour : 0;
+}
+
 /**
  * Matrice 12 × 24 des facteurs d'ombrage horaires du point (px, py) : pour chaque
- * (mois, heure) on positionne le soleil (jour représentatif = milieu du mois, heure
- * centrée h+0,5) ; heure masquée → part diffuse conservée, sinon 1. Nuit → 1 (la
- * production y est déjà nulle — on ne dérate pas ce qui n'existe pas). PUR.
+ * (mois, heure) le soleil est suivi sur le jour représentatif (milieu du mois) ;
+ * ACAL500 — la part masquée de l'heure (`partMasqueeDeLHeure`) perd son direct :
+ * facteur = 1 − part × (1 − diffus). Heure entièrement masquée → part diffuse, libre → 1.
+ * Nuit → 1 (la production y est déjà nulle — on ne dérate pas ce qui n'existe pas). PUR.
  */
 export function hourlyShadeFactors(
   latitudeDeg: number,
@@ -299,12 +369,10 @@ export function hourlyShadeFactors(
   for (let m = 0; m < 12; m++) {
     const row = new Array<number>(24).fill(1);
     if (obstructions.length) {
+      const diffus = Math.max(0, Math.min(1, diffuseFraction));
       for (let h = 0; h < 24; h++) {
-        const sun = sunDirection(latitudeDeg, MID_MONTH_DAY_OF_YEAR[m], h + 0.5);
-        if (sun.elevationDeg <= 0) continue;
-        if (isSunBlocked(px, py, obstructions, sun.elevationDeg, sun.azimuthDeg)) {
-          row[h] = Math.max(0, Math.min(1, diffuseFraction));
-        }
+        const part = partMasqueeDeLHeure(latitudeDeg, obstructions, px, py, MID_MONTH_DAY_OF_YEAR[m], h);
+        if (part > 0) row[h] = part >= 1 ? diffus : 1 - part * (1 - diffus);
       }
     }
     factors.push(row);
@@ -352,22 +420,26 @@ export function annualShadeFactor(prod: PerKwcProduction, factors: number[][] | 
  *  = part diffuse + réfléchie de sa tranche ({@link HORIZON_KEPT_BY_ELEVATION}, plancher la case) ;
  *  jour-type non PVGIS ⇒ perte du mois pesée sur la course du soleil (Meinel), étalée sur ses heures masquées. */
 function keptShareFactors(lat: number, factors: number[][], prod: PerKwcProduction): number[][] {
+  // ACAL500 — part masquée de l'heure, relue de son facteur (1 − part × (1 − diffus)) : une heure masquée
+  // en partie ne garde plus le plancher d'une heure entière ; seule sa part masquée descend au plancher.
+  const part = (f: number) => Math.min(1, Math.max(0, (1 - f) / (1 - DIFFUSE_FRACTION_WHEN_SHADED)));
   return factors.map((row, m) => {
     let [sky, skyKept] = [0, 0];
     const out = row.map((f, h) => {
       const elev = sunDirection(lat, MID_MONTH_DAY_OF_YEAR[m], h + 0.5).elevationDeg;
       if (elev <= 0) return f;
-      const kept = f < 1 ? Math.min(1, Math.max(0, f, HORIZON_KEPT_BY_ELEVATION.find(([d]) => elev < d)?.[1] ?? 0)) : 1;
+      const plancher = Math.min(1, Math.max(DIFFUSE_FRACTION_WHEN_SHADED, HORIZON_KEPT_BY_ELEVATION.find(([d]) => elev < d)?.[1] ?? 0));
+      const kept = f < 1 ? 1 - part(f) * (1 - plancher) : 1;
       const sinE = Math.sin(elev * DEG2RAD);
       const w = sinE * 0.7 ** ((1 / sinE) ** 0.678);
       [sky, skyKept] = [sky + w, skyKept + kept * w];
       return kept;
     });
     const day = prod.source === 'pvgis' ? null : prod.typicalDayByMonth[m];
-    const shaded = day ? out.reduce((s, k, h) => s + (k < 1 ? day[h] : 0), 0) : 0;
+    const shaded = day ? row.reduce((s, f, h) => s + part(f) * day[h], 0) : 0;
     if (!day || !(shaded > 0) || !(sky > 0)) return out;
     const lost = (1 - skyKept / sky) * day.reduce((s, v) => s + v, 0);
-    return out.map((k) => (k < 1 ? Math.max(0, 1 - lost / shaded) : k));
+    return out.map((k, h) => (row[h] < 1 ? Math.max(0, 1 - (part(row[h]) * lost) / shaded) : k));
   });
 }
 

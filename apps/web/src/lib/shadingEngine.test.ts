@@ -19,11 +19,12 @@ import {
   rowSelfShading,
   isRowSelfShadedAt,
   DIFFUSE_FRACTION_WHEN_SHADED,
+  MID_MONTH_DAY_OF_YEAR,
   type ShadeObstructionENU,
   type SolarAccessSummary,
 } from './shadingEngine';
 import { fallbackPerKwc } from './productionEngine';
-import { layoutProRows2, PANEL2_SHORT_M, PANEL2_TILT_DEG, WINTER_SOLSTICE_DAY } from './roofPro2';
+import { layoutProRows2, PANEL2_SHORT_M, PANEL2_TILT_DEG, WINTER_SOLSTICE_DAY, sunDirection } from './roofPro2';
 
 /** Rectangle ENU centré en (cx, cy), demi-largeur E-O `hw`, demi-longueur N-S `hl`. */
 function rect(cx: number, cy: number, hw: number, hl: number): [number, number][] {
@@ -125,7 +126,34 @@ describe('CAL94 — la matrice d’ombrage : rien sans obstruction, du rouge der
     const m = hourlyShadeFactors(LAT, [cheminee]);
     const masquees = m.flat().filter((f) => f < 1);
     expect(masquees.length).toBeGreaterThan(0);
-    expect(masquees.every((f) => f === DIFFUSE_FRACTION_WHEN_SHADED)).toBe(true);
+    // ACAL500 : une heure masquée en partie garde sa part de soleil ; jamais sous la part diffuse.
+    expect(masquees.every((f) => f >= DIFFUSE_FRACTION_WHEN_SHADED)).toBe(true);
+    expect(masquees.some((f) => f === DIFFUSE_FRACTION_WHEN_SHADED)).toBe(true);
+  });
+
+  it('ACAL500 — un poteau de 0,3 m perd ses minutes de midi en décembre, attendu tiré de la géométrie', () => {
+    // Poteau à 2 m au sud, 2 m au-dessus du module : sommet à 45°, au-dessus du soleil de midi.
+    const poteau: ShadeObstructionENU = { x: 0, y: -2, effHeightM: 2, halfWidthM: 0.15 };
+    const dec = hourlyShadeFactors(LAT, [poteau])[11];
+    const part = (f: number) => (1 - f) / (1 - DIFFUSE_FRACTION_WHEN_SHADED);
+    const minutesPerdues = (part(dec[11]) + part(dec[12])) * 60;
+    // Le poteau couvre 2·atan(0,15/2) d'azimut ; à midi l'azimut tourne de 15·cos δ / cos e_midi °/h.
+    const eMidi = sunDirection(LAT, MID_MONTH_DAY_OF_YEAR[11], 12).elevationDeg;
+    expect(eMidi).toBeLessThan(45);
+    const rad = Math.PI / 180;
+    const decl = LAT - (90 - eMidi);
+    const largeurDeg = (2 * Math.atan(0.15 / 2)) / rad;
+    const attendu = (60 * largeurDeg) / ((15 * Math.cos(decl * rad)) / Math.cos(eMidi * rad));
+    expect(attendu).toBeGreaterThan(20);
+    expect(Math.abs(minutesPerdues - attendu)).toBeLessThanOrEqual(10); // un instant de 5 min de chaque côté
+    expect(dec.filter((f, h) => f < 1 && h !== 11 && h !== 12)).toEqual([]);
+    expect(pointSolarAccess(LAT, [poteau], fallbackPerKwc(), 0, 0)).toBeLessThan(1);
+  });
+
+  it('ACAL500 — sans obstacle, rien ne bouge : matrice identité, accès exactement 1, aucun résumé', () => {
+    expect(hourlyShadeFactors(LAT, []).flat().every((f) => f === 1)).toBe(true);
+    expect(pointSolarAccess(LAT, [], fallbackPerKwc(), 0, 0)).toBe(1);
+    expect(solarAccessSummary(LAT, [], fallbackPerKwc(), [{ x: 0, y: 0 }])).toBeNull();
   });
 
   it('« derrière elle et seulement elles » : les modules au nord perdent, ceux à l’est non', () => {
@@ -430,8 +458,8 @@ describe('ACAL381 — ombrage proche : écart au moteur sous 2 points (jumeau d�
     // Mesuré 0,9204 contre 0,9198 : sous un demi-point. Part fixe 0,25 (× 0,905) ou cloche
     // sans étalement mensuel (× 0,863) ⇒ échec.
     expect(Math.abs(rapport - RAPPORT_MOTEUR)).toBeLessThan(0.005);
-    // La matrice ENREGISTRÉE (shading12x24, dératant le direct côté serveur) ne change pas.
-    expect(matrice.flat().every((f) => f === 1 || f === DIFFUSE_FRACTION_WHEN_SHADED)).toBe(true);
+    // La matrice ENREGISTRÉE (shading12x24) reste entre la part diffuse et 1 (ACAL500 : heures partielles).
+    expect(matrice.flat().every((f) => f >= DIFFUSE_FRACTION_WHEN_SHADED && f <= 1)).toBe(true);
   });
 
   it('une matrice nulle ou sans ombre rend 1', () => {
