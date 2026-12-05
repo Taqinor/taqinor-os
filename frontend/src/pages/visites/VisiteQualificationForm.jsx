@@ -12,7 +12,9 @@
 // Lecture seule (visite `validée`) : rendu en résumé texte, jamais les chips
 // interactives — mêmes libellés que `visiteHelpers.labelQualification`.
 import { useState } from 'react'
-import { enregistrerQualification } from '../../features/visites/visitesOffline'
+import {
+  enregistrerQualification, lireBrouillon, ecrireBrouillon, effacerBrouillon,
+} from '../../features/visites/visitesOffline'
 import { Button, Card, Input, Label, Textarea } from '../../ui'
 import { toast } from '../../ui/confirm'
 import { cn } from '../../lib/cn'
@@ -95,7 +97,23 @@ function QualificationResume({ qualification }) {
 }
 
 export default function VisiteQualificationForm({ visiteId, qualification, lectureSeule, onSaved }) {
-  const [form, setForm] = useState(() => toForm(qualification))
+  // AVIS70 — la qualification en cours de saisie survit à la fermeture de
+  // l'appli : brouillon local (JSON du formulaire) à chaque changement.
+  const cleBrouillon = `qualification:${visiteId}`
+  const [form, setFormEtat] = useState(() => {
+    const base = toForm(qualification)
+    try {
+      const brouillon = JSON.parse(lireBrouillon(cleBrouillon) ?? 'null')
+      return brouillon && typeof brouillon === 'object' ? { ...base, ...brouillon } : base
+    } catch {
+      return base
+    }
+  })
+  const setForm = (maj) => setFormEtat((prev) => {
+    const suivant = typeof maj === 'function' ? maj(prev) : maj
+    ecrireBrouillon(cleBrouillon, JSON.stringify(suivant))
+    return suivant
+  })
   const [erreurs, setErreurs] = useState({})
   const [saving, setSaving] = useState(false)
 
@@ -140,6 +158,7 @@ export default function VisiteQualificationForm({ visiteId, qualification, lectu
       // AVIS20 — même POST, via le branchement hors ligne : sans réseau la
       // qualification part en file et l'écran le DIT.
       const res = await enregistrerQualification(visiteId, payload)
+      effacerBrouillon(cleBrouillon) // envoyée ou en file (IndexedDB)
       if (res.queued) {
         onSaved?.(null, { queued: true, clientOpId: res.clientOpId })
         toast.success('Qualification enregistrée sur l’appareil — elle partira au retour du réseau.')
