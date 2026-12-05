@@ -230,6 +230,20 @@ describe('CALX128 — chaque geste est annoncé, chaque refus NOMME sa raison', 
     expect(preventDefault).not.toHaveBeenCalled();
   });
 
+  it('ACAL1728 : Entrée sur un bouton focalisé n’est pas interceptée (le clic natif passe)', () => {
+    document.body.innerHTML = '<button id="aide">?</button><canvas id="c"></canvas>';
+    const geste = vi.fn(() => ({ ok: true as const, texte: 'ok' }));
+    const preventDefault = vi.fn();
+    const clavier = createClavier({ mode: () => 'trace', gestes: () => ({ poser: geste }) });
+    const bouton = document.getElementById('aide');
+    expect(clavier.frappe({ key: 'Enter', target: bouton, preventDefault })).toBeNull();
+    expect(preventDefault).not.toHaveBeenCalled();
+    expect(geste).not.toHaveBeenCalled();
+    // hors contrôle activable, Entrée pose toujours
+    clavier.frappe({ key: 'Enter', target: document.getElementById('c'), preventDefault });
+    expect(geste).toHaveBeenCalledTimes(1);
+  });
+
   it('une frappe du plan appelle son geste UNE fois et neutralise l’événement', () => {
     document.body.innerHTML = '';
     const geste = vi.fn(() => ({ ok: true as const, texte: 'Coin 1 placé.' }));
