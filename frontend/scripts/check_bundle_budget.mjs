@@ -456,7 +456,11 @@ const MODULEPRELOAD_ALLOWLIST = new Set([
 // du module est un chunk lazy, jamais préchargé sur /login).
 // 04/12/2026 (lot 11, D-ACAL-177) : 865 -> 630. Les panneaux de l'atelier de calepinage passent par un seul
 // module (`atelier/panneauxAtelier.js`) au lieu d'un `import()` chacun : 710 -> 617 chunks mesurés en local.
-export const MAX_CHUNK_COUNT = 630
+// 05/12/2026 (AVIS50, L5 visites vague 2) : 631 mesurés sur le runner (run 47537830319, main à 630 + le composant
+// partagé `pages/visites/StatutVisite.jsx`, importé par Ma journée et la liste : un morceau de 0,3 Ko au lieu d'une
+// copie que la garde des duplicata ACAL345 refuse). Même classe #85 (un module partagé entre deux routes lazy) :
+// 630 -> 635 (mesure arrondie aux 5).
+export const MAX_CHUNK_COUNT = 635
 
 // Extrait les `<link rel="modulepreload" href="...">` de `dist/index.html` et
 // signale tout vendor lourd nommé qui s'y trouve (hors allowlist). Silencieux
