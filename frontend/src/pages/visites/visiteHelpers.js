@@ -796,7 +796,11 @@ export function valeurVersPayload(champ, v) {
 
 export function payloadDepuisForm(schema, form) {
   const out = {}
-  for (const champ of schema) out[champ.key] = valeurVersPayload(champ, form?.[champ.key])
+  for (const champ of schema) {
+    // AVIS328 (T2) — un champ masqué (`masqueSi`) n'est pas envoyé du tout.
+    if (champ.masqueSi && form?.[champ.masqueSi[0]] === champ.masqueSi[1]) continue
+    out[champ.key] = valeurVersPayload(champ, form?.[champ.key])
+  }
   return out
 }
 
