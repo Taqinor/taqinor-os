@@ -7330,7 +7330,7 @@ decisions:
     reponse: recomposer_avec_seulement
     date: "2026-12-05"
     source: "fondateur, 05/12/2026, lot de décisions de l'audit PF16 (question interactive, option recommandée)"
-    taches: []
+    taches: [ADNV1]
   - id: D-ADNV-2
     question: "Devis résidentiel automatique : kWh mensuel déclaré sur le lead et facture d'été différente ?"
     options:
@@ -7343,7 +7343,7 @@ decisions:
     reponse: garder_et_dire
     date: "2026-12-05"
     source: "fondateur, 05/12/2026, lot de décisions de l'audit PF16 (question interactive, option recommandée)"
-    taches: []
+    taches: [ADNV4]
   - id: D-ADNV-3
     question: "Copilote : « accepter le devis » et « convertir en bon de commande » s'exécutent sans carte ; accepter crée l'acompte, le chantier et réserve le stock. Que faire ? (consigne aussi D-COP-5 du 21/11 : sans carte seulement ce qui ne touche ni argent, ni client, ni suppression, ni stock)"
     options:
@@ -7356,7 +7356,7 @@ decisions:
     reponse: carte_accepter
     date: "2026-12-05"
     source: "fondateur, 05/12/2026, lot de décisions de l'audit PF16 (question interactive, option recommandée)"
-    taches: []
+    taches: [ADNV38]
   - id: D-ADNV-4
     question: "Copilote : produit ajouté à un devis à deux options sans nommer l'option ?"
     options:
@@ -7367,7 +7367,7 @@ decisions:
     reponse: bonne_option_et_dire
     date: "2026-12-05"
     source: "fondateur, 05/12/2026, lot de décisions de l'audit PF16 (question interactive, option recommandée)"
-    taches: []
+    taches: [ADNV31]
   - id: D-ADNV-5
     question: "Règle du 04/12 (capacité NOMINALE de la batterie côté client) : couvre-t-elle le PDF C&I (texte de l'option avec, départ à une batterie, page finance à deux options) qui imprime aujourd'hui les kWh UTILES ?"
     options:
@@ -7380,4 +7380,4 @@ decisions:
     reponse: nominal_partout
     date: "2026-12-05"
     source: "fondateur, 05/12/2026, audit PF16 (question interactive, option recommandée)"
-    taches: []
+    taches: [ADNV30, ADNV32, ADNV39]

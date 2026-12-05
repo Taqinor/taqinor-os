@@ -1156,4 +1156,10 @@ unites:
     I: 5
     score: 25
     niveau: L2
-    statut: à auditer
+    statut: audité
+    groupe: ADNV
+    plan: docs/plans/PLAN_AUDIT_DEVIS.md
+    plans_alimentes: [docs/plans/PLAN_AUDIT_DEVIS.md, docs/plans/PLAN_AUDIT_ANALYSE.md, docs/plans/PLAN_AUDIT_MOTEUR.md, docs/plans/PLAN_AUDIT_GENERATEUR.md, docs/plans/PLAN_AUDIT_LEAD.md, docs/plans/PLAN_AUDIT_DEPLOY.md]
+    date: 2026-12-05
+    dossier: docs/audits/2026-12-05-parcours-PF16.md
+    notes: "Audit de PARCOURS (L2, 05/12/2026, base 5fa95db) : devis modifiés depuis le 11/11 (calepinage et ventes/conception exclus) ; quatre lectures (règles de calcul et C&I, création et composition, assistant et droits, modifiabilité et écrans), deux vérificateurs frais et une critique de complétude (16 sondes hôtes jouées) ; aucun S1, 3 S2 (« Batteries au départ » remplace toutes les lignes au prix catalogue, batterie posée dans l'option sans batterie par l'assistant, acceptation sans carte par le Copilote), le reste S3 ; deux candidats déjà en cours (coupures retirées par D-ACAL-194), un réfuté. Prod lue le 05/12 en lecture seule : 101 devis depuis le 11/11 (56 envoyés), 1 société. D-ADNV-1..5 répondues par le fondateur le 05/12. Tâches ADNV1-6, 30-42 (19)."
