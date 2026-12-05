@@ -217,7 +217,7 @@ describe('ToitureDesign — mode calepinage (CAL37)', () => {
     expect(toastInfo).not.toHaveBeenCalledWith('Aucun changement')
 
     fireEvent.pointerDown(document.body) // le bouton n'existe qu'après un vrai changement
-    serializeLayout.mockReturnValue({ ...LAYOUT, result: { panels: 9 } })
+    serializeLayout.mockReturnValue({ ...LAYOUT, zones: [{ id: 'z1', neededAuto: false, neededPanels: 9 }] })
     await userEvent.click(await screen.findByRole('button', { name: /Enregistrer le calepinage/ }, { timeout: 5000 }))
     await waitFor(() => expect(toastInfo).toHaveBeenCalledWith('Aucun changement'))
   })
@@ -302,7 +302,7 @@ describe('ToitureDesign — mode calepinage (CAL37)', () => {
     calepinageApi.calepinages.enregistrerLayoutCalepinageConditionnel
       .mockRejectedValue({ code: 'ECONNABORTED', message: 'timeout of 20000ms exceeded' })
     calepinageApi.calepinages.layout.mockResolvedValue({
-      data: { empreinte_document: 'd'.repeat(64), roof_layout: { ...LAYOUT, result: { panels: 99 } } },
+      data: { empreinte_document: 'd'.repeat(64), roof_layout: { ...LAYOUT, zones: [{ id: 'z1', neededAuto: false, neededPanels: 99 }] } },
     })
 
     rendreCalepinage(CTX.calepinage.id)
@@ -375,7 +375,7 @@ describe('ToitureDesign — mode calepinage (CAL37)', () => {
     // Coque (22/11) : scène propre après l'écriture ⇒ « Enregistré à HH:MM » seul ; une retouche
     // ramène le bouton (le bandeau n'enregistre jamais tout seul).
     await screen.findByText(/Enregistré à \d{2}:\d{2}/)
-    serializeLayout.mockReturnValue({ ...LAYOUT, result: { panels: 9 } })
+    serializeLayout.mockReturnValue({ ...LAYOUT, zones: [{ id: 'z1', neededAuto: false, neededPanels: 9 }] })
     const rebouton = await screen.findByRole('button', { name: /Enregistrer le calepinage/ }, { timeout: 5000 })
     await waitFor(() => expect(rebouton).not.toBeDisabled())
     await userEvent.click(rebouton)
@@ -741,7 +741,7 @@ describe('ToitureDesign — mode calepinage (CAL37)', () => {
 
       // ACAL1661 — une VRAIE retouche suit un geste de l'utilisateur ; sans geste, l'outil qui se règle seul n'est pas une modification
       fireEvent.pointerDown(document.body)
-      serializeLayout.mockReturnValue({ ...LAYOUT, result: { panels: 9 } })
+      serializeLayout.mockReturnValue({ ...LAYOUT, zones: [{ id: 'z1', neededAuto: false, neededPanels: 9 }] })
       await waitFor(() => expect(screen.getByTestId('cal-etat-enregistrement'))
         .toHaveTextContent('Modifications non enregistrées'), { timeout: 5000 })
 
@@ -779,7 +779,7 @@ describe('ToitureDesign — mode calepinage (CAL37)', () => {
       rendreCalepinage(CTX.calepinage.id)
       await waitFor(() => expect(screen.getByTestId('cal-etat-enregistrement')).toHaveTextContent('Enregistré à 16:10'))
       fireEvent.pointerDown(document.body) // le bouton n'existe qu'après un vrai changement
-      serializeLayout.mockReturnValue({ ...LAYOUT, result: { panels: 9 } })
+      serializeLayout.mockReturnValue({ ...LAYOUT, zones: [{ id: 'z1', neededAuto: false, neededPanels: 9 }] })
       await userEvent.click(await screen.findByRole('button', { name: /Enregistrer le calepinage/ }, { timeout: 5000 }))
       await waitFor(() => expect(calepinageApi.calepinages.get.mock.calls.length).toBeGreaterThan(1))
       await waitFor(() => expect(screen.getByTestId('cal-etat-enregistrement')).toHaveTextContent('Enregistré à 16:10'))
@@ -1265,7 +1265,7 @@ describe('ACAL945 — enregistrer hors ligne sans mentir', () => {
   // Le bouton n'existe qu'après un vrai changement de scène (D-ACAL-180) : un geste, un document différent, puis « Enregistrer ».
   const modifierPuisEnregistrer = async () => {
     await waitFor(() => expect(serializeLayout).toHaveBeenCalled())
-    fireEvent.pointerDown(document.body); serializeLayout.mockReturnValue({ ...LAYOUT, result: { panels: 9 } })
+    fireEvent.pointerDown(document.body); serializeLayout.mockReturnValue({ ...LAYOUT, zones: [{ id: 'z1', neededAuto: false, neededPanels: 9 }] })
     await userEvent.click(await screen.findByRole('button', { name: /Enregistrer le calepinage/ }, { timeout: 5000 }))
   }
 
@@ -1485,7 +1485,7 @@ describe('Coque — l’atelier plein écran (maquette Main)', () => {
       .toHaveTextContent(/^Enregistré à \d{2}:\d{2}$/))
     expect(within(barre).queryByRole('button')).toBeNull() // décision du fondateur (05/12/2026)
     fireEvent.pointerDown(document.body) // ACAL1661 — le geste de l'utilisateur précède sa retouche
-    serializeLayout.mockReturnValue({ ...LAYOUT, result: { panels: 9 } })
+    serializeLayout.mockReturnValue({ ...LAYOUT, zones: [{ id: 'z1', neededAuto: false, neededPanels: 9 }] })
     await waitFor(() => expect(within(barre).getByRole('button', { name: 'Enregistrer le calepinage' })).toBeVisible(), { timeout: 5000 })
   })
 
@@ -1548,7 +1548,7 @@ describe('Coque — l’atelier plein écran (maquette Main)', () => {
     expect(within(barre).getByTestId('cal-etat-enregistrement')).toHaveTextContent(/^Enregistré/)
     expect(calepinageApi.calepinages.envoyerBrouillon).not.toHaveBeenCalled()
     // Témoin : une VRAIE modification du document, elle, se voit toujours.
-    serializeLayout.mockReturnValue({ ...LAYOUT, scene: { sunDay: 172, sunHour: 15 }, result: { panels: 9 } })
+    serializeLayout.mockReturnValue({ ...LAYOUT, scene: { sunDay: 172, sunHour: 15 }, zones: [{ id: 'z1', neededAuto: false, neededPanels: 9 }] })
     await waitFor(() => expect(within(barre).getByTestId('cal-etat-enregistrement'))
       .toHaveTextContent('Modifications non enregistrées'), { timeout: 5000 })
   }, 20000)

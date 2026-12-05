@@ -61,13 +61,14 @@ function SlotTile({ visiteId, slot, onChanged, ouvert, setOuvert, suivant, onSui
   const [envois, setEnvois] = useState([])
   const compteur = useRef(0)
   const { confirmDelete } = useConfirmDialog()
-  // AVIS24 — calque « avant » : dernière photo servie de l'emplacement, et
-  // seulement quand la caméra en direct existe sur l'appareil.
+  // AVIS24 / AVIS61 — calque « avant » : la photo du MÊME emplacement à la visite
+  // précédente du lead (servie par l'agrégat), et seulement quand la caméra
+  // en direct existe sur l'appareil. Aucune visite précédente ⇒ aucun calque.
   const [calqueVisible, setCalqueVisible] = useState(true)
-  const derniere = slot.photos.length ? slot.photos[slot.photos.length - 1] : null
+  const precedente = slot.photo_precedente ?? null
   const cameraDirecte = typeof navigator !== 'undefined'
     && typeof navigator.mediaDevices?.getUserMedia === 'function'
-  const calque = derniere?.url && cameraDirecte ? derniere : null
+  const calque = precedente?.url && cameraDirecte ? precedente : null
 
   const majEnvoi = (cle, patch) => setEnvois((liste) => liste.map(
     (e) => (e.cle === cle ? { ...e, ...patch } : e)))
@@ -183,12 +184,12 @@ function SlotTile({ visiteId, slot, onChanged, ouvert, setOuvert, suivant, onSui
 
       {ouvert ? (
         <div className="mt-2">
-          {/* AVIS24 — photo avant / après : la DERNIÈRE photo de l'emplacement
-              en calque transparent au-dessus du flux caméra (même cadrage).
-              L'agrégat ne sert pas les photos d'une visite précédente du lead :
-              on n'en invente aucune, on prend celle de l'emplacement. Calque
-              seulement avec la caméra en direct (le repli fichier n'a pas de
-              flux à recouvrir), jamais cliquable, masquable. */}
+          {/* AVIS24 / AVIS61 — photo avant / après : la photo du même emplacement à la
+              visite PRÉCÉDENTE du lead (`slot.photo_precedente`) en calque
+              transparent au-dessus du flux caméra (même cadrage) ; jamais une
+              photo de la visite en cours. Calque seulement avec la caméra en
+              direct (le repli fichier n'a pas de flux à recouvrir), jamais
+              cliquable, masquable. */}
           <div className="relative">
             <CameraCapture
               multiple

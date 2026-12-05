@@ -468,6 +468,16 @@
   }
 }
 
+/* ACAL423 — la même barre au téléphone (390 px : « Annuler » sortait à x 411-485) : mêmes bornes gauche / droite et retour à la
+   ligne que ci-dessus ; la position verticale du téléphone ne change pas. Boutons de 44 px de haut (base), jamais coupés. */
+@media (max-width: 639px) {
+  .cal-coque .cel-barre { left: 16px; right: 16px; transform: none; }
+  .cal-coque .cel-barre-message { max-width: 100%; }
+  .cal-coque .cel-barre-outils {
+    height: auto; min-height: 56px; max-width: 100%; padding: 6px; flex-wrap: wrap; justify-content: center; row-gap: 2px;
+  }
+}
+
 /* ACAL1835 — tablette ÉTROITE (portrait 820 × 1 180 : zone libre de 344 px) : les chiffres prennent la largeur de la
    zone (« De la consommation » sous le pli, comme au téléphone), la pile de zoom passe dessous ; la légende se pose
    au-dessus du lecteur du soleil, qui tient la largeur de la zone (curseur élastique). Rien ne passe sous le panneau. */

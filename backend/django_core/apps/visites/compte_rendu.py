@@ -63,6 +63,31 @@ def _e(valeur):
     return escape(str(valeur if valeur is not None else ''))
 
 
+#: AVIS60 (D-VIS-4) — un montant tapé dans un champ LIBRE (remarque de
+#: mesure, nom, adresse) : un nombre accolé à une devise, dans les deux sens
+#: (« 45 000 DH », « 1.200,50 MAD », « 300€ », « € 300 », « MAD 9000 »).
+_DEVISE = r'(?:DHS?|MAD|dirhams?|EUR|euros?)\b|€'
+# ``\s`` (motif str) couvre déjà les espaces insécables U+00A0 / U+202F.
+_NOMBRE = r"\d(?:[\d\s.,']*\d)?"
+_MONTANT = re.compile(
+    rf'(?:{_NOMBRE}\s*(?:{_DEVISE}))|(?:(?:{_DEVISE})\s*{_NOMBRE})',
+    re.IGNORECASE)
+MONTANT_RETIRE = '(montant retiré)'
+
+
+def _sans_montant(texte):
+    """Le texte libre sans aucun montant : le compte rendu part au client et
+    ne porte AUCUN prix (D-VIS-4), quel que soit ce que le terrain a tapé."""
+    if texte is None:
+        return ''
+    return _MONTANT.sub(MONTANT_RETIRE, str(texte))
+
+
+def _libre(valeur):
+    """Un texte saisi (jamais un libellé du gabarit), échappé et sans montant."""
+    return _e(_sans_montant(valeur))
+
+
 def _data_uri(octets, mime):
     return f'data:{mime};base64,' + base64.b64encode(octets).decode('ascii')
 
@@ -143,8 +168,8 @@ def _valeur_mesure(declaration, valeur):
         return ', '.join(f'{_e(k)} : {_valeur_mesure(None, v)}'
                          for k, v in valeur.items())
     if declaration and declaration.get('nature') == checklist.CHOIX:
-        return _e(str(valeur).replace('_', ' '))
-    return _e(valeur)
+        return _libre(str(valeur).replace('_', ' '))
+    return _libre(valeur)
 
 
 def _section_mesures(visite, mesures):
@@ -225,8 +250,8 @@ def html_compte_rendu(visite):
     infos = [('Client', client.get('lead_nom')), ('Adresse', adresse),
              ('Date et créneau', _creneau(agregat)),
              ('Technicien', technicien)]
-    tableau = ''.join(f'<tr><td class="k">{_e(k)}</td><td>{_e(v or "—")}</td>'
-                      '</tr>' for k, v in infos)
+    tableau = ''.join(f'<tr><td class="k">{_e(k)}</td>'
+                      f'<td>{_libre(v or "—")}</td></tr>' for k, v in infos)
     signature = ''
     if agregat.get('signature'):
         image = _image(visite.signature_client_key)
@@ -235,7 +260,7 @@ def html_compte_rendu(visite):
         signature = (
             '<h2>Signature du client</h2><div class="signature">'
             + (f'<img src="{image}" alt="Signature">' if image else '')
-            + f'<p>{_e(visite.signature_nom)} — le {_e(signee)}</p></div>')
+            + f'<p>{_libre(visite.signature_nom)} — le {_e(signee)}</p></div>')
     return (
         '<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">'
         f'<title>Compte rendu de visite {visite.pk}</title>'

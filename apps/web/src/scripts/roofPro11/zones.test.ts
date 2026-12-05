@@ -13,7 +13,7 @@ import { motifPanExistant } from './panExistant'; // ACAL574
 import { ctxDeBase, panDeTest, ptM, rectRing } from './harnaisAtelier'; // ACAL574, ACAL1328
 import { fileURLToPath } from 'node:url';
 import { CHEMINS_TOURNES, CLES_REFUSEES, pivoterSite } from './siteRotation'; // ACAL514
-import { motifPanVerrouille } from './panVerrouille'; // ACAL520
+import { motifPanVerrouille, refuserGestePente } from './panVerrouille'; // ACAL520, ACAL574
 import { boutonReporterReglages } from './zones'; // ACAL554
 import {
   EXCLUSION_NATURES,
@@ -904,11 +904,22 @@ describe('ACAL514 — pivoterSite', () => {
 
 describe('ACAL520 — motifPanVerrouille', () => {
   it('pan verrouillé ⇒ motif nommant le pan (par son rang, ACAL1430) ; sinon null', () => {
-    expect(motifPanVerrouille({ verrouille: true, label: 'Pan 1' })).toBe('Zone 1 verrouillé — déverrouillez-le d’abord.');
+    expect(motifPanVerrouille({ verrouille: true, label: 'Pan 1' })).toBe('Zone 1 verrouillée — déverrouillez-la d’abord.');
     expect(motifPanVerrouille({ verrouille: true, label: '' }, 1)).toContain('verrouillé');
     expect(motifPanVerrouille({ verrouille: false, label: 'Pan 1' })).toBeNull();
     expect(motifPanVerrouille({ label: 'Pan 1' })).toBeNull();
     expect(motifPanVerrouille(undefined)).toBeNull();
+  });
+  // ACAL574 — inclinaison et azimut : même refus nommé, valeur du curseur remise, rien d'écrit.
+  it('refuserGestePente : pan verrouillé ⇒ dit le motif, remet le curseur, rend true ; sinon false et muet', () => {
+    const dire = vi.fn(); const remettre = vi.fn();
+    expect(refuserGestePente({ verrouille: true, label: 'Pan 1' }, 0, dire, remettre)).toBe(true);
+    expect(dire).toHaveBeenCalledWith(motifPanVerrouille({ verrouille: true, label: 'Pan 1' }, 0));
+    expect(remettre).toHaveBeenCalledTimes(1);
+    dire.mockClear(); remettre.mockClear();
+    expect(refuserGestePente({ label: 'Pan 1' }, 0, dire, remettre)).toBe(false);
+    expect(refuserGestePente(undefined, 0, dire, remettre)).toBe(false);
+    expect(dire).not.toHaveBeenCalled(); expect(remettre).not.toHaveBeenCalled();
   });
 });
 
@@ -993,7 +1004,7 @@ describe('ACAL1430 — après découpe en 2 pans : même nom partout', () => {
       const ligne = document.querySelector('[data-area-row="area-2"]')!;
       expect(ligne.querySelector('span')?.textContent).toBe('Zone 1');
       expect(ligne.querySelector('[data-area-lock]')?.getAttribute('aria-label')).toBe('Verrouiller Zone 1');
-      expect(motifPanVerrouille(areas[0], 0)).toBe('Zone 1 verrouillé — déverrouillez-le d’abord.');
+      expect(motifPanVerrouille(areas[0], 0)).toBe('Zone 1 verrouillée — déverrouillez-la d’abord.');
       expect(document.querySelector('[data-pan-stat="area-2"] td')?.textContent?.trim()).toBe('Zone 1');
       expect(serializeLayout(ctx).zones.map((z) => z.label)).toEqual(['Zone 1', 'Zone 2']); // le document suit l'ordre
     } finally { g.document = avant; }
@@ -1024,6 +1035,22 @@ describe('ACAL1431 — pan existant : étiquette dans la liste et le tableau', (
     const r = await rendre(2019);
     for (const texte of [r.liste, r.parPan, r.site]) expect(texte).toContain('· Existant 2019');
     expect(r.autre).not.toContain('Existant');
+  });
+  it('tri par ensoleillement, pan non posé : « non calculé » n’est dit qu’une fois dans la ligne', () => {
+    const areas = [panDeTest('area-1', { vertices: [...rectRing(12, 9)] }), panDeTest('area-2', { vertices: [...rectRing(6, 5)] })];
+    const g = globalThis as unknown as { document?: Document };
+    const avant = g.document;
+    g.document = new JSDOM('<!doctype html><body><div id="rp9-areas"><ul id="liste"></ul></div></body>').window.document;
+    try {
+      const ctx = { ...ctxDeBase(areas, 'area-1'), activeArea: () => areas[0], closed: true,
+        dom: { areasWindowEl: document.getElementById('rp9-areas'), areasListEl: document.getElementById('liste') } } as unknown as Ctx;
+      const zones = createZones(ctx, { setStatus: vi.fn() });
+      zones.renderAreasPanel();
+      (document.getElementById('rp9-areas-tri') as HTMLButtonElement).click();
+      const ligne = document.querySelector('[data-area-row="area-2"]')?.textContent ?? '';
+      expect(ligne).toContain('non calculé');
+      expect(ligne.split('non calculé').length - 1).toBe(1);
+    } finally { g.document = avant; }
   });
   it('année non saisie : dite comme telle', async () => {
     expect((await rendre(null)).liste).toContain('· Existant (année non saisie)');
