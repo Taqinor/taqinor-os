@@ -55,7 +55,7 @@ describe('PlanifierVisitePage — AVIS28 (créneau et conflits)', () => {
     get.mockResolvedValue({ data: [] })
     rendre()
     const duree = screen.getByLabelText('Durée (minutes)')
-    expect(duree).toHaveValue(null)
+    expect(duree).toHaveValue(60) // AVIS333 : pré-remplie dès le montage (type par défaut)
     const type = screen.getByLabelText('Type de visite')
     fireEvent.change(type, { target: { value: 'ci' } })
     expect(duree).toHaveValue(120)
@@ -81,13 +81,25 @@ describe('PlanifierVisitePage — AVIS28 (créneau et conflits)', () => {
     expect(await screen.findByText('Fiche visite ouverte')).toBeInTheDocument()
   })
 
-  it('sans type ni durée saisis, aucune durée n’est envoyée (le serveur applique son défaut)', async () => {
+  it('AVIS333 : libellé « Technicien », types nommés, colonne bornée, bouton à la taille de son libellé', async () => {
+    get.mockResolvedValue({ data: [] })
+    rendre()
+    expect(document.querySelector('label[for="visite-commercial"]')).toHaveTextContent('Technicien')
+    expect(screen.queryByText('Assigner à')).not.toBeInTheDocument()
+    expect(screen.getByRole('option', { name: 'Résidentiel · toiture' })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: 'Agricole · pompage' })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: 'Commercial · site professionnel' })).toBeInTheDocument()
+    expect(screen.getByTestId('planifier-colonne').className).toContain('max-w-[640px]')
+    expect(screen.getByRole('button', { name: 'Planifier la visite' }).className).not.toContain('w-full')
+  })
+
+  it('sans durée saisie, la durée par défaut du type par défaut est envoyée', async () => {
     post.mockResolvedValue({ data: { id: 55 } })
     await choisirClient()
     fireEvent.change(screen.getByLabelText('Heure de début'), { target: { value: '08:00' } })
     fireEvent.click(screen.getByRole('button', { name: 'Planifier la visite' }))
     await waitFor(() => expect(post).toHaveBeenCalled())
-    expect(post.mock.calls[0][1]).not.toHaveProperty('duree_minutes')
+    expect(post.mock.calls[0][1]).toHaveProperty('duree_minutes', 60)
   })
 
   it('affiche les conflits renvoyés en texte, la visite est créée et s’ouvre sur demande', async () => {

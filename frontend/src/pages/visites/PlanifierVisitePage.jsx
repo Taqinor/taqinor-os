@@ -31,9 +31,9 @@ const DELAI_FRAPPE_MS = 300
 // gabarit réel de la visite reste décidé par le serveur d'après le lead.
 const DUREE_PAR_GABARIT = { toiture: 60, point_eau: 90, ci: 120 }
 const TYPES_VISITE = [
-  { value: 'toiture', label: 'Toiture' },
-  { value: 'point_eau', label: 'Point d’eau' },
-  { value: 'ci', label: 'Site professionnel' },
+  { value: 'toiture', label: 'Résidentiel · toiture' },
+  { value: 'point_eau', label: 'Agricole · pompage' },
+  { value: 'ci', label: 'Commercial · site professionnel' },
 ]
 // « 2026-12-10T09:30:00+01:00 » -> « 09:30 » ; une valeur sans heure est rendue telle quelle.
 const heureDe = (iso) => (String(iso).includes('T') ? String(iso).slice(11, 16) : String(iso))
@@ -46,7 +46,7 @@ export default function PlanifierVisitePage() {
   const [lead, setLead] = useState(null)
   const [datePrevue, setDatePrevue] = useState('')
   const [heureDebut, setHeureDebut] = useState('')
-  const [gabarit, setGabarit] = useState('')
+  const [gabarit, setGabarit] = useState('toiture')
   // null = non touchée : la durée affichée suit alors le type choisi.
   const [dureeSaisie, setDureeSaisie] = useState(null)
   const [conflits, setConflits] = useState([])
@@ -91,7 +91,7 @@ export default function PlanifierVisitePage() {
 
   useEffect(() => () => abort.current?.abort(), [])
 
-  const duree = dureeSaisie ?? (gabarit ? String(DUREE_PAR_GABARIT[gabarit]) : '')
+  const duree = dureeSaisie ?? String(DUREE_PAR_GABARIT[gabarit] ?? 60)
 
   const peutCreer = useMemo(() => Boolean(lead) && !creation, [lead, creation])
   // Dérivés (jamais un setState d'effet) : sous le seuil, ou une fois le
@@ -138,7 +138,7 @@ export default function PlanifierVisitePage() {
   }
 
   return (
-    <div className="page max-w-[640px]">
+    <div className="page mx-auto max-w-[640px]" data-testid="planifier-colonne">
       <PageHeader
         title="Planifier une visite"
         subtitle="Chercher le client, assigner, dater — sans ouvrir le CRM"
@@ -227,7 +227,6 @@ export default function PlanifierVisitePage() {
               value={gabarit}
               onChange={(e) => setGabarit(e.target.value)}
             >
-              <option value="">Selon le client</option>
               {TYPES_VISITE.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
             </select>
           </div>
@@ -254,15 +253,15 @@ export default function PlanifierVisitePage() {
         </div>
 
         <div>
-          <Label htmlFor="visite-commercial">Assigner à</Label>
+          <Label htmlFor="visite-commercial">Technicien</Label>
           <Select value={commercial} onValueChange={setCommercial}>
             <SelectTrigger id="visite-commercial">
-              <SelectValue placeholder="Commercial terrain" />
+              <SelectValue placeholder="Technicien" />
             </SelectTrigger>
             <SelectContent>
               {membres.map((m) => (
                 <SelectItem key={m.id} value={String(m.id)}>
-                  {m.nom_affiche || m.full_name || m.first_name || m.username || `Utilisateur ${m.id}`}
+                  {m.nom_affiche || m.full_name || [m.first_name, m.last_name].filter(Boolean).join(' ') || m.username || `Utilisateur ${m.id}`}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -276,7 +275,7 @@ export default function PlanifierVisitePage() {
           <div role="status" className="rounded-md border border-border p-3 text-sm" data-testid="visite-conflits">
             <p className="font-medium">Visite planifiée, mais le créneau chevauche :</p>
             <ul className="mt-1 list-disc pl-5 text-xs">
-              {conflits.map((c) => (
+              {[...new Map(conflits.map((c) => [c.id, c])).values()].map((c) => (
                 <li key={c.id}>{c.lead_nom} ({heureDe(c.debut)}–{heureDe(c.fin)})</li>
               ))}
             </ul>
@@ -286,7 +285,7 @@ export default function PlanifierVisitePage() {
           </div>
         )}
 
-        <Button type="button" className="min-h-14 w-full" disabled={!peutCreer || creee != null} onClick={planifier}>
+        <Button type="button" className="min-h-12 w-fit" disabled={!peutCreer || creee != null} onClick={planifier}>
           Planifier la visite
         </Button>
       </Card>
