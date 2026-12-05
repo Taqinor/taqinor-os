@@ -407,6 +407,23 @@ describe('Raccordement (ACAL874) — le « ? » des grandeurs électriques', () 
   })
 })
 
+describe('Raccordement — le « ? » de la marge lit la limite enregistrée', () => {
+  it('la phrase de la marge cite la limite saisie, jamais « valeur non publiée » ni « sans limite »', async () => {
+    const { readFileSync } = await import('node:fs')
+    const { join } = await import('node:path')
+    const { fichierContrat } = await import('../../../test/fixtures/contractSamples')
+    const { remplirPhrase } = await import('../commun/useExplications')
+    const registre = JSON.parse(readFileSync(
+      join(fichierContrat('calepinage', 'x'), '..', '..', 'data', 'explications.json'), 'utf8')).entrees
+    const entree = registre.find((e) => e.cle === 'electrique.marge_limite')
+    const phrase = remplirPhrase(entree, CONTRAT.exemple)
+    expect(CONTRAT.exemple.saisie.limite_elevation_pct).toBe(3)
+    expect(phrase).toContain('(3 %)')
+    expect(phrase).not.toContain('valeur non publiée')
+    expect(entree.geste).not.toMatch(/^Sans limite saisie/)
+  })
+})
+
 describe('Raccordement — limites du distributeur (ACAL830)', () => {
   it('16 A, une plage 16-18 h, soutirage 6 kW : corps posté, kW converti rendu, refus sous le champ', async () => {
     servir(CONTRAT.exemple_vide)

@@ -761,6 +761,17 @@ describe('BarreRaccordement (ACAL1536) — dire pourquoi rien n’est raccordé'
     expect(alerte).not.toHaveTextContent('borne de fiche')
   })
 
+  it('Lot 20 — l’alerte de boucle de l’évaluation (onglet Verdict) figure aussi dans la liste du geste', async () => {
+    calepinageApi.calepinages.enregistrerEntreeElectrique.mockResolvedValue(contratResultat())
+    const boucle = 'Chaîne 1 : boucle de 40 m², au-dessus de la limite de 30 m².'
+    calepinageApi.calepinages.evaluerElectrique.mockResolvedValue({ data: { ...VERDICT_CONFORME, alertes: [boucle] } })
+    render(<BarreRaccordement calepinageId={1} onRaccorde={() => {}} onModifier={() => {}} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Raccorder automatiquement' }))
+    const alerte = await screen.findByRole('alert')
+    expect(alerte).toHaveTextContent('Chaînes formées, mais à revoir')
+    expect(alerte).toHaveTextContent(boucle)
+  })
+
   it('des chaînes apparaissent ⇒ aucune phrase de cause', async () => {
     calepinageApi.calepinages.enregistrerEntreeElectrique.mockResolvedValue(contratResultat())
     const onRaccorde = vi.fn()

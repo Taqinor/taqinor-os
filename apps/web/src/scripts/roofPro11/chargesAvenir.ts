@@ -157,16 +157,16 @@ export function monterChargesAvenir(hote: HTMLElement, acces: AccesCharges): { r
     const lignes = charges.map((c, i) => `<li data-cons-charge="${i}" class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
       <span class="font-semibold">${esc(LIBELLE_TYPE[c.type])}</span><span class="text-xs">${esc(resume(c))}</span>
       <label class="text-xs"><input type="checkbox" data-cons-charge-deja="${i}"${c.deja_dans_les_factures ? ' checked' : ''}> déjà dans mes factures</label>
-      <button type="button" data-cons-charge-del="${i}" aria-label="Supprimer la charge" style="min-height:44px;min-width:44px">×</button></li>`).join('');
+      <button type="button" data-cons-charge-del="${i}" class="rp9-btn min-h-11" aria-label="Supprimer la charge" style="min-height:44px;min-width:44px">×</button></li>`).join('');
     const champs = CHAMPS_PAR_TYPE[type].map(({ cle, libelle }) => `<label class="block text-xs">${esc(libelle)}
-      <input data-cons-charge-champ="${cle}" inputmode="decimal" step="any" value="${esc(brouillon[cle] || '')}" style="min-height:44px">
+      <input data-cons-charge-champ="${cle}" class="rp9-input w-full min-w-0" inputmode="decimal" step="any" value="${esc(brouillon[cle] || '')}" style="min-height:44px">
       ${refus?.champ === cle ? `<span role="alert" data-cons-charge-refus="${cle}">${esc(refus.message)}</span>` : ''}</label>`).join('');
     hote.innerHTML = `<ul>${lignes}</ul><div data-cons-charge-form>
-      <select data-cons-charge-type style="min-height:44px"><option value="vehicule"${type === 'vehicule' ? ' selected' : ''}>Voiture électrique</option>
+      <select data-cons-charge-type class="rp9-input" style="min-height:44px"><option value="vehicule"${type === 'vehicule' ? ' selected' : ''}>Voiture électrique</option>
       <option value="pac"${type === 'pac' ? ' selected' : ''}>Pompe à chaleur</option>
       <option value="clim"${type === 'clim' ? ' selected' : ''}>Climatisation</option></select>${champs}
       <label class="text-xs"><input type="checkbox" data-cons-charge-nouvelle-deja> déjà dans mes factures</label>
-      <button type="button" data-cons-charge-ajouter style="min-height:44px">Ajouter une charge à venir</button></div>`;
+      <button type="button" data-cons-charge-ajouter class="rp9-btn min-h-11" style="min-height:44px">Ajouter une charge à venir</button></div>`;
   };
   hote.addEventListener('change', (e) => {
     const cible = e.target as HTMLInputElement;
