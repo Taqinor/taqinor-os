@@ -511,6 +511,10 @@ def _lignes_de_fixation(composants, grandeurs, produits_valides=frozenset()):
                 quantite, manquant = None, motif
             else:
                 quantite, manquant = _quantite(composant, regle, valeur_base)
+                if quantite is not None and not base.startswith(PREFIXE_ROLE):
+                    # ACAL569 — grandeur chiffrée mais approchée (rangée
+                    # mixte) : la ligne garde sa quantité ET dit pourquoi.
+                    manquant = motifs.get(base)
             lignes[rang] = _ligne(composant, quantite, manquant)
             calculees.setdefault(composant.role, (quantite, manquant))
         if len(restants) == len(en_attente):

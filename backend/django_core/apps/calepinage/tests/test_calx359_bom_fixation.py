@@ -242,6 +242,13 @@ class GrandeursDuDocumentTest(SimpleTestCase):
         self.assertEqual(sorted(lues['manquants']),
                          ['rangees_paysage', 'rangees_portrait'])
         self.assertIn('mixte', lues['manquants']['rangees_paysage'])
+        # ACAL569 — la ligne servie porte le motif, sans toucher à la quantité
+        composant = SimpleNamespace(
+            libelle='Rail', role='rail', unite='u', produit_id=None,
+            regle={'base': 'rangees_portrait'})
+        ligne = fixation._lignes_de_fixation([composant], lues)[0]
+        self.assertEqual(ligne['quantite'], 1)
+        self.assertIn('mixte', ligne['manquant'])
 
     def test_orientation_non_enregistree_nomme_le_pan(self):
         lues = fixation._grandeurs_du_document(layout(deux_rangees_de_cinq()))
