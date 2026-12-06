@@ -110,6 +110,7 @@ function plusPetitPas(centres: readonly { cx: number; cy: number }[]): number | 
  * le plus proche, à moins d'un DEMI-PAS de pose (la moitié du plus petit écart entre deux panneaux stockés : au-delà, ce
  * serait peut-être un autre module). Un pour un : un panneau stocké ne nomme jamais deux modules. Rien d'apparié ⇒ rien
  * de dit (gris), jamais un rang d'un autre module. Index par cases de la taille du demi-pas : coût proportionnel au voisinage.
+ * Lot 22 : un panneau stocké à DEUX modules rendus candidats (pas rendu ≠ pas stocké) ⇒ aucun appariement au plus proche.
  */
 function apparierAuPlusProche(
   stockes: readonly { cx: number; cy: number }[],
@@ -152,13 +153,15 @@ function apparierAuPlusProche(
       }
     }
   }
-  paires.sort((a, b) => a.d - b.d || a.k - b.k || a.i - b.i);
-  const kPris = new Set<number>();
-  const iPris = new Set<number>();
-  for (const { k, i } of paires) {
-    if (kPris.has(k) || iPris.has(i)) continue;
-    kPris.add(k);
-    iPris.add(i);
-    ids[cellules[k]] = cle(i);
-  }
+  // Lot 22 (reprise 1aecb0790, critique R60) — BIJECTION SÛRE ou rien. Sous un demi-pas STOCKÉ, un module rendu n'a
+  // qu'un panneau stocké candidat (inégalité triangulaire) ; mais si le pas RENDU a changé (lattice repavée autrement :
+  // stockés 0 / 1,2 / 2,4, rendus −0,55 / 0,55 / 1,65 / 2,75), un panneau stocké a DEUX modules rendus candidats et qui est
+  // qui ne se sait plus : apparier « au plus proche » ferait glisser les couleurs d'un demi-module, la chaîne d'un panneau
+  // peinte sur son voisin. Dès qu'un panneau stocké a plus d'un candidat, la pose n'est plus la même : on n'apparie AUCUN
+  // module au plus proche (ils restent à l'état neutre, gris) — jamais une couleur au hasard. Sinon chaque candidat est
+  // unique des deux côtés : les paires forment déjà une bijection, sans choix glouton.
+  const candidatsParStocke = new Map<number, number>();
+  for (const { i } of paires) candidatsParStocke.set(i, (candidatsParStocke.get(i) ?? 0) + 1);
+  for (const n of candidatsParStocke.values()) if (n > 1) return;
+  for (const { k, i } of paires) ids[cellules[k]] = cle(i);
 }
