@@ -7,7 +7,7 @@ import calepinageApi from '../../../../../api/calepinageApi'
 import useResource from '../../../../../hooks/useResource'
 import { formatKwc, formatNumber } from '../../../../../lib/format'
 import { cibleAuModule } from '../../cibleAuModule'
-import { libelleSourceCible } from '../../contexteAtelier' // T4-X8-012 (une cible) — UNE table de mots pour la source de la cible
+import { libelleApresSourceCible, libelleSourceCible } from '../../contexteAtelier' // T4-X8-012 (une cible) — UNE table de mots pour la source de la cible
 import { kwh } from '../../../production/ResultatHeros.helpers'
 import { SurCarte } from '../emplacements'
 import { BoutonMarine, CarteFlottante, Icone, Indicateur, Segmente } from '../primitives'
@@ -242,8 +242,11 @@ function cibleDuModule(cible, module, entrees, servi, wattPose) {
     : auModule.panneaux === cible.panneaux
       ? `Ce panneau de ${watt} n’est pas celui de la conception du lead ; le nombre de panneaux reste ${auModule.panneaux}.`
       : `Ce panneau de ${watt} n’est pas celui de la conception du lead : il en faut ${auModule.panneaux} au lieu de ${cible.panneaux}.`
+  // Lot 22 reprise (ACAL1900) — `cible` est la taille des FACTURES (`cible_factures`), plus la conception : après une pose
+  // enregistrée, la conception relancée compte la pose (16) et la cible reste les factures (8). La phrase dit donc ce que
+  // ce nombre EST, avec le mot de la table des sources (« d’après les factures du lead »), jamais « la conception compte ».
   return { ...cible, panneaux: auModule.panneaux, watt: auModule.watt, kwc: auModule.kwcModule,
-    conception: `${ecart} La conception du lead compte ${auModule.conception}${cible.kwc != null ? `, ${formatKwc(cible.kwc)}` : ''}.` }
+    conception: `${ecart} D’après ${libelleApresSourceCible('factures')} : ${auModule.conception}${cible.kwc != null ? `, ${formatKwc(cible.kwc)}` : ''}.` }
 }
 
 function CombienDePanneaux({ etat, servi, lectureSeule, g, builderApi = null }) {

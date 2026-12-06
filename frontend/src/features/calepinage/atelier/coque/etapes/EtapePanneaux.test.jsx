@@ -240,7 +240,7 @@ describe('étape Panneaux — panneau de droite', () => {
     // dite dans une seconde phrase complète — jamais « 4,40 kWc — 6 panneaux de 710 W ».
     await waitFor(() => expect(facture.querySelector('.cal-pan-option-ligne')).toHaveTextContent('6 panneaux de 710 W · 4,26 kWc'))
     expect(facture.querySelector('[data-zone="conception-du-lead"]'))
-      .toHaveTextContent('La conception du lead compte 8 panneaux de 550 W, 4,4 kWc.')
+      .toHaveTextContent('D’après les factures du lead : 8 panneaux de 550 W, 4,4 kWc.')
     expect(facture).not.toHaveTextContent('4,40 kWc —')
     fireEvent.click(facture)
     expect(document.getElementById('rp9-need-input').value).toBe('6')
@@ -264,7 +264,27 @@ describe('étape Panneaux — panneau de droite', () => {
     const facture = screen.getByTestId('cal-panneaux-option-facture')
     await waitFor(() => expect(facture.querySelector('[data-zone="conception-du-lead"]')).toHaveTextContent(attendu))
     expect(facture.querySelector('[data-zone="conception-du-lead"]'))
-      .toHaveTextContent('La conception du lead compte 7 panneaux de 710 W, 4,97 kWc.')
+      .toHaveTextContent('D’après les factures du lead : 7 panneaux de 710 W, 4,97 kWc.')
+  })
+
+  /* Lot 22 reprise (ACAL1900, critique R75) — pose de 16 × 710 W enregistrée : la conception relancée compte 16, mais la
+     cible servie (`cible_factures`) reste la taille des FACTURES (8 × 710 W, 5,68 kWc). Module de 500 W choisi : la phrase
+     disait « La conception du lead compte 8 panneaux de 710 W, 5,68 kWc », fausse (la conception en compte 16). Elle dit
+     ce que le nombre EST : la taille d’après les factures du lead. */
+  it('ACAL1900 — après une pose enregistrée, la phrase dit la taille des factures, jamais « la conception du lead compte »', async () => {
+    monterConstructeur({ besoin: '16' })
+    document.getElementById('rp9-pan-module-select').value = 'produit-1'
+    const catalogue = [{ ...CATALOGUE[0], module: { ...CATALOGUE[0].module, libelle: 'Module 500 Wc', pmaxWc: 500 } }]
+    calepinageApi.calepinages.modulesDisponibles.mockResolvedValue({ data: {
+      modules: catalogue, panneaux_selon_watt: { 500: 11 }, kwc_selon_watt: { 500: 5.5 } } })
+    calepinageApi.calepinages.cibleFactures.mockResolvedValue({ data: {
+      cible_factures: { panneaux: 8, kwc: 5.68, module_wc: 710 }, refus: '', calcul_en_cours: false } })
+    rendre()
+    const facture = screen.getByTestId('cal-panneaux-option-facture')
+    const phrase = () => facture.querySelector('[data-zone="conception-du-lead"]')
+    await waitFor(() => expect(phrase()).toHaveTextContent(
+      'Ce panneau de 500 W n’est pas celui de la conception du lead : il en faut 11 au lieu de 8. D’après les factures du lead : 8 panneaux de 710 W, 5,68 kWc.'))
+    expect(document.body).not.toHaveTextContent('La conception du lead compte')
   })
 
   /* Lot 22 (R51 D1) — « Ce panneau de 715 W n'est pas celui de la conception … 3 panneaux de 717 W » : le serveur servait
@@ -299,7 +319,7 @@ describe('étape Panneaux — panneau de droite', () => {
     rendre()
     const facture = screen.getByTestId('cal-panneaux-option-facture')
     await waitFor(() => expect(facture.querySelector('[data-zone="conception-du-lead"]'))
-      .toHaveTextContent('La conception du lead compte 8 panneaux de 550 W, 4,4 kWc.'))
+      .toHaveTextContent('D’après les factures du lead : 8 panneaux de 550 W, 4,4 kWc.'))
     expect(facture.querySelector('.cal-pan-option-ligne')).toBeNull() // aucun compte servi pour 710 W : aucun compte dit
     expect(facture).toBeDisabled()
   })
@@ -316,7 +336,7 @@ describe('étape Panneaux — panneau de droite', () => {
     const facture = screen.getByTestId('cal-panneaux-option-facture')
     await waitFor(() => expect(facture.querySelector('.cal-pan-option-ligne')).toHaveTextContent('5 panneaux de 710 W · 3,55 kWc'))
     expect(facture.querySelector('[data-zone="conception-du-lead"]'))
-      .toHaveTextContent('La conception du lead compte 7 panneaux de 550 W, 3,85 kWc.')
+      .toHaveTextContent('D’après les factures du lead : 7 panneaux de 550 W, 3,85 kWc.')
     expect(facture).not.toHaveTextContent('7 panneaux · 3,85 kWc')
     expect(facture).toHaveAttribute('aria-pressed', 'true') // le besoin posé (5) EST la cible du module : carte choisie
   })
