@@ -458,6 +458,12 @@ MOTIF_POSE_NON_SIMULEE = ("La simulation de la pose n'est pas à jour après le 
 #: manque ni refus nommé : jamais « terminé / déjà calculé » sur une simulation qui n'existe pas.
 MOTIF_POSE_JAMAIS_SIMULEE = ("La pose n'a pas été simulée : le moteur a recalculé la conception sans lire "
                              "cette pose, aucune simulation n'est rangée.")
+#: Lot 22 (simulation 534, R2) — devis de POMPAGE (marché ``agricole``) : le moteur ne lit pas la pose
+#: (``moteur.pose_reelle`` rend ``None``), la relancer ne la simulera jamais. Dit en clair, champ
+#: ``marche`` (hors ``CHAMPS_RELANCABLES`` de l'écran : pas de « Réessayer » qui boucle).
+MOTIF_POSE_POMPAGE = ("La simulation de la pose n'est pas encore disponible pour un devis de pompage : "
+                      "le moteur ne simule pas la pose d'un dossier agricole.")
+CHAMP_POSE_POMPAGE = 'marche'
 
 
 def _entete_de_simulation(calepinage, cle):
@@ -481,7 +487,9 @@ def _refus_de_la_pose(calepinage, relance, etat, entete):
     (empreinte d'entrée ≠ celle que sert ``GET resultat/``) n'est jamais « terminée » — elle
     dit les manques de la pose, sinon le refus du moteur, sinon :data:`MOTIF_POSE_NON_SIMULEE`.
     R1 — AUCUNE simulation rangée n'est pas « déjà calculé » : mêmes motifs, sinon
-    :data:`MOTIF_POSE_JAMAIS_SIMULEE` (champ ``simulation`` : rien à réessayer tel quel)."""
+    :data:`MOTIF_POSE_JAMAIS_SIMULEE` (champ ``simulation`` : rien à réessayer tel quel).
+    R2 — un devis de pompage (marché ``agricole``) sans simulation à jour dit
+    :data:`MOTIF_POSE_POMPAGE` avant tout manque ou refus : le moteur agricole ne lit pas la pose."""
     from .services.comparaison import simulation_perimee_du_calepinage
     from .services.devis_retenu import lecture_de_liste
     from .services.pose_pour_moteur import pose_servie
@@ -505,6 +513,10 @@ def _refus_de_la_pose(calepinage, relance, etat, entete):
     with lecture_de_liste():
         if simulee and not simulation_perimee_du_calepinage(calepinage):
             return None  # la simulation rangée EST celle que sert ``GET resultat/``
+        if getattr(getattr(relance, 'resultat', None), 'marche', None) == 'agricole':
+            # R2 — ni un manque de la pose ni un refus du moteur : les corriger ne ferait toujours pas
+            # simuler la pose d'un pompage. Le dire, sans bouton qui relance la même impasse.
+            return CHAMP_POSE_POMPAGE, MOTIF_POSE_POMPAGE
         manquants = (pose_servie(calepinage.company, calepinage.pk) or {}).get('manquants') or []
     if manquants:
         return _premier_manquant(manquants)

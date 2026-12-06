@@ -1793,6 +1793,51 @@ class SimulationParLeMoteurTest(TestCase):
         self.assertNotEqual(rangee['hash_entree'], avant['hash_entree'])
         self.assertFalse(charge['resultat']['deja_calcule'])
 
+    def test_niveau_15_un_devis_de_pompage_dit_que_la_pose_n_est_pas_simulee(self):
+        """R2 — le moteur agricole ne lit pas la pose (``pose_reelle`` rend ``None``) : relancer
+        ne la simulera jamais. Le job le dit en clair, champ ``marche`` (hors des champs que
+        l'écran propose de « Réessayer »), jamais « terminé », jamais le manque ou le refus
+        d'un champ qu'on corrigerait pour rien. La substance (simuler ou non la pose d'un
+        pompage) n'est PAS décidée ici."""
+        from types import SimpleNamespace
+
+        from apps.calepinage import tasks
+        from apps.calepinage.services.simulation import CLE_SIMULATION
+        from apps.crm.models import Lead
+        from apps.ventes.conception import moteur
+        from apps.ventes.domain.taille import AutoDevisError
+
+        lectures = []
+
+        def calcul_agricole(resultat, lead, company, entrees, **_options):
+            lectures.append(resultat.pose_a_produire)
+            raise AutoDevisError('Le débit de la pompe manque.', field='debit_pompe')
+
+        # Les entrées du pompage hors de cet essai (résolution vide) : seul le MARCHÉ compte ici.
+        entrees_vides = mock.patch('apps.ventes.domain.pompage.resoudre_entrees',
+                                   return_value=(SimpleNamespace(entrees_resolues=lambda: {}), {}))
+        saisie = {'batterie': {'strategie': 'autoconso', 'packs': 2, 'couplage': 'ac'}}
+        for cas in ('perimee', 'jamais_simulee'):
+            with self.subTest(cas=cas):
+                avant = self._pose_simulee_puis_perimee(saisie) if cas == 'perimee' else None
+                if avant is None:
+                    self._pose_jamais_simulee()
+                leads = Lead.objects.filter(pk=self.calepinage.lead_id)
+                marche_d_avant = leads.get().type_installation
+                leads.update(type_installation='agricole')
+                job, charge = self._cliquer_simuler(entrees_vides,
+                                                    mock.patch.object(moteur, '_agricole', calcul_agricole))
+                self.assertTrue(lectures)
+                self.assertIsNone(lectures[-1])  # la pose n'a pas été lue : rien ne la simule
+                self.assertEqual(job.statut, job.STATUT_FAILED)
+                self.assertEqual((charge['elements'][0]['champ'], charge['elements'][0]['motif']),
+                                 (tasks.CHAMP_POSE_POMPAGE, tasks.MOTIF_POSE_POMPAGE))
+                self.assertIsNone(charge['resultat'])
+                self.calepinage.refresh_from_db()
+                rangee = (self.calepinage.resultat or {}).get(CLE_SIMULATION)
+                self.assertEqual((rangee or {}).get('hash_entree'), (avant or {}).get('hash_entree'))
+                leads.update(type_installation=marche_d_avant)
+
     def test_niveau_15_simulation_en_cours_dit_sa_phrase_sans_cle_de_champ(self):
         from apps.calepinage import tasks
         from apps.ventes.services import MESSAGE_SIMULATION_EN_COURS, SimulationEnCours
