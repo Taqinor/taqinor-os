@@ -43,7 +43,7 @@ const CONSTRUCTEUR = `
   <div class="cal-coque-groupe" data-groupe="toit">
     <div><button id="rp9-clear">Effacer</button><button id="rp9-add-area">+ Ajouter une zone</button>
       <div id="rp9-formes-toit"></div>
-      <form id="rp9-toit-cotes" hidden><input name="longueur"><input name="largeur"><input name="orientation"></form>
+      <form id="rp9-toit-cotes" hidden><input name="longueur" value="24,8"><input name="largeur" value="8,6"><input name="orientation"></form>
       <p><span id="rp9-area-value">~54 m²</span></p></div>
     <div id="rp9-config">
       <button data-rooftype="flat" aria-pressed="false">Toit plat</button>
@@ -151,16 +151,35 @@ describe('Étape Toit — le panneau de la maquette Main', () => {
     document.removeEventListener('cal:pose-etape', signaux)
   })
 
-  // R5B-N7 (rejeu 26/11) — toit 10 × 8 créé en 2 pans : « Largeur » relisait 4 sans dire que ce sont les cotes d'UN pan.
-  it('R5B-N7 — plusieurs pans : les cotes sont dites celles du pan sélectionné ; un seul pan : rien de plus', async () => {
+  // R5B-N7 (rejeu 26/11) + réponse n° 8 (06/12) — plusieurs pans : les champs portent le TOIT ENTIER (maquette v2, lecture
+  // seule) et la cote du pan sélectionné est dite, nommément, en ligne secondaire ; un seul pan : le pan est le toit.
+  it('réponse n° 8 — plusieurs pans : champs = toit entier, cote du pan en ligne secondaire ; un seul pan : rien de plus', async () => {
     rendre()
     const dims = screen.getByTestId('cal-toit-dimensions').closest('.cal-toit-bloc-dimensions')
-    expect(dims.querySelector('[data-zone="cotes-du-pan"]')).toHaveTextContent('Cotes du pan sélectionné — le toit en compte 2.')
+    expect(within(dims).getByLabelText('Longueur')).toHaveValue('24,8')
+    expect(within(dims).getByLabelText('Largeur')).toHaveValue('8,6')
+    expect(within(dims).getByLabelText('Longueur')).toBeDisabled()
+    expect(dims.querySelector('[data-zone="cotes-du-pan"]')).toHaveTextContent('Pan sélectionné : 12,4 × 8,6 m — le toit en compte 2.')
+    expect(dims.querySelector('[data-zone="cotes-du-pan"]')).not.toHaveTextContent('ne sont pas connues')
     cleanup()
     document.body.innerHTML = ''
     rendre({}, (hote) => hote.querySelector('#rp9-areas-list li[data-area-row="area-2"]').remove())
     expect(screen.getByTestId('cal-toit-dimensions')).toBeInTheDocument()
     expect(document.querySelector('[data-zone="cotes-du-pan"]')).toBeNull()
+    expect(screen.getByLabelText('Longueur')).toHaveValue('12,4')
+    expect(screen.getByLabelText('Longueur')).not.toBeDisabled()
+  })
+
+  it('réponse n° 8 — plusieurs pans sans cotes du toit (tracé à la main) : champs vides, la ligne le dit', async () => {
+    rendre({}, (hote) => {
+      hote.querySelector('#rp9-toit-cotes input[name="longueur"]').value = ''
+      hote.querySelector('#rp9-toit-cotes input[name="largeur"]').value = ''
+    })
+    const dims = screen.getByTestId('cal-toit-dimensions').closest('.cal-toit-bloc-dimensions')
+    expect(within(dims).getByLabelText('Longueur')).toHaveValue('')
+    expect(within(dims).getByLabelText('Largeur')).toHaveValue('')
+    expect(dims.querySelector('[data-zone="cotes-du-pan"]')).toHaveTextContent(
+      'Pan sélectionné : 12,4 × 8,6 m — le toit en compte 2. Les cotes du toit entier ne sont pas connues.')
   })
 
   it('blocs dans l’ordre de la maquette, libellés mot pour mot, crochets e2e', async () => {
@@ -168,7 +187,7 @@ describe('Étape Toit — le panneau de la maquette Main', () => {
     const titres = [...document.querySelectorAll('.cal-etape-toit h2')].map((n) => n.textContent)
     expect(titres).toEqual(['Forme', 'Dimensions', 'Pente et orientation', 'Obstacles · 2']) // ACAL1827 — le nombre est dit
     const dims = screen.getByTestId('cal-toit-dimensions')
-    expect(within(dims).getByLabelText('Longueur')).toHaveValue('12,4')
+    expect(within(dims).getByLabelText('Longueur')).toHaveValue('24,8') // réponse n° 8 — le toit entier (2 pans)
     expect(within(dims).getByLabelText('Largeur')).toHaveValue('8,6')
     expect([...dims.querySelectorAll('.cal-toit-saisie > span')].map((n) => n.textContent)).toEqual(['m', 'm'])
     const carte = screen.getByTestId('cal-toit-pente-carte')
@@ -821,8 +840,8 @@ describe('Étape Toit — « Ajouter un pan » sur un toit existant (jamais dest
 })
 
 describe('Étape Toit — Dimensions renvoyées au constructeur', () => {
-  it('contour fermé : la saisie reste sous le curseur, puis part dans les cotes du pan (« Appliquer les cotes »)', () => {
-    rendre()
+  it('contour fermé, un seul pan : la saisie reste sous le curseur, puis part dans les cotes du pan (« Appliquer les cotes »)', () => {
+    rendre({}, (hote) => hote.querySelector('#rp9-areas-list li[data-area-row="area-2"]').remove())
     const coter = vi.fn()
     $('rp9-pan-coter').addEventListener('click', coter)
     const longueur = screen.getByLabelText('Longueur')

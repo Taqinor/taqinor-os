@@ -94,7 +94,9 @@ export function lireVue(racine) {
 }
 
 /** Longueur / largeur : avant tout contour, les champs de « Créer le toit » (`#rp9-toit-cotes`) ; contour
-    fermé, les cotes du pan actif (`#rp9-pan-longueur` / `#rp9-pan-largeur`, vides et désactivées hors rectangle). */
+    fermé, les cotes du pan actif (`#rp9-pan-longueur` / `#rp9-pan-largeur`, vides et désactivées hors rectangle).
+    Réponse n° 8 (06/12) — en mode `pan`, `toit` = les cotes du TOIT ENTIER, seules connues : celles saisies à « Créer le
+    toit » (le formulaire reste dans le DOM, masqué) ; `null` quand elles manquent (toit tracé à la main) : jamais déduites. */
 export function lireCotes(racine) {
   const form = parId(racine, 'rp9-toit-cotes')
   if (visible(form)) {
@@ -105,7 +107,9 @@ export function lireCotes(racine) {
   const L = parId(racine, 'rp9-pan-longueur')
   const W = parId(racine, 'rp9-pan-largeur')
   if (visible(panneau) && L && W) {
-    return { mode: 'pan', longueur: L.value, largeur: W.value, desactive: L.disabled || W.disabled }
+    const saisi = (nom) => (form?.querySelector(`input[name="${nom}"]`)?.value ?? '').trim()
+    const toit = saisi('longueur') && saisi('largeur') ? { longueur: saisi('longueur'), largeur: saisi('largeur') } : null
+    return { mode: 'pan', longueur: L.value, largeur: W.value, desactive: L.disabled || W.disabled, toit }
   }
   return { mode: 'aucun', longueur: '', largeur: '', desactive: true }
 }
