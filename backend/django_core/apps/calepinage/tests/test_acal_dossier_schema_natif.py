@@ -124,7 +124,10 @@ class SchemaIndisponible(BaseConceptionReelle):
             self.assertEqual(refus.data['schema'], MOTIF_SCHEMA_SANS_PANNEAU)
         octets, motif = bloc_schema_unifilaire(sans_pose)
         self.assertIsNone(octets)
-        self.assertIn(MOTIF_SCHEMA_SANS_PANNEAU, motif)
+        # Lot 22 (reprise) — un document ne parle pas des étapes de l'écran.
+        self.assertEqual(
+            motif, "Schéma unifilaire non établi : aucun panneau n'est posé.")
+        self.assertNotIn('étape', motif)
 
 
 @tag('pdf')
