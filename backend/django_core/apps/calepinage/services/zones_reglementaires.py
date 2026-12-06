@@ -195,18 +195,29 @@ def _sommets(valeur, champ):
     return propres
 
 
+def _nom_du_gabarit(cle, brut):
+    """Le nom que l'utilisateur a SAISI (« libelle »), sinon la clé.
+
+    lot22 (R83 O3) — la clé est fabriquée à partir du nom : un refus qui la
+    cite montre à l'utilisateur un identifiant qu'il n'a jamais tapé.
+    """
+    nom = brut.get('libelle') if isinstance(brut, dict) else None
+    return nom.strip() if isinstance(nom, str) and nom.strip() else cle
+
+
 def _modele(cle, brut):
     """UN gabarit validé, ou un refus qui nomme SON champ."""
     racine = f'{SECTION}.{cle}'
+    nom = _nom_du_gabarit(cle, brut)
     if not isinstance(brut, dict):
         raise _refus(
-            f"Le gabarit « {cle} » doit être un objet "
+            f"Le gabarit « {nom} » doit être un objet "
             f"(reçu : {type(brut).__name__}).", racine)
 
     inconnues = sorted(set(brut) - set(CLES))
     if inconnues:
         raise _refus(
-            f"Réglage inconnu dans le gabarit « {cle} » : "
+            f"Réglage inconnu dans le gabarit « {nom} » : "
             f"« {', '.join(inconnues)} ». Réglages admis : "
             f"{', '.join(CLES)}.", f'{racine}.{inconnues[0]}')
 
@@ -216,7 +227,7 @@ def _modele(cle, brut):
                     'Source (texte, article, note de service)')
     if source is None:
         raise _refus(
-            f"Le gabarit « {cle} » ne peut pas être enregistré sans SOURCE : "
+            f"Le gabarit « {nom} » ne peut pas être enregistré sans SOURCE : "
             "indiquez le texte, l'article ou la note qui impose cette zone "
             "(le dépôt ne contient aucun corpus réglementaire, donc rien "
             "n'est supposé à votre place).", f'{racine}.source')
@@ -235,7 +246,7 @@ def _modele(cle, brut):
         # Ni l'un ni l'autre : le refus NOMME le champ, il ne choisit pas à la
         # place de l'utilisateur.
         raise _refus(
-            SANS_GENRE_NI_FORME.format(cle=cle, genres=', '.join(GENRES),
+            SANS_GENRE_NI_FORME.format(cle=nom, genres=', '.join(GENRES),
                                        formes=', '.join(FORMES_SANS_GENRE)),
             f'{racine}.genre')
 
