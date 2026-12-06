@@ -9,7 +9,7 @@ import {
   cadrerToitAtelier, ZOOM_MAX_CADRAGE_ATELIER, hauteurCouverteParTiroir,
   useAtelierBoot, imageryDesReglages, // ACAL1421
 } from './useAtelierBoot'
-import { reglagesAtelierDesParametres } from './contexteAtelier' // ACAL1754
+import { reglagesAtelierDesParametres, httpMessage } from './contexteAtelier' // ACAL1754
 import { resolveImageryProvider } from '@rooflib/roofConfig' // ACAL1754 — le résolveur de la carte, lu tel quel
 
 // ACAL1421 — le boot réel du hook, réseau et constructeur doublés (les charges servies viennent des contrats).
@@ -140,6 +140,29 @@ describe('R2-03 / R2-20', () => {
 
   it('un 403 dit le refus de droit, jamais « introuvable — réessayez »', () => {
     expect(MESSAGE_ACCES_REFUSE).toBe('Vous n’avez pas accès à ce calepinage.')
+  })
+
+  // Lot 22 — règle du fondateur : un refus ou une panne se lit en mots, jamais avec un numéro d'erreur.
+  it('httpMessage : un 5xx et un code inattendu disent quoi faire, sans chiffre', () => {
+    for (const code of [500, 502, 418]) expect(httpMessage(code, {})).not.toMatch(/\d/)
+    expect(httpMessage(502, {})).toBe('Le serveur ne répond pas pour le moment : réessayez dans un instant.')
+    expect(httpMessage(418, {})).toBe('Le devis n’a pas pu être créé : réessayez dans un instant.')
+  })
+
+  it('boot d’un calepinage : la ligne d’état d’un 404 ou d’un 500 ne porte aucun numéro', async () => {
+    const rien = () => {}
+    for (const [code, phrase] of [[404, 'Calepinage introuvable.'], [500, 'Impossible de charger le calepinage — réessayez.']]) {
+      calepinageApi.calepinages.designContext = vi.fn(() => Promise.reject({ response: { status: code } }))
+      const setStatus = vi.fn()
+      renderHook(() => useAtelierBoot({
+        cibleId: '2046', calepinageId: 2046, estCalepinage: true, builderApi: { current: null }, reducedMotion: false,
+        setBrouillonPropose: rien, setBuilderApiActuel: rien, setBuilderReady: rien, setContexte: rien,
+        setCatalogueIndisponible: rien, setContourMessage: rien, setHashBaseBrouillon: rien, setLead: rien,
+        setLoadError: rien, setStatus, setSceneHydratee: rien, setRepereErreur: rien,
+      }))
+      await waitFor(() => expect(setStatus).toHaveBeenCalledWith(phrase))
+      expect(setStatus.mock.calls.flat().join(' ')).not.toMatch(/\d/)
+    }
   })
 })
 
