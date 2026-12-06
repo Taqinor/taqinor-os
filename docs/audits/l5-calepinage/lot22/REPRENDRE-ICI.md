@@ -191,3 +191,50 @@ du lot 22 : ouvrir une PR de documents depuis cette branche (fusionner `origin/m
 - La PR 1635 est repoussée avec cette annulation + les commits de documents de `lot22/suite-preuves` (869 coches).
   `lot22/suite-preuves` et `dev-lot22` sont de nouveau la même branche à ce moment-là ; les commits de documents
   suivants repartent sur `lot22/suite-preuves` seule.
+
+## 11. 15 h 20 UTC — R85 jugé, lot 23 en marche
+
+- **874 tâches cochées** (10 sur l'enregistrement `2026-12-06-c1ac88ed8` : ACAL1662, 1985, 719, 1812, 500, 1448, 1728,
+  925, 1526, 552 — les repasser TOUTES à `cocher22.py` à chaque nouvelle coche).
+- `verdicts-R85.md` : 5 cochables sur 10. Défauts : ACAL1330 (un calepinage rangé avec 0 panneau se rouvre avec 5 panneaux
+  dessinés et « Enregistré » : `apps/web/src/scripts/roofPro11/layoutEditor.ts::hydrateLayout` vers l.1688, cause
+  probable) ; ACAL1501 (après l'enregistrement, faux « Simulation à refaire » pendant ≈ 2 min : le serveur sert
+  `simulation_perimee` vrai avec `en_cours` faux tant que la simulation est en file ; phrase dans
+  `BandeauProvenanceProduction.helpers.js::phraseSimulationARefaire`) ; ACAL1552 (« Remplir » pose 42 au lieu de 60) ;
+  ACAL1515 (teintes identiques) ; ACAL1523 (texte à amender : « multiple de 20 ») ; un défaut à rattacher à ACAL1331
+  (cochée) : pendant « Calcul de la conception en cours », le geste pose le maximum.
+- R86 (Électrique, simule) : EN COURS, trace `preuves-R86.md`. Restent à lancer, une à la fois : R87, R88, R90, R78, R79, R80.
+- Lanes du lot 23 (toutes poussent après chaque commit ; base `origin/dev-lot23`) :
+  - `lot23/atelier-react` FINIE (ACAL1504, ACAL1705, ACAL1443, « Proposer ce contour ») — critique lancée →
+    `critique-lot23-atelier-react.md` ; ACAL866 (a) non faite : il n'existe AUCUNE route de fiche de devis
+    (`/ventes/devis/:id`) ; il faut créer l'écran et la route (`features/ventes/module.config.jsx`) — décision D-ACAL-247 ;
+  - `lot23/serveur` FINIE (ligne « Variateur insuffisant » retirée du PDF client, code « CALX210 » sorti d'un motif ;
+    ACAL1625 et ACAL2018 DÉJÀ corrigées avant : à rejuger) — critique à lancer ;
+  - `lot23/vue-client-chiffres`, `lot23/outil-toit`, `lot23/chiffrage-devis`, `lot23/etats-simulation`,
+    `lot23/defauts-tri-1` : en cours.
+  Aucune n'est pliée sur `dev-lot23`. Ordre : critique (opus, lecture seule) → pli → PR du lot 23 après la fusion du lot 22.
+
+## 12. État au 06/12, après-midi (suite du §11)
+
+- **PR 1635 (lot 22)** : tête `356b15909`, 32 contrôles verts, 2 en cours (`e2e-shard (2)`, `backend-tests-shard (7)`), 0 rouge,
+  fusion automatique demandée. Rien à pousser dessus.
+- **Lot 23, branche d'intégration `origin/dev-lot23`** (tête `1d6df664a4`) : pliées = `lot23/serveur`, `lot23/atelier-react`.
+  Pli SANS worktree : `git fetch -q origin dev-lot23 lot23/<lane> && T=$(git merge-tree --write-tree origin/dev-lot23 origin/lot23/<lane>)
+  && C=$(git commit-tree $T -p origin/dev-lot23 -p origin/lot23/<lane> -m "Fold lot23/<lane>") && git push -q origin $C:refs/heads/dev-lot23`.
+- **Lanes rendues, critique opus en cours (ne pas plier avant la ligne `A REPRENDRE`)** :
+  - `lot23/outil-toit` (`73a8e2306` ACAL1422, `231cbbd3d` ACAL2030, `c389ddd1d` ACAL551 ; ACAL1828 et ACAL1407 contestées) →
+    `lot22/critique-lot23-outil-toit.md`.
+  - `lot23/vue-client-chiffres` (`5ab82c39e`, `317b8d5a7`, `5b4b334e6`, `ba9b9ae70`) : la vue client du calepinage montre le chiffre de
+    l'atelier (simulation à jour) et tait la part de consommation que la simulation ne sert pas. CHANGEMENT VISIBLE PAR LE CLIENT :
+    à dire à Reda à la fusion du lot 23. Jumeaux listés à faire (page publique de proposition, PDF, « Envoyer le lien ») →
+    `lot22/critique-lot23-vue-client-chiffres.md`.
+  - `lot23/chiffrage-devis` (`68bf0dd35`, `69886181a`, `a66dbaf50`) : ACAL1010, verdict de la lane « le produit est juste, le test lisait
+    mal » (devis automatique à deux options de tailles différentes = une production par option). Aucun test Django joué sur l'hôte :
+    la CI du lot 23 tranchera → `lot22/critique-lot23-chiffrage-devis.md`.
+- **Lanes en cours** : `lot23/etats-simulation` (ACAL1501, « kWh · simulation » sous une pose jamais simulée),
+  `lot23/outil-toit-2` (ACAL1330, cause écrite quand 0 module tient, ACAL1552, ACAL1515/1408, ACAL1904).
+- **`lot23/defauts-tri-1`** (`f56b197af`, note seule) : ACAL710, 554, 574, 584 DÉJÀ corrigées par des commits postérieurs au rejeu →
+  à REJOUER (missions `lot22/missions-R92-suite.md`, en écriture) ; ACAL515 = question au fondateur (pivot du site).
+- **Rejeux** : R86 (Électrique, simule) en cours ; ensuite, un seul à la fois pour ceux qui simulent : R87, R88, R90, R78, R79, R80.
+  R92 (sans simulation) peut tourner en parallèle d'un rejeu qui simule.
+- **`lot22/garde-novalidate`** (`6930ee449`) : à plier sur `dev-lot23` (pas encore fait).
