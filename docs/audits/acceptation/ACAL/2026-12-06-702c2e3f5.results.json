@@ -15,7 +15,10 @@
     "ACAL466",
     "ACAL2012",
     "ACAL2022",
-    "ACAL1967"
+    "ACAL1967",
+    "ACAL1512",
+    "ACAL1550",
+    "ACAL1729"
   ],
   "couvre_avec_ecart": [],
   "etapes": [
@@ -92,6 +95,30 @@
     },
     {
       "id": "L22.4",
+      "taches": [
+        "ACAL1512",
+        "ACAL1550",
+        "ACAL1729"
+      ],
+      "verdict": "PASS",
+      "base_verdict": null,
+      "corps": "PASS",
+      "trace": "docs/audits/acceptation/ACAL/traces/2026-12-05/preuves-R76.md",
+      "oracles": {
+        "1": "NA",
+        "2": "NA",
+        "3": "NA",
+        "4": "NA",
+        "5": "NA",
+        "6": "NA",
+        "7": "NA",
+        "8": "NA",
+        "9": "NA",
+        "10": "NA"
+      }
+    },
+    {
+      "id": "L22.5",
       "taches": [
         "ACAL495",
         "ACAL1736",
