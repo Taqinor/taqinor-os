@@ -117,11 +117,20 @@ _RESERVES = (
     ('profil PVGIS indisponible et heures de pompage', None,
      'PVGIS profile unavailable and pumping hours (company setting) not '
      'provided.'),
-    # Lot 22 (restes-b 4) — notes INTERNES du catalogue, même mécanisme que la
-    # note « pas de prix renseigné » : elles parlent du catalogue de la
-    # société (variateurs et pompes de l'autre tension), pas de l'installation
-    # du client. Elles restent à l'écran de l'équipe, jamais dans le PDF.
-    ('aucun variateur du catalogue', '', ''),
+    # Lot 22 (reprise restes) — aucun variateur n'atteint la puissance de la
+    # pompe : le PDF montre alors une pompe SANS ligne variateur. L'omettre
+    # laissait le lecteur croire l'installation complète ; la phrase dit au
+    # client ce que cela veut dire pour lui, sans parler du catalogue.
+    ('aucun variateur du catalogue',
+     "Aucun variateur n'est retenu dans cette étude : aucun des variateurs "
+     "proposés n'atteint la puissance de la pompe. Un variateur adapté reste "
+     "à prévoir pour que la pompe fonctionne.",
+     'No drive is included in this study: none of the drives offered reaches '
+     'the power of the pump. A suitable drive is still required for the pump '
+     'to run.'),
+    # Lot 22 (restes-b 4) — note INTERNE du catalogue (pompes de l'autre
+    # tension), même mécanisme que « pas de prix renseigné » : à l'écran de
+    # l'équipe, jamais dans le PDF.
     ('pompes compatibles existent dans l’autre tension', '', ''),
     ('aucune pompe à courbe',
      "Aucune pompe n'est retenue pour ce débit à cette hauteur "
@@ -178,6 +187,32 @@ def _source_hmt(brut, langue='fr'):
     return fr_en[1] if langue == 'en' else fr_en[0]
 
 
+_KM_VILLE_PROCHE = re.compile(r'~(\d+)\s*km')
+
+
+def _source_irradiation(brut, langue='fr'):
+    """La source d'irradiation servie, EN MOTS (libellés du document) ; jamais
+    le code du serveur (``pvgis_live``, ``pvgis_ville:<ville>``,
+    ``pvgis_ville_proche:<ville>~<n>km``). La distance de la ville de référence
+    est la seule valeur reprise du code. Un code inconnu rend ``''`` : la ligne
+    est omise plutôt qu'imprimée brute."""
+    code = str(brut or '')
+    if code == 'pvgis':
+        return libelle('pmp_src_pvgis', langue)
+    if code == 'pvgis_live':
+        return libelle('pmp_src_pvgis_live', langue)
+    if code.startswith('pvgis_ville_proche:'):
+        km = _KM_VILLE_PROCHE.search(code)
+        if km:
+            return libelle('pmp_src_pvgis_ville_proche_km', langue) % km.group(1)
+        return libelle('pmp_src_pvgis_ville_proche', langue)
+    if code.startswith('pvgis_ville:'):
+        return libelle('pmp_src_pvgis_ville', langue)
+    if code:
+        _journal.warning('pompage PDF : source d’irradiation inconnue : %r', code)
+    return ''
+
+
 def _table(paires):
     return '<table class="pompage generique">%s</table>' % ''.join(
         '<tr><th>%s</th><td class="valeur">%s</td></tr>' % (escape(nom), val)
@@ -232,9 +267,9 @@ def _bloc_volumes(volumes, besoin, langue='fr'):
             '<td class="valeur">%s</td>' % _n(couverture[i], langue)
             if i < len(couverture) else '')
         for i, valeur in enumerate(serie))
-    source = volumes.get('source_irradiation')
+    source = _source_irradiation(volumes.get('source_irradiation'), langue)
     note = ('<p class="note">%s</p>' % (
-        libelle('pmp_source_irradiation', langue) % escape(str(source)))
+        libelle('pmp_source_irradiation', langue) % escape(source))
         if source else '')
     return '<table class="pompage generique">%s%s</table>%s' % (
         entete, lignes, note)

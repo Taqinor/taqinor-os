@@ -409,9 +409,13 @@ class PompageTest(unittest.TestCase):
         page = self.page(copy.deepcopy(POMPAGE_STOCKE))
         self.assertIn('data-section="pompage"', page)
         for attendu in ('62,4', '49,6', '4,8', '8,2', '4,0',
-                        'Variateur VEICHI', '1\u202f441,3', '1\u202f330,1', 'pvgis_live',
+                        'Variateur VEICHI', '1\u202f441,3', '1\u202f330,1',
+                        'PVGIS, calcul\u00e9e au point du site',
                         '103,3', '95,3', '1,3', instant):
             self.assertIn(attendu, page)
+        # Lot 22 (reprise restes) : le code brut de la source d'irradiation
+        # n'est jamais imprim\u00e9 (le PDF dit la source en mots, comme l'\u00e9cran).
+        self.assertNotIn('pvgis_live', page)
         # B-3 : le code brut de la source de la HMT n'est jamais imprim\u00e9.
         self.assertNotIn('calculee', page)
         self.assertIn('calcul\u00e9e', page)
@@ -450,14 +454,17 @@ class PompageTest(unittest.TestCase):
     # l'équipe seulement, jamais dans le PDF remis au client.
     NOTE_SANS_PRIX = ('des pompes conviennent mais n’ont pas de prix renseigné : '
                       'Pompe A, Pompe B')
-    # Restes-b 4 — deux autres notes INTERNES du catalogue (views/pompage.py) :
-    # elles parlent des variateurs et des pompes du catalogue de la société.
+    # Restes-b 4 — note INTERNE du catalogue (views/pompage.py) : les pompes de
+    # l'autre tension, jamais dans le PDF.
     NOTES_CATALOGUE = (
-        'aucun variateur du catalogue n’atteint la puissance de la pompe '
-        'retenue — aucun variateur sous-dimensionné n’est proposé à sa place',
         'des pompes compatibles existent dans l’autre tension '
         'd’alimentation : vérifiez le choix mono/triphasé',
     )
+    # Lot 22 (reprise restes) — la note « aucun variateur » N'EST PLUS omise :
+    # le PDF montre alors une pompe sans variateur, le client doit le lire.
+    NOTE_SANS_VARIATEUR = (
+        'aucun variateur du catalogue n’atteint la puissance de la pompe '
+        'retenue — aucun variateur sous-dimensionné n’est proposé à sa place')
 
     def reserves_emises(self):
         from apps.calepinage.services.pompage import hmt_du_puits, volumes_mensuels
@@ -529,13 +536,17 @@ class PompageTest(unittest.TestCase):
             pompage._avertissement_lisible(self.NOTE_SANS_PRIX, 'en'), '')
 
     def test_le_pdf_du_client_ne_parle_jamais_des_variateurs_ni_des_pompes_du_catalogue(self):
-        # Restes-b 4 — « aucun variateur du catalogue n'atteint… » et « des pompes
-        # compatibles existent dans l'autre tension… » sont des notes internes :
-        # omises du PDF en français comme en anglais (même mécanisme que R70).
+        # Restes-b 4 — « des pompes compatibles existent dans l'autre tension… »
+        # est une note interne : omise du PDF en français comme en anglais (même
+        # mécanisme que R70). Lot 22 (reprise restes) — « aucun variateur du
+        # catalogue… » est dite au client, en phrase client : jamais le mot
+        # « catalogue » ni « sous-dimensionné », mais le manque d'un variateur.
         from apps.calepinage.services.rapport import pompage
         stocke = copy.deepcopy(POMPAGE_STOCKE)
-        stocke['pompage_dernier']['avertissements'] = list(self.NOTES_CATALOGUE)
-        for langue in ('fr', 'en'):
+        stocke['pompage_dernier']['avertissements'] = (
+            list(self.NOTES_CATALOGUE) + [self.NOTE_SANS_VARIATEUR])
+        for langue, manque in (('fr', 'Un variateur adapté reste à prévoir'),
+                               ('en', 'A suitable drive is still required')):
             with self.subTest(langue=langue):
                 page = pompage.html_de_section(
                     {'resultat_stocke': stocke, 'langue': langue})
@@ -544,9 +555,41 @@ class PompageTest(unittest.TestCase):
                                  'catalogue drive', 'undersized',
                                  'sous-dimensionné'):
                     self.assertNotIn(interdit, page)
+                self.assertIn(manque, page)
         for note in self.NOTES_CATALOGUE:
             self.assertEqual(pompage._avertissement_lisible(note), '')
             self.assertEqual(pompage._avertissement_lisible(note, 'en'), '')
+
+    def test_la_source_d_irradiation_est_dite_en_mots_jamais_par_son_code(self):
+        # Lot 22 (reprise restes) — même mots que l'écran ; la distance de la
+        # ville de référence est la seule valeur reprise du code ; un code
+        # inconnu omet la ligne au lieu de l'imprimer brut.
+        from apps.calepinage.services.rapport import pompage
+        cas = (
+            ('pvgis_live', 'PVGIS, calculée au point du site',
+             'PVGIS, computed at the site location'),
+            ('pvgis_ville:agadir', 'PVGIS, table de la ville du site',
+             'PVGIS, table for the site&#x27;s town'),
+            ('pvgis_ville_proche:bouznika~45km',
+             'PVGIS, ville de référence la plus proche (à 45 km)',
+             'PVGIS, nearest reference town (45 km away)'),
+            ('code_inconnu_x', None, None),
+        )
+        for code, fr, en in cas:
+            for langue, attendu in (('fr', fr), ('en', en)):
+                with self.subTest(code=code, langue=langue):
+                    stocke = copy.deepcopy(POMPAGE_STOCKE)
+                    stocke['pompage_dernier']['volumes']['source_irradiation'] = code
+                    page = pompage.html_de_section(
+                        {'resultat_stocke': stocke, 'langue': langue})
+                    for brut in ('pvgis_', 'code_inconnu', '~45km', 'bouznika',
+                                 'agadir'):
+                        self.assertNotIn(brut, page)
+                    if attendu:
+                        self.assertIn(attendu, page)
+                    else:
+                        self.assertNotIn("Source d'irradiation", page)
+                        self.assertNotIn('Irradiation source', page)
 
     def test_reserve_inconnue_jamais_imprimee_en_francais_dans_le_pdf_anglais(self):
         stocke = copy.deepcopy(POMPAGE_STOCKE)
