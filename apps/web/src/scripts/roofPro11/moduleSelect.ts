@@ -311,6 +311,21 @@ export function resoudreModuleDuPan(
 }
 
 /**
+ * Lot 22 (reprise) — LE module d'un pan pour tous ses chiffres affichés : la carte (`optimizer.ts`), le panneau
+ * « Disposition » (`layoutEditor.ts`), la ligne du pan, le total du site et le tableau par pan (`zones.ts`). Le
+ * catalogue choisissable de la société, complété par les modules du document (ACAL30 : un produit archivé reste
+ * résolu). Une résolution différente par endroit donnait deux kWc pour la même pose. Mêmes règles que
+ * `resoudreModuleDuPan` (sans `moduleId` : le module par défaut ; introuvable : le refus nommé).
+ */
+export function moduleEffectifDuPan(
+  choisissables: readonly ModuleDocument[],
+  modulesDuDocument: readonly unknown[] | null | undefined,
+  moduleId: string | null | undefined,
+): ModuleDocument | RefusModule {
+  return resoudreModuleDuPan(catalogueAvecModulesDuDocument(choisissables, modulesDuDocument).catalogue, moduleId);
+}
+
+/**
  * CALX109/CALX110 câblage — l'AFFECTATION courante, lue sur les pans eux-mêmes.
  *
  * Les trois consommateurs du choix de module (le sélecteur de `zones.ts`, le pavage de

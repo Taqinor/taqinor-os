@@ -1456,6 +1456,63 @@ describe('parcours utilisateur pro-11 — ACAL492 Ctrl + D sans obstacle parle',
   }, 300000);
 });
 
+/** Un rectangle d'environ `lx` × `ly` mètres autour du point donné (anneau ouvert). */
+function rectangleM(lx: number, ly: number, lng0 = -7.62, lat0 = 33.59): [number, number][] {
+  const dLat = ly / 111320;
+  const dLng = lx / (111320 * Math.cos((lat0 * Math.PI) / 180));
+  return [[lng0 - dLng / 2, lat0 - dLat / 2], [lng0 + dLng / 2, lat0 - dLat / 2], [lng0 + dLng / 2, lat0 + dLat / 2], [lng0 - dLng / 2, lat0 + dLat / 2]];
+}
+
+// Lot 22 (reprise pose libre, D4 de R68) — un toit plat d'environ 3 × 1,5 m tracé à la main : l'en-tête, la carte
+// « Le plus de panneaux » et le Total disent 1 panneau ; le statut ne dit jamais en même temps « Aucun module ».
+describe('parcours utilisateur pro-11 — lot 22 D4 : le statut ne contredit jamais la pose dessinée', () => {
+  beforeEach(() => {
+    fakeMaps.length = 0;
+    setupDom();
+    vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('no network in test'))));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  });
+
+  const tracerALaMain = async (lx: number, ly: number) => {
+    const init = await loadTool();
+    let api: import('../src/scripts/roofPro11/types').RoofToolApi | null = null;
+    init({ maptilerKey: 'test', reducedMotion: true, roofType: createRoofTypeSelect(document), onApiReady: (a) => { api = a; } });
+    fakeMaps[0].fire('load', {});
+    setBill('1500');
+    vi.useFakeTimers();
+    for (const [lng, lat] of rectangleM(lx, ly)) {
+      fakeMaps[0].fire('click', { lngLat: { lng, lat }, point: { x: 0, y: 0 } });
+      vi.advanceTimersByTime(241);
+    }
+    vi.useRealTimers();
+    (document.getElementById('rp9-finish') as HTMLButtonElement).click();
+    await flush();
+    return api!;
+  };
+
+  it('toit plat 3 × 1,5 m : 1 panneau posé et affiché, le statut ne dit pas « Aucun module »', async () => {
+    const api = await tracerALaMain(3, 1.5);
+    expect(intOf('rp9-reco-panels')).toBe(1);
+    expect(intOf('rp9-areas-total-panels')).toBe(1);
+    // À cet instant, la pose 3D (ctx.layoutPlan) n'existe pas encore (aucune couche WebGL) : le document n'a
+    // aucune géométrie de pose. Une condition fondée sur ctx.layoutPlan seul laisserait donc passer la contradiction.
+    expect((api.serializeLayout() as { zones: Array<{ geometry?: unknown }> }).zones[0].geometry).toBeUndefined();
+    expect(txt('rp9-status')).not.toMatch(/Aucun module|trop petite/);
+    expect(txt('rp9-status')).toMatch(/^Calcul prêt/);
+  }, 120000);
+
+  it('toit trop étroit (2,5 × 1,35 m) : aucun panneau, le statut nomme toujours la cause', async () => {
+    await tracerALaMain(2.5, 1.35);
+    expect(intOf('rp9-reco-panels')).toBe(0);
+    expect(txt('rp9-status')).toContain('Aucun module : le retrait de rive');
+    expect(txt('rp9-status')).toContain('Élargissez le tracé.');
+  }, 120000);
+});
+
 // Maquette Main (22/11, ACAL1288) — dans l'atelier plein écran (`.cal-coque`), les formes du toit sont six
 // tuiles illustrées + « Tracé libre » ; hors coque (mode lead), les mêmes puces texte qu'avant.
 describe('parcours utilisateur pro-11 — tuiles « Forme du toit » de la coque', () => {

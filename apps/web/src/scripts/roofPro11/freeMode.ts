@@ -118,9 +118,11 @@ export interface PoseLibreFigee {
 const sensLisible = (v: unknown): v is 'portrait' | 'landscape' | 'mixed' => v === 'portrait' || v === 'landscape' || v === 'mixed';
 const inclinaisonLisible = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0;
 
-function figee(areaId: string | null, sens: unknown, tiltDeg: unknown): PoseLibreFigee | null {
+/** Lot 22 (reprise pose libre) — `affleurante` : la pose suit un pan EN PENTE, son inclinaison est la pente du toit, pas un
+ *  choix de pose. Elle n'est donc jamais figée : la figer imposait la pente quittée au toit plat (puce « Toit plat »). */
+function figee(areaId: string | null, sens: unknown, tiltDeg: unknown, affleurante = false): PoseLibreFigee | null {
   const s = sensLisible(sens) ? sens : undefined;
-  const t = inclinaisonLisible(tiltDeg) ? tiltDeg : undefined;
+  const t = !affleurante && inclinaisonLisible(tiltDeg) ? tiltDeg : undefined;
   if (s === undefined && t === undefined) return null;
   return { areaId, ...(s ? { sens: s } : {}), ...(t !== undefined ? { tiltDeg: t } : {}) };
 }
@@ -128,16 +130,44 @@ function figee(areaId: string | null, sens: unknown, tiltDeg: unknown): PoseLibr
 /** La géométrie de la pose libre telle que le plan COURANT la dessine (entrée en mode libre, pose libre retouchée). */
 export function poseLibreDuPlan(plan: LayoutPlan | null | undefined, areaId: string | null): PoseLibreFigee | null {
   if (!plan) return null;
-  return figee(areaId, plan.grid?.panelOrientation, plan.tiltDeg);
+  return figee(areaId, plan.grid?.panelOrientation, plan.tiltDeg, plan.flush === true);
 }
 
 /** La géométrie ENREGISTRÉE avec une pose libre (`geometry.mode === 'free'`) ; `null` pour une pose réseau. */
 export function poseLibreEnregistree(
-  geo: { mode?: unknown; panelOrientation?: unknown; tiltDeg?: unknown } | null | undefined,
+  geo: { mode?: unknown; panelOrientation?: unknown; tiltDeg?: unknown; flush?: unknown } | null | undefined,
   areaId: string | null,
 ): PoseLibreFigee | null {
   if (!geo || geo.mode !== 'free') return null;
-  return figee(areaId, geo.panelOrientation, geo.tiltDeg);
+  return figee(areaId, geo.panelOrientation, geo.tiltDeg, geo.flush === true);
+}
+
+const NOM_DU_SENS = { portrait: 'portrait', landscape: 'paysage', mixed: 'mixte' } as const;
+const degres = (v: number) => `${String(Math.round(v * 10) / 10).replace('.', ',')}°`;
+
+/**
+ * Lot 22 (reprise pose libre) — ce que le passage au toit plat / en pente change au placement libre du pan actif, dit en
+ * clair : le sens des panneaux (gardé ou non) et leur inclinaison (la pente quittée ou imposée). `avant` / `apres` sont
+ * les plans dessinés avant et après le re-pavage. `null` quand aucun des deux n'est lisible (rien d'inventé).
+ */
+export function phraseToitPoseLibre(
+  avant: Pick<LayoutPlan, 'grid' | 'tiltDeg' | 'flush'> | null | undefined,
+  apres: Pick<LayoutPlan, 'grid' | 'tiltDeg' | 'flush'> | null | undefined,
+  toit: 'flat' | 'pitched',
+): string | null {
+  if (!avant || !apres) return null;
+  const parts: string[] = [];
+  const sa = avant.grid?.panelOrientation, sb = apres.grid?.panelOrientation;
+  if (sensLisible(sa) && sensLisible(sb)) {
+    parts.push(sa === sb ? `les panneaux du placement libre restent en ${NOM_DU_SENS[sb]}` : `les panneaux du placement libre passent de ${NOM_DU_SENS[sa]} à ${NOM_DU_SENS[sb]}`);
+  }
+  const ta = avant.tiltDeg, tb = apres.tiltDeg;
+  if (inclinaisonLisible(ta) && inclinaisonLisible(tb)) {
+    const de = `${degres(ta)}${avant.flush ? ' (la pente du toit quitté)' : ''}`, a = `${degres(tb)}${apres.flush ? ' (la pente du toit)' : ''}`;
+    parts.push(degres(ta) === degres(tb) ? `leur inclinaison reste ${a}` : `leur inclinaison passe de ${de} à ${a}`);
+  }
+  if (!parts.length) return null;
+  return `Passage au toit ${toit === 'flat' ? 'plat' : 'en pente'} : ${parts.join(' ; ')}.`;
 }
 
 /**

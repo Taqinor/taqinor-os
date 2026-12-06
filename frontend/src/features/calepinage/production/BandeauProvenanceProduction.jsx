@@ -43,7 +43,11 @@ import { lienManque } from './lienManque'
    `data-source-prod` de `#rp9-reco-why`, posé par `optimizer.ts::paintCard`) ;
    la perte citée est la constante réellement passée au service, importée. */
 const MENTION_PVGIS = `Estimation rapide (PVGIS PVcalc, pertes forfaitaires ${PVGIS_LIVE_LOSS_PCT} %)`
-const MENTION_ATELIER = "Estimation rapide de l'atelier — avant la simulation"
+/* R81 — la mention de l'atelier ne parle JAMAIS de simulation : « avant la simulation » contredisait, sur la même ligne,
+   « — Simulation : P50 … » dès qu'une simulation existait (y compris celle que le serveur lance seul après un
+   enregistrement). Jamais simulé : la ligne dit seulement ce qu'est le chiffre ; simulé : la moitié « Simulation »
+   vient à sa suite. */
+const MENTION_ATELIER = "Estimation rapide de l'atelier"
 const pvgisARepondu = (source) => /PVGIS/.test(source || '') && !/indisponible|table/i.test(source || '')
 
 function useSourceCarte() {
@@ -83,8 +87,7 @@ export default function BandeauProvenanceProduction({ calepinageId, chiffrage = 
 
   return (
     <p className="mt-2 text-xs text-foreground" data-testid="calx65-bandeau">
-      <span data-testid="calx65-rapide">{pvgisARepondu(source) ? MENTION_PVGIS
-        : simulationARefaire(data) ? "Estimation rapide de l'atelier" : MENTION_ATELIER}</span>
+      <span data-testid="calx65-rapide">{pvgisARepondu(source) ? MENTION_PVGIS : MENTION_ATELIER}</span>
       {!aSimulation && simulationARefaire(data) && (
         <span className="block" data-testid="cal-simulation-a-refaire">
           {`${phraseSimulationARefaire(data)} `}

@@ -920,7 +920,7 @@ describe('Étape Résultats — la simulation part seule (ACAL1987)', () => {
       </MemoryRouter>,
     )
     const pastille = () => within(screen.getByTestId('cal-etape-resultats'))
-    expect(pastille().getByText('5 à régler')).toBeInTheDocument() // avant la lecture : le parcours servi
+    expect(pastille().queryByText(/à régler/)).toBeNull() // Lot 22 (R81) : la liste n'est pas lue, le rail ne dit rien
     await waitFor(() => expect(pastille().getByText(`${nManquants} à régler`)).toBeInTheDocument())
     // le bouton de calcul publie aussi : démonter l'étape ne retire que la publication de l'étape
     publierRefus(1, [{ champ: 'a', motif: 'A' }, { champ: 'b', motif: 'B' }, { champ: 'c', motif: 'C' }], 'autre')

@@ -105,7 +105,7 @@ import {
 } from '../lib/applianceConsumption';
 import { type LayoutState } from '../lib/layoutVariability';
 import { type FreeLayoutState, type FreeMargins } from '../lib/freeLayout';
-import { DEFAULT_FREE_MARGINS, poseLibreEnregistree } from './roofPro11/freeMode';
+import { DEFAULT_FREE_MARGINS, phraseToitPoseLibre, poseLibreEnregistree } from './roofPro11/freeMode';
 import { statutSurfaceTropPetite } from './roofPro11/statutPanVide'; // ACAL1966
 
 import {
@@ -2236,6 +2236,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     // posés à la main AVANT le recalc : recompute()/pitchedRecompute() re-pavent le toit
     // (nouvelle lattice via renderScene → layoutState nullé), ce qui sinon ferait retomber
     // silencieusement la pose personnalisée sur l'optimum et périmerait les readouts.
+    layoutEditor.poseLibreAuPanActif(); // lot 22 — le placement libre d'un autre pan n'est jamais capturé ici
     const prevCenters = layoutMode || (freeMode && freeState) ? occupiedCenters() : null, origineAvant = layoutPlan?.pack.origin; // ACAL2032 — le placement libre aussi, même panneau fermé
     if (roofType === 'pitched') pitchedRecompute();
     else recompute();
@@ -2299,6 +2300,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
   }
   function setRoofType(t: RoofType) {
     if (roofType === t) return;
+    const planLibreAvant = layoutEditor.isFreeMode() ? layoutPlan : null; // lot 22 — le placement libre du pan actif, tel que dessiné avant
     roofType = t;
     // W35 — on masque SEULEMENT les contrôles propres au plat (#rp9-flat-only) ; la pose
     // et la marge (axes libres en pente) restent visibles. Le bloc pente apparaît en pente (syncRoofTypeChips).
@@ -2314,6 +2316,10 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
         : 'Tout est calé sur le meilleur compromis. Verrouillez une option et le reste se re-résout en direct.';
     }
     if (closed) recalc();
+    // Lot 22 (reprise pose libre) — le sens et l'inclinaison d'un placement libre ne changent jamais en silence : ce que
+    // le passage au toit plat / en pente a changé s'ajoute au statut du re-pavage.
+    const phraseToit = closed && planLibreAvant && layoutEditor.isFreeMode() ? phraseToitPoseLibre(planLibreAvant, layoutPlan, t) : null;
+    if (phraseToit) setStatus([statusEl?.textContent?.trim(), phraseToit].filter(Boolean).join(' '));
   }
 
   // — Recalcul complet (cerveau) —
@@ -2338,7 +2344,11 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     // instantané affiché, puis affiné PVGIS au GPS exact ci-dessous.
     recomputeMatrix();
     renderSelection();
-    if (rec.recommended.count === 0) {
+    // Lot 22 (reprise pose libre, D4 de R68) — « Aucun module » seulement quand RIEN n'est posé : ni par le solveur vivant
+    // (barre, carte, Total : liveActiveResult), ni dans la pose 3D (layoutPlan, en-tête). La recommandation peut ne rien
+    // tenir là où la pose vivante en tient un ; layoutPlan seul ne suffit pas : il n'existe qu'une fois la couche 3D montée.
+    const poseDessinee = Math.max(liveActiveResult()?.panels ?? 0, layoutPlan ? layoutOptimalCount : 0);
+    if (rec.recommended.count === 0 && poseDessinee === 0) {
       setStatus(statutSurfaceTropPetite(activeAreaId, vertices, ctx.centroidLat, setbackOf(), activeArea()?.edges)); renderAreasPanel(); // ACAL1966
     } else if (rec.roofLimited) {
       setStatus('Calcul prêt. Ce toit ne couvre pas toute la facture : l’Est-Ouest maximise ce qui est possible.');
@@ -2464,6 +2474,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
    *  la facture ni la liste des zones. Partagé par « Effacer » (reset complet) et
    *  « + Ajouter une zone » (nouveau tracé vierge sur la même facture). */
   function clearEditorState() {
+    layoutEditor.poseLibreAuPanActif(); // lot 22 — un pan neuf ne reçoit pas le placement libre du pan quitté
     vertices = [];
     closed = false;
     obstacles = [];
@@ -2584,6 +2595,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
   /** Charge l'enregistrement d'une zone dans l'état d'édition (géométrie + réglages),
    *  recompute le centroïde, et la rend en 3D via le pipeline mono-zone. */
   function loadArea(a: AreaRecord) {
+    layoutEditor.poseLibreAuPanActif(); // lot 22 — le placement libre du pan quitté reste à ce pan (enregistré sur lui), jamais reposé ici
     vertices = [...a.vertices];
     obstacles = a.obstacles.map((o) => ({ ...o }));
     roofType = a.roofType;

@@ -318,6 +318,50 @@ describe('ACAL28 — hydrateLayout free conserve face E/W', () => {
 });
 
 // ═══════════════════════════════════════════════════════════════════════════════
+// Lot 22 (reprise pose libre) — le placement libre appartient à SON pan. « Voir » un autre
+// pan rejouait `recalc` avec les panneaux libres du pan quitté (`occupiedCenters`), les
+// reposait sur le nouveau pan et figeait le sens du nouveau pan (`reenterCustomLayout`).
+// On rejoue ici l'ordre réel de `selectArea` → `loadArea` → `recalc` → `hydrateLayout`.
+// ═══════════════════════════════════════════════════════════════════════════════
+describe('Lot 22 (reprise pose libre) — le placement libre appartient à son pan', () => {
+  it('passer de A (libre) à B ne porte ni les panneaux ni la géométrie figée de A ; revenir sur A la retrouve intacte', () => {
+    const { map } = makeMap();
+    const planA = makePlan(40);
+    (planA.grid as unknown as { panels: unknown[] }).panels = [{ cx: 0, cy: 0 }, { cx: -3, cy: 0 }];
+    const planB = makePlan(15);
+    (planB.grid as unknown as { panels: unknown[] }).panels = [{ cx: 4, cy: 4 }];
+    const ctx = makeFreeCtx(planA, []) as unknown as Ctx & Record<string, unknown>;
+    Object.assign(ctx, { freeMode: false, freeState: null, layoutMode: false, activeAreaId: 'A' });
+    const editor = createLayoutEditor(ctx, makeDeps(map));
+    const poseA = [{ cx: 0.4, cy: 0.3 }, { cx: -3.2, cy: 0.1 }, { cx: -7.1, cy: 2.5 }];
+    const figeeA = { areaId: 'A', sens: 'portrait' as const, tiltDeg: 10 };
+    ctx.poseLibreFigee = figeeA;
+    expect(editor.hydrateLayout(poseA, [-7.6, 33.5], 'free')).toBe(true);
+    expect(editor.isFreeMode()).toBe(true);
+
+    // « Voir » B : `loadArea` remet la lattice à zéro, pose la géométrie enregistrée de B (aucune : B n'est pas libre),
+    // puis `recalc` capture les centres posés, re-pave B et re-entre la disposition.
+    ctx.activeAreaId = 'B';
+    Object.assign(ctx, { layoutState: null, layoutPlan: planB, poseLibreFigee: null });
+    const prev = editor.occupiedCenters();
+    expect(prev).toEqual([]); // rien du pan A ne part vers B
+    editor.reenterCustomLayout(prev, planA.pack.origin);
+    expect(editor.isFreeMode()).toBe(false);
+    expect(ctx.freeState).toBeNull();
+    expect(editor.freePanels()).toEqual([]);
+    expect(ctx.poseLibreFigee).toBeNull(); // le sens de B n'est pas figé par la pose de A
+
+    // Retour sur A : sa pose libre enregistrée revient telle quelle, avec SA géométrie figée.
+    ctx.activeAreaId = 'A';
+    Object.assign(ctx, { layoutState: null, layoutPlan: planA, poseLibreFigee: figeeA });
+    expect(editor.occupiedCenters()).toEqual([]);
+    expect(editor.hydrateLayout(poseA, [-7.6, 33.5], 'free')).toBe(true);
+    expect(editor.freePanels().map((p) => [p.cx, p.cy])).toEqual(poseA.map((p) => [p.cx, p.cy]));
+    expect(ctx.poseLibreFigee).toEqual(figeeA);
+  });
+});
+
+// ═══════════════════════════════════════════════════════════════════════════════
 // R74-O3 — « N panneaux reposés à l'identique » dit la pose RELUE : la phrase se tait dès
 // que la pose courante n'est plus celle-là (cible changée, re-pavage, pose disparue), au
 // lieu de rester affichée sur un plan qui montre autre chose.

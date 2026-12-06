@@ -27,6 +27,7 @@ import calepinageApi from '../../../../../api/calepinageApi'
 import { OPTIONS_TELECHARGEMENT } from '../../../documents/telechargement'
 import { ContexteCoque } from '../contexteCoque'
 import EtapeSchema from './EtapeSchema'
+import { premierOngletEtape } from '../../parcoursGuide'
 
 const contrat = (nom, cle) => structuredClone(exempleContrat('calepinage', nom, cle))
 
@@ -275,6 +276,20 @@ describe('EtapeSchema — sous-écran « Schéma électrique » (ACAL1301)', () 
     await waitFor(() => expect(pdf).not.toBeDisabled())
     fireEvent.click(pdf)
     expect(await within(pied).findByText(/n'a pas fini de préparer ce document/)).toBeTruthy()
+  })
+
+  it('aucun panneau posé (lot 22, reprise 5ba094734) : « Schéma pas encore disponible », jamais « non conforme », et le lien ouvre l’étape Panneaux', async () => {
+    servir()
+    const motif = 'Aucun panneau n\'est posé : posez les panneaux à l\'étape Panneaux, le schéma se dessinera ensuite.'
+    calepinageApi.calepinages.schemaUnifilaire.mockResolvedValue({ data: {
+      ...sld(), svg: null, blocs: [], schema_electrique: null, bloquants: [motif], manquantes: [] } })
+    rendre()
+    expect(await screen.findByText('Schéma pas encore disponible')).toBeTruthy()
+    expect(screen.getByText(motif)).toBeTruthy()
+    expect(screen.queryByText(/non conforme/i)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Aller à l’étape Panneaux' }))
+    expect(new URLSearchParams(screen.getByTestId('temoin-url').textContent).get('onglet'))
+      .toBe(premierOngletEtape('panneaux'))
   })
 
   it('« Raccordement » rouvre l’étape Électrique', async () => {

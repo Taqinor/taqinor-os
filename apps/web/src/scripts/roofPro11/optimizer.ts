@@ -54,7 +54,7 @@ import {
   catalogueAvecModulesDuDocument,
   kwcDuPan,
   MODULE_PAR_DEFAUT_ATELIER,
-  resoudreModuleDuPan,
+  moduleEffectifDuPan,
   type ModuleDocument,
 } from './moduleSelect';
 import { type Panel2Module } from '../../lib/roofPro2';
@@ -459,7 +459,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
   const moduleDuPanActif = (): ModuleDocument | null => {
     const moduleId = ctx.activeArea()?.moduleId;
     if (!moduleId) return null;
-    const module = resoudreModuleDuPan(catalogueAvecModulesDuDocument(catalogueModules, ctx.modulesDuDocument).catalogue, moduleId);
+    const module = moduleEffectifDuPan(catalogueModules, ctx.modulesDuDocument, moduleId); // Lot 22 (reprise) — la résolution de la ligne, du total et du tableau
     return estRefus(module) ? null : module;
   }; const prodServieAuKwc = (k: number | null): number | null => (modeErp() ? productionServie(etatEco(ctx).chiffrage, k) : null); // T4-V2-021 — production servie au kWc posé
 

@@ -44,9 +44,10 @@ describe('BandeauProvenanceProduction (CALX65)', () => {
     rendre()
 
     const bandeau = await screen.findByTestId('calx65-bandeau')
-    expect(within(bandeau).getByTestId('calx65-rapide')).toHaveTextContent(
-      "Estimation rapide de l'atelier — avant la simulation",
-    )
+    // R81 — jamais simulé : la mention ne parle pas de simulation (« avant la simulation » n'a de sens que si une
+    // simulation suit — et la moitié « Simulation » n'existe pas ici).
+    expect(within(bandeau).getByTestId('calx65-rapide').textContent).toBe("Estimation rapide de l'atelier")
+    expect(bandeau.textContent).not.toMatch(/simulation/i)
     // UNE SEULE mention (Done) : la moitié « Simulation » n'existe pas.
     expect(within(bandeau).queryByTestId('calx65-simulation')).toBeNull()
   })
@@ -62,6 +63,10 @@ describe('BandeauProvenanceProduction (CALX65)', () => {
     act(() => publierResultat(1, exempleContrat('calepinage', 'calepinage_resultat')))
     expect(await screen.findByTestId('calx65-simulation')).toHaveTextContent(/P50 13.000 kWh\/an/)
     expect(calepinageApi.calepinages.resultat).toHaveBeenCalledTimes(1)
+    // R81 — la simulation que le serveur lance seul après un enregistrement s'affiche : le bandeau ne dit plus, dans la
+    // même phrase, « avant la simulation » et « Simulation : P50 ».
+    expect(screen.getByTestId('calx65-bandeau')).not.toHaveTextContent(/avant la simulation/)
+    expect(screen.getByTestId('calx65-rapide').textContent).toBe("Estimation rapide de l'atelier")
   })
 
   /* ACAL894 — la provenance de la carte (`data-source-prod` de #rp9-reco-why). */
@@ -108,6 +113,7 @@ describe('BandeauProvenanceProduction (CALX65)', () => {
     // Les DEUX mentions sont visibles ENSEMBLE (le même bandeau), jamais l'une
     // à la place de l'autre.
     expect(within(bandeau).getByTestId('calx65-rapide')).toHaveTextContent('Estimation rapide')
+    expect(bandeau).not.toHaveTextContent(/avant la simulation/) // R81
     const simulation = within(bandeau).getByTestId('calx65-simulation')
     expect(simulation).toHaveTextContent('P50')
     // `formatNumber` insère une espace fine insécable dans « 13 000 » :
