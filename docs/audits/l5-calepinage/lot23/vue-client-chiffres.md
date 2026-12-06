@@ -13,3 +13,9 @@
 ## Jumeaux (tâche 5)
 - `client/partiesClient.jsx:127-135,171` — pilule « Estimation » et mention « Estimation pour une année moyenne » : corrigés avec la tâche 2 (le mot vient de la tuile).
 - `client/HabillageClient.jsx:171-172` — présentation 3D : lit `donnees.tuiles` (même `tuilesClient`), corrigé par la même source.
+- `client/vueClient.helpers.js:166-190` — part de la consommation (tâche 3) : simulation à jour ⇒ `partServie` (tue si non servie, d'une autre taille, ou taille invérifiable) ; sinon la part de la conception sous `partDeLaConceptionDite` (garde R77 de l'étape Panneaux). Plus aucune autre lecture de production ou de part dans `client/**` (relu par recherche de `couverture_pct|taux_couverture|production_annuelle|estimation`).
+
+Hors `client/**` — à faire (autre chaîne : le DEVIS, pas `GET resultat/`) :
+- À faire — page client publique `apps/web/src/pages/proposition/[...token].astro:712` : production = `q.prod_kwh` du devis, couverture du payload de proposition ; elle ne lit ni `simule` ni le P50. Elle peut diverger de l'atelier si le devis n'est pas resynchronisé (écart servi `ecart_devis`, étape Documents). Non vérifié à l'écran.
+- À faire — PDF `quote_engine` : `figures.py:740-742` imprime `prod_kwh` du devis ; `builder.py:1421-1444` reprend la production du calepinage dans `etude_params` (recalée à la taille vendue) ; le P50 bancable n'est imprimé que s'il concorde (`bankable.py:59-71`). Aucun lien avec la vue client ; à rapprocher du P50 à jour dans un lot ventes, sans toucher au moteur ni aux statuts.
+- À faire — « Envoyer le lien » (`client/partiesClient.jsx:14-16`, `whatsapp-preview`) : envoie le lien de la page client ci-dessus ; ses chiffres sont ceux du devis, donc soumis au même point.
