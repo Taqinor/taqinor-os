@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 import { Icone } from '../atelier/coque/primitives'
 import { lienManque, lienEtape } from './lienManque'
 import { BandeauBorneHaute } from './BandeauProvenanceProduction'
-import { estIncomplet } from './BandeauProvenanceProduction.helpers'
+import { estIncomplet, periodeMeteo } from './BandeauProvenanceProduction.helpers'
 import { nomDePerte } from './nomsPertes'
 import { kwh } from './ResultatHeros.helpers'
 import { GrosChiffre } from './TuilesResultat'
@@ -263,6 +263,17 @@ export default function ResultatIncomplet({ calepinageId, data, parcours = null,
   const total = data?.production?.total
   // Relecture E5 M1 — la conception servie à côté : la production de la POSE porte son nom exact.
   const nom = nomProduction ?? 'Production la première année'
+  // Reprise lot 22 — un fichier météo déposé de moins de douze mois n'est pas un plafond : LA phrase servie (mois
+  // manquants, geste), la même que le refus du devis ; aucune liste de pertes à renseigner n'y changerait rien.
+  // Le serveur n'y publie aucune production annuelle (p50 absent) : la phrase passe donc avant `estIncomplet`.
+  const periode = periodeMeteo(data)
+  if (periode) {
+    return (
+      <section className="cal-res-carte" role="status" data-testid="cal-periode-meteo-resultat">
+        <p className="m-0">{periode.message}</p>
+      </section>
+    )
+  }
   if (!estIncomplet(total)) return null
   const aRenseigner = data?.cascade?.a_renseigner
   const lignes = Array.isArray(aRenseigner?.lignes) ? aRenseigner.lignes : []

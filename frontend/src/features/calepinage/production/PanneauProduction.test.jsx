@@ -137,6 +137,24 @@ describe('PanneauProduction (CAL236)', () => {
     expect(etat).toHaveTextContent('Production non calculée')
   })
 
+  // Reprise lot 22 (réserve sur 3dd661991) — un fichier météo déposé de 7 mois : le héros disait « non calculée » sans la
+  // raison. L'écran dit la phrase SERVIE (`periode_meteo.message`, la même que le refus du devis), jamais « plafond ».
+  it('reprise lot 22 — fichier météo de 7 mois : la phrase servie, ni plafond ni borne haute', async () => {
+    const data = JSON.parse(JSON.stringify(exempleContrat('calepinage', 'calepinage_resultat', 'exemple')))
+    Object.assign(data.production.total, {
+      p50_kwh: null, complete: false, portee: 'periode_partielle', mois_couverts: [1, 2, 3, 4, 5, 6, 7],
+    })
+    const message = 'Le fichier météo déposé ne couvre que 7 mois (janvier à juillet) : il manque août à décembre.'
+    data.periode_meteo = { mois: [1, 2, 3, 4, 5, 6, 7], manquants: [8, 9, 10, 11, 12], perimee: false, message }
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data })
+    rendre()
+    const phrase = await screen.findByTestId('cal-periode-meteo-resultat')
+    expect(phrase).toHaveTextContent(message)
+    expect(within(screen.getByTestId('acal443-heros')).getByText('non calculée')).toBeInTheDocument()
+    expect(screen.queryByTestId('acal700-incomplet')).toBeNull()
+    expect(screen.getByTestId('cal236-panneau')).not.toHaveTextContent(/plafond|borne haute/i)
+  })
+
   it('ACAL443 — héros : P50 en grand, trois secondaires, détails repliés ; non simulé ou périmé : un seul état, zéro tuile', async () => {
     servir('exemple')
     const { unmount } = rendre()
