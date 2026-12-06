@@ -921,6 +921,24 @@ describe('ACAL520 — motifPanVerrouille', () => {
     expect(refuserGestePente(undefined, 0, dire, remettre)).toBe(false);
     expect(dire).not.toHaveBeenCalled(); expect(remettre).not.toHaveBeenCalled();
   });
+  // ACAL574 — un pan EXISTANT (déjà posé) refuse lui aussi la pente et l'azimut, avec la phrase de `motifPanExistant`.
+  it('refuserGestePente : pan existant ⇒ refus dit avec la phrase du pan existant, curseur remis, rend true', () => {
+    const dire = vi.fn(); const remettre = vi.fn();
+    expect(refuserGestePente({ existant: true, label: 'Pan 1' }, 1, dire, remettre)).toBe(true);
+    expect(dire).toHaveBeenCalledWith(motifPanExistant({ existant: true }, 1));
+    expect(remettre).toHaveBeenCalledTimes(1);
+    // Le pan verrouillé garde sa propre phrase (verrou d'abord).
+    dire.mockClear();
+    refuserGestePente({ verrouille: true, existant: true, label: 'Pan 1' }, 0, dire, remettre);
+    expect(dire).toHaveBeenCalledWith(motifPanVerrouille({ verrouille: true, label: 'Pan 1' }, 0));
+    // Le vrai chemin du curseur « Inclinaison fine » : rien d'appliqué sur un pan existant.
+    const curseur = { value: '30', dataset: {} as Record<string, string>, ownerDocument: { activeElement: null } };
+    const appliquees: number[] = [];
+    const onTilt = gesteCurseurPente(curseur as unknown as HTMLInputElement, () => ({ pan: { existant: true, label: 'Pan 1' }, index: 0 }), () => {}, (v) => appliquees.push(v));
+    curseur.value = '40'; onTilt();
+    expect(appliquees).toEqual([]);
+    expect(curseur.value).toBe('30');
+  });
   // Lot 21 — le moteur ramène le curseur à 18 pendant qu'il a le focus : un refus remet 18 (le libellé), pas 25.
   it('memoireCurseur : après un refus, le curseur reprend la valeur que le moteur a affichée en dernier', () => {
     const doc = { activeElement: null as unknown };
@@ -964,6 +982,29 @@ describe('D-ACAL-196 — le curseur « Inclinaison fine » refuse sur un pan ver
     g.bouger('12.5'); expect(g.appliquees).toEqual([12.5]); expect(g.curseur.value).toBe('12.5');
     g.bouger('abc'); expect(g.appliquees).toEqual([12.5]);
     expect(g.dites).toEqual([]);
+  });
+});
+
+// Lot 22 — la ligne d'un pan (liste des pans) dit le kWc du MODULE du pan, le même calcul que le total du site
+// (`kwcDuPan(nombre, module)`), jamais le kWc brut du solveur (`r.kwc`, au module par défaut).
+describe('Lot 22 — kWc de la ligne d’un pan = calcul du total du site', () => {
+  it('pan au module 710 W, 10 panneaux, résultat du solveur à 7,2 kWc : la ligne et le total disent 7,1 kWc', () => {
+    const m710 = { id: 'produit-7', produitId: 7, libelle: 'Module 710 W', longueurMm: 2384, largeurMm: 1303, epaisseurMm: 33, poidsKg: 38, pmaxWc: 710, source: 'fiche' };
+    const catalogue = { calepinage: 1, modules: [{ module: m710, selectionnable: true, champs_manquants: [], motif: null }], champs_requis: [], motif_liste_vide: null };
+    const g = globalThis as unknown as { document?: Document };
+    const avant = g.document;
+    g.document = new JSDOM('<!doctype html><body><div id="rp9-areas"><ul id="liste"></ul><dd id="kwc-total"></dd></div></body>').window.document;
+    try {
+      const resultat = { panels: 10, kwc: 7.2, annualKwh: 0, savingsLow: 0, savingsHigh: 0 } as unknown as AreaRecord['result'];
+      const areas = [panDeTest('area-1'), panDeTest('area-2', { moduleId: 'produit-7', result: resultat })];
+      const ctx = { ...ctxDeBase(areas, 'area-1'), opts: { modulesDisponibles: catalogue }, activeArea: () => areas[0], closed: true,
+        dom: { areasWindowEl: document.getElementById('rp9-areas'), areasListEl: document.getElementById('liste'), areasTotalKwcEl: document.getElementById('kwc-total') } } as unknown as Ctx;
+      createZones(ctx, { recalc: vi.fn(), setStatus: vi.fn() }).renderAreasPanel();
+      const ligne = document.querySelector('[data-area-select="area-2"]')?.closest('li')?.textContent ?? '';
+      expect(document.getElementById('kwc-total')?.textContent).toBe('7,1 kWc');
+      expect(ligne).toContain('7,1 kWc');
+      expect(ligne).not.toContain('7,2 kWc');
+    } finally { g.document = avant; }
   });
 });
 
@@ -1180,6 +1221,72 @@ describe("ACAL1527 — annuler le report rend le module d'origine des pans cible
       expect(ctx.areas.map((a) => (a.result as { placedCount: number } | null)?.placedCount ?? null)).toEqual([null, 12, 12]);
       expect(ctx.areas.map((a) => a.label)).toEqual(['Zone 1', 'Zone 2', 'Zone 3']);
     } finally { g.document = avant.d; g.window = avant.w; g.Event = avant.e; }
+  });
+});
+
+// ACAL554 / ACAL1527 — chemin RÉEL du bouton : chaque pan coché est activé par « Voir » (loadArea → re-pavage →
+// `hydrateLayout` de sa pose enregistrée) ; cette activation vidait l'historique, la photo du report avec.
+describe('ACAL554 / ACAL1527 — le report passe par « Voir » et reste annulable ; ↶ suit l’historique', () => {
+  const monterAtelier = async () => {
+    const { createLayoutEditor } = await import('./layoutEditor');
+    const { createOptimizer } = await import('./optimizer');
+    const { carteEditeurFactice, depsEditeur } = await import('./harnaisAtelier');
+    const fen = new JSDOM('<!doctype html><body><ul id="l"></ul><div id="w"></div><button id="rp9-layout-undo"></button><button id="rp9-layout-redo"></button><p id="rp9-layout-note"></p></body>').window;
+    const g = globalThis as unknown as { document?: Document; window?: unknown; Event?: unknown };
+    const avant = { d: g.document, w: g.window, e: g.Event };
+    Object.assign(g, { document: fen.document, window: fen, Event: fen.Event });
+    const { ctx, deps } = montagePlat(rectRing(10, 7), { chiffrage: null, rendementPvgis: null }, 0);
+    const areas = ctx.areas as AreaRecord[];
+    for (const id of ['z2', 'z3']) areas.push(panDeTest(id, { label: '', vertices: rectRing(10, 7) as LngLat[], roofType: 'flat', moduleId: 'canadien-600' }));
+    const dom = { areasListEl: fen.document.getElementById('l'), areasWindowEl: fen.document.getElementById('w') };
+    Object.assign(ctx, { activeArea: () => areas.find((a) => a.id === ctx.activeAreaId), dom, layoutMode: false, layoutSel: null, pitchDeg: 0, facingAzimuthDeg: 180, facingManual: false });
+    const opt = createOptimizer(ctx, deps);
+    const editeur = createLayoutEditor(ctx, depsEditeur(carteEditeurFactice(fen.document.createElement('div'))));
+    // « Voir » (roof-tool-pro11.ts::loadArea) : active le pan, le re-pave, y repose sa pose enregistrée en lattice.
+    const voir = vi.fn((id: string) => {
+      ctx.activeAreaId = id;
+      opt.liveResolveFlat();
+      editeur.ensureLayoutState();
+      editeur.hydrateLayout(ctx.layoutState!.cells.slice(0, 4), undefined, 'lattice');
+    });
+    voir('z1');
+    const undoBtn = fen.document.getElementById('rp9-layout-undo') as HTMLButtonElement;
+    return { fen, ctx, areas, dom, editeur, voir, undoBtn, remettre: () => Object.assign(g, { document: avant.d, window: avant.w, Event: avant.e }) };
+  };
+
+  it('Appliquer puis Confirmer sur 2 pans, puis ↶ : les zones 2 et 3 retrouvent leur module, ↶ s’éteint ensuite', async () => {
+    const m = await monterAtelier();
+    try {
+      createZones(m.ctx, { redrawTrace: vi.fn(), redrawObstacles: vi.fn(), recalc: vi.fn(), setStatus: vi.fn(), selectArea: m.voir });
+      const bouton = m.fen.document.createElement('button');
+      bouton.dataset.areaReport = 'z1';
+      m.dom.areasListEl!.appendChild(bouton);
+      bouton.dispatchEvent(new m.fen.MouseEvent('click', { bubbles: true }));
+      const boite = m.fen.document.getElementById('rp9-pan-report')!;
+      for (const c of boite.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')) c.checked = true;
+      const ok = boite.querySelector<HTMLButtonElement>('[data-report="ok"]')!;
+      ok.click(); // « Appliquer » : liste et demande confirmation
+      ok.click(); // « Confirmer »
+      expect(m.voir.mock.calls.map((c) => c[0])).toEqual(['z1', 'z2', 'z3', 'z1']); // chaque pan coché activé, la source à la fin
+      expect(m.areas.map((a) => a.moduleId ?? null)).toEqual([null, null, null]);
+      expect(m.undoBtn.disabled).toBe(false);
+      expect(m.editeur.undo()).toBe(true);
+      expect(m.areas.map((a) => a.moduleId ?? null)).toEqual([null, 'canadien-600', 'canadien-600']);
+      expect(m.undoBtn.disabled).toBe(true); // plus rien à défaire : ↶ ne reste pas allumé
+    } finally { m.remettre(); }
+  });
+
+  it('une nouvelle session de disposition vide l’historique : ↶ s’éteint avec lui', async () => {
+    const m = await monterAtelier();
+    try {
+      const frais = (await import('./layoutEditor')).createLayoutEditor(m.ctx, (await import('./harnaisAtelier')).depsEditeur(
+        (await import('./harnaisAtelier')).carteEditeurFactice(m.fen.document.createElement('div'))));
+      m.ctx.pushWorkshopHistory?.();
+      expect(m.undoBtn.disabled).toBe(false);
+      frais.setLayoutMode(true); // rien d'hydraté sur cet éditeur : historique propre
+      expect(frais.undo()).toBe(false);
+      expect(m.undoBtn.disabled).toBe(true);
+    } finally { m.remettre(); }
   });
 });
 

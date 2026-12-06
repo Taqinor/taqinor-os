@@ -799,6 +799,34 @@ describe('ACAL1528 — Ctrl+V : un seul collage, une seule note vraie', () => {
     expect(note).not.toContain('refusé');
     expect(ecran).not.toHaveBeenCalled(); // la frappe traitée par l'atelier ne remonte pas à l'écran
   });
+
+  it('un collage REFUSÉ est lui aussi traité : l’écran ne rappelle pas le geste (un seul appel, une seule note)', () => {
+    viderCollage();
+    const src = buildFreeEditor(40, [0, 6, 12].map((u) => ({ cx: -u, cy: 0 })));
+    src.editor.setSelection([0, 1, 2]);
+    expect(src.editor.copierSelection()).toBe(true);
+    const { editor, ctx } = buildFreeEditor(5, []); // lot de 12 m de large : ne tient pas dans 10 m
+    ctx.layoutState = { cells: [], occupied: new Set<number>() } as unknown as Ctx['layoutState'];
+    const ecran = vi.fn(() => { editor.collerSelection(); });
+    window.addEventListener('keydown', ecran);
+    const frappe = new KeyboardEvent('keydown', { key: 'v', ctrlKey: true, bubbles: true, cancelable: true });
+    try {
+      document.body.dispatchEvent(frappe);
+    } finally { window.removeEventListener('keydown', ecran); }
+    expect(editor.freePanels()).toEqual([]);
+    expect(document.getElementById('rp9-layout-note')?.textContent).toContain('Collage refusé');
+    expect(ecran).not.toHaveBeenCalled(); // avant : le refus remontait, l'écran recollait et réécrivait le refus
+    expect(frappe.defaultPrevented).toBe(true); // la frappe est consommée par l'atelier, pas rendue au navigateur
+  });
+
+  it('Ctrl+V sans rien en mémoire : la frappe n’est pas prise (elle reste au navigateur et à l’écran)', () => {
+    viderCollage();
+    const { ctx } = buildFreeEditor(40, [{ cx: 0, cy: 0 }]);
+    ctx.layoutState = { cells: [], occupied: new Set<number>() } as unknown as Ctx['layoutState'];
+    const frappe = new KeyboardEvent('keydown', { key: 'v', ctrlKey: true, bubbles: true, cancelable: true });
+    document.body.dispatchEvent(frappe);
+    expect(frappe.defaultPrevented).toBe(false);
+  });
 });
 
 describe('ACAL1529 — le glissé et son relâchement disent la même chose', () => {

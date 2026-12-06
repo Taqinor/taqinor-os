@@ -105,7 +105,7 @@ import {
 } from '../lib/applianceConsumption';
 import { type LayoutState } from '../lib/layoutVariability';
 import { type FreeLayoutState, type FreeMargins } from '../lib/freeLayout';
-import { DEFAULT_FREE_MARGINS } from './roofPro11/freeMode';
+import { DEFAULT_FREE_MARGINS, poseLibreEnregistree } from './roofPro11/freeMode';
 import { statutSurfaceTropPetite } from './roofPro11/statutPanVide'; // ACAL1966
 
 import {
@@ -2122,11 +2122,12 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
         // de laisser l'optimum s'afficher à sa place.
         const zoneGeo = layout?.zones?.find((z) => z.id === activeAreaId) ?? layout?.zones?.[0];
         const posed = zoneGeo?.geometry;
+        ctx.poseLibreFigee = poseLibreEnregistree(posed, activeAreaId); // ACAL1528 — le 1er pavage tient le sens et l'inclinaison de la pose libre enregistrée
         close(Boolean(posed?.panels?.length)); // referme le tracé du devis → optimiseur + rendu ; ACAL1330 — plan rejoué : sans retraits ajoutés
         // PV30 — un dossier enregistré en PLACEMENT LIBRE (`geometry.mode === 'free'`)
         // se recharge VERBATIM : le re-snap sur la lattice détruirait précisément les
         // marges réduites à la main que ce dossier enregistrait.
-        if (posed?.panels?.length) layoutEditor.hydrateLayout(posed.panels, posed.origin, posed.mode === 'free' ? 'free' : 'lattice');
+        if (posed?.panels?.length) layoutEditor.hydrateLayout(posed.panels, posed.origin, posed.mode === 'free' ? 'free' : 'lattice', true); // ACAL1527 — document chargé : historique neuf
         return true;
       }
     }
@@ -2630,6 +2631,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     syncFacingSlider();
     if (configPanel) configPanel.hidden = !closed;
     updateAreaReadout();
+    ctx.poseLibreFigee = poseLibreEnregistree(a.geometrieEnregistree, a.id); // ACAL1528 — avant le re-pavage du pan rouvert
     if (closed) {
       go3DView();
       recalc();
@@ -3667,7 +3669,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
   const confirmerPente = (avantDeg: number = pitchDeg) => { const a = activeArea(); if (a) { a.pitchSource = sourcePenteClic(pitchDeg); propagerPenteDecoupe(areas, idsDecoupe, a.id, avantDeg, pitchDeg, a.pitchSource as Record<string, unknown>); } }; // ACAL1735
   const remettrePente = () => { if (pitchRangeEl) pitchRangeEl.value = String(Math.round(pitchDeg)); };
   const panActifRang = () => { const i = areas.findIndex((a) => a.id === activeAreaId); return { pan: areas[i], index: i }; };
-  const penteRefusee = (remettre: () => void) => { const { pan, index } = panActifRang(); return refuserGestePente(pan, index, (m) => setStatus(m), remettre); }; // ACAL574 — pan verrouillé : refus nommé, rien d'écrit
+  const penteRefusee = (remettre: () => void) => { const { pan, index } = panActifRang(); return refuserGestePente(pan, index, (m) => setStatus(m), remettre); }; // ACAL574 — pan verrouillé ou existant : refus nommé, rien d'écrit
   document.querySelectorAll<HTMLButtonElement>('[data-pitch]').forEach((b) => {
     b.addEventListener('click', () => {
       if (penteRefusee(remettrePente)) return; const avant = pitchDeg;

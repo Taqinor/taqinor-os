@@ -116,6 +116,7 @@ import { maxDuSolveur, panneauxQuiCouvrent, phraseCouvertureMax, type MaxDuToit 
 import { heatmapAccessValues } from './shadingUi'; // ACAL552
 import { autreSensDe, causeDuPanVide, contourPanENU, mesurerPanVide, motifPenteNord, noterMotifPanVide, phrasePanneauxTiennent, retraitApplique, tiennentSurPan, type MotifPanVide } from './motifPanVide'; // ACAL549, ACAL1970
 import { cotesDePavage } from '../../lib/roofPro2';
+import { verrousPoseLibre } from './freeMode'; // ACAL1528
 import { carteDeLaPoseTenue, direEcartALaPose, motifPanExistant, poseTenue } from './panExistant'; import { noteTailleAuto } from './tailleAuto'; import { chiffresDeLaPose, partRaccordeeDuPan, peindreNonRaccordes, phraseNonRaccordes, raccordementServi, texteChiffresVariante } from './chiffresVariante'; // ACAL574, ACAL1900, ACAL1331, T4-V2-021, lot 11
 
 // ═══════════ PV64 — TROIS VARIANTES LISIBLES DU BALAYAGE DÉJÀ CALCULÉ ═══════════
@@ -768,6 +769,11 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
     if (ctx.pinned.has('tilt') && ctx.sel.tilt !== 'reco') locks.tiltDeg = ctx.sel.tilt;
     if (ctx.pinned.has('orient') && ctx.sel.orient !== 'auto') locks.layout = ctx.sel.orient as LayoutAxis;
     if (ctx.pinned.has('margin')) locks.margin = ctx.sel.margin;
+    // ACAL1528 — une pose libre garde le sens et l'inclinaison avec lesquels elle a été posée (ou enregistrée) :
+    // le re-pavage (réouverture, obstacle ajouté) ne les re-choisit plus en douce. Un verrou explicite passe avant.
+    const figee = verrousPoseLibre(ctx);
+    if (locks.layout === undefined && figee.layout) locks.layout = figee.layout;
+    if (locks.tiltDeg === undefined && figee.tiltDeg !== undefined) locks.tiltDeg = figee.tiltDeg;
     const besoin = ctx.neededAuto ? besoinAutoRelu(ctx.documentRelu, ctx.activeAreaId, monthlyBill()) : ctx.neededPanels; // ACAL367
     if (besoin > 0) locks.need = besoin;
     if (ctx.devisMode && ctx.cibleVendue && ctx.neededPanels <= 0) locks.needImposedZero = true;
@@ -1400,6 +1406,10 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
   function buildPitchedLocks(): { layout?: PitchedLayoutAxis; margin?: PitchedMarginAxis; need?: number; needImposedZero?: boolean } {
     const locks: { layout?: PitchedLayoutAxis; margin?: PitchedMarginAxis; need?: number; needImposedZero?: boolean } = {};
     if (ctx.pitchedLocks.layout) locks.layout = ctx.pitchedLocks.layout;
+    else {
+      const sensFige = verrousPoseLibre(ctx).layout; // ACAL1528 — pan en pente : le sens seul (l'inclinaison est la pente)
+      if (sensFige === 'portrait' || sensFige === 'landscape') locks.layout = sensFige;
+    }
     if (ctx.pitchedLocks.margin) locks.margin = ctx.pitchedLocks.margin;
     const besoin = ctx.neededAuto ? besoinAutoRelu(ctx.documentRelu, ctx.activeAreaId, monthlyBill()) : ctx.neededPanels; // ACAL367
     if (besoin > 0) locks.need = besoin;
