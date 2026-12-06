@@ -1711,6 +1711,21 @@ class SimulationParLeMoteurTest(TestCase):
         self.calepinage.refresh_from_db()
         self.assertEqual(self.calepinage.resultat[CLE_SIMULATION]['hash_entree'], avant['hash_entree'])
 
+    def test_niveau_15_simulation_en_cours_dit_sa_phrase_sans_cle_de_champ(self):
+        from apps.calepinage import tasks
+        from apps.ventes.services import MESSAGE_SIMULATION_EN_COURS, SimulationEnCours
+
+        self._pose_simulee_puis_perimee({'batterie': {'strategie': 'autoconso', 'packs': 2, 'couplage': 'ac'}})
+        job, charge = self._cliquer_simuler(mock.patch(
+            'apps.ventes.conception.porte_calepinage.simuler_la_pose',
+            side_effect=SimulationEnCours(MESSAGE_SIMULATION_EN_COURS, field='calepinage')))
+        self.assertEqual(job.statut, job.STATUT_FAILED)
+        # Rouge avant le correctif : « erreur inattendue » pour un refus PRÉVU.
+        self.assertEqual(job.message_erreur, MESSAGE_SIMULATION_EN_COURS)
+        self.assertNotIn(tasks.MOTIF_ERREUR_INATTENDUE, job.message_erreur)
+        self.assertEqual((charge['elements'][0]['champ'], charge['elements'][0]['motif']),
+                         ('', MESSAGE_SIMULATION_EN_COURS))
+
 
 class PosePourMoteurTest(TestCase):
     """ACAL2018 — la façade de la pose pour le moteur unique : pose complète ⇒ production de

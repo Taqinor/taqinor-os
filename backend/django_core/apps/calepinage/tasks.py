@@ -447,6 +447,8 @@ def simuler_calepinage(job_id=None, company_id=None, calepinage_id=None,
 
 #: ACAL2019 — le moteur unique n'a rien rangé (dossier hors moteur, porteur introuvable).
 MOTIF_RELANCE_REFUSEE = "Le moteur n'a pas pu recalculer cette conception : %s"
+#: Lot 22 — un refus du moteur sans phrase : dit en clair, jamais son code technique.
+MOTIF_REFUS_SANS_PHRASE = 'le motif du refus n\'a pas été transmis, relancez « Simuler »'
 
 #: Lot 22 (simulation 534) — la relance a fini sans que la simulation RANGÉE soit à jour, et sans
 #: refus nommé de la pose ni du moteur : dit tel quel, jamais « terminé » sur une simulation périmée.
@@ -471,9 +473,13 @@ def _refus_de_la_pose(calepinage, relance, etat, entete):
     from .services.comparaison import simulation_perimee_du_calepinage
     from .services.devis_retenu import lecture_de_liste
     from .services.pose_pour_moteur import pose_servie
+    from apps.ventes.services import MESSAGE_SIMULATION_EN_COURS, SimulationEnCours
+
     from .services.simulation import SimulationRefusee
 
     refus = etat.get('refus_pose')
+    if isinstance(refus, SimulationEnCours):
+        return '', MESSAGE_SIMULATION_EN_COURS
     if isinstance(refus, SimulationRefusee):
         return refus.champ or 'simulation', refus.motif
     if refus is not None:
@@ -505,11 +511,13 @@ def relancer_moteur_calepinage(job_id=None, company_id=None, calepinage_id=None,
     from core import cache as cache_tenant
     from core.models import BackgroundJob
 
-    from apps.ventes.services import tache_qui_simule_la_pose
+    from apps.ventes.services import (
+        MESSAGE_SIMULATION_EN_COURS, SimulationEnCours, tache_qui_simule_la_pose,
+    )
 
     from .models import Calepinage
     from .services.layout import relancer_le_moteur
-    from .services.simulation import CLE_SIMULATION
+    from .services.simulation import CLE_SIMULATION, SimulationRefusee
 
     job = BackgroundJob.objects.filter(pk=job_id).first()
     if job is None:
@@ -530,6 +538,15 @@ def relancer_moteur_calepinage(job_id=None, company_id=None, calepinage_id=None,
         # ``SimulationEnCours`` et le bouton finissait sur « erreur inattendue ».
         with tache_qui_simule_la_pose() as etat:
             relance = relancer_le_moteur(calepinage, user=job.user)
+    except SimulationEnCours:
+        # Lot 22 (simulation 534) — un refus PRÉVU dit sa phrase (sans clé de champ), jamais
+        # « erreur inattendue ».
+        _publier_echec(job, calepinage, '', MESSAGE_SIMULATION_EN_COURS)
+        return {'statut': 'failed', 'champ': '', 'motif': MESSAGE_SIMULATION_EN_COURS}
+    except SimulationRefusee as refus_nomme:  # jumeau : ``simuler_calepinage`` (même champ, même motif)
+        champ = refus_nomme.champ or 'simulation'
+        _publier_echec(job, calepinage, champ, refus_nomme.motif)
+        return {'statut': 'failed', 'champ': champ, 'motif': refus_nomme.motif}
     except Exception as erreur:  # l'issue est publiée, pas avalée
         logger.exception('calepinage.relancer_moteur : calepinage #%s en échec', calepinage_id)
         champ, motif = _echec_inattendu(erreur)
@@ -537,7 +554,8 @@ def relancer_moteur_calepinage(job_id=None, company_id=None, calepinage_id=None,
         return {'statut': 'failed', 'champ': champ, 'motif': motif}
     refus = getattr(relance, 'refus', None)
     if refus:
-        motif = MOTIF_RELANCE_REFUSEE % (refus.get('message') or refus.get('code') or 'refus')
+        # Lot 22 — la phrase du refus, jamais son ``code`` technique à l'écran.
+        motif = MOTIF_RELANCE_REFUSEE % (refus.get('message') or MOTIF_REFUS_SANS_PHRASE)
         _publier_echec(job, calepinage, refus.get('champ') or 'conception', motif)
         return {'statut': 'failed', 'motif': motif}
     calepinage.refresh_from_db(fields=['resultat'])
