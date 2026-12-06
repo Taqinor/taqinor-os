@@ -64,3 +64,15 @@ seule (`git log -1` dans `/opt/taqinor-os`, `cat /opt/autodeploy/last_deployed_c
 `tail /opt/autodeploy/deploy.log`, première erreur de `django_core`) — c'est elle qui a tranché en une minute, après
 des heures de mesures de l'extérieur. Après un « DEPLOY — OK », lire aussi les durées de `docker ps` : un conteneur
 resté « Up N hours » n'a pas pris le code.
+
+**06/12/2026 — exception pour les lots du calepinage L5 (réponse du fondateur, question interactive, D-ACAL-238).**
+Question : « Qui déploie les lots du calepinage à partir de maintenant ? » Réponse : « Toi, Claude, sans attendre ».
+- Après la fusion d'un lot du calepinage L5, la session L5 lance elle-même `scripts/deploy-prod.ps1` (script d'`origin/main` à
+  jour, un seul déploiement par lot, jamais deux à la fois, jamais la minuterie), sans attendre que le fondateur ait lu la liste
+  des changements — elle la lui écrit quand même.
+- Puis un tour court sur l'ERP réel, en LECTURE SEULE (ou sur un dossier d'essai clairement nommé) : carte avec la vraie clé,
+  un PDF `/proposal`, une simulation, la vitesse. Jamais de rejeu qui écrit sur un dossier réel.
+- Options écartées : Claude après lecture de la liste par le fondateur ; le fondateur comme avant.
+- Cette exception est LIMITÉE aux lots du calepinage L5. TOUTE AUTRE session s'arrête toujours à la fusion : « mergé — à
+  déployer par toi ». Tout le reste de ce fichier (minuterie jamais réactivée, séquence d'`origin/main`, vérification de
+  l'extérieur après un déploiement) reste en vigueur.
