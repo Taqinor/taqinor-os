@@ -175,6 +175,26 @@ class FiltresListeTest(BaseApiCalepinage):
         self.assertEqual(reponse.status_code, 400)
         self.assertIn('depuis', reponse.data)
 
+    def test_refus_de_filtre_en_clair_avec_le_nom_de_la_liste(self):
+        """Lot 22 (refus en clair) — la phrase reprend le nom que la liste
+        donne au filtre (« Lead », « Modifié depuis le »), ne recopie pas la
+        valeur reçue (ici un ``en_cours`` snake_case) et ne dit jamais
+        « None » ; la CLÉ du corps de refus reste le paramètre."""
+        cas = (({'lead': 'abc_def'}, 'lead', 'Lead'),
+               ({'client': 'x_y'}, 'client', 'Client'),
+               ({'responsable': 'a_b'}, 'responsable', 'Responsable'),
+               ({'statut': 'en_cours'}, 'statut', 'statut'),
+               ({'depuis': 'la_semaine'}, 'depuis', 'Modifié depuis le'))
+        for params, cle, mot in cas:
+            with self.subTest(cle=cle):
+                reponse = self.api.get(URL, params)
+                self.assertEqual(reponse.status_code, 400, reponse.data)
+                texte = reponse.data[cle]
+                texte = texte[0] if isinstance(texte, list) else texte
+                self.assertIn(mot, texte)
+                self.assertNotRegex(texte, r'[a-z]+_[a-z_]+')
+                self.assertNotRegex(texte, r'\bNone\b|\bnull\b')
+
     def test_detail_d_une_autre_societe_est_introuvable(self):
         reponse = self.api.get(url_detail(self.etranger.pk))
         self.assertEqual(reponse.status_code, 404)
