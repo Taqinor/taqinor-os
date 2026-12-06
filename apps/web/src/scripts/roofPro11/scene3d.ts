@@ -1020,16 +1020,25 @@ export function materiauVerre(map: THREE.Texture | null, erp: boolean): THREE.Me
  *  0–1 brute y restait noire (carte d'accès et chaînes invisibles). Même gain que le surlignage (PV31). */
 export const GAIN_TEINTE_PANNEAU = 14;
 
+/** ACAL1515 — sRGB (couleur de la légende, couleur servie) → linéaire (IEC 61966-2-1), l'espace où Three.js lit
+ *  `instanceColor` avant de réencoder la sortie en sRGB. */
+export function srgbVersLineaire(c: number): number {
+  return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+}
+
 /** ACAL1408 — écrit la teinte GAINÉE de chaque instance (`idxMap[i]` = sa cellule) ; `colorFor` null, ou une cellule
- *  qui rend `null`, ⇒ 1,1,1 (teinte d'origine). Seule écriture des teintes « par module » (accès solaire, chaînes). */
+ *  qui rend `null`, ⇒ 1,1,1 (teinte d'origine). Seule écriture des teintes « par module » (accès solaire, chaînes).
+ *  ACAL1515 — `colorFor` rend des couleurs sRGB (légende, couleurs servies) : écrites brutes, la sortie sRGB les
+ *  éclaircissait (teinte crème, valeurs voisines confondues). Elles sont converties en linéaire avant le gain. */
 export function ecrireTeintesPanneaux(
   col: { setXYZ(i: number, x: number, y: number, z: number): unknown; needsUpdate: boolean },
   idxMap: readonly number[],
   colorFor: ((cellIndex: number) => Rgb01 | null) | null,
 ): void {
+  const g = GAIN_TEINTE_PANNEAU;
   for (let i = 0; i < idxMap.length; i++) {
     const c = colorFor ? colorFor(idxMap[i]) : null;
-    if (c) col.setXYZ(i, c.r * GAIN_TEINTE_PANNEAU, c.g * GAIN_TEINTE_PANNEAU, c.b * GAIN_TEINTE_PANNEAU);
+    if (c) col.setXYZ(i, srgbVersLineaire(c.r) * g, srgbVersLineaire(c.g) * g, srgbVersLineaire(c.b) * g);
     else col.setXYZ(i, 1, 1, 1);
   }
   col.needsUpdate = true;

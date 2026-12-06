@@ -714,10 +714,31 @@ describe('ACAL1408 — la teinte d’accès modifie la couleur effective du pann
     const buf = tampon(1);
     const bleu = lireCouleurServie(BLEU)!;
     ecrireTeintesPanneaux(buf, [7], () => bleu);
-    expect(buf.rgb[0]).toEqual([bleu.r * GAIN_TEINTE_PANNEAU, bleu.g * GAIN_TEINTE_PANNEAU, bleu.b * GAIN_TEINTE_PANNEAU]);
+    // ACAL1515 — la couleur servie (sRGB) est écrite en LINÉAIRE : ramenée en sRGB, c'est la couleur servie.
+    const servie = buf.rgb[0].map((v) => Math.round(versSrgb(v / GAIN_TEINTE_PANNEAU) * 255));
+    expect(servie).toEqual([30, 144, 255]);
     expect(Math.max(...effective(buf.rgb[0]))).toBeGreaterThan(0.3);
   });
+
+  // ACAL1515 / ACAL1408 — la rampe (D-ACAL-193) donne des couleurs sRGB (celles de la légende) ; elles étaient écrites
+  // TELLES QUELLES dans `instanceColor`, que Three.js lit comme du LINÉAIRE puis réencode en sRGB à la sortie : chaque
+  // canal remonte (0,41 → ≈ 0,67), la teinte pâlit vers le crème et 72,5 % / 80,3 % se ressemblent à l'écran.
+  it('la teinte écrite, ramenée en sRGB, est la couleur de la légende pour sa valeur ; deux valeurs distantes donnent deux teintes', () => {
+    const valeurs = [0, 0.1, 0.5, 0.725, 0.803, 1];
+    const buf = tampon(valeurs.length);
+    ecrireTeintesPanneaux(buf, valeurs.map((_, i) => i), (cell) => couleurAccesActive(valeurs[cell], 'atelier'));
+    const vue = buf.rgb.map((c) => c.map((v) => Math.round(versSrgb(v / GAIN_TEINTE_PANNEAU) * 255)));
+    const legende = valeurs.map((a) => { const c = couleurAccesActive(a, 'atelier'); return [c.r, c.g, c.b].map((v) => Math.round(v * 255)); });
+    expect(vue).toEqual(legende);
+    const ecart = Math.max(...vue[3].map((v, k) => Math.abs(v - vue[4][k])));
+    expect(ecart).toBeGreaterThanOrEqual(20); // 72,5 % et 80,3 % : deux teintes, pas une
+  });
 });
+
+/** Encodage linéaire → sRGB (IEC 61966-2-1), celui de la sortie du rendu (`outputColorSpace = SRGBColorSpace`). */
+function versSrgb(c: number): number {
+  return c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055;
+}
 
 // Demande croisée (ACAL1621) — la carte d'accès et la teinte par chaîne écrivent le MÊME tampon : un maillage reconstruit
 // (ou une table de chaînes arrivée) pendant la capture de la carte de chaleur repeignait les chaînes par-dessus l'accès.

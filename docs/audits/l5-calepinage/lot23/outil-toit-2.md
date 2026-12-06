@@ -17,3 +17,11 @@ Branche `lot23/outil-toit-2`. Instruit par lecture du code et par tests unitaire
 - `motifPanVide.ts:90,98` écrivait le mot interne « aucun anneau posable ».
 - Correction : la cause est mesurée dès que 0 module tient (`grid.count === 0`), affichée par `noteSansBesoin` avant la consigne, et notée au document seulement avec un besoin (contrat `motifsPansVides` inchangé) ; les deux phrases disent « aucune surface posable ».
 - Non couvert : le toit en pente (`motifPenteNord` exige un besoin > 0) garde la consigne sans besoin.
+
+## ACAL1515 / ACAL1408 — la teinte d'un panneau n'est pas celle de la légende ; 72,5 % et 80,3 % se confondent
+
+- La rampe (`shadingEngine.ts:846-848`, D-ACAL-193) rend des couleurs sRGB, celles que la légende peint (`legendeAcces.ts:20-22`).
+- `scene3d.ts::ecrireTeintesPanneaux` (l. 1025-1036 avant correction) les écrivait brutes × 14 dans `instanceColor`, que Three.js lit en LINÉAIRE puis réencode en sRGB (`threeShared.ts:29-31`, ACES, exposition 1,05) : chaque canal remonte (0,41 → ≈ 0,67), la teinte pâlit vers le crème.
+- Modèle du rendu (texture 0,05, éclairage 1, ACES de Three.js) : avant, 72,5 % → (214,207,173) et 80,3 % → (214,203,157), presque le même crème, pour une légende à (243,210,104) et (244,195,78) ; après, (212,194,114) et (213,185,86).
+- Correction : `srgbVersLineaire` par canal avant le gain (même canal pour la teinte par chaîne : la couleur servie est rendue telle quelle). Gain et teintes de surlignage (`TINT_*`) inchangés.
+- Non vérifié : le rendu réel à l'écran (aucun navigateur depuis ce poste) ; « un pas » n'est pas défini dans le code lu — le test prend l'écart du constat (72,5 % / 80,3 %).
