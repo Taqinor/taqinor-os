@@ -260,14 +260,20 @@ class LigneParModele(TestCase):
         surface = {'id': 's1', 'kind': 'sol', 'label': 'Champ au sol',
                    'rowAzimuthDeg': 90, 'tiltDeg': 25,
                    'engine': {'modules': 40}}
+        # ACAL935 — le refus nomme la surface et le champ par les mots de
+        # l'écran (``geometrie._NOM_ECRAN_SURFACE``), jamais « moduleWc » ni
+        # l'identifiant interne du modèle (« mX ») ni la liste « modules ».
         self._refus_aux_deux_routes(
             self._toit_douze(), self._toit_douze(poseSurfaces=[surface]),
-            ('Surface de pose « Champ au sol »', 'moduleWc'), api_module)
+            ('Champ au sol « Champ au sol »',
+             'renseignez « Module — puissance (Wc) »',
+             'ses 40 modules ne peuvent pas être chiffrés'), api_module)
         pan_orphelin = self._toit_douze()
         pan_orphelin['zones'][0]['geometry']['moduleId'] = 'mX'
         self._refus_aux_deux_routes(
             self._toit_douze(), pan_orphelin,
-            ('Pan « Toit »', 'le module « mX » ne figure pas dans « modules »'),
+            ('Pan « Toit »', 'le module choisi pour ce pan est introuvable',
+             '« Module du pan »'),
             api_module)
 
     def test_resynchro_vers_fiche_non_tarifee_refusee(self):
