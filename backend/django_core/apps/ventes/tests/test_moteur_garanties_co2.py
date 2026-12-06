@@ -177,6 +177,29 @@ class M6GarantiesResidentiellesTests(SimpleTestCase):
         self.assertIn("10 ans</b> — Onduleur", ouvert)
         self.assertIn("10 ans</b> — Batterie", render.build_html(renderer._augment(base)))
 
+    def test_drapeau_garanties_option_rendue_deplace_l_empreinte_du_pdf(self):
+        # Lot 22 (critique 0612, n. 4) : le drapeau passe par le mécanisme des
+        # drapeaux de rendu (``rib_devis_final.drapeaux_rendu``, appelé par
+        # ``builder._avec_regles_pose_reelle``) : l'empreinte des données bouge,
+        # ``cle_pdf_a_jour`` re-rend ; signé électroniquement avant le retrait,
+        # charge utile et empreinte inchangées (``signed_pdf_key`` jamais re-rendu).
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from apps.ventes.quote_engine.builder import _avec_regles_pose_reelle, empreinte_donnees_pdf
+        brouillon = SimpleNamespace(statut='brouillon', date_envoi=None, mode_installation='residentiel')
+        base = self._mono_donnees()
+        ouvert = _avec_regles_pose_reelle(dict(base), False, brouillon)
+        self.assertIs(ouvert.get(theme.CLE_OPTION_RENDUE), True)
+        self.assertNotEqual(empreinte_donnees_pdf(ouvert), empreinte_donnees_pdf(
+            {k: v for k, v in ouvert.items() if k != theme.CLE_OPTION_RENDUE}))
+        with mock.patch('apps.ventes.domain.regles_calcul.signe_avant_retrait_reel', return_value=True):
+            signe = _avec_regles_pose_reelle(dict(base), False, brouillon)
+        self.assertNotIn(theme.CLE_OPTION_RENDUE, signe)
+        # Bande identique sur l'union et l'option rendue (deux options) : aucune clé.
+        self.assertNotIn(theme.CLE_OPTION_RENDUE,
+                         _avec_regles_pose_reelle(dict(base, deux_options=True), False, brouillon))
+
     def test_document_mono_lit_la_garantie_des_panneaux_rendus(self):
         # Lot 22 (critique 0612, n. 3) : panneaux (et performance) de l'option
         # RENDUE, jamais le premier panneau de l'union.
