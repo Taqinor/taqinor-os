@@ -1003,6 +1003,40 @@ describe('Étape Résultats — « Préparer les documents » au pied du cadre, 
   })
 })
 
+/* ACAL1958 / ACAL1727 (R53) — arriver sur une étape par son ADRESSE (collée, rechargée) montre l'ÉTAPE et son bouton de
+   pied ; la feuille « Avancé » ne s'ouvre que sur un geste (T4-X3-007 l'ouvrait seule pour fiches, pente, production et
+   pertes : elle couvrait « Préparer les documents » et interceptait le clic). */
+describe('Coque guidée — arrivée par l’adresse : la feuille « Avancé » reste fermée (ACAL1958)', () => {
+  const arriver = (onglet) => {
+    calepinageApi.calepinages.parcours.mockResolvedValue({ data: { etapes: [], manque: [] } })
+    calepinageApi.calepinages.get.mockResolvedValue({ data: {} })
+    calepinageApi.calepinages.resultat.mockResolvedValue(lecture({ ...COMPLET(), simulation_perimee: false }))
+    render(
+      <MemoryRouter initialEntries={[`/calepinage/1?onglet=${onglet}`]}>
+        <Routes><Route path="/calepinage/:id" element={(
+          <CoqueAtelier calepinageId={1} titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }}
+            enregistrement={{ libelle: 'Enregistrer le calepinage', enregistreLe: null }} />
+        )} /></Routes>
+      </MemoryRouter>,
+    )
+  }
+
+  it.each(['fiches', 'pente', 'production', 'pertes'])('?onglet=%s : aucune feuille « Avancé », le pied de l’étape reste libre', async (onglet) => {
+    arriver(onglet)
+    const rail = await screen.findByTestId('cal-rail-avance')
+    expect(screen.queryByRole('dialog', { name: 'Avancé' })).toBeNull()
+    expect(document.querySelector('[data-feuille="1"]')).toBeNull()
+    expect(rail).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('?onglet=production : le bouton « Préparer les documents » est au pied et rien ne le recouvre', async () => {
+    arriver('production')
+    const pied = await screen.findByTestId('cal-resultats-pied')
+    expect(within(pied).getByRole('button', { name: /Préparer les documents/ })).toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: 'Avancé' })).toBeNull()
+  })
+})
+
 /* ACAL1815 — téléphone + Expert : un lien `?onglet=…&mode=expert` ouvre le tiroir (sinon le panneau mesurait 0 px). */
 describe('Coque au téléphone — lien Expert vers un onglet (ACAL1815)', () => {
   const rendre = (url, etapeChoisie = false) => {
