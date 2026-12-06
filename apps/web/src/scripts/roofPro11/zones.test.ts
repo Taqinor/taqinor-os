@@ -985,6 +985,29 @@ describe('D-ACAL-196 — le curseur « Inclinaison fine » refuse sur un pan ver
   });
 });
 
+// Lot 22 — la ligne d'un pan (liste des pans) dit le kWc du MODULE du pan, le même calcul que le total du site
+// (`kwcDuPan(nombre, module)`), jamais le kWc brut du solveur (`r.kwc`, au module par défaut).
+describe('Lot 22 — kWc de la ligne d’un pan = calcul du total du site', () => {
+  it('pan au module 710 W, 10 panneaux, résultat du solveur à 7,2 kWc : la ligne et le total disent 7,1 kWc', () => {
+    const m710 = { id: 'produit-7', produitId: 7, libelle: 'Module 710 W', longueurMm: 2384, largeurMm: 1303, epaisseurMm: 33, poidsKg: 38, pmaxWc: 710, source: 'fiche' };
+    const catalogue = { calepinage: 1, modules: [{ module: m710, selectionnable: true, champs_manquants: [], motif: null }], champs_requis: [], motif_liste_vide: null };
+    const g = globalThis as unknown as { document?: Document };
+    const avant = g.document;
+    g.document = new JSDOM('<!doctype html><body><div id="rp9-areas"><ul id="liste"></ul><dd id="kwc-total"></dd></div></body>').window.document;
+    try {
+      const resultat = { panels: 10, kwc: 7.2, annualKwh: 0, savingsLow: 0, savingsHigh: 0 } as unknown as AreaRecord['result'];
+      const areas = [panDeTest('area-1'), panDeTest('area-2', { moduleId: 'produit-7', result: resultat })];
+      const ctx = { ...ctxDeBase(areas, 'area-1'), opts: { modulesDisponibles: catalogue }, activeArea: () => areas[0], closed: true,
+        dom: { areasWindowEl: document.getElementById('rp9-areas'), areasListEl: document.getElementById('liste'), areasTotalKwcEl: document.getElementById('kwc-total') } } as unknown as Ctx;
+      createZones(ctx, { recalc: vi.fn(), setStatus: vi.fn() }).renderAreasPanel();
+      const ligne = document.querySelector('[data-area-select="area-2"]')?.closest('li')?.textContent ?? '';
+      expect(document.getElementById('kwc-total')?.textContent).toBe('7,1 kWc');
+      expect(ligne).toContain('7,1 kWc');
+      expect(ligne).not.toContain('7,2 kWc');
+    } finally { g.document = avant; }
+  });
+});
+
 // ACAL1925 / ACAL1964 — le panneau d'un pan en Expert : étiquette AU-DESSUS du champ, sélecteur contenu, tableau par pan
 // sans largeur minimale. Le vrai gabarit est monté par `createZones` + `renderAreasPanel` (rien n'est recopié ici).
 describe('ACAL1925 / ACAL1964 — panneau du pan : étiquettes en colonne, tableau sans largeur minimale', () => {
