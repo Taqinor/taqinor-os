@@ -1989,3 +1989,59 @@ class InclinaisonDeLaFicheBoutEnBoutTests(TCL._emprunt(TCL.FigeageDevisAutoTests
             apres = (IR.plan_du_devis(devis), IR.angle_de_l_etude(devis), empreinte_entrees_du_devis(devis))
         self.assertEqual(apres, avant)
         self.assertEqual(devis.etude_params['etude_horaire']['inclinaison_deg'], 10)
+
+
+class InstantRetraitCoupuresTests(TestCase):
+    """Lot 22 (fondateur 06/12/2026, réponse n° 2) — l'instant RÉEL du retrait
+    des coupures n° 4 et 7 est celui où la migration-marque a été appliquée
+    (``django_migrations.applied``), jamais une date écrite d'avance. Chaque
+    test POSE l'instant lu : aucun ne dépend de l'heure réelle de la migration
+    (base de test en cache de la CI)."""
+
+    def setUp(self):
+        from datetime import datetime, timezone
+
+        from apps.ventes import selectors_deploiement as sd
+        self.sd = sd
+        self.pose = datetime(2026, 12, 7, 10, 0, tzinfo=timezone.utc)
+        sd.oublier_instant_retrait_coupures()
+        self.addCleanup(sd.oublier_instant_retrait_coupures)
+
+    def _ligne(self):
+        from django.db.migrations.recorder import MigrationRecorder
+        app, nom = self.sd.MIGRATION_RETRAIT_COUPURES
+        return MigrationRecorder.Migration.objects.filter(app=app, name=nom)
+
+    def test_la_marque_est_la_migration_suivante_de_ventes(self):
+        mod = importlib.import_module('apps.ventes.migrations.0166_marque_retrait_coupures')
+        self.assertEqual(self.sd.MIGRATION_RETRAIT_COUPURES, ('ventes', '0166_marque_retrait_coupures'))
+        self.assertEqual(mod.Migration.dependencies, [('ventes', '0165_regles_calcul_niveau_15')])
+        self.assertEqual(mod.Migration.operations, [])
+        # La base de test est migrée : la ligne existe.
+        self.assertTrue(self._ligne().exists())
+
+    def test_l_instant_lu_est_celui_de_la_ligne_aware_utc(self):
+        self.assertEqual(self._ligne().update(applied=self.pose), 1)
+        instant = self.sd.instant_retrait_coupures()
+        self.assertEqual(instant, self.pose)
+        self.assertIsNotNone(instant.tzinfo)
+        self.assertEqual(instant.utcoffset().total_seconds(), 0)
+
+    def test_lu_une_fois_par_processus(self):
+        from datetime import timedelta
+        self._ligne().update(applied=self.pose)
+        self.assertEqual(self.sd.instant_retrait_coupures(), self.pose)
+        self._ligne().update(applied=self.pose + timedelta(days=1))
+        with self.assertNumQueries(0):
+            self.assertEqual(self.sd.instant_retrait_coupures(), self.pose)
+        self.sd.oublier_instant_retrait_coupures()
+        self.assertEqual(self.sd.instant_retrait_coupures(), self.pose + timedelta(days=1))
+
+    def test_marque_non_appliquee_pas_encore_retire_et_rien_en_cache(self):
+        from django.db.migrations.recorder import MigrationRecorder
+        self._ligne().delete()
+        self.assertIsNone(self.sd.instant_retrait_coupures())
+        app, nom = self.sd.MIGRATION_RETRAIT_COUPURES
+        MigrationRecorder.Migration.objects.create(app=app, name=nom, applied=self.pose)
+        # « Pas encore retiré » n'est pas gardé : la marque appliquée est lue aussitôt.
+        self.assertEqual(self.sd.instant_retrait_coupures(), self.pose)
