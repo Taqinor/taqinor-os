@@ -273,6 +273,7 @@ function SlotTile({
               cadrage={cadragePourEmplacement(slot.code)}
               suivant={suivant}
               onSuivante={onSuivante}
+              gardeDirecte
             />
             {calque && calqueVisible && (
               <img

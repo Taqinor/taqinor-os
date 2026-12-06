@@ -123,6 +123,10 @@ export default function CameraCapture({
   // `null` quand il n'en reste aucun (le bouton dit alors « Terminer »).
   onSuivante = null,
   suivant = null,
+  // Finale L5 (K6 : une photo en 2 gestes) — en mode `multiple`, une photo que
+  // le contrôle local juge bonne est GARDÉE dès la prise (pellicule + caméra
+  // relancée) ; une photo sombre ou floue garde son aperçu « Reprendre ».
+  gardeDirecte = false,
 }) {
   const [supported] = useState(cameraCaptureSupported)
   const [active, setActive] = useState(false)
@@ -139,6 +143,7 @@ export default function CameraCapture({
   const streamRef = useRef(null)
   const stoppedRef = useRef(false)
   const blobRef = useRef(null) // Blob de la dernière capture, en attente de validation
+  const garderRef = useRef(null) // finale L5 — garde directe d'une bonne photo
 
   const stopStream = useCallback(() => {
     const stream = streamRef.current
@@ -188,12 +193,18 @@ export default function CameraCapture({
     canvas.height = height
     const ctx = canvas.getContext('2d')
     ctx.drawImage(video, 0, 0, canvas.width, canvas.height)
-    setQualite(analyserSource(canvas, width, height))
+    const mesure = analyserSource(canvas, width, height)
+    if (gardeDirecte && multiple && !messageQualite(mesure)) {
+      // Bonne photo : gardée sans geste de plus, la caméra reste ouverte.
+      canvas.toBlob((blob) => { if (blob) garderRef.current?.(blob) }, 'image/jpeg', quality)
+      return
+    }
+    setQualite(mesure)
     setPreview(canvas.toDataURL('image/jpeg', quality))
     canvas.toBlob((blob) => { blobRef.current = blob }, 'image/jpeg', quality)
     // On fige : coupe le flux caméra tant que l'utilisateur décide.
     stopStream()
-  }, [quality, stopStream])
+  }, [gardeDirecte, multiple, quality, stopStream])
 
   // Reprend une nouvelle photo (relance le flux).
   const retake = useCallback(() => {
@@ -249,6 +260,17 @@ export default function CameraCapture({
     setPreview(null); blobRef.current = null
     onClose?.()
   }, [multiple, nextFilename, onCapture, onClose, onSuivante, releaseShots, shots.length, start, stopStream])
+
+  // Finale L5 — garde directe d'une bonne photo (flux caméra laissé ouvert).
+  useEffect(() => {
+    garderRef.current = async (blob) => {
+      const geo = await captureGeoBestEffort()
+      onCapture?.(new File([blob], nextFilename(shots.length), { type: 'image/jpeg' }), geo)
+      hapticTap()
+      const thumbUrl = URL.createObjectURL(blob)
+      setShots((prev) => [...prev, { id: `${Date.now()}-${prev.length}`, url: thumbUrl }])
+    }
+  }, [nextFilename, onCapture, shots.length])
 
   // ERR-QAH-VISITES-PHOTOS-CAMERA-BLOQUEE — photos choisies via le repli
   // fichier : même contrat que la capture en direct (géoloc best-effort, un
@@ -389,8 +411,21 @@ export default function CameraCapture({
             <Camera className="size-4" aria-hidden="true" />
             {multiple && shots.length > 0 ? 'Photo suivante' : 'Prendre la photo'}
           </Button>
+          {gardeDirecte && multiple && shots.length > 0 && (
+            <p role="status" className="basis-full text-sm font-medium text-foreground">
+              Photo gardée.
+            </p>
+          )}
+          {gardeDirecte && onSuivante && multiple && shots.length > 0 && (
+            <Button className="min-h-12" variant="secondary" onClick={() => {
+              stoppedRef.current = true; stopStream(); releaseShots(); onSuivante()
+            }}>
+              <Check className="size-4" aria-hidden="true" />
+              {suivant ? `Suivante : ${suivant}` : 'Terminer'}
+            </Button>
+          )}
           {/* NTMOB11 — validation finale de la pellicule (mode `multiple`). */}
-          {multiple && shots.length > 0 && (
+          {multiple && shots.length > 0 && !(gardeDirecte && onSuivante && !suivant) && (
             <Button className="min-h-12" variant="secondary" onClick={close}>
               <ImagePlus className="size-4" aria-hidden="true" /> Terminé
             </Button>

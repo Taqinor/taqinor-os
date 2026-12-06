@@ -268,6 +268,28 @@ describe('CameraCapture — AVPH1 (cadrage, qualité, suivante)', () => {
     expect(ordre).toEqual(['capture', 'suivante'])
   })
 
+  it('finale L5 (K6) — garde directe : une bonne photo part dès la prise, sans aperçu ; une sombre garde son aperçu', async () => {
+    installPixels('net')
+    const onCapture = vi.fn()
+    const onSuivante = vi.fn()
+    const user = userEvent.setup()
+    const { unmount } = render(
+      <CameraCapture multiple gardeDirecte onCapture={onCapture} onSuivante={onSuivante} suivant="Plaque du compteur" />)
+    await takeOnePhoto(user)
+    await waitFor(() => expect(onCapture).toHaveBeenCalledTimes(1), { timeout: 5000 })
+    expect(await screen.findByText('Photo gardée.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /reprendre/i })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Suivante : Plaque du compteur' }))
+    expect(onSuivante).toHaveBeenCalledTimes(1)
+    unmount()
+    installPixels('sombre')
+    const onCapture2 = vi.fn()
+    render(<CameraCapture multiple gardeDirecte onCapture={onCapture2} onSuivante={vi.fn()} suivant="X" />)
+    await takeOnePhoto(user)
+    expect(await screen.findByTestId('camera-qualite', {}, { timeout: 5000 })).toBeInTheDocument()
+    expect(onCapture2).not.toHaveBeenCalled()
+  })
+
   it('plus aucun emplacement manquant : le bouton dit « Terminer »', async () => {
     installPixels('net')
     const onSuivante = vi.fn()
