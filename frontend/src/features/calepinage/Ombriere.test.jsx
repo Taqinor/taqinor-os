@@ -34,4 +34,23 @@ describe('Ombriere — onglet monté', () => {
     await screen.findByTestId('cal-ombriere')
     expect(screen.getByTestId('cal-ombriere-hauteur')).not.toHaveTextContent(/\d\s*m\b/)
   })
+
+  it('R56 n° 2 — la virgule française est lue : « 2,384 » part au moteur en 2,384, jamais 2384', async () => {
+    espions.pose.mockResolvedValue({ data: { plans: [{ modules: 1, tables: [], rangees: [] }] } })
+    monter()
+    await screen.findByTestId('cal-ombriere')
+    const saisir = (cle, valeur) => fireEvent.change(screen.getByTestId(`cal-ombriere-${cle}`), { target: { value: valeur } })
+    saisir('largeurM', '1 250,5')
+    saisir('profondeurM', '10')
+    saisir('moduleLongM', '2,384')
+    saisir('moduleCourtM', '1,303')
+    saisir('puissanceWc', '710')
+    expect(screen.getByTestId('cal-ombriere-moduleLongM').value).toBe('2,384')
+    fireEvent.click(screen.getByTestId('cal-ombriere-calculer'))
+    await waitFor(() => expect(espions.pose).toHaveBeenCalledTimes(1))
+    const { demande } = espions.pose.mock.calls[0][0]
+    expect(demande.kits[0].module_long_m).toBe(2.384)
+    expect(demande.kits[0].module_court_m).toBe(1.303)
+    expect(demande.contour.map((p) => p[0])).toContain(1250.5)
+  })
 })
