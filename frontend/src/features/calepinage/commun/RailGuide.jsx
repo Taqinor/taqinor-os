@@ -1,7 +1,7 @@
 import { ETAPES, aReglerDeLEtape } from '../atelier/parcoursGuide'
 import { Icone } from '../atelier/coque/primitives'
 import {
-  LIBELLE_LECTURE_PRET, useAReglerPret, useCompleterLecturePret, useEtatLecturePret,
+  LIBELLE_LECTURE_PRET, useAReglerPret, useCompleterLecturePret, useEtatLecturePret, useLecturePretInitiale,
 } from './lecturePretAEnvoyer'
 import { useRefusPublie } from '../production/refusPublie'
 import { BoutonRelireCompte } from './GroupesPretAEnvoyer'
@@ -32,15 +32,21 @@ function RailVertical({ calepinageId, etapeActive, etats, manque, onChoisir, ava
   const lecture = useEtatLecturePret(calepinageId)
   // ACAL1650 — un refus de simulation en cours : l'étape Résultats dit SON compte (les points qui empêchent le calcul).
   const refus = useRefusPublie(calepinageId)
+  // Lot 22 (R81) — la liste n'est pas encore lue : le rail ne dit ni « fait » ni « à régler » (état neutre de chargement).
+  const chargement = useLecturePretInitiale(calepinageId)
   return (
-    <nav aria-label="Étapes" data-testid="cal-rail-etapes" className="cal-rail" hidden={cache || undefined}>
+    <nav aria-label="Étapes" data-testid="cal-rail-etapes" className="cal-rail" hidden={cache || undefined}
+      aria-busy={chargement || undefined}>
       {ETAPES.map((etape) => {
         const nPret = pret?.[etape.cle]
         const actif = etape.cle === etapeActive
-        const aRegler = etape.cle === 'resultats' && refus.length > 0 ? refus.length
+        const neutre = chargement && refus.length === 0 && typeof nPret !== 'number'
+        const aRegler = neutre ? 0 : etape.cle === 'resultats' && refus.length > 0 ? refus.length
           : typeof nPret === 'number' ? nPret : aReglerDeLEtape(manque, etape.cle)
         // Lot 11 — UN seul état, calculé ici : le compte « N à régler » affiché décide aussi de l'état (jamais « fait » + « N à régler »).
-        const etat = aRegler > 0 && etats[etape.cle] === 'fait' ? 'en_cours' : etats[etape.cle]
+        // Lot 22 (R81) — liste pas encore lue : une étape « fait » n'est pas dite (elle le serait, puis autre chose).
+        const etat = neutre && etats[etape.cle] === 'fait' ? undefined
+          : aRegler > 0 && etats[etape.cle] === 'fait' ? 'en_cours' : etats[etape.cle]
         return (
           <button key={etape.cle} type="button" data-testid={`cal-etape-${etape.cle}`}
             data-etat={etat ?? ''} aria-current={actif ? 'step' : undefined}

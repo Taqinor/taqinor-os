@@ -1015,8 +1015,8 @@ describe('ACAL1650 — le refus météo est nommé par la liste et par le rail',
         <BoutonCalculer calepinageId={ID} data={null} manque={manque} />
       </MemoryRouter>,
     )
-    // avant le refus : le parcours servi (4 lignes) fait le compte
-    expect(within(screen.getByTestId('cal-etape-resultats')).getByText('4 à régler')).toBeInTheDocument()
+    // avant le refus : la liste lue (illisible ici) puis le parcours servi (4 lignes) fait le compte
+    expect(await within(screen.getByTestId('cal-etape-resultats')).findByText('4 à régler')).toBeInTheDocument()
     await utilisateur.click(screen.getByTestId('calx48-lancer-bouton'))
     await waitFor(() => expect(within(screen.getByTestId('cal-etape-resultats')).getByText('2 à régler')).toBeInTheDocument())
     const liste = screen.getByTestId('calx48-manques')
@@ -1032,8 +1032,10 @@ describe('ACAL1650 — le refus météo est nommé par la liste et par le rail',
     await waitFor(() => expect(within(screen.getByTestId('cal-etape-resultats')).getByText('4 à régler')).toBeInTheDocument())
   })
 
-  it('Lot 11 — une étape « fait » qui garde des points à régler n’est jamais dite « fait » (un seul état)', () => {
+  it('Lot 11 — une étape « fait » qui garde des points à régler n’est jamais dite « fait » (un seul état)', async () => {
     const manqueElec = [{ ...ligneManque('ratio_dc_ac', 'Ratio.', 'ratio_dc_ac'), etape: 'electrique' }]
+    // La lecture de la liste est illisible ici (le rail retombe sur le parcours) : on ne dépend pas d'un test voisin.
+    mocks.pretAEnvoyer.mockImplementationOnce(() => Promise.reject(new Error('réseau')))
     render(
       <MemoryRouter initialEntries={[`/calepinage/${ID}`]}>
         {/* id propre à ce test : la lecture « Prêt à envoyer ? » est un registre du module, partagé entre les tests du fichier */}
@@ -1041,7 +1043,9 @@ describe('ACAL1650 — le refus météo est nommé par la liste et par le rail',
       </MemoryRouter>,
     )
     const bouton = screen.getByTestId('cal-etape-electrique')
-    expect(within(bouton).getByText('1 à régler')).toBeInTheDocument()
+    // Lot 22 (R81) — la liste n'est pas encore lue : ni « fait » ni « à régler » ; puis (lecture impossible ici) le parcours servi.
+    expect(bouton).toHaveAttribute('data-etat', '')
+    expect(await within(bouton).findByText('1 à régler')).toBeInTheDocument()
     expect(bouton).toHaveAttribute('data-etat', 'en_cours')
   })
 })

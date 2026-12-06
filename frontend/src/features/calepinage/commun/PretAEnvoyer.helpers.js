@@ -22,10 +22,7 @@ export const ETAPE_DU_CODE = {
   pans_vides: 'toit',
   kwc_coherent: 'panneaux',
   taille_sans_facture: 'panneaux',
-  ombrage_chiffre: 'panneaux',
   un_seul_chiffre: 'panneaux',
-  kwh_declare: 'panneaux',
-  hypotheses_conso: 'panneaux',
   verdict_electrique: 'electrique',
   materiel_designe: 'electrique',
   tension_froid: 'electrique',
@@ -39,6 +36,13 @@ export const ETAPE_DU_CODE = {
   ecart_pvgis: 'resultats',
   simulation_fraiche: 'resultats',
   dossier_pieces: 'resultats',
+  // R81 — ces trois points se règlent dans Résultats : le serveur les sert avec `cible.etape = 'resultats'`
+  // (`services/pret_a_envoyer.py` : `_ombrage_chiffre`, `_devis_lie`, `_hypotheses_conso`) et le bouton de la
+  // ligne dit « Régler dans Résultats ». Rangés sous « Panneaux », le rail disait « Panneaux : 1 à régler »
+  // devant un bouton qui menait ailleurs.
+  ombrage_chiffre: 'resultats',
+  kwh_declare: 'resultats',
+  hypotheses_conso: 'resultats',
 }
 
 /** La clé d'étape (`toit|panneaux|electrique|resultats|autres`) d'un contrôle servi : la table
