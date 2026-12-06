@@ -30,9 +30,21 @@ export function libelleEtat(etat, points) {
       `points_a_regler` côté serveur) — le verdict à chaud compte les informations manquantes brutes (6 pour 4 lignes à régler) ;
     - le verdict à chaud dit « à compléter » et le dossier est « bloquant » : le dossier, plus grave, l'emporte ;
     - sinon (dont un bloquant de la PROPOSITION elle-même) : le verdict à chaud, avec son nombre.
+    Reprise R42 — un verdict à chaud « prêt » ou « à compléter » ne parle JAMAIS sans le dossier : tant que la
+    publication n'est pas lue (`lecture` = 'en_cours'), un état de lecture neutre ; si elle n'a pas pu être lue
+    (`lecture` = 'echec', ou lue sans état), une phrase claire — aucun nombre dans les deux cas (le compte à chaud
+    `len(manquantes)` n'est pas le compte du dossier). `lecture` est rendu sur l'objet pour que l'écran offre « Réessayer ».
     `null` quand aucun des deux états n'est lu. */
-export function etatAffiche(verdict, publication) {
+export const COMPTE_EN_LECTURE = 'Lecture du compte des points à régler en cours…'
+export const COMPTE_ILLISIBLE = 'Le compte des points à régler n’a pas pu être lu'
+
+export function etatAffiche(verdict, publication, lecture = 'lue') {
   const dossier = publication?.etat
+  if ((verdict?.etat === 'pret' || verdict?.etat === 'a_completer') && !ETATS[dossier]) {
+    return lecture === 'en_cours'
+      ? { libelle: COMPTE_EN_LECTURE, ton: 'neutral', lecture: 'en_cours' }
+      : { libelle: COMPTE_ILLISIBLE, ton: 'warning', lecture: 'echec' }
+  }
   if (verdict?.etat === 'pret' && (dossier === 'a_completer' || dossier === 'bloquant')) {
     return libelleDe(dossier, publication.points)
   }

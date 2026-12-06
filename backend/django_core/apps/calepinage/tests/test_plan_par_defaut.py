@@ -223,6 +223,40 @@ class PlanParDefautTest(TestCase):
         with self.assertRaises(simulation.SimulationRefusee):
             self._plan(materiel=materiel)
 
+    def test_r44_ra3_fiche_sans_puissance_le_watt_est_lu_jamais_le_kwc_arrondi_divise(self):
+        """R44 R-A3 — 3 modules de 715 W = 2,145 kWc, rangé ARRONDI 2,15 : l'ancien quotient posait un module de
+        716,67 W qui n'existe pas. Le watt est LU sur la désignation du module (``WATT_RE``) : 715 W, 2,145 kWc."""
+        materiel = dict(MATERIEL, module={}, designations={'module': 'Panneau mono 715W', 'onduleur': '',
+                                                           'optimiseur': ''})
+        plan = self._plan(materiel=materiel, nb_panneaux=3, kwc=2.15)
+        self.assertEqual(plan['nb_panneaux'], 3)
+        self.assertEqual(plan['document']['modules'][0]['pmaxWc'], 715.0)
+        self.assertAlmostEqual(plan['kwc'], 2.145, places=3)
+        # Le watt lu par l'appelant prime sur la désignation.
+        lu = self._plan(materiel=materiel, nb_panneaux=3, kwc=2.15, watt_conception=720)
+        self.assertEqual(lu['document']['modules'][0]['pmaxWc'], 720.0)
+
+    def test_r44_ra3_watt_illisible_le_plan_refuse_il_ne_devine_pas(self):
+        """R44 R-A3 — ni la fiche ni la désignation ne disent le watt : refus nommé, jamais kWc ÷ panneaux."""
+        materiel = dict(MATERIEL, module={}, designations={'module': 'Panneau mono', 'onduleur': '',
+                                                           'optimiseur': ''})
+        with self.assertRaises(simulation.SimulationRefusee):
+            self._plan(materiel=materiel, nb_panneaux=3, kwc=2.15)
+
+
+class TailleDuPlanTest(SimpleTestCase):
+    """R44 R-A3 — ``_taille`` : jamais le quotient du kWc arrondi par le compte."""
+
+    def test_watt_lu_porte_le_document_et_watt_absent_refuse(self):
+        from apps.calepinage.services.plan_par_defaut import _taille
+
+        self.assertEqual(_taille(2.15, 0, 3, 715.0), (3, 715.0, 715.0))
+        self.assertEqual(_taille(2.15, 0, 3, None), (0, 0.0, None))
+        self.assertEqual(_taille(2.15, 0, 3, 0), (0, 0.0, None))
+        self.assertEqual(_taille(2.15, 0, None, 715.0), (0, 0.0, None))
+        # La fiche publie sa puissance : prioritaire.
+        self.assertEqual(_taille(21.6, 710.0, 40, 550.0)[0:2], (30, 710.0))
+
 
 class PenteSupposeeTest(SimpleTestCase):
     """Fondateur 03/12/2026 — la pente du toit supposé est l'inclinaison SUPPOSÉE

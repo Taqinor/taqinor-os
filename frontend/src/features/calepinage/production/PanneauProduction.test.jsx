@@ -40,6 +40,7 @@ vi.mock('../../../hooks/useHasPermission', () => ({
 import calepinageApi from '../../../api/calepinageApi'
 import PanneauProduction, { BoutonCalculer, MOTIF_POSE_NON_ENREGISTREE } from './PanneauProduction'
 import PiedResultats from './PiedResultats'
+import { lienEtape } from './lienManque'
 import { MoisParMois } from './GraphiqueMensuel'
 import { NoteValeursPubliees } from './LigneValeursPubliees'
 import ReglagesSimulation from '../reglages/ReglagesSimulation'
@@ -99,6 +100,26 @@ describe('PanneauProduction (CAL236)', () => {
     expect(within(parPan).getByText('PAN-A')).toBeInTheDocument()
     expect(within(parPan).getByText('8 900 kWh')).toBeInTheDocument()
     expect(within(parPan).getByText('PAN-B')).toBeInTheDocument()
+  })
+
+  // ACAL1617 (R44) — à 1440 × 900 le tableau « Par pan » (8 colonnes sans retour à la ligne) dépassait sa carte de ~51 px
+  // (colonne kWh/kWc, scrollWidth 1272 > 1220) : sa moitié de grille (`1fr` = min-content) s'élargissait avec lui. jsdom n'a
+  // pas de mise en page : on tient la STRUCTURE qui l'empêche (rendu réel non vu : voir le geste de rejeu du rapport).
+  it('ACAL1617 — « Par pan » tient dans sa carte : colonne bornée et plus large, défilement DANS la carte en dernier recours', async () => {
+    servir('exemple')
+    rendre()
+
+    await screen.findByTestId('cal236-panneau')
+    const tableau = screen.getByTestId('cal236-par-pan')
+    // Défilement horizontal du tableau lui-même, jamais celui de la carte ni de la page.
+    const defilement = tableau.parentElement
+    expect(defilement.className).toMatch(/\boverflow-x-auto\b/)
+    expect(defilement.className).toMatch(/\bmin-w-0\b/)
+    // La grille des deux tableaux borne ses colonnes (`minmax(0, …)`) : un tableau large ne pousse plus sa colonne.
+    expect(defilement.closest('.grid').className).toMatch(/grid-cols-\[minmax\(0,[^\]]+\]/)
+    // Les sept grandeurs gardent leur en-tête.
+    const entetes = [...tableau.querySelectorAll('th')].map((th) => th.textContent)
+    expect(entetes).toEqual(['Pan', 'Modules', 'kWc', 'P50', 'P75', 'P90', 'PR', 'kWh/kWc'])
   })
 
   it('non simulé : chaque grandeur « non calculée », jamais 0, et le motif du serveur affiché', async () => {
@@ -709,9 +730,10 @@ describe('PanneauProduction — borne haute (ACAL52)', () => {
     await screen.findByTestId('cal236-panneau')
     const lignes = screen.getAllByTestId('acal52-reglage')
     expect(lignes).toHaveLength(2)
-    expect(lignes[0]).toHaveTextContent('mode_meteo')
-    expect(lignes[0]).toHaveTextContent('pluriannuel')
-    expect(lignes[0]).toHaveTextContent('societe')
+    // ACAL1654 (R44) — le nom de l'écran des réglages et la source en clair, jamais la clé ni le code servi.
+    expect(lignes[0]).toHaveTextContent('Mode météo')
+    expect(lignes[0]).toHaveTextContent('Réglage société')
+    expect(lignes[0].textContent).not.toMatch(/mode_meteo|societe/)
   })
 })
 
@@ -1091,6 +1113,49 @@ describe('PanneauProduction — résultat incomplet (ACAL700)', () => {
     expect(within(bloc).getByTestId('acal700-plafond')).toHaveAttribute('title', '3 à renseigner ici.')
     // Le compte de la barre est celui du serveur (4 sur 21), le même que « 17 pertes non renseignées » (21 − 4).
     expect(within(bloc).getByTestId('acal700-progression')).toHaveTextContent('4 étapes sur 21')
+  })
+
+  describe('ACAL-R60 O5 — « Ce qui est déjà sûr » dit les panneaux posés qui ne sont dans aucune chaîne', () => {
+    /* 16 panneaux posés, 12 dans une chaîne (la table SERVIE `electrique.affectation`) : 16 − 12 = 4, rien d'inventé. */
+    const avecPoses = (poses, raccordes) => {
+      const servi = incomplet()
+      servi.pose = { ...servi.pose, total_modules: poses }
+      servi.electrique = {
+        ...servi.electrique,
+        affectation: Array.from({ length: raccordes }, (_, i) => ({
+          module: `z1#${i + 1}`, pan: 'PAN-A', chaine: i < raccordes / 2 ? 1 : 2, onduleur: 1, mppt: 1, source: 'automatique',
+        })),
+      }
+      return servi
+    }
+
+    it('16 posés, 12 raccordés : « 4 panneaux posés ne sont raccordés à aucune chaîne », avec le geste vers l’étape Électrique', async () => {
+      calepinageApi.calepinages.resultat.mockResolvedValue({ data: avecPoses(16, 12) })
+      rendreAvecParcours({ etapes: [{ cle: 'electrique', etat: 'fait' }], manque: [] })
+      const sur = await screen.findByTestId('acal700-sur')
+      const alerte = await within(sur).findByTestId('cal-sur-non-raccordes')
+      expect(alerte).toHaveTextContent('4 panneaux posés ne sont raccordés à aucune chaîne')
+      expect(within(alerte).getByRole('link')).toHaveAttribute('href', lienEtape(1, 'electrique'))
+    })
+
+    it('un seul panneau hors chaîne : phrase au singulier', async () => {
+      calepinageApi.calepinages.resultat.mockResolvedValue({ data: avecPoses(13, 12) })
+      rendreAvecParcours({ etapes: [], manque: [] })
+      const alerte = await screen.findByTestId('cal-sur-non-raccordes')
+      expect(alerte).toHaveTextContent('1 panneau posé n’est raccordé à aucune chaîne')
+    })
+
+    it('tous raccordés, ou table d’affectation non servie : aucune phrase (jamais un nombre supposé)', async () => {
+      calepinageApi.calepinages.resultat.mockResolvedValue({ data: avecPoses(12, 12) })
+      rendreAvecParcours({ etapes: [], manque: [] })
+      await screen.findByTestId('acal700-sur')
+      expect(screen.queryByTestId('cal-sur-non-raccordes')).toBeNull()
+      cleanup()
+      calepinageApi.calepinages.resultat.mockResolvedValue({ data: avecPoses(16, 0) })
+      rendreAvecParcours({ etapes: [], manque: [] })
+      await screen.findByTestId('acal700-sur')
+      expect(screen.queryByTestId('cal-sur-non-raccordes')).toBeNull()
+    })
   })
 
   it('Raccordement « Conforme » seulement si l’étape électrique est faite', async () => {

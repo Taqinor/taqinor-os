@@ -2399,6 +2399,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     facingAutoInferred = true;
   }
 
+  let camera: ReturnType<typeof apiCamera> | undefined; // ACAL1422 — la caméra de l'API (posée avec l'API) : la fermeture la rappelle
   function close(planRejoue = false) { // ACAL1330 — vrai : pan rouvert avec sa pose enregistrée
     if (closed || vertices.length < 3) return;
     // W76 — refuse de fermer un contour qui se croise (nœud papillon) : l'aire géodésique
@@ -2442,6 +2443,9 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
   }
 
   function go3DView() {
+    // ACAL1422 — atelier ERP : la caméra de l'hôte POSE le toit (jumpTo, re-posé à idle) dans la zone libre ; un easeTo que
+    // le geste de fermeture (double-clic) coupe laissait le toit à ~8 % de la carte. Repli : l'ancien chemin (site public, tracé en cours).
+    if (opts.chiffrage !== undefined && camera?.cadrerALaFermeture()) return;
     const target = cibleFermetureToit({ anneau: vertices, centre: centroid, carte: map, erp: opts.chiffrage !== undefined }); // ACAL1422 — l'atelier ERP garde Plan et cadre à son plafond
     if (opts.reducedMotion) map.jumpTo(target);
     else map.easeTo({ ...target, duration: 1100, essential: true });
@@ -2883,6 +2887,14 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     else cancelPendingVertex();
   }
 
+  /** ACAL1422 — UN SEUL chemin de fin de tracé : double-clic, double-tap et « Terminer le tracé » posent le coin en attente
+   *  puis ferment, donc recadrent (go3DView), posent les retraits de la société et recalculent à l'identique. Le bouton
+   *  passait l'évènement de clic comme « plan rejoué » (`close(event)`) : sans retraits, et un autre cadrage que le geste. */
+  function terminerLeTrace() {
+    terminerCoinEnAttente(); // ACAL926
+    close();
+  }
+
   map.on('touchend', (e) => {
     if (drawing) {
       endDraw([e.lngLat.lng, e.lngLat.lat], e.point);
@@ -2902,9 +2914,8 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     if (isDoubleTap && vertices.length >= 3) {
       lastTapMs = 0;
       lastTapPt = null;
-      terminerCoinEnAttente(); // ACAL926 — même règle que le dblclick : posé si NOUVEL endroit, sinon jeté
       suppressClick = true; // neutralise le `click` synthétique de ce tap
-      close();
+      terminerLeTrace(); // ACAL926 + ACAL1422 — même chemin que le dblclick et le bouton
       return;
     }
     lastTapMs = now;
@@ -3011,11 +3022,10 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
   map.on('dblclick', (e) => {
     e.preventDefault();
     if (parcelleUi.isActive()) return; // ACAL233 — le double-clic ne ferme pas le toit pendant la parcelle
-    terminerCoinEnAttente(); // ACAL926
-    close();
+    terminerLeTrace(); // ACAL926 + ACAL1422
   });
 
-  finishBtn?.addEventListener('click', close);
+  finishBtn?.addEventListener('click', () => terminerLeTrace()); // ACAL1422 — sans l'évènement : ce n'est pas un « plan rejoué »
   const annulerAtelier = creerAnnulerAtelier({ // ACAL412 — ↶ ↷ + Ctrl+Z / Ctrl+Y hors du panneau de disposition
     ancre: clearBtn, editeur: layoutEditor, ctx, modeDisposition: () => Boolean(ctx.layoutMode && ctx.layoutState), // ACAL1901 — ctx : les boutons de la barre
     apres: () => { redrawTrace(); redrawObstacles(); recalc(); }, setStatus: (m) => setStatus(m),
@@ -4261,7 +4271,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     renderCarteAccesHd: (scale) => shadingUi.avecCarteDAcces(async (periode) => ajouterLegendeAuPng(await scene3d.renderOffscreen(scale), periode)), // ACAL726, ACAL1621 — légende dans l'image
     exporterSceneGltf: () => scene3d.exporterSceneGltf(), // ACAL537
     enregistrerOrbite: (o) => enregistrerOrbite(map, o), // ACAL896 — vidéo d'orbite, hors /proposal
-    ...apiCamera(map, { anneaux: () => [vertices, ...areas.filter((a) => a.id !== activeAreaId).map((a) => a.vertices)], azimut: () => facingAzimuthDeg, trace: () => drawing, volume: () => scene3d.volumeScene() }, !!opts.reducedMotion), // ACAL435 + F6 ; ACAL1839 — volume
+    ...(camera = apiCamera(map, { anneaux: () => [vertices, ...areas.filter((a) => a.id !== activeAreaId).map((a) => a.vertices)], azimut: () => facingAzimuthDeg, trace: () => drawing, volume: () => scene3d.volumeScene() }, !!opts.reducedMotion)), // ACAL435 + F6 ; ACAL1839 — volume
     // CAL104 — vue 2D plan : on PROJETTE la géométrie déjà posée (contour de la zone
     // active + centres de modules du plan gagnant), on ne re-pave rien. Le compte et les
     // cotes de la 2D sont donc ceux de la 3D, par construction.

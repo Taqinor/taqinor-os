@@ -222,6 +222,34 @@ describe('DecisionsElectriques (ACAL154)', () => {
     expect(screen.queryByText('Arrêt rapide')).toBeNull()
   })
 
+  /* Reprise de f93f9667e — l'évaluation échouée rendait la liste Oui / Non ACTIVE sous « Question du dossier
+     indisponible » : une réponse pouvait être enregistrée sans aucune question lue. Comme pendant la lecture, la liste
+     est désactivée ; « Réessayer » relit l'évaluation. */
+  it('reprise f93f9667e — évaluation échouée : Oui / Non désactivé, « Réessayer » relit la question, aucune réponse sans question lue', async () => {
+    servir(VIDE.entree)
+    calepinageApi.calepinages.enregistrerEntreeElectrique.mockResolvedValue({ data: {} })
+    const question = 'Le dossier exige-t-il la coupure rapide côté DC ?'
+    calepinageApi.calepinages.evaluerElectrique
+      .mockRejectedValueOnce(new Error('réseau'))
+      .mockResolvedValueOnce({ data: { ...EVALUATION, protections: { questions: [{ ...EVALUATION.protections.questions[0], question }] } } })
+
+    rendre()
+
+    const reessayer = await screen.findByRole('button', { name: 'Réessayer' })
+    const zone = screen.getByTestId('acal1550-arret-rapide')
+    expect(zone.querySelector('label').textContent).toBe('Question du dossier indisponible')
+    expect(zone.querySelector('select')).toBeDisabled()
+    // Enregistrer les autres décisions reste possible, sans réponse à une question non lue.
+    await userEvent.click(screen.getByTestId('acal154-enregistrer'))
+    await waitFor(() => expect(calepinageApi.calepinages.enregistrerEntreeElectrique).toHaveBeenCalledTimes(1))
+    expect(poste().protections?.exigences?.arret_rapide).toBeUndefined()
+
+    await userEvent.click(reessayer)
+    expect(await screen.findByLabelText(question)).toBeEnabled()
+    expect(calepinageApi.calepinages.evaluerElectrique).toHaveBeenCalledTimes(2)
+    expect(screen.queryByRole('button', { name: 'Réessayer' })).toBeNull()
+  })
+
   it('refus sous une clé non connue : la phrase du serveur seule, sans « error », sans clé brute', async () => {
     servir(VIDE.entree)
     const enveloppe = { code: 'validation_error', message: 'Requête invalide.', fields: {}, request_id: 'r-1' }

@@ -149,6 +149,39 @@ class AffectationTest(SimpleTestCase):
         _bloc, sans = bloc_electrique(conception)
         self.assertFalse(any('aucun onduleur' in texte for texte in sans))
 
+    def test_le_ratio_dc_ac_ne_compte_que_les_panneaux_raccordes(self):
+        """ACAL1912 / ACAL1602 (rejeu R60, O6) — 4 panneaux décâblés à la main :
+        le ratio DC/AC, bloc ET verdict, se calcule sur les modules RACCORDÉS
+        (même base que la simulation), pas sur les posés. Rouge avant : le
+        ratio lisait toutes les chaînes automatiques, 4 décâblés compris."""
+        pivot = _Calepinage(LAYOUT)
+        raccordes = [ligne for ligne in affectation(_conception())
+                     if ligne['chaine'] is not None]
+        decables = [ligne['module'] for ligne in raccordes
+                    if ligne['pan'] == 'PAN-A'][:4]
+        self.assertEqual(len(decables), 4)  # 4 modules vraiment câblés à décâbler
+        avant = resultat_calepinage(pivot, materiel=MATERIEL)['ratio_dc_ac']
+        pivot.resultat = {'entree_electrique': {
+            'affectation_manuelle': [{'module': cle} for cle in decables]}}
+
+        servi = resultat_calepinage(pivot, materiel=MATERIEL)
+
+        unitaire = MODULE['pmax_wc'] / 1000.0  # kWc d'un module, lu sur la fiche
+        self.assertAlmostEqual(avant['puissance_dc_kwc'],
+                               len(raccordes) * unitaire, places=3)
+        ratio = servi['ratio_dc_ac']
+        self.assertAlmostEqual(ratio['puissance_dc_kwc'],
+                               (len(raccordes) - 4) * unitaire, places=3)
+        self.assertAlmostEqual(
+            ratio['valeur'], (len(raccordes) - 4) * unitaire / ONDULEUR['ac_kw'], places=3)
+        # Le verdict « ratio_dc_ac » dit la MÊME valeur que le bloc : il se juge
+        # sur les raccordés, pas sur les posés.
+        verdict = next(v for v in servi['electrique']['verdicts']
+                       if v['code'] == 'ratio_dc_ac')
+        sur_les_posees = next(v for v in _verdicts_electriques(_conception())
+                              if v['code'] == 'ratio_dc_ac')
+        self.assertNotEqual(verdict['detail'], sur_les_posees['detail'])
+
     def test_aucune_chaine_ne_recoit_deux_pans(self):
         par_chaine = {}
         for ligne in affectation(_conception()):

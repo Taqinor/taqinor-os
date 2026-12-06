@@ -50,7 +50,13 @@ export function creerInfoBulleOmbrage(deps: InfoBulleOmbrageDeps = {}): InfoBull
     if (!el) {
       el = doc.createElement('div');
       el.id = ID_INFO_BULLE_OMBRAGE;
-      el.className = 'rp11-ombrage-bulle pointer-events-none fixed z-50 max-w-xs px-2 py-1 text-xs';
+      // Pièce flottante du langage v2 (maquettes-v2/LANGAGE.md) : fond blanc 0,92 et texte `#0c1335` en
+      // clair ; fond `rgba(12,19,53,0.82)` et texte `#f3f5fb` en sombre (`.dark` sur <html>) ; filet, flou,
+      // rayon 12 px, texte de 12 px. Le fond est dense : la bulle reste lisible sur un panneau noir.
+      el.className =
+        'rp11-ombrage-bulle pointer-events-none fixed z-50 max-w-xs rounded-xl border px-3 py-2 text-xs leading-snug shadow-lg backdrop-blur-lg ' +
+        'border-[rgba(12,19,53,0.14)] bg-[rgba(255,255,255,0.92)] text-[#0c1335] ' +
+        '[.dark_&]:border-[rgba(255,255,255,0.16)] [.dark_&]:bg-[rgba(12,19,53,0.82)] [.dark_&]:text-[#f3f5fb]';
       // `role="status"` : le texte est une LECTURE, pas une alerte — un lecteur d'écran
       // l'annonce sans interrompre. `hidden` tant que rien n'est survolé.
       el.setAttribute('role', 'status');

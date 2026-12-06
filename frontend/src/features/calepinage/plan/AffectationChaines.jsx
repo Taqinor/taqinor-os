@@ -404,18 +404,28 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
      (`modules_sous_seuil`, d'après le seuil société) ; rien n'est calculé ici. Relue à l'ouverture
      et après chaque enregistrement. */
   const [proposes, setProposes] = useState([])
-  const [publication, setPublication] = useState(null) // ACAL1535 — l'état du dossier ENREGISTRÉ
+  // ACAL1535 — l'état du dossier ENREGISTRÉ. Reprise R42 — la lecture porte le JETON de la demande qui l'a lancée
+  // (id, enregistrement, « Réessayer ») : une lecture d'une demande dépassée ne vaut rien, l'état est alors « en cours »
+  // ('en_cours' | 'echec' | 'lue') — sans compte servi lu pour CETTE demande, le résumé ne montre AUCUN nombre.
+  const [relecture, setRelecture] = useState(0) // « Réessayer » relit le compte du dossier (un appel par clic)
+  const jetonPublication = useMemo(() => ({ id, surcharge, relecture }), [id, surcharge, relecture])
+  const [lue, setLue] = useState(null) // { jeton, publication, etat }
   useEffect(() => {
     let monte = true
     Promise.resolve(calepinageApi.calepinages.evaluerElectrique(id, {}))
       .then((r) => {
         if (!monte) return
         setProposes(r?.data?.modules_sous_seuil || [])
-        setPublication(r?.data?.publication || null)
+        setLue({ jeton: jetonPublication, publication: r?.data?.publication || null, etat: 'lue' })
       })
-      .catch(() => { if (monte) { setProposes([]); setPublication(null) } })
+      .catch(() => {
+        if (monte) { setProposes([]); setLue({ jeton: jetonPublication, publication: null, etat: 'echec' }) }
+      })
     return () => { monte = false }
-  }, [id, surcharge])
+  }, [id, jetonPublication])
+  const lueAJour = lue?.jeton === jetonPublication ? lue : null
+  const publication = lueAJour?.publication ?? null
+  const lecturePublication = lueAJour?.etat ?? 'en_cours'
 
   /* ── LE GESTE : GLISSER SUR LES MODULES ─────────────────────────────── */
   const basculer = useCallback((module, additif) => {
@@ -564,7 +574,7 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
   // ACAL935 — l'état se lit comme au cadre du devis (mêmes mots : `etatVerdict.js`) ;
   // un serveur sans `etat` garde l'ancienne lecture du verdict à quatre mots.
   const etatLu = verdict && (verdict.etat
-    ? etatAffiche(verdict, publication)
+    ? etatAffiche(verdict, publication, lecturePublication)
     : libelleEtat(
       { bloquant: 'bloquant', indetermine: 'a_completer' }[verdict.verdict] || 'pret',
       verdict.verdict === 'bloquant' ? bloquants.length : (verdict.manquantes || []).length))
@@ -824,6 +834,17 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
               Verdict du serveur :
               {' '}
               {etatLu?.libelle}
+              {etatLu?.lecture === 'echec'
+                ? (
+                  <>
+                    {' — '}
+                    <Button type="button" variant="outline" data-testid="cal234-compte-reessayer"
+                      onClick={() => setRelecture((n) => n + 1)}>
+                      Réessayer
+                    </Button>
+                  </>
+                )
+                : null}
             </p>
           )
           : null}

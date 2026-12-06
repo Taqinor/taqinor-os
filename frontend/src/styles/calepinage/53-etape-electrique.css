@@ -305,10 +305,12 @@
 .cel-legende {
   position: absolute;
   left: 16px;
-  bottom: 28px;
+  /* R60 O2 : AU-DESSUS de la barre d'actions (bas 28 px + outils 56 px + écart 8 px = 92 px). Avec un onduleur posé la barre
+     passe à 5 boutons, sa largeur atteint le bord gauche de la scène et recouvrait la légende : seul « Chaîne » restait lu. */
+  bottom: 92px;
   /* R8-N8 : bornée SOUS la pastille de synthèse (haut 16 px, hauteur 62 px, écart 16 px) —
      100 % est la scène, déjà sous la barre du projet ; 70 strings = 1 558 px, elle défile au-delà. */
-  max-height: calc(100% - 28px - 16px - 62px - 16px);
+  max-height: calc(100% - 92px - 16px - 62px - 16px);
   overflow-y: auto;
   display: flex;
   flex-direction: column;

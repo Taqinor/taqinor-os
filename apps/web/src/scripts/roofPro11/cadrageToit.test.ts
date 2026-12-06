@@ -1,4 +1,6 @@
 // F6 — cadrage de la caméra sur tous les pans (module neuf, sans test voisin).
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
 import { apiCamera, cadrerToit, type CarteCadrable } from './cadrageToit';
 import type { LngLat } from '../../lib/roof';
@@ -37,6 +39,7 @@ function carte({ moving = false } = {}) {
   return { map: map as unknown as CarteCadrable & typeof map, fire };
 }
 
+const creerCarte = carte; // ACAL1422 — `carte` est masqué plus bas par la doublure de lecture de cibleFermetureToit
 const toit = rect(-7.62, 33.59, 9, 6);
 const sources = (anneaux: LngLat[][] = [toit], trace = false) => ({ anneaux: () => anneaux, azimut: () => 180, trace: () => trace });
 
@@ -240,6 +243,69 @@ describe('cibleFermetureToit — la caméra après « Terminer le tracé » (ACA
     expect(cible.zoom).toBeGreaterThan(20.5); // 9 m ≈ 42 % de 790 px
     expect(cible.zoom).toBeLessThanOrEqual(22);
     expect(cible.pitch).toBe(0); // Plan reste Plan
+  });
+
+  // ACAL1422 (R73) — le double-clic sur le contour et « Terminer le tracé » ne partagent qu'UN chemin de fin de tracé ; la
+  // caméra ne dépend pas d'une animation que le geste suivant peut couper : elle est POSÉE (jumpTo) dans la zone libre.
+  describe('cadrerALaFermeture — le même recadrage pour le double-clic et le bouton', () => {
+    const marges = { haut: 88, gauche: 108, droite: 416, bas: 0 };
+
+    it('reprend le dernier cadrage de l’hôte : le toit au centre de la zone LIBRE, hors du panneau de droite', () => {
+      const { map } = creerCarte();
+      const api = apiCamera(map as never, sources(), true);
+      api.cadrerToit({ zoomMax: 22, basPx: 0, margesPx: marges });
+      const hote = map.jumpTo.mock.calls[0][0];
+      map.jumpTo.mockClear();
+      expect(api.cadrerALaFermeture()).toBe(true);
+      expect(map.jumpTo).toHaveBeenCalledTimes(1);
+      const pose = map.jumpTo.mock.calls[0][0];
+      expect(pose.zoom).toBeCloseTo(hote.zoom, 9);
+      expect(pose.center[0]).toBeCloseTo(hote.center[0], 9);
+      expect(pose.center[1]).toBeCloseTo(hote.center[1], 9);
+      // Le centre de la zone libre est 154 px à gauche de celui de la carte : la caméra se pose à l'EST du toit.
+      const centreToit = toit.reduce((s, p) => s + p[0], 0) / toit.length;
+      expect(pose.center[0]).toBeGreaterThan(centreToit);
+    });
+
+    it('sans cadrage préalable de l’hôte : toute la carte, au plafond 22 de l’atelier (le toit remplit, il ne reste pas à ~8 %)', () => {
+      const { map } = creerCarte();
+      const api = apiCamera(map as never, sources(), true);
+      expect(api.cadrerALaFermeture()).toBe(true);
+      const { zoom } = map.jumpTo.mock.calls[0][0];
+      expect(zoom).toBeGreaterThan(20.5);
+      expect(zoom).toBeLessThanOrEqual(22);
+    });
+
+    it('re-posé au prochain idle (animation coupée par le geste) ; rien pendant un tracé', () => {
+      const a = creerCarte();
+      const api = apiCamera(a.map as never, sources(), true);
+      api.cadrerALaFermeture();
+      a.fire('idle');
+      expect(a.map.jumpTo).toHaveBeenCalledTimes(2);
+      const b = creerCarte();
+      expect(apiCamera(b.map as never, sources([toit], true), true).cadrerALaFermeture()).toBe(false);
+      expect(b.map.jumpTo).not.toHaveBeenCalled();
+    });
+
+    // L'entrée est une page à effets de bord, non importable : on lit son SOURCE (comme mapDraw.test.ts).
+    const source = readFileSync(fileURLToPath(new URL('../roof-tool-pro11.ts', import.meta.url)), 'utf8').replace(/\r\n/g, '\n');
+    it('double-clic, double-tap et bouton passent tous par terminerLeTrace(), et le bouton ne passe plus l’évènement comme « plan rejoué »', () => {
+      expect(source).toContain('function terminerLeTrace() {');
+      expect(source).toContain("map.on('dblclick', (e) => {");
+      const dbl = source.slice(source.indexOf("map.on('dblclick', (e) => {"));
+      expect(dbl.slice(0, dbl.indexOf('});'))).toContain('terminerLeTrace();');
+      const tap = source.slice(source.indexOf('isDoubleTap && vertices.length >= 3'));
+      expect(tap.slice(0, 400)).toContain('terminerLeTrace();');
+      expect(source).toContain("finishBtn?.addEventListener('click', () => terminerLeTrace());");
+      expect(source).not.toContain("finishBtn?.addEventListener('click', close);");
+    });
+    it('l’atelier ERP cadre la fermeture par la caméra de l’hôte (cadrerALaFermeture), l’ancien chemin restant le repli', () => {
+      const i = source.indexOf('function go3DView() {');
+      const corps = source.slice(i, source.indexOf('function clearEditorState', i));
+      expect(corps).toContain('camera?.cadrerALaFermeture()');
+      expect(corps).toContain('cibleFermetureToit(');
+      expect(corps.indexOf('camera?.cadrerALaFermeture()')).toBeLessThan(corps.indexOf('cibleFermetureToit('));
+    });
   });
 
   it('site public : plafond 19 et vue inclinée, comme avant ; la carte n’est pas lue', () => {

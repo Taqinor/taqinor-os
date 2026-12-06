@@ -17,6 +17,7 @@ vi.mock('../../../api/calepinageApi', () => ({
       pretAEnvoyer: vi.fn(),
       explications: vi.fn(() => Promise.resolve({ data: { entrees: [] } })),
       get: vi.fn(),
+      parcours: vi.fn(),
     },
   },
 }))
@@ -198,6 +199,47 @@ describe('PretAEnvoyer — ordre des listes (H3)', () => {
     // UNE relecture complète, pas une à chaque rendu.
     const completes = calepinageApi.calepinages.pretAEnvoyer.mock.calls.filter(([, p]) => !p)
     expect(completes).toHaveLength(1)
+  })
+
+  /* Reprise de dee5cda40 (critique R42) — la lecture complète publiée à l'étape Électrique n'était jamais périmée : un point
+     corrigé dans Panneaux puis enregistré restait « 1 à régler » sur le rail (le parcours relu était ignoré). Le rail prend
+     la lecture la PLUS RÉCENTE : un parcours DEMANDÉ après une publication la remplace. Vrai câblage : `useParcours`
+     (relu à chaque enregistrement) → `RailEtapes` → `RailGuide`. */
+  it('reprise R42 — Électrique lue, correction dans Panneaux enregistrée : le rail de Panneaux ne dit plus « 1 à régler »', async () => {
+    const { useParcours } = await import('../atelier/parcoursGuide')
+    const { default: RailEtapes } = await import('../atelier/coque/RailEtapes')
+    let corrige = false
+    const complete = () => [
+      ligne(corrige ? modeleOk : modeleARegler, 'kwc_coherent'), ligne(modeleOk, 'pans_vides'),
+      ligne(modeleARegler, 'chutes_tension'), ligne(modeleOk, 'tension_froid'),
+    ]
+    calepinageApi.calepinages.pretAEnvoyer.mockImplementation((id, params) => Promise.resolve(
+      servi(params?.etape ? complete().filter((c) => ETAPE_DU_CODE[c.code] === params.etape) : complete())))
+    calepinageApi.calepinages.parcours.mockResolvedValue({ data: {
+      etapes: [{ cle: 'toit', etat: 'fait' }, { cle: 'panneaux', etat: 'fait' }, { cle: 'electrique', etat: 'en_cours' }],
+      manque: [],
+    } })
+    function Atelier({ etape, enregistreLe }) {
+      const parcours = useParcours(112, enregistreLe)
+      return (
+        <MemoryRouter>
+          <RailEtapes calepinageId={112} etapeActive={etape} parcours={parcours} onChoisir={() => {}}
+            avance={false} onAvance={() => {}} />
+          {etape === 'electrique' && <PretAEnvoyer testIdCompte="compte" calepinageId={112} filtre="electrique" court />}
+        </MemoryRouter>
+      )
+    }
+    const { rerender } = render(<Atelier etape="electrique" enregistreLe={null} />)
+    // Électrique lue : la relecture complète met Panneaux à « 1 à régler » (la liste y a un point).
+    await waitFor(() => expect(screen.getByTestId('cal-etape-panneaux')).toHaveTextContent('1 à régler'))
+    // Panneaux : le point est corrigé puis enregistré (nouvelle heure ⇒ parcours relu).
+    corrige = true
+    rerender(<Atelier etape="panneaux" enregistreLe="2026-12-06T10:00:00Z" />)
+    await waitFor(() => expect(calepinageApi.calepinages.parcours).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(screen.getByTestId('cal-etape-panneaux')).not.toHaveTextContent('à régler'))
+    expect(screen.getByTestId('cal-etape-panneaux').dataset.etat).toBe('fait')
+    // Aucune requête multipliée : toujours UNE relecture complète.
+    expect(calepinageApi.calepinages.pretAEnvoyer.mock.calls.filter(([, p]) => !p)).toHaveLength(1)
   })
 })
 

@@ -1,5 +1,6 @@
 import RetourAtelier from './atelier/RetourAtelier'
 import { formatNumber } from '../../lib/format'
+import ChampDecimal from '../../pages/ventes/generator/ChampDecimal'
 import useSurfacePose from './useSurfacePose'
 import ActionsSurfacePose from './ActionsSurfacePose'
 import TracePlanPose from './TracePlanPose'
@@ -179,12 +180,12 @@ export default function Ombriere({ calepinageId: idPropose = null, persister = t
           {CHAMPS.map(([cle, label]) => (
             <label key={cle} className="block text-sm text-foreground">
               <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{label}</span>
-              <input
-                type="number"
-                step="any"
+              {/* R56 n° 2 — voir `ModeTerrain.jsx` : texte à clavier décimal, la virgule française est lue, jamais avalée. */}
+              <ChampDecimal
+                natif
                 value={saisie[cle]}
+                onValeur={(v) => majChamp(cle, v)}
                 data-testid={`cal-ombriere-${cle}`}
-                onChange={(e) => majChamp(cle, e.target.value)}
                 className="mt-1 w-full rounded border border-border bg-transparent px-2 py-1 text-foreground"
               />
             </label>

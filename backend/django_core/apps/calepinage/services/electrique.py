@@ -1680,6 +1680,7 @@ def resultat_calepinage(calepinage, *, entree=None, layout=None,
         normaliser_affectation_imposee,
     )
     from .simulation import empreinte_simulation
+    from .tensions_chaines import conception_cablee
 
     conception, materiel, donnees, document = conception_du_calepinage(
         calepinage, entree=entree, layout=layout, materiel=materiel)
@@ -1701,12 +1702,6 @@ def resultat_calepinage(calepinage, *, entree=None, layout=None,
         parametres_societe=_parametres_electriques(calepinage,
                                                    parametres=societe),
         reglages=electrique_societe)
-    verdicts = _verdicts_electriques(
-        conception, optimiseur, nom_optimiseur,
-        reglages=electrique_societe, onduleur_sku=sku_onduleur,
-        bornes_ratio=_bornes_ratio(**bornes_ratio))
-    regle = _regle_chaine_publiee(conception, optimiseur, nom_optimiseur,
-                                  sku_onduleur)
     try:
         # CAL234 — l'affectation MANUELLE enregistrée (si elle existe) écrase
         # l'automatique et est marquée comme telle dans la table CAL125.
@@ -1717,6 +1712,16 @@ def resultat_calepinage(calepinage, *, entree=None, layout=None,
         # résultat : la table repart de l'automatique (et l'évaluation, elle,
         # NOMME le refus).
         imposee = ()
+    # ACAL1299 / ACAL1912 — le ratio DC/AC se juge sur le câblage EFFECTIF : les
+    # modules décâblés à la main ne sont raccordés à aucun onduleur, ils ne
+    # comptent pas dans la puissance DC (même base que la simulation).
+    cablee = conception_cablee(conception, imposee)
+    verdicts = _verdicts_electriques(
+        conception, optimiseur, nom_optimiseur,
+        reglages=electrique_societe, onduleur_sku=sku_onduleur,
+        bornes_ratio=_bornes_ratio(**bornes_ratio), conception_ratio=cablee)
+    regle = _regle_chaine_publiee(conception, optimiseur, nom_optimiseur,
+                                  sku_onduleur)
     electrique, avertissements = bloc_electrique(conception,
                                                  verdicts=verdicts,
                                                  imposee=imposee)
@@ -1765,7 +1770,7 @@ def resultat_calepinage(calepinage, *, entree=None, layout=None,
         porteur_simulation if porteur_simulation is not None else calepinage,
         empreinte, defauts=_defauts_simulation(pose), reglages=reglages)
     ratio, messages_ratio = _bloc_ratio_dc_ac(
-        conception, **bornes_ratio,
+        cablee, **bornes_ratio,
         # ACAL141 — l'écrêtage de l'étape « ecretage » de la cascade FRAÎCHE
         # (``None`` périmée ou jamais simulée : motif inchangé).
         ecretage_pct=_ecretage_de_la_cascade(blocs.get('cascade')))
@@ -3594,8 +3599,13 @@ LIBELLE_RATIO = VERDICTS_DE_CHAINE[-1][1]
 
 def _verdicts_electriques(conception, optimiseur_specs=None,
                           optimiseur_designation='', *, reglages=None,
-                          onduleur_sku=None, bornes_ratio=None):
+                          onduleur_sku=None, bornes_ratio=None,
+                          conception_ratio=None):
     """Les verdicts du contrat CAL244, dérivés des chiffres de FICHE.
+
+    ACAL1299 — ``conception_ratio`` : la conception sur le câblage EFFECTIF
+    (``conception_cablee``) dont le SEUL ratio DC/AC est jugé ; absente, la
+    ``conception`` elle-même.
 
     Les cinq codes sont ceux du contrat (``voc_cold_under_vmax``,
     ``vmp_cold_under_mppt_max``, ``vmp_hot_over_mppt_min``,
@@ -3710,10 +3720,11 @@ def _verdicts_electriques(conception, optimiseur_specs=None,
     # ACAL1538 — jugé par ``juger_ratio`` (le même verdict que le bloc
     # ``ratio_dc_ac``) ; ``bornes_ratio`` : les bornes déjà lues (marché,
     # société), sinon celles des seuls ``reglages``.
-    evaluation = evaluer_onduleurs(conception, reglages=reglages)
+    cablee = conception_ratio if conception_ratio is not None else conception
+    evaluation = evaluer_onduleurs(cablee, reglages=reglages)
     ratio = evaluation.ratio_dc_ac if evaluation is not None else None
     valeur = None if ratio is None else ratio.valeur
-    bornes = bornes_du_verdict(bornes_ratio or _bornes_ratio(reglages=reglages), evaluation, conception)
+    bornes = bornes_du_verdict(bornes_ratio or _bornes_ratio(reglages=reglages), evaluation, cablee)
     conforme = juger_ratio(valeur, bornes, reglages)
     verdicts.append({
         'code': 'ratio_dc_ac',
