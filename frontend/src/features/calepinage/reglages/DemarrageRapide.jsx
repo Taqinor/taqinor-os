@@ -139,13 +139,14 @@ function LigneProfil({ v, reglages, coche, peut, onBascule }) {
         <ValeurPubliee texte={valeurLisible(v.valeur, v.unite)} publiee={!/suppos/i.test(sourceCourte(v.reference))} />
         {precision ? <span className="text-xs text-muted-foreground">{precision}</span> : null}
       </span>
-      <span className="flex flex-col pr-3">
+      <span className="flex flex-col pr-5">
         {/* La citation complète (page, URL entière, date de lecture) : en infobulle et pour les lecteurs
-            d'écran — plus de ligne dépliable qui allongerait chaque rangée. */}
-        <span className="flex items-center gap-2" title={citation}>
-          <span className="font-semibold">{sourceCourte(v.reference)}</span>
+            d'écran — plus de ligne dépliable qui allongerait chaque rangée. Le libellé passe à la ligne
+            (`min-w-0`), « ouvrir » garde sa taille et son écart : il ne colle plus à la colonne État. */}
+        <span className="flex flex-wrap items-center gap-x-3 gap-y-0" title={citation}>
+          <span className="min-w-0 font-semibold">{sourceCourte(v.reference)}</span>
           <a href={v.url} target="_blank" rel="noreferrer"
-            className="inline-flex min-h-[44px] items-center gap-1 text-sm text-info underline underline-offset-2 hover:text-foreground"
+            className="inline-flex min-h-[44px] flex-none items-center gap-1 text-sm text-info underline underline-offset-2 hover:text-foreground"
             aria-label={`Ouvrir la source : ${sourceCourte(v.reference)}`}>
             ouvrir<ExternalLink size={14} aria-hidden="true" />
           </a>

@@ -887,6 +887,27 @@ describe('ACAL405 — Démarrage rapide', () => {
       expect(pastille(ligneSupposee)).toBeNull()
     })
 
+    // R58 obs. 5 — sur une ligne SUPPOSÉE, la source est longue et « ouvrir » collait à la colonne État : la cellule garde
+    // une marge à droite, le libellé peut passer à la ligne, le lien garde sa taille et son écart (rendu réel non vu).
+    it('R58 obs.5 — la source d’une valeur SUPPOSÉE : « ouvrir » a sa place, à l’écart de la colonne État', async () => {
+      const supposee = { ...PROFIL.valeurs[0], cle: 'salissure_mensuelle_pct', valeur: 3, unite: '%',
+        reference: 'Profil de départ — valeur de départ SUPPOSÉE, acceptée par le fondateur' }
+      mocks.profilDepart.mockResolvedValue({ data: { ...PROFIL, valeurs: [supposee] } })
+      servirReglages({})
+      rendre()
+      const ligne = await screen.findByTestId('acal405-valeur-salissure_mensuelle_pct', {}, { timeout: 5000 })
+      const lien = within(ligne).getByRole('link', { name: /Ouvrir la source/ })
+      const groupe = lien.parentElement
+      const cellule = groupe.parentElement
+      expect(cellule.className).toMatch(/(^| )pr-5( |$)/)
+      expect(groupe.className).toMatch(/(^| )flex-wrap( |$)/)
+      expect(groupe.className).toMatch(/(^| )gap-x-3( |$)/)
+      expect(groupe.firstElementChild.className).toMatch(/(^| )min-w-0( |$)/)
+      expect(lien.className).toMatch(/(^| )flex-none( |$)/)
+      // La cellule Source n'est pas la dernière : la colonne État la suit, dans sa propre cellule.
+      expect(cellule.nextElementSibling).toBe(within(ligne).getByTestId('acal405-etat-salissure_mensuelle_pct'))
+    })
+
     it('« Remplir les N réglages vides » : N = les lignes vides réellement servies', async () => {
       mocks.profilDepart.mockResolvedValue({ data: PROFIL_RICHE })
       servirReglages({})
