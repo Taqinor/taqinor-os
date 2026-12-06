@@ -442,8 +442,10 @@ function TableauMensuel({ mensuel, production = null }) {
   )
 }
 
-/* ACAL970 — une grandeur absente du tableau par pan s'écrit « — », « non calculée » en infobulle. */
-const tiret = (v, rendu) => (v === null || v === undefined ? <span title="non calculée">—</span> : rendu(v))
+/* ACAL970 — une grandeur absente du tableau par pan s'écrit « — », « non calculée » en infobulle ;
+   R58 obs. 6 — le motif servi, quand il y en a un, en infobulle à sa place. */
+const tiret = (v, rendu, motif = null) => (v === null || v === undefined
+  ? <span title={motif || 'non calculée'}>—</span> : rendu(v))
 
 function TableauParPan({ parPan, total = null }) {
   const incomplet = estIncomplet(total)
@@ -478,10 +480,10 @@ function TableauParPan({ parPan, total = null }) {
               </td>
               <td className="whitespace-nowrap px-3 py-1 text-right tabular-nums">{tiret(pan.p50_kwh, kwh)}</td>
               <td className="whitespace-nowrap px-3 py-1 text-right tabular-nums">
-                {incomplet ? nonPublie(total?.p75_kwh_motif) : tiret(pan.p75_kwh, kwh)}
+                {incomplet ? nonPublie(total?.p75_kwh_motif) : tiret(pan.p75_kwh, kwh, total?.p75_kwh_motif)}
               </td>
               <td className="whitespace-nowrap px-3 py-1 text-right tabular-nums">
-                {incomplet ? nonPublie(total?.p90_kwh_motif) : tiret(pan.p90_kwh, kwh)}
+                {incomplet ? nonPublie(total?.p90_kwh_motif) : tiret(pan.p90_kwh, kwh, total?.p90_kwh_motif)}
               </td>
               <td className="whitespace-nowrap px-3 py-1 text-right tabular-nums">
                 {incomplet ? nonPublie(total?.performance_ratio_motif) : tiret(pan.performance_ratio, pourcentagePerf)}

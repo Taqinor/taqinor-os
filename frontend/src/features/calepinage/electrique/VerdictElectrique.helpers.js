@@ -78,7 +78,9 @@ export const DOMAINES = [
     cle: 'chaines',
     libelle: 'Chaînes et entrées MPPT',
     onglet: 'affectation',
-    codes: [],
+    // R52 reprise — le refus de l'affectation IMPOSÉE (`electrique.py::CODE_AFFECTATION`) se règle dans
+    // cet onglet, comme les règles de chaîne : il n'est plus rangé dans « Autres contrôles ».
+    codes: ['AFFECTATION_REFUSEE'],
     prefixes: ['CH_'],
   },
   {

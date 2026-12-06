@@ -144,12 +144,37 @@ def _p50(total, cle='p50_kwh', unite=' kWh', langue='fr'):
     return '%s<span class="detail">%s</span>' % (texte, escape(mention))
 
 
+#: Les quantiles de production : leur motif servi (``chaine_pertes._motif_quantile``,
+#: le ``commentaire`` de ``p50p90.bankable``) s'adresse à l'INSTALLATEUR
+#: (« Renseignez … dans les réglages de simulation ») ; le rapport client ne l'imprime pas.
+QUANTILES_DE_PRODUCTION = ('p75_kwh', 'p90_kwh', 'p95_kwh')
+
+
+def motif_client_du_quantile(total, langue='fr'):
+    """R58 obs. 6 — pourquoi un quantile n'est pas calculé, dit au CLIENT, lu dans
+    les grandeurs servies (jamais dans le texte du motif) — ``None`` sans cause servie.
+
+    Les deux causes de ``p50p90.bankable`` : pas de P50 positif à décaler, ou aucune
+    incertitude (σ) établie pour l'étude."""
+    p50 = _present(total, 'p50_kwh')
+    if p50 is None:
+        return libelle('syn_quantile_sans_p50', langue)
+    if isinstance(p50, (int, float)) and not isinstance(p50, bool) and p50 <= 0:
+        return libelle('syn_quantile_p50_nul', langue)
+    if total.get('annual_variability') is None:
+        return libelle('syn_quantile_sans_incertitude', langue)
+    return None
+
+
 def _quantile(total, cle, unite, langue='fr'):
     non_publie = texte_non_publie(total, cle, langue)
     if non_publie is not None:
         return escape(non_publie)
-    return _valeur(_present(total, cle), total.get('%s_motif' % cle),
-                   unite=unite, langue=langue)
+    if cle in QUANTILES_DE_PRODUCTION:
+        motif = motif_client_du_quantile(total, langue)
+    else:
+        motif = total.get('%s_motif' % cle)
+    return _valeur(_present(total, cle), motif, unite=unite, langue=langue)
 
 
 def _ecart(resultat, langue='fr'):

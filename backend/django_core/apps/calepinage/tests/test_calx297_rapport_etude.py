@@ -846,6 +846,36 @@ class SyntheseTest(unittest.TestCase):
                              'avertissement': None}
         self.assertIn('non calculée — Série déposée.', self.synthese(res))
 
+    def test_r58_un_quantile_absent_dit_au_client_pourquoi_sans_consigne_d_installateur(self):
+        # R58 obs. 6 — le motif servi d'un P90 absent (``incertitude._motif_de_refus``)
+        # est une consigne d'INSTALLATEUR : le rapport client dit la cause en mots
+        # à lui, lue dans les grandeurs servies, et n'imprime jamais la consigne.
+        consigne = ("σ n'a pas pu être établi, et aucune incertitude n'a été saisie "
+                    "pour cette société. Renseignez « σ météo » dans les réglages "
+                    "de simulation, avec sa source.")
+        res = resultat()
+        total = res['production']['total']
+        total['complete'] = True
+        total['annual_variability'] = None
+        for cle in ('p75_kwh', 'p90_kwh', 'p95_kwh'):
+            total[cle] = None
+            total['%s_motif' % cle] = consigne
+        page = self.synthese(res)
+        self.assertIn("non calculée — l&#x27;incertitude de cette étude n&#x27;est pas "
+                      "renseignée", page)
+        self.assertNotIn('Renseignez', page)
+        self.assertNotIn('cette société', page)
+        self.assertNotIn('réglages de simulation', page)
+        from apps.calepinage.services.rapport import synthese
+        self.assertIn('the uncertainty of this study is not documented',
+                      synthese.html_de_section({'resultat': res, 'langue': 'en'}))
+        # Un P50 nul n'est pas un P50 absent : le client lit la vraie cause.
+        total['p50_kwh'] = 0
+        self.assertIn('la production P50 de cette étude est nulle', self.synthese(res))
+        total['p50_kwh'] = None
+        self.assertIn("la production P50 de cette étude n&#x27;est pas calculée",
+                      self.synthese(res))
+
     def test_la_production_et_les_restes_de_la_synthese_suivent_la_langue(self):
         from apps.calepinage.services.rapport import production, synthese
         res = resultat()

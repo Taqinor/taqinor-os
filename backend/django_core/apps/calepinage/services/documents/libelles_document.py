@@ -200,6 +200,17 @@ LIBELLES = {
                         'en': 'no string calculated'},
     'syn_sans_pompage': {'fr': 'aucun dimensionnement de pompage enregistré',
                          'en': 'no pumping sizing recorded'},
+    # R58 obs. 6 — pourquoi un P75 / P90 / P95 n'est pas calculé, dit AU LECTEUR
+    # du rapport (le motif servi est une consigne d'installateur : il reste à l'atelier).
+    'syn_quantile_sans_incertitude': {
+        'fr': "l'incertitude de cette étude n'est pas renseignée",
+        'en': 'the uncertainty of this study is not documented'},
+    'syn_quantile_sans_p50': {
+        'fr': "la production P50 de cette étude n'est pas calculée",
+        'en': 'the P50 yield of this study is not calculated'},
+    'syn_quantile_p50_nul': {
+        'fr': 'la production P50 de cette étude est nulle',
+        'en': 'the P50 yield of this study is zero'},
 
     # ── ACAL756 — section « Production » du rapport d'étude ────────────────
     'prod_non_publie': {'fr': 'non publié', 'en': 'not published'},

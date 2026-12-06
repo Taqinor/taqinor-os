@@ -884,13 +884,19 @@ LIBELLE_MODULE_SANS_POSE = (
 LIBELLE_MODULE_EXISTANT = 'Module existant (déjà posé)'
 
 
-def _modules_au_centre(geometrie):
+def _modules_au_centre(pans):
     """Vrai si un module aux cotes connues est figuré par son centre faute
     de pose, d'azimut ou de pente enregistrés."""
     return any(pan.get('module_m') is not None
                and coins_du_module(pan, centre) is None
-               for pan in geometrie.get('pans') or ()
+               for pan in pans
                for centre in pan['modules'])
+
+
+#: Les contenus de planche qui DESSINENT les modules (``_corps_feuille_toit``) :
+#: l'implantation et le plan de pose. Le plan de toiture et le plan de masse
+#: n'en dessinent aucun.
+CONTENUS_AVEC_MODULES = (CONTENU_IMPLANTATION, CONTENU_POSE)
 
 
 def _entrees_de_legende(geometrie, contenu=CONTENU_IMPLANTATION):
@@ -915,15 +921,19 @@ def _entrees_de_legende(geometrie, contenu=CONTENU_IMPLANTATION):
         entrees.append((NOIR, 'none', 'Contour relevé'))
     if geometrie.get('pans'):
         entrees.append((NOIR, GRIS_PAN, 'Pan de toiture'))
-    if contenu == CONTENU_IMPLANTATION \
-            and any(pan['modules'] for pan in geometrie.get('pans') or ()):
+    # R58 obs. 2 — l'entrée verte suit le dessin (``_dessin_des_modules``) : elle
+    # n'existe que si un module NEUF (vert) est dessiné ; un pan existant seul est
+    # dessiné en gris, et c'est l'entrée « existant » qui le nomme.
+    neufs = [pan for pan in geometrie.get('pans') or ()
+             if pan['modules'] and pan.get('existant') is not True]
+    if contenu in CONTENUS_AVEC_MODULES and neufs:
         entrees.append((VERT_MODULE, VERT_MODULE_FOND,
                         LIBELLE_MODULE_SANS_POSE
-                        if _modules_au_centre(geometrie) else 'Module posé'))
-    if contenu in (CONTENU_IMPLANTATION, CONTENU_POSE):
+                        if _modules_au_centre(neufs) else 'Module posé'))
+    if contenu in CONTENUS_AVEC_MODULES:
         # ACAL575 — l'entrée « existant », seulement avec un pan existant.
         existants = [pan for pan in geometrie.get('pans') or ()
-                     if pan.get('existant') and pan['modules']]
+                     if pan.get('existant') is True and pan['modules']]
         if existants:
             annees = sorted({p['annee_mise_en_service'] for p in existants
                              if p.get('annee_mise_en_service')})
@@ -1388,7 +1398,7 @@ def _corps_feuille_toit(geometrie, *, titre='', sous_titre='', bandeau=(),
                                       contour=NOIR, remplissage=GRIS_PAN))
         morceaux.append(_polygone(geometrie['contour'], vers_feuille,
                                   contour=NOIR, trait=TRAIT_CONTOUR))
-        if contenu in (CONTENU_IMPLANTATION, CONTENU_POSE):
+        if contenu in CONTENUS_AVEC_MODULES:
             for pan in geometrie['pans']:
                 morceaux.extend(_dessin_des_modules(
                     pan, vers_feuille, geometrie.get('module_m')))

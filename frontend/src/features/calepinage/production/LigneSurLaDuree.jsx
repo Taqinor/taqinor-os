@@ -35,7 +35,10 @@ export default function LigneSurLaDuree({ production, incertitude = null }) {
   const derniere = projection[projection.length - 1]
   const cibleMotif = cibleDuMotifDuree(duree?.motif_omission)
   const garantieFinale = garantieDe(derniere?.annee, duree?.garantie)
-  const basse = estIncomplet(total) ? nonPublie(total?.p90_kwh_motif) : kwh(total?.p90_kwh)
+  // R58 obs. 6 — un P90 absent d'un résultat complet dit son motif servi, à la suite de « non calculée ».
+  const sansP90 = total?.p90_kwh === null || total?.p90_kwh === undefined
+  const basse = estIncomplet(total) ? nonPublie(total?.p90_kwh_motif)
+    : sansP90 && total?.p90_kwh_motif ? `non calculée — ${total.p90_kwh_motif}` : kwh(total?.p90_kwh)
   return (
     <div data-testid="acal710-ligne" className="flex flex-col gap-2 text-sm">
       <p>
