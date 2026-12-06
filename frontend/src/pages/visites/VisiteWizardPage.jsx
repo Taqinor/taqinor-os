@@ -21,7 +21,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
-  AlertTriangle, CheckCircle2, Clock, MessageCircle, Navigation, Phone, X,
+  AlertTriangle, CheckCircle2, Clock, MessageCircle, Navigation, Phone, Trash2,
 } from 'lucide-react'
 import visitesApi from '../../api/visitesApi'
 import {
@@ -204,18 +204,17 @@ function SlotTile({
               {p.provenance === 'client' && (
                 <span className="rounded bg-foreground/75 px-1 text-center text-[10px] text-background">Client</span>
               )}
-              {/* AVIS325 — icône discrète (zone tactile ≥ 48 px), absente en lecture seule.
-                  T2/E3 : SOUS la vignette (plus en absolu) — elle ne recouvre plus le centre du bouton « Annoter ». */}
+              {/* AVIS325 — zone tactile ≥ 48 px, absente en lecture seule.
+                  T2/E3 : SOUS la vignette (plus en absolu) — elle ne recouvre plus le centre du bouton « Annoter ».
+                  T11 (K8) : action LIBELLÉE « Supprimer », jamais un « × » seul. */}
               {!lectureSeule && (
                 <button
                   type="button"
                   aria-label={`Supprimer la photo ${p.filename}`}
-                  className="grid size-12 place-items-center"
+                  className="inline-flex min-h-12 items-center gap-1 rounded-md px-2 text-sm font-medium text-foreground underline underline-offset-2"
                   onClick={() => supprimer(p.id, p.filename, p)}
                 >
-                  <span className="grid size-6 place-items-center rounded-full bg-background/80 text-muted-foreground shadow-sm">
-                    <X size={12} strokeWidth={2} aria-hidden="true" />
-                  </span>
+                  <Trash2 size={16} aria-hidden="true" /> Supprimer
                 </button>
               )}
             </div>
@@ -274,6 +273,7 @@ function SlotTile({
               suivant={suivant}
               onSuivante={onSuivante}
               gardeDirecte
+              pellicule={false}
             />
             {calque && calqueVisible && (
               <img

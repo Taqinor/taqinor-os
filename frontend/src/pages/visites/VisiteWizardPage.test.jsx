@@ -1511,11 +1511,12 @@ describe('VisiteWizardPage — AVIS325 (sections de la visite)', () => {
     expect(within(tuile).queryByText('Manquant')).not.toBeInTheDocument()
   })
 
-  it('suppression de photo : icône discrète ≥ 48 px, absente en lecture seule, confirmation avec vignette', async () => {
+  it('suppression de photo : action libellée « Supprimer » ≥ 48 px, absente en lecture seule, confirmation avec vignette', async () => {
     const user = userEvent.setup()
     const { unmount } = withProviders()
     const croix = await screen.findByRole('button', { name: 'Supprimer la photo toit-1.jpg' })
-    expect(croix.className).toContain('size-12')
+    expect(croix.className).toContain('min-h-12')
+    expect(croix).toHaveTextContent('Supprimer')
     expect(croix.className).not.toContain('bg-destructive')
     // E3 (T2) — la croix ne recouvre PLUS la vignette : sous elle, hors du bouton « Annoter », jamais en absolu.
     expect(croix.className).not.toContain('absolute')

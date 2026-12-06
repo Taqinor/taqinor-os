@@ -127,6 +127,9 @@ export default function CameraCapture({
   // le contrôle local juge bonne est GARDÉE dès la prise (pellicule + caméra
   // relancée) ; une photo sombre ou floue garde son aperçu « Reprendre ».
   gardeDirecte = false,
+  // T11 (K8, CompanyCam) — `pellicule={false}` : le parent montre DÉJÀ chaque
+  // photo gardée (vignette servie) ; la caméra ne la répète pas en miniature.
+  pellicule = true,
 }) {
   const [supported] = useState(cameraCaptureSupported)
   const [active, setActive] = useState(false)
@@ -305,6 +308,8 @@ export default function CameraCapture({
   }, [])
 
   const avertissement = qualite ? messageQualite(qualite) : null
+  // T11 — après une photo gardée d'office, l'écran enchaîne vers la suivante.
+  const enchainement = gardeDirecte && multiple && !!onSuivante && shots.length > 0
 
   if (!supported) {
     return (
@@ -337,11 +342,11 @@ export default function CameraCapture({
             <span className="sr-only">Exemple de cadrage : </span>{cadrage}
           </p>
         )}
+        {/* T11 (K8) — fermeture LIBELLÉE (jamais un « × » seul sur le flux). */}
         {onClose && (
-          <button type="button" onClick={close} title="Fermer la caméra"
-            aria-label="Fermer la caméra"
-            className="absolute right-1 top-1 grid size-12 place-items-center rounded-full bg-black/85 text-white">
-            <X className="size-5" aria-hidden="true" />
+          <button type="button" onClick={close} aria-label="Fermer la caméra"
+            className="absolute right-1 top-1 inline-flex min-h-12 items-center gap-1 rounded-full bg-black/85 px-3 text-sm font-medium text-white">
+            <X className="size-4" aria-hidden="true" /> Fermer
           </button>
         )}
       </div>
@@ -349,13 +354,13 @@ export default function CameraCapture({
       {/* NTMOB11 — pellicule des photos déjà prises cette session (mode
           `multiple`), avant validation finale. Purement visuel (miniatures
           locales), jamais relu du serveur. */}
-      {multiple && shots.length > 0 && (
+      {multiple && pellicule && shots.length > 0 && (
         <div className="flex items-center gap-2 overflow-x-auto pb-1" aria-label="Photos déjà prises">
           {shots.map((s) => (
             <img key={s.id} src={s.url} alt="" aria-hidden="true"
               className="size-12 shrink-0 rounded-md border border-border object-cover" />
           ))}
-          <span className="shrink-0 text-xs text-muted-foreground">
+          <span className="shrink-0 text-sm text-muted-foreground">
             {shots.length} photo{shots.length > 1 ? 's' : ''}
           </span>
         </div>
@@ -405,27 +410,31 @@ export default function CameraCapture({
             )}
           </div>
         </div>
+      ) : enchainement ? (
+        // T11 (K8, CompanyCam) — photo gardée : UNE action principale pleine
+        // largeur vers l'emplacement suivant ; reprendre ici reste secondaire.
+        <div className="flex flex-col gap-2">
+          <p role="status" className="text-sm font-medium text-foreground">
+            {shots.length > 1 ? `${shots.length} photos gardées.` : 'Photo gardée.'}
+          </p>
+          <Button className="min-h-14 w-full" onClick={() => {
+            stoppedRef.current = true; stopStream(); releaseShots(); onSuivante()
+          }}>
+            <Check className="size-4" aria-hidden="true" />
+            {suivant ? `Suivante : ${suivant}` : 'Terminer'}
+          </Button>
+          <Button className="min-h-12 w-full" variant="outline" disabled={!active} onClick={snap}>
+            <Camera className="size-4" aria-hidden="true" /> Encore une photo ici
+          </Button>
+        </div>
       ) : (
         <div className="flex flex-wrap items-center gap-2">
-          <Button className="min-h-12" disabled={!active} onClick={snap}>
+          <Button className={gardeDirecte ? 'min-h-14 w-full' : 'min-h-12'} disabled={!active} onClick={snap}>
             <Camera className="size-4" aria-hidden="true" />
             {multiple && shots.length > 0 ? 'Photo suivante' : 'Prendre la photo'}
           </Button>
-          {gardeDirecte && multiple && shots.length > 0 && (
-            <p role="status" className="basis-full text-sm font-medium text-foreground">
-              Photo gardée.
-            </p>
-          )}
-          {gardeDirecte && onSuivante && multiple && shots.length > 0 && (
-            <Button className="min-h-12" variant="secondary" onClick={() => {
-              stoppedRef.current = true; stopStream(); releaseShots(); onSuivante()
-            }}>
-              <Check className="size-4" aria-hidden="true" />
-              {suivant ? `Suivante : ${suivant}` : 'Terminer'}
-            </Button>
-          )}
           {/* NTMOB11 — validation finale de la pellicule (mode `multiple`). */}
-          {multiple && shots.length > 0 && !(gardeDirecte && onSuivante && !suivant) && (
+          {multiple && shots.length > 0 && (
             <Button className="min-h-12" variant="secondary" onClick={close}>
               <ImagePlus className="size-4" aria-hidden="true" /> Terminé
             </Button>
