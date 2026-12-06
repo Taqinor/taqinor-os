@@ -396,6 +396,22 @@ describe('étape Panneaux — panneau de droite', () => {
     await waitFor(() => expect(max).toHaveTextContent('27 panneaux · 19,44 kWc'))
   })
 
+  // ACAL1749 (D5) — un contour où AUCUN panneau ne tient (document copié dont le tracé n'est pas sur la carte) : la carte
+  // ne dit pas « 0 panneaux · 0,00 kWc » à côté des modules posés comptés en tête, elle dit ce qui ne va pas et où le corriger.
+  it('rien ne tient sur le contour : la carte le dit en clair, jamais « 0 panneaux · 0,00 kWc »', async () => {
+    monterConstructeur({
+      besoin: '6', panneaux: '0 × 710 W', kwc: '0,00 kWc', cover: '0 %', tiennent: '0',
+      note: '6 au devis — aucun panneau ne tient (toit ou obstacles).',
+    })
+    servir({ cible: { panneaux: 6, kwc: 4.26, module_wc: 710 } })
+    rendre()
+    const facture = screen.getByTestId('cal-panneaux-option-facture')
+    await waitFor(() => expect(facture).toHaveTextContent(
+      'Aucun panneau ne tient sur le contour du toit : vérifiez ce contour à l’étape Toit · 6 cible (Factures du lead)'))
+    expect(facture).not.toHaveTextContent('0 panneaux')
+    expect(facture).not.toHaveTextContent('0,00 kWc')
+  })
+
   it('tiennent < cible : la carte dit ce qui tient, jamais la taille irréalisable', async () => {
     const { espion } = monterConstructeur({
       besoin: '6', panneaux: '1 × 710 W', kwc: '0,71 kWc', cover: '14 %',

@@ -72,6 +72,9 @@ export function noteCoupure(c: CoupuresPavage, pasColonneM: number): string {
   return `Coupure réelle : ${n} colonne${n > 1 ? 's' : ''} retirée${n > 1 ? 's' : ''} (largeur lue au pas du pavage) pour ${c.largeurCoupureM.toLocaleString('fr-FR', { minimumFractionDigits: 2 })} m demandés`;
 }
 
+/** ACAL1749 (D11) — en placement libre la pose est gardée telle quelle : aucune colonne n'est retirée. */
+export const NOTE_COUPURE_LIBRE = 'Coupure enregistrée, non appliquée : en placement libre, les panneaux restent où vous les avez posés — aucune colonne retirée.';
+
 /** Pas de colonne du pavage courant du pan actif (même règle que `packConfig`), ou null. */
 function pasDuPavage(ctx: Ctx): number | null {
   const w = ctx.layoutPlan?.grid?.rowWidthM;
@@ -109,7 +112,8 @@ export function monterChampsCoupures(ctx: Ctx, deps: { recalc: () => void }): vo
   const peindre = () => {
     const c = lireCoupures(ctx.activeArea?.()?.coupuresPavage);
     const pas = pasDuPavage(ctx);
-    if (note) note.textContent = c && pas ? noteCoupure(c, pas) : '';
+    // ACAL1749 (D11) — « Coupure réelle : n colonnes retirées » seulement quand le pavage calculé la retire.
+    if (note) note.textContent = c && ctx.freeMode ? NOTE_COUPURE_LIBRE : c && pas ? noteCoupure(c, pas) : '';
   };
   bloc.addEventListener('change', () => {
     const v = validerCoupures(val('rp9-coupure-n'), val('rp9-coupure-largeur'), val('rp9-coupure-source'));

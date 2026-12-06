@@ -841,6 +841,17 @@ describe('T4-U1-024 — obstacleHorsDesPans : un obstacle dont le centre n’est
     expect(obstacleHorsDesPans(sur, [pan])).toBe(false);
     expect(obstacleHorsDesPans(aCote, [pan])).toBe(true);
   });
+  // ACAL1749 (D13, rejeu R68 sur 606) — une cheminée de 2 × 2 m posée sur le bord du toit, centre 13 cm au-delà du faîtage :
+  // elle chevauche le pan (le placement libre a déplacé 6 panneaux) ; la pastille ne dit pas « aucun effet ici ».
+  it('emprise qui chevauche le pan (centre juste au-delà du bord) : non ; emprise entièrement à côté : oui', () => {
+    const bord = { centerLng: -7.59995, centerLat: 33.5001 + 0.13 / 111_320, lengthM: 2, widthM: 2 };
+    expect(obstacleHorsDesPans(bord, [pan])).toBe(false);
+    const loin = { centerLng: -7.59995, centerLat: 33.5001 + 3 / 111_320, lengthM: 2, widthM: 2 };
+    expect(obstacleHorsDesPans(loin, [pan])).toBe(true);
+    // Une bande qui traverse le pan sans qu'aucun coin de l'un ne soit dans l'autre : elle le chevauche.
+    const travers = { centerLng: -7.5997, centerLat: 33.50005, lengthM: 2, widthM: 60 }; // centre à côté du pan
+    expect(obstacleHorsDesPans(travers, [pan])).toBe(false);
+  });
   it('un pan vide (moins de trois sommets) ne contient rien ; aucun pan tracé : rien n’est signalé (rien à éviter)', () => {
     expect(obstacleHorsDesPans(sur, [{ id: 'z', vertices: [] }])).toBe(false);
     expect(obstacleHorsDesPans(sur, [])).toBe(false);

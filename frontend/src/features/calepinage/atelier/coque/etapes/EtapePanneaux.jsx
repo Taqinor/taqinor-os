@@ -257,7 +257,12 @@ function CombienDePanneaux({ etat, servi, lectureSeule, g, builderApi = null }) 
   // T4-X8-012 (une cible) — la cible dite comme la note du constructeur (« N posés / T cible (source) · k de moins que la cible ») :
   // ce qui tient, LA cible et sa source (`cible_factures` n'est servie que pour une cible tirée des factures), l'écart.
   const sourceCible = libelleSourceCible('factures')
-  const ligneTaille = tient == null ? null : [
+  // ACAL1749 (D5) — rien ne tient sur le contour (tracé qui n'est pas sur la carte) : la carte le dit et nomme l'étape où le
+  // corriger, jamais « 0 panneaux · 0,00 kWc » à côté des modules posés comptés en tête.
+  const ligneTaille = tient == null ? null : tient === 0 ? [
+    'Aucun panneau ne tient sur le contour du toit : vérifiez ce contour à l’étape Toit',
+    `${cible.panneaux} cible (${sourceCible})`,
+  ].join(' · ') : [
     compte(tient), cible.kwc != null ? fmtKwc((cible.kwc * tient) / cible.panneaux) : null,
     `${cible.panneaux} cible (${sourceCible})`, `${cible.panneaux - tient} de moins que la cible`,
   ].filter(Boolean).join(' · ')
