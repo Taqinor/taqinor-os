@@ -82,23 +82,62 @@ def _table_chainage(chainage, langue):
     return '<table class="electrique-chainage">%s</table>' % corps
 
 
-def _table_onduleurs(onduleurs, langue):
+#: Lot 22 (R62 défaut 2) — les trois états d'un onduleur, lus sur les MÊMES
+#: verdicts que la table « Verdicts » (jamais « oui » contre un non conforme).
+CONFORME, A_VERIFIER, NON_CONFORME = 'conforme', 'à vérifier', 'non conforme'
+
+
+def conformite_onduleur(onduleur, verdicts):
+    """``(mot, détails)`` d'un onduleur servi.
+
+    ``non conforme`` : l'évaluation de l'onduleur le refuse, ou un verdict
+    BLOQUANT de ``electrique.verdicts`` est non conforme ; ``à vérifier`` : un
+    verdict non bloquant est non conforme, un verdict ou l'onduleur est non
+    vérifiable ; ``conforme`` sinon. Les détails nomment les verdicts en
+    cause (leur libellé servi). PURE."""
+    verdicts = [v for v in verdicts or () if isinstance(v, dict)]
+
+    def nom(verdict):
+        return str(verdict.get('libelle') or verdict.get('code') or '')
+
+    propre = onduleur.get('conforme')
+    motif = [str(onduleur['motif'])] if onduleur.get('motif') else []
+    bloquants = [nom(v) for v in verdicts
+                 if v.get('conforme') is False and v.get('bloquant')]
+    if propre is False or bloquants:
+        return NON_CONFORME, motif + bloquants
+    alertes = [nom(v) for v in verdicts
+               if v.get('conforme') is False
+               or (v.get('conforme') is None and 'conforme' in v)]
+    if propre is None:
+        alertes.insert(0, MENTION_NON_VERIFIABLE)
+    if alertes:
+        return A_VERIFIER, motif + alertes
+    return CONFORME, motif
+
+
+def cellule_conformite(onduleur, verdicts):
+    """La cellule HTML (mot + détail échappé) de :func:`conformite_onduleur`."""
+    mot, details = conformite_onduleur(onduleur, verdicts)
+    details = [d for d in details if d]
+    if details:
+        return '%s<span class="detail">%s</span>' % (
+            escape(mot), escape(', '.join(details)))
+    return escape(mot)
+
+
+def _table_onduleurs(onduleurs, langue, verdicts=()):
     if not onduleurs:
         return ''
     entete = (
         '<tr><th>Onduleur</th><th class="num">Nombre</th>'
         '<th class="num">DC (kWc)</th><th class="num">Ratio DC/AC</th>'
-        '<th>Conforme</th></tr>')
+        '<th>Conformité</th></tr>')
     lignes = []
     for onduleur in onduleurs:
         if not isinstance(onduleur, dict):
             continue
-        conforme = onduleur.get('conforme')
-        texte = (MENTION_NON_VERIFIABLE if conforme is None
-                 else ('oui' if conforme else 'non'))
-        if onduleur.get('motif'):
-            texte += '<span class="detail">%s</span>' % escape(
-                str(onduleur['motif']))
+        texte = cellule_conformite(onduleur, verdicts)
         lignes.append(
             '<tr><td>%s</td><td class="num">%s</td><td class="num">%s</td>'
             '<td class="num">%s</td><td>%s</td></tr>'
@@ -166,7 +205,8 @@ def html_de_section(contexte):
                  if isinstance(o, dict)]
     if onduleurs:
         blocs.append('<h3>Onduleurs</h3>')
-        blocs.append(_table_onduleurs(onduleurs, langue))
+        blocs.append(_table_onduleurs(onduleurs, langue,
+                                      electrique.get('verdicts')))
     verdicts = electrique.get('verdicts')
     table_verdicts = _html_table_verdicts(verdicts, langue)
     if table_verdicts:

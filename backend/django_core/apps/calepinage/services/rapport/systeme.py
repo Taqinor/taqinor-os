@@ -144,24 +144,21 @@ def _table_pans(pans, langue):
     return '<table class="systeme-pans">%s%s</table>' % (entete, lignes)
 
 
-def _table_onduleurs(onduleurs, langue):
+def _table_onduleurs(onduleurs, langue, verdicts=()):
+    # Lot 22 (R62 défaut 2) — le mot vient des MÊMES verdicts que la section
+    # électrique (``electrique.cellule_conformite``), jamais « oui » seul.
+    from .electrique import cellule_conformite
+
     entete = (
         '<tr><th>Onduleur</th><th class="num">Taille (kW)</th>'
         '<th class="num">Nombre</th><th class="num">DC (kWc)</th>'
         '<th class="num">Ratio DC/AC</th><th class="num">Entrées MPPT</th>'
-        '<th>Conforme</th></tr>')
+        '<th>Conformité</th></tr>')
     lignes = []
     for onduleur in onduleurs:
         if not isinstance(onduleur, dict):
             continue
-        conforme = onduleur.get('conforme')
-        if conforme is None:
-            texte_conforme = 'non vérifiable'
-        else:
-            texte_conforme = 'oui' if conforme else 'non'
-        if onduleur.get('motif'):
-            texte_conforme += '<span class="detail">%s</span>' % escape(
-                str(onduleur['motif']))
+        texte_conforme = cellule_conformite(onduleur, verdicts)
         lignes.append(
             '<tr><td>%s</td><td class="num">%s</td><td class="num">%s</td>'
             '<td class="num">%s</td><td class="num">%s</td>'
@@ -272,7 +269,8 @@ def html_de_section(contexte):
                  if isinstance(o, dict)]
     if onduleurs:
         blocs.append('<h3>Onduleurs</h3>')
-        blocs.append(_table_onduleurs(onduleurs, langue))
+        blocs.append(_table_onduleurs(onduleurs, langue,
+                                      electrique.get('verdicts')))
 
     blocs.append(_bloc_batterie(resultat.get('batterie'), langue))
 

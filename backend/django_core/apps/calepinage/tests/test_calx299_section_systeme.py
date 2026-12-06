@@ -95,8 +95,26 @@ class HtmlDeSectionTest(unittest.TestCase):
         self.assertIn('12', html)
         self.assertIn('ONDULEUR-1', html)
         self.assertIn('0,864', html)
-        self.assertIn('oui', html)
+        self.assertIn('<td>conforme</td>', html)  # lot 22 (R62 défaut 2)
         self.assertIn('PAN-A', html)
+
+    def test_onduleur_non_conforme_quand_un_verdict_bloquant_echoue(self):
+        # Lot 22 (R62 défaut 2) — le mot vient des MÊMES verdicts que la
+        # section électrique : jamais « oui » contre un verdict non conforme.
+        resultat = {
+            'pose': {'total_modules': 1, 'kwc': 0.72, 'pans': []},
+            'electrique': {
+                'onduleurs': [{'reference': 'OND-R62', 'conforme': True,
+                               'motif': ''}],
+                'verdicts': [{'code': 'courant_par_entree_mppt',
+                              'libelle': 'Courant par entrée MPPT',
+                              'conforme': False, 'bloquant': True}]},
+        }
+        html = html_de_section(contexte(resultat))
+        debut = html.index('OND-R62')
+        ligne = html[debut:html.index('</tr>', debut)]
+        self.assertIn('non conforme', ligne)
+        self.assertNotIn('>oui<', ligne)
 
     def test_onduleur_non_conforme_et_non_verifiable_jamais_ok(self):
         resultat = {
