@@ -121,7 +121,12 @@ class RefusTest(SimpleTestCase):
         erreur = self._refus({'coupe_feu': sans_source},
                              'zones_types.coupe_feu.source')
         self.assertIn('SOURCE', str(erreur))
-        self.assertIn('coupe_feu', str(erreur))
+        # D-ACAL-228 — le message nomme le gabarit comme l'écran (libellé) ;
+        # la CLÉ du champ, elle, reste technique (erreur.champ, vérifiée
+        # ci-dessus) : c'est sous elle que l'écran range le refus.
+        self.assertIn('« Bande coupe-feu »', str(erreur))
+        self.assertNotIn('coupe_feu', str(erreur))
+        self.assertNotIn('zones_types', str(erreur))
 
     def test_source_blanche_refusee(self):
         self._refus({'coupe_feu': dict(BANDE, source='   ')},
