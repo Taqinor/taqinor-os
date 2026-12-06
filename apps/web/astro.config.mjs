@@ -130,7 +130,21 @@ export default defineConfig({
 
   vite: {
     // WAUD1 — publie le worker MapLibre 6 (404 depuis WEBERR2).
-    plugins: [tailwindcss(), maplibreWorker()]
+    plugins: [tailwindcss(), maplibreWorker()],
+    // Lot 22 — MapLibre a SON chunk nommé (`_astro/maplibre-gl.<hash>.js`), quel que soit le module qui partage ses
+    // points d'entrée. Sans ce groupe, Rolldown range dans un même chunk les modules tirés par exactement les mêmes
+    // entrées et le nomme d'après l'un d'eux : depuis que `roofPro11/prefill.ts` importe `roofToolShared.ts` (lot 22,
+    // surface refusée), ce module a les mêmes entrées que maplibre-gl et MapLibre partait dans `roofToolShared.<hash>.js`
+    // (test WAUD1 de tunnelCarte.test.ts rouge). Le chunk de la carte ne dépend plus d'un import ajouté ailleurs.
+    build: {
+      rolldownOptions: {
+        output: {
+          codeSplitting: {
+            groups: [{ name: 'maplibre-gl', test: /[\\/]node_modules[\\/]maplibre-gl[\\/]/ }],
+          },
+        },
+      },
+    },
   },
 
   integrations: [

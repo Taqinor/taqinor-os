@@ -1514,10 +1514,13 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
     });
     setTracing(false);
     recomputeShading();
-    setStatus(`Obstacle ajouté : hauteur estimée ~${fmt1(h)} m (déduite de l’ombre ; ${soleil.ligne}).`);
+    statutObstacleAjoute = `Obstacle ajouté : hauteur estimée ~${fmt1(h)} m (déduite de l’ombre ; ${soleil.ligne}).`;
+    setStatus(statutObstacleAjoute);
     return true;
   }
 
+  /** Lot 22 — le dernier « Obstacle ajouté » publié : « Effacer » le retire s'il est encore affiché (l'ombre n'existe plus). */
+  let statutObstacleAjoute: string | null = null;
   function reset() {
     ctx.shadeObstructions.length = 0;
     ctx.ombrageEnregistre = null; // ACAL26 — effacer l'ombrage est une modification
@@ -1526,6 +1529,12 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
     setTracing(false);
     renderList();
     drawShadeLines();
+    // Lot 22 — tout ce qui montre l'ombre se relit sur les sources restantes : bloc d'accès solaire, lecture par module,
+    // courbe « direct perdu » et teinte de la carte (la mémoire d'ACAL1620 est oubliée : la relecture est forcée).
+    cleAccesPublie = null;
+    refreshHeatmap();
+    if (statutObstacleAjoute != null && $('rp9-status')?.textContent === statutObstacleAjoute) setStatus('');
+    statutObstacleAjoute = null;
   }
 
   // — Câblage DOM (tous les nœuds optionnels) —
@@ -1533,6 +1542,7 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
   clearBtn?.addEventListener('click', () => {
     reset();
     recalcDisplays();
+    refreshHeatmap(); // Lot 22 — le re-rendu a recréé les panneaux : la teinte suit (accès déjà relu par `reset`)
   });
   if (hourEl) {
     hourEl.addEventListener('input', () => {

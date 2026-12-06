@@ -282,6 +282,23 @@ describe('AffectationChaines (CAL234) — le geste', () => {
         .toHaveAttribute('data-source', ligne.source)
     })
   })
+
+  it('lot 22 — « Teinter par MPPT » ne déborde pas de sa carte : la rangée se replie, le libellé entier passe à la ligne', async () => {
+    rendre()
+    await screen.findByTestId('cal234-ecran')
+
+    const mppt = screen.getByTestId('cal234-mode-mppt')
+    expect(mppt).toHaveTextContent('Teinter par MPPT')
+    for (const id of ['cal234-mode-chaine', 'cal234-mode-mppt']) {
+      const bouton = screen.getByTestId(id)
+      expect(bouton).not.toHaveClass('whitespace-nowrap')
+      expect(bouton).not.toHaveClass('h-[var(--control-h)]')
+      expect(bouton).toHaveClass('whitespace-normal', 'max-w-full', 'h-auto')
+      expect(bouton.parentElement).toBe(mppt.parentElement)
+    }
+    expect(mppt.parentElement).toHaveClass('flex-wrap', 'min-w-0')
+    expect(mppt.parentElement).toHaveAttribute('data-testid', 'lot22-modes-teinte')
+  })
 })
 
 describe('AffectationChaines (ACAL619) — la tension des chaînes affectées', () => {
