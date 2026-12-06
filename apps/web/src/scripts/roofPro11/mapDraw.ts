@@ -1616,6 +1616,19 @@ export function createMapDraw(ctx: Ctx, deps: MapDrawDeps): MapDraw {
     flyToCenter(s.center);
     localiserSite(ctx, 'adresse'); // T4-U4-013 — adresse retenue (« Localiser », coordonnées collées)
     closeSuggestions();
+    rendreLaMainALaCarte();
+  }
+
+  /**
+   * ACAL1904 — position posée : le focus quitte « Adresse ». Tant qu'il y restait, la carte d'adresse gardait
+   * dépliés la mention du pays et les champs « Date de la photo » / « Source de cette date » (CSS
+   * `:has(#rp9-address:focus)`), qui couvraient la carte : le premier clic de tracé tombait dans un champ.
+   */
+  function rendreLaMainALaCarte() {
+    if (typeof document === 'undefined' || !addressEl || document.activeElement !== addressEl) return;
+    const toile = (map as { getCanvas?: () => unknown }).getCanvas?.() as HTMLElement | undefined;
+    if (toile && typeof toile.focus === 'function') toile.focus({ preventScroll: true });
+    if (document.activeElement === addressEl) addressEl.blur();
   }
 
   /** (Re)peint la liste + met à jour la sélection clavier (aria-activedescendant). */

@@ -33,3 +33,11 @@ Branche `lot23/outil-toit-2`. Instruit par lecture du code et par tests unitaire
 - Calcul : une rangée fait 2,384 × cos 5° = 2,375 m de profondeur ; 4 rangées + 3 allées de 0,60 = 11,30 m, qui ne tiennent dans 12 m que si le retrait d'extrémité est ≤ 0,35 m (au pas de 1 cm : ≤ 0,34). En long, 15 modules = 19,545 m exigent un retrait latéral ≤ 0,23 m ; au-delà, 14 par rangée.
 - Rejeu : retraits 0,35 ou 0,50 et allée 0,60 ⇒ 42 (3 × 14, prouvé) ; retraits 0,35 et allée 0,41 ⇒ 56 ; retraits 0,30-0,34 ⇒ 56 ; retraits 0 ou 0,20 ⇒ 60. Donc 42 est le vrai maximum des contraintes reçues (retraits ≥ 0,35 m, allée 0,60 m) ; 60 suppose le vide anti-ombre de l'atelier et un retrait latéral ≤ 0,23 m.
 - Rien n'est corrigé : faire recevoir au moteur le vide anti-ombre de l'atelier sur toit plat est une décision produit (ACAL257 a choisi l'allée fixe). Non lu : les retraits réels du calepinage 645 (aucune donnée de la trace dans le dépôt).
+
+## ACAL1904 — après une position posée par le champ adresse, le premier clic de tracé ne pose pas de coin
+
+- `mapDraw.ts::selectSuggestion` (l. 1612-1619 avant correction ; coordonnées collées + Entrée, ou suggestion choisie) vole à la position et ferme la liste, mais laisse le focus dans `#rp9-address`.
+- `frontend/src/styles/calepinage/50-coque-atelier.css:309-312` ne cache la mention du pays, la source de l'image et « Date de la photo » / « Source de cette date » (ajoutés à `#rp9-search` par `mapDraw.ts:493-545`) que hors `:has(#rp9-address:focus)` : la carte d'adresse reste dépliée (44 → 188 px, trace R84) au-dessus de la carte.
+- Le premier clic de tracé tombe donc dans `#rp9-image-date` : aucun coin n'est posé, le focus part, la carte d'adresse se replie, les clics suivants arrivent.
+- Correction : `rendreLaMainALaCarte()` en fin de `selectSuggestion` donne le focus à la toile de la carte (`getCanvas()`, `preventScroll`), à défaut `blur()` ; seulement si le focus était dans le champ adresse.
+- Non vérifié : le rendu réel (aucun navigateur depuis ce poste). Hors périmètre : la boussole `#rp9-compass` inerte vient de `frontend/…/BuilderCarte.jsx` ; le CSS n'est pas modifié.

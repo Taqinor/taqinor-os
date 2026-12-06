@@ -621,6 +621,36 @@ describe('ACAL506 / ACAL507 — geocode dans le champ « Adresse »', () => {
     expect(avecToit).toContain('toit');
   });
 
+  // ACAL1904 — la carte d'adresse ne montre « Date de la photo » et ses voisins que tant que `#rp9-address` a le
+  // focus (`50-coque-atelier.css:310-312`). Position posée, le focus y restait : la carte dépliée (188 px) couvrait
+  // la carte et le premier clic de tracé tombait dans `#rp9-image-date` (R84 : 3 clics, 2 coins).
+  it('position posée depuis le champ : le focus quitte « Adresse » pour la carte, le premier clic de tracé y arrive', async () => {
+    document.body.innerHTML = '<form id="rp9-search"><input id="rp9-address"><ul id="rp9-suggestions" hidden></ul></form>';
+    const toile = document.createElement('canvas');
+    toile.tabIndex = 0;
+    document.body.appendChild(toile);
+    const map = {
+      getSource: () => undefined, flyTo: vi.fn(), jumpTo: vi.fn(), ...methodesCarteInertes(),
+      getZoom: () => 19, getCenter: () => ({ lng: -7.62, lat: 33.58 }), getCanvas: () => toile,
+    };
+    const ctx = {
+      opts: { maptilerKey: 'K', imagery: { pays: 'ma' }, reducedMotion: false },
+      vertices: [], obstacles: [], areas: [], activeAreaId: 'a1', closed: false, centroid: [-7.62, 33.58],
+    } as unknown as Ctx;
+    createMapDraw(ctx, { map: map as never, setStatus: vi.fn(), updateAreaReadout: vi.fn() });
+    const adresse = document.getElementById('rp9-address') as HTMLInputElement;
+    adresse.focus();
+    adresse.value = '33.5731, -7.5898';
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => ({ features: [] }) })));
+    try {
+      document.getElementById('rp9-search')!.dispatchEvent(new Event('submit', { cancelable: true }));
+      await new Promise((r) => setTimeout(r, 0));
+    } finally { vi.unstubAllGlobals(); }
+    expect(map.flyTo).toHaveBeenCalledTimes(1); // la position est bien posée
+    expect(document.activeElement).not.toBe(adresse);
+    expect(document.activeElement).toBe(toile);
+  });
+
   it('hors bornes : aucune ligne, la barre d’état nomme la latitude, aucun réseau', async () => {
     const { draw, setStatus } = monter();
     const f = vi.fn();
