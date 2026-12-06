@@ -188,6 +188,21 @@ describe('CALX94 — la correction voyage par le document', () => {
     expect(edges[0]).toEqual({ index: 0, type: 'faitage', manuel: true });
   });
 
+  // lot22 (R83 O5) — le panneau lisait l'enregistrement figé du pan (toit « plat » d'avant la saisie) : « Rive (déduit du tracé) »
+  // sur un pan que la sérialisation écrit égout / inconnue. Le pan ACTIF se lit sur le `ctx` vivant, comme `serializeLayout`.
+  it('le pan actif est déduit sur l’état VIVANT : le type affiché est celui que « Enregistrer » écrit', () => {
+    const areas = [zone('z1', polyM(CARRE), { roofType: 'flat', facingAzimuthDeg: 90, pitchDeg: 10 })];
+    const ctx = makeCtx(areas);
+    Object.assign(ctx as unknown as Record<string, unknown>, { roofType: 'pitched', facingAzimuthDeg: 180, pitchDeg: 30 });
+    const ui = createEdgesUi(ctx, { anchor: hote() });
+    const ecrits = serializeLayout(ctx).zones[0].edges!.map((e) => e.type);
+    expect(ecrits).toEqual(['egout', 'inconnue', 'inconnue', 'inconnue']);
+    expect([0, 1, 2, 3].map((i) => ui.typeArete(i))).toEqual(ecrits);
+    ui.selectEdge(1);
+    expect(document.body.textContent).toContain('Arête nº2 — Inconnue (déduit du tracé).');
+    expect(document.body.textContent).not.toContain('Rive (déduit du tracé)');
+  });
+
   it('la couleur 3D du segment suit le type RETENU (corrigé compris)', () => {
     const { ctx } = ctxCarrePentu();
     const ui = createEdgesUi(ctx, { anchor: hote() });
