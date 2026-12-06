@@ -479,7 +479,7 @@ MESSAGE_JETON_VERSION_MANQUANT = ("Jeton de version manquant : rechargez la "
                                   "conception avant d'enregistrer.")
 
 #: ACAL22 / ACON2 — LE message d'un jeton d'écriture absent (section, cote). LOT22 : dit en
-#: mots, sans nom de clé — la MÊME phrase que ``views/calepinages.py::JETON_MANQUANT`` (la
+#: mots, sans nom de clé — la MÊME phrase que ``views/schemas_calepinages.py::JETON_MANQUANT`` (la
 #: clé ``base_empreinte`` reste le ``champ`` du corps de refus, que lit un client d'API).
 MESSAGE_JETON_MANQUANT = ("Il manque l'empreinte du document ouvert : rechargez le "
                           "calepinage, puis recommencez.")

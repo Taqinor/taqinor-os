@@ -1,7 +1,7 @@
 """LOT22 (refus en clair) — le jeton absent et la zone absente se disent en mots.
 
 Une seule phrase pour le jeton d'écriture absent : celle de la porte HTTP
-(``views/calepinages.py::JETON_MANQUANT``) et celle du service
+(``views/schemas_calepinages.py::JETON_MANQUANT``) et celle du service
 (``services/layout.py::MESSAGE_JETON_MANQUANT``, aussi relue par ``releve.py``).
 Les clés (``base_empreinte``, ``zone_id``) restent le ``champ`` du corps de refus.
 """
@@ -10,7 +10,7 @@ from __future__ import annotations
 import unittest
 
 from apps.calepinage.services import layout
-from apps.calepinage.views.calepinages import JETON_MANQUANT
+from apps.calepinage.views.schemas_calepinages import JETON_MANQUANT
 
 
 class JetonManquantTest(unittest.TestCase):
