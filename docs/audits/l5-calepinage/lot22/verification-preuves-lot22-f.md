@@ -1,6 +1,6 @@
 # Vérification des preuves, lot 22-f (06/12/2026) : verdicts suspendus à une décision, ou jamais rendus
 
-Vérificateur en lecture seule. Code lu à la tête de la branche du worktree (`864ec33ab`). Pièces ouvertes sous
+Vérificateur en lecture seule. Code lu à la tête de la branche du worktree (`1467ffc60`, `git rev-parse --short HEAD`). Pièces ouvertes sous
 `C:/dev/taqinor-pile-revue/tmp/preuves/` (R1, R9, P38, P44, R12). Décisions relues : `decisions.yml::D-ACAL-179`,
 `D-ACAL-182`, `D-ACAL-183`, `D-ACAL-190`, plus les trois décisions du 06/12 rappelées par le brief (pas encore au fichier).
 **Aucun test n'a été exécuté** : pas de Django dans cet environnement (`python manage.py test …` donne
