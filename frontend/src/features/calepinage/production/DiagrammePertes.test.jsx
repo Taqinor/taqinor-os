@@ -306,6 +306,19 @@ describe('DiagrammePertes — cascade séquentielle (CALX48)', () => {
     expect(within(detail).getByTestId('acal1671-mention-thermique')).toHaveTextContent(mention)
   })
 
+  it('R69 : une perte comptée sur une partie des modules le dit sous sa ligne ; comptée partout : rien', async () => {
+    const texte = 'Comptée sur 5 modules sur 49 seulement ; non comptée sur « Façade » (44 modules).'
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: avecEntrees({ thermique: { couverture: { texte } } }) })
+    rendre()
+    const lignes = within(await screen.findByTestId('calx48-cascade-detaillee')).getByTestId('acal444-lignes')
+    expect(within(lignes).getByTestId('r69-couverture-thermique')).toHaveTextContent(texte)
+    cleanup()
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: donneesAvecCascadeDetaillee() })
+    rendre()
+    const sans = within(await screen.findByTestId('calx48-cascade-detaillee')).getByTestId('acal444-lignes')
+    expect(within(sans).queryByTestId('r69-couverture-thermique')).toBeNull()
+  })
+
   it('ACAL1968 : une étape dont l’entrée est SUPPOSÉE affiche sa mention ; non supposée ou sans mention : rien', async () => {
     const mention = 'supposé — fiche sans tolérance de puissance, écart compté à 0 %.'
     const etape = donneesAvecCascadeDetaillee().cascade.etapes.find((e) => e.etape !== 'thermique' && !e.motif_omission)

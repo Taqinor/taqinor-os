@@ -855,23 +855,41 @@ export function positionsAppuis(
   pasM: number | null | undefined,
 ): [number, number][] {
   if (!Array.isArray(contourM) || contourM.length < 3 || !estPositif(pasM)) return [];
-  const points: [number, number][] = [];
-  let reste = 0;
+  // R69 (ACAL1718) — jumeau de `services/fixation.py::_positions_appuis` : le k-ième
+  // appui est à l'abscisse k × pas (aucun reste cumulé d'une arête à l'autre), et un
+  // contour FERMÉ ne repose jamais un appui sur son point de départ — un périmètre
+  // multiple du pas donnait sinon, au gré des arrondis, un poteau de trop.
+  const aretes: [number, number, number, number, number][] = [];
   for (let i = 0; i < contourM.length; i++) {
     const a = contourM[i];
     const b = contourM[(i + 1) % contourM.length];
-    const dx = b[0] - a[0];
-    const dy = b[1] - a[1];
-    const longueur = Math.hypot(dx, dy);
-    if (!(longueur > 0)) continue;
-    for (let d = reste; d < longueur; d += pasM) {
-      points.push([a[0] + (dx * d) / longueur, a[1] + (dy * d) / longueur]);
-      if (points.length >= PLAFOND_APPUIS_DESSINES) return points;
+    const longueur = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (longueur > 0) aretes.push([a[0], a[1], b[0], b[1], longueur]);
+  }
+  const perimetre = aretes.reduce((somme, arete) => somme + arete[4], 0);
+  if (!(perimetre > TOLERANCE_FERMETURE_M)) return [];
+  const nombre = Math.min(
+    Math.ceil((perimetre - TOLERANCE_FERMETURE_M) / pasM),
+    PLAFOND_APPUIS_DESSINES,
+  );
+  const points: [number, number][] = [];
+  let rang = 0;
+  let debut = 0;
+  for (let k = 0; k < nombre; k++) {
+    const abscisse = k * pasM;
+    while (rang < aretes.length - 1 && abscisse >= debut + aretes[rang][4]) {
+      debut += aretes[rang][4];
+      rang += 1;
     }
-    reste = (((reste - longueur) % pasM) + pasM) % pasM;
+    const [ax, ay, bx, by, longueur] = aretes[rang];
+    const part = Math.min(Math.max((abscisse - debut) / longueur, 0), 1);
+    points.push([ax + (bx - ax) * part, ay + (by - ay) * part]);
   }
   return points;
 }
+
+/** R69 — l'écart sous lequel le dernier appui retomberait sur le premier (m). */
+const TOLERANCE_FERMETURE_M = 1e-6;
 
 /** CALX124 — ce que la scène a pu dessiner pour une surface, et ce qu'elle n'a
  *  PAS dessiné, nommé. */
