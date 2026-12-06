@@ -76,7 +76,7 @@ def _ordinal(rang):
     return '1re' if rang == 1 else f'{rang}e'
 
 
-def nom_du_champ(chemin):
+def _nom_du_champ(chemin):
     """Le nom que l'écran donne au champ ``chemin``, ou ``''`` s'il n'en a pas."""
     brut = str(chemin or '').strip()
     appareil = _APPAREIL.search(brut)
@@ -107,7 +107,7 @@ def nom_du_champ(chemin):
 
 def a_renseigner(chemin):
     """``« À renseigner : <nom>. »`` pour le champ nommé, ``''`` sinon."""
-    nom = nom_du_champ(chemin)
+    nom = _nom_du_champ(chemin)
     return f'À renseigner : {nom}.' if nom else ''
 
 

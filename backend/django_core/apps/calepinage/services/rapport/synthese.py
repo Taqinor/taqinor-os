@@ -161,7 +161,7 @@ def _p50(total, cle='p50_kwh', unite=' kWh', langue='fr'):
 QUANTILES_DE_PRODUCTION = ('p75_kwh', 'p90_kwh', 'p95_kwh')
 
 
-def motif_client_du_quantile(total, langue='fr'):
+def _motif_client_du_quantile(total, langue='fr'):
     """R58 obs. 6 — pourquoi un quantile n'est pas calculé, dit au CLIENT, lu dans
     les grandeurs servies (jamais dans le texte du motif) — ``None`` sans cause servie.
 
@@ -182,7 +182,7 @@ def _quantile(total, cle, unite, langue='fr'):
     if non_publie is not None:
         return escape(non_publie)
     if cle in QUANTILES_DE_PRODUCTION:
-        motif = motif_client_du_quantile(total, langue)
+        motif = _motif_client_du_quantile(total, langue)
     else:
         motif = total.get('%s_motif' % cle)
     return _valeur(_present(total, cle), motif, unite=unite, langue=langue,
