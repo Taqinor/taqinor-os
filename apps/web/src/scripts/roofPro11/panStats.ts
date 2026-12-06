@@ -4,7 +4,7 @@
  * Three, aucun DOM) : toutes les colonnes sont CALCULÉES depuis la géométrie/le résultat
  * déjà connus — rien n'est saisi ici, rien n'est inventé.
  */
-import { geodesicAreaM2, PANEL_LENGTH_M, PANEL_WIDTH_M } from '../../lib/roof';
+import { CELLULE_SURFACE_REFUSEE, geodesicAreaM2, MOTIF_SURFACE_REFUSEE, motifSurfacesRefusees, PANEL_LENGTH_M, PANEL_WIDTH_M, surfaceToitRefusee } from '../../lib/roof';
 // CALX126 — formatage FR + échappement partagés (chaînes pures : ce module reste sans DOM).
 import { esc as escHtml, fmt } from './dom';
 import { type AreaResult } from '../../lib/roofAreas';
@@ -100,7 +100,8 @@ export function computePanStats(
     const empreinteM2 = modulePan && modulePan.longueurMm && modulePan.largeurMm
       ? (modulePan.longueurMm * modulePan.largeurMm) / 1e6
       : PANEL_FOOTPRINT_M2;
-    const occupancyRate = areaM2 > 0 ? (panels * empreinteM2) / areaM2 : null;
+    // D-ACAL-232 — une aire refusée ne fonde aucun taux (il serait faux, ≈ 0 %).
+    const occupancyRate = areaM2 > 0 && !surfaceToitRefusee(areaM2) ? (panels * empreinteM2) / areaM2 : null;
     let zeroReason = '';
     if (panels <= 0) {
       zeroReason = a.vertices.length < 3 ? 'toit non tracé' : r ? 'aucun panneau ne tient (obstacles/retraits)' : 'à calculer';
@@ -219,6 +220,8 @@ export interface LigneSite {
   kwc: number | null;
   /** Pourquoi une cellule est vide, en clair. `''` quand tout est rempli. */
   motif: string;
+  /** Reprise R68 (D-ACAL-232) — l'aire du tracé dépasse le seuil : refusée, jamais affichée ni totalisée. */
+  surfaceRefusee?: true;
   /** ACAL1431 — pan existant : l'étiquette « Existant <année> » de la ligne. */
   existant?: boolean;
   anneeMiseEnService?: number | null;
@@ -257,10 +260,12 @@ function totaliser(buildingId: string | null, lignes: readonly LigneSite[]): Tot
   const modules = sommePartielle(lignes.map((l) => l.modules));
   const kwc = sommePartielle(lignes.map((l) => l.kwc));
   const aire = sommePartielle(lignes.map((l) => l.areaM2));
+  const refusees = lignes.filter((l) => l.surfaceRefusee).length;
   const manques: string[] = [];
   if (modules.manquants) manques.push(`${modules.manquants} surface(s) sans plan du moteur`);
   if (kwc.manquants > modules.manquants) manques.push('puissance de module non renseignée');
-  if (aire.manquants) manques.push(`${aire.manquants} surface(s) sans contour mesuré`);
+  if (aire.manquants > refusees) manques.push(`${aire.manquants - refusees} surface(s) sans contour mesuré`);
+  if (refusees) manques.push(motifSurfacesRefusees(refusees));
   return {
     buildingId,
     modules: modules.total,
@@ -295,18 +300,25 @@ export function computeSiteStats(
   surfaces: readonly SurfacePoseLigne[] | null | undefined,
   moduleFor?: (s: SurfacePoseLigne) => ModuleDocument | null,
 ): SiteStats {
-  const lignes: LigneSite[] = pans.pans.map((p) => ({
-    id: p.id,
-    label: p.label || p.id,
-    genre: 'pan' as const,
-    buildingId: p.buildingId,
-    // Un pan déjà totalisé par CAL84 : ses chiffres sont repris TELS QUELS.
-    areaM2: p.areaM2 > 0 ? p.areaM2 : null,
-    modules: p.panels,
-    kwc: p.kwc,
-    motif: p.areaM2 > 0 ? p.zeroReason : (p.sommets ?? 0) < 3 ? 'contour du pan non tracé' : 'aire nulle : vérifiez le contour',
-    ...(p.existant ? { existant: true, anneeMiseEnService: p.anneeMiseEnService ?? null } : {}), // ACAL1431
-  }));
+  const lignes: LigneSite[] = pans.pans.map((p) => {
+    // D-ACAL-232 — une aire au-delà du seuil n'est pas un toit : cellule vide, refus en clair, hors total.
+    const refusee = surfaceToitRefusee(p.areaM2);
+    return {
+      id: p.id,
+      label: p.label || p.id,
+      genre: 'pan' as const,
+      buildingId: p.buildingId,
+      // Un pan déjà totalisé par CAL84 : ses chiffres sont repris TELS QUELS.
+      areaM2: p.areaM2 > 0 && !refusee ? p.areaM2 : null,
+      modules: p.panels,
+      kwc: p.kwc,
+      motif: refusee
+        ? [MOTIF_SURFACE_REFUSEE, p.zeroReason].filter(Boolean).join(' ; ')
+        : p.areaM2 > 0 ? p.zeroReason : (p.sommets ?? 0) < 3 ? 'contour du pan non tracé' : 'aire nulle : vérifiez le contour',
+      ...(refusee ? { surfaceRefusee: true } : {}),
+      ...(p.existant ? { existant: true, anneeMiseEnService: p.anneeMiseEnService ?? null } : {}), // ACAL1431
+    };
+  });
 
   for (const s of surfaces ?? []) {
     if (!s || typeof s.id !== 'string' || !s.id.length) continue;
@@ -348,6 +360,13 @@ export function computeSiteStats(
 export function etiquettePanExistant(pan: { existant?: boolean; anneeMiseEnService?: number | null } | undefined): string {
   if (!pan?.existant) return '';
   return ` <span class="text-lune-faint" data-pan-existant>· Existant ${pan.anneeMiseEnService ?? '(année non saisie)'}</span>`;
+}
+
+/** Reprise R68 (D-ACAL-232) — la cellule « m² » du tableau par pan : l'aire arrondie, « — » sans
+ *  contour, ou le refus en clair (motif complet en infobulle) au-delà du seuil. */
+export function celluleSurfaceDuPan(areaM2: number): string {
+  if (surfaceToitRefusee(areaM2)) return `<span title="${escHtml(MOTIF_SURFACE_REFUSEE)}">${CELLULE_SURFACE_REFUSEE}</span>`;
+  return areaM2 > 0 ? String(Math.round(areaM2)) : '—';
 }
 
 /** Une cellule : le nombre formaté, ou VIDE (jamais 0) quand la valeur manque. */
