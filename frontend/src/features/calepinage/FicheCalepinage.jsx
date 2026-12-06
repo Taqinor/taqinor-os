@@ -251,11 +251,11 @@ export default function FicheCalepinage({ detail, onRelire }) {
       setChampsPerso(null)
       onRelire?.()
     } catch (erreur) {
-      // Un refus par code (`{custom_data: {code: [motif]}}`) NOMME le champ.
+      // Un refus par code (`{custom_data: {code: [motif]}}`) NOMME le champ par SON libellé (sinon : le motif seul).
       const parCode = erreur?.response?.data?.custom_data
       setRefusChampsPerso(parCode && typeof parCode === 'object' && !Array.isArray(parCode)
         ? Object.entries(parCode)
-          .map(([code, motif]) => `${code} : ${[].concat(motif).join(' ')}`).join(' · ')
+          .map(([code, motif]) => `${libellesChamps[code] ? `${libellesChamps[code]} : ` : ''}${[].concat(motif).join(' ')}`).join(' · ')
         : refusChamp(erreur, 'custom_data'))
     } finally {
       setEnCours(false)
