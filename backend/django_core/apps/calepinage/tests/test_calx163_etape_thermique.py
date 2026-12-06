@@ -789,17 +789,17 @@ class MentionDiteAuServiceTest(unittest.TestCase):
         self.assertEqual(entree['ligne_table'], {
             'code': 'correspondance', 'pose': 'chassis', 'genre': 'chassis',
             'ligne': 'pose_libre'})
-        self.assertEqual(etape_thermique.mention_dite(entree),
+        self.assertEqual(etape_thermique._mention_dite(entree),
                          entree['mention'])
 
     def test_l_ancienne_correspondance_est_servie_en_clair(self):
         self.assertEqual(
-            etape_thermique.mention_dite({'mention': ANCIENNE_CORRESPONDANCE}),
+            etape_thermique._mention_dite({'mention': ANCIENNE_CORRESPONDANCE}),
             'par défaut — à confirmer : pose « châssis » lue sur le document, '
             'ligne « Pose libre » de la table société.')
 
     def test_l_ancien_ecart_commence_sa_phrase_et_dit_le_mot(self):
-        dite = etape_thermique.mention_dite({'mention': ANCIEN_ECART})
+        dite = etape_thermique._mention_dite({'mention': ANCIEN_ECART})
         self.assertTrue(dite.endswith(
             'type de pose. Aucune ligne « façade » dans la table société des '
             'coefficients par type de pose.'), dite)
@@ -810,7 +810,7 @@ class MentionDiteAuServiceTest(unittest.TestCase):
             etape = etape_thermique.appliquer(SERIE, contexte_de(
                 fiche=FICHE_GAMMA, table=TABLE_PROFIL, plans=[pan]))[1]
             mention = etape['entree']['mention']
-            self.assertEqual(etape_thermique.en_clair(mention), mention)
+            self.assertEqual(etape_thermique._en_clair(mention), mention)
 
     def test_la_lecture_servie_dit_chaque_cascade_en_clair(self):
         import copy
@@ -844,6 +844,201 @@ class MentionDiteAuServiceTest(unittest.TestCase):
                       ['etapes'][1]['motif_omission'])
         # Lecture PURE : le résultat rangé n'est pas réécrit.
         self.assertEqual(resultat, avant)
+
+
+#: L'écart que ``main`` rangeait pour une clé d'orientation lue comme pose.
+ANCIEN_ECART_SOUTH = ('aucune ligne « south » dans la table société des '
+                      'coefficients par type de pose.')
+
+
+def _resultat_range_par_main():
+    """Un résultat FRAIS rangé par le code de ``main`` : mentions et motifs
+    d'avant la mise en clair (clé de pose, numéro de décision)."""
+    return {
+        'simulation': {'hash_entree': 'abc', 'calcule_le': '2026-11-01'},
+        'cascade': {'etapes': [_thermique_rangee(ANCIENNE_CORRESPONDANCE)]},
+        'ombrage': {'par_pan': [{'pan': 'Zone 1', 'cascade': {'etapes': [
+            _thermique_rangee(ANCIEN_ECART),
+            _thermique_rangee('', ANCIEN_MOTIF),
+            _thermique_rangee('', 'Uc manquant. Table société : '
+                              + ANCIEN_ECART_SOUTH)]}}]},
+    }
+
+
+class EmpreinteSurLeRangeTest(unittest.TestCase):
+    """Lot 22 (reprise chaleur 3, point E) — l'empreinte d'un livrable
+    (``empreinte_livrable``) se calcule sur le résultat RANGÉ, comme sur
+    ``main`` : la mise en clair, faite sur la copie servie, ne change jamais
+    une empreinte déjà remise."""
+
+    def test_l_empreinte_hache_le_range_jamais_la_phrase_servie(self):
+        import copy
+        import json
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from apps.calepinage.services import empreinte_livrable
+        from apps.calepinage.services.electrique import (
+            BLOCS_SIMULATION, _simulation_servie)
+
+        resultat = _resultat_range_par_main()
+        avant = copy.deepcopy(resultat)
+        pivot = SimpleNamespace(resultat=resultat, roof_layout=None)
+
+        def servi(calepinage, **_options):
+            # ``resultat_calepinage`` réduit à ses blocs de simulation.
+            blocs, perimee, _motif, _date = _simulation_servie(calepinage, 'abc')
+            return dict(blocs, hash_entree='abc', simule=True,
+                        simulation_perimee=perimee)
+
+        with mock.patch('apps.calepinage.selectors.resultat_servi',
+                        side_effect=servi):
+            hachee = empreinte_livrable._simulation_servie(pivot)
+        # Ce que ``main`` hachait : les blocs RANGÉS, tels quels.
+        self.assertEqual(hachee, empreinte_livrable._sans_volatils({
+            'hash_entree': 'abc', 'simule': True, 'simulation_perimee': False,
+            'blocs': {cle: avant.get(cle) for cle in BLOCS_SIMULATION}}))
+        # La copie servie, elle, reste dite en clair.
+        texte_servi = json.dumps(servi(pivot), ensure_ascii=False)
+        self.assertNotIn('D-ACAL', texte_servi)
+        self.assertNotIn('« pose_libre »', texte_servi)
+        self.assertEqual(resultat, avant)
+
+
+#: Lot 22 (reprise chaleur 3, point D) — les phrases d'une pose que la table
+#: ne nomme pas : jamais la clé, jamais « None ».
+GENERIQUE_ABSENTE = ('aucune ligne de la table société des coefficients par '
+                     'type de pose ne correspond à la pose de ce toit.')
+GENERIQUE_SANS_SOURCE = ('la ligne de la table société retenue pour cette pose '
+                         'est écartée : elle ne porte pas sa source.')
+GENERIQUE_SANS_UC = ('la ligne de la table société retenue pour cette pose ne '
+                     'porte pas de Uc exploitable.')
+
+
+class AucuneCleDansLeTexteServiTest(unittest.TestCase):
+    """Point D — chaque nom de pose ou de ligne passe par les mots de l'écran
+    (``MOTS_POSE``, orientations et types de toit du constructeur) ; une
+    valeur inconnue donne une phrase générique, jamais la clé ni « None »."""
+
+    def test_le_calcul_d_aujourd_hui_dit_le_mot_de_l_ecran(self):
+        import json
+
+        attendus = {'south': '« Plein sud »', 'eastwest': '« Est-Ouest »',
+                    'flat': '« Toit plat »'}
+        for cle, mot in attendus.items():
+            etape = etape_thermique.appliquer(SERIE, contexte_de(
+                fiche=FICHE_GAMMA, table=TABLE_PROFIL,
+                plans=[plan(type_pose=cle)]))[1]
+            texte = json.dumps(etape, ensure_ascii=False)
+            self.assertIn(f'ucune ligne {mot} dans la table société', texte)
+            self.assertNotIn(f'« {cle} »', texte)
+
+    def test_une_pose_inconnue_donne_la_phrase_generique(self):
+        etape = etape_thermique.appliquer(SERIE, contexte_de(
+            fiche=FICHE_GAMMA, table=TABLE_PROFIL,
+            plans=[plan(type_pose='bac_acier_zz')]))[1]
+        self.assertTrue(etape['entree']['mention'].endswith(
+            GENERIQUE_ABSENTE[:1].upper() + GENERIQUE_ABSENTE[1:]),
+            etape['entree']['mention'])
+        self.assertNotIn('bac_acier_zz', etape['entree']['mention'])
+
+    def test_les_anciens_textes_de_main_sont_dits_sans_cle(self):
+        absente = ('aucune ligne « {} » dans la table société des '
+                   'coefficients par type de pose.')
+        source = ('la ligne « {} » de la table société est écartée : elle ne '
+                  'porte pas sa source.')
+        sans_uc = ('la ligne « {} » de la table société ne porte pas de Uc '
+                   'exploitable.')
+        cas = {
+            absente.format('south'): absente.format('Plein sud'),
+            absente.format('eastwest'): absente.format('Est-Ouest'),
+            absente.format('flat'): absente.format('Toit plat'),
+            absente.format('None'): GENERIQUE_ABSENTE,
+            absente.format('xyz'): GENERIQUE_ABSENTE,
+            # ``main`` nommait la POSE lue, pas la ligne réellement écartée :
+            # seules les deux lignes de l'écran des réglages sont redites.
+            source.format('chassis'): GENERIQUE_SANS_SOURCE,
+            source.format('None'): GENERIQUE_SANS_SOURCE,
+            source.format('pose_libre'): source.format('Pose libre'),
+            sans_uc.format('south'): GENERIQUE_SANS_UC,
+            sans_uc.format('dos_isole'): sans_uc.format('Dos isolé'),
+        }
+        for ancien, attendu in cas.items():
+            self.assertEqual(etape_thermique._en_clair(ancien), attendu)
+            # Déjà dit : inchangé (la lecture servie peut repasser).
+            self.assertEqual(etape_thermique._en_clair(attendu), attendu)
+
+    def test_un_nom_de_pan_entre_guillemets_n_est_jamais_touche(self):
+        texte = ('Comptée sur 4 modules sur 9 seulement ; non comptée sur '
+                 '« sol » (5 modules) : Uc manquant.')
+        self.assertEqual(etape_thermique._en_clair(texte), texte)
+
+
+class JumeauxServisEnClairTest(unittest.TestCase):
+    """Point C — UNE porte (``_simulation_servie`` →
+    ``dire_les_mentions_de_chaleur``) dit en clair TOUS les textes de chaleur
+    rangés : la mention et le motif de l'étape, mais aussi le motif d'une
+    ligne à renseigner (``cascade.a_renseigner``) et la couverture
+    (``entree.couverture.texte`` / ``pans_omis[].motif``)."""
+
+    def test_les_jumeaux_sont_servis_en_clair_et_le_range_reste(self):
+        import copy
+        import json
+        from types import SimpleNamespace
+
+        from apps.calepinage.services.electrique import _simulation_servie
+
+        ecart = ('la ligne « chassis » de la table société est écartée : '
+                 'elle ne porte pas sa source.')
+        motif = 'Uc manquant. Table société : ' + ecart
+        thermique = _thermique_rangee('', '')
+        thermique['entree']['couverture'] = {
+            'modules_comptes': 4, 'modules_total': 9,
+            'pans_omis': [{'pan': 'sol', 'modules': 5, 'motif': motif}],
+            'texte': ('Comptée sur 4 modules sur 9 seulement ; non comptée '
+                      'sur « sol » (5 modules) : ' + motif)}
+        resultat = {
+            'simulation': {'hash_entree': 'abc'},
+            'cascade': {
+                'etapes': [thermique],
+                'a_renseigner': {
+                    'lignes': [
+                        {'etape': 'thermique', 'cle': 'thermique_par_pose',
+                         'motif': ecart},
+                        {'etape': 'thermique', 'cle': 'thermique_par_pose',
+                         'motif': ('aucune ligne « integre » dans la table '
+                                   'société des coefficients par type de '
+                                   'pose.')}],
+                    'non_localisables': []}},
+        }
+        avant = copy.deepcopy(resultat)
+        blocs, perimee, raison, _ = _simulation_servie(
+            SimpleNamespace(resultat=resultat, roof_layout=None), 'abc')
+        self.assertFalse(perimee, raison)
+        servi = json.dumps(blocs['cascade'], ensure_ascii=False)
+        for reste in ('« chassis »', '« integre »'):
+            self.assertNotIn(reste, servi)
+        lignes = blocs['cascade']['a_renseigner']['lignes']
+        self.assertEqual(lignes[0]['motif'], GENERIQUE_SANS_SOURCE)
+        self.assertEqual(lignes[1]['motif'], (
+            'aucune ligne « intégré » dans la table société des coefficients '
+            'par type de pose.'))
+        couverture = blocs['cascade']['etapes'][0]['entree']['couverture']
+        attendu = 'Uc manquant. Table société : ' + GENERIQUE_SANS_SOURCE
+        self.assertEqual(couverture['pans_omis'][0]['motif'], attendu)
+        # Le nom du pan entre guillemets n'est jamais touché.
+        self.assertEqual(couverture['texte'], (
+            'Comptée sur 4 modules sur 9 seulement ; non comptée sur « sol » '
+            '(5 modules) : ' + attendu))
+        self.assertEqual(resultat, avant)
+
+    def test_l_empreinte_ne_voit_pas_les_jumeaux_dits(self):
+        with etape_thermique.textes_tels_que_ranges():
+            ligne = {'etape': 'thermique', 'motif': 'aucune ligne « south » '
+                     'dans la table société des coefficients par type de pose.'}
+            avant = dict(ligne)
+            etape_thermique.dire_les_mentions_de_chaleur({'lignes': [ligne]})
+        self.assertEqual(ligne, avant)
 
 
 def _etape_rangee(resultat, nom):

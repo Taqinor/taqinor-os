@@ -11,6 +11,7 @@
  *
  * Module pur (aucun DOM) → testé unitairement.
  */
+import { SURFACE_TOIT_MAX_M2 } from './surfaceToitMax';
 
 export const SUPPLY_TYPES = [
   { id: 'mono', label: 'Monophasé' },
@@ -43,8 +44,10 @@ export interface Enrichment {
   estimatedKwc?: number;
 }
 
-/** Surface de toiture plausible (m²) : > 0 et sous un plafond raisonnable. */
-const ROOF_AREA_MAX = 100000;
+/** Surface de toiture plausible (m²) : > 0 et sous un plafond raisonnable. Lot 22 (reprise chaleur3) — LA borne de
+ *  l'outil de tracé (`lib/surfaceToitMax.ts`, source unique, sans dépendance) : l'outil n'écrit jamais au champ une
+ *  surface que ce filtre jetterait (il laisse le champ vide et dit pourquoi). */
+const ROOF_AREA_MAX = SURFACE_TOIT_MAX_M2;
 /** Puissance crête plausible (kWc) : > 0 et sous un plafond raisonnable. */
 const KWC_MAX = 100000;
 

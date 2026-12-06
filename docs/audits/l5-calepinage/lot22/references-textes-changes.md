@@ -129,3 +129,13 @@ Fichier : `backend/django_core/apps/calepinage/contract_samples/calepinage_simul
 - (a) Constante : `services/etapes/batterie.py::MOTIF_SANS_DECLARATION`, lue par l'AST hors Django : égale caractère pour caractère à la valeur du fichier.
 - (b) Parcours JSON avant / après : écarts = `[('/exemple_vide/batterie/motif_absence', 'valeur', 'str')]`.
 - (c) `PYTHONIOENCODING=utf-8 python scripts/check_api_shapes.py` : vert (« OK : 361 endpoint(s) agrege(s) + 447 ressource(s) a serialiseur sous contrat »).
+
+## Lane `lot22/reprise-chaleur3` (point D) — motif « chaleur » d'une ligne à renseigner (`calepinage_simulation.json`)
+
+Fichier : `backend/django_core/apps/calepinage/contract_samples/calepinage_simulation.json` (`/exemple_ligne_a_renseigner_avec_motif/motif`, ligne 3961). Édité à la main, texte seul.
+
+- Avant : « aucune ligne « south » dans la table société des coefficients par type de pose. »
+- Après : « aucune ligne « Plein sud » dans la table société des coefficients par type de pose. »
+- Cause : une clé technique (`south`) n'est plus jamais dite ; le mot est celui du constructeur de toit (`BuilderToit.jsx`, `data-family="south"` → « Plein sud »), porté par `services/etapes/thermique.py::MOTS_POSE`.
+- Preuve code : `test_acal_completude_simulation.ARenseignerTest.test_reglage_rempli_mais_table_sans_ligne_sert_le_motif` (plan `kind: south`, `thermique.appliquer` puis `a_renseigner.construire`) attend désormais cette phrase caractère pour caractère et passe (harnais pur hors Django).
+- Texte seul : parcours JSON avant / après, écarts = `[('/exemple_ligne_a_renseigner_avec_motif/motif', 'valeur', 'str')]` ; `git diff` : 1 ligne.
