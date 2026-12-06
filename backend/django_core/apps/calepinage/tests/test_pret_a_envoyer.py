@@ -1457,8 +1457,17 @@ class PretAEnvoyerRouteTest(BaseApiCalepinage):
         self.assertIn('verdict_electrique', codes)
         self.assertNotIn('taille_sans_facture', codes)
         self.assertNotIn('visite_validee', codes)
-        self.assertEqual(self.api.get(url, {'etape': 'plafond'}).status_code,
-                         400)
+        inconnue = self.api.get(url, {'etape': 'plafond_x'})
+        self.assertEqual(inconnue.status_code, 400)
+        # Lot 22 (refus en clair) — la phrase dit les étapes admises (seul
+        # moyen, pour un client d'API, de corriger l'appel : l'écran n'envoie
+        # que des étapes fixes), sans recopier la valeur reçue ni nom de clé.
+        texte = inconnue.data['etape']
+        texte = texte[0] if isinstance(texte, list) else texte
+        self.assertIn('electrique', texte)
+        self.assertNotIn('plafond', texte)
+        self.assertNotRegex(texte, r'[a-z]+_[a-z_]+')
+        self.assertNotRegex(texte, r'\bNone\b|\bnull\b')
 
     def test_conception_et_equipements_calcules_une_fois_par_lecture(self):
         # H5 — mutant : retirer ``une_fois_par_lecture`` ⇒ la conception
