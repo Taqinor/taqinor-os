@@ -1503,6 +1503,47 @@ describe('PanneauProduction — sur la durée (ACAL710)', () => {
   })
 })
 
+/* R58 obs. 6 — un résultat COMPLET peut servir un P75 / P90 / P95 absent (aucune
+   incertitude établie) : le motif servi est la consigne de l'installateur, et
+   l'atelier la MONTRE là où la valeur manque (le rapport client, lui, dit la cause
+   en mots à lui). */
+describe('PanneauProduction — quantile absent hors résultat incomplet (R58 obs. 6)', () => {
+  afterEach(() => { try { localStorage.removeItem(CLE_EXPERT) } catch { /* sans stockage */ } })
+  const CONSIGNE = 'σ n’a pas pu être établi. Renseignez « σ météo » dans les réglages de simulation, avec sa source.'
+  const servirSansSigma = () => {
+    const reponse = reponseContrat('calepinage', 'calepinage_resultat', 'exemple')
+    const total = reponse.data.production.total
+    total.complete = true
+    total.annual_variability = null
+    for (const cle of ['p75_kwh', 'p90_kwh', 'p95_kwh']) {
+      total[cle] = null
+      total[`${cle}_motif`] = CONSIGNE
+    }
+    for (const pan of reponse.data.production.par_pan || []) { pan.p75_kwh = null; pan.p90_kwh = null }
+    calepinageApi.calepinages.resultat.mockResolvedValue(reponse)
+  }
+
+  it('les détails statistiques, l’année basse et le tableau par pan disent le motif servi', async () => {
+    localStorage.setItem(CLE_EXPERT, '1')
+    servirSansSigma()
+    rendre()
+    const details = await screen.findByTestId('acal443-details')
+    expect(within(details).getByTestId('r58-motif-quantiles'))
+      .toHaveTextContent(`P75, P90, P95 non calculés : ${CONSIGNE}`)
+    expect(within(details).queryByTestId('acal52-non-publie')).toBeNull()
+    expect(screen.getByTestId('acal710-basse')).toHaveTextContent(`: non calculée — ${CONSIGNE}`)
+    const ligne = within(screen.getByTestId('cal236-par-pan')).getByText('PAN-A').closest('tr')
+    expect(within(ligne).getAllByTitle(CONSIGNE)).toHaveLength(2)
+  })
+
+  it('un quantile servi n’affiche aucun motif', async () => {
+    servir('exemple')
+    rendre()
+    const details = await screen.findByTestId('acal443-details')
+    expect(within(details).queryByTestId('r58-motif-quantiles')).toBeNull()
+  })
+})
+
 /* ACAL873 — le « ? » de la famille PRODUCTION : chaque tuile, chaque mois et
    l'écart PVGIS portent leur grandeur ; la phrase du registre insère la valeur
    servie, jamais un chiffre écrit. */
