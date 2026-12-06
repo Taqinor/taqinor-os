@@ -492,14 +492,14 @@ def _refus_de_la_pose(calepinage, relance, etat, entete):
     :data:`MOTIF_POSE_POMPAGE` avant tout manque ou refus : le moteur agricole ne lit pas la pose."""
     from .services.comparaison import simulation_perimee_du_calepinage
     from .services.devis_retenu import lecture_de_liste
+    from .services.layout import porte_de_la_tache_qui_simule
     from .services.pose_pour_moteur import pose_servie
-    from apps.ventes.services import MESSAGE_SIMULATION_EN_COURS, SimulationEnCours
-
     from .services.simulation import SimulationRefusee
 
+    porte = porte_de_la_tache_qui_simule()
     refus = etat.get('refus_pose')
-    if isinstance(refus, SimulationEnCours):
-        return '', MESSAGE_SIMULATION_EN_COURS
+    if isinstance(refus, porte.SimulationEnCours):
+        return '', porte.message_en_cours
     if isinstance(refus, SimulationRefusee):
         return refus.champ or 'simulation', refus.motif
     if refus is not None:
@@ -536,13 +536,11 @@ def relancer_moteur_calepinage(job_id=None, company_id=None, calepinage_id=None,
     from core import cache as cache_tenant
     from core.models import BackgroundJob
 
-    from apps.ventes.services import (
-        MESSAGE_SIMULATION_EN_COURS, SimulationEnCours, tache_qui_simule_la_pose,
-    )
-
     from .models import Calepinage
-    from .services.layout import relancer_le_moteur
+    from .services.layout import porte_de_la_tache_qui_simule, relancer_le_moteur
     from .services.simulation import CLE_SIMULATION, SimulationRefusee
+
+    porte = porte_de_la_tache_qui_simule()  # cliquet ACAL1009 : la vente lue par services/layout
 
     job = BackgroundJob.objects.filter(pk=job_id).first()
     if job is None:
@@ -562,13 +560,13 @@ def relancer_moteur_calepinage(job_id=None, company_id=None, calepinage_id=None,
         # Lot 22 (simulation 534) — comme son jumeau ``receivers.executer_relance`` : la tâche
         # SIMULE la pose (porte de la vente) ; sans ce contexte la porte de la pose levait
         # ``SimulationEnCours`` et le bouton finissait sur « erreur inattendue ».
-        with tache_qui_simule_la_pose() as etat:
+        with porte.contexte() as etat:
             relance = relancer_le_moteur(calepinage, user=job.user)
-    except SimulationEnCours:
+    except porte.SimulationEnCours:
         # Lot 22 (simulation 534) — un refus PRÉVU dit sa phrase (sans clé de champ), jamais
         # « erreur inattendue ».
-        _publier_echec(job, calepinage, '', MESSAGE_SIMULATION_EN_COURS)
-        return {'statut': 'failed', 'champ': '', 'motif': MESSAGE_SIMULATION_EN_COURS}
+        _publier_echec(job, calepinage, '', porte.message_en_cours)
+        return {'statut': 'failed', 'champ': '', 'motif': porte.message_en_cours}
     except SimulationRefusee as refus_nomme:  # jumeau : ``simuler_calepinage`` (même champ, même motif)
         champ = refus_nomme.champ or 'simulation'
         _publier_echec(job, calepinage, champ, refus_nomme.motif)
