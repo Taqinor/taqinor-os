@@ -10,7 +10,7 @@ import { causeDuPanVide, contourPanENU, mesurerPanVide, noterMotifPanVide, retra
 
 export const STATUT_PAN_TROP_PETIT = 'Surface trop petite pour une rangée — élargissez le tracé.';
 
-/** La phrase de la pastille : la cause mesurée du pan (« Aucun module : aucun anneau posable — … »), suivie de
+/** La phrase de la pastille : la cause mesurée du pan (« Aucun module : le retrait de rive … ne laisse aucune surface posable … »), suivie de
  *  l'invitation à élargir le tracé ; la phrase générique seule si la mesure est impossible (aucune cause inventée). */
 export function statutSurfaceTropPetite(panId: string | null | undefined, sommets: readonly LngLat[], latDeg: number,
   retraitM: number, aretes?: Parameters<typeof supplementsParArete>[0]): string {

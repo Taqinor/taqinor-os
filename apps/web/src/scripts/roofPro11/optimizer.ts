@@ -114,7 +114,7 @@ import { lignesSensDePose, afficherSensDePose, marquerSensDePose } from './orien
 import { grilleSansEcartes } from './grilleRetenue'; // lot 13 (seuil) — la pose rognée est rendue, mémorisée et exportée telle que dessinée
 import { maxDuSolveur, panneauxQuiCouvrent, phraseCouvertureMax, type MaxDuToit } from './cibleProduction'; // ACAL547, ACAL1903
 import { heatmapAccessValues } from './shadingUi'; // ACAL552
-import { autreSensDe, causeDuPanVide, contourPanENU, mesurerPanVide, motifPenteNord, noterMotifPanVide, phrasePanneauxTiennent, retraitApplique, tiennentSurPan, type MotifPanVide } from './motifPanVide'; // ACAL549, ACAL1970
+import { autreSensDe, causeDuPanVide, contourPanENU, mesurerPanVide, motifPenteNord, noterMotifPanVide, noteSansBesoin, phrasePanneauxTiennent, retraitApplique, tiennentSurPan, type MotifPanVide } from './motifPanVide'; // ACAL549, ACAL1970
 import { cotesDePavage } from '../../lib/roofPro2';
 import { verrousPoseLibre } from './freeMode'; // ACAL1528
 import { carteDeLaPoseTenue, direEcartALaPose, motifPanExistant, poseTenue } from './panExistant'; import { noteTailleAuto } from './tailleAuto'; import { chiffresDeLaPose, partRaccordeeDuPan, peindreNonRaccordes, phraseNonRaccordes, raccordementServi, texteChiffresVariante } from './chiffresVariante'; // ACAL574, ACAL1900, ACAL1331, T4-V2-021, lot 11
@@ -618,9 +618,13 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
    *  champ qui n'existe même pas dans cet écran) et affichent « X posés / N au devis »
    *  (repère DOM stable `rp9-need-note`, préfixe HUD existant). */
   /** ACAL549 — cause mesurée du pan actif vide (besoin > 0, rien posé), notée pour le document. */
-  const motifPanActif = (pack: PackResult, grid: PanelGrid, placed: number, retraitM: number | null, module?: Panel2Module): MotifPanVide | null =>
-    noterMotifPanVide(ctx.activeAreaId, ctx.neededPanels > 0 && placed === 0
-      ? causeDuPanVide(mesurerPanVide(pack, grid, retraitM, cotesDePavage(module), filtrageSeuil(grid.panels), contourPanENU(ctx.vertices), retraitsParArete()), () => autreSensDe(pack, grid, (g) => poseSousSeuil(g, false).placed)) : null); // lot 13 — l'autre sens sous le même seuil
+  const motifPanActif = (pack: PackResult, grid: PanelGrid, placed: number, retraitM: number | null, module?: Panel2Module): MotifPanVide | null => {
+    // ACAL1504 — sans besoin fixé, la cause est aussi MESURÉE dès que 0 module tient (pour la note), sans être notée au document
+    const mesure = placed === 0 && (ctx.neededPanels > 0 || grid.count === 0)
+      ? causeDuPanVide(mesurerPanVide(pack, grid, retraitM, cotesDePavage(module), filtrageSeuil(grid.panels), contourPanENU(ctx.vertices), retraitsParArete()), () => autreSensDe(pack, grid, (g) => poseSousSeuil(g, false).placed)) : null; // lot 13 — l'autre sens sous le même seuil
+    noterMotifPanVide(ctx.activeAreaId, ctx.neededPanels > 0 ? mesure : null);
+    return mesure;
+  };
   /** R2-13/22/23 — l'atelier ERP (`opts.chiffrage` défini, `null` compris) dit « cible » pour LA cible servie (`cibleServie`) — sans cible servie, pour le nombre MODIFIABLE comme avant — et « au devis » que pour un devis lié (compte réel de CE devis). Site public : libellé d'avant. */
   const modeErp = (): boolean => ctx.opts?.chiffrage !== undefined; const wattPose = (): number => (moduleDuPanActif() ?? MODULE_PAR_DEFAUT_ATELIER).pmaxWc; const besoinFacture = (): number | null => besoinDeLaFacture(ctx.opts, wattPose()); const cibleServie = () => cibleDeLAtelier(ctx, wattPose()); // T4-X8-012 — le besoin de la facture au module posé (servi)
   const surDevis = (placed: number): string => texteSurDevis(placed, ctx.neededPanels, modeErp(), Boolean(ctx.opts?.devisLie && ctx.cibleVendue), ctx.panneauxDevis, quiDuDevis(ctx.opts), cibleServie()); // ACAL1951, T4-X8-012 (une cible)
@@ -651,11 +655,11 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
       // CAL37 — trois situations DISTINCTES, jamais la phrase d'une autre : un devis
       // sans ligne panneau (cible vendue de zéro), un calepinage sans cible du tout
       // (on pose ce qui tient), et le mode lead (la facture dimensionne).
-      needNoteEl.textContent = ctx.devisMode && ctx.cibleVendue
+      needNoteEl.textContent = noteSansBesoin(ctx.devisMode && ctx.cibleVendue
         ? 'Ce devis ne porte aucun panneau — fixez le nombre (facture ou saisie) pour poser des modules.'
         : ctx.devisMode
           ? `${cibleServie() ? `La cible est de ${fmt(cibleServie()!.panneaux)} panneaux (${cibleServie()!.origine})` : 'Aucune cible de puissance sur ce calepinage'} — on pose ce qui tient (${fmt(fitCount)}). Saisissez un nombre pour le plafonner.`
-          : 'Indiquez votre facture pour dimensionner le nombre de panneaux.';
+          : 'Indiquez votre facture pour dimensionner le nombre de panneaux.', capacite, motif); // ACAL1504 — 0 module tient : la cause mesurée
       return;
     }
     // ACAL549 — un motif = un pan vide mesuré ; lot 22 — en disposition personnalisée, la pose DESSINÉE (le nombre du tableau des pans)

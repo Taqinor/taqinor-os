@@ -87,7 +87,7 @@ export function causeDuPanVide(m: MesuresPanVide, autreSens?: () => AutreSens | 
     const qui = aretes.length === 1 ? `le retrait saisi sur une arête (${listeRetraits(aretes)}) ne laisse`
       : `les retraits saisis sur ${aretes.length} arêtes (${listeRetraits(aretes)}) ne laissent`;
     return { code: 'retrait_rive',
-      message: `Aucun module : aucun anneau posable — ${qui} aucune surface sur ce pan${m.largeurPanM > 0 ? ` de ${fr(m.largeurPanM)} m de large` : ''}`,
+      message: `Aucun module : ${qui} aucune surface posable sur ce pan${m.largeurPanM > 0 ? ` de ${fr(m.largeurPanM)} m de large` : ''}`,
       mesures: { ...(m.retraitM != null ? { retraitM: r2(m.retraitM) } : {}), largeurPanM: r2(m.largeurPanM), largeurUtileM: 0, coteModuleM: r2(m.coteCourtM) } };
   }
   if (m.retraitM != null && m.retraitM > 0 && (m.anneauVide || utile < m.coteCourtM)) {
@@ -95,7 +95,7 @@ export function causeDuPanVide(m: MesuresPanVide, autreSens?: () => AutreSens | 
     const largeurCitee = m.largeurPanM > 0 && utile < m.coteCourtM;
     const message = m.largeurPanM > 0 && !m.anneauVide
       ? `Aucun module : le retrait de rive (${fr(m.retraitM)} m de chaque côté) ne laisse que ${fr(utile)} m sur ${fr(m.largeurPanM)} m de large`
-      : `Aucun module : aucun anneau posable — le retrait de rive (${fr(m.retraitM)} m de chaque côté) ne laisse aucune surface sur ce pan${largeurCitee ? ` de ${fr(m.largeurPanM)} m de large` : ''}`;
+      : `Aucun module : le retrait de rive (${fr(m.retraitM)} m de chaque côté) ne laisse aucune surface posable sur ce pan${largeurCitee ? ` de ${fr(m.largeurPanM)} m de large` : ''}`;
     return { code: 'retrait_rive',
       message,
       mesures: { retraitM: r2(m.retraitM), largeurPanM: r2(m.largeurPanM), largeurUtileM: r2(m.anneauVide ? 0 : utile), coteModuleM: r2(m.coteCourtM) } };
@@ -135,6 +135,12 @@ export function motifPenteNord(nordique: boolean, poses: number, besoin: number,
   return { code: 'orientation_nord',
     message: `Aucun module : pan en pente (${Math.round(pente)}°) ${face} (azimut ${Math.round(azimut) % 360}°)${nom === 'Nord' ? '' : ', trop au nord'}`, // sans point final, comme les autres causes (la note en ajoute un)
     mesures: { azimutDeg: azimut, penteDeg: pente } };
+}
+
+/** ACAL1504 — la note du besoin SANS besoin fixé (« Indiquez votre facture… », devis sans cible) : dès que 0 module
+ *  tient, la cause MESURÉE du pan passe avant la consigne — dimensionner un besoin ne posera rien sur ce pan. */
+export function noteSansBesoin(consigne: string, tiennent: number, motif: MotifPanVide | null | undefined): string {
+  return tiennent > 0 || !motif ? consigne : `${motif.message}.`;
 }
 
 /** Le compte « tiennent » d'un pan en pente, calculé UNE fois : un pan tourné au nord ne reçoit aucune pose (le solveur n'en
