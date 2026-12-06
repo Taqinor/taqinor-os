@@ -3669,7 +3669,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
   const confirmerPente = (avantDeg: number = pitchDeg) => { const a = activeArea(); if (a) { a.pitchSource = sourcePenteClic(pitchDeg); propagerPenteDecoupe(areas, idsDecoupe, a.id, avantDeg, pitchDeg, a.pitchSource as Record<string, unknown>); } }; // ACAL1735
   const remettrePente = () => { if (pitchRangeEl) pitchRangeEl.value = String(Math.round(pitchDeg)); };
   const panActifRang = () => { const i = areas.findIndex((a) => a.id === activeAreaId); return { pan: areas[i], index: i }; };
-  const penteRefusee = (remettre: () => void) => { const { pan, index } = panActifRang(); return refuserGestePente(pan, index, (m) => setStatus(m), remettre); }; // ACAL574 — pan verrouillé : refus nommé, rien d'écrit
+  const penteRefusee = (remettre: () => void) => { const { pan, index } = panActifRang(); return refuserGestePente(pan, index, (m) => setStatus(m), remettre); }; // ACAL574 — pan verrouillé ou existant : refus nommé, rien d'écrit
   document.querySelectorAll<HTMLButtonElement>('[data-pitch]').forEach((b) => {
     b.addEventListener('click', () => {
       if (penteRefusee(remettrePente)) return; const avant = pitchDeg;

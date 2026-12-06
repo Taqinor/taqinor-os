@@ -921,6 +921,24 @@ describe('ACAL520 — motifPanVerrouille', () => {
     expect(refuserGestePente(undefined, 0, dire, remettre)).toBe(false);
     expect(dire).not.toHaveBeenCalled(); expect(remettre).not.toHaveBeenCalled();
   });
+  // ACAL574 — un pan EXISTANT (déjà posé) refuse lui aussi la pente et l'azimut, avec la phrase de `motifPanExistant`.
+  it('refuserGestePente : pan existant ⇒ refus dit avec la phrase du pan existant, curseur remis, rend true', () => {
+    const dire = vi.fn(); const remettre = vi.fn();
+    expect(refuserGestePente({ existant: true, label: 'Pan 1' }, 1, dire, remettre)).toBe(true);
+    expect(dire).toHaveBeenCalledWith(motifPanExistant({ existant: true }, 1));
+    expect(remettre).toHaveBeenCalledTimes(1);
+    // Le pan verrouillé garde sa propre phrase (verrou d'abord).
+    dire.mockClear();
+    refuserGestePente({ verrouille: true, existant: true, label: 'Pan 1' }, 0, dire, remettre);
+    expect(dire).toHaveBeenCalledWith(motifPanVerrouille({ verrouille: true, label: 'Pan 1' }, 0));
+    // Le vrai chemin du curseur « Inclinaison fine » : rien d'appliqué sur un pan existant.
+    const curseur = { value: '30', dataset: {} as Record<string, string>, ownerDocument: { activeElement: null } };
+    const appliquees: number[] = [];
+    const onTilt = gesteCurseurPente(curseur as unknown as HTMLInputElement, () => ({ pan: { existant: true, label: 'Pan 1' }, index: 0 }), () => {}, (v) => appliquees.push(v));
+    curseur.value = '40'; onTilt();
+    expect(appliquees).toEqual([]);
+    expect(curseur.value).toBe('30');
+  });
   // Lot 21 — le moteur ramène le curseur à 18 pendant qu'il a le focus : un refus remet 18 (le libellé), pas 25.
   it('memoireCurseur : après un refus, le curseur reprend la valeur que le moteur a affichée en dernier', () => {
     const doc = { activeElement: null as unknown };
