@@ -56,7 +56,8 @@ for e in et:
 fm.append("---")
 body = f"""# Acceptation ACAL — {DATE} ({sha[:9]}) — {etiquette}
 
-Écrit à la main par l'orchestrateur ; le `.results.json` frère fait foi ; relu par `python scripts/check_acceptation.py`.
+Écrit à la main par l'orchestrateur ; le `.results.json` frère fait foi ; relu par \
+`python scripts/check_acceptation.py`.
 
 **Comment la preuve a été obtenue.** {phrase} Chaque verdict a été relu par un vérificateur indépendant contre
 CHAQUE clause de la tâche telle qu'écrite au plan, captures ouvertes ou journal de CI relu
