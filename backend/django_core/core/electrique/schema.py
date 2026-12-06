@@ -26,6 +26,7 @@ Aucun prix, aucun montant : uniquement des grandeurs électriques et des repère
 """
 
 import re
+import unicodedata
 from dataclasses import dataclass
 from html import escape
 
@@ -73,9 +74,12 @@ RANGEES_MAX_A4 = 3
 _MARGE = 28.0
 _BLOC_L = 132.0
 _BLOC_H = 68.0
-#: Longueurs de texte qui TIENNENT dans une boîte de 132 px : ~6 px par caractère
-#: à la taille du titre (12), ~4,5 px à celle du détail (9). Le SVG ne coupe pas
-#: un texte trop long, il le laisse déborder sur le voisin.
+#: Longueur de texte qui TIENT dans une boîte de 132 px à la taille du détail (9) :
+#: ~4,5 px par caractère. Le SVG ne coupe pas un texte trop long, il le laisse
+#: déborder sur le voisin. Le TITRE (12 gras, ~7 px par capitale ou chiffre) se
+#: coupe à la largeur, pas au nombre de caractères : voir ``_lignes_titre``.
+#: ``_CARACTERES_TITRE`` n'est plus que la borne de lecture des tests et des
+#: libellés saisis (``services/sld.py``).
 _CARACTERES_TITRE = 22
 _CARACTERES_SOUS_TITRE = 28
 _LIGNES_SOUS_TITRE = 2
@@ -736,25 +740,87 @@ def _bloc_svg(x, y, bloc):
 _PAS_TITRE = 13.0
 
 
+#: Largeur des caractères du titre (Helvetica gras, millièmes d'em) : un titre
+#: de 22 lettres « Compteur de production » mesure ~140 px à 12 px, plus que la
+#: boîte de 132 px — compter les caractères ne dit pas ce qui TIENT, la largeur
+#: oui. Les lettres accentuées prennent la largeur de leur lettre de base.
+_LARGEUR_GRAS = {
+    " ": 278, "-": 333, ".": 278, ",": 278, ":": 333, ";": 333, "/": 278,
+    "(": 333, ")": 333, "'": 238, "’": 278, "+": 584, "×": 584, "°": 400,
+    "%": 889, "…": 1000, "≤": 584, "≥": 584, "·": 278, "_": 556, "&": 722,
+    "0": 556, "1": 556, "2": 556, "3": 556, "4": 556, "5": 556, "6": 556,
+    "7": 556, "8": 556, "9": 556,
+    "a": 556, "b": 611, "c": 556, "d": 611, "e": 556, "f": 333, "g": 611,
+    "h": 611, "i": 278, "j": 278, "k": 556, "l": 278, "m": 889, "n": 611,
+    "o": 611, "p": 611, "q": 611, "r": 389, "s": 556, "t": 333, "u": 611,
+    "v": 556, "w": 778, "x": 556, "y": 556, "z": 500,
+    "A": 722, "B": 722, "C": 722, "D": 722, "E": 667, "F": 611, "G": 778,
+    "H": 722, "I": 278, "J": 556, "K": 722, "L": 611, "M": 833, "N": 722,
+    "O": 778, "P": 667, "Q": 778, "R": 722, "S": 667, "T": 611, "U": 722,
+    "V": 667, "W": 944, "X": 667, "Y": 667, "Z": 611,
+}
+_LARGEUR_GRAS_DEFAUT = 611
+_TAILLE_TITRE = 12.0
+#: Largeur qu'une ligne de titre peut occuper : la boîte moins 3 px de chaque
+#: côté, pour que le texte ne touche pas le trait du cadre.
+_LARGEUR_TITRE = _BLOC_L - 6.0
+
+
+def _largeur_titre(texte):
+    """Largeur estimée (px) d'un texte de titre : 12 px, gras."""
+    total = 0
+    for car in str(texte):
+        base = unicodedata.normalize("NFD", car)[0]
+        total += _LARGEUR_GRAS.get(base, _LARGEUR_GRAS_DEFAUT)
+    return total * _TAILLE_TITRE / 1000.0
+
+
+def _tronquer_titre(texte):
+    """``texte`` coupé pour que « … » compris il tienne dans la boîte."""
+    texte = str(texte)
+    if _largeur_titre(texte) <= _LARGEUR_TITRE:
+        return texte
+    while texte and _largeur_titre(texte + "…") > _LARGEUR_TITRE:
+        texte = texte[:-1]
+    return texte + "…"
+
+
 def _lignes_titre(titre):
     """Le titre d'un bloc en une ou deux lignes, JAMAIS coupé au milieu d'un
     mot ou d'un modèle (un « SUN2000-10KTL-M1 » coupé en « SUN2000-10KT… » ne
-    se lit plus). Une ligne si elle tient ; sinon coupe à la dernière espace
-    qui laisse une première ligne pleine et un reste qui tient ; sinon la
-    seconde ligne reçoit une ellipse propre (``_tronquer``) ; un titre d'un
-    seul mot trop long garde l'ellipse d'avant."""
+    se lit plus) et JAMAIS plus large que la boîte (``_LARGEUR_TITRE``). Une
+    ligne si elle tient ; sinon coupe à la dernière espace qui laisse une
+    première ligne qui tient ; sinon la seconde ligne reçoit une ellipse
+    propre (``_tronquer_titre``) ; un titre d'un seul mot trop long garde
+    l'ellipse d'avant."""
     titre = " ".join(str(titre).split())
-    if len(titre) <= _CARACTERES_TITRE:
+    if _largeur_titre(titre) <= _LARGEUR_TITRE:
         return (titre,)
-    coupe = titre.rfind(" ", 0, _CARACTERES_TITRE + 1)
+    coupe = -1
+    equilibre = None
+    for rang, car in enumerate(titre):
+        if car != " " or _largeur_titre(titre[:rang]) > _LARGEUR_TITRE:
+            continue
+        coupe = rang
+        # Deux lignes qui tiennent : on garde la plus ÉQUILIBRÉE (pas de
+        # « Parafoudre DC Type » / « 2 » quand « Parafoudre DC » / « Type 2 »).
+        pire = max(_largeur_titre(titre[:rang]),
+                   _largeur_titre(titre[rang + 1:]))
+        if (pire <= _LARGEUR_TITRE
+                and (equilibre is None or pire < equilibre[0])):
+            equilibre = (pire, rang)
+    if equilibre is not None:
+        coupe = equilibre[1]
     if coupe <= 0:
-        return (_tronquer(titre, _CARACTERES_TITRE),)
+        return (_tronquer_titre(titre),)
     reste = titre[coupe + 1:]
-    if len(reste) > _CARACTERES_TITRE:
+    if _largeur_titre(reste) > _LARGEUR_TITRE:
         # Ellipse propre : au dernier mot ENTIER qui tient avec le « … ».
-        fin = reste.rfind(" ", 0, _CARACTERES_TITRE)
-        reste = (reste[:fin] + "…") if fin > 0 else _tronquer(
-            reste, _CARACTERES_TITRE)
+        fin = -1
+        for rang, car in enumerate(reste):
+            if car == " " and _largeur_titre(reste[:rang] + "…") <= _LARGEUR_TITRE:
+                fin = rang
+        reste = (reste[:fin] + "…") if fin > 0 else _tronquer_titre(reste)
     return (titre[:coupe], reste)
 
 
