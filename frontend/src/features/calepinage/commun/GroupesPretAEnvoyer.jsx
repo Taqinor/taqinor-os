@@ -9,7 +9,7 @@ import {
   cibleDuReglage, phraseDesBons, pointsServis, rangerControles, sansCleInterne, valeurAffichee,
 } from './PretAEnvoyer.helpers'
 import useExplications, { remplirPhrase } from './useExplications'
-import { LIBELLE_LECTURE_PRET } from './lecturePretAEnvoyer'
+import { LIBELLE_LECTURE_PRET, reessayerRelecture } from './lecturePretAEnvoyer'
 
 /* ACAL1193 — la présentation « par étape » de « Prêt à envoyer ? » (maquette `Documents.dc.html`,
    `PretAEnvoyer groupes`). Aucun état n'est calculé ici : chaque pastille, chaque phrase et chaque
@@ -71,6 +71,18 @@ function Anneau({ bons, total }) {
 
 /* T4-U4-007 — le calepinage de la liste, pour le « ? » du dossier électrique (qui relit ses motifs servis). */
 const CalepinageDeLaListe = createContext(null)
+
+/** Reprise de c29a438e8 — la relecture d'après l'enregistrement a échoué (`compte` = 'non_relu') : UN geste relit le
+    dossier (parcours et cartes montées) ; servie, la relecture efface l'état. Aucun nombre n'est dit en attendant. */
+export function BoutonRelireCompte({ calepinageId = null }) {
+  const deLaListe = useContext(CalepinageDeLaListe)
+  const id = calepinageId ?? deLaListe
+  if (id == null) return null
+  return (
+    <button type="button" className="cel-pret-regler" data-testid="cal-compte-reessayer"
+      onClick={() => reessayerRelecture(id)}>Réessayer la lecture</button>
+  )
+}
 const BLOQUE = new Set(['bloquant'])
 const A_COMPLETER = new Set(['non_verifiable', 'omis', 'sans_source'])
 const MAX_POINTS = 4
@@ -356,6 +368,7 @@ function ListeCourte({ controles, testIdCompte, onRegler, attente = false, avis 
               {compte ? LIBELLE_LECTURE_PRET[compte] : n > 0 ? `${n} point${n > 1 ? 's' : ''} à régler` : 'Prêt à envoyer'}
             </span>
           )}
+          {compte === 'non_relu' && <BoutonRelireCompte />}
         </div>
         {avis}
         {premiere && !avis && (
@@ -415,7 +428,8 @@ export default function GroupesPretAEnvoyer({ calepinageId = null, ...props }) {
 function Groupes({
   groupes, testIdCompte, pied, onRegler, court = false, controles = [], attente = false, avis = null, compte = null,
 }) {
-  // Lot 22 (compte-pose-vivante) — `compte` ('en_cours' | 'a_relire') : le compte lu date d'une autre pose ; aucun nombre.
+  // Lot 22 (compte-pose-vivante) — `compte` ('en_cours' | 'a_relire' | 'non_relu') : le compte lu date d'une autre pose ;
+  // aucun nombre ('non_relu' : la relecture a échoué, « Réessayer la lecture » est offert).
   if (court) return <ListeCourte controles={controles} testIdCompte={testIdCompte} onRegler={onRegler} attente={attente} avis={avis} compte={compte} />
   if ((attente || avis) && groupes.length === 0) return <AttenteGroupes avis={avis} attente={attente} pied={pied} />
   // H3 — les groupes qui portent un point bloquant puis à régler passent EN TÊTE (ordre des étapes
@@ -436,6 +450,7 @@ function Groupes({
             {compte ? LIBELLE_LECTURE_PRET[compte]
               : avecVerdict.length > 0 ? phraseDesBons(bons, avecVerdict.length) : 'Aucun contrôle publié pour l’instant.'}
           </span>
+          {compte === 'non_relu' && <BoutonRelireCompte />}
         </div>
         {!compte && (
           <div className="cdoc-pret-etat">

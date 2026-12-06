@@ -80,11 +80,18 @@ export function perimerLecturePret(calepinageId, rang) {
   if (calepinageId == null || !Number.isFinite(rang)) return
   const cle = String(calepinageId)
   perimes.set(cle, Math.max(perimes.get(cle) ?? 0, rang))
+  // Reprise de c29a438e8 — un parcours DEMANDÉ après l'enregistrement dont la relecture a échoué est servi : le dossier
+  // est relu, l'échec n'a plus lieu d'être dit (geste « Réessayer la lecture », fin d'un calcul, retour sur l'écran).
+  const attente = attentes.get(cle)
+  const echecEfface = Boolean(attente?.echec && rang >= attente.rang)
+  if (echecEfface) attentes.delete(cle)
   const avant = lectures.get(cle)
-  if (!avant) return
   const rangsAvant = rangs.get(cle) ?? {}
-  const gardees = Object.keys(avant).filter((e) => (rangsAvant[e] ?? 0) > rang)
-  if (gardees.length === Object.keys(avant).length) return
+  const gardees = Object.keys(avant ?? {}).filter((e) => (rangsAvant[e] ?? 0) > rang)
+  if (!avant || gardees.length === Object.keys(avant).length) {
+    if (echecEfface) notifier()
+    return
+  }
   completes.delete(cle)
   pointsLus.set(cle, (pointsLus.get(cle) ?? []).filter((p) => gardees.includes(p.etape)))
   rangs.set(cle, Object.fromEntries(gardees.map((e) => [e, rangsAvant[e]])))
@@ -97,11 +104,14 @@ export function perimerLecturePret(calepinageId, rang) {
    calepinage, lu par tous les lecteurs du compte (rail, carte « Prêt à envoyer ? ») :
    - `en_cours` : une pose vient d'être ENREGISTRÉE ; le parcours (`useParcours`, relu à chaque enregistrement) et les
      cartes montées (relecteurs inscrits) sont relus UNE fois, et tant qu'ils ne sont pas tous servis, aucun nombre ;
-   - `a_relire` : la pose à l'écran n'est pas celle du compte lu (`signalerPoseDifferente`, étape Électrique), ou la
-     relecture d'après l'enregistrement a échoué. Aucune requête n'est lancée par geste : seul l'enregistrement relit. */
+   - `a_relire` : la pose à l'écran n'est pas celle du compte lu (`signalerPoseDifferente`, étape Électrique) ;
+   - `non_relu` (reprise de c29a438e8) : la relecture d'après l'enregistrement a ÉCHOUÉ. L'écran le dit en clair et offre
+     « Réessayer la lecture » (`reessayerRelecture`) ; toute relecture du parcours servie ensuite efface l'état
+     (`perimerLecturePret`) — il ne reste plus collé jusqu'au prochain enregistrement. */
 const posesDifferentes = new Set()
 const attentes = new Map() // id → { rang, echec } : la relecture demandée par le DERNIER enregistrement
 const relecteurs = new Map() // id → Set de fonctions qui relisent une carte montée (rendent une promesse)
+const relances = new Map() // id → nombre de « Réessayer la lecture » (le parcours le lit et relit tout, une fois par geste)
 const notifier = () => abonnes.forEach((f) => f())
 
 /** La pose à l'écran diffère (ou non) de celle sur laquelle le compte a été lu. */
@@ -144,17 +154,36 @@ function etatDeLecture(cle) {
   if (!cle) return null
   const attente = attentes.get(cle)
   if (attente && !attente.echec) return 'en_cours'
-  return attente?.echec || posesDifferentes.has(cle) ? 'a_relire' : null
+  if (attente?.echec) return 'non_relu'
+  return posesDifferentes.has(cle) ? 'a_relire' : null
 }
 
-/** `null` (le compte lu est celui de la pose), `'en_cours'` (relecture d'après enregistrement) ou `'a_relire'`. */
+/** Un geste « Réessayer la lecture » : le parcours (`useParcours`) relit le dossier et les cartes montées, comme après un
+    enregistrement (« lecture en cours… », puis le compte, ou de nouveau « relecture impossible »). */
+export function reessayerRelecture(calepinageId) {
+  if (calepinageId == null) return
+  const cle = String(calepinageId)
+  relances.set(cle, (relances.get(cle) ?? 0) + 1)
+  notifier()
+}
+
+/** Le nombre de gestes « Réessayer la lecture » du calepinage (0 sans geste). */
+export function useRelanceRelecture(calepinageId) {
+  const cle = calepinageId == null ? null : String(calepinageId)
+  return useSyncExternalStore(abonner, () => (cle ? relances.get(cle) ?? 0 : 0), () => 0)
+}
+
+/** `null` (le compte lu est celui de la pose), `'en_cours'` (relecture d'après enregistrement), `'a_relire'` (pose changée
+    à l'écran) ou `'non_relu'` (la relecture a échoué). */
 export function useEtatLecturePret(calepinageId) {
   const cle = calepinageId == null ? null : String(calepinageId)
   return useSyncExternalStore(abonner, () => etatDeLecture(cle), () => null)
 }
 
 /** Les mots, SANS nombre, qui remplacent un compte périmé. */
-export const LIBELLE_LECTURE_PRET = { en_cours: 'lecture en cours…', a_relire: 'à relire' }
+export const LIBELLE_LECTURE_PRET = {
+  en_cours: 'lecture en cours…', a_relire: 'à relire', non_relu: 'relecture impossible',
+}
 
 /** R42 — vrai quand la lecture publiée du calepinage est PARTIELLE (au moins une étape lue, pas la liste complète). */
 export function useLecturePartielle(calepinageId) {

@@ -309,6 +309,63 @@ describe('PretAEnvoyer — ordre des listes (H3)', () => {
     expect(lecturesCarte()).toBe(2)
     expect(calepinageApi.calepinages.pretAEnvoyer.mock.calls.filter(([, p]) => !p)).toHaveLength(1)
   })
+
+  /* Reprise de c29a438e8 (critique lot 22) — le parcours relu après un enregistrement échouait UNE fois : « à relire »
+     restait collé au rail et à la carte jusqu'au prochain enregistrement, même après des relectures réussies. Désormais
+     l'échec se dit en clair (« relecture impossible ») avec « Réessayer la lecture » ; toute relecture réussie du
+     parcours (le geste, un calcul, un retour sur l'écran) efface l'état ; jamais un nombre tant qu'il dure. */
+  it('lot 22 — relecture échouée puis réussie : l’état s’efface ; l’échec se dit et se réessaie d’un geste', async () => {
+    const { useParcours } = await import('../atelier/parcoursGuide')
+    const { default: RailEtapes } = await import('../atelier/coque/RailEtapes')
+    const { etatPerime, COMPTE_NON_RELU } = await import('../electrique/etatVerdict')
+    calepinageApi.calepinages.pretAEnvoyer.mockImplementation((id, params) => Promise.resolve(servi(
+      [ligne(modeleARegler, 'chutes_tension'), ligne(modeleOk, 'tension_froid')]
+        .filter((c) => !params?.etape || ETAPE_DU_CODE[c.code] === params.etape))))
+    const parcoursServi = { data: {
+      etapes: [{ cle: 'toit', etat: 'fait' }, { cle: 'panneaux', etat: 'fait' }, { cle: 'electrique', etat: 'en_cours' }],
+      manque: [],
+    } }
+    calepinageApi.calepinages.parcours.mockResolvedValue(parcoursServi)
+    function Atelier({ enregistreLe, monte = true }) {
+      const parcours = useParcours(monte ? 114 : null, enregistreLe)
+      return monte && (
+        <MemoryRouter>
+          <RailEtapes calepinageId={114} etapeActive="electrique" parcours={parcours} onChoisir={() => {}}
+            avance={false} onAvance={() => {}} />
+          <PretAEnvoyer testIdCompte="compte" calepinageId={114} filtre="electrique" court />
+        </MemoryRouter>
+      )
+    }
+    const { rerender } = render(<Atelier enregistreLe={null} />)
+    await waitFor(() => expect(screen.getByTestId('compte')).toHaveTextContent('1 point à régler'))
+
+    // 1. Enregistrement, puis le parcours relu échoue (réseau) : l'échec est dit en clair, aucun nombre.
+    calepinageApi.calepinages.parcours.mockImplementationOnce(() => Promise.reject(new Error('Network Error')))
+    rerender(<Atelier enregistreLe="2026-12-06T11:00:00Z" />)
+    await waitFor(() => expect(screen.getByTestId('compte')).toHaveTextContent('relecture impossible'))
+    expect(screen.getByTestId('compte')).not.toHaveTextContent(/\d/)
+    expect(screen.getByTestId('cal-etape-electrique')).toHaveTextContent('relecture impossible')
+    expect(screen.getByTestId('cal-etape-electrique')).not.toHaveTextContent(/\d/)
+    expect(etatPerime({ etat: 'a_completer' }, 'non_relu')).toEqual(
+      { libelle: COMPTE_NON_RELU, ton: 'warning', lecture: 'non_relu' })
+    const appels = calepinageApi.calepinages.parcours.mock.calls.length
+
+    // 2. Un geste : « Réessayer la lecture » relit le parcours (et la carte) ; servi, l'état s'efface, le compte revient.
+    await userEvent.click(screen.getAllByRole('button', { name: /Réessayer la lecture/ })[0])
+    await waitFor(() => expect(calepinageApi.calepinages.parcours.mock.calls.length).toBe(appels + 1))
+    await waitFor(() => expect(screen.getByTestId('compte')).toHaveTextContent('1 point à régler'))
+    expect(screen.getByTestId('cal-etape-electrique')).not.toHaveTextContent('relecture impossible')
+    expect(screen.queryByRole('button', { name: /Réessayer la lecture/ })).toBeNull()
+
+    // 3. Nouvel échec, puis l'écran est quitté et rouvert : la relecture réussie de l'ouverture efface l'état.
+    calepinageApi.calepinages.parcours.mockImplementationOnce(() => Promise.reject(new Error('Network Error')))
+    rerender(<Atelier enregistreLe="2026-12-06T12:00:00Z" />)
+    await waitFor(() => expect(screen.getByTestId('compte')).toHaveTextContent('relecture impossible'))
+    rerender(<Atelier enregistreLe="2026-12-06T12:00:00Z" monte={false} />)
+    rerender(<Atelier enregistreLe="2026-12-06T12:00:00Z" />)
+    await waitFor(() => expect(screen.getByTestId('compte')).toHaveTextContent('1 point à régler'))
+    expect(screen.getByTestId('cal-etape-electrique')).not.toHaveTextContent('relecture impossible')
+  })
 })
 
 describe('PretAEnvoyer — lent n’est pas échoué (H3)', () => {
