@@ -32,7 +32,7 @@ describe('ACAL585 — châssis N × M', () => {
     expect(avec.winner.fitCount).toBeGreaterThan(0);
     expect(avec.winner.fitCount % 20).toBe(0);
     const pack = packConfig(rect(30, 12), LAT0, { family: 'south', tiltDeg: 15, module: MODULE, chassis: optionChassis(PAN) });
-    expect(noteChassis(pack, pack.portrait)).toBe(`${pack.portrait.count / 20} châssis de 2 × 10 posés`);
+    expect(noteChassis(pack, pack.portrait, pack.portrait.count)).toBe(`${pack.portrait.count / 20} châssis de 2 × 10 posés`); // ACAL1523 — le compte POSÉ
   });
 
   it('Est-Ouest ⇒ motif « poses au sud seulement », pavage inchangé', () => {
@@ -63,5 +63,18 @@ describe('ACAL585 — châssis N × M', () => {
     expect(validerChassis('2', '10', '', 's')).toMatchObject({ ok: false, champ: 'jeu' });
     expect(validerChassis('2', '10', '0,03', ' ')).toMatchObject({ ok: false, champ: 'source' });
     expect(validerChassis('2', '10', '0,03', 'notice')).toEqual({ ok: true, chassis: { rangs: 2, modulesParRang: 10, jeuEntreRangsM: 0.03, source: 'notice' } });
+  });
+});
+
+describe('ACAL1523 — la note châssis ne dit que ce qui est POSÉ, jamais la capacité du pan', () => {
+  const pack = packConfig(rect(30, 12), LAT0, { family: 'south', tiltDeg: 15, module: MODULE, chassis: optionChassis(PAN) });
+  const capacite = pack.portrait.count / 20;
+
+  it('8 modules posés sur un pan qui tient plusieurs châssis : aucun châssis complet, et la note le dit', () => {
+    expect(capacite).toBeGreaterThanOrEqual(2); // la grille tient au moins 2 châssis : l'ancienne note disait « 2+ châssis posés »
+    expect(noteChassis(pack, pack.portrait, 8)).toBe('8 modules posés : moins d’un châssis de 2 × 10 (20 modules)');
+    expect(noteChassis(pack, pack.portrait, 28)).toBe('1 châssis de 2 × 10 posé et un châssis entamé (8 modules sur 20)');
+    expect(noteChassis(pack, pack.portrait, 40)).toBe('2 châssis de 2 × 10 posés');
+    expect(noteChassis(pack, pack.portrait, 0)).toBe('Aucun module posé');
   });
 });
