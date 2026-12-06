@@ -192,7 +192,7 @@ export interface LayoutEditor {
    *  centre sur la lattice courante et rend la 3D avec CETTE occupation. Renvoie true si
    *  la disposition a été appliquée. CALX113 — en placement LIBRE, l'`angleDeg` enregistré
    *  de chaque panneau est reposé avec son centre (sans lui, une symétrie était perdue). */
-  hydrateLayout: (centers: readonly { cx: number; cy: number; angleDeg?: number }[], origin?: readonly [number, number], mode?: 'lattice' | 'free') => boolean;
+  hydrateLayout: (centers: readonly { cx: number; cy: number; angleDeg?: number }[], origin?: readonly [number, number], mode?: 'lattice' | 'free', nouveauDocument?: boolean) => boolean;
   /** CAL80 — tourne la sélection libre donnée (angle ABSOLU, °). Tout ou rien ; refusée
    *  SEULEMENT sur une contrainte DURE réelle (chevauchement, sortie de contour, obstacle). */
   freeRotateSelection: (angleDeg: number, members: readonly number[]) => boolean;
@@ -1161,6 +1161,11 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     if (layoutUndoBtn) layoutUndoBtn.disabled = !workshopHistory.canUndo();
     if (layoutRedoBtn) layoutRedoBtn.disabled = !workshopHistory.canRedo();
   }
+  /** ACAL1527 — vider l'historique de l'atelier éteint ↶ / ↷ dans le même geste (jamais un bouton allumé sur une pile vide). */
+  function viderHistoriqueAtelier() {
+    workshopHistory.clear();
+    syncUndoRedoButtons();
+  }
   ctx.pushWorkshopHistory = pushWorkshopHistory; // auto-enregistrement — cf. commentaire ci-dessus
 
   function layoutCap(): number {
@@ -1649,6 +1654,9 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     centers: readonly { cx: number; cy: number; angleDeg?: number; face?: 'E' | 'W' }[],
     origin?: readonly [number, number],
     mode?: 'lattice' | 'free',
+    // ACAL554 / ACAL1527 — vrai au chargement d'un AUTRE document seulement : activer un pan du même document
+    // (« Voir », report « Appliquer ces réglages à… ») ne vide plus l'historique de l'atelier, qui couvre tous les pans.
+    nouveauDocument = false,
   ): boolean {
     if (!centers.length || !ctx.layoutPlan) return false;
     ensureLayoutState();
@@ -1686,6 +1694,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
       ctx.layoutSel = null;
       setSelection([]);
       freeHistory.clear();
+      if (nouveauDocument) viderHistoriqueAtelier(); // ACAL1527
       hydrated = true;
       syncFreeInputs();
       renderCustomLayout();
@@ -1705,8 +1714,8 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     const placed = reposes.length;
     ctx.layoutSel = null;
     setSelection([]);
-    history.clear(); // une hydratation est un POINT DE DÉPART, pas une action annulable
-    workshopHistory.clear(); // CAL100 — idem pour l'historique généralisé
+    history.clear(); // une hydratation est un POINT DE DÉPART, pas une action annulable (occupation de CE pavage)
+    if (nouveauDocument) viderHistoriqueAtelier(); // CAL100, ACAL1527 — l'historique de l'atelier (tous les pans) ne se vide qu'à un autre document
     hydrated = true; // PV27 — entrer en mode disposition ne doit plus l'écraser
     renderCustomLayout();
     renderLayoutPanel();
@@ -1761,7 +1770,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
       if (!ctx.layoutState) ensureLayoutState();
       if (!hydrated) {
         history.clear(); // PV26 — historique propre pour une nouvelle session
-        workshopHistory.clear(); // CAL100 — idem pour l'historique généralisé
+        viderHistoriqueAtelier(); // CAL100 — idem pour l'historique généralisé ; ACAL1527 — ↶ s'éteint avec lui
       }
       setSelection([]);
       renderCustomLayout();

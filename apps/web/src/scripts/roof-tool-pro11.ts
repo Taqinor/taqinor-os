@@ -2127,7 +2127,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
         // PV30 — un dossier enregistré en PLACEMENT LIBRE (`geometry.mode === 'free'`)
         // se recharge VERBATIM : le re-snap sur la lattice détruirait précisément les
         // marges réduites à la main que ce dossier enregistrait.
-        if (posed?.panels?.length) layoutEditor.hydrateLayout(posed.panels, posed.origin, posed.mode === 'free' ? 'free' : 'lattice');
+        if (posed?.panels?.length) layoutEditor.hydrateLayout(posed.panels, posed.origin, posed.mode === 'free' ? 'free' : 'lattice', true); // ACAL1527 — document chargé : historique neuf
         return true;
       }
     }
