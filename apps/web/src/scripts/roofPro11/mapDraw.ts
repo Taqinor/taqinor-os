@@ -1591,7 +1591,9 @@ export function createMapDraw(ctx: Ctx, deps: MapDrawDeps): MapDraw {
     const target = { center, zoom: 19, pitch: 0 } as const;
     if (opts.reducedMotion) map.jumpTo(target);
     else map.flyTo({ ...target, essential: true });
-    setStatus(t.clickCornersToClose);
+    // R72 D5 — la consigne de tracé n'est vraie que sans toit : un toit déjà dessiné n'est pas redemandé.
+    const toitDessine = ctx.closed || ctx.vertices.length > 0 || (ctx.areas ?? []).some((a) => a.vertices.length >= 3);
+    setStatus(toitDessine ? 'Carte recentrée sur l’adresse — votre toit dessiné n’a pas bougé.' : t.clickCornersToClose);
   }
 
   /** Ferme la liste de suggestions et réinitialise l'état combobox/aria. */
