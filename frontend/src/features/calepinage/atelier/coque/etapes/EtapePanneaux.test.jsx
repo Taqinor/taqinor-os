@@ -416,6 +416,24 @@ describe('étape Panneaux — panneau de droite', () => {
     await waitFor(() => expect(max).toHaveTextContent('27 panneaux · 19,44 kWc'))
   })
 
+  // R82 O7 — la carte « Le plus de panneaux » n'est JAMAIS vide : son chiffre quand il est connu, sinon pourquoi il ne l'est pas.
+  it('R82 O7 — « Le plus de panneaux » sans chiffre connu dit pourquoi, en clair, jamais le titre seul', async () => {
+    monterConstructeur({ besoin: '12', note: 'Il reste de la place sur le toit, laissée libre.' }) // aucun `tiennent`
+    rendre()
+    const max = screen.getByTestId('cal-panneaux-option-max')
+    await waitFor(() => expect(max).toHaveTextContent('Le plus de panneaux'))
+    await waitFor(() => expect(max).toHaveTextContent('Ce chiffre se connaît dès que cette carte est choisie.'))
+    expect(max.querySelector('.cal-pan-option-ligne')).not.toBeNull()
+  })
+
+  it('R82 O7 — rien ne tient : la carte « Le plus de panneaux » le dit, sans « 0 panneaux »', async () => {
+    monterConstructeur({ besoin: '6', panneaux: '0 × 710 W', kwc: '0,00 kWc', cover: '0 %', tiennent: '0', note: '' })
+    rendre()
+    const max = screen.getByTestId('cal-panneaux-option-max')
+    await waitFor(() => expect(max).toHaveTextContent('Aucun panneau ne tient sur ce toit avec les réglages actuels.'))
+    expect(max).not.toHaveTextContent('0 panneau')
+  })
+
   // ACAL1749 (D5) — un contour où AUCUN panneau ne tient (document copié dont le tracé n'est pas sur la carte) : la carte
   // ne dit pas « 0 panneaux · 0,00 kWc » à côté des modules posés comptés en tête, elle dit ce qui ne va pas et où le corriger.
   it('rien ne tient sur le contour : la carte le dit en clair, jamais « 0 panneaux · 0,00 kWc »', async () => {
