@@ -960,9 +960,10 @@ def simuler_batterie(charge_horaire, production_horaire, *, strategie,
             plafond_injection_kw, plafond_injection_justification, pas)
     elif plafond_injection_kw not in (None, ''):
         raise StrategieInvalide(
-            'Le plafond d’injection pilote la stratégie « plafond_injection », '
-            f'pas « {strategie} » : il ne s’applique donc pas ici (le bloc '
-            'autoconsommation l’applique au point de livraison).',
+            'Le plafond d’injection ne se règle que pour la stratégie '
+            '« Plafond d’injection » : avec la stratégie choisie, il ne '
+            's’applique pas ici (le bloc autoconsommation l’applique au '
+            'point de livraison).',
             champ=CHAMP_PLAFOND)
     tranches = None
     motifs_tranche = []

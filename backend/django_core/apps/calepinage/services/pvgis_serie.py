@@ -708,8 +708,8 @@ class ClientPvgis:
         }
         if params['endyear'] < params['startyear']:
             raise EntreeInvalide(
-                "La fenêtre d'années est à l'envers : « annee_fin » "
-                f"({params['endyear']}) précède « annee_debut » "
+                "La fenêtre d'années est à l'envers : l'année de fin "
+                f"({params['endyear']}) précède l'année de début "
                 f"({params['startyear']}).", champ='annee_fin')
         return params
 

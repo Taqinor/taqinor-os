@@ -243,8 +243,9 @@ def courbe_vehicule(*, km_par_jour=None, kwh_par_100km=None,
 
     if mode not in MODES_RECHARGE_VEHICULE:
         raise ChargeInvalide(
-            f'Le mode de recharge « {mode} » est inconnu — les modes '
-            f'acceptés sont {", ".join(MODES_RECHARGE_VEHICULE)}.',
+            'Le mode de recharge du véhicule n’existe pas : choisissez la '
+            'recharge immédiate dans la fenêtre, ou la recharge placée sur '
+            'le surplus solaire.',
             champ='vehicule.mode')
 
     energie = km / 100.0 * conso
@@ -284,18 +285,18 @@ def courbe_vehicule(*, km_par_jour=None, kwh_par_100km=None,
     if mode == 'pv_optimise':
         if not production_horaire:
             raise ChargeInvalide(
-                'Le mode « pv_optimise » a besoin de '
-                '« vehicule.production_horaire » (la production PV de '
-                'chaque heure) : sans elle, aucun surplus ne peut être '
-                'identifié.', champ='vehicule.production_horaire')
+                'La recharge placée sur le surplus solaire a besoin de la '
+                'production solaire de chaque heure : sans elle, aucun '
+                'surplus ne peut être identifié.',
+                champ='vehicule.production_horaire')
         courbe, energie_reseau = _placer_sur_surplus(
             energie, heures, production_horaire, longueur=longueur,
             heure_de_depart=heure_de_depart)
         hypotheses.append(
-            "Mode « pv_optimise » : l'énergie est placée d'abord sur les "
-            'heures de surplus de production dans la fenêtre saisie ; le '
-            "reliquat non couvert par le surplus est publié en "
-            '« energie_reseau_kwh », jamais masqué.')
+            "Recharge placée sur le surplus solaire : l'énergie est placée "
+            'd’abord sur les heures de surplus de production dans la '
+            'fenêtre saisie ; le reliquat non couvert par le surplus est '
+            'publié comme énergie prise au réseau, jamais masqué.')
     else:
         courbe = _repartir(energie, heures, longueur=longueur,
                            heure_de_depart=heure_de_depart)
@@ -309,7 +310,7 @@ def courbe_vehicule(*, km_par_jour=None, kwh_par_100km=None,
                 'La puissance de la borne saisie ne laisse pas passer '
                 'toute l’énergie sur la fenêtre de recharge : la fenêtre '
                 'est trop courte pour cette borne — le reliquat est publié '
-                'en « energie_non_placee_kwh ».')
+                'comme énergie non placée.')
 
     return {
         'type': 'vehicule',
@@ -333,7 +334,7 @@ def _points_cop(cop_points):
     points = list(cop_points or [])
     if len(points) < 2:
         raise ChargeInvalide(
-            'Le COP par température (« pac.cop_points ») demande au moins '
+            'Le COP par température de la pompe à chaleur demande au moins '
             f'deux points SAISIS (reçu : {len(points)}) — un seul point ne '
             "permet aucune interpolation, et PV*SOL cite typiquement quatre "
             'points (A2/W35, A-7/W35, A7/W35, A10/W35).',
@@ -342,10 +343,10 @@ def _points_cop(cop_points):
     for rang, point in enumerate(points):
         t_ext = _nombre_signe(
             (point or {}).get('t_ext_c'), champ=f'pac.cop_points[{rang}].t_ext_c',
-            libelle=f'La température du point {rang} de « cop_points »')
+            libelle=f'La température du point n°{rang + 1} du COP par température')
         cop_point = _obligatoire(
             (point or {}).get('cop'), champ=f'pac.cop_points[{rang}].cop',
-            libelle=f'Le COP du point {rang} de « cop_points »')
+            libelle=f'Le COP du point n°{rang + 1} du COP par température')
         lus.append({'t_ext_c': t_ext, 'cop': cop_point})
     return sorted(lus, key=lambda point: point['t_ext_c'])
 
@@ -424,15 +425,14 @@ def courbe_pac(*, puissance_kw=None, cop=None, cop_points=None,
         points = _points_cop(cop_points)
         if not temperature_horaire:
             raise ChargeInvalide(
-                'Le COP par température (« pac.cop_points ») a besoin de '
-                '« pac.temperature_horaire » (une température par heure de '
-                'la courbe) : sans elle, aucune interpolation ne sait à '
-                'quelle température se placer.',
+                'Le COP par température a besoin de la température '
+                'extérieure de chaque heure de la courbe : sans elle, aucune '
+                'interpolation ne sait à quelle température se placer.',
                 champ='pac.temperature_horaire')
         temperatures = list(temperature_horaire)
         if len(temperatures) != longueur:
             raise ChargeInvalide(
-                f'« pac.temperature_horaire » compte {len(temperatures)} '
+                f'La température extérieure horaire compte {len(temperatures)} '
                 f'valeur(s) au lieu de {longueur} (la longueur de la '
                 'courbe) : une température par heure est requise, aucune '
                 'ne peut être devinée.', champ='pac.temperature_horaire')
@@ -452,7 +452,7 @@ def courbe_pac(*, puissance_kw=None, cop=None, cop_points=None,
         if hors_plage:
             hypotheses.append(
                 "Au moins une heure active porte une température hors de "
-                "la plage des points « cop_points » saisis : le point "
+                "la plage des points de COP saisis : le point "
                 'extrême le plus proche a été employé, AUCUNE '
                 'extrapolation.')
         energie = sum(courbe)
@@ -606,8 +606,8 @@ def ajouter_charges(courbe_de_base, charges):
     hypotheses = []
     if clef_absente:
         hypotheses.append(
-            "Au moins une charge n'a pas de « cle_tarifaire » saisie : elle "
-            "est comptée au tarif du foyer (clé « foyer »), jamais un "
+            "Au moins une charge n'a pas de tarif saisi : elle "
+            "est comptée au tarif du foyer, jamais un "
             'second tarif supposé.')
 
     return {
