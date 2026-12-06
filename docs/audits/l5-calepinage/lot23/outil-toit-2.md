@@ -25,3 +25,11 @@ Branche `lot23/outil-toit-2`. Instruit par lecture du code et par tests unitaire
 - Modèle du rendu (texture 0,05, éclairage 1, ACES de Three.js) : avant, 72,5 % → (214,207,173) et 80,3 % → (214,203,157), presque le même crème, pour une légende à (243,210,104) et (244,195,78) ; après, (212,194,114) et (213,185,86).
 - Correction : `srgbVersLineaire` par canal avant le gain (même canal pour la teinte par chaîne : la couleur servie est rendue telle quelle). Gain et teintes de surlignage (`TINT_*`) inchangés.
 - Non vérifié : le rendu réel à l'écran (aucun navigateur depuis ce poste) ; « un pas » n'est pas défini dans le code lu — le test prend l'écart du constat (72,5 % / 80,3 %).
+
+## ACAL1552 — « Remplir » donne 42 alors que la clause attend 60 : texte de la tâche à amender
+
+- Le moteur ne s'arrête pas trop tôt : `optimum.calculer` (DP exact au pas de 1 cm) a été rejoué localement sur un rectangle 20 × 12 m, module 2,384 × 1,303 m portrait à 5°, aucun obstacle (`core/calepinage`, sans Django, script hors dépôt).
+- L'atelier ne lui envoie que les retraits saisis et une allée fixe (`entreeMoteur.ts:431,495`) ; sans allée saisie, `politique_par_defaut` (`politique_pas.py:363-365`) pose `AlleeFixe(0,60 m)` entre rangées, là où les 4 rangées de 60 sont à un pas de 2,79 m (vide ≈ 0,41 m, ombre de solstice + marge).
+- Calcul : une rangée fait 2,384 × cos 5° = 2,375 m de profondeur ; 4 rangées + 3 allées de 0,60 = 11,30 m, qui ne tiennent dans 12 m que si le retrait d'extrémité est ≤ 0,35 m (au pas de 1 cm : ≤ 0,34). En long, 15 modules = 19,545 m exigent un retrait latéral ≤ 0,23 m ; au-delà, 14 par rangée.
+- Rejeu : retraits 0,35 ou 0,50 et allée 0,60 ⇒ 42 (3 × 14, prouvé) ; retraits 0,35 et allée 0,41 ⇒ 56 ; retraits 0,30-0,34 ⇒ 56 ; retraits 0 ou 0,20 ⇒ 60. Donc 42 est le vrai maximum des contraintes reçues (retraits ≥ 0,35 m, allée 0,60 m) ; 60 suppose le vide anti-ombre de l'atelier et un retrait latéral ≤ 0,23 m.
+- Rien n'est corrigé : faire recevoir au moteur le vide anti-ombre de l'atelier sur toit plat est une décision produit (ACAL257 a choisi l'allée fixe). Non lu : les retraits réels du calepinage 645 (aucune donnée de la trace dans le dépôt).
