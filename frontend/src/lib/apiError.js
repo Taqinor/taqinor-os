@@ -79,7 +79,7 @@ export function getApiError(error, fallback = 'Une erreur est survenue.') {
     if (fieldErrors) {
       // AERR52 — le message NOMME le champ (« Nom : Ce champ est requis »).
       const firstKey = Object.keys(fieldErrors)[0]
-      return { message: `${libelleChamp(firstKey)} : ${fieldErrors[firstKey]}`, fieldErrors }
+      return { message: messageDeChamp(firstKey, fieldErrors[firstKey]), fieldErrors }
     }
   }
 
@@ -89,10 +89,30 @@ export function getApiError(error, fallback = 'Une erreur est survenue.') {
   return { message: fallback }
 }
 
+// Libellés d'ÉCRAN des champs de texte libre du raccordement (mêmes mots que
+// `electrique/Raccordement.helpers.js::CHAMPS` et que le refus serveur, qui commence par eux) :
+// sans cette table la clé serait humanisée (« Dispositif limitation injection »).
+const LIBELLES_ECRAN = {
+  source_limite: 'La source de la limite',
+  source_cos_phi: 'La source du cos φ',
+  plafond_injection_justification: 'La justification du plafond',
+  plafond_soutirage_justification: 'La justification du soutirage',
+  dispositif_limitation_injection: 'Le dispositif qui limite l’injection',
+}
+
 // Libellé de la carte, sinon la clé lisible (« date_echeance » → « Date echeance »).
 function libelleChamp(cle) {
+  if (Object.hasOwn(LIBELLES_ECRAN, cle)) return LIBELLES_ECRAN[cle]
   const connu = Object.hasOwn(fieldLabels, cle) ? fieldLabels[cle]?.label : null
   return connu || (cle.charAt(0).toUpperCase() + cle.slice(1)).replace(/_/g, ' ')
+}
+
+// « Champ : message » — sauf quand le serveur a déjà écrit la phrase en nommant le champ
+// comme l'écran (« Le dispositif qui limite l’injection doit être un texte… ») : on la rend telle quelle.
+function messageDeChamp(cle, message) {
+  const libelle = libelleChamp(cle)
+  const nommeDeja = Object.hasOwn(LIBELLES_ECRAN, cle) && String(message).startsWith(libelle)
+  return nommeDeja ? String(message) : `${libelle} : ${message}`
 }
 
 /** ACNC52 — texte UNIQUE d'une écriture (POST/PUT/PATCH/DELETE) dont la réponse a expiré. */
