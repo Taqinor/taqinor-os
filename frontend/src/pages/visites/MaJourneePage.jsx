@@ -448,7 +448,7 @@ export default function MaJourneePage() {
   }
 
   return (
-    <div className="page max-w-[720px] text-foreground">
+    <div className="page visite-terrain max-w-[720px] text-foreground">
       <PageHeader
         title="Ma journée"
         subtitle={journee?.date ? `Visites du ${jourEnFrancais(journee.date)}` : 'Vos visites terrain'}

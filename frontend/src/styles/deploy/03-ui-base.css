@@ -393,3 +393,22 @@
    qui créait la bande morte 721-767px (recon 04 §5) : le seul breakpoint qui
    reste dans la fenêtre lead est 768 (.lw-* + ResponsiveDialog). */
 
+/* Finale L5 visites (K7) — écrans terrain (Ma journée, visite guidée, calage) au
+   doigt : toute cible fait au moins 48 px, l'enregistrement d'un formulaire 56 px,
+   et le sous-titre prend la taille du texte courant (4 tailles par écran). */
+.visite-terrain .pageheader-subtitle { font-size: 0.875rem; }
+@media (pointer: coarse), (max-width: 768px) {
+  .visite-terrain :is(button, select, textarea, [role="button"], summary,
+    input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"])) {
+    min-height: 48px;
+  }
+  .visite-terrain :is(button, [role="button"], a[href]) { min-width: 48px; }
+  .visite-terrain a[href] { min-height: 48px; }
+  .visite-terrain a[href]:not([class*="flex"]):not([class*="block"]):not([class*="grid"]) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .visite-terrain label:has(> input[type="checkbox"], > input[type="radio"]) { min-height: 48px; }
+  .visite-terrain button[type="submit"] { min-height: 56px; }
+}

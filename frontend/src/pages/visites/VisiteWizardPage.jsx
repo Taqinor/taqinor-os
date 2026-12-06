@@ -648,7 +648,7 @@ function VisiteWizard() {
   const lienRapide = 'inline-flex min-h-12 flex-1 items-center justify-center gap-1.5 rounded-md border border-border px-3 text-sm font-medium text-foreground'
 
   return (
-    <div className="page max-w-[820px] pb-28 max-[768px]:pb-[calc(var(--tabbar-h,53px)+8rem)]">
+    <div className="page visite-terrain max-w-[820px] pb-28 max-[768px]:pb-[calc(var(--tabbar-h,53px)+8rem)]">
       <PageHeader
         title={nomClient || titre}
         subtitle={sousTitre}
@@ -784,7 +784,7 @@ function VisiteWizard() {
                     </dd>
                   </div>
                   <Button
-                    type="button" variant="link" className="min-h-12 shrink-0"
+                    type="button" variant="link" className="min-h-12 shrink-0 text-foreground underline"
                     aria-label={`Modifier — ${c.libelle}`}
                     onClick={() => modifier(`categorie:${c.categorie}`)}
                   >
@@ -803,7 +803,7 @@ function VisiteWizard() {
                 </dd>
               </div>
               <Button
-                type="button" variant="link" className="min-h-12 shrink-0"
+                type="button" variant="link" className="min-h-12 shrink-0 text-foreground underline"
                 aria-label="Modifier — Qualification client"
                 onClick={() => modifier('visite-qualification-ancre')}
               >
@@ -828,7 +828,7 @@ function VisiteWizard() {
                 )}
               </div>
               <Button
-                type="button" variant="link" className="min-h-12 shrink-0"
+                type="button" variant="link" className="min-h-12 shrink-0 text-foreground underline"
                 aria-label="Modifier — Retour terrain"
                 onClick={() => modifier('visite-retour-terrain')}
               >
