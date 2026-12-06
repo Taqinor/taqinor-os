@@ -73,7 +73,8 @@ REFUS_CONCEPTION_ABSENTE = ("Conception du lead pas encore calculée par le mote
                             "entrée de la fiche (facture, ville, taille souhaitée…) est enregistrée.")
 #: Relecture E5 B1 — aucune version rangée, son premier calcul est en file : l'atelier attend et relit.
 CODE_CONCEPTION_EN_COURS = 'conception_en_cours'
-REFUS_CONCEPTION_EN_COURS = ("Conception du lead en cours de calcul : elle s'affichera dans quelques secondes.")
+#: Lot 22 (R51) — aucun délai chiffré : la conception peut prendre des minutes derrière la file.
+REFUS_CONCEPTION_EN_COURS = "Calcul de la conception du lead en cours."
 #: Refus gardé tel quel (ACAL194) : le champ d'un lead agricole découle de sa pompe, pas d'une facture.
 REFUS_AGRICOLE = "Lead agricole : le pompage se chiffre depuis l'écran devis agricole."
 

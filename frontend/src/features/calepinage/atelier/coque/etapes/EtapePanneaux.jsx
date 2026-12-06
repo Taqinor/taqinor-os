@@ -370,7 +370,7 @@ function CombienDePanneaux({ etat, servi, lectureSeule, g, builderApi = null }) 
           {servi.facture.calculAbandonne
             ? 'La conception du lead n’est toujours pas calculée. Modifiez un champ de la fiche du lead (facture, ville…) '
               + 'pour relancer le calcul, puis cliquez sur « Actualiser ».'
-            : 'La conception du lead est en cours de calcul : la taille s’affichera ici dans quelques secondes.'}
+            : 'Calcul en cours — cette page se met à jour toute seule.'}
           {' '}
           <button type="button" className="cal-pan-lien" onClick={servi.facture.actualiser}
             data-testid="cal-panneaux-actualiser-conception">Actualiser</button>
