@@ -86,7 +86,12 @@ const DIST_INDEX = join(FRONTEND_ROOT, 'dist', 'index.html')
 //: D-ACAL-209 — décision du fondateur du 06/12/2026 : plafond REGELÉ à 202 Ko (mesure CI du lot 21 = 201,70 Ko :
 //: panneauxAtelier 172,47 + SchemaUnifilairePanel 10,97 + Bibliotheque 7,21 + CalepinageList 6,16
 //: + CalepinageNouveau 4,50 + BadgePerime 0,39) ; palier entier au-dessus = 202 ; nouveau cliquet, ne peut que baisser.
-const MODULE_BUDGET_KB = 202
+//: D-ACAL-240 — décision du fondateur du 06/12/2026 (« relève le plafond et avance ») : plafond REGELÉ à 203 Ko
+//: (mesure du lot 22 sur un vrai `vite build`, tête ecc7794e5 = 202,33 Ko : panneauxAtelier 173,10
+//: + SchemaUnifilairePanel 10,96 + Bibliotheque 7,20 + CalepinageList 6,16 + CalepinageNouveau 4,51 + BadgePerime 0,39) ;
+//: palier entier au-dessus = 203 ; nouveau cliquet, ne peut que baisser. L'allègement (décodeurs de refus en double)
+//: reste une tâche à part.
+const MODULE_BUDGET_KB = 203
 
 //: Les composants du module RÉELLEMENT lazy-chargés par `module.config.jsx`
 //: (préfixe de chunk = nom du fichier source, convention Vite/Rollup par

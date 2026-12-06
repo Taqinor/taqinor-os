@@ -7409,6 +7409,17 @@ decisions:
     date: "2026-12-06"
     source: "fondateur, question interactive du 06/12/2026, troisième séance (lot22/reponses-fondateur-0612-c.md, réponse n° 3). Décision d'ORGANISATION, sous condition : l'essai de dix minutes du cloud (tests avec une base). Doctrine portée dans .claude/skills/go-deep/L4.md « Token economy » et docs/claude-memory/agents-legers-economie-tokens.md"
     taches: []
+  - id: D-ACAL-240
+    question: "Le lot 22 dépasse le plafond gelé du poids du module calepinage (202,33 Ko mesurés sur un vrai build pour 202) : alléger d'abord ou relever le plafond ?"
+    options:
+      - cle: regeler_a_203
+        texte: "REGELER le plafond du module à 203 Ko (palier entier au-dessus du poids mesuré), même règle que D-ACAL-171, D-ACAL-177 et D-ACAL-209 ; l'allègement du module reste une tâche à part"
+      - cle: alleger_d_abord
+        texte: "Alléger le module d'abord (décodeurs de refus en double), sans toucher au plafond"
+    reponse: regeler_a_203
+    date: "2026-12-06"
+    source: "fondateur, 06/12/2026, mot pour mot : « releve le plafond et avance » (réponse à l'annonce de la lane d'allègement, arrêtée) ; mesure du lot 22 sur vite build, tête ecc7794e5 : 202,33 Ko (panneauxAtelier 173,10 + SchemaUnifilairePanel 10,96 + Bibliotheque 7,20 + CalepinageList 6,16 + CalepinageNouveau 4,51 + BadgePerime 0,39) ; MODULE_BUDGET_KB passe de 202 à 203, le cliquet ne remonte plus ensuite ; le palier 203 est le choix de l'orchestrateur (le fondateur n'a pas donné de nombre)"
+    taches: [ACAL1352]
   - id: D-APOD-1
     question: "Le passe-outre du Directeur reconnaît le Directeur au droit « Voir le journal », que tout Administrateur peut octroyer à n'importe quel rôle : qui est Directeur ?"
     options:
