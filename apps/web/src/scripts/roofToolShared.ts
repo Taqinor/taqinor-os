@@ -15,10 +15,12 @@ export const fmt = (n: number) => new Intl.NumberFormat('fr-FR').format(n);
  * (`lf-area`) du formulaire, par LA décision de l'écran (`surfaceToitRefusee`) : une surface refusée n'est jamais
  * écrite (le formulaire l'enverrait au lead) ; le champ est vidé et dit pourquoi (invite + infobulle). Une surface
  * acceptée rend au champ son invite d'origine.
+ * Lot 22 (reprise restes) — le refus juge l'aire TRACÉE (`surfaceTraceeM2`, projetée au sol : celle que l'écran
+ * annonce pendant le tracé), jamais la surface inclinée écrite au champ ; sans elle, `surfaceM2` est l'aire tracée.
  */
-export function ecrireSurfaceDuToit(champ: HTMLInputElement, surfaceM2: number): void {
+export function ecrireSurfaceDuToit(champ: HTMLInputElement, surfaceM2: number, surfaceTraceeM2: number = surfaceM2): void {
   if (champ.dataset.inviteOrigine === undefined) champ.dataset.inviteOrigine = champ.placeholder;
-  if (surfaceToitRefusee(surfaceM2)) {
+  if (surfaceToitRefusee(surfaceTraceeM2)) {
     champ.value = '';
     champ.placeholder = INVITE_CHAMP_SURFACE_REFUSEE;
     champ.title = MOTIF_SURFACE_REFUSEE.charAt(0).toUpperCase() + MOTIF_SURFACE_REFUSEE.slice(1) + '.';

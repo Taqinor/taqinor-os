@@ -107,7 +107,23 @@ class RatioPublieTest(SimpleTestCase):
         texte = '\n'.join(messages)
         self.assertIn('1,35', texte)
         self.assertIn(SOURCE_BORNE_SOCIETE, texte)
-        self.assertIn("seuil d'alerte", texte)
+        # Lot 22 (reprise restes, verdicts-R66p) — 1,70 dépasse la borne ET le seuil d'alerte : UN fait,
+        # UN avertissement, celui de la borne (il cite la règle qui juge, sa référence et sa conséquence) ;
+        # le seuil d'alerte reste publié au bloc (``seuil_alerte``).
+        self.assertEqual(len(messages), 1, messages)
+        self.assertNotIn("seuil d'alerte", texte)
+        self.assertEqual(bloc['seuil_alerte'], 1.5)
+
+    def test_au_dessus_du_seul_seuil_d_alerte_l_avertissement_d_alerte_reste(self):
+        # Lot 22 (reprise restes) — sans avertissement de borne pour ce ratio, l'alerte reste dite.
+        # 24 × 710 Wc = 17,04 kWc sur 10 kW → 1,70 : borne 2,0 respectée, alerte 1,5 dépassée.
+        bloc, messages = _bloc_ratio_dc_ac(
+            _conception(24, 10.0),
+            parametres_societe={'ratio_dc_ac_max': 2.0, 'ratio_dc_ac_alerte': 1.5})
+
+        self.assertTrue(bloc['dans_bornes'])
+        self.assertEqual(len(messages), 1, messages)
+        self.assertIn("seuil d'alerte", messages[0])
 
     def test_la_borne_societe_change_le_verdict_et_le_dit(self):
         bloc, messages = _bloc_ratio_dc_ac(
@@ -151,6 +167,9 @@ class UnSeulVerdictTest(SimpleTestCase):
         self.assertIn('4,26 pour 1,35 au plus (règle du devis)', verdict['detail'])
         self.assertEqual(controle['valeur_texte'], verdict['detail'])
         self.assertIn('1,35', '\n'.join(messages))
+        # Lot 22 (reprise restes, verdicts-R66p) — 4,26 dépasse 1,35 et le seuil d'alerte : une phrase, pas deux.
+        self.assertEqual([m for m in messages if 'ratio DC/AC' in m], list(messages))
+        self.assertEqual(len(messages), 1, messages)
         bloc, messages, verdict, controle = self._trois(_conception(10, 10.0))  # 0,71
         self.assertIs(verdict['conforme'], True)
         self.assertEqual(controle['etat'], 'ok')

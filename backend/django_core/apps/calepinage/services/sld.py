@@ -593,15 +593,29 @@ MOTIF_SCHEMA_MICRO_SEUL = (
 #: le refus du DXF / PDF la rend seule, champ ``schema`` (jamais lu dans le
 #: « : »), et le rapport d'étude imprime sa propre phrase, sans consigne
 #: d'écran (``rapport.electrique.motif_du_schema``).
-MOTIF_SCHEMA_SANS_PANNEAU = (
-    "Aucun panneau n'est posé : posez les panneaux à l'étape Panneaux, le "
-    "schéma se dessinera ensuite.")
-
-#: R64 D3 — le filet : des panneaux posés, mais aucune chaîne calculée.
-MOTIF_SCHEMA_SANS_CHAINE = (
-    "les chaînes de ce calepinage ne sont pas calculées, le schéma unifilaire "
-    "n'a donc rien à dessiner — ouvrez l'étape Électrique pour voir ce qui "
-    "manque.")
+#:
+#: Lot 22 (reprise restes) — chaque cause d'un schéma non dessiné a DEUX
+#: rédactions tirées de cette seule table : ``ecran`` (servie par l'API, lue
+#: par l'atelier, avec la consigne du geste) et ``document`` (rapport d'étude,
+#: son PDF, pièce du dossier réglementaire : un constat, sans consigne
+#: d'écran). ``sans_chaine`` est le filet : des panneaux posés, mais aucune
+#: chaîne calculée.
+MOTIFS_SCHEMA_SANS_DESSIN = {
+    'sans_panneau': {
+        'ecran': ("Aucun panneau n'est posé : posez les panneaux à l'étape "
+                  "Panneaux, le schéma se dessinera ensuite."),
+        'document': "Schéma unifilaire non établi : aucun panneau n'est posé.",
+    },
+    'sans_chaine': {
+        'ecran': ("les chaînes de ce calepinage ne sont pas calculées, le "
+                  "schéma unifilaire n'a donc rien à dessiner — ouvrez "
+                  "l'étape Électrique pour voir ce qui manque."),
+        'document': ("Schéma unifilaire non établi : les chaînes ne sont pas "
+                     "encore calculées."),
+    },
+}
+MOTIF_SCHEMA_SANS_PANNEAU = MOTIFS_SCHEMA_SANS_DESSIN['sans_panneau']['ecran']
+MOTIF_SCHEMA_SANS_CHAINE = MOTIFS_SCHEMA_SANS_DESSIN['sans_chaine']['ecran']
 
 
 def motif_sans_dessin(conception):

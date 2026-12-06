@@ -132,6 +132,24 @@ describe('lot 22 — une surface refusée n’est jamais écrite dans le champ �
     expect(champ().placeholder).toBe('ex. 80');
     expect(champ().hasAttribute('title')).toBe(false);
   });
+
+  // Lot 22 (reprise restes) — UNE règle : le refus juge l'aire TRACÉE (projetée au sol, celle que dit « Surface : »
+  // pendant le tracé, `roofAreaLabel`), jamais la surface inclinée écrite au champ. ~300 m × 300 m = ~9 ha tracés,
+  // toit en pente de 30° : la surface inclinée (~10,4 ha) est écrite, pas refusée.
+  it('toit en pente : un tracé sous 10 ha n’est pas refusé même si sa surface inclinée les dépasse', () => {
+    setupForm();
+    champ().placeholder = 'ex. 80';
+    const ctx = { ...(makeCtx() as object), roofType: 'pitched', pitchDeg: 30,
+      vertices: [[-7.5, 33.5], [-7.496768, 33.5], [-7.496768, 33.502705], [-7.5, 33.502705]] } as unknown as PrefillCtx;
+    const prefill = createPrefill(ctx);
+    const trace = prefill.geodesicArea();
+    expect(trace).toBeGreaterThan(85_000);
+    expect(trace).toBeLessThan(100_000);
+    prefill.prefillLead(card() as never);
+    expect(Number(val('lf-area'))).toBe(Math.round(trace / Math.cos(Math.PI / 6)));
+    expect(Number(val('lf-area'))).toBeGreaterThan(100_000);
+    expect(champ().placeholder).toBe('ex. 80');
+  });
 });
 
 describe('W110 — garde-fou : la preview ne POSTe JAMAIS un lead', () => {

@@ -164,8 +164,9 @@ export function createPrefill(ctx: Ctx): Prefill {
         if (Number.isFinite(cosPitch) && cosPitch > 0) surface = projected / cosPitch;
       }
       // Lot 22 (reprise c62ee427c) — LA décision de l'écran (`surfaceToitRefusee`) : une surface refusée n'est pas
-      // écrite (le formulaire l'enverrait au lead) ; le champ reste vide et dit pourquoi.
-      ecrireSurfaceDuToit(area, surface);
+      // écrite (le formulaire l'enverrait au lead) ; le champ reste vide et dit pourquoi. Le refus juge l'aire TRACÉE
+      // (projetée, celle que « Surface : » annonce pendant le tracé), comme `roofAreaLabel` : une seule règle.
+      ecrireSurfaceDuToit(area, surface, projected);
     }
     if (orient) orient.value = leadOrientationId(); // W85 : face réelle de la config gagnante
     if (kwc) kwc.value = String(Math.round(d.kwc * 100) / 100);
