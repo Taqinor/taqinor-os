@@ -1222,6 +1222,21 @@ MOTIF_PAN_SANS_SERIE = (
     'part supposée ne se distingue plus, ensuite, d\'une part mesurée.')
 
 
+def _motif_quantile(masque, quantiles, cle):
+    """Pourquoi le quantile ``cle`` n'est pas publié — jamais une chaîne vide.
+
+    Le motif de complétude (``masque``) prime : le socle de pertes manque. Sans
+    lui, un quantile ``None`` vient de ``bankable`` (production nulle, σ sans
+    composante sourcée) dont le ``commentaire`` dit quoi renseigner : il part
+    avec la valeur. Un quantile publié garde ``''``.
+    """
+    if masque:
+        return masque
+    if quantiles.get(cle) is None:
+        return quantiles.get('commentaire') or ''
+    return ''
+
+
 def _bloc_production(resultat, serie, contexte, cascade, decision,
                      orientations=None):
     """``resultat['production']`` — mensuel, par pan, annuel et total.
@@ -1364,9 +1379,9 @@ def _bloc_production(resultat, serie, contexte, cascade, decision,
         'socle_manquant': completude['socle_manquant'],
         'mention': completude['mention'],
         'performance_ratio_motif': masque,
-        'p75_kwh_motif': masque,
-        'p90_kwh_motif': masque,
-        'p95_kwh_motif': masque,
+        'p75_kwh_motif': _motif_quantile(masque, quantiles, 'p75_kwh'),
+        'p90_kwh_motif': _motif_quantile(masque, quantiles, 'p90_kwh'),
+        'p95_kwh_motif': _motif_quantile(masque, quantiles, 'p95_kwh'),
         'specific_yield_kwh_kwc': rendement,
         'annual_variability': quantiles['annual_variability'],
         'annual_variability_source': quantiles['sigma_source'],
