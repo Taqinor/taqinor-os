@@ -7,7 +7,8 @@ import { areteAuPoint, createEdgesUi, EDGE_PICK_TOL_M, type EdgeMapLike } from '
 import { EDGE_COLOR_BY_TYPE, EDGE_TYPE_LABELS, fusionnerAretesSaisies, type SerializedEdge } from './edges';
 import { deserializeLayout, serializeLayout } from './prefill';
 import { supplementsParArete } from '../../lib/roofSetbackEdge';
-import { poserRetraitsSurPanActif } from './retraitsSociete';
+import { poserRetraitsSurPanActif, poserRetraitsSurPansDecoupes } from './retraitsSociete';
+import { monterFormesToit } from './formesToit';
 import { type Ctx } from './context';
 import { panDeTest, ctxDeBase, ptM, TRIANGLE_SUD, TRIANGLE_EST, DIAGONALE_SUD } from './harnaisAtelier';
 import { type AreaRecord } from './types';
@@ -188,6 +189,21 @@ describe('CALX94 — la correction voyage par le document', () => {
     expect(edges[0]).toEqual({ index: 0, type: 'faitage', manuel: true });
   });
 
+  // lot22 (R83 O5) — le panneau lisait l'enregistrement figé du pan (toit « plat » d'avant la saisie) : « Rive (déduit du tracé) »
+  // sur un pan que la sérialisation écrit égout / inconnue. Le pan ACTIF se lit sur le `ctx` vivant, comme `serializeLayout`.
+  it('le pan actif est déduit sur l’état VIVANT : le type affiché est celui que « Enregistrer » écrit', () => {
+    const areas = [zone('z1', polyM(CARRE), { roofType: 'flat', facingAzimuthDeg: 90, pitchDeg: 10 })];
+    const ctx = makeCtx(areas);
+    Object.assign(ctx as unknown as Record<string, unknown>, { roofType: 'pitched', facingAzimuthDeg: 180, pitchDeg: 30 });
+    const ui = createEdgesUi(ctx, { anchor: hote() });
+    const ecrits = serializeLayout(ctx).zones[0].edges!.map((e) => e.type);
+    expect(ecrits).toEqual(['egout', 'inconnue', 'inconnue', 'inconnue']);
+    expect([0, 1, 2, 3].map((i) => ui.typeArete(i))).toEqual(ecrits);
+    ui.selectEdge(1);
+    expect(document.body.textContent).toContain('Arête nº2 — Inconnue (déduit du tracé).');
+    expect(document.body.textContent).not.toContain('Rive (déduit du tracé)');
+  });
+
   it('la couleur 3D du segment suit le type RETENU (corrigé compris)', () => {
     const { ctx } = ctxCarrePentu();
     const ui = createEdgesUi(ctx, { anchor: hote() });
@@ -335,6 +351,58 @@ describe('ACAL562 — retyper à la main une arête déduite « inconnue » (ce 
     expect(retraits(doc)).toEqual({ 0: 0.4 });
     expect(supplementsParArete(rouvert, 0)).toEqual(supplementsParArete(areas[0].edges, 0));
     expect(reenregistre).toEqual(doc);
+  });
+
+  /** ACAL1504 — le geste de R68 : puce « Forme » choisie AVANT « Créer le toit », puis fermeture du contour. La fermeture
+   *  pose la table sur le pan, puis la forme en attente le REMPLACE par des pans neufs (`decouperContour`) ; le remplacement
+   *  est celui de `roof-tool-pro11.ts` (`formesToit.appliquer` : splice, puis pose de la table sur les pans découpés). */
+  function formeAvantCreerLeToit(forme: 'flat' | 'gable', table: unknown) {
+    const contour = polyM([[-1.5, -0.75], [1.5, -0.75], [1.5, 0.75], [-1.5, 0.75]]); // 3 × 1,5 m
+    const areas = [zone('area-1', contour, { roofType: 'flat', pitchDeg: 0, facingAzimuthDeg: 180 })];
+    const ctx = makeCtx(areas);
+    (ctx as unknown as { opts: unknown }).opts = { reglagesAtelier: { degagements: table } };
+    let ferme = false;
+    let decoupes: AreaRecord[] = [];
+    const formes = monterFormesToit({
+      ancre: null, contour: () => (ferme ? contour : []), pente: () => 20, existants: () => areas, obstacles: () => 0,
+      setStatus: () => {},
+      appliquer: (pans) => {
+        areas.splice(0, 1, ...pans);
+        poserRetraitsSurPansDecoupes(ctx, pans);
+        decoupes = pans;
+      },
+    });
+    formes.cliquer(forme); // contour encore ouvert : la forme est retenue
+    ferme = true;
+    poserRetraitsSurPanActif(ctx); // `close()` → `poserRetraitsPuisRecalculer`
+    formes.rafraichir(); // rendu d'après fermeture → la forme retenue s'applique
+    return { areas, decoupes };
+  }
+  const tableR68 = { retraits_par_arete: [{ type: 'rive', retrait_m: 0.8 }, { type: 'egout', retrait_m: 0.4 }, { type: 'faitage', retrait_m: 0.2 }] };
+
+  it('ACAL1504 — « Plat » choisi avant « Créer le toit » 3 × 1,5 : le pan découpé garde la table (4 rives à 0,80 m, fermé sous table) et le document la porte', () => {
+    const { areas, decoupes } = formeAvantCreerLeToit('flat', tableR68);
+    expect(decoupes.map((p) => p.id)).toEqual(['area-2']); // le pan fermé sous table a bien été remplacé
+    expect(retraits(areas[0].edges)).toEqual({ 0: 0.8, 1: 0.8, 2: 0.8, 3: 0.8 });
+    expect(areas[0].fermeSousTable).toBe(true);
+    const doc = serializeLayout(makeCtx(areas, 'area-2')).zones[0];
+    expect(retraits(doc.edges)).toEqual({ 0: 0.8, 1: 0.8, 2: 0.8, 3: 0.8 });
+    expect(doc.fermeSousTable).toBe(true);
+  });
+
+  it('ACAL1504 — « 2 pans » choisi avant « Créer le toit » : CHAQUE pan découpé est fermé sous table et le faîtage commun reçoit 0,20 m', () => {
+    const { areas, decoupes } = formeAvantCreerLeToit('gable', tableR68);
+    expect(decoupes).toHaveLength(2);
+    for (const p of areas) {
+      expect(p.fermeSousTable).toBe(true);
+      expect(p.edges?.some((e) => e.type === 'faitage' && e.retraitM === 0.2 && e.retraitOrigine === 'societe')).toBe(true);
+    }
+  });
+
+  it('ACAL1504 — sans table : la découpe ne pose aucun retrait et ne marque aucun pan', () => {
+    const { areas } = formeAvantCreerLeToit('flat', undefined);
+    expect(retraits(areas[0].edges)).toEqual({});
+    expect(areas[0].fermeSousTable).toBeUndefined();
   });
 
   it('sans table : aucun retrait posé par un retypage', () => {

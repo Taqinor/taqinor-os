@@ -1382,6 +1382,49 @@ def evaluer_onduleurs(conception, *, reglages=None):
                    bloquants=bloquants)
 
 
+#: Lot 22 (reprise du ratio) — pourquoi le ratio DC/AC n'existe pas quand le câblage effectif ne
+#: raccorde aucun panneau : dit en clair à la place du nombre, jamais un ratio de repli ni « 0 ».
+MOTIF_RATIO_SANS_RACCORDEMENT = 'non calculé : aucun panneau raccordé à cet onduleur'
+
+
+def aucun_panneau_raccorde(conception, cablee):
+    """Vrai quand une affectation manuelle en vigueur ne raccorde AUCUN panneau (``cablee`` =
+    ``tensions_chaines.conception_cablee`` sans chaîne). Sans affectation manuelle
+    (``cablee`` absente ou ``conception`` elle-même) : faux, le cas ordinaire."""
+    return (cablee is not None and cablee is not conception
+            and getattr(cablee, 'resultat', None) is not None and not cablee.chaines)
+
+
+def evaluer_onduleurs_raccordes(conception, cablee=None, *, reglages=None):
+    """Lot 22 (reprise du ratio) — LA source unique du ratio DC/AC de chaque onduleur : l'évaluation
+    du noyau sur les panneaux RACCORDÉS (le câblage effectif ``cablee``), avec le NOMBRE d'onduleurs
+    posés (un panneau décâblé n'enlève aucun onduleur de l'installation).
+
+    Le verdict ``ratio_dc_ac``, ``electrique.onduleurs[]``, le bloc ``ratio_dc_ac``, les traces de
+    dérogation, la feuille « Vérification » et les configurations d'onduleur lisent TOUS cette
+    fonction : un seul nombre pour le même onduleur.
+
+    * sans affectation manuelle (``cablee`` absente ou ``conception`` elle-même) : l'évaluation de
+      ``conception``, STRICTEMENT celle d'avant (cas ordinaire) ;
+    * aucun panneau raccordé : puissance DC 0, ratio ``None`` (le motif est
+      :data:`MOTIF_RATIO_SANS_RACCORDEMENT`), le nombre et l'AC des onduleurs posés gardés.
+    """
+    from core.electrique.onduleurs import dimensionner_onduleurs
+
+    posee = evaluer_onduleurs(conception, reglages=reglages)
+    if cablee is None or cablee is conception or posee is None or not posee.nombre:
+        return posee
+    if aucun_panneau_raccorde(conception, cablee):
+        vide = dimensionner_onduleurs(replace(conception.entree, plafond_kwc_par_onduleur=None), 0.0,
+                                      reglages)
+        return replace(vide, nombre=posee.nombre, plafond_kwc_par_onduleur=posee.plafond_kwc_par_onduleur)
+    evaluation = evaluer_onduleurs(cablee, reglages=reglages)
+    if evaluation is not None and evaluation.nombre != posee.nombre:
+        # Les onduleurs posés restent posés : le ratio se lit sur LEUR puissance AC.
+        evaluation = evaluer_onduleurs(replace(cablee, nombre_onduleurs=posee.nombre), reglages=reglages)
+    return evaluation
+
+
 def empreinte_entree(layout, *, module_specs, onduleur_specs, temperatures,
                      options=None):
     """SHA-256 de TOUT ce qui décide de l'affectation — rien d'autre.
@@ -1507,15 +1550,21 @@ def _chainage(conception):
     }
 
 
-def bloc_electrique(conception, *, verdicts=(), imposee=None):
+def bloc_electrique(conception, *, verdicts=(), imposee=None, cablee=None):
     """Le bloc ``electrique`` du contrat CAL244, affectation comprise.
 
     Rend ``(bloc, avertissements)``. Les quatre clés du bloc sont TOUJOURS
     présentes : ``chainage`` vaut ``null`` et les trois listes sont vides
     quand rien n'a été chaîné — ce qui se distingue sans ambiguïté d'une liste
     de zéros.
+
+    Lot 22 (reprise du ratio) — ``cablee`` : la conception sur le câblage EFFECTIF
+    (``tensions_chaines.conception_cablee``). La puissance DC et le ratio DC/AC de
+    ``onduleurs[]`` sont ceux des panneaux RACCORDÉS (:func:`evaluer_onduleurs_raccordes`,
+    la source du verdict ``ratio_dc_ac``) ; aucun panneau raccordé : ``null`` (le
+    verdict dit pourquoi), jamais le total posé ni 0.
     """
-    evaluation = evaluer_onduleurs(conception)
+    evaluation = evaluer_onduleurs_raccordes(conception, cablee)
     onduleurs = []
     avertissements = []
     if evaluation is not None and evaluation.nombre:
@@ -1525,7 +1574,8 @@ def bloc_electrique(conception, *, verdicts=(), imposee=None):
             'reference': onduleur.designation or '',
             'taille_kw': evaluation.ac_kw_unitaire,
             'nombre': evaluation.nombre,
-            'puissance_dc_kwc': round(evaluation.puissance_dc_kwc, 3),
+            'puissance_dc_kwc': (round(evaluation.puissance_dc_kwc, 3)
+                                 if evaluation.puissance_dc_kwc else None),
             'ratio_dc_ac': (round(ratio.valeur, 3)
                             if ratio is not None and ratio.valeur is not None
                             else None),

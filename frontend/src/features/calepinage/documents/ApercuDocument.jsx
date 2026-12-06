@@ -68,7 +68,7 @@ export default function ApercuDocument({ carte, enCours, onApercu, onTelecharger
       <section className="cdoc-apercu" aria-label="Aperçu du document choisi">
         <div className="cdoc-apercu-feuille" data-disponible={carte.disponible ? 'oui' : 'non'}>
           {html ? <PremierePage html={html} titre={carte.titre} /> : image ? (
-            <span className="cdoc-feuille-reelle" data-testid="cal-docs-colonne-feuille-pdf">
+            <span className="cdoc-feuille-reelle cdoc-feuille-image" data-testid="cal-docs-colonne-feuille-pdf">
               <img src={image} alt={`Première page : ${carte.titre}`} />
             </span>
           ) : <Vignette nom={carte.vignette} grande />}

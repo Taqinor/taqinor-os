@@ -101,3 +101,8 @@ class VentesConfig(AppConfig):
         chantier_receptionne.connect(
             on_chantier_receptionne,
             dispatch_uid='ventes_suivi_echeance_on_chantier_receptionne')
+        # Lot 22 (fondateur 06/12/2026, réponse n° 2) — l'instant RÉEL où le
+        # code du retrait des coupures commence à servir : posé à la première
+        # connexion à la base d'un processus serveur (jamais migrate ni test).
+        from .selectors_deploiement import brancher_mise_en_service
+        brancher_mise_en_service()

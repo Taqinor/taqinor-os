@@ -1241,8 +1241,11 @@ def _refus_derogation_sans_droit(request, vue, corps):
             ).has_permission(request, vue):
         return None
     return Response(
-        {'derogation_electrique': "Dérogation réservée aux approbateurs "
-                                  "(calepinage_approuver)"},
+        # Le droit se dit en mots, jamais par le nom de la permission ; le
+        # début de phrase est celui que l'écran affiche déjà sans le droit.
+        {'derogation_electrique': "Dérogation réservée aux approbateurs : "
+                                  "demandez à quelqu'un qui a le droit "
+                                  "d'approuver un calepinage de la poser."},
         status=status.HTTP_403_FORBIDDEN)
 
 
@@ -1959,9 +1962,10 @@ def _entier(valeur, champ):
     try:
         return int(valeur)
     except (TypeError, ValueError):
+        # La valeur reçue n'est pas recopiée : c'est le texte de l'appelant.
         raise DrfValidationError({
-            champ: (f"Le filtre « {champ} » attend un identifiant "
-                    f"(reçu : {valeur!r})."),
+            champ: (f"Le filtre « {lecture_liste.LIBELLES_FILTRES.get(champ, champ)} » "
+                    "attend un identifiant numérique."),
         })
 
 
@@ -1976,7 +1980,9 @@ def _statut(valeur):
     admis = [choix for choix, _ in Calepinage.Statut.choices]
     if valeur not in admis:
         raise DrfValidationError({
-            'statut': (f"Statut inconnu : « {valeur} ». Statuts admis : "
+            # Les valeurs admises sont, pour un client d'API, le seul moyen de
+            # corriger l'appel ; la valeur reçue n'est pas recopiée.
+            'statut': ("Ce statut n'existe pas : choisissez parmi "
                        f"{', '.join(admis)}."),
         })
     return valeur
@@ -1996,7 +2002,7 @@ def _moment(valeur):
     moment = parse_datetime(valeur) or parse_date(valeur)
     if moment is None:
         raise DrfValidationError({
-            'depuis': (f"Date illisible : « {valeur} ». Format attendu : "
-                       "AAAA-MM-JJ (ou un horodatage ISO 8601)."),
+            'depuis': ("La date « Modifié depuis le » est illisible : "
+                       "écrivez-la AAAA-MM-JJ (ou un horodatage ISO 8601)."),
         })
     return moment

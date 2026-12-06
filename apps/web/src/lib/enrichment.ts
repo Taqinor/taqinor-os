@@ -11,6 +11,7 @@
  *
  * Module pur (aucun DOM) → testé unitairement.
  */
+import { SURFACE_TOIT_MAX_M2 } from './surfaceToitMax';
 
 export const SUPPLY_TYPES = [
   { id: 'mono', label: 'Monophasé' },
@@ -43,10 +44,33 @@ export interface Enrichment {
   estimatedKwc?: number;
 }
 
-/** Surface de toiture plausible (m²) : > 0 et sous un plafond raisonnable. */
-const ROOF_AREA_MAX = 100000;
+/** Surface de toiture plausible (m²) : > 0 et sous un plafond raisonnable. Lot 22 (reprise chaleur3) — LA borne de
+ *  l'outil de tracé (`lib/surfaceToitMax.ts`, source unique, sans dépendance) : l'outil n'écrit jamais au champ une
+ *  surface que ce filtre jetterait (il laisse le champ vide et dit pourquoi). */
+const ROOF_AREA_MAX = SURFACE_TOIT_MAX_M2;
 /** Puissance crête plausible (kWc) : > 0 et sous un plafond raisonnable. */
 const KWC_MAX = 100000;
+
+/** La surface telle que la route serveur la lit (nombre, ou texte à virgule décimale) : une seule lecture. */
+function lireSurface(brut: unknown): number {
+  return typeof brut === 'number' ? brut : parseFloat(String(brut ?? '').replace(',', '.'));
+}
+
+/** Lot 22 (reprise finale) — ce que l'écran dit SOUS le champ « Surface de toiture disponible » quand la saisie dépasse
+ *  la borne : sans ce message, `cleanEnrichment` l'écartait en silence (`max=` est annulé par `novalidate`). L'envoi
+ *  n'est jamais empêché : la phrase dit ce qui arrive vraiment (la demande part, sans cette surface). */
+export const MESSAGE_SURFACE_SAISIE_TROP_GRANDE =
+  `Cette surface ne sera pas transmise : elle dépasse ${SURFACE_TOIT_MAX_M2 / 10_000} hectares (${new Intl.NumberFormat('fr-FR').format(SURFACE_TOIT_MAX_M2)} m²). `
+  + 'Votre demande sera envoyée sans elle ; vous pouvez la corriger en m² avant l’envoi.';
+
+/**
+ * Lot 22 (reprise finale) — le message d'erreur du champ surface, ou `null` : LA règle du serveur (`cleanEnrichment`,
+ * même lecture, même borne), jamais une seconde. Ne touche jamais à la saisie (ni arrondi, ni rejet de la frappe).
+ */
+export function erreurSurfaceSaisie(brut: string): string | null {
+  const area = lireSurface(brut);
+  return Number.isFinite(area) && area > ROOF_AREA_MAX ? MESSAGE_SURFACE_SAISIE_TROP_GRANDE : null;
+}
 
 /**
  * Normalise les champs facultatifs : ne retient que des valeurs canoniques
@@ -63,8 +87,7 @@ export function cleanEnrichment(body: unknown): Enrichment {
   const orient = typeof b.orientation === 'string' ? b.orientation.trim() : '';
   if (ORIENTATIONS.some((o) => o.id === orient)) out.orientation = orient as OrientationId;
 
-  const rawArea = b.roofArea;
-  const area = typeof rawArea === 'number' ? rawArea : parseFloat(String(rawArea ?? '').replace(',', '.'));
+  const area = lireSurface(b.roofArea);
   if (Number.isFinite(area) && area > 0 && area <= ROOF_AREA_MAX) out.roofAreaM2 = area;
 
   const rawKwc = b.estimatedKwc;

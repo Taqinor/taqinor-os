@@ -14,6 +14,8 @@ from django.test import SimpleTestCase
 # seul faux appelant, le rendu matplotlib AO, est parqué) : préfixée `_`.
 from apps.calepinage.services.planche import _entrees_de_legende as entrees_de_legende
 from apps.calepinage.services.planche import (
+    CONTENU_IMPLANTATION, CONTENU_POSE, CONTENU_TOITURE, GRIS_MODULE, GRIS_MODULE_FOND,
+    VERT_MODULE, VERT_MODULE_FOND,
     LARGEUR_BARRE_MM, geometrie_de_planche,
     _lignes_d_orientation, _longueur_de_barre, svg_de_planche,
     _texte_d_orientation,
@@ -32,6 +34,21 @@ class LegendeTest(SimpleTestCase):
         # Aucune zone interdite dans ce document : aucune entrée non plus.
         self.assertNotIn('Zone interdite ou réservée', libelles)
         self.assertNotIn('Obstacle à confirmer', libelles)
+
+    def test_le_plan_de_pose_nomme_ses_modules(self):
+        # R58 obs. 2 — le plan de pose DESSINE les modules (`_corps_feuille_toit`) : la légende les nomme, du même
+        # tracé que le plan (trait vert, fond vert) ; le plan de toiture, qui ne les dessine pas, reste sans.
+        geometrie = geometrie_de_planche(LAYOUT)
+        pose = entrees_de_legende(geometrie, CONTENU_POSE)
+        self.assertEqual([e[:3] for e in pose if e[2] == 'Module posé'],
+                         [(VERT_MODULE, VERT_MODULE_FOND, 'Module posé')])
+        implantation = entrees_de_legende(geometrie, CONTENU_IMPLANTATION)
+        self.assertEqual([e for e in implantation if e[2] == 'Module posé'],
+                         [e for e in pose if e[2] == 'Module posé'])
+        self.assertNotIn('Module posé',
+                         [e[2] for e in entrees_de_legende(geometrie, CONTENU_TOITURE)])
+        svg = svg_de_planche(geometrie, contenu=CONTENU_POSE)
+        self.assertIn('Module posé<', svg)
 
     def test_un_obstacle_non_releve_ajoute_son_entree(self):
         layout = dict(LAYOUT)
@@ -58,13 +75,25 @@ class LegendeModuleExistantTest(SimpleTestCase):
 
     def test_l_entree_suit_module_pose(self):
         layout = dict(LAYOUT)
+        neuf = dict(LAYOUT['zones'][0], id='z2', label='Pan neuf')
         layout['zones'] = [dict(LAYOUT['zones'][0], existant=True,
-                                anneeMiseEnService=2019)]
+                                anneeMiseEnService=2019), neuf]
         libelles = self.libelles(layout)
         rang = libelles.index('Module posé')
         self.assertEqual(
             libelles[rang + 1],
             'Module existant (déjà posé) — mis en service en 2019')
+
+    def test_un_pan_existant_seul_n_a_pas_d_entree_verte(self):
+        # R58 obs. 2 — l'entrée porte la couleur RÉELLEMENT dessinée : des modules
+        # existants seuls sont dessinés en gris, aucune entrée verte ne les nomme.
+        layout = dict(LAYOUT)
+        layout['zones'] = [dict(LAYOUT['zones'][0], existant=True)]
+        for contenu in (CONTENU_IMPLANTATION, CONTENU_POSE):
+            entrees = entrees_de_legende(geometrie_de_planche(layout), contenu)
+            self.assertEqual([e[:3] for e in entrees if 'existant' in e[2]],
+                             [(GRIS_MODULE, GRIS_MODULE_FOND, 'Module existant (déjà posé)')])
+            self.assertFalse([e for e in entrees if e[0] == VERT_MODULE])
 
 
 class OrientationTest(SimpleTestCase):

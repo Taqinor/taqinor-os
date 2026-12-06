@@ -138,5 +138,52 @@ class CatchVideTests(unittest.TestCase):
             guard.scan_catch_vide(), guard.charger_catch_vide()), [])
 
 
+class NumeroDerreurAfficheTests(unittest.TestCase):
+    """Lot 22 - sous features/calepinage, un numero d'erreur ne se glisse pas dans une phrase affichee."""
+
+    def _scan(self, chemin, contenu):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            features = root / "frontend" / "src" / "features"
+            dossier = features / chemin
+            dossier.mkdir(parents=True)
+            (dossier / "A.jsx").write_text(contenu, encoding="utf-8")
+            with mock.patch.object(guard, "ROOT", root), \
+                 mock.patch.object(guard, "SCANNED_DIRS", [features]):
+                return guard.scan()
+
+    def test_cas_rouge_numero_dans_une_phrase(self):
+        for ligne in (
+            "return `Le serveur a renvoye une erreur (${status}). Reessayez.`\n",
+            "setStatus(`Calepinage introuvable (erreur ${code ?? '?'}).`)\n",
+            "? `Le serveur a repondu par une erreur (code ${e.response.status}).`\n",
+        ):
+            offenders = self._scan("calepinage", ligne)
+            self.assertEqual(len(offenders), 1, (ligne, offenders))
+            self.assertIn("numero d'erreur", offenders[0])
+            self.assertIn("A.jsx:1", offenders[0])
+
+    def test_cas_vert_phrase_sans_numero_et_identifiants_de_test(self):
+        ok = (
+            "return 'Le serveur ne repond pas pour le moment : reessayez.'\n"
+            "<li data-testid={`calx249-code-${motif.code}`} key={`${b?.code}-${i}`}>\n"
+            "// ancien : `Calepinage introuvable (erreur ${code})`\n"
+        )
+        self.assertEqual(self._scan("calepinage", ok), [])
+
+    def test_la_regle_ne_vise_que_calepinage(self):
+        self.assertEqual(self._scan("autre", "x(`erreur ${status}`)\n"), [])
+
+    def test_un_fichier_de_test_calepinage_est_libre(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            features = root / "frontend" / "src" / "features"
+            (features / "calepinage").mkdir(parents=True)
+            (features / "calepinage" / "A.test.jsx").write_text("x(`erreur ${status}`)\n", encoding="utf-8")
+            with mock.patch.object(guard, "ROOT", root), \
+                 mock.patch.object(guard, "SCANNED_DIRS", [features]):
+                self.assertEqual(guard.scan(), [])
+
+
 if __name__ == "__main__":
     unittest.main()

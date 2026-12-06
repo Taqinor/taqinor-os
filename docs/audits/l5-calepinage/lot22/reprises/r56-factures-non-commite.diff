@@ -1,0 +1,171 @@
+diff --git a/apps/web/src/scripts/roofPro11/consumption.ts b/apps/web/src/scripts/roofPro11/consumption.ts
+index 20ed4ab3c..eaa09c99e 100644
+--- a/apps/web/src/scripts/roofPro11/consumption.ts
++++ b/apps/web/src/scripts/roofPro11/consumption.ts
+@@ -375,16 +375,66 @@ export function createConsumption(ctx: Ctx, dom: ConsumptionDom, deps: Consumpti
+     // Besoin DICTÉ PAR LA CONSO (socle facture + Σ « en plus » composés dans consCurve).
+     const consNeeded = annualCons > 0 ? clampNeeded(neededPanelsForTarget(annualCons, ctx.centroidLat)) : 0;
+     const target = Math.max(billNeeded, consNeeded);
+-    if (target <= 0 || target === ctx.neededPanels) return;
++    if (target <= 0 || target === ctx.neededPanels) { proposerPose(null); return; }
++    // R56 n° 3 — une pose DÉJÀ FAITE (enregistrée au document) n'est jamais remplacée en silence :
++    // `neededAuto` ne dit que « aucune cible tapée », pas « la pose n'a pas été faite ». On
++    // PROPOSE (« … — Appliquer ») ; rien ne change et aucun brouillon ne part avant le clic.
++    if (!consOwnsLock && poseDejaFaite()) { proposerPose(target); return; }
++    proposerPose(null);
++    appliquerBesoin(target);
++  }
++
++  /** Pose le besoin dicté par la consommation (figé : liveResolveFlat ne le réécrit pas ; la
++   *  réversibilité vient du recalcul à chaque rendu) et re-résout l'optimiseur (chemin existant). */
++  function appliquerBesoin(target: number) {
+     inConsSizing = true;
+     ctx.neededPanels = target;
+-    ctx.neededAuto = false; // figé pour que liveResolveFlat ne réécrive pas notre max ;
+-    //                         la réversibilité vient du recalcul ci-dessus à chaque rendu.
++    ctx.neededAuto = false;
+     consOwnsLock = true; // CE module possède désormais le latch — recalculs futurs autorisés.
+-    renderActive(); // re-résout l'optimiseur avec le nouveau besoin (chemin existant)
++    renderActive();
+     inConsSizing = false;
+   }
+ 
++  /** R56 n° 3 — le document porte DÉJÀ la pose du pan actif (géométrie enregistrée) : ce n'est
++   *  plus la pose que l'atelier a proposée seul, c'est celle de l'utilisateur. */
++  function poseDejaFaite(): boolean {
++    const compte = (g: { count?: unknown; panels?: unknown } | null | undefined): boolean =>
++      (typeof g?.count === 'number' && g.count > 0) || (Array.isArray(g?.panels) && g.panels.length > 0);
++    if (compte(ctx.areas?.find((a) => a.id === ctx.activeAreaId)?.geometrieEnregistree)) return true;
++    const zones = ctx.documentRelu?.zones;
++    if (!Array.isArray(zones)) return false;
++    const zone = zones.find((z) => (z as { id?: unknown } | null)?.id === ctx.activeAreaId) as { geometry?: { count?: unknown; panels?: unknown } } | undefined;
++    return compte(zone?.geometry);
++  }
++
++  /** R56 n° 3 — la proposition « La consommation saisie correspond à environ N panneaux — Appliquer »,
++   *  en tête du panneau ; `null` la retire. Le clic est le seul geste qui change la pose. */
++  let proposePose: number | null = null;
++  let proposePoseEl: HTMLElement | null = null;
++  function proposerPose(n: number | null) {
++    proposePose = n;
++    if (!proposePoseEl) {
++      if (n == null || !dom.consPanelEl) return;
++      proposePoseEl = document.createElement('p');
++      proposePoseEl.setAttribute('data-cons-pose-proposee', '');
++      proposePoseEl.setAttribute('role', 'status');
++      proposePoseEl.className = 'text-xs';
++      proposePoseEl.innerHTML = '<span data-cons-pose-texte></span> <button type="button" data-cons-pose-appliquer class="btn-ghost text-xs" style="min-height:44px">Appliquer</button>';
++      proposePoseEl.querySelector('[data-cons-pose-appliquer]')?.addEventListener('click', () => {
++        const cible = proposePose;
++        if (cible == null || inConsSizing) return;
++        proposerPose(null);
++        appliquerBesoin(cible);
++      });
++      dom.consPanelEl.prepend(proposePoseEl);
++    }
++    proposePoseEl.hidden = n == null;
++    const texte = proposePoseEl.querySelector('[data-cons-pose-texte]');
++    if (texte && n != null) {
++      texte.textContent = `La consommation saisie correspond à environ ${n} ${n > 1 ? 'panneaux' : 'panneau'} — votre pose de ${ctx.neededPanels} est conservée.`;
++    }
++  }
++
+   /** Rendu du graphe de conso (barres glissables) + superposition production (or pâle). */
+   function renderConsGraph() {
+     const { consGraphEl } = dom;
+@@ -680,7 +730,11 @@ export function createConsumption(ctx: Ctx, dom: ConsumptionDom, deps: Consumpti
+   /** Applique une proposition servie : UNE écriture du ctx, celle de l'hydratation. */
+   function appliquerProposition(rep: PropositionConsommation): boolean {
+     const h = hydratationDeProposition(rep);
+-    if (avisEl) avisEl.textContent = Array.isArray(rep?.avertissements) ? rep.avertissements.join(' ') : '';
++    // R56 n° 3 — l'année n'est pas mesurée : elle est estimée à partir des mois SAISIS (`source: 'facture'`
++    // dans `mois[]`, servi). Le nombre est celui du serveur ; sans `mois[]`, aucune phrase.
++    const nSaisis = Array.isArray(rep?.mois) ? rep.mois.filter((m) => m.source === 'facture').length : 0;
++    const phraseMois = nSaisis > 0 && nSaisis < 12 ? `Année estimée à partir de ${nSaisis} mois saisi${nSaisis > 1 ? 's' : ''}.` : '';
++    if (avisEl) avisEl.textContent = [phraseMois, ...(Array.isArray(rep?.avertissements) ? rep.avertissements : [])].filter(Boolean).join(' ');
+     if (!h) return false;
+     appliquerHydratationAuCtx(ctx, h);
+     // La courbe servie se lit comme une courbe RELUE : aucun geste depuis, jamais recomposée.
+diff --git a/apps/web/tests/roofPro11QuoteFirstSizing.test.ts b/apps/web/tests/roofPro11QuoteFirstSizing.test.ts
+index dcf044a33..1852a3bce 100644
+--- a/apps/web/tests/roofPro11QuoteFirstSizing.test.ts
++++ b/apps/web/tests/roofPro11QuoteFirstSizing.test.ts
+@@ -399,3 +399,78 @@ describe('ERR-ACAL311-PANNEAU-ABSENT-ERP — balisage partagé du panneau', () =
+     expect(panel.querySelector('[data-cons-proposer]')).toBeNull();
+   });
+ });
++
++/* ============================================================================
++   R56 n° 3 — UN MOIS de factures ne redimensionne JAMAIS en silence une pose déjà faite.
++   ----------------------------------------------------------------------------
++   Constat (rejeu R56) : une pose de 30 panneaux ENREGISTRÉE, rouverte en besoin AUTO
++   (`neededAuto === true` ne veut dire que « aucune cible tapée »), était ramenée à 5 par la
++   seule saisie d'un mois de facture, et un brouillon partait. Règle : tant que la pose est
++   celle que l'atelier a proposée (rien d'enregistré), le besoin se recalcule (W83) ; dès que
++   le document porte la pose du pan actif, la consommation PROPOSE (« … — Appliquer ») et ne
++   change rien tant que l'utilisateur ne clique pas.
++   ========================================================================== */
++describe('R56 n° 3 — la pose déjà faite est proposée, jamais écrasée', () => {
++  const posee = (n: number) => ({ zones: [{ id: 'area-1', neededPanels: n, geometry: { count: n, panels: [] } }] });
++  function panneau(ctxSurcharge: Partial<Ctx>) {
++    document.body.innerHTML = '<div id="panel"></div>';
++    const ctx = makeCtx({ activeAreaId: 'area-1', ...ctxSurcharge } as Partial<Ctx>);
++    const renderActive = vi.fn();
++    const dom = new Proxy({ consPanelEl: document.getElementById('panel') } as Partial<ConsumptionDom>,
++      { get: (t, k) => (t as Record<string | symbol, unknown>)[k] ?? null }) as ConsumptionDom;
++    const cons = createConsumption(ctx, dom, makeDeps(0, renderActive));
++    return { ctx, cons, renderActive, panel: dom.consPanelEl as HTMLElement };
++  }
++
++  it('pose enregistrée à 30 (besoin auto relu) : un mois saisi ne change rien et PROPOSE', () => {
++    const { ctx, cons, renderActive, panel } = panneau({ neededPanels: 30, neededAuto: true, documentRelu: posee(30) });
++    cons.applyConsumptionToSizing(4944); // un seul mois de facture recopié sur 12 : ~5 panneaux
++    expect(ctx.neededPanels).toBe(30);
++    expect(ctx.neededAuto).toBe(true);
++    expect(renderActive).not.toHaveBeenCalled(); // aucun re-rendu, donc aucun brouillon
++    const proposition = panel.querySelector('[data-cons-pose-proposee]') as HTMLElement;
++    expect(proposition.hidden).toBe(false);
++    expect(proposition.textContent).toMatch(/correspond à environ \d+ panneaux/);
++  });
++
++  it('« Appliquer » applique la proposition (un seul rendu) ; avant le clic, rien', () => {
++    const { ctx, cons, renderActive, panel } = panneau({ neededPanels: 30, neededAuto: true, documentRelu: posee(30) });
++    cons.applyConsumptionToSizing(4944);
++    const attendu = Number(/environ (\d+) panneaux/.exec(panel.querySelector('[data-cons-pose-proposee]')!.textContent!)![1]);
++    expect(attendu).toBeLessThan(30);
++    (panel.querySelector('[data-cons-pose-appliquer]') as HTMLButtonElement).click();
++    expect(ctx.neededPanels).toBe(attendu);
++    expect(ctx.neededAuto).toBe(false);
++    expect(renderActive).toHaveBeenCalledTimes(1);
++    expect((panel.querySelector('[data-cons-pose-proposee]') as HTMLElement).hidden).toBe(true);
++  });
++
++  it('une consommation qui redonne la pose retire la proposition', () => {
++    const { cons, panel } = panneau({ neededPanels: 30, neededAuto: true, documentRelu: posee(30) });
++    cons.applyConsumptionToSizing(4944);
++    cons.applyConsumptionToSizing(0);
++    expect((panel.querySelector('[data-cons-pose-proposee]') as HTMLElement).hidden).toBe(true);
++  });
++
++  it('pose seulement PROPOSÉE par l’atelier (rien d’enregistré) : le besoin se recalcule comme avant (W83)', () => {
++    const { ctx, cons, renderActive, panel } = panneau({ neededPanels: 30, neededAuto: true, documentRelu: { zones: [{ id: 'area-1', neededPanels: 0 }] } });
++    cons.applyConsumptionToSizing(4944);
++    expect(ctx.neededPanels).toBeLessThan(30);
++    expect(renderActive).toHaveBeenCalledTimes(1);
++    expect(panel.querySelector('[data-cons-pose-proposee]')).toBeNull();
++  });
++});
++
++describe('R56 n° 3 — la grille dit que l’année est estimée à partir des mois saisis', () => {
++  it('3 mois saisis sur 12 : « Année estimée à partir de 3 mois saisis », sans chiffre inventé', async () => {
++    vi.useFakeTimers();
++    const { panel } = monter(vi.fn(async () => reponse('exemple_factures_mois')));
++    const champ = panel.querySelector('[data-cons-mois-ligne="1"] [data-cons-mois-valeur]') as HTMLInputElement;
++    champ.value = '300';
++    champ.dispatchEvent(new Event('input', { bubbles: true }));
++    await vi.advanceTimersByTimeAsync(700);
++    const avis = panel.querySelector('[data-cons-avertissements]')!.textContent!;
++    expect(avis).toContain('Année estimée à partir de 3 mois saisis');
++    expect(avis).toContain('9 mois estimés par interpolation'); // l'avertissement du serveur reste dit
++  });
++});

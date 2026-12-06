@@ -38,6 +38,7 @@ from ..services.lidar_ign import (
 from .calepinages import (
     _FORME_ECRITURE_LAYOUT, CalepinageViewSet, _reponse_ecriture,
 )
+from .schemas_calepinages import JETON_MANQUANT
 
 __all__ = ['suggestions_pente', 'pente_terrain']
 
@@ -122,8 +123,10 @@ def _proposer(calepinage, base, zone_id, user):
 
 def _decider(calepinage, base, zone_id, operation, user):
     if zone_id in (None, ''):
-        raise LayoutRefuse("Zone manquante : zone_id est obligatoire.",
-                           champ='zone_id')
+        # « pan » est le mot de l'écran (SaisiePente.jsx) ; la CLÉ du corps de
+        # refus reste celle que l'appel pose.
+        raise LayoutRefuse("Il manque le pan concerné : choisissez un pan, "
+                           "puis recommencez.", champ='zone_id')
     with transaction.atomic():
         courant = _relire_sous_verrou(calepinage, base)
         document = copy.deepcopy(courant) if isinstance(courant, dict) else {}
@@ -163,9 +166,7 @@ def suggestions_pente(self, request, pk=None):
             status=status.HTTP_400_BAD_REQUEST)
     try:
         if not isinstance(base, str) or not base:
-            raise LayoutRefuse(
-                "Jeton manquant : envoyez base_empreinte, l'empreinte du "
-                "document ouvert.", champ='base_empreinte')
+            raise LayoutRefuse(JETON_MANQUANT, champ='base_empreinte')
         if operation == 'proposer':
             resultat = _proposer(calepinage, base, corps.get('zone_id'),
                                  request.user)

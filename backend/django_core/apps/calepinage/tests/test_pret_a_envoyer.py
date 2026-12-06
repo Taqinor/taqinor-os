@@ -477,6 +477,22 @@ class ControlesElectriquesTest(SimpleTestCase):
         self.assertEqual(controle['etat'], 'info')
         self.assertIn('Écart avec le devis', controle['cause'])
 
+    def test_ratio_sans_panneau_raccorde_dit_le_motif_du_verdict(self):
+        """Reprise lot 22 — ratio nul parce qu'aucun panneau n'est raccordé à l'onduleur : la ligne reprend le motif
+        du verdict, jamais « onduleur non désigné » ni « None » ni une valeur vide."""
+        from apps.calepinage.services.chaines import MOTIF_RATIO_SANS_RACCORDEMENT
+        from apps.calepinage.services.pret_a_envoyer import _ratio_dc_ac
+
+        verdict = {'code': 'ratio_dc_ac', 'conforme': None, 'detail': MOTIF_RATIO_SANS_RACCORDEMENT}
+        controle = _ratio_dc_ac({'valeur': None}, verdict=verdict)
+        self.assertEqual(controle['etat'], 'info')
+        self.assertEqual(controle['valeur_texte'], 'Non calculé : aucun panneau raccordé à cet onduleur')
+        self.assertNotIn('None', controle['valeur_texte'])
+        self.assertNotIn('non désigné', controle['valeur_texte'])
+        # Sans motif rangé, la raison de repli reste celle d'avant.
+        repli = _ratio_dc_ac(None, verdict={'code': 'ratio_dc_ac', 'detail': ''})
+        self.assertEqual(repli['valeur_texte'], 'Non calculé : onduleur non désigné')
+
     def test_tension_froid_valeur_et_temperature_servies(self):
         ligne = {'code': 'voc_cold_under_vmax', 'conforme': True,
                  'bloquant': True, 'source': 'fiche',
@@ -941,6 +957,66 @@ class KwcCoherentTest(SimpleTestCase):
         self.assertEqual(self._controle(131.04, None)['etat'], 'info')
         self.assertEqual(self._controle(None, 129.22)['etat'], 'info')
 
+    # Les cas suivants lisent un VRAI document : ``mesures_du_document`` et ``pans_du_document`` ne sont
+    # pas remplacés. ``result.kwc`` est le résumé du TOIT seul (contrat écrit) ; le champ au sol vit dans
+    # ``poseSurfaces``. Le chiffre servi est le TOTAL DU SITE : celui de l'en-tête de l'atelier
+    # (``surfacePose.js::totalPose`` = somme des ``zones[].geometry.kwc`` + modules × ``moduleWc`` des surfaces).
+    @staticmethod
+    def _document(result_kwc, *, toit=True, sol=True, wc_sol=710):
+        zones = [{'id': 'z1', 'label': 'Toit', 'geometry': {
+            'count': 6, 'kwc': 4.26, 'moduleId': 'm710'}}] if toit else []
+        surfaces = [{'id': 's1', 'kind': 'sol', 'moduleWc': wc_sol, 'tiltDeg': 20, 'rowAzimuthDeg': 180,
+                     'engine': {'modules': 40}}] if sol else []
+        return {'version': 2, 'panelWatt': 710, 'modules': [{'id': 'm710', 'pmaxWc': 710}],
+                'result': {'panels': 6 if toit else 0, 'kwc': result_kwc}, 'zones': zones,
+                'poseSurfaces': surfaces}
+
+    def _controle_du_document(self, layout):
+        from apps.calepinage.services.pret_a_envoyer import (
+            controle_kwc_coherent,
+        )
+
+        calepinage = _Layout(0)
+        calepinage.roof_layout = layout
+        controle = controle_kwc_coherent(calepinage)
+        _forme_du_contrat(self, [controle])
+        return controle
+
+    def test_toit_et_champ_au_sol_coherents_affichent_le_total_du_site(self):
+        # 4,26 kWc de toit + 40 × 710 Wc de champ au sol = 32,66 kWc : le chiffre de l'en-tête, pas le toit seul.
+        controle = self._controle_du_document(self._document(4.26))
+        self.assertEqual(controle['etat'], 'ok')
+        self.assertEqual(controle['valeur_texte'], '32,66 kWc')
+
+    def test_champ_au_sol_seul_affiche_sa_puissance_jamais_zero(self):
+        # Aucun pan de toit (cas normal après « Enregistrer » sur un pan unique) : ``result.kwc`` vaut 0.
+        controle = self._controle_du_document(self._document(0, toit=False))
+        self.assertEqual(controle['etat'], 'ok')
+        self.assertEqual(controle['valeur_texte'], '28,40 kWc')
+
+    def test_ecart_du_toit_reste_a_regler_et_dit_d_ou_vient_chaque_nombre(self):
+        controle = self._controle_du_document(self._document(4.5))
+        self.assertEqual(controle['etat'], 'a_regler')
+        self.assertEqual(
+            controle['valeur_texte'],
+            'le document annonce 32,90 kWc au total (toit 4,50 + surfaces de pose 28,40), '
+            'la fiche des modules donne 32,66 kWc (toit 4,26 + surfaces de pose 28,40)')
+        self.assertEqual(controle['geste'], 'Enregistrer le calepinage')
+
+    def test_ecart_du_sol_reste_a_regler(self):
+        # Le champ au sol déjà compté dans ``result.kwc`` (toit 4,26 + sol 28,40) : le sol serait compté deux fois.
+        controle = self._controle_du_document(self._document(4.26 + 28.4))
+        self.assertEqual(controle['etat'], 'a_regler')
+        self.assertEqual(
+            controle['valeur_texte'],
+            'le document annonce 61,06 kWc au total (toit 32,66 + surfaces de pose 28,40), '
+            'la fiche des modules donne 32,66 kWc (toit 4,26 + surfaces de pose 28,40)')
+
+    def test_champ_au_sol_sans_puissance_de_module_non_verifiable(self):
+        controle = self._controle_du_document(self._document(4.26, wc_sol=None))
+        self.assertEqual(controle['etat'], 'info')
+        self.assertEqual(controle['valeur_texte'], 'Non vérifiable')
+
 
 LEAD = 'apps.crm.selectors.get_company_lead'
 #: ACAL2012 — la cible se lit sur la conception rangée (plus ``cible_depuis_lead``).
@@ -1036,6 +1112,9 @@ ANNONCEE = 'apps.ventes.selectors_calepinage.production_annoncee_du_devis'
 class _DevisPose:
     pk = 41
 
+    def __init__(self, date_creation=None):
+        self.date_creation = date_creation
+
 
 class UnSeulChiffreTest(SimpleTestCase):
     """ACAL1171 — le chiffre que le PDF du devis imprimera : la pose ou la ville."""
@@ -1102,7 +1181,28 @@ class UnSeulChiffreTest(SimpleTestCase):
         self.assertEqual(controle['etat'], 'a_regler')
         self.assertEqual(controle['cause'], motif)
 
+    def test_acal1709_devis_recent_a_regles_anciennes_a_resynchroniser(self):
+        from datetime import datetime
+
+        for creation in (datetime(2026, 11, 23, 10, 0), datetime(2026, 11, 22)):
+            controle, _ = self._controle(
+                self._lu('base de la ville', regles=False),
+                devis=_DevisPose(date_creation=creation))
+            self.assertEqual(controle['etat'], 'a_regler', creation)
+            self.assertEqual(controle['geste'], 'Resynchroniser le devis')
+            self.assertEqual(controle['cible']['etape'], 'documents')
+            self.assertEqual(controle['valeur_texte'],
+                             'Le devis retombera sur le standard de la ville')
+            self.assertIn('21/11', controle['cause'])
+
     def test_info_sans_verdict_ni_geste(self):
+        from datetime import datetime
+
+        ancien = _DevisPose(date_creation=datetime(2026, 11, 21, 18, 0))
+        controle, _ = self._controle(
+            self._lu('règles d’avant le 21/11', regles=False), devis=ancien)
+        self.assertEqual(controle['etat'], 'info')
+        self.assertEqual(controle['geste'], '')
         cas = (self._lu('règles d’avant le 21/11', regles=False),
                self._lu('marché non résidentiel'),
                self._lu('aucune base rangée au bloc horaire'),
@@ -1120,21 +1220,31 @@ class UnSeulChiffreTest(SimpleTestCase):
 
 COMPATIBILITE = 'apps.ventes.selectors.compatibilite_du_materiel'
 MATERIEL = 'apps.calepinage.services.electrique.resoudre_materiel'
+EQUIPEMENTS = 'apps.calepinage.services.equipements.equipements_du_calepinage'
+CONCEPTION_LIEE = 'apps.calepinage.services.devis_retenu.conception_du_devis_lie'
 
 
 class CompatibiliteTest(SimpleTestCase):
     """ACAL906 — le verdict de ventes (ACAL901), relayé : le pire des deux."""
 
-    def _controle(self, servi, *, produits=None, batterie=None):
+    def _controle(self, servi, *, produits=None, batterie=None, verdicts=(),
+                  devis_id=None):
+        """``verdicts`` : les verdicts électriques SERVIS de la pose
+        (``GET resultat/`` → ``electrique.verdicts``) ; vide = aucune pose.
+        ``devis_id`` : le devis lié (critique lot22, F2)."""
         from apps.calepinage.services.pret_a_envoyer import (
             controle_compatibilite)
 
         calepinage = _Calepinage()
+        calepinage.devis_id = devis_id
         calepinage.resultat = {'entree_electrique': {
             'batterie': {'produit': batterie}} if batterie else {}}
         materiel = {'produits': produits or {'module': 11, 'onduleur': 12},
                     'absents': ('onduleur non désigné',)}
-        with mock.patch(MATERIEL, return_value=materiel):
+        resultat = {'electrique': {'verdicts': list(verdicts)}} if verdicts else {}
+        with mock.patch(MATERIEL, return_value=materiel), \
+                mock.patch(SERVI, return_value=resultat), \
+                mock.patch(EQUIPEMENTS, return_value={}):
             with mock.patch(COMPATIBILITE, return_value=servi) as lecture:
                 controle = controle_compatibilite(calepinage)
         _forme_du_contrat(self, [controle])
@@ -1190,6 +1300,219 @@ class CompatibiliteTest(SimpleTestCase):
         self.assertEqual(controle['etat'], 'info')
         self.assertEqual(controle['cause'], 'onduleur non désigné')
         lecture.assert_not_called()
+
+    # ── Rejeu R59 (obs. 1) — une pose RÉELLE est jugée sur elle-même : la carte
+    # LIT les verdicts électriques servis de la pose, jamais la configuration
+    # supposée par le balayage de ventes (8 panneaux à −5 °C quand la pose en
+    # compte 23 à 4,2 °C).
+    @staticmethod
+    def _ligne(code, conforme, *, bloquant=False, raison=None, detail='',
+               temperature_c=None, source='fiche'):
+        return {'code': code, 'libelle': code, 'conforme': conforme,
+                'bloquant': bloquant, 'source': source, 'detail': detail,
+                'raison': raison, 'temperature_c': temperature_c}
+
+    def _pose_saine(self, **remplacees):
+        lignes = {code: self._ligne(code, True) for code in (
+            'voc_cold_under_vmax', 'vmp_cold_under_mppt_max',
+            'vmp_hot_over_mppt_min', 'courant_par_entree_mppt')}
+        lignes.update(remplacees)
+        return list(lignes.values()) + [self._ligne('ratio_dc_ac', False)]
+
+    def test_pose_reelle_bloquante_incompatible_sur_la_pose(self):
+        # Le seul verdict de chaîne qu'aucune ligne de détail ne porte (le haut
+        # de la plage MPPT par grand froid) : la carte le compte elle-même.
+        mppt = self._ligne('vmp_cold_under_mppt_max', False, bloquant=True,
+                           raison='la tension des panneaux par grand froid '
+                                  'dépasse le haut de la plage de l’onduleur',
+                           temperature_c=4.2)
+        controle, lecture = self._controle(
+            self._servi('reserve', ['écrêtage supposé']),
+            verdicts=self._pose_saine(vmp_cold_under_mppt_max=mppt),
+            devis_id=41)
+        self.assertEqual(controle['etat'], 'a_regler')
+        self.assertEqual(controle['valeur_texte'], 'Incompatible')
+        self.assertEqual(controle['cause'],
+                         'Pose relue : La tension des panneaux par grand froid '
+                         'dépasse le haut de la plage de l’onduleur, à 4,2 °C')
+        self.assertNotIn('supposé', controle['cause'])
+        self.assertEqual(controle['geste'], 'Revoir le choix du matériel')
+        self.assertEqual(lecture.call_args.args[:2], (11, 12))
+        # La pose refuse d'elle-même : le devis n'est pas interrogé.
+        self.assertEqual(lecture.call_args.kwargs, {})
+
+    def test_refus_porte_par_une_ligne_de_detail_la_carte_y_renvoie(self):
+        """Critique lot22 (F1) — un refus de chaîne qu'une ligne de contrôle
+        porte déjà (courant d'entrée, grand froid, forte chaleur) : la carte
+        passe en information et nomme cette ligne, en mots ; un seul point."""
+        courant = self._ligne('courant_par_entree_mppt', False,
+                              raison='le courant des panneaux dépasse ce '
+                                     'qu’une entrée de cet onduleur accepte')
+        controle, _ = self._controle(
+            self._servi('incompatible', ['fenêtre supposée']),
+            verdicts=self._pose_saine(courant_par_entree_mppt=courant))
+        self.assertEqual(controle['etat'], 'info')
+        self.assertEqual(controle['valeur_texte'],
+                         'Voir « Courant des panneaux face à l’entrée de l’onduleur »')
+        self.assertEqual(controle['cause'],
+                         'Pose relue : Le courant des panneaux dépasse ce '
+                         'qu’une entrée de cet onduleur accepte — ce point est '
+                         'compté sur la ligne « Courant des panneaux face à '
+                         'l’entrée de l’onduleur »')
+        self.assertNotIn('supposée', controle['cause'])
+        voc = self._ligne('voc_cold_under_vmax', False, bloquant=True,
+                          raison='la tension des panneaux par grand froid '
+                                 'dépasse ce que l’onduleur admet',
+                          temperature_c=4.2)
+        chaud = self._ligne('vmp_hot_over_mppt_min', False,
+                            raison='la chaîne passe sous le bas de la plage')
+        controle, _ = self._controle(
+            self._servi('compatible'),
+            verdicts=self._pose_saine(voc_cold_under_vmax=voc,
+                                      vmp_hot_over_mppt_min=chaud))
+        self.assertEqual(controle['etat'], 'info')
+        self.assertEqual(controle['valeur_texte'],
+                         'Voir « Tension des chaînes par grand froid » et '
+                         '« Tension des chaînes par forte chaleur »')
+        self.assertIn('à 4,2 °C', controle['cause'])
+        self.assertIn('sur les lignes « Tension des chaînes par grand froid »',
+                      controle['cause'])
+
+    def test_pose_reelle_conforme_mais_le_devis_refusera_le_couple(self):
+        """Critique lot22 (F2) — la carte ne dit JAMAIS « Compatible » quand la
+        génération du devis refusera ce couple : elle reste à régler et dit les
+        deux faits, la raison du devis et où la régler."""
+        from apps.calepinage.services.pret_a_envoyer import CIBLE_MATERIEL
+
+        refus = 'le courant des panneaux dépasse ce qu’une entrée accepte'
+        servi = {**self._servi('incompatible', ['fenêtre supposée']),
+                 'refus_au_devis': refus}
+        controle, lecture = self._controle(
+            servi, verdicts=self._pose_saine(), devis_id=41)
+        self.assertEqual(lecture.call_args.kwargs, {'devis_id': 41})
+        self.assertEqual(controle['etat'], 'a_regler')
+        self.assertNotEqual(controle['valeur_texte'], 'Compatible')
+        self.assertEqual(controle['valeur_texte'], 'Le devis refusera ce couple')
+        self.assertEqual(
+            controle['cause'],
+            'La pose relue respecte les limites de l’onduleur, mais le devis '
+            'refusera ce couple panneau / onduleur : ' + refus + '. Pour le '
+            'régler : choisir un autre module ou remplacer l’onduleur dans le '
+            'devis, puis resynchroniser')
+        self.assertEqual(controle['geste'], 'Revoir le choix du matériel')
+        self.assertEqual(controle['cible'], CIBLE_MATERIEL)
+        # Le devis lié laisse passer le couple : la pose fait foi.
+        controle, _ = self._controle(
+            {**self._servi('incompatible', ['fenêtre supposée']),
+             'refus_au_devis': None},
+            verdicts=self._pose_saine(), devis_id=41)
+        self.assertEqual((controle['etat'], controle['valeur_texte'],
+                          controle['cause']), ('ok', 'Compatible', ''))
+        # Sans devis lié, aucun devis à générer : rien n'est demandé à ventes.
+        controle, lecture = self._controle(
+            self._servi('incompatible', ['fenêtre supposée']),
+            verdicts=self._pose_saine())
+        self.assertEqual(lecture.call_args.kwargs, {})
+        self.assertEqual(controle['valeur_texte'], 'Compatible')
+
+    def test_refus_du_devis_sur_un_point_deja_porte_reste_une_information(self):
+        """F1 + F2 — le refus du devis s'ajoute au renvoi, sans second point."""
+        courant = self._ligne('courant_par_entree_mppt', False,
+                              raison='le courant dépasse l’entrée')
+        servi = {**self._servi('incompatible'), 'refus_au_devis': 'courant'}
+        controle, lecture = self._controle(
+            servi, verdicts=self._pose_saine(courant_par_entree_mppt=courant),
+            devis_id=41)
+        self.assertEqual(lecture.call_args.kwargs, {'devis_id': 41})
+        self.assertEqual(controle['etat'], 'info')
+        self.assertTrue(controle['cause'].endswith(
+            ' ; et le devis refusera ce couple panneau / onduleur : courant'))
+
+    def test_borne_absente_fiche_incomplete_jamais_compatible(self):
+        """Obs. 2 — une borne absente n'est JAMAIS remplacée pour conclure :
+        « Fiche incomplète », le champ nommé en clair, le geste et le lien."""
+        from apps.calepinage.services.pret_a_envoyer import CIBLE_MATERIEL
+
+        manque = self._ligne('voc_cold_under_vmax', None, bloquant=True,
+                             source=None, detail='borne non publiée')
+        controle, _ = self._controle(
+            self._servi('compatible'),
+            verdicts=self._pose_saine(voc_cold_under_vmax=manque))
+        self.assertEqual(controle['etat'], 'info')
+        self.assertEqual(controle['valeur_texte'], 'Fiche incomplète')
+        self.assertIn('tension DC maximale absolue', controle['cause'])
+        self.assertEqual(controle['geste'], 'Compléter la fiche de l’onduleur')
+        self.assertEqual(controle['cible'], CIBLE_MATERIEL)
+
+    def test_sans_pose_ou_micro_seul_le_verdict_de_ventes_reste(self):
+        from apps.calepinage.services.chaines import MOTIF_MICRO_SEUL
+
+        micro = [self._ligne(code, None, source=None, detail=MOTIF_MICRO_SEUL)
+                 for code in ('voc_cold_under_vmax', 'courant_par_entree_mppt')]
+        for verdicts in ((), micro):
+            with self.subTest(verdicts=bool(verdicts)):
+                controle, _ = self._controle(
+                    self._servi('reserve', ['écrêtage supposé']),
+                    verdicts=verdicts)
+                self.assertEqual(controle['valeur_texte'],
+                                 'Compatible sous réserve')
+                self.assertEqual(controle['cause'], 'écrêtage supposé')
+
+
+class UnPointParProblemeTest(SimpleTestCase):
+    """Critique lot22 (F1, F2) — par ``agreger`` (le compte que lisent le rail,
+    la pastille, l'assistant et le devis via ``points_a_regler``) : un problème
+    de chaîne ajoute UN point, jamais deux (ligne de détail + carte)."""
+
+    _ligne = staticmethod(CompatibiliteTest._ligne)
+    _pose_saine = CompatibiliteTest._pose_saine
+    _servi = staticmethod(CompatibiliteTest._servi)
+
+    def _lu(self, verdicts, servi, *, devis_id=None):
+        from apps.calepinage.services.pret_a_envoyer import (
+            PRODUCTEURS_ELECTRIQUE, agreger)
+
+        calepinage = _Calepinage()
+        calepinage.devis_id = devis_id
+        publication = {'publiable': True, 'motifs': [], 'etat': 'pret', 'points': 0}
+        materiel = {'absents': (), 'produits': {'module': 11, 'onduleur': 12}}
+        resultat = {'electrique': {'verdicts': list(verdicts)}, 'ratio_dc_ac': None}
+        with mock.patch(PUBLIABLE, return_value=(publication, None, materiel)), \
+                mock.patch(SERVI, return_value=resultat), \
+                mock.patch(TRONCONS, return_value={}), \
+                mock.patch(CONCEPTION_LIEE, return_value=None), \
+                mock.patch(EQUIPEMENTS, return_value={}), \
+                mock.patch(COMPATIBILITE, return_value=servi):
+            lu = agreger(calepinage, PRODUCTEURS_ELECTRIQUE, etape='electrique')
+        return lu['nombre_a_regler'] + lu['nombre_bloquants'], {
+            c['code']: c for c in lu['controles']}
+
+    def test_un_refus_de_chaine_compte_un_point_pas_deux(self):
+        servi = self._servi('incompatible', ['fenêtre supposée'])
+        sain, controles = self._lu(self._pose_saine(), servi)
+        self.assertEqual(controles['compatibilite_equipements']['etat'], 'ok')
+        for code, ligne_de_detail in (
+                ('courant_par_entree_mppt', 'courant_entree'),
+                ('voc_cold_under_vmax', 'tension_froid'),
+                ('vmp_hot_over_mppt_min', 'tension_chaud')):
+            with self.subTest(code=code):
+                refus = self._ligne(code, False, raison='refus de la pose')
+                compte, controles = self._lu(
+                    self._pose_saine(**{code: refus}), servi)
+                self.assertEqual(compte, sain + 1)  # 1 point, pas 2
+                self.assertEqual(controles[ligne_de_detail]['etat'], 'a_regler')
+                self.assertEqual(
+                    controles['compatibilite_equipements']['etat'], 'info')
+
+    def test_pose_saine_refusee_au_devis_compte_un_point(self):
+        servi = self._servi('compatible')
+        sain, _ = self._lu(self._pose_saine(), servi, devis_id=41)
+        compte, controles = self._lu(
+            self._pose_saine(),
+            {**servi, 'refus_au_devis': 'le couple sort des bornes'}, devis_id=41)
+        self.assertEqual(compte, sain + 1)
+        self.assertEqual(controles['compatibilite_equipements']['valeur_texte'],
+                         'Le devis refusera ce couple')
 
 
 class AgregatTest(SimpleTestCase):
@@ -1433,8 +1756,17 @@ class PretAEnvoyerRouteTest(BaseApiCalepinage):
         self.assertIn('verdict_electrique', codes)
         self.assertNotIn('taille_sans_facture', codes)
         self.assertNotIn('visite_validee', codes)
-        self.assertEqual(self.api.get(url, {'etape': 'plafond'}).status_code,
-                         400)
+        inconnue = self.api.get(url, {'etape': 'plafond_x'})
+        self.assertEqual(inconnue.status_code, 400)
+        # Lot 22 (refus en clair) — la phrase dit les étapes admises (seul
+        # moyen, pour un client d'API, de corriger l'appel : l'écran n'envoie
+        # que des étapes fixes), sans recopier la valeur reçue ni nom de clé.
+        texte = inconnue.data['etape']
+        texte = texte[0] if isinstance(texte, list) else texte
+        self.assertIn('electrique', texte)
+        self.assertNotIn('plafond', texte)
+        self.assertNotRegex(texte, r'[a-z]+_[a-z_]+')
+        self.assertNotRegex(texte, r'\bNone\b|\bnull\b')
 
     def test_conception_et_equipements_calcules_une_fois_par_lecture(self):
         # H5 — mutant : retirer ``une_fois_par_lecture`` ⇒ la conception

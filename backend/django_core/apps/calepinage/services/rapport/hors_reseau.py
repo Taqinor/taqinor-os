@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from html import escape
 
-from . import nombre_tel_que_servi
+from . import nombre_tel_que_servi, note_de_periode
 from ..documents.libelles_document import libelle
 from .production import _mois_libelle
 
@@ -90,7 +90,8 @@ def html_de_section(contexte):
     langue = contexte.get('langue') or 'fr'
     par_mois = [m for m in bloc.get('par_mois') or () if isinstance(m, dict)]
     pire = bloc.get('mois_le_plus_defavorable')
-    blocs = [_annuel(bloc, langue), _mois(par_mois, pire, langue)]
+    blocs = [note_de_periode(contexte.get('resultat') or {}, langue),  # R62
+             _annuel(bloc, langue), _mois(par_mois, pire, langue)]
     banque = bloc.get('banque')
     if isinstance(banque, dict):
         blocs.append(_banque(banque, langue))

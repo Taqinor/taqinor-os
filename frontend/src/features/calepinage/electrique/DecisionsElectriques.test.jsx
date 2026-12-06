@@ -17,6 +17,7 @@ vi.mock('../../../api/calepinageApi', () => {
 
 import calepinageApi from '../../../api/calepinageApi'
 import DecisionsElectriques from './DecisionsElectriques'
+import { refusParChamp } from './entreeElectrique'
 import { corpsDeDecisions, depuisEntree } from './DecisionsElectriques.helpers'
 
 const EXEMPLE = exempleContrat('calepinage', 'calepinage_entree_electrique')
@@ -191,6 +192,97 @@ describe('DecisionsElectriques (ACAL154)', () => {
     expect(await screen.findByLabelText(question)).toBeInTheDocument()
     expect(calepinageApi.calepinages.evaluerElectrique).toHaveBeenCalledWith(5, {})
     expect(screen.queryByText(/Coupure d’urgence DC/)).toBeNull()
+  })
+
+  it('R76 : tant que l’évaluation n’a pas répondu, l’étiquette de l’arrêt rapide est neutre (jamais « Arrêt rapide » recopié) puis devient la question servie', async () => {
+    servir(VIDE.entree)
+    let repondre
+    calepinageApi.calepinages.evaluerElectrique.mockReturnValue(new Promise((resolu) => { repondre = resolu }))
+
+    rendre()
+
+    const zone = await screen.findByTestId('acal1550-arret-rapide')
+    expect(zone.querySelector('label').textContent).toBe('Question du dossier en cours de lecture…')
+    expect(zone.querySelector('select')).toBeDisabled()
+    expect(screen.queryByText('Arrêt rapide')).toBeNull()
+
+    const question = 'Le dossier exige-t-il la coupure rapide côté DC ?'
+    repondre({ data: { ...EVALUATION, protections: { questions: [{ ...EVALUATION.protections.questions[0], question }] } } })
+    expect(await screen.findByLabelText(question)).toBeEnabled()
+  })
+
+  it('R76 : évaluation indisponible — étiquette neutre qui le dit, jamais « Arrêt rapide » recopié', async () => {
+    servir(VIDE.entree)
+    calepinageApi.calepinages.evaluerElectrique.mockRejectedValue(new Error('réseau'))
+
+    rendre()
+
+    const zone = await screen.findByTestId('acal1550-arret-rapide')
+    await waitFor(() => expect(zone.querySelector('label').textContent).toBe('Question du dossier indisponible'))
+    expect(screen.queryByText('Arrêt rapide')).toBeNull()
+  })
+
+  /* Reprise de f93f9667e — l'évaluation échouée rendait la liste Oui / Non ACTIVE sous « Question du dossier
+     indisponible » : une réponse pouvait être enregistrée sans aucune question lue. Comme pendant la lecture, la liste
+     est désactivée ; « Réessayer » relit l'évaluation. */
+  it('reprise f93f9667e — évaluation échouée : Oui / Non désactivé, « Réessayer » relit la question, aucune réponse sans question lue', async () => {
+    servir(VIDE.entree)
+    calepinageApi.calepinages.enregistrerEntreeElectrique.mockResolvedValue({ data: {} })
+    const question = 'Le dossier exige-t-il la coupure rapide côté DC ?'
+    calepinageApi.calepinages.evaluerElectrique
+      .mockRejectedValueOnce(new Error('réseau'))
+      .mockResolvedValueOnce({ data: { ...EVALUATION, protections: { questions: [{ ...EVALUATION.protections.questions[0], question }] } } })
+
+    rendre()
+
+    const reessayer = await screen.findByRole('button', { name: 'Réessayer' })
+    const zone = screen.getByTestId('acal1550-arret-rapide')
+    expect(zone.querySelector('label').textContent).toBe('Question du dossier indisponible')
+    expect(zone.querySelector('select')).toBeDisabled()
+    // Enregistrer les autres décisions reste possible, sans réponse à une question non lue.
+    await userEvent.click(screen.getByTestId('acal154-enregistrer'))
+    await waitFor(() => expect(calepinageApi.calepinages.enregistrerEntreeElectrique).toHaveBeenCalledTimes(1))
+    expect(poste().protections?.exigences?.arret_rapide).toBeUndefined()
+
+    await userEvent.click(reessayer)
+    expect(await screen.findByLabelText(question)).toBeEnabled()
+    expect(calepinageApi.calepinages.evaluerElectrique).toHaveBeenCalledTimes(2)
+    expect(screen.queryByRole('button', { name: 'Réessayer' })).toBeNull()
+  })
+
+  it('refus sous une clé non connue : la phrase du serveur seule, sans « error », sans clé brute', async () => {
+    servir(VIDE.entree)
+    const enveloppe = { code: 'validation_error', message: 'Requête invalide.', fields: {}, request_id: 'r-1' }
+    calepinageApi.calepinages.enregistrerEntreeElectrique.mockRejectedValue({
+      response: { status: 400, data: { regle_inconnue: 'Cette décision est refusée.', error: enveloppe } },
+    })
+
+    rendre()
+    await userEvent.click(await screen.findByTestId('acal154-enregistrer'))
+
+    const bandeau = await screen.findByTestId('acal154-bandeau')
+    expect(bandeau.textContent).toBe('Cette décision est refusée.')
+  })
+
+  it('refus 403 {detail, error} : la phrase seule ; refus sans motif : la phrase de repli sans clé', async () => {
+    servir(VIDE.entree)
+    const enveloppe = { code: 'permission_denied', message: 'x', fields: {}, request_id: 'r-2' }
+    calepinageApi.calepinages.enregistrerEntreeElectrique
+      .mockRejectedValueOnce({ response: { status: 403, data: { detail: 'Droit insuffisant.', error: enveloppe } } })
+      .mockRejectedValueOnce({ response: { status: 500, data: {} } })
+
+    rendre()
+    await userEvent.click(await screen.findByTestId('acal154-enregistrer'))
+    expect((await screen.findByTestId('acal154-bandeau')).textContent).toBe('Droit insuffisant.')
+
+    await userEvent.click(screen.getByTestId('acal154-enregistrer'))
+    await waitFor(() => expect(screen.getByTestId('acal154-bandeau').textContent)
+      .toBe('Décisions non enregistrées : le serveur n’a pas accepté la saisie.'))
+  })
+
+  it('refusParChamp écarte l’enveloppe `error` et ne rend jamais un objet', () => {
+    expect(refusParChamp({ a: ['x', 'y'], b: { imbrique: 1 }, error: { code: 'c', message: 'm' } }))
+      .toEqual({ a: 'x y' })
   })
 
   it('une lecture en panne le DIT', async () => {

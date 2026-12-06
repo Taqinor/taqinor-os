@@ -72,7 +72,7 @@ repo yet, the rule still applies to any future integration.
   (e.g. `ventes` emits `devis_accepted`, `crm` subscribes in `apps/crm/receivers.py`
   to advance the lead stage).
 - **Deploys — Claude STOPS AT THE MERGE (règle fondateur 2026-09-08, supersedes the 02/09 « Claude fait
-  TOUT » rule and every older wording).** Reda, 08/09: « stop deploying yourself, it takes you ages to
+  TOUT » rule and every older wording).** EXCEPTION (règle fondateur 2026-12-06): the calepinage L5 campaign session deploys its own lots right after their merge (`scripts/deploy-prod.ps1`, up-to-date script from `origin/main`, one deploy per lot, then a short READ-ONLY check of the real ERP) — see `docs/claude-memory/deploy-manuel-1711.md`; every other session still stops at the merge. Reda, 08/09: « stop deploying yourself, it takes you ages to
   deploy while when I deploy locally it only takes me 2 min ». After a merge to `main`, Claude runs NO
   deploy and NO server wait/verification loop: it says « mergé — à déployer par toi :
   `scripts/deploy-prod.ps1`, ~2 min » and moves on. Only on Reda's explicit request does Claude

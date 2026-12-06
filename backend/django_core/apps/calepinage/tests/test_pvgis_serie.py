@@ -420,6 +420,8 @@ class TerrainGlo30Test(unittest.TestCase):
         self.assertIsNone(r['pente_deg'])
         self.assertIn('pingle', r['motif'])
         self.assertNotIn('tracez son contour sur la carte.', r['motif'])
+        # Jamais un nom de clé du document à l'écran (règle du fondateur).
+        self.assertNotIn('roof_layout', r['motif'])
         r = lire_pente_surface('S1', {}, {'lat': 1, 'lng': 1}, lecteur=jamais)
         self.assertIsNone(r['pente_deg'])
         self.assertIn('dimensions', r['motif'])

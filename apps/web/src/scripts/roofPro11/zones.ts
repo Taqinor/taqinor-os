@@ -15,7 +15,7 @@ import { type AreaRecord, type GabaritZone } from './types';
 import { type RoofShapePan, type RoofShapePreset } from './scene3d';
 import { geodesicAreaM2, isSimplePolygon, pointInPolygon, type LngLat } from '../../lib/roof';
 import { referenceContourRing } from './prefill'; // ACAL71 — le validateur de contour UNIQUE
-import { economieAffichee, facteurDerateAnnuel } from './optimizer'; // ACAL356 — le dérate UNIQUE (ombrage × horizon)
+import { economieAffichee, facteurDerateAnnuel, poseDessineeDuPanActif } from './optimizer'; // ACAL356 — le dérate UNIQUE (ombrage × horizon)
 import { type Obstacle } from '../../lib/obstacles';
 import { pivoterSite } from './siteRotation'; // ACAL514
 import { motifPanVerrouille } from './panVerrouille'; // ACAL520
@@ -33,7 +33,7 @@ import {
   redimensionnerRectangle,
 } from './snap';
 import { memoriserSensDuPan } from './orientationDocument'; // lot 21
-import { computePanStats, computeSiteStats, etiquettePanExistant, hasMultipleBuildings, htmlTableSite, libelleBatiment, type PanStat } from './panStats'; // CALX126, ACAL1431
+import { celluleSurfaceDuPan, computePanStats, computeSiteStats, etiquettePanExistant,hasMultipleBuildings, htmlTableSite, libelleBatiment, type PanStat } from './panStats'; // CALX126, ACAL1431
 // CALX109/CALX110 câblage — le catalogue de modules de la société et le module posé sur
 // CHAQUE pan. `moduleSelect.ts` est PUR (aucun DOM) : c'est ici, dans le panneau du pan, que
 // le choix devient visible, et c'est de là qu'il repart vers le pavage et le document.
@@ -45,6 +45,7 @@ import {
   kwcDuPan,
   lireModulesDisponibles,
   moduleDeDepart,
+  moduleEffectifDuPan,
   resoudreModuleDuPan,
   type CatalogueModules,
   type ModuleDisponible,
@@ -513,7 +514,7 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
     // plafonnées à la facture (1 ⇒ chiffres du solveur inchangés).
     const f = facteurDerateAnnuel(ctx);
     // ACAL1514 — la pose DESSINÉE (« − » / « + » en disposition personnalisée) prime sur le gagnant du solveur, qui ne bouge pas.
-    const dessinee = ctx.layoutMode ? (ctx.freeMode ? ctx.freeState?.panels.length : ctx.layoutState?.occupied.size) : undefined;
+    const dessinee = poseDessineeDuPanActif(ctx); // lot 22 — le même nombre que la note du nombre de panneaux
     const n = dessinee != null && dessinee !== w.placedCount ? dessinee : w.placedCount;
     if (n <= 0) return null;
     const echelle = n / w.placedCount;
@@ -589,11 +590,14 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
     total.panels = posesAffichees.reduce((s, p) => s + (p?.panels ?? 0), 0);
     total.kwc = posesAffichees.reduce((s, p) => s + (p?.kwc ?? 0), 0);
     // ACAL851 — le module CHOISI de chaque pan (le kWc de zone du solveur pour un pan sans choix).
+    // Lot 22 — UN calcul pour le total du site et pour la ligne de chaque pan (`rowHtml`) : `kwcDuPan(nombre, module)`.
+    const kwcDeLaPose = (a: AreaRecord, r: (typeof posesAffichees)[number]) => {
+      const module = moduleDuPan(a); // Lot 22 (reprise) — la résolution de la carte : un module archivé reste le sien
+      return { module, kwc: r && module ? kwcDuPan(r.panels, module) : r?.kwc ?? 0 };
+    };
     const poses = areas.map((a, i) => {
-      const m = a.moduleId ? resoudreModuleDuPan(catalogueAtelier.choisissables, a.moduleId) : null;
-      const module = m && !estRefus(m) ? m : null;
       const r = posesAffichees[i];
-      return { r, module, kwc: r && module ? kwcDuPan(r.panels, module) : r?.kwc ?? 0 };
+      return { r, ...kwcDeLaPose(a, r) };
     }).filter((p) => p.r != null && p.r.panels > 0);
     const watts = new Set(poses.map((p) => (p.module ?? MODULE_PAR_DEFAUT_ATELIER).pmaxWc));
     const watt = watts.size > 1 ? null : watts.size ? [...watts][0] : MODULE_PAR_DEFAUT_ATELIER.pmaxWc;
@@ -637,7 +641,8 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
         const r = poseAfficheeDuPan(a, activeAreaId, liveActive); // T4-X2-010
         const active = a.id === activeAreaId;
         const panels = r ? fmt(r.panels) : '—';
-        const kwc = r ? `${r.kwc.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} kWc` : a.vertices.length >= 3 ? 'non calculé' : 'à tracer';
+        const kwcPan = r ? kwcDeLaPose(a, r).kwc : null; // Lot 22 — même calcul que le total du site, au module du pan
+        const kwc = r ? (kwcPan == null ? '—' : `${kwcPan.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} kWc`) : a.vertices.length >= 3 ? 'non calculé' : 'à tracer';
         const rowClass = active
           ? 'border-brass-400 bg-brass-400/10'
           : 'border-white/10 bg-nuit-900/40';
@@ -712,7 +717,7 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
           <td class="px-1 py-1 text-right">${p.kwc.toLocaleString('fr-FR', { maximumFractionDigits: 2 })}</td>
           <td class="px-1 py-1 text-right whitespace-nowrap">${fmtDeg(p.azimuthDeg)}</td>
           <td class="px-1 py-1 text-right whitespace-nowrap">${fmtDeg(p.pitchDeg)}</td>
-          <td class="px-1 py-1 text-right">${p.areaM2 > 0 ? Math.round(p.areaM2) : '—'}</td>
+          <td class="px-1 py-1 text-right">${celluleSurfaceDuPan(p.areaM2)}</td>
           <td class="px-1 py-1 text-right whitespace-nowrap">${fmtPct(p.occupancyRate)}</td>
         </tr>`,
       )
@@ -984,8 +989,13 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
     const box = document.createElement('div');
     box.id = 'rp9-pan-report';
     box.className = 'mt-2 space-y-1 border border-white/20 p-3 text-xs text-lune-soft';
+    // Lot 22 (restes-c) — la liste des pans défile DANS la boîte, bornée : avec beaucoup de pans, « Appliquer » et
+    // « Annuler » restent sous les cases au lieu de passer sous le bas de l'écran. Style en ligne : la feuille de
+    // l'ERP ne génère pas les classes arbitraires des scripts de apps/web.
     box.innerHTML = `<p>Appliquer le module, le type de toit, la pente et la face de ${esc(nom(source))} à :</p>`
+      + '<div data-report-liste style="max-height: min(40vh, 18rem); overflow-y: auto; overscroll-behavior: contain;">'
       + ctx.areas.filter((a) => a.id !== sourceId).map((a) => `<label class="flex min-h-11 items-center gap-2"><input type="checkbox" value="${esc(a.id)}" />${esc(nom(a))}</label>`).join('')
+      + '</div>'
       + '<p id="rp9-pan-report-note" role="status" class="text-alert-300"></p>'
       + '<button type="button" class="rp9-btn min-h-11" data-report="ok">Appliquer</button> <button type="button" class="rp9-btn min-h-11" data-report="non">Annuler</button>';
     const note = box.querySelector<HTMLElement>('#rp9-pan-report-note')!;
@@ -1015,6 +1025,9 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
       box.remove();
     });
     hote.appendChild(box);
+    // Lot 22 (restes-c) — la boîte s'ajoute au BAS de la fenêtre des zones, loin du bouton cliqué : le panneau qui
+    // défile la ramène sous les yeux (au plus près, sans sauter en haut), au lieu de la laisser hors de l'écran.
+    box.scrollIntoView?.({ block: 'nearest' });
   }
   function refusModulePan(source: AreaRecord): string | null {
     if (!source.moduleId) return null;
@@ -1170,12 +1183,15 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
    * d'aujourd'hui (kWc du résultat de zone, empreinte de l'étude), octet pour octet. Un
    * `moduleId` devenu introuvable rend `null` aussi : on n'invente pas une cote à sa place
    * (le refus, lui, est dit par `syncModulePicker`).
+   * Lot 22 (reprise) — la MÊME résolution que la carte et le panneau « Disposition » (`moduleEffectifDuPan` :
+   * catalogue + modules du document), pour la ligne, le total et le tableau : un module archivé n'y était pas
+   * trouvé et la même pose disait deux kWc. Une fiche sans cotes garde sa puissance (la carte la compte) ;
+   * `computePanStats` ne mesure l'empreinte que sur des cotes présentes.
    */
   function moduleDuPan(a: AreaRecord): ModuleDocument | null {
     if (!a.moduleId) return null;
-    const module = resoudreModuleDuPan(catalogueAtelier.choisissables, a.moduleId);
-    if (estRefus(module)) return null;
-    return estRefus(cotesDeModule(module)) ? null : module;
+    const module = moduleEffectifDuPan(catalogueAtelier.choisissables, ctx.modulesDuDocument, a.moduleId);
+    return estRefus(module) ? null : module;
   }
 
   /** ACAL574 — après un refus, le sélecteur réaffiche le module RÉEL du pan (la garde de focus de `syncModulePicker` l'en empêche). */

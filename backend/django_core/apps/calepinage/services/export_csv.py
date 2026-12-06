@@ -59,7 +59,7 @@ __all__ = ['EXPORTS', 'PAS_DISPONIBLES', 'COLONNES_HORAIRE',
            'DEFAULT_COLONNES_HORAIRE', 'ExportImpossible',
            'NON_CALCULEE', 'NON_PUBLIEE', 'LIBELLE_EMPREINTE_LAYOUT',
            'LIBELLE_EMPREINTE_SIMULATION', 'document_exportable',
-           'encoder_pour_tableur', 'export_csv']
+           'encoder_pour_tableur', 'export_csv', 'quoi_du_fichier']
 
 NON_CALCULEE = 'non calculée'
 NON_PUBLIEE = 'non publiée'
@@ -367,6 +367,18 @@ def _pas_serie_agregee(document):
     precision = f', fenêtre {fenetre}' if fenetre else ''
     motif = (document or {}).get('motif_troncature') or ''
     return f'jour (série agrégée au jour{precision})' + (f' — {motif}' if motif else '')
+
+
+def quoi_du_fichier(document, quoi, pas):
+    """Lot 22 — le mot qui NOMME le fichier (``planche.nom_de_fichier(quoi=...)``).
+
+    Le fichier de la série au pas du jour (demandé par ``pas=jour``, ou série
+    stockée déjà agrégée au jour par la borne de volume) ne s'appelle pas
+    « horaire » : son nom dit ce qu'il contient. Les autres exports gardent
+    leur nom."""
+    if quoi == 'horaire' and (pas == 'jour' or (document or {}).get('serie_tronquee')):
+        return 'jour'
+    return quoi
 
 
 def _export_horaire(document, *, colonnes=None, pas='horaire'):

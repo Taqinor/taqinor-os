@@ -674,7 +674,7 @@ export function monterAtelierPose(ctx: Ctx, deps: AtelierPoseDeps = {}): Atelier
     rendreListe();
     deps.recalc?.();
     deps.rendreSite?.(); // T4-X9-012
-    deps.setStatus?.(`${r.pan.label} rétabli : la surface tracée est retirée.`);
+    deps.setStatus?.(`${r.pan.label} : pan rétabli, la surface tracée est retirée.`); // « pan » s'accorde, le nom (libre) non
   }
   annulerEl?.addEventListener('click', annulerRetrait);
 
@@ -855,22 +855,46 @@ export function positionsAppuis(
   pasM: number | null | undefined,
 ): [number, number][] {
   if (!Array.isArray(contourM) || contourM.length < 3 || !estPositif(pasM)) return [];
-  const points: [number, number][] = [];
-  let reste = 0;
+  // R69 (ACAL1718) — jumeau de `services/fixation.py::_positions_appuis` : le k-ième
+  // appui est à l'abscisse k × pas (aucun reste cumulé d'une arête à l'autre), et un
+  // contour FERMÉ ne repose jamais un appui sur son point de départ — un périmètre
+  // multiple du pas donnait sinon, au gré des arrondis, un poteau de trop.
+  const aretes: [number, number, number, number, number][] = [];
   for (let i = 0; i < contourM.length; i++) {
     const a = contourM[i];
     const b = contourM[(i + 1) % contourM.length];
-    const dx = b[0] - a[0];
-    const dy = b[1] - a[1];
-    const longueur = Math.hypot(dx, dy);
-    if (!(longueur > 0)) continue;
-    for (let d = reste; d < longueur; d += pasM) {
-      points.push([a[0] + (dx * d) / longueur, a[1] + (dy * d) / longueur]);
-      if (points.length >= PLAFOND_APPUIS_DESSINES) return points;
+    const longueur = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (longueur > 0) aretes.push([a[0], a[1], b[0], b[1], longueur]);
+  }
+  const perimetre = aretes.reduce((somme, arete) => somme + arete[4], 0);
+  if (!(perimetre > 0)) return [];
+  let nombre = Math.ceil(perimetre / pasM);
+  if (memeLongueur((nombre - 1) * pasM, perimetre)) nombre -= 1;
+  nombre = Math.min(nombre, PLAFOND_APPUIS_DESSINES);
+  const points: [number, number][] = [];
+  let rang = 0;
+  let debut = 0;
+  for (let k = 0; k < nombre; k++) {
+    const abscisse = k * pasM;
+    while (rang < aretes.length - 1 && abscisse >= debut + aretes[rang][4]) {
+      debut += aretes[rang][4];
+      rang += 1;
     }
-    reste = (((reste - longueur) % pasM) + pasM) % pasM;
+    const [ax, ay, bx, by, longueur] = aretes[rang];
+    const part = Math.min(Math.max((abscisse - debut) / longueur, 0), 1);
+    points.push([ax + (bx - ax) * part, ay + (by - ay) * part]);
   }
   return points;
+}
+
+/** R69 — deux longueurs égales à la précision flottante près : MÊME règle que
+ *  `math.isclose(a, b)` de Python (tolérance relative par défaut, aucune absolue),
+ *  pour que l'atelier et `services/fixation.py::_positions_appuis` comptent le
+ *  même nombre d'appuis sur tout contour. */
+const PRECISION_RELATIVE_ISCLOSE = 1e-9;
+
+function memeLongueur(a: number, b: number): boolean {
+  return Math.abs(a - b) <= PRECISION_RELATIVE_ISCLOSE * Math.max(Math.abs(a), Math.abs(b));
 }
 
 /** CALX124 — ce que la scène a pu dessiner pour une surface, et ce qu'elle n'a
@@ -1075,7 +1099,16 @@ export function construireChampSolPose(
     hauteurLibreM: null,
     aireTerrainM2: surface.areaM2 ?? null,
   });
-  const maillages = volumesTables(placement.tables, offX, offY, dim, `rp11-sol-${surface.id}`);
+  // ACAL1412 — l'EMPRISE du champ se dessine toujours : le tracé en cours disparaît à l'enregistrement et les tables
+  // n'existent qu'une fois le plan du moteur reçu ; sans ce fond le champ enregistré n'avait plus aucune trace à l'écran.
+  const [cx, cy] = centreContour(contourM);
+  const emprise = new THREE.Mesh(
+    new THREE.ShapeGeometry(formeContour(contourM, [cx, cy])),
+    new THREE.MeshBasicMaterial({ color: 0x4f9d69, transparent: true, opacity: dim ? 0.2 : 0.35, depthWrite: false, side: THREE.DoubleSide }),
+  );
+  emprise.name = `rp11-sol-${surface.id}-contour`;
+  emprise.position.set(cx + offX, cy + offY, 0.03);
+  const maillages = [emprise, ...volumesTables(placement.tables, offX, offY, dim, `rp11-sol-${surface.id}`)];
   const nonDessine = placement.tables.length ? [] : ['plan du moteur non reçu : aucune table posée'];
   return { maillages, placement, nonDessine };
 }

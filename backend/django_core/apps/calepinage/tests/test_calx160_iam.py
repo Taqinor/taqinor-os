@@ -43,6 +43,8 @@ from django.test import SimpleTestCase
 
 from apps.calepinage.services.chaine_pertes import LIBELLES, appliquer_chaine
 from apps.calepinage.services.etapes import iam as etape_iam
+from apps.calepinage.services.meteo_fichier import (
+    MOTIF_COMPOSANTES_ABSENTES_FICHIER)
 from apps.calepinage.services.pvgis_serie import (
     MOTIF_COMPOSANTES_ABSENTES, ClientPvgis, _Cache)
 from core.calepinage.soleil import position_solaire
@@ -300,6 +302,15 @@ class EntreeManquanteTest(SimpleTestCase):
         serie = serie_de(SANS_COMPOSANTES, composantes=False)
         _rendue, etape = etape_iam.appliquer(serie, contexte_de())
         self.assertEqual(etape['motif_omission'], MOTIF_COMPOSANTES_ABSENTES)
+
+    def test_acal376_une_serie_de_fichier_porte_son_propre_motif(self):
+        """L'étape reprend le motif que SA série porte : fichier, pas PVGIS."""
+        serie = dict(serie_de(SANS_COMPOSANTES, composantes=False),
+                     motif_composantes=MOTIF_COMPOSANTES_ABSENTES_FICHIER)
+        _rendue, etape = etape_iam.appliquer(serie, contexte_de())
+        self.assertEqual(etape['motif_omission'],
+                         MOTIF_COMPOSANTES_ABSENTES_FICHIER)
+        self.assertNotIn('PVGIS', etape['motif_omission'])
 
     def test_sans_inclinaison_le_champ_est_nomme(self):
         contexte = contexte_de()

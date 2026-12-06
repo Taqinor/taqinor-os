@@ -26,6 +26,20 @@ export const LIBELLE_CHAMP = {
   feu_vert: 'Feu vert bureau d’études',
 }
 
+/** ACAL935 — le titre d'un refus, avec les mots de l'ÉCRAN. Les clés pointées du serveur (`poseSurfaces.0.moduleWc`,
+ *  `zones.2.geometry.moduleId`) nomment un champ du dossier par son rang : on dit « Surface de pose 1 · Module —
+ *  puissance (Wc) », jamais la clé. Une clé inconnue n'est jamais montrée telle quelle (un nom de code n'est pas
+ *  une consigne) : « Point à corriger » ; la phrase du serveur, elle, dit quoi faire et où. */
+export function libelleChamp(champ) {
+  if (LIBELLE_CHAMP[champ]) return LIBELLE_CHAMP[champ]
+  const surface = /^poseSurfaces\.(\d+)\.moduleWc$/.exec(champ || '')
+  if (surface) return `Surface de pose ${Number(surface[1]) + 1} · Module — puissance (Wc)`
+  const pan = /^zones\.(\d+)\.geometry\.moduleId$/.exec(champ || '')
+  if (pan) return `Pan ${Number(pan[1]) + 1} · Module`
+  if (champ === 'poseSurfaces') return 'Surfaces de pose'
+  return 'Point à corriger'
+}
+
 /* ACAL171 (D-ACAL-9) — dérogation « Passer outre » : offerte SEULEMENT à un
    porteur de `calepinage_approuver` (le serveur répond 403 sinon). */
 export const MESSAGE_DEROGATION_RESERVEE = 'Dérogation réservée aux approbateurs'

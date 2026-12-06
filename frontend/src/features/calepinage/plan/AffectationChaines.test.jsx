@@ -98,6 +98,165 @@ describe('etatAffiche (ACAL1535) — un seul verdict : celui du serveur', () => 
       .toBe('Bloquant : 1 point du dossier')
     expect(etatAffiche({ etat: 'pret', points: 0 }, { etat: 'pret', points: 0 }).libelle).toBe('Prêt')
   })
+
+  it('R42 — « à compléter » des deux côtés : le compte du dossier (celui du rail), jamais les 6 manquantes brutes', async () => {
+    const { etatAffiche } = await import('../electrique/etatVerdict')
+    // À chaud : 6 informations manquantes ; au dossier enregistré (rail, « Prêt à envoyer ? ») : 4 lignes à régler.
+    expect(etatAffiche({ etat: 'a_completer', points: 6 }, { etat: 'a_completer', points: 4 }).libelle)
+      .toBe('À compléter : 4 points')
+    // Un point : le singulier suit le même nombre.
+    expect(etatAffiche({ etat: 'a_completer', points: 3 }, { etat: 'a_completer', points: 1 }).libelle)
+      .toBe('À compléter : 1 point')
+  })
+
+  it('R42 — le dossier enregistré, plus grave, l’emporte ; un bloquant de la proposition garde son nombre', async () => {
+    const { etatAffiche } = await import('../electrique/etatVerdict')
+    expect(etatAffiche({ etat: 'a_completer', points: 6 }, { etat: 'bloquant', points: 2 }).libelle)
+      .toBe('Bloquant : 2 points du dossier')
+    // Un bloquant à chaud (la proposition elle-même) garde SON nombre.
+    expect(etatAffiche({ etat: 'bloquant', points: 1 }, { etat: 'a_completer', points: 4 }).libelle)
+      .toBe('Bloquant : 1 point du dossier')
+  })
+
+  /* Reprise de dee5cda40 — l'ancienne attente (`etatAffiche({a_completer, 6}, null)` → « À compléter : 6 points »)
+     figeait le compte à chaud `len(manquantes)`, le nombre que le commit déclare faux : tant que le compte servi
+     (`points_a_regler`) n'est pas lu, AUCUN nombre n'est montré. */
+  it('reprise R42 — compte du dossier pas encore lu : état de lecture neutre, aucun nombre', async () => {
+    const { etatAffiche } = await import('../electrique/etatVerdict')
+    const lu = etatAffiche({ etat: 'a_completer', points: 6 }, null, 'en_cours')
+    expect(lu.libelle).toBe('Lecture du compte des points à régler en cours…')
+    expect(lu.lecture).toBe('en_cours')
+    expect(lu.libelle).not.toMatch(/\d/)
+    // Un « Prêt » à chaud ne parle pas non plus avant le dossier (qui peut rester « à compléter »).
+    expect(etatAffiche({ etat: 'pret', points: 0 }, null, 'en_cours').libelle)
+      .toBe('Lecture du compte des points à régler en cours…')
+  })
+
+  it('reprise R42 — lecture du compte échouée : dit en clair, aucun nombre', async () => {
+    const { etatAffiche } = await import('../electrique/etatVerdict')
+    const lu = etatAffiche({ etat: 'a_completer', points: 6 }, null, 'echec')
+    expect(lu.libelle).toBe('Le compte des points à régler n’a pas pu être lu')
+    expect(lu.lecture).toBe('echec')
+    expect(lu.libelle).not.toMatch(/\d/)
+  })
+
+  /* Lot 22 (compte-pose-vivante) — dossier publié « prêt », proposition à chaud « à compléter » : le serveur ne sert
+     PAS de compte à la racine (`points: null`, ce n'est pas celui du dossier). L'écran écrivait « À compléter : 0 point ». */
+  it('lot 22 — compte non servi (`points` nul ou absent) : « À compléter » SANS nombre, jamais « 0 point »', async () => {
+    const { etatAffiche, libelleEtat } = await import('../electrique/etatVerdict')
+    const lu = etatAffiche({ etat: 'a_completer', points: null }, { etat: 'pret', points: 0 })
+    expect(lu.libelle).toBe('À compléter')
+    expect(lu.ton).toBe('warning')
+    expect(etatAffiche({ etat: 'a_completer' }, { etat: 'pret', points: 0 }).libelle).toBe('À compléter')
+    expect(libelleEtat('a_completer', undefined).libelle).toBe('À compléter')
+    expect(libelleEtat('a_completer', 0).libelle).toBe('À compléter')
+    expect(libelleEtat('bloquant', null).libelle).toBe('Bloquant')
+    // Un compte servi garde son nombre.
+    expect(libelleEtat('a_completer', 2).libelle).toBe('À compléter : 2 points')
+    expect(libelleEtat('bloquant', 1).libelle).toBe('Bloquant : 1 point du dossier')
+  })
+})
+
+describe('AffectationChaines (reprise R42) — le résumé attend le compte servi', () => {
+  const proposer = () => {
+    glisserSur([B1, B2])
+    saisir('chaine', '2')
+    saisir('mppt', '2')
+    saisir('onduleur', '1')
+    fireEvent.click(screen.getByTestId('cal234-affecter'))
+  }
+  const CHAUD = { ...VERDICT_CONFORME, verdict: 'indetermine', etat: 'a_completer', points: 6, publication: null }
+
+  it('compte du dossier encore en lecture : « lecture en cours… », jamais les 6 manquantes à chaud', async () => {
+    calepinageApi.calepinages.evaluerElectrique.mockImplementation((_id, corps) => (corps?.entree_electrique
+      ? Promise.resolve({ data: CHAUD })
+      : new Promise(() => {})))
+    rendre()
+    await screen.findByTestId('cal234-ecran')
+    proposer()
+    const etat = await screen.findByTestId('cal234-verdict-etat')
+    await waitFor(() => expect(etat).toHaveTextContent('Lecture du compte des points à régler en cours…'))
+    expect(etat).not.toHaveTextContent(/\d/)
+    expect(screen.queryByTestId('cal234-compte-reessayer')).toBeNull()
+  })
+
+  it('lecture du compte échouée : dit en clair avec « Réessayer », puis le compte servi une fois relu', async () => {
+    let lectures = 0
+    calepinageApi.calepinages.evaluerElectrique.mockImplementation((_id, corps) => {
+      if (corps?.entree_electrique) return Promise.resolve({ data: CHAUD })
+      lectures += 1
+      return lectures === 1
+        ? Promise.reject(new Error('réseau'))
+        : Promise.resolve({ data: { ...CHAUD, points: 4, publication: { etat: 'a_completer', points: 4 } } })
+    })
+    rendre()
+    await screen.findByTestId('cal234-ecran')
+    proposer()
+    const etat = await screen.findByTestId('cal234-verdict-etat')
+    await waitFor(() => expect(etat).toHaveTextContent('Le compte des points à régler n’a pas pu être lu'))
+    expect(etat).not.toHaveTextContent(/\d/)
+    fireEvent.click(await screen.findByRole('button', { name: 'Réessayer' }))
+    await waitFor(() => expect(screen.getByTestId('cal234-verdict-etat')).toHaveTextContent('À compléter : 4 points'))
+    expect(screen.queryByRole('button', { name: 'Réessayer' })).toBeNull()
+  })
+
+  /* Reprise lot 22 — la relecture d'après l'enregistrement a échoué (`non_relu`) : le résumé dit la phrase claire ET offre
+     « Réessayer la lecture » (le même geste que la carte « Prêt à envoyer ? », `reessayerRelecture`). */
+  it('reprise lot 22 — relecture d’après l’enregistrement échouée : « Réessayer la lecture » est offert et relance la lecture', async () => {
+    const { attendreRelecture, perimerLecturePret, useRelanceRelecture } = await import('../commun/lecturePretAEnvoyer')
+    const Sonde = () => <output data-testid="sonde-relances">{useRelanceRelecture(1)}</output>
+    calepinageApi.calepinages.evaluerElectrique.mockImplementation((_id, corps) => Promise.resolve({
+      data: corps?.entree_electrique ? CHAUD : { ...CHAUD, points: 4, publication: { etat: 'a_completer', points: 4 } },
+    }))
+    render(<MemoryRouter><Sonde /><AffectationChaines calepinageId={1} /></MemoryRouter>)
+    await screen.findByTestId('cal234-ecran')
+    proposer()
+    const etat = await screen.findByTestId('cal234-verdict-etat')
+    await waitFor(() => expect(etat).toHaveTextContent('À compléter : 4 points'))
+    expect(screen.queryByTestId('cal234-compte-relire')).toBeNull()
+    const echouee = Promise.reject(new Error('réseau'))
+    echouee.catch(() => {})
+    await act(async () => { attendreRelecture(1, 1, [echouee]); await echouee.catch(() => {}) })
+    await waitFor(() => expect(screen.getByTestId('cal234-verdict-etat'))
+      .toHaveTextContent('Le compte des points à régler n’a pas pu être relu après l’enregistrement'))
+    expect(screen.getByTestId('cal234-verdict-etat')).not.toHaveTextContent(/\d/)
+    expect(screen.getByTestId('sonde-relances')).toHaveTextContent('0')
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer la lecture' }))
+    expect(screen.getByTestId('sonde-relances')).toHaveTextContent('1')
+    act(() => perimerLecturePret(1, 1))
+  })
+
+  /* Lot 22 (compte-pose-vivante) — UN compte partout : quand le rail et « Prêt à envoyer ? » disent « à relire » (pose
+     changée à l'écran) ou « lecture en cours… » (relecture après l'enregistrement), le résumé de l'affectation ne garde
+     pas le nombre du dossier lu sur l'ANCIENNE pose. */
+  it('lot 22 — compte du rail périmé (« à relire », puis « lecture en cours… ») : aucun nombre ici non plus', async () => {
+    const { signalerPoseDifferente, attendreRelecture } = await import('../commun/lecturePretAEnvoyer')
+    calepinageApi.calepinages.evaluerElectrique.mockImplementation((_id, corps) => Promise.resolve({
+      data: corps?.entree_electrique ? CHAUD : { ...CHAUD, points: 4, publication: { etat: 'a_completer', points: 4 } },
+    }))
+    rendre()
+    await screen.findByTestId('cal234-ecran')
+    proposer()
+    const etat = await screen.findByTestId('cal234-verdict-etat')
+    await waitFor(() => expect(etat).toHaveTextContent('À compléter : 4 points'))
+    // La pose à l'écran n'est plus celle du compte lu.
+    act(() => signalerPoseDifferente(1, true))
+    expect(screen.getByTestId('cal234-verdict-etat')).toHaveTextContent('Compte des points à régler à relire')
+    expect(screen.getByTestId('cal234-verdict-etat')).not.toHaveTextContent(/\d/)
+    expect(screen.queryByTestId('cal234-compte-reessayer')).toBeNull()
+    // Enregistrée : la relecture est en cours.
+    let servir
+    const relue = new Promise((resolve) => { servir = resolve })
+    act(() => {
+      signalerPoseDifferente(1, false)
+      attendreRelecture(1, 1, [relue])
+    })
+    expect(screen.getByTestId('cal234-verdict-etat')).toHaveTextContent('Lecture du compte des points à régler en cours…')
+    expect(screen.getByTestId('cal234-verdict-etat')).not.toHaveTextContent(/\d/)
+    // Relue : le compte servi revient.
+    await act(async () => { servir(); await relue })
+    await waitFor(() => expect(screen.getByTestId('cal234-verdict-etat')).toHaveTextContent('À compléter : 4 points'))
+  })
 })
 
 describe('AffectationChaines (CAL234) — le geste', () => {
@@ -122,6 +281,23 @@ describe('AffectationChaines (CAL234) — le geste', () => {
       expect(screen.getByTestId(`cal234-module-${ligne.module}`))
         .toHaveAttribute('data-source', ligne.source)
     })
+  })
+
+  it('lot 22 — « Teinter par MPPT » ne déborde pas de sa carte : la rangée se replie, le libellé entier passe à la ligne', async () => {
+    rendre()
+    await screen.findByTestId('cal234-ecran')
+
+    const mppt = screen.getByTestId('cal234-mode-mppt')
+    expect(mppt).toHaveTextContent('Teinter par MPPT')
+    for (const id of ['cal234-mode-chaine', 'cal234-mode-mppt']) {
+      const bouton = screen.getByTestId(id)
+      expect(bouton).not.toHaveClass('whitespace-nowrap')
+      expect(bouton).not.toHaveClass('h-[var(--control-h)]')
+      expect(bouton).toHaveClass('whitespace-normal', 'max-w-full', 'h-auto')
+      expect(bouton.parentElement).toBe(mppt.parentElement)
+    }
+    expect(mppt.parentElement).toHaveClass('flex-wrap', 'min-w-0')
+    expect(mppt.parentElement).toHaveAttribute('data-testid', 'lot22-modes-teinte')
   })
 })
 
@@ -281,6 +457,7 @@ describe('AffectationChaines (CAL234) — le verdict SERVEUR', () => {
   })
 
   it('ACAL935 : le résumé dit « À compléter : N points », jamais « indetermine »', async () => {
+    // Le compte servi (`publication.points`, lu au montage par l'appel au corps vide) fait foi.
     calepinageApi.calepinages.evaluerElectrique.mockResolvedValue({
       data: {
         ...VERDICT_CONFORME,
@@ -288,6 +465,7 @@ describe('AffectationChaines (CAL234) — le verdict SERVEUR', () => {
         manquantes: ['Onduleur : non désigné.'],
         etat: 'a_completer',
         points: 16,
+        publication: { etat: 'a_completer', points: 16 },
       },
     })
     rendre()
@@ -336,16 +514,26 @@ describe('AffectationChaines (CAL234) — le verdict SERVEUR', () => {
     expect(appelsProposition()).toHaveLength(0)
   })
 
-  it('aucun module sélectionné : l’erreur le dit, rien ne part', async () => {
+  // Reprise lot 22 — « Affecter la sélection » n'était cliquable que pour répondre « Aucun module sélectionné » : il est
+  // désactivé (`aria-disabled`, pas seulement une infobulle) tant que rien n'est sélectionné, avec la RAISON dite à côté
+  // (l'ancien message d'erreur devient cette raison), et se réactive dès qu'un module l'est.
+  it('reprise lot 22 — aucun module sélectionné : le bouton est désactivé, la raison est dite à côté, rien ne part', async () => {
     rendre()
     await screen.findByTestId('cal234-ecran')
 
+    const bouton = screen.getByTestId('cal234-affecter')
+    const raison = screen.getByTestId('cal234-affecter-raison')
+    expect(bouton).toHaveAttribute('aria-disabled', 'true')
+    expect(raison).toHaveTextContent('Sélectionnez d’abord un ou plusieurs panneaux')
+    expect(bouton).toHaveAttribute('aria-describedby', raison.id)
     saisir('chaine', '2')
-    fireEvent.click(screen.getByTestId('cal234-affecter'))
-
-    expect(screen.getByTestId('cal234-erreur-selection'))
-      .toHaveTextContent('Aucun module sélectionné')
+    fireEvent.click(bouton)
     expect(appelsProposition()).toHaveLength(0)
+    expect(screen.queryByTestId('cal234-erreur-selection')).toBeNull()
+
+    glisserSur([B1])
+    expect(screen.getByTestId('cal234-affecter')).toHaveAttribute('aria-disabled', 'false')
+    expect(screen.queryByTestId('cal234-affecter-raison')).toBeNull()
   })
 
   it('lot 20 — le geste d’ajout à la sélection est DIT à l’écran (Maj + clic), là où la sélection se fait', async () => {
@@ -425,6 +613,52 @@ describe('AffectationChaines (CAL234) — enregistrer et revenir à l’auto', (
 
     expect(await screen.findByTestId('cal234-erreur-affectation'))
       .toHaveTextContent('affecté deux fois')
+  })
+
+  it('lot 22 — un refus sous une clé inconnue + l’enveloppe `error` : le motif en clair, jamais « [object Object] » ni « error »', async () => {
+    calepinageApi.calepinages.enregistrerEntreeElectrique.mockRejectedValue({
+      response: { data: {
+        temperatures: ['Température minimale absente.', 'Température maximale absente.'],
+        error: { code: 'validation_error', message: 'Requête invalide.', fields: {}, request_id: 'r-1' },
+      } },
+    })
+    rendre()
+    await screen.findByTestId('cal234-ecran')
+    glisserSur([B1])
+    saisir('chaine', '2')
+    saisir('mppt', '2')
+    saisir('onduleur', '1')
+    fireEvent.click(screen.getByTestId('cal234-affecter'))
+    await waitFor(() => {
+      expect(screen.getByTestId('cal234-enregistrer')).not.toBeDisabled()
+    })
+    fireEvent.click(screen.getByTestId('cal234-enregistrer'))
+
+    expect(await screen.findByTestId('cal234-erreur-temperatures'))
+      .toHaveTextContent('Température minimale absente. Température maximale absente.')
+    expect(screen.queryByTestId('cal234-erreur-error')).toBeNull()
+    expect(screen.getByTestId('cal234-ecran').textContent).not.toMatch(/\[object Object\]/)
+  })
+
+  it('lot 22 — un 400 qui ne porte QUE l’enveloppe `error` : la phrase de repli, pas l’objet', async () => {
+    calepinageApi.calepinages.enregistrerEntreeElectrique.mockRejectedValue({
+      response: { data: { error: { code: 'validation_error', message: 'Requête invalide.', fields: {}, request_id: 'r-2' } } },
+    })
+    rendre()
+    await screen.findByTestId('cal234-ecran')
+    glisserSur([B1])
+    saisir('chaine', '2')
+    saisir('mppt', '2')
+    saisir('onduleur', '1')
+    fireEvent.click(screen.getByTestId('cal234-affecter'))
+    await waitFor(() => {
+      expect(screen.getByTestId('cal234-enregistrer')).not.toBeDisabled()
+    })
+    fireEvent.click(screen.getByTestId('cal234-enregistrer'))
+
+    expect(await screen.findByTestId('cal234-erreur-affectation'))
+      .toHaveTextContent('Enregistrement refusé par le serveur.')
+    expect(screen.queryByTestId('cal234-erreur-error')).toBeNull()
   })
 
   it('erreur réseau au chargement : message français, aucune grille inventée', async () => {

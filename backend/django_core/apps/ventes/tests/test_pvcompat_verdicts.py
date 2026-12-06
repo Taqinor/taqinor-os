@@ -445,6 +445,50 @@ class VerdictPanneauOnduleurTest(SimpleTestCase):
             {k: catalogue[k] for k in ('statut', 'longueur_chaine', 'raisons')})
         self.assertIn('supposé', suppose['detail'])
 
+    def test_un_refus_de_balayage_annonce_sa_configuration_supposee(self):
+        """Rejeu R59 (obs. 1) — le verdict de ventes juge un nombre de panneaux
+        PLAUSIBLE à −5 °C / 70 °C, pas une pose relue : sa première raison le
+        dit, avec la configuration jugée, pour qu'aucun refus ne passe pour
+        celui d'un toit (23 chaînes de 1 à 4,2 °C posées, 8 supposées)."""
+        annonce = 'configuration supposée, aucune pose relue ('
+        refuse = cp.verdict_panneau_onduleur(
+            _panneau_710(), _onduleur_isc_etroit_fictif())
+        self.assertEqual(refuse['statut'], cp.STATUT_INCOMPATIBLE)
+        self.assertTrue(refuse['raisons'][0].startswith(annonce),
+                        refuse['raisons'])
+        self.assertIn('-5,0 °C par grand froid, 70,0 °C par forte chaleur) — ',
+                      refuse['raisons'][0])
+        self.assertEqual(sum(annonce in r for r in refuse['raisons']), 1)
+        reserve = cp.verdict_panneau_onduleur(_panneau_710(),
+                                              _onduleur_305v_fictif())
+        self.assertEqual(reserve['statut'], cp.STATUT_RESERVE)
+        self.assertTrue(reserve['raisons'][0].startswith(annonce),
+                        reserve['raisons'])
+        self.assertIn('chaîne', reserve['raisons'][0])
+        self.assertIn(' de 5 panneaux, -5,0 °C', reserve['raisons'][0])
+
+    def test_demarrage_absent_de_la_fiche_ne_prend_pas_le_defaut_de_90_v(self):
+        """Rejeu R59 (obs. 2) — fiche sans tension de démarrage : le verdict
+        retombe sur le bas de plage MPPT de la fiche (repli du noyau), pas sur
+        les 90 V par défaut qui refusaient une chaîne de 1 module (Vmp chaud
+        35,1 V) que la plage MPPT 30-60 V publiée accepte."""
+        fiche = dict(
+            ond_ac_kw=Decimal('2.50'), ond_phases=1, ond_n_mppt=4,
+            ond_mppt_v_min=Decimal('30.0'), ond_mppt_v_max=Decimal('60.0'),
+            ond_v_max_abs=Decimal('60.0'), ond_i_max_mppt_a=Decimal('20.0'),
+            ond_isc_max_mppt_a=Decimal('25.0'), ond_bat_aucune=True,
+            ond_bat_v_min=None, ond_bat_v_max=None)
+        muette = cp.verdict_panneau_onduleur(_panneau_710(), _onduleur(
+            32, 'Onduleur réseau compact 2,5kW', ond_v_demarrage_v=None,
+            **fiche))
+        texte = ' '.join(muette['raisons'] + [muette['detail']])
+        self.assertNotEqual(muette['statut'], cp.STATUT_INCOMPATIBLE, texte)
+        self.assertNotIn('90,0 V', texte)
+        declare = cp.verdict_panneau_onduleur(_panneau_710(), _onduleur(
+            33, 'Onduleur réseau compact 2,5kW',
+            ond_v_demarrage_v=Decimal('90.0'), **fiche))
+        self.assertEqual(declare['statut'], cp.STATUT_INCOMPATIBLE)
+
 
 class VerdictBatterieOnduleurTest(SimpleTestCase):
     def test_tension_dans_la_plage(self):

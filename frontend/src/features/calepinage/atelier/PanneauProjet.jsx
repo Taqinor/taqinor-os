@@ -54,6 +54,17 @@ const LIBELLE_BLOC = {
   calepinage: 'Identifiants du calepinage',
 }
 
+/** Le NOM français du champ refusé (1er segment du chemin) ; inconnu → aucun préfixe, la phrase seule. */
+const NOM_CHAMP = {
+  format_version: 'Version du fichier', roof_layout: 'Conception', postes_pertes: 'Postes de pertes',
+  variantes: 'Variantes', saisies: 'Saisies électriques', lead: 'Lead', client: 'Client', titre: 'Titre',
+}
+
+const prefixe = (champ) => {
+  const cle = champ.split(/[.[]/)[0]
+  return Object.hasOwn(NOM_CHAMP, cle) ? `${NOM_CHAMP[cle]} : ` : ''
+}
+
 /** Le refus du serveur — `{champ, motif}` ou `null` — depuis un corps JSON
     ordinaire (`import-projet/`) ou un corps BLOB (l'export demande
     `responseType: 'blob'`) — même discipline que
@@ -239,7 +250,7 @@ export default function Projet({ calepinageId: idPropose } = {}) {
 
         {erreur && (
           <p role="alert" className="mt-2 text-sm text-destructive" data-testid="cal-projet-erreur">
-            {erreur.champ ? `${erreur.champ} : ` : ''}{erreur.motif}
+            {prefixe(erreur.champ)}{erreur.motif}
           </p>
         )}
 

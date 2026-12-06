@@ -367,6 +367,22 @@ def _nombre_schema(bornes):
     return {'type': 'number', 'minimum': bornes[0], 'maximum': bornes[1]}
 
 
+#: lot22 (refus en clair) — le nom de chaque paramètre en mots, pour la PHRASE du
+#: refus. Seul l'assistant lit ces refus (``agent_actions.CONTENANCE``) : aucun
+#: écran ne les montre, donc ce ne sont pas des libellés d'écran mais des mots du
+#: métier ; le NOM du paramètre à corriger reste porté par la clé ``field``.
+LIBELLES_CONTENANCE = {
+    'lead': 'Le lead', 'origine': "L'origine", 'produit': 'Le panneau',
+    'longueur_m': 'La longueur du toit (en mètres)',
+    'largeur_m': 'La largeur du toit (en mètres)',
+    'pente_deg': 'La pente du toit (en degrés)', 'toit_plat': 'Le toit plat',
+}
+
+
+def _bornes_en_clair(bornes):
+    return ' et '.join(f'{borne:g}'.replace('.', ',') for borne in bornes)
+
+
 def _nombre_borne(brut, champ, bornes):
     """Un nombre fini dans ``bornes``, sinon :class:`RefusAssistant` (400)."""
     try:
@@ -374,8 +390,10 @@ def _nombre_borne(brut, champ, bornes):
     except ValueError:
         valeur = None
     if valeur is None or valeur != valeur or not (bornes[0] <= valeur <= bornes[1]):
-        raise RefusAssistant(f'{champ} : un nombre entre {bornes[0]:g} et {bornes[1]:g}.',
-                             champ, 'parametre_invalide', status.HTTP_400_BAD_REQUEST)
+        raise RefusAssistant(
+            f'{LIBELLES_CONTENANCE[champ]} doit être un nombre entre '
+            f'{_bornes_en_clair(bornes)}.',
+            champ, 'parametre_invalide', status.HTTP_400_BAD_REQUEST)
     return valeur
 
 
@@ -384,36 +402,43 @@ def _lire_contenance(params):
     nommé pour un paramètre inconnu, répété, hors borne ou hors origine."""
     for cle in params:
         if cle not in PARAMS_CONTENANCE or len(params.getlist(cle)) > 1:
-            raise RefusAssistant(f'Paramètre refusé : {cle} (inconnu ou répété).', cle,
-                                 'parametre_refuse', status.HTTP_400_BAD_REQUEST)
+            # Le nom reçu n'est pas répété dans la phrase (il peut être
+            # n'importe quoi) : la clé ``field`` le porte.
+            raise RefusAssistant(
+                "Un paramètre de la demande n'est pas accepté (inconnu ou "
+                'donné deux fois) : retirez-le.', cle,
+                'parametre_refuse', status.HTTP_400_BAD_REQUEST)
     origine = params.get('origine')
     if origine not in ORIGINES:
-        raise RefusAssistant('origine : visite, trace ou dicte.', 'origine',
-                             'origine_invalide', status.HTTP_400_BAD_REQUEST)
+        raise RefusAssistant("L'origine doit être « visite », « trace » ou « dicte ».",
+                             'origine', 'origine_invalide', status.HTTP_400_BAD_REQUEST)
     # Règles ENTRE paramètres : le schéma ne sait pas les dire, donc un 409
     # nommé (jamais un 400 sur une requête conforme au schéma publié).
     dictes = [cle for cle in PARAMS_DICTES if cle in params]
     if dictes and origine != 'dicte':
-        raise RefusAssistant(f'{dictes[0]} : seulement avec origine=dicte.', dictes[0],
-                             'parametre_refuse')
+        raise RefusAssistant(
+            f"{LIBELLES_CONTENANCE[dictes[0]]} ne se donne qu'avec l'origine « dicte ».",
+            dictes[0], 'parametre_refuse')
     cotes = {}
     if origine == 'dicte':
         for cle in ('longueur_m', 'largeur_m'):
             if cle not in params:
-                raise RefusAssistant(f'{cle} : obligatoire avec origine=dicte.', cle,
-                                     'parametre_manquant')
+                raise RefusAssistant(
+                    f"{LIBELLES_CONTENANCE[cle]} est obligatoire avec l'origine « dicte ».",
+                    cle, 'parametre_manquant')
             cotes[cle] = _nombre_borne(params[cle], cle, BORNES_COTE_M)
         plat = str(params.get('toit_plat', '')).strip().lower()
         cotes['toit_plat'] = plat in ('true', '1', 'oui')
         cotes['pente_deg'] = (_nombre_borne(params['pente_deg'], 'pente_deg', BORNES_PENTE_DEG)
                               if 'pente_deg' in params else None)
         if not cotes['toit_plat'] and cotes['pente_deg'] is None:
-            raise RefusAssistant('pente_deg : donnez la pente, ou toit_plat=true.',
-                                 'pente_deg', 'pente_manquante')
+            raise RefusAssistant(
+                'Donnez la pente du toit (en degrés), ou indiquez que le toit est plat.',
+                'pente_deg', 'pente_manquante')
     produit = str(params.get('produit', '')).strip()
     if produit and not (produit.isascii() and produit.isdigit() and len(produit) < 19):
-        raise RefusAssistant("produit : l'identifiant entier du panneau.", 'produit',
-                             'parametre_invalide', status.HTTP_400_BAD_REQUEST)
+        raise RefusAssistant("Le panneau se désigne par son identifiant entier.",
+                             'produit', 'parametre_invalide', status.HTTP_400_BAD_REQUEST)
     return origine, cotes, (int(produit) if produit else None)
 
 

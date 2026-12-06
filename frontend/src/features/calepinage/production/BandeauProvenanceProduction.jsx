@@ -4,11 +4,15 @@ import { PVGIS_LIVE_LOSS_PCT } from '@rooflib/systemLoss'
 import { tailleDifferente, texteKwc } from '@roofpro/tailleConception' // T4-X9 — LE prédicat de taille
 import calepinageApi from '../../../api/calepinageApi'
 import useResource from '../../../hooks/useResource'
-import { formatDate, formatNumber, formatPercent } from '../../../lib/format'
+import { ecartEstNul, formatDate, formatEcartPct, formatNumber, formatPercent } from '../../../lib/format'
 import { PARAM_ONGLET } from '../atelier/onglets'
 import { ecouterResultat } from '../atelier/simulationFraiche'
 import { estProfilDepart, MENTION_PUBLIEE } from '../reglages/profilDepart'
-import { estIncomplet, SIMULATION_A_REFAIRE, simulationARefaire } from './BandeauProvenanceProduction.helpers'
+import {
+  estIncomplet, ligneDuRegistre, nomDeComposante, nomDuReglage, periodeMeteo, phraseSimulationARefaire, simulationARefaire,
+  valeurDuReglage,
+} from './BandeauProvenanceProduction.helpers'
+import { libelleSource } from './DiagrammePertes.helpers'
 import Pourquoi from '../commun/Pourquoi'
 import { lienManque } from './lienManque'
 
@@ -39,7 +43,11 @@ import { lienManque } from './lienManque'
    `data-source-prod` de `#rp9-reco-why`, posé par `optimizer.ts::paintCard`) ;
    la perte citée est la constante réellement passée au service, importée. */
 const MENTION_PVGIS = `Estimation rapide (PVGIS PVcalc, pertes forfaitaires ${PVGIS_LIVE_LOSS_PCT} %)`
-const MENTION_ATELIER = "Estimation rapide de l'atelier — avant la simulation"
+/* R81 — la mention de l'atelier ne parle JAMAIS de simulation : « avant la simulation » contredisait, sur la même ligne,
+   « — Simulation : P50 … » dès qu'une simulation existait (y compris celle que le serveur lance seul après un
+   enregistrement). Jamais simulé : la ligne dit seulement ce qu'est le chiffre ; simulé : la moitié « Simulation »
+   vient à sa suite. */
+const MENTION_ATELIER = "Estimation rapide de l'atelier"
 const pvgisARepondu = (source) => /PVGIS/.test(source || '') && !/indisponible|table/i.test(source || '')
 
 function useSourceCarte() {
@@ -59,7 +67,7 @@ function useSourceCarte() {
     « à jour » : la ligne dit « Le devis annonce » sans nommer de devis, comme avant. */
 export default function BandeauProvenanceProduction({ calepinageId, chiffrage = null, devisLie = false, variante = false }) {
   const source = useSourceCarte()
-  const { data: lu } = useResource(
+  const { data: lu, loading: enLecture } = useResource(
     () => calepinageApi.calepinages.resultat(calepinageId), calepinageId,
     {
       select: (r) => r.data,
@@ -79,15 +87,19 @@ export default function BandeauProvenanceProduction({ calepinageId, chiffrage = 
 
   return (
     <p className="mt-2 text-xs text-foreground" data-testid="calx65-bandeau">
-      <span data-testid="calx65-rapide">{pvgisARepondu(source) ? MENTION_PVGIS
-        : simulationARefaire(data) ? "Estimation rapide de l'atelier" : MENTION_ATELIER}</span>
+      <span data-testid="calx65-rapide">{pvgisARepondu(source) ? MENTION_PVGIS : MENTION_ATELIER}</span>
       {!aSimulation && simulationARefaire(data) && (
         <span className="block" data-testid="cal-simulation-a-refaire">
-          {`${SIMULATION_A_REFAIRE} `}
+          {`${phraseSimulationARefaire(data)} `}
           <Link to={`/calepinage/${calepinageId}?${PARAM_ONGLET}=production`} className="text-primary-text underline">
             relancer la simulation
           </Link>
         </span>
+      )}
+      {/* Reprise lot 22 — recalculé et toujours partiel : la phrase servie, sans lien de relance (même fichier, même
+          résultat) ; le geste (fichier de douze mois ou source par défaut) est dans la phrase. */}
+      {!aSimulation && !simulationARefaire(data) && periodeMeteo(data) && (
+        <span className="block" data-testid="cal-periode-meteo">{periodeMeteo(data).message}</span>
       )}
       {aSimulation && (
         <span data-testid="calx65-simulation">
@@ -108,8 +120,14 @@ export default function BandeauProvenanceProduction({ calepinageId, chiffrage = 
         </span>
       )}
       <EcartDevis ecart={data?.ecart_devis} borneHaute={borneHaute} />
-      <DevisAnnonce chiffrage={chiffrage} p50={aSimulation ? p50 : null} borneHaute={borneHaute} devisLie={devisLie}
-        kwcPose={data?.pose?.kwc} conception={variante ? null : data?.conception} />
+      {/* R77 — état de lecture neutre : tant que `GET resultat/` n'a pas répondu, la taille de la pose est inconnue et la ligne
+          disait « Conception du lead … » avant de changer de phrase. Rien de chiffré avant la lecture (échec : l'ancienne ligne). */}
+      {!(enLecture && !data) && (
+        <DevisAnnonce chiffrage={chiffrage} p50={aSimulation ? p50 : null} borneHaute={borneHaute} devisLie={devisLie}
+          kwcPose={data?.pose?.kwc} conception={variante ? null : data?.conception}
+          motifEcart={variante || data?.ecart_devis != null ? '' : data?.ecart_devis_motif}
+          nomDevisLie={data?.devis_lie_reference || data?.conception?.devis_lie?.reference || ''} />
+      )}
     </p>
   )
 }
@@ -147,7 +165,7 @@ function phraseDuDevis(conception, devisLie) {
   return { annonce: null, suite: lie.a_jour === false ? `${nom} ne porte pas la pose enregistrée (à resynchroniser).` : `Devis lié : ${lie.reference || 'sans référence'}.` }
 }
 
-function DevisAnnonce({ chiffrage, p50, borneHaute = null, devisLie = false, kwcPose = null, conception = null }) {
+function DevisAnnonce({ chiffrage, p50, borneHaute = null, devisLie = false, kwcPose = null, conception = null, motifEcart = '', nomDevisLie = '' }) {
   const prod = chiffrage?.production_annuelle_kwh
   if (!prod) return null
   if (prod.etat === 'non_servi' || prod.etat === 'indisponible') {
@@ -164,10 +182,20 @@ function DevisAnnonce({ chiffrage, p50, borneHaute = null, devisLie = false, kwc
   // que le chiffre est celui de « cette pose » — la ligne nomme la conception et SA taille, comme à une autre taille.
   const poseInconnue = typeof kwcConception === 'number' && typeof kwcPose !== 'number'
   if (poseInconnue || tailleDifferente(kwcConception, kwcPose)) {
+    // R77 (ACAL995) — pas d'écart à une autre taille, mais le serveur dit POURQUOI (`ecart_devis_motif`, ex. « devis à
+    // resynchroniser ») : la ligne le reprend mot pour mot, devis nommé (comme `EtapeResultats::DevisSansEcart`), jamais un chiffre.
+    const motif = typeof motifEcart === 'string' ? motifEcart : ''
     return (
-      <span className="block" data-testid="acal995-devis-annonce">
-        {`Conception du lead (${texteKwc(kwcConception)}) : ${formatNumber(prod.valeur, { decimals: 0 })} kWh/an — ${ORIGINE_ANNONCE[prod.source]}`}
-      </span>
+      <>
+        <span className="block" data-testid="acal995-devis-annonce">
+          {`Conception du lead (${texteKwc(kwcConception)}) : ${formatNumber(prod.valeur, { decimals: 0 })} kWh/an — ${ORIGINE_ANNONCE[prod.source]}`}
+        </span>
+        {motif && (
+          <span className="block" data-testid="acal995-ecart-motif">
+            {nomDevisLie ? `Le devis lié ${nomDevisLie} : ${motif}` : `Devis lié : ${motif}`}
+          </span>
+        )}
+      </>
     )
   }
   const ecart = typeof p50 === 'number' ? ((p50 - prod.valeur) / prod.valeur) * 100 : null
@@ -182,7 +210,7 @@ function DevisAnnonce({ chiffrage, p50, borneHaute = null, devisLie = false, kwc
   return (
     <span className="block" data-testid="acal995-devis-annonce">
       {`${sujet} : ${chiffre}`}
-      {ecart !== null && ` (étude technique : ${ecart < 0 ? '−' : '+'}${formatNumber(Math.abs(ecart), { decimals: 1 })} %${borneHaute ? ` — ${borneHaute}` : ''})`}
+      {ecart !== null && ` (${ecartEstNul(ecart) ? 'identique à l’étude technique' : `étude technique : ${formatEcartPct(ecart)}`}${borneHaute ? ` — ${borneHaute}` : ''})`}
       {suite && ` ${suite}`}
     </span>
   )
@@ -199,18 +227,20 @@ function DevisAnnonce({ chiffrage, p50, borneHaute = null, devisLie = false, kwc
 function EcartDevis({ ecart, borneHaute = null }) {
   if (!ecart) return null
   const pct = ecart.ecart_pct
-  const signe = typeof pct === 'number' && pct > 0 ? '+' : ''
   return (
     <span className="block" data-testid="acal-ecart-devis">
       {'Devis : '}
       {formatNumber(ecart.production_devis_kwh, { decimals: 0 })}
       {' kWh/an (production imprimée au client)'}
       {pct !== null && pct !== undefined && (
-        <>{' — écart '}{signe}{formatNumber(pct, { decimals: 1 })}{' %'}{borneHaute ? ` (${borneHaute})` : ''}</>
+        <>{' — écart '}{formatEcartPct(pct)}{borneHaute ? ` (${borneHaute})` : ''}</>
       )}
     </span>
   )
 }
+
+// Lot 22 (ACAL1648) — le TITRE de chaque ligne (en mots de métier) ; le « ? » de la longueur de chaîne lit la clé `production.longueur_chaine` du registre servi.
+const TITRES_SUPPOSE = { longueur_chaine_dossier: 'Longueur des chaînes', allee_par_defaut: 'Allée technique' }
 
 /* ACAL980 — « Ce qui est supposé » : les replis cachés du moteur (`suppose[]` de
    `GET resultat/`, contrat `calepinage_resultat.json`), chacun avec sa valeur et
@@ -225,6 +255,14 @@ export function Suppose({ suppose, calepinageId = null }) {
       <ul className="list-disc pl-5 text-xs">
         {suppose.map((repli) => (
           <li key={repli.code} data-testid={`acal980-${repli.code}`}>
+            {TITRES_SUPPOSE[repli.code] && (
+              <span className="block font-medium text-foreground" data-testid="acal980-titre">
+                {TITRES_SUPPOSE[repli.code]}
+                {/* Réponse n° 7 — aucune longueur servie ⇒ « à confirmer », sans chiffre (jamais un « 16 » inventé). */}
+                {repli.code === 'longueur_chaine_dossier' && repli.valeur == null && ' à confirmer'}
+                {repli.code === 'longueur_chaine_dossier' && <Pourquoi cle="production.longueur_chaine" />}
+              </span>
+            )}
             {repli.libelle}
             {/* ACAL1630 (revue) — la cible SERVIE (`suppose[].cible`) fait du champ un lien ; sans cible, du texte. */}
             <span className="block text-muted-foreground">
@@ -246,7 +284,6 @@ export function Suppose({ suppose, calepinageId = null }) {
 export function EcartPvgis({ validation }) {
   const pct = validation?.ecart_pct
   if (typeof pct !== 'number') return null
-  const signe = pct < 0 ? '−' : (pct > 0 ? '+' : '')
   const sansVerdict = validation.tolerance_pct == null && validation.verdict == null
   // ACAL1933 — « sans <designation>, que PVGIS compte » : les étapes omises SERVIES (`pertes_totales.omises_vs_pvgis`).
   const omises = (Array.isArray(validation.pertes_totales?.omises_vs_pvgis) ? validation.pertes_totales.omises_vs_pvgis : [])
@@ -256,7 +293,7 @@ export function EcartPvgis({ validation }) {
     : ''
   return (
     <p className="text-sm text-muted-foreground" data-testid="acal854-ecart-pvgis">
-      {`Comparé à PVGIS au même endroit${validation.pertes_totales?.egales === true ? ', à pertes système égales' : ''}${sans} : `}{signe}{formatNumber(Math.abs(pct), { decimals: 1 })}{' %'}
+      {`Comparé à PVGIS au même endroit${validation.pertes_totales?.egales === true ? ', à pertes système égales' : ''}${sans} : `}{formatEcartPct(pct)}
       <Pourquoi cle="production.ecart_pvgis" valeurs={{ validation }} />{/* ACAL873 */}
       {sansVerdict && (
         <span className="block text-xs" data-testid="acal854-sans-verdict">
@@ -328,10 +365,14 @@ export function BandeauBorneHaute({ total }) {
   )
 }
 
-function texteReglage(valeur) {
-  if (valeur === null || valeur === undefined) return '—'
-  if (typeof valeur === 'object') return JSON.stringify(valeur)
-  return String(valeur)
+/** ACAL1654 (R44) — le registre des réglages SERVI (`GET parametres/` → `registre`) : l'unité et les mots de liste de chaque
+    clé. Une lecture qui échoue (ou pas encore revenue) rend `null` : les valeurs se lisent alors sans unité, jamais fausses. */
+function useRegistreReglages() {
+  const { data } = useResource(
+    () => calepinageApi.parametres.get(), null,
+    { select: (r) => r?.data?.registre ?? null },
+  )
+  return data
 }
 
 /** Les réglages FIGÉS au calcul (`simulation.reglages_utilises`, D-ACAL-8) :
@@ -340,6 +381,7 @@ function texteReglage(valeur) {
     d'origine (`<details>` non contrôlé). */
 export function ReglagesUtilises({ simulation, ouvert, onBascule }) {
   const reglages = simulation?.reglages_utilises
+  const registre = useRegistreReglages()
   const cles = reglages && typeof reglages === 'object' ? Object.keys(reglages) : []
   if (cles.length === 0) return null
   return (
@@ -363,16 +405,16 @@ export function ReglagesUtilises({ simulation, ouvert, onBascule }) {
         <tbody>
           {cles.map((cle) => (
             <tr key={cle} className="border-t border-border/60" data-testid="acal52-reglage">
-              <td className="py-1">{cle}</td>
+              <td className="py-1">{nomDuReglage(cle, registre)}</td>
               <td className="py-1 tabular-nums" title={reglages[cle]?.reference || undefined}>
-                {texteReglage(reglages[cle]?.valeur)}
+                {valeurDuReglage(cle.replace(/^electrique_societe\./, ''), reglages[cle]?.valeur, ligneDuRegistre(cle, registre))}
                 {estProfilDepart(reglages[cle]?.reference) && (
                   <span className="block text-muted-foreground" data-testid="acal405-publiee">
                     {MENTION_PUBLIEE}
                   </span>
                 )}
               </td>
-              <td className="py-1">{texteReglage(reglages[cle]?.source)}</td>
+              <td className="py-1">{libelleSource(reglages[cle]?.source)}</td>
             </tr>
           ))}
         </tbody>
@@ -523,11 +565,11 @@ export function IncertitudeSigma({ incertitude }) {
           <tbody>
             {composantes.map((c) => (
               <tr key={c.nom} className="border-t border-border/60" data-testid="enf15-composante">
-                <td className="py-1">{c.nom}</td>
-                <td className="py-1 text-right tabular-nums">
+                <td className="py-1">{nomDeComposante(c.nom)}</td>
+                <td className="py-1 whitespace-nowrap text-right tabular-nums">
                   {formatPercent(c.sigma_relatif * 100, { decimals: 1 })}
                 </td>
-                <td className="py-1">{nonPublie(c.source)}</td>
+                <td className="py-1">{c.source ? libelleSource(c.source) : 'non publié'}</td>
                 <td className="py-1">{nonPublie(c.reference)}</td>
               </tr>
             ))}

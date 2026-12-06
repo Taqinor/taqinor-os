@@ -304,15 +304,27 @@ export function gestesObstacle(ui: Pick<ObstaclesUi, 'quitterOutil'>) {
 export const MOTIF_SOMMET_CROISE = 'Déplacement refusé : le contour se croiserait (nœud papillon) — rapprochez le sommet de ses voisins.';
 
 
-/** T4-U1-024 — vrai quand le centre de l'obstacle n'est sur AUCUN pan tracé (au moins trois sommets) : il n'a alors aucun
+/** T4-U1-024 — vrai quand l'obstacle (centre et emprise) ne touche AUCUN pan tracé (au moins trois sommets) : il n'a alors aucun
  *  effet sur le calepinage, et l'atelier doit le dire. Aucun pan tracé : rien n'est signalé (rien à éviter de toute façon). */
 export function obstacleHorsDesPans(
-  o: { centerLng: number; centerLat: number },
+  o: { centerLng: number; centerLat: number; lengthM?: number; widthM?: number },
   pans: Array<{ vertices?: LngLat[] | null }>,
 ): boolean {
   const anneaux = pans.map((p) => p?.vertices ?? []).filter((v) => Array.isArray(v) && v.length >= 3);
   if (!anneaux.length || !Number.isFinite(o.centerLng) || !Number.isFinite(o.centerLat)) return false;
-  return !anneaux.some((anneau) => pointInPolygon([o.centerLng, o.centerLat], anneau as [number, number][]));
+  // ACAL1749 (D13) — l'EMPRISE compte, pas seulement le centre : posé à cheval sur le bord, l'obstacle agit sur le pan.
+  const emprise = (o.lengthM ?? 0) > 0 && (o.widthM ?? 0) > 0 ? anneauObstacle(o as ObstacleEtendu) : null;
+  return !anneaux.some((anneau) => pointInPolygon([o.centerLng, o.centerLat], anneau as [number, number][])
+    || (emprise != null && anneauxSeChevauchent(emprise, anneau as LngLat[])));
+}
+/** Deux anneaux se chevauchent : un sommet de l'un dans l'autre, ou deux côtés qui se coupent. */
+function anneauxSeChevauchent(a: LngLat[], b: LngLat[]): boolean {
+  if (a.some((p) => pointInPolygon(p, b as [number, number][])) || b.some((p) => pointInPolygon(p, a as [number, number][]))) return true;
+  const croise = (p: LngLat, q: LngLat, r: LngLat, s: LngLat) => {
+    const x = (u: LngLat, v: LngLat, w: LngLat) => Math.sign((v[0] - u[0]) * (w[1] - u[1]) - (v[1] - u[1]) * (w[0] - u[0]));
+    return x(p, q, r) * x(p, q, s) < 0 && x(r, s, p) * x(r, s, q) < 0;
+  };
+  return a.some((p, i) => b.some((r, j) => croise(p, a[(i + 1) % a.length], r, b[(j + 1) % b.length])));
 }
 /** T4-U1-024 — la phrase dite à la pose (ou au déplacement) d'un obstacle hors de tout pan. */
 export const MOTIF_OBSTACLE_HORS_PAN = 'Obstacle posé hors du toit : il n’a aucun effet ici. Déplacez-le sur un pan, ou supprimez-le.';
@@ -548,6 +560,17 @@ export function createObstaclesUi(ctx: Ctx, deps: ObstaclesUiDeps): ObstaclesUi 
   function ensureEnvLayer(): boolean {
     if (typeof map.getSource !== 'function' || typeof map.addSource !== 'function') return false;
     try {
+      // R72 D9 — la ligne d'une haie / d'un mur, sous les marqueurs (qui restent saisissables).
+      if (!map.getSource('rp9-env-lignes')) map.addSource('rp9-env-lignes', { type: 'geojson', data: empty } as never);
+      if (!map.getLayer?.('rp9-env-lignes')) {
+        map.addLayer({
+          id: 'rp9-env-lignes',
+          type: 'line',
+          source: 'rp9-env-lignes',
+          layout: { 'line-cap': 'round', 'line-join': 'round' },
+          paint: { 'line-color': '#84cc16', 'line-width': 5, 'line-opacity': 0.9 },
+        } as never);
+      }
       if (!map.getSource('rp9-env')) map.addSource('rp9-env', { type: 'geojson', data: empty } as never);
       if (!map.getLayer?.('rp9-env')) {
         map.addLayer({
@@ -570,9 +593,22 @@ export function createObstaclesUi(ctx: Ctx, deps: ObstaclesUiDeps): ObstaclesUi 
     }
   }
 
+  /** R72 D9 — une haie / un mur (`ligne`) se dessine comme sa LIGNE, à sa vraie longueur (son tracé SAISI) ;
+   *  le point du marqueur reste la poignée de déplacement. Un tracé de moins de 2 points ne dessine rien. */
+  function lignesEnvironnement() {
+    return envList()
+      .filter((o) => o.kind === 'ligne' && (o.trace?.length ?? 0) >= 2)
+      .map((o) => ({
+        type: 'Feature' as const,
+        geometry: { type: 'LineString' as const, coordinates: (o.trace ?? []).map((p) => [p[0], p[1]]) },
+        properties: { id: o.id, kind: o.kind },
+      }));
+  }
+
   /** CALX105 — (re)dessine un marqueur par objet d'environnement. */
   function redrawEnvironment() {
     if (!ensureEnvLayer()) return;
+    srcOf('rp9-env-lignes')?.setData({ type: 'FeatureCollection', features: lignesEnvironnement() } as never); // R72 D9
     srcOf('rp9-env')?.setData({
       type: 'FeatureCollection',
       features: envList().map((o) => ({
@@ -647,20 +683,24 @@ export function createObstaclesUi(ctx: Ctx, deps: ObstaclesUiDeps): ObstaclesUi 
     envListEl.innerHTML = list
       .map((o) => {
         const kindLabel = libelleGenreEnvironnement(o.kind);
+        // R72 D10 — chaque champ porte un libellé VISIBLE (le <label> l'enveloppe : nom accessible) avec son unité.
+        const champ = (cle: string, libelle: string, valeur: string, largeur = 'w-24') =>
+          `<label class="flex items-center gap-1"><span>${libelle}</span><input type="text" inputmode="decimal" data-env-${cle}="${o.id}" value="${valeur}" class="rp9-input ${largeur}" /></label>`;
+        const num = (n: number | undefined | null) => (n != null ? fmt1(n) : '');
         const dimsInputs = o.kind === 'poteau' // ACAL500 — diamètre SAISI
-          ? `<input type="text" data-env-pole="${o.id}" value="${o.diameterM != null ? fmt1(o.diameterM) : ''}" placeholder="diamètre m" class="rp9-input w-24" />`
+          ? champ('pole', 'Diamètre (m)', num(o.diameterM))
           : o.kind === 'ligne' // ACAL501 — épaisseur SAISIE
-            ? `<input type="text" data-env-epaisseur="${o.id}" value="${o.epaisseurM != null ? fmt1(o.epaisseurM) : ''}" placeholder="épaisseur m" class="rp9-input w-24" />`
+            ? champ('epaisseur', 'Épaisseur (m)', num(o.epaisseurM))
           : o.kind === 'arbre'
-            ? `<input type="text" data-env-crown="${o.id}" value="${o.crownDiameterM != null ? fmt1(o.crownDiameterM) : ''}" placeholder="Ø houppier m" class="rp9-input w-24" />
+            ? `${champ('crown', 'Ø houppier (m)', num(o.crownDiameterM))}
                <label class="flex items-center gap-1"><input type="checkbox" data-env-evergreen="${o.id}" ${o.evergreen ? 'checked' : ''} /> persistant</label>
-               <input type="text" data-env-hfut="${o.id}" value="${o.hauteurFutureM != null ? fmt1(o.hauteurFutureM) : ''}" placeholder="hauteur dans N ans m" aria-label="Hauteur dans N ans (m)" class="rp9-input w-24" />
-               <input type="text" data-env-dans="${o.id}" value="${o.dansAns ?? ''}" placeholder="N (ans)" aria-label="N (ans)" class="rp9-input w-16" />
+               ${champ('hfut', 'Hauteur dans N ans (m)', num(o.hauteurFutureM))}
+               ${champ('dans', 'N (années)', o.dansAns != null ? String(o.dansAns) : '', 'w-16')}
                ${o.hauteurFutureM != null && o.dansAns != null ? `<span data-env-futur="${o.id}">dans ${o.dansAns} ans : ${fmt1(o.hauteurFutureM)} m</span>` : ''}
                <span data-env-futur-motif="${o.id}" class="w-full text-alert-300" role="alert" hidden></span>
                <label class="flex items-center gap-1"><input type="checkbox" data-env-coupe="${o.id}" ${o.supposeCoupe ? 'checked' : ''} /> Supposer coupé</label>`
-            : `<input type="text" data-env-length="${o.id}" value="${o.lengthM != null ? fmt1(o.lengthM) : ''}" placeholder="longueur m" class="rp9-input w-24" />
-               <input type="text" data-env-width="${o.id}" value="${o.widthM != null ? fmt1(o.widthM) : ''}" placeholder="largeur m" class="rp9-input w-24" />`;
+            : `${champ('length', 'Longueur (m)', num(o.lengthM))}
+               ${champ('width', 'Largeur (m)', num(o.widthM))}`;
         // CORRECTIF — hauteur saisie mais AUCUNE emprise : l'objet ne porte aucune ombre
         // (aucune demi-largeur de repli n'est inventée) et l'écran le dit explicitement.
         const emprise = environmentNeedsFootprint(o)
@@ -668,7 +708,7 @@ export function createObstaclesUi(ctx: Ctx, deps: ObstaclesUiDeps): ObstaclesUi 
           : '';
         return `<li data-env-row="${o.id}" class="flex flex-wrap items-center gap-2 border border-white/10 p-2">
           <span class="font-semibold">${esc(kindLabel)}</span>
-          <input type="text" data-env-height="${o.id}" value="${o.heightM != null ? fmt1(o.heightM) : ''}" placeholder="hauteur m" class="rp9-input w-24" />
+          ${champ('height', 'Hauteur (m)', num(o.heightM))}
           ${dimsInputs}
           ${emprise}
           <button type="button" data-env-del="${o.id}" class="ml-auto border border-alert-300/60 px-2 py-1 text-alert-300">× Supprimer</button>
@@ -693,8 +733,40 @@ export function createObstaclesUi(ctx: Ctx, deps: ObstaclesUiDeps): ObstaclesUi 
     armerPose(on ? null : 'poteau');
     setStatus(on ? 'Pose annulée.' : 'Cliquez sur la carte à l’endroit du poteau.');
   });
+  // R41 — Tab depuis un champ de la liste : `change` part au blur, `updateEnvironment` reconstruit
+  // la liste (innerHTML) et le champ SUIVANT, détruit, laisse le focus sur BODY — le diamètre tapé
+  // juste après était perdu. On retient le voisin visé par Tab, et on le refocalise dans la
+  // nouvelle liste (tout de suite, puis une fois le navigateur fini si le focus est retombé).
+  let tabEnCours: { retour: boolean } | null = null;
+  envListEl?.addEventListener('keydown', (e) => {
+    if (e.key !== 'Tab') return;
+    tabEnCours = { retour: e.shiftKey };
+    setTimeout(() => { tabEnCours = null; }, 0);
+  });
+  const cleDuChamp = (el: Element | undefined): string | null => {
+    const a = el ? Array.from(el.attributes).find((x) => x.name.startsWith('data-env-')) : undefined;
+    return a ? `[${a.name}="${a.value}"]` : null;
+  };
+  function voisinVise(t: HTMLElement): string | null {
+    if (!tabEnCours || !envListEl) return null;
+    const champs = Array.from(envListEl.querySelectorAll<HTMLElement>('input, button'));
+    return cleDuChamp(champs[champs.indexOf(t) + (tabEnCours.retour ? -1 : 1)]);
+  }
+  function rendreLeFocus(cle: string | null) {
+    if (!cle || !envListEl) return;
+    const cible = () => envListEl.querySelector<HTMLElement>(cle);
+    cible()?.focus();
+    setTimeout(() => {
+      const actif = document.activeElement;
+      if (!actif || actif === document.body || !actif.isConnected) cible()?.focus();
+    }, 0);
+  }
   envListEl?.addEventListener('change', (e) => {
     const t = e.target as HTMLInputElement;
+    const voisin = voisinVise(t);
+    try { traiterChangement(t); } finally { rendreLeFocus(voisin); }
+  });
+  function traiterChangement(t: HTMLInputElement) {
     const heightId = t.dataset.envHeight;
     const crownId = t.dataset.envCrown;
     const lengthId = t.dataset.envLength;
@@ -717,7 +789,7 @@ export function createObstaclesUi(ctx: Ctx, deps: ObstaclesUiDeps): ObstaclesUi 
       else if (r) updateEnvironment(id, () => r.objet);
     }
     else if (t.dataset.envEpaisseur) updateEnvironment(t.dataset.envEpaisseur, (o) => withEpaisseurLigne(o, t.value.trim() ? parseNum(t.value) : null)); // ACAL501
-  });
+   }
   envListEl?.addEventListener('click', (e) => {
     const del = (e.target as HTMLElement).closest<HTMLElement>('[data-env-del]');
     if (del?.dataset.envDel) deleteEnvironment(del.dataset.envDel);

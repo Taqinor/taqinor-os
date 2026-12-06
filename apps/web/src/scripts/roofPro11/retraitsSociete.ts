@@ -10,6 +10,7 @@
  */
 import { deduceEdgeTypes, type EdgeDeductionZone, type EdgeType, type SerializedEdge } from './edges';
 import { type Ctx } from './context';
+import { type AreaRecord } from './types';
 
 export type TableRetraits = Partial<Record<EdgeType, number>>;
 
@@ -58,18 +59,42 @@ export function poserRetraitsSurPanActif(ctx: Ctx): string | null {
   const table = lireTableRetraits(ctx.opts?.reglagesAtelier?.degagements);
   const actif = ctx.activeArea();
   if (!actif || ctx.vertices.length < 3 || !Object.keys(table).length) return null;
-  actif.fermeSousTable = true; // lot 21 (R1) — fermé sous table, même si aucune arête n'en reçoit
-  const zone = (a: { vertices: EdgeDeductionZone['vertices']; roofType: EdgeDeductionZone['roofType']; facingAzimuthDeg: number; pitchDeg?: number }): EdgeDeductionZone => ({
-    vertices: a.vertices,
-    roofType: a.roofType ?? 'flat',
-    facingAzimuthDeg: a.facingAzimuthDeg ?? 180,
-    ...(typeof a.pitchDeg === 'number' && Number.isFinite(a.pitchDeg) ? { pitchDeg: a.pitchDeg } : {}),
-  });
   const moi = zone({ vertices: ctx.vertices, roofType: ctx.roofType, facingAzimuthDeg: ctx.facingAzimuthDeg, pitchDeg: ctx.pitchDeg });
   const autres = ctx.areas.filter((a) => a.id !== actif.id).map((a) => zone(a));
-  const { edges, inconnues } = poserRetraitsSociete(actif.edges, deduceEdgeTypes(moi, autres), table);
-  if (edges) actif.edges = edges;
-  return inconnues
-    ? `${inconnues} arête${inconnues > 1 ? 's' : ''} de type inconnu : aucun retrait de la société posé`
-    : null;
+  return phraseInconnues(poserSurPan(actif, moi, autres, table));
 }
+
+/** ACAL1504 — une « Forme du toit » appliquée à un pan fermé (puce choisie avant « Créer le toit », ou clic après) le
+ *  REMPLACE par des pans neufs (`formesToit.ts::decouperContour`) : sans cette pose, la table de la société posée à la
+ *  fermeture partait avec le pan remplacé, et les pans découpés étaient pavés contre le contour. Chaque pan de la
+ *  découpe (déjà dans `ctx.areas`) reçoit la table comme à une fermeture, ses arêtes déduites contre les autres pans. */
+export function poserRetraitsSurPansDecoupes(ctx: Ctx, pans: readonly AreaRecord[]): string | null {
+  const table = lireTableRetraits(ctx.opts?.reglagesAtelier?.degagements);
+  if (!Object.keys(table).length) return null;
+  let inconnues = 0;
+  for (const pan of pans) {
+    if ((pan.vertices?.length ?? 0) < 3) continue;
+    const autres = ctx.areas.filter((a) => a.id !== pan.id).map((a) => zone(a));
+    inconnues += poserSurPan(pan, zone(pan), autres, table);
+  }
+  return phraseInconnues(inconnues);
+}
+
+const zone = (a: { vertices: EdgeDeductionZone['vertices']; roofType: EdgeDeductionZone['roofType']; facingAzimuthDeg: number; pitchDeg?: number }): EdgeDeductionZone => ({
+  vertices: a.vertices,
+  roofType: a.roofType ?? 'flat',
+  facingAzimuthDeg: a.facingAzimuthDeg ?? 180,
+  ...(typeof a.pitchDeg === 'number' && Number.isFinite(a.pitchDeg) ? { pitchDeg: a.pitchDeg } : {}),
+});
+
+/** Pose la table sur `pan` (arêtes de `moi` déduites contre `autres`) ; rend le nombre d'arêtes de type inconnu. */
+function poserSurPan(pan: AreaRecord, moi: EdgeDeductionZone, autres: EdgeDeductionZone[], table: TableRetraits): number {
+  pan.fermeSousTable = true; // lot 21 (R1) — fermé sous table, même si aucune arête n'en reçoit
+  const { edges, inconnues } = poserRetraitsSociete(pan.edges, deduceEdgeTypes(moi, autres), table);
+  if (edges) pan.edges = edges;
+  return inconnues;
+}
+
+const phraseInconnues = (inconnues: number): string | null => (inconnues
+  ? `${inconnues} arête${inconnues > 1 ? 's' : ''} de type inconnu : aucun retrait de la société posé`
+  : null);

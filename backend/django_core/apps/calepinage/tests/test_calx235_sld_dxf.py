@@ -208,8 +208,11 @@ class ReglagesSocieteTest(SimpleTestCase):
             saisis.update(options)
             raise _Arret()
 
+        # R64 D3 — une conception qui se dessine porte un résultat et une
+        # entrée (``sld.motif_sans_dessin`` refuse sinon, avant tout calcul).
         conception = type('C', (), {'manquantes': (), 'micro_seul': False,
-                                    'entree': None})()
+                                    'resultat': object(),
+                                    'entree': object()})()
         reglages = {'distance_separation_foudre_min_m': {'valeur': 1}}
         with mock.patch.object(_electrique, 'conception_du_calepinage',
                                return_value=(conception, {}, {}, None)), \
@@ -337,6 +340,38 @@ class CablageEffectifTest(SimpleTestCase):
                 return refus
         raise AssertionError('ni produit ni refusé')
 
+    def test_aucun_panneau_pose_refus_nomme_jamais_le_noyau(self):
+        """R64 D3 — module et onduleur connus (ceux de la conception du lead),
+        AUCUN panneau posé : le noyau rend une conception sans résultat ni
+        manquante. Le DXF et le PDF refusent en le disant (409 à la vue), au
+        lieu de présenter ``None`` au dessin (500 : ``None.chaines``)."""
+        from unittest import mock
+
+        from apps.calepinage.services import electrique as _electrique
+        from apps.calepinage.services.chaines import concevoir_par_pan
+        from apps.calepinage.services.electrique import temperatures_site
+        from apps.calepinage.services.sld import MOTIF_SCHEMA_SANS_PANNEAU
+        from apps.calepinage.services.sld_export import exporter_sld_pdf
+
+        vide = concevoir_par_pan(
+            {'version': 2, 'zones': []},
+            module_specs=self.MODULE_715, onduleur_specs=self.DEYE_20K,
+            temperatures=temperatures_site(saisie={
+                'temperature_min_c': -5.0, 'temperature_max_c': 70.0}))
+        self.assertIsNone(vide.resultat)
+        self.assertEqual(tuple(vide.manquantes), ())
+        for exporter, fichier in ((exporter_sld_dxf, 'DXF'), (exporter_sld_pdf, 'PDF')):
+            with self.subTest(fichier=fichier), \
+                    mock.patch.object(_electrique, 'conception_du_calepinage',
+                                      return_value=(vide, {}, {}, None)):
+                with self.assertRaises(SldRefuse) as refus:
+                    exporter(object())
+                # Lot 22 (reprise) — rien n'est deviné : le refus est la
+                # phrase de l'écran, seule, sans « caractéristique devinée ».
+                self.assertEqual(str(refus.exception), MOTIF_SCHEMA_SANS_PANNEAU)
+                self.assertNotIn('devinée', str(refus.exception))
+                self.assertEqual(refus.exception.champ, 'schema')
+
     def test_manuel_valide_sur_automatique_bloque_le_dxf_et_le_pdf_sortent(self):
         for format_ in ('dxf', 'pdf'):
             with self.subTest(format_=format_):
@@ -351,6 +386,8 @@ class CablageEffectifTest(SimpleTestCase):
                 self.assertEqual(refus.champ, 'Isc')
                 self.assertIn('66,9 A', str(refus))
                 self.assertIn('Aucun fichier', str(refus))
+                # Lot 22 (reprise) — un bloquant ne devine rien.
+                self.assertNotIn('devinée', str(refus))
 
 
 class PorteHttpDxfTest(SimpleTestCase):
@@ -496,6 +533,9 @@ class SchemaPdfRevueTest(SimpleTestCase):
         class _Propre:
             manquantes = ()
             micro_seul = False
+            # R64 D3 — propre = des chaînes calculées sur des panneaux posés.
+            resultat = object()
+            entree = object()
 
         lectures = []
 

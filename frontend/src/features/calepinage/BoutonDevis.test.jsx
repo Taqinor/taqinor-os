@@ -89,6 +89,20 @@ describe('ACAL2002 — « Générer le devis » est le bouton doré v2 quand il 
   })
 })
 
+/* R52 (ACAL866 b) — « Voir le devis » est le bouton PRINCIPAL de la carte quand le devis vient d'être créé : le bouton
+   doré v2 déjà utilisé par ce module (`cal-bouton-or`), plus une pastille beige pâle. */
+describe('R52 (ACAL866) — « Voir le devis » est le bouton principal de la carte', () => {
+  it('le lien porte le bouton doré v2, « Revenir à la conception » reste secondaire', async () => {
+    calepinageApi.calepinages.genererDevis.mockResolvedValueOnce({ data: { devis: 42, reference: 'DEV-2609-0042' } })
+    rendre({ calepinageId: DETAIL_VIDE.id, detail: DETAIL_VIDE })
+    await userEvent.click(await screen.findByTestId('cal-generer-devis'))
+    const voir = await screen.findByTestId('cal-devis-ouvrir')
+    expect(voir).toHaveClass('cal-bouton-or')
+    expect(voir.className).not.toMatch(/brass-500\/20/)
+    expect(screen.getByTestId('cal-devis-revenir')).not.toHaveClass('cal-bouton-or')
+  })
+})
+
 /* Demande croisée de la lane Documents (24/11) — à l'étape Documents (action de l'étape) les surfaces chiffrées tiennent sur
    UNE ligne qui se déplie (la liste des contrôles ne défile plus dans la carte), et la flèche du bouton doré est un
    pictogramme passé par `fleche`, plus un `::after` de feuille. Ailleurs (Expert) : la forme dépliée d'avant. */
@@ -735,6 +749,49 @@ describe('BoutonDevis — verdict électrique (ACAL171)', () => {
     expect(calepinageApi.calepinages.genererDevis.mock.calls[0][2]).toMatchObject({ suppressErrorToast: true })
   })
 
+  it('R52 (ACAL867) — le refus est AMENÉ dans la vue (scrollIntoView), annoncé, et nomme le contrôle rouge avec « Régler »', async () => {
+    const amener = vi.fn()
+    const avant = Element.prototype.scrollIntoView
+    Element.prototype.scrollIntoView = amener
+    try {
+      const bloc = await refuser()
+      // le cadre lui-même est l'annonce (role="alert"), amené à l'écran dès qu'il paraît
+      expect(bloc).toHaveAttribute('role', 'alert')
+      await waitFor(() => expect(amener).toHaveBeenCalled())
+      expect(amener.mock.instances).toContain(bloc)
+      // le contrôle rouge est nommé, avec son lien « Régler » vers l'étape Électrique
+      const regler = screen.getAllByTestId('cal-devis-regler')
+      expect(regler).toHaveLength(REFUS.electrique.bloquants.length)
+      expect(regler[0]).toHaveTextContent('Régler')
+      expect(regler[0].getAttribute('href')).toBe(`/calepinage/${DETAIL_VIDE.id}?onglet=verdict-electrique`)
+      expect(screen.getAllByTestId('cal-devis-bloquant')[0]).toContainElement(regler[0])
+    } finally {
+      Element.prototype.scrollIntoView = avant
+    }
+  })
+
+  it('R52 reprise — « Régler » d’un contrôle de chaînes ouvre l’onglet Affectation, où l’affectation se règle', async () => {
+    // Les codes tels que les sert l'agrégateur (`electrique.py::CODE_AFFECTATION`, `core/electrique/chaines.py` CH_*) ;
+    // un code sans onglet de réglage connu garde l'étape Électrique, dont le verdict le range et mène à son onglet.
+    const bloquants = [
+      { code: 'AFFECTATION_REFUSEE', libelle: 'la chaîne 2 mélange deux orientations', detail: 'affectation manuelle' },
+      { code: 'CH_PARTITION_NON_EGALE', libelle: 'chaînes de longueurs différentes sur une entrée', detail: '' },
+      { code: 'voc_cold_under_vmax', libelle: 'Voc à froid sous la tension maximale', detail: '' },
+    ]
+    calepinageApi.calepinages.genererDevis.mockRejectedValueOnce({
+      response: { status: 409, data: { ...REFUS, electrique: { ...REFUS.electrique, bloquants } } },
+    })
+    rendre({ calepinageId: DETAIL_VIDE.id, detail: avecDroit(true) })
+    await userEvent.click(await screen.findByTestId('cal-generer-devis'))
+    await screen.findByTestId('cal-devis-bloquants')
+    const regler = screen.getAllByTestId('cal-devis-regler').map((lien) => lien.getAttribute('href'))
+    expect(regler).toEqual([
+      `/calepinage/${DETAIL_VIDE.id}?onglet=affectation`,
+      `/calepinage/${DETAIL_VIDE.id}?onglet=affectation`,
+      `/calepinage/${DETAIL_VIDE.id}?onglet=verdict-electrique`,
+    ])
+  })
+
   it('Lot 15 — garde : une clé interne finale encore servie est retirée du bloquant, le reste intact', () => {
     expect(texteBloquant({ code: 'X', libelle: 'justification de terre reste à cocher (terre.justification_continuite)' }))
       .toBe('justification de terre reste à cocher')
@@ -800,6 +857,35 @@ describe('BoutonDevis — verdict électrique (ACAL171)', () => {
     expect(bloc).not.toHaveTextContent(/conforme/i)
   })
 
+  it('ACAL935 / R42 : « Devis … créé » dit « À compléter : N points » EN CLAIR, même sans liste de manquantes', async () => {
+    const evaluation = exempleContrat('calepinage', 'calepinage_publication_electrique',
+      'exemple_evaluation')
+    // La réponse réelle d'un devis créé sur un dossier à compléter : `etat` a_completer, `points` 2, `manquantes` vide.
+    const data = { devis: 711, reference: 'DEV-2612-0711',
+      electrique: { ...evaluation.electrique, etat: 'a_completer', points: 2, manquantes: [], derogation: null } }
+    calepinageApi.calepinages.genererDevis.mockResolvedValueOnce({ data })
+    rendre({ calepinageId: DETAIL_VIDE.id, detail: DETAIL_VIDE })
+    await userEvent.click(await screen.findByTestId('cal-generer-devis'))
+    const carte = await screen.findByTestId('cal-devis-cree')
+    const etat = within(carte).getByTestId('cal-devis-etat')
+    expect(etat).toHaveTextContent('À compléter : 2 points')
+    // Visible d'emblée : pas dans le repli « Détails pour le technicien ».
+    expect(etat.closest('details')).toBeNull()
+    expect(carte).not.toHaveTextContent(/indéterminé|conforme/i)
+  })
+
+  it('ACAL935 / R42 : un dossier prêt n’affiche aucun état « À compléter »', async () => {
+    const evaluation = exempleContrat('calepinage', 'calepinage_publication_electrique',
+      'exemple_evaluation')
+    const data = { devis: 712, reference: 'DEV-2612-0712',
+      electrique: { ...evaluation.electrique, etat: 'pret', points: 0, manquantes: [], derogation: null } }
+    calepinageApi.calepinages.genererDevis.mockResolvedValueOnce({ data })
+    rendre({ calepinageId: DETAIL_VIDE.id, detail: DETAIL_VIDE })
+    await userEvent.click(await screen.findByTestId('cal-generer-devis'))
+    const carte = await screen.findByTestId('cal-devis-cree')
+    expect(within(carte).queryByTestId('cal-devis-etat')).toBeNull()
+  })
+
   it('sans calepinage_approuver, pas de bouton Passer outre', async () => {
     await refuser(false)
     expect(screen.queryByTestId('cal-devis-passer-outre')).toBeNull()
@@ -810,9 +896,13 @@ describe('BoutonDevis — verdict électrique (ACAL171)', () => {
 
   it('403 serveur sur la dérogation : le message du serveur, mot pour mot', async () => {
     await refuser()
-    const MESSAGE = 'Dérogation réservée aux approbateurs (calepinage_approuver)'
+    // La phrase servie par views/calepinages.py::_refus_derogation_sans_droit, lue de l'exemple du contrat :
+    // jamais retapée (l'ancienne copie portait encore « (calepinage_approuver) », retiré au lot 22).
+    const refus = exempleContrat('calepinage', 'calepinage_publication_electrique', 'exemple_refus_403')
+    const MESSAGE = refus.derogation_electrique
+    expect(MESSAGE).not.toMatch(/calepinage_approuver/)
     calepinageApi.calepinages.genererDevis.mockRejectedValueOnce({
-      response: { status: 403, data: { derogation_electrique: MESSAGE } },
+      response: { status: 403, data: refus },
     })
     await userEvent.type(screen.getByTestId('cal-devis-motif'), 'client informé')
     await userEvent.click(screen.getByTestId('cal-devis-passer-outre'))
@@ -1253,5 +1343,39 @@ describe('Revue ACAL1946 — l’issue retenue : remontage oui, autre utilisateu
     b.unmount()
     await monter(7) // le même utilisateur, sans quitter l'atelier (remontage) : l'issue est toujours là
     expect(await screen.findByTestId('cal-devis-cree')).toHaveTextContent('Devis DEV-2611-0044 créé')
+  })
+})
+
+describe('ACAL935 — le refus d’une surface sans module : aucun nom de code à l’écran', () => {
+  const PHRASE = 'Champ au sol « Parking » : renseignez « Module — puissance (Wc) » dans l’onglet Terrain — '
+    + 'sans elle, ses 8 modules ne peuvent pas être chiffrés. Puis relancez « Générer le devis ».'
+
+  async function refuserAvec(champ) {
+    calepinageApi.calepinages.genererDevis.mockRejectedValue({
+      // Le corps réel : la clé est le contrat, `error` est l'enveloppe ajoutée par le gestionnaire du serveur.
+      response: { status: 422, data: { [champ]: PHRASE, error: PHRASE } },
+    })
+    rendre({ calepinageId: DETAIL_VIDE.id, detail: DETAIL_VIDE })
+    await userEvent.click(await screen.findByTestId('cal-generer-devis'))
+    return screen.findByTestId('cal-devis-refus')
+  }
+
+  it('poseSurfaces.0.moduleWc : le titre nomme la surface et le champ de l’écran, la phrase dit où agir', async () => {
+    const bloc = await refuserAvec('poseSurfaces.0.moduleWc')
+    expect(bloc).toHaveTextContent('Surface de pose 1 · Module — puissance (Wc)')
+    expect(bloc).toHaveTextContent(PHRASE)
+    expect(bloc.textContent).not.toMatch(/moduleWc|poseSurfaces/i)
+  })
+
+  it('zones.2.geometry.moduleId : le pan 3, jamais la clé', async () => {
+    const bloc = await refuserAvec('zones.2.geometry.moduleId')
+    expect(bloc).toHaveTextContent('Pan 3 · Module')
+    expect(bloc.textContent).not.toMatch(/moduleId|geometry|zones\./)
+  })
+
+  it('une clé inconnue : un titre français neutre, jamais la clé brute', async () => {
+    const bloc = await refuserAvec('un_champ_interne.0.truc')
+    expect(bloc).toHaveTextContent('Point à corriger')
+    expect(bloc.textContent).not.toMatch(/un_champ_interne/)
   })
 })

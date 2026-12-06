@@ -13,7 +13,8 @@ import { DEPUIS_RELEVE, planDessus, retourDuReleve, useMoteurToit } from '../cli
 import { champsDuReleve, corpsDuReleve, validerAvantEnvoi } from './corpsReleve'
 import {
   LARGEUR, LONGUEUR, avecMesure, chainesSaisies, dateDuJour, mesureDesChaines, mesureDuCapteur,
-  cotesDuToit, ligneProjet, noteHorsLigne, nomDirection, penteDuPan, versPoint, versVirgule,
+  PHRASES_HORS_LIGNE, cotesDuToit, ligneProjet, noteHorsLigne, nomDirection, penteDuPan, phraseRetourHorsLigne, versPoint,
+  versVirgule,
 } from './releveTelephone'
 import usePhotosReleve from './usePhotosReleve'
 import useReleveEnFile from './useReleveEnFile'
@@ -372,7 +373,7 @@ export default function ReleveVisite() {
       if (aGarder) { brouillons.garderPan({ zoneId: zone?.id ?? null, champs: champsPan }); setPanRefuse(false); conflitsPan.current = 0 }
       setReleve((r) => ({ ...r, releveLe: corps.releve_le }))
       setMessage({
-        texte: `Relevé gardé sur ce téléphone : il partira au retour du réseau.${aGarder ? ` ${nomDuPan(champsPan).phrase} avec lui.` : ''}${nonEnvoyees}`,
+        texte: `${PHRASES_HORS_LIGNE.garde}${aGarder ? ` ${nomDuPan(champsPan).phrase} avec lui.` : ''}${nonEnvoyees}`,
         ton: 'ok',
       })
     }
@@ -433,6 +434,15 @@ export default function ReleveVisite() {
     photos.enAttente > 0 ? { cle: 'photos', texte: `Photos : ${photos.enAttente} en attente` }
       : photos.genresEnvoyes.length ? { cle: 'photos', texte: 'Photos : envoyées', envoye: true } : null,
   ].filter(Boolean)
+  /* R82 O4 — l'atelier, en y revenant, recharge la page (le constructeur du toit ne démarre qu'une fois par page) : sans
+     réseau la page ne revient pas (« Une erreur est survenue » ou page blanche). Hors ligne, la flèche garde donc le
+     technicien sur son relevé et lui dit pourquoi ; en ligne, elle ramène comme avant. Reprise lot 22 — la phrase dit
+     l'état RÉEL de la file : sans « Terminer », rien n'est en file et rien ne partira seul. */
+  const quitterHorsLigne = (e) => {
+    if (enLigne) return
+    e.preventDefault()
+    setMessage({ texte: phraseRetourHorsLigne(fileReleve.enAttente), ton: 'ok' })
+  }
   const longueur = valeurChamp(LONGUEUR)
   const largeur = valeurChamp(LARGEUR)
   if (accesRefuse) {
@@ -456,7 +466,7 @@ export default function ReleveVisite() {
       </div>
 
       <header className="cal-tel-entete">
-        <Link to={retour} aria-label="Retour" className="cal-tel-retour">
+        <Link to={retour} aria-label="Retour" className="cal-tel-retour" onClick={quitterHorsLigne}>
           <Icone nom="retour" taille={22} epaisseur={2} />
         </Link>
         <div className="cal-tel-projet">

@@ -3,13 +3,13 @@ import { useLocation, useSearchParams } from 'react-router-dom'
 import calepinageApi from '../../../../api/calepinageApi'
 import { ErrorBoundary, SkeletonCard, SkeletonText } from '../../../../ui'
 import BarreEnregistrement from '../BarreEnregistrement'
-import { formaterHeureBrouillon } from '../contexteAtelier'
+import { estAtelierPompage, formaterHeureBrouillon } from '../contexteAtelier'
 import { ecouterResultat, publierResultat } from '../simulationFraiche' // T4-X9-004 — un seul résultat relu, partagé
 import { PARAM_MODE, useModeExpert } from '../modeExpert'
 import { PARAM_ONGLET, resoudreOnglet } from '../onglets'
 import { cadrerDansZoneLibre } from './cadrageZoneLibre' // T4-X5-017 — sorti tel quel (partagé avec le plein écran)
 import {
-  CADRES, ETAPES, ecranCoque, memoriserEtape, ongletDansLaFeuille, premierOngletEtape, useParcours, vueParcours,
+  CADRES, ETAPES, ecranCoque, etapeDeOnglet, memoriserEtape, ongletDansLaFeuille, premierOngletEtape, useParcours, vueParcours,
 } from '../parcoursGuide'
 import { BandeauAlertes } from './BandeauxCoque'
 import BarreProjet from './BarreProjet'
@@ -263,13 +263,22 @@ export default function CoqueAtelier({
   useFermetureFeuille(feuille, () => setAvanceOuvert(false), `${lieu.pathname}${lieu.search}`)
   const carteVisible = cadre === CADRES.CARTE
 
-  // T4-X3-007 — un LIEN (adresse tapée, lien envoyé) vers un panneau que l'écran de l'étape ne monte pas ouvre la feuille
-  // « Avancé » sur lui. Le clic sur une étape change aussi `?onglet=` (vers son premier panneau) : ce changement-là, posé
-  // par `choisirEtape`, porte `state.etapeChoisie` (adresse de l'historique) et n'ouvre jamais la feuille.
+  // T4-X3-007 — un lien SUIVI dans l'atelier (clic sur un lien qui change `?onglet=`) vers un panneau que l'écran de l'étape
+  // ne monte pas ouvre la feuille « Avancé » sur lui. Le clic sur une étape change aussi `?onglet=` (vers son premier
+  // panneau) : ce changement-là, posé par `choisirEtape`, porte `state.etapeChoisie` et n'ouvre jamais la feuille.
+  // ACAL1958 / ACAL1727 — l'ARRIVÉE sur l'atelier (adresse collée, page rechargée) n'est pas un geste : elle montre l'étape
+  // et son bouton de pied. La feuille couvrait la moitié droite, bouton compris, et interceptait le clic.
   const [ongletVu, setOngletVu] = useState(null)
   if (ongletVu !== cleActive) { // ajustement au rendu (React : « state dérivé d'une valeur qui change »), sans effet
     setOngletVu(cleActive)
-    if (lieu.state?.etapeChoisie !== true && !presentation && ongletDansLaFeuille(cleActive, expert)) setAvanceOuvert(true)
+    const arrivee = ongletVu === null // premier rendu : adresse tapée ou page rechargée, aucun geste
+    // Lot 22 (reprise 939e200d4) — à l'arrivée, un panneau DEMANDÉ ouvre quand même la feuille : le lien envoyé
+    // `/calepinage/<id>/<clé>` (RedirectionOnglet pose `ongletDemande`), ou un `?onglet=` qui n'est l'adresse d'aucune
+    // étape (`pertes`). L'adresse d'une étape (`?onglet=production`, écrite par le clic sur l'étape, relue au
+    // rechargement) et l'atelier sans onglet restent sur l'étape et son bouton de pied (ACAL1958).
+    const demande = lieu.state?.ongletDemande === true
+      || (cleActive !== null && cleActive !== premierOngletEtape(etapeDeOnglet(cleActive), expert))
+    if ((!arrivee || demande) && lieu.state?.etapeChoisie !== true && !presentation && ongletDansLaFeuille(cleActive, expert)) setAvanceOuvert(true)
     // ACAL1815 — téléphone + Expert : un lien vers un onglet ouvre le tiroir (réduit, son panneau mesurait 0 px).
     if (lieu.state?.etapeChoisie !== true && !presentation && tiroir && expert && cleActive) setDeplie(true)
   }
@@ -387,7 +396,7 @@ export default function CoqueAtelier({
         data-avance={expert ? '1' : '0'} data-expert={expert ? '1' : '0'} data-feuille={feuille ? '1' : undefined}
         data-presentation={presentation ? '1' : undefined}>
         <BarreProjet cache={!!presentation} retour={retour} titre={titre} expert={expert} onExpert={basculerExpert}
-          sousTitre={sousTitrePose(resultatServi, poseVivante) || sousTitre}
+          sousTitre={sousTitrePose(resultatServi, poseVivante, { pompage: estAtelierPompage(ecranProps.contexte) }) || sousTitre}
           libelleDevis={libelleDevis} onDevis={devisPossible ? onDevis : null}
           enregistrement={enregistrement && <BarreEnregistrement {...enregistrement} etatPropre={etatPropre}
             derniereVersionLe={derniereVersionLe} />} />

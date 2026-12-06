@@ -172,6 +172,49 @@ class MotifServiLisibleTest(unittest.TestCase):
     """ACAL1323 — le motif servi à l'écran dit le champ en intitulé de métier ;
     le chemin reste la donnée stockée relue par ``a_renseigner``."""
 
+    def test_ancien_resultat_sur_fichier_meteo_ne_dit_pas_pvgis_et_une_etude_pvgis_garde_ses_textes(self):
+        """Reprise lot 22 — les motifs d'étapes rangés AVANT la correction disent « PVGIS » pour un fichier déposé : à
+        l'affichage, la source rangée (``meteo.service == 'fichier'``) les remplace par les phrases « fichier »."""
+        import copy
+
+        from apps.calepinage.services.etapes.bifacial import (
+            LECTURE_REPERE_FICHIER, LECTURE_REPERE_PVGIS, MOTIF_REFLECHIE_ABSENTE, MOTIF_REFLECHIE_ABSENTE_FICHIER,
+        )
+        from apps.calepinage.services.meteo_fichier import MOTIF_COMPOSANTES_ABSENTES_FICHIER
+        from apps.calepinage.services.pvgis_serie import MOTIF_COMPOSANTES_ABSENTES
+        from apps.calepinage.services.rapport.champs_lisibles import (
+            avec_motifs_lisibles, sans_pvgis_pour_un_fichier,
+        )
+
+        def ancien(service):
+            return {
+                'meteo': {'service': service},
+                'cascade': {'etapes': [
+                    {'etape': 'direct', 'motif_omission': MOTIF_COMPOSANTES_ABSENTES},
+                    {'etape': 'bifacial', 'motif_omission': 'Gain arrière non calculé. ' + MOTIF_REFLECHIE_ABSENTE}]},
+                'bifacial': {'motif_repere_reflechi': MOTIF_REFLECHIE_ABSENTE,
+                             'repere_reflechi_avant': {'lecture': LECTURE_REPERE_PVGIS}},
+            }
+
+        fichier = ancien('fichier')
+        avant = copy.deepcopy(fichier)
+        servi = sans_pvgis_pour_un_fichier(fichier)
+        self.assertEqual(fichier, avant)  # le résultat rangé n'est jamais modifié
+        self.assertEqual(servi['cascade']['etapes'][0]['motif_omission'], MOTIF_COMPOSANTES_ABSENTES_FICHIER)
+        self.assertEqual(servi['cascade']['etapes'][1]['motif_omission'],
+                         'Gain arrière non calculé. ' + MOTIF_REFLECHIE_ABSENTE_FICHIER)
+        self.assertEqual(servi['bifacial']['motif_repere_reflechi'], MOTIF_REFLECHIE_ABSENTE_FICHIER)
+        self.assertEqual(servi['bifacial']['repere_reflechi_avant']['lecture'], LECTURE_REPERE_FICHIER)
+        self.assertNotIn('PVGIS', str(avec_motifs_lisibles(fichier)))
+        # Dans l'autre sens : une étude PVGIS (ou sans météo) garde EXACTEMENT ses textes.
+        for service in ('seriescalc', 'tmy', None):
+            pvgis = ancien(service)
+            self.assertIs(sans_pvgis_pour_un_fichier(pvgis), pvgis)
+            self.assertEqual(avec_motifs_lisibles(pvgis)['cascade']['etapes'][0]['motif_omission'],
+                             MOTIF_COMPOSANTES_ABSENTES)
+        sans_meteo = {'cascade': {'etapes': []}}
+        self.assertIs(sans_pvgis_pour_un_fichier(sans_meteo), sans_meteo)
+
     def test_motif_d_omission_lisible_champ_conserve_aucun_chemin(self):
         import copy
         import re
@@ -334,6 +377,29 @@ class AdressesPublieesIntactesTest(unittest.TestCase):
                 self.assertEqual(motif_lisible(adresse), adresse)
                 phrase = 'PVsyst (CALX146) — %s.' % adresse
                 self.assertEqual(motif_lisible(phrase), 'PVsyst — %s.' % adresse)
+
+
+class FormuleDeReferenceTest(unittest.TestCase):
+    """ACAL377 — la formule PV*SOL de l'onduleur ressort lisible : « P_AC =
+    P_DC · η_nominal · η_relatif » devenait « une donnée = une donnée · … »
+    (les symboles P_AC et P_DC pris pour des clés de données)."""
+
+    FORMULE = 'P_AC = P_DC · η_nominal · η_relatif'
+
+    def test_la_formule_de_l_onduleur_n_est_pas_cassee(self):
+        from apps.calepinage.services.etapes import onduleur
+        from apps.calepinage.services.rapport.champs_lisibles import motif_lisible
+
+        lu = motif_lisible(onduleur.REFERENCE_PVSOL)
+        self.assertIn(self.FORMULE, lu)
+        self.assertNotIn('une donnée =', lu)
+
+    def test_un_symbole_de_formule_reste_tel_quel_une_cle_inconnue_non(self):
+        from apps.calepinage.services.rapport.champs_lisibles import motif_lisible
+
+        self.assertEqual(motif_lisible('Tension V_OC et I_SC mesurées.'),
+                         'Tension V_OC et I_SC mesurées.')
+        self.assertIn('une donnée', motif_lisible('la clé cle_inconnue_xyz'))
 
 
 class PasDeDeriveTest(unittest.TestCase):
@@ -508,6 +574,38 @@ class PlagesTest(unittest.TestCase):
         plages = evaluer(cascade, sans_citation)
         self.assertEqual(plages['etapes'], {})
         self.assertEqual(plages['motif_absence'], 'aucune bande sourcée')
+
+    def test_motif_absence_dit_vrai_source_par_source(self):
+        """ACAL1625 (lot 22, R53) — une page refusée par son site (HTTP 403) n'est
+        jamais dite « lue » : le motif la range sous « non lue (refus du site) »."""
+        from apps.calepinage.services.plages_usuelles import charger, evaluer
+
+        pvsyst = 'https://www.pvsyst.com/help/project-design/array-and-system-losses/index.html'
+        helioscope = 'https://help-center.helioscope.com/hc/en-us/articles/8198852043027-Typical-Loss-Factors'
+        donnees = {'bandes': [], 'sans_bande': [{
+            'etape': 'horizon',
+            'motif': ('PVsyst (page des pertes) ne publie aucune valeur chiffrée ; la page HelioScope « Typical Loss '
+                      'Factors » refuse les lecteurs automatiques (HTTP 403, non contournée).'),
+            'pages_lues': [{'url': pvsyst, 'date_lecture': '2026-11-21'},
+                           {'url': helioscope, 'date_lecture': '2026-11-21'}]}]}
+        # La perte de l'étape est lue dans l'échantillon contrat committé (étape comptée, ni omise
+        # ni gain), jamais posée en littéral : seul le nom « horizon » est celui de ce cas.
+        comptee = next(e for e in CASCADE['exemple']['cascade']['etapes']
+                       if e['perte_pct'] is not None and not e['motif_omission'] and not e['gain'])
+        cascade = {'etapes': [dict(comptee, etape='horizon')], 'total_pct': None}
+        motif = evaluer(cascade, donnees)['motif_absence']
+        lues, non_lues = motif.split('non lue (refus du site)')
+        self.assertIn(pvsyst, lues)
+        self.assertNotIn(helioscope, lues)
+        self.assertIn(helioscope, non_lues)
+        self.assertNotIn(pvsyst, non_lues)
+        # Le fichier réellement servi : la page HelioScope y est refusée en 403, jamais « lue ».
+        reel = evaluer(cascade, charger())['motif_absence']
+        self.assertIn('non lue (refus du site) : ' + helioscope, reel)
+        self.assertNotIn(helioscope, reel.split('non lue (refus du site)')[0])
+        # Aucune page refusée : la phrase ne parle d'aucun refus.
+        sans_refus = {'bandes': [], 'sans_bande': [dict(donnees['sans_bande'][0], motif='Aucune valeur chiffrée.')]}
+        self.assertNotIn('refus du site', evaluer(cascade, sans_refus)['motif_absence'])
 
     def test_fichier_vide_aucune_pastille(self):
         from apps.calepinage.services.plages_usuelles import evaluer

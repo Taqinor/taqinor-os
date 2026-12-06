@@ -478,7 +478,40 @@ describe('Raccordement — limites du distributeur (ACAL830)', () => {
     await userEvent.click(screen.getByTestId('calx244-enregistrer'))
     expect(await screen.findByTestId('calx244-erreur-plages_plafond_injection[0]'))
       .toHaveTextContent('chevauche')
-    expect(screen.getByTestId('calx244-bandeau')).toHaveTextContent('plages_plafond_injection[0]')
+    // Règle du fondateur (lot 22) : le bouton nomme la plage en français, jamais la clé du serveur.
+    const bouton = screen.getByTestId('calx244-aller-plages_plafond_injection[0]')
+    expect(bouton).toHaveTextContent('Plage horaire 1 du plafond d’injection')
+    expect(screen.getByTestId('calx244-bandeau').textContent).not.toMatch(/plages_plafond_injection/)
+  })
+
+  it('lot22 — un refus qui ne nomme aucun champ (permission) : « un champ du raccordement » + la phrase, jamais la clé ni « [object Object] »', async () => {
+    servir(CONTRAT.exemple_vide)
+    calepinageApi.calepinages.enregistrerRaccordement.mockRejectedValue({
+      response: { status: 403, data: {
+        detail: 'Vous n’avez pas la permission d’enregistrer ce raccordement.',
+        error: { code: 'permission_denied', message: 'x', fields: {}, request_id: 'r-1' },
+      } },
+    })
+    rendre()
+    await screen.findByTestId('calx244-formulaire')
+    await userEvent.click(screen.getByTestId('calx244-enregistrer'))
+
+    const bandeau = await screen.findByTestId('calx244-bandeau')
+    expect(bandeau).toHaveTextContent('un champ du raccordement')
+    expect(bandeau).toHaveTextContent('Vous n’avez pas la permission d’enregistrer ce raccordement.')
+    expect(bandeau.textContent).not.toMatch(/detail|object Object|error/)
+  })
+
+  it('lot22 — un refus sans corps lisible dit la phrase générale dans le bandeau, sans « raccordement : »', async () => {
+    servir(CONTRAT.exemple_vide)
+    calepinageApi.calepinages.enregistrerRaccordement.mockRejectedValue({ response: { status: 500 } })
+    rendre()
+    await screen.findByTestId('calx244-formulaire')
+    await userEvent.click(screen.getByTestId('calx244-enregistrer'))
+
+    const bandeau = await screen.findByTestId('calx244-bandeau')
+    expect(bandeau).toHaveTextContent('le serveur n’a pas accepté la saisie')
+    expect(bandeau.textContent).not.toMatch(/raccordement\s*:/)
   })
 
   it('aucune plage ni valeur : null postés, section repliée ; la quatrième plage est refusée par le bouton masqué', async () => {

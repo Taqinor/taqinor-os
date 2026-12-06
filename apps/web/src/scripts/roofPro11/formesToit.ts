@@ -105,8 +105,9 @@ export function decouperContour(
     });
     for (const p of pans) p.label = areaLabel(Number(p.id.slice('area-'.length)) - 1);
     return { ok: true, pans };
-  } catch (e) {
-    return { ok: false, motif: e instanceof Error ? e.message : 'Forme du toit : découpe impossible.' };
+  } catch {
+    // Le texte d'une exception interne (nom de fonction, clé de forme) ne se lit JAMAIS à l'écran : une phrase fixe.
+    return { ok: false, motif: 'Forme du toit : cette forme ne convient pas à ce contour — choisissez une autre forme ou redessinez le contour.' };
   }
 }
 

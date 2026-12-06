@@ -228,6 +228,50 @@ describe('ACAL1406 — environnement relu à la réouverture', () => {
   });
 });
 
+// R41 — Tab depuis la hauteur du poteau : le diamètre tapé ensuite ne doit pas être perdu.
+describe('R41 — Tab depuis la hauteur d’un poteau envoie le focus au diamètre', () => {
+  function monter() {
+    document.body.innerHTML = '<div><button id="rp9-obstacle"></button></div><ul id="rp9-env-list"></ul>';
+    const ctx = { obstacles: [], selectedObsId: null, obstacleMode: false, environment: [] } as unknown as Ctx;
+    const map = { getSource: () => undefined, getLayer: () => undefined, getCanvas: () => ({ style: {} }), on: () => {}, dragPan: { enable() {}, disable() {} }, queryRenderedFeatures: () => [] } as never;
+    const ui = createObstaclesUi(ctx, { map, recalc: () => {}, setStatus: () => {}, redrawTrace: () => {}, recomputeShading: () => {} });
+    appliquerHydratationAuCtx(ctx, { environment: [newEnvironmentObject('env-1', 'poteau', [-7.6, 33.4999])] });
+    ui.relireEnvironment();
+    return document.querySelector<HTMLInputElement>('[data-env-height="env-1"]') as HTMLInputElement;
+  }
+  const tab = (el: HTMLElement, shiftKey = false) => el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey, bubbles: true }));
+  const change = (el: HTMLInputElement, v: string) => { el.value = v; el.dispatchEvent(new Event('change', { bubbles: true })); };
+
+  it('Tab : après la saisie de la hauteur, le focus est sur le diamètre, jamais sur BODY', () => {
+    const hauteur = monter();
+    hauteur.focus();
+    tab(hauteur);
+    change(hauteur, '8');
+    expect(document.querySelector('[data-env-height="env-1"]')).not.toBe(hauteur); // la liste a bien été reconstruite
+    expect(document.activeElement).toBe(document.querySelector('[data-env-pole="env-1"]'));
+  });
+
+  it('si le navigateur laisse tomber le focus sur BODY, il est rendu au diamètre', async () => {
+    const hauteur = monter();
+    hauteur.focus();
+    tab(hauteur);
+    change(hauteur, '8');
+    (document.activeElement as HTMLElement).blur(); // ce que fait Chrome : la cible détruite n'a plus le focus
+    expect(document.activeElement).toBe(document.body);
+    await new Promise((r) => setTimeout(r, 5));
+    expect(document.activeElement).toBe(document.querySelector('[data-env-pole="env-1"]'));
+  });
+
+  it('sans Tab (clic ailleurs), aucun focus n’est volé', async () => {
+    const hauteur = monter();
+    hauteur.focus();
+    change(hauteur, '8');
+    hauteur.blur();
+    await new Promise((r) => setTimeout(r, 5));
+    expect(document.activeElement).toBe(document.body);
+  });
+});
+
 // ————————————————————————————————————————————————————————————————————————
 // CALX103 — TRACER UN OBSTACLE POLYGONAL · CALX104 — CERCLE ET GABARITS
 // CALX403 — TRACER UNE ALLÉE DE CIRCULATION
@@ -797,8 +841,73 @@ describe('T4-U1-024 — obstacleHorsDesPans : un obstacle dont le centre n’est
     expect(obstacleHorsDesPans(sur, [pan])).toBe(false);
     expect(obstacleHorsDesPans(aCote, [pan])).toBe(true);
   });
+  // ACAL1749 (D13, rejeu R68 sur 606) — une cheminée de 2 × 2 m posée sur le bord du toit, centre 13 cm au-delà du faîtage :
+  // elle chevauche le pan (le placement libre a déplacé 6 panneaux) ; la pastille ne dit pas « aucun effet ici ».
+  it('emprise qui chevauche le pan (centre juste au-delà du bord) : non ; emprise entièrement à côté : oui', () => {
+    const bord = { centerLng: -7.59995, centerLat: 33.5001 + 0.13 / 111_320, lengthM: 2, widthM: 2 };
+    expect(obstacleHorsDesPans(bord, [pan])).toBe(false);
+    const loin = { centerLng: -7.59995, centerLat: 33.5001 + 3 / 111_320, lengthM: 2, widthM: 2 };
+    expect(obstacleHorsDesPans(loin, [pan])).toBe(true);
+    // Une bande qui traverse le pan sans qu'aucun coin de l'un ne soit dans l'autre : elle le chevauche.
+    const travers = { centerLng: -7.5997, centerLat: 33.50005, lengthM: 2, widthM: 60 }; // centre à côté du pan
+    expect(obstacleHorsDesPans(travers, [pan])).toBe(false);
+  });
   it('un pan vide (moins de trois sommets) ne contient rien ; aucun pan tracé : rien n’est signalé (rien à éviter)', () => {
     expect(obstacleHorsDesPans(sur, [{ id: 'z', vertices: [] }])).toBe(false);
     expect(obstacleHorsDesPans(sur, [])).toBe(false);
+  });
+});
+
+// R72 D9 + D10 — une haie se dessine comme une ligne ; chaque champ de l'environnement a son libellé.
+describe('R72 D9 / D10 — haie dessinée comme une ligne, champs libellés', () => {
+  function monter() {
+    document.body.innerHTML = '<div><button id="rp9-obstacle"></button></div><ul id="rp9-env-list"></ul>';
+    const ctx = { obstacles: [], selectedObsId: null, obstacleMode: false, environment: [] } as unknown as Ctx;
+    const sources = new Map<string, { data?: unknown; setData(d: unknown): void }>();
+    const couches: string[] = [];
+    const map = {
+      getSource: (id: string) => sources.get(id),
+      addSource: (id: string) => { sources.set(id, { setData(d: unknown) { this.data = d; } }); },
+      getLayer: (id: string) => (couches.includes(id) ? {} : undefined),
+      addLayer: (l: { id: string }) => { couches.push(l.id); },
+      getCanvas: () => ({ style: {} }), on: () => {}, dragPan: { enable() {}, disable() {} }, queryRenderedFeatures: () => [],
+    } as never;
+    const ui = createObstaclesUi(ctx, { map, recalc: () => {}, setStatus: () => {}, redrawTrace: () => {}, recomputeShading: () => {} });
+    const poteau = withPoleDiameter(withEnvHeight(newEnvironmentObject('env-1', 'poteau', [-7.6, 33.4999]), 8), 0.3);
+    const arbre = withCrownDiameter(withEnvHeight(newEnvironmentObject('env-2', 'arbre', [-7.6001, 33.4999]), 8), 4);
+    const batiment = withEnvHeight(newEnvironmentObject('env-4', 'batiment', [-7.6003, 33.4999]), 6);
+    const haie = withEpaisseurLigne(withEnvHeight(newLigneEnvironment('env-3', [[-7.6002, 33.4998], [-7.6001, 33.4998]]), 3), 0.5);
+    appliquerHydratationAuCtx(ctx, { environment: [poteau, arbre, haie, batiment] });
+    ui.relireEnvironment();
+    return { sources, couches };
+  }
+
+  it('D9 : la haie ajoute une LIGNE de son tracé (2 points) ; la poignée de chaque objet reste un point', () => {
+    const { sources, couches } = monter();
+    const lignes = (sources.get('rp9-env-lignes')?.data as { features: { geometry: { type: string; coordinates: number[][] }; properties: { id: string } }[] }).features;
+    expect(lignes).toHaveLength(1);
+    expect(lignes[0].properties.id).toBe('env-3');
+    expect(lignes[0].geometry.type).toBe('LineString');
+    expect(lignes[0].geometry.coordinates).toEqual([[-7.6002, 33.4998], [-7.6001, 33.4998]]);
+    expect(couches).toContain('rp9-env-lignes');
+    const points = (sources.get('rp9-env')?.data as { features: unknown[] }).features;
+    expect(points).toHaveLength(4);
+  });
+
+  it('D10 : chaque champ de la liste est enveloppé d’un libellé visible qui porte son unité', () => {
+    monter();
+    const champs = Array.from(document.querySelectorAll<HTMLInputElement>('#rp9-env-list input[type="text"]'));
+    expect(champs.length).toBeGreaterThanOrEqual(9);
+    for (const c of champs) {
+      const libelle = c.closest('label')?.textContent?.trim() ?? '';
+      expect(libelle, c.outerHTML).toMatch(/\(m\)|\(années\)/);
+    }
+    const de = (sel: string) => document.querySelector(sel)?.closest('label')?.textContent?.trim();
+    expect(de('[data-env-height="env-3"]')).toContain('Hauteur (m)');
+    expect(de('[data-env-epaisseur="env-3"]')).toContain('Épaisseur (m)');
+    expect(de('[data-env-pole="env-1"]')).toContain('Diamètre (m)');
+    expect(de('[data-env-crown="env-2"]')).toContain('Ø houppier (m)');
+    expect(de('[data-env-length="env-4"]')).toContain('Longueur (m)');
+    expect(de('[data-env-width="env-4"]')).toContain('Largeur (m)');
   });
 });

@@ -413,13 +413,22 @@ def _non_calcule(code, libelle, ligne, motif_fiche):
                  geste='Compléter la fiche de l’onduleur', cible=CIBLE_MATERIEL)
 
 
+#: Critique lot22 (F1) — le libellé de la ligne de contrôle qui PORTE chaque
+#: verdict de chaîne : la carte « Compatibilité du matériel » y renvoie au lieu
+#: de compter le même problème une seconde fois.
+LIGNE_DU_VERDICT = {
+    'courant_par_entree_mppt': 'Courant des panneaux face à l’entrée de l’onduleur',
+    'voc_cold_under_vmax': 'Tension des chaînes par grand froid',
+    'vmp_hot_over_mppt_min': 'Tension des chaînes par forte chaleur'}
+
+
 def _courant_entree(verdicts):
     """R5C-N3 — le courant des panneaux face à l'entrée de l'onduleur (verdict servi
     ``courant_par_entree_mppt``) : jusqu'ici absent des contrôles, « Contrôles · 7 bons » se taisait alors que
     le plan disait « à revoir ». Même rangement que la chaleur : non conforme ⇒ bloquant si le verdict l'est
     (Isc publié dépassé), sinon à régler (l'Imp dépassé fait écrêter, c'est une alerte par décision) ; borne
     absente ⇒ « non calculé », jamais vert."""
-    libelle = 'Courant des panneaux face à l’entrée de l’onduleur'
+    libelle = LIGNE_DU_VERDICT['courant_par_entree_mppt']
     ligne = next((v for v in verdicts if v.get('code') == 'courant_par_entree_mppt'), None)
     if ligne is None:
         return _elec('courant_entree', libelle, 'info', 'Non évalué : chaînes non calculées')
@@ -439,7 +448,7 @@ def _courant_entree(verdicts):
 def _tension_froid(verdicts):
     from core.electrique.types import fr
 
-    libelle = 'Tension des chaînes par grand froid'
+    libelle = LIGNE_DU_VERDICT['voc_cold_under_vmax']
     ligne = next((v for v in verdicts
                   if v.get('code') == 'voc_cold_under_vmax'), None)
     if ligne is None:
@@ -481,7 +490,7 @@ def _tension_chaud(verdicts):
     """
     from core.electrique.types import fr
 
-    libelle = 'Tension des chaînes par forte chaleur'
+    libelle = LIGNE_DU_VERDICT['vmp_hot_over_mppt_min']
     ligne = next((v for v in verdicts
                   if v.get('code') == 'vmp_hot_over_mppt_min'), None)
     if ligne is None:
@@ -524,6 +533,12 @@ def _ratio_dc_ac(ratio, *, pourquoi='onduleur non désigné', devis_recu=False, 
     jugé contre l'exigence de marché du dossier."""
     valeur = (ratio or {}).get('valeur')
     if valeur is None:
+        # Reprise lot 22 — le verdict range le MOTIF quand aucun panneau n'est raccordé à l'onduleur
+        # (``chaines.MOTIF_RATIO_SANS_RACCORDEMENT``) : c'est lui qui est dit, jamais « onduleur non désigné »
+        # (faux : l'onduleur l'est) ni un ratio vide.
+        motif = str((verdict or {}).get('detail') or '').strip()
+        if motif:
+            return _elec('ratio_dc_ac', LIBELLE_RATIO, 'info', motif[0].upper() + motif[1:])
         return _elec('ratio_dc_ac', LIBELLE_RATIO, 'info', 'Non calculé : %s' % pourquoi)
     from core.electrique.types import fr
 
@@ -952,8 +967,25 @@ def controle_pans_vides(calepinage):
 EPSILON_KWC = 0.01
 
 
+def _kwc_des_surfaces(mesures):
+    """Le kWc des surfaces de pose PAVÉES (champ au sol, ombrière, façade) de ``mesures_du_document`` :
+    ``0.0`` sans surface, ``None`` si l'une n'a pas de fiche de module (rien n'est deviné)."""
+    from .valeurs import nombre
+
+    valeurs = [nombre(pan.get('kwc')) for pan in mesures.get('pans') or ()
+               if pan.get('kind') != 'toit' and (pan.get('modules') or 0) > 0]
+    if any(valeur is None for valeur in valeurs):
+        return None
+    return sum(valeurs)
+
+
 def controle_kwc_coherent(calepinage):
-    """ACAL862 — ``kwc_coherent`` : ``result.kwc`` contre la fiche des modules."""
+    """ACAL862 — ``kwc_coherent`` : la puissance annoncée contre la fiche des modules, TOTAL DU SITE contre
+    total du site (le chiffre de l'en-tête de l'atelier, ``surfacePose.js::totalPose``).
+
+    ``result.kwc`` est le résumé du TOIT seul (contrat de ``pans_du_document``, ``lire_layout``) : le
+    champ au sol, l'ombrière et la façade s'ajoutent du côté « annoncé » (kWc de leurs modules posés),
+    au lieu de se retirer de la fiche. Le texte servi à l'état « ok » est ce total, jamais le toit seul."""
     from core.electrique.types import fr
 
     from .mesures import mesures_du_document
@@ -961,20 +993,29 @@ def controle_kwc_coherent(calepinage):
 
     libelle = 'Puissance annoncée cohérente avec les modules'
     layout = getattr(calepinage, 'roof_layout', None) or {}
-    annonce = nombre((layout.get('result') or {}).get('kwc')) \
+    toit_annonce = nombre((layout.get('result') or {}).get('kwc')) \
         if isinstance(layout, dict) else None
-    fiche = nombre(mesures_du_document(layout).get('kwc'))
-    if annonce is None or fiche is None:
+    mesures = mesures_du_document(layout)
+    surfaces = _kwc_des_surfaces(mesures)
+    fiche = nombre(mesures.get('kwc'))
+    if toit_annonce is None or fiche is None or surfaces is None:
         return _controle('kwc_coherent', libelle, 'info', 'Non vérifiable',
                          cible=CIBLE_PANNEAUX)
+    annonce = toit_annonce + surfaces
     if abs(annonce - fiche) <= EPSILON_KWC + 1e-9:
         return _controle('kwc_coherent', libelle, 'ok',
-                         '%s kWc' % fr(fiche, 2), cible=CIBLE_PANNEAUX)
-    return _controle(
-        'kwc_coherent', libelle, 'a_regler',
-        'le document annonce %s kWc, la fiche des modules donne %s kWc'
-        % (fr(annonce, 2), fr(fiche, 2)),
-        geste='Enregistrer le calepinage', cible=CIBLE_PANNEAUX)
+                         '%s kWc' % fr(annonce, 2), cible=CIBLE_PANNEAUX)
+    if surfaces:
+        # Un écart du toit OU des surfaces : chaque nombre dit d'où il vient.
+        phrase = ('le document annonce %s kWc au total (toit %s + surfaces de pose %s), '
+                  'la fiche des modules donne %s kWc (toit %s + surfaces de pose %s)'
+                  % (fr(annonce, 2), fr(toit_annonce, 2), fr(surfaces, 2),
+                     fr(fiche, 2), fr(fiche - surfaces, 2), fr(surfaces, 2)))
+    else:
+        phrase = ('le document annonce %s kWc, la fiche des modules donne %s kWc'
+                  % (fr(annonce, 2), fr(fiche, 2)))
+    return _controle('kwc_coherent', libelle, 'a_regler', phrase,
+                     geste='Enregistrer le calepinage', cible=CIBLE_PANNEAUX)
 
 
 # ── ACAL861 — rien ne dimensionne le système : la MÊME condition que la porte
@@ -1026,6 +1067,21 @@ _MOTIFS_UN_SEUL_CHIFFRE = (
 )
 
 
+#: ACAL1709 — jour où le niveau « pose réelle » a été déclaré (D-ACAL-36, 21/11/2026).
+NIVEAU_POSE_REELLE_DECLARE_LE = (2026, 11, 21)
+
+
+def _cree_apres_le_niveau(devis):
+    """Le devis est-il créé APRÈS le jour du niveau « pose réelle » ? Faux sans date."""
+    from datetime import date
+
+    cree = getattr(devis, 'date_creation', None)
+    if cree is None:
+        return False
+    jour = cree.date() if hasattr(cree, 'date') else cree
+    return jour > date(*NIVEAU_POSE_REELLE_DECLARE_LE)
+
+
 def controle_un_seul_chiffre(calepinage):
     """ACAL1171 — ``un_seul_chiffre`` : le devis lié imprimera-t-il la
     production de cette pose ? Jamais bloquant, ne lève pas."""
@@ -1043,6 +1099,14 @@ def controle_un_seul_chiffre(calepinage):
     if lu is None:
         return _controle('un_seul_chiffre', libelle, 'info', 'Non vérifiable',
                          cible=CIBLE_PRODUCTION)
+    if not lu['regles_a_jour'] and _cree_apres_le_niveau(devis):
+        # ACAL1709 — créé après la déclaration du niveau (D-ACAL-36), il devrait
+        # imprimer la pose : jamais « info » sans geste.
+        return _controle(
+            'un_seul_chiffre', libelle, 'a_regler',
+            'Le devis retombera sur le standard de la ville',
+            cause='devis créé après le 21/11 mais resté aux règles d’avant',
+            geste='Resynchroniser le devis', cible=CIBLE_DOCUMENTS)
     if not lu['regles_a_jour']:
         return _controle(
             'un_seul_chiffre', libelle, 'info',
@@ -1069,12 +1133,124 @@ def controle_un_seul_chiffre(calepinage):
 #: Verdict de ventes → (rang de gravité, état du contrôle, mot affiché).
 _COMPATIBILITE = {'compatible': (0, 'ok', 'Compatible'),
                   'inconnu': (1, 'info', 'Non vérifiable'),
+                  'fiche_incomplete': (1, 'info', 'Fiche incomplète'),
+                  # Critique lot22 (F1) — le refus est compté sur sa ligne de
+                  # détail : la carte y renvoie (mot servi par la pose).
+                  'voir_ligne': (1, 'info', 'Voir la ligne de détail'),
                   'reserve': (2, 'a_regler', 'Compatible sous réserve'),
+                  # F2 — la pose passe, la génération du devis refusera.
+                  'refus_au_devis': (2, 'a_regler', 'Le devis refusera ce couple'),
                   'incompatible': (3, 'a_regler', 'Incompatible')}
+
+#: Rejeu R59 (obs. 1 et 2) — les verdicts électriques de la POSE qui jugent le
+#: couple panneau ↔ onduleur, et le champ de fiche (``chaines.CHAMPS_ONDULEUR``)
+#: dont chacun a besoin : une borne absente se NOMME, jamais remplacée.
+_CHAMP_DU_VERDICT_DE_CHAINE = {'voc_cold_under_vmax': 'v_max_abs',
+                               'vmp_cold_under_mppt_max': 'mppt_v_max',
+                               'vmp_hot_over_mppt_min': 'mppt_v_min',
+                               'courant_par_entree_mppt': 'i_max_mppt_a'}
+
+
+def _compatibilite_de_la_pose(calepinage):
+    """Rejeu R59 — le couple panneau ↔ onduleur jugé sur la POSE RÉELLE.
+
+    Lit les verdicts électriques SERVIS de cette pose (``GET resultat/`` →
+    ``electrique.verdicts``, calculés sur ses chaînes, à la température du
+    site) au lieu de recalculer une configuration supposée : aucun refus n'est
+    plus prononcé pour un nombre de panneaux ou un froid qui ne sont pas ceux
+    du toit. Rend ``{statut, raisons}``, ou ``None`` sans pose chaînée (aucun
+    verdict) ni onduleur de chaîne (régime micro-onduleurs) : le verdict de
+    ventes, qui annonce alors sa configuration supposée, reste lu.
+
+    Un refus bloquant ⇒ ``incompatible`` ; un refus d'alerte ⇒ ``reserve`` ;
+    sinon une borne absente de la fiche ⇒ ``fiche_incomplete`` qui nomme le
+    champ (jamais « Compatible » sur une limite non publiée) ; sinon
+    ``compatible``. Une règle SUBSTITUÉE par les optimiseurs (``source``
+    posée, ``conforme`` null) n'est ni un refus ni un manque."""
+    from core.electrique.types import fr
+
+    from .chaines import CHAMPS_ONDULEUR, MOTIF_MICRO_SEUL
+
+    verdicts = [v for v in ((_resultat(calepinage).get('electrique') or {})
+                            .get('verdicts') or ())
+                if v.get('code') in _CHAMP_DU_VERDICT_DE_CHAINE]
+    if not verdicts or any(v.get('detail') == MOTIF_MICRO_SEUL for v in verdicts):
+        return None
+
+    def phrase(ligne):
+        texte = _phrase_du_verdict(ligne, ligne.get('detail') or '')
+        if ligne.get('temperature_c') is not None:
+            texte = '%s, à %s °C' % (texte, fr(ligne['temperature_c'], 1))
+        return texte
+
+    refus = [v for v in verdicts if v.get('conforme') is False]
+    # Critique lot22 (F1) — un refus qu'une ligne de contrôle PORTE déjà (courant
+    # d'entrée, tension par grand froid, par forte chaleur) n'est pas compté une
+    # seconde fois ici : la carte passe en information et renvoie à cette ligne.
+    detailles = [v for v in refus if v['code'] in LIGNE_DU_VERDICT]
+    propres = [v for v in refus if v['code'] not in LIGNE_DU_VERDICT]
+    noms = list(dict.fromkeys(LIGNE_DU_VERDICT[v['code']] for v in detailles))
+    renvoi = ' et '.join('« %s »' % nom for nom in noms)
+    if propres:
+        bloquants = [v for v in propres if v.get('bloquant')]
+        retenus = bloquants or propres
+        raisons = ['Pose relue : ' + ' ; '.join(phrase(v) for v in retenus)]
+        if renvoi:
+            raisons.append('voir aussi %s' % renvoi)
+        return {'statut': 'incompatible' if bloquants else 'reserve',
+                'raisons': raisons}
+    if detailles:
+        return {'statut': 'voir_ligne', 'valeur': 'Voir %s' % renvoi,
+                'raisons': ['Pose relue : %s — %s %s' % (
+                    ' ; '.join(phrase(v) for v in detailles),
+                    'ce point est compté sur la ligne' if len(noms) == 1
+                    else 'ces points sont comptés sur les lignes', renvoi)]}
+    libelles = dict(CHAMPS_ONDULEUR)
+    manquants = [libelles[_CHAMP_DU_VERDICT_DE_CHAINE[v['code']]] for v in verdicts
+                 if v.get('conforme') is None and v.get('source') is None]
+    if manquants:
+        return {'statut': 'fiche_incomplete', 'raisons': [
+            'Fiche de l’onduleur incomplète : %s — la pose ne peut pas être '
+            'jugée sans cette limite' % ', '.join(manquants)]}
+    return {'statut': 'compatible', 'raisons': []}
+
+
+#: Le geste de chaque état de la carte (``fiche_incomplete`` : la fiche à compléter).
+_GESTE_COMPATIBILITE = {'incompatible': 'Revoir le choix du matériel',
+                        'reserve': 'Revoir le choix du matériel',
+                        'refus_au_devis': 'Revoir le choix du matériel',
+                        'fiche_incomplete': 'Compléter la fiche de l’onduleur'}
+
+#: Critique lot22 (F2) — la pose ne refuse pas le couple d'elle-même : c'est là
+#: seulement que la carte pourrait dire « Compatible » quand le devis le refusera.
+_POSE_SANS_REFUS_PROPRE = ('compatible', 'fiche_incomplete', 'voir_ligne')
+
+GESTE_REFUS_AU_DEVIS = ('choisir un autre module ou remplacer l’onduleur dans le '
+                        'devis, puis resynchroniser')
+
+
+def _avec_refus_au_devis(pose, raison):
+    """Critique lot22 (F2) — la carte ne dit JAMAIS « Compatible » quand la
+    génération du devis refusera ce couple (``SyncLayoutError`` de
+    ``composition._refuser_couple_panneau_onduleur_impossible``, servi par
+    ventes en ``refus_au_devis``) : elle dit les deux faits. Une pose déjà
+    renvoyée à une ligne de détail reste une information (le point y est déjà
+    compté) ; elle ajoute seulement ce que le devis dira."""
+    devis = 'le devis refusera ce couple panneau / onduleur : %s' % raison
+    if pose['statut'] == 'voir_ligne':
+        return {**pose, 'raisons': [*pose['raisons'], 'et ' + devis]}
+    constat = (pose['raisons'][0] if pose['statut'] == 'fiche_incomplete'
+               else 'La pose relue respecte les limites de l’onduleur')
+    return {'statut': 'refus_au_devis', 'raisons': [
+        '%s, mais %s. Pour le régler : %s' % (constat, devis, GESTE_REFUS_AU_DEVIS)]}
 
 
 def controle_compatibilite(calepinage):
-    """ACAL906 — ``compatibilite_equipements`` : le pire des deux verdicts."""
+    """ACAL906 — ``compatibilite_equipements`` : le pire des deux verdicts.
+
+    Rejeu R59 — panneau ↔ onduleur : la POSE réelle quand elle existe
+    (:func:`_compatibilite_de_la_pose`), sinon le verdict de ventes ;
+    batterie ↔ onduleur : toujours le verdict de ventes."""
     from apps.ventes.selectors import compatibilite_du_materiel
 
     from .electrique import entree_stockee, resoudre_materiel
@@ -1102,17 +1278,27 @@ def controle_compatibilite(calepinage):
     if batterie in (None, '') and getattr(calepinage, 'devis_id', None):
         batterie = ((equipements_du_calepinage(calepinage) or {})
                     .get('batterie') or {}).get('produit')
+    pose = _compatibilite_de_la_pose(calepinage)
+    devis_id = getattr(calepinage, 'devis_id', None)
+    # F2 — le devis lié juge le couple : demandé seulement quand la pose ne le
+    # refuse pas elle-même (sinon la carte est déjà à régler).
+    au_devis = ({'devis_id': devis_id} if devis_id and pose is not None
+                and pose['statut'] in _POSE_SANS_REFUS_PROPRE else {})
     servis = compatibilite_du_materiel(
-        produits['module'], produits['onduleur'], company, batterie)
-    lignes = [v for v in (servis['panneau_onduleur'],
-                          servis['batterie_onduleur']) if v]
+        produits['module'], produits['onduleur'], company, batterie, **au_devis)
+    panneau = pose or servis['panneau_onduleur']
+    if au_devis and servis.get('refus_au_devis'):
+        panneau = _avec_refus_au_devis(panneau, servis['refus_au_devis'])
+    lignes = [v for v in (panneau, servis['batterie_onduleur']) if v]
     rang = max(_COMPATIBILITE[v['statut']][0] for v in lignes)
     pires = [v for v in lignes if _COMPATIBILITE[v['statut']][0] == rang]
-    _, etat, valeur = _COMPATIBILITE[pires[0]['statut']]
+    statut = pires[0]['statut']
+    _, etat, valeur = _COMPATIBILITE[statut]
+    valeur = pires[0].get('valeur') or valeur
     return _controle(
         'compatibilite_equipements', libelle, etat, valeur,
         cause=' ; '.join(r for v in pires for r in v['raisons']),
-        geste='Revoir le choix du matériel' if etat == 'a_regler' else '',
+        geste=_GESTE_COMPATIBILITE.get(statut, ''),
         cible=CIBLE_MATERIEL)
 
 

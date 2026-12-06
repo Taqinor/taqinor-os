@@ -11,6 +11,10 @@ import {
   geodesicAreaM2,
   isSimplePolygon,
   roofAreaLabel,
+  surfaceToitRefusee,
+  MOTIF_SURFACE_REFUSEE,
+  MESSAGE_TOIT_DEMESURE,
+  SURFACE_TOIT_MAX_M2,
   ringBBox,
   lngLatToUV,
   pointInPolygon,
@@ -131,6 +135,38 @@ describe('roofAreaLabel — readout « surface du toit » à l’écran', () => 
     expect(roofAreaLabel([])).toBeNull();
     expect(roofAreaLabel([[-7.6, 33.57]])).toBeNull();
     expect(roofAreaLabel([[-7.6, 33.57], [-7.5, 33.57]])).toBeNull();
+  });
+
+  // ACAL1749 / D-ACAL-232 — un toit au-delà d'un très grand site (≈ 10 ha) n'affiche
+  // jamais son aire : un refus en clair qui dit quoi corriger. Cas réel R68 : le
+  // pan d'un document dont les sommets sont des MÈTRES lus comme des degrés
+  // (« ~742 741 138 324 m² » à l'écran).
+  it('toit en mètres lu comme des degrés (≈ 7,4 × 10¹¹ m²) → refus en clair, aucune aire', () => {
+    const label = roofAreaLabel([[0, 0], [10, 0], [10, 6], [0, 6]]);
+    expect(label).toBe(MESSAGE_TOIT_DEMESURE);
+    expect(label).toContain('10 hectares');
+    expect(label).toContain('Redessinez le contour du toit');
+    expect(label).not.toMatch(/\d[\s ]\d{3}/);
+    expect(SURFACE_TOIT_MAX_M2).toBe(100_000);
+  });
+
+  it('un vrai grand toit sous 10 ha garde son aire ; au-delà → refus', () => {
+    expect(roofAreaLabel(rectMeters(-7.6, 33.57, 300, 300))).toMatch(/^~\d[\d\s ]* m²$/);
+    expect(roofAreaLabel(rectMeters(-7.6, 33.57, 400, 400))).toBe(MESSAGE_TOIT_DEMESURE);
+  });
+
+  // Reprise R68 (4ea55a5bd) — le refus ne valait que pour l'étiquette « Surface : » ; LA décision
+  // vit dans une seule fonction, que les deux tableaux de statistiques appellent aussi.
+  it('surfaceToitRefusee : seule décision du seuil ; un entrepôt de quelques milliers de m² passe', () => {
+    expect(surfaceToitRefusee(4_800)).toBe(false);
+    expect(surfaceToitRefusee(SURFACE_TOIT_MAX_M2)).toBe(false);
+    expect(surfaceToitRefusee(SURFACE_TOIT_MAX_M2 + 1)).toBe(true);
+    expect(surfaceToitRefusee(7.4e11)).toBe(true);
+    // Lot 22 (reprise finale) — jugée sur l'aire ARRONDIE (celle que l'écran affiche et que le champ écrit)
+    expect(surfaceToitRefusee(SURFACE_TOIT_MAX_M2 + 0.49)).toBe(false);
+    expect(surfaceToitRefusee(SURFACE_TOIT_MAX_M2 + 0.5)).toBe(true);
+    expect(MOTIF_SURFACE_REFUSEE).toContain('10 hectares');
+    expect(MOTIF_SURFACE_REFUSEE).toContain('redessinez le contour du toit');
   });
 });
 

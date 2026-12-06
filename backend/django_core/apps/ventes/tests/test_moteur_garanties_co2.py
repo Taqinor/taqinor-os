@@ -24,7 +24,7 @@ import re
 
 from django.test import SimpleTestCase
 
-from apps.ventes.quote_engine.residential import renderer, render
+from apps.ventes.quote_engine.residential import renderer, render, theme
 from apps.ventes.tests import _moteur_fixtures as F
 
 
@@ -117,6 +117,101 @@ class M6GarantiesResidentiellesTests(SimpleTestCase):
         base["avec_items"] = [pan, ond, _TABLEAU, _STRUCT, _INSTALL]
         html = render.build_html(renderer._augment(base))
         self.assertIn("8 ans</b> — Onduleur", html)
+
+    @staticmethod
+    def _mono_donnees(**drapeaux):
+        """Lot 22 (défaut QF6) — devis à deux options (onduleur réseau 10 ans,
+        hybride 5 ans) rétréci par le builder à la seule option « avec
+        batterie » : ``sans_items`` garde le panier non imprimé."""
+        base = F.donnees_residentiel()
+        pan = _ligne("Panneau X 585W", quantite=8, taux_tva=10)
+        ond = _ligne("Onduleur réseau 10kW", garantie_mois=120)
+        ond_h = _ligne("Onduleur hybride 5kW", garantie_mois=60)
+        bat = _ligne("Batterie Lithium 5 kWh")
+        base["sans_items"] = [pan, ond, _TABLEAU, _STRUCT, _INSTALL]
+        base["avec_items"] = [pan, ond_h, bat, _TABLEAU, _STRUCT, _INSTALL]
+        base.update(scenario="Avec batterie", deux_options=False,
+                    sans_ok=False, avec_ok=True, **drapeaux)
+        return base
+
+    def _mono_avec_batterie(self, **drapeaux):
+        return render.build_html(renderer._augment(self._mono_donnees(**drapeaux)))
+
+    def test_document_mono_lit_la_garantie_de_l_onduleur_rendu(self):
+        # Lot 22 : jamais l'onduleur de l'option que le document n'imprime pas.
+        html = self._mono_avec_batterie(**{theme.CLE_OPTION_RENDUE: True})
+        self.assertIn("5 ans</b> — Onduleur", html)
+        self.assertNotIn("10 ans</b> — Onduleur", html)
+
+    def test_niveaux_1_et_2_mono_lisent_l_onduleur_rendu(self):
+        # Lot 22 : aux règles d'origine (niveau 1) et d'avant le 27/10 (niveau
+        # 2), la bande lisait le PREMIER onduleur de l'union (« sans »).
+        for niveau in ("regles_calcul_origine", "regles_avant_2710"):
+            with self.subTest(niveau=niveau):
+                html = self._mono_avec_batterie(**{niveau: True, theme.CLE_OPTION_RENDUE: True})
+                self.assertIn("5 ans</b> — Onduleur", html)
+                self.assertNotIn("10 ans</b> — Onduleur", html)
+                self.assertIn("10 ans</b> — Onduleur", self._mono_avec_batterie(**{niveau: True}))
+
+    def test_document_mono_signe_avant_le_retrait_garde_son_rendu(self):
+        # D-ACAL-194 : signé électroniquement avant le retrait, aucun drapeau
+        # (empreinte inchangée) et l'union lue ; sinon le drapeau OUVERT.
+        base = self._mono_donnees()
+        self.assertEqual(theme.drapeau_garanties_option_rendue(base, True), {})
+        self.assertEqual(theme.drapeau_garanties_option_rendue(base, False),
+                         {theme.CLE_OPTION_RENDUE: True})
+        self.assertEqual(theme.drapeau_garanties_option_rendue(dict(base, deux_options=True), False), {})
+        self.assertNotIn("— Onduleur", self._mono_avec_batterie())
+
+    def test_document_mono_sans_batterie_n_imprime_aucune_garantie_batterie(self):
+        # Lot 22 (critique 0612, n. 3) : rétréci à « sans batterie », le
+        # document n'imprime jamais la garantie de la batterie du panier non
+        # rendu ; sans drapeau (signé avant le retrait), l'union d'avant.
+        base = self._mono_donnees()
+        base["avec_items"] = [dict(r, garantie_mois=120) if "Batterie" in r.get("designation", "") else r
+                              for r in base["avec_items"]]
+        base.update(scenario="Sans batterie", sans_ok=True, avec_ok=False)
+        self.assertEqual(theme.drapeau_garanties_option_rendue(base, False), {theme.CLE_OPTION_RENDUE: True})
+        ouvert = render.build_html(renderer._augment(dict(base, **{theme.CLE_OPTION_RENDUE: True})))
+        self.assertNotIn("— Batterie", ouvert)
+        self.assertIn("10 ans</b> — Onduleur", ouvert)
+        self.assertIn("10 ans</b> — Batterie", render.build_html(renderer._augment(base)))
+
+    def test_drapeau_garanties_option_rendue_deplace_l_empreinte_du_pdf(self):
+        # Lot 22 (critique 0612, n. 4) : le drapeau passe par le mécanisme des
+        # drapeaux de rendu (``rib_devis_final.drapeaux_rendu``, appelé par
+        # ``builder._avec_regles_pose_reelle``) : l'empreinte des données bouge,
+        # ``cle_pdf_a_jour`` re-rend ; signé électroniquement avant le retrait,
+        # charge utile et empreinte inchangées (``signed_pdf_key`` jamais re-rendu).
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from apps.ventes.quote_engine.builder import _avec_regles_pose_reelle, empreinte_donnees_pdf
+        brouillon = SimpleNamespace(statut='brouillon', date_envoi=None, mode_installation='residentiel')
+        base = self._mono_donnees()
+        ouvert = _avec_regles_pose_reelle(dict(base), False, brouillon)
+        self.assertIs(ouvert.get(theme.CLE_OPTION_RENDUE), True)
+        self.assertNotEqual(empreinte_donnees_pdf(ouvert), empreinte_donnees_pdf(
+            {k: v for k, v in ouvert.items() if k != theme.CLE_OPTION_RENDUE}))
+        with mock.patch('apps.ventes.domain.regles_calcul.signe_avant_retrait_reel', return_value=True):
+            signe = _avec_regles_pose_reelle(dict(base), False, brouillon)
+        self.assertNotIn(theme.CLE_OPTION_RENDUE, signe)
+        # Bande identique sur l'union et l'option rendue (deux options) : aucune clé.
+        self.assertNotIn(theme.CLE_OPTION_RENDUE,
+                         _avec_regles_pose_reelle(dict(base, deux_options=True), False, brouillon))
+
+    def test_document_mono_lit_la_garantie_des_panneaux_rendus(self):
+        # Lot 22 (critique 0612, n. 3) : panneaux (et performance) de l'option
+        # RENDUE, jamais le premier panneau de l'union.
+        base = self._mono_donnees()
+        base["sans_items"] = [dict(r, garantie_mois=144) if "Panneau" in r.get("designation", "") else r
+                              for r in base["sans_items"]]
+        base["avec_items"] = [dict(r, garantie_mois=300) if "Panneau" in r.get("designation", "") else r
+                              for r in base["avec_items"]]
+        ouvert = render.build_html(renderer._augment(dict(base, **{theme.CLE_OPTION_RENDUE: True})))
+        self.assertIn("25 ans</b> — Panneaux", ouvert)
+        self.assertNotIn("12 ans</b> — Panneaux", ouvert)
+        self.assertIn("12 ans</b> — Panneaux", render.build_html(renderer._augment(base)))
 
     def test_panneau_sans_aucune_donnee_omet_carte_et_entree_performance(self):
         base = F.donnees_residentiel()

@@ -494,7 +494,8 @@ def build_quote_data(devis, pdf_options=None) -> dict:
     """Build the dict consumed by generate_premium_pdf from a Devis instance."""
     from apps.ventes.domain.regles_calcul import (
         REGLES_ARRONDI_3010, REGLES_CENTAINE_0311, REGLES_CONSO_PUBLIQUE_0111, REGLES_ECARTS_0111,
-        REGLES_ECARTS_0411, REGLES_POSE_REELLE_2111, REGLES_SENSIBILITES_1911, calcul_corrige, regles_au_moins)
+        REGLES_ECARTS_0411, REGLES_POSE_REELLE_2111, REGLES_SENSIBILITES_1911, calcul_corrige, regles_au_moins,
+        signe_avant_retrait_reel)
 
     # Décision fondateur 08/10/2026 — « nouveaux rendus seulement » : un devis
     # envoyé avant les corrections du moteur (``Devis.regles_calcul = 1``)
@@ -2166,6 +2167,15 @@ def build_quote_data(devis, pdf_options=None) -> dict:
     # Lecteurs en aval (constat 4) — les gabarits (``commercial.equip``) lisent
     # le rôle RANGÉ des items aux seuls devis que la coupure ouvre.
     data.update(_drapeau_classe_par_role(devis))
+
+    # Lot 22 (fondateur 06/12/2026, réponse n° 2) — devis ACCEPTÉ : le prix est
+    # convenu, la pastille de validité garde la date sans « prix révisable
+    # au-delà » (résidentiel, C&I, legacy). Accepté = statut ``accepte`` ET la
+    # date posée par ``cycle_vie.accept_devis`` (retirées ensemble à
+    # l'annulation). Signé avant le retrait : il garde la mention signée.
+    if (getattr(devis, "statut", None) == "accepte" and getattr(devis, "date_acceptation", None)
+            and not signe_avant_retrait_reel(devis)):
+        data["validite_prix_convenu"] = True
 
     # ── AGR217 — l'attestation d'usage agricole SAISIE (``etude_params``),
     # exposée pour le rendu (D3). Additif : la clé n'est posée QUE lorsqu'une

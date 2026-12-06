@@ -139,10 +139,15 @@ _CONTEXTE_POSE = ContextVar('ventes_conception_contexte_de_pose', default=None)
 @contextmanager
 def contexte_de_pose(*, simuler=False, auteur=None):
     """``simuler=True`` : la tâche du moteur ou la commande — la simulation tourne ici ;
-    sinon (requête web, défaut) la pose non simulée est mise en file au nom d'``auteur``."""
-    jeton = _CONTEXTE_POSE.set({'simuler': simuler, 'auteur': auteur})
+    sinon (requête web, défaut) la pose non simulée est mise en file au nom d'``auteur``.
+
+    Lot 22 (simulation 534) — rend l'ÉTAT du contexte : une tâche y lit ce que le moteur
+    tait (``moteur._base_de_la_pose`` garde la production de la ville sur un refus) —
+    ``refus_pose`` (l'exception de la simulation) ou ``manquants_pose`` (pose incomplète)."""
+    etat = {'simuler': simuler, 'auteur': auteur}
+    jeton = _CONTEXTE_POSE.set(etat)
     try:
-        yield
+        yield etat
     finally:
         _CONTEXTE_POSE.reset(jeton)
 
@@ -178,7 +183,19 @@ def productible_de_la_pose(company, calepinage_id, materiel):
         return servi
     contexte = _CONTEXTE_POSE.get() or {}
     if contexte.get('simuler'):
-        simuler_la_pose(company, calepinage_id, materiel)
+        # Lot 22 (simulation 534) — l'issue dite est celle de la DERNIÈRE simulation de la
+        # relance : un refus d'un premier appel (repli d'une désignation, autre option) ne
+        # survit pas à une simulation qui réussit ensuite.
+        contexte.pop('refus_pose', None)
+        contexte.pop('manquants_pose', None)
+        try:
+            rendu = simuler_la_pose(company, calepinage_id, materiel)
+        except Exception as exc:
+            # Lot 22 (simulation 534) — le moteur tait ce refus : la tâche le lit et le DIT.
+            contexte['refus_pose'] = exc
+            raise
+        if isinstance(rendu, dict) and rendu.get('complete') is False:
+            contexte['manquants_pose'] = list(rendu.get('manquants') or [])
         calepinage.refresh_from_db()
         return lire()
     if contexte.get('auteur') is not None:
@@ -225,7 +242,7 @@ def production_du_plan_par_defaut(company, lead, kwc, produits, nb_panneaux=None
     puissance (correction d'ACAL2026). Une simulation refusée rend ``{refus: <motif
     nommé>}`` (aucun autre fichier de ventes n'importe le calepinage)."""
     from apps.calepinage.services.plan_par_defaut import simuler_plan_par_defaut
-    from apps.calepinage.services.simulation import SimulationRefusee
+    from apps.calepinage.services.refus_simulation import SimulationRefusee
 
     pente = getattr(lead, 'inclinaison_deg', None)
     try:

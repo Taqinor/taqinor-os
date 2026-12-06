@@ -188,3 +188,24 @@ class DupliquerCible(BaseApiCalepinage):
             self.assertEqual(reponse.status_code, 400, reponse.content)
             self.assertIn('detail', reponse.data)
         self.assertEqual(Calepinage.objects.count(), avant)
+
+    def test_refus_de_forme_en_clair_sans_nom_de_champ(self):
+        """Lot 22 (refus en clair) — la phrase servie dit le champ en mots de
+        l'écran (« Reprendre les variantes »), jamais ``avec_variantes`` ni
+        « None » ; la CLÉ du corps, elle, reste celle que l'écran lit."""
+        avant = Calepinage.objects.count()
+        url = _url(self.source.pk, 'dupliquer/')
+        non_objet = self.api.post(url, [1, 2], format='json')
+        self.assertEqual(non_objet.status_code, 400, non_objet.content)
+        mauvais_type = self.api.post(url, {'avec_variantes': 'oui'},
+                                     format='json')
+        self.assertEqual(mauvais_type.status_code, 400, mauvais_type.content)
+        self.assertIn('avec_variantes', mauvais_type.data)
+        self.assertIn('Reprendre les variantes',
+                      mauvais_type.data['avec_variantes'])
+        for texte in (non_objet.data['detail'],
+                      mauvais_type.data['avec_variantes']):
+            with self.subTest(texte=texte):
+                self.assertNotRegex(texte, r'[a-z]+_[a-z_]+')
+                self.assertNotRegex(texte, r'\bNone\b|\bnull\b')
+        self.assertEqual(Calepinage.objects.count(), avant)

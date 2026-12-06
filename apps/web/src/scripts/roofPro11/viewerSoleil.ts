@@ -12,7 +12,7 @@
  */
 import { couleurAccesActive } from '../../lib/shadingEngine';
 import type { RoofLayout } from '../../lib/proposition';
-import { bornesCarte, JOUR_ETE, JOUR_HIVER, libelleInstant, libelleJournee, type LangueSoleil, type VisionneuseSoleil } from '../../lib/visionneuseSoleil';
+import { bornesCarte, JOUR_ETE, JOUR_HIVER, jourDuMois, libelleInstant, libelleJournee, moisDuJour, type LangueSoleil, type VisionneuseSoleil } from '../../lib/visionneuseSoleil';
 import { createSoleilPlayer, sunriseSunsetHours, type SunriseSunset } from './soleilPlay';
 import type { ViewerFullHandle } from './viewerFullBoot';
 
@@ -65,7 +65,8 @@ export function attacherSoleil(o: OptionsSoleil): () => void {
   const curseur = q<HTMLInputElement>('[data-soleil-heure]');
   const quand = q<HTMLElement>('[data-soleil-quand]');
   const saisons = [...barre.querySelectorAll<HTMLButtonElement>('[data-soleil-saison]')];
-  const controles: Array<HTMLButtonElement | HTMLInputElement> = [...saisons, ...(lecture ? [lecture] : []), ...(curseur ? [curseur] : [])];
+  const moisSel = q<HTMLSelectElement>('[data-soleil-mois]');
+  const controles: Array<HTMLButtonElement | HTMLInputElement | HTMLSelectElement> = [...saisons, ...(lecture ? [lecture] : []), ...(curseur ? [curseur] : []), ...(moisSel ? [moisSel] : [])];
   const lat = (o.layout.zones[0]?.vertices[0] ?? [0, 0])[1];
   const player = createSoleilPlayer({
     schedule: (cb) => window.setTimeout(cb, 700),
@@ -90,6 +91,7 @@ export function attacherSoleil(o: OptionsSoleil): () => void {
     const journee = q<HTMLElement>('[data-soleil-journee]');
     if (journee) journee.textContent = bornes ? libelleJournee(bornes.riseHour, bornes.setHour, langue()) : '';
     for (const b of saisons) b.setAttribute('aria-pressed', String((b.dataset.soleilSaison === 'ete' ? JOUR_ETE : JOUR_HIVER) === jour));
+    if (moisSel) moisSel.value = String(moisDuJour(jour));
     if (lecture) {
       lecture.setAttribute('aria-pressed', String(player.playing));
       lecture.disabled = !bornes;
@@ -139,14 +141,20 @@ export function attacherSoleil(o: OptionsSoleil): () => void {
     player.stop();
     poser(jour, h);
   }, { signal: arret.signal });
+  /** Change de jour (saison ou mois) : la journée est recalculée, l'heure reste dans ses bornes. */
+  const choisirJour = (j: number) => {
+    player.stop();
+    bornes = bornesJournee(lat, j);
+    poser(j, bornes ? Math.max(bornes.riseHour, Math.min(bornes.setHour, heure)) : heure);
+  };
   for (const b of saisons) {
-    b.addEventListener('click', () => {
-      player.stop();
-      const j = b.dataset.soleilSaison === 'ete' ? JOUR_ETE : JOUR_HIVER;
-      bornes = bornesJournee(lat, j);
-      poser(j, bornes ? Math.max(bornes.riseHour, Math.min(bornes.setHour, heure)) : heure);
-    }, { signal: arret.signal });
+    b.addEventListener('click', () => choisirJour(b.dataset.soleilSaison === 'ete' ? JOUR_ETE : JOUR_HIVER), { signal: arret.signal });
   }
+  // ACAL487 — le réglage du mois : le soleil se pose le 20 du mois choisi (hiver = 20 déc., été = 20 juin).
+  moisSel?.addEventListener('change', () => {
+    const m = Number(moisSel.value);
+    if (Number.isInteger(m) && m >= 0 && m <= 11) choisirJour(jourDuMois(m));
+  }, { signal: arret.signal });
   // La langue de la page change par `applyLang` (attribut `lang` du document) : le libellé suit.
   const observateur = new MutationObserver(afficher);
   observateur.observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });

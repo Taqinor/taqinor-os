@@ -66,7 +66,8 @@ la LISTE PLATE des postes saisis (D-CALX 11).
 """
 from __future__ import annotations
 
-from apps.calepinage.services import etapes as _etapes
+from apps.calepinage.services import (etapes as _etapes,
+                                      noms_reglages_meteo as _noms)  # lot 22
 from apps.calepinage.services import orientation as _orientation
 from apps.calepinage.services.pvgis_serie import (
     BASE_HEURE_LOCALE_LEGALE, BASE_HEURE_LOCALE_STANDARD, BASE_HEURE_UTC,
@@ -79,6 +80,7 @@ from apps.calepinage.services.site import (
 from . import chaine_decalage as _decalage
 from . import chaine_resolution as _resolution
 from . import irradiation_mensuelle as _irr
+from .periode_meteo import (PORTEE_PERIODE_PARTIELLE, periode_de_la_serie)
 from .valeurs import nombre as _flottant
 
 #: L'ORDRE DE LA CHAÎNE — le seul endroit du dépôt qui le déclare (CALX148).
@@ -722,14 +724,17 @@ def cascade_de_la_somme(cascades_pan, cascade_onduleur, cascade_site,
     """
     contexte = contexte if isinstance(contexte, dict) else {}
     cascades_pan = [c for c in (cascades_pan or ()) if isinstance(c, dict)]
+    plans = _plans_des_cascades(contexte, len(cascades_pan))
     publiees = []
     appliquees = 0
     for nom in ETAPES_PAN:
-        lignes = [_etape_nommee(c, nom) for c in cascades_pan]
-        lignes = [ligne for ligne in lignes if ligne is not None]
-        if not lignes:
+        paires = [(_etape_nommee(c, nom), plan)
+                  for c, plan in zip(cascades_pan, plans)]
+        paires = [(ligne, plan) for ligne, plan in paires if ligne is not None]
+        if not paires:
             continue
-        somme = _etape_sommee(nom, lignes)
+        somme = _etape_sommee(nom, [ligne for ligne, _ in paires])
+        _dire_la_couverture(somme, paires)
         publiees.append(somme)
         if not somme['motif_omission']:
             appliquees += 1
@@ -771,6 +776,79 @@ def cascade_de_la_somme(cascades_pan, cascade_onduleur, cascade_site,
         # ACAL128 — l'irradiation incidente du SITE, pondérée par le kWc de
         # chaque pan (posée par ``simulation._chaine_par_phases``).
         'irradiation_incidente_kwh_m2': None,
+    }
+
+
+def _plans_des_cascades(contexte, nombre):
+    """R69 — le plan de chaque cascade de pan, dans l'ordre.
+
+    ``simulation._chaine_par_phases`` passe les cascades de ``plans_equipes``
+    (les plans du contexte qui portent des modules et un kWc) : le même
+    filtre ici. Sans correspondance exacte, aucun plan n'est deviné."""
+    plans = [plan for plan in (contexte.get('plans') or ())
+             if isinstance(plan, dict) and plan.get('modules')
+             and (plan.get('kwc') or 0) > 0]
+    return plans if len(plans) == nombre else [None] * nombre
+
+
+def _modules(nombre):
+    return f'{nombre} module' + ('s' if nombre > 1 else '')
+
+
+def _dire_la_couverture(somme, paires):
+    """R69 — une étape APPLIQUÉE sur certains pans seulement le DIT.
+
+    Sa perte n'est comptée que sur les pans qui l'appliquent : le reste passe
+    sans elle (borne haute). ``entree.couverture`` porte les modules comptés,
+    les pans omis avec leur motif, et la phrase que l'écran affiche sous la
+    ligne. Une étape appliquée partout (un toit seul) ne change pas."""
+    if somme.get('motif_omission'):
+        return
+    omises = [(ligne, plan) for ligne, plan in paires
+              if ligne.get('motif_omission')]
+    if not omises:
+        return
+    from .rapport.champs_lisibles import motif_lisible
+
+    connus = all(plan is not None for _, plan in paires)
+    total = sum(int(plan.get('modules') or 0) for _, plan in paires) \
+        if connus else None
+    comptes = (total - sum(int(plan.get('modules') or 0)
+                           for _, plan in omises) if connus else None)
+    pans_omis = []
+    for ligne, plan in omises:
+        pans_omis.append({
+            'pan': str((plan or {}).get('pan') or '') or None,
+            'modules': int(plan.get('modules') or 0) if plan else None,
+            'motif': motif_lisible(ligne.get('motif_omission')),
+        })
+    if connus:
+        debut = (f'Comptée sur {_modules(comptes)} sur {total} seulement ; '
+                 'non comptée sur ' + ', '.join(
+                     f'« {pan["pan"]} » ({_modules(pan["modules"])})'
+                     if pan['pan'] else _modules(pan['modules'])
+                     for pan in pans_omis))
+    else:
+        comptes_pans = len(paires) - len(omises)
+        debut = (f'Comptée sur {comptes_pans} pan'
+                 f'{"s" if comptes_pans > 1 else ""} sur {len(paires)} '
+                 'seulement')
+    motifs = []
+    for pan in pans_omis:
+        if pan['motif'] and pan['motif'] not in motifs:
+            motifs.append(pan['motif'])
+    # Lot 22 (reprise R69) — la phrase dit ce qui n'est pas compté et
+    # pourquoi, sans promettre un geste : l'écran des réglages n'a que deux
+    # familles de pose fixes (« Pose libre », « Dos isolé »), il ne peut pas
+    # « compléter » une pose qu'elles ne couvrent pas (une façade).
+    texte = debut + (' : ' + ' '.join(motifs) if motifs else '.')
+    entree = somme.get('entree')
+    somme['entree'] = dict(entree) if isinstance(entree, dict) else {}
+    somme['entree']['couverture'] = {
+        'modules_comptes': comptes,
+        'modules_total': total,
+        'pans_omis': pans_omis,
+        'texte': texte,
     }
 
 
@@ -954,9 +1032,12 @@ PAS_JOURNALIER_MINUTES = 24 * 60
 MOTIF_SERIE_AGREGEE = (
     'La série calculée porte {points} points au pas de {pas} min, au-delà de '
     'la borne de {plafond} points ({jours} jours) que le résultat persiste. '
-    'Elle est publiée agrégée au jour (moyenne de chaque colonne sur les '
-    'points du jour, donc la même énergie) plutôt que coupée au milieu de '
-    "l'année : le détail horaire se recalcule, il ne se devine pas.")
+    'Elle est publiée agrégée au jour plutôt que coupée au milieu de '
+    "l'année : les puissances et irradiances en moyenne sur les pas du jour, "
+    'les énergies par pas (charge, import et export réseau) en somme, les '
+    "grandeurs d'état (températures, vent, hauteur du soleil, état de "
+    'charge) en moyenne sur les points présents, si bien que l\'énergie du '
+    'jour est conservée. Le détail horaire se recalcule, il ne se devine pas.')
 
 
 def bloc_serie_horaire(serie):
@@ -1115,7 +1196,7 @@ def _publier_la_resolution(resultat, serie, contexte):
     meteo['pas_charge_minutes'] = _resolution.pas_de_la_charge(contexte)
     meteo['interpolation'] = False
     meteo['note_resolution'] = _resolution.note_de_resolution(
-        mesure, meteo['pas_charge_minutes'])
+        mesure, meteo['pas_charge_minutes'], meteo.get('service'))
     _ajouter_avertissement(resultat, meteo['note_resolution'])
     if (meteo['resolution_minutes'] is not None and mesure is not None
             and meteo['resolution_minutes'] != mesure):
@@ -1218,6 +1299,21 @@ MOTIF_PAN_SANS_SERIE = (
     'part supposée ne se distingue plus, ensuite, d\'une part mesurée.')
 
 
+def _motif_quantile(masque, quantiles, cle):
+    """Pourquoi le quantile ``cle`` n'est pas publié — jamais une chaîne vide.
+
+    Le motif de complétude (``masque``) prime : le socle de pertes manque. Sans
+    lui, un quantile ``None`` vient de ``bankable`` (production nulle, σ sans
+    composante sourcée) dont le ``commentaire`` dit quoi renseigner : il part
+    avec la valeur. Un quantile publié garde ``''``.
+    """
+    if masque:
+        return masque
+    if quantiles.get(cle) is None:
+        return quantiles.get('commentaire') or ''
+    return ''
+
+
 def _bloc_production(resultat, serie, contexte, cascade, decision,
                      orientations=None):
     """``resultat['production']`` — mensuel, par pan, annuel et total.
@@ -1301,6 +1397,15 @@ def _bloc_production(resultat, serie, contexte, cascade, decision,
         # se dire « mesuré ».
         annuel = {}
 
+    # Lot 22 (R62) — un fichier DÉPOSÉ qui ne couvre pas douze mois (janvier
+    # à juillet) : la somme de ses mois n'est pas une année. Aucun total
+    # annuel (P50, productible spécifique, PR, quantiles, années observées)
+    # n'est publié ; la PÉRIODE l'est, avec son énergie et ses mois.
+    partielle = periode_de_la_serie(resultat.get('meteo'), decision['mode'],
+                                    mensuel)
+    if partielle:
+        annuel = {}
+
     # ACAL54 — L'ANNÉE MOYENNE. Une fenêtre de N années observées publie la
     # MOYENNE de leurs totaux (jamais leur somme : 10 ans de PVGIS donnaient
     # un « P50 annuel » dix fois trop grand). Une année type (TMY) est UNE
@@ -1321,10 +1426,12 @@ def _bloc_production(resultat, serie, contexte, cascade, decision,
                        contexte.get('reglages_simulation'))
 
     quantiles = _quantiles(total_kwh, annuel, total_kwc, contexte)
-    rendement = _rendement(total_kwh, total_kwc)
+    rendement = None if partielle else _rendement(total_kwh, total_kwc)
     hors_plage = avertissement_de_rendement(rendement, contexte)
     if hors_plage:
         avertissements.append(hors_plage)
+    if partielle:
+        avertissements.append(partielle['motif'])
     for avertissement in avertissements:
         _ajouter_avertissement(resultat, avertissement)
     entete = completude_de_la_chaine(cascade, contexte)['avertissement']
@@ -1339,16 +1446,21 @@ def _bloc_production(resultat, serie, contexte, cascade, decision,
     production = dict(production) if isinstance(production, dict) else {}
     production['base'] = _base_production(production, resultat)
     completude = completude_de_la_chaine(cascade, contexte)
-    masque = completude['motif']
+    # Lot 22 (R62) — sur une période partielle, le motif de chaque chiffre
+    # annuel absent est la période, pas une perte non renseignée.
+    masque = partielle['motif'] if partielle else completude['motif']
     if masque:
         # D-ACAL-7 — un résultat incomplet ne publie ni PR ni quantile, ni au
         # total ni par pan (le P50 reste, avec sa mention).
         for ligne in lignes:
             for cle in ('p75_kwh', 'p90_kwh', 'performance_ratio'):
                 ligne[cle] = None
+    if partielle:
+        for ligne in lignes:
+            ligne['specific_yield_kwh_kwc'] = None
     production['total'] = {
         'kwc': round(total_kwc, 3),
-        'p50_kwh': _arrondi_kwh(total_kwh),
+        'p50_kwh': None if partielle else _arrondi_kwh(total_kwh),
         'p75_kwh': None if masque else quantiles['p75_kwh'],
         'p90_kwh': None if masque else quantiles['p90_kwh'],
         'p95_kwh': None if masque else quantiles.get('p95_kwh'),
@@ -1356,13 +1468,13 @@ def _bloc_production(resultat, serie, contexte, cascade, decision,
                               _ratio(total_kwh, irradiation_ponderee)),
         # ACAL49 — la complétude, LUE ici une seule fois : les lecteurs ne la
         # recalculent jamais.
-        'complete': completude['complete'],
+        'complete': completude['complete'] and not partielle,
         'socle_manquant': completude['socle_manquant'],
         'mention': completude['mention'],
         'performance_ratio_motif': masque,
-        'p75_kwh_motif': masque,
-        'p90_kwh_motif': masque,
-        'p95_kwh_motif': masque,
+        'p75_kwh_motif': _motif_quantile(masque, quantiles, 'p75_kwh'),
+        'p90_kwh_motif': _motif_quantile(masque, quantiles, 'p90_kwh'),
+        'p95_kwh_motif': _motif_quantile(masque, quantiles, 'p95_kwh'),
         'specific_yield_kwh_kwc': rendement,
         'annual_variability': quantiles['annual_variability'],
         'annual_variability_source': quantiles['sigma_source'],
@@ -1370,11 +1482,21 @@ def _bloc_production(resultat, serie, contexte, cascade, decision,
         'total_loss_pct': cascade['total_pct'],
         # ACAL54 — ce que les énergies DÉCRIVENT : l'année moyenne de la
         # fenêtre, et combien d'années elle moyenne.
-        'portee': PORTEE_ANNEE_MOYENNE,
+        'portee': (PORTEE_PERIODE_PARTIELLE if partielle
+                   else PORTEE_ANNEE_MOYENNE),
         'annees_fenetre': annees_fenetre,
     }
+    energie_des_mois = production['total']['p50_kwh']
+    if partielle:
+        # Clés AJOUTÉES sur une période partielle seulement : un résultat de
+        # douze mois garde sa forme à l'octet.
+        energie_des_mois = _arrondi_kwh(total_kwh)
+        production['total'].update(
+            mois_couverts=partielle['mois'], periode=partielle['libelle'],
+            periode_kwh=energie_des_mois, p50_kwh_motif=partielle['motif'],
+            specific_yield_kwh_kwc_motif=partielle['motif'])
     mois_publies = _repartir([mensuel[mois] for mois in range(1, 13)],
-                             production['total']['p50_kwh'])
+                             energie_des_mois)
     production['mensuel'] = [
         {'mois': mois, 'p50_kwh': mois_publies[mois - 1]}
         for mois in range(1, 13)
@@ -1997,8 +2119,9 @@ def decision_meteo(contexte):
     if saisi is None:
         raise MeteoIndecise(
             'Le mode météo n\'est pas choisi : la simulation est refusée. '
-            f'Renseignez « {CLE_REGLAGE_MODE_METEO} » avec sa source — '
-            f'{" ou ".join(MODES_METEO)}. Aucun mode par défaut n\'est '
+            f'Renseignez « {_noms.NOM_REGLAGE_MODE_METEO} » avec sa source — '
+            f'{" ou ".join(_noms.NOMS_MODES_METEO[m] for m in MODES_METEO)}. '
+            'Aucun mode par défaut n\'est '
             'appliqué : une année météo type et une fenêtre pluriannuelle '
             'ne rendent pas le même chiffre, et choisir à la place de la '
             'société reviendrait à inventer le sien.',
@@ -2008,8 +2131,9 @@ def decision_meteo(contexte):
     if mode not in MODES_METEO:
         raise MeteoIndecise(
             f'Le mode météo saisi (« {saisi.get("valeur")!r} ») n\'est pas '
-            f'reconnu. Modes admis : {", ".join(MODES_METEO)}. Corrigez '
-            f'« {CLE_REGLAGE_MODE_METEO} ».',
+            f'reconnu. Modes admis : '
+            f'{", ".join(_noms.NOMS_MODES_METEO[m] for m in MODES_METEO)}. Corrigez '
+            f'« {_noms.NOM_REGLAGE_MODE_METEO} ».',
             champ=CLE_REGLAGE_MODE_METEO)
 
     decision = {
@@ -2041,8 +2165,9 @@ def _fenetre_pluriannuelle(contexte):
     if saisie is None:
         raise MeteoIndecise(
             "La fenêtre d'années météo n'est pas renseignée alors que le "
-            'mode « pluriannuel » est choisi : la simulation est refusée. '
-            f'Renseignez « {CLE_REGLAGE_FENETRE_ANNEES} » avec sa source — '
+            f'mode « {_noms.NOMS_MODES_METEO["pluriannuel"]} » est choisi : la '
+            'simulation est refusée. '
+            f'Renseignez « {_noms.NOM_REGLAGE_FENETRE_ANNEES} » avec sa source — '
             'toute la base disponible, dans la limite de '
             f'{PLAFOND_FENETRE_ANNEES} ans. Aucune fenêtre par défaut '
             "n'est appliquée.",
@@ -2053,7 +2178,7 @@ def _fenetre_pluriannuelle(contexte):
         raise MeteoIndecise(
             "La fenêtre d'années météo est illisible (reçu : "
             f'{saisie.get("valeur")!r}). Attendu : deux années, « 2015-2024 » '
-            f'ou [2015, 2024]. Corrigez « {CLE_REGLAGE_FENETRE_ANNEES} ».',
+            f'ou [2015, 2024]. Corrigez « {_noms.NOM_REGLAGE_FENETRE_ANNEES} ».',
             champ=CLE_REGLAGE_FENETRE_ANNEES)
 
     debut, fin = bornes

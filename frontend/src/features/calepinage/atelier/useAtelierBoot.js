@@ -296,7 +296,7 @@ export function useAtelierBoot(ctx) {
             ? 'Lead introuvable.'
             : 'Impossible de charger le lead — réessayez.'
         )
-        setStatus(`Lead introuvable (erreur ${code ?? '?'}).`)
+        setStatus('Lead introuvable.')
         return
       }
       if (cancelled) return
@@ -471,13 +471,10 @@ export function useAtelierBoot(ctx) {
       } catch (err) {
         if (cancelled) return
         const code = err?.response?.status
-        setLoadError(
-          code === 403 ? MESSAGE_ACCES_REFUSE
-            : code === 404
-              ? 'Calepinage introuvable.'
-              : 'Impossible de charger le calepinage — réessayez.'
-        )
-        setStatus(code === 403 ? MESSAGE_ACCES_REFUSE : `Calepinage introuvable (erreur ${code ?? '?'}).`)
+        const dit = code === 403 ? MESSAGE_ACCES_REFUSE
+          : code === 404 ? 'Calepinage introuvable.' : 'Impossible de charger le calepinage — réessayez.'
+        setLoadError(dit)
+        setStatus(dit)
         return
       }
       if (cancelled) return

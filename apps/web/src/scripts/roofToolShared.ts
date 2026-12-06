@@ -1,7 +1,9 @@
 // Briques communes aux trois outils de toiture (roof-tool, roof-tool-3d,
 // roof-tool-pro) : jusque-là copiées à l'identique dans chacun. Aucun
 // changement de comportement ni de texte — simple mutualisation.
-import { layoutPanels, type LngLat } from '../lib/roof';
+import {
+  INVITE_CHAMP_SURFACE_INCLINEE_REFUSEE, INVITE_CHAMP_SURFACE_REFUSEE, layoutPanels, MOTIF_SURFACE_INCLINEE_REFUSEE, MOTIF_SURFACE_REFUSEE, surfaceToitRefusee, type LngLat,
+} from '../lib/roof';
 
 export const GOLD = '#f3cc66';
 // Maroc — centre par défaut + cadrage du pays pour le géocodage.
@@ -9,6 +11,42 @@ export const MOROCCO_CENTER: [number, number] = [-7.09, 31.79];
 
 export const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T | null;
 export const fmt = (n: number) => new Intl.NumberFormat('fr-FR').format(n);
+
+/**
+ * Lot 22 (reprise c62ee427c, D-ACAL-232) — écrit la surface du toit dans le champ « Surface de toiture disponible »
+ * (`lf-area`) du formulaire, par LA décision de l'écran (`surfaceToitRefusee`) : une surface refusée n'est jamais
+ * écrite (le formulaire l'enverrait au lead) ; le champ est vidé et dit pourquoi (invite + infobulle). Une surface
+ * acceptée rend au champ son invite d'origine.
+ * Lot 22 (reprise chaleur3, critique C1) — le refus juge la valeur qui SERAIT écrite (`surfaceM2` arrondie, inclinée
+ * sur un toit en pente), par la borne même que le serveur applique (`cleanEnrichment`, `lib/surfaceToitMax.ts`) : une
+ * valeur écrite est toujours gardée par le serveur, jamais jetée sans rien dire. `surfaceTraceeM2` (aire projetée,
+ * celle que l'écran annonce pendant le tracé) ne choisit que l'explication : tracé démesuré, ou pente qui fait dépasser.
+ * Une surface nulle ou illisible n'est pas écrite non plus (le serveur la jetterait) : champ vide, invite d'origine.
+ * Lot 22 (reprise finale) — l'invite dit vrai dans chaque cas : tracé au-delà de la borne → « Tracé de plus de 10 ha » ;
+ * tracé sous la borne mais surface pente comprise au-delà → « Surface de toit de plus de 10 ha avec la pente ». Chaque
+ * écriture émet « input » (comme une frappe) : le message d'erreur sous le champ (formulaire enrichi) suit la valeur.
+ */
+export function ecrireSurfaceDuToit(champ: HTMLInputElement, surfaceM2: number, surfaceTraceeM2: number = surfaceM2): void {
+  if (champ.dataset.inviteOrigine === undefined) champ.dataset.inviteOrigine = champ.placeholder;
+  const ecrite = Math.round(surfaceM2);
+  if (surfaceToitRefusee(ecrite)) {
+    const traceRefuse = surfaceToitRefusee(surfaceTraceeM2);
+    champ.value = '';
+    champ.placeholder = traceRefuse ? INVITE_CHAMP_SURFACE_REFUSEE : INVITE_CHAMP_SURFACE_INCLINEE_REFUSEE;
+    champ.title = traceRefuse
+      ? MOTIF_SURFACE_REFUSEE.charAt(0).toUpperCase() + MOTIF_SURFACE_REFUSEE.slice(1) + '.'
+      : MOTIF_SURFACE_INCLINEE_REFUSEE;
+  } else if (!(ecrite > 0)) {
+    champ.value = '';
+    champ.placeholder = champ.dataset.inviteOrigine;
+    champ.removeAttribute('title');
+  } else {
+    champ.value = String(ecrite);
+    champ.placeholder = champ.dataset.inviteOrigine;
+    champ.removeAttribute('title');
+  }
+  champ.dispatchEvent(new Event('input', { bubbles: true }));
+}
 
 /** Charge la CSS MapLibre à la demande (jamais au chargement de la page). */
 export function injectMaplibreCss(href: string): void {
@@ -180,7 +218,7 @@ export function renderRoofResults(
       const area = $<HTMLInputElement>('lf-area');
       const orient = $<HTMLSelectElement>('lf-orient');
       const kwc = $<HTMLInputElement>('lf-kwc-est');
-      if (area) area.value = String(Math.round(r.areaM2));
+      if (area) ecrireSurfaceDuToit(area, r.areaM2); // lot 22 — jamais une surface refusée envoyée au lead
       if (orient) orient.value = orientEl?.value || 'sud';
       if (kwc) kwc.value = String(Math.round(r.kwc * 100) / 100);
       const details = (area?.closest('details') as HTMLDetailsElement | null) ?? null;

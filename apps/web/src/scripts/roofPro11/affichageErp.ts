@@ -251,14 +251,14 @@ export function texteEconomie(chiffrage: ChiffrageAtelier | null | undefined, kw
   return servie != null ? `${fmtMad(servie)}/an` : estime.startsWith('—') ? estime : raisonSansValeur(chiffrage, kwc, 'économie');
 }
 
-/** ACAL1612 — le P50 de la simulation À JOUR et l'écart SERVI (`simulation.ecart_pct`, (P50 − devis) / devis, signe du
- *  serveur) : jamais recalculé ici ; sans écart servi, le texte se tait (ACAL1611). */
+/** ACAL1612 — le P50 de la simulation À JOUR et l'écart « estimation de l'atelier / P50 » : (estimation − P50) / P50, calculé ICI
+ *  seulement, depuis deux valeurs servies (la production de la conception `kwh` et le P50 de `chiffrage.simulation`). Aucun hôte ne
+ *  sert un écart prêt : lire `simulation.ecart_pct` (retiré par erreur, ed2a06b99) laissait le texte sans écart. */
 function texteSimulation(kwh: number, chiffrage: ChiffrageAtelier | null | undefined): string {
   const p50 = p50ADate(chiffrage);
   if (p50 == null || !(kwh > 0)) return '';
-  const servi = (chiffrage as { simulation?: { ecart_pct?: number | null } } | null | undefined)?.simulation?.ecart_pct;
-  const ecart = typeof servi === 'number' ? Math.round(servi) : null;
-  return ` · simulation : ${fmt(Math.round(p50))} kWh/an${ecart == null ? '' : ` (écart ${ecart < 0 ? '−' : '+'} ${fmt(Math.abs(ecart))} %)`}`;
+  const ecart = Math.round(((kwh - p50) / p50) * 100);
+  return ` · simulation : ${fmt(Math.round(p50))} kWh/an (écart ${ecart < 0 ? '−' : '+'} ${fmt(Math.abs(ecart))} %)`;
 }
 
 // ═══════════ T4-X8-012 — « LE PLUS DE PANNEAUX » N'EST PAS UN BESOIN DE FACTURE ═══════════

@@ -43,7 +43,7 @@ const CONSTRUCTEUR = `
   <div class="cal-coque-groupe" data-groupe="toit">
     <div><button id="rp9-clear">Effacer</button><button id="rp9-add-area">+ Ajouter une zone</button>
       <div id="rp9-formes-toit"></div>
-      <form id="rp9-toit-cotes" hidden><input name="longueur"><input name="largeur"><input name="orientation"></form>
+      <form id="rp9-toit-cotes" hidden><input name="longueur" value="24,8"><input name="largeur" value="8,6"><input name="orientation"></form>
       <p><span id="rp9-area-value">~54 m²</span></p></div>
     <div id="rp9-config">
       <button data-rooftype="flat" aria-pressed="false">Toit plat</button>
@@ -88,6 +88,9 @@ function rendre(props = {}, avant = null, url = '/') {
   hote.dataset.avance = '0'
   hote.dataset.etape = 'toit'
   hote.innerHTML = CONSTRUCTEUR
+  // ACAL1827 (critique D1) — le script (`toitParCotes.ts`) sert les cotes du toit ENTIER par `form.toitEntier()` : celles de
+  // « Créer le toit » tant que les pans dessinés sont ceux qu'il a créés, sinon `null`. Jamais le texte des champs saisis.
+  hote.querySelector('#rp9-toit-cotes').toitEntier = () => ({ longueur: '24,8', largeur: '8,6' })
   avant?.(hote)
   surCarte = document.createElement('div')
   surCarte.className = 'cal-coque-sur-carte'
@@ -151,16 +154,84 @@ describe('Étape Toit — le panneau de la maquette Main', () => {
     document.removeEventListener('cal:pose-etape', signaux)
   })
 
-  // R5B-N7 (rejeu 26/11) — toit 10 × 8 créé en 2 pans : « Largeur » relisait 4 sans dire que ce sont les cotes d'UN pan.
-  it('R5B-N7 — plusieurs pans : les cotes sont dites celles du pan sélectionné ; un seul pan : rien de plus', async () => {
+  // R5B-N7 (rejeu 26/11) + réponse n° 8 (06/12) — plusieurs pans : les champs portent le TOIT ENTIER (maquette v2, lecture
+  // seule) et la cote du pan sélectionné est dite, nommément, en ligne secondaire ; un seul pan : le pan est le toit.
+  it('réponse n° 8 — plusieurs pans : champs = toit entier, cote du pan en ligne secondaire ; un seul pan : rien de plus', async () => {
     rendre()
     const dims = screen.getByTestId('cal-toit-dimensions').closest('.cal-toit-bloc-dimensions')
-    expect(dims.querySelector('[data-zone="cotes-du-pan"]')).toHaveTextContent('Cotes du pan sélectionné — le toit en compte 2.')
+    expect(within(dims).getByLabelText('Longueur')).toHaveValue('24,8')
+    expect(within(dims).getByLabelText('Largeur')).toHaveValue('8,6')
+    expect(within(dims).getByLabelText('Longueur')).toBeDisabled()
+    expect(dims.querySelector('[data-zone="cotes-du-pan"]')).toHaveTextContent('Pan sélectionné — le toit en compte 2.')
+    expect(dims.querySelector('[data-zone="cotes-du-pan"]')).not.toHaveTextContent('ne sont pas connues')
+    // Réponse n° 2 (06/12) : la cote du pan est dite par ses propres champs, nommés « du pan ».
+    expect(within(dims).getByLabelText('Longueur du pan')).toHaveValue('12,4')
+    expect(within(dims).getByLabelText('Largeur du pan')).toHaveValue('8,6')
     cleanup()
     document.body.innerHTML = ''
     rendre({}, (hote) => hote.querySelector('#rp9-areas-list li[data-area-row="area-2"]').remove())
     expect(screen.getByTestId('cal-toit-dimensions')).toBeInTheDocument()
     expect(document.querySelector('[data-zone="cotes-du-pan"]')).toBeNull()
+    expect(screen.getByLabelText('Longueur')).toHaveValue('12,4')
+    expect(screen.getByLabelText('Longueur')).not.toBeDisabled()
+  })
+
+  it('réponse n° 8 — plusieurs pans sans cotes du toit (tracé à la main) : champs vides, la ligne le dit', async () => {
+    rendre({}, (hote) => {
+      hote.querySelector('#rp9-toit-cotes input[name="longueur"]').value = ''
+      hote.querySelector('#rp9-toit-cotes input[name="largeur"]').value = ''
+      hote.querySelector('#rp9-toit-cotes').toitEntier = () => null
+    })
+    const dims = screen.getByTestId('cal-toit-dimensions').closest('.cal-toit-bloc-dimensions')
+    expect(within(dims).getByLabelText('Longueur')).toHaveValue('')
+    expect(within(dims).getByLabelText('Largeur')).toHaveValue('')
+    expect(dims.querySelector('[data-zone="cotes-du-pan"]')).toHaveTextContent(
+      'Pan sélectionné — le toit en compte 2. Les cotes du toit entier ne sont pas connues.')
+    expect(within(dims).getByLabelText('Longueur du pan')).toHaveValue('12,4')
+  })
+
+  // ACAL1827 critique D1 — les champs de « Créer le toit » restent remplis (le script ne les vide jamais) : un pan tracé en plus,
+  // un recotage ou un effacement suivi d'un nouveau tracé les rendent PÉRIMÉS. Le toit entier vient du script (`toitEntier()`,
+  // `null` dès que le dessin a changé) ; un script qui ne le sert pas, ou le texte des champs, n'affirme jamais rien.
+  it('critique D1 — cotes saisies périmées (le script dit null) ou script sans `toitEntier` : champs vides, jamais le chiffre périmé', () => {
+    rendre({}, (hote) => { hote.querySelector('#rp9-toit-cotes').toitEntier = () => null }) // les champs disent encore 24,8 × 8,6
+    expect(screen.getByLabelText('Longueur')).toHaveValue('')
+    expect(screen.getByLabelText('Largeur')).toHaveValue('')
+    expect(document.querySelector('[data-zone="cotes-du-pan"]')).toHaveTextContent('Les cotes du toit entier ne sont pas connues.')
+    cleanup()
+    document.body.innerHTML = ''
+    rendre({}, (hote) => { delete hote.querySelector('#rp9-toit-cotes').toitEntier })
+    expect(screen.getByLabelText('Longueur')).toHaveValue('')
+    expect(document.querySelector('[data-zone="cotes-du-pan"]')).toHaveTextContent('Les cotes du toit entier ne sont pas connues.')
+  })
+
+  // Réponse n° 2 (06/12) : les champs du haut = le toit entier ; les deux champs du pan se modifient, comme avant le
+  // commit 5fe086d7f (`surSortie` -> `appliquerCotes`), même avec plusieurs pans.
+  it('réponse n° 2 — plusieurs pans : les champs du pan sont modifiables et partent dans « Appliquer les cotes »', () => {
+    rendre()
+    const coter = vi.fn()
+    $('rp9-pan-coter').addEventListener('click', coter)
+    const longueur = screen.getByLabelText('Longueur du pan')
+    expect(longueur).not.toBeDisabled()
+    expect(screen.getByLabelText('Longueur')).toBeDisabled() // le toit entier ne se modifie pas d'ici
+    fireEvent.change(longueur, { target: { value: '12,5' } })
+    expect(longueur).toHaveValue('12,5')
+    expect(screen.getByLabelText('Longueur')).toHaveValue('24,8') // le toit entier n'a pas bougé sous la saisie du pan
+    fireEvent.blur(longueur)
+    expect($('rp9-pan-longueur').value).toBe('12,5')
+    expect($('rp9-pan-largeur').value).toBe('8,6')
+    expect(coter).toHaveBeenCalledTimes(1)
+  })
+
+  it('réponse n° 2 — Entrée dans le champ du pan : mêmes cotes, un seul « Appliquer les cotes »', () => {
+    rendre()
+    const coter = vi.fn()
+    $('rp9-pan-coter').addEventListener('click', coter)
+    fireEvent.change(screen.getByLabelText('Largeur du pan'), { target: { value: '7,9' } })
+    fireEvent.submit(screen.getByTestId('cal-pan-dimensions'))
+    expect($('rp9-pan-largeur').value).toBe('7,9')
+    expect($('rp9-pan-longueur').value).toBe('12,4')
+    expect(coter).toHaveBeenCalledTimes(1)
   })
 
   it('blocs dans l’ordre de la maquette, libellés mot pour mot, crochets e2e', async () => {
@@ -168,7 +239,7 @@ describe('Étape Toit — le panneau de la maquette Main', () => {
     const titres = [...document.querySelectorAll('.cal-etape-toit h2')].map((n) => n.textContent)
     expect(titres).toEqual(['Forme', 'Dimensions', 'Pente et orientation', 'Obstacles · 2']) // ACAL1827 — le nombre est dit
     const dims = screen.getByTestId('cal-toit-dimensions')
-    expect(within(dims).getByLabelText('Longueur')).toHaveValue('12,4')
+    expect(within(dims).getByLabelText('Longueur')).toHaveValue('24,8') // réponse n° 8 — le toit entier (2 pans)
     expect(within(dims).getByLabelText('Largeur')).toHaveValue('8,6')
     expect([...dims.querySelectorAll('.cal-toit-saisie > span')].map((n) => n.textContent)).toEqual(['m', 'm'])
     const carte = screen.getByTestId('cal-toit-pente-carte')
@@ -280,6 +351,18 @@ describe('Étape Toit — « Pente et orientation »', () => {
     expect(screen.getByText('À confirmer')).toBeInTheDocument()
     expect(within(screen.getByTestId('cal-toit-pente-carte')).getByRole('status')).toHaveTextContent('elle sera vérifiée à la visite. Rien n’est enregistré.')
     expect(screen.queryByTestId('cal-toit-pente-confirmer')).toBeNull()
+  })
+
+  it('R41 — après « Je ne la connais pas », un retour reste offert : « Confirmer » et « Je ne la connais pas » reviennent', async () => {
+    rendre()
+    await waitFor(() => expect(screen.getByText('22° · face sud')).toBeInTheDocument())
+    fireEvent.click(screen.getByTestId('cal-toit-pente-inconnue'))
+    expect(screen.queryByTestId('cal-toit-pente-inconnue')).toBeNull()
+    fireEvent.click(screen.getByTestId('cal-toit-pente-revenir'))
+    expect(screen.getByTestId('cal-toit-pente-confirmer')).toBeInTheDocument()
+    expect(screen.getByTestId('cal-toit-pente-inconnue')).toBeInTheDocument()
+    expect(screen.queryByTestId('cal-toit-pente-revenir')).toBeNull()
+    expect(enregistrerSectionLayout).not.toHaveBeenCalled() // le retour n'écrit rien non plus
   })
 
   it('une pente déjà confirmée (`pitchSource` posé) : ni « À confirmer » ni boutons ; « Modifier la pente » reste', async () => {
@@ -821,8 +904,8 @@ describe('Étape Toit — « Ajouter un pan » sur un toit existant (jamais dest
 })
 
 describe('Étape Toit — Dimensions renvoyées au constructeur', () => {
-  it('contour fermé : la saisie reste sous le curseur, puis part dans les cotes du pan (« Appliquer les cotes »)', () => {
-    rendre()
+  it('contour fermé, un seul pan : la saisie reste sous le curseur, puis part dans les cotes du pan (« Appliquer les cotes »)', () => {
+    rendre({}, (hote) => hote.querySelector('#rp9-areas-list li[data-area-row="area-2"]').remove())
     const coter = vi.fn()
     $('rp9-pan-coter').addEventListener('click', coter)
     const longueur = screen.getByLabelText('Longueur')
@@ -853,15 +936,22 @@ describe('Étape Toit — Dimensions renvoyées au constructeur', () => {
 })
 
 describe('Étape Toit — budget de contrôles et thème', () => {
-  it('contrôles visibles de l’écran (panneau + calques de carte) : 13 (sélecteur de calepinage-mesures-ecran)', () => {
-    rendre()
+  it('contrôles visibles de l’écran (panneau + calques de carte) : 15 avec plusieurs pans, 13 avec un seul (sélecteur de calepinage-mesures-ecran)', () => {
     const SEL = 'button, a[href], input, select, textarea, [role=tab]'
-    const panneau = [...document.querySelectorAll('.cal-etape-toit')].flatMap((n) => [...n.querySelectorAll(SEL)])
-    const carte = [...surCarte.querySelectorAll(SEL)]
-    // Panneau : Longueur, Largeur, Confirmer, Je ne la connais pas, + Ajouter (les lignes d'obstacles sont des
+    const compter = () => ({
+      panneau: [...document.querySelectorAll('.cal-etape-toit')].flatMap((n) => [...n.querySelectorAll(SEL)]).length,
+      carte: surCarte.querySelectorAll(SEL).length,
+    })
+    rendre()
+    // Panneau : Longueur, Largeur, (plusieurs pans : Longueur du pan, Largeur du pan), Confirmer, Je ne la connais pas, + Ajouter (les lignes d'obstacles sont des
     // options d'une liste à UNE tabulation ; « Modifier la pente » est un <summary>). Carte : 8 de la barre.
-    expect(panneau.length).toBe(5)
-    expect(carte.length).toBe(8)
+    expect(compter()).toEqual({ panneau: 7, carte: 8 })
+    // Un seul pan : le pan est le toit, la ligne « du pan » et ses deux champs disparaissent (Dimensions, `pans > 1`).
+    cleanup()
+    document.body.innerHTML = ''
+    rendre({}, (hote) => hote.querySelector('#rp9-areas-list li[data-area-row="area-2"]').remove())
+    expect(screen.queryByLabelText('Longueur du pan')).toBeNull()
+    expect(compter()).toEqual({ panneau: 5, carte: 8 })
   })
 
   it('51-etape-toit.css : aucune couleur littérale, toutes les couleurs passent par les jetons', () => {
@@ -1132,6 +1222,36 @@ describe('ACAL1904 — carte d’adresse sans toit', () => {
     for (const el of [document.getElementById('rp9-address'), carte.querySelector('button[type="submit"]'),
       document.getElementById('rp9-image-date'), document.getElementById('rp9-suggestions')]) {
       expect(cs(el).pointerEvents).toBe('auto')
+    }
+  })
+
+  // ACAL1904 — la boussole était `aria-hidden` + `pointer-events: none`, dans la carte : un clic dessus tombait sur la carte et
+  // y posait un point de tracé. Elle est un bouton HORS de la carte : il remet le nord (le contrôle de MapLibre) et la carte n'en voit rien.
+  it('un clic sur la boussole remet le nord et ne pose JAMAIS de point sur la carte', async () => {
+    const roofbuilder = document.createElement('style')
+    roofbuilder.textContent = readFileSync(resolve(process.cwd(), 'src/styles/roofbuilder.css'), 'utf8')
+    document.head.appendChild(roofbuilder)
+    try {
+      await rendreCarte()
+      const nord = vi.fn()
+      const control = document.createElement('button')
+      control.className = 'maplibregl-ctrl-compass'
+      control.addEventListener('click', nord)
+      document.querySelector('[data-testid="rp9-map-wrap"]').appendChild(control) // (le vrai contrôle vit dans la carte ; MapLibre ignore ses clics)
+      const carte = vi.fn()
+      for (const type of ['pointerdown', 'mousedown', 'click']) document.getElementById('rp9-map').addEventListener(type, carte)
+      const boussole = document.getElementById('rp9-compass')
+      expect(boussole.tagName).toBe('BUTTON')
+      expect(boussole.getAttribute('aria-hidden')).toBeNull()
+      expect(boussole.getAttribute('aria-label')).toBe('Remettre le nord en haut')
+      expect(cs(boussole).pointerEvents).toBe('auto')
+      expect(boussole.closest('#rp9-map')).toBeNull()
+      for (const type of ['pointerdown', 'mousedown']) boussole.dispatchEvent(new MouseEvent(type, { bubbles: true }))
+      boussole.click()
+      expect(nord).toHaveBeenCalledTimes(1)
+      expect(carte).not.toHaveBeenCalled()
+    } finally {
+      roofbuilder.remove()
     }
   })
 

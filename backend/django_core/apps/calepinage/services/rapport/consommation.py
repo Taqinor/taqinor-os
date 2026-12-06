@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from html import escape
 
-from . import nombre_tel_que_servi
+from . import nombre_tel_que_servi, note_de_periode
 from ..documents.libelles_document import LIBELLES, libelle
 from .production import _mois_libelle
 
@@ -61,17 +61,35 @@ def _origine(origine, langue):
     return ORIGINES_COURBE.get(origine, origine)
 
 
-def _totaux(bloc, langue='fr'):
+def _totaux(bloc, langue='fr', partielle=False):
+    # Lot 22 (R62) — sept mois de fichier météo ne font pas une année.
+    total = 'cons_periode' if partielle else 'cons_annuelle'
     lignes = [
         (libelle('cons_origine', langue),
          _texte(_origine(bloc.get('courbe_origine'), langue))),
-        (libelle('cons_annuelle', langue), _n(bloc.get('total_kwh'), langue)),
+        (libelle(total, langue), _n(bloc.get('total_kwh'), langue)),
         (libelle('cons_base', langue), _n(bloc.get('total_base_kwh'), langue)),
         (libelle('cons_charges', langue),
          _n(bloc.get('total_charges_kwh'), langue)),
     ]
     return ''.join('<tr><th>%s</th><td>%s</td></tr>' % (escape(libelle_), v)
                    for libelle_, v in lignes)
+
+
+def _joindre_hypotheses(hypotheses):
+    """ACAL379 — les hypothèses d'une charge, bout à bout, sans « .; ».
+
+    Les phrases servies se terminent par un point : on les enchaîne par une
+    espace (elles portent déjà leur ponctuation) ; une hypothèse sans point
+    final est séparée de la suivante par un point-virgule.
+    """
+    textes = [str(h).strip() for h in hypotheses if str(h).strip()]
+    sortie = ''
+    for texte in textes:
+        if sortie:
+            sortie += ' ' if sortie.endswith(('.', '!', '?')) else '; '
+        sortie += texte
+    return sortie
 
 
 def _charges(charges, langue='fr'):
@@ -85,7 +103,7 @@ def _charges(charges, langue='fr'):
             '<td class="valeur">%s</td>' % _n(charge.get('kwh_an'), langue),
             '<td>%s</td>' % _texte(charge.get('methode')),
             '<td>%s</td>' % _texte(charge.get('source')),
-            '<td>%s</td>' % (escape('; '.join(str(h) for h in hypotheses))
+            '<td>%s</td>' % (escape(_joindre_hypotheses(hypotheses))
                              if hypotheses else '—'),
         ])
     return _table([libelle(c, langue) for c in (
@@ -108,8 +126,11 @@ def html_de_section(contexte):
     charges = [c for c in bloc.get('charges') or () if isinstance(c, dict)]
     profil = [m for m in bloc.get('profil_mensuel') or ()
               if isinstance(m, dict)]
-    blocs = ['<table class="consommation generique">%s</table>'
-             % _totaux(bloc, langue), _charges(charges, langue)]
+    resultat = contexte.get('resultat') or {}
+    note = note_de_periode(resultat, langue)
+    blocs = [note, '<table class="consommation generique">%s</table>'
+             % _totaux(bloc, langue, partielle=bool(note)),
+             _charges(charges, langue)]
     if profil:
         blocs.append(_profil(profil, langue))
     return ''.join(blocs)

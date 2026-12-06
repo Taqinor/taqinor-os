@@ -175,4 +175,24 @@ describe('ReglagesGabaritsObstacle — zones réglementaires (ACAL495)', () => {
     await waitFor(() => expect(espions.putParametres).toHaveBeenCalledTimes(1))
     expect(espions.putParametres.mock.calls[0][0]).toEqual({ zones_types: SERVI })
   })
+
+  // lot22 (R83 O4) — le message dit ce qui a été fait : une zone supprimée n'est pas un « gabarit enregistré ».
+  it('suppression d’une zone : le message dit « Zone supprimée », pas « Gabarits d’obstacle enregistrés »', async () => {
+    const poly = { libelle: 'Contour', nature: 'INTERDITE', genre: 'polygone', sommets: [[0, 0], [1, 0], [0, 1]], source: 'Plan' }
+    render(<ReglagesGabaritsObstacle zonesTypes={{ ...SERVI, contour: poly }} />)
+
+    fireEvent.click(screen.getByTestId('acal495-supprimer-contour'))
+
+    const message = await screen.findByTestId('acal494-message')
+    expect(message).toHaveTextContent('Zone supprimée.')
+    expect(message).not.toHaveTextContent('enregistrés')
+  })
+
+  it('suppression d’un gabarit : le message dit « Gabarit supprimé »', async () => {
+    render(<ReglagesGabaritsObstacle zonesTypes={SERVI} />)
+
+    fireEvent.click(screen.getByTestId('acal494-supprimer-souche_type'))
+
+    expect(await screen.findByTestId('acal494-message')).toHaveTextContent('Gabarit supprimé.')
+  })
 })

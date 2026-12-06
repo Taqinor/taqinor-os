@@ -91,11 +91,17 @@ INTITULES_CHEMINS = {
     'batterie.coupures': 'coupures de courant déclarées',
     'batterie.coupures.duree_h': 'durée des coupures (h)',
     'batterie.appareils': 'appareils secourus',
-    # T4-X5-013 — la batterie de la simulation est le PRODUIT de la ligne
-    # batterie du devis lié (``chaines.batterie_du_calepinage``) : sans lui,
-    # la stratégie déclarée seule ne suffit pas.
-    'batterie.groupes': ('produit batterie : ajoutez la batterie au devis '
-                         'lié, puis relancez la simulation'),
+    # T4-X5-013 — la batterie de la simulation est un PRODUIT : sans lui, la
+    # stratégie déclarée seule ne suffit pas. Reprise lot 22 — les deux
+    # endroits, dans l'ordre où ``chaines.batterie_du_calepinage`` les lit :
+    # la batterie choisie sur le calepinage (``CarteBatterie.jsx``, étape
+    # Électrique), sinon le produit de la ligne batterie du devis lié.
+    # Consigne d'ÉCRAN seule (``avec_motifs_lisibles``) : le rapport imprime
+    # le motif rangé, qui n'est que le constat.
+    'batterie.groupes': ('batterie : choisissez-la sur le calepinage (liste '
+                         'Batterie de l’étape Électrique) ou, à défaut, '
+                         'ajoutez le produit batterie au devis lié, puis '
+                         'relancez la simulation'),
     'hors_reseau': 'hors réseau',
     'electrique.chainage': 'câblage des chaînes',
     # ACAL1656 — les données exigées des sections du rapport (« Donnée
@@ -162,6 +168,10 @@ _PARENTHESE_TECHNIQUE = re.compile(
     % (_UN_ELEMENT_PARENTHESE, _UN_ELEMENT_PARENTHESE))
 _LISTE_DE_POSTES = re.compile(r'\(((?:[a-z][a-z0-9_]*)(?:, [a-z][a-z0-9_]*)*)\)')
 UNE_DONNEE = 'une donnée'
+#: ACAL377 — un SYMBOLE de formule (« P_AC », « P_DC », « V_OC ») : une lettre,
+#: un souligné, un indice en capitales. Ce n'est pas une clé de données : il
+#: ressort tel quel (« P_AC = P_DC · η… » devenait « une donnée = une donnée… »).
+_SYMBOLE_DE_FORMULE = re.compile(r'[A-Z]_[A-Z]{1,3}')
 
 
 def _registre_ou_fiche(prefixe, cle):
@@ -288,6 +298,8 @@ def _technique_en_prose(correspondance):
     libelle = _intitule_technique(chemin)
     if libelle:
         return libelle
+    if _SYMBOLE_DE_FORMULE.fullmatch(chemin):
+        return chemin
     return 'le calcul interne' if chemin.startswith('core.') else UNE_DONNEE
 
 
@@ -431,6 +443,63 @@ def _servis_lisibles(noeud, cles=_CLES_MOTIF_SERVI):
                       else lus[c] is not noeud[c] for c in noeud) else noeud
 
 
+def _remplacer_textes(noeud, remplacements):
+    """``noeud`` dont chaque texte porte les ``remplacements`` ``(ancien, nouveau)`` ; le MÊME objet si rien
+    ne change."""
+    if isinstance(noeud, str):
+        for ancien, nouveau in remplacements:
+            noeud = noeud.replace(ancien, nouveau)
+        return noeud
+    if isinstance(noeud, list):
+        lus = [_remplacer_textes(v, remplacements) for v in noeud]
+        return lus if any(a is not b and a != b for a, b in zip(lus, noeud)) else noeud
+    if isinstance(noeud, dict):
+        lus = {c: _remplacer_textes(v, remplacements) for c, v in noeud.items()}
+        return lus if any(lus[c] != noeud[c] for c in noeud) else noeud
+    return noeud
+
+
+def sans_pvgis_pour_un_fichier(resultat):
+    """Reprise lot 22 — un résultat rangé sur un FICHIER météo déposé (``meteo.service == 'fichier'``) ne dit jamais
+    « PVGIS » : les anciens résultats portent encore les phrases PVGIS des étapes (composantes directe/diffuse absentes,
+    composante réfléchie absente, lecture du repère bifacial), rangées comme texte fini avant la correction de la
+    source.
+    À l'AFFICHAGE, chacune est remplacée par sa phrase « fichier » (celle que le moteur range aujourd'hui). Une étude
+    PVGIS, ou sans météo, garde exactement ses textes ; le résultat STOCKÉ n'est jamais modifié (une copie)."""
+    meteo = resultat.get('meteo') if isinstance(resultat, dict) else None
+    if not isinstance(meteo, dict) or meteo.get('service') != 'fichier':
+        return resultat
+    from ..etapes.bifacial import (
+        LECTURE_REPERE_FICHIER, LECTURE_REPERE_PVGIS, MOTIF_REFLECHIE_ABSENTE, MOTIF_REFLECHIE_ABSENTE_FICHIER,
+    )
+    from ..meteo_fichier import MOTIF_COMPOSANTES_ABSENTES_FICHIER
+    from ..pvgis_serie import MOTIF_COMPOSANTES_ABSENTES
+
+    return _remplacer_textes(resultat, (
+        (MOTIF_COMPOSANTES_ABSENTES, MOTIF_COMPOSANTES_ABSENTES_FICHIER),
+        (MOTIF_REFLECHIE_ABSENTE, MOTIF_REFLECHIE_ABSENTE_FICHIER),
+        (LECTURE_REPERE_PVGIS, LECTURE_REPERE_FICHIER)))
+
+
+def _avec_consigne_batterie(resultat):
+    """Reprise lot 22 — à l'ÉCRAN seul, le bloc ``batterie`` omis faute de
+    batterie déclarée retrouve le champ à compléter (« Champ manquant :
+    « batterie.groupes » », que ``motif_lisible`` nomme par
+    ``INTITULES_CHEMINS``). Le motif RANGÉ n'est que le constat : le rapport
+    d'étude l'imprime tel quel, sans consigne d'installateur. Un autre motif
+    (ou un ancien résultat qui porte déjà le champ) est rendu tel quel ; le
+    résultat STOCKÉ n'est jamais modifié (une copie)."""
+    batterie = resultat.get('batterie') if isinstance(resultat, dict) else None
+    if not isinstance(batterie, dict):
+        return resultat
+    from ..etapes.batterie import CLE_CONTEXTE, MOTIF_SANS_DECLARATION
+
+    if str(batterie.get('motif_absence') or '').strip() != MOTIF_SANS_DECLARATION.strip():
+        return resultat
+    motif = '%s Champ manquant : « %s.groupes ».' % (MOTIF_SANS_DECLARATION.strip(), CLE_CONTEXTE)
+    return dict(resultat, batterie=dict(batterie, motif_absence=motif))
+
+
 def avec_motifs_lisibles(resultat):
     """Le ``resultat`` servi à l'écran : chaque étape OMISE de la cascade porte
     ``motif_lisible`` (R3-19) et, ACAL1323, chaque ``motif_omission`` /
@@ -441,6 +510,8 @@ def avec_motifs_lisibles(resultat):
     Une copie : le résultat STOCKÉ n'est jamais modifié — ``a_renseigner`` y
     a relu le chemin (sa ``cible.champ`` pointe toujours le champ à saisir) ;
     sans motif, rendu tel quel."""
+    resultat = sans_pvgis_pour_un_fichier(resultat)  # reprise lot 22 — un fichier météo ne dit jamais « PVGIS »
+    resultat = _avec_consigne_batterie(resultat)  # reprise lot 22 — la consigne batterie, à l'écran seul
     cascade = resultat.get('cascade') if isinstance(resultat, dict) else None
     etapes = cascade.get('etapes') if isinstance(cascade, dict) else None
     if isinstance(etapes, list):

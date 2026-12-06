@@ -18,6 +18,7 @@ from __future__ import annotations
 import copy
 import json
 import pathlib
+import re
 from unittest import mock
 
 from apps.calepinage.models import Calepinage
@@ -165,6 +166,27 @@ class SuggestionPenteApiTest(BaseApiCalepinage):
                                 format='json')
         self.assertEqual(reponse.status_code, 400)
         self.assertIn('base_empreinte', reponse.data)
+        self._assert_phrase_en_clair(reponse.data['base_empreinte'])
+
+    def test_pan_manquant_400_en_clair(self):
+        """lot22 (refus en clair) — décider sans désigner de pan : la CLÉ
+        ``zone_id`` reste le contrat, la phrase parle du « pan »."""
+        base = self._lire()['empreinte_document']
+        for operation in ('accepter', 'refuser'):
+            with self.subTest(operation=operation):
+                reponse = self._poster(operation, base)
+                self.assertEqual(reponse.status_code, 400, reponse.data)
+                self.assertIn('zone_id', reponse.data)
+                phrase = self._assert_phrase_en_clair(reponse.data['zone_id'])
+                self.assertIn('pan', phrase)
+
+    @staticmethod
+    def _assert_phrase_en_clair(valeur):
+        phrase = ' '.join(valeur) if isinstance(valeur, list) else valeur
+        assert isinstance(phrase, str) and phrase, valeur
+        assert re.search(r'[a-z]+_[a-z_]+|\bNone\b|\bnull\b', phrase) is None, \
+            phrase
+        return phrase
 
     def test_autre_societe_404(self):
         base = self._lire()['empreinte_document']

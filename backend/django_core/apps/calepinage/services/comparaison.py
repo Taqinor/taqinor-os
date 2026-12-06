@@ -111,15 +111,29 @@ def simulation_perimee_de_la_variante(variante):
     (``simulation.empreinte_simulation``, C-ACAL-073) appliquée au document de
     la VARIANTE. Résultat sans empreinte ⇒ ``False`` (un doute ne rougit
     pas) ; entrées illisibles ⇒ ``False`` (le refus appartient à la
-    simulation)."""
-    attendue = _hash_de_simulation(getattr(variante, 'resultat', None))
+    simulation).
+
+    Lot 22 (reprise R69) — la MÊME porte que la lecture servie, le
+    court-circuit « déjà calculé » et l'assistant
+    (``simulation.motif_resultat_a_relancer``) : un résultat rangé qu'un
+    calcul d'aujourd'hui ne rendrait plus (période partielle publiée comme
+    une année, chaleur d'un champ au sol ou d'une ombrière non comptée) est
+    périmé ici aussi, bien que son empreinte n'ait pas bougé. Sans elle, le
+    comparatif montrait l'ancien chiffre d'une variante que sa lecture
+    servie dit périmée."""
+    resultat = getattr(variante, 'resultat', None)
+    attendue = _hash_de_simulation(resultat)
     calepinage = getattr(variante, 'calepinage', None)
     if not attendue or calepinage is None:
         return False
     from .electrique import (
         TemperaturesInvalides, conception_du_calepinage, parametres_societe,
     )
-    from .simulation import empreinte_simulation
+    from .simulation import empreinte_simulation, motif_resultat_a_relancer
+
+    if motif_resultat_a_relancer(resultat,
+                                 getattr(variante, 'roof_layout', None)):
+        return True
 
     try:
         _, materiel, donnees, document = conception_du_calepinage(

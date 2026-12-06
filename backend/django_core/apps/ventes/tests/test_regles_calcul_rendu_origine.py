@@ -612,13 +612,14 @@ class RenduReglesOrigineTests(TestCase):
 
 
 class SchemaElectriqueNouveauxRendusTests(SimpleTestCase):
-    """SCHEL-B4 — l'annexe PV46 au schéma électrique, NOUVEAUX RENDUS seulement :
-    un devis envoyé avant la coupure garde l'annexe reçue ; le niveau courant
+    """SCHEL-B4 — l'annexe PV46 au schéma électrique. D-ACAL-194 (05/12/2026) :
+    coupure retirée, seul un devis envoyé avant la coupure ET signé
+    électroniquement avant le retrait garde l'annexe signée ; le niveau courant
     ne bouge pas ; le drapeau n'existe que dans le cas ouvert ET l'annexe."""
 
-    def _devis(self, statut='envoye', envoi=None, creation=None, regles=1):
+    def _devis(self, statut='envoye', envoi=None, creation=None, regles=1, signe=False):
         from types import SimpleNamespace
-        return SimpleNamespace(statut=statut, date_envoi=envoi,
+        return SimpleNamespace(statut=statut, date_envoi=envoi, signature=object() if signe else None,
                                date_creation=creation, regles_calcul=regles,
                                mode_installation='residentiel')
 
@@ -627,21 +628,27 @@ class SchemaElectriqueNouveauxRendusTests(SimpleTestCase):
         self.assertEqual(rc.COUPURE_SCHEMA_ELECTRIQUE, (2026, 11, 27))
         self.assertEqual(rc.REGLES_COURANTES, rc.REGLES_POSE_REELLE_2111)  # bascule 15 (lot 12)
 
-    def test_ouvert_aux_brouillons_et_aux_envois_depuis_la_coupure(self):
+    def test_ouvert_a_tout_devis_sauf_signe_electroniquement_avant(self):
         from apps.ventes.domain.regles_calcul import schema_electrique_ouvert
         jour = datetime.datetime(2026, 11, 27, 9, 0)
         veille = datetime.datetime(2026, 11, 26, 18, 0)
         self.assertTrue(schema_electrique_ouvert(None))
         self.assertTrue(schema_electrique_ouvert(self._devis(statut='brouillon')))
         self.assertTrue(schema_electrique_ouvert(self._devis(envoi=jour)))
-        self.assertFalse(schema_electrique_ouvert(self._devis(envoi=veille)))
+        # D-ACAL-194 : envoyé / accepté avant la date, non signé électroniquement : ouvert.
+        self.assertTrue(schema_electrique_ouvert(self._devis(envoi=veille)))
+        self.assertTrue(schema_electrique_ouvert(self._devis(statut='accepte', creation=veille)))
+        # Signé électroniquement avant le retrait : l'annexe qu'il a signée.
+        self.assertFalse(schema_electrique_ouvert(self._devis(envoi=veille, signe=True)))
         self.assertFalse(schema_electrique_ouvert(
-            self._devis(statut='accepte', creation=veille)))
+            self._devis(statut='accepte', creation=veille, signe=True)))
+        self.assertTrue(schema_electrique_ouvert(self._devis(envoi=jour, signe=True)))
 
     def test_02_12_ats_et_compteur_srm_ouverts_le_jour_meme_de_la_decision(self):
         """Fondateur 02/12/2026 — l'ATS et « Compteur SRM » : brouillon et envoi
         DU JOUR de la décision ouverts (les deux devis envoyés ce jour-là au
-        client qui l'a soulevée), envoyé la veille fermé ; niveau courant inchangé."""
+        client qui l'a soulevée) ; niveau courant inchangé. D-ACAL-194 : envoyé
+        la veille non signé ouvert ; signé électroniquement avant le retrait fermé."""
         from apps.ventes.domain import regles_calcul as rc
         self.assertEqual(rc.COUPURE_SCHEMA_ATS_SRM, (2026, 12, 2))
         self.assertEqual(rc.REGLES_COURANTES, rc.REGLES_POSE_REELLE_2111)  # bascule 15 (lot 12)
@@ -651,15 +658,90 @@ class SchemaElectriqueNouveauxRendusTests(SimpleTestCase):
         self.assertTrue(rc.schema_ats_srm_ouvert(self._devis(statut='brouillon')))
         self.assertTrue(rc.schema_ats_srm_ouvert(self._devis(envoi=jour)))
         self.assertTrue(rc.schema_ats_srm_ouvert(self._devis(envoi=veille, regles=15)))
-        self.assertFalse(rc.schema_ats_srm_ouvert(self._devis(envoi=veille)))
+        self.assertTrue(rc.schema_ats_srm_ouvert(self._devis(envoi=veille)))
+        self.assertTrue(rc.schema_ats_srm_ouvert(self._devis(statut='accepte', creation=veille)))
+        self.assertFalse(rc.schema_ats_srm_ouvert(self._devis(envoi=veille, signe=True)))
         self.assertFalse(rc.schema_ats_srm_ouvert(
-            self._devis(statut='accepte', creation=veille)))
+            self._devis(statut='accepte', creation=veille, signe=True)))
+        self.assertTrue(rc.schema_ats_srm_ouvert(self._devis(envoi=jour, signe=True)))
+
+    def test_retrait_du_schema_a_l_instant_reel_du_deploiement(self):
+        """Fondateur 06/12/2026 (lot 22, réponse n° 2) — #4 et #7 sont retirées à
+        l'instant RÉEL où leur code commence à servir (``selectors_deploiement``),
+        pas au lot 20 ni à une date écrite d'avance : un devis envoyé avant la
+        coupure du schéma et signé électroniquement ENTRE le retrait du lot 20 et
+        cet instant garde l'ancien schéma qu'il a signé. L'instant est POSÉ par le
+        test (doublure du sélecteur) : rien ne dépend de l'heure réelle."""
+        from types import SimpleNamespace
+
+        from apps.ventes.domain import regles_calcul as rc
+        # Envoyé la veille de la PREMIÈRE coupure du schéma (#4, 27/11) : avant #4 et #7.
+        veille_schema = datetime.datetime(2026, 11, 26, 18, 0)
+        instant = datetime.datetime(2026, 12, 7, 10, 0, tzinfo=datetime.timezone.utc)
+
+        def signe_le(quand):
+            return SimpleNamespace(statut='accepte', date_envoi=veille_schema, date_creation=veille_schema,
+                                   regles_calcul=1, mode_installation='residentiel',
+                                   signature=SimpleNamespace(signed_at=quand))
+        entre_les_deux = rc.RETRAIT_COUPURES_LE + datetime.timedelta(days=1)
+        self.assertLess(entre_les_deux, instant)
+        lu = 'apps.ventes.selectors_deploiement.instant_retrait_coupures'
+        for predicat, coupure in ((rc.schema_electrique_ouvert, rc.COUPURE_SCHEMA_ELECTRIQUE),
+                                  (rc.schema_ats_srm_ouvert, rc.COUPURE_SCHEMA_ATS_SRM)):
+            with self.subTest(predicat=predicat.__name__):
+                # L'ancienne règle datée fermait ce devis : seule la signature peut le rouvrir.
+                self.assertFalse(rc._ouvert_aux_nouveaux_rendus(
+                    signe_le(entre_les_deux), rc.REGLES_POSE_REELLE_2111, coupure))
+                with mock.patch(lu, return_value=instant):
+                    self.assertFalse(predicat(signe_le(entre_les_deux)))
+                    self.assertFalse(predicat(signe_le(instant - datetime.timedelta(seconds=1))))
+                    self.assertTrue(predicat(signe_le(instant)))
+                    self.assertTrue(predicat(signe_le(instant + datetime.timedelta(days=3))))
+                    # Un horodatage naïf est lu à l'heure de Casablanca : UTC+0 depuis le 20/09/2026
+                    # (décret 2.26.530, tzdata épinglée, requirements.txt), donc 10:00 naïf = l'instant.
+                    self.assertEqual(rc.FUSEAU_SIGNATURE.utcoffset(datetime.datetime(2026, 12, 7, 10, 0)),
+                                     datetime.timedelta(0))
+                    self.assertTrue(predicat(signe_le(datetime.datetime(2026, 12, 7, 10, 0))))
+                    self.assertFalse(predicat(signe_le(datetime.datetime(2026, 12, 7, 9, 59))))
+                # Code du retrait pas encore en service : pas encore retiré, toute signature datée est antérieure.
+                with mock.patch(lu, return_value=None):
+                    self.assertFalse(predicat(signe_le(instant + datetime.timedelta(days=3))))
+                # Sans signature datée, l'instant n'est jamais lu (aucune requête) : D-ACAL-181.
+                with mock.patch(lu, side_effect=AssertionError('instant lu sans signature datée')) as lecture:
+                    self.assertTrue(predicat(SimpleNamespace(statut='accepte', date_envoi=veille_schema,
+                                                             regles_calcul=1, signature=None)))
+                    self.assertFalse(predicat(signe_le(None)))
+                    self.assertTrue(predicat(None))
+                lecture.assert_not_called()
+
+    def test_signe_avant_retrait_reel_predicat_public_du_moteur_pdf(self):
+        """Lot 22 — le prédicat PUBLIC que lit le moteur PDF (critique 0612,
+        n° 10 : plus d'import du nom privé) : devis accepté signé avant l'instant
+        réel, ou instant pas encore posé ; jamais un devis non accepté."""
+        from types import SimpleNamespace
+
+        from apps.ventes.domain import regles_calcul as rc
+        instant = datetime.datetime(2026, 12, 7, 10, 0, tzinfo=datetime.timezone.utc)
+        lu = 'apps.ventes.selectors_deploiement.instant_retrait_coupures'
+
+        def devis(statut, quand):
+            return SimpleNamespace(statut=statut, signature=SimpleNamespace(signed_at=quand))
+        with mock.patch(lu, return_value=instant):
+            self.assertTrue(rc.signe_avant_retrait_reel(devis('accepte', instant - datetime.timedelta(seconds=1))))
+            self.assertFalse(rc.signe_avant_retrait_reel(devis('accepte', instant)))
+            self.assertFalse(rc.signe_avant_retrait_reel(SimpleNamespace(statut='accepte', signature=None)))
+        with mock.patch(lu, return_value=None):
+            self.assertTrue(rc.signe_avant_retrait_reel(devis('accepte', instant)))
+        with mock.patch(lu, side_effect=AssertionError('instant lu pour un devis non accepté')):
+            self.assertFalse(rc.signe_avant_retrait_reel(devis('envoye', instant)))
 
     def test_drapeau_seulement_dans_le_cas_ouvert_et_avec_l_annexe(self):
         from apps.ventes.domain.regles_calcul import (
             drapeaux_nouveaux_rendus, drapeaux_schema_electrique)
         ouvert = self._devis(statut='brouillon')
-        ferme = self._devis(envoi=datetime.datetime(2026, 11, 20, 9, 0))
+        ferme = self._devis(envoi=datetime.datetime(2026, 11, 20, 9, 0), signe=True)
+        self.assertEqual(drapeaux_schema_electrique(self._devis(envoi=datetime.datetime(2026, 11, 20, 9, 0))),
+                         {'schema_electrique_annexe': True})
         self.assertEqual(drapeaux_schema_electrique(ouvert),
                          {'schema_electrique_annexe': True})
         self.assertEqual(drapeaux_schema_electrique(ferme), {})
@@ -669,9 +751,9 @@ class SchemaElectriqueNouveauxRendusTests(SimpleTestCase):
         self.assertNotIn('schema_electrique_annexe',
                          drapeaux_nouveaux_rendus(ferme, annexe=True))
 
-    def test_l_annexe_d_un_devis_ferme_garde_la_planche_d_hier(self):
+    def test_l_annexe_d_un_devis_signe_avant_garde_la_planche_d_hier(self):
         from apps.ventes.quote_engine import artefacts_rendu
-        ferme = self._devis(envoi=datetime.datetime(2026, 11, 20, 9, 0))
+        ferme = self._devis(envoi=datetime.datetime(2026, 11, 20, 9, 0), signe=True)
         ferme.electrical_design = {'materiel': {'nb_modules': 1}}
         ferme.roof_image = None
         data = {}
@@ -683,15 +765,17 @@ class SchemaElectriqueNouveauxRendusTests(SimpleTestCase):
         self.assertEqual(data['sld_svg'], '<svg>hier</svg>')
         self.assertNotIn('schema_electrique_annexe', data)
         neuf.assert_not_called()
-        ouvert = self._devis(statut='brouillon')
-        ouvert.electrical_design, ouvert.roof_image = ferme.electrical_design, None
-        data = {}
-        with mock.patch.object(artefacts_rendu, '_sld_svg', return_value='<svg>hier</svg>'), \
-                mock.patch.object(artefacts_rendu, '_schema_electrique_svg',
-                                  return_value='<svg>neuf</svg>'):
-            artefacts_rendu.ajouter_artefacts_rendu(data, ouvert, opts, {}, False, [])
-        self.assertEqual(data['sld_svg'], '<svg>neuf</svg>')
-        self.assertTrue(data['schema_electrique_annexe'])
+        # Brouillon, et (D-ACAL-194) envoyé avant la date sans signature électronique : le neuf.
+        for ouvert in (self._devis(statut='brouillon'),
+                       self._devis(envoi=datetime.datetime(2026, 11, 20, 9, 0))):
+            ouvert.electrical_design, ouvert.roof_image = ferme.electrical_design, None
+            data = {}
+            with mock.patch.object(artefacts_rendu, '_sld_svg', return_value='<svg>hier</svg>'), \
+                    mock.patch.object(artefacts_rendu, '_schema_electrique_svg',
+                                      return_value='<svg>neuf</svg>'):
+                artefacts_rendu.ajouter_artefacts_rendu(data, ouvert, opts, {}, False, [])
+            self.assertEqual(data['sld_svg'], '<svg>neuf</svg>')
+            self.assertTrue(data['schema_electrique_annexe'])
 
 
 class ToitPlatNouveauxRendusTests(SimpleTestCase):
@@ -784,10 +868,14 @@ class AnnexeParOptionTests(SimpleTestCase):
         from types import SimpleNamespace
         from apps.ventes.quote_engine import artefacts_rendu
         opts = {'include_calepinage': False, 'include_annexe_technique': True}
-        for statut, envoi, servi in (('envoye', datetime.datetime(2026, 11, 20, 9, 0), False),
-                                     ('brouillon', None, True)):
+        # D-ACAL-194 : un envoyé avant la coupure non signé est servi ; seul le signé
+        # électroniquement avant le retrait garde l'annexe d'une page.
+        avant = datetime.datetime(2026, 11, 20, 9, 0)
+        for statut, envoi, signature, servi in (('envoye', avant, object(), False),
+                                                ('envoye', avant, None, True),
+                                                ('brouillon', None, None, True)):
             devis = SimpleNamespace(statut=statut, date_envoi=envoi, date_creation=None, regles_calcul=1,
-                                    mode_installation='residentiel', roof_image=None,
+                                    signature=signature, mode_installation='residentiel', roof_image=None,
                                     electrical_design={'materiel': {'nb_modules': 1}})
             for retour in ([], self._options()):
                 data = {}

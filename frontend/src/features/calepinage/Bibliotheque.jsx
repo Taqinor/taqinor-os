@@ -417,10 +417,10 @@ export default function Bibliotheque() {
       .catch((e) => {
         if (annule) return
         // T4-X3-006 — un motif, toujours : celui du serveur, sinon ce qui s'est
-        // passé (pas de réponse, ou un code d'erreur).
+        // passé (jamais un numéro d'erreur).
         setErreur(e?.response?.data?.detail
           || (e?.response?.status
-            ? `Le serveur a répondu par une erreur (code ${e.response.status}).`
+            ? 'La bibliothèque n’a pas pu être chargée : réessayez.'
             : 'Le serveur ne répond pas : vérifiez votre connexion.'))
       })
       .finally(() => { if (!annule) setChargement(false) })

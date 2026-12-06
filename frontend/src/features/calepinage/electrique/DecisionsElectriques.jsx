@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { ListChecks } from 'lucide-react'
 import calepinageApi from '../../../api/calepinageApi'
@@ -71,15 +71,27 @@ export default function DecisionsElectriques({ calepinageId, lectureSeule = fals
 
   // ACAL1973 — les questions du dossier sont SERVIES (`protections.questions[]` de l'évaluation, corps vide : on lit ce
   // qui est enregistré) ; l'étiquette de l'arrêt rapide est la `question` dont le `champ` est celui de la réponse.
-  const [questions, setQuestions] = useState([])
+  // `null` = l'évaluation n'a pas encore répondu (état d'attente neutre, jamais un libellé recopié qui changerait ensuite).
+  // Reprise de f93f9667e — une lecture est rangée avec son JETON (calepinage + relecture) : une relecture demandée par
+  // « Réessayer » repasse en attente sans écrire l'état dans l'effet ; `echec` = l'évaluation n'a pas répondu.
+  const [relectureQuestions, setRelectureQuestions] = useState(0)
+  const jetonQuestions = useMemo(() => ({ id, relecture: relectureQuestions }), [id, relectureQuestions])
+  const [questionsLues, setQuestionsLues] = useState(null)
   useEffect(() => {
     let vivant = true
     Promise.resolve(calepinageApi.calepinages.evaluerElectrique(id, {}))
-      .then((res) => { if (vivant) setQuestions(res?.data?.protections?.questions ?? []) })
-      .catch(() => { if (vivant) setQuestions([]) })
+      .then((res) => {
+        if (vivant) setQuestionsLues({ jeton: jetonQuestions, questions: res?.data?.protections?.questions ?? [], echec: false })
+      })
+      .catch(() => { if (vivant) setQuestionsLues({ jeton: jetonQuestions, questions: [], echec: true }) })
     return () => { vivant = false }
-  }, [id])
-  const questionArret = questions.find((q) => q?.champ === 'protections.exigences.arret_rapide')?.question
+  }, [id, jetonQuestions])
+  const lues = questionsLues?.jeton === jetonQuestions ? questionsLues : null
+  const questions = lues ? lues.questions : null
+  const echecQuestions = Boolean(lues?.echec)
+  const questionArret = (questions ?? []).find((q) => q?.champ === 'protections.exigences.arret_rapide')?.question
+
+  const etiquetteArret = questions === null ? 'Question du dossier en cours de lecture…' : (questionArret || 'Question du dossier indisponible')
 
   const changer = (liste, i, cle, valeur) => setEtat((s) => ({
     ...s, [liste]: s[liste].map((l, j) => (j === i ? { ...l, [cle]: valeur } : l)),
@@ -132,7 +144,7 @@ export default function DecisionsElectriques({ calepinageId, lectureSeule = fals
     .filter(([cle]) => cle === `groupes.${i}` || cle.startsWith(`groupes.${i}.`))
     .map(([, m]) => m)
   const connu = (cle) => cle.startsWith('protections') || cle.startsWith('terre.') || cle.startsWith('groupes')
-  const generaux = Object.entries(erreurs).filter(([cle]) => !connu(cle)).map(([cle, m]) => `${cle} : ${m}`)
+  const generaux = Object.entries(erreurs).filter(([cle]) => !connu(cle)).map(([, m]) => m)
 
   return (
     <>
@@ -181,8 +193,17 @@ export default function DecisionsElectriques({ calepinageId, lectureSeule = fals
 
             {/* ACAL1550 — la réponse du dossier à l'arrêt rapide : le serveur en déduit l'organe et sa question. */}
             <div className="flex flex-col gap-1" data-testid="acal1550-arret-rapide">
-              <Label htmlFor={idChamp('arret-rapide')}>{questionArret || 'Arrêt rapide'}</Label>
-              <select id={idChamp('arret-rapide')} value={etat.arretRapide} disabled={lectureSeule}
+              <Label htmlFor={idChamp('arret-rapide')}>{etiquetteArret}</Label>
+              {echecQuestions ? (
+                <div>
+                  <Button type="button" variant="outline" size="sm" data-testid="acal1550-reessayer"
+                    onClick={() => setRelectureQuestions((n) => n + 1)}>
+                    Réessayer
+                  </Button>
+                </div>
+              ) : null}
+              {/* Reprise de f93f9667e — aucune réponse sans question LUE : en lecture, en échec ou sans question servie. */}
+              <select id={idChamp('arret-rapide')} value={etat.arretRapide} disabled={lectureSeule || !questionArret}
                 onChange={(e) => setEtat((s) => ({ ...s, arretRapide: e.target.value }))}
                 className="h-11 border border-border bg-background px-2 text-sm text-foreground">
                 <option value="">Non renseigné</option>

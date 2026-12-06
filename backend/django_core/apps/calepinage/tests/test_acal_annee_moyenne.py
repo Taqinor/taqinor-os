@@ -309,6 +309,193 @@ class AnneeMoyenneTest(SimpleTestCase):
         self.assertTrue(servi['simulation_perimee'])
 
 
+def _reponse_fichier(mois_max):
+    """Lot 22 (R62) — une série DÉPOSÉE (``meteo.service == 'fichier'``) qui
+    ne couvre que les mois 1..``mois_max`` d'une année."""
+    reponse = _reponse_annees(ANNEES[:1])
+    points = [p for p in reponse['points'] if p['mois'] <= mois_max]
+    reponse['points'] = points
+    reponse['serie_horaire']['points'] = points
+    reponse['meteo']['service'] = 'fichier'
+    return reponse
+
+
+def _simuler_reponse(reponse):
+    return simuler_calepinage(
+        _Calepinage(layout=copy.deepcopy(LAYOUT)),
+        client=_ClientRejoue(reponse), materiel=MATERIEL,
+        reglages=_reglages(ANNEES[:1]), enregistrer=False)['blocs']
+
+
+class PeriodePartielleTest(SimpleTestCase):
+    """Lot 22 (R62 défaut 1) — un fichier météo de janvier à juillet ne se
+    publie jamais comme une année ; douze mois restent inchangés."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.sept = _simuler_reponse(_reponse_fichier(7))
+        cls.douze = _simuler_reponse(_reponse_fichier(12))
+
+    def test_sept_mois_portent_leur_periode_jamais_une_annee(self):
+        total = self.sept['production']['total']
+        self.assertEqual(total['portee'], 'periode_partielle')
+        self.assertNotEqual(total['portee'], 'annee_moyenne')
+        self.assertIs(total['complete'], False)
+        self.assertIsNone(total['p50_kwh'])
+        self.assertIsNone(total['specific_yield_kwh_kwc'])
+        self.assertEqual(total['mois_couverts'], list(range(1, 8)))
+        self.assertEqual(total['periode'], 'janvier à juillet')
+        self.assertIn('7 mois (janvier à juillet)', total['p50_kwh_motif'])
+        mensuel = self.sept['production']['mensuel']
+        self.assertTrue(all(m['p50_kwh'] is None for m in mensuel[7:]))
+        self.assertAlmostEqual(sum(m['p50_kwh'] for m in mensuel[:7]),
+                               total['periode_kwh'], delta=0.5)
+        for ligne in self.sept['production']['par_pan']:
+            self.assertIsNone(ligne['p50_kwh'])
+            self.assertIsNone(ligne['specific_yield_kwh_kwc'])
+        self.assertIn(total['p50_kwh_motif'], self.sept['avertissements'])
+
+    def test_douze_mois_inchanges(self):
+        total = self.douze['production']['total']
+        self.assertEqual(total['portee'], 'annee_moyenne')
+        self.assertIsInstance(total['p50_kwh'], float)
+        for cle in ('mois_couverts', 'periode', 'periode_kwh',
+                    'p50_kwh_motif'):
+            self.assertNotIn(cle, total)
+
+    def test_rapport_dit_la_periode(self):
+        from apps.calepinage.services.periode_meteo import (
+            motif_range_comme_annuel, periode_partielle)
+        from apps.calepinage.services.rapport import (
+            motif_de_section, note_de_periode)
+
+        resultat = dict(self.sept, simule=True)
+        periode = periode_partielle(resultat)
+        self.assertEqual(periode['mois'], list(range(1, 8)))
+        section = {'motif_si_absent': 'Simulation non calculée.'}
+        self.assertEqual(motif_de_section(
+            resultat, section, ['production.total.p50_kwh']),
+            periode['motif'])
+        self.assertEqual(motif_de_section(
+            resultat, section, ['consommation.total_kwh']),
+            'Simulation non calculée.')
+        self.assertIn('janvier à juillet (7 mois)',
+                      note_de_periode(resultat, 'fr'))
+        self.assertIn('January to July (7 months)',
+                      note_de_periode(resultat, 'en'))
+        self.assertEqual(note_de_periode(dict(self.douze), 'fr'), '')
+        # Un résultat RANGÉ avant la règle (portée annuelle sur 7 mois) est
+        # servi périmé ; le nouveau résultat ne l'est pas.
+        ancien = copy.deepcopy(resultat)
+        ancien['production']['total'].update(portee='annee_moyenne',
+                                             p50_kwh=1000.0)
+        self.assertIn('7 mois', motif_range_comme_annuel(ancien))
+        self.assertEqual(motif_range_comme_annuel(resultat), '')
+        self.assertEqual(motif_range_comme_annuel(dict(self.douze)), '')
+
+    def test_relance_recalcule_un_resultat_range_comme_une_annee(self):
+        """Reprise lot 22 — l'empreinte d'un résultat rangé comme une année
+        sur 7 mois n'a pas bougé : la relance NON forcée doit pourtant le
+        recalculer (plus de « déjà calculé » perpétuel), sans monter
+        ``VERSION_SIMULATION`` ; recalculé, il dit sa période, les mois qui
+        manquent et le geste, et une nouvelle relance n'y change plus rien.
+        Douze mois : « déjà calculé » inchangé, aucune clé de période."""
+        from apps.calepinage.services.periode_meteo import (
+            motif_range_comme_annuel, periode_servie)
+        from apps.calepinage.services.simulation import (
+            empreinte_deja_calculee)
+
+        version = service.VERSION_SIMULATION
+
+        def relancer(pivot, mois_max):
+            return simuler_calepinage(
+                pivot, client=_ClientRejoue(_reponse_fichier(mois_max)),
+                materiel=MATERIEL, reglages=_reglages(ANNEES[:1]),
+                enregistrer=True)
+
+        pivot = _Calepinage(layout=copy.deepcopy(LAYOUT))
+        relancer(pivot, 7)
+        empreinte = pivot.resultat['simulation']['hash_entree']
+        # L'ancien rangement : la somme des 7 mois publiée comme une année.
+        pivot.resultat['production']['total'].update(
+            portee='annee_moyenne', p50_kwh=1000.0)
+        self.assertIn('il manque août à décembre',
+                      motif_range_comme_annuel(pivot.resultat))
+        self.assertFalse(empreinte_deja_calculee(pivot, empreinte))
+        servie = periode_servie(pivot.resultat, perimee=True,
+                                motif=motif_range_comme_annuel(pivot.resultat))
+        self.assertTrue(servie['perimee'])
+        self.assertIn('Retirer le fichier météo', servie['message'])
+
+        reponse = relancer(pivot, 7)
+        self.assertFalse(reponse.get('deja_calcule'))
+        total = pivot.resultat['production']['total']
+        self.assertEqual(total['portee'], 'periode_partielle')
+        servie = periode_servie(pivot.resultat)
+        self.assertFalse(servie['perimee'])
+        self.assertEqual(servie['manquants'], list(range(8, 13)))
+        self.assertIn('il manque août à décembre', servie['message'])
+        # Toujours 7 mois : la relance suivante est « déjà calculé ».
+        self.assertTrue(relancer(pivot, 7).get('deja_calcule'))
+        self.assertEqual(service.VERSION_SIMULATION, version)
+
+        douze = _Calepinage(layout=copy.deepcopy(LAYOUT))
+        relancer(douze, 12)
+        self.assertTrue(empreinte_deja_calculee(
+            douze, douze.resultat['simulation']['hash_entree']))
+        self.assertTrue(relancer(douze, 12).get('deja_calcule'))
+        self.assertIsNone(periode_servie(douze.resultat))
+
+    def test_mode_annee_type_avec_fichier_court_une_seule_decision(self):
+        """Reprise lot 22 (A-1) — société en mode ``tmy``, fichier déposé de
+        janvier à juillet. La chaîne excluait ``tmy`` (portée annuelle sur 7
+        mois) quand la lecture du résultat ne l'excluait pas (« périmée ») :
+        chaque « Simuler » recalculait un résultat aussitôt périmé, sous la
+        promesse fausse « elle publiera ces 7 mois sous leur nom ». Une seule
+        décision : le fichier court est une période partielle dans les deux
+        modes ; frais, il n'est jamais périmé, la relance suivante est « déjà
+        calculé » et l'écran ne promet aucune relance."""
+        from unittest import mock
+
+        from apps.calepinage.services.periode_meteo import (
+            motif_range_comme_annuel, periode_servie)
+        from apps.calepinage.services.simulation import (
+            empreinte_deja_calculee)
+
+        reglages = copy.deepcopy(REGLAGES)
+        reglages['simulation'] = {
+            'mode_meteo': {'valeur': 'tmy', 'source': 'note interne'},
+            'modele_transposition': {'valeur': 'perez', 'source': 'note'},
+            'albedo_mensuel': {'valeur': 0.2, 'source': 'note'},
+        }
+        pivot = _Calepinage(layout=copy.deepcopy(LAYOUT))
+
+        def relancer():
+            return simuler_calepinage(
+                pivot, client=_ClientRejoue(), materiel=MATERIEL,
+                reglages=reglages, enregistrer=True)
+
+        with mock.patch.object(service, '_serie_meteo_deposee',
+                               return_value=_reponse_fichier(7)):
+            relancer()
+            self.assertEqual(pivot.resultat['meteo']['mode'], 'tmy')
+            self.assertEqual(pivot.resultat['meteo']['service'], 'fichier')
+            total = pivot.resultat['production']['total']
+            self.assertEqual(total['portee'], 'periode_partielle')
+            self.assertIsNone(total['p50_kwh'])
+            self.assertEqual(total['mois_couverts'], list(range(1, 8)))
+            self.assertEqual(motif_range_comme_annuel(pivot.resultat), '')
+            self.assertTrue(empreinte_deja_calculee(
+                pivot, pivot.resultat['simulation']['hash_entree']))
+            servie = periode_servie(pivot.resultat)
+            self.assertFalse(servie['perimee'])
+            self.assertIn('il manque août à décembre', servie['message'])
+            self.assertNotIn('Relancez la simulation', servie['message'])
+            self.assertNotIn('publiera', servie['message'])
+            self.assertTrue(relancer().get('deja_calcule'))
+
+
 def _trois_ans(fabrique, **kwargs):
     series = [fabrique(annee=annee, **kwargs) for annee in ANNEES]
     return {'points': [point for serie in series
@@ -781,6 +968,24 @@ def _scenario_hors_reseau(annees):
     return resultat
 
 
+def _scenario_production(annees):
+    """Les énergies de la production simulée (P50 total, mensuel, par pan, par module…) :
+    la vraie simulation sur ``annees`` années pleines identiques."""
+    return _simuler(ANNEES[:annees])['production']
+
+
+#: Une ligne « heures » de la matrice de K-ANNEE-MOYENNE : (libellé, [(scénario, chemin publié)]).
+#: Chaque chemin est lu PAR LIGNE : un bloc qui cesse de publier l'une d'elles échoue seul.
+LIGNES_HEURES = (
+    ('heures sans import', (("plafond d'injection", 'heures_sans_import'),
+                            ('batterie', 'total.heures_sans_import'))),
+    ('heures défaillantes, heures mensuelles hors réseau', (
+        ('hors réseau', 'heures_defaillantes'),
+        ('hors réseau', 'par_mois[0].heures_defaillantes'))),
+    ('heures écrêtées du plafond', (("plafond d'injection", 'plafond.heures_ecretees'),)),
+)
+
+
 class GardeAnneeMoyenneTest(SimpleTestCase):
     """ACAL1670 — une ligne par ligne de la matrice : consommation, batterie,
     plafond d'injection, hors réseau (avec groupe) ; énergies, heures, profil
@@ -792,10 +997,10 @@ class GardeAnneeMoyenneTest(SimpleTestCase):
                  ('énergie écrêtée', _scenario_ecretage),
                  ('plafond d\'injection', _scenario_plafond),
                  ('batterie', _scenario_batterie),
-                 ('hors réseau', _scenario_hors_reseau))
+                 ('hors réseau', _scenario_hors_reseau),
+                 ('production simulée', _scenario_production))
 
     def test_deux_annees_identiques_publient_les_nombres_d_une_annee(self):
-        heures_lues = []
         for nom, scenario in self.SCENARIOS:
             with self.subTest(bloc=nom):
                 une = _grandeurs_annuelles(scenario(1))
@@ -810,11 +1015,37 @@ class GardeAnneeMoyenneTest(SimpleTestCase):
                         delta=max(3.0, abs(attendu) * 0.01),
                         msg='%s : %s (une année %s, deux années %s)'
                             % (nom, chemin, attendu, deux[chemin]))
-                heures_lues += [c for c, v in une.items()
-                                if c.split('.')[-1].startswith('heures')
-                                and abs(v) > 9.0]
-        # La matrice a une ligne « heures » : au moins une a été COMPARÉE.
-        self.assertTrue(heures_lues)
+
+    def test_chaque_ligne_d_heures_est_publiee_et_ramenee_a_une_annee(self):
+        # Une assertion PAR ligne « heures » de la matrice (et non « au moins une ») : la
+        # clé est présente, non nulle, et deux années identiques publient celle d'une année.
+        scenarios = dict(self.SCENARIOS)
+        for ligne, chemins in LIGNES_HEURES:
+            for nom, chemin in chemins:
+                with self.subTest(ligne=ligne, chemin=chemin):
+                    une = _grandeurs_annuelles(scenarios[nom](1))
+                    deux = _grandeurs_annuelles(scenarios[nom](2))
+                    self.assertIn(chemin, une, '%s : %s non publiée (%s)' % (ligne, chemin, nom))
+                    self.assertIn(chemin, deux, '%s : %s non publiée sur deux années' % (ligne, chemin))
+                    self.assertGreater(une[chemin], 9.0, '%s : %s nulle' % (ligne, chemin))
+                    self.assertAlmostEqual(
+                        deux[chemin], une[chemin], delta=max(3.0, une[chemin] * 0.01),
+                        msg='%s : %s (une année %s, deux années %s)'
+                            % (ligne, chemin, une[chemin], deux[chemin]))
+
+    def test_la_production_p50_mensuelle_par_pan_est_celle_d_une_annee(self):
+        # Ligne « énergies … P50, mensuel, par pan » de la matrice : la simulation
+        # publie réellement les trois, et deux années identiques valent une année.
+        une = _grandeurs_annuelles(_scenario_production(1))
+        deux = _grandeurs_annuelles(_scenario_production(2))
+        attendues = (['total.p50_kwh', 'par_pan[0].p50_kwh']
+                     + ['mensuel[%d].p50_kwh' % mois for mois in range(12)])
+        for chemin in attendues:
+            with self.subTest(chemin=chemin):
+                self.assertIn(chemin, une)
+                self.assertIn(chemin, deux)
+                self.assertGreater(une[chemin], 0.0)
+                self.assertAlmostEqual(deux[chemin], une[chemin], delta=0.1, msg=chemin)
 
     def test_le_profil_mensuel_de_la_consommation_est_compare(self):
         une = _grandeurs_annuelles(_scenario_consommation(1))

@@ -317,6 +317,107 @@ describe('ACAL28 — hydrateLayout free conserve face E/W', () => {
   });
 });
 
+// ═══════════════════════════════════════════════════════════════════════════════
+// Lot 22 (reprise pose libre) — le placement libre appartient à SON pan. « Voir » un autre
+// pan rejouait `recalc` avec les panneaux libres du pan quitté (`occupiedCenters`), les
+// reposait sur le nouveau pan et figeait le sens du nouveau pan (`reenterCustomLayout`).
+// On rejoue ici l'ordre réel de `selectArea` → `loadArea` → `recalc` → `hydrateLayout`.
+// ═══════════════════════════════════════════════════════════════════════════════
+describe('Lot 22 (reprise pose libre) — le placement libre appartient à son pan', () => {
+  it('passer de A (libre) à B ne porte ni les panneaux ni la géométrie figée de A ; revenir sur A la retrouve intacte', () => {
+    const { map } = makeMap();
+    const planA = makePlan(40);
+    (planA.grid as unknown as { panels: unknown[] }).panels = [{ cx: 0, cy: 0 }, { cx: -3, cy: 0 }];
+    const planB = makePlan(15);
+    (planB.grid as unknown as { panels: unknown[] }).panels = [{ cx: 4, cy: 4 }];
+    const ctx = makeFreeCtx(planA, []) as unknown as Ctx & Record<string, unknown>;
+    Object.assign(ctx, { freeMode: false, freeState: null, layoutMode: false, activeAreaId: 'A' });
+    const editor = createLayoutEditor(ctx, makeDeps(map));
+    const poseA = [{ cx: 0.4, cy: 0.3 }, { cx: -3.2, cy: 0.1 }, { cx: -7.1, cy: 2.5 }];
+    const figeeA = { areaId: 'A', sens: 'portrait' as const, tiltDeg: 10 };
+    ctx.poseLibreFigee = figeeA;
+    expect(editor.hydrateLayout(poseA, [-7.6, 33.5], 'free')).toBe(true);
+    expect(editor.isFreeMode()).toBe(true);
+
+    // « Voir » B : `loadArea` remet la lattice à zéro, pose la géométrie enregistrée de B (aucune : B n'est pas libre),
+    // puis `recalc` capture les centres posés, re-pave B et re-entre la disposition.
+    ctx.activeAreaId = 'B';
+    Object.assign(ctx, { layoutState: null, layoutPlan: planB, poseLibreFigee: null });
+    const prev = editor.occupiedCenters();
+    expect(prev).toEqual([]); // rien du pan A ne part vers B
+    editor.reenterCustomLayout(prev, planA.pack.origin);
+    expect(editor.isFreeMode()).toBe(false);
+    expect(ctx.freeState).toBeNull();
+    expect(editor.freePanels()).toEqual([]);
+    expect(ctx.poseLibreFigee).toBeNull(); // le sens de B n'est pas figé par la pose de A
+
+    // Retour sur A : sa pose libre enregistrée revient telle quelle, avec SA géométrie figée.
+    ctx.activeAreaId = 'A';
+    Object.assign(ctx, { layoutState: null, layoutPlan: planA, poseLibreFigee: figeeA });
+    expect(editor.occupiedCenters()).toEqual([]);
+    expect(editor.hydrateLayout(poseA, [-7.6, 33.5], 'free')).toBe(true);
+    expect(editor.freePanels().map((p) => [p.cx, p.cy])).toEqual(poseA.map((p) => [p.cx, p.cy]));
+    expect(ctx.poseLibreFigee).toEqual(figeeA);
+  });
+});
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// R74-O3 — « N panneaux reposés à l'identique » dit la pose RELUE : la phrase se tait dès
+// que la pose courante n'est plus celle-là (cible changée, re-pavage, pose disparue), au
+// lieu de rester affichée sur un plan qui montre autre chose.
+// ═══════════════════════════════════════════════════════════════════════════════
+describe('R74-O3 — la note « reposés à l’identique » suit la pose courante', () => {
+  const six = [0, -3, -6, -9, -12, -15].map((cx) => ({ cx, cy: 0 }));
+  function editeurRelu(mode: 'lattice' | 'free') {
+    document.body.innerHTML = '';
+    const { map } = makeMap();
+    const plan = makePlan(40);
+    (plan.grid as unknown as { panels: unknown[] }).panels = six.map((p) => ({ ...p }));
+    const ctx = makeFreeCtx(plan, []);
+    Object.assign(ctx, { freeMode: false, freeState: null, layoutOptimalCount: 6 });
+    const editor = createLayoutEditor(ctx, makeDeps(map));
+    expect(editor.hydrateLayout(six, [-7.6, 33.5], mode)).toBe(true);
+    const note = () => document.getElementById('rp9-layout-note')?.textContent ?? '';
+    return { editor, ctx, note };
+  }
+
+  it('grille : relue à 6, la cible passe à 5 (plan re-rendu) → la phrase des 6 se tait', () => {
+    const { editor, ctx, note } = editeurRelu('lattice');
+    expect(note()).toContain("Disposition du dossier rechargée — 6 panneaux reposés à l'identique.");
+    editor.renderLayoutPanel(); // même pose : la phrase reste vraie, elle reste
+    expect(note()).toContain('6 panneaux reposés');
+    // « Panneaux à poser » = 5 : le rendu du gagnant remet l'état à zéro (scene3d.renderScene sans occupation).
+    Object.assign(ctx, { layoutState: null, layoutOptimalCount: 5 });
+    editor.renderLayoutPanel();
+    expect(occupiedCount(ctx.layoutState!)).toBe(5);
+    expect(note()).not.toContain('reposés à l');
+  });
+
+  it('grille : une case vidée sans note de geste → la phrase des 6 se tait', () => {
+    const { editor, ctx, note } = editeurRelu('lattice');
+    ctx.layoutState!.occupied.delete(5);
+    editor.renderLayoutPanel();
+    expect(note()).not.toContain('reposés à l');
+  });
+
+  it('libre : relu à 6, un panneau en moins → la phrase des 6 se tait', () => {
+    const { editor, ctx, note } = editeurRelu('free');
+    expect(note()).toContain('6 panneaux reposés');
+    editor.renderLayoutPanel();
+    expect(note()).toContain('6 panneaux reposés');
+    ctx.freeState!.panels.pop();
+    editor.renderLayoutPanel();
+    expect(note()).not.toContain('reposés à l');
+  });
+
+  it('pose disparue (plan sans emplacement) → la phrase se tait', () => {
+    const { editor, ctx, note } = editeurRelu('lattice');
+    (ctx.layoutPlan!.grid as unknown as { panels: unknown[] }).panels = [];
+    editor.renderLayoutPanel();
+    expect(note()).not.toContain('reposés à l');
+  });
+});
+
 // ACAL411 — la barre Pivoter / Aligner / Répartir pilote les fonctions de sélection libre.
 describe('ACAL411 — barre de sélection : aligner, répartir, pivoter', () => {
   function monterBarre(panels: FreePanel[]) {
@@ -741,6 +842,34 @@ describe('ACAL1528 — Ctrl+V : un seul collage, une seule note vraie', () => {
     expect(note).toContain('Collé — 2 panneaux');
     expect(note).not.toContain('refusé');
     expect(ecran).not.toHaveBeenCalled(); // la frappe traitée par l'atelier ne remonte pas à l'écran
+  });
+
+  it('un collage REFUSÉ est lui aussi traité : l’écran ne rappelle pas le geste (un seul appel, une seule note)', () => {
+    viderCollage();
+    const src = buildFreeEditor(40, [0, 6, 12].map((u) => ({ cx: -u, cy: 0 })));
+    src.editor.setSelection([0, 1, 2]);
+    expect(src.editor.copierSelection()).toBe(true);
+    const { editor, ctx } = buildFreeEditor(5, []); // lot de 12 m de large : ne tient pas dans 10 m
+    ctx.layoutState = { cells: [], occupied: new Set<number>() } as unknown as Ctx['layoutState'];
+    const ecran = vi.fn(() => { editor.collerSelection(); });
+    window.addEventListener('keydown', ecran);
+    const frappe = new KeyboardEvent('keydown', { key: 'v', ctrlKey: true, bubbles: true, cancelable: true });
+    try {
+      document.body.dispatchEvent(frappe);
+    } finally { window.removeEventListener('keydown', ecran); }
+    expect(editor.freePanels()).toEqual([]);
+    expect(document.getElementById('rp9-layout-note')?.textContent).toContain('Collage refusé');
+    expect(ecran).not.toHaveBeenCalled(); // avant : le refus remontait, l'écran recollait et réécrivait le refus
+    expect(frappe.defaultPrevented).toBe(true); // la frappe est consommée par l'atelier, pas rendue au navigateur
+  });
+
+  it('Ctrl+V sans rien en mémoire : la frappe n’est pas prise (elle reste au navigateur et à l’écran)', () => {
+    viderCollage();
+    const { ctx } = buildFreeEditor(40, [{ cx: 0, cy: 0 }]);
+    ctx.layoutState = { cells: [], occupied: new Set<number>() } as unknown as Ctx['layoutState'];
+    const frappe = new KeyboardEvent('keydown', { key: 'v', ctrlKey: true, bubbles: true, cancelable: true });
+    document.body.dispatchEvent(frappe);
+    expect(frappe.defaultPrevented).toBe(false);
   });
 });
 

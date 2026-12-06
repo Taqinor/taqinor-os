@@ -81,6 +81,35 @@ class HtmlDeSectionTest(unittest.TestCase):
         self.assertIn('0,864', html)
         self.assertIn('Ratio DC/AC', html)
 
+    def test_onduleur_lit_les_memes_verdicts_trois_etats(self):
+        # Lot 22 (R62 défaut 2) — ``onduleurs[0].conforme`` = true servi à
+        # côté d'un verdict bloquant non conforme imprimait « oui ».
+        onduleur = {'reference': 'OND-R62', 'nombre': 2, 'conforme': True,
+                    'motif': ''}
+
+        def ligne(verdicts):
+            html = html_de_section(contexte({'electrique': {
+                'onduleurs': [dict(onduleur)], 'verdicts': verdicts}}))
+            debut = html.index('OND-R62')
+            return html[debut:html.index('</tr>', debut)]
+
+        rouge = ligne([
+            {'code': 'courant_par_entree_mppt', 'conforme': False,
+             'libelle': 'Courant par entrée MPPT', 'bloquant': True},
+            {'code': 'ratio_dc_ac', 'libelle': 'Ratio DC/AC',
+             'conforme': False, 'bloquant': False}])
+        self.assertIn('non conforme', rouge)
+        self.assertIn('Courant par entrée MPPT', rouge)
+        self.assertNotIn('>oui<', rouge)
+        orange = ligne([{'code': 'ratio_dc_ac', 'libelle': 'Ratio DC/AC',
+                         'conforme': False, 'bloquant': False}])
+        self.assertIn('à vérifier', orange)
+        self.assertIn('Ratio DC/AC', orange)
+        self.assertNotIn('non conforme', orange)
+        vert = ligne([{'code': 'x', 'libelle': 'X', 'conforme': True,
+                       'bloquant': True}])
+        self.assertIn('<td>conforme</td>', vert)
+
     def test_cinq_verdicts_servis_cinq_lignes(self):
         html = _html_table_verdicts(VERDICTS_5)
         self.assertEqual(html.count('<tr'), 6)  # en-tête + 5 lignes
@@ -174,6 +203,51 @@ class RendreRapportAvecSchemaTest(unittest.TestCase):
                 object(), _pdf_dune_page())
         simule.assert_called_once()
         self.assertEqual(motif, MOTIF_SCHEMA_INDISPONIBLE)
+
+
+class MotifSansDessinDeuxRedactionsTest(unittest.TestCase):
+    """Lot 22 (reprise restes) — une cause de schéma non dessiné, deux
+    rédactions tirées d'UNE table (``sld.MOTIFS_SCHEMA_SANS_DESSIN``) : la
+    phrase de l'ÉCRAN porte la consigne d'atelier, celle des DOCUMENTS
+    (rapport d'étude, son PDF, pièce du dossier réglementaire) est un constat
+    sans consigne."""
+
+    def test_sans_chaine_le_document_constate_sans_consigne_d_ecran(self):
+        from apps.calepinage.services.rapport.electrique import motif_du_schema
+        from apps.calepinage.services.sld import (
+            MOTIF_SCHEMA_SANS_CHAINE, MOTIFS_SCHEMA_SANS_DESSIN,
+        )
+
+        cause = MOTIFS_SCHEMA_SANS_DESSIN['sans_chaine']
+        # L'écran garde sa phrase, consigne comprise (SchemaUnifilairePanel).
+        self.assertEqual(cause['ecran'], MOTIF_SCHEMA_SANS_CHAINE)
+        self.assertIn("ouvrez l'étape Électrique", MOTIF_SCHEMA_SANS_CHAINE)
+        motif = motif_du_schema({'svg': None, 'manquantes': [],
+                                 'bloquants': [MOTIF_SCHEMA_SANS_CHAINE]})
+        self.assertEqual(
+            motif, "Schéma unifilaire non établi : les chaînes ne sont pas "
+                   "encore calculées.")
+        self.assertEqual(motif, cause['document'])
+        for consigne in ('ouvrez', 'étape', 'Électrique'):
+            self.assertNotIn(consigne, motif)
+
+    def test_chaque_cause_a_ses_deux_redactions(self):
+        from apps.calepinage.services.rapport.electrique import motif_du_schema
+        from apps.calepinage.services.sld import (
+            MOTIF_SCHEMA_SANS_PANNEAU, MOTIFS_SCHEMA_SANS_DESSIN,
+        )
+
+        self.assertEqual(MOTIFS_SCHEMA_SANS_DESSIN['sans_panneau']['ecran'],
+                         MOTIF_SCHEMA_SANS_PANNEAU)
+        for code, cause in MOTIFS_SCHEMA_SANS_DESSIN.items():
+            with self.subTest(code):
+                self.assertEqual(set(cause), {'ecran', 'document'})
+                self.assertNotEqual(cause['ecran'], cause['document'])
+                self.assertNotIn('étape', cause['document'])
+                self.assertEqual(
+                    motif_du_schema({'svg': None, 'manquantes': [],
+                                     'bloquants': [cause['ecran']]}),
+                    cause['document'])
 
 
 # ── DB — prouve bloc_schema_unifilaire sur une fixture réelle ──────────────

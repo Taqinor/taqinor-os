@@ -380,8 +380,8 @@ export function httpMessage(status, responseData) {
   }
   if (status === 403) return "Accès refusé pour ce lead. Contactez un administrateur."
   if (status === 404) return "Lead introuvable côté ERP. Vérifiez le lien puis réessayez."
-  if (status >= 500) return `Le serveur a renvoyé une erreur (${status}). Réessayez dans un instant.`
-  return `Création du devis impossible (erreur ${status}).`
+  if (status >= 500) return 'Le serveur ne répond pas pour le moment : réessayez dans un instant.'
+  return 'Le devis n’a pas pu être créé : réessayez dans un instant.'
 }
 
 // CALX68 — accès protégé à `localStorage` : absent (rendu hors navigateur) ou

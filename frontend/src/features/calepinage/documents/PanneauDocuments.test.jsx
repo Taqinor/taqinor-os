@@ -283,6 +283,30 @@ describe('PanneauDocuments — bascule sur `documents/` (CALX320)', () => {
     expect(erreurs).not.toHaveTextContent('[object Object]')
     expect(erreurs.querySelectorAll('li')).toHaveLength(1)
   })
+
+  it('Lot 22 — un refus à champ nommé montre le texte seul, jamais la clé du serveur', async () => {
+    servirInventaire('exemple')
+    const motif = 'Dessinez d’abord le toit.'
+    calepinageApi.calepinages.telechargerDocument.mockRejectedValue({
+      response: {
+        status: 400,
+        data: new Blob([JSON.stringify({ roof_layout: [motif] })], { type: 'application/json' }),
+      },
+    })
+    const utilisateur = userEvent.setup()
+
+    rendre()
+    await utilisateur.click(await screen.findByTestId('cal-doc-bouton-rapport_etude'))
+
+    const carte = await screen.findByTestId('cal-doc-sortie-rapport_etude')
+    const erreurs = await waitFor(() => {
+      const bloc = carte.querySelector('[data-testid="cal-doc-erreurs"]')
+      expect(bloc).toHaveTextContent(motif)
+      return bloc
+    })
+    expect(erreurs.textContent).not.toMatch(/roof_layout/)
+    expect(erreurs.querySelector('strong')).toBeNull()
+  })
 })
 
 describe('PanneauDocuments — versions (CALX322/CALX320)', () => {
@@ -535,9 +559,12 @@ describe('PanneauDocuments — joindre la carte de chaleur (CALX302)', () => {
     rendreAvecBuilder({ renderCarteAccesHd })
     await utilisateur.click(await screen.findByTestId('cal-doc-bouton-joindre-ombrage'))
 
+    // R52 — « panneaux posés, pas d'ombre » : le refus nomme la vraie cause (aucune ombre ni obstacle saisi) et le geste
+    // qui la lève, et ne dit plus « posez les panneaux » à qui les a déjà posés ; le cas « aucun panneau » reste dit, en parenthèse.
     await waitFor(() => {
-      expect(screen.getByTestId('cal-doc-images')).toHaveTextContent('Rien à teinter : saisissez une ombre ou un obstacle avec sa hauteur, et posez les panneaux.')
+      expect(screen.getByTestId('cal-doc-images')).toHaveTextContent('Aucune ombre ni aucun obstacle n’est saisi : la carte de chaleur n’a rien à teinter. Dans l’étape « Toit », ajoutez-en un avec sa hauteur, puis joignez la carte. (Elle reste aussi vide tant qu’aucun panneau n’est posé.)')
     })
+    expect(screen.getByTestId('cal-doc-images')).not.toHaveTextContent('et posez les panneaux')
     expect(calepinageApi.calepinages.deposerImageDocument).not.toHaveBeenCalled()
   })
 
@@ -932,7 +959,7 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
     expect(await within(gauche).findByRole('heading', { name: 'Prêt à envoyer ?' })).toBeTruthy()
     expect(screen.getByTestId('cal-documents-synthese')).toHaveTextContent('9 contrôles sur 10 sont bons.')
     expect(within(gauche).getAllByRole('heading', { level: 3 }).map((h) => h.textContent))
-      .toEqual(['Toit', 'Panneaux — 3 bons', 'Électrique — 3 bons', 'Résultats — 2 bons']) // ACAL1725 : sans point ⇒ replié
+      .toEqual(['Toit', 'Panneaux — 2 bons', 'Électrique — 3 bons', 'Résultats — 3 bons']) // ACAL1725 : sans point ⇒ replié ; R81 : `ombrage_chiffre` se range sous Résultats
     expect(gauche).toHaveTextContent('1 point à régler')
     expect(within(screen.getByTestId('cal-pret-ligne-pentes_confirmees'))
       .getByRole('button', { name: 'Régler dans Toit' })).toBeTruthy()
@@ -982,6 +1009,49 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
       </MemoryRouter>,
     )
     await waitFor(() => expect(calepinageApi.calepinages.sorties.mock.calls.length).toBeGreaterThan(avant))
+  })
+
+  // ACAL942 — « Enregistrer le calepinage » : les cartes Schéma électrique et Rapport d'étude restaient sur l'inventaire
+  // d'avant la sauvegarde. Chaque enregistrement relit `documents/` ; la liste ne se vide ni pendant la relecture ni si elle échoue.
+  it('ACAL942 : un enregistrement relit `documents/` — la liste reste affichée pendant la relecture, puis la carte se met à jour', async () => {
+    servir()
+    const { rerender } = monter({ enregistreLe: '2026-11-23T11:18:00Z' })
+    await screen.findByTestId('cal-docs-liste')
+    expect(screen.getByTestId('cal-docs-pastille-schema')).toHaveTextContent('Il manque : Schéma unifilaire (chaînage électrique)')
+    const avant = calepinageApi.calepinages.documents.mock.calls.length
+    const apres = reponseContrat(APP, NOM, 'exemple')
+    apres.data.documents = apres.data.documents.map((d) => (d.code === 'plan_cablage' ? { ...d, disponible: true, manque: [] } : d))
+    let servirApres
+    calepinageApi.calepinages.documents.mockImplementation(() => new Promise((resolve) => { servirApres = () => resolve(apres) }))
+    rerender(
+      <MemoryRouter>
+        <EtapeDocuments calepinageId={1} enregistreLe="2026-11-23T12:40:00Z" actionDevis={<button type="button">Générer le devis</button>} />
+      </MemoryRouter>,
+    )
+    await waitFor(() => expect(calepinageApi.calepinages.documents.mock.calls.length).toBeGreaterThan(avant))
+    // Pendant la relecture : les cinq cartes sont toujours là, sans écran d'attente.
+    expect(screen.getAllByTestId('cal-docs-carte')).toHaveLength(5)
+    expect(screen.getByTestId('cal-docs-pastille-schema')).toBeTruthy()
+    servirApres()
+    await waitFor(() => expect(screen.getByTestId('cal-docs-pastille-schema')).toHaveTextContent('Prêt · PDF'))
+    expect(screen.getAllByTestId('cal-docs-carte')).toHaveLength(5)
+  })
+
+  it('ACAL942 : la relecture après un enregistrement échoue — la liste reste affichée, sans bandeau d’erreur qui la remplace', async () => {
+    servir()
+    const { rerender } = monter({ enregistreLe: '2026-11-23T11:18:00Z' })
+    await screen.findByTestId('cal-docs-liste')
+    const avant = calepinageApi.calepinages.documents.mock.calls.length
+    calepinageApi.calepinages.documents.mockRejectedValue(new Error('500'))
+    rerender(
+      <MemoryRouter>
+        <EtapeDocuments calepinageId={1} enregistreLe="2026-11-23T12:40:00Z" actionDevis={<button type="button">Générer le devis</button>} />
+      </MemoryRouter>,
+    )
+    await waitFor(() => expect(calepinageApi.calepinages.documents.mock.calls.length).toBeGreaterThan(avant))
+    await new Promise((resolve) => { setTimeout(resolve, 20) })
+    expect(screen.queryByTestId('cal-doc-erreur')).toBeNull()
+    expect(screen.getAllByTestId('cal-docs-carte')).toHaveLength(5)
   })
 
   it('ACAL1726 : la colonne d’aperçu montre le document choisi ; un clic sur une carte le change, la note bleue est dans la colonne', async () => {
@@ -1335,6 +1405,45 @@ describe('EtapeDocuments — la carte « Schéma électrique » livre le schéma
     expect(calepinageApi.calepinages.telechargerDocument.mock.calls[0][0]).toEqual(expect.stringContaining('plan'))
   })
 
+  it('R52 (ACAL1726) — la carte Schéma choisie montre la première page du VRAI schéma (les octets de « Télécharger »), jamais le seul modèle de page', async () => {
+    servirPieceCablagePrete()
+    calepinageApi.calepinages.sldPdf.mockResolvedValue({ data: new Blob(['%PDF']) })
+    const utilisateur = userEvent.setup()
+    monter()
+    await utilisateur.click(await screen.findByRole('button', { name: 'Schéma électrique' }))
+    const colonne = screen.getByTestId('cal-docs-colonne-apercu')
+    const feuille = await within(colonne).findByTestId('cal-docs-colonne-feuille-pdf')
+    expect(feuille.querySelector('img')).toHaveAttribute('src', 'data:image/png;base64,AAAA')
+    expect(within(colonne).getByTestId('cal-docs-colonne-legende')).toHaveTextContent('Aperçu de la première page')
+    expect(calepinageApi.calepinages.sldPdf).toHaveBeenCalledWith(1, OPTIONS_TELECHARGEMENT)
+    // la feuille suit les proportions de la vraie page (un PDF paysage n'est plus noyé dans un cadre portrait)
+    expect(feuille.className).toContain('cdoc-feuille-image')
+  })
+
+  it('R52 (ACAL1726) — schéma refusé à l’aperçu : le modèle de page reste, dit comme tel, jamais une feuille vide', async () => {
+    servirPieceCablagePrete()
+    calepinageApi.calepinages.sldPdf.mockRejectedValue(new Error('409'))
+    const utilisateur = userEvent.setup()
+    monter()
+    await utilisateur.click(await screen.findByRole('button', { name: 'Schéma électrique' }))
+    await waitFor(() => expect(calepinageApi.calepinages.sldPdf).toHaveBeenCalled())
+    const colonne = screen.getByTestId('cal-docs-colonne-apercu')
+    expect(within(colonne).getByTestId('cal-docs-colonne-legende')).toHaveTextContent('Modèle de page de ce document')
+    expect(within(colonne).queryByTestId('cal-docs-colonne-feuille-pdf')).toBeNull()
+  })
+
+  it('R52 (ACAL1726) — feuille à proportions réelles et cartes qui tiennent à la ligne de flottaison (structure de la feuille de style)', () => {
+    const css = readFileSync('src/styles/calepinage/55-etape-documents.css', 'utf8').split(String.fromCharCode(13)).join('')
+    const bloc = (sel) => {
+      const debut = css.lastIndexOf(`${sel} {`)
+      return debut < 0 ? '' : css.slice(debut, css.indexOf('}', debut))
+    }
+    expect(bloc('.cdoc-feuille-image')).toMatch(/aspect-ratio: auto/)
+    expect(bloc('.cdoc-feuille-image > img')).toMatch(/height: auto/)
+    // la carte ne dépasse pas sa vignette (89 px) + ses marges : 109 px, et non 124, pour que la cinquième tienne
+    expect(bloc('.cdoc-carte')).toMatch(/min-height: 109px/)
+  })
+
   it('« Aperçu » de la colonne ouvre l’onglet AVANT la réponse, y pose le PDF puis révoque l’URL ; un refus ferme l’onglet et est dit sous la carte', async () => {
     servirPieceCablagePrete()
     const onglet = { location: { href: '' }, close: vi.fn(), opener: 'x' }
@@ -1344,6 +1453,7 @@ describe('EtapeDocuments — la carte « Schéma électrique » livre le schéma
     const minuteurs = vi.spyOn(globalThis, 'setTimeout')
     let rendre
     calepinageApi.calepinages.sldPdf
+      .mockResolvedValueOnce({ data: new Blob(['%PDF']) }) // R52 — la première page de l'aperçu de la colonne (choisir la carte la lit)
       .mockImplementationOnce(() => new Promise((resoudre) => { rendre = () => resoudre({ data: new Blob(['%PDF']) }) }))
       .mockRejectedValueOnce({ response: { status: 409, data: { onduleur: 'Le schéma unifilaire n’est pas exportable.' } } })
     const utilisateur = userEvent.setup()
@@ -1384,5 +1494,39 @@ describe('cartesGuide — la carte DXF ne promet pas une chaîne absente (ACAL17
     const { description } = carteDxf([{ code: 'plan_cablage', disponible: false }])
     expect(description.includes('chaîne')).toBe(false)
     expect(description.includes('avec son pan')).toBe(true)
+  })
+})
+
+describe('cartesGuide — la carte Schéma ne promet pas une section absente du PDF (ACAL1723, R52)', () => {
+  const carteSchema = (documents) => cartesGuide(documents, []).find((c) => c.cle === 'schema')
+
+  it('prête ou non, la carte ne promet jamais « la section de chaque câble » : aucune clé servie ne dit que le PDF la porte', () => {
+    const prete = carteSchema([{ code: 'plan_cablage', disponible: true }]).description
+    const manque = carteSchema([{ code: 'plan_cablage', disponible: false }]).description
+    for (const description of [prete, manque]) {
+      expect(description.includes('section')).toBe(false)
+      expect(description.includes('câble')).toBe(false)
+      expect(description.endsWith('PDF.')).toBe(true)
+    }
+    expect(prete.startsWith('Des panneaux au compteur')).toBe(true)
+  })
+})
+
+/* Reprise de 9609fe480 — `useResource` garde la dernière lecture quand ses paramètres changent : passer du calepinage A
+   (lu) au calepinage B dont la lecture échoue laissait les cartes de A à l'écran (`error && !data` faux, `data` = A). Un
+   autre calepinage est un autre panneau : rien de A ne survit au changement d'identifiant. */
+describe('PanneauDocuments — changer de calepinage (reprise 9609fe480)', () => {
+  it('A lu, puis B dont la lecture échoue : l’erreur de B, aucune carte de A', async () => {
+    calepinageApi.calepinages.documents.mockImplementation((id) => (String(id) === '1'
+      ? Promise.resolve(reponseContrat(APP, NOM, 'exemple'))
+      : Promise.reject(new Error('lecture refusée'))))
+    const { rerender } = render(<MemoryRouter><PanneauDocuments calepinageId={1} /></MemoryRouter>)
+    await screen.findByTestId('cal-doc-sortie-rapport_etude')
+    rerender(<MemoryRouter><PanneauDocuments calepinageId={7} /></MemoryRouter>)
+    expect(await screen.findByTestId('cal-doc-erreur')).toBeTruthy()
+    expect(calepinageApi.calepinages.documents).toHaveBeenCalledWith(7, expect.anything())
+    expect(screen.queryByTestId('cal-doc-panneau')).toBeNull()
+    expect(document.querySelectorAll('[data-testid^="cal-doc-sortie-"]')).toHaveLength(0)
+    expect(screen.queryByTestId('cal-doc-empreinte')).toBeNull()
   })
 })

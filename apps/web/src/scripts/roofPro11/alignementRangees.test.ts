@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // ACAL584 — alignement des rangées par post-traitement du pavage (fonction pure, sans DOM).
 import { describe, expect, it } from 'vitest';
-import { alignerRangees, monterAlignementRangees } from './alignementRangees';
+import { alignerRangees, monterAlignementRangees, MOTIF_ORIGINE_INCONNUE } from './alignementRangees';
 import { type FreeGeom } from '../../lib/freeLayout';
 import { createLayoutEditor } from './layoutEditor';
 import { carteEditeurFactice, depsEditeur } from './harnaisAtelier';
@@ -85,7 +85,7 @@ describe('ACAL1521 — Ctrl+Z après « Droite » et lecture du mode à la réou
     });
     const select = document.getElementById('rp9-alignement-select') as HTMLSelectElement;
     const choisir = (v: string) => { select.value = v; select.dispatchEvent(new Event('change')); };
-    return { editor, select, choisir };
+    return { editor, select, choisir, ctx };
   }
   const cxs = (e: { freePanels: () => { cx: number }[] }) => e.freePanels().map((p) => Math.round(p.cx * 1000));
 
@@ -116,6 +116,120 @@ describe('ACAL1521 — Ctrl+Z après « Droite » et lecture du mode à la réou
     rouvert.hydrateLayout(centree, undefined, 'free');
     expect(liste.value).toBe('centre');
     expect(select).toBeTruthy();
+  });
+
+  // D7 (R68) — « Gauche » ne faisait rien et annonçait « Rangées alignées … Ctrl+Z restaure ».
+  it('D7 — Centre puis Gauche : le pavage d’origine revient, Ctrl+Z ramène le centré ; Droite ↔ Justifié ↔ Gauche réversibles', () => {
+    const { editor, select, choisir } = monter([{ cx: 0, cy: 0 }, { cx: -2, cy: 0 }, { cx: -4, cy: 0 }]);
+    const origine = cxs(editor);
+    choisir('centre');
+    const centre = cxs(editor);
+    expect(centre).not.toEqual(origine);
+    choisir('gauche');
+    expect(cxs(editor)).toEqual(origine);
+    expect(document.getElementById('rp9-alignement-note')!.textContent).toBe('Pavage d’origine reposé — 3 modules, compte inchangé. Ctrl+Z restaure l’alignement précédent.');
+    expect(editor.undo()).toBe(true);
+    expect(cxs(editor)).toEqual(centre);
+    expect(select.value).toBe('centre');
+    choisir('droite');
+    choisir('justifie');
+    expect(cxs(editor)).not.toEqual(origine);
+    choisir('gauche');
+    expect(cxs(editor)).toEqual(origine);
+  });
+
+  // D8 (R68 j7) — pose rouverte déjà centrée : « Centre » la bougeait de quelques micromètres et
+  // poussait un pas d'historique ; Ctrl+Z disait « Action annulée » sans effet visible.
+  it('D8 — Centre sur une pose déjà centrée : aucun pas d’historique, Ctrl+Z défait le vrai geste d’avant', () => {
+    const { editor, choisir } = monter([{ cx: 0, cy: 0 }, { cx: -2, cy: 0 }, { cx: -4, cy: 0 }]);
+    const origine = cxs(editor);
+    choisir('centre');
+    const centre = cxs(editor);
+    choisir('centre'); // même choix redit (rouverte, la liste dit déjà « Centre »)
+    expect(cxs(editor)).toEqual(centre);
+    expect(document.getElementById('rp9-alignement-note')!.textContent).toBe('Rangées déjà alignées (Centre) : rien n’a bougé.');
+    expect(editor.undo()).toBe(true);
+    expect(cxs(editor)).toEqual(origine);
+    expect(editor.undo()).toBe(false);
+  });
+
+  // D9 (R68 j7) — après un alignement, la note de la disposition disait « Placement libre du dossier
+  // rechargé — N panneaux reposés à l'identique » : le geste de l'utilisateur n'était pas nommé.
+  it('D9 — après Centre, la note de la disposition dit l’alignement ; venu de la grille, elle dit le passage en placement libre', () => {
+    const { ctx, choisir } = monter([{ cx: 0, cy: 0 }, { cx: -2, cy: 0 }, { cx: -4, cy: 0 }]);
+    const noteDispo = () => document.getElementById('rp9-layout-note')!.textContent;
+    choisir('centre');
+    expect(noteDispo()).toBe('Rangées alignées (Centre) — 3 modules, compte inchangé. Ctrl+Z restaure.');
+    ctx.freeMode = false; // pose en grille : l'alignement la fait passer en placement libre
+    choisir('droite');
+    expect(noteDispo()).toBe('Rangées alignées (Droite) — 3 modules, compte inchangé. Ctrl+Z restaure. La pose passe en placement libre.');
+    expect(noteDispo()).not.toContain('dossier rechargé');
+  });
+
+  it('D7 — Gauche après un module déplacé à la main : rien ne bouge, la note le dit', () => {
+    const { editor, select, choisir } = monter([{ cx: 0, cy: 0 }, { cx: -2, cy: 0 }]);
+    choisir('centre');
+    const centre = editor.freePanels().map((p) => ({ cx: p.cx, cy: p.cy }));
+    editor.hydrateLayout([{ ...centre[0], cy: 1.5 }, centre[1]], undefined, 'free'); // geste à la main
+    const avant = cxs(editor);
+    select.value = 'gauche';
+    select.dispatchEvent(new Event('change'));
+    expect(cxs(editor)).toEqual(avant);
+    expect(document.getElementById('rp9-alignement-note')!.textContent).toBe(
+      'Le pavage d’origine n’est plus repris : des modules ont été posés ou déplacés depuis l’alignement. Rien n’a bougé ; Ctrl+Z revient en arrière geste par geste.',
+    );
+  });
+
+  // Reprise R68 (b60a00672) — le pavage d'origine relevé sur un pan suivait l'utilisateur sur le pan
+  // suivant : ouvrir un pan n'émet aucune relecture de pose (branche « grille » de l'éditeur).
+  const ouvrirPan = (ctx: Ctx, id: string, panneaux: { cx: number; cy: number }[]) => {
+    (ctx as unknown as { activeAreaId: string }).activeAreaId = id;
+    ctx.freeState = { panels: panneaux.map((p) => ({ ...p })) } as Ctx['freeState']; // aucun événement émis
+  };
+  const noteAlignement = () => document.getElementById('rp9-alignement-note')!.textContent;
+
+  it('Centre sur le pan A, puis Gauche sur le pan B (rien n’y a bougé) : aucun faux motif ; revenu sur A, Gauche repose le pavage de A', () => {
+    const { editor, ctx, choisir } = monter([{ cx: 0, cy: 0 }, { cx: -2, cy: 0 }, { cx: -4, cy: 0 }]);
+    ouvrirPan(ctx, 'A', editor.freePanels());
+    const origineA = cxs(editor);
+    choisir('centre');
+    const centreA = editor.freePanels();
+    ouvrirPan(ctx, 'B', [{ cx: 3, cy: 0 }, { cx: 5, cy: 0 }]);
+    const poseB = cxs(editor);
+    choisir('gauche');
+    expect(cxs(editor)).toEqual(poseB);
+    expect(noteAlignement()).toBe('Gauche : c’est déjà le pavage d’origine — rien n’a bougé.');
+    expect(noteAlignement()).not.toContain('déplacés depuis l’alignement');
+    ouvrirPan(ctx, 'A', centreA);
+    choisir('gauche');
+    expect(cxs(editor)).toEqual(origineA);
+    expect(noteAlignement()).toBe('Pavage d’origine reposé — 3 modules, compte inchangé. Ctrl+Z restaure l’alignement précédent.');
+  });
+
+  it('le pavage d’origine du pan A n’est jamais reposé sur le pan B, même au même nombre de modules', () => {
+    const { editor, ctx, choisir } = monter([{ cx: 0, cy: 0 }, { cx: -2, cy: 0 }, { cx: -4, cy: 0 }]);
+    ouvrirPan(ctx, 'A', editor.freePanels());
+    choisir('centre');
+    const centreA = editor.freePanels();
+    ouvrirPan(ctx, 'B', centreA); // pan B déjà centré à son ouverture, même géométrie de pose
+    const poseB = cxs(editor);
+    choisir('gauche');
+    expect(cxs(editor)).toEqual(poseB);
+    expect(noteAlignement()).toBe(MOTIF_ORIGINE_INCONNUE);
+  });
+
+  it('la liste redit le mode du pan ouvert quand on y revient (focus), sans garder celui du pan précédent', () => {
+    const { editor, ctx, select, choisir } = monter([{ cx: 0, cy: 0 }, { cx: -2, cy: 0 }, { cx: -4, cy: 0 }]);
+    ouvrirPan(ctx, 'A', editor.freePanels());
+    choisir('centre');
+    const centreA = editor.freePanels();
+    ouvrirPan(ctx, 'B', [{ cx: 3, cy: 0 }, { cx: 5, cy: 0 }]);
+    select.dispatchEvent(new Event('focus'));
+    expect(select.value).toBe('gauche');
+    expect(noteAlignement()).toBe('');
+    ouvrirPan(ctx, 'A', centreA);
+    select.dispatchEvent(new Event('focus'));
+    expect(select.value).toBe('centre');
   });
 });
 

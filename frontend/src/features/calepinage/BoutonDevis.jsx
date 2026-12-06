@@ -2,6 +2,8 @@ import { useContext, useEffect, useRef, useState, useSyncExternalStore } from 'r
 import { ReactReduxContext } from 'react-redux'
 import { Link, useNavigate } from 'react-router-dom'
 import CarteDevisCree from './CarteDevisCree'
+import { lienEtape, lienManque } from './production/lienManque'
+import { domaineDuMotif } from './electrique/VerdictElectrique.helpers'
 import ApercuMaterielDevis from './commun/ApercuMaterielDevis'
 import { Icone } from './atelier/coque/primitives'
 import { libelleEtat } from './electrique/etatVerdict'
@@ -12,7 +14,7 @@ import { toastWarning } from '../../lib/toast'
 import { avecPasseOutre, estRefusFranchissable } from '../../lib/passeOutre'
 import { reviserEtOuvrir } from '../ventes/reviserDevis'
 import {
-  LIBELLE_CHAMP, MESSAGE_DEROGATION_RESERVEE, MESSAGE_MOTIF_OBLIGATOIRE,
+  libelleChamp, MESSAGE_DEROGATION_RESERVEE, MESSAGE_MOTIF_OBLIGATOIRE,
   bloquageElectrique, refusServeur, texteBloquant,
 } from './refusDevis'
 import usePeutGenererDevis from './usePeutGenererDevis'
@@ -20,6 +22,20 @@ import {
   abonnerIssuesDevis, afficherCadreTaille, annoncerDevisGenere, cleIssueDevis, epoqueIssuesDevis, lireIssueDevis,
   poserIssueDevis,
 } from './atelier/contexteAtelier'
+
+/* R52 reprise — « Régler » d'un bloquant du refus ouvre l'onglet où il se RÈGLE, lu dans la table des domaines du
+   verdict (`VerdictElectrique.helpers.js::DOMAINES`) : un contrôle de chaînes (`CH_*`, affectation imposée refusée)
+   se règle dans « Affectation des chaînes » (étape Panneaux). Les autres domaines nomment l'onglet où le contrôle se
+   LIT, pas toujours celui où il se règle (la terre se lit au cheminement, sa justification se coche aux décisions) :
+   ils gardent l'étape Électrique, dont le verdict range chaque motif et mène à son onglet. */
+const DOMAINES_REGLES_A_LEUR_ONGLET = ['chaines']
+
+function destinationRegler(calepinageId, code) {
+  const domaine = domaineDuMotif(code)
+  return DOMAINES_REGLES_A_LEUR_ONGLET.includes(domaine.cle)
+    ? { to: lienManque(calepinageId, { onglet: domaine.onglet }) }
+    : { to: lienEtape(calepinageId, 'electrique'), state: { etapeChoisie: true } }
+}
 
 /* ============================================================================
    CAL38 — LA SORTIE VERS LE DEVIS d'un calepinage, et elle n'existait nulle
@@ -71,10 +87,13 @@ function manquantesElectriques(data) {
 /* ACAL935 — le titre du cadre : les mots de `etatVerdict.js`, seule source. */
 function titreEtatElectrique(data, manquantes) {
   const electrique = data?.electrique
-  const lu = electrique?.etat
-    ? libelleEtat(electrique.etat, electrique.points)
-    : libelleEtat('a_completer', manquantes.length)
-  return lu?.libelle ?? null
+  if (electrique?.etat) {
+    // R42 — seul « À compléter » se dit au cadre d'un devis créé (« Prêt » : rien à dire ; « Bloquant » : le serveur
+    // refuse avant la création). Le titre se lit AUSSI quand la liste des manquantes est vide (`points` > 0).
+    return electrique.etat === 'a_completer'
+      ? libelleEtat('a_completer', electrique.points)?.libelle ?? null : null
+  }
+  return manquantes.length > 0 ? libelleEtat('a_completer', manquantes.length)?.libelle ?? null : null
 }
 
 /* ACAL95 — CE QUE LA GÉNÉRATION ET LA RESYNCHRO N'ONT PAS PU FAIRE se lit à
@@ -273,6 +292,13 @@ function BoutonDevisCalepinage({
   const utilisateurId = useUtilisateurConnecteId()
   const [bloquage, setBloquage] = useIssueRetenue(calepinageId, 'bloquage', utilisateurId)
   const [motif, setMotif] = useState('')
+  // R52 (ACAL867) — le refus électrique paraît SOUS le bouton, parfois sous le pli d'une colonne qui défile : dès qu'il
+  // paraît, il est amené dans la vue (l'utilisatrice ne croit plus que rien ne s'est passé).
+  const cadreBloquants = useRef(null)
+  const refusElectriqueAffiche = Boolean(bloquage?.bloquants)
+  useEffect(() => {
+    if (refusElectriqueAffiche) cadreBloquants.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [refusElectriqueAffiche])
   const [motifErreur, setMotifErreur] = useIssueRetenue(calepinageId, 'motifErreur', utilisateurId)
   const [refus, setRefus] = useIssueRetenue(calepinageId, 'refus', utilisateurId)
   const [conflit, setConflit] = useIssueRetenue(calepinageId, 'conflit', utilisateurId)
@@ -763,8 +789,8 @@ function BoutonDevisCalepinage({
           serveur, mot pour mot. */}
       {refus && (
         <div className="border border-alert-300/40 p-3" data-testid="cal-devis-refus">
-          <p className="text-xs font-semibold uppercase tracking-wide text-destructive">
-            {LIBELLE_CHAMP[refus.champ] || refus.champ}
+          <p className="text-xs font-semibold text-destructive">
+            {libelleChamp(refus.champ)}
           </p>
           <p className="mt-1 text-sm text-destructive" role="alert">{refus.message}</p>
         </div>
@@ -773,15 +799,20 @@ function BoutonDevisCalepinage({
       {/* ACAL171 — refus ÉLECTRIQUE : les bloquants du serveur, mot pour mot ;
           la dérogation n'est offerte qu'à un approbateur. */}
       {bloquage?.bloquants && (
-        <div className="border border-alert-300/40 p-3" data-testid="cal-devis-bloquants">
+        <div ref={cadreBloquants} role="alert" className="border border-alert-300/40 p-3" data-testid="cal-devis-bloquants">
           {bloquage.detail && (
-            <p className="text-sm text-destructive" role="alert">{bloquage.detail}</p>
+            <p className="text-sm text-destructive">{bloquage.detail}</p>
           )}
           <ul className="mt-1 space-y-1 text-sm text-destructive">
             {bloquage.bloquants.map((b, i) => (
               <li key={`${b?.code ?? 'b'}-${i}`} data-testid="cal-devis-bloquant">
                 {texteBloquant(b)}
                 {b?.detail && <span className="block text-xs text-muted-foreground">{texteBloquant(b.detail)}</span>}
+                {/* R52 (ACAL867) — le contrôle rouge se règle d'ici : « Régler » ouvre l'endroit du réglage. */}
+                <Link {...destinationRegler(calepinageId, b?.code)} data-testid="cal-devis-regler"
+                  className="inline-flex min-h-11 items-center text-sm font-semibold text-primary-text underline">
+                  Régler
+                </Link>
               </li>
             ))}
           </ul>
@@ -843,6 +874,7 @@ function BoutonDevisCalepinage({
           reference={retour.reference}
           onRevenir={() => setRetour(null)}
           alertes={retour.alertes ?? []}
+          etat={retour.etatTitre ?? null}
           aDetails={retour.messages.length > 0 || retour.manquantes?.length > 0}
         >
           <div data-testid="cal-devis-avertissements">
@@ -871,6 +903,11 @@ function BoutonDevisCalepinage({
           )}
           {retour.lignes && (
             <p className="text-sm text-foreground" role="status">{retour.lignes}</p>
+          )}
+          {retour.etatTitre && !(retour.manquantes?.length > 0) && (
+            <p className="text-sm font-semibold text-foreground" role="status" data-testid="cal-devis-etat">
+              {retour.etatTitre}
+            </p>
           )}
           {retour.manquantes?.length > 0 && (
             <div data-testid="cal-devis-indetermine">

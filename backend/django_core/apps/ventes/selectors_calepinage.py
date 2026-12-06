@@ -699,7 +699,8 @@ def refus_kwh_declare_du_devis(devis):
     return {'detail': MESSAGE_KWH_INCOHERENT, 'code': CODE_KWH_INCOHERENT}
 
 
-def compatibilite_du_materiel(panneau_id, onduleur_id, company, batterie_id=None):
+def compatibilite_du_materiel(panneau_id, onduleur_id, company, batterie_id=None,
+                              devis_id=None):
     """ACAL901 — la compatibilité du matériel DÉSIGNÉ au calepinage, RELAYÉE
     telle quelle de ``compatibilites.verdict_panneau_onduleur`` /
     ``verdict_batterie_onduleur`` (aucun recalcul, aucune correspondance).
@@ -707,11 +708,18 @@ def compatibilite_du_materiel(panneau_id, onduleur_id, company, batterie_id=None
     Produits lus bornés société (``get_produit_scoped``) : un id inconnu ou
     d'une autre société ⇒ ``inconnu`` nommé. Rend ``{panneau_onduleur:
     {statut, raisons}, batterie_onduleur: {statut, raisons} | None}`` ; aucun
-    verdict optimiseur n'existe dans ventes, il n'est pas servi."""
+    verdict optimiseur n'existe dans ventes, il n'est pas servi.
+
+    Critique lot22 (F2) — ``devis_id`` donné : la sortie porte EN PLUS
+    ``refus_au_devis``, la raison que la génération du devis opposera à ce
+    couple (``composition._refuser_couple_panneau_onduleur_impossible`` : même
+    ``verdict_panneau_onduleur``, au même froid ``froid_du_lead``), ou
+    ``None`` si elle le laisse passer. Sans ``devis_id``, sortie inchangée."""
     from apps.stock.selectors import get_produit_scoped
 
     from .compatibilites import (
-        STATUT_INCONNU, verdict_batterie_onduleur, verdict_panneau_onduleur)
+        STATUT_INCOMPATIBLE, STATUT_INCONNU, froid_du_lead,
+        verdict_batterie_onduleur, verdict_panneau_onduleur)
 
     def produit(identifiant):
         if identifiant in (None, '') or company is None:
@@ -740,6 +748,21 @@ def compatibilite_du_materiel(panneau_id, onduleur_id, company, batterie_id=None
             relayer(verdict_batterie_onduleur(batterie, onduleur))
             if batterie is not None and onduleur is not None
             else introuvable(('batterie', batterie), ('onduleur', onduleur)))
+    if devis_id not in (None, ''):
+        sortie['refus_au_devis'] = None
+        if panneau is not None and onduleur is not None and company is not None:
+            from .models import Devis
+
+            devis = Devis.objects.filter(company=company, pk=devis_id).first()
+            if devis is not None:
+                verdict = verdict_panneau_onduleur(
+                    panneau, onduleur,
+                    froid=froid_du_lead(getattr(devis, 'lead', None), devis))
+                if verdict.get('statut') == STATUT_INCOMPATIBLE:
+                    raisons = verdict.get('raisons') or []
+                    sortie['refus_au_devis'] = (
+                        raisons[0] if raisons else
+                        'le couple sort des bornes de la fiche constructeur')
     return sortie
 
 

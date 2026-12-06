@@ -507,6 +507,15 @@ class VieillissementTest(unittest.TestCase):
         self.assertIsNone(resultat['eol_pct_fiche'])
         self.assertNotIn('80', json.dumps(resultat))
 
+    def test_les_motifs_affiches_ne_portent_pas_le_jargon_omis(self):
+        # Règle du fondateur (06/12/2026) : l'écran dit ce qui n'est pas
+        # calculé, jamais « est OMISE ».
+        for resultat in (vieillissement_batterie(300.0, None, 70.0),
+                         vieillissement_batterie(None, 6000, 70.0)):
+            self.assertTrue(resultat['motif_absence'])
+            self.assertNotRegex(resultat['motif_absence'], r'(?i)\bomise?s?\b')
+            self.assertIn('année par année', resultat['motif_absence'])
+
     def test_sans_cycles_annuels_omis_en_nommant_le_champ(self):
         resultat = vieillissement_batterie(None, 6000, 70.0)
         self.assertEqual(resultat['annees'], [])
@@ -632,14 +641,15 @@ class ChaineDeSimulationTest(SimpleTestCase):
             strategie='plafond_injection',
             contexte_en_plus={'raccordement': {'plafond_injection_kw': 1.0}})
         self.assertIsNone(resultat['total'])
-        self.assertIn('raccordement.plafond_injection_justification',
-                      resultat['motif_absence'])
+        self.assertIn('Justification du plafond', resultat['motif_absence'])
+        self.assertNotIn('plafond_injection_justification', resultat['motif_absence'])
         self.assertNotIn('batterie_soc_pct', suite['points'][0])
 
     def test_sans_grille_societe_le_bloc_nomme_le_reglage(self):
         _suite, resultat = self._bloc(strategie='heures_tarif')
         self.assertIsNone(resultat['total'])
-        self.assertIn('« parametres.tou_heures »', resultat['motif_absence'])
+        self.assertIn('Tranche de chaque heure', resultat['motif_absence'])
+        self.assertNotIn('Champ manquant', resultat['motif_absence'])
 
     def test_la_grille_societe_pilote_la_batterie(self):
         from apps.calepinage.services.etapes import batterie as bloc

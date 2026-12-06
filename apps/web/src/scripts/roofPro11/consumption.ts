@@ -42,6 +42,7 @@ import { annualSavingsMad, billToAnnualKwh, neededPanelsForTarget, tariffForCity
 import { fmtSavings } from '../../lib/productionWindow';
 import { fmt as fmtInt, esc } from './dom';
 import { type Ctx } from './context';
+import { poseTenue } from './panExistant'; // R56 n° 3 — une pose éditée dans la session est elle aussi « déjà faite »
 import { productionDeLaPage } from './prodWindow'; // revue 18 — la production de la fenêtre, dérate compris
 import { appliquerHydratationAuCtx, type HydratationAtelier } from './hydratation'; // ACAL311
 import { deserializeConsumptionFromLayout, lireCouchesDocument } from './prefill'; // ACAL311
@@ -158,6 +159,8 @@ export interface Consumption {
   productionHourly: () => HourlyCurve;
   rebuildConsCurve: () => void;
   applyConsumptionToSizing: () => void;
+  /** R56 n° 3 — voir `garderLaPose` : le champ facture ne retaille jamais une pose déjà faite. */
+  garderLaPose: () => boolean;
   renderConsGraph: () => void;
   renderConsInputs: () => void;
   renderConsumption: () => void;
@@ -355,7 +358,8 @@ export function createConsumption(ctx: Ctx, dom: ConsumptionDom, deps: Consumpti
     if (inConsSizing) return;
     // Cible IMPOSÉE par un tiers (devis vendu / verrou manuel) et jamais par nous : on ne la
     // touche pas — c'est elle qui pilote le calepinage, jamais la facture ni les appareils.
-    if (!ctx.neededAuto && !consOwnsLock) return;
+    const poseGardee = poseGardeeIci(); // reprise lot 22 — la garde du pan ACTIF, jamais celle d'un autre pan
+    if (!ctx.neededAuto && !consOwnsLock && !poseGardee) return;
     // W83 — RÉVERSIBLE (correctif du cliquet à sens unique, tunnel public SANS devis).
     // L'ancienne garde `if (!ctx.neededAuto) return` rendait le besoin IRRÉVERSIBLE : le
     // premier appareil « en plus » latchait `neededAuto = false`, et le besoin n'était plus
@@ -375,14 +379,91 @@ export function createConsumption(ctx: Ctx, dom: ConsumptionDom, deps: Consumpti
     // Besoin DICTÉ PAR LA CONSO (socle facture + Σ « en plus » composés dans consCurve).
     const consNeeded = annualCons > 0 ? clampNeeded(neededPanelsForTarget(annualCons, ctx.centroidLat)) : 0;
     const target = Math.max(billNeeded, consNeeded);
-    if (target <= 0 || target === ctx.neededPanels) return;
+    if (target <= 0 || target === ctx.neededPanels || (poseGardee && !consOwnsLock && target === ctx.prodPanels)) { proposerPose(null); return; }
+    // R56 n° 3 — une pose DÉJÀ FAITE (enregistrée au document) n'est jamais remplacée en silence :
+    // `neededAuto` ne dit que « aucune cible tapée », pas « la pose n'a pas été faite ». On
+    // PROPOSE (« … — Ajuster la pose ») ; rien ne change et aucun brouillon ne part avant le clic.
+    if (!consOwnsLock && poseDejaFaite()) { proposerPose(target); return; }
+    proposerPose(null);
+    appliquerBesoin(target);
+  }
+
+  /** Pose le besoin dicté par la consommation (figé : liveResolveFlat ne le réécrit pas ; la
+   *  réversibilité vient du recalcul à chaque rendu) et re-résout l'optimiseur (chemin existant). */
+  function appliquerBesoin(target: number) {
     inConsSizing = true;
     ctx.neededPanels = target;
-    ctx.neededAuto = false; // figé pour que liveResolveFlat ne réécrive pas notre max ;
-    //                         la réversibilité vient du recalcul ci-dessus à chaque rendu.
+    ctx.neededAuto = false;
     consOwnsLock = true; // CE module possède désormais le latch — recalculs futurs autorisés.
-    renderActive(); // re-résout l'optimiseur avec le nouveau besoin (chemin existant)
+    renderActive();
     inConsSizing = false;
+  }
+
+  /** R56 n° 3 — le document porte DÉJÀ la pose du pan actif (géométrie enregistrée) ou la personne l'a posée / déplacée
+   *  dans la session : ce n'est plus la pose que l'atelier a proposée seul, c'est la sienne. */
+  function poseDejaFaite(): boolean {
+    if (poseTenue(ctx)) return true; // posée / déplacée / remplie dans cette session (atelier ERP)
+    const compte = (g: { count?: unknown; panels?: unknown } | null | undefined): boolean =>
+      (typeof g?.count === 'number' && g.count > 0) || (Array.isArray(g?.panels) && g.panels.length > 0);
+    // Pas `areas[].geometrieEnregistree` : `capturerGeometrieActive` la pose aussi en QUITTANT un pan dont la pose
+    // n'était que proposée par l'atelier ; seule la pose du DOCUMENT relu est une pose enregistrée par la personne.
+    const zones = ctx.documentRelu?.zones;
+    if (!Array.isArray(zones)) return false;
+    const zone = zones.find((z) => (z as { id?: unknown } | null)?.id === ctx.activeAreaId) as { geometry?: { count?: unknown; panels?: unknown } } | undefined;
+    return compte(zone?.geometry);
+  }
+
+  /** R56 n° 3 — la proposition « Vos factures correspondent à environ N panneaux ; votre pose de M est conservée » + « Ajuster la pose »,
+   *  en tête du panneau ; `null` la retire. Le clic est le seul geste qui change la pose. */
+  /** Nombre de mois SAISIS (`source: 'facture'`) de la dernière proposition servie ; 0 hors grille de factures. */
+  let moisSaisis = 0;
+  let proposePose: number | null = null;
+  let proposePoseEl: HTMLElement | null = null;
+  /** Les factures saisies proposent sans retailler : posé par `garderLaPose()`, lu par `applyConsumptionToSizing`.
+   *  Reprise lot 22 — PAR PAN, jamais pour la séance : les pans dont la pose a été gardée ; la garde ne vaut que sur
+   *  le pan actif et tant que sa pose est faite. Sur un autre pan (sans pose), une cible tapée ou vendue reste protégée. */
+  const pansPoseGardee = new Set<string>();
+  const poseGardeeIci = (): boolean => pansPoseGardee.has(String(ctx.activeAreaId)) && poseDejaFaite();
+  /** Le champ facture (hôte) et la grille des mois n'ont qu'UN chemin : si la pose est déjà faite (et que CE module n'a pas
+   *  repris la main par « Ajuster la pose »), le besoin est FIGÉ à la pose en cours et la facture ne fait que proposer.
+   *  Renvoie vrai quand la pose est gardée ; faux : la facture dimensionne comme avant (première visite, W83). */
+  function garderLaPose(): boolean {
+    if (consOwnsLock || !poseDejaFaite()) return false;
+    pansPoseGardee.add(String(ctx.activeAreaId));
+    ctx.neededAuto = false;
+    return true;
+  }
+  function proposerPose(n: number | null) {
+    proposePose = n;
+    if (!proposePoseEl) {
+      if (n == null || !dom.consPanelEl) return;
+      proposePoseEl = document.createElement('p');
+      proposePoseEl.setAttribute('data-cons-pose-proposee', '');
+      proposePoseEl.setAttribute('role', 'status');
+      proposePoseEl.className = 'text-xs';
+      proposePoseEl.innerHTML = '<span data-cons-pose-texte></span> <button type="button" data-cons-pose-appliquer class="btn-ghost text-xs" style="min-height:44px">Ajuster la pose</button>';
+      proposePoseEl.querySelector('[data-cons-pose-appliquer]')?.addEventListener('click', () => {
+        const cible = proposePose;
+        if (cible == null || inConsSizing) return;
+        proposerPose(null);
+        appliquerBesoin(cible);
+      });
+      dom.consPanelEl.prepend(proposePoseEl);
+    }
+    proposePoseEl.hidden = n == null;
+    const texte = proposePoseEl.querySelector('[data-cons-pose-texte]');
+    const bouton = proposePoseEl.querySelector('[data-cons-pose-appliquer]');
+    if (texte && n != null) {
+      // Le nombre réellement POSÉ (`prodPanels`, celui de la fenêtre de production et de l'en-tête), jamais la cible
+      // `neededPanels` : sur un toit qui limite la pose, les deux diffèrent. Inconnu : la phrase ne cite aucun nombre.
+      const posee = ctx.prodPanels > 0 ? ctx.prodPanels : 0;
+      const votrePose = posee > 0 ? `votre pose de ${posee} ${posee > 1 ? 'panneaux' : 'panneau'}` : 'votre pose';
+      const mois = moisSaisis > 0 && moisSaisis < 12
+        ? ` Cette estimation repose sur ${moisSaisis} mois saisi${moisSaisis > 1 ? 's' : ''} : les autres mois sont estimés.`
+        : '';
+      texte.textContent = `Vos factures correspondent à environ ${n} ${n > 1 ? 'panneaux' : 'panneau'} ; ${votrePose} est conservée.${mois}`;
+    }
+    if (bouton && n != null) bouton.textContent = `Ajuster la pose à ${n} ${n > 1 ? 'panneaux' : 'panneau'}`;
   }
 
   /** Rendu du graphe de conso (barres glissables) + superposition production (or pâle). */
@@ -680,7 +761,12 @@ export function createConsumption(ctx: Ctx, dom: ConsumptionDom, deps: Consumpti
   /** Applique une proposition servie : UNE écriture du ctx, celle de l'hydratation. */
   function appliquerProposition(rep: PropositionConsommation): boolean {
     const h = hydratationDeProposition(rep);
-    if (avisEl) avisEl.textContent = Array.isArray(rep?.avertissements) ? rep.avertissements.join(' ') : '';
+    // R56 n° 3 — l'année n'est pas mesurée : elle est estimée à partir des mois SAISIS (`source: 'facture'`
+    // dans `mois[]`, servi). Le nombre est celui du serveur ; sans `mois[]`, aucune phrase.
+    const nSaisis = Array.isArray(rep?.mois) ? rep.mois.filter((m) => m.source === 'facture').length : 0;
+    moisSaisis = nSaisis;
+    const phraseMois = nSaisis > 0 && nSaisis < 12 ? `Année estimée à partir de ${nSaisis} mois saisi${nSaisis > 1 ? 's' : ''}.` : '';
+    if (avisEl) avisEl.textContent = [phraseMois, ...(Array.isArray(rep?.avertissements) ? rep.avertissements : [])].filter(Boolean).join(' ');
     if (!h) return false;
     appliquerHydratationAuCtx(ctx, h);
     // La courbe servie se lit comme une courbe RELUE : aucun geste depuis, jamais recomposée.
@@ -1056,6 +1142,7 @@ export function createConsumption(ctx: Ctx, dom: ConsumptionDom, deps: Consumpti
     productionHourly,
     rebuildConsCurve,
     applyConsumptionToSizing,
+    garderLaPose,
     renderConsGraph,
     renderConsInputs,
     renderConsumption,

@@ -256,12 +256,45 @@ class RefusNommeLeChampTest(SimpleTestCase):
         valider_document(document_avec_modules())
 
     def test_un_module_inconnu_du_catalogue_nomme_le_champ(self):
+        """Lot 22 (reprise 7ebc45ff7) — le refus dit le MÊME constat que le
+        générateur et les synchronisations (``ventes/domain/geometrie.py::
+        constat_module_du_pan_introuvable``, lu via ``pans_du_document``),
+        puis la suite propre à l'import ; jamais l'identifiant interne du
+        modèle, le chemin du champ ni le nom de la liste du document (le
+        chemin reste porté par ``champ``, pour l'écran)."""
         document = document_avec_modules()
+        document['zones'][0]['label'] = 'Toit sud'
         document['zones'][0]['geometry']['moduleId'] = 'mod-fantome'
         refus = self._refus(document)
         self.assertEqual(refus.champ, 'zones.0.geometry.moduleId')
-        self.assertIn('mod-fantome', str(refus))
-        self.assertIn('modules', str(refus))
+        self.assertEqual(
+            str(refus),
+            'Pan « Toit sud » : le module choisi pour ce pan est introuvable '
+            '— ce fichier ne le déclare pas dans sa liste de modules. Rien '
+            'n’a été importé : déclarez ce module dans le fichier, ou '
+            'choisissez pour ce pan un module que le fichier déclare.')
+        for interne in ('mod-fantome', 'mod-a', 'moduleId', '« modules »',
+                        'modèles déclarés', 'Générer le devis'):
+            self.assertNotIn(interne, str(refus))
+
+    def test_un_pan_non_pave_au_module_inconnu_est_refuse_aussi(self):
+        """L'import refuse le renvoi cassé même sur un pan sans module posé
+        (le générateur, lui, ne chiffre pas ce pan) : même constat."""
+        document = document_avec_modules()
+        document['zones'][1]['geometry']['moduleId'] = 'mod-fantome'
+        document['zones'][1]['geometry']['panels'] = []
+        refus = self._refus(document)
+        self.assertEqual(refus.champ, 'zones.1.geometry.moduleId')
+        # zones[1] du document d'essai est le pan « Pan Est-Ouest libre »
+        # de l'exemple du schéma (« Pan Ouest (exemple) » est zones[2]) :
+        # le libellé attendu est lu sur la zone refusée, pas recopié.
+        libelle = document['zones'][1]['label']
+        self.assertEqual(libelle, 'Pan Est-Ouest libre')
+        self.assertTrue(str(refus).startswith(
+            'Pan « %s » : le module choisi pour ce pan est introuvable — '
+            % libelle), str(refus))
+        for interne in ('mod-fantome', 'moduleId', '« modules »'):
+            self.assertNotIn(interne, str(refus))
 
     def test_un_module_designe_sans_aucun_catalogue_est_refuse(self):
         document = document_avec_modules()

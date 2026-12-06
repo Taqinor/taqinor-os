@@ -79,6 +79,7 @@ from .validation import (
     ecart_vs_pvcalc, motif_sans_comparaison, reponse_pvcalculation)
 from .valeurs import nombre as _nombre
 from .layout import au_niveau_du_devis  # ACAL921 (point C)
+from .refus_simulation import SimulationRefusee
 
 __all__ = [
     'CLE_SIMULATION', 'COLONNE_ENTREE_CHAINE', 'DETAIL_DEJA_CALCULE',
@@ -178,22 +179,6 @@ MOTIF_FICHIER_PLUSIEURS_PANS = (
 
 MOTIF_PROJECTION = (
     "Projection pluriannuelle non publiée. {motif}")
-
-
-class SimulationRefusee(ValueError):
-    """La simulation est REFUSÉE, et le champ fautif est NOMMÉ.
-
-    ``champ`` porte la clé à corriger sous le nom que l'écran affiche, et
-    ``motif`` la phrase française à montrer SOUS ce champ (règle fondateur du
-    08/09/2026 : jamais un « non enregistré » générique).
-    """
-
-    def __init__(self, message, *, champ='', manquants=None):
-        super().__init__(message)
-        self.champ = champ
-        self.motif = message
-        #: ACAL940 — toutes les lignes ``{champ, motif, cible}`` (vide : une seule).
-        self.manquants = list(manquants or [])
 
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -991,6 +976,14 @@ def _serie_de_chaine(reponse, plan):
     d'une seule façon : ``p_w = kWc × G(i)`` (:data:`SOURCE_ENTREE_CHAINE`).
     Les points sont RECOPIÉS — deux pans qui partagent la même réponse ne
     peuvent donc pas s'écraser l'un l'autre.
+
+    ACAL376 — la SOURCE de la météo traverse aussi : ``service``
+    (``'fichier'`` pour un fichier déposé, ``'seriescalc'`` / ``'tmy'`` pour
+    PVGIS) et ``motif_composantes`` (le motif d'absence des composantes, écrit
+    par la source). Sans eux, les étapes omises et le repère bifacial
+    nommeraient PVGIS pour un fichier. Ce sont des TEXTES : aucun nombre de la
+    chaîne n'en dépend (``composantes_disponibles`` n'est volontairement PAS
+    recopié, l'inter-rangées le lit).
     """
     kwc = _nombre(plan.get('kwc')) or 0.0
     points = []
@@ -1007,6 +1000,8 @@ def _serie_de_chaine(reponse, plan):
         'points': points,
         'pas_minutes': bloc.get('pas_minutes') or 60,
         'colonne_energie': COLONNE_ENTREE_CHAINE,
+        'service': reponse.get('service'),
+        'motif_composantes': reponse.get('motif_composantes'),
     }
 
 
@@ -1175,6 +1170,52 @@ def _simulation_enregistree(calepinage):
     stocke = stocke if isinstance(stocke, dict) else {}
     entete = stocke.get(CLE_SIMULATION)
     return dict(entete) if isinstance(entete, dict) else {}
+
+
+def empreinte_deja_calculee(porteur, empreinte):
+    """Vrai quand le résultat rangé sur ``porteur`` décrit encore
+    ``empreinte`` ET reste servable : le court-circuit « déjà calculé » de
+    ``simuler_calepinage`` et de la vue ``POST simuler/``.
+
+    Lot 22 (reprise R62) — un résultat RANGÉ avant la règle des périodes
+    partielles (les mois d'un fichier météo court publiés comme une année)
+    est servi périmé alors que son empreinte n'a pas bougé : il se recalcule
+    à la relance, sans ``forcer`` et sans monter ``VERSION_SIMULATION`` (qui
+    périmerait tous les résultats). Tout autre résultat : comparaison
+    d'empreinte inchangée.
+
+    Lot 22 (reprise R69) — même porte, :func:`motif_resultat_a_relancer`,
+    pour un résultat rangé avant que la chaleur d'un champ au sol ou d'une
+    ombrière soit comptée."""
+    if not empreinte:
+        return False
+    if _simulation_enregistree(porteur).get('hash_entree') != empreinte:
+        return False
+    return not motif_resultat_a_relancer(
+        getattr(porteur, 'resultat', None),
+        getattr(porteur, 'roof_layout', None))
+
+
+def motif_resultat_a_relancer(resultat, document):
+    """LA porte des résultats rangés dont l'empreinte n'a pas bougé mais
+    qu'un calcul d'aujourd'hui ne rendrait plus : le motif lisible, ``''``
+    s'il reste servable.
+
+    Un seul endroit décide : :func:`empreinte_deja_calculee` (le
+    court-circuit de ``simuler_calepinage``, de la vue ``POST simuler/`` et de
+    ``simulation_auto``), ``electrique._simulation_servie`` (la lecture
+    servie, donc ``productible_de_la_pose`` des devis),
+    ``assistant._simulation_stockee`` et
+    ``comparaison.simulation_perimee_de_la_variante`` (le comparatif des
+    variantes). Deux causes, chacune ciblée et sans
+    toucher ``VERSION_SIMULATION`` (qui périmerait tous les résultats) :
+    une période partielle publiée comme une année (R62), une chaleur de
+    champ au sol ou d'ombrière non comptée (R69)."""
+    from .etapes.thermique import motif_chaleur_non_comptee
+    from .periode_meteo import motif_range_comme_annuel
+
+    return (motif_range_comme_annuel(resultat)
+            or motif_chaleur_non_comptee(resultat, document))
 
 
 def _ajouter_avertissement(blocs, texte):
@@ -1474,9 +1515,9 @@ def simuler_calepinage(calepinage, *, forcer=False, client=None,
         layout=(variante.roof_layout if variante is not None else None))
     empreinte = meta['hash_entree']
 
-    entete = _simulation_enregistree(
-        variante if variante is not None else calepinage)
-    if not forcer and empreinte and entete.get('hash_entree') == empreinte:
+    porteur = variante if variante is not None else calepinage
+    entete = _simulation_enregistree(porteur)
+    if not forcer and empreinte_deja_calculee(porteur, empreinte):
         return {
             'deja_calcule': True,
             'calcule_le': entete.get('calcule_le'),

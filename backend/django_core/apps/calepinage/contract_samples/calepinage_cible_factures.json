@@ -24,7 +24,7 @@
   },
   "exemple_en_cours": {
     "cible_factures": null,
-    "refus": "Conception du lead en cours de calcul : elle s'affichera dans quelques secondes.",
+    "refus": "Calcul de la conception du lead en cours.",
     "calcul_en_cours": true
   },
   "e5_b1_note": "Relecture E5 B1 (25/11) — `calcul_en_cours` (bool, toujours présent) : le lead n'a encore aucune conception rangée et son premier calcul vient d'être mis en file (`exemple_en_cours`) ; l'étape relit et ne dit jamais zéro panneau. `false` partout ailleurs. Depuis ACAL2012 la taille est celle de la CONCEPTION courante du lead (C&I compris) : `exemple_refus` ne sert plus qu'aux refus du moteur.",

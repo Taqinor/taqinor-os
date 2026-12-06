@@ -3,10 +3,10 @@ import { panneauxDuModule } from '../../cibleAuModule'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import calepinageApi from '../../../../../api/calepinageApi'
 import useResource from '../../../../../hooks/useResource'
-import { formatDate, formatNumber } from '../../../../../lib/format'
+import { ecartEstNul, formatDate, formatEcartPct, formatNumber } from '../../../../../lib/format'
 import { reviserEtOuvrir } from '../../../../ventes/reviserDevis'
 import { Suppose } from '../../../production/BandeauProvenanceProduction'
-import { estIncomplet } from '../../../production/BandeauProvenanceProduction.helpers'
+import { estIncomplet, periodeMeteo } from '../../../production/BandeauProvenanceProduction.helpers'
 import { DuSoleilAuReseau } from '../../../production/CartePostesPertes'
 import DiagrammePertes from '../../../production/DiagrammePertes'
 import { MoisParMois } from '../../../production/GraphiqueMensuel'
@@ -29,6 +29,7 @@ import { publierResultat } from '../../simulationFraiche'
 import { publierRefus } from '../../../production/refusPublie'
 import PanneauPertes from '../../PanneauPertes'
 import { useLectureServie } from './panneaux/lectures'
+import { usePoseVivante } from './panneaux/constructeur'
 
 /* ============================================================================
    L'ÉTAPE « RÉSULTATS » DU PARCOURS GUIDÉ (maquettes Resultats.dc.html et
@@ -119,7 +120,7 @@ function ProductionDuDevis({ bloc, p50, incomplet = false }) {
       </p>
       <p>
         {simule != null
-          ? `Production simulée de la pose : ${dit(simule)}`
+          ? `Production la première année : ${dit(simule)}`
           : (incomplet
             ? 'La simulation de la pose est incomplète : elle ne donne qu’un plafond, pas un chiffre à comparer.'
             : 'Simulez la pose pour la comparer à ce chiffre.')}
@@ -141,9 +142,8 @@ function ProductionDuDevis({ bloc, p50, incomplet = false }) {
 
 /** Relecture E5 M2 — l'option qu'un devis a retenue, en mots du vendeur. */
 const LIBELLE_OPTION = { sans: 'option sans batterie', avec: 'option avec batterie' }
-/** Relecture E5 M1 — tant que la conception est servie, la production de la POSE (simulée) porte son nom exact :
-    jamais deux productions à l'écran sans que chacune soit nommée. */
-const NOM_PRODUCTION_POSE = 'Production simulée de la pose'
+/* ACAL700 (décision du fondateur du 06/12/2026) : la production de la pose porte UN seul nom, « Production la première
+   année » (maquette v2), même quand la conception est servie à côté : l'ancien nom « Production simulée de la pose » est retiré. */
 /** T4-X7-006 — « Réviser le devis » de la conception : ce que le serveur fait réellement. */
 const PHRASE_REVISER_SUR_LA_CONCEPTION = 'Le devis envoyé n’est pas modifié : « Réviser le devis » en crée une '
   + 'nouvelle version, copie de ce devis remise sur la conception du lead si elle a changé depuis. Votre pose n’y entre '
@@ -285,20 +285,21 @@ function DevisAnnonce({ ecart, complet }) {
   return (
     <p className="cal-res-sourdine m-0" data-testid="acal1638-devis-annonce">
       {`Le devis annonce : ${formatNumber(kwh, { decimals: 0 })} kWh/an`}
-      {pct !== null && ` (étude technique : ${pct < 0 ? '−' : '+'}${formatNumber(Math.abs(pct), { decimals: 1 })} %)`}
+      {pct !== null && ` (${ecartEstNul(pct) ? 'identique à l’étude technique' : `étude technique : ${formatEcartPct(pct)}`})`}
     </p>
   )
 }
 
-/** D-ACAL-203 — un devis est lié mais l'écart n'est pas chiffré : une ligne nomme le devis (`conception.devis_lie.reference`,
-    telle que servie) et dit POURQUOI, avec le motif du serveur (`ecart_devis_motif`) mot pour mot. Le motif n'est servi que
-    pour un devis lié ; la conception (donc `devis_lie`) n'est servie que si elle est complète : sans elle, la ligne dit
+/** D-ACAL-203 — un devis est lié mais l'écart n'est pas chiffré : une ligne nomme le devis et dit POURQUOI, avec le motif du
+    serveur (`ecart_devis_motif`) mot pour mot. Le nom est `devis_lie_reference` (racine, servie même quand la conception est
+    incomplète), à défaut `conception.devis_lie.reference` ; sans aucun des deux (serveur d'avant) la ligne dit
     « Devis lié : motif » sans nom (jamais un nom ni un chiffre déduit). Écart servi ou motif vide : rien. */
 function DevisSansEcart({ data }) {
   const lie = data?.conception?.devis_lie
   const motif = data?.ecart_devis_motif
   if (data?.ecart_devis != null || typeof motif !== 'string' || !motif) return null
-  const nom = typeof lie?.reference === 'string' && lie.reference ? lie.reference : null
+  const racine = typeof data?.devis_lie_reference === 'string' ? data.devis_lie_reference : ''
+  const nom = racine || (typeof lie?.reference === 'string' && lie.reference ? lie.reference : null)
   return (
     <p className="cal-res-sourdine m-0" data-testid="cal-res-devis-sans-ecart">
       {nom ? `Le devis lié ${nom} : ${motif}` : `Devis lié : ${motif}`}
@@ -482,6 +483,7 @@ function SimulationEnAttente({ manquants }) {
 
 export default function EtapeResultats({
   calepinageId = null, lectureSeule = false, parcours = null, action = null, intervalleMs = 2000, contexte: contexteAtelier = null,
+  builderApi = null, // la pose à l'écran : dite quand l'enregistrée est vide (R40 D3)
   enregistrerAvant = null, aDesRetouches = null, // la pose à l'écran est enregistrée avant la simulation
 }) {
   const { id: idRoute } = useParams()
@@ -505,6 +507,8 @@ export default function EtapeResultats({
   }, [id, manquantsAuto])
   // T4-X5-001 — la taille de la conception (lecture partagée du design-context, jamais un second appel en vol).
   const contexte = useLectureServie('contexte', id, { actif: data?.conception != null })
+  // R40 D3 — des panneaux posés à l'écran, aucun d'enregistré : l'étape dit la pose en cours (jamais « 0 », jamais « Posez »).
+  const poseEcran = usePoseVivante(data?.pose?.total_modules === 0, builderApi)
   if (loading || error) {
     return (
       <EtatEcranAtelier id={id} loading={loading} error={error} testIdErreur="cal236-erreur" forme="resultats"
@@ -546,13 +550,21 @@ export default function EtapeResultats({
     ? tailleDeLaConception(contexte.etat === 'ok' ? contexte.donnees : null, data.conception) : null
   const uniqueChiffre = complet && !!data?.conception && !data.conception.devis_envoye && !data.conception.devis_lie
     && !(data.conception.designations ?? []).length && memeTaille(tailleConception?.kwc, data?.pose?.kwc)
-  const nomProduction = data?.conception && !uniqueChiffre ? NOM_PRODUCTION_POSE : null
+
+  const nonEnregistrees = data?.pose?.total_modules === 0 && poseEcran?.panneaux > 0
+  const kwcEcran = Number(String(poseEcran?.kwc ?? '').replace(/[^\d,]/g, '').replace(',', '.'))
+  const dataAvant = nonEnregistrees
+    ? { ...data, pose: { ...data.pose, total_modules: poseEcran.panneaux, kwc: kwcEcran > 0 ? kwcEcran : null } } : data
 
   return (
     <div className="cal-res" data-zone="etape-resultats">
       {data?.pose?.total_modules === 0
-        // Aucun panneau posé : aucune production n'est dite (ni celle de la conception du lead, ni celle d'un devis).
-        ? <p className="cal-res-carte" data-zone="production-sans-panneau">Posez des panneaux pour voir la production.</p>
+        // Aucun panneau enregistré : aucune production n'est dite (ni celle de la conception du lead, ni celle d'un devis).
+        ? (nonEnregistrees
+          ? <p className="cal-res-carte" data-zone="production-pose-non-enregistree">
+            {`${formatNumber(poseEcran.panneaux, { decimals: 0 })} panneau${poseEcran.panneaux > 1 ? 'x' : ''} posé${poseEcran.panneaux > 1 ? 's' : ''}, pas encore enregistré${poseEcran.panneaux > 1 ? 's' : ''}. Enregistrez pour voir la production.`}
+          </p>
+          : <p className="cal-res-carte" data-zone="production-sans-panneau">Posez des panneaux pour voir la production.</p>)
         : data?.conception
           ? (uniqueChiffre ? null : (
             <ProductionDeLaConception bloc={data.conception} pose={data?.pose} simulee={complet} taille={tailleConception}
@@ -566,20 +578,19 @@ export default function EtapeResultats({
       {enCours && <SimulationEnCours calepinageId={id} intervalleMs={intervalleMs} onTermine={refetch} />}
       {!simule && !enCours && <SimulationEnAttente manquants={auto?.manquants} />}
       {!simule && !enCours && (
-        <ResultatAvantSimulation calepinageId={id} data={data} parcours={parcours}
+        <ResultatAvantSimulation calepinageId={id} data={dataAvant} parcours={parcours}
           intervalleMs={intervalleMs} onTermine={refetch}
           enregistrerAvant={lectureSeule ? null : enregistrerAvant} aDesRetouches={aDesRetouches} />
       )}
-      {incomplet && (
-        <ResultatIncomplet calepinageId={id} data={data} parcours={parcours} onVoirEtapes={voirEtapes}
-          nomProduction={nomProduction} />
+      {(incomplet || (simule && periodeMeteo(data))) && (
+        <ResultatIncomplet calepinageId={id} data={data} parcours={parcours} onVoirEtapes={voirEtapes} />
       )}
       {complet && (
         <>
-          <TuilesResultat data={data} nomProduction={nomProduction}
+          <TuilesResultat data={data}
             phraseCouverture={phraseCouvertureConception(data, contexte)} />
           <section className="cal-res-milieu">
-            <MoisParMois data={data} nomProduction={nomProduction} />
+            <MoisParMois data={data} />
             <DuSoleilAuReseau cascade={data?.cascade} note={note} />
           </section>
           <CeQueCeResultatSuppose cascade={data?.cascade} />

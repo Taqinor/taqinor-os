@@ -688,6 +688,24 @@ describe('ACAL2023 — la vue client lit la conception courante servie', () => {
     expect(screen.queryByTestId('client-tuile-couverture')).toBeNull()
     expect(screen.getByTestId('cal-vue-client').textContent).not.toMatch(/\d\s?%|kWh par an/)
   })
+
+  /* ACAL2023 — « calcul en cours » rogné au bureau (capture 1440) : la règle de la valeur en mots (`white-space: normal`, 1,25 rem)
+     était écrasée, sous 1024 px et plus, par `.cal-client-marine-valeur { font-size: 2.5rem }` (même poids, plus bas dans la feuille) ;
+     la colonne de la carte (≈ 150 px) ne tenait plus « calcul » à 40 px dans une carte à `overflow: hidden`. jsdom ne pose pas la
+     page : on lit la feuille et on exige que, à toute largeur, la valeur en mots garde la ligne qui passe et une taille de texte. */
+  it('la valeur en mots garde sa taille de texte et passe à la ligne à toute largeur (feuille du téléphone / bureau)', async () => {
+    const { readFileSync } = await import('node:fs')
+    const { join } = await import('node:path')
+    // eslint-disable-next-line no-undef -- vitest tourne depuis frontend/
+    const css = readFileSync(join(process.cwd(), 'src', 'styles', 'calepinage', '58-telephone.css'), 'utf8')
+    const regles = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+      .map((m) => ({ sel: m[1].trim().split('\n').pop().trim(), corps: m[2] }))
+      .filter((r) => /^\.cal-client-marine-valeur(-texte)?(?![\w-])/.test(r.sel) && !/small/.test(r.sel))
+    // la DERNIÈRE règle de la feuille qui déclare la taille de la valeur doit être celle de la valeur en mots
+    const derniere = regles.filter((r) => /font-size\s*:/.test(r.corps)).pop()
+    expect(derniere.sel).toMatch(/cal-client-marine-valeur-texte/)
+    expect(regles.filter((r) => /cal-client-marine-valeur-texte/.test(r.sel) && /white-space\s*:\s*normal/.test(r.corps))).not.toHaveLength(0)
+  })
 })
 
 /* ACAL1837 — « Montrer au client » au téléphone sur sa maquette v2 : l'attente présentable, la carte bleu nuit,
@@ -702,6 +720,32 @@ describe('ACAL1837 — le téléphone sur sa maquette v2', () => {
     expect(within(screen.getByTestId('client-repli-2d')).getByTestId('client-attente')).toBeInTheDocument()
     expect(screen.queryByTestId('client-plan')).toBeNull()
     expect(screen.getByTestId('client-voir-3d')).toHaveTextContent('La vue 3D se prépare…')
+  })
+
+  // R82 O6 — au téléphone, pendant l'attente de la 3D le pied d'actions flottait au milieu de l'écran (sous la scène de 464 px,
+  // la feuille vide ne prenant que sa hauteur) puis sautait de 256 px quand les chiffres arrivaient. La feuille prend
+  // maintenant TOUT le reste de la colonne : le pied est au bas de l'écran dès l'attente, avec ou sans chiffres.
+  it('R82 O6 — au téléphone, la feuille remplit la colonne : le pied reste en bas, il ne saute pas à l’arrivée des chiffres', async () => {
+    const { readFileSync } = await import('node:fs')
+    const style = document.createElement('style')
+    style.textContent = ['49-jetons-v2.css', '50-coque-atelier.css', '58-telephone.css']
+      .map((f) => readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/${f}`, 'utf8')).join('\n')
+    document.head.appendChild(style)
+    try {
+      rendre()
+      const corps = await waitFor(() => {
+        const c = document.querySelector('.cal-tel > .cal-client-corps')
+        expect(c).not.toBeNull()
+        return c
+      })
+      const tel = corps.parentElement
+      expect(getComputedStyle(tel).display).toBe('flex')
+      expect(getComputedStyle(tel).flexDirection).toBe('column')
+      expect(getComputedStyle(corps).flexGrow).toBe('1')
+      expect(corps.nextElementSibling).toHaveClass('cal-tel-pied')
+    } finally {
+      style.remove()
+    }
   })
 
   it('sans WebGL (aucune 3D à attendre) : le plan dessus du toit enregistré, pas la silhouette', async () => {

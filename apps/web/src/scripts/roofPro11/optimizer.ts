@@ -54,7 +54,7 @@ import {
   catalogueAvecModulesDuDocument,
   kwcDuPan,
   MODULE_PAR_DEFAUT_ATELIER,
-  resoudreModuleDuPan,
+  moduleEffectifDuPan,
   type ModuleDocument,
 } from './moduleSelect';
 import { type Panel2Module } from '../../lib/roofPro2';
@@ -114,8 +114,9 @@ import { lignesSensDePose, afficherSensDePose, marquerSensDePose } from './orien
 import { grilleSansEcartes } from './grilleRetenue'; // lot 13 (seuil) — la pose rognée est rendue, mémorisée et exportée telle que dessinée
 import { maxDuSolveur, panneauxQuiCouvrent, phraseCouvertureMax, type MaxDuToit } from './cibleProduction'; // ACAL547, ACAL1903
 import { heatmapAccessValues } from './shadingUi'; // ACAL552
-import { autreSensDe, causeDuPanVide, contourPanENU, mesurerPanVide, motifPenteNord, noterMotifPanVide, retraitApplique, type MotifPanVide } from './motifPanVide'; // ACAL549, ACAL1970
+import { autreSensDe, causeDuPanVide, contourPanENU, mesurerPanVide, motifPenteNord, noterMotifPanVide, phrasePanneauxTiennent, retraitApplique, tiennentSurPan, type MotifPanVide } from './motifPanVide'; // ACAL549, ACAL1970
 import { cotesDePavage } from '../../lib/roofPro2';
+import { verrousPoseLibre } from './freeMode'; // ACAL1528
 import { carteDeLaPoseTenue, direEcartALaPose, motifPanExistant, poseTenue } from './panExistant'; import { noteTailleAuto } from './tailleAuto'; import { chiffresDeLaPose, partRaccordeeDuPan, peindreNonRaccordes, phraseNonRaccordes, raccordementServi, texteChiffresVariante } from './chiffresVariante'; // ACAL574, ACAL1900, ACAL1331, T4-V2-021, lot 11
 
 // ═══════════ PV64 — TROIS VARIANTES LISIBLES DU BALAYAGE DÉJÀ CALCULÉ ═══════════
@@ -289,6 +290,12 @@ export function besoinVendu(panneaux: number | null | undefined): number {
 
 /** ACAL356 — borne d'UN facteur annuel de dérate (WJ19/CAL93) : hors ]0;1[ ⇒ 1 (aucun dérate inventé). */
 const borneDerate = (f: number | undefined): number => (typeof f === 'number' && f > 0 && f < 1 ? f : 1);
+/** Lot 22 (restes-c) — LA pose dessinée du pan actif en disposition personnalisée (« − » / « + », pose libre) ;
+ *  `undefined` hors disposition. Lue par le tableau des pans (`zones.ts::liveActiveResult`) ET la note du nombre
+ *  (`syncNeedControl`) : les deux disent le même nombre posé. */
+export function poseDessineeDuPanActif(c: Pick<Ctx, 'layoutMode' | 'freeMode' | 'freeState' | 'layoutState'>): number | undefined {
+  return c.layoutMode ? (c.freeMode ? c.freeState?.panels.length : c.layoutState?.occupied.size) : undefined;
+}
 /** ACAL356 — LE dérate annuel de la production vivante : ombrage tracé × horizon lointain (deux
  *  postes qui se MULTIPLIENT), appliqué par `renderConfig`, les gagnants vivants et le document. */
 export function facteurDerateAnnuel(c: Pick<Ctx, 'shadeAnnualFactor' | 'horizonAnnualFactor'>): number {
@@ -458,7 +465,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
   const moduleDuPanActif = (): ModuleDocument | null => {
     const moduleId = ctx.activeArea()?.moduleId;
     if (!moduleId) return null;
-    const module = resoudreModuleDuPan(catalogueAvecModulesDuDocument(catalogueModules, ctx.modulesDuDocument).catalogue, moduleId);
+    const module = moduleEffectifDuPan(catalogueModules, ctx.modulesDuDocument, moduleId); // Lot 22 (reprise) — la résolution de la ligne, du total et du tableau
     return estRefus(module) ? null : module;
   }; const prodServieAuKwc = (k: number | null): number | null => (modeErp() ? productionServie(etatEco(ctx).chiffrage, k) : null); // T4-V2-021 — production servie au kWc posé
 
@@ -651,7 +658,8 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
           : 'Indiquez votre facture pour dimensionner le nombre de panneaux.';
       return;
     }
-    const placed = motif ? 0 : Math.min(ctx.neededPanels, capacite); // ACAL549 — un motif = un pan vide mesuré
+    // ACAL549 — un motif = un pan vide mesuré ; lot 22 — en disposition personnalisée, la pose DESSINÉE (le nombre du tableau des pans)
+    const placed = motif ? 0 : poseDessineeDuPanActif(ctx) ?? Math.min(ctx.neededPanels, capacite);
     if (placed < ctx.neededPanels && !motif && ecartes > 0) {
       const s = ecartes > 1 ? 's' : '';
       const seuil = `${fmt(ecartes)} emplacement${s} écarté${s} par le seuil d’accès solaire`; // ACAL1526
@@ -705,7 +713,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
     const target = ctx.rec && ctx.rec.targetAnnualKwh > 0 ? ctx.rec.targetAnnualKwh : billToAnnualKwh(factureCarte()); // ACAL777
     const savings = annualSavingsMad(annualKwh, target); // plafonné à la conso
     renderScene(o.pack, grille ?? o.grid, o.tiltDeg, o.family, placed, false); // CALX115 ; lot 13 — la grille retenue : plan, compte et état mémorisés = la pose dessinée
-    majNoteChassis(o.pack, o.grid); // ACAL585 — « n châssis de N × M posés » ou le motif
+    majNoteChassis(o.pack, o.grid, poseDessineeDuPanActif(ctx) ?? placed); // ACAL585 ; lot 22 — le nombre POSÉ (la pose DESSINÉE en disposition personnalisée, comme `syncNeedControl`), jamais la capacité du pan
     afficherSensDePose(lignesSensDePose(o.pack, accesSolaireDe, (g) => poseSousSeuil(g as PanelGrid, false)), { // ACAL552, ACAL1533
       affichee: o.grid === o.pack.portrait ? 'portrait' : o.grid === o.pack.landscape ? 'landscape' : undefined,
       choisir: (sens) => choisirSensDePose(sens, { family: o.family, tilt: o.tiltDeg, azimuth: ctx.sel.azimuth, margin: ctx.sel.margin }),
@@ -768,6 +776,11 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
     if (ctx.pinned.has('tilt') && ctx.sel.tilt !== 'reco') locks.tiltDeg = ctx.sel.tilt;
     if (ctx.pinned.has('orient') && ctx.sel.orient !== 'auto') locks.layout = ctx.sel.orient as LayoutAxis;
     if (ctx.pinned.has('margin')) locks.margin = ctx.sel.margin;
+    // ACAL1528 — une pose libre garde le sens et l'inclinaison avec lesquels elle a été posée (ou enregistrée) :
+    // le re-pavage (réouverture, obstacle ajouté) ne les re-choisit plus en douce. Un verrou explicite passe avant.
+    const figee = verrousPoseLibre(ctx);
+    if (locks.layout === undefined && figee.layout) locks.layout = figee.layout;
+    if (locks.tiltDeg === undefined && figee.tiltDeg !== undefined) locks.tiltDeg = figee.tiltDeg;
     const besoin = ctx.neededAuto ? besoinAutoRelu(ctx.documentRelu, ctx.activeAreaId, monthlyBill()) : ctx.neededPanels; // ACAL367
     if (besoin > 0) locks.need = besoin;
     if (ctx.devisMode && ctx.cibleVendue && ctx.neededPanels <= 0) locks.needImposedZero = true;
@@ -855,7 +868,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
     const { placed: placedCount, grille, ecartes } = poseSousSeuil(grid);
     const gapScale = w.placedCount > 0 ? placedCount / w.placedCount : placedCount > 0 ? 1 : 0;
     renderScene(pack, grille ?? grid, w.tiltDeg, w.family, placedCount, false); // lot 13 — la grille retenue (plan, compte, état = la pose dessinée)
-    majNoteChassis(pack, grid); // ACAL1523 — « n châssis de N × M posés » ou le motif, comme renderConfig
+    majNoteChassis(pack, grid, poseDessineeDuPanActif(ctx) ?? placedCount); // ACAL1523 ; lot 22 — le nombre POSÉ (la pose DESSINÉE en disposition personnalisée, comme `syncNeedControl`), jamais la capacité du pan, comme renderConfig
     afficherSensDePose(lignesSensDePose(pack, accesSolaireDe, (g) => poseSousSeuil(g as PanelGrid, false)), { // ACAL552, ACAL1533
       affichee: w.layout,
       choisir: (sens) => choisirSensDePose(sens, { family: w.family, tilt: w.tiltDeg, azimuth: w.orientation === 'aligned' ? 'aligned' : 'south', margin: w.margin }),
@@ -1338,12 +1351,12 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
     }
     return `${head} : dimensionné à votre besoin — ${ctx.pitchedRec.totalPlacedCount} panneaux, ~${cover} %. Inclinaison et azimut imposés par le toit.`;
   }
-  function pitchedNote(): string {
+  function pitchedNote(motifPan: MotifPanVide | null = null): string {
     if (!ctx.pitchedRec) return '';
     const p = ctx.pitchedRec.planes[0];
     const yld = ctx.pitchedPvgisPerKwc != null ? Math.round(ctx.pitchedPvgisPerKwc) : Math.round(p.perPanelYield);
     const src = ctx.pitchedPvgisPerKwc != null ? 'PVGIS, pose « building »' : 'table committée (PVGIS indisponible)';
-    return `Inclinaison ${Math.round(p.pitchDeg)}° = pente · azimut ${Math.round(p.facingAzimuthDeg)}° = face (imposés, non balayés). Rendement ${src} : ~${yld} kWh/kWc/an. Panneaux qui tiennent sur ce pan : ${p.fitCount}.`;
+    return `Inclinaison ${Math.round(p.pitchDeg)}° = pente · azimut ${Math.round(p.facingAzimuthDeg)}° = face (imposés, non balayés). Rendement ${src} : ~${yld} kWh/kWc/an. ${phrasePanneauxTiennent(tiennentSurPan(p.fitCount, p.northFacing), p.northFacing, motifPan, ' sur ce pan')}`;
   }
 
   function renderPitched() {
@@ -1380,8 +1393,9 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
       },
       usePvgis ? '(production PVGIS · pose affleurante « building »)' : '(production estimée · table committée — PVGIS indisponible)',
     );
-    syncNeedControl(plane.fitCount, 'pente', noterMotifPanVide(ctx.activeAreaId, motifPenteNord(plane.northFacing, plane.placedCount, ctx.neededPanels, ctx.facingAzimuthDeg, fp.pitchDeg))); // ACAL1970
-    if (pitchedNoteEl) pitchedNoteEl.textContent = pitchedNote();
+    const motifPan = noterMotifPanVide(ctx.activeAreaId, motifPenteNord(plane.northFacing, plane.placedCount, ctx.neededPanels, ctx.facingAzimuthDeg, fp.pitchDeg)); // ACAL1970
+    syncNeedControl(tiennentSurPan(plane.fitCount, plane.northFacing), 'pente', motifPan); // R58 — le même compte que la note du pan, ci-dessous
+    if (pitchedNoteEl) pitchedNoteEl.textContent = pitchedNote(motifPan);
     if (pitchValueEl) pitchValueEl.textContent = `${Math.round(fp.pitchDeg)}°`;
     highlightRow(null);
   }
@@ -1399,6 +1413,10 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
   function buildPitchedLocks(): { layout?: PitchedLayoutAxis; margin?: PitchedMarginAxis; need?: number; needImposedZero?: boolean } {
     const locks: { layout?: PitchedLayoutAxis; margin?: PitchedMarginAxis; need?: number; needImposedZero?: boolean } = {};
     if (ctx.pitchedLocks.layout) locks.layout = ctx.pitchedLocks.layout;
+    else {
+      const sensFige = verrousPoseLibre(ctx).layout; // ACAL1528 — pan en pente : le sens seul (l'inclinaison est la pente)
+      if (sensFige === 'portrait' || sensFige === 'landscape') locks.layout = sensFige;
+    }
     if (ctx.pitchedLocks.margin) locks.margin = ctx.pitchedLocks.margin;
     const besoin = ctx.neededAuto ? besoinAutoRelu(ctx.documentRelu, ctx.activeAreaId, monthlyBill()) : ctx.neededPanels; // ACAL367
     if (besoin > 0) locks.need = besoin;
@@ -1477,10 +1495,11 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
       },
       w.yieldSource === 'pvgis' ? '(production PVGIS · pose affleurante « building »)' : '(production estimée · table committée — PVGIS indisponible)',
     );
-    syncNeedControl(w.grid.count, 'pente', noterMotifPanVide(ctx.activeAreaId, motifPenteNord(res.northFacing, w.placedCount, ctx.neededPanels, ctx.facingAzimuthDeg, ctx.pitchDeg))); // ACAL1970
+    const motifPan = noterMotifPanVide(ctx.activeAreaId, motifPenteNord(res.northFacing, w.placedCount, ctx.neededPanels, ctx.facingAzimuthDeg, ctx.pitchDeg)); // ACAL1970
+    syncNeedControl(tiennentSurPan(w.grid.count, res.northFacing), 'pente', motifPan); // R58 — le même compte que la note du pan, ci-dessous
     if (pitchValueEl) pitchValueEl.textContent = tiltTxt;
     if (pitchedNoteEl) {
-      pitchedNoteEl.textContent = `Inclinaison ${tiltTxt} = pente · azimut ${Math.round(ctx.facingAzimuthDeg)}° = face (imposés, non balayés). Pose affleurante, sans rangées espacées. Panneaux qui tiennent : ${w.fitCount}.`;
+      pitchedNoteEl.textContent = `Inclinaison ${tiltTxt} = pente · azimut ${Math.round(ctx.facingAzimuthDeg)}° = face (imposés, non balayés). Pose affleurante, sans rangées espacées. ${phrasePanneauxTiennent(tiennentSurPan(w.fitCount, res.northFacing), res.northFacing, motifPan)}`;
     }
     highlightRow(null);
     if (optimumNoteEl) {

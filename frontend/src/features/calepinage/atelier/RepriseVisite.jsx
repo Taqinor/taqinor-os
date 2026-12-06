@@ -5,6 +5,7 @@ import { formatDateTime } from '../../../lib/format'
 import RetourAtelier from './RetourAtelier'
 import { RAISON_LECTURE_SEULE } from '../conflitEcriture'
 import { LIBELLE_SOURCE } from '../SaisiePente.helpers'
+import { refusServeur } from '../commun/refusServeur'
 
 /* ============================================================================
    CALX365 — LA REPRISE DE LA VISITE TECHNIQUE, EN ONGLET DE L'ATELIER.
@@ -110,6 +111,8 @@ function TableauEcarts({ etat }) {
 
 /* ACAL527 — « n écarts avec la visite » : les mesures de la visite face au toit DESSINÉ
    (`ecart_dessin`, ACAL526). L'écart est affiché, jamais jugé : aucune ligne n'est coloriée. */
+// Les champs que le serveur nomme (clé du corps du refus) : jamais la clé brute à l'écran.
+const LIBELLES_CHAMPS = { visite_id: 'Visite technique', releve_le: 'Date du relevé', notes: 'Notes de terrain' }
 const LIBELLES_ECART = { pente: 'Pente', longueur: 'Longueur', largeur: 'Largeur', orientation: 'Orientation' }
 const UNITES_ECART = { pente: '°', longueur: ' m', largeur: ' m', orientation: '°' }
 const valeurEcart = (v, mesure) => (v === null || v === undefined ? '—' : `${v}${typeof v === 'number' ? UNITES_ECART[mesure] ?? '' : ''}`)
@@ -206,15 +209,14 @@ export default function RepriseVisite({ calepinageId: idPropose, lectureSeule = 
       : calepinageApi.calepinages.reprendreVisite(calepinageId))
       .then((res) => setEtat(res?.data && typeof res.data === 'object' ? res.data : {}))
       .catch((err) => {
-        const corps = err?.response?.data
-        setErreurs(corps && typeof corps === 'object' && !Array.isArray(corps)
-          ? corps
-          : { detail: 'La reprise a été refusée par le serveur.' })
+        const { message, champs } = refusServeur(err)
+        setErreurs(Object.keys(champs).length ? champs : { detail: message || 'La reprise a été refusée par le serveur.' })
       })
       .finally(() => setEnCours(false))
   }
 
   const champsFautifs = Object.keys(erreurs)
+  const champsNommes = champsFautifs.filter((c) => LIBELLES_CHAMPS[c]).map((c) => LIBELLES_CHAMPS[c])
   const raison = raisonDesactivation(etat)
   const aVisite = Boolean(etat) && etat.visite_id !== null && etat.visite_id !== undefined
 
@@ -231,7 +233,7 @@ export default function RepriseVisite({ calepinageId: idPropose, lectureSeule = 
           data-testid="cal-reprise-refus-bandeau"
           className="mt-3 rounded border border-red-400/40 bg-red-500/10 px-3 py-2 text-sm text-red-200"
         >
-          {`Reprise refusée — champ en cause : ${champsFautifs.join(', ')}`}
+          {champsNommes.length ? `Reprise refusée — champ en cause : ${champsNommes.join(', ')}` : 'Reprise refusée.'}
         </p>
       )}
 
@@ -352,7 +354,7 @@ export default function RepriseVisite({ calepinageId: idPropose, lectureSeule = 
           data-testid={`cal-reprise-erreur-${champ}`}
           className="mt-2 text-xs text-red-300"
         >
-          {String(erreurs[champ])}
+          {erreurs[champ]}
         </p>
       ))}
     </div>

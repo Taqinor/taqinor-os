@@ -23,7 +23,7 @@ from apps.calepinage.services.electrique import (
 )
 from apps.stock.models import FicheTechnique, Produit
 
-from .test_api_liste import BaseApiCalepinage
+from .test_api_liste import BaseApiCalepinage, url_detail
 
 LAYOUT = {
     'pin': {'lat': 33.5731, 'lng': -7.5898},
@@ -296,6 +296,37 @@ class VerdictUnique(BaseApiCalepinage):
         self.assertEqual(lus, {('a_completer', 2)})
         self.assertEqual(evaluation['publication']['titre'], 'À compléter : 2 points')
 
+    def test_lot22_racine_sans_compte_quand_ce_n_est_pas_celui_du_dossier(self):
+        """Lot 22 (compte-pose-vivante) — la racine de ``evaluer-electrique`` ne
+        sert JAMAIS le compte à chaud (``len(manquantes)``) comme s'il était celui
+        du dossier : appel à chaud (pas de publication) ou dossier publié dans un
+        autre état ⇒ ``points`` vaut ``None`` (l'écran écrit « À compléter » sans
+        nombre, jamais « 0 point »). Mutant : rétablir l'ancienne condition (la
+        racine gardait le compte à chaud) ⇒ les deux cas échouent."""
+        from unittest import mock
+
+        calepinage = self._calepinage(module_produit=None, onduleur_produit=None)
+        self.assertEqual(evaluation_electrique(calepinage)['etat'], 'a_completer')
+        self.assertGreater(evaluation_electrique(calepinage)['points'], 0)
+        url = '/api/django/calepinage/calepinages/%s/' % calepinage.pk + 'evaluer-electrique/'
+        # 1. Appel à chaud (un dessin dans le corps) : aucune publication, aucun compte à la racine.
+        a_chaud = self.api.post(url, {'layout': LAYOUT}, format='json')
+        self.assertEqual(a_chaud.status_code, 200, a_chaud.content)
+        a_chaud = a_chaud.json()
+        self.assertIsNone(a_chaud['publication'])
+        self.assertIsNone(a_chaud['points'])
+        # 2. Dossier publié « prêt », état à chaud « à compléter » : la racine ne dit pas un autre compte.
+        pret = {'publiable': True, 'motifs': [], 'etat': 'pret', 'points': 0}
+        with mock.patch('apps.calepinage.views.electrique.verdict_publiable',
+                        return_value=pret):
+            servi = self.api.post(url, {}, format='json')
+        self.assertEqual(servi.status_code, 200, servi.content)
+        servi = servi.json()
+        self.assertEqual(servi['etat'], 'a_completer')
+        self.assertIsNone(servi['points'])
+        self.assertEqual(servi['publication']['etat'], 'pret')
+        self.assertEqual(servi['publication']['points'], 0)
+
     def test_bloquant_puis_lectures_identiques(self):
         imposee = [{'module': 'a#%d' % rang, 'chaine': 2, 'mppt': 1,
                     'onduleur': 1} for rang in range(1, 21)]
@@ -461,5 +492,165 @@ class GrandeurUnique(BaseApiCalepinage):
                       'liste (mesures du pan) = 8.52', ecarts_982(cas, surfaces_982(faux, watt, self.company)[0]))
 
     def test_le_seul_ecart_admis_est_publie(self):
-        self.assertEqual([(e['statut'], e['decision'], e['nomme_par']) for e in ECARTS_DECIDES_982],
-                         [('écart décidé', 'ACAL1001', 'BandeauProvenanceProduction.jsx::EcartDevis')])
+        """L'écart admis (production annuelle, atelier / PDF du devis) est LU dans ce que le serveur publie
+        (``GET resultat/`` : ``ecart_devis``, via ``cles_ecart_devis``) : sur un devis réel, il porte les deux
+        chiffres des deux surfaces (celui de la simulation, celui du devis imprimé), leur écart et la mention qui le
+        nomme au client ; et aucun autre écart n'est admis."""
+        from apps.calepinage.services.ecart_devis import MENTION_ECART_DEVIS, cles_ecart_devis
+        from apps.ventes.models import Devis
+
+        self.assertEqual(len(ECARTS_DECIDES_982), 1)
+        decide = ECARTS_DECIDES_982[0]
+        cas, pan, watt, champ = CAS_982[0]
+        doc = document_982(pan, watt, champ)
+        surfaces, _p50 = surfaces_982(doc, watt, self.company)
+        self.assertIn(decide['grandeur'], surfaces)  # la grandeur admise existe bien dans la matrice lue
+        p50_servi = surfaces[decide['grandeur']]['simulation Total']
+        imprimee = int(round(surfaces['kWc total']['composition du devis (puissance_kwc)'] * 1500))
+        devis = Devis.objects.create(
+            company=self.company, client=self.client_a, reference='ACAL982-ADM-%d' % imprimee, statut='brouillon',
+            etude_params={'production_annuelle': imprimee, 'production_source': 'saisie'})
+        calepinage = Calepinage.objects.create(
+            company=self.company, client=self.client_a, devis=devis, titre=cas, roof_layout=doc)
+        publie = cles_ecart_devis(calepinage, p50_servi)
+        self.assertEqual(publie['ecart_devis_motif'], '')
+        ecart = publie['ecart_devis']
+        self.assertIsNotNone(ecart, "l'écart admis n'est pas publié")
+        self.assertEqual(ecart['p50_calepinage_kwh'], float(p50_servi))  # surface « atelier »
+        self.assertEqual(ecart['production_devis_kwh'], float(imprimee))  # surface « PDF » du devis
+        self.assertNotEqual(ecart['p50_calepinage_kwh'], ecart['production_devis_kwh'])
+        self.assertEqual(ecart['mention'], MENTION_ECART_DEVIS)
+        self.assertEqual(ecart['devis'], devis.pk)
+
+
+#: ACAL1010 — grandeur du bloc ``chiffrage`` → (clé de l'étude du devis, tolérance). L'étude technique
+#: (simulation) n'est PAS comparée : son écart est servi (ACAL995).
+CHIFFRAGE_DEVIS_1010 = (('kwc', 'puissance_kwc', 0.0), ('production_annuelle_kwh', 'production_annuelle', 1.0),
+                        ('economie_annee1_mad', 'economies_annuelles', 0.0))
+
+
+def ecarts_chiffrage_devis(contexte, porte, etude, regles_devis):
+    """ACAL1010 — ``design-context`` (bloc ``chiffrage``) = ``chiffrer_conception`` = l'étude du devis, au même
+    niveau de règles. Un écart nomme la grandeur et les deux valeurs. L'économie peut être omise des deux côtés ;
+    kWc et production, jamais."""
+    ecarts = ['%s : design-context = %r, chiffrer_conception = %r' % (cle, contexte.get(cle), porte.get(cle))
+              for cle in ('regles_calcul', 'omissions') + tuple(c for c, _e, _t in CHIFFRAGE_DEVIS_1010)
+              if contexte.get(cle) != porte.get(cle)]
+    if porte.get('regles_calcul') != regles_devis:
+        ecarts.append('niveau de règles : chiffrage = %r, devis = %r' % (porte.get('regles_calcul'), regles_devis))
+    for grandeur, cle_etude, tolerance in CHIFFRAGE_DEVIS_1010:
+        servie, rangee = (porte.get(grandeur) or {}).get('valeur'), etude.get(cle_etude)
+        if grandeur == 'economie_annee1_mad' and servie is None and rangee is None:
+            continue
+        if servie is None or rangee is None or abs(float(servie) - float(rangee)) > tolerance:
+            ecarts.append('%s : chiffrage = %r, devis %s = %r' % (grandeur, servie, cle_etude, rangee))
+    return ecarts
+
+
+def etude_imprimee_du_devis(etude, option):
+    """ACAL1010 — les trois grandeurs que le devis IMPRIME, lues dans SON étude rangée pour l'option ``option``
+    (``'sans'`` | ``'avec'``, celle que le chiffrage sert), sous les clés de ``CHIFFRAGE_DEVIS_1010``.
+
+    Production et économie d'un devis résidentiel vivent dans le bloc horaire (``etude_horaire``, ou
+    ``etude_horaire_sans`` pour l'option « sans » qui en a un) : c'est lui que le document lit
+    (``quote_engine/pricing._lire_etude_horaire`` : ``annuel.production_kwh``, ``annuel.economie_<option>_mad``).
+    Les clés plates ``production_annuelle`` / ``economies_annuelles`` ne sont écrites que par la synchro d'une pose
+    (``etude_schema.cles_etude_du_layout``, propriétaire CALEPINAGE) ou une saisie ; une saisie passe devant le
+    bloc (``quote_engine/etude_chiffrage.py`` : production non issue du calepinage, économie de l'étude)."""
+    bloc = (etude.get('etude_horaire_sans') if option == 'sans' else None) or etude.get('etude_horaire') or {}
+    annuel = bloc.get('annuel') or {}
+    production = etude.get('production_annuelle')
+    if production in (None, '') or etude.get('production_source') == 'calepinage':
+        production = annuel.get('production_kwh')
+    return {'puissance_kwc': etude.get('puissance_kwc'), 'production_annuelle': production,
+            'economies_annuelles': etude.get('economies_annuelles') or annuel.get('economie_%s_mad' % option)}
+
+
+class ChiffrageEgalDevisPur(SimpleTestCase):
+    """ACAL1010 — la garde nomme l'écart (mutant : un design-context qui recalcule la production)."""
+
+    @staticmethod
+    def _bloc(kwc=6.39, production=10224.0):
+        return {'regles_calcul': 15, 'omissions': [], 'kwc': {'valeur': kwc},
+                'production_annuelle_kwh': {'valeur': production}, 'economie_annee1_mad': {'valeur': None}}
+
+    def test_egal_partout_aucun_ecart(self):
+        etude = {'puissance_kwc': 6.39, 'production_annuelle': 10224.4}
+        self.assertEqual(ecarts_chiffrage_devis(self._bloc(), self._bloc(), etude, 15), [])
+
+    def test_production_recalculee_par_le_design_context_est_nommee(self):
+        etude = {'puissance_kwc': 6.39, 'production_annuelle': 10224}
+        ecarts = ecarts_chiffrage_devis(self._bloc(production=9800.0), self._bloc(), etude, 15)
+        self.assertIn("production_annuelle_kwh : design-context = {'valeur': 9800.0}, "
+                      "chiffrer_conception = {'valeur': 10224.0}", ecarts)
+
+    def test_devis_a_un_autre_kwc_ou_un_autre_niveau_est_nomme(self):
+        etude = {'puissance_kwc': 7.1, 'production_annuelle': 10224}
+        self.assertEqual(ecarts_chiffrage_devis(self._bloc(), self._bloc(), etude, 14),
+                         ['niveau de règles : chiffrage = 15, devis = 14',
+                          'kwc : chiffrage = 6.39, devis puissance_kwc = 7.1'])
+
+    def test_etude_imprimee_lit_le_bloc_horaire_de_l_option(self):
+        """Un devis automatique sans pose ne range ni ``production_annuelle`` ni ``economies_annuelles`` à plat :
+        ses chiffres imprimés sont ceux du bloc horaire de l'option ; une saisie à plat passe devant ;
+        une production posée par le calepinage, non."""
+        horaire = {'annuel': {'production_kwh': 10224.3, 'economie_sans_mad': 6100, 'economie_avec_mad': 7400}}
+        sans = {'annuel': {'production_kwh': 9800.0, 'economie_sans_mad': 5900}}
+        etude = {'puissance_kwc': 6.39, 'etude_horaire': horaire, 'etude_horaire_sans': sans}
+        self.assertEqual(etude_imprimee_du_devis(etude, 'avec'),
+                         {'puissance_kwc': 6.39, 'production_annuelle': 10224.3, 'economies_annuelles': 7400})
+        self.assertEqual(etude_imprimee_du_devis(etude, 'sans'),
+                         {'puissance_kwc': 6.39, 'production_annuelle': 9800.0, 'economies_annuelles': 5900})
+        self.assertEqual(etude_imprimee_du_devis({'etude_horaire': horaire}, 'sans')['production_annuelle'], 10224.3)
+        saisie = dict(etude, production_annuelle=10000, production_source='saisie', economies_annuelles=6000)
+        self.assertEqual(etude_imprimee_du_devis(saisie, 'avec'),
+                         {'puissance_kwc': 6.39, 'production_annuelle': 10000, 'economies_annuelles': 6000})
+        posee = dict(etude, production_annuelle=12000, production_source='calepinage')
+        self.assertEqual(etude_imprimee_du_devis(posee, 'avec')['production_annuelle'], 10224.3)
+        # La garde reste muette sur l'égalité, nomme l'écart sinon (même tolérance).
+        bloc = ChiffrageEgalDevisPur._bloc(production=10224.0)
+        bloc['economie_annee1_mad'] = {'valeur': 7400}
+        self.assertEqual(ecarts_chiffrage_devis(bloc, bloc, etude_imprimee_du_devis(etude, 'avec'), 15), [])
+        self.assertEqual(ecarts_chiffrage_devis(bloc, bloc, etude_imprimee_du_devis(etude, 'sans'), 15),
+                         ['production_annuelle_kwh : chiffrage = 10224.0, devis production_annuelle = 9800.0',
+                          'economie_annee1_mad : chiffrage = 7400, devis economies_annuelles = 5900'])
+
+
+class ChiffrageEgalDevis(BaseApiCalepinage):
+    """ACAL1010 — chemin réel : conception rangée par le moteur (``relancer``), devis automatique généré
+    (``build_devis_auto``), calepinage lié au devis ; trois lectures, une valeur par grandeur."""
+
+    def setUp(self):
+        super().setUp()
+        # Le devis automatique compose panneau + onduleur depuis le catalogue de la société : sans lui,
+        # ``decider_taille_residentielle`` refuse (« complétez-le (panneau, onduleur) »). Catalogue minimal,
+        # mêmes désignations que ``test_acal_cible_lead.CibleDuLeadTest`` (même chemin relancer -> devis auto).
+        for nom, sku, prix in (
+                ('Panneau Jinko 550W', 'A1010-PAN', 1100),
+                ('Onduleur réseau Huawei 5kW Monophasé', 'A1010-ONDR', 14000),
+                ('Onduleur hybride Deye 5kW Monophasé', 'A1010-ONDH', 17000),
+                ('Batterie Dyness 5 kWh', 'A1010-BAT', 17000)):
+            Produit.objects.create(company=self.company, nom=nom, sku=sku, prix_vente=Decimal(prix),
+                                   prix_achat=Decimal('1'), quantite_stock=100)
+
+    def test_chiffrage_egal_devis(self):
+        from apps.crm.models import Lead
+        from apps.ventes.services import build_devis_auto, chiffrer_conception, conception_ou_calcul, relancer
+
+        lead = Lead.objects.create(company=self.company, nom='Chiffrage', prenom='1010', ville='Casablanca',
+                                   email='chiffrage1010@example.com', facture_hiver=Decimal('1800'))
+        relancer(lead, company=self.company, declencheur={'origine': 'manuel', 'champs': []})
+        devis = build_devis_auto(lead=lead, user=self.user, company=self.company)
+        calepinage = Calepinage.objects.create(company=self.company, lead_id=lead.pk, devis=devis,
+                                               titre='Chiffrage 1010')
+        reponse = self.api.get(f'{url_detail(calepinage.pk)}design-context/')
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        porte = chiffrer_conception(calepinage=calepinage, company=self.company)
+        devis.refresh_from_db()
+        # L'option que le chiffrage sert (``chiffrage_conception._depuis_conception`` : ``option_retenue``,
+        # « sans » à défaut) ; le devis est lu sur CETTE option, dans les blocs que son document imprime.
+        conception, _en_cours = conception_ou_calcul(self.company, lead.pk)
+        option = (conception or {}).get('option_retenue') or 'sans'
+        self.assertEqual(ecarts_chiffrage_devis(reponse.data['chiffrage'], porte,
+                                                etude_imprimee_du_devis(devis.etude_params or {}, option),
+                                                devis.regles_calcul), [])

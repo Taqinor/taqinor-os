@@ -167,18 +167,19 @@ export function corpsDeclaration(etat, entree) {
 const LIBELLES_APPAREIL = {
   nom: 'Nom', puissance_continue_kw: 'Puissance en marche', puissance_pointe_kw: 'Puissance au démarrage', quantite: 'Quantité',
 }
+// Hors réseau : le mot de la <label> affichée (`GroupeAppoint.jsx`, `SeuilsHorsReseau.jsx`) sans son unité, le même que le serveur.
 const LIBELLES_SIMPLES = {
   'batterie.duree_secours_h': 'Durée de coupure à tenir',
   'batterie.appareils': 'Les appareils à tenir',
   'batterie.part_effacable_pct': 'Part effaçable',
   'batterie.plafond_effacable_kw': 'Puissance effaçable maximale',
   'hors_reseau.jours_autonomie': 'Jours d’autonomie',
-  'hors_reseau.seuils.veille_pct': 'Seuil de mise en veille',
-  'hors_reseau.seuils.entretien_pct': 'Seuil de recharge d’entretien',
-  'hors_reseau.seuils.arret_pct': 'Seuil d’arrêt complet',
+  'hors_reseau.seuils.veille_pct': 'Mise en veille',
+  'hors_reseau.seuils.entretien_pct': 'Recharge d’entretien',
+  'hors_reseau.seuils.arret_pct': 'Arrêt complet',
   'hors_reseau.groupe.puissance_kw': 'Puissance du groupe',
-  'hors_reseau.groupe.soc_demarrage_pct': 'Seuil de démarrage du groupe',
-  'hors_reseau.groupe.soc_arret_pct': 'Seuil d’arrêt du groupe',
+  'hors_reseau.groupe.soc_demarrage_pct': 'Démarre à',
+  'hors_reseau.groupe.soc_arret_pct': 'S’arrête à',
   'hors_reseau.groupe.heures_max_par_jour': 'Heures de marche maximum par jour',
   'batterie.coupures.nombre_par_an': 'Nombre de coupures par an',
   'batterie.coupures.duree_h': 'Durée des coupures',

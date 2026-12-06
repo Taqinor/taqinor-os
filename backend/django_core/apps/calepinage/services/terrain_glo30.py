@@ -319,9 +319,8 @@ def lire_pente_surface(surface_id, surface, epingle=None, **kw):
     if sommets is None:
         return _resultat(surface_id, kw.get('maintenant'), motif=(
             "L'emplacement du champ est inconnu : le contour saisi en "
-            "mètres n'a pas de coordonnées et le site n'a pas d'épingle "
-            "(roof_layout.pin). Posez l'épingle du site ou tracez le "
-            "contour sur la carte."))
+            "mètres n'a pas de coordonnées et le site n'a pas d'épingle. "
+            "Posez l'épingle du site ou tracez le contour sur la carte."))
     resultat = _lire_pente_terrain(surface_id, sommets, **kw)
     resultat['ancrage'] = 'epingle_du_site'
     return resultat

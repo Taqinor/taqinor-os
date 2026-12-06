@@ -960,9 +960,10 @@ def simuler_batterie(charge_horaire, production_horaire, *, strategie,
             plafond_injection_kw, plafond_injection_justification, pas)
     elif plafond_injection_kw not in (None, ''):
         raise StrategieInvalide(
-            'Le plafond d’injection pilote la stratégie « plafond_injection », '
-            f'pas « {strategie} » : il ne s’applique donc pas ici (le bloc '
-            'autoconsommation l’applique au point de livraison).',
+            'Le plafond d’injection ne se règle que pour la stratégie '
+            '« Plafond d’injection » : avec la stratégie choisie, il ne '
+            's’applique pas ici (le bloc autoconsommation l’applique au '
+            'point de livraison).',
             champ=CHAMP_PLAFOND)
     tranches = None
     motifs_tranche = []
@@ -2039,14 +2040,15 @@ def vieillissement_batterie(cycles_annuels, cycles_fiche, eol_pct_fiche, *,
         return _vieillissement_omis(
             'La fiche de la batterie ne publie pas ce qu’il faut pour son '
             f'vieillissement par cycles — non renseigné(s) : {noms}. La '
-            'capacité année par année est OMISE : aucune durée de vie ni '
-            'aucune rétention de fin de vie n’est supposée.',
+            'capacité année par année n’est donc pas calculée : aucune durée '
+            'de vie ni aucune rétention de fin de vie n’est supposée.',
             champ=manquants[0], **identite)
     if annuels is None or annuels <= 0:
         return _vieillissement_omis(
             'Les cycles annuels de la batterie ne sont pas connus : ils se '
             'lisent sur le dispatch d’une année ENTIÈRE (énergie restituée ÷ '
-            'capacité utile). La capacité année par année est OMISE.',
+            'capacité utile). La capacité année par année n’est donc pas '
+            'calculée.',
             champ=CHAMP_CYCLES_ANNUELS, **identite)
 
     fin_de_vie = int(math.floor(vie / annuels + _EPSILON)) + 1

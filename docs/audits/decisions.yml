@@ -7039,6 +7039,475 @@ decisions:
     date: "2026-12-06"
     source: "fondateur, question interactive du 06/12/2026 (option recommandée) ; mesure CI du lot 21 : 201,70 Ko (panneauxAtelier 172,47 + SchemaUnifilairePanel 10,97 + Bibliotheque 7,21 + CalepinageList 6,16 + CalepinageNouveau 4,50 + BadgePerime 0,39) ; MODULE_BUDGET_KB passe de 201 à 202, le cliquet ne remonte plus ensuite"
     taches: [ACAL1352]
+  - id: D-ACAL-210
+    question: "Niveau de règles 15 (production de la pose réelle au PDF) : quand basculer, après l'essai à blanc de lot20/essai-a-blanc-niveau-15.md ?"
+    options:
+      - cle: basculer_apres_deux_controles
+        texte: "Basculer après deux contrôles : (a) la cause des 4 devis instables de l'essai est établie ; (b) un vrai PDF avant / après est relu sur un échantillon ; ensuite la migration part À PART, au lot suivant"
+      - cle: basculer_tout_de_suite
+        texte: "Basculer tout de suite"
+      - cle: ne_pas_basculer
+        texte: "Ne pas basculer"
+    reponse: basculer_apres_deux_controles
+    date: "2026-12-06"
+    source: "fondateur, question interactive du 06/12/2026 (option recommandée) ; la tâche de migration est à écrire après le rapport lot22/niveau15-deux-controles.md (aucune tâche d'ici là)"
+    taches: []
+  - id: D-ACAL-211
+    question: "ACAL790 / ACAL800 : le texte demande un code 400, le code sert 409 pour l'ordre entre deux seuils : qui a raison ?"
+    options:
+      - cle: le_code_fait_foi
+        texte: "Le code fait foi : 409 pour un ordre faux entre deux seuils, 400 pour une faute de forme ; le texte des deux tâches est amendé sur ce seul point, puis elles se cochent si le reste est prouvé"
+      - cle: changer_le_code_pour_400
+        texte: "Changer le code pour rendre 400 partout"
+    reponse: le_code_fait_foi
+    date: "2026-12-06"
+    source: "fondateur, question interactive du 06/12/2026 (option recommandée)"
+    taches: [ACAL790, ACAL800]
+  - id: D-ACAL-212
+    question: "ACAL497, ACAL692, ACAL883 : une clause ne se rejoue pas à l'écran ; la preuve « partie vue à l'écran + test automatique nommé » suffit-elle ?"
+    options:
+      - cle: oui_pour_les_trois
+        texte: "Oui, pour les trois (même règle que D-ACAL-183)"
+      - cle: rejeu_complet
+        texte: "Exiger un rejeu complet à l'écran"
+      - cle: cas_par_cas
+        texte: "Décider au cas par cas"
+    reponse: oui_pour_les_trois
+    date: "2026-12-06"
+    source: "fondateur, question interactive du 06/12/2026 (option recommandée)"
+    taches: [ACAL497, ACAL692, ACAL883]
+  - id: D-ACAL-213
+    question: "Écran Résultats : quel titre pour la production affichée ?"
+    options:
+      - cle: production_la_premiere_annee
+        texte: "« Production la première année »"
+      - cle: production_simulee
+        texte: "Garder « Production simulée »"
+      - cle: production_annuelle
+        texte: "« Production annuelle »"
+    reponse: production_la_premiere_annee
+    date: "2026-12-06"
+    source: "fondateur, question interactive du 06/12/2026 (option recommandée)"
+    taches: [ACAL700]
+  - id: D-ACAL-214
+    question: "Alerte d'ombre de l'étape Panneaux : la phrase de la maquette dit que retirer les panneaux à l'ombre « coûte peu » sans chiffre : que dire ?"
+    options:
+      - cle: perte_reelle_chiffree
+        texte: "Calculer la perte réelle de production si les panneaux à l'ombre sont retirés (avec la saison et l'heure de l'ombre), puis écrire la phrase avec ce chiffre ; d'ici là le texte actuel reste, SANS « coûte peu »"
+      - cle: garder_la_phrase
+        texte: "Garder la phrase de la maquette"
+      - cle: retirer_l_alerte
+        texte: "Retirer l'alerte"
+    reponse: perte_reelle_chiffree
+    date: "2026-12-06"
+    source: "fondateur, question interactive du 06/12/2026 (option recommandée) ; « coûte peu » n'est servi par aucun écran (relevé du 06/12 : seule la maquette v2 le porte)"
+    taches: [ACAL2051]
+  - id: D-ACAL-215
+    question: "Place du sélecteur Batterie et du geste « Retirer un panneau » : la maquette les met ailleurs."
+    options:
+      - cle: garder_les_places_actuelles
+        texte: "Garder les places actuelles"
+      - cle: suivre_la_maquette
+        texte: "Suivre la maquette"
+    reponse: garder_les_places_actuelles
+    date: "2026-12-06"
+    source: "fondateur, question interactive du 06/12/2026 (option recommandée) ; clôt le point ouvert, aucune tâche"
+    taches: []
+  - id: D-ACAL-216
+    question: "Légende des chaînes sur la carte : quelle forme ?"
+    options:
+      - cle: carte_blanche_pastille_par_chaine
+        texte: "Carte blanche avec une pastille de couleur par chaîne (maquette v2)"
+      - cle: legende_actuelle
+        texte: "Garder la légende actuelle"
+    reponse: carte_blanche_pastille_par_chaine
+    date: "2026-12-06"
+    source: "fondateur, question interactive du 06/12/2026 (option recommandée) ; portée par ACAL1830 (point 6 : légende des chaînes de la maquette v2), aucune tâche neuve"
+    taches: [ACAL1830]
+  - id: D-ACAL-217
+    question: "Onduleur choisi À LA MAIN sur l'original puis calepinage copié : le devis de la copie le reprend-il sans contrôle ?"
+    options:
+      - cle: meme_controle_convient
+        texte: "Même contrôle « convient » que pour un onduleur repris (D-ACAL-205 étendue : on ne reprend que s'il convient à la pose de la copie, sinon on le dit)"
+      - cle: reprendre_toujours
+        texte: "Reprendre toujours"
+      - cle: ne_jamais_reprendre
+        texte: "Ne jamais reprendre"
+    reponse: meme_controle_convient
+    date: "2026-12-06"
+    source: "fondateur, question interactive du 06/12/2026 (option recommandée) ; déjà au code (variantes._resultat_de_la_copie, lot 22) : ACAL2052 est une tâche de PREUVE"
+    taches: [ACAL2052]
+  - id: D-ACAL-218
+    question: "Onduleur hybride repris sur un lead « sans batterie » : le devis passe « avec batterie » ; que faire ?"
+    options:
+      - cle: basculer_et_annoncer_avant
+        texte: "Garder la bascule vers « avec batterie », mais l'ANNONCER AVANT la génération du devis"
+      - cle: refuser_la_reprise
+        texte: "Refuser la reprise"
+      - cle: basculer_en_silence
+        texte: "Basculer en silence"
+    reponse: basculer_et_annoncer_avant
+    date: "2026-12-06"
+    source: "fondateur, question interactive du 06/12/2026 (option recommandée) ; déjà servi (devis_apercu._ecarts_repris, MESSAGE_ANNONCE_REPRIS_HYBRIDE) : ACAL2053 est une tâche de PREUVE"
+    taches: [ACAL2053]
+  - id: D-ACAL-219
+    question: "Le rapport d'étude dit « Production simulée de la pose », l'écran Résultats « Production la première année » : quel titre pour le rapport ?"
+    options:
+      - cle: aligner_sur_l_ecran
+        texte: "Aligner le rapport sur l'écran : « Production la première année » (français et anglais) ; aucun chiffre ne change"
+      - cle: garder_le_titre_du_rapport
+        texte: "Garder le titre actuel du rapport (l'écran et le PDF n'ont plus le même nom)"
+      - cle: troisieme_titre
+        texte: "Réécrire les deux avec un troisième titre"
+    reponse: aligner_sur_l_ecran
+    date: "2026-12-06"
+    source: "fondateur, question interactive du 06/12/2026, seconde séance (option recommandée ; Q1 de lot22/questions-ouvertes-lot22.md) ; clôt le dernier reste de D-ACAL-213, qui ne citait que ACAL700 ; texte d'un document client : tâche à écrire (ACAL2058)"
+    taches: [ACAL2058]
+  - id: D-ACAL-220
+    question: "Coupures n° 4 et 7 (schéma électrique de l'annexe, ATS, « Compteur SRM ») : quelle date de retrait ?"
+    options:
+      - cle: instant_reel_du_deploiement
+        texte: "L'instant RÉEL du déploiement, enregistré par l'ERP, jamais une date écrite d'avance (aucun devis signé ne bouge)"
+      - cle: date_provisoire
+        texte: "Garder la date provisoire du 08/12 à minuit"
+      - cle: autre_date_fixe
+        texte: "Choisir soi-même une autre date fixe"
+    reponse: instant_reel_du_deploiement
+    date: "2026-12-06"
+    source: "fondateur, question interactive du 06/12/2026, seconde séance (option recommandée ; Q3 de lot22/questions-ouvertes-lot22.md) ; précise D-ACAL-194 (signés électroniquement intouchés) ; branche lot21/coupures-goldens à reprendre (RETRAIT_COUPURES_LOT21_LE provisoire)"
+    taches: [ACAL2060]
+  - id: D-ACAL-221
+    question: "Marque du lot 10 (migration 0164) qui fait garder l'ancienne mise en page du PDF à d'anciens devis : la garder ?"
+    options:
+      - cle: retirer_la_marque
+        texte: "Retirer la marque : ces devis prennent la mise en page actuelle à la régénération ; les devis signés électroniquement restent intouchés"
+      - cle: garder_la_marque
+        texte: "Garder la marque (ces anciens devis gardent l'ancien PDF, au prix d'un code à entretenir)"
+      - cle: retirer_pour_les_non_envoyes
+        texte: "Retirer la marque seulement pour les devis non envoyés"
+    reponse: retirer_la_marque
+    date: "2026-12-06"
+    source: "fondateur, question interactive du 06/12/2026, seconde séance (option recommandée ; Q2 de lot22/questions-ouvertes-lot22.md) ; suite de D-ACAL-181 et D-ACAL-194 ; tâche à écrire (ACAL2059)"
+    taches: [ACAL2059]
+  - id: D-ACAL-222
+    question: "Coupure n° 11 (inclinaison supposée 30° → 20°) : production et économies d'un devis envoyé sans production enregistrée baissent jusqu'à environ 2 % : la plier ?"
+    options:
+      - cle: plier_apres_une_liste_montree
+        texte: "Oui, APRÈS une liste montrée : d'abord la liste des devis envoyés dont un chiffre bouge (sans rien modifier), le fondateur la voit, puis la coupure est pliée ; signés électroniquement intouchés"
+    reponse: plier_apres_une_liste_montree
+    date: "2026-12-06"
+    source: "fondateur, question interactive du 06/12/2026, seconde séance (question posée de vive voix, hors liste instruite ; les options écartées ne sont pas conservées dans la source) ; précise D-ACAL-194 et D-ACAL-181 ; tâche à écrire : liste à blanc, puis pliage (ACAL2061)"
+    taches: [ACAL2061]
+  - id: D-ACAL-223
+    question: "Ligne « Un seul chiffre de production » d'un devis signé électroniquement resté aux anciennes règles : quelle phrase ?"
+    options:
+      - cle: phrase_signe_sans_geste
+        texte: "« Ce devis est signé : il garde la production standard de la ville, il ne sera pas modifié. » Aucun geste proposé"
+      - cle: phrase_actuelle
+        texte: "Reprendre la phrase actuelle « Ce devis garde la production standard de la ville (règles d'avant le 21/11) »"
+      - cle: aucune_phrase
+        texte: "Aucune phrase : ligne grise vide"
+    reponse: phrase_signe_sans_geste
+    date: "2026-12-06"
+    source: "fondateur, question interactive du 06/12/2026, seconde séance (option recommandée ; Q4 de lot22/questions-ouvertes-lot22.md)"
+    taches: [ACAL2056]
+  - id: D-ACAL-224
+    question: "Étape Résultats d'un calepinage lié à un devis envoyé : quelle phrase ?"
+    options:
+      - cle: phrase_de_l_ecran_livre
+        texte: "La phrase de l'écran livré (« Production de la conception : … le devis envoyé porte le même chiffre ») ; le texte de la tâche est corrigé"
+      - cle: production_retenue_par_le_devis
+        texte: "Revenir à « Production retenue par le devis » (retoucher l'écran livré)"
+      - cle: les_deux_phrases
+        texte: "Afficher les deux phrases l'une sous l'autre"
+    reponse: phrase_de_l_ecran_livre
+    date: "2026-12-06"
+    source: "fondateur, question interactive du 06/12/2026, seconde séance (option recommandée ; Q5 de lot22/questions-ouvertes-lot22.md) ; confirme D-ACAL-90 (prise par l'orchestrateur)"
+    taches: [ACAL1956]
+  - id: D-ACAL-225
+    question: "Longueur des chaînes inconnue pour un contact sans onduleur choisi : « 16 par défaut » ?"
+    options:
+      - cle: a_confirmer_sans_chiffre
+        texte: "« Longueur des chaînes à confirmer », SANS chiffre, avec un « ? » qui explique"
+      - cle: seize_par_defaut
+        texte: "Maintenir « 16 modules par défaut »"
+      - cle: rien_ecrire
+        texte: "Ne rien écrire tant que l'onduleur n'est pas choisi"
+    reponse: a_confirmer_sans_chiffre
+    date: "2026-12-06"
+    source: "fondateur, question interactive du 06/12/2026, seconde séance (option recommandée ; Q6 de lot22/questions-ouvertes-lot22.md)"
+    taches: [ACAL1648]
+  - id: D-ACAL-226
+    question: "Champs « Dimensions » de l'étape Toit : toit entier ou pan sélectionné ?"
+    options:
+      - cle: toit_entier_pan_en_secondaire
+        texte: "Toit entier comme la maquette v2, cote du pan sélectionné en ligne secondaire"
+      - cle: cote_du_pan_avec_note
+        texte: "Garder la cote du pan avec sa note"
+      - cle: les_deux_au_meme_niveau
+        texte: "Montrer les deux au même niveau"
+    reponse: toit_entier_pan_en_secondaire
+    date: "2026-12-06"
+    source: "fondateur, question interactive du 06/12/2026, seconde séance (option recommandée ; Q7 de lot22/questions-ouvertes-lot22.md) ; D-ACAL-179 (la maquette v2 fait foi)"
+    taches: [ACAL1827]
+  - id: D-ACAL-227
+    question: "Pan vide à côté d'un pan garni : alerte orange ou ligne grise ?"
+    options:
+      - cle: ligne_grise_d_information
+        texte: "Ligne grise d'information (écran actuel) ; le texte de la tâche est corrigé"
+      - cle: alerte_orange
+        texte: "Alerte orange à régler"
+      - cle: orange_au_dela_d_un_seuil
+        texte: "Alerte orange seulement si le pan vide est plus grand qu'un seuil"
+    reponse: ligne_grise_d_information
+    date: "2026-12-06"
+    source: "fondateur, question interactive du 06/12/2026, seconde séance (option recommandée ; Q8 de lot22/questions-ouvertes-lot22.md) ; D-ACAL-184 reste valable pour « aucun panneau du tout »"
+    taches: [ACAL864]
+  - id: D-ACAL-228
+    question: "Refus d'une saisie incohérente dans le calepinage (plage horaire, ordre entre deux seuils…) : code 409 ou 400 ? (règle générale : que voit l'utilisateur quand l'ERP refuse ?)"
+    options:
+      - cle: message_clair_jamais_un_numero
+        texte: "Quand l'ERP refuse une saisie dans le calepinage, l'écran dit TOUJOURS en clair ce qui ne va pas et dans quel champ, JAMAIS un numéro d'erreur ni un nom technique ; le numéro interne (400 / 409) n'est plus une question de fondateur"
+      - cle: garder_409
+        texte: "Étendre « le code fait foi » à ACAL828 : garder 409, amender le texte"
+      - cle: passer_a_400_pour_ce_cas
+        texte: "Passer à 400 pour ce seul cas"
+      - cle: passer_a_400_partout
+        texte: "Passer à 400 partout"
+    reponse: message_clair_jamais_un_numero
+    date: "2026-12-06"
+    source: "fondateur, question interactive du 06/12/2026, seconde séance ; réponse libre MOT POUR MOT : « oublie quand j'ai dis le code fait fois ! il faut toujours sortir le bon message et pas des chiffres » ; confirmée ensuite par question : quand l'ERP refuse une saisie dans le calepinage, l'écran dit TOUJOURS en clair ce qui ne va pas et dans quel champ, JAMAIS un numéro d'erreur ni un nom technique. REMPLACE D-ACAL-211 (« le code fait foi », 06/12/2026 matin), RETIRÉE dans cette formulation ; D-ACAL-211 reste écrite plus haut, sans changement : ce qui compte est le MESSAGE vu à l'écran, plus le numéro. ACAL790 et ACAL800 (cochées le 06/12 sous l'ancienne règle) : leur coche ne tient que si le message affiché est clair, à vérifier par l'orchestrateur ; sinon retour à « preuve due » avec une tâche de correction. Tâche de balayage des refus et garde : ACAL2062"
+    taches: [ACAL790, ACAL800, ACAL828, ACAL2062]
+  - id: D-ACAL-229
+    question: "Tableau mensuel Expert : colonne dont les données ne sont pas servies ?"
+    options:
+      - cle: colonne_gardee_avec_tiret_et_raison
+        texte: "Colonne gardée avec « — » et sa raison (écran actuel)"
+      - cle: colonne_absente
+        texte: "Colonne absente"
+    reponse: colonne_gardee_avec_tiret_et_raison
+    date: "2026-12-06"
+    source: "fondateur, question interactive du 06/12/2026, seconde séance (option recommandée ; Q11 de lot22/questions-ouvertes-lot22.md) ; le texte d'ACAL707 est amendé, ACAL1633 inchangée"
+    taches: [ACAL707, ACAL1633]
+  - id: D-ACAL-230
+    question: "Tâches SANS écran : un test automatique nommé, vu vert par la CI, suffit-il seul ?"
+    options:
+      - cle: oui_pour_les_taches_sans_ecran
+        texte: "Oui, seulement pour les tâches qui n'ont vraiment aucun écran (test automatique nommé, vu vert en CI, plus le geste en ligne de commande écrit dans la tâche)"
+      - cle: preuve_a_l_ecran_quand_meme
+        texte: "Exiger quand même une preuve à l'écran"
+      - cle: tache_par_tache
+        texte: "Décider tâche par tâche"
+    reponse: oui_pour_les_taches_sans_ecran
+    date: "2026-12-06"
+    source: "fondateur, question interactive du 06/12/2026, seconde séance (option recommandée ; Q14 de lot22/questions-ouvertes-lot22.md) ; même esprit que D-ACAL-183 et D-ACAL-212 ; « et suivantes » : toute tâche qui n'a vraiment aucun écran"
+    taches: [ACAL2026, ACAL2044, ACAL1674, ACAL1961]
+  - id: D-ACAL-231
+    question: "Ordre des chaînes sur les documents de chantier ?"
+    options:
+      - cle: par_numero
+        texte: "Par numéro (en place)"
+      - cle: ordre_du_dessin
+        texte: "Dans l'ordre du dessin"
+      - cle: numero_en_liste_dessin_sur_plan
+        texte: "Par numéro dans la liste, ordre du dessin sur le plan"
+    reponse: par_numero
+    date: "2026-12-06"
+    source: "fondateur, question interactive du 06/12/2026, seconde séance (option recommandée ; Q10 de lot22/questions-ouvertes-lot22.md) ; confirme le choix déjà codé, aucune tâche"
+    taches: []
+  - id: D-ACAL-232
+    question: "Import d'un dessin aux coordonnées absurdes : à partir de quelle taille refuser ?"
+    options:
+      - cle: au_dela_d_un_tres_grand_site
+        texte: "Au-delà d'un très grand site (ordre de grandeur : dix hectares), avec un message clair"
+      - cle: valeurs_impossibles_seulement
+        texte: "Refuser seulement les valeurs impossibles (non finies ou au-delà de la planète)"
+      - cle: avertir_sans_refuser
+        texte: "Ne pas refuser, afficher un avertissement"
+    reponse: au_dela_d_un_tres_grand_site
+    date: "2026-12-06"
+    source: "fondateur, question interactive du 06/12/2026, seconde séance (option recommandée ; Q12 de lot22/questions-ouvertes-lot22.md) ; le message de refus suit D-ACAL-228"
+    taches: [ACAL1749]
+  - id: D-ACAL-233
+    question: "Texte d'une tâche contre maquette v2 sur six écrans (tuile choisie, ombre de la barre d'outils, police des boutons, ordre de l'étape Électrique…) : qui fait foi ?"
+    options:
+      - cle: maquette_v2_fait_foi_partout
+        texte: "La maquette v2 fait foi PARTOUT, sauf décision contraire déjà prise ; les textes sont corrigés, la question n'est plus reposée"
+    reponse: maquette_v2_fait_foi_partout
+    date: "2026-12-06"
+    source: "fondateur, question interactive du 06/12/2026, seconde séance (question posée de vive voix, hors liste instruite ; les options écartées ne sont pas conservées dans la source) ; étend D-ACAL-179 à tout écart du même genre ; ACAL1300, ACAL1802, ACAL1804, ACAL1941 (a) et toute tâche du même genre"
+    taches: [ACAL1300, ACAL1802, ACAL1804, ACAL1941]
+  - id: D-ACAL-234
+    question: "Nom du bloc de l'export DXF du plan de pose (MODULE_POSE ou MODULE) ?"
+    options:
+      - cle: garder_module_pose
+        texte: "Garder MODULE_POSE (le bloc MODULE reste celui du plan de câblage) ; le texte d'ACAL1721 est corrigé"
+      - cle: renommer_en_module
+        texte: "Renommer en MODULE (le bloc du plan de câblage devrait changer aussi)"
+      - cle: un_seul_bloc_module
+        texte: "Un seul bloc MODULE avec tous les attributs"
+    reponse: garder_module_pose
+    date: "2026-12-06"
+    source: "décision PRISE PAR L'ORCHESTRATEUR EN L'ABSENCE DU FONDATEUR, À CONFIRMER (seconde séance du 06/12/2026 : choix purement technique, non posé ; Q13 de lot22/questions-ouvertes-lot22.md, option recommandée) ; fait : BLOC_MODULE_POSE dans services/export_dxf.py ; vu seulement par un dessinateur"
+    taches: [ACAL1721]
+  - id: D-ACAL-235
+    question: "ACAL2025 : des lectures de `conception_retenue_du_devis` sont conservées volontairement : que dit le « fini quand » ?"
+    options:
+      - cle: reecrire_le_fini_quand
+        texte: "Réécrire le « fini quand » : des lectures de `conception_retenue_du_devis` sont conservées volontairement"
+    reponse: reecrire_le_fini_quand
+    date: "2026-12-06"
+    source: "décision PRISE PAR L'ORCHESTRATEUR EN L'ABSENCE DU FONDATEUR, À CONFIRMER (seconde séance du 06/12/2026 : choix purement technique, non posé ; lot22/questions-ouvertes-lot22.md, section « Sortis de la liste ») ; le plan note lui-même que ces lectures sont conservées volontairement"
+    taches: [ACAL2025]
+  - id: D-ACAL-236
+    question: "PDF du devis, bloc des garanties : un devis propose deux onduleurs dont les garanties diffèrent (ex. 10 ans sans batterie, 5 ans avec batterie) ; le PDF n'affiche aujourd'hui AUCUNE garantie d'onduleur. Que doit-il afficher ?"
+    options:
+      - cle: une_ligne_par_option
+        texte: "Une ligne par option, chacune avec la vraie durée lue sur la fiche de son onduleur. Rien d'inventé, rien de caché. Touche aussi les devis déjà envoyés à leur prochaine régénération (D-ACAL-181)"
+      - cle: ne_rien_afficher
+        texte: "Ne rien afficher (état actuel, règle CE2E4 « ou l'omission »)"
+    reponse: une_ligne_par_option
+    date: "2026-12-06"
+    source: "fondateur, question interactive du 06/12/2026, troisième séance (lot22/reponses-fondateur-0612-c.md, réponse n° 1 ; causes lues dans lot22/niveau15-causes-deux-ecarts.md, section A). Défaut établi par le même rapport, pas une décision : un devis qui n'imprime QU'UNE option lit l'onduleur de l'option NON imprimée (builder.py, rétrécissement QF6) ; il ne faut lire que l'option rendue (comme legacy_etude.py::garanties_onduleur_document). Tâche : ACAL2063 (moteur du PDF, theme.py::_lignes_onduleur)"
+    taches: [ACAL2063]
+  - id: D-ACAL-237
+    question: "PDF du devis, en-tête : « Validité : jusqu'au … · prix révisable au-delà » s'imprime aussi sur un devis déjà ACCEPTÉ. Que doit lire le client sur un devis accepté ?"
+    options:
+      - cle: date_sans_prix_revisable
+        texte: "La date, sans « prix révisable au-delà » : sur un devis accepté le prix est convenu. Un devis seulement envoyé garde la mention complète. Vaut pour le résidentiel et le C&I, devis neufs et anciens"
+      - cle: aucune_mention
+        texte: "Aucune mention de validité"
+      - cle: garder_mention_complete
+        texte: "Garder la mention complète"
+    reponse: date_sans_prix_revisable
+    date: "2026-12-06"
+    source: "fondateur, question interactive du 06/12/2026, troisième séance (lot22/reponses-fondateur-0612-c.md, réponse n° 2 ; causes lues dans lot22/niveau15-causes-deux-ecarts.md, section B : aucun chemin ne lit le statut du devis). Tâche : ACAL2064 (residential/cover.py::pastille_validite, ci/couverture.py)"
+    taches: [ACAL2064]
+  - id: D-ACAL-238
+    question: "Qui déploie les lots du calepinage à partir de maintenant ? (la session « Calepinage L5 lot 11 » rapportait les mots du fondateur « tell the L5 session to do it that way and to deploy itself » ; question reposée directement, la règle du dépôt disant l'inverse)"
+    options:
+      - cle: claude_sans_attendre
+        texte: "Toi, Claude, sans attendre : après la fusion d'un lot du calepinage L5, la session L5 lance elle-même `scripts/deploy-prod.ps1` (script d'`origin/main` à jour, un seul déploiement par lot, jamais deux à la fois, jamais la minuterie), sans attendre que le fondateur ait lu la liste des changements — elle la lui écrit quand même. Puis un tour court sur l'ERP réel, en LECTURE SEULE (ou sur un dossier d'essai clairement nommé) : carte avec la vraie clé, un PDF `/proposal`, une simulation, la vitesse. Jamais de rejeu qui écrit sur un dossier réel"
+      - cle: claude_apres_lecture
+        texte: "Claude après lecture de la liste par le fondateur"
+      - cle: fondateur_comme_avant
+        texte: "Le fondateur comme avant"
+    reponse: claude_sans_attendre
+    date: "2026-12-06"
+    source: "fondateur, question interactive du 06/12/2026, troisième séance (lot22/reponses-fondateur-0612-c.md, réponse n° 4). EXCEPTION limitée aux lots du calepinage L5 : toute autre session s'arrête toujours à la fusion (règle « Deploys » de CLAUDE.md, amendée ; docs/claude-memory/deploy-manuel-1711.md). Faits lus en production le 06/12 : le serveur sert 540c7c4e75 (PR #1628, déployée le 05/12 à 23:24 UTC), les lots 12 à 20 et le niveau 15 y sont ; minuterie désactivée ; 12 conteneurs debout"
+    taches: []
+  - id: D-ACAL-239
+    question: "Organisation transmise par la session « Calepinage L5 lot 11 » : une session « Preuves » sur ce poste (pile de revue, rejeux, coches) et une session « Corrections » dans le cloud (code, PR, tests avec une vraie base). Quand basculer ?"
+    options:
+      - cle: a_la_fusion_du_lot_22
+        texte: "À la fusion du lot 22 : le lot 22 se finit comme aujourd'hui ; ensuite cette session devient « Preuves » et la session « Corrections » démarre dans le cloud, APRÈS un essai de dix minutes qui vérifie que le cloud sait lancer les tests avec une base"
+      - cle: maintenant
+        texte: "Maintenant"
+      - cle: pas_de_bascule
+        texte: "Pas de bascule"
+    reponse: a_la_fusion_du_lot_22
+    date: "2026-12-06"
+    source: "fondateur, question interactive du 06/12/2026, troisième séance (lot22/reponses-fondateur-0612-c.md, réponse n° 3). Décision d'ORGANISATION, sous condition : l'essai de dix minutes du cloud (tests avec une base). Doctrine portée dans .claude/skills/go-deep/L4.md « Token economy » et docs/claude-memory/agents-legers-economie-tokens.md"
+    taches: []
+  - id: D-ACAL-240
+    question: "Le lot 22 dépasse le plafond gelé du poids du module calepinage (202,33 Ko mesurés sur un vrai build pour 202) : alléger d'abord ou relever le plafond ?"
+    options:
+      - cle: regeler_a_203
+        texte: "REGELER le plafond du module à 203 Ko (palier entier au-dessus du poids mesuré), même règle que D-ACAL-171, D-ACAL-177 et D-ACAL-209 ; l'allègement du module reste une tâche à part"
+      - cle: alleger_d_abord
+        texte: "Alléger le module d'abord (décodeurs de refus en double), sans toucher au plafond"
+    reponse: regeler_a_203
+    date: "2026-12-06"
+    source: "fondateur, 06/12/2026, mot pour mot : « releve le plafond et avance » (réponse à l'annonce de la lane d'allègement, arrêtée) ; mesure du lot 22 sur vite build, tête ecc7794e5 : 202,33 Ko (panneauxAtelier 173,10 + SchemaUnifilairePanel 10,96 + Bibliotheque 7,20 + CalepinageList 6,16 + CalepinageNouveau 4,51 + BadgePerime 0,39) ; MODULE_BUDGET_KB passe de 202 à 203, le cliquet ne remonte plus ensuite ; le palier 203 est le choix de l'orchestrateur (le fondateur n'a pas donné de nombre)"
+    taches: [ACAL1352]
+  - id: D-ACAL-241
+    question: "Étape Toit, champs « Dimensions » : depuis ACAL1827 (toit entier en haut, pan en ligne secondaire), on ne peut plus changer la cote d'un pan en mode guidé quand le toit a plusieurs pans. Que fait la ligne du pan ?"
+    options:
+      - cle: ligne_du_pan_modifiable
+        texte: "Ligne du pan MODIFIABLE : les champs du haut montrent le toit entier ; la ligne secondaire « Pan sélectionné » porte deux champs où l'on corrige la longueur et la largeur de ce pan, comme avant"
+      - cle: lecture_seule
+        texte: "Ligne du pan en lecture seule ; la correction d'un pan se fait en mode Avancé"
+    reponse: ligne_du_pan_modifiable
+    date: "2026-12-06"
+    source: "fondateur, question interactive du 06/12/2026, quatrième séance (option recommandée) ; docs/audits/l5-calepinage/lot22/reponses-fondateur-0612-d.md n° 2 ; critique-plis-0612.md D1 et D2 ; construit par la lane lot22/corrections-critique (9c96c790d, e23405cbb)"
+    taches: [ACAL1827]
+  - id: D-ACAL-242
+    question: "La règle « le bon message, pas de nom technique » (D-ACAL-228) touche des phrases figées dans des fichiers de référence (goldens, contract_samples). Une lane peut-elle les mettre à jour quand SEUL un texte change ?"
+    options:
+      - cle: oui_texte_seul_chiffres_verifies
+        texte: "Oui : un fichier de référence n'est mis à jour que si un vérificateur confirme qu'AUCUN chiffre n'y bouge, uniquement des mots ; la liste des phrases changées (avant → après) est remise au fondateur"
+      - cle: attendre_le_fondateur
+        texte: "Non : chaque fichier de référence attend la relecture du fondateur"
+    reponse: oui_texte_seul_chiffres_verifies
+    date: "2026-12-06"
+    source: "fondateur, question interactive du 06/12/2026, quatrième séance (option recommandée) ; docs/audits/l5-calepinage/lot22/reponses-fondateur-0612-d.md n° 3 ; appliqué par la lane lot22/refus-references, liste dans docs/audits/l5-calepinage/lot22/references-textes-changes.md ; ne lève PAS la règle générale : un chiffre de référence ne bouge jamais sans décision"
+    taches: [ACAL2062]
+  - id: D-ACAL-243
+    question: "Coupure n° 11 (inclinaison 30° → 20°), retrait de la marque du lot 10, montée au niveau 15 des anciens devis : si la liste à blanc sort VIDE (aucun devis envoyé ne change), peut-on appliquer sans attendre le fondateur ?"
+    options:
+      - cle: appliquer_si_liste_vide
+        texte: "Oui si la liste est vide. Liste non vide : rien n'est touché, la liste est montrée au fondateur, sans montant ni nom de client"
+      - cle: toujours_montrer
+        texte: "Toujours montrer la liste d'abord, même vide"
+    reponse: appliquer_si_liste_vide
+    date: "2026-12-06"
+    source: "fondateur, question interactive du 06/12/2026, quatrième séance (option recommandée) ; docs/audits/l5-calepinage/lot22/reponses-fondateur-0612-d.md n° 4"
+    taches: [ACAL2059, ACAL2061, ACAL2065]
+  - id: D-ACAL-244
+    question: "Les plafonds de taille (fichier de plus de 2 000 lignes, fonction de plus de 100 lignes, fonction neuve de plus de 60 lignes, poids du module calepinage, poids total des pages du site, poids par morceau, nombre de morceaux) bloquent le lot 22 et occupent des lanes : la campagne L5 calepinage doit-elle continuer à les respecter ?"
+    options:
+      - cle: qualite_seule_toutes_tailles_ignorees
+        texte: "Non : pendant toute la campagne L5 calepinage AUCUNE taille n'est un critère, sur tout l'ERP (fichiers, fonctions, poids des pages) ; les lanes ne travaillent que la qualité (défauts, chiffres, messages, preuves)"
+      - cle: garder_les_plafonds
+        texte: "Oui : chaque lot tient ses plafonds avant de fusionner"
+    reponse: qualite_seule_toutes_tailles_ignorees
+    date: "2026-12-06"
+    source: "fondateur, 06/12/2026, mot pour mot : « oublie la taille des fichier pour l'instant pour tout cette L5 calepinage, work only on quality », puis, l'orchestrateur ayant d'abord gardé le plafond de poids des pages : « je parlais de toute les tailles de fichier de page et de tout lerp de touuuut » ; appliqué au lot 22 : (1) lignes « Exception C20 » FICHIER_MUR, FONCTION_MUR et FONCTION_NEUVE sur backend/, frontend/, apps/ et scripts/, portées par la tâche cochée ACAL1965 — chaque lot suivant de la campagne les porte sur une de ses tâches cochées ; (2) plafonds de poids mis hors d'atteinte, la mesure reste imprimée : module calepinage 203 -> 400 Ko (budget.test.mjs), total du site 4215 -> 6000 Ko, morceau laissé à 350 Ko (loin du plus gros morceau, un test de l'outil s'y appuie), outil toiture 665 -> 1000 Ko, nombre de morceaux 635 -> 900 (check_bundle_budget.mjs) — ces valeurs sont le choix de l'orchestrateur, le fondateur n'a pas donné de nombre ; « pour l'instant » : dette à reprendre quand le fondateur le dit (resserrer chaque plafond à la mesure du moment ; fichiers grossis au lot 22 : roof-tool-pro11.ts, quote_engine/builder.py, generate_devis_premium.py, test_regles_calcul_nouveaux_rendus.py) ; remplace D-ACAL-240 pour la durée de la campagne ; ne touche NI les fichiers de référence (D-ACAL-242), NI les autres gardes (façades, réglages, gardes neuves, tests)"
+    taches: [ACAL1965]
+  - id: D-ACAL-245
+    question: "Page publique du site : un visiteur saisit une surface de toit de plus de 10 hectares ; que fait le formulaire ?"
+    options:
+      - cle: message_demande_envoyee
+        texte: "Un message sous le champ dit que cette surface ne sera pas transmise ; la demande part quand même, sans la surface : aucune demande ne peut être perdue"
+      - cle: bloquer_l_envoi
+        texte: "Le visiteur doit corriger la surface avant de pouvoir envoyer"
+    reponse: message_demande_envoyee
+    date: "2026-12-06"
+    source: "fondateur, question interactive du 06/12/2026, cinquième séance (option recommandée) ; docs/audits/l5-calepinage/lot22/reponses-fondateur-0612-e.md n° 1"
+    taches: []
+  - id: D-ACAL-246
+    question: "PDF client du pompage : quand le variateur est juste ou trop petit pour la pompe, le document remis au client doit-il le dire ?"
+    options:
+      - cle: ecran_seulement
+        texte: "Non : la réserve sur le variateur reste sur l'écran du vendeur, le PDF client n'en parle pas (règle déjà gardée par un test)"
+      - cle: phrase_client
+        texte: "Oui : le PDF client porte une phrase simple sur le variateur"
+    reponse: ecran_seulement
+    date: "2026-12-06"
+    source: "fondateur, question interactive du 06/12/2026, cinquième séance (option recommandée) ; docs/audits/l5-calepinage/lot22/reponses-fondateur-0612-e.md n° 2"
+    taches: []
+  - id: D-ACAL-247
+    question: "Dans le calepinage, après « Générer le devis », le bouton « Voir le devis » ouvre quoi ?"
+    options:
+      - cle: fiche_du_devis
+        texte: "La fiche du devis qui vient d'être créé"
+      - cle: liste_surlignee
+        texte: "La liste des devis, la ligne du nouveau devis mise en évidence"
+    reponse: fiche_du_devis
+    date: "2026-12-06"
+    source: "fondateur, question interactive du 06/12/2026, cinquième séance (option recommandée) ; docs/audits/l5-calepinage/lot22/reponses-fondateur-0612-e.md n° 3"
+    taches: [ACAL866]
+  - id: D-ACAL-248
+    question: "Un exemple de contrat interne (etude_horaire.json, jamais vu par un client) porte la phrase d'avertissement du couple panneau / onduleur ; elle a été réécrite au lot 22 (configuration supposée dite, un courant cité en moins), les valeurs comparées restant inchangées : ce changement, hors de la lettre de D-ACAL-242 (des nombres apparaissent et disparaissent dans une phrase), est-il gardé ?"
+    options:
+      - cle: garder
+        texte: "Garder : l'exemple dit ce que le serveur sert ; aucun champ numérique ne change"
+      - cle: revenir
+        texte: "Revenir à l'ancienne phrase et défaire la correction du message côté serveur"
+    reponse: garder
+    date: "2026-12-06"
+    source: "fondateur, question interactive du 06/12/2026, cinquième séance (option recommandée) ; docs/audits/l5-calepinage/lot22/reponses-fondateur-0612-e.md n° 4"
+    taches: []
   - id: D-APOD-1
     question: "Le passe-outre du Directeur reconnaît le Directeur au droit « Voir le journal », que tout Administrateur peut octroyer à n'importe quel rôle : qui est Directeur ?"
     options:

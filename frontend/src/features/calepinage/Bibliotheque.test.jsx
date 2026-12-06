@@ -230,6 +230,17 @@ describe('CAL201 — les quatre listes, depuis les DEUX endpoints réels', () =>
     expect(screen.getByText(/Aucun matériel favori réglé/)).toBeInTheDocument()
   })
 
+  it('Lot 22 — un refus du serveur sans motif dit quoi faire, sans numéro d’erreur', async () => {
+    mocks.hasPermission.mockReturnValue(true)
+    mocks.getParametres.mockRejectedValueOnce({ response: { status: 500, data: {} } })
+    mocks.getParametres.mockResolvedValue({ data: REGLAGES })
+    mocks.getModeles.mockResolvedValue({ data: MODELES })
+    render(<Bibliotheque />)
+    const bloc = await screen.findByTestId('cal-biblio-erreur')
+    expect(bloc).toHaveTextContent('La bibliothèque n’a pas pu être chargée : réessayez.')
+    expect(bloc.textContent).not.toMatch(/500|code/)
+  })
+
   it('T4-X3-006 — un échec de chargement dit pourquoi et offre « Réessayer »', async () => {
     mocks.hasPermission.mockReturnValue(true)
     // Pile qui ne répond pas : aucune réponse HTTP, donc aucun motif serveur.

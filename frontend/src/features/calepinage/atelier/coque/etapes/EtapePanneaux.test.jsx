@@ -240,7 +240,7 @@ describe('étape Panneaux — panneau de droite', () => {
     // dite dans une seconde phrase complète — jamais « 4,40 kWc — 6 panneaux de 710 W ».
     await waitFor(() => expect(facture.querySelector('.cal-pan-option-ligne')).toHaveTextContent('6 panneaux de 710 W · 4,26 kWc'))
     expect(facture.querySelector('[data-zone="conception-du-lead"]'))
-      .toHaveTextContent('La conception du lead compte 8 panneaux de 550 W, 4,4 kWc.')
+      .toHaveTextContent('D’après les factures du lead : 8 panneaux de 550 W, 4,4 kWc.')
     expect(facture).not.toHaveTextContent('4,40 kWc —')
     fireEvent.click(facture)
     expect(document.getElementById('rp9-need-input').value).toBe('6')
@@ -264,7 +264,49 @@ describe('étape Panneaux — panneau de droite', () => {
     const facture = screen.getByTestId('cal-panneaux-option-facture')
     await waitFor(() => expect(facture.querySelector('[data-zone="conception-du-lead"]')).toHaveTextContent(attendu))
     expect(facture.querySelector('[data-zone="conception-du-lead"]'))
-      .toHaveTextContent('La conception du lead compte 7 panneaux de 710 W, 4,97 kWc.')
+      .toHaveTextContent('D’après les factures du lead : 7 panneaux de 710 W, 4,97 kWc.')
+  })
+
+  /* Lot 22 reprise (ACAL1900, critique R75) — pose de 16 × 710 W enregistrée : la conception relancée compte 16, mais la
+     cible servie (`cible_factures`) reste la taille des FACTURES (8 × 710 W, 5,68 kWc). Module de 500 W choisi : la phrase
+     disait « La conception du lead compte 8 panneaux de 710 W, 5,68 kWc », fausse (la conception en compte 16). Elle dit
+     ce que le nombre EST : la taille d’après les factures du lead. */
+  it('ACAL1900 — après une pose enregistrée, la phrase dit la taille des factures, jamais « la conception du lead compte »', async () => {
+    monterConstructeur({ besoin: '16' })
+    document.getElementById('rp9-pan-module-select').value = 'produit-1'
+    const catalogue = [{ ...CATALOGUE[0], module: { ...CATALOGUE[0].module, libelle: 'Module 500 Wc', pmaxWc: 500 } }]
+    calepinageApi.calepinages.modulesDisponibles.mockResolvedValue({ data: {
+      modules: catalogue, panneaux_selon_watt: { 500: 11 }, kwc_selon_watt: { 500: 5.5 } } })
+    calepinageApi.calepinages.cibleFactures.mockResolvedValue({ data: {
+      cible_factures: { panneaux: 8, kwc: 5.68, module_wc: 710 }, refus: '', calcul_en_cours: false } })
+    rendre()
+    const facture = screen.getByTestId('cal-panneaux-option-facture')
+    const phrase = () => facture.querySelector('[data-zone="conception-du-lead"]')
+    await waitFor(() => expect(phrase()).toHaveTextContent(
+      'Ce panneau de 500 W n’est pas celui de la conception du lead : il en faut 11 au lieu de 8. D’après les factures du lead : 8 panneaux de 710 W, 5,68 kWc.'))
+    expect(document.body).not.toHaveTextContent('La conception du lead compte')
+  })
+
+  /* Lot 22 (R51 D1) — « Ce panneau de 715 W n'est pas celui de la conception … 3 panneaux de 717 W » : le serveur servait
+     un watt recalculé depuis le kWc ARRONDI. Le watt servi est le watt réel du module de la conception ; sans lui
+     (`module_wc` nul), l'écran ne compare à aucun chiffre et ne dit rien d'un écart. */
+  it.each([
+    ['même module que la conception (715 W)', 715],
+    ['watt de la conception non servi (nul)', null],
+  ])('lot 22 — %s : aucune phrase « n’est pas celui de la conception »', async (_nom, moduleWc) => {
+    monterConstructeur({ besoin: '3' })
+    document.getElementById('rp9-pan-module-select').value = 'produit-1'
+    const catalogue = [{ ...CATALOGUE[0], module: { ...CATALOGUE[0].module, libelle: 'Module 715 Wc', pmaxWc: 715 } }]
+    calepinageApi.calepinages.modulesDisponibles.mockResolvedValue({ data: {
+      modules: catalogue, panneaux_selon_watt: { 715: 3 }, kwc_selon_watt: { 715: 2.15 } } })
+    calepinageApi.calepinages.cibleFactures.mockResolvedValue({ data: {
+      cible_factures: { panneaux: 3, kwc: 2.15, module_wc: moduleWc }, refus: '', calcul_en_cours: false } })
+    rendre()
+    const facture = screen.getByTestId('cal-panneaux-option-facture')
+    await waitFor(() => expect(facture).toBeInTheDocument())
+    await waitFor(() => expect(calepinageApi.calepinages.cibleFactures).toHaveBeenCalled())
+    expect(document.body).not.toHaveTextContent('n’est pas celui de la conception')
+    expect(document.body).not.toHaveTextContent('717')
   })
 
   it('lane E9 (T4-X2-001) — module absent de la table servie : la puissance seule, aucun compte, rien à poser', async () => {
@@ -277,7 +319,7 @@ describe('étape Panneaux — panneau de droite', () => {
     rendre()
     const facture = screen.getByTestId('cal-panneaux-option-facture')
     await waitFor(() => expect(facture.querySelector('[data-zone="conception-du-lead"]'))
-      .toHaveTextContent('La conception du lead compte 8 panneaux de 550 W, 4,4 kWc.'))
+      .toHaveTextContent('D’après les factures du lead : 8 panneaux de 550 W, 4,4 kWc.'))
     expect(facture.querySelector('.cal-pan-option-ligne')).toBeNull() // aucun compte servi pour 710 W : aucun compte dit
     expect(facture).toBeDisabled()
   })
@@ -294,7 +336,7 @@ describe('étape Panneaux — panneau de droite', () => {
     const facture = screen.getByTestId('cal-panneaux-option-facture')
     await waitFor(() => expect(facture.querySelector('.cal-pan-option-ligne')).toHaveTextContent('5 panneaux de 710 W · 3,55 kWc'))
     expect(facture.querySelector('[data-zone="conception-du-lead"]'))
-      .toHaveTextContent('La conception du lead compte 7 panneaux de 550 W, 3,85 kWc.')
+      .toHaveTextContent('D’après les factures du lead : 7 panneaux de 550 W, 3,85 kWc.')
     expect(facture).not.toHaveTextContent('7 panneaux · 3,85 kWc')
     expect(facture).toHaveAttribute('aria-pressed', 'true') // le besoin posé (5) EST la cible du module : carte choisie
   })
@@ -374,6 +416,59 @@ describe('étape Panneaux — panneau de droite', () => {
     await waitFor(() => expect(max).toHaveTextContent('27 panneaux · 19,44 kWc'))
   })
 
+  // R82 O7 — la carte « Le plus de panneaux » n'est JAMAIS vide : son chiffre quand il est connu, sinon pourquoi il ne l'est pas.
+  it('R82 O7 — « Le plus de panneaux » sans chiffre connu dit pourquoi, en clair, jamais le titre seul', async () => {
+    monterConstructeur({ besoin: '12', note: 'Il reste de la place sur le toit, laissée libre.' }) // aucun `tiennent`
+    rendre()
+    const max = screen.getByTestId('cal-panneaux-option-max')
+    await waitFor(() => expect(max).toHaveTextContent('Le plus de panneaux'))
+    await waitFor(() => expect(max).toHaveTextContent('Ce chiffre se connaît dès que cette carte est choisie.'))
+    expect(max.querySelector('.cal-pan-option-ligne')).not.toBeNull()
+  })
+
+  it('R82 O7 — rien ne tient : la carte « Le plus de panneaux » le dit, sans « 0 panneaux »', async () => {
+    monterConstructeur({ besoin: '6', panneaux: '0 × 710 W', kwc: '0,00 kWc', cover: '0 %', tiennent: '0', note: '' })
+    rendre()
+    const max = screen.getByTestId('cal-panneaux-option-max')
+    await waitFor(() => expect(max).toHaveTextContent('Aucun panneau ne tient sur ce toit avec les réglages actuels.'))
+    expect(max).not.toHaveTextContent('0 panneau')
+  })
+
+  // ACAL1749 (D5) — un contour où AUCUN panneau ne tient (document copié dont le tracé n'est pas sur la carte) : la carte
+  // ne dit pas « 0 panneaux · 0,00 kWc » à côté des modules posés comptés en tête, elle dit ce qui ne va pas et où le corriger.
+  it('rien ne tient sur le contour : la carte le dit en clair, jamais « 0 panneaux · 0,00 kWc »', async () => {
+    monterConstructeur({
+      besoin: '6', panneaux: '0 × 710 W', kwc: '0,00 kWc', cover: '0 %', tiennent: '0',
+      note: '6 au devis — aucun panneau ne tient (toit ou obstacles).',
+    })
+    servir({ cible: { panneaux: 6, kwc: 4.26, module_wc: 710 } })
+    rendre()
+    const facture = screen.getByTestId('cal-panneaux-option-facture')
+    // Lot 22 reprise (critique de 21c61e569) — l'outil de pose n'a établi aucune cause : la carte n'accuse pas le contour,
+    // elle dit les réglages qui peuvent en être la cause, sans en désigner un qu'elle ne connaît pas.
+    await waitFor(() => expect(facture).toHaveTextContent(
+      'Aucun panneau ne tient sur ce toit avec les réglages actuels (retraits, obstacles, taille du module) · 6 cible (Factures du lead)'))
+    expect(facture).not.toHaveTextContent('contour')
+    expect(facture).not.toHaveTextContent('0 panneaux')
+    expect(facture).not.toHaveTextContent('0,00 kWc')
+  })
+
+  /* Lot 22 reprise (critique de 21c61e569) — toit plat de 3 × 1,5 m, retrait de rive de 0,80 m : le contour est juste, c'est
+     le retrait qui vide le pan. La carte disait « vérifiez ce contour à l’étape Toit » ; elle reprend la cause que l'outil
+     de pose a MESURÉE (motifPanVide.ts::causeDuPanVide, écrite dans la note du besoin), jamais le contour. */
+  it('rien ne tient à cause du retrait de rive : la carte dit la cause mesurée par l’outil, jamais le contour', async () => {
+    monterConstructeur({
+      besoin: '6', panneaux: '0 × 710 W', kwc: '0,00 kWc', cover: '0 %', tiennent: '0',
+      note: '6 nécessaires — 0 tiennent en plein sud — Aucun module : le retrait de rive (0,8 m de chaque côté) ne laisse que 0 m sur 1,5 m de large. On pose 0.',
+    })
+    servir({ cible: { panneaux: 6, kwc: 4.26, module_wc: 710 } })
+    rendre()
+    const facture = screen.getByTestId('cal-panneaux-option-facture')
+    await waitFor(() => expect(facture).toHaveTextContent(
+      'Aucun panneau ne tient sur ce toit : le retrait de rive (0,8 m de chaque côté) ne laisse que 0 m sur 1,5 m de large · 6 cible (Factures du lead)'))
+    expect(facture).not.toHaveTextContent('contour')
+  })
+
   it('tiennent < cible : la carte dit ce qui tient, jamais la taille irréalisable', async () => {
     const { espion } = monterConstructeur({
       besoin: '6', panneaux: '1 × 710 W', kwc: '0,71 kWc', cover: '14 %',
@@ -449,8 +544,9 @@ describe('étape Panneaux — panneau de droite', () => {
       calepinageApi.calepinages.cibleFactures.mockResolvedValue(
         reponseContrat('calepinage', 'calepinage_cible_factures', 'exemple_en_cours'))
       rendre()
-      const note = await screen.findByText(/La conception du lead est en cours de calcul/)
-      expect(note).toHaveTextContent('la taille s’affichera ici dans quelques secondes')
+      const note = await screen.findByText(/Calcul en cours — cette page se met à jour toute seule/)
+      expect(note).toHaveTextContent('Calcul en cours — cette page se met à jour toute seule.')
+      expect(note).not.toHaveTextContent(/secondes|minutes/) // aucun délai chiffré : la conception peut prendre des minutes
       expect(screen.getByTestId('cal-panneaux-option-facture')).toHaveTextContent('calcul en cours')
       expect(screen.getByTestId('cal-panneaux-option-facture')).not.toHaveTextContent('0 panneau')
       expect(document.body).not.toHaveTextContent('Aucune taille ne se tire des factures')
@@ -467,7 +563,7 @@ describe('étape Panneaux — panneau de droite', () => {
         cible_factures: { panneaux: 9, kwc: 5.22, module_wc: 580 }, refus: '', calcul_en_cours: false } })
       fireEvent.click(screen.getByTestId('cal-panneaux-actualiser-conception'))
       await waitFor(() => expect(screen.getByTestId('cal-panneaux-option-facture')).toHaveTextContent('9 panneaux'))
-      expect(screen.queryByText(/en cours de calcul/)).toBeNull()
+      expect(screen.queryByText(/cette page se met à jour toute seule/)).toBeNull()
     } finally {
       vi.useRealTimers()
     }
@@ -481,7 +577,7 @@ describe('étape Panneaux — panneau de droite', () => {
     calepinageApi.calepinages.cibleFactures.mockResolvedValue(
       reponseContrat('calepinage', 'calepinage_cible_factures', 'exemple_en_cours'))
     rendre({ builderApi: { serializeLayout: vi.fn(), tailleAutoPermise: () => true } })
-    await screen.findByText(/La conception du lead est en cours de calcul/)
+    await screen.findByText(/Calcul en cours — cette page se met à jour toute seule/)
     expect(document.getElementById('rp9-need-input').value).toBe('400')
     calepinageApi.calepinages.cibleFactures.mockResolvedValue({ data: {
       cible_factures: { panneaux: 6, kwc: 4.29, module_wc: 715 }, refus: '', calcul_en_cours: false } })
@@ -500,7 +596,7 @@ describe('étape Panneaux — panneau de droite', () => {
     calepinageApi.calepinages.cibleFactures.mockResolvedValue(
       reponseContrat('calepinage', 'calepinage_cible_factures', 'exemple_en_cours'))
     rendre({ builderApi: { serializeLayout: vi.fn(), tailleAutoPermise: () => false } })
-    await screen.findByText(/La conception du lead est en cours de calcul/)
+    await screen.findByText(/Calcul en cours — cette page se met à jour toute seule/)
     calepinageApi.calepinages.cibleFactures.mockResolvedValue({ data: {
       cible_factures: { panneaux: 6, kwc: 4.29, module_wc: 715 }, refus: '', calcul_en_cours: false } })
     fireEvent.click(screen.getByTestId('cal-panneaux-actualiser-conception'))
@@ -515,7 +611,7 @@ describe('étape Panneaux — panneau de droite', () => {
     calepinageApi.calepinages.cibleFactures.mockResolvedValue(
       reponseContrat('calepinage', 'calepinage_cible_factures', 'exemple_en_cours'))
     rendre()
-    await screen.findByText(/La conception du lead est en cours de calcul/)
+    await screen.findByText(/Calcul en cours — cette page se met à jour toute seule/)
     fireEvent.click(screen.getByTestId('cal-panneaux-option-max'))
     calepinageApi.calepinages.cibleFactures.mockResolvedValue({ data: {
       cible_factures: { panneaux: 6, kwc: 4.29, module_wc: 715 }, refus: '', calcul_en_cours: false } })
@@ -880,6 +976,17 @@ describe('étape Panneaux — sur la carte', () => {
     expect(document.body).not.toHaveTextContent('82 % de la consommation')
   })
 
+  // R77 (à vérifier, carte de recommandation) — « ≈ 82 % de la consommation » (design-context) ne se lit jamais à côté de
+  // « non calculée » (`autoconsommation.taux_couverture` servi à null avec son motif) : une seule lecture, celle de la simulation.
+  it('R77 — la simulation sert la part « non calculée » (taux null + motif) : la carte ne dit pas « ≈ 82 % »', async () => {
+    servir({ resultat: { simule: true, autoconsommation: { taux_couverture: null, motif_absence: 'Aucune consommation connue.' } } })
+    monterConstructeur()
+    rendre()
+    await waitFor(() => expect(calepinageApi.calepinages.resultat).toHaveBeenCalled())
+    await waitFor(() => expect(within(noeudCarte).getByTestId('cal-sur-carte-resume')).not.toHaveTextContent('≈ 82 %'))
+    expect(document.body).not.toHaveTextContent('82 % de la consommation')
+  })
+
   // Revue du 25/11 — `'pose'` = aucun taux de conception au moment de la simulation (conception pas encore complète,
   // pas de lead…) ; `'conception'` = ses taux ; aucune clé = résultat rangé d'avant : la part servie reste dite.
   for (const [cas, autoconsommation] of [
@@ -1058,6 +1165,31 @@ describe('étape Panneaux — sur la carte', () => {
   it('T4-X2-002 — simulation périmée : la bande dit « Simulation à refaire » et où la relancer, une fois', async () => {
     servir({ resultat: { simule: true, simulation_perimee: true,
       production: { total: { p50_kwh: 6926, complete: true } }, pose: { total_modules: 6 } } })
+    monterConstructeur({ prod: '—', cover: '—' })
+    rendre()
+    const puce = within(noeudCarte).getByTestId('cal-sur-carte-resume')
+    await waitFor(() => expect(puce).toHaveTextContent(
+      'Simulation à refaire : le toit ou un réglage de votre société a changé depuis le dernier calcul. Relancez-la à l’étape Les résultats.'))
+    expect(puce.textContent.split('Simulation à refaire').length).toBe(2)
+  })
+
+  // Reprise lot 22 — périmé parce que le fichier météo déposé est court (ni le toit ni un réglage n'a changé) : la bande dit la
+  // VRAIE cause servie (`periode_meteo.message`), jamais « le toit ou un réglage de votre société a changé ».
+  it('reprise lot 22 — périmé pour un fichier météo court : la bande dit la cause servie, pas « le toit ou un réglage »', async () => {
+    const message = 'simulation périmée : ce résultat comptait comme une année les 7 mois (janvier à juillet) du fichier '
+      + 'météo déposé ; il manque août à décembre. Relancez la simulation.'
+    servir({ resultat: { simule: false, simulation_perimee: true, production: null, pose: null,
+      periode_meteo: { mois: [1, 2, 3, 4, 5, 6, 7], manquants: [8, 9, 10, 11, 12], perimee: true, message } } })
+    monterConstructeur({ prod: '—', cover: '—' })
+    rendre()
+    const puce = within(noeudCarte).getByTestId('cal-sur-carte-resume')
+    await waitFor(() => expect(puce).toHaveTextContent(message))
+    expect(puce).not.toHaveTextContent('le toit ou un réglage')
+  })
+
+  // R74-O5 — tel que servi : un résultat périmé est `simule: false` (contrat `exemple_perime`), production nulle.
+  it('R74-O5 — résultat périmé servi `simule: false` : la bande dit « Simulation à refaire »', async () => {
+    servir({ resultat: { simule: false, simulation_perimee: true, production: null, pose: null } })
     monterConstructeur({ prod: '—', cover: '—' })
     rendre()
     const puce = within(noeudCarte).getByTestId('cal-sur-carte-resume')
@@ -1565,6 +1697,14 @@ describe('en-tête de pose — suit la pose affichée tant que la scène n’est
     expect(sousTitrePose(servi, { panneaux: 1, kwc: null })).toBe('1 panneau · 1 onduleur 5 kW') // rien d’inventé : pas de kWc lu
     expect(sousTitrePose(servi, { panneaux: 0, kwc: '0,00 kWc' })).toBe('Aucun panneau posé')
     expect(sousTitrePose(servi, null)).toBe('16 panneaux · 11,36 kWc · 1 onduleur 5 kW')
+  })
+
+  it('R70 — l’en-tête d’un lead de pompage ne dit jamais « onduleur » (un devis de pompage n’en a pas)', () => {
+    expect(sousTitrePose(servi, null, { pompage: true })).toBe('16 panneaux · 11,36 kWc')
+    expect(sousTitrePose(servi, { panneaux: 5, kwc: '3,60 kWc' }, { pompage: true })).toBe('5 panneaux · 3,60 kWc')
+    expect(sousTitrePose(servi, null, { pompage: true })).not.toMatch(/onduleur/)
+    // hors pompage, rien ne change : l'onduleur servi reste dit
+    expect(sousTitrePose(servi, null, { pompage: false })).toBe('16 panneaux · 11,36 kWc · 1 onduleur 5 kW')
   })
 
   /* T4-U4-016 / T4-U4-024 — UN compte : pans + champ au sol + ombrière, lu sur le DOCUMENT du constructeur (la carte

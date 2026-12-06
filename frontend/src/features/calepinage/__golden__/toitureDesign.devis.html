@@ -111,13 +111,13 @@
 </form>
 <div data-plein-ecran="0" data-testid="rp9-map-wrap" class="rp9-map-wrap">
 <div id="rp9-map" class="h-[56vh] min-h-[360px] w-full bg-muted" role="application" aria-label="Carte 3D pour dessiner le toit">
-<div id="rp9-compass" class="rp9-compass" aria-hidden="true">
-<div id="rp9-compass-arrow" class="rp9-compass-arrow">
+</div>
+<button id="rp9-compass" type="button" class="rp9-compass" aria-label="Remettre le nord en haut" title="Remettre le nord en haut">
+<span id="rp9-compass-arrow" class="rp9-compass-arrow">
 <span>N</span>
 <span>S</span>
-</div>
-</div>
-</div>
+</span>
+</button>
 <div class="rp9-toit-client" data-testid="rp9-toit-client" aria-hidden="true">
 <div class="rp9-toit-client-boite">
 <svg class="rp9-toit-client-forme" viewBox="-2 -2 170.6 204" preserveAspectRatio="xMidYMid meet" focusable="false">
@@ -1017,7 +1017,7 @@
 </div>
 <div class="cal-coque-avance" hidden="">
 <p class="mt-2 text-xs text-foreground" data-testid="calx65-bandeau">
-<span data-testid="calx65-rapide">Estimation rapide de l'atelier — avant la simulation</span>
+<span data-testid="calx65-rapide">Estimation rapide de l'atelier</span>
 </p>
 <div class="mt-4" data-testid="cal-panneau-calques">
 <section data-testid="pc-panneau" aria-label="Calques" class="border border-border bg-card p-3">
@@ -1114,7 +1114,7 @@
 <p class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Pour ce calepinage</p>
 <label class="mt-2 block max-w-xs">
 <span class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Largeur d’allée de ce calepinage (m)</span>
-<input step="any" min="0" id="cal-allees-largeur-calepinage" class="mt-1 w-full rounded border border-border bg-[var(--cal-surface)] px-2 py-1 text-sm text-foreground" type="number" value="">
+<input inputmode="decimal" step="any" autocomplete="off" class="mt-1 w-full rounded border border-border bg-[var(--cal-surface)] px-2 py-1 text-sm text-foreground" id="cal-allees-largeur-calepinage" type="text" value="">
 </label>
 <div class="mt-3 flex flex-wrap gap-3">
 <button type="button" data-testid="cal-allees-enregistrer-calepinage" class="rounded bg-brass-500/20 px-4 py-2 text-sm font-semibold text-primary-text">Enregistrer pour ce calepinage</button>

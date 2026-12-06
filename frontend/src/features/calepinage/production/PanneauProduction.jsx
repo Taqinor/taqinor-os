@@ -344,8 +344,9 @@ function BlocBase({ base }) {
 
 /* ACAL707 — niveau EXPERT : le tableau mensuel complet (irradiation horizontale,
    irradiation du plan, température, production, PR), chaque colonne lue par mois
-   dans son bloc servi ; `null` = « non calculée » (jamais 0) ; bloc absent =
-   colonne absente. En guidé : « Mois / P50 » d'origine. */
+   dans son bloc servi ; `null` = « non calculée » (jamais 0) ; ACAL1633 : un bloc
+   ABSENT garde sa colonne et dit « — » UNE fois (cellule sur toutes les lignes) avec
+   son motif (le motif servi, sinon « non servi par la simulation »). En guidé : « Mois / P50 » d'origine. */
 const parMois = (liste, cle) => (Array.isArray(liste) && liste.length
   ? Object.fromEntries(liste.map((e) => [e.mois, e[cle]])) : null)
 
@@ -361,7 +362,7 @@ function TableauMensuelComplet({ mensuel, production }) {
       (v) => `${formatNumber(v, { decimals: 1 })} °C`],
     ['production', 'Production', Object.fromEntries(mensuel.map((m) => [m.mois, m.p50_kwh])), kwh],
     ['pr', 'PR', pr, pourcentagePerf],
-  ].filter(([, , valeurs]) => valeurs !== null)
+  ]
   const motifOmission = production?.gain_inclinaison?.motif_omission
   return (
     <>
@@ -379,18 +380,29 @@ function TableauMensuelComplet({ mensuel, production }) {
             <tr key={point.mois} className="border-t border-border/60">
               <td className="py-1">{MOIS[(point.mois || 1) - 1] || point.mois}
                 <Pourquoi cle="production.mensuel" valeurs={{ production }} /></td>
-              {colonnes.map(([cle, , valeurs, rendu]) => (
-                <td key={cle} className="py-1 text-right tabular-nums" data-testid={`acal707-${cle}-${point.mois}`}>
-                  {valeurs[point.mois] === null || valeurs[point.mois] === undefined
-                    ? <span title={(cle === 'pr' && motifsPr?.[point.mois]) || undefined}>non calculée</span>
-                    : rendu(valeurs[point.mois])}
-                </td>
-              ))}
+              {colonnes.map(([cle, , valeurs, rendu]) => {
+                if (valeurs === null) {
+                  if (point !== mensuel[0]) return null
+                  return (
+                    <td key={cle} rowSpan={mensuel.length} data-testid={`acal1633-absent-${cle}`}
+                      className="py-1 text-right text-xs text-muted-foreground">
+                      — {(cle === 'horizontale' && motifOmission) || 'non servi par la simulation'}
+                    </td>
+                  )
+                }
+                return (
+                  <td key={cle} className="py-1 text-right tabular-nums" data-testid={`acal707-${cle}-${point.mois}`}>
+                    {valeurs[point.mois] === null || valeurs[point.mois] === undefined
+                      ? <span title={(cle === 'pr' && motifsPr?.[point.mois]) || undefined}>non calculée</span>
+                      : rendu(valeurs[point.mois])}
+                  </td>
+                )
+              })}
             </tr>
           ))}
         </tbody>
       </table>
-      {motifOmission && (
+      {motifOmission && colonnes[0][2] !== null && (
         <p className="mt-1 text-xs text-muted-foreground" data-testid="acal707-motif-horizontale">
           {`Irradiation horizontale non publiée : ${motifOmission}`}
         </p>
@@ -430,8 +442,10 @@ function TableauMensuel({ mensuel, production = null }) {
   )
 }
 
-/* ACAL970 — une grandeur absente du tableau par pan s'écrit « — », « non calculée » en infobulle. */
-const tiret = (v, rendu) => (v === null || v === undefined ? <span title="non calculée">—</span> : rendu(v))
+/* ACAL970 — une grandeur absente du tableau par pan s'écrit « — », « non calculée » en infobulle ;
+   R58 obs. 6 — le motif servi, quand il y en a un, en infobulle à sa place. */
+const tiret = (v, rendu, motif = null) => (v === null || v === undefined
+  ? <span title={motif || 'non calculée'}>—</span> : rendu(v))
 
 function TableauParPan({ parPan, total = null }) {
   const incomplet = estIncomplet(total)
@@ -443,40 +457,43 @@ function TableauParPan({ parPan, total = null }) {
     )
   }
   return (
-    <table className="w-full text-sm" data-testid="cal236-par-pan">
-      <thead>
-        <tr className="text-left text-xs text-muted-foreground">
-          <th className="px-3 py-1 font-normal">Pan</th>
-          {['Modules', 'kWc', 'P50', 'P75', 'P90', 'PR', 'kWh/kWc'].map((t) => (
-            <th key={t} className="px-3 py-1 text-right font-normal">{t}</th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {parPan.map((pan) => (
-          <tr key={pan.pan} className="border-t border-border/60">
-            <td className="whitespace-nowrap px-3 py-1">{pan.pan}</td>
-            {/* Un pan sans module reste un vrai `0`, jamais « non calculée » :
-                `formatNumber(0)` rend « 0 », distinct de `null`. */}
-            <td className="whitespace-nowrap px-3 py-1 text-right tabular-nums">{formatNumber(pan.modules, { decimals: 0 })}</td>
-            <td className="whitespace-nowrap px-3 py-1 text-right tabular-nums">
-              {tiret(pan.kwc, (x) => formatNumber(x, { decimals: 2 }))}
-            </td>
-            <td className="whitespace-nowrap px-3 py-1 text-right tabular-nums">{tiret(pan.p50_kwh, kwh)}</td>
-            <td className="whitespace-nowrap px-3 py-1 text-right tabular-nums">
-              {incomplet ? nonPublie(total?.p75_kwh_motif) : tiret(pan.p75_kwh, kwh)}
-            </td>
-            <td className="whitespace-nowrap px-3 py-1 text-right tabular-nums">
-              {incomplet ? nonPublie(total?.p90_kwh_motif) : tiret(pan.p90_kwh, kwh)}
-            </td>
-            <td className="whitespace-nowrap px-3 py-1 text-right tabular-nums">
-              {incomplet ? nonPublie(total?.performance_ratio_motif) : tiret(pan.performance_ratio, pourcentagePerf)}
-            </td>
-            <td className="whitespace-nowrap px-3 py-1 text-right tabular-nums">{tiret(pan.specific_yield_kwh_kwc, kwhParKwc)}</td>
+    // ACAL1617 — borné à sa colonne ; si une valeur plus large arrive, le défilement reste DANS la carte.
+    <div className="min-w-0 overflow-x-auto">
+      <table className="w-full text-sm" data-testid="cal236-par-pan">
+        <thead>
+          <tr className="text-left text-xs text-muted-foreground">
+            <th className="px-3 py-1 font-normal">Pan</th>
+            {['Modules', 'kWc', 'P50', 'P75', 'P90', 'PR', 'kWh/kWc'].map((t) => (
+              <th key={t} className="px-3 py-1 text-right font-normal">{t}</th>
+            ))}
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {parPan.map((pan) => (
+            <tr key={pan.pan} className="border-t border-border/60">
+              <td className="whitespace-nowrap px-3 py-1">{pan.pan}</td>
+              {/* Un pan sans module reste un vrai `0`, jamais « non calculée » :
+                  `formatNumber(0)` rend « 0 », distinct de `null`. */}
+              <td className="whitespace-nowrap px-3 py-1 text-right tabular-nums">{formatNumber(pan.modules, { decimals: 0 })}</td>
+              <td className="whitespace-nowrap px-3 py-1 text-right tabular-nums">
+                {tiret(pan.kwc, (x) => formatNumber(x, { decimals: 2 }))}
+              </td>
+              <td className="whitespace-nowrap px-3 py-1 text-right tabular-nums">{tiret(pan.p50_kwh, kwh)}</td>
+              <td className="whitespace-nowrap px-3 py-1 text-right tabular-nums">
+                {incomplet ? nonPublie(total?.p75_kwh_motif) : tiret(pan.p75_kwh, kwh, total?.p75_kwh_motif)}
+              </td>
+              <td className="whitespace-nowrap px-3 py-1 text-right tabular-nums">
+                {incomplet ? nonPublie(total?.p90_kwh_motif) : tiret(pan.p90_kwh, kwh, total?.p90_kwh_motif)}
+              </td>
+              <td className="whitespace-nowrap px-3 py-1 text-right tabular-nums">
+                {incomplet ? nonPublie(total?.performance_ratio_motif) : tiret(pan.performance_ratio, pourcentagePerf)}
+              </td>
+              <td className="whitespace-nowrap px-3 py-1 text-right tabular-nums">{tiret(pan.specific_yield_kwh_kwc, kwhParKwc)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   )
 }
 
@@ -549,7 +566,7 @@ export default function PanneauProduction({ calepinageId, intervalleMs = 2000, p
       {/* ENF15 — `meteo` / `incertitude` servis par `GET resultat/` (CALX143/144). */}
       {data?.simule && <SourceMeteo meteo={data?.meteo} />}
       {data?.simule && <IncertitudeSigma incertitude={data?.incertitude} />}
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <div>
           <p className="mb-1 text-xs font-medium text-muted-foreground">Production mensuelle</p>
           <TableauMensuel mensuel={production?.mensuel} production={production} />

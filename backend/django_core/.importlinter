@@ -820,3 +820,20 @@ forbidden_modules =
     apps.ventes.domain.recouvrement
     apps.ventes.domain.facturation_vente
     apps.ventes.domain.annulation_facture
+
+# ACAL2018 (D-ACAL-97) — le moteur de ventes ne lit JAMAIS la simulation de la pose
+# (`apps.calepinage.services.simulation`) : il passe par la façade `services/pose_pour_moteur.py`
+# (la pose) et `services/plan_par_defaut.py` (le plan par défaut) ; le refus `SimulationRefusee`
+# se lit dans son module léger `services/refus_simulation.py`. Seuls les imports DIRECTS sont jugés (la façade importe la simulation
+# elle-même : c'est son rôle). `ignore_imports` : la seule arête de TEST (ombrage de l'étude
+# du devis), qui fabrique une simulation de départ ; aucun code de PRODUCTION n'y est exempté.
+[importlinter:contract:ventes-n-importe-pas-la-simulation-du-calepinage]
+name = ventes passe par la facade de la pose du calepinage, jamais par sa simulation (ACAL2018)
+type = forbidden
+allow_indirect_imports = True
+source_modules =
+    apps.ventes
+forbidden_modules =
+    apps.calepinage.services.simulation
+ignore_imports =
+    apps.ventes.tests.test_acal_ombrage_etude_devis -> apps.calepinage.services.simulation

@@ -26,9 +26,10 @@ import copy
 from django.test import SimpleTestCase
 
 from apps.calepinage.services.chaine_pertes import (
-    CLE_CASCADES_PAR_PAN, SOCLE_PHYSIQUE, appliquer_chaine,
+    CLE_CASCADES_PAR_PAN, SOCLE_PHYSIQUE, _motif_quantile, appliquer_chaine,
     cascade_de_la_somme, completude_de_la_chaine,
 )
+from apps.calepinage.services.p50p90 import bankable
 from apps.calepinage.services.simulation import simuler_calepinage
 
 from .test_acal_multi_pans import _ClientParOrientation, _layout, _zone
@@ -156,6 +157,43 @@ class CompletudeTest(SimpleTestCase):
         self.assertIn('iam', completude['non_renseignees'])
         self.assertNotIn('iam', seule_a['non_renseignees'])
 
+    def test_une_etape_appliquee_sur_une_partie_dit_sa_couverture(self):
+        # R69 — la perte n'est comptée que sur les modules du pan qui
+        # l'applique : la ligne de la somme le DIT (modules, pan, motif).
+        avec_iam = _chaine_de_pan(SOCLE_SAISI + [_poste('iam', 3.0)])
+        sans_iam = _chaine_de_pan(SOCLE_SAISI)
+        plans = [{'pan': 'Toit', 'modules': 5, 'kwc': 3.5},
+                 {'pan': 'Ombrière', 'modules': 16, 'kwc': 11.2}]
+        somme = cascade_de_la_somme([avec_iam, sans_iam], None, None,
+                                    {'plans': plans})
+        iam = next(e for e in somme['etapes'] if e['etape'] == 'iam')
+        couverture = iam['entree']['couverture']
+        self.assertEqual(couverture['modules_comptes'], 5)
+        self.assertEqual(couverture['modules_total'], 21)
+        self.assertEqual([pan['pan'] for pan in couverture['pans_omis']],
+                         ['Ombrière'])
+        self.assertTrue(couverture['texte'].startswith(
+            'Comptée sur 5 modules sur 21 seulement ; non comptée sur '
+            '« Ombrière » (16 modules)'))
+        # La ligne du pan qui l'applique n'est pas modifiée en place.
+        iam_a = next(e for e in avec_iam['etapes'] if e['etape'] == 'iam')
+        self.assertNotIn('couverture', iam_a['entree'])
+
+    def test_une_etape_appliquee_partout_ne_change_pas(self):
+        # R69 — un toit seul (toutes ses lignes appliquées) : aucune mention,
+        # l'entrée publiée reste celle du pan.
+        avec_iam = _chaine_de_pan(SOCLE_SAISI + [_poste('iam', 3.0)])
+        somme = cascade_de_la_somme(
+            [avec_iam], None, None,
+            {'plans': [{'pan': 'Toit', 'modules': 5, 'kwc': 3.5}]})
+        for etape in somme['etapes']:
+            if etape['motif_omission'] or not etape.get('entree'):
+                continue
+            self.assertNotIn('couverture', etape['entree'], etape['etape'])
+        iam = next(e for e in somme['etapes'] if e['etape'] == 'iam')
+        iam_a = next(e for e in avec_iam['etapes'] if e['etape'] == 'iam')
+        self.assertEqual(iam['entree'], iam_a['entree'])
+
     def test_phrase_de_completude_juste(self):
         # ACAL2037 — socle saisi, facultatives omises : complet, mention vide
         # (les omises restent listées) ; une perte du socle manque : le N de
@@ -180,6 +218,38 @@ class CompletudeTest(SimpleTestCase):
                   ('p75_kwh', 'p90_kwh', 'p95_kwh', 'performance_ratio')}
         self.assertEqual(len(motifs), 1)
         self.assertTrue(motifs.pop())
+
+    def test_un_quantile_absent_porte_toujours_sa_raison(self):
+        # R58 obs. 6 — « Cette valeur n'est pas publiée » ne sert jamais un
+        # motif vide : un quantile None, complet ou non, dit pourquoi.
+        for pertes, reglages in ((None, None), (SOCLE_SAISI, REGLAGES),
+                                 (SOCLE_SAISI, None)):
+            total = _simuler(pertes=pertes, reglages=reglages)[
+                'production']['total']
+            for cle in ('p75_kwh', 'p90_kwh', 'p95_kwh'):
+                if total[cle] is None:
+                    self.assertTrue(total[f'{cle}_motif'], (pertes, cle))
+                else:
+                    self.assertEqual(total[f'{cle}_motif'], '', cle)
+
+    def test_motif_du_quantile_refuse_par_bankable_hors_completude(self):
+        # Socle complet (aucun masque) mais σ refusé : la raison de
+        # ``bankable`` part avec la valeur, jamais ``''``.
+        refus = bankable(1000.0)  # aucune année, aucun σ saisi ⇒ refus
+        self.assertIsNone(refus['p90_kwh'])
+        self.assertTrue(refus['commentaire'])
+        for cle in ('p75_kwh', 'p90_kwh', 'p95_kwh'):
+            self.assertEqual(_motif_quantile('', refus, cle),
+                             refus['commentaire'])
+        nul = bankable(0.0)  # production nulle : P50 ≤ 0
+        self.assertEqual(_motif_quantile('', nul, 'p90_kwh'),
+                         nul['commentaire'])
+        # Le motif de complétude prime ; un quantile publié reste sans motif.
+        self.assertEqual(_motif_quantile('socle manquant', refus, 'p90_kwh'),
+                         'socle manquant')
+        publie = bankable(1000.0, totaux_par_annee={2020: 950.0, 2021: 1050.0})
+        self.assertIsNotNone(publie['p90_kwh'])
+        self.assertEqual(_motif_quantile('', publie, 'p90_kwh'), '')
 
     def test_sigma_societe_par_pan(self):
         # Socle saisi : le P90 de chaque pan est publié, avec les σ saisis
@@ -267,7 +337,7 @@ class ARenseignerTest(SimpleTestCase):
         ligne = bloc['lignes'][0]
         self.assertEqual((ligne['nature'], ligne['cle']),
                          ('reglage_societe', 'thermique_par_pose'))
-        self.assertEqual(ligne['motif'], 'aucune ligne « south » dans la '
+        self.assertEqual(ligne['motif'], 'aucune ligne « Plein sud » dans la '
                          'table société des coefficients par type de pose.')
         # Le cas commun : table vide ⇒ aucune clé « motif » (vraiment vide).
         contexte.pop('reglages_simulation')

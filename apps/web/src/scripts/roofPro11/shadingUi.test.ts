@@ -47,8 +47,10 @@ import { FLOORS, FLOOR_HEIGHT_M } from './constants';
 import { phraseVerdictOmbrage } from './verdictOmbrage'; // ACAL715
 import { libelleModuleAffecte } from './libellesAffectation'; // ACAL729
 import { buildAffectationColoring } from './scene3d'; // ACAL729
-import { registreAtelier } from './numerotation'; // R3 (visuel lot 7)
+import { poserEtiquettesNumeros, registreAtelier } from './numerotation'; // R3 (visuel lot 7), ACAL1299
+import * as THREE from 'three'; // ACAL1299
 import { fallbackPerKwc } from '../../lib/productionEngine';
+import { noterSaisieRefusee, poserImageCapture } from './imageCapture'; // R72 D1
 import { hourlyShadeFactors, proposeShadedRemoval, type ShadeObstructionENU } from '../../lib/shadingEngine';
 
 describe('CAL60 — effectiveBuildingHeightM', () => {
@@ -621,6 +623,47 @@ describe('ACAL552 — lignesSensDePose', () => {
       delete document.body.dataset.modeExpert;
     }
   });
+
+  // R74 (ACAL552) — le rendu (seul appelant) a lieu en Guidé : la boîte est cachée et vide. Passer en Expert SANS
+  // recharger (corps de page ou adresse) doit remplir les lignes Portrait/Paysage, et repasser en Guidé les cacher.
+  const lignesDeuxSens = [{ sens: 'portrait' as const, n: 3, acces: 0.8 }, { sens: 'landscape' as const, n: 2, acces: 0.9 }];
+  const textesSens = () => Array.from(document.querySelectorAll('[data-orient-ombre]')).map((b) => b.textContent);
+  const boiteSens = () => document.getElementById('rp9-orient-ombre') as HTMLElement;
+  const unTour = () => new Promise((r) => setTimeout(r, 0));
+  it('rendu en Guidé, puis Expert par le corps de page sans rechargement : les deux lignes se remplissent', async () => {
+    document.body.innerHTML = '<div><button data-orient="portrait"></button><button data-orient="landscape"></button></div>';
+    try {
+      afficherSensDePose(lignesDeuxSens, { affichee: 'portrait' });
+      expect(boiteSens().hidden).toBe(true);
+      expect(textesSens()).toEqual([]);
+      document.body.dataset.modeExpert = '1';
+      await unTour();
+      expect(boiteSens().hidden).toBe(false);
+      expect(textesSens()).toEqual(['Portrait : 3 panneaux, accès solaire moyen 80 %', 'Paysage : 2 panneaux, accès solaire moyen 90 %']);
+      delete document.body.dataset.modeExpert;
+      await unTour();
+      expect(boiteSens().hidden).toBe(true);
+      expect(textesSens()).toEqual([]);
+    } finally {
+      document.body.innerHTML = '';
+      delete document.body.dataset.modeExpert;
+    }
+  });
+  it('rendu en Guidé, puis Expert par l’adresse (?mode=expert, retour/avance) : les deux lignes se remplissent', () => {
+    document.body.innerHTML = '<div><button data-orient="portrait"></button><button data-orient="landscape"></button></div>';
+    const avant = window.location.href;
+    try {
+      afficherSensDePose(lignesDeuxSens, { affichee: 'landscape' });
+      expect(boiteSens().hidden).toBe(true);
+      window.history.pushState({}, '', '?mode=expert');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+      expect(boiteSens().hidden).toBe(false);
+      expect(textesSens()).toEqual(['Portrait : 3 panneaux, accès solaire moyen 80 %', 'Paysage : 2 panneaux, accès solaire moyen 90 %']);
+    } finally {
+      window.history.pushState({}, '', avant);
+      document.body.innerHTML = '';
+    }
+  });
 });
 
 // Lot 20 — « Au mieux » reste le choix enfoncé tant qu'aucun sens n'est épinglé ; le sens que le moteur a retenu est
@@ -861,6 +904,32 @@ describe('ACAL1947 — info-bulle d’un module d’un pan au libellé ≠ ident
     const ui = createShadingUi(ctx, { map, setStatus: () => {}, recalcDisplays: () => {}, applyHeatmap: () => {} });
     try {
       expect(ui.moduleShadeTooltip(0)).toContain('chaîne 3');
+    } finally {
+      registreAtelier.oublier();
+    }
+  });
+
+  // ACAL1299 / ACAL729 (R60, S2) — même cause que la coloration : au rechargement le dossier est reposé sur la lattice
+  // pavée de neuf, les centres rendus sont à quelques centimètres des centres stockés ; l'info-bulle de ces modules ne disait
+  // pas leur chaîne. Un seul correctif (`identifiantsModulesParCellule`) sert la coloration et l'info-bulle.
+  it('centres rendus décalés de quelques centimètres des centres stockés ⇒ l’info-bulle du module décalé dit « chaîne 2 »', () => {
+    document.body.innerHTML = '';
+    registreAtelier.absorberDocument({ zones: [{ id: 'z1', geometry: { panels: [{ cx: 0, cy: 0, n: 1 }, { cx: 2.404, cy: 0, n: 2 }] } }] });
+    const rendus = [{ cx: 0, cy: 0 }, { cx: 2.384, cy: 0 }];
+    poserEtiquettesNumeros({ three: THREE, racine: new THREE.Group(), panId: 'z1', modules: rendus, matrices: [], zoom: null });
+    const zone = { id: 'z1', label: 'Zone 1', vertices: [], obstacles: [], buildingId: null };
+    const ctx = {
+      areas: [zone], activeAreaId: 'z1', vertices: [[-7.6, 33.5], [-7.5999, 33.5], [-7.5999, 33.5001]], closed: true,
+      obstacles: [], batiments: [], shadeObstructions: [], environment: [], activeArea: () => zone, pushWorkshopHistory: () => {},
+      centroid: [-7.6, 33.5], centroidLat: 33.5, prodPerKwc: null, shadeFactors: null,
+      layoutPlan: { grid: { panels: rendus, kwc: 1 } }, activePanelCellIndex: [0, 1],
+      affectationColoration: buildAffectationColoring([{ module: 'z1#1', chaine: 1, mppt: 1 }, { module: 'z1#2', chaine: 2, mppt: 1 }], 'chaine'),
+    } as unknown as Ctx;
+    const map = new Proxy({}, { get: () => () => undefined }) as never;
+    const ui = createShadingUi(ctx, { map, setStatus: () => {}, recalcDisplays: () => {}, applyHeatmap: () => {} });
+    try {
+      expect(ui.moduleShadeTooltip(0)).toContain('chaîne 1');
+      expect(ui.moduleShadeTooltip(1)).toContain('chaîne 2');
     } finally {
       registreAtelier.oublier();
     }
@@ -1412,5 +1481,155 @@ describe('ACAL1407 + ACAL1501 — ombre proche mesurée sur les panneaux posés'
     const bloc = document.getElementById('rp9-solar-access')!;
     expect(bloc.dataset.ombreDe).toBeUndefined();
     expect(bloc.dataset.ombrePerte).toBeUndefined();
+  });
+});
+
+// R72 D1 — le refus d'une ombre nomme le champ réellement manquant, un à la fois.
+describe('R72 D1 — refus d’une ombre : le champ qui manque est nommé', () => {
+  const RING: [number, number][] = [[-7.6, 33.5], [-7.599, 33.5], [-7.599, 33.501], [-7.6, 33.501]];
+  function monter() {
+    document.body.innerHTML = '<button id="rp9-shade-add"></button><input id="rp9-shade-hour"><p id="rp9-shade-hour-value"></p>';
+    const ctx = {
+      areas: [], activeAreaId: '', vertices: RING, closed: true, obstacles: [], batiments: [], shadeObstructions: [],
+      environment: [], centroid: [-7.5995, 33.5005], centroidLat: 33.5005, activeArea: () => null, pushWorkshopHistory: () => {},
+    } as unknown as Ctx;
+    const statuts: string[] = [];
+    const map = new Proxy({}, { get: () => () => undefined }) as never;
+    const ui = createShadingUi(ctx, { map, setStatus: (m) => statuts.push(m), recalcDisplays: () => {}, applyHeatmap: () => {} });
+    (document.getElementById('rp9-shade-add') as HTMLButtonElement).click();
+    const heure = (v: string) => {
+      const h = document.getElementById('rp9-shade-hour') as HTMLInputElement;
+      h.value = v;
+      h.dispatchEvent(new Event('input'));
+    };
+    const cliquer = () => { statuts.length = 0; ui.handleMapClick([-7.5995, 33.5005]); return statuts[statuts.length - 1] ?? ''; };
+    return { heure, cliquer };
+  }
+
+  it('date tapée sans source : le refus nomme la SOURCE, pas « date et heure »', () => {
+    const { heure, cliquer } = monter();
+    heure('10');
+    poserImageCapture(null);
+    noterSaisieRefusee('2025-03-21', '');
+    const motif = cliquer();
+    expect(motif).toContain('source de la date');
+    expect(motif).not.toContain('date et l’heure');
+  });
+
+  it('rien de tapé : « date » ; date et source valides sans heure : « heure »', () => {
+    const { heure, cliquer } = monter();
+    heure('10');
+    poserImageCapture(null);
+    expect(cliquer()).toContain('Renseignez la date de la photo');
+    heure('');
+    poserImageCapture({ date: '2025-03-21', source: 'page du fournisseur' });
+    const motif = cliquer();
+    expect(motif).toContain('heure solaire');
+    expect(motif).not.toContain('date');
+    poserImageCapture(null);
+  });
+
+  it('source tapée sans date : le refus nomme la DATE ; date illisible : le motif du champ', () => {
+    const { heure, cliquer } = monter();
+    heure('10');
+    poserImageCapture(null);
+    noterSaisieRefusee('', 'page du fournisseur');
+    expect(cliquer()).toContain('Renseignez la date de la photo');
+    poserImageCapture(null);
+    noterSaisieRefusee('hier', 'page du fournisseur');
+    expect(cliquer()).toContain('Date de la photo illisible');
+    poserImageCapture(null);
+  });
+});
+
+// R72 D11 — la note d'ombrage ne renvoie à « l'hypothèse affichée ci-dessus » que si elle l'est.
+describe('R72 D11 — note d’ombrage : renvoi à l’hypothèse de prise de vue', () => {
+  const RING: [number, number][] = [[-7.6, 33.5], [-7.5998, 33.5], [-7.5998, 33.5002], [-7.6, 33.5002]];
+  const ombre = { id: 'shade-1', base: [-7.5999, 33.49985] as [number, number], tip: [-7.5999, 33.50045] as [number, number], heightM: 40, halfWidthM: 6 };
+  function note(hypothese: boolean): string {
+    document.body.innerHTML = '<input id="rp9-shade-hour"><p id="rp9-shade-hour-value"></p><p id="rp9-shade-note"></p>';
+    const zone = { id: 'z1', label: 'Pan', vertices: RING, obstacles: [], roofType: 'flat' as const, pitchDeg: 10, facingAzimuthDeg: 180, facingManual: false, neededPanels: 0, neededAuto: true, result: null, renderPlan: null };
+    const ctx = {
+      areas: [zone], activeAreaId: 'z1', vertices: RING, closed: true, obstacles: [], roofType: 'flat', pitchDeg: 10,
+      facingAzimuthDeg: 180, facingManual: false, neededPanels: 0, neededAuto: true, layoutPlan: null, layoutOptimalCount: 0,
+      shadeObstructions: [{ ...ombre }], environment: [], batiments: [], shadeFactors: null, shadeAnnualFactor: 1, prodPerKwc: null,
+      sunDay: Number.NaN, sunHour: Number.NaN, centroid: [-7.5999, 33.5001], centroidLat: 33.5001,
+      activeArea: () => zone, pushWorkshopHistory: () => {},
+    } as unknown as Ctx;
+    const map = new Proxy({}, { get: () => () => undefined }) as never;
+    const ui = createShadingUi(ctx, { map, setStatus: () => {}, recalcDisplays: () => {}, applyHeatmap: () => {} });
+    if (hypothese) {
+      poserImageCapture({ date: '2025-12-21', source: 'page du fournisseur' });
+      const h = document.getElementById('rp9-shade-hour') as HTMLInputElement;
+      h.value = '12';
+      h.dispatchEvent(new Event('input'));
+    } else {
+      poserImageCapture(null);
+      ui.recomputeShading();
+    }
+    poserImageCapture(null);
+    return document.getElementById('rp9-shade-note')?.textContent ?? '';
+  }
+
+  it('sans date ni heure à l’écran : la perte est dite, aucun renvoi à une hypothèse', () => {
+    const texte = note(false);
+    expect(texte).toMatch(/−\d+ % de production annuelle/);
+    expect(texte).not.toContain('ci-dessus');
+  });
+
+  it('date et heure saisies : le renvoi reste', () => {
+    expect(note(true)).toContain('Hypothèse de prise de vue affichée ci-dessus — pas une mesure.');
+  });
+});
+
+// Lot 22 — « Effacer les ombres » : tout ce qui montre l'ombre se relit (bloc d'accès solaire, lecture par module) et le
+// message « Obstacle ajouté » de l'ombre effacée ne reste pas affiché. Avant : `reset` et le bouton ne relisaient rien.
+describe('Lot 22 — « Effacer les ombres » relit l’accès solaire et la lecture par module', () => {
+  const LAT = 33.5;
+  const CENTRE: [number, number] = [-7.6, LAT];
+  const M_PAR_DEG = (Math.PI / 180) * 6378137;
+  const COS = Math.cos((LAT * Math.PI) / 180);
+  const versLngLat = (x: number, y: number): [number, number] => [CENTRE[0] + x / (M_PAR_DEG * COS), CENTRE[1] + y / M_PAR_DEG];
+  const RING = [versLngLat(-5, -3.5), versLngLat(5, -3.5), versLngLat(5, 3.5), versLngLat(-5, 3.5)];
+
+  it('une ombre tracée puis effacée : accès et lecture par module « non renseigné », plus de « Obstacle ajouté »', () => {
+    document.body.innerHTML = '<button id="rp9-shade-add"></button><button id="rp9-shade-clear"></button>'
+      + '<input id="rp9-shade-hour"><p id="rp9-shade-hour-value"></p><p id="rp9-status"></p>'
+      + '<div id="parent"><div id="rp9-solar-access"></div><div id="rp9-shade-hours"></div></div>';
+    const zone = { id: 'z1', label: 'Pan', vertices: RING, obstacles: [], buildingId: null };
+    const panneaux = [-3, -1.5, 0, 1.5, 3].map((x) => ({ cx: x, cy: 1.5 }));
+    const ctx = {
+      areas: [zone], activeAreaId: 'z1', vertices: RING, closed: true, obstacles: [], batiments: [],
+      roofType: 'flat', pitchDeg: 10, facingAzimuthDeg: 180, facingManual: false, neededPanels: 0, neededAuto: true,
+      layoutPlan: { grid: { panels: panneaux, kwc: 2.5 } }, layoutOptimalCount: 5, shadeObstructions: [], environment: [],
+      shadeFactors: null, shadeAnnualFactor: 1, prodPerKwc: null, sunDay: Number.NaN, sunHour: Number.NaN,
+      centroid: CENTRE, centroidLat: LAT, activeArea: () => zone, pushWorkshopHistory: () => {},
+    } as unknown as Ctx;
+    const statut = document.getElementById('rp9-status')!;
+    const map = new Proxy({}, { get: () => () => undefined }) as never;
+    const ui = createShadingUi(ctx, {
+      map, setStatus: (m) => { statut.textContent = m; }, recalcDisplays: () => {}, applyHeatmap: () => {},
+    });
+    poserImageCapture({ date: '2025-12-21', source: 'page du fournisseur' });
+    const heure = document.getElementById('rp9-shade-hour') as HTMLInputElement;
+    heure.value = '12';
+    heure.dispatchEvent(new Event('input'));
+    (document.getElementById('rp9-shade-add') as HTMLButtonElement).click();
+    ui.handleMapClick(versLngLat(0, -12)); // pied de l'obstacle, au sud des modules
+    ui.handleMapClick(versLngLat(0, 4)); // bout de son ombre, au nord
+    poserImageCapture(null);
+    const acces = document.getElementById('rp9-solar-access')!;
+    const parModule = document.getElementById('rp9-shade-hours')!;
+    expect(ctx.shadeObstructions).toHaveLength(1);
+    expect(statut.textContent).toContain('Obstacle ajouté');
+    expect(acces.textContent).not.toContain('non renseigné'); // l'ombre est chiffrée avant « Effacer »
+    expect(parModule.textContent).not.toContain('non renseigné');
+
+    (document.getElementById('rp9-shade-clear') as HTMLButtonElement).click();
+
+    expect(ctx.shadeObstructions).toHaveLength(0);
+    expect(acces.textContent).toContain('Accès solaire : non renseigné');
+    expect(parModule.textContent).toContain('Ombrage par module : non renseigné');
+    expect(statut.textContent).not.toContain('Obstacle ajouté');
   });
 });

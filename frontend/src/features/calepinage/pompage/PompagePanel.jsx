@@ -5,6 +5,8 @@ import RetourAtelier from '../atelier/RetourAtelier'
 import Pourquoi from '../commun/Pourquoi'
 import { useLectureServie } from '../atelier/coque/etapes/panneaux/lectures'
 import { panneauxDuDocument } from '../client/vueClient.helpers'
+import { formatNumber } from '../../../lib/format'
+import { libelleSource } from '../production/DiagrammePertes.helpers'
 
 /* ============================================================================
    CAL159 — L'ÉCRAN POMPAGE DU MODULE : puits, besoin, réservoir, volumes.
@@ -35,10 +37,48 @@ import { panneauxDuDocument } from '../client/vueClient.helpers'
 const MOIS = ['Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Juin',
   'Juil', 'Août', 'Sep', 'Oct', 'Nov', 'Déc']
 
-/** Une grandeur du serveur, ou le tiret de l'inconnu. Jamais un zéro. */
+/** Une grandeur du serveur, ou le tiret de l'inconnu. Jamais un zéro. Un nombre s'écrit à la française
+    (« 4,18 °C »), par le formateur commun de l'application. */
 function valeur(brut, suffixe = '') {
   if (brut === null || brut === undefined || brut === '') return '—'
-  return `${brut}${suffixe}`
+  const texte = typeof brut === 'number' && Number.isFinite(brut) ? formatNumber(brut) : brut
+  return `${texte}${suffixe}`
+}
+
+/* La source d'une température de dimensionnement, en mots (liste fermée du serveur : `saisie`, `tmy`, `TMY + NOCT
+   fiche` — services/electrique.py). Les autres sources passent par la table commune du module (`libelleSource`). */
+const SOURCE_TEMPERATURE = {
+  saisie: 'saisie',
+  tmy: 'année type (TMY)',
+  'TMY + NOCT fiche': 'année type (TMY) et NOCT de la fiche',
+  tmy_noct: 'année type (TMY) et NOCT de la fiche',
+}
+const sourceTemperature = (source) => SOURCE_TEMPERATURE[source] ?? libelleSource(source)
+
+/* Lot 22 (restes-b 4) — la source d'une HMT en mots, jamais le code du serveur (`calculee`, `saisie`). Une source que
+   la table ne connaît pas n'est pas imprimée brute : « — ». */
+const SOURCE_HMT = {
+  calculee: 'calculée',
+  saisie: 'saisie',
+  mesuree: 'mesurée sur site',
+  mesure: 'mesurée sur site',
+}
+const sourceHmt =(source) => SOURCE_HMT[source] ?? '—'
+
+/* La source de l'irradiation, en mots. Le serveur sert un code (`pvgis_live`, `pvgis_ville:<ville>`,
+   `pvgis_ville_proche:<ville>~<n>km`, `repli`) : la distance de la ville de référence est la seule valeur reprise. */
+function sourceIrradiation(brut) {
+  const code = String(brut ?? '')
+  if (!code) return '—'
+  if (code === 'pvgis_live') return 'PVGIS, calculée au point du site'
+  if (code.startsWith('pvgis_ville_proche')) {
+    const km = /~(\d+)\s*km/.exec(code)
+    return km ? `PVGIS, ville de référence la plus proche (à ${km[1]} km)` : 'PVGIS, ville de référence la plus proche'
+  }
+  if (code.startsWith('pvgis_ville')) return 'PVGIS, table de la ville du site'
+  if (code === 'pvgis') return 'PVGIS'
+  if (code === 'repli') return 'repli : calcul plat (débit × heures de pompage)'
+  return '—'
 }
 
 /* Les champs de saisie, dans l'ordre du geste réel : le puits d'abord (ce
@@ -249,7 +289,7 @@ function VolumesMensuels({ volumes, besoin }) {
             <td className="fig text-right text-foreground">{valeur(plat?.[i])}</td>
             <td className="fig text-right text-foreground">{valeur(pvgis?.[i])}</td>
             <td className="fig text-right text-foreground">
-              {couverture?.[i] == null ? '—' : `${couverture[i]} %`}
+              {valeur(couverture?.[i], ' %')}
             </td>
           </tr>
         ))}
@@ -316,6 +356,20 @@ function BilanReservoir({ bilan }) {
 const OPTIONS_COMPARAISON = [['direct', 'Pompage direct'], ['avec_reservoir', 'Avec le réservoir']]
 const uneDecimale = (x) => (x == null ? '—' : Number(x).toFixed(1).replace('.', ','))
 
+/* Le serveur joint les motifs des deux cartes dans un seul texte (« fenêtre de demande non saisie ; aucun réservoir
+   déclaré », `comparaison_direct_reservoir`). Chaque carte ne montre que les siens ; un motif qui ne dit pas à quelle carte
+   il se rapporte (« besoin non saisi ») reste sur les deux. */
+const MOTIF_DU_DIRECT = /fenêtre de demande/
+const MOTIF_DU_RESERVOIR = /réservoir|heures de soleil/
+
+function motifDeLaCarte(cle, motif) {
+  if (!motif) return motif
+  const propre = cle === 'direct' ? MOTIF_DU_DIRECT : MOTIF_DU_RESERVOIR
+  const autre = cle === 'direct' ? MOTIF_DU_RESERVOIR : MOTIF_DU_DIRECT
+  const parts = motif.split(' ; ').filter((m) => propre.test(m) || !autre.test(m))
+  return parts.length ? parts.join(' ; ') : motif
+}
+
 function ComparaisonReservoir({ comparaison }) {
   if (!comparaison) return null
   return (
@@ -333,7 +387,7 @@ function ComparaisonReservoir({ comparaison }) {
               </p>
             ) : (
               <p className="mt-1">
-                {`Non calculé : ${comparaison.motif ?? 'motif non servi'}`}
+                {`Non calculé : ${motifDeLaCarte(cle, comparaison.motif) ?? 'motif non servi'}`}
                 {cle === 'direct' && comparaison.motif?.includes('fenêtre de demande') && (
                   <> — à remplir : <a href="#cal-pompage-heures_demande_h" className="underline">
                     {LIBELLE_CHAMP.heures_demande_h}</a></>
@@ -437,7 +491,7 @@ function VerdictChaines({ chaines }) {
       )}
       <p className="text-xs text-muted-foreground">
         {`Températures du site : ${valeur(t.froid_c, ' °C')} à froid, ${valeur(t.chaud_c, ' °C')} à chaud — `}
-        {t.source ? `source : ${t.source}` : (t.mention ?? 'source non servie')}
+        {t.source ? `source : ${sourceTemperature(t.source)}` : (t.mention ?? 'source non servie')}
       </p>
       {(chaines.alertes ?? []).map((a) => <p key={a.code} className="text-xs">{a.message}</p>)}
     </div>
@@ -619,7 +673,7 @@ export default function PompagePanel({ calepinageId: idPropose }) {
                 {valeur(resultat.hmt?.hmt_m, ' m')}
               </dd>
               <dt className="text-xs font-semibold uppercase tracking-wide mt-0.5 text-muted-foreground">
-                HMT — {valeur(resultat.hmt?.source)}<Pourquoi cle="pompage.hmt" valeurs={resultat} />
+                HMT — {sourceHmt(resultat.hmt?.source)}<Pourquoi cle="pompage.hmt" valeurs={resultat} />
               </dt>
             </div>
             <div data-testid="cal-pompage-debit">
@@ -649,7 +703,7 @@ export default function PompagePanel({ calepinageId: idPropose }) {
             </div>
             <div data-testid="cal-pompage-irradiation">
               <dd className="text-sm text-foreground">
-                {valeur(resultat.volumes?.source_irradiation)}
+                {sourceIrradiation(resultat.volumes?.source_irradiation)}
               </dd>
               <dt className="text-xs font-semibold uppercase tracking-wide mt-0.5 text-muted-foreground">Source d’irradiation<Pourquoi cle="pompage.source_irradiation" /></dt>
             </div>

@@ -23,7 +23,7 @@ import unittest
 from django.test import SimpleTestCase
 
 from apps.calepinage.services.hors_reseau import (
-    ETATS_PROTECTION, HorsReseauInvalide, dimensionner_hors_reseau,
+    ETATS_PROTECTION, HorsReseauInvalide, LIBELLES_SEUILS, dimensionner_hors_reseau,
     _simuler_hors_reseau,
 )
 
@@ -272,7 +272,8 @@ class ChaineDeSimulationTest(SimpleTestCase):
                                               'entretien_pct': 8,
                                               'arret_pct': 10})
         self.assertIsNone(resultat['taux_defaillance'])
-        self.assertIn('seuils.veille_pct', resultat['motif_absence'])
+        self.assertIn(LIBELLES_SEUILS['veille_pct'], resultat['motif_absence'])
+        self.assertNotIn('seuils.veille_pct', resultat['motif_absence'])
 
 
 class AucuneRegleEtrangereTest(unittest.TestCase):

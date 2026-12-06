@@ -191,12 +191,14 @@ function ChampRaccordement({ champ, saisie, bloc, erreurs, modifier }) {
 
 /** Le bandeau qui NOMME les champs fautifs et y renvoie d'un clic. */
 function BandeauRefus({ erreurs }) {
-  const cles = Object.keys(erreurs)
+  const cles = Object.keys(erreurs).filter((cle) => cle !== 'error') // `error` : l'enveloppe du serveur, pas un champ
   if (cles.length === 0) return null
-  const nommes = cles.map((cle) => ({
-    cle,
-    libelle: CHAMPS.find((champ) => champ.cle === cle)?.libelle ?? cle,
-  }))
+  const plage = (cle) => /^plages_plafond_injection\[(\d+)\]$/.exec(cle)
+  const libelleDe = (cle) => CHAMPS.find((champ) => champ.cle === cle)?.libelle
+    ?? (plage(cle) ? `Plage horaire ${+plage(cle)[1] + 1} du plafond d’injection` : null)
+  const nommes = cles.map((cle) => ({ cle, libelle: libelleDe(cle) ?? 'un champ du raccordement' }))
+  // Aucun champ nommé (permission, repli) : la PHRASE du serveur reste lue, sous le bandeau.
+  const generaux = cles.filter((cle) => !libelleDe(cle))
   return (
     <p
       role="alert"
@@ -217,6 +219,7 @@ function BandeauRefus({ erreurs }) {
           </button>
         </span>
       ))}
+      {generaux.map((cle) => <span key={cle} className="block" data-testid="calx244-refus-general">{erreurs[cle]}</span>)}
     </p>
   )
 }

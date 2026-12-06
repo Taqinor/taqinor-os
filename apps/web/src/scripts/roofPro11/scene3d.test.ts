@@ -522,6 +522,57 @@ describe('R3 — la clé de module de la scène est celle du serveur (`panels[].
     expect([0, 1, 2, 3].map(fn)).toEqual([AFFECTATION_UNASSIGNED, ...[0, 1, 2].map((k) => lireCouleurServie(COULEURS[k]))]);
   });
 
+  // ACAL1299 / ACAL1984 (R60, S2) — forme RÉELLE servie : pan de 16 modules en paysage (4 colonnes × 4 rangées), `n` de 1 à
+  // 16 écrits rangée par rangée du sud au nord ; au rechargement le dossier est REPOSÉ sur la lattice fraîchement pavée
+  // (`hydrateLayout`, re-snap au plus proche) : les centres RENDUS ne tombent plus au centimètre des centres STOCKÉS. Seule la
+  // colonne est coïncidait : 4 modules colorés sur 16, 12 gris alors que la table servie les raccordait (8 + 8).
+  // Fixture réduite : seuls les indices, `n` et centres du repère du pan ; les centres rendus (colonne est identique, trois
+  // autres décalées de 2 à 6 cm sur l'axe de la rangée) reproduisent l'écart observé, pas des valeurs relevées sur la pile.
+  const COLONNES_STOCKEES = [-3.808, -1.404, 1.0, 3.404];
+  const COLONNES_RENDUES = [-3.748, -1.364, 1.02, 3.404];
+  const RANGEES = [-1.7105, -0.3575, 0.9955, 2.3485];
+  const centres = (colonnes: number[]) => RANGEES.flatMap((cy) => colonnes.map((cx) => ({ cx, cy })));
+  const NUMEROS_16 = plage(1, 16);
+
+  it('ACAL1299 — centres rendus décalés de quelques centimètres des centres stockés : les 16 modules gardent LEUR clé', () => {
+    registreAtelier.absorberDocument(stockeMelange('area-2', centres(COLONNES_STOCKEES).map((c) => [c.cx, c.cy]), NUMEROS_16));
+    const cellules = plage(0, 16);
+    const ids = identifiantsModulesParCellule(cellules, 'area-2', centres(COLONNES_RENDUES));
+    expect(ids).toEqual(NUMEROS_16.map((n) => `area-2#${n}`));
+    // Deux chaînes de 8 servies (n 9–16 chaîne 1, n 1–8 chaîne 2) : les 16 modules prennent la couleur de la leur.
+    const lignes = NUMEROS_16.map((n) => ({ module: `area-2#${n}`, chaine: n > 8 ? 1 : 2, mppt: 1, couleur_chaine: n > 8 ? BLEU : ORANGE }));
+    const fn = affectationColorFn(buildAffectationColoring(lignes, 'chaine'), ids)!;
+    cellules.forEach((c) => expect(fn(c)).toEqual(lireCouleurServie(c + 1 > 8 ? BLEU : ORANGE)));
+  });
+
+  it('ACAL1299 — un module rendu à plus d’un demi-pas de tout module stocké reste GRIS, et deux modules ne partagent jamais une clé', () => {
+    registreAtelier.absorberDocument(stockeMelange('area-2', centres(COLONNES_STOCKEES).map((c) => [c.cx, c.cy]), NUMEROS_16));
+    const rendus = [...centres(COLONNES_RENDUES), { cx: 3.404, cy: 5.0 }]; // un 17e module posé là où rien n'est stocké
+    const ids = identifiantsModulesParCellule(plage(0, 17), 'area-2', rendus);
+    expect(ids[16]).toBeUndefined();
+    expect(new Set(ids.slice(0, 16)).size).toBe(16);
+  });
+
+  // Lot 22 (reprise 1aecb0790, critique R60 question 4) — le pas RENDU (1,1 m) n'est plus le pas STOCKÉ (1,2 m) : stockés
+  // 0 / 1,2 / 2,4, rendus −0,55 / 0,55 / 1,65 / 2,75. Le panneau stocké à 0 a DEUX modules rendus à moins d'un demi-pas
+  // (−0,55 et 0,55) : qui est qui ne se sait pas. Avant : −0,55 prenait la clé de S0, 1,65 celle de S1, 2,75 celle de S2 —
+  // la chaîne d'un panneau peinte sur son voisin. Attendu : aucun module apparié au plus proche, les quatre restent GRIS.
+  it('pas rendu ≠ pas stocké : aucun module ne prend la clé d’un voisin, tous restent GRIS (aucune couleur au hasard)', () => {
+    registreAtelier.absorberDocument(stockeMelange('pas-change', [[0, 0], [1.2, 0], [2.4, 0]], [1, 2, 3]));
+    const rendus = [-0.55, 0.55, 1.65, 2.75].map((cx) => ({ cx, cy: 0 }));
+    const ids = identifiantsModulesParCellule([0, 1, 2, 3], 'pas-change', rendus);
+    expect(ids).toEqual([undefined, undefined, undefined, undefined]);
+    const lignes = [1, 2, 3].map((n) => ({ module: `pas-change#${n}`, chaine: n, mppt: 1, couleur_chaine: COULEURS[n - 1] }));
+    const fn = affectationColorFn(buildAffectationColoring(lignes, 'chaine'), ids)!;
+    expect([0, 1, 2, 3].map(fn)).toEqual([0, 1, 2, 3].map(() => AFFECTATION_UNASSIGNED));
+  });
+
+  it('même pas, pose simplement décalée de quelques centimètres et un module en plus : les trois stockés gardent LEUR clé', () => {
+    registreAtelier.absorberDocument(stockeMelange('decale', [[0, 0], [1.2, 0], [2.4, 0]], [4, 5, 6]));
+    const rendus = [0.04, 1.24, 2.44, 3.64].map((cx) => ({ cx, cy: 0 }));
+    expect(identifiantsModulesParCellule([0, 1, 2, 3], 'decale', rendus)).toEqual(['decale#4', 'decale#5', 'decale#6', undefined]);
+  });
+
   it('document ancien sans n : la clé est le rang AU DOCUMENT du panneau au même endroit (règle serveur)', () => {
     registreAtelier.absorberDocument(stockeMelange('ancien', [[2.4, 0], [0, 0], [1.2, 0]], [undefined, 7, undefined]));
     const ids = identifiantsModulesParCellule([0, 1, 2], 'ancien', [{ cx: 0, cy: 0 }, { cx: 1.2, cy: 0 }, { cx: 2.4, cy: 0 }]);
@@ -1145,7 +1196,11 @@ describe('ACAL410 — puces de forme : 4 pans, L refusé sur contour convexe', (
     for (const f of ['l_gable', 't_gable'] as const) {
       const v = decouperContour(rectRing(10, 6), f, 30, []);
       expect(v.ok).toBe(false);
-      if (!v.ok) expect(v.motif).toMatch(/convexe/i);
+      // lot22 — phrase fixe en français : jamais le texte de l'exception interne (nom de fonction, clé de forme).
+      if (!v.ok) {
+        expect(v.motif).toBe('Forme du toit : cette forme ne convient pas à ce contour — choisissez une autre forme ou redessinez le contour.');
+        expect(v.motif).not.toMatch(/generateRoofShapePans|l_gable|t_gable/);
+      }
     }
   });
 

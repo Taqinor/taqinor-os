@@ -91,6 +91,44 @@ class PansDuDocument(SimpleTestCase):
             validate_composition_for_layout(sans, None)
         self.assertEqual(leve.exception.field, 'poseSurfaces.0.moduleWc')
         self.assertIn('Carport', leve.exception.message)
+        # ACAL935 — la phrase dit QUOI faire et OÙ, avec les mots de l'écran :
+        # jamais le nom du champ interne, jamais « surface de pose » au sens du code.
+        message = leve.exception.message
+        self.assertNotIn('moduleWc', message)
+        self.assertIn('Module — puissance (Wc)', message)
+        self.assertIn('Ombrière « Carport »', message)
+        self.assertIn('onglet Ombrière', message)
+        sol = copy.deepcopy(sans)
+        sol['poseSurfaces'][0]['kind'] = 'sol'
+        with self.assertRaises(AutoDevisError) as leve_sol:
+            validate_composition_for_layout(sol, None)
+        self.assertIn('Champ au sol « Carport »', leve_sol.exception.message)
+        self.assertIn('onglet Terrain', leve_sol.exception.message)
+
+    def test_pan_au_module_introuvable_refus_en_clair(self):
+        """Reprise ACAL935 (jumeau de ``poseSurfaces.N.moduleWc``) — un pan
+        qui désigne un modèle absent du document : la phrase dit QUOI faire et
+        OÙ, par le libellé de l'écran ; le champ du corps de refus ne change pas."""
+        layout = {'panelWatt': 585,
+                  'modules': [{'id': 'm1', 'libelle': 'P585', 'source': 'fiche',
+                               'produitId': 7, 'pmaxWc': 585}],
+                  'zones': [{'id': 'zA', 'label': 'Toit sud', 'geometry': {
+                      'moduleId': 'm9', 'azimuthDeg': 180, 'tiltDeg': 20,
+                      'panels': [{'cx': i, 'cy': 0} for i in range(8)]}}]}
+        pan, = pans_du_document(layout)
+        self.assertEqual(pan['refus_champ'], 'zones.0.geometry.moduleId')
+        with self.assertRaises(AutoDevisError) as leve:
+            validate_composition_for_layout(layout, None)
+        self.assertEqual(leve.exception.field, 'zones.0.geometry.moduleId')
+        message = leve.exception.message
+        self.assertEqual(message, pan['refus'])
+        self.assertIn('Pan « Toit sud »', message)
+        self.assertIn('« Module du pan »', message)
+        self.assertIn('ses 8 modules ne peuvent pas être chiffrés', message)
+        self.assertIn('Puis relancez « Générer le devis »'.lower(), message.lower())
+        # Jamais l'identifiant interne ni le nom de la liste du document.
+        for interne in ('m9', 'm1', 'moduleId', '« modules »', 'modèles déclarés'):
+            self.assertNotIn(interne, message)
 
     def test_pan_non_pave_ne_compte_pas(self):
         layout = {'zones': [{'id': 'zB', 'label': 'Annexe',

@@ -1143,3 +1143,18 @@ retiré plus un hook ajouté.
 | `cal-res-suppose-pertes` | étape Résultats : bloc « Ce que ce résultat suppose », les pertes réellement appliquées et servies (salissure, vieillissement, écarts entre panneaux) ; absent si aucune n'est servie. |
 | `cal-res-mois-sans-conso` | étape Résultats : ligne « Consommation non tracée » de « Mois par mois » (motif d’absence servi, sinon phrase fixe). |
 | `cal-resultats-pied-motif` | étape Résultats : motif servi de la durée affiché dans le pied, avec son lien vers la donnée manquante. |
+
+## Lot 22 — hooks posés par les lanes du lot (contrat rattrapé à l’intégration)
+
+| Hook | Sémantique |
+|---|---|
+| `cal-pan-dimensions` | étape Toit : formulaire « du pan » (largeur et longueur du pan sélectionné) quand le toit compte plusieurs pans — distinct de `cal-toit-dimensions`, cotes du toit entier. |
+| `cal-toit-pente-revenir` | étape Toit : bouton « Finalement, la confirmer » qui annule « Je ne la connais pas » (la pente reste à confirmer ; rien n’est enregistré). |
+| `cal-pose-erreur-autre` | pose réelle : motif servi d’un refus du serveur sur un champ qui n’est pas une cote nommée (une ligne par motif, `role="alert"`). |
+| `cal-devis-regler` | bouton de devis : lien « Régler » d’une ligne bloquante, qui ouvre l’endroit où se règle le contrôle rouge (ACAL867). |
+| `cal-devis-etat` | état du dossier électrique servi (« À compléter : N points », mots de `etatVerdict.js`), dans le retour du bouton de devis et sur la carte « Devis créé ». Le N est le compte servi (`electrique.points`) ; seul un serveur qui ne sert pas encore `electrique.etat` laisse l’écran compter `manquantes.length` (repli de `BoutonDevis.jsx::titreEtatElectrique`). |
+| `cal-compte-reessayer` | « Prêt à envoyer ? » et rail des étapes (`commun/RailGuide.jsx`, hors des boutons d’étape) : bouton « Réessayer la lecture » quand le nombre de points à régler n’a pas pu être lu (`non_relu` ; aucun nombre n’est dit en attendant). |
+| `cal-elec-pose-changee` | étape Électrique : bandeau « La pose a changé (N panneaux) : le câblage ci-dessous date d’avant », quand le nombre de panneaux posés diffère de celui du câblage servi. |
+| `cal-periode-meteo` | bandeau de provenance de la production : phrase servie quand le fichier météo couvre moins de douze mois (mois manquants, geste à faire). |
+| `cal-periode-meteo-resultat` | résultat de production : carte portant cette même phrase servie à la place du résultat incomplet (le serveur ne publie alors aucune production annuelle). |
+| `cal-sur-non-raccordes` | carte « Ce qui est déjà sûr » (`CeQuiEstSur`), montée par le résultat incomplet ET par le résultat avant simulation (`ResultatAvantSimulation.jsx`) : phrase « N panneaux posés ne sont raccordés à aucune chaîne ». N est compté par l’écran dans la table servie `electrique.affectation` (lignes sans chaîne, `ResultatIncomplet.jsx::panneauxHorsChaine`, même garde que son jumeau serveur `chaines.py::bloc_electrique`) ; rien sans table servie, rien quand tout ou rien n’est raccordé. |

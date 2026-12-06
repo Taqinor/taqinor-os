@@ -392,8 +392,8 @@ def coffret_ac(conception, branches):
         departs = len(branches)
         calibre_tete = None
         omissions: Tuple[str, ...] = () if not organes_ac else (
-            "calibre de tête OMIS : en régime micro-onduleurs chaque départ "
-            "porte son propre organe (CALX210), il n'y a pas de protection "
+            "calibre de tête non calculé : en régime micro-onduleurs chaque "
+            "départ porte son propre organe (CALX210), il n'y a pas de protection "
             "de tête commune à calibrer",)
         return CoffretAc(departs=departs, organes=len(organes_ac),
                          calibre_tete_a=calibre_tete,
@@ -409,8 +409,8 @@ def coffret_ac(conception, branches):
     tete = next((p for p in organes_ac if p.repere == "QAC1"), None)
     calibre_tete = _calibre_numerique(tete.calibre) if tete is not None else None
     omissions = () if calibre_tete is not None else (
-        "calibre de tête OMIS : le calibre du disjoncteur AC de tête "
-        "(QAC1) n'a pas pu être lu sur les organes retenus",)
+        "calibre de tête non calculé : le calibre du disjoncteur AC de "
+        "tête (QAC1) n'a pas pu être lu sur les organes retenus",)
     return CoffretAc(departs=1, organes=len(organes_ac),
                      calibre_tete_a=calibre_tete,
                      regle_source=REGLE_ENVELOPPE_AC, omissions=omissions)

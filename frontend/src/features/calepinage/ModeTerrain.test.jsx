@@ -189,3 +189,48 @@ describe('ModeTerrain — champ enregistré depuis un contour tracé (ACAL1425)'
     expect(screen.queryByTestId('cal-terrain-contour-trace')).toBeNull()
   })
 })
+
+describe('ModeTerrain — la virgule décimale française (R56 n° 2)', () => {
+  const saisir = (cle, valeur) => fireEvent.change(screen.getByTestId(`cal-terrain-${cle}`), { target: { value: valeur } })
+  const saisirTout = async () => {
+    monter()
+    await waitFor(() => expect(espions.layout).toHaveBeenCalled())
+    for (const [cle, valeur] of Object.entries(SAISIE_SOL)) {
+      if (screen.queryByTestId(`cal-terrain-${cle}`)) saisir(cle, valeur)
+    }
+  }
+
+  it('« 2,384 » et « 1,303 » tapés à la française partent au moteur en 2,384 et 1,303 (jamais 2384)', async () => {
+    await saisirTout()
+    saisir('moduleLongM', '2,384')
+    saisir('moduleCourtM', '1,303')
+    saisir('largeurM', '1 250,5')
+    // Le champ montre ce qui est tapé, sans le réécrire.
+    expect(screen.getByTestId('cal-terrain-moduleLongM').value).toBe('2,384')
+    fireEvent.click(screen.getByTestId('cal-terrain-calculer'))
+    await waitFor(() => expect(espions.pose).toHaveBeenCalledTimes(1))
+    const { demande } = espions.pose.mock.calls[0][0]
+    expect(demande.kits[0].module_long_m).toBe(2.384)
+    expect(demande.kits[0].module_court_m).toBe(1.303)
+    expect(demande.contour.map((p) => p[0])).toContain(1250.5)
+  })
+
+  it('le point décimal reste lu comme un point (« 2.384 » vaut 2,384) et un entier reste entier', async () => {
+    await saisirTout()
+    saisir('moduleLongM', '2.384')
+    saisir('modulesParTable', '12')
+    fireEvent.click(screen.getByTestId('cal-terrain-calculer'))
+    await waitFor(() => expect(espions.pose).toHaveBeenCalledTimes(1))
+    const { demande } = espions.pose.mock.calls[0][0]
+    expect(demande.kits[0].module_long_m).toBe(2.384)
+    expect(demande.kits[0].modules_par_table).toBe(12)
+  })
+
+  it('un texte illisible est dit sous le champ fautif ; un champ vidé reste vide', async () => {
+    await saisirTout()
+    saisir('moduleLongM', '2,3x')
+    expect(screen.getByTestId('cal-terrain-moduleLongM').closest('label').querySelector('[data-champ-illisible]')).not.toBeNull()
+    saisir('alleeM', '')
+    expect(screen.getByTestId('cal-terrain-alleeM').value).toBe('')
+  })
+})

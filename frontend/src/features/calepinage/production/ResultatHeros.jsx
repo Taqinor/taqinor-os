@@ -5,7 +5,7 @@ import TuileCouverture from './TuileCouverture'
 import { estIncomplet } from './BandeauProvenanceProduction.helpers'
 import Pourquoi from '../commun/Pourquoi'
 import {
-  kwh, kwhParKwc, nonCalculee, nonPublie, pourcentagePerf,
+  kwh, kwhParKwc, motifsDesQuantilesAbsents, nonCalculee, nonPublie, pourcentagePerf,
 } from './ResultatHeros.helpers'
 
 /* ACAL443 — LA HIÉRARCHIE DU RÉSULTAT : un chiffre héros (P50 annuel), trois
@@ -77,6 +77,12 @@ export default function ResultatHeros({ total, simule, motif, avertissements, pl
               : pourcentagePerf(total?.performance_ratio)}
           />
         </div>
+        {/* R58 obs. 6 — hors résultat incomplet, un quantile absent dit le motif servi (une seule fois par motif). */}
+        {!incomplet && motifsDesQuantilesAbsents(total).map(({ noms, motif }) => (
+          <p key={motif} data-testid="r58-motif-quantiles" className="mt-2 text-sm text-muted-foreground">
+            {noms.join(', ')} {noms.length > 1 ? 'non calculés' : 'non calculé'} : {motif}
+          </p>
+        ))}
       </details>
     </div>
   )

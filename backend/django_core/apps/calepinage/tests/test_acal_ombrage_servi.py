@@ -181,6 +181,37 @@ class ContratProductiblePoseTest(SimpleTestCase):
                          _CONTRAT_POSE['exemple_incomplet']['motif'])
         self.assertFalse(rendu['pertes_et_ombrage_inclus'])
 
+    def test_fichier_meteo_de_sept_mois_jamais_servi_comme_annuel(self):
+        # Lot 22 (R62) — un fichier météo déposé qui ne couvre que janvier à
+        # juillet : la somme des 7 mois n'est JAMAIS servie au devis comme un
+        # productible annuel, ni rangée avant la règle (portée
+        # « annee_moyenne », complete true), ni rangée après.
+        ancien = _servi_pose()
+        ancien['meteo'] = {'service': 'fichier'}
+        for ligne in ancien['production']['mensuel'][7:]:
+            ligne['p50_kwh'] = None
+        ancien['production']['total']['portee'] = 'annee_moyenne'
+        nouveau = _servi_pose(complete=False)
+        nouveau['meteo'] = {'service': 'fichier'}
+        nouveau['production']['total'].update(
+            portee='periode_partielle', mois_couverts=list(range(1, 8)),
+            p50_kwh=None)
+        for servi in (ancien, nouveau):
+            rendu = self._contrat(servi)
+            self.assertEqual(set(rendu), set(_CONTRAT_POSE['exemple']))
+            self.assertTrue(rendu['perime'])
+            self.assertIn('7 mois (janvier à juillet)', rendu['motif'])
+            self.assertNotIn('pertes non renseignées', rendu['motif'])
+            self.assertIsNone(rendu['p50_kwh'])
+            self.assertIsNone(rendu['kwh_kwc_annuel'])
+            self.assertEqual(rendu['kwh_kwc_mensuel'], [])
+            self.assertFalse(rendu['complete'])
+            self.assertEqual(rendu['kwc_simule'], 71.0)
+        # Douze mois sur un fichier : inchangé (servi).
+        plein = _servi_pose()
+        plein['meteo'] = {'service': 'fichier'}
+        self.assertFalse(self._contrat(plein)['perime'])
+
     def test_kwc_partiels_perime(self):
         rendu = self._contrat(_servi_pose(), kwc_document=80.0)
         self.assertFalse(rendu['couvre_toutes_les_surfaces'])
@@ -369,7 +400,8 @@ class DemarrageRapideResultatCompletTest(SimpleTestCase):
 
         table = next(ligne['valeur'] for ligne in charger_profil()['valeurs']
                      if ligne['cle'] == 'thermique_par_pose')
-        for flush, ligne in ((True, 'dos_isole'), (False, 'pose_libre')):
+        for flush, ligne, dite in ((True, 'dos_isole', 'Dos isolé'),
+                                   (False, 'pose_libre', 'Pose libre')):
             with self.subTest(flush=flush):
                 layout = copy.deepcopy(LAYOUT)
                 layout['zones'][0]['geometry']['flush'] = flush
@@ -385,4 +417,6 @@ class DemarrageRapideResultatCompletTest(SimpleTestCase):
                     table[ligne]['uc_w_m2k'])
                 self.assertIn('par défaut — à confirmer',
                               etape['entree']['mention'])
-                self.assertIn(ligne, etape['entree']['mention'])
+                # Lot 22 (reprise R69) — la ligne est DITE comme à l'écran
+                # des réglages, pas par sa clé.
+                self.assertIn(f'ligne « {dite} »', etape['entree']['mention'])

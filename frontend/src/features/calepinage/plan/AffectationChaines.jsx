@@ -6,13 +6,18 @@ import { Button, Card, Spinner } from '../../../ui'
 import RetourAtelier from '../atelier/RetourAtelier'
 import { affectationComplete, couleurParModule, drapeauOptimiseur, libelleGroupe, marquerModules } from './AffectationChaines.helpers'
 import { phrasesChaines } from '../electrique/tensionsChaines'
-import { etatAffiche, libelleEtat } from '../electrique/etatVerdict'
+import { etatAffiche, etatPerime, libelleEtat } from '../electrique/etatVerdict'
+import { reessayerRelecture, useEtatLecturePret } from '../commun/lecturePretAEnvoyer'
 import ImportAffectation from './ImportAffectation'
 import OutilsOnduleur from '../electrique/OutilsOnduleur'
 import { toucheAnnulation } from '../electrique/onduleurSurCarte'
 
 /* ACAL44 — le motif d'un bouton d'écriture en lecture seule (devis lié figé). */
 const MOTIF_LECTURE_SEULE = 'Conception figée : révisez le devis (nouvelle version) pour la modifier.'
+
+/* Lot 22 — un bouton « Teinter par … » garde son libellé entier dans une carte étroite : il passe à la ligne (hauteur
+   libre, au moins celle d'un contrôle) et ne dépasse jamais la largeur de sa rangée. */
+const CLASSE_BOUTON_TEINTE = 'h-auto min-h-[var(--control-h)] max-w-full whitespace-normal py-1 text-left'
 
 /* « Relancer l'affectation automatique » : UNE requête (l'affectation manuelle vidée), partagée par
    l'écran ci-dessous et la barre de la carte de l'étape Électrique (« Raccorder automatiquement »).
@@ -22,7 +27,10 @@ function relancerAffectationAuto(id) {
 }
 function refusAffectation(err, defaut) {
   const corps = err?.response?.data
-  return corps && typeof corps === 'object' ? corps : { affectation_manuelle: defaut }
+  // `error` = l'enveloppe technique du serveur (code, request_id…) : jamais un champ à l'écran.
+  const champs = corps && typeof corps === 'object' && !Array.isArray(corps)
+    ? Object.entries(corps).filter(([cle]) => cle !== 'error') : []
+  return champs.length ? Object.fromEntries(champs) : { affectation_manuelle: defaut }
 }
 const REFUS_AUTO = 'Rétablissement refusé par le serveur.'
 
@@ -388,8 +396,8 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
         .catch((err) => {
           if (!monte) return
           // Un 400 NOMME son champ : on le rend sous ce champ-là.
-          const corps = err?.response?.data
-          if (corps && typeof corps === 'object') setErreursChamp(corps)
+          const refus = refusAffectation(err, '')
+          if (refus.affectation_manuelle !== '') setErreursChamp(refus)
           setVerdict(null)
         })
         .finally(() => { if (monte) setVerdictEnVol(false) })
@@ -401,18 +409,30 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
      (`modules_sous_seuil`, d'après le seuil société) ; rien n'est calculé ici. Relue à l'ouverture
      et après chaque enregistrement. */
   const [proposes, setProposes] = useState([])
-  const [publication, setPublication] = useState(null) // ACAL1535 — l'état du dossier ENREGISTRÉ
+  // ACAL1535 — l'état du dossier ENREGISTRÉ. Reprise R42 — la lecture porte le JETON de la demande qui l'a lancée
+  // (id, enregistrement, « Réessayer ») : une lecture d'une demande dépassée ne vaut rien, l'état est alors « en cours »
+  // ('en_cours' | 'echec' | 'lue') — sans compte servi lu pour CETTE demande, le résumé ne montre AUCUN nombre.
+  const [relecture, setRelecture] = useState(0) // « Réessayer » relit le compte du dossier (un appel par clic)
+  const jetonPublication = useMemo(() => ({ id, surcharge, relecture }), [id, surcharge, relecture])
+  const [lue, setLue] = useState(null) // { jeton, publication, etat }
   useEffect(() => {
     let monte = true
     Promise.resolve(calepinageApi.calepinages.evaluerElectrique(id, {}))
       .then((r) => {
         if (!monte) return
         setProposes(r?.data?.modules_sous_seuil || [])
-        setPublication(r?.data?.publication || null)
+        setLue({ jeton: jetonPublication, publication: r?.data?.publication || null, etat: 'lue' })
       })
-      .catch(() => { if (monte) { setProposes([]); setPublication(null) } })
+      .catch(() => {
+        if (monte) { setProposes([]); setLue({ jeton: jetonPublication, publication: null, etat: 'echec' }) }
+      })
     return () => { monte = false }
-  }, [id, surcharge])
+  }, [id, jetonPublication])
+  const lueAJour = lue?.jeton === jetonPublication ? lue : null
+  const publication = lueAJour?.publication ?? null
+  const lecturePublication = lueAJour?.etat ?? 'en_cours'
+  // Lot 22 (compte-pose-vivante) — le compte du rail périmé (« à relire » / « lecture en cours… ») vaut ici aussi.
+  const compteDuRail = useEtatLecturePret(id)
 
   /* ── LE GESTE : GLISSER SUR LES MODULES ─────────────────────────────── */
   const basculer = useCallback((module, additif) => {
@@ -431,6 +451,9 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
   }, [])
 
   const affecterSelection = () => {
+    // Reprise lot 22 — le bouton est désactivé (`aria-disabled`, raison dite à côté) tant que rien n'est sélectionné ; ce garde
+    // ne sert qu'au geste qui passerait outre (Entrée au clavier sur un bouton resté focalisable).
+    if (selection.size === 0) return
     const numeroChaine = numeroSaisi(chaine)
     const numeroMppt = numeroSaisi(mppt)
     const numeroOnduleur = numeroSaisi(onduleur)
@@ -451,9 +474,6 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
       if (numeroChaine === null) erreurs.chaine = manque
       if (numeroMppt === null) erreurs.mppt = manque
       if (numeroOnduleur === null) erreurs.onduleur = manque
-    }
-    if (selection.size === 0) {
-      erreurs.selection = 'Aucun module sélectionné : glissez sur les modules à affecter.'
     }
     setErreursChamp(erreurs)
     if (Object.keys(erreurs).length > 0) return
@@ -498,12 +518,7 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
         appliquerResultat(r.data)
         setEnregistre('Affectation manuelle enregistrée.')
       })
-      .catch((err) => {
-        const corps = err?.response?.data
-        setErreursChamp(corps && typeof corps === 'object'
-          ? corps
-          : { affectation_manuelle: 'Enregistrement refusé par le serveur.' })
-      })
+      .catch((err) => setErreursChamp(refusAffectation(err, 'Enregistrement refusé par le serveur.')))
   }
 
   // ACAL647 — les proposés qui n'ont pas déjà le drapeau : « Les équiper » les marque EN BLOC
@@ -523,12 +538,7 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
           ? '1 module équipé d’un optimiseur — enregistré'
           : `${marques.length} modules équipés d’un optimiseur — enregistré`)
       })
-      .catch((err) => {
-        const corps = err?.response?.data
-        setErreursChamp(corps && typeof corps === 'object'
-          ? corps
-          : { affectation_manuelle: 'Enregistrement refusé par le serveur.' })
-      })
+      .catch((err) => setErreursChamp(refusAffectation(err, 'Enregistrement refusé par le serveur.')))
   }
 
   const relancerAuto = () => {
@@ -571,7 +581,7 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
   // ACAL935 — l'état se lit comme au cadre du devis (mêmes mots : `etatVerdict.js`) ;
   // un serveur sans `etat` garde l'ancienne lecture du verdict à quatre mots.
   const etatLu = verdict && (verdict.etat
-    ? etatAffiche(verdict, publication)
+    ? (compteDuRail ? etatPerime(verdict, compteDuRail) : etatAffiche(verdict, publication, lecturePublication))
     : libelleEtat(
       { bloquant: 'bloquant', indetermine: 'a_completer' }[verdict.verdict] || 'pret',
       verdict.verdict === 'bloquant' ? bloquants.length : (verdict.manquantes || []).length))
@@ -665,12 +675,15 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
         )
         : null}
 
-      <div className="flex items-center gap-2">
+      {/* Lot 22 — la rangée se replie et chaque libellé passe à la ligne dans une carte étroite : « Teinter par MPPT »
+          débordait de sa carte (bouton `whitespace-nowrap` à hauteur fixe dans une rangée qui ne se repliait pas). */}
+      <div className="flex min-w-0 flex-wrap items-center gap-2" data-testid="lot22-modes-teinte">
         <Button
           type="button"
           variant={mode === 'chaine' ? 'default' : 'outline'}
           onClick={() => setMode('chaine')}
           data-testid="cal234-mode-chaine"
+          className={CLASSE_BOUTON_TEINTE}
         >
           Teinter par chaîne
         </Button>
@@ -679,6 +692,7 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
           variant={mode === 'mppt' ? 'default' : 'outline'}
           onClick={() => setMode('mppt')}
           data-testid="cal234-mode-mppt"
+          className={CLASSE_BOUTON_TEINTE}
         >
           Teinter par MPPT
         </Button>
@@ -741,9 +755,6 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
           ? 'Aucun module sélectionné.'
           : `${selection.size} module(s) sélectionné(s).`}
       </p>
-      {erreursChamp.selection
-        ? <p className="text-sm text-destructive" data-testid="cal234-erreur-selection">{erreursChamp.selection}</p>
-        : null}
 
       <div className="flex flex-wrap items-end gap-3">
         {[
@@ -787,9 +798,19 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
             ? <p className="text-xs text-destructive" data-testid="cal234-erreur-optimiseur">{String(erreursChamp.optimiseur)}</p>
             : null}
         </div>
-        <Button type="button" onClick={affecterSelection} data-testid="cal234-affecter">
+        {/* Reprise lot 22 — désactivé tant que rien n'est sélectionné : `aria-disabled` (le bouton reste focalisable et lu par
+            un lecteur d'écran) ET la raison en toutes lettres à côté, reliée par `aria-describedby`. */}
+        <Button type="button" onClick={affecterSelection} data-testid="cal234-affecter"
+          aria-disabled={selection.size === 0 ? 'true' : 'false'}
+          aria-describedby={selection.size === 0 ? 'cal234-affecter-raison' : undefined}
+          className={selection.size === 0 ? 'opacity-60' : undefined}>
           Affecter la sélection
         </Button>
+        {selection.size === 0
+          ? <p id="cal234-affecter-raison" className="text-sm text-muted-foreground" data-testid="cal234-affecter-raison">
+            Sélectionnez d’abord un ou plusieurs panneaux
+          </p>
+          : null}
       </div>
 
       {aEquiper.length > 0
@@ -831,6 +852,30 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
               Verdict du serveur :
               {' '}
               {etatLu?.libelle}
+              {etatLu?.lecture === 'echec'
+                ? (
+                  <>
+                    {' — '}
+                    <Button type="button" variant="outline" data-testid="cal234-compte-reessayer"
+                      onClick={() => setRelecture((n) => n + 1)}>
+                      Réessayer
+                    </Button>
+                  </>
+                )
+                : null}
+              {/* Reprise lot 22 — la relecture d'après l'enregistrement a échoué : le geste pour la refaire est ICI aussi (comme
+                  la carte « Prêt à envoyer ? »), jamais une phrase sans issue. */}
+              {etatLu?.lecture === 'non_relu'
+                ? (
+                  <>
+                    {' — '}
+                    <Button type="button" variant="outline" data-testid="cal234-compte-relire"
+                      onClick={() => reessayerRelecture(id)}>
+                      Réessayer la lecture
+                    </Button>
+                  </>
+                )
+                : null}
             </p>
           )
           : null}
@@ -857,7 +902,7 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
               className="text-sm text-destructive"
               data-testid={code === 'affectation_manuelle' ? 'cal234-erreur-affectation' : `cal234-erreur-${code}`}
             >
-              {String(message)}
+              {Array.isArray(message) ? message.join(' ') : String(message)}
             </p>
           ))}
       </section>

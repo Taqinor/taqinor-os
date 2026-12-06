@@ -1,6 +1,9 @@
 import { lazy, useEffect, useRef, useState } from 'react'
 import calepinageApi from '../../../api/calepinageApi'
 import { ecouterResultat } from './simulationFraiche'
+import {
+  attendreRelecture, perimerLecturePret, rangDeLecture, useRelanceRelecture,
+} from '../commun/lecturePretAEnvoyer'
 
 /* ============================================================================
    ACAL393 — LA TABLE DU PARCOURS GUIDÉ : étape → panneaux de l'atelier.
@@ -234,13 +237,25 @@ export function useParcours(calepinageId, relecture = null) {
       dernierCalcul.current = calcule
     })
   }, [calepinageId])
+  // Lot 22 (compte-pose-vivante) — l'enregistrement que ce parcours a déjà relu : un NOUVEL enregistrement (même
+  // calepinage) rend le compte « en cours de lecture » jusqu'à ce que cette relecture, et les cartes montées, soient servies.
+  // Reprise de c29a438e8 — « Réessayer la lecture » (après une relecture échouée) relit comme un enregistrement.
+  const relance = useRelanceRelecture(calepinageId)
+  const relu = useRef({ id: undefined, relecture: undefined, relance: undefined })
   useEffect(() => {
     if (!calepinageId) return undefined
     let vivant = true
-    Promise.resolve()
-      .then(() => calepinageApi.calepinages.parcours(calepinageId))
+    // Reprise R42 — rang pris à la DEMANDE : servi, ce parcours périme les lectures de « Prêt à envoyer ? » plus anciennes.
+    const rang = rangDeLecture()
+    const demande = Promise.resolve().then(() => calepinageApi.calepinages.parcours(calepinageId))
+    const apresEnregistrement = relu.current.id === calepinageId
+      && ((relu.current.relecture !== relecture && relecture != null) || relu.current.relance !== relance)
+    relu.current = { id: calepinageId, relecture, relance }
+    if (apresEnregistrement) attendreRelecture(calepinageId, rang, [demande])
+    demande
       .then((rep) => {
         if (!vivant) return
+        perimerLecturePret(calepinageId, rang)
         const liste = Array.isArray(rep?.data?.etapes) ? rep.data.etapes : []
         const manque = Array.isArray(rep?.data?.manque)
           ? rep.data.manque.filter((m) => m && typeof m === 'object') : []
@@ -252,7 +267,7 @@ export function useParcours(calepinageId, relecture = null) {
       })
       .catch(() => {})
     return () => { vivant = false }
-  }, [calepinageId, relecture, apresCalcul])
+  }, [calepinageId, relecture, apresCalcul, relance])
   return { ...parcours, memorisee }
 }
 

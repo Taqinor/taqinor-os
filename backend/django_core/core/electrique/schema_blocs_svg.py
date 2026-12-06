@@ -29,7 +29,8 @@ les langues.
 PUR (stdlib et ``core.electrique`` seulement) ; ne lit que le document, aucune
 valeur n'est recomposée ; aucun montant (règle #4). L'ancien dessin
 (``schema_electrique.rendre_schema_electrique_svg``) reste celui des devis
-envoyés avant le 02/12/2026 et du calepinage.
+envoyés avant le 02/12/2026 ET signés électroniquement avant le retrait des
+coupures (D-ACAL-194), et du calepinage.
 """
 
 import math

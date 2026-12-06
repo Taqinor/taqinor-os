@@ -664,6 +664,51 @@ STATUTS_CORRIGES_SUR_PLACE = ('brouillon', 'envoye')
 MSG_RESYNC_ENVOYE_SANS_APERCU = ('Le calepinage désigne %s à l’étape Électrique : sur un devis envoyé, la '
                                  'désignation n’est appliquée qu’après son aperçu — utilisez « Resynchroniser le '
                                  'devis » dans l’atelier pour voir le changement et le confirmer.')
+#: Lot 22 (critique lot 21-e, reste de C3) — l'onduleur REPRIS de l'original (copie, D-ACAL-205) n'est
+#: pas « désigné » : chaque phrase de la resynchronisation qui le nomme dit « repris de l'original », le
+#: mot des jumeaux (``calepinage.services.devis_retenu.bloc_devis_retenu``, ``devis._onduleur_juge``).
+#: Choisies par :func:`_phrase_onduleur` (``repris`` de la décision ou de ``cible.onduleur_impose``).
+MSG_RESYNC_SUIT_REPRIS = 'L’onduleur suit celui repris de l’original : « %s » remplace « %s ».'
+MSG_RESYNC_CHANGE_REPRIS = ('L’onduleur repris de l’original remplace l’onduleur appliqué jusqu’ici : « %s » '
+                            'remplace « %s ».')
+MSG_RESYNC_NON_CHIFFRE_REPRISE_REPRIS = ('L’onduleur repris de l’original (« %s ») n’est plus chiffrable : %s ; '
+                                         'la resynchronisation reprend le choix du catalogue (« %s »).')
+MSG_RESYNC_NON_CHIFFRE_REGLE_REPRIS = ('L’onduleur repris de l’original (« %s ») n’est plus chiffrable : %s ; la '
+                                       'resynchronisation reprend la règle du catalogue.')
+MSG_RESYNC_NON_APPLIQUE_REPRIS = ('L’onduleur repris de l’original (« %s ») n’est pas appliqué : %s ; le devis '
+                                  'garde son onduleur actuel%s.')
+MSG_RESYNC_CHANGE_A_LA_MAIN_REPRIS = ('« %s » a été posé à la main à la place de l’onduleur repris de l’original '
+                                      '« %s » : la resynchronisation garde le choix fait à la main.')
+MSG_RESYNC_AVANT_LA_REGLE_REPRIS = ('Le calepinage porte %s à l’étape Électrique : ce devis, créé avant que le '
+                                    'devis suive l’étape Électrique, n’en tient pas compte ; un nouveau devis '
+                                    'généré depuis le calepinage en tiendra compte.')
+MSG_RESYNC_ENVOYE_SANS_APERCU_REPRIS = ('Le calepinage porte %s à l’étape Électrique : sur un devis envoyé, ce '
+                                        'choix n’est appliqué qu’après son aperçu — utilisez « Resynchroniser le '
+                                        'devis » dans l’atelier pour voir le changement et le confirmer.')
+PHRASES_ONDULEUR_REPRIS = {
+    MSG_RESYNC_SUIT: MSG_RESYNC_SUIT_REPRIS,
+    MSG_RESYNC_CHANGE: MSG_RESYNC_CHANGE_REPRIS,
+    MSG_RESYNC_NON_CHIFFRE_REPRISE: MSG_RESYNC_NON_CHIFFRE_REPRISE_REPRIS,
+    MSG_RESYNC_NON_CHIFFRE_REGLE: MSG_RESYNC_NON_CHIFFRE_REGLE_REPRIS,
+    MSG_RESYNC_NON_APPLIQUE: MSG_RESYNC_NON_APPLIQUE_REPRIS,
+    MSG_RESYNC_CHANGE_A_LA_MAIN: MSG_RESYNC_CHANGE_A_LA_MAIN_REPRIS,
+    MSG_RESYNC_AVANT_LA_REGLE: MSG_RESYNC_AVANT_LA_REGLE_REPRIS,
+    MSG_RESYNC_ENVOYE_SANS_APERCU: MSG_RESYNC_ENVOYE_SANS_APERCU_REPRIS,
+}
+
+
+def _phrase_onduleur(gabarit, repris):
+    """La phrase « désigné » ``gabarit``, ou sa jumelle « repris de l'original » quand ``repris``."""
+    return PHRASES_ONDULEUR_REPRIS[gabarit] if repris else gabarit
+
+
+def _onduleur_repris(cible):
+    """L'onduleur que porte ``cible`` (``calepinage.services.devis._onduleur_designe``) est-il repris de
+    l'original (copie) plutôt que désigné ?"""
+    impose = getattr(cible, 'onduleur_impose', None)
+    return isinstance(impose, dict) and bool(impose.get('repris'))
+
+
 MSG_RESYNC_BATTERIE_SUIT = 'La batterie suit la désignation de l’étape Électrique : « %s » (%d pack(s)).'
 MSG_RESYNC_BATTERIE_RETIREE = ('La batterie « %s » n’est plus désignée à l’étape Électrique : la '
                                'resynchronisation reprend le choix automatique de la batterie.')
@@ -702,6 +747,8 @@ def suit_les_designations(devis):
 
 def _quoi_est_designe(cible):
     onduleur, batterie = bool(getattr(cible, 'onduleur_impose', None)), bool(getattr(cible, 'batterie_imposee', None))
+    if onduleur and _onduleur_repris(cible):  # lot 22 (C3) — pour MSG_RESYNC_*_REPRIS : « Le calepinage porte… »
+        return 'un onduleur repris de l’original' + (' et une batterie désignée' if batterie else '')
     return ('un onduleur et une batterie' if onduleur and batterie else 'un onduleur' if onduleur
             else 'une batterie' if batterie else None)
 
@@ -798,10 +845,12 @@ def _reprendre_le_catalogue(verrou, onduleurs, precedent, veut_batterie, layout,
         _is_hybrid_inverter, _is_offgrid_inverter, _is_reseau_inverter, choisir_onduleur_permutation)
     from apps.ventes.domain.gammes import gamme_nom
 
+    repris = bool((decision or {}).get('repris'))  # lot 22 (C3) — « repris de l'original », pas « désigné »
     ligne = next((li for li in onduleurs if li.produit_id == precedent), None)
     if ligne is None:  # déjà changée à la main : gardée (PV18)
         if decision is not None:
-            avertissements.append(MSG_RESYNC_NON_APPLIQUE % (decision['nom'], decision['raison'], ''))
+            avertissements.append(_phrase_onduleur(MSG_RESYNC_NON_APPLIQUE, repris) % (
+                decision['nom'], decision['raison'], ''))
         return 0
     famille = _famille_de_ligne(ligne)
     voulue = ('onduleur_offgrid' if isole else famille if scenario_du_layout(layout) == COMPOSITION_LES_DEUX
@@ -814,13 +863,15 @@ def _reprendre_le_catalogue(verrou, onduleurs, precedent, veut_batterie, layout,
                                                   phase=phase, role=voulue, gamme=gamme_nom(verrou))
     ancien = ligne.designation or 'ligne sans désignation'
     if remplacant is None or remplacant.pk == ligne.produit_id:
-        avertissements.append(MSG_RESYNC_NON_CHIFFRE_REGLE % (decision['nom'], decision['raison'])
+        avertissements.append(_phrase_onduleur(MSG_RESYNC_NON_CHIFFRE_REGLE, repris) % (
+                                  decision['nom'], decision['raison'])
                               if decision else MSG_RESYNC_REPRIS_ECARTE_REGLE % (ancien, repris_ecarte)
                               if repris_ecarte else MSG_RESYNC_RETIREE_REGLE % ancien)
         return 0
     if not _poser_produit(ligne, remplacant, voulue, avertissements):
         return 0
-    avertissements.append(MSG_RESYNC_NON_CHIFFRE_REPRISE % (decision['nom'], decision['raison'], remplacant.nom)
+    avertissements.append(_phrase_onduleur(MSG_RESYNC_NON_CHIFFRE_REPRISE, repris) % (
+                              decision['nom'], decision['raison'], remplacant.nom)
                           if decision else MSG_RESYNC_REPRIS_ECARTE % (ancien, repris_ecarte, remplacant.nom)
                           if repris_ecarte else MSG_RESYNC_RETIREE % (ancien, remplacant.nom))
     return 1
@@ -911,10 +962,11 @@ def appliquer_designations_a_la_resynchro(verrou, intention, layout, veut_batter
         # La phrase vraie de ce qui n'a PAS été fait (seulement quand le calepinage désigne quelque chose) :
         # devis d'avant la règle (sans marqueur) ; envoyé sans la carte d'aperçu confirmée (D-ACAL-73).
         quoi = _quoi_est_designe(cible) if getattr(cible, 'source', '') in SOURCES_DESIGNATIONS else None
+        repris = _onduleur_repris(cible)  # lot 22 (C3) — « Le calepinage porte un onduleur repris… »
         if quoi and stocke is None:
-            avertissements.append(MSG_RESYNC_AVANT_LA_REGLE % quoi)
+            avertissements.append(_phrase_onduleur(MSG_RESYNC_AVANT_LA_REGLE, repris) % quoi)
         elif quoi and getattr(verrou, 'statut', '') == 'envoye':
-            avertissements.append(MSG_RESYNC_ENVOYE_SANS_APERCU % quoi)
+            avertissements.append(_phrase_onduleur(MSG_RESYNC_ENVOYE_SANS_APERCU, repris) % quoi)
         return _resynchro_inchangee(veut_batterie, stocke)
     from apps.ventes.domain.lignes import _lignes_produit
 
@@ -927,7 +979,7 @@ def appliquer_designations_a_la_resynchro(verrou, intention, layout, veut_batter
         if decision['message'] and not _a_une_batterie(verrou):  # point 6 e — la bascule a lieu MAINTENANT
             avertissements.append(decision['message'])
         poses, main['onduleur_main'] = _poser_le_designe(verrou, impose, onduleurs, scenario, precedent, stocke,
-                                                         avertissements)
+                                                         avertissements, repris=bool(decision.get('repris')))
         modifiees += poses
         if decision['scenario'] == COMPOSITION_AVEC and scenario == COMPOSITION_SANS:
             veut_batterie = True  # D-ACAL-159 — le devis garde « avec batterie »
@@ -937,7 +989,7 @@ def appliquer_designations_a_la_resynchro(verrou, intention, layout, veut_batter
                                              repris_ecarte=_raison_du_repris_ecarte(cible, precedent))
     elif decision is not None:
         actuel = next(iter(onduleurs), None)
-        avertissements.append(MSG_RESYNC_NON_APPLIQUE % (
+        avertissements.append(_phrase_onduleur(MSG_RESYNC_NON_APPLIQUE, bool(decision.get('repris'))) % (
             decision['nom'], decision['raison'], ' (« %s »)' % actuel.designation if actuel is not None else ''))
     decision_b, modifiees_b, main['batterie_main'] = _batterie_a_la_resynchro(
         verrou, cible.batterie_imposee, scenario, veut_batterie, stocke, avertissements, layout=layout, phase=phase)
@@ -947,11 +999,12 @@ def appliquer_designations_a_la_resynchro(verrou, intention, layout, veut_batter
                            'a_ecrire': bool(modifiees + modifiees_b) or marqueur != stocke, 'marqueur': marqueur}
 
 
-def _poser_le_designe(verrou, impose, onduleurs, scenario, precedent, stocke, avertissements):
+def _poser_le_designe(verrou, impose, onduleurs, scenario, precedent, stocke, avertissements, *, repris=False):
     """La ligne d'onduleur (de SA famille dans un « les deux ») porte l'onduleur désigné ; la phrase
     dit ce qu'il remplace. Point 2 — la désignation n'a pas changé (``precedent`` = celui-ci) mais la
     ligne ne le porte plus : le vendeur l'a changé à la main, la ligne est gardée et la phrase dite
-    UNE fois (``onduleur_main`` du marqueur). Rend ``(1 si une ligne a bougé, changé à la main)``."""
+    UNE fois (``onduleur_main`` du marqueur). Rend ``(1 si une ligne a bougé, changé à la main)``.
+    ``repris`` (lot 22, C3) : l'onduleur est repris de l'original, les phrases le disent."""
     from apps.ventes.domain.etape_composer import _fiche_tarifee
 
     produit = _fiche_tarifee(verrou.company, impose['produit_id'])
@@ -961,14 +1014,15 @@ def _poser_le_designe(verrou, impose, onduleurs, scenario, precedent, stocke, av
         return 0, False
     if precedent == produit.pk and ligne.produit_id != produit.pk:
         if not stocke.get('onduleur_main'):
-            avertissements.append(MSG_RESYNC_CHANGE_A_LA_MAIN % (ligne.designation or '', produit.nom))
+            avertissements.append(_phrase_onduleur(MSG_RESYNC_CHANGE_A_LA_MAIN, repris) % (
+                ligne.designation or '', produit.nom))
         return 0, True
     ancien = ligne.designation or ''
     if not _poser_produit(ligne, produit, impose['categorie'], avertissements, nombre=impose['nombre']):
         return 0, False
     if ancien != produit.nom:
-        avertissements.append((MSG_RESYNC_CHANGE if precedent and precedent != produit.pk
-                               else MSG_RESYNC_SUIT) % (produit.nom, ancien))
+        avertissements.append(_phrase_onduleur(MSG_RESYNC_CHANGE if precedent and precedent != produit.pk
+                                               else MSG_RESYNC_SUIT, repris) % (produit.nom, ancien))
     return 1, False
 
 

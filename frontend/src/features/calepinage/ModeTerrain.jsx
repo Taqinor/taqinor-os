@@ -3,6 +3,7 @@ import { useLatitudeDuSite } from './useDocumentCalepinage'
 import calepinageApi from '../../api/calepinageApi'
 import RetourAtelier from './atelier/RetourAtelier'
 import { formatNumber } from '../../lib/format'
+import ChampDecimal from '../../pages/ventes/generator/ChampDecimal'
 import useSurfacePose from './useSurfacePose'
 import ActionsSurfacePose from './ActionsSurfacePose'
 import TracePlanPose from './TracePlanPose'
@@ -254,13 +255,15 @@ export default function ModeTerrain({ calepinageId: idPropose = null, persister 
               className={`block text-sm text-foreground${cle === 'penteTerrainDeg' ? ' opacity-60' : ''}`}
             >
               <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{label}</span>
-              <input
-                type="number"
-                step="any"
+              {/* R56 n° 2 — un champ `type="number"` laisse le NAVIGATEUR lire la frappe : un Chrome en anglais
+                  avale la virgule (« 2,384 » devenait 2384 m, sans un mot). Texte à clavier décimal : la virgule ET le
+                  point sont décimaux, l'espace est un séparateur de milliers (`lireSaisieDecimale`). */}
+              <ChampDecimal
+                natif
                 value={saisie[cle]}
+                onValeur={(v) => majChamp(cle, v)}
                 data-testid={`cal-terrain-${cle}`}
                 aria-describedby={cle === 'penteTerrainDeg' ? 'cal-terrain-pente-mention' : aide ? `cal-terrain-${cle}-aide` : undefined}
-                onChange={(e) => majChamp(cle, e.target.value)}
                 className="mt-1 w-full rounded border border-border bg-transparent px-2 py-1 text-foreground"
               />
               {aide && (

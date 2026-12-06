@@ -18,14 +18,18 @@ Ce qui est prouvé ici :
 Run :
     python manage.py test apps.calepinage.tests.test_services_layout -v2
 """
+import unittest
+
 from django.test import SimpleTestCase, TestCase
 
 from apps.calepinage.models import Calepinage
+from apps.calepinage.services import layout
 from apps.calepinage.services.layout import LayoutRefuse, enregistrer_layout
 from apps.calepinage.services.variantes import creer_variante, retenir_variante
 from apps.crm.models import Client
 from apps.ventes.models import Devis
 from apps.ventes.services import layout_hash
+from apps.calepinage.views.schemas_calepinages import JETON_MANQUANT
 from authentication.models import Company
 from core.events import pose_enregistree
 
@@ -297,3 +301,15 @@ class EvenementsDuMoteurUniqueTest(SimpleTestCase):
         self.assertEqual(
             event_catalog.entry('conception_recalculee')['payload'],
             ['company_id', 'lead_id', 'calepinage_id', 'version', 'declencheur'])
+
+
+# --- LOT22 (refus en clair) : le jeton absent et la zone absente se disent en mots.
+
+class JetonManquantTest(unittest.TestCase):
+    def test_une_seule_phrase_pour_le_service_et_la_vue(self):
+        self.assertEqual(layout.MESSAGE_JETON_MANQUANT, JETON_MANQUANT)
+
+    def test_aucune_cle_technique_dans_les_phrases(self):
+        for phrase in (layout.MESSAGE_JETON_MANQUANT, layout.MESSAGE_ZONE_MANQUANTE):
+            for cle in ('base_empreinte', 'zone_id'):
+                self.assertNotIn(cle, phrase)

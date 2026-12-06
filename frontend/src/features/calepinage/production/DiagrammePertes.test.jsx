@@ -299,11 +299,38 @@ describe('DiagrammePertes — cascade séquentielle (CALX48)', () => {
   }
 
   it('ACAL1671 : la ligne « Échauffement » dépliée dit la pose retenue, phrase servie telle quelle', async () => {
-    const mention = 'par défaut — à confirmer : pose « chassis » lue sur le document, ligne « pose_libre » de la table société (D-ACAL-84).'
+    const mention = 'par défaut — à confirmer : pose « champ au sol sur châssis » lue sur le document, ligne « Pose libre » de la table société.'
     calepinageApi.calepinages.resultat.mockResolvedValue({ data: avecEntrees({ thermique: { mention } }) })
     rendre()
     const detail = await deplier('thermique')
     expect(within(detail).getByTestId('acal1671-mention-thermique')).toHaveTextContent(mention)
+  })
+
+  it('R69 : une perte comptée sur une partie des modules le dit sous sa ligne ; comptée partout : rien', async () => {
+    const texte = 'Comptée sur 5 modules sur 49 seulement ; non comptée sur « Façade » (44 modules).'
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: avecEntrees({ thermique: { couverture: { texte } } }) })
+    rendre()
+    const lignes = within(await screen.findByTestId('calx48-cascade-detaillee')).getByTestId('acal444-lignes')
+    expect(within(lignes).getByTestId('r69-couverture-thermique')).toHaveTextContent(texte)
+    cleanup()
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: donneesAvecCascadeDetaillee() })
+    rendre()
+    const sans = within(await screen.findByTestId('calx48-cascade-detaillee')).getByTestId('acal444-lignes')
+    expect(within(sans).queryByTestId('r69-couverture-thermique')).toBeNull()
+  })
+
+  it('R69 : la version TABLEAU de la cascade porte la même réserve de couverture, mot pour mot, sur la ligne de l’étape', async () => {
+    const texte = 'Comptée sur 5 modules sur 49 seulement ; non comptée sur « Façade » (44 modules).'
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: avecEntrees({ thermique: { couverture: { texte } } }) })
+    rendre()
+    const cascade = await screen.findByTestId('calx48-cascade-detaillee')
+    const table = within(cascade).getByRole('table')
+    const ligne = within(table).getByText('Échauffement de la cellule au-dessus du STC').closest('tr')
+    expect(within(ligne).getByText(texte)).toBeInTheDocument()
+    // Une étape comptée partout n'ajoute aucune réserve à la table.
+    const autre = within(table).getByText('Gain bifacial en face arrière').closest('tr')
+    expect(within(autre).queryByText(/Comptée sur/)).toBeNull()
+    expect(within(table).getAllByText(/Comptée sur/)).toHaveLength(1)
   })
 
   it('ACAL1968 : une étape dont l’entrée est SUPPOSÉE affiche sa mention ; non supposée ou sans mention : rien', async () => {

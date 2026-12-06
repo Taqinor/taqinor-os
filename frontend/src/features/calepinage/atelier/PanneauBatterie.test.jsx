@@ -36,6 +36,7 @@ vi.mock('../../../hooks/useHasPermission', () => ({ useHasPermission: () => true
 
 import calepinageApi from '../../../api/calepinageApi'
 import PanneauBatterie from './PanneauBatterie'
+import { libelleDuChemin } from './PanneauBatterie.helpers'
 
 const rendre = () => render(
   <MemoryRouter><PanneauBatterie calepinageId={1} /></MemoryRouter>,
@@ -1058,6 +1059,23 @@ describe('PanneauBatterie — champs lisibles et refus en mots (ACAL1644)', () =
     expect(await screen.findByTestId('acal167-bandeau')).toHaveTextContent('Puissance en marche de l’appareil 1')
     expect(calepinageApi.calepinages.enregistrerEntreeElectrique.mock.calls[0][2]).toEqual({ suppressErrorToast: true })
     expect(document.body.textContent).not.toMatch(/Batterie\.appareils|puissance continue kw/)
+  })
+
+  it('critique D3 — un seul mot par champ hors réseau : le bandeau et la phrase du refus disent ce que la <label> affiche', async () => {
+    rendreExpert()
+    await screen.findByTestId('acal167-declaration')
+    fireEvent.click(document.getElementById('acal167-actif'))
+    fireEvent.click(document.getElementById('acal803-actif'))
+    const champs = [
+      ['acal803-puissance_kw', 'hors_reseau.groupe.puissance_kw'], ['acal803-soc_demarrage_pct', 'hors_reseau.groupe.soc_demarrage_pct'],
+      ['acal803-soc_arret_pct', 'hors_reseau.groupe.soc_arret_pct'], ['acal803-heures_max_par_jour', 'hors_reseau.groupe.heures_max_par_jour'],
+      ['acal791-veille_pct', 'hors_reseau.seuils.veille_pct'], ['acal791-entretien_pct', 'hors_reseau.seuils.entretien_pct'],
+      ['acal791-arret_pct', 'hors_reseau.seuils.arret_pct'],
+    ]
+    for (const [id, chemin] of champs) {
+      const affiche = document.querySelector(`label[for="${id}"]`).textContent.replace(/\s*\(.*$/, '')
+      expect(libelleDuChemin(chemin), id).toBe(affiche)
+    }
   })
 
   it('ACAL1666 — le serveur range la stratégie retenue seule : après l’enregistrement, appareils et durée reviennent en « Secours »', async () => {

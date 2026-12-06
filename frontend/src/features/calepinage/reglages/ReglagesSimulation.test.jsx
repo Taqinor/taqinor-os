@@ -276,7 +276,10 @@ describe('CALX69 — une clé entamée sans source est refusée AVANT tout envoi
     fireEvent.click(screen.getByTestId('calx69-enregistrer'))
 
     const erreur = await screen.findByTestId('calx69-erreur-fenetre_annees')
-    expect(erreur).toHaveTextContent('source')
+    expect(erreur).toHaveTextContent('choisissez la Source de la valeur')
+    // lot 22 — les mots de l'écran (liste « Source »), jamais les valeurs internes ni « provenance « source » ».
+    expect(erreur).toHaveTextContent('Réglage société, Mesure, Saisie, Texte cité')
+    expect(erreur.textContent).not.toMatch(/societe|«\s*source\s*»/)
     expect(screen.getByTestId('acal947-erreurs-bouton')).toHaveTextContent('années météo')
     expect(screen.getByTestId('acal947-erreurs-bouton').querySelector('a[href="#calx69-fenetre_annees"]'))
       .toBeTruthy()
@@ -342,6 +345,40 @@ describe('CALX69 — le refus 400 du serveur atterrit SOUS la bonne clé', () =>
 
     expect(await screen.findByTestId('calx69-erreur-mode_meteo')).toHaveTextContent('inconnue')
     expect(mocks.putParametres).toHaveBeenCalledTimes(1)
+  })
+
+  it('lot 22 — l’enveloppe `error` du 400 n’entre pas dans le bandeau « à corriger » (ni code, ni identifiant de requête)', async () => {
+    mocks.getParametres.mockResolvedValue(reponseContrat('calepinage', 'parametres_calepinage', 'exemple_vide'))
+    mocks.putParametres.mockRejectedValueOnce({ response: { status: 400, data: {
+      simulation: { sigma_modele_pct: ['Un nombre est attendu.'] },
+      error: { code: 'validation_error', message: 'Requête invalide.', fields: {}, request_id: '8c1f0c52-0a6e-4d2f-9a53-0f3c2f7f7e11' },
+    } } })
+    rendre()
+    await screen.findByTestId('calx69-ligne-sigma_modele_pct')
+    fireEvent.change(champValeur('sigma_modele_pct'), { target: { value: '2,5' } })
+    fireEvent.change(champSource('sigma_modele_pct'), { target: { value: 'saisie' } })
+    fireEvent.click(screen.getByTestId('calx69-enregistrer'))
+
+    const bandeau = await screen.findByTestId('acal947-erreurs-bouton')
+    expect(within(bandeau).getByTestId('acal947-erreur-sigma_modele_pct')).toHaveTextContent('Un nombre est attendu.')
+    expect(bandeau.querySelectorAll('li')).toHaveLength(1)
+    expect(bandeau.textContent).not.toMatch(/request_id|8c1f0c52|validation_error/)
+  })
+
+  it('lot 22 — un 400 qui ne porte que l’enveloppe `error` : la phrase de repli, aucun identifiant', async () => {
+    mocks.getParametres.mockResolvedValue(reponseContrat('calepinage', 'parametres_calepinage', 'exemple_vide'))
+    mocks.putParametres.mockRejectedValueOnce({ response: { status: 400, data: {
+      error: { code: 'validation_error', message: 'Requête invalide.', fields: {}, request_id: '8c1f0c52' },
+    } } })
+    rendre()
+    await screen.findByTestId('calx69-ligne-sigma_modele_pct')
+    fireEvent.change(champValeur('sigma_modele_pct'), { target: { value: '2,5' } })
+    fireEvent.change(champSource('sigma_modele_pct'), { target: { value: 'saisie' } })
+    fireEvent.click(screen.getByTestId('calx69-enregistrer'))
+
+    expect(await screen.findByTestId('calx69-erreur-generale'))
+      .toHaveTextContent('Le serveur n’a rendu aucun motif : rien n’a été enregistré.')
+    expect(screen.queryByTestId('acal947-erreurs-bouton')).toBeNull()
   })
 
   it('400 nommé affiché sur la ligne (contrat `exemple_refus_type`, nommé DANS sa section)', async () => {
@@ -850,6 +887,27 @@ describe('ACAL405 — Démarrage rapide', () => {
       expect(pastille(ligneSupposee)).toBeNull()
     })
 
+    // R58 obs. 5 — sur une ligne SUPPOSÉE, la source est longue et « ouvrir » collait à la colonne État : la cellule garde
+    // une marge à droite, le libellé peut passer à la ligne, le lien garde sa taille et son écart (rendu réel non vu).
+    it('R58 obs.5 — la source d’une valeur SUPPOSÉE : « ouvrir » a sa place, à l’écart de la colonne État', async () => {
+      const supposee = { ...PROFIL.valeurs[0], cle: 'salissure_mensuelle_pct', valeur: 3, unite: '%',
+        reference: 'Profil de départ — valeur de départ SUPPOSÉE, acceptée par le fondateur' }
+      mocks.profilDepart.mockResolvedValue({ data: { ...PROFIL, valeurs: [supposee] } })
+      servirReglages({})
+      rendre()
+      const ligne = await screen.findByTestId('acal405-valeur-salissure_mensuelle_pct', {}, { timeout: 5000 })
+      const lien = within(ligne).getByRole('link', { name: /Ouvrir la source/ })
+      const groupe = lien.parentElement
+      const cellule = groupe.parentElement
+      expect(cellule.className).toMatch(/(^| )pr-5( |$)/)
+      expect(groupe.className).toMatch(/(^| )flex-wrap( |$)/)
+      expect(groupe.className).toMatch(/(^| )gap-x-3( |$)/)
+      expect(groupe.firstElementChild.className).toMatch(/(^| )min-w-0( |$)/)
+      expect(lien.className).toMatch(/(^| )flex-none( |$)/)
+      // La cellule Source n'est pas la dernière : la colonne État la suit, dans sa propre cellule.
+      expect(cellule.nextElementSibling).toBe(within(ligne).getByTestId('acal405-etat-salissure_mensuelle_pct'))
+    })
+
     it('« Remplir les N réglages vides » : N = les lignes vides réellement servies', async () => {
       mocks.profilDepart.mockResolvedValue({ data: PROFIL_RICHE })
       servirReglages({})
@@ -1038,6 +1096,32 @@ describe('ACAL405 — Démarrage rapide', () => {
       }
     })
 
+    // R81 — au téléphone (375 px) : l'en-tête (titre + pastille « valeur publiée, non mesurée », la pastille ne rétrécit pas)
+    // s'empilait sur une seule ligne et écrasait le titre ; les trois actions du pied se partageaient une ligne trop étroite.
+    // Le bureau garde sa disposition (`sm:` = 640 px et plus) : l'en-tête passe en colonne, chaque action prend sa ligne.
+    it('R81 — téléphone : l’en-tête s’empile, le pied passe à la ligne et chaque action prend la largeur ; bureau inchangé', async () => {
+      window.history.replaceState(null, '', '/calepinage/reglages/demarrage-rapide')
+      try {
+        mocks.profilDepart.mockResolvedValue({ data: PROFIL })
+        servirReglages({})
+        const { default: DemarrageRapide } = await import('./DemarrageRapide')
+        render(<DemarrageRapide />)
+        const titre = await screen.findByRole('heading', { level: 1, name: 'Démarrage rapide' })
+        const entete = titre.parentElement.parentElement
+        const classes = (n) => n.className.split(/\s+/)
+        // En-tête : colonne au téléphone, la ligne du bureau (titre à gauche, pastille à droite) revient dès `sm:`.
+        expect(classes(entete)).toEqual(expect.arrayContaining(['flex-col', 'sm:flex-row', 'sm:items-end', 'sm:justify-between', 'sm:gap-8']))
+        expect(classes(entete)).toEqual(expect.arrayContaining(['px-4', 'sm:px-7']))
+        // Pied : il passe déjà à la ligne ; ses trois actions prennent la largeur au téléphone seulement.
+        expect(classes(screen.getByTestId('acal405-pied'))).toContain('flex-wrap')
+        for (const id of ['acal405-retirer', 'acal405-saisir-main', 'acal405-appliquer']) {
+          expect(classes(screen.getByTestId(id)), id).toEqual(expect.arrayContaining(['max-sm:w-full', 'max-sm:justify-center']))
+        }
+      } finally {
+        window.history.replaceState(null, '', '/')
+      }
+    })
+
     it('seul sur sa route : titre de page 28 px, sans second fil d’Ariane (la page en porte déjà un) ; `autonome` le rend', async () => {
       window.history.replaceState(null, '', '/calepinage/reglages/demarrage-rapide')
       try {
@@ -1068,6 +1152,22 @@ describe('ACAL405 — Démarrage rapide', () => {
     expect(mocks.appliquerProfilDepart).toHaveBeenCalledTimes(1)
     await waitFor(() => expect(mocks.getParametres).toHaveBeenCalledTimes(2))
     await waitFor(() => expect(mocks.profilDepart).toHaveBeenCalledTimes(2))
+  })
+
+  // R58 obs. 4 — « 3 valeurs appliquées » s'affichait SOUS la carte, hors du pied qui porte les boutons : il se lit dans la
+  // carte, au pied, à côté du bouton qui l'a provoqué (rendu réel non vu : geste du relecteur, page Démarrage rapide).
+  it('le message de confirmation est dans le pied de la carte, avec les boutons', async () => {
+    mocks.profilDepart.mockResolvedValue({ data: PROFIL })
+    mocks.appliquerProfilDepart.mockResolvedValue({ data: APPLICATION })
+    servirReglages({})
+    rendre()
+    await waitFor(() => expect(screen.getByTestId('acal405-appliquer')).toBeEnabled(), { timeout: 5000 })
+    fireEvent.click(screen.getByTestId('acal405-appliquer'))
+    const message = await screen.findByTestId('acal405-message')
+    const pied = screen.getByTestId('acal405-pied')
+    expect(pied).toContainElement(message)
+    expect(pied).toContainElement(screen.getByTestId('acal405-appliquer'))
+    expect(message).toHaveAttribute('role', 'status')
   })
 
   it('« Retirer le profil » appelle DELETE', async () => {
@@ -1297,6 +1397,42 @@ describe('ACAL572 — l’écran « Lestage »', () => {
     const erreur = await screen.findByTestId('acal572-erreur-largeur_bande_rive_m')
     expect(erreur).toHaveTextContent(MOTIF)
     expect(within(screen.getByTestId('acal572-ligne-largeur_bande_rive_m')).getByRole('alert')).toBe(erreur)
+  })
+
+  // lot22 (R83 O2) — le refus se dit UNE fois, sous la ligne (libellé du champ) : la requête coupe le toast de l'intercepteur,
+  // dont le préfixe « Coefficient frottement : » était la clé interne et doublait le message.
+  it('le refus se dit une fois : toast de l’intercepteur coupé, jamais l’enveloppe `error` en bandeau', async () => {
+    const MOTIF = '« Coefficient de frottement » doit porter la RÉFÉRENCE du texte d’où il vient.'
+    lestageServi()
+    mocks.putParametres.mockRejectedValue({
+      response: { status: 400, data: {
+        'coefficient_frottement': MOTIF,
+        error: { code: 'validation_error', message: 'Validation', fields: {}, request_id: 'req-0001' },
+      } },
+    })
+    rendre()
+    await screen.findByTestId('acal572-lestage')
+
+    fireEvent.change(champLestage('coefficient_frottement'), { target: { value: '0.5' } })
+    fireEvent.click(screen.getByTestId('acal572-enregistrer'))
+
+    expect(await screen.findByTestId('acal572-erreur-coefficient_frottement')).toHaveTextContent(MOTIF)
+    expect(mocks.putParametres.mock.calls[0][1]).toEqual({ suppressErrorToast: true })
+    expect(screen.queryByTestId('acal572-erreur-generale')).toBeNull()
+  })
+
+  it('un refus sans champ du registre : le motif en clair, jamais l’identifiant de requête', async () => {
+    lestageServi()
+    mocks.putParametres.mockRejectedValue({
+      response: { status: 400, data: { error: { code: 'validation_error', message: 'Section lestage refusée.', fields: {}, request_id: 'req-0002' } } },
+    })
+    rendre()
+    await screen.findByTestId('acal572-lestage')
+    fireEvent.click(screen.getByTestId('acal572-enregistrer'))
+
+    const general = await screen.findByTestId('acal572-erreur-generale')
+    expect(general).toHaveTextContent('Section lestage refusée.')
+    expect(general).not.toHaveTextContent('req-0002')
   })
 
   it('un nombre illisible est refusé avant tout envoi, sous sa ligne', async () => {

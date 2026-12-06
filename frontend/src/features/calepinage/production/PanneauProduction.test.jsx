@@ -40,6 +40,8 @@ vi.mock('../../../hooks/useHasPermission', () => ({
 import calepinageApi from '../../../api/calepinageApi'
 import PanneauProduction, { BoutonCalculer, MOTIF_POSE_NON_ENREGISTREE } from './PanneauProduction'
 import PiedResultats from './PiedResultats'
+import { lienEtape } from './lienManque'
+import { MoisParMois } from './GraphiqueMensuel'
 import { NoteValeursPubliees } from './LigneValeursPubliees'
 import ReglagesSimulation from '../reglages/ReglagesSimulation'
 import sourceBibliotheque from '../Bibliotheque.jsx?raw'
@@ -100,6 +102,26 @@ describe('PanneauProduction (CAL236)', () => {
     expect(within(parPan).getByText('PAN-B')).toBeInTheDocument()
   })
 
+  // ACAL1617 (R44) — à 1440 × 900 le tableau « Par pan » (8 colonnes sans retour à la ligne) dépassait sa carte de ~51 px
+  // (colonne kWh/kWc, scrollWidth 1272 > 1220) : sa moitié de grille (`1fr` = min-content) s'élargissait avec lui. jsdom n'a
+  // pas de mise en page : on tient la STRUCTURE qui l'empêche (rendu réel non vu : voir le geste de rejeu du rapport).
+  it('ACAL1617 — « Par pan » tient dans sa carte : colonne bornée et plus large, défilement DANS la carte en dernier recours', async () => {
+    servir('exemple')
+    rendre()
+
+    await screen.findByTestId('cal236-panneau')
+    const tableau = screen.getByTestId('cal236-par-pan')
+    // Défilement horizontal du tableau lui-même, jamais celui de la carte ni de la page.
+    const defilement = tableau.parentElement
+    expect(defilement.className).toMatch(/\boverflow-x-auto\b/)
+    expect(defilement.className).toMatch(/\bmin-w-0\b/)
+    // La grille des deux tableaux borne ses colonnes (`minmax(0, …)`) : un tableau large ne pousse plus sa colonne.
+    expect(defilement.closest('.grid').className).toMatch(/grid-cols-\[minmax\(0,[^\]]+\]/)
+    // Les sept grandeurs gardent leur en-tête.
+    const entetes = [...tableau.querySelectorAll('th')].map((th) => th.textContent)
+    expect(entetes).toEqual(['Pan', 'Modules', 'kWc', 'P50', 'P75', 'P90', 'PR', 'kWh/kWc'])
+  })
+
   it('non simulé : chaque grandeur « non calculée », jamais 0, et le motif du serveur affiché', async () => {
     servir('exemple_vide')
     rendre()
@@ -113,6 +135,24 @@ describe('PanneauProduction (CAL236)', () => {
     const etat = screen.getByTestId('acal443-non-calcule')
     expect(within(etat).queryByText(/^0 kWh$/)).toBeNull()
     expect(etat).toHaveTextContent('Production non calculée')
+  })
+
+  // Reprise lot 22 (réserve sur 3dd661991) — un fichier météo déposé de 7 mois : le héros disait « non calculée » sans la
+  // raison. L'écran dit la phrase SERVIE (`periode_meteo.message`, la même que le refus du devis), jamais « plafond ».
+  it('reprise lot 22 — fichier météo de 7 mois : la phrase servie, ni plafond ni borne haute', async () => {
+    const data = JSON.parse(JSON.stringify(exempleContrat('calepinage', 'calepinage_resultat', 'exemple')))
+    Object.assign(data.production.total, {
+      p50_kwh: null, complete: false, portee: 'periode_partielle', mois_couverts: [1, 2, 3, 4, 5, 6, 7],
+    })
+    const message = 'Le fichier météo déposé ne couvre que 7 mois (janvier à juillet) : il manque août à décembre.'
+    data.periode_meteo = { mois: [1, 2, 3, 4, 5, 6, 7], manquants: [8, 9, 10, 11, 12], perimee: false, message }
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data })
+    rendre()
+    const phrase = await screen.findByTestId('cal-periode-meteo-resultat')
+    expect(phrase).toHaveTextContent(message)
+    expect(within(screen.getByTestId('acal443-heros')).getByText('non calculée')).toBeInTheDocument()
+    expect(screen.queryByTestId('acal700-incomplet')).toBeNull()
+    expect(screen.getByTestId('cal236-panneau')).not.toHaveTextContent(/plafond|borne haute/i)
   })
 
   it('ACAL443 — héros : P50 en grand, trois secondaires, détails repliés ; non simulé ou périmé : un seul état, zéro tuile', async () => {
@@ -708,9 +748,10 @@ describe('PanneauProduction — borne haute (ACAL52)', () => {
     await screen.findByTestId('cal236-panneau')
     const lignes = screen.getAllByTestId('acal52-reglage')
     expect(lignes).toHaveLength(2)
-    expect(lignes[0]).toHaveTextContent('mode_meteo')
-    expect(lignes[0]).toHaveTextContent('pluriannuel')
-    expect(lignes[0]).toHaveTextContent('societe')
+    // ACAL1654 (R44) — le nom de l'écran des réglages et la source en clair, jamais la clé ni le code servi.
+    expect(lignes[0]).toHaveTextContent('Mode météo')
+    expect(lignes[0]).toHaveTextContent('Réglage société')
+    expect(lignes[0].textContent).not.toMatch(/mode_meteo|societe/)
   })
 })
 
@@ -1092,6 +1133,83 @@ describe('PanneauProduction — résultat incomplet (ACAL700)', () => {
     expect(within(bloc).getByTestId('acal700-progression')).toHaveTextContent('4 étapes sur 21')
   })
 
+  describe('ACAL-R60 O5 — « Ce qui est déjà sûr » dit les panneaux posés qui ne sont dans aucune chaîne', () => {
+    /* La table SERVIE `electrique.affectation` a UNE ligne par panneau posé (`chaines.py::affectation`) : les
+       `raccordes` premiers portent une chaîne, les autres `chaine: null`. 16 posés, 12 raccordés : 4 lignes nulles. */
+    const avecPoses = (poses, raccordes) => {
+      const servi = incomplet()
+      servi.pose = { ...servi.pose, total_modules: poses }
+      servi.electrique = {
+        ...servi.electrique,
+        affectation: Array.from({ length: poses }, (_, i) => ({
+          module: `z1#${i + 1}`,
+          pan: 'PAN-A',
+          chaine: i < raccordes ? (i < raccordes / 2 ? 1 : 2) : null,
+          onduleur: i < raccordes ? 1 : null,
+          mppt: i < raccordes ? 1 : null,
+          source: 'automatique',
+        })),
+      }
+      return servi
+    }
+
+    it('micro-onduleurs seuls (aucune chaîne par nature, toute la table à `chaine: null`) : aucune phrase', async () => {
+      // Jumeau serveur : `chaines.py::bloc_electrique` ne dit rien quand TOUS les panneaux sont hors chaîne.
+      calepinageApi.calepinages.resultat.mockResolvedValue({ data: avecPoses(18, 0) })
+      rendreAvecParcours({ etapes: [{ cle: 'electrique', etat: 'fait' }], manque: [] })
+      await screen.findByTestId('acal700-sur')
+      expect(screen.queryByTestId('cal-sur-non-raccordes')).toBeNull()
+      expect(screen.queryByText(/raccordés? à aucune chaîne/)).toBeNull()
+    })
+
+    it('le compte est celui de la table servie, jamais `posés − raccordés` d’un autre total', async () => {
+      // 16 posés annoncés mais une table de 14 lignes dont 12 raccordées : la table dit 2, pas 4.
+      const servi = avecPoses(14, 12)
+      servi.pose = { ...servi.pose, total_modules: 16 }
+      calepinageApi.calepinages.resultat.mockResolvedValue({ data: servi })
+      rendreAvecParcours({ etapes: [], manque: [] })
+      const alerte = await screen.findByTestId('cal-sur-non-raccordes')
+      expect(alerte).toHaveTextContent('2 panneaux posés ne sont raccordés à aucune chaîne')
+    })
+
+    it('16 posés, 12 raccordés : « 4 panneaux posés ne sont raccordés à aucune chaîne », avec le geste vers l’étape Électrique', async () => {
+      calepinageApi.calepinages.resultat.mockResolvedValue({ data: avecPoses(16, 12) })
+      rendreAvecParcours({ etapes: [{ cle: 'electrique', etat: 'fait' }], manque: [] })
+      const sur = await screen.findByTestId('acal700-sur')
+      const alerte = await within(sur).findByTestId('cal-sur-non-raccordes')
+      expect(alerte).toHaveTextContent('4 panneaux posés ne sont raccordés à aucune chaîne')
+      expect(within(alerte).getByRole('link')).toHaveAttribute('href', lienEtape(1, 'electrique'))
+    })
+
+    it('un seul panneau hors chaîne : phrase au singulier', async () => {
+      calepinageApi.calepinages.resultat.mockResolvedValue({ data: avecPoses(13, 12) })
+      rendreAvecParcours({ etapes: [], manque: [] })
+      const alerte = await screen.findByTestId('cal-sur-non-raccordes')
+      expect(alerte).toHaveTextContent('1 panneau posé n’est raccordé à aucune chaîne')
+    })
+
+    it('tous raccordés, ou table d’affectation non servie : aucune phrase (jamais un nombre supposé)', async () => {
+      calepinageApi.calepinages.resultat.mockResolvedValue({ data: avecPoses(12, 12) })
+      rendreAvecParcours({ etapes: [], manque: [] })
+      await screen.findByTestId('acal700-sur')
+      expect(screen.queryByTestId('cal-sur-non-raccordes')).toBeNull()
+      cleanup()
+      const sansTable = avecPoses(16, 0)
+      sansTable.electrique = { ...sansTable.electrique, affectation: [] }
+      calepinageApi.calepinages.resultat.mockResolvedValue({ data: sansTable })
+      rendreAvecParcours({ etapes: [], manque: [] })
+      await screen.findByTestId('acal700-sur')
+      expect(screen.queryByTestId('cal-sur-non-raccordes')).toBeNull()
+      cleanup()
+      const tableAbsente = avecPoses(16, 0)
+      delete tableAbsente.electrique.affectation
+      calepinageApi.calepinages.resultat.mockResolvedValue({ data: tableAbsente })
+      rendreAvecParcours({ etapes: [], manque: [] })
+      await screen.findByTestId('acal700-sur')
+      expect(screen.queryByTestId('cal-sur-non-raccordes')).toBeNull()
+    })
+  })
+
   it('Raccordement « Conforme » seulement si l’étape électrique est faite', async () => {
     calepinageApi.calepinages.resultat.mockResolvedValue({ data: incomplet() })
     rendreAvecParcours({ etapes: [{ cle: 'electrique', etat: 'a_faire' }], manque: [] })
@@ -1223,16 +1341,30 @@ describe('PanneauProduction — tableau mensuel complet (ACAL707)', () => {
     expect(screen.queryByTestId('acal707-mensuel')).toBeNull()
   })
 
-  it('un bloc entier absent : sa colonne n’apparaît pas', async () => {
+  it('ACAL1633 — un bloc entier absent : la colonne reste, dit « — » UNE fois avec son motif (jamais 12 fois)', async () => {
     localStorage.setItem(CLE_EXPERT, '1')
     servirModifie((p) => { delete p.bilan_mensuel; p.gain_inclinaison = null })
     rendre()
     const table = await screen.findByTestId('acal707-mensuel')
-    expect(within(table).queryByText('Température')).toBeNull()
-    expect(within(table).queryByText('PR')).toBeNull()
-    expect(within(table).queryByText('Irradiation horizontale')).toBeNull()
+    for (const t of ['Température', 'PR', 'Irradiation horizontale']) expect(within(table).getByText(t)).toBeInTheDocument()
+    for (const cle of ['temperature', 'pr', 'horizontale']) {
+      const absent = within(table).getAllByTestId(`acal1633-absent-${cle}`)
+      expect(absent).toHaveLength(1)
+      expect(absent[0]).toHaveTextContent(/^—\s*non servi/)
+      expect(absent[0]).toHaveAttribute('rowspan', '12')
+      expect(screen.queryByTestId(`acal707-${cle}-1`)).toBeNull()
+    }
+    expect(within(table).queryByText('non calculée')).toBeNull()
     expect(within(table).getByText('Irradiation du plan')).toBeInTheDocument()
-    expect(within(table).getByText('Production')).toBeInTheDocument()
+    expect(screen.getByTestId('acal707-plan-1')).toHaveTextContent('79,0 kWh/m²')
+    expect(screen.getByTestId('acal707-production-1')).toHaveTextContent('880 kWh')
+  })
+
+  it('ACAL1633 — le motif servi par le serveur remplace le motif générique', async () => {
+    localStorage.setItem(CLE_EXPERT, '1')
+    servirModifie((p) => { p.gain_inclinaison = { motif_omission: 'Plan du toit incomplet.' } })
+    rendre()
+    expect(await screen.findByTestId('acal1633-absent-horizontale')).toHaveTextContent('Plan du toit incomplet.')
   })
 })
 
@@ -1346,6 +1478,21 @@ describe('PanneauProduction — sur la durée (ACAL710)', () => {
     expect(screen.getByTestId('acal710-annee-1')).toHaveTextContent('non calculée')
   })
 
+  it('ACAL710 — une garantie servie à 84,9 s’affiche 84,9 (pas 85), ligne et tableau, comme le PDF', async () => {
+    localStorage.setItem(CLE_EXPERT, '1')
+    servirDuree((p) => {
+      p.projection = projectionSur(25)
+      p.duree_de_vie.garantie = { ...p.duree_de_vie.garantie, pct_a_10_ans: 90.5, pct_a_25_ans: 84.9 }
+    })
+    rendre()
+    expect(await screen.findByTestId('acal710-derniere')).toHaveTextContent('(garantie fabricant : 84,9 %)')
+    expect(screen.getByTestId('acal710-annee-25')).toHaveTextContent('84,9 %')
+    expect(screen.getByTestId('acal710-annee-10')).toHaveTextContent('90,5 %')
+    // le « % » reste collé à son chiffre : espace insécable, jamais une espace de coupure
+    expect(screen.getByTestId('acal710-annee-25').textContent).toContain('84,9 %')
+    expect(screen.getByTestId('acal710-derniere').textContent).toContain('84,9 %')
+  })
+
   it('omission : le motif servi remplace le tableau ; guidé : rien', async () => {
     localStorage.setItem(CLE_EXPERT, '1')
     servirDuree((p) => { p.duree_de_vie.motif_omission = 'Dégradation absente de la fiche produit.'; p.projection = projectionSur(1) })
@@ -1356,6 +1503,23 @@ describe('PanneauProduction — sur la durée (ACAL710)', () => {
     cleanup()
     localStorage.removeItem(CLE_EXPERT)
     servirDuree()
+    rendre()
+    await screen.findByTestId('cal236-panneau')
+    expect(screen.queryByTestId('acal710-ligne')).toBeNull()
+  })
+
+  // R53 / lot 22 — `?mode=expert` dans l'adresse donne le MÊME écran que le choix « Expert » du rail : la ligne
+  // « sur la durée » s'y montre (elle lisait le seul choix mémorisé et restait cachée).
+  it('`?mode=expert` dans l’adresse montre la ligne « sur la durée », comme le choix Expert du rail', async () => {
+    localStorage.removeItem(CLE_EXPERT)
+    servirDuree((p) => { p.projection = projectionSur(25) })
+    render(<MemoryRouter initialEntries={['/calepinage/7?mode=expert']}><Routes>
+      <Route path="/calepinage/:id" element={<PanneauProduction calepinageId={7} />} />
+    </Routes></MemoryRouter>)
+    expect(await screen.findByTestId('acal710-ligne')).toBeInTheDocument()
+    expect(screen.getByTestId('acal710-derniere')).toHaveTextContent('Dans 25 ans')
+    cleanup()
+    // Sans le paramètre ni le choix mémorisé : guidé, la ligne reste cachée.
     rendre()
     await screen.findByTestId('cal236-panneau')
     expect(screen.queryByTestId('acal710-ligne')).toBeNull()
@@ -1432,6 +1596,47 @@ describe('PanneauProduction — sur la durée (ACAL710)', () => {
       else expect(within(pied).queryByRole('link')).toBeNull()
       cleanup()
     }
+  })
+})
+
+/* R58 obs. 6 — un résultat COMPLET peut servir un P75 / P90 / P95 absent (aucune
+   incertitude établie) : le motif servi est la consigne de l'installateur, et
+   l'atelier la MONTRE là où la valeur manque (le rapport client, lui, dit la cause
+   en mots à lui). */
+describe('PanneauProduction — quantile absent hors résultat incomplet (R58 obs. 6)', () => {
+  afterEach(() => { try { localStorage.removeItem(CLE_EXPERT) } catch { /* sans stockage */ } })
+  const CONSIGNE = 'σ n’a pas pu être établi. Renseignez « σ météo » dans les réglages de simulation, avec sa source.'
+  const servirSansSigma = () => {
+    const reponse = reponseContrat('calepinage', 'calepinage_resultat', 'exemple')
+    const total = reponse.data.production.total
+    total.complete = true
+    total.annual_variability = null
+    for (const cle of ['p75_kwh', 'p90_kwh', 'p95_kwh']) {
+      total[cle] = null
+      total[`${cle}_motif`] = CONSIGNE
+    }
+    for (const pan of reponse.data.production.par_pan || []) { pan.p75_kwh = null; pan.p90_kwh = null }
+    calepinageApi.calepinages.resultat.mockResolvedValue(reponse)
+  }
+
+  it('les détails statistiques, l’année basse et le tableau par pan disent le motif servi', async () => {
+    localStorage.setItem(CLE_EXPERT, '1')
+    servirSansSigma()
+    rendre()
+    const details = await screen.findByTestId('acal443-details')
+    expect(within(details).getByTestId('r58-motif-quantiles'))
+      .toHaveTextContent(`P75, P90, P95 non calculés : ${CONSIGNE}`)
+    expect(within(details).queryByTestId('acal52-non-publie')).toBeNull()
+    expect(screen.getByTestId('acal710-basse')).toHaveTextContent(`: non calculée — ${CONSIGNE}`)
+    const ligne = within(screen.getByTestId('cal236-par-pan')).getByText('PAN-A').closest('tr')
+    expect(within(ligne).getAllByTitle(CONSIGNE)).toHaveLength(2)
+  })
+
+  it('un quantile servi n’affiche aucun motif', async () => {
+    servir('exemple')
+    rendre()
+    const details = await screen.findByTestId('acal443-details')
+    expect(within(details).queryByTestId('r58-motif-quantiles')).toBeNull()
   })
 })
 
@@ -1769,5 +1974,30 @@ describe('BoutonCalculer — pose non enregistrée', () => {
     fireEvent.click(screen.getByTestId('calx48-lancer-bouton'))
     await waitFor(() => expect(calepinageApi.calepinages.simuler).toHaveBeenCalledWith(1))
     expect(enregistrerAvant).not.toHaveBeenCalled()
+  })
+})
+
+/* ACAL1631 — « dans un graphe qui remplit sa carte ». jsdom ne mesure aucune hauteur : on teste la RÈGLE qui la fixe,
+   le CSS réel du module posé dans le DOM de test (carte en colonne, graphe qui grandit et plancher de 260 px, jamais
+   les 200 px fixes d'avant). */
+describe('ACAL1631 — le graphe « Mois par mois » remplit sa carte', () => {
+  it('la carte est une colonne flex, le graphe y grandit (flex-grow 1) avec un plancher de 260 px', () => {
+    const resultat = reponseContrat('calepinage', 'calepinage_resultat', 'exemple').data
+    render(<MoisParMois data={resultat} />)
+    const style = document.createElement('style')
+    style.textContent = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/54-etape-resultats.css`, 'utf8')
+    document.head.appendChild(style)
+    try {
+      const carteNoeud = screen.getByTestId('cal-resultats-mois')
+      const grapheNoeud = carteNoeud.querySelector('.cal-res-graphe')
+      const carte = getComputedStyle(carteNoeud)
+      const graphe = getComputedStyle(grapheNoeud)
+      expect([carte.display, carte.flexDirection]).toEqual(['flex', 'column'])
+      expect(graphe.flexGrow).toBe('1')
+      expect(graphe.minHeight).toBe('260px')
+      expect(grapheNoeud.getAttribute('style')).toBeNull()
+    } finally {
+      style.remove()
+    }
   })
 })

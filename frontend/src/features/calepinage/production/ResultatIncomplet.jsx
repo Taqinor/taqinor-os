@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 import { Icone } from '../atelier/coque/primitives'
 import { lienManque, lienEtape } from './lienManque'
 import { BandeauBorneHaute } from './BandeauProvenanceProduction'
-import { estIncomplet } from './BandeauProvenanceProduction.helpers'
+import { estIncomplet, periodeMeteo } from './BandeauProvenanceProduction.helpers'
 import { nomDePerte } from './nomsPertes'
 import { kwh } from './ResultatHeros.helpers'
 import { GrosChiffre } from './TuilesResultat'
@@ -69,7 +69,20 @@ function Valeur({ etiquette, valeur, ton = null, aRenseigner = false }) {
 /* « Ce qui est déjà sûr » — 2 × 2 tuiles. Une tuile dont la donnée n'est pas servie dit « à renseigner » (ACAL1833,
    « Ombres proches ») ; « Raccordement » n'existe que si l'étape électrique est faite (jamais « Conforme » supposé).
    `avecNote` : la phrase sous les tuiles (état « pas encore simulé », qui n'a pas les deux blocs absents). */
-export function CeQuiEstSur({ data, parcours, avecNote = true }) {
+/* Les panneaux POSÉS qui ne sont dans AUCUNE chaîne : les lignes de la table servie `electrique.affectation` (UNE ligne
+   par panneau posé) dont la chaîne est nulle. MÊME calcul et MÊME garde que son jumeau serveur
+   `apps/calepinage/services/chaines.py::bloc_electrique` (ACAL1912, `if 0 < non_raccordes < len(table)`) : rien sans
+   table servie (l'étape électrique pas faite ne veut pas dire « tout est hors chaîne ») ; rien quand tout est raccordé ;
+   rien quand AUCUN panneau n'est dans une chaîne (micro-onduleurs seuls : il n'y a pas de chaîne à raccorder). */
+function panneauxHorsChaine(data) {
+  const lignes = data?.electrique?.affectation
+  if (!Array.isArray(lignes) || lignes.length === 0) return null
+  const hors = lignes.filter((l) => l && l.chaine == null).length
+  return hors > 0 && hors < lignes.length ? hors : null
+}
+
+export function CeQuiEstSur({ data, parcours, avecNote = true, calepinageId = null }) {
+  const horsChaine = panneauxHorsChaine(data)
   const electrique = (parcours?.etapes || []).find((e) => e.cle === 'electrique')
   const ombres = (data?.cascade?.postes_lisibles?.postes || [])
     .find((p) => p.poste === 'ombres_proches' && p.statut === 'compte')
@@ -110,6 +123,19 @@ export function CeQuiEstSur({ data, parcours, avecNote = true }) {
           ? <Valeur etiquette="Ombres proches" valeur={<GrosChiffre valeur={ombres.perte_pct} decimals={1} unite="%" signe="− " />} />
           : <Valeur etiquette="Ombres proches" aRenseigner valeur={<span className="cal-resinc-a-renseigner">{ombresAMesurer ? 'à compter' : 'à renseigner'}</span>} />}
       </div>
+      {horsChaine !== null && (
+        <p className="cal-res-sourdine" data-testid="cal-sur-non-raccordes" role="status">
+          {horsChaine > 1
+            ? `${horsChaine} panneaux posés ne sont raccordés à aucune chaîne.`
+            : '1 panneau posé n’est raccordé à aucune chaîne.'}
+          {calepinageId !== null && (
+            <>
+              {' '}
+              <Link to={lienEtape(calepinageId, 'electrique')} className="cal-resinc-discret">Les raccorder dans l’étape Électrique</Link>
+            </>
+          )}
+        </p>
+      )}
       {avecNote && (
         <p className="cal-res-sourdine" data-testid="acal700-note">
           Les années basses (9 fois sur 10 au-dessus) et l'indice de performance s'affichent dès que le résultat est complet.
@@ -237,6 +263,17 @@ export default function ResultatIncomplet({ calepinageId, data, parcours = null,
   const total = data?.production?.total
   // Relecture E5 M1 — la conception servie à côté : la production de la POSE porte son nom exact.
   const nom = nomProduction ?? 'Production la première année'
+  // Reprise lot 22 — un fichier météo déposé de moins de douze mois n'est pas un plafond : LA phrase servie (mois
+  // manquants, geste), la même que le refus du devis ; aucune liste de pertes à renseigner n'y changerait rien.
+  // Le serveur n'y publie aucune production annuelle (p50 absent) : la phrase passe donc avant `estIncomplet`.
+  const periode = periodeMeteo(data)
+  if (periode) {
+    return (
+      <section className="cal-res-carte" role="status" data-testid="cal-periode-meteo-resultat">
+        <p className="m-0">{periode.message}</p>
+      </section>
+    )
+  }
   if (!estIncomplet(total)) return null
   const aRenseigner = data?.cascade?.a_renseigner
   const lignes = Array.isArray(aRenseigner?.lignes) ? aRenseigner.lignes : []
@@ -274,7 +311,7 @@ export default function ResultatIncomplet({ calepinageId, data, parcours = null,
               {manquantes.map((nom, i) => <span key={`${nom}-${i}`} className="cal-resinc-manque">{nom}</span>)}
             </div>
           </section>
-          <CeQuiEstSur data={data} parcours={parcours} avecNote={false} />
+          <CeQuiEstSur data={data} parcours={parcours} avecNote={false} calepinageId={calepinageId} />
           <IndiceAbsent compte={compte} />
         </div>
         <div className="cal-resinc-colonne">

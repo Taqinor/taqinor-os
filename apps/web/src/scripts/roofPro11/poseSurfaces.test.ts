@@ -290,6 +290,17 @@ describe('CALX124 — sans pas d’appui saisi, aucun poteau n’est rendu', () 
     expect(poteaux[0].position.z).toBeCloseTo(1.25, 9);
   });
 
+  it('R69 — un périmètre multiple du pas ne repose pas un poteau sur le point de départ', () => {
+    // Jumeau de test_calx359_bom_fixation : 12,40 × 8,60 m au pas de 3 m, périmètre 42 m ⇒ 14 poteaux,
+    // jamais un 15ᵉ posé sur le premier au gré des arrondis (contour décalé loin de l'origine).
+    const [x, y] = [9.1, 17.32];
+    const contour = [[x, y], [x + 12.4, y], [x + 12.4, y + 8.6], [x, y + 8.6]];
+    const points = positionsAppuis(contour, 3);
+    expect(points).toHaveLength(14);
+    expect(new Set(points.map(([px, py]) => `${px.toFixed(6)},${py.toFixed(6)}`)).size).toBe(14);
+    expect(points[0]).toEqual([x, y]);
+  });
+
   it('un entraxe minuscule ne fige pas l’atelier : le plafond de dessin est DIT', () => {
     const v = ombriere({ hauteurLibreM: 2.5, pasAppuiM: 0.005, sectionAppuiM: 0.1 });
     const rendu = construireOmbrierePose(v.surface, ORIGINE_SCENE, false);
@@ -326,10 +337,24 @@ describe('CALX124 — l’ombre portée de l’ombrière apparaît dans la scèn
       ORIGINE_SCENE,
       false,
     );
-    expect(rendu.maillages).toHaveLength(2);
-    expect(rendu.maillages.every((m) => m.castShadow)).toBe(true);
+    const tables = rendu.maillages.filter((m) => m.name.includes('-table-'));
+    expect(tables).toHaveLength(2);
+    expect(tables.every((m) => m.castShadow)).toBe(true);
     // Le compte de modules reste celui du moteur, jamais recompté.
     expect(rendu.placement!.modules).toBe(24);
+  });
+
+  it('ACAL1412 — un champ au sol enregistré reste DESSINÉ sur la carte, même sans plan du moteur', () => {
+    const v = creerChampSol({ id: 'sol-1', vertices: rectangle(40, 30), inclinaisonDeg: 20 });
+    if (!v.ok) throw new Error('la saisie aurait dû être acceptée');
+    for (const surface of [v.surface, { ...v.surface, engine: PLAN_MOTEUR }]) {
+      const contour = construireChampSolPose(surface, ORIGINE_SCENE, false).maillages.filter((m) =>
+        m.name.endsWith('-contour'),
+      );
+      expect(contour).toHaveLength(1);
+      expect(contour[0].visible).toBe(true);
+      expect(contour[0].castShadow).toBe(false);
+    }
   });
 
   it('aucune surface tracée ⇒ AUCUN maillage : la scène reste celle d’aujourd’hui', () => {
@@ -964,6 +989,10 @@ describe('ACAL1412 — « Enregistrer le contour tracé » remplace le pan de tr
       expect(m.ctx.activeAreaId).toBe('z2');
       expect(m.pose.surfaces()).toHaveLength(0);
       expect(annuler.hidden).toBe(true);
+      // Lot 22 — le nom du pan est libre (« Zone 3 », « Garage »…) : la phrase s'accorde avec « pan », jamais avec le nom.
+      const dit = String(m.statut.mock.calls.at(-1)?.[0]);
+      expect(dit).toBe(`${m.areas[1].label} : pan rétabli, la surface tracée est retirée.`);
+      expect(dit).not.toMatch(/ rétabli :/);
     } finally { m.restaurer(); }
   });
 

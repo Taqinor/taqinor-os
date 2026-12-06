@@ -89,10 +89,13 @@ class VolumeResultatTest(BaseApiCalepinage):
         # chiffre de simulation.
         from apps.calepinage.services.electrique import CLE_ENTREE
         from apps.calepinage.services.variantes import (
-            CHAMPS_ENTREE_DU_MODELE)
+            CHAMPS_ENTREE_DU_MODELE, CLE_ONDULEUR_REPRIS)
 
         if copie.resultat is not None:
-            self.assertEqual(set(copie.resultat), {CLE_ENTREE})
+            # Lot 22 (Q-a) — plus la provenance de l'onduleur repris de
+            # l'original (aucun chiffre de simulation).
+            self.assertLessEqual(set(copie.resultat),
+                                 {CLE_ENTREE, CLE_ONDULEUR_REPRIS})
             self.assertLessEqual(set(copie.resultat[CLE_ENTREE]),
                                  set(CHAMPS_ENTREE_DU_MODELE))
         self.assertLess(len(json.dumps(copie.resultat)), 1024)

@@ -38,7 +38,8 @@ def _materiel(resultat, option):
     onduleurs = [{'produit': li.produit_id, 'designation': li.designation, 'quantite': int(li.quantite)}
                  for li, c in classes if c.startswith('onduleur')]
     batteries = [li.produit_id for li, c in classes if c == 'batterie' and li.produit_id]
-    return panneaux, panneaux_et_watt_lu(panneaux), onduleurs, batteries
+    lignes_onduleur = [li for li, c in classes if c.startswith('onduleur')]
+    return panneaux, panneaux_et_watt_lu(panneaux), onduleurs, batteries, lignes_onduleur
 
 
 def _produits(panneaux, onduleurs, batteries):
@@ -50,11 +51,28 @@ def _produits(panneaux, onduleurs, batteries):
             'batterie_produit': _v(batteries[0] if batteries else None)}
 
 
-def _electrique(design, onduleurs):
+def _noms_electriques(lignes):
+    """R40 D2 — les noms sous lesquels la conception électrique range l'onduleur de ces lignes.
+
+    ``electrical_service.spec_onduleur_du_devis`` nomme l'appareil par son modèle confirmé, sinon
+    « marque + puissance », sinon le libellé de la ligne : comparer le libellé SEUL à ce nom ne
+    retrouvait jamais un onduleur de marque, et aucune option ne portait alors les chaînes."""
+    from apps.ventes import electrical_service as E
+    noms = set()
+    for li in lignes:
+        produit = getattr(li, 'produit', None)
+        ac_kw = E._flottant(E._specs_produit(produit).get('ac_kw'), 0.0)
+        noms.add(E._designation_materiel(produit, li.designation or getattr(produit, 'nom', '') or '',
+                                         E._texte_grandeur(ac_kw, 'kW', 1)))
+    return noms
+
+
+def _electrique(design, onduleurs, noms=()):
     """Chaînes, tension à froid, ratio : seulement pour l'option dont la
-    conception électrique rangée porte l'onduleur ; sinon ``None``."""
+    conception électrique rangée porte l'onduleur (par le libellé de sa ligne ou par
+    le nom que la conception lui donne, ``noms``) ; sinon ``None``."""
     onduleur = ((design or {}).get('materiel') or {}).get('onduleur') or {}
-    if not design or onduleur.get('designation') not in {o['designation'] for o in onduleurs}:
+    if not design or onduleur.get('designation') not in ({o['designation'] for o in onduleurs} | set(noms)):
         return None, None, None
     chaines = design.get('chaines') or []
     longueurs = [c.get('nb_modules') for c in chaines]
@@ -176,8 +194,9 @@ def valeurs(resultat, option, investissement, *, froid, company=None):
                 'variateur': _v(resultat.materiel_pompage.get('variateur_pompage')),
                 'm3_jour': _v(params.get('m3_jour'), 'm³/jour')}
     from apps.ventes.quote_engine.lignes_classement import kwc_des_lignes
-    panneaux, (nb, watt), onduleurs, batteries = _materiel(resultat, option)
-    chaines, tension, ratio = _electrique(resultat.conception_electrique, onduleurs)
+    panneaux, (nb, watt), onduleurs, batteries, lignes_onduleur = _materiel(resultat, option)
+    design = resultat.conception_electrique
+    chaines, tension, ratio = _electrique(design, onduleurs, _noms_electriques(lignes_onduleur))
     production, mensuelle, autoconso, couverture, economies, conso, forme, source_forme = _bilan(resultat, option)
     source_production = _source_de_la_production(resultat, option)
     if isinstance(investissement, dict):  # E7d (M1) — l'aperçu : un prix par option
@@ -202,8 +221,18 @@ def valeurs(resultat, option, investissement, *, froid, company=None):
         'forme_horaire_24': _v(resultat.forme_horaire_24 if resultat.marche == 'residentiel' else None,
                                'part', source_forme),
         **_produits(panneaux, onduleurs, batteries),
-        'verdicts': _v(_verdicts(resultat, onduleurs, kwc, chaines, company)),
+        'verdicts': _v(_verdicts(resultat, onduleurs, kwc, chaines, company,
+                                 ailleurs=bool(design) and _portee_ailleurs(resultat, option))),
     }
+
+
+def _portee_ailleurs(resultat, option):
+    """R40 D2 — la conception électrique rangée porte-t-elle l'onduleur d'une AUTRE option ?"""
+    for autre in (o for o in options(resultat)[1] if o != option):
+        _p, _w, onduleurs, _b, lignes = _materiel(resultat, autre)
+        if _electrique(resultat.conception_electrique, onduleurs, _noms_electriques(lignes))[0]:
+            return True
+    return False
 
 
 #: Relecture E6 m2 — champ imposé → (clé ``*_produit`` comparée, valeurs dites ``impose``,
@@ -241,7 +270,7 @@ def dire_l_impose(resultat, provenance, *, pose_a_la_main=False):
         resultat.entrees_utilisees['pose'] = {'valeur': nombre, 'source': provenance}
 
 
-def _verdicts(resultat, onduleurs, kwc, chaines, company):
+def _verdicts(resultat, onduleurs, kwc, chaines, company, ailleurs=False):
     """ACAL2016 — jugés pour l'option dont la conception électrique porte l'onduleur ;
     sinon les trois verdicts valent ``None`` et ``non_calcule`` DIT pourquoi (jamais un
     « conforme » muet) : la fiche à compléter, ou l'option que la conception sert."""
@@ -251,6 +280,8 @@ def _verdicts(resultat, onduleurs, kwc, chaines, company):
         return dict(verdicts, non_calcule=None)
     if resultat.motifs_electriques or not resultat.conception_electrique:
         motif = ' ; '.join(resultat.motifs_electriques) or 'Conception électrique non calculée.'
-    else:
+    elif ailleurs:
         motif = "Conception électrique calculée pour l'autre option seulement (onduleur différent)."
+    else:  # R40 D2 — aucune option ne porte les chaînes : jamais « l'autre option »
+        motif = "Conception électrique calculée sur un onduleur qui n'est celui d'aucune option."
     return {'ratio_dc_ac': None, 'capacite_hybride': None, 'longueur_chaine': None, 'non_calcule': motif}

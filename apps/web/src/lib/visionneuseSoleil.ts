@@ -123,6 +123,22 @@ export function libelleInstant(jour: number, h: number, langue: LangueSoleil): s
   return `${d.getUTCDate()} ${mois} · ${heure(h, langue)} ${SOLAIRE[langue] ?? SOLAIRE.fr}`;
 }
 
+/** Libellé d'un mois (0 = janvier) — le même jeu de noms que la date de la barre, pour le réglage du mois. */
+export function libelleMois(mois: number, langue: LangueSoleil): string {
+  return (MOIS[langue] ?? MOIS.fr)[Math.max(0, Math.min(11, Math.round(mois)))];
+}
+
+/** Jour dans l'année de dessin 2028 du 20 du mois (0 = janvier) : hiver = 20 décembre (355), été = 20 juin (172). */
+export function jourDuMois(mois: number): number {
+  const m = Math.max(0, Math.min(11, Math.round(mois)));
+  return Math.round((Date.UTC(2028, m, 20) - Date.UTC(2028, 0, 1)) / 86_400_000) + 1;
+}
+
+/** Le mois (0 = janvier) d'un jour de l'année de dessin 2028 — l'inverse de `jourDuMois`. */
+export function moisDuJour(jour: number): number {
+  return new Date(Date.UTC(2028, 0, Math.max(1, Math.min(366, Math.round(jour))))).getUTCMonth();
+}
+
 /** « Lever 7 h · coucher 17 h (heure solaire) » — les bornes du curseur, dites une fois sous lui. */
 export function libelleJournee(lever: number, coucher: number, langue: LangueSoleil): string {
   if (langue === 'en') return `Sunrise ${heure(lever, 'en')} · sunset ${heure(coucher, 'en')} ${SOLAIRE.en}`;

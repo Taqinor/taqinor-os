@@ -30,7 +30,8 @@ const FRONTEND_ROOT = path.resolve(__dirname, '..')
 // PER_CHUNK_BUDGET_KB ; la somme de tous les chunks JS ne doit jamais dépasser
 // TOTAL_BUDGET_KB. Les vendors lourds isolés (recharts/pdfjs-dist/radix-ui/
 // react-vendor, cf. vite.config.js manualChunks) ont un budget dédié plus
-// généreux — ce sont des dépendances tierces stables, mises en cache à part.
+// D-ACAL-244 (06/12/2026) : plafond par morceau LAISSÉ à 350 Ko — le plus gros morceau applicatif en est loin (173 Ko) et un test
+// de l'outil (check_bundle_budget.test.mjs) s'appuie sur cette valeur ; à lever avec son test s'il venait à bloquer la campagne L5.
 const PER_CHUNK_BUDGET_KB = 350
 // 2026-07-11 : 2200 -> 2240 Ko. La vague PLAN2 (lanceur d'applications VX9,
 // système d'accents module VX8, apps épinglées VX10, fil d'Ariane VX11,
@@ -314,7 +315,8 @@ const PER_CHUNK_BUDGET_KB = 350
 // Intégration de main (calepinage, PR #1599) au-dessus de la vague 1 : 4208,2 Ko mesurés sur le runner (D-ACAL-177) : 4205 -> 4210.
 // 05/12/2026 (AVPH1, photos de visite lisibles : cadrage, contrôle flou/sombre, passage à l'emplacement suivant) :
 // 4211,6 Ko mesurés sur le runner (D-ACAL-177, mesure arrondie aux 5 Ko, sans marge) : 4210 -> 4215.
-const TOTAL_BUDGET_KB = 4215
+// D-ACAL-244 — décision du fondateur du 06/12/2026 (« oublie la taille des fichier pour l'instant pour tout cette L5 calepinage, work only on quality », précisé : « je parlais de toute les tailles de fichier de page et de tout lerp de touuuut ») : pendant la campagne L5 calepinage AUCUNE taille n'est un critère ; plafond mis hors d'atteinte, la mesure reste imprimée ; à resserrer à la mesure du moment quand le fondateur le dira. Dernier plafond tenu : 4215 Ko.
+const TOTAL_BUDGET_KB = 6000
 const VENDOR_CHUNK_BUDGETS_KB = {
   recharts: 450,
   'pdfjs-dist': 450,
@@ -347,7 +349,8 @@ const VENDOR_CHUNK_BUDGETS_KB = {
   // 26/11/2026 (calepinage L5, lot 8 : position de l'onduleur sur le plan et son tracé de câble, étiquettes
   // d'affectation, pose d'un lead de pompage) : mesuré 650,4 Ko gzip sur le runner (job frontend-static du run
   // 45890779350, PR #1564), aucune dépendance ajoutée → 650 -> 665 (mesure arrondie aux 5 Ko + 10).
-  'roof-tool': 665,
+  // D-ACAL-244 — décision du fondateur du 06/12/2026 (« oublie la taille des fichier pour l'instant pour tout cette L5 calepinage, work only on quality », précisé : « je parlais de toute les tailles de fichier de page et de tout lerp de touuuut ») : pendant la campagne L5 calepinage AUCUNE taille n'est un critère ; plafond mis hors d'atteinte, la mesure reste imprimée ; à resserrer à la mesure du moment quand le fondateur le dira. Dernier plafond tenu : 665 Ko.
+  'roof-tool': 1000,
   // AOF192 — Atelier de calepinage AO (`features/ao/studio/`, canvas/
   // géométrie/relevé), isolé par `manualChunks` dans vite.config.js sous le
   // même patron que `roof-tool` (voir son commentaire, ligne au-dessus).
@@ -458,8 +461,9 @@ const MODULEPRELOAD_ALLOWLIST = new Set([
 // 06/12/2026 (AVIS340, L5 visites tour 11) : 636 mesurés (local et runner, run 47596039284). L'appli rouverte
 // sans réseau s'ouvre sur le profil gardé : `authSlice` lit `lib/safeStorage` et le routeur s'abonne à
 // `lib/sondeReseau`, deux modules jusque-là propres aux écrans lazy (même classe #85 ; le morceau exact n'a pas
-// été isolé). Poids total 4 131,9 Ko, sous le plafond de 4 215 : 635 -> 640 (mesure arrondie aux 5).
-export const MAX_CHUNK_COUNT = 640
+// été isolé). Poids total 4 131,9 Ko, sous le plafond de 4 215 : 635 -> 640 (mesure arrondie aux 5) — plafond ensuite relevé par D-ACAL-244, ci-dessous.
+// D-ACAL-244 — décision du fondateur du 06/12/2026 (« oublie la taille des fichier pour l'instant pour tout cette L5 calepinage, work only on quality », précisé : « je parlais de toute les tailles de fichier de page et de tout lerp de touuuut ») : pendant la campagne L5 calepinage AUCUNE taille n'est un critère ; plafond mis hors d'atteinte, la mesure reste imprimée ; à resserrer à la mesure du moment quand le fondateur le dira. Dernier plafond tenu : 635 morceaux.
+export const MAX_CHUNK_COUNT = 900
 
 // Extrait les `<link rel="modulepreload" href="...">` de `dist/index.html` et
 // signale tout vendor lourd nommé qui s'y trouve (hors allowlist). Silencieux

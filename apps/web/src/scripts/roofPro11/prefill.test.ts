@@ -28,6 +28,8 @@ import { type Ctx } from './context';
 import { panDeTest, ctxMinimal } from './harnaisAtelier';
 import { type AreaRecord } from './types';
 import { creerCoucheElectrique } from './electrique3d';
+import { grilleSansEcartes } from './grilleRetenue'; // R74-D2
+import { type PanelGrid } from '../../lib/estimatorBrainV2'; // R74-D2
 import { basculerSensDePose, changerSensSiPermis, memoriserSensDuPan, repartirSansSensChoisi, reposerSensDuPan, sensEpingle, SENS_NON_CHANGE } from './orientationDocument'; // lot 21
 
 const zone = panDeTest;
@@ -737,6 +739,133 @@ describe('Relecture E6 M2 — `geometry.poseManuelle` écrite à l’export (lue
   });
 });
 
+// R74-D2 — une grille RE-PAVÉE vide (le seuil d'accès solaire écarte tous les emplacements) est une pose de 0 panneau :
+// le document enregistré la dit telle que l'écran la montre, jamais l'ancienne pose relue. Seul un pan PAS ENCORE pavé
+// (aucun plan calculé) ou dont l'étape Toit masque la pose réémet sa géométrie enregistrée (ACAL28, ACAL1945).
+describe('R74-D2 — grille calculée et vide ≠ grille pas encore calculée', () => {
+  const six = Array.from({ length: 6 }, (_, i) => ({ cx: i * 1.2, cy: 0 }));
+  const grille6 = { panels: six, kwc: 6 * 0.715, count: 6 } as unknown as PanelGrid;
+  const enregistree = {
+    azimuthDeg: 180, tiltDeg: 10, family: 'south', flush: false, kwc: 4.29, count: 6,
+    origin: [-7.6, 33.59], panels: six.map((p) => ({ ...p })),
+  } as unknown as NonNullable<AreaRecord['geometrieEnregistree']>;
+  /** Le pan rouvert (pose de 6 enregistrée), puis re-pavé par l'optimiseur sur `grille` : `renderScene` mémorise
+   *  le plan (`renderPlan`, `layoutPlan`) avec le compte DESSINÉ — comme `scene3d.ts` le fait. */
+  const rePave = (grille: PanelGrid | null, dessines = grille?.panels.length ?? 0, avecEnregistree = true) => {
+    const plan = grille ? { pack: { origin: [-7.6, 33.59], azimuthDeg: 180 }, grid: grille, tiltDeg: 10, family: 'south', flush: false } : null;
+    const ctx = makeCtx([zone('z1', {
+      roofType: 'flat',
+      ...(avecEnregistree ? { geometrieEnregistree: JSON.parse(JSON.stringify(enregistree)) } : {}),
+      renderPlan: plan ? ({ ...plan, count: dessines, obstacles: [] } as unknown as AreaRecord['renderPlan']) : null,
+    })]);
+    Object.assign(ctx, { layoutPlan: plan, layoutOptimalCount: plan ? dessines : 0, layoutState: null });
+    return serializeLayout(ctx);
+  };
+
+  it('pose de 6 → seuil 98 % écarte les 6 → 0 à l’écran → document à 0 module (zone et résultat)', () => {
+    const vide = grilleSansEcartes(grille6, new Set([0, 1, 2, 3, 4, 5])); // le chemin de `optimizer.ts::poseSousSeuil`
+    expect(vide.panels).toHaveLength(0);
+    const doc = rePave(vide);
+    expect(doc.zones[0].geometry?.count).toBe(0);
+    expect(doc.zones[0].geometry?.panels).toEqual([]);
+    expect(doc.zones[0].geometry?.kwc).toBe(0);
+    expect(doc.result?.panels).toBe(0);
+    expect(doc.result?.kwc).toBe(0);
+  });
+
+  it('seuil qui en écarte 1 : 5 au document, comme à l’écran', () => {
+    const doc = rePave(grilleSansEcartes(grille6, new Set([2])));
+    expect(doc.zones[0].geometry?.count).toBe(5);
+    expect(doc.result?.panels).toBe(5);
+  });
+
+  it('géométrie enregistrée, grille pas encore pavée : la pose enregistrée repart telle quelle (ACAL28, inchangé)', () => {
+    const doc = rePave(null);
+    expect(doc.zones[0].geometry).toMatchObject(enregistree); // + la numérotation que la sérialisation ajoute
+    expect(doc.result?.panels).toBe(6);
+  });
+
+  it('étape Toit (pose masquée : grille de 6, 0 dessiné) : la pose enregistrée repart telle quelle (ACAL1945, inchangé)', () => {
+    const doc = rePave(grille6, 0);
+    expect(doc.zones[0].geometry).toMatchObject(enregistree); // + la numérotation que la sérialisation ajoute
+    expect(doc.result?.panels).toBe(6);
+  });
+
+  it('pan sans pose enregistrée re-pavé vide : aucune géométrie ajoutée (ACAL1916, inchangé)', () => {
+    const doc = rePave(grilleSansEcartes(grille6, new Set([0, 1, 2, 3, 4, 5])), 0, false);
+    expect(doc.zones[0].geometry).toBeUndefined();
+    expect(doc.result?.panels).toBe(0);
+  });
+
+  // Reprise lot 22 — placement LIBRE sur une grille vide : les N panneaux posés à la main sont la pose ; leur puissance
+  // est celle de N modules (le watt que le document déclare à la racine), jamais 0 parce que la grille n'a aucune cellule.
+  const libreSurGrilleVide = (avecEnregistree: boolean, meta?: { panelWatt: number }) => {
+    const vide = grilleSansEcartes(grille6, new Set([0, 1, 2, 3, 4, 5]));
+    const plan = { pack: { origin: [-7.6, 33.59], azimuthDeg: 180 }, grid: vide, tiltDeg: 10, family: 'south', flush: false };
+    const ctx = makeCtx([zone('z1', {
+      roofType: 'flat',
+      ...(avecEnregistree ? { geometrieEnregistree: JSON.parse(JSON.stringify(enregistree)) } : {}),
+      renderPlan: { ...plan, count: 0, obstacles: [] } as unknown as AreaRecord['renderPlan'],
+    })]);
+    const libres = [{ cx: 0, cy: 0 }, { cx: 1.2, cy: 0 }, { cx: 2.4, cy: 0 }];
+    Object.assign(ctx, {
+      layoutPlan: plan, layoutOptimalCount: 0, layoutState: null,
+      freeMode: true, freeState: { panels: libres } as unknown as Ctx['freeState'],
+    });
+    return serializeLayout(ctx, null, meta);
+  };
+
+  it('reprise lot 22 — placement libre de 3 panneaux sur une grille vide (pan déjà enregistré) : la puissance de 3 modules DU PAN', () => {
+    // Critique A-3 — un `panelWatt` de devis (500 W) qui n'est pas le module du pan (module par défaut, 720 W) ne
+    // fait pas le kWc : la grille pleine l'aurait compté à 720 W (`roofPro2.ts`, `panels × moduleP.watt`).
+    const doc = libreSurGrilleVide(true, { panelWatt: 500 });
+    expect(doc.zones[0].geometry?.count).toBe(3);
+    expect(doc.zones[0].geometry?.mode).toBe('free');
+    expect(doc.zones[0].geometry?.kwc).toBeCloseTo(2.16, 9);
+    expect(doc.result?.kwc).toBeCloseTo(2.16, 9);
+  });
+
+  // Critique A-3 (lot 22) — deux modules sur le site : le watt MAJORITAIRE (ou celui du devis) n'est pas celui du pan.
+  const module = (id: string, pmaxWc: number) => ({ id, produitId: null, libelle: `Module ${pmaxWc} Wc`, longueurMm: 1900, largeurMm: 1100, pmaxWc, source: 'catalogue' });
+  const deuxModules = (moduleIdB: string | undefined, modulesDuDocument: unknown[] = []) => {
+    const vide = grilleSansEcartes(grille6, new Set([0, 1, 2, 3, 4, 5]));
+    const plan = { pack: { origin: [-7.6, 33.59], azimuthDeg: 180 }, grid: vide, tiltDeg: 10, family: 'south', flush: false };
+    const vingt = { ...enregistree, kwc: 9, count: 20, panels: Array.from({ length: 20 }, (_, i) => ({ cx: i * 1.2, cy: 5 })) };
+    const ctx = makeCtx([
+      zone('a', { roofType: 'flat', moduleId: 'produit-450', geometrieEnregistree: JSON.parse(JSON.stringify(vingt)) }),
+      zone('b', { roofType: 'flat', ...(moduleIdB ? { moduleId: moduleIdB } : {}), renderPlan: { ...plan, count: 0, obstacles: [] } as unknown as AreaRecord['renderPlan'] }),
+    ], 'b');
+    Object.assign(ctx, {
+      opts: { ...(ctx.opts ?? {}), modulesDisponibles: { modules: [{ module: module('produit-450', 450), selectionnable: true }] } },
+      modulesDuDocument,
+      layoutPlan: plan, layoutOptimalCount: 0, layoutState: null,
+      freeMode: true, freeState: { panels: [{ cx: 0, cy: 0 }, { cx: 1.2, cy: 0 }, { cx: 2.4, cy: 0 }] } as unknown as Ctx['freeState'],
+    });
+    return serializeLayout(ctx, null, { panelWatt: 450 } as never);
+  };
+
+  it('critique A-3 — pan A 450 W majoritaire, pan B au module par défaut (720 W), 3 posés librement sur B : 2,16 kWc, pas 1,35', () => {
+    const doc = deuxModules(undefined);
+    const b = doc.zones.find((z) => z.id === 'b');
+    expect(b?.geometry?.count).toBe(3);
+    expect(b?.geometry?.kwc).toBeCloseTo(2.16, 9);
+    expect(doc.result?.kwc).toBeCloseTo(9 + 2.16, 9);
+  });
+
+  it('critique A-3 — pan B sur un module archivé (lu dans les modules du document, 580 W) : la même résolution que l’écran', () => {
+    const doc = deuxModules('produit-580', [module('produit-580', 580)]);
+    expect(doc.zones.find((z) => z.id === 'b')?.geometry?.kwc).toBeCloseTo(1.74, 9);
+  });
+
+  it('reprise lot 22 — placement libre sur une grille vide, pan jamais enregistré : la pose est écrite, au watt déclaré', () => {
+    const doc = libreSurGrilleVide(false);
+    expect(doc.zones[0].geometry?.count).toBe(3);
+    expect(doc.zones[0].geometry?.kwc).toBeCloseTo((3 * (doc.panelWatt as number)) / 1000, 9);
+    expect(doc.zones[0].geometry?.kwc).toBeGreaterThan(0);
+    expect(doc.result?.panels).toBe(3);
+  });
+});
+
 // ACAL1552 — la pose relue de PostgreSQL (jsonb) a les mêmes clés dans un autre ordre : c'est la même pose.
 describe('ACAL1552 — memeJson compare le contenu, pas l’ordre des clés', () => {
   it('deux ordres de clés du même contenu sont égaux, à tous les niveaux', () => {
@@ -818,6 +947,15 @@ describe('Lot 21 — le sens de pose choisi suit son pan', () => {
       expect('orientationChoisie' in ctx.areas[1]).toBe(false);
       expect(serializeLayout(ctx).zones.map((z) => (z as { orientationChoisie?: string }).orientationChoisie)).toEqual([choisi, undefined]);
     }
+  });
+
+  it('pan plat neuf : AUCUNE épingle de l’ancien pan (famille, inclinaison, azimut, marge, sens) ne pilote plus le pavage', () => {
+    const ctx = sens([zone('A', { roofType: 'flat' }), zone('B', { roofType: 'flat' })]);
+    for (const axe of ['family', 'tilt', 'azimuth', 'margin', 'orient'] as const) ctx.pinned.add(axe);
+    ctx.sel = { family: 'eastwest', tilt: 10, orient: 'portrait', azimuth: 'aligned', margin: 'remove' } as typeof ctx.sel;
+    repartirSansSensChoisi(ctx);
+    expect([...ctx.pinned]).toEqual([]);
+    expect(ctx.sel).toEqual({ family: 'south', tilt: 'reco', orient: 'auto', azimuth: 'south', margin: 'keep' });
   });
 
   it('enregistrer puis relire garde le sens de chaque pan ; un pan jamais choisi n’en reçoit aucun', () => {

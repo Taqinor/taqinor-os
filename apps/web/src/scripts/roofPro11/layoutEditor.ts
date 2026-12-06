@@ -94,14 +94,14 @@ import {
   type RectUV,
   type Vec2,
 } from '../../lib/freeLayout';
-import { DEFAULT_FREE_MARGINS, FREE_STEP_M, freeGeomFrom, freeStateFromCenters, quantizeFree } from './freeMode';
+import { DEFAULT_FREE_MARGINS, FREE_STEP_M, freeGeomFrom, freeStateFromCenters, poseLibreDuPlan, quantizeFree } from './freeMode';
 import { cm, peindreSilhouette, silhouetteDuLot, texteDeMesure, violationLabel } from './silhouetteGlisse'; import { direPoseIndisponible } from './structurePose'; // ACAL551, ACAL1530
 import { resnapEnMasse } from './layoutResnap'; // ACAL510 — sorti de ce fichier, ré-exporté ci-dessous
 export { resnapEnMasse, resnapNaif, type CentreASnapper } from './layoutResnap';
 import { motifPanExistant, direEcartALaPose, phrasePoseLibreTenue, tenirPoseLibre } from './panExistant'; import { lePlusErp, suiteAuDevis, cibleOuABesoin, wattDuPanActif } from './affichageErp'; // ACAL510, ACAL1900, ACAL1951, T4-X8-012
 import { EVT_POSE_RELUE } from './alignementRangees'; // ACAL1521
 import { buildFallbackLayoutDom } from './layoutEditorFallbackDom'; // PV29
-import { catalogueAvecModulesDuDocument, estRefus, kwcDuPan, lireModulesDisponibles, resoudreModuleDuPan } from './moduleSelect'; // ACAL1520
+import { estRefus, kwcDuPan, lireModulesDisponibles, moduleEffectifDuPan } from './moduleSelect'; // ACAL1520 ; lot 22 (reprise)
 
 /** Décimal à 1 chiffre, à la française (identique à l'entrée). */
 const fmt1 = (n: number): string =>
@@ -155,6 +155,9 @@ export interface LayoutEditor {
   /** W79 — après un recalc (nouvelle lattice), re-entre la disposition personnalisée en
    *  re-snappant les centres fournis vers les cellules valides les plus proches. */
   reenterCustomLayout: (prevCenters: { cx: number; cy: number }[], origineAvant?: readonly [number, number]) => void;
+  /** Lot 22 (reprise pose libre) — retire de l'éditeur un placement libre qui n'est pas celui du pan actif (à appeler
+   *  dès que le pan actif change : « Voir », ajout, suppression d'un pan). */
+  poseLibreAuPanActif: () => void;
   /** PV25 — indices actuellement SÉLECTIONNÉS (sélection multiple), triés. */
   selection: () => number[];
   /** PV25 — remplace la sélection multiple (indices non occupés ignorés). */
@@ -192,7 +195,7 @@ export interface LayoutEditor {
    *  centre sur la lattice courante et rend la 3D avec CETTE occupation. Renvoie true si
    *  la disposition a été appliquée. CALX113 — en placement LIBRE, l'`angleDeg` enregistré
    *  de chaque panneau est reposé avec son centre (sans lui, une symétrie était perdue). */
-  hydrateLayout: (centers: readonly { cx: number; cy: number; angleDeg?: number }[], origin?: readonly [number, number], mode?: 'lattice' | 'free') => boolean;
+  hydrateLayout: (centers: readonly { cx: number; cy: number; angleDeg?: number }[], origin?: readonly [number, number], mode?: 'lattice' | 'free', nouveauDocument?: boolean) => boolean;
   /** CAL80 — tourne la sélection libre donnée (angle ABSOLU, °). Tout ou rien ; refusée
    *  SEULEMENT sur une contrainte DURE réelle (chevauchement, sortie de contour, obstacle). */
   freeRotateSelection: (angleDeg: number, members: readonly number[]) => boolean;
@@ -599,6 +602,27 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
   function freeActive(): boolean {
     return !!ctx.freeMode && !!ctx.freeState;
   }
+  /** Lot 22 (reprise pose libre) — le pan auquel appartient le placement libre en cours (`undefined` : aucun placement
+   *  libre, ou un état posé hors de l'éditeur, adopté par le pan actif au premier passage). */
+  let panPoseLibre: string | null | undefined;
+  /** Lot 22 (reprise pose libre) — le placement libre appartient à SON pan : dès que le pan actif n'est plus celui-là,
+   *  l'état libre (panneaux, historique, géométrie figée) quitte l'éditeur au lieu d'être reposé sur le pan suivant. La
+   *  pose du pan quitté n'est pas perdue : elle a été enregistrée sur ce pan (`capturerGeometrieActive`) et revient
+   *  par `hydrateLayout` quand on y retourne. */
+  function poseLibreAuPanActif(): void {
+    const pan = ctx.activeAreaId ?? null;
+    if (!ctx.freeMode && !ctx.freeState) { panPoseLibre = undefined; return; }
+    if (panPoseLibre === undefined) { panPoseLibre = pan; return; }
+    if (panPoseLibre === pan) return;
+    ctx.freeMode = false;
+    ctx.freeState = null;
+    if (ctx.poseLibreFigee && ctx.poseLibreFigee.areaId !== pan) ctx.poseLibreFigee = null;
+    panPoseLibre = undefined;
+    freeHistory.clear();
+    setSelection([]);
+    ctx.layoutSel = null;
+    syncFreeInputs();
+  }
   function recordFreeHistory() {
     if (ctx.freeState) freeHistory.push(ctx.freeState);
     pushWorkshopHistory(); // CAL100 — même geste, historique généralisé EN PARALLÈLE
@@ -948,12 +972,16 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
   }
 
   /** ACAL553 — Ctrl + V : colle au dernier point survolé (sinon au centre du pan actif). */
+  /** ACAL1528 — le dernier Ctrl+V a-t-il été JOUÉ (collé ou refusé, note écrite) ? Faux s'il n'y avait rien à coller. */
+  let collageJoue = false;
   function collerSelection(): boolean {
+    collageJoue = false;
     const g = freeGeom();
     if (!freeActive() || !g) return false;
     const enu = dernierPointSurvol ? screenToENU(dernierPointSurvol) : null;
     const copies = collerAuPoint(g, enu);
     if (!copies) return false;
+    collageJoue = true;
     return poserCopies(copies, [], 'Collage refusé', 'collé', `Collé — ${fmt(copies.length)} panneaux`);
   }
 
@@ -1137,7 +1165,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     if (s.layoutOccupied && ctx.layoutState) {
       ctx.layoutState.occupied = new Set(s.layoutOccupied.filter((i) => i >= 0 && i < ctx.layoutState!.cells.length));
     }
-    if (s.freeState) ctx.freeState = { panels: s.freeState.panels.map((p) => ({ ...p })) };
+    if (s.freeState) { ctx.freeState = { panels: s.freeState.panels.map((p) => ({ ...p })) }; panPoseLibre = ctx.activeAreaId ?? null; } // lot 22 — la photo rend la pose libre DE son pan actif
     ctx.layoutSel = null;
     pruneSelection();
   }
@@ -1156,6 +1184,11 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
   function syncUndoRedoButtons() {
     if (layoutUndoBtn) layoutUndoBtn.disabled = !workshopHistory.canUndo();
     if (layoutRedoBtn) layoutRedoBtn.disabled = !workshopHistory.canRedo();
+  }
+  /** ACAL1527 — vider l'historique de l'atelier éteint ↶ / ↷ dans le même geste (jamais un bouton allumé sur une pile vide). */
+  function viderHistoriqueAtelier() {
+    workshopHistory.clear();
+    syncUndoRedoButtons();
   }
   ctx.pushWorkshopHistory = pushWorkshopHistory; // auto-enregistrement — cf. commentaire ci-dessus
 
@@ -1253,17 +1286,44 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     return { x: (ll.lng - origin[0]) * DEG2M * cosLat, y: (ll.lat - origin[1]) * DEG2M };
   }
 
+  /** R74-O3 — empreinte de la pose COURANTE (positions posées, dans l'ordre), '' sans pose. */
+  function empreintePose(): string {
+    const pos = (p: { cx: number; cy: number }) => `${p.cx.toFixed(3)},${p.cy.toFixed(3)}`;
+    if (freeActive()) return `libre:${ctx.freeState!.panels.map((p) => `${pos(p)},${p.angleDeg ?? 0}`).join(';')}`;
+    const st = ctx.layoutState;
+    if (!st) return '';
+    return `grille:${[...st.occupied].sort((a, b) => a - b).map((i) => (st.cells[i] ? pos(st.cells[i]) : `?${i}`)).join(';')}`;
+  }
+  /** R74-O3 — la phrase « N panneaux reposés à l'identique » et la pose qu'elle décrit. */
+  let noteRelue: { texte: string; empreinte: string } | null = null;
+  function direPoseRelue(texte: string) {
+    if (!layoutNoteEl) return;
+    layoutNoteEl.textContent = texte;
+    noteRelue = { texte, empreinte: empreintePose() };
+  }
+  /** R74-O3 — la phrase de relecture ne dit vrai que tant que la pose est celle qui a été reposée :
+   *  dès que la pose courante diffère (cible changée, re-pavage, case vidée, pose disparue), elle se
+   *  tait et l'aide reprend sa place. Une note écrite depuis par un geste n'est pas touchée. */
+  function taireRelueSiPoseChangee(poseCourante: string) {
+    if (!noteRelue || !layoutNoteEl) return;
+    if (layoutNoteEl.textContent !== noteRelue.texte) { noteRelue = null; return; }
+    if (poseCourante === noteRelue.empreinte) return;
+    layoutNoteEl.textContent = '';
+    noteRelue = null;
+  }
+
   /** Rendu du plan tactile des emplacements (cellules occupées/libres) + synthèse. */
   function renderLayoutPanel() {
     if (!layoutWindowEl) return;
     const ready = !!ctx.layoutPlan && ctx.layoutPlan.grid.panels.length > 0 && ctx.closed;
     layoutWindowEl.hidden = !(ctx.layoutPlan && ctx.closed); // ACAL1530 — un plan sans emplacement garde le bloc, avec sa phrase
     direPoseIndisponible(layoutWindowEl, layoutToggleEl, !!ctx.layoutPlan && !!ctx.closed && !ready);
-    if (!ready) return;
+    if (!ready) { taireRelueSiPoseChangee(''); return; }
     if (!ctx.layoutMode) return;
     ensureLayoutState();
     const layoutState = ctx.layoutState;
     if (!layoutState) return;
+    taireRelueSiPoseChangee(empreintePose());
 
     // PV30 — en placement libre, les chiffres viennent des panneaux RÉELLEMENT posés (il
     // n'y a plus d'« emplacements libres » : le toit entier est disponible sous contrainte).
@@ -1271,10 +1331,8 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     const count = freeOn ? ctx.freeState!.panels.length : occupiedCount(layoutState);
     const free = freeOn ? 0 : emptyIndices(layoutState).length;
     // ACAL1520 — la puissance du module DÉSIGNÉ du pan actif (comme la pastille) ; sans choix : défaut atelier.
-    const moduleDuPan = resoudreModuleDuPan(
-      catalogueAvecModulesDuDocument(lireModulesDisponibles(ctx.opts?.modulesDisponibles).choisissables, ctx.modulesDuDocument).catalogue,
-      ctx.activeArea?.()?.moduleId,
-    );
+    // Lot 22 (reprise) — la MÊME résolution que la carte, la ligne du pan, le total et le tableau.
+    const moduleDuPan = moduleEffectifDuPan(lireModulesDisponibles(ctx.opts?.modulesDisponibles).choisissables, ctx.modulesDuDocument, ctx.activeArea?.()?.moduleId);
     const kwc = (!estRefus(moduleDuPan) && kwcDuPan(count, moduleDuPan)) || count * PANEL_KWC;
     if (layoutCountEl) layoutCountEl.textContent = fmt(count);
     if (layoutKwcEl) layoutKwcEl.textContent = `${fmtKwc(kwc)} kWc`;
@@ -1415,6 +1473,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
    * réels). C'est pour ça que la bascule est sans risque et sans question.
    */
   function enterFreeMode(): boolean {
+    poseLibreAuPanActif(); // lot 22 — jamais l'état libre d'un autre pan comme point de départ
     if (!ctx.layoutPlan) return false;
     const g = freeGeom();
     if (!g) {
@@ -1428,6 +1487,8 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
       ctx.freeState = freeStateFromCenters(centers.map((c) => ({ cx: c.cx, cy: c.cy, ...(c.face ? { face: c.face } : {}) })));
     }
     ctx.freeMode = true;
+    panPoseLibre = ctx.activeAreaId ?? null; // lot 22 — ce placement libre est celui du pan actif
+    ctx.poseLibreFigee = poseLibreDuPlan(ctx.layoutPlan, ctx.activeAreaId ?? null); // ACAL1528 — la pose libre fige son sens et son inclinaison
     freeHistory.clear();
     setSelection([]);
     ctx.layoutSel = null;
@@ -1463,6 +1524,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
       }
     }
     ctx.freeMode = false;
+    ctx.poseLibreFigee = null; // ACAL1528 — de retour sur les emplacements calculés, plus rien n'est figé
     // Re-snap : chaque position libre reprend la cellule VIDE valide la plus proche.
     ensureLayoutState();
     const lat = ctx.layoutState;
@@ -1551,6 +1613,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
    *  recalc (qui va remplacer la lattice et nuller layoutState) pour pouvoir re-snapper la
    *  même intention de placement sur la nouvelle lattice. [] si pas de disposition. */
   function occupiedCenters(): { cx: number; cy: number }[] {
+    poseLibreAuPanActif(); // lot 22 — les panneaux libres d'un pan quitté ne partent jamais vers le pan actif
     // PV30 — en libre, les « centres posés » SONT les positions libres, telles quelles.
     if (freeActive()) return ctx.freeState!.panels.map((p) => ({ cx: p.cx, cy: p.cy }));
     const st = ctx.layoutState;
@@ -1570,12 +1633,15 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
    *  valide proche (toit rétréci), le panneau est simplement perdu (honnête : moins de place).
    *  Puis on re-rend panneaux/grille/note. No-op hors mode disposition ou sans plan. */
   function reenterCustomLayout(prevCenters: { cx: number; cy: number }[], origineAvant?: readonly [number, number]) {
+    poseLibreAuPanActif(); // lot 22 — ni panneaux ni géométrie figée d'un pan quitté
     if (!ctx.layoutPlan || (!ctx.layoutMode && !freeActive())) return;
     // PV30 + ACAL2032 — en placement LIBRE, chaque panneau qui tient encore (contour, obstacles, module) garde sa place
     // au même endroit du toit ; les autres sont remis sur le plan ou retirés — et la note le DIT (`tenirPoseLibre`).
     if (freeActive()) {
       const g = freeGeom(), r = g ? tenirPoseLibre(ctx.freeState!, g, ctx.layoutPlan, origineAvant) : null;
       if (r) ctx.freeState = r.etat;
+      // ACAL1528 — la géométrie figée suit le plan re-pavé : il a tenu le sens figé, sauf choix EXPLICITE de l'utilisateur.
+      ctx.poseLibreFigee = poseLibreDuPlan(ctx.layoutPlan, ctx.activeAreaId ?? null);
       if (layoutNoteEl) layoutNoteEl.textContent = phrasePoseLibreTenue(r ?? { gardes: ctx.freeState!.panels.length, deplaces: 0, retires: 0 }, fmt);
       renderCustomLayout();
       renderLayoutPanel();
@@ -1614,7 +1680,11 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     centers: readonly { cx: number; cy: number; angleDeg?: number; face?: 'E' | 'W' }[],
     origin?: readonly [number, number],
     mode?: 'lattice' | 'free',
+    // ACAL554 / ACAL1527 — vrai au chargement d'un AUTRE document seulement : activer un pan du même document
+    // (« Voir », report « Appliquer ces réglages à… ») ne vide plus l'historique de l'atelier, qui couvre tous les pans.
+    nouveauDocument = false,
   ): boolean {
+    poseLibreAuPanActif(); // lot 22 — un pan rouvert ne reçoit jamais l'état libre du pan quitté
     if (!centers.length || !ctx.layoutPlan) return false;
     ensureLayoutState();
     const st = ctx.layoutState;
@@ -1645,18 +1715,24 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
         })),
       );
       ctx.freeMode = true;
+      panPoseLibre = ctx.activeAreaId ?? null; // lot 22 — la pose relue est celle du pan actif
+      // ACAL1528 — la géométrie enregistrée avec la pose (posée avant le re-pavage par l'appelant) reste ; à défaut
+      // (document d'avant), celle du plan qui reçoit les panneaux devient la géométrie figée de ce pan.
+      if (ctx.poseLibreFigee?.areaId !== (ctx.activeAreaId ?? null)) ctx.poseLibreFigee = poseLibreDuPlan(ctx.layoutPlan, ctx.activeAreaId ?? null);
       ctx.layoutSel = null;
       setSelection([]);
       freeHistory.clear();
+      if (nouveauDocument) viderHistoriqueAtelier(); // ACAL1527
       hydrated = true;
       syncFreeInputs();
       renderCustomLayout();
       renderLayoutPanel();
       signalerPoseRelue(); // ACAL1521
-      if (layoutNoteEl) layoutNoteEl.textContent = `Placement libre du dossier rechargé — ${fmt(centers.length)} panneaux reposés à l'identique.`;
+      direPoseRelue(`Placement libre du dossier rechargé — ${fmt(centers.length)} panneaux reposés à l'identique.`); // R74-O3
       return true;
     }
     st.occupied.clear();
+    ctx.poseLibreFigee = null; // ACAL1528 — une pose réseau ne fige rien
     // CAL106 — re-snap en masse INDEXÉ (équivalence stricte testée).
     const reposes = resnapEnMasse(
       st.cells,
@@ -1666,12 +1742,12 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     const placed = reposes.length;
     ctx.layoutSel = null;
     setSelection([]);
-    history.clear(); // une hydratation est un POINT DE DÉPART, pas une action annulable
-    workshopHistory.clear(); // CAL100 — idem pour l'historique généralisé
+    history.clear(); // une hydratation est un POINT DE DÉPART, pas une action annulable (occupation de CE pavage)
+    if (nouveauDocument) viderHistoriqueAtelier(); // CAL100, ACAL1527 — l'historique de l'atelier (tous les pans) ne se vide qu'à un autre document
     hydrated = true; // PV27 — entrer en mode disposition ne doit plus l'écraser
     renderCustomLayout();
     renderLayoutPanel();
-    if (layoutNoteEl && placed) layoutNoteEl.textContent = `Disposition du dossier rechargée — ${fmt(placed)} panneaux reposés à l'identique.`;
+    if (placed) direPoseRelue(`Disposition du dossier rechargée — ${fmt(placed)} panneaux reposés à l'identique.`); // R74-O3
     if (placed !== ctx.layoutOptimalCount) direEcartALaPose(placed, ctx, wattDuPanActif(ctx), fmt, true, suiteAuDevis(ctx)); // ACAL1900, ACAL1951 — l'écart est DIT, jamais appliqué (D-ACAL-75) ; égale au gagnant : sa note dit déjà tout
     return placed > 0;
   }
@@ -1722,7 +1798,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
       if (!ctx.layoutState) ensureLayoutState();
       if (!hydrated) {
         history.clear(); // PV26 — historique propre pour une nouvelle session
-        workshopHistory.clear(); // CAL100 — idem pour l'historique généralisé
+        viderHistoriqueAtelier(); // CAL100 — idem pour l'historique généralisé ; ACAL1527 — ↶ s'éteint avec lui
       }
       setSelection([]);
       renderCustomLayout();
@@ -1991,7 +2067,10 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     const saisie = !!cible && (/^(input|textarea|select)$/i.test(cible.tagName) || cible.isContentEditable);
     const presse = mod && !saisie ? actionAtelierCtrl(e) : null;
     if (presse === 'copier' || presse === 'coller') {
-      if ((presse === 'copier' ? copierSelection() : collerSelection())) { e.preventDefault(); e.stopPropagation(); } // ACAL1528 — la frappe traitée ici ne remonte pas au gestionnaire de l'écran (second chemin → 2e collage refusé)
+      // ACAL1528 — la frappe traitée ici ne remonte pas au gestionnaire de l'écran (second chemin → 2e collage refusé) ;
+      // un collage REFUSÉ est traité lui aussi (sa note est écrite) : remonter rappelait `collerSelection` et doublait la note.
+      const fait = presse === 'copier' ? copierSelection() : collerSelection() || collageJoue;
+      if (fait) { e.preventDefault(); e.stopPropagation(); }
       return;
     }
     const geste = mod ? actionDisposition(e) : null; // ACAL414 — Ctrl+Z / Y lus dans la table
@@ -2852,6 +2931,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     setLayoutMode,
     occupiedCenters,
     reenterCustomLayout,
+    poseLibreAuPanActif,
     selection: () => [...selection],
     setSelection,
     removeCells,

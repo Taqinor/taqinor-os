@@ -7,7 +7,7 @@ import calepinageApi from '../../../../../api/calepinageApi'
 import useResource from '../../../../../hooks/useResource'
 import { formatKwc, formatNumber } from '../../../../../lib/format'
 import { cibleAuModule } from '../../cibleAuModule'
-import { libelleSourceCible } from '../../contexteAtelier' // T4-X8-012 (une cible) — UNE table de mots pour la source de la cible
+import { libelleApresSourceCible, libelleSourceCible } from '../../contexteAtelier' // T4-X8-012 (une cible) — UNE table de mots pour la source de la cible
 import { kwh } from '../../../production/ResultatHeros.helpers'
 import { SurCarte } from '../emplacements'
 import { BoutonMarine, CarteFlottante, Icone, Indicateur, Segmente } from '../primitives'
@@ -16,7 +16,7 @@ import { jourMois, ligneModule } from './panneaux/formats'
 import { useCibleFactures, useLectureServie } from './panneaux/lectures'
 import ValeurUnite from './panneaux/ValeurUnite'
 import { fmtKwc, modulesServis, productionPubliee, publieePourLaPose, simulationARefaire, simulationIncomplete } from './panneaux/sources'
-import { SIMULATION_A_REFAIRE } from '../../../production/BandeauProvenanceProduction.helpers' // T4-X2-002
+import { SIMULATION_A_REFAIRE, phraseSimulationARefaire } from '../../../production/BandeauProvenanceProduction.helpers' // T4-X2-002
 import Pourquoi from '../../../commun/Pourquoi' // ACAL1728 — le « ? » unique des chiffres
 import { GESTES, lireOutils } from './EtapeToit.helpers' // ACAL1728 — Annuler / Rétablir de la barre de carte
 
@@ -39,6 +39,10 @@ import { GESTES, lireOutils } from './EtapeToit.helpers' // ACAL1728 — Annuler
 
 // La palette bleu nuit → or de la carte d'accès solaire est posée au DÉMARRAGE de l'atelier (useAtelierBoot,
 // ACAL1340), jamais ici : l'étape ne fait que la lire (couleurAccesActive) pour sa légende.
+
+/** R77 — la simulation sert la part de la consommation « non calculée » : `taux_couverture` absent ET un motif servi. */
+const partNonCalculee = (autoconsommation) => !!autoconsommation && !Number.isFinite(autoconsommation.taux_couverture)
+  && typeof autoconsommation.motif_absence === 'string' && autoconsommation.motif_absence.trim() !== ''
 
 /** ACAL1829 — la ligne d'une carte de taille (« 12 panneaux · 6,96 kWc · ≈ 82 % de la consommation ») : le nombre de chaque
     morceau est dessiné en gras (Archivo), le texte reste celui de la lecture ; le « · » ne se voit pas (l'écart le remplace). */
@@ -126,7 +130,8 @@ function useServi(calepinageId, enregistreLe, servi = null, attendre = false) {
     // T4-X7-002 — la simulation de la pose a trouvé un ÉCART RÉEL avec la conception (`taux_source: 'autre_installation'` :
     // autre puissance, ou batterie d'un seul côté) : sa part de la consommation ne se lit plus à côté de cette pose. Seul ce
     // signal la tait (`'pose'` = aucun taux de conception, résultat rangé sans clé : comme avant).
-    partDeLaConception: resultat?.autoconsommation?.taux_source !== 'autre_installation',
+    // R77 — idem quand la simulation SERT la part « non calculée » (taux null et motif) : la carte ne dit pas « ≈ N % » à côté.
+    partDeLaConception: resultat?.autoconsommation?.taux_source !== 'autre_installation' && !partNonCalculee(resultat?.autoconsommation),
   }
 }
 
@@ -237,8 +242,22 @@ function cibleDuModule(cible, module, entrees, servi, wattPose) {
     : auModule.panneaux === cible.panneaux
       ? `Ce panneau de ${watt} n’est pas celui de la conception du lead ; le nombre de panneaux reste ${auModule.panneaux}.`
       : `Ce panneau de ${watt} n’est pas celui de la conception du lead : il en faut ${auModule.panneaux} au lieu de ${cible.panneaux}.`
+  // Lot 22 reprise (ACAL1900) — `cible` est la taille des FACTURES (`cible_factures`), plus la conception : après une pose
+  // enregistrée, la conception relancée compte la pose (16) et la cible reste les factures (8). La phrase dit donc ce que
+  // ce nombre EST, avec le mot de la table des sources (« d’après les factures du lead »), jamais « la conception compte ».
   return { ...cible, panneaux: auModule.panneaux, watt: auModule.watt, kwc: auModule.kwcModule,
-    conception: `${ecart} La conception du lead compte ${auModule.conception}${cible.kwc != null ? `, ${formatKwc(cible.kwc)}` : ''}.` }
+    conception: `${ecart} D’après ${libelleApresSourceCible('factures')} : ${auModule.conception}${cible.kwc != null ? `, ${formatKwc(cible.kwc)}` : ''}.` }
+}
+
+/** Lot 22 reprise (critique de 21c61e569) — la cause d'un toit où rien ne tient, telle que l'outil de pose l'a MESURÉE
+    (`apps/web/src/scripts/roofPro11/motifPanVide.ts::causeDuPanVide` / `motifPenteNord`) et écrite dans la note du besoin
+    (`optimizer.ts::syncNeedControl` : « … — Aucun module : <cause>. On pose 0. », cause sans point final) ; `null` quand la
+    note n'en porte aucune (cause « inconnue » : « Aucun module posé — … », ou ancienne note « (toit ou obstacles) »). */
+const CAUSE_TOIT_VIDE = /Aucun module : ([^.]+)/
+const TOIT_VIDE_SANS_CAUSE = 'Aucun panneau ne tient sur ce toit avec les réglages actuels (retraits, obstacles, taille du module)'
+function causeDuToitVide(note) {
+  const trouve = CAUSE_TOIT_VIDE.exec(note ?? '')
+  return trouve ? trouve[1].trim() || null : null
 }
 
 function CombienDePanneaux({ etat, servi, lectureSeule, g, builderApi = null }) {
@@ -252,7 +271,16 @@ function CombienDePanneaux({ etat, servi, lectureSeule, g, builderApi = null }) 
   // T4-X8-012 (une cible) — la cible dite comme la note du constructeur (« N posés / T cible (source) · k de moins que la cible ») :
   // ce qui tient, LA cible et sa source (`cible_factures` n'est servie que pour une cible tirée des factures), l'écart.
   const sourceCible = libelleSourceCible('factures')
-  const ligneTaille = tient == null ? null : [
+  // ACAL1749 (D5) — rien ne tient sur le contour (tracé qui n'est pas sur la carte) : la carte le dit et nomme l'étape où le
+  // corriger, jamais « 0 panneaux · 0,00 kWc » à côté des modules posés comptés en tête.
+  // Lot 22 reprise (critique de 21c61e569) — la carte ne désigne une cause que si l'outil de pose l'a MESURÉE (retrait de
+  // rive, obstacles, seuil solaire, module trop grand, pan au nord : `causeDuToitVide`) ; sinon elle ne l'invente pas —
+  // jamais « vérifiez ce contour » sur un contour juste (toit de 3 × 1,5 m vidé par un retrait de 0,80 m).
+  const cause = tient === 0 ? causeDuToitVide(besoin?.note) : null
+  const ligneTaille = tient == null ? null : tient === 0 ? [
+    cause ? `Aucun panneau ne tient sur ce toit : ${cause}` : TOIT_VIDE_SANS_CAUSE,
+    `${cible.panneaux} cible (${sourceCible})`,
+  ].join(' · ') : [
     compte(tient), cible.kwc != null ? fmtKwc((cible.kwc * tient) / cible.panneaux) : null,
     `${cible.panneaux} cible (${sourceCible})`, `${cible.panneaux - tient} de moins que la cible`,
   ].filter(Boolean).join(' · ')
@@ -318,6 +346,11 @@ function CombienDePanneaux({ etat, servi, lectureSeule, g, builderApi = null }) 
   const figuresMax = max ? figures : (memoire.max ?? parTenue)
   const ligneMax = figuresMax?.panneaux ? [compte(figuresMax.panneaux), figuresMax.kwc, part(figuresMax)]
     .filter(Boolean).join(' · ') : ''
+  // R82 O7 — jamais une carte vide : sans chiffre connu, elle dit POURQUOI (le chiffre n'est pas inventé).
+  const motifMaxSansChiffre = ligneMax ? null
+    : !besoin ? 'Le constructeur du toit ne donne pas encore ce chiffre.'
+      : (besoin.tiennent === 0 || (max && !(figures.panneaux > 0))) ? 'Aucun panneau ne tient sur ce toit avec les réglages actuels.'
+        : 'Ce chiffre se connaît dès que cette carte est choisie.'
   // T4-X9-013 (reste) — sans lead, la phrase de repli ne nomme pas « ce lead ».
   // R6-N4 — un lead qui PORTE une facture ne se voit jamais dire « aucune taille ne se tire des factures » (le serveur nomme
   // d'ordinaire la cause dans `refus` : taille souhaitée, C&I…) : à défaut de cause servie, la phrase dit ce qui est vrai.
@@ -370,7 +403,7 @@ function CombienDePanneaux({ etat, servi, lectureSeule, g, builderApi = null }) 
           {servi.facture.calculAbandonne
             ? 'La conception du lead n’est toujours pas calculée. Modifiez un champ de la fiche du lead (facture, ville…) '
               + 'pour relancer le calcul, puis cliquez sur « Actualiser ».'
-            : 'La conception du lead est en cours de calcul : la taille s’affichera ici dans quelques secondes.'}
+            : 'Calcul en cours — cette page se met à jour toute seule.'}
           {' '}
           <button type="button" className="cal-pan-lien" onClick={servi.facture.actualiser}
             data-testid="cal-panneaux-actualiser-conception">Actualiser</button>
@@ -391,6 +424,7 @@ function CombienDePanneaux({ etat, servi, lectureSeule, g, builderApi = null }) 
         disabled={lectureSeule || !besoin} onClick={() => { aLaMain.current = true; if (!max) g.besoin(BESOIN_MAX) }} data-testid="cal-panneaux-option-max">
         <span className="cal-pan-option-nom">Le plus de panneaux</span>
         {ligneMax && <span className="cal-pan-option-ligne"><Ligne texte={ligneMax} /></span>}
+        {motifMaxSansChiffre && <span className="cal-pan-option-ligne" data-zone="max-sans-chiffre">{motifMaxSansChiffre}</span>}
       </button>
       {!factureChoisie && !max && figures.panneaux > 0 && (
         <p className="cal-pan-note" data-zone="pose-actuelle">
@@ -558,7 +592,12 @@ function PuceResume({ figures, publiee, site = null, aRefaire = false, partDeLaC
   // bande (jamais dans une case de chiffre, qui débordait sous la pile de zoom).
   const phrase = publiee ? null : figures.tailles
   // T4-X2-002 — la simulation enregistrée est périmée : DIT, avec le geste pour la refaire (jamais un silence).
-  const aRefaireTexte = !publiee && aRefaire ? `${SIMULATION_A_REFAIRE} Relancez-la à l’étape Les résultats.` : null
+  // Reprise lot 22 — la VRAIE cause, comme le bandeau de Production : un fichier météo court dit sa période (le serveur y joint déjà
+  // le geste « Relancez la simulation »), sinon le toit ou un réglage, avec le geste pour la refaire.
+  const causeARefaire = phraseSimulationARefaire(resultat)
+  const aRefaireTexte = !publiee && aRefaire
+    ? (causeARefaire === SIMULATION_A_REFAIRE ? `${causeARefaire} Relancez-la à l’étape Les résultats.` : causeARefaire)
+    : null
   // ACAL1914 — la simulation est faite mais incomplète : sa production servie est DITE à côté de l'estimation, nommée borne haute.
   const incompleteTexte = !publiee && incomplete
     ? `La simulation dit ${kwh(incomplete.p50)} (résultat incomplet : borne haute)${incomplete.nonRaccordes > 0

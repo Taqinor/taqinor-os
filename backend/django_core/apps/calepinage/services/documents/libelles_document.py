@@ -34,7 +34,7 @@ from __future__ import annotations
 __all__ = [
     'LANGUES_SERVIES', 'LANGUE_DE_REPLI', 'LIBELLES', 'LibelleInconnu',
     'libelle', 'langue_servie', 'resolution_langue', 'langue_du_document',
-    'libelles_de_garde',
+    'libelles_de_garde', 'non_calcule',
 ]
 
 #: Les langues RÉELLEMENT servies par les documents du module.
@@ -174,6 +174,11 @@ LIBELLES = {
                        'en': 'Demand coverage'},
     'syn_autoconso': {'fr': 'Autoconsommation', 'en': 'Self-consumption'},
     'syn_non_calculee': {'fr': 'non calculée', 'en': 'not calculated'},
+    # Les trois autres accords de « non calculé » : un libellé masculin ou
+    # pluriel ne s'écrit pas « non calculée » (voir ``non_calcule``).
+    'syn_non_calcule': {'fr': 'non calculé', 'en': 'not calculated'},
+    'syn_non_calcules': {'fr': 'non calculés', 'en': 'not calculated'},
+    'syn_non_calculees': {'fr': 'non calculées', 'en': 'not calculated'},
     'syn_debit': {'fr': 'Débit au point de fonctionnement',
                   'en': 'Flow at the operating point'},
     'syn_hmt': {'fr': 'Hauteur manométrique totale (HMT)',
@@ -200,6 +205,17 @@ LIBELLES = {
                         'en': 'no string calculated'},
     'syn_sans_pompage': {'fr': 'aucun dimensionnement de pompage enregistré',
                          'en': 'no pumping sizing recorded'},
+    # R58 obs. 6 — pourquoi un P75 / P90 / P95 n'est pas calculé, dit AU LECTEUR
+    # du rapport (le motif servi est une consigne d'installateur : il reste à l'atelier).
+    'syn_quantile_sans_incertitude': {
+        'fr': "l'incertitude de cette étude n'est pas renseignée",
+        'en': 'the uncertainty of this study is not documented'},
+    'syn_quantile_sans_p50': {
+        'fr': "la production P50 de cette étude n'est pas calculée",
+        'en': 'the P50 yield of this study is not calculated'},
+    'syn_quantile_p50_nul': {
+        'fr': 'la production P50 de cette étude est nulle',
+        'en': 'the P50 yield of this study is zero'},
 
     # ── ACAL756 — section « Production » du rapport d'étude ────────────────
     'prod_non_publie': {'fr': 'non publié', 'en': 'not published'},
@@ -267,11 +283,10 @@ LIBELLES = {
               '(kWh/an)',
         'en': 'Yield used by quote %s, already given to the client '
               '(kWh/year)'},
+    # Lot 22 (réponse n° 1, 06/12) — le même mot que l'écran Résultats.
     'prod_simulee': {
-        'fr': 'Production simulée de la pose, le chiffre le plus réaliste '
-              '(kWh/an)',
-        'en': 'Simulated yield of the layout, the most realistic figure '
-              '(kWh/year)'},
+        'fr': 'Production la première année (kWh/an)',
+        'en': 'First-year production (kWh/year)'},
     'prod_ecart_devis': {'fr': 'Écart simulation / devis',
                          'en': 'Simulation / quote difference'},
 }
@@ -296,6 +311,14 @@ for _numero, _long_fr, _long_en, _court_fr, _court_en in (
 # Libellés des sections Autoconsommation et Consommation (ACAL757, ACAL832).
 for _code, _fr, _en in (
         ('gen_mois', 'Mois', 'Month'),
+        # Lot 22 (R62) — un fichier météo de moins de douze mois.
+        ('gen_note_periode',
+         'Calculé sur la seule période couverte par le fichier météo : %s '
+         '(%d mois) — ces chiffres ne valent pas une année.',
+         'Computed over the period covered by the weather file only: %s '
+         '(%d months) — these figures are not annual.'),
+        ('cons_periode', 'Consommation sur la période couverte (kWh)',
+         'Consumption over the covered period (kWh)'),
         ('gen_valeur', 'Valeur', 'Value'),
         ('gen_source', 'Source', 'Source'),
         ('gen_energie', 'Énergie', 'Energy'),
@@ -391,7 +414,7 @@ for _code, _fr, _en in (
          'Operating point: TDH (m)'),
         ('pmp_variateur', 'Variateur', 'Drive'),
         ('pmp_variateur_insuffisant', 'Variateur insuffisant',
-         'Drive undersized'),
+         'Insufficient drive'),
         ('pmp_oui', 'oui', 'yes'),
         ('pmp_non', 'non', 'no'),
         ('pmp_volumes_absents', 'Volumes mensuels : non calculés.',
@@ -400,6 +423,21 @@ for _code, _fr, _en in (
         ('pmp_couverture', 'Couverture du besoin (%)', 'Demand coverage (%)'),
         ('pmp_source_irradiation', "Source d'irradiation : %s.",
          'Irradiation source: %s.'),
+        # Lot 22 (reprise restes) — la source d'irradiation EN MOTS, jamais le
+        # code servi (``pvgis_live``, ``pvgis_ville:<ville>``,
+        # ``pvgis_ville_proche:<ville>~<n>km``) ; mêmes mots que l'écran
+        # (PompagePanel.jsx::sourceIrradiation).
+        ('pmp_src_pvgis', 'PVGIS', 'PVGIS'),
+        ('pmp_src_pvgis_live', 'PVGIS, calculée au point du site',
+         'PVGIS, computed at the site location'),
+        ('pmp_src_pvgis_ville', 'PVGIS, table de la ville du site',
+         "PVGIS, table for the site's town"),
+        ('pmp_src_pvgis_ville_proche_km',
+         'PVGIS, ville de référence la plus proche (à %s km)',
+         'PVGIS, nearest reference town (%s km away)'),
+        ('pmp_src_pvgis_ville_proche',
+         'PVGIS, ville de référence la plus proche',
+         'PVGIS, nearest reference town'),
         ('pmp_autonomie', 'Autonomie (jours)', 'Autonomy (days)'),
         ('pmp_dimensionnement', 'Dimensionnement du %s.', 'Sizing of %s.')):
     LIBELLES[_code] = {'fr': _fr, 'en': _en}
@@ -491,6 +529,68 @@ for _code, _fr, _en in (
          'This study: difference of %s %% vs PVcalc, %s.')):
     LIBELLES[_code] = {'fr': _fr, 'en': _en}
 
+# ACAL380 — l'annexe « hypothèses, sources et omissions » : ses titres, ses
+# en-têtes et ses libellés fixes suivent la langue du rapport (le français
+# est IDENTIQUE à ce qui s'imprimait avant).
+for _code, _fr, _en in (
+        ('hyp_employees', 'Hypothèses employées', 'Assumptions used'),
+        ('hyp_coefficients_norme', 'Coefficients de la norme électrique',
+         'Electrical standard coefficients'),
+        ('hyp_non_calcule', 'Non calculé', 'Not calculated'),
+        ('hyp_grandeur', 'Grandeur', 'Quantity'),
+        ('hyp_unite', 'Unité', 'Unit'),
+        ('hyp_date_saisie', 'Date de saisie', 'Entry date'),
+        ('hyp_motif', 'Motif', 'Reason'),
+        ('hyp_coefficient', 'Coefficient', 'Coefficient'),
+        ('hyp_reference', 'Référence', 'Reference'),
+        ('hyp_aucune', 'aucune', 'none'),
+        ('hyp_une_donnee', 'une donnée', 'a data item'),
+        ('hyp_source_non_renseignee', 'source non renseignée',
+         'source not provided'),
+        ('hyp_source_societe', 'saisi par la société',
+         'entered by the company'),
+        ('hyp_source_noyau', 'jeu du moteur (calcul électrique)',
+         'engine default set (electrical calculation)'),
+        ('hyp_sans_norme',
+         "aucune norme électrique applicable : aucun coefficient de section "
+         "ni de chute n'a été employé",
+         'no applicable electrical standard: no section or voltage-drop '
+         'coefficient was used'),
+        ('hyp_coefficient_inconnu', 'Coefficient de la norme',
+         'Standard coefficient'),
+        ('hyp_coef_chute_dc_cible_pct', 'Chute de tension DC visée (%)',
+         'Target DC voltage drop (%)'),
+        ('hyp_coef_chute_dc_max_pct', 'Chute de tension DC maximale (%)',
+         'Maximum DC voltage drop (%)'),
+        ('hyp_coef_chute_ac_cible_pct', 'Chute de tension AC visée (%)',
+         'Target AC voltage drop (%)'),
+        ('hyp_coef_chute_ac_max_pct', 'Chute de tension AC maximale (%)',
+         'Maximum AC voltage drop (%)'),
+        ('hyp_coef_coeff_isc_dimensionnement',
+         'Coefficient de courant de court-circuit pour dimensionner les '
+         'câbles DC',
+         'Short-circuit current coefficient for sizing the DC cables'),
+        ('hyp_coef_section_min_dc_mm2', 'Section minimale des câbles DC (mm²)',
+         'Minimum DC cable cross-section (mm²)'),
+        ('photos_sans_photo',
+         'Aucune photo du site déposée pour ce calepinage.',
+         'No site photo uploaded for this layout.'),
+        ('photos_image_indisponible', 'Image indisponible.',
+         'Image unavailable.'),
+        ('photos_defaut', 'photo', 'photo'),
+        ('hyp_src_pvgis', 'PVGIS', 'PVGIS'),
+        ('hyp_src_fichier', 'fichier météo déposé', 'uploaded weather file'),
+        ('hyp_src_fiche', 'fiche produit', 'product datasheet'),
+        ('hyp_src_mesure', 'mesure', 'measurement'),
+        ('hyp_src_hypothese', 'hypothèse société', 'company assumption'),
+        ('hyp_src_saisie', 'saisie société', 'company input'),
+        ('hyp_src_trace', 'tracé', 'drawn layout'),
+        ('hyp_src_texte', 'page publiée', 'published page'),
+        ('hyp_src_societe', 'réglage société', 'company setting'),
+        ('hyp_src_document', 'document du calepinage', 'layout document'),
+        ('hyp_src_materiel', 'matériel du calepinage', 'layout equipment')):
+    LIBELLES[_code] = {'fr': _fr, 'en': _en}
+
 
 class LibelleInconnu(KeyError):
     """Un code sans libellé : un défaut de CODE, jamais un blanc imprimé."""
@@ -511,6 +611,32 @@ def libelle(code, langue='fr'):
             "services/documents/libelles_document.py (fr ET en)." % code
         ) from None
     return entree[langue_servie(langue)]
+
+
+#: Le genre et le nombre des libellés dont une valeur peut s'imprimer « non
+#: calculé » : ``m`` masculin, ``mp`` masculin pluriel, ``fp`` féminin pluriel.
+#: Un libellé absent d'ici est féminin singulier (« non calculée »).
+_ACCORD_NON_CALCULE = {
+    'syn_modules': 'mp', 'syn_onduleurs': 'mp', 'syn_specifique': 'm',
+    'syn_pr': 'm', 'syn_pertes': 'fp', 'syn_controles': 'mp',
+    'syn_ecart': 'm', 'syn_debit': 'm', 'syn_volume_jour': 'm',
+    'syn_volume': 'm', 'syn_volume_jour_plat': 'm',
+    'auto_taux_autoconsommation': 'm', 'auto_taux_couverture': 'm',
+    'auto_taux_autonomie': 'm', 'auto_surplus': 'm', 'auto_import': 'm',
+    'auto_export': 'm', 'auto_mois_import': 'm', 'auto_mois_export': 'm',
+    'auto_plafond_kw': 'm', 'auto_heures_ecretees': 'fp',
+    'auto_groupe': 'm', 'auto_packs': 'mp', 'auto_cycles': 'mp',
+    'auto_pertes': 'fp',
+}
+_FORME_NON_CALCULE = {'m': 'syn_non_calcule', 'mp': 'syn_non_calcules',
+                      'fp': 'syn_non_calculees'}
+
+
+def non_calcule(code=None, langue='fr'):
+    """« non calculé » accordé avec le libellé ``code`` de la ligne ou de la
+    colonne où la valeur manque ; sans ``code``, le féminin singulier."""
+    return libelle(_FORME_NON_CALCULE.get(_ACCORD_NON_CALCULE.get(code),
+                                          'syn_non_calculee'), langue)
 
 
 def _mention_de_repli(resolution):

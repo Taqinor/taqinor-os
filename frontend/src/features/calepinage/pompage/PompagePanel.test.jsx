@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, cleanup, fireEvent } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { exempleContrat } from '../../../test/fixtures/contractSamples'
+import { formatNumber as formatNumberBrut } from '../../../lib/format'
 
 /* ============================================================================
    CAL159 — L'ÉCRAN POMPAGE NE CALCULE RIEN, IL REND CE QUE LE SERVEUR SERT.
@@ -21,6 +22,8 @@ import { exempleContrat } from '../../../test/fixtures/contractSamples'
      * la saisie n'est jamais snappée : `noValidate` + `step="any"`.
    ========================================================================== */
 
+// L'écran écrit ses espaces insécables ; jest-dom compare le texte avec des espaces simples.
+const formatNumber = (n) => formatNumberBrut(n).replace(/\s/g, ' ')
 const RESULTAT = exempleContrat('calepinage', 'calepinage_pompage')
 const RESULTAT_VIDE = exempleContrat('calepinage', 'calepinage_pompage',
   'exemple_vide')
@@ -91,17 +94,41 @@ describe('CAL159 — le rendu d’un dimensionnement SERVI', () => {
     calculer()
 
     expect(await screen.findByTestId('cal-pompage-hmt'))
-      .toHaveTextContent(String(RESULTAT.hmt.hmt_m))
-    expect(screen.getByTestId('cal-pompage-hmt'))
-      .toHaveTextContent(RESULTAT.hmt.source)
+      .toHaveTextContent(formatNumber(RESULTAT.hmt.hmt_m))
+    // Restes-b 4 — la source se dit en mots, jamais par son code (« calculee »).
+    expect(screen.getByTestId('cal-pompage-hmt')).toHaveTextContent('HMT — calculée')
     expect(screen.getByTestId('cal-pompage-pompe'))
       .toHaveTextContent(RESULTAT.pompe.nom)
     expect(screen.getByTestId('cal-pompage-variateur'))
       .toHaveTextContent(RESULTAT.variateur.nom)
     expect(screen.getByTestId('cal-pompage-autonomie'))
-      .toHaveTextContent(String(RESULTAT.besoin.autonomie_jours))
+      .toHaveTextContent(formatNumber(RESULTAT.besoin.autonomie_jours))
     expect(screen.getByTestId('cal-pompage-irradiation'))
-      .toHaveTextContent(RESULTAT.volumes.source_irradiation)
+      .toHaveTextContent('PVGIS, calculée au point du site')
+  })
+
+  it('Restes-b 4 : la source de la HMT et celle de l’irradiation sont dites en mots, jamais par leur code', async () => {
+    const cas = [
+      [{ hmt: { ...RESULTAT.hmt, source: 'saisie' }, volumes: { ...RESULTAT.volumes, source_irradiation: 'pvgis_ville_proche:agadir~45km' } },
+        'HMT — saisie', 'PVGIS, ville de référence la plus proche (à 45 km)'],
+      [{ hmt: { ...RESULTAT.hmt, source: 'mesuree' }, volumes: { ...RESULTAT.volumes, source_irradiation: 'pvgis_ville:casablanca' } },
+        'HMT — mesurée sur site', 'PVGIS, table de la ville du site'],
+      [{ hmt: { ...RESULTAT.hmt, source: 'code_inconnu' }, volumes: { ...RESULTAT.volumes, source_irradiation: 'repli' } },
+        'HMT — —', 'repli : calcul plat (débit × heures de pompage)'],
+    ]
+    for (const [surcharge, hmt, irradiation] of cas) {
+      pompage.mockResolvedValue({ data: { ...RESULTAT, ...surcharge } })
+      rendre()
+      calculer()
+      const carteHmt = await screen.findByTestId('cal-pompage-hmt')
+      expect(carteHmt).toHaveTextContent(hmt)
+      expect(screen.getByTestId('cal-pompage-irradiation')).toHaveTextContent(irradiation)
+      for (const brut of ['calculee', 'mesuree', 'code_inconnu', 'pvgis_live', 'pvgis_ville', '~45km']) {
+        expect(carteHmt).not.toHaveTextContent(brut)
+        expect(screen.getByTestId('cal-pompage-irradiation')).not.toHaveTextContent(brut)
+      }
+      cleanup()
+    }
   })
 
   it('trace la courbe SERVIE et le point de fonctionnement SERVI', async () => {
@@ -127,8 +154,8 @@ describe('CAL159 — le rendu d’un dimensionnement SERVI', () => {
     expect(table).toBeInTheDocument()
     for (let i = 0; i < 12; i += 1) {
       const ligne = screen.getByTestId(`cal-pompage-mois-${i}`)
-      expect(ligne).toHaveTextContent(String(RESULTAT.volumes.m3_mois_plat[i]))
-      expect(ligne).toHaveTextContent(String(RESULTAT.volumes.m3_mois_pvgis[i]))
+      expect(ligne).toHaveTextContent(formatNumber(RESULTAT.volumes.m3_mois_plat[i]))
+      expect(ligne).toHaveTextContent(formatNumber(RESULTAT.volumes.m3_mois_pvgis[i]))
     }
   })
 })
@@ -223,7 +250,7 @@ describe('ACAL807 — le niveau d’eau, le réservoir jour par jour, les alerte
     expect(carte).toHaveTextContent(`Jours où l'eau manque : ${bilan.jours_manque} sur 365`)
     expect(carte).toHaveTextContent(
       `Jours où le réservoir est plein (la pompe s'arrête) : ${bilan.jours_plein}`)
-    expect(carte).toHaveTextContent(`Besoin couvert : ${bilan.besoin_couvert_pct} %`)
+    expect(carte).toHaveTextContent(`Besoin couvert : ${formatNumber(bilan.besoin_couvert_pct)} %`)
     expect(carte).toHaveTextContent(bilan.mention)
     expect(carte.querySelectorAll('[data-mois-manque]')).toHaveLength(12)
     expect(screen.queryByTestId('cal-pompage-bilan-motif')).toBeNull()
@@ -292,7 +319,23 @@ describe('ACAL811 — le verdict des modules en série contre la fenêtre du var
     expect(ligne).toHaveTextContent(`${CHAINES.serie} modules en série : Voc à froid ${CHAINES.voc_froid_v} V`)
     expect(ligne).toHaveTextContent(
       `le variateur accepte ${CHAINES.fenetre.longueur_min} à ${CHAINES.fenetre.longueur_max} modules`)
-    expect(ligne).toHaveTextContent(CHAINES.temperatures.source)
+    // R70 — la source en mots (jamais le code « tmy_noct »), et les nombres à la française.
+    expect(ligne).toHaveTextContent('source : année type (TMY) et NOCT de la fiche')
+    expect(ligne).not.toHaveTextContent(CHAINES.temperatures.source)
+  })
+
+  it('R70 — « source : tmy » et « 4.18 °C » s’écrivent en clair : « année type (TMY) » et « 4,18 °C »', async () => {
+    pompage.mockResolvedValue({ data: avecChaines({
+      voc_froid_v: 627.5, temperatures: { froid_c: 4.18, chaud_c: 68.5, source: 'tmy', mention: null },
+    }) })
+    rendre()
+    calculer()
+    const ligne = await screen.findByTestId('cal-pompage-chaines')
+    expect(ligne).toHaveTextContent('Températures du site : 4,18 °C à froid, 68,5 °C à chaud')
+    expect(ligne).toHaveTextContent('source : année type (TMY)')
+    expect(ligne).toHaveTextContent('Voc à froid 627,5 V')
+    expect(ligne).not.toHaveTextContent(/source : tmy/)
+    expect(ligne).not.toHaveTextContent('4.18')
   })
 
   it('21 modules : « Hors fenêtre » en rouge, en mots simples, avec la longueur maximale', async () => {
@@ -401,6 +444,34 @@ describe('ACAL815 — « Pompage direct » contre « Avec le réservoir »', () 
     expect(direct).toHaveTextContent('Heures par jour où l’on tire l’eau')
     expect(direct).not.toHaveTextContent('Débit de conception')
     expect(screen.getByLabelText(/Heures par jour où l’on tire l’eau/)).toHaveAttribute('step', 'any')
+  })
+
+  it('R70 — sans heures de demande ni réservoir, chaque carte ne dit que son propre motif', async () => {
+    const comparaison = { direct: null, avec_reservoir: null,
+      motif: 'fenêtre de demande non saisie ; aucun réservoir déclaré' }
+    pompage.mockResolvedValue({ data: { ...RESULTAT, comparaison_reservoir: comparaison } })
+    rendre()
+    calculer()
+    const bloc = await screen.findByTestId('cal-pompage-comparaison')
+    const direct = bloc.querySelector('[data-option="direct"]')
+    const avec = bloc.querySelector('[data-option="avec_reservoir"]')
+    expect(direct).toHaveTextContent('Non calculé : fenêtre de demande non saisie')
+    expect(direct).not.toHaveTextContent('réservoir déclaré')
+    expect(direct).toHaveTextContent('Heures par jour où l’on tire l’eau')
+    expect(avec).toHaveTextContent('Non calculé : aucun réservoir déclaré')
+    expect(avec).not.toHaveTextContent('fenêtre de demande')
+    expect(avec).not.toHaveTextContent('Heures par jour où l’on tire l’eau')
+  })
+
+  it('R70 — un motif sans carte désignée (« besoin non saisi ») reste sur les deux cartes', async () => {
+    pompage.mockResolvedValue({ data: { ...RESULTAT,
+      comparaison_reservoir: { direct: null, avec_reservoir: null, motif: 'besoin non saisi' } } })
+    rendre()
+    calculer()
+    const bloc = await screen.findByTestId('cal-pompage-comparaison')
+    for (const carte of bloc.querySelectorAll('[data-option]')) {
+      expect(carte).toHaveTextContent('Non calculé : besoin non saisi')
+    }
   })
 })
 

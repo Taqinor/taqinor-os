@@ -55,6 +55,10 @@ arrive par la chaîne, CALX155).
 """
 from __future__ import annotations
 
+import contextlib
+import contextvars
+import re
+
 from apps.calepinage.services import etapes as _etapes
 from apps.calepinage.services.thermique import (
     MODELE_FAIMAN, MODELE_NOCT, TEMPERATURE_STC_C, perte_thermique,
@@ -84,10 +88,283 @@ POSE_CHASSIS = 'chassis'
 #: seulement des NOMS de lignes. Une ligne à son propre nom prime toujours.
 CORRESPONDANCE_POSE = {POSE_CHASSIS: 'pose_libre', POSE_INTEGRE: 'dos_isole'}
 
-#: La mention d'une ligne prise par correspondance (dite à l'écran et au rapport).
-MENTION_CORRESPONDANCE = (
-    'par défaut — à confirmer : pose « {pose} » lue sur le document, ligne '
-    '« {ligne} » de la table société (D-ACAL-84).')
+#: R69 — les surfaces de pose (``layout.poseSurfaces[].kind``) dont les
+#: modules sont RELEVÉS sur une structure, air tout autour : un champ au sol
+#: et une ombrière sont des châssis (le domaine les déclare non affleurants,
+#: ``apps/ventes/domain/geometrie.py::pans_du_document``). Une façade n'y est
+#: pas : sa pose n'est pas devinée.
+SURFACES_SUR_CHASSIS = ('sol', 'ombriere')
+
+#: Le champ manquant d'une omission « ni Uc ni NOCT » : rien ne dit
+#: l'échange thermique de la pose (ni la table société, ni la fiche).
+CHAMP_COEFFICIENTS_POSE = (f'{CLE_REGLAGE} (réglages simulation) ou '
+                           'fiche_module.uc_w_m2k ou fiche_module.noct_c')
+
+#: R69 — le champ qui a donné la pose d'une surface de pose (``entree.
+#: champ_type_pose``). Un calcul d'avant R69 ne l'écrivait jamais.
+CHAMP_SURFACE = 'poseSurfaces[].kind'
+
+#: Lot 22 (reprise chaleur, point 2) — LA table des libellés de la ligne de
+#: la table société, lue par correspondance ou écartée. Le résultat RANGE un
+#: code (``entree.ligne_table`` : ``{code, pose, genre, ligne}``, des clés) ;
+#: la phrase est dite par :func:`_dire_la_ligne_table` au calcul ET au moment
+#: de servir (:func:`dire_les_mentions_de_chaleur`) : un mot changé ici
+#: atteint aussi les résultats déjà rangés.
+LIBELLES_LIGNE_TABLE = {
+    'correspondance': (
+        'par défaut — à confirmer : pose « {pose} » lue sur le document, '
+        'ligne « {ligne} » de la table société.'),
+    'ligne_absente': (
+        'aucune ligne « {pose} » dans la table société des coefficients par '
+        'type de pose.'),
+    'ligne_sans_source': (
+        'la ligne « {ligne} » de la table société est écartée : elle ne '
+        'porte pas sa source.'),
+    'ligne_sans_uc': (
+        'la ligne « {ligne} » de la table société ne porte pas de Uc '
+        'exploitable.'),
+}
+
+#: Lot 22 (reprise R69) — les MOTS d'une pose ou d'une ligne de la table,
+#: là où ils sont lus (mention, écart, motif) ; les clés internes ne changent
+#: pas. Les lignes portent les noms de l'écran des réglages
+#: (``reglages/tablesReglages.js``). Lot 22 (reprise chaleur 3, point D) :
+#: plus les mots que le constructeur de toit montre déjà pour une orientation
+#: ou un type de toit (``BuilderToit.jsx``, ``RoofViewer.jsx::ROOF_TYPE_LABEL``).
+#: Une clé hors de cette table n'est JAMAIS dite : la phrase devient générique.
+MOTS_POSE = {
+    'sol': 'champ au sol', 'ombriere': 'ombrière', 'facade': 'façade',
+    POSE_CHASSIS: 'châssis', POSE_INTEGRE: 'intégré',
+    'pose_libre': 'Pose libre', 'dos_isole': 'Dos isolé',
+    'south': 'Plein sud', 'eastwest': 'Est-Ouest',
+    'flat': 'Toit plat', 'pitched': 'Toit en pente / tuiles',
+}
+
+#: Les deux lignes nommées par l'écran des réglages : la seule ligne qu'un
+#: ancien texte (``main``) nommait à coup sûr — ailleurs il nommait la POSE.
+LIGNES_REGLAGES = ('pose_libre', 'dos_isole')
+
+#: Lot 22 (reprise chaleur 3, point D) — les phrases d'une pose ou d'une
+#: ligne qui n'a pas de mot à l'écran (clé inconnue, « None ») : génériques.
+LIBELLES_LIGNE_TABLE_GENERIQUES = {
+    'correspondance': (
+        'par défaut — à confirmer : la pose lue sur le document est reliée '
+        'à une ligne de la table société.'),
+    'ligne_absente': (
+        'aucune ligne de la table société des coefficients par type de pose '
+        'ne correspond à la pose de ce toit.'),
+    'ligne_sans_source': (
+        'la ligne de la table société retenue pour cette pose est écartée : '
+        'elle ne porte pas sa source.'),
+    'ligne_sans_uc': (
+        'la ligne de la table société retenue pour cette pose ne porte pas '
+        'de Uc exploitable.'),
+}
+
+_MOTS_DITS = frozenset(MOTS_POSE.values())
+
+
+def _mot_lu(valeur):
+    """Le mot de l'écran d'une pose ou d'une ligne (:data:`MOTS_POSE`) ; un
+    mot déjà dit (ou « X sur Y » de mots dits) revient tel quel ; ``None``
+    pour tout le reste — jamais la clé, jamais « None »."""
+    if not isinstance(valeur, str) or not valeur.strip():
+        return None
+    valeur = valeur.strip()
+    if valeur in _MOTS_DITS:
+        return valeur
+    parties = valeur.split(' sur ')
+    if len(parties) > 1 and all(p in _MOTS_DITS for p in parties):
+        return valeur
+    return MOTS_POSE.get(_normaliser(valeur))
+
+
+def _dire_la_ligne_table(code):
+    """La phrase d'un code ``ligne_table`` (:data:`LIBELLES_LIGNE_TABLE`),
+    générique (:data:`LIBELLES_LIGNE_TABLE_GENERIQUES`) quand un mot manque,
+    ``''`` sans code ou pour un code inconnu (rien d'inventé)."""
+    if not isinstance(code, dict):
+        return ''
+    nom = code.get('code')
+    modele = LIBELLES_LIGNE_TABLE.get(nom)
+    if modele is None:
+        return ''
+    pose, genre = code.get('pose'), code.get('genre')
+    if nom == 'correspondance':
+        mots = ([_mot_lu(pose), _mot_lu(genre)]
+                if pose in SURFACES_SUR_CHASSIS else [_mot_lu(genre)])
+        pose_dite = None if None in mots else ' sur '.join(mots)
+        besoins = (pose_dite, _mot_lu(code.get('ligne')))
+    elif nom == 'ligne_absente':
+        pose_dite = _mot_lu(pose)
+        besoins = (pose_dite,)
+    else:
+        pose_dite = None
+        besoins = (_mot_lu(code.get('ligne')),)
+    if None in besoins:
+        return LIBELLES_LIGNE_TABLE_GENERIQUES[nom]
+    return modele.format(pose=pose_dite or '',
+                         ligne=_mot_lu(code.get('ligne')) or '')
+
+
+def _joindre(mention, ecart):
+    """La mention de provenance suivie de la phrase de la table : après une
+    phrase, celle de la table commence la suivante (majuscule)."""
+    if not ecart:
+        return mention
+    if not mention:
+        return ecart
+    return f'{mention} {ecart[:1].upper()}{ecart[1:]}'
+
+
+#: Lot 22 (reprise chaleur, point 2) — l'ANCIENNE forme rangée par le code
+#: de ``main`` avant le code ``ligne_table`` : un numéro de décision entre
+#: parenthèses (« (D-ACAL-84) »), une clé entre guillemets (« pose_libre »,
+#: « chassis », « facade », « south », « None »), et l'écart collé en
+#: minuscule après la phrase de provenance (« … pose. aucune ligne … »).
+#: Point D : seules LES phrases de la table sont relues — un nom de pan entre
+#: guillemets (« sol », « Zone 1 ») n'est jamais touché.
+_DECISION_ANCIENNE = re.compile(r'\s*\(D-[A-Z]+-\d+\)')
+_PHRASE_CORRESPONDANCE = re.compile(
+    r'pose « (?P<pose>[^«»]+?) » lue sur le document, ligne « '
+    r'(?P<ligne>[^«»]+?) » de la table société\.')
+_PHRASE_ABSENTE = re.compile(
+    r'(?P<a>[Aa])ucune ligne « (?P<pose>[^«»]+?) » dans la table société des '
+    r'coefficients par type de pose\.')
+_PHRASE_ECARTEE = re.compile(
+    r'(?P<l>[Ll])a ligne « (?P<ligne>[^«»]+?) » de la table société '
+    r'(?P<suite>est écartée : elle ne porte pas sa source\.|ne porte pas de '
+    r'Uc exploitable\.)')
+_ECART_EN_MINUSCULE = re.compile(r'(\.\s+)(aucune ligne|la ligne)\b')
+
+
+def _premiere(lettre, phrase):
+    """``phrase`` avec la casse de sa première lettre d'origine."""
+    return (phrase[:1].upper() if lettre.isupper() else phrase[:1]) + phrase[1:]
+
+
+def _redire_correspondance(m):
+    poses = [_mot_lu(p) for p in m.group('pose').split(' sur ')]
+    ligne = _mot_lu(m.group('ligne'))
+    if None in poses or ligne is None:
+        return LIBELLES_LIGNE_TABLE_GENERIQUES['correspondance'].split(' : ', 1)[1]
+    return LIBELLES_LIGNE_TABLE['correspondance'].split(' : ', 1)[1].format(
+        pose=' sur '.join(poses), ligne=ligne)
+
+
+def _redire_absente(m):
+    mot = _mot_lu(m.group('pose'))
+    phrase = (LIBELLES_LIGNE_TABLE_GENERIQUES['ligne_absente'] if mot is None
+              else LIBELLES_LIGNE_TABLE['ligne_absente'].format(pose=mot))
+    return _premiere(m.group('a'), phrase)
+
+
+def _redire_ecartee(m):
+    code = ('ligne_sans_source' if m.group('suite').startswith('est')
+            else 'ligne_sans_uc')
+    brut = m.group('ligne').strip()
+    # ``main`` y écrivait la POSE lue, pas toujours la ligne écartée : seule
+    # une ligne de l'écran des réglages (ou un mot déjà dit) est redite.
+    mot = (MOTS_POSE[brut] if brut in LIGNES_REGLAGES
+           else brut if brut in _MOTS_DITS else None)
+    phrase = (LIBELLES_LIGNE_TABLE_GENERIQUES[code] if mot is None
+              else LIBELLES_LIGNE_TABLE[code].format(ligne=mot))
+    return _premiere(m.group('l'), phrase)
+
+
+def _en_clair(texte):
+    """Un texte de chaleur RANGÉ, dit en clair : ni numéro de décision, ni
+    clé de pose (dite par :data:`MOTS_POSE`, phrase générique pour une clé
+    inconnue), l'écart en tête de sa phrase. Un texte déjà en clair (calcul
+    d'aujourd'hui) revient inchangé."""
+    if not isinstance(texte, str) or not texte:
+        return texte
+    texte = _DECISION_ANCIENNE.sub('', texte)
+    texte = _PHRASE_CORRESPONDANCE.sub(_redire_correspondance, texte)
+    texte = _PHRASE_ABSENTE.sub(_redire_absente, texte)
+    texte = _PHRASE_ECARTEE.sub(_redire_ecartee, texte)
+    return _ECART_EN_MINUSCULE.sub(
+        lambda m: f'{m.group(1)}{m.group(2)[:1].upper()}{m.group(2)[1:]}',
+        texte)
+
+
+def _mention_dite(entree):
+    """LA mention servie de l'étape « thermique » : dite depuis le code rangé
+    (provenance + ``ligne_table``) ; un résultat rangé avant ce code n'a que
+    sa phrase, servie :func:`_en_clair`."""
+    if not isinstance(entree, dict):
+        return ''
+    if 'ligne_table' in entree:
+        return _joindre(MENTIONS.get(entree.get('provenance'), ''),
+                        _dire_la_ligne_table(entree.get('ligne_table')))
+    return _en_clair(entree.get('mention')) or ''
+
+
+#: Lot 22 (reprise chaleur 3, point E) — vrai hors de
+#: :func:`textes_tels_que_ranges` : la copie servie est dite en clair.
+_DIRE_EN_CLAIR = contextvars.ContextVar('calepinage_chaleur_en_clair',
+                                        default=True)
+
+
+@contextlib.contextmanager
+def textes_tels_que_ranges():
+    """Le temps du bloc, :func:`dire_les_mentions_de_chaleur` ne touche à
+    rien : la lecture servie rend les textes RANGÉS. L'empreinte d'un livrable
+    (``empreinte_livrable``) se calcule ainsi sur le rangé, comme avant la
+    mise en clair — un mot changé ici ne change jamais une empreinte remise."""
+    jeton = _DIRE_EN_CLAIR.set(False)
+    try:
+        yield
+    finally:
+        _DIRE_EN_CLAIR.reset(jeton)
+
+
+def _dire_la_couverture_en_clair(couverture):
+    """``entree.couverture`` (``chaine_pertes._dire_la_couverture``) : sa
+    phrase et le motif de chaque pan omis, dits :func:`_en_clair` (le nom
+    d'un pan entre guillemets n'est jamais touché)."""
+    if not isinstance(couverture, dict):
+        return
+    if isinstance(couverture.get('texte'), str):
+        couverture['texte'] = _en_clair(couverture['texte'])
+    for pan in couverture.get('pans_omis') or ():
+        if isinstance(pan, dict) and isinstance(pan.get('motif'), str):
+            pan['motif'] = _en_clair(pan['motif'])
+
+
+def dire_les_mentions_de_chaleur(blocs):
+    """LA porte des textes de chaleur, au moment de SERVIR (écran, rapport,
+    documents, assistant : tous lisent ``resultat_servi``). Tout dictionnaire
+    de l'étape « thermique » des blocs est dit en clair : la mention de
+    l'étape (:func:`_mention_dite`), son motif d'omission, le ``motif`` d'une
+    ligne à renseigner (``cascade.a_renseigner.lignes[]`` /
+    ``non_localisables[]``, qui portent ``etape``) et la couverture
+    (``entree.couverture.texte`` / ``pans_omis[].motif``), par
+    :func:`_en_clair`. Modifie ``blocs`` en place — l'appelant sert une COPIE
+    du résultat rangé, jamais la base. Sans effet dans
+    :func:`textes_tels_que_ranges`."""
+    if not _DIRE_EN_CLAIR.get():
+        return
+    if isinstance(blocs, list):
+        for element in blocs:
+            dire_les_mentions_de_chaleur(element)
+        return
+    if not isinstance(blocs, dict):
+        return
+    if blocs.get('etape') == 'thermique':
+        entree = blocs.get('entree')
+        if isinstance(entree, dict) and ('mention' in entree
+                                         or 'ligne_table' in entree):
+            entree['mention'] = _mention_dite(entree)
+        if isinstance(entree, dict):
+            _dire_la_couverture_en_clair(entree.get('couverture'))
+        for cle in ('motif_omission', 'motif'):
+            if isinstance(blocs.get(cle), str):
+                blocs[cle] = _en_clair(blocs[cle])
+    for valeur in blocs.values():
+        if isinstance(valeur, (dict, list)):
+            dire_les_mentions_de_chaleur(valeur)
+
 
 PROVENANCE_SOCIETE = 'societe'
 PROVENANCE_FICHE = 'fiche'
@@ -120,7 +397,9 @@ LIBELLE = 'Échauffement des modules'
 __all__ = ['CLE_REGLAGE', 'COLONNE_TEMPERATURE', 'CHAMPS_POSE',
            'POSE_INTEGRE', 'POSE_CHASSIS', 'PROVENANCE_SOCIETE',
            'PROVENANCE_FICHE', 'PROVENANCE_NOCT', 'MENTIONS', 'REFERENCE',
-           'LIBELLE', 'appliquer']
+           'LIBELLE', 'LIBELLES_LIGNE_TABLE', 'appliquer',
+           'dire_les_mentions_de_chaleur', 'textes_tels_que_ranges',
+           'motif_chaleur_non_comptee']
 
 
 def appliquer(serie, contexte):
@@ -132,8 +411,9 @@ def appliquer(serie, contexte):
     fiche = dict(fiche) if isinstance(fiche, dict) else {}
 
     types_lus, type_pose, champ_pose = _poses_du_document(contexte)
-    coefficients, entree_societe, ecart_societe = _coefficients_societe(
+    coefficients, entree_societe, code_table = _coefficients_societe(
         contexte, type_pose, _genre_de_pose(contexte, type_pose))
+    ecart_societe = _dire_la_ligne_table(code_table)
 
     specs = dict(fiche)
     specs.update(coefficients)
@@ -153,9 +433,10 @@ def appliquer(serie, contexte):
             LIBELLE, motif, champ=_champ_manquant(specs))
 
     provenance = _provenance(mesure['modele'], bool(coefficients))
-    mention = MENTIONS[provenance]
-    if ecart_societe:
-        mention = (mention + ' ' if mention else '') + ecart_societe
+    # Après une phrase, l'écart commence la suivante (majuscule). La mention
+    # rangée est la phrase d'aujourd'hui ; le serveur la redit depuis le code
+    # ``ligne_table`` au moment de servir (:func:`_mention_dite`).
+    mention = _joindre(MENTIONS[provenance], ecart_societe)
 
     rendue, sans_temperature = _appliquer_heure_par_heure(
         serie, points, mesure)
@@ -163,6 +444,7 @@ def appliquer(serie, contexte):
         'modele': mesure['modele'],
         'provenance': provenance,
         'mention': mention,
+        'ligne_table': code_table,
         'type_pose': type_pose,
         'champ_type_pose': champ_pose,
         'types_pose_lus': types_lus,
@@ -205,6 +487,12 @@ def _poses_du_document(contexte):
             continue
         type_plan, champ_plan = _pose_du_plan(plan)
         if type_plan is None:
+            # R69 — une surface de pose (sol, ombrière, façade) n'a pas de
+            # zone : ``simulation._plans_du_contexte`` ne lui donne ni type
+            # ni géométrie. Son genre se lit sur le document lui-même.
+            type_plan = _surface_du_plan(contexte, plan)
+            champ_plan = CHAMP_SURFACE if type_plan else ''
+        if type_plan is None:
             continue
         if type_plan not in types:
             types.append(type_plan)
@@ -227,6 +515,29 @@ def _pose_du_plan(plan):
     if isinstance(flush, bool):
         return (POSE_INTEGRE if flush else POSE_CHASSIS), 'plans[].flush'
     return None, ''
+
+
+def _surface_du_plan(contexte, plan):
+    """R69 — le genre (« sol », « ombriere », « facade ») de la surface de
+    pose que ce plan représente, lu dans ``layout.poseSurfaces`` : par son
+    identifiant (``cle_pan``, la clé de ``pans_du_document``), à défaut par
+    son libellé. ``None`` pour un pan de toit ou une surface introuvable."""
+    document = contexte.get('layout')
+    surfaces = (document.get('poseSurfaces')
+                if isinstance(document, dict) else None)
+    if not isinstance(surfaces, list):
+        return None
+    cles = {str(plan.get(champ)) for champ in ('cle_pan', 'pan', 'cle')
+            if plan.get(champ) not in (None, '')}
+    for champ in ('id', 'label'):
+        for surface in surfaces:
+            if (isinstance(surface, dict)
+                    and surface.get(champ) not in (None, '')
+                    and str(surface.get(champ)) in cles):
+                kind = surface.get('kind')
+                return _normaliser(kind) if isinstance(kind, str) \
+                    and kind.strip() else None
+    return None
 
 
 def _normaliser(texte):
@@ -259,11 +570,16 @@ def _genre_de_pose(contexte, type_pose):
                      if isinstance(geometrie, dict) else None)
         if isinstance(flush, bool):
             return POSE_INTEGRE if flush else POSE_CHASSIS
+        if _surface_du_plan(contexte, plan) in SURFACES_SUR_CHASSIS:
+            # R69 — un champ au sol ou une ombrière DU DOCUMENT : modules
+            # relevés sur châssis. Un type « ombriere » simplement nommé
+            # sur un plan, sans surface de pose, n'est pas deviné.
+            return POSE_CHASSIS
     return None
 
 
 def _coefficients_societe(contexte, type_pose, genre=None):
-    """``(coefficients, entree_publiee, ecart)`` lus dans le réglage société.
+    """``(coefficients, entree_publiee, code)`` lus dans le réglage société.
 
     Une entrée de la table qui ne porte pas sa propre ``source`` n'est PAS
     employée : elle est écartée, et l'écart est dit dans la mention (D-CALX 7
@@ -272,14 +588,18 @@ def _coefficients_societe(contexte, type_pose, genre=None):
     ACAL1671 (D-ACAL-84) — sans ligne à son nom, la pose se relie à une ligne de
     la table par :data:`CORRESPONDANCE_POSE` (``genre`` : châssis ou
     affleurant), et la mention dit « par défaut — à confirmer ».
+
+    Lot 22 (reprise chaleur, point 2) — ``code`` est un CODE
+    (``{code, pose, genre, ligne}``, des clés ; ``None`` sans rien à dire),
+    jamais une phrase : :func:`_dire_la_ligne_table` la dit.
     """
     saisie = _etapes.reglage(contexte, CLE_REGLAGE)
     if not saisie or (type_pose is None and genre is None):
-        return {}, None, ''
+        return {}, None, None
     table = saisie.get('valeur')
     if not isinstance(table, dict):
-        return {}, None, ''
-    entree, defaut = None, ''
+        return {}, None, None
+    entree, defaut, ligne_lue = None, None, type_pose
     for cle, valeur in table.items():
         if _normaliser(cle) == type_pose and isinstance(valeur, dict):
             entree = valeur
@@ -289,23 +609,18 @@ def _coefficients_societe(contexte, type_pose, genre=None):
         for cle, valeur in table.items():
             if (_normaliser(cle) == ligne_par_defaut
                     and isinstance(valeur, dict)):
-                entree = valeur
-                defaut = MENTION_CORRESPONDANCE.format(
-                    pose=genre, ligne=ligne_par_defaut)
+                entree, ligne_lue = valeur, cle
+                defaut = {'code': 'correspondance', 'pose': type_pose,
+                          'genre': genre, 'ligne': ligne_par_defaut}
                 break
     if entree is None:
-        return {}, None, (
-            f'aucune ligne « {type_pose or genre} » dans la table société des '
-            'coefficients par type de pose.')
+        return {}, None, {'code': 'ligne_absente',
+                          'pose': type_pose or genre}
     if not (entree.get('source') or '').strip():
-        return {}, None, (
-            f'la ligne « {type_pose} » de la table société est écartée : '
-            'elle ne porte pas sa source.')
+        return {}, None, {'code': 'ligne_sans_source', 'ligne': ligne_lue}
     uc = _nombre(entree.get('uc_w_m2k'))
     if uc is None or uc <= 0:
-        return {}, None, (
-            f'la ligne « {type_pose} » de la table société ne porte pas de '
-            'Uc exploitable.')
+        return {}, None, {'code': 'ligne_sans_uc', 'ligne': ligne_lue}
     coefficients = {'uc_w_m2k': uc, 'uv_w_m3sk': _nombre(entree.get(
         'uv_w_m3sk'))}
     publiee = {
@@ -350,9 +665,102 @@ def _champ_manquant(specs):
         return 'fiche_module.temp_coeff_pmax_pct_c'
     uc = _nombre(specs.get('uc_w_m2k'))
     if (uc is None or uc <= 0) and _nombre(specs.get('noct_c')) is None:
-        return (f'{CLE_REGLAGE} (réglages simulation) ou '
-                'fiche_module.uc_w_m2k ou fiche_module.noct_c')
+        return CHAMP_COEFFICIENTS_POSE
     return 'serie_horaire.gi_w_m2 et serie_horaire.t2m_c'
+
+
+# ── un résultat RANGÉ avant R69 (lot 22, reprise) ──────────────────────
+
+#: Les mots d'une surface de pose sur châssis, tels qu'on les lit.
+SURFACES_DITES = {'sol': 'le champ au sol', 'ombriere': "l'ombrière"}
+SURFACES_DITES_DE = {'sol': 'du champ au sol', 'ombriere': "de l'ombrière"}
+
+#: Le motif de péremption d'un résultat rangé avant R69 : une cause, ou deux.
+DEBUT_MOTIF_CHALEUR = 'Simulation à relancer : '
+CHALEUR_NON_COMPTEE = (
+    "la perte due à la chaleur n'était pas comptée pour {surfaces}")
+CHALEUR_PAR_LA_FICHE = (
+    'la perte due à la chaleur {surfaces} était estimée avec la fiche du '
+    'panneau, sans le réglage « Échauffement selon la pose » de la société')
+
+
+def motif_chaleur_non_comptee(resultat, document):
+    """Lot 22 (reprise R69) — le motif de péremption d'un résultat RANGÉ
+    avant que la chaleur d'un champ au sol ou d'une ombrière soit comptée,
+    ``''`` sinon.
+
+    Avant R69, un pan issu d'une surface de pose ``sol`` / ``ombriere`` ne
+    lisait pas sa pose : sans Uc ni NOCT sur la fiche l'étape s'omettait,
+    avec l'un d'eux elle prenait la fiche ; aujourd'hui la ligne « pose
+    libre » de la table société la sert. L'empreinte n'a pas bougé (le code
+    des étapes n'y entre pas) : sans ce motif le vieux chiffre resterait
+    servi « à jour ».
+
+    Un pan est jugé sur ce que le résultat rangé GARDE, rien d'autre : sa
+    cascade (``ombrage.par_pan[].cascade``) et les réglages FIGÉS au calcul
+    (``simulation.reglages_utilises`` — ceux d'aujourd'hui, puisque
+    l'empreinte n'a pas bougé). Il est d'avant R69 quand le document le
+    décrit comme une surface ``sol`` / ``ombriere``, que la table société
+    figée le sert (sinon le calcul d'aujourd'hui rend le même chiffre), et
+    que son étape « thermique » est OMISE faute de Uc et de NOCT, ou
+    APPLIQUÉE sans avoir lu la pose (``entree.champ_type_pose`` vide : un
+    calcul d'après R69 y écrit :data:`CHAMP_SURFACE`). Un pan de toit n'est
+    jamais touché ; un résultat recalculé avec R69 ne l'est plus.
+    """
+    if not isinstance(resultat, dict) or not isinstance(document, dict):
+        return ''
+    simulation = resultat.get('simulation')
+    figes = (simulation.get('reglages_utilises')
+             if isinstance(simulation, dict) else None)
+    ombrage = resultat.get('ombrage')
+    lignes = ombrage.get('par_pan') if isinstance(ombrage, dict) else None
+    if not isinstance(figes, dict) or not isinstance(lignes, list):
+        return ''
+    contexte = {'layout': document, 'reglages_simulation': figes}
+    omises, par_la_fiche = set(), set()
+    for ligne in lignes:
+        if not isinstance(ligne, dict):
+            continue
+        etape = _thermique_de_la_cascade(ligne.get('cascade'))
+        if etape is None:
+            continue
+        surface = _surface_du_plan(contexte, {'pan': ligne.get('pan')})
+        if surface not in SURFACES_SUR_CHASSIS:
+            continue
+        if not _coefficients_societe(contexte, surface, POSE_CHASSIS)[0]:
+            continue  # la table ne la sert pas : même chiffre aujourd'hui
+        motif = etape.get('motif_omission')
+        if motif:
+            if f'« {CHAMP_COEFFICIENTS_POSE} »' in str(motif):
+                omises.add(surface)
+            continue
+        entree = etape.get('entree')
+        if not (isinstance(entree, dict) and entree.get('champ_type_pose')):
+            par_la_fiche.add(surface)
+    causes = []
+    if omises:
+        causes.append(CHALEUR_NON_COMPTEE.format(
+            surfaces=_surfaces_dites(omises, SURFACES_DITES)))
+    if par_la_fiche:
+        causes.append(CHALEUR_PAR_LA_FICHE.format(
+            surfaces=_surfaces_dites(par_la_fiche, SURFACES_DITES_DE)))
+    if not causes:
+        return ''
+    return DEBUT_MOTIF_CHALEUR + ' ; '.join(causes) + '.'
+
+
+def _thermique_de_la_cascade(cascade):
+    if not isinstance(cascade, dict):
+        return None
+    for etape in cascade.get('etapes') or ():
+        if isinstance(etape, dict) and etape.get('etape') == 'thermique':
+            return etape
+    return None
+
+
+def _surfaces_dites(surfaces, mots):
+    return ' et '.join(mots[cle] for cle in SURFACES_SUR_CHASSIS
+                       if cle in surfaces)
 
 
 # ── la dérate, heure par heure ─────────────────────────────────────────

@@ -411,7 +411,9 @@ class SchemaAtsEtCompteurSrmTest(SimpleTestCase):
     """Fondateur 02/12/2026 (« pour tous les futurs devis ») — le schéma
     électrique d'un devis OUVERT dessine l'ATS au bout du coffret côté réseau
     de l'option avec batterie et nomme « Compteur SRM » ; page client, annexe
-    PDF et fiche ERP ; un devis envoyé avant le 02/12 garde son schéma."""
+    PDF et fiche ERP. D-ACAL-194 (05/12/2026) : coupure retirée — un devis
+    envoyé avant le 02/12 prend l'ATS et le « Compteur SRM » ; seul celui
+    SIGNÉ électroniquement avant le retrait garde son schéma."""
 
     @staticmethod
     def _clefs(doc):
@@ -461,12 +463,27 @@ class SchemaAtsEtCompteurSrmTest(SimpleTestCase):
         self.assertEqual(sans["reseau"]["titre"], "Compteur SRM")
         self.assertNotIn("ATS", es.rendre_schema_electrique_du_devis(devis))
 
-    def test_devis_envoye_le_1er_decembre_garde_son_schema(self):
+    def test_devis_envoye_le_1er_decembre_non_signe_prend_l_ats_et_le_compteur_srm(self):
+        import datetime
+        devis = _devis_deux_options_servables()
+        es.build_electrical_design(devis)
+        devis.statut, devis.signature = "envoye", None
+        devis.date_envoi = datetime.datetime(2026, 12, 1, 18, 0)
+        options = es.schema_electrique_du_devis(devis)["options"]
+        self.assertEqual(self._clefs(options["avec_batterie"])[-1], "ats")
+        self.assertNotIn("ats", self._clefs(options["sans_batterie"]))
+        for doc in options.values():
+            self.assertEqual(doc["reseau"]["titre"], "Compteur SRM")
+        svg = es.rendre_schema_electrique_du_devis(devis)
+        self.assertIn("Compteur SRM", svg)
+        self.assertNotIn("Compteur ONEE", svg)
+
+    def test_devis_envoye_le_1er_decembre_signe_avant_le_retrait_garde_son_schema(self):
         import datetime
         from unittest import mock
         devis = _devis_deux_options_servables()
         es.build_electrical_design(devis)
-        devis.statut = "envoye"
+        devis.statut, devis.signature = "envoye", object()
         devis.date_envoi = datetime.datetime(2026, 12, 1, 18, 0)
         devis.regles_calcul = 14  # envoyé avant le go : reste au 14 (migration 0165)
         options = es.schema_electrique_du_devis(devis)["options"]
@@ -484,8 +501,9 @@ class SchemaAtsEtCompteurSrmTest(SimpleTestCase):
 
 class AnnexeSchemaEnBlocsTest(SimpleTestCase):
     """Fondateur 02/12/2026 (« ajoute-le aussi à l'annexe du PDF ») — l'annexe
-    PV46 d'un devis OUVERT dessine le schéma en blocs du calepinage ; un devis
-    envoyé avant le 02/12 reçoit l'ancien dessin, octet pour octet."""
+    PV46 d'un devis OUVERT dessine le schéma en blocs du calepinage, envoyé
+    avant le 02/12 compris (D-ACAL-194) ; seul un devis envoyé avant et SIGNÉ
+    électroniquement avant le retrait reçoit l'ancien dessin, octet pour octet."""
 
     def test_devis_ouvert_le_schema_en_blocs_borne_en_hauteur(self):
         import re
@@ -501,12 +519,12 @@ class AnnexeSchemaEnBlocsTest(SimpleTestCase):
         self.assertLessEqual(largeur, 680.0)
         self.assertIn("Batterie", svg)
 
-    def test_devis_envoye_le_1er_decembre_l_ancien_dessin_octet_pour_octet(self):
+    def test_devis_envoye_le_1er_decembre_signe_avant_l_ancien_dessin_octet_pour_octet(self):
         import datetime
         from core.electrique.schema_electrique import rendre_schema_electrique_svg
         devis = _devis_deux_options_servables()
         es.build_electrical_design(devis)
-        devis.statut = "envoye"
+        devis.statut, devis.signature = "envoye", object()
         devis.date_envoi = datetime.datetime(2026, 12, 1, 18, 0)
         devis.regles_calcul = 14  # envoyé avant le go : reste au 14 (migration 0165)
         doc = es.schema_electrique_du_devis(devis)["options"]["avec_batterie"]
@@ -515,6 +533,10 @@ class AnnexeSchemaEnBlocsTest(SimpleTestCase):
                                                    hauteur_max_px=400)
         self.assertEqual(svg, attendu)
         self.assertNotIn("data-dessin", svg)
+        # Non signé (D-ACAL-194) : le même envoi reçoit le schéma en blocs.
+        devis.signature = None
+        self.assertIn('data-dessin="blocs"', es.rendre_schema_electrique_du_devis(
+            devis, langue="fr", largeur_px=680, hauteur_max_px=400))
 
     def test_annexes_par_option_suivent_la_meme_porte(self):
         import datetime
@@ -530,6 +552,10 @@ class AnnexeSchemaEnBlocsTest(SimpleTestCase):
         for entree in ouvertes:
             self.assertIn('data-dessin="blocs"', entree["sld_svg"])
         devis.date_envoi = datetime.datetime(2026, 12, 1, 18, 0)     # envoyé la veille
+        devis.signature = None                                       # non signé : blocs (D-ACAL-194)
+        for entree in es.annexes_par_option(devis, langue="fr", largeur_px=680, hauteur_max_px=400):
+            self.assertIn('data-dessin="blocs"', entree["sld_svg"])
+        devis.signature = object()                                   # signé avant le retrait
         documents = es.schema_electrique_du_devis(devis)["options"]
         anciennes = es.annexes_par_option(devis, langue="fr", largeur_px=680, hauteur_max_px=400)
         self.assertEqual(len(anciennes), 2)

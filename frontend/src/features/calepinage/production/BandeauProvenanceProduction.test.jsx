@@ -7,13 +7,15 @@
    `apps/calepinage/contract_samples/calepinage_resultat.json` (PACT10/13 —
    `reponseContrat`, jamais une charge utile écrite à la main). */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { act, render, screen, cleanup, within } from '@testing-library/react'
+import { act, render, screen, cleanup, within, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { exempleContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { exempleContrat, fichierContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
 import { formatNumber } from '../../../lib/format'
 
 vi.mock('../../../api/calepinageApi', () => ({
-  default: { calepinages: { resultat: vi.fn() } },
+  default: { calepinages: { resultat: vi.fn() }, parametres: { get: vi.fn() } },
 }))
 
 import calepinageApi from '../../../api/calepinageApi'
@@ -21,7 +23,8 @@ import { PVGIS_LIVE_LOSS_PCT } from '@rooflib/systemLoss'
 import BandeauProvenanceProduction, {
   BandeauBorneHaute, EcartPvgis, IncertitudeSigma, ReglagesUtilises, SourceMeteo, Suppose,
 } from './BandeauProvenanceProduction'
-import { estIncomplet } from './BandeauProvenanceProduction.helpers'
+import { estIncomplet, nomDeComposante } from './BandeauProvenanceProduction.helpers'
+import { libelleSource } from './DiagrammePertes.helpers'
 
 const servir = (variante) => {
   calepinageApi.calepinages.resultat
@@ -41,9 +44,10 @@ describe('BandeauProvenanceProduction (CALX65)', () => {
     rendre()
 
     const bandeau = await screen.findByTestId('calx65-bandeau')
-    expect(within(bandeau).getByTestId('calx65-rapide')).toHaveTextContent(
-      "Estimation rapide de l'atelier — avant la simulation",
-    )
+    // R81 — jamais simulé : la mention ne parle pas de simulation (« avant la simulation » n'a de sens que si une
+    // simulation suit — et la moitié « Simulation » n'existe pas ici).
+    expect(within(bandeau).getByTestId('calx65-rapide').textContent).toBe("Estimation rapide de l'atelier")
+    expect(bandeau.textContent).not.toMatch(/simulation/i)
     // UNE SEULE mention (Done) : la moitié « Simulation » n'existe pas.
     expect(within(bandeau).queryByTestId('calx65-simulation')).toBeNull()
   })
@@ -59,6 +63,10 @@ describe('BandeauProvenanceProduction (CALX65)', () => {
     act(() => publierResultat(1, exempleContrat('calepinage', 'calepinage_resultat')))
     expect(await screen.findByTestId('calx65-simulation')).toHaveTextContent(/P50 13.000 kWh\/an/)
     expect(calepinageApi.calepinages.resultat).toHaveBeenCalledTimes(1)
+    // R81 — la simulation que le serveur lance seul après un enregistrement s'affiche : le bandeau ne dit plus, dans la
+    // même phrase, « avant la simulation » et « Simulation : P50 ».
+    expect(screen.getByTestId('calx65-bandeau')).not.toHaveTextContent(/avant la simulation/)
+    expect(screen.getByTestId('calx65-rapide').textContent).toBe("Estimation rapide de l'atelier")
   })
 
   /* ACAL894 — la provenance de la carte (`data-source-prod` de #rp9-reco-why). */
@@ -105,6 +113,7 @@ describe('BandeauProvenanceProduction (CALX65)', () => {
     // Les DEUX mentions sont visibles ENSEMBLE (le même bandeau), jamais l'une
     // à la place de l'autre.
     expect(within(bandeau).getByTestId('calx65-rapide')).toHaveTextContent('Estimation rapide')
+    expect(bandeau).not.toHaveTextContent(/avant la simulation/) // R81
     const simulation = within(bandeau).getByTestId('calx65-simulation')
     expect(simulation).toHaveTextContent('P50')
     // `formatNumber` insère une espace fine insécable dans « 13 000 » :
@@ -171,9 +180,11 @@ describe('BandeauBorneHaute / ReglagesUtilises (ACAL52)', () => {
 
     const lignes = screen.getAllByTestId('acal52-reglage')
     expect(lignes).toHaveLength(Object.keys(borneHaute.simulation.reglages_utilises).length)
-    expect(lignes[1]).toHaveTextContent('tolerance_validation_pct')
+    // ACAL1654 (R44) — le nom de l'écran des réglages et la source dite en clair, jamais la clé ni le code servi.
+    expect(lignes[1]).toHaveTextContent('Tolérance d’écart admise face à PVGIS')
     expect(lignes[1]).toHaveTextContent('3')
-    expect(lignes[1]).toHaveTextContent('societe')
+    expect(lignes[1]).toHaveTextContent('Réglage société')
+    expect(lignes[1].textContent).not.toMatch(/tolerance_validation_pct|societe/)
   })
 })
 
@@ -283,8 +294,10 @@ describe('SourceMeteo / IncertitudeSigma (ENF15)', () => {
     const lignes = screen.getAllByTestId('enf15-composante')
     expect(lignes).toHaveLength(incertitude.composantes.length)
     incertitude.composantes.forEach((c, i) => {
-      expect(lignes[i]).toHaveTextContent(c.nom)
-      expect(lignes[i]).toHaveTextContent(c.source)
+      // ACAL1654 (R44) — le nom de la composante et sa source en mots, jamais les codes servis.
+      expect(lignes[i]).toHaveTextContent(nomDeComposante(c.nom))
+      expect(lignes[i]).toHaveTextContent(libelleSource(c.source))
+      expect(lignes[i].textContent).not.toContain(c.nom)
     })
     const bloc = screen.getByTestId('enf15-incertitude')
     expect(bloc).toHaveTextContent(incertitude.methode)
@@ -298,6 +311,83 @@ describe('SourceMeteo / IncertitudeSigma (ENF15)', () => {
     expect(screen.getByTestId('enf15-incertitude-refus')).toHaveTextContent(incertitude.motif_refus)
     expect(screen.getByTestId('enf15-incertitude')).toHaveTextContent('non composée')
     expect(screen.queryByTestId('enf15-composante')).toBeNull()
+  })
+})
+
+/* ACAL1654 (R44) — « Réglages utilisés » avec la FORME RÉELLE servie (réponse `resultat/` d'un calepinage simulé, réduite :
+   références raccourcies, aucune donnée de client) : le nom de l'écran des réglages, la valeur avec son unité, la source en
+   clair. Jamais la clé technique, « texte », ni un objet JSON. Le registre servi (`GET parametres/`) apporte l'unité. */
+describe('ReglagesUtilises — en mots de l’écran (ACAL1654)', () => {
+  const ref = 'Profil de départ — PVsyst, extrait cité'
+  const reglages = {
+    b0_iam: { source: 'texte', valeur: 0.05, reference: ref },
+    mode_meteo: { source: 'societe', valeur: 'pluriannuel', reference: 'Choix de la société' },
+    albedo_mensuel: { source: 'texte', valeur: 0.2, reference: ref },
+    fenetre_annees: { source: 'societe', valeur: [2005, 2023], reference: 'Toute la base disponible' },
+    lid_par_techno: {
+      source: 'texte',
+      valeur: {
+        hjt: { pct: 1, source: 'texte', reference: ref },
+        perc: { pct: 1.5, source: 'texte', reference: ref },
+      },
+      reference: ref,
+    },
+    resolution_minutes: { source: 'texte', valeur: 60, reference: ref },
+    thermique_par_pose: {
+      source: 'texte',
+      valeur: {
+        dos_isole: { source: 'texte', uc_w_m2k: 15, uv_w_m3sk: 0, reference: ref },
+        pose_libre: { source: 'texte', uc_w_m2k: 29, uv_w_m3sk: 0, reference: ref },
+      },
+      reference: ref,
+    },
+    regle_qualite_module: { source: 'texte', valeur: 'quart_pvsyst', reference: ref },
+    mismatch_fabricant_pct: { source: 'texte', valeur: 2, reference: ref },
+    'electrique_societe.seuil_bas_dc_ac': { source: 'texte', valeur: 1, reference: ref },
+  }
+  const registre = {
+    simulation: [
+      { cle: 'mode_meteo', libelle: 'Mode météo', unite: '', libelles: { pluriannuel: 'Plusieurs années réelles' } },
+      { cle: 'fenetre_annees', libelle: 'Fenêtre d’années météo', unite: 'années' },
+      { cle: 'resolution_minutes', libelle: 'Pas de temps de la simulation', unite: 'minutes' },
+      { cle: 'mismatch_fabricant_pct', libelle: 'Mismatch', unite: '%' },
+    ],
+    electrique_societe: [],
+  }
+  const ligneDe = (nom) => screen.getAllByTestId('acal52-reglage').find((l) => l.textContent.includes(nom))
+
+  beforeEach(() => { calepinageApi.parametres.get.mockResolvedValue({ data: { registre } }) })
+
+  it('chaque ligne : nom de l’écran, valeur avec unité, source en clair — aucun code ni JSON', async () => {
+    render(<ReglagesUtilises simulation={{ reglages_utilises: reglages }} />)
+    // L'état chargé : l'unité n'arrive qu'avec le registre servi.
+    await waitFor(() => expect(ligneDe('Écarts entre panneaux')).toHaveTextContent('2 %'))
+    expect(ligneDe('Pas de temps du calcul')).toHaveTextContent('60 minutes')
+    expect(ligneDe('Reflets du verre')).toHaveTextContent('Page publiée')
+    expect(ligneDe('Reflets du verre')).toHaveTextContent('0,05')
+    expect(ligneDe('Mode météo')).toHaveTextContent('Plusieurs années réelles')
+    expect(ligneDe('Mode météo')).toHaveTextContent('Réglage société')
+    expect(ligneDe('Fenêtre d’années météo')).toHaveTextContent('de 2005 à 2023')
+    expect(ligneDe('Perte des premières heures de soleil')).toHaveTextContent('Cellules HJT : 1 % · Cellules PERC : 1,5 %')
+    expect(ligneDe('Échauffement selon la pose'))
+      .toHaveTextContent('Dos isolé : Uc 15 W/m²K, Uv 0 W/m³sK · Pose libre : Uc 29 W/m²K, Uv 0 W/m³sK')
+    expect(ligneDe('Qualité des panneaux à la sortie d’usine')).toHaveTextContent('Un quart de l’écart, comme PVsyst')
+    expect(ligneDe('Taille minimale des panneaux face à l’onduleur')).toBeTruthy()
+    const lignes = screen.getAllByTestId('acal52-reglage')
+    expect(lignes).toHaveLength(Object.keys(reglages).length)
+    lignes.forEach((l) => {
+      expect(l.textContent).not.toMatch(/texte|societe|[a-z]+_[a-z_]+|[{}"]/)
+    })
+  })
+
+  it('registre illisible : les noms et les sources restent en clair, la valeur sans unité (jamais fausse)', async () => {
+    calepinageApi.parametres.get.mockRejectedValue(new Error('indisponible'))
+    render(<ReglagesUtilises simulation={{ reglages_utilises: { mismatch_fabricant_pct: reglages.mismatch_fabricant_pct } }} />)
+    await waitFor(() => expect(calepinageApi.parametres.get).toHaveBeenCalled())
+    const ligne = screen.getByTestId('acal52-reglage')
+    expect(ligne).toHaveTextContent('Écarts entre panneaux')
+    expect(ligne).toHaveTextContent('Page publiée')
+    expect(ligne.textContent).not.toMatch(/%/)
   })
 })
 
@@ -417,6 +507,40 @@ describe('Suppose — « Ce qui est supposé » (ACAL980)', () => {
     )
   })
 
+  // Lot 22 (ACAL1648) — la ligne de longueur de chaîne a un TITRE et son « ? » (clé du registre servi) ; aucune
+  // phrase de développeur ne reste à l'écran.
+  it('la ligne de longueur de chaîne porte un titre et son « ? »', () => {
+    render(<Suppose suppose={contrat} />)
+    const ligne = screen.getByTestId('acal980-longueur_chaine_dossier')
+    expect(within(ligne).getByTestId('acal980-titre')).toHaveTextContent('Longueur des chaînes')
+    expect(ligne.querySelector('[data-grandeur="production.longueur_chaine"]')).not.toBeNull()
+    expect(ligne).not.toHaveTextContent(/repli assumé|jamais présenté|dossier \(/)
+    const registre = JSON.parse(readFileSync(
+      join(fichierContrat('calepinage', 'x'), '..', '..', 'data', 'explications.json'), 'utf8')).entrees
+    expect(registre.map((e) => e.cle)).toContain('production.longueur_chaine')
+  })
+
+  // Lot 22 (réponse n° 7) — sans longueur servie (contact sans onduleur choisi) : « à confirmer », SANS chiffre ;
+  // une longueur servie reste affichée.
+  it('sans longueur servie : « Longueur des chaînes à confirmer », aucun chiffre', () => {
+    const sans = [{
+      code: 'longueur_chaine_dossier', libelle: "Choisissez l'onduleur pour vérifier la longueur des chaînes",
+      valeur: null, champ: 'fiche technique du module et de l\'onduleur', cible: { onglet: 'fiches' },
+    }]
+    render(<Suppose suppose={sans} />)
+    const ligne = screen.getByTestId('acal980-longueur_chaine_dossier')
+    expect(within(ligne).getByTestId('acal980-titre')).toHaveTextContent('Longueur des chaînes à confirmer')
+    expect(ligne.querySelector('[data-grandeur="production.longueur_chaine"]')).not.toBeNull()
+    expect(ligne.textContent).not.toMatch(/\d|par défaut/)
+  })
+
+  it('avec une longueur servie : le titre reste « Longueur des chaînes » et le chiffre servi est affiché', () => {
+    render(<Suppose suppose={contrat} />)
+    const ligne = screen.getByTestId('acal980-longueur_chaine_dossier')
+    expect(within(ligne).getByTestId('acal980-titre').textContent).not.toMatch(/à confirmer/)
+    expect(ligne).toHaveTextContent('16 modules par défaut')
+  })
+
   it('liste vide ou absente : rien', () => {
     const { container, rerender } = render(<Suppose suppose={[]} />)
     expect(container).toBeEmptyDOMElement()
@@ -447,11 +571,12 @@ describe('ReglagesUtilises — prop ouvert (ACAL698)', () => {
 describe('ACAL995 — « Le devis annonce » seulement hors pose réelle', () => {
   const ville = exempleContrat('ventes', 'chiffrage_conception', 'exemple_ville')
   const pose = exempleContrat('ventes', 'chiffrage_conception', 'exemple')
-  const simule = (conception = undefined) => {
+  const simule = (conception = undefined, surcharge = null) => {
     const r = reponseContrat('calepinage', 'calepinage_resultat', 'exemple')
     r.data.production.total.p50_kwh = pose.production_annuelle_kwh.valeur
     r.data.pose.kwc = kwcPose // la pose a la taille de la conception (71 kWc), sauf quand le test la change
     if (conception !== undefined) r.data.conception = conception
+    if (surcharge) surcharge(r.data)
     calepinageApi.calepinages.resultat.mockResolvedValue(r)
   }
   let kwcPose = 71
@@ -485,6 +610,45 @@ describe('ACAL995 — « Le devis annonce » seulement hors pose réelle', () =>
       `Conception du lead (71,00 kWc) : ${formatNumber(ville.production_annuelle_kwh.valeur, { decimals: 0 })} kWh/an — production standard de la ville`
         .replace(/\s/g, ' '))
     expect(ligne).not.toHaveTextContent('sur cette pose')
+  })
+
+  // R77 (O1) — 7 581 contre 7 580 kWh/an : « (étude technique : −0,0 %) » faisait hésiter ; un écart arrondi à zéro se dit
+  // « identique à l'étude technique », jamais un signe devant un zéro.
+  it('R77 (O1) — écart arrondi à zéro : « identique à l’étude technique », jamais « −0,0 % »', async () => {
+    simule(undefined, (d) => { d.production.total.p50_kwh = ville.production_annuelle_kwh.valeur - 1 })
+    rendreAvec(ville)
+    // (avant l'arrivée du résultat la ligne porte un autre texte : on attend le texte voulu, pas la première ligne rendue)
+    const ligne = await screen.findByText(/identique à l’étude technique/)
+    expect(ligne.textContent.replace(/\s/g, ' ')).toBe(
+      `Le devis annonce : ${formatNumber(ville.production_annuelle_kwh.valeur, { decimals: 0 })} kWh/an — `.replace(/\s/g, ' ')
+      + 'production standard de la ville (identique à l’étude technique)')
+    expect(ligne.textContent).not.toMatch(/[−+-]0[,.]0/)
+  })
+
+  // R77 (rejeu 05/12) — devis lié à resynchroniser, taille différente : la ligne ne disait ni écart ni pourquoi, alors que le
+  // serveur sert `ecart_devis_motif`. Le motif est dit mot pour mot, avec le devis nommé ; sans écart chiffré, aucun %.
+  it('R77 (ACAL995) — devis lié à resynchroniser à une autre taille : le motif servi est dit, avec le devis nommé', async () => {
+    const MOTIF = 'Écart au devis non calculé : devis à resynchroniser, il décrit une autre conception que cette pose.'
+    kwcPose = 5.68
+    simule(undefined, (d) => {
+      d.ecart_devis = null
+      d.ecart_devis_motif = MOTIF
+      d.devis_lie_reference = 'DEV-202611-0161'
+    })
+    rendreAvec(ville, true)
+    const motif = await screen.findByTestId('acal995-ecart-motif')
+    expect(motif.textContent).toBe(`Le devis lié DEV-202611-0161 : ${MOTIF}`)
+    expect(motif.textContent).not.toMatch(/\d\s*%/)
+    // La ligne de la conception reste telle quelle (aucun pourcentage contre la simulation d'une autre taille).
+    expect(screen.getByTestId('acal995-devis-annonce')).not.toHaveTextContent('%')
+  })
+
+  it('R77 (ACAL995) — sans motif servi (aucun devis lié, ou écart servi) : aucune ligne de motif', async () => {
+    kwcPose = 5.68
+    simule(undefined, (d) => { d.ecart_devis_motif = '' })
+    rendreAvec(ville, false)
+    await screen.findByTestId('acal995-devis-annonce')
+    expect(screen.queryByTestId('acal995-ecart-motif')).toBeNull()
   })
 
   // Rejeu R5B (26/11) — la lecture de l'ouverture portait la pose d'avant (même taille que la conception) ; la pose
@@ -584,9 +748,25 @@ describe('ACAL995 — « Le devis annonce » seulement hors pose réelle', () =>
     rendreAvec(ville)
     // Espaces fines de `formatNumber` : comparées après normalisation des deux côtés.
     const espaces = (t) => t.replace(/\s/g, ' ')
-    expect(espaces((await screen.findByTestId('acal995-devis-annonce')).textContent)).toBe(espaces(
+    // Instabilité (R77) : on attend la ligne CHARGÉE, jamais celle d'avant la lecture du résultat.
+    await waitFor(() => expect(espaces(screen.getByTestId('acal995-devis-annonce').textContent)).toBe(espaces(
       `Le devis annonce : ${formatNumber(ville.production_annuelle_kwh.valeur, { decimals: 0 })} kWh/an — `
-      + `production standard de la ville (étude technique : −${formatNumber(11.5, { decimals: 1 })} %)`))
+      + `production standard de la ville (étude technique : −${formatNumber(11.5, { decimals: 1 })} %)`)))
+  })
+
+  // R77 — avant que `GET resultat/` ait répondu, la taille de la pose est inconnue : la ligne disait « Conception du lead … »
+  // puis changeait de phrase. État de lecture neutre : rien de chiffré tant que le résultat n'est pas lu.
+  it('R77 — résultat pas encore lu : aucune ligne chiffrée ; une fois lu : la vraie ligne', async () => {
+    const r = reponseContrat('calepinage', 'calepinage_resultat', 'exemple')
+    r.data.production.total.p50_kwh = pose.production_annuelle_kwh.valeur
+    r.data.pose.kwc = kwcPose
+    let rendre
+    calepinageApi.calepinages.resultat.mockReturnValue(new Promise((resolu) => { rendre = resolu }))
+    rendreAvec(ville)
+    await act(async () => { await Promise.resolve() })
+    expect(screen.queryByTestId('acal995-devis-annonce')).toBeNull()
+    await act(async () => { rendre(r) })
+    expect(await screen.findByTestId('acal995-devis-annonce')).toHaveTextContent('Le devis annonce')
   })
 
   // T4-X2-002 (rejeu X9) — la ligne passait de « P50 6 926 kWh/an (simulation) » à l'estimation de l'atelier au seul
@@ -602,6 +782,46 @@ describe('ACAL995 — « Le devis annonce » seulement hors pose réelle', () =>
     expect(ligne).toHaveTextContent('Simulation à refaire : le toit ou un réglage de votre société a changé depuis le dernier calcul.')
     expect(within(ligne).getByRole('link', { name: 'relancer la simulation' })).toBeInTheDocument()
     expect(screen.getByTestId('calx65-bandeau')).not.toHaveTextContent('avant la simulation')
+  })
+
+  // R74-O5 — le serveur sert un résultat périmé `simule: false, simulation_perimee: true` (contrat `exemple_perime` :
+  // `simule` n'est vrai que si un P50 est publié) : la ligne se taisait. Elle dit « Simulation à refaire » et le lien.
+  it('R74-O5 — résultat périmé tel que servi (simule: false) : « Simulation à refaire » et le lien', async () => {
+    calepinageApi.calepinages.resultat.mockResolvedValue(reponseContrat('calepinage', 'calepinage_resultat', 'exemple_perime'))
+    rendreAvec(null, false)
+    const ligne = await screen.findByTestId('cal-simulation-a-refaire')
+    expect(ligne).toHaveTextContent('Simulation à refaire : le toit ou un réglage de votre société a changé depuis le dernier calcul.')
+    expect(within(ligne).getByRole('link', { name: 'relancer la simulation' })).toBeInTheDocument()
+  })
+
+  // Reprise lot 22 — un résultat rangé comme une année sur un fichier météo court est périmé alors que ni le toit ni un
+  // réglage n'a changé : la ligne dit la VRAIE cause servie (`periode_meteo.message`), mot pour mot, et garde le lien.
+  it('reprise lot 22 — périmé pour un fichier météo court : la phrase servie, jamais « le toit ou un réglage »', async () => {
+    const r = reponseContrat('calepinage', 'calepinage_resultat', 'exemple_perime')
+    const message = 'simulation périmée : ce résultat comptait comme une année les 7 mois (janvier à juillet) du fichier '
+      + 'météo déposé ; il manque août à décembre. Relancez la simulation.'
+    r.data.periode_meteo = { mois: [1, 2, 3, 4, 5, 6, 7], manquants: [8, 9, 10, 11, 12], perimee: true, message }
+    calepinageApi.calepinages.resultat.mockResolvedValue(r)
+    rendreAvec(null, false)
+    const ligne = await screen.findByTestId('cal-simulation-a-refaire')
+    expect(ligne).toHaveTextContent(message)
+    expect(ligne).not.toHaveTextContent('le toit ou un réglage')
+    expect(within(ligne).getByRole('link', { name: 'relancer la simulation' })).toBeInTheDocument()
+  })
+
+  // Reprise lot 22 (iii) — recalculé et toujours partiel : la ligne dit les mois manquants et le geste, SANS lien de
+  // relance (relancer sur le même fichier ne changerait rien).
+  it('reprise lot 22 — frais sur un fichier météo court : la phrase servie, aucun lien de relance', async () => {
+    const r = reponseContrat('calepinage', 'calepinage_resultat', 'exemple')
+    r.data.production.total.p50_kwh = null
+    const message = 'Le fichier météo déposé ne couvre que 7 mois (janvier à juillet) : il manque août à décembre.'
+    r.data.periode_meteo = { mois: [1, 2, 3, 4, 5, 6, 7], manquants: [8, 9, 10, 11, 12], perimee: false, message }
+    calepinageApi.calepinages.resultat.mockResolvedValue(r)
+    rendreAvec(null, false)
+    const ligne = await screen.findByTestId('cal-periode-meteo')
+    expect(ligne).toHaveTextContent(message)
+    expect(within(ligne).queryByRole('link')).toBeNull()
+    expect(screen.queryByTestId('cal-simulation-a-refaire')).toBeNull()
   })
 
   it('calepinage enregistré ⇒ rien', async () => {

@@ -52,9 +52,12 @@ function Champ({ id, libelle, valeur, onChange, onBlur, desactive }) {
 
 /** Longueur / largeur : les champs de « Créer le toit » avant tout contour, les cotes du pan actif ensuite.
     La saisie en cours n'est jamais réécrite sous le curseur ; Entrée (ou la sortie du champ, contour fermé)
-    la pose dans le vrai contrôle du script, qui la valide. */
+    la pose dans le vrai contrôle du script, qui la valide. Plusieurs pans (réponses n° 8 puis n° 2, 06/12) : les champs du
+    haut sont ceux du TOIT ENTIER (lecture seule, vides faute de cotes connues) et la ligne « Pan sélectionné » porte deux
+    champs, nommés « du pan », qui se modifient comme avant : même geste (`appliquerCotes`). */
 function Dimensions({ cotes, relire, pans = null }) {
   const [brouillon, setBrouillon] = useState(null)
+  const toitEntier = cotes.mode === 'pan' && pans > 1
   const valeurs = brouillon ?? cotes
   const desactive = cotes.mode === 'aucun' || cotes.desactive
   const changer = (cle) => (e) => setBrouillon({ longueur: valeurs.longueur, largeur: valeurs.largeur, [cle]: e.target.value })
@@ -66,20 +69,28 @@ function Dimensions({ cotes, relire, pans = null }) {
     relire()
   }
   const surSortie = cotes.mode === 'pan' ? appliquer : undefined
+  const paire = (id, v, suffixe, off) => ['longueur', 'largeur'].map((cle) => (
+    <Champ key={cle} id={`${id}-${cle}`} libelle={`${cle === 'longueur' ? 'Longueur' : 'Largeur'}${suffixe}`} valeur={v[cle]}
+      onChange={changer(cle)} onBlur={surSortie} desactive={off} />))
   return (
     <div className="cal-toit-bloc cal-toit-bloc-dimensions">
       <SectionEtape titre="Dimensions">
         <form noValidate onSubmit={appliquer} className="cal-toit-dimensions" data-testid="cal-toit-dimensions">
-          <Champ id="cal-toit-longueur" libelle="Longueur" valeur={valeurs.longueur} onChange={changer('longueur')}
-            onBlur={surSortie} desactive={desactive} />
-          <Champ id="cal-toit-largeur" libelle="Largeur" valeur={valeurs.largeur} onChange={changer('largeur')}
-            onBlur={surSortie} desactive={desactive} />
+          {paire('cal-toit', toitEntier ? (cotes.toit ?? { longueur: '', largeur: '' }) : valeurs, '', toitEntier || desactive)}
           {cotes.mode === 'creer' && <button type="submit" className="cal-bouton-contour cal-toit-creer">Créer le toit</button>}
         </form>
         {/* R5B-N7 (rejeu 26/11) — toit 10 × 8 créé en 2 pans : « Largeur » relisait 4 (la largeur du PAN sélectionné) sans
-            le dire. Les champs gardent leurs libellés (maquette) ; la ligne dit de quoi ils sont les cotes. */}
-        {cotes.mode === 'pan' && pans > 1 && (
-          <p className="cal-pan-note" data-zone="cotes-du-pan">{`Cotes du pan sélectionné — le toit en compte ${pans}.`}</p>
+            le dire. Réponses n° 8 et n° 2 (06/12) : les champs du haut portent le toit entier ; la ligne secondaire porte la
+            cote du pan, dans deux champs nommés « du pan » (on ne lit jamais la cote d'un pan en croyant lire celle du toit). */}
+        {toitEntier && (
+          <>
+            <p className="cal-pan-note" data-zone="cotes-du-pan">
+              {`Pan sélectionné — le toit en compte ${pans}.${cotes.toit ? '' : ' Les cotes du toit entier ne sont pas connues.'}`}
+            </p>
+            <form noValidate onSubmit={appliquer} className="cal-toit-dimensions" data-testid="cal-pan-dimensions">
+              {paire('cal-pan', valeurs, ' du pan', desactive)}
+            </form>
+          </>
         )}
       </SectionEtape>
     </div>
@@ -167,6 +178,12 @@ function CartePente({ calepinageId, builderApi, documentVivant, lectureSeule, en
             {aConfirmer && inconnue && (
               <p className="cal-toit-pente-texte" role="status">
                 Valeur de départ gardée, toujours à confirmer : elle sera vérifiée à la visite. Rien n’est enregistré.
+                {' '}
+                {/* R41 — « Je ne la connais pas » n'est pas à sens unique : on peut la confirmer après coup. */}
+                <button type="button" className="cal-bouton-contour" data-testid="cal-toit-pente-revenir"
+                  onClick={() => { setInconnue(false); setMessage(null) }}>
+                  Finalement, la confirmer
+                </button>
               </p>
             )}
           </div>

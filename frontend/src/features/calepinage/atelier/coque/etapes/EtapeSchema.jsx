@@ -12,6 +12,7 @@ import {
   lignesCartouche, lignesLegende, motifDuRefusDxf, nomFichierSchema, phraseCoteReseau, planDepuisDocument, planSchemaEnBlocs,
 } from '../../../SchemaUnifilairePanel.helpers'
 import { PARAM_ONGLET } from '../../onglets'
+import { premierOngletEtape } from '../../parcoursGuide'
 import { PARAM_CHAMP } from '../../ouvrirChamp'
 import { DansPanneau, PiedEtape } from '../emplacements'
 import { BoutonOr, Icone } from '../primitives'
@@ -131,6 +132,14 @@ export default function EtapeSchema({ calepinageId: id }) {
     suivants.delete(PARAM_CHAMP)
     setParametres(suivants)
   }
+  // Lot 22 (reprise 5ba094734) — « aucun panneau posé » : le lien ouvre l'étape Panneaux comme le rail
+  // (`CoqueAtelier.choisirEtape` : son premier onglet, marqué « étape choisie » pour ne pas ouvrir la feuille « Avancé »).
+  const allerAuxPanneaux = () => {
+    const suivants = new URLSearchParams(parametres)
+    suivants.set(PARAM_ONGLET, premierOngletEtape('panneaux'))
+    suivants.delete(PARAM_CHAMP)
+    setParametres(suivants, { state: { etapeChoisie: true } })
+  }
 
   return (
     <div className="csch-ecran" data-testid="csch-ecran">
@@ -154,7 +163,7 @@ export default function EtapeSchema({ calepinageId: id }) {
         )}>
         {loading && <Spinner />}
         {!loading && error && <p role="alert" className="cel-refus">{error}</p>}
-        {!loading && !error && <MotifsSchema donnees={schema} />}
+        {!loading && !error && <MotifsSchema donnees={schema} onPoserPanneaux={allerAuxPanneaux} />}
       </PlancheSchema>
       <DansPanneau>
         {legende.length > 0 && <Legende lignes={legende} />}

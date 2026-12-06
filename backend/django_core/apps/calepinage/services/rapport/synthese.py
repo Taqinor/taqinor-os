@@ -8,7 +8,7 @@ autoconsommation.
 
 LU, jamais calculé : la seule conversion est fraction × 100 pour les deux taux
 (``pourcentage``, par ``Decimal`` pour ne pas imprimer 57,99999). Une valeur
-absente s'imprime « non calculée » avec son motif quand le résultat en sert
+absente s'imprime « non calculé » (accordé avec la ligne) avec son motif quand le résultat en sert
 un — jamais 0. Aucun graphique, aucun montant : une pièce technique.
 """
 from __future__ import annotations
@@ -17,7 +17,7 @@ from decimal import Decimal
 from html import escape
 
 from . import nombre_tel_que_servi, valeur_au_chemin
-from ..documents.libelles_document import LIBELLES, libelle
+from ..documents.libelles_document import LIBELLES, libelle, non_calcule
 from .champs_lisibles import motif_lisible
 from .production import mention_borne_haute, texte_non_publie
 
@@ -45,14 +45,15 @@ def _present(resultat, chemin):
     return valeur if present else None
 
 
-def _valeur(valeur, motif=None, *, unite='', langue='fr'):
-    """La cellule : la valeur telle que servie, ou « non calculée » + motif.
+def _valeur(valeur, motif=None, *, unite='', langue='fr', code=None):
+    """La cellule : la valeur telle que servie, ou « non calculé » + motif.
 
-    Le séparateur décimal et le « non calculée » suivent ``langue`` ; le motif
+    Le séparateur décimal et le « non calculé » suivent ``langue`` ; ce dernier
+    s'accorde avec le libellé ``code`` de la ligne ; le motif
     servi par le moteur reste dans sa langue d'origine (voir
     ``libelles_document``)."""
     if valeur is None:
-        texte = libelle('syn_non_calculee', langue)
+        texte = non_calcule(code, langue)
         if motif:
             texte += ' — %s' % escape(motif_lisible(str(motif)))  # ACAL1928
         return texte
@@ -103,7 +104,7 @@ def _onduleurs(resultat, langue='fr'):
     liste = _liste_onduleurs(resultat)
     if not liste:
         return _valeur(None, _motif_sans_onduleur(resultat, langue),
-                       langue=langue)
+                       langue=langue, code='syn_onduleurs')
     return '<br>'.join(escape('%s × %s (%s kW)' % (
         o.get('reference') or '—',
         nombre_tel_que_servi(o.get('nombre'), langue),
@@ -124,7 +125,7 @@ def _controles(resultat, langue='fr'):
                 or () if isinstance(v, dict)]
     if not verdicts:
         return _valeur(None, _motif_sans_verdict(resultat, langue),
-                       langue=langue)
+                       langue=langue, code='syn_controles')
     faux = [str(v.get('libelle') or v.get('code') or '—') for v in verdicts
             if v.get('conforme') is False]
     if not faux:
@@ -132,24 +133,60 @@ def _controles(resultat, langue='fr'):
     return '<br>'.join(escape(libelle_) for libelle_ in faux)
 
 
+#: Le libellé de la ligne où chaque grandeur servie s'imprime (l'accord de
+#: « non calculé » en dépend).
+_CODE_DE_LA_CLE = {
+    'p50_kwh': 'syn_p50', 'p90_kwh': 'syn_p90',
+    'specific_yield_kwh_kwc': 'syn_specifique',
+    'performance_ratio': 'syn_pr',
+}
+
+
 def _p50(total, cle='p50_kwh', unite=' kWh', langue='fr'):
     """``cle`` servie + la mention « borne haute » d'un résultat incomplet —
     le P50 ET le productible spécifique (ACAL1701 : P50 ÷ kWc, la même borne
     haute)."""
     p50 = _present(total, cle)
-    texte = _valeur(p50, unite=unite, langue=langue)
+    texte = _valeur(p50, unite=unite, langue=langue,
+                    code=_CODE_DE_LA_CLE.get(cle))
     mention = mention_borne_haute(total)
     if p50 is None or not mention:
         return texte
     return '%s<span class="detail">%s</span>' % (texte, escape(mention))
 
 
+#: Les quantiles de production : leur motif servi (``chaine_pertes._motif_quantile``,
+#: le ``commentaire`` de ``p50p90.bankable``) s'adresse à l'INSTALLATEUR
+#: (« Renseignez … dans les réglages de simulation ») ; le rapport client ne l'imprime pas.
+QUANTILES_DE_PRODUCTION = ('p75_kwh', 'p90_kwh', 'p95_kwh')
+
+
+def _motif_client_du_quantile(total, langue='fr'):
+    """R58 obs. 6 — pourquoi un quantile n'est pas calculé, dit au CLIENT, lu dans
+    les grandeurs servies (jamais dans le texte du motif) — ``None`` sans cause servie.
+
+    Les deux causes de ``p50p90.bankable`` : pas de P50 positif à décaler, ou aucune
+    incertitude (σ) établie pour l'étude."""
+    p50 = _present(total, 'p50_kwh')
+    if p50 is None:
+        return libelle('syn_quantile_sans_p50', langue)
+    if isinstance(p50, (int, float)) and not isinstance(p50, bool) and p50 <= 0:
+        return libelle('syn_quantile_p50_nul', langue)
+    if total.get('annual_variability') is None:
+        return libelle('syn_quantile_sans_incertitude', langue)
+    return None
+
+
 def _quantile(total, cle, unite, langue='fr'):
     non_publie = texte_non_publie(total, cle, langue)
     if non_publie is not None:
         return escape(non_publie)
-    return _valeur(_present(total, cle), total.get('%s_motif' % cle),
-                   unite=unite, langue=langue)
+    if cle in QUANTILES_DE_PRODUCTION:
+        motif = _motif_client_du_quantile(total, langue)
+    else:
+        motif = total.get('%s_motif' % cle)
+    return _valeur(_present(total, cle), motif, unite=unite, langue=langue,
+                   code=_CODE_DE_LA_CLE.get(cle))
 
 
 def _ecart(resultat, langue='fr'):
@@ -159,7 +196,8 @@ def _ecart(resultat, langue='fr'):
         # ACAL756 — le motif SERVI (``validation._bloc_vide`` le range sous
         # ``motif``) ; ``avertissement`` n'est que le repli d'un ancien bloc.
         return _valeur(None, validation.get('motif')
-                       or validation.get('avertissement'), langue=langue)
+                       or validation.get('avertissement'), langue=langue,
+                       code='syn_ecart')
     texte = '%s %%' % nombre_tel_que_servi(ecart, langue)
     verdict = validation.get('verdict')
     if verdict:
@@ -173,7 +211,9 @@ def _ecart(resultat, langue='fr'):
 def _taux(autoconsommation, cle, langue='fr'):
     bloc = autoconsommation if isinstance(autoconsommation, dict) else {}
     return _valeur(pourcentage(bloc.get(cle)), bloc.get('motif_absence'),
-                   unite=' %', langue=langue)
+                   unite=' %', langue=langue,
+                   code='syn_couverture' if cle == 'taux_couverture'
+                   else 'syn_autoconso')
 
 
 def _ligne_volume(bloc, volumes, motif, langue='fr'):
@@ -185,18 +225,18 @@ def _ligne_volume(bloc, volumes, motif, langue='fr'):
     plat servi ⇒ le m³/jour plat, étiqueté comme tel (m3_mois_plat ÷ jours).
     """
     if not bloc or not volumes:
-        return _ligne('syn_volume_jour', _valeur(None, motif, langue=langue),
-                      langue)
+        return _ligne('syn_volume_jour', _valeur(
+            None, motif, langue=langue, code='syn_volume_jour'), langue)
     renvoi = libelle('syn_renvoi_volumes', langue)
     if volumes.get('plafond_atteint'):
-        return _ligne('syn_volume_jour', libelle(
-            'syn_non_calculee', langue) + ' — %s' % escape(
+        return _ligne('syn_volume_jour', non_calcule(
+            'syn_volume_jour', langue) + ' — %s' % escape(
             libelle('syn_plafond_atteint', langue) + renvoi), langue)
     if volumes.get('m3_mois_pvgis'):
         return _ligne('syn_volume', escape(renvoi), langue)
     return _ligne('syn_volume_jour_plat', _valeur(
         volumes.get('m3_jour_plat'), unite=libelle('syn_m3_jour', langue),
-        langue=langue), langue)
+        langue=langue, code='syn_volume_jour_plat'), langue)
 
 
 def _lignes_pompage(contexte, pose, pertes):
@@ -205,7 +245,7 @@ def _lignes_pompage(contexte, pose, pertes):
     n'en a pas), ni écart PVGIS ; le débit, la HMT et le volume par jour du
     dernier dimensionnement enregistré (``pompage_dernier``), TELS QUE
     SERVIS. Le m³/jour n'est servi que pour une pompe à COURBE
-    (``views/pompage.py``) : absent, il est « non calculée », jamais estimé."""
+    (``views/pompage.py``) : absent, il est « non calculé », jamais estimé."""
     langue = contexte.get('langue') or 'fr'
     bloc = (contexte.get('resultat_stocke') or {}).get('pompage_dernier') or {}
     pompe = bloc.get('pompe') if isinstance(bloc.get('pompe'), dict) else {}
@@ -218,15 +258,17 @@ def _lignes_pompage(contexte, pose, pertes):
         _ligne('syn_kwc', _valeur(pose.get('kwc'), unite=' kWc',
                                   langue=langue), langue),
         _ligne('syn_modules', _valeur(pose.get('total_modules'),
-                                      langue=langue), langue),
+                                      langue=langue, code='syn_modules'),
+               langue),
         _ligne('syn_debit', _valeur(point.get('debit_m3h'), motif,
-                                    unite=' m³/h', langue=langue), langue),
+                                    unite=' m³/h', langue=langue,
+                                    code='syn_debit'), langue),
         _ligne('syn_hmt', _valeur(hmt.get('hmt_m'), motif, unite=' m',
                                   langue=langue), langue),
         _ligne_volume(bloc, volumes, motif, langue),
         *([] if contexte.get('sans_simulation') else [
-            _ligne('syn_pertes', _valeur(pertes, unite=' %', langue=langue),
-                   langue),
+            _ligne('syn_pertes', _valeur(pertes, unite=' %', langue=langue,
+                                         code='syn_pertes'), langue),
             _ligne('syn_controles',
                    _controles(contexte.get('resultat') or {}, langue),
                    langue)]),
@@ -249,7 +291,8 @@ def html_de_section(contexte):
         _ligne('syn_kwc', _valeur(pose.get('kwc'), unite=' kWc',
                                   langue=langue), langue),
         _ligne('syn_modules', _valeur(pose.get('total_modules'),
-                                      langue=langue), langue),
+                                      langue=langue, code='syn_modules'),
+               langue),
         _ligne('syn_onduleurs', _onduleurs(resultat, langue), langue),
         _ligne('syn_p50', _p50(total, langue=langue), langue),
         _ligne('syn_p90', _quantile(total, 'p90_kwh', ' kWh', langue),
@@ -258,8 +301,8 @@ def html_de_section(contexte):
             total, 'specific_yield_kwh_kwc', ' kWh/kWc', langue), langue),
         _ligne('syn_pr', _quantile(total, 'performance_ratio', '', langue),
                langue),
-        _ligne('syn_pertes', _valeur(pertes, unite=' %', langue=langue),
-               langue),
+        _ligne('syn_pertes', _valeur(pertes, unite=' %', langue=langue,
+                                     code='syn_pertes'), langue),
         _ligne('syn_controles', _controles(resultat, langue), langue),
         _ligne('syn_ecart', _ecart(resultat, langue), langue),
         _ligne('syn_couverture', _taux(autoconso, 'taux_couverture', langue),

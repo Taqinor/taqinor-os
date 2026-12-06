@@ -126,7 +126,7 @@ describe('CAL70 — l’écran lit le réglage société et le plateau du moteur
     fireEvent.click(screen.getByTestId('cal-allees-appliquer-suggestion'))
     const attendue = RESULTAT_AVEC_PLATEAU.suggestions
       .find((s) => s.code === 'ALLEE_GRATUITE').action.patch.allee_m
-    expect(document.getElementById('cal-allees-largeur-calepinage')).toHaveValue(attendue)
+    expect(document.getElementById('cal-allees-largeur-calepinage')).toHaveValue(String(attendue))
     // ACAL893 — le défaut société n'est plus dans l'atelier (vérifié aussi par PanneauAllees.portee.test.jsx) :
     // reprendre le plateau ne peut pas le toucher.
     expect(document.getElementById('cal-allees-largeur')).toBeNull()

@@ -478,9 +478,14 @@ class DocumentModifie(ValueError):
 MESSAGE_JETON_VERSION_MANQUANT = ("Jeton de version manquant : rechargez la "
                                   "conception avant d'enregistrer.")
 
-#: ACAL22 / ACON2 — LE message d'un jeton d'écriture absent (section, cote).
-MESSAGE_JETON_MANQUANT = ("Jeton manquant : envoyez base_empreinte, "
-                          "l'empreinte du document ouvert.")
+#: ACAL22 / ACON2 — LE message d'un jeton d'écriture absent (section, cote). LOT22 : dit en
+#: mots, sans nom de clé — la MÊME phrase que ``views/schemas_calepinages.py::JETON_MANQUANT`` (la
+#: clé ``base_empreinte`` reste le ``champ`` du corps de refus, que lit un client d'API).
+MESSAGE_JETON_MANQUANT = ("Il manque l'empreinte du document ouvert : rechargez le "
+                          "calepinage, puis recommencez.")
+
+#: LOT22 — la zone à modifier n'est pas désignée (la clé ``zone_id`` reste le ``champ``).
+MESSAGE_ZONE_MANQUANTE = "Zone manquante : indiquez la zone à modifier."
 
 #: ACAL22 — les SEULES clés racine qu'une écriture par section remplace.
 CLES_SECTION_RACINE = ('horizonProfile', 'poseSurfaces', 'underlay',
@@ -561,8 +566,7 @@ def enregistrer_section(calepinage, cle, valeur, *, base_empreinte,
                 + " (seuls " + ', '.join(CHAMPS_SECTION_ZONE)
                 + " s'écrivent par section).", champ='champs')
         if zone_id in (None, ''):
-            raise LayoutRefuse("Zone manquante : zone_id est obligatoire.",
-                               champ='zone_id')
+            raise LayoutRefuse(MESSAGE_ZONE_MANQUANTE, champ='zone_id')
 
     with transaction.atomic():
         stocke = _relire_sous_verrou(calepinage, base_empreinte)
@@ -919,3 +923,19 @@ def relancer_le_moteur(calepinage, *, user):
     toit = SimpleNamespace(empreinte=empreinte, plafond_panneaux=None) if empreinte else None
     return relancer(None, company=calepinage.company, declencheur={'origine': 'manuel', 'champs': []},
                     auteur=user, forcer=True, toit=toit, calepinage_id=calepinage.pk)
+
+
+def porte_de_la_tache_qui_simule():
+    """Lot 22 (simulation 534 ; cliquet ACAL1009) — ce que la tâche « Simuler » (``tasks.py``) lit
+    de la vente, par CE module (déjà lecteur de la porte ``ventes.services``) : ``contexte``
+    (``with porte.contexte() as etat:`` autour de :func:`relancer_le_moteur` — la pose est
+    simulée dans la tâche), ``SimulationEnCours`` (le refus prévu) et ``message_en_cours``
+    (sa phrase en clair)."""
+    from types import SimpleNamespace
+
+    from apps.ventes.services import (
+        MESSAGE_SIMULATION_EN_COURS, SimulationEnCours, tache_qui_simule_la_pose,
+    )
+
+    return SimpleNamespace(contexte=tache_qui_simule_la_pose, SimulationEnCours=SimulationEnCours,
+                           message_en_cours=MESSAGE_SIMULATION_EN_COURS)

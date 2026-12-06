@@ -133,6 +133,20 @@ class HorizonEconomieTest(unittest.TestCase):
         self.assertNotIn('écrit ici', entree['phrase'])
 
 
+class EcartPvgisTest(unittest.TestCase):
+    def test_la_phrase_n_affirme_pas_des_pertes_egales(self):
+        # Lot 22 : PVGIS applique SES pertes (`loss_pct`) ; elles ne sont egales
+        # a celles de la chaine que si `validation.pertes_totales.egales` est
+        # vrai (sinon `MOTIF_PERTES_INEGALES`). Une phrase du registre ne peut
+        # pas l'affirmer en general : elle dit la condition.
+        entree = next(e for e in _entrees() if e['cle'] == 'production.ecart_pvgis')
+        phrase = entree['phrase']
+        self.assertNotIn('avec les mêmes pertes totales', phrase)
+        self.assertIn('pertes totales', phrase)
+        self.assertIn('égales', phrase)
+        self.assertEqual(entree['valeurs'], {'pvgis': 'validation.total_pvcalc_kwh'})
+
+
 class ServiTest(unittest.TestCase):
 
     def test_le_service_rend_le_fichier_trie(self):

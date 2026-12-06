@@ -42,6 +42,13 @@ const ASSUREURS = {
   autre: 'Autre assureur',
 }
 
+/** R81 — d'où vient l'épingle du site, en mots (`contexte_geographique.source`). Mêmes mots que le rapport du site
+ *  (`services/rapport/site.py`). Une provenance que l'écran ne sait pas nommer reste une phrase en clair : jamais le code. */
+const PROVENANCES_EPINGLE = {
+  lead_roof_point: 'épingle posée par le client',
+  lead_gps: 'coordonnées GPS du lead',
+}
+
 /** Une valeur du serveur, ou le tiret de l'inconnu. Jamais un zéro de repli. */
 function texte(brut) {
   if (brut === null || brut === undefined || brut === '') return '—'
@@ -251,11 +258,11 @@ export default function FicheCalepinage({ detail, onRelire }) {
       setChampsPerso(null)
       onRelire?.()
     } catch (erreur) {
-      // Un refus par code (`{custom_data: {code: [motif]}}`) NOMME le champ.
+      // Un refus par code (`{custom_data: {code: [motif]}}`) NOMME le champ par SON libellé (sinon : le motif seul).
       const parCode = erreur?.response?.data?.custom_data
       setRefusChampsPerso(parCode && typeof parCode === 'object' && !Array.isArray(parCode)
         ? Object.entries(parCode)
-          .map(([code, motif]) => `${code} : ${[].concat(motif).join(' ')}`).join(' · ')
+          .map(([code, motif]) => `${libellesChamps[code] ? `${libellesChamps[code]} : ` : ''}${[].concat(motif).join(' ')}`).join(' · ')
         : refusChamp(erreur, 'custom_data'))
     } finally {
       setEnCours(false)
@@ -763,10 +770,10 @@ export default function FicheCalepinage({ detail, onRelire }) {
             {detail.layout_hash ? detail.layout_hash.slice(0, 12) : '—'}
           </code>
         </Champ>
-        <Champ cle="layout_schema_version" label="Version du schéma">
+        <Champ cle="layout_schema_version" label="Version du format de la conception">
           {texte(detail.layout_schema_version)}
         </Champ>
-        <Champ cle="version_moteur" label="Version du moteur">
+        <Champ cle="version_moteur" label="Version du calcul">
           {texte(detail.version_moteur)}
         </Champ>
 
@@ -820,7 +827,8 @@ export default function FicheCalepinage({ detail, onRelire }) {
 
         <Champ cle="contexte_geographique" label="Contexte géographique">
           {geo.pin || geo.ville || geo.adresse
-            ? [geo.adresse, geo.ville, geo.source && `source : ${geo.source}`]
+            ? [geo.adresse, geo.ville, geo.source && (PROVENANCES_EPINGLE[geo.source]
+                ? `provenance : ${PROVENANCES_EPINGLE[geo.source]}` : 'provenance non précisée')]
               .filter(Boolean).join(' · ')
             : '—'}
         </Champ>
@@ -830,7 +838,7 @@ export default function FicheCalepinage({ detail, onRelire }) {
         <Champ cle="contraintes_site" label="Contraintes de site">
           {contraintes.assureur && contraintes.assureur !== 'aucun'
             ? [
-              ASSUREURS[contraintes.assureur] || contraintes.assureur,
+              ASSUREURS[contraintes.assureur] || ASSUREURS.autre,
               ...Object.values(contraintes.regles || {}),
               contraintes.source?.document && `source : ${[
                 contraintes.source.document, contraintes.source.date,

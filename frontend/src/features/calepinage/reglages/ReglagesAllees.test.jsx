@@ -43,6 +43,20 @@ describe('ACAL893 — Réglages › Allées', () => {
     expect(await screen.findByTestId('cal-allees-message')).toHaveTextContent('tous vos calepinages')
   })
 
+  // Lot 22 (reprise 74ec38028) — un `type="number"` laissait un Chrome en anglais avaler la virgule (« 1,2 » perdu).
+  it('« 1,2 » tapé à la française part en 1,2 m, tel qu’affiché', async () => {
+    getParametres.mockResolvedValue({ data: { degagements: {} } })
+    updateParametres.mockResolvedValue({ data: { degagements: {} } })
+    render(<ReglagesAllees />)
+    await waitFor(() => expect(getParametres).toHaveBeenCalled())
+    fireEvent.change(document.getElementById('cal-allees-largeur'), { target: { value: '1,2' } })
+    expect(document.getElementById('cal-allees-largeur')).toHaveValue('1,2')
+    fireEvent.click(screen.getByTestId('cal-allees-confirmer-societe'))
+    fireEvent.click(screen.getByTestId('cal-allees-enregistrer'))
+    await waitFor(() => expect(updateParametres).toHaveBeenCalledTimes(1))
+    expect(updateParametres.mock.calls[0][0].degagements.allee_technique_m).toBe(1.2)
+  })
+
   it('un nombre illisible n’est pas écrit et le champ fautif est nommé', async () => {
     getParametres.mockResolvedValue({ data: { degagements: {} } })
     render(<ReglagesAllees />)

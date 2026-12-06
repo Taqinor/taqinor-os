@@ -74,6 +74,7 @@ __all__ = [
     'COLONNES_COMPOSANTES',
     'COLONNES_IRRADIANCE', 'CONVENTION_AZIMUT', 'ClientPvgis',
     'EntreeInvalide', 'MOTIF_COMPOSANTES_ABSENTES', 'MOTIF_TMY_HORIZONTAL',
+    'motif_composantes_de',
     'PvgisIndisponible', 'RACINE_API', 'azimut_pvgis', 'cle_de_cache',
     'AVERTISSEMENT_EST_OUEST_SUPPOSE', 'FAMILLE_EST_OUEST', 'jambes_du_pan',
 ]
@@ -165,6 +166,20 @@ COLONNES_COMPOSANTES = ('gb_i_w_m2', 'gd_i_w_m2', 'gr_i_w_m2')
 MOTIF_COMPOSANTES_ABSENTES = (
     "les composantes directe/diffuse de l'irradiance ne sont pas disponibles "
     'pour cette réponse PVGIS : aucune part diffuse n\'est supposée')
+
+
+def motif_composantes_de(serie):
+    """Le motif d'absence des composantes, tel que la SOURCE de la série le dit.
+
+    Chaque source nomme la sienne : ``pvgis_serie`` pose le motif écrit pour
+    une réponse PVGIS, ``meteo_fichier`` celui d'un fichier déposé, tous deux
+    dans ``serie['motif_composantes']``. Une série qui n'en porte pas (reçue à
+    la main, ou dont les composantes manquent seulement sur certains points)
+    retombe sur le motif PVGIS, inchangé.
+    """
+    motif = serie.get('motif_composantes') if isinstance(serie, dict) else None
+    return motif or MOTIF_COMPOSANTES_ABSENTES
+
 
 #: CALX153 — le motif UNIQUE du refus d'une série qui ne porte que
 #: l'irradiance GLOBALE HORIZONTALE. Il vit ICI parce que c'est le SERVICE
@@ -708,8 +723,8 @@ class ClientPvgis:
         }
         if params['endyear'] < params['startyear']:
             raise EntreeInvalide(
-                "La fenêtre d'années est à l'envers : « annee_fin » "
-                f"({params['endyear']}) précède « annee_debut » "
+                "La fenêtre d'années est à l'envers : l'année de fin "
+                f"({params['endyear']}) précède l'année de début "
                 f"({params['startyear']}).", champ='annee_fin')
         return params
 

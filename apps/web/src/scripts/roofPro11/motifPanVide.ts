@@ -137,6 +137,18 @@ export function motifPenteNord(nordique: boolean, poses: number, besoin: number,
     mesures: { azimutDeg: azimut, penteDeg: pente } };
 }
 
+/** Le compte « tiennent » d'un pan en pente, calculé UNE fois : un pan tourné au nord ne reçoit aucune pose (le solveur n'en
+ *  propose pas), donc ce qui tient POUR L'UTILISATEUR y est 0 — jamais le compte géométrique du pavage. Lu par la note du besoin
+ *  (`syncNeedControl`) comme par la note du pan : les deux écrivent la même valeur. */
+export const tiennentSurPan = (fitCount: number, nordique: boolean): number => (nordique ? 0 : fitCount);
+
+/** La phrase « Panneaux qui tiennent : N. » de la note du pan en pente ; à 0 sur un pan nord, elle dit la raison en clair
+ *  (le message du motif du pan, le même que la note du besoin), sinon la raison générale. */
+export function phrasePanneauxTiennent(tiennent: number, nordique: boolean, motif: MotifPanVide | null, lieu = ''): string {
+  if (!nordique) return `Panneaux qui tiennent${lieu} : ${tiennent}.`;
+  return `Panneaux qui tiennent${lieu} : 0 — ${motif?.message ?? 'pan orienté au nord : aucune pose proposée'}.`;
+}
+
 // — Mémoire d'atelier : un motif par pan, semée depuis le document, écrite à la sérialisation. —
 const memoire = new Map<string, MotifPanVide>();
 

@@ -109,7 +109,7 @@ export default function ReglagesGabaritsObstacle({ zonesTypes = null }) {
   const obstacleSansChamp = sansChamp(['type', ...CHAMPS.filter((c) => !c.formes || c.formes.includes(brouillon?.forme)).map((c) => c.cle)])
   const zoneSansChamp = sansChamp(CHAMPS_ZONE.map((c) => c.cle))
 
-  const envoyer = async (section) => {
+  const envoyer = async (section, fait = 'Gabarits d’obstacle enregistrés.') => {
     setMessage(null)
     setErreurs({})
     setEnCours(true)
@@ -120,7 +120,7 @@ export default function ReglagesGabaritsObstacle({ zonesTypes = null }) {
       setServi(res?.data?.zones_types ?? section)
       setBrouillon(null)
       setZone(null)
-      setMessage('Gabarits d’obstacle enregistrés.')
+      setMessage(fait) // lot22 (R83 O4) — le message dit ce qui a été fait
     } catch (e) {
       const { message: motif, champs } = refusServeur(e)
       const parChamp = {}
@@ -143,7 +143,7 @@ export default function ReglagesGabaritsObstacle({ zonesTypes = null }) {
   const supprimer = (cle) => {
     const reste = { ...servi }
     delete reste[cle]
-    return envoyer(reste)
+    return envoyer(reste, estZone(servi[cle]) ? 'Zone supprimée.' : 'Gabarit supprimé.')
   }
   const changer = (c, v) => setBrouillon((b) => ({ ...b, [c]: v }))
   const bouton = 'inline-flex min-h-11 items-center px-3 text-sm font-semibold underline'

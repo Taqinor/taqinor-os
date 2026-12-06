@@ -164,6 +164,24 @@ class RefusTest(SimpleTestCase):
         self._refus({'souche': sans_source},
                     'zones_types.souche.source')
 
+    def test_le_refus_cite_le_nom_saisi_pas_la_cle_fabriquee(self):
+        """lot22 (R83 O3) — la clé est fabriquée par l'écran à partir du nom :
+        le refus dit « Preuve-R83 souche », jamais `preuve_r83_souche`."""
+        sans_source = dict(SOUCHE, libelle='Preuve-R83 souche')
+        sans_source.pop('source')
+        message = self._refus({'preuve_r83_souche': sans_source},
+                              'zones_types.preuve_r83_souche.source')
+        self.assertIn('« Preuve-R83 souche »', message)
+        self.assertNotIn('preuve_r83_souche', message)
+
+    def test_sans_nom_saisi_le_refus_garde_la_cle(self):
+        sans_nom = dict(SOUCHE)
+        sans_nom.pop('libelle')
+        sans_nom.pop('source')
+        message = self._refus({'souche': sans_nom},
+                              'zones_types.souche.source')
+        self.assertIn('« souche »', message)
+
 
 #: CALX104 câblage — un gabarit d'obstacle CIRCULAIRE, sans aucun `genre` de
 #: zone : sa forme et son rayon disent déjà toute sa géométrie.

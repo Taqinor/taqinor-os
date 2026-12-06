@@ -67,7 +67,6 @@ from .pvgis_serie import (
     BASE_HEURE_UTC,
     COLONNES_COMPOSANTES,
     CONVENTION_AZIMUT,
-    MOTIF_COMPOSANTES_ABSENTES,
 )
 # Le bloc ``serie_horaire`` du contrat CALX142 a UN seul constructeur
 # (``pvgis_serie._bloc_serie``) : la borne d'une année, la clé ``tronquee`` et
@@ -78,10 +77,19 @@ from .pvgis_serie import _bloc_serie, _pas_minutes
 
 __all__ = [
     'COLONNE_HORODATAGE', 'COLONNE_IRRADIANCE_PLAN', 'COLONNES_FACULTATIVES',
-    'COLONNES_HORIZONTALES', 'LIGNES_MAX', 'MOTIF_HORIZONTAL_SEUL',
+    'COLONNES_HORIZONTALES', 'LIGNES_MAX', 'MOTIF_COMPOSANTES_ABSENTES_FICHIER',
+    'MOTIF_HORIZONTAL_SEUL',
     'OCTETS_MAX', 'PAS_ATTENDU_MINUTES', 'SEPARATEURS', 'MeteoFichierRefuse',
     'lire_serie_meteo',
 ]
+
+#: ACAL376 — le motif d'absence des composantes pour un FICHIER déposé. Il
+#: nomme la source réelle : ``pvgis_serie.MOTIF_COMPOSANTES_ABSENTES`` parle
+#: d'une « réponse PVGIS », fausse ici (aucun appel PVGIS n'a eu lieu). Les
+#: étapes direct/diffus le lisent dans ``serie['motif_composantes']``.
+MOTIF_COMPOSANTES_ABSENTES_FICHIER = (
+    "les composantes directe/diffuse de l'irradiance ne sont pas disponibles "
+    "dans le fichier météo déposé : aucune part diffuse n'est supposée")
 
 #: La colonne d'instant, obligatoire.
 COLONNE_HORODATAGE = 'horodatage'
@@ -455,7 +463,7 @@ def lire_serie_meteo(fichier, *, fournisseur='', nom_fichier='',
         'points': points,
         'composantes_disponibles': disponibles,
         'motif_composantes': (None if disponibles
-                              else MOTIF_COMPOSANTES_ABSENTES),
+                              else MOTIF_COMPOSANTES_ABSENTES_FICHIER),
         'serie_horaire': _bloc_serie(points, annees, None,
                                      composantes=disponibles),
         'meteo': _bloc_meteo_fichier(

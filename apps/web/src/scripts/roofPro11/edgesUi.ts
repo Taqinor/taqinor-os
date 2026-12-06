@@ -192,7 +192,16 @@ export function createEdgesUi(ctx: Ctx, deps: EdgesUiDeps = {}): EdgesUi {
       ...(Number.isFinite(a.pitchDeg) ? { pitchDeg: a.pitchDeg } : {}),
     });
     const others = ctx.areas.filter((a) => a.id !== active.id).map((a) => zoneOf(a));
-    return deduceEdgeDetails(zoneOf(active, ring), others).map(({ index, type }) => ({ index, type }));
+    // lot22 (R83 O5) — le pan ACTIF se lit sur l'état VIVANT du `ctx` (toit, azimut, pente), comme `serializeLayout` et
+    // `poserRetraitsSurPanActif` : son enregistrement n'est re-figé qu'au changement de pan, et le panneau disait « Rive
+    // (déduit du tracé) » là où « Enregistrer » écrit égout ou inconnue.
+    const vif: EdgeDeductionZone = {
+      vertices: ring,
+      roofType: ctx.roofType,
+      facingAzimuthDeg: ctx.facingAzimuthDeg,
+      ...(Number.isFinite(ctx.pitchDeg) ? { pitchDeg: ctx.pitchDeg } : {}),
+    };
+    return deduceEdgeDetails(vif, others).map(({ index, type }) => ({ index, type }));
   }
 
   /** Saisie existante pour le segment `index` sur la zone active, ou undefined. */

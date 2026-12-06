@@ -67,7 +67,7 @@ from apps.calepinage.services.etapes import fiche_du_module
 import math
 
 from apps.calepinage.services import etapes
-from apps.calepinage.services.pvgis_serie import MOTIF_COMPOSANTES_ABSENTES
+from apps.calepinage.services.pvgis_serie import motif_composantes_de
 from core.calepinage.soleil import position_solaire
 from ..valeurs import nombre as _nombre
 
@@ -205,7 +205,7 @@ def appliquer(serie, contexte):
             libelle, "La série horaire est vide : aucun angle d'incidence "
             'ne peut y être calculé.', champ='serie.points')
     if any(point.get('gb_i_w_m2') is None for point in points):
-        return serie, etapes.etape_omise(libelle, MOTIF_COMPOSANTES_ABSENTES)
+        return serie, etapes.etape_omise(libelle, motif_composantes_de(serie))
 
     plan, refus = _plan(contexte)
     if refus:

@@ -36,7 +36,7 @@ from ..services.pertes import CATALOGUE, CLES_SOCIETE_PAR_POSTE, PertesInvalides
 from ..services.pertes import enregistrer_pertes as persister_pertes
 from ..services.simulation import (
     DETAIL_DEJA_CALCULE, SimulationRefusee, construire_contexte,
-    fichier_meteo_depose, verifier_simulable,
+    empreinte_deja_calculee, fichier_meteo_depose, verifier_simulable,
 )
 from ..services.simulation import CLE_SIMULATION as CLE_ENTETE_SIMULATION
 from .calepinages import CalepinageViewSet
@@ -308,8 +308,9 @@ def simuler(self, request, pk=None):
     entete = (porteur.resultat or {}).get(CLE_ENTETE_SIMULATION) \
         if isinstance(porteur.resultat, dict) else None
     entete = entete if isinstance(entete, dict) else {}
-    if (not forcer and meta['hash_entree']
-            and entete.get('hash_entree') == meta['hash_entree']):
+    # Lot 22 (reprise R62) — LA garde du service : un résultat rangé comme
+    # une année sur un fichier météo court se recalcule à la relance.
+    if not forcer and empreinte_deja_calculee(porteur, meta['hash_entree']):
         return Response({
             CLE_DEJA_CALCULE: True,
             'calcule_le': entete.get('calcule_le'),

@@ -54,6 +54,9 @@
       "motif": "Onduleur de remplacement commandé : la fiche sera complétée avant la pose."
     }
   },
+  "exemple_refus_403": {
+    "derogation_electrique": "Dérogation réservée aux approbateurs : demandez à quelqu'un qui a le droit d'approuver un calepinage de la poser."
+  },
   "exemple_derogue": {
     "devis": 412,
     "reference": "DEV-202610-0042",

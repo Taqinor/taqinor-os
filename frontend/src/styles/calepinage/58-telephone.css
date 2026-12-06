@@ -546,6 +546,10 @@
   background: var(--cal-papier);
   box-shadow: var(--cal-ombre-feuille);
 }
+/* R82 O6 — dans la colonne du téléphone, la feuille prend TOUT le reste sous la scène : sans cela, tant que les chiffres
+   n'étaient pas arrivés elle ne faisait que sa hauteur vide, le pied d'actions flottait au milieu de l'écran puis sautait
+   en bas d'un coup. Il reste en bas, avec ou sans chiffres. */
+.cal-tel > .cal-client-corps { flex-grow: 1; }
 /* Le soleil : UNE carte blanche (rayon 18) — lecture 48 × 48, l'heure au-dessus de la piste, Hiver | Été. */
 .cal-coque .cal-client-soleil {
   display: grid;
@@ -682,6 +686,8 @@
   .cal-client-marine-filet { margin: 22px 0; }
   .cal-client-marine-grille { gap: 18px; }
   .cal-client-marine-valeur { font-size: 2.5rem; }
+  /* ACAL2023 — une valeur en mots (« calcul en cours ») garde sa taille de texte au bureau : à 2,5 rem « calcul » ne tenait plus dans la colonne (≈ 150 px) de la carte à `overflow: hidden`. */
+  .cal-client-marine-valeur-texte { font-size: 1.25rem; }
   .cal-client-marine-valeur small { font-size: 1.25rem; }
   .cal-client-marine-mentions { display: flex; flex-direction: column; gap: 6px; margin-top: 22px; }
   .cal-client-nuit .cal-client-mention { padding: 0; font-size: 0.8125rem; line-height: 1.5; color: var(--cal-bulle-texte); }

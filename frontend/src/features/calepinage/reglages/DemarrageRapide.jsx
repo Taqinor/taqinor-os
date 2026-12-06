@@ -139,13 +139,14 @@ function LigneProfil({ v, reglages, coche, peut, onBascule }) {
         <ValeurPubliee texte={valeurLisible(v.valeur, v.unite)} publiee={!/suppos/i.test(sourceCourte(v.reference))} />
         {precision ? <span className="text-xs text-muted-foreground">{precision}</span> : null}
       </span>
-      <span className="flex flex-col pr-3">
+      <span className="flex flex-col pr-5">
         {/* La citation complète (page, URL entière, date de lecture) : en infobulle et pour les lecteurs
-            d'écran — plus de ligne dépliable qui allongerait chaque rangée. */}
-        <span className="flex items-center gap-2" title={citation}>
-          <span className="font-semibold">{sourceCourte(v.reference)}</span>
+            d'écran — plus de ligne dépliable qui allongerait chaque rangée. Le libellé passe à la ligne
+            (`min-w-0`), « ouvrir » garde sa taille et son écart : il ne colle plus à la colonne État. */}
+        <span className="flex flex-wrap items-center gap-x-3 gap-y-0" title={citation}>
+          <span className="min-w-0 font-semibold">{sourceCourte(v.reference)}</span>
           <a href={v.url} target="_blank" rel="noreferrer"
-            className="inline-flex min-h-[44px] items-center gap-1 text-sm text-info underline underline-offset-2 hover:text-foreground"
+            className="inline-flex min-h-[44px] flex-none items-center gap-1 text-sm text-info underline underline-offset-2 hover:text-foreground"
             aria-label={`Ouvrir la source : ${sourceCourte(v.reference)}`}>
             ouvrir<ExternalLink size={14} aria-hidden="true" />
           </a>
@@ -325,7 +326,7 @@ export default function DemarrageRapide({ reglages, peutApprouver, onChange, aut
           <span className="font-semibold text-foreground" aria-current="page">Démarrage rapide</span>
         </nav>
       ) : null}
-      <div className={seul ? 'flex items-end justify-between gap-8 px-7 pt-3.5' : ''}>
+      <div className={seul ? 'flex flex-col items-start gap-3 px-4 pt-3.5 sm:flex-row sm:items-end sm:justify-between sm:gap-8 sm:px-7' : ''}>
       <div className="flex flex-col gap-1.5">
         <Titre className={seul ? 'font-display text-[32px] font-bold leading-[1.15] tracking-[-0.02em]' : 'text-base font-semibold text-foreground'}>
           Démarrage rapide
@@ -387,7 +388,7 @@ export default function DemarrageRapide({ reglages, peutApprouver, onChange, aut
         </div>
       </section>
 
-      <div className={`mt-auto flex flex-none flex-wrap items-center gap-4 ${seul ? `min-h-[76px] rounded-[var(--cal-rayon-panneau)] py-3 pl-6 pr-3 ${OMBRE}` : ''}`}>
+      <div data-testid="acal405-pied" className={`mt-auto flex flex-none flex-wrap items-center gap-4 ${seul ? `min-h-[76px] rounded-[var(--cal-rayon-panneau)] py-3 pl-6 pr-3 ${OMBRE}` : ''}`}>
         <span className={`flex min-w-[260px] flex-1 items-start gap-2.5 text-muted-foreground ${seul ? 'text-[13px] leading-normal' : 'text-sm leading-snug'}`}>
           <Info size={18} className="mt-0.5 flex-none" aria-hidden="true" />
           Tant qu’une valeur publiée sert, le résultat porte la mention « valeur publiée, non mesurée ».
@@ -398,7 +399,7 @@ export default function DemarrageRapide({ reglages, peutApprouver, onChange, aut
             type="button"
             variant="ghost"
             disabled={occupe || enLecture || echecLecture}
-            className="h-11 rounded-[10px] px-3 text-sm text-muted-foreground"
+            className="h-11 rounded-[10px] px-3 text-sm text-muted-foreground max-sm:w-full max-sm:justify-center"
             data-testid="acal405-retirer"
             onClick={() => agir(
               () => calepinageApi.parametres.retirerProfilDepart(),
@@ -410,7 +411,7 @@ export default function DemarrageRapide({ reglages, peutApprouver, onChange, aut
         )}
         <a
           href="/calepinage/reglages#calx69-section-simulation"
-          className="flex h-[52px] items-center rounded-[var(--cal-rayon-pile)] border border-[color:var(--cal-filet-fort)] bg-card px-5 text-[15px] font-semibold text-foreground no-underline hover:bg-muted"
+          className="flex h-[52px] items-center max-sm:w-full max-sm:justify-center rounded-[var(--cal-rayon-pile)] border border-[color:var(--cal-filet-fort)] bg-card px-5 text-[15px] font-semibold text-foreground no-underline hover:bg-muted"
           data-testid="acal405-saisir-main"
         >
           Tout saisir à la main
@@ -419,7 +420,7 @@ export default function DemarrageRapide({ reglages, peutApprouver, onChange, aut
           <BoutonOr
             fleche
             disabled={occupe || enLecture || echecLecture || nbChoisies === 0}
-            className="cal-bouton-or-grand px-6"
+            className="cal-bouton-or-grand px-6 max-sm:w-full max-sm:justify-center"
             data-testid="acal405-appliquer"
             onClick={() => agir(
               () => calepinageApi.parametres.appliquerProfilDepart(choisies),
@@ -429,10 +430,10 @@ export default function DemarrageRapide({ reglages, peutApprouver, onChange, aut
             {libelleAppliquer()}
           </BoutonOr>
         )}
+        {message && (
+          <p role="status" className="basis-full text-sm font-medium text-foreground" data-testid="acal405-message">{message}</p>
+        )}
       </div>
-      {message && (
-        <p role="status" className="text-sm text-muted-foreground" data-testid="acal405-message">{message}</p>
-      )}
     </Card>
   )
 }

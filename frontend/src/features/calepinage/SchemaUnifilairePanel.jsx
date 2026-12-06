@@ -4,7 +4,7 @@ import { AlertCircle } from 'lucide-react'
 import calepinageApi from '../../api/calepinageApi'
 import useResource from '../../hooks/useResource'
 import { renderTrustedSvg } from '../../lib/trustedSvg'
-import { Button, Card, Input, Label } from '../../ui'
+import { Button, Card, Dialog, DialogContent, DialogTitle, Input, Label } from '../../ui'
 import RetourAtelier from './atelier/RetourAtelier'
 import { telechargerBlob } from './exportImage'
 import {
@@ -21,12 +21,21 @@ const MOTIF_LECTURE_SEULE = 'Conception figée : révisez le devis (nouvelle ver
 const SANS_ONDULEUR = /aucun onduleur désigné/i
 const titreManquantes = (lignes) => (lignes.some((l) => SANS_ONDULEUR.test(l)) ? 'Onduleur à désigner' : 'Fiche technique incomplète')
 
+/* Lot 22 (reprise 5ba094734) — « rien à dessiner » (aucun panneau posé, ou panneaux posés sans chaîne calculée) est
+   servi dans `bloquants`, mais rien n'y est non conforme : le titre dit que le schéma n'est pas encore là. Même
+   mécanique que « Onduleur à désigner » : le titre suit le motif servi, la phrase reste mot pour mot. */
+const SANS_PANNEAU = /aucun panneau n['’]est posé/i
+const SANS_DESSIN = /aucun panneau n['’]est posé|chaînes de ce calepinage ne sont pas calculées/i
+const titreBloquants = (lignes) => (lignes.some((l) => SANS_DESSIN.test(l)) ? 'Schéma pas encore disponible' : 'Conception non conforme')
+
 const LISTES = [
   { cle: 'manquantes', titre: titreManquantes },
-  { cle: 'bloquants', titre: 'Conception non conforme' },
+  { cle: 'bloquants', titre: titreBloquants },
 ]
 
-export function MotifsSchema({ donnees }) {
+/* `onPoserPanneaux` : fourni par l'étape Schéma de l'atelier (qui sait ouvrir l'étape Panneaux) ; la page autonome
+   n'en a pas et n'affiche aucun lien. */
+export function MotifsSchema({ donnees, onPoserPanneaux = null }) {
   const blocs = LISTES
     .map(({ cle, titre }) => {
       const lignes = donnees?.[cle] || []
@@ -52,6 +61,11 @@ export function MotifsSchema({ donnees }) {
       <ul className="list-disc pl-5 text-sm text-muted-foreground">
         {bloc.lignes.map((ligne) => <li key={ligne}>{ligne}</li>)}
       </ul>
+      {onPoserPanneaux && bloc.lignes.some((l) => SANS_PANNEAU.test(l)) ? (
+        <Button type="button" variant="outline" size="sm" className="self-start" onClick={onPoserPanneaux}>
+          Aller à l’étape Panneaux
+        </Button>
+      ) : null}
     </div>
     ))}
   </>)
@@ -214,12 +228,21 @@ function Coffret({ titre, boite, onOuvrir, cleCible }) {
       {detail && <Lignes x={x + 12} y={y + 50} lignes={detail} pas={16} className="csch-t12 csch-attenue" />}
       {organes.map((o, i) => {
         const oy = y + 42 + i * 66
+        // lot22 (R76 D1) — un nom plus long que la place (« Coupure d'urgence DC (arrêt rapide) ») se coupe en deux lignes DANS
+        // la boîte de l'organe (il en sortait et passait sous l'étiquette « entrée 1 ») ; la ligne de détail descend d'autant,
+        // et ne garde qu'une ligne quand le nom en prend deux : tout tient dans les 56 px de la boîte.
+        const nom = couperTexte(o.nom, 17, 2)
+        const decal = (nom.length - 1) * 14
         return (
           <g key={o.clef}>
             <rect x={x + 12} y={oy} width={l - 24} height="56" rx="8" className="csch-organe" />
             <g transform={`translate(${x + 20} ${oy + 16})`} className="csch-picto">{PICTOS[o.picto]}</g>
-            <text x={x + 54} y={oy + 20} className="csch-t14">{o.nom}</text>
-            <Lignes x={x + 54} y={oy + 36} lignes={couperTexte(o.detail, 19, 2)} pas={14} className="csch-t12 csch-attenue" />
+            <text x={x + 54} y={oy + 20} className="csch-t14">
+              {nom.map((ligne, k) => (
+                <tspan key={k} x={x + 54} dy={k === 0 ? 0 : 14}>{k < nom.length - 1 ? `${ligne} ` : ligne}</tspan>
+              ))}
+            </text>
+            <Lignes x={x + 54} y={oy + 36 + decal} lignes={couperTexte(o.detail, 19, nom.length > 1 ? 1 : 2)} pas={14} className="csch-t12 csch-attenue" />
           </g>
         )
       })}
@@ -444,7 +467,8 @@ function EditionSchema({ id, donnees, onPoste, lectureSeule = false }) {
           <li key={bloc.clef} className="grid gap-2 sm:grid-cols-2" data-testid={`acal161-bloc-${bloc.clef}`}>
             {[['libelles', 'titre', 'Libellé'], ['reperes', 'repere', 'Repère']].map(([rubrique, cle, libelle]) => (
               <div key={rubrique} className="flex flex-col gap-1">
-                <Label htmlFor={`acal161-${rubrique}-${bloc.clef}`}>{`${libelle} — ${bloc.clef}`}</Label>
+                {/* R64 D4 — le bloc est nommé comme sur la planche (titre servi), jamais par sa clef. */}
+                <Label htmlFor={`acal161-${rubrique}-${bloc.clef}`}>{`${libelle} — ${bloc.titre || bloc.repere || 'bloc sans libellé'}`}</Label>
                 <Input
                   id={`acal161-${rubrique}-${bloc.clef}`}
                   value={saisie[rubrique][bloc.clef] ?? (bloc[cle] ?? '')}
@@ -489,6 +513,8 @@ export default function SchemaUnifilairePanel({ calepinageId, lectureSeule = fal
   const balisage = renderTrustedSvg(data?.svg)
   const [motifExport, setMotifExport] = useState(null)
   const [dxfEnCours, setDxfEnCours] = useState(false)
+  // R64 — la vignette tient dans la largeur du panneau (illisible) : un clic l'ouvre en grand.
+  const [agrandi, setAgrandi] = useState(false)
 
   // CALX236 — le clic sérialise le SVG déjà reçu (`data.svg`) : aucun second
   // appel à `schemaUnifilaire()`, aucune route neuve.
@@ -525,15 +551,31 @@ export default function SchemaUnifilairePanel({ calepinageId, lectureSeule = fal
       {balisage
         ? (
           <>
+            {/* R64 — la vignette est un BOUTON : clic (ou Entrée, Espace) ouvre la même planche en grand, dans
+                `PlancheSchema` (le SVG servi, zoom et déplacement), au lieu d'une vignette illisible. */}
             <div
               data-testid="cal195-svg"
-              className="max-w-full overflow-x-auto [&>svg]:block [&>svg]:h-auto [&>svg]:max-w-full"
+              role="button"
+              tabIndex={0}
+              aria-label="Agrandir le schéma unifilaire"
+              title="Agrandir le schéma"
+              onClick={() => setAgrandi(true)}
+              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setAgrandi(true) } }}
+              className="max-w-full cursor-zoom-in overflow-x-auto rounded-md focus-ring [&>svg]:block [&>svg]:h-auto [&>svg]:max-w-full"
               /* Le SVG vient du serveur, jamais d'une saisie. Il passe malgré
                  tout par `renderTrustedSvg` (VX120, défense en profondeur) :
                  un balisage capable d'exécuter du code n'est PAS inséré — on
                  montre alors les motifs plutôt qu'un cadre piégé. */
               dangerouslySetInnerHTML={balisage}
             />
+            <Dialog open={agrandi} onOpenChange={setAgrandi}>
+              <DialogContent className="w-[calc(100vw-2rem)] max-w-[calc(100vw-2rem)] p-2" aria-describedby={undefined}>
+                <DialogTitle className="sr-only">Schéma unifilaire agrandi</DialogTitle>
+                <div className="flex h-[calc(100dvh-6rem)] min-h-0 flex-col">
+                  <PlancheSchema balisage={balisage} />
+                </div>
+              </DialogContent>
+            </Dialog>
             {/* CALX236 — les boutons n'existent QUE quand un schéma est
                 affiché : `svg` nul n'a rien à exporter. */}
             <div className="flex flex-wrap gap-2" data-testid="calx236-export">

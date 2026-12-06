@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, cleanup, waitFor, within } from '@testing-library/react'
+import { render, screen, cleanup, waitFor, within, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { exempleContrat } from '../../../test/fixtures/contractSamples'
@@ -17,6 +17,7 @@ vi.mock('../../../api/calepinageApi', () => ({
       pretAEnvoyer: vi.fn(),
       explications: vi.fn(() => Promise.resolve({ data: { entrees: [] } })),
       get: vi.fn(),
+      parcours: vi.fn(),
     },
   },
 }))
@@ -26,7 +27,9 @@ import PretAEnvoyer from './PretAEnvoyer'
 import { libelleEtat } from '../electrique/etatVerdict'
 import RailGuide from './RailGuide'
 import { ongletParCle } from '../atelier/onglets'
-import { ETAPE_DU_CODE, MESSAGE_ECHEC, MESSAGE_LENT, rangerControles, valeurAffichee } from './PretAEnvoyer.helpers'
+import {
+  ETAPE_DU_CODE, MESSAGE_ECHEC, MESSAGE_LENT, groupeDuControle, rangerControles, valeurAffichee,
+} from './PretAEnvoyer.helpers'
 
 const pret = exempleContrat('calepinage', 'calepinage_pret_a_envoyer', 'exemple')
 const etapeDuCode = exempleContrat('calepinage', 'calepinage_pret_a_envoyer', 'etape_du_code')
@@ -170,6 +173,245 @@ describe('PretAEnvoyer — ordre des listes (H3)', () => {
     expect(screen.getByTestId('cal-etape-panneaux').dataset.etat).toBe('fait')
     expect(screen.getByTestId('cal-etape-panneaux')).not.toHaveTextContent('à régler')
   })
+
+  // Lot 22 (R81) — première ouverture, la liste « Prêt à envoyer ? » pas encore lue : le rail disait « fait » (parcours)
+  // puis « 2 à régler » quand la lecture arrivait, sans aucune écriture. Tant que la lecture n'est pas arrivée il ne
+  // dit NI « fait » NI « à régler » ; il lit lui-même la liste complète (une carte n'est pas toujours montée).
+  it('lot 22 R81 — le rail ne dit « fait » qu’une fois la liste lue : état neutre, puis le même état que la liste', async () => {
+    let servir
+    calepinageApi.calepinages.pretAEnvoyer.mockImplementation(() => new Promise((r) => { servir = r }))
+    render(
+      <MemoryRouter>
+        <RailGuide vertical calepinageId={301} etapeActive="documents" onChoisir={() => {}}
+          etats={{ toit: 'fait', panneaux: 'fait' }} manque={[{ etape: 'toit' }, { etape: 'toit' }, { etape: 'toit' }]} />
+      </MemoryRouter>,
+    )
+    const toit = screen.getByTestId('cal-etape-toit')
+    const panneaux = screen.getByTestId('cal-etape-panneaux')
+    // Lecture en cours : ni « fait », ni « à régler », sur aucune étape.
+    expect(toit.dataset.etat).toBe('')
+    expect(panneaux.dataset.etat).toBe('')
+    expect(toit).not.toHaveTextContent('à régler')
+    expect(screen.queryByTestId('cal-etape-toit-etat')).toBeNull()
+    expect(screen.getByTestId('cal-rail-etapes')).toHaveAttribute('aria-busy', 'true')
+    await waitFor(() => expect(calepinageApi.calepinages.pretAEnvoyer).toHaveBeenCalledTimes(1))
+    await act(async () => {
+      servir(servi([ligne(modeleARegler, 'pentes_confirmees'), ligne(modeleARegler, 'obstacle_hors_pan'),
+        ligne(modeleOk, 'kwc_coherent')]))
+    })
+    // La liste est lue : « 2 à régler » sur Toit (jamais « fait »), « fait » sur Panneaux, une fois, sans repasser par autre chose.
+    await waitFor(() => expect(toit).toHaveTextContent('2 à régler'))
+    expect(toit.dataset.etat).toBe('en_cours')
+    expect(panneaux.dataset.etat).toBe('fait')
+    expect(screen.getByTestId('cal-rail-etapes')).not.toHaveAttribute('aria-busy')
+  })
+
+  it('lot 22 R81 — liste illisible : le rail retombe sur le parcours servi, sans rester neutre', async () => {
+    calepinageApi.calepinages.pretAEnvoyer.mockRejectedValue(new Error('réseau'))
+    render(
+      <MemoryRouter>
+        <RailGuide vertical calepinageId={302} etapeActive="documents" onChoisir={() => {}}
+          etats={{ toit: 'fait' }} manque={[]} />
+      </MemoryRouter>,
+    )
+    expect(screen.getByTestId('cal-etape-toit').dataset.etat).toBe('')
+    await waitFor(() => expect(screen.getByTestId('cal-etape-toit').dataset.etat).toBe('fait'))
+  })
+
+  // R42 — à l'étape Électrique seule l'étape Électrique était lue (`filtre`) : le rail disait Panneaux « fait » (parcours)
+  // puis « 1 à régler » à Documents (lecture complète). UNE liste : le rail relit UNE FOIS la liste complète quand
+  // la lecture publiée ne couvre qu'une étape, et tout le rail parle de la même liste.
+  it('R42 — le rail ne dit pas Panneaux « fait » à l’étape Électrique quand la liste complète y a un point à régler', async () => {
+    const parEtape = (controles) => controles.filter((c) => c.code !== 'kwc_coherent')
+    const complete = [
+      ligne(modeleARegler, 'kwc_coherent'), ligne(modeleOk, 'pans_vides'),
+      ligne(modeleARegler, 'chutes_tension'), ligne(modeleOk, 'tension_froid'),
+    ]
+    calepinageApi.calepinages.pretAEnvoyer.mockImplementation((id, params) => Promise.resolve(
+      servi(params?.etape ? parEtape(complete).filter((c) => ETAPE_DU_CODE[c.code] === params.etape) : complete)))
+    render(
+      <MemoryRouter>
+        <RailGuide vertical calepinageId={111} etapeActive="electrique" onChoisir={() => {}}
+          etats={{ toit: 'fait', panneaux: 'fait', electrique: 'en_cours' }} manque={[]} />
+        <PretAEnvoyer testIdCompte="compte" calepinageId={111} filtre="electrique" court />
+      </MemoryRouter>,
+    )
+    expect(await screen.findByTestId('compte')).toHaveTextContent('1 point à régler')
+    await waitFor(() => expect(screen.getByTestId('cal-etape-panneaux')).toHaveTextContent('1 à régler'))
+    expect(screen.getByTestId('cal-etape-panneaux').dataset.etat).not.toBe('fait')
+    // Le compte de l'étape ouverte ne bouge pas, celui de Toit (rien à régler) reste « fait ».
+    expect(screen.getByTestId('cal-etape-electrique')).toHaveTextContent('1 à régler')
+    expect(screen.getByTestId('cal-etape-toit').dataset.etat).toBe('fait')
+    // UNE relecture complète, pas une à chaque rendu.
+    const completes = calepinageApi.calepinages.pretAEnvoyer.mock.calls.filter(([, p]) => !p)
+    expect(completes).toHaveLength(1)
+  })
+
+  /* Reprise de dee5cda40 (critique R42) — la lecture complète publiée à l'étape Électrique n'était jamais périmée : un point
+     corrigé dans Panneaux puis enregistré restait « 1 à régler » sur le rail (le parcours relu était ignoré). Le rail prend
+     la lecture la PLUS RÉCENTE : un parcours DEMANDÉ après une publication la remplace. Vrai câblage : `useParcours`
+     (relu à chaque enregistrement) → `RailEtapes` → `RailGuide`. */
+  it('reprise R42 — Électrique lue, correction dans Panneaux enregistrée : le rail de Panneaux ne dit plus « 1 à régler »', async () => {
+    const { useParcours } = await import('../atelier/parcoursGuide')
+    const { default: RailEtapes } = await import('../atelier/coque/RailEtapes')
+    let corrige = false
+    const complete = () => [
+      ligne(corrige ? modeleOk : modeleARegler, 'kwc_coherent'), ligne(modeleOk, 'pans_vides'),
+      ligne(modeleARegler, 'chutes_tension'), ligne(modeleOk, 'tension_froid'),
+    ]
+    calepinageApi.calepinages.pretAEnvoyer.mockImplementation((id, params) => Promise.resolve(
+      servi(params?.etape ? complete().filter((c) => ETAPE_DU_CODE[c.code] === params.etape) : complete())))
+    calepinageApi.calepinages.parcours.mockResolvedValue({ data: {
+      etapes: [{ cle: 'toit', etat: 'fait' }, { cle: 'panneaux', etat: 'fait' }, { cle: 'electrique', etat: 'en_cours' }],
+      manque: [],
+    } })
+    function Atelier({ etape, enregistreLe }) {
+      const parcours = useParcours(112, enregistreLe)
+      return (
+        <MemoryRouter>
+          <RailEtapes calepinageId={112} etapeActive={etape} parcours={parcours} onChoisir={() => {}}
+            avance={false} onAvance={() => {}} />
+          {etape === 'electrique' && <PretAEnvoyer testIdCompte="compte" calepinageId={112} filtre="electrique" court />}
+        </MemoryRouter>
+      )
+    }
+    const { rerender } = render(<Atelier etape="electrique" enregistreLe={null} />)
+    // Électrique lue : la relecture complète met Panneaux à « 1 à régler » (la liste y a un point).
+    await waitFor(() => expect(screen.getByTestId('cal-etape-panneaux')).toHaveTextContent('1 à régler'))
+    // Panneaux : le point est corrigé puis enregistré (nouvelle heure ⇒ parcours relu).
+    corrige = true
+    rerender(<Atelier etape="panneaux" enregistreLe="2026-12-06T10:00:00Z" />)
+    await waitFor(() => expect(calepinageApi.calepinages.parcours).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(screen.getByTestId('cal-etape-panneaux')).not.toHaveTextContent('à régler'))
+    expect(screen.getByTestId('cal-etape-panneaux').dataset.etat).toBe('fait')
+    // Aucune requête multipliée : toujours UNE relecture complète.
+    expect(calepinageApi.calepinages.pretAEnvoyer.mock.calls.filter(([, p]) => !p)).toHaveLength(1)
+  })
+
+  /* Lot 22 (compte-pose-vivante) — après un changement de pose, le rail et la carte gardaient le compte de l'ANCIENNE pose.
+     Pose changée à l'écran (signal de l'étape Électrique) ⇒ « à relire » ; pose enregistrée ⇒ « lecture en cours… » jusqu'à
+     ce que le parcours ET la carte soient relus, UNE fois chacun ; aucun nombre nulle part entre-temps. Vrai câblage :
+     `useParcours` → `RailEtapes` → `RailGuide`, et la carte « Prêt à envoyer ? » montée à côté. */
+  it('lot 22 — pose changée puis enregistrée : ni le rail ni la carte ne gardent le compte de l’ancienne pose', async () => {
+    const { useParcours } = await import('../atelier/parcoursGuide')
+    const { default: RailEtapes } = await import('../atelier/coque/RailEtapes')
+    const { signalerPoseDifferente } = await import('./lecturePretAEnvoyer')
+    let corrige = false
+    const complete = () => [
+      ligne(modeleOk, 'kwc_coherent'), ligne(modeleOk, 'pans_vides'),
+      ligne(corrige ? modeleOk : modeleARegler, 'chutes_tension'), ligne(modeleOk, 'tension_froid'),
+    ]
+    calepinageApi.calepinages.pretAEnvoyer.mockImplementation((id, params) => Promise.resolve(
+      servi(params?.etape ? complete().filter((c) => ETAPE_DU_CODE[c.code] === params.etape) : complete())))
+    const parcoursServi = { data: {
+      etapes: [{ cle: 'toit', etat: 'fait' }, { cle: 'panneaux', etat: 'fait' }, { cle: 'electrique', etat: 'en_cours' }],
+      manque: [],
+    } }
+    calepinageApi.calepinages.parcours.mockResolvedValue(parcoursServi)
+    function Atelier({ enregistreLe }) {
+      const parcours = useParcours(113, enregistreLe)
+      return (
+        <MemoryRouter>
+          <RailEtapes calepinageId={113} etapeActive="electrique" parcours={parcours} onChoisir={() => {}}
+            avance={false} onAvance={() => {}} />
+          <PretAEnvoyer testIdCompte="compte" calepinageId={113} filtre="electrique" court />
+        </MemoryRouter>
+      )
+    }
+    const { rerender } = render(<Atelier enregistreLe={null} />)
+    await waitFor(() => expect(screen.getByTestId('cal-etape-electrique')).toHaveTextContent('1 à régler'))
+    expect(screen.getByTestId('compte')).toHaveTextContent('1 point à régler')
+    const lecturesCarte = () => calepinageApi.calepinages.pretAEnvoyer.mock.calls.filter(([, p]) => p?.etape).length
+    expect(lecturesCarte()).toBe(1)
+
+    // 1. Un panneau déplacé à l'écran (l'étape Électrique le signale) : le compte lu est celui de l'ancienne pose.
+    act(() => signalerPoseDifferente(113, true))
+    expect(screen.getByTestId('cal-etape-electrique')).toHaveTextContent('à relire')
+    expect(screen.getByTestId('cal-etape-electrique')).not.toHaveTextContent(/\d/)
+    expect(screen.getByTestId('compte')).toHaveTextContent('à relire')
+    expect(screen.getByTestId('compte')).not.toHaveTextContent(/\d/)
+    // Aucun geste ne relit : pas de requête tant que la pose n'est pas enregistrée.
+    expect(lecturesCarte()).toBe(1)
+
+    // 2. La pose est enregistrée (le point est corrigé) : relecture UNE fois, « lecture en cours… » jusque-là.
+    let servirParcours
+    calepinageApi.calepinages.parcours.mockImplementationOnce(() => new Promise((r) => { servirParcours = r }))
+    corrige = true
+    rerender(<Atelier enregistreLe="2026-12-06T10:00:00Z" />)
+    act(() => signalerPoseDifferente(113, false))
+    await waitFor(() => expect(calepinageApi.calepinages.parcours).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(lecturesCarte()).toBe(2))
+    expect(screen.getByTestId('cal-etape-electrique')).toHaveTextContent('lecture en cours…')
+    expect(screen.getByTestId('cal-etape-electrique')).not.toHaveTextContent(/\d/)
+    expect(screen.getByTestId('compte')).toHaveTextContent('lecture en cours…')
+    expect(screen.getByTestId('compte')).not.toHaveTextContent(/\d/)
+
+    // 3. Tout est relu : le compte de la NOUVELLE pose, partout le même.
+    await act(async () => { servirParcours(parcoursServi) })
+    await waitFor(() => expect(screen.getByTestId('compte')).toHaveTextContent('Prêt à envoyer'))
+    expect(screen.getByTestId('cal-etape-electrique')).not.toHaveTextContent('à régler')
+    expect(screen.getByTestId('cal-etape-electrique')).not.toHaveTextContent('lecture en cours')
+    // Pas de boucle : une relecture de la carte par enregistrement, une seule relecture complète en tout.
+    expect(lecturesCarte()).toBe(2)
+    expect(calepinageApi.calepinages.pretAEnvoyer.mock.calls.filter(([, p]) => !p)).toHaveLength(1)
+  })
+
+  /* Reprise de c29a438e8 (critique lot 22) — le parcours relu après un enregistrement échouait UNE fois : « à relire »
+     restait collé au rail et à la carte jusqu'au prochain enregistrement, même après des relectures réussies. Désormais
+     l'échec se dit en clair (« relecture impossible ») avec « Réessayer la lecture » ; toute relecture réussie du
+     parcours (le geste, un calcul, un retour sur l'écran) efface l'état ; jamais un nombre tant qu'il dure. */
+  it('lot 22 — relecture échouée puis réussie : l’état s’efface ; l’échec se dit et se réessaie d’un geste', async () => {
+    const { useParcours } = await import('../atelier/parcoursGuide')
+    const { default: RailEtapes } = await import('../atelier/coque/RailEtapes')
+    const { etatPerime, COMPTE_NON_RELU } = await import('../electrique/etatVerdict')
+    calepinageApi.calepinages.pretAEnvoyer.mockImplementation((id, params) => Promise.resolve(servi(
+      [ligne(modeleARegler, 'chutes_tension'), ligne(modeleOk, 'tension_froid')]
+        .filter((c) => !params?.etape || ETAPE_DU_CODE[c.code] === params.etape))))
+    const parcoursServi = { data: {
+      etapes: [{ cle: 'toit', etat: 'fait' }, { cle: 'panneaux', etat: 'fait' }, { cle: 'electrique', etat: 'en_cours' }],
+      manque: [],
+    } }
+    calepinageApi.calepinages.parcours.mockResolvedValue(parcoursServi)
+    function Atelier({ enregistreLe, monte = true }) {
+      const parcours = useParcours(monte ? 114 : null, enregistreLe)
+      return monte && (
+        <MemoryRouter>
+          <RailEtapes calepinageId={114} etapeActive="electrique" parcours={parcours} onChoisir={() => {}}
+            avance={false} onAvance={() => {}} />
+          <PretAEnvoyer testIdCompte="compte" calepinageId={114} filtre="electrique" court />
+        </MemoryRouter>
+      )
+    }
+    const { rerender } = render(<Atelier enregistreLe={null} />)
+    await waitFor(() => expect(screen.getByTestId('compte')).toHaveTextContent('1 point à régler'))
+
+    // 1. Enregistrement, puis le parcours relu échoue (réseau) : l'échec est dit en clair, aucun nombre.
+    calepinageApi.calepinages.parcours.mockImplementationOnce(() => Promise.reject(new Error('Network Error')))
+    rerender(<Atelier enregistreLe="2026-12-06T11:00:00Z" />)
+    await waitFor(() => expect(screen.getByTestId('compte')).toHaveTextContent('relecture impossible'))
+    expect(screen.getByTestId('compte')).not.toHaveTextContent(/\d/)
+    expect(screen.getByTestId('cal-etape-electrique')).toHaveTextContent('relecture impossible')
+    expect(screen.getByTestId('cal-etape-electrique')).not.toHaveTextContent(/\d/)
+    expect(etatPerime({ etat: 'a_completer' }, 'non_relu')).toEqual(
+      { libelle: COMPTE_NON_RELU, ton: 'warning', lecture: 'non_relu' })
+    const appels = calepinageApi.calepinages.parcours.mock.calls.length
+
+    // 2. Un geste : « Réessayer la lecture » relit le parcours (et la carte) ; servi, l'état s'efface, le compte revient.
+    await userEvent.click(screen.getAllByRole('button', { name: /Réessayer la lecture/ })[0])
+    await waitFor(() => expect(calepinageApi.calepinages.parcours.mock.calls.length).toBe(appels + 1))
+    await waitFor(() => expect(screen.getByTestId('compte')).toHaveTextContent('1 point à régler'))
+    expect(screen.getByTestId('cal-etape-electrique')).not.toHaveTextContent('relecture impossible')
+    expect(screen.queryByRole('button', { name: /Réessayer la lecture/ })).toBeNull()
+
+    // 3. Nouvel échec, puis l'écran est quitté et rouvert : la relecture réussie de l'ouverture efface l'état.
+    calepinageApi.calepinages.parcours.mockImplementationOnce(() => Promise.reject(new Error('Network Error')))
+    rerender(<Atelier enregistreLe="2026-12-06T12:00:00Z" />)
+    await waitFor(() => expect(screen.getByTestId('compte')).toHaveTextContent('relecture impossible'))
+    rerender(<Atelier enregistreLe="2026-12-06T12:00:00Z" monte={false} />)
+    rerender(<Atelier enregistreLe="2026-12-06T12:00:00Z" />)
+    await waitFor(() => expect(screen.getByTestId('compte')).toHaveTextContent('1 point à régler'))
+    expect(screen.getByTestId('cal-etape-electrique')).not.toHaveTextContent('relecture impossible')
+  })
 })
 
 describe('PretAEnvoyer — lent n’est pas échoué (H3)', () => {
@@ -214,8 +456,68 @@ describe('PretAEnvoyer — lent n’est pas échoué (H3)', () => {
     expect(screen.queryByText(MESSAGE_LENT)).toBeNull()
   })
 
+  // R81 — le contrat committé (`etape_du_code`) range encore ces trois points sous « Panneaux » ; le serveur les SERT avec
+  // `cible.etape = 'resultats'` (`services/pret_a_envoyer.py`). Le fichier du contrat est côté serveur (hors de cette lane) :
+  // l'écart est nommé ici, il n'est pas absorbé en silence.
+  const RANGES_PAR_LE_SERVEUR_EN_RESULTATS = ['ombrage_chiffre', 'kwh_declare', 'hypotheses_conso']
+
   it('le rangement par étape de l’écran est celui du contrat, que le serveur prend pour filtrer `?etape=`', () => {
-    expect(ETAPE_DU_CODE).toEqual(etapeDuCode)
+    expect(ETAPE_DU_CODE).toEqual({
+      ...etapeDuCode,
+      ...Object.fromEntries(RANGES_PAR_LE_SERVEUR_EN_RESULTATS.map((code) => [code, 'resultats'])),
+    })
+  })
+
+  // R81 — une seule source par code : l'étape que le serveur SERT (`cible.etape`, quand c'est l'une des quatre étapes de
+  // l'atelier) est celle où l'écran range le point. Le tableau relève chaque code produit et l'étape qu'il porte dans
+  // `services/pret_a_envoyer.py` (CIBLE_PRODUCTION / CIBLE_KWH : résultats ; CIBLE_MATERIEL : électrique ; CIBLE_OBSTACLES,
+  // CIBLE_PENTE : toit ; CIBLE_PANNEAUX : panneaux ; CIBLE_VISITE / CIBLE_DOCUMENTS : « documents », qui n'est pas une étape
+  // du rail, donc rangé par la table).
+  const ETAPE_SERVIE = {
+    visite_validee: 'documents', approbation_a_jour: 'documents', conception_perimee: 'documents',
+    pentes_confirmees: 'toit', obstacle_hors_pan: 'toit', pans_vides: 'panneaux',
+    kwc_coherent: 'panneaux', taille_sans_facture: 'toit', ombrage_chiffre: 'resultats', un_seul_chiffre: 'resultats',
+    kwh_declare: 'resultats', hypotheses_conso: 'resultats',
+    verdict_electrique: 'electrique', materiel_designe: 'electrique', tension_froid: 'electrique', tension_chaud: 'electrique',
+    courant_entree: 'electrique', orientation_mppt: 'electrique', ratio_dc_ac: 'electrique', chutes_tension: 'electrique',
+    terre_protections: 'electrique', compatibilite_equipements: 'electrique',
+    ecart_pvgis: 'resultats', simulation_fraiche: 'resultats', dossier_pieces: 'documents',
+  }
+  // Écarts RESTANTS, connus et rapportés : le producteur de ces codes n'est servi que par `?etape=` de l'étape de la table
+  // (`views/pret_a_envoyer.py::PRODUCTEURS_PAR_ETAPE`) ; les déplacer ici sans toucher au serveur ferait disparaître le point
+  // de l'étape où il se lit. Toute NOUVELLE divergence fait échouer le test.
+  const ECARTS_RESTANTS = { pans_vides: 'toit', taille_sans_facture: 'panneaux', un_seul_chiffre: 'panneaux' }
+
+  it('R81 — chaque code servi a une étape, et c’est celle que le serveur sert (hors écarts connus)', () => {
+    const codesServis = Object.keys(exempleContrat('calepinage', 'calepinage_pret_a_envoyer', 'codes_produits'))
+    expect(Object.keys(ETAPE_SERVIE).sort()).toEqual([...codesServis].sort())
+    expect(Object.keys(ETAPE_DU_CODE).sort()).toEqual([...codesServis].sort())
+    const rangement = (code) => groupeDuControle({ code, cible: { etape: ETAPE_SERVIE[code] } })
+    const divergences = Object.fromEntries(codesServis
+      .filter((code) => ['toit', 'panneaux', 'electrique', 'resultats'].includes(ETAPE_SERVIE[code])
+        && rangement(code) !== ETAPE_SERVIE[code])
+      .map((code) => [code, rangement(code)]))
+    expect(divergences).toEqual(ECARTS_RESTANTS)
+  })
+
+  it('R81 — « Ombrage proche chiffré » est rangé sous Résultats, avec le bouton « Régler dans Résultats » et le compte de l’étape Résultats', async () => {
+    const ombrage = {
+      ...ligne(modeleARegler, 'ombrage_chiffre'), libelle: 'Ombrage proche chiffré', valeur_texte: 'Omis',
+      cible: { etape: 'resultats', onglet: 'production', champ: '' },
+    }
+    calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue(servi([ombrage, ligne(modeleOk, 'kwc_coherent')]))
+    render(
+      <MemoryRouter>
+        <RailGuide vertical calepinageId={310} etapeActive="resultats" onChoisir={() => {}} etats={{}} manque={[]} />
+        <PretAEnvoyer testIdCompte="compte" calepinageId={310} groupes />
+      </MemoryRouter>,
+    )
+    const point = await screen.findByTestId('cal-pret-ligne-ombrage_chiffre')
+    expect(within(point).getByRole('button', { name: /Régler dans Résultats/ })).toBeTruthy()
+    expect(within(screen.getByTestId('cal-pret-groupe-resultats')).getByTestId('cal-pret-ligne-ombrage_chiffre')).toBeTruthy()
+    expect(within(screen.getByTestId('cal-pret-groupe-panneaux')).queryByTestId('cal-pret-ligne-ombrage_chiffre')).toBeNull()
+    await waitFor(() => expect(screen.getByTestId('cal-etape-resultats')).toHaveTextContent('1 à régler'))
+    expect(screen.getByTestId('cal-etape-panneaux')).not.toHaveTextContent('à régler')
   })
 })
 

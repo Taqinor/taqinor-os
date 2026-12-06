@@ -21,6 +21,17 @@ export const SOURCE_LABELS = {
   materiel: 'Matériel du calepinage',
 }
 
+/* R77 (O6) — « Pertes au total » (servi arrondi au dixième, `cascade.total_pct`) et « Électricité produite » (servie à 3
+   décimales, `postes_lisibles.arrivee_pct`) étaient arrondis chacun de leur côté : 21,4 + 78,7 = 100,1 à l'écran. L'arrivée
+   AFFICHÉE se déduit de la perte affichée (100 − 21,4 = 78,6) quand les deux sources ne diffèrent que de l'arrondi ; une vraie
+   divergence (plus de 0,1 point) montre l'arrivée servie telle quelle. Les kWh ne sont jamais touchés. */
+export function arriveeAffichee(arriveePct, totalPct) {
+  if (typeof arriveePct !== 'number' || !Number.isFinite(arriveePct)) return arriveePct
+  if (typeof totalPct !== 'number' || !Number.isFinite(totalPct)) return arriveePct
+  const deduite = Math.round((100 - totalPct) * 10) / 10
+  return Math.abs(deduite - arriveePct) <= 0.1 + 1e-9 ? deduite : arriveePct
+}
+
 export const libelleSource = (source) => (source ? (SOURCE_LABELS[source] || source) : '—')
 
 /**

@@ -96,3 +96,65 @@ How to apply: build through `work on the plan audit_calepinage` (and the other P
 - **05/12/2026, D-ACAL-195 à 200** : six réponses de Reda. (1) ACAL628 : le message « Trop haut : … V — tension maximale absolue de l'onduleur (… V) » de l'écran est gardé (forme d'ACAL1546), le texte de la tâche est amendé. (2) Zone de toit verrouillée : le verrou bloque AUSSI le curseur « Inclinaison fine » des panneaux d'un toit plat, même message « Zone verrouillée — déverrouillez-la d'abord » (complète ACAL520). (3) ACAL437 : l'écran de chargement de Production réserve la hauteur du contenu final, rien ne saute (à corriger dans le code). (4) L'écran fait foi pour ACAL858 (« À compléter » sans nombre de points, ACAL1539), ACAL735 (« Plage de tension de l'onduleur », ACAL1652) et ACAL643 (flèche noire avec « + » et « − », ACAL1719).
 - **05/12/2026, D-ACAL-201 à 204** : quatre réponses de Reda après les captures (clôturent D-ACAL-189). (1) Écran Résultats : titre de tête « Production la première année » (cas simple) ou « Production simulée de la pose » (pose différente de la conception du lead). (2) On ajoute « Ce que ce résultat suppose » avec les trois pertes réellement appliquées ; « Écart avec PVGIS » seulement si l'écart est calculé. (3) Devis lié : une ligne le nomme et dit pourquoi l'écart n'est pas chiffré, aucun chiffre inventé. (4) Pastille de l'étape Panneaux : le quatrième chiffre s'intitule « De la consommation ».
 - **05/12/2026, D-ACAL-205 à 208** : quatre réponses de Reda (D-ACAL-201 à 204 sont pris sur la branche lot21/resultats-grille). (1) Calepinage copié vers un autre lead : « Celui de la copie s'il convient », le devis reprend l'onduleur de l'original quand il est conforme à la nouvelle pose, sinon il choisit le sien et l'écran dit pourquoi. (2) Niveau 15 pour les devis des niveaux 1 à 13 : « Essai à blanc d'abord », commande jouée à blanc sur la copie anonymisée (jamais la production), chiffres qui bougeraient montrés devis par devis, Reda confirme ensuite. (3) Coupure n° 13 (tracé du câble côté panneaux) : « Garder la date pour l'existant », les simulations enregistrées gardent leur tracé, toute nouvelle simulation prend la règle neuve, rien n'est recalculé. (4) Tuile « Écart avec PVGIS » : « Elle disparaît » quand l'écart n'est pas calculé (trois tuiles, quatre quand il l'est), les autres tuiles gardent « — » et leur raison ; précise D-ACAL-187.
+- **06/12/2026, D-ACAL-209 à 218** : dix réponses de Reda (option recommandée à chaque fois).
+  - D-ACAL-209 : le plafond du poids du module calepinage est regelé à 202 Ko (201,70 Ko mesurés) ; l'allègement reste une tâche à part (ACAL1352).
+  - D-ACAL-210 : le niveau de règles 15 (production de la pose réelle au PDF) bascule après deux contrôles, la cause des 4 devis instables établie et un vrai PDF avant / après relu sur un échantillon ; la migration part à part, au lot suivant.
+  - D-ACAL-211 : pour ACAL790 et ACAL800 le code fait foi, 409 pour un ordre faux entre deux seuils, 400 pour une faute de forme ; le texte des deux tâches est amendé sur ce seul point. **REMPLACÉE le 06/12 (seconde séance) par D-ACAL-228 : voir la règle des refus plus bas.**
+  - D-ACAL-212 : pour ACAL497, ACAL692 et ACAL883, « partie vue à l'écran + test automatique nommé » suffit comme preuve (même règle que D-ACAL-183).
+  - D-ACAL-213 : l'écran Résultats titre la production « Production la première année » (ACAL700).
+  - D-ACAL-214 : l'alerte d'ombre de l'étape Panneaux dira la perte réelle de production si on retire les panneaux à l'ombre, avec la saison et l'heure ; d'ici là jamais « coûte peu » (ACAL2051).
+  - D-ACAL-215 : le sélecteur Batterie et le geste « Retirer un panneau » gardent leurs places actuelles, pas celles de la maquette.
+  - D-ACAL-216 : la légende des chaînes sur la carte devient une carte blanche avec une pastille de couleur par chaîne (maquette v2), portée par ACAL1830.
+  - D-ACAL-217 : un onduleur choisi à la main sur l'original, puis calepinage copié, passe le même contrôle « convient » qu'un onduleur repris ; le code le fait déjà, reste la preuve (ACAL2052).
+  - D-ACAL-218 : un onduleur hybride repris sur un lead sans batterie fait passer le devis « avec batterie », mais on l'annonce avant la génération ; déjà servi, reste la preuve (ACAL2053).
+
+## 06/12/2026, seconde séance (D-ACAL-219 à 235)
+
+**RÈGLE DES REFUS (D-ACAL-228, remplace D-ACAL-211) : un refus dit à l'écran ce qui ne va pas et dans quel champ, jamais un numéro ni un nom technique ; on ne soumet plus au fondateur un choix de numéro d'erreur (400 / 409).** Mot pour mot de Reda : « oublie quand j'ai dis le code fait fois ! il faut toujours sortir le bon message et pas des chiffres ».
+
+Quinze réponses de Reda (questions interactives, seconde séance) :
+- D-ACAL-219 : le rapport d'étude s'intitule « Production la première année », comme l'écran, en français et en anglais ; aucun chiffre ne change (tâche ACAL2058).
+- D-ACAL-220 : les coupures n° 4 et 7 (schéma électrique de l'annexe, ATS, « Compteur SRM ») sont retirées à l'instant RÉEL du déploiement, enregistré par l'ERP, jamais à une date écrite d'avance (ACAL2060).
+- D-ACAL-221 : la marque du lot 10 (migration 0164) est retirée : ces anciens devis prennent la mise en page actuelle à la régénération ; les devis signés électroniquement restent intouchés (ACAL2059).
+- D-ACAL-222 : la coupure n° 11 (inclinaison supposée 30° vers 20°) est pliée, mais APRÈS une liste montrée à Reda des devis envoyés dont un chiffre bouge ; rien n'est modifié avant ; signés électroniquement intouchés (ACAL2061).
+- D-ACAL-223 : pour un devis signé électroniquement resté aux anciennes règles, la ligne « Un seul chiffre de production » dit « Ce devis est signé : il garde la production standard de la ville, il ne sera pas modifié. », sans aucun geste (ACAL2056).
+- D-ACAL-224 : l'étape Résultats d'un calepinage lié à un devis envoyé garde la phrase de l'écran livré (« Production de la conception : … le devis envoyé porte le même chiffre ») ; le texte de la tâche est corrigé (ACAL1956).
+- D-ACAL-225 : longueur des chaînes inconnue : « Longueur des chaînes à confirmer », sans chiffre, avec un « ? » qui explique (ACAL1648).
+- D-ACAL-226 : champs « Dimensions » de l'étape Toit : le toit entier comme la maquette v2, la cote du pan sélectionné en ligne secondaire (ACAL1827).
+- D-ACAL-227 : un pan vide à côté d'un pan garni donne une ligne grise d'information, pas une alerte orange ; le texte de la tâche est corrigé (ACAL864).
+- D-ACAL-228 : la règle des refus ci-dessus ; ACAL790, ACAL800 et ACAL828 sont jugées sur le MESSAGE affiché ; un balayage des refus du calepinage et une garde sont à écrire (ACAL2062). La coche d'ACAL790 et ACAL800 ne tient que si le message vu à l'écran est clair.
+- D-ACAL-229 : tableau mensuel Expert : la colonne dont les données ne sont pas servies reste, avec « — » et sa raison (ACAL707 amendée, ACAL1633).
+- D-ACAL-230 : une tâche qui n'a vraiment aucun écran se coche sur un test automatique nommé, vu vert en CI (ACAL2026, ACAL2044, ACAL1674, ACAL1961 et suivantes).
+- D-ACAL-231 : sur les documents de chantier, les chaînes restent classées par numéro (en place, aucune tâche).
+- D-ACAL-232 : un dessin importé aux coordonnées absurdes est refusé au-delà d'un très grand site (ordre de grandeur : dix hectares), avec un message clair (ACAL1749, volet b).
+- D-ACAL-233 : la maquette v2 fait foi PARTOUT, sauf décision contraire déjà prise ; les textes de tâches sont corrigés et la question n'est plus reposée (ACAL1300, ACAL1802, ACAL1804, ACAL1941).
+
+Deux choix pris par l'orchestrateur, à confirmer (non posés, purement techniques) :
+- D-ACAL-234 : le bloc de l'export DXF du plan de pose reste `MODULE_POSE` (le bloc `MODULE` reste celui du plan de câblage) ; le texte d'ACAL1721 est corrigé.
+- D-ACAL-235 : le « fini quand » d'ACAL2025 est réécrit : des lectures de `conception_retenue_du_devis` sont conservées volontairement.
+
+## 06/12/2026, troisième séance (D-ACAL-236 à 239)
+
+Source : `docs/audits/l5-calepinage/lot22/reponses-fondateur-0612-c.md`, après les rapports `niveau15-deux-controles.md` et `niveau15-causes-deux-ecarts.md`.
+
+- D-ACAL-236 : le bloc des garanties du PDF imprime UNE LIGNE PAR OPTION d'onduleur, chacune avec la vraie durée lue sur la fiche de son onduleur ; rien d'inventé, rien de caché ; touche les devis déjà envoyés à leur prochaine régénération (D-ACAL-181). Écartée : ne rien afficher (état actuel). Tâche ACAL2063. Défaut établi (pas une décision) : un devis qui n'imprime qu'UNE option lit l'onduleur de l'option NON imprimée (`builder.py`, rétrécissement QF6) ; ne lire que l'option rendue.
+- D-ACAL-237 : sur un devis ACCEPTÉ l'en-tête lit la date sans « prix révisable au-delà » (le prix est convenu) ; un devis seulement envoyé garde la mention complète ; résidentiel et C&I, devis neufs et anciens. Écartées : aucune mention ; garder la mention complète. Tâche ACAL2064.
+- D-ACAL-238 : EXCEPTION limitée aux lots du calepinage L5 : la session L5 déploie elle-même après la fusion de chaque lot (`scripts/deploy-prod.ps1`, script d'`origin/main` à jour, un seul déploiement par lot, jamais la minuterie), sans attendre la lecture de la liste (qu'elle écrit quand même), puis un tour court en LECTURE SEULE sur l'ERP réel. Toute autre session s'arrête toujours à la fusion. Voir `deploy-manuel-1711.md`.
+- D-ACAL-239 : organisation en deux sessions (« Preuves » sur le poste, « Corrections » dans le cloud), bascule à la fusion du lot 22, APRÈS un essai de dix minutes qui vérifie que le cloud sait lancer les tests avec une base. Voir `agents-legers-economie-tokens.md`.
+- D-ACAL-240 : plafond du poids du module calepinage regelé à 203 Ko (« relève le plafond et avance », 06/12) ; le palier 203 est
+  le choix de l'orchestrateur ; le cliquet ne remonte plus.
+- D-ACAL-241 : étape Toit, la ligne « Pan sélectionné » reste MODIFIABLE (longueur et largeur du pan), les champs du haut montrent
+  le toit entier.
+- D-ACAL-242 : un fichier de référence (golden, contract_samples) peut être mis à jour par une lane quand SEUL un texte change, si un
+  vérificateur confirme qu'aucun chiffre n'y bouge ; la liste avant → après est remise à Reda.
+- D-ACAL-243 : coupure n° 11, marque du lot 10, montée au niveau 15 : appliquer sans attendre si la liste à blanc est VIDE ; sinon
+  rien n'est touché et la liste est montrée, sans montant ni nom de client.
+- D-ACAL-244 (06/12, « oublie la taille des fichier pour l'instant pour tout cette L5 calepinage, work only on quality », puis « je
+  parlais de toute les tailles de fichier de page et de tout lerp de touuuut ») : pendant toute la campagne L5 calepinage AUCUNE
+  taille n'est un critère, sur tout l'ERP — ni la longueur des fichiers et des fonctions, ni le poids des pages. Aucune lane ne
+  déplace ni n'allège du code pour une taille. Chaque lot porte les lignes « Exception C20 : FICHIER_MUR / FONCTION_MUR /
+  FONCTION_NEUVE <dossier>/ car : D-ACAL-244 » sur une de ses tâches cochées (modèle : ACAL1965 au lot 22) ; les plafonds de poids
+  sont mis hors d'atteinte (module 400 Ko, site 6000 Ko), la mesure reste imprimée. À resserrer quand Reda le dira.
+- Niveau 15 : la bascule recommandée est la montée du NIVEAU SEUL (comme la migration 0165), sans recalcul d'étude, À PART et APRÈS ACAL2063 et ACAL2064, liste à blanc montrée au fondateur d'abord (ACAL2065). Les deux écarts vus au PDF (garantie, validité) ne viennent pas du niveau 15.
+
+Faits lus en production le 06/12/2026 (lecture seule) : les lots 12 à 20 et le niveau 15 (migration ventes 0165) SONT en production depuis le 05/12 à 23:24 UTC (le serveur sert `540c7c4e75`, fusion de la PR #1628) ; « rien n'est déployé depuis le lot 11 » était faux. Dernière signature électronique d'un devis : 24/11/2026, aucune depuis le 05/12 20:00 UTC, donc aucun devis signé entre `RETRAIT_COUPURES_LE` (23:00 UTC) et le déploiement (23:24 UTC) ; la constante n'est pas modifiée. Minuterie de déploiement automatique désactivée ; 12 conteneurs debout.

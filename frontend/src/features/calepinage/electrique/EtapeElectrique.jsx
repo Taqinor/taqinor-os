@@ -5,12 +5,14 @@ import useResource from '../../../hooks/useResource'
 import { formatNumber } from '../../../lib/format'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger, ErrorBoundary, Spinner } from '../../../ui'
 import { SurCarte } from '../atelier/coque/emplacements'
+import { usePoseVivante } from '../atelier/coque/etapes/panneaux/constructeur'
 import { estAtelierPompage } from '../atelier/contexteAtelier'
 import OutilPosePompage from '../commun/OutilPosePompage'
 import { CarteFlottante, Icone, Indicateur } from '../atelier/coque/primitives'
 import { PARAM_ONGLET, ongletParCle } from '../atelier/onglets'
 import { PARAM_CHAMP } from '../atelier/ouvrirChamp'
 import PretAEnvoyer from '../commun/PretAEnvoyer'
+import { signalerPoseDifferente } from '../commun/lecturePretAEnvoyer'
 import AffectationChaines, { BarreRaccordement } from '../plan/AffectationChaines'
 import CarteBatterie from './CarteBatterie'
 import ConfigurationsOnduleur from './ConfigurationsOnduleur'
@@ -43,14 +45,16 @@ const SECTIONS_ELECTRIQUES = [
   { cle: 'decisions-electriques', libelle: 'Décisions' },
   { cle: 'controle-chaine', libelle: 'Contrôle rapide d’une chaîne' }, // ACAL628
 ]
+// R73-elec — les sections qui lisent le câblage et ses verdicts SERVIS : tant que la pose a changé depuis, elles ne montrent rien.
+const SECTIONS_SUR_LE_CABLAGE = ['verdict-electrique', 'cheminement-cables', 'raccordement', 'decisions-electriques']
 // L'onglet qui OUVRE l'étape (parcoursGuide › ECRANS_ETAPE.electrique.ouverture) : il ne déplie rien.
 const OUVERTURE = 'verdict-electrique'
 const nb = (v, decimals = 0) => formatNumber(v, { decimals, locale: 'fr' })
 
 /* Les props du rail (calepinageId, builderApi, onRecharger, lectureSeule, documentVivant) sont
    relayées TELLES QUELLES à chaque section avancée. */
-function Section({ cle, libelle, propsDuRail, surEnregistre }) {
-  const Composant = ongletParCle(cle)?.composant
+function Section({ cle, libelle, propsDuRail, surEnregistre, perime = false }) {
+  const Composant = perime && SECTIONS_SUR_LE_CABLAGE.includes(cle) ? null : ongletParCle(cle)?.composant
   return (
     <AccordionItem value={cle} data-testid={`cal-electrique-section-${cle}`}>
       <AccordionTrigger>{libelle}</AccordionTrigger>
@@ -58,6 +62,9 @@ function Section({ cle, libelle, propsDuRail, surEnregistre }) {
         <ErrorBoundary fallback={<p role="alert" className="text-sm text-destructive">{`La section « ${libelle} » n’a pas pu s’afficher.`}</p>}>
           <Suspense fallback={<Spinner />}>
             {Composant && <Composant {...propsDuRail} surEnregistre={surEnregistre} />}
+            {perime && SECTIONS_SUR_LE_CABLAGE.includes(cle) && (
+              <p className="cel-refus">Le câblage date d’avant le dernier changement de la pose : recalculez-le pour le lire ici.</p>
+            )}
           </Suspense>
         </ErrorBoundary>
       </AccordionContent>
@@ -94,7 +101,7 @@ function ligneOnduleur(retenue, resultat) {
   ].filter(Boolean).join(' · ')
 }
 
-function CarteOnduleur({ id, entree, configs, resultat, lectureSeule, onApplique }) {
+function CarteOnduleur({ id, entree, configs, resultat, lectureSeule, onApplique, perime = false }) {
   const [comparer, setComparer] = useState(false)
   const [enCours, setEnCours] = useState(false)
   const [refus, setRefus] = useState(null)
@@ -104,8 +111,9 @@ function CarteOnduleur({ id, entree, configs, resultat, lectureSeule, onApplique
     r.champ, entree?.materiel?.[r.role]?.produit_id ?? entree?.entree?.[r.champ] ?? null]))
   const configurations = configs?.configurations ?? []
   const retenue = configurations.find((c) => c.role === 'retenue') ?? null
-  const autres = configurations.filter((c) => c.role !== 'retenue').length
-  const ligne = ligneOnduleur(retenue, resultat)
+  // R73-elec — la comparaison et la ligne (panneaux, motif) sont calculées sur la pose SERVIE : muettes quand elle a changé.
+  const autres = perime ? 0 : configurations.filter((c) => c.role !== 'retenue').length
+  const ligne = perime ? null : ligneOnduleur(retenue, resultat)
 
   // Choisir = le geste de l'onglet Matériel / « Appliquer » de la comparaison : les trois désignations
   // de l'entrée, `onduleur_produit` remplacé ; l'écran relit ensuite ce que le serveur a stocké.
@@ -157,7 +165,7 @@ function CarteOnduleur({ id, entree, configs, resultat, lectureSeule, onApplique
           {`Comparer avec ${autres} autre${autres > 1 ? 's' : ''} onduleur${autres > 1 ? 's' : ''}`}
         </button>
       )}
-      {comparer && (
+      {comparer && !perime && (
         <ConfigurationsOnduleur calepinageId={id} designations={designations} lectureSeule={lectureSeule}
           ouvertDOffice donneesInitiales={configs} apresApplication={onApplique} />
       )}
@@ -169,7 +177,7 @@ function CarteOnduleur({ id, entree, configs, resultat, lectureSeule, onApplique
     colore), la barre d'actions du bas. */
 function CalquesCarte({
   id, resultat, couleursDessinees, lectureSeule, nonEnregistre = false, onRaccorde, onModifier, builderApi = null,
-  enregistreLe = null, nombreOnduleurs = 1, resultatAJour = true, atelier = {},
+  enregistreLe = null, nombreOnduleurs = 1, resultatAJour = true, atelier = {}, perime = false,
 }) {
   // ACAL1317 — l'onduleur posé sur la carte (document), ses gestes et la provenance du tracé de son câble.
   const onduleur = useOnduleurSurCarte({
@@ -178,11 +186,11 @@ function CalquesCarte({
   // Après un geste sur l'onduleur, la longueur servie est celle de l'ANCIEN tracé tant que l'atelier n'est pas
   // enregistré ET relu : elle n'est pas montrée (« à mesurer à l'enregistrement »), jamais un ancien chiffre.
   const cableEnAttente = onduleur.aGeste && (onduleur.aEnregistrer || !resultatAJour)
-  const cases = casesPastille(resultat, { cableEnAttente })
+  const cases = perime ? [] : casesPastille(resultat, { cableEnAttente })
   // Liaison DC tracée (suite ACAL1317) — la longueur DC que la simulation COMPTE, ses parts et leur source : retenue,
   // comme la longueur, tant que le geste sur l'onduleur n'est pas enregistré et relu (elle décrirait l'ancien tracé).
   const liaisonComptee = cableEnAttente ? null : provenanceLiaisonDc(resultat)
-  const chaines = couleursDessinees ? chainesServies(resultat).filter((c) => c.couleur) : []
+  const chaines = couleursDessinees && !perime ? chainesServies(resultat).filter((c) => c.couleur) : []
   const manuelles = (resultat?.electrique?.affectation ?? []).some((l) => l?.source === 'affectation manuelle')
   return (
     <SurCarte>
@@ -250,9 +258,34 @@ export default function EtapeElectrique(props) {
   // de l'étape Panneaux écrit le même canal).
   const peutColorer = typeof builderApi?.setAffectationChaines === 'function'
   const lignes = resultat?.electrique?.affectation
+  // R73-elec — la pose VIVANTE (document du constructeur) face au chaînage SERVI : le serveur câble le calepinage
+  // ENREGISTRÉ, l'écran peut avoir changé depuis (obstacle, panneau retiré) ou la relecture suivre l'enregistrement.
+  // Tant que les deux comptes diffèrent, aucun verdict, ligne ni couleur de l'ancienne pose n'est montré.
+  // Lot 22 (critique 13282cc30) — garde d'hydratation, jumelle de CoqueAtelier (`poseLue.panneaux > 0 || modifiee`) :
+  // `onApiReady` arrive AVANT l'hydratation, et le document encore vide se lit « 0 panneau ». Une pose à 0 n'est une
+  // pose que si la scène est hydratée ET retouchée (`aDesRetouches` = `sceneHydratee && sceneEstModifiee()`) ; sinon
+  // elle est inconnue : aucun jugement « la pose a changé », aucun verdict masqué pendant le chargement.
+  const poseLue = usePoseVivante(typeof builderApi?.serializeLayout === 'function', builderApi)
+  const poseVivante = poseLue && (poseLue.panneaux > 0 || aDesRetouches?.() === true) ? poseLue : null
+  const panneauxServis = resultat?.electrique?.chainage?.modules
+  const perime = typeof panneauxServis === 'number' && poseVivante != null && poseVivante.panneaux !== panneauxServis
   useEffect(() => {
-    if (peutColorer && Array.isArray(lignes)) builderApi.setAffectationChaines(lignes, 'chaine')
-  }, [peutColorer, builderApi, lignes])
+    if (peutColorer && !perime && Array.isArray(lignes)) builderApi.setAffectationChaines(lignes, 'chaine')
+  }, [peutColorer, builderApi, lignes, perime])
+  // Lot 22 (compte-pose-vivante) — la pose à l'écran n'est pas celle du compte lu : le rail et les cartes disent « à relire »
+  // (aucun nombre) tant que dure l'écart ; l'étape démontée ne le signale plus.
+  useEffect(() => {
+    signalerPoseDifferente(id, perime)
+    return () => signalerPoseDifferente(id, false)
+  }, [id, perime])
+  const [recalcul, setRecalcul] = useState({ enCours: false, refus: false })
+  const recalculer = async () => {
+    setRecalcul({ enCours: true, refus: false })
+    let rangee = true
+    try { rangee = typeof enregistrerAvant === 'function' ? (await enregistrerAvant({ silencieux: true, sansDevis: true })) !== false : true } catch { rangee = false }
+    setRecalcul({ enCours: false, refus: !rangee })
+    if (rangee) relire()
+  }
 
   const ouvrirOnglet = (onglet) => {
     const suivants = new URLSearchParams(parametres)
@@ -289,7 +322,7 @@ export default function EtapeElectrique(props) {
   const calques = (
     <CalquesCarte id={id} resultat={resultat} couleursDessinees={peutColorer} lectureSeule={lectureSeule} nonEnregistre={editeur && editeurModifie}
       onRaccorde={() => { setEditeur(false); setEditeurModifie(false); relire() }} onModifier={() => setEditeur(true)} builderApi={builderApi} enregistreLe={enregistreLe}
-      nombreOnduleurs={entree?.entree?.nombre_onduleurs ?? 1} resultatAJour={resultatAJour}
+      nombreOnduleurs={entree?.entree?.nombre_onduleurs ?? 1} resultatAJour={resultatAJour} perime={perime}
       atelier={{ enregistrerAvant, aDesRetouches, onOuvrirFiches: () => ouvrirOnglet('fiches') }} />
   )
 
@@ -322,11 +355,30 @@ export default function EtapeElectrique(props) {
   return (
     <div data-testid="cal-etape-electrique-ecran" className="cel-ecran" ref={ecranRef}>
       {calques}
-      {/* ACAL1830 — la carte « Prêt à envoyer ? » est EN TÊTE du panneau (maquette v2), avant l'onduleur. */}
-      <PretAEnvoyer key={relecture} calepinageId={id} filtre="electrique" court testIdCompte="cal-electrique-synthese"
-        surRegler={reglerIci} />
+      {perime && (
+        <section className="cel-schema" style={{ order: 0 }} data-testid="cal-elec-pose-changee" role="status">
+          <span className="cel-schema-texte">
+            <span className="cel-schema-titre">
+              {`La pose a changé (${poseVivante.panneaux} panneau${poseVivante.panneaux > 1 ? 'x' : ''}) : le câblage ci-dessous date d’avant`}
+            </span>
+            {recalcul.refus && (
+              <span role="alert" className="cel-refus">Pose non enregistrée : le câblage n’a pas été recalculé.</span>
+            )}
+          </span>
+          {/* Lot 22 (critique 13282cc30) — le geste ENREGISTRE la pose (`enregistrerAvant`) avant de relire : il le dit. */}
+          <button type="button" className="cel-bouton-contour" disabled={lectureSeule || recalcul.enCours} onClick={recalculer}>
+            Enregistrer la pose et recalculer
+          </button>
+        </section>
+      )}
+      {/* ACAL1830 — la carte « Prêt à envoyer ? » est EN TÊTE du panneau (maquette v2), avant l'onduleur. Muette quand la
+          pose a changé : ses points sont ceux de l'ancienne pose (R73-elec). */}
+      {!perime && (
+        <PretAEnvoyer key={relecture} calepinageId={id} filtre="electrique" court testIdCompte="cal-electrique-synthese"
+          surRegler={reglerIci} />
+      )}
       <CarteOnduleur id={id} entree={entree} configs={configs} resultat={resultat} lectureSeule={lectureSeule}
-        onApplique={relire} />
+        onApplique={relire} perime={perime} />
       <section className="cel-schema" data-testid="cal-elec-schema-voir">
         <span className="cel-schema-picto" aria-hidden="true">
           <svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" strokeWidth="1.8"
@@ -349,7 +401,7 @@ export default function EtapeElectrique(props) {
           <AccordionTrigger className="cel-avances-lien">Réglages avancés</AccordionTrigger>
           <AccordionContent>
             <Accordion type="multiple" value={sections} onValueChange={setSections}>
-              {SECTIONS_ELECTRIQUES.map((s) => <Section key={s.cle} {...s} propsDuRail={propsDuRail} surEnregistre={relire} />)}
+              {SECTIONS_ELECTRIQUES.map((s) => <Section key={s.cle} {...s} propsDuRail={propsDuRail} surEnregistre={relire} perime={perime} />)}
             </Accordion>
           </AccordionContent>
         </AccordionItem>

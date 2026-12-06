@@ -192,7 +192,7 @@ describe('CAL58 — l’écran', () => {
         id: 'zA', pitchDeg: 22.5, pitchSource: { mode: 'degres', degres: 22.5 } }] } },
     })
     rendre()
-    expect(await screen.findByLabelText(/Pente \(°\)/)).toHaveValue(22.5)
+    await waitFor(() => expect(screen.getByLabelText(/Pente \(°\)/)).toHaveValue('22.5')) // texte décimal : affiché un rendu après la relecture
     expect(screen.getByTestId('cal-pente-valeur')).toHaveTextContent('22.5')
   })
 })
@@ -235,7 +235,7 @@ describe('ACAL252 — écrit la pente du pan choisi et la relit', () => {
       empreinte_document: 'EMPREINTE-2',
     } })
     rendre()
-    expect(await screen.findByLabelText(/Pente \(%\)/)).toHaveValue(57.735)
+    expect(await screen.findByLabelText(/Pente \(%\)/)).toHaveValue('57.735')
     expect(screen.getByTestId('cal-pente-mode-pourcentage')).toHaveAttribute('aria-checked', 'true')
     expect(screen.getByTestId('cal-pente-valeur')).toHaveTextContent('30.0')
   })
@@ -244,9 +244,9 @@ describe('ACAL252 — écrit la pente du pan choisi et la relit', () => {
     layout.mockResolvedValue({ data: {
       roof_layout: { zones: [PAN_A, PAN_B], activeAreaId: 'zB' }, empreinte_document: 'J' } })
     rendre()
-    expect(await screen.findByLabelText(/Pente \(°\)/)).toHaveValue(15)
+    await waitFor(() => expect(screen.getByLabelText(/Pente \(°\)/)).toHaveValue('15'))
     fireEvent.change(screen.getByTestId('cal-pente-pan'), { target: { value: 'zA' } })
-    await waitFor(() => expect(screen.getByLabelText(/Pente \(°\)/)).toHaveValue(22))
+    await waitFor(() => expect(screen.getByLabelText(/Pente \(°\)/)).toHaveValue('22'))
     expect(enregistrerSectionLayout).not.toHaveBeenCalled()
   })
 

@@ -127,6 +127,10 @@
 .cal-res-piste-depart { height: 20px; border-radius: 10px; background: var(--cal-marine); }
 .cal-res-piste-arrivee { height: 20px; border-radius: 10px; }
 .cal-res-piste-arrivee > span { border-radius: 10px; background: var(--cal-production); }
+/* R77 (O6 bis) — poste non compté : « non compté » tient sur une ligne, la cause s'ouvre dessous. */
+.cal-res-poste-nc > summary { cursor: pointer; list-style-position: inside; }
+.cal-res-poste-nc[open] { padding: 6px 0; }
+.cal-res-poste-nc > span { display: block; margin-top: 4px; }
 .cal-res-poste-pct { text-align: right; color: var(--cal-texte-2); }
 .cal-res-poste-fort { font-weight: 700; color: var(--cal-texte-1); }
 .cal-res-poste-arrivee { margin-top: 8px; border-top: 1px solid var(--cal-filet); }

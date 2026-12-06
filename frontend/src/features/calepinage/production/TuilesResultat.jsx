@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { formatNumber } from '../../../lib/format'
+import { ecartEstNul, formatNumber } from '../../../lib/format'
 import { lectureMensuelle } from './GraphiqueMensuel.helpers'
 
 /* LA RANGÉE DE QUATRE TUILES de l'étape Résultats (maquette v2 Resultats.dc.html) :
@@ -189,7 +189,8 @@ function EcartPvgis({ validation }) {
   const pct = validation?.ecart_pct
   // D-ACAL-202 (05/12/2026) : cette tuile n'apparaît que si l'écart est réellement calculé (servi) ; sinon, rien.
   if (!nombre(pct)) return null
-  const signe = pct < 0 ? '−' : (pct > 0 ? '+' : '')
+  // R77 (O1) — un écart arrondi à zéro n'a pas de signe (jamais « − 0,0 % »).
+  const signe = ecartEstNul(pct) ? '' : (pct < 0 ? '−' : '+')
   const tol = validation?.tolerance_pct
   const tolerance = nombre(tol) ? `±${formatNumber(tol, { decimals: Number.isInteger(tol) ? 0 : 1 })} %` : null
   // Le bloc `validation` n'est publié que pour le MÊME site et la MÊME puissance crête (validation.py :

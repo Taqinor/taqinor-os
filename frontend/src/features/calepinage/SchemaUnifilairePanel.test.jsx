@@ -22,7 +22,7 @@ vi.mock('./exportImage', () => ({
 }))
 
 import calepinageApi from '../../api/calepinageApi'
-import SchemaUnifilairePanel, { PlancheSchema, SchemaEnBlocs } from './SchemaUnifilairePanel'
+import SchemaUnifilairePanel, { MotifsSchema, PlancheSchema, SchemaEnBlocs } from './SchemaUnifilairePanel'
 import {
   motifDuRefusDxf, corpsEdition, couperTexte, designationAffichee, ECHELLE_LISIBLE_MIN, echelleAjustee, echelleDeDepart, estHorsReseau, lignesCartouche, lignesLegende, phraseCoteReseau, planDepuisDocument, planSchemaEnBlocs,
 } from './SchemaUnifilairePanel.helpers'
@@ -95,6 +95,36 @@ describe('SchemaUnifilairePanel (CAL195)', () => {
     expect(screen.getByTestId('cal195-panneau').className).toContain('min-w-0')
   })
 
+  // R64 — dans l'onglet expert, la planche tient dans la largeur du panneau : une vignette illisible. Un clic
+  // l'ouvre en GRAND, dans la planche de l'atelier (`PlancheSchema` : le même SVG, zoom et déplacement).
+  it('R64 — un clic sur la vignette ouvre la planche en grand, avec son zoom, et Échap la referme', async () => {
+    const user = userEvent.setup()
+    servir({
+      calepinage: 12, svg: '<svg width="1122" height="794"><text>Coffret AC</text></svg>',
+      bloquants: [], manquantes: [],
+    })
+
+    rendre()
+
+    const vignette = await screen.findByRole('button', { name: 'Agrandir le schéma unifilaire' })
+    expect(vignette).toBe(screen.getByTestId('cal195-svg'))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    await user.click(vignette)
+
+    const grand = await screen.findByRole('dialog')
+    const vue = within(grand).getByTestId('csch-svg')
+    expect(vue.querySelector('svg')).not.toBeNull()
+    expect(vue.textContent).toContain('Coffret AC')
+    expect(within(grand).getByRole('button', { name: 'Zoomer' })).toBeTruthy()
+
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    // Au clavier aussi : la vignette est un bouton (Entrée l'ouvre).
+    vignette.focus()
+    await user.keyboard('{Enter}')
+    expect(await screen.findByRole('dialog')).toBeTruthy()
+  })
+
   it('fiche incomplète : aucun schéma, et les motifs du SERVEUR mot pour mot', async () => {
     servir({
       calepinage: 12, svg: null, bloquants: [],
@@ -143,6 +173,40 @@ describe('SchemaUnifilairePanel — croquis de principe grisé (ACAL1028)', () =
     expect(within(liste).queryByText('Fiche technique incomplète')).toBeNull()
     expect(within(liste).getByText('Onduleur à désigner')).toBeInTheDocument()
     expect(screen.getByText(motif)).toBeInTheDocument()
+  })
+
+  // Lot 22 (reprise 5ba094734) — rien n'est posé : rien n'est « non conforme », le schéma n'est simplement pas encore là.
+  const SANS_PANNEAU = 'Aucun panneau n\'est posé : posez les panneaux à l\'étape Panneaux, le schéma se dessinera ensuite.'
+  const SANS_CHAINE = 'les chaînes de ce calepinage ne sont pas calculées, le schéma unifilaire n\'a donc rien à dessiner — '
+    + 'ouvrez l\'étape Électrique pour voir ce qui manque.'
+
+  it('aucun panneau posé : « Schéma pas encore disponible », jamais « non conforme », la phrase du serveur mot pour mot', async () => {
+    servir({ calepinage: 12, svg: null, bloquants: [SANS_PANNEAU], manquantes: [] })
+
+    rendre()
+
+    const liste = await screen.findByTestId('cal195-bloquants')
+    expect(within(liste).getByText('Schéma pas encore disponible')).toBeInTheDocument()
+    expect(screen.queryByText(/non conforme/i)).toBeNull()
+    expect(screen.getByText(SANS_PANNEAU)).toBeInTheDocument()
+    // La page autonome ne sait pas ouvrir une étape de l'atelier : aucun lien.
+    expect(screen.queryByRole('button', { name: 'Aller à l’étape Panneaux' })).toBeNull()
+  })
+
+  it('chaînes non calculées : même titre ; un vrai bloquant reste « Conception non conforme »', () => {
+    render(<MotifsSchema donnees={{ bloquants: [SANS_CHAINE], manquantes: [] }} />)
+    expect(screen.getByText('Schéma pas encore disponible')).toBeInTheDocument()
+    expect(screen.queryByText(/non conforme/i)).toBeNull()
+    cleanup()
+    render(<MotifsSchema donnees={{ bloquants: ['MPPT 1 : 3 chaînes pour une entrée admettant 17 A'], manquantes: [] }} />)
+    expect(screen.getByText('Conception non conforme')).toBeInTheDocument()
+  })
+
+  it('aucun panneau posé, dans l’atelier : le lien « Aller à l’étape Panneaux » appelle la navigation fournie', () => {
+    const onPoserPanneaux = vi.fn()
+    render(<MotifsSchema donnees={{ bloquants: [SANS_PANNEAU], manquantes: [] }} onPoserPanneaux={onPoserPanneaux} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Aller à l’étape Panneaux' }))
+    expect(onPoserPanneaux).toHaveBeenCalledTimes(1)
   })
 
   it('fiche incomplète : croquis et légende AU-DESSUS de la liste, sans aucune valeur ni nombre', async () => {
@@ -365,7 +429,13 @@ describe('SchemaUnifilairePanel — édition des libellés et repères (ACAL161)
     })
 
     rendre()
-    const champLibelle = await screen.findByLabelText(/Libellé — compteur_production/)
+    // R64 D4 — chaque bloc est nommé par son libellé de la planche, jamais par sa clef technique.
+    const champLibelle = await screen.findByLabelText('Libellé — Comptage de production')
+    expect(screen.getByLabelText('Repère — Comptage de production')).toBeInTheDocument()
+    const edition = screen.getByTestId('acal161-edition')
+    for (const bloc of AVANT.blocs) {
+      expect(within(edition).queryByText(new RegExp(`— ${bloc.clef}$`))).toBeNull()
+    }
     await userEvent.clear(champLibelle)
     await userEvent.type(champLibelle, 'Comptage renommé')
     await userEvent.click(screen.getByTestId('acal161-enregistrer'))
@@ -881,6 +951,27 @@ describe('planDepuisDocument — le document schema_electrique (lot 6)', () => {
     expect(organe.detail).toBe('décision société')
     expect(plan.coffretDc.organes.map((o) => o.clef).at(-1)).toBe('organe_dc')
     expect(dessiner(plan)).toHaveTextContent('Coupure d’urgence DC (arrêt rapide)')
+  })
+
+  // lot22 (R76 D1) — « (arrêt rapide) » sortait de la boîte de l'organe et se lisait sous l'étiquette « entrée 1 » : le nom se coupe
+  // en lignes DANS la boîte (<= 17 caractères, la place de 14 px dans 196 - 54 - 12 px) et le détail descend sous la dernière ligne.
+  it('R76 D1 — le nom long de la coupure d’urgence tient en deux lignes dans la boîte, le détail dessous, sans rien qui dépasse', () => {
+    const d = doc('avec_batterie')
+    d.coffret_dc.organes.push({ clef: 'organe_dc', repere: 'SOC1', titre: 'Coupure d’urgence DC (arrêt rapide)', calibre: null, quantite: 1 })
+    const racine = dessiner(planDepuisDocument(d))
+    const coffret = racine.querySelector('[data-testid="csch-bloc-coffret_dc"]')
+    const noms = [...coffret.querySelectorAll('text.csch-t14')].filter((t) => t.textContent.includes('Coupure'))
+    expect(noms).toHaveLength(1)
+    const lignes = [...noms[0].querySelectorAll('tspan')].map((t) => t.textContent.trim())
+    expect(lignes).toEqual(['Coupure d’urgence', 'DC (arrêt rapide)'])
+    expect(Math.max(...lignes.map((l) => l.length))).toBeLessThanOrEqual(17)
+    // Le détail est une ligne de texte SOUS la dernière ligne du nom, et la boîte de l'organe contient le tout.
+    const detail = [...coffret.querySelectorAll('text.csch-attenue')].find((t) => t.textContent === 'décision société')
+    const boite = noms[0].parentElement.querySelector('rect.csch-organe')
+    const haut = Number(boite.getAttribute('y'))
+    const dernierNom = Number(noms[0].getAttribute('y')) + 14
+    expect(Number(detail.getAttribute('y'))).toBeGreaterThanOrEqual(dernierNom + 12)
+    expect(Number(detail.getAttribute('y'))).toBeLessThanOrEqual(haut + Number(boite.getAttribute('height')) - 4)
   })
 
   it.each([100, 400])('champ de %i panneaux : tuiles bornées et lisibles, le nombre écrit reste le vrai', (n) => {

@@ -13,6 +13,7 @@ dimensionnement enregistré (``SOURCE_STOCKEE``). Aucun montant.
 from __future__ import annotations
 
 import datetime as _dt
+import logging
 import re
 from html import escape
 
@@ -20,6 +21,8 @@ from core.dates import TZ_METIER
 
 from . import nombre_tel_que_servi
 from ..documents.libelles_document import libelle
+
+_journal = logging.getLogger(__name__)
 
 __all__ = ['CSS_SECTION', 'html_de_section']
 
@@ -61,6 +64,12 @@ def _instant_lisible(brut):
 
 # Réserves techniques des volumes -> phrase client (repère, français, anglais).
 _RESERVES = (
+    # Lot 22 (R70) — note INTERNE du catalogue (pompes qui conviennent mais sans
+    # prix, avec leurs noms de fiches) : elle reste à l'écran de l'équipe
+    # (onglet Pompage) et n'entre jamais dans la pièce remise au client. Texte
+    # vide = réserve omise. En tête de table : un nom de fiche ne doit pas
+    # pouvoir déclencher le repère d'une autre phrase.
+    ('n’ont pas de prix renseigné', '', ''),
     ('agricole_pump_hours',
      "Irradiation du site indisponible : le volume journalier est estimé à "
      "partir du débit et des heures de pompage habituelles de la société.",
@@ -87,20 +96,79 @@ _RESERVES = (
      "(pompe sans courbe constructeur).",
      'Flow at this head unknown: water volume not calculated (pump without '
      'manufacturer curve).'),
+    # Lot 22 — les autres réserves que le calcul émet (``volumes_mensuels``,
+    # ``production_mensuelle``, avertissements de la vue). Français ``None`` :
+    # le texte français servi reste imprimé tel quel ; ``en`` peut être une
+    # fonction du texte (parties dynamiques : noms, nombres).
+    ("profil d'irradiation horaire nul", None,
+     'Hourly irradiation profile is zero: daily volume is zero.'),
+    ('ni durée de pompage ni irradiation', None,
+     'Neither pumping duration nor daily irradiation is available: daily '
+     'volume is zero.'),
+    ('irradiation PVGIS indisponible pour ce site', None,
+     'PVGIS irradiation unavailable for this site: the daily volume remains '
+     'the flat calculation (flow × hours), without hour-by-hour production.'),
+    ('production heure par heure non calculée', None,
+     'Hour-by-hour production not calculated.'),
+    ('pompe sans courbe constructeur ni débit relevé', None,
+     'Pump without manufacturer curve or recorded flow: its flow at this head '
+     'is unknown.'),
+    ('HMT inconnue', None, 'Head (TDH) unknown: production not calculated.'),
+    ('profil PVGIS indisponible et heures de pompage', None,
+     'PVGIS profile unavailable and pumping hours (company setting) not '
+     'provided.'),
+    # Lot 22 (CI groupe 0) — « aucun variateur du catalogue… » est une note
+    # INTERNE du catalogue, comme « pas de prix renseigné » : elle reste à
+    # l'écran de l'équipe (onglet Pompage, liste des avertissements) et
+    # n'entre jamais dans la pièce remise au client, ni en français ni en
+    # anglais. Texte vide = réserve omise.
+    ('aucun variateur du catalogue', '', ''),
+    # Lot 22 (restes-b 4) — note INTERNE du catalogue (pompes de l'autre
+    # tension), même mécanisme que « pas de prix renseigné » : à l'écran de
+    # l'équipe, jamais dans le PDF.
+    ('pompes compatibles existent dans l’autre tension', '', ''),
+    ('aucune pompe à courbe',
+     "Aucune pompe n'est retenue pour ce débit à cette hauteur "
+     "manométrique : aucun volume d'eau n'est publié.",
+     'No pump is selected for this flow at this head: no water volume is '
+     'published.'),
+    ('chaîne(s) de', None,
+     lambda texte: re.sub(
+         r'(\d+) chaîne\(s\) de (\d+) modules ne font pas les (\d+) modules '
+         r'posés de la variante retenue',
+         r'\1 string(s) of \2 modules do not make up the \3 modules placed in '
+         r'the selected variant', texte)),
+    ('Matériau de conduite', None,
+     lambda texte: re.sub(
+         r'Matériau de conduite « (.*?) » hors table \(PVC/PEHD\).*',
+         r'Pipe material "\1" is not in the PVC/PEHD table: enter its '
+         r'Hazen-Williams C coefficient; head losses not calculated.', texte)),
 )
 _CLE_TECHNIQUE = re.compile(r'\b[a-zA-Z]+(?:_[a-zA-Z0-9]+)+\b|\^\(|P/P')
+# Réserve inconnue du tableau : jamais imprimée en français dans un PDF anglais.
+_RESERVE_INCONNUE_EN = ('A calculation caveat applies to this study '
+                        '(see the French version of the report).')
 
 
 def _avertissement_lisible(texte, langue='fr'):
     """Une réserve lisible par le client ; un texte portant encore une clé
-    technique ou une formule sans phrase connue est omis (jamais imprimé brut)."""
+    technique ou une formule sans phrase connue est omis (jamais imprimé brut).
+    En anglais, une réserve sans traduction connue est journalisée et remplacée
+    par une phrase anglaise générique : jamais du français dans un PDF anglais."""
     texte = texte.strip()
     if not texte:
         return ''
     for repere, fr, en in _RESERVES:
         if repere in texte:
-            return en if langue == 'en' else fr
-    return '' if _CLE_TECHNIQUE.search(texte) else texte
+            if langue != 'en':
+                return fr if fr is not None else texte
+            return en(texte) if callable(en) else en
+    if _CLE_TECHNIQUE.search(texte):
+        return ''
+    if langue == 'en':
+        _journal.warning('pompage PDF en : réserve sans traduction : %r', texte)
+        return _RESERVE_INCONNUE_EN
+    return texte
 
 
 _SOURCES_HMT = {'calculee': ('calculée', 'calculated'),
@@ -112,6 +180,32 @@ def _source_hmt(brut, langue='fr'):
     if fr_en is None:
         return escape(str(brut or '—'))
     return fr_en[1] if langue == 'en' else fr_en[0]
+
+
+_KM_VILLE_PROCHE = re.compile(r'~(\d+)\s*km')
+
+
+def _source_irradiation(brut, langue='fr'):
+    """La source d'irradiation servie, EN MOTS (libellés du document) ; jamais
+    le code du serveur (``pvgis_live``, ``pvgis_ville:<ville>``,
+    ``pvgis_ville_proche:<ville>~<n>km``). La distance de la ville de référence
+    est la seule valeur reprise du code. Un code inconnu rend ``''`` : la ligne
+    est omise plutôt qu'imprimée brute."""
+    code = str(brut or '')
+    if code == 'pvgis':
+        return libelle('pmp_src_pvgis', langue)
+    if code == 'pvgis_live':
+        return libelle('pmp_src_pvgis_live', langue)
+    if code.startswith('pvgis_ville_proche:'):
+        km = _KM_VILLE_PROCHE.search(code)
+        if km:
+            return libelle('pmp_src_pvgis_ville_proche_km', langue) % km.group(1)
+        return libelle('pmp_src_pvgis_ville_proche', langue)
+    if code.startswith('pvgis_ville:'):
+        return libelle('pmp_src_pvgis_ville', langue)
+    if code:
+        _journal.warning('pompage PDF : source d’irradiation inconnue : %r', code)
+    return ''
 
 
 def _table(paires):
@@ -168,9 +262,9 @@ def _bloc_volumes(volumes, besoin, langue='fr'):
             '<td class="valeur">%s</td>' % _n(couverture[i], langue)
             if i < len(couverture) else '')
         for i, valeur in enumerate(serie))
-    source = volumes.get('source_irradiation')
+    source = _source_irradiation(volumes.get('source_irradiation'), langue)
     note = ('<p class="note">%s</p>' % (
-        libelle('pmp_source_irradiation', langue) % escape(str(source)))
+        libelle('pmp_source_irradiation', langue) % escape(source))
         if source else '')
     return '<table class="pompage generique">%s%s</table>%s' % (
         entete, lignes, note)

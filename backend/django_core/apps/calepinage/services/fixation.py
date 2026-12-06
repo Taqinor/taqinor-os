@@ -193,19 +193,37 @@ def _grandeur_tables(geometrie):
 
 
 def _positions_appuis(contour, pas):
-    """Portage de ``poseSurfaces.ts::positionsAppuis`` (MÊME marche du contour
-    fermé, un appui tous les ``pas`` mètres), sans le plafond de dessin :
-    ``[(x, y)]`` — la nomenclature les compte, le plan de pose (ACAL580) les repère."""
-    positions, reste = [], 0.0
+    """Portage de ``poseSurfaces.ts::positionsAppuis`` (marche du contour fermé
+    depuis le premier coin, un appui tous les ``pas`` mètres), sans le plafond de
+    dessin : ``[(x, y)]`` — la nomenclature les compte, le plan de pose (ACAL580)
+    les repère. Les abscisses ``k × pas`` sont calculées sans cumul d'arrondi.
+
+    ACAL1718 (R69) — un contour fermé ne repose jamais un appui sur son point de
+    départ : une abscisse ÉGALE au périmètre (``math.isclose``, la comparaison
+    flottante de la bibliothèque, aucun epsilon écrit ici) EST le départ. Périmètre
+    42 m à l'entraxe 3 m : 14 poteaux, pas 15."""
+    segments, longueurs = [], []
     for rang, (ax, ay) in enumerate(contour):
         bx, by = contour[(rang + 1) % len(contour)]
-        longueur, distance = math.hypot(bx - ax, by - ay), reste
-        if not longueur > 0:
-            continue
-        while distance < longueur:
-            positions.append((ax + (bx - ax) * distance / longueur, ay + (by - ay) * distance / longueur))
-            distance += pas
-        reste = math.fmod(math.fmod(reste - longueur, pas) + pas, pas)
+        longueur = math.hypot(bx - ax, by - ay)
+        if longueur > 0:
+            segments.append((ax, ay, bx, by))
+            longueurs.append(longueur)
+    perimetre = sum(longueurs)
+    if not pas > 0 or not perimetre > 0:
+        return []
+    nombre = math.ceil(perimetre / pas)
+    if math.isclose((nombre - 1) * pas, perimetre):
+        nombre -= 1
+    positions, rang, debut = [], 0, 0.0
+    for k in range(nombre):
+        abscisse = k * pas
+        while rang < len(segments) - 1 and abscisse >= debut + longueurs[rang]:
+            debut += longueurs[rang]
+            rang += 1
+        ax, ay, bx, by = segments[rang]
+        part = min(max((abscisse - debut) / longueurs[rang], 0.0), 1.0)
+        positions.append((ax + (bx - ax) * part, ay + (by - ay) * part))
     return positions
 
 

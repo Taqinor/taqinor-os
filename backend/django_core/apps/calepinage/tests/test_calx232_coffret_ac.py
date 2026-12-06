@@ -93,6 +93,20 @@ class RegimeMicroTroisBranches(SimpleTestCase):
         self.assertIsNone(resultat.calibre_tete_a)
         self.assertEqual(resultat.regle_source, REGLE_ENVELOPPE_AC)
 
+    def test_le_motif_de_tete_commune_ne_porte_pas_le_jargon_omis(self):
+        entree = _entree()
+        chaines = concevoir_chaines(entree)
+        evaluation = dimensionner_onduleurs(entree)
+        resultat_protections = concevoir_protections(entree, chaines, evaluation)
+        conception = SimpleNamespace(resultat=SimpleNamespace(
+            protections=resultat_protections.protections))
+
+        resultat = coffret_ac(conception, branches=(
+            {'repere': 'BR1', 'i_branche_a': 8.0},))
+
+        self.assertTrue(resultat.omissions)
+        self.assertNotRegex(" | ".join(resultat.omissions), r'(?i)\bomise?s?\b')
+
     def test_organes_ac_retenus_comptes_en_regime_micro(self):
         entree = _entree()
         chaines = concevoir_chaines(entree)

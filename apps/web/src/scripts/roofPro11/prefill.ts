@@ -16,6 +16,7 @@ import { ajouterTableOmbrage, garderTableRelue, type TableOmbrage } from './tabl
 import { ajouterVueCiel, garderVueCielRelue } from './vueCiel'; // ACAL460
 import { DEG2RAD, WGS84_RADIUS } from './constants';
 import { $ } from './dom';
+import { ecrireSurfaceDuToit } from '../roofToolShared'; // lot 22 — la surface refusée n'est jamais écrite au formulaire
 import { type Ctx } from './context';
 import { champsFormeObstacle, type AreaRecord, type CardData, type LeadPayload, type TiltMode, type OrientMode, type AzimuthMode, type MarginMode } from './types';
 import { type LngLat, geodesicAreaM2 } from '../../lib/roof';
@@ -40,7 +41,13 @@ import { emettreBatiments, type Batiment } from './batiment'; // CALX100
 // reste PUR : il ne décide rien ici, il délègue à la seule fonction qui sait écrire ce
 // bloc (`moduleSelect.ts`), comme il délègue déjà `electrical` à sa propre couche.
 import {
+  cotesDeModule,
   ecrireModulesDansDocument,
+  estRefus,
+  kwcDuPan,
+  lireModulesDisponibles,
+  MODULE_PAR_DEFAUT_ATELIER,
+  moduleEffectifDuPan,
   type AffectationModules,
   type ModuleDocument,
 } from './moduleSelect';
@@ -156,7 +163,10 @@ export function createPrefill(ctx: Ctx): Prefill {
         const cosPitch = Math.cos(ctx.pitchDeg * DEG2RAD);
         if (Number.isFinite(cosPitch) && cosPitch > 0) surface = projected / cosPitch;
       }
-      area.value = String(Math.round(surface));
+      // Lot 22 (reprise c62ee427c) — LA décision de l'écran (`surfaceToitRefusee`) : une surface refusée n'est pas
+      // écrite (le formulaire l'enverrait au lead) ; le champ reste vide et dit pourquoi. Lot 22 (reprise chaleur3) — le
+      // refus juge la surface ÉCRITE (inclinée), par la borne du serveur ; l'aire tracée ne choisit que l'explication.
+      ecrireSurfaceDuToit(area, surface, projected);
     }
     if (orient) orient.value = leadOrientationId(); // W85 : face réelle de la config gagnante
     if (kwc) kwc.value = String(Math.round(d.kwc * 100) / 100);
@@ -897,6 +907,26 @@ export class ErreurDocumentAtelier extends Error {
   }
 }
 
+/** Lot 22 (critique A-3) — le kWc d'une pose de `posed` modules sur le pan `a`, au module DU PAN : la même résolution
+ *  que l'écran (`moduleEffectifDuPan` — catalogue choisissable + modules du document, un module archivé reste le sien —
+ *  puis `kwcDuPan`, comme `zones.ts` pour la ligne du pan et le total du site). Sans choix, ou un module qui ne se pave
+ *  pas, c'est le module par défaut : celui avec lequel l'optimiseur pave alors (`optimizer.ts::cotesDuPanActif`).
+ *  Jamais le watt du devis ni le watt majoritaire du site, qui ne sont pas forcément celui de ce pan. */
+function kwcDeLaPoseDuPan(ctx: Ctx, a: AreaRecord, posed: number): number {
+  const resolu = moduleEffectifDuPan(lireModulesDisponibles(ctx.opts?.modulesDisponibles).choisissables, ctx.modulesDuDocument, a.moduleId);
+  const module = estRefus(resolu) || estRefus(cotesDeModule(resolu)) ? MODULE_PAR_DEFAUT_ATELIER : resolu;
+  return kwcDuPan(posed, module) ?? 0;
+}
+
+/** ACAL31 — le watt unitaire que le document déclare : celui fourni par l'appelant, sinon celui du document RELU,
+ *  sinon le module par défaut (la racine `panelWatt` ; le kWc d'un pan se lit au module DU PAN, `kwcDeLaPoseDuPan`). */
+function wattDuDocument(ctx: Ctx, meta?: SerializeMeta): number {
+  const relu = ctx.documentRelu ?? null;
+  if (typeof meta?.panelWatt === 'number' && Number.isFinite(meta.panelWatt)) return meta.panelWatt;
+  if (typeof relu?.panelWatt === 'number' && Number.isFinite(relu.panelWatt)) return relu.panelWatt;
+  return PANEL2_WATT;
+}
+
 export function serializeLayout(ctx: Ctx, billKwh: number | null = null, meta?: SerializeMeta): SerializedLayout {
   // ACAL64 — deux pans de même identifiant : refus nommé, jamais un document émis (le second
   // pan écraserait le premier côté serveur, et le compte publié serait faux).
@@ -970,7 +1000,14 @@ export function serializeLayout(ctx: Ctx, billKwh: number | null = null, meta?: 
     // dans la liste ne doit pas ajouter au document une clé que l'enregistrement n'avait pas (« modifié » à tort).
     const jamaisPave = !!g && Math.round(g.count) < 1 && !(isActive && ctx.freeMode && ctx.freeState)
       && !(isActive && ctx.layoutState && ctx.layoutState.cells.length === g.grid.panels.length);
-    if (g && g.grid.panels.length && !jamaisPave) {
+    // R74-D2 — une grille CALCULÉE et vide (le réglage courant n'y laisse aucun emplacement : seuil d'accès solaire, pan trop
+    // petit, module trop grand, retraits) est une pose de 0 panneau : elle s'écrit telle que l'écran la montre. Avant, elle
+    // tombait dans la branche ACAL28 ci-dessous et le document gardait l'ancienne pose (6 modules enregistrés, simulés,
+    // chiffrables, pour 0 à l'écran). Un pan sans pose enregistrée n'en gagne aucune (ACAL1916) : 0 dans les deux cas.
+    const grilleCalculeeVide = !!g && g.grid.panels.length === 0 && !!a.geometrieEnregistree;
+    // Reprise lot 22 — des panneaux posés à la main en placement LIBRE sont la pose, même sur une grille vide.
+    const libreAvecPanneaux = isActive && !!ctx.freeMode && !!ctx.freeState && ctx.freeState.panels.length > 0;
+    if (g && (grilleCalculeeVide || libreAvecPanneaux || (g.grid.panels.length && !jamaisPave))) {
       // PV27 — les panneaux exportés sont les cellules RÉELLEMENT OCCUPÉES, pas les
       // `count` premières du pavage. L'ancien `slice(0, count)` était un mensonge dès que
       // la disposition avait été éditée à la main : retirer le panneau nº12 et en garder
@@ -1013,7 +1050,10 @@ export function serializeLayout(ctx: Ctx, billKwh: number | null = null, meta?: 
         tiltDeg: g.tiltDeg,
         family: g.family,
         flush: g.flush,
-        kwc: g.grid.panels.length > 0 ? (g.grid.kwc * posed) / g.grid.panels.length : 0,
+        // Reprise lot 22 — grille vide : la puissance de `posed` modules ; 0 panneau → 0. Critique A-3 : au module DU PAN
+        // (`kwcDeLaPoseDuPan`, la résolution de l'écran), comme la grille pleine (`roofPro2.ts`, `panels × moduleP.watt`),
+        // jamais au `panelWatt` racine (watt du devis ou watt majoritaire du site).
+        kwc: g.grid.panels.length > 0 ? (g.grid.kwc * posed) / g.grid.panels.length : kwcDeLaPoseDuPan(ctx, a, posed),
         count: posed,
         // Relecture E6 M2 — la marque « ajustée à la main » (placement libre, ou occupation vivante
         // ≠ les `count` premières cellules) ; un pan figé exporte les `count` premières : false.
@@ -1034,7 +1074,8 @@ export function serializeLayout(ctx: Ctx, billKwh: number | null = null, meta?: 
       ajouterTableOmbrage(zone.geometry, meta?.shadeTableByZone?.[a.id]); // ACAL459 — émise à CHAQUE sérialisation
       ajouterVueCiel(zone.geometry, meta, a.id); // ACAL460
     } else if (a.geometrieEnregistree) {
-      // ACAL28 — pan actif pas (encore) re-pavé : sa géométrie enregistrée, jamais rien.
+      // ACAL28 — pan actif pas (encore) re-pavé (aucun plan calculé), ou pose masquée par l'étape Toit (grille pleine,
+      // 0 dessiné, ACAL1945) : sa géométrie enregistrée, jamais rien. Une grille calculée VIDE n'arrive plus ici (R74-D2).
       zone.geometry = JSON.parse(JSON.stringify(a.geometrieEnregistree)) as SerializedZoneGeometry;
       garderTableRelue(zone.geometry, meta?.signatureOmbrage); // ACAL459 — idem : seulement si les sources n'ont pas bougé
       garderVueCielRelue(zone.geometry, meta); // ACAL460
@@ -1107,12 +1148,7 @@ export function serializeLayout(ctx: Ctx, billKwh: number | null = null, meta?: 
     // ACAL31 — sans valeur fournie par l'appelant, l'atelier réémet celle du document RELU
     // (scénario, puissance panneau, batterie, origine) : jamais une valeur inventée.
     scenario: meta?.scenario ?? (relu?.scenario as LayoutScenario | undefined) ?? 'reseau',
-    panelWatt:
-      typeof meta?.panelWatt === 'number' && Number.isFinite(meta.panelWatt)
-        ? meta.panelWatt
-        : typeof relu?.panelWatt === 'number' && Number.isFinite(relu.panelWatt)
-          ? relu.panelWatt
-          : PANEL2_WATT,
+    panelWatt: wattDuDocument(ctx, meta),
     battery: meta && 'battery' in meta ? meta.battery ?? null : ((relu?.battery as SerializedBattery | null | undefined) ?? null),
     source: meta?.source ?? (relu?.source === 'devis' || relu?.source === 'lead' ? relu.source : 'lead'),
     devisId: meta && 'devisId' in meta ? meta.devisId ?? null : ((relu?.devisId as string | number | null | undefined) ?? null),

@@ -59,7 +59,8 @@ from . import (agregation_electrique as _agregation_electrique,  # ACAL1623 (rev
                hors_reseau_declaration as _hors_reseau_declaration,  # ACAL790
                pret_a_envoyer as _pret_a_envoyer,  # H5 — une_fois_par_lecture
                simulation_auto as _simulation_auto,  # ACAL1987
-               suppositions as _suppositions)  # ACAL980
+               suppositions as _suppositions,  # ACAL980
+               temperatures_tmy as _temperatures_tmy)  # Lot 22 — MENTION_CHAUD_SUPPOSE
 from .regle_chaine_publiee import _regle_chaine_publiee, specs_module_de_regle  # ACAL645 — extraite
 from .valeurs import nombre as _nombre
 from .layout import au_niveau_du_devis  # ACAL921 (point C)
@@ -153,6 +154,8 @@ class TemperaturesSite:
     ``source`` vaut ``'saisie'``, ``'tmy'`` ou ``None``. ``mention`` est vide
     quand la source est établie et porte ``MENTION_NON_SOURCEE`` sinon : c'est
     elle que la note de calcul et le résultat publient à côté du verdict.
+    Cas mélangé (froid du fichier météo, chaud de repli faute de NOCT sur la
+    fiche) : ``temperatures_tmy.MENTION_CHAUD_SUPPOSE``, qui ne prétend pas le froid inconnu.
     """
 
     froid_c: float
@@ -332,7 +335,7 @@ def temperatures_site(*, pin=None, saisie=None, fournisseur=None,
                 detail='%s ; %s' % (detail, formule))
         return TemperaturesSite(
             froid_c=froid, chaud_c=TEMP_CHAUD_DEFAUT_C, source=SOURCE_TMY,
-            mention=MENTION_NON_SOURCEE,
+            mention=_temperatures_tmy.MENTION_CHAUD_SUPPOSE,
             detail="%s ; chaud : repli du noyau électrique (%.1f °C de "
                    "cellule) — la fiche module ne publie pas « noct_c », la "
                    "T2m ambiante (%.2f °C) n'est pas une température de "
@@ -989,6 +992,11 @@ def enregistrer_entree(calepinage, donnees, *, user=None):
         # ACAL284 (suite) — les MÊMES verdicts que ``resultat_calepinage``
         # sert sous ``electrique.verdicts[]`` : l'écran dérogé par ces codes
         # (calculés seulement si un code n'est pas un code du noyau).
+        # Lot 22 (reprise du ratio) — le ratio dérogé est celui que ``resultat_calepinage`` sert :
+        # jugé sur le câblage EFFECTIF de l'entrée (mêmes panneaux raccordés, même nombre).
+        from .tensions_chaines import conception_cablee, imposee_et_refus
+        cablee = conception_cablee(
+            conception, imposee_et_refus(_donnees.get('affectation_manuelle'))[0])
         traces = _traces_de_derogation(
             conception, saisies, user=user,
             verdicts_publies=lambda: _verdicts_electriques(
@@ -999,7 +1007,8 @@ def enregistrer_entree(calepinage, donnees, *, user=None):
                 bornes_ratio=_bornes_ratio(
                     exigence_marche=_donnees.get('exigence_marche'),
                     parametres_societe=_parametres_electriques(calepinage),
-                    reglages=_reglages_electrique_societe(calepinage))))
+                    reglages=_reglages_electrique_societe(calepinage)),
+                conception_ratio=cablee))
 
     avant_saisie = dict(entree_stockee(calepinage))
 
@@ -1603,6 +1612,19 @@ def _simulation_servie(calepinage, empreinte, *, defauts=None, reglages=None):
                  for cle in BLOCS_SIMULATION},
                 True, motif, None)
 
+    # Lot 22 (R62) — un résultat RANGÉ avant la règle des périodes partielles
+    # (sept mois d'un fichier publiés comme une année) n'est plus servi : il
+    # est périmé, et la relance publie la période sous son nom. Reprise R69 —
+    # même porte pour une chaleur de champ au sol ou d'ombrière non comptée.
+    from .simulation import motif_resultat_a_relancer
+
+    motif_a_relancer = motif_resultat_a_relancer(
+        stocke, getattr(calepinage, 'roof_layout', None))
+    if motif_a_relancer:
+        return ({cle: ([] if cle in BLOCS_LISTE else None)
+                 for cle in BLOCS_SIMULATION},
+                True, motif_a_relancer, None)
+
     # Fraîche : chaque bloc est publié TEL QUEL. Le dictionnaire servi est
     # détaché du document stocké (``deepcopy``) — sans quoi un appelant qui
     # remanie la réponse remanierait la base. ACAL1623 — les avertissements
@@ -1614,6 +1636,15 @@ def _simulation_servie(calepinage, empreinte, *, defauts=None, reglages=None):
                   for cle in BLOCS_SIMULATION},
                  avertissements=[texte for texte in stocke.get('avertissements') or ()
                                  if isinstance(texte, str) and texte])
+    # Lot 22 (reprise chaleur, point 2) — la mention de l'étape « thermique »
+    # est DITE au moment de servir, depuis son code rangé (``ligne_table``) ;
+    # un résultat rangé avant ce code (clé de pose, numéro de décision) est
+    # servi en clair. Seules les COPIES sont touchées, jamais ``defauts``.
+    from .etapes.thermique import dire_les_mentions_de_chaleur
+
+    for cle in BLOCS_SIMULATION:
+        if cle in stocke:
+            dire_les_mentions_de_chaleur(blocs[cle])
     return blocs, False, '', simulation.get('calcule_le')
 
 
@@ -1677,6 +1708,7 @@ def resultat_calepinage(calepinage, *, entree=None, layout=None,
         normaliser_affectation_imposee,
     )
     from .simulation import empreinte_simulation
+    from .tensions_chaines import conception_cablee
 
     conception, materiel, donnees, document = conception_du_calepinage(
         calepinage, entree=entree, layout=layout, materiel=materiel)
@@ -1698,12 +1730,6 @@ def resultat_calepinage(calepinage, *, entree=None, layout=None,
         parametres_societe=_parametres_electriques(calepinage,
                                                    parametres=societe),
         reglages=electrique_societe)
-    verdicts = _verdicts_electriques(
-        conception, optimiseur, nom_optimiseur,
-        reglages=electrique_societe, onduleur_sku=sku_onduleur,
-        bornes_ratio=_bornes_ratio(**bornes_ratio))
-    regle = _regle_chaine_publiee(conception, optimiseur, nom_optimiseur,
-                                  sku_onduleur)
     try:
         # CAL234 — l'affectation MANUELLE enregistrée (si elle existe) écrase
         # l'automatique et est marquée comme telle dans la table CAL125.
@@ -1714,9 +1740,19 @@ def resultat_calepinage(calepinage, *, entree=None, layout=None,
         # résultat : la table repart de l'automatique (et l'évaluation, elle,
         # NOMME le refus).
         imposee = ()
+    # ACAL1299 / ACAL1912 — le ratio DC/AC se juge sur le câblage EFFECTIF : les
+    # modules décâblés à la main ne sont raccordés à aucun onduleur, ils ne
+    # comptent pas dans la puissance DC (même base que la simulation).
+    cablee = conception_cablee(conception, imposee)
+    verdicts = _verdicts_electriques(
+        conception, optimiseur, nom_optimiseur,
+        reglages=electrique_societe, onduleur_sku=sku_onduleur,
+        bornes_ratio=_bornes_ratio(**bornes_ratio), conception_ratio=cablee)
+    regle = _regle_chaine_publiee(conception, optimiseur, nom_optimiseur,
+                                  sku_onduleur)
     electrique, avertissements = bloc_electrique(conception,
                                                  verdicts=verdicts,
-                                                 imposee=imposee)
+                                                 imposee=imposee, cablee=cablee)
     # CALX16 — la chaîne la plus faible en ombrage, LUE sur le document et
     # posée à côté de l'affectation qu'elle désigne. Clé OMISE (et motif
     # publié) quand le document ne porte aucun accès solaire.
@@ -1758,11 +1794,16 @@ def resultat_calepinage(calepinage, *, entree=None, layout=None,
     pose['zones'] = _chiffrage_des_zones(document)
     # CALX70 — la simulation persistée, servie si elle décrit ENCORE ce
     # dossier ; lue ICI parce que le ratio DC/AC en tire son écrêtage.
+    porteur_servi = porteur_simulation if porteur_simulation is not None else calepinage
     blocs, perimee, motif, calcule_le = _simulation_servie(
-        porteur_simulation if porteur_simulation is not None else calepinage,
-        empreinte, defauts=_defauts_simulation(pose), reglages=reglages)
+        porteur_servi, empreinte, defauts=_defauts_simulation(pose), reglages=reglages)
+    # Lot 22 (reprise R62) — un fichier météo de moins de douze mois : LA
+    # phrase des écrans (mois manquants, geste), clé servie SEULEMENT alors.
+    from .periode_meteo import periode_servie
+    periode_meteo = periode_servie(getattr(porteur_servi, 'resultat', None),
+                                   perimee=perimee, motif=motif)
     ratio, messages_ratio = _bloc_ratio_dc_ac(
-        conception, **bornes_ratio,
+        conception, cablee=cablee, **bornes_ratio,
         # ACAL141 — l'écrêtage de l'étape « ecretage » de la cascade FRAÎCHE
         # (``None`` périmée ou jamais simulée : motif inchangé).
         ecretage_pct=_ecretage_de_la_cascade(blocs.get('cascade')))
@@ -1879,12 +1920,16 @@ def resultat_calepinage(calepinage, *, entree=None, layout=None,
         # quand il n'a rien à tracer, et elle doit NOMMER la péremption.
         messages.insert(0, motif)
     production_servie = blocs['production']
-    p50 = None
+    p50 = periode_kwh = None
     if isinstance(production_servie, dict):
         total_servi = production_servie.get('total')
         if isinstance(total_servi, dict):
             p50 = total_servi.get('p50_kwh')
-    simule = _est_un_nombre(p50)
+            # Lot 22 (R62) — une période partielle (fichier de moins de
+            # douze mois) est SIMULÉE : son énergie est celle de la période ;
+            # le P50 annuel reste absent (jamais comparé au devis).
+            periode_kwh = total_servi.get('periode_kwh')
+    simule = _est_un_nombre(p50) or _est_un_nombre(periode_kwh)
     if not simule:
         messages.append("La production n'est pas encore calculée : lancez la "
                         "simulation à l'étape Résultats pour connaître ce que "
@@ -1954,6 +1999,8 @@ def resultat_calepinage(calepinage, *, entree=None, layout=None,
         'validation': blocs['validation'],
         'simulation_perimee': perimee,
         'motif': motif,
+        # Lot 22 (reprise R62) — absente sur douze mois : réponse inchangée.
+        **({'periode_meteo': periode_meteo} if periode_meteo else {}),
         # ACAL104 (D-ACAL-6) — l'écart entre la production IMPRIMÉE au
         # client (moteur du devis) et le P50 de l'étude technique ; ``null``
         # sans devis lié, sans simulation fraîche ou sans production devis ;
@@ -2519,7 +2566,7 @@ def _motifs_de_la_norme(norme):
         'NORME_NON_APPLICABLE', STATUT_MOTIF_OMIS,
         (norme or {}).get('motif')
         or "aucune norme électrique n'est applicable : sections, chutes de "
-           "tension et check-list de terre sont OMISES",
+           "tension et check-list de terre ne sont pas calculées",
         'norme électrique choisie pour le pays')]
 
 
@@ -3591,8 +3638,13 @@ LIBELLE_RATIO = VERDICTS_DE_CHAINE[-1][1]
 
 def _verdicts_electriques(conception, optimiseur_specs=None,
                           optimiseur_designation='', *, reglages=None,
-                          onduleur_sku=None, bornes_ratio=None):
+                          onduleur_sku=None, bornes_ratio=None,
+                          conception_ratio=None):
     """Les verdicts du contrat CAL244, dérivés des chiffres de FICHE.
+
+    ACAL1299 — ``conception_ratio`` : la conception sur le câblage EFFECTIF
+    (``conception_cablee``) dont le SEUL ratio DC/AC est jugé ; absente, la
+    ``conception`` elle-même.
 
     Les cinq codes sont ceux du contrat (``voc_cold_under_vmax``,
     ``vmp_cold_under_mppt_max``, ``vmp_hot_over_mppt_min``,
@@ -3607,7 +3659,8 @@ def _verdicts_electriques(conception, optimiseur_specs=None,
     Isc publié dépassé) ; ce qui dégrade la production alerte (écrêtage sur
     l'Imp, MPPT hors plage en été, ratio DC/AC).
     """
-    from .chaines import MOTIF_MICRO_SEUL, evaluer_onduleurs
+    from .chaines import (
+        MOTIF_MICRO_SEUL, MOTIF_RATIO_SANS_RACCORDEMENT, aucun_panneau_raccorde, evaluer_onduleurs_raccordes)
 
     if getattr(conception, 'micro_seul', False):
         # ACAL162 — aucun verdict de CHAÎNE n'est prononcé : chacun des cinq
@@ -3707,7 +3760,10 @@ def _verdicts_electriques(conception, optimiseur_specs=None,
     # ACAL1538 — jugé par ``juger_ratio`` (le même verdict que le bloc
     # ``ratio_dc_ac``) ; ``bornes_ratio`` : les bornes déjà lues (marché,
     # société), sinon celles des seuls ``reglages``.
-    evaluation = evaluer_onduleurs(conception, reglages=reglages)
+    # Lot 22 (reprise du ratio) — la source UNIQUE (``evaluer_onduleurs_raccordes``), celle de
+    # ``electrique.onduleurs[]`` et du bloc ``ratio_dc_ac`` ; rien de raccordé : pas de ratio, le
+    # motif en clair et ``conforme: null`` (jamais « conforme » sur un ratio absent).
+    evaluation = evaluer_onduleurs_raccordes(conception, conception_ratio, reglages=reglages)
     ratio = evaluation.ratio_dc_ac if evaluation is not None else None
     valeur = None if ratio is None else ratio.valeur
     bornes = bornes_du_verdict(bornes_ratio or _bornes_ratio(reglages=reglages), evaluation, conception)
@@ -3718,8 +3774,10 @@ def _verdicts_electriques(conception, optimiseur_specs=None,
         'conforme': conforme,
         'bloquant': False,
         'source': 'fiche',
-        'detail': '' if valeur is None else detail_ratio(ratio.texte, conforme, bornes, valeur=valeur,
-                                                         reglages=reglages, conception=conception),
+        'detail': (MOTIF_RATIO_SANS_RACCORDEMENT if aucun_panneau_raccorde(conception, conception_ratio)
+                   else '' if valeur is None
+                   else detail_ratio(ratio.texte, conforme, bornes, valeur=valeur,
+                                     reglages=reglages, conception=conception)),
         **_bloc_temperature(conception.temperatures),
     })
     # CAL129 — les contrôles d'ENTRÉE de l'optimiseur viennent APRÈS les cinq
@@ -3802,8 +3860,13 @@ def ecretage_depuis_serie(serie_dc_kw, puissance_ac_kw):
 
 def _bloc_ratio_dc_ac(conception, *, exigence_marche=None,
                       parametres_societe=None, ecretage_pct=None,
-                      reglages=None):
+                      reglages=None, cablee=None):
     """CAL127 — le ratio, SA borne, la SOURCE de sa borne, et l'écrêtage.
+
+    Lot 22 (reprise du ratio) — ``cablee`` : la conception sur le câblage EFFECTIF ; le ratio est
+    celui des panneaux RACCORDÉS (``chaines.evaluer_onduleurs_raccordes``, la source du verdict et
+    de ``electrique.onduleurs[]``). Aucun panneau raccordé : ``valeur`` et ``puissance_dc_kwc``
+    ``null`` et l'avertissement le dit (« ratio DC/AC non calculé : aucun panneau raccordé… »).
 
     Rend ``(bloc, avertissements)``. Hors bornes, l'avertissement CITE la
     borne ET sa source : « ratio DC/AC 1,52 au-dessus de la borne 1,35
@@ -3815,9 +3878,9 @@ def _bloc_ratio_dc_ac(conception, *, exigence_marche=None,
     """
     from core.electrique.types import fr
 
-    from .chaines import evaluer_onduleurs
+    from .chaines import MOTIF_RATIO_SANS_RACCORDEMENT, aucun_panneau_raccorde, evaluer_onduleurs_raccordes
 
-    evaluation = evaluer_onduleurs(conception)
+    evaluation = evaluer_onduleurs_raccordes(conception, cablee)
     bornes = bornes_du_verdict(_bornes_ratio(
         exigence_marche=exigence_marche, parametres_societe=parametres_societe,
         reglages=reglages), evaluation, conception)  # ACAL1954
@@ -3830,13 +3893,19 @@ def _bloc_ratio_dc_ac(conception, *, exigence_marche=None,
         valeur = ratio.valeur if ratio is not None else None
 
     avertissements = []
+    if aucun_panneau_raccorde(conception, cablee):
+        avertissements.append('ratio DC/AC %s' % MOTIF_RATIO_SANS_RACCORDEMENT)
     # ACAL1538 / ACAL1954 — le verdict UNIQUE (aussi celui de ``_verdicts_electriques``).
     dans_bornes = juger_ratio(valeur, bornes, reglages)
+    # Lot 22 (reprise restes, verdicts-R66p) — un ratio trop haut est UN fait : au-dessus de la borne,
+    # seule la phrase de la borne est dite (règle qui juge, sa référence, sa conséquence) ; celle du
+    # seuil d'alerte ne reste que sans elle. Le seuil d'alerte demeure publié (``seuil_alerte``).
+    au_dessus_de_la_borne = dans_bornes is False and valeur > borne + 1e-9
     if dans_bornes is False:
-        if source == SOURCE_BORNE_CAPACITE and valeur > borne + 1e-9:
+        if source == SOURCE_BORNE_CAPACITE and au_dessus_de_la_borne:
             avertissements.append('ratio DC/AC de %s au-delà de la %s (%s) — champ PV trop grand '
                                   'pour cet onduleur' % (fr(valeur, 2), source, detail))
-        elif valeur > borne + 1e-9:
+        elif au_dessus_de_la_borne:
             avertissements.append(  # D-HYB-1 : hybride sans capacité publiée, le champ est nommé
                 "ratio DC/AC de %s au-dessus de la borne %s (%s%s) — écrêtage aux heures pleines%s"
                 % (fr(valeur, 2), fr(borne, 2), source, ' : %s' % detail if detail else '',
@@ -3845,7 +3914,7 @@ def _bloc_ratio_dc_ac(conception, *, exigence_marche=None,
             avertissements.append(
                 "ratio DC/AC de %s sous le seuil bas réglé par la société — "
                 "onduleur sous-utilisé" % fr(valeur, 2))
-    if valeur is not None:
+    if valeur is not None and not au_dessus_de_la_borne:
         if alerte is not None and valeur > alerte + 1e-9:
             avertissements.append(
                 "ratio DC/AC de %s au-dessus du seuil d'alerte %s (%s) — "

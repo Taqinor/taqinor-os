@@ -65,7 +65,7 @@ describe('ACAL208 — la mesure de la visite est proposée, posée au pan choisi
     // Le pan choisi (défaut : le pan actif zB), puis « Utiliser ».
     await waitFor(() => expect(screen.getByTestId('cal-pente-pan')).toHaveValue('zB'))
     fireEvent.click(screen.getByTestId('cal-pente-visite-utiliser'))
-    expect(screen.getByLabelText(/Pente \(°\)/)).toHaveValue(mesure('pente_deg').valeur)
+    expect(screen.getByLabelText(/Pente \(°\)/)).toHaveValue(String(mesure('pente_deg').valeur))
     fireEvent.click(screen.getByTestId('cal-pente-visite-orientation-utiliser'))
     fireEvent.click(screen.getByTestId('cal-pente-enregistrer'))
 
@@ -88,7 +88,7 @@ describe('ACAL208 — la mesure de la visite est proposée, posée au pan choisi
     rendre()
     await screen.findByTestId('cal-pente-visite-mesure')
     // La saisie reste celle du pan (15°), pas la mesure de la visite ; rien n'est écrit.
-    await waitFor(() => expect(screen.getByLabelText(/Pente \(°\)/)).toHaveValue(PAN_B.pitchDeg))
+    await waitFor(() => expect(screen.getByLabelText(/Pente \(°\)/)).toHaveValue(String(PAN_B.pitchDeg)))
     expect(enregistrerSectionLayout).not.toHaveBeenCalled()
     fireEvent.click(screen.getByTestId('cal-pente-enregistrer'))
     await waitFor(() => expect(enregistrerSectionLayout).toHaveBeenCalledTimes(1))
@@ -96,6 +96,18 @@ describe('ACAL208 — la mesure de la visite est proposée, posée au pan choisi
     // Pas d'orientation de la visite, pas de provenance « visite » : l'utilisateur n'a rien retenu.
     expect(champs.facingAzimuthSource).toBeUndefined()
     expect(champs.pitchSource.provenance).toBeUndefined()
+  })
+
+  // Lot 22 (reprise 74ec38028) — un `type="number"` laissait un Chrome en anglais avaler la virgule (« 22,5 » → 225).
+  it('« 22,5 » tapé à la française part en 22,5°, tel qu’affiché', async () => {
+    rendre()
+    await screen.findByTestId('cal-pente-visite-mesure')
+    await waitFor(() => expect(screen.getByTestId('cal-pente-pan')).toHaveValue('zB'))
+    fireEvent.change(screen.getByLabelText(/Pente \(°\)/), { target: { value: '22,5' } })
+    expect(screen.getByLabelText(/Pente \(°\)/)).toHaveValue('22,5')
+    fireEvent.click(screen.getByTestId('cal-pente-enregistrer'))
+    await waitFor(() => expect(enregistrerSectionLayout).toHaveBeenCalledTimes(1))
+    expect(enregistrerSectionLayout.mock.calls[0][1].champs.pitchDeg).toBe(22.5)
   })
 
   it('une saisie manuelle après « Utiliser » retire la provenance visite', async () => {

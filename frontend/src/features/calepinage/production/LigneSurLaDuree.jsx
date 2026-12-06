@@ -1,6 +1,6 @@
 import { Link, useParams } from 'react-router-dom'
 import { formatNumber } from '../../../lib/format'
-import { useModeExpert } from '../atelier/modeExpert'
+import useExpertParUrl from './useExpertParUrl'
 import { lienManque } from './lienManque'
 import { estIncomplet } from './BandeauProvenanceProduction.helpers'
 import { kwh, nonCalculee, nonPublie } from './ResultatHeros.helpers'
@@ -15,13 +15,17 @@ import { libelleAnneeBasse, cibleDuMotifDuree } from './LigneSurLaDuree.helpers'
 
 const GARANTIE_PAR_ANNEE = { 10: 'pct_a_10_ans', 25: 'pct_a_25_ans' }
 
+/* Un seul chiffre par valeur : la garantie est dite telle que servie (84,9 reste 84,9, comme le PDF), et le « % »
+   reste collé à son chiffre (espace insécable). */
+const pourcent = (pct) => `${formatNumber(pct, { maxDecimals: 4 })}\u00a0%`
+
 const garantieDe = (annee, garantie) => {
   const pct = garantie?.[GARANTIE_PAR_ANNEE[annee]]
   return typeof pct === 'number' ? pct : null
 }
 
 export default function LigneSurLaDuree({ production, incertitude = null }) {
-  const [expert] = useModeExpert()
+  const expert = useExpertParUrl() // le choix du rail OU `?mode=expert` (ACAL750) : le même écran par les deux chemins
   const { id } = useParams()
   if (!expert) return null
   const total = production?.total
@@ -31,7 +35,10 @@ export default function LigneSurLaDuree({ production, incertitude = null }) {
   const derniere = projection[projection.length - 1]
   const cibleMotif = cibleDuMotifDuree(duree?.motif_omission)
   const garantieFinale = garantieDe(derniere?.annee, duree?.garantie)
-  const basse = estIncomplet(total) ? nonPublie(total?.p90_kwh_motif) : kwh(total?.p90_kwh)
+  // R58 obs. 6 — un P90 absent d'un résultat complet dit son motif servi, à la suite de « non calculée ».
+  const sansP90 = total?.p90_kwh === null || total?.p90_kwh === undefined
+  const basse = estIncomplet(total) ? nonPublie(total?.p90_kwh_motif)
+    : sansP90 && total?.p90_kwh_motif ? `non calculée — ${total.p90_kwh_motif}` : kwh(total?.p90_kwh)
   return (
     <div data-testid="acal710-ligne" className="flex flex-col gap-2 text-sm">
       <p>
@@ -41,7 +48,7 @@ export default function LigneSurLaDuree({ production, incertitude = null }) {
         {!omis && (
           <span data-testid="acal710-derniere">
             {' · '}Dans {derniere.annee} ans : {kwh(derniere.p50_kwh)}
-            {garantieFinale !== null && ` (garantie fabricant : ${formatNumber(garantieFinale, { decimals: 0 })} %)`}
+            {garantieFinale !== null && ` (garantie fabricant : ${pourcent(garantieFinale)})`}
           </span>
         )}
       </p>
@@ -65,7 +72,7 @@ export default function LigneSurLaDuree({ production, incertitude = null }) {
                     <td>{ligne.annee}</td>
                     <td>{kwh(ligne.p50_kwh)}</td>
                     <td>{nonCalculee(ligne.facteur, (x) => formatNumber(x, { decimals: 4 }))}</td>
-                    <td>{pct === null ? '' : `${formatNumber(pct, { decimals: 0 })} %`}</td>
+                    <td>{pct === null ? '' : pourcent(pct)}</td>
                   </tr>
                 )
               })}

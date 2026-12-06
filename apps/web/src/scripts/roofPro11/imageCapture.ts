@@ -14,6 +14,9 @@ export type LectureImageCapture =
   | { ok: false; champ: 'date' | 'source'; motif: string };
 
 let memoire: ImageCapture | null = null;
+/** D1 (R72) — ce qui est tapé dans les deux champs quand la saisie est REFUSÉE : jamais enregistré, jamais utilisé pour calculer ; il
+ *  sert seulement à dire quel champ manque, au lieu de redemander une date déjà tapée. */
+let saisieRefusee: { date: string; source: string; refus: LectureImageCapture | null } | null = null;
 
 /** Valide une saisie ; le refus NOMME le champ fautif. `aujourdhui` (AAAA-MM-JJ) sert aux tests. */
 export function lireImageCapture(
@@ -38,11 +41,29 @@ export function semerImageCapture(json: unknown): void {
   const brut = (json as { imageCapture?: { date?: unknown; source?: unknown } } | null | undefined)?.imageCapture;
   const lu = brut ? lireImageCapture(brut.date, brut.source) : null;
   memoire = lu?.ok ? lu.valeur : null;
+  saisieRefusee = null;
 }
 
 /** Pose (ou, avec `null`, efface) la date saisie. */
 export function poserImageCapture(valeur: ImageCapture | null): void {
   memoire = valeur;
+  saisieRefusee = null; // une nouvelle valeur (ou un effacement) annule la saisie refusée d'avant
+}
+
+/** D1 — retient la saisie refusée des deux champs (à appeler APRÈS `poserImageCapture(null)`). */
+export function noterSaisieRefusee(date: string, source: string): void {
+  saisieRefusee = { date: date.trim(), source: source.trim(), refus: lireImageCapture(date, source) };
+}
+
+/** D1 — la phrase qui nomme le champ de la photo réellement à corriger, ou `null` (rien de tapé, ou date déjà valide). */
+export function motifSaisieImageCapture(): string | null {
+  if (memoire || !saisieRefusee) return null;
+  const { date, source, refus } = saisieRefusee;
+  if (!date && !source) return null;
+  if (!date) return 'Renseignez la date de la photo (champ « Date de la photo ») avant de mesurer une ombre.';
+  if (refus && !refus.ok && refus.champ === 'date') return refus.motif;
+  if (!source) return 'Renseignez la source de la date de la photo (champ « Source de cette date ») avant de mesurer une ombre.';
+  return null;
 }
 
 /** La date et la source de la photo, ou `null` si jamais renseignées. */

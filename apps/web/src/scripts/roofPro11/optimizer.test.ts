@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { JSDOM } from 'jsdom'; // ACAL574
 import { montagePlat } from './montageOptimiseur.testutil';
 import { type Ctx } from './context'; // ACAL574
-import { carteDeLaPoseTenue, direEcartALaPose, direEcartPoseRelue, motifPanExistant, noteEcartPoseRelue, remettreSurLePlan } from './panExistant'; // ACAL574, ACAL1900
+import { carteDeLaPoseTenue, direEcartALaPose, direEcartPoseRelue, MOTIF_MARGES_NON_REIMPOSEES, motifPanExistant, noteEcartPoseRelue, remettreSurLePlan } from './panExistant'; // ACAL574, ACAL1900
 import { createLayoutState } from '../../lib/layoutVariability'; // ACAL1900
 import { serializeLayout } from './prefill'; // ACAL1900
 import { annualSavingsMad, packConfig, defaultEastWestGeometry, type PackOptions } from '../../lib/estimatorBrainV2';
@@ -25,7 +25,7 @@ import {
   type EntreeDepartage,
 } from './optimizer';
 import { rectRing } from './harnaisAtelier'; import { MODULE_PAR_DEFAUT_ATELIER } from './moduleSelect'; // T4-X8-012
-import { freeGeomFrom } from './freeMode'; // ACAL2032
+import { freeGeomFrom, phraseToitPoseLibre, poseLibreDuPlan, poseLibreEnregistree } from './freeMode'; // ACAL2032, ACAL1528
 import { hardViolationsFor, panelCornersFor, toUV } from '../../lib/freeLayout'; // ACAL2032
 import type { Obstacle } from '../../lib/obstacles'; // ACAL2032
 import type { LayoutPlan } from './types'; // ACAL2032
@@ -550,10 +550,10 @@ describe('ACAL1523 — renderLiveWinner : châssis et module du pan au re-pavage
   const catalogue = { calepinage: 1, modules: [{ module: m400, selectionnable: true, champs_manquants: [], motif: null }], champs_requis: [], motif_liste_vide: null };
   const CHASSIS = { rangs: 2, modulesParRang: 10, jeuEntreRangsM: 0.03, source: 'notice du châssis' };
   /** Résout le pan 28 × 12 m (sud verrouillé) ; rend le compte du solveur, le compte DESSINÉ et la note du châssis. */
-  const poser = (chassis: typeof CHASSIS | undefined) => {
+  const poser = (chassis: typeof CHASSIS | undefined, extra: Record<string, unknown> = {}) => {
     const g = globalThis as unknown as { document?: Document };
     const avant = g.document;
-    g.document = new JSDOM('<!doctype html><body><p id="rp9-chassis-note"></p></body>').window.document;
+    g.document = new JSDOM('<!doctype html><body><p id="rp9-chassis-note"></p><p id="rp9-need-note"></p></body>').window.document;
     try {
       const vertices = rectRing(28, 12);
       const [cLng, cLat] = [(vertices[0][0] + vertices[2][0]) / 2, (vertices[0][1] + vertices[2][1]) / 2];
@@ -562,16 +562,77 @@ describe('ACAL1523 — renderLiveWinner : châssis et module du pan au re-pavage
         closed: true, vertices, roofType: 'flat', areas: [pan], activeAreaId: 'z1', activeArea: () => pan, opts: { chiffrage: null, modulesDisponibles: catalogue }, dom: {},
         centroid: [cLng, cLat], centroidLat: cLat, pinned: new Set<string>(['family']), sel: { family: 'south', tilt: 'reco', orient: 'auto', azimuth: 'south', margin: 'keep' },
         v4YieldCache: new Map(), overhangM: 0, documentRelu: null, batiments: [], environment: [], shadeObstructions: [], obstacles: [],
-        neededAuto: false, neededPanels: 0, layoutPlan: null, useRecommended: true,
+        neededAuto: false, neededPanels: 0, layoutPlan: null, useRecommended: true, ...extra,
       } as unknown as Ctx;
       let dessinee = -1;
       const deps = { renderScene: (_p: unknown, grid: { count: number }) => { dessinee = grid.count; }, paintComparison: vi.fn(), highlightRow: vi.fn(),
         syncProductionWindow: vi.fn(), prefillLead: vi.fn(), syncChips: vi.fn(), renderMatrixOptimumCard: vi.fn(), monthlyBill: () => 0, obstructionRings: () => [], setStatus: vi.fn() };
       createOptimizer(ctx, deps as unknown as Parameters<typeof createOptimizer>[1]).liveResolveFlat();
       const solveur = (ctx.liveResult as unknown as { winner: { fitCount: number } }).winner.fitCount;
-      return { solveur, dessinee, note: document.getElementById('rp9-chassis-note')?.textContent ?? '' };
+      const t = (id: string) => document.getElementById(id)?.textContent ?? '';
+      return { solveur, dessinee, note: t('rp9-chassis-note'), noteNombre: t('rp9-need-note') };
     } finally { g.document = avant; }
   };
+  // Lot 22 (restes-c) — la note du châssis disait la CAPACITÉ du pan (`grid.chassis.nombre`) : les deux appels
+  // (`renderLiveWinner`, `renderConfig`) lui passent maintenant le nombre POSÉ.
+  it('lot 22 — besoin de 25 sur un pan qui en tient plus : la note dit les 25 posés, pas la capacité', () => {
+    const r = poser(CHASSIS, { neededPanels: 25 });
+    expect(r.dessinee).toBeGreaterThan(25);
+    expect(r.note).toBe('1 châssis de 2 × 10 posé et un châssis entamé (5 modules sur 20)');
+  });
+  it('lot 22 — renderConfig : la note du châssis lit le nombre posé (besoin 25), pas les 3 châssis qui tiennent', () => {
+    const g = globalThis as unknown as { document?: Document };
+    const avant = g.document;
+    const doc = new JSDOM('<!doctype html><body><p id="rp9-chassis-note"></p><dd id="rp9-reco-kwc"></dd><dd id="rp9-reco-prod"></dd><dl><dd id="rp9-reco-savings"></dd></dl><p id="rp9-reco-why"></p><p id="rp9-need-note"></p></body>').window.document;
+    g.document = doc;
+    try {
+      const GRILLE = { count: 60, kwc: 24, panels: [], rowWidthM: 2, footprintPerPanelM2: 2, slopeLenM: 1, chassis: { nombre: 3, rangs: 2, modulesParRang: 10 } };
+      const pan = { id: 'area-1', label: '', vertices: rectRing(30, 12), obstacles: [], roofType: 'flat', neededPanels: 25, neededAuto: false, result: null, renderPlan: null };
+      const ctx = { opts: {}, centroidLat: 33.5, rec: { targetAnnualKwh: 40000 }, neededPanels: 25, neededAuto: false, batiments: [], centroid: [-7, 33], environment: [], shadeObstructions: [],
+        obstacles: [], areas: [pan], activeAreaId: 'area-1', activeArea: () => pan, vertices: pan.vertices, roofType: 'flat', closed: true, pinned: new Set(), v4YieldCache: new Map(),
+        shadeAnnualFactor: 1, horizonAnnualFactor: 1, dom: {} } as unknown as Ctx;
+      const deps = { renderScene: vi.fn(), paintComparison: vi.fn(), highlightRow: vi.fn(), syncProductionWindow: vi.fn(), prefillLead: vi.fn(),
+        syncChips: vi.fn(), renderMatrixOptimumCard: vi.fn(), monthlyBill: () => 800, obstructionRings: vi.fn(() => []), setStatus: vi.fn() };
+      createOptimizer(ctx, deps as unknown as Parameters<typeof createOptimizer>[1]).renderConfig({ pack: { origin: [-7, 33], ringENU: [], azimuthDeg: 0, portrait: GRILLE, landscape: GRILLE } as never,
+        grid: GRILLE as never, family: 'south', tiltDeg: 10, azimuthDeg: 0, isReco: true, title: 't', why: 'w', rowId: null });
+      expect(doc.getElementById('rp9-chassis-note')?.textContent).toBe('1 châssis de 2 × 10 posé et un châssis entamé (5 modules sur 20)');
+    } finally { g.document = avant; }
+  });
+  // Lot 22 (restes-c) — en disposition personnalisée, le tableau des pans lit la pose DESSINÉE (`liveActiveResult`) mais la
+  // note du nombre (`syncNeedControl`) disait min(besoin, capacité) du solveur : « 27 posés » face à 20 dessinés.
+  it('lot 22 — disposition personnalisée, 20 panneaux dessinés pour un besoin de 27 : la note du nombre dit 20 posés, comme le tableau des pans', () => {
+    const occupied = new Set(Array.from({ length: 20 }, (_, i) => `r0c${i}`));
+    const r = poser(undefined, { neededPanels: 27, devisMode: true, cibleVendue: false, layoutMode: true, freeMode: false, layoutState: { occupied } });
+    expect(r.noteNombre).toContain('20 posés');
+    expect(r.noteNombre).not.toContain('27 posés');
+  });
+  // Lot 22 (reprise restes) — la note du châssis lisait encore le compte du SOLVEUR (`poseSousSeuil`) quand la note du
+  // nombre lisait la pose DESSINÉE : « 1 châssis … et un châssis entamé (7 modules sur 20) » à côté de « 20 posés ».
+  it('lot 22 — disposition personnalisée, 20 dessinés pour un besoin de 27 : la note du châssis compte les 20 dessinés', () => {
+    const occupied = new Set(Array.from({ length: 20 }, (_, i) => `r0c${i}`));
+    const r = poser(CHASSIS, { neededPanels: 27, devisMode: true, cibleVendue: false, layoutMode: true, freeMode: false, layoutState: { occupied } });
+    expect(r.noteNombre).toContain('20 posés');
+    expect(r.note).toBe('1 châssis de 2 × 10 posé');
+  });
+  it('lot 22 — renderConfig en disposition personnalisée : la note du châssis compte la pose dessinée, pas le compte du solveur', () => {
+    const g = globalThis as unknown as { document?: Document };
+    const avant = g.document;
+    const doc = new JSDOM('<!doctype html><body><p id="rp9-chassis-note"></p><dd id="rp9-reco-kwc"></dd><dd id="rp9-reco-prod"></dd><dl><dd id="rp9-reco-savings"></dd></dl><p id="rp9-reco-why"></p><p id="rp9-need-note"></p></body>').window.document;
+    g.document = doc;
+    try {
+      const GRILLE = { count: 60, kwc: 24, panels: [], rowWidthM: 2, footprintPerPanelM2: 2, slopeLenM: 1, chassis: { nombre: 3, rangs: 2, modulesParRang: 10 } };
+      const pan = { id: 'area-1', label: '', vertices: rectRing(30, 12), obstacles: [], roofType: 'flat', neededPanels: 27, neededAuto: false, result: null, renderPlan: null };
+      const occupied = new Set(Array.from({ length: 20 }, (_, i) => `r0c${i}`));
+      const ctx = { opts: {}, centroidLat: 33.5, rec: { targetAnnualKwh: 40000 }, neededPanels: 27, neededAuto: false, batiments: [], centroid: [-7, 33], environment: [], shadeObstructions: [],
+        obstacles: [], areas: [pan], activeAreaId: 'area-1', activeArea: () => pan, vertices: pan.vertices, roofType: 'flat', closed: true, pinned: new Set(), v4YieldCache: new Map(),
+        shadeAnnualFactor: 1, horizonAnnualFactor: 1, dom: {}, layoutMode: true, freeMode: false, layoutState: { occupied } } as unknown as Ctx;
+      const deps = { renderScene: vi.fn(), paintComparison: vi.fn(), highlightRow: vi.fn(), syncProductionWindow: vi.fn(), prefillLead: vi.fn(),
+        syncChips: vi.fn(), renderMatrixOptimumCard: vi.fn(), monthlyBill: () => 800, obstructionRings: vi.fn(() => []), setStatus: vi.fn() };
+      createOptimizer(ctx, deps as unknown as Parameters<typeof createOptimizer>[1]).renderConfig({ pack: { origin: [-7, 33], ringENU: [], azimuthDeg: 0, portrait: GRILLE, landscape: GRILLE } as never,
+        grid: GRILLE as never, family: 'south', tiltDeg: 10, azimuthDeg: 0, isReco: true, title: 't', why: 'w', rowId: null });
+      expect(doc.getElementById('rp9-chassis-note')?.textContent).toBe('1 châssis de 2 × 10 posé');
+    } finally { g.document = avant; }
+  });
   it('28 × 12 m, châssis 2 × 10 à 0,03 m, module 400 W : pose = compte du solveur, multiple de 20, note dite', () => {
     const r = poser(CHASSIS);
     expect(r.solveur % 20).toBe(0);
@@ -617,8 +678,24 @@ describe('T4-V2-021 — la carte de la variante posée lit la pose, jamais le mo
         .toBe(`${n} panneaux · ${texte('rp9-reco-kwc')} · ${texte('rp9-reco-prod')}`);
       const autres = Array.from(document.querySelectorAll<HTMLElement>('button.rp9-variant[aria-pressed="false"] .rp9-variant-figures'));
       expect(autres.length).toBeGreaterThan(0);
-      for (const a of autres) expect(a.textContent).toMatch(/^Estimation \(module de référence 720 Wc\) : /);
+      // R74-O4 — le balayage compte les panneaux aux cotes du module de référence, mais son kWc est au module DU PAN (ACAL1514) :
+      // la phrase nomme le module qui fait le kWc (400 W), plus jamais « 720 Wc » sous un kWc calculé à 400 W.
+      for (const a of autres) {
+        expect(a.textContent).toMatch(/^Estimation \(module du pan, 400 Wc ; nombre compté aux cotes du module de référence 2,384 × 1,303 m\) : /);
+        expect(a.textContent).not.toContain('720');
+        const [, nb, kwc] = a.textContent!.match(/: (\d+) panneaux · ([\d,]+) kWc/)!;
+        expect(fmtKwc(Number(nb) * 0.4)).toBe(kwc); // le kWc dit = nombre × 400 W : la phrase nomme le module des chiffres
+      }
     } finally { g.document = avant; }
+  });
+
+  it('R74-O4 — module du pan aux cotes du module de référence, autre puissance : la phrase nomme sa puissance, pas 720 Wc', async () => {
+    const { texteChiffresVariante } = await import('./chiffresVariante');
+    const m715 = { id: 'produit-9', produitId: 9, libelle: 'Module 715 W', longueurMm: 2384, largeurMm: 1303, epaisseurMm: 35, poidsKg: 38, pmaxWc: 715, source: 'fiche' };
+    const carte = { count: 9, kwc: 9 * 0.715, annualKwh: 9000 };
+    const texte = texteChiffresVariante(carte, null, m715, fmt, fmtKwc, true);
+    expect(texte).toBe(`Estimation (module du pan, 715 Wc) : 9 panneaux · ${fmtKwc(6.435)} kWc · ${fmt(9000)} kWh/an`);
+    expect(texte).not.toContain('720');
   });
 });
 
@@ -863,7 +940,7 @@ describe('ACAL2032 — placement libre : la pose tenue suit un changement de toi
       const poses = ctx.freeState!.panels;
       expect(poses.filter((p) => p.cx === 0)).toEqual([{ cx: 0, cy: -2 }, { cx: 0, cy: 1 }]); // gardés, au centimètre
       expect(poses).toHaveLength(6);
-      expect(note()).toBe('Placement libre après la modification — 2 panneaux gardés à leur place, 4 déplacés sur l’emplacement libre le plus proche.');
+      expect(note()).toBe('Placement libre après la modification — 2 panneaux gardés à leur place, 4 déplacés sur l’emplacement libre le plus proche. ' + MOTIF_MARGES_NON_REIMPOSEES);
     } finally { remettre(); }
   });
 
@@ -873,7 +950,7 @@ describe('ACAL2032 — placement libre : la pose tenue suit un changement de toi
       recalculer(plan(6, 4, 3.6));
       expect(fautes(ctx)).toEqual([]);
       expect(ctx.freeState!.panels).toHaveLength(6);
-      expect(note()).toBe('Placement libre après la modification — 4 panneaux gardés à leur place, 2 déplacés sur l’emplacement libre le plus proche.');
+      expect(note()).toBe('Placement libre après la modification — 4 panneaux gardés à leur place, 2 déplacés sur l’emplacement libre le plus proche. ' + MOTIF_MARGES_NON_REIMPOSEES);
     } finally { remettre(); }
   });
 
@@ -885,14 +962,14 @@ describe('ACAL2032 — placement libre : la pose tenue suit un changement de toi
       recalculer(plan(6, 4));
       expect(fautes(ctx)).toEqual([]);
       expect(ctx.freeState!.panels.filter((p) => p.cy === -2 || (p.cy === 1 && p.cx !== 0))).toHaveLength(5);
-      expect(note()).toBe('Placement libre après la modification — 5 panneaux gardés à leur place, 1 déplacé sur l’emplacement libre le plus proche.');
+      expect(note()).toBe('Placement libre après la modification — 5 panneaux gardés à leur place, 1 déplacé sur l’emplacement libre le plus proche. ' + MOTIF_MARGES_NON_REIMPOSEES);
     } finally { remettre(); }
     const plein = await ouvrir([cheminee]);
     try {
       plein.recalculer({ ...plan(6, 4), grid: { ...plan(6, 4).grid, panels: [] } } as LayoutPlan); // aucun emplacement libre
       expect(fautes(plein.ctx)).toEqual([]);
       expect(plein.ctx.freeState!.panels).toHaveLength(5);
-      expect(plein.note()).toBe('Placement libre après la modification — 5 panneaux gardés à leur place, 1 retiré (plus de place sur le toit).');
+      expect(plein.note()).toBe('Placement libre après la modification — 5 panneaux gardés à leur place, 1 retiré (plus de place sur le toit). ' + MOTIF_MARGES_NON_REIMPOSEES);
     } finally { plein.remettre(); }
   });
 
@@ -905,10 +982,25 @@ describe('ACAL2032 — placement libre : la pose tenue suit un changement de toi
       ctx.freeState = { panels: auBord.map((p) => ({ ...p })) };
       recalculer(plan(6, 4));
       expect(ctx.freeState!.panels).toEqual(auBord);
-      expect(note()).toBe('Placement libre conservé — 3 panneaux inchangés.');
+      expect(note()).toBe('Placement libre conservé — 3 panneaux inchangés. ' + MOTIF_MARGES_NON_REIMPOSEES);
       recalculer(plan(6, 4, 2, 1, ORIGINE, 0, 180)); // pan plein sud du rejeu : axes à 1e-16 près
       expect(ctx.freeState!.panels).toEqual(auBord);
-      expect(note()).toBe('Placement libre conservé — 3 panneaux inchangés.');
+      expect(note()).toBe('Placement libre conservé — 3 panneaux inchangés. ' + MOTIF_MARGES_NON_REIMPOSEES);
+    } finally { remettre(); }
+  });
+
+  // Défaut D2 (rejeu R68) — « Retrait 50 cm » affiché, panneaux posés à 0 cm de la rive : le re-placement ne les déplace pas
+  // (aucun panneau d'une pose enregistrée ne bouge en silence) et la note DIT que ce retrait n'est pas réimposé.
+  it('D2 — retrait de rive réglé à 50 cm, panneaux à 0 cm de la rive : gardés tels quels, la note dit que le retrait n’est pas réimposé', async () => {
+    const { ctx, recalculer, note, remettre } = await ouvrir();
+    try {
+      (ctx as unknown as { freeMargins: unknown }).freeMargins = { setbackM: 0.5, gapM: 0.02 };
+      const auBord = [{ cx: 5, cy: -3.5 }, { cx: -5, cy: 3.5 }];
+      ctx.freeState = { panels: auBord.map((p) => ({ ...p })) };
+      recalculer(plan(6, 4));
+      expect(ctx.freeState!.panels).toEqual(auBord);
+      expect(note()).toBe('Placement libre conservé — 2 panneaux inchangés. Vérifié : dans le contour, hors obstacles, sans chevauchement — '
+        + 'le retrait de rive et l’écart réglés ne valent que pour vos prochains gestes, pas pour les panneaux déjà posés.');
     } finally { remettre(); }
   });
 
@@ -917,12 +1009,12 @@ describe('ACAL2032 — placement libre : la pose tenue suit un changement de toi
     try {
       recalculer(plan(6, 4));
       expect(ctx.freeState!.panels).toEqual(rangees);
-      expect(note()).toBe('Placement libre conservé — 6 panneaux inchangés.');
+      expect(note()).toBe('Placement libre conservé — 6 panneaux inchangés. ' + MOTIF_MARGES_NON_REIMPOSEES);
       // L'origine du pavage suit le centre du toit : 1 m plus à l'est, les panneaux restent au MÊME endroit du toit.
       const est: [number, number] = [ORIGINE[0] + 1 / (DEG2M_TEST * Math.cos(ORIGINE[1] * Math.PI / 180)), ORIGINE[1]];
       recalculer(plan(6, 4, 2, 1, est, -1));
       expect(ctx.freeState!.panels.map((p) => [Number(p.cx.toFixed(6)), p.cy])).toEqual(rangees.map((p) => [Number((p.cx - 1).toFixed(6)), p.cy]));
-      expect(note()).toBe('Placement libre conservé — 6 panneaux inchangés.');
+      expect(note()).toBe('Placement libre conservé — 6 panneaux inchangés. ' + MOTIF_MARGES_NON_REIMPOSEES);
     } finally { remettre(); }
   });
 });
@@ -1075,7 +1167,7 @@ describe('ACAL1970 — motif orientation_nord du toit en pente', () => {
   const resoudre = (azimut: number) => {
     const g = globalThis as unknown as { document?: Document };
     const avant = g.document;
-    g.document = new JSDOM('<!doctype html><body><p id="rp9-need-note"></p></body>').window.document;
+    g.document = new JSDOM('<!doctype html><body><p id="rp9-need-note"></p><p id="rp9-pitched-note"></p></body>').window.document;
     try {
       const ctx = {
         closed: true, vertices: rectRing(10, 8), roofType: 'pitched', pitchDeg: 22, facingAzimuthDeg: azimut, centroidLat: 33.5,
@@ -1089,7 +1181,8 @@ describe('ACAL1970 — motif orientation_nord du toit en pente', () => {
       const doc: Record<string, unknown> = { zones: [{ id: 'pan-nord', geometry: { count: 0 } }] };
       ecrireMotifsDansDocument(doc);
       const note = g.document.getElementById('rp9-need-note')?.textContent ?? '';
-      return { doc, note, nord: (ctx as unknown as { pitchedLiveResult: { northFacing: boolean } }).pitchedLiveResult.northFacing };
+      const notePan = g.document.getElementById('rp9-pitched-note')?.textContent ?? '';
+      return { doc, note, notePan, nord: (ctx as unknown as { pitchedLiveResult: { northFacing: boolean } }).pitchedLiveResult.northFacing };
     } finally { g.document = avant; semerMotifsDepuisDocument({}); }
   };
   it('pan nord à 22° ⇒ motif écrit avec azimutDeg et penteDeg ; pan sud ⇒ aucun motif', () => {
@@ -1108,6 +1201,16 @@ describe('ACAL1970 — motif orientation_nord du toit en pente', () => {
     expect(nordEst.nord).toBe(true);
     expect(nordEst.note).toContain('orienté nord-est (azimut 40°), trop au nord.');
     expect(nordEst.note).not.toContain('au nord (azimut');
+  });
+  // R58 obs. 1 — UN seul compte « tiennent » par écran : sur un pan nord rien n'est posé (le solveur ne propose aucune pose), donc
+  // la note du pan dit 0 comme la note du besoin, avec la même raison — jamais « Panneaux qui tiennent : 8 » à côté de « 0 tiennent ».
+  it('note du pan et note du besoin portent le MÊME compte (0) et la raison en clair sur un pan nord', () => {
+    const nord = resoudre(0);
+    expect(nord.note).toContain('0 tiennent en pente');
+    expect(nord.notePan).toContain('Panneaux qui tiennent : 0 — Aucun module : pan en pente (22°) orienté au nord (azimut 0°).');
+    expect(nord.notePan).not.toMatch(/tiennent : [1-9]/);
+    const sud = resoudre(180);
+    expect(sud.notePan).toMatch(/Panneaux qui tiennent : [1-9]\d*\.$/); // pan sud : le compte géométrique, sans raison
   });
   it('arrondis du schéma : 359,996° ⇒ azimut 0 (jamais 360) ; pente bornée à [0, 90]', () => {
     expect(motifPenteNord(true, 0, 6, 359.996, 22)?.mesures).toEqual({ azimutDeg: 0, penteDeg: 22 });
@@ -1992,5 +2095,242 @@ describe('R3-25 (b) / R3-04 — cartes de variante espacées, phrase « aucune p
       const phrase = host.querySelector<HTMLElement>('p[data-couverture-max]');
       expect(phrase?.textContent).toMatch(/^Aucune pose ne couvre le besoin \(estimation\) : le toit donne au plus \d+ % \(\d+ panneaux\)\.$/);
     } finally { fin(); }
+  });
+});
+
+// ACAL1528 — une pose libre enregistrée en portrait se rouvrait en paysage : les centres libres étaient gardés, mais leur
+// empreinte se relisait du plan RE-PAVÉ, dont le sens était re-choisi automatiquement (panneaux chevauchés, rangée haute
+// hors du pan). La géométrie enregistrée avec la pose (sens, inclinaison de pose) est tenue par le re-pavage : à la
+// réouverture comme quand un obstacle s'ajoute.
+describe('ACAL1528 — une pose libre garde son sens et son inclinaison (réouverture, obstacle ajouté)', () => {
+  const monter = async () => {
+    const g = globalThis as unknown as { document?: Document; window?: Window; Event?: typeof Event };
+    const avant = { document: g.document, window: g.window, Event: g.Event };
+    const dom = new JSDOM('<!doctype html><body><p id="rp9-need-note"></p><tbody id="rp9-compare"></tbody><p id="rp9-layout-note"></p></body>');
+    Object.assign(g, { document: dom.window.document, window: dom.window, Event: dom.window.Event });
+    const { createLayoutEditor } = await import('./layoutEditor');
+    const { carteEditeurFactice, depsEditeur } = await import('./harnaisAtelier');
+    const conteneur = dom.window.document.createElement('div');
+    dom.window.document.body.appendChild(conteneur);
+    const vertices = rectRing(10, 7);
+    const { ctx, pan, deps } = montagePlat(vertices, { chiffrage: null, rendementPvgis: null }, 0);
+    Object.assign(ctx, { layoutMode: true, layoutSel: null, pitchDeg: 0, facingAzimuthDeg: 180, facingManual: false });
+    const opt = createOptimizer(ctx, deps);
+    const editeur = createLayoutEditor(ctx, depsEditeur(carteEditeurFactice(conteneur)));
+    return { ctx, pan, opt, editeur, remettre: () => Object.assign(g, avant) };
+  };
+  /** Aucun panneau libre hors du pan, sur un obstacle ou sur un autre, avec l'empreinte du plan COURANT. */
+  const fautes = (ctx: Ctx) => {
+    const g = freeGeomFrom(ctx.layoutPlan, ctx.obstacles ?? [])!;
+    const ringUV = g.ringENU.map(([x, y]) => toUV(g, x, y));
+    const coins = ctx.freeState!.panels.map((p) => panelCornersFor(g, p));
+    return coins.flatMap((c, i) => hardViolationsFor(g, ringUV, c, coins.filter((_, j) => j !== i), []));
+  };
+  const sensDuPlan = (ctx: Ctx) => (ctx.layoutPlan!.grid as { panelOrientation?: string }).panelOrientation;
+
+  it('posée dans l’autre sens que l’automatique, inclinée à 7° : relue dans le même sens, aux mêmes places, et un obstacle ne la fait pas basculer', async () => {
+    // 1. Le sens que l'optimiseur choisirait seul sur ce pan.
+    const sonde = await monter();
+    let auto: string | undefined;
+    try {
+      sonde.opt.liveResolveFlat();
+      auto = sensDuPlan(sonde.ctx);
+    } finally {
+      sonde.remettre();
+    }
+    expect(['portrait', 'landscape']).toContain(auto);
+    const choisi = auto === 'portrait' ? 'landscape' : 'portrait';
+
+    // 2. Pose faite dans l'autre sens et à 7° (choix explicites), passée en placement libre, puis enregistrée.
+    const pose = await monter();
+    let geo: ReturnType<typeof serializeLayout>['zones'][number]['geometry'];
+    // L'empreinte d'un panneau à la pose, et les contacts que le contrôle libre relève sur la pose de l'optimiseur
+    // (panneaux posés au ras du contour utile : la tolérance de bord est celle du module pur, pas l'objet de ce test).
+    let empreinte: number[] = [];
+    let fautesALaPose: string[] = [];
+    try {
+      Object.assign(pose.ctx, { pinned: new Set(['orient', 'tilt']), sel: { ...pose.ctx.sel, orient: choisi, tilt: 7 } });
+      pose.opt.liveResolveFlat();
+      expect(sensDuPlan(pose.ctx)).toBe(choisi);
+      expect(pose.editeur.setFreeMode(true)).toBe(true);
+      const g0 = freeGeomFrom(pose.ctx.layoutPlan, [])!;
+      empreinte = [g0.widthM, g0.depthM];
+      fautesALaPose = fautes(pose.ctx);
+      geo = serializeLayout(pose.ctx, null).zones[0].geometry;
+    } finally {
+      pose.remettre();
+    }
+    expect(geo?.mode).toBe('free');
+    expect(geo?.panelOrientation).toBe(choisi);
+    expect(geo?.tiltDeg).toBe(7);
+    expect(geo!.panels.length).toBeGreaterThan(0);
+
+    // 3. Réouverture : aucun verrou de l'utilisateur, seule la géométrie enregistrée (comme `roof-tool-pro11.ts` au boot).
+    const relu = await monter();
+    try {
+      relu.ctx.poseLibreFigee = poseLibreEnregistree(geo, 'z1');
+      relu.opt.liveResolveFlat();
+      expect(relu.editeur.hydrateLayout(geo!.panels, geo!.origin as [number, number], 'free')).toBe(true);
+      expect(sensDuPlan(relu.ctx)).toBe(choisi);
+      expect(relu.ctx.layoutPlan!.tiltDeg).toBe(7);
+      expect(relu.editeur.freePanels().map((p) => [p.cx, p.cy])).toEqual(geo!.panels.map((p) => [p.cx, p.cy]));
+      const g1 = freeGeomFrom(relu.ctx.layoutPlan, [])!;
+      expect([g1.widthM, g1.depthM]).toEqual(empreinte); // la même empreinte : le même dessin
+      expect(fautes(relu.ctx)).toEqual(fautesALaPose);
+      expect(fautesALaPose.filter((v) => v !== 'outline')).toEqual([]); // aucun chevauchement
+      const reEnregistre = serializeLayout(relu.ctx, null).zones[0].geometry;
+      expect(reEnregistre?.panelOrientation).toBe(choisi);
+      expect(reEnregistre?.tiltDeg).toBe(7);
+
+      // 4. Un obstacle se pose SUR un panneau libre (R68-D1) : le re-pavage garde le sens et l'inclinaison de la pose.
+      const [oLng, oLat] = relu.ctx.layoutPlan!.pack.origin;
+      const cible = relu.editeur.freePanels()[Math.floor(geo!.panels.length / 2)];
+      const cheminee = {
+        id: 'o1', type: 'cheminee', lengthM: 0.4, widthM: 0.4, heightM: 0.5,
+        centerLng: oLng + cible.cx / (DEG2M_TEST * Math.cos((oLat * Math.PI) / 180)), centerLat: oLat + cible.cy / DEG2M_TEST,
+      };
+      Object.assign(relu.pan, { obstacles: [cheminee] });
+      Object.assign(relu.ctx, { obstacles: [cheminee] });
+      const origineAvant = relu.ctx.layoutPlan!.pack.origin;
+      const centres = relu.editeur.occupiedCenters();
+      const avantObstacle = relu.editeur.freePanels();
+      relu.opt.liveResolveFlat();
+      relu.editeur.reenterCustomLayout(centres, origineAvant);
+      expect(sensDuPlan(relu.ctx)).toBe(choisi);
+      expect(relu.ctx.layoutPlan!.tiltDeg).toBe(7);
+      const g2 = freeGeomFrom(relu.ctx.layoutPlan, [])!;
+      expect([g2.widthM, g2.depthM]).toEqual(empreinte);
+      expect(fautes(relu.ctx).filter((v) => v !== 'outline')).toEqual([]); // ni chevauchement, ni panneau sur l'obstacle
+      expect(relu.editeur.freePanels().map((p) => `${p.cx},${p.cy}`)).not.toContain(`${cible.cx},${cible.cy}`); // le couvert a bougé
+      // R68-D1 — seuls les panneaux que l'obstacle couvre bougent : chacun des autres reste exactement à sa place.
+      const gNeuf = freeGeomFrom(relu.ctx.layoutPlan, relu.ctx.obstacles ?? [])!;
+      const ringNeuf = gNeuf.ringENU.map(([x, y]) => toUV(gNeuf, x, y));
+      const libres = avantObstacle.filter((p) => hardViolationsFor(gNeuf, ringNeuf, panelCornersFor(gNeuf, p), [], []).length === 0);
+      expect(libres.length).toBeGreaterThan(0);
+      const apres = relu.editeur.freePanels().map((p) => `${p.cx},${p.cy}`);
+      for (const p of libres) expect(apres).toContain(`${p.cx},${p.cy}`);
+    } finally {
+      relu.remettre();
+    }
+  });
+
+  // Lot 22 (reprise pose libre) — critique R67, point 3 (R68) : le rejeu EN SESSION, sans réouverture et sans sens épinglé.
+  // La pose est faite dans le sens que l'optimiseur ne prendrait pas seul, à 30°, passée en placement libre ; puis plus
+  // aucun verrou de l'utilisateur ne tient le sens ni l'inclinaison (seule la géométrie figée par l'entrée en placement
+  // libre). Un obstacle est posé sur un panneau puis glissé sur un autre : chaque re-pavage garde le sens et les 30°, et
+  // seuls les panneaux couverts bougent.
+  it('rejeu en session : toit plat, obstacle glissé pendant la session → sens et inclinaison inchangés, seuls les couverts bougent', async () => {
+    const sonde = await monter();
+    let auto: string | undefined;
+    try {
+      sonde.opt.liveResolveFlat();
+      auto = sensDuPlan(sonde.ctx);
+    } finally {
+      sonde.remettre();
+    }
+    const choisi = auto === 'portrait' ? 'landscape' : 'portrait';
+    const s = await monter();
+    try {
+      Object.assign(s.ctx, { pinned: new Set(['orient', 'tilt']), sel: { ...s.ctx.sel, orient: choisi, tilt: 30 } });
+      s.opt.liveResolveFlat();
+      expect(sensDuPlan(s.ctx)).toBe(choisi);
+      expect(s.ctx.layoutPlan!.tiltDeg).toBe(30);
+      expect(s.editeur.setFreeMode(true)).toBe(true);
+      expect(s.ctx.poseLibreFigee).toEqual({ areaId: 'z1', sens: choisi, tiltDeg: 30 }); // figée par l'entrée, pas à la main
+      Object.assign(s.ctx, { pinned: new Set<string>() }); // plus aucun sens ni inclinaison épinglés
+      const g0 = freeGeomFrom(s.ctx.layoutPlan, [])!;
+      const empreinte = [g0.widthM, g0.depthM];
+      const [oLng, oLat] = s.ctx.layoutPlan!.pack.origin;
+      const cosLat = Math.cos((oLat * Math.PI) / 180);
+      const panneaux = s.editeur.freePanels();
+      expect(panneaux.length).toBeGreaterThan(2);
+      // L'obstacle se pose sur un panneau, puis il est GLISSÉ sur un autre : deux re-pavages dans la même session.
+      for (const cible of [panneaux[0], panneaux[panneaux.length - 1]]) {
+        const cheminee = {
+          id: 'o1', type: 'cheminee', lengthM: 0.4, widthM: 0.4, heightM: 0.5,
+          centerLng: oLng + cible.cx / (DEG2M_TEST * cosLat), centerLat: oLat + cible.cy / DEG2M_TEST,
+        };
+        Object.assign(s.pan, { obstacles: [cheminee] });
+        Object.assign(s.ctx, { obstacles: [cheminee] });
+        const origineAvant = s.ctx.layoutPlan!.pack.origin;
+        const avant = s.editeur.freePanels();
+        const centres = s.editeur.occupiedCenters();
+        s.opt.liveResolveFlat();
+        s.editeur.reenterCustomLayout(centres, origineAvant);
+        expect(sensDuPlan(s.ctx)).toBe(choisi);
+        expect(s.ctx.layoutPlan!.tiltDeg).toBe(30);
+        const g = freeGeomFrom(s.ctx.layoutPlan, [])!;
+        expect([g.widthM, g.depthM]).toEqual(empreinte);
+        const apres = s.editeur.freePanels().map((p) => `${p.cx},${p.cy}`);
+        expect(apres).not.toContain(`${cible.cx},${cible.cy}`); // le panneau couvert a bougé
+        const gNeuf = freeGeomFrom(s.ctx.layoutPlan, s.ctx.obstacles ?? [])!;
+        const ringNeuf = gNeuf.ringENU.map(([x, y]) => toUV(gNeuf, x, y));
+        const libres = avant.filter((p) => hardViolationsFor(gNeuf, ringNeuf, panelCornersFor(gNeuf, p), [], []).length === 0);
+        expect(libres.length).toBeGreaterThan(0);
+        for (const p of libres) expect(apres).toContain(`${p.cx},${p.cy}`); // les autres restent exactement à leur place
+      }
+    } finally {
+      s.remettre();
+    }
+  });
+
+  // Lot 22 (reprise pose libre) — critique R67, constat 1a : posée sur un pan EN PENTE, la pose libre figeait aussi
+  // l'inclinaison (= la pente, plan affleurant) ; la puce « Toit plat » re-pavait alors le toit plat à cette pente,
+  // que personne n'a choisie. Sur un pan en pente l'inclinaison est celle du toit : rien n'est figé, le toit plat
+  // reprend l'inclinaison que l'optimiseur choisit, et le sens choisi reste.
+  it('posée sur un pan en pente puis « Toit plat » : l’inclinaison n’est pas la pente quittée, le sens reste', async () => {
+    const sonde = await monter();
+    let auto: string | undefined;
+    let planPente: LayoutPlan | null = null;
+    try {
+      sonde.opt.liveResolveFlat();
+      auto = sensDuPlan(sonde.ctx);
+      // Le plan d'un pan en pente à 37° : affleurant, son inclinaison est la pente.
+      planPente = { ...sonde.ctx.layoutPlan!, grid: { ...sonde.ctx.layoutPlan!.grid }, flush: true, tiltDeg: 37 };
+    } finally {
+      sonde.remettre();
+    }
+    const choisi = auto === 'portrait' ? 'landscape' : 'portrait';
+    (planPente!.grid as { panelOrientation?: string }).panelOrientation = choisi;
+    // L'inclinaison que l'optimiseur choisit lui-même sur le toit plat quand seul le sens de la pose est tenu.
+    const reference = await monter();
+    let inclinaisonPlat = NaN;
+    try {
+      reference.ctx.poseLibreFigee = { areaId: 'z1', sens: choisi };
+      reference.opt.liveResolveFlat();
+      inclinaisonPlat = reference.ctx.layoutPlan!.tiltDeg;
+      expect(sensDuPlan(reference.ctx)).toBe(choisi);
+    } finally {
+      reference.remettre();
+    }
+    expect(inclinaisonPlat).not.toBe(37);
+
+    // En session (entrée en placement libre sur le pan en pente) comme à la réouverture (géométrie enregistrée).
+    const figees = [
+      poseLibreDuPlan(planPente, 'z1'),
+      poseLibreEnregistree({ mode: 'free', panelOrientation: choisi, tiltDeg: 37, flush: true } as never, 'z1'),
+    ];
+    for (const figee of figees) {
+      expect(figee?.tiltDeg).toBeUndefined();
+      expect(figee?.sens).toBe(choisi);
+      const plat = await monter();
+      try {
+        plat.ctx.poseLibreFigee = figee;
+        plat.opt.liveResolveFlat(); // « Toit plat » → recalc → buildFlatLocks
+        expect(plat.ctx.layoutPlan!.tiltDeg).toBe(inclinaisonPlat);
+        expect(sensDuPlan(plat.ctx)).toBe(choisi);
+        // Ce qui change se DIT : le sens gardé, l'inclinaison qui quitte la pente (`setRoofType` écrit cette phrase).
+        const nom = choisi === 'portrait' ? 'portrait' : 'paysage';
+        expect(phraseToitPoseLibre(planPente, plat.ctx.layoutPlan, 'flat')).toBe(
+          `Passage au toit plat : les panneaux du placement libre restent en ${nom} ; leur inclinaison passe de 37° (la pente du toit quitté) à ${String(inclinaisonPlat).replace('.', ',')}°.`,
+        );
+        // Et dans l'autre sens : le toit en pente impose sa pente, la phrase le dit.
+        expect(phraseToitPoseLibre(plat.ctx.layoutPlan, planPente, 'pitched')).toBe(
+          `Passage au toit en pente : les panneaux du placement libre restent en ${nom} ; leur inclinaison passe de ${String(inclinaisonPlat).replace('.', ',')}° à 37° (la pente du toit).`,
+        );
+      } finally {
+        plat.remettre();
+      }
+    }
   });
 });

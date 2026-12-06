@@ -46,7 +46,7 @@ import { deserializeLayout, hydrateFromDevis, serializeLayout, selectionSansChan
 import { heriterDuPanDecoupe } from './tailleAuto'; // ACAL1707
 import { createLayoutState } from '../../lib/layoutVariability'; // ACAL1707
 import { decouperContour, propagerPenteDecoupe } from './formesToit'; // ACAL1735 // ACAL64, ACAL1415, ACAL1916
-import { MENTION_MODULE_DE_DEPART, affectationDesPans } from './moduleSelect'; // ACAL1415
+import { MENTION_MODULE_DE_DEPART, affectationDesPans, estRefus, kwcDuPan, lireModulesDisponibles, moduleEffectifDuPan } from './moduleSelect'; // ACAL1415 ; lot 22 (reprise)
 import { panAuModuleChoisi, remplacerParPanVierge, reprendreModuleChoisi } from './repriseModule'; // ACAL1416
 import { type Ctx } from './context'; // ACAL64
 import { lireGabaritsZone, lireGabaritsObstacle, type AreaRecord } from './types';
@@ -921,6 +921,24 @@ describe('ACAL520 — motifPanVerrouille', () => {
     expect(refuserGestePente(undefined, 0, dire, remettre)).toBe(false);
     expect(dire).not.toHaveBeenCalled(); expect(remettre).not.toHaveBeenCalled();
   });
+  // ACAL574 — un pan EXISTANT (déjà posé) refuse lui aussi la pente et l'azimut, avec la phrase de `motifPanExistant`.
+  it('refuserGestePente : pan existant ⇒ refus dit avec la phrase du pan existant, curseur remis, rend true', () => {
+    const dire = vi.fn(); const remettre = vi.fn();
+    expect(refuserGestePente({ existant: true, label: 'Pan 1' }, 1, dire, remettre)).toBe(true);
+    expect(dire).toHaveBeenCalledWith(motifPanExistant({ existant: true }, 1));
+    expect(remettre).toHaveBeenCalledTimes(1);
+    // Le pan verrouillé garde sa propre phrase (verrou d'abord).
+    dire.mockClear();
+    refuserGestePente({ verrouille: true, existant: true, label: 'Pan 1' }, 0, dire, remettre);
+    expect(dire).toHaveBeenCalledWith(motifPanVerrouille({ verrouille: true, label: 'Pan 1' }, 0));
+    // Le vrai chemin du curseur « Inclinaison fine » : rien d'appliqué sur un pan existant.
+    const curseur = { value: '30', dataset: {} as Record<string, string>, ownerDocument: { activeElement: null } };
+    const appliquees: number[] = [];
+    const onTilt = gesteCurseurPente(curseur as unknown as HTMLInputElement, () => ({ pan: { existant: true, label: 'Pan 1' }, index: 0 }), () => {}, (v) => appliquees.push(v));
+    curseur.value = '40'; onTilt();
+    expect(appliquees).toEqual([]);
+    expect(curseur.value).toBe('30');
+  });
   // Lot 21 — le moteur ramène le curseur à 18 pendant qu'il a le focus : un refus remet 18 (le libellé), pas 25.
   it('memoireCurseur : après un refus, le curseur reprend la valeur que le moteur a affichée en dernier', () => {
     const doc = { activeElement: null as unknown };
@@ -964,6 +982,58 @@ describe('D-ACAL-196 — le curseur « Inclinaison fine » refuse sur un pan ver
     g.bouger('12.5'); expect(g.appliquees).toEqual([12.5]); expect(g.curseur.value).toBe('12.5');
     g.bouger('abc'); expect(g.appliquees).toEqual([12.5]);
     expect(g.dites).toEqual([]);
+  });
+});
+
+// Lot 22 — la ligne d'un pan (liste des pans) dit le kWc du MODULE du pan, le même calcul que le total du site
+// (`kwcDuPan(nombre, module)`), jamais le kWc brut du solveur (`r.kwc`, au module par défaut).
+describe('Lot 22 — kWc de la ligne d’un pan = calcul du total du site', () => {
+  it('pan au module 710 W, 10 panneaux, résultat du solveur à 7,2 kWc : la ligne et le total disent 7,1 kWc', () => {
+    const m710 = { id: 'produit-7', produitId: 7, libelle: 'Module 710 W', longueurMm: 2384, largeurMm: 1303, epaisseurMm: 33, poidsKg: 38, pmaxWc: 710, source: 'fiche' };
+    const catalogue = { calepinage: 1, modules: [{ module: m710, selectionnable: true, champs_manquants: [], motif: null }], champs_requis: [], motif_liste_vide: null };
+    const g = globalThis as unknown as { document?: Document };
+    const avant = g.document;
+    g.document = new JSDOM('<!doctype html><body><div id="rp9-areas"><ul id="liste"></ul><dd id="kwc-total"></dd></div></body>').window.document;
+    try {
+      const resultat = { panels: 10, kwc: 7.2, annualKwh: 0, savingsLow: 0, savingsHigh: 0 } as unknown as AreaRecord['result'];
+      const areas = [panDeTest('area-1'), panDeTest('area-2', { moduleId: 'produit-7', result: resultat })];
+      const ctx = { ...ctxDeBase(areas, 'area-1'), opts: { modulesDisponibles: catalogue }, activeArea: () => areas[0], closed: true,
+        dom: { areasWindowEl: document.getElementById('rp9-areas'), areasListEl: document.getElementById('liste'), areasTotalKwcEl: document.getElementById('kwc-total') } } as unknown as Ctx;
+      createZones(ctx, { recalc: vi.fn(), setStatus: vi.fn() }).renderAreasPanel();
+      const ligne = document.querySelector('[data-area-select="area-2"]')?.closest('li')?.textContent ?? '';
+      expect(document.getElementById('kwc-total')?.textContent).toBe('7,1 kWc');
+      expect(ligne).toContain('7,1 kWc');
+      expect(ligne).not.toContain('7,2 kWc');
+    } finally { g.document = avant; }
+  });
+
+  // Lot 22 (reprise) — un module ARCHIVÉ (sorti du catalogue, présent dans le document) : la carte et le panneau
+  // « Disposition » le lisent par le document ; la ligne, le total et le tableau par pan le cherchaient dans le seul
+  // catalogue, ne le trouvaient pas et retombaient sur le kWc du solveur. Une pose, deux kWc. UNE résolution partout.
+  it('module présent dans le seul document (archivé) : ligne, total et tableau disent le même kWc que la carte', () => {
+    const m710 = { id: 'produit-7', produitId: 7, libelle: 'Module 710 W', longueurMm: 2384, largeurMm: 1303, epaisseurMm: 33, poidsKg: 38, pmaxWc: 710, source: 'fiche' };
+    const m500 = { ...m710, id: 'produit-8', produitId: 8, libelle: 'Module 500 W', pmaxWc: 500 };
+    const catalogue = { calepinage: 1, modules: [{ module: m500, selectionnable: true, champs_manquants: [], motif: null }], champs_requis: [], motif_liste_vide: null };
+    const g = globalThis as unknown as { document?: Document };
+    const avant = g.document;
+    g.document = new JSDOM('<!doctype html><body><div id="rp9-areas"><ul id="liste"></ul><dd id="kwc-total"></dd></div></body>').window.document;
+    try {
+      const resultat = { panels: 10, kwc: 7.2, annualKwh: 0, savingsLow: 0, savingsHigh: 0 } as unknown as AreaRecord['result'];
+      const areas = [panDeTest('area-1'), panDeTest('area-2', { moduleId: 'produit-7', result: resultat })];
+      const ctx = { ...ctxDeBase(areas, 'area-1'), opts: { modulesDisponibles: catalogue }, modulesDuDocument: [m710], activeArea: () => areas[0], closed: true,
+        dom: { areasWindowEl: document.getElementById('rp9-areas'), areasListEl: document.getElementById('liste'), areasTotalKwcEl: document.getElementById('kwc-total') } } as unknown as Ctx;
+      // La carte et le panneau « Disposition » : `moduleEffectifDuPan` (catalogue + modules du document).
+      const carte = moduleEffectifDuPan(lireModulesDisponibles(catalogue).choisissables, [m710], 'produit-7');
+      expect(estRefus(carte) ? null : kwcDuPan(10, carte)).toBeCloseTo(7.1, 9);
+      createZones(ctx, { recalc: vi.fn(), setStatus: vi.fn() }).renderAreasPanel();
+      const ligne = document.querySelector('[data-area-select="area-2"]')?.closest('li')?.textContent ?? '';
+      const tableau = document.getElementById('rp9-areas-stats')?.textContent ?? '';
+      expect(document.getElementById('kwc-total')?.textContent).toBe('7,1 kWc');
+      expect(ligne).toContain('7,1 kWc');
+      expect(ligne).not.toContain('7,2');
+      expect(tableau).toContain('7,1');
+      expect(tableau).not.toContain('7,2');
+    } finally { g.document = avant; }
   });
 });
 
@@ -1183,6 +1253,72 @@ describe("ACAL1527 — annuler le report rend le module d'origine des pans cible
   });
 });
 
+// ACAL554 / ACAL1527 — chemin RÉEL du bouton : chaque pan coché est activé par « Voir » (loadArea → re-pavage →
+// `hydrateLayout` de sa pose enregistrée) ; cette activation vidait l'historique, la photo du report avec.
+describe('ACAL554 / ACAL1527 — le report passe par « Voir » et reste annulable ; ↶ suit l’historique', () => {
+  const monterAtelier = async () => {
+    const { createLayoutEditor } = await import('./layoutEditor');
+    const { createOptimizer } = await import('./optimizer');
+    const { carteEditeurFactice, depsEditeur } = await import('./harnaisAtelier');
+    const fen = new JSDOM('<!doctype html><body><ul id="l"></ul><div id="w"></div><button id="rp9-layout-undo"></button><button id="rp9-layout-redo"></button><p id="rp9-layout-note"></p></body>').window;
+    const g = globalThis as unknown as { document?: Document; window?: unknown; Event?: unknown };
+    const avant = { d: g.document, w: g.window, e: g.Event };
+    Object.assign(g, { document: fen.document, window: fen, Event: fen.Event });
+    const { ctx, deps } = montagePlat(rectRing(10, 7), { chiffrage: null, rendementPvgis: null }, 0);
+    const areas = ctx.areas as AreaRecord[];
+    for (const id of ['z2', 'z3']) areas.push(panDeTest(id, { label: '', vertices: rectRing(10, 7) as LngLat[], roofType: 'flat', moduleId: 'canadien-600' }));
+    const dom = { areasListEl: fen.document.getElementById('l'), areasWindowEl: fen.document.getElementById('w') };
+    Object.assign(ctx, { activeArea: () => areas.find((a) => a.id === ctx.activeAreaId), dom, layoutMode: false, layoutSel: null, pitchDeg: 0, facingAzimuthDeg: 180, facingManual: false });
+    const opt = createOptimizer(ctx, deps);
+    const editeur = createLayoutEditor(ctx, depsEditeur(carteEditeurFactice(fen.document.createElement('div'))));
+    // « Voir » (roof-tool-pro11.ts::loadArea) : active le pan, le re-pave, y repose sa pose enregistrée en lattice.
+    const voir = vi.fn((id: string) => {
+      ctx.activeAreaId = id;
+      opt.liveResolveFlat();
+      editeur.ensureLayoutState();
+      editeur.hydrateLayout(ctx.layoutState!.cells.slice(0, 4), undefined, 'lattice');
+    });
+    voir('z1');
+    const undoBtn = fen.document.getElementById('rp9-layout-undo') as HTMLButtonElement;
+    return { fen, ctx, areas, dom, editeur, voir, undoBtn, remettre: () => Object.assign(g, { document: avant.d, window: avant.w, Event: avant.e }) };
+  };
+
+  it('Appliquer puis Confirmer sur 2 pans, puis ↶ : les zones 2 et 3 retrouvent leur module, ↶ s’éteint ensuite', async () => {
+    const m = await monterAtelier();
+    try {
+      createZones(m.ctx, { redrawTrace: vi.fn(), redrawObstacles: vi.fn(), recalc: vi.fn(), setStatus: vi.fn(), selectArea: m.voir });
+      const bouton = m.fen.document.createElement('button');
+      bouton.dataset.areaReport = 'z1';
+      m.dom.areasListEl!.appendChild(bouton);
+      bouton.dispatchEvent(new m.fen.MouseEvent('click', { bubbles: true }));
+      const boite = m.fen.document.getElementById('rp9-pan-report')!;
+      for (const c of boite.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')) c.checked = true;
+      const ok = boite.querySelector<HTMLButtonElement>('[data-report="ok"]')!;
+      ok.click(); // « Appliquer » : liste et demande confirmation
+      ok.click(); // « Confirmer »
+      expect(m.voir.mock.calls.map((c) => c[0])).toEqual(['z1', 'z2', 'z3', 'z1']); // chaque pan coché activé, la source à la fin
+      expect(m.areas.map((a) => a.moduleId ?? null)).toEqual([null, null, null]);
+      expect(m.undoBtn.disabled).toBe(false);
+      expect(m.editeur.undo()).toBe(true);
+      expect(m.areas.map((a) => a.moduleId ?? null)).toEqual([null, 'canadien-600', 'canadien-600']);
+      expect(m.undoBtn.disabled).toBe(true); // plus rien à défaire : ↶ ne reste pas allumé
+    } finally { m.remettre(); }
+  });
+
+  it('une nouvelle session de disposition vide l’historique : ↶ s’éteint avec lui', async () => {
+    const m = await monterAtelier();
+    try {
+      const frais = (await import('./layoutEditor')).createLayoutEditor(m.ctx, (await import('./harnaisAtelier')).depsEditeur(
+        (await import('./harnaisAtelier')).carteEditeurFactice(m.fen.document.createElement('div'))));
+      m.ctx.pushWorkshopHistory?.();
+      expect(m.undoBtn.disabled).toBe(false);
+      frais.setLayoutMode(true); // rien d'hydraté sur cet éditeur : historique propre
+      expect(frais.undo()).toBe(false);
+      expect(m.undoBtn.disabled).toBe(true);
+    } finally { m.remettre(); }
+  });
+});
+
 describe("ACAL1527 — la boîte « Appliquer ces réglages à… » nomme « Zone 2 / Zone 3 »", () => {
   it("un pan dupliqué sans libellé s'écrit « Zone 2 », jamais area-copie-1", () => {
     const fen = new JSDOM('<!doctype html><body><ul id="l"></ul><div id="w"></div></body>').window;
@@ -1203,6 +1339,38 @@ describe("ACAL1527 — la boîte « Appliquer ces réglages à… » nomme « Zo
       expect(texte).toContain('Zone 3');
       expect(texte).not.toContain('area-copie');
     } finally { g.document = avant; }
+  });
+
+  it('lot 22 — avec 24 pans, la liste défile dans la boîte (bornée) et la boîte est ramenée sous les yeux', () => {
+    const fen = new JSDOM('<!doctype html><body><ul id="l"></ul><div id="w"></div></body>').window;
+    const g = globalThis as unknown as { document?: Document };
+    const avant = g.document;
+    g.document = fen.document;
+    const ramenee = vi.fn();
+    (fen.Element.prototype as unknown as { scrollIntoView: unknown }).scrollIntoView = ramenee;
+    try {
+      const areas = Array.from({ length: 24 }, (_, i) => panDeTest(`area-${i + 1}`, { label: '' }));
+      const dom = { areasListEl: fen.document.getElementById('l'), areasWindowEl: fen.document.getElementById('w') };
+      const ctx = { ...ctxDeBase(areas, 'area-1'), activeArea: () => areas[0], closed: true, dom } as unknown as Ctx;
+      createZones(ctx, { redrawTrace: vi.fn(), redrawObstacles: vi.fn(), recalc: vi.fn(), setStatus: vi.fn(), selectArea: vi.fn() });
+      const bouton = fen.document.createElement('button');
+      bouton.dataset.areaReport = 'area-1';
+      dom.areasListEl!.appendChild(bouton);
+      bouton.dispatchEvent(new fen.MouseEvent('click', { bubbles: true }));
+      const boite = fen.document.getElementById('rp9-pan-report')!;
+      const cases = boite.querySelectorAll('input[type="checkbox"]');
+      expect(cases).toHaveLength(23);
+      const liste = cases[0].closest<HTMLElement>('[data-report-liste]');
+      expect(liste, 'les cases sont dans un conteneur qui défile').not.toBeNull();
+      expect(liste!.style.overflowY).toBe('auto');
+      expect(liste!.style.maxHeight).not.toBe('');
+      expect(liste!.contains(boite.querySelector('[data-report="ok"]'))).toBe(false); // « Appliquer » reste hors de la liste
+      expect(ramenee).toHaveBeenCalledWith({ block: 'nearest' });
+      expect(ramenee.mock.contexts[0]).toBe(boite);
+    } finally {
+      g.document = avant;
+      delete (fen.Element.prototype as unknown as { scrollIntoView?: unknown }).scrollIntoView;
+    }
   });
 });
 
@@ -1469,9 +1637,9 @@ describe('ACAL1612 — bande sans taux inventé ; Total qui nomme la simulation'
     expect(texteTotalProduction(4362, 3.6, true, null)).toBe('production au prochain enregistrement');
     expect(texteTotalProduction(0, 3.6, true, null)).toBe('—');
     expect(texteTotalProduction(4362, 3.6, true, { ...(SERVI as object), ...sim } as never)).toBe(
-      `${(5000).toLocaleString('fr-FR')} kWh/an · simulation : ${(5131).toLocaleString('fr-FR')} kWh/an`); // aucun écart servi : aucun écart recalculé
-    expect(texteTotalProduction(4362, 3.6, true, { ...(SERVI as object), simulation: { p50_kwh: 5131, a_jour: true, ecart_pct: 3 } } as never)).toBe(
-      `${(5000).toLocaleString('fr-FR')} kWh/an · simulation : ${(5131).toLocaleString('fr-FR')} kWh/an (écart + 3 %)`); // l'écart servi, son signe
+      `${(5000).toLocaleString('fr-FR')} kWh/an · simulation : ${(5131).toLocaleString('fr-FR')} kWh/an (écart − 3 %)`); // (estimation − P50) / P50, deux valeurs servies
+    expect(texteTotalProduction(4362, 3.6, true, { ...(SERVI as object), simulation: { p50_kwh: 4850, a_jour: true } } as never)).toBe(
+      `${(5000).toLocaleString('fr-FR')} kWh/an · simulation : ${(4850).toLocaleString('fr-FR')} kWh/an (écart + 3 %)`); // le signe suit la grandeur, jamais une clé injectée
     expect(texteTotalProduction(4362, 3.6, false, sim as never)).toBe(`${(4362).toLocaleString('fr-FR')} kWh/an`); // site public : le texte d'avant
   });
   it('lot 11 — Total ERP : la production servie (au kWc de TOUS les posés) ne compte que la part raccordée de la toiture', () => {
@@ -1921,4 +2089,28 @@ describe('fenêtre des pans — l’annulation du pan remplacé reste atteignabl
   };
   it('un pan vierge sans résultat + Annuler offert ⇒ fenêtre visible', () => { expect(rendre(false)).toBe(false); });
   it('même pan, aucune annulation à offrir ⇒ fenêtre cachée comme avant', () => { expect(rendre(true)).toBe(true); });
+});
+
+// Reprise R68 (4ea55a5bd, D-ACAL-232) — le tableau par pan affichait encore l'aire absurde
+// (« 742741138324 ») d'un pan dont les sommets sont des mètres lus comme des degrés, alors que
+// l'étiquette « Surface : » la refusait. Un grand toit réel (≈ 4 800 m²) garde son chiffre.
+describe('Reprise R68 — tableau par pan : surface absurde refusée en clair', () => {
+  it('le pan absurde dit « refusée », son occupation reste vide ; le grand toit réel garde ses m²', () => {
+    const areas = [panDeTest('fou', { vertices: [[0, 0], [10, 0], [10, 6], [0, 6]] }), panDeTest('grand', { vertices: [...rectRing(80, 60)] })];
+    const g = globalThis as unknown as { document?: Document };
+    const avant = g.document;
+    g.document = new JSDOM('<!doctype html><body><div id="rp9-areas"><ul id="liste"></ul></div></body>').window.document;
+    try {
+      const ctx = { ...ctxDeBase(areas, 'grand'), activeArea: () => areas[1], closed: true,
+        dom: { areasWindowEl: document.getElementById('rp9-areas'), areasListEl: document.getElementById('liste') } } as unknown as Ctx;
+      createZones(ctx, { setStatus: vi.fn() }).renderAreasPanel();
+      const cellules = (id: string) => [...document.querySelectorAll(`[data-pan-stat="${id}"] td`)].map((td) => td.textContent?.trim() ?? '');
+      const fou = cellules('fou');
+      expect(fou.at(-2)).toBe('refusée (> 10 ha)');
+      expect(document.querySelector('[data-pan-stat="fou"] [title]')?.getAttribute('title')).toContain('le tracé dépasse 10 hectares');
+      expect(fou.at(-1)).toBe('—');
+      expect(fou.join(' ')).not.toMatch(/\d{7}/);
+      expect(Number(cellules('grand').at(-2))).toBeGreaterThan(4700);
+    } finally { g.document = avant; }
+  });
 });

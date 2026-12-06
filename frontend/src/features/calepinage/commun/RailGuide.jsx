@@ -1,7 +1,10 @@
 import { ETAPES, aReglerDeLEtape } from '../atelier/parcoursGuide'
 import { Icone } from '../atelier/coque/primitives'
-import { useAReglerPret } from './lecturePretAEnvoyer'
+import {
+  LIBELLE_LECTURE_PRET, useAReglerPret, useCompleterLecturePret, useEtatLecturePret, useLecturePretInitiale,
+} from './lecturePretAEnvoyer'
 import { useRefusPublie } from '../production/refusPublie'
+import { BoutonRelireCompte } from './GroupesPretAEnvoyer'
 
 /* ============================================================================
    ACAL393 — LES CINQ BOUTONS D'ÉTAPE DU PARCOURS GUIDÉ.
@@ -23,17 +26,27 @@ function RailVertical({ calepinageId, etapeActive, etats, manque, onChoisir, ava
   // T4-B4-010 — quand « Prêt à envoyer ? » a été lu, le rail compte SUR CETTE liste (même compte que la colonne) :
   // une étape qui y a un point à régler n'est jamais dite « fait ». Sans lecture : le parcours servi, comme avant.
   const pret = useAReglerPret(calepinageId)
+  useCompleterLecturePret(calepinageId)
+  // Lot 22 (compte-pose-vivante) — compte lu sur une AUTRE pose (pose changée à l'écran, ou enregistrée et en relecture) :
+  // la pastille dit « lecture en cours… » / « à relire », jamais l'ancien nombre.
+  const lecture = useEtatLecturePret(calepinageId)
   // ACAL1650 — un refus de simulation en cours : l'étape Résultats dit SON compte (les points qui empêchent le calcul).
   const refus = useRefusPublie(calepinageId)
+  // Lot 22 (R81) — la liste n'est pas encore lue : le rail ne dit ni « fait » ni « à régler » (état neutre de chargement).
+  const chargement = useLecturePretInitiale(calepinageId)
   return (
-    <nav aria-label="Étapes" data-testid="cal-rail-etapes" className="cal-rail" hidden={cache || undefined}>
+    <nav aria-label="Étapes" data-testid="cal-rail-etapes" className="cal-rail" hidden={cache || undefined}
+      aria-busy={chargement || undefined}>
       {ETAPES.map((etape) => {
         const nPret = pret?.[etape.cle]
         const actif = etape.cle === etapeActive
-        const aRegler = etape.cle === 'resultats' && refus.length > 0 ? refus.length
+        const neutre = chargement && refus.length === 0 && typeof nPret !== 'number'
+        const aRegler = neutre ? 0 : etape.cle === 'resultats' && refus.length > 0 ? refus.length
           : typeof nPret === 'number' ? nPret : aReglerDeLEtape(manque, etape.cle)
         // Lot 11 — UN seul état, calculé ici : le compte « N à régler » affiché décide aussi de l'état (jamais « fait » + « N à régler »).
-        const etat = aRegler > 0 && etats[etape.cle] === 'fait' ? 'en_cours' : etats[etape.cle]
+        // Lot 22 (R81) — liste pas encore lue : une étape « fait » n'est pas dite (elle le serait, puis autre chose).
+        const etat = neutre && etats[etape.cle] === 'fait' ? undefined
+          : aRegler > 0 && etats[etape.cle] === 'fait' ? 'en_cours' : etats[etape.cle]
         return (
           <button key={etape.cle} type="button" data-testid={`cal-etape-${etape.cle}`}
             data-etat={etat ?? ''} aria-current={actif ? 'step' : undefined}
@@ -44,10 +57,15 @@ function RailVertical({ calepinageId, etapeActive, etats, manque, onChoisir, ava
             {etat && (
               <span data-testid={`cal-etape-${etape.cle}-etat`} className="sr-only">{LIBELLE_ETAT[etat]}</span>
             )}
-            {aRegler > 0 && <span className="cal-rail-a-regler">{`${aRegler} à régler`}</span>}
+            {/* Compte périmé : le mot sur chaque étape qui avait un compte ET sur l'étape ouverte (où la pose a changé). */}
+            {lecture && (aRegler > 0 || actif) ? (
+              <span className="cal-rail-a-regler" data-lecture={lecture}>{LIBELLE_LECTURE_PRET[lecture]}</span>
+            ) : aRegler > 0 && <span className="cal-rail-a-regler">{`${aRegler} à régler`}</span>}
           </button>
         )
       })}
+      {/* Reprise de c29a438e8 — relecture échouée : un geste la relance (hors des boutons d'étape). */}
+      {lecture === 'non_relu' && <BoutonRelireCompte calepinageId={calepinageId} />}
       <span className="cal-rail-espace" aria-hidden="true" />
       <button type="button" data-testid="cal-rail-avance" aria-expanded={avance}
         onClick={() => onAvance(!avance)} className="cal-rail-etape cal-rail-avance">

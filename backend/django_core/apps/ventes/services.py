@@ -347,6 +347,21 @@ from apps.ventes.conception import service as _conception_service  # noqa: E402 
 relancer = _conception_service.relancer
 # Relecture E5 B1 — la porte de lecture du calepinage : version courante, ou premier calcul mis en file.
 conception_ou_calcul = _conception_service.conception_ou_calcul
+# Lot 22 (simulation 534) — la porte de la TÂCHE qui simule la pose (jumelle de
+# ``conception/receivers.executer_relance``) et les refus qu'elle dit en clair.
+from apps.ventes.conception import porte_calepinage as _porte_calepinage  # noqa: E402 — anti-cycle (D-ENF22)
+SimulationEnCours = _porte_calepinage.SimulationEnCours
+MESSAGE_SIMULATION_EN_COURS = _porte_calepinage.MESSAGE_SIMULATION_EN_COURS
+
+
+def tache_qui_simule_la_pose():
+    """Lot 22 (simulation 534) — ``with tache_qui_simule_la_pose() as etat:`` autour d'une
+    ``relancer`` faite HORS requête (tâche du bouton « Simuler ») : la pose périmée est
+    simulée ICI (``contexte_de_pose(simuler=True)``), jamais mise en file ni refusée par
+    :class:`SimulationEnCours`. ``etat`` porte, après la relance, ``refus_pose``
+    (l'exception de la simulation) ou ``manquants_pose`` (pose incomplète) : ce que le
+    moteur tait en gardant la production de la ville."""
+    return _porte_calepinage.contexte_de_pose(simuler=True)
 
 
 def moteur_simule_la_pose():
@@ -740,6 +755,9 @@ __all__ = [
     'relancer',
     'conception_ou_calcul',
     'moteur_simule_la_pose',
+    'tache_qui_simule_la_pose',
+    'SimulationEnCours',
+    'MESSAGE_SIMULATION_EN_COURS',
     'face_saisie_du_devis',
     'lecture_de_face',
     'renouveler_devis',

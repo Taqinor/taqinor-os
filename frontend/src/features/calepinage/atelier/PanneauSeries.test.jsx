@@ -52,8 +52,9 @@ vi.mock('../../../hooks/useHasPermission', () => ({
 }))
 
 const downloadBlob = vi.fn()
-vi.mock('../../../utils/downloadBlob', () => ({
+vi.mock('../../../utils/downloadBlob', async () => ({
   downloadBlob: (...a) => downloadBlob(...a),
+  filenameFromResponse: (await vi.importActual('../../../utils/downloadBlob')).filenameFromResponse, // le VRAI décodeur
 }))
 
 const { default: PanneauSeries } = await import('./PanneauSeries')
@@ -149,6 +150,20 @@ describe('CALX6 — les trois exports sont offerts', () => {
     expect(downloadBlob.mock.calls[0][1]).toBe('calepinage-5-horaire.csv')
     expect(await screen.findByTestId('cal-series-fichier-horaire'))
       .toHaveTextContent('calepinage-5-horaire.csv')
+  })
+
+  // Lot 22 — le nom du fichier est celui que le serveur sert (`Content-Disposition`), jamais recomposé : au pas jour,
+  // ou série déjà agrégée au jour par la borne de volume, le serveur sert `calepinage-<pk>-jour.csv`.
+  it('le fichier prend le nom servi par le serveur (pas jour : « jour », pas « horaire »)', async () => {
+    exportCsv.mockResolvedValue({
+      data: 'x', headers: { 'content-disposition': 'attachment; filename="calepinage-5-jour.csv"' },
+    })
+    rendre()
+    fireEvent.change(screen.getByTestId('acal755-pas'), { target: { value: 'jour' } })
+    fireEvent.click(screen.getByTestId('cal-series-telecharger-horaire'))
+    await waitFor(() => expect(downloadBlob).toHaveBeenCalled())
+    expect(downloadBlob.mock.calls[0][1]).toBe('calepinage-5-jour.csv')
+    expect(await screen.findByTestId('cal-series-fichier-horaire')).toHaveTextContent('calepinage-5-jour.csv')
   })
 })
 
@@ -353,6 +368,25 @@ describe('CALX62 — déposer une série météo de la société', () => {
     expect(screen.getByTestId('cal-series-depot-bandeau'))
       .toHaveTextContent('ligne 2 du fichier')
     expect(screen.queryByTestId('cal-series-depot-motif-fournisseur')).toBeNull()
+  })
+
+  it('lot22 — un refus de permission (`detail`) ne nomme aucun champ : la phrase seule, sans « detail »', async () => {
+    const utilisateur = userEvent.setup()
+    deposerMeteoFichier.mockRejectedValue({
+      response: {
+        status: 403,
+        data: {
+          detail: 'Vous n’avez pas la permission de déposer une série météo.',
+          error: { code: 'permission_denied', message: 'x', fields: {}, request_id: 'r-1' },
+        },
+      },
+    })
+    rendre()
+    await utilisateur.click(screen.getByTestId('cal-series-depot-envoyer'))
+
+    const motif = await screen.findByTestId('cal-series-depot-motif-fichier')
+    expect(motif.textContent).toBe('Vous n’avez pas la permission de déposer une série météo.')
+    expect(screen.getByTestId('cal-series-depot-bandeau').textContent).toBe('Dépôt refusé.')
   })
 
   it('un refus qui nomme le fournisseur s’affiche SOUS ce champ-là', async () => {

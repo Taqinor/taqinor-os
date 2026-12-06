@@ -27,6 +27,7 @@ import calepinageApi from '../../../../../api/calepinageApi'
 import ventesApi from '../../../../../api/ventesApi'
 import EtapeResultats from './EtapeResultats'
 import CoqueAtelier from '../CoqueAtelier'
+import RedirectionOnglet from '../../RedirectionOnglet'
 import { formaterHeureBrouillon } from '../../contexteAtelier'
 import { oublierLecturesServies } from './panneaux/lectures'
 import PanneauPertesUnifie from '../../PanneauPertesUnifie'
@@ -479,6 +480,20 @@ describe('Étape Résultats — résultat complet à la maquette v2 (ACAL1832)',
     expect(mois2).not.toHaveTextContent('Journée type') // aucune série horaire servie : pas de bascule
   })
 
+  it('R77 (O2) : max mensuel 734 kWh ⇒ l’axe monte au repère rond suivant (750), pas à 1 500 ; chaque repère est un pas rond', async () => {
+    const d = COMPLET_MAQUETTE()
+    d.production.mensuel = d.production.mensuel.map((m, i) => ({ ...m, p50_kwh: i === 6 ? 734 : 400 + i * 10 }))
+    d.autoconsommation.par_mois = d.autoconsommation.par_mois.map((m) => ({ ...m, consommation_kwh: 500 }))
+    servir(d)
+    rendre()
+    const mois = await screen.findByTestId('cal-resultats-mois')
+    const reperes = [...mois.querySelectorAll('.cal-res-axe span')].map((s) => Number(s.textContent.replace(/\s/g, '')))
+    expect(reperes).toEqual([0, 250, 500, 750])
+    // Le plus grand mois remplit presque tout l'axe (734 / 750), pas la moitié.
+    const barres = [...mois.querySelectorAll('.cal-res-barre')].map((b) => Number.parseFloat(b.style.height))
+    expect(Math.max(...barres)).toBeGreaterThan(95)
+  })
+
   it('« Du soleil au réseau » : chaque piste porte le restant puis CETTE perte (les pourcentages servis)', async () => {
     servir(COMPLET_MAQUETTE())
     rendre()
@@ -509,6 +524,22 @@ describe('Étape Résultats — pertes nommées en clair', () => {
 })
 
 describe('Étape Résultats — résultat incomplet (maquette ResultatsIncomplet)', () => {
+  // Reprise lot 22 (réserve sur 3dd661991) — un fichier météo de 7 mois n'est pas un plafond : la carte dit la phrase
+  // SERVIE (`periode_meteo.message`, la même que le devis), jamais « au plus » ni « C'est un plafond ».
+  it('reprise lot 22 — fichier météo de 7 mois : la phrase servie au lieu de la carte « au plus »', async () => {
+    const data = COMPLET()
+    Object.assign(data.production.total, {
+      p50_kwh: null, complete: false, portee: 'periode_partielle', mois_couverts: [1, 2, 3, 4, 5, 6, 7],
+    })
+    const message = 'Le fichier météo déposé ne couvre que 7 mois (janvier à juillet) : il manque août à décembre.'
+    data.periode_meteo = { mois: [1, 2, 3, 4, 5, 6, 7], manquants: [8, 9, 10, 11, 12], perimee: false, message }
+    servir(data)
+    rendre()
+    expect(await screen.findByTestId('cal-periode-meteo-resultat')).toHaveTextContent(message)
+    expect(screen.queryByTestId('acal700-incomplet')).toBeNull()
+    expect(screen.queryByTestId('acal700-plafond')).toBeNull()
+  })
+
   it('ACAL1708 — « Voir les valeurs » ouvre la page Démarrage rapide, pas la page des réglages', async () => {
     const base = COMPLET()
     const borne = exempleContrat('calepinage', 'calepinage_simulation', 'exemple_borne_haute')
@@ -684,7 +715,7 @@ describe('Étape Résultats — résultat incomplet (maquette ResultatsIncomplet
     const lignes = await screen.findAllByTestId('acal700-ligne')
     expect(lignes).toHaveLength(4)
     const chaleur = lignes[3]
-    expect(chaleur).toHaveTextContent('aucune ligne « south » dans la table société des coefficients par type de pose')
+    expect(chaleur).toHaveTextContent('aucune ligne « Plein sud » dans la table société des coefficients par type de pose')
     expect(chaleur).not.toHaveTextContent('Aucune valeur pour votre société')
     expect(within(chaleur).getByRole('link', { name: 'Renseigner' })).toBeInTheDocument()
     // Les trois lignes SANS motif servi gardent leur raison : le cas commun ne change pas.
@@ -889,7 +920,7 @@ describe('Étape Résultats — la simulation part seule (ACAL1987)', () => {
       </MemoryRouter>,
     )
     const pastille = () => within(screen.getByTestId('cal-etape-resultats'))
-    expect(pastille().getByText('5 à régler')).toBeInTheDocument() // avant la lecture : le parcours servi
+    expect(pastille().queryByText(/à régler/)).toBeNull() // Lot 22 (R81) : la liste n'est pas lue, le rail ne dit rien
     await waitFor(() => expect(pastille().getByText(`${nManquants} à régler`)).toBeInTheDocument())
     // le bouton de calcul publie aussi : démonter l'étape ne retire que la publication de l'étape
     publierRefus(1, [{ champ: 'a', motif: 'A' }, { champ: 'b', motif: 'B' }, { champ: 'c', motif: 'C' }], 'autre')
@@ -1000,6 +1031,80 @@ describe('Étape Résultats — « Préparer les documents » au pied du cadre, 
     expect(pied.closest('.cal-coque-plein')).toBeNull() // hors du corps qui défile
     expect(piedCadre.previousElementSibling).toHaveClass('cal-coque-plein')
     expect(piedCadre.parentElement).toHaveClass('cal-coque-centre')
+  })
+})
+
+/* ACAL1958 / ACAL1727 (R53) — arriver sur une étape par son ADRESSE (collée, rechargée) montre l'ÉTAPE et son bouton de
+   pied ; la feuille « Avancé » ne s'ouvre que sur un geste (T4-X3-007 l'ouvrait seule pour fiches, pente, production et
+   pertes : elle couvrait « Préparer les documents » et interceptait le clic). */
+describe('Coque guidée — arrivée par l’adresse : la feuille « Avancé » reste fermée (ACAL1958)', () => {
+  const arriver = (onglet) => {
+    calepinageApi.calepinages.parcours.mockResolvedValue({ data: { etapes: [], manque: [] } })
+    calepinageApi.calepinages.get.mockResolvedValue({ data: {} })
+    calepinageApi.calepinages.resultat.mockResolvedValue(lecture({ ...COMPLET(), simulation_perimee: false }))
+    render(
+      <MemoryRouter initialEntries={[`/calepinage/1?onglet=${onglet}`]}>
+        <Routes><Route path="/calepinage/:id" element={(
+          <CoqueAtelier calepinageId={1} titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }}
+            enregistrement={{ libelle: 'Enregistrer le calepinage', enregistreLe: null }} />
+        )} /></Routes>
+      </MemoryRouter>,
+    )
+  }
+
+  // Lot 22 (reprise 939e200d4) — `?onglet=fiches|pente|production` est l'ADRESSE de son étape (celle qu'écrit le clic sur
+  // l'étape, relue au rechargement) : aucune feuille. `pertes` n'est l'adresse d'aucune étape : c'est un panneau demandé.
+  it.each(['fiches', 'pente', 'production'])('?onglet=%s : aucune feuille « Avancé », le pied de l’étape reste libre', async (onglet) => {
+    arriver(onglet)
+    const rail = await screen.findByTestId('cal-rail-avance')
+    expect(screen.queryByRole('dialog', { name: 'Avancé' })).toBeNull()
+    expect(document.querySelector('[data-feuille="1"]')).toBeNull()
+    expect(rail).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  /* Lot 22 (reprise 939e200d4, réserve de la critique R53) — un lien envoyé `/calepinage/7/pertes` (RedirectionOnglet →
+     `?onglet=pertes`) est une arrivée : la feuille restait fermée et le panneau demandé n'était monté nulle part. */
+  const arriverPar = (chemin) => {
+    calepinageApi.calepinages.parcours.mockResolvedValue({ data: { etapes: [], manque: [] } })
+    calepinageApi.calepinages.get.mockResolvedValue({ data: {} })
+    calepinageApi.calepinages.resultat.mockResolvedValue(lecture({ ...COMPLET(), simulation_perimee: false }))
+    const coque = (
+      <CoqueAtelier calepinageId={1} titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }}
+        enregistrement={{ libelle: 'Enregistrer le calepinage', enregistreLe: null }} />
+    )
+    render(
+      <MemoryRouter initialEntries={[chemin]}>
+        <Routes>
+          <Route path="/calepinage/:id" element={coque} />
+          <Route path="/calepinage/:id/:cle" element={<RedirectionOnglet />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+  }
+
+  it.each(['fiches', 'pente', 'production', 'pertes'])('lien /calepinage/1/%s : la feuille « Avancé » s’ouvre sur le panneau demandé', async (onglet) => {
+    arriverPar(`/calepinage/1/${onglet}`)
+    expect(await screen.findByRole('dialog', { name: 'Avancé' })).toBeInTheDocument()
+    expect(screen.getByTestId('cal-rail-avance')).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  it('?onglet=pertes (adresse collée) : la feuille « Avancé » s’ouvre sur le panneau demandé', async () => {
+    arriverPar('/calepinage/1?onglet=pertes')
+    expect(await screen.findByRole('dialog', { name: 'Avancé' })).toBeInTheDocument()
+  })
+
+  it('/calepinage/1 sans onglet : aucune feuille « Avancé »', async () => {
+    arriverPar('/calepinage/1')
+    const rail = await screen.findByTestId('cal-rail-avance')
+    expect(screen.queryByRole('dialog', { name: 'Avancé' })).toBeNull()
+    expect(rail).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('?onglet=production : le bouton « Préparer les documents » est au pied et rien ne le recouvre', async () => {
+    arriver('production')
+    const pied = await screen.findByTestId('cal-resultats-pied')
+    expect(within(pied).getByRole('button', { name: /Préparer les documents/ })).toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: 'Avancé' })).toBeNull()
   })
 })
 
@@ -1125,7 +1230,7 @@ describe('Étape Résultats — production retenue par le devis (ACAL1956)', () 
     await screen.findByRole('link', { name: PROD().reference })
     const zone = document.querySelector('[data-zone="production-devis"]')
     expect(zone).toHaveTextContent(`Production retenue par le devis : ${kwh(PROD().production_annuelle_kwh)}`)
-    expect(zone).toHaveTextContent(`Production simulée de la pose : ${kwh(data.production.total.p50_kwh)}`)
+    expect(zone).toHaveTextContent(`Production la première année : ${kwh(data.production.total.p50_kwh)}`)
   })
 
   // ACAL1755 (D-ACAL-86 : un seul chiffre, le plus réaliste ; D-ACAL-96 : un devis envoyé n'est jamais modifié, la révision est proposée).
@@ -1140,7 +1245,7 @@ describe('Étape Résultats — production retenue par le devis (ACAL1956)', () 
       await screen.findByRole('link', { name: PROD().reference })
       expect(zone()).toHaveAttribute('data-chiffre', 'un-seul')
       expect(zone()).toHaveTextContent(`Production : ${kwh(d.production.total.p50_kwh)}`)
-      expect(zone()).not.toHaveTextContent('Production simulée de la pose')
+      expect(zone()).not.toHaveTextContent('Production la première année')
       expect(screen.queryByRole('button', { name: 'Réviser le devis' })).toBeNull()
     })
 
@@ -1164,7 +1269,7 @@ describe('Étape Résultats — production retenue par le devis (ACAL1956)', () 
       rendre()
       await screen.findByRole('link', { name: 'DEV-202610-0042' })
       expect(zone()).toHaveTextContent(`Production retenue par le devis : ${kwh(12600)}`)
-      expect(zone()).toHaveTextContent(`Production simulée de la pose : ${kwh(d.production.total.p50_kwh)}`)
+      expect(zone()).toHaveTextContent(`Production la première année : ${kwh(d.production.total.p50_kwh)}`)
       expect(screen.queryByRole('button', { name: 'Réviser le devis' })).toBeNull()
     })
 
@@ -1175,7 +1280,7 @@ describe('Étape Résultats — production retenue par le devis (ACAL1956)', () 
       rendre()
       await screen.findByRole('link', { name: PROD().reference })
       expect(zone()).toHaveTextContent('La simulation de la pose est incomplète')
-      expect(zone()).not.toHaveTextContent('Production simulée de la pose')
+      expect(zone()).not.toHaveTextContent('Production la première année')
       expect(screen.queryByRole('button', { name: 'Réviser le devis' })).toBeNull()
     })
   })
@@ -1197,10 +1302,10 @@ describe('Étape Résultats — la conception, et l’écart avec le devis envoy
     await screen.findByTestId('cal-resultats-tuiles')
     expect(zone()).toHaveAttribute('data-chiffre', 'un-seul')
     expect(zone()).toHaveTextContent(`Production de la conception : ${kwh(sans().production_annuelle_kwh)}`)
-    // Mutant « libellé d'avant » : « Production la première année » à côté d'un autre chiffre de production.
-    expect(document.querySelector('[data-tuile="heros"]')).toHaveTextContent('Production simulée de la pose')
-    expect(document.body).not.toHaveTextContent('Production la première année')
-    expect(screen.getByTestId('cal-resultats-mois')).toHaveTextContent('Mois par mois · Production simulée de la pose')
+    // ACAL700 (décision du fondateur du 06/12/2026) : un seul nom pour la production de la pose, partout.
+    expect(document.querySelector('[data-tuile="heros"]')).toHaveTextContent('Production la première année')
+    expect(document.body).not.toHaveTextContent('Production simulée de la pose')
+    expect(screen.getByTestId('cal-resultats-mois')).not.toHaveTextContent('Production simulée de la pose')
     expect(document.body).not.toHaveTextContent('Production retenue par le devis')
     expect(screen.queryByRole('button', { name: 'Réviser le devis' })).toBeNull()
   })
@@ -1739,7 +1844,18 @@ describe('Étape Résultats — devis lié sans écart chiffré (D-ACAL-203)', (
     unmount()
   })
 
-  it('conception incomplète (aucun devis_lie servi) mais motif servi ⇒ « Devis lié : motif », sans nom ni chiffre', async () => {
+  it('conception incomplète (aucun conception.devis_lie) mais référence servie à la racine ⇒ le devis est nommé', async () => {
+    const d = COMPLET()
+    d.ecart_devis_motif = MOTIF
+    d.devis_lie_reference = 'DEV-202611-0161'
+    servir(d)
+    rendre()
+    const ligne = await screen.findByTestId('cal-res-devis-sans-ecart')
+    expect(ligne.textContent).toBe(`Le devis lié DEV-202611-0161 : ${MOTIF}`)
+    expect(ligne.textContent).not.toMatch(/\d\s*%/)
+  })
+
+  it('ni conception ni référence servie (serveur d’avant) ⇒ « Devis lié : motif », sans nom ni chiffre', async () => {
     const d = COMPLET()
     d.ecart_devis_motif = MOTIF
     servir(d)
@@ -1785,7 +1901,8 @@ describe('Étape Résultats — « Du soleil au réseau » à cinq postes (ACAL1
     expect(ombres).toHaveTextContent('Ombres proches')
     expect(ombres).toHaveTextContent('non compté')
     // La CAUSE courte servie (`cause`), jamais le paragraphe technique de `etapes[].motif_omission`.
-    expect(ombres).toHaveTextContent('non compté — aucun obstacle saisi')
+    expect(ombres).toHaveTextContent('non compté')
+    expect(ombres).toHaveTextContent('aucun obstacle saisi') // R77 O6 bis : dans le détail replié
     expect(ombres).not.toHaveTextContent('document de toiture')
     expect(ombres.querySelector('.cal-res-piste')).toBeNull()
     // Les quatre autres : le restant part de 100 (le poste non compté ne retire rien).
@@ -1793,6 +1910,68 @@ describe('Étape Résultats — « Du soleil au réseau » à cinq postes (ACAL1
     expect(pistes).toHaveLength(4)
     expect(Number.parseFloat(pistes[0].firstElementChild.style.width)).toBeCloseTo(97, 5)
     expect(Number.parseFloat(pistes[3].firstElementChild.style.width)).toBeCloseTo(100 - 3 - 6.4 - 4.5 - 3.1, 5)
+  })
+})
+
+/* R77 (O6) — « Pertes au total 21,4 % » (servi arrondi au dixième) à côté de « Électricité produite 78,7 % » (servi à 78,65,
+   arrondi à part) : 100,1 lu. Le second se déduit du premier arrondi, jamais l'inverse (les kWh ne bougent pas). */
+describe('Étape Résultats — pertes et production font 100 % à l’écran (R77 O6)', () => {
+  const lire = (texte) => Number.parseFloat(texte.replace(/[^\d,]/g, '').replace(',', '.'))
+
+  it('21,4 % de pertes (servi 21,4) et arrivée servie 78,65 : « 78,6 % », la somme lue fait 100,0', async () => {
+    const d = COMPLET_MAQUETTE()
+    d.production.total.total_loss_pct = 21.4
+    d.cascade.total_pct = 21.4
+    d.cascade.postes_lisibles.total_pct = 21.4
+    d.cascade.postes_lisibles.arrivee_pct = 78.65
+    servir(d)
+    rendre()
+    const tuile = await screen.findByText('Pertes au total')
+    const pertes = lire(tuile.closest('.cal-res-tuile').querySelector('.cal-res-tuile-valeur').textContent)
+    const arrivee = lire(within(await screen.findByTestId('cal-resultats-pertes')).getByText('Électricité produite')
+      .closest('.cal-res-poste').querySelector('.cal-res-poste-pct').textContent)
+    expect(pertes).toBe(21.4)
+    expect(arrivee).toBe(78.6)
+    expect(Math.round((pertes + arrivee) * 10) / 10).toBe(100)
+  })
+
+  it('deux sources qui divergent vraiment (écart > 0,1) : l’arrivée servie est montrée telle quelle, jamais forcée', async () => {
+    const d = COMPLET_MAQUETTE()
+    d.production.total.total_loss_pct = 21.4
+    d.cascade.total_pct = 21.4
+    d.cascade.postes_lisibles.arrivee_pct = 84.4
+    servir(d)
+    rendre()
+    const carte = await screen.findByTestId('cal-resultats-pertes')
+    expect(within(carte).getByText('Électricité produite').closest('.cal-res-poste')).toHaveTextContent('84,4')
+  })
+})
+
+/* R77 (O6 bis) — « Ombres proches » non compté s'affichait en bloc de texte dans la cellule centrale (la cause entière, sur
+   plusieurs lignes, à la place de la piste). Même forme que les autres lignes : un mot court « non compté » en rangée, la cause
+   dans un détail replié. Structure seulement : le rendu réel est à voir par le relecteur (geste dans le rapport). */
+describe('Étape Résultats — poste non compté : une ligne, la cause repliée (R77 O6 bis)', () => {
+  it('la cellule centrale montre « non compté » seul ; la cause est dans un <details> replié, hors du résumé', async () => {
+    const d = COMPLET_MAQUETTE()
+    const [ombres, ...autres] = d.cascade.postes_lisibles.postes
+    d.cascade.postes_lisibles.postes = [
+      { ...ombres, perte_kwh: null, perte_pct: null, statut: 'non_compte', cause: 'aucun obstacle saisi',
+        etapes: [{ etape: 'ombrage_proche', motif_omission: 'texte technique' }] },
+      ...autres,
+    ]
+    servir(d)
+    rendre()
+    const carte = await screen.findByTestId('cal-resultats-pertes')
+    const poste = carte.querySelector('[data-poste="ombres_proches"]')
+    // Trois cellules comme les autres lignes : nom, milieu, pourcentage.
+    expect(poste.children).toHaveLength(3)
+    const detail = poste.querySelector('details')
+    expect(detail).not.toBeNull()
+    expect(detail.open).toBe(false)
+    expect(detail.querySelector('summary')).toHaveTextContent(/^non compté$/)
+    expect(detail.querySelector('summary')).not.toHaveTextContent('aucun obstacle')
+    expect(within(detail).getByTestId('cal-res-poste-motif-ombres_proches')).toHaveTextContent('aucun obstacle saisi')
+    expect(poste.querySelector('.cal-res-piste')).toBeNull()
   })
 })
 
@@ -1873,7 +2052,7 @@ describe('Étape Résultats — un seul chiffre de production sans devis, à tai
     await screen.findByTestId('cal-resultats-tuiles')
     expect(zone()).toBeNull()
     expect(document.body).not.toHaveTextContent('Production de la conception')
-    expect(document.querySelector('[data-tuile="heros"]')).not.toHaveTextContent('Production simulée de la pose')
+    expect(document.querySelector('[data-tuile="heros"]')).toHaveTextContent('Production la première année')
   })
 
   it('autre taille : la conception reste dite à côté de la pose simulée', async () => {
@@ -1882,6 +2061,37 @@ describe('Étape Résultats — un seul chiffre de production sans devis, à tai
     rendre()
     await screen.findByTestId('cal-resultats-tuiles')
     expect(zone()).toHaveTextContent('Production de la conception')
-    expect(document.querySelector('[data-tuile="heros"]')).toHaveTextContent('Production simulée de la pose')
+    expect(document.querySelector('[data-tuile="heros"]')).toHaveTextContent('Production la première année')
+    expect(document.body).not.toHaveTextContent('Production simulée de la pose')
+  })
+})
+
+/* R40 D3 — des panneaux posés à l'écran mais pas encore enregistrés : l'étape dit la vérité (la pose est là, pas enregistrée),
+   jamais « Posez des panneaux » ni « Panneaux 0 ». */
+describe('Étape Résultats — pose à l’écran pas encore enregistrée (R40 D3)', () => {
+  const poseDessinee = (count, kwc) => ({
+    serializeLayout: () => ({ zones: [{ vertices: [[0, 0], [1, 0], [1, 1]], geometry: { count, kwc } }] }),
+  })
+  const sansPanneauEnregistre = () => {
+    const d = JAMAIS()
+    return { ...d, pose: { ...d.pose, total_modules: 0, kwc: 0 } }
+  }
+
+  it('90 panneaux posés, rien d’enregistré : « Enregistrez » et le compte de la pose en cours, jamais 0', async () => {
+    servir(sansPanneauEnregistre())
+    rendre({ builderApi: poseDessinee(90, 64.35), parcours: { manque: [] } })
+    const sur = await screen.findByTestId('acal700-sur')
+    await waitFor(() => expect(sur).toHaveTextContent('90'))
+    expect(sur).toHaveTextContent('64,35')
+    expect(document.body).not.toHaveTextContent('Posez des panneaux')
+    expect(document.querySelector('[data-zone="production-pose-non-enregistree"]')).toHaveTextContent('Enregistrez')
+  })
+
+  it('aucun panneau posé nulle part : « Posez des panneaux » reste dit', async () => {
+    servir(sansPanneauEnregistre())
+    rendre({ builderApi: poseDessinee(0, 0), parcours: { manque: [] } })
+    await screen.findByTestId('acal700-sur')
+    expect(document.querySelector('[data-zone="production-sans-panneau"]')).toHaveTextContent('Posez des panneaux')
+    expect(document.querySelector('[data-zone="production-pose-non-enregistree"]')).toBeNull()
   })
 })

@@ -5,7 +5,7 @@ import calepinageApi from '../../../api/calepinageApi'
 import { useHasPermission } from '../../../hooks/useHasPermission'
 import { formatDate, formatNumber } from '../../../lib/format'
 import { Button, Card, Input, Label } from '../../../ui'
-import { downloadBlob } from '../../../utils/downloadBlob'
+import { downloadBlob, filenameFromResponse } from '../../../utils/downloadBlob'
 import { OPTIONS_TELECHARGEMENT, erreurDeTelechargement } from '../documents/telechargement'
 import { SelecteurFichier } from '../reglages/ReglagesGabarits'
 import { COLONNES_CSV, COLONNES_D_OFFICE, colonnesAEnvoyer } from './colonnesCsv'
@@ -95,7 +95,7 @@ async function lireRefus(erreur) {
     if (champ === 'exports_disponibles' || champ === 'ligne') continue
     const motif = Array.isArray(valeur) ? valeur[0] : valeur
     if (typeof motif === 'string' && motif.trim()) {
-      return { champ, motif, ligne }
+      return { champ: champ === 'detail' ? '' : champ, motif, ligne }
     }
   }
   return null
@@ -155,7 +155,8 @@ export default function PanneauSeries({ calepinageId: idPropose } = {}) {
       : calepinageApi.calepinages.exportCsv(calepinageId, quoi, colonnes || null, OPTIONS_TELECHARGEMENT)
     return Promise.resolve(appel)
       .then((res) => {
-        const fichier = `calepinage-${calepinageId}-${quoi}.csv`
+        // Le nom que le serveur SERT (`export_csv.quoi_du_fichier` : « jour » au pas du jour), pas un nom recomposé ici.
+        const fichier = filenameFromResponse(res, `calepinage-${calepinageId}-${quoi}.csv`)
         downloadBlob(res?.data, fichier)
         setSorties((precedent) => ({
           ...precedent, [quoi]: { etat: 'ok', fichier },
@@ -423,7 +424,7 @@ function DepotMeteo({ calepinageId, onDepose }) {
           className="mt-2 text-sm text-destructive"
           data-testid="cal-series-depot-bandeau"
         >
-          Dépôt refusé : corrigez « {refus.champ} »
+          Dépôt refusé{refus.champ ? ` : corrigez « ${refus.champ} »` : ''}
           {refus.ligne ? ` (ligne ${refus.ligne} du fichier)` : ''}.
         </p>
       )}
@@ -443,7 +444,7 @@ function DepotMeteo({ calepinageId, onDepose }) {
               className="mt-1 text-xs text-destructive"
               data-testid="cal-series-depot-motif-fichier"
             >
-              {refusFichier.champ} : {refusFichier.motif}
+              {refusFichier.champ ? `${refusFichier.champ} : ` : ''}{refusFichier.motif}
             </p>
           )}
         </div>

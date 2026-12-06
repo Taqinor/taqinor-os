@@ -76,7 +76,9 @@ class SignalementTest(unittest.TestCase):
         self.assertEqual(signal['acces'], 0.55)
         # L'écart est CHIFFRÉ, relatif au module le mieux exposé du toit.
         self.assertAlmostEqual(signal['ecart'], 0.45, places=4)
-        self.assertIn('55.0', signal['raison'])
+        # ACAL1660 — texte d'un document client : virgule décimale française, jamais un point.
+        self.assertIn('55,0 % contre 100,0 %', signal['raison'])
+        self.assertNotRegex(signal['raison'], r'\d\.\d')
 
     def test_chaque_chaine_publie_ses_modules_et_ses_extremes(self):
         resultat = ombrage_des_chaines(
@@ -112,6 +114,11 @@ class SignalementTest(unittest.TestCase):
             affectation({1: [1, 2], 2: [3, 4]}), ecart_signale=0.25)
         chaines_signalees = {s['chaine'] for s in resultat['signalements']}
         self.assertEqual(chaines_signalees, {1, 2})
+        # ACAL1660 — la phrase du seuil dit ses points avec la virgule française.
+        interne = [s['raison'] for s in resultat['signalements'] if s['chaine'] == 1][0]
+        self.assertIn('de 30,0 points', interne)
+        self.assertIn('(25,0 points)', interne)
+        self.assertNotRegex(interne, r'\d\.\d')
 
     def test_un_module_non_cable_n_ombre_aucune_chaine(self):
         lignes = affectation({1: [1, 2]})

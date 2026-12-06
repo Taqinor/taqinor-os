@@ -40,6 +40,7 @@ from ..services.lidar_ign import (
     CLE_SUGGESTION, REFUSEE, SUGGEREE, VALIDEE, suggerer_pentes,
 )
 from .calepinages import CalepinageViewSet, _reponse_ecriture
+from .schemas_calepinages import JETON_MANQUANT
 from .suggestion_pente import LIBELLE, _zone
 
 __all__ = ['suggestions_pente_relief']
@@ -91,9 +92,7 @@ def suggestions_pente_relief(self, request, pk=None):
     base = request.data.get('base_empreinte')
     base = base.strip() if isinstance(base, str) and non_blanc(base) else ''
     if not base:
-        return _refus('base_empreinte',
-                      "Jeton manquant : envoyez base_empreinte, l'empreinte "
-                      "du document ouvert.")
+        return _refus('base_empreinte', JETON_MANQUANT)
     # Le JETON avant le fichier : un jeton périmé est refusé à l'écriture
     # (409 ``document_modifie``) quoi que dise le relief — on ne lit donc pas
     # un fichier pour rien. La relecture SOUS VERROU plus bas reste le juge.
