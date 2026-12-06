@@ -914,6 +914,13 @@ def ombrage_servi(devis_id, company):
         from apps.ventes.selectors_calepinage import _conception_a_jour
 
         devis = get_devis_by_pk(devis_id)
+        if devis is not None and str(calepinage.devis_id) == str(devis.pk):
+            # Budget de requêtes (lot 22, CI 1635 : 26 requêtes pour 25 sur
+            # ``GET calepinages/<pk>/``) — le devis lié vient d'être lu : il
+            # est posé sur le calepinage, que ``resultat_servi`` ci-dessous
+            # relit (``devis_lie_et_pose`` via ``cles_ecart_devis``) sans
+            # une seconde lecture du même devis. Même ligne, même lecture.
+            calepinage.devis = devis
         if _conception_a_jour(devis, variante or calepinage) is False:
             return {'perime': True, 'motif': MOTIF_CONCEPTION_DIVERGENTE,
                     'par_pan': {}, 'global': None}
