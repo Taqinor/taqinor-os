@@ -3,7 +3,29 @@
 Historique des points précédents : `etat-archive.md`. Vague 1 (AVIS1-43) mergée sur `main` par PR #1601
 (`48ede4fc3e`), NON déployée.
 
-## REPRENDRE ICI — point du 06/12/2026 ~00:45 UTC (#1627 mergée, aucune PR ouverte, instrument démonté)
+## REPRENDRE ICI — point du 06/12/2026 (finale L5 : #1630 en CI, auto-merge demandé)
+
+- #1617, #1624, #1626, #1627, #1628 MERGÉES et **déployées par Reda** (serveur sur `540c7c4e75`).
+- **#1630** (`dev-visites-l5-finale`, tête `02e52a131a`) = la finale : seule PR du module, auto-merge demandé,
+  Auto-fix allumé. Après son merge : « mergé — à déployer par toi », puis démonter l'instrument (`l5vis-*`,
+  réseau `l5vis-net`, base `l5vis`, `vite preview` 4061, `l5vis.env`).
+- Ce qu'elle porte : rappel client selon la date + `perime` ; retard visible (Ma journée, visite, liste des
+  retards) ; rappel au technicien ; démarrer et photographier en 2 gestes ; cibles 48 px ; tableau de bord
+  accessible ; journée et visites du jour gardées sur l'appareil ; carte : visites validées et « client signé » en
+  deux calques masqués par défaut (décision de Reda du 05/12) ; spec d'acceptation recalée (3 passes vertes).
+  Preuves : `docs/audits/acceptation/AVIS/traces/2026-12-06/preuves-finale.md`, enregistrement `2026-12-06-2b4256639`.
+- **Verdict du contrat après la finale** : K5 atteint, K6 atteint (démarrer 2, photo 2), K7 atteint, K9 atteint,
+  K11 0 bloquant, K13 6/6. **Non atteints** : K8 (beauté, 2 paires sur 6 — AVIS341), K12 (appli rouverte hors
+  ligne bloquée — AVIS340 ; photo hors ligne sous WebKit corrigée mais pas rejouée — AVIS343). Messages hors
+  ligne en double : AVIS342.
+- Restent à Reda : déployer, AVPH1 sur un vrai iPhone (avec AVIS343), l'étape « vraie vie ».
+- Leçons de la finale : trois gardes `stage-names` rouges sur des ajouts (exception large sans journal, `catch`
+  vide attribué à la fonction du dessus, commentaire de fin de ligne lu comme une promesse en prose) ; les jouer
+  en local avant de pousser (`check_except_larges.py`, `check_frontend_errors.py`,
+  `scripts.tests.test_check_choices_declares`). Un `Files:` hors du propriétaire fait refuser la tâche
+  (`check_ownership.py`).
+
+## Point précédent — point du 06/12/2026 ~00:45 UTC (#1627 mergée, aucune PR ouverte, instrument démonté)
 
 - #1617 (`504ed7d1dc`), #1624 (`8cc5b86939`), #1626 (`6645021820`), #1627 (`2e49f06dc4`) MERGÉES, **rien n'est
   déployé** (geste de Reda : `scripts/deploy-prod.ps1`). Aucune PR du module ouverte, claims libérées.
