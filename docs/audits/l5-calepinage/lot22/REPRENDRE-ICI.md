@@ -174,3 +174,20 @@ du lot 22 : ouvrir une PR de documents depuis cette branche (fusionner `origin/m
   - `lot23/atelier-react` (sonnet) : ACAL1504, ACAL1705, ACAL866 (a), ACAL1443, « Proposer ce contour » muet.
   À plier sur `dev-lot23` après critique (opus, lecture seule), puis PR du lot 23 quand le lot 22 est fusionné
   (fusionner `origin/main` dans `dev-lot23` d'abord).
+
+## 10. 15 h UTC — dernier rouge de la PR et sa suite
+
+- Le passage sur `87f1ef3d2` : tout vert SAUF `backend-tests-shard (7)`, un seul test,
+  `test_acal_verdict_unique.ChiffrageEgalDevis.test_chiffrage_egal_devis` : sur son jeu d'essai,
+  `production_imprimee_du_devis` rend `None` alors que le chiffrage du calepinage donne une production, et l'économie
+  imprimée est arrondie à l'unité (chiffrage au centime). Ce test est NEUF dans le lot ; `12e5b7ae7` l'avait renforcé
+  (vrais sélecteurs du document au lieu d'un lecteur recopié).
+- Décision de l'orchestrateur (lot gelé) : `9f19b3dad` annule `12e5b7ae7` → test et sélecteur reviennent à l'état de
+  `ce51d7ed6`, VERT au passage précédent. ACAL1010 (la tâche que ce test garde) n'est PAS cochée : rien n'est caché.
+- **Lot 23, à instruire en priorité** : le renforcement `12e5b7ae7` est encore sur `origin/dev-lot23` (et le rouge avec).
+  Question à trancher par lecture puis en CI : le devis du jeu d'essai n'imprime-t-il vraiment aucune production
+  (vrai écart « le calepinage chiffre, le devis n'imprime pas »), ou le jeu d'essai est-il incomplet ? Comparer
+  l'économie à la précision imprimée. Tant que ce n'est pas tranché, `dev-lot23` a ce test rouge.
+- La PR 1635 est repoussée avec cette annulation + les commits de documents de `lot22/suite-preuves` (869 coches).
+  `lot22/suite-preuves` et `dev-lot22` sont de nouveau la même branche à ce moment-là ; les commits de documents
+  suivants repartent sur `lot22/suite-preuves` seule.
