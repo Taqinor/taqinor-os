@@ -68,6 +68,10 @@ COLONNE_TEMPERATURE = 't_cell_c'
 #: Le champ de fiche qui porte le coefficient de puissance en température.
 CHAMP_GAMMA = 'temp_coeff_pmax_pct_c'
 
+#: LOT22 — le même champ, NOMMÉ comme le formulaire de la fiche du module
+#: (``ProduitForm.jsx``) : la phrase de refus dit ce nom, jamais la clé.
+NOM_CHAMP_GAMMA = 'Coefficient de température Pmax'
+
 #: Le nom de la méthode publiée — nommée, jamais sous-entendue.
 METHODE = 'iec_61724_1'
 
@@ -116,9 +120,9 @@ MOTIF_ENERGIE = (
     'nul — jamais 0, qui se lirait « ce champ ne produit rien ».')
 
 MOTIF_IRRADIATION = (
-    "La série ne porte pas l'irradiance reçue dans le plan des modules "
-    f'(« {COLONNE_IRRADIANCE} ») : le rendement de RÉFÉRENCE de la norme est '
-    'inconnu, et aucun ratio ne se calcule sans son dénominateur.')
+    "La série ne porte pas l'irradiance reçue dans le plan des modules : "
+    'le rendement de RÉFÉRENCE de la norme est inconnu, et aucun ratio ne se '
+    'calcule sans son dénominateur.')
 
 MOTIF_KWC = (
     "La puissance crête posée n'est pas connue : le rendement final se "
@@ -127,16 +131,15 @@ MOTIF_KWC = (
 
 MOTIF_GAMMA = (
     'Le PR corrigé en température n\'est PAS publié : la fiche du module ne '
-    f'porte pas son coefficient de puissance en température (« {CHAMP_GAMMA} '
-    '»), sans lequel aucune correction thermique n\'est calculable. Champ '
-    f'manquant : « fiche_module.{CHAMP_GAMMA} ».')
+    'porte pas son coefficient de puissance en température (« '
+    f'{NOM_CHAMP_GAMMA} »), sans lequel aucune correction thermique n\'est '
+    'calculable. Renseignez-le sur la fiche du module.')
 
 MOTIF_TEMPERATURE = (
     'Le PR corrigé en température n\'est PAS publié : {heures} heure(s) '
-    'recevant de la lumière ne portent pas de température de cellule '
-    f'(« {COLONNE_TEMPERATURE} ») — l\'étape thermique n\'a pas tourné sur '
-    'toute la série. Aucune heure n\'est corrigée à 25 °C par défaut. Champ '
-    f'manquant : « serie_horaire.{COLONNE_TEMPERATURE} ».')
+    'recevant de la lumière ne portent pas de température de cellule — '
+    'l\'étape thermique n\'a pas tourné sur toute la série. Aucune heure '
+    'n\'est corrigée à 25 °C par défaut.')
 
 
 def bloc_performance(serie, *, kwc, fiche_module=None, pr=_PR_CALCULE,

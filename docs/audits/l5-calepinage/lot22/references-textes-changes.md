@@ -42,3 +42,15 @@ Fichier : `backend/django_core/apps/calepinage/contract_samples/calepinage_simul
   appelée hors Django (fonction pure), est égale caractère pour caractère à la chaîne écrite. Le chemin passé est celui que
   construit `etapes/batterie.py` (`f'{CLE_CONTEXTE}.{refus.champ}'`).
 - Source du nom : `PanneauBatterie.helpers.js::CHAMPS_BATTERIE` (« Seuil d’effacement (kW) », sans l'unité).
+
+## Job 3 — `services/chaine_pertes.py` (météo) et `services/performance.py` (PR corrigé)
+
+Lecteur de la phrase : le refus météo (`MeteoIndecise.motif`) est lu par l'ÉCRAN (corps de refus 400 de la simulation,
+`manquants_simulation.py` pour le pré-contrôle) ; les motifs de `performance.py` sont lus par un CLIENT D'API
+(`resultat['performance']`, `motif` et `motif_pr_corrige_temperature`) : aucun fichier de `frontend/src` ni `apps/web` ne lit
+`motif_pr_corrige_temperature`.
+
+Aucun fichier de référence (golden, `contract_samples`) ne porte ces phrases : les clés `fiche_module.temp_coeff_pmax_pct_c`,
+`serie_horaire.t_cell_c` et les noms « gi_w_m2 », « mode_meteo » n'y figurent dans aucun motif
+(`calepinage_simulation.json` ne porte que `motif_pr_corrige_temperature` vide ou « Aucune simulation lancée… », inchangés).
+Seuls des tests portaient l'ancien texte ; ils sont mis à jour dans le même commit.
