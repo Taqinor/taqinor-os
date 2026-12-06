@@ -306,6 +306,14 @@ for _numero, _long_fr, _long_en, _court_fr, _court_en in (
 # Libellés des sections Autoconsommation et Consommation (ACAL757, ACAL832).
 for _code, _fr, _en in (
         ('gen_mois', 'Mois', 'Month'),
+        # Lot 22 (R62) — un fichier météo de moins de douze mois.
+        ('gen_note_periode',
+         'Calculé sur la seule période couverte par le fichier météo : %s '
+         '(%d mois) — ces chiffres ne valent pas une année.',
+         'Computed over the period covered by the weather file only: %s '
+         '(%d months) — these figures are not annual.'),
+        ('cons_periode', 'Consommation sur la période couverte (kWh)',
+         'Consumption over the covered period (kWh)'),
         ('gen_valeur', 'Valeur', 'Value'),
         ('gen_source', 'Source', 'Source'),
         ('gen_energie', 'Énergie', 'Energy'),

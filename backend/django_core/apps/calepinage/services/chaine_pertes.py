@@ -80,6 +80,7 @@ from apps.calepinage.services.site import (
 from . import chaine_decalage as _decalage
 from . import chaine_resolution as _resolution
 from . import irradiation_mensuelle as _irr
+from .periode_meteo import (PORTEE_PERIODE_PARTIELLE, periode_de_la_serie)
 from .valeurs import nombre as _flottant
 
 #: L'ORDRE DE LA CHAÎNE — le seul endroit du dépôt qui le déclare (CALX148).
@@ -1320,6 +1321,15 @@ def _bloc_production(resultat, serie, contexte, cascade, decision,
         # se dire « mesuré ».
         annuel = {}
 
+    # Lot 22 (R62) — un fichier DÉPOSÉ qui ne couvre pas douze mois (janvier
+    # à juillet) : la somme de ses mois n'est pas une année. Aucun total
+    # annuel (P50, productible spécifique, PR, quantiles, années observées)
+    # n'est publié ; la PÉRIODE l'est, avec son énergie et ses mois.
+    partielle = periode_de_la_serie(resultat.get('meteo'), decision['mode'],
+                                    mensuel)
+    if partielle:
+        annuel = {}
+
     # ACAL54 — L'ANNÉE MOYENNE. Une fenêtre de N années observées publie la
     # MOYENNE de leurs totaux (jamais leur somme : 10 ans de PVGIS donnaient
     # un « P50 annuel » dix fois trop grand). Une année type (TMY) est UNE
@@ -1340,10 +1350,12 @@ def _bloc_production(resultat, serie, contexte, cascade, decision,
                        contexte.get('reglages_simulation'))
 
     quantiles = _quantiles(total_kwh, annuel, total_kwc, contexte)
-    rendement = _rendement(total_kwh, total_kwc)
+    rendement = None if partielle else _rendement(total_kwh, total_kwc)
     hors_plage = avertissement_de_rendement(rendement, contexte)
     if hors_plage:
         avertissements.append(hors_plage)
+    if partielle:
+        avertissements.append(partielle['motif'])
     for avertissement in avertissements:
         _ajouter_avertissement(resultat, avertissement)
     entete = completude_de_la_chaine(cascade, contexte)['avertissement']
@@ -1358,16 +1370,21 @@ def _bloc_production(resultat, serie, contexte, cascade, decision,
     production = dict(production) if isinstance(production, dict) else {}
     production['base'] = _base_production(production, resultat)
     completude = completude_de_la_chaine(cascade, contexte)
-    masque = completude['motif']
+    # Lot 22 (R62) — sur une période partielle, le motif de chaque chiffre
+    # annuel absent est la période, pas une perte non renseignée.
+    masque = partielle['motif'] if partielle else completude['motif']
     if masque:
         # D-ACAL-7 — un résultat incomplet ne publie ni PR ni quantile, ni au
         # total ni par pan (le P50 reste, avec sa mention).
         for ligne in lignes:
             for cle in ('p75_kwh', 'p90_kwh', 'performance_ratio'):
                 ligne[cle] = None
+    if partielle:
+        for ligne in lignes:
+            ligne['specific_yield_kwh_kwc'] = None
     production['total'] = {
         'kwc': round(total_kwc, 3),
-        'p50_kwh': _arrondi_kwh(total_kwh),
+        'p50_kwh': None if partielle else _arrondi_kwh(total_kwh),
         'p75_kwh': None if masque else quantiles['p75_kwh'],
         'p90_kwh': None if masque else quantiles['p90_kwh'],
         'p95_kwh': None if masque else quantiles.get('p95_kwh'),
@@ -1375,7 +1392,7 @@ def _bloc_production(resultat, serie, contexte, cascade, decision,
                               _ratio(total_kwh, irradiation_ponderee)),
         # ACAL49 — la complétude, LUE ici une seule fois : les lecteurs ne la
         # recalculent jamais.
-        'complete': completude['complete'],
+        'complete': completude['complete'] and not partielle,
         'socle_manquant': completude['socle_manquant'],
         'mention': completude['mention'],
         'performance_ratio_motif': masque,
@@ -1389,11 +1406,21 @@ def _bloc_production(resultat, serie, contexte, cascade, decision,
         'total_loss_pct': cascade['total_pct'],
         # ACAL54 — ce que les énergies DÉCRIVENT : l'année moyenne de la
         # fenêtre, et combien d'années elle moyenne.
-        'portee': PORTEE_ANNEE_MOYENNE,
+        'portee': (PORTEE_PERIODE_PARTIELLE if partielle
+                   else PORTEE_ANNEE_MOYENNE),
         'annees_fenetre': annees_fenetre,
     }
+    energie_des_mois = production['total']['p50_kwh']
+    if partielle:
+        # Clés AJOUTÉES sur une période partielle seulement : un résultat de
+        # douze mois garde sa forme à l'octet.
+        energie_des_mois = _arrondi_kwh(total_kwh)
+        production['total'].update(
+            mois_couverts=partielle['mois'], periode=partielle['libelle'],
+            periode_kwh=energie_des_mois, p50_kwh_motif=partielle['motif'],
+            specific_yield_kwh_kwc_motif=partielle['motif'])
     mois_publies = _repartir([mensuel[mois] for mois in range(1, 13)],
-                             production['total']['p50_kwh'])
+                             energie_des_mois)
     production['mensuel'] = [
         {'mois': mois, 'p50_kwh': mois_publies[mois - 1]}
         for mois in range(1, 13)

@@ -70,6 +70,7 @@ from html import escape
 from .contrat import (  # réexport (__all__)
     CHEMIN_CONTRAT, CODE_DOCUMENT, RapportRefuse, sections_declarees,
 )
+from ..periode_meteo import libelle_periode, periode_partielle
 
 import logging
 
@@ -167,6 +168,39 @@ def entrees_manquantes(resultat, section):
     """Les chemins exigés par ``section`` qui manquent à ``resultat``."""
     return [chemin for chemin in section.get('entrees_exigees') or ()
             if not valeur_au_chemin(resultat, chemin)[0]]
+
+
+def motif_de_section(resultat, section, manque):
+    """Le motif d'une section non calculée (lot 22, R62) : quand la
+    production manque parce que le fichier météo ne couvre pas douze mois, le
+    motif DIT la période — jamais le générique « simulation absente »."""
+    if not manque:
+        return None
+    periode = periode_partielle(resultat)
+    if periode and all(m.startswith('production.') for m in manque):
+        return periode['motif']
+    return section['motif_si_absent']
+
+
+def note_de_periode(resultat, langue='fr'):
+    """La note « calculé sur janvier à juillet (7 mois) » d'une section dont
+    les chiffres ne couvrent que la période du fichier météo, ``''`` sinon."""
+    from ..documents.libelles_document import libelle
+
+    periode = periode_partielle(resultat)
+    if not periode:
+        return ''
+    servie = 'en' if langue == 'en' else 'fr'
+
+    def nom(rang):
+        texte = libelle('mois_%d' % rang, servie)
+        return texte if servie == 'en' else texte.lower()
+
+    texte = libelle('gen_note_periode', servie) % (
+        libelle_periode(periode['mois'], nom,
+                        ('to', 'and') if servie == 'en' else ('à', 'et')),
+        periode['nombre'])
+    return '<p class="note">%s</p>' % escape(texte)
 
 
 # ── Le pare-feu de montants, REPRIS de la note de calcul ────────────────────
@@ -533,7 +567,7 @@ def construire_rapport(calepinage, *, langue=None, sections=None,
             titre=libelle(section['code'], langue_servie),
             disponible=not manque,
             manque=manque,
-            motif=section['motif_si_absent'] if manque else None,
+            motif=motif_de_section(resultat, section, manque),
         ))
 
     pied = [resolution['mention']] + list(mentions or ())

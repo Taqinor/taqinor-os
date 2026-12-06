@@ -81,6 +81,35 @@ class HtmlDeSectionTest(unittest.TestCase):
         self.assertIn('0,864', html)
         self.assertIn('Ratio DC/AC', html)
 
+    def test_onduleur_lit_les_memes_verdicts_trois_etats(self):
+        # Lot 22 (R62 défaut 2) — ``onduleurs[0].conforme`` = true servi à
+        # côté d'un verdict bloquant non conforme imprimait « oui ».
+        onduleur = {'reference': 'OND-R62', 'nombre': 2, 'conforme': True,
+                    'motif': ''}
+
+        def ligne(verdicts):
+            html = html_de_section(contexte({'electrique': {
+                'onduleurs': [dict(onduleur)], 'verdicts': verdicts}}))
+            debut = html.index('OND-R62')
+            return html[debut:html.index('</tr>', debut)]
+
+        rouge = ligne([
+            {'code': 'courant_par_entree_mppt', 'conforme': False,
+             'libelle': 'Courant par entrée MPPT', 'bloquant': True},
+            {'code': 'ratio_dc_ac', 'libelle': 'Ratio DC/AC',
+             'conforme': False, 'bloquant': False}])
+        self.assertIn('non conforme', rouge)
+        self.assertIn('Courant par entrée MPPT', rouge)
+        self.assertNotIn('>oui<', rouge)
+        orange = ligne([{'code': 'ratio_dc_ac', 'libelle': 'Ratio DC/AC',
+                         'conforme': False, 'bloquant': False}])
+        self.assertIn('à vérifier', orange)
+        self.assertIn('Ratio DC/AC', orange)
+        self.assertNotIn('non conforme', orange)
+        vert = ligne([{'code': 'x', 'libelle': 'X', 'conforme': True,
+                       'bloquant': True}])
+        self.assertIn('<td>conforme</td>', vert)
+
     def test_cinq_verdicts_servis_cinq_lignes(self):
         html = _html_table_verdicts(VERDICTS_5)
         self.assertEqual(html.count('<tr'), 6)  # en-tête + 5 lignes

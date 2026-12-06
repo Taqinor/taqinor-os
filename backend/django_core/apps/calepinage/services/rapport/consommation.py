@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from html import escape
 
-from . import nombre_tel_que_servi
+from . import nombre_tel_que_servi, note_de_periode
 from ..documents.libelles_document import LIBELLES, libelle
 from .production import _mois_libelle
 
@@ -61,11 +61,13 @@ def _origine(origine, langue):
     return ORIGINES_COURBE.get(origine, origine)
 
 
-def _totaux(bloc, langue='fr'):
+def _totaux(bloc, langue='fr', partielle=False):
+    # Lot 22 (R62) — sept mois de fichier météo ne font pas une année.
+    total = 'cons_periode' if partielle else 'cons_annuelle'
     lignes = [
         (libelle('cons_origine', langue),
          _texte(_origine(bloc.get('courbe_origine'), langue))),
-        (libelle('cons_annuelle', langue), _n(bloc.get('total_kwh'), langue)),
+        (libelle(total, langue), _n(bloc.get('total_kwh'), langue)),
         (libelle('cons_base', langue), _n(bloc.get('total_base_kwh'), langue)),
         (libelle('cons_charges', langue),
          _n(bloc.get('total_charges_kwh'), langue)),
@@ -108,8 +110,11 @@ def html_de_section(contexte):
     charges = [c for c in bloc.get('charges') or () if isinstance(c, dict)]
     profil = [m for m in bloc.get('profil_mensuel') or ()
               if isinstance(m, dict)]
-    blocs = ['<table class="consommation generique">%s</table>'
-             % _totaux(bloc, langue), _charges(charges, langue)]
+    resultat = contexte.get('resultat') or {}
+    note = note_de_periode(resultat, langue)
+    blocs = [note, '<table class="consommation generique">%s</table>'
+             % _totaux(bloc, langue, partielle=bool(note)),
+             _charges(charges, langue)]
     if profil:
         blocs.append(_profil(profil, langue))
     return ''.join(blocs)

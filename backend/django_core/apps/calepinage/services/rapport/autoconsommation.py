@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from html import escape
 
-from . import nombre_tel_que_servi
+from . import nombre_tel_que_servi, note_de_periode
 from ..documents.libelles_document import libelle
 from .synthese import pourcentage
 
@@ -138,7 +138,7 @@ def html_de_section(contexte):
     langue = contexte.get('langue') or 'fr'
     autoconso = resultat.get('autoconsommation')
     batterie = resultat.get('batterie')
-    blocs = []
+    blocs = [note_de_periode(resultat, langue)]  # lot 22 (R62)
     if not isinstance(autoconso, dict):
         blocs.append(_motif(libelle('auto_motif_absent', langue)
                             % libelle('syn_non_calculee', langue)))

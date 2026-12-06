@@ -1606,6 +1606,17 @@ def _simulation_servie(calepinage, empreinte, *, defauts=None, reglages=None):
                  for cle in BLOCS_SIMULATION},
                 True, motif, None)
 
+    # Lot 22 (R62) — un résultat RANGÉ avant la règle des périodes partielles
+    # (sept mois d'un fichier publiés comme une année) n'est plus servi : il
+    # est périmé, et la relance publie la période sous son nom.
+    from .periode_meteo import motif_range_comme_annuel
+
+    motif_periode = motif_range_comme_annuel(stocke)
+    if motif_periode:
+        return ({cle: ([] if cle in BLOCS_LISTE else None)
+                 for cle in BLOCS_SIMULATION},
+                True, motif_periode, None)
+
     # Fraîche : chaque bloc est publié TEL QUEL. Le dictionnaire servi est
     # détaché du document stocké (``deepcopy``) — sans quoi un appelant qui
     # remanie la réponse remanierait la base. ACAL1623 — les avertissements
@@ -1887,12 +1898,16 @@ def resultat_calepinage(calepinage, *, entree=None, layout=None,
         # quand il n'a rien à tracer, et elle doit NOMMER la péremption.
         messages.insert(0, motif)
     production_servie = blocs['production']
-    p50 = None
+    p50 = periode_kwh = None
     if isinstance(production_servie, dict):
         total_servi = production_servie.get('total')
         if isinstance(total_servi, dict):
             p50 = total_servi.get('p50_kwh')
-    simule = _est_un_nombre(p50)
+            # Lot 22 (R62) — une période partielle (fichier de moins de
+            # douze mois) est SIMULÉE : son énergie est celle de la période ;
+            # le P50 annuel reste absent (jamais comparé au devis).
+            periode_kwh = total_servi.get('periode_kwh')
+    simule = _est_un_nombre(p50) or _est_un_nombre(periode_kwh)
     if not simule:
         messages.append("La production n'est pas encore calculée : lancez la "
                         "simulation à l'étape Résultats pour connaître ce que "
