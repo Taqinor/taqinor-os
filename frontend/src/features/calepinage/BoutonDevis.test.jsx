@@ -800,6 +800,35 @@ describe('BoutonDevis — verdict électrique (ACAL171)', () => {
     expect(bloc).not.toHaveTextContent(/conforme/i)
   })
 
+  it('ACAL935 / R42 : « Devis … créé » dit « À compléter : N points » EN CLAIR, même sans liste de manquantes', async () => {
+    const evaluation = exempleContrat('calepinage', 'calepinage_publication_electrique',
+      'exemple_evaluation')
+    // La réponse réelle d'un devis créé sur un dossier à compléter : `etat` a_completer, `points` 2, `manquantes` vide.
+    const data = { devis: 711, reference: 'DEV-2612-0711',
+      electrique: { ...evaluation.electrique, etat: 'a_completer', points: 2, manquantes: [], derogation: null } }
+    calepinageApi.calepinages.genererDevis.mockResolvedValueOnce({ data })
+    rendre({ calepinageId: DETAIL_VIDE.id, detail: DETAIL_VIDE })
+    await userEvent.click(await screen.findByTestId('cal-generer-devis'))
+    const carte = await screen.findByTestId('cal-devis-cree')
+    const etat = within(carte).getByTestId('cal-devis-etat')
+    expect(etat).toHaveTextContent('À compléter : 2 points')
+    // Visible d'emblée : pas dans le repli « Détails pour le technicien ».
+    expect(etat.closest('details')).toBeNull()
+    expect(carte).not.toHaveTextContent(/indéterminé|conforme/i)
+  })
+
+  it('ACAL935 / R42 : un dossier prêt n’affiche aucun état « À compléter »', async () => {
+    const evaluation = exempleContrat('calepinage', 'calepinage_publication_electrique',
+      'exemple_evaluation')
+    const data = { devis: 712, reference: 'DEV-2612-0712',
+      electrique: { ...evaluation.electrique, etat: 'pret', points: 0, manquantes: [], derogation: null } }
+    calepinageApi.calepinages.genererDevis.mockResolvedValueOnce({ data })
+    rendre({ calepinageId: DETAIL_VIDE.id, detail: DETAIL_VIDE })
+    await userEvent.click(await screen.findByTestId('cal-generer-devis'))
+    const carte = await screen.findByTestId('cal-devis-cree')
+    expect(within(carte).queryByTestId('cal-devis-etat')).toBeNull()
+  })
+
   it('sans calepinage_approuver, pas de bouton Passer outre', async () => {
     await refuser(false)
     expect(screen.queryByTestId('cal-devis-passer-outre')).toBeNull()

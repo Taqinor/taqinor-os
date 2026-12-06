@@ -71,10 +71,13 @@ function manquantesElectriques(data) {
 /* ACAL935 — le titre du cadre : les mots de `etatVerdict.js`, seule source. */
 function titreEtatElectrique(data, manquantes) {
   const electrique = data?.electrique
-  const lu = electrique?.etat
-    ? libelleEtat(electrique.etat, electrique.points)
-    : libelleEtat('a_completer', manquantes.length)
-  return lu?.libelle ?? null
+  if (electrique?.etat) {
+    // R42 — seul « À compléter » se dit au cadre d'un devis créé (« Prêt » : rien à dire ; « Bloquant » : le serveur
+    // refuse avant la création). Le titre se lit AUSSI quand la liste des manquantes est vide (`points` > 0).
+    return electrique.etat === 'a_completer'
+      ? libelleEtat('a_completer', electrique.points)?.libelle ?? null : null
+  }
+  return manquantes.length > 0 ? libelleEtat('a_completer', manquantes.length)?.libelle ?? null : null
 }
 
 /* ACAL95 — CE QUE LA GÉNÉRATION ET LA RESYNCHRO N'ONT PAS PU FAIRE se lit à
@@ -843,6 +846,7 @@ function BoutonDevisCalepinage({
           reference={retour.reference}
           onRevenir={() => setRetour(null)}
           alertes={retour.alertes ?? []}
+          etat={retour.etatTitre ?? null}
           aDetails={retour.messages.length > 0 || retour.manquantes?.length > 0}
         >
           <div data-testid="cal-devis-avertissements">
@@ -871,6 +875,11 @@ function BoutonDevisCalepinage({
           )}
           {retour.lignes && (
             <p className="text-sm text-foreground" role="status">{retour.lignes}</p>
+          )}
+          {retour.etatTitre && !(retour.manquantes?.length > 0) && (
+            <p className="text-sm font-semibold text-foreground" role="status" data-testid="cal-devis-etat">
+              {retour.etatTitre}
+            </p>
           )}
           {retour.manquantes?.length > 0 && (
             <div data-testid="cal-devis-indetermine">
