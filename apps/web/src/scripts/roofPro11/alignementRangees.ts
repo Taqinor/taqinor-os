@@ -278,6 +278,7 @@ export function monterAlignementRangees(d: DepsAlignement): void {
       return;
     }
     d.photo();
+    const etaitLibre = !!d.ctx.freeMode;
     enCours = true;
     let ok: boolean;
     try { ok = d.poser(cible); } finally { enCours = false; }
@@ -286,5 +287,10 @@ export function monterAlignementRangees(d: DepsAlignement): void {
       : mode === 'gauche'
         ? `Pavage d’origine reposé — ${poses.length} modules, compte inchangé. Ctrl+Z restaure l’alignement précédent.`
         : `Rangées alignées (${libelle}) — ${poses.length} modules, compte inchangé.${refus ? ` ${refus}.` : ''} Ctrl+Z restaure.`;
+    // D9 (R68) — `poser` passe par la relecture d'un dossier (« Placement libre du dossier rechargé —
+    // N panneaux reposés à l'identique ») : la note de la disposition dit à la place le geste fait,
+    // et le passage en placement libre quand la pose était en grille.
+    const noteDispo = ok ? document.getElementById('rp9-layout-note') : null;
+    if (noteDispo) noteDispo.textContent = `${note.textContent}${etaitLibre ? '' : ' La pose passe en placement libre.'}`;
   });
 }

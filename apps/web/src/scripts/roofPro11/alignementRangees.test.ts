@@ -85,7 +85,7 @@ describe('ACAL1521 — Ctrl+Z après « Droite » et lecture du mode à la réou
     });
     const select = document.getElementById('rp9-alignement-select') as HTMLSelectElement;
     const choisir = (v: string) => { select.value = v; select.dispatchEvent(new Event('change')); };
-    return { editor, select, choisir };
+    return { editor, select, choisir, ctx };
   }
   const cxs = (e: { freePanels: () => { cx: number }[] }) => e.freePanels().map((p) => Math.round(p.cx * 1000));
 
@@ -151,6 +151,19 @@ describe('ACAL1521 — Ctrl+Z après « Droite » et lecture du mode à la réou
     expect(editor.undo()).toBe(true);
     expect(cxs(editor)).toEqual(origine);
     expect(editor.undo()).toBe(false);
+  });
+
+  // D9 (R68 j7) — après un alignement, la note de la disposition disait « Placement libre du dossier
+  // rechargé — N panneaux reposés à l'identique » : le geste de l'utilisateur n'était pas nommé.
+  it('D9 — après Centre, la note de la disposition dit l’alignement ; venu de la grille, elle dit le passage en placement libre', () => {
+    const { ctx, choisir } = monter([{ cx: 0, cy: 0 }, { cx: -2, cy: 0 }, { cx: -4, cy: 0 }]);
+    const noteDispo = () => document.getElementById('rp9-layout-note')!.textContent;
+    choisir('centre');
+    expect(noteDispo()).toBe('Rangées alignées (Centre) — 3 modules, compte inchangé. Ctrl+Z restaure.');
+    ctx.freeMode = false; // pose en grille : l'alignement la fait passer en placement libre
+    choisir('droite');
+    expect(noteDispo()).toBe('Rangées alignées (Droite) — 3 modules, compte inchangé. Ctrl+Z restaure. La pose passe en placement libre.');
+    expect(noteDispo()).not.toContain('dossier rechargé');
   });
 
   it('D7 — Gauche après un module déplacé à la main : rien ne bouge, la note le dit', () => {
