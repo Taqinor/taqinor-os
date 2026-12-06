@@ -172,6 +172,49 @@ class MotifServiLisibleTest(unittest.TestCase):
     """ACAL1323 — le motif servi à l'écran dit le champ en intitulé de métier ;
     le chemin reste la donnée stockée relue par ``a_renseigner``."""
 
+    def test_ancien_resultat_sur_fichier_meteo_ne_dit_pas_pvgis_et_une_etude_pvgis_garde_ses_textes(self):
+        """Reprise lot 22 — les motifs d'étapes rangés AVANT la correction disent « PVGIS » pour un fichier déposé : à
+        l'affichage, la source rangée (``meteo.service == 'fichier'``) les remplace par les phrases « fichier »."""
+        import copy
+
+        from apps.calepinage.services.etapes.bifacial import (
+            LECTURE_REPERE_FICHIER, LECTURE_REPERE_PVGIS, MOTIF_REFLECHIE_ABSENTE, MOTIF_REFLECHIE_ABSENTE_FICHIER,
+        )
+        from apps.calepinage.services.meteo_fichier import MOTIF_COMPOSANTES_ABSENTES_FICHIER
+        from apps.calepinage.services.pvgis_serie import MOTIF_COMPOSANTES_ABSENTES
+        from apps.calepinage.services.rapport.champs_lisibles import (
+            avec_motifs_lisibles, sans_pvgis_pour_un_fichier,
+        )
+
+        def ancien(service):
+            return {
+                'meteo': {'service': service},
+                'cascade': {'etapes': [
+                    {'etape': 'direct', 'motif_omission': MOTIF_COMPOSANTES_ABSENTES},
+                    {'etape': 'bifacial', 'motif_omission': 'Gain arrière non calculé. ' + MOTIF_REFLECHIE_ABSENTE}]},
+                'bifacial': {'motif_repere_reflechi': MOTIF_REFLECHIE_ABSENTE,
+                             'repere_reflechi_avant': {'lecture': LECTURE_REPERE_PVGIS}},
+            }
+
+        fichier = ancien('fichier')
+        avant = copy.deepcopy(fichier)
+        servi = sans_pvgis_pour_un_fichier(fichier)
+        self.assertEqual(fichier, avant)  # le résultat rangé n'est jamais modifié
+        self.assertEqual(servi['cascade']['etapes'][0]['motif_omission'], MOTIF_COMPOSANTES_ABSENTES_FICHIER)
+        self.assertEqual(servi['cascade']['etapes'][1]['motif_omission'],
+                         'Gain arrière non calculé. ' + MOTIF_REFLECHIE_ABSENTE_FICHIER)
+        self.assertEqual(servi['bifacial']['motif_repere_reflechi'], MOTIF_REFLECHIE_ABSENTE_FICHIER)
+        self.assertEqual(servi['bifacial']['repere_reflechi_avant']['lecture'], LECTURE_REPERE_FICHIER)
+        self.assertNotIn('PVGIS', str(avec_motifs_lisibles(fichier)))
+        # Dans l'autre sens : une étude PVGIS (ou sans météo) garde EXACTEMENT ses textes.
+        for service in ('seriescalc', 'tmy', None):
+            pvgis = ancien(service)
+            self.assertIs(sans_pvgis_pour_un_fichier(pvgis), pvgis)
+            self.assertEqual(avec_motifs_lisibles(pvgis)['cascade']['etapes'][0]['motif_omission'],
+                             MOTIF_COMPOSANTES_ABSENTES)
+        sans_meteo = {'cascade': {'etapes': []}}
+        self.assertIs(sans_pvgis_pour_un_fichier(sans_meteo), sans_meteo)
+
     def test_motif_d_omission_lisible_champ_conserve_aucun_chemin(self):
         import copy
         import re

@@ -34,7 +34,7 @@ from __future__ import annotations
 __all__ = [
     'LANGUES_SERVIES', 'LANGUE_DE_REPLI', 'LIBELLES', 'LibelleInconnu',
     'libelle', 'langue_servie', 'resolution_langue', 'langue_du_document',
-    'libelles_de_garde',
+    'libelles_de_garde', 'non_calcule',
 ]
 
 #: Les langues RÉELLEMENT servies par les documents du module.
@@ -174,6 +174,11 @@ LIBELLES = {
                        'en': 'Demand coverage'},
     'syn_autoconso': {'fr': 'Autoconsommation', 'en': 'Self-consumption'},
     'syn_non_calculee': {'fr': 'non calculée', 'en': 'not calculated'},
+    # Les trois autres accords de « non calculé » : un libellé masculin ou
+    # pluriel ne s'écrit pas « non calculée » (voir ``non_calcule``).
+    'syn_non_calcule': {'fr': 'non calculé', 'en': 'not calculated'},
+    'syn_non_calcules': {'fr': 'non calculés', 'en': 'not calculated'},
+    'syn_non_calculees': {'fr': 'non calculées', 'en': 'not calculated'},
     'syn_debit': {'fr': 'Débit au point de fonctionnement',
                   'en': 'Flow at the operating point'},
     'syn_hmt': {'fr': 'Hauteur manométrique totale (HMT)',
@@ -591,6 +596,32 @@ def libelle(code, langue='fr'):
             "services/documents/libelles_document.py (fr ET en)." % code
         ) from None
     return entree[langue_servie(langue)]
+
+
+#: Le genre et le nombre des libellés dont une valeur peut s'imprimer « non
+#: calculé » : ``m`` masculin, ``mp`` masculin pluriel, ``fp`` féminin pluriel.
+#: Un libellé absent d'ici est féminin singulier (« non calculée »).
+_ACCORD_NON_CALCULE = {
+    'syn_modules': 'mp', 'syn_onduleurs': 'mp', 'syn_specifique': 'm',
+    'syn_pr': 'm', 'syn_pertes': 'fp', 'syn_controles': 'mp',
+    'syn_ecart': 'm', 'syn_debit': 'm', 'syn_volume_jour': 'm',
+    'syn_volume': 'm', 'syn_volume_jour_plat': 'm',
+    'auto_taux_autoconsommation': 'm', 'auto_taux_couverture': 'm',
+    'auto_taux_autonomie': 'm', 'auto_surplus': 'm', 'auto_import': 'm',
+    'auto_export': 'm', 'auto_mois_import': 'm', 'auto_mois_export': 'm',
+    'auto_plafond_kw': 'm', 'auto_heures_ecretees': 'fp',
+    'auto_groupe': 'm', 'auto_packs': 'mp', 'auto_cycles': 'mp',
+    'auto_pertes': 'fp',
+}
+_FORME_NON_CALCULE = {'m': 'syn_non_calcule', 'mp': 'syn_non_calcules',
+                      'fp': 'syn_non_calculees'}
+
+
+def non_calcule(code=None, langue='fr'):
+    """« non calculé » accordé avec le libellé ``code`` de la ligne ou de la
+    colonne où la valeur manque ; sans ``code``, le féminin singulier."""
+    return libelle(_FORME_NON_CALCULE.get(_ACCORD_NON_CALCULE.get(code),
+                                          'syn_non_calculee'), langue)
 
 
 def _mention_de_repli(resolution):

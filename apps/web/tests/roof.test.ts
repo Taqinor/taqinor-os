@@ -11,6 +11,8 @@ import {
   geodesicAreaM2,
   isSimplePolygon,
   roofAreaLabel,
+  surfaceToitRefusee,
+  MOTIF_SURFACE_REFUSEE,
   MESSAGE_TOIT_DEMESURE,
   SURFACE_TOIT_MAX_M2,
   ringBBox,
@@ -151,6 +153,17 @@ describe('roofAreaLabel — readout « surface du toit » à l’écran', () => 
   it('un vrai grand toit sous 10 ha garde son aire ; au-delà → refus', () => {
     expect(roofAreaLabel(rectMeters(-7.6, 33.57, 300, 300))).toMatch(/^~\d[\d\s ]* m²$/);
     expect(roofAreaLabel(rectMeters(-7.6, 33.57, 400, 400))).toBe(MESSAGE_TOIT_DEMESURE);
+  });
+
+  // Reprise R68 (4ea55a5bd) — le refus ne valait que pour l'étiquette « Surface : » ; LA décision
+  // vit dans une seule fonction, que les deux tableaux de statistiques appellent aussi.
+  it('surfaceToitRefusee : seule décision du seuil ; un entrepôt de quelques milliers de m² passe', () => {
+    expect(surfaceToitRefusee(4_800)).toBe(false);
+    expect(surfaceToitRefusee(SURFACE_TOIT_MAX_M2)).toBe(false);
+    expect(surfaceToitRefusee(SURFACE_TOIT_MAX_M2 + 1)).toBe(true);
+    expect(surfaceToitRefusee(7.4e11)).toBe(true);
+    expect(MOTIF_SURFACE_REFUSEE).toContain('10 hectares');
+    expect(MOTIF_SURFACE_REFUSEE).toContain('redessinez le contour du toit');
   });
 });
 

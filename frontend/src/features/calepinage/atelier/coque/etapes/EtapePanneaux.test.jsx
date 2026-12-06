@@ -1155,6 +1155,20 @@ describe('étape Panneaux — sur la carte', () => {
     expect(puce.textContent.split('Simulation à refaire').length).toBe(2)
   })
 
+  // Reprise lot 22 — périmé parce que le fichier météo déposé est court (ni le toit ni un réglage n'a changé) : la bande dit la
+  // VRAIE cause servie (`periode_meteo.message`), jamais « le toit ou un réglage de votre société a changé ».
+  it('reprise lot 22 — périmé pour un fichier météo court : la bande dit la cause servie, pas « le toit ou un réglage »', async () => {
+    const message = 'simulation périmée : ce résultat comptait comme une année les 7 mois (janvier à juillet) du fichier '
+      + 'météo déposé ; il manque août à décembre. Relancez la simulation.'
+    servir({ resultat: { simule: false, simulation_perimee: true, production: null, pose: null,
+      periode_meteo: { mois: [1, 2, 3, 4, 5, 6, 7], manquants: [8, 9, 10, 11, 12], perimee: true, message } } })
+    monterConstructeur({ prod: '—', cover: '—' })
+    rendre()
+    const puce = within(noeudCarte).getByTestId('cal-sur-carte-resume')
+    await waitFor(() => expect(puce).toHaveTextContent(message))
+    expect(puce).not.toHaveTextContent('le toit ou un réglage')
+  })
+
   // R74-O5 — tel que servi : un résultat périmé est `simule: false` (contrat `exemple_perime`), production nulle.
   it('R74-O5 — résultat périmé servi `simule: false` : la bande dit « Simulation à refaire »', async () => {
     servir({ resultat: { simule: false, simulation_perimee: true, production: null, pose: null } })
@@ -1665,6 +1679,14 @@ describe('en-tête de pose — suit la pose affichée tant que la scène n’est
     expect(sousTitrePose(servi, { panneaux: 1, kwc: null })).toBe('1 panneau · 1 onduleur 5 kW') // rien d’inventé : pas de kWc lu
     expect(sousTitrePose(servi, { panneaux: 0, kwc: '0,00 kWc' })).toBe('Aucun panneau posé')
     expect(sousTitrePose(servi, null)).toBe('16 panneaux · 11,36 kWc · 1 onduleur 5 kW')
+  })
+
+  it('R70 — l’en-tête d’un lead de pompage ne dit jamais « onduleur » (un devis de pompage n’en a pas)', () => {
+    expect(sousTitrePose(servi, null, { pompage: true })).toBe('16 panneaux · 11,36 kWc')
+    expect(sousTitrePose(servi, { panneaux: 5, kwc: '3,60 kWc' }, { pompage: true })).toBe('5 panneaux · 3,60 kWc')
+    expect(sousTitrePose(servi, null, { pompage: true })).not.toMatch(/onduleur/)
+    // hors pompage, rien ne change : l'onduleur servi reste dit
+    expect(sousTitrePose(servi, null, { pompage: false })).toBe('16 panneaux · 11,36 kWc · 1 onduleur 5 kW')
   })
 
   /* T4-U4-016 / T4-U4-024 — UN compte : pans + champ au sol + ombrière, lu sur le DOCUMENT du constructeur (la carte
