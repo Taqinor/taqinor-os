@@ -73,7 +73,8 @@ REFUS_CONCEPTION_ABSENTE = ("Conception du lead pas encore calculée par le mote
                             "entrée de la fiche (facture, ville, taille souhaitée…) est enregistrée.")
 #: Relecture E5 B1 — aucune version rangée, son premier calcul est en file : l'atelier attend et relit.
 CODE_CONCEPTION_EN_COURS = 'conception_en_cours'
-REFUS_CONCEPTION_EN_COURS = ("Conception du lead en cours de calcul : elle s'affichera dans quelques secondes.")
+#: Lot 22 (R51) — aucun délai chiffré : la conception peut prendre des minutes derrière la file.
+REFUS_CONCEPTION_EN_COURS = "Calcul de la conception du lead en cours."
 #: Refus gardé tel quel (ACAL194) : le champ d'un lead agricole découle de sa pompe, pas d'une facture.
 REFUS_AGRICOLE = "Lead agricole : le pompage se chiffre depuis l'écran devis agricole."
 
@@ -146,6 +147,40 @@ def attend_son_premier_calcul(calepinage):
     return _calcul_en_cours(calepinage) and not lead_sans_facture_ni_taille(calepinage)
 
 
+#: Mémoire du watt lu sur la fiche du module de la conception : ``(produit_id, watt)``, sur l'INSTANCE (une requête).
+_MEMOIRE_WATT = '_lot22_watt_du_module_de_la_conception'
+
+
+def _watt_du_module_de_la_conception(calepinage, valeurs):
+    """Lot 22 (R51 D1) — la puissance RÉELLE du module de la conception : la fiche technique de son produit
+    (``module_produit``, lue par le sélecteur du stock, borné à la société), sinon le watt écrit dans la désignation de
+    sa ligne module (``module``, la regex unique ``core.product_roles.WATT_RE``) ; ``None`` quand ni l'un ni l'autre
+    ne le dit. JAMAIS kWc ÷ panneaux : le kWc est rangé ARRONDI (3 × 715 W = 2,145 → 2,15 → « 717 W »), donc ce
+    quotient invente un module qui n'existe pas. Même ordre que le moteur (fiche, puis désignation)."""
+    from core.product_roles import WATT_RE
+
+    produit_id = (valeurs.get('module_produit') or {}).get('valeur')
+    company = getattr(calepinage, 'company', None)
+    if isinstance(produit_id, int) and not isinstance(produit_id, bool) and getattr(company, 'pk', None):
+        memoire = getattr(calepinage, _MEMOIRE_WATT, None)  # une lecture du produit par instance (budget de requêtes)
+        if memoire is not None and memoire[0] == produit_id:
+            watt = memoire[1]
+        else:
+            from apps.stock.selectors import dimensions_de_pose, get_produit_scoped
+
+            produit = get_produit_scoped(company, produit_id)
+            watt = (dimensions_de_pose(produit) if produit is not None else {}).get('puissance_wc')
+            try:
+                setattr(calepinage, _MEMOIRE_WATT, (produit_id, watt))
+            except AttributeError:  # double de test sans attributs libres : relu à chaque appel
+                pass
+        if watt is not None and float(watt) > 0:
+            return int(watt) if float(watt).is_integer() else float(watt)
+    designation = (valeurs.get('module') or {}).get('valeur')
+    trouve = WATT_RE.search(designation) if isinstance(designation, str) else None
+    return int(trouve.group(1)) if trouve else None
+
+
 def cible_de_la_conception(calepinage):
     """ACAL2012 — la cible de l'atelier : la taille de la conception COURANTE (option que
     le moteur retient), avec ou sans devis — un devis lié, même envoyé, n'est plus la
@@ -177,7 +212,7 @@ def cible_de_la_conception(calepinage):
     valeurs = (conception.get('valeurs') or {}).get(option) or {}
     panneaux = (valeurs.get('nb_panneaux') or {}).get('valeur')
     kwc = (valeurs.get('puissance_kwc') or {}).get('valeur')
-    watt = round(float(kwc) * 1000 / panneaux) if panneaux and kwc else None
+    watt = _watt_du_module_de_la_conception(calepinage, valeurs)
     # Lane E9 — la version et la raison (mots de l'utilisateur) de CETTE conception : l'atelier dit pourquoi
     # ses chiffres ont changé depuis son ouverture, jamais en silence (aucune lecture de plus : même conception).
     return {'panneaux': panneaux, 'kwc': kwc, 'panel_watt': watt, 'source': _source_de_la_taille(calepinage),
