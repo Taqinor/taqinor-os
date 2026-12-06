@@ -174,13 +174,77 @@ class AffectationTest(SimpleTestCase):
                                (len(raccordes) - 4) * unitaire, places=3)
         self.assertAlmostEqual(
             ratio['valeur'], (len(raccordes) - 4) * unitaire / ONDULEUR['ac_kw'], places=3)
-        # Le verdict « ratio_dc_ac » dit la MÊME valeur que le bloc : il se juge
-        # sur les raccordés, pas sur les posés.
+        # Lot 22 (reprise du ratio) — UN seul nombre pour le même onduleur : la VALEUR attendue
+        # (15 modules raccordés × 0,71 kWc ÷ 10 kW = 1,065), servie à l'identique par le bloc
+        # ``ratio_dc_ac``, par ``electrique.onduleurs[0]`` (rapport d'étude, note de calcul) et
+        # par le verdict, qui l'écrit avec ses deux décimales (« 1,06 pour … »).
+        from core.electrique.types import fr
+
+        attendu = round((len(raccordes) - 4) * unitaire / ONDULEUR['ac_kw'], 3)
+        self.assertEqual(attendu, 1.065)
+        self.assertEqual(ratio['valeur'], attendu)
+        onduleur = servi['electrique']['onduleurs'][0]
+        self.assertEqual(onduleur['ratio_dc_ac'], ratio['valeur'])
+        self.assertEqual(onduleur['puissance_dc_kwc'], ratio['puissance_dc_kwc'])
+        self.assertEqual(onduleur['nombre'], 1)  # un panneau décâblé ne retire aucun onduleur
+        verdict = next(v for v in servi['electrique']['verdicts']
+                       if v['code'] == 'ratio_dc_ac')
+        self.assertIn(': %s pour' % fr(ratio['valeur'], 2), verdict['detail'])
+        self.assertNotIn(': %s pour' % fr(avant['valeur'], 2), verdict['detail'])  # pas les posés
+        self.assertIs(verdict['conforme'], True)
+
+    def test_rien_de_raccorde_le_ratio_n_existe_pas_et_dit_pourquoi(self):
+        """Lot 22 (reprise du ratio) — TOUS les panneaux décâblés à la main : il n'y a pas
+        de ratio. Ni le total posé (rouge avant : 1,349 partout, verdict « conforme »), ni 0 :
+        ``null`` dans ``onduleurs[0]`` et le bloc ``ratio_dc_ac``, et le verdict dit pourquoi
+        avec ``conforme: null`` (« non vérifiable », jamais « conforme »)."""
+        from apps.calepinage.services.chaines import MOTIF_RATIO_SANS_RACCORDEMENT
+
+        pivot = _Calepinage(LAYOUT)
+        raccordes = [ligne['module'] for ligne in affectation(_conception())
+                     if ligne['chaine'] is not None]
+        pivot.resultat = {'entree_electrique': {
+            'affectation_manuelle': [{'module': cle} for cle in raccordes]}}
+
+        servi = resultat_calepinage(pivot, materiel=MATERIEL)
+
+        self.assertEqual(MOTIF_RATIO_SANS_RACCORDEMENT,
+                         'non calculé : aucun panneau raccordé à cet onduleur')
+        onduleur = servi['electrique']['onduleurs'][0]
+        self.assertIsNone(onduleur['ratio_dc_ac'])
+        self.assertIsNone(onduleur['puissance_dc_kwc'])
+        self.assertEqual(onduleur['nombre'], 1)  # l'onduleur posé reste posé
+        self.assertIsNone(servi['ratio_dc_ac']['valeur'])
+        self.assertIsNone(servi['ratio_dc_ac']['puissance_dc_kwc'])
+        self.assertIsNone(servi['ratio_dc_ac']['dans_bornes'])
+        self.assertIn('ratio DC/AC %s' % MOTIF_RATIO_SANS_RACCORDEMENT, servi['avertissements'])
+        verdict = next(v for v in servi['electrique']['verdicts']
+                       if v['code'] == 'ratio_dc_ac')
+        self.assertIsNone(verdict['conforme'])
+        self.assertEqual(verdict['detail'], MOTIF_RATIO_SANS_RACCORDEMENT)
+
+    def test_sans_affectation_manuelle_le_ratio_est_celui_des_posees_inchange(self):
+        """Lot 22 (reprise du ratio) — le cas ordinaire (tout câblé par l'automatique, rien
+        décâblé) est STRICTEMENT celui d'avant : 19 modules × 0,71 kWc ÷ 10 kW = 1,349 partout,
+        le verdict servi est mot pour mot celui des posés, aucun motif."""
+        from apps.calepinage.services.chaines import MOTIF_RATIO_SANS_RACCORDEMENT
+
+        servi = resultat_calepinage(_Calepinage(LAYOUT), materiel=MATERIEL)
+
+        self.assertEqual(servi['ratio_dc_ac']['valeur'], 1.349)
+        self.assertEqual(servi['ratio_dc_ac']['puissance_dc_kwc'], 13.49)
+        onduleur = servi['electrique']['onduleurs'][0]
+        self.assertEqual(onduleur['ratio_dc_ac'], 1.349)
+        self.assertEqual(onduleur['puissance_dc_kwc'], 13.49)
+        self.assertEqual(bloc_electrique(_conception())[0]['onduleurs'], [onduleur])
         verdict = next(v for v in servi['electrique']['verdicts']
                        if v['code'] == 'ratio_dc_ac')
         sur_les_posees = next(v for v in _verdicts_electriques(_conception())
                               if v['code'] == 'ratio_dc_ac')
-        self.assertNotEqual(verdict['detail'], sur_les_posees['detail'])
+        self.assertEqual(verdict['conforme'], sur_les_posees['conforme'])
+        self.assertIn(': 1,35 pour', verdict['detail'])
+        self.assertFalse(any(MOTIF_RATIO_SANS_RACCORDEMENT in texte
+                             for texte in servi['avertissements']))
 
     def test_aucune_chaine_ne_recoit_deux_pans(self):
         par_chaine = {}

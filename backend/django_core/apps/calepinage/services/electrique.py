@@ -992,6 +992,11 @@ def enregistrer_entree(calepinage, donnees, *, user=None):
         # ACAL284 (suite) — les MÊMES verdicts que ``resultat_calepinage``
         # sert sous ``electrique.verdicts[]`` : l'écran dérogé par ces codes
         # (calculés seulement si un code n'est pas un code du noyau).
+        # Lot 22 (reprise du ratio) — le ratio dérogé est celui que ``resultat_calepinage`` sert :
+        # jugé sur le câblage EFFECTIF de l'entrée (mêmes panneaux raccordés, même nombre).
+        from .tensions_chaines import conception_cablee, imposee_et_refus
+        cablee = conception_cablee(
+            conception, imposee_et_refus(_donnees.get('affectation_manuelle'))[0])
         traces = _traces_de_derogation(
             conception, saisies, user=user,
             verdicts_publies=lambda: _verdicts_electriques(
@@ -1002,7 +1007,8 @@ def enregistrer_entree(calepinage, donnees, *, user=None):
                 bornes_ratio=_bornes_ratio(
                     exigence_marche=_donnees.get('exigence_marche'),
                     parametres_societe=_parametres_electriques(calepinage),
-                    reglages=_reglages_electrique_societe(calepinage))))
+                    reglages=_reglages_electrique_societe(calepinage)),
+                conception_ratio=cablee))
 
     avant_saisie = dict(entree_stockee(calepinage))
 
@@ -1735,7 +1741,7 @@ def resultat_calepinage(calepinage, *, entree=None, layout=None,
                                   sku_onduleur)
     electrique, avertissements = bloc_electrique(conception,
                                                  verdicts=verdicts,
-                                                 imposee=imposee)
+                                                 imposee=imposee, cablee=cablee)
     # CALX16 — la chaîne la plus faible en ombrage, LUE sur le document et
     # posée à côté de l'affectation qu'elle désigne. Clé OMISE (et motif
     # publié) quand le document ne porte aucun accès solaire.
@@ -1781,7 +1787,7 @@ def resultat_calepinage(calepinage, *, entree=None, layout=None,
         porteur_simulation if porteur_simulation is not None else calepinage,
         empreinte, defauts=_defauts_simulation(pose), reglages=reglages)
     ratio, messages_ratio = _bloc_ratio_dc_ac(
-        cablee, **bornes_ratio,
+        conception, cablee=cablee, **bornes_ratio,
         # ACAL141 — l'écrêtage de l'étape « ecretage » de la cascade FRAÎCHE
         # (``None`` périmée ou jamais simulée : motif inchangé).
         ecretage_pct=_ecretage_de_la_cascade(blocs.get('cascade')))
@@ -3635,7 +3641,8 @@ def _verdicts_electriques(conception, optimiseur_specs=None,
     Isc publié dépassé) ; ce qui dégrade la production alerte (écrêtage sur
     l'Imp, MPPT hors plage en été, ratio DC/AC).
     """
-    from .chaines import MOTIF_MICRO_SEUL, evaluer_onduleurs
+    from .chaines import (
+        MOTIF_MICRO_SEUL, MOTIF_RATIO_SANS_RACCORDEMENT, aucun_panneau_raccorde, evaluer_onduleurs_raccordes)
 
     if getattr(conception, 'micro_seul', False):
         # ACAL162 — aucun verdict de CHAÎNE n'est prononcé : chacun des cinq
@@ -3735,11 +3742,13 @@ def _verdicts_electriques(conception, optimiseur_specs=None,
     # ACAL1538 — jugé par ``juger_ratio`` (le même verdict que le bloc
     # ``ratio_dc_ac``) ; ``bornes_ratio`` : les bornes déjà lues (marché,
     # société), sinon celles des seuls ``reglages``.
-    cablee = conception_ratio if conception_ratio is not None else conception
-    evaluation = evaluer_onduleurs(cablee, reglages=reglages)
+    # Lot 22 (reprise du ratio) — la source UNIQUE (``evaluer_onduleurs_raccordes``), celle de
+    # ``electrique.onduleurs[]`` et du bloc ``ratio_dc_ac`` ; rien de raccordé : pas de ratio, le
+    # motif en clair et ``conforme: null`` (jamais « conforme » sur un ratio absent).
+    evaluation = evaluer_onduleurs_raccordes(conception, conception_ratio, reglages=reglages)
     ratio = evaluation.ratio_dc_ac if evaluation is not None else None
     valeur = None if ratio is None else ratio.valeur
-    bornes = bornes_du_verdict(bornes_ratio or _bornes_ratio(reglages=reglages), evaluation, cablee)
+    bornes = bornes_du_verdict(bornes_ratio or _bornes_ratio(reglages=reglages), evaluation, conception)
     conforme = juger_ratio(valeur, bornes, reglages)
     verdicts.append({
         'code': 'ratio_dc_ac',
@@ -3747,8 +3756,10 @@ def _verdicts_electriques(conception, optimiseur_specs=None,
         'conforme': conforme,
         'bloquant': False,
         'source': 'fiche',
-        'detail': '' if valeur is None else detail_ratio(ratio.texte, conforme, bornes, valeur=valeur,
-                                                         reglages=reglages, conception=conception),
+        'detail': (MOTIF_RATIO_SANS_RACCORDEMENT if aucun_panneau_raccorde(conception, conception_ratio)
+                   else '' if valeur is None
+                   else detail_ratio(ratio.texte, conforme, bornes, valeur=valeur,
+                                     reglages=reglages, conception=conception)),
         **_bloc_temperature(conception.temperatures),
     })
     # CAL129 — les contrôles d'ENTRÉE de l'optimiseur viennent APRÈS les cinq
@@ -3831,8 +3842,13 @@ def ecretage_depuis_serie(serie_dc_kw, puissance_ac_kw):
 
 def _bloc_ratio_dc_ac(conception, *, exigence_marche=None,
                       parametres_societe=None, ecretage_pct=None,
-                      reglages=None):
+                      reglages=None, cablee=None):
     """CAL127 — le ratio, SA borne, la SOURCE de sa borne, et l'écrêtage.
+
+    Lot 22 (reprise du ratio) — ``cablee`` : la conception sur le câblage EFFECTIF ; le ratio est
+    celui des panneaux RACCORDÉS (``chaines.evaluer_onduleurs_raccordes``, la source du verdict et
+    de ``electrique.onduleurs[]``). Aucun panneau raccordé : ``valeur`` et ``puissance_dc_kwc``
+    ``null`` et l'avertissement le dit (« ratio DC/AC non calculé : aucun panneau raccordé… »).
 
     Rend ``(bloc, avertissements)``. Hors bornes, l'avertissement CITE la
     borne ET sa source : « ratio DC/AC 1,52 au-dessus de la borne 1,35
@@ -3844,9 +3860,9 @@ def _bloc_ratio_dc_ac(conception, *, exigence_marche=None,
     """
     from core.electrique.types import fr
 
-    from .chaines import evaluer_onduleurs
+    from .chaines import MOTIF_RATIO_SANS_RACCORDEMENT, aucun_panneau_raccorde, evaluer_onduleurs_raccordes
 
-    evaluation = evaluer_onduleurs(conception)
+    evaluation = evaluer_onduleurs_raccordes(conception, cablee)
     bornes = bornes_du_verdict(_bornes_ratio(
         exigence_marche=exigence_marche, parametres_societe=parametres_societe,
         reglages=reglages), evaluation, conception)  # ACAL1954
@@ -3859,6 +3875,8 @@ def _bloc_ratio_dc_ac(conception, *, exigence_marche=None,
         valeur = ratio.valeur if ratio is not None else None
 
     avertissements = []
+    if aucun_panneau_raccorde(conception, cablee):
+        avertissements.append('ratio DC/AC %s' % MOTIF_RATIO_SANS_RACCORDEMENT)
     # ACAL1538 / ACAL1954 — le verdict UNIQUE (aussi celui de ``_verdicts_electriques``).
     dans_bornes = juger_ratio(valeur, bornes, reglages)
     if dans_bornes is False:

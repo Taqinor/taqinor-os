@@ -480,11 +480,12 @@ FEUILLE_VERIFICATION = 'Vérification'
 NON_PUBLIEE = 'non publiée'
 
 
-def _lignes_verification(conception, evaluation):
+def _lignes_verification(conception, evaluation, motif_ratio=''):
     """Les lignes ``Grandeur | Formule (texte) | Valeurs de la fiche |
     Résultat`` : formules en TEXTE, valeurs lues de la ``Conception`` (la même
     que le verdict) ; une valeur de fiche absente ⇒ « non publiée », la ligne
-    n'est pas calculée."""
+    n'est pas calculée. ``motif_ratio`` : pourquoi le ratio n'existe pas quand
+    aucun panneau n'est raccordé (lot 22), écrit à la place des valeurs."""
     from core.electrique.types import fr
 
     def g(valeur):  # la valeur EXACTE de la fiche, virgule décimale
@@ -520,11 +521,13 @@ def _lignes_verification(conception, evaluation):
                            g(froid)),
                        '%s V' % fr(chaine.voc_froid_v, 1)])
     ratio = getattr(getattr(evaluation, 'ratio_dc_ac', None), 'valeur', None)
+    # Lot 22 (reprise du ratio) — rien de raccordé : le motif, jamais « AC non renseignée ».
     lignes.append(['Ratio DC/AC', 'Ratio DC/AC = puissance DC ÷ puissance AC',
                    ('DC = %s kWc ; AC = %d × %s kW' % (
                        fr(evaluation.puissance_dc_kwc, 2), evaluation.nombre,
                        fr(evaluation.ac_kw_unitaire, 2)))
-                   if ratio is not None else 'Puissance AC non renseignée',
+                   if ratio is not None
+                   else motif_ratio or 'Puissance AC non renseignée',
                    fr(ratio, 2) if ratio is not None else NON_PUBLIEE])
     return lignes
 
@@ -532,18 +535,25 @@ def _lignes_verification(conception, evaluation):
 def _table_verification(calepinage):
     """``(titre, entetes, lignes)`` de la feuille « Vérification », PRIX
     VÉRIFIÉS, ou ``None`` quand le calepinage n'est pas chaîné."""
-    from .chaines import evaluer_onduleurs
+    from .chaines import MOTIF_RATIO_SANS_RACCORDEMENT, aucun_panneau_raccorde, evaluer_onduleurs_raccordes
     from .electrique import TemperaturesInvalides, conception_du_calepinage
+    from .tensions_chaines import conception_cablee, imposee_et_refus
 
     try:
-        conception = conception_du_calepinage(calepinage)[0]
+        conception, _materiel, donnees, _document = conception_du_calepinage(calepinage)
     except TemperaturesInvalides:
         return None
-    evaluation = evaluer_onduleurs(conception)
+    # Lot 22 (reprise du ratio) — le ratio de la feuille est celui des panneaux RACCORDÉS, la même
+    # source que le verdict et ``electrique.onduleurs[]`` (câblage effectif de l'entrée enregistrée).
+    cablee = conception_cablee(conception, imposee_et_refus((donnees or {}).get('affectation_manuelle'))[0])
+    evaluation = evaluer_onduleurs_raccordes(conception, cablee)
     if not conception.chaines or evaluation is None:
         return None
     entetes = ['Grandeur', 'Formule (texte)', 'Valeurs de la fiche', 'Résultat']
-    lignes = _lignes_verification(conception, evaluation)
+    lignes = _lignes_verification(
+        conception, evaluation,
+        motif_ratio=(MOTIF_RATIO_SANS_RACCORDEMENT.capitalize()
+                     if aucun_panneau_raccorde(conception, cablee) else ''))
     verifier_absence_de_prix(entetes, lignes)
     return FEUILLE_VERIFICATION, entetes, lignes
 

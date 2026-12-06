@@ -58,15 +58,22 @@ def _alerte_du_ratio(calepinage, conception, donnees, calcul, valeur, reglages):
 
 
 def _configuration(calepinage, produit, specs, role, reglages):
-    from .chaines import evaluer_onduleurs
+    from .chaines import evaluer_onduleurs_raccordes
     from .electrique import conception_du_calepinage, evaluation_electrique
+    from .tensions_chaines import conception_cablee, imposee_et_refus
     from .valeurs import nombre
 
     entree = {'onduleur_produit': produit.pk}
     evaluation = evaluation_electrique(calepinage, entree=entree)
     conception, _materiel, donnees, _document = conception_du_calepinage(calepinage, entree=entree)
+    # Lot 22 (reprise du ratio) — puissance DC et ratio des panneaux RACCORDÉS (le câblage effectif
+    # que ``evaluation_electrique`` juge pour la même carte), la source du verdict ``ratio_dc_ac`` ;
+    # rien de raccordé : ``null`` (« non calculable » à l'écran), jamais le total posé.
     calcul = (None if conception.fiche_incomplete
-              else evaluer_onduleurs(conception, reglages=reglages))
+              else evaluer_onduleurs_raccordes(
+                  conception,
+                  conception_cablee(conception, imposee_et_refus((donnees or {}).get('affectation_manuelle'))[0]),
+                  reglages=reglages))
     nb = calcul.nombre if calcul is not None and calcul.nombre else None
     ratio = getattr(calcul, 'ratio_dc_ac', None) if nb else None
     n_mppt = nombre((specs or {}).get('n_mppt'))
@@ -87,7 +94,7 @@ def _configuration(calepinage, produit, specs, role, reglages):
         'puissance_ac_totale_kw': (round(calcul.puissance_ac_kw, 2)
                                    if nb and calcul.ac_kw_unitaire else None),
         'puissance_dc_kwc': (round(calcul.puissance_dc_kwc, 2)
-                             if nb else None),
+                             if nb and calcul.puissance_dc_kwc else None),
         'ratio_dc_ac': (round(ratio.valeur, 2)
                         if ratio is not None and ratio.valeur is not None
                         else None),
