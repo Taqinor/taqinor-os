@@ -756,31 +756,61 @@ function VisiteWizard() {
       {verifier && (
         <section aria-labelledby="visite-verifier-titre" data-testid="visite-verifier" className="space-y-3">
           <h2 id="visite-verifier-titre" className="text-lg font-semibold">Vérifier avant de terminer</h2>
+          {/* T11 (K8, GOV.UK) — UNE seule liste des manquants SERVEUR, en tête,
+              chaque ligne avec son « Modifier » qui mène à l'élément. */}
+          {manquants.length > 0 && (
+            <div className="rounded-lg border-2 border-warning p-3" data-testid="verifier-manquants">
+              <p className="flex items-center gap-1 text-sm font-semibold">
+                <AlertTriangle size={14} strokeWidth={1.75} aria-hidden="true" />
+                Il manque encore {manquants.length} élément{manquants.length > 1 ? 's' : ''}
+              </p>
+              <ul className="mt-1 divide-y divide-border">
+                {manquants.map((m, i) => (
+                  <li key={`${m.type}-${m.categorie}-${m.code ?? i}`} className="flex items-center justify-between gap-3">
+                    <span className="min-w-0 text-sm">{m.libelle}</span>
+                    <Button
+                      type="button" variant="link" className="min-h-12 shrink-0 text-foreground underline"
+                      aria-label={`Modifier — ${m.libelle}`}
+                      onClick={() => { setVerifier(false); aller(m) }}
+                    >
+                      Modifier
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           <dl className="divide-y divide-border rounded-lg border border-border">
             {categories.map((c) => {
               const siens = manquants.filter((m) => m.categorie === c.categorie)
+              // Une mesure déjà listée en tête n'est pas relue « — » une seconde fois.
+              const valeurs = lignesValeurs(c, visite).filter(
+                (l) => !siens.some((m) => m.type === 'mesure' && m.code === l.cle))
               return (
                 <div key={c.categorie} className="flex items-start justify-between gap-3 p-3" data-testid={`verifier-${c.categorie}`}>
                   <div className="min-w-0">
                     <dt className="text-sm font-medium">{c.libelle}</dt>
                     <dd className="mt-0.5 text-sm">
-                      <ul className="mb-1 space-y-0.5 text-muted-foreground">
-                        {lignesValeurs(c, visite).map((l) => <li key={l.cle}>{l.texte}</li>)}
-                      </ul>
                       {siens.length === 0 ? (
                         <span className="inline-flex items-center gap-1">
                           <CheckCircle2 size={14} strokeWidth={1.75} aria-hidden="true" />Complet
                         </span>
                       ) : (
-                        <>
-                          <span className="inline-flex items-center gap-1 font-medium">
-                            <AlertTriangle size={14} strokeWidth={1.75} aria-hidden="true" />
-                            {siens.length} manquant(s)
-                          </span>
-                          <ul className="mt-1 list-disc pl-5 text-muted-foreground">
-                            {siens.map((m, i) => <li key={`${m.type}-${m.code ?? i}`}>{m.libelle}</li>)}
+                        <span className="inline-flex items-center gap-1 font-medium">
+                          <AlertTriangle size={14} strokeWidth={1.75} aria-hidden="true" />
+                          {siens.length} manquant(s)
+                        </span>
+                      )}
+                      {/* T11 — valeurs repliées : la page se lit d'un coup d'œil. */}
+                      {valeurs.length > 0 && (
+                        <details className="mt-1">
+                          <summary className="flex min-h-12 cursor-pointer items-center underline underline-offset-2">
+                            Voir {valeurs.length > 1 ? `les ${valeurs.length} valeurs` : 'la valeur'}
+                          </summary>
+                          <ul className="space-y-0.5 text-muted-foreground">
+                            {valeurs.map((l) => <li key={l.cle}>{l.texte}</li>)}
                           </ul>
-                        </>
+                        </details>
                       )}
                     </dd>
                   </div>

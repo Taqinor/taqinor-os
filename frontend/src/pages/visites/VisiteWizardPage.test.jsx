@@ -1090,7 +1090,10 @@ describe('VisiteWizardPage — AVIS22 (visite guidée)', () => {
     const page = await screen.findByTestId('visite-verifier')
     expect(within(page).getByRole('heading', { name: 'Vérifier avant de terminer' })).toBeInTheDocument()
     expect(screen.getByTestId('verifier-tableau')).toHaveTextContent('1 manquant(s)')
-    expect(screen.getByTestId('verifier-tableau')).toHaveTextContent('Tableau ouvert (disjoncteurs visibles)')
+    // T11 (K8) — les manquants ne sont listés QU'UNE fois, en tête, chacun avec son « Modifier ».
+    expect(screen.getByTestId('verifier-manquants')).toHaveTextContent('Tableau ouvert (disjoncteurs visibles)')
+    expect(screen.getByTestId('verifier-tableau')).not.toHaveTextContent('Tableau ouvert (disjoncteurs visibles)')
+    expect(within(screen.getByTestId('verifier-manquants')).getByRole('button', { name: 'Modifier — Tableau ouvert (disjoncteurs visibles)' })).toBeInTheDocument()
     expect(screen.getByTestId('verifier-cheminement')).toHaveTextContent('Complet')
     // Terminer présent mais désactivé tant que le serveur ne dit pas « complet ».
     expect(screen.getByRole('button', { name: /^terminer la visite$/i })).toBeDisabled()
