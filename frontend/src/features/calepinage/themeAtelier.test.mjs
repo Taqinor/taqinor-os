@@ -465,7 +465,7 @@ test('ACAL1982 : téléphone court (hauteur ≤ 700 px), la légende se resserre
   const court = blocMedia(feuille('calepinage/56-coque-responsive.css'), '@media (max-width: 639px) and (max-height: 700px)')
   const legende = court.find((r) => /cal-pan-legende$/.test(r.sel))
   assert.ok(legende, 'règle de la légende au téléphone court')
-  assert.match(legende.sel, /data-expert='0'/, 'Guidé seulement : Expert garde sa légende')
+  assert.ok(legende.sel.includes("data-expert='0'"), 'Guidé seulement : Expert garde sa légende')
   const d = declarations(legende.corps)
   assert.ok(px(d.gap) <= 2, 'gap resserré')
   assert.equal(d['min-height'], '0')
