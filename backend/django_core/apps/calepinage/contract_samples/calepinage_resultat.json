@@ -225,7 +225,7 @@
         "ecart": 0.36,
         "methode": "Chaîne qui porte le module le plus mal exposé du toit, désignée par COMPARAISON des accès solaires du document (aucun seuil) — c'est un signal de CÂBLAGE : aucun kWh n'en est dérivé.",
         "reference": "PV*SOL — ombrage module par module publié comme un signal de configuration (https://help.valentin-software.com/pvsol/en/pages/pv-modules/shading/)",
-        "raison": "Cette chaîne contient le module le plus ombré du toit : son accès solaire est de 62.0 % contre 98.0 % pour le module le mieux exposé. Le courant d’une chaîne est celui de son module le plus faible."
+        "raison": "Cette chaîne contient le module le plus ombré du toit : son accès solaire est de 62,0 % contre 98,0 % pour le module le mieux exposé. Le courant d’une chaîne est celui de son module le plus faible."
       },
       "affectation_obsolete": []
     },
@@ -1874,7 +1874,7 @@
         "ecart": 0.36,
         "methode": "Chaîne qui porte le module le plus mal exposé du toit, désignée par COMPARAISON des accès solaires du document (aucun seuil) — c'est un signal de CÂBLAGE : aucun kWh n'en est dérivé.",
         "reference": "PV*SOL — ombrage module par module publié comme un signal de configuration (https://help.valentin-software.com/pvsol/en/pages/pv-modules/shading/)",
-        "raison": "Cette chaîne contient le module le plus ombré du toit : son accès solaire est de 62.0 % contre 98.0 % pour le module le mieux exposé. Le courant d’une chaîne est celui de son module le plus faible."
+        "raison": "Cette chaîne contient le module le plus ombré du toit : son accès solaire est de 62,0 % contre 98,0 % pour le module le mieux exposé. Le courant d’une chaîne est celui de son module le plus faible."
       },
       "affectation_obsolete": []
     },
