@@ -479,6 +479,20 @@ describe('Étape Résultats — résultat complet à la maquette v2 (ACAL1832)',
     expect(mois2).not.toHaveTextContent('Journée type') // aucune série horaire servie : pas de bascule
   })
 
+  it('R77 (O2) : max mensuel 734 kWh ⇒ l’axe monte au repère rond suivant (750), pas à 1 500 ; chaque repère est un pas rond', async () => {
+    const d = COMPLET_MAQUETTE()
+    d.production.mensuel = d.production.mensuel.map((m, i) => ({ ...m, p50_kwh: i === 6 ? 734 : 400 + i * 10 }))
+    d.autoconsommation.par_mois = d.autoconsommation.par_mois.map((m) => ({ ...m, consommation_kwh: 500 }))
+    servir(d)
+    rendre()
+    const mois = await screen.findByTestId('cal-resultats-mois')
+    const reperes = [...mois.querySelectorAll('.cal-res-axe span')].map((s) => Number(s.textContent.replace(/\s/g, '')))
+    expect(reperes).toEqual([0, 250, 500, 750])
+    // Le plus grand mois remplit presque tout l'axe (734 / 750), pas la moitié.
+    const barres = [...mois.querySelectorAll('.cal-res-barre')].map((b) => Number.parseFloat(b.style.height))
+    expect(Math.max(...barres)).toBeGreaterThan(95)
+  })
+
   it('« Du soleil au réseau » : chaque piste porte le restant puis CETTE perte (les pourcentages servis)', async () => {
     servir(COMPLET_MAQUETTE())
     rendre()
