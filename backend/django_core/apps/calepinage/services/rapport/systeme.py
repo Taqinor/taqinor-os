@@ -307,8 +307,9 @@ def annexes_pdf(calepinage):
     ``batterie``/``optimiseur``) : ``{famille, designation, pdf_key,
     pdf_filename, motif}``. ``pdf_key`` vaut ``None`` quand le produit n'a
     aucun PDF déposé au catalogue — la ligne reste, ``motif`` porte
-    ``MENTION_PDF_ABSENT``, rien n'est fabriqué. Sans devis lié, la liste est
-    vide (aucune famille retenue).
+    ``MENTION_PDF_ABSENT``, rien n'est fabriqué. Sans devis lié ni module posé,
+    la liste est vide (aucune famille retenue). Lot 22 : chaque AUTRE modèle de
+    module posé sur un pan ajoute sa propre entrée ``panneau`` (fiche ou mention).
     """
     from apps.stock.selectors import get_produit_scoped
 
@@ -323,18 +324,46 @@ def annexes_pdf(calepinage):
             continue
         produit = (get_produit_scoped(company, bloc['produit'])
                    if company is not None else None)
-        fiche = getattr(produit, 'fiche_technique', None) \
-            if produit is not None else None
-        pdf_key = (getattr(fiche, 'pdf_key', '') or '') if fiche else ''
-        annexes.append({
-            'famille': famille,
-            'designation': bloc.get('designation') or '',
-            'pdf_key': pdf_key or None,
-            'pdf_filename': (getattr(fiche, 'pdf_filename', '') or '')
-            if fiche else '',
-            'motif': '' if pdf_key else MENTION_PDF_ABSENT,
-        })
+        annexes.append(_entree_annexe(famille, bloc.get('designation') or '',
+                                      produit))
+    # Lot 22 — le devis ne nomme qu'UN module (la première ligne de la
+    # famille) ; un calepinage qui en pose un AUTRE sur un pan doit en livrer
+    # la fiche aussi : ``modules[].produitId`` est la vérité de ce qui est posé.
+    deja = str((equipements.get('panneau') or {}).get('produit') or '')
+    for produit_id in _modeles_de_module_poses(calepinage, deja):
+        produit = (get_produit_scoped(company, produit_id)
+                   if company is not None else None)
+        if produit is None:
+            continue  # introuvable : rien n'est inventé (même règle qu'ACAL264)
+        annexes.append(_entree_annexe(
+            'panneau', getattr(produit, 'nom', '') or '', produit))
     return annexes
+
+
+def _entree_annexe(famille, designation, produit):
+    """Une entrée d'``annexes_pdf`` : la fiche du produit, ou sa mention."""
+    fiche = getattr(produit, 'fiche_technique', None) \
+        if produit is not None else None
+    pdf_key = (getattr(fiche, 'pdf_key', '') or '') if fiche else ''
+    return {
+        'famille': famille,
+        'designation': designation,
+        'pdf_key': pdf_key or None,
+        'pdf_filename': (getattr(fiche, 'pdf_filename', '') or '')
+        if fiche else '',
+        'motif': '' if pdf_key else MENTION_PDF_ABSENT,
+    }
+
+
+def _modeles_de_module_poses(calepinage, produit_du_devis):
+    """Les ``produit_id`` de module posés sur les pans, autres que celui du
+    devis (``produit_du_devis``, ``''`` s'il n'y en a pas) — la MÊME lecture
+    que le calcul (``modules_pans.produits_des_pans``), jamais une seconde."""
+    from ..modules_pans import produits_des_pans
+
+    materiel = {'produits': {'module': produit_du_devis or None}}
+    return produits_des_pans(getattr(calepinage, 'roof_layout', None),
+                             materiel)
 
 
 def _page_separatrice(titre):
