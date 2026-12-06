@@ -7420,6 +7420,39 @@ decisions:
     date: "2026-12-06"
     source: "fondateur, 06/12/2026, mot pour mot : « releve le plafond et avance » (réponse à l'annonce de la lane d'allègement, arrêtée) ; mesure du lot 22 sur vite build, tête ecc7794e5 : 202,33 Ko (panneauxAtelier 173,10 + SchemaUnifilairePanel 10,96 + Bibliotheque 7,20 + CalepinageList 6,16 + CalepinageNouveau 4,51 + BadgePerime 0,39) ; MODULE_BUDGET_KB passe de 202 à 203, le cliquet ne remonte plus ensuite ; le palier 203 est le choix de l'orchestrateur (le fondateur n'a pas donné de nombre)"
     taches: [ACAL1352]
+  - id: D-ACAL-241
+    question: "Étape Toit, champs « Dimensions » : depuis ACAL1827 (toit entier en haut, pan en ligne secondaire), on ne peut plus changer la cote d'un pan en mode guidé quand le toit a plusieurs pans. Que fait la ligne du pan ?"
+    options:
+      - cle: ligne_du_pan_modifiable
+        texte: "Ligne du pan MODIFIABLE : les champs du haut montrent le toit entier ; la ligne secondaire « Pan sélectionné » porte deux champs où l'on corrige la longueur et la largeur de ce pan, comme avant"
+      - cle: lecture_seule
+        texte: "Ligne du pan en lecture seule ; la correction d'un pan se fait en mode Avancé"
+    reponse: ligne_du_pan_modifiable
+    date: "2026-12-06"
+    source: "fondateur, question interactive du 06/12/2026, quatrième séance (option recommandée) ; docs/audits/l5-calepinage/lot22/reponses-fondateur-0612-d.md n° 2 ; critique-plis-0612.md D1 et D2 ; construit par la lane lot22/corrections-critique (9c96c790d, e23405cbb)"
+    taches: [ACAL1827]
+  - id: D-ACAL-242
+    question: "La règle « le bon message, pas de nom technique » (D-ACAL-228) touche des phrases figées dans des fichiers de référence (goldens, contract_samples). Une lane peut-elle les mettre à jour quand SEUL un texte change ?"
+    options:
+      - cle: oui_texte_seul_chiffres_verifies
+        texte: "Oui : un fichier de référence n'est mis à jour que si un vérificateur confirme qu'AUCUN chiffre n'y bouge, uniquement des mots ; la liste des phrases changées (avant → après) est remise au fondateur"
+      - cle: attendre_le_fondateur
+        texte: "Non : chaque fichier de référence attend la relecture du fondateur"
+    reponse: oui_texte_seul_chiffres_verifies
+    date: "2026-12-06"
+    source: "fondateur, question interactive du 06/12/2026, quatrième séance (option recommandée) ; docs/audits/l5-calepinage/lot22/reponses-fondateur-0612-d.md n° 3 ; appliqué par la lane lot22/refus-references, liste dans docs/audits/l5-calepinage/lot22/references-textes-changes.md ; ne lève PAS la règle générale : un chiffre de référence ne bouge jamais sans décision"
+    taches: [ACAL2062]
+  - id: D-ACAL-243
+    question: "Coupure n° 11 (inclinaison 30° → 20°), retrait de la marque du lot 10, montée au niveau 15 des anciens devis : si la liste à blanc sort VIDE (aucun devis envoyé ne change), peut-on appliquer sans attendre le fondateur ?"
+    options:
+      - cle: appliquer_si_liste_vide
+        texte: "Oui si la liste est vide. Liste non vide : rien n'est touché, la liste est montrée au fondateur, sans montant ni nom de client"
+      - cle: toujours_montrer
+        texte: "Toujours montrer la liste d'abord, même vide"
+    reponse: appliquer_si_liste_vide
+    date: "2026-12-06"
+    source: "fondateur, question interactive du 06/12/2026, quatrième séance (option recommandée) ; docs/audits/l5-calepinage/lot22/reponses-fondateur-0612-d.md n° 4"
+    taches: [ACAL2059, ACAL2061, ACAL2065]
   - id: D-APOD-1
     question: "Le passe-outre du Directeur reconnaît le Directeur au droit « Voir le journal », que tout Administrateur peut octroyer à n'importe quel rôle : qui est Directeur ?"
     options:
