@@ -1,0 +1,15 @@
+# Lot 23 — vue client : production et part de la consommation (rejeu R89, 06/12/2026)
+
+1. Vue client, production : `client/vueClient.helpers.js:143` lit `chiffrage.production_annuelle_kwh` du design-context (la CONCEPTION rangée du lead, `backend/.../ventes/domain/chiffrage_conception.py:70-72`), libellé `'kWh par an · estimation'` (`vueClient.helpers.js:160`) et pilule fixe « Estimation » (`client/partiesClient.jsx:171`) ; le résultat `GET resultat/` est lu (`vueClient.helpers.js:206`) mais seuls `pose` et `autoconsommation.taux_source` en sont consultés : `simule`, `simulation_perimee` et `production.total.p50_kwh` sont ignorés.
+2. Vue client, part : `vueClient.helpers.js:166-168` affiche `chiffrage.couverture_pct` (part de la conception, servie dès qu'une facture est connue : `chiffrage_conception.py:73-77`) et ne la tait que pour `taux_source === 'autre_installation'`.
+3. Atelier, étape Résultats : `atelier/coque/etapes/EtapeResultats.jsx:532-536` (`complet` = simulé, non périmé, non incomplet, P50 servi) ; le héros affiche `production.total.p50_kwh` sous « Production la première année » (`production/TuilesResultat.jsx:65-77`) ; « Simulation à jour » vient du même résultat (`atelier/coque/CoqueAtelier.jsx:156`).
+4. Atelier, part : `TuilesResultat.jsx:88-103` lit `autoconsommation.taux_couverture` du résultat ; non servi ⇒ « — » + `motif_absence`, ici `MOTIF_SANS_COURBE` (`backend/.../calepinage/services/autoconsommation.py:47-51`, publié par `services/etapes/autoconsommation.py:366-369` quand la simulation n'a aucune courbe horaire de consommation).
+5. L'étape Panneaux tait aussi la part de la conception dans ce cas : `EtapePanneaux.jsx:44` (`partNonCalculee`) et `:134` (`partDeLaConception`). La vue client n'a pas cette garde.
+6. Divergence de production : dès qu'une simulation à jour existe, l'atelier montre le P50 de la pose (le chiffre le plus réaliste, D-ACAL-86, `EtapeResultats.jsx:547-552`) et la vue client la production de la conception (autre moteur : estimation ventes) ; les deux diffèrent dès que la conception n'est pas la simulation de la pose.
+7. Divergence de part : simulation à jour sans courbe horaire ⇒ `taux_couverture` null servi ; la vue client montre quand même la part de la conception (77 % du rejeu).
+8. Ni repli forfaitaire côté vue, ni lecture d'une estimation périmée : la vue lit un AUTRE bloc servi que l'atelier. Le serveur sert les deux blocs correctement ; le défaut est le choix de la vue. Le chiffre de l'atelier est le bon (D-ACAL-86, règle « tout chiffre client est réel ou omis »).
+9. Correction : une seule lecture partagée (`production/chiffresServis.js`) de « simulation à jour et complète » et de « part dite », utilisée par l'étape Résultats, l'étape Panneaux et la vue client.
+
+## Jumeaux (tâche 5)
+- `client/partiesClient.jsx:127-135,171` — pilule « Estimation » et mention « Estimation pour une année moyenne » : corrigés avec la tâche 2 (le mot vient de la tuile).
+- `client/HabillageClient.jsx:171-172` — présentation 3D : lit `donnees.tuiles` (même `tuilesClient`), corrigé par la même source.
