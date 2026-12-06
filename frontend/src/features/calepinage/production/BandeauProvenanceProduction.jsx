@@ -9,7 +9,8 @@ import { PARAM_ONGLET } from '../atelier/onglets'
 import { ecouterResultat } from '../atelier/simulationFraiche'
 import { estProfilDepart, MENTION_PUBLIEE } from '../reglages/profilDepart'
 import {
-  estIncomplet, ligneDuRegistre, nomDeComposante, nomDuReglage, SIMULATION_A_REFAIRE, simulationARefaire, valeurDuReglage,
+  estIncomplet, ligneDuRegistre, nomDeComposante, nomDuReglage, periodeMeteo, phraseSimulationARefaire, simulationARefaire,
+  valeurDuReglage,
 } from './BandeauProvenanceProduction.helpers'
 import { libelleSource } from './DiagrammePertes.helpers'
 import Pourquoi from '../commun/Pourquoi'
@@ -86,11 +87,16 @@ export default function BandeauProvenanceProduction({ calepinageId, chiffrage = 
         : simulationARefaire(data) ? "Estimation rapide de l'atelier" : MENTION_ATELIER}</span>
       {!aSimulation && simulationARefaire(data) && (
         <span className="block" data-testid="cal-simulation-a-refaire">
-          {`${SIMULATION_A_REFAIRE} `}
+          {`${phraseSimulationARefaire(data)} `}
           <Link to={`/calepinage/${calepinageId}?${PARAM_ONGLET}=production`} className="text-primary-text underline">
             relancer la simulation
           </Link>
         </span>
+      )}
+      {/* Reprise lot 22 — recalculé et toujours partiel : la phrase servie, sans lien de relance (même fichier, même
+          résultat) ; le geste (fichier de douze mois ou source par défaut) est dans la phrase. */}
+      {!aSimulation && !simulationARefaire(data) && periodeMeteo(data) && (
+        <span className="block" data-testid="cal-periode-meteo">{periodeMeteo(data).message}</span>
       )}
       {aSimulation && (
         <span data-testid="calx65-simulation">

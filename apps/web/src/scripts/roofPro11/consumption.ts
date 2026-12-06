@@ -358,6 +358,7 @@ export function createConsumption(ctx: Ctx, dom: ConsumptionDom, deps: Consumpti
     if (inConsSizing) return;
     // Cible IMPOSÉE par un tiers (devis vendu / verrou manuel) et jamais par nous : on ne la
     // touche pas — c'est elle qui pilote le calepinage, jamais la facture ni les appareils.
+    const poseGardee = poseGardeeIci(); // reprise lot 22 — la garde du pan ACTIF, jamais celle d'un autre pan
     if (!ctx.neededAuto && !consOwnsLock && !poseGardee) return;
     // W83 — RÉVERSIBLE (correctif du cliquet à sens unique, tunnel public SANS devis).
     // L'ancienne garde `if (!ctx.neededAuto) return` rendait le besoin IRRÉVERSIBLE : le
@@ -418,14 +419,17 @@ export function createConsumption(ctx: Ctx, dom: ConsumptionDom, deps: Consumpti
   let moisSaisis = 0;
   let proposePose: number | null = null;
   let proposePoseEl: HTMLElement | null = null;
-  /** Les factures saisies proposent sans retailler : posé par `garderLaPose()`, lu par `applyConsumptionToSizing`. */
-  let poseGardee = false;
+  /** Les factures saisies proposent sans retailler : posé par `garderLaPose()`, lu par `applyConsumptionToSizing`.
+   *  Reprise lot 22 — PAR PAN, jamais pour la séance : les pans dont la pose a été gardée ; la garde ne vaut que sur
+   *  le pan actif et tant que sa pose est faite. Sur un autre pan (sans pose), une cible tapée ou vendue reste protégée. */
+  const pansPoseGardee = new Set<string>();
+  const poseGardeeIci = (): boolean => pansPoseGardee.has(String(ctx.activeAreaId)) && poseDejaFaite();
   /** Le champ facture (hôte) et la grille des mois n'ont qu'UN chemin : si la pose est déjà faite (et que CE module n'a pas
    *  repris la main par « Ajuster la pose »), le besoin est FIGÉ à la pose en cours et la facture ne fait que proposer.
    *  Renvoie vrai quand la pose est gardée ; faux : la facture dimensionne comme avant (première visite, W83). */
   function garderLaPose(): boolean {
     if (consOwnsLock || !poseDejaFaite()) return false;
-    poseGardee = true;
+    pansPoseGardee.add(String(ctx.activeAreaId));
     ctx.neededAuto = false;
     return true;
   }

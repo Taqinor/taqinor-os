@@ -897,6 +897,15 @@ export class ErreurDocumentAtelier extends Error {
   }
 }
 
+/** ACAL31 — le watt unitaire que le document déclare : celui fourni par l'appelant, sinon celui du document RELU,
+ *  sinon le module par défaut. Reprise lot 22 — LA même valeur sert au kWc d'une pose libre sur une grille vide. */
+function wattDuDocument(ctx: Ctx, meta?: SerializeMeta): number {
+  const relu = ctx.documentRelu ?? null;
+  if (typeof meta?.panelWatt === 'number' && Number.isFinite(meta.panelWatt)) return meta.panelWatt;
+  if (typeof relu?.panelWatt === 'number' && Number.isFinite(relu.panelWatt)) return relu.panelWatt;
+  return PANEL2_WATT;
+}
+
 export function serializeLayout(ctx: Ctx, billKwh: number | null = null, meta?: SerializeMeta): SerializedLayout {
   // ACAL64 — deux pans de même identifiant : refus nommé, jamais un document émis (le second
   // pan écraserait le premier côté serveur, et le compte publié serait faux).
@@ -975,7 +984,9 @@ export function serializeLayout(ctx: Ctx, billKwh: number | null = null, meta?: 
     // tombait dans la branche ACAL28 ci-dessous et le document gardait l'ancienne pose (6 modules enregistrés, simulés,
     // chiffrables, pour 0 à l'écran). Un pan sans pose enregistrée n'en gagne aucune (ACAL1916) : 0 dans les deux cas.
     const grilleCalculeeVide = !!g && g.grid.panels.length === 0 && !!a.geometrieEnregistree;
-    if (g && (grilleCalculeeVide || (g.grid.panels.length && !jamaisPave))) {
+    // Reprise lot 22 — des panneaux posés à la main en placement LIBRE sont la pose, même sur une grille vide.
+    const libreAvecPanneaux = isActive && !!ctx.freeMode && !!ctx.freeState && ctx.freeState.panels.length > 0;
+    if (g && (grilleCalculeeVide || libreAvecPanneaux || (g.grid.panels.length && !jamaisPave))) {
       // PV27 — les panneaux exportés sont les cellules RÉELLEMENT OCCUPÉES, pas les
       // `count` premières du pavage. L'ancien `slice(0, count)` était un mensonge dès que
       // la disposition avait été éditée à la main : retirer le panneau nº12 et en garder
@@ -1018,7 +1029,9 @@ export function serializeLayout(ctx: Ctx, billKwh: number | null = null, meta?: 
         tiltDeg: g.tiltDeg,
         family: g.family,
         flush: g.flush,
-        kwc: g.grid.panels.length > 0 ? (g.grid.kwc * posed) / g.grid.panels.length : 0,
+        // Reprise lot 22 — grille vide : la puissance de `posed` modules au watt que le document déclare (`panelWatt`
+        // racine) ; 0 panneau → 0. Un module choisi au catalogue la recalcule ensuite (moduleSelect::ecrireModulesDansDocument).
+        kwc: g.grid.panels.length > 0 ? (g.grid.kwc * posed) / g.grid.panels.length : (posed * wattDuDocument(ctx, meta)) / 1000,
         count: posed,
         // Relecture E6 M2 — la marque « ajustée à la main » (placement libre, ou occupation vivante
         // ≠ les `count` premières cellules) ; un pan figé exporte les `count` premières : false.
@@ -1113,12 +1126,7 @@ export function serializeLayout(ctx: Ctx, billKwh: number | null = null, meta?: 
     // ACAL31 — sans valeur fournie par l'appelant, l'atelier réémet celle du document RELU
     // (scénario, puissance panneau, batterie, origine) : jamais une valeur inventée.
     scenario: meta?.scenario ?? (relu?.scenario as LayoutScenario | undefined) ?? 'reseau',
-    panelWatt:
-      typeof meta?.panelWatt === 'number' && Number.isFinite(meta.panelWatt)
-        ? meta.panelWatt
-        : typeof relu?.panelWatt === 'number' && Number.isFinite(relu.panelWatt)
-          ? relu.panelWatt
-          : PANEL2_WATT,
+    panelWatt: wattDuDocument(ctx, meta),
     battery: meta && 'battery' in meta ? meta.battery ?? null : ((relu?.battery as SerializedBattery | null | undefined) ?? null),
     source: meta?.source ?? (relu?.source === 'devis' || relu?.source === 'lead' ? relu.source : 'lead'),
     devisId: meta && 'devisId' in meta ? meta.devisId ?? null : ((relu?.devisId as string | number | null | undefined) ?? null),

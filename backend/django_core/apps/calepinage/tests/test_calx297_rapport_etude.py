@@ -446,10 +446,14 @@ class PompageTest(unittest.TestCase):
         'aucune pompe à courbe chiffrée ne délivre le débit demandé à cette '
         'HMT — aucun m³/jour n’est publié (une pompe sans courbe ne produit '
         'jamais de volume chiffré)',
-        'des pompes conviennent mais n’ont pas de prix renseigné : Pompe A, Pompe B',
         '2 chaîne(s) de 5 modules ne font pas les 12 modules posés de la '
         'variante retenue',
     )
+
+    # Note interne du catalogue (views/pompage.py, ACAL1267) : à l'écran de
+    # l'équipe seulement, jamais dans le PDF remis au client.
+    NOTE_SANS_PRIX = ('des pompes conviennent mais n’ont pas de prix renseigné : '
+                      'Pompe A, Pompe B')
 
     def reserves_emises(self):
         from apps.calepinage.services.pompage import hmt_du_puits, volumes_mensuels
@@ -493,6 +497,32 @@ class PompageTest(unittest.TestCase):
                     '[éèêàçùô’]| des | la | le | du | est ', en),
                     'réserve non traduite : %r' % en)
                 self.assertTrue(_avertissement_lisible(texte, 'fr'))
+
+    def test_le_pdf_du_client_ne_parle_jamais_du_prix_manquant_au_catalogue(self):
+        # R70 — « des pompes conviennent mais n'ont pas de prix renseigné » et les
+        # noms de fiches sont une note interne : omise du PDF, en français comme
+        # en anglais ; seule la phrase neutre « aucune pompe retenue » reste.
+        from apps.calepinage.services.rapport import pompage
+        stocke = copy.deepcopy(POMPAGE_STOCKE)
+        stocke['pompage_dernier']['avertissements'] = [
+            'aucune pompe à courbe chiffrée ne délivre le débit demandé à cette '
+            'HMT — aucun m³/jour n’est publié (une pompe sans courbe ne produit '
+            'jamais de volume chiffré)',
+            self.NOTE_SANS_PRIX]
+        for langue, neutre in (
+                ('fr', "Aucune pompe n'est retenue pour ce débit"),
+                ('en', 'No pump is selected for this flow')):
+            with self.subTest(langue=langue):
+                page = pompage.html_de_section(
+                    {'resultat_stocke': stocke, 'langue': langue})
+                self.assertIn(neutre.replace("'", '&#x27;'), page)
+                for interdit in ('Pompe A', 'Pompe B', 'prix', 'price',
+                                 'catalogue', 'chiffrée', 'priced',
+                                 'prix_achat'):
+                    self.assertNotIn(interdit, page)
+        self.assertEqual(pompage._avertissement_lisible(self.NOTE_SANS_PRIX), '')
+        self.assertEqual(
+            pompage._avertissement_lisible(self.NOTE_SANS_PRIX, 'en'), '')
 
     def test_reserve_inconnue_jamais_imprimee_en_francais_dans_le_pdf_anglais(self):
         stocke = copy.deepcopy(POMPAGE_STOCKE)
@@ -641,7 +671,7 @@ class RapportDePompageTest(unittest.TestCase):
                                    site=SITE, identite=IDENTITE,
                                    styles=STYLES, paginer=False)
         self.assertNotIn('57,4', page)
-        self.assertIn('Volume pompé par jour</th><td>non calculée', page)
+        self.assertIn('Volume pompé par jour</th><td>non calculé', page)
 
     def test_un_autre_marche_rend_le_rapport_d_aujourd_hui(self):
         aujourd_hui = html_du_rapport(
@@ -834,7 +864,9 @@ class AutoconsommationTest(unittest.TestCase):
         res = resultat()
         res['autoconsommation']['taux_autonomie'] = None
         page = self.section(res)
-        self.assertIn('non calculée', page)
+        # « Taux d'autonomie » est masculin : « non calculé », pas « calculée ».
+        self.assertIn('<td class="valeur">non calculé</td>', page)
+        self.assertNotIn('<td class="valeur">non calculée</td>', page)
         self.assertNotIn('0,0 %', page)
 
     def test_un_taux_n_est_pas_arrondi_a_l_entier(self):
@@ -877,11 +909,40 @@ class SyntheseTest(unittest.TestCase):
         self.assertIn('not calculated', vide)
         self.assertNotIn('non calculée', vide)
 
+    def test_non_calcule_s_accorde_avec_le_libelle_de_la_ligne(self):
+        # Le débit, l'écart et le productible sont masculins ; les
+        # pertes sont plurielles : « non calculée » partout était faux.
+        from apps.calepinage.services.rapport import synthese
+        pompage = synthese._lignes_pompage(
+            {'langue': 'fr', 'resultat_stocke': {}, 'sans_simulation': True},
+            {}, None)
+        page = ''.join(pompage)
+        self.assertIn('Débit au point de fonctionnement</th><td>non calculé',
+                      page)
+        self.assertIn('Hauteur manométrique totale (HMT)</th><td>non calculée',
+                      page)
+        self.assertIn('Volume pompé par jour</th><td>non calculé —', page)
+        self.assertIn('Puissance crête</th><td>non calculée', page)
+        self.assertNotIn('Débit au point de fonctionnement</th><td>non calculée',
+                         page)
+        res = resultat('exemple_vide')
+        page = self.synthese(res)
+        for libelle_, attendu in (
+                ('Productible spécifique', 'non calculé'),
+                ('Pertes totales', 'non calculées'),
+                ('Production annuelle P50', 'non calculée'),
+                ('Couverture des besoins', 'non calculée')):
+            with self.subTest(libelle=libelle_):
+                self.assertRegex(
+                    page, r'<th>%s</th><td>[^<]*%s\b'
+                    % (re.escape(libelle_), attendu))
+
     def test_acal756_l_ecart_absent_dit_le_motif_servi(self):
         res = resultat()
         res['validation'] = {'ecart_pct': None, 'motif': 'Série déposée.',
                              'avertissement': None}
-        self.assertIn('non calculée — Série déposée.', self.synthese(res))
+        self.assertIn('Écart avec PVGIS</th><td>non calculé — Série déposée.',
+                      self.synthese(res))
 
     def test_r58_un_quantile_absent_dit_au_client_pourquoi_sans_consigne_d_installateur(self):
         # R58 obs. 6 — le motif servi d'un P90 absent (``incertitude._motif_de_refus``)
@@ -964,7 +1025,7 @@ class SyntheseTest(unittest.TestCase):
         absent = "module PV non désigné — désignez-le dans l'onglet Matériel électrique"
         res['avertissements'] = ['La production n’est pas encore calculée.', absent]
         page = self.synthese(res)
-        attendu = ('non calculée — aucune chaîne calculée : module PV non désigné '
+        attendu = ('non calculés — aucune chaîne calculée : module PV non désigné '
                    '— désignez-le dans l&#x27;onglet Matériel électrique')
         self.assertIn('<tr><th>Onduleurs</th><td>%s</td></tr>' % attendu, page)
         self.assertIn('<tr><th>Contrôles électriques non conformes</th><td>%s'
@@ -976,7 +1037,7 @@ class SyntheseTest(unittest.TestCase):
                       self.synthese(res))
         # Rien de servi qui l'explique : la chaîne absente est dite, sans inventer.
         res['avertissements'] = []
-        self.assertIn('non calculée — aucune chaîne calculée</td>', self.synthese(res))
+        self.assertIn('non calculés — aucune chaîne calculée</td>', self.synthese(res))
 
     def test_synthese_sans_onduleur_dit_son_motif(self):
         # ACAL1677 - cas 1898 : aucun onduleur désigné, aucun verdict. Les
@@ -989,11 +1050,11 @@ class SyntheseTest(unittest.TestCase):
             "onduleur non désigné — désignez-le dans l'onglet Matériel électrique"]
         page = self.synthese(res)
         self.assertIn(
-            '<tr><th>Onduleurs</th><td>non calculée — aucun onduleur '
+            '<tr><th>Onduleurs</th><td>non calculés — aucun onduleur '
             'désigné</td></tr>', page)
         self.assertIn(
             '<tr><th>Contrôles électriques non conformes</th><td>non '
-            'calculée — aucun onduleur désigné</td></tr>', page)
+            'calculés — aucun onduleur désigné</td></tr>', page)
         self.assertNotIn('<td>non calculée</td>', page)
 
     def test_synthese_controles_lisent_le_motif_servi(self):
@@ -1004,10 +1065,10 @@ class SyntheseTest(unittest.TestCase):
         res['electrique']['verdicts'] = []
         res['electrique']['onduleurs'][0]['motif'] = 'tension MPPT hors plage'
         page = self.synthese(res)
-        self.assertIn('non calculée — tension MPPT hors plage', page)
+        self.assertIn('non calculés — tension MPPT hors plage', page)
         self.assertIn('ONDULEUR-ESSAI-1', page)
         res['electrique']['onduleurs'][0]['motif'] = ''
-        self.assertIn('non calculée — aucune chaîne calculée',
+        self.assertIn('non calculés — aucune chaîne calculée',
                       self.synthese(res))
 
     def _cas_1945(self, complet=False):

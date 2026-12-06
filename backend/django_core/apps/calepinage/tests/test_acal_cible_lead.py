@@ -154,20 +154,30 @@ def _valeurs(nb, watt=550, onduleur=None, longueur=None, module=None, ratio=None
 
 
 def ranger_conception(*, lead=None, calepinage=None, nb=10, etat='complet', refus=None, option='sans',
-                      avec=None, par_avec=None, raison='remplissage', marche='residentiel', **par_option):
+                      avec=None, par_avec=None, raison='remplissage', marche='residentiel', pose=None,
+                      dimensionnement=None, **par_option):
     """ACAL2012 — une version COURANTE de la conception rangée par l'écrivain du modèle
-    (``ConceptionLead.ranger``), valeurs posées : la fabrique des tests du calepinage."""
+    (``ConceptionLead.ranger``), valeurs posées : la fabrique des tests du calepinage. ACAL1900 — ``pose`` : le
+    compte d'une pose enregistrée à la main, IMPOSÉ comme le range ``dire_l_impose`` ; ``dimensionnement`` : le
+    bloc ``blocs.dimensionnement`` (taille des factures) de la version."""
     from apps.ventes.models import ConceptionLead
 
     valeurs = {} if etat != 'complet' else {'sans': _valeurs(nb, **par_option)}
     if etat == 'complet' and avec is not None:
         valeurs['avec'] = _valeurs(avec, **dict(par_option, **(par_avec or {})))
+    entrees = {}
+    if pose:
+        for table in valeurs.values():
+            if table['nb_panneaux']['valeur'] == pose:
+                table['nb_panneaux']['source'] = table['puissance_kwc']['source'] = 'impose'
+        entrees['pose'] = {'valeur': pose, 'source': 'calepinage'}
     porteur = ({'lead': lead} if lead is not None
                else {'calepinage_id': calepinage.pk, 'company': calepinage.company})
     return ConceptionLead.ranger(
         **porteur, etat=etat, refus=refus, marche=marche,
-        option_retenue=option if etat == 'complet' else '', valeurs=valeurs, blocs={},
-        entrees_utilisees={}, suppositions=[], empreinte='c' * 64, empreinte_pose='',
+        option_retenue=option if etat == 'complet' else '', valeurs=valeurs,
+        blocs={'dimensionnement': dimensionnement} if dimensionnement else {},
+        entrees_utilisees=entrees, suppositions=[], empreinte='c' * 64, empreinte_pose='',
         niveau_regles=14, version_moteur='moteur-unique-1',
         declencheur={'raison': raison, 'champs': [], 'origine': 'remplissage'})
 
@@ -246,6 +256,75 @@ class CibleDeLaConceptionTest(BaseApiCalepinage):
         cible, factures = self._cibles(self._calepinage(lead))
         self.assertEqual((cible['panneaux'], cible['kwc'], cible['panel_watt']), (3, 2.15, None))
         self.assertIsNone(factures['cible_factures']['module_wc'])
+
+    def test_acal1900_la_pose_enregistree_ne_devient_jamais_la_cible_des_factures(self):
+        """ACAL1900 (rejeu R75) — 16 panneaux de 710 W posés et enregistrés : la relance (D-ACAL-97, voulue) impose
+        16 à la conception ; les factures dimensionnent 8 × 715 W = 5,72 kWc. La cible « Factures du lead » reste 8
+        (5,72 kWc comptés en 710 W : 8 panneaux, 5,68 kWc), jamais 16 ; ``panneaux_selon_watt`` aussi. Mutant
+        « nb_panneaux de la conception servi tel quel » ⇒ rouge (16)."""
+        from apps.calepinage.services.modules_stock import _tailles_selon_watt
+
+        lead = self._lead(facture_hiver=Decimal('2400'))
+        dimensionnement = {'recommandation': {'panneaux': 8, 'kwc': 5.72},
+                           'recommandation_avec': {'panneaux': 12, 'kwc': 8.58}}
+        ranger_conception(lead=lead, nb=16, watt=710, pose=16, dimensionnement=dimensionnement)
+        calepinage = self._calepinage(lead)
+        cible, factures = self._cibles(calepinage)
+        self.assertEqual((cible['panneaux'], cible['kwc'], cible['panel_watt']), (8, 5.68, 710))
+        self.assertEqual((factures['cible_factures']['panneaux'], factures['cible_factures']['kwc']), (8, 5.68))
+        entree = {'module': {'pmaxWc': 710}}
+        self.assertEqual(_tailles_selon_watt(Calepinage.objects.get(pk=calepinage.pk), [entree]),
+                         {'panneaux_selon_watt': {'710': 8}, 'kwc_selon_watt': {'710': 5.68}})
+        # L'option avec batterie : son propre optimum des factures.
+        avec = self._lead(facture_hiver=Decimal('2400'), email='cible1900@example.com')
+        ranger_conception(lead=avec, nb=10, avec=16, option='avec', watt=710, pose=16,
+                          dimensionnement=dimensionnement)
+        cible_avec, _factures = self._cibles(self._calepinage(avec))
+        self.assertEqual((cible_avec['panneaux'], cible_avec['option']), (12, 'avec'))
+        # Sans pose imposée, la conception telle quelle (le dimensionnement rangé n'est pas relu).
+        libre = self._lead(facture_hiver=Decimal('2400'), email='cible1900b@example.com')
+        ranger_conception(lead=libre, nb=9, watt=710, dimensionnement=dimensionnement)
+        cible_libre, _factures = self._cibles(self._calepinage(libre))
+        self.assertEqual(cible_libre['panneaux'], 9)
+
+    def test_lot22_pose_a_la_main_sans_facture_jamais_la_pose_comme_taille_des_factures(self):
+        """Lot 22 (reprise ACAL1900, critique R75 point 4) — lead SANS facture ni taille souhaitée, 16 panneaux posés à
+        la main et enregistrés : la conception suit la pose (D-ACAL-97) mais ne range aucun dimensionnement (aucune
+        consommation). La cible n'est ni 16 ni étiquetée « factures » : refus nommé qui dit le champ de la fiche à
+        remplir, ``motif_code`` ``facture_absente`` (la question de taille ACAL922 revient), aucune taille par module.
+        Un lead AVEC facture sans dimensionnement rangé : refus nommé aussi, sans la question de taille.
+        Mutant « la pose servie faute de bloc » (l'ancien ``except`` → ``return panneaux, kwc``) ⇒ rouge (16)."""
+        from apps.calepinage.services.devis import taille_non_dimensionnee
+        from apps.calepinage.services.devis_retenu import (CODE_FACTURES_NON_DIMENSIONNEES,
+                                                           REFUS_FACTURES_NON_DIMENSIONNEES, REFUS_POSE_SANS_FACTURE)
+        from apps.calepinage.services.modules_stock import _tailles_selon_watt
+        from apps.ventes.services import MOTIF_FACTURE_ABSENTE
+
+        lead = self._lead()
+        ranger_conception(lead=lead, nb=16, watt=710, pose=16)
+        calepinage = self._calepinage(lead)
+        cible, factures = self._cibles(calepinage)
+        self.assertEqual((cible['panneaux'], cible['kwc'], cible['source']), (None, None, None))
+        self.assertEqual((cible['refus'], cible['option']), (REFUS_POSE_SANS_FACTURE, 'sans'))
+        self.assertIn('facture d\'électricité d\'hiver', cible['refus'])
+        self.assertEqual(factures, {'cible_factures': None, 'refus': REFUS_POSE_SANS_FACTURE, 'calcul_en_cours': False})
+        self.assertEqual(taille_non_dimensionnee(calepinage), {'refus': REFUS_POSE_SANS_FACTURE})
+        from apps.calepinage.services.devis_retenu import cible_de_la_conception
+        self.assertEqual(cible_de_la_conception(Calepinage.objects.get(pk=calepinage.pk))['motif_code'],
+                         MOTIF_FACTURE_ABSENTE)
+        self.assertEqual(_tailles_selon_watt(Calepinage.objects.get(pk=calepinage.pk), [{'module': {'pmaxWc': 710}}]),
+                         {'panneaux_selon_watt': {}, 'kwc_selon_watt': {}})
+        # Un lead avec facture dont la conception (pose imposée) ne range aucun dimensionnement : aucune cible, dit.
+        facture = self._lead(facture_hiver=Decimal('2400'), email='cible1900c@example.com')
+        ranger_conception(lead=facture, nb=16, watt=710, pose=16)
+        avec_facture = self._calepinage(facture)
+        cible_f, factures_f = self._cibles(avec_facture)
+        self.assertEqual((cible_f['panneaux'], cible_f['source'], cible_f['refus']),
+                         (None, None, REFUS_FACTURES_NON_DIMENSIONNEES))
+        self.assertIsNone(factures_f['cible_factures'])
+        self.assertEqual(cible_de_la_conception(Calepinage.objects.get(pk=avec_facture.pk))['motif_code'],
+                         CODE_FACTURES_NON_DIMENSIONNEES)
+        self.assertIsNone(taille_non_dimensionnee(avec_facture))
 
     def test_sans_devis_la_conception_du_lead(self):
         lead = self._lead(facture_hiver=Decimal('2400'))

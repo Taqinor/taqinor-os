@@ -857,3 +857,57 @@ describe('T4-U1-024 — obstacleHorsDesPans : un obstacle dont le centre n’est
     expect(obstacleHorsDesPans(sur, [])).toBe(false);
   });
 });
+
+// R72 D9 + D10 — une haie se dessine comme une ligne ; chaque champ de l'environnement a son libellé.
+describe('R72 D9 / D10 — haie dessinée comme une ligne, champs libellés', () => {
+  function monter() {
+    document.body.innerHTML = '<div><button id="rp9-obstacle"></button></div><ul id="rp9-env-list"></ul>';
+    const ctx = { obstacles: [], selectedObsId: null, obstacleMode: false, environment: [] } as unknown as Ctx;
+    const sources = new Map<string, { data?: unknown; setData(d: unknown): void }>();
+    const couches: string[] = [];
+    const map = {
+      getSource: (id: string) => sources.get(id),
+      addSource: (id: string) => { sources.set(id, { setData(d: unknown) { this.data = d; } }); },
+      getLayer: (id: string) => (couches.includes(id) ? {} : undefined),
+      addLayer: (l: { id: string }) => { couches.push(l.id); },
+      getCanvas: () => ({ style: {} }), on: () => {}, dragPan: { enable() {}, disable() {} }, queryRenderedFeatures: () => [],
+    } as never;
+    const ui = createObstaclesUi(ctx, { map, recalc: () => {}, setStatus: () => {}, redrawTrace: () => {}, recomputeShading: () => {} });
+    const poteau = withPoleDiameter(withEnvHeight(newEnvironmentObject('env-1', 'poteau', [-7.6, 33.4999]), 8), 0.3);
+    const arbre = withCrownDiameter(withEnvHeight(newEnvironmentObject('env-2', 'arbre', [-7.6001, 33.4999]), 8), 4);
+    const batiment = withEnvHeight(newEnvironmentObject('env-4', 'batiment', [-7.6003, 33.4999]), 6);
+    const haie = withEpaisseurLigne(withEnvHeight(newLigneEnvironment('env-3', [[-7.6002, 33.4998], [-7.6001, 33.4998]]), 3), 0.5);
+    appliquerHydratationAuCtx(ctx, { environment: [poteau, arbre, haie, batiment] });
+    ui.relireEnvironment();
+    return { sources, couches };
+  }
+
+  it('D9 : la haie ajoute une LIGNE de son tracé (2 points) ; la poignée de chaque objet reste un point', () => {
+    const { sources, couches } = monter();
+    const lignes = (sources.get('rp9-env-lignes')?.data as { features: { geometry: { type: string; coordinates: number[][] }; properties: { id: string } }[] }).features;
+    expect(lignes).toHaveLength(1);
+    expect(lignes[0].properties.id).toBe('env-3');
+    expect(lignes[0].geometry.type).toBe('LineString');
+    expect(lignes[0].geometry.coordinates).toEqual([[-7.6002, 33.4998], [-7.6001, 33.4998]]);
+    expect(couches).toContain('rp9-env-lignes');
+    const points = (sources.get('rp9-env')?.data as { features: unknown[] }).features;
+    expect(points).toHaveLength(4);
+  });
+
+  it('D10 : chaque champ de la liste est enveloppé d’un libellé visible qui porte son unité', () => {
+    monter();
+    const champs = Array.from(document.querySelectorAll<HTMLInputElement>('#rp9-env-list input[type="text"]'));
+    expect(champs.length).toBeGreaterThanOrEqual(9);
+    for (const c of champs) {
+      const libelle = c.closest('label')?.textContent?.trim() ?? '';
+      expect(libelle, c.outerHTML).toMatch(/\(m\)|\(années\)/);
+    }
+    const de = (sel: string) => document.querySelector(sel)?.closest('label')?.textContent?.trim();
+    expect(de('[data-env-height="env-3"]')).toContain('Hauteur (m)');
+    expect(de('[data-env-epaisseur="env-3"]')).toContain('Épaisseur (m)');
+    expect(de('[data-env-pole="env-1"]')).toContain('Diamètre (m)');
+    expect(de('[data-env-crown="env-2"]')).toContain('Ø houppier (m)');
+    expect(de('[data-env-length="env-4"]')).toContain('Longueur (m)');
+    expect(de('[data-env-width="env-4"]')).toContain('Largeur (m)');
+  });
+});

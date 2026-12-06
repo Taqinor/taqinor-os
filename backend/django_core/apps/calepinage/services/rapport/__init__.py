@@ -530,6 +530,10 @@ def construire_rapport(calepinage, *, langue=None, sections=None,
         verifier_etancheite(resultat)
         if resultat_stocke is not None:
             verifier_etancheite(resultat_stocke)
+    # Reprise lot 22 — un ancien résultat sur fichier météo ne dit jamais « PVGIS » dans le rapport imprimé.
+    from .champs_lisibles import sans_pvgis_pour_un_fichier
+
+    resultat = sans_pvgis_pour_un_fichier(resultat)
     if site is None:
         site = selectors.contexte_geographique(calepinage)
     if identite is None:

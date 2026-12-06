@@ -61,23 +61,39 @@ export function validerChassis(
   return { ok: true, chassis: { rangs: nr, modulesParRang: nm, ...(nj !== null ? { jeuEntreRangsM: nj } : {}), source: s } };
 }
 
-/** La phrase sous les champs : le nombre de châssis posés, ou le motif de l'option ignorée. */
+/** La phrase sous les champs : ce qui est POSÉ (`poses` = modules posés), ou le motif de l'option ignorée.
+ *  ACAL1523 — `grid.chassis.nombre` est la CAPACITÉ du pan (châssis qui tiennent), pas la pose. Les
+ *  modules d'un châssis sont contigus dans la grille (`developperChassis`) : n posés = ⌊n / taille⌋
+ *  châssis complets + un entamé. Sans `poses` : la phrase d'avant, gardée tant que les appelants
+ *  (`optimizer.ts::renderConfig` et `renderLiveWinner`) ne passent pas encore leur compte posé. */
 export function noteChassis(
   pack: { chassisMotif?: string } | null | undefined,
   grid: { chassis?: { nombre: number; rangs: number; modulesParRang: number } } | null | undefined,
+  poses?: number,
 ): string {
   if (pack?.chassisMotif) return pack.chassisMotif;
   const c = grid?.chassis;
-  return c ? `${c.nombre} châssis de ${c.rangs} × ${c.modulesParRang} posés` : '';
+  if (!c) return '';
+  const forme = `${c.rangs} × ${c.modulesParRang}`;
+  if (poses == null || !Number.isFinite(poses)) return `${c.nombre} châssis de ${forme} posés`;
+  const n = Math.max(0, Math.round(poses));
+  const taille = c.rangs * c.modulesParRang;
+  const complets = Math.floor(n / taille);
+  const reste = n - complets * taille;
+  if (n === 0) return 'Aucun module posé';
+  if (complets === 0) return `${n} modules posés : moins d’un châssis de ${forme} (${taille} modules)`;
+  const tete = `${complets} châssis de ${forme} ${complets > 1 ? 'posés' : 'posé'}`;
+  return reste ? `${tete} et un châssis entamé (${reste} modules sur ${taille})` : tete;
 }
 
 /** Écrit la note dans le champ monté par `monterChampsChassis` (rien si les champs n'existent pas). */
 export function majNoteChassis(
   pack: Parameters<typeof noteChassis>[0],
   grid: Parameters<typeof noteChassis>[1],
+  poses?: number,
 ): void {
   const el = typeof document !== 'undefined' ? document.getElementById('rp9-chassis-note') : null;
-  if (el) el.textContent = noteChassis(pack, grid);
+  if (el) el.textContent = noteChassis(pack, grid, poses);
 }
 
 /** Les champs « Châssis N × M », sous « Personnaliser la disposition » (rubrique « Avancé »). */

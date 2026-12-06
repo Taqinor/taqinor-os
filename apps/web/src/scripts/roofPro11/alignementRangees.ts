@@ -4,7 +4,8 @@
  * rangée, quand un obstacle ou une allée la coupe) est translatée dans SON tronçon libre ;
  * chaque position est revalidée par les contraintes DURES de `freeLayout.ts` (contour,
  * panneau, obstacle). Une violation ⇒ la rangée reste en place et le motif la nomme.
- * Le compte ne change jamais. « Gauche » ne bouge rien : c'est le pavage d'aujourd'hui.
+ * Le compte ne change jamais. `alignerRangees(…, 'gauche')` ne bouge rien ; dans le sélecteur,
+ * « Gauche » repose le pavage relevé avant l'alignement (D7, R68), en un geste annulable.
  */
 import {
   hardViolationsFor,
@@ -145,16 +146,31 @@ export function alignerRangees<T extends Pose>(
   return { panels: sortie, immobiles };
 }
 
+/** Mêmes modules aux mêmes places, à 5 mm près (en deçà, rien de visible n'a bougé). */
+function memesPositions(a: readonly Pose[], b: readonly Pose[]): boolean {
+  return a.length === b.length && a.every((p, i) => Math.hypot(p.cx - b[i].cx, p.cy - b[i].cy) < 0.005);
+}
+
+/** D7 (R68) — « Gauche (pavage d’origine) » repose le pavage d'avant l'alignement — seulement si la
+ *  pose affichée en est encore un alignement : un module posé ou déplacé depuis n'est jamais écrasé. */
+function retourOrigine<T extends Pose>(g: FreeGeom, origine: readonly T[] | null, poses: readonly Pose[], retraitM: number): T[] | null {
+  if (!origine || origine.length !== poses.length) return null;
+  if (memesPositions(origine, poses)) return origine.map((p) => ({ ...p }));
+  const encoreAligne = (['centre', 'droite', 'justifie'] as const)
+    .some((m) => memesPositions(alignerRangees(g, origine, m, retraitM).panels, poses));
+  return encoreAligne ? origine.map((p) => ({ ...p })) : null;
+}
+export const MOTIF_ORIGINE_PERDUE = 'Le pavage d’origine n’est plus repris : des modules ont été posés ou déplacés depuis l’alignement. Rien n’a bougé ; Ctrl+Z revient en arrière geste par geste.';
+/** Reprise R68 — pan déjà aligné quand on l'a ouvert : son pavage d'avant l'alignement n'a jamais été vu ici. */
+export const MOTIF_ORIGINE_INCONNUE = 'Le pavage d’origine de ce pan n’est pas connu : il était déjà aligné quand vous l’avez ouvert. Rien n’a bougé.';
+
 /** ACAL1521 — l'événement que l'éditeur émet quand la pose affichée vient d'être restaurée ou rechargée. */
 export const EVT_POSE_RELUE = 'rp9:pose-relue';
 
 /** ACAL1521 — le mode d'alignement que les positions POSÉES disent : le premier mode qui ne les
  *  bouge plus ; aucun (ou tous : rangée pleine, indifférente) ⇒ « gauche », le pavage d'origine. */
 export function modeAlignementDe(g: FreeGeom, panels: readonly Pose[], retraitM = 0): ModeAlignement {
-  const stable = (mode: ModeAlignement) => {
-    const r = alignerRangees(g, panels, mode, retraitM).panels;
-    return r.every((p, i) => Math.hypot(p.cx - panels[i].cx, p.cy - panels[i].cy) < 0.005);
-  };
+  const stable = (mode: ModeAlignement) => memesPositions(alignerRangees(g, panels, mode, retraitM).panels, panels);
   const fixes = (['centre', 'droite', 'justifie'] as const).filter(stable);
   return fixes.length === 0 || fixes.length === 3 ? 'gauche' : fixes[0];
 }
@@ -215,6 +231,34 @@ export function monterAlignementRangees(d: DepsAlignement): void {
   const note = wrap.querySelector<HTMLElement>('#rp9-alignement-note')!;
   const select = wrap.querySelector('select')!;
   let enCours = false; // le geste du sélecteur lui-même : sa note et sa valeur font foi
+  // D7 — par PAN (clé : identifiant du pan actif lu au moment du geste) : le mode affiché AVANT le
+  // geste (la liste a déjà la nouvelle valeur dans `change`) et le pavage d'origine, relevé quand on
+  // quitte « Gauche » : c'est lui que « Gauche » repose. Reprise R68 : ouvrir un autre pan n'émet
+  // aucune relecture de pose ; une mémoire unique suivait donc l'utilisateur d'un pan à l'autre.
+  const memoire = new Map<string, { courant: ModeAlignement; origine: { cx: number; cy: number; face?: 'E' | 'W' }[] | null }>();
+  const panActif = (): string => String(d.ctx.activeAreaId ?? '');
+  /** La mémoire du pan actif ; un pan pas encore vu prend le mode que ses positions posées disent. */
+  const etatDuPan = () => {
+    const cle = panActif();
+    let etat = memoire.get(cle);
+    if (!etat) {
+      const g = freeGeomFrom(d.ctx.layoutPlan, d.ctx.obstacles ?? []);
+      const poses = d.pose();
+      etat = { courant: g && poses.length ? modeAlignementDe(g, poses, d.retraitM()) : 'gauche', origine: null };
+      memoire.set(cle, etat);
+    }
+    return etat;
+  };
+  let panAffiche = panActif(); // le pan dont la liste et la note parlent
+  // La liste et la note redisent le pan ouvert avant tout choix (elles gardaient celui d'avant).
+  const resynchroniser = () => {
+    if (panActif() === panAffiche) return;
+    panAffiche = panActif();
+    select.value = etatDuPan().courant;
+    note.textContent = '';
+  };
+  select.addEventListener('focus', resynchroniser);
+  select.addEventListener('pointerdown', resynchroniser);
   // ACAL1521 — Ctrl+Z / Ctrl+Y / réouverture : la liste redit la pose RÉELLE, la note les modules affichés.
   document.addEventListener(EVT_POSE_RELUE, () => {
     if (enCours || !wrap.isConnected) return;
@@ -222,24 +266,63 @@ export function monterAlignementRangees(d: DepsAlignement): void {
     const poses = d.pose();
     if (!g || !poses.length) return;
     select.value = modeAlignementDe(g, poses, d.retraitM());
+    etatDuPan().courant = select.value as ModeAlignement;
+    panAffiche = panActif();
     note.textContent = `Pose relue — ${poses.length} modules affichés.`;
   });
   select.addEventListener('change', (e) => {
     const mode = (e.target as HTMLSelectElement).value as ModeAlignement;
+    const etat = etatDuPan();
+    panAffiche = panActif();
+    const avant = etat.courant;
+    etat.courant = mode;
     const g = freeGeomFrom(d.ctx.layoutPlan, d.ctx.obstacles ?? []);
     const poses = d.pose();
     if (!g || !poses.length) {
       note.textContent = 'Aucun module posé : rien à aligner.';
       return;
     }
-    const res = alignerRangees(g, poses, mode, d.retraitM());
-    if (mode !== 'gauche') d.photo();
+    if (mode !== 'gauche' && avant === 'gauche') etat.origine = poses.map((p) => ({ ...p }));
+    const origine = etat.origine;
+    const libelle = MODES_ALIGNEMENT.find((m) => m.id === mode)?.label;
+    let cible: { cx: number; cy: number; face?: 'E' | 'W' }[];
+    let refus = '';
+    if (mode === 'gauche') {
+      const retour = retourOrigine(g, origine, poses, d.retraitM());
+      if (!retour) {
+        note.textContent = origine
+          ? MOTIF_ORIGINE_PERDUE
+          : avant === 'gauche' ? 'Gauche : c’est déjà le pavage d’origine — rien n’a bougé.' : MOTIF_ORIGINE_INCONNUE;
+        return;
+      }
+      cible = retour;
+    } else {
+      const res = alignerRangees(g, poses, mode, d.retraitM());
+      cible = res.panels;
+      refus = res.immobiles.map((r) => r.motif).join(' ; ');
+    }
+    // D8 (R68 j7) — rien de visible ne bouge (pose déjà dans ce mode, à quelques micromètres près) :
+    // aucune photo d'historique, sinon Ctrl+Z dirait « Action annulée » sans effet visible.
+    if (memesPositions(cible, poses)) {
+      note.textContent = mode === 'gauche'
+        ? 'Gauche : c’est déjà le pavage d’origine — rien n’a bougé.'
+        : `Rangées déjà alignées (${libelle}) : rien n’a bougé.${refus ? ` ${refus}.` : ''}`;
+      return;
+    }
+    d.photo();
+    const etaitLibre = !!d.ctx.freeMode;
     enCours = true;
     let ok: boolean;
-    try { ok = mode === 'gauche' || d.poser(res.panels); } finally { enCours = false; }
-    const refus = res.immobiles.map((r) => r.motif).join(' ; ');
-    note.textContent = ok
-      ? `Rangées alignées (${MODES_ALIGNEMENT.find((m) => m.id === mode)?.label}) — ${poses.length} modules, compte inchangé.${refus ? ` ${refus}.` : ''} Ctrl+Z restaure.`
-      : 'Alignement refusé : rien n’a bougé.';
+    try { ok = d.poser(cible); } finally { enCours = false; }
+    note.textContent = !ok
+      ? 'Alignement refusé : rien n’a bougé.'
+      : mode === 'gauche'
+        ? `Pavage d’origine reposé — ${poses.length} modules, compte inchangé. Ctrl+Z restaure l’alignement précédent.`
+        : `Rangées alignées (${libelle}) — ${poses.length} modules, compte inchangé.${refus ? ` ${refus}.` : ''} Ctrl+Z restaure.`;
+    // D9 (R68) — `poser` passe par la relecture d'un dossier (« Placement libre du dossier rechargé —
+    // N panneaux reposés à l'identique ») : la note de la disposition dit à la place le geste fait,
+    // et le passage en placement libre quand la pose était en grille.
+    const noteDispo = ok ? document.getElementById('rp9-layout-note') : null;
+    if (noteDispo) noteDispo.textContent = `${note.textContent}${etaitLibre ? '' : ' La pose passe en placement libre.'}`;
   });
 }

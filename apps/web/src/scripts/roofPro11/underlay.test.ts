@@ -899,6 +899,19 @@ describe('CALX108 — le mode « caler le fond » dans l’atelier', () => {
     expect(draw.modeCalageFond()).toBe(false); // le mode se referme
   });
 
+  it('R72 D7 : la distance saisie est annoncée à la française (« 2,5 m », jamais « 2.5 m »)', () => {
+    const { draw, setStatus } = atelierAvecPlan();
+    draw.demarrerCalageFond();
+    draw.pointCalageFond(IMAGE_100PX[0], ANCRES_EST[0]);
+    draw.pointCalageFond(IMAGE_100PX[1], ANCRES_EST[1]);
+    (document.getElementById('rp9-fond-distance') as HTMLInputElement).value = '2,5';
+    (document.getElementById('rp9-fond-source') as HTMLInputElement).value = 'mesurée au télémètre';
+    expect(draw.validerCalageFond().ok).toBe(true);
+    const annonce = String(setStatus.mock.calls[setStatus.mock.calls.length - 1][0]);
+    expect(annonce).toContain('distance saisie : 2,5 m');
+    expect(annonce).not.toContain('2.5');
+  });
+
   it('distance NON saisie : rien n’est écrit, le refus nomme le champ et l’affiche sous lui', () => {
     const { draw, ctx, sources } = atelierAvecPlan();
     draw.demarrerCalageFond();

@@ -181,6 +181,63 @@ def _watt_du_module_de_la_conception(calepinage, valeurs):
     return int(trouve.group(1)) if trouve else None
 
 
+def _pose_imposee(conception, valeurs):
+    """Vrai quand le compte de l'option retenue est celui d'une pose enregistrée, IMPOSÉ à la conception
+    (``valeurs[option].nb_panneaux`` de source ``impose`` et ``entrees_utilisees.pose``)."""
+    return ((valeurs.get('nb_panneaux') or {}).get('source') == 'impose'
+            and bool((conception.get('entrees_utilisees') or {}).get('pose')))
+
+
+#: Lot 22 (reprise ACAL1900) — pose imposée, lead sans facture ni taille souhaitée : la conception suit la pose
+#: (D-ACAL-97), mais aucune facture ne dit la taille. Le motif est ``facture_absente`` (question de taille, ACAL922).
+REFUS_POSE_SANS_FACTURE = ("Aucune facture d'électricité sur la fiche du lead : les panneaux posés ne disent pas "
+                           "la taille dont il a besoin. Renseignez la facture d'électricité d'hiver (ou la taille "
+                           "souhaitée en kWc) sur la fiche du lead.")
+#: Pose imposée, le lead a une facture, mais la conception rangée ne dit pas la taille des factures.
+CODE_FACTURES_NON_DIMENSIONNEES = 'factures_non_dimensionnees'
+REFUS_FACTURES_NON_DIMENSIONNEES = ("La conception du lead suit les panneaux posés et ne dit pas la taille que ses "
+                                    "factures demandent : aucune cible n'est tirée des factures.")
+
+
+def taille_des_factures(calepinage, conception, watt=None):
+    """ACAL1900 (rejeu R75) — ``(panneaux, kwc)`` de l'option retenue que l'atelier sert comme CIBLE : la taille
+    des factures, jamais la pose. Une pose enregistrée à la main relance la conception (D-ACAL-97, voulu) qui
+    IMPOSE alors son compte (``valeurs[option].nb_panneaux`` de source ``impose`` et ``entrees_utilisees.pose``,
+    ``ventes/conception/valeurs.py::dire_l_impose``) : servir ce compte comme « Factures du lead » faisait de la
+    pose sa propre cible (16 posés ⇒ « Recommandé 16 », l'écart à la cible disparu). La taille des factures reste
+    alors celle que le moteur a dimensionnée depuis les consommations, rangée dans la même conception
+    (``blocs.dimensionnement.recommandation``, ``recommandation_avec`` pour l'option avec batterie), comptée dans
+    le module de la conception (``watt``) par LA règle du moteur (``panneaux_pour_la_meme_puissance``). Hors de ce
+    cas (pas de pose imposée, taille souhaitée du lead souveraine, porteur sans lead), la valeur de la
+    conception telle quelle. Aucune lecture de plus hors d'une pose imposée.
+
+    Lot 22 (reprise ACAL1900) — pose imposée, la taille vient des factures, mais AUCUN dimensionnement rangé (lead
+    sans facture : ``etudes_lignes.dimensionnement_des_lignes`` ne range rien faute de consommation) : ``(None,
+    None)``, jamais la pose servie comme « taille des factures » (``cible_de_la_conception`` dit alors pourquoi)."""
+    option = conception.get('option_retenue')
+    valeurs = (conception.get('valeurs') or {}).get(option) or {}
+    panneaux = (valeurs.get('nb_panneaux') or {}).get('valeur')
+    kwc = (valeurs.get('puissance_kwc') or {}).get('valeur')
+    if not _pose_imposee(conception, valeurs) or _source_de_la_taille(calepinage) != 'factures':
+        return panneaux, kwc
+    bloc = (conception.get('blocs') or {}).get('dimensionnement') or {}
+    # L'option avec batterie sans optimum propre garde la taille de base (``decider_taille_residentielle``).
+    ligne = (option == 'avec' and bloc.get('recommandation_avec')) or bloc.get('recommandation')
+    try:
+        kwc_factures = round(float(ligne['kwc']), 2)
+        panneaux_factures = int(ligne['panneaux'])
+    except (KeyError, TypeError, ValueError):
+        return None, None
+    if kwc_factures <= 0 or panneaux_factures <= 0:
+        return None, None
+    if not watt:
+        return panneaux_factures, kwc_factures
+    from .equipements import panneaux_pour_la_meme_puissance
+
+    nombre = panneaux_pour_la_meme_puissance(kwc_factures, watt)
+    return nombre, round(nombre * float(watt) / 1000, 2)
+
+
 def cible_de_la_conception(calepinage):
     """ACAL2012 — la cible de l'atelier : la taille de la conception COURANTE (option que
     le moteur retient), avec ou sans devis — un devis lié, même envoyé, n'est plus la
@@ -210,14 +267,23 @@ def cible_de_la_conception(calepinage):
         return _refus(refus.get('message') or '', code)
     option = conception.get('option_retenue')
     valeurs = (conception.get('valeurs') or {}).get(option) or {}
-    panneaux = (valeurs.get('nb_panneaux') or {}).get('valeur')
-    kwc = (valeurs.get('puissance_kwc') or {}).get('valeur')
     watt = _watt_du_module_de_la_conception(calepinage, valeurs)
+    panneaux, kwc = taille_des_factures(calepinage, conception, watt)
     # Lane E9 — la version et la raison (mots de l'utilisateur) de CETTE conception : l'atelier dit pourquoi
     # ses chiffres ont changé depuis son ouverture, jamais en silence (aucune lecture de plus : même conception).
+    conception_lue = {'option': option, 'version': conception.get('version'),
+                      'raison': (conception.get('declencheur') or {}).get('raison') or None}
+    if panneaux is None and _pose_imposee(conception, valeurs):
+        # Lot 22 (reprise ACAL1900) — aucune taille des factures : ni la pose, ni l'étiquette « factures »
+        # (``source`` nulle). L'option, la version et la raison restent celles de la conception (complète).
+        from .devis import lead_sans_facture_ni_taille
+
+        refus = (_refus(REFUS_POSE_SANS_FACTURE, motif_facture_absente(), None)
+                 if lead_sans_facture_ni_taille(calepinage)
+                 else _refus(REFUS_FACTURES_NON_DIMENSIONNEES, CODE_FACTURES_NON_DIMENSIONNEES, None))
+        return dict(refus, **conception_lue)
     return {'panneaux': panneaux, 'kwc': kwc, 'panel_watt': watt, 'source': _source_de_la_taille(calepinage),
-            'refus': None, 'motif_code': None, 'option': option, 'version': conception.get('version'),
-            'raison': (conception.get('declencheur') or {}).get('raison') or None}
+            'refus': None, 'motif_code': None, **conception_lue}
 
 
 def memoriser_option_dessinee(calepinage):

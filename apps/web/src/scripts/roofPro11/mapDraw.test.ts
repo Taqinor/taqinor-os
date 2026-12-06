@@ -26,7 +26,7 @@ import {
 } from './mapDraw';
 import { lireCoordonneesCollees, proposerEchange } from './coordonneesCollees'; // ACAL506 / ACAL507
 import { underlayPourDocument } from './underlay'; // ACAL68
-import { dateImageCapturee, semerImageCapture } from './imageCapture'; // ACAL1405
+import { dateImageCapturee, motifSaisieImageCapture, semerImageCapture } from './imageCapture'; // ACAL1405
 import { type Ctx } from './context'; // ACAL68
 import { UNDERLAY_PHOTO_LAYER_ID, UNDERLAY_PLAN_LAYER_ID } from './underlay';
 import { distanceEntreM } from './snap';
@@ -396,6 +396,8 @@ describe('ACAL1405 — date de la photo relue à la réouverture', () => {
       expect(champ(erreur).textContent).not.toBe('');
       expect(dateImageCapturee()).toBeNull();
     }
+    // R72 D1 — la saisie refusée (date sans source) est retenue pour que le refus d'ombre nomme la source.
+    expect(motifSaisieImageCapture()).toContain('source de la date');
   });
 });
 
@@ -584,6 +586,39 @@ describe('ACAL506 / ACAL507 — geocode dans le champ « Adresse »', () => {
       expect(flyTo).toHaveBeenCalledTimes(1);
       expect(flyTo.mock.calls[0][0].center).toEqual([-7.5898, 33.5731]);
     } finally { vi.unstubAllGlobals(); }
+  });
+
+  // R72 D5 — le statut « Cliquez les coins de votre toit » ne se dit que si AUCUN toit n'est dessiné.
+  it('adresse choisie : « Cliquez les coins » sans toit ; avec un toit déjà fermé, le statut ne le redemande pas', async () => {
+    const monterAvec = (toit: boolean) => {
+      document.body.innerHTML = '<form id="rp9-search"><input id="rp9-address"><ul id="rp9-suggestions" hidden></ul></form>';
+      const map = {
+        getSource: () => undefined, flyTo: vi.fn(), jumpTo: vi.fn(), ...methodesCarteInertes(),
+        getZoom: () => 19, getCenter: () => ({ lng: -7.62, lat: 33.58 }), getCanvas: () => ({ clientWidth: 800, clientHeight: 600 }),
+      };
+      const coins = [[-7.62, 33.58], [-7.619, 33.58], [-7.619, 33.581]];
+      const ctx = {
+        opts: { maptilerKey: 'K', imagery: { pays: 'ma' }, reducedMotion: false },
+        vertices: toit ? coins : [], obstacles: [], areas: toit ? [{ id: 'a1', vertices: coins }] : [], activeAreaId: 'a1', closed: toit, centroid: [-7.62, 33.58],
+      } as unknown as Ctx;
+      const setStatus = vi.fn();
+      return { draw: createMapDraw(ctx, { map: map as never, setStatus, updateAreaReadout: vi.fn() }), setStatus };
+    };
+    const choisir = async (toit: boolean) => {
+      const { draw, setStatus } = monterAvec(toit);
+      vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => ({ features: [{ place_name: 'Casablanca' }] }) })));
+      try {
+        await draw.geocode('33.5731, -7.5898');
+        await new Promise((r) => setTimeout(r, 0));
+        setStatus.mockClear();
+        document.querySelectorAll('#rp9-suggestions li')[0].dispatchEvent(new Event('mousedown', { cancelable: true }));
+      } finally { vi.unstubAllGlobals(); }
+      return setStatus.mock.calls.map((c) => String(c[0]));
+    };
+    expect((await choisir(false)).join(' | ')).toContain('Cliquez les coins de votre toit');
+    const avecToit = (await choisir(true)).join(' | ');
+    expect(avecToit).not.toContain('Cliquez les coins');
+    expect(avecToit).toContain('toit');
   });
 
   it('hors bornes : aucune ligne, la barre d’état nomme la latitude, aucun réseau', async () => {

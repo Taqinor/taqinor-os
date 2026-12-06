@@ -1783,9 +1783,14 @@ def resultat_calepinage(calepinage, *, entree=None, layout=None,
     pose['zones'] = _chiffrage_des_zones(document)
     # CALX70 — la simulation persistée, servie si elle décrit ENCORE ce
     # dossier ; lue ICI parce que le ratio DC/AC en tire son écrêtage.
+    porteur_servi = porteur_simulation if porteur_simulation is not None else calepinage
     blocs, perimee, motif, calcule_le = _simulation_servie(
-        porteur_simulation if porteur_simulation is not None else calepinage,
-        empreinte, defauts=_defauts_simulation(pose), reglages=reglages)
+        porteur_servi, empreinte, defauts=_defauts_simulation(pose), reglages=reglages)
+    # Lot 22 (reprise R62) — un fichier météo de moins de douze mois : LA
+    # phrase des écrans (mois manquants, geste), clé servie SEULEMENT alors.
+    from .periode_meteo import periode_servie
+    periode_meteo = periode_servie(getattr(porteur_servi, 'resultat', None),
+                                   perimee=perimee, motif=motif)
     ratio, messages_ratio = _bloc_ratio_dc_ac(
         conception, cablee=cablee, **bornes_ratio,
         # ACAL141 — l'écrêtage de l'étape « ecretage » de la cascade FRAÎCHE
@@ -1983,6 +1988,8 @@ def resultat_calepinage(calepinage, *, entree=None, layout=None,
         'validation': blocs['validation'],
         'simulation_perimee': perimee,
         'motif': motif,
+        # Lot 22 (reprise R62) — absente sur douze mois : réponse inchangée.
+        **({'periode_meteo': periode_meteo} if periode_meteo else {}),
         # ACAL104 (D-ACAL-6) — l'écart entre la production IMPRIMÉE au
         # client (moteur du devis) et le P50 de l'étude technique ; ``null``
         # sans devis lié, sans simulation fraîche ou sans production devis ;

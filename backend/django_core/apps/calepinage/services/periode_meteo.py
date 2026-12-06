@@ -22,14 +22,26 @@ Une série PVGIS couvre toujours des années civiles entières (``startyear`` �
 'fichier'``). Une année type (TMY) est une année : elle n'est jamais partielle.
 
 Module PUR (aucun import Django) : la chaîne, le contrat du devis, le rapport
-et l'écran lisent la même fonction.
+et ``GET resultat/`` (clé ``periode_meteo``, lue par l'écran Production et le
+bandeau de provenance) lisent la même fonction.
+
+LA RELANCE (lot 22, reprise)
+----------------------------
+Un résultat RANGÉ avant la règle est servi périmé. Son empreinte d'entrée n'a
+pas bougé (rien du document n'a changé) : sans garde, ``POST simuler/``
+répondrait « déjà calculé » et le résultat resterait périmé pour toujours.
+:func:`motif_range_comme_annuel` non vide lève donc le court-circuit de
+l'empreinte (``services.simulation.empreinte_deja_calculee``, lue par la vue
+``simuler`` et par ``simuler_calepinage``). ``VERSION_SIMULATION`` n'est PAS
+montée : elle périmerait tous les résultats rangés.
 """
 from __future__ import annotations
 
 __all__ = ['PORTEE_PERIODE_PARTIELLE', 'MOIS_FR', 'MOTIF_PERIODE_PARTIELLE',
-           'MOTIF_RANGE_COMME_ANNUEL', 'SERVICE_FICHIER', 'libelle_periode',
-           'motif_periode', 'motif_range_comme_annuel', 'periode_de_la_serie',
-           'periode_partielle']
+           'MOTIF_RANGE_COMME_ANNUEL', 'MESSAGE_PERIODE_PARTIELLE',
+           'SERVICE_FICHIER', 'libelle_periode', 'motif_periode',
+           'motif_range_comme_annuel', 'periode_de_la_serie',
+           'periode_partielle', 'periode_servie']
 
 #: La portée publiée (``production.total.portee``) d'un résultat qui ne
 #: couvre pas douze mois — jamais ``annee_moyenne``.
@@ -48,12 +60,30 @@ MOTIF_PERIODE_PARTIELLE = (
     'annuelle, productible spécifique, ratio de performance et quantiles non '
     'calculés — {n} mois ne se publient pas comme une année.')
 
-#: Un résultat RANGÉ avant cette règle (somme des mois publiée comme une
-#: année) n'est plus servi : il est périmé, avec ce motif.
-MOTIF_RANGE_COMME_ANNUEL = (
-    'simulation périmée : le fichier météo ne couvre que {n} mois '
-    '({periode}) et ce résultat les publiait comme une année — relancez la '
+#: Le geste qui lève la période partielle, dit sur les écrans du commercial
+#: (jamais dans le rapport d'étude : c'est une consigne, pas un fait).
+_GESTE_ANNEE_ENTIERE = (
+    'Pour une production annuelle : déposez dans l’onglet « Séries » un '
+    'fichier météo qui couvre les douze mois, ou cliquez « Retirer le fichier '
+    'météo » pour revenir à la source météo par défaut, puis relancez la '
     'simulation.')
+
+#: LA phrase des écrans du commercial (refus du devis, écran Production,
+#: bandeau de provenance) sur un résultat FRAIS d'une période partielle : la
+#: cause, les mois qui manquent, le geste. Une seule source (``message``).
+MESSAGE_PERIODE_PARTIELLE = (
+    'Le fichier météo déposé ne couvre que {n} mois ({periode}) : il manque '
+    '{manquants}. La production annuelle n’est donc pas calculée — {n} mois '
+    'ne se publient pas comme une année. ' + _GESTE_ANNEE_ENTIERE)
+
+#: Un résultat RANGÉ avant cette règle (somme des mois publiée comme une
+#: année) n'est plus servi : il est périmé, avec ce motif — la VRAIE cause
+#: (ni le toit ni un réglage n'a changé) et ce que fait la relance.
+MOTIF_RANGE_COMME_ANNUEL = (
+    'simulation périmée : ce résultat comptait comme une année les {n} mois '
+    '({periode}) du fichier météo déposé ; il manque {manquants}. Relancez '
+    'la simulation : elle publiera ces {n} mois sous leur nom, sans '
+    'production annuelle. ' + _GESTE_ANNEE_ENTIERE)
 
 
 def _mois_valides(mois):
@@ -96,8 +126,12 @@ def motif_periode(mois):
 def _periode(rangs):
     if not rangs or len(rangs) >= 12:
         return None
-    return {'mois': rangs, 'nombre': len(rangs),
-            'libelle': libelle_periode(rangs), 'motif': motif_periode(rangs)}
+    manquants = [rang for rang in range(1, 13) if rang not in rangs]
+    return {'mois': rangs, 'nombre': len(rangs), 'manquants': manquants,
+            'libelle': libelle_periode(rangs), 'motif': motif_periode(rangs),
+            'message': MESSAGE_PERIODE_PARTIELLE.format(
+                n=len(rangs), periode=libelle_periode(rangs),
+                manquants=libelle_periode(manquants))}
 
 
 def periode_de_la_serie(meteo, mode, mensuel):
@@ -115,8 +149,9 @@ def periode_de_la_serie(meteo, mode, mensuel):
 def periode_partielle(resultat):
     """La période d'un résultat qui ne couvre pas douze mois, ou ``None``.
 
-    Rend ``{'mois': [..], 'nombre': n, 'libelle': 'janvier à juillet',
-    'motif': <motif servi>}``. Lit d'abord la portée publiée
+    Rend ``{'mois': [..], 'nombre': n, 'manquants': [..], 'libelle':
+    'janvier à juillet', 'motif': <motif du rapport, sans geste>, 'message':
+    <phrase des écrans du commercial : mois manquants et geste>}``. Lit d'abord la portée publiée
     (:data:`PORTEE_PERIODE_PARTIELLE`, ``total.mois_couverts``) ; un résultat
     RANGÉ avant cette règle (portée ``annee_moyenne`` sur un fichier court)
     est reconnu à ses mois sans énergie, sur une série DÉPOSÉE seulement.
@@ -152,5 +187,28 @@ def motif_range_comme_annuel(resultat):
     periode = periode_partielle(resultat)
     if not periode:
         return ''
-    return MOTIF_RANGE_COMME_ANNUEL.format(n=periode['nombre'],
-                                           periode=periode['libelle'])
+    return MOTIF_RANGE_COMME_ANNUEL.format(
+        n=periode['nombre'], periode=periode['libelle'],
+        manquants=libelle_periode(periode['manquants']))
+
+
+def periode_servie(resultat, *, perimee=False, motif=''):
+    """La clé ``periode_meteo`` de ``GET resultat/``, ou ``None``.
+
+    ``None`` sur douze mois, PVGIS, une année type, et quand le résultat est
+    périmé pour une AUTRE cause (``perimee`` vrai, ``motif`` qui n'est pas
+    celui de la période) : la période d'un ancien calcul ne décrit plus le
+    document. Sinon ``{'mois', 'manquants', 'perimee', 'message'}`` :
+    ``message`` est LE texte de l'écran — le motif de péremption d'un
+    résultat rangé comme une année (la relance le recalcule), ou la phrase
+    d'un résultat frais, le même texte que le refus du devis (relancer sans
+    changer de fichier n'y changerait rien : l'écran n'y invite pas)."""
+    periode = periode_partielle(resultat)
+    if not periode:
+        return None
+    a_relancer = motif_range_comme_annuel(resultat)
+    if perimee and motif != a_relancer:
+        return None
+    return {'mois': periode['mois'], 'manquants': periode['manquants'],
+            'perimee': bool(a_relancer),
+            'message': a_relancer or periode['message']}

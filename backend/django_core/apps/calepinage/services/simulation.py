@@ -1172,6 +1172,26 @@ def _simulation_enregistree(calepinage):
     return dict(entete) if isinstance(entete, dict) else {}
 
 
+def empreinte_deja_calculee(porteur, empreinte):
+    """Vrai quand le résultat rangé sur ``porteur`` décrit encore
+    ``empreinte`` ET reste servable : le court-circuit « déjà calculé » de
+    ``simuler_calepinage`` et de la vue ``POST simuler/``.
+
+    Lot 22 (reprise R62) — un résultat RANGÉ avant la règle des périodes
+    partielles (les mois d'un fichier météo court publiés comme une année)
+    est servi périmé alors que son empreinte n'a pas bougé : il se recalcule
+    à la relance, sans ``forcer`` et sans monter ``VERSION_SIMULATION`` (qui
+    périmerait tous les résultats). Tout autre résultat : comparaison
+    d'empreinte inchangée."""
+    from .periode_meteo import motif_range_comme_annuel
+
+    if not empreinte:
+        return False
+    if _simulation_enregistree(porteur).get('hash_entree') != empreinte:
+        return False
+    return not motif_range_comme_annuel(getattr(porteur, 'resultat', None))
+
+
 def _ajouter_avertissement(blocs, texte):
     """Un avertissement FRANÇAIS de plus, sans doublon ni chaîne vide."""
     if not texte:
@@ -1469,9 +1489,9 @@ def simuler_calepinage(calepinage, *, forcer=False, client=None,
         layout=(variante.roof_layout if variante is not None else None))
     empreinte = meta['hash_entree']
 
-    entete = _simulation_enregistree(
-        variante if variante is not None else calepinage)
-    if not forcer and empreinte and entete.get('hash_entree') == empreinte:
+    porteur = variante if variante is not None else calepinage
+    entete = _simulation_enregistree(porteur)
+    if not forcer and empreinte_deja_calculee(porteur, empreinte):
         return {
             'deja_calcule': True,
             'calcule_le': entete.get('calcule_le'),

@@ -67,7 +67,9 @@ def contrat_depuis_servi(servi, kwc_document, *, tolerance_kwc_ratio):
     # ou après : ``periode_partielle`` lit les deux).
     periode = periode_partielle(servi) if servi.get('simule') else None
     if periode and kwc:
-        return dict(rendu, motif=periode['motif'], kwc_simule=kwc)
+        # Reprise lot 22 — LA phrase de l'écran Production (mois manquants,
+        # geste), une seule source : ``periode_meteo.MESSAGE_PERIODE_PARTIELLE``.
+        return dict(rendu, motif=periode['message'], kwc_simule=kwc)
     if not servi.get('simule') or not kwc or p50 is None:
         return None
     complete = total.get('complete') is True

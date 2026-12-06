@@ -6,7 +6,7 @@ import useResource from '../../../../../hooks/useResource'
 import { ecartEstNul, formatDate, formatEcartPct, formatNumber } from '../../../../../lib/format'
 import { reviserEtOuvrir } from '../../../../ventes/reviserDevis'
 import { Suppose } from '../../../production/BandeauProvenanceProduction'
-import { estIncomplet } from '../../../production/BandeauProvenanceProduction.helpers'
+import { estIncomplet, periodeMeteo } from '../../../production/BandeauProvenanceProduction.helpers'
 import { DuSoleilAuReseau } from '../../../production/CartePostesPertes'
 import DiagrammePertes from '../../../production/DiagrammePertes'
 import { MoisParMois } from '../../../production/GraphiqueMensuel'
@@ -582,7 +582,7 @@ export default function EtapeResultats({
           intervalleMs={intervalleMs} onTermine={refetch}
           enregistrerAvant={lectureSeule ? null : enregistrerAvant} aDesRetouches={aDesRetouches} />
       )}
-      {incomplet && (
+      {(incomplet || (simule && periodeMeteo(data))) && (
         <ResultatIncomplet calepinageId={id} data={data} parcours={parcours} onVoirEtapes={voirEtapes} />
       )}
       {complet && (
