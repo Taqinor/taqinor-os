@@ -299,7 +299,7 @@ describe('DiagrammePertes — cascade séquentielle (CALX48)', () => {
   }
 
   it('ACAL1671 : la ligne « Échauffement » dépliée dit la pose retenue, phrase servie telle quelle', async () => {
-    const mention = 'par défaut — à confirmer : pose « chassis » lue sur le document, ligne « pose_libre » de la table société (D-ACAL-84).'
+    const mention = 'par défaut — à confirmer : pose « champ au sol sur châssis » lue sur le document, ligne « Pose libre » de la table société.'
     calepinageApi.calepinages.resultat.mockResolvedValue({ data: avecEntrees({ thermique: { mention } }) })
     rendre()
     const detail = await deplier('thermique')

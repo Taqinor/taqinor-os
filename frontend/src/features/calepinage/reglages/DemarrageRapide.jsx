@@ -326,7 +326,7 @@ export default function DemarrageRapide({ reglages, peutApprouver, onChange, aut
           <span className="font-semibold text-foreground" aria-current="page">Démarrage rapide</span>
         </nav>
       ) : null}
-      <div className={seul ? 'flex items-end justify-between gap-8 px-7 pt-3.5' : ''}>
+      <div className={seul ? 'flex flex-col items-start gap-3 px-4 pt-3.5 sm:flex-row sm:items-end sm:justify-between sm:gap-8 sm:px-7' : ''}>
       <div className="flex flex-col gap-1.5">
         <Titre className={seul ? 'font-display text-[32px] font-bold leading-[1.15] tracking-[-0.02em]' : 'text-base font-semibold text-foreground'}>
           Démarrage rapide
@@ -399,7 +399,7 @@ export default function DemarrageRapide({ reglages, peutApprouver, onChange, aut
             type="button"
             variant="ghost"
             disabled={occupe || enLecture || echecLecture}
-            className="h-11 rounded-[10px] px-3 text-sm text-muted-foreground"
+            className="h-11 rounded-[10px] px-3 text-sm text-muted-foreground max-sm:w-full max-sm:justify-center"
             data-testid="acal405-retirer"
             onClick={() => agir(
               () => calepinageApi.parametres.retirerProfilDepart(),
@@ -411,7 +411,7 @@ export default function DemarrageRapide({ reglages, peutApprouver, onChange, aut
         )}
         <a
           href="/calepinage/reglages#calx69-section-simulation"
-          className="flex h-[52px] items-center rounded-[var(--cal-rayon-pile)] border border-[color:var(--cal-filet-fort)] bg-card px-5 text-[15px] font-semibold text-foreground no-underline hover:bg-muted"
+          className="flex h-[52px] items-center max-sm:w-full max-sm:justify-center rounded-[var(--cal-rayon-pile)] border border-[color:var(--cal-filet-fort)] bg-card px-5 text-[15px] font-semibold text-foreground no-underline hover:bg-muted"
           data-testid="acal405-saisir-main"
         >
           Tout saisir à la main
@@ -420,7 +420,7 @@ export default function DemarrageRapide({ reglages, peutApprouver, onChange, aut
           <BoutonOr
             fleche
             disabled={occupe || enLecture || echecLecture || nbChoisies === 0}
-            className="cal-bouton-or-grand px-6"
+            className="cal-bouton-or-grand px-6 max-sm:w-full max-sm:justify-center"
             data-testid="acal405-appliquer"
             onClick={() => agir(
               () => calepinageApi.parametres.appliquerProfilDepart(choisies),

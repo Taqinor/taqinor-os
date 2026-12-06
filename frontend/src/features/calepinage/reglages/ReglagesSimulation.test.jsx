@@ -1096,6 +1096,32 @@ describe('ACAL405 — Démarrage rapide', () => {
       }
     })
 
+    // R81 — au téléphone (375 px) : l'en-tête (titre + pastille « valeur publiée, non mesurée », la pastille ne rétrécit pas)
+    // s'empilait sur une seule ligne et écrasait le titre ; les trois actions du pied se partageaient une ligne trop étroite.
+    // Le bureau garde sa disposition (`sm:` = 640 px et plus) : l'en-tête passe en colonne, chaque action prend sa ligne.
+    it('R81 — téléphone : l’en-tête s’empile, le pied passe à la ligne et chaque action prend la largeur ; bureau inchangé', async () => {
+      window.history.replaceState(null, '', '/calepinage/reglages/demarrage-rapide')
+      try {
+        mocks.profilDepart.mockResolvedValue({ data: PROFIL })
+        servirReglages({})
+        const { default: DemarrageRapide } = await import('./DemarrageRapide')
+        render(<DemarrageRapide />)
+        const titre = await screen.findByRole('heading', { level: 1, name: 'Démarrage rapide' })
+        const entete = titre.parentElement.parentElement
+        const classes = (n) => n.className.split(/\s+/)
+        // En-tête : colonne au téléphone, la ligne du bureau (titre à gauche, pastille à droite) revient dès `sm:`.
+        expect(classes(entete)).toEqual(expect.arrayContaining(['flex-col', 'sm:flex-row', 'sm:items-end', 'sm:justify-between', 'sm:gap-8']))
+        expect(classes(entete)).toEqual(expect.arrayContaining(['px-4', 'sm:px-7']))
+        // Pied : il passe déjà à la ligne ; ses trois actions prennent la largeur au téléphone seulement.
+        expect(classes(screen.getByTestId('acal405-pied'))).toContain('flex-wrap')
+        for (const id of ['acal405-retirer', 'acal405-saisir-main', 'acal405-appliquer']) {
+          expect(classes(screen.getByTestId(id)), id).toEqual(expect.arrayContaining(['max-sm:w-full', 'max-sm:justify-center']))
+        }
+      } finally {
+        window.history.replaceState(null, '', '/')
+      }
+    })
+
     it('seul sur sa route : titre de page 28 px, sans second fil d’Ariane (la page en porte déjà un) ; `autonome` le rend', async () => {
       window.history.replaceState(null, '', '/calepinage/reglages/demarrage-rapide')
       try {
