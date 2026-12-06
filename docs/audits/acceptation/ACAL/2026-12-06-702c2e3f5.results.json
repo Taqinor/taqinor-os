@@ -1,0 +1,119 @@
+{
+  "sha": "702c2e3f5e8b83a8d515fc4c245cac4719710da6",
+  "date": "2026-12-06",
+  "groupe": "ACAL",
+  "verdict": "PASS",
+  "couvre": [
+    "ACAL1403",
+    "ACAL1901",
+    "ACAL1429",
+    "ACAL1292",
+    "ACAL495",
+    "ACAL1736",
+    "ACAL979",
+    "ACAL562",
+    "ACAL466",
+    "ACAL2012",
+    "ACAL2022",
+    "ACAL1967"
+  ],
+  "couvre_avec_ecart": [],
+  "etapes": [
+    {
+      "id": "L22.1",
+      "taches": [
+        "ACAL2012",
+        "ACAL2022",
+        "ACAL1967"
+      ],
+      "verdict": "PASS",
+      "base_verdict": null,
+      "corps": "PASS",
+      "trace": "docs/audits/acceptation/ACAL/traces/2026-12-05/preuves-R40.md",
+      "oracles": {
+        "1": "NA",
+        "2": "NA",
+        "3": "NA",
+        "4": "NA",
+        "5": "NA",
+        "6": "NA",
+        "7": "NA",
+        "8": "NA",
+        "9": "NA",
+        "10": "NA"
+      }
+    },
+    {
+      "id": "L22.2",
+      "taches": [
+        "ACAL1403",
+        "ACAL1901",
+        "ACAL1429",
+        "ACAL1292"
+      ],
+      "verdict": "PASS",
+      "base_verdict": null,
+      "corps": "PASS",
+      "trace": "docs/audits/acceptation/ACAL/traces/2026-12-05/preuves-R41.md",
+      "oracles": {
+        "1": "NA",
+        "2": "NA",
+        "3": "NA",
+        "4": "NA",
+        "5": "NA",
+        "6": "NA",
+        "7": "NA",
+        "8": "NA",
+        "9": "NA",
+        "10": "NA"
+      }
+    },
+    {
+      "id": "L22.3",
+      "taches": [
+        "ACAL466"
+      ],
+      "verdict": "PASS",
+      "base_verdict": null,
+      "corps": "PASS",
+      "trace": "docs/audits/acceptation/ACAL/traces/2026-12-05/preuves-R43.md",
+      "oracles": {
+        "1": "NA",
+        "2": "NA",
+        "3": "NA",
+        "4": "NA",
+        "5": "NA",
+        "6": "NA",
+        "7": "NA",
+        "8": "NA",
+        "9": "NA",
+        "10": "NA"
+      }
+    },
+    {
+      "id": "L22.4",
+      "taches": [
+        "ACAL495",
+        "ACAL1736",
+        "ACAL979",
+        "ACAL562"
+      ],
+      "verdict": "PASS",
+      "base_verdict": null,
+      "corps": "PASS",
+      "trace": "docs/audits/acceptation/ACAL/traces/2026-12-05/preuves-R83.md",
+      "oracles": {
+        "1": "NA",
+        "2": "NA",
+        "3": "NA",
+        "4": "NA",
+        "5": "NA",
+        "6": "NA",
+        "7": "NA",
+        "8": "NA",
+        "9": "NA",
+        "10": "NA"
+      }
+    }
+  ]
+}
