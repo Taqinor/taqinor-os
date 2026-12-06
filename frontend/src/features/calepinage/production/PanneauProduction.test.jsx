@@ -1223,16 +1223,30 @@ describe('PanneauProduction — tableau mensuel complet (ACAL707)', () => {
     expect(screen.queryByTestId('acal707-mensuel')).toBeNull()
   })
 
-  it('un bloc entier absent : sa colonne n’apparaît pas', async () => {
+  it('ACAL1633 — un bloc entier absent : la colonne reste, dit « — » UNE fois avec son motif (jamais 12 fois)', async () => {
     localStorage.setItem(CLE_EXPERT, '1')
     servirModifie((p) => { delete p.bilan_mensuel; p.gain_inclinaison = null })
     rendre()
     const table = await screen.findByTestId('acal707-mensuel')
-    expect(within(table).queryByText('Température')).toBeNull()
-    expect(within(table).queryByText('PR')).toBeNull()
-    expect(within(table).queryByText('Irradiation horizontale')).toBeNull()
+    for (const t of ['Température', 'PR', 'Irradiation horizontale']) expect(within(table).getByText(t)).toBeInTheDocument()
+    for (const cle of ['temperature', 'pr', 'horizontale']) {
+      const absent = within(table).getAllByTestId(`acal1633-absent-${cle}`)
+      expect(absent).toHaveLength(1)
+      expect(absent[0]).toHaveTextContent(/^—\s*non servi/)
+      expect(absent[0]).toHaveAttribute('rowspan', '12')
+      expect(screen.queryByTestId(`acal707-${cle}-1`)).toBeNull()
+    }
+    expect(within(table).queryByText('non calculée')).toBeNull()
     expect(within(table).getByText('Irradiation du plan')).toBeInTheDocument()
-    expect(within(table).getByText('Production')).toBeInTheDocument()
+    expect(screen.getByTestId('acal707-plan-1')).toHaveTextContent('79,0 kWh/m²')
+    expect(screen.getByTestId('acal707-production-1')).toHaveTextContent('880 kWh')
+  })
+
+  it('ACAL1633 — le motif servi par le serveur remplace le motif générique', async () => {
+    localStorage.setItem(CLE_EXPERT, '1')
+    servirModifie((p) => { p.gain_inclinaison = { motif_omission: 'Plan du toit incomplet.' } })
+    rendre()
+    expect(await screen.findByTestId('acal1633-absent-horizontale')).toHaveTextContent('Plan du toit incomplet.')
   })
 })
 
