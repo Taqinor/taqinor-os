@@ -26,7 +26,7 @@ import EtapePanneaux from './EtapePanneaux'
 import { usePoseVivante } from './panneaux/constructeur'
 import { jourMois, ligneModule } from './panneaux/formats'
 import { lireServi, oublierLecturesServies } from './panneaux/lectures'
-import { publierPoseModifiee } from '../../simulationFraiche' // Lot 23 / O-2
+import { INTERVALLE_SIMULATION_MS, publierPoseModifiee } from '../../simulationFraiche' // Lot 23 / O-2, O-7
 import { kwh } from '../../../production/ResultatHeros.helpers'
 
 // ACAL1728 — le registre SERVI des « ? » (`data/explications.json`, lu comme `explications.garde.test.js`).
@@ -1151,10 +1151,51 @@ describe('étape Panneaux — sur la carte', () => {
     await waitFor(() => expect(puce).toHaveTextContent('Production la première année'))
     act(() => publierPoseModifiee(7, true))
     expect(puce).not.toHaveTextContent('Production la première année')
-    expect(puce).not.toHaveTextContent(kwh(servi.production.total.p50_kwh))
+    // Espaces normalisés (la valeur rendue est insécable) : sinon l'assertion « absent » passerait à vide.
+    expect(sansEspaces(puce.textContent)).not.toContain(sansEspaces(kwh(servi.production.total.p50_kwh)))
     expect(puce).toHaveTextContent('Production · conception')
     act(() => publierPoseModifiee(7, false)) // enregistrée : la simulation servie redevient celle de l'écran
     expect(puce).toHaveTextContent('Production la première année')
+  })
+
+  /* Lot 23 / O-7 (rejeu R85) — après « Enregistrer », la simulation partie seule est en file : le serveur la dit
+     (`simulation_automatique.en_cours`). La bande dit « Simulation en cours », jamais « à refaire … Relancez-la » ; elle
+     relit le résultat d'elle-même et le chiffre revient à la fin, sans nouvel enregistrement. */
+  const sansEspaces = (texte) => String(texte).replace(/\s/g, '')
+  const PERIME_EN_COURS = () => {
+    const perime = exempleContrat('calepinage', 'calepinage_resultat', 'exemple_perime')
+    return { ...perime, simulation_automatique: { ...perime.simulation_automatique, en_cours: true, job_id: 7 } }
+  }
+
+  it('O-7 — simulation en file après l’enregistrement : « Simulation en cours », jamais « à refaire … Relancez-la »', async () => {
+    servir({ resultat: PERIME_EN_COURS() })
+    monterConstructeur()
+    rendre()
+    const puce = within(noeudCarte).getByTestId('cal-sur-carte-resume')
+    await waitFor(() => expect(puce).toHaveTextContent('Simulation en cours'))
+    expect(puce).not.toHaveTextContent('Simulation à refaire')
+    expect(puce).not.toHaveTextContent('Relancez')
+  })
+
+  it('O-7 — la simulation finie est relue d’elle-même : son chiffre s’affiche sans nouvel enregistrement', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const frais = exempleContrat('calepinage', 'calepinage_resultat', 'exemple')
+      servir({ resultat: PERIME_EN_COURS() })
+      monterConstructeur()
+      rendre()
+      const puce = within(noeudCarte).getByTestId('cal-sur-carte-resume')
+      await waitFor(() => expect(puce).toHaveTextContent('Simulation en cours'))
+      calepinageApi.calepinages.resultat.mockResolvedValue({ data: frais })
+      for (let i = 0; i < 3; i += 1) {
+        await act(async () => { await vi.advanceTimersByTimeAsync(INTERVALLE_SIMULATION_MS) })
+      }
+      await waitFor(() => expect(puce).toHaveTextContent('Production la première année'))
+      expect(sansEspaces(puce.textContent)).toContain(sansEspaces(kwh(frais.production.total.p50_kwh)))
+      expect(puce).not.toHaveTextContent('Simulation en cours')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('puce : résultat publié INCOMPLET → l’estimation reste, et la simulation est CITÉE à côté (ACAL1914), jamais à sa place', async () => {
