@@ -1116,6 +1116,20 @@ describe('étape Panneaux — sur la carte', () => {
     expect(puce.textContent.split('Simulation à refaire').length).toBe(2)
   })
 
+  // Reprise lot 22 — périmé parce que le fichier météo déposé est court (ni le toit ni un réglage n'a changé) : la bande dit la
+  // VRAIE cause servie (`periode_meteo.message`), jamais « le toit ou un réglage de votre société a changé ».
+  it('reprise lot 22 — périmé pour un fichier météo court : la bande dit la cause servie, pas « le toit ou un réglage »', async () => {
+    const message = 'simulation périmée : ce résultat comptait comme une année les 7 mois (janvier à juillet) du fichier '
+      + 'météo déposé ; il manque août à décembre. Relancez la simulation.'
+    servir({ resultat: { simule: false, simulation_perimee: true, production: null, pose: null,
+      periode_meteo: { mois: [1, 2, 3, 4, 5, 6, 7], manquants: [8, 9, 10, 11, 12], perimee: true, message } } })
+    monterConstructeur({ prod: '—', cover: '—' })
+    rendre()
+    const puce = within(noeudCarte).getByTestId('cal-sur-carte-resume')
+    await waitFor(() => expect(puce).toHaveTextContent(message))
+    expect(puce).not.toHaveTextContent('le toit ou un réglage')
+  })
+
   // R74-O5 — tel que servi : un résultat périmé est `simule: false` (contrat `exemple_perime`), production nulle.
   it('R74-O5 — résultat périmé servi `simule: false` : la bande dit « Simulation à refaire »', async () => {
     servir({ resultat: { simule: false, simulation_perimee: true, production: null, pose: null } })

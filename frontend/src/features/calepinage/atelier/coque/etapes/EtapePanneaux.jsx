@@ -16,7 +16,7 @@ import { jourMois, ligneModule } from './panneaux/formats'
 import { useCibleFactures, useLectureServie } from './panneaux/lectures'
 import ValeurUnite from './panneaux/ValeurUnite'
 import { fmtKwc, modulesServis, productionPubliee, publieePourLaPose, simulationARefaire, simulationIncomplete } from './panneaux/sources'
-import { SIMULATION_A_REFAIRE } from '../../../production/BandeauProvenanceProduction.helpers' // T4-X2-002
+import { SIMULATION_A_REFAIRE, phraseSimulationARefaire } from '../../../production/BandeauProvenanceProduction.helpers' // T4-X2-002
 import Pourquoi from '../../../commun/Pourquoi' // ACAL1728 — le « ? » unique des chiffres
 import { GESTES, lireOutils } from './EtapeToit.helpers' // ACAL1728 — Annuler / Rétablir de la barre de carte
 
@@ -568,7 +568,12 @@ function PuceResume({ figures, publiee, site = null, aRefaire = false, partDeLaC
   // bande (jamais dans une case de chiffre, qui débordait sous la pile de zoom).
   const phrase = publiee ? null : figures.tailles
   // T4-X2-002 — la simulation enregistrée est périmée : DIT, avec le geste pour la refaire (jamais un silence).
-  const aRefaireTexte = !publiee && aRefaire ? `${SIMULATION_A_REFAIRE} Relancez-la à l’étape Les résultats.` : null
+  // Reprise lot 22 — la VRAIE cause, comme le bandeau de Production : un fichier météo court dit sa période (le serveur y joint déjà
+  // le geste « Relancez la simulation »), sinon le toit ou un réglage, avec le geste pour la refaire.
+  const causeARefaire = phraseSimulationARefaire(resultat)
+  const aRefaireTexte = !publiee && aRefaire
+    ? (causeARefaire === SIMULATION_A_REFAIRE ? `${causeARefaire} Relancez-la à l’étape Les résultats.` : causeARefaire)
+    : null
   // ACAL1914 — la simulation est faite mais incomplète : sa production servie est DITE à côté de l'estimation, nommée borne haute.
   const incompleteTexte = !publiee && incomplete
     ? `La simulation dit ${kwh(incomplete.p50)} (résultat incomplet : borne haute)${incomplete.nonRaccordes > 0
