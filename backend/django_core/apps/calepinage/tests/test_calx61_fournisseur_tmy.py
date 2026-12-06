@@ -39,8 +39,8 @@ from unittest import mock
 
 from django.test import SimpleTestCase
 
+from apps.calepinage.services.temperatures_tmy import MENTION_CHAUD_SUPPOSE
 from apps.calepinage.services.electrique import (
-    MENTION_CHAUD_SUPPOSE,
     MENTION_NON_SOURCEE,
     SOURCE_SAISIE,
     SOURCE_TMY,

@@ -36,16 +36,18 @@ _NOMS = {
     'reserve_backup_kwh': 'Réserve de secours',
     'heures_charge': 'Heures de charge',
     'heures_decharge': 'Heures de décharge',
-    # PanneauBatterie.helpers.js::LIBELLES_SIMPLES.
+    # SecoursBatterie.jsx (champ « Durée de coupure à tenir (heures) », légende « Appareils à tenir pendant une
+    # coupure »)
+    # et FenetresBatterie.jsx (champ « Part de la consommation qu’on accepte d’effacer (%) », sans l'unité).
     'duree_secours_h': 'Durée de coupure à tenir',
-    'appareils': 'Les appareils à tenir',
-    'part_effacable_pct': 'Part effaçable',
+    'appareils': 'Appareils à tenir pendant une coupure',
+    'part_effacable_pct': 'Part de la consommation qu’on accepte d’effacer',
     'plafond_effacable_kw': 'Puissance effaçable maximale',
-    # La fiche de la batterie (PanneauBatterie.jsx : « Capacité utile » ;
-    # FichesIncompletes.helpers.js : « Profondeur de décharge »).
-    'capacite_utile_kwh': 'Capacité utile',
-    'dod_pct': 'Profondeur de décharge',
-    'rendement_ar_pct': 'Rendement aller-retour',
+    # La fiche produit de la batterie, où l'on saisit ces deux valeurs (ProduitForm.jsx : « Capacité utilisable (kWh) »,
+    # « Profondeur de décharge — plage utile (%) », sans l'unité). Le rendement aller-retour n'a AUCUN champ de saisie
+    # à l'écran : il n'est pas nommé (jamais un nom inventé, jamais la clé).
+    'capacite_utile_kwh': 'Capacité utilisable',
+    'dod_pct': 'Profondeur de décharge — plage utile',
     # Raccordement.helpers.js — les libellés de l'écran Raccordement.
     'plafond_injection_kw': 'Plafond d’injection',
     'plafond_injection_justification': 'Justification du plafond',

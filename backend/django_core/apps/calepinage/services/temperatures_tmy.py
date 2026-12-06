@@ -62,7 +62,16 @@ from .pvgis_serie import (
 )
 from .valeurs import nombre as _nombre
 
-__all__ = ['temperatures_sans_reseau', 'temperatures_tmy']
+__all__ = ['temperatures_sans_reseau', 'temperatures_tmy', 'MENTION_CHAUD_SUPPOSE']
+
+#: Lot 22 — la mention du cas MÉLANGÉ : le froid vient du fichier météo du site
+#: (source ``tmy``), seul le chaud est un repli parce que la fiche du module ne
+#: publie pas son NOCT. Dire « celles du site ne sont pas connues » (la phrase
+#: ci-dessus) serait faux pour le froid. Le début de phrase reste celui que
+#: ``parcours_guide`` reconnaît (« températures habituelles supposées »).
+MENTION_CHAUD_SUPPOSE = (
+    'températures habituelles supposées pour le chaud seulement : la fiche du '
+    'module ne donne pas son NOCT ; le froid vient du fichier météo du site')
 
 #: Le limiteur de cadence PARTAGÉ par tous les appels TMY de ce fournisseur
 #: (cf. la docstring du module). Sa construction n'ouvre aucune connexion.
