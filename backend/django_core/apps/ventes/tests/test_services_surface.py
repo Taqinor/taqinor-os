@@ -86,6 +86,8 @@ SURFACE_PUBLIQUE = (
     "LigneKit",
     "LinkError",
     "MESSAGE_LEAD_AGRICOLE",
+    # Lot 22 (simulation 534) — lus par calepinage/tasks.py (tâche).
+    "MESSAGE_SIMULATION_EN_COURS",
     "MOTIF_CATALOGUE",
     "MOTIF_FACTURE_ABSENTE",
     "MOTIF_LOCALISATION",
@@ -106,6 +108,7 @@ SURFACE_PUBLIQUE = (
     "SOCLES_PAR_PANNEAU",
     "STRUCTURES_PAR_PANNEAU",
     "SaleWarningError",
+    "SimulationEnCours",
     "StockInsuffisantError",
     "SyncLayoutError",
     "TOLERANCE_ARBITRAGE_MODULES",
@@ -315,6 +318,7 @@ SURFACE_PUBLIQUE = (
     # ACAL299 — effacement d'un dépôt de toiture (photos de site).
     "supprimer_fichier_toiture",
     "sync_devis_from_layout",
+    "tache_qui_simule_la_pose",
     "type_image_toiture",
     # ACAL314 — chemins relatifs (proxy Django) de l'affiche.
     "url_fichier_toiture_devis",
