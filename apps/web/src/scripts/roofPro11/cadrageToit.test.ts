@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
 import { apiCamera, cadrerToit, type CarteCadrable } from './cadrageToit';
-import type { LngLat } from '../../lib/roof';
+import { zoomToFitRing, type LngLat } from '../../lib/roof';
+import { PITCH_VIEW } from './constants';
 import * as THREE from 'three';
 import { creerPoignees3d } from './poigneesSommets3d';
 import { poserPresentation } from './presentationCarte';
@@ -17,7 +18,7 @@ function rect(lng0: number, lat0: number, wEW: number, hNS: number): LngLat[] {
   return [[lng0, lat0], [lng0 + dLng, lat0], [lng0 + dLng, lat0 + dLat], [lng0, lat0 + dLat]];
 }
 
-function carte({ moving = false } = {}) {
+function carte({ moving = false, W = 970, H = 790 } = {}) {
   const handlers: Record<string, Array<(e: { originalEvent?: unknown }) => void>> = {};
   const once: Record<string, Array<() => void>> = {};
   const map = {
@@ -28,7 +29,7 @@ function carte({ moving = false } = {}) {
     once: vi.fn((t: string, fn: () => void) => { (once[t] ||= []).push(fn); }),
     on: vi.fn((t: string, fn: (e: { originalEvent?: unknown }) => void) => { (handlers[t] ||= []).push(fn); }),
     off: vi.fn(),
-    getContainer: () => ({ clientWidth: 970, clientHeight: 790 }),
+    getContainer: () => ({ clientWidth: W, clientHeight: H }),
   };
   const fire = (t: string, e: { originalEvent?: unknown } = {}) => {
     (handlers[t] || []).forEach((f) => f(e));
@@ -251,12 +252,12 @@ describe('cibleFermetureToit — la caméra après « Terminer le tracé » (ACA
     const libre = cibleFermetureToit({ ...entree, erp: true, margesPx: marges });
     // La zone libre (446 × 702 px) est plus étroite que la carte (970 × 790) : le toit se cadre à un zoom plus faible…
     expect(libre.zoom).toBeLessThan(pleine.zoom - 0.5);
-    // … et tient dans la zone libre : 9 m ≤ 42 % de ses 446 px (cote la plus courte), jamais sous le panneau.
+    // … et tient dans la zone libre : 9 m = 72 % de ses 446 px (cote la plus courte), jamais sous le panneau.
     const [minLng, minLat, maxLng, maxLat] = [Math.min(...anneau.map((p) => p[0])), Math.min(...anneau.map((p) => p[1])), Math.max(...anneau.map((p) => p[0])), Math.max(...anneau.map((p) => p[1]))];
     const mParPx = (2 * Math.PI * 6378137 * Math.cos((libre.center[1] * Math.PI) / 180)) / (512 * 2 ** libre.zoom);
     const largeurPx = ((maxLng - minLng) * (Math.PI / 180) * 6378137 * Math.cos((libre.center[1] * Math.PI) / 180)) / mParPx;
-    expect(largeurPx).toBeLessThanOrEqual(0.42 * 446 + 1);
-    expect(largeurPx).toBeGreaterThan(0.4 * 446);
+    expect(largeurPx).toBeLessThanOrEqual(0.72 * 446 + 1);
+    expect(largeurPx).toBeGreaterThan(0.7 * 446);
     // Le centre de la zone libre est 154 px à gauche de celui de la carte : la caméra se pose à l'EST du toit.
     expect(libre.center[0]).toBeGreaterThan((minLng + maxLng) / 2);
     expect(libre.center[1]).toBeGreaterThan((minLat + maxLat) / 2 - 1e-9); // 88 px couverts en haut : la caméra vise un peu au nord
@@ -273,21 +274,48 @@ describe('cibleFermetureToit — la caméra après « Terminer le tracé » (ACA
   describe('cadrerALaFermeture — le même recadrage pour le double-clic et le bouton', () => {
     const marges = { haut: 88, gauche: 108, droite: 416, bas: 0 };
 
-    it('reprend le dernier cadrage de l’hôte : le toit au centre de la zone LIBRE, hors du panneau de droite', () => {
+    it('reprend les marges du dernier cadrage de l’hôte : le toit au centre de la zone LIBRE, hors du panneau de droite, plus grand qu’à l’étape', () => {
       const { map } = creerCarte();
       const api = apiCamera(map as never, sources(), true);
       api.cadrerToit({ zoomMax: 22, basPx: 0, margesPx: marges });
       const hote = map.jumpTo.mock.calls[0][0];
       map.jumpTo.mockClear();
+      expect(api.margesZoneLibre()).toEqual(marges); // le repli de la fermeture et la bulle du glissé lisent ces marges
       expect(api.cadrerALaFermeture()).toBe(true);
       expect(map.jumpTo).toHaveBeenCalledTimes(1);
       const pose = map.jumpTo.mock.calls[0][0];
-      expect(pose.zoom).toBeCloseTo(hote.zoom, 9);
-      expect(pose.center[0]).toBeCloseTo(hote.center[0], 9);
-      expect(pose.center[1]).toBeCloseTo(hote.center[1], 9);
+      expect(pose.zoom).toBeGreaterThan(hote.zoom); // 72 % de la zone libre au lieu de 42 %
       // Le centre de la zone libre est 154 px à gauche de celui de la carte : la caméra se pose à l'EST du toit.
       const centreToit = toit.reduce((s, p) => s + p[0], 0) / toit.length;
       expect(pose.center[0]).toBeGreaterThan(centreToit);
+    });
+
+    // ACAL1422 (reprise) — le chemin RÉEL de l'écran : l'hôte (`cadrageZoneLibre.js::cadrerDansZoneLibre`) cadre l'étape avec
+    // les marges qu'il MESURE (rail 108, panneau de droite 416, bandeau 88), puis `go3DView` appelle `cadrerALaFermeture`.
+    // Seuil de la tâche : le toit « remplit la carte (≥ 40 % de sa largeur) », mesuré contre la largeur de la CARTE ENTIÈRE
+    // (1440 px, la plus sévère : la zone libre n'en fait que 916), et le toit entier reste dans la zone libre, centré.
+    it('écran 1440 × 900, rail 108 / panneau 416 / bandeau 88 : le toit occupe ≥ 40 % de la carte et reste centré dans la zone libre', () => {
+      const [W, H] = [1440, 900];
+      const { map } = creerCarte({ W, H });
+      const api = apiCamera(map as never, sources(), true);
+      api.cadrerToit({ zoomMax: 22, basPx: 0, margesPx: marges });
+      map.jumpTo.mockClear();
+      expect(api.cadrerALaFermeture()).toBe(true);
+      const pose = map.jumpTo.mock.calls[0][0] as { center: LngLat; zoom: number };
+      const cos = Math.cos((pose.center[1] * Math.PI) / 180);
+      const mParPx = (2 * Math.PI * R * cos) / (512 * 2 ** pose.zoom);
+      const ecran = ([lng, lat]: LngLat) => [W / 2 + ((lng - pose.center[0]) * DEG2M * cos) / mParPx, H / 2 - ((lat - pose.center[1]) * DEG2M) / mParPx];
+      const pts = toit.map(ecran);
+      const [x0, x1] = [Math.min(...pts.map((p) => p[0])), Math.max(...pts.map((p) => p[0]))];
+      const [y0, y1] = [Math.min(...pts.map((p) => p[1])), Math.max(...pts.map((p) => p[1]))];
+      const libre = { x0: marges.gauche, y0: marges.haut, x1: W - marges.droite, y1: H - marges.bas };
+      expect((x1 - x0) / W).toBeGreaterThanOrEqual(0.4);
+      expect(x0).toBeGreaterThanOrEqual(libre.x0);
+      expect(x1).toBeLessThanOrEqual(libre.x1);
+      expect(y0).toBeGreaterThanOrEqual(libre.y0);
+      expect(y1).toBeLessThanOrEqual(libre.y1);
+      expect((x0 + x1) / 2).toBeCloseTo((libre.x0 + libre.x1) / 2, 0);
+      expect((y0 + y1) / 2).toBeCloseTo((libre.y0 + libre.y1) / 2, 0);
     });
 
     it('sans cadrage préalable de l’hôte : toute la carte, au plafond 22 de l’atelier (le toit remplit, il ne reste pas à ~8 %)', () => {
@@ -328,6 +356,7 @@ describe('cibleFermetureToit — la caméra après « Terminer le tracé » (ACA
       expect(corps).toContain('camera?.cadrerALaFermeture()');
       expect(corps).toContain('cibleFermetureToit(');
       expect(corps.indexOf('camera?.cadrerALaFermeture()')).toBeLessThan(corps.indexOf('cibleFermetureToit('));
+      expect(corps).toContain('margesPx: camera?.margesZoneLibre()'); // le repli reçoit aussi les marges mesurées
     });
   });
 
@@ -336,6 +365,10 @@ describe('cibleFermetureToit — la caméra après « Terminer le tracé » (ACA
     const cible = cibleFermetureToit({ ...entree, carte: illisible, erp: false });
     expect(cible.zoom).toBeLessThanOrEqual(19);
     expect(cible.pitch).toBeGreaterThan(0);
+    // ACAL1422 (reprise) — inchangé au pixel près, même si des marges arrivent : le centre du tracé, `zoomToFitRing`, `PITCH_VIEW`.
+    const avecMarges = cibleFermetureToit({ ...entree, carte: illisible, erp: false, margesPx: { haut: 88, gauche: 108, droite: 416, bas: 0 } });
+    expect(avecMarges).toEqual({ center: entree.centre, zoom: zoomToFitRing([...anneau]), pitch: PITCH_VIEW });
+    expect(cible).toEqual(avecMarges);
   });
 });
 

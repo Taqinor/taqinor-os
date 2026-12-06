@@ -6,7 +6,7 @@
 import { WGS84_RADIUS } from '../../lib/geo';
 import { type LngLat, type OptionsCadrage as OptionsCadrageToit } from '../../lib/roof';
 import { appliquerVue, cibleVue, type NomVue } from './vuesCamera';
-import { ZOOM_MAX_FERMETURE_ATELIER } from './vueFermetureToit';
+import { PART_FERMETURE_ATELIER, ZOOM_MAX_FERMETURE_ATELIER } from './vueFermetureToit';
 import { borneMarge, cadrageZoneLibre } from './zoneLibre';
 import { poserEtapeAtelier, poserPresentation, type CartePresentable, type EtapeAtelier } from './presentationCarte';
 
@@ -56,7 +56,7 @@ export interface SourcesCamera {
 /** ACAL1839 — la part de la zone libre (largeur ET hauteur) que le volume occupe au plus : l'air autour de la maison ; sans
  *  `part` demandée (atelier), un peu moins, ses cartes flottantes n'étant pas toutes comptées dans ses marges. */
 const PART_VOLUME_MAX = 0.8;
-const PART_VOLUME_ATELIER = 0.72;
+const PART_VOLUME_ATELIER = PART_FERMETURE_ATELIER; // un seul chiffre : la même part que le toit à la fermeture du contour
 const M_PAR_DEG = (Math.PI / 180) * WGS84_RADIUS;
 
 /**
@@ -167,7 +167,10 @@ export function apiCamera(map: CarteCadrable & CartePresentable, sources: Source
     /** ACAL1422 — la caméra à la FERMETURE du contour (double-clic, double-tap, « Terminer le tracé » : un seul chemin). Le
      *  toit est posé (jumpTo, re-posé à `idle`) au centre de la zone LIBRE avec les marges que l'hôte a demandées en dernier
      *  (rail, panneau de droite…), au plafond de l'atelier sinon : une animation que le geste suivant coupe laissait le toit à ~8 %. */
-    cadrerALaFermeture: () => cadrerToit(map, sources, { zoomMax: ZOOM_MAX_FERMETURE_ATELIER, ...dernier }),
+    cadrerALaFermeture: () => cadrerToit(map, sources, { zoomMax: ZOOM_MAX_FERMETURE_ATELIER, ...dernier, part: PART_FERMETURE_ATELIER }),
+    /** ACAL1422 (reprise) — les pixels couverts que l'hôte a MESURÉS en dernier (`cadrageZoneLibre.js::margesCouvertes`) :
+     *  le repli de la fermeture (`cibleFermetureToit`) et la bulle de cause du glissé se bornent à la même zone libre. */
+    margesZoneLibre: () => dernier?.margesPx,
     modePresentation: (actif: boolean, vue?: VueClient) => poserPresentation(map, actif, vue ? tenue(vue) : undefined),
     /** Suites v2 — l'étape guidée montrée par la coque (`null` : Expert, vue client) : chaque repère à l'étape de sa maquette. */
     etapeAtelier: (etape: EtapeAtelier | null) => poserEtapeAtelier(map, etape),

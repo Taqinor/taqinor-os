@@ -12,6 +12,11 @@ import { cadrageZoneLibre, type MargesCouvertes } from './zoneLibre';
 /** Le plafond de zoom de l'atelier ERP (le même que `useAtelierBoot.js::ZOOM_MAX_CADRAGE_ATELIER`). */
 export const ZOOM_MAX_FERMETURE_ATELIER = 22;
 
+/** ACAL1422 (reprise) — à la fermeture du contour, la plus grande dimension du toit occupe 72 % de la plus petite cote de
+ *  la zone LIBRE (la part déjà donnée au volume de la maison dans l'atelier, `cadrageToit.ts`). À 0,42 (le cadrage d'une
+ *  étape) le toit ne prenait que 341 px des 916 × 812 px libres d'un écran 1440 × 900 : 24 % de la carte. */
+export const PART_FERMETURE_ATELIER = 0.72;
+
 export interface EntreeFermeture {
   anneau: readonly LngLat[];
   centre: LngLat;
@@ -27,7 +32,7 @@ export interface EntreeFermeture {
 export function cibleFermetureToit(e: EntreeFermeture): { center: LngLat; zoom: number; pitch: number } {
   if (e.erp) {
     const { clientWidth, clientHeight } = e.carte.getContainer();
-    const cadre = cadrageZoneLibre([[...e.anneau]], clientWidth, clientHeight, e.margesPx, { zoomMax: ZOOM_MAX_FERMETURE_ATELIER });
+    const cadre = cadrageZoneLibre([[...e.anneau]], clientWidth, clientHeight, e.margesPx, { zoomMax: ZOOM_MAX_FERMETURE_ATELIER, part: PART_FERMETURE_ATELIER });
     if (cadre) return { ...cadre, pitch: e.carte.getPitch() };
   }
   return { center: e.centre, zoom: e.anneau.length >= 3 ? zoomToFitRing([...e.anneau]) : e.carte.getZoom(), pitch: PITCH_VIEW };
