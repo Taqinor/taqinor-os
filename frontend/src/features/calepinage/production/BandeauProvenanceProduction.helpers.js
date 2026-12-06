@@ -1,4 +1,7 @@
 // ENF22 — helpers extraits de BandeauProvenanceProduction.jsx (react-refresh/only-export-components) : le fichier composant n'exporte plus que des composants.
+import { formatNumber } from '../../../lib/format'
+import { LIBELLES_REGLAGES, LIBELLES_SANS_SOURCE, libelleReglage, nombreAvecUnite, valeurLisible } from '../reglages/profilDepart'
+import { SPECS_TABLES } from '../reglages/tablesReglages'
 
 /* ============================================================================
    ACAL52 — LA BORNE HAUTE ET LES RÉGLAGES UTILISÉS, DITS SUR L'ÉCRAN.
@@ -24,3 +27,84 @@ export function estIncomplet(total) {
   return Boolean(total) && total.complete === false
     && total.p50_kwh !== null && total.p50_kwh !== undefined
 }
+
+/* ============================================================================
+   ACAL1654 (R44) — « RÉGLAGES UTILISÉS » ET TABLEAU σ, EN MOTS DE L'ÉCRAN DES RÉGLAGES.
+   ----------------------------------------------------------------------------
+   Le serveur sert `simulation.reglages_utilises` = `{clé: {valeur, source, reference}}` et le code de source TEL QUEL
+   (« texte », « societe ») : l'écran le nomme. Le NOM d'un réglage est celui de l'écran des réglages (les mots du
+   Démarrage rapide, puis le libellé du registre servi `GET parametres/` → `registre`, puis la table des réglages sans
+   source) ; la source passe par `libelleSource` (LA table de l'écran) ; une valeur se lit avec son unité, un objet
+   champ par champ. Aucune clé technique, aucun JSON brut.
+   ========================================================================== */
+const PREFIXE_ELECTRIQUE = 'electrique_societe.'
+const sansPrefixe = (cle) => (String(cle).startsWith(PREFIXE_ELECTRIQUE) ? String(cle).slice(PREFIXE_ELECTRIQUE.length) : String(cle))
+
+/** La ligne du registre servi qui décrit la clé figée (`electrique_societe.x` → section `electrique_societe`) ; `null` sinon. */
+export function ligneDuRegistre(cle, registre) {
+  const section = String(cle).startsWith(PREFIXE_ELECTRIQUE) ? 'electrique_societe' : 'simulation'
+  const liste = registre?.[section]
+  return Array.isArray(liste) ? liste.find((r) => r?.cle === sansPrefixe(cle)) || null : null
+}
+
+/** Le nom du réglage : jamais sa clé. « Autre réglage » quand aucune table ne le nomme. */
+export function nomDuReglage(cle, registre) {
+  const nue = sansPrefixe(cle)
+  if (LIBELLES_REGLAGES[nue]) return libelleReglage(nue).nom
+  const ligne = ligneDuRegistre(cle, registre)
+  if (typeof ligne?.libelle === 'string' && ligne.libelle) return ligne.libelle
+  return LIBELLES_SANS_SOURCE[nue] || 'Autre réglage'
+}
+
+const NOMBRE = (n) => formatNumber(n, { maxDecimals: 3 })
+const estNombre = (v) => typeof v === 'number' && Number.isFinite(v)
+
+/** Une famille d'une table (« hjt » → « Cellules HJT ») ; une famille inconnue se dit « Autre ». */
+const nomFamille = (cle, famille) => SPECS_TABLES[cle]?.familles?.[famille] || 'Autre'
+
+/** Une ligne d'une table par famille : `{pct}` (perte), `{uc_w_m2k, uv_w_m3sk}` (échange thermique) ; sinon `null`. */
+function champsDeFamille(entree) {
+  if (!entree || typeof entree !== 'object') return null
+  if (estNombre(entree.pct)) return `${NOMBRE(entree.pct)} %`
+  const morceaux = []
+  if (estNombre(entree.uc_w_m2k)) morceaux.push(`Uc ${NOMBRE(entree.uc_w_m2k)} W/m²K`)
+  if (estNombre(entree.uv_w_m3sk)) morceaux.push(`Uv ${NOMBRE(entree.uv_w_m3sk)} W/m³sK`)
+  return morceaux.length ? morceaux.join(', ') : null
+}
+
+/** La valeur figée d'un réglage, lisible : un nombre avec son unité, un mot de liste dit en français, une fenêtre
+    « de 2005 à 2023 », une table famille par famille. Jamais du JSON. `ligne` = la ligne du registre servi (unité, mots
+    de la liste), absente tant qu'il n'est pas lu : la valeur se lit alors sans unité, jamais fausse. */
+export function valeurDuReglage(cle, valeur, ligne) {
+  const unite = typeof ligne?.unite === 'string' ? ligne.unite : ''
+  if (valeur === null || valeur === undefined || valeur === '') return '—'
+  if (typeof valeur === 'boolean') return valeur ? 'Oui' : 'Non'
+  if (estNombre(valeur)) return nombreAvecUnite(valeur, unite)
+  if (typeof valeur === 'string') return ligne?.libelles?.[valeur] || valeurLisible(valeur, unite)
+  if (Array.isArray(valeur)) {
+    const nombres = valeur.filter(estNombre)
+    if (nombres.length !== valeur.length) return 'Plusieurs valeurs'
+    if (cle === 'fenetre_annees' && nombres.length === 2) return `de ${nombres[0]} à ${nombres[1]}`
+    const suite = nombres.map(NOMBRE).join(' · ')
+    return unite ? `${suite} ${unite}` : suite
+  }
+  if (typeof valeur === 'object') {
+    const lignes = Object.entries(valeur)
+      .map(([famille, entree]) => [famille, champsDeFamille(entree)])
+      .filter(([, texte]) => texte)
+      .map(([famille, texte]) => `${nomFamille(cle, famille)} : ${texte}`)
+    return lignes.length ? lignes.join(' · ') : 'Plusieurs valeurs'
+  }
+  return '—'
+}
+
+/* Les composantes de l'incertitude (σ) servies par leur nom technique (`incertitude.composantes[].nom`), dites en
+   mots. Même vocabulaire que `LigneSurLaDuree.helpers.js::LIBELLE_COMPOSANTE` (fichier d'une autre lane, non exporté :
+   à fusionner en un seul export). Une composante inconnue s'écrit « Autre composante », jamais son nom technique. */
+const NOMS_COMPOSANTES = {
+  variabilite_interannuelle: 'Variabilité météo d’une année à l’autre',
+  modele_simulation: 'Modèle de simulation',
+  biais_long_terme: 'Biais à long terme de la source météo',
+  incertitude_fiche: 'Incertitude de la fiche du module',
+}
+export const nomDeComposante = (nom) => NOMS_COMPOSANTES[nom] || 'Autre composante'

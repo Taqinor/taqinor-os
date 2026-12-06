@@ -15,7 +15,7 @@ import { exempleContrat, fichierContrat, reponseContrat } from '../../../test/fi
 import { formatNumber } from '../../../lib/format'
 
 vi.mock('../../../api/calepinageApi', () => ({
-  default: { calepinages: { resultat: vi.fn() } },
+  default: { calepinages: { resultat: vi.fn() }, parametres: { get: vi.fn() } },
 }))
 
 import calepinageApi from '../../../api/calepinageApi'
@@ -23,7 +23,8 @@ import { PVGIS_LIVE_LOSS_PCT } from '@rooflib/systemLoss'
 import BandeauProvenanceProduction, {
   BandeauBorneHaute, EcartPvgis, IncertitudeSigma, ReglagesUtilises, SourceMeteo, Suppose,
 } from './BandeauProvenanceProduction'
-import { estIncomplet } from './BandeauProvenanceProduction.helpers'
+import { estIncomplet, nomDeComposante } from './BandeauProvenanceProduction.helpers'
+import { libelleSource } from './DiagrammePertes.helpers'
 
 const servir = (variante) => {
   calepinageApi.calepinages.resultat
@@ -173,9 +174,11 @@ describe('BandeauBorneHaute / ReglagesUtilises (ACAL52)', () => {
 
     const lignes = screen.getAllByTestId('acal52-reglage')
     expect(lignes).toHaveLength(Object.keys(borneHaute.simulation.reglages_utilises).length)
-    expect(lignes[1]).toHaveTextContent('tolerance_validation_pct')
+    // ACAL1654 (R44) — le nom de l'écran des réglages et la source dite en clair, jamais la clé ni le code servi.
+    expect(lignes[1]).toHaveTextContent('Tolérance d’écart admise face à PVGIS')
     expect(lignes[1]).toHaveTextContent('3')
-    expect(lignes[1]).toHaveTextContent('societe')
+    expect(lignes[1]).toHaveTextContent('Réglage société')
+    expect(lignes[1].textContent).not.toMatch(/tolerance_validation_pct|societe/)
   })
 })
 
@@ -285,8 +288,10 @@ describe('SourceMeteo / IncertitudeSigma (ENF15)', () => {
     const lignes = screen.getAllByTestId('enf15-composante')
     expect(lignes).toHaveLength(incertitude.composantes.length)
     incertitude.composantes.forEach((c, i) => {
-      expect(lignes[i]).toHaveTextContent(c.nom)
-      expect(lignes[i]).toHaveTextContent(c.source)
+      // ACAL1654 (R44) — le nom de la composante et sa source en mots, jamais les codes servis.
+      expect(lignes[i]).toHaveTextContent(nomDeComposante(c.nom))
+      expect(lignes[i]).toHaveTextContent(libelleSource(c.source))
+      expect(lignes[i].textContent).not.toContain(c.nom)
     })
     const bloc = screen.getByTestId('enf15-incertitude')
     expect(bloc).toHaveTextContent(incertitude.methode)
@@ -300,6 +305,83 @@ describe('SourceMeteo / IncertitudeSigma (ENF15)', () => {
     expect(screen.getByTestId('enf15-incertitude-refus')).toHaveTextContent(incertitude.motif_refus)
     expect(screen.getByTestId('enf15-incertitude')).toHaveTextContent('non composée')
     expect(screen.queryByTestId('enf15-composante')).toBeNull()
+  })
+})
+
+/* ACAL1654 (R44) — « Réglages utilisés » avec la FORME RÉELLE servie (réponse `resultat/` d'un calepinage simulé, réduite :
+   références raccourcies, aucune donnée de client) : le nom de l'écran des réglages, la valeur avec son unité, la source en
+   clair. Jamais la clé technique, « texte », ni un objet JSON. Le registre servi (`GET parametres/`) apporte l'unité. */
+describe('ReglagesUtilises — en mots de l’écran (ACAL1654)', () => {
+  const ref = 'Profil de départ — PVsyst, extrait cité'
+  const reglages = {
+    b0_iam: { source: 'texte', valeur: 0.05, reference: ref },
+    mode_meteo: { source: 'societe', valeur: 'pluriannuel', reference: 'Choix de la société' },
+    albedo_mensuel: { source: 'texte', valeur: 0.2, reference: ref },
+    fenetre_annees: { source: 'societe', valeur: [2005, 2023], reference: 'Toute la base disponible' },
+    lid_par_techno: {
+      source: 'texte',
+      valeur: {
+        hjt: { pct: 1, source: 'texte', reference: ref },
+        perc: { pct: 1.5, source: 'texte', reference: ref },
+      },
+      reference: ref,
+    },
+    resolution_minutes: { source: 'texte', valeur: 60, reference: ref },
+    thermique_par_pose: {
+      source: 'texte',
+      valeur: {
+        dos_isole: { source: 'texte', uc_w_m2k: 15, uv_w_m3sk: 0, reference: ref },
+        pose_libre: { source: 'texte', uc_w_m2k: 29, uv_w_m3sk: 0, reference: ref },
+      },
+      reference: ref,
+    },
+    regle_qualite_module: { source: 'texte', valeur: 'quart_pvsyst', reference: ref },
+    mismatch_fabricant_pct: { source: 'texte', valeur: 2, reference: ref },
+    'electrique_societe.seuil_bas_dc_ac': { source: 'texte', valeur: 1, reference: ref },
+  }
+  const registre = {
+    simulation: [
+      { cle: 'mode_meteo', libelle: 'Mode météo', unite: '', libelles: { pluriannuel: 'Plusieurs années réelles' } },
+      { cle: 'fenetre_annees', libelle: 'Fenêtre d’années météo', unite: 'années' },
+      { cle: 'resolution_minutes', libelle: 'Pas de temps de la simulation', unite: 'minutes' },
+      { cle: 'mismatch_fabricant_pct', libelle: 'Mismatch', unite: '%' },
+    ],
+    electrique_societe: [],
+  }
+  const ligneDe = (nom) => screen.getAllByTestId('acal52-reglage').find((l) => l.textContent.includes(nom))
+
+  beforeEach(() => { calepinageApi.parametres.get.mockResolvedValue({ data: { registre } }) })
+
+  it('chaque ligne : nom de l’écran, valeur avec unité, source en clair — aucun code ni JSON', async () => {
+    render(<ReglagesUtilises simulation={{ reglages_utilises: reglages }} />)
+    // L'état chargé : l'unité n'arrive qu'avec le registre servi.
+    await waitFor(() => expect(ligneDe('Écarts entre panneaux')).toHaveTextContent('2 %'))
+    expect(ligneDe('Pas de temps du calcul')).toHaveTextContent('60 minutes')
+    expect(ligneDe('Reflets du verre')).toHaveTextContent('Page publiée')
+    expect(ligneDe('Reflets du verre')).toHaveTextContent('0,05')
+    expect(ligneDe('Mode météo')).toHaveTextContent('Plusieurs années réelles')
+    expect(ligneDe('Mode météo')).toHaveTextContent('Réglage société')
+    expect(ligneDe('Fenêtre d’années météo')).toHaveTextContent('de 2005 à 2023')
+    expect(ligneDe('Perte des premières heures de soleil')).toHaveTextContent('Cellules HJT : 1 % · Cellules PERC : 1,5 %')
+    expect(ligneDe('Échauffement selon la pose'))
+      .toHaveTextContent('Dos isolé : Uc 15 W/m²K, Uv 0 W/m³sK · Pose libre : Uc 29 W/m²K, Uv 0 W/m³sK')
+    expect(ligneDe('Qualité des panneaux à la sortie d’usine')).toHaveTextContent('Un quart de l’écart, comme PVsyst')
+    expect(ligneDe('Taille minimale des panneaux face à l’onduleur')).toBeTruthy()
+    const lignes = screen.getAllByTestId('acal52-reglage')
+    expect(lignes).toHaveLength(Object.keys(reglages).length)
+    lignes.forEach((l) => {
+      expect(l.textContent).not.toMatch(/texte|societe|[a-z]+_[a-z_]+|[{}"]/)
+    })
+  })
+
+  it('registre illisible : les noms et les sources restent en clair, la valeur sans unité (jamais fausse)', async () => {
+    calepinageApi.parametres.get.mockRejectedValue(new Error('indisponible'))
+    render(<ReglagesUtilises simulation={{ reglages_utilises: { mismatch_fabricant_pct: reglages.mismatch_fabricant_pct } }} />)
+    await waitFor(() => expect(calepinageApi.parametres.get).toHaveBeenCalled())
+    const ligne = screen.getByTestId('acal52-reglage')
+    expect(ligne).toHaveTextContent('Écarts entre panneaux')
+    expect(ligne).toHaveTextContent('Page publiée')
+    expect(ligne.textContent).not.toMatch(/%/)
   })
 })
 

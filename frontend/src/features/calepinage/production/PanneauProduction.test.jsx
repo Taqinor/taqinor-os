@@ -709,9 +709,10 @@ describe('PanneauProduction — borne haute (ACAL52)', () => {
     await screen.findByTestId('cal236-panneau')
     const lignes = screen.getAllByTestId('acal52-reglage')
     expect(lignes).toHaveLength(2)
-    expect(lignes[0]).toHaveTextContent('mode_meteo')
-    expect(lignes[0]).toHaveTextContent('pluriannuel')
-    expect(lignes[0]).toHaveTextContent('societe')
+    // ACAL1654 (R44) — le nom de l'écran des réglages et la source en clair, jamais la clé ni le code servi.
+    expect(lignes[0]).toHaveTextContent('Mode météo')
+    expect(lignes[0]).toHaveTextContent('Réglage société')
+    expect(lignes[0].textContent).not.toMatch(/mode_meteo|societe/)
   })
 })
 
