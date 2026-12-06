@@ -313,6 +313,27 @@ class AutoDeployTests(unittest.TestCase):
         self.assertIn("ECHEC sans retour arrière (aucun commit sain)", banc.journal)
         self.assertNotIn("ROLLBACK", banc.journal)
 
+    def test_retour_arriere_efface_les_cles_en_service_du_cycle(self):
+        """Lot 22 — une clé « en service » (apps/ventes/selectors_deploiement.py) posée par le code du cycle
+        qui échoue est effacée une fois l'ancien code revenu (après son restart) ; seules celles posées depuis
+        `up -d` du cycle. Migrate en échec (le code neuf n'a jamais servi) ou deploy réussi : rien d'effacé."""
+        efface = (r"exec -T db sh -c psql .*DELETE FROM core_idempotencykey WHERE cle LIKE 'en-service:%' "
+                  r"AND created_at >= '\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\+00'")
+        banc = self.banc("sante", changes=LOT_ECRAN_API)
+        self.assertNotEqual(banc.jouer(HEALTH="")[0], 0)
+        i_efface = banc.index(efface)
+        self.assertIsNotNone(i_efface, banc.appels)
+        self.assertEqual(banc.compte(efface), 1)
+        self.assertLess(banc.index(f"^git reset --hard {A}$"), i_efface)
+        dernier_restart = max(i for i, a in enumerate(banc.appels) if re.search(r" restart .*nginx$", a))
+        self.assertLess(dernier_restart, i_efface)
+        self.assertIn(f"ROLLBACK vers {A[:9]} effectué", banc.journal)
+        for nom, env, code in (("migrate", {"FAIL": "manage.py migrate"}, 1), ("ok", {}, 0)):
+            with self.subTest(nom):
+                banc = self.banc(nom, changes=LOT_ECRAN_API)
+                self.assertEqual(banc.jouer(**env)[0], code, banc.journal)
+                self.assertEqual(banc.compte("core_idempotencykey"), 0, banc.appels)
+
     def test_retour_arriere_jamais_dans_un_etat_melange(self):
         """ADCG107 — (1) le retour arrière recharge Caddy sur la configuration revenue ;
         (2) une reconstruction de l'ancien commit en échec ne relance rien."""

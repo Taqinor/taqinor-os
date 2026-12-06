@@ -292,10 +292,10 @@ FUSEAU_SIGNATURE = RETRAIT_COUPURES_LE.tzinfo
 def instant_retrait_coupures_schema():
     """Fondateur 06/12/2026 (lot 22, réponse n° 2) — l'instant RÉEL de mise en
     service du retrait des coupures n° 4 (:data:`COUPURE_SCHEMA_ELECTRIQUE`) et
-    n° 7 (:data:`COUPURE_SCHEMA_ATS_SRM`), enregistré par l'ERP au déploiement
-    (``apps.ventes.selectors_deploiement``, migration-marque 0166), jamais une
-    date écrite d'avance. ``None`` : pas encore retiré. Import local : ce module
-    est importé par les modèles."""
+    n° 7 (:data:`COUPURE_SCHEMA_ATS_SRM`), enregistré par l'ERP quand le code du
+    retrait commence à servir (``apps.ventes.selectors_deploiement``), jamais
+    une date écrite d'avance. ``None`` : pas encore retiré. Import local : ce
+    module est importé par les modèles."""
     from apps.ventes.selectors_deploiement import instant_retrait_coupures
     return instant_retrait_coupures()
 
@@ -327,6 +327,18 @@ def _signe_electroniquement_avant_retrait(devis, retrait=RETRAIT_COUPURES_LE) ->
     if getattr(signe_le, 'tzinfo', None) is None:
         signe_le = signe_le.replace(tzinfo=FUSEAU_SIGNATURE)
     return signe_le < retrait
+
+
+def signe_avant_retrait_reel(devis) -> bool:
+    """Lot 22 (fondateur 06/12/2026, réponses 1 et 2) — ce devis ACCEPTÉ
+    porte-t-il une signature électronique posée avant l'instant RÉEL du retrait
+    (:func:`instant_retrait_coupures_schema`) ? Il garde alors ce qu'il a signé
+    (D-ACAL-194) : lu par le moteur PDF pour ses drapeaux de rendu du lot 22.
+    Seul un devis accepté est lu (la signature électronique accepte le devis,
+    ``cycle_vie.accept_devis``) : aucun autre devis ne paie de requête."""
+    if getattr(devis, 'statut', None) != 'accepte':
+        return False
+    return _signe_electroniquement_avant_retrait(devis, instant_retrait_coupures_schema)
 
 
 def _ouvert_hors_signature_anterieure(devis, niveau, coupure, retrait=RETRAIT_COUPURES_LE) -> bool:

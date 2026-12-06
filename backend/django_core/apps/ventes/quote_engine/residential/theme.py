@@ -453,14 +453,41 @@ def _lignes_option_rendue(d):
     return [r for r in (d.get("avec_items" if avec else "sans_items") or []) if isinstance(r, dict)]
 
 
+#: Lot 22 — drapeau de RENDU du cas OUVERT (:func:`drapeau_garanties_option_rendue`).
+CLE_OPTION_RENDUE = "garanties_option_rendue"
+
+
+def _lignes_garanties(d, rows):
+    """Lot 22 — les lignes que lit la bande « Nos garanties » : document à une
+    option portant :data:`CLE_OPTION_RENDUE`, celles de l'option RENDUE
+    (:func:`_lignes_option_rendue`) ; sinon ``rows`` (l'union, rendu inchangé)."""
+    if d.get("deux_options", True) or not d.get(CLE_OPTION_RENDUE):
+        return rows
+    return _lignes_option_rendue(d) or rows
+
+
+def drapeau_garanties_option_rendue(d, signe_avant) -> dict:
+    """Lot 22 (défaut établi le 06/12/2026) — drapeau de RENDU du cas OUVERT,
+    même mécanisme que ``regles_calcul.drapeaux_pdf_2511`` : ``{CLE: True}``
+    quand la bande de ce document à une option CHANGE en lisant l'option
+    rendue, ``{}`` sinon (deux options, option rendue indéterminable, bande
+    identique, ou ``signe_avant`` : signé électroniquement avant le retrait, il
+    garde l'union qu'il a signée, D-ACAL-194). L'empreinte des données
+    (``builder.empreinte_donnees_pdf``) bouge exactement pour les PDF qui changent."""
+    if signe_avant or not isinstance(d, dict):
+        return {}
+    ouvert = dict(d, **{CLE_OPTION_RENDUE: True})
+    if _lignes_garanties(ouvert, None) is None or warranties_for(ouvert) == warranties_for(d):
+        return {}
+    return {CLE_OPTION_RENDUE: True}
+
+
 def _lignes_onduleur(d, rows, est_onduleur):
     """CE2E4 — la garantie onduleur de CHAQUE option (une ligne par option
     quand elles diffèrent, l'option inconnue omise) ; document à une option :
-    les lignes de l'option RENDUE (:func:`_lignes_option_rendue`, lot 22),
-    jamais l'onduleur de l'option que le document n'imprime pas ; repli, la
-    composition de la bande (``_composition_rows``). Un devis signé
-    électroniquement avant le retrait (``garantie_onduleur_union``, posé par le
-    builder) garde la lecture de l'union qu'il a signée (D-ACAL-194)."""
+    les lignes de :func:`_lignes_garanties` (lot 22 : l'option RENDUE au
+    drapeau ouvert, jamais l'onduleur de l'option que le document n'imprime
+    pas ; sans lui, la composition de la bande ``_composition_rows``)."""
     if d.get("deux_options", True):
         options = [d.get(c) or [] for c in ("sans_items", "avec_items")]
         if all(any(isinstance(r, dict) and est_onduleur(r) for r in o) for o in options):
@@ -469,9 +496,7 @@ def _lignes_onduleur(d, rows, est_onduleur):
                 return [(str(ans[0]), "ans", "Onduleur", "garantie fabricant")]
             return [(str(n), "ans", "Onduleur (option %d)" % (i + 1), "garantie fabricant")
                     for i, n in enumerate(ans) if n is not None]
-    elif not d.get("garantie_onduleur_union"):
-        rows = _lignes_option_rendue(d) or rows
-    n = _annees_onduleur(rows, est_onduleur)
+    n = _annees_onduleur(_lignes_garanties(d, rows), est_onduleur)
     return [] if n is None else [(str(n), "ans", "Onduleur", "garantie fabricant")]
 
 
@@ -508,6 +533,11 @@ def warranties_for(d):
     rows = _composition_rows(d)
     if not rows:
         return list(WARRANTIES)
+    # Lot 22 (critique 0612, n. 3) — document à une option au drapeau OUVERT :
+    # onduleur, panneaux, performance ET batterie de l'option RENDUE, jamais
+    # d'un panier que le document n'imprime pas (jumeau C&I :
+    # ``ci.blocs.garanties_servies``). Sans drapeau : l'union, rendu inchangé.
+    rows = _lignes_garanties(d, rows)
 
     def _nom(it):
         return texte_classement(it.get('designation', ''), it.get('_produit_nom', ''))
