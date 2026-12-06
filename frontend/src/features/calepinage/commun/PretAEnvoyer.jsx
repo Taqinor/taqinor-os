@@ -1,6 +1,8 @@
 import { useEffect } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { publierLecturePret } from './lecturePretAEnvoyer'
+import {
+  LIBELLE_LECTURE_PRET, inscrireRelecteur, publierLecturePret, useEtatLecturePret,
+} from './lecturePretAEnvoyer'
 import calepinageApi from '../../../api/calepinageApi'
 import useResource from '../../../hooks/useResource'
 import { Badge } from '../../../ui'
@@ -128,6 +130,10 @@ export default function PretAEnvoyer({
   useEffect(() => {
     if (typeof lue?.pret === 'boolean') publierLecturePret(calepinageId, filtre, lue.controles ?? [])
   }, [lue, calepinageId, filtre])
+  // Lot 22 (compte-pose-vivante) — relue UNE fois après chaque enregistrement de la pose (jamais par geste) ; tant que le
+  // compte est périmé (pose changée, relecture en cours), la carte ne dit aucun nombre.
+  useEffect(() => inscrireRelecteur(calepinageId, refetch), [calepinageId, refetch])
+  const compte = useEtatLecturePret(calepinageId)
   const cle = `${calepinageId}|${filtre ?? ''}`
   if (typeof lue?.pret === 'boolean' && !loading && DERNIERES_LECTURES.get(cle)?.data !== lue) {
     DERNIERES_LECTURES.set(cle, { data: lue, lueA: new Date() })
@@ -181,22 +187,22 @@ export default function PretAEnvoyer({
   }
 
   if (court) {
-    return <GroupesPretAEnvoyer court attente={loading} avis={avis} controles={controles} testIdCompte={testIdCompte} onRegler={regler} calepinageId={calepinageId} />
+    return <GroupesPretAEnvoyer court attente={loading} avis={avis} controles={controles} testIdCompte={testIdCompte} onRegler={regler} calepinageId={calepinageId} compte={compte} />
   }
   if (groupes) {
     const rangees = [...GROUPES, GROUPE_AUTRES]
       .map((g) => ({ ...g, controles: controles.filter((c) => groupeDuControle(c) === g.cle) }))
       .filter((g) => g.controles.length > 0)
-    return <GroupesPretAEnvoyer groupes={rangees} avis={avis} testIdCompte={testIdCompte} pied={pied} onRegler={regler} calepinageId={calepinageId} />
+    return <GroupesPretAEnvoyer groupes={rangees} avis={avis} testIdCompte={testIdCompte} pied={pied} onRegler={regler} calepinageId={calepinageId} compte={compte} />
   }
 
   return (
     <section data-testid="cal-pret-a-envoyer" aria-label="Prêt à envoyer ?" className="mb-3 rounded-lg border border-border bg-card p-3">
       {avis}
       <div className="flex flex-wrap items-baseline gap-x-2">
-        {n > 0 && <h3 className="text-base font-semibold">Prêt à envoyer ?</h3>}
-        <p data-testid={testIdCompte} className="text-base font-medium">
-          {n > 0 ? `${n} contrôle${n > 1 ? 's' : ''} à régler` : 'Prêt à envoyer'}
+        {(n > 0 || compte) && <h3 className="text-base font-semibold">Prêt à envoyer ?</h3>}
+        <p data-testid={testIdCompte} className="text-base font-medium" data-lecture={compte ?? undefined}>
+          {compte ? LIBELLE_LECTURE_PRET[compte] : n > 0 ? `${n} contrôle${n > 1 ? 's' : ''} à régler` : 'Prêt à envoyer'}
         </p>
       </div>
       {enTete.length > 0 && (

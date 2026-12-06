@@ -12,6 +12,7 @@ import { CarteFlottante, Icone, Indicateur } from '../atelier/coque/primitives'
 import { PARAM_ONGLET, ongletParCle } from '../atelier/onglets'
 import { PARAM_CHAMP } from '../atelier/ouvrirChamp'
 import PretAEnvoyer from '../commun/PretAEnvoyer'
+import { signalerPoseDifferente } from '../commun/lecturePretAEnvoyer'
 import AffectationChaines, { BarreRaccordement } from '../plan/AffectationChaines'
 import CarteBatterie from './CarteBatterie'
 import ConfigurationsOnduleur from './ConfigurationsOnduleur'
@@ -266,6 +267,12 @@ export default function EtapeElectrique(props) {
   useEffect(() => {
     if (peutColorer && !perime && Array.isArray(lignes)) builderApi.setAffectationChaines(lignes, 'chaine')
   }, [peutColorer, builderApi, lignes, perime])
+  // Lot 22 (compte-pose-vivante) — la pose à l'écran n'est pas celle du compte lu : le rail et les cartes disent « à relire »
+  // (aucun nombre) tant que dure l'écart ; l'étape démontée ne le signale plus.
+  useEffect(() => {
+    signalerPoseDifferente(id, perime)
+    return () => signalerPoseDifferente(id, false)
+  }, [id, perime])
   const [recalcul, setRecalcul] = useState({ enCours: false, refus: false })
   const recalculer = async () => {
     setRecalcul({ enCours: true, refus: false })

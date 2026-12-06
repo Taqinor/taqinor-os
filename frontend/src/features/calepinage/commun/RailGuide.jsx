@@ -1,6 +1,8 @@
 import { ETAPES, aReglerDeLEtape } from '../atelier/parcoursGuide'
 import { Icone } from '../atelier/coque/primitives'
-import { useAReglerPret, useCompleterLecturePret } from './lecturePretAEnvoyer'
+import {
+  LIBELLE_LECTURE_PRET, useAReglerPret, useCompleterLecturePret, useEtatLecturePret,
+} from './lecturePretAEnvoyer'
 import { useRefusPublie } from '../production/refusPublie'
 
 /* ============================================================================
@@ -24,6 +26,9 @@ function RailVertical({ calepinageId, etapeActive, etats, manque, onChoisir, ava
   // une étape qui y a un point à régler n'est jamais dite « fait ». Sans lecture : le parcours servi, comme avant.
   const pret = useAReglerPret(calepinageId)
   useCompleterLecturePret(calepinageId)
+  // Lot 22 (compte-pose-vivante) — compte lu sur une AUTRE pose (pose changée à l'écran, ou enregistrée et en relecture) :
+  // la pastille dit « lecture en cours… » / « à relire », jamais l'ancien nombre.
+  const lecture = useEtatLecturePret(calepinageId)
   // ACAL1650 — un refus de simulation en cours : l'étape Résultats dit SON compte (les points qui empêchent le calcul).
   const refus = useRefusPublie(calepinageId)
   return (
@@ -45,7 +50,10 @@ function RailVertical({ calepinageId, etapeActive, etats, manque, onChoisir, ava
             {etat && (
               <span data-testid={`cal-etape-${etape.cle}-etat`} className="sr-only">{LIBELLE_ETAT[etat]}</span>
             )}
-            {aRegler > 0 && <span className="cal-rail-a-regler">{`${aRegler} à régler`}</span>}
+            {/* Compte périmé : le mot sur chaque étape qui avait un compte ET sur l'étape ouverte (où la pose a changé). */}
+            {lecture && (aRegler > 0 || actif) ? (
+              <span className="cal-rail-a-regler" data-lecture={lecture}>{LIBELLE_LECTURE_PRET[lecture]}</span>
+            ) : aRegler > 0 && <span className="cal-rail-a-regler">{`${aRegler} à régler`}</span>}
           </button>
         )
       })}

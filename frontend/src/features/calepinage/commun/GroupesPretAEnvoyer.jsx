@@ -9,6 +9,7 @@ import {
   cibleDuReglage, phraseDesBons, pointsServis, rangerControles, sansCleInterne, valeurAffichee,
 } from './PretAEnvoyer.helpers'
 import useExplications, { remplirPhrase } from './useExplications'
+import { LIBELLE_LECTURE_PRET } from './lecturePretAEnvoyer'
 
 /* ACAL1193 — la présentation « par étape » de « Prêt à envoyer ? » (maquette `Documents.dc.html`,
    `PretAEnvoyer groupes`). Aucun état n'est calculé ici : chaque pastille, chaque phrase et chaque
@@ -335,7 +336,7 @@ function LigneCourte({ c, premierARegler, onRegler }) {
 /* H3 — `avis` (nœud) : l'avis « plus de temps que prévu » posé sous le titre ; sans ligne servie, il
    remplace le squelette. Lignes rangées bloquant, à régler, bon, info (`rangerControles`) : le point à
    régler est EN TÊTE de la carte, jamais sous le pli. */
-function ListeCourte({ controles, testIdCompte, onRegler, attente = false, avis = null }) {
+function ListeCourte({ controles, testIdCompte, onRegler, attente = false, avis = null, compte = null }) {
   const n = controles.filter((c) => c.etat === 'a_regler' || c.etat === 'bloquant').length
   const lignes = rangerControles(controles)
   const premiere = (attente || Boolean(avis)) && controles.length === 0
@@ -350,8 +351,9 @@ function ListeCourte({ controles, testIdCompte, onRegler, attente = false, avis 
         <div className="cel-pret-tete">
           <h2 id="cel-pret-titre">Prêt à envoyer ?</h2>
           {!premiere && (
-            <span data-testid={testIdCompte} className="cel-pret-badge" data-ton={n > 0 ? 'a_regler' : 'ok'}>
-              {n > 0 ? `${n} point${n > 1 ? 's' : ''} à régler` : 'Prêt à envoyer'}
+            <span data-testid={testIdCompte} className="cel-pret-badge" data-ton={compte ? undefined : n > 0 ? 'a_regler' : 'ok'}
+              data-lecture={compte ?? undefined}>
+              {compte ? LIBELLE_LECTURE_PRET[compte] : n > 0 ? `${n} point${n > 1 ? 's' : ''} à régler` : 'Prêt à envoyer'}
             </span>
           )}
         </div>
@@ -411,9 +413,10 @@ export default function GroupesPretAEnvoyer({ calepinageId = null, ...props }) {
 }
 
 function Groupes({
-  groupes, testIdCompte, pied, onRegler, court = false, controles = [], attente = false, avis = null,
+  groupes, testIdCompte, pied, onRegler, court = false, controles = [], attente = false, avis = null, compte = null,
 }) {
-  if (court) return <ListeCourte controles={controles} testIdCompte={testIdCompte} onRegler={onRegler} attente={attente} avis={avis} />
+  // Lot 22 (compte-pose-vivante) — `compte` ('en_cours' | 'a_relire') : le compte lu date d'une autre pose ; aucun nombre.
+  if (court) return <ListeCourte controles={controles} testIdCompte={testIdCompte} onRegler={onRegler} attente={attente} avis={avis} compte={compte} />
   if ((attente || avis) && groupes.length === 0) return <AttenteGroupes avis={avis} attente={attente} pied={pied} />
   // H3 — les groupes qui portent un point bloquant puis à régler passent EN TÊTE (ordre des étapes
   // gardé à égalité) : le premier point à régler est visible sans défiler.
@@ -429,17 +432,20 @@ function Groupes({
       <div className="cdoc-pret-tete">
         <div className="cdoc-pret-titres">
           <h2 id="cdoc-pret-titre" className="cdoc-titre">Prêt à envoyer ?</h2>
-          <span data-testid={testIdCompte} className="cdoc-sous">
-            {avecVerdict.length > 0 ? phraseDesBons(bons, avecVerdict.length) : 'Aucun contrôle publié pour l’instant.'}
+          <span data-testid={testIdCompte} className="cdoc-sous" data-lecture={compte ?? undefined}>
+            {compte ? LIBELLE_LECTURE_PRET[compte]
+              : avecVerdict.length > 0 ? phraseDesBons(bons, avecVerdict.length) : 'Aucun contrôle publié pour l’instant.'}
           </span>
         </div>
-        <div className="cdoc-pret-etat">
-          <Anneau bons={bons} total={avecVerdict.length} />
-          <span className="cdoc-badge" data-ton={n > 0 ? 'a_regler' : 'ok'}>
-            <Pastille etat={n > 0 ? 'a_regler' : 'ok'} taille={16} />
-            {n > 0 ? `${n} point${n > 1 ? 's' : ''} à régler` : 'Prêt à envoyer'}
-          </span>
-        </div>
+        {!compte && (
+          <div className="cdoc-pret-etat">
+            <Anneau bons={bons} total={avecVerdict.length} />
+            <span className="cdoc-badge" data-ton={n > 0 ? 'a_regler' : 'ok'}>
+              <Pastille etat={n > 0 ? 'a_regler' : 'ok'} taille={16} />
+              {n > 0 ? `${n} point${n > 1 ? 's' : ''} à régler` : 'Prêt à envoyer'}
+            </span>
+          </div>
+        )}
       </div>
       {avis}
       <div className="cdoc-groupes" data-testid="cal-pret-groupes">

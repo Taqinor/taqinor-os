@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, cleanup, waitFor, within } from '@testing-library/react'
+import { render, screen, cleanup, waitFor, within, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { exempleContrat } from '../../../test/fixtures/contractSamples'
@@ -239,6 +239,74 @@ describe('PretAEnvoyer — ordre des listes (H3)', () => {
     await waitFor(() => expect(screen.getByTestId('cal-etape-panneaux')).not.toHaveTextContent('à régler'))
     expect(screen.getByTestId('cal-etape-panneaux').dataset.etat).toBe('fait')
     // Aucune requête multipliée : toujours UNE relecture complète.
+    expect(calepinageApi.calepinages.pretAEnvoyer.mock.calls.filter(([, p]) => !p)).toHaveLength(1)
+  })
+
+  /* Lot 22 (compte-pose-vivante) — après un changement de pose, le rail et la carte gardaient le compte de l'ANCIENNE pose.
+     Pose changée à l'écran (signal de l'étape Électrique) ⇒ « à relire » ; pose enregistrée ⇒ « lecture en cours… » jusqu'à
+     ce que le parcours ET la carte soient relus, UNE fois chacun ; aucun nombre nulle part entre-temps. Vrai câblage :
+     `useParcours` → `RailEtapes` → `RailGuide`, et la carte « Prêt à envoyer ? » montée à côté. */
+  it('lot 22 — pose changée puis enregistrée : ni le rail ni la carte ne gardent le compte de l’ancienne pose', async () => {
+    const { useParcours } = await import('../atelier/parcoursGuide')
+    const { default: RailEtapes } = await import('../atelier/coque/RailEtapes')
+    const { signalerPoseDifferente } = await import('./lecturePretAEnvoyer')
+    let corrige = false
+    const complete = () => [
+      ligne(modeleOk, 'kwc_coherent'), ligne(modeleOk, 'pans_vides'),
+      ligne(corrige ? modeleOk : modeleARegler, 'chutes_tension'), ligne(modeleOk, 'tension_froid'),
+    ]
+    calepinageApi.calepinages.pretAEnvoyer.mockImplementation((id, params) => Promise.resolve(
+      servi(params?.etape ? complete().filter((c) => ETAPE_DU_CODE[c.code] === params.etape) : complete())))
+    const parcoursServi = { data: {
+      etapes: [{ cle: 'toit', etat: 'fait' }, { cle: 'panneaux', etat: 'fait' }, { cle: 'electrique', etat: 'en_cours' }],
+      manque: [],
+    } }
+    calepinageApi.calepinages.parcours.mockResolvedValue(parcoursServi)
+    function Atelier({ enregistreLe }) {
+      const parcours = useParcours(113, enregistreLe)
+      return (
+        <MemoryRouter>
+          <RailEtapes calepinageId={113} etapeActive="electrique" parcours={parcours} onChoisir={() => {}}
+            avance={false} onAvance={() => {}} />
+          <PretAEnvoyer testIdCompte="compte" calepinageId={113} filtre="electrique" court />
+        </MemoryRouter>
+      )
+    }
+    const { rerender } = render(<Atelier enregistreLe={null} />)
+    await waitFor(() => expect(screen.getByTestId('cal-etape-electrique')).toHaveTextContent('1 à régler'))
+    expect(screen.getByTestId('compte')).toHaveTextContent('1 point à régler')
+    const lecturesCarte = () => calepinageApi.calepinages.pretAEnvoyer.mock.calls.filter(([, p]) => p?.etape).length
+    expect(lecturesCarte()).toBe(1)
+
+    // 1. Un panneau déplacé à l'écran (l'étape Électrique le signale) : le compte lu est celui de l'ancienne pose.
+    act(() => signalerPoseDifferente(113, true))
+    expect(screen.getByTestId('cal-etape-electrique')).toHaveTextContent('à relire')
+    expect(screen.getByTestId('cal-etape-electrique')).not.toHaveTextContent(/\d/)
+    expect(screen.getByTestId('compte')).toHaveTextContent('à relire')
+    expect(screen.getByTestId('compte')).not.toHaveTextContent(/\d/)
+    // Aucun geste ne relit : pas de requête tant que la pose n'est pas enregistrée.
+    expect(lecturesCarte()).toBe(1)
+
+    // 2. La pose est enregistrée (le point est corrigé) : relecture UNE fois, « lecture en cours… » jusque-là.
+    let servirParcours
+    calepinageApi.calepinages.parcours.mockImplementationOnce(() => new Promise((r) => { servirParcours = r }))
+    corrige = true
+    rerender(<Atelier enregistreLe="2026-12-06T10:00:00Z" />)
+    act(() => signalerPoseDifferente(113, false))
+    await waitFor(() => expect(calepinageApi.calepinages.parcours).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(lecturesCarte()).toBe(2))
+    expect(screen.getByTestId('cal-etape-electrique')).toHaveTextContent('lecture en cours…')
+    expect(screen.getByTestId('cal-etape-electrique')).not.toHaveTextContent(/\d/)
+    expect(screen.getByTestId('compte')).toHaveTextContent('lecture en cours…')
+    expect(screen.getByTestId('compte')).not.toHaveTextContent(/\d/)
+
+    // 3. Tout est relu : le compte de la NOUVELLE pose, partout le même.
+    await act(async () => { servirParcours(parcoursServi) })
+    await waitFor(() => expect(screen.getByTestId('compte')).toHaveTextContent('Prêt à envoyer'))
+    expect(screen.getByTestId('cal-etape-electrique')).not.toHaveTextContent('à régler')
+    expect(screen.getByTestId('cal-etape-electrique')).not.toHaveTextContent('lecture en cours')
+    // Pas de boucle : une relecture de la carte par enregistrement, une seule relecture complète en tout.
+    expect(lecturesCarte()).toBe(2)
     expect(calepinageApi.calepinages.pretAEnvoyer.mock.calls.filter(([, p]) => !p)).toHaveLength(1)
   })
 })
