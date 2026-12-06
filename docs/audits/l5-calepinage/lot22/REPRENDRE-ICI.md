@@ -191,3 +191,25 @@ du lot 22 : ouvrir une PR de documents depuis cette branche (fusionner `origin/m
 - La PR 1635 est repoussée avec cette annulation + les commits de documents de `lot22/suite-preuves` (869 coches).
   `lot22/suite-preuves` et `dev-lot22` sont de nouveau la même branche à ce moment-là ; les commits de documents
   suivants repartent sur `lot22/suite-preuves` seule.
+
+## 11. 15 h 20 UTC — R85 jugé, lot 23 en marche
+
+- **874 tâches cochées** (10 sur l'enregistrement `2026-12-06-c1ac88ed8` : ACAL1662, 1985, 719, 1812, 500, 1448, 1728,
+  925, 1526, 552 — les repasser TOUTES à `cocher22.py` à chaque nouvelle coche).
+- `verdicts-R85.md` : 5 cochables sur 10. Défauts : ACAL1330 (un calepinage rangé avec 0 panneau se rouvre avec 5 panneaux
+  dessinés et « Enregistré » : `apps/web/src/scripts/roofPro11/layoutEditor.ts::hydrateLayout` vers l.1688, cause
+  probable) ; ACAL1501 (après l'enregistrement, faux « Simulation à refaire » pendant ≈ 2 min : le serveur sert
+  `simulation_perimee` vrai avec `en_cours` faux tant que la simulation est en file ; phrase dans
+  `BandeauProvenanceProduction.helpers.js::phraseSimulationARefaire`) ; ACAL1552 (« Remplir » pose 42 au lieu de 60) ;
+  ACAL1515 (teintes identiques) ; ACAL1523 (texte à amender : « multiple de 20 ») ; un défaut à rattacher à ACAL1331
+  (cochée) : pendant « Calcul de la conception en cours », le geste pose le maximum.
+- R86 (Électrique, simule) : EN COURS, trace `preuves-R86.md`. Restent à lancer, une à la fois : R87, R88, R90, R78, R79, R80.
+- Lanes du lot 23 (toutes poussent après chaque commit ; base `origin/dev-lot23`) :
+  - `lot23/atelier-react` FINIE (ACAL1504, ACAL1705, ACAL1443, « Proposer ce contour ») — critique lancée →
+    `critique-lot23-atelier-react.md` ; ACAL866 (a) non faite : il n'existe AUCUNE route de fiche de devis
+    (`/ventes/devis/:id`) ; il faut créer l'écran et la route (`features/ventes/module.config.jsx`) — décision D-ACAL-247 ;
+  - `lot23/serveur` FINIE (ligne « Variateur insuffisant » retirée du PDF client, code « CALX210 » sorti d'un motif ;
+    ACAL1625 et ACAL2018 DÉJÀ corrigées avant : à rejuger) — critique à lancer ;
+  - `lot23/vue-client-chiffres`, `lot23/outil-toit`, `lot23/chiffrage-devis`, `lot23/etats-simulation`,
+    `lot23/defauts-tri-1` : en cours.
+  Aucune n'est pliée sur `dev-lot23`. Ordre : critique (opus, lecture seule) → pli → PR du lot 23 après la fusion du lot 22.
