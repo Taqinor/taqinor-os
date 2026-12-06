@@ -4,7 +4,7 @@ import { formatPercent } from '../../../lib/format'
 import { CHART_TOKENS } from '../../../ui/charts/chart-theme.js'
 import { useModeExpert } from '../atelier/modeExpert'
 import CascadePertesLignes from './CascadePertesLignes'
-import { construireCascadeDetaillee } from './DiagrammePertes.helpers'
+import { arriveeAffichee, construireCascadeDetaillee } from './DiagrammePertes.helpers'
 
 /* ACAL696 — « Du soleil au réseau » : cinq postes en barres lus dans
    `cascade.postes_lisibles` (ACAL695), « Soleil reçu » en tête, « Électricité
@@ -79,7 +79,7 @@ export default function CartePostesPertes({ cascade }) {
         <span>Électricité produite</span>
         <span className="tabular-nums">
           {postes.arrivee_pct === null || postes.arrivee_pct === undefined
-            ? 'non calculée' : formatPercent(postes.arrivee_pct, { decimals: 1 })}
+            ? 'non calculée' : formatPercent(arriveeAffichee(postes.arrivee_pct, cascade.total_pct), { decimals: 1 })}
         </span>
       </p>
       {etapes.length > 0 && (
@@ -119,7 +119,7 @@ export function DuSoleilAuReseau({ cascade, note = null }) {
     .filter((p) => p.statut === 'non_compte' || typeof p.perte_pct === 'number')
   if (liste.length === 0) return null
   const etapes = Array.isArray(cascade?.etapes) ? cascade.etapes : []
-  const arrivee = typeof postes?.arrivee_pct === 'number' ? postes.arrivee_pct : null
+  const arrivee = typeof postes?.arrivee_pct === 'number' ? arriveeAffichee(postes.arrivee_pct, cascade?.total_pct) : null
   // Les barres ne cumulent que les postes COMPTÉS (un poste « non compté » ne retire rien).
   const restes = liste.map((_, i) => 100 - liste.slice(0, i + 1)
     .reduce((somme, p) => somme + (p.statut === 'non_compte' ? 0 : p.perte_pct), 0))

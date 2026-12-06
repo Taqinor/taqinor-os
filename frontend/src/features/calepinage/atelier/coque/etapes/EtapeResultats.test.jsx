@@ -1807,6 +1807,40 @@ describe('Étape Résultats — « Du soleil au réseau » à cinq postes (ACAL1
   })
 })
 
+/* R77 (O6) — « Pertes au total 21,4 % » (servi arrondi au dixième) à côté de « Électricité produite 78,7 % » (servi à 78,65,
+   arrondi à part) : 100,1 lu. Le second se déduit du premier arrondi, jamais l'inverse (les kWh ne bougent pas). */
+describe('Étape Résultats — pertes et production font 100 % à l’écran (R77 O6)', () => {
+  const lire = (texte) => Number.parseFloat(texte.replace(/[^\d,]/g, '').replace(',', '.'))
+
+  it('21,4 % de pertes (servi 21,4) et arrivée servie 78,65 : « 78,6 % », la somme lue fait 100,0', async () => {
+    const d = COMPLET_MAQUETTE()
+    d.production.total.total_loss_pct = 21.4
+    d.cascade.total_pct = 21.4
+    d.cascade.postes_lisibles.total_pct = 21.4
+    d.cascade.postes_lisibles.arrivee_pct = 78.65
+    servir(d)
+    rendre()
+    const tuile = await screen.findByText('Pertes au total')
+    const pertes = lire(tuile.closest('.cal-res-tuile').querySelector('.cal-res-tuile-valeur').textContent)
+    const arrivee = lire(within(await screen.findByTestId('cal-resultats-pertes')).getByText('Électricité produite')
+      .closest('.cal-res-poste').querySelector('.cal-res-poste-pct').textContent)
+    expect(pertes).toBe(21.4)
+    expect(arrivee).toBe(78.6)
+    expect(Math.round((pertes + arrivee) * 10) / 10).toBe(100)
+  })
+
+  it('deux sources qui divergent vraiment (écart > 0,1) : l’arrivée servie est montrée telle quelle, jamais forcée', async () => {
+    const d = COMPLET_MAQUETTE()
+    d.production.total.total_loss_pct = 21.4
+    d.cascade.total_pct = 21.4
+    d.cascade.postes_lisibles.arrivee_pct = 84.4
+    servir(d)
+    rendre()
+    const carte = await screen.findByTestId('cal-resultats-pertes')
+    expect(within(carte).getByText('Électricité produite').closest('.cal-res-poste')).toHaveTextContent('84,4')
+  })
+})
+
 describe('Étape Résultats — poste non compté sans `cause` servie (ACAL1676)', () => {
   it('ancienne réponse : « non compté » seul, aucun paragraphe brut recopié', async () => {
     const d = COMPLET_MAQUETTE()
