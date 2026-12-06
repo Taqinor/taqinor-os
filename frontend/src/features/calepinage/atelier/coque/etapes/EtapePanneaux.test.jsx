@@ -1628,6 +1628,14 @@ describe('en-tête de pose — suit la pose affichée tant que la scène n’est
     expect(sousTitrePose(servi, null)).toBe('16 panneaux · 11,36 kWc · 1 onduleur 5 kW')
   })
 
+  it('R70 — l’en-tête d’un lead de pompage ne dit jamais « onduleur » (un devis de pompage n’en a pas)', () => {
+    expect(sousTitrePose(servi, null, { pompage: true })).toBe('16 panneaux · 11,36 kWc')
+    expect(sousTitrePose(servi, { panneaux: 5, kwc: '3,60 kWc' }, { pompage: true })).toBe('5 panneaux · 3,60 kWc')
+    expect(sousTitrePose(servi, null, { pompage: true })).not.toMatch(/onduleur/)
+    // hors pompage, rien ne change : l'onduleur servi reste dit
+    expect(sousTitrePose(servi, null, { pompage: false })).toBe('16 panneaux · 11,36 kWc · 1 onduleur 5 kW')
+  })
+
   /* T4-U4-016 / T4-U4-024 — UN compte : pans + champ au sol + ombrière, lu sur le DOCUMENT du constructeur (la carte
      « Recommandation » ne compte que le pan), suivi quand le document change — pas seulement après un rechargement. */
   it('T4-U4-016 / T4-U4-024 — avec le constructeur : pan 12 + sol 28 + ombrière 16 = « 56 panneaux · 39,76 kWc », suivi', async () => {
