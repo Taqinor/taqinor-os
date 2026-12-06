@@ -899,6 +899,17 @@
       ]
     },
     {
+      "cle": "production.longueur_chaine",
+      "famille": "production",
+      "phrase": "Une chaîne est une file de panneaux branchés ensemble sur l'onduleur. Sans la fiche complète du module et de l'onduleur, le calcul ne peut pas vérifier combien de panneaux tiennent sur une chaîne : il garde une longueur par défaut, à confirmer, et ne la présente jamais comme un résultat calculé.",
+      "valeurs": {},
+      "geste": "Complétez la fiche du module ou choisissez l'onduleur, puis relancez la simulation.",
+      "lexique": null,
+      "ecrans": [
+        "production"
+      ]
+    },
+    {
       "cle": "production.mensuel",
       "famille": "production",
       "phrase": "La production de ce mois une année moyenne : les douze mois additionnés font les {p50} kWh de l'année.",

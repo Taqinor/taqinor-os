@@ -45,11 +45,11 @@ def repli_longueur_dossier(dossier, origine):
     calculer la fenêtre de tension (``longueur_chaine``, CAL170) : la longueur
     de référence (``reference_de_longueur``), ou ``None`` quand il n'y en a pas
     (ACAL2014 : jamais la constante d'appel d'offres pour un lead)."""
-    detail = ("longueur de dossier (%d modules par chaîne) : les fiches ne permettent "
-              "pas de calculer la fenêtre de tension — repli assumé, "
-              "jamais présenté comme un calcul" % dossier if dossier else
-              "longueur de chaîne non calculée : les fiches ne permettent pas de calculer "
-              "la fenêtre de tension — renseigner la fiche du module et de l'onduleur")
+    # Lot 22 (ACAL1648) — en mots de métier : ce qui manque, la longueur par défaut « à confirmer ».
+    detail = ("Longueur des chaînes par défaut : %d modules, à confirmer — la fiche du module et celle de "
+              "l'onduleur ne permettent pas encore de la vérifier" % dossier if dossier else
+              "Longueur des chaînes à confirmer : la fiche du module et celle de l'onduleur ne permettent "
+              "pas encore de la vérifier — complétez-les")
     return {
         'longueur': dossier or None,
         'origine': origine,

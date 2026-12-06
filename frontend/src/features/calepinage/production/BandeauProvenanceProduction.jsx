@@ -212,6 +212,9 @@ function EcartDevis({ ecart, borneHaute = null }) {
   )
 }
 
+// Lot 22 (ACAL1648) — le TITRE de chaque ligne (en mots de métier) ; le « ? » de la longueur de chaîne lit la clé `production.longueur_chaine` du registre servi.
+const TITRES_SUPPOSE = { longueur_chaine_dossier: 'Longueur des chaînes', allee_par_defaut: 'Allée technique' }
+
 /* ACAL980 — « Ce qui est supposé » : les replis cachés du moteur (`suppose[]` de
    `GET resultat/`, contrat `calepinage_resultat.json`), chacun avec sa valeur et
    le champ à renseigner. Rien n'est calculé ici ; liste vide ou absente ⇒ rien. */
@@ -225,6 +228,12 @@ export function Suppose({ suppose, calepinageId = null }) {
       <ul className="list-disc pl-5 text-xs">
         {suppose.map((repli) => (
           <li key={repli.code} data-testid={`acal980-${repli.code}`}>
+            {TITRES_SUPPOSE[repli.code] && (
+              <span className="block font-medium text-foreground" data-testid="acal980-titre">
+                {TITRES_SUPPOSE[repli.code]}
+                {repli.code === 'longueur_chaine_dossier' && <Pourquoi cle="production.longueur_chaine" />}
+              </span>
+            )}
             {repli.libelle}
             {/* ACAL1630 (revue) — la cible SERVIE (`suppose[].cible`) fait du champ un lien ; sans cible, du texte. */}
             <span className="block text-muted-foreground">

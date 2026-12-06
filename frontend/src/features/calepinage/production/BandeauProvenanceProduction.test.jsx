@@ -9,7 +9,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { act, render, screen, cleanup, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { exempleContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { exempleContrat, fichierContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
 import { formatNumber } from '../../../lib/format'
 
 vi.mock('../../../api/calepinageApi', () => ({
@@ -415,6 +417,19 @@ describe('Suppose — « Ce qui est supposé » (ACAL980)', () => {
     expect(within(bloc).getByTestId('acal980-allee_par_defaut')).toHaveTextContent(
       "À renseigner : panneau Allées de l'atelier (largeur de l'allée technique)",
     )
+  })
+
+  // Lot 22 (ACAL1648) — la ligne de longueur de chaîne a un TITRE et son « ? » (clé du registre servi) ; aucune
+  // phrase de développeur ne reste à l'écran.
+  it('la ligne de longueur de chaîne porte un titre et son « ? »', () => {
+    render(<Suppose suppose={contrat} />)
+    const ligne = screen.getByTestId('acal980-longueur_chaine_dossier')
+    expect(within(ligne).getByTestId('acal980-titre')).toHaveTextContent('Longueur des chaînes')
+    expect(ligne.querySelector('[data-grandeur="production.longueur_chaine"]')).not.toBeNull()
+    expect(ligne).not.toHaveTextContent(/repli assumé|jamais présenté|dossier \(/)
+    const registre = JSON.parse(readFileSync(
+      join(fichierContrat('calepinage', 'x'), '..', '..', 'data', 'explications.json'), 'utf8')).entrees
+    expect(registre.map((e) => e.cle)).toContain('production.longueur_chaine')
   })
 
   it('liste vide ou absente : rien', () => {
