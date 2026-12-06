@@ -162,6 +162,10 @@ _PARENTHESE_TECHNIQUE = re.compile(
     % (_UN_ELEMENT_PARENTHESE, _UN_ELEMENT_PARENTHESE))
 _LISTE_DE_POSTES = re.compile(r'\(((?:[a-z][a-z0-9_]*)(?:, [a-z][a-z0-9_]*)*)\)')
 UNE_DONNEE = 'une donnée'
+#: ACAL377 — un SYMBOLE de formule (« P_AC », « P_DC », « V_OC ») : une lettre,
+#: un souligné, un indice en capitales. Ce n'est pas une clé de données : il
+#: ressort tel quel (« P_AC = P_DC · η… » devenait « une donnée = une donnée… »).
+_SYMBOLE_DE_FORMULE = re.compile(r'[A-Z]_[A-Z]{1,3}')
 
 
 def _registre_ou_fiche(prefixe, cle):
@@ -288,6 +292,8 @@ def _technique_en_prose(correspondance):
     libelle = _intitule_technique(chemin)
     if libelle:
         return libelle
+    if _SYMBOLE_DE_FORMULE.fullmatch(chemin):
+        return chemin
     return 'le calcul interne' if chemin.startswith('core.') else UNE_DONNEE
 
 
