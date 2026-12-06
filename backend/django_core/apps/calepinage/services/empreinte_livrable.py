@@ -66,11 +66,18 @@ def _sans_volatils(valeur):
 
 
 def _simulation_servie(calepinage):
-    """Ce que les livrables lisent de la simulation : le résultat SERVI."""
+    """Ce que les livrables lisent de la simulation : le résultat SERVI.
+
+    Lot 22 (reprise chaleur 3, point E) — ses textes RANGÉS : la mise en
+    clair des mentions de chaleur (``etapes.thermique``) se fait sur la copie
+    servie à l'écran et aux documents, jamais dans l'empreinte — une phrase
+    redite autrement ne change aucune empreinte déjà remise."""
     from .. import selectors
     from .electrique import BLOCS_SIMULATION
+    from .etapes.thermique import textes_tels_que_ranges
 
-    servi = selectors.resultat_servi(calepinage) or {}
+    with textes_tels_que_ranges():
+        servi = selectors.resultat_servi(calepinage) or {}
     return _sans_volatils({
         'hash_entree': servi.get('hash_entree') or '',
         'simule': bool(servi.get('simule')),

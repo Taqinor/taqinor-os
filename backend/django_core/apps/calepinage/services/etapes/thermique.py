@@ -55,6 +55,8 @@ arrive par la chaîne, CALX155).
 """
 from __future__ import annotations
 
+import contextlib
+import contextvars
 import re
 
 from apps.calepinage.services import etapes as _etapes
@@ -205,11 +207,33 @@ def mention_dite(entree):
     return en_clair(entree.get('mention')) or ''
 
 
+#: Lot 22 (reprise chaleur 3, point E) — vrai hors de
+#: :func:`textes_tels_que_ranges` : la copie servie est dite en clair.
+_DIRE_EN_CLAIR = contextvars.ContextVar('calepinage_chaleur_en_clair',
+                                        default=True)
+
+
+@contextlib.contextmanager
+def textes_tels_que_ranges():
+    """Le temps du bloc, :func:`dire_les_mentions_de_chaleur` ne touche à
+    rien : la lecture servie rend les textes RANGÉS. L'empreinte d'un livrable
+    (``empreinte_livrable``) se calcule ainsi sur le rangé, comme avant la
+    mise en clair — un mot changé ici ne change jamais une empreinte remise."""
+    jeton = _DIRE_EN_CLAIR.set(False)
+    try:
+        yield
+    finally:
+        _DIRE_EN_CLAIR.reset(jeton)
+
+
 def dire_les_mentions_de_chaleur(blocs):
     """Au moment de SERVIR : chaque étape « thermique » des blocs (cascade
     sommée, cascade de chaque pan) dit sa mention par :func:`mention_dite`
     et son motif d'omission :func:`en_clair`. Modifie ``blocs`` en place —
-    l'appelant sert une COPIE du résultat rangé, jamais la base."""
+    l'appelant sert une COPIE du résultat rangé, jamais la base. Sans effet
+    dans :func:`textes_tels_que_ranges`."""
+    if not _DIRE_EN_CLAIR.get():
+        return
     if isinstance(blocs, list):
         for element in blocs:
             dire_les_mentions_de_chaleur(element)
@@ -261,7 +285,8 @@ __all__ = ['CLE_REGLAGE', 'COLONNE_TEMPERATURE', 'CHAMPS_POSE',
            'PROVENANCE_FICHE', 'PROVENANCE_NOCT', 'MENTIONS', 'REFERENCE',
            'LIBELLE', 'LIBELLES_LIGNE_TABLE', 'appliquer',
            'dire_la_ligne_table', 'en_clair', 'mention_dite',
-           'dire_les_mentions_de_chaleur', 'motif_chaleur_non_comptee']
+           'dire_les_mentions_de_chaleur', 'textes_tels_que_ranges',
+           'motif_chaleur_non_comptee']
 
 
 def appliquer(serie, contexte):

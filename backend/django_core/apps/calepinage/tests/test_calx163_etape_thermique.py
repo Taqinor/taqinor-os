@@ -846,6 +846,65 @@ class MentionDiteAuServiceTest(unittest.TestCase):
         self.assertEqual(resultat, avant)
 
 
+#: L'écart que ``main`` rangeait pour une clé d'orientation lue comme pose.
+ANCIEN_ECART_SOUTH = ('aucune ligne « south » dans la table société des '
+                      'coefficients par type de pose.')
+
+
+def _resultat_range_par_main():
+    """Un résultat FRAIS rangé par le code de ``main`` : mentions et motifs
+    d'avant la mise en clair (clé de pose, numéro de décision)."""
+    return {
+        'simulation': {'hash_entree': 'abc', 'calcule_le': '2026-11-01'},
+        'cascade': {'etapes': [_thermique_rangee(ANCIENNE_CORRESPONDANCE)]},
+        'ombrage': {'par_pan': [{'pan': 'Zone 1', 'cascade': {'etapes': [
+            _thermique_rangee(ANCIEN_ECART),
+            _thermique_rangee('', ANCIEN_MOTIF),
+            _thermique_rangee('', 'Uc manquant. Table société : '
+                              + ANCIEN_ECART_SOUTH)]}}]},
+    }
+
+
+class EmpreinteSurLeRangeTest(unittest.TestCase):
+    """Lot 22 (reprise chaleur 3, point E) — l'empreinte d'un livrable
+    (``empreinte_livrable``) se calcule sur le résultat RANGÉ, comme sur
+    ``main`` : la mise en clair, faite sur la copie servie, ne change jamais
+    une empreinte déjà remise."""
+
+    def test_l_empreinte_hache_le_range_jamais_la_phrase_servie(self):
+        import copy
+        import json
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from apps.calepinage.services import empreinte_livrable
+        from apps.calepinage.services.electrique import (
+            BLOCS_SIMULATION, _simulation_servie)
+
+        resultat = _resultat_range_par_main()
+        avant = copy.deepcopy(resultat)
+        pivot = SimpleNamespace(resultat=resultat, roof_layout=None)
+
+        def servi(calepinage, **_options):
+            # ``resultat_calepinage`` réduit à ses blocs de simulation.
+            blocs, perimee, _motif, _date = _simulation_servie(calepinage, 'abc')
+            return dict(blocs, hash_entree='abc', simule=True,
+                        simulation_perimee=perimee)
+
+        with mock.patch('apps.calepinage.selectors.resultat_servi',
+                        side_effect=servi):
+            hachee = empreinte_livrable._simulation_servie(pivot)
+        # Ce que ``main`` hachait : les blocs RANGÉS, tels quels.
+        self.assertEqual(hachee, empreinte_livrable._sans_volatils({
+            'hash_entree': 'abc', 'simule': True, 'simulation_perimee': False,
+            'blocs': {cle: avant.get(cle) for cle in BLOCS_SIMULATION}}))
+        # La copie servie, elle, reste dite en clair.
+        texte_servi = json.dumps(servi(pivot), ensure_ascii=False)
+        self.assertNotIn('D-ACAL', texte_servi)
+        self.assertNotIn('« pose_libre »', texte_servi)
+        self.assertEqual(resultat, avant)
+
+
 def _etape_rangee(resultat, nom):
     """L'étape ``nom`` de la cascade du premier pan rangé."""
     for ligne in (resultat.get('ombrage') or {}).get('par_pan') or ():
