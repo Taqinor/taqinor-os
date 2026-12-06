@@ -3066,8 +3066,9 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
   let billTimer: ReturnType<typeof setTimeout> | null = null;
   billEl?.addEventListener('input', () => {
     updateBillKwh();
-    // Changer la facture = nouveau besoin : on relâche le réglage manuel éventuel.
-    neededAuto = true;
+    // Changer la facture = nouveau besoin : on relâche le réglage manuel éventuel — SAUF si la pose est déjà faite
+    // (enregistrée ou posée par la personne) : elle est gardée et la facture ne fait que PROPOSER (R56 n° 3).
+    if (!consumption.garderLaPose()) neededAuto = true;
     // W68 — un nouveau socle de facture recompose la courbe de conso (override repris).
     consHandEdited = false;
     if (!closed) return;
