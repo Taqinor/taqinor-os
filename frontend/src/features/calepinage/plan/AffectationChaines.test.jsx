@@ -109,14 +109,79 @@ describe('etatAffiche (ACAL1535) — un seul verdict : celui du serveur', () => 
       .toBe('À compléter : 1 point')
   })
 
-  it('R42 — le dossier enregistré, plus grave, l’emporte ; sans publication le verdict à chaud parle seul', async () => {
+  it('R42 — le dossier enregistré, plus grave, l’emporte ; un bloquant de la proposition garde son nombre', async () => {
     const { etatAffiche } = await import('../electrique/etatVerdict')
     expect(etatAffiche({ etat: 'a_completer', points: 6 }, { etat: 'bloquant', points: 2 }).libelle)
       .toBe('Bloquant : 2 points du dossier')
-    expect(etatAffiche({ etat: 'a_completer', points: 6 }, null).libelle).toBe('À compléter : 6 points')
     // Un bloquant à chaud (la proposition elle-même) garde SON nombre.
     expect(etatAffiche({ etat: 'bloquant', points: 1 }, { etat: 'a_completer', points: 4 }).libelle)
       .toBe('Bloquant : 1 point du dossier')
+  })
+
+  /* Reprise de dee5cda40 — l'ancienne attente (`etatAffiche({a_completer, 6}, null)` → « À compléter : 6 points »)
+     figeait le compte à chaud `len(manquantes)`, le nombre que le commit déclare faux : tant que le compte servi
+     (`points_a_regler`) n'est pas lu, AUCUN nombre n'est montré. */
+  it('reprise R42 — compte du dossier pas encore lu : état de lecture neutre, aucun nombre', async () => {
+    const { etatAffiche } = await import('../electrique/etatVerdict')
+    const lu = etatAffiche({ etat: 'a_completer', points: 6 }, null, 'en_cours')
+    expect(lu.libelle).toBe('Lecture du compte des points à régler en cours…')
+    expect(lu.lecture).toBe('en_cours')
+    expect(lu.libelle).not.toMatch(/\d/)
+    // Un « Prêt » à chaud ne parle pas non plus avant le dossier (qui peut rester « à compléter »).
+    expect(etatAffiche({ etat: 'pret', points: 0 }, null, 'en_cours').libelle)
+      .toBe('Lecture du compte des points à régler en cours…')
+  })
+
+  it('reprise R42 — lecture du compte échouée : dit en clair, aucun nombre', async () => {
+    const { etatAffiche } = await import('../electrique/etatVerdict')
+    const lu = etatAffiche({ etat: 'a_completer', points: 6 }, null, 'echec')
+    expect(lu.libelle).toBe('Le compte des points à régler n’a pas pu être lu')
+    expect(lu.lecture).toBe('echec')
+    expect(lu.libelle).not.toMatch(/\d/)
+  })
+})
+
+describe('AffectationChaines (reprise R42) — le résumé attend le compte servi', () => {
+  const proposer = () => {
+    glisserSur([B1, B2])
+    saisir('chaine', '2')
+    saisir('mppt', '2')
+    saisir('onduleur', '1')
+    fireEvent.click(screen.getByTestId('cal234-affecter'))
+  }
+  const CHAUD = { ...VERDICT_CONFORME, verdict: 'indetermine', etat: 'a_completer', points: 6, publication: null }
+
+  it('compte du dossier encore en lecture : « lecture en cours… », jamais les 6 manquantes à chaud', async () => {
+    calepinageApi.calepinages.evaluerElectrique.mockImplementation((_id, corps) => (corps?.entree_electrique
+      ? Promise.resolve({ data: CHAUD })
+      : new Promise(() => {})))
+    rendre()
+    await screen.findByTestId('cal234-ecran')
+    proposer()
+    const etat = await screen.findByTestId('cal234-verdict-etat')
+    await waitFor(() => expect(etat).toHaveTextContent('Lecture du compte des points à régler en cours…'))
+    expect(etat).not.toHaveTextContent(/\d/)
+    expect(screen.queryByTestId('cal234-compte-reessayer')).toBeNull()
+  })
+
+  it('lecture du compte échouée : dit en clair avec « Réessayer », puis le compte servi une fois relu', async () => {
+    let lectures = 0
+    calepinageApi.calepinages.evaluerElectrique.mockImplementation((_id, corps) => {
+      if (corps?.entree_electrique) return Promise.resolve({ data: CHAUD })
+      lectures += 1
+      return lectures === 1
+        ? Promise.reject(new Error('réseau'))
+        : Promise.resolve({ data: { ...CHAUD, points: 4, publication: { etat: 'a_completer', points: 4 } } })
+    })
+    rendre()
+    await screen.findByTestId('cal234-ecran')
+    proposer()
+    const etat = await screen.findByTestId('cal234-verdict-etat')
+    await waitFor(() => expect(etat).toHaveTextContent('Le compte des points à régler n’a pas pu être lu'))
+    expect(etat).not.toHaveTextContent(/\d/)
+    fireEvent.click(await screen.findByRole('button', { name: 'Réessayer' }))
+    await waitFor(() => expect(screen.getByTestId('cal234-verdict-etat')).toHaveTextContent('À compléter : 4 points'))
+    expect(screen.queryByRole('button', { name: 'Réessayer' })).toBeNull()
   })
 })
 
@@ -301,6 +366,7 @@ describe('AffectationChaines (CAL234) — le verdict SERVEUR', () => {
   })
 
   it('ACAL935 : le résumé dit « À compléter : N points », jamais « indetermine »', async () => {
+    // Le compte servi (`publication.points`, lu au montage par l'appel au corps vide) fait foi.
     calepinageApi.calepinages.evaluerElectrique.mockResolvedValue({
       data: {
         ...VERDICT_CONFORME,
@@ -308,6 +374,7 @@ describe('AffectationChaines (CAL234) — le verdict SERVEUR', () => {
         manquantes: ['Onduleur : non désigné.'],
         etat: 'a_completer',
         points: 16,
+        publication: { etat: 'a_completer', points: 16 },
       },
     })
     rendre()
