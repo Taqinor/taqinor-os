@@ -56,7 +56,7 @@ from __future__ import annotations
 
 __all__ = ['PORTEE_PERIODE_PARTIELLE', 'MOIS_FR', 'MOTIF_PERIODE_PARTIELLE',
            'MOTIF_RANGE_COMME_ANNUEL', 'MESSAGE_PERIODE_PARTIELLE',
-           'SERVICE_FICHIER', 'libelle_periode', 'motif_periode',
+           'SERVICE_FICHIER', 'libelle_periode',
            'motif_range_comme_annuel', 'periode_de_la_serie',
            'periode_partielle', 'periode_servie']
 
@@ -133,7 +133,7 @@ def libelle_periode(mois, nom_du_mois=None, liaisons=('à', 'et')):
     return '%s %s %s' % (', '.join(noms[:-1]), liaisons[1], noms[-1])
 
 
-def motif_periode(mois):
+def _motif_periode(mois):
     """Le motif servi pour ``mois`` couverts (moins de douze)."""
     rangs = _mois_valides(mois)
     return MOTIF_PERIODE_PARTIELLE.format(n=len(rangs),
@@ -145,7 +145,7 @@ def _periode(rangs):
         return None
     manquants = [rang for rang in range(1, 13) if rang not in rangs]
     return {'mois': rangs, 'nombre': len(rangs), 'manquants': manquants,
-            'libelle': libelle_periode(rangs), 'motif': motif_periode(rangs),
+            'libelle': libelle_periode(rangs), 'motif': _motif_periode(rangs),
             'message': MESSAGE_PERIODE_PARTIELLE.format(
                 n=len(rangs), periode=libelle_periode(rangs),
                 manquants=libelle_periode(manquants))}

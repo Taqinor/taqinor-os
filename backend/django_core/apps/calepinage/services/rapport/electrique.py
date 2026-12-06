@@ -93,7 +93,7 @@ def _table_chainage(chainage, langue):
 CONFORME, A_VERIFIER, NON_CONFORME = 'conforme', 'à vérifier', 'non conforme'
 
 
-def conformite_onduleur(onduleur, verdicts):
+def _conformite_onduleur(onduleur, verdicts):
     """``(mot, détails)`` d'un onduleur servi.
 
     ``non conforme`` : l'évaluation de l'onduleur le refuse, ou un verdict
@@ -123,8 +123,8 @@ def conformite_onduleur(onduleur, verdicts):
 
 
 def cellule_conformite(onduleur, verdicts):
-    """La cellule HTML (mot + détail échappé) de :func:`conformite_onduleur`."""
-    mot, details = conformite_onduleur(onduleur, verdicts)
+    """La cellule HTML (mot + détail échappé) de :func:`_conformite_onduleur`."""
+    mot, details = _conformite_onduleur(onduleur, verdicts)
     details = [d for d in details if d]
     if details:
         return '%s<span class="detail">%s</span>' % (
