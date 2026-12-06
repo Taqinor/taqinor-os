@@ -135,6 +135,14 @@ ETATS_PROTECTION = ('normal', 'veille', 'entretien', 'arret')
 #: CALX272 — les trois seuils SAISIS, du plus haut au plus bas.
 SEUILS_PROTECTION = ('veille_pct', 'entretien_pct', 'arret_pct')
 
+#: Les libellés que l'écran donne aux trois seuils (``PanneauBatterie.helpers.js``,
+#: ``LIBELLES_SIMPLES``) : la phrase du refus et le champ disent le même mot.
+LIBELLES_SEUILS = {
+    'veille_pct': 'Seuil de mise en veille',
+    'entretien_pct': 'Seuil de recharge d’entretien',
+    'arret_pct': 'Seuil d’arrêt complet',
+}
+
 MOTIF_SANS_SEUILS = (
     'Aucun seuil de protection de la batterie n’est saisi (veille, recharge '
     'd’entretien, arrêt) : la banque se décharge jusqu’à vide, comportement '
@@ -173,17 +181,23 @@ def _seuils_de_protection(seuils):
         return None
     if not isinstance(seuils, dict):
         raise HorsReseauInvalide(
-            'Les seuils de protection se déclarent {veille_pct, '
-            f'entretien_pct, arret_pct}} (reçu : {seuils!r}).',
-            champ='seuils')
+            'Les seuils de protection se déclarent tous les trois : mise en '
+            'veille, recharge d’entretien et arrêt complet.', champ='seuils')
     lus = {}
     for nom in SEUILS_PROTECTION:
-        valeur = _nombre(seuils.get(nom))
+        brut = seuils.get(nom)
+        valeur = _nombre(brut)
+        libelle = LIBELLES_SEUILS[nom]
+        if brut is None or brut == '':
+            raise HorsReseauInvalide(
+                f'{libelle} : à saisir, en pourcentage de la capacité utile '
+                '(de 0 à 100 %) ; aucun seuil n’est supposé.',
+                champ=f'seuils.{nom}')
         if valeur is None or not 0 <= valeur <= 100:
             raise HorsReseauInvalide(
-                f'Le seuil « {nom} » est SAISI, en pourcentage de la capacité '
-                f'utile entre 0 et 100 (reçu : {seuils.get(nom)!r}) : aucun '
-                'seuil n’est supposé.', champ=f'seuils.{nom}')
+                f'{libelle} : saisissez un pourcentage de la capacité utile '
+                'de 0 à 100 % ; aucun seuil n’est supposé.',
+                champ=f'seuils.{nom}')
         lus[nom] = valeur
     if lus['veille_pct'] < lus['arret_pct']:
         raise HorsReseauInvalide(
