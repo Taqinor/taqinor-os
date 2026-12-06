@@ -18,8 +18,25 @@ et chaque chiffre « par an » est omis AVEC son motif. Le dépôt du fichier
 n'est pas refusé : les mois couverts restent publiés, chacun sous son nom.
 
 Une série PVGIS couvre toujours des années civiles entières (``startyear`` …
-``endyear``) : la règle ne vise que la série DÉPOSÉE (``meteo.service ==
-'fichier'``). Une année type (TMY) est une année : elle n'est jamais partielle.
+``endyear``), et l'année type PVGIS (``service == 'tmy'``) ses douze mois : la
+règle ne vise que la série DÉPOSÉE (``meteo.service == 'fichier'``).
+
+UNE SEULE DÉCISION (lot 22, reprise A-1)
+----------------------------------------
+« Ce résultat peut-il être une période partielle ? » se décide en UN endroit,
+:func:`_serie_deposee` : la série est-elle le fichier déposé ? Le MODE météo
+de la société (``tmy`` ou ``pluriannuel``) n'y entre pas : quand un fichier
+est déposé, c'est LUI la série simulée dans les deux modes
+(``simulation._fournisseur_meteo``), et sept mois déposés ne font pas une
+année parce que le réglage de la société dit « année type ». Exclure ``tmy``
+dans la chaîne seulement (ce que faisait :func:`periode_de_la_serie`)
+publiait ces sept mois comme une année, que :func:`motif_range_comme_annuel`
+déclarait aussitôt périmés : chaque relance recalculait le même résultat
+périmé, sous la promesse fausse « elle publiera ces 7 mois sous leur nom ».
+La chaîne (:func:`periode_de_la_serie`), la lecture d'un résultat
+(:func:`periode_partielle`) et donc la péremption
+(:func:`motif_range_comme_annuel`, :func:`periode_servie`) lisent la même
+décision.
 
 Module PUR (aucun import Django) : la chaîne, le contrat du devis, le rapport
 et ``GET resultat/`` (clé ``periode_meteo``, lue par l'écran Production et le
@@ -134,12 +151,24 @@ def _periode(rangs):
                 manquants=libelle_periode(manquants))}
 
 
+def _serie_deposee(meteo):
+    """LA décision « ce résultat peut-il être une période partielle ? » :
+    vrai pour la série d'un fichier DÉPOSÉ (``meteo.service == 'fichier'``),
+    quel que soit le mode météo de la société ; faux pour PVGIS (années
+    civiles entières, ou l'année type et ses douze mois)."""
+    return isinstance(meteo, dict) and meteo.get('service') == SERVICE_FICHIER
+
+
 def periode_de_la_serie(meteo, mode, mensuel):
     """La période d'une série DÉPOSÉE de moins de douze mois, lue sur les
     seaux mensuels de la chaîne (``{mois: kWh ou None}``) ; ``None`` pour
-    PVGIS, pour une année type (``mode == 'tmy'``) et pour douze mois."""
-    if not (isinstance(meteo, dict)
-            and meteo.get('service') == SERVICE_FICHIER) or mode == 'tmy':
+    PVGIS et pour douze mois.
+
+    ``mode`` (le réglage de la société, passé par la chaîne) ne décide rien :
+    un fichier de sept mois reste sept mois en mode ``tmy`` comme en mode
+    ``pluriannuel`` (:func:`_serie_deposee`)."""
+    del mode  # voir la docstring : le mode ne fait pas d'un fichier court une année
+    if not _serie_deposee(meteo):
         return None
     return _periode(_mois_valides(
         mois for mois, valeur in (mensuel or {}).items()
@@ -164,9 +193,7 @@ def periode_partielle(resultat):
     if total.get('portee') == PORTEE_PERIODE_PARTIELLE:
         rangs = _mois_valides(total.get('mois_couverts'))
     else:
-        meteo = resultat.get('meteo')
-        if not (isinstance(meteo, dict)
-                and meteo.get('service') == SERVICE_FICHIER):
+        if not _serie_deposee(resultat.get('meteo')):
             return None
         lignes = [ligne for ligne in production.get('mensuel') or ()
                   if isinstance(ligne, dict)]
