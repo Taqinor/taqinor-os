@@ -735,6 +735,27 @@ describe('BoutonDevis — verdict électrique (ACAL171)', () => {
     expect(calepinageApi.calepinages.genererDevis.mock.calls[0][2]).toMatchObject({ suppressErrorToast: true })
   })
 
+  it('R52 (ACAL867) — le refus est AMENÉ dans la vue (scrollIntoView), annoncé, et nomme le contrôle rouge avec « Régler »', async () => {
+    const amener = vi.fn()
+    const avant = Element.prototype.scrollIntoView
+    Element.prototype.scrollIntoView = amener
+    try {
+      const bloc = await refuser()
+      // le cadre lui-même est l'annonce (role="alert"), amené à l'écran dès qu'il paraît
+      expect(bloc).toHaveAttribute('role', 'alert')
+      await waitFor(() => expect(amener).toHaveBeenCalled())
+      expect(amener.mock.instances).toContain(bloc)
+      // le contrôle rouge est nommé, avec son lien « Régler » vers l'étape Électrique
+      const regler = screen.getAllByTestId('cal-devis-regler')
+      expect(regler).toHaveLength(REFUS.electrique.bloquants.length)
+      expect(regler[0]).toHaveTextContent('Régler')
+      expect(regler[0].getAttribute('href')).toBe(`/calepinage/${DETAIL_VIDE.id}?onglet=verdict-electrique`)
+      expect(screen.getAllByTestId('cal-devis-bloquant')[0]).toContainElement(regler[0])
+    } finally {
+      Element.prototype.scrollIntoView = avant
+    }
+  })
+
   it('Lot 15 — garde : une clé interne finale encore servie est retirée du bloquant, le reste intact', () => {
     expect(texteBloquant({ code: 'X', libelle: 'justification de terre reste à cocher (terre.justification_continuite)' }))
       .toBe('justification de terre reste à cocher')
