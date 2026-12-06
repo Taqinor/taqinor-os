@@ -399,3 +399,123 @@ describe('ERR-ACAL311-PANNEAU-ABSENT-ERP — balisage partagé du panneau', () =
     expect(panel.querySelector('[data-cons-proposer]')).toBeNull();
   });
 });
+
+/* ============================================================================
+   R56 n° 3 — UN MOIS de factures ne redimensionne JAMAIS en silence une pose déjà faite.
+   ----------------------------------------------------------------------------
+   Constat (rejeu R56) : une pose de 30 panneaux ENREGISTRÉE, rouverte en besoin AUTO
+   (`neededAuto === true` ne veut dire que « aucune cible tapée »), était ramenée à 5 par la
+   seule saisie d'un mois de facture, et un brouillon partait. Règle : tant que la pose est
+   celle que l'atelier a proposée (rien d'enregistré), le besoin se recalcule (W83) ; dès que
+   le document porte la pose du pan actif, la consommation PROPOSE (« … — Ajuster la pose ») et ne
+   change rien tant que l'utilisateur ne clique pas.
+   ========================================================================== */
+describe('R56 n° 3 — la pose déjà faite est proposée, jamais écrasée', () => {
+  const posee = (n: number) => ({ zones: [{ id: 'area-1', neededPanels: n, geometry: { count: n, panels: [] } }] });
+  function panneau(ctxSurcharge: Partial<Ctx>) {
+    document.body.innerHTML = '<div id="panel"></div>';
+    const ctx = makeCtx({ activeAreaId: 'area-1', ...ctxSurcharge } as Partial<Ctx>);
+    const renderActive = vi.fn();
+    const dom = new Proxy({ consPanelEl: document.getElementById('panel') } as Partial<ConsumptionDom>,
+      { get: (t, k) => (t as Record<string | symbol, unknown>)[k] ?? null }) as ConsumptionDom;
+    const cons = createConsumption(ctx, dom, makeDeps(0, renderActive));
+    return { ctx, cons, renderActive, panel: dom.consPanelEl as HTMLElement };
+  }
+
+  it('pose enregistrée à 30 (besoin auto relu) : un mois saisi ne change rien et PROPOSE', () => {
+    const { ctx, cons, renderActive, panel } = panneau({ neededPanels: 30, neededAuto: true, documentRelu: posee(30) });
+    cons.applyConsumptionToSizing(4944); // un seul mois de facture recopié sur 12 : ~5 panneaux
+    expect(ctx.neededPanels).toBe(30);
+    expect(ctx.neededAuto).toBe(true);
+    expect(renderActive).not.toHaveBeenCalled(); // aucun re-rendu, donc aucun brouillon
+    const proposition = panel.querySelector('[data-cons-pose-proposee]') as HTMLElement;
+    expect(proposition.hidden).toBe(false);
+    expect(proposition.textContent).toMatch(/Vos factures correspondent à environ \d+ panneaux ; votre pose de 30 panneaux est conservée/);
+    expect(panel.querySelector('[data-cons-pose-appliquer]')!.textContent).toMatch(/^Ajuster la pose à \d+ panneaux$/);
+  });
+
+  it('« Ajuster la pose » applique la proposition (un seul rendu) ; avant le clic, rien', () => {
+    const { ctx, cons, renderActive, panel } = panneau({ neededPanels: 30, neededAuto: true, documentRelu: posee(30) });
+    cons.applyConsumptionToSizing(4944);
+    const attendu = Number(/environ (\d+) panneaux/.exec(panel.querySelector('[data-cons-pose-proposee]')!.textContent!)![1]);
+    expect(attendu).toBeLessThan(30);
+    (panel.querySelector('[data-cons-pose-appliquer]') as HTMLButtonElement).click();
+    expect(ctx.neededPanels).toBe(attendu);
+    expect(ctx.neededAuto).toBe(false);
+    expect(renderActive).toHaveBeenCalledTimes(1);
+    expect((panel.querySelector('[data-cons-pose-proposee]') as HTMLElement).hidden).toBe(true);
+  });
+
+  it('pose tenue dans la session (posée à la main, rien d’enregistré) : proposée, jamais écrasée', () => {
+    const { ctx, cons, renderActive, panel } = panneau({
+      neededPanels: 30, neededAuto: true, documentRelu: { zones: [] },
+      opts: { chiffrage: null }, layoutState: { cells: [], occupied: new Set() },
+    } as unknown as Partial<Ctx>);
+    cons.applyConsumptionToSizing(4944);
+    expect(ctx.neededPanels).toBe(30);
+    expect(renderActive).not.toHaveBeenCalled();
+    expect((panel.querySelector('[data-cons-pose-proposee]') as HTMLElement).hidden).toBe(false);
+  });
+
+  it('une consommation qui redonne la pose retire la proposition', () => {
+    const { cons, panel } = panneau({ neededPanels: 30, neededAuto: true, documentRelu: posee(30) });
+    cons.applyConsumptionToSizing(4944);
+    cons.applyConsumptionToSizing(0);
+    expect((panel.querySelector('[data-cons-pose-proposee]') as HTMLElement).hidden).toBe(true);
+  });
+
+  it('pose seulement PROPOSÉE par l’atelier (rien d’enregistré) : le besoin se recalcule comme avant (W83)', () => {
+    const { ctx, cons, renderActive, panel } = panneau({ neededPanels: 30, neededAuto: true, documentRelu: { zones: [{ id: 'area-1', neededPanels: 0 }] } });
+    cons.applyConsumptionToSizing(4944);
+    expect(ctx.neededPanels).toBeLessThan(30);
+    expect(renderActive).toHaveBeenCalledTimes(1);
+    expect(panel.querySelector('[data-cons-pose-proposee]')).toBeNull();
+  });
+});
+
+describe('R56 n° 3 — la grille dit que l’année est estimée à partir des mois saisis', () => {
+  it('3 mois saisis sur 12 : « Année estimée à partir de 3 mois saisis », sans chiffre inventé', async () => {
+    vi.useFakeTimers();
+    const { panel } = monter(vi.fn(async () => reponse('exemple_factures_mois')));
+    const champ = panel.querySelector('[data-cons-mois-ligne="1"] [data-cons-mois-valeur]') as HTMLInputElement;
+    champ.value = '300';
+    champ.dispatchEvent(new Event('input', { bubbles: true }));
+    await vi.advanceTimersByTimeAsync(700);
+    const avis = panel.querySelector('[data-cons-avertissements]')!.textContent!;
+    expect(avis).toContain('Année estimée à partir de 3 mois saisis');
+    expect(avis).toContain('9 mois estimés par interpolation'); // l'avertissement du serveur reste dit
+  });
+});
+
+describe('R56 n° 3 — scénario exact : pose de 30, UN mois de facture saisi dans la grille', () => {
+  it('la pose reste à 30, aucun re-rendu (donc aucun brouillon), et l’écran dit « 1 mois saisi »', async () => {
+    vi.useFakeTimers();
+    const unMois = reponse('exemple_factures_mois') as PropositionConsommation;
+    unMois.kwh_annuel = 4944; // un seul mois (412 kWh) recopié sur douze : le serveur l'estime
+    unMois.mois = Array.from({ length: 12 }, (_, i) => ({ mois: i + 1, facture_mad: null, kwh: 412, source: i === 2 ? 'facture' : 'estime' }));
+    document.body.innerHTML = '<input id="bill" /><span id="kwh"></span><div id="fenetre"></div><div id="panel"></div>';
+    const billEl = document.getElementById('bill') as HTMLInputElement;
+    const dom = new Proxy({ consWindowEl: document.getElementById('fenetre'), consPanelEl: document.getElementById('panel'), billEl, billKwhEl: document.getElementById('kwh') } as Partial<ConsumptionDom>,
+      { get: (t, k) => (t as Record<string | symbol, unknown>)[k] ?? null }) as ConsumptionDom;
+    const ctx = {
+      ...ctxAtelierNeuf(), neededPanels: 30, neededAuto: true, activeAreaId: 'area-1', centroidLat: 33.57, consMode: true, prodPanels: 30,
+      prodScaled: { typicalDayByMonth: Array.from({ length: 12 }, () => new Array(24).fill(0)), monthlyKwh: new Array(12).fill(0) },
+      documentRelu: { zones: [{ id: 'area-1', neededPanels: 30, geometry: { count: 30, panels: [] } }] },
+      opts: { proposerConsommation: vi.fn(async () => unMois) },
+    } as unknown as Ctx;
+    const renderActive = vi.fn();
+    const conso = createConsumption(ctx, dom, { renderActive, clampNeeded, monthlyBill: () => 0, fmt1: (n) => String(n) });
+    conso.wire();
+    const panel = dom.consPanelEl as HTMLElement;
+    const champ = panel.querySelector('[data-cons-mois-ligne="3"] [data-cons-mois-valeur]') as HTMLInputElement;
+    champ.value = '412';
+    champ.dispatchEvent(new Event('input', { bubbles: true }));
+    await vi.advanceTimersByTimeAsync(700);
+    expect(ctx.neededPanels).toBe(30);
+    expect(ctx.neededAuto).toBe(true);
+    expect(renderActive).not.toHaveBeenCalled();
+    const phrase = (panel.querySelector('[data-cons-pose-proposee]') as HTMLElement).textContent!;
+    expect(phrase).toContain('votre pose de 30 panneaux est conservée');
+    expect(phrase).toContain('repose sur 1 mois saisi : les autres mois sont estimés');
+  });
+});
