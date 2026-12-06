@@ -454,17 +454,15 @@ class PompageTest(unittest.TestCase):
     # l'équipe seulement, jamais dans le PDF remis au client.
     NOTE_SANS_PRIX = ('des pompes conviennent mais n’ont pas de prix renseigné : '
                       'Pompe A, Pompe B')
-    # Restes-b 4 — note INTERNE du catalogue (views/pompage.py) : les pompes de
-    # l'autre tension, jamais dans le PDF.
+    # Restes-b 4 — notes INTERNES du catalogue (views/pompage.py) : aucun
+    # variateur assez puissant, pompes de l'autre tension. À l'écran de
+    # l'équipe (onglet Pompage) seulement, jamais dans le PDF.
     NOTES_CATALOGUE = (
+        'aucun variateur du catalogue n’atteint la puissance de la pompe '
+        'retenue — aucun variateur sous-dimensionné n’est proposé à sa place',
         'des pompes compatibles existent dans l’autre tension '
         'd’alimentation : vérifiez le choix mono/triphasé',
     )
-    # Lot 22 (reprise restes) — la note « aucun variateur » N'EST PLUS omise :
-    # le PDF montre alors une pompe sans variateur, le client doit le lire.
-    NOTE_SANS_VARIATEUR = (
-        'aucun variateur du catalogue n’atteint la puissance de la pompe '
-        'retenue — aucun variateur sous-dimensionné n’est proposé à sa place')
 
     def reserves_emises(self):
         from apps.calepinage.services.pompage import hmt_du_puits, volumes_mensuels
@@ -536,26 +534,27 @@ class PompageTest(unittest.TestCase):
             pompage._avertissement_lisible(self.NOTE_SANS_PRIX, 'en'), '')
 
     def test_le_pdf_du_client_ne_parle_jamais_des_variateurs_ni_des_pompes_du_catalogue(self):
-        # Restes-b 4 — « des pompes compatibles existent dans l'autre tension… »
-        # est une note interne : omise du PDF en français comme en anglais (même
-        # mécanisme que R70). Lot 22 (reprise restes) — « aucun variateur du
-        # catalogue… » est dite au client, en phrase client : jamais le mot
-        # « catalogue » ni « sous-dimensionné », mais le manque d'un variateur.
+        # Restes-b 4 — « aucun variateur du catalogue… » et « des pompes
+        # compatibles existent dans l'autre tension… » sont des notes internes :
+        # omises du PDF en français comme en anglais (même mécanisme que R70).
+        # Le tableau du matériel garde sa ligne « variateur insuffisant », dite
+        # sans « sous-dimensionné » ni « undersized ».
         from apps.calepinage.services.rapport import pompage
         stocke = copy.deepcopy(POMPAGE_STOCKE)
-        stocke['pompage_dernier']['avertissements'] = (
-            list(self.NOTES_CATALOGUE) + [self.NOTE_SANS_VARIATEUR])
-        for langue, manque in (('fr', 'Un variateur adapté reste à prévoir'),
-                               ('en', 'A suitable drive is still required')):
+        stocke['pompage_dernier']['avertissements'] = list(self.NOTES_CATALOGUE)
+        for langue, ligne in (('fr', 'Variateur insuffisant'),
+                              ('en', 'Insufficient drive')):
             with self.subTest(langue=langue):
                 page = pompage.html_de_section(
                     {'resultat_stocke': stocke, 'langue': langue})
                 for interdit in ('variateur du catalogue', 'catalogue',
                                  'autre tension', 'other supply voltage',
                                  'catalogue drive', 'undersized',
-                                 'sous-dimensionné'):
+                                 'sous-dimensionné', 'Un variateur adapté',
+                                 'A suitable drive', 'variateurs proposés',
+                                 'drives offered'):
                     self.assertNotIn(interdit, page)
-                self.assertIn(manque, page)
+                self.assertIn(ligne, page)
         for note in self.NOTES_CATALOGUE:
             self.assertEqual(pompage._avertissement_lisible(note), '')
             self.assertEqual(pompage._avertissement_lisible(note, 'en'), '')
