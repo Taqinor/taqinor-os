@@ -560,6 +560,17 @@ export function createObstaclesUi(ctx: Ctx, deps: ObstaclesUiDeps): ObstaclesUi 
   function ensureEnvLayer(): boolean {
     if (typeof map.getSource !== 'function' || typeof map.addSource !== 'function') return false;
     try {
+      // R72 D9 — la ligne d'une haie / d'un mur, sous les marqueurs (qui restent saisissables).
+      if (!map.getSource('rp9-env-lignes')) map.addSource('rp9-env-lignes', { type: 'geojson', data: empty } as never);
+      if (!map.getLayer?.('rp9-env-lignes')) {
+        map.addLayer({
+          id: 'rp9-env-lignes',
+          type: 'line',
+          source: 'rp9-env-lignes',
+          layout: { 'line-cap': 'round', 'line-join': 'round' },
+          paint: { 'line-color': '#84cc16', 'line-width': 5, 'line-opacity': 0.9 },
+        } as never);
+      }
       if (!map.getSource('rp9-env')) map.addSource('rp9-env', { type: 'geojson', data: empty } as never);
       if (!map.getLayer?.('rp9-env')) {
         map.addLayer({
@@ -582,9 +593,22 @@ export function createObstaclesUi(ctx: Ctx, deps: ObstaclesUiDeps): ObstaclesUi 
     }
   }
 
+  /** R72 D9 — une haie / un mur (`ligne`) se dessine comme sa LIGNE, à sa vraie longueur (son tracé SAISI) ;
+   *  le point du marqueur reste la poignée de déplacement. Un tracé de moins de 2 points ne dessine rien. */
+  function lignesEnvironnement() {
+    return envList()
+      .filter((o) => o.kind === 'ligne' && (o.trace?.length ?? 0) >= 2)
+      .map((o) => ({
+        type: 'Feature' as const,
+        geometry: { type: 'LineString' as const, coordinates: (o.trace ?? []).map((p) => [p[0], p[1]]) },
+        properties: { id: o.id, kind: o.kind },
+      }));
+  }
+
   /** CALX105 — (re)dessine un marqueur par objet d'environnement. */
   function redrawEnvironment() {
     if (!ensureEnvLayer()) return;
+    srcOf('rp9-env-lignes')?.setData({ type: 'FeatureCollection', features: lignesEnvironnement() } as never); // R72 D9
     srcOf('rp9-env')?.setData({
       type: 'FeatureCollection',
       features: envList().map((o) => ({
@@ -659,20 +683,24 @@ export function createObstaclesUi(ctx: Ctx, deps: ObstaclesUiDeps): ObstaclesUi 
     envListEl.innerHTML = list
       .map((o) => {
         const kindLabel = libelleGenreEnvironnement(o.kind);
+        // R72 D10 — chaque champ porte un libellé VISIBLE (le <label> l'enveloppe : nom accessible) avec son unité.
+        const champ = (cle: string, libelle: string, valeur: string, largeur = 'w-24') =>
+          `<label class="flex items-center gap-1"><span>${libelle}</span><input type="text" inputmode="decimal" data-env-${cle}="${o.id}" value="${valeur}" class="rp9-input ${largeur}" /></label>`;
+        const num = (n: number | undefined | null) => (n != null ? fmt1(n) : '');
         const dimsInputs = o.kind === 'poteau' // ACAL500 — diamètre SAISI
-          ? `<input type="text" data-env-pole="${o.id}" value="${o.diameterM != null ? fmt1(o.diameterM) : ''}" placeholder="diamètre m" class="rp9-input w-24" />`
+          ? champ('pole', 'Diamètre (m)', num(o.diameterM))
           : o.kind === 'ligne' // ACAL501 — épaisseur SAISIE
-            ? `<input type="text" data-env-epaisseur="${o.id}" value="${o.epaisseurM != null ? fmt1(o.epaisseurM) : ''}" placeholder="épaisseur m" class="rp9-input w-24" />`
+            ? champ('epaisseur', 'Épaisseur (m)', num(o.epaisseurM))
           : o.kind === 'arbre'
-            ? `<input type="text" data-env-crown="${o.id}" value="${o.crownDiameterM != null ? fmt1(o.crownDiameterM) : ''}" placeholder="Ø houppier m" class="rp9-input w-24" />
+            ? `${champ('crown', 'Ø houppier (m)', num(o.crownDiameterM))}
                <label class="flex items-center gap-1"><input type="checkbox" data-env-evergreen="${o.id}" ${o.evergreen ? 'checked' : ''} /> persistant</label>
-               <input type="text" data-env-hfut="${o.id}" value="${o.hauteurFutureM != null ? fmt1(o.hauteurFutureM) : ''}" placeholder="hauteur dans N ans m" aria-label="Hauteur dans N ans (m)" class="rp9-input w-24" />
-               <input type="text" data-env-dans="${o.id}" value="${o.dansAns ?? ''}" placeholder="N (ans)" aria-label="N (ans)" class="rp9-input w-16" />
+               ${champ('hfut', 'Hauteur dans N ans (m)', num(o.hauteurFutureM))}
+               ${champ('dans', 'N (années)', o.dansAns != null ? String(o.dansAns) : '', 'w-16')}
                ${o.hauteurFutureM != null && o.dansAns != null ? `<span data-env-futur="${o.id}">dans ${o.dansAns} ans : ${fmt1(o.hauteurFutureM)} m</span>` : ''}
                <span data-env-futur-motif="${o.id}" class="w-full text-alert-300" role="alert" hidden></span>
                <label class="flex items-center gap-1"><input type="checkbox" data-env-coupe="${o.id}" ${o.supposeCoupe ? 'checked' : ''} /> Supposer coupé</label>`
-            : `<input type="text" data-env-length="${o.id}" value="${o.lengthM != null ? fmt1(o.lengthM) : ''}" placeholder="longueur m" class="rp9-input w-24" />
-               <input type="text" data-env-width="${o.id}" value="${o.widthM != null ? fmt1(o.widthM) : ''}" placeholder="largeur m" class="rp9-input w-24" />`;
+            : `${champ('length', 'Longueur (m)', num(o.lengthM))}
+               ${champ('width', 'Largeur (m)', num(o.widthM))}`;
         // CORRECTIF — hauteur saisie mais AUCUNE emprise : l'objet ne porte aucune ombre
         // (aucune demi-largeur de repli n'est inventée) et l'écran le dit explicitement.
         const emprise = environmentNeedsFootprint(o)
@@ -680,7 +708,7 @@ export function createObstaclesUi(ctx: Ctx, deps: ObstaclesUiDeps): ObstaclesUi 
           : '';
         return `<li data-env-row="${o.id}" class="flex flex-wrap items-center gap-2 border border-white/10 p-2">
           <span class="font-semibold">${esc(kindLabel)}</span>
-          <input type="text" data-env-height="${o.id}" value="${o.heightM != null ? fmt1(o.heightM) : ''}" placeholder="hauteur m" class="rp9-input w-24" />
+          ${champ('height', 'Hauteur (m)', num(o.heightM))}
           ${dimsInputs}
           ${emprise}
           <button type="button" data-env-del="${o.id}" class="ml-auto border border-alert-300/60 px-2 py-1 text-alert-300">× Supprimer</button>
