@@ -1581,3 +1581,55 @@ describe('R72 D11 — note d’ombrage : renvoi à l’hypothèse de prise de vu
     expect(note(true)).toContain('Hypothèse de prise de vue affichée ci-dessus — pas une mesure.');
   });
 });
+
+// Lot 22 — « Effacer les ombres » : tout ce qui montre l'ombre se relit (bloc d'accès solaire, lecture par module) et le
+// message « Obstacle ajouté » de l'ombre effacée ne reste pas affiché. Avant : `reset` et le bouton ne relisaient rien.
+describe('Lot 22 — « Effacer les ombres » relit l’accès solaire et la lecture par module', () => {
+  const LAT = 33.5;
+  const CENTRE: [number, number] = [-7.6, LAT];
+  const M_PAR_DEG = (Math.PI / 180) * 6378137;
+  const COS = Math.cos((LAT * Math.PI) / 180);
+  const versLngLat = (x: number, y: number): [number, number] => [CENTRE[0] + x / (M_PAR_DEG * COS), CENTRE[1] + y / M_PAR_DEG];
+  const RING = [versLngLat(-5, -3.5), versLngLat(5, -3.5), versLngLat(5, 3.5), versLngLat(-5, 3.5)];
+
+  it('une ombre tracée puis effacée : accès et lecture par module « non renseigné », plus de « Obstacle ajouté »', () => {
+    document.body.innerHTML = '<button id="rp9-shade-add"></button><button id="rp9-shade-clear"></button>'
+      + '<input id="rp9-shade-hour"><p id="rp9-shade-hour-value"></p><p id="rp9-status"></p>'
+      + '<div id="parent"><div id="rp9-solar-access"></div><div id="rp9-shade-hours"></div></div>';
+    const zone = { id: 'z1', label: 'Pan', vertices: RING, obstacles: [], buildingId: null };
+    const panneaux = [-3, -1.5, 0, 1.5, 3].map((x) => ({ cx: x, cy: 1.5 }));
+    const ctx = {
+      areas: [zone], activeAreaId: 'z1', vertices: RING, closed: true, obstacles: [], batiments: [],
+      roofType: 'flat', pitchDeg: 10, facingAzimuthDeg: 180, facingManual: false, neededPanels: 0, neededAuto: true,
+      layoutPlan: { grid: { panels: panneaux, kwc: 2.5 } }, layoutOptimalCount: 5, shadeObstructions: [], environment: [],
+      shadeFactors: null, shadeAnnualFactor: 1, prodPerKwc: null, sunDay: Number.NaN, sunHour: Number.NaN,
+      centroid: CENTRE, centroidLat: LAT, activeArea: () => zone, pushWorkshopHistory: () => {},
+    } as unknown as Ctx;
+    const statut = document.getElementById('rp9-status')!;
+    const map = new Proxy({}, { get: () => () => undefined }) as never;
+    const ui = createShadingUi(ctx, {
+      map, setStatus: (m) => { statut.textContent = m; }, recalcDisplays: () => {}, applyHeatmap: () => {},
+    });
+    poserImageCapture({ date: '2025-12-21', source: 'page du fournisseur' });
+    const heure = document.getElementById('rp9-shade-hour') as HTMLInputElement;
+    heure.value = '12';
+    heure.dispatchEvent(new Event('input'));
+    (document.getElementById('rp9-shade-add') as HTMLButtonElement).click();
+    ui.handleMapClick(versLngLat(0, -12)); // pied de l'obstacle, au sud des modules
+    ui.handleMapClick(versLngLat(0, 4)); // bout de son ombre, au nord
+    poserImageCapture(null);
+    const acces = document.getElementById('rp9-solar-access')!;
+    const parModule = document.getElementById('rp9-shade-hours')!;
+    expect(ctx.shadeObstructions).toHaveLength(1);
+    expect(statut.textContent).toContain('Obstacle ajouté');
+    expect(acces.textContent).not.toContain('non renseigné'); // l'ombre est chiffrée avant « Effacer »
+    expect(parModule.textContent).not.toContain('non renseigné');
+
+    (document.getElementById('rp9-shade-clear') as HTMLButtonElement).click();
+
+    expect(ctx.shadeObstructions).toHaveLength(0);
+    expect(acces.textContent).toContain('Accès solaire : non renseigné');
+    expect(parModule.textContent).toContain('Ombrage par module : non renseigné');
+    expect(statut.textContent).not.toContain('Obstacle ajouté');
+  });
+});
