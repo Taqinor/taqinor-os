@@ -119,6 +119,7 @@ export default function PlanImporteCalage({
   const [fichierDepose, setFichierDepose] = useState(null)
   const [analyse, setAnalyse] = useState(null)
   const [calqueChoisi, setCalqueChoisi] = useState('')
+  const [calqueManquant, setCalqueManquant] = useState(false) // « Proposer ce contour » sans calque : le champ le dit
   // ACAL213 — le rang (1, 2, …) de l'entité choisie dans le calque ('' = défaut serveur).
   const [entiteChoisie, setEntiteChoisie] = useState('')
   const [contourImporte, setContourImporte] = useState(null)
@@ -339,8 +340,8 @@ export default function PlanImporteCalage({
             <select
               data-testid="cal-calage-calque"
               value={calqueChoisi}
-              aria-invalid={refusImport?.champ === 'calque' ? 'true' : undefined}
-              onChange={(e) => { setCalqueChoisi(e.target.value); setEntiteChoisie('') }}
+              aria-invalid={refusImport?.champ === 'calque' || calqueManquant ? 'true' : undefined}
+              onChange={(e) => { setCalqueChoisi(e.target.value); setEntiteChoisie(''); setCalqueManquant(false) }}
               className={CLASSE_CHAMP}
             >
               <option value="">— choisir un calque —</option>
@@ -350,6 +351,10 @@ export default function PlanImporteCalage({
                 </option>
               ))}
             </select>
+            {calqueManquant && (
+              <span role="alert" data-testid="cal-calage-calque-manquant"
+                className="mt-1 block text-xs text-red-300">Choisissez d’abord le calque du plan qui porte le contour</span>
+            )}
           </label>
           {entitesDuCalque.length > 0 && (
             <fieldset className="mt-2" data-testid="cal-calage-entites">
@@ -374,7 +379,7 @@ export default function PlanImporteCalage({
               ))}
             </fieldset>
           )}
-          <button type="button" onClick={() => envoyerPlan(calqueChoisi, entiteChoisie)}
+          <button type="button" onClick={() => (calqueChoisi ? envoyerPlan(calqueChoisi, entiteChoisie) : setCalqueManquant(true))}
             data-testid="cal-calage-proposer"
             className="mt-2 rounded bg-brass-500/20 px-3 py-1 text-sm font-semibold text-primary-text">
             Proposer ce contour
