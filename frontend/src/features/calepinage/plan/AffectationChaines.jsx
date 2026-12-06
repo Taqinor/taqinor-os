@@ -15,6 +15,10 @@ import { toucheAnnulation } from '../electrique/onduleurSurCarte'
 /* ACAL44 — le motif d'un bouton d'écriture en lecture seule (devis lié figé). */
 const MOTIF_LECTURE_SEULE = 'Conception figée : révisez le devis (nouvelle version) pour la modifier.'
 
+/* Lot 22 — un bouton « Teinter par … » garde son libellé entier dans une carte étroite : il passe à la ligne (hauteur
+   libre, au moins celle d'un contrôle) et ne dépasse jamais la largeur de sa rangée. */
+const CLASSE_BOUTON_TEINTE = 'h-auto min-h-[var(--control-h)] max-w-full whitespace-normal py-1 text-left'
+
 /* « Relancer l'affectation automatique » : UNE requête (l'affectation manuelle vidée), partagée par
    l'écran ci-dessous et la barre de la carte de l'étape Électrique (« Raccorder automatiquement »).
    Rend le résultat recalculé ; un refus rend `{champ: motif}` (le serveur NOMME le champ). */
@@ -671,12 +675,15 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
         )
         : null}
 
-      <div className="flex items-center gap-2">
+      {/* Lot 22 — la rangée se replie et chaque libellé passe à la ligne dans une carte étroite : « Teinter par MPPT »
+          débordait de sa carte (bouton `whitespace-nowrap` à hauteur fixe dans une rangée qui ne se repliait pas). */}
+      <div className="flex min-w-0 flex-wrap items-center gap-2" data-testid="lot22-modes-teinte">
         <Button
           type="button"
           variant={mode === 'chaine' ? 'default' : 'outline'}
           onClick={() => setMode('chaine')}
           data-testid="cal234-mode-chaine"
+          className={CLASSE_BOUTON_TEINTE}
         >
           Teinter par chaîne
         </Button>
@@ -685,6 +692,7 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
           variant={mode === 'mppt' ? 'default' : 'outline'}
           onClick={() => setMode('mppt')}
           data-testid="cal234-mode-mppt"
+          className={CLASSE_BOUTON_TEINTE}
         >
           Teinter par MPPT
         </Button>
