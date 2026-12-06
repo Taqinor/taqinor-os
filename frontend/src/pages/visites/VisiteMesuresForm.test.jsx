@@ -85,26 +85,33 @@ describe('VisiteMesuresForm — VT10', () => {
   // n'acceptaient que des codes internes (400 sur « Tuile »/« Bon état »,
   // sans jamais montrer les valeurs permises). Ils rendent désormais des
   // listes (role combobox, comme « Orientation »), plus jamais des textbox.
-  it('« Type de couverture » et « État de la couverture » rendent des listes, plus des champs texte libres', () => {
+  it('« Type de couverture », « Orientation » et « État de la couverture » rendent des boutons, ni liste ni champ texte libre', () => {
     render(
       <VisiteMesuresForm visiteId={7} categorie="toiture" libelle="Toiture" valeurs={{}} onSaved={() => {}} />,
     )
-    expect(screen.getByLabelText('Type de couverture')).toHaveAttribute('role', 'combobox')
-    // T11 (K8) — trois choix : boutons segmentés au doigt (plus une liste).
+    // T16 (K8 paire 5) — jusqu'à 8 choix : des boutons à un toucher, plus de liste à dérouler.
+    expect(screen.getByRole('group', { name: 'Type de couverture' })).toBeInTheDocument()
+    expect(within(screen.getByRole('group', { name: 'Orientation' })).getAllByRole('button')).toHaveLength(8)
     expect(screen.getByRole('group', { name: 'État de la couverture' })).toBeInTheDocument()
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
     expect(screen.queryByRole('textbox', { name: 'Type de couverture' })).not.toBeInTheDocument()
     expect(screen.queryByRole('textbox', { name: 'État de la couverture' })).not.toBeInTheDocument()
+    // T16 — la phrase dit que rien n'attend le bouton du bas.
+    expect(screen.getByTestId('mesures-auto')).toHaveTextContent('s’enregistre quand vous quittez le champ')
   })
 
   it('« Type de couverture » propose exactement les codes serveur (Tuile, Tôle, Bac acier, Béton, Fibrociment, Autre)', async () => {
+    patchVisiteMesures.mockResolvedValue({ data: {} })
     const user = userEvent.setup()
     render(
       <VisiteMesuresForm visiteId={7} categorie="toiture" libelle="Toiture" valeurs={{}} onSaved={() => {}} />,
     )
-    await user.click(screen.getByLabelText('Type de couverture'))
-    for (const libelle of ['Tuile', 'Tôle', 'Bac acier', 'Béton', 'Fibrociment', 'Autre']) {
-      expect(await screen.findByRole('option', { name: libelle })).toBeInTheDocument()
-    }
+    const groupe = screen.getByRole('group', { name: 'Type de couverture' })
+    expect(within(groupe).getAllByRole('button').map((x) => x.textContent))
+      .toEqual(['Tuile', 'Tôle', 'Bac acier', 'Béton', 'Fibrociment', 'Autre'])
+    await user.click(within(groupe).getByRole('button', { name: 'Bac acier' }))
+    await user.click(screen.getByRole('button', { name: /enregistrer les mesures/i }))
+    expect(patchVisiteMesures.mock.calls.at(-1)[2].type_couverture).toBe('bac_acier')
   })
 
   it('« État de la couverture » propose exactement Bon/Moyen/Mauvais, en boutons ≥ 48 px', async () => {
