@@ -133,30 +133,28 @@ export async function envoyerPhotoVisite(visiteId, { slotCode, fichier, gpsLat, 
   const compresse = await compressImage(fichier, {
     maxDimension: PHOTO_GRAND_COTE_MAX, quality: PHOTO_QUALITE_JPEG,
   })
-  // Finale L5 (K12, C1) — hors ligne, les octets sont lus AVANT la tentative
-  // d'envoi : sous WebKit, relire le fichier après un envoi échoué ne rendait
-  // rien et la photo était perdue (« Échec ») au lieu de partir en file.
-  const horsLigne = typeof navigator !== 'undefined' && navigator.onLine === false
-  let bytes = horsLigne ? await compresse.arrayBuffer().catch(() => null) : null
+  // Finale L5 (K12, C1) + AVIS343 — les octets sont lus AVANT tout envoi, quel que
+  // soit `navigator.onLine` (iOS et WebKit le laissent vrai réseau coupé) : sous
+  // WebKit, relire le fichier après un envoi échoué ne rendait rien et la photo
+  // était perdue (« Échec ») au lieu de partir en file. L'envoi part de ces octets.
+  const name = compresse.name || `${slotCode}.jpg`
+  const type = compresse.type || 'image/jpeg'
+  const lire = (f) => Promise.resolve().then(() => f.arrayBuffer())
+  let bytes = await lire(compresse).catch(() => lire(fichier)).catch(() => null)
+  const envoi = bytes && typeof File === 'function' ? new File([bytes], name, { type }) : compresse
   try {
     const data = await visitesApi.uploadVisitePhoto(visiteId, {
-      slotCode, fichier: compresse, gpsLat, gpsLng,
+      slotCode, fichier: envoi, gpsLat, gpsLng,
     })
     return { queued: false, data }
   } catch (err) {
     if (err?.response) throw err // refus applicatif : jamais filé en silence
-    if (!bytes) {
-      bytes = await compresse.arrayBuffer()
-        .catch(() => fichier.arrayBuffer()) // dernier recours : l'original
-    }
+    // Illisible avant l'envoi : dernier essai (l'original) ; un échec se voit (« Échec »).
+    if (!bytes) bytes = await lire(compresse).catch(() => lire(fichier))
     const clientOpId = await binaryOutbox.enqueue(
       BINARY_OPS.PHOTO_VISITE,
       { visite: Number(visiteId), slot_code: slotCode, gps_lat: gpsLat, gps_lng: gpsLng },
-      {
-        bytes,
-        name: compresse.name || `${slotCode}.jpg`,
-        type: compresse.type || 'image/jpeg',
-      },
+      { bytes, name, type },
     )
     notifyOfflineOutboxChange()
     requestBackgroundSync()
