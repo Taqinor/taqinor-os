@@ -99,6 +99,23 @@ describe('SaisiesElectriques (ACAL153)', () => {
     expect(screen.queryByTestId('acal153-bandeau')).toBeNull()
   })
 
+  it('refus sous une clé non connue : la phrase du serveur seule, sans « error », sans clé brute', async () => {
+    servir(VIDE.entree)
+    const enveloppe = { code: 'validation_error', message: 'Requête invalide.', fields: {}, request_id: 'r-1' }
+    calepinageApi.calepinages.enregistrerEntreeElectrique.mockRejectedValueOnce({
+      response: { status: 400, data: { regle_inconnue: 'Cette saisie est refusée.', error: enveloppe } },
+    }).mockRejectedValueOnce({ response: { status: 500, data: {} } })
+
+    rendre()
+    await screen.findByTestId('acal153-formulaire')
+    await userEvent.click(screen.getByTestId('acal153-enregistrer'))
+    expect((await screen.findByTestId('acal153-bandeau')).textContent).toBe('Cette saisie est refusée.')
+
+    await userEvent.click(screen.getByTestId('acal153-enregistrer'))
+    await waitFor(() => expect(screen.getByTestId('acal153-bandeau').textContent)
+      .toBe('Saisies non enregistrées : le serveur n’a pas accepté la saisie.'))
+  })
+
   it('champ vidé = null, jamais 0', async () => {
     servir(ENTREE)
     calepinageApi.calepinages.enregistrerEntreeElectrique.mockResolvedValue({ data: {} })

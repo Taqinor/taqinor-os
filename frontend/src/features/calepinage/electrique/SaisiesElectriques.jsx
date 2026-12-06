@@ -163,7 +163,7 @@ export default function SaisiesElectriques({ calepinageId, lectureSeule = false 
         {sansChamp.length
           ? (
             <p role="alert" className="text-sm text-destructive" data-testid="acal153-bandeau">
-              {sansChamp.map(([cle, message]) => `${cle} : ${message}`).join(' ')}
+              {sansChamp.map(([, message]) => message).join(' ')}
             </p>
           ) : null}
 
