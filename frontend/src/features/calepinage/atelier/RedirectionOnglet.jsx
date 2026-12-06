@@ -11,5 +11,7 @@ export default function RedirectionOnglet() {
   const { pathname } = useLocation()
   const onglet = ongletParChemin(pathname)
   const cible = onglet ? `/calepinage/${id}?onglet=${onglet.cle}` : `/calepinage/${id}`
-  return <Navigate to={cible} replace />
+  // Lot 22 (reprise 939e200d4) — le panneau est DEMANDÉ par le lien : la coque ouvre sur lui la feuille « Avancé »
+  // quand l'écran de l'étape ne le monte pas (fiches, pente, production, pertes), même à l'arrivée.
+  return <Navigate to={cible} replace state={onglet ? { ongletDemande: true } : undefined} />
 }

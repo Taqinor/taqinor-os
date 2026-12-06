@@ -27,6 +27,7 @@ import calepinageApi from '../../../../../api/calepinageApi'
 import ventesApi from '../../../../../api/ventesApi'
 import EtapeResultats from './EtapeResultats'
 import CoqueAtelier from '../CoqueAtelier'
+import RedirectionOnglet from '../../RedirectionOnglet'
 import { formaterHeureBrouillon } from '../../contexteAtelier'
 import { oublierLecturesServies } from './panneaux/lectures'
 import PanneauPertesUnifie from '../../PanneauPertesUnifie'
@@ -1035,11 +1036,51 @@ describe('Coque guidée — arrivée par l’adresse : la feuille « Avancé » 
     )
   }
 
-  it.each(['fiches', 'pente', 'production', 'pertes'])('?onglet=%s : aucune feuille « Avancé », le pied de l’étape reste libre', async (onglet) => {
+  // Lot 22 (reprise 939e200d4) — `?onglet=fiches|pente|production` est l'ADRESSE de son étape (celle qu'écrit le clic sur
+  // l'étape, relue au rechargement) : aucune feuille. `pertes` n'est l'adresse d'aucune étape : c'est un panneau demandé.
+  it.each(['fiches', 'pente', 'production'])('?onglet=%s : aucune feuille « Avancé », le pied de l’étape reste libre', async (onglet) => {
     arriver(onglet)
     const rail = await screen.findByTestId('cal-rail-avance')
     expect(screen.queryByRole('dialog', { name: 'Avancé' })).toBeNull()
     expect(document.querySelector('[data-feuille="1"]')).toBeNull()
+    expect(rail).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  /* Lot 22 (reprise 939e200d4, réserve de la critique R53) — un lien envoyé `/calepinage/7/pertes` (RedirectionOnglet →
+     `?onglet=pertes`) est une arrivée : la feuille restait fermée et le panneau demandé n'était monté nulle part. */
+  const arriverPar = (chemin) => {
+    calepinageApi.calepinages.parcours.mockResolvedValue({ data: { etapes: [], manque: [] } })
+    calepinageApi.calepinages.get.mockResolvedValue({ data: {} })
+    calepinageApi.calepinages.resultat.mockResolvedValue(lecture({ ...COMPLET(), simulation_perimee: false }))
+    const coque = (
+      <CoqueAtelier calepinageId={1} titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }}
+        enregistrement={{ libelle: 'Enregistrer le calepinage', enregistreLe: null }} />
+    )
+    render(
+      <MemoryRouter initialEntries={[chemin]}>
+        <Routes>
+          <Route path="/calepinage/:id" element={coque} />
+          <Route path="/calepinage/:id/:cle" element={<RedirectionOnglet />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+  }
+
+  it.each(['fiches', 'pente', 'production', 'pertes'])('lien /calepinage/1/%s : la feuille « Avancé » s’ouvre sur le panneau demandé', async (onglet) => {
+    arriverPar(`/calepinage/1/${onglet}`)
+    expect(await screen.findByRole('dialog', { name: 'Avancé' })).toBeInTheDocument()
+    expect(screen.getByTestId('cal-rail-avance')).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  it('?onglet=pertes (adresse collée) : la feuille « Avancé » s’ouvre sur le panneau demandé', async () => {
+    arriverPar('/calepinage/1?onglet=pertes')
+    expect(await screen.findByRole('dialog', { name: 'Avancé' })).toBeInTheDocument()
+  })
+
+  it('/calepinage/1 sans onglet : aucune feuille « Avancé »', async () => {
+    arriverPar('/calepinage/1')
+    const rail = await screen.findByTestId('cal-rail-avance')
+    expect(screen.queryByRole('dialog', { name: 'Avancé' })).toBeNull()
     expect(rail).toHaveAttribute('aria-expanded', 'false')
   })
 
