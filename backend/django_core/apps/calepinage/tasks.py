@@ -448,6 +448,52 @@ def simuler_calepinage(job_id=None, company_id=None, calepinage_id=None,
 #: ACAL2019 — le moteur unique n'a rien rangé (dossier hors moteur, porteur introuvable).
 MOTIF_RELANCE_REFUSEE = "Le moteur n'a pas pu recalculer cette conception : %s"
 
+#: Lot 22 (simulation 534) — la relance a fini sans que la simulation RANGÉE soit à jour, et sans
+#: refus nommé de la pose ni du moteur : dit tel quel, jamais « terminé » sur une simulation périmée.
+MOTIF_POSE_NON_SIMULEE = ("La simulation de la pose n'est pas à jour après le recalcul du moteur : "
+                          "la simulation affichée reste celle d'avant.")
+
+
+def _premier_manquant(manquants):
+    """``(champ, motif)`` du premier manque de la pose (liste de ``{champ, motif}``)."""
+    premier = manquants[0] if isinstance(manquants[0], dict) else {}
+    return premier.get('champ') or '', premier.get('motif') or MOTIF_POSE_NON_SIMULEE
+
+
+def _refus_de_la_pose(calepinage, relance, etat, entete):
+    """Lot 22 (simulation 534) — ``(champ, motif)`` NOMMÉ quand la relance n'a pas laissé une
+    simulation à jour, ``None`` sinon. Le moteur (``moteur._base_de_la_pose``) garde la
+    production de la ville sur un refus de la pose : la tâche lit ce refus dans l'``etat`` du
+    contexte (``refus_pose`` / ``manquants_pose``). Puis : une simulation RANGÉE encore périmée
+    (empreinte d'entrée ≠ celle que sert ``GET resultat/``) n'est jamais « terminée » — elle
+    dit les manques de la pose, sinon le refus du moteur, sinon :data:`MOTIF_POSE_NON_SIMULEE`.
+    Sans simulation rangée, rien n'est périmé : l'issue reste celle de la relance."""
+    from .services.comparaison import simulation_perimee_du_calepinage
+    from .services.devis_retenu import lecture_de_liste
+    from .services.pose_pour_moteur import pose_servie
+    from .services.simulation import SimulationRefusee
+
+    refus = etat.get('refus_pose')
+    if isinstance(refus, SimulationRefusee):
+        return refus.champ or 'simulation', refus.motif
+    if refus is not None:
+        logger.error('calepinage.relancer_moteur : simulation de la pose du calepinage #%s en échec',
+                     calepinage.pk, exc_info=refus)
+        return _echec_inattendu(refus)
+    if etat.get('manquants_pose'):
+        return _premier_manquant(etat['manquants_pose'])
+    # Lecture de liste (Bascule 15) : la conception rangée est lue telle quelle, sans relance remise en file.
+    with lecture_de_liste():
+        if not entete.get('hash_entree') or not simulation_perimee_du_calepinage(calepinage):
+            return None
+        manquants = (pose_servie(calepinage.company, calepinage.pk) or {}).get('manquants') or []
+    if manquants:
+        return _premier_manquant(manquants)
+    refus_moteur = getattr(getattr(relance, 'resultat', None), 'refus', None)
+    if isinstance(refus_moteur, dict) and refus_moteur.get('message'):
+        return refus_moteur.get('champ') or 'conception', MOTIF_RELANCE_REFUSEE % refus_moteur['message']
+    return '', MOTIF_POSE_NON_SIMULEE
+
 
 @shared_task(name='calepinage.relancer_moteur')
 def relancer_moteur_calepinage(job_id=None, company_id=None, calepinage_id=None,
@@ -458,6 +504,8 @@ def relancer_moteur_calepinage(job_id=None, company_id=None, calepinage_id=None,
     publie la même charge que ``simuler_calepinage`` (``elements[0]`` + ``resultat``)."""
     from core import cache as cache_tenant
     from core.models import BackgroundJob
+
+    from apps.ventes.services import tache_qui_simule_la_pose
 
     from .models import Calepinage
     from .services.layout import relancer_le_moteur
@@ -477,7 +525,11 @@ def relancer_moteur_calepinage(job_id=None, company_id=None, calepinage_id=None,
         return {'statut': 'failed', 'motif': motif_livraison}
     job.marquer_progression(5)
     try:
-        relance = relancer_le_moteur(calepinage, user=job.user)
+        # Lot 22 (simulation 534) — comme son jumeau ``receivers.executer_relance`` : la tâche
+        # SIMULE la pose (porte de la vente) ; sans ce contexte la porte de la pose levait
+        # ``SimulationEnCours`` et le bouton finissait sur « erreur inattendue ».
+        with tache_qui_simule_la_pose() as etat:
+            relance = relancer_le_moteur(calepinage, user=job.user)
     except Exception as erreur:  # l'issue est publiée, pas avalée
         logger.exception('calepinage.relancer_moteur : calepinage #%s en échec', calepinage_id)
         champ, motif = _echec_inattendu(erreur)
@@ -491,6 +543,11 @@ def relancer_moteur_calepinage(job_id=None, company_id=None, calepinage_id=None,
     calepinage.refresh_from_db(fields=['resultat'])
     entete = (calepinage.resultat or {}).get(CLE_SIMULATION) if isinstance(calepinage.resultat, dict) else None
     entete = entete if isinstance(entete, dict) else {}
+    echec_de_la_pose = _refus_de_la_pose(calepinage, relance, etat, entete)
+    if echec_de_la_pose is not None:
+        champ, motif = echec_de_la_pose
+        _publier_echec(job, calepinage, champ, motif)
+        return {'statut': 'failed', 'champ': champ, 'motif': motif}
     resume = {'calepinage': calepinage.pk, 'variante': None, 'nature': nature, 'deja_calcule': False,
               'hash_entree': entete.get('hash_entree'), 'calcule_le': entete.get('calcule_le'),
               'duree_s': entete.get('duree_s')}
