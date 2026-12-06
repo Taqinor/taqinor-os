@@ -140,7 +140,8 @@ export const SURFACE_TOIT_MAX_M2 = 100_000;
 /**
  * Reprise R68 (D-ACAL-232) — LA décision, seule : une aire de toit au-delà de `SURFACE_TOIT_MAX_M2`
  * est REFUSÉE (jamais affichée). L'étiquette « Surface : », le tableau par pan et le tableau du site
- * passent tous par elle ; le seuil ne se relit nulle part ailleurs.
+ * passent tous par elle ; le seuil ne se relit nulle part ailleurs. Lot 22 (reprise restes) — `areaM2` est l'aire
+ * TRACÉE (projetée au sol, `geodesicAreaM2`), jamais une surface inclinée : le champ du formulaire juge la même.
  */
 export function surfaceToitRefusee(areaM2: number): boolean {
   return areaM2 > SURFACE_TOIT_MAX_M2;
