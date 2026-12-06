@@ -1057,6 +1057,71 @@ describe('EtapeElectrique — étape guidée de la coque (maquette Électrique)'
     expect(alerte).not.toHaveTextContent('pas encore')
   })
 
+  /* R73-elec — après un obstacle (15 → 9 panneaux) l'étape gardait le câblage d'AVANT (« 8 + 7 », « proposé pour 15
+     panneaux », points à régler calculés sur 15) jusqu'au rechargement. Elle compare la pose VIVANTE (document du
+     constructeur) au chaînage servi : tant qu'ils diffèrent, elle le dit et ne montre aucun verdict de l'ancienne pose. */
+  describe('R73-elec — la pose a changé depuis le câblage servi', () => {
+    const poseDe = (n) => ({ serializeLayout: () => ({ zones: [{ geometry: { count: n, kwc: n * 0.7 } }], poseSurfaces: [] }),
+      setAffectationChaines: vi.fn() })
+    const servi = (modules) => {
+      const r = resultat()
+      r.electrique.chainage.modules = modules
+      return r
+    }
+
+    it('pose de 15 → obstacle → 9 panneaux : l’étape dit que la pose a changé et ne montre rien de la pose de 15', async () => {
+      servirEtape({ r: servi(15) })
+      const builderApi = poseDe(9)
+      const carte = rendreEtape({ builderApi })
+      const ecran = screen.getByTestId('cal-etape-electrique-ecran')
+      await waitFor(() => expect(calepinageApi.calepinages.resultat).toHaveBeenCalled())
+      const avis = await screen.findByTestId('cal-elec-pose-changee')
+      expect(avis).toHaveTextContent('La pose a changé (9 panneaux) : le câblage ci-dessous date d’avant')
+      expect(within(avis).getByRole('button', { name: 'Recalculer' })).toBeInTheDocument()
+      // Rien de ce qui est calculé sur la pose de 15 : ni la ligne de l'onduleur, ni la pastille, ni la légende, ni le verdict.
+      expect(screen.getByTestId('cal-elec-onduleur')).not.toHaveTextContent(/proposé pour|ne convient pas|15 panneaux/)
+      expect(ecran.textContent).not.toMatch(/15 panneaux|8 \+ 7|points? à régler/)
+      expect(screen.queryByTestId('cal-pret-a-envoyer')).toBeNull()
+      expect(within(carte).queryByTestId('cal-sur-carte-resume')).toBeNull()
+      expect(within(carte).queryByRole('group', { name: 'Couleurs des chaînes' })).toBeNull()
+      // Le constructeur ne reçoit pas la table de l'ancienne pose.
+      expect(builderApi.setAffectationChaines).not.toHaveBeenCalled()
+    })
+
+    it('pose vivante = chaînage servi ⇒ aucun avis, la ligne de l’onduleur et le verdict sont là', async () => {
+      servirEtape({ r: servi(9) })
+      rendreEtape({ builderApi: poseDe(9) })
+      await waitFor(() => expect(screen.getByTestId('cal-elec-onduleur')).toHaveTextContent('proposé pour 9 panneaux'))
+      expect(screen.queryByTestId('cal-elec-pose-changee')).toBeNull()
+      expect(await screen.findByTestId('cal-pret-a-envoyer')).toBeTruthy()
+    })
+
+    it('« Recalculer » enregistre la pose (UNIQUE enregistrement de l’atelier) puis relit le résultat', async () => {
+      servirEtape({ r: servi(15) })
+      const enregistrerAvant = vi.fn().mockResolvedValue(true)
+      rendreEtape({ builderApi: poseDe(9), enregistrerAvant })
+      const avis = await screen.findByTestId('cal-elec-pose-changee')
+      const lectures = calepinageApi.calepinages.resultat.mock.calls.length
+      calepinageApi.calepinages.resultat.mockResolvedValue({ data: servi(9) })
+      fireEvent.click(within(avis).getByRole('button', { name: 'Recalculer' }))
+      await waitFor(() => expect(enregistrerAvant).toHaveBeenCalledWith({ silencieux: true, sansDevis: true }))
+      await waitFor(() => expect(calepinageApi.calepinages.resultat.mock.calls.length).toBeGreaterThan(lectures))
+      await waitFor(() => expect(screen.queryByTestId('cal-elec-pose-changee')).toBeNull())
+      expect(screen.getByTestId('cal-elec-onduleur')).toHaveTextContent('proposé pour 9 panneaux')
+    })
+
+    it('enregistrement refusé ⇒ l’avis reste et le dit, rien n’est relu', async () => {
+      servirEtape({ r: servi(15) })
+      const enregistrerAvant = vi.fn().mockResolvedValue(false)
+      rendreEtape({ builderApi: poseDe(9), enregistrerAvant })
+      const avis = await screen.findByTestId('cal-elec-pose-changee')
+      const lectures = calepinageApi.calepinages.resultat.mock.calls.length
+      fireEvent.click(within(avis).getByRole('button', { name: 'Recalculer' }))
+      expect(await within(avis).findByRole('alert')).toHaveTextContent('Pose non enregistrée : le câblage n’a pas été recalculé.')
+      expect(calepinageApi.calepinages.resultat.mock.calls.length).toBe(lectures)
+    })
+  })
+
   /* D-ACAL-169 (rejeu 3) — le serveur raccorde le calepinage ENREGISTRÉ : une pose à l'écran non enregistrée est
      d'abord rangée par l'UNIQUE enregistrement de l'atelier (`enregistrerAvant`, comme « Générer le devis »). */
   describe('D-ACAL-169 (rejeu 3) — « Raccorder automatiquement » sur une pose non enregistrée', () => {
