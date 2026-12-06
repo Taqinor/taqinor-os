@@ -722,9 +722,19 @@ class OnduleurReprisLuParSesLecteursTest(SimpleTestCase):
         from apps.ventes.domain import creation_calepinage as cc
 
         mot = service.MOT_ONDULEUR_REPRIS
+        # « Le calepinage porte %s » : dans ces DEUX jumelles seulement, le mot entre par l'objet que
+        # ``_quoi_est_designe`` rend pour une cible reprise (l'onduleur, et la batterie désignée s'il y en a
+        # une). La phrase servie est donc lue telle qu'elle est rendue, avec et sans batterie.
+        porte_l_objet = {cc.MSG_RESYNC_AVANT_LA_REGLE_REPRIS, cc.MSG_RESYNC_ENVOYE_SANS_APERCU_REPRIS}
+        cible_reprise = {'produit_id': 42, 'nombre': 1, 'nombre_illisible': False, 'repris': True}
+        objets_repris = (cc._quoi_est_designe(cc.cible_des_designations(cible_reprise)),
+                         cc._quoi_est_designe(cc.cible_des_designations(cible_reprise, {'produit_id': 3})))
         for gabarit, jumelle in cc.PHRASES_ONDULEUR_REPRIS.items():
             with self.subTest(gabarit=gabarit):
-                self.assertIn(mot, jumelle)
+                servies = [jumelle % objet for objet in objets_repris] if jumelle in porte_l_objet else [jumelle]
+                for servie in servies:
+                    self.assertIn(mot, servie)
+                    self.assertNotIn('onduleur désigné', servie)
                 self.assertNotIn('onduleur désigné', jumelle)
                 self.assertEqual(jumelle.count('%'), gabarit.count('%'))
                 self.assertIs(cc._phrase_onduleur(gabarit, False), gabarit)
