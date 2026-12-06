@@ -455,7 +455,11 @@ const MODULEPRELOAD_ALLOWLIST = new Set([
 // partagé `pages/visites/StatutVisite.jsx`, importé par Ma journée et la liste : un morceau de 0,3 Ko au lieu d'une
 // copie que la garde des duplicata ACAL345 refuse). Même classe #85 (un module partagé entre deux routes lazy) :
 // 630 -> 635 (mesure arrondie aux 5).
-export const MAX_CHUNK_COUNT = 635
+// 06/12/2026 (AVIS340, L5 visites tour 11) : 636 mesurés (local et runner, run 47596039284). L'appli rouverte
+// sans réseau s'ouvre sur le profil gardé : `authSlice` lit `lib/safeStorage` et le routeur s'abonne à
+// `lib/sondeReseau`, deux modules jusque-là propres aux écrans lazy (même classe #85 ; le morceau exact n'a pas
+// été isolé). Poids total 4 131,9 Ko, sous le plafond de 4 215 : 635 -> 640 (mesure arrondie aux 5).
+export const MAX_CHUNK_COUNT = 640
 
 // Extrait les `<link rel="modulepreload" href="...">` de `dist/index.html` et
 // signale tout vendor lourd nommé qui s'y trouve (hors allowlist). Silencieux
