@@ -324,3 +324,34 @@ Question à ajouter pour Reda (D-ACAL-247) : la « fiche du devis » ouverte par
 devis par-dessus (il n'existe aucun écran de détail d'un devis) ; aperçu fermé, on est sur la liste. Recommandé : garder ainsi ; autre choix :
 construire un vrai écran de détail. Points facultatifs notés dans la critique : jour de 5 à 10 cm entre deux pans compté dans la cote d'ensemble ;
 cotes vues du dessus sans le dire ; toit sans aucun pan rectangulaire = rien d'affiché.
+
+## 15. ARRÊT COMPLET demandé par Reda (06/12) — « arrête aussi tes lanes, mets tout sur GitHub, garde juste le lot 23 ici »
+
+TOUS les agents sont arrêtés (3 rejeux, 3 lanes). Cette section REMPLACE le tableau de la section 14 pour l'état des branches.
+**La session du portable ne garde que le lot 23 (PR 1637). Tout le reste est à reprendre par l'autre poste / l'autre compte.**
+
+### Lot 23 = PR 1637 (reste sur le portable)
+Branche `dev-lot23`, tête `f5d74f9b3`. Seul rouge de la première CI : `stage-names` (empreinte de structure de `docs/CODEMAP.md`), corrigé par
+`f5d74f9b3` (`codemap_fingerprint.py --write`, `--check` vert sur l'hôte). CI relancée par ce push ; fusion automatique demandée, Auto-fix allumé.
+Après fusion : coût, déploiement, tour en lecture seule, changement visible par le client à dire à Reda (§14, point 3).
+
+### Lot 24 — branches sur GitHub, à reprendre par l'autre poste (base : `origin/dev-lot23`)
+| Branche (tête) | État | À faire |
+|---|---|---|
+| `lot23/fiche-devis` (`ebb808bc1`) | critiquée, `A REPRENDRE: AUCUN` | PRÊTE À PLIER |
+| `lot23/economie-arrondi` (`07eae6af0`) | critiquée (`critique-lot23-economie-arrondi.md`), `A REPRENDRE: AUCUN` ; aucun test Django joué | PRÊTE À PLIER ; la CI tranche. Tâche à ouvrir : `savings` d'un ancien layout imposé aux deux options du PDF (`pricing.py:1799-1805`) |
+| `lot23/etats-simulation` (`c886da3a1`) | reprise 1 FAITE (hook déclaré, `c886da3a1`) ; reprise 2 NON FAITE | reprendre `EtapePanneaux.jsx:98-108` : la relecture ne doit pas s'arrêter à 60 s ni au premier échec réseau (détail : `critique-lot23-etats-simulation.md`), puis plier |
+| `lot23/outil-toit-reprise` (`dedeaff95`) | `b9e3d5852` ACAL1422 et `dd32b73fe` ACAL1407 commités par la lane ; **`dedeaff95` = TRAVAIL EN COURS non terminé (ACAL551, 5 fichiers), sauvegardé à l'arrêt, jamais testé** | finir ACAL551 (bulle bornée à la zone libre, au-dessus de la carte), retester, puis critique opus des trois reprises |
+| `lot23/outil-toit-2` (`4ac867b88`) | lane FINIE, non critiquée | critique opus, puis plier. ACAL1330 : `rejouerPoseEnregistree` existe mais N'EST PAS CÂBLÉE dans `roof-tool-pro11.ts` (rien ne change à l'écran) → à câbler + test `cablageLot2.test.ts`. ACAL1552 : 42 est le vrai maximum, texte de la tâche à amender (question à Reda). `tsc` signale `mapDraw.ts:598` (hors de la lane). |
+| `lot23/simulation-en-cours` (`9b788f12c`) | `452eaa5f9` = constat confirmé ; **`9b788f12c` = TRAVAIL EN COURS non terminé (5 fichiers), sauvegardé à l'arrêt, jamais vérifié** | relire le diff, finir, vérifs hôte, critique opus |
+| `lot23/outil-toit` (`5a91a949c`) | remplacée par `outil-toit-reprise` (qui la contient) | ne pas plier seule |
+
+### Rejeux — traces INCOMPLÈTES (agents arrêtés en cours)
+`preuves-R86.md`, `preuves-R92a.md`, `preuves-R92b.md` (sous `docs/audits/acceptation/ACAL/traces/2026-12-06/`) sont commitées telles quelles.
+Aucune n'a de verdict final : **les trois missions sont à REJOUER en entier** (R86 : `missions-R84-suite.md` ; R92a / R92b : `missions-R92-suite.md`),
+sur le portable seulement (la pile de revue n'existe que là). Aucune coche nouvelle : 874.
+Objets laissés sur la pile par les rejeux arrêtés : copies nommées « Preuve-R86 », « Preuve-R92a » (sans effet, pile de revue seulement).
+
+### Documents
+Cette branche `lot23/suite-preuves` porte les sections 13 à 15, les critiques du lot 23 et les traces en cours : à ouvrir en PR de documents
+(après la fusion de la PR 1636) avec les prochaines coches.
