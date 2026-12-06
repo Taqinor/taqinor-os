@@ -55,6 +55,32 @@ const SOURCE_TEMPERATURE = {
 }
 const sourceTemperature = (source) => SOURCE_TEMPERATURE[source] ?? libelleSource(source)
 
+/* Lot 22 (restes-b 4) — la source d'une HMT en mots, jamais le code du serveur (`calculee`, `saisie`). Une source que
+   la table ne connaît pas n'est pas imprimée brute : « — ». */
+const SOURCE_HMT = {
+  calculee: 'calculée',
+  saisie: 'saisie',
+  mesuree: 'mesurée sur site',
+  mesure: 'mesurée sur site',
+}
+const sourceHmt =(source) => SOURCE_HMT[source] ?? '—'
+
+/* La source de l'irradiation, en mots. Le serveur sert un code (`pvgis_live`, `pvgis_ville:<ville>`,
+   `pvgis_ville_proche:<ville>~<n>km`, `repli`) : la distance de la ville de référence est la seule valeur reprise. */
+function sourceIrradiation(brut) {
+  const code = String(brut ?? '')
+  if (!code) return '—'
+  if (code === 'pvgis_live') return 'PVGIS, calculée au point du site'
+  if (code.startsWith('pvgis_ville_proche')) {
+    const km = /~(\d+)\s*km/.exec(code)
+    return km ? `PVGIS, ville de référence la plus proche (à ${km[1]} km)` : 'PVGIS, ville de référence la plus proche'
+  }
+  if (code.startsWith('pvgis_ville')) return 'PVGIS, table de la ville du site'
+  if (code === 'pvgis') return 'PVGIS'
+  if (code === 'repli') return 'repli : calcul plat (débit × heures de pompage)'
+  return '—'
+}
+
 /* Les champs de saisie, dans l'ordre du geste réel : le puits d'abord (ce
    qu'on mesure sur site), puis le besoin, puis le réservoir. `cle` est EXACTEMENT
    la clé que le serveur relit et celle qu'il nomme dans `erreurs` — c'est ce
@@ -647,7 +673,7 @@ export default function PompagePanel({ calepinageId: idPropose }) {
                 {valeur(resultat.hmt?.hmt_m, ' m')}
               </dd>
               <dt className="text-xs font-semibold uppercase tracking-wide mt-0.5 text-muted-foreground">
-                HMT — {valeur(resultat.hmt?.source)}<Pourquoi cle="pompage.hmt" valeurs={resultat} />
+                HMT — {sourceHmt(resultat.hmt?.source)}<Pourquoi cle="pompage.hmt" valeurs={resultat} />
               </dt>
             </div>
             <div data-testid="cal-pompage-debit">
@@ -677,7 +703,7 @@ export default function PompagePanel({ calepinageId: idPropose }) {
             </div>
             <div data-testid="cal-pompage-irradiation">
               <dd className="text-sm text-foreground">
-                {valeur(resultat.volumes?.source_irradiation)}
+                {sourceIrradiation(resultat.volumes?.source_irradiation)}
               </dd>
               <dt className="text-xs font-semibold uppercase tracking-wide mt-0.5 text-muted-foreground">Source d’irradiation<Pourquoi cle="pompage.source_irradiation" /></dt>
             </div>
