@@ -408,3 +408,19 @@ ightly-qa\playwright\`.
 - Instrument EN MARCHE (`l5vis-*`, base `l5vis`, front 4061) : à démonter à la fin de la finale.
 - Consigne de Reda (05/12 soir) : ne pas saturer la machine — un navigateur par session, aucun docker ni build en plus.
 - Reste : rassembler les rapports, corriger les S1-S2 en UNE PR, verdict L5, gestes de Reda (déploiement, AVPH1 sur vrai téléphone, étape vraie vie).
+
+## Tour 11 (06/12/2026) — PR #1632, branche `dev-visites-l5-t11`
+- Livré : AVIS340 (appli rouverte sans réseau : profil gardé, Ma journée et la visite s'ouvrent), AVIS342 (un message par fait hors
+  ligne), correction photo hors ligne (octets lus avant l'envoi), beauté (viseur plein écran, mesures en segments, Vérifier, haut de fiche).
+- Preuves en direct : AVIS340 PASS, AVIS342 PASS, AVIS343 PASS sous WebKit avec requêtes avortées. Enregistrement
+  `docs/audits/acceptation/AVIS/2026-12-06-<sha9>.md`, trace `traces/2026-12-06/preuves-T11.md`.
+- K8 : 4/6 par relecteur au dernier passage (8 jugements sur le tour : 5, 4, 4, 4, 5, 4, 4, 4). Seuil du contrat atteint, 5/6 demandé
+  non atteint. Le haut de la fiche de visite est jugé en dessous par tous. AVIS341 reste ouverte.
+- K12 : reste le vrai iPhone (AVIS343, AVPH1).
+- Cochées : AVIS340, AVIS342. Ouvertes : AVIS341, AVIS343, AVPH1.
+- Leçons : (1) Playwright WebKit sous Windows ne lit plus aucun blob quand `setOffline(true)` est actif : couper le réseau par
+  `route.abort('internetdisconnected')` ; (2) un plein écran dans une page à barres collantes = portail à la racine + `z-[var(--z-modal)]` ;
+  (3) la page défile dans un conteneur, pas dans la fenêtre : `scrollIntoView` sur le titre, jamais `window.scrollTo` ;
+  (4) toucher `router/index.jsx` déplace l'empreinte de structure du CODEMAP ; (5) le jugement de beauté varie d'une paire
+  d'un relecteur à l'autre : donner aux relecteurs le libellé exact de chaque capture, et viser l'écran que TOUS notent en dessous.
+- Instrument : démonté en fin de tour.
