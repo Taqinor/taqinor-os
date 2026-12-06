@@ -189,7 +189,13 @@ class EcartDevisTest(BaseApiCalepinage):
         # ACAL1755 (D-ACAL-86, D-ACAL-96) — deux chiffres différents : chacun
         # NOMMÉ, et le devis envoyé n'est pas modifié (révision proposée).
         self.assertIn('Production retenue par le devis', html)
-        self.assertIn('Production simulée de la pose', html)
+        # Lot 22 (réponse n° 1) — le rapport dit comme l'écran Résultats, en français ET en anglais.
+        self.assertIn('Production la première année', html)
+        self.assertNotIn('Production simulée de la pose', html)
+        self.assertNotIn('le chiffre le plus réaliste', html)
+        html_en = html_de_section({'resultat': exemple, 'langue': 'en'})
+        self.assertIn('First-year production', html_en)
+        self.assertNotIn('Simulated yield of the layout', html_en)
         self.assertIn("devis envoyé n'est pas modifié : une révision est proposée",
                       html.replace('&#x27;', "'"))
         self.assertNotIn('moteur du devis', html)

@@ -55,8 +55,12 @@ function Champ({ id, libelle, valeur, onChange, onBlur, desactive }) {
     la pose dans le vrai contrôle du script, qui la valide. */
 function Dimensions({ cotes, relire, pans = null }) {
   const [brouillon, setBrouillon] = useState(null)
-  const valeurs = brouillon ?? cotes
-  const desactive = cotes.mode === 'aucun' || cotes.desactive
+  // Réponse n° 8 — plusieurs pans tracés : les champs sont ceux du TOIT ENTIER (maquette v2, en lecture seule : le
+  // script ne sait pas coter le toit d'un coup) ; la cote du pan sélectionné passe en ligne secondaire. Un seul pan :
+  // le pan est le toit, les champs restent ceux du pan, modifiables.
+  const toitEntier = cotes.mode === 'pan' && pans > 1
+  const valeurs = toitEntier ? (cotes.toit ?? { longueur: '', largeur: '' }) : (brouillon ?? cotes)
+  const desactive = toitEntier || cotes.mode === 'aucun' || cotes.desactive
   const changer = (cle) => (e) => setBrouillon({ longueur: valeurs.longueur, largeur: valeurs.largeur, [cle]: e.target.value })
   const appliquer = (e) => {
     e?.preventDefault?.()
@@ -65,7 +69,8 @@ function Dimensions({ cotes, relire, pans = null }) {
     setBrouillon(null)
     relire()
   }
-  const surSortie = cotes.mode === 'pan' ? appliquer : undefined
+  const surSortie = cotes.mode === 'pan' && !toitEntier ? appliquer : undefined
+  const cotesDuPan = cotes.longueur && cotes.largeur ? `${cotes.longueur} × ${cotes.largeur} m` : 'sans cotes (contour libre)'
   return (
     <div className="cal-toit-bloc cal-toit-bloc-dimensions">
       <SectionEtape titre="Dimensions">
@@ -77,9 +82,12 @@ function Dimensions({ cotes, relire, pans = null }) {
           {cotes.mode === 'creer' && <button type="submit" className="cal-bouton-contour cal-toit-creer">Créer le toit</button>}
         </form>
         {/* R5B-N7 (rejeu 26/11) — toit 10 × 8 créé en 2 pans : « Largeur » relisait 4 (la largeur du PAN sélectionné) sans
-            le dire. Les champs gardent leurs libellés (maquette) ; la ligne dit de quoi ils sont les cotes. */}
-        {cotes.mode === 'pan' && pans > 1 && (
-          <p className="cal-pan-note" data-zone="cotes-du-pan">{`Cotes du pan sélectionné — le toit en compte ${pans}.`}</p>
+            le dire. Réponse n° 8 (06/12) : les champs portent le toit entier ; la ligne dit, nommément, la cote du pan
+            (on ne lit jamais la cote d'un pan en croyant lire celle du toit) et, faute de cotes du toit, qu'elles manquent. */}
+        {toitEntier && (
+          <p className="cal-pan-note" data-zone="cotes-du-pan">
+            {`Pan sélectionné : ${cotesDuPan} — le toit en compte ${pans}.${cotes.toit ? '' : ' Les cotes du toit entier ne sont pas connues.'}`}
+          </p>
         )}
       </SectionEtape>
     </div>

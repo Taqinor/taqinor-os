@@ -52,8 +52,9 @@ vi.mock('../../../hooks/useHasPermission', () => ({
 }))
 
 const downloadBlob = vi.fn()
-vi.mock('../../../utils/downloadBlob', () => ({
+vi.mock('../../../utils/downloadBlob', async () => ({
   downloadBlob: (...a) => downloadBlob(...a),
+  filenameFromResponse: (await vi.importActual('../../../utils/downloadBlob')).filenameFromResponse, // le VRAI décodeur
 }))
 
 const { default: PanneauSeries } = await import('./PanneauSeries')
@@ -149,6 +150,20 @@ describe('CALX6 — les trois exports sont offerts', () => {
     expect(downloadBlob.mock.calls[0][1]).toBe('calepinage-5-horaire.csv')
     expect(await screen.findByTestId('cal-series-fichier-horaire'))
       .toHaveTextContent('calepinage-5-horaire.csv')
+  })
+
+  // Lot 22 — le nom du fichier est celui que le serveur sert (`Content-Disposition`), jamais recomposé : au pas jour,
+  // ou série déjà agrégée au jour par la borne de volume, le serveur sert `calepinage-<pk>-jour.csv`.
+  it('le fichier prend le nom servi par le serveur (pas jour : « jour », pas « horaire »)', async () => {
+    exportCsv.mockResolvedValue({
+      data: 'x', headers: { 'content-disposition': 'attachment; filename="calepinage-5-jour.csv"' },
+    })
+    rendre()
+    fireEvent.change(screen.getByTestId('acal755-pas'), { target: { value: 'jour' } })
+    fireEvent.click(screen.getByTestId('cal-series-telecharger-horaire'))
+    await waitFor(() => expect(downloadBlob).toHaveBeenCalled())
+    expect(downloadBlob.mock.calls[0][1]).toBe('calepinage-5-jour.csv')
+    expect(await screen.findByTestId('cal-series-fichier-horaire')).toHaveTextContent('calepinage-5-jour.csv')
   })
 })
 

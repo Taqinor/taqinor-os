@@ -432,6 +432,27 @@ describe('Suppose — « Ce qui est supposé » (ACAL980)', () => {
     expect(registre.map((e) => e.cle)).toContain('production.longueur_chaine')
   })
 
+  // Lot 22 (réponse n° 7) — sans longueur servie (contact sans onduleur choisi) : « à confirmer », SANS chiffre ;
+  // une longueur servie reste affichée.
+  it('sans longueur servie : « Longueur des chaînes à confirmer », aucun chiffre', () => {
+    const sans = [{
+      code: 'longueur_chaine_dossier', libelle: "Choisissez l'onduleur pour vérifier la longueur des chaînes",
+      valeur: null, champ: 'fiche technique du module et de l\'onduleur', cible: { onglet: 'fiches' },
+    }]
+    render(<Suppose suppose={sans} />)
+    const ligne = screen.getByTestId('acal980-longueur_chaine_dossier')
+    expect(within(ligne).getByTestId('acal980-titre')).toHaveTextContent('Longueur des chaînes à confirmer')
+    expect(ligne.querySelector('[data-grandeur="production.longueur_chaine"]')).not.toBeNull()
+    expect(ligne.textContent).not.toMatch(/\d|par défaut/)
+  })
+
+  it('avec une longueur servie : le titre reste « Longueur des chaînes » et le chiffre servi est affiché', () => {
+    render(<Suppose suppose={contrat} />)
+    const ligne = screen.getByTestId('acal980-longueur_chaine_dossier')
+    expect(within(ligne).getByTestId('acal980-titre').textContent).not.toMatch(/à confirmer/)
+    expect(ligne).toHaveTextContent('16 modules par défaut')
+  })
+
   it('liste vide ou absente : rien', () => {
     const { container, rerender } = render(<Suppose suppose={[]} />)
     expect(container).toBeEmptyDOMElement()
