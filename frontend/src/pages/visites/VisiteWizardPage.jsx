@@ -373,9 +373,9 @@ function LiensVisite({ liens, lead }) {
   const idLead = liens?.lead?.id ?? lead
   const devis = Array.isArray(liens?.devis) ? liens.devis : []
   if (!liens || (!idLead && !liens.client && devis.length === 0)) return null
-  const lien = 'inline-flex min-h-12 items-center text-sm font-medium text-foreground underline'
+  const lien = 'inline-flex min-h-12 items-center rounded-full border border-border bg-card px-4 text-sm font-medium text-foreground'
   return (
-    <p className="mb-3 flex flex-wrap gap-x-4" data-testid="visite-liens">
+    <p className="mb-3 flex flex-wrap gap-2" data-testid="visite-liens">
       {idLead && <Link className={lien} to={`/crm/leads/${idLead}`}>Lead</Link>}
       {liens.client?.id && <Link className={lien} to={`/crm?id=${liens.client.id}`}>Fiche client</Link>}
       {devis.map((d) => (
