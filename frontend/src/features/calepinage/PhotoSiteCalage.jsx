@@ -15,6 +15,7 @@ import {
 } from '../../ui'
 import { dessinerApercuDrape } from '../../lib/calage/apercuDrape'
 import { coinsDepuisFichierMonde } from './commun/fichierCalageMonde'
+import SelecteurFichier from './commun/SelecteurFichier' // ACAL1443
 import { dessinerSurPhoto } from './commun/projectionPhoto'
 import { telechargerBlob } from './exportImage' // ACAL897
 import { modulesDuDocument } from '@roofpro/modulesGeo'
@@ -99,6 +100,7 @@ export default function PhotoSiteCalage({ calepinageId: idPropose, documentVivan
   // ACAL203 — la photo dont une poignée a été déplacée (jamais de calage fabriqué).
   const [toucheeId, setToucheeId] = useState(null)
   const [erreurCalage, setErreurCalage] = useState(null)
+  const [fichierMonde, setFichierMonde] = useState(null) // ACAL1443 — le nom du fichier de calage choisi
   const [edition, setEdition] = useState(null) // {genre, prise_le, legende} | null
   const [suppressionDemandee, setSuppressionDemandee] = useState(false)
   const [erreursEdition, setErreursEdition] = useState({})
@@ -292,6 +294,7 @@ export default function PhotoSiteCalage({ calepinageId: idPropose, documentVivan
   const importerFichierMonde = async (evenement) => {
     const fichier = evenement.target.files?.[0]
     evenement.target.value = ''
+    setFichierMonde(fichier ?? null)
     if (!fichier || markersRef.current.length !== 4) return
     const image = imageRef.current
     const res = coinsDepuisFichierMonde(
@@ -594,11 +597,11 @@ export default function PhotoSiteCalage({ calepinageId: idPropose, documentVivan
             réouverture de cette photo.
           </p>
 
-          <label className="mt-3 block text-xs text-muted-foreground">
-            Importer le fichier de calage (.jgw, .pgw, .wld — degrés WGS84)
-            <input type="file" accept=".jgw,.pgw,.wld" className="mt-1 block"
-              onChange={importerFichierMonde} data-testid="cal-photo-calage-monde" />
-          </label>
+          <div className="mt-3">
+            <p className="text-xs text-muted-foreground">Importer le fichier de calage (.jgw, .pgw, .wld — degrés WGS84)</p>
+            <SelecteurFichier id="cal-photo-calage-monde" testId="cal-photo-calage-monde" accept=".jgw,.pgw,.wld"
+              ariaLabel="Fichier de calage (.jgw, .pgw, .wld)" fichier={fichierMonde} onChange={importerFichierMonde} />
+          </div>
 
           <div className="mt-3 flex flex-wrap gap-3">
             <Button type="button" onClick={enregistrer}
