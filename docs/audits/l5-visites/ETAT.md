@@ -464,3 +464,11 @@ ightly-qa\playwright\`.
 - Mesures : « moins bien » chez les deux alors que l'écran n'a pas changé depuis le tour 14 (égalité chez les deux alors) : listes déroulantes pour peu de choix, pas d'exemple de valeur, bouton « Enregistrer les mesures » en plus.
 - Boutons désactivés en pointillés : jugés encore peu lisibles par les deux (« Terminer sans qualification », « Enregistrer l'annotation »). Correction du tour 15 non concluante.
 - Aucune tâche modifiée ; rien de construit après ce jugement.
+
+## Tour 16 (06/12/2026) — PR #1640 mergée (d40d9fcbdb), non déployée
+- Demande de Reda (« Oui, corrige ») : mesures et boutons désactivés.
+- Corrigé : orientation (8) et type de couverture (6) en boutons à un toucher, unité collée au champ, phrase « Chaque réponse s'enregistre quand vous quittez le champ », boutons désactivés en gris franc à bord plein. Pas d'exemple de valeur dans les champs (aucune borne servie).
+- Rejoué à l'écran sur `f4e8d9d26` : trace `docs/audits/acceptation/AVIS/traces/2026-12-06/preuves-T16.md`, captures `k8-t16/`.
+- Jugement par deux relecteurs neufs sur ces captures : A 5/6 (liste de photos « moins bien » à cause de la photo ouverte, 12 boutons empilés), B 6/6. Mesures « préféré » chez les deux.
+- Boutons désactivés : cette fois jugés trop proches d'un bouton actif par les deux (au tour 15 : trop pâles). Pas de troisième essai sans avis de Reda.
+- Pile démontée, claims relâchées. Restent pour Reda : déployer #1640, AVIS343 + AVPH1 sur un vrai iPhone, « vraie vie ».
