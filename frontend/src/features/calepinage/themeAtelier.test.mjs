@@ -456,6 +456,29 @@ test('ACAL1807 : téléphone, puce d’une rangée (phrase tronquée sur une lig
   assert.ok(statut.some((s) => s.top === '88px'), 'pastille sous la bande de chiffres')
 })
 
+// Lot 22 (ACAL1982) — téléphone COURT (390 × 664) : la carte ne mesure que ~390 px au-dessus du tiroir réduit ; la légende
+// (196 × 86 px : titre de 44 px + dégradé + bornes) en prenait presque un quart. Sous 700 px de haut, le titre-bouton ne garde
+// que sa hauteur de texte (la zone tactile de 44 px passe en ::after, comme la poignée du tiroir) et la légende se resserre :
+// la bande basse (légende + lecteur) laisse le toit libre. La mesure du chevauchement se prend au navigateur (WebKit) : ce test
+// garde la RÈGLE, pas la hauteur rendue.
+test('ACAL1982 : téléphone court (hauteur ≤ 700 px), la légende se resserre et garde sa zone tactile de 44 px', () => {
+  const court = blocMedia(feuille('calepinage/56-coque-responsive.css'), '@media (max-width: 639px) and (max-height: 700px)')
+  const legende = court.find((r) => /cal-pan-legende$/.test(r.sel))
+  assert.ok(legende, 'règle de la légende au téléphone court')
+  assert.match(legende.sel, /data-expert='0'/, 'Guidé seulement : Expert garde sa légende')
+  const d = declarations(legende.corps)
+  assert.ok(px(d.gap) <= 2, 'gap resserré')
+  assert.equal(d['min-height'], '0')
+  const titre = court.find((r) => /cal-pan-legende-titre$/.test(r.sel))
+  assert.ok(titre, 'règle du titre-bouton')
+  assert.ok(px(declarations(titre.corps)['min-height']) <= 20, 'le titre ne garde que sa hauteur de texte')
+  const zone = court.find((r) => /cal-pan-legende-titre::after$/.test(r.sel))
+  assert.ok(zone, 'la zone tactile passe en ::after')
+  assert.equal(declarations(zone.corps).inset, '-12px 0', '20 + 2 × 12 = 44 px de cible')
+  // la légende reste au-dessus du lecteur : sa position verticale n'est pas touchée par la règle courte.
+  assert.equal(d.bottom, undefined)
+})
+
 test('ACAL1292 : la feuille « Avancé » se pose sous la barre ET le bandeau d’alertes, hors du contexte d’empilement du panneau', () => {
   const coque = regles(feuille('calepinage/50-coque-atelier.css')).find((r) => r.sel === ".cal-coque[data-feuille='1'] .cal-coque-avance:not([hidden])")
   assert.ok(declarations(coque.corps).top.startsWith('var(--cal-libre-haut,'), 'top = barre + alertes')

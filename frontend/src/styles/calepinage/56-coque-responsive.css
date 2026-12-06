@@ -537,3 +537,13 @@
 @media (max-width: 820px) {
   .cal-coque.cal-coque.cal-coque[data-etape='electrique']:has(.cel-barre-message) .cal-coque-statut { bottom: calc(96px + 44px + 8px + 9rem + 16px + 8px); }
 }
+
+/* Lot 22 (ACAL1982) — téléphone COURT (390 × 664, étape Panneaux, Guidé) : la carte ne mesure que ~390 px au-dessus du tiroir réduit ;
+   la légende (196 × 86 : titre-bouton de 44 px + dégradé + bornes) couvrait le coin bas-gauche du toit. Le titre ne garde que sa
+   hauteur de texte (20 px), sa zone tactile de 44 px passe en ::after (20 + 2 × 12), et la légende se resserre (~54 px) : elle reste
+   juste au-dessus du lecteur du soleil, son contenu est entier. */
+@media (max-width: 639px) and (max-height: 700px) {
+  .cal-coque[data-expert='0'] .cal-carte-soleil .cal-pan-legende-titre { min-height: 20px; position: relative; }
+  .cal-coque[data-expert='0'] .cal-carte-soleil .cal-pan-legende-titre::after { content: ''; position: absolute; inset: -12px 0; }
+  .cal-coque[data-expert='0'] .cal-carte-soleil .cal-pan-legende { min-height: 0; gap: 2px; padding: 4px 12px 6px; }
+}
