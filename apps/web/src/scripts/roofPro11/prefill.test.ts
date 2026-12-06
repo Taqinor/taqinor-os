@@ -796,6 +796,40 @@ describe('R74-D2 — grille calculée et vide ≠ grille pas encore calculée', 
     expect(doc.zones[0].geometry).toBeUndefined();
     expect(doc.result?.panels).toBe(0);
   });
+
+  // Reprise lot 22 — placement LIBRE sur une grille vide : les N panneaux posés à la main sont la pose ; leur puissance
+  // est celle de N modules (le watt que le document déclare à la racine), jamais 0 parce que la grille n'a aucune cellule.
+  const libreSurGrilleVide = (avecEnregistree: boolean, meta?: { panelWatt: number }) => {
+    const vide = grilleSansEcartes(grille6, new Set([0, 1, 2, 3, 4, 5]));
+    const plan = { pack: { origin: [-7.6, 33.59], azimuthDeg: 180 }, grid: vide, tiltDeg: 10, family: 'south', flush: false };
+    const ctx = makeCtx([zone('z1', {
+      roofType: 'flat',
+      ...(avecEnregistree ? { geometrieEnregistree: JSON.parse(JSON.stringify(enregistree)) } : {}),
+      renderPlan: { ...plan, count: 0, obstacles: [] } as unknown as AreaRecord['renderPlan'],
+    })]);
+    const libres = [{ cx: 0, cy: 0 }, { cx: 1.2, cy: 0 }, { cx: 2.4, cy: 0 }];
+    Object.assign(ctx, {
+      layoutPlan: plan, layoutOptimalCount: 0, layoutState: null,
+      freeMode: true, freeState: { panels: libres } as unknown as Ctx['freeState'],
+    });
+    return serializeLayout(ctx, null, meta);
+  };
+
+  it('reprise lot 22 — placement libre de 3 panneaux sur une grille vide (pan déjà enregistré) : la puissance de 3 modules', () => {
+    const doc = libreSurGrilleVide(true, { panelWatt: 500 });
+    expect(doc.zones[0].geometry?.count).toBe(3);
+    expect(doc.zones[0].geometry?.mode).toBe('free');
+    expect(doc.zones[0].geometry?.kwc).toBeCloseTo(1.5, 9);
+    expect(doc.result?.kwc).toBeCloseTo(1.5, 9);
+  });
+
+  it('reprise lot 22 — placement libre sur une grille vide, pan jamais enregistré : la pose est écrite, au watt déclaré', () => {
+    const doc = libreSurGrilleVide(false);
+    expect(doc.zones[0].geometry?.count).toBe(3);
+    expect(doc.zones[0].geometry?.kwc).toBeCloseTo((3 * (doc.panelWatt as number)) / 1000, 9);
+    expect(doc.zones[0].geometry?.kwc).toBeGreaterThan(0);
+    expect(doc.result?.panels).toBe(3);
+  });
 });
 
 // ACAL1552 — la pose relue de PostgreSQL (jsonb) a les mêmes clés dans un autre ordre : c'est la même pose.
