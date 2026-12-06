@@ -2,7 +2,7 @@
 /**
  * LOT 6 (D-ACAL-132 à 138) — la barre de la visionneuse au soleil, sous la scène 3D des liens de confiance :
  * légende « Ensoleillement de chaque panneau sur l'année » (Ombragé → Plein soleil), lecture de la journée,
- * curseur d'heure (lever → coucher) avec la date et l'heure, Hiver / Été — la barre de l'écran Panneaux de
+ * curseur d'heure (lever → coucher) avec la date et l'heure, Hiver / Été et le réglage du mois (ACAL487) — la barre de l'écran Panneaux de
  * l'atelier. Rendue par la page SEULEMENT quand `visionneuse_soleil` est servie, et `hidden` (contrôles
  * `disabled`) jusqu'à ce que `scripts/roofPro11/viewerSoleil.ts` la branche sur la scène et la montre.
  *
@@ -10,7 +10,7 @@
  * tout (D-ACAL-136). Trois langues (`data-fr/en/ar`, arabe à faire relire) ; à l'impression, la barre
  * garde la date et l'heure de l'image et la légende, jamais les contrôles.
  */
-import { degradeLegende, JOUR_ETE, JOUR_HIVER, libelleInstant, type VisionneuseSoleil } from '../../lib/visionneuseSoleil';
+import { degradeLegende, JOUR_ETE, JOUR_HIVER, jourDuMois, libelleInstant, libelleMois, moisDuJour, type VisionneuseSoleil } from '../../lib/visionneuseSoleil';
 
 interface Props {
   soleil: VisionneuseSoleil;
@@ -27,8 +27,11 @@ const T = {
   saison: { fr: 'Saison', en: 'Season', ar: 'الفصل' },
   hiver: { fr: 'Hiver', en: 'Winter', ar: 'الشتاء' },
   ete: { fr: 'Été', en: 'Summer', ar: 'الصيف' },
+  mois: { fr: 'Mois', en: 'Month', ar: 'الشهر' },
 };
 const avecLegende = soleil.zones.length > 0;
+const moisOuverture = moisDuJour(jour);
+const douzeMois = Array.from({ length: 12 }, (_, m) => m);
 ---
 <div id="roof3d-soleil" class="soleil-barre" data-soleil hidden>
   {avecLegende && (
@@ -61,6 +64,13 @@ const avecLegende = soleil.zones.length > 0;
       <button type="button" data-soleil-saison="ete" disabled aria-pressed={jour === JOUR_ETE ? 'true' : 'false'}
         data-i18n data-fr={T.ete.fr} data-en={T.ete.en} data-ar={T.ete.ar}>{T.ete.fr}</button>
     </div>
+    <select class="soleil-mois" data-soleil-mois disabled
+      aria-label={T.mois.fr} data-aria-label-fr={T.mois.fr} data-aria-label-en={T.mois.en} data-aria-label-ar={T.mois.ar}>
+      {douzeMois.map((m) => (
+        <option value={String(m)} selected={m === moisOuverture}
+          data-i18n data-fr={libelleMois(m, 'fr')} data-en={libelleMois(m, 'en')} data-ar={libelleMois(m, 'ar')}>{libelleMois(m, 'fr')}</option>
+      ))}
+    </select>
   </div>
 </div>
 
@@ -85,10 +95,12 @@ const avecLegende = soleil.zones.length > 0;
   .soleil-saisons { display: inline-flex; gap: 0.5rem; }
   .soleil-saisons button { padding: 0 1rem; font-size: 0.875rem; }
   .soleil-saisons button[aria-pressed='true'] { background: var(--color-brass-400, #d6a84a); color: var(--color-nuit, #0b1220); border-color: transparent; }
-  button:disabled, input:disabled { opacity: 0.5; cursor: default; }
-  button:focus-visible, input:focus-visible { outline: 2px solid var(--color-brass-300, #e2bd6c); outline-offset: 2px; }
+  .soleil-mois { min-height: 44px; padding: 0 0.75rem; border-radius: 999px; border: 1px solid rgb(255 255 255 / 0.2); color: inherit; background: transparent; font-size: 0.875rem; }
+  .soleil-mois option { color: #111; }
+  button:disabled, input:disabled, select:disabled { opacity: 0.5; cursor: default; }
+  button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--color-brass-300, #e2bd6c); outline-offset: 2px; }
   @media print {
-    .soleil-lecture, .soleil-heure, .soleil-saisons, .soleil-journee { display: none !important; }
+    .soleil-lecture, .soleil-heure, .soleil-saisons, .soleil-mois, .soleil-journee { display: none !important; }
     .soleil-barre, .soleil-tete strong, .soleil-titre, .soleil-bornes { color: #111 !important; border-color: #999 !important; }
   }
 </style>

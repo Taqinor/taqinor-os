@@ -30,7 +30,7 @@ import {
   VIEWER_FULL_MAX_ZOOM,
   VIEWER_FULL_MIN_ZOOM,
 } from '../src/scripts/roofPro11/viewerFullModel';
-import { bornesCarte, degradeLegende, libelleInstant, libelleJournee, lireVisionneuseSoleil } from '../src/lib/visionneuseSoleil';
+import { bornesCarte, degradeLegende, jourDuMois, libelleInstant, libelleJournee, lireVisionneuseSoleil, moisDuJour } from '../src/lib/visionneuseSoleil';
 import { couleurAccesActive } from '../src/lib/shadingEngine';
 import { attacherSoleil, bornesJournee, couleurParPanneau } from '../src/scripts/roofPro11/viewerSoleil';
 import type { ViewerFullHandle } from '../src/scripts/roofPro11/viewerFullBoot';
@@ -560,10 +560,12 @@ describe('visionneuse au soleil — libellé, bornes de carte, légende, teinte'
   });
 });
 
+const JOUR_HIVER_TEST = 355;
 describe('attacherSoleil — la barre pilote la poignée (jsdom)', () => {
   const BARRE = `<div id="roof3d-soleil" hidden><div data-soleil-legende></div>
     <button data-soleil-lecture disabled></button><strong data-soleil-quand></strong><p data-soleil-journee></p>
-    <input type="range" data-soleil-heure disabled /><button data-soleil-saison="hiver" disabled></button><button data-soleil-saison="ete" disabled></button></div>`;
+    <input type="range" data-soleil-heure disabled /><button data-soleil-saison="hiver" disabled></button><button data-soleil-saison="ete" disabled></button>
+    <select data-soleil-mois disabled>${Array.from({ length: 12 }, (_, m) => `<option value="${m}">${m}</option>`).join('')}</select></div>`;
   function monter(over: Partial<Parameters<typeof attacherSoleil>[0]> = {}, payload = payloadSoleil()) {
     document.body.innerHTML = BARRE;
     const barre = document.getElementById('roof3d-soleil')!;
@@ -647,6 +649,33 @@ describe('attacherSoleil — la barre pilote la poignée (jsdom)', () => {
     expect(poignee.poserInstant).toHaveBeenLastCalledWith(172, 10);
     expect(q('[data-soleil-saison="ete"]').getAttribute('aria-pressed')).toBe('true');
     expect(q('[data-soleil-quand]').textContent).toBe('20 juin · 10 h (heure solaire)');
+  });
+
+  it('ACAL487 — le réglage du mois : le soleil se pose le 20 du mois choisi, l’heure reste dans la journée', () => {
+    const { poignee, q } = monter();
+    const mois = q<HTMLSelectElement>('[data-soleil-mois]');
+    expect(mois.disabled).toBe(false);
+    expect(mois.value).toBe('11'); // ouverture le 20 décembre
+    mois.value = '5';
+    mois.dispatchEvent(new Event('change'));
+    expect(poignee.poserInstant).toHaveBeenLastCalledWith(172, 16);
+    expect(q('[data-soleil-quand]').textContent).toBe('20 juin · 16 h (heure solaire)');
+    expect(q('[data-soleil-saison="ete"]').getAttribute('aria-pressed')).toBe('true'); // le 20 juin EST le bouton Été
+    mois.value = '2';
+    mois.dispatchEvent(new Event('change'));
+    expect(poignee.poserInstant).toHaveBeenLastCalledWith(jourDuMois(2), 16);
+    expect(q('[data-soleil-quand]').textContent).toBe('20 mars · 16 h (heure solaire)');
+    expect(q('[data-soleil-saison="ete"]').getAttribute('aria-pressed')).toBe('false');
+    q<HTMLButtonElement>('[data-soleil-saison="hiver"]').click(); // les boutons Hiver / Été resynchronisent le mois
+    expect(mois.value).toBe('11');
+  });
+
+  it('ACAL487 — jourDuMois / moisDuJour : le 20 de chaque mois, dans l’année de dessin 2028, et réciproques', () => {
+    expect(jourDuMois(11)).toBe(JOUR_HIVER_TEST);
+    expect(jourDuMois(5)).toBe(172);
+    for (let m = 0; m < 12; m++) expect(moisDuJour(jourDuMois(m))).toBe(m);
+    expect(jourDuMois(-3)).toBe(jourDuMois(0));
+    expect(jourDuMois(40)).toBe(jourDuMois(11));
   });
 
   it('la langue de la page change : le libellé suit ; débranchée : contrôles inertes', async () => {

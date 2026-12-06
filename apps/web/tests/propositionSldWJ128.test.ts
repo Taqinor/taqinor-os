@@ -569,6 +569,16 @@ describe('BarreSoleil.astro — rendu (LOT 6)', () => {
     expect(html).toContain('data-ar="الصيف"');
   });
 
+  it('ACAL487 — le réglage du mois : 12 mois en trois langues, inerte jusqu’au branchement, caché à l’impression', async () => {
+    const html = await rendreBarre(lu());
+    expect(html).toMatch(/data-soleil-mois[^>]*disabled/);
+    expect((html.match(/<option /g) ?? []).length).toBe(12);
+    expect(html).toContain('data-fr="janvier"');
+    expect(html).toContain('data-en="December"');
+    expect(html).toContain('data-ar="يوليوز"');
+    expect(html).toMatch(/<option[^>]*value="11"[^>]*selected/); // ouverture le 20 décembre
+  });
+
   it('aucune valeur enregistrée : aucune légende (D-ACAL-136), le soleil reste pilotable', async () => {
     const html = await rendreBarre(lu('exemple_sans_mesure'));
     expect(html).not.toContain('data-soleil-legende');
