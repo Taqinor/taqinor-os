@@ -12,6 +12,7 @@ import { CarteFlottante, Icone, Indicateur } from '../atelier/coque/primitives'
 import { PARAM_ONGLET, ongletParCle } from '../atelier/onglets'
 import { PARAM_CHAMP } from '../atelier/ouvrirChamp'
 import PretAEnvoyer from '../commun/PretAEnvoyer'
+import { signalerPoseDifferente } from '../commun/lecturePretAEnvoyer'
 import AffectationChaines, { BarreRaccordement } from '../plan/AffectationChaines'
 import CarteBatterie from './CarteBatterie'
 import ConfigurationsOnduleur from './ConfigurationsOnduleur'
@@ -260,12 +261,23 @@ export default function EtapeElectrique(props) {
   // R73-elec — la pose VIVANTE (document du constructeur) face au chaînage SERVI : le serveur câble le calepinage
   // ENREGISTRÉ, l'écran peut avoir changé depuis (obstacle, panneau retiré) ou la relecture suivre l'enregistrement.
   // Tant que les deux comptes diffèrent, aucun verdict, ligne ni couleur de l'ancienne pose n'est montré.
-  const poseVivante = usePoseVivante(typeof builderApi?.serializeLayout === 'function', builderApi)
+  // Lot 22 (critique 13282cc30) — garde d'hydratation, jumelle de CoqueAtelier (`poseLue.panneaux > 0 || modifiee`) :
+  // `onApiReady` arrive AVANT l'hydratation, et le document encore vide se lit « 0 panneau ». Une pose à 0 n'est une
+  // pose que si la scène est hydratée ET retouchée (`aDesRetouches` = `sceneHydratee && sceneEstModifiee()`) ; sinon
+  // elle est inconnue : aucun jugement « la pose a changé », aucun verdict masqué pendant le chargement.
+  const poseLue = usePoseVivante(typeof builderApi?.serializeLayout === 'function', builderApi)
+  const poseVivante = poseLue && (poseLue.panneaux > 0 || aDesRetouches?.() === true) ? poseLue : null
   const panneauxServis = resultat?.electrique?.chainage?.modules
   const perime = typeof panneauxServis === 'number' && poseVivante != null && poseVivante.panneaux !== panneauxServis
   useEffect(() => {
     if (peutColorer && !perime && Array.isArray(lignes)) builderApi.setAffectationChaines(lignes, 'chaine')
   }, [peutColorer, builderApi, lignes, perime])
+  // Lot 22 (compte-pose-vivante) — la pose à l'écran n'est pas celle du compte lu : le rail et les cartes disent « à relire »
+  // (aucun nombre) tant que dure l'écart ; l'étape démontée ne le signale plus.
+  useEffect(() => {
+    signalerPoseDifferente(id, perime)
+    return () => signalerPoseDifferente(id, false)
+  }, [id, perime])
   const [recalcul, setRecalcul] = useState({ enCours: false, refus: false })
   const recalculer = async () => {
     setRecalcul({ enCours: true, refus: false })
@@ -353,8 +365,9 @@ export default function EtapeElectrique(props) {
               <span role="alert" className="cel-refus">Pose non enregistrée : le câblage n’a pas été recalculé.</span>
             )}
           </span>
+          {/* Lot 22 (critique 13282cc30) — le geste ENREGISTRE la pose (`enregistrerAvant`) avant de relire : il le dit. */}
           <button type="button" className="cel-bouton-contour" disabled={lectureSeule || recalcul.enCours} onClick={recalculer}>
-            Recalculer
+            Enregistrer la pose et recalculer
           </button>
         </section>
       )}

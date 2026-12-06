@@ -12,9 +12,12 @@ const ETATS = {
   bloquant: { ton: 'danger' },
 }
 
+/* Lot 22 (compte-pose-vivante) — un compte non servi (`null`, absent, illisible) ou nul n'est PAS « 0 point » : le
+   serveur sert `points: null` à la racine quand son compte n'est pas celui du dossier publié. `null` = aucun nombre. */
 function nombrePoints(points) {
+  if (points === null || points === undefined || points === '') return null
   const n = Number(points)
-  return Number.isFinite(n) && n >= 0 ? n : 0
+  return Number.isFinite(n) && n > 0 ? n : null
 }
 
 /** `{libelle, ton}` d'un état servi, ou `null` quand l'état n'est pas connu
@@ -37,6 +40,19 @@ export function libelleEtat(etat, points) {
     `null` quand aucun des deux états n'est lu. */
 export const COMPTE_EN_LECTURE = 'Lecture du compte des points à régler en cours…'
 export const COMPTE_ILLISIBLE = 'Le compte des points à régler n’a pas pu être lu'
+export const COMPTE_A_RELIRE = 'Compte des points à régler à relire'
+
+/** Lot 22 (compte-pose-vivante) — le compte du rail est PÉRIMÉ (`useEtatLecturePret` : 'a_relire' = pose changée à
+    l'écran, 'en_cours' = relecture après l'enregistrement) : l'état garde son mot, JAMAIS un nombre lu sur l'ancienne
+    pose — le même silence que le rail et « Prêt à envoyer ? ». « Bloquant » reste dit (sans nombre) ; « prêt » et
+    « à compléter » attendent le dossier relu. */
+export function etatPerime(verdict, lecture) {
+  if (verdict?.etat === 'bloquant') return libelleDe('bloquant', null)
+  if (verdict?.etat !== 'pret' && verdict?.etat !== 'a_completer') return null
+  return lecture === 'en_cours'
+    ? { libelle: COMPTE_EN_LECTURE, ton: 'neutral', lecture: 'en_cours' }
+    : { libelle: COMPTE_A_RELIRE, ton: 'neutral', lecture: 'a_relire' }
+}
 
 export function etatAffiche(verdict, publication, lecture = 'lue') {
   const dossier = publication?.etat
@@ -59,9 +75,9 @@ function libelleDe(etat, points) {
   const n = nombrePoints(points)
   const libelles = {
     pret: 'Prêt',
-    a_completer: `À compléter : ${n} point${n > 1 ? 's' : ''}`,
+    a_completer: n == null ? 'À compléter' : `À compléter : ${n} point${n > 1 ? 's' : ''}`,
     // R6-N3 — un nombre de POINTS DU DOSSIER (motifs de son verdict), à ne pas lire comme un compte de contrôles de la liste.
-    bloquant: `Bloquant : ${n} point${n > 1 ? 's' : ''} du dossier`,
+    bloquant: n == null ? 'Bloquant' : `Bloquant : ${n} point${n > 1 ? 's' : ''} du dossier`,
   }
   return { libelle: libelles[etat], ton: ETATS[etat].ton }
 }

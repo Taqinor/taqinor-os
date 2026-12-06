@@ -296,6 +296,37 @@ class VerdictUnique(BaseApiCalepinage):
         self.assertEqual(lus, {('a_completer', 2)})
         self.assertEqual(evaluation['publication']['titre'], 'À compléter : 2 points')
 
+    def test_lot22_racine_sans_compte_quand_ce_n_est_pas_celui_du_dossier(self):
+        """Lot 22 (compte-pose-vivante) — la racine de ``evaluer-electrique`` ne
+        sert JAMAIS le compte à chaud (``len(manquantes)``) comme s'il était celui
+        du dossier : appel à chaud (pas de publication) ou dossier publié dans un
+        autre état ⇒ ``points`` vaut ``None`` (l'écran écrit « À compléter » sans
+        nombre, jamais « 0 point »). Mutant : rétablir l'ancienne condition (la
+        racine gardait le compte à chaud) ⇒ les deux cas échouent."""
+        from unittest import mock
+
+        calepinage = self._calepinage(module_produit=None, onduleur_produit=None)
+        self.assertEqual(evaluation_electrique(calepinage)['etat'], 'a_completer')
+        self.assertGreater(evaluation_electrique(calepinage)['points'], 0)
+        url = '/api/django/calepinage/calepinages/%s/' % calepinage.pk + 'evaluer-electrique/'
+        # 1. Appel à chaud (un dessin dans le corps) : aucune publication, aucun compte à la racine.
+        a_chaud = self.api.post(url, {'layout': LAYOUT}, format='json')
+        self.assertEqual(a_chaud.status_code, 200, a_chaud.content)
+        a_chaud = a_chaud.json()
+        self.assertIsNone(a_chaud['publication'])
+        self.assertIsNone(a_chaud['points'])
+        # 2. Dossier publié « prêt », état à chaud « à compléter » : la racine ne dit pas un autre compte.
+        pret = {'publiable': True, 'motifs': [], 'etat': 'pret', 'points': 0}
+        with mock.patch('apps.calepinage.views.electrique.verdict_publiable',
+                        return_value=pret):
+            servi = self.api.post(url, {}, format='json')
+        self.assertEqual(servi.status_code, 200, servi.content)
+        servi = servi.json()
+        self.assertEqual(servi['etat'], 'a_completer')
+        self.assertIsNone(servi['points'])
+        self.assertEqual(servi['publication']['etat'], 'pret')
+        self.assertEqual(servi['publication']['points'], 0)
+
     def test_bloquant_puis_lectures_identiques(self):
         imposee = [{'module': 'a#%d' % rang, 'chaine': 2, 'mppt': 1,
                     'onduleur': 1} for rang in range(1, 21)]

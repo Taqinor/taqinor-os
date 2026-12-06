@@ -139,6 +139,22 @@ describe('etatAffiche (ACAL1535) — un seul verdict : celui du serveur', () => 
     expect(lu.lecture).toBe('echec')
     expect(lu.libelle).not.toMatch(/\d/)
   })
+
+  /* Lot 22 (compte-pose-vivante) — dossier publié « prêt », proposition à chaud « à compléter » : le serveur ne sert
+     PAS de compte à la racine (`points: null`, ce n'est pas celui du dossier). L'écran écrivait « À compléter : 0 point ». */
+  it('lot 22 — compte non servi (`points` nul ou absent) : « À compléter » SANS nombre, jamais « 0 point »', async () => {
+    const { etatAffiche, libelleEtat } = await import('../electrique/etatVerdict')
+    const lu = etatAffiche({ etat: 'a_completer', points: null }, { etat: 'pret', points: 0 })
+    expect(lu.libelle).toBe('À compléter')
+    expect(lu.ton).toBe('warning')
+    expect(etatAffiche({ etat: 'a_completer' }, { etat: 'pret', points: 0 }).libelle).toBe('À compléter')
+    expect(libelleEtat('a_completer', undefined).libelle).toBe('À compléter')
+    expect(libelleEtat('a_completer', 0).libelle).toBe('À compléter')
+    expect(libelleEtat('bloquant', null).libelle).toBe('Bloquant')
+    // Un compte servi garde son nombre.
+    expect(libelleEtat('a_completer', 2).libelle).toBe('À compléter : 2 points')
+    expect(libelleEtat('bloquant', 1).libelle).toBe('Bloquant : 1 point du dossier')
+  })
 })
 
 describe('AffectationChaines (reprise R42) — le résumé attend le compte servi', () => {
@@ -182,6 +198,38 @@ describe('AffectationChaines (reprise R42) — le résumé attend le compte serv
     fireEvent.click(await screen.findByRole('button', { name: 'Réessayer' }))
     await waitFor(() => expect(screen.getByTestId('cal234-verdict-etat')).toHaveTextContent('À compléter : 4 points'))
     expect(screen.queryByRole('button', { name: 'Réessayer' })).toBeNull()
+  })
+
+  /* Lot 22 (compte-pose-vivante) — UN compte partout : quand le rail et « Prêt à envoyer ? » disent « à relire » (pose
+     changée à l'écran) ou « lecture en cours… » (relecture après l'enregistrement), le résumé de l'affectation ne garde
+     pas le nombre du dossier lu sur l'ANCIENNE pose. */
+  it('lot 22 — compte du rail périmé (« à relire », puis « lecture en cours… ») : aucun nombre ici non plus', async () => {
+    const { signalerPoseDifferente, attendreRelecture } = await import('../commun/lecturePretAEnvoyer')
+    calepinageApi.calepinages.evaluerElectrique.mockImplementation((_id, corps) => Promise.resolve({
+      data: corps?.entree_electrique ? CHAUD : { ...CHAUD, points: 4, publication: { etat: 'a_completer', points: 4 } },
+    }))
+    rendre()
+    await screen.findByTestId('cal234-ecran')
+    proposer()
+    const etat = await screen.findByTestId('cal234-verdict-etat')
+    await waitFor(() => expect(etat).toHaveTextContent('À compléter : 4 points'))
+    // La pose à l'écran n'est plus celle du compte lu.
+    act(() => signalerPoseDifferente(1, true))
+    expect(screen.getByTestId('cal234-verdict-etat')).toHaveTextContent('Compte des points à régler à relire')
+    expect(screen.getByTestId('cal234-verdict-etat')).not.toHaveTextContent(/\d/)
+    expect(screen.queryByTestId('cal234-compte-reessayer')).toBeNull()
+    // Enregistrée : la relecture est en cours.
+    let servir
+    const relue = new Promise((resolve) => { servir = resolve })
+    act(() => {
+      signalerPoseDifferente(1, false)
+      attendreRelecture(1, 1, [relue])
+    })
+    expect(screen.getByTestId('cal234-verdict-etat')).toHaveTextContent('Lecture du compte des points à régler en cours…')
+    expect(screen.getByTestId('cal234-verdict-etat')).not.toHaveTextContent(/\d/)
+    // Relue : le compte servi revient.
+    await act(async () => { servir(); await relue })
+    await waitFor(() => expect(screen.getByTestId('cal234-verdict-etat')).toHaveTextContent('À compléter : 4 points'))
   })
 })
 

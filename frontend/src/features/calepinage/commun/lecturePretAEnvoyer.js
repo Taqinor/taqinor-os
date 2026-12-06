@@ -93,6 +93,69 @@ export function perimerLecturePret(calepinageId, rang) {
   abonnes.forEach((f) => f())
 }
 
+/* Lot 22 (compte-pose-vivante) — un compte lu sur une AUTRE pose n'est plus montré. Deux causes, un seul état par
+   calepinage, lu par tous les lecteurs du compte (rail, carte « Prêt à envoyer ? ») :
+   - `en_cours` : une pose vient d'être ENREGISTRÉE ; le parcours (`useParcours`, relu à chaque enregistrement) et les
+     cartes montées (relecteurs inscrits) sont relus UNE fois, et tant qu'ils ne sont pas tous servis, aucun nombre ;
+   - `a_relire` : la pose à l'écran n'est pas celle du compte lu (`signalerPoseDifferente`, étape Électrique), ou la
+     relecture d'après l'enregistrement a échoué. Aucune requête n'est lancée par geste : seul l'enregistrement relit. */
+const posesDifferentes = new Set()
+const attentes = new Map() // id → { rang, echec } : la relecture demandée par le DERNIER enregistrement
+const relecteurs = new Map() // id → Set de fonctions qui relisent une carte montée (rendent une promesse)
+const notifier = () => abonnes.forEach((f) => f())
+
+/** La pose à l'écran diffère (ou non) de celle sur laquelle le compte a été lu. */
+export function signalerPoseDifferente(calepinageId, differente) {
+  if (calepinageId == null) return
+  const cle = String(calepinageId)
+  if (Boolean(differente) === posesDifferentes.has(cle)) return
+  if (differente) posesDifferentes.add(cle)
+  else posesDifferentes.delete(cle)
+  notifier()
+}
+
+/** Une carte montée s'inscrit pour être relue après un enregistrement ; rend la désinscription. */
+export function inscrireRelecteur(calepinageId, relire) {
+  if (calepinageId == null || typeof relire !== 'function') return () => {}
+  const cle = String(calepinageId)
+  if (!relecteurs.has(cle)) relecteurs.set(cle, new Set())
+  relecteurs.get(cle).add(relire)
+  return () => relecteurs.get(cle)?.delete(relire)
+}
+
+/** Une pose vient d'être enregistrée : `demandees` (les lectures déjà lancées, ex. le parcours) et chaque carte inscrite
+    sont relues UNE fois ; le compte est « en cours de lecture » jusqu'à ce que toutes soient servies. Seule la
+    DERNIÈRE attente compte (un second enregistrement la remplace, l'issue de la première est ignorée). */
+export function attendreRelecture(calepinageId, rang, demandees = []) {
+  if (calepinageId == null || !Number.isFinite(rang)) return
+  const cle = String(calepinageId)
+  attentes.set(cle, { rang, echec: false })
+  notifier()
+  const relues = [...(relecteurs.get(cle) ?? [])].map((relire) => Promise.resolve().then(relire))
+  Promise.allSettled([...demandees, ...relues]).then((issues) => {
+    if (attentes.get(cle)?.rang !== rang) return
+    if (issues.some((i) => i.status === 'rejected')) attentes.set(cle, { rang, echec: true })
+    else attentes.delete(cle)
+    notifier()
+  })
+}
+
+function etatDeLecture(cle) {
+  if (!cle) return null
+  const attente = attentes.get(cle)
+  if (attente && !attente.echec) return 'en_cours'
+  return attente?.echec || posesDifferentes.has(cle) ? 'a_relire' : null
+}
+
+/** `null` (le compte lu est celui de la pose), `'en_cours'` (relecture d'après enregistrement) ou `'a_relire'`. */
+export function useEtatLecturePret(calepinageId) {
+  const cle = calepinageId == null ? null : String(calepinageId)
+  return useSyncExternalStore(abonner, () => etatDeLecture(cle), () => null)
+}
+
+/** Les mots, SANS nombre, qui remplacent un compte périmé. */
+export const LIBELLE_LECTURE_PRET = { en_cours: 'lecture en cours…', a_relire: 'à relire' }
+
 /** R42 — vrai quand la lecture publiée du calepinage est PARTIELLE (au moins une étape lue, pas la liste complète). */
 export function useLecturePartielle(calepinageId) {
   const cle = calepinageId == null ? null : String(calepinageId)
