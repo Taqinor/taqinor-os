@@ -307,6 +307,9 @@ describe('ACAL811 — le verdict des modules en série contre la fenêtre du var
     expect(ligne).toHaveClass('text-destructive')
     expect(ligne).toHaveTextContent('Trop de modules en série : la tension à froid dépasse ce que le variateur accepte')
     expect(ligne).toHaveTextContent(`21 modules en série`)
+    // Lot 21 — le motif chiffré suit sans répéter « trop longue : » (la phrase du dessus le dit déjà)
+    expect(ligne).toHaveTextContent('Voc à froid 1 097 V au-dessus des 1 000 V du variateur')
+    expect(ligne).not.toHaveTextContent('trop longue')
     expect(ligne).toHaveTextContent(`à ${CHAINES.fenetre.longueur_max} modules`)
   })
 

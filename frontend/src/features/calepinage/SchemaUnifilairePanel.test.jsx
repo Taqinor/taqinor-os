@@ -88,7 +88,10 @@ describe('SchemaUnifilairePanel (CAL195)', () => {
     const hote = await screen.findByTestId('cal195-svg')
     expect(hote.className).toContain('overflow-x-auto')
     expect(hote.className).toContain('max-w-full')
-    expect(hote.className).toContain('[&>svg]:max-w-none') // la planche garde sa taille : on la fait défiler, on ne l'écrase pas
+    // Lot 21 — la planche (viewBox gardé) se met à l'échelle du panneau : plus de troncature à droite
+    expect(hote.className).toContain('[&>svg]:max-w-full')
+    expect(hote.className).toContain('[&>svg]:h-auto')
+    expect(hote.className).not.toContain('[&>svg]:max-w-none')
     expect(screen.getByTestId('cal195-panneau').className).toContain('min-w-0')
   })
 

@@ -13,7 +13,7 @@ import { motifPanExistant } from './panExistant'; // ACAL574
 import { ctxDeBase, panDeTest, ptM, rectRing } from './harnaisAtelier'; // ACAL574, ACAL1328
 import { fileURLToPath } from 'node:url';
 import { CHEMINS_TOURNES, CLES_REFUSEES, pivoterSite } from './siteRotation'; // ACAL514
-import { motifPanVerrouille, refuserGestePente } from './panVerrouille'; // ACAL520, ACAL574
+import { gesteCurseurPente, memoireCurseur, motifPanVerrouille, poserValeurCurseur, refuserGestePente } from './panVerrouille'; // ACAL520, ACAL574, D-ACAL-196
 import { boutonReporterReglages } from './zones'; // ACAL554
 import {
   EXCLUSION_NATURES,
@@ -921,19 +921,49 @@ describe('ACAL520 — motifPanVerrouille', () => {
     expect(refuserGestePente(undefined, 0, dire, remettre)).toBe(false);
     expect(dire).not.toHaveBeenCalled(); expect(remettre).not.toHaveBeenCalled();
   });
+  // Lot 21 — le moteur ramène le curseur à 18 pendant qu'il a le focus : un refus remet 18 (le libellé), pas 25.
+  it('memoireCurseur : après un refus, le curseur reprend la valeur que le moteur a affichée en dernier', () => {
+    const doc = { activeElement: null as unknown };
+    const el = { value: '10', dataset: {} as Record<string, string>, ownerDocument: doc } as unknown as HTMLInputElement; // ce module de test tourne sans DOM
+    const memo = memoireCurseur(el);
+    el.value = '25'; expect(memo.lire()).toBe(25);
+    doc.activeElement = el; // le curseur tient le focus
+    poserValeurCurseur(el, 18); // le curseur tient le focus : non écrit, mais retenu
+    expect(el.value).toBe('25');
+    el.value = '30'; // glissement refusé
+    memo.remettre();
+    expect(el.value).toBe('18');
+    doc.activeElement = null; poserValeurCurseur(el, 12); expect(el.value).toBe('12');
+    el.value = '20'; expect(memo.lire()).toBe(20);
+    el.value = '33'; memo.remettre(); expect(el.value).toBe('20'); // geste accepté puis refusé : la dernière acceptée
+  });
 });
 
 // D-ACAL-196 — « Inclinaison fine » (toit plat) passe par le même refus de pan verrouillé que les autres gestes de pente.
-describe('D-ACAL-196 — onTilt refuse sur un pan verrouillé', () => {
-  it('onTilt appelle penteRefusee avant toute écriture (sel, pinned) et remet le curseur', () => {
-    const src = readFileSync(fileURLToPath(new URL('../roof-tool-pro11.ts', import.meta.url)), 'utf8');
-    const debut = src.indexOf('const onTilt = () => {');
-    const corps = src.slice(debut, src.indexOf("tiltRangeEl.addEventListener('input', onTilt)", debut));
-    expect(debut).toBeGreaterThan(0);
-    const iRefus = corps.indexOf('penteRefusee(');
-    expect(iRefus).toBeGreaterThan(-1);
-    expect(iRefus).toBeLessThan(corps.indexOf("pinned.add('tilt')"));
-    expect(iRefus).toBeLessThan(corps.indexOf('sel = {'));
+describe('D-ACAL-196 — le curseur « Inclinaison fine » refuse sur un pan verrouillé', () => {
+  // `onTilt` (roof-tool-pro11.ts) EST le gestionnaire rendu par `gesteCurseurPente` : on exécute ce vrai chemin (pan actif lu,
+  // refus AVANT toute écriture, curseur remis), rien n'est recomposé ici. Ôter le refus de ce chemin fait échouer ces tests.
+  const monter = (pan: { verrouille?: boolean; label?: string }, valeur: string) => {
+    const curseur = { value: valeur, dataset: {} as Record<string, string>, ownerDocument: { activeElement: null } }; // la mémoire lit `el.dataset`
+    const dites: string[] = []; const appliquees: number[] = [];
+    const onTilt = gesteCurseurPente(curseur as unknown as HTMLInputElement, () => ({ pan, index: 0 }), (m) => dites.push(m), (v) => appliquees.push(v));
+    return { curseur, dites, appliquees, bouger: (v: string) => { curseur.value = v; onTilt(); } };
+  };
+  it('pan verrouillé : geste refusé avant toute écriture, phrase dite, curseur remis à sa dernière valeur', () => {
+    const pan = { verrouille: false, label: 'Pan 1' };
+    const g = monter(pan, '30');
+    g.bouger('35'); expect(g.appliquees).toEqual([35]); // pan libre : la valeur passe et devient la dernière acceptée
+    pan.verrouille = true;
+    g.bouger('50');
+    expect(g.appliquees).toEqual([35]); // rien d'écrit (ni `pinned`, ni `sel`)
+    expect(g.curseur.value).toBe('35');
+    expect(g.dites).toEqual([motifPanVerrouille(pan, 0)]);
+  });
+  it('pan libre : aucune phrase, la valeur est appliquée ; une valeur non finie ne l’est pas', () => {
+    const g = monter({ verrouille: false }, '10');
+    g.bouger('12.5'); expect(g.appliquees).toEqual([12.5]); expect(g.curseur.value).toBe('12.5');
+    g.bouger('abc'); expect(g.appliquees).toEqual([12.5]);
+    expect(g.dites).toEqual([]);
   });
 });
 

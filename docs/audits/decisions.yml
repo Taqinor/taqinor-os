@@ -6790,6 +6790,7 @@ decisions:
     date: "2026-12-05"
     source: "fondateur, 05/12/2026, questions à choix posées en conversation"
     taches: [ACAL1302]
+    note: "Précisée le 05/12/2026 par D-ACAL-202 pour la seule tuile « Écart avec PVGIS » : elle n'apparaît que si l'écart est calculé. La réponse reste en vigueur pour les tuiles consommation et pertes."
   - id: D-ACAL-188
     question: "Écran Résultats, graphique mensuel : qui fait foi entre l'écran actuel et le texte d'ACAL1303 (arbitrage A1) ?"
     options:
@@ -6806,9 +6807,11 @@ decisions:
     options:
       - cle: a_trancher_apres_captures
         texte: "À trancher après avoir vu des captures"
-    reponse: ouverte
+      - cle: tranchee_apres_captures
+        texte: "Tranchée après les captures : A2, A3 et A5 sont réglées par D-ACAL-201, D-ACAL-202 et D-ACAL-203"
+    reponse: tranchee_apres_captures
     date: "2026-12-05"
-    source: "fondateur, 05/12/2026, questions à choix posées en conversation"
+    source: "fondateur, 05/12/2026, questions à choix posées en conversation ; close par les réponses du 05/12/2026 (D-ACAL-201 à 203)"
     taches: [ACAL1302, ACAL1304, ACAL995]
   - id: D-ACAL-190
     question: "La décision D-ACAL-179 (« la maquette fait foi ») s'étend-elle à la coque de l'atelier (ACAL1282 à ACAL1285) ?"
@@ -6931,6 +6934,111 @@ decisions:
     date: "2026-12-05"
     source: "fondateur, 05/12/2026, questions à choix posées en conversation"
     taches: [ACAL643, ACAL1719]
+  - id: D-ACAL-201
+    question: "A2 (ACAL1302) : quel titre pour la tuile de tête de l'écran Résultats ?"
+    options:
+      - cle: garder_ecran
+        texte: "Garder l'écran : « Production la première année » dans le cas simple, « Production simulée de la pose » quand la pose diffère de la conception du lead ; le texte de la tâche est corrigé"
+      - cle: titre_maquette
+        texte: "Un seul titre, celui de la maquette"
+    reponse: garder_ecran
+    date: "2026-12-05"
+    source: "fondateur, 05/12/2026, après avoir vu les captures écran et maquette de l'écran Résultats"
+    taches: [ACAL1302]
+  - id: D-ACAL-202
+    question: "A3 (ACAL1304 / ACAL1302) : faut-il ajouter à l'écran Résultats le bloc de la maquette ?"
+    options:
+      - cle: ajouter_bloc_maquette
+        texte: "Ajouter le bloc « Ce que ce résultat suppose » avec les trois pertes RÉELLEMENT appliquées par la simulation ; garder le bandeau du haut et la note du bas ; la tuile « Écart avec PVGIS » n'apparaît que si l'écart est réellement calculé"
+      - cle: ecran_actuel
+        texte: "Garder l'écran actuel sans ce bloc"
+    reponse: ajouter_bloc_maquette
+    date: "2026-12-05"
+    source: "fondateur, 05/12/2026, après avoir vu les captures écran et maquette de l'écran Résultats"
+    taches: [ACAL1304, ACAL1302]
+  - id: D-ACAL-203
+    question: "A5 (ACAL995) : la ligne « Le devis annonce » doit-elle expliquer l'absence d'écart ?"
+    options:
+      - cle: afficher_explication
+        texte: "Afficher l'explication : quand un devis est lié, une ligne le nomme et dit en clair pourquoi l'écart n'est pas chiffré ; aucun chiffre inventé"
+      - cle: ne_rien_afficher
+        texte: "Ne rien afficher"
+    reponse: afficher_explication
+    date: "2026-12-05"
+    source: "fondateur, 05/12/2026, après avoir vu les captures écran et maquette de l'écran Résultats"
+    taches: [ACAL995]
+  - id: D-ACAL-204
+    question: "Étape Panneaux (ACAL1297) : comment s'intitule le quatrième chiffre de la pastille de résumé ?"
+    options:
+      - cle: de_la_consommation
+        texte: "« De la consommation » (ce que le chiffre mesure réellement) ; la maquette est corrigée"
+      - cle: de_la_facture
+        texte: "« De la facture » (libellé de la maquette)"
+    reponse: de_la_consommation
+    date: "2026-12-05"
+    source: "fondateur, 05/12/2026, après avoir vu les captures écran et maquette de l'écran Résultats"
+    taches: [ACAL1297]
+  - id: D-ACAL-205
+    question: "Calepinage copié vers un autre lead : quel onduleur porte le devis qui en sort (question Q1 « Onduleur » du lot 20) ?"
+    options:
+      - cle: celui_de_la_copie_s_il_convient
+        texte: "« Celui de la copie s'il convient » : le devis reprend l'onduleur de l'original quand il est conforme à la nouvelle pose ; sinon il choisit le sien et l'écran dit pourquoi"
+      - cle: le_devis_choisit_toujours
+        texte: "Le devis choisit toujours son onduleur ; l'écran annonce l'écart"
+      - cle: aucun_changement
+        texte: "Aucun changement"
+    reponse: celui_de_la_copie_s_il_convient
+    date: "2026-12-05"
+    source: "fondateur, 05/12/2026, réponse mot pour mot à la question Q1 de lot20/questions-ouvertes.md"
+    taches: [ACAL1253]
+  - id: D-ACAL-206
+    question: "Niveau 15 pour les anciens devis (niveaux 1 à 13) : comment procéder (question Q2 « Niveau 15 » du lot 20) ?"
+    options:
+      - cle: essai_a_blanc_d_abord
+        texte: "« Essai à blanc d'abord » : la commande est jouée à blanc sur la copie anonymisée (jamais la production) et on montre au fondateur, devis par devis, quels chiffres bougeraient ; il confirme ensuite"
+      - cle: confirmer_sans_essai
+        texte: "Confirmer la liste telle quelle, sans commande à blanc"
+    reponse: essai_a_blanc_d_abord
+    date: "2026-12-05"
+    source: "fondateur, 05/12/2026, réponse mot pour mot à la question Q2 de lot20/questions-ouvertes.md"
+    taches: []
+  - id: D-ACAL-207
+    question: "Dernière ancienne date de coupure (tracé du câble côté panneaux, coupure n° 13) : que faire (question Q3 « Liaison DC » du lot 20) ?"
+    options:
+      - cle: garder_la_date_pour_l_existant
+        texte: "« Garder la date pour l'existant » : les simulations déjà enregistrées gardent leur tracé ; toute nouvelle simulation prend la règle neuve ; rien n'est recalculé"
+      - cle: recalculer_puis_retirer
+        texte: "Recalculer toutes les simulations rangées, puis retirer la date"
+      - cle: garder_indefiniment
+        texte: "Garder la date indéfiniment"
+    reponse: garder_la_date_pour_l_existant
+    date: "2026-12-05"
+    source: "fondateur, 05/12/2026, réponse mot pour mot à la question Q3 de lot20/questions-ouvertes.md"
+    taches: []
+  - id: D-ACAL-208
+    question: "Écran Résultats : la tuile « Écart avec PVGIS » quand l'écart n'est pas calculé (question Q4 « Tuile PVGIS » du lot 20) ?"
+    options:
+      - cle: elle_disparait
+        texte: "« Elle disparaît » quand l'écart n'est pas calculé (trois tuiles, quatre quand il l'est) ; les autres tuiles gardent « — » et leur raison. Précise D-ACAL-187 pour cette seule tuile"
+      - cle: tuile_en_place_tiret_et_raison
+        texte: "La tuile reste à sa place avec « — » et la raison (D-ACAL-187 telle quelle)"
+    reponse: elle_disparait
+    date: "2026-12-05"
+    source: "fondateur, 05/12/2026, réponse mot pour mot à la question Q4 de lot20/questions-ouvertes.md ; précise D-ACAL-187 (non modifiée)"
+    taches: [ACAL1302]
+  - id: D-ACAL-209
+    question: "Le lot 21 dépasse de 0,7 Ko le plafond gelé du poids du module calepinage (201,70 Ko mesurés par la CI pour 201) : que faire ?"
+    options:
+      - cle: regeler_a_202
+        texte: "REGELER le plafond du module à 202 Ko (palier entier au-dessus du poids mesuré), même règle que D-ACAL-171 et D-ACAL-177 ; l'allègement du module reste une tâche à part"
+      - cle: alleger_d_abord
+        texte: "Alléger le module de 0,7 Ko d'abord, sans toucher au plafond"
+      - cle: alleger_sinon_regeler
+        texte: "Alléger d'abord ; regeler seulement si l'allègement échoue"
+    reponse: regeler_a_202
+    date: "2026-12-06"
+    source: "fondateur, question interactive du 06/12/2026 (option recommandée) ; mesure CI du lot 21 : 201,70 Ko (panneauxAtelier 172,47 + SchemaUnifilairePanel 10,97 + Bibliotheque 7,21 + CalepinageList 6,16 + CalepinageNouveau 4,50 + BadgePerime 0,39) ; MODULE_BUDGET_KB passe de 201 à 202, le cliquet ne remonte plus ensuite"
+    taches: [ACAL1352]
   - id: D-APOD-1
     question: "Le passe-outre du Directeur reconnaît le Directeur au droit « Voir le journal », que tout Administrateur peut octroyer à n'importe quel rôle : qui est Directeur ?"
     options:

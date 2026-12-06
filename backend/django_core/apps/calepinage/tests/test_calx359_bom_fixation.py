@@ -242,6 +242,13 @@ class GrandeursDuDocumentTest(SimpleTestCase):
         self.assertEqual(sorted(lues['manquants']),
                          ['rangees_paysage', 'rangees_portrait'])
         self.assertIn('mixte', lues['manquants']['rangees_paysage'])
+        # ACAL569 — la ligne servie porte le motif, sans toucher à la quantité
+        composant = SimpleNamespace(
+            libelle='Rail', role='rail', unite='u', produit_id=None,
+            regle={'base': 'rangees_portrait'})
+        ligne = fixation._lignes_de_fixation([composant], lues)[0]
+        self.assertEqual(ligne['quantite'], 1)
+        self.assertIn('mixte', ligne['manquant'])
 
     def test_orientation_non_enregistree_nomme_le_pan(self):
         lues = fixation._grandeurs_du_document(layout(deux_rangees_de_cinq()))
@@ -377,7 +384,8 @@ class TablesPoteauxPiedsTest(SimpleTestCase):
         ligne = fixation._lignes_de_fixation(
             [composant('Pied', 'pied', 'u', {'base': 'pieds'})], lues)[0]
         self.assertIsNone(ligne['quantite'])
-        self.assertIn('portée entre pieds', ligne['manquant'])
+        self.assertIn('Portée entre pieds non saisie', ligne['manquant'])
+        self.assertNotIn('illisible', ligne['manquant'])
 
     def test_ligne_aux_pieds_sans_aucune_portee_nomme_les_pans(self):
         # Le système compte les pieds et aucun pan n'a de portée : la grandeur est nommée.
@@ -541,8 +549,17 @@ class FixationParPanTest(SimpleTestCase):
 class LignesDeFixationTest(SimpleTestCase):
 
     def test_rejoue_exactement_l_exemple_committe(self):
+        # L'exemple porte aussi UNE rangée mixte (« Vis de rangée », après la pince de fin) : sa quantité
+        # est gardée ET le motif de l'approximation est dit (ACAL569).
+        composants = composants_du_contrat()
+        composants.insert(3, composant(
+            'Vis de rangée', 'visserie', 'u',
+            {'base': 'rangees_portrait', 'facteur': 3,
+             'libelle_facteur': 'vis par rangée'}))
+        lues = grandeurs(rangees_portrait=2)
+        lues['manquants'] = fixation._motifs_orientation([], 1)
         lignes = fixation._lignes_de_fixation(
-            composants_du_contrat(), grandeurs(), {812, 813, 814, 815})
+            composants, lues, {812, 813, 814, 815})
         self.assertEqual(lignes, CONTRAT['exemple']['lignes'])
 
     def test_diviseur_saisi_calcule_et_arrondit_a_l_unite_superieure(self):

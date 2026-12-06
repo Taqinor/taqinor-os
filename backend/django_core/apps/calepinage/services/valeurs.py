@@ -102,6 +102,8 @@ def nombre(valeur):
     (garde AST ``tests/test_acal_nombre_unique.py``). Pour REFUSER en nommant
     le champ, c'est :func:`nombre_fini`.
     """
+    if type(valeur) is float:  # lot 21 : float(x) rend x lui-même — même lecture, sans try
+        return valeur if math.isfinite(valeur) else None
     if valeur is None or isinstance(valeur, bool):
         return None
     try:

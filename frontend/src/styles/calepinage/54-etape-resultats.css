@@ -33,6 +33,9 @@
 
 /* ── Quatre tuiles : le héros (500 px) puis trois lectures de même hauteur (212 px) ─────────────────────── */
 .cal-res-tuiles { display: grid; grid-template-columns: 500px repeat(3, minmax(0, 1fr)); gap: 16px; min-height: 212px; }
+/* Trois tuiles seulement (écart PVGIS non calculé) : pas de colonne vide. :where() = spécificité nulle, les règles
+   étroites plus bas (container) gardent la main. */
+.cal-res-tuiles:where([data-tuiles="3"]) { grid-template-columns: 500px repeat(2, minmax(0, 1fr)); }
 .cal-res-tuile { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 20px 22px;
   background: var(--cal-surface); border: 0; border-radius: var(--cal-rayon-carte); box-shadow: var(--cal-ombre-posee); }
 .cal-res-tuile-label { font-size: 13px; font-weight: 500; color: var(--cal-texte-2); }

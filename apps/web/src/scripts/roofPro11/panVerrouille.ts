@@ -21,11 +21,30 @@ export function refuserGestePente(pan: Pick<AreaRecord, 'verrouille' | 'label'> 
 }
 
 /** D-ACAL-196 — mémoire d'un curseur numérique : `lire()` rend la valeur finie et la retient comme « dernière valeur
- *  acceptée » (ou `null` si elle n'est pas finie) ; `remettre()` la rétablit quand le geste est refusé (pan verrouillé). */
+ *  acceptée » (ou `null` si elle n'est pas finie) ; `remettre()` rétablit, quand le geste est refusé (pan verrouillé), la valeur
+ *  que le moteur a affichée en dernier (`poserValeurCurseur`), à défaut la dernière acceptée : une seule source, le libellé. */
 export function memoireCurseur(el: HTMLInputElement): { lire: () => number | null; remettre: () => void } {
   let derniere = el.value;
   return {
-    lire: () => { const v = Number(el.value); if (!Number.isFinite(v)) return null; derniere = el.value; return v; },
-    remettre: () => { el.value = derniere; },
+    lire: () => { const v = Number(el.value); if (!Number.isFinite(v)) return null; derniere = el.value; delete el.dataset.valeurAffichee; return v; },
+    remettre: () => { el.value = el.dataset.valeurAffichee ?? derniere; },
   };
+}
+
+/** D-ACAL-196 — le gestionnaire du curseur « Inclinaison fine » (`onTilt`, roof-tool-pro11.ts) : sur le pan actif verrouillé,
+ *  le refus est dit et le curseur remis AVANT toute écriture ; sinon la valeur finie est appliquée (`appliquer`). */
+export function gesteCurseurPente(el: HTMLInputElement, panActif: () => { pan: Pick<AreaRecord, 'verrouille' | 'label'> | null | undefined; index: number }, dire: (m: string) => void, appliquer: (v: number) => void): () => void {
+  const memo = memoireCurseur(el);
+  return () => {
+    const { pan, index } = panActif();
+    if (refuserGestePente(pan, index, dire, memo.remettre)) return;
+    const v = memo.lire();
+    if (v !== null) appliquer(v);
+  };
+}
+
+/** Le moteur affiche `valeur` : retenue pour `remettre`, et écrite dans le curseur sauf s'il est tenu par l'utilisateur. */
+export function poserValeurCurseur(el: HTMLInputElement, valeur: number): void {
+  el.dataset.valeurAffichee = String(valeur);
+  if (el.ownerDocument.activeElement !== el) el.value = String(valeur);
 }

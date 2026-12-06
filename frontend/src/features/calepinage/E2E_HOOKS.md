@@ -720,6 +720,7 @@ retiré plus un hook ajouté.
 | `cal-doc-conception-confirmation` | document conception confirmation. |
 | `cal-doc-conception-remplacement` | avis « ce fichier ne décrit aucun toit », rien d'écrit (T4-X5-009). |
 | `cal-doc-bouton-remplacer-toit` | bouton « Remplacer le toit par ce fichier » — confirme l'import sans toit (T4-X5-009). |
+| `cal-doc-remise-retour` | panneau Documents : message de retour après remise d'un document, suffixé du code du document (« Document remis… » ou « Déjà remise… »). |
 | `cal-doc-empreinte` | document empreinte. |
 | `cal-doc-erreur` | document message d'erreur. |
 | `cal-doc-erreurs` | document messages d'erreur. |
@@ -983,6 +984,7 @@ retiré plus un hook ajouté.
 |---|---|
 | `cal-etape-documents-ecran` | étape Documents guidée : écran de fin de parcours (panneau « Prêt à envoyer ? », bouton de devis, documents). |
 | `cal-documents-synthese` | étape Documents : le compte du panneau « Prêt à envoyer ? » en tête. |
+| `cal-documents-expert` | onglet Documents au niveau Expert : conteneur du « Prêt à envoyer ? » suivi du panneau d’origine. |
 | `cal-etape-documents-devis` | étape Documents : l’emplacement du bouton « Générer le devis » (une seule instance visible, relayée par le rail). |
 
 ## PretAEnvoyer — ACAL865 (`commun/PretAEnvoyer.jsx`)
@@ -1137,5 +1139,7 @@ retiré plus un hook ajouté.
 | `cal-puce-simulation-incomplete` | étape Panneaux : phrase de la puce disant qu’une simulation est incomplète (chiffres servis, jamais inventés). |
 | `cal-puce-non-raccordes` | étape Panneaux : phrase de la puce disant combien de panneaux ne sont pas raccordés à une chaîne (nombre servi, jamais inventé). |
 | `cal-res-poste-motif` | étape Résultats : motif servi d’un poste de pertes (préfixe, suffixé du code du poste). |
+| `cal-res-devis-sans-ecart` | étape Résultats : ligne sourdine « Devis lié : … » quand le devis lié n'a pas d'écart servi (motif servi, rien d'inventé). |
+| `cal-res-suppose-pertes` | étape Résultats : bloc « Ce que ce résultat suppose », les pertes réellement appliquées et servies (salissure, vieillissement, écarts entre panneaux) ; absent si aucune n'est servie. |
 | `cal-res-mois-sans-conso` | étape Résultats : ligne « Consommation non tracée » de « Mois par mois » (motif d’absence servi, sinon phrase fixe). |
 | `cal-resultats-pied-motif` | étape Résultats : motif servi de la durée affiché dans le pied, avec son lien vers la donnée manquante. |

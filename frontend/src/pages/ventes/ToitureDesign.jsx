@@ -1286,13 +1286,15 @@ function AtelierToiture({
           <div className="rounded-xl border border-border bg-card mt-2 sm:mt-4 border-brass-400/40 p-3 sm:p-4"
             data-testid="cal-brouillon-bandeau">
             <p className="text-xs font-semibold uppercase tracking-wide text-primary-text">
-              {brouillonPropose.serveur ? 'Brouillon d’un autre poste' : 'Brouillon local'}
+              {brouillonPropose.serveur && !brouillonPropose.cePoste ? 'Brouillon d’un autre poste' : 'Brouillon local'}
             </p>
             <p className={`mt-1 text-sm text-foreground ${brouillonDetailOuvert ? '' : 'hidden'} sm:block`} role="status"
               data-testid="cal-brouillon-detail">
               Un brouillon non enregistré du{' '}
               {formaterHeureBrouillon(brouillonPropose.horodatage)} a été
-              trouvé {brouillonPropose.serveur ? 'sur le serveur (enregistré par votre compte depuis un autre poste)' : 'sur cet appareil'} — reprendre où vous en étiez, ou
+              trouvé {brouillonPropose.serveur && !brouillonPropose.cePoste
+                ? 'sur le serveur (enregistré par votre compte depuis un autre poste)'
+                : (brouillonPropose.cePoste ? 'sur le serveur (copie de celui de cet appareil)' : 'sur cet appareil')} — reprendre où vous en étiez, ou
               l’effacer et garder la dernière conception enregistrée.
             </p>
             <button type="button" className="mt-1 text-xs font-semibold text-primary-text underline sm:hidden"

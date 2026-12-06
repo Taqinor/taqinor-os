@@ -83,7 +83,10 @@ const DIST_INDEX = join(FRONTEND_ROOT, 'dist', 'index.html')
 //: + SchemaUnifilairePanel 10,7 (chunk partagé avec ventes/ConceptionElectrique : il reste à part) = 200,0 Ko ;
 //: palier 201. Le vrai gain est au total du site (4205,9 -> 4141,3 Ko, `check_bundle_budget.mjs`).
 //: Ce plafond est le NOUVEAU cliquet : il ne peut que baisser.
-const MODULE_BUDGET_KB = 201
+//: D-ACAL-209 — décision du fondateur du 06/12/2026 : plafond REGELÉ à 202 Ko (mesure CI du lot 21 = 201,70 Ko :
+//: panneauxAtelier 172,47 + SchemaUnifilairePanel 10,97 + Bibliotheque 7,21 + CalepinageList 6,16
+//: + CalepinageNouveau 4,50 + BadgePerime 0,39) ; palier entier au-dessus = 202 ; nouveau cliquet, ne peut que baisser.
+const MODULE_BUDGET_KB = 202
 
 //: Les composants du module RÉELLEMENT lazy-chargés par `module.config.jsx`
 //: (préfixe de chunk = nom du fichier source, convention Vite/Rollup par

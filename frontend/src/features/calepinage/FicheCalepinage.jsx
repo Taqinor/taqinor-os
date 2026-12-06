@@ -395,7 +395,7 @@ export default function FicheCalepinage({ detail, onRelire }) {
       const corps = { avec_variantes: avecVariantes }
       if (cibleCopie.lead) corps.lead = Number(cibleCopie.lead)
       if (cibleCopie.client) corps.client = Number(cibleCopie.client)
-      const res = await calepinageApi.calepinages.dupliquer(detail.id, corps)
+      const res = await calepinageApi.calepinages.dupliquer(detail.id, corps, { suppressErrorToast: true })
       const copie = res?.data?.calepinage ?? null
       setConfirmationCopie(false)
       // « Le bouton ouvre la copie » : l'atelier du NOUVEAU calepinage.

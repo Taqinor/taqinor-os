@@ -12,7 +12,11 @@ dimensionnement enregistré (``SOURCE_STOCKEE``). Aucun montant.
 """
 from __future__ import annotations
 
+import datetime as _dt
+import re
 from html import escape
+
+from core.dates import TZ_METIER
 
 from . import nombre_tel_que_servi
 from ..documents.libelles_document import libelle
@@ -43,6 +47,73 @@ def _n(valeur, langue='fr'):
     return nombre_tel_que_servi(valeur, langue)
 
 
+def _instant_lisible(brut):
+    """``jj/mm/aaaa hh:mm`` à l'heure du Maroc d'un horodatage ISO servi ; une
+    valeur illisible est imprimée telle quelle (jamais inventée)."""
+    try:
+        instant = _dt.datetime.fromisoformat(str(brut).replace('Z', '+00:00'))
+    except (TypeError, ValueError):
+        return str(brut)
+    if instant.tzinfo is None:
+        instant = instant.replace(tzinfo=_dt.timezone.utc)
+    return instant.astimezone(TZ_METIER).strftime('%d/%m/%Y %H:%M')
+
+
+# Réserves techniques des volumes -> phrase client (repère, français, anglais).
+_RESERVES = (
+    ('agricole_pump_hours',
+     "Irradiation du site indisponible : le volume journalier est estimé à "
+     "partir du débit et des heures de pompage habituelles de la société.",
+     'Site irradiation unavailable: the daily volume is estimated from the '
+     "flow and the company's usual pumping hours."),
+    ('vitesse relative n',
+     "Volumes estimés : la puissance absorbée par la pompe est supposée "
+     "proportionnelle au cube de sa vitesse (lois de similitude), faute de "
+     "courbe de puissance publiée.",
+     'Volumes are estimates: pump power is assumed proportional to the cube '
+     'of its speed (affinity laws), as no power curve is published.'),
+    ('rendement non publié',
+     "Rendement du variateur non publié : production donnée en borne haute "
+     "(aucune perte du variateur comptée).",
+     'Drive efficiency not published: output is an upper bound (no drive '
+     'loss counted).'),
+    ('estimation sur débit déclaré',
+     "Estimation sur le débit déclaré de la pompe, proportionnelle à la "
+     "puissance solaire disponible.",
+     'Estimate based on the declared pump flow, proportional to the solar '
+     'power available.'),
+    ('débit à la HMT inconnu',
+     "Débit à cette hauteur manométrique inconnu : volume d'eau non calculé "
+     "(pompe sans courbe constructeur).",
+     'Flow at this head unknown: water volume not calculated (pump without '
+     'manufacturer curve).'),
+)
+_CLE_TECHNIQUE = re.compile(r'\b[a-zA-Z]+(?:_[a-zA-Z0-9]+)+\b|\^\(|P/P')
+
+
+def _avertissement_lisible(texte, langue='fr'):
+    """Une réserve lisible par le client ; un texte portant encore une clé
+    technique ou une formule sans phrase connue est omis (jamais imprimé brut)."""
+    texte = texte.strip()
+    if not texte:
+        return ''
+    for repere, fr, en in _RESERVES:
+        if repere in texte:
+            return en if langue == 'en' else fr
+    return '' if _CLE_TECHNIQUE.search(texte) else texte
+
+
+_SOURCES_HMT = {'calculee': ('calculée', 'calculated'),
+                'saisie': ('saisie', 'entered')}
+
+
+def _source_hmt(brut, langue='fr'):
+    fr_en = _SOURCES_HMT.get(str(brut))
+    if fr_en is None:
+        return escape(str(brut or '—'))
+    return fr_en[1] if langue == 'en' else fr_en[0]
+
+
 def _table(paires):
     return '<table class="pompage generique">%s</table>' % ''.join(
         '<tr><th>%s</th><td class="valeur">%s</td></tr>' % (escape(nom), val)
@@ -52,7 +123,7 @@ def _table(paires):
 def _bloc_hmt(hmt, langue='fr'):
     paires = [(libelle('pmp_hmt_retenue', langue), _n(hmt.get('hmt_m'), langue)),
               (libelle('pmp_hmt_source', langue),
-               escape(str(hmt.get('source') or '—')))]
+               _source_hmt(hmt.get('source'), langue))]
     composantes = hmt.get('composantes') or {}
     paires += [(libelle(code, langue), _n(composantes.get(cle), langue))
                for cle, code in _COMPOSANTES if cle in composantes]
@@ -119,13 +190,20 @@ def html_de_section(contexte):
     if autonomie is not None:
         corps.append(_table([(libelle('pmp_autonomie', langue),
                               _n(autonomie, langue))]))
-    avertissements = [str(a) for a in bloc.get('avertissements') or ()
-                      if str(a).strip()]
+    # Les réserves des volumes (``volumes.warnings``) ne sont PAS montrées à
+    # l'écran : le PDF ne montre pourtant pas des volumes sans leur réserve. Elles
+    # sont imprimées en langage lisible (sans clé technique ni formule), sans doublon.
+    avertissements = []
+    for brut in (list(bloc.get('avertissements') or ())
+                 + list((bloc.get('volumes') or {}).get('warnings') or ())):
+        texte = _avertissement_lisible(str(brut), langue)
+        if texte and texte not in avertissements:
+            avertissements.append(texte)
     if avertissements:
         corps.append('<ul>%s</ul>' % ''.join(
             '<li>%s</li>' % escape(a) for a in avertissements))
     if bloc.get('enregistre_le'):
         corps.append('<p class="note">%s</p>' % (
             libelle('pmp_dimensionnement', langue)
-            % escape(str(bloc['enregistre_le']))))
+            % escape(_instant_lisible(bloc['enregistre_le']))))
     return ''.join(corps)

@@ -269,7 +269,6 @@
       "Pourquoi ce chiffre ?",
       "Pertes au total",
       "Dans la plage habituelle",
-      "Écart avec PVGIS",
       "Même site, mêmes panneaux",
       "Mois par mois",
       "produits",
@@ -294,7 +293,12 @@
       "Préparer les documents",
       "Simulation à jour"
     ],
-    "acceptes_absents": []
+    "acceptes_absents": [
+      {
+        "libelle": "Écart avec PVGIS",
+        "raison": "Dépend de l’état (D-ACAL-202) : la tuile n’apparaît que si l’écart avec PVGIS est réellement calculé ; sans écart servi, trois tuiles et aucun « — »."
+      }
+    ]
   },
   "ResultatsIncomplet": {
     "etat_ancre": "Pour un résultat complet",

@@ -842,6 +842,8 @@ export const ALL_HOOKS = [
   'cal-etape-documents-ecran',
   'cal-documents-synthese',
   'cal-etape-documents-devis',
+  'cal-documents-expert',
+  'cal-doc-remise-retour',
   // ── commun/PretAEnvoyer.jsx (ACAL865) ──
   'cal-pret-a-envoyer',
   'cal-pret-bons',
@@ -978,6 +980,8 @@ export const ALL_HOOKS = [
   'cal-puce-non-raccordes',
   'cal-res-poste-motif',
   'cal-res-mois-sans-conso',
+  'cal-res-devis-sans-ecart',
+  'cal-res-suppose-pertes',
   'cal-resultats-pied-motif',
   'cal-terrain--aide',
   'cal-pret-plus',

@@ -143,7 +143,7 @@ import {
   poserModuleDeDepart, ajoutDePanEnCours, monterToitGriseSousTrace, // ACAL1273, ACAL1329
 } from './roofPro11/zones';
 import { monterAlignementRangees, pavageCellulesDe, pavagePoseDe } from './roofPro11/alignementRangees'; // ACAL584
-import { memoireCurseur, motifPanVerrouille, refuserGestePente } from './roofPro11/panVerrouille'; // ACAL520, ACAL574, D-ACAL-196
+import { gesteCurseurPente, motifPanVerrouille, refuserGestePente } from './roofPro11/panVerrouille'; // ACAL520, ACAL574, D-ACAL-196
 import { monterCotesAretes } from './roofPro11/cotesAretes'; // ACAL1328
 import { monterObjetsSite } from './roofPro11/objetsSite'; // ACAL533
 // CALX109/CALX110 câblage — le catalogue de modules de la société (`opts.modulesDisponibles`)
@@ -247,6 +247,7 @@ import { majBadgesReco } from './roofPro11/recoBadges'; // ACAL562
 import { poserRetraitsPuisRecalculer } from './roofPro11/fermetureDuPan'; // ACAL562
 import { ensureMixedOrientChip } from './roofPro11/puceMixte'; // PV62
 import { marquerSensDePose } from './roofPro11/orientationOmbre'; // lot 20 — « Au mieux » reste le choix enfoncé
+import { changerSensSiPermis, repartirSansSensChoisi, reposerSensDuPan } from './roofPro11/orientationDocument'; // lot 21
 
 let booted = false;
 
@@ -2467,7 +2468,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     if (needPlusEl) needPlusEl.disabled = true;
     if (needNoteEl) needNoteEl.textContent = '';
     useRecommended = true;
-    sel = { family: 'south', tilt: 'reco', orient: 'auto', azimuth: 'south', margin: 'keep' };
+    repartirSansSensChoisi(ctx); // sel par défaut ; lot 21 (O3) — aucun sens choisi hérité du pan précédent
     // W106 — nouveau tracé : l'override manuel de face repart à zéro pour que la nouvelle
     // zone puisse s'auto-orienter vers une faîtière voisine à la fermeture.
     facingManual = false;
@@ -2568,6 +2569,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     facingAzimuthDeg = a.facingAzimuthDeg;
     facingManual = a.facingManual ?? false; // W106 — restaure l'override manuel par zone
     facingAutoInferred = false; // note d'inférence repart propre à la sélection de zone
+    reposerSensDuPan(ctx, a); // lot 21 — SON sens choisi revient avant le pavage (jamais celui du pan quitté)
     neededPanels = a.neededPanels;
     neededAuto = a.neededAuto;
     closed = a.vertices.length >= 3;
@@ -3493,22 +3495,8 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
 
   document.querySelectorAll<HTMLButtonElement>('[data-orient]').forEach((b) => {
     b.addEventListener('click', () => {
-      if (!axisChangeAllowed()) return; // PV28
-      const o = b.dataset.orient as OrientMode;
-      if (roofType === 'pitched') {
-        // W35 — pose = axe LIBRE en pente. « Auto » ou re-clic → AUTO ; sinon verrouille.
-        if (o === 'auto' || pitchedLocks.layout === o) delete pitchedLocks.layout;
-        else if (o === 'portrait' || o === 'landscape') pitchedLocks.layout = o;
-        liveResolvePitched();
-        return;
-      }
-      if (o === 'auto' || (pinned.has('orient') && sel.orient === o)) {
-        pinned.delete('orient'); // « Auto » ou re-clic → pose AUTO
-      } else {
-        pinned.add('orient');
-        sel = { ...sel, orient: o };
-      }
-      renderSelection();
+      if (!changerSensSiPermis(ctx, b.dataset.orient as OrientMode, axisChangeAllowed, setStatus)) return; // PV28 ; W35 « Auto »/re-clic → AUTO ; lot 21 mémorisé sur le pan, refus dit à l'écran
+      renderActive();
     });
   });
   // W34 — Groupe AZIMUT (plein sud / aligné toit) = sous-axe de l'orientation.
@@ -3658,7 +3646,8 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
   }
   const confirmerPente = (avantDeg: number = pitchDeg) => { const a = activeArea(); if (a) { a.pitchSource = sourcePenteClic(pitchDeg); propagerPenteDecoupe(areas, idsDecoupe, a.id, avantDeg, pitchDeg, a.pitchSource as Record<string, unknown>); } }; // ACAL1735
   const remettrePente = () => { if (pitchRangeEl) pitchRangeEl.value = String(Math.round(pitchDeg)); };
-  const penteRefusee = (remettre: () => void) => { const i = areas.findIndex((a) => a.id === activeAreaId); return refuserGestePente(areas[i], i, (m) => setStatus(m), remettre); }; // ACAL574 — pan verrouillé : refus nommé, rien d'écrit
+  const panActifRang = () => { const i = areas.findIndex((a) => a.id === activeAreaId); return { pan: areas[i], index: i }; };
+  const penteRefusee = (remettre: () => void) => { const { pan, index } = panActifRang(); return refuserGestePente(pan, index, (m) => setStatus(m), remettre); }; // ACAL574 — pan verrouillé : refus nommé, rien d'écrit
   document.querySelectorAll<HTMLButtonElement>('[data-pitch]').forEach((b) => {
     b.addEventListener('click', () => {
       if (penteRefusee(remettrePente)) return; const avant = pitchDeg;
@@ -3727,11 +3716,8 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     tiltRangeEl.min = String(TILT_SWEEP_MIN);
     tiltRangeEl.max = '35';
     tiltRangeEl.step = '1';
-    const memoTilt = memoireCurseur(tiltRangeEl);
-    const onTilt = () => {
-      if (penteRefusee(memoTilt.remettre)) return; // D-ACAL-196 — pan verrouillé : même refus que les autres gestes de pente
-      const v = memoTilt.lire();
-      if (v === null) return;
+    // D-ACAL-196 — `gesteCurseurPente` (panVerrouille.ts) : pan verrouillé ⇒ même refus que les autres gestes de pente, rien d'écrit.
+    const onTilt = gesteCurseurPente(tiltRangeEl, panActifRang, (m) => setStatus(m), (v) => {
       // W34 — le curseur VERROUILLE l'inclinaison ; les autres axes se re-résolvent
       // autour (via liveResolveFlat). PVGIS de l'inclinaison hors grille est affiné
       // en arrière-plan (ensurePvgisForLockedTilt).
@@ -3739,7 +3725,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
       sel = { ...sel, tilt: v };
       if (tiltValueEl) tiltValueEl.textContent = `${Math.round(v)}°`;
       renderSelection();
-    };
+    });
     tiltRangeEl.addEventListener('input', onTilt);
   }
   // W87 — heure du soleil : déplace ctx.sunHour (6–18 h, midi = 12) et re-rend la scène

@@ -569,6 +569,23 @@ describe('PV30 §câblage — AJOUTER et RETIRER des panneaux (acte explicite du
     expect(btn.textContent).toBe('＋ Ajouter un panneau');
   });
 
+  // Lot 21 — le retrait proposé par l'ombrage (removeCells) visait la lattice seule : en placement libre il rendait 0.
+  it('Lot 21 — removeCells en placement libre : retire les panneaux posés aux rangs visés, en UN pas d’historique', () => {
+    const avant = editor.freePanels();
+    expect(avant.length).toBeGreaterThan(2);
+    expect(editor.removeCells([0, 1])).toBe(2);
+    expect(editor.freePanels()).toEqual(avant.slice(2));
+    expect(editor.undo()).toBe(true); // un seul Ctrl+Z rend les deux
+    expect(editor.freePanels()).toEqual(avant);
+  });
+
+  it('Lot 21 — removeCells en placement libre : jamais le pan entier, rangs invalides ignorés, rien ne bouge sinon', () => {
+    const avant = editor.freePanels();
+    expect(editor.removeCells(avant.map((_, i) => i))).toBe(0);
+    expect(editor.removeCells([-1, 999])).toBe(0);
+    expect(editor.freePanels()).toEqual(avant);
+  });
+
   it('« Échap » désarme l’ajout au lieu de poser n’importe où', () => {
     document.getElementById('rp9-free-add')!.dispatchEvent(new Event('click'));
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));

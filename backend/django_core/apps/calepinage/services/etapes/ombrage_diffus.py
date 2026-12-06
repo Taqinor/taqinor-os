@@ -102,7 +102,8 @@ def _recomposer(avant, apres):
     apres['gi_w_m2'] = globale
     if not globale_avant:
         return
+    rapport = globale / globale_avant  # lot 21 : un quotient par heure, le même pour chaque colonne
     for colonne in etapes.ORDRE_COLONNES_ENERGIE:
         valeur = _nombre(avant.get(colonne))
         if valeur is not None:
-            apres[colonne] = valeur * (globale / globale_avant)
+            apres[colonne] = valeur * rapport

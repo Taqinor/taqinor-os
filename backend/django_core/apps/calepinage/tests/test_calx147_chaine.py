@@ -42,6 +42,26 @@ SERIE = {
 }
 
 
+def serie_chiffree():
+    """Lot 21 — 48 heures aux valeurs irrégulières, quelques lectures non
+    flottantes (entier, chaîne, ``None``) : le cas chiffré dont les sorties
+    ont été CAPTURÉES sur le code d'avant les optimisations de vitesse."""
+    points = []
+    for rang in range(48):
+        gb, gd, gr = 400.0 + 13.37 * rang, 90.0 + 1.91 * rang, 7.0 + 0.33 * rang
+        points.append({'annee': 2020, 'mois': rang % 12 + 1,
+                       'jour': 1 + rang // 12, 'heure': rang % 24,
+                       'gb_i_w_m2': gb, 'gd_i_w_m2': gd, 'gr_i_w_m2': gr,
+                       'gi_w_m2': gb + gd + gr, 'p_w': (gb + gd + gr) * 3.917})
+    points[5]['gb_i_w_m2'] = 512
+    points[7]['gr_i_w_m2'] = '9.5'
+    points[11]['gr_i_w_m2'] = None
+    points[13]['p_w'] = 2047
+    points[17]['mois'] = '6'
+    points[19]['p_w'] = None
+    return {'pas_minutes': 60, 'colonne_energie': 'p_w', 'points': points}
+
+
 def module_posticheur(fonction):
     """Un module d'étape minimal : un objet qui porte ``appliquer``."""
     return types.SimpleNamespace(appliquer=fonction)
@@ -77,6 +97,26 @@ class SerieTest(unittest.TestCase):
         self.assertEqual(etapes.energie_kwh(reduite), 5.0)
         self.assertEqual(etapes.energie_kwh(SERIE), 10.0,
                          'la série d’entrée a été modifiée sur place.')
+
+    def test_lot21_energie_identique_a_avant_l_optimisation(self):
+        # Valeur capturée sur le code d'origine (lot 21) : égalité EXACTE.
+        self.assertEqual(etapes.energie_kwh(serie_chiffree()),
+                         158.61168351999999)
+
+    def test_lot21_omise_rendant_la_meme_serie_est_lue_une_fois(self):
+        from apps.calepinage.services.chaine_pertes import (
+            _refuser_si_modifiee)
+        with mock.patch.object(etapes, 'energie_kwh',
+                               wraps=etapes.energie_kwh) as lue:
+            _refuser_si_modifiee('iam', SERIE, SERIE)
+        self.assertEqual(lue.call_count, 1)
+        # Le garde-fou reste entier : une énergie illisible (nan) est refusée.
+        nan = {'pas_minutes': 60, 'points': [{'p_w': float('nan')}]}
+        with self.assertRaises(ChaineInvalide):
+            _refuser_si_modifiee('iam', nan, nan)
+        with self.assertRaises(ChaineInvalide):
+            _refuser_si_modifiee('iam', SERIE,
+                                 etapes.mettre_a_l_echelle(SERIE, 0.9))
 
 
 class ChaineVideTest(unittest.TestCase):

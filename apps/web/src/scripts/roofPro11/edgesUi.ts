@@ -50,6 +50,7 @@ import {
   EDGE_TYPE_LABELS,
   deduceEdgeDetails,
   isEdgeType,
+  panSousTable,
   type EdgeDeductionZone,
   type EdgeType,
   type SerializedEdge,
@@ -237,8 +238,11 @@ export function createEdgesUi(ctx: Ctx, deps: EdgesUiDeps = {}): EdgesUi {
         : {}),
     };
     // ACAL562 — un retrait POSÉ par la société suit le TYPE : il est retiré, puis celui du
-    // nouveau type (s'il est à la table) est posé ; un retrait saisi n'est jamais touché.
-    if (entree.retraitOrigine === 'societe') {
+    // nouveau type (s'il est à la table) est posé ; un retrait saisi n'est jamais touché. Une
+    // arête SANS aucun retrait (déduite « inconnue », retypée à la main) reçoit aussi celui du
+    // nouveau type, mais SEULEMENT sur un pan « sous table » (lot 21, D1) : un pan qui n'en porte
+    // aucun n'en reçoit pas, comme à l'enregistrement (`fusionnerAretesSaisies`).
+    if (entree.retraitOrigine === 'societe' || (entree.retraitM === undefined && panSousTable(active.edges, active.fermeSousTable))) {
       delete entree.retraitM;
       delete entree.retraitOrigine;
       const valeur = lireTableRetraits(ctx.opts?.reglagesAtelier?.degagements)[type];

@@ -633,8 +633,11 @@ def _enregistrer_dernier(calepinage, request, reponse):
     try:
         verifier_ecriture_autorisee(calepinage, champ='pompage')
     except VerrouilleRefuse as refus:
-        messages = [str(m) for liste in refus.detail.values() for m in liste]
-        return False, ' '.join(messages)
+        # Le refus du Directeur porte aussi ``detail`` (une PHRASE, pas une
+        # liste) et des marques (``passe_outre``…) : seul le message du champ
+        # ``pompage`` est le motif.
+        messages = refus.detail.get('pompage') or [refus.detail.get('detail', '')]
+        return False, ' '.join(str(m) for m in messages)
     import json
 
     from rest_framework.utils.encoders import JSONEncoder

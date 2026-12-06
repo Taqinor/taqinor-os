@@ -1,6 +1,6 @@
 import PretAEnvoyer from '../commun/PretAEnvoyer'
 import usePeutGenererDevis from '../usePeutGenererDevis'
-import PanneauDocuments from './PanneauDocuments'
+import { PanneauDocuments } from './PanneauDocuments'
 
 /* ACAL867 / ACAL1193 — l'étape Documents GUIDÉE, écran de FIN de parcours (maquette `Documents.dc.html`),
    sur TOUTE la largeur du centre : à gauche « Prêt à envoyer ? » rangé par étape, avec « Générer le devis »
@@ -10,6 +10,7 @@ import PanneauDocuments from './PanneauDocuments'
    le panneau d'origine reste la vue Expert, sous la colonne de droite.
    `enregistreLe` (ISO) : l'heure de la version enregistrée, quand l'atelier la relaie — sinon la ligne
    « Faits à partir de la version enregistrée à … » n'est pas écrite. */
+/* Niveau EXPERT : `DocumentsExpert`, export par défaut de `PanneauDocuments.jsx` (plus de réexport ici). */
 export default function EtapeDocuments({ actionDevis = null, enregistreLe = null, ...propsDuRail }) {
   const peutDevis = usePeutGenererDevis() // D-ACAL-106 — pas de pied « Générer le devis » sans le droit de la route
   return (

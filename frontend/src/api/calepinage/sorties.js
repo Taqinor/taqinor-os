@@ -144,7 +144,10 @@ export const sorties = {
     // (`services/variantes.py::dupliquer`), forme de réponse figée par
     // `contract_samples/calepinage_dupliquer.json`. `{avec_variantes}` est
     // EXPLICITE : absent, le serveur garde le comportement d'aujourd'hui.
-    dupliquer: (id, corps) => api.post(`${pivot(id)}dupliquer/`, corps),
+    // Lot 21 — `options.suppressErrorToast` : la fiche dit elle-même le refus (409 « ce lead a déjà un calepinage
+    // ouvert », sous le champ) ; le toast global ne doit pas le doubler ni le remplacer par un texte générique.
+    dupliquer: (id, corps, options) => api.post(`${pivot(id)}dupliquer/`, corps,
+      options?.suppressErrorToast ? { suppressErrorToast: true } : undefined),
 
     // CALX47 — LA PORTE CRM du module : le calepinage OUVERT de ce lead, le
     // MÊME à chaque appel (le serveur est idempotent — un lead qui en a déjà

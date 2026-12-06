@@ -155,6 +155,31 @@ class ApplicationTest(unittest.TestCase):
         self.assertIn('PVsyst', self.etape['reference'])
         self.assertIn('Aurora', self.etape['reference'])
 
+    def test_lot21_sortie_identique_a_avant_l_optimisation(self):
+        # Valeurs capturées sur le code d'origine (lot 21) : égalité EXACTE,
+        # y compris un mois écrit en texte (point 17) et un gr absent (11).
+        from apps.calepinage.tests.test_calx147_chaine import serie_chiffree
+        valeurs = [1.5, 2.25, 3.0, 2.0, 1.75, 0.5, 0.0, 4.125, 2.5, 1.0,
+                   3.3, 2.7]
+        rendue, etape = salissure.appliquer(
+            serie_chiffree(), contexte_de(valeurs, source='note interne'))
+        self.assertEqual(etape['motif_omission'], '')
+        attendus = {
+            5: (509.44, 8.60675, 572.1747499999999, 2241.2084957499997),
+            7: (473.22941249999997, 9.108125, 581.2613625,
+                2276.8007569124998),
+            11: (532.2991099999999, None, 650.65483, 2548.6149691099995),
+            13: (560.899275, 11.035974999999999, 684.181575, 2000.9425),
+            17: (624.15355, 12.546949999999999, 758.55815, 2971.27227355),
+            19: (627.0512625, 12.7226125, 760.8544125, None),
+            47: (1000.6234699999999, 21.90223, 1197.4419099999998,
+                 4690.379961469999)}
+        for rang, attendu in attendus.items():
+            point = rendue['points'][rang]
+            self.assertEqual((point['gb_i_w_m2'], point['gr_i_w_m2'],
+                              point['gi_w_m2'], point['p_w']), attendu)
+        self.assertEqual(etapes.energie_kwh(rendue), 155.40091400385248)
+
 
 class MachineriePartageeTest(unittest.TestCase):
     """`valeurs_mensuelles` est la machinerie que `neige` réemploiera."""
