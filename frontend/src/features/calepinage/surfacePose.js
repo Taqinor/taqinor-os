@@ -292,10 +292,15 @@ export function totalPose(layout) {
   if (!layout || typeof layout !== 'object') return null
   const toit = { panneaux: 0, kwc: 0 }
   for (const zone of Array.isArray(layout.zones) ? layout.zones : []) {
-    const count = Number(zone?.geometry?.count)
+    // ACAL1749 (D5) — le compte d'un pan comme le serveur (`ventes/domain/geometrie.py::pans_du_document`, la liste des
+    // calepinages) : les modules POSÉS (`geometry.panels`) d'abord, `geometry.count` à défaut. Le kWc du document décrit
+    // `count` : il n'est dit que si `count` est ce compte posé (jamais celui d'un autre nombre de modules).
+    const posees = Array.isArray(zone?.geometry?.panels) ? zone.geometry.panels.length : null
+    const declare = Number(zone?.geometry?.count)
+    const count = posees ?? declare
     if (!estPanTrace(zone) || !(count > 0)) continue
     toit.panneaux += count
-    const kwc = Number(zone.geometry.kwc)
+    const kwc = posees == null || posees === declare ? Number(zone.geometry.kwc) : NaN
     toit.kwc = toit.kwc === null || !Number.isFinite(kwc) ? null : toit.kwc + kwc
   }
   const surfaces = (Array.isArray(layout.poseSurfaces) ? layout.poseSurfaces : [])

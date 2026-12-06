@@ -171,6 +171,21 @@ test('totalPose — une surface sans puissance de module : le compte reste, le k
   assert.equal(t.kwc, null)
 })
 
+/* ACAL1749 (D5) — l'en-tête compte un pan comme le serveur (`ventes/domain/geometrie.py::pans_du_document`, la liste
+   des calepinages) : les modules POSÉS (`geometry.panels`) d'abord, `geometry.count` seulement à défaut. Un document copié
+   dont le `count` (12) ne décrit pas ses modules posés (2) disait 164 en tête et 148 dans la liste ; son kWc, celui du
+   `count`, n'est pas affirmé pour les modules posés. Test-du-test : relire `count` d'abord ⇒ 12 revient, rouge. */
+test('totalPose — un pan compte ses modules posés (geometry.panels), comme la liste ; le kWc d’un autre compte n’est pas dit', () => {
+  const pose = (n) => Array.from({ length: n }, (_, i) => ({ cx: i, cy: 0 }))
+  const copie = { id: 'z1', vertices: [[0, 0], [1, 0], [1, 1]], geometry: { count: 12, kwc: 8.64, panels: pose(2) } }
+  const t = totalPose({ zones: [copie], poseSurfaces: [] })
+  assert.equal(t.panneaux, 2)
+  assert.equal(t.kwc, null)
+  // Un document de l'atelier (count = modules posés) garde son compte ET son kWc.
+  const sain = { id: 'z2', vertices: [[0, 0], [1, 0], [1, 1]], geometry: { count: 12, kwc: 8.64, panels: pose(12) } }
+  assert.deepEqual(totalPose({ zones: [sain], poseSurfaces: [] }).toit, { panneaux: 12, kwc: 8.64 })
+})
+
 test('totalPose — aucun document : null', () => {
   assert.equal(totalPose(null), null)
 })
