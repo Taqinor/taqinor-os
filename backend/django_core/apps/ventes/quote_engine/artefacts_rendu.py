@@ -407,9 +407,9 @@ def ajouter_artefacts_rendu(data, devis, opts, pdf_options, layout_stale,
     if _veut_annexe and _design is not None:
         data["include_annexe_technique"] = True
         data["electrical_design"] = _design
-        # SCHEL-B4 (lot 6) — NOUVEAUX RENDUS seulement : l'annexe d'un devis
-        # ouvert dessine le schéma électrique ; un devis envoyé avant la coupure
-        # garde la planche qu'il a reçue (``regles_calcul.schema_electrique_ouvert``).
+        # SCHEL-B4 (lot 6) — l'annexe dessine le schéma électrique ; D-ACAL-194 :
+        # seul un devis envoyé avant la coupure ET signé électroniquement avant le
+        # retrait garde la planche qu'il a signée (``regles_calcul.schema_electrique_ouvert``).
         from apps.ventes.domain.regles_calcul import drapeaux_schema_electrique
         _drapeaux_schema = drapeaux_schema_electrique(devis)
         data.update(_drapeaux_schema)

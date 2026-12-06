@@ -490,7 +490,8 @@ _NOM_ORGANE = (("fusibles", "fusibles"), ("parafoudre_dc", "parafoudre"),
                (CLEF_ATS, "ats"))
 #: Fondateur 02/12/2026 — titres SERVIS du bloc réseau traduits sur le dessin
 #: (fr, en, ar). Un titre absent de la table (« Compteur ONEE » des devis
-#: envoyés avant) s'imprime tel quel, comme avant.
+#: envoyés avant le 02/12/2026 et signés électroniquement avant le retrait des
+#: coupures, D-ACAL-194) s'imprime tel quel, comme avant.
 _TITRES_RESEAU = (
     ("Compteur SRM", "Compteur SRM", "SRM meter", "عداد SRM"),
 )
