@@ -366,8 +366,10 @@ class CablageEffectifTest(SimpleTestCase):
                                       return_value=(vide, {}, {}, None)):
                 with self.assertRaises(SldRefuse) as refus:
                     exporter(object())
-                self.assertIn(MOTIF_SCHEMA_SANS_PANNEAU, str(refus.exception))
-                self.assertIn('étape Panneaux', str(refus.exception))
+                # Lot 22 (reprise) — rien n'est deviné : le refus est la
+                # phrase de l'écran, seule, sans « caractéristique devinée ».
+                self.assertEqual(str(refus.exception), MOTIF_SCHEMA_SANS_PANNEAU)
+                self.assertNotIn('devinée', str(refus.exception))
                 self.assertEqual(refus.exception.champ, 'schema')
 
     def test_manuel_valide_sur_automatique_bloque_le_dxf_et_le_pdf_sortent(self):
@@ -384,6 +386,8 @@ class CablageEffectifTest(SimpleTestCase):
                 self.assertEqual(refus.champ, 'Isc')
                 self.assertIn('66,9 A', str(refus))
                 self.assertIn('Aucun fichier', str(refus))
+                # Lot 22 (reprise) — un bloquant ne devine rien.
+                self.assertNotIn('devinée', str(refus))
 
 
 class PorteHttpDxfTest(SimpleTestCase):

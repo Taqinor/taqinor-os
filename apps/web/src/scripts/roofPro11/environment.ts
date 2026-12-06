@@ -85,6 +85,11 @@ export function deplacerEnvironment(o: EnvironmentObject, centre: LngLat): Envir
   if (o.footprint && o.footprint.length > 0) {
     out.footprint = o.footprint.map(([fLng, fLat]) => [fLng + dLng, fLat + dLat] as LngLat);
   }
+  // Lot 22 (restes-c) — la TRACE d'une haie (ligne) suit le même déplacement : sans cela la ligne dessinée et son
+  // ombre (une entrée par segment) restaient à l'ancien endroit quand le marqueur bougeait.
+  if (o.trace && o.trace.length > 0) {
+    out.trace = o.trace.map(([tLng, tLat]) => [tLng + dLng, tLat + dLat] as LngLat);
+  }
   return out;
 }
 

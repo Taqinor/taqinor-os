@@ -314,3 +314,79 @@ describe('ACAL449 — la couche d’ombrage de la course du soleil', () => {
       .toHaveTextContent('table d’ombrage absente : rouvrez et enregistrez l’atelier')
   })
 })
+
+/* ── Lot 22 (restes-b 5) — aucun nom d'obstruction ne tombe sur une autre étiquette ni hors du cadre ── */
+
+describe('Lot 22 restes-b 5 — les étiquettes du diagramme ne se chevauchent pas', () => {
+  const OBSTRUCTIONS = [
+    { label: 'Cheminée', azimuthDeg: 180, elevationDeg: 12 },
+    { label: 'Cheminée Est', azimuthDeg: 183, elevationDeg: 13 }, // presque sur la précédente
+    { label: 'Antenne parabolique', azimuthDeg: 181, elevationDeg: 11 },
+    { label: 'Acrotère', azimuthDeg: 4, elevationDeg: 1 }, // sur la graduation 0° et la lettre N
+    { label: 'Bâtiment voisin', azimuthDeg: 90, elevationDeg: 90 }, // en haut du cadre, sur la graduation 90°
+    { label: 'Arbre', azimuthDeg: 360, elevationDeg: 40 }, // au bord droit
+    { label: 'Mât de télécommunication', azimuthDeg: 270, elevationDeg: 0 }, // sur la lettre O
+    { label: 'Pylône', azimuthDeg: 0, elevationDeg: 90 },
+    { label: 'Pylône bis', azimuthDeg: 0, elevationDeg: 90 }, // exactement au même endroit
+  ]
+  const TAILLES = [['1440×900', 1408], ['390×844', 358]]
+
+  const boitesPlacees = (places, obstructions) => places
+    .map((p, i) => (p ? { nom: obstructions[i].label, boite: p.boite } : null))
+    .filter(Boolean)
+
+  it.each(TAILLES)('à %s : aucune paire d’étiquettes ne se chevauche et toutes restent dans le cadre', async (_t, rendue) => {
+    const H = await import('../SunDiagram.helpers')
+    const repere = H.repereRendu(rendue)
+    const places = H.placerNomsObstructions(OBSTRUCTIONS, repere)
+    const fixes = H.etiquettesFixes(repere).map((e) => ({ nom: e.texte, boite: e.boite }))
+    const toutes = [...fixes, ...boitesPlacees(places, OBSTRUCTIONS)]
+    for (let i = 0; i < toutes.length; i += 1) {
+      for (let j = i + 1; j < toutes.length; j += 1) {
+        expect(H.seChevauchent(toutes[i].boite, toutes[j].boite), `${toutes[i].nom} / ${toutes[j].nom}`).toBe(false)
+      }
+    }
+    for (const { nom, boite } of boitesPlacees(places, OBSTRUCTIONS)) {
+      expect(boite.x0, nom).toBeGreaterThanOrEqual(0)
+      expect(boite.y0, nom).toBeGreaterThanOrEqual(0)
+      expect(boite.x1, nom).toBeLessThanOrEqual(repere.largeur)
+      expect(boite.y1, nom).toBeLessThanOrEqual(repere.hauteur)
+    }
+  })
+
+  it('l’obstruction la plus haute garde son nom, une étiquette isolée ne bouge pas', async () => {
+    const H = await import('../SunDiagram.helpers')
+    const repere = H.repereRendu(1408)
+    const places = H.placerNomsObstructions(OBSTRUCTIONS, repere)
+    // la plus haute (90°) est servie la première : son nom est affiché
+    expect(places[OBSTRUCTIONS.findIndex((o) => o.label === 'Pylône')]).not.toBeNull()
+    // une obstruction seule : au-dessus du marqueur, centrée, exactement comme avant
+    const seule = [{ label: 'Cheminée', azimuthDeg: 135, elevationDeg: 30 }]
+    const [p] = H.placerNomsObstructions(seule, repere)
+    expect(p).toMatchObject({ x: repere.xDe(135), y: repere.yDe(30) - 7, ancre: 'middle' })
+  })
+
+  it('une obstruction sans place libre garde son marqueur et son nom en infobulle, sans texte superposé', async () => {
+    const H = await import('../SunDiagram.helpers')
+    const repere = H.repereRendu(358)
+    const entassees = Array.from({ length: 12 }, (_, i) => ({ label: `Obstacle numéro ${i + 1}`, azimuthDeg: 180, elevationDeg: 20 }))
+    const places = H.placerNomsObstructions(entassees, repere)
+    expect(places.filter((p) => p === null).length).toBeGreaterThan(0)
+  })
+
+  it('à l’écran (repère d’origine) : les textes réellement dessinés ne se chevauchent pas, chaque nom reste en infobulle', async () => {
+    const H = await import('../SunDiagram.helpers')
+    const { default: SunDiagram } = await import('../SunDiagram')
+    const { container } = render(<SunDiagram latitudeDeg={33.5} obstructions={OBSTRUCTIONS} />)
+    const groupes = container.querySelectorAll('[data-testid="cal-sundiagram-obstruction"]')
+    expect(groupes).toHaveLength(OBSTRUCTIONS.length)
+    groupes.forEach((g, i) => expect(g.querySelector('title')?.textContent).toBe(OBSTRUCTIONS[i].label))
+    const boites = [...container.querySelectorAll('svg > text, svg > g > text')].map((t) => (
+      H.boiteDeTexte(Number(t.getAttribute('x')), Number(t.getAttribute('y')), t.textContent, t.getAttribute('text-anchor') || 'start')
+    ))
+    expect(boites.length).toBeGreaterThan(9) // 5 lettres + 4 graduations + au moins un nom
+    for (let i = 0; i < boites.length; i += 1) {
+      for (let j = i + 1; j < boites.length; j += 1) expect(H.seChevauchent(boites[i], boites[j])).toBe(false)
+    }
+  })
+})

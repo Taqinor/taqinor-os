@@ -909,6 +909,7 @@ describe('CALX108 — le mode « caler le fond » dans l’atelier', () => {
     expect(draw.validerCalageFond().ok).toBe(true);
     const annonce = String(setStatus.mock.calls[setStatus.mock.calls.length - 1][0]);
     expect(annonce).toContain('distance saisie : 2,5 m');
+    expect(annonce).toContain('2,5 m — mesurée au télémètre'); // lot 22 — une espace après le tiret, jamais « —mesurée »
     expect(annonce).not.toContain('2.5');
   });
 

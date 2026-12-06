@@ -65,6 +65,12 @@ MENTION_NON_VERIFIABLE = 'non vérifiable'
 MOTIF_SCHEMA_INDISPONIBLE = (
     "Aucun schéma unifilaire n'est disponible pour ce calepinage.")
 
+#: Lot 22 (reprise 5ba094734) — aucun panneau posé : le document le dit sans
+#: la consigne d'atelier du motif servi (« posez les panneaux à l'étape
+#: Panneaux… ») — un rapport ne parle pas des étapes de l'écran.
+MOTIF_SCHEMA_NON_ETABLI_SANS_PANNEAU = (
+    "Schéma unifilaire non établi : aucun panneau n'est posé.")
+
 
 def _table_chainage(chainage, langue):
     if not isinstance(chainage, dict) or not chainage:
@@ -230,7 +236,12 @@ def html_motif_schema(motif):
 
 def motif_du_schema(schema):
     """Le motif d'un schéma NON dessiné : l'ouverture, complétée des
-    ``bloquants``/``manquantes`` du service, tels quels (ACAL163)."""
+    ``bloquants``/``manquantes`` du service, tels quels (ACAL163) — sauf
+    « aucun panneau posé », dit sans consigne d'écran (lot 22)."""
+    from ..sld import MOTIF_SCHEMA_SANS_PANNEAU
+
+    if MOTIF_SCHEMA_SANS_PANNEAU in (schema.get('bloquants') or ()):
+        return MOTIF_SCHEMA_NON_ETABLI_SANS_PANNEAU
     raisons = [str(r) for r in (schema.get('bloquants') or ()) if r]
     raisons += [str(m) for m in (schema.get('manquantes') or ()) if m]
     if not raisons:

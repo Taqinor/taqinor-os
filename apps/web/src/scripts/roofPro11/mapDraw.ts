@@ -1355,7 +1355,7 @@ export function createMapDraw(ctx: Ctx, deps: MapDrawDeps): MapDraw {
     if (pose.ok) {
       setStatus(
         `Fond calé : ${verdict.calibration.echelleMParPx.toLocaleString('fr-FR', { maximumFractionDigits: 4 })} m par unité du plan ` +
-          `(distance saisie : ${verdict.calage.distanceReelleM.toLocaleString('fr-FR', { maximumFractionDigits: 3 })} m —${verdict.calage.source}).`,
+          `(distance saisie : ${verdict.calage.distanceReelleM.toLocaleString('fr-FR', { maximumFractionDigits: 3 })} m — ${verdict.calage.source}).`,
       );
     }
     return { ok: pose.ok, motif: pose.motif };

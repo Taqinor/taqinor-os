@@ -1,7 +1,10 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { sortedHorizonPoints, horizonHeightAtAzimuth } from '@rooflib/horizonEngine'
 import { sunDirection as sunPosition } from '@rooflib/roofPro2'
-import { COURBES_REPERE } from './SunDiagram.helpers'
+import {
+  COURBES_REPERE, GRADUATIONS, LETTRES_CARDINALES, AZIMUTS_CARDINAUX, MARGE_G, POLICE,
+  repereRendu, placerNomsObstructions, xGraduation, yGraduation, yLettreCardinale,
+} from './SunDiagram.helpers'
 import { CHART_TOKENS } from '../../ui/charts/chart-theme.js'
 
 /** ACAL449 — bornes d'une cellule : à mi-chemin de ses voisines, demi-pas au bord. */
@@ -54,22 +57,8 @@ function sunPathForDay(latDeg, dayOfYear, stepH = 0.25) {
    CAL96).
    ========================================================================== */
 
-const LARGEUR = 640
-const HAUTEUR = 260
-const MARGE_G = 40
-const MARGE_B = 24
-const MARGE_H = 14 // le libellé « 90° » (police 12, ligne de base à yDe(90) + 4) ne sort plus du cadre
-const POLICE = 12 // ACAL1444 — unités du viewBox = px rendus dès que la largeur est mesurée
-const GRADUATIONS = [0, 30, 60, 90]
-
-/** ACAL1444 — le repère à la taille RENDUE : un viewBox fixe de 640 réduit à ≈ 270 px
- *  rendait les libellés à 5-6 px et le diagramme à 109 px de haut. */
-function repere(largeur, hauteur) {
-  const hautUtile = hauteur - MARGE_B - 10 - MARGE_H // le bas (yDe(0)) ne bouge pas
-  const xDe = (azimuthDeg) => MARGE_G + (azimuthDeg / 360) * (largeur - MARGE_G - 10)
-  const yDe = (elevationDeg) => MARGE_H + hautUtile - (Math.max(0, Math.min(90, elevationDeg)) / 90) * hautUtile
-  return { largeur, hauteur, xDe, yDe }
-}
+/* Le repère (marges, police, `repere`) et la place des étiquettes vivent dans `SunDiagram.helpers.js` : l'écran
+   et le test des chevauchements lisent les mêmes positions. */
 
 /** Largeur rendue du SVG (px), `null` tant qu'elle n'est pas mesurable (jsdom, avant montage). */
 function useLargeurRendue(ref) {
@@ -103,8 +92,12 @@ function useLargeurRendue(ref) {
 export default function SunDiagram({ latitudeDeg, horizonPoints = [], obstructions = [], sunDay, sunHour, tableOmbrage, ariaLabel, testId }) {
   const svgRef = useRef(null)
   const rendue = useLargeurRendue(svgRef)
-  const { largeur, hauteur, xDe, yDe } = useMemo(() => (rendue
-    ? repere(rendue, Math.max(220, Math.round((rendue * HAUTEUR) / LARGEUR))) : repere(LARGEUR, HAUTEUR)), [rendue])
+  const { largeur, hauteur, xDe, yDe } = useMemo(() => repereRendu(rendue), [rendue])
+  // Lot 22 (restes-b 5) — la place du nom de chaque obstruction : jamais sur une autre étiquette ni hors du cadre.
+  const nomsObstructions = useMemo(
+    () => placerNomsObstructions(obstructions, { largeur, hauteur, xDe, yDe }),
+    [obstructions, largeur, hauteur, xDe, yDe],
+  )
   const sorted = sortedHorizonPoints(horizonPoints)
   const horizonPath = useMemo(() => {
     if (sorted.length < 2) return null
@@ -139,16 +132,16 @@ export default function SunDiagram({ latitudeDeg, horizonPoints = [], obstructio
       className="w-full"
       data-testid={testId ?? 'cal-sundiagram'}
     >
-      {[0, 90, 180, 270, 360].map((az, i) => (
-        <text key={az} x={xDe(az)} y={hauteur - 6} fontSize={POLICE} fill="#8f9bb8" textAnchor="middle">
-          {['N', 'E', 'S', 'O', 'N'][i]}
+      {AZIMUTS_CARDINAUX.map((az, i) => (
+        <text key={az} x={xDe(az)} y={yLettreCardinale(hauteur)} fontSize={POLICE} fill="#8f9bb8" textAnchor="middle">
+          {LETTRES_CARDINALES[i]}
         </text>
       ))}
       {/* ACAL1444 — axe vertical gradué en degrés de hauteur du soleil. */}
       {GRADUATIONS.map((g) => (
         <g key={g} data-testid="cal-sundiagram-graduation">
           {g > 0 && <line x1={MARGE_G} y1={yDe(g)} x2={largeur - 10} y2={yDe(g)} stroke="#3a4258" strokeWidth="0.5" strokeDasharray="3 3" />}
-          <text x={MARGE_G - 4} y={yDe(g) + 4} fontSize={POLICE} fill="#8f9bb8" textAnchor="end">{`${g}°`}</text>
+          <text x={xGraduation} y={yGraduation(yDe, g)} fontSize={POLICE} fill="#8f9bb8" textAnchor="end">{`${g}°`}</text>
         </g>
       ))}
       {/* ACAL449 — cellules teintées, sans interpolation : opacité = 1 − facteur, SOUS la course. */}
@@ -181,8 +174,10 @@ export default function SunDiagram({ latitudeDeg, horizonPoints = [], obstructio
       {obstructions.map((o, i) => (
         <g key={`${o.label ?? 'obs'}-${i}`} data-testid="cal-sundiagram-obstruction">
           <circle cx={xDe(o.azimuthDeg)} cy={yDe(o.elevationDeg)} r="4" fill="#d0654f" stroke="#070b1d" strokeWidth="1" />
-          {o.label && (
-            <text x={xDe(o.azimuthDeg)} y={yDe(o.elevationDeg) - 7} fontSize={POLICE} fill="#d0654f" textAnchor="middle">
+          {/* Le nom reste lisible à la souris même quand il n'a pas de place libre sur le cadre. */}
+          {o.label && <title>{o.label}</title>}
+          {o.label && nomsObstructions[i] && (
+            <text x={nomsObstructions[i].x} y={nomsObstructions[i].y} fontSize={POLICE} fill="#d0654f" textAnchor={nomsObstructions[i].ancre}>
               {o.label}
             </text>
           )}

@@ -152,6 +152,26 @@ class TableTest(unittest.TestCase):
         self.assertIn('Le spectral figure dans la cascade', ligne)
         self.assertNotIn('<td>0</td>', ligne)
 
+    def test_r69_la_reserve_de_couverture_est_imprimee_sur_la_ligne_de_l_etape(
+            self):
+        # Une étape comptée sur une partie des modules le dit sur l'écran
+        # (``entree.couverture.texte``) ; le rapport imprime la MÊME phrase,
+        # sur la ligne de l'étape, et rien sur les étapes comptées partout.
+        texte = ('Comptée sur 5 modules sur 49 seulement ; non comptée sur '
+                 '« Façade » (44 modules). Motif & <détail>.')
+        cascade = cascade_du_contrat()
+        etape = next(e for e in cascade['etapes'] if e['etape'] == 'bifacial')
+        etape['entree'] = dict(etape.get('entree') or {},
+                               couverture={'texte': texte})
+        html = html_de_section(contexte({'cascade': cascade}))
+        ligne = re.search(r'<tr[^>]*data-etape="bifacial">.*?</tr>',
+                          html).group(0)
+        self.assertIn(escape(texte), ligne)
+        self.assertEqual(html.count(escape(texte)), 1)
+        self.assertNotIn('Comptée sur',
+                         re.search(r'<tr[^>]*data-etape="indisponibilite">.*?'
+                                   r'</tr>', html).group(0))
+
     def test_un_gain_garde_son_signe_servi(self):
         ligne = re.search(r'<tr[^>]*data-etape="bifacial">.*?</tr>',
                           self.html).group(0)

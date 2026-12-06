@@ -25,6 +25,37 @@ test('getApiError: erreurs par champ → fieldErrors + message nomme le champ (A
   assert.equal(getApiError(autre).message, 'Date echeance : Date invalide')
 })
 
+// Raccordement (lot 22) : le serveur refuse un texte avec une phrase qui nomme déjà le champ
+// comme l'écran (« Le dispositif qui limite l’injection … ») ; le toast ne doit pas la
+// précéder d'une clé humanisée (« Dispositif limitation injection : … »).
+test('getApiError: un champ texte du raccordement est nommé comme l’écran, jamais par sa clé', () => {
+  const phrase = 'Le dispositif qui limite l’injection doit être un texte : nommez l\'appareil qui tient le plafond.'
+  const err = { response: { status: 400, data: { dispositif_limitation_injection: phrase } } }
+  const { message, fieldErrors } = getApiError(err)
+  assert.equal(message, phrase)
+  assert.deepEqual(fieldErrors, { dispositif_limitation_injection: phrase })
+  assert.ok(!/Dispositif limitation/.test(message))
+
+  // Un refus dont la phrase ne nomme pas le champ reçoit le libellé de l'écran.
+  const sans = { response: { status: 409, data: { source_limite: 'Une limite sans sa source ne peut pas être enregistrée.' } } }
+  assert.equal(getApiError(sans).message, 'La source de la limite : Une limite sans sa source ne peut pas être enregistrée.')
+  const defaut = { response: { status: 400, data: { dispositif_limitation_injection: ['Ce champ est requis.'] } } }
+  assert.equal(getApiError(defaut).message, 'Le dispositif qui limite l’injection : Ce champ est requis.')
+
+  // Les cinq champs texte ont leur libellé d'écran.
+  const attendus = {
+    source_limite: 'La source de la limite',
+    source_cos_phi: 'La source du cos φ',
+    plafond_injection_justification: 'La justification du plafond',
+    plafond_soutirage_justification: 'La justification du soutirage',
+    dispositif_limitation_injection: 'Le dispositif qui limite l’injection',
+  }
+  for (const [cle, libelle] of Object.entries(attendus)) {
+    const m = getApiError({ response: { status: 400, data: { [cle]: ['Valeur refusée.'] } } }).message
+    assert.equal(m, `${libelle} : Valeur refusée.`, cle)
+  }
+})
+
 test('getApiError: 429 throttle', () => {
   const err = { response: { status: 429, data: { detail: 'Throttled' } } }
   assert.match(getApiError(err).message, /Trop de requêtes/)

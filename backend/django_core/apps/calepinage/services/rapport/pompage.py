@@ -117,12 +117,12 @@ _RESERVES = (
     ('profil PVGIS indisponible et heures de pompage', None,
      'PVGIS profile unavailable and pumping hours (company setting) not '
      'provided.'),
-    ('aucun variateur du catalogue', None,
-     'No catalogue drive reaches the power of the selected pump: no undersized '
-     'drive is proposed in its place.'),
-    ('pompes compatibles existent dans l’autre tension', None,
-     'Compatible pumps exist at the other supply voltage: check the '
-     'single/three-phase choice.'),
+    # Lot 22 (restes-b 4) — notes INTERNES du catalogue, même mécanisme que la
+    # note « pas de prix renseigné » : elles parlent du catalogue de la
+    # société (variateurs et pompes de l'autre tension), pas de l'installation
+    # du client. Elles restent à l'écran de l'équipe, jamais dans le PDF.
+    ('aucun variateur du catalogue', '', ''),
+    ('pompes compatibles existent dans l’autre tension', '', ''),
     ('aucune pompe à courbe',
      "Aucune pompe n'est retenue pour ce débit à cette hauteur "
      "manométrique : aucun volume d'eau n'est publié.",

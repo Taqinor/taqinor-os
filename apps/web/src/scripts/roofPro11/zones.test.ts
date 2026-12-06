@@ -1340,6 +1340,38 @@ describe("ACAL1527 — la boîte « Appliquer ces réglages à… » nomme « Zo
       expect(texte).not.toContain('area-copie');
     } finally { g.document = avant; }
   });
+
+  it('lot 22 — avec 24 pans, la liste défile dans la boîte (bornée) et la boîte est ramenée sous les yeux', () => {
+    const fen = new JSDOM('<!doctype html><body><ul id="l"></ul><div id="w"></div></body>').window;
+    const g = globalThis as unknown as { document?: Document };
+    const avant = g.document;
+    g.document = fen.document;
+    const ramenee = vi.fn();
+    (fen.Element.prototype as unknown as { scrollIntoView: unknown }).scrollIntoView = ramenee;
+    try {
+      const areas = Array.from({ length: 24 }, (_, i) => panDeTest(`area-${i + 1}`, { label: '' }));
+      const dom = { areasListEl: fen.document.getElementById('l'), areasWindowEl: fen.document.getElementById('w') };
+      const ctx = { ...ctxDeBase(areas, 'area-1'), activeArea: () => areas[0], closed: true, dom } as unknown as Ctx;
+      createZones(ctx, { redrawTrace: vi.fn(), redrawObstacles: vi.fn(), recalc: vi.fn(), setStatus: vi.fn(), selectArea: vi.fn() });
+      const bouton = fen.document.createElement('button');
+      bouton.dataset.areaReport = 'area-1';
+      dom.areasListEl!.appendChild(bouton);
+      bouton.dispatchEvent(new fen.MouseEvent('click', { bubbles: true }));
+      const boite = fen.document.getElementById('rp9-pan-report')!;
+      const cases = boite.querySelectorAll('input[type="checkbox"]');
+      expect(cases).toHaveLength(23);
+      const liste = cases[0].closest<HTMLElement>('[data-report-liste]');
+      expect(liste, 'les cases sont dans un conteneur qui défile').not.toBeNull();
+      expect(liste!.style.overflowY).toBe('auto');
+      expect(liste!.style.maxHeight).not.toBe('');
+      expect(liste!.contains(boite.querySelector('[data-report="ok"]'))).toBe(false); // « Appliquer » reste hors de la liste
+      expect(ramenee).toHaveBeenCalledWith({ block: 'nearest' });
+      expect(ramenee.mock.contexts[0]).toBe(boite);
+    } finally {
+      g.document = avant;
+      delete (fen.Element.prototype as unknown as { scrollIntoView?: unknown }).scrollIntoView;
+    }
+  });
 });
 
 // ACAL574 — un pan « existant » est intouchable : pivoter, redimensionner, changer de module.

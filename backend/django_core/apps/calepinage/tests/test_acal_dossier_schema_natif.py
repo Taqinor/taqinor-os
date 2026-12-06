@@ -110,14 +110,24 @@ class SchemaIndisponible(BaseConceptionReelle):
         self.assertIsNone(reponse.data['svg'])
         self.assertEqual(reponse.data['manquantes'], [])
         self.assertEqual(reponse.data['bloquants'], [MOTIF_SCHEMA_SANS_PANNEAU])
+        # Lot 22 (reprise) — la phrase de l'écran, mot pour mot (l'écran la
+        # titre « Schéma pas encore disponible », jamais « non conforme »).
+        self.assertEqual(
+            MOTIF_SCHEMA_SANS_PANNEAU,
+            "Aucun panneau n'est posé : posez les panneaux à l'étape "
+            "Panneaux, le schéma se dessinera ensuite.")
         self.assertIsNone(document_electrique_du_calepinage(sans_pose))
         for suffixe in ('schema-unifilaire.dxf/', 'schema-unifilaire.pdf/'):
             refus = self.api.get(url.replace('schema-unifilaire/', suffixe))
             self.assertEqual(refus.status_code, 409, suffixe)
-            self.assertIn(MOTIF_SCHEMA_SANS_PANNEAU, refus.data['schema'])
+            # Lot 22 (reprise) — la phrase seule, sans « caractéristique devinée ».
+            self.assertEqual(refus.data['schema'], MOTIF_SCHEMA_SANS_PANNEAU)
         octets, motif = bloc_schema_unifilaire(sans_pose)
         self.assertIsNone(octets)
-        self.assertIn(MOTIF_SCHEMA_SANS_PANNEAU, motif)
+        # Lot 22 (reprise) — un document ne parle pas des étapes de l'écran.
+        self.assertEqual(
+            motif, "Schéma unifilaire non établi : aucun panneau n'est posé.")
+        self.assertNotIn('étape', motif)
 
 
 @tag('pdf')

@@ -164,6 +164,17 @@ def _ligne_etape(contexte, etape, langue, rang=''):
     if omise:
         poste += '<span class="detail">%s</span>' % escape(
             motif_lisible(etape['motif_omission']))
+    else:
+        # R69 — une étape comptée sur une partie des modules dit sa réserve
+        # sur sa ligne : la MÊME phrase que l'écran (``couverture.texte``,
+        # écrite par la chaîne de pertes), imprimée telle que servie.
+        entree = etape.get('entree') if isinstance(etape.get('entree'),
+                                                   dict) else {}
+        couverture = entree.get('couverture')
+        reserve = str(couverture.get('texte') or '').strip() if isinstance(
+            couverture, dict) else ''
+        if reserve:
+            poste += '<span class="detail">%s</span>' % escape(reserve)
     if omise and etape.get('perte_pct') is None:
         part = escape(_libelle(contexte, 'poste_omis'))
     else:

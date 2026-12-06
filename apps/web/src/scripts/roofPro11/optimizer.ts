@@ -290,6 +290,12 @@ export function besoinVendu(panneaux: number | null | undefined): number {
 
 /** ACAL356 — borne d'UN facteur annuel de dérate (WJ19/CAL93) : hors ]0;1[ ⇒ 1 (aucun dérate inventé). */
 const borneDerate = (f: number | undefined): number => (typeof f === 'number' && f > 0 && f < 1 ? f : 1);
+/** Lot 22 (restes-c) — LA pose dessinée du pan actif en disposition personnalisée (« − » / « + », pose libre) ;
+ *  `undefined` hors disposition. Lue par le tableau des pans (`zones.ts::liveActiveResult`) ET la note du nombre
+ *  (`syncNeedControl`) : les deux disent le même nombre posé. */
+export function poseDessineeDuPanActif(c: Pick<Ctx, 'layoutMode' | 'freeMode' | 'freeState' | 'layoutState'>): number | undefined {
+  return c.layoutMode ? (c.freeMode ? c.freeState?.panels.length : c.layoutState?.occupied.size) : undefined;
+}
 /** ACAL356 — LE dérate annuel de la production vivante : ombrage tracé × horizon lointain (deux
  *  postes qui se MULTIPLIENT), appliqué par `renderConfig`, les gagnants vivants et le document. */
 export function facteurDerateAnnuel(c: Pick<Ctx, 'shadeAnnualFactor' | 'horizonAnnualFactor'>): number {
@@ -652,7 +658,8 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
           : 'Indiquez votre facture pour dimensionner le nombre de panneaux.';
       return;
     }
-    const placed = motif ? 0 : Math.min(ctx.neededPanels, capacite); // ACAL549 — un motif = un pan vide mesuré
+    // ACAL549 — un motif = un pan vide mesuré ; lot 22 — en disposition personnalisée, la pose DESSINÉE (le nombre du tableau des pans)
+    const placed = motif ? 0 : poseDessineeDuPanActif(ctx) ?? Math.min(ctx.neededPanels, capacite);
     if (placed < ctx.neededPanels && !motif && ecartes > 0) {
       const s = ecartes > 1 ? 's' : '';
       const seuil = `${fmt(ecartes)} emplacement${s} écarté${s} par le seuil d’accès solaire`; // ACAL1526
@@ -706,7 +713,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
     const target = ctx.rec && ctx.rec.targetAnnualKwh > 0 ? ctx.rec.targetAnnualKwh : billToAnnualKwh(factureCarte()); // ACAL777
     const savings = annualSavingsMad(annualKwh, target); // plafonné à la conso
     renderScene(o.pack, grille ?? o.grid, o.tiltDeg, o.family, placed, false); // CALX115 ; lot 13 — la grille retenue : plan, compte et état mémorisés = la pose dessinée
-    majNoteChassis(o.pack, o.grid); // ACAL585 — « n châssis de N × M posés » ou le motif
+    majNoteChassis(o.pack, o.grid, placed); // ACAL585 ; lot 22 — le nombre POSÉ, jamais la capacité du pan — « n châssis de N × M posés » ou le motif
     afficherSensDePose(lignesSensDePose(o.pack, accesSolaireDe, (g) => poseSousSeuil(g as PanelGrid, false)), { // ACAL552, ACAL1533
       affichee: o.grid === o.pack.portrait ? 'portrait' : o.grid === o.pack.landscape ? 'landscape' : undefined,
       choisir: (sens) => choisirSensDePose(sens, { family: o.family, tilt: o.tiltDeg, azimuth: ctx.sel.azimuth, margin: ctx.sel.margin }),
@@ -861,7 +868,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
     const { placed: placedCount, grille, ecartes } = poseSousSeuil(grid);
     const gapScale = w.placedCount > 0 ? placedCount / w.placedCount : placedCount > 0 ? 1 : 0;
     renderScene(pack, grille ?? grid, w.tiltDeg, w.family, placedCount, false); // lot 13 — la grille retenue (plan, compte, état = la pose dessinée)
-    majNoteChassis(pack, grid); // ACAL1523 — « n châssis de N × M posés » ou le motif, comme renderConfig
+    majNoteChassis(pack, grid, placedCount); // ACAL1523 ; lot 22 — le nombre POSÉ, jamais la capacité du pan — « n châssis de N × M posés » ou le motif, comme renderConfig
     afficherSensDePose(lignesSensDePose(pack, accesSolaireDe, (g) => poseSousSeuil(g as PanelGrid, false)), { // ACAL552, ACAL1533
       affichee: w.layout,
       choisir: (sens) => choisirSensDePose(sens, { family: w.family, tilt: w.tiltDeg, azimuth: w.orientation === 'aligned' ? 'aligned' : 'south', margin: w.margin }),

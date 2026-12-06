@@ -550,10 +550,10 @@ describe('ACAL1523 — renderLiveWinner : châssis et module du pan au re-pavage
   const catalogue = { calepinage: 1, modules: [{ module: m400, selectionnable: true, champs_manquants: [], motif: null }], champs_requis: [], motif_liste_vide: null };
   const CHASSIS = { rangs: 2, modulesParRang: 10, jeuEntreRangsM: 0.03, source: 'notice du châssis' };
   /** Résout le pan 28 × 12 m (sud verrouillé) ; rend le compte du solveur, le compte DESSINÉ et la note du châssis. */
-  const poser = (chassis: typeof CHASSIS | undefined) => {
+  const poser = (chassis: typeof CHASSIS | undefined, extra: Record<string, unknown> = {}) => {
     const g = globalThis as unknown as { document?: Document };
     const avant = g.document;
-    g.document = new JSDOM('<!doctype html><body><p id="rp9-chassis-note"></p></body>').window.document;
+    g.document = new JSDOM('<!doctype html><body><p id="rp9-chassis-note"></p><p id="rp9-need-note"></p></body>').window.document;
     try {
       const vertices = rectRing(28, 12);
       const [cLng, cLat] = [(vertices[0][0] + vertices[2][0]) / 2, (vertices[0][1] + vertices[2][1]) / 2];
@@ -562,16 +562,50 @@ describe('ACAL1523 — renderLiveWinner : châssis et module du pan au re-pavage
         closed: true, vertices, roofType: 'flat', areas: [pan], activeAreaId: 'z1', activeArea: () => pan, opts: { chiffrage: null, modulesDisponibles: catalogue }, dom: {},
         centroid: [cLng, cLat], centroidLat: cLat, pinned: new Set<string>(['family']), sel: { family: 'south', tilt: 'reco', orient: 'auto', azimuth: 'south', margin: 'keep' },
         v4YieldCache: new Map(), overhangM: 0, documentRelu: null, batiments: [], environment: [], shadeObstructions: [], obstacles: [],
-        neededAuto: false, neededPanels: 0, layoutPlan: null, useRecommended: true,
+        neededAuto: false, neededPanels: 0, layoutPlan: null, useRecommended: true, ...extra,
       } as unknown as Ctx;
       let dessinee = -1;
       const deps = { renderScene: (_p: unknown, grid: { count: number }) => { dessinee = grid.count; }, paintComparison: vi.fn(), highlightRow: vi.fn(),
         syncProductionWindow: vi.fn(), prefillLead: vi.fn(), syncChips: vi.fn(), renderMatrixOptimumCard: vi.fn(), monthlyBill: () => 0, obstructionRings: () => [], setStatus: vi.fn() };
       createOptimizer(ctx, deps as unknown as Parameters<typeof createOptimizer>[1]).liveResolveFlat();
       const solveur = (ctx.liveResult as unknown as { winner: { fitCount: number } }).winner.fitCount;
-      return { solveur, dessinee, note: document.getElementById('rp9-chassis-note')?.textContent ?? '' };
+      const t = (id: string) => document.getElementById(id)?.textContent ?? '';
+      return { solveur, dessinee, note: t('rp9-chassis-note'), noteNombre: t('rp9-need-note') };
     } finally { g.document = avant; }
   };
+  // Lot 22 (restes-c) — la note du châssis disait la CAPACITÉ du pan (`grid.chassis.nombre`) : les deux appels
+  // (`renderLiveWinner`, `renderConfig`) lui passent maintenant le nombre POSÉ.
+  it('lot 22 — besoin de 25 sur un pan qui en tient plus : la note dit les 25 posés, pas la capacité', () => {
+    const r = poser(CHASSIS, { neededPanels: 25 });
+    expect(r.dessinee).toBeGreaterThan(25);
+    expect(r.note).toBe('1 châssis de 2 × 10 posé et un châssis entamé (5 modules sur 20)');
+  });
+  it('lot 22 — renderConfig : la note du châssis lit le nombre posé (besoin 25), pas les 3 châssis qui tiennent', () => {
+    const g = globalThis as unknown as { document?: Document };
+    const avant = g.document;
+    const doc = new JSDOM('<!doctype html><body><p id="rp9-chassis-note"></p><dd id="rp9-reco-kwc"></dd><dd id="rp9-reco-prod"></dd><dl><dd id="rp9-reco-savings"></dd></dl><p id="rp9-reco-why"></p><p id="rp9-need-note"></p></body>').window.document;
+    g.document = doc;
+    try {
+      const GRILLE = { count: 60, kwc: 24, panels: [], rowWidthM: 2, footprintPerPanelM2: 2, slopeLenM: 1, chassis: { nombre: 3, rangs: 2, modulesParRang: 10 } };
+      const pan = { id: 'area-1', label: '', vertices: rectRing(30, 12), obstacles: [], roofType: 'flat', neededPanels: 25, neededAuto: false, result: null, renderPlan: null };
+      const ctx = { opts: {}, centroidLat: 33.5, rec: { targetAnnualKwh: 40000 }, neededPanels: 25, neededAuto: false, batiments: [], centroid: [-7, 33], environment: [], shadeObstructions: [],
+        obstacles: [], areas: [pan], activeAreaId: 'area-1', activeArea: () => pan, vertices: pan.vertices, roofType: 'flat', closed: true, pinned: new Set(), v4YieldCache: new Map(),
+        shadeAnnualFactor: 1, horizonAnnualFactor: 1, dom: {} } as unknown as Ctx;
+      const deps = { renderScene: vi.fn(), paintComparison: vi.fn(), highlightRow: vi.fn(), syncProductionWindow: vi.fn(), prefillLead: vi.fn(),
+        syncChips: vi.fn(), renderMatrixOptimumCard: vi.fn(), monthlyBill: () => 800, obstructionRings: vi.fn(() => []), setStatus: vi.fn() };
+      createOptimizer(ctx, deps as unknown as Parameters<typeof createOptimizer>[1]).renderConfig({ pack: { origin: [-7, 33], ringENU: [], azimuthDeg: 0, portrait: GRILLE, landscape: GRILLE } as never,
+        grid: GRILLE as never, family: 'south', tiltDeg: 10, azimuthDeg: 0, isReco: true, title: 't', why: 'w', rowId: null });
+      expect(doc.getElementById('rp9-chassis-note')?.textContent).toBe('1 châssis de 2 × 10 posé et un châssis entamé (5 modules sur 20)');
+    } finally { g.document = avant; }
+  });
+  // Lot 22 (restes-c) — en disposition personnalisée, le tableau des pans lit la pose DESSINÉE (`liveActiveResult`) mais la
+  // note du nombre (`syncNeedControl`) disait min(besoin, capacité) du solveur : « 27 posés » face à 20 dessinés.
+  it('lot 22 — disposition personnalisée, 20 panneaux dessinés pour un besoin de 27 : la note du nombre dit 20 posés, comme le tableau des pans', () => {
+    const occupied = new Set(Array.from({ length: 20 }, (_, i) => `r0c${i}`));
+    const r = poser(undefined, { neededPanels: 27, devisMode: true, cibleVendue: false, layoutMode: true, freeMode: false, layoutState: { occupied } });
+    expect(r.noteNombre).toContain('20 posés');
+    expect(r.noteNombre).not.toContain('27 posés');
+  });
   it('28 × 12 m, châssis 2 × 10 à 0,03 m, module 400 W : pose = compte du solveur, multiple de 20, note dite', () => {
     const r = poser(CHASSIS);
     expect(r.solveur % 20).toBe(0);
