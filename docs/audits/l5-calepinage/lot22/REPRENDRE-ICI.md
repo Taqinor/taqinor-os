@@ -268,3 +268,51 @@ du lot 22 : ouvrir une PR de documents depuis cette branche (fusionner `origin/m
   (valables 6 h). Ils se renouvellent UNIQUEMENT depuis `C:/dev/taqinor-os/.claude/worktrees/lot20-integration` (le bail porte ce chemin) :
   `python scripts/plan_claims.py renew app:calepinage file:docs/plans/PLAN_AUDIT_CALEPINAGE.md --owner Reda_Laptop/dev-lot22`.
   L'autre poste prend ses propres baux une fois ceux-ci relâchés ou périmés.
+
+## 14. ARRÊT SUR QUOTA (06/12, vers 15 h UTC) — reprendre ICI, sur l'autre poste ou l'autre compte
+
+**Où lire cette note** : branche `lot23/suite-preuves` (`git fetch origin lot23/suite-preuves && git show origin/lot23/suite-preuves:docs/audits/l5-calepinage/lot22/REPRENDRE-ICI.md`).
+Les sections 1 à 12 seront aussi sur `main` dès la fusion de la PR 1636. Lire dans l'ordre : §14, §13, puis §1 à §7 pour les règles.
+
+### État exact
+1. **Lot 22** : fusionné (PR 1635) et DÉPLOYÉ en production (14:30 UTC, sain). Rien à refaire.
+2. **PR 1636** (documents, `lot22/suite-preuves`) : verte au dernier relevé (9 verts, 17 sautés), fusion automatique demandée. Si elle n'est pas
+   fusionnée : `gh pr view 1636 --repo Taqinor/taqinor-os` ; ne rien pousser dessus.
+3. **PR 1637 = lot 23** (`dev-lot23`, tête `a799005bb`) : CI en cours au dernier relevé (13 verts, 21 en cours), fusion automatique demandée.
+   - Rouge → une lane courte par rouge, un seul push sur `dev-lot23`. Le test à surveiller : `test_chiffrage_egal_devis` (ACAL1010).
+   - Fusionnée → `cout_session.py`, puis `powershell -File scripts/deploy-prod.ps1` (vérifier AVANT par ssh en lecture seule qu'aucun déploiement
+     ne tourne), tour en lecture seule (racine 200, API 401, 12 conteneurs, `git log -1` dans `/opt/taqinor-os`), et dire à Reda le changement
+     visible par le client (vue client du calepinage = production de l'atelier ; « Estimation de la pose » avant un résultat complet).
+4. **Lot 24** (pas encore ouvert) : créer `dev-lot24` depuis `origin/dev-lot23`, y plier, APRÈS critique sans reprise, les branches ci-dessous.
+
+| Branche | Contenu | État au moment de l'arrêt |
+|---|---|---|
+| `lot23/etats-simulation` | O-2 `736f7c407`, O-1 `008abf4ae`, O-7 `2ea160838`, note `b5787f2c7` | critique rendue (`critique-lot23-etats-simulation.md`) : REPRENDRE `2ea160838` — hook `cal-puce-simulation-en-cours` non déclaré (`e2eHooks.test.mjs` rouge) ; relecture plafonnée à 60 s et arrêtée au premier échec réseau. Reprise ENVOYÉE à la lane, résultat non reçu : regarder les commits après `b5787f2c7`. |
+| `lot23/fiche-devis` | `7df26cced` route `/ventes/devis/:id` (D-ACAL-247), `ebb808bc1` ACAL1836 | critique LANCÉE, non rendue : `critique-lot23-fiche-devis.md` absent = à relancer (mission : la liste lit-elle `?devis=<id>&apercu=1` ; conflit avec `/ventes/devis/nouveau` ; cotes d'un pan tourné). |
+| `lot23/economie-arrondi` | `41a2256b0`, `c8a4c4426` (`entier_annuel` dans `quote_engine/montants.py`, touche `pricing.py:1323-1325`), `07eae6af0` | critique LANCÉE, non rendue : `critique-lot23-economie-arrondi.md` absent = à relancer. MOTEUR DE DEVIS : ne pas plier sans critique. Trouvaille à ouvrir en tâche : `savings` du layout imposé aux deux options du PDF (`pricing.py:1803`), chemin dormant. |
+| `lot23/outil-toit` + `lot23/outil-toit-reprise` | reprises ACAL1422 (appelant sans `margesPx`), ACAL1407 (deux pertes d'ombre), ACAL551 (bulle sous le panneau) | lane de reprise EN COURS à l'arrêt : lire `git log origin/lot23/outil-toit-reprise` ; critique à faire. |
+| `lot23/outil-toit-2` | ACAL1330, cause écrite quand 0 module tient, ACAL1552, ACAL1515/1408, ACAL1904 | lane EN COURS à l'arrêt ; critique à faire. |
+| `lot23/simulation-en-cours` | serveur : servir `en_cours` sur le chemin du moteur (`simulation_auto.py:199-206`) | lane EN COURS à l'arrêt ; critique à faire. |
+
+À ouvrir ensuite (jamais lancé) : `apps/web/src/scripts/roofPro11/tailleAuto.ts:23-36` (document enregistré sans panneau re-pavé au chargement) ;
+carte « Le plus de panneaux » qui garde l'ancienne taille après un changement de module (`constructeur.js:199`, `EtapePanneaux.jsx:365`) ;
+ACAL1801, ACAL1445, ACAL1828/2042 (gris du thème sombre, pistes `scene3d.ts:1819`, `:2216`) ; ACAL942 (`inventaire_des_documents`).
+
+### Rejeux (les 81 d'abord — ordre de Reda)
+- Traces EN COURS à l'arrêt, peut-être incomplètes (commitées telles quelles dans ce commit) : `preuves-R86.md` (Électrique, simule),
+  `preuves-R92a.md` (ACAL554, 1527, 574, 710, 1829), `preuves-R92b.md` (ACAL1625, 404, 701, 1280, 1425, 1549), sous
+  `docs/audits/acceptation/ACAL/traces/2026-12-06/`. Une trace sans verdict final par tâche = mission à REJOUER en entier.
+- Ensuite, un seul rejeu qui simule à la fois : R93, R87, R88, R90, R78, R79, R80 (missions : `lot22/missions-R92-suite.md`,
+  `missions-R84-suite.md`, `missions-R72-suite.md`). Puis un vérificateur opus par trace (brief `lot22/brief-verificateur.md`), puis la coche
+  (commande au §4 ; l'enregistrement `2026-12-06-c1ac88ed8` se réécrit en entier : repasser les 10 identifiants déjà dedans).
+- **La pile de revue ne vit que sur le portable** (`C:/dev/taqinor-pile-revue`, code `c1ac88ed8`). Un autre poste ne peut PAS rejouer : il peut
+  critiquer les lanes, plier, suivre les PR, déployer, écrire des missions. Pour rejouer ailleurs il faut y rebâtir une pile (§3).
+
+### Baux du plan
+Valables jusqu'à environ 20:08 UTC le 06/12 (propriétaire `Reda_Laptop/dev-lot22`). Passé ce délai ils sont périmés et l'autre poste prend
+les siens : `python scripts/plan_claims.py claim app:calepinage file:docs/plans/PLAN_AUDIT_CALEPINAGE.md --owner <poste>/dev-lot23`.
+
+### Questions à poser à Reda (outil de question, 4 à la fois, recommandation d'abord)
+ACAL515 (pivot du site : seule une pose faite à la main bloque le pivot — recommandé), ACAL1523 (« multiple de 20 »), ACAL1540 (formulation),
+ACAL579 (portée 2,4 ou 2,7 m), ACAL1410 (clé de géocodage absente de la pile), et la liste « Attend une réponse du fondateur » de
+`lot22/missions-R84-suite.md` + `lot22/questions-ouvertes-lot22.md`.
