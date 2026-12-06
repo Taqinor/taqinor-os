@@ -1,7 +1,9 @@
 // Briques communes aux trois outils de toiture (roof-tool, roof-tool-3d,
 // roof-tool-pro) : jusque-là copiées à l'identique dans chacun. Aucun
 // changement de comportement ni de texte — simple mutualisation.
-import { INVITE_CHAMP_SURFACE_REFUSEE, layoutPanels, MOTIF_SURFACE_REFUSEE, surfaceToitRefusee, type LngLat } from '../lib/roof';
+import {
+  INVITE_CHAMP_SURFACE_REFUSEE, layoutPanels, MOTIF_SURFACE_INCLINEE_REFUSEE, MOTIF_SURFACE_REFUSEE, surfaceToitRefusee, type LngLat,
+} from '../lib/roof';
 
 export const GOLD = '#f3cc66';
 // Maroc — centre par défaut + cadrage du pays pour le géocodage.
@@ -15,18 +17,30 @@ export const fmt = (n: number) => new Intl.NumberFormat('fr-FR').format(n);
  * (`lf-area`) du formulaire, par LA décision de l'écran (`surfaceToitRefusee`) : une surface refusée n'est jamais
  * écrite (le formulaire l'enverrait au lead) ; le champ est vidé et dit pourquoi (invite + infobulle). Une surface
  * acceptée rend au champ son invite d'origine.
- * Lot 22 (reprise restes) — le refus juge l'aire TRACÉE (`surfaceTraceeM2`, projetée au sol : celle que l'écran
- * annonce pendant le tracé), jamais la surface inclinée écrite au champ ; sans elle, `surfaceM2` est l'aire tracée.
+ * Lot 22 (reprise chaleur3, critique C1) — le refus juge la valeur qui SERAIT écrite (`surfaceM2` arrondie, inclinée
+ * sur un toit en pente), par la borne même que le serveur applique (`cleanEnrichment`, `lib/surfaceToitMax.ts`) : une
+ * valeur écrite est toujours gardée par le serveur, jamais jetée sans rien dire. `surfaceTraceeM2` (aire projetée,
+ * celle que l'écran annonce pendant le tracé) ne choisit que l'explication : tracé démesuré, ou pente qui fait dépasser.
+ * Une surface nulle ou illisible n'est pas écrite non plus (le serveur la jetterait) : champ vide, invite d'origine.
  */
 export function ecrireSurfaceDuToit(champ: HTMLInputElement, surfaceM2: number, surfaceTraceeM2: number = surfaceM2): void {
   if (champ.dataset.inviteOrigine === undefined) champ.dataset.inviteOrigine = champ.placeholder;
-  if (surfaceToitRefusee(surfaceTraceeM2)) {
+  const ecrite = Math.round(surfaceM2);
+  if (surfaceToitRefusee(ecrite)) {
     champ.value = '';
     champ.placeholder = INVITE_CHAMP_SURFACE_REFUSEE;
-    champ.title = MOTIF_SURFACE_REFUSEE.charAt(0).toUpperCase() + MOTIF_SURFACE_REFUSEE.slice(1) + '.';
+    champ.title = surfaceToitRefusee(surfaceTraceeM2)
+      ? MOTIF_SURFACE_REFUSEE.charAt(0).toUpperCase() + MOTIF_SURFACE_REFUSEE.slice(1) + '.'
+      : MOTIF_SURFACE_INCLINEE_REFUSEE;
     return;
   }
-  champ.value = String(Math.round(surfaceM2));
+  if (!(ecrite > 0)) {
+    champ.value = '';
+    champ.placeholder = champ.dataset.inviteOrigine;
+    champ.removeAttribute('title');
+    return;
+  }
+  champ.value = String(ecrite);
   champ.placeholder = champ.dataset.inviteOrigine;
   champ.removeAttribute('title');
 }

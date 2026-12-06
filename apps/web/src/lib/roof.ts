@@ -75,6 +75,7 @@ const SELF_CONSUMPTION_LOW = 0.6; // fourchette 60–90 % de la valeur produite
 const SELF_CONSUMPTION_HIGH = 0.9;
 
 import { WGS84_RADIUS } from './geo';
+import { SURFACE_TOIT_MAX_M2 } from './surfaceToitMax';
 const DEG2RAD = Math.PI / 180;
 const DEG2M = DEG2RAD * WGS84_RADIUS;
 
@@ -133,15 +134,17 @@ export function roofAreaLabel(ring: LngLat[]): string | null {
  * plus un toit : un très grand site, ordre de grandeur dix hectares (100 000 m²). Cas réel : un
  * document dont les sommets sont des MÈTRES lus comme des degrés affichait « ~742 741 138 324 m² ».
  * Un vrai toit (même un grand entrepôt) reste en dessous ; au-delà, l'écran refuse en clair au lieu
- * d'afficher un chiffre faux. Seuil unique de l'atelier : tout lecteur l'importe d'ici.
+ * d'afficher un chiffre faux. Seuil unique de l'atelier. Lot 22 (reprise chaleur3) — sa source est
+ * `lib/surfaceToitMax.ts` (module sans dépendance, lu aussi par la route serveur du lead) ; ré-exporté ici.
  */
-export const SURFACE_TOIT_MAX_M2 = 100_000;
+export { SURFACE_TOIT_MAX_M2 };
 
 /**
  * Reprise R68 (D-ACAL-232) — LA décision, seule : une aire de toit au-delà de `SURFACE_TOIT_MAX_M2`
  * est REFUSÉE (jamais affichée). L'étiquette « Surface : », le tableau par pan et le tableau du site
  * passent tous par elle ; le seuil ne se relit nulle part ailleurs. Lot 22 (reprise restes) — `areaM2` est l'aire
- * TRACÉE (projetée au sol, `geodesicAreaM2`), jamais une surface inclinée : le champ du formulaire juge la même.
+ * TRACÉE (projetée au sol, `geodesicAreaM2`) pour l'écran. Lot 22 (reprise chaleur3) — le champ du formulaire, lui,
+ * juge la valeur qu'il ÉCRIRAIT (surface inclinée arrondie, `ecrireSurfaceDuToit`) : c'est elle que le serveur borne.
  */
 export function surfaceToitRefusee(areaM2: number): boolean {
   return areaM2 > SURFACE_TOIT_MAX_M2;
@@ -162,6 +165,10 @@ export const motifSurfacesRefusees = (n: number): string =>
 /** Lot 22 (reprise c62ee427c) — le refus dit DANS le champ « Surface de toiture disponible » du formulaire (invite du
  *  champ laissé vide) : court, pour tenir dans le champ ; le motif complet en infobulle (`MOTIF_SURFACE_REFUSEE`). */
 export const INVITE_CHAMP_SURFACE_REFUSEE = `Tracé de plus de ${SEUIL_HA} ha : redessinez le toit ou saisissez la surface`;
+/** Lot 22 (reprise chaleur3) — l'infobulle du champ quand le TRACÉ passe mais que la surface INCLINÉE (pente comptée)
+ *  dépasse la borne : le tracé est un vrai toit, seule sa surface dépasse ce que le formulaire peut transmettre. */
+export const MOTIF_SURFACE_INCLINEE_REFUSEE = `Surface refusée : une fois la pente du toit comptée, elle dépasse ${SEUIL_HA} hectares, `
+  + 'ce que le formulaire ne peut pas transmettre — redessinez le toit ou saisissez la surface.';
 
 /** Le refus affiché à la place de la surface (après « Surface : ») : ce qui ne va pas, quoi corriger. */
 export const MESSAGE_TOIT_DEMESURE =

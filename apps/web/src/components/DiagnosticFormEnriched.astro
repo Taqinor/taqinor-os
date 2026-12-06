@@ -16,6 +16,7 @@
 import { BILL_RANGES } from '../lib/billRange';
 import { ROOF_TYPES } from '../lib/lead';
 import { SUPPLY_TYPES, ORIENTATIONS } from '../lib/enrichment';
+import { SURFACE_TOIT_MAX_M2 } from '../lib/surfaceToitMax';
 import DiagnosticChampsCaches from './blocs/DiagnosticChampsCaches.astro';
 import { VILLES } from '../lib/diagnosticFormShared';
 
@@ -132,7 +133,7 @@ const inputClass =
             </div>
             <div>
               <label for="lf-area" class="mb-1 block text-sm font-semibold">Surface de toiture disponible (m²)</label>
-              <input id="lf-area" name="roofArea" type="number" inputmode="decimal" step="any" min="0"
+              <input id="lf-area" name="roofArea" type="number" inputmode="decimal" step="any" min="0" max={SURFACE_TOIT_MAX_M2}
                 placeholder="ex. 80" class={inputClass} />
             </div>
             <div>
