@@ -293,6 +293,20 @@ class ConsommationEtSectionsOmisesTest(unittest.TestCase):
                 self.assertIn('<td>%s</td>' % court, table)
                 self.assertNotIn('<td>12</td>', table)
 
+    def test_acal379_pas_de_point_virgule_apres_un_point(self):
+        """Deux hypothèses bout à bout : jamais « .; » (ni « . ; »)."""
+        from apps.calepinage.services.rapport.consommation import _charges
+
+        charge = {'libelle': 'Borne', 'kwh_an': 1200.0, 'methode': 'm',
+                  'source': 's',
+                  'hypotheses': ['Première phrase.', 'Seconde phrase.',
+                                 'sans point', 'dernière']}
+        html = _charges([charge])
+        self.assertNotIn('.;', html)
+        self.assertNotIn('. ;', html)
+        self.assertIn('Première phrase. Seconde phrase. sans point; dernière',
+                      html)
+
     def test_le_total_n_est_pas_arrondi(self):
         res = resultat()
         res['consommation']['total_kwh'] = 9600.123
