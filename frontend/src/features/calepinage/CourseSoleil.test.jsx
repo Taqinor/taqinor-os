@@ -93,6 +93,17 @@ describe('CourseSoleil — onglet monté', () => {
     expect(screen.getByTestId('cal-course-soleil-hauteur-toit-provenance')).toHaveTextContent(/supposée à 6 m/)
   })
 
+  // Reprise lot 22 — une hauteur décimale s'écrit à la française (virgule), partout où l'écran la dit.
+  it('hauteur du bâtiment décimale : « 2,5 m » avec une virgule, jamais « 2.5 m »', async () => {
+    const buildings = [{ id: 'bat-sans-id', hauteurM: 2.5, source: 'saisie' }]
+    espions.layout.mockResolvedValue({ data: { roof_layout: { pin: { lat: 33.6, lng: -7.6 }, zones: [ZONE], buildings } } })
+    rendre()
+    await screen.findByTestId('cal-course-soleil')
+    expect(screen.getByTestId('cal-course-soleil-hauteur-toit-valeur')).toHaveTextContent(/^2,5 m$/)
+    expect(screen.getByTestId('cal-course-soleil-hauteur-toit-provenance'))
+      .toHaveTextContent('hauteur du bâtiment : 2,5 m (saisie atelier)')
+  })
+
   // ACAL1444 — rendu dans un panneau de ≈ 270 px : libellés à ≥ 12 px RENDUS, diagramme ≥ 200 px de haut,
   // axe vertical gradué 0/30/60/90°. Mutant : viewBox fixe 640 × 260 ⇒ 11 px × 270/640 ≈ 4,6 px, 110 px de haut.
   it('dans un panneau de 270 px : libellés rendus à 12 px au moins, plus haut, axe gradué en degrés', async () => {

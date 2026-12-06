@@ -477,6 +477,22 @@ class ControlesElectriquesTest(SimpleTestCase):
         self.assertEqual(controle['etat'], 'info')
         self.assertIn('Écart avec le devis', controle['cause'])
 
+    def test_ratio_sans_panneau_raccorde_dit_le_motif_du_verdict(self):
+        """Reprise lot 22 — ratio nul parce qu'aucun panneau n'est raccordé à l'onduleur : la ligne reprend le motif
+        du verdict, jamais « onduleur non désigné » ni « None » ni une valeur vide."""
+        from apps.calepinage.services.chaines import MOTIF_RATIO_SANS_RACCORDEMENT
+        from apps.calepinage.services.pret_a_envoyer import _ratio_dc_ac
+
+        verdict = {'code': 'ratio_dc_ac', 'conforme': None, 'detail': MOTIF_RATIO_SANS_RACCORDEMENT}
+        controle = _ratio_dc_ac({'valeur': None}, verdict=verdict)
+        self.assertEqual(controle['etat'], 'info')
+        self.assertEqual(controle['valeur_texte'], 'Non calculé : aucun panneau raccordé à cet onduleur')
+        self.assertNotIn('None', controle['valeur_texte'])
+        self.assertNotIn('non désigné', controle['valeur_texte'])
+        # Sans motif rangé, la raison de repli reste celle d'avant.
+        repli = _ratio_dc_ac(None, verdict={'code': 'ratio_dc_ac', 'detail': ''})
+        self.assertEqual(repli['valeur_texte'], 'Non calculé : onduleur non désigné')
+
     def test_tension_froid_valeur_et_temperature_servies(self):
         ligne = {'code': 'voc_cold_under_vmax', 'conforme': True,
                  'bloquant': True, 'source': 'fiche',

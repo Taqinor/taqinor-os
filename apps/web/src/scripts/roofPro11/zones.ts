@@ -33,7 +33,7 @@ import {
   redimensionnerRectangle,
 } from './snap';
 import { memoriserSensDuPan } from './orientationDocument'; // lot 21
-import { computePanStats, computeSiteStats, etiquettePanExistant, hasMultipleBuildings, htmlTableSite, libelleBatiment, type PanStat } from './panStats'; // CALX126, ACAL1431
+import { celluleSurfaceDuPan, computePanStats, computeSiteStats, etiquettePanExistant,hasMultipleBuildings, htmlTableSite, libelleBatiment, type PanStat } from './panStats'; // CALX126, ACAL1431
 // CALX109/CALX110 câblage — le catalogue de modules de la société et le module posé sur
 // CHAQUE pan. `moduleSelect.ts` est PUR (aucun DOM) : c'est ici, dans le panneau du pan, que
 // le choix devient visible, et c'est de là qu'il repart vers le pavage et le document.
@@ -717,7 +717,7 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
           <td class="px-1 py-1 text-right">${p.kwc.toLocaleString('fr-FR', { maximumFractionDigits: 2 })}</td>
           <td class="px-1 py-1 text-right whitespace-nowrap">${fmtDeg(p.azimuthDeg)}</td>
           <td class="px-1 py-1 text-right whitespace-nowrap">${fmtDeg(p.pitchDeg)}</td>
-          <td class="px-1 py-1 text-right">${p.areaM2 > 0 ? Math.round(p.areaM2) : '—'}</td>
+          <td class="px-1 py-1 text-right">${celluleSurfaceDuPan(p.areaM2)}</td>
           <td class="px-1 py-1 text-right whitespace-nowrap">${fmtPct(p.occupancyRate)}</td>
         </tr>`,
       )
