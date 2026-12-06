@@ -424,3 +424,17 @@ ightly-qa\playwright\`.
   (4) toucher `router/index.jsx` déplace l'empreinte de structure du CODEMAP ; (5) le jugement de beauté varie d'une paire
   d'un relecteur à l'autre : donner aux relecteurs le libellé exact de chaque capture, et viser l'écran que TOUS notent en dessous.
 - Instrument : démonté en fin de tour.
+
+## Tours 12 et 13 (06/12/2026) — PR #1633 (mergée) et #1634 (dernier tour ciblé de beauté)
+- Tour 12 (#1633) : haut de la fiche de visite (un bloc d'avancement, sections en grille, un seul bouton bas, fiches liées après le relevé).
+- Tour 13 (#1634) : viseur façon appareil photo (flux plein écran, déclencheur rond, grille, consigne de l'emplacement), liste de photos en
+  grille de deux, AVIS344 (cases « Non relevé » repliées derrière un lien) prouvée en direct et cochée.
+- K8, jugement final sur la visite de toiture de référence : 4/6 et 5/6. Viseur et Vérifier « préférés » chez les deux ; liste de photos
+  en dessous chez les deux ; haut de la fiche en dessous chez un sur deux. Seuil « 5/6 chez les deux » non atteint.
+- DÉCISION : AVIS341 reste ouverte, les reprises de beauté sont ARRÊTÉES (consigne de la session parente). Ce qui resterait à faire si on
+  rouvrait : « Supprimer » derrière un appui long ou un menu, vignette-fantôme pour un emplacement manquant, en-tête de fiche plus court.
+- Ouvertes : AVIS341 (beauté), AVIS343 + AVPH1 (vrai iPhone). Rien n'est déployé.
+- Leçons : (6) figer les captures du K8 sur UNE visite de référence — changer de type de visite d'un passage à l'autre rend les notes
+  incomparables (un 2/6 écarté) ; (7) le jugement varie d'un point entre deux relecteurs sur les mêmes images : un seuil « chez les deux »
+  demande une marge, pas un écran à la limite ; (8) une base neuve affiche la fenêtre de bienvenue au premier login : la fermer dans les scripts.
+- Instrument : démonté.
