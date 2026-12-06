@@ -269,7 +269,7 @@ function SlotTile({
               filename={`${slot.code}.jpg`}
               onCapture={capturer}
               onClose={() => setOuvert(false)}
-              cadrage={[slot.libelle, cadragePourEmplacement(slot.code)].filter(Boolean).join(' — ')}
+              cadrage={[slot.libelle, slot.guide || cadragePourEmplacement(slot.code)].filter(Boolean).join(' — ')}
               suivant={suivant}
               onSuivante={onSuivante}
               gardeDirecte
@@ -298,7 +298,7 @@ function SlotTile({
         </div>
       ) : !lectureSeule && (
         <Button
-          type="button" variant="outline" className="mt-2 min-h-12"
+          type="button" variant="outline" className="mt-2 min-h-12 w-full"
           onClick={() => setOuvert(true)}
         >
           Ajouter une photo
