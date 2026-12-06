@@ -4,7 +4,7 @@ import { AlertCircle } from 'lucide-react'
 import calepinageApi from '../../api/calepinageApi'
 import useResource from '../../hooks/useResource'
 import { renderTrustedSvg } from '../../lib/trustedSvg'
-import { Button, Card, Input, Label } from '../../ui'
+import { Button, Card, Dialog, DialogContent, DialogTitle, Input, Label } from '../../ui'
 import RetourAtelier from './atelier/RetourAtelier'
 import { telechargerBlob } from './exportImage'
 import {
@@ -499,6 +499,8 @@ export default function SchemaUnifilairePanel({ calepinageId, lectureSeule = fal
   const balisage = renderTrustedSvg(data?.svg)
   const [motifExport, setMotifExport] = useState(null)
   const [dxfEnCours, setDxfEnCours] = useState(false)
+  // R64 — la vignette tient dans la largeur du panneau (illisible) : un clic l'ouvre en grand.
+  const [agrandi, setAgrandi] = useState(false)
 
   // CALX236 — le clic sérialise le SVG déjà reçu (`data.svg`) : aucun second
   // appel à `schemaUnifilaire()`, aucune route neuve.
@@ -535,15 +537,31 @@ export default function SchemaUnifilairePanel({ calepinageId, lectureSeule = fal
       {balisage
         ? (
           <>
+            {/* R64 — la vignette est un BOUTON : clic (ou Entrée, Espace) ouvre la même planche en grand, dans
+                `PlancheSchema` (le SVG servi, zoom et déplacement), au lieu d'une vignette illisible. */}
             <div
               data-testid="cal195-svg"
-              className="max-w-full overflow-x-auto [&>svg]:block [&>svg]:h-auto [&>svg]:max-w-full"
+              role="button"
+              tabIndex={0}
+              aria-label="Agrandir le schéma unifilaire"
+              title="Agrandir le schéma"
+              onClick={() => setAgrandi(true)}
+              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setAgrandi(true) } }}
+              className="max-w-full cursor-zoom-in overflow-x-auto rounded-md focus-ring [&>svg]:block [&>svg]:h-auto [&>svg]:max-w-full"
               /* Le SVG vient du serveur, jamais d'une saisie. Il passe malgré
                  tout par `renderTrustedSvg` (VX120, défense en profondeur) :
                  un balisage capable d'exécuter du code n'est PAS inséré — on
                  montre alors les motifs plutôt qu'un cadre piégé. */
               dangerouslySetInnerHTML={balisage}
             />
+            <Dialog open={agrandi} onOpenChange={setAgrandi}>
+              <DialogContent className="w-[calc(100vw-2rem)] max-w-[calc(100vw-2rem)] p-2" aria-describedby={undefined}>
+                <DialogTitle className="sr-only">Schéma unifilaire agrandi</DialogTitle>
+                <div className="flex h-[calc(100dvh-6rem)] min-h-0 flex-col">
+                  <PlancheSchema balisage={balisage} />
+                </div>
+              </DialogContent>
+            </Dialog>
             {/* CALX236 — les boutons n'existent QUE quand un schéma est
                 affiché : `svg` nul n'a rien à exporter. */}
             <div className="flex flex-wrap gap-2" data-testid="calx236-export">
