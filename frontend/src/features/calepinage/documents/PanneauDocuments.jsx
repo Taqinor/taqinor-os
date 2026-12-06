@@ -17,6 +17,7 @@ import { estDelaiDepasse } from '../commun/PretAEnvoyer.helpers'
 import { deposerCarteDeChaleur, svgTexteEnPng } from './deposerImage'
 import { cartesGuide } from './cartesGuide'
 import ColonneDocuments from './ColonneDocuments'
+import PretAEnvoyer from '../commun/PretAEnvoyer'
 
 /* ============================================================================
    CALX320 — LE PANNEAU « DOCUMENTS » BASCULE SUR L'INVENTAIRE `documents/`.
@@ -641,7 +642,7 @@ function SectionSorties({
 /* ACAL1193 — `guide` : l'écran Documents GUIDÉ (`ColonneDocuments`, maquette `Documents.dc.html`) ; le
    panneau d'origine ci-dessous en reste la vue Expert (rendue en plus, sous la colonne, en mode
    expert seulement). Mêmes gestes, mêmes helpers, mêmes textes d'erreur dans les deux vues. */
-export default function PanneauDocuments({
+export function PanneauDocuments({
   calepinageId, builderApi = null, onRecharger = null, guide = false, enregistreLe = null,
 }) {
   const [expert] = useModeExpert()
@@ -1083,5 +1084,25 @@ export default function PanneauDocuments({
       />
       {expert ? vueExpert : null}
     </>
+  )
+}
+
+/* Niveau EXPERT de l'onglet Documents : le panneau d'origine, précédé du même « Prêt à envoyer ? » que
+   l'écran guidé (les contrôles ne dépendent pas du niveau). Sans « Générer le devis » : le bouton du rail
+   n'est relayé qu'à l'écran guidé. C'est l'export PAR DÉFAUT de ce fichier : le registre `atelier/onglets.js`
+   le monte via `P_PanneauDocuments` de `panneauxAtelier.js` (la garde des onglets testés ne lit que
+   `export { default as P_X } from`), et son test est le voisin `PanneauDocuments.test.jsx`. Le panneau nu
+   reste l'export NOMMÉ `PanneauDocuments` (écran guidé `EtapeDocuments`, qui a son propre « Prêt à envoyer ? »). */
+export default function DocumentsExpert({ calepinageId, builderApi, onRecharger, enregistreLe = null }) {
+  return (
+    <div data-testid="cal-documents-expert" className="space-y-4">
+      <PretAEnvoyer calepinageId={calepinageId} testIdCompte="cal-documents-synthese" groupes />
+      <PanneauDocuments
+        calepinageId={calepinageId}
+        builderApi={builderApi}
+        onRecharger={onRecharger}
+        enregistreLe={enregistreLe}
+      />
+    </div>
   )
 }

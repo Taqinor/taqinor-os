@@ -57,8 +57,8 @@ import calepinageApi from '../../../api/calepinageApi'
 import { downloadBlob, filenameFromResponse } from '../../../utils/downloadBlob'
 import { ONGLETS } from '../atelier/onglets'
 import { OPTIONS_TELECHARGEMENT } from './telechargement'
-import PanneauDocuments from './PanneauDocuments'
-import EtapeDocuments, { DocumentsExpert } from './EtapeDocuments'
+import DocumentsExpert, { PanneauDocuments } from './PanneauDocuments'
+import EtapeDocuments from './EtapeDocuments'
 import PretAEnvoyer from '../commun/PretAEnvoyer'
 import { cartesGuide } from './cartesGuide'
 
@@ -1261,6 +1261,19 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
     expect(await screen.findByTestId('cal-pret-a-envoyer')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Prêt à envoyer ?' })).toBeTruthy()
     expect(screen.queryByTestId('cal-docs-liste')).toBeNull() // pas l'écran guidé : le panneau d'origine
+  })
+  it('mode Expert : enveloppe `cal-documents-expert` = « Prêt à envoyer ? » (compte `cal-documents-synthese`, groupes) puis le panneau, sans « Générer le devis »', async () => {
+    servir()
+    render(<MemoryRouter><DocumentsExpert calepinageId={1} enregistreLe="2026-11-23T12:40:00Z" /></MemoryRouter>)
+    const racine = screen.getByTestId('cal-documents-expert')
+    expect(racine.children).toHaveLength(2)
+    expect(await within(racine).findByTestId('cal-pret-a-envoyer')).toBeInTheDocument()
+    expect(within(racine).getByTestId('cal-documents-synthese')).toHaveTextContent('9 contrôles sur 10 sont bons.')
+    expect(within(racine).getByTestId('cal-pret-groupes')).toBeInTheDocument() // `groupes` relayé
+    expect(await within(racine).findByTestId('cal-doc-conception')).toBeInTheDocument() // le panneau d'origine, monté dans la même enveloppe
+    expect(within(racine).queryByTestId('cal-docs-liste')).toBeNull() // `guide` à false
+    expect(within(racine).queryByRole('button', { name: 'Générer le devis' })).toBeNull()
+    expect(calepinageApi.calepinages.sorties).toHaveBeenCalled() // `enregistreLe` relayé au panneau, qui relit `sorties/`
   })
   it('PretAEnvoyer `filtre` : seule l’étape demandée, compte compris ; sans `groupes` la présentation d’origine', async () => {
     servir()
