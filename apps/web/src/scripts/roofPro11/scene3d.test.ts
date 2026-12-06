@@ -1145,7 +1145,11 @@ describe('ACAL410 — puces de forme : 4 pans, L refusé sur contour convexe', (
     for (const f of ['l_gable', 't_gable'] as const) {
       const v = decouperContour(rectRing(10, 6), f, 30, []);
       expect(v.ok).toBe(false);
-      if (!v.ok) expect(v.motif).toMatch(/convexe/i);
+      // lot22 — phrase fixe en français : jamais le texte de l'exception interne (nom de fonction, clé de forme).
+      if (!v.ok) {
+        expect(v.motif).toBe('Forme du toit : cette forme ne convient pas à ce contour — choisissez une autre forme ou redessinez le contour.');
+        expect(v.motif).not.toMatch(/generateRoofShapePans|l_gable|t_gable/);
+      }
     }
   });
 

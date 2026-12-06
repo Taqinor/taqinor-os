@@ -370,6 +370,25 @@ describe('CALX62 — déposer une série météo de la société', () => {
     expect(screen.queryByTestId('cal-series-depot-motif-fournisseur')).toBeNull()
   })
 
+  it('lot22 — un refus de permission (`detail`) ne nomme aucun champ : la phrase seule, sans « detail »', async () => {
+    const utilisateur = userEvent.setup()
+    deposerMeteoFichier.mockRejectedValue({
+      response: {
+        status: 403,
+        data: {
+          detail: 'Vous n’avez pas la permission de déposer une série météo.',
+          error: { code: 'permission_denied', message: 'x', fields: {}, request_id: 'r-1' },
+        },
+      },
+    })
+    rendre()
+    await utilisateur.click(screen.getByTestId('cal-series-depot-envoyer'))
+
+    const motif = await screen.findByTestId('cal-series-depot-motif-fichier')
+    expect(motif.textContent).toBe('Vous n’avez pas la permission de déposer une série météo.')
+    expect(screen.getByTestId('cal-series-depot-bandeau').textContent).toBe('Dépôt refusé.')
+  })
+
   it('un refus qui nomme le fournisseur s’affiche SOUS ce champ-là', async () => {
     const utilisateur = userEvent.setup()
     deposerMeteoFichier.mockRejectedValue({

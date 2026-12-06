@@ -842,7 +842,25 @@ describe('FicheCalepinage — champs personnalisés (ACAL294)', () => {
     await userEvent.type(within(saisie).getByRole('textbox'), 'x')
     await userEvent.click(screen.getByTestId('cal-fiche-custom-data-enregistrer'))
 
-    expect(await screen.findByTestId('cal-fiche-custom_data-erreur'))
-      .toHaveTextContent('parcelle : Format invalide.')
+    // lot22 — le NOM que l'utilisateur a donné au champ, jamais son code technique.
+    const erreur = await screen.findByTestId('cal-fiche-custom_data-erreur')
+    expect(erreur.textContent).toBe('N° de parcelle cadastrale : Format invalide.')
+  })
+
+  it('lot22 — un refus par code SANS définition connue montre le motif seul, sans le code', async () => {
+    customFieldsApi.getDefs.mockResolvedValue({ data: [
+      { id: 3, code: 'parcelle', libelle: 'N° de parcelle cadastrale',
+        type: 'text', actif: true, obligatoire: false },
+    ] })
+    calepinageApi.calepinages.update.mockRejectedValue({ response: { status: 400,
+      data: { custom_data: { champ_inconnu: ['Ce champ n’existe pas.'] } } } })
+    rendre(DETAIL)
+
+    const saisie = await screen.findByTestId('cal-fiche-custom-data-saisie')
+    await userEvent.type(within(saisie).getByRole('textbox'), 'x')
+    await userEvent.click(screen.getByTestId('cal-fiche-custom-data-enregistrer'))
+
+    const erreur = await screen.findByTestId('cal-fiche-custom_data-erreur')
+    expect(erreur.textContent).toBe('Ce champ n’existe pas.')
   })
 })

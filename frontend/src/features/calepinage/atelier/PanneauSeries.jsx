@@ -95,7 +95,7 @@ async function lireRefus(erreur) {
     if (champ === 'exports_disponibles' || champ === 'ligne') continue
     const motif = Array.isArray(valeur) ? valeur[0] : valeur
     if (typeof motif === 'string' && motif.trim()) {
-      return { champ, motif, ligne }
+      return { champ: champ === 'detail' ? '' : champ, motif, ligne }
     }
   }
   return null
@@ -424,7 +424,7 @@ function DepotMeteo({ calepinageId, onDepose }) {
           className="mt-2 text-sm text-destructive"
           data-testid="cal-series-depot-bandeau"
         >
-          Dépôt refusé : corrigez « {refus.champ} »
+          Dépôt refusé{refus.champ ? ` : corrigez « ${refus.champ} »` : ''}
           {refus.ligne ? ` (ligne ${refus.ligne} du fichier)` : ''}.
         </p>
       )}
@@ -444,7 +444,7 @@ function DepotMeteo({ calepinageId, onDepose }) {
               className="mt-1 text-xs text-destructive"
               data-testid="cal-series-depot-motif-fichier"
             >
-              {refusFichier.champ} : {refusFichier.motif}
+              {refusFichier.champ ? `${refusFichier.champ} : ` : ''}{refusFichier.motif}
             </p>
           )}
         </div>
