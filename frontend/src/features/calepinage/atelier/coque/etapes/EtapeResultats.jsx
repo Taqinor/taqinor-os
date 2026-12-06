@@ -6,7 +6,8 @@ import useResource from '../../../../../hooks/useResource'
 import { ecartEstNul, formatDate, formatEcartPct, formatNumber } from '../../../../../lib/format'
 import { reviserEtOuvrir } from '../../../../ventes/reviserDevis'
 import { Suppose } from '../../../production/BandeauProvenanceProduction'
-import { estIncomplet, periodeMeteo } from '../../../production/BandeauProvenanceProduction.helpers'
+import { periodeMeteo } from '../../../production/BandeauProvenanceProduction.helpers'
+import { etatSimulation } from '../../../production/chiffresServis'
 import { DuSoleilAuReseau } from '../../../production/CartePostesPertes'
 import DiagrammePertes from '../../../production/DiagrammePertes'
 import { MoisParMois } from '../../../production/GraphiqueMensuel'
@@ -529,11 +530,9 @@ export default function EtapeResultats({
       </div>
     )
   }
-  const perime = data?.simulation_perimee === true
-  const simule = data?.simule === true && !perime
+  // Lot 23 — LA lecture partagée avec « Montrer au client » : la vue client montre le même chiffre dans le même état.
+  const { simule, incomplet, complet } = etatSimulation(data)
   const total = data?.production?.total
-  const incomplet = simule && estIncomplet(total)
-  const complet = simule && !incomplet && typeof total?.p50_kwh === 'number'
   const ouvert = avanceOuvert ?? expert
   const publiees = reglagesPublies(data?.simulation)
   const voirSources = () => { setSourcesOuvertes(true); setAvanceOuvert(true) }
