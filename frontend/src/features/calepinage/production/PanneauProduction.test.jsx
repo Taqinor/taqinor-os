@@ -40,6 +40,7 @@ vi.mock('../../../hooks/useHasPermission', () => ({
 import calepinageApi from '../../../api/calepinageApi'
 import PanneauProduction, { BoutonCalculer, MOTIF_POSE_NON_ENREGISTREE } from './PanneauProduction'
 import PiedResultats from './PiedResultats'
+import { MoisParMois } from './GraphiqueMensuel'
 import { NoteValeursPubliees } from './LigneValeursPubliees'
 import ReglagesSimulation from '../reglages/ReglagesSimulation'
 import sourceBibliotheque from '../Bibliotheque.jsx?raw'
@@ -1223,16 +1224,30 @@ describe('PanneauProduction — tableau mensuel complet (ACAL707)', () => {
     expect(screen.queryByTestId('acal707-mensuel')).toBeNull()
   })
 
-  it('un bloc entier absent : sa colonne n’apparaît pas', async () => {
+  it('ACAL1633 — un bloc entier absent : la colonne reste, dit « — » UNE fois avec son motif (jamais 12 fois)', async () => {
     localStorage.setItem(CLE_EXPERT, '1')
     servirModifie((p) => { delete p.bilan_mensuel; p.gain_inclinaison = null })
     rendre()
     const table = await screen.findByTestId('acal707-mensuel')
-    expect(within(table).queryByText('Température')).toBeNull()
-    expect(within(table).queryByText('PR')).toBeNull()
-    expect(within(table).queryByText('Irradiation horizontale')).toBeNull()
+    for (const t of ['Température', 'PR', 'Irradiation horizontale']) expect(within(table).getByText(t)).toBeInTheDocument()
+    for (const cle of ['temperature', 'pr', 'horizontale']) {
+      const absent = within(table).getAllByTestId(`acal1633-absent-${cle}`)
+      expect(absent).toHaveLength(1)
+      expect(absent[0]).toHaveTextContent(/^—\s*non servi/)
+      expect(absent[0]).toHaveAttribute('rowspan', '12')
+      expect(screen.queryByTestId(`acal707-${cle}-1`)).toBeNull()
+    }
+    expect(within(table).queryByText('non calculée')).toBeNull()
     expect(within(table).getByText('Irradiation du plan')).toBeInTheDocument()
-    expect(within(table).getByText('Production')).toBeInTheDocument()
+    expect(screen.getByTestId('acal707-plan-1')).toHaveTextContent('79,0 kWh/m²')
+    expect(screen.getByTestId('acal707-production-1')).toHaveTextContent('880 kWh')
+  })
+
+  it('ACAL1633 — le motif servi par le serveur remplace le motif générique', async () => {
+    localStorage.setItem(CLE_EXPERT, '1')
+    servirModifie((p) => { p.gain_inclinaison = { motif_omission: 'Plan du toit incomplet.' } })
+    rendre()
+    expect(await screen.findByTestId('acal1633-absent-horizontale')).toHaveTextContent('Plan du toit incomplet.')
   })
 })
 
@@ -1344,6 +1359,21 @@ describe('PanneauProduction — sur la durée (ACAL710)', () => {
     expect(screen.getByTestId('acal710-tableau')).toHaveTextContent('Sur 25 ans')
     expect(screen.getByTestId('acal710-annee-25')).toHaveTextContent('80 %')
     expect(screen.getByTestId('acal710-annee-1')).toHaveTextContent('non calculée')
+  })
+
+  it('ACAL710 — une garantie servie à 84,9 s’affiche 84,9 (pas 85), ligne et tableau, comme le PDF', async () => {
+    localStorage.setItem(CLE_EXPERT, '1')
+    servirDuree((p) => {
+      p.projection = projectionSur(25)
+      p.duree_de_vie.garantie = { ...p.duree_de_vie.garantie, pct_a_10_ans: 90.5, pct_a_25_ans: 84.9 }
+    })
+    rendre()
+    expect(await screen.findByTestId('acal710-derniere')).toHaveTextContent('(garantie fabricant : 84,9 %)')
+    expect(screen.getByTestId('acal710-annee-25')).toHaveTextContent('84,9 %')
+    expect(screen.getByTestId('acal710-annee-10')).toHaveTextContent('90,5 %')
+    // le « % » reste collé à son chiffre : espace insécable, jamais une espace de coupure
+    expect(screen.getByTestId('acal710-annee-25').textContent).toContain('84,9 %')
+    expect(screen.getByTestId('acal710-derniere').textContent).toContain('84,9 %')
   })
 
   it('omission : le motif servi remplace le tableau ; guidé : rien', async () => {
@@ -1769,5 +1799,30 @@ describe('BoutonCalculer — pose non enregistrée', () => {
     fireEvent.click(screen.getByTestId('calx48-lancer-bouton'))
     await waitFor(() => expect(calepinageApi.calepinages.simuler).toHaveBeenCalledWith(1))
     expect(enregistrerAvant).not.toHaveBeenCalled()
+  })
+})
+
+/* ACAL1631 — « dans un graphe qui remplit sa carte ». jsdom ne mesure aucune hauteur : on teste la RÈGLE qui la fixe,
+   le CSS réel du module posé dans le DOM de test (carte en colonne, graphe qui grandit et plancher de 260 px, jamais
+   les 200 px fixes d'avant). */
+describe('ACAL1631 — le graphe « Mois par mois » remplit sa carte', () => {
+  it('la carte est une colonne flex, le graphe y grandit (flex-grow 1) avec un plancher de 260 px', () => {
+    const resultat = reponseContrat('calepinage', 'calepinage_resultat', 'exemple').data
+    render(<MoisParMois data={resultat} />)
+    const style = document.createElement('style')
+    style.textContent = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/54-etape-resultats.css`, 'utf8')
+    document.head.appendChild(style)
+    try {
+      const carteNoeud = screen.getByTestId('cal-resultats-mois')
+      const grapheNoeud = carteNoeud.querySelector('.cal-res-graphe')
+      const carte = getComputedStyle(carteNoeud)
+      const graphe = getComputedStyle(grapheNoeud)
+      expect([carte.display, carte.flexDirection]).toEqual(['flex', 'column'])
+      expect(graphe.flexGrow).toBe('1')
+      expect(graphe.minHeight).toBe('260px')
+      expect(grapheNoeud.getAttribute('style')).toBeNull()
+    } finally {
+      style.remove()
+    }
   })
 })
