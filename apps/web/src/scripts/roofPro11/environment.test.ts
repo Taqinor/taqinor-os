@@ -322,4 +322,28 @@ describe('CALX105 — deplacerEnvironment', () => {
     expect(apres[0].x).not.toBeCloseTo(avant[0].x, 3);
     expect(apres[0].effHeightM).toBe(avant[0].effHeightM); // la hauteur saisie n'a pas bougé
   });
+
+  // Lot 22 (restes-c) — une haie (ligne) glissée laissait sa TRACE derrière : le marqueur bougeait, la ligne et l'ombre
+  // calculée (une entrée par segment de la trace) restaient à l'ancien endroit.
+  it('lot 22 — une haie glissée emporte sa trace, et son ombre repart de la nouvelle position', () => {
+    const trace: [number, number][] = [[-7.6, 33.49], [-7.5998, 33.49], [-7.5998, 33.4902]];
+    const o = withEpaisseurLigne(withEnvHeight(newLigneEnvironment('h1', trace), 3), 0.8);
+    const dLng = -7.59 - o.centerLng;
+    const dLat = 33.495 - o.centerLat;
+    const bouge = deplacerEnvironment(o, [-7.59, 33.495]);
+    expect(bouge.trace).toHaveLength(3);
+    bouge.trace!.forEach((p, i) => {
+      expect(p[0]).toBeCloseTo(trace[i][0] + dLng, 10);
+      expect(p[1]).toBeCloseTo(trace[i][1] + dLat, 10);
+    });
+    expect(o.trace![0]).toEqual([-7.6, 33.49]); // l'objet d'origine n'est pas touché
+    const avant = environmentShadeEntries([o], origin);
+    const apres = environmentShadeEntries([bouge], origin);
+    expect(apres).toHaveLength(avant.length);
+    expect(avant.length).toBeGreaterThan(0);
+    apres.forEach((e, i) => {
+      expect(e.x).not.toBeCloseTo(avant[i].x, 3);
+      expect(e.effHeightM).toBe(avant[i].effHeightM);
+    });
+  });
 });
