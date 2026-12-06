@@ -272,8 +272,9 @@ describe('VisiteWizardPage — VT10', () => {
 
   it('« Terminer » reste désactivé tant que la visite est incomplète (completude.complet=false)', async () => {
     withProviders()
-    const bouton = await screen.findByRole('button', { name: /il manque des éléments/i })
-    expect(bouton).toBeDisabled()
+    // T12 — incomplète : « Vérifier et terminer » n'existe pas, seul « Voir ce qui manque » est offert.
+    expect(await screen.findByRole('button', { name: 'Voir ce qui manque' })).toBeEnabled()
+    expect(screen.queryByRole('button', { name: /vérifier et terminer/i })).toBeNull()
     expect(terminerVisite).not.toHaveBeenCalled()
   })
 
@@ -504,7 +505,8 @@ describe('VisiteWizardPage — AGR422 (gabarit point_eau)', () => {
     withProviders()
     const bloc = await screen.findByTestId('visite-manquants')
     for (const m of POINT_EAU.completude.manquants) expect(bloc).toHaveTextContent(m.libelle)
-    expect(await screen.findByRole('button', { name: /il manque des éléments/i })).toBeDisabled()
+    expect(await screen.findByRole('button', { name: 'Voir ce qui manque' })).toBeEnabled()
+    expect(screen.queryByRole('button', { name: /vérifier et terminer/i })).toBeNull()
   })
 
   it('une visite toiture garde son titre (nom du client) et ses champs', async () => {
@@ -709,7 +711,8 @@ describe('VisiteWizardPage — CIQ609 (gabarit ci)', () => {
     withProviders()
     const bloc = await screen.findByTestId('visite-manquants')
     for (const m of CI.completude.manquants) expect(bloc).toHaveTextContent(m.libelle)
-    expect(await screen.findByRole('button', { name: /il manque des éléments/i })).toBeDisabled()
+    expect(await screen.findByRole('button', { name: 'Voir ce qui manque' })).toBeEnabled()
+    expect(screen.queryByRole('button', { name: /vérifier et terminer/i })).toBeNull()
   })
 
   it('le décideur « propriétaire tiers » est proposé', async () => {
@@ -1101,7 +1104,8 @@ describe('VisiteWizardPage — AVIS22 (visite guidée)', () => {
     const user = userEvent.setup()
     withProviders()
     // Incomplète : « Terminer » reste bloqué, mais « Voir ce qui manque » ouvre Vérifier.
-    expect(await screen.findByRole('button', { name: /il manque des éléments/i })).toBeDisabled()
+    expect(await screen.findByRole('button', { name: 'Voir ce qui manque' })).toBeEnabled()
+    expect(screen.queryByRole('button', { name: /vérifier et terminer/i })).toBeNull()
     await user.click(screen.getByRole('button', { name: 'Voir ce qui manque' }))
     const page = await screen.findByTestId('visite-verifier')
     expect(within(page).getByRole('heading', { name: 'Vérifier avant de terminer' })).toBeInTheDocument()

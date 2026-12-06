@@ -269,7 +269,7 @@ function SlotTile({
               filename={`${slot.code}.jpg`}
               onCapture={capturer}
               onClose={() => setOuvert(false)}
-              cadrage={cadragePourEmplacement(slot.code)}
+              cadrage={[slot.libelle, cadragePourEmplacement(slot.code)].filter(Boolean).join(' — ')}
               suivant={suivant}
               onSuivante={onSuivante}
               gardeDirecte
@@ -690,6 +690,8 @@ function VisiteWizard() {
             )}
           </div>
         </div>
+        {/* T12 (K8 paire 2) — l'avancement des photos vit avec le pourcentage : un seul bloc d'avancement. */}
+        {!terminee && <ChecklistProgress done={done} total={total} noun="photo" show="count" />}
         {(tel || itineraire || joignable) && (
           <div className="flex flex-wrap gap-2">
             {tel && (
@@ -717,7 +719,6 @@ function VisiteWizard() {
           </Button>
         )}
       </Card>
-      <LiensVisite liens={visite.liens} lead={visite.lead} />
 
       {pasAJour && (
         <div role="status" data-testid="visite-pas-a-jour" className="mb-3 flex flex-wrap items-center gap-2">
@@ -895,10 +896,6 @@ function VisiteWizard() {
       )}
 
       <div hidden={verifier} id="visite-corps">
-        <div className="mb-3">
-          <ChecklistProgress done={done} total={total} noun="photo" show="count" />
-        </div>
-
         <VisiteClientDevisPanel
           clientPanel={visite.client_panel} devis={visite.devis}
           onWhatsapp={() => setMessageType(typeWhatsapp)}
@@ -915,8 +912,9 @@ function VisiteWizard() {
               {` · ${categories.find((c) => c.categorie === categorieActive).libelle}`}
             </p>
           )}
-          {/* AVIS325 — une seule ligne défilante ; chaque section dit son avancement en texte. */}
-          <TabsList className="max-w-full flex-nowrap justify-start overflow-x-auto">
+          {/* AVIS325 — chaque section dit son avancement en texte. T12 (K8 paire 2) — les
+              sections passent à la ligne : aucune n'est coupée au bord de l'écran. */}
+          <TabsList className="h-auto max-w-full flex-wrap justify-start">
             {categories.map((c) => (
               <TabsTrigger
                 key={c.categorie} value={c.categorie} aria-label={c.libelle}
@@ -982,6 +980,8 @@ function VisiteWizard() {
         {/* AVIS150 — pré-visite à distance : lien client + ses photos et réponses.
             T11 (K8 paire 2) — sous le relevé : le travail du jour vient en premier. */}
         <PreVisitePanel visiteId={visite.id} statut={visite.statut} />
+        {/* T12 (K8 paire 2) — les fiches liées (lead, client, devis) après le travail du jour. */}
+        <div className="mt-3"><LiensVisite liens={visite.liens} lead={visite.lead} /></div>
 
         {manquants.length > 0 && (
           <div role="alert" className="mt-4 rounded-lg border border-warning/30 bg-warning/10 p-3 text-sm" data-testid="visite-manquants">
@@ -1076,6 +1076,11 @@ function VisiteWizard() {
               {jalonsLocaux.arrivee && <EtatSynchro libelle="Arrivée" clientOpId={jalonsLocaux.arrivee} />}
             </div>
           )}
+          {verifier && !complet && (
+            <p className="mb-2 text-sm font-medium" data-testid="verifier-motif-bouton">
+              Terminer se débloque quand la liste du haut est vide.
+            </p>
+          )}
           {verifier ? (
             <div className="flex gap-2">
               <Button type="button" variant="outline" className="min-h-14" onClick={() => setVerifier(false)}>
@@ -1114,18 +1119,11 @@ function VisiteWizard() {
               Vérifier et terminer
             </Button>
           ) : (
-            <div className="flex gap-2">
-              {/* T11 (K8 paire 2) — un état, pas un bouton pâle : lisible au soleil. */}
-              <Button
-                type="button" variant="outline" disabled
-                className="min-h-14 flex-1 border-dashed text-foreground disabled:opacity-100"
-              >
-                Il manque des éléments
-              </Button>
-              <Button type="button" className="min-h-14" onClick={() => setVerifier(true)}>
-                Voir ce qui manque
-              </Button>
-            </div>
+            // T12 (K8 paire 2) — un seul bouton : tant que la visite est incomplète,
+            // « Vérifier et terminer » n'existe pas, il reste « Voir ce qui manque ».
+            <Button type="button" className="min-h-14 w-full" onClick={() => setVerifier(true)}>
+              Voir ce qui manque
+            </Button>
           )}
         </div>
       )}
