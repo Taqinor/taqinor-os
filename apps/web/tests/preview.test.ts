@@ -71,7 +71,10 @@ describe('preview — le diagnostic enrichi se branche sur la route privée', ()
 
   it('inputs facultatifs en saisie libre (jamais de snap/rejet) : step="any"', () => {
     const enr = read('../src/components/DiagnosticFormEnriched.astro');
-    expect(enr).toContain('novalidate');
+    // `novalidate` doit être sur la balise ouvrante <form> elle-même (pas dans un commentaire ni ailleurs).
+    const balises = enr.match(/<form\b[^>]*>/g) ?? [];
+    expect(balises).toHaveLength(1);
+    expect(balises[0]).toMatch(/\snovalidate(?=[\s=>])/);
     expect(enr).toMatch(/name="roofArea"[^>]*step="any"/s);
   });
 
