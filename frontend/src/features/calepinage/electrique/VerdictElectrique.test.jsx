@@ -1121,6 +1121,27 @@ describe('EtapeElectrique — étape guidée de la coque (maquette Électrique)'
       expect(await within(avis).findByRole('alert')).toHaveTextContent('Pose non enregistrée : le câblage n’a pas été recalculé.')
       expect(calepinageApi.calepinages.resultat.mock.calls.length).toBe(lectures)
     })
+
+    /* Lot 22 (critique 13282cc30) — `onApiReady` arrive AVANT l'hydratation : le document encore vide se lit « 0 panneau ».
+       Ce n'est pas une pose : aucun « La pose a changé (0 panneau) », aucun verdict masqué, pendant le chargement. */
+    it('chargement (document encore vide, scène non hydratée) ⇒ aucun avis « la pose a changé », le verdict reste', async () => {
+      servirEtape({ r: servi(15) })
+      const vide = { serializeLayout: () => ({ zones: [], poseSurfaces: [] }), setAffectationChaines: vi.fn() }
+      rendreEtape({ builderApi: vide, aDesRetouches: () => false })
+      expect(screen.queryByTestId('cal-elec-pose-changee')).toBeNull()
+      await waitFor(() => expect(screen.getByTestId('cal-elec-onduleur')).toHaveTextContent('proposé pour 15 panneaux'))
+      expect(screen.queryByTestId('cal-elec-pose-changee')).toBeNull()
+      expect(await screen.findByTestId('cal-pret-a-envoyer')).toBeTruthy()
+      expect(screen.getByTestId('cal-etape-electrique-ecran').textContent).not.toMatch(/La pose a changé|0 panneau/)
+    })
+
+    it('scène hydratée dont on a retiré TOUS les panneaux ⇒ l’avis dit « 0 panneau »', async () => {
+      servirEtape({ r: servi(15) })
+      const vide = { serializeLayout: () => ({ zones: [], poseSurfaces: [] }), setAffectationChaines: vi.fn() }
+      rendreEtape({ builderApi: vide, aDesRetouches: () => true })
+      expect(await screen.findByTestId('cal-elec-pose-changee'))
+        .toHaveTextContent('La pose a changé (0 panneau) : le câblage ci-dessous date d’avant')
+    })
   })
 
   /* D-ACAL-169 (rejeu 3) — le serveur raccorde le calepinage ENREGISTRÉ : une pose à l'écran non enregistrée est

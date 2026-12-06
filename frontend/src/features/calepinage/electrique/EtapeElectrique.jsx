@@ -261,7 +261,12 @@ export default function EtapeElectrique(props) {
   // R73-elec — la pose VIVANTE (document du constructeur) face au chaînage SERVI : le serveur câble le calepinage
   // ENREGISTRÉ, l'écran peut avoir changé depuis (obstacle, panneau retiré) ou la relecture suivre l'enregistrement.
   // Tant que les deux comptes diffèrent, aucun verdict, ligne ni couleur de l'ancienne pose n'est montré.
-  const poseVivante = usePoseVivante(typeof builderApi?.serializeLayout === 'function', builderApi)
+  // Lot 22 (critique 13282cc30) — garde d'hydratation, jumelle de CoqueAtelier (`poseLue.panneaux > 0 || modifiee`) :
+  // `onApiReady` arrive AVANT l'hydratation, et le document encore vide se lit « 0 panneau ». Une pose à 0 n'est une
+  // pose que si la scène est hydratée ET retouchée (`aDesRetouches` = `sceneHydratee && sceneEstModifiee()`) ; sinon
+  // elle est inconnue : aucun jugement « la pose a changé », aucun verdict masqué pendant le chargement.
+  const poseLue = usePoseVivante(typeof builderApi?.serializeLayout === 'function', builderApi)
+  const poseVivante = poseLue && (poseLue.panneaux > 0 || aDesRetouches?.() === true) ? poseLue : null
   const panneauxServis = resultat?.electrique?.chainage?.modules
   const perime = typeof panneauxServis === 'number' && poseVivante != null && poseVivante.panneaux !== panneauxServis
   useEffect(() => {
