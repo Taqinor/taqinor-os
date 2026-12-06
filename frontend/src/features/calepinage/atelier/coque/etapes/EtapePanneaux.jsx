@@ -353,7 +353,10 @@ function CombienDePanneaux({ etat, servi, lectureSeule, g, builderApi = null }) 
         // ACAL1504 — la cause SERVIE par l'outil de pose (note du besoin, `causeDuToitVide`) est dite avec ou sans cible de
         // facture (un lead sans facture la voyait seulement dans la carte « Couvrir la facture », qui n'existe pas pour lui).
         ? (causeDuToitVide(besoin.note) ? `Aucun panneau ne tient sur ce toit : ${causeDuToitVide(besoin.note)}`
-          : 'Aucun panneau ne tient sur ce toit avec les réglages actuels.')
+          // Aucun besoin posé (lead sans facture, aucune carte choisie) : l'outil de pose ne mesure la cause qu'une fois un
+          // besoin posé ; la carte ne l'invente pas, elle dit où elle s'affichera.
+          : !max && !(besoin.valeur > 0) ? 'Aucun panneau ne tient sur ce toit. La cause s’affiche dès que vous choisissez cette carte.'
+            : 'Aucun panneau ne tient sur ce toit avec les réglages actuels.')
         : 'Ce chiffre se connaît dès que cette carte est choisie.'
   // T4-X9-013 (reste) — sans lead, la phrase de repli ne nomme pas « ce lead ».
   // R6-N4 — un lead qui PORTE une facture ne se voit jamais dire « aucune taille ne se tire des factures » (le serveur nomme

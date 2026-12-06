@@ -483,6 +483,21 @@ describe('étape Panneaux — panneau de droite', () => {
     expect(max).not.toHaveTextContent('avec les réglages actuels')
   })
 
+  // ACAL1504 (reprise) — le cas d'origine : un lead SANS facture, aucune carte choisie (besoin à 0, champ grisé), 0 module tient.
+  // L'outil de pose n'écrit alors aucune cause (« Indiquez votre facture… ») : la carte n'affirme pas un diagnostic générique,
+  // elle dit où la cause s'affichera.
+  it('ACAL1504 — sans facture, carte non choisie, 0 module tient : la carte dit que la cause s’affiche au choix, sans diagnostic inventé', async () => {
+    monterConstructeur({
+      besoin: '0', besoinDesactive: true, panneaux: '0 × 710 W', kwc: '0,00 kWc', cover: '0 %', tiennent: '0',
+      note: 'Indiquez votre facture pour dimensionner le nombre de panneaux.',
+    })
+    rendre()
+    const max = screen.getByTestId('cal-panneaux-option-max')
+    await waitFor(() => expect(max).toHaveTextContent(
+      'Aucun panneau ne tient sur ce toit. La cause s’affiche dès que vous choisissez cette carte.'))
+    expect(max).not.toHaveTextContent('avec les réglages actuels')
+  })
+
   it('ACAL1504 — avec une cible de facture, « Le plus de panneaux » dit la même cause', async () => {
     monterConstructeur({
       besoin: '6', panneaux: '0 × 710 W', kwc: '0,00 kWc', cover: '0 %', tiennent: '0',
