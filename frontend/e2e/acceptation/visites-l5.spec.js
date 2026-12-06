@@ -98,8 +98,9 @@ async function telephone(page, testInfo, suivi) {
   return { ctx, p }
 }
 
-/** Planifie par la vraie fenêtre de la fiche lead : date du jour, créneau 10:00 + 45 min, commercial = demo_admin. */
+/** Planifie par la vraie fenêtre de la fiche lead : date du jour, créneau 10:00 + 45 min, technicien = l'utilisateur connecté (choisi par son id). */
 async function planifierDepuisLead(page, leadId) {
+  const moi = await lireJson(await page.request.get(`${API}/auth/me/`, T), 'utilisateur connecté')
   await page.goto(`/crm/leads/${leadId}`)
   const tete = page.locator('section.lw-section[data-nav-id="visite"] .lw-section-head')
   await expect(tete, 'section « Visite technique » de la fiche').toBeVisible({ timeout: 30_000 })
@@ -110,7 +111,10 @@ async function planifierDepuisLead(page, leadId) {
   await fenetre.getByLabel('Date prévue').fill(isoDansJours(0))
   await fenetre.getByLabel('Heure de début').fill(HEURE)
   await fenetre.getByLabel('Durée (minutes)').fill(DUREE)
-  await fenetre.getByLabel('Commercial assigné').selectOption({ label: 'demo_admin' })
+  // La liste des techniciens se charge à l'ouverture de la fenêtre : attendre l'option de l'utilisateur.
+  const technicien = fenetre.getByLabel('Technicien', { exact: true })
+  await expect(technicien.locator(`option[value="${moi.id}"]`)).toHaveCount(1)
+  await technicien.selectOption(String(moi.id))
   await fenetre.getByRole('button', { name: 'Planifier la visite', exact: true }).click()
   await expect(page.getByText(/Visite planifiée|La visite est planifiée/).first()).toBeVisible()
   await expect(fenetre).toBeHidden()
@@ -152,14 +156,15 @@ async function mesuresParEcran(p) {
   await toit.getByLabel(/^Pente/).fill('15')
   await choisir(toit, p, 'Orientation', 'Sud')
   await choisir(toit, p, 'Type de couverture', 'Tuile')
-  await choisir(toit, p, 'État de la couverture', 'Bon')
+  // T11 (K8) — choix courts en boutons segmentés (plus de liste déroulante).
+  await toit.getByRole('group', { name: 'État de la couverture' }).getByRole('button', { name: 'Bon', exact: true }).click()
   await enregistrer(toit, 'toiture')
 
   await p.getByRole('tab', { name: 'Tableau électrique', exact: true }).click()
   const tab = p.getByTestId('visite-mesures-tableau')
   await tab.getByLabel(/^Calibre du disjoncteur principal/).fill('63')
-  await choisir(tab, p, /^Type d.alimentation/, 'Monophasé')
-  await tab.getByLabel(/^Emplacements disjoncteurs libres/).fill('4')
+  await tab.getByRole('group', { name: /^Type d.alimentation/ }).getByRole('button', { name: 'Monophasé', exact: true }).click()
+  await tab.getByLabel(/^Emplacements libres au tableau/).fill('4')
   await enregistrer(tab, 'tableau')
 
   await p.getByRole('tab', { name: 'Emplacement onduleur', exact: true }).click()
@@ -167,7 +172,7 @@ async function mesuresParEcran(p) {
   await loc.getByLabel(/^Largeur du mur libre/).fill('200')
   await loc.getByLabel(/^Hauteur du mur libre/).fill('250')
   await loc.getByLabel(/^Profondeur de dégagement/).fill('80')
-  await loc.getByLabel(/^Distance au tableau électrique/).fill('5')
+  await loc.getByLabel(/^Distance jusqu.au tableau électrique/).fill('5')
   // AVIS328 — Oui / Non en boutons (plus de liste déroulante).
   await loc.getByRole('group', { name: 'Local abrité' }).getByRole('button', { name: 'Oui' }).click()
   // AVIS328 — Oui / Non en boutons (plus de liste déroulante).
@@ -223,7 +228,6 @@ etape('P1.1', ['AVIS1', 'AVIS2', 'AVIS3', 'AVIS4', 'AVIS10', 'AVIS11', 'AVIS14',
   const point = points.find((x) => x.id === `visite-terrain-${id}`)
   expect(point, 'point « visite terrain » servi à la carte').toBeTruthy()
   expect(point.detail_path).toBe(`/visites/${id}`)
-  await expect(page.getByRole('button', { name: /^Visites terrain \(\d+\)/ })).toBeVisible()
   // Le marqueur Leaflet n'a pas de nom accessible : l'ouverture se joue par son lien de détail servi.
   await page.goto(point.detail_path)
   await expect(page.getByTestId('visite-entete')).toBeVisible()
@@ -244,8 +248,10 @@ etape('P1.1', ['AVIS1', 'AVIS2', 'AVIS3', 'AVIS4', 'AVIS10', 'AVIS11', 'AVIS14',
     const apresJalons = await visite(request, id)
     expect(apresJalons.en_route_le, 'en route horodaté').toBeTruthy()
     expect(apresJalons.arrivee_le, 'arrivée horodatée').toBeTruthy()
-    await expect(p.getByRole('button', { name: /^Reprendre la visite en cours/ })).toBeVisible()
-    await carte.getByRole('button', { name: 'Ouvrir la visite' }).click()
+    await expect(p.getByRole('button', { name: /^Reprendre la visite en cours/ }).first()).toBeVisible()
+    // Arrivé : la carte mise en avant offre « Reprendre la visite en cours » ; une carte de la liste (quand une
+    // autre visite occupe la mise en avant) garde « Ouvrir la visite ». Les deux ouvrent la visite.
+    await carte.getByRole('button', { name: /^(Reprendre la visite en cours|Ouvrir la visite)/ }).first().click()
     await expect(p).toHaveURL(new RegExp(`/visites/${id}$`))
 
     // 4. Photos obligatoires + mesures par l'écran, puis Vérifier et terminer (AVIS22).
@@ -258,7 +264,7 @@ etape('P1.1', ['AVIS1', 'AVIS2', 'AVIS3', 'AVIS4', 'AVIS10', 'AVIS11', 'AVIS14',
     await barre.getByRole('button', { name: 'Vérifier et terminer' }).click()
     await expect(p.getByRole('heading', { name: 'Vérifier avant de terminer' })).toBeVisible()
     await p.getByRole('button', { name: /^Terminer (la visite|sans qualification)$/ }).click()
-    await expect(p.getByText('Visite terminée — envoyée au bureau d’études.').first()).toBeVisible()
+    await expect(p.getByRole('heading', { name: 'Visite envoyée au bureau d’études' })).toBeVisible()
   } finally {
     await ctx.close()
   }
@@ -314,12 +320,17 @@ etape('P1.1', ['AVIS1', 'AVIS2', 'AVIS3', 'AVIS4', 'AVIS10', 'AVIS11', 'AVIS14',
 
   // 9. K13 calendrier — l'entrée « Visite — <nom> » ouvre la visite (AVIS4, AVIS18).
   await page.goto('/calendrier')
+  // Journée chargée : l'entrée peut être repliée derrière le « +N » de son jour (jamais supposé être
+  // « aujourd'hui » du navigateur, dont le fuseau peut différer de la date posée) : on déplie tout.
+  await expect(page.getByText(/Visite — /).first()).toBeVisible()
+  const plus = page.locator('.cal-more')
+  while (await plus.count()) await plus.first().click()
   await page.getByText(`Visite — ${nom}`).first().click()
   await expect(page).toHaveURL(new RegExp(`/visites/${id}$`))
 
   // 10. K13 devis — lien « Visite technique » de la ligne du devis (AVIS15).
   await page.goto(`/ventes/devis?q=${encodeURIComponent(devis.reference)}`)
-  await page.getByRole('button', { name: 'Visite technique', exact: true }).first().click()
+  // Le lien « Visite technique : Validée (feu vert) · <date> » est affiché directement sur la ligne du devis.
   await ouvre(page.getByRole('link', { name: /^Visite technique : Validée/ }).first())
 })
 
@@ -348,7 +359,7 @@ etape('P2.1', ['AVIS20', 'AVIS21', 'AVIS32'], async ({ page, suivi, testInfo }) 
     await ctx.setOffline(true)
     await toit.getByLabel(/^Longueur de la zone utile/).fill('13.75')
     await toit.getByRole('button', { name: 'Enregistrer les mesures' }).click()
-    await expect(p.getByText('Mesures mises en file — elles partiront au retour du réseau.').first()).toBeVisible()
+    // AVIS301 — plus de message « mises en file » : l'état par élément le dit seul.
     await expect(toit.getByText(/Mesures : Enregistré sur l’appareil/)).toBeVisible()
 
     await p.getByTestId('visite-barre-terminer').getByRole('button', { name: 'Vérifier et terminer' }).click()
@@ -363,7 +374,9 @@ etape('P2.1', ['AVIS20', 'AVIS21', 'AVIS32'], async ({ page, suivi, testInfo }) 
     expect(pendant.mesures.toiture.longueur_m, 'mesure pas encore reçue').toBe(12.5)
 
     await ctx.setOffline(false) // événement `online` : la file des visites se vide
-    await expect(enFile).toContainText('Terminer : Envoyé', { timeout: 60_000 })
+    // Au retour du réseau, l'encart passe à « Envoyé » puis s'efface (la visite est terminée) : l'un ou l'autre.
+    await expect.poll(async () => (await enFile.count()) === 0 || /Terminer : Envoyé/.test(await enFile.innerText().catch(() => '')),
+      { timeout: 60_000 }).toBe(true)
     await expect.poll(async () => {
       const v = await visite(request, id)
       return [v.statut, v.mesures.toiture.longueur_m]

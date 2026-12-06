@@ -133,22 +133,28 @@ export async function envoyerPhotoVisite(visiteId, { slotCode, fichier, gpsLat, 
   const compresse = await compressImage(fichier, {
     maxDimension: PHOTO_GRAND_COTE_MAX, quality: PHOTO_QUALITE_JPEG,
   })
+  // Finale L5 (K12, C1) + AVIS343 — les octets sont lus AVANT tout envoi, quel que
+  // soit `navigator.onLine` (iOS et WebKit le laissent vrai réseau coupé) : sous
+  // WebKit, relire le fichier après un envoi échoué ne rendait rien et la photo
+  // était perdue (« Échec ») au lieu de partir en file. L'envoi part de ces octets.
+  const name = compresse.name || `${slotCode}.jpg`
+  const type = compresse.type || 'image/jpeg'
+  const lire = (f) => Promise.resolve().then(() => f.arrayBuffer())
+  let bytes = await lire(compresse).catch(() => lire(fichier)).catch(() => null)
+  const envoi = bytes && typeof File === 'function' ? new File([bytes], name, { type }) : compresse
   try {
     const data = await visitesApi.uploadVisitePhoto(visiteId, {
-      slotCode, fichier: compresse, gpsLat, gpsLng,
+      slotCode, fichier: envoi, gpsLat, gpsLng,
     })
     return { queued: false, data }
   } catch (err) {
     if (err?.response) throw err // refus applicatif : jamais filé en silence
-    const bytes = await compresse.arrayBuffer()
+    // Illisible avant l'envoi : dernier essai (l'original) ; un échec se voit (« Échec »).
+    if (!bytes) bytes = await lire(compresse).catch(() => lire(fichier))
     const clientOpId = await binaryOutbox.enqueue(
       BINARY_OPS.PHOTO_VISITE,
       { visite: Number(visiteId), slot_code: slotCode, gps_lat: gpsLat, gps_lng: gpsLng },
-      {
-        bytes,
-        name: compresse.name || `${slotCode}.jpg`,
-        type: compresse.type || 'image/jpeg',
-      },
+      { bytes, name, type },
     )
     notifyOfflineOutboxChange()
     requestBackgroundSync()
@@ -520,4 +526,44 @@ export function EtatSynchro({ etat, clientOpId, libelle, onReessayer, className 
     onClick: reessayer,
     className: 'min-h-12 rounded-md border border-border px-3 text-sm font-medium text-foreground',
   }, 'Réessayer') : null)
+}
+
+// ── Finale L5 (K12, C2) — journée hors ligne : la dernière lecture de « Ma
+// journée » et de chaque visite est gardée sur l'appareil ; sans réseau (aucune
+// réponse du serveur) l'écran s'ouvre sur cette copie et le DIT. Un refus du
+// serveur (403, 404) n'est jamais masqué par la copie. Vidée à la déconnexion.
+const PREFIXE_CACHE = 'taqinor:visites:cache:'
+
+async function lireAvecCopie(cle, lecture) {
+  try {
+    const res = await lecture()
+    safeSet(PREFIXE_CACHE + cle, { data: res.data, savedAt: new Date().toISOString() },
+      { prefix: PREFIXE_CACHE })
+    return { data: res.data, depuisCopie: false }
+  } catch (err) {
+    if (err?.response) throw err
+    const copie = safeGet(PREFIXE_CACHE + cle)
+    if (copie?.data) return { data: copie.data, depuisCopie: true, savedAt: copie.savedAt }
+    throw err
+  }
+}
+
+export const lireVisiteAvecCopie = (id) => lireAvecCopie(`visite:${id}`, () => visitesApi.getVisite(id))
+export const lireMaJourneeAvecCopie = () => lireAvecCopie('ma-journee', () => visitesApi.getMaJournee())
+
+/** Garde d'avance les visites de la journée (en ligne, sans bloquer l'écran). */
+export async function garderVisitesDeLaJournee(visites, { max = 12 } = {}) {
+  for (const v of (visites || []).slice(0, max)) {
+    try { await lireVisiteAvecCopie(v.id) } catch { return }
+  }
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('taqinor:auth-logout', () => {
+    let cles = []
+    try { cles = Object.keys(window.localStorage) } catch { return }
+    for (const cle of cles) {
+      if (cle.startsWith(PREFIXE_CACHE)) safeRemove(cle)
+    }
+  })
 }

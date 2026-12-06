@@ -169,7 +169,7 @@ export default function CalageToitPage() {
   if (!visite) return <div className="page"><Spinner /></div>
 
   return (
-    <div className="page max-w-[900px]">
+    <div className="page visite-terrain max-w-[900px]">
       <PageHeader
         title="Calage du toit"
         subtitle={visite.client_panel?.lead_nom}

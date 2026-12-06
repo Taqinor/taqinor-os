@@ -458,6 +458,10 @@ const MODULEPRELOAD_ALLOWLIST = new Set([
 // partagé `pages/visites/StatutVisite.jsx`, importé par Ma journée et la liste : un morceau de 0,3 Ko au lieu d'une
 // copie que la garde des duplicata ACAL345 refuse). Même classe #85 (un module partagé entre deux routes lazy) :
 // 630 -> 635 (mesure arrondie aux 5).
+// 06/12/2026 (AVIS340, L5 visites tour 11) : 636 mesurés (local et runner, run 47596039284). L'appli rouverte
+// sans réseau s'ouvre sur le profil gardé : `authSlice` lit `lib/safeStorage` et le routeur s'abonne à
+// `lib/sondeReseau`, deux modules jusque-là propres aux écrans lazy (même classe #85 ; le morceau exact n'a pas
+// été isolé). Poids total 4 131,9 Ko, sous le plafond de 4 215 : 635 -> 640 (mesure arrondie aux 5) — plafond ensuite relevé par D-ACAL-244, ci-dessous.
 // D-ACAL-244 — décision du fondateur du 06/12/2026 (« oublie la taille des fichier pour l'instant pour tout cette L5 calepinage, work only on quality », précisé : « je parlais de toute les tailles de fichier de page et de tout lerp de touuuut ») : pendant la campagne L5 calepinage AUCUNE taille n'est un critère ; plafond mis hors d'atteinte, la mesure reste imprimée ; à resserrer à la mesure du moment quand le fondateur le dira. Dernier plafond tenu : 635 morceaux.
 export const MAX_CHUNK_COUNT = 900
 

@@ -175,7 +175,11 @@ class ProvenanceTest(unittest.TestCase):
                                plans=[plan(type_pose='ombriere')])
         _, etape = etape_thermique.appliquer(SERIE, contexte)
         self.assertEqual(etape['entree']['provenance'], 'fiche')
-        self.assertIn('ombriere', etape['entree']['mention'])
+        # Lot 22 (reprise R69) — la pose est DITE en mots, pas par sa clé ;
+        # l'écart commence sa phrase après la mention de provenance.
+        self.assertIn('ce type de pose. Aucune ligne « ombrière » dans la '
+                      'table société', etape['entree']['mention'])
+        self.assertNotIn('ombriere', etape['entree']['mention'])
 
     def test_la_reference_cite_les_deux_textes_du_marche(self):
         contexte = contexte_de(fiche=FICHE_COMPLETE, plans=[plan()])
@@ -248,13 +252,16 @@ class CorrespondancePoseTest(unittest.TestCase):
         self.assertEqual(etape['motif_omission'], '')
         self.assertEqual(etape['entree']['parametres']['uc_w_m2k'], 29.0)
         self.assertEqual(etape['entree']['provenance'], 'societe')
-        self.assertIn('par défaut — à confirmer', etape['entree']['mention'])
-        self.assertIn('pose_libre', etape['entree']['mention'])
+        self.assertEqual(
+            etape['entree']['mention'],
+            'par défaut — à confirmer : pose « châssis » lue sur le document, '
+            'ligne « Pose libre » de la table société.')
 
     def test_un_affleurant_prend_la_ligne_dos_isole(self):
         etape = self._etape(plan(type_pose='integre'))
         self.assertEqual(etape['entree']['parametres']['uc_w_m2k'], 15.0)
-        self.assertIn('dos_isole', etape['entree']['mention'])
+        self.assertIn('pose « intégré »', etape['entree']['mention'])
+        self.assertIn('ligne « Dos isolé »', etape['entree']['mention'])
         self.assertIn('par défaut — à confirmer', etape['entree']['mention'])
 
     def test_le_document_reel_dit_sa_pose_par_flush_pas_par_le_type(self):
@@ -279,18 +286,22 @@ class CorrespondancePoseTest(unittest.TestCase):
         table = {'pose_libre': TABLE_PROFIL['pose_libre']}
         etape = self._etape(plan(type_pose='integre'), table)
         self.assertEqual(etape['entree']['provenance'], 'fiche')
-        self.assertIn('integre', etape['entree']['mention'])
+        self.assertIn('Aucune ligne « intégré »', etape['entree']['mention'])
 
     def test_une_ligne_de_correspondance_sans_source_est_ecartee(self):
         table = {'pose_libre': {'uc_w_m2k': 29.0}}
         etape = self._etape(plan(type_pose='chassis'), table)
         self.assertEqual(etape['entree']['provenance'], 'fiche')
-        self.assertIn('ne porte pas sa source', etape['entree']['mention'])
+        # La ligne écartée est celle qui a été LUE (« Pose libre »), pas la
+        # pose du document.
+        self.assertIn('La ligne « Pose libre » de la table société est '
+                      'écartée : elle ne porte pas sa source.',
+                      etape['entree']['mention'])
 
     def test_une_pose_hors_chassis_et_affleurant_n_est_pas_devinee(self):
         etape = self._etape(plan(type_pose='ombriere'))
         self.assertEqual(etape['entree']['provenance'], 'fiche')
-        self.assertIn('ombriere', etape['entree']['mention'])
+        self.assertIn('« ombrière »', etape['entree']['mention'])
 
 
 #: R69 — un document mixte : un pan de toit et trois surfaces de pose, telles
@@ -321,15 +332,22 @@ class SurfaceDePoseTest(unittest.TestCase):
 
     def test_sol_et_ombriere_prennent_la_ligne_pose_libre(self):
         fiche_nue = {'temp_coeff_pmax_pct_c': GAMMA}
-        for cle_pan, libelle in (('s1', 'Champ au sol'), ('s2', 'Ombrière')):
+        for cle_pan, libelle, pose in (
+                ('s1', 'Champ au sol', 'champ au sol sur châssis'),
+                ('s2', 'Ombrière', 'ombrière sur châssis')):
             etape = self._etape(plan_de_surface(cle_pan, libelle), fiche_nue)
             self.assertEqual(etape['motif_omission'], '', libelle)
             self.assertEqual(etape['entree']['parametres']['uc_w_m2k'], 29.0)
             self.assertEqual(etape['entree']['champ_type_pose'],
                              'poseSurfaces[].kind')
-            self.assertIn('pose_libre', etape['entree']['mention'])
-            self.assertIn('par défaut — à confirmer',
-                          etape['entree']['mention'])
+            # Lot 22 (reprise R69) — la mention LUE dit la pose et la ligne
+            # en mots (accents compris), sans clé ni numéro de décision ;
+            # les clés publiées, elles, ne changent pas.
+            self.assertEqual(
+                etape['entree']['mention'],
+                f'par défaut — à confirmer : pose « {pose} » lue sur le '
+                'document, ligne « Pose libre » de la table société.')
+            self.assertIn(etape['entree']['type_pose'], ('sol', 'ombriere'))
 
     def test_la_surface_se_retrouve_aussi_par_son_libelle(self):
         pan = plan('Ombrière', pan='Ombrière', type_pose=None, geometry=None)
@@ -341,7 +359,39 @@ class SurfaceDePoseTest(unittest.TestCase):
                             {'temp_coeff_pmax_pct_c': GAMMA})
         self.assertTrue(etape['motif_omission'])
         self.assertIsNone(etape['entree'])
-        self.assertIn('« facade »', etape['motif_omission'])
+        self.assertIn('aucune ligne « façade » dans la table société',
+                      etape['motif_omission'])
+        self.assertNotIn('« facade »', etape['motif_omission'])
+
+    def test_la_couverture_dit_la_facade_sans_promettre_de_reglage(self):
+        """Lot 22 (reprise R69) — la phrase de couverture dit la façade en
+        mots et pourquoi elle n'est pas comptée, sans renvoyer aux réglages :
+        l'écran n'a que « Pose libre » et « Dos isolé », il ne la complète
+        pas."""
+        from apps.calepinage.services.chaine_pertes import cascade_de_la_somme
+
+        def chaine(cle_pan, libelle):
+            contexte = contexte_de(fiche={'temp_coeff_pmax_pct_c': GAMMA},
+                                   table=TABLE_PROFIL,
+                                   plans=[plan_de_surface(cle_pan, libelle)])
+            contexte['layout'] = LAYOUT_SURFACES
+            contexte['meteo'] = {'heure': {'base': None}}
+            return appliquer_chaine(SERIE, contexte, phase='pan')[1]
+
+        somme = cascade_de_la_somme(
+            [chaine('s1', 'Champ au sol'), chaine('s3', 'Façade')], None,
+            None, {'plans': [
+                {'pan': 'Champ au sol', 'modules': 8, 'kwc': 5.6},
+                {'pan': 'Façade', 'modules': 4, 'kwc': 2.8}]})
+        thermique = next(e for e in somme['etapes']
+                         if e['etape'] == 'thermique')
+        texte = thermique['entree']['couverture']['texte']
+        self.assertTrue(texte.startswith(
+            'Comptée sur 8 modules sur 12 seulement ; non comptée sur '
+            '« Façade » (4 modules)'), texte)
+        self.assertIn('aucune ligne « façade »', texte)
+        for absent in ('« facade »', 'compléter', 'réglages de simulation'):
+            self.assertNotIn(absent, texte)
 
     def test_un_pan_de_toit_ne_change_pas(self):
         toit = plan('Zone 1', pan='Zone 1', cle_pan='z1', type_pose='south',
@@ -522,6 +572,197 @@ class ModulePoseTest(unittest.TestCase):
         contexte, _meta = construire_contexte(
             _Calepinage(), materiel=MATERIEL, reglages=REGLAGES)
         self.assertEqual(contexte['fiche_module_pose'], MATERIEL['module'])
+
+
+#: Lot 22 (reprise R69) — un champ au sol seul, à la forme du document réel
+#: (``test_golden_trois_projets.PROJETS['champ_sol_sud']``).
+CHAMP_SOL = {
+    'version': 2, 'pin': {'lat': 33.5731, 'lng': -7.5898}, 'zones': [],
+    'poseSurfaces': [{'id': 'champ-1', 'kind': 'sol', 'label': 'CHAMP-SOL',
+                      'moduleWc': 710, 'tiltDeg': 20.0, 'rowAzimuthDeg': 180.0,
+                      'engine': {'modules': 24}}],
+}
+OMISE_AVANT_R69 = {
+    'etape': 'thermique', 'entree': None,
+    'motif_omission': etapes.etape_omise(
+        etape_thermique.LIBELLE, 'Ni Uc ni NOCT sur la fiche.',
+        champ=etape_thermique.CHAMP_COEFFICIENTS_POSE)['motif_omission']}
+FICHE_AVANT_R69 = {
+    'etape': 'thermique', 'motif_omission': '',
+    'entree': {'provenance': 'fiche', 'champ_type_pose': '', 'mention': ''}}
+NON_COMPTEE_SOL = ("Simulation à relancer : la perte due à la chaleur "
+                   "n'était pas comptée pour le champ au sol.")
+
+
+def range_avant(*lignes, table=TABLE_PROFIL):
+    """Un résultat RANGÉ : réglages figés au calcul et cascade par pan."""
+    return {
+        'simulation': {'hash_entree': 'abc',
+                       'reglages_utilises': reglage_pose(table)},
+        'ombrage': {'par_pan': [{'pan': pan, 'cascade': {'etapes': [etape]}}
+                                for pan, etape in lignes]},
+    }
+
+
+class ResultatRangeAvantR69Test(unittest.TestCase):
+    """Lot 22 (reprise R69) — un résultat rangé avant que la chaleur d'un
+    champ au sol ou d'une ombrière soit comptée est PÉRIMÉ, par la même porte
+    que la période partielle ; un toit seul n'est jamais touché, et un
+    résultat recalculé n'est plus dit périmé (aucune boucle)."""
+
+    def _motif(self, *lignes, table=TABLE_PROFIL, layout=LAYOUT_SURFACES):
+        return etape_thermique.motif_chaleur_non_comptee(
+            range_avant(*lignes, table=table), layout)
+
+    def test_une_chaleur_omise_au_sol_ou_sous_l_ombriere_est_dite(self):
+        self.assertEqual(
+            self._motif(('Champ au sol', OMISE_AVANT_R69)), NON_COMPTEE_SOL)
+        self.assertEqual(
+            self._motif(('Ombrière', OMISE_AVANT_R69)),
+            "Simulation à relancer : la perte due à la chaleur n'était pas "
+            "comptée pour l'ombrière.")
+        self.assertIn("pour le champ au sol et l'ombrière.", self._motif(
+            ('Ombrière', OMISE_AVANT_R69), ('Champ au sol', OMISE_AVANT_R69)))
+
+    def test_une_chaleur_prise_sur_la_fiche_sans_lire_la_pose_est_dite(self):
+        self.assertEqual(
+            self._motif(('Champ au sol', FICHE_AVANT_R69)),
+            'Simulation à relancer : la perte due à la chaleur du champ au '
+            'sol était estimée avec la fiche du panneau, sans le réglage '
+            '« Échauffement selon la pose » de la société.')
+
+    def test_ce_que_r69_ne_change_pas_n_est_jamais_perime(self):
+        apres_r69 = {'etape': 'thermique', 'motif_omission': '', 'entree': {
+            'provenance': 'societe', 'champ_type_pose': 'poseSurfaces[].kind'}}
+        sans_gamma = dict(OMISE_AVANT_R69, motif_omission=etapes.etape_omise(
+            'x', 'Pas de coefficient.',
+            champ='fiche_module.temp_coeff_pmax_pct_c')['motif_omission'])
+        cas = {
+            'recalculé avec R69': self._motif(('Champ au sol', apres_r69)),
+            'table muette': self._motif(('Champ au sol', OMISE_AVANT_R69),
+                                        table={}),
+            'ligne sans source': self._motif(
+                ('Champ au sol', OMISE_AVANT_R69),
+                table={'pose_libre': {'uc_w_m2k': 29.0}}),
+            'façade': self._motif(('Façade', OMISE_AVANT_R69)),
+            'toit': self._motif(('Zone 1', OMISE_AVANT_R69)),
+            'toit, fiche': self._motif(('Zone 1', FICHE_AVANT_R69)),
+            'autre champ': self._motif(('Champ au sol', sans_gamma)),
+            'sans document': self._motif(('Champ au sol', OMISE_AVANT_R69),
+                                         layout=None),
+        }
+        self.assertEqual(cas, {nom: '' for nom in cas})
+        self.assertEqual(etape_thermique.motif_chaleur_non_comptee(
+            {'ombrage': {'par_pan': []}}, LAYOUT_SURFACES), '')
+
+    def _relancer(self, pivot):
+        import copy
+
+        from apps.calepinage.services.simulation import simuler_calepinage
+
+        from .test_calx5_simulation import MATERIEL, REGLAGES, _ClientRejoue
+
+        reglages = copy.deepcopy(REGLAGES)
+        reglages['simulation'].update(reglage_pose(TABLE_PROFIL))
+        return simuler_calepinage(pivot, client=_ClientRejoue(),
+                                  materiel=MATERIEL, reglages=reglages,
+                                  enregistrer=True)
+
+    @staticmethod
+    def _thermique(resultat):
+        return _etape_rangee(resultat, 'thermique')
+
+    def test_relance_recalcule_un_champ_au_sol_range_avant_r69(self):
+        """L'empreinte n'a pas bougé : la relance NON forcée recalcule
+        pourtant, la lecture servie le dit périmé avec le motif en clair, et
+        une fois recalculé il n'est plus jamais dit périmé."""
+        import copy
+        from unittest import mock
+
+        from apps.calepinage.services import simulation as service
+        from apps.calepinage.services.electrique import _simulation_servie
+        from apps.calepinage.services.simulation import (
+            empreinte_deja_calculee, motif_resultat_a_relancer)
+
+        from .test_calx5_simulation import _Calepinage
+
+        version = service.VERSION_SIMULATION
+        pivot = _Calepinage(layout=copy.deepcopy(CHAMP_SOL))
+        # L'ancien code : la pose d'une surface n'était pas lue.
+        with mock.patch.object(etape_thermique, '_surface_du_plan',
+                               return_value=None):
+            self._relancer(pivot)
+        empreinte = pivot.resultat['simulation']['hash_entree']
+        ancien_p50 = pivot.resultat['production']['total']['p50_kwh']
+        self.assertIn(etape_thermique.CHAMP_COEFFICIENTS_POSE,
+                      self._thermique(pivot.resultat)['motif_omission'])
+
+        self.assertEqual(motif_resultat_a_relancer(
+            pivot.resultat, pivot.roof_layout), NON_COMPTEE_SOL)
+        self.assertFalse(empreinte_deja_calculee(pivot, empreinte))
+        blocs, perimee, motif, _ = _simulation_servie(pivot, empreinte)
+        self.assertTrue(perimee)
+        self.assertEqual(motif, NON_COMPTEE_SOL)
+        self.assertIsNone(blocs['production'])
+
+        reponse = self._relancer(pivot)
+        self.assertFalse(reponse.get('deja_calcule'))
+        self.assertEqual(pivot.resultat['simulation']['hash_entree'],
+                         empreinte)
+        thermique = self._thermique(pivot.resultat)
+        self.assertEqual(thermique['motif_omission'], '')
+        self.assertEqual(thermique['entree']['champ_type_pose'],
+                         etape_thermique.CHAMP_SURFACE)
+        self.assertLess(pivot.resultat['production']['total']['p50_kwh'],
+                        ancien_p50)
+        # Aucune boucle : recalculé, il est frais et la relance suivante est
+        # « déjà calculé ».
+        self.assertEqual(motif_resultat_a_relancer(
+            pivot.resultat, pivot.roof_layout), '')
+        self.assertTrue(empreinte_deja_calculee(pivot, empreinte))
+        self.assertFalse(_simulation_servie(pivot, empreinte)[1])
+        self.assertTrue(self._relancer(pivot).get('deja_calcule'))
+        self.assertEqual(service.VERSION_SIMULATION, version)
+
+    def test_un_toit_seul_n_est_jamais_touche(self):
+        """Le même toit calculé par l'ancien et le nouveau code : même
+        chiffre, jamais périmé, « déjà calculé » à la relance."""
+        import copy
+        from unittest import mock
+
+        from apps.calepinage.services.electrique import _simulation_servie
+        from apps.calepinage.services.simulation import (
+            empreinte_deja_calculee, motif_resultat_a_relancer)
+
+        from .test_calx5_simulation import LAYOUT, _Calepinage
+
+        ancien = _Calepinage(layout=copy.deepcopy(LAYOUT))
+        with mock.patch.object(etape_thermique, '_surface_du_plan',
+                               return_value=None):
+            self._relancer(ancien)
+        neuf = _Calepinage(layout=copy.deepcopy(LAYOUT))
+        self._relancer(neuf)
+
+        self.assertEqual(ancien.resultat['production']['total'],
+                         neuf.resultat['production']['total'])
+        self.assertEqual(self._thermique(ancien.resultat),
+                         self._thermique(neuf.resultat))
+        for pivot in (ancien, neuf):
+            empreinte = pivot.resultat['simulation']['hash_entree']
+            self.assertEqual(motif_resultat_a_relancer(
+                pivot.resultat, pivot.roof_layout), '')
+            self.assertTrue(empreinte_deja_calculee(pivot, empreinte))
+            self.assertFalse(_simulation_servie(pivot, empreinte)[1])
+            self.assertTrue(self._relancer(pivot).get('deja_calcule'))
+
+
+def _etape_rangee(resultat, nom):
+    """L'étape ``nom`` de la cascade du premier pan rangé."""
+    for ligne in (resultat.get('ombrage') or {}).get('par_pan') or ():
+        for etape in (ligne.get('cascade') or {}).get('etapes') or ():
+            if etape.get('etape') == nom:
+                return etape
+    return None
 
 
 if __name__ == '__main__':

@@ -1888,7 +1888,7 @@ class MessagesClientTests(VisiteTerrainBase):
                          ['confirmation', 'rappel_veille', 'en_route', 'compte_rendu'])
         for message in messages:
             self.assertEqual(set(message), {
-                'type', 'libelle', 'corps_fr', 'corps_darija', 'wa_url_fr', 'wa_url_darija'})
+                'type', 'libelle', 'corps_fr', 'corps_darija', 'wa_url_fr', 'wa_url_darija', 'perime'})
             self.assertTrue(message['corps_fr'] and message['corps_darija'])
             self.assertTrue(message['wa_url_fr'].startswith('https://wa.me/212600000001'))
             self.assertNotIn('DH', message['corps_fr'])

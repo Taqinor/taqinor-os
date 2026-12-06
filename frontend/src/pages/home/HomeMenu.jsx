@@ -211,11 +211,24 @@ function useMaJournee(aAppVisites) {
     if (!aAppVisites) return undefined
     let actif = true
     visitesApi.getMaJournee()
-      .then((res) => { if (actif) setVisites(res?.data?.visites ?? []) })
+      .then((res) => {
+        if (!actif) return
+        // `jourServi` : la date du serveur, pour ne proposer QUE la visite du jour.
+        const jour = res?.data?.date ?? null
+        setVisites((res?.data?.visites ?? []).map((v) => ({ ...v, jourServi: jour })))
+      })
       .catch(() => {})
     return () => { actif = false }
   }, [aAppVisites])
   return visites
+}
+
+/* Finale L5 (K6 : démarrer la visite du jour en 2 gestes depuis l'ouverture) —
+   le prochain jalon de la visite DU JOUR se pointe dès l'accueil, par la même
+   file hors ligne que « Ma journée » (chargée à la demande). */
+async function pointerJalonAccueil(visiteId, jalon) {
+  const { pointerJalon, positionAppareil } = await import('../../features/visites/visitesOffline')
+  return pointerJalon(visiteId, jalon, await positionAppareil())
 }
 
 export default function HomeMenu() {
@@ -225,6 +238,26 @@ export default function HomeMenu() {
   const visiteCommencee = maJournee.find(
     (v) => etapeTerrain(v, {}, { parHorodatage: true }) === 'terminer' && v.arrivee_le,
   ) ?? null
+  const visiteADemarrer = visiteCommencee ? null : (maJournee.find((v) => (
+    v.jourServi && v.date_prevue === v.jourServi
+    && ['route', 'arrivee'].includes(etapeTerrain(v, {}, { parHorodatage: true }))
+  )) ?? null)
+  const etapeADemarrer = visiteADemarrer
+    ? etapeTerrain(visiteADemarrer, {}, { parHorodatage: true }) : null
+  const [jalonEnVol, setJalonEnVol] = useState(false)
+  const [jalonErreur, setJalonErreur] = useState('')
+  const pointerDepuisAccueil = async () => {
+    setJalonEnVol(true); setJalonErreur('')
+    try {
+      await pointerJalonAccueil(
+        visiteADemarrer.id, etapeADemarrer === 'route' ? 'demarrer_route' : 'arriver')
+      navigate(etapeADemarrer === 'route' ? '/visites' : `/visites/${visiteADemarrer.id}`)
+    } catch {
+      setJalonErreur('Départ non enregistré. Ouvrez Visites et réessayez.')
+    } finally {
+      setJalonEnVol(false)
+    }
+  }
   // ODY6 — au pouce, la page n'est plus « un champ qu'on tape » mais « une
   // grille qu'on touche » : le champ ne prend PAS le focus au chargement
   // (le clavier logiciel masquerait la moitié des apps avant tout geste).
@@ -522,6 +555,21 @@ export default function HomeMenu() {
             <Play size={16} strokeWidth={1.75} aria-hidden="true" />
             {`Reprendre la visite — ${visiteCommencee.lead_nom ?? ''}`.replace(/ — $/, '')}
           </Button>
+        )}
+
+        {visiteADemarrer && (
+          <div className="mb-3">
+            <Button
+              type="button"
+              className="min-h-14 w-full"
+              disabled={jalonEnVol}
+              onClick={pointerDepuisAccueil}
+            >
+              <Play size={16} strokeWidth={1.75} aria-hidden="true" />
+              {`${etapeADemarrer === 'route' ? 'En route' : 'Arrivé'} — ${visiteADemarrer.lead_nom ?? 'visite du jour'}${visiteADemarrer.heure_debut ? ` · ${visiteADemarrer.heure_debut}` : ''}`}
+            </Button>
+            {jalonErreur && <p role="alert" className="mt-1 text-sm text-destructive">{jalonErreur}</p>}
+          </div>
         )}
 
         {sections.length === 0 ? (

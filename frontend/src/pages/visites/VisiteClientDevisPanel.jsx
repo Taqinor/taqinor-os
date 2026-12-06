@@ -3,6 +3,7 @@
 // identité/téléphone/WhatsApp/adresse/GPS + devis (numéro/statut/total TTC/
 // lignes) SANS `prix_achat` — le serveur ne l'expose déjà pas ici, ce panneau
 // n'en ajoute jamais un.
+import { MapPin } from 'lucide-react'
 import { Card, Badge } from '../../ui'
 import { formatMAD } from '../../lib/format'
 import { mapsUrl } from './visiteHelpers'
@@ -22,9 +23,13 @@ export default function VisiteClientDevisPanel({ clientPanel, devis, onWhatsapp,
   const maps = mapsUrl(clientPanel.gps_lat, clientPanel.gps_lng)
 
   return (
-    <Card className="mb-3 p-3 text-sm" data-testid="visite-client-devis-panel">
+    <Card
+      className={sansContact ? 'mb-3 border-0 bg-transparent p-0 text-sm shadow-none' : 'mb-3 p-3 text-sm'}
+      data-testid="visite-client-devis-panel"
+    >
       {!sansContact && <p className="font-medium">{clientPanel.lead_nom}</p>}
-      <p className="text-muted-foreground">
+      <p className={sansContact ? 'flex items-center gap-2 text-foreground' : 'text-muted-foreground'}>
+        {sansContact && <MapPin className="size-4 shrink-0" aria-hidden="true" />}
         {[clientPanel.adresse, clientPanel.ville].filter(Boolean).join(', ')}
       </p>
       {!sansContact && (

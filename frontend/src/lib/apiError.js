@@ -128,6 +128,20 @@ export function estEcritureExpiree(error) {
   return error?.code === 'ECONNABORTED' && !['get', 'head', 'options'].includes(verbe)
 }
 
+// AVIS342 — « Connexion perdue » est dit UNE fois par coupure (avant : un toast par requête échouée,
+// en plus du bandeau « Hors ligne »). Toute réponse du serveur clôt la coupure : la suivante est redite.
+let coupureSignalee = false
+
+/** Vrai pour la première requête sans réponse d'une coupure, faux pour les suivantes. */
+export function premiereErreurDeLaCoupure() {
+  if (coupureSignalee) return false
+  coupureSignalee = true
+  return true
+}
+
+/** Le serveur a répondu (succès ou erreur HTTP) : la coupure est finie. */
+export function finDeCoupure() { coupureSignalee = false }
+
 // Construit `{champ: premier message}` depuis un payload DRF `{champ: [...]}`
 // — ignore `detail`/`non_field_errors` (déjà traités comme message global).
 function fieldErrorsFrom(data) {

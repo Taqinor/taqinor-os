@@ -362,3 +362,29 @@ class DelaisVisitesTests(TestCase):
         sans_visite = [r['lead_id'] for r in self._get().data['en_retard']
                        if r['type'] == 'lead_sans_visite']
         self.assertEqual(sans_visite, [annulees.id])
+
+    def test_rendez_vous_manque_et_visite_renvoyee_sont_des_retards(self):
+        """Finale L5 (D4) — visite prévue ou à refaire dont la date est passée :
+        ligne `rendez_vous_manque` ; date à venir ou lead perdu : rien."""
+        import datetime
+
+        from django.utils import timezone
+        jour = timezone.localdate()
+        attendus = {}
+        for nom, statut, ecart in (('Manqué', 'brouillon', -6),
+                                   ('Renvoyé', 'a_refaire', -2),
+                                   ('À venir', 'brouillon', 2),
+                                   ('Perdu', 'brouillon', -4)):
+            lead = self._lead(nom, 10)
+            v = self._visite(lead, cree=_il_y_a(9), statut=statut)
+            VisiteTerrain.objects.filter(pk=v.pk).update(
+                date_prevue=jour + datetime.timedelta(days=ecart))
+            attendus[nom] = v
+        Lead.objects.filter(pk=attendus['Perdu'].lead_id).update(perdu=True)
+        lignes = {r['visite_id']: r for r in self._get().data['en_retard']
+                  if r['type'] == 'rendez_vous_manque'}
+        self.assertEqual(set(lignes),
+                         {attendus['Manqué'].id, attendus['Renvoyé'].id})
+        manque = lignes[attendus['Manqué'].id]
+        self.assertEqual(manque['jours'], 6)
+        self.assertEqual(manque['url'], f"/visites/{attendus['Manqué'].id}")
