@@ -40,6 +40,10 @@ import { GESTES, lireOutils } from './EtapeToit.helpers' // ACAL1728 — Annuler
 // La palette bleu nuit → or de la carte d'accès solaire est posée au DÉMARRAGE de l'atelier (useAtelierBoot,
 // ACAL1340), jamais ici : l'étape ne fait que la lire (couleurAccesActive) pour sa légende.
 
+/** R77 — la simulation sert la part de la consommation « non calculée » : `taux_couverture` absent ET un motif servi. */
+const partNonCalculee = (autoconsommation) => !!autoconsommation && !Number.isFinite(autoconsommation.taux_couverture)
+  && typeof autoconsommation.motif_absence === 'string' && autoconsommation.motif_absence.trim() !== ''
+
 /** ACAL1829 — la ligne d'une carte de taille (« 12 panneaux · 6,96 kWc · ≈ 82 % de la consommation ») : le nombre de chaque
     morceau est dessiné en gras (Archivo), le texte reste celui de la lecture ; le « · » ne se voit pas (l'écart le remplace). */
 function Seg({ texte }) {
@@ -126,7 +130,8 @@ function useServi(calepinageId, enregistreLe, servi = null, attendre = false) {
     // T4-X7-002 — la simulation de la pose a trouvé un ÉCART RÉEL avec la conception (`taux_source: 'autre_installation'` :
     // autre puissance, ou batterie d'un seul côté) : sa part de la consommation ne se lit plus à côté de cette pose. Seul ce
     // signal la tait (`'pose'` = aucun taux de conception, résultat rangé sans clé : comme avant).
-    partDeLaConception: resultat?.autoconsommation?.taux_source !== 'autre_installation',
+    // R77 — idem quand la simulation SERT la part « non calculée » (taux null et motif) : la carte ne dit pas « ≈ N % » à côté.
+    partDeLaConception: resultat?.autoconsommation?.taux_source !== 'autre_installation' && !partNonCalculee(resultat?.autoconsommation),
   }
 }
 

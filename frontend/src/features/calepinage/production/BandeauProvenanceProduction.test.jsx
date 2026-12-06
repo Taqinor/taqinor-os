@@ -7,7 +7,7 @@
    `apps/calepinage/contract_samples/calepinage_resultat.json` (PACT10/13 —
    `reponseContrat`, jamais une charge utile écrite à la main). */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { act, render, screen, cleanup, within } from '@testing-library/react'
+import { act, render, screen, cleanup, within, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -483,11 +483,12 @@ describe('ReglagesUtilises — prop ouvert (ACAL698)', () => {
 describe('ACAL995 — « Le devis annonce » seulement hors pose réelle', () => {
   const ville = exempleContrat('ventes', 'chiffrage_conception', 'exemple_ville')
   const pose = exempleContrat('ventes', 'chiffrage_conception', 'exemple')
-  const simule = (conception = undefined) => {
+  const simule = (conception = undefined, surcharge = null) => {
     const r = reponseContrat('calepinage', 'calepinage_resultat', 'exemple')
     r.data.production.total.p50_kwh = pose.production_annuelle_kwh.valeur
     r.data.pose.kwc = kwcPose // la pose a la taille de la conception (71 kWc), sauf quand le test la change
     if (conception !== undefined) r.data.conception = conception
+    if (surcharge) surcharge(r.data)
     calepinageApi.calepinages.resultat.mockResolvedValue(r)
   }
   let kwcPose = 71
@@ -521,6 +522,45 @@ describe('ACAL995 — « Le devis annonce » seulement hors pose réelle', () =>
       `Conception du lead (71,00 kWc) : ${formatNumber(ville.production_annuelle_kwh.valeur, { decimals: 0 })} kWh/an — production standard de la ville`
         .replace(/\s/g, ' '))
     expect(ligne).not.toHaveTextContent('sur cette pose')
+  })
+
+  // R77 (O1) — 7 581 contre 7 580 kWh/an : « (étude technique : −0,0 %) » faisait hésiter ; un écart arrondi à zéro se dit
+  // « identique à l'étude technique », jamais un signe devant un zéro.
+  it('R77 (O1) — écart arrondi à zéro : « identique à l’étude technique », jamais « −0,0 % »', async () => {
+    simule(undefined, (d) => { d.production.total.p50_kwh = ville.production_annuelle_kwh.valeur - 1 })
+    rendreAvec(ville)
+    // (avant l'arrivée du résultat la ligne porte un autre texte : on attend le texte voulu, pas la première ligne rendue)
+    const ligne = await screen.findByText(/identique à l’étude technique/)
+    expect(ligne.textContent.replace(/\s/g, ' ')).toBe(
+      `Le devis annonce : ${formatNumber(ville.production_annuelle_kwh.valeur, { decimals: 0 })} kWh/an — `.replace(/\s/g, ' ')
+      + 'production standard de la ville (identique à l’étude technique)')
+    expect(ligne.textContent).not.toMatch(/[−+-]0[,.]0/)
+  })
+
+  // R77 (rejeu 05/12) — devis lié à resynchroniser, taille différente : la ligne ne disait ni écart ni pourquoi, alors que le
+  // serveur sert `ecart_devis_motif`. Le motif est dit mot pour mot, avec le devis nommé ; sans écart chiffré, aucun %.
+  it('R77 (ACAL995) — devis lié à resynchroniser à une autre taille : le motif servi est dit, avec le devis nommé', async () => {
+    const MOTIF = 'Écart au devis non calculé : devis à resynchroniser, il décrit une autre conception que cette pose.'
+    kwcPose = 5.68
+    simule(undefined, (d) => {
+      d.ecart_devis = null
+      d.ecart_devis_motif = MOTIF
+      d.devis_lie_reference = 'DEV-202611-0161'
+    })
+    rendreAvec(ville, true)
+    const motif = await screen.findByTestId('acal995-ecart-motif')
+    expect(motif.textContent).toBe(`Le devis lié DEV-202611-0161 : ${MOTIF}`)
+    expect(motif.textContent).not.toMatch(/\d\s*%/)
+    // La ligne de la conception reste telle quelle (aucun pourcentage contre la simulation d'une autre taille).
+    expect(screen.getByTestId('acal995-devis-annonce')).not.toHaveTextContent('%')
+  })
+
+  it('R77 (ACAL995) — sans motif servi (aucun devis lié, ou écart servi) : aucune ligne de motif', async () => {
+    kwcPose = 5.68
+    simule(undefined, (d) => { d.ecart_devis_motif = '' })
+    rendreAvec(ville, false)
+    await screen.findByTestId('acal995-devis-annonce')
+    expect(screen.queryByTestId('acal995-ecart-motif')).toBeNull()
   })
 
   // Rejeu R5B (26/11) — la lecture de l'ouverture portait la pose d'avant (même taille que la conception) ; la pose
@@ -620,9 +660,25 @@ describe('ACAL995 — « Le devis annonce » seulement hors pose réelle', () =>
     rendreAvec(ville)
     // Espaces fines de `formatNumber` : comparées après normalisation des deux côtés.
     const espaces = (t) => t.replace(/\s/g, ' ')
-    expect(espaces((await screen.findByTestId('acal995-devis-annonce')).textContent)).toBe(espaces(
+    // Instabilité (R77) : on attend la ligne CHARGÉE, jamais celle d'avant la lecture du résultat.
+    await waitFor(() => expect(espaces(screen.getByTestId('acal995-devis-annonce').textContent)).toBe(espaces(
       `Le devis annonce : ${formatNumber(ville.production_annuelle_kwh.valeur, { decimals: 0 })} kWh/an — `
-      + `production standard de la ville (étude technique : −${formatNumber(11.5, { decimals: 1 })} %)`))
+      + `production standard de la ville (étude technique : −${formatNumber(11.5, { decimals: 1 })} %)`)))
+  })
+
+  // R77 — avant que `GET resultat/` ait répondu, la taille de la pose est inconnue : la ligne disait « Conception du lead … »
+  // puis changeait de phrase. État de lecture neutre : rien de chiffré tant que le résultat n'est pas lu.
+  it('R77 — résultat pas encore lu : aucune ligne chiffrée ; une fois lu : la vraie ligne', async () => {
+    const r = reponseContrat('calepinage', 'calepinage_resultat', 'exemple')
+    r.data.production.total.p50_kwh = pose.production_annuelle_kwh.valeur
+    r.data.pose.kwc = kwcPose
+    let rendre
+    calepinageApi.calepinages.resultat.mockReturnValue(new Promise((resolu) => { rendre = resolu }))
+    rendreAvec(ville)
+    await act(async () => { await Promise.resolve() })
+    expect(screen.queryByTestId('acal995-devis-annonce')).toBeNull()
+    await act(async () => { rendre(r) })
+    expect(await screen.findByTestId('acal995-devis-annonce')).toHaveTextContent('Le devis annonce')
   })
 
   // T4-X2-002 (rejeu X9) — la ligne passait de « P50 6 926 kWh/an (simulation) » à l'estimation de l'atelier au seul

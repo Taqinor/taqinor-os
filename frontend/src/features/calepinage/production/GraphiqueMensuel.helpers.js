@@ -18,11 +18,12 @@ export function lectureMensuelle(data) {
   return { prod, conso }
 }
 
-/** Trois repères ronds (pas de 1, 2 ou 5 × 10^n) dont le plus haut couvre `max` : `{ pas, haut }`. */
+/** Trois repères ronds (pas de 1, 2, 2,5 ou 5 × 10^n) dont le plus haut couvre `max` : `{ pas, haut }`.
+    R77 (O2) — le pas 2,5 évite l'axe à 1 500 pour un maximum de 734 (repères 250 / 500 / 750). */
 export function echelle(max) {
   const brut = max / 3
   const p = 10 ** Math.floor(Math.log10(brut))
-  const pas = [1, 2, 5, 10].map((m) => m * p).find((s) => s >= brut) ?? 10 * p
+  const pas = [1, 2, 2.5, 5, 10].map((m) => m * p).find((s) => s >= brut) ?? 10 * p
   return { pas, haut: pas * 3 }
 }
 

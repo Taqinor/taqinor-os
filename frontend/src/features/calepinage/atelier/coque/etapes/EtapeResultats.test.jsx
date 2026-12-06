@@ -479,6 +479,20 @@ describe('Étape Résultats — résultat complet à la maquette v2 (ACAL1832)',
     expect(mois2).not.toHaveTextContent('Journée type') // aucune série horaire servie : pas de bascule
   })
 
+  it('R77 (O2) : max mensuel 734 kWh ⇒ l’axe monte au repère rond suivant (750), pas à 1 500 ; chaque repère est un pas rond', async () => {
+    const d = COMPLET_MAQUETTE()
+    d.production.mensuel = d.production.mensuel.map((m, i) => ({ ...m, p50_kwh: i === 6 ? 734 : 400 + i * 10 }))
+    d.autoconsommation.par_mois = d.autoconsommation.par_mois.map((m) => ({ ...m, consommation_kwh: 500 }))
+    servir(d)
+    rendre()
+    const mois = await screen.findByTestId('cal-resultats-mois')
+    const reperes = [...mois.querySelectorAll('.cal-res-axe span')].map((s) => Number(s.textContent.replace(/\s/g, '')))
+    expect(reperes).toEqual([0, 250, 500, 750])
+    // Le plus grand mois remplit presque tout l'axe (734 / 750), pas la moitié.
+    const barres = [...mois.querySelectorAll('.cal-res-barre')].map((b) => Number.parseFloat(b.style.height))
+    expect(Math.max(...barres)).toBeGreaterThan(95)
+  })
+
   it('« Du soleil au réseau » : chaque piste porte le restant puis CETTE perte (les pourcentages servis)', async () => {
     servir(COMPLET_MAQUETTE())
     rendre()
@@ -1796,7 +1810,8 @@ describe('Étape Résultats — « Du soleil au réseau » à cinq postes (ACAL1
     expect(ombres).toHaveTextContent('Ombres proches')
     expect(ombres).toHaveTextContent('non compté')
     // La CAUSE courte servie (`cause`), jamais le paragraphe technique de `etapes[].motif_omission`.
-    expect(ombres).toHaveTextContent('non compté — aucun obstacle saisi')
+    expect(ombres).toHaveTextContent('non compté')
+    expect(ombres).toHaveTextContent('aucun obstacle saisi') // R77 O6 bis : dans le détail replié
     expect(ombres).not.toHaveTextContent('document de toiture')
     expect(ombres.querySelector('.cal-res-piste')).toBeNull()
     // Les quatre autres : le restant part de 100 (le poste non compté ne retire rien).
@@ -1804,6 +1819,68 @@ describe('Étape Résultats — « Du soleil au réseau » à cinq postes (ACAL1
     expect(pistes).toHaveLength(4)
     expect(Number.parseFloat(pistes[0].firstElementChild.style.width)).toBeCloseTo(97, 5)
     expect(Number.parseFloat(pistes[3].firstElementChild.style.width)).toBeCloseTo(100 - 3 - 6.4 - 4.5 - 3.1, 5)
+  })
+})
+
+/* R77 (O6) — « Pertes au total 21,4 % » (servi arrondi au dixième) à côté de « Électricité produite 78,7 % » (servi à 78,65,
+   arrondi à part) : 100,1 lu. Le second se déduit du premier arrondi, jamais l'inverse (les kWh ne bougent pas). */
+describe('Étape Résultats — pertes et production font 100 % à l’écran (R77 O6)', () => {
+  const lire = (texte) => Number.parseFloat(texte.replace(/[^\d,]/g, '').replace(',', '.'))
+
+  it('21,4 % de pertes (servi 21,4) et arrivée servie 78,65 : « 78,6 % », la somme lue fait 100,0', async () => {
+    const d = COMPLET_MAQUETTE()
+    d.production.total.total_loss_pct = 21.4
+    d.cascade.total_pct = 21.4
+    d.cascade.postes_lisibles.total_pct = 21.4
+    d.cascade.postes_lisibles.arrivee_pct = 78.65
+    servir(d)
+    rendre()
+    const tuile = await screen.findByText('Pertes au total')
+    const pertes = lire(tuile.closest('.cal-res-tuile').querySelector('.cal-res-tuile-valeur').textContent)
+    const arrivee = lire(within(await screen.findByTestId('cal-resultats-pertes')).getByText('Électricité produite')
+      .closest('.cal-res-poste').querySelector('.cal-res-poste-pct').textContent)
+    expect(pertes).toBe(21.4)
+    expect(arrivee).toBe(78.6)
+    expect(Math.round((pertes + arrivee) * 10) / 10).toBe(100)
+  })
+
+  it('deux sources qui divergent vraiment (écart > 0,1) : l’arrivée servie est montrée telle quelle, jamais forcée', async () => {
+    const d = COMPLET_MAQUETTE()
+    d.production.total.total_loss_pct = 21.4
+    d.cascade.total_pct = 21.4
+    d.cascade.postes_lisibles.arrivee_pct = 84.4
+    servir(d)
+    rendre()
+    const carte = await screen.findByTestId('cal-resultats-pertes')
+    expect(within(carte).getByText('Électricité produite').closest('.cal-res-poste')).toHaveTextContent('84,4')
+  })
+})
+
+/* R77 (O6 bis) — « Ombres proches » non compté s'affichait en bloc de texte dans la cellule centrale (la cause entière, sur
+   plusieurs lignes, à la place de la piste). Même forme que les autres lignes : un mot court « non compté » en rangée, la cause
+   dans un détail replié. Structure seulement : le rendu réel est à voir par le relecteur (geste dans le rapport). */
+describe('Étape Résultats — poste non compté : une ligne, la cause repliée (R77 O6 bis)', () => {
+  it('la cellule centrale montre « non compté » seul ; la cause est dans un <details> replié, hors du résumé', async () => {
+    const d = COMPLET_MAQUETTE()
+    const [ombres, ...autres] = d.cascade.postes_lisibles.postes
+    d.cascade.postes_lisibles.postes = [
+      { ...ombres, perte_kwh: null, perte_pct: null, statut: 'non_compte', cause: 'aucun obstacle saisi',
+        etapes: [{ etape: 'ombrage_proche', motif_omission: 'texte technique' }] },
+      ...autres,
+    ]
+    servir(d)
+    rendre()
+    const carte = await screen.findByTestId('cal-resultats-pertes')
+    const poste = carte.querySelector('[data-poste="ombres_proches"]')
+    // Trois cellules comme les autres lignes : nom, milieu, pourcentage.
+    expect(poste.children).toHaveLength(3)
+    const detail = poste.querySelector('details')
+    expect(detail).not.toBeNull()
+    expect(detail.open).toBe(false)
+    expect(detail.querySelector('summary')).toHaveTextContent(/^non compté$/)
+    expect(detail.querySelector('summary')).not.toHaveTextContent('aucun obstacle')
+    expect(within(detail).getByTestId('cal-res-poste-motif-ombres_proches')).toHaveTextContent('aucun obstacle saisi')
+    expect(poste.querySelector('.cal-res-piste')).toBeNull()
   })
 })
 

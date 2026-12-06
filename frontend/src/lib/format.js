@@ -149,6 +149,25 @@ export function formatPercent(value, { decimals = 0, locale } = {}) {
   return `${body} %`
 }
 
+/**
+ * R77 (O1) — LE formateur d'un écart en % : signé (« −11,5 % », « +3,2 % »), une décimale, et SANS signe quand l'écart
+ * affiché serait zéro (« 0,0 % », jamais « −0,0 % » : −0,013 % arrondi à une décimale n'est pas négatif). Le signe est
+ * décidé sur le texte arrondi qu'on affiche, pas sur la valeur brute.
+ */
+export function formatEcartPct(value, { decimals = 1, locale } = {}) {
+  const n = toNumber(value)
+  if (n === null) return '—'
+  const corps = formatNumber(Math.abs(n), { decimals, locale })
+  const nul = !/[1-9]/.test(corps)
+  return `${nul ? '' : (n < 0 ? '−' : '+')}${corps} %`
+}
+
+/** R77 (O1) — l'écart affiché (à `decimals` décimales) vaut zéro : l'écran dit « identique », jamais un écart signé. */
+export function ecartEstNul(value, { decimals = 1 } = {}) {
+  const n = toNumber(value)
+  return n !== null && !/[1-9]/.test(formatNumber(Math.abs(n), { decimals }))
+}
+
 function asDate(value) {
   if (!value) return null
   const d = value instanceof Date ? value : new Date(value)

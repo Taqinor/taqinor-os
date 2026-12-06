@@ -4,7 +4,7 @@ import { PVGIS_LIVE_LOSS_PCT } from '@rooflib/systemLoss'
 import { tailleDifferente, texteKwc } from '@roofpro/tailleConception' // T4-X9 — LE prédicat de taille
 import calepinageApi from '../../../api/calepinageApi'
 import useResource from '../../../hooks/useResource'
-import { formatDate, formatNumber, formatPercent } from '../../../lib/format'
+import { ecartEstNul, formatDate, formatEcartPct, formatNumber, formatPercent } from '../../../lib/format'
 import { PARAM_ONGLET } from '../atelier/onglets'
 import { ecouterResultat } from '../atelier/simulationFraiche'
 import { estProfilDepart, MENTION_PUBLIEE } from '../reglages/profilDepart'
@@ -59,7 +59,7 @@ function useSourceCarte() {
     « à jour » : la ligne dit « Le devis annonce » sans nommer de devis, comme avant. */
 export default function BandeauProvenanceProduction({ calepinageId, chiffrage = null, devisLie = false, variante = false }) {
   const source = useSourceCarte()
-  const { data: lu } = useResource(
+  const { data: lu, loading: enLecture } = useResource(
     () => calepinageApi.calepinages.resultat(calepinageId), calepinageId,
     {
       select: (r) => r.data,
@@ -108,8 +108,14 @@ export default function BandeauProvenanceProduction({ calepinageId, chiffrage = 
         </span>
       )}
       <EcartDevis ecart={data?.ecart_devis} borneHaute={borneHaute} />
-      <DevisAnnonce chiffrage={chiffrage} p50={aSimulation ? p50 : null} borneHaute={borneHaute} devisLie={devisLie}
-        kwcPose={data?.pose?.kwc} conception={variante ? null : data?.conception} />
+      {/* R77 — état de lecture neutre : tant que `GET resultat/` n'a pas répondu, la taille de la pose est inconnue et la ligne
+          disait « Conception du lead … » avant de changer de phrase. Rien de chiffré avant la lecture (échec : l'ancienne ligne). */}
+      {!(enLecture && !data) && (
+        <DevisAnnonce chiffrage={chiffrage} p50={aSimulation ? p50 : null} borneHaute={borneHaute} devisLie={devisLie}
+          kwcPose={data?.pose?.kwc} conception={variante ? null : data?.conception}
+          motifEcart={variante || data?.ecart_devis != null ? '' : data?.ecart_devis_motif}
+          nomDevisLie={data?.devis_lie_reference || data?.conception?.devis_lie?.reference || ''} />
+      )}
     </p>
   )
 }
@@ -147,7 +153,7 @@ function phraseDuDevis(conception, devisLie) {
   return { annonce: null, suite: lie.a_jour === false ? `${nom} ne porte pas la pose enregistrée (à resynchroniser).` : `Devis lié : ${lie.reference || 'sans référence'}.` }
 }
 
-function DevisAnnonce({ chiffrage, p50, borneHaute = null, devisLie = false, kwcPose = null, conception = null }) {
+function DevisAnnonce({ chiffrage, p50, borneHaute = null, devisLie = false, kwcPose = null, conception = null, motifEcart = '', nomDevisLie = '' }) {
   const prod = chiffrage?.production_annuelle_kwh
   if (!prod) return null
   if (prod.etat === 'non_servi' || prod.etat === 'indisponible') {
@@ -164,10 +170,20 @@ function DevisAnnonce({ chiffrage, p50, borneHaute = null, devisLie = false, kwc
   // que le chiffre est celui de « cette pose » — la ligne nomme la conception et SA taille, comme à une autre taille.
   const poseInconnue = typeof kwcConception === 'number' && typeof kwcPose !== 'number'
   if (poseInconnue || tailleDifferente(kwcConception, kwcPose)) {
+    // R77 (ACAL995) — pas d'écart à une autre taille, mais le serveur dit POURQUOI (`ecart_devis_motif`, ex. « devis à
+    // resynchroniser ») : la ligne le reprend mot pour mot, devis nommé (comme `EtapeResultats::DevisSansEcart`), jamais un chiffre.
+    const motif = typeof motifEcart === 'string' ? motifEcart : ''
     return (
-      <span className="block" data-testid="acal995-devis-annonce">
-        {`Conception du lead (${texteKwc(kwcConception)}) : ${formatNumber(prod.valeur, { decimals: 0 })} kWh/an — ${ORIGINE_ANNONCE[prod.source]}`}
-      </span>
+      <>
+        <span className="block" data-testid="acal995-devis-annonce">
+          {`Conception du lead (${texteKwc(kwcConception)}) : ${formatNumber(prod.valeur, { decimals: 0 })} kWh/an — ${ORIGINE_ANNONCE[prod.source]}`}
+        </span>
+        {motif && (
+          <span className="block" data-testid="acal995-ecart-motif">
+            {nomDevisLie ? `Le devis lié ${nomDevisLie} : ${motif}` : `Devis lié : ${motif}`}
+          </span>
+        )}
+      </>
     )
   }
   const ecart = typeof p50 === 'number' ? ((p50 - prod.valeur) / prod.valeur) * 100 : null
@@ -182,7 +198,7 @@ function DevisAnnonce({ chiffrage, p50, borneHaute = null, devisLie = false, kwc
   return (
     <span className="block" data-testid="acal995-devis-annonce">
       {`${sujet} : ${chiffre}`}
-      {ecart !== null && ` (étude technique : ${ecart < 0 ? '−' : '+'}${formatNumber(Math.abs(ecart), { decimals: 1 })} %${borneHaute ? ` — ${borneHaute}` : ''})`}
+      {ecart !== null && ` (${ecartEstNul(ecart) ? 'identique à l’étude technique' : `étude technique : ${formatEcartPct(ecart)}`}${borneHaute ? ` — ${borneHaute}` : ''})`}
       {suite && ` ${suite}`}
     </span>
   )
@@ -199,14 +215,13 @@ function DevisAnnonce({ chiffrage, p50, borneHaute = null, devisLie = false, kwc
 function EcartDevis({ ecart, borneHaute = null }) {
   if (!ecart) return null
   const pct = ecart.ecart_pct
-  const signe = typeof pct === 'number' && pct > 0 ? '+' : ''
   return (
     <span className="block" data-testid="acal-ecart-devis">
       {'Devis : '}
       {formatNumber(ecart.production_devis_kwh, { decimals: 0 })}
       {' kWh/an (production imprimée au client)'}
       {pct !== null && pct !== undefined && (
-        <>{' — écart '}{signe}{formatNumber(pct, { decimals: 1 })}{' %'}{borneHaute ? ` (${borneHaute})` : ''}</>
+        <>{' — écart '}{formatEcartPct(pct)}{borneHaute ? ` (${borneHaute})` : ''}</>
       )}
     </span>
   )
@@ -257,7 +272,6 @@ export function Suppose({ suppose, calepinageId = null }) {
 export function EcartPvgis({ validation }) {
   const pct = validation?.ecart_pct
   if (typeof pct !== 'number') return null
-  const signe = pct < 0 ? '−' : (pct > 0 ? '+' : '')
   const sansVerdict = validation.tolerance_pct == null && validation.verdict == null
   // ACAL1933 — « sans <designation>, que PVGIS compte » : les étapes omises SERVIES (`pertes_totales.omises_vs_pvgis`).
   const omises = (Array.isArray(validation.pertes_totales?.omises_vs_pvgis) ? validation.pertes_totales.omises_vs_pvgis : [])
@@ -267,7 +281,7 @@ export function EcartPvgis({ validation }) {
     : ''
   return (
     <p className="text-sm text-muted-foreground" data-testid="acal854-ecart-pvgis">
-      {`Comparé à PVGIS au même endroit${validation.pertes_totales?.egales === true ? ', à pertes système égales' : ''}${sans} : `}{signe}{formatNumber(Math.abs(pct), { decimals: 1 })}{' %'}
+      {`Comparé à PVGIS au même endroit${validation.pertes_totales?.egales === true ? ', à pertes système égales' : ''}${sans} : `}{formatEcartPct(pct)}
       <Pourquoi cle="production.ecart_pvgis" valeurs={{ validation }} />{/* ACAL873 */}
       {sansVerdict && (
         <span className="block text-xs" data-testid="acal854-sans-verdict">

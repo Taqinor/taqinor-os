@@ -903,6 +903,17 @@ describe('étape Panneaux — sur la carte', () => {
     expect(document.body).not.toHaveTextContent('82 % de la consommation')
   })
 
+  // R77 (à vérifier, carte de recommandation) — « ≈ 82 % de la consommation » (design-context) ne se lit jamais à côté de
+  // « non calculée » (`autoconsommation.taux_couverture` servi à null avec son motif) : une seule lecture, celle de la simulation.
+  it('R77 — la simulation sert la part « non calculée » (taux null + motif) : la carte ne dit pas « ≈ 82 % »', async () => {
+    servir({ resultat: { simule: true, autoconsommation: { taux_couverture: null, motif_absence: 'Aucune consommation connue.' } } })
+    monterConstructeur()
+    rendre()
+    await waitFor(() => expect(calepinageApi.calepinages.resultat).toHaveBeenCalled())
+    await waitFor(() => expect(within(noeudCarte).getByTestId('cal-sur-carte-resume')).not.toHaveTextContent('≈ 82 %'))
+    expect(document.body).not.toHaveTextContent('82 % de la consommation')
+  })
+
   // Revue du 25/11 — `'pose'` = aucun taux de conception au moment de la simulation (conception pas encore complète,
   // pas de lead…) ; `'conception'` = ses taux ; aucune clé = résultat rangé d'avant : la part servie reste dite.
   for (const [cas, autoconsommation] of [
