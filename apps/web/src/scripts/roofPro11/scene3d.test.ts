@@ -522,6 +522,37 @@ describe('R3 — la clé de module de la scène est celle du serveur (`panels[].
     expect([0, 1, 2, 3].map(fn)).toEqual([AFFECTATION_UNASSIGNED, ...[0, 1, 2].map((k) => lireCouleurServie(COULEURS[k]))]);
   });
 
+  // ACAL1299 / ACAL1984 (R60, S2) — forme RÉELLE servie : pan de 16 modules en paysage (4 colonnes × 4 rangées), `n` de 1 à
+  // 16 écrits rangée par rangée du sud au nord ; au rechargement le dossier est REPOSÉ sur la lattice fraîchement pavée
+  // (`hydrateLayout`, re-snap au plus proche) : les centres RENDUS ne tombent plus au centimètre des centres STOCKÉS. Seule la
+  // colonne est coïncidait : 4 modules colorés sur 16, 12 gris alors que la table servie les raccordait (8 + 8).
+  // Fixture réduite : seuls les indices, `n` et centres du repère du pan ; les centres rendus (colonne est identique, trois
+  // autres décalées de 2 à 6 cm sur l'axe de la rangée) reproduisent l'écart observé, pas des valeurs relevées sur la pile.
+  const COLONNES_STOCKEES = [-3.808, -1.404, 1.0, 3.404];
+  const COLONNES_RENDUES = [-3.748, -1.364, 1.02, 3.404];
+  const RANGEES = [-1.7105, -0.3575, 0.9955, 2.3485];
+  const centres = (colonnes: number[]) => RANGEES.flatMap((cy) => colonnes.map((cx) => ({ cx, cy })));
+  const NUMEROS_16 = plage(1, 16);
+
+  it('ACAL1299 — centres rendus décalés de quelques centimètres des centres stockés : les 16 modules gardent LEUR clé', () => {
+    registreAtelier.absorberDocument(stockeMelange('area-2', centres(COLONNES_STOCKEES).map((c) => [c.cx, c.cy]), NUMEROS_16));
+    const cellules = plage(0, 16);
+    const ids = identifiantsModulesParCellule(cellules, 'area-2', centres(COLONNES_RENDUES));
+    expect(ids).toEqual(NUMEROS_16.map((n) => `area-2#${n}`));
+    // Deux chaînes de 8 servies (n 9–16 chaîne 1, n 1–8 chaîne 2) : les 16 modules prennent la couleur de la leur.
+    const lignes = NUMEROS_16.map((n) => ({ module: `area-2#${n}`, chaine: n > 8 ? 1 : 2, mppt: 1, couleur_chaine: n > 8 ? BLEU : ORANGE }));
+    const fn = affectationColorFn(buildAffectationColoring(lignes, 'chaine'), ids)!;
+    cellules.forEach((c) => expect(fn(c)).toEqual(lireCouleurServie(c + 1 > 8 ? BLEU : ORANGE)));
+  });
+
+  it('ACAL1299 — un module rendu à plus d’un demi-pas de tout module stocké reste GRIS, et deux modules ne partagent jamais une clé', () => {
+    registreAtelier.absorberDocument(stockeMelange('area-2', centres(COLONNES_STOCKEES).map((c) => [c.cx, c.cy]), NUMEROS_16));
+    const rendus = [...centres(COLONNES_RENDUES), { cx: 3.404, cy: 5.0 }]; // un 17e module posé là où rien n'est stocké
+    const ids = identifiantsModulesParCellule(plage(0, 17), 'area-2', rendus);
+    expect(ids[16]).toBeUndefined();
+    expect(new Set(ids.slice(0, 16)).size).toBe(16);
+  });
+
   it('document ancien sans n : la clé est le rang AU DOCUMENT du panneau au même endroit (règle serveur)', () => {
     registreAtelier.absorberDocument(stockeMelange('ancien', [[2.4, 0], [0, 0], [1.2, 0]], [undefined, 7, undefined]));
     const ids = identifiantsModulesParCellule([0, 1, 2], 'ancien', [{ cx: 0, cy: 0 }, { cx: 1.2, cy: 0 }, { cx: 2.4, cy: 0 }]);

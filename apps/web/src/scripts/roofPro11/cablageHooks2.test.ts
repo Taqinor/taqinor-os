@@ -249,6 +249,22 @@ describe('CALX122 câblage — l’ombrage d’un module s’affiche au survol',
     expect(bulle.texte()).toBe('');
   });
 
+  it('ACAL729 : la bulle a un fond, un texte contrasté et un filet, en clair comme en sombre (lisible sur panneau noir)', () => {
+    const classes = (creerInfoBulleOmbrage().element()?.className ?? '').split(/\s+/);
+    // Clair : fond blanc dense + texte `#0c1335` ; sombre (`.dark`) : fond `#0c1335` 0,82 + texte `#f3f5fb`.
+    expect(classes).toContain('bg-[rgba(255,255,255,0.92)]');
+    expect(classes).toContain('text-[#0c1335]');
+    expect(classes).toContain('[.dark_&]:bg-[rgba(12,19,53,0.82)]');
+    expect(classes).toContain('[.dark_&]:text-[#f3f5fb]');
+    // Filet, ombre, rayon : la pièce se détache du panneau qu'elle recouvre.
+    for (const c of ['border', 'shadow-lg', 'rounded-xl', 'border-[rgba(12,19,53,0.14)]', '[.dark_&]:border-[rgba(255,255,255,0.16)]']) {
+      expect(classes).toContain(c);
+    }
+    // Pas de fond transparent, texte de 12 px (`text-xs`) au moins.
+    expect(classes).not.toContain('bg-transparent');
+    expect(classes).toContain('text-xs');
+  });
+
   it('un seul `div` pour tout l’atelier (deux créations le réutilisent)', () => {
     const a = creerInfoBulleOmbrage();
     const b = creerInfoBulleOmbrage();

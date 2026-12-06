@@ -1264,6 +1264,26 @@ describe('EtapeElectrique — étape guidée de la coque (maquette Électrique)'
     expect(within(barre).queryByText(/Déplacer l/)).toBeNull()
   })
 
+  it('R60 O2 — la légende des chaînes est posée AU-DESSUS de la barre d’actions : la barre (5 boutons avec un onduleur) ne la recouvre jamais', async () => {
+    servirEtape()
+    const carte = rendreEtape({ builderApi: { setAffectationChaines: vi.fn() } })
+    const legende = await within(carte).findByRole('group', { name: 'Couleurs des chaînes' })
+    const outils = carte.querySelector('.cel-barre-outils')
+    expect(outils).not.toBeNull()
+    const { readFileSync } = await import('node:fs')
+    const feuille = document.createElement('style')
+    feuille.textContent = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/53-etape-electrique.css`, 'utf8')
+    document.head.appendChild(feuille)
+    try {
+      const px = (v) => parseFloat(v)
+      const barre = getComputedStyle(outils.closest('.cel-barre'))
+      // Le bas de la légende est au moins le bas de la barre + la hauteur de ses outils : verticalement, aucun recouvrement.
+      expect(px(getComputedStyle(legende).bottom)).toBeGreaterThanOrEqual(px(barre.bottom) + px(getComputedStyle(outils).height))
+    } finally {
+      feuille.remove()
+    }
+  })
+
   it('carte : un câble non mesuré garde sa ligne et DIT pourquoi (jamais une longueur inventée) ; sans constructeur, aucune légende', async () => {
     const r = resultat()
     r.troncons = null

@@ -47,7 +47,8 @@ import { FLOORS, FLOOR_HEIGHT_M } from './constants';
 import { phraseVerdictOmbrage } from './verdictOmbrage'; // ACAL715
 import { libelleModuleAffecte } from './libellesAffectation'; // ACAL729
 import { buildAffectationColoring } from './scene3d'; // ACAL729
-import { registreAtelier } from './numerotation'; // R3 (visuel lot 7)
+import { poserEtiquettesNumeros, registreAtelier } from './numerotation'; // R3 (visuel lot 7), ACAL1299
+import * as THREE from 'three'; // ACAL1299
 import { fallbackPerKwc } from '../../lib/productionEngine';
 import { hourlyShadeFactors, proposeShadedRemoval, type ShadeObstructionENU } from '../../lib/shadingEngine';
 
@@ -861,6 +862,32 @@ describe('ACAL1947 — info-bulle d’un module d’un pan au libellé ≠ ident
     const ui = createShadingUi(ctx, { map, setStatus: () => {}, recalcDisplays: () => {}, applyHeatmap: () => {} });
     try {
       expect(ui.moduleShadeTooltip(0)).toContain('chaîne 3');
+    } finally {
+      registreAtelier.oublier();
+    }
+  });
+
+  // ACAL1299 / ACAL729 (R60, S2) — même cause que la coloration : au rechargement le dossier est reposé sur la lattice
+  // pavée de neuf, les centres rendus sont à quelques centimètres des centres stockés ; l'info-bulle de ces modules ne disait
+  // pas leur chaîne. Un seul correctif (`identifiantsModulesParCellule`) sert la coloration et l'info-bulle.
+  it('centres rendus décalés de quelques centimètres des centres stockés ⇒ l’info-bulle du module décalé dit « chaîne 2 »', () => {
+    document.body.innerHTML = '';
+    registreAtelier.absorberDocument({ zones: [{ id: 'z1', geometry: { panels: [{ cx: 0, cy: 0, n: 1 }, { cx: 2.404, cy: 0, n: 2 }] } }] });
+    const rendus = [{ cx: 0, cy: 0 }, { cx: 2.384, cy: 0 }];
+    poserEtiquettesNumeros({ three: THREE, racine: new THREE.Group(), panId: 'z1', modules: rendus, matrices: [], zoom: null });
+    const zone = { id: 'z1', label: 'Zone 1', vertices: [], obstacles: [], buildingId: null };
+    const ctx = {
+      areas: [zone], activeAreaId: 'z1', vertices: [[-7.6, 33.5], [-7.5999, 33.5], [-7.5999, 33.5001]], closed: true,
+      obstacles: [], batiments: [], shadeObstructions: [], environment: [], activeArea: () => zone, pushWorkshopHistory: () => {},
+      centroid: [-7.6, 33.5], centroidLat: 33.5, prodPerKwc: null, shadeFactors: null,
+      layoutPlan: { grid: { panels: rendus, kwc: 1 } }, activePanelCellIndex: [0, 1],
+      affectationColoration: buildAffectationColoring([{ module: 'z1#1', chaine: 1, mppt: 1 }, { module: 'z1#2', chaine: 2, mppt: 1 }], 'chaine'),
+    } as unknown as Ctx;
+    const map = new Proxy({}, { get: () => () => undefined }) as never;
+    const ui = createShadingUi(ctx, { map, setStatus: () => {}, recalcDisplays: () => {}, applyHeatmap: () => {} });
+    try {
+      expect(ui.moduleShadeTooltip(0)).toContain('chaîne 1');
+      expect(ui.moduleShadeTooltip(1)).toContain('chaîne 2');
     } finally {
       registreAtelier.oublier();
     }

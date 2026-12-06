@@ -82,7 +82,7 @@ export default function ResultatAvantSimulation({
             )}
         </section>
       </div>
-      <CeQuiEstSur data={data} parcours={parcours} />
+      <CeQuiEstSur data={data} parcours={parcours} calepinageId={calepinageId} />
     </div>
   )
 }

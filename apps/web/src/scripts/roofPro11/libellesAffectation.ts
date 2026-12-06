@@ -76,6 +76,10 @@ export function identifiantsModulesParCellule(
       if (!parPlace.has(place)) parPlace.set(place, `${libelle}#${numeros.length ? numeros[i] : i + 1}`);
     });
     cellules.forEach((cellule, k) => { ids[cellule] = parPlace.get(cleEmplacement(rendus[k].cx, rendus[k].cy)); });
+    // ACAL1299 — au rechargement le dossier est reposé sur la lattice fraîchement pavée (re-snap au plus proche) : un
+    // module rendu peut n'être qu'À QUELQUES CENTIMÈTRES de son centre stocké. Les modules restés sans clé sont alors
+    // appariés, un pour un, au panneau stocké non apparié le plus proche, sous un demi-pas de pose.
+    apparierAuPlusProche(stockes, rendus, cellules, ids, libelle, numeros);
     return ids;
   }
   // Sans rendu connu de ce pan : le rang trié porte le `n` du même rang (commit 4e058d760) ; sans document
@@ -87,4 +91,74 @@ export function identifiantsModulesParCellule(
     ids[cellule] = `${libelle}#${stables ? stables[i] : i + 1}`;
   });
   return ids;
+}
+
+/** Plus petite distance entre deux centres du pan (m), `null` s'il n'y en a pas deux : sert de pas de pose. */
+function plusPetitPas(centres: readonly { cx: number; cy: number }[]): number | null {
+  const tries = [...centres].sort((a, b) => a.cx - b.cx);
+  let mini = Infinity;
+  for (let i = 0; i < tries.length; i++) {
+    for (let j = i + 1; j < tries.length && tries[j].cx - tries[i].cx < mini; j++) {
+      mini = Math.min(mini, Math.hypot(tries[j].cx - tries[i].cx, tries[j].cy - tries[i].cy));
+    }
+  }
+  return Number.isFinite(mini) && mini > 0 ? mini : null;
+}
+
+/**
+ * ACAL1299 — second temps de l'appariement : chaque module rendu SANS clé prend celle du panneau stocké encore libre
+ * le plus proche, à moins d'un DEMI-PAS de pose (la moitié du plus petit écart entre deux panneaux stockés : au-delà, ce
+ * serait peut-être un autre module). Un pour un : un panneau stocké ne nomme jamais deux modules. Rien d'apparié ⇒ rien
+ * de dit (gris), jamais un rang d'un autre module. Index par cases de la taille du demi-pas : coût proportionnel au voisinage.
+ */
+function apparierAuPlusProche(
+  stockes: readonly { cx: number; cy: number }[],
+  rendus: readonly { cx: number; cy: number }[],
+  cellules: readonly number[],
+  ids: (string | undefined)[],
+  libelle: string,
+  numeros: readonly number[],
+): void {
+  const pas = plusPetitPas(stockes);
+  const portee = pas == null ? null : pas / 2;
+  const prises = new Set<string>();
+  const sansCle: number[] = [];
+  cellules.forEach((cellule, k) => { const deja = ids[cellule]; if (deja) prises.add(deja); else sansCle.push(k); });
+  const cle = (i: number) => `${libelle}#${numeros.length ? numeros[i] : i + 1}`;
+  const libres: number[] = [];
+  stockes.forEach((_, i) => { if (!prises.has(cle(i))) libres.push(i); });
+  if (!libres.length || !sansCle.length) return;
+  if (portee == null) {
+    // Un seul panneau stocké : pas de pas de pose ; un module rendu, un panneau stocké ⇒ le même.
+    if (stockes.length === 1 && rendus.length === 1) ids[cellules[sansCle[0]]] = cle(libres[0]);
+    return;
+  }
+  const case_ = (v: number) => Math.floor(v / portee);
+  const index = new Map<string, number[]>();
+  for (const i of libres) {
+    const c = `${case_(stockes[i].cx)}:${case_(stockes[i].cy)}`;
+    (index.get(c) ?? index.set(c, []).get(c)!).push(i);
+  }
+  const paires: { d: number; k: number; i: number }[] = [];
+  for (const k of sansCle) {
+    const cx = case_(rendus[k].cx);
+    const cy = case_(rendus[k].cy);
+    for (let dx = -1; dx <= 1; dx++) {
+      for (let dy = -1; dy <= 1; dy++) {
+        for (const i of index.get(`${cx + dx}:${cy + dy}`) ?? []) {
+          const d = Math.hypot(stockes[i].cx - rendus[k].cx, stockes[i].cy - rendus[k].cy);
+          if (d < portee) paires.push({ d, k, i });
+        }
+      }
+    }
+  }
+  paires.sort((a, b) => a.d - b.d || a.k - b.k || a.i - b.i);
+  const kPris = new Set<number>();
+  const iPris = new Set<number>();
+  for (const { k, i } of paires) {
+    if (kPris.has(k) || iPris.has(i)) continue;
+    kPris.add(k);
+    iPris.add(i);
+    ids[cellules[k]] = cle(i);
+  }
 }
