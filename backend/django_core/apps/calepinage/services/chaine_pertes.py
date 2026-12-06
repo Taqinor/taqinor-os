@@ -724,14 +724,17 @@ def cascade_de_la_somme(cascades_pan, cascade_onduleur, cascade_site,
     """
     contexte = contexte if isinstance(contexte, dict) else {}
     cascades_pan = [c for c in (cascades_pan or ()) if isinstance(c, dict)]
+    plans = _plans_des_cascades(contexte, len(cascades_pan))
     publiees = []
     appliquees = 0
     for nom in ETAPES_PAN:
-        lignes = [_etape_nommee(c, nom) for c in cascades_pan]
-        lignes = [ligne for ligne in lignes if ligne is not None]
-        if not lignes:
+        paires = [(_etape_nommee(c, nom), plan)
+                  for c, plan in zip(cascades_pan, plans)]
+        paires = [(ligne, plan) for ligne, plan in paires if ligne is not None]
+        if not paires:
             continue
-        somme = _etape_sommee(nom, lignes)
+        somme = _etape_sommee(nom, [ligne for ligne, _ in paires])
+        _dire_la_couverture(somme, paires)
         publiees.append(somme)
         if not somme['motif_omission']:
             appliquees += 1
@@ -773,6 +776,88 @@ def cascade_de_la_somme(cascades_pan, cascade_onduleur, cascade_site,
         # ACAL128 — l'irradiation incidente du SITE, pondérée par le kWc de
         # chaque pan (posée par ``simulation._chaine_par_phases``).
         'irradiation_incidente_kwh_m2': None,
+    }
+
+
+#: R69 — où se complète l'étape « thermique » quand un pan l'omet (les mots
+#: de l'écran des réglages, ``reglages/profilDepart.js``).
+OU_COMPLETER = {
+    'thermique': (
+        'À compléter dans les réglages de simulation de la société '
+        '(« Échauffement selon la pose »), ou sur la fiche du panneau '
+        '(coefficient Uc ou NOCT).'),
+}
+
+
+def _plans_des_cascades(contexte, nombre):
+    """R69 — le plan de chaque cascade de pan, dans l'ordre.
+
+    ``simulation._chaine_par_phases`` passe les cascades de ``plans_equipes``
+    (les plans du contexte qui portent des modules et un kWc) : le même
+    filtre ici. Sans correspondance exacte, aucun plan n'est deviné."""
+    plans = [plan for plan in (contexte.get('plans') or ())
+             if isinstance(plan, dict) and plan.get('modules')
+             and (plan.get('kwc') or 0) > 0]
+    return plans if len(plans) == nombre else [None] * nombre
+
+
+def _modules(nombre):
+    return f'{nombre} module' + ('s' if nombre > 1 else '')
+
+
+def _dire_la_couverture(somme, paires):
+    """R69 — une étape APPLIQUÉE sur certains pans seulement le DIT.
+
+    Sa perte n'est comptée que sur les pans qui l'appliquent : le reste passe
+    sans elle (borne haute). ``entree.couverture`` porte les modules comptés,
+    les pans omis avec leur motif, et la phrase que l'écran affiche sous la
+    ligne. Une étape appliquée partout (un toit seul) ne change pas."""
+    if somme.get('motif_omission'):
+        return
+    omises = [(ligne, plan) for ligne, plan in paires
+              if ligne.get('motif_omission')]
+    if not omises:
+        return
+    from .rapport.champs_lisibles import motif_lisible
+
+    connus = all(plan is not None for _, plan in paires)
+    total = sum(int(plan.get('modules') or 0) for _, plan in paires) \
+        if connus else None
+    comptes = (total - sum(int(plan.get('modules') or 0)
+                           for _, plan in omises) if connus else None)
+    pans_omis = []
+    for ligne, plan in omises:
+        pans_omis.append({
+            'pan': str((plan or {}).get('pan') or '') or None,
+            'modules': int(plan.get('modules') or 0) if plan else None,
+            'motif': motif_lisible(ligne.get('motif_omission')),
+        })
+    if connus:
+        debut = (f'Comptée sur {_modules(comptes)} sur {total} seulement ; '
+                 'non comptée sur ' + ', '.join(
+                     f'« {pan["pan"]} » ({_modules(pan["modules"])})'
+                     if pan['pan'] else _modules(pan['modules'])
+                     for pan in pans_omis))
+    else:
+        comptes_pans = len(paires) - len(omises)
+        debut = (f'Comptée sur {comptes_pans} pan'
+                 f'{"s" if comptes_pans > 1 else ""} sur {len(paires)} '
+                 'seulement')
+    motifs = []
+    for pan in pans_omis:
+        if pan['motif'] and pan['motif'] not in motifs:
+            motifs.append(pan['motif'])
+    texte = debut + (' : ' + ' '.join(motifs) if motifs else '.')
+    suite = OU_COMPLETER.get(somme.get('etape'))
+    if suite:
+        texte = f'{texte.rstrip()} {suite}'
+    entree = somme.get('entree')
+    somme['entree'] = dict(entree) if isinstance(entree, dict) else {}
+    somme['entree']['couverture'] = {
+        'modules_comptes': comptes,
+        'modules_total': total,
+        'pans_omis': pans_omis,
+        'texte': texte,
     }
 
 

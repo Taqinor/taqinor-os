@@ -84,6 +84,13 @@ POSE_CHASSIS = 'chassis'
 #: seulement des NOMS de lignes. Une ligne à son propre nom prime toujours.
 CORRESPONDANCE_POSE = {POSE_CHASSIS: 'pose_libre', POSE_INTEGRE: 'dos_isole'}
 
+#: R69 — les surfaces de pose (``layout.poseSurfaces[].kind``) dont les
+#: modules sont RELEVÉS sur une structure, air tout autour : un champ au sol
+#: et une ombrière sont des châssis (le domaine les déclare non affleurants,
+#: ``apps/ventes/domain/geometrie.py::pans_du_document``). Une façade n'y est
+#: pas : sa pose n'est pas devinée.
+SURFACES_SUR_CHASSIS = ('sol', 'ombriere')
+
 #: La mention d'une ligne prise par correspondance (dite à l'écran et au rapport).
 MENTION_CORRESPONDANCE = (
     'par défaut — à confirmer : pose « {pose} » lue sur le document, ligne '
@@ -205,6 +212,12 @@ def _poses_du_document(contexte):
             continue
         type_plan, champ_plan = _pose_du_plan(plan)
         if type_plan is None:
+            # R69 — une surface de pose (sol, ombrière, façade) n'a pas de
+            # zone : ``simulation._plans_du_contexte`` ne lui donne ni type
+            # ni géométrie. Son genre se lit sur le document lui-même.
+            type_plan = _surface_du_plan(contexte, plan)
+            champ_plan = 'poseSurfaces[].kind' if type_plan else ''
+        if type_plan is None:
             continue
         if type_plan not in types:
             types.append(type_plan)
@@ -227,6 +240,29 @@ def _pose_du_plan(plan):
     if isinstance(flush, bool):
         return (POSE_INTEGRE if flush else POSE_CHASSIS), 'plans[].flush'
     return None, ''
+
+
+def _surface_du_plan(contexte, plan):
+    """R69 — le genre (« sol », « ombriere », « facade ») de la surface de
+    pose que ce plan représente, lu dans ``layout.poseSurfaces`` : par son
+    identifiant (``cle_pan``, la clé de ``pans_du_document``), à défaut par
+    son libellé. ``None`` pour un pan de toit ou une surface introuvable."""
+    document = contexte.get('layout')
+    surfaces = (document.get('poseSurfaces')
+                if isinstance(document, dict) else None)
+    if not isinstance(surfaces, list):
+        return None
+    cles = {str(plan.get(champ)) for champ in ('cle_pan', 'pan', 'cle')
+            if plan.get(champ) not in (None, '')}
+    for champ in ('id', 'label'):
+        for surface in surfaces:
+            if (isinstance(surface, dict)
+                    and surface.get(champ) not in (None, '')
+                    and str(surface.get(champ)) in cles):
+                kind = surface.get('kind')
+                return _normaliser(kind) if isinstance(kind, str) \
+                    and kind.strip() else None
+    return None
 
 
 def _normaliser(texte):
@@ -259,6 +295,11 @@ def _genre_de_pose(contexte, type_pose):
                      if isinstance(geometrie, dict) else None)
         if isinstance(flush, bool):
             return POSE_INTEGRE if flush else POSE_CHASSIS
+        if _surface_du_plan(contexte, plan) in SURFACES_SUR_CHASSIS:
+            # R69 — un champ au sol ou une ombrière DU DOCUMENT : modules
+            # relevés sur châssis. Un type « ombriere » simplement nommé
+            # sur un plan, sans surface de pose, n'est pas deviné.
+            return POSE_CHASSIS
     return None
 
 
@@ -291,7 +332,9 @@ def _coefficients_societe(contexte, type_pose, genre=None):
                     and isinstance(valeur, dict)):
                 entree = valeur
                 defaut = MENTION_CORRESPONDANCE.format(
-                    pose=genre, ligne=ligne_par_defaut)
+                    pose=(f'{type_pose} sur {genre}'
+                          if type_pose in SURFACES_SUR_CHASSIS else genre),
+                    ligne=ligne_par_defaut)
                 break
     if entree is None:
         return {}, None, (
