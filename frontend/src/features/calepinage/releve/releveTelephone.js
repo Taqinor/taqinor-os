@@ -77,29 +77,92 @@ export function mesureDuCapteur(inclinaison, visee) {
   }
 }
 
-/**
- * ACAL1836 — les cotes du toit DÉJÀ CRÉÉ, reprises dans « Longueur » et « Largeur » : seulement quand le pan est
- * un RECTANGLE lu sur ses sommets servis (4 coins à angle droit, côtés opposés égaux) ; la longueur est le grand côté.
- * Tout autre contour : `null` (rien n'est repris, rien n'est inventé). { Longueur, Largeur } en mètres au dixième.
- */
-export function cotesDuToit(zone) {
+const dixieme = (v) => Math.round(v * 10) / 10
+const longueurDe = (v) => Math.hypot(v.x, v.y)
+
+/** Les 4 sommets servis d'un pan (contour fermé accepté), ou null. */
+function quatreSommets(zone) {
   const brut = Array.isArray(zone?.vertices) ? zone.vertices : []
   const sommets = brut.length === 5 && brut[0][0] === brut[4][0] && brut[0][1] === brut[4][1] ? brut.slice(0, 4) : brut
   if (sommets.length !== 4 || sommets.some((p) => !Array.isArray(p) || !Number.isFinite(Number(p[0])) || !Number.isFinite(Number(p[1])))) return null
-  const repere = creerRepere({ origine_lnglat: sommets[0], ordre: ORDRE_LNGLAT })
+  return sommets
+}
+
+/** Un pan RECTANGLE (4 coins à angle droit, côtés opposés égaux) dans le repère commun : coins, arêtes, côtés ; sinon null. */
+function rectangleDuPan(zone, repere) {
+  const sommets = quatreSommets(zone)
+  if (!sommets) return null
   const m = sommets.map((p) => lngLatVersMetres(repere, p, ORDRE_LNGLAT))
-  const cote = (i) => ({ x: m[(i + 1) % 4].x - m[i].x, y: m[(i + 1) % 4].y - m[i].y })
-  const long = (v) => Math.hypot(v.x, v.y)
-  const aretes = [0, 1, 2, 3].map(cote)
+  const aretes = [0, 1, 2, 3].map((i) => ({ x: m[(i + 1) % 4].x - m[i].x, y: m[(i + 1) % 4].y - m[i].y }))
   const droits = [0, 1, 2, 3].every((i) => {
     const a = aretes[i]
     const b = aretes[(i + 1) % 4]
-    return long(a) > 0 && long(b) > 0 && Math.abs(a.x * b.x + a.y * b.y) / (long(a) * long(b)) < 0.03
+    return longueurDe(a) > 0 && longueurDe(b) > 0 && Math.abs(a.x * b.x + a.y * b.y) / (longueurDe(a) * longueurDe(b)) < 0.03
   })
-  const [a, b, c, d] = aretes.map(long)
+  const [a, b, c, d] = aretes.map(longueurDe)
   if (!droits || Math.abs(a - c) > 0.02 * Math.max(a, c) || Math.abs(b - d) > 0.02 * Math.max(b, d)) return null
-  const dixieme = (v) => Math.round(v * 10) / 10
-  return { [LONGUEUR]: dixieme(Math.max(a, b)), [LARGEUR]: dixieme(Math.min(a, b)) }
+  return { coins: m, aretes, a, b }
+}
+
+/** Les pans rectangles forment-ils UN rectangle (alignés, sans chevauchement, sans trou) ? Ses deux côtés, sinon null. */
+function rectangleDEnsemble(rects) {
+  const a0 = rects[0].aretes[0]
+  const u = { x: a0.x / longueurDe(a0), y: a0.y / longueurDe(a0) }
+  const alignes = rects.every((r) => r.aretes.every((e) => {
+    const l = longueurDe(e)
+    return Math.min(Math.abs(e.x * u.x + e.y * u.y), Math.abs(e.x * u.y - e.y * u.x)) / l < 0.03
+  }))
+  if (!alignes) return null
+  // Chaque pan en boîte [s0, s1] × [t0, t1] sur les axes du premier pan.
+  const boites = rects.map((r) => {
+    const s = r.coins.map((p) => p.x * u.x + p.y * u.y)
+    const t = r.coins.map((p) => -p.x * u.y + p.y * u.x)
+    return { s0: Math.min(...s), s1: Math.max(...s), t0: Math.min(...t), t1: Math.max(...t), aire: r.a * r.b }
+  })
+  const commun = (p, q) => Math.max(0, Math.min(p.s1, q.s1) - Math.max(p.s0, q.s0)) * Math.max(0, Math.min(p.t1, q.t1) - Math.max(p.t0, q.t0))
+  for (let i = 0; i < boites.length; i += 1) {
+    for (let j = i + 1; j < boites.length; j += 1) {
+      if (commun(boites[i], boites[j]) > 0.02 * Math.min(boites[i].aire, boites[j].aire)) return null
+    }
+  }
+  const largeurS = Math.max(...boites.map((b) => b.s1)) - Math.min(...boites.map((b) => b.s0))
+  const largeurT = Math.max(...boites.map((b) => b.t1)) - Math.min(...boites.map((b) => b.t0))
+  const aireEnsemble = largeurS * largeurT
+  const somme = boites.reduce((tot, b) => tot + b.aire, 0)
+  if (!(aireEnsemble > 0) || Math.abs(aireEnsemble - somme) > 0.02 * aireEnsemble) return null
+  return { grand: Math.max(largeurS, largeurT), petit: Math.min(largeurS, largeurT) }
+}
+
+/**
+ * ACAL1836 — les cotes du toit DÉJÀ CRÉÉ, lues sur TOUS ses pans (un pan seul est aussi accepté) :
+ *   * `Longueur` / `Largeur` : celles du toit ENTIER, seulement quand ses pans sont des RECTANGLES (4 coins à angle droit,
+ *     côtés opposés égaux) qui, ensemble, forment UN rectangle (alignés, sans chevauchement ni trou) ; la longueur est le
+ *     grand côté. Sinon `null` : rien n'est repris, rien n'est inventé (un toit en L n'a pas « une » largeur).
+ *   * `pans` : chaque pan NOMMÉ (son libellé, sinon « Pan N ») avec ses propres cotes, `null` si son contour n'est pas un
+ *     rectangle.
+ * Aucun pan rectangle : `null`. Mètres au dixième.
+ */
+export function cotesDuToit(zones) {
+  const liste = (Array.isArray(zones) ? zones : [zones]).filter(Boolean)
+  const origine = liste.map(quatreSommets).find(Boolean)
+  if (!origine) return null
+  const repere = creerRepere({ origine_lnglat: origine[0], ordre: ORDRE_LNGLAT })
+  const rects = liste.map((z) => rectangleDuPan(z, repere))
+  if (!rects.some(Boolean)) return null
+  const pans = liste.map((z, i) => {
+    const r = rects[i]
+    return {
+      nom: (typeof z.label === 'string' && z.label.trim()) || `Pan ${i + 1}`,
+      [LONGUEUR]: r ? dixieme(Math.max(r.a, r.b)) : null,
+      [LARGEUR]: r ? dixieme(Math.min(r.a, r.b)) : null,
+    }
+  })
+  const ensemble = rects.every(Boolean) ? rectangleDEnsemble(rects) : null
+  return {
+    [LONGUEUR]: ensemble ? dixieme(ensemble.grand) : null,
+    [LARGEUR]: ensemble ? dixieme(ensemble.petit) : null,
+    pans,
+  }
 }
 
 /** D'où vient la pente enregistrée sur le pan — jamais « mesurée » sans le capteur. */
