@@ -128,37 +128,83 @@ LIBELLES_LIGNE_TABLE = {
 #: Lot 22 (reprise R69) — les MOTS d'une pose ou d'une ligne de la table,
 #: là où ils sont lus (mention, écart, motif) ; les clés internes ne changent
 #: pas. Les lignes portent les noms de l'écran des réglages
-#: (``reglages/tablesReglages.js``). Une clé inconnue reste telle quelle.
+#: (``reglages/tablesReglages.js``). Lot 22 (reprise chaleur 3, point D) :
+#: plus les mots que le constructeur de toit montre déjà pour une orientation
+#: ou un type de toit (``BuilderToit.jsx``, ``RoofViewer.jsx::ROOF_TYPE_LABEL``).
+#: Une clé hors de cette table n'est JAMAIS dite : la phrase devient générique.
 MOTS_POSE = {
     'sol': 'champ au sol', 'ombriere': 'ombrière', 'facade': 'façade',
     POSE_CHASSIS: 'châssis', POSE_INTEGRE: 'intégré',
     'pose_libre': 'Pose libre', 'dos_isole': 'Dos isolé',
+    'south': 'Plein sud', 'eastwest': 'Est-Ouest',
+    'flat': 'Toit plat', 'pitched': 'Toit en pente / tuiles',
 }
 
+#: Les deux lignes nommées par l'écran des réglages : la seule ligne qu'un
+#: ancien texte (``main``) nommait à coup sûr — ailleurs il nommait la POSE.
+LIGNES_REGLAGES = ('pose_libre', 'dos_isole')
 
-def _dite(cle):
-    """Le mot LU d'une clé de pose (``MOTS_POSE``), la clé sinon."""
-    if cle is None:
-        return cle
-    return MOTS_POSE.get(_normaliser(cle), cle)
+#: Lot 22 (reprise chaleur 3, point D) — les phrases d'une pose ou d'une
+#: ligne qui n'a pas de mot à l'écran (clé inconnue, « None ») : génériques.
+LIBELLES_LIGNE_TABLE_GENERIQUES = {
+    'correspondance': (
+        'par défaut — à confirmer : la pose lue sur le document est reliée '
+        'à une ligne de la table société.'),
+    'ligne_absente': (
+        'aucune ligne de la table société des coefficients par type de pose '
+        'ne correspond à la pose de ce toit.'),
+    'ligne_sans_source': (
+        'la ligne de la table société retenue pour cette pose est écartée : '
+        'elle ne porte pas sa source.'),
+    'ligne_sans_uc': (
+        'la ligne de la table société retenue pour cette pose ne porte pas '
+        'de Uc exploitable.'),
+}
+
+_MOTS_DITS = frozenset(MOTS_POSE.values())
+
+
+def _mot_lu(valeur):
+    """Le mot de l'écran d'une pose ou d'une ligne (:data:`MOTS_POSE`) ; un
+    mot déjà dit (ou « X sur Y » de mots dits) revient tel quel ; ``None``
+    pour tout le reste — jamais la clé, jamais « None »."""
+    if not isinstance(valeur, str) or not valeur.strip():
+        return None
+    valeur = valeur.strip()
+    if valeur in _MOTS_DITS:
+        return valeur
+    parties = valeur.split(' sur ')
+    if len(parties) > 1 and all(p in _MOTS_DITS for p in parties):
+        return valeur
+    return MOTS_POSE.get(_normaliser(valeur))
 
 
 def _dire_la_ligne_table(code):
     """La phrase d'un code ``ligne_table`` (:data:`LIBELLES_LIGNE_TABLE`),
+    générique (:data:`LIBELLES_LIGNE_TABLE_GENERIQUES`) quand un mot manque,
     ``''`` sans code ou pour un code inconnu (rien d'inventé)."""
     if not isinstance(code, dict):
         return ''
-    modele = LIBELLES_LIGNE_TABLE.get(code.get('code'))
+    nom = code.get('code')
+    modele = LIBELLES_LIGNE_TABLE.get(nom)
     if modele is None:
         return ''
     pose, genre = code.get('pose'), code.get('genre')
-    if code.get('code') == 'correspondance':
-        pose_dite = (f'{_dite(pose)} sur {_dite(genre)}'
-                     if pose in SURFACES_SUR_CHASSIS else _dite(genre))
+    if nom == 'correspondance':
+        mots = ([_mot_lu(pose), _mot_lu(genre)]
+                if pose in SURFACES_SUR_CHASSIS else [_mot_lu(genre)])
+        pose_dite = None if None in mots else ' sur '.join(mots)
+        besoins = (pose_dite, _mot_lu(code.get('ligne')))
+    elif nom == 'ligne_absente':
+        pose_dite = _mot_lu(pose)
+        besoins = (pose_dite,)
     else:
-        pose_dite = _dite(pose)
+        pose_dite = None
+        besoins = (_mot_lu(code.get('ligne')),)
+    if None in besoins:
+        return LIBELLES_LIGNE_TABLE_GENERIQUES[nom]
     return modele.format(pose=pose_dite or '',
-                         ligne=_dite(code.get('ligne')) or '')
+                         ligne=_mot_lu(code.get('ligne')) or '')
 
 
 def _joindre(mention, ecart):
@@ -174,24 +220,71 @@ def _joindre(mention, ecart):
 #: Lot 22 (reprise chaleur, point 2) — l'ANCIENNE forme rangée par le code
 #: de ``main`` avant le code ``ligne_table`` : un numéro de décision entre
 #: parenthèses (« (D-ACAL-84) »), une clé entre guillemets (« pose_libre »,
-#: « chassis », « facade »), et l'écart collé en minuscule après la phrase de
-#: provenance (« … pose. aucune ligne … »).
+#: « chassis », « facade », « south », « None »), et l'écart collé en
+#: minuscule après la phrase de provenance (« … pose. aucune ligne … »).
+#: Point D : seules LES phrases de la table sont relues — un nom de pan entre
+#: guillemets (« sol », « Zone 1 ») n'est jamais touché.
 _DECISION_ANCIENNE = re.compile(r'\s*\(D-[A-Z]+-\d+\)')
-_GUILLEMETS = re.compile(r'«\s*([^«»]+?)\s*»')
-_ECART_EN_MINUSCULE = re.compile(r'(\.\s+)(aucune ligne|la ligne) «')
+_PHRASE_CORRESPONDANCE = re.compile(
+    r'pose « (?P<pose>[^«»]+?) » lue sur le document, ligne « '
+    r'(?P<ligne>[^«»]+?) » de la table société\.')
+_PHRASE_ABSENTE = re.compile(
+    r'(?P<a>[Aa])ucune ligne « (?P<pose>[^«»]+?) » dans la table société des '
+    r'coefficients par type de pose\.')
+_PHRASE_ECARTEE = re.compile(
+    r'(?P<l>[Ll])a ligne « (?P<ligne>[^«»]+?) » de la table société '
+    r'(?P<suite>est écartée : elle ne porte pas sa source\.|ne porte pas de '
+    r'Uc exploitable\.)')
+_ECART_EN_MINUSCULE = re.compile(r'(\.\s+)(aucune ligne|la ligne)\b')
+
+
+def _premiere(lettre, phrase):
+    """``phrase`` avec la casse de sa première lettre d'origine."""
+    return (phrase[:1].upper() if lettre.isupper() else phrase[:1]) + phrase[1:]
+
+
+def _redire_correspondance(m):
+    poses = [_mot_lu(p) for p in m.group('pose').split(' sur ')]
+    ligne = _mot_lu(m.group('ligne'))
+    if None in poses or ligne is None:
+        return LIBELLES_LIGNE_TABLE_GENERIQUES['correspondance'].split(' : ', 1)[1]
+    return LIBELLES_LIGNE_TABLE['correspondance'].split(' : ', 1)[1].format(
+        pose=' sur '.join(poses), ligne=ligne)
+
+
+def _redire_absente(m):
+    mot = _mot_lu(m.group('pose'))
+    phrase = (LIBELLES_LIGNE_TABLE_GENERIQUES['ligne_absente'] if mot is None
+              else LIBELLES_LIGNE_TABLE['ligne_absente'].format(pose=mot))
+    return _premiere(m.group('a'), phrase)
+
+
+def _redire_ecartee(m):
+    code = ('ligne_sans_source' if m.group('suite').startswith('est')
+            else 'ligne_sans_uc')
+    brut = m.group('ligne').strip()
+    # ``main`` y écrivait la POSE lue, pas toujours la ligne écartée : seule
+    # une ligne de l'écran des réglages (ou un mot déjà dit) est redite.
+    mot = (MOTS_POSE[brut] if brut in LIGNES_REGLAGES
+           else brut if brut in _MOTS_DITS else None)
+    phrase = (LIBELLES_LIGNE_TABLE_GENERIQUES[code] if mot is None
+              else LIBELLES_LIGNE_TABLE[code].format(ligne=mot))
+    return _premiere(m.group('l'), phrase)
 
 
 def _en_clair(texte):
     """Un texte de chaleur RANGÉ, dit en clair : ni numéro de décision, ni
-    clé de pose (dite par :data:`MOTS_POSE`), l'écart en tête de sa phrase.
-    Un texte déjà en clair (calcul d'aujourd'hui) revient inchangé ; une clé
-    inconnue (« south ») reste telle quelle, comme au calcul."""
+    clé de pose (dite par :data:`MOTS_POSE`, phrase générique pour une clé
+    inconnue), l'écart en tête de sa phrase. Un texte déjà en clair (calcul
+    d'aujourd'hui) revient inchangé."""
     if not isinstance(texte, str) or not texte:
         return texte
     texte = _DECISION_ANCIENNE.sub('', texte)
-    texte = _GUILLEMETS.sub(lambda m: f'« {_dite(m.group(1))} »', texte)
+    texte = _PHRASE_CORRESPONDANCE.sub(_redire_correspondance, texte)
+    texte = _PHRASE_ABSENTE.sub(_redire_absente, texte)
+    texte = _PHRASE_ECARTEE.sub(_redire_ecartee, texte)
     return _ECART_EN_MINUSCULE.sub(
-        lambda m: f'{m.group(1)}{m.group(2)[:1].upper()}{m.group(2)[1:]} «',
+        lambda m: f'{m.group(1)}{m.group(2)[:1].upper()}{m.group(2)[1:]}',
         texte)
 
 

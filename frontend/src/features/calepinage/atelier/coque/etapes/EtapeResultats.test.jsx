@@ -715,7 +715,7 @@ describe('Étape Résultats — résultat incomplet (maquette ResultatsIncomplet
     const lignes = await screen.findAllByTestId('acal700-ligne')
     expect(lignes).toHaveLength(4)
     const chaleur = lignes[3]
-    expect(chaleur).toHaveTextContent('aucune ligne « south » dans la table société des coefficients par type de pose')
+    expect(chaleur).toHaveTextContent('aucune ligne « Plein sud » dans la table société des coefficients par type de pose')
     expect(chaleur).not.toHaveTextContent('Aucune valeur pour votre société')
     expect(within(chaleur).getByRole('link', { name: 'Renseigner' })).toBeInTheDocument()
     // Les trois lignes SANS motif servi gardent leur raison : le cas commun ne change pas.

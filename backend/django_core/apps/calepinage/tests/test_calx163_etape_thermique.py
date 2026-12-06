@@ -905,6 +905,75 @@ class EmpreinteSurLeRangeTest(unittest.TestCase):
         self.assertEqual(resultat, avant)
 
 
+#: Lot 22 (reprise chaleur 3, point D) — les phrases d'une pose que la table
+#: ne nomme pas : jamais la clé, jamais « None ».
+GENERIQUE_ABSENTE = ('aucune ligne de la table société des coefficients par '
+                     'type de pose ne correspond à la pose de ce toit.')
+GENERIQUE_SANS_SOURCE = ('la ligne de la table société retenue pour cette pose '
+                         'est écartée : elle ne porte pas sa source.')
+GENERIQUE_SANS_UC = ('la ligne de la table société retenue pour cette pose ne '
+                     'porte pas de Uc exploitable.')
+
+
+class AucuneCleDansLeTexteServiTest(unittest.TestCase):
+    """Point D — chaque nom de pose ou de ligne passe par les mots de l'écran
+    (``MOTS_POSE``, orientations et types de toit du constructeur) ; une
+    valeur inconnue donne une phrase générique, jamais la clé ni « None »."""
+
+    def test_le_calcul_d_aujourd_hui_dit_le_mot_de_l_ecran(self):
+        import json
+
+        attendus = {'south': '« Plein sud »', 'eastwest': '« Est-Ouest »',
+                    'flat': '« Toit plat »'}
+        for cle, mot in attendus.items():
+            etape = etape_thermique.appliquer(SERIE, contexte_de(
+                fiche=FICHE_GAMMA, table=TABLE_PROFIL,
+                plans=[plan(type_pose=cle)]))[1]
+            texte = json.dumps(etape, ensure_ascii=False)
+            self.assertIn(f'ucune ligne {mot} dans la table société', texte)
+            self.assertNotIn(f'« {cle} »', texte)
+
+    def test_une_pose_inconnue_donne_la_phrase_generique(self):
+        etape = etape_thermique.appliquer(SERIE, contexte_de(
+            fiche=FICHE_GAMMA, table=TABLE_PROFIL,
+            plans=[plan(type_pose='bac_acier_zz')]))[1]
+        self.assertTrue(etape['entree']['mention'].endswith(
+            GENERIQUE_ABSENTE[:1].upper() + GENERIQUE_ABSENTE[1:]),
+            etape['entree']['mention'])
+        self.assertNotIn('bac_acier_zz', etape['entree']['mention'])
+
+    def test_les_anciens_textes_de_main_sont_dits_sans_cle(self):
+        absente = ('aucune ligne « {} » dans la table société des '
+                   'coefficients par type de pose.')
+        source = ('la ligne « {} » de la table société est écartée : elle ne '
+                  'porte pas sa source.')
+        sans_uc = ('la ligne « {} » de la table société ne porte pas de Uc '
+                   'exploitable.')
+        cas = {
+            absente.format('south'): absente.format('Plein sud'),
+            absente.format('eastwest'): absente.format('Est-Ouest'),
+            absente.format('flat'): absente.format('Toit plat'),
+            absente.format('None'): GENERIQUE_ABSENTE,
+            absente.format('xyz'): GENERIQUE_ABSENTE,
+            # ``main`` nommait la POSE lue, pas la ligne réellement écartée :
+            # seules les deux lignes de l'écran des réglages sont redites.
+            source.format('chassis'): GENERIQUE_SANS_SOURCE,
+            source.format('None'): GENERIQUE_SANS_SOURCE,
+            source.format('pose_libre'): source.format('Pose libre'),
+            sans_uc.format('south'): GENERIQUE_SANS_UC,
+            sans_uc.format('dos_isole'): sans_uc.format('Dos isolé'),
+        }
+        for ancien, attendu in cas.items():
+            self.assertEqual(etape_thermique._en_clair(ancien), attendu)
+            # Déjà dit : inchangé (la lecture servie peut repasser).
+            self.assertEqual(etape_thermique._en_clair(attendu), attendu)
+
+    def test_un_nom_de_pan_entre_guillemets_n_est_jamais_touche(self):
+        texte = ('Comptée sur 4 modules sur 9 seulement ; non comptée sur '
+                 '« sol » (5 modules) : Uc manquant.')
+        self.assertEqual(etape_thermique._en_clair(texte), texte)
+
+
 def _etape_rangee(resultat, nom):
     """L'étape ``nom`` de la cascade du premier pan rangé."""
     for ligne in (resultat.get('ombrage') or {}).get('par_pan') or ():

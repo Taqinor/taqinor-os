@@ -3958,7 +3958,7 @@
     "libelle_champ": "Coefficients Uc/Uv par type de pose",
     "unite": "",
     "ou_trouver": "Où lire la valeur : exemple. Aucune valeur n'est proposée ici.",
-    "motif": "aucune ligne « south » dans la table société des coefficients par type de pose.",
+    "motif": "aucune ligne « Plein sud » dans la table société des coefficients par type de pose.",
     "cible": {
       "onglet": "reglages",
       "champ": "thermique_par_pose"

@@ -337,7 +337,7 @@ class ARenseignerTest(SimpleTestCase):
         ligne = bloc['lignes'][0]
         self.assertEqual((ligne['nature'], ligne['cle']),
                          ('reglage_societe', 'thermique_par_pose'))
-        self.assertEqual(ligne['motif'], 'aucune ligne « south » dans la '
+        self.assertEqual(ligne['motif'], 'aucune ligne « Plein sud » dans la '
                          'table société des coefficients par type de pose.')
         # Le cas commun : table vide ⇒ aucune clé « motif » (vraiment vide).
         contexte.pop('reglages_simulation')
