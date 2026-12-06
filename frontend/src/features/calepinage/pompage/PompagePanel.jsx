@@ -5,6 +5,8 @@ import RetourAtelier from '../atelier/RetourAtelier'
 import Pourquoi from '../commun/Pourquoi'
 import { useLectureServie } from '../atelier/coque/etapes/panneaux/lectures'
 import { panneauxDuDocument } from '../client/vueClient.helpers'
+import { formatNumber } from '../../../lib/format'
+import { libelleSource } from '../production/DiagrammePertes.helpers'
 
 /* ============================================================================
    CAL159 — L'ÉCRAN POMPAGE DU MODULE : puits, besoin, réservoir, volumes.
@@ -35,11 +37,23 @@ import { panneauxDuDocument } from '../client/vueClient.helpers'
 const MOIS = ['Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Juin',
   'Juil', 'Août', 'Sep', 'Oct', 'Nov', 'Déc']
 
-/** Une grandeur du serveur, ou le tiret de l'inconnu. Jamais un zéro. */
+/** Une grandeur du serveur, ou le tiret de l'inconnu. Jamais un zéro. Un nombre s'écrit à la française
+    (« 4,18 °C »), par le formateur commun de l'application. */
 function valeur(brut, suffixe = '') {
   if (brut === null || brut === undefined || brut === '') return '—'
-  return `${brut}${suffixe}`
+  const texte = typeof brut === 'number' && Number.isFinite(brut) ? formatNumber(brut) : brut
+  return `${texte}${suffixe}`
 }
+
+/* La source d'une température de dimensionnement, en mots (liste fermée du serveur : `saisie`, `tmy`, `TMY + NOCT
+   fiche` — services/electrique.py). Les autres sources passent par la table commune du module (`libelleSource`). */
+const SOURCE_TEMPERATURE = {
+  saisie: 'saisie',
+  tmy: 'année type (TMY)',
+  'TMY + NOCT fiche': 'année type (TMY) et NOCT de la fiche',
+  tmy_noct: 'année type (TMY) et NOCT de la fiche',
+}
+const sourceTemperature = (source) => SOURCE_TEMPERATURE[source] ?? libelleSource(source)
 
 /* Les champs de saisie, dans l'ordre du geste réel : le puits d'abord (ce
    qu'on mesure sur site), puis le besoin, puis le réservoir. `cle` est EXACTEMENT
@@ -249,7 +263,7 @@ function VolumesMensuels({ volumes, besoin }) {
             <td className="fig text-right text-foreground">{valeur(plat?.[i])}</td>
             <td className="fig text-right text-foreground">{valeur(pvgis?.[i])}</td>
             <td className="fig text-right text-foreground">
-              {couverture?.[i] == null ? '—' : `${couverture[i]} %`}
+              {valeur(couverture?.[i], ' %')}
             </td>
           </tr>
         ))}
@@ -437,7 +451,7 @@ function VerdictChaines({ chaines }) {
       )}
       <p className="text-xs text-muted-foreground">
         {`Températures du site : ${valeur(t.froid_c, ' °C')} à froid, ${valeur(t.chaud_c, ' °C')} à chaud — `}
-        {t.source ? `source : ${t.source}` : (t.mention ?? 'source non servie')}
+        {t.source ? `source : ${sourceTemperature(t.source)}` : (t.mention ?? 'source non servie')}
       </p>
       {(chaines.alertes ?? []).map((a) => <p key={a.code} className="text-xs">{a.message}</p>)}
     </div>
