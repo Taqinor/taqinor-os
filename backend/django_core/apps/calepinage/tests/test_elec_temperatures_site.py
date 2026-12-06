@@ -14,6 +14,7 @@ Run :
 from django.test import SimpleTestCase
 
 from apps.calepinage.services.electrique import (
+    MENTION_CHAUD_SUPPOSE,
     MENTION_NON_SOURCEE,
     SOURCE_SAISIE,
     SOURCE_TMY,
@@ -56,7 +57,11 @@ class TemperaturesSourceesTest(SimpleTestCase):
         self.assertEqual(temperatures.source, SOURCE_TMY)
         self.assertEqual(temperatures.froid_c, 1.4)
         self.assertEqual(temperatures.chaud_c, TEMP_CHAUD_DEFAUT_C)
-        self.assertEqual(temperatures.mention, MENTION_NON_SOURCEE)
+        # Lot 22 : le froid VIENT du fichier meteo du site ; la mention ne dit pas
+        # que les temperatures du site sont inconnues, elle nomme le chaud seul.
+        self.assertEqual(temperatures.mention, MENTION_CHAUD_SUPPOSE)
+        self.assertNotIn('ne sont pas connues', temperatures.mention)
+        self.assertIn('NOCT', temperatures.mention)
         # La BASE météo employée est citée : un chiffre de production ou de
         # tension sans sa base n'est pas défendable (CAL136).
         self.assertIn('SARAH3', temperatures.detail)

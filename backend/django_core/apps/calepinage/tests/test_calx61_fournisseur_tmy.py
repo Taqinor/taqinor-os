@@ -40,6 +40,7 @@ from unittest import mock
 from django.test import SimpleTestCase
 
 from apps.calepinage.services.electrique import (
+    MENTION_CHAUD_SUPPOSE,
     MENTION_NON_SOURCEE,
     SOURCE_SAISIE,
     SOURCE_TMY,
@@ -150,7 +151,8 @@ class SourceTmyPublieeTest(_Socle):
         self.assertEqual(temperatures.source, SOURCE_TMY)
         self.assertEqual(temperatures.froid_c, min(self.t2m))
         self.assertEqual(temperatures.chaud_c, TEMP_CHAUD_DEFAUT_C)
-        self.assertEqual(temperatures.mention, MENTION_NON_SOURCEE)
+        # Lot 22 : le froid vient du fichier meteo, pas de mention 'site inconnu'.
+        self.assertEqual(temperatures.mention, MENTION_CHAUD_SUPPOSE)
 
     def test_la_base_et_la_fenetre_voyagent_jusqu_au_detail(self):
         temperatures = temperatures_site(pin=PIN, saisie=None,
