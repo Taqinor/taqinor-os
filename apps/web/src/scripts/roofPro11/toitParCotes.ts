@@ -60,13 +60,28 @@ export interface ToitParCotesDeps {
   /** Pose les sommets et ferme le contour par le chemin du double-clic (`close`). */
   creer: (anneau: LngLat[]) => void;
   setStatus: (msg: string) => void;
+  /** Empreinte du dessin tel qu'il est maintenant : l'enveloppe de tous les pans fermés (`''` sans pan). Optionnelle :
+   *  sans elle, aucune cote du toit n'est jamais affirmée (`toitEntier` rend `null`). */
+  empreinte?: () => string;
 }
 
-/** Monte les 3 champs et « Créer le toit » ; `rafraichir` les montre tant qu'aucun contour n'existe. */
+/** Les cotes du toit ENTIER : celles saisies à « Créer le toit », tant que les pans dessinés sont ceux qu'il a créés. */
+export interface CotesToitEntier {
+  longueur: string;
+  largeur: string;
+}
+
+/** Monte les 3 champs et « Créer le toit » ; `rafraichir` les montre tant qu'aucun contour n'existe. `toitEntier` (aussi posé
+ *  sur le formulaire `#rp9-toit-cotes`, lu par l'étape guidée) : les cotes du toit tant que l'empreinte du dessin est celle de
+ *  la création ; `null` dès qu'un pan est ajouté, recoté ou effacé (les champs saisis, eux, ne sont jamais vidés). */
 export function monterToitParCotes(deps: ToitParCotesDeps): {
   rafraichir: () => void;
   creerDepuisSaisie: (longueur: string, largeur: string, orientation: string) => boolean;
+  toitEntier: () => CotesToitEntier | null;
 } {
+  let cree: (CotesToitEntier & { empreinte: string }) | null = null;
+  const toitEntier = (): CotesToitEntier | null => (cree && deps.empreinte?.() === cree.empreinte
+    ? { longueur: cree.longueur, largeur: cree.largeur } : null);
   const creerDepuisSaisie = (longueur: string, largeur: string, orientation: string): boolean => {
     const refus = (motif: string): false => {
       deps.setStatus(motif);
@@ -77,12 +92,15 @@ export function monterToitParCotes(deps: ToitParCotesDeps): {
     if (!v.ok) return refus(v.motif);
     const centre = deps.centre();
     if (!centre) return refus('Créer le toit : la carte n’a pas encore de centre.');
+    // Un pan existe déjà (ajout d'un pan par cotes) : le rectangle créé n'est pas le toit, aucune cote n'en est dite.
+    const seul = deps.empreinte?.() === '';
     deps.creer(rectangleDepuisCotes(centre, v.longueurM, v.largeurM, v.orientationDeg));
+    cree = seul ? { longueur: String(longueur).trim(), largeur: String(largeur).trim(), empreinte: deps.empreinte?.() ?? '' } : null;
     deps.setStatus(`Toit créé : ${v.longueurM.toLocaleString('fr-FR')} × ${v.largeurM.toLocaleString('fr-FR')} m.`);
     return true;
   };
   const ancre = deps.ancre;
-  if (!ancre || typeof document === 'undefined' || !ancre.parentElement) return { rafraichir: () => {}, creerDepuisSaisie };
+  if (!ancre || typeof document === 'undefined' || !ancre.parentElement) return { rafraichir: () => {}, creerDepuisSaisie, toitEntier };
   const rangee = document.createElement('form');
   rangee.id = 'rp9-toit-cotes';
   rangee.noValidate = true;
@@ -115,6 +133,7 @@ export function monterToitParCotes(deps: ToitParCotesDeps): {
     e.preventDefault();
     creerDepuisSaisie(saisies.longueur.value, saisies.largeur.value, saisies.orientation.value);
   });
+  (rangee as HTMLFormElement & { toitEntier?: () => CotesToitEntier | null }).toitEntier = toitEntier;
   ancre.insertAdjacentElement('afterend', rangee);
-  return { rafraichir: () => (rangee.hidden = !deps.vide()), creerDepuisSaisie };
+  return { rafraichir: () => (rangee.hidden = !deps.vide()), creerDepuisSaisie, toitEntier };
 }

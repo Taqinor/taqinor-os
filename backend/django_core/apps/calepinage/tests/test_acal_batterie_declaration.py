@@ -498,40 +498,50 @@ class RefusEnMotsHorsReseauTest(SimpleTestCase):
     « null ». Les CLÉS du corps de refus (``champ``) ne changent pas : c'est
     ce que l'écran lit pour poser la phrase sous le bon champ."""
 
-    #: (corps déclaré, chemin du champ refusé, mot de l'écran que la phrase porte).
+    #: Les mots que l'écran AFFICHE sur chaque <label> (``GroupeAppoint.jsx::CHAMPS_GROUPE``,
+    #: ``SeuilsHorsReseau.jsx::SEUILS``, ``PanneauBatterie.jsx``), sans l'unité entre parenthèses.
+    GROUPE_ACTIF = 'Il y a un groupe sur le site'
+    PUISSANCE, DEMARRE, ARRETE, HEURES = ('Puissance du groupe', 'Démarre à', 'S’arrête à',
+                                          'Heures de marche maximum par jour')
+    VEILLE, ENTRETIEN, ARRET = 'Mise en veille', 'Recharge d’entretien', 'Arrêt complet'
+
+    #: (corps déclaré, chemin du champ refusé, le ou les mots EXACTS de l'écran que la phrase porte).
     CAS = (
         ({'actif': True, 'groupe': {k: v for k, v in GROUPE.items() if k != 'soc_arret_pct'}},
-         'hors_reseau.groupe.soc_arret_pct', 'Seuil d’arrêt du groupe'),
+         'hors_reseau.groupe.soc_arret_pct', ARRETE),
         ({'actif': True, 'groupe': dict(GROUPE, soc_demarrage_pct=None)},
-         'hors_reseau.groupe.soc_demarrage_pct', 'Seuil de démarrage du groupe'),
+         'hors_reseau.groupe.soc_demarrage_pct', DEMARRE),
         ({'actif': True, 'groupe': dict(GROUPE, heures_max_par_jour=None)},
-         'hors_reseau.groupe.heures_max_par_jour', 'Heures de marche maximum par jour'),
+         'hors_reseau.groupe.heures_max_par_jour', HEURES),
         ({'actif': True, 'groupe': dict(GROUPE, puissance_kw='abc')},
-         'hors_reseau.groupe.puissance_kw', 'Puissance du groupe'),
+         'hors_reseau.groupe.puissance_kw', PUISSANCE),
         ({'actif': True, 'groupe': dict(GROUPE, puissance_kw=0)},
-         'hors_reseau.groupe.puissance_kw', 'Puissance du groupe'),
+         'hors_reseau.groupe.puissance_kw', PUISSANCE),
         ({'actif': True, 'groupe': dict(GROUPE, soc_arret_pct=101)},
-         'hors_reseau.groupe.soc_arret_pct', 'Seuil d’arrêt du groupe'),
+         'hors_reseau.groupe.soc_arret_pct', ARRETE),
         ({'actif': True, 'groupe': dict(GROUPE, soc_demarrage_pct=80)},
-         'hors_reseau.groupe.soc_demarrage_pct', 'seuil de démarrage du groupe'),
+         'hors_reseau.groupe.soc_demarrage_pct', (DEMARRE, ARRETE)),
         ({'actif': True, 'groupe': dict(GROUPE, heures_max_par_jour=25)},
-         'hors_reseau.groupe.heures_max_par_jour', 'Heures de marche maximum par jour'),
+         'hors_reseau.groupe.heures_max_par_jour', HEURES),
         ({'actif': True, 'groupe': dict(GROUPE, actif='oui')},
-         'hors_reseau.groupe.actif', 'groupe'),
+         'hors_reseau.groupe.actif', GROUPE_ACTIF),
         ({'actif': True, 'groupe': dict(GROUPE, carburant_litres=3)},
-         'hors_reseau.groupe.carburant_litres', 'groupe'),
-        ({'actif': True, 'groupe': 'gros'}, 'hors_reseau.groupe', 'groupe'),
+         'hors_reseau.groupe.carburant_litres', (GROUPE_ACTIF, PUISSANCE, DEMARRE, ARRETE, HEURES)),
+        ({'actif': True, 'groupe': 'gros'}, 'hors_reseau.groupe', (PUISSANCE, DEMARRE, ARRETE, HEURES)),
         ({'seuils': dict(SEUILS, veille_pct=None)},
-         'hors_reseau.seuils.veille_pct', 'Seuil de mise en veille'),
+         'hors_reseau.seuils.veille_pct', VEILLE),
         ({'seuils': {'veille_pct': 30, 'entretien_pct': 20}},
-         'hors_reseau.seuils.arret_pct', 'Seuil d’arrêt complet'),
+         'hors_reseau.seuils.arret_pct', ARRET),
         ({'seuils': dict(SEUILS, entretien_pct=130)},
-         'hors_reseau.seuils.entretien_pct', 'Seuil de recharge d’entretien'),
+         'hors_reseau.seuils.entretien_pct', ENTRETIEN),
         ({'seuils': dict(SEUILS, veille_pct='abc')},
-         'hors_reseau.seuils.veille_pct', 'Seuil de mise en veille'),
-        ({'seuils': 'bas'}, 'hors_reseau.seuils', 'seuils'),
+         'hors_reseau.seuils.veille_pct', VEILLE),
+        ({'seuils': 'bas'}, 'hors_reseau.seuils', (VEILLE, ENTRETIEN, ARRET)),
         ({'seuils': dict(veille_pct=5, entretien_pct=8, arret_pct=10)},
-         'hors_reseau.seuils.veille_pct', 'seuil de veille'),
+         'hors_reseau.seuils.veille_pct', (VEILLE, ARRET)),
+        ({'seuils': dict(veille_pct=30, entretien_pct=5, arret_pct=10)},
+         'hors_reseau.seuils.entretien_pct', (ENTRETIEN, ARRET, VEILLE)),
+        # Le mode hors réseau lui-même : ``hors_reseau_declaration.py`` (hors du périmètre de ce lot) garde ses mots.
         ({'champ_inconnu_x': 1}, 'hors_reseau.champ_inconnu_x', 'mode hors réseau'),
         ('oui', 'hors_reseau', 'mode hors réseau'),
         ({'actif': 'oui'}, 'hors_reseau.actif', 'hors réseau'),
@@ -546,14 +556,30 @@ class RefusEnMotsHorsReseauTest(SimpleTestCase):
             valider_hors_reseau,
         )
 
-        for corps, champ, mot in self.CAS:
+        for corps, champ, mots in self.CAS:
             with self.subTest(champ=champ, corps=corps):
                 with self.assertRaises(EntreeInvalide) as refus:
                     valider_hors_reseau(corps)
                 texte = str(refus.exception)
                 self.assertEqual(refus.exception.champ, champ)  # le contrat que l'écran lit
-                self.assertIn(mot, texte)
+                for mot in ((mots,) if isinstance(mots, str) else mots):
+                    self.assertIn(mot, texte)
                 self.assertIsNone(re.search(r'[a-z]+_[a-z_]+|None|null', texte), texte)
+
+    def test_aucune_phrase_ne_garde_l_ancien_vocabulaire_du_bandeau(self):
+        """Un seul mot par champ : ni « Seuil de … » ni « seuil de … du groupe » ne subsistent en face d'un champ
+        que l'écran nomme autrement (le mot du bandeau, ``LIBELLES_SIMPLES``, est celui de la <label>)."""
+        from apps.calepinage.services.hors_reseau_declaration import (
+            valider_hors_reseau,
+        )
+
+        for corps, champ, _mots in self.CAS:
+            if not (champ.startswith('hors_reseau.groupe') or champ.startswith('hors_reseau.seuils')):
+                continue
+            with self.subTest(champ=champ):
+                with self.assertRaises(EntreeInvalide) as refus:
+                    valider_hors_reseau(corps)
+                self.assertNotRegex(str(refus.exception).lower(), r"seuil d[e’' ]")
 
 
 class BatterieDesigneeD_ACAL_157(SimpleTestCase):

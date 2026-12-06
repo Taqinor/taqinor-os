@@ -135,12 +135,13 @@ ETATS_PROTECTION = ('normal', 'veille', 'entretien', 'arret')
 #: CALX272 — les trois seuils SAISIS, du plus haut au plus bas.
 SEUILS_PROTECTION = ('veille_pct', 'entretien_pct', 'arret_pct')
 
-#: Les libellés que l'écran donne aux trois seuils (``PanneauBatterie.helpers.js``,
-#: ``LIBELLES_SIMPLES``) : la phrase du refus et le champ disent le même mot.
+#: Les mots que l'écran AFFICHE sur la ``<label>`` des trois seuils
+#: (``SeuilsHorsReseau.jsx``, ``SEUILS``, sans l'unité entre parenthèses) ; le
+#: bandeau (``PanneauBatterie.helpers.js``, ``LIBELLES_SIMPLES``) dit les mêmes.
 LIBELLES_SEUILS = {
-    'veille_pct': 'Seuil de mise en veille',
-    'entretien_pct': 'Seuil de recharge d’entretien',
-    'arret_pct': 'Seuil d’arrêt complet',
+    'veille_pct': 'Mise en veille',
+    'entretien_pct': 'Recharge d’entretien',
+    'arret_pct': 'Arrêt complet',
 }
 
 MOTIF_SANS_SEUILS = (
@@ -181,8 +182,10 @@ def _seuils_de_protection(seuils):
         return None
     if not isinstance(seuils, dict):
         raise HorsReseauInvalide(
-            'Les seuils de protection se déclarent tous les trois : mise en '
-            'veille, recharge d’entretien et arrêt complet.', champ='seuils')
+            'Les seuils de protection se déclarent tous les trois : '
+            f'{LIBELLES_SEUILS["veille_pct"]}, '
+            f'{LIBELLES_SEUILS["entretien_pct"]} et {LIBELLES_SEUILS["arret_pct"]}.',
+            champ='seuils')
     lus = {}
     for nom in SEUILS_PROTECTION:
         brut = seuils.get(nom)
@@ -201,15 +204,16 @@ def _seuils_de_protection(seuils):
         lus[nom] = valeur
     if lus['veille_pct'] < lus['arret_pct']:
         raise HorsReseauInvalide(
-            f'Le seuil de veille ({lus["veille_pct"]} %) est sous le seuil '
-            f'd’arrêt ({lus["arret_pct"]} %) : la veille protège AVANT '
-            'l’arrêt, jamais après.', champ='seuils.veille_pct', etat=True)
+            f'{LIBELLES_SEUILS["veille_pct"]} ({lus["veille_pct"]} %) est sous '
+            f'{LIBELLES_SEUILS["arret_pct"]} ({lus["arret_pct"]} %) : la veille '
+            'protège AVANT l’arrêt, jamais après.',
+            champ='seuils.veille_pct', etat=True)
     if not lus['arret_pct'] <= lus['entretien_pct'] <= lus['veille_pct']:
         raise HorsReseauInvalide(
-            f'Le seuil de recharge d’entretien ({lus["entretien_pct"]} %) doit '
-            f'se situer entre l’arrêt ({lus["arret_pct"]} %) et la veille '
-            f'({lus["veille_pct"]} %).', champ='seuils.entretien_pct',
-            etat=True)
+            f'{LIBELLES_SEUILS["entretien_pct"]} ({lus["entretien_pct"]} %) doit '
+            f'se situer entre {LIBELLES_SEUILS["arret_pct"]} ({lus["arret_pct"]} %) '
+            f'et {LIBELLES_SEUILS["veille_pct"]} ({lus["veille_pct"]} %).',
+            champ='seuils.entretien_pct', etat=True)
     return lus
 
 

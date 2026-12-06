@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 // CALX89 — MAGNÉTISME ANGULAIRE DU TRACÉ. Ce fichier prouve la partie qui FAIT la tâche,
 // sans DOM ni carte : le segment se cale sur le multiple de pas le plus proche quand l'écart
 // est sous la tolérance, le point est rendu TEL QUEL hors tolérance, le PREMIER point d'un
@@ -604,6 +605,66 @@ describe('ACAL422 — rectangle depuis cotes : aire 96 m², 4 angles droits, ori
     const { creerDepuisSaisie } = monterToitParCotes({ ancre: null, centre: () => C, vide: () => true, creer: vi.fn(), setStatus });
     expect(creerDepuisSaisie('12.4', '8.6', '')).toBe(true);
     expect(setStatus).toHaveBeenCalledWith('Toit créé : 12,4 × 8,6 m.');
+  });
+
+  // ACAL1827 critique D1 — `#rp9-toit-cotes` n'est jamais vidé : l'écran guidé ne doit lire que `toitEntier()`, qui suit le dessin.
+  describe('toitEntier — les cotes du toit tant que les pans dessinés sont ceux de « Créer le toit »', () => {
+    // Un dessin simulé : la liste des anneaux fermés ; l'empreinte est son enveloppe (comme `roof-tool-pro11.ts`).
+    const empreinteDe = (anneaux: LngLat[][]): string => {
+      const pts = anneaux.flat();
+      if (pts.length === 0) return '';
+      const xs = pts.map((p) => p[0]);
+      const ys = pts.map((p) => p[1]);
+      return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)].map((v) => v.toFixed(6)).join('|');
+    };
+    function monter(dejaDessine: LngLat[][] = []) {
+      const dessin = { pans: dejaDessine };
+      document.body.innerHTML = '<button id="ancre"></button>';
+      const m = monterToitParCotes({
+        ancre: document.getElementById('ancre'), centre: () => C, vide: () => true, setStatus: vi.fn(),
+        creer: (anneau) => { dessin.pans = [...dessin.pans, anneau]; },
+        empreinte: () => empreinteDe(dessin.pans),
+      });
+      const form = document.getElementById('rp9-toit-cotes') as HTMLFormElement & { toitEntier?: () => unknown };
+      return { m, dessin, form };
+    }
+
+    it('toit créé par cotes, dessin inchangé : les cotes saisies à la création, lues sur le formulaire', () => {
+      const { m, form } = monter();
+      expect(form.toitEntier?.()).toBeNull(); // rien créé : rien d'affirmé
+      expect(m.creerDepuisSaisie(' 12,4 ', '8.6', '')).toBe(true);
+      expect(form.toitEntier?.()).toEqual({ longueur: '12,4', largeur: '8.6' });
+      (form.querySelector('input[name="longueur"]') as HTMLInputElement).value = '99'; // une frappe après coup n'y change rien
+      expect(form.toitEntier?.()).toEqual({ longueur: '12,4', largeur: '8.6' });
+    });
+
+    it('un pan tracé en plus, un recotage ou un effacement : plus de cotes (jamais le chiffre périmé)', () => {
+      const a = monter();
+      a.m.creerDepuisSaisie('12', '8', '');
+      a.dessin.pans = [...a.dessin.pans, rectangleDepuisCotes([-7.6, 33.5005], 6, 4, 0)]; // un pan tracé en plus, hors de l'emprise
+      expect(a.form.toitEntier?.()).toBeNull();
+      const b = monter();
+      b.m.creerDepuisSaisie('12', '8', '');
+      b.dessin.pans = [rectangleDepuisCotes(C, 14, 8, 0)]; // « Appliquer les cotes » : le pan est recoté
+      expect(b.form.toitEntier?.()).toBeNull();
+      const c = monter();
+      c.m.creerDepuisSaisie('12', '8', '');
+      c.dessin.pans = []; // effacé…
+      expect(c.form.toitEntier?.()).toBeNull();
+      c.dessin.pans = [rectangleDepuisCotes(C, 12, 5, 0), rectangleDepuisCotes([-7.6, 33.5004], 12, 3, 0)]; // …puis retracé à la main
+      expect(c.form.toitEntier?.()).toBeNull();
+    });
+
+    it('découpe en pans : l’enveloppe est la même, les cotes du toit tiennent ; créé sur un toit déjà dessiné : aucune cote', () => {
+      const a = monter();
+      a.m.creerDepuisSaisie('12', '8', '');
+      const [p] = a.dessin.pans;
+      a.dessin.pans = [p, p.slice(0, 3)]; // le contour découpé en deux pans : même enveloppe
+      expect(a.form.toitEntier?.()).toEqual({ longueur: '12', largeur: '8' });
+      const b = monter([rectangleDepuisCotes([-7.6, 33.5008], 10, 6, 0)]); // un pan existe déjà : le rectangle créé n'est pas le toit
+      b.m.creerDepuisSaisie('12', '8', '');
+      expect(b.form.toitEntier?.()).toBeNull();
+    });
   });
 
   it('saisies refusées en nommant le champ ; aucun arrondi ni borne', () => {
