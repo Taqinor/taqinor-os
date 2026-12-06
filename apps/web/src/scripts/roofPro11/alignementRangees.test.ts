@@ -117,6 +117,40 @@ describe('ACAL1521 — Ctrl+Z après « Droite » et lecture du mode à la réou
     expect(liste.value).toBe('centre');
     expect(select).toBeTruthy();
   });
+
+  // D7 (R68) — « Gauche » ne faisait rien et annonçait « Rangées alignées … Ctrl+Z restaure ».
+  it('D7 — Centre puis Gauche : le pavage d’origine revient, Ctrl+Z ramène le centré ; Droite ↔ Justifié ↔ Gauche réversibles', () => {
+    const { editor, select, choisir } = monter([{ cx: 0, cy: 0 }, { cx: -2, cy: 0 }, { cx: -4, cy: 0 }]);
+    const origine = cxs(editor);
+    choisir('centre');
+    const centre = cxs(editor);
+    expect(centre).not.toEqual(origine);
+    choisir('gauche');
+    expect(cxs(editor)).toEqual(origine);
+    expect(document.getElementById('rp9-alignement-note')!.textContent).toBe('Pavage d’origine reposé — 3 modules, compte inchangé. Ctrl+Z restaure l’alignement précédent.');
+    expect(editor.undo()).toBe(true);
+    expect(cxs(editor)).toEqual(centre);
+    expect(select.value).toBe('centre');
+    choisir('droite');
+    choisir('justifie');
+    expect(cxs(editor)).not.toEqual(origine);
+    choisir('gauche');
+    expect(cxs(editor)).toEqual(origine);
+  });
+
+  it('D7 — Gauche après un module déplacé à la main : rien ne bouge, la note le dit', () => {
+    const { editor, select, choisir } = monter([{ cx: 0, cy: 0 }, { cx: -2, cy: 0 }]);
+    choisir('centre');
+    const centre = editor.freePanels().map((p) => ({ cx: p.cx, cy: p.cy }));
+    editor.hydrateLayout([{ ...centre[0], cy: 1.5 }, centre[1]], undefined, 'free'); // geste à la main
+    const avant = cxs(editor);
+    select.value = 'gauche';
+    select.dispatchEvent(new Event('change'));
+    expect(cxs(editor)).toEqual(avant);
+    expect(document.getElementById('rp9-alignement-note')!.textContent).toBe(
+      'Le pavage d’origine n’est plus repris : des modules ont été posés ou déplacés depuis l’alignement. Rien n’a bougé ; Ctrl+Z revient en arrière geste par geste.',
+    );
+  });
 });
 
 // Le sélecteur d'alignement suit le mode Expert après le montage (il ne le lisait qu'une fois).
