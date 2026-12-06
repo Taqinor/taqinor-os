@@ -274,6 +274,31 @@ class RepereReflechiTest(unittest.TestCase):
         self.assertTrue(etape['entree']['motif_repere_reflechi'])
         self.assertGreater(energie(rendue), energie(serie))
 
+    def test_acal376_une_etude_sur_fichier_ne_nomme_pas_pvgis(self):
+        """Le repère d'une série FICHIER dit le fichier, jamais PVGIS."""
+        sans = {'pas_minutes': 60, 'service': 'fichier',
+                'composantes_disponibles': False,
+                'points': [dict(point, gr_i_w_m2=None) for point in POINTS]}
+        _, etape = bifacial.appliquer(sans, contexte_de(0.3))
+        motif = etape['entree']['motif_repere_reflechi']
+        self.assertIn('fichier météo déposé', motif)
+        self.assertNotIn('PVGIS', motif)
+        avec = dict(SERIE, service='fichier')
+        _, etape = bifacial.appliquer(avec, contexte_de(0.3))
+        lecture = etape['entree']['repere_reflechi_avant']['lecture']
+        self.assertIn('fichier météo déposé', lecture)
+        self.assertNotIn('PVGIS', lecture)
+
+    def test_acal376_une_etude_pvgis_garde_ses_phrases(self):
+        sans = {'pas_minutes': 60, 'composantes_disponibles': False,
+                'points': [dict(point, gr_i_w_m2=None) for point in POINTS]}
+        _, etape = bifacial.appliquer(sans, contexte_de(0.3))
+        self.assertTrue(
+            etape['entree']['motif_repere_reflechi'].startswith('PVGIS'))
+        _, etape = bifacial.appliquer(SERIE, contexte_de(0.3))
+        self.assertIn('telle que PVGIS la rend',
+                      etape['entree']['repere_reflechi_avant']['lecture'])
+
 
 class DansLaChaineTest(unittest.TestCase):
     """L'étape passe par l'ordonnanceur et respecte le contrat cascade."""

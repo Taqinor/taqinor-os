@@ -67,7 +67,7 @@ from __future__ import annotations
 
 from apps.calepinage.services import etapes
 from apps.calepinage.services.pvgis_serie import (
-    FAMILLE_EST_OUEST, MOTIF_COMPOSANTES_ABSENTES, jambes_du_pan)
+    FAMILLE_EST_OUEST, jambes_du_pan, motif_composantes_de)
 from core.calepinage.ombre_rangees import (
     fraction_ombree, fraction_ombree_est_ouest)
 from core.calepinage.soleil import position_solaire
@@ -152,7 +152,7 @@ def appliquer(serie, contexte):
     if not points:
         return serie, etapes.etape_omise('', _MOTIF_SERIE_VIDE)
     if not _composantes_disponibles(serie, points):
-        return serie, etapes.etape_omise('', MOTIF_COMPOSANTES_ABSENTES)
+        return serie, etapes.etape_omise('', motif_composantes_de(serie))
 
     site = contexte.get('site') or {}
     latitude = _nombre(site.get('lat'))

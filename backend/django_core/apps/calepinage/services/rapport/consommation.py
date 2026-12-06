@@ -76,6 +76,22 @@ def _totaux(bloc, langue='fr', partielle=False):
                    for libelle_, v in lignes)
 
 
+def _joindre_hypotheses(hypotheses):
+    """ACAL379 — les hypothèses d'une charge, bout à bout, sans « .; ».
+
+    Les phrases servies se terminent par un point : on les enchaîne par une
+    espace (elles portent déjà leur ponctuation) ; une hypothèse sans point
+    final est séparée de la suivante par un point-virgule.
+    """
+    textes = [str(h).strip() for h in hypotheses if str(h).strip()]
+    sortie = ''
+    for texte in textes:
+        if sortie:
+            sortie += ' ' if sortie.endswith(('.', '!', '?')) else '; '
+        sortie += texte
+    return sortie
+
+
 def _charges(charges, langue='fr'):
     if not charges:
         return '<p class="note">%s</p>' % libelle('cons_aucune_charge', langue)
@@ -87,7 +103,7 @@ def _charges(charges, langue='fr'):
             '<td class="valeur">%s</td>' % _n(charge.get('kwh_an'), langue),
             '<td>%s</td>' % _texte(charge.get('methode')),
             '<td>%s</td>' % _texte(charge.get('source')),
-            '<td>%s</td>' % (escape('; '.join(str(h) for h in hypotheses))
+            '<td>%s</td>' % (escape(_joindre_hypotheses(hypotheses))
                              if hypotheses else '—'),
         ])
     return _table([libelle(c, langue) for c in (

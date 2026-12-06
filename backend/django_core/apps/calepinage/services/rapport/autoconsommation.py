@@ -16,6 +16,7 @@ from html import escape
 
 from . import nombre_tel_que_servi, note_de_periode
 from ..documents.libelles_document import libelle
+from .production import _mois_libelle
 from .synthese import pourcentage
 
 __all__ = ['CSS_SECTION', 'html_de_section']
@@ -102,7 +103,8 @@ def _bloc_autoconsommation(bloc, langue='fr'):
                 'gen_mois', 'auto_consommation', 'auto_production',
                 'auto_mois_autoconsommee', 'auto_mois_import',
                 'auto_mois_export')],
-            [[_n(m.get('mois'), langue), _n(m.get('consommation_kwh'), langue),
+            [[_mois_libelle(m.get('mois'), langue),  # ACAL378
+              _n(m.get('consommation_kwh'), langue),
               _n(m.get('production_kwh'), langue),
               _n(m.get('autoconsomme_kwh'), langue),
               _n(m.get('import_reseau_kwh'), langue),

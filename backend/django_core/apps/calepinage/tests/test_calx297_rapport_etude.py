@@ -270,6 +270,43 @@ class ConsommationEtSectionsOmisesTest(unittest.TestCase):
         self.assertIn('<td>Décembre</td>', section)
         self.assertNotIn('<td class="valeur">12</td>', section)
 
+    def test_acal378_autoconsommation_et_validation_nomment_les_mois(self):
+        """Les mois ne sont plus des numéros 1..12, en français et en anglais."""
+        from apps.calepinage.services.rapport import autoconsommation, validation
+
+        par_mois = [{'mois': m, 'consommation_kwh': 100.0 * m,
+                     'production_kwh': 90.0, 'autoconsomme_kwh': 50.0,
+                     'import_reseau_kwh': 10.0, 'export_reseau_kwh': 5.0}
+                    for m in range(1, 13)]
+        res = {'autoconsommation': {'par_mois': par_mois}}
+        sites = {'site': {'ecart_pvcalc_mensuel_pct': {'1': 1.5, '12': -2.0}}}
+        for langue, janvier, decembre, court in (
+                ('fr', 'Janvier', 'Décembre', 'janv.'),
+                ('en', 'January', 'December', 'Jan.')):
+            with self.subTest(langue=langue):
+                auto = autoconsommation._bloc_autoconsommation(
+                    res['autoconsommation'], langue)
+                self.assertIn('<td class="valeur">%s</td>' % janvier, auto)
+                self.assertIn(decembre, auto)
+                self.assertNotIn('<td class="valeur">12</td>', auto)
+                table = validation._table_mensuelle(sites, langue)
+                self.assertIn('<td>%s</td>' % court, table)
+                self.assertNotIn('<td>12</td>', table)
+
+    def test_acal379_pas_de_point_virgule_apres_un_point(self):
+        """Deux hypothèses bout à bout : jamais « .; » (ni « . ; »)."""
+        from apps.calepinage.services.rapport.consommation import _charges
+
+        charge = {'libelle': 'Borne', 'kwh_an': 1200.0, 'methode': 'm',
+                  'source': 's',
+                  'hypotheses': ['Première phrase.', 'Seconde phrase.',
+                                 'sans point', 'dernière']}
+        html = _charges([charge])
+        self.assertNotIn('.;', html)
+        self.assertNotIn('. ;', html)
+        self.assertIn('Première phrase. Seconde phrase. sans point; dernière',
+                      html)
+
     def test_le_total_n_est_pas_arrondi(self):
         res = resultat()
         res['consommation']['total_kwh'] = 9600.123

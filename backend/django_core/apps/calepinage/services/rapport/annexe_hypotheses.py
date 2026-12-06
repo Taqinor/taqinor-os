@@ -64,6 +64,7 @@ from . import (
     SECTIONS_OMISES_SANS_DONNEES, entrees_manquantes, nombre_tel_que_servi,
     sections_declarees,
 )
+from ..documents.libelles_document import LibelleInconnu, libelle
 from ..note_calcul import LIBELLE_SOURCE
 from .champs_lisibles import SOURCES_LISIBLES, champ_en_clair, motif_lisible
 
@@ -90,6 +91,20 @@ CODES_EXCLUS = ('garde', 'hypotheses')
 
 #: ACAL1626 — la ligne d'un résultat sans grandeur ni étape non calculée.
 AUCUNE_LIGNE = '<tr><td colspan="2">aucune</td></tr>'
+
+
+def _source_traduite(code, langue):
+    """ACAL380 — le libellé de source dans la langue du rapport : le même
+    mot que ``_source_lisible`` en français, sa traduction en anglais, et
+    le texte servi tel quel si aucune traduction n'existe pour ce code."""
+    texte = _source_lisible(code)
+    if texte is None or langue != 'en':
+        return texte
+    cle = str(code or '').strip().lower()
+    try:
+        return libelle('hyp_src_%s' % cle, langue)
+    except LibelleInconnu:
+        return texte
 
 
 def _source_lisible(code):
@@ -132,8 +147,9 @@ def _postes_employes(resultat):
 
 
 def _ligne_hypothese(poste, langue):
-    source = _source_lisible(poste.get('source'))
-    texte_source = escape(source) if source else escape(SOURCE_NON_RENSEIGNEE)
+    source = _source_traduite(poste.get('source'), langue)
+    texte_source = (escape(source) if source
+                    else escape(libelle('hyp_source_non_renseignee', langue)))
     reference = str(poste.get('reference') or '').strip()
     if reference:
         texte_source += '<span class="detail">%s</span>' % escape(motif_lisible(reference))
@@ -148,8 +164,10 @@ def _ligne_hypothese(poste, langue):
 
 
 def _table_hypotheses(postes, langue):
-    entete = ('<tr><th>Grandeur</th><th>Valeur</th><th>Unité</th>'
-              '<th>Source</th><th>Date de saisie</th></tr>')
+    entete = '<tr>%s</tr>' % ''.join(
+        '<th>%s</th>' % libelle(c, langue) for c in (
+            'hyp_grandeur', 'gen_valeur', 'hyp_unite', 'gen_source',
+            'hyp_date_saisie'))
     lignes = ''.join(_ligne_hypothese(poste, langue) for poste in postes)
     return '<table class="annexe-hypotheses">%s%s</table>' % (entete, lignes)
 
@@ -199,21 +217,26 @@ def _etapes_omises(resultat):
     return lignes
 
 
-def _grandeur_en_clair(chemin):
+def _grandeur_en_clair(chemin, langue='fr'):
     """ACAL1716 — l'intitulé de métier d'une grandeur ; jamais un chemin brut
     (``production.base``) : sans intitulé connu, « une donnée »."""
     clair = champ_en_clair(chemin)
     if clair:
         return clair
     brut = str(chemin or '')
-    return 'une donnée' if any(c in brut for c in '._[]') else brut
+    return (libelle('hyp_une_donnee', langue)
+            if any(c in brut for c in '._[]') else brut)
 
 
-def _table_non_calcule(lignes):
-    entete = '<tr><th>Grandeur</th><th>Motif</th></tr>'
+def _table_non_calcule(lignes, langue='fr'):
+    entete = '<tr><th>%s</th><th>%s</th></tr>' % (
+        libelle('hyp_grandeur', langue), libelle('hyp_motif', langue))
     corps = ''.join(
-        '<tr><td>%s</td><td>%s</td></tr>' % (escape(_grandeur_en_clair(chemin)), escape(motif))
-        for chemin, motif in lignes) or AUCUNE_LIGNE  # ACAL1626 — « aucune »
+        '<tr><td>%s</td><td>%s</td></tr>' % (
+            escape(_grandeur_en_clair(chemin, langue)), escape(motif))
+        for chemin, motif in lignes) or (
+            AUCUNE_LIGNE if langue != 'en' else AUCUNE_LIGNE.replace(
+                'aucune', libelle('hyp_aucune', langue)))  # ACAL1626
     return '<table class="annexe-hypotheses">%s%s</table>' % (entete, corps)
 
 
@@ -243,8 +266,22 @@ LIBELLES_COEFFICIENTS = {
 LIBELLE_COEFFICIENT_INCONNU = 'Coefficient de la norme'
 
 
-def _coefficient_en_clair(cle):
+def _coefficient_en_clair(cle, langue='fr'):
+    if langue == 'en':  # ACAL380 — la même clé, en anglais
+        try:
+            return libelle('hyp_coef_%s' % cle, langue)
+        except LibelleInconnu:
+            return libelle('hyp_coefficient_inconnu', langue)
     return LIBELLES_COEFFICIENTS.get(cle) or LIBELLE_COEFFICIENT_INCONNU
+
+
+def _source_du_coefficient(source, langue):
+    """ACAL380 — la provenance d'un coefficient, dans la langue du rapport."""
+    if langue == 'en':
+        for code, texte in SOURCES_COEFFICIENT.items():
+            if source == texte:
+                return libelle('hyp_source_%s' % code, langue)
+    return source
 
 
 def _coefficients_appliques(resultat):
@@ -271,15 +308,19 @@ def _coefficients_appliques(resultat):
 
 
 def _table_coefficients(lignes, motif, langue):
-    entete = ('<tr><th>Coefficient</th><th>Valeur</th><th>Référence</th>'
-              '<th>Source</th></tr>')
+    entete = '<tr>%s</tr>' % ''.join(
+        '<th>%s</th>' % libelle(c, langue) for c in (
+            'hyp_coefficient', 'gen_valeur', 'hyp_reference', 'gen_source'))
     if not lignes:
+        if langue == 'en' and motif == MOTIF_SANS_NORME:
+            motif = libelle('hyp_sans_norme', langue)  # ACAL380
         corps = '<tr><td colspan="4">%s</td></tr>' % escape(motif)
     else:
         corps = ''.join(
             '<tr><td>%s</td><td>%s</td><td>%s</td><td>%s</td></tr>'
-            % (escape(_coefficient_en_clair(cle)), nombre_tel_que_servi(valeur, langue),
-               escape(reference), escape(source))
+            % (escape(_coefficient_en_clair(cle, langue)),
+               nombre_tel_que_servi(valeur, langue),
+               escape(reference), escape(_source_du_coefficient(source, langue)))
             for cle, valeur, reference, source in lignes)
     return '<table class="annexe-hypotheses">%s%s</table>' % (entete, corps)
 
@@ -327,11 +368,14 @@ def html_de_section(contexte):
     coefficients, motif_norme = _coefficients_appliques(resultat)
 
     return (
-        '<p class="grandeur">Hypothèses employées</p>%s'
-        '<p class="grandeur">Coefficients de la norme électrique</p>%s'
-        '%s<p class="grandeur">Non calculé</p>%s'
-        % (_table_hypotheses(postes, langue),
+        '<p class="grandeur">%s</p>%s'
+        '<p class="grandeur">%s</p>%s'
+        '%s<p class="grandeur">%s</p>%s'
+        % (libelle('hyp_employees', langue),
+           _table_hypotheses(postes, langue),
+           libelle('hyp_coefficients_norme', langue),
            _table_coefficients(coefficients, motif_norme, langue),
            _liste_limites(resultat, langue),
-           _table_non_calcule(non_calcule))
+           libelle('hyp_non_calcule', langue),
+           _table_non_calcule(non_calcule, langue))
     )

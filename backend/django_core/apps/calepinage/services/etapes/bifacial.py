@@ -178,6 +178,32 @@ MOTIF_REFLECHIE_ABSENTE = (
     'du gain arrière — seul le repère manque, pas le calcul.')
 
 
+#: ACAL376 — la même phrase quand la série est un FICHIER DÉPOSÉ : elle ne
+#: nomme jamais PVGIS pour une météo que PVGIS n'a pas servie.
+MOTIF_REFLECHIE_ABSENTE_FICHIER = (
+    "Le fichier météo déposé ne porte pas la composante réfléchie "
+    "« gr_i_w_m2 » : le repère de réflexion de face avant reste inconnu. Il "
+    "n'entre dans aucun facteur du gain arrière — seul le repère manque, pas "
+    "le calcul.")
+
+LECTURE_REPERE_PVGIS = (
+    "Composante RÉFLÉCHIE de la face avant telle que PVGIS la rend, "
+    "calculée avec l'albédo de PVGIS : c'est l'albédo « du projet », "
+    "distinct de celui du sol sous les rangées employé ci-dessus. "
+    "Aucun facteur du gain arrière n'en dépend.")
+
+LECTURE_REPERE_FICHIER = (
+    "Composante RÉFLÉCHIE de la face avant telle que le fichier météo "
+    "déposé la porte, avec l'albédo de ce fichier : c'est l'albédo « du "
+    "projet », distinct de celui du sol sous les rangées employé ci-dessus. "
+    "Aucun facteur du gain arrière n'en dépend.")
+
+
+def _est_un_fichier(serie):
+    """Vrai quand la série vient d'un fichier météo déposé (ACAL376)."""
+    return isinstance(serie, dict) and serie.get('service') == 'fichier'
+
+
 def appliquer(serie, contexte):
     """``(serie, etape)`` — le gain de face arrière, ou son silence motivé."""
     contexte = contexte if isinstance(contexte, dict) else {}
@@ -620,9 +646,11 @@ def _repere_reflechi(serie):
     C'est l'albédo « du projet » que PVsyst distingue de celui « du
     bifacial ». Publié pour être LU, jamais multiplié à quoi que ce soit.
     """
+    motif_absent = (MOTIF_REFLECHIE_ABSENTE_FICHIER if _est_un_fichier(serie)
+                    else MOTIF_REFLECHIE_ABSENTE)
     points = serie.get('points') or []
     if serie.get('composantes_disponibles') is False or not points:
-        return None, MOTIF_REFLECHIE_ABSENTE
+        return None, motif_absent
     reflechie = globale = 0.0
     lues = 0
     for point in points:
@@ -636,15 +664,12 @@ def _repere_reflechi(serie):
         globale += totale
         lues += 1
     if not lues or globale <= 0.0:
-        return None, MOTIF_REFLECHIE_ABSENTE
+        return None, motif_absent
     return {
         'part_reflechie_avant_pct': round(100.0 * reflechie / globale, 3),
         'heures_lues': lues,
-        'lecture': (
-            "Composante RÉFLÉCHIE de la face avant telle que PVGIS la rend, "
-            "calculée avec l'albédo de PVGIS : c'est l'albédo « du projet », "
-            "distinct de celui du sol sous les rangées employé ci-dessus. "
-            "Aucun facteur du gain arrière n'en dépend."),
+        'lecture': (LECTURE_REPERE_FICHIER if _est_un_fichier(serie)
+                    else LECTURE_REPERE_PVGIS),
     }, ''
 
 

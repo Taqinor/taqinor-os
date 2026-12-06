@@ -49,13 +49,14 @@ from apps.calepinage.services.meteo_fichier import (
     COLONNE_HORODATAGE,
     COLONNE_IRRADIANCE_PLAN,
     LIGNES_MAX,
+    MOTIF_COMPOSANTES_ABSENTES_FICHIER,
     MeteoFichierRefuse,
     lire_serie_meteo,
 )
 from apps.calepinage.services.meteo_horizontale import lire_serie_horizontale
 from apps.calepinage.services.p50p90 import variabilite_interannuelle
 from apps.calepinage.services.pvgis_serie import (
-    COLONNES_COMPOSANTES, MOTIF_COMPOSANTES_ABSENTES, ClientPvgis, _Cache,
+    COLONNES_COMPOSANTES, ClientPvgis, _Cache,
 )
 
 ECHANTILLONS = (pathlib.Path(__file__).resolve().parents[1]
@@ -187,8 +188,12 @@ class ComposantesTest(SimpleTestCase):
         serie = _lire('\r\n'.join(lignes))
 
         self.assertFalse(serie['composantes_disponibles'])
+        # ACAL376 — le motif nomme la source RÉELLE : le fichier déposé, pas
+        # « une réponse PVGIS » (aucun appel PVGIS n'a eu lieu).
         self.assertEqual(serie['motif_composantes'],
-                         MOTIF_COMPOSANTES_ABSENTES)
+                         MOTIF_COMPOSANTES_ABSENTES_FICHIER)
+        self.assertIn('fichier météo déposé', serie['motif_composantes'])
+        self.assertNotIn('PVGIS', serie['motif_composantes'])
         for colonne in COLONNES_COMPOSANTES:
             self.assertIsNone(serie['points'][0][colonne])
 

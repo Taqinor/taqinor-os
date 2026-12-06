@@ -336,6 +336,29 @@ class AdressesPublieesIntactesTest(unittest.TestCase):
                 self.assertEqual(motif_lisible(phrase), 'PVsyst — %s.' % adresse)
 
 
+class FormuleDeReferenceTest(unittest.TestCase):
+    """ACAL377 — la formule PV*SOL de l'onduleur ressort lisible : « P_AC =
+    P_DC · η_nominal · η_relatif » devenait « une donnée = une donnée · … »
+    (les symboles P_AC et P_DC pris pour des clés de données)."""
+
+    FORMULE = 'P_AC = P_DC · η_nominal · η_relatif'
+
+    def test_la_formule_de_l_onduleur_n_est_pas_cassee(self):
+        from apps.calepinage.services.etapes import onduleur
+        from apps.calepinage.services.rapport.champs_lisibles import motif_lisible
+
+        lu = motif_lisible(onduleur.REFERENCE_PVSOL)
+        self.assertIn(self.FORMULE, lu)
+        self.assertNotIn('une donnée =', lu)
+
+    def test_un_symbole_de_formule_reste_tel_quel_une_cle_inconnue_non(self):
+        from apps.calepinage.services.rapport.champs_lisibles import motif_lisible
+
+        self.assertEqual(motif_lisible('Tension V_OC et I_SC mesurées.'),
+                         'Tension V_OC et I_SC mesurées.')
+        self.assertIn('une donnée', motif_lisible('la clé cle_inconnue_xyz'))
+
+
 class PasDeDeriveTest(unittest.TestCase):
     """Le bloc détaillé ici reste celui que CALX4 annonce, et `pertes` reste
     une LISTE (D-CALX 11)."""

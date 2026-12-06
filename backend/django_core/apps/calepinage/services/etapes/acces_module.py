@@ -49,7 +49,7 @@ from __future__ import annotations
 from apps.calepinage.services import etapes
 from apps.calepinage.services.ombrage_chaines import (
     MOTIF_SANS_ACCES, acces_par_module)
-from apps.calepinage.services.pvgis_serie import MOTIF_COMPOSANTES_ABSENTES
+from apps.calepinage.services.pvgis_serie import motif_composantes_de
 from ..valeurs import nombre as _nombre
 
 #: Le nom du poste — celui de ``chaine_pertes.ORDRE_ETAPES``.
@@ -272,7 +272,7 @@ def appliquer(serie, contexte):
             libelle, "La série horaire est vide : aucun accès solaire ne "
             "peut y être appliqué.", champ='serie.points')
     if any(point.get('gb_i_w_m2') is None for point in points):
-        return serie, etapes.etape_omise(libelle, MOTIF_COMPOSANTES_ABSENTES)
+        return serie, etapes.etape_omise(libelle, motif_composantes_de(serie))
 
     # La moyenne ne porte QUE sur les modules calculés : un « null » complété
     # à 1 remonterait l'accès du champ (contrat v2, CAL248).

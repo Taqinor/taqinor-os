@@ -14,6 +14,8 @@ from __future__ import annotations
 
 from html import escape
 
+from ..documents.libelles_document import libelle
+
 __all__ = ['CSS_SECTION', 'MOTIF_SANS_PHOTO', 'html_de_section']
 
 MOTIF_SANS_PHOTO = 'Aucune photo du site déposée pour ce calepinage.'
@@ -26,15 +28,16 @@ CSS_SECTION = (
 )
 
 
-def _figure(photo):
+def _figure(photo, langue='fr'):
     legende = escape(str(photo.get('legende') or photo.get('genre')
-                         or 'photo'))
+                         or libelle('photos_defaut', langue)))
     prise_le = escape(str(photo.get('prise_le') or '—'))
     url = photo.get('url') or ''
     if url:
         image = '<img src="%s" alt="%s">' % (escape(url, quote=True), legende)
     else:
-        image = '<p class="motif">Image indisponible.</p>'
+        image = '<p class="motif">%s</p>' % escape(
+            libelle('photos_image_indisponible', langue))
     return ('<figure class="photo-site">%s<figcaption>%s — %s</figcaption>'
             '</figure>' % (image, legende, prise_le))
 
@@ -42,6 +45,8 @@ def _figure(photo):
 def html_de_section(contexte):
     """Le corps de la section ``photos_site`` (une figure par photo)."""
     photos = [p for p in contexte.get('photos') or () if isinstance(p, dict)]
+    langue = contexte.get('langue') or 'fr'
     if not photos:
-        return '<p class="motif">%s</p>' % escape(MOTIF_SANS_PHOTO)
-    return ''.join(_figure(p) for p in photos)
+        return '<p class="motif">%s</p>' % escape(
+            libelle('photos_sans_photo', langue))
+    return ''.join(_figure(p, langue) for p in photos)

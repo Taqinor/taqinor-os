@@ -117,6 +117,21 @@ class GardeTraduiteTest(unittest.TestCase):
         self.assertNotIn('non renseigné', html)
 
 
+class PhotosDuSiteEnAnglaisTest(unittest.TestCase):
+    """ACAL380 — la section photos suit la langue du rapport."""
+
+    def test_sans_photo_et_image_indisponible_suivent_la_langue(self):
+        from apps.calepinage.services.rapport.photos_site import html_de_section
+        en = html_de_section({'langue': 'en', 'photos': []})
+        self.assertIn('No site photo uploaded for this layout.', en)
+        self.assertNotIn('Aucune photo', en)
+        en = html_de_section({'langue': 'en', 'photos': [{'url': ''}]})
+        self.assertIn('Image unavailable.', en)
+        self.assertNotIn('Image indisponible', en)
+        fr = html_de_section({'langue': 'fr', 'photos': []})
+        self.assertIn('Aucune photo du site déposée pour ce calepinage.', fr)
+
+
 class LangueEnBaseTest(TestCase):
     """Un vrai client resté au défaut du modèle n'exprime aucun choix (CI)."""
 
