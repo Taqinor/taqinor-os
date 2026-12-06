@@ -23,7 +23,7 @@ from apps.calepinage.services.electrique import (
 )
 from apps.stock.models import FicheTechnique, Produit
 
-from .test_api_liste import BaseApiCalepinage
+from .test_api_liste import BaseApiCalepinage, url_detail
 
 LAYOUT = {
     'pin': {'lat': 33.5731, 'lng': -7.5898},
@@ -463,3 +463,74 @@ class GrandeurUnique(BaseApiCalepinage):
     def test_le_seul_ecart_admis_est_publie(self):
         self.assertEqual([(e['statut'], e['decision'], e['nomme_par']) for e in ECARTS_DECIDES_982],
                          [('écart décidé', 'ACAL1001', 'BandeauProvenanceProduction.jsx::EcartDevis')])
+
+
+#: ACAL1010 — grandeur du bloc ``chiffrage`` → (clé de l'étude du devis, tolérance). L'étude technique
+#: (simulation) n'est PAS comparée : son écart est servi (ACAL995).
+CHIFFRAGE_DEVIS_1010 = (('kwc', 'puissance_kwc', 0.0), ('production_annuelle_kwh', 'production_annuelle', 1.0),
+                        ('economie_annee1_mad', 'economies_annuelles', 0.0))
+
+
+def ecarts_chiffrage_devis(contexte, porte, etude, regles_devis):
+    """ACAL1010 — ``design-context`` (bloc ``chiffrage``) = ``chiffrer_conception`` = l'étude du devis, au même
+    niveau de règles. Un écart nomme la grandeur et les deux valeurs. L'économie peut être omise des deux côtés ;
+    kWc et production, jamais."""
+    ecarts = ['%s : design-context = %r, chiffrer_conception = %r' % (cle, contexte.get(cle), porte.get(cle))
+              for cle in ('regles_calcul', 'omissions') + tuple(c for c, _e, _t in CHIFFRAGE_DEVIS_1010)
+              if contexte.get(cle) != porte.get(cle)]
+    if porte.get('regles_calcul') != regles_devis:
+        ecarts.append('niveau de règles : chiffrage = %r, devis = %r' % (porte.get('regles_calcul'), regles_devis))
+    for grandeur, cle_etude, tolerance in CHIFFRAGE_DEVIS_1010:
+        servie, rangee = (porte.get(grandeur) or {}).get('valeur'), etude.get(cle_etude)
+        if grandeur == 'economie_annee1_mad' and servie is None and rangee is None:
+            continue
+        if servie is None or rangee is None or abs(float(servie) - float(rangee)) > tolerance:
+            ecarts.append('%s : chiffrage = %r, devis %s = %r' % (grandeur, servie, cle_etude, rangee))
+    return ecarts
+
+
+class ChiffrageEgalDevisPur(SimpleTestCase):
+    """ACAL1010 — la garde nomme l'écart (mutant : un design-context qui recalcule la production)."""
+
+    @staticmethod
+    def _bloc(kwc=6.39, production=10224.0):
+        return {'regles_calcul': 15, 'omissions': [], 'kwc': {'valeur': kwc},
+                'production_annuelle_kwh': {'valeur': production}, 'economie_annee1_mad': {'valeur': None}}
+
+    def test_egal_partout_aucun_ecart(self):
+        etude = {'puissance_kwc': 6.39, 'production_annuelle': 10224.4}
+        self.assertEqual(ecarts_chiffrage_devis(self._bloc(), self._bloc(), etude, 15), [])
+
+    def test_production_recalculee_par_le_design_context_est_nommee(self):
+        etude = {'puissance_kwc': 6.39, 'production_annuelle': 10224}
+        ecarts = ecarts_chiffrage_devis(self._bloc(production=9800.0), self._bloc(), etude, 15)
+        self.assertIn("production_annuelle_kwh : design-context = {'valeur': 9800.0}, "
+                      "chiffrer_conception = {'valeur': 10224.0}", ecarts)
+
+    def test_devis_a_un_autre_kwc_ou_un_autre_niveau_est_nomme(self):
+        etude = {'puissance_kwc': 7.1, 'production_annuelle': 10224}
+        self.assertEqual(ecarts_chiffrage_devis(self._bloc(), self._bloc(), etude, 14),
+                         ['niveau de règles : chiffrage = 15, devis = 14',
+                          'kwc : chiffrage = 6.39, devis puissance_kwc = 7.1'])
+
+
+class ChiffrageEgalDevis(BaseApiCalepinage):
+    """ACAL1010 — chemin réel : conception rangée par le moteur (``relancer``), devis automatique généré
+    (``build_devis_auto``), calepinage lié au devis ; trois lectures, une valeur par grandeur."""
+
+    def test_chiffrage_egal_devis(self):
+        from apps.crm.models import Lead
+        from apps.ventes.services import build_devis_auto, chiffrer_conception, relancer
+
+        lead = Lead.objects.create(company=self.company, nom='Chiffrage', prenom='1010', ville='Casablanca',
+                                   email='chiffrage1010@example.com', facture_hiver=Decimal('1800'))
+        relancer(lead, company=self.company, declencheur={'origine': 'manuel', 'champs': []})
+        devis = build_devis_auto(lead=lead, user=self.user, company=self.company)
+        calepinage = Calepinage.objects.create(company=self.company, lead_id=lead.pk, devis=devis,
+                                               titre='Chiffrage 1010')
+        reponse = self.api.get(f'{url_detail(calepinage.pk)}design-context/')
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        porte = chiffrer_conception(calepinage=calepinage, company=self.company)
+        devis.refresh_from_db()
+        self.assertEqual(ecarts_chiffrage_devis(reponse.data['chiffrage'], porte, devis.etude_params or {},
+                                                devis.regles_calcul), [])

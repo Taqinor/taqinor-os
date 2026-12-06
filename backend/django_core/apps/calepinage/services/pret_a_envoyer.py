@@ -1026,6 +1026,21 @@ _MOTIFS_UN_SEUL_CHIFFRE = (
 )
 
 
+#: ACAL1709 — jour où le niveau « pose réelle » a été déclaré (D-ACAL-36, 21/11/2026).
+NIVEAU_POSE_REELLE_DECLARE_LE = (2026, 11, 21)
+
+
+def _cree_apres_le_niveau(devis):
+    """Le devis est-il créé APRÈS le jour du niveau « pose réelle » ? Faux sans date."""
+    from datetime import date
+
+    cree = getattr(devis, 'date_creation', None)
+    if cree is None:
+        return False
+    jour = cree.date() if hasattr(cree, 'date') else cree
+    return jour > date(*NIVEAU_POSE_REELLE_DECLARE_LE)
+
+
 def controle_un_seul_chiffre(calepinage):
     """ACAL1171 — ``un_seul_chiffre`` : le devis lié imprimera-t-il la
     production de cette pose ? Jamais bloquant, ne lève pas."""
@@ -1043,6 +1058,14 @@ def controle_un_seul_chiffre(calepinage):
     if lu is None:
         return _controle('un_seul_chiffre', libelle, 'info', 'Non vérifiable',
                          cible=CIBLE_PRODUCTION)
+    if not lu['regles_a_jour'] and _cree_apres_le_niveau(devis):
+        # ACAL1709 — créé après la déclaration du niveau (D-ACAL-36), il devrait
+        # imprimer la pose : jamais « info » sans geste.
+        return _controle(
+            'un_seul_chiffre', libelle, 'a_regler',
+            'Le devis retombera sur le standard de la ville',
+            cause='devis créé après le 21/11 mais resté aux règles d’avant',
+            geste='Resynchroniser le devis', cible=CIBLE_DOCUMENTS)
     if not lu['regles_a_jour']:
         return _controle(
             'un_seul_chiffre', libelle, 'info',
