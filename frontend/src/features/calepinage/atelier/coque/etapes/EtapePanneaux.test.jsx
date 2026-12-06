@@ -426,10 +426,29 @@ describe('étape Panneaux — panneau de droite', () => {
     servir({ cible: { panneaux: 6, kwc: 4.26, module_wc: 710 } })
     rendre()
     const facture = screen.getByTestId('cal-panneaux-option-facture')
+    // Lot 22 reprise (critique de 21c61e569) — l'outil de pose n'a établi aucune cause : la carte n'accuse pas le contour,
+    // elle dit les réglages qui peuvent en être la cause, sans en désigner un qu'elle ne connaît pas.
     await waitFor(() => expect(facture).toHaveTextContent(
-      'Aucun panneau ne tient sur le contour du toit : vérifiez ce contour à l’étape Toit · 6 cible (Factures du lead)'))
+      'Aucun panneau ne tient sur ce toit avec les réglages actuels (retraits, obstacles, taille du module) · 6 cible (Factures du lead)'))
+    expect(facture).not.toHaveTextContent('contour')
     expect(facture).not.toHaveTextContent('0 panneaux')
     expect(facture).not.toHaveTextContent('0,00 kWc')
+  })
+
+  /* Lot 22 reprise (critique de 21c61e569) — toit plat de 3 × 1,5 m, retrait de rive de 0,80 m : le contour est juste, c'est
+     le retrait qui vide le pan. La carte disait « vérifiez ce contour à l’étape Toit » ; elle reprend la cause que l'outil
+     de pose a MESURÉE (motifPanVide.ts::causeDuPanVide, écrite dans la note du besoin), jamais le contour. */
+  it('rien ne tient à cause du retrait de rive : la carte dit la cause mesurée par l’outil, jamais le contour', async () => {
+    monterConstructeur({
+      besoin: '6', panneaux: '0 × 710 W', kwc: '0,00 kWc', cover: '0 %', tiennent: '0',
+      note: '6 nécessaires — 0 tiennent en plein sud — Aucun module : le retrait de rive (0,8 m de chaque côté) ne laisse que 0 m sur 1,5 m de large. On pose 0.',
+    })
+    servir({ cible: { panneaux: 6, kwc: 4.26, module_wc: 710 } })
+    rendre()
+    const facture = screen.getByTestId('cal-panneaux-option-facture')
+    await waitFor(() => expect(facture).toHaveTextContent(
+      'Aucun panneau ne tient sur ce toit : le retrait de rive (0,8 m de chaque côté) ne laisse que 0 m sur 1,5 m de large · 6 cible (Factures du lead)'))
+    expect(facture).not.toHaveTextContent('contour')
   })
 
   it('tiennent < cible : la carte dit ce qui tient, jamais la taille irréalisable', async () => {

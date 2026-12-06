@@ -249,6 +249,17 @@ function cibleDuModule(cible, module, entrees, servi, wattPose) {
     conception: `${ecart} D’après ${libelleApresSourceCible('factures')} : ${auModule.conception}${cible.kwc != null ? `, ${formatKwc(cible.kwc)}` : ''}.` }
 }
 
+/** Lot 22 reprise (critique de 21c61e569) — la cause d'un toit où rien ne tient, telle que l'outil de pose l'a MESURÉE
+    (`apps/web/src/scripts/roofPro11/motifPanVide.ts::causeDuPanVide` / `motifPenteNord`) et écrite dans la note du besoin
+    (`optimizer.ts::syncNeedControl` : « … — Aucun module : <cause>. On pose 0. », cause sans point final) ; `null` quand la
+    note n'en porte aucune (cause « inconnue » : « Aucun module posé — … », ou ancienne note « (toit ou obstacles) »). */
+const CAUSE_TOIT_VIDE = /Aucun module : ([^.]+)/
+const TOIT_VIDE_SANS_CAUSE = 'Aucun panneau ne tient sur ce toit avec les réglages actuels (retraits, obstacles, taille du module)'
+function causeDuToitVide(note) {
+  const trouve = CAUSE_TOIT_VIDE.exec(note ?? '')
+  return trouve ? trouve[1].trim() || null : null
+}
+
 function CombienDePanneaux({ etat, servi, lectureSeule, g, builderApi = null }) {
   const { besoin, figures, memoire } = etat
   const cible = cibleDuModule(servi.cible, etat.module, servi.entrees, servi, figures.watt)
@@ -262,8 +273,12 @@ function CombienDePanneaux({ etat, servi, lectureSeule, g, builderApi = null }) 
   const sourceCible = libelleSourceCible('factures')
   // ACAL1749 (D5) — rien ne tient sur le contour (tracé qui n'est pas sur la carte) : la carte le dit et nomme l'étape où le
   // corriger, jamais « 0 panneaux · 0,00 kWc » à côté des modules posés comptés en tête.
+  // Lot 22 reprise (critique de 21c61e569) — la carte ne désigne une cause que si l'outil de pose l'a MESURÉE (retrait de
+  // rive, obstacles, seuil solaire, module trop grand, pan au nord : `causeDuToitVide`) ; sinon elle ne l'invente pas —
+  // jamais « vérifiez ce contour » sur un contour juste (toit de 3 × 1,5 m vidé par un retrait de 0,80 m).
+  const cause = tient === 0 ? causeDuToitVide(besoin?.note) : null
   const ligneTaille = tient == null ? null : tient === 0 ? [
-    'Aucun panneau ne tient sur le contour du toit : vérifiez ce contour à l’étape Toit',
+    cause ? `Aucun panneau ne tient sur ce toit : ${cause}` : TOIT_VIDE_SANS_CAUSE,
     `${cible.panneaux} cible (${sourceCible})`,
   ].join(' · ') : [
     compte(tient), cible.kwc != null ? fmtKwc((cible.kwc * tient) / cible.panneaux) : null,
