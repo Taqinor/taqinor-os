@@ -781,6 +781,24 @@ def _scenario_hors_reseau(annees):
     return resultat
 
 
+def _scenario_production(annees):
+    """Les énergies de la production simulée (P50 total, mensuel, par pan, par module…) :
+    la vraie simulation sur ``annees`` années pleines identiques."""
+    return _simuler(ANNEES[:annees])['production']
+
+
+#: Une ligne « heures » de la matrice de K-ANNEE-MOYENNE : (libellé, [(scénario, chemin publié)]).
+#: Chaque chemin est lu PAR LIGNE : un bloc qui cesse de publier l'une d'elles échoue seul.
+LIGNES_HEURES = (
+    ('heures sans import', (("plafond d'injection", 'heures_sans_import'),
+                            ('batterie', 'total.heures_sans_import'))),
+    ('heures défaillantes, heures mensuelles hors réseau', (
+        ('hors réseau', 'heures_defaillantes'),
+        ('hors réseau', 'par_mois[0].heures_defaillantes'))),
+    ('heures écrêtées du plafond', (("plafond d'injection", 'plafond.heures_ecretees'),)),
+)
+
+
 class GardeAnneeMoyenneTest(SimpleTestCase):
     """ACAL1670 — une ligne par ligne de la matrice : consommation, batterie,
     plafond d'injection, hors réseau (avec groupe) ; énergies, heures, profil
@@ -792,10 +810,10 @@ class GardeAnneeMoyenneTest(SimpleTestCase):
                  ('énergie écrêtée', _scenario_ecretage),
                  ('plafond d\'injection', _scenario_plafond),
                  ('batterie', _scenario_batterie),
-                 ('hors réseau', _scenario_hors_reseau))
+                 ('hors réseau', _scenario_hors_reseau),
+                 ('production simulée', _scenario_production))
 
     def test_deux_annees_identiques_publient_les_nombres_d_une_annee(self):
-        heures_lues = []
         for nom, scenario in self.SCENARIOS:
             with self.subTest(bloc=nom):
                 une = _grandeurs_annuelles(scenario(1))
@@ -810,11 +828,37 @@ class GardeAnneeMoyenneTest(SimpleTestCase):
                         delta=max(3.0, abs(attendu) * 0.01),
                         msg='%s : %s (une année %s, deux années %s)'
                             % (nom, chemin, attendu, deux[chemin]))
-                heures_lues += [c for c, v in une.items()
-                                if c.split('.')[-1].startswith('heures')
-                                and abs(v) > 9.0]
-        # La matrice a une ligne « heures » : au moins une a été COMPARÉE.
-        self.assertTrue(heures_lues)
+
+    def test_chaque_ligne_d_heures_est_publiee_et_ramenee_a_une_annee(self):
+        # Une assertion PAR ligne « heures » de la matrice (et non « au moins une ») : la
+        # clé est présente, non nulle, et deux années identiques publient celle d'une année.
+        scenarios = dict(self.SCENARIOS)
+        for ligne, chemins in LIGNES_HEURES:
+            for nom, chemin in chemins:
+                with self.subTest(ligne=ligne, chemin=chemin):
+                    une = _grandeurs_annuelles(scenarios[nom](1))
+                    deux = _grandeurs_annuelles(scenarios[nom](2))
+                    self.assertIn(chemin, une, '%s : %s non publiée (%s)' % (ligne, chemin, nom))
+                    self.assertIn(chemin, deux, '%s : %s non publiée sur deux années' % (ligne, chemin))
+                    self.assertGreater(une[chemin], 9.0, '%s : %s nulle' % (ligne, chemin))
+                    self.assertAlmostEqual(
+                        deux[chemin], une[chemin], delta=max(3.0, une[chemin] * 0.01),
+                        msg='%s : %s (une année %s, deux années %s)'
+                            % (ligne, chemin, une[chemin], deux[chemin]))
+
+    def test_la_production_p50_mensuelle_par_pan_est_celle_d_une_annee(self):
+        # Ligne « énergies … P50, mensuel, par pan » de la matrice : la simulation
+        # publie réellement les trois, et deux années identiques valent une année.
+        une = _grandeurs_annuelles(_scenario_production(1))
+        deux = _grandeurs_annuelles(_scenario_production(2))
+        attendues = (['total.p50_kwh', 'par_pan[0].p50_kwh']
+                     + ['mensuel[%d].p50_kwh' % mois for mois in range(12)])
+        for chemin in attendues:
+            with self.subTest(chemin=chemin):
+                self.assertIn(chemin, une)
+                self.assertIn(chemin, deux)
+                self.assertGreater(une[chemin], 0.0)
+                self.assertAlmostEqual(deux[chemin], une[chemin], delta=0.1, msg=chemin)
 
     def test_le_profil_mensuel_de_la_consommation_est_compare(self):
         une = _grandeurs_annuelles(_scenario_consommation(1))
