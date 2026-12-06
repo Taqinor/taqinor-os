@@ -1449,9 +1449,11 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
         noteEl.textContent = 'Obstruction(s) renseignée(s) sous le niveau du toit : aucune heure masquée pour ce champ.';
       } else {
         const lossPct = Math.round((1 - ctx.shadeAnnualFactor) * 100);
+        // R72 D11 — « affichée ci-dessus » seulement si la date ET l'heure de prise de vue sont réellement à l'écran (saisies, valides).
+        const renvoiHypothese = imagerySun().ok ? ' Hypothèse de prise de vue affichée ci-dessus — pas une mesure.' : '';
         noteEl.textContent =
           lossPct > 0
-            ? `Ombrage (ombres tracées, obstacles de toiture à hauteur saisie, objets d’environnement) : −${lossPct} % de production annuelle (heures masquées ramenées à la part diffuse ~25 %). Hypothèse de prise de vue affichée ci-dessus — pas une mesure.`
+            ? `Ombrage (ombres tracées, obstacles de toiture à hauteur saisie, objets d’environnement) : −${lossPct} % de production annuelle (heures masquées ramenées à la part diffuse ~25 %).${renvoiHypothese}`
             : 'Obstruction(s) renseignée(s) : aucune heure masquée pour ce champ.';
       }
     }

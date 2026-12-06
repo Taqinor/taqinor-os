@@ -1541,3 +1541,43 @@ describe('R72 D1 — refus d’une ombre : le champ qui manque est nommé', () =
     poserImageCapture(null);
   });
 });
+
+// R72 D11 — la note d'ombrage ne renvoie à « l'hypothèse affichée ci-dessus » que si elle l'est.
+describe('R72 D11 — note d’ombrage : renvoi à l’hypothèse de prise de vue', () => {
+  const RING: [number, number][] = [[-7.6, 33.5], [-7.5998, 33.5], [-7.5998, 33.5002], [-7.6, 33.5002]];
+  const ombre = { id: 'shade-1', base: [-7.5999, 33.49985] as [number, number], tip: [-7.5999, 33.50045] as [number, number], heightM: 40, halfWidthM: 6 };
+  function note(hypothese: boolean): string {
+    document.body.innerHTML = '<input id="rp9-shade-hour"><p id="rp9-shade-hour-value"></p><p id="rp9-shade-note"></p>';
+    const zone = { id: 'z1', label: 'Pan', vertices: RING, obstacles: [], roofType: 'flat' as const, pitchDeg: 10, facingAzimuthDeg: 180, facingManual: false, neededPanels: 0, neededAuto: true, result: null, renderPlan: null };
+    const ctx = {
+      areas: [zone], activeAreaId: 'z1', vertices: RING, closed: true, obstacles: [], roofType: 'flat', pitchDeg: 10,
+      facingAzimuthDeg: 180, facingManual: false, neededPanels: 0, neededAuto: true, layoutPlan: null, layoutOptimalCount: 0,
+      shadeObstructions: [{ ...ombre }], environment: [], batiments: [], shadeFactors: null, shadeAnnualFactor: 1, prodPerKwc: null,
+      sunDay: Number.NaN, sunHour: Number.NaN, centroid: [-7.5999, 33.5001], centroidLat: 33.5001,
+      activeArea: () => zone, pushWorkshopHistory: () => {},
+    } as unknown as Ctx;
+    const map = new Proxy({}, { get: () => () => undefined }) as never;
+    const ui = createShadingUi(ctx, { map, setStatus: () => {}, recalcDisplays: () => {}, applyHeatmap: () => {} });
+    if (hypothese) {
+      poserImageCapture({ date: '2025-12-21', source: 'page du fournisseur' });
+      const h = document.getElementById('rp9-shade-hour') as HTMLInputElement;
+      h.value = '12';
+      h.dispatchEvent(new Event('input'));
+    } else {
+      poserImageCapture(null);
+      ui.recomputeShading();
+    }
+    poserImageCapture(null);
+    return document.getElementById('rp9-shade-note')?.textContent ?? '';
+  }
+
+  it('sans date ni heure à l’écran : la perte est dite, aucun renvoi à une hypothèse', () => {
+    const texte = note(false);
+    expect(texte).toMatch(/−\d+ % de production annuelle/);
+    expect(texte).not.toContain('ci-dessus');
+  });
+
+  it('date et heure saisies : le renvoi reste', () => {
+    expect(note(true)).toContain('Hypothèse de prise de vue affichée ci-dessus — pas une mesure.');
+  });
+});
