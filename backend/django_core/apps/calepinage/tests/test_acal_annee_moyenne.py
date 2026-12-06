@@ -447,6 +447,54 @@ class PeriodePartielleTest(SimpleTestCase):
         self.assertTrue(relancer(douze, 12).get('deja_calcule'))
         self.assertIsNone(periode_servie(douze.resultat))
 
+    def test_mode_annee_type_avec_fichier_court_une_seule_decision(self):
+        """Reprise lot 22 (A-1) — société en mode ``tmy``, fichier déposé de
+        janvier à juillet. La chaîne excluait ``tmy`` (portée annuelle sur 7
+        mois) quand la lecture du résultat ne l'excluait pas (« périmée ») :
+        chaque « Simuler » recalculait un résultat aussitôt périmé, sous la
+        promesse fausse « elle publiera ces 7 mois sous leur nom ». Une seule
+        décision : le fichier court est une période partielle dans les deux
+        modes ; frais, il n'est jamais périmé, la relance suivante est « déjà
+        calculé » et l'écran ne promet aucune relance."""
+        from unittest import mock
+
+        from apps.calepinage.services.periode_meteo import (
+            motif_range_comme_annuel, periode_servie)
+        from apps.calepinage.services.simulation import (
+            empreinte_deja_calculee)
+
+        reglages = copy.deepcopy(REGLAGES)
+        reglages['simulation'] = {
+            'mode_meteo': {'valeur': 'tmy', 'source': 'note interne'},
+            'modele_transposition': {'valeur': 'perez', 'source': 'note'},
+            'albedo_mensuel': {'valeur': 0.2, 'source': 'note'},
+        }
+        pivot = _Calepinage(layout=copy.deepcopy(LAYOUT))
+
+        def relancer():
+            return simuler_calepinage(
+                pivot, client=_ClientRejoue(), materiel=MATERIEL,
+                reglages=reglages, enregistrer=True)
+
+        with mock.patch.object(service, '_serie_meteo_deposee',
+                               return_value=_reponse_fichier(7)):
+            relancer()
+            self.assertEqual(pivot.resultat['meteo']['mode'], 'tmy')
+            self.assertEqual(pivot.resultat['meteo']['service'], 'fichier')
+            total = pivot.resultat['production']['total']
+            self.assertEqual(total['portee'], 'periode_partielle')
+            self.assertIsNone(total['p50_kwh'])
+            self.assertEqual(total['mois_couverts'], list(range(1, 8)))
+            self.assertEqual(motif_range_comme_annuel(pivot.resultat), '')
+            self.assertTrue(empreinte_deja_calculee(
+                pivot, pivot.resultat['simulation']['hash_entree']))
+            servie = periode_servie(pivot.resultat)
+            self.assertFalse(servie['perimee'])
+            self.assertIn('il manque août à décembre', servie['message'])
+            self.assertNotIn('Relancez la simulation', servie['message'])
+            self.assertNotIn('publiera', servie['message'])
+            self.assertTrue(relancer().get('deja_calcule'))
+
 
 def _trois_ans(fabrique, **kwargs):
     series = [fabrique(annee=annee, **kwargs) for annee in ANNEES]
