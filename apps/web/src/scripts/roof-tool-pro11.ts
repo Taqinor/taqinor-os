@@ -105,7 +105,7 @@ import {
 } from '../lib/applianceConsumption';
 import { type LayoutState } from '../lib/layoutVariability';
 import { type FreeLayoutState, type FreeMargins } from '../lib/freeLayout';
-import { DEFAULT_FREE_MARGINS, poseLibreEnregistree } from './roofPro11/freeMode';
+import { DEFAULT_FREE_MARGINS, phraseToitPoseLibre, poseLibreEnregistree } from './roofPro11/freeMode';
 import { statutSurfaceTropPetite } from './roofPro11/statutPanVide'; // ACAL1966
 
 import {
@@ -2292,6 +2292,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
   }
   function setRoofType(t: RoofType) {
     if (roofType === t) return;
+    const planLibreAvant = layoutEditor.isFreeMode() ? layoutPlan : null; // lot 22 — le placement libre du pan actif, tel que dessiné avant
     roofType = t;
     // W35 — on masque SEULEMENT les contrôles propres au plat (#rp9-flat-only) ; la pose
     // et la marge (axes libres en pente) restent visibles. Le bloc pente apparaît en pente (syncRoofTypeChips).
@@ -2307,6 +2308,10 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
         : 'Tout est calé sur le meilleur compromis. Verrouillez une option et le reste se re-résout en direct.';
     }
     if (closed) recalc();
+    // Lot 22 (reprise pose libre) — le sens et l'inclinaison d'un placement libre ne changent jamais en silence : ce que
+    // le passage au toit plat / en pente a changé s'ajoute au statut du re-pavage.
+    const phraseToit = closed && planLibreAvant && layoutEditor.isFreeMode() ? phraseToitPoseLibre(planLibreAvant, layoutPlan, t) : null;
+    if (phraseToit) setStatus([statusEl?.textContent?.trim(), phraseToit].filter(Boolean).join(' '));
   }
 
   // — Recalcul complet (cerveau) —

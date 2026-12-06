@@ -25,7 +25,7 @@ import {
   type EntreeDepartage,
 } from './optimizer';
 import { rectRing } from './harnaisAtelier'; import { MODULE_PAR_DEFAUT_ATELIER } from './moduleSelect'; // T4-X8-012
-import { freeGeomFrom, poseLibreEnregistree } from './freeMode'; // ACAL2032, ACAL1528
+import { freeGeomFrom, phraseToitPoseLibre, poseLibreDuPlan, poseLibreEnregistree } from './freeMode'; // ACAL2032, ACAL1528
 import { hardViolationsFor, panelCornersFor, toUV } from '../../lib/freeLayout'; // ACAL2032
 import type { Obstacle } from '../../lib/obstacles'; // ACAL2032
 import type { LayoutPlan } from './types'; // ACAL2032
@@ -2135,6 +2135,126 @@ describe('ACAL1528 — une pose libre garde son sens et son inclinaison (réouve
       for (const p of libres) expect(apres).toContain(`${p.cx},${p.cy}`);
     } finally {
       relu.remettre();
+    }
+  });
+
+  // Lot 22 (reprise pose libre) — critique R67, point 3 (R68) : le rejeu EN SESSION, sans réouverture et sans sens épinglé.
+  // La pose est faite dans le sens que l'optimiseur ne prendrait pas seul, à 30°, passée en placement libre ; puis plus
+  // aucun verrou de l'utilisateur ne tient le sens ni l'inclinaison (seule la géométrie figée par l'entrée en placement
+  // libre). Un obstacle est posé sur un panneau puis glissé sur un autre : chaque re-pavage garde le sens et les 30°, et
+  // seuls les panneaux couverts bougent.
+  it('rejeu en session : toit plat, obstacle glissé pendant la session → sens et inclinaison inchangés, seuls les couverts bougent', async () => {
+    const sonde = await monter();
+    let auto: string | undefined;
+    try {
+      sonde.opt.liveResolveFlat();
+      auto = sensDuPlan(sonde.ctx);
+    } finally {
+      sonde.remettre();
+    }
+    const choisi = auto === 'portrait' ? 'landscape' : 'portrait';
+    const s = await monter();
+    try {
+      Object.assign(s.ctx, { pinned: new Set(['orient', 'tilt']), sel: { ...s.ctx.sel, orient: choisi, tilt: 30 } });
+      s.opt.liveResolveFlat();
+      expect(sensDuPlan(s.ctx)).toBe(choisi);
+      expect(s.ctx.layoutPlan!.tiltDeg).toBe(30);
+      expect(s.editeur.setFreeMode(true)).toBe(true);
+      expect(s.ctx.poseLibreFigee).toEqual({ areaId: 'z1', sens: choisi, tiltDeg: 30 }); // figée par l'entrée, pas à la main
+      Object.assign(s.ctx, { pinned: new Set<string>() }); // plus aucun sens ni inclinaison épinglés
+      const g0 = freeGeomFrom(s.ctx.layoutPlan, [])!;
+      const empreinte = [g0.widthM, g0.depthM];
+      const [oLng, oLat] = s.ctx.layoutPlan!.pack.origin;
+      const cosLat = Math.cos((oLat * Math.PI) / 180);
+      const panneaux = s.editeur.freePanels();
+      expect(panneaux.length).toBeGreaterThan(2);
+      // L'obstacle se pose sur un panneau, puis il est GLISSÉ sur un autre : deux re-pavages dans la même session.
+      for (const cible of [panneaux[0], panneaux[panneaux.length - 1]]) {
+        const cheminee = {
+          id: 'o1', type: 'cheminee', lengthM: 0.4, widthM: 0.4, heightM: 0.5,
+          centerLng: oLng + cible.cx / (DEG2M_TEST * cosLat), centerLat: oLat + cible.cy / DEG2M_TEST,
+        };
+        Object.assign(s.pan, { obstacles: [cheminee] });
+        Object.assign(s.ctx, { obstacles: [cheminee] });
+        const origineAvant = s.ctx.layoutPlan!.pack.origin;
+        const avant = s.editeur.freePanels();
+        const centres = s.editeur.occupiedCenters();
+        s.opt.liveResolveFlat();
+        s.editeur.reenterCustomLayout(centres, origineAvant);
+        expect(sensDuPlan(s.ctx)).toBe(choisi);
+        expect(s.ctx.layoutPlan!.tiltDeg).toBe(30);
+        const g = freeGeomFrom(s.ctx.layoutPlan, [])!;
+        expect([g.widthM, g.depthM]).toEqual(empreinte);
+        const apres = s.editeur.freePanels().map((p) => `${p.cx},${p.cy}`);
+        expect(apres).not.toContain(`${cible.cx},${cible.cy}`); // le panneau couvert a bougé
+        const gNeuf = freeGeomFrom(s.ctx.layoutPlan, s.ctx.obstacles ?? [])!;
+        const ringNeuf = gNeuf.ringENU.map(([x, y]) => toUV(gNeuf, x, y));
+        const libres = avant.filter((p) => hardViolationsFor(gNeuf, ringNeuf, panelCornersFor(gNeuf, p), [], []).length === 0);
+        expect(libres.length).toBeGreaterThan(0);
+        for (const p of libres) expect(apres).toContain(`${p.cx},${p.cy}`); // les autres restent exactement à leur place
+      }
+    } finally {
+      s.remettre();
+    }
+  });
+
+  // Lot 22 (reprise pose libre) — critique R67, constat 1a : posée sur un pan EN PENTE, la pose libre figeait aussi
+  // l'inclinaison (= la pente, plan affleurant) ; la puce « Toit plat » re-pavait alors le toit plat à cette pente,
+  // que personne n'a choisie. Sur un pan en pente l'inclinaison est celle du toit : rien n'est figé, le toit plat
+  // reprend l'inclinaison que l'optimiseur choisit, et le sens choisi reste.
+  it('posée sur un pan en pente puis « Toit plat » : l’inclinaison n’est pas la pente quittée, le sens reste', async () => {
+    const sonde = await monter();
+    let auto: string | undefined;
+    let planPente: LayoutPlan | null = null;
+    try {
+      sonde.opt.liveResolveFlat();
+      auto = sensDuPlan(sonde.ctx);
+      // Le plan d'un pan en pente à 37° : affleurant, son inclinaison est la pente.
+      planPente = { ...sonde.ctx.layoutPlan!, grid: { ...sonde.ctx.layoutPlan!.grid }, flush: true, tiltDeg: 37 };
+    } finally {
+      sonde.remettre();
+    }
+    const choisi = auto === 'portrait' ? 'landscape' : 'portrait';
+    (planPente!.grid as { panelOrientation?: string }).panelOrientation = choisi;
+    // L'inclinaison que l'optimiseur choisit lui-même sur le toit plat quand seul le sens de la pose est tenu.
+    const reference = await monter();
+    let inclinaisonPlat = NaN;
+    try {
+      reference.ctx.poseLibreFigee = { areaId: 'z1', sens: choisi };
+      reference.opt.liveResolveFlat();
+      inclinaisonPlat = reference.ctx.layoutPlan!.tiltDeg;
+      expect(sensDuPlan(reference.ctx)).toBe(choisi);
+    } finally {
+      reference.remettre();
+    }
+    expect(inclinaisonPlat).not.toBe(37);
+
+    // En session (entrée en placement libre sur le pan en pente) comme à la réouverture (géométrie enregistrée).
+    const figees = [
+      poseLibreDuPlan(planPente, 'z1'),
+      poseLibreEnregistree({ mode: 'free', panelOrientation: choisi, tiltDeg: 37, flush: true } as never, 'z1'),
+    ];
+    for (const figee of figees) {
+      expect(figee?.tiltDeg).toBeUndefined();
+      expect(figee?.sens).toBe(choisi);
+      const plat = await monter();
+      try {
+        plat.ctx.poseLibreFigee = figee;
+        plat.opt.liveResolveFlat(); // « Toit plat » → recalc → buildFlatLocks
+        expect(plat.ctx.layoutPlan!.tiltDeg).toBe(inclinaisonPlat);
+        expect(sensDuPlan(plat.ctx)).toBe(choisi);
+        // Ce qui change se DIT : le sens gardé, l'inclinaison qui quitte la pente (`setRoofType` écrit cette phrase).
+        const nom = choisi === 'portrait' ? 'portrait' : 'paysage';
+        expect(phraseToitPoseLibre(planPente, plat.ctx.layoutPlan, 'flat')).toBe(
+          `Passage au toit plat : les panneaux du placement libre restent en ${nom} ; leur inclinaison passe de 37° (la pente du toit quitté) à ${String(inclinaisonPlat).replace('.', ',')}°.`,
+        );
+        // Et dans l'autre sens : le toit en pente impose sa pente, la phrase le dit.
+        expect(phraseToitPoseLibre(plat.ctx.layoutPlan, planPente, 'pitched')).toBe(
+          `Passage au toit en pente : les panneaux du placement libre restent en ${nom} ; leur inclinaison passe de ${String(inclinaisonPlat).replace('.', ',')}° à 37° (la pente du toit).`,
+        );
+      } finally {
+        plat.remettre();
+      }
     }
   });
 });
