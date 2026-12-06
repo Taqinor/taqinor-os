@@ -117,17 +117,12 @@ _RESERVES = (
     ('profil PVGIS indisponible et heures de pompage', None,
      'PVGIS profile unavailable and pumping hours (company setting) not '
      'provided.'),
-    # Lot 22 (reprise restes) — aucun variateur n'atteint la puissance de la
-    # pompe : le PDF montre alors une pompe SANS ligne variateur. L'omettre
-    # laissait le lecteur croire l'installation complète ; la phrase dit au
-    # client ce que cela veut dire pour lui, sans parler du catalogue.
-    ('aucun variateur du catalogue',
-     "Aucun variateur n'est retenu dans cette étude : aucun des variateurs "
-     "proposés n'atteint la puissance de la pompe. Un variateur adapté reste "
-     "à prévoir pour que la pompe fonctionne.",
-     'No drive is included in this study: none of the drives offered reaches '
-     'the power of the pump. A suitable drive is still required for the pump '
-     'to run.'),
+    # Lot 22 (CI groupe 0) — « aucun variateur du catalogue… » est une note
+    # INTERNE du catalogue, comme « pas de prix renseigné » : elle reste à
+    # l'écran de l'équipe (onglet Pompage, liste des avertissements) et
+    # n'entre jamais dans la pièce remise au client, ni en français ni en
+    # anglais. Texte vide = réserve omise.
+    ('aucun variateur du catalogue', '', ''),
     # Lot 22 (restes-b 4) — note INTERNE du catalogue (pompes de l'autre
     # tension), même mécanisme que « pas de prix renseigné » : à l'écran de
     # l'équipe, jamais dans le PDF.

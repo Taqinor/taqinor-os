@@ -867,11 +867,10 @@ export function positionsAppuis(
     if (longueur > 0) aretes.push([a[0], a[1], b[0], b[1], longueur]);
   }
   const perimetre = aretes.reduce((somme, arete) => somme + arete[4], 0);
-  if (!(perimetre > TOLERANCE_FERMETURE_M)) return [];
-  const nombre = Math.min(
-    Math.ceil((perimetre - TOLERANCE_FERMETURE_M) / pasM),
-    PLAFOND_APPUIS_DESSINES,
-  );
+  if (!(perimetre > 0)) return [];
+  let nombre = Math.ceil(perimetre / pasM);
+  if (memeLongueur((nombre - 1) * pasM, perimetre)) nombre -= 1;
+  nombre = Math.min(nombre, PLAFOND_APPUIS_DESSINES);
   const points: [number, number][] = [];
   let rang = 0;
   let debut = 0;
@@ -888,8 +887,15 @@ export function positionsAppuis(
   return points;
 }
 
-/** R69 — l'écart sous lequel le dernier appui retomberait sur le premier (m). */
-const TOLERANCE_FERMETURE_M = 1e-6;
+/** R69 — deux longueurs égales à la précision flottante près : MÊME règle que
+ *  `math.isclose(a, b)` de Python (tolérance relative par défaut, aucune absolue),
+ *  pour que l'atelier et `services/fixation.py::_positions_appuis` comptent le
+ *  même nombre d'appuis sur tout contour. */
+const PRECISION_RELATIVE_ISCLOSE = 1e-9;
+
+function memeLongueur(a: number, b: number): boolean {
+  return Math.abs(a - b) <= PRECISION_RELATIVE_ISCLOSE * Math.max(Math.abs(a), Math.abs(b));
+}
 
 /** CALX124 — ce que la scène a pu dessiner pour une surface, et ce qu'elle n'a
  *  PAS dessiné, nommé. */

@@ -923,3 +923,19 @@ def relancer_le_moteur(calepinage, *, user):
     toit = SimpleNamespace(empreinte=empreinte, plafond_panneaux=None) if empreinte else None
     return relancer(None, company=calepinage.company, declencheur={'origine': 'manuel', 'champs': []},
                     auteur=user, forcer=True, toit=toit, calepinage_id=calepinage.pk)
+
+
+def porte_de_la_tache_qui_simule():
+    """Lot 22 (simulation 534 ; cliquet ACAL1009) — ce que la tâche « Simuler » (``tasks.py``) lit
+    de la vente, par CE module (déjà lecteur de la porte ``ventes.services``) : ``contexte``
+    (``with porte.contexte() as etat:`` autour de :func:`relancer_le_moteur` — la pose est
+    simulée dans la tâche), ``SimulationEnCours`` (le refus prévu) et ``message_en_cours``
+    (sa phrase en clair)."""
+    from types import SimpleNamespace
+
+    from apps.ventes.services import (
+        MESSAGE_SIMULATION_EN_COURS, SimulationEnCours, tache_qui_simule_la_pose,
+    )
+
+    return SimpleNamespace(contexte=tache_qui_simule_la_pose, SimulationEnCours=SimulationEnCours,
+                           message_en_cours=MESSAGE_SIMULATION_EN_COURS)

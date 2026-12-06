@@ -192,36 +192,37 @@ def _grandeur_tables(geometrie):
                if surface['kind'] in ('sol', 'ombriere'))
 
 
-# Un appui qui tombe à moins d'un micromètre de la fin du tour EST le point de
-# départ : un contour fermé ne le répète jamais (ACAL1718, R69 — périmètre
-# 42 m à l'entraxe 3 m : 14 poteaux, pas 15).
-TOLERANCE_FERMETURE_M = 1e-6
-
-
 def _positions_appuis(contour, pas):
     """Portage de ``poseSurfaces.ts::positionsAppuis`` (marche du contour fermé
     depuis le premier coin, un appui tous les ``pas`` mètres), sans le plafond de
     dessin : ``[(x, y)]`` — la nomenclature les compte, le plan de pose (ACAL580)
-    les repère. Les abscisses ``k × pas`` sont calculées sans cumul d'arrondi, et
-    une abscisse au bout du tour (à ``TOLERANCE_FERMETURE_M`` près) n'est pas
-    posée : périmètre multiple exact du pas ⇒ périmètre ÷ pas appuis."""
-    aretes = []
+    les repère. Les abscisses ``k × pas`` sont calculées sans cumul d'arrondi.
+
+    ACAL1718 (R69) — un contour fermé ne repose jamais un appui sur son point de
+    départ : une abscisse ÉGALE au périmètre (``math.isclose``, la comparaison
+    flottante de la bibliothèque, aucun epsilon écrit ici) EST le départ. Périmètre
+    42 m à l'entraxe 3 m : 14 poteaux, pas 15."""
+    segments, longueurs = [], []
     for rang, (ax, ay) in enumerate(contour):
         bx, by = contour[(rang + 1) % len(contour)]
         longueur = math.hypot(bx - ax, by - ay)
         if longueur > 0:
-            aretes.append((ax, ay, bx, by, longueur))
-    perimetre = sum(arete[4] for arete in aretes)
-    if not pas > 0 or not perimetre > TOLERANCE_FERMETURE_M:
+            segments.append((ax, ay, bx, by))
+            longueurs.append(longueur)
+    perimetre = sum(longueurs)
+    if not pas > 0 or not perimetre > 0:
         return []
+    nombre = math.ceil(perimetre / pas)
+    if math.isclose((nombre - 1) * pas, perimetre):
+        nombre -= 1
     positions, rang, debut = [], 0, 0.0
-    for k in range(math.ceil((perimetre - TOLERANCE_FERMETURE_M) / pas)):
+    for k in range(nombre):
         abscisse = k * pas
-        while rang < len(aretes) - 1 and abscisse >= debut + aretes[rang][4]:
-            debut += aretes[rang][4]
+        while rang < len(segments) - 1 and abscisse >= debut + longueurs[rang]:
+            debut += longueurs[rang]
             rang += 1
-        ax, ay, bx, by, longueur = aretes[rang]
-        part = min(max((abscisse - debut) / longueur, 0.0), 1.0)
+        ax, ay, bx, by = segments[rang]
+        part = min(max((abscisse - debut) / longueurs[rang], 0.0), 1.0)
         positions.append((ax + (bx - ax) * part, ay + (by - ay) * part))
     return positions
 

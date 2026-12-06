@@ -414,7 +414,7 @@ for _code, _fr, _en in (
          'Operating point: TDH (m)'),
         ('pmp_variateur', 'Variateur', 'Drive'),
         ('pmp_variateur_insuffisant', 'Variateur insuffisant',
-         'Drive undersized'),
+         'Insufficient drive'),
         ('pmp_oui', 'oui', 'yes'),
         ('pmp_non', 'non', 'no'),
         ('pmp_volumes_absents', 'Volumes mensuels : non calculés.',
