@@ -461,8 +461,35 @@ class GrandeurUnique(BaseApiCalepinage):
                       'liste (mesures du pan) = 8.52', ecarts_982(cas, surfaces_982(faux, watt, self.company)[0]))
 
     def test_le_seul_ecart_admis_est_publie(self):
-        self.assertEqual([(e['statut'], e['decision'], e['nomme_par']) for e in ECARTS_DECIDES_982],
-                         [('écart décidé', 'ACAL1001', 'BandeauProvenanceProduction.jsx::EcartDevis')])
+        """L'écart admis (production annuelle, atelier / PDF du devis) est LU dans ce que le serveur publie
+        (``GET resultat/`` : ``ecart_devis``, via ``cles_ecart_devis``) : sur un devis réel, il porte les deux
+        chiffres des deux surfaces (celui de la simulation, celui du devis imprimé), leur écart et la mention qui le
+        nomme au client ; et aucun autre écart n'est admis."""
+        from apps.calepinage.services.ecart_devis import MENTION_ECART_DEVIS, cles_ecart_devis
+        from apps.ventes.models import Devis
+
+        self.assertEqual(len(ECARTS_DECIDES_982), 1)
+        decide = ECARTS_DECIDES_982[0]
+        cas, pan, watt, champ = CAS_982[0]
+        doc = document_982(pan, watt, champ)
+        surfaces, _p50 = surfaces_982(doc, watt, self.company)
+        self.assertIn(decide['grandeur'], surfaces)  # la grandeur admise existe bien dans la matrice lue
+        p50_servi = surfaces[decide['grandeur']]['simulation Total']
+        imprimee = int(round(surfaces['kWc total']['composition du devis (puissance_kwc)'] * 1500))
+        devis = Devis.objects.create(
+            company=self.company, client=self.client_a, reference='ACAL982-ADM-%d' % imprimee, statut='brouillon',
+            etude_params={'production_annuelle': imprimee, 'production_source': 'saisie'})
+        calepinage = Calepinage.objects.create(
+            company=self.company, client=self.client_a, devis=devis, titre=cas, roof_layout=doc)
+        publie = cles_ecart_devis(calepinage, p50_servi)
+        self.assertEqual(publie['ecart_devis_motif'], '')
+        ecart = publie['ecart_devis']
+        self.assertIsNotNone(ecart, "l'écart admis n'est pas publié")
+        self.assertEqual(ecart['p50_calepinage_kwh'], float(p50_servi))  # surface « atelier »
+        self.assertEqual(ecart['production_devis_kwh'], float(imprimee))  # surface « PDF » du devis
+        self.assertNotEqual(ecart['p50_calepinage_kwh'], ecart['production_devis_kwh'])
+        self.assertEqual(ecart['mention'], MENTION_ECART_DEVIS)
+        self.assertEqual(ecart['devis'], devis.pk)
 
 
 #: ACAL1010 — grandeur du bloc ``chiffrage`` → (clé de l'étude du devis, tolérance). L'étude technique
