@@ -126,3 +126,68 @@ le rapport panneaux / onduleur ; « Teinter par MPPT ».
 - Organisation décidée : à la fusion du lot 22, une session « Preuves » (là où vit la pile) et une session
   « Corrections » (lot 23). L'essai de dix minutes du cloud n'a pas été fait.
 - Ne jamais nettoyer le disque du portable (une autre session s'en charge) ; Docker n'est redémarré que sur ordre.
+
+## 8. Ajouts après la poussée de la PR (commits sur la branche `lot22/suite-preuves`, PAS dans la PR)
+
+Pour ne pas relancer les contrôles de la PR, tout ce qui est écrit après `87f1ef3d2` (traces finies, verdicts, coches,
+cette section) est poussé sur **`origin/lot22/suite-preuves`** (= `dev-lot22` + commits de documents). Après la fusion
+du lot 22 : ouvrir une PR de documents depuis cette branche (fusionner `origin/main` dedans d'abord).
+
+- R89 (téléphone, tablette) : JOUÉE, 6 prouvées et 2 défauts selon le relecteur ; vérificateur lancé → `verdicts-R89.md`.
+- `lot22/garde-novalidate` (`6930ee449`) : prête, NON pliée dans le lot gelé (tests seulement, vitest lancé avec une
+  configuration temporaire : à voir verte en CI). À plier au lot 23.
+- Défauts vus par R89, pour le lot 23 : ACAL1836 (la Largeur lue est celle du pan, cotes du toit entier vides, aussi au
+  relevé téléphone) ; ACAL1801 (tablette : pastille sous le zoom, Soleil sous le panneau, avis d'imagerie sur la barre
+  Électrique ; téléphone : Annuler / Rétablir hors de la barre) ; **visible du client** : sur un même calepinage, l'étape
+  Résultats affiche la production simulée « Simulation à jour » alors que le grand écran et le téléphone client
+  affichent une autre valeur « Estimation » (à instruire en premier : règle « un seul chiffre par valeur ») ; graphe de
+  Résultats coupé en bas à 1440 × 900 ; arbre en cylindre avec deux poignées d'édition sur la vue client ; la spec de
+  contrôle des 13 maquettes sort 4 réussis / 11 échoués (libellés manquants).
+- Critique du pli `ci-shard0` : FAITE, `critique-ci-shard0.md`, « A REPRENDRE: AUCUN ». Pour le lot 23 : le PDF client
+  du pompage imprime encore une ligne « Variateur insuffisant : non » (toujours « non », écrit en dur dans
+  `views/pompage.py:474`) : à retirer du document client (esprit de D-ACAL-246) ; PDF pompage du devis côté ventes
+  (`ventes/domain/pompage.py:1706`) non relu.
+- R84 (Toit) : JOUÉE ; 4 défauts (ACAL1422 cadrage du toit, ACAL1904 clic de tracé perdu après une position posée,
+  ACAL1407 trois lectures d'ombre qui ne concordent pas, ACAL551 cause écrite hors de l'écran pendant le glisser),
+  ACAL1445 éloignée de la maquette ; nouveau défaut : « Proposer ce contour » sans calque ne fait rien et ne dit rien
+  (`PlanImporteCalage.jsx` l.400) ; vérificateur lancé → `verdicts-R84.md`.
+- R91 : 3 cochées (ACAL1662, ACAL1985, ACAL719) sur l'enregistrement `2026-12-06-c1ac88ed8` ; défaut ACAL1504 : la carte
+  « Le plus de panneaux » dit « Aucun panneau ne tient… » sans la cause (retrait de rive) quand le lead n'a pas de
+  facture (`EtapePanneaux.jsx::CombienDePanneaux`, `motifMaxSansChiffre`) ; ACAL962, ACAL1509 : geste à rejouer écrit
+  dans `verdicts-R91.md` ; ACAL1540 : texte de la tâche à amender.
+
+## 9. État à 14 h 40 UTC — coches, tri des 125, lot 23 ouvert
+
+- **869 tâches cochées** sur `lot22/suite-preuves` (864 dans la PR + ACAL1662, ACAL1985, ACAL719, ACAL1812, ACAL500,
+  toutes sur l'enregistrement `2026-12-06-c1ac88ed8` : repasser ces 5 identifiants à `cocher22.py` à chaque nouvelle coche).
+- Verdicts rendus : `verdicts-R84.md` (1 cochable sur 10), `verdicts-R89.md` (1 sur 8), `verdicts-R91.md` (3 sur 7) ;
+  chaque fichier donne le geste exact à rejouer ou le défaut. R85 (Panneaux) : encore en cours.
+- **Tri des 125 « sort non établi »** : `tri-F-a.md` et `tri-F-b.md`. Résultat : **100 n'ont AUCUN verdict** (citées
+  dans `missions-R40-suite.md`, jamais jugées : à rejouer ou à juger sur leur trace si elle existe), 13 défauts du
+  produit, 4 gestes à rejouer, 7 textes à amender ou décisions, 1 jugée cochable non cochée (ACAL1549 : retenue
+  exprès, sa preuve s'appuie sur une trace plus ancienne — à trancher par un vérificateur sur `c1ac88ed8`).
+  Donc à rejouer en tout : les 81 de la case A + environ 100.
+- **Lot 23 ouvert** : branche d'intégration `origin/dev-lot23` (= tête de la PR du lot 22). Lanes lancées, chacune
+  pousse après chaque commit :
+  - `lot23/vue-client-chiffres` (opus) : la vue client affiche une autre production que l'atelier et un pourcentage de
+    consommation forfaitaire (`client/vueClient.helpers.js::tuilesClient`) — PRIORITÉ, chiffre vu par un client ;
+  - `lot23/atelier-react` (sonnet) : ACAL1504, ACAL1705, ACAL866 (a), ACAL1443, « Proposer ce contour » muet.
+  À plier sur `dev-lot23` après critique (opus, lecture seule), puis PR du lot 23 quand le lot 22 est fusionné
+  (fusionner `origin/main` dans `dev-lot23` d'abord).
+
+## 10. 15 h UTC — dernier rouge de la PR et sa suite
+
+- Le passage sur `87f1ef3d2` : tout vert SAUF `backend-tests-shard (7)`, un seul test,
+  `test_acal_verdict_unique.ChiffrageEgalDevis.test_chiffrage_egal_devis` : sur son jeu d'essai,
+  `production_imprimee_du_devis` rend `None` alors que le chiffrage du calepinage donne une production, et l'économie
+  imprimée est arrondie à l'unité (chiffrage au centime). Ce test est NEUF dans le lot ; `12e5b7ae7` l'avait renforcé
+  (vrais sélecteurs du document au lieu d'un lecteur recopié).
+- Décision de l'orchestrateur (lot gelé) : `9f19b3dad` annule `12e5b7ae7` → test et sélecteur reviennent à l'état de
+  `ce51d7ed6`, VERT au passage précédent. ACAL1010 (la tâche que ce test garde) n'est PAS cochée : rien n'est caché.
+- **Lot 23, à instruire en priorité** : le renforcement `12e5b7ae7` est encore sur `origin/dev-lot23` (et le rouge avec).
+  Question à trancher par lecture puis en CI : le devis du jeu d'essai n'imprime-t-il vraiment aucune production
+  (vrai écart « le calepinage chiffre, le devis n'imprime pas »), ou le jeu d'essai est-il incomplet ? Comparer
+  l'économie à la précision imprimée. Tant que ce n'est pas tranché, `dev-lot23` a ce test rouge.
+- La PR 1635 est repoussée avec cette annulation + les commits de documents de `lot22/suite-preuves` (869 coches).
+  `lot22/suite-preuves` et `dev-lot22` sont de nouveau la même branche à ce moment-là ; les commits de documents
+  suivants repartent sur `lot22/suite-preuves` seule.
