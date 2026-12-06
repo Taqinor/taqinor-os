@@ -1078,7 +1078,7 @@ describe('EtapeElectrique — étape guidée de la coque (maquette Électrique)'
       await waitFor(() => expect(calepinageApi.calepinages.resultat).toHaveBeenCalled())
       const avis = await screen.findByTestId('cal-elec-pose-changee')
       expect(avis).toHaveTextContent('La pose a changé (9 panneaux) : le câblage ci-dessous date d’avant')
-      expect(within(avis).getByRole('button', { name: 'Recalculer' })).toBeInTheDocument()
+      expect(within(avis).getByRole('button', { name: 'Enregistrer la pose et recalculer' })).toBeInTheDocument()
       // Rien de ce qui est calculé sur la pose de 15 : ni la ligne de l'onduleur, ni la pastille, ni la légende, ni le verdict.
       expect(screen.getByTestId('cal-elec-onduleur')).not.toHaveTextContent(/proposé pour|ne convient pas|15 panneaux/)
       expect(ecran.textContent).not.toMatch(/15 panneaux|8 \+ 7|points? à régler/)
@@ -1104,7 +1104,7 @@ describe('EtapeElectrique — étape guidée de la coque (maquette Électrique)'
       const avis = await screen.findByTestId('cal-elec-pose-changee')
       const lectures = calepinageApi.calepinages.resultat.mock.calls.length
       calepinageApi.calepinages.resultat.mockResolvedValue({ data: servi(9) })
-      fireEvent.click(within(avis).getByRole('button', { name: 'Recalculer' }))
+      fireEvent.click(within(avis).getByRole('button', { name: 'Enregistrer la pose et recalculer' }))
       await waitFor(() => expect(enregistrerAvant).toHaveBeenCalledWith({ silencieux: true, sansDevis: true }))
       await waitFor(() => expect(calepinageApi.calepinages.resultat.mock.calls.length).toBeGreaterThan(lectures))
       await waitFor(() => expect(screen.queryByTestId('cal-elec-pose-changee')).toBeNull())
@@ -1117,7 +1117,7 @@ describe('EtapeElectrique — étape guidée de la coque (maquette Électrique)'
       rendreEtape({ builderApi: poseDe(9), enregistrerAvant })
       const avis = await screen.findByTestId('cal-elec-pose-changee')
       const lectures = calepinageApi.calepinages.resultat.mock.calls.length
-      fireEvent.click(within(avis).getByRole('button', { name: 'Recalculer' }))
+      fireEvent.click(within(avis).getByRole('button', { name: 'Enregistrer la pose et recalculer' }))
       expect(await within(avis).findByRole('alert')).toHaveTextContent('Pose non enregistrée : le câblage n’a pas été recalculé.')
       expect(calepinageApi.calepinages.resultat.mock.calls.length).toBe(lectures)
     })

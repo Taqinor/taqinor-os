@@ -365,8 +365,9 @@ export default function EtapeElectrique(props) {
               <span role="alert" className="cel-refus">Pose non enregistrée : le câblage n’a pas été recalculé.</span>
             )}
           </span>
+          {/* Lot 22 (critique 13282cc30) — le geste ENREGISTRE la pose (`enregistrerAvant`) avant de relire : il le dit. */}
           <button type="button" className="cel-bouton-contour" disabled={lectureSeule || recalcul.enCours} onClick={recalculer}>
-            Recalculer
+            Enregistrer la pose et recalculer
           </button>
         </section>
       )}
