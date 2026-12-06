@@ -438,3 +438,14 @@ ightly-qa\playwright\`.
   incomparables (un 2/6 écarté) ; (7) le jugement varie d'un point entre deux relecteurs sur les mêmes images : un seuil « chez les deux »
   demande une marge, pas un écran à la limite ; (8) une base neuve affiche la fenêtre de bienvenue au premier login : la fermer dans les scripts.
 - Instrument : démonté.
+
+## Tour 14 (06/12/2026) — PR #1638 : la liste de photos, AVIS341 cochée
+- Demandé par Reda après le 4/6 et 5/6 du tour 13 (il a déployé #1630 à #1634 le 06/12).
+- Liste de photos : une case en pointillés par photo encore demandée (la première = « Ajouter une photo ») ; « Supprimer » déplacé dans
+  la photo ouverte d'un toucher (confirmation nommée inchangée) ; spec `aerr2.spec.js` réalignée.
+- K8, deux relecteurs neufs sur la visite de toiture de référence : 5/6 et 6/6 (liste de photos : égalité et préféré). AVIS341 COCHÉE,
+  enregistrement `docs/audits/acceptation/AVIS/2026-12-06-be2faec83.md`, trace `preuves-T14.md`.
+- Défauts relevés, non corrigés : en-tête de fiche encore haut (un relecteur), boutons désactivés peu contrastés, liste « Il manque
+  encore N éléments » longue et plate, « Supprimer » en texte rouge sans cadre dans la photo ouverte.
+- Restent : AVIS343 + AVPH1 (vrai iPhone), l'étape « vraie vie » ; #1638 à déployer par Reda après son merge.
+- Instrument : démonté (relance : `instr/lancer.sh`, puis migrate ~15 min sur la base clonée, seed_demo, `semer.py`, build, vite 4061).
