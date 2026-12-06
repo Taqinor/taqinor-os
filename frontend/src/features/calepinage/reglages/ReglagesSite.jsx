@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import calepinageApi from '../../../api/calepinageApi'
 import { Card } from '../../../ui'
+import { refusServeur } from '../commun/refusServeur'
 import LectureSeuleSociete from '../commun/LectureSeuleSociete'
 import { usePeutReglerSociete } from '../commun/useReglagesSociete'
 
@@ -88,17 +89,20 @@ function corpsImagerie(initial, brouillon, brouillonInitial) {
   return corps
 }
 
-/** Le refus 400 : `{champ: [motif]}` ou `{champ: motif}` (le serveur nomme la clé). */
-function erreursDepuis(corps) {
+/** Le refus : la clé d'un champ du formulaire pose sa phrase SOUS ce champ ; toute autre clé (et `detail`) va dans `_general`, sans nom de clé. */
+function erreursDepuis(erreur) {
+  const { message, champs } = refusServeur(erreur)
   const erreurs = {}
-  if (corps && typeof corps === 'object') {
-    for (const [champ, valeur] of Object.entries(corps)) {
-      erreurs[champ] = Array.isArray(valeur) ? valeur.join(' ') : String(valeur)
-    }
+  const autres = []
+  for (const [cle, texte] of Object.entries(champs)) {
+    if (CHAMPS.some((c) => c.cle === cle)) erreurs[cle] = texte
+    else autres.push(texte)
   }
-  return Object.keys(erreurs).length
-    ? erreurs
-    : { _general: 'Le serveur n’a rendu aucun motif : rien n’a été enregistré.' }
+  const general = autres.join(' ') || (Object.keys(erreurs).length ? '' : message)
+  if (general || !Object.keys(erreurs).length) {
+    erreurs._general = general || 'Le serveur n’a rendu aucun motif : rien n’a été enregistré.'
+  }
+  return erreurs
 }
 
 export default function ReglagesSite({ imagerie = null }) {
@@ -130,12 +134,13 @@ export default function ReglagesSite({ imagerie = null }) {
       setBrouillonInitial(brouillonDe(relu))
       setMessage('Site et imagerie enregistrés.')
     } catch (e) {
-      setErreurs(erreursDepuis(e?.response?.data))
+      setErreurs(erreursDepuis(e))
     } finally {
       setEnCours(false)
     }
   }
 
+  const libelleDe = (cle) => CHAMPS.find((c) => c.cle === cle).libelle.replace(/\s*\(.*\)$/, '')
   const champsFautifs = Object.keys(erreurs).filter((cle) => cle !== '_general')
 
   return (
@@ -160,7 +165,7 @@ export default function ReglagesSite({ imagerie = null }) {
           data-testid="acal130-bandeau"
           className="mt-3 rounded border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive"
         >
-          Réglages du site refusés — à corriger : {champsFautifs.join(', ')}.
+          Réglages du site refusés — à corriger : {champsFautifs.map(libelleDe).join(', ')}.
         </p>
       )}
 

@@ -3,6 +3,7 @@
    conversions de saisie. Aucune règle métier ici : le serveur est la seule
    autorité (`GET`/`POST calepinages/<pk>/entree-electrique/`, contrat
    `calepinage_entree_electrique.json`). */
+import { refusServeur } from '../commun/refusServeur'
 
 /**
  * Les refus 400 du serveur, `{champ: message | [message]}`, rangés `{champ: texte}`. Le
@@ -10,12 +11,9 @@
  * (`transformateur.perte_a_vide_kw`) est conservée telle quelle pour s'afficher SOUS sa ligne.
  */
 export function refusParChamp(donnees) {
-  const par = {}
-  if (!donnees || typeof donnees !== 'object' || Array.isArray(donnees)) return par
-  for (const [cle, message] of Object.entries(donnees)) {
-    par[cle] = Array.isArray(message) ? message.join(' ') : String(message)
-  }
-  return par
+  const { champs } = refusServeur({ response: { data: donnees } })
+  const detail = typeof donnees?.detail === 'string' ? donnees.detail.trim() : ''
+  return detail ? { ...champs, detail } : champs
 }
 
 /** Copie profonde d'une entrée JSON (aucun alias entre l'état de l'écran et la réponse). */

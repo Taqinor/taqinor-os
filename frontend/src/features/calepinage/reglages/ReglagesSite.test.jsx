@@ -126,7 +126,12 @@ describe('ReglagesSite (ACAL130)', () => {
 
   it('refus 400 : la clé fautive est nommée sous son champ', async () => {
     mocks.putParametres.mockRejectedValueOnce({
-      response: { data: { fuseau: ['Le fuseau horaire « Mars/Olympus » est inconnu de la base IANA.'] } },
+      response: {
+        data: {
+          fuseau: ['Le fuseau horaire « Mars/Olympus » est inconnu de la base IANA.'],
+          error: { code: 'validation_error', message: 'x', fields: {}, request_id: 'r-1' },
+        },
+      },
     })
     render(<ReglagesSite imagerie={SERVI} />)
 
@@ -135,7 +140,25 @@ describe('ReglagesSite (ACAL130)', () => {
 
     const ligne = await screen.findByTestId('acal130-champ-fuseau')
     expect(within(ligne).getByTestId('acal130-erreur-fuseau')).toHaveTextContent('inconnu de la base IANA')
-    expect(screen.getByTestId('acal130-bandeau')).toHaveTextContent('fuseau')
+    // Le champ est nommé EN FRANÇAIS ; l'enveloppe `error` du serveur n'est jamais un champ.
+    expect(screen.getByTestId('acal130-bandeau').textContent)
+      .toBe('Réglages du site refusés — à corriger : Fuseau horaire.')
+  })
+
+  it('refus 403 {detail, error} : la phrase du serveur seule, ni « detail » ni « error »', async () => {
+    mocks.putParametres.mockRejectedValueOnce({
+      response: {
+        status: 403,
+        data: { detail: 'Droit insuffisant.', error: { code: 'permission_denied', message: 'x', fields: {}, request_id: 'r-2' } },
+      },
+    })
+    render(<ReglagesSite imagerie={SERVI} />)
+
+    fireEvent.change(champ('fuseau'), { target: { value: 'Africa/Casablanca' } })
+    fireEvent.click(screen.getByTestId('acal130-enregistrer'))
+
+    expect((await screen.findByTestId('acal130-erreur-generale')).textContent).toBe('Droit insuffisant.')
+    expect(screen.queryByTestId('acal130-bandeau')).toBeNull()
   })
 
   it('après enregistrement, le site effectif est relu du serveur', async () => {

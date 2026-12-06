@@ -43,6 +43,8 @@ const rendre = () => render(
 beforeEach(() => { vi.clearAllMocks() })
 afterEach(() => { cleanup(); vi.clearAllMocks() })
 
+const ENVELOPPE = { code: 'conflict', message: 'x', fields: {}, request_id: 'r-1' }
+
 describe('RepriseVisite (CALX365) — visite validée, pas encore reprise', () => {
   it('liste chaque mesure telle que saisie, avec son unité déclarée', async () => {
     servir('exemple_avant_reprise')
@@ -143,14 +145,27 @@ describe('RepriseVisite (CALX365) — reprendre', () => {
     servir('exemple_avant_reprise')
     const motif = echantillon('exemple_vide').motif_absence
     calepinageApi.calepinages.reprendreVisite
-      .mockRejectedValue({ response: { status: 400, data: { visite_id: motif } } })
+      .mockRejectedValue({ response: { status: 400, data: { visite_id: motif, error: ENVELOPPE } } })
     rendre()
     fireEvent.click(await screen.findByTestId('cal-reprise-bouton'))
 
     expect(await screen.findByTestId('cal-reprise-erreur-visite_id')).toHaveTextContent(motif)
     const bandeau = screen.getByTestId('cal-reprise-refus-bandeau')
-    expect(bandeau).toHaveTextContent('visite_id')
-    expect(bandeau.textContent).not.toMatch(/non enregistré/i)
+    expect(bandeau.textContent).toBe('Reprise refusée — champ en cause : Visite technique')
+    expect(screen.queryByTestId('cal-reprise-erreur-error')).toBeNull()
+  })
+
+  it('un refus 409 {detail, error} dit la phrase du serveur, sans clé brute ni enveloppe', async () => {
+    servir('exemple_avant_reprise')
+    calepinageApi.calepinages.reprendreVisite
+      .mockRejectedValue({ response: { status: 409, data: { detail: 'Aucune visite validée à reprendre.', error: ENVELOPPE } } })
+    rendre()
+    fireEvent.click(await screen.findByTestId('cal-reprise-bouton'))
+
+    expect(await screen.findByTestId('cal-reprise-erreur-detail')).toHaveTextContent('Aucune visite validée à reprendre.')
+    const bandeau = screen.getByTestId('cal-reprise-refus-bandeau')
+    expect(bandeau.textContent).toBe('Reprise refusée.')
+    expect(screen.queryByTestId('cal-reprise-erreur-error')).toBeNull()
   })
 })
 

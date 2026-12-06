@@ -17,6 +17,7 @@ vi.mock('../../../api/calepinageApi', () => {
 
 import calepinageApi from '../../../api/calepinageApi'
 import DecisionsElectriques from './DecisionsElectriques'
+import { refusParChamp } from './entreeElectrique'
 import { corpsDeDecisions, depuisEntree } from './DecisionsElectriques.helpers'
 
 const EXEMPLE = exempleContrat('calepinage', 'calepinage_entree_electrique')
@@ -191,6 +192,41 @@ describe('DecisionsElectriques (ACAL154)', () => {
     expect(await screen.findByLabelText(question)).toBeInTheDocument()
     expect(calepinageApi.calepinages.evaluerElectrique).toHaveBeenCalledWith(5, {})
     expect(screen.queryByText(/Coupure d’urgence DC/)).toBeNull()
+  })
+
+  it('refus sous une clé non connue : la phrase du serveur seule, sans « error », sans clé brute', async () => {
+    servir(VIDE.entree)
+    const enveloppe = { code: 'validation_error', message: 'Requête invalide.', fields: {}, request_id: 'r-1' }
+    calepinageApi.calepinages.enregistrerEntreeElectrique.mockRejectedValue({
+      response: { status: 400, data: { regle_inconnue: 'Cette décision est refusée.', error: enveloppe } },
+    })
+
+    rendre()
+    await userEvent.click(await screen.findByTestId('acal154-enregistrer'))
+
+    const bandeau = await screen.findByTestId('acal154-bandeau')
+    expect(bandeau.textContent).toBe('Cette décision est refusée.')
+  })
+
+  it('refus 403 {detail, error} : la phrase seule ; refus sans motif : la phrase de repli sans clé', async () => {
+    servir(VIDE.entree)
+    const enveloppe = { code: 'permission_denied', message: 'x', fields: {}, request_id: 'r-2' }
+    calepinageApi.calepinages.enregistrerEntreeElectrique
+      .mockRejectedValueOnce({ response: { status: 403, data: { detail: 'Droit insuffisant.', error: enveloppe } } })
+      .mockRejectedValueOnce({ response: { status: 500, data: {} } })
+
+    rendre()
+    await userEvent.click(await screen.findByTestId('acal154-enregistrer'))
+    expect((await screen.findByTestId('acal154-bandeau')).textContent).toBe('Droit insuffisant.')
+
+    await userEvent.click(screen.getByTestId('acal154-enregistrer'))
+    await waitFor(() => expect(screen.getByTestId('acal154-bandeau').textContent)
+      .toBe('Décisions non enregistrées : le serveur n’a pas accepté la saisie.'))
+  })
+
+  it('refusParChamp écarte l’enveloppe `error` et ne rend jamais un objet', () => {
+    expect(refusParChamp({ a: ['x', 'y'], b: { imbrique: 1 }, error: { code: 'c', message: 'm' } }))
+      .toEqual({ a: 'x y' })
   })
 
   it('une lecture en panne le DIT', async () => {
