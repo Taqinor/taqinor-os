@@ -30,8 +30,23 @@ $ServerIp = '178.105.192.116'
 $Key = "$env:USERPROFILE\.ssh\taqinor_hetzner"
 
 $remote = @'
+# Mode « suivi » (connexion SSH tombee pendant l'attente) : la sequence tourne
+# dans systemd, elle n'a PAS ete interrompue. On attend sa fin, on imprime les
+# lignes du journal qu'elle a ecrites et on rend SON resultat.
+if [ "${1:-}" = suivi ]; then
+  if [ ! -f /opt/autodeploy/journal_avant_manuel ]; then
+    echo "SUIVI : la sequence n'avait pas encore demarre quand la connexion est tombee."
+    exit 3
+  fi
+  N=$(cat /opt/autodeploy/journal_avant_manuel)
+  while [ "$(systemctl is-active taqinor-autodeploy.service)" = activating ]; do sleep 5; done
+  tail -n +"$((N + 1))" /opt/autodeploy/deploy.log 2>/dev/null
+  [ "$(systemctl show taqinor-autodeploy.service -p Result --value)" = success ]
+  exit $?
+fi
 set -e
 mkdir -p /opt/autodeploy
+rm -f /opt/autodeploy/journal_avant_manuel
 cd /opt/taqinor-os
 git fetch origin main
 git show origin/main:scripts/auto-deploy.sh > /opt/autodeploy/auto-deploy.sh.neuf
@@ -44,6 +59,7 @@ echo "Deploiement lance (systemctl start taqinor-autodeploy) - detail : journalc
 # ADCG6 — imprime les lignes du journal ecrites par CE deploy : le message final
 # du poste se lit dessus (ROLLBACK ou derniere ligne), il ne suppose plus rien.
 N=$(wc -l < /opt/autodeploy/deploy.log 2>/dev/null || echo 0)
+echo "$N" > /opt/autodeploy/journal_avant_manuel
 set +e
 systemctl start taqinor-autodeploy.service
 rc=$?
@@ -70,16 +86,42 @@ $remote = "ZERO_DOWNTIME=$zdFlag`n" + $remote
 $nom = 'taqinor-deploy-' + [guid]::NewGuid().ToString('N') + '.sh'
 $tmpScript = Join-Path ([IO.Path]::GetTempPath()) $nom
 [IO.File]::WriteAllText($tmpScript, $remote)  # LF, sans BOM
-& scp -i $Key -o StrictHostKeyChecking=accept-new $tmpScript "root@${ServerIp}:/tmp/$nom"
+# La sequence dure plusieurs minutes SANS rien imprimer : une box ou un pare-feu
+# coupe alors la connexion muette, et ssh sort en 255 alors que le deploiement
+# continue sur le serveur (faux « ECHEC » constate en 12/2026). Deux parades :
+# un signe de vie toutes les 30 s, et sur un 255 on se reconnecte pour SUIVRE la
+# sequence au lieu d'annoncer un echec.
+$sshOpts = @('-i', $Key, '-o', 'StrictHostKeyChecking=accept-new',
+             '-o', 'ServerAliveInterval=30', '-o', 'ServerAliveCountMax=4')
+& scp @sshOpts $tmpScript "root@${ServerIp}:/tmp/$nom"
 if ($LASTEXITCODE -ne 0) {
     Write-Error "scp du script de deploiement a echoue (code $LASTEXITCODE)."
     exit 1
 }
-Remove-Item $tmpScript -ErrorAction SilentlyContinue
 $sortie = @()
-ssh -i $Key -o StrictHostKeyChecking=accept-new "root@$ServerIp" "bash /tmp/$nom; rc=`$?; rm -f /tmp/$nom; exit `$rc" |
+& ssh @sshOpts "root@$ServerIp" "bash /tmp/$nom; rc=`$?; rm -f /tmp/$nom; exit `$rc" |
     ForEach-Object { Write-Host $_; $sortie += [string]$_ }
 $deployExitCode = $LASTEXITCODE
+
+# 255 = code de ssh lui-meme (connexion tombee), jamais celui de la sequence.
+$essai = 0
+while ($deployExitCode -eq 255 -and $essai -lt 40) {
+    $essai++
+    Write-Host "`nConnexion au serveur coupee : le deploiement CONTINUE sur le serveur. Reconnexion ($essai/40)..." -ForegroundColor Yellow
+    Start-Sleep -Seconds 15
+    & scp @sshOpts $tmpScript "root@${ServerIp}:/tmp/$nom" 2>$null
+    if ($LASTEXITCODE -ne 0) { continue }
+    $sortie = @()
+    & ssh @sshOpts "root@$ServerIp" "bash /tmp/$nom suivi; rc=`$?; rm -f /tmp/$nom; exit `$rc" |
+        ForEach-Object { Write-Host $_; $sortie += [string]$_ }
+    $deployExitCode = $LASTEXITCODE
+}
+Remove-Item $tmpScript -ErrorAction SilentlyContinue
+if ($deployExitCode -eq 255) {
+    Write-Host "`nResultat INCONNU : impossible de rejoindre le serveur. Ce n'est PAS un echec du deploiement :" -ForegroundColor Yellow
+    Write-Host "il continue sur le serveur. Ne relancez pas tout de suite ; lisez /opt/autodeploy/deploy.log une fois la connexion revenue." -ForegroundColor Yellow
+    exit 255
+}
 
 # ADCG6 — le message dit ce que le JOURNAL du serveur porte, jamais une supposition
 # (accents par code : ce fichier est lu en ANSI par Windows PowerShell 5.1).
