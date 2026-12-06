@@ -1,6 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { getApiError, apiErrorMessage, apiErrorMessageServi } from './apiError.js'
+import {
+  getApiError, apiErrorMessage, apiErrorMessageServi, finDeCoupure, premiereErreurDeLaCoupure,
+} from './apiError.js'
 
 /* VX203 — Contrat d'erreur UNIQUE : `getApiError` couvre les formes DRF
    réelles (detail/non_field_errors/champ/429/500 HTML/timeout/réseau). */
@@ -114,4 +116,15 @@ test('apiErrorMessageServi: Blob illisible ou corps ordinaire → contrat habitu
   assert.equal(await apiErrorMessageServi({ response: { status: 400, data: new Blob(['%PDF']) } }),
     'Une erreur est survenue.')
   assert.equal(await apiErrorMessageServi({ response: { status: 400, data: { detail: 'X' } } }), 'X')
+})
+
+// AVIS342 — « Connexion perdue » une fois par coupure : seule la 1re requête sans réponse le dit ; une
+// réponse du serveur clôt la coupure et la suivante est redite.
+test('premiereErreurDeLaCoupure : vrai une fois par coupure, rouvert par finDeCoupure', () => {
+  finDeCoupure()
+  assert.equal(premiereErreurDeLaCoupure(), true)
+  assert.equal(premiereErreurDeLaCoupure(), false)
+  assert.equal(premiereErreurDeLaCoupure(), false)
+  finDeCoupure()
+  assert.equal(premiereErreurDeLaCoupure(), true)
 })
