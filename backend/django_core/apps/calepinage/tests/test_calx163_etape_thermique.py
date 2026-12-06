@@ -789,17 +789,17 @@ class MentionDiteAuServiceTest(unittest.TestCase):
         self.assertEqual(entree['ligne_table'], {
             'code': 'correspondance', 'pose': 'chassis', 'genre': 'chassis',
             'ligne': 'pose_libre'})
-        self.assertEqual(etape_thermique.mention_dite(entree),
+        self.assertEqual(etape_thermique._mention_dite(entree),
                          entree['mention'])
 
     def test_l_ancienne_correspondance_est_servie_en_clair(self):
         self.assertEqual(
-            etape_thermique.mention_dite({'mention': ANCIENNE_CORRESPONDANCE}),
+            etape_thermique._mention_dite({'mention': ANCIENNE_CORRESPONDANCE}),
             'par défaut — à confirmer : pose « châssis » lue sur le document, '
             'ligne « Pose libre » de la table société.')
 
     def test_l_ancien_ecart_commence_sa_phrase_et_dit_le_mot(self):
-        dite = etape_thermique.mention_dite({'mention': ANCIEN_ECART})
+        dite = etape_thermique._mention_dite({'mention': ANCIEN_ECART})
         self.assertTrue(dite.endswith(
             'type de pose. Aucune ligne « façade » dans la table société des '
             'coefficients par type de pose.'), dite)
@@ -810,7 +810,7 @@ class MentionDiteAuServiceTest(unittest.TestCase):
             etape = etape_thermique.appliquer(SERIE, contexte_de(
                 fiche=FICHE_GAMMA, table=TABLE_PROFIL, plans=[pan]))[1]
             mention = etape['entree']['mention']
-            self.assertEqual(etape_thermique.en_clair(mention), mention)
+            self.assertEqual(etape_thermique._en_clair(mention), mention)
 
     def test_la_lecture_servie_dit_chaque_cascade_en_clair(self):
         import copy

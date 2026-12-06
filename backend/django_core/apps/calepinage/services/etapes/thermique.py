@@ -107,7 +107,7 @@ CHAMP_SURFACE = 'poseSurfaces[].kind'
 #: Lot 22 (reprise chaleur, point 2) — LA table des libellés de la ligne de
 #: la table société, lue par correspondance ou écartée. Le résultat RANGE un
 #: code (``entree.ligne_table`` : ``{code, pose, genre, ligne}``, des clés) ;
-#: la phrase est dite par :func:`dire_la_ligne_table` au calcul ET au moment
+#: la phrase est dite par :func:`_dire_la_ligne_table` au calcul ET au moment
 #: de servir (:func:`dire_les_mentions_de_chaleur`) : un mot changé ici
 #: atteint aussi les résultats déjà rangés.
 LIBELLES_LIGNE_TABLE = {
@@ -143,7 +143,7 @@ def _dite(cle):
     return MOTS_POSE.get(_normaliser(cle), cle)
 
 
-def dire_la_ligne_table(code):
+def _dire_la_ligne_table(code):
     """La phrase d'un code ``ligne_table`` (:data:`LIBELLES_LIGNE_TABLE`),
     ``''`` sans code ou pour un code inconnu (rien d'inventé)."""
     if not isinstance(code, dict):
@@ -181,7 +181,7 @@ _GUILLEMETS = re.compile(r'«\s*([^«»]+?)\s*»')
 _ECART_EN_MINUSCULE = re.compile(r'(\.\s+)(aucune ligne|la ligne) «')
 
 
-def en_clair(texte):
+def _en_clair(texte):
     """Un texte de chaleur RANGÉ, dit en clair : ni numéro de décision, ni
     clé de pose (dite par :data:`MOTS_POSE`), l'écart en tête de sa phrase.
     Un texte déjà en clair (calcul d'aujourd'hui) revient inchangé ; une clé
@@ -195,16 +195,16 @@ def en_clair(texte):
         texte)
 
 
-def mention_dite(entree):
+def _mention_dite(entree):
     """LA mention servie de l'étape « thermique » : dite depuis le code rangé
     (provenance + ``ligne_table``) ; un résultat rangé avant ce code n'a que
-    sa phrase, servie :func:`en_clair`."""
+    sa phrase, servie :func:`_en_clair`."""
     if not isinstance(entree, dict):
         return ''
     if 'ligne_table' in entree:
         return _joindre(MENTIONS.get(entree.get('provenance'), ''),
-                        dire_la_ligne_table(entree.get('ligne_table')))
-    return en_clair(entree.get('mention')) or ''
+                        _dire_la_ligne_table(entree.get('ligne_table')))
+    return _en_clair(entree.get('mention')) or ''
 
 
 #: Lot 22 (reprise chaleur 3, point E) — vrai hors de
@@ -228,8 +228,8 @@ def textes_tels_que_ranges():
 
 def dire_les_mentions_de_chaleur(blocs):
     """Au moment de SERVIR : chaque étape « thermique » des blocs (cascade
-    sommée, cascade de chaque pan) dit sa mention par :func:`mention_dite`
-    et son motif d'omission :func:`en_clair`. Modifie ``blocs`` en place —
+    sommée, cascade de chaque pan) dit sa mention par :func:`_mention_dite`
+    et son motif d'omission :func:`_en_clair`. Modifie ``blocs`` en place —
     l'appelant sert une COPIE du résultat rangé, jamais la base. Sans effet
     dans :func:`textes_tels_que_ranges`."""
     if not _DIRE_EN_CLAIR.get():
@@ -244,9 +244,9 @@ def dire_les_mentions_de_chaleur(blocs):
         entree = blocs.get('entree')
         if isinstance(entree, dict) and ('mention' in entree
                                          or 'ligne_table' in entree):
-            entree['mention'] = mention_dite(entree)
+            entree['mention'] = _mention_dite(entree)
         if isinstance(blocs.get('motif_omission'), str):
-            blocs['motif_omission'] = en_clair(blocs['motif_omission'])
+            blocs['motif_omission'] = _en_clair(blocs['motif_omission'])
     for valeur in blocs.values():
         if isinstance(valeur, (dict, list)):
             dire_les_mentions_de_chaleur(valeur)
@@ -284,7 +284,6 @@ __all__ = ['CLE_REGLAGE', 'COLONNE_TEMPERATURE', 'CHAMPS_POSE',
            'POSE_INTEGRE', 'POSE_CHASSIS', 'PROVENANCE_SOCIETE',
            'PROVENANCE_FICHE', 'PROVENANCE_NOCT', 'MENTIONS', 'REFERENCE',
            'LIBELLE', 'LIBELLES_LIGNE_TABLE', 'appliquer',
-           'dire_la_ligne_table', 'en_clair', 'mention_dite',
            'dire_les_mentions_de_chaleur', 'textes_tels_que_ranges',
            'motif_chaleur_non_comptee']
 
@@ -300,7 +299,7 @@ def appliquer(serie, contexte):
     types_lus, type_pose, champ_pose = _poses_du_document(contexte)
     coefficients, entree_societe, code_table = _coefficients_societe(
         contexte, type_pose, _genre_de_pose(contexte, type_pose))
-    ecart_societe = dire_la_ligne_table(code_table)
+    ecart_societe = _dire_la_ligne_table(code_table)
 
     specs = dict(fiche)
     specs.update(coefficients)
@@ -322,7 +321,7 @@ def appliquer(serie, contexte):
     provenance = _provenance(mesure['modele'], bool(coefficients))
     # Après une phrase, l'écart commence la suivante (majuscule). La mention
     # rangée est la phrase d'aujourd'hui ; le serveur la redit depuis le code
-    # ``ligne_table`` au moment de servir (:func:`mention_dite`).
+    # ``ligne_table`` au moment de servir (:func:`_mention_dite`).
     mention = _joindre(MENTIONS[provenance], ecart_societe)
 
     rendue, sans_temperature = _appliquer_heure_par_heure(
@@ -478,7 +477,7 @@ def _coefficients_societe(contexte, type_pose, genre=None):
 
     Lot 22 (reprise chaleur, point 2) — ``code`` est un CODE
     (``{code, pose, genre, ligne}``, des clés ; ``None`` sans rien à dire),
-    jamais une phrase : :func:`dire_la_ligne_table` la dit.
+    jamais une phrase : :func:`_dire_la_ligne_table` la dit.
     """
     saisie = _etapes.reglage(contexte, CLE_REGLAGE)
     if not saisie or (type_pose is None and genre is None):
