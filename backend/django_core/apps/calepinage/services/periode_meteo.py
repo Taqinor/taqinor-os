@@ -27,7 +27,8 @@ et l'écran lisent la même fonction.
 from __future__ import annotations
 
 __all__ = ['PORTEE_PERIODE_PARTIELLE', 'MOIS_FR', 'MOTIF_PERIODE_PARTIELLE',
-           'SERVICE_FICHIER', 'libelle_periode', 'motif_periode',
+           'MOTIF_RANGE_COMME_ANNUEL', 'SERVICE_FICHIER', 'libelle_periode',
+           'motif_periode', 'motif_range_comme_annuel', 'periode_de_la_serie',
            'periode_partielle']
 
 #: La portée publiée (``production.total.portee``) d'un résultat qui ne
@@ -47,6 +48,13 @@ MOTIF_PERIODE_PARTIELLE = (
     'annuelle, productible spécifique, ratio de performance et quantiles non '
     'calculés — {n} mois ne se publient pas comme une année.')
 
+#: Un résultat RANGÉ avant cette règle (somme des mois publiée comme une
+#: année) n'est plus servi : il est périmé, avec ce motif.
+MOTIF_RANGE_COMME_ANNUEL = (
+    'simulation périmée : le fichier météo ne couvre que {n} mois '
+    '({periode}) et ce résultat les publiait comme une année — relancez la '
+    'simulation.')
+
 
 def _mois_valides(mois):
     rangs = set()
@@ -60,11 +68,12 @@ def _mois_valides(mois):
     return sorted(rangs)
 
 
-def libelle_periode(mois, nom_du_mois=None):
+def libelle_periode(mois, nom_du_mois=None, liaisons=('à', 'et')):
     """« janvier à juillet » (mois contigus) ou « janvier, mars et mai ».
 
     ``nom_du_mois(rang)`` rend le nom d'un mois (1..12) ; par défaut le nom
-    français en minuscules."""
+    français en minuscules. ``liaisons`` : les mots « à » et « et » de la
+    langue servie (``('to', 'and')`` en anglais)."""
     nom = nom_du_mois or (lambda rang: MOIS_FR[rang - 1])
     rangs = _mois_valides(mois)
     if not rangs:
@@ -72,9 +81,9 @@ def libelle_periode(mois, nom_du_mois=None):
     if len(rangs) == 1:
         return nom(rangs[0])
     if rangs == list(range(rangs[0], rangs[-1] + 1)):
-        return '%s à %s' % (nom(rangs[0]), nom(rangs[-1]))
+        return '%s %s %s' % (nom(rangs[0]), liaisons[0], nom(rangs[-1]))
     noms = [nom(rang) for rang in rangs]
-    return '%s et %s' % (', '.join(noms[:-1]), noms[-1])
+    return '%s %s %s' % (', '.join(noms[:-1]), liaisons[1], noms[-1])
 
 
 def motif_periode(mois):
@@ -82,6 +91,25 @@ def motif_periode(mois):
     rangs = _mois_valides(mois)
     return MOTIF_PERIODE_PARTIELLE.format(n=len(rangs),
                                           periode=libelle_periode(rangs))
+
+
+def _periode(rangs):
+    if not rangs or len(rangs) >= 12:
+        return None
+    return {'mois': rangs, 'nombre': len(rangs),
+            'libelle': libelle_periode(rangs), 'motif': motif_periode(rangs)}
+
+
+def periode_de_la_serie(meteo, mode, mensuel):
+    """La période d'une série DÉPOSÉE de moins de douze mois, lue sur les
+    seaux mensuels de la chaîne (``{mois: kWh ou None}``) ; ``None`` pour
+    PVGIS, pour une année type (``mode == 'tmy'``) et pour douze mois."""
+    if not (isinstance(meteo, dict)
+            and meteo.get('service') == SERVICE_FICHIER) or mode == 'tmy':
+        return None
+    return _periode(_mois_valides(
+        mois for mois, valeur in (mensuel or {}).items()
+        if valeur is not None))
 
 
 def periode_partielle(resultat):
@@ -109,7 +137,20 @@ def periode_partielle(resultat):
                   if isinstance(ligne, dict)]
         rangs = _mois_valides(ligne.get('mois') for ligne in lignes
                               if ligne.get('p50_kwh') is not None)
-    if not rangs or len(rangs) >= 12:
-        return None
-    return {'mois': rangs, 'nombre': len(rangs),
-            'libelle': libelle_periode(rangs), 'motif': motif_periode(rangs)}
+    return _periode(rangs)
+
+
+def motif_range_comme_annuel(resultat):
+    """Le motif de péremption d'un résultat RANGÉ avant la règle (portée
+    annuelle sur un fichier de moins de douze mois), ``''`` sinon."""
+    production = (resultat or {}).get('production') \
+        if isinstance(resultat, dict) else None
+    total = production.get('total') if isinstance(production, dict) else None
+    if (isinstance(total, dict)
+            and total.get('portee') == PORTEE_PERIODE_PARTIELLE):
+        return ''
+    periode = periode_partielle(resultat)
+    if not periode:
+        return ''
+    return MOTIF_RANGE_COMME_ANNUEL.format(n=periode['nombre'],
+                                           periode=periode['libelle'])

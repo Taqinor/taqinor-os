@@ -160,7 +160,8 @@ def _non_calcule(resultat, pompage=False, sans_simulation=False):
     L11 N1 — un pompage omet ici les MÊMES sections que l'assembleur (jamais
     « désignez l'onduleur » pour une pompe)."""
     from . import (SECTIONS_SANS_OBJET_POMPAGE,
-                   SECTIONS_SANS_OBJET_POMPAGE_SANS_SIMULATION)
+                   SECTIONS_SANS_OBJET_POMPAGE_SANS_SIMULATION,
+                   motif_de_section)
     omises = set(CODES_EXCLUS)
     if pompage:
         omises |= SECTIONS_SANS_OBJET_POMPAGE
@@ -175,8 +176,9 @@ def _non_calcule(resultat, pompage=False, sans_simulation=False):
             manque = [m for m in manque if not m.startswith('production.')]
         if manque and section['code'] in SECTIONS_OMISES_SANS_DONNEES:
             continue  # ACAL832 — section omise : rien à lister
+        motif = motif_de_section(resultat, section, manque)
         for chemin in manque:
-            lignes.append((chemin, section['motif_si_absent']))
+            lignes.append((chemin, motif))
     return lignes + _etapes_omises(resultat)
 
 

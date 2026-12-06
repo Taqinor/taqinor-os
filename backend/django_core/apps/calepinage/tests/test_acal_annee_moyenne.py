@@ -309,6 +309,92 @@ class AnneeMoyenneTest(SimpleTestCase):
         self.assertTrue(servi['simulation_perimee'])
 
 
+def _reponse_fichier(mois_max):
+    """Lot 22 (R62) — une série DÉPOSÉE (``meteo.service == 'fichier'``) qui
+    ne couvre que les mois 1..``mois_max`` d'une année."""
+    reponse = _reponse_annees(ANNEES[:1])
+    points = [p for p in reponse['points'] if p['mois'] <= mois_max]
+    reponse['points'] = points
+    reponse['serie_horaire']['points'] = points
+    reponse['meteo']['service'] = 'fichier'
+    return reponse
+
+
+def _simuler_reponse(reponse):
+    return simuler_calepinage(
+        _Calepinage(layout=copy.deepcopy(LAYOUT)),
+        client=_ClientRejoue(reponse), materiel=MATERIEL,
+        reglages=_reglages(ANNEES[:1]), enregistrer=False)['blocs']
+
+
+class PeriodePartielleTest(SimpleTestCase):
+    """Lot 22 (R62 défaut 1) — un fichier météo de janvier à juillet ne se
+    publie jamais comme une année ; douze mois restent inchangés."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.sept = _simuler_reponse(_reponse_fichier(7))
+        cls.douze = _simuler_reponse(_reponse_fichier(12))
+
+    def test_sept_mois_portent_leur_periode_jamais_une_annee(self):
+        total = self.sept['production']['total']
+        self.assertEqual(total['portee'], 'periode_partielle')
+        self.assertNotEqual(total['portee'], 'annee_moyenne')
+        self.assertIs(total['complete'], False)
+        self.assertIsNone(total['p50_kwh'])
+        self.assertIsNone(total['specific_yield_kwh_kwc'])
+        self.assertEqual(total['mois_couverts'], list(range(1, 8)))
+        self.assertEqual(total['periode'], 'janvier à juillet')
+        self.assertIn('7 mois (janvier à juillet)', total['p50_kwh_motif'])
+        mensuel = self.sept['production']['mensuel']
+        self.assertTrue(all(m['p50_kwh'] is None for m in mensuel[7:]))
+        self.assertAlmostEqual(sum(m['p50_kwh'] for m in mensuel[:7]),
+                               total['periode_kwh'], delta=0.5)
+        for ligne in self.sept['production']['par_pan']:
+            self.assertIsNone(ligne['p50_kwh'])
+            self.assertIsNone(ligne['specific_yield_kwh_kwc'])
+        self.assertIn(total['p50_kwh_motif'], self.sept['avertissements'])
+
+    def test_douze_mois_inchanges(self):
+        total = self.douze['production']['total']
+        self.assertEqual(total['portee'], 'annee_moyenne')
+        self.assertIsInstance(total['p50_kwh'], float)
+        for cle in ('mois_couverts', 'periode', 'periode_kwh',
+                    'p50_kwh_motif'):
+            self.assertNotIn(cle, total)
+
+    def test_rapport_dit_la_periode(self):
+        from apps.calepinage.services.periode_meteo import (
+            motif_range_comme_annuel, periode_partielle)
+        from apps.calepinage.services.rapport import (
+            motif_de_section, note_de_periode)
+
+        resultat = dict(self.sept, simule=True)
+        periode = periode_partielle(resultat)
+        self.assertEqual(periode['mois'], list(range(1, 8)))
+        section = {'motif_si_absent': 'Simulation non calculée.'}
+        self.assertEqual(motif_de_section(
+            resultat, section, ['production.total.p50_kwh']),
+            periode['motif'])
+        self.assertEqual(motif_de_section(
+            resultat, section, ['consommation.total_kwh']),
+            'Simulation non calculée.')
+        self.assertIn('janvier à juillet (7 mois)',
+                      note_de_periode(resultat, 'fr'))
+        self.assertIn('January to July (7 months)',
+                      note_de_periode(resultat, 'en'))
+        self.assertEqual(note_de_periode(dict(self.douze), 'fr'), '')
+        # Un résultat RANGÉ avant la règle (portée annuelle sur 7 mois) est
+        # servi périmé ; le nouveau résultat ne l'est pas.
+        ancien = copy.deepcopy(resultat)
+        ancien['production']['total'].update(portee='annee_moyenne',
+                                             p50_kwh=1000.0)
+        self.assertIn('7 mois', motif_range_comme_annuel(ancien))
+        self.assertEqual(motif_range_comme_annuel(resultat), '')
+        self.assertEqual(motif_range_comme_annuel(dict(self.douze)), '')
+
+
 def _trois_ans(fabrique, **kwargs):
     series = [fabrique(annee=annee, **kwargs) for annee in ANNEES]
     return {'points': [point for serie in series
