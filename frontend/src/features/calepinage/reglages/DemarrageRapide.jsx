@@ -387,7 +387,7 @@ export default function DemarrageRapide({ reglages, peutApprouver, onChange, aut
         </div>
       </section>
 
-      <div className={`mt-auto flex flex-none flex-wrap items-center gap-4 ${seul ? `min-h-[76px] rounded-[var(--cal-rayon-panneau)] py-3 pl-6 pr-3 ${OMBRE}` : ''}`}>
+      <div data-testid="acal405-pied" className={`mt-auto flex flex-none flex-wrap items-center gap-4 ${seul ? `min-h-[76px] rounded-[var(--cal-rayon-panneau)] py-3 pl-6 pr-3 ${OMBRE}` : ''}`}>
         <span className={`flex min-w-[260px] flex-1 items-start gap-2.5 text-muted-foreground ${seul ? 'text-[13px] leading-normal' : 'text-sm leading-snug'}`}>
           <Info size={18} className="mt-0.5 flex-none" aria-hidden="true" />
           Tant qu’une valeur publiée sert, le résultat porte la mention « valeur publiée, non mesurée ».
@@ -429,10 +429,10 @@ export default function DemarrageRapide({ reglages, peutApprouver, onChange, aut
             {libelleAppliquer()}
           </BoutonOr>
         )}
+        {message && (
+          <p role="status" className="basis-full text-sm font-medium text-foreground" data-testid="acal405-message">{message}</p>
+        )}
       </div>
-      {message && (
-        <p role="status" className="text-sm text-muted-foreground" data-testid="acal405-message">{message}</p>
-      )}
     </Card>
   )
 }

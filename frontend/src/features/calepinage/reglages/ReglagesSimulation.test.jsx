@@ -1107,6 +1107,22 @@ describe('ACAL405 — Démarrage rapide', () => {
     await waitFor(() => expect(mocks.profilDepart).toHaveBeenCalledTimes(2))
   })
 
+  // R58 obs. 4 — « 3 valeurs appliquées » s'affichait SOUS la carte, hors du pied qui porte les boutons : il se lit dans la
+  // carte, au pied, à côté du bouton qui l'a provoqué (rendu réel non vu : geste du relecteur, page Démarrage rapide).
+  it('le message de confirmation est dans le pied de la carte, avec les boutons', async () => {
+    mocks.profilDepart.mockResolvedValue({ data: PROFIL })
+    mocks.appliquerProfilDepart.mockResolvedValue({ data: APPLICATION })
+    servirReglages({})
+    rendre()
+    await waitFor(() => expect(screen.getByTestId('acal405-appliquer')).toBeEnabled(), { timeout: 5000 })
+    fireEvent.click(screen.getByTestId('acal405-appliquer'))
+    const message = await screen.findByTestId('acal405-message')
+    const pied = screen.getByTestId('acal405-pied')
+    expect(pied).toContainElement(message)
+    expect(pied).toContainElement(screen.getByTestId('acal405-appliquer'))
+    expect(message).toHaveAttribute('role', 'status')
+  })
+
   it('« Retirer le profil » appelle DELETE', async () => {
     mocks.profilDepart.mockResolvedValue({ data: PROFIL })
     mocks.retirerProfilDepart.mockResolvedValue({ data: { retirees: [{ cle: CLE }], gardees: [] } })
