@@ -987,6 +987,17 @@ export const ALL_HOOKS = [
   'cal-pret-plus',
   'cal-pret-geste',
   'cal-docs-colonne-feuille-pdf',
+  // ── Lot 22 (hooks posés par les lanes du lot, contrat rattrapé à l'intégration) ──
+  'cal-pan-dimensions',
+  'cal-toit-pente-revenir',
+  'cal-pose-erreur-autre',
+  'cal-devis-regler',
+  'cal-devis-etat',
+  'cal-compte-reessayer',
+  'cal-elec-pose-changee',
+  'cal-periode-meteo',
+  'cal-periode-meteo-resultat',
+  'cal-sur-non-raccordes',
 ]
 
 function readDoc() {
