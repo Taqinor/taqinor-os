@@ -197,7 +197,7 @@ function SlotTile({
               >
                 <PhotoAnnotee
                   photo={p}
-                  className="h-16 w-auto max-w-32 rounded-md border border-border"
+                  className="h-28 w-auto max-w-44 rounded-md border border-border"
                 />
               </button>
               {/* AVIS150 — envoyée par le client (pré-visite) : ne remplit pas l'emplacement. */}

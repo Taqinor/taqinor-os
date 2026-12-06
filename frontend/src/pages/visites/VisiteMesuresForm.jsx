@@ -157,6 +157,19 @@ function ChampScalaire({ champ, id, valeur, onChange, disabled, erreur, coupeur 
 // locale.
 function NonReleve({ id, motif, onChange, disabled, erreur }) {
   const coche = motif !== undefined
+  // AVIS344 — replié : tant que rien n'est déclaré « non relevé », un simple lien
+  // sous le champ (un toucher le déclare) ; la case et le motif n'apparaissent qu'ensuite.
+  if (!coche) {
+    return (
+      <button
+        type="button" id={`${id}-nr`} disabled={disabled}
+        className="mt-1 inline-flex min-h-9 items-center text-xs text-muted-foreground underline underline-offset-2"
+        onClick={() => onChange('')}
+      >
+        Je n’ai pas pu le relever
+      </button>
+    )
+  }
   return (
     <div className="mt-1">
       <label htmlFor={`${id}-nr`} className="flex min-h-9 items-center gap-2 text-xs text-muted-foreground">

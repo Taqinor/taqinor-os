@@ -626,7 +626,12 @@ describe('VisiteWizardPage — CIQ609 (gabarit ci)', () => {
     expect(form.querySelector(`#${catId('comptage', 'puissance_souscrite_kva_constatee')}`)).toBeDisabled()
     // Nouveau : type de compteur non relevé, site fermé.
     const caseType = form.querySelector(`#${catId('comptage', 'type_compteur')}-nr`)
+    // AVIS344 — replié : un lien, ni case ni motif tant que rien n'est déclaré non relevé.
+    expect(caseType.tagName).toBe('BUTTON')
+    expect(caseType).toHaveTextContent('Je n’ai pas pu le relever')
+    expect(form.querySelector(`#${catId('comptage', 'type_compteur')}-motif`)).toBeNull()
     await user.click(caseType)
+    expect(form.querySelector(`#${catId('comptage', 'type_compteur')}-nr`)).toBeChecked()
     await user.click(form.querySelector(`#${catId('comptage', 'type_compteur')}-motif`))
     await user.click(await screen.findByRole('option', { name: 'Site fermé' }))
     await user.click(screen.getByRole('button', { name: /enregistrer les mesures/i }))
