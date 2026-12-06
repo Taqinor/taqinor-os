@@ -176,7 +176,7 @@ export function PhotoAnnotationEditeur({
 
   return (
     <Dialog open onOpenChange={(o) => { if (!o && !modifie) onFermer() }}>
-      <DialogContent showClose={false} className="max-h-[100dvh] max-w-4xl overflow-y-auto">
+      <DialogContent showClose={false} className="visite-terrain-dialogue max-h-[100dvh] max-w-4xl overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{lectureSeule ? titre : `Annoter — ${titre}`}</DialogTitle>
         </DialogHeader>
@@ -276,11 +276,11 @@ export function PhotoAnnotationEditeur({
               la confirmation nommée reste à l'appelant. */}
           {!lectureSeule && onSupprimer && (
             <Button
-              type="button" variant="ghost" className="min-h-12 text-destructive sm:mr-auto"
+              type="button" variant="outline" className="min-h-12 border-destructive text-destructive sm:mr-auto"
               aria-label={`Supprimer la photo ${photo.filename}`}
               onClick={onSupprimer}
             >
-              Supprimer
+              <Trash2 aria-hidden="true" />Supprimer
             </Button>
           )}
           <Button type="button" variant="outline" className="min-h-12" onClick={onFermer}>
