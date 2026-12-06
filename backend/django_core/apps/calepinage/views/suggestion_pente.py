@@ -36,9 +36,9 @@ from ..services.lidar_ign import (
     suggerer_pentes,
 )
 from .calepinages import (
-    _FORME_ECRITURE_LAYOUT, JETON_MANQUANT, CalepinageViewSet,
-    _reponse_ecriture,
+    _FORME_ECRITURE_LAYOUT, CalepinageViewSet, _reponse_ecriture,
 )
+from .schemas_calepinages import JETON_MANQUANT
 
 __all__ = ['suggestions_pente', 'pente_terrain']
 

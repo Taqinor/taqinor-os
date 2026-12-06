@@ -28,6 +28,12 @@ from django.db.models.fields.json import KeyTextTransform
 from .approbation import annoter_statut_derive
 from .valeurs import nombre
 
+#: Le nom que la liste des calepinages donne à chaque filtre (CalepinageList.jsx) :
+#: la phrase de refus le reprend ; la CLÉ du corps de refus reste le paramètre.
+LIBELLES_FILTRES = {'lead': 'Lead', 'client': 'Client',
+                    'responsable': 'Responsable'}
+
+
 #: Les statuts dérivés servis (``approbation.STATUT_*``), dans l'ordre des puces.
 STATUTS_COMPTES = ('brouillon', 'valide', 'perime', 'refuse')
 

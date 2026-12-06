@@ -39,7 +39,8 @@ from ..services.layout import (
 from ..services.lidar_ign import (
     CLE_SUGGESTION, REFUSEE, SUGGEREE, VALIDEE, suggerer_pentes,
 )
-from .calepinages import JETON_MANQUANT, CalepinageViewSet, _reponse_ecriture
+from .calepinages import CalepinageViewSet, _reponse_ecriture
+from .schemas_calepinages import JETON_MANQUANT
 from .suggestion_pente import LIBELLE, _zone
 
 __all__ = ['suggestions_pente_relief']

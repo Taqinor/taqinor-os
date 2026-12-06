@@ -27,7 +27,8 @@ from rest_framework.response import Response
 from core.champs_stricts import ChaineStricte, non_blanc
 
 from ..permissions import PeutGererCalepinage
-from .calepinages import JETON_MANQUANT, CalepinageViewSet
+from .calepinages import CalepinageViewSet
+from .schemas_calepinages import JETON_MANQUANT
 from .import_plan import CHAMP_FICHIER, SANS_FICHIER, _refus
 
 __all__ = ['fond_plan', 'OPACITE_FOND_PLAN', 'REFUS_FOND_PLAN']
