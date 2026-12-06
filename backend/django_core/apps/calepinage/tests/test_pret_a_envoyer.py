@@ -941,28 +941,65 @@ class KwcCoherentTest(SimpleTestCase):
         self.assertEqual(self._controle(131.04, None)['etat'], 'info')
         self.assertEqual(self._controle(None, 129.22)['etat'], 'info')
 
-    def _controle_avec_champ_au_sol(self, annonce, kwc_total, kwc_sol):
+    # Les cas suivants lisent un VRAI document : ``mesures_du_document`` et ``pans_du_document`` ne sont
+    # pas remplacés. ``result.kwc`` est le résumé du TOIT seul (contrat écrit) ; le champ au sol vit dans
+    # ``poseSurfaces``. Le chiffre servi est le TOTAL DU SITE : celui de l'en-tête de l'atelier
+    # (``surfacePose.js::totalPose`` = somme des ``zones[].geometry.kwc`` + modules × ``moduleWc`` des surfaces).
+    @staticmethod
+    def _document(result_kwc, *, toit=True, sol=True, wc_sol=710):
+        zones = [{'id': 'z1', 'label': 'Toit', 'geometry': {
+            'count': 6, 'kwc': 4.26, 'moduleId': 'm710'}}] if toit else []
+        surfaces = [{'id': 's1', 'kind': 'sol', 'moduleWc': wc_sol, 'tiltDeg': 20, 'rowAzimuthDeg': 180,
+                     'engine': {'modules': 40}}] if sol else []
+        return {'version': 2, 'panelWatt': 710, 'modules': [{'id': 'm710', 'pmaxWc': 710}],
+                'result': {'panels': 6 if toit else 0, 'kwc': result_kwc}, 'zones': zones,
+                'poseSurfaces': surfaces}
+
+    def _controle_du_document(self, layout):
         from apps.calepinage.services.pret_a_envoyer import (
             controle_kwc_coherent,
         )
 
-        pans = [{'kind': 'toit', 'modules': 6, 'kwc': 4.26},
-                {'kind': 'sol', 'modules': 40, 'kwc': kwc_sol}]
-        with mock.patch(MESURES, return_value={'kwc': kwc_total, 'pans': pans}):
-            return controle_kwc_coherent(_Layout(annonce))
+        calepinage = _Layout(0)
+        calepinage.roof_layout = layout
+        controle = controle_kwc_coherent(calepinage)
+        _forme_du_contrat(self, [controle])
+        return controle
 
-    def test_toit_et_champ_au_sol_comparent_le_toit_au_toit(self):
-        # ``result.kwc`` est le résumé du TOIT seul (contrat de ``pans_du_document``) ;
-        # la fiche des modules, elle, compte le toit ET le champ au sol (``mesures_du_document``).
-        # 4,26 kWc de toit contre 4,26 + 28,4 : même document, pas d'écart à nommer.
-        controle = self._controle_avec_champ_au_sol(4.26, 32.66, 28.4)
+    def test_toit_et_champ_au_sol_coherents_affichent_le_total_du_site(self):
+        # 4,26 kWc de toit + 40 × 710 Wc de champ au sol = 32,66 kWc : le chiffre de l'en-tête, pas le toit seul.
+        controle = self._controle_du_document(self._document(4.26))
         self.assertEqual(controle['etat'], 'ok')
+        self.assertEqual(controle['valeur_texte'], '32,66 kWc')
 
-    def test_champ_au_sol_n_efface_pas_un_vrai_ecart_du_toit(self):
-        controle = self._controle_avec_champ_au_sol(4.5, 32.66, 28.4)
+    def test_champ_au_sol_seul_affiche_sa_puissance_jamais_zero(self):
+        # Aucun pan de toit (cas normal après « Enregistrer » sur un pan unique) : ``result.kwc`` vaut 0.
+        controle = self._controle_du_document(self._document(0, toit=False))
+        self.assertEqual(controle['etat'], 'ok')
+        self.assertEqual(controle['valeur_texte'], '28,40 kWc')
+
+    def test_ecart_du_toit_reste_a_regler_et_dit_d_ou_vient_chaque_nombre(self):
+        controle = self._controle_du_document(self._document(4.5))
         self.assertEqual(controle['etat'], 'a_regler')
-        self.assertIn('le document annonce 4,50 kWc', controle['valeur_texte'])
-        self.assertIn('donne 4,26 kWc', controle['valeur_texte'])
+        self.assertEqual(
+            controle['valeur_texte'],
+            'le document annonce 32,90 kWc au total (toit 4,50 + surfaces de pose 28,40), '
+            'la fiche des modules donne 32,66 kWc (toit 4,26 + surfaces de pose 28,40)')
+        self.assertEqual(controle['geste'], 'Enregistrer le calepinage')
+
+    def test_ecart_du_sol_reste_a_regler(self):
+        # Le champ au sol déjà compté dans ``result.kwc`` (toit 4,26 + sol 28,40) : le sol serait compté deux fois.
+        controle = self._controle_du_document(self._document(4.26 + 28.4))
+        self.assertEqual(controle['etat'], 'a_regler')
+        self.assertEqual(
+            controle['valeur_texte'],
+            'le document annonce 61,06 kWc au total (toit 32,66 + surfaces de pose 28,40), '
+            'la fiche des modules donne 32,66 kWc (toit 4,26 + surfaces de pose 28,40)')
+
+    def test_champ_au_sol_sans_puissance_de_module_non_verifiable(self):
+        controle = self._controle_du_document(self._document(4.26, wc_sol=None))
+        self.assertEqual(controle['etat'], 'info')
+        self.assertEqual(controle['valeur_texte'], 'Non vérifiable')
 
 
 LEAD = 'apps.crm.selectors.get_company_lead'

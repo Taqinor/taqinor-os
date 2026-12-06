@@ -952,26 +952,25 @@ def controle_pans_vides(calepinage):
 EPSILON_KWC = 0.01
 
 
-def _kwc_du_toit(mesures):
-    """Le kWc de la fiche des modules DU TOIT : ``result.kwc`` est le résumé du toit seul (contrat de
-    ``pans_du_document`` ; ventes lit ``result.panels`` comme « ce qui est dessiné »), alors que
-    ``mesures['kwc']`` y ajoute les surfaces de pose (champ au sol, ombrière, façade). On compare le
-    toit au toit : sans cela un champ au sol rend l'écart permanent, même après « Enregistrer »."""
+def _kwc_des_surfaces(mesures):
+    """Le kWc des surfaces de pose PAVÉES (champ au sol, ombrière, façade) de ``mesures_du_document`` :
+    ``0.0`` sans surface, ``None`` si l'une n'a pas de fiche de module (rien n'est deviné)."""
     from .valeurs import nombre
 
-    total = nombre(mesures.get('kwc'))
-    surfaces = [pan for pan in mesures.get('pans') or ()
-                if pan.get('kind') != 'toit' and (pan.get('modules') or 0) > 0]
-    if total is None or not surfaces:
-        return total
-    kwc_surfaces = [nombre(pan.get('kwc')) for pan in surfaces]
-    if any(valeur is None for valeur in kwc_surfaces):
+    valeurs = [nombre(pan.get('kwc')) for pan in mesures.get('pans') or ()
+               if pan.get('kind') != 'toit' and (pan.get('modules') or 0) > 0]
+    if any(valeur is None for valeur in valeurs):
         return None
-    return total - sum(kwc_surfaces)
+    return sum(valeurs)
 
 
 def controle_kwc_coherent(calepinage):
-    """ACAL862 — ``kwc_coherent`` : ``result.kwc`` contre la fiche des modules."""
+    """ACAL862 — ``kwc_coherent`` : la puissance annoncée contre la fiche des modules, TOTAL DU SITE contre
+    total du site (le chiffre de l'en-tête de l'atelier, ``surfacePose.js::totalPose``).
+
+    ``result.kwc`` est le résumé du TOIT seul (contrat de ``pans_du_document``, ``lire_layout``) : le
+    champ au sol, l'ombrière et la façade s'ajoutent du côté « annoncé » (kWc de leurs modules posés),
+    au lieu de se retirer de la fiche. Le texte servi à l'état « ok » est ce total, jamais le toit seul."""
     from core.electrique.types import fr
 
     from .mesures import mesures_du_document
@@ -979,20 +978,29 @@ def controle_kwc_coherent(calepinage):
 
     libelle = 'Puissance annoncée cohérente avec les modules'
     layout = getattr(calepinage, 'roof_layout', None) or {}
-    annonce = nombre((layout.get('result') or {}).get('kwc')) \
+    toit_annonce = nombre((layout.get('result') or {}).get('kwc')) \
         if isinstance(layout, dict) else None
-    fiche = _kwc_du_toit(mesures_du_document(layout))
-    if annonce is None or fiche is None:
+    mesures = mesures_du_document(layout)
+    surfaces = _kwc_des_surfaces(mesures)
+    fiche = nombre(mesures.get('kwc'))
+    if toit_annonce is None or fiche is None or surfaces is None:
         return _controle('kwc_coherent', libelle, 'info', 'Non vérifiable',
                          cible=CIBLE_PANNEAUX)
+    annonce = toit_annonce + surfaces
     if abs(annonce - fiche) <= EPSILON_KWC + 1e-9:
         return _controle('kwc_coherent', libelle, 'ok',
-                         '%s kWc' % fr(fiche, 2), cible=CIBLE_PANNEAUX)
-    return _controle(
-        'kwc_coherent', libelle, 'a_regler',
-        'le document annonce %s kWc, la fiche des modules donne %s kWc'
-        % (fr(annonce, 2), fr(fiche, 2)),
-        geste='Enregistrer le calepinage', cible=CIBLE_PANNEAUX)
+                         '%s kWc' % fr(annonce, 2), cible=CIBLE_PANNEAUX)
+    if surfaces:
+        # Un écart du toit OU des surfaces : chaque nombre dit d'où il vient.
+        phrase = ('le document annonce %s kWc au total (toit %s + surfaces de pose %s), '
+                  'la fiche des modules donne %s kWc (toit %s + surfaces de pose %s)'
+                  % (fr(annonce, 2), fr(toit_annonce, 2), fr(surfaces, 2),
+                     fr(fiche, 2), fr(fiche - surfaces, 2), fr(surfaces, 2)))
+    else:
+        phrase = ('le document annonce %s kWc, la fiche des modules donne %s kWc'
+                  % (fr(annonce, 2), fr(fiche, 2)))
+    return _controle('kwc_coherent', libelle, 'a_regler', phrase,
+                     geste='Enregistrer le calepinage', cible=CIBLE_PANNEAUX)
 
 
 # ── ACAL861 — rien ne dimensionne le système : la MÊME condition que la porte

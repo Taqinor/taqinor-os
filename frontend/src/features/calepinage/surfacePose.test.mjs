@@ -174,3 +174,12 @@ test('totalPose — une surface sans puissance de module : le compte reste, le k
 test('totalPose — aucun document : null', () => {
   assert.equal(totalPose(null), null)
 })
+
+/* « Prêt à envoyer ? » (ligne « Puissance annoncée cohérente ») sert le MÊME total que cet en-tête : le serveur
+   (`KwcCoherentTest`, `test_pret_a_envoyer.py`) lit ce document exact — toit 6 modules / 4,26 kWc + champ au sol
+   40 × 710 Wc — et attend « 32,66 kWc » ; le champ au sol seul : « 28,40 kWc ». Les deux fichiers portent les mêmes entrées. */
+test('totalPose — toit 4,26 kWc + champ au sol 40 × 710 Wc = 32,66 kWc ; le champ au sol seul = 28,40 kWc', () => {
+  const sol = { kind: 'sol', id: 's1', moduleWc: 710, engine: { modules: 40 } }
+  assert.equal(totalPose({ zones: [PAN(6, 4.26)], poseSurfaces: [sol] }).kwc.toFixed(2), '32.66')
+  assert.equal(totalPose({ zones: [], poseSurfaces: [sol] }).kwc.toFixed(2), '28.40')
+})
