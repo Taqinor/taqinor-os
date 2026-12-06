@@ -44,6 +44,17 @@ un contexte moyen de 590 000 tokens.
   orchestrateur.
 - Mesurer à chaque fusion avec `cout_session.py` et noter le résultat à côté de la référence ci-dessus.
 
+**06/12/2026 — deux sessions côte à côte, sans chef au-dessus (D-ACAL-239 ; bascule décidée « à la fusion du lot 22 »).**
+- « Preuves » reste sur le poste : pile de revue, rejeux, vérificateurs, coches, enregistrements d'acceptation ; elle n'édite
+  aucun code produit. « Corrections » tourne dans le cloud : code, branche d'intégration, PR, CI, `decisions.yml`. Chacune est
+  un orchestrateur mince qui lance des agents légers (les types ci-dessus).
+- Elles se parlent par DEUX fichiers du dépôt, à un seul écrivain chacun : les défauts trouvés par les rejeux, et le code que
+  sert la pile. Chacune se ferme à la fusion de son lot ou à 200 000 tokens de contexte.
+- La pile est rebâtie sur `main` à chaque fusion (environ 4 minutes, mesuré sur 19 reconstructions). La copie anonymisée et la
+  pile ne vont JAMAIS dans le cloud.
+- À vérifier avant de s'y fier : un essai de dix minutes pour savoir si le cloud sait lancer les tests avec une base, et si les
+  trois types d'agents légers y sont offerts.
+
 ## Pièges rencontrés
 
 - Les définitions d'agents se chargent AU DÉBUT de la session : un fichier écrit en cours de session n'est pas vu, et

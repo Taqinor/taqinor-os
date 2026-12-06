@@ -7359,6 +7359,56 @@ decisions:
     date: "2026-12-06"
     source: "décision PRISE PAR L'ORCHESTRATEUR EN L'ABSENCE DU FONDATEUR, À CONFIRMER (seconde séance du 06/12/2026 : choix purement technique, non posé ; lot22/questions-ouvertes-lot22.md, section « Sortis de la liste ») ; le plan note lui-même que ces lectures sont conservées volontairement"
     taches: [ACAL2025]
+  - id: D-ACAL-236
+    question: "PDF du devis, bloc des garanties : un devis propose deux onduleurs dont les garanties diffèrent (ex. 10 ans sans batterie, 5 ans avec batterie) ; le PDF n'affiche aujourd'hui AUCUNE garantie d'onduleur. Que doit-il afficher ?"
+    options:
+      - cle: une_ligne_par_option
+        texte: "Une ligne par option, chacune avec la vraie durée lue sur la fiche de son onduleur. Rien d'inventé, rien de caché. Touche aussi les devis déjà envoyés à leur prochaine régénération (D-ACAL-181)"
+      - cle: ne_rien_afficher
+        texte: "Ne rien afficher (état actuel, règle CE2E4 « ou l'omission »)"
+    reponse: une_ligne_par_option
+    date: "2026-12-06"
+    source: "fondateur, question interactive du 06/12/2026, troisième séance (lot22/reponses-fondateur-0612-c.md, réponse n° 1 ; causes lues dans lot22/niveau15-causes-deux-ecarts.md, section A). Défaut établi par le même rapport, pas une décision : un devis qui n'imprime QU'UNE option lit l'onduleur de l'option NON imprimée (builder.py, rétrécissement QF6) ; il ne faut lire que l'option rendue (comme legacy_etude.py::garanties_onduleur_document). Tâche : ACAL2063 (moteur du PDF, theme.py::_lignes_onduleur)"
+    taches: [ACAL2063]
+  - id: D-ACAL-237
+    question: "PDF du devis, en-tête : « Validité : jusqu'au … · prix révisable au-delà » s'imprime aussi sur un devis déjà ACCEPTÉ. Que doit lire le client sur un devis accepté ?"
+    options:
+      - cle: date_sans_prix_revisable
+        texte: "La date, sans « prix révisable au-delà » : sur un devis accepté le prix est convenu. Un devis seulement envoyé garde la mention complète. Vaut pour le résidentiel et le C&I, devis neufs et anciens"
+      - cle: aucune_mention
+        texte: "Aucune mention de validité"
+      - cle: garder_mention_complete
+        texte: "Garder la mention complète"
+    reponse: date_sans_prix_revisable
+    date: "2026-12-06"
+    source: "fondateur, question interactive du 06/12/2026, troisième séance (lot22/reponses-fondateur-0612-c.md, réponse n° 2 ; causes lues dans lot22/niveau15-causes-deux-ecarts.md, section B : aucun chemin ne lit le statut du devis). Tâche : ACAL2064 (residential/cover.py::pastille_validite, ci/couverture.py)"
+    taches: [ACAL2064]
+  - id: D-ACAL-238
+    question: "Qui déploie les lots du calepinage à partir de maintenant ? (la session « Calepinage L5 lot 11 » rapportait les mots du fondateur « tell the L5 session to do it that way and to deploy itself » ; question reposée directement, la règle du dépôt disant l'inverse)"
+    options:
+      - cle: claude_sans_attendre
+        texte: "Toi, Claude, sans attendre : après la fusion d'un lot du calepinage L5, la session L5 lance elle-même `scripts/deploy-prod.ps1` (script d'`origin/main` à jour, un seul déploiement par lot, jamais deux à la fois, jamais la minuterie), sans attendre que le fondateur ait lu la liste des changements — elle la lui écrit quand même. Puis un tour court sur l'ERP réel, en LECTURE SEULE (ou sur un dossier d'essai clairement nommé) : carte avec la vraie clé, un PDF `/proposal`, une simulation, la vitesse. Jamais de rejeu qui écrit sur un dossier réel"
+      - cle: claude_apres_lecture
+        texte: "Claude après lecture de la liste par le fondateur"
+      - cle: fondateur_comme_avant
+        texte: "Le fondateur comme avant"
+    reponse: claude_sans_attendre
+    date: "2026-12-06"
+    source: "fondateur, question interactive du 06/12/2026, troisième séance (lot22/reponses-fondateur-0612-c.md, réponse n° 4). EXCEPTION limitée aux lots du calepinage L5 : toute autre session s'arrête toujours à la fusion (règle « Deploys » de CLAUDE.md, amendée ; docs/claude-memory/deploy-manuel-1711.md). Faits lus en production le 06/12 : le serveur sert 540c7c4e75 (PR #1628, déployée le 05/12 à 23:24 UTC), les lots 12 à 20 et le niveau 15 y sont ; minuterie désactivée ; 12 conteneurs debout"
+    taches: []
+  - id: D-ACAL-239
+    question: "Organisation transmise par la session « Calepinage L5 lot 11 » : une session « Preuves » sur ce poste (pile de revue, rejeux, coches) et une session « Corrections » dans le cloud (code, PR, tests avec une vraie base). Quand basculer ?"
+    options:
+      - cle: a_la_fusion_du_lot_22
+        texte: "À la fusion du lot 22 : le lot 22 se finit comme aujourd'hui ; ensuite cette session devient « Preuves » et la session « Corrections » démarre dans le cloud, APRÈS un essai de dix minutes qui vérifie que le cloud sait lancer les tests avec une base"
+      - cle: maintenant
+        texte: "Maintenant"
+      - cle: pas_de_bascule
+        texte: "Pas de bascule"
+    reponse: a_la_fusion_du_lot_22
+    date: "2026-12-06"
+    source: "fondateur, question interactive du 06/12/2026, troisième séance (lot22/reponses-fondateur-0612-c.md, réponse n° 3). Décision d'ORGANISATION, sous condition : l'essai de dix minutes du cloud (tests avec une base). Doctrine portée dans .claude/skills/go-deep/L4.md « Token economy » et docs/claude-memory/agents-legers-economie-tokens.md"
+    taches: []
   - id: D-APOD-1
     question: "Le passe-outre du Directeur reconnaît le Directeur au droit « Voir le journal », que tout Administrateur peut octroyer à n'importe quel rôle : qui est Directeur ?"
     options:
