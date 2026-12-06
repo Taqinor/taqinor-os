@@ -406,7 +406,9 @@ function VisiteWizard() {
   const [verifier, setVerifier] = useState(false)
   // T11 (K8) — Vérifier s'ouvre EN HAUT : la page héritait du défilement de la visite et
   // montrait le bas de la liste, sans l'encadré « Il manque encore ».
-  useEffect(() => { if (verifier) window.scrollTo?.({ top: 0 }) }, [verifier])
+  useEffect(() => {
+    if (verifier) document.getElementById('visite-verifier-titre')?.scrollIntoView?.({ block: 'start' })
+  }, [verifier])
   const [jalonsLocaux, setJalonsLocaux] = useState({})
   const [jalonEnVol, setJalonEnVol] = useState(false)
   const [categorieActive, setCategorieActive] = useState(null)
@@ -765,7 +767,7 @@ function VisiteWizard() {
           reste MONTÉ (caché) : aucune saisie non enregistrée n'est perdue. */}
       {verifier && (
         <section aria-labelledby="visite-verifier-titre" data-testid="visite-verifier" className="space-y-3">
-          <h2 id="visite-verifier-titre" className="text-lg font-semibold">Vérifier avant de terminer</h2>
+          <h2 id="visite-verifier-titre" className="scroll-mt-24 text-lg font-semibold">Vérifier avant de terminer</h2>
           {/* T11 (K8) — dit EN TÊTE : sous la liste, la phrase restait cachée par la barre d'action. */}
           {!qualifiee && (
             <p role="status" className="text-sm">
