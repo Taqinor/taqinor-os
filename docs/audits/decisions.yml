@@ -7026,6 +7026,19 @@ decisions:
     date: "2026-12-05"
     source: "fondateur, 05/12/2026, réponse mot pour mot à la question Q4 de lot20/questions-ouvertes.md ; précise D-ACAL-187 (non modifiée)"
     taches: [ACAL1302]
+  - id: D-ACAL-209
+    question: "Le lot 21 dépasse de 0,7 Ko le plafond gelé du poids du module calepinage (201,70 Ko mesurés par la CI pour 201) : que faire ?"
+    options:
+      - cle: regeler_a_202
+        texte: "REGELER le plafond du module à 202 Ko (palier entier au-dessus du poids mesuré), même règle que D-ACAL-171 et D-ACAL-177 ; l'allègement du module reste une tâche à part"
+      - cle: alleger_d_abord
+        texte: "Alléger le module de 0,7 Ko d'abord, sans toucher au plafond"
+      - cle: alleger_sinon_regeler
+        texte: "Alléger d'abord ; regeler seulement si l'allègement échoue"
+    reponse: regeler_a_202
+    date: "2026-12-06"
+    source: "fondateur, question interactive du 06/12/2026 (option recommandée) ; mesure CI du lot 21 : 201,70 Ko (panneauxAtelier 172,47 + SchemaUnifilairePanel 10,97 + Bibliotheque 7,21 + CalepinageList 6,16 + CalepinageNouveau 4,50 + BadgePerime 0,39) ; MODULE_BUDGET_KB passe de 201 à 202, le cliquet ne remonte plus ensuite"
+    taches: [ACAL1352]
   - id: D-APOD-1
     question: "Le passe-outre du Directeur reconnaît le Directeur au droit « Voir le journal », que tout Administrateur peut octroyer à n'importe quel rôle : qui est Directeur ?"
     options:
