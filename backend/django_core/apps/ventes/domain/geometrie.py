@@ -698,10 +698,17 @@ def pans_du_document(layout, *, toit_plat_corrige=False, face_saisie=None):
             pan['avertissement'] = 'pan %s non pavé — non chiffré' % libelle
         elif module_id is not None and modele is None:
             pan['refus_champ'] = 'zones.%d.geometry.moduleId' % index
+            # Reprise ACAL935 (jumeau de ``poseSurfaces.N.moduleWc`` plus bas)
+            # — la phrase dit QUOI faire et OÙ, par le libellé de l'écran
+            # (« Module du pan », sélecteur du pan dans l'atelier) : jamais
+            # l'identifiant interne du modèle ni le nom de la liste du
+            # document. ``refus_champ`` reste le contrat du corps de refus.
             pan['refus'] = (
-                "Pan « %s » : le module « %s » ne figure pas dans « modules » "
-                "(modèles déclarés : %s)."
-                % (libelle, module_id, ', '.join(sorted(catalogue)) or 'aucun'))
+                "Pan « %s » : le module choisi pour ce pan est introuvable — "
+                "sans lui, ses %d modules ne peuvent pas être chiffrés. "
+                "Sélectionnez ce pan, choisissez son module dans « Module du "
+                "pan », puis relancez « Générer le devis »."
+                % (libelle, modules))
         pans.append(pan)
 
     surfaces = layout.get('poseSurfaces')
