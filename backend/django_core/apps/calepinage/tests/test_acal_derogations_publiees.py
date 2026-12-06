@@ -8,6 +8,7 @@ réelle, aucun mock. D-ACAL-9 : toute dérogation électrique exige
 """
 from __future__ import annotations
 
+import re
 from decimal import Decimal
 
 from apps.calepinage.models import Calepinage
@@ -131,6 +132,10 @@ class Derogations(BaseApiCalepinage):
         reponse = self._deroger(self._client(self.user_sans), CODE_ALERTE)
         self.assertEqual(reponse.status_code, 403, reponse.data)
         self.assertIn('derogations', reponse.data)
+        # Lot 22 — le droit se dit en mots, jamais par le nom de la permission.
+        self.assertIn('droit d’approuver un calepinage', reponse.data['derogations'])
+        self.assertIsNone(re.search(r'[a-z]+_[a-z_]+|None|null', reponse.data['derogations']),
+                          reponse.data['derogations'])
         self.calepinage.refresh_from_db()
         self.assertNotIn('journal_derogations', self.calepinage.resultat)
 
