@@ -245,6 +245,29 @@ describe('cibleFermetureToit — la caméra après « Terminer le tracé » (ACA
     expect(cible.pitch).toBe(0); // Plan reste Plan
   });
 
+  it('option ERP + zones couvertes : le panneau de droite et le rail sont retranchés, le toit est cadré et centré dans la zone libre', () => {
+    const marges = { haut: 88, gauche: 108, droite: 416, bas: 0 };
+    const pleine = cibleFermetureToit({ ...entree, erp: true });
+    const libre = cibleFermetureToit({ ...entree, erp: true, margesPx: marges });
+    // La zone libre (446 × 702 px) est plus étroite que la carte (970 × 790) : le toit se cadre à un zoom plus faible…
+    expect(libre.zoom).toBeLessThan(pleine.zoom - 0.5);
+    // … et tient dans la zone libre : 9 m ≤ 42 % de ses 446 px (cote la plus courte), jamais sous le panneau.
+    const [minLng, minLat, maxLng, maxLat] = [Math.min(...anneau.map((p) => p[0])), Math.min(...anneau.map((p) => p[1])), Math.max(...anneau.map((p) => p[0])), Math.max(...anneau.map((p) => p[1]))];
+    const mParPx = (2 * Math.PI * 6378137 * Math.cos((libre.center[1] * Math.PI) / 180)) / (512 * 2 ** libre.zoom);
+    const largeurPx = ((maxLng - minLng) * (Math.PI / 180) * 6378137 * Math.cos((libre.center[1] * Math.PI) / 180)) / mParPx;
+    expect(largeurPx).toBeLessThanOrEqual(0.42 * 446 + 1);
+    expect(largeurPx).toBeGreaterThan(0.4 * 446);
+    // Le centre de la zone libre est 154 px à gauche de celui de la carte : la caméra se pose à l'EST du toit.
+    expect(libre.center[0]).toBeGreaterThan((minLng + maxLng) / 2);
+    expect(libre.center[1]).toBeGreaterThan((minLat + maxLat) / 2 - 1e-9); // 88 px couverts en haut : la caméra vise un peu au nord
+    expect(libre.pitch).toBe(0);
+  });
+
+  it('option ERP sans zone couverte (ou marges nulles) : cadrage de toute la carte, comme avant', () => {
+    const avant = cibleFermetureToit({ ...entree, erp: true });
+    expect(cibleFermetureToit({ ...entree, erp: true, margesPx: { haut: 0, gauche: 0, droite: 0, bas: 0 } })).toEqual(avant);
+  });
+
   // ACAL1422 (R73) — le double-clic sur le contour et « Terminer le tracé » ne partagent qu'UN chemin de fin de tracé ; la
   // caméra ne dépend pas d'une animation que le geste suivant peut couper : elle est POSÉE (jumpTo) dans la zone libre.
   describe('cadrerALaFermeture — le même recadrage pour le double-clic et le bouton', () => {

@@ -95,7 +95,7 @@ import {
   type Vec2,
 } from '../../lib/freeLayout';
 import { DEFAULT_FREE_MARGINS, FREE_STEP_M, freeGeomFrom, freeStateFromCenters, poseLibreDuPlan, quantizeFree } from './freeMode';
-import { cm, peindreSilhouette, silhouetteDuLot, texteDeMesure, violationLabel } from './silhouetteGlisse'; import { direPoseIndisponible } from './structurePose'; // ACAL551, ACAL1530
+import { afficherCauseGlisse, cm, peindreSilhouette, silhouetteDuLot, texteDeMesure, violationLabel } from './silhouetteGlisse'; import { direPoseIndisponible } from './structurePose'; // ACAL551, ACAL1530
 import { resnapEnMasse } from './layoutResnap'; // ACAL510 — sorti de ce fichier, ré-exporté ci-dessous
 export { resnapEnMasse, resnapNaif, type CentreASnapper } from './layoutResnap';
 import { motifPanExistant, direEcartALaPose, phrasePoseLibreTenue, tenirPoseLibre } from './panExistant'; import { lePlusErp, suiteAuDevis, cibleOuABesoin, wattDuPanActif } from './affichageErp'; // ACAL510, ACAL1900, ACAL1951, T4-X8-012
@@ -2366,11 +2366,13 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
         const why = res.blocked ? res.blocked.violations.map(violationLabel).join(', ') : 'placement invalide';
         layoutNoteEl.textContent = `Ici : ${why}.`;
       }
+      afficherCauseGlisse(map, res.blocked ? texteDeMesure(res.blocked) : 'Ici : placement invalide.', { x: point.x, y: point.y }); // ACAL551 — la cause DANS la vue, près du curseur (la note du panneau est sous le pli)
       return; // le dernier aperçu VALIDE reste affiché — rien ne clignote, rien ne saute
     }
     d.freeBlocked = undefined;
     d.freePreviewed = true;
     peindreSilhouette(map, null); // ACAL551 — position valide : le panneau suit le curseur, aucune silhouette
+    afficherCauseGlisse(map, null);
     // Mesures affichées pour le panneau SAISI, à sa position d'aperçu (rive / voisin) : la
     // marge réduite reste un acte VU et CHOISI, jamais un glissement silencieux.
     const posed = st.panels[d.from];
@@ -2582,6 +2584,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
    *  bref ne supprime pas (la suppression tactile passe par l'appui long, géré séparément). */
   function endLayoutDrag(point: maplibregl.Point, removeOnTap = false) {
     peindreSilhouette(map, null); // ACAL551 — relâchement : la silhouette disparaît, rien d'autre ne change
+    afficherCauseGlisse(map, null);
     // CALX116 — fin d'un LASSO : la sélection devient les panneaux dont le CENTRE tombe
     // dans l'anneau tracé (même logique que le cadre : un simple clic, sans glissé, bascule
     // le panneau visé au lieu de fermer un anneau de surface nulle).
