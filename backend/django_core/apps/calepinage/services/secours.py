@@ -37,7 +37,8 @@ MOTIF_SANS_COUPURES = ('Aucune coupure déclarée : saisissez « batterie.'
 MOTIF_HORS_BACKUP = ("Les coupures se rejouent avec la stratégie « backup » : "
                      "« %s » n'a pas de réserve réservée aux coupures.")
 MOTIF_NON_HORAIRE = ('Série non horaire : les coupures se rejouent heure par '
-                     'heure, la série en a un autre pas. Rejeu OMIS.')
+                     'heure, la série en a un autre pas : elles ne sont donc pas '
+                     'rejouées.')
 MOTIF_DUREE_TROP_LONGUE = ('La durée de coupure déclarée (%s h) ne tient dans '
                            'aucun jour de la série. Champ à corriger : '
                            '« batterie.coupures.duree_h ».')

@@ -82,6 +82,13 @@ class OmissionTests(unittest.TestCase):
         self.assertEqual(resultat['omissions']['consommation'],
                          courbe_charge.MOTIF_CONSOMMATION)
 
+    def test_les_motifs_affiches_ne_portent_pas_le_jargon_omis(self):
+        # Règle du fondateur (06/12/2026) : l'écran dit ce qui n'est pas
+        # calculé, jamais « est OMIS ».
+        for motif in (courbe_charge.MOTIF_CONSOMMATION,
+                      courbe_charge.MOTIF_BATTERIE):
+            self.assertNotIn('OMIS', motif)
+
     def test_chaque_bloc_dependant_porte_son_propre_motif(self):
         omissions = construire_courbe_charge(
             serie_de_test(), consommation={})['omissions']

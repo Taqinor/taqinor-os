@@ -507,6 +507,15 @@ class VieillissementTest(unittest.TestCase):
         self.assertIsNone(resultat['eol_pct_fiche'])
         self.assertNotIn('80', json.dumps(resultat))
 
+    def test_les_motifs_affiches_ne_portent_pas_le_jargon_omis(self):
+        # Règle du fondateur (06/12/2026) : l'écran dit ce qui n'est pas
+        # calculé, jamais « est OMISE ».
+        for resultat in (vieillissement_batterie(300.0, None, 70.0),
+                         vieillissement_batterie(None, 6000, 70.0)):
+            self.assertTrue(resultat['motif_absence'])
+            self.assertNotIn('OMIS', resultat['motif_absence'])
+            self.assertIn('année par année', resultat['motif_absence'])
+
     def test_sans_cycles_annuels_omis_en_nommant_le_champ(self):
         resultat = vieillissement_batterie(None, 6000, 70.0)
         self.assertEqual(resultat['annees'], [])
