@@ -6,7 +6,8 @@ import { Button, Card, Spinner } from '../../../ui'
 import RetourAtelier from '../atelier/RetourAtelier'
 import { affectationComplete, couleurParModule, drapeauOptimiseur, libelleGroupe, marquerModules } from './AffectationChaines.helpers'
 import { phrasesChaines } from '../electrique/tensionsChaines'
-import { etatAffiche, libelleEtat } from '../electrique/etatVerdict'
+import { etatAffiche, etatPerime, libelleEtat } from '../electrique/etatVerdict'
+import { useEtatLecturePret } from '../commun/lecturePretAEnvoyer'
 import ImportAffectation from './ImportAffectation'
 import OutilsOnduleur from '../electrique/OutilsOnduleur'
 import { toucheAnnulation } from '../electrique/onduleurSurCarte'
@@ -426,6 +427,8 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
   const lueAJour = lue?.jeton === jetonPublication ? lue : null
   const publication = lueAJour?.publication ?? null
   const lecturePublication = lueAJour?.etat ?? 'en_cours'
+  // Lot 22 (compte-pose-vivante) — le compte du rail périmé (« à relire » / « lecture en cours… ») vaut ici aussi.
+  const compteDuRail = useEtatLecturePret(id)
 
   /* ── LE GESTE : GLISSER SUR LES MODULES ─────────────────────────────── */
   const basculer = useCallback((module, additif) => {
@@ -574,7 +577,7 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
   // ACAL935 — l'état se lit comme au cadre du devis (mêmes mots : `etatVerdict.js`) ;
   // un serveur sans `etat` garde l'ancienne lecture du verdict à quatre mots.
   const etatLu = verdict && (verdict.etat
-    ? etatAffiche(verdict, publication, lecturePublication)
+    ? (compteDuRail ? etatPerime(verdict, compteDuRail) : etatAffiche(verdict, publication, lecturePublication))
     : libelleEtat(
       { bloquant: 'bloquant', indetermine: 'a_completer' }[verdict.verdict] || 'pret',
       verdict.verdict === 'bloquant' ? bloquants.length : (verdict.manquantes || []).length))

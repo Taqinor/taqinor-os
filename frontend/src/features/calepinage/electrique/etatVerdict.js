@@ -40,6 +40,19 @@ export function libelleEtat(etat, points) {
     `null` quand aucun des deux états n'est lu. */
 export const COMPTE_EN_LECTURE = 'Lecture du compte des points à régler en cours…'
 export const COMPTE_ILLISIBLE = 'Le compte des points à régler n’a pas pu être lu'
+export const COMPTE_A_RELIRE = 'Compte des points à régler à relire'
+
+/** Lot 22 (compte-pose-vivante) — le compte du rail est PÉRIMÉ (`useEtatLecturePret` : 'a_relire' = pose changée à
+    l'écran, 'en_cours' = relecture après l'enregistrement) : l'état garde son mot, JAMAIS un nombre lu sur l'ancienne
+    pose — le même silence que le rail et « Prêt à envoyer ? ». « Bloquant » reste dit (sans nombre) ; « prêt » et
+    « à compléter » attendent le dossier relu. */
+export function etatPerime(verdict, lecture) {
+  if (verdict?.etat === 'bloquant') return libelleDe('bloquant', null)
+  if (verdict?.etat !== 'pret' && verdict?.etat !== 'a_completer') return null
+  return lecture === 'en_cours'
+    ? { libelle: COMPTE_EN_LECTURE, ton: 'neutral', lecture: 'en_cours' }
+    : { libelle: COMPTE_A_RELIRE, ton: 'neutral', lecture: 'a_relire' }
+}
 
 export function etatAffiche(verdict, publication, lecture = 'lue') {
   const dossier = publication?.etat

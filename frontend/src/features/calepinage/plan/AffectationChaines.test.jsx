@@ -199,6 +199,38 @@ describe('AffectationChaines (reprise R42) — le résumé attend le compte serv
     await waitFor(() => expect(screen.getByTestId('cal234-verdict-etat')).toHaveTextContent('À compléter : 4 points'))
     expect(screen.queryByRole('button', { name: 'Réessayer' })).toBeNull()
   })
+
+  /* Lot 22 (compte-pose-vivante) — UN compte partout : quand le rail et « Prêt à envoyer ? » disent « à relire » (pose
+     changée à l'écran) ou « lecture en cours… » (relecture après l'enregistrement), le résumé de l'affectation ne garde
+     pas le nombre du dossier lu sur l'ANCIENNE pose. */
+  it('lot 22 — compte du rail périmé (« à relire », puis « lecture en cours… ») : aucun nombre ici non plus', async () => {
+    const { signalerPoseDifferente, attendreRelecture } = await import('../commun/lecturePretAEnvoyer')
+    calepinageApi.calepinages.evaluerElectrique.mockImplementation((_id, corps) => Promise.resolve({
+      data: corps?.entree_electrique ? CHAUD : { ...CHAUD, points: 4, publication: { etat: 'a_completer', points: 4 } },
+    }))
+    rendre()
+    await screen.findByTestId('cal234-ecran')
+    proposer()
+    const etat = await screen.findByTestId('cal234-verdict-etat')
+    await waitFor(() => expect(etat).toHaveTextContent('À compléter : 4 points'))
+    // La pose à l'écran n'est plus celle du compte lu.
+    act(() => signalerPoseDifferente(1, true))
+    expect(screen.getByTestId('cal234-verdict-etat')).toHaveTextContent('Compte des points à régler à relire')
+    expect(screen.getByTestId('cal234-verdict-etat')).not.toHaveTextContent(/\d/)
+    expect(screen.queryByTestId('cal234-compte-reessayer')).toBeNull()
+    // Enregistrée : la relecture est en cours.
+    let servir
+    const relue = new Promise((resolve) => { servir = resolve })
+    act(() => {
+      signalerPoseDifferente(1, false)
+      attendreRelecture(1, 1, [relue])
+    })
+    expect(screen.getByTestId('cal234-verdict-etat')).toHaveTextContent('Lecture du compte des points à régler en cours…')
+    expect(screen.getByTestId('cal234-verdict-etat')).not.toHaveTextContent(/\d/)
+    // Relue : le compte servi revient.
+    await act(async () => { servir(); await relue })
+    await waitFor(() => expect(screen.getByTestId('cal234-verdict-etat')).toHaveTextContent('À compléter : 4 points'))
+  })
 })
 
 describe('AffectationChaines (CAL234) — le geste', () => {
