@@ -250,6 +250,42 @@ class GrandeursDuDocumentTest(SimpleTestCase):
         self.assertEqual(ligne['quantite'], 1)
         self.assertIn('mixte', ligne['manquant'])
 
+    def _deux_pans_orientes(self, pose_a, pose_b):
+        """Pan A : 2 rangées de 3 modules ; pan B : 1 rangée de 3 modules."""
+        a = [(1.0 + PAS * k, y) for y in (1.0, 3.0) for k in range(3)]
+        b = [(1.0 + PAS * k, 1.0) for k in range(3)]
+        document = layout_deux_pans(a, b, existant=None, annee=None)
+        for zone, pose in zip(document['zones'], (pose_a, pose_b)):
+            if pose is None:
+                zone['geometry'].pop('panelOrientation', None)
+            else:
+                zone['geometry']['panelOrientation'] = pose
+        return document
+
+    def test_deux_pans_d_orientations_differentes_s_additionnent(self):
+        # ACAL569 — pan A paysage (6 modules, 2 rangées) + pan B portrait
+        # (3 modules, 1 rangée) : les quatre bases sont la SOMME des pans.
+        lues = fixation._grandeurs_du_document(
+            self._deux_pans_orientes('landscape', 'portrait'))
+        valeurs = lues['valeurs']
+        self.assertEqual((valeurs['modules_paysage'],
+                          valeurs['modules_portrait']), (6, 3))
+        self.assertEqual((valeurs['rangees_paysage'],
+                          valeurs['rangees_portrait']), (2, 1))
+        self.assertEqual(lues['manquants'], {})
+
+    def test_un_pan_sans_orientation_rend_les_quatre_bases_none(self):
+        # ACAL569 — un seul pan sans pose enregistrée : aucune des quatre
+        # grandeurs n'est un repli ; le motif nomme CE pan.
+        lues = fixation._grandeurs_du_document(
+            self._deux_pans_orientes('landscape', None))
+        for base in ('modules_portrait', 'modules_paysage',
+                     'rangees_portrait', 'rangees_paysage'):
+            with self.subTest(base=base):
+                self.assertIsNone(lues['valeurs'][base])
+                self.assertIn('Pan B', lues['manquants'][base])
+                self.assertNotIn('Pan A', lues['manquants'][base])
+
     def test_orientation_non_enregistree_nomme_le_pan(self):
         lues = fixation._grandeurs_du_document(layout(deux_rangees_de_cinq()))
         for base in ('modules_portrait', 'modules_paysage',
