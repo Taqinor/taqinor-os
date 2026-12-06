@@ -1752,7 +1752,8 @@ def _document_de_l_option(devis, variante, imposee, standard):
 
 
 #: Fondateur 02/12/2026 — le titre du bloc réseau du schéma électrique d'un
-#: devis ouvert (:func:`_options_de_dessin`) ; un devis envoyé avant garde
+#: devis ouvert (:func:`_options_de_dessin`) ; seul un devis envoyé avant la
+#: coupure et signé électroniquement avant son retrait (D-ACAL-194) garde
 #: « Compteur ONEE » (``core/electrique/schema.py::blocs_du_schema``).
 TITRE_COMPTEUR_RESEAU = "Compteur SRM"
 
@@ -1760,9 +1761,10 @@ TITRE_COMPTEUR_RESEAU = "Compteur SRM"
 def _options_de_dessin(devis):
     """Fondateur 02/12/2026 — les options de DESSIN du schéma électrique d'un
     devis : l'ATS (options avec batterie) et « Compteur SRM » pour un devis
-    OUVERT (``regles_calcul.schema_ats_srm_ouvert`` : brouillon jamais envoyé,
-    envoyé depuis la coupure) ; ``{}`` sinon — le document d'un devis envoyé
-    avant, octet pour octet. Page client, annexe PDF et fiche ERP passent
+    OUVERT (``regles_calcul.schema_ats_srm_ouvert`` : tout devis, envoyé
+    compris — D-ACAL-194) ; ``{}`` sinon — le document d'un devis envoyé avant
+    la coupure ET signé électroniquement avant son retrait, octet pour octet.
+    Page client, annexe PDF et fiche ERP passent
     toutes par :func:`_document_de_l_option`, donc par ici."""
     from apps.ventes.domain.regles_calcul import schema_ats_srm_ouvert
     if not schema_ats_srm_ouvert(devis):
@@ -1890,9 +1892,10 @@ def schema_electrique_du_devis(devis, *, standard=False, avec_calepinage=True):
 def _rendre_schema_de_l_annexe(devis, document, langue, largeur_px, hauteur_max_px):
     """Fondateur 02/12/2026 — le dessin de l'annexe PV46 : le schéma EN BLOCS
     du calepinage (``core/electrique/schema_blocs_svg``) pour un devis OUVERT
-    (``regles_calcul.schema_ats_srm_ouvert`` : brouillon jamais envoyé, envoyé
-    depuis la coupure) ; l'ancien dessin, octet pour octet, pour un devis
-    envoyé avant (``hauteur_max_px`` ne le touche pas)."""
+    (``regles_calcul.schema_ats_srm_ouvert`` : tout devis, envoyé compris —
+    D-ACAL-194) ; l'ancien dessin, octet pour octet, pour un devis envoyé avant
+    la coupure ET signé électroniquement avant son retrait (``hauteur_max_px``
+    ne le touche pas)."""
     from apps.ventes.domain.regles_calcul import schema_ats_srm_ouvert
     if schema_ats_srm_ouvert(devis):
         from core.electrique.schema_blocs_svg import rendre_schema_blocs_svg
