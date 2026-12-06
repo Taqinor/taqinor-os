@@ -40,6 +40,7 @@ vi.mock('../../../hooks/useHasPermission', () => ({
 import calepinageApi from '../../../api/calepinageApi'
 import PanneauProduction, { BoutonCalculer, MOTIF_POSE_NON_ENREGISTREE } from './PanneauProduction'
 import PiedResultats from './PiedResultats'
+import { MoisParMois } from './GraphiqueMensuel'
 import { NoteValeursPubliees } from './LigneValeursPubliees'
 import ReglagesSimulation from '../reglages/ReglagesSimulation'
 import sourceBibliotheque from '../Bibliotheque.jsx?raw'
@@ -1798,5 +1799,30 @@ describe('BoutonCalculer — pose non enregistrée', () => {
     fireEvent.click(screen.getByTestId('calx48-lancer-bouton'))
     await waitFor(() => expect(calepinageApi.calepinages.simuler).toHaveBeenCalledWith(1))
     expect(enregistrerAvant).not.toHaveBeenCalled()
+  })
+})
+
+/* ACAL1631 — « dans un graphe qui remplit sa carte ». jsdom ne mesure aucune hauteur : on teste la RÈGLE qui la fixe,
+   le CSS réel du module posé dans le DOM de test (carte en colonne, graphe qui grandit et plancher de 260 px, jamais
+   les 200 px fixes d'avant). */
+describe('ACAL1631 — le graphe « Mois par mois » remplit sa carte', () => {
+  it('la carte est une colonne flex, le graphe y grandit (flex-grow 1) avec un plancher de 260 px', () => {
+    const resultat = reponseContrat('calepinage', 'calepinage_resultat', 'exemple').data
+    render(<MoisParMois data={resultat} />)
+    const style = document.createElement('style')
+    style.textContent = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/54-etape-resultats.css`, 'utf8')
+    document.head.appendChild(style)
+    try {
+      const carteNoeud = screen.getByTestId('cal-resultats-mois')
+      const grapheNoeud = carteNoeud.querySelector('.cal-res-graphe')
+      const carte = getComputedStyle(carteNoeud)
+      const graphe = getComputedStyle(grapheNoeud)
+      expect([carte.display, carte.flexDirection]).toEqual(['flex', 'column'])
+      expect(graphe.flexGrow).toBe('1')
+      expect(graphe.minHeight).toBe('260px')
+      expect(grapheNoeud.getAttribute('style')).toBeNull()
+    } finally {
+      style.remove()
+    }
   })
 })
