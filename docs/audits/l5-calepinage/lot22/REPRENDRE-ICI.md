@@ -238,3 +238,33 @@ du lot 22 : ouvrir une PR de documents depuis cette branche (fusionner `origin/m
 - **Rejeux** : R86 (Électrique, simule) en cours ; ensuite, un seul à la fois pour ceux qui simulent : R87, R88, R90, R78, R79, R80.
   R92 (sans simulation) peut tourner en parallèle d'un rejeu qui simule.
 - **`lot22/garde-novalidate`** (`6930ee449`) : à plier sur `dev-lot23` (pas encore fait).
+
+## 13. Lot 22 FUSIONNÉ et DÉPLOYÉ (06/12, 14:21 puis 14:30 UTC) — état d'après
+
+- **Lot 22** : PR 1635 fusionnée (`5fd1d2c6e`), déployée par `scripts/deploy-prod.ps1` (14:24 → 14:30 UTC, « OK », aucune migration).
+  Tour en lecture seule : racine 200, API 401, 12 conteneurs, Django recréé, serveur sur `5fd1d2c6ed`, minuterie toujours désactivée.
+  Le même déploiement a mis en ligne les lots « visites » t12 et t13 (PR 1633, 1634) fusionnés par l'autre session.
+  Coût de la session à la fusion (`cout_session.py`) : 792 $ au tarif API (orchestrateur 129 $, 250 agents 664 $ ; 0 % au-dessus de 200k).
+- **PR 1636** (documents seuls, branche `lot22/suite-preuves`) : les 874 coches, traces R84/R85/R89/R91, critiques du lot 23, missions R92/R93,
+  cette note. Fusion automatique demandée, Auto-fix allumé. NE PLUS POUSSER sur `lot22/suite-preuves` : la suite des documents va sur
+  **`lot23/suite-preuves`** (même principe : `git push origin HEAD:refs/heads/lot23/suite-preuves`), à ouvrir en PR de documents avec les prochaines coches.
+- **PR 1637 = lot 23** (branche `dev-lot23`, tête `a799005bb`, `main` déjà ramené dedans) : pliées et critiquées = `serveur`, `atelier-react`,
+  `garde-novalidate`, `chiffrage-devis`, `vue-client-chiffres` (reprise `fa9ceb002` : « Estimation de la pose », D-ACAL-88). Fusion automatique
+  demandée, Auto-fix allumé. LOT GELÉ : rien n'y entre sauf la correction d'un contrôle rouge. À sa fusion : coût, déploiement, tour en lecture
+  seule, et dire à Reda le changement visible par le client (la vue client du calepinage montre la production de l'atelier ; plus de part
+  de consommation fixe). La CI de cette PR tranche ACAL1010 (`test_chiffrage_egal_devis`, jamais joué sur l'hôte).
+- **Lot 24 (à ouvrir sur `dev-lot24`, parti de `origin/dev-lot23`)** : lanes rendues ou en cours, PAS dans la PR 1637 :
+  - `lot23/etats-simulation` (`736f7c407`, `008abf4ae`, `2ea160838`, `b5787f2c7`) : critique en cours → `critique-lot23-etats-simulation.md`.
+  - `lot23/fiche-devis` (`7df26cced` route `/ventes/devis/:id` = D-ACAL-247 ; `ebb808bc1` ACAL1836 cotes de tous les pans) : critique en cours.
+  - `lot23/outil-toit` + `lot23/outil-toit-reprise` (3 reprises : ACAL1422, ACAL1407, ACAL551) : lane en cours.
+  - `lot23/outil-toit-2` (ACAL1330, cause écrite quand 0 module tient, ACAL1552, ACAL1515/1408, ACAL1904) : lane en cours.
+  - `lot23/economie-arrondi` (économie TRONQUÉE à la synchronisation du devis, `etude_schema.py:546` : 1 MAD de moins au PDF qu'à l'écran) : en cours.
+  - `lot23/simulation-en-cours` (le serveur ne sert pas `en_cours` sur le chemin du moteur, `simulation_auto.py:199-206`) : en cours.
+  - À ouvrir : `apps/web/.../tailleAuto.ts:23-36` (un document enregistré sans panneau est pris pour « jamais conçu » et re-pavé au chargement :
+    cause de fond d'ACAL1330, à croiser avec le rendu d'`outil-toit-2`).
+- **Rejeux en cours sur la pile** : R86 (simule), R92a (ACAL554, 1527, 574, 710, 1829) et R92b (ACAL1625, 404, 701, 1280, 1425, 1549), sans
+  enregistrement. Ensuite : vérificateur opus par trace, puis coche. R93 (4 tâches, simule) après R86.
+- **Baux du plan** : `app:calepinage` et `file:docs/plans/PLAN_AUDIT_CALEPINAGE.md`, propriétaire `Reda_Laptop/dev-lot22`, renouvelés à 14:08 UTC
+  (valables 6 h). Ils se renouvellent UNIQUEMENT depuis `C:/dev/taqinor-os/.claude/worktrees/lot20-integration` (le bail porte ce chemin) :
+  `python scripts/plan_claims.py renew app:calepinage file:docs/plans/PLAN_AUDIT_CALEPINAGE.md --owner Reda_Laptop/dev-lot22`.
+  L'autre poste prend ses propres baux une fois ceux-ci relâchés ou périmés.
