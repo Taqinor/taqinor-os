@@ -107,7 +107,7 @@ const JETONS_V2 = {
   '--cal-rayon-piece': ['16px', null],
   '--cal-rayon-panneau': ['20px', null],
   '--cal-rayon-carte': ['22px', null],
-  '--cal-police-chiffres': ['var(--font-display)', null],
+  '--cal-police-chiffres': ['var(--cal-police-titre)', null], // ACAL1941 — chiffres en Archivo d'abord (LANGAGE.md, « Les chiffres sont dessinés »)
   '--cal-chiffres': ['tabular-nums', null],
 }
 // Une couleur se compare par sa VALEUR : la feuille des jetons l'écrit en rgb() (voir sa tête), le tableau de
@@ -168,6 +168,13 @@ test('ACAL1941 : le jeton de police des titres commence par Archivo ; coque, té
       assert.deepEqual(familles, ['var(--cal-police-titre)'], `${f} › ${s}`)
     }
   }
+})
+
+/* ACAL1941 — les CHIFFRES (pilule, grands nombres, vue client) lisent la même pile qu'un titre : Archivo en tête, jamais
+   la pile globale --font-display (Noto Sans Arabic d'abord). Mutant : remettre `var(--font-display)` ⇒ échec. */
+test('ACAL1941 : le jeton de police des chiffres lit la pile Archivo-en-tête, pas la pile globale', () => {
+  const chiffres = blocDe(RACINES)?.['--cal-police-chiffres'] ?? ''
+  assert.equal(chiffres.replace(/\s+/g, ''), 'var(--cal-police-titre)', `--cal-police-chiffres : ${chiffres}`)
 })
 
 test('ACAL1800 : la feuille des jetons ne touche aucun jeton global de l’ERP (racines du module seules)', () => {
