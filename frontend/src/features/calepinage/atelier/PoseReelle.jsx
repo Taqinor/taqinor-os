@@ -25,6 +25,9 @@ import { useConfirmDialog } from '../../../ui/confirm'
    générique.
    ========================================================================== */
 
+/** Ce que le bandeau dit des clés de refus que l'écran rend sous leur champ (le motif est sous le champ). */
+const NOMS_CHAMPS = { pan: 'pan', modules_poses: 'modules posés', releve_le: 'date du relevé', creer_version: 'version' }
+
 /** L'écart publié, signé — `''` quand le serveur n'en publie aucun. */
 function ecartLisible(ecart) {
   if (ecart === null || ecart === undefined) return ''
@@ -107,9 +110,17 @@ export default function PoseReelle({ calepinageId: idPropose } = {}) {
     },
   }))
 
+  // Le refus SANS l'enveloppe technique `error` : un texte par clé, jamais un objet ; `repli` si rien n'est dit.
   const corpsRefus = (err, repli) => {
     const corps = err?.response?.data
-    return corps && typeof corps === 'object' && !Array.isArray(corps) ? corps : { detail: repli }
+    const champs = {}
+    if (corps && typeof corps === 'object' && !Array.isArray(corps)) {
+      for (const [cle, v] of Object.entries(corps)) {
+        const t = Array.isArray(v) ? v.filter((x) => typeof x === 'string').join(' ') : v
+        if (cle !== 'error' && typeof t === 'string' && t.trim()) champs[cle] = t
+      }
+    }
+    return Object.keys(champs).length ? champs : { detail: repli }
   }
 
   const enregistrer = (ligne) => {
@@ -182,6 +193,9 @@ export default function PoseReelle({ calepinageId: idPropose } = {}) {
 
   const lignes = Array.isArray(etat?.lignes) ? etat.lignes : []
   const champsRefus = refus ? Object.keys(refus.champs) : []
+  // Les champs que le bandeau NOMME en français ; toute autre clé du serveur est dite en clair (texte seul).
+  const nomsRefus = champsRefus.filter((cle) => Object.hasOwn(NOMS_CHAMPS, cle)).map((cle) => NOMS_CHAMPS[cle])
+  const autresRefus = champsRefus.filter((cle) => !Object.hasOwn(NOMS_CHAMPS, cle) && cle !== 'detail').map((cle) => refus.champs[cle])
   const erreurDe = (pan, champ) => (refus && refus.pan === pan ? refus.champs[champ] : undefined)
 
   return (
@@ -195,10 +209,13 @@ export default function PoseReelle({ calepinageId: idPropose } = {}) {
           className="mt-3 rounded border border-red-400/40 bg-red-500/10 px-3 py-2 text-sm text-red-200"
         >
           {refus.pan
-            ? `Saisie refusée — pan ${refus.libelle || refus.pan} : ${champsRefus.join(', ')}`
-            : `Version refusée — ${champsRefus.join(', ')}`}
+            ? `Saisie refusée — pan ${refus.libelle || refus.pan}${nomsRefus.length ? ` : ${nomsRefus.join(', ')}` : ''}`
+            : 'Version refusée'}
         </p>
       )}
+      {autresRefus.map((motif) => (
+        <p key={motif} role="alert" data-testid="cal-pose-erreur-autre" className="mt-2 text-xs text-red-300">{motif}</p>
+      ))}
 
       {erreurLecture && (
         <p role="alert" data-testid="cal-pose-erreur-lecture" className="mt-3 text-sm text-red-300">

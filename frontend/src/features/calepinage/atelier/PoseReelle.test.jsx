@@ -136,7 +136,8 @@ describe('PoseReelle (CALX367) — saisir un pan', () => {
     expect(screen.queryByTestId('cal-pose-erreur-modules-z2')).toBeNull()
     const bandeau = screen.getByTestId('cal-pose-bandeau')
     expect(bandeau).toHaveTextContent('PAN-A')
-    expect(bandeau).toHaveTextContent('modules_poses')
+    expect(bandeau).toHaveTextContent('modules posés')
+    expect(bandeau.textContent).not.toMatch(/modules_poses/)
     expect(bandeau.textContent).not.toMatch(/non enregistré/i)
   })
 
@@ -217,6 +218,36 @@ describe('PoseReelle (CALX367) — créer une version depuis les écarts', () =>
     fireEvent.click(await screen.findByTestId('cal-pose-creer-version'))
 
     expect(await screen.findByTestId('cal-pose-erreur-creer_version')).toHaveTextContent(message)
-    expect(screen.getByTestId('cal-pose-bandeau')).toHaveTextContent('creer_version')
+    expect(screen.getByTestId('cal-pose-bandeau')).toHaveTextContent('Version refusée')
+    expect(screen.getByTestId('cal-pose-bandeau').textContent).not.toMatch(/creer_version/)
+  })
+
+  it('lot 22 — un refus rangé sous une AUTRE clé s’affiche en clair (texte seul, jamais la clé ni l’enveloppe `error`)', async () => {
+    servir('exemple')
+    const enveloppe = { code: 'validation_error', message: 'Requête invalide.', fields: {}, request_id: 'r-9' }
+    calepinageApi.calepinages.enregistrerPoseReelle.mockRejectedValue({ response: { status: 400, data: {
+      ecarts_position: ['Un écart de position est illisible.'], error: enveloppe,
+    } } })
+    rendre()
+    const grille = await screen.findByTestId('cal-pose-grille')
+    fireEvent.click(within(grille).getByTestId('cal-pose-enregistrer-z1'))
+
+    expect(await screen.findByTestId('cal-pose-erreur-autre')).toHaveTextContent('Un écart de position est illisible.')
+    const bandeau = screen.getByTestId('cal-pose-bandeau')
+    expect(bandeau).toHaveTextContent('Saisie refusée — pan PAN-A')
+    expect(bandeau.textContent).not.toMatch(/ecarts_position|error/)
+    expect(screen.getByTestId('cal-pose-reelle').textContent).not.toMatch(/\[object Object\]|request_id|ecarts_position/)
+  })
+
+  it('lot 22 — un refus qui ne porte que l’enveloppe `error` : la phrase de repli, jamais l’objet', async () => {
+    servir('exemple_vide')
+    calepinageApi.calepinages.creerVersionPoseReelle.mockRejectedValue({ response: { status: 400, data: {
+      error: { code: 'validation_error', message: 'Requête invalide.', fields: {}, request_id: 'r-10' },
+    } } })
+    rendre()
+    fireEvent.click(await screen.findByTestId('cal-pose-creer-version'))
+
+    expect(await screen.findByTestId('cal-pose-erreur-detail')).toHaveTextContent('La version a été refusée par le serveur.')
+    expect(screen.getByTestId('cal-pose-bandeau')).toHaveTextContent('Version refusée')
   })
 })
