@@ -162,8 +162,8 @@ export default function PhotoSiteCalage({ calepinageId: idPropose, documentVivan
     rejouerFile(calepinageId).then(({ envoyees, refusees, restantes }) => {
       setEnAttente(restantes)
       if (refusees.length) {
-        const [champ, texte] = Object.entries(refusees[0].champs)[0] ?? []
-        setMessageFile(`Photo refusée par le serveur${champ ? ` (${champ} : ${texte})` : refusees[0].message ? ` : ${refusees[0].message}` : ''}.`)
+        const motif = Object.values(refusees[0].champs)[0] || refusees[0].message
+        setMessageFile(`Photo refusée par le serveur${motif ? ` : ${motif}` : ''}.`)
       } else if (envoyees) setMessageFile('Photo envoyée.')
       if (envoyees) recharger()
     }).catch(() => {})

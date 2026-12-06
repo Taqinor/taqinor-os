@@ -180,7 +180,8 @@ describe('PlanImporteCalage (CALX39) — les refus nomment leur champ', () => {
     const sousLeChamp = await screen.findByTestId('cal-calage-erreur-calque')
     expect(sousLeChamp).toHaveTextContent(refus.calque)
     expect(screen.getByTestId('cal-calage-bandeau-import'))
-      .toHaveTextContent('calque')
+      .toHaveTextContent('le calque d’enveloppe')
+    expect(screen.getByTestId('cal-calage-bandeau-import').textContent).not.toMatch(/Le champ|«\s*calque\s*»/)
     expect(screen.getByTestId('cal-calage-calque'))
       .toHaveAttribute('aria-invalid', 'true')
   })
@@ -197,9 +198,26 @@ describe('PlanImporteCalage (CALX39) — les refus nomment leur champ', () => {
     const sousLeChamp = await screen.findByTestId('cal-calage-erreur-fichier')
     expect(sousLeChamp).toHaveTextContent(refus.fichier)
     expect(screen.getByTestId('cal-calage-bandeau-import'))
-      .toHaveTextContent('fichier')
+      .toHaveTextContent('le fichier du plan')
+    expect(screen.getByTestId('cal-calage-bandeau-import').textContent).not.toMatch(/Le champ|«\s*fichier\s*»/)
     expect(screen.getByTestId('cal-calage-fichier'))
       .toHaveAttribute('aria-invalid', 'true')
+  })
+
+  it('lot 22 — un refus sous une clé technique du serveur : le motif seul, ni la clé ni l’enveloppe `error`', async () => {
+    const utilisateur = userEvent.setup()
+    calepinageApi.calepinages.importerPlan
+      .mockRejectedValue({ response: { data: {
+        rotation_deg: ['La rotation doit être comprise entre -360 et 360.'],
+        error: { code: 'validation_error', message: 'Requête invalide.', fields: {}, request_id: 'r-5' },
+      } } })
+    rendre()
+    await screen.findByTestId('cal-calage-sans-plan')
+    await deposer(utilisateur)
+
+    const bandeau = await screen.findByTestId('cal-calage-bandeau-import')
+    expect(bandeau).toHaveTextContent('La rotation doit être comprise entre -360 et 360.')
+    expect(bandeau.textContent).not.toMatch(/rotation_deg|error|Le champ/)
   })
 
   it('cliquer « Analyser » sans fichier nomme le champ, sans appeler le serveur', async () => {

@@ -189,7 +189,9 @@ describe('ACAL892 — photo déposée hors ligne : gardée sur l’appareil, env
     await screen.findByTestId('acal892-file-attente')
     ajouterPhoto.mockRejectedValue({ response: { status: 400, data: { genre: 'Genre inconnu.' } } })
     retourReseau()
-    await waitFor(() => expect(screen.getByTestId('acal892-file-attente')).toHaveTextContent('Photo refusée par le serveur (genre : Genre inconnu.)'))
+    // lot 22 — le motif en clair, jamais la clé du champ « (genre : … ) ».
+    await waitFor(() => expect(screen.getByTestId('acal892-file-attente')).toHaveTextContent('Photo refusée par le serveur : Genre inconnu.'))
+    expect(screen.getByTestId('acal892-file-attente').textContent).not.toMatch(/genre :/)
     expect(screen.getByTestId('acal892-file-attente')).not.toHaveTextContent('en attente')
     expect(await rejouerFile(9)).toMatchObject({ restantes: 0 })
   })
