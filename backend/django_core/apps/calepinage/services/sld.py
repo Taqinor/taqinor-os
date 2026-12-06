@@ -518,7 +518,8 @@ def _dessin_du_calepinage(calepinage):
         calepinage)
     if (list(getattr(conception, 'manquantes', ()) or ())
             or list(bloquants_du_cablage(conception, donnees) or ())
-            or getattr(conception, 'micro_seul', False)):
+            or getattr(conception, 'micro_seul', False)
+            or motif_sans_dessin(conception)):
         return {'svg': None, 'blocs': (), 'liaisons': ()}
     norme = _norme_du_calepinage(calepinage)
     # ACAL55 — le dessin lit un ``ResultatElectrique`` COMPLET (protections
@@ -581,6 +582,42 @@ MOTIF_SCHEMA_MICRO_SEUL = (
     "aucun onduleur de chaîne : régime micro-onduleurs — le schéma "
     "unifilaire de branches AC n'est pas encore dessiné ; les départs QAC.N "
     "et les câbles W2.N sont publiés dans le résultat électrique")
+
+#: R64 D3 — pourquoi aucune planche n'est dessinée quand RIEN n'est posé. Le
+#: noyau des chaînes rend alors une conception SANS résultat et SANS
+#: « manquantes » (``chaines.concevoir_par_pan`` : « aucun module posé ») dès
+#: que module et onduleur sont connus — par exemple ceux de la conception du
+#: lead, servis quand son calcul se termine. Pas de « : » dans la phrase : le
+#: refus du DXF / PDF y lirait un nom de champ.
+MOTIF_SCHEMA_SANS_PANNEAU = (
+    "aucun panneau n'est posé sur ce calepinage, le schéma unifilaire n'a donc "
+    "rien à dessiner — posez les panneaux à l'étape Panneaux, puis enregistrez "
+    "le calepinage.")
+
+#: R64 D3 — le filet : des panneaux posés, mais aucune chaîne calculée.
+MOTIF_SCHEMA_SANS_CHAINE = (
+    "les chaînes de ce calepinage ne sont pas calculées, le schéma unifilaire "
+    "n'a donc rien à dessiner — ouvrez l'étape Électrique pour voir ce qui "
+    "manque.")
+
+
+def motif_sans_dessin(conception):
+    """R64 D3 — la raison NOMMÉE pour laquelle une conception ne se dessine
+    pas alors qu'elle n'a ni fiche muette, ni bloquant, ni micro-onduleurs
+    seuls ; ``None`` quand elle se dessine.
+
+    Sans ``resultat`` (ou sans ``entree``), ``resultat_electrique_complet``
+    rend ``None`` et le noyau (``core.electrique.schema.blocs_du_schema``)
+    tombait sur ``None.chaines`` : un 500 sur la lecture du schéma, sur son
+    DXF, sur son PDF et sur l'annexe technique. Chaque lecteur du dessin
+    passe donc par ce portail, avant tout calcul.
+    """
+    if (getattr(conception, 'resultat', None) is not None
+            and getattr(conception, 'entree', None) is not None):
+        return None
+    if not getattr(conception, 'pans', ()):
+        return MOTIF_SCHEMA_SANS_PANNEAU
+    return MOTIF_SCHEMA_SANS_CHAINE
 
 
 def _norme_du_calepinage(calepinage):
@@ -960,7 +997,8 @@ def document_electrique_du_calepinage(calepinage, *, lecture=None):
     conception, materiel, donnees, document = (
         lecture or conception_du_calepinage(calepinage))
     if (getattr(conception, 'manquantes', ()) or bloquants_du_cablage(conception, donnees)
-            or getattr(conception, 'micro_seul', False)):
+            or getattr(conception, 'micro_seul', False)
+            or motif_sans_dessin(conception)):
         return None
     norme = _norme_du_calepinage(calepinage)
     resultat, gabarit = resultat_et_gabarit_decides(
@@ -1007,6 +1045,12 @@ def schema_du_calepinage(calepinage):
         # dessinée et la réponse le DIT (les branches QAC.N / W2.N sont
         # publiées par le résultat électrique).
         reponse['bloquants'] = [MOTIF_SCHEMA_MICRO_SEUL]
+        return reponse
+    motif = motif_sans_dessin(conception)
+    if motif:
+        # R64 D3 — rien à dessiner (aucun panneau posé) : la réponse le DIT,
+        # au lieu de présenter ``None`` au noyau (500).
+        reponse['bloquants'] = [motif]
         return reponse
     edition = edition_sld(calepinage)
     norme = _norme_du_calepinage(calepinage)

@@ -124,7 +124,7 @@ export function geodesicPerimeterM(ring: LngLat[]): number {
 export function roofAreaLabel(ring: LngLat[]): string | null {
   const area = geodesicAreaM2(ring);
   if (!(area > 0)) return null;
-  if (area > SURFACE_TOIT_MAX_M2) return MESSAGE_TOIT_DEMESURE;
+  if (surfaceToitRefusee(area)) return MESSAGE_TOIT_DEMESURE;
   return `~${new Intl.NumberFormat('fr-FR').format(Math.round(area))} m²`;
 }
 
@@ -137,9 +137,30 @@ export function roofAreaLabel(ring: LngLat[]): string | null {
  */
 export const SURFACE_TOIT_MAX_M2 = 100_000;
 
+/**
+ * Reprise R68 (D-ACAL-232) — LA décision, seule : une aire de toit au-delà de `SURFACE_TOIT_MAX_M2`
+ * est REFUSÉE (jamais affichée). L'étiquette « Surface : », le tableau par pan et le tableau du site
+ * passent tous par elle ; le seuil ne se relit nulle part ailleurs.
+ */
+export function surfaceToitRefusee(areaM2: number): boolean {
+  return areaM2 > SURFACE_TOIT_MAX_M2;
+}
+
+/** Le seuil dit en hectares dans les messages (tiré de `SURFACE_TOIT_MAX_M2`, jamais retapé). */
+const SEUIL_HA = SURFACE_TOIT_MAX_M2 / 10_000;
+
+/** Le refus dans un tableau (cellule ou motif de ligne) : ce qui ne va pas, quoi corriger. */
+export const MOTIF_SURFACE_REFUSEE = `surface refusée : le tracé dépasse ${SEUIL_HA} hectares, ses points ne sont pas des positions `
+  + 'sur la carte — redessinez le contour du toit';
+/** La cellule « m² » du tableau par pan (colonne étroite) ; le motif complet en infobulle. */
+export const CELLULE_SURFACE_REFUSEE = `refusée (> ${SEUIL_HA} ha)`;
+/** Ce que dit le total d'un groupe qui laisse de côté des surfaces refusées. */
+export const motifSurfacesRefusees = (n: number): string =>
+  `${n} surface${n > 1 ? 's refusées' : ' refusée'} (tracé de plus de ${SEUIL_HA} hectares)`;
+
 /** Le refus affiché à la place de la surface (après « Surface : ») : ce qui ne va pas, quoi corriger. */
 export const MESSAGE_TOIT_DEMESURE =
-  'refusée — le tracé dépasse 10 hectares : ses points ne sont pas des positions sur la carte. '
+  `refusée — le tracé dépasse ${SEUIL_HA} hectares : ses points ne sont pas des positions sur la carte. `
   + 'Redessinez le contour du toit (« Effacer », puis tracez-le sur la carte).';
 
 /**

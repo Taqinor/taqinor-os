@@ -112,6 +112,31 @@ describe('ACAL981 — libellé du bâtiment et motif du contour', () => {
     expect(html).toContain('Total Bâtiment 1');
   });
 
+  // Reprise R68 (4ea55a5bd, D-ACAL-232) — un pan dont les sommets sont des mètres lus comme des degrés
+  // (≈ 7,4 × 10¹¹ m²) : le tableau Site refuse sa surface en clair, son occupation n'est pas calculée,
+  // et le total n'additionne pas l'aire absurde ; un vrai grand toit (≈ 4 800 m²) s'affiche comme avant.
+  it('tableau Site : surface absurde refusée en clair, total sans elle ; un grand toit réel garde ses m²', () => {
+    const absurde = zone('fou', { vertices: [[0, 0], [10, 0], [10, 6], [0, 6]] });
+    const grand = zone('grand', { vertices: rectRing(80, 60) });
+    const pans = computePanStats([absurde, grand], () => RESULT_OK);
+    expect(pans.pans[0].occupancyRate).toBeNull();
+    const site = computeSiteStats(pans, []);
+    expect(site.lignes[0].areaM2).toBeNull();
+    expect(site.lignes[0].motif).toContain('surface refusée');
+    expect(site.site.areaM2).toBeCloseTo(pans.pans[1].areaM2, 6);
+    expect(site.site.motif).toContain('1 surface refusée');
+    const g = globalThis as unknown as { document?: Document };
+    const avant = g.document;
+    g.document = new JSDOM('<!doctype html><body></body>').window.document;
+    try {
+      document.body.innerHTML = htmlTableSite(site);
+      const ligneFou = document.querySelector('[data-site-ligne="fou"]')?.textContent ?? '';
+      expect(ligneFou).toContain('surface refusée : le tracé dépasse 10 hectares');
+      expect(ligneFou).not.toMatch(/\d\s\d{3}\s\d{3}/);
+      expect(document.querySelector('[data-site-ligne="grand"]')?.textContent).toMatch(/4\s800 m²/);
+    } finally { g.document = avant; }
+  });
+
   it('deux groupes dont un sans identifiant : rang par ordre, l’identifiant saisi reste tel quel', () => {
     const html = htmlTableSite(computeSiteStats(computePanStats([zone('a', { buildingId: 'bat-A' }), zone('b')], () => RESULT_OK), []));
     expect(html).toContain('bat-A');

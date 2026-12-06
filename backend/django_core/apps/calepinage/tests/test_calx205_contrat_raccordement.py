@@ -399,3 +399,32 @@ class LimitationInjectionTest(SimpleTestCase):
             _saisie_publiee({'dispositif_limitation_injection': '  clé  '})[
                 'dispositif_limitation_injection'], 'clé')
         self.assertIsNone(_saisie_publiee({})['dispositif_limitation_injection'])
+
+    def test_refus_d_un_texte_nomme_le_champ_de_l_ecran(self):
+        """R64 — sous le champ du dispositif, le refus disait « La provenance
+        contient un caractère interdit » : le champ n'est pas une provenance
+        et s'appelle « Dispositif qui limite l'injection » à l'écran."""
+        from apps.calepinage.services.raccordement import (
+            RaccordementInvalide, _saisie_publiee,
+        )
+
+        cas = (('dispositif_limitation_injection', 'Pince\x00',
+                'Le dispositif qui limite l’injection contient un caractère '
+                'invisible'),
+               ('dispositif_limitation_injection', 12,
+                'Le dispositif qui limite l’injection doit être un texte : '
+                "nommez l'appareil"),
+               ('source_limite', 'Arrêté\x00',
+                'La source de la limite contient un caractère invisible'),
+               ('plafond_injection_justification', ['x'],
+                'La justification du plafond doit être un texte : indiquez '
+                'le document'))
+        for champ, valeur, debut in cas:
+            with self.subTest(champ=champ, valeur=valeur):
+                with self.assertRaises(RaccordementInvalide) as refus:
+                    _saisie_publiee({champ: valeur})
+                self.assertEqual(refus.exception.champ, 'raccordement.' + champ)
+                self.assertTrue(str(refus.exception).startswith(debut),
+                                str(refus.exception))
+                self.assertNotIn('provenance', str(refus.exception).lower())
+                self.assertNotIn(champ, str(refus.exception))

@@ -95,6 +95,36 @@ describe('SchemaUnifilairePanel (CAL195)', () => {
     expect(screen.getByTestId('cal195-panneau').className).toContain('min-w-0')
   })
 
+  // R64 — dans l'onglet expert, la planche tient dans la largeur du panneau : une vignette illisible. Un clic
+  // l'ouvre en GRAND, dans la planche de l'atelier (`PlancheSchema` : le même SVG, zoom et déplacement).
+  it('R64 — un clic sur la vignette ouvre la planche en grand, avec son zoom, et Échap la referme', async () => {
+    const user = userEvent.setup()
+    servir({
+      calepinage: 12, svg: '<svg width="1122" height="794"><text>Coffret AC</text></svg>',
+      bloquants: [], manquantes: [],
+    })
+
+    rendre()
+
+    const vignette = await screen.findByRole('button', { name: 'Agrandir le schéma unifilaire' })
+    expect(vignette).toBe(screen.getByTestId('cal195-svg'))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    await user.click(vignette)
+
+    const grand = await screen.findByRole('dialog')
+    const vue = within(grand).getByTestId('csch-svg')
+    expect(vue.querySelector('svg')).not.toBeNull()
+    expect(vue.textContent).toContain('Coffret AC')
+    expect(within(grand).getByRole('button', { name: 'Zoomer' })).toBeTruthy()
+
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    // Au clavier aussi : la vignette est un bouton (Entrée l'ouvre).
+    vignette.focus()
+    await user.keyboard('{Enter}')
+    expect(await screen.findByRole('dialog')).toBeTruthy()
+  })
+
   it('fiche incomplète : aucun schéma, et les motifs du SERVEUR mot pour mot', async () => {
     servir({
       calepinage: 12, svg: null, bloquants: [],
@@ -365,7 +395,13 @@ describe('SchemaUnifilairePanel — édition des libellés et repères (ACAL161)
     })
 
     rendre()
-    const champLibelle = await screen.findByLabelText(/Libellé — compteur_production/)
+    // R64 D4 — chaque bloc est nommé par son libellé de la planche, jamais par sa clef technique.
+    const champLibelle = await screen.findByLabelText('Libellé — Comptage de production')
+    expect(screen.getByLabelText('Repère — Comptage de production')).toBeInTheDocument()
+    const edition = screen.getByTestId('acal161-edition')
+    for (const bloc of AVANT.blocs) {
+      expect(within(edition).queryByText(new RegExp(`— ${bloc.clef}$`))).toBeNull()
+    }
     await userEvent.clear(champLibelle)
     await userEvent.type(champLibelle, 'Comptage renommé')
     await userEvent.click(screen.getByTestId('acal161-enregistrer'))

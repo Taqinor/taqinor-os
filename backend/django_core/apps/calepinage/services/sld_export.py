@@ -133,6 +133,14 @@ def _refuser_si_empeche(conception, donnees, fichier='DXF'):
         from .sld import MOTIF_SCHEMA_MICRO_SEUL
 
         empechements.append(MOTIF_SCHEMA_MICRO_SEUL)
+    if not empechements:
+        # R64 D3 — rien à dessiner (aucun panneau posé) : refus nommé, jamais
+        # ``None`` présenté au noyau du dessin (500).
+        from .sld import motif_sans_dessin
+
+        motif = motif_sans_dessin(conception)
+        if motif:
+            empechements.append(motif)
     if empechements:
         premier = empechements[0]
         champ = premier.split(' : ', 1)[0] if ' : ' in premier else 'schema'
