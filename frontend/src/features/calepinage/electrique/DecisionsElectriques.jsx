@@ -132,7 +132,7 @@ export default function DecisionsElectriques({ calepinageId, lectureSeule = fals
     .filter(([cle]) => cle === `groupes.${i}` || cle.startsWith(`groupes.${i}.`))
     .map(([, m]) => m)
   const connu = (cle) => cle.startsWith('protections') || cle.startsWith('terre.') || cle.startsWith('groupes')
-  const generaux = Object.entries(erreurs).filter(([cle]) => !connu(cle)).map(([cle, m]) => `${cle} : ${m}`)
+  const generaux = Object.entries(erreurs).filter(([cle]) => !connu(cle)).map(([, m]) => m)
 
   return (
     <>
