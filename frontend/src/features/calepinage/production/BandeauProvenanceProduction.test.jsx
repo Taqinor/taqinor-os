@@ -778,6 +778,16 @@ describe('ACAL995 — « Le devis annonce » seulement hors pose réelle', () =>
     expect(screen.getByTestId('calx65-bandeau')).not.toHaveTextContent('avant la simulation')
   })
 
+  // R74-O5 — le serveur sert un résultat périmé `simule: false, simulation_perimee: true` (contrat `exemple_perime` :
+  // `simule` n'est vrai que si un P50 est publié) : la ligne se taisait. Elle dit « Simulation à refaire » et le lien.
+  it('R74-O5 — résultat périmé tel que servi (simule: false) : « Simulation à refaire » et le lien', async () => {
+    calepinageApi.calepinages.resultat.mockResolvedValue(reponseContrat('calepinage', 'calepinage_resultat', 'exemple_perime'))
+    rendreAvec(null, false)
+    const ligne = await screen.findByTestId('cal-simulation-a-refaire')
+    expect(ligne).toHaveTextContent('Simulation à refaire : le toit ou un réglage de votre société a changé depuis le dernier calcul.')
+    expect(within(ligne).getByRole('link', { name: 'relancer la simulation' })).toBeInTheDocument()
+  })
+
   it('calepinage enregistré ⇒ rien', async () => {
     simule()
     rendreAvec(pose)
