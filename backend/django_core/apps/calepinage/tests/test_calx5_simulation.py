@@ -1577,15 +1577,22 @@ class SimulationParLeMoteurTest(TestCase):
         self.assertEqual(sorted(reponse.data), sorted(echantillon['exemple_accepte']))
         self.assertEqual(simulation_automatique_en_cours(self.calepinage), job.pk)
         # Le job : UNE relance forcée du moteur unique, porteur = ce calepinage.
-        with mock.patch('apps.ventes.services.relancer') as relancer:
-            relancer.return_value = mock.Mock(refus=None)
+        with self._niveau(15), patch_materiel(), mock.patch('apps.ventes.services.relancer') as relancer:
+            relancer.return_value = mock.Mock(refus=None, resultat=None)
             tasks.relancer_moteur_calepinage(job_id=job.pk, company_id=self.societe.pk,
                                              calepinage_id=self.calepinage.pk)
         relancer.assert_called_once()
         self.assertEqual((relancer.call_args.kwargs['forcer'], relancer.call_args.kwargs['calepinage_id'],
                           relancer.call_args.kwargs['auteur']), (True, self.calepinage.pk, self.user))
         job.refresh_from_db()
-        self.assertEqual(job.statut, job.STATUT_DONE)
+        # Lot 22 (R1) — ce ``relancer`` simulé ne range AUCUNE simulation de la pose : le job ne
+        # dit plus « terminé / déjà calculé » (il le disait, ``calcule_le`` à ``None``) ; il dit
+        # en clair que la pose n'a pas été simulée, sans « Réessayer » (champ nommé).
+        self.assertEqual(job.statut, job.STATUT_FAILED)
+        charge = tasks.resultat_du_job(job)
+        self.assertEqual((charge['elements'][0]['champ'], charge['elements'][0]['motif']),
+                         ('simulation', tasks.MOTIF_POSE_JAMAIS_SIMULEE))
+        self.assertIsNone(charge['resultat'])
 
     def test_niveau_14_le_bouton_garde_la_simulation_directe(self):
         from unittest import mock
@@ -1668,6 +1675,16 @@ class SimulationParLeMoteurTest(TestCase):
         job.refresh_from_db()
         return job, tasks.resultat_du_job(job)
 
+    def _pose_jamais_simulee(self):
+        """La pose tracée, AUCUNE simulation rangée."""
+        from apps.calepinage.services.simulation import CLE_SIMULATION
+
+        self.calepinage.roof_layout = LAYOUT
+        self.calepinage.resultat = {}
+        self.calepinage.save()
+        self.calepinage.refresh_from_db()
+        self.assertNotIn(CLE_SIMULATION, self.calepinage.resultat or {})
+
     def _hash_servi(self):
         """L'empreinte d'entrée que la simulation aurait AUJOURD'HUI (celle que juge ``GET resultat/``)."""
         from .acal_livrables_helpers import patch_materiel
@@ -1710,6 +1727,36 @@ class SimulationParLeMoteurTest(TestCase):
         self.assertIsNone(charge['resultat'])
         self.calepinage.refresh_from_db()
         self.assertEqual(self.calepinage.resultat[CLE_SIMULATION]['hash_entree'], avant['hash_entree'])
+
+    def test_niveau_15_rien_de_simule_n_est_jamais_termine(self):
+        """R1 — une pose JAMAIS simulée que le moteur ne lit pas (lead sans ville ni GPS, refus du
+        marché avant la pose) : le refus du moteur est dit, jamais « terminé / déjà calculé »."""
+        from apps.calepinage import tasks
+        from apps.calepinage.services.simulation import CLE_SIMULATION
+        from apps.ventes.conception import moteur
+        from apps.ventes.domain.taille import AutoDevisError
+
+        refus_du_marche = 'La facture du lead manque : la taille ne se décide pas.'
+
+        def refuse_avant_la_pose(resultat, lead, company, entrees, **_options):
+            raise AutoDevisError(refus_du_marche, field='facture_hiver')
+
+        cas = (
+            ('ville', moteur.MESSAGE_LOCALISATION, mock.patch.object(moteur, 'refus_localisation', return_value={
+                'code': moteur.CODE_LOCALISATION, 'champ': 'ville', 'message': moteur.MESSAGE_LOCALISATION})),
+            ('facture_hiver', refus_du_marche, mock.patch.object(moteur, '_residentiel', refuse_avant_la_pose)),
+        )
+        for champ, message, refus in cas:
+            with self.subTest(champ=champ):
+                self._pose_jamais_simulee()
+                job, charge = self._cliquer_simuler(refus)
+                # Rouge avant le correctif : ``done``, ``deja_calcule`` True et ``calcule_le`` None.
+                self.assertEqual(job.statut, job.STATUT_FAILED)
+                self.assertEqual((charge['elements'][0]['champ'], charge['elements'][0]['motif']),
+                                 (champ, tasks.MOTIF_RELANCE_REFUSEE % message))
+                self.assertIsNone(charge['resultat'])
+                self.calepinage.refresh_from_db()
+                self.assertNotIn(CLE_SIMULATION, self.calepinage.resultat or {})
 
     def test_niveau_15_simulation_en_cours_dit_sa_phrase_sans_cle_de_champ(self):
         from apps.calepinage import tasks

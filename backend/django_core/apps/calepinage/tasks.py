@@ -454,6 +454,10 @@ MOTIF_REFUS_SANS_PHRASE = 'le motif du refus n\'a pas été transmis, relancez �
 #: refus nommé de la pose ni du moteur : dit tel quel, jamais « terminé » sur une simulation périmée.
 MOTIF_POSE_NON_SIMULEE = ("La simulation de la pose n'est pas à jour après le recalcul du moteur : "
                           "la simulation affichée reste celle d'avant.")
+#: Lot 22 (simulation 534, R1) — la relance a fini sans qu'AUCUNE simulation soit rangée, sans
+#: manque ni refus nommé : jamais « terminé / déjà calculé » sur une simulation qui n'existe pas.
+MOTIF_POSE_JAMAIS_SIMULEE = ("La pose n'a pas été simulée : le moteur a recalculé la conception sans lire "
+                             "cette pose, aucune simulation n'est rangée.")
 
 
 def _entete_de_simulation(calepinage, cle):
@@ -476,7 +480,8 @@ def _refus_de_la_pose(calepinage, relance, etat, entete):
     contexte (``refus_pose`` / ``manquants_pose``). Puis : une simulation RANGÉE encore périmée
     (empreinte d'entrée ≠ celle que sert ``GET resultat/``) n'est jamais « terminée » — elle
     dit les manques de la pose, sinon le refus du moteur, sinon :data:`MOTIF_POSE_NON_SIMULEE`.
-    Sans simulation rangée, rien n'est périmé : l'issue reste celle de la relance."""
+    R1 — AUCUNE simulation rangée n'est pas « déjà calculé » : mêmes motifs, sinon
+    :data:`MOTIF_POSE_JAMAIS_SIMULEE` (champ ``simulation`` : rien à réessayer tel quel)."""
     from .services.comparaison import simulation_perimee_du_calepinage
     from .services.devis_retenu import lecture_de_liste
     from .services.pose_pour_moteur import pose_servie
@@ -496,16 +501,17 @@ def _refus_de_la_pose(calepinage, relance, etat, entete):
     if etat.get('manquants_pose'):
         return _premier_manquant(etat['manquants_pose'])
     # Lecture de liste (Bascule 15) : la conception rangée est lue telle quelle, sans relance remise en file.
+    simulee = bool(entete.get('hash_entree'))
     with lecture_de_liste():
-        if not entete.get('hash_entree') or not simulation_perimee_du_calepinage(calepinage):
-            return None
+        if simulee and not simulation_perimee_du_calepinage(calepinage):
+            return None  # la simulation rangée EST celle que sert ``GET resultat/``
         manquants = (pose_servie(calepinage.company, calepinage.pk) or {}).get('manquants') or []
     if manquants:
         return _premier_manquant(manquants)
     refus_moteur = getattr(getattr(relance, 'resultat', None), 'refus', None)
     if isinstance(refus_moteur, dict) and refus_moteur.get('message'):
         return refus_moteur.get('champ') or 'conception', MOTIF_RELANCE_REFUSEE % refus_moteur['message']
-    return '', MOTIF_POSE_NON_SIMULEE
+    return ('', MOTIF_POSE_NON_SIMULEE) if simulee else ('simulation', MOTIF_POSE_JAMAIS_SIMULEE)
 
 
 @shared_task(name='calepinage.relancer_moteur')
