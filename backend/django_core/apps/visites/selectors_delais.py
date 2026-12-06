@@ -114,6 +114,20 @@ def _dossiers_en_retard(leads, visites_base, company, aujourd_hui):
                     'technicien': _nom_utilisateur(v.commercial),
                     'depuis': ref.isoformat(), 'jours': age,
                     'url': f'/visites/{v.id}'})
+    # Finale L5 (D4) — un rendez-vous MANQUÉ (visite prévue ou à refaire dont
+    # la date est passée, lead vivant) est un retard, en jours calendaires.
+    manques = visites_base.filter(
+        statut__in=[VisiteTerrain.Statut.BROUILLON, VisiteTerrain.Statut.A_REFAIRE],
+        date_prevue__lt=aujourd_hui, lead_id__in=vivants.values('pk'),
+    ).select_related('lead', 'commercial')
+    for v in manques:
+        retards.append({
+            'type': 'rendez_vous_manque', 'visite_id': v.id,
+            'lead_id': v.lead_id, 'lead_nom': v.lead.nom,
+            'technicien': _nom_utilisateur(v.commercial),
+            'depuis': v.date_prevue.isoformat(),
+            'jours': (aujourd_hui - v.date_prevue).days,
+            'url': f'/visites/{v.id}'})
     seuil_lead = timezone.now() - datetime.timedelta(
         days=SEUIL_LEAD_SANS_VISITE_JOURS)
     fenetre = timezone.now() - datetime.timedelta(
