@@ -559,9 +559,12 @@ describe('PanneauDocuments — joindre la carte de chaleur (CALX302)', () => {
     rendreAvecBuilder({ renderCarteAccesHd })
     await utilisateur.click(await screen.findByTestId('cal-doc-bouton-joindre-ombrage'))
 
+    // R52 — « panneaux posés, pas d'ombre » : le refus nomme la vraie cause (aucune ombre ni obstacle saisi) et le geste
+    // qui la lève, et ne dit plus « posez les panneaux » à qui les a déjà posés ; le cas « aucun panneau » reste dit, en parenthèse.
     await waitFor(() => {
-      expect(screen.getByTestId('cal-doc-images')).toHaveTextContent('Rien à teinter : saisissez une ombre ou un obstacle avec sa hauteur, et posez les panneaux.')
+      expect(screen.getByTestId('cal-doc-images')).toHaveTextContent('Aucune ombre ni aucun obstacle n’est saisi : la carte de chaleur n’a rien à teinter. Dans l’étape « Toit », ajoutez-en un avec sa hauteur, puis joignez la carte. (Elle reste aussi vide tant qu’aucun panneau n’est posé.)')
     })
+    expect(screen.getByTestId('cal-doc-images')).not.toHaveTextContent('et posez les panneaux')
     expect(calepinageApi.calepinages.deposerImageDocument).not.toHaveBeenCalled()
   })
 
