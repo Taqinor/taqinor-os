@@ -27,7 +27,7 @@ import visitesApi from '../../api/visitesApi'
 import {
   envoyerPhotoVisite, enregistrerRetourTerrain, installerVidageAuPremierPlan,
   terminerVisite as terminerVisiteFile, EtatSynchro, pointerJalon, positionAppareil,
-  lireBrouillon, ecrireBrouillon, effacerBrouillon,
+  lireBrouillon, ecrireBrouillon, effacerBrouillon, lireVisiteAvecCopie,
 } from '../../features/visites/visitesOffline'
 import PageHeader from '../../components/layout/PageHeader'
 import EtatFileVisites from '../../features/visites/EtatFileVisites'
@@ -428,10 +428,11 @@ function VisiteWizard() {
   const [fin, setFin] = useState(null)
 
   const recharger = useCallback(() => {
-    visitesApi.getVisite(id)
+    lireVisiteAvecCopie(id)
       .then((res) => {
         visiteRef.current = res.data
-        setPasAJour(false)
+        // Finale L5 (C2) — sans réseau, la copie gardée sur l'appareil s'ouvre et le dit.
+        setPasAJour(res.depuisCopie === true)
         setErreur(null)
         setVisite(res.data)
         // AVIS71 — un texte tapé puis l'appli fermée avant l'envoi revient.

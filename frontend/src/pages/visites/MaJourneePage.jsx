@@ -46,6 +46,7 @@ import {
 } from './visiteHelpers'
 import {
   EtatSynchro, installerVidageAuPremierPlan, pointerJalon, positionAppareil,
+  lireMaJourneeAvecCopie, garderVisitesDeLaJournee,
 } from '../../features/visites/visitesOffline'
 import { StatutVisite, CompletudeVisite } from './StatutVisite'
 
@@ -194,13 +195,20 @@ export default function MaJourneePage() {
   const [message, setMessage] = useState(null)
   // AVIS50 — créneaux (forme courte) et contact de la visite épinglée.
   const [creneaux, setCreneaux] = useState([])
+  const [depuisCopie, setDepuisCopie] = useState(false)
   const [contact, setContact] = useState({ id: null, panel: null })
 
   const load = useCallback(() => {
     setLoading(true)
     setErreur(null)
-    visitesApi.getMaJournee()
-      .then((res) => setJournee(res.data ?? null))
+    // Finale L5 (C2) — sans réseau, la journée gardée sur l'appareil s'ouvre ;
+    // en ligne, les visites du jour sont gardées d'avance pour s'ouvrir sans réseau.
+    lireMaJourneeAvecCopie()
+      .then((res) => {
+        setJournee(res.data ?? null)
+        setDepuisCopie(res.depuisCopie === true)
+        if (!res.depuisCopie) garderVisitesDeLaJournee(res.data?.visites)
+      })
       .catch(() => setErreur('Chargement de votre journée impossible.'))
       .finally(() => setLoading(false))
     // Les heures ne bloquent jamais la journée : sans elles, « sans heure ».
@@ -487,6 +495,11 @@ export default function MaJourneePage() {
         </p>
       ) : (
         <>
+          {depuisCopie && (
+            <p role="status" className="mb-3 text-sm font-medium text-foreground">
+              Sans réseau : journée affichée telle que gardée sur ce téléphone.
+            </p>
+          )}
           {enRetard > 0 && (
             <p role="status" className="mb-3 flex items-center gap-2 rounded-md border border-warning bg-warning/10 px-3 py-2 text-sm font-medium text-foreground">
               <AlertTriangle size={18} strokeWidth={1.75} aria-hidden="true" className="shrink-0" />
