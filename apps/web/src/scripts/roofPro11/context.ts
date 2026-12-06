@@ -29,6 +29,7 @@ import { type Measurement } from './mesureUi';
 import { type EnvironmentObject } from './environment';
 import { type ExclusionZone, type ExclusionNature } from './zones';
 import { type Batiment } from './batiment';
+import { type PoseLibreFigee } from './freeMode';
 import {
   type InitOptions,
   type RoofType,
@@ -319,6 +320,9 @@ export interface Ctx {
   /** Marges RELÂCHABLES courantes (retrait de rive + écart entre panneaux), en mètres.
    *  Initialisées sur les valeurs de l'étude ; l'utilisateur a le droit de les baisser. */
   freeMargins: FreeMargins;
+  /** ACAL1528 — la géométrie FIGÉE de la pose libre d'un pan (sens des modules, inclinaison de pose) : celle avec
+   *  laquelle la pose a été faite ou enregistrée, que le re-pavage tient (`freeMode.ts::verrousPoseLibre`). */
+  poseLibreFigee?: PoseLibreFigee | null;
   /** ACAL425 — aimantation du glissé libre (touche A) ; absent = allumée. */
   aimantationActive?: boolean;
 
