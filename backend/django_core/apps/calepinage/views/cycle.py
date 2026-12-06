@@ -122,16 +122,22 @@ def dupliquer(self, request, pk=None):
     # ou ``null`` était lu « corps vide » et la copie créée (201).
     if not isinstance(request.data, dict):
         return Response(
-            {'detail': 'Le corps attendu est un objet JSON '
-                       '(avec_variantes, titre, lead, client).'},
+            {'detail': "La demande de duplication doit être un objet JSON "
+                       "(ni un tableau, ni un texte, ni un nombre) : ses "
+                       "champs sont dans le schéma publié de l'action."},
             status=status.HTTP_400_BAD_REQUEST)
     corps = request.data
     # ENF11 — types publiés (booléen / texte) exigés : 400 nommé sinon, au lieu
     # d'interpréter « oui » / 5 comme une valeur valide.
-    for cle, attendu, libelle in (('avec_variantes', bool, 'un booléen'),
-                                  ('titre', str, 'un texte')):
+    # Le TEXTE dit le champ comme l'écran le nomme (la case « Reprendre les
+    # variantes » de la fiche) ; la CLÉ du corps reste celle que l'écran lit.
+    for cle, attendu, phrase in (
+            ('avec_variantes', bool,
+             "« Reprendre les variantes » doit valoir oui ou non "
+             "(vrai ou faux en JSON)."),
+            ('titre', str, 'Le titre doit être un texte.')):
         if cle in corps and not isinstance(corps[cle], attendu):
-            return Response({cle: f'{cle} doit être {libelle}.'},
+            return Response({cle: phrase},
                             status=status.HTTP_400_BAD_REQUEST)
     titre_saisi = corps.get('titre') or ''
     if len(titre_saisi) > TITRE_MAX or '\x00' in titre_saisi:
