@@ -4,6 +4,7 @@ import {
   LIBELLE_LECTURE_PRET, useAReglerPret, useCompleterLecturePret, useEtatLecturePret,
 } from './lecturePretAEnvoyer'
 import { useRefusPublie } from '../production/refusPublie'
+import { BoutonRelireCompte } from './GroupesPretAEnvoyer'
 
 /* ============================================================================
    ACAL393 — LES CINQ BOUTONS D'ÉTAPE DU PARCOURS GUIDÉ.
@@ -57,6 +58,8 @@ function RailVertical({ calepinageId, etapeActive, etats, manque, onChoisir, ava
           </button>
         )
       })}
+      {/* Reprise de c29a438e8 — relecture échouée : un geste la relance (hors des boutons d'étape). */}
+      {lecture === 'non_relu' && <BoutonRelireCompte calepinageId={calepinageId} />}
       <span className="cal-rail-espace" aria-hidden="true" />
       <button type="button" data-testid="cal-rail-avance" aria-expanded={avance}
         onClick={() => onAvance(!avance)} className="cal-rail-etape cal-rail-avance">

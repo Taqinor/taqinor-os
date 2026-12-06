@@ -16,7 +16,7 @@ import {
   GROUPES, GROUPE_AUTRES, MESSAGE_ECHEC, MESSAGE_LENT, cibleDuReglage, estDelaiDepasse, groupeDuControle, heureDe,
   nombreDePointsDuDossier, valeurAffichee,
 } from './PretAEnvoyer.helpers'
-import GroupesPretAEnvoyer from './GroupesPretAEnvoyer'
+import GroupesPretAEnvoyer, { BoutonRelireCompte } from './GroupesPretAEnvoyer'
 
 /* ============================================================================
    ACAL865 — « PRÊT À ENVOYER ? » (maquette `Electrique.dc.html`).
@@ -204,6 +204,7 @@ export default function PretAEnvoyer({
         <p data-testid={testIdCompte} className="text-base font-medium" data-lecture={compte ?? undefined}>
           {compte ? LIBELLE_LECTURE_PRET[compte] : n > 0 ? `${n} contrôle${n > 1 ? 's' : ''} à régler` : 'Prêt à envoyer'}
         </p>
+        {compte === 'non_relu' && <BoutonRelireCompte calepinageId={calepinageId} />}
       </div>
       {enTete.length > 0 && (
         <ul className="mt-2">
