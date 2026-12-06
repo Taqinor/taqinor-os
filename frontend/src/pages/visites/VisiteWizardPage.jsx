@@ -167,7 +167,7 @@ function SlotTile({
           {slot.guide && <p className="text-xs text-muted-foreground">{slot.guide}</p>}
           {slot.min_photos > 1 && (
             <p className="text-xs font-medium" data-testid={`slot-demande-${slot.code}`}>
-              {slot.min_photos} photos demandées — {photosTerrain(slot)}/{slot.min_photos}
+              {slot.min_photos} photos demandées — {photosTerrain(slot) > slot.min_photos ? `${photosTerrain(slot)} prises` : `${photosTerrain(slot)}/${slot.min_photos}`}
             </p>
           )}
         </div>
@@ -211,7 +211,7 @@ function SlotTile({
                 <button
                   type="button"
                   aria-label={`Supprimer la photo ${p.filename}`}
-                  className="inline-flex min-h-12 items-center gap-1 rounded-md px-2 text-sm font-medium text-foreground underline underline-offset-2"
+                  className="inline-flex min-h-12 items-center gap-1 rounded-md px-2 text-xs text-muted-foreground"
                   onClick={() => supprimer(p.id, p.filename, p)}
                 >
                   <Trash2 size={16} aria-hidden="true" /> Supprimer
@@ -674,7 +674,7 @@ function VisiteWizard() {
               <Clock size={14} strokeWidth={1.75} aria-hidden="true" className="shrink-0" />
               <span>
                 {libelleCreneau(visite)}
-                {visite.heure_debut && visite.duree_minutes ? ` (${visite.duree_minutes} min)` : ''}
+                {visite.heure_debut && visite.duree_minutes ? <span className="whitespace-nowrap"> ({visite.duree_minutes} min)</span> : ''}
                 {enRetardVisite && (
                   <strong className="ml-1 font-semibold text-foreground" data-testid="visite-retard">
                     · {libelleRetard(visite.date_prevue, aujourdhuiLocal)}
@@ -914,11 +914,11 @@ function VisiteWizard() {
           )}
           {/* AVIS325 — chaque section dit son avancement en texte. T12 (K8 paire 2) — les
               sections passent à la ligne : aucune n'est coupée au bord de l'écran. */}
-          <TabsList className="h-auto max-w-full flex-wrap justify-start">
+          <TabsList className="grid h-auto w-full grid-cols-2 gap-1">
             {categories.map((c) => (
               <TabsTrigger
                 key={c.categorie} value={c.categorie} aria-label={c.libelle}
-                className="min-h-12 shrink-0 whitespace-nowrap"
+                className="min-h-12 justify-start whitespace-normal text-left"
               >
                 {c.libelle} {avancementSection(c, visite)}
               </TabsTrigger>
