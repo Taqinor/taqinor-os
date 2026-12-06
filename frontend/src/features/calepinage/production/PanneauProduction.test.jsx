@@ -101,6 +101,26 @@ describe('PanneauProduction (CAL236)', () => {
     expect(within(parPan).getByText('PAN-B')).toBeInTheDocument()
   })
 
+  // ACAL1617 (R44) — à 1440 × 900 le tableau « Par pan » (8 colonnes sans retour à la ligne) dépassait sa carte de ~51 px
+  // (colonne kWh/kWc, scrollWidth 1272 > 1220) : sa moitié de grille (`1fr` = min-content) s'élargissait avec lui. jsdom n'a
+  // pas de mise en page : on tient la STRUCTURE qui l'empêche (rendu réel non vu : voir le geste de rejeu du rapport).
+  it('ACAL1617 — « Par pan » tient dans sa carte : colonne bornée et plus large, défilement DANS la carte en dernier recours', async () => {
+    servir('exemple')
+    rendre()
+
+    await screen.findByTestId('cal236-panneau')
+    const tableau = screen.getByTestId('cal236-par-pan')
+    // Défilement horizontal du tableau lui-même, jamais celui de la carte ni de la page.
+    const defilement = tableau.parentElement
+    expect(defilement.className).toMatch(/\boverflow-x-auto\b/)
+    expect(defilement.className).toMatch(/\bmin-w-0\b/)
+    // La grille des deux tableaux borne ses colonnes (`minmax(0, …)`) : un tableau large ne pousse plus sa colonne.
+    expect(defilement.closest('.grid').className).toMatch(/grid-cols-\[minmax\(0,[^\]]+\]/)
+    // Les sept grandeurs gardent leur en-tête.
+    const entetes = [...tableau.querySelectorAll('th')].map((th) => th.textContent)
+    expect(entetes).toEqual(['Pan', 'Modules', 'kWc', 'P50', 'P75', 'P90', 'PR', 'kWh/kWc'])
+  })
+
   it('non simulé : chaque grandeur « non calculée », jamais 0, et le motif du serveur affiché', async () => {
     servir('exemple_vide')
     rendre()
@@ -709,9 +729,10 @@ describe('PanneauProduction — borne haute (ACAL52)', () => {
     await screen.findByTestId('cal236-panneau')
     const lignes = screen.getAllByTestId('acal52-reglage')
     expect(lignes).toHaveLength(2)
-    expect(lignes[0]).toHaveTextContent('mode_meteo')
-    expect(lignes[0]).toHaveTextContent('pluriannuel')
-    expect(lignes[0]).toHaveTextContent('societe')
+    // ACAL1654 (R44) — le nom de l'écran des réglages et la source en clair, jamais la clé ni le code servi.
+    expect(lignes[0]).toHaveTextContent('Mode météo')
+    expect(lignes[0]).toHaveTextContent('Réglage société')
+    expect(lignes[0].textContent).not.toMatch(/mode_meteo|societe/)
   })
 })
 

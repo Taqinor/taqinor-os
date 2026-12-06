@@ -8,7 +8,10 @@ import { ecartEstNul, formatDate, formatEcartPct, formatNumber, formatPercent } 
 import { PARAM_ONGLET } from '../atelier/onglets'
 import { ecouterResultat } from '../atelier/simulationFraiche'
 import { estProfilDepart, MENTION_PUBLIEE } from '../reglages/profilDepart'
-import { estIncomplet, SIMULATION_A_REFAIRE, simulationARefaire } from './BandeauProvenanceProduction.helpers'
+import {
+  estIncomplet, ligneDuRegistre, nomDeComposante, nomDuReglage, SIMULATION_A_REFAIRE, simulationARefaire, valeurDuReglage,
+} from './BandeauProvenanceProduction.helpers'
+import { libelleSource } from './DiagrammePertes.helpers'
 import Pourquoi from '../commun/Pourquoi'
 import { lienManque } from './lienManque'
 
@@ -353,10 +356,14 @@ export function BandeauBorneHaute({ total }) {
   )
 }
 
-function texteReglage(valeur) {
-  if (valeur === null || valeur === undefined) return '—'
-  if (typeof valeur === 'object') return JSON.stringify(valeur)
-  return String(valeur)
+/** ACAL1654 (R44) — le registre des réglages SERVI (`GET parametres/` → `registre`) : l'unité et les mots de liste de chaque
+    clé. Une lecture qui échoue (ou pas encore revenue) rend `null` : les valeurs se lisent alors sans unité, jamais fausses. */
+function useRegistreReglages() {
+  const { data } = useResource(
+    () => calepinageApi.parametres.get(), null,
+    { select: (r) => r?.data?.registre ?? null },
+  )
+  return data
 }
 
 /** Les réglages FIGÉS au calcul (`simulation.reglages_utilises`, D-ACAL-8) :
@@ -365,6 +372,7 @@ function texteReglage(valeur) {
     d'origine (`<details>` non contrôlé). */
 export function ReglagesUtilises({ simulation, ouvert, onBascule }) {
   const reglages = simulation?.reglages_utilises
+  const registre = useRegistreReglages()
   const cles = reglages && typeof reglages === 'object' ? Object.keys(reglages) : []
   if (cles.length === 0) return null
   return (
@@ -388,16 +396,16 @@ export function ReglagesUtilises({ simulation, ouvert, onBascule }) {
         <tbody>
           {cles.map((cle) => (
             <tr key={cle} className="border-t border-border/60" data-testid="acal52-reglage">
-              <td className="py-1">{cle}</td>
+              <td className="py-1">{nomDuReglage(cle, registre)}</td>
               <td className="py-1 tabular-nums" title={reglages[cle]?.reference || undefined}>
-                {texteReglage(reglages[cle]?.valeur)}
+                {valeurDuReglage(cle.replace(/^electrique_societe\./, ''), reglages[cle]?.valeur, ligneDuRegistre(cle, registre))}
                 {estProfilDepart(reglages[cle]?.reference) && (
                   <span className="block text-muted-foreground" data-testid="acal405-publiee">
                     {MENTION_PUBLIEE}
                   </span>
                 )}
               </td>
-              <td className="py-1">{texteReglage(reglages[cle]?.source)}</td>
+              <td className="py-1">{libelleSource(reglages[cle]?.source)}</td>
             </tr>
           ))}
         </tbody>
@@ -548,11 +556,11 @@ export function IncertitudeSigma({ incertitude }) {
           <tbody>
             {composantes.map((c) => (
               <tr key={c.nom} className="border-t border-border/60" data-testid="enf15-composante">
-                <td className="py-1">{c.nom}</td>
-                <td className="py-1 text-right tabular-nums">
+                <td className="py-1">{nomDeComposante(c.nom)}</td>
+                <td className="py-1 whitespace-nowrap text-right tabular-nums">
                   {formatPercent(c.sigma_relatif * 100, { decimals: 1 })}
                 </td>
-                <td className="py-1">{nonPublie(c.source)}</td>
+                <td className="py-1">{c.source ? libelleSource(c.source) : 'non publié'}</td>
                 <td className="py-1">{nonPublie(c.reference)}</td>
               </tr>
             ))}
