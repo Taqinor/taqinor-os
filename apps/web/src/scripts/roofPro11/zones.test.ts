@@ -46,7 +46,7 @@ import { deserializeLayout, hydrateFromDevis, serializeLayout, selectionSansChan
 import { heriterDuPanDecoupe } from './tailleAuto'; // ACAL1707
 import { createLayoutState } from '../../lib/layoutVariability'; // ACAL1707
 import { decouperContour, propagerPenteDecoupe } from './formesToit'; // ACAL1735 // ACAL64, ACAL1415, ACAL1916
-import { MENTION_MODULE_DE_DEPART, affectationDesPans } from './moduleSelect'; // ACAL1415
+import { MENTION_MODULE_DE_DEPART, affectationDesPans, estRefus, kwcDuPan, lireModulesDisponibles, moduleEffectifDuPan } from './moduleSelect'; // ACAL1415 ; lot 22 (reprise)
 import { panAuModuleChoisi, remplacerParPanVierge, reprendreModuleChoisi } from './repriseModule'; // ACAL1416
 import { type Ctx } from './context'; // ACAL64
 import { lireGabaritsZone, lireGabaritsObstacle, type AreaRecord } from './types';
@@ -1004,6 +1004,35 @@ describe('Lot 22 — kWc de la ligne d’un pan = calcul du total du site', () =
       expect(document.getElementById('kwc-total')?.textContent).toBe('7,1 kWc');
       expect(ligne).toContain('7,1 kWc');
       expect(ligne).not.toContain('7,2 kWc');
+    } finally { g.document = avant; }
+  });
+
+  // Lot 22 (reprise) — un module ARCHIVÉ (sorti du catalogue, présent dans le document) : la carte et le panneau
+  // « Disposition » le lisent par le document ; la ligne, le total et le tableau par pan le cherchaient dans le seul
+  // catalogue, ne le trouvaient pas et retombaient sur le kWc du solveur. Une pose, deux kWc. UNE résolution partout.
+  it('module présent dans le seul document (archivé) : ligne, total et tableau disent le même kWc que la carte', () => {
+    const m710 = { id: 'produit-7', produitId: 7, libelle: 'Module 710 W', longueurMm: 2384, largeurMm: 1303, epaisseurMm: 33, poidsKg: 38, pmaxWc: 710, source: 'fiche' };
+    const m500 = { ...m710, id: 'produit-8', produitId: 8, libelle: 'Module 500 W', pmaxWc: 500 };
+    const catalogue = { calepinage: 1, modules: [{ module: m500, selectionnable: true, champs_manquants: [], motif: null }], champs_requis: [], motif_liste_vide: null };
+    const g = globalThis as unknown as { document?: Document };
+    const avant = g.document;
+    g.document = new JSDOM('<!doctype html><body><div id="rp9-areas"><ul id="liste"></ul><dd id="kwc-total"></dd></div></body>').window.document;
+    try {
+      const resultat = { panels: 10, kwc: 7.2, annualKwh: 0, savingsLow: 0, savingsHigh: 0 } as unknown as AreaRecord['result'];
+      const areas = [panDeTest('area-1'), panDeTest('area-2', { moduleId: 'produit-7', result: resultat })];
+      const ctx = { ...ctxDeBase(areas, 'area-1'), opts: { modulesDisponibles: catalogue }, modulesDuDocument: [m710], activeArea: () => areas[0], closed: true,
+        dom: { areasWindowEl: document.getElementById('rp9-areas'), areasListEl: document.getElementById('liste'), areasTotalKwcEl: document.getElementById('kwc-total') } } as unknown as Ctx;
+      // La carte et le panneau « Disposition » : `moduleEffectifDuPan` (catalogue + modules du document).
+      const carte = moduleEffectifDuPan(lireModulesDisponibles(catalogue).choisissables, [m710], 'produit-7');
+      expect(estRefus(carte) ? null : kwcDuPan(10, carte)).toBeCloseTo(7.1, 9);
+      createZones(ctx, { recalc: vi.fn(), setStatus: vi.fn() }).renderAreasPanel();
+      const ligne = document.querySelector('[data-area-select="area-2"]')?.closest('li')?.textContent ?? '';
+      const tableau = document.getElementById('rp9-areas-stats')?.textContent ?? '';
+      expect(document.getElementById('kwc-total')?.textContent).toBe('7,1 kWc');
+      expect(ligne).toContain('7,1 kWc');
+      expect(ligne).not.toContain('7,2');
+      expect(tableau).toContain('7,1');
+      expect(tableau).not.toContain('7,2');
     } finally { g.document = avant; }
   });
 });
