@@ -337,7 +337,7 @@ export default function CameraCapture({
     <div
       data-testid={pleinEcran ? 'camera-plein-ecran' : undefined}
       className={pleinEcran
-        ? `fixed inset-0 z-[70] flex flex-col gap-2 bg-black p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] ${className}`
+        ? `fixed inset-0 z-[var(--z-modal)] flex flex-col gap-2 bg-black p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] ${className}`
         : `flex flex-col gap-2 ${className}`}
     >
       <div className={pleinEcran
