@@ -509,6 +509,35 @@ class PlagesTest(unittest.TestCase):
         self.assertEqual(plages['etapes'], {})
         self.assertEqual(plages['motif_absence'], 'aucune bande sourcée')
 
+    def test_motif_absence_dit_vrai_source_par_source(self):
+        """ACAL1625 (lot 22, R53) — une page refusée par son site (HTTP 403) n'est
+        jamais dite « lue » : le motif la range sous « non lue (refus du site) »."""
+        from apps.calepinage.services.plages_usuelles import charger, evaluer
+
+        pvsyst = 'https://www.pvsyst.com/help/project-design/array-and-system-losses/index.html'
+        helioscope = 'https://help-center.helioscope.com/hc/en-us/articles/8198852043027-Typical-Loss-Factors'
+        donnees = {'bandes': [], 'sans_bande': [{
+            'etape': 'horizon',
+            'motif': ('PVsyst (page des pertes) ne publie aucune valeur chiffrée ; la page HelioScope « Typical Loss '
+                      'Factors » refuse les lecteurs automatiques (HTTP 403, non contournée).'),
+            'pages_lues': [{'url': pvsyst, 'date_lecture': '2026-11-21'},
+                           {'url': helioscope, 'date_lecture': '2026-11-21'}]}]}
+        cascade = {'etapes': [{'etape': 'horizon', 'perte_pct': 2.0, 'motif_omission': '', 'gain': False}],
+                   'total_pct': None}
+        motif = evaluer(cascade, donnees)['motif_absence']
+        lues, non_lues = motif.split('non lue (refus du site)')
+        self.assertIn(pvsyst, lues)
+        self.assertNotIn(helioscope, lues)
+        self.assertIn(helioscope, non_lues)
+        self.assertNotIn(pvsyst, non_lues)
+        # Le fichier réellement servi : la page HelioScope y est refusée en 403, jamais « lue ».
+        reel = evaluer(cascade, charger())['motif_absence']
+        self.assertIn('non lue (refus du site) : ' + helioscope, reel)
+        self.assertNotIn(helioscope, reel.split('non lue (refus du site)')[0])
+        # Aucune page refusée : la phrase ne parle d'aucun refus.
+        sans_refus = {'bandes': [], 'sans_bande': [dict(donnees['sans_bande'][0], motif='Aucune valeur chiffrée.')]}
+        self.assertNotIn('refus du site', evaluer(cascade, sans_refus)['motif_absence'])
+
     def test_fichier_vide_aucune_pastille(self):
         from apps.calepinage.services.plages_usuelles import evaluer
 
