@@ -177,6 +177,7 @@ import { createConsumption } from './roofPro11/consumption';
 import { createProdWindow } from './roofPro11/prodWindow';
 import { createMatrix } from './roofPro11/matrix';
 import { createLayoutEditor, resnapEnMasse } from './roofPro11/layoutEditor';
+import { modulesAnnoncesParLePlan, phrasePlanApplique } from './roofPro11/layoutResnap'; // R75 — le bandeau d'« Appliquer ce plan »
 import { pointsProches } from './roofPro11/snap'; // ACAL926
 // CALX3 — l'entrée du moteur de calepinage, composée depuis la scène vivante.
 import {
@@ -4091,11 +4092,13 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     if (!sortie) return false;
     const centres = versRepereDuPack(sortie.centres, sortie.ancrage, ctx.layoutPlan.pack.origin);
     if (!centres.length) return false;
+    // R75 — le compte que « Remplir automatiquement » a ANNONCÉ : s'il en manque, le bandeau le dit, avec la raison.
+    const annonces = modulesAnnoncesParLePlan(resultat, centres.length);
     // Placement LIBRE : les positions continues du plan sont reposées telles quelles.
     if (layoutEditor.isFreeMode()) {
       ctx.pushWorkshopHistory?.();
       const pose = layoutEditor.hydrateLayout(centres, undefined, 'free');
-      if (pose) setStatus(`Plan du moteur appliqué — ${fmt(centres.length)} modules reposés.`);
+      if (pose) setStatus(phrasePlanApplique({ annonces, reposes: centres.length, emplacements: centres.length, positions: centres.length }, fmt));
       return pose;
     }
     layoutEditor.ensureLayoutState();
@@ -4109,10 +4112,8 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     ctx.layoutSel = null;
     layoutEditor.renderCustomLayout();
     layoutEditor.renderLayoutPanel();
-    setStatus(
-      `Plan du moteur appliqué — ${fmt(reposes.length)} modules reposés. `
-        + 'Ctrl+Z revient à la disposition précédente.',
-    );
+    // R75 — 16 annoncés sur une grille de 8 cellules ⇒ 8 reposés : c'est DIT, avec les deux comptes et la raison.
+    setStatus(phrasePlanApplique({ annonces, reposes: reposes.length, emplacements: st.cells.length, positions: centres.length }, fmt));
     return true;
   }
 

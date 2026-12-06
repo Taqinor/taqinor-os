@@ -29,6 +29,7 @@ import {
   type SceneMoteur,
   type DocumentMoteur,
 } from './entreeMoteur';
+import { resnapEnMasse, modulesAnnoncesParLePlan, phrasePlanApplique } from './layoutResnap';
 import { ORDRE_RENDU_CALQUES, MAPLIBRE_LAYERS_PAR_CALQUE } from './mapDraw';
 import { OBSTACLE_TYPES } from './types';
 import { type LngLat } from '../../lib/roof';
@@ -282,6 +283,54 @@ describe('CALX3 — centresDepuisPlan (le retour du plan)', () => {
       expect(c.cy).toBeCloseTo(sortie.centres[i].cy, 9);
     });
     expect(dx).toBeGreaterThan(0);
+  });
+});
+
+describe('R75 — « Remplir automatiquement » : 16 annoncés, 8 posés, et le bandeau le DIT', () => {
+  // Le plan prouvé du moteur : 16 modules en 4 rangées de 4 (ce que « Optimum prouvé (16) » affiche).
+  const plan16 = {
+    total_modules: 16,
+    preuve: { total_retenu: 16, optimal: true, methode_exacte: true },
+    plans: [{
+      rangees: [0.5, 3.3, 6.1, 8.9].map((y0) => (
+        { surface: 'PAN-A', y0, emprise_m: 2.28, modules: 4, kit: 'ATELIER-720', troncons: [[0.5, 6]] })),
+    }],
+  };
+  const fmt = (n: number) => String(n);
+
+  it('la cause : le re-snap repose au plus les cellules de la disposition EN COURS (8), pas les 16 du plan', () => {
+    const sortie = centresDepuisPlan(plan16, scene())!;
+    expect(sortie.centres).toHaveLength(16); // le retour du plan ne perd rien
+    // La grille du gagnant vivant (autre inclinaison, autre pas) : 8 cellules seulement.
+    const cellules = Array.from({ length: 8 }, (_, i) => ({ index: i, cx: 1.3 * (i % 4), cy: 3 * Math.floor(i / 4) }));
+    expect(resnapEnMasse(cellules, sortie.centres)).toHaveLength(8);
+  });
+
+  it('le bandeau dit les deux comptes et la raison, en français simple', () => {
+    const annonces = modulesAnnoncesParLePlan(plan16, 16);
+    expect(annonces).toBe(16);
+    const phrase = phrasePlanApplique({ annonces, reposes: 8, emplacements: 8, positions: 16 }, fmt);
+    expect(phrase).toBe('Plan du moteur appliqué en partie — 8 modules reposés sur les 16 du plan : '
+      + 'la disposition en cours de ce pan n\'offre que 8 emplacements. Ctrl+Z revient à la disposition précédente.');
+    // 42 annoncés, 28 posés (rejeu R75, 604) : même phrase, mêmes comptes.
+    expect(phrasePlanApplique({ annonces: 42, reposes: 28, emplacements: 28, positions: 42 }, fmt))
+      .toContain('28 modules reposés sur les 42 du plan');
+    // Tout posé : la phrase d'avant, inchangée.
+    expect(phrasePlanApplique({ annonces: 16, reposes: 16, emplacements: 30, positions: 16 }, fmt))
+      .toBe('Plan du moteur appliqué — 16 modules reposés. Ctrl+Z revient à la disposition précédente.');
+    // Le plan rendu décrit moins de positions qu'annoncé : c'est cette raison-là qui est dite.
+    expect(phrasePlanApplique({ annonces: 16, reposes: 12, emplacements: 30, positions: 12 }, fmt))
+      .toContain('le plan rendu ne décrit que 12 positions de modules');
+    // Aucun compte publié : le compte annoncé est celui des positions lues.
+    expect(modulesAnnoncesParLePlan({ plans: [] }, 5)).toBe(5);
+  });
+
+  it('« Appliquer ce plan » passe par cette phrase dans les deux modes (grille et libre)', () => {
+    const source = readFileSync(fileURLToPath(new URL('../roof-tool-pro11.ts', import.meta.url)), 'utf8');
+    const corps = source.slice(source.indexOf('function appliquerPlan('), source.indexOf('let aimantationActive'));
+    expect(corps).toContain('modulesAnnoncesParLePlan(resultat, centres.length)');
+    expect(corps.match(/setStatus\(phrasePlanApplique\(/g)).toHaveLength(2);
+    expect(corps).not.toContain('`Plan du moteur appliqué —');
   });
 });
 
