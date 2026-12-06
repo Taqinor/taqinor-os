@@ -23,15 +23,19 @@ HEURES_PAR_JOUR_MAX = 24
 POURCENT_MAX = 100
 
 
-#: Les libellés que l'écran donne aux champs du groupe
-#: (``PanneauBatterie.helpers.js``, ``LIBELLES_SIMPLES``) : la phrase du refus
-#: et le champ disent le même mot. Les CLÉS du corps de refus ne changent pas.
+#: Les mots que l'écran AFFICHE sur la ``<label>`` de chaque champ du groupe
+#: (``GroupeAppoint.jsx``, ``CHAMPS_GROUPE``, sans l'unité entre parenthèses) ;
+#: le bandeau (``PanneauBatterie.helpers.js``, ``LIBELLES_SIMPLES``) dit les
+#: mêmes : UN mot par champ. Les CLÉS du corps de refus ne changent pas.
 LIBELLES = {
     'puissance_kw': 'Puissance du groupe',
-    'soc_demarrage_pct': 'Seuil de démarrage du groupe',
-    'soc_arret_pct': 'Seuil d’arrêt du groupe',
+    'soc_demarrage_pct': 'Démarre à',
+    'soc_arret_pct': 'S’arrête à',
     'heures_max_par_jour': 'Heures de marche maximum par jour',
 }
+#: La case « Il y a un groupe sur le site » (``GroupeAppoint.jsx``).
+LIBELLE_ACTIF = 'Il y a un groupe sur le site'
+_CHAMPS_DITS = ', '.join('« %s »' % LIBELLES[cle] for cle in LIBELLES)
 
 
 def _lire(groupe, cle, refuser, plage):
@@ -61,17 +65,15 @@ def valider_groupe(groupe, refuser):
     if groupe is None:
         return
     if not isinstance(groupe, dict):
-        refuser("Le groupe d'appoint est mal déclaré : renseignez sa "
-                "puissance, ses seuils de démarrage et d'arrêt et ses heures "
-                "de marche maximum par jour.", 'hors_reseau.groupe')
+        refuser("Le groupe d'appoint est mal déclaré : renseignez %s."
+                % _CHAMPS_DITS, 'hors_reseau.groupe')
     inconnues = sorted(set(groupe) - set(CLES_GROUPE))
     if inconnues:
-        refuser("Le groupe d'appoint n'a pas de champ de ce nom : seuls sa "
-                "présence, sa puissance, ses seuils de démarrage et d'arrêt "
-                "et ses heures de marche maximum par jour se déclarent.",
+        refuser("Le groupe d'appoint n'a pas de champ de ce nom : seuls « %s » "
+                "et %s se déclarent." % (LIBELLE_ACTIF, _CHAMPS_DITS),
                 'hors_reseau.groupe.%s' % inconnues[0])
     if not isinstance(groupe.get('actif'), bool):
-        refuser("Dites s'il y a un groupe sur le site : oui ou non.",
+        refuser("%s : dites oui ou non." % LIBELLE_ACTIF,
                 'hors_reseau.groupe.actif')
     if not groupe['actif']:
         return
@@ -89,10 +91,10 @@ def valider_groupe(groupe, refuser):
     if demarrage >= arret:
         # Règle ENTRE deux champs, chacun conforme au schéma publié : refus
         # d'état (409), jamais un 400 sur un corps conforme (api-fuzz #1573).
-        refuser("Le seuil de démarrage du groupe (%g %%) doit être "
-                "strictement sous le seuil d’arrêt du groupe (%g %%) : le "
+        refuser("%s (%g %%) doit être strictement sous %s (%g %%) : le "
                 "groupe démarre batterie basse et s'arrête batterie "
-                "rechargée." % (demarrage, arret),
+                "rechargée." % (LIBELLES['soc_demarrage_pct'], demarrage,
+                                LIBELLES['soc_arret_pct'], arret),
                 'hors_reseau.groupe.soc_demarrage_pct', etat=True)
     heures = _lire(groupe, 'heures_max_par_jour', refuser, 'au-dessus de 0 '
                    "et jusqu'à 24 h")
