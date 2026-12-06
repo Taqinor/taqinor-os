@@ -674,7 +674,7 @@ export function monterAtelierPose(ctx: Ctx, deps: AtelierPoseDeps = {}): Atelier
     rendreListe();
     deps.recalc?.();
     deps.rendreSite?.(); // T4-X9-012
-    deps.setStatus?.(`${r.pan.label} rétabli : la surface tracée est retirée.`);
+    deps.setStatus?.(`${r.pan.label} : pan rétabli, la surface tracée est retirée.`); // « pan » s'accorde, le nom (libre) non
   }
   annulerEl?.addEventListener('click', annulerRetrait);
 
@@ -1075,7 +1075,16 @@ export function construireChampSolPose(
     hauteurLibreM: null,
     aireTerrainM2: surface.areaM2 ?? null,
   });
-  const maillages = volumesTables(placement.tables, offX, offY, dim, `rp11-sol-${surface.id}`);
+  // ACAL1412 — l'EMPRISE du champ se dessine toujours : le tracé en cours disparaît à l'enregistrement et les tables
+  // n'existent qu'une fois le plan du moteur reçu ; sans ce fond le champ enregistré n'avait plus aucune trace à l'écran.
+  const [cx, cy] = centreContour(contourM);
+  const emprise = new THREE.Mesh(
+    new THREE.ShapeGeometry(formeContour(contourM, [cx, cy])),
+    new THREE.MeshBasicMaterial({ color: 0x4f9d69, transparent: true, opacity: dim ? 0.2 : 0.35, depthWrite: false, side: THREE.DoubleSide }),
+  );
+  emprise.name = `rp11-sol-${surface.id}-contour`;
+  emprise.position.set(cx + offX, cy + offY, 0.03);
+  const maillages = [emprise, ...volumesTables(placement.tables, offX, offY, dim, `rp11-sol-${surface.id}`)];
   const nonDessine = placement.tables.length ? [] : ['plan du moteur non reçu : aucune table posée'];
   return { maillages, placement, nonDessine };
 }

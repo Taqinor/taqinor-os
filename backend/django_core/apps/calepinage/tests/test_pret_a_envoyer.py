@@ -941,6 +941,29 @@ class KwcCoherentTest(SimpleTestCase):
         self.assertEqual(self._controle(131.04, None)['etat'], 'info')
         self.assertEqual(self._controle(None, 129.22)['etat'], 'info')
 
+    def _controle_avec_champ_au_sol(self, annonce, kwc_total, kwc_sol):
+        from apps.calepinage.services.pret_a_envoyer import (
+            controle_kwc_coherent,
+        )
+
+        pans = [{'kind': 'toit', 'modules': 6, 'kwc': 4.26},
+                {'kind': 'sol', 'modules': 40, 'kwc': kwc_sol}]
+        with mock.patch(MESURES, return_value={'kwc': kwc_total, 'pans': pans}):
+            return controle_kwc_coherent(_Layout(annonce))
+
+    def test_toit_et_champ_au_sol_comparent_le_toit_au_toit(self):
+        # ``result.kwc`` est le résumé du TOIT seul (contrat de ``pans_du_document``) ;
+        # la fiche des modules, elle, compte le toit ET le champ au sol (``mesures_du_document``).
+        # 4,26 kWc de toit contre 4,26 + 28,4 : même document, pas d'écart à nommer.
+        controle = self._controle_avec_champ_au_sol(4.26, 32.66, 28.4)
+        self.assertEqual(controle['etat'], 'ok')
+
+    def test_champ_au_sol_n_efface_pas_un_vrai_ecart_du_toit(self):
+        controle = self._controle_avec_champ_au_sol(4.5, 32.66, 28.4)
+        self.assertEqual(controle['etat'], 'a_regler')
+        self.assertIn('le document annonce 4,50 kWc', controle['valeur_texte'])
+        self.assertIn('donne 4,26 kWc', controle['valeur_texte'])
+
 
 LEAD = 'apps.crm.selectors.get_company_lead'
 #: ACAL2012 — la cible se lit sur la conception rangée (plus ``cible_depuis_lead``).

@@ -81,10 +81,13 @@ export default function BuilderCarte({
               className={pleinEcran3d ? 'h-full w-full bg-muted' : 'h-[56vh] min-h-[360px] w-full bg-muted'}
               role="application" aria-label="Carte 3D pour dessiner le toit"
             >
-              <div id="rp9-compass" className="rp9-compass" aria-hidden="true">
-                <div id="rp9-compass-arrow" className="rp9-compass-arrow"><span>N</span><span>S</span></div>
-              </div>
             </div>
+            {/* ACAL1904 — la boussole est un BOUTON hors de `#rp9-map` : un clic dessus remet le nord (contrôle MapLibre) et
+                n'atteint jamais la carte, donc ne pose jamais de point de tracé. */}
+            <button id="rp9-compass" type="button" className="rp9-compass" aria-label="Remettre le nord en haut"
+              title="Remettre le nord en haut" onClick={() => mapWrapRef?.current?.querySelector('.maplibregl-ctrl-compass')?.click()}>
+              <span id="rp9-compass-arrow" className="rp9-compass-arrow"><span>N</span><span>S</span></span>
+            </button>
             {/* VT13 — la photo RÉELLE du toit (visite terrain validée + calée)
                 se drape en calque de FOND du contour, dans le même repère.
                 Le builder vendored n'est pas touché : ce calque flotte

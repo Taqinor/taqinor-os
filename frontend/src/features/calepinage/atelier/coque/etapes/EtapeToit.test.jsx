@@ -1206,6 +1206,36 @@ describe('ACAL1904 — carte d’adresse sans toit', () => {
     }
   })
 
+  // ACAL1904 — la boussole était `aria-hidden` + `pointer-events: none`, dans la carte : un clic dessus tombait sur la carte et
+  // y posait un point de tracé. Elle est un bouton HORS de la carte : il remet le nord (le contrôle de MapLibre) et la carte n'en voit rien.
+  it('un clic sur la boussole remet le nord et ne pose JAMAIS de point sur la carte', async () => {
+    const roofbuilder = document.createElement('style')
+    roofbuilder.textContent = readFileSync(resolve(process.cwd(), 'src/styles/roofbuilder.css'), 'utf8')
+    document.head.appendChild(roofbuilder)
+    try {
+      await rendreCarte()
+      const nord = vi.fn()
+      const control = document.createElement('button')
+      control.className = 'maplibregl-ctrl-compass'
+      control.addEventListener('click', nord)
+      document.querySelector('[data-testid="rp9-map-wrap"]').appendChild(control) // (le vrai contrôle vit dans la carte ; MapLibre ignore ses clics)
+      const carte = vi.fn()
+      for (const type of ['pointerdown', 'mousedown', 'click']) document.getElementById('rp9-map').addEventListener(type, carte)
+      const boussole = document.getElementById('rp9-compass')
+      expect(boussole.tagName).toBe('BUTTON')
+      expect(boussole.getAttribute('aria-hidden')).toBeNull()
+      expect(boussole.getAttribute('aria-label')).toBe('Remettre le nord en haut')
+      expect(cs(boussole).pointerEvents).toBe('auto')
+      expect(boussole.closest('#rp9-map')).toBeNull()
+      for (const type of ['pointerdown', 'mousedown']) boussole.dispatchEvent(new MouseEvent(type, { bubbles: true }))
+      boussole.click()
+      expect(nord).toHaveBeenCalledTimes(1)
+      expect(carte).not.toHaveBeenCalled()
+    } finally {
+      roofbuilder.remove()
+    }
+  })
+
   it('au repos la carte ne tient que la hauteur d’un champ ; elle ne déplie notes et date que pendant la saisie', async () => {
     const carte = await rendreCarte()
     // 44 px : aucun remplissage ni filet autour d'un champ de 44 px et d'un bouton de 44 px.

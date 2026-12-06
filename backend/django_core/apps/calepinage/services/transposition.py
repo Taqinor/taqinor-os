@@ -171,7 +171,7 @@ def transposer_serie_horizontale(serie, plan, contexte):
         raise EntreeInvalide(
             "Le site n'a pas de point GPS : la position du soleil, donc la "
             "transposition vers le plan, se calcule à une latitude et une "
-            "longitude. Posez l'épingle du site (« roof_layout.pin »).",
+            "longitude. Posez l'épingle du site.",
             champ='site.pin')
     instant_soleil = (serie.get('meteo') or {}).get('instant_soleil') or INSTANT_MILIEU_DE_L_HEURE
     vers_utc = datetime.timedelta(minutes=instant_soleil['minutes_apres_l_heure'] - _decalage_minutes(serie))
