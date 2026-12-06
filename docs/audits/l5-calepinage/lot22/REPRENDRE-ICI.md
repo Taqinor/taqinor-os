@@ -155,3 +155,22 @@ du lot 22 : ouvrir une PR de documents depuis cette branche (fusionner `origin/m
   « Le plus de panneaux » dit « Aucun panneau ne tient… » sans la cause (retrait de rive) quand le lead n'a pas de
   facture (`EtapePanneaux.jsx::CombienDePanneaux`, `motifMaxSansChiffre`) ; ACAL962, ACAL1509 : geste à rejouer écrit
   dans `verdicts-R91.md` ; ACAL1540 : texte de la tâche à amender.
+
+## 9. État à 14 h 40 UTC — coches, tri des 125, lot 23 ouvert
+
+- **869 tâches cochées** sur `lot22/suite-preuves` (864 dans la PR + ACAL1662, ACAL1985, ACAL719, ACAL1812, ACAL500,
+  toutes sur l'enregistrement `2026-12-06-c1ac88ed8` : repasser ces 5 identifiants à `cocher22.py` à chaque nouvelle coche).
+- Verdicts rendus : `verdicts-R84.md` (1 cochable sur 10), `verdicts-R89.md` (1 sur 8), `verdicts-R91.md` (3 sur 7) ;
+  chaque fichier donne le geste exact à rejouer ou le défaut. R85 (Panneaux) : encore en cours.
+- **Tri des 125 « sort non établi »** : `tri-F-a.md` et `tri-F-b.md`. Résultat : **100 n'ont AUCUN verdict** (citées
+  dans `missions-R40-suite.md`, jamais jugées : à rejouer ou à juger sur leur trace si elle existe), 13 défauts du
+  produit, 4 gestes à rejouer, 7 textes à amender ou décisions, 1 jugée cochable non cochée (ACAL1549 : retenue
+  exprès, sa preuve s'appuie sur une trace plus ancienne — à trancher par un vérificateur sur `c1ac88ed8`).
+  Donc à rejouer en tout : les 81 de la case A + environ 100.
+- **Lot 23 ouvert** : branche d'intégration `origin/dev-lot23` (= tête de la PR du lot 22). Lanes lancées, chacune
+  pousse après chaque commit :
+  - `lot23/vue-client-chiffres` (opus) : la vue client affiche une autre production que l'atelier et un pourcentage de
+    consommation forfaitaire (`client/vueClient.helpers.js::tuilesClient`) — PRIORITÉ, chiffre vu par un client ;
+  - `lot23/atelier-react` (sonnet) : ACAL1504, ACAL1705, ACAL866 (a), ACAL1443, « Proposer ce contour » muet.
+  À plier sur `dev-lot23` après critique (opus, lecture seule), puis PR du lot 23 quand le lot 22 est fusionné
+  (fusionner `origin/main` dans `dev-lot23` d'abord).
