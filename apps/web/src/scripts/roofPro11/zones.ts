@@ -15,7 +15,7 @@ import { type AreaRecord, type GabaritZone } from './types';
 import { type RoofShapePan, type RoofShapePreset } from './scene3d';
 import { geodesicAreaM2, isSimplePolygon, pointInPolygon, type LngLat } from '../../lib/roof';
 import { referenceContourRing } from './prefill'; // ACAL71 — le validateur de contour UNIQUE
-import { economieAffichee, facteurDerateAnnuel } from './optimizer'; // ACAL356 — le dérate UNIQUE (ombrage × horizon)
+import { economieAffichee, facteurDerateAnnuel, poseDessineeDuPanActif } from './optimizer'; // ACAL356 — le dérate UNIQUE (ombrage × horizon)
 import { type Obstacle } from '../../lib/obstacles';
 import { pivoterSite } from './siteRotation'; // ACAL514
 import { motifPanVerrouille } from './panVerrouille'; // ACAL520
@@ -514,7 +514,7 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
     // plafonnées à la facture (1 ⇒ chiffres du solveur inchangés).
     const f = facteurDerateAnnuel(ctx);
     // ACAL1514 — la pose DESSINÉE (« − » / « + » en disposition personnalisée) prime sur le gagnant du solveur, qui ne bouge pas.
-    const dessinee = ctx.layoutMode ? (ctx.freeMode ? ctx.freeState?.panels.length : ctx.layoutState?.occupied.size) : undefined;
+    const dessinee = poseDessineeDuPanActif(ctx); // lot 22 — le même nombre que la note du nombre de panneaux
     const n = dessinee != null && dessinee !== w.placedCount ? dessinee : w.placedCount;
     if (n <= 0) return null;
     const echelle = n / w.placedCount;
