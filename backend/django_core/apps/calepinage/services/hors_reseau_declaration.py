@@ -28,30 +28,34 @@ def valider_hors_reseau(saisie):
     if saisie is None:
         return []
     if not isinstance(saisie, dict):
-        _refus_champ("« hors_reseau » doit être un objet {actif, "
-                     "jours_autonomie…} (reçu : %s)."
-                     % type(saisie).__name__, 'hors_reseau')
+        _refus_champ("Le mode hors réseau est mal déclaré : renseignez si le "
+                     "site est hors réseau, ses jours d’autonomie, ses seuils "
+                     "de protection et son groupe d’appoint.", 'hors_reseau')
     inconnues = sorted(set(saisie) - set(CLES_HORS_RESEAU))
     if inconnues:
-        _refus_champ("Champ hors réseau inconnu : « %s ». Champs admis : %s."
-                     % (inconnues[0], ', '.join(CLES_HORS_RESEAU)),
+        # Le champ fautif est dit par le chemin du refus ; aucune liste de
+        # clés techniques n'est servie à l'écran.
+        _refus_champ("Le mode hors réseau n'a pas de champ de ce nom : seuls "
+                     "le site hors réseau, les jours d’autonomie, l’énergie "
+                     "de départ de la banque, les seuils de protection et le "
+                     "groupe d’appoint se déclarent.",
                      'hors_reseau.%s' % inconnues[0])
     if 'actif' in saisie and not isinstance(saisie['actif'], bool):
-        _refus_champ("« actif » vaut vrai (hors réseau) ou faux (raccordé).",
+        _refus_champ("Dites si le site est hors réseau : oui ou non.",
                      'hors_reseau.actif')
     jours = saisie.get('jours_autonomie')
     if jours not in (None, ''):
         nombre = _nombre(jours)
         if not _fini(nombre) or nombre <= 0:
-            _refus_champ("« jours_autonomie » : saisissez un nombre de jours "
-                         "strictement positif (reçu : « %s »)." % jours,
+            _refus_champ("Jours d’autonomie : saisissez un nombre de jours "
+                         "strictement positif.",
                          'hors_reseau.jours_autonomie')
     etat = saisie.get('etat_initial_kwh')
     if etat not in (None, ''):
         nombre = _nombre(etat)
         if not _fini(nombre) or nombre < 0:
-            _refus_champ("« etat_initial_kwh » : saisissez un nombre positif "
-                         "ou nul (reçu : « %s »)." % etat,
+            _refus_champ("Énergie de départ de la banque : saisissez un "
+                         "nombre positif ou nul, en kWh.",
                          'hors_reseau.etat_initial_kwh')
     _valider_seuils(saisie.get('seuils'), _refus_champ)
     _groupe_appoint.valider_groupe(saisie.get('groupe'), _refus_champ)  # ACAL800
