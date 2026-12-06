@@ -7454,15 +7454,15 @@ decisions:
     source: "fondateur, question interactive du 06/12/2026, quatrième séance (option recommandée) ; docs/audits/l5-calepinage/lot22/reponses-fondateur-0612-d.md n° 4"
     taches: [ACAL2059, ACAL2061, ACAL2065]
   - id: D-ACAL-244
-    question: "La garde de taille des fichiers (un fichier de plus de 2 000 lignes ou une fonction de plus de 100 lignes ne grossit pas) bloque le lot 22 sur 8 constats et occupe des lanes à déplacer du code : la campagne L5 calepinage doit-elle continuer à la respecter ?"
+    question: "Les plafonds de taille (fichier de plus de 2 000 lignes, fonction de plus de 100 lignes, fonction neuve de plus de 60 lignes, poids du module calepinage, poids total des pages du site, poids par morceau, nombre de morceaux) bloquent le lot 22 et occupent des lanes : la campagne L5 calepinage doit-elle continuer à les respecter ?"
     options:
-      - cle: qualite_seule_taille_ignoree
-        texte: "Non : pendant toute la campagne L5 calepinage, la taille des fichiers n'est pas un critère ; les lanes ne travaillent que la qualité (défauts, chiffres, messages, preuves) ; la garde est levée par des exceptions écrites sur une tâche cochée de chaque lot"
-      - cle: garder_la_garde
-        texte: "Oui : chaque lot déplace le code qu'il ajoute hors des gros fichiers avant de fusionner"
-    reponse: qualite_seule_taille_ignoree
+      - cle: qualite_seule_toutes_tailles_ignorees
+        texte: "Non : pendant toute la campagne L5 calepinage AUCUNE taille n'est un critère, sur tout l'ERP (fichiers, fonctions, poids des pages) ; les lanes ne travaillent que la qualité (défauts, chiffres, messages, preuves)"
+      - cle: garder_les_plafonds
+        texte: "Oui : chaque lot tient ses plafonds avant de fusionner"
+    reponse: qualite_seule_toutes_tailles_ignorees
     date: "2026-12-06"
-    source: "fondateur, 06/12/2026, mot pour mot : « oublie la taille des fichier pour l'instant pour tout cette L5 calepinage, work only on quality » ; appliqué au lot 22 par huit lignes « Exception C20 » (FICHIER_MUR et FONCTION_MUR sur apps/calepinage, apps/ventes, apps/web/src, frontend calepinage) portées par la tâche cochée ACAL1965 ; chaque lot suivant de la campagne porte les mêmes lignes sur une de ses tâches cochées ; « pour l'instant » : dette à reprendre quand le fondateur le dit (fichiers grossis au lot 22 : roof-tool-pro11.ts, chaine_pertes.py, electrique.py, quote_engine/builder.py, generate_devis_premium.py, test_regles_calcul_nouveaux_rendus.py) ; ne touche NI le plafond de poids des pages (D-ACAL-240), NI les autres règles de la garde (façades, réglages, gardes neuves), NI les fichiers de référence"
+    source: "fondateur, 06/12/2026, mot pour mot : « oublie la taille des fichier pour l'instant pour tout cette L5 calepinage, work only on quality », puis, l'orchestrateur ayant d'abord gardé le plafond de poids des pages : « je parlais de toute les tailles de fichier de page et de tout lerp de touuuut » ; appliqué au lot 22 : (1) lignes « Exception C20 » FICHIER_MUR, FONCTION_MUR et FONCTION_NEUVE sur backend/, frontend/, apps/ et scripts/, portées par la tâche cochée ACAL1965 — chaque lot suivant de la campagne les porte sur une de ses tâches cochées ; (2) plafonds de poids mis hors d'atteinte, la mesure reste imprimée : module calepinage 203 -> 400 Ko (budget.test.mjs), total du site 4215 -> 6000 Ko, morceau 350 -> 700 Ko, outil toiture 665 -> 1000 Ko, nombre de morceaux 635 -> 900 (check_bundle_budget.mjs) — ces valeurs sont le choix de l'orchestrateur, le fondateur n'a pas donné de nombre ; « pour l'instant » : dette à reprendre quand le fondateur le dit (resserrer chaque plafond à la mesure du moment ; fichiers grossis au lot 22 : roof-tool-pro11.ts, quote_engine/builder.py, generate_devis_premium.py, test_regles_calcul_nouveaux_rendus.py) ; remplace D-ACAL-240 pour la durée de la campagne ; ne touche NI les fichiers de référence (D-ACAL-242), NI les autres gardes (façades, réglages, gardes neuves, tests)"
     taches: [ACAL1965]
   - id: D-APOD-1
     question: "Le passe-outre du Directeur reconnaît le Directeur au droit « Voir le journal », que tout Administrateur peut octroyer à n'importe quel rôle : qui est Directeur ?"
