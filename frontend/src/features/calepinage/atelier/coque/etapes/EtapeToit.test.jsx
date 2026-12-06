@@ -937,14 +937,21 @@ describe('Étape Toit — Dimensions renvoyées au constructeur', () => {
 
 describe('Étape Toit — budget de contrôles et thème', () => {
   it('contrôles visibles de l’écran (panneau + calques de carte) : 15 avec plusieurs pans, 13 avec un seul (sélecteur de calepinage-mesures-ecran)', () => {
-    rendre()
     const SEL = 'button, a[href], input, select, textarea, [role=tab]'
-    const panneau = [...document.querySelectorAll('.cal-etape-toit')].flatMap((n) => [...n.querySelectorAll(SEL)])
-    const carte = [...surCarte.querySelectorAll(SEL)]
+    const compter = () => ({
+      panneau: [...document.querySelectorAll('.cal-etape-toit')].flatMap((n) => [...n.querySelectorAll(SEL)]).length,
+      carte: surCarte.querySelectorAll(SEL).length,
+    })
+    rendre()
     // Panneau : Longueur, Largeur, (plusieurs pans : Longueur du pan, Largeur du pan), Confirmer, Je ne la connais pas, + Ajouter (les lignes d'obstacles sont des
     // options d'une liste à UNE tabulation ; « Modifier la pente » est un <summary>). Carte : 8 de la barre.
-    expect(panneau.length).toBe(7)
-    expect(carte.length).toBe(8)
+    expect(compter()).toEqual({ panneau: 7, carte: 8 })
+    // Un seul pan : le pan est le toit, la ligne « du pan » et ses deux champs disparaissent (Dimensions, `pans > 1`).
+    cleanup()
+    document.body.innerHTML = ''
+    rendre({}, (hote) => hote.querySelector('#rp9-areas-list li[data-area-row="area-2"]').remove())
+    expect(screen.queryByLabelText('Longueur du pan')).toBeNull()
+    expect(compter()).toEqual({ panneau: 5, carte: 8 })
   })
 
   it('51-etape-toit.css : aucune couleur littérale, toutes les couleurs passent par les jetons', () => {
