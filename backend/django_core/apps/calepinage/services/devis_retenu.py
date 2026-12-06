@@ -181,6 +181,42 @@ def _watt_du_module_de_la_conception(calepinage, valeurs):
     return int(trouve.group(1)) if trouve else None
 
 
+def taille_des_factures(calepinage, conception, watt=None):
+    """ACAL1900 (rejeu R75) — ``(panneaux, kwc)`` de l'option retenue que l'atelier sert comme CIBLE : la taille
+    des factures, jamais la pose. Une pose enregistrée à la main relance la conception (D-ACAL-97, voulu) qui
+    IMPOSE alors son compte (``valeurs[option].nb_panneaux`` de source ``impose`` et ``entrees_utilisees.pose``,
+    ``ventes/conception/valeurs.py::dire_l_impose``) : servir ce compte comme « Factures du lead » faisait de la
+    pose sa propre cible (16 posés ⇒ « Recommandé 16 », l'écart à la cible disparu). La taille des factures reste
+    alors celle que le moteur a dimensionnée depuis les consommations, rangée dans la même conception
+    (``blocs.dimensionnement.recommandation``, ``recommandation_avec`` pour l'option avec batterie), comptée dans
+    le module de la conception (``watt``) par LA règle du moteur (``panneaux_pour_la_meme_puissance``). Hors de ce
+    cas (pas de pose imposée, taille souhaitée du lead souveraine, porteur sans lead, aucun dimensionnement rangé),
+    la valeur de la conception telle quelle. Aucune lecture de plus hors d'une pose imposée."""
+    option = conception.get('option_retenue')
+    valeurs = (conception.get('valeurs') or {}).get(option) or {}
+    panneaux = (valeurs.get('nb_panneaux') or {}).get('valeur')
+    kwc = (valeurs.get('puissance_kwc') or {}).get('valeur')
+    if (valeurs.get('nb_panneaux') or {}).get('source') != 'impose' \
+            or not (conception.get('entrees_utilisees') or {}).get('pose'):
+        return panneaux, kwc
+    bloc = (conception.get('blocs') or {}).get('dimensionnement') or {}
+    # L'option avec batterie sans optimum propre garde la taille de base (``decider_taille_residentielle``).
+    ligne = (option == 'avec' and bloc.get('recommandation_avec')) or bloc.get('recommandation')
+    try:
+        kwc_factures = round(float(ligne['kwc']), 2)
+        panneaux_factures = int(ligne['panneaux'])
+    except (KeyError, TypeError, ValueError):
+        return panneaux, kwc
+    if kwc_factures <= 0 or panneaux_factures <= 0 or _source_de_la_taille(calepinage) != 'factures':
+        return panneaux, kwc
+    if not watt:
+        return panneaux_factures, kwc_factures
+    from .equipements import panneaux_pour_la_meme_puissance
+
+    nombre = panneaux_pour_la_meme_puissance(kwc_factures, watt)
+    return nombre, round(nombre * float(watt) / 1000, 2)
+
+
 def cible_de_la_conception(calepinage):
     """ACAL2012 — la cible de l'atelier : la taille de la conception COURANTE (option que
     le moteur retient), avec ou sans devis — un devis lié, même envoyé, n'est plus la
@@ -210,9 +246,8 @@ def cible_de_la_conception(calepinage):
         return _refus(refus.get('message') or '', code)
     option = conception.get('option_retenue')
     valeurs = (conception.get('valeurs') or {}).get(option) or {}
-    panneaux = (valeurs.get('nb_panneaux') or {}).get('valeur')
-    kwc = (valeurs.get('puissance_kwc') or {}).get('valeur')
     watt = _watt_du_module_de_la_conception(calepinage, valeurs)
+    panneaux, kwc = taille_des_factures(calepinage, conception, watt)
     # Lane E9 — la version et la raison (mots de l'utilisateur) de CETTE conception : l'atelier dit pourquoi
     # ses chiffres ont changé depuis son ouverture, jamais en silence (aucune lecture de plus : même conception).
     return {'panneaux': panneaux, 'kwc': kwc, 'panel_watt': watt, 'source': _source_de_la_taille(calepinage),
