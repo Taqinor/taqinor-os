@@ -584,8 +584,8 @@ describe('ACAL2023 — la vue client lit la conception courante servie', () => {
     const tuiles = tuilesClient(document, INCOMPLET, CHIFFRAGE)
     expect(tuiles.map((t) => t.cle)).toEqual(['panneaux', 'kwh', 'couverture'])
     expect(tuiles[1].valeur.replace(/\s/g, ' ')).toBe('11 480')
-    expect(tuiles[1].libelle).toBe('kWh par an') // lot 23 : le mot de l'atelier (« Production de la conception »), pas « estimation »
-    expect(tuiles[1].etiquette).toBe('Conception')
+    expect(tuiles[1].libelle).toBe('kWh par an')
+    expect(tuiles[1].etiquette).toBe('Estimation de la pose') // D-ACAL-88 : avant un résultat complet, « estimation de la pose »
     expect(tuiles[1].nature).toBeUndefined() // pose réelle : pas de pertes par défaut à dire
     expect(tuiles[2].valeur).toBe('82 %') // la part SERVIE — le résultat publié disait 35 %
     // pertes par défaut (production de la ville, pas de la pose) : DITES
@@ -635,8 +635,8 @@ describe('ACAL2023 — la vue client lit la conception courante servie', () => {
     // lot 23 — simulation à jour : la part de la tuile « De la consommation » des Résultats
     expect(tuilesClient(document, { ...RESULTAT, autoconsommation: bilanPropre }, CHIFFRAGE)
       .find((t) => t.cle === 'couverture').valeur).toBe('35 %')
-    const avant = { ...RESULTAT, autoconsommation: { taux_couverture: 0.82 } }
-    expect(tuilesClient(document, avant, CHIFFRAGE).find((t) => t.cle === 'couverture').valeur).toBe('82 %')
+    const avant = { ...RESULTAT, autoconsommation: { taux_couverture: 0.64 } } // ≠ 82 % de la conception : c'est bien la part simulée
+    expect(tuilesClient(document, avant, CHIFFRAGE).find((t) => t.cle === 'couverture').valeur).toBe('64 %')
   })
 
   it('B1 — conception d’une AUTRE taille que la pose : aucun nombre de production ni de couverture, une phrase vraie ; même taille : les nombres', async () => {
@@ -683,9 +683,9 @@ describe('ACAL2023 — la vue client lit la conception courante servie', () => {
     prod.textContent = '5 571 kWh/an'
     await waitFor(() => expect(screen.getByTestId('client-tuile-kwh')).toBeInTheDocument(), { timeout: 5000 })
     const tuile = screen.getByTestId('client-tuile-kwh')
-    expect(tuile.textContent.replace(/\s/g, ' ')).toMatch(/^11 480Conception ?kWh par an$/)
+    expect(tuile.textContent.replace(/\s/g, ' ')).toMatch(/^11 480Estimation de la pose ?kWh par an$/)
     expect(screen.getAllByTestId('client-tuile-kwh')).toHaveLength(1)
-    expect(screen.getByTestId('client-mention-pertes')).toHaveTextContent('Production de la conception : pertes par défaut')
+    expect(screen.getByTestId('client-mention-pertes')).toHaveTextContent('Estimation de la pose : pertes par défaut')
     expect(screen.getByTestId('client-tuile-couverture')).toHaveTextContent('82 %')
     expect(texteVisible(screen.getByTestId('cal-coque'))).not.toMatch(/5.571|52.695|au plus|borne haute/)
     prod.textContent = '—'
@@ -728,11 +728,12 @@ describe('ACAL2023 — la vue client lit la conception courante servie', () => {
 
 /* Lot 23 (rejeu R89) — « Montrer au client » montre LE chiffre de l'étape Résultats, lu par le même sélecteur
    (`production/chiffresServis.js::etatSimulation`) : simulation à jour et complète ⇒ SON P50, sous les mots de l'atelier
-   (« Simulation à jour », « Production la première année »), jamais « Estimation » ; sans elle, la production de la conception,
-   sous le mot de l'atelier (« Production de la conception »). Réponses du serveur : les échantillons du contrat, jamais retapés. */
+   (« Simulation à jour », « Production la première année »), jamais « Estimation » ; sans elle (jamais simulé, périmé…), la
+   production de la conception, dite « Estimation de la pose » (D-ACAL-88). Réponses du serveur : les échantillons du contrat. */
 describe('Lot 23 — la vue client montre les chiffres de l’atelier', () => {
   const SIMULE = exempleContrat('calepinage', 'calepinage_resultat')
   const PERIME = exempleContrat('calepinage', 'calepinage_resultat', 'exemple_perime')
+  const JAMAIS = exempleContrat('calepinage', 'calepinage_resultat', 'exemple_vide') // `simule: false`, jamais simulé
   const P50 = Math.round(SIMULE.production.total.p50_kwh)
   // Le document enregistré de CETTE pose (autant de panneaux que la pose servie) et une conception de la même taille dont la
   // production n'est PAS celle de la simulation : le cas du rejeu.
@@ -751,12 +752,29 @@ describe('Lot 23 — la vue client montre les chiffres de l’atelier', () => {
     expect(kwh.etiquette).toBe('Simulation à jour')
     expect(kwh.libelle).toBe('kWh la première année')
     expect(JSON.stringify(kwh)).not.toMatch(/estimation/i)
-    // simulation périmée : l'atelier dit « Production de la conception » ; la vue, la même, jamais un troisième chiffre
-    const conception = tuilesClient(document, PERIME, CONCEPTION).find((t) => t.cle === 'kwh')
-    expect(chiffreDe(conception.valeur)).toBe(KWH_CONCEPTION)
-    expect(conception.etiquette).toBe('Conception')
-    expect(conception.libelle).toBe('kWh par an')
-    expect(JSON.stringify(conception)).not.toMatch(/estimation/i)
+    // périmée ou jamais simulée : la production de la conception (jamais un troisième chiffre), dite « estimation de la pose »
+    for (const avant of [PERIME, JAMAIS]) {
+      const conception = tuilesClient(document, avant, CONCEPTION).find((t) => t.cle === 'kwh')
+      expect(chiffreDe(conception.valeur)).toBe(KWH_CONCEPTION)
+      expect(conception.etiquette).toBe('Estimation de la pose')
+      expect(conception.libelle).toBe('kWh par an')
+    }
+  })
+
+  it('à l’écran, périmée ou jamais simulée : la pilule et la mention disent « Estimation de la pose » (D-ACAL-88)', async () => {
+    api.layout.mockResolvedValue({ data: { roof_layout: { zones: [ZONE_POSE] }, empreinte_document: 'e' } })
+    api.designContext.mockResolvedValue(contexteAvec(CONCEPTION))
+    for (const [i, avant] of [PERIME, JAMAIS].entries()) {
+      if (i) { cleanup(); oublierLecturesServies() }
+      api.resultat.mockResolvedValue({ data: avant })
+      rendre()
+      await waitFor(() => expect(screen.getByTestId('client-tuile-kwh')).toBeInTheDocument())
+      const tuile = screen.getByTestId('client-tuile-kwh')
+      expect(chiffreDe(tuile.querySelector('.cal-client-marine-gros').textContent)).toBe(KWH_CONCEPTION)
+      expect(tuile.querySelector('.cal-client-pilule')).toHaveTextContent(/^Estimation de la pose$/)
+      expect(screen.getByText(/^Estimation de la pose.*\. Les montants figurent dans le devis\.$/)).toBeInTheDocument()
+      expect(screen.getByTestId('cal-vue-client').textContent).not.toMatch(/Simulation à jour/)
+    }
   })
 
   it('à l’écran, au téléphone et au bureau : le P50 de la simulation, « Simulation à jour », aucune « Estimation »', async () => {

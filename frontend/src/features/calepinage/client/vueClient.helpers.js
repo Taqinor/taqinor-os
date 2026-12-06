@@ -130,9 +130,11 @@ const calculEnCours = (chiffrage) => (chiffrage?.omissions ?? [])
 export const PRODUCTION_A_LA_MISE_A_JOUR = 'Production : calculée à la mise à jour de la conception.'
 
 /** Lot 23 — le mot de l'atelier pour chaque production montrée (la pilule de la carte bleu nuit) : « Simulation à jour »
-    (`CoqueAtelier`, P50 de l'étape Résultats) ou la conception (« Production de la conception », étape Résultats). */
+    (`CoqueAtelier`, P50 de l'étape Résultats) ; avant un résultat complet (jamais simulé, périmé, en cours, incomplet),
+    « Estimation de la pose » — D-ACAL-88 (réponse `estimation_pose` : « l'estimation de la pose, dite « estimation de la
+    pose » »). */
 export const ETIQUETTE_SIMULATION = 'Simulation à jour'
-export const ETIQUETTE_CONCEPTION = 'Conception'
+export const ETIQUETTE_ESTIMATION = 'Estimation de la pose'
 
 /** Lot 23 — la simulation de l'étape Résultats est-elle celle de CE document ? À jour et complète (LE sélecteur de l'étape,
     `etatSimulation`) et comptant les panneaux dessinés : sinon ce n'est pas la pose montrée au client. */
@@ -204,7 +206,7 @@ export function tuilesClient(document, resultat, chiffrage = null, moteur = null
   if (kwh > 0) {
     const pertesParDefaut = chiffrage.production_annuelle_kwh.source !== 'calepinage_enregistre'
     tuiles.push({
-      cle: 'kwh', valeur: formatNumber(Math.round(kwh), { locale: 'fr' }), libelle: 'kWh par an', etiquette: ETIQUETTE_CONCEPTION,
+      cle: 'kwh', valeur: formatNumber(Math.round(kwh), { locale: 'fr' }), libelle: 'kWh par an', etiquette: ETIQUETTE_ESTIMATION,
       marine: true, ...(pertesParDefaut ? { nature: 'pertes' } : {}),
     })
     return tuileCouverture(partConception())

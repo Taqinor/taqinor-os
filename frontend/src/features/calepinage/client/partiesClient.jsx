@@ -120,7 +120,7 @@ export function PuceProjet({ titre, sousTitre }) {
 
 /** La mention sous les chiffres, seulement avec ses données servies (jamais un montant). Lot 23 — les mots de l'étape
     Résultats : « Production la première année » (simulation à jour ; « année moyenne » seulement quand le résultat le sert,
-    `portee`) ou « Production de la conception » ; jamais « Estimation ». */
+    `portee`) ; avant un résultat complet, « Estimation de la pose » (D-ACAL-88) — jamais à côté du P50. */
 function Mentions({ tuiles, ville }) {
   const miseAJour = tuiles.find((t) => t.cle === 'miseajour')
   const kwh = tuiles.find((t) => t.cle === 'kwh')
@@ -136,12 +136,12 @@ function Mentions({ tuiles, ville }) {
       )}
       {kwh && !kwh.nature && (
         <span className="cal-client-mention">
-          {`Production de la conception${lieu}. Les montants figurent dans le devis.`}
+          {`Estimation de la pose${lieu}. Les montants figurent dans le devis.`}
         </span>
       )}
       {kwh?.nature === 'pertes' && (
         <span className="cal-client-mention" data-testid="client-mention-pertes">
-          {'Production de la conception : pertes par défaut. Les montants figurent dans le devis.'}
+          {'Estimation de la pose : pertes par défaut. Les montants figurent dans le devis.'}
         </span>
       )}
     </>
