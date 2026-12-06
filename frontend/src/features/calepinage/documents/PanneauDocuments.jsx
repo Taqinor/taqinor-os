@@ -105,11 +105,7 @@ function ErreursSortie({ erreurs }) {
       data-testid="cal-doc-erreurs"
     >
       {erreurs.map((e) => (
-        <li key={`${e.champ}-${e.message}`}>
-          {e.champ ? <strong>{e.champ}</strong> : null}
-          {e.champ ? ' — ' : ''}
-          {e.message}
-        </li>
+        <li key={`${e.champ}-${e.message}`}>{e.message}</li>
       ))}
     </ul>
   )

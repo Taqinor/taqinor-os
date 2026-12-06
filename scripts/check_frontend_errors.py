@@ -54,6 +54,13 @@ TEST_MARKERS = (".test.", ".spec.")
 RE_STRINGIFY = re.compile(r"JSON\.stringify\(\s*(err|error)\b")
 # 2) Toast qui passe l'objet d'erreur BRUT (jamais un message).
 RE_TOAST_RAW = re.compile(r"toast\.(error|warning)\(\s*(err|error)\s*[,)]")
+# 4) Lot 22 - sous features/calepinage : un NUMERO d'erreur interpole dans une phrase
+#    (`erreur ${status}`, `code ${e.response.status}`, `(HTTP ${code})`). Regle du fondateur :
+#    l'ecran dit ce qui s'est passe et quoi faire, jamais un numero. Les identifiants
+#    de test (`calx249-code-${x.code}`) n'ont ni espace ni parenthese avant `${`.
+CALEPINAGE_PREFIX = "frontend/src/features/calepinage/"
+RE_NUMERO_ERREUR = re.compile(
+    r"\b(erreur|code|error|http)\b[ (:]*\$\{[^}]*\b(status|code|statusCode)\b", re.I)
 
 # Allowlist VOLONTAIREMENT VIDE : le dernier site a été purgé par EZ16. Toute
 # entrée ajoutée ici doit être justifiée en commentaire ET datée.
@@ -100,6 +107,10 @@ def scan() -> list[str]:
                     offenders.append(
                         f"{rel}:{lineno} — JSON brut affiche a l'utilisateur "
                         f"(utiliser lib/frenchError.js)")
+                if rel.startswith(CALEPINAGE_PREFIX) and RE_NUMERO_ERREUR.search(line):
+                    offenders.append(
+                        f"{rel}:{lineno} — numero d'erreur dans une phrase affichee "
+                        f"(dire ce qui s'est passe et quoi faire, sans numero)")
                 if RE_TOAST_RAW.search(line):
                     offenders.append(
                         f"{rel}:{lineno} — toast.error(err) nu "

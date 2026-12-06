@@ -478,7 +478,10 @@ describe('Raccordement — limites du distributeur (ACAL830)', () => {
     await userEvent.click(screen.getByTestId('calx244-enregistrer'))
     expect(await screen.findByTestId('calx244-erreur-plages_plafond_injection[0]'))
       .toHaveTextContent('chevauche')
-    expect(screen.getByTestId('calx244-bandeau')).toHaveTextContent('plages_plafond_injection[0]')
+    // Règle du fondateur (lot 22) : le bouton nomme la plage en français, jamais la clé du serveur.
+    const bouton = screen.getByTestId('calx244-aller-plages_plafond_injection[0]')
+    expect(bouton).toHaveTextContent('Plage horaire 1 du plafond d’injection')
+    expect(screen.getByTestId('calx244-bandeau').textContent).not.toMatch(/plages_plafond_injection/)
   })
 
   it('aucune plage ni valeur : null postés, section repliée ; la quatrième plage est refusée par le bouton masqué', async () => {

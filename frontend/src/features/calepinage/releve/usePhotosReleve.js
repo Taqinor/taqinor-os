@@ -87,8 +87,8 @@ export default function usePhotosReleve(calepinageId) {
       return res?.data?.photo?.id ?? null
     } catch (err) {
       const { message: motif, champs } = refusServeur(err)
-      const [champ, texte] = Object.entries(champs ?? {})[0] ?? []
-      setMessage(texte ? `Photo refusée (${champ} : ${texte}).` : (motif || err?.message || 'La photo n’a pas pu être gardée.'))
+      const texte = Object.values(champs ?? {})[0]
+      setMessage(texte ? `Photo refusée : ${texte}` :(motif || err?.message || 'La photo n’a pas pu être gardée.'))
       return null
     } finally {
       setEnCours(null)
