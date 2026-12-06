@@ -1,0 +1,57 @@
+{
+  "sha": "de0aeabeeebe183c7db563f9672b476af9b906b3",
+  "date": "2026-12-06",
+  "groupe": "AVIS",
+  "verdict": "PASS",
+  "couvre": [
+    "AVIS340",
+    "AVIS342"
+  ],
+  "couvre_avec_ecart": [],
+  "etapes": [
+    {
+      "id": "T11.1",
+      "taches": [
+        "AVIS340"
+      ],
+      "verdict": "PASS",
+      "base_verdict": null,
+      "corps": "PASS",
+      "trace": "docs/audits/acceptation/AVIS/traces/2026-12-06/preuves-T11.md",
+      "oracles": {
+        "1": "NA",
+        "2": "NA",
+        "3": "NA",
+        "4": "NA",
+        "5": "NA",
+        "6": "NA",
+        "7": "NA",
+        "8": "NA",
+        "9": "NA",
+        "10": "NA"
+      }
+    },
+    {
+      "id": "T11.2",
+      "taches": [
+        "AVIS342"
+      ],
+      "verdict": "PASS",
+      "base_verdict": null,
+      "corps": "PASS",
+      "trace": "docs/audits/acceptation/AVIS/traces/2026-12-06/preuves-T11.md",
+      "oracles": {
+        "1": "NA",
+        "2": "NA",
+        "3": "NA",
+        "4": "NA",
+        "5": "NA",
+        "6": "NA",
+        "7": "NA",
+        "8": "NA",
+        "9": "NA",
+        "10": "NA"
+      }
+    }
+  ]
+}

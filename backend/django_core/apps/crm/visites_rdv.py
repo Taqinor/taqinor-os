@@ -651,7 +651,24 @@ def dispatch_appointment_reminder(appointment) -> bool:
         local = appointment.scheduled_at.astimezone(
             zoneinfo.ZoneInfo(RAMADAN_TZ))
         date_str = local.strftime('%d/%m/%Y à %H:%M')
-        for destinataire in lead_notification_recipients(lead):
+        # Finale L5 (D6) — le TECHNICIEN de la visite en attente reçoit aussi
+        # le rappel (il n'est pas toujours le responsable du lead), avec le
+        # lien de SA visite ; jamais deux fois la même personne.
+        destinataires = list(lead_notification_recipients(lead))
+        try:
+            from apps.visites.services import visite_en_attente
+            visite = visite_en_attente(lead)
+        except Exception as exc:  # noqa: BLE001 — journalisé, dégradation propre (D-ENF22-BLE001)
+            _appt_logger.warning(
+                'QJ20: visite du RDV #%d illisible : %s', appointment.pk, exc)
+            visite = None
+        technicien = getattr(visite, 'commercial', None)
+        if (technicien is not None and technicien.is_active
+                and all(d.pk != technicien.pk for d in destinataires)):
+            destinataires.append(technicien)
+        for destinataire in destinataires:
+            pour_technicien = (technicien is not None
+                               and destinataire.pk == technicien.pk)
             try:
                 notify(
                     user=destinataire,
@@ -661,7 +678,8 @@ def dispatch_appointment_reminder(appointment) -> bool:
                         f'Rendez-vous prévu le {date_str} '
                         f'avec {lead.nom} (RDV #{appointment.pk}).'
                     ),
-                    link=f'/crm/leads/{lead.pk}',
+                    link=(f'/visites/{visite.pk}' if pour_technicien
+                          else f'/crm/leads/{lead.pk}'),
                     company=appointment.company,
                 )
                 notifies += 1

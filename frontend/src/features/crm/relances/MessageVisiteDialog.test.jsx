@@ -146,6 +146,14 @@ describe('AVIS12 — messages client d’une visite (serveur d’abord)', () => 
     openSpy.mockRestore()
   })
 
+  it('finale L5 (D1) — message périmé (date passée) : ni texte ni WhatsApp, le motif est dit', async () => {
+    api.get.mockResolvedValue({ data: { messages: [{ ...PAR_TYPE.rappel_veille, perime: true }] } })
+    render(<MessageVisiteDialog leadId={LEAD} visiteId={7} type="rappel_veille" open onOpenChange={() => {}} />)
+    expect(await screen.findByText(/La date de cette visite est passée/)).toBeInTheDocument()
+    expect(crmApi.getMessageVisite).not.toHaveBeenCalled()
+    expect(screen.queryByText(PAR_TYPE.rappel_veille.corps_fr)).not.toBeInTheDocument()
+  })
+
   it('404 du serveur : repli sur les textes locaux du lead', async () => {
     api.get.mockRejectedValue({ response: { status: 404 } })
     render(<MessageVisiteDialog leadId={LEAD} visiteId={7} open onOpenChange={() => {}} />)

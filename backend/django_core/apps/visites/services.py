@@ -973,11 +973,11 @@ _CLE_JOURNAL_MESSAGE = {'confirmation': 'visite_confirmation'}
 
 TEXTES_MESSAGES_CLIENT = {
     'rappel_veille': {
-        'fr': ("Bonjour {civilite} {prenom}, petit rappel : la visite technique est prévue demain, "
+        'fr': ("Bonjour {civilite} {prenom}, petit rappel : la visite technique est prévue [[quand]]"
                "{date_visite}, à {heure}. Le technicien vérifie le toit, la charpente et le tableau "
                "électrique — prévoyez l'accès au compteur. En cas d'empêchement, répondez-moi ici. "
                "— {conseiller}"),
-        'darija': ("السلام عليكم {civilite} {prenom}، تذكير صغير: الزيارة التقنية مبرمجة غدا، "
+        'darija': ("السلام عليكم {civilite} {prenom}، تذكير صغير: الزيارة التقنية مبرمجة [[quand]]"
                    "{date_visite}، مع {heure}. التقني غادي يشوف السطح، الهيكل والطابلو ديال الضو "
                    "— وجدو ليه الوصول للكونتور. إلا طرا ليكم شي مانع، جاوبوني هنا. — {conseiller}"),
     },
@@ -1002,6 +1002,22 @@ TEXTES_MESSAGES_CLIENT = {
 
 LANGUES_MESSAGE_CLIENT = ('fr', 'darija')
 
+#: Finale L5 (D1) — le rappel dit « demain » SEULEMENT la veille, « aujourd'hui »
+#: le jour même, et rien d'autre un autre jour : jamais un « demain » faux.
+_QUAND_RAPPEL = {
+    1: {'fr': 'demain, ', 'darija': 'غدا، '},
+    0: {'fr': "aujourd'hui, ", 'darija': 'اليوم، '},
+}
+
+#: Les messages qui annoncent une visite À VENIR : périmés une fois sa date passée.
+_MESSAGES_AVANT_VISITE = ('confirmation', 'rappel_veille')
+
+
+def _textes_rappel(jours_avant):
+    mots = _QUAND_RAPPEL.get(jours_avant, {})
+    return {langue: texte.replace('[[quand]]', mots.get(langue, ''))
+            for langue, texte in TEXTES_MESSAGES_CLIENT['rappel_veille'].items()}
+
 
 def _heure_parlee(heure):
     """``9h30`` (la forme qu'on écrit à un client), ``''`` sans heure : la
@@ -1016,14 +1032,19 @@ def types_message_client():
 
 def messages_client(visite, user, *, masquer_numero=False):
     """AVIS9 — les quatre messages client de ``visite`` :
-    ``[{type, libelle, corps_fr, corps_darija, wa_url_fr, wa_url_darija}]``.
-    ``masquer_numero`` (rôle sans ``client_pii_voir``) : liens ``None``."""
+    ``[{type, libelle, corps_fr, corps_darija, wa_url_fr, wa_url_darija,
+    perime}]``. ``masquer_numero`` (rôle sans ``client_pii_voir``) : liens
+    ``None``. ``perime`` (finale L5, D1) : la date de la visite est passée et
+    le message annonce une visite à venir — l'écran ne le propose plus."""
+    from django.utils import timezone
     from apps.crm.services import (
         message_visite_pour_lead, rendre_message_visite_texte)
 
     lead = visite.lead
     valeurs = {'heure': _heure_parlee(visite.heure_debut),
                'technicien': _commercial_nom(visite)}
+    jours_avant = ((visite.date_prevue - timezone.localdate()).days
+                   if visite.date_prevue else None)
     messages = []
     for type_message, libelle in MESSAGES_CLIENT_VISITE:
         if type_message == 'confirmation':
@@ -1032,7 +1053,10 @@ def messages_client(visite, user, *, masquer_numero=False):
                 masquer_numero=masquer_numero, date_visite=visite.date_prevue)
         else:
             rendu = rendre_message_visite_texte(
-                lead, TEXTES_MESSAGES_CLIENT[type_message], user=user,
+                lead,
+                (_textes_rappel(jours_avant) if type_message == 'rappel_veille'
+                 else TEXTES_MESSAGES_CLIENT[type_message]),
+                user=user,
                 masquer_numero=masquer_numero, date_visite=visite.date_prevue,
                 valeurs=valeurs)
         messages.append({
@@ -1040,6 +1064,8 @@ def messages_client(visite, user, *, masquer_numero=False):
             'corps_fr': rendu['corps_fr'], 'corps_darija': rendu['corps_darija'],
             'wa_url_fr': rendu['wa_url_fr'],
             'wa_url_darija': rendu['wa_url_darija'],
+            'perime': bool(type_message in _MESSAGES_AVANT_VISITE
+                           and jours_avant is not None and jours_avant < 0),
         })
     return messages
 

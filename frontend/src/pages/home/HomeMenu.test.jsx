@@ -515,6 +515,18 @@ describe('AVIS62 — HomeMenu : reprendre la visite commencée', () => {
     expect(navigateMock).toHaveBeenCalledWith('/visites/62')
   })
 
+  it('finale L5 (K6) — visite du jour pas encore partie : « En route — … » dès l’accueil ; une visite en retard n’y est pas', async () => {
+    moduleConfigs.push(visitesApp)
+    maJourneeMock.mockResolvedValue({ data: { date: '2026-12-05', visites: [
+      { id: 60, lead_nom: 'Ancien', statut: 'brouillon', date_prevue: '2026-11-29', en_route_le: null, arrivee_le: null },
+      { id: 61, lead_nom: 'Benali', statut: 'brouillon', date_prevue: '2026-12-05', heure_debut: '10:00', en_route_le: null, arrivee_le: null },
+    ] } })
+    renderHome()
+    const bouton = await screen.findByRole('button', { name: 'En route — Benali · 10:00' })
+    expect(bouton.className).toMatch(/min-h-14/)
+    expect(screen.queryByRole('button', { name: /Ancien/ })).not.toBeInTheDocument()
+  })
+
   // AVIS330 — le badge de la tuile Visites compte SES visites du jour ; la
   // pastille « Reprendre » ne coexiste pas avec la carte de reprise.
   it('AVIS330 — badge « 3 » = ses visites non terminées, pas les 35 de la société', async () => {

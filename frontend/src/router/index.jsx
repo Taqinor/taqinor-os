@@ -1,7 +1,8 @@
 import { createBrowserRouter, redirect, useLocation, useLoaderData } from 'react-router-dom'
 import { lazy, Suspense } from 'react'
 import { store } from '../store'
-import { fetchMe } from '../features/auth/store/authSlice'
+import { fetchMe, ouvrirDepuisProfilGarde } from '../features/auth/store/authSlice'
+import { abonnerEtatReseau } from '../lib/sondeReseau'
 import Layout from '../components/layout/Layout'
 // Providers UX dépendant du contexte routeur (useNavigate) → montés DANS le
 // router, au chokepoint commun des écrans authentifiés (WithLayout).
@@ -178,11 +179,26 @@ const ensureSession = async () => {
         const status = result.payload?.status
         if (status === 401 || status === 403) return false
         const lent = (result.payload?.expire === true || status >= 500) && navigateurEnLigne()
-        return lent ? ETAT_SERVEUR_LENT : ETAT_HORS_LIGNE
+        if (lent) return ETAT_SERVEUR_LENT
+        // AVIS340 — échec RÉSEAU (aucune réponse) et session connue sur l'appareil : l'appli s'ouvre avec
+        // le profil gardé ; l'écran « Hors ligne » ne reste que pour un appareil sans session connue.
+        return status === null && store.dispatch(ouvrirDepuisProfilGarde()) ? true : ETAT_HORS_LIGNE
       })
       .finally(() => { bootstrapPromise = null })
   }
   return bootstrapPromise
+}
+
+// AVIS340 — au retour du réseau, une appli ouverte avec le profil gardé relit le profil pour de bon.
+// Rend vrai si la session est refusée (401/403) : les loaders rejoués renvoient alors vers /login.
+// Une seule relecture à la fois (`online` et la sonde peuvent arriver ensemble).
+let relectureProfil = null
+const relireProfilGarde = () => {
+  if (!store.getState().auth.depuisProfilGarde) return Promise.resolve(false)
+  relectureProfil ??= store.dispatch(fetchMe())
+    .then((result) => !fetchMe.fulfilled.match(result) && [401, 403].includes(result.payload?.status))
+    .finally(() => { relectureProfil = null })
+  return relectureProfil
 }
 
 // VX65 — Lien profond survivant à une reconnexion : si la session a expiré,
@@ -356,6 +372,12 @@ const moduleLoader = (key, base) => async (args) => {
   }
   return null
 }
+
+const relireAuRetourDuReseau = (enLigne = true) => {
+  if (enLigne) relireProfilGarde().then((refusee) => { if (refusee) router.revalidate() })
+}
+if (typeof window !== 'undefined') window.addEventListener('online', () => relireAuRetourDuReseau())
+abonnerEtatReseau(relireAuRetourDuReseau)
 
 // O65 — squelette de page (en-tête + contenu) au lieu d'un texte brut, pour un
 // chargement « skeleton-first » sur toutes les routes (publiques et authentifiées).

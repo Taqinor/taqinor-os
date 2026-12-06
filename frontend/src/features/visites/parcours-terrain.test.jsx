@@ -173,8 +173,8 @@ describe('VTA15 — parcours du Commercial terrain', () => {
     await waitFor(() => expect(getVisite).toHaveBeenCalledWith('7'))
 
     // 4. « Terminer » REFUSÉ, et les manquants sont ceux du SERVEUR
-    const bloque = await screen.findByRole('button', { name: 'Il manque des éléments' })
-    expect(bloque).toBeDisabled()
+    expect(await screen.findByRole('button', { name: 'Voir ce qui manque' })).toBeEnabled()
+    expect(screen.queryByRole('button', { name: /vérifier et terminer/i })).toBeNull()
     expect(screen.getAllByText('Tableau ouvert (disjoncteurs visibles)').length).toBeGreaterThan(0)
     expect(terminerVisite).not.toHaveBeenCalled()
 

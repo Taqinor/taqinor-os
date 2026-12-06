@@ -191,6 +191,14 @@ etape('P5.4', ['ADEP19', 'ADEP33', 'ADEP99'], async ({ page, suivi }) => {
       status: 503, contentType: 'application/json', body: '{"detail":"Service indisponible."}',
     })))
     await page.goto('/dashboard')
+    if (panne === 'reseau') {
+      // AVIS340 — appareil qui a déjà une session : ouvert avec le profil gardé, jamais l'écran bloquant.
+      await expect(page.locator('main#contenu')).toBeVisible()
+      await expect(page.locator('[data-etat-demarrage]')).toHaveCount(0)
+      // Appareil sans session connue : l'écran « Hors ligne » reste.
+      await page.evaluate((cle) => localStorage.removeItem(cle), 'taqinor:auth:profil-garde')
+      await page.reload()
+    }
     for (let fois = 0; fois < 2; fois += 1) { // persistance : rechargé, même écran
       await expect(page.getByRole('heading', { name: 'Hors ligne' })).toBeVisible()
       await expect(page).toHaveURL(/\/dashboard$/)

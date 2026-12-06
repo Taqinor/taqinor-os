@@ -35,6 +35,7 @@
 //   - prise à la définition utile : flux demandé en haute définition, image
 //     bornée à PHOTO_GRAND_COTE_MAX (≥ 2000 px gardés quand le capteur les a).
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Camera, RefreshCw, Check, X, ImagePlus } from 'lucide-react'
 import { Button } from '../../ui'
 import { hapticTap } from '../../lib/haptics'
@@ -44,6 +45,9 @@ import { RepliNonSupporte } from './RepliNonSupporte'
 import {
   PHOTO_GRAND_COTE_MAX, analyserSource, messageQualite, tailleCapture,
 } from './qualitePhoto'
+
+// Référence STABLE (appelée au seul montage du bloc) : un re-rendu ne ramène pas l'écran.
+const amenerALEcran = (el) => el?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' })
 
 function cameraCaptureSupported() {
   return (
@@ -123,6 +127,16 @@ export default function CameraCapture({
   // `null` quand il n'en reste aucun (le bouton dit alors « Terminer »).
   onSuivante = null,
   suivant = null,
+  // Finale L5 (K6 : une photo en 2 gestes) — en mode `multiple`, une photo que
+  // le contrôle local juge bonne est GARDÉE dès la prise (pellicule + caméra
+  // relancée) ; une photo sombre ou floue garde son aperçu « Reprendre ».
+  gardeDirecte = false,
+  // T11 (K8, CompanyCam) — viseur en PLEIN ÉCRAN : image la plus grande possible,
+  // consigne en haut (hors du sujet), déclencheur en bas sous le pouce.
+  pleinEcran = false,
+  // T11 (K8, CompanyCam) — `pellicule={false}` : le parent montre DÉJÀ chaque
+  // photo gardée (vignette servie) ; la caméra ne la répète pas en miniature.
+  pellicule = true,
 }) {
   const [supported] = useState(cameraCaptureSupported)
   const [active, setActive] = useState(false)
@@ -139,6 +153,7 @@ export default function CameraCapture({
   const streamRef = useRef(null)
   const stoppedRef = useRef(false)
   const blobRef = useRef(null) // Blob de la dernière capture, en attente de validation
+  const garderRef = useRef(null) // finale L5 — garde directe d'une bonne photo
 
   const stopStream = useCallback(() => {
     const stream = streamRef.current
@@ -188,12 +203,18 @@ export default function CameraCapture({
     canvas.height = height
     const ctx = canvas.getContext('2d')
     ctx.drawImage(video, 0, 0, canvas.width, canvas.height)
-    setQualite(analyserSource(canvas, width, height))
+    const mesure = analyserSource(canvas, width, height)
+    if (gardeDirecte && multiple && !messageQualite(mesure)) {
+      // Bonne photo : gardée sans geste de plus, la caméra reste ouverte.
+      canvas.toBlob((blob) => { if (blob) garderRef.current?.(blob) }, 'image/jpeg', quality)
+      return
+    }
+    setQualite(mesure)
     setPreview(canvas.toDataURL('image/jpeg', quality))
     canvas.toBlob((blob) => { blobRef.current = blob }, 'image/jpeg', quality)
     // On fige : coupe le flux caméra tant que l'utilisateur décide.
     stopStream()
-  }, [quality, stopStream])
+  }, [gardeDirecte, multiple, quality, stopStream])
 
   // Reprend une nouvelle photo (relance le flux).
   const retake = useCallback(() => {
@@ -250,6 +271,17 @@ export default function CameraCapture({
     onClose?.()
   }, [multiple, nextFilename, onCapture, onClose, onSuivante, releaseShots, shots.length, start, stopStream])
 
+  // Finale L5 — garde directe d'une bonne photo (flux caméra laissé ouvert).
+  useEffect(() => {
+    garderRef.current = async (blob) => {
+      const geo = await captureGeoBestEffort()
+      onCapture?.(new File([blob], nextFilename(shots.length), { type: 'image/jpeg' }), geo)
+      hapticTap()
+      const thumbUrl = URL.createObjectURL(blob)
+      setShots((prev) => [...prev, { id: `${Date.now()}-${prev.length}`, url: thumbUrl }])
+    }
+  }, [nextFilename, onCapture, shots.length])
+
   // ERR-QAH-VISITES-PHOTOS-CAMERA-BLOQUEE — photos choisies via le repli
   // fichier : même contrat que la capture en direct (géoloc best-effort, un
   // `onCapture` par photo) ; en mode simple on ferme après la première.
@@ -283,6 +315,8 @@ export default function CameraCapture({
   }, [])
 
   const avertissement = qualite ? messageQualite(qualite) : null
+  // T11 — après une photo gardée d'office, l'écran enchaîne vers la suivante.
+  const enchainement = gardeDirecte && multiple && !!onSuivante && shots.length > 0
 
   if (!supported) {
     return (
@@ -297,29 +331,47 @@ export default function CameraCapture({
     )
   }
 
-  return (
-    <div className={`flex flex-col gap-2 ${className}`}>
-      <div className="relative overflow-hidden rounded-xl border border-border bg-black">
+  // Plein écran : rendu à la racine du document — dans la page, l'en-tête et les barres
+  // basses (autre contexte d'empilement) recouvraient la consigne et le déclencheur.
+  const rendu = (
+    <div
+      data-testid={pleinEcran ? 'camera-plein-ecran' : undefined}
+      className={pleinEcran
+        ? `fixed inset-0 z-[var(--z-modal)] flex flex-col bg-black pb-[max(0.75rem,env(safe-area-inset-bottom))] ${className}`
+        : `flex flex-col gap-2 ${className}`}
+    >
+      <div className={pleinEcran
+        ? 'relative min-h-0 flex-1 overflow-hidden bg-black'
+        : 'relative overflow-hidden rounded-xl border border-border bg-black'}>
         {preview ? (
           <img src={preview} alt="Aperçu de la photo"
-            className="aspect-video w-full object-contain" />
+            className={pleinEcran ? 'h-full w-full object-contain' : 'aspect-video w-full object-contain'} />
         ) : (
           <video ref={videoRef} playsInline muted
-            className="aspect-video w-full object-cover" />
+            className={pleinEcran ? 'h-full w-full object-cover' : 'aspect-video w-full object-cover'} />
+        )}
+        {/* T12 (K8 paire 3) — repère de cadrage : la grille des tiers sur le flux, jamais sur l'aperçu. */}
+        {pleinEcran && !preview && (
+          <div aria-hidden="true" data-testid="camera-grille" className="pointer-events-none absolute inset-0">
+            <span className="absolute inset-y-0 left-1/3 w-px bg-white/40" />
+            <span className="absolute inset-y-0 left-2/3 w-px bg-white/40" />
+            <span className="absolute inset-x-0 top-1/3 h-px bg-white/40" />
+            <span className="absolute inset-x-0 top-2/3 h-px bg-white/40" />
+          </div>
         )}
         {/* AVPH1 — exemple de cadrage, lisible sur n'importe quel flux
             (blanc sur noir à 85 % : contraste ≥ 7:1 même sur fond blanc). */}
         {cadrage && !preview && (
           <p data-testid="camera-cadrage"
-            className="absolute inset-x-2 bottom-2 rounded-lg bg-black/85 px-3 py-2 text-sm font-medium text-white">
+            className={`absolute rounded-lg bg-black/85 px-3 py-2 text-sm font-medium text-white ${pleinEcran ? 'left-2 right-28 top-1 line-clamp-3' : 'inset-x-2 bottom-2'}`}>
             <span className="sr-only">Exemple de cadrage : </span>{cadrage}
           </p>
         )}
+        {/* T11 (K8) — fermeture LIBELLÉE (jamais un « × » seul sur le flux). */}
         {onClose && (
-          <button type="button" onClick={close} title="Fermer la caméra"
-            aria-label="Fermer la caméra"
-            className="absolute right-1 top-1 grid size-12 place-items-center rounded-full bg-black/85 text-white">
-            <X className="size-5" aria-hidden="true" />
+          <button type="button" onClick={close} aria-label="Fermer la caméra"
+            className="absolute right-1 top-1 inline-flex min-h-12 items-center gap-1 rounded-full bg-black/85 px-3 text-sm font-medium text-white">
+            <X className="size-4" aria-hidden="true" /> Fermer
           </button>
         )}
       </div>
@@ -327,20 +379,20 @@ export default function CameraCapture({
       {/* NTMOB11 — pellicule des photos déjà prises cette session (mode
           `multiple`), avant validation finale. Purement visuel (miniatures
           locales), jamais relu du serveur. */}
-      {multiple && shots.length > 0 && (
+      {multiple && pellicule && shots.length > 0 && (
         <div className="flex items-center gap-2 overflow-x-auto pb-1" aria-label="Photos déjà prises">
           {shots.map((s) => (
             <img key={s.id} src={s.url} alt="" aria-hidden="true"
               className="size-12 shrink-0 rounded-md border border-border object-cover" />
           ))}
-          <span className="shrink-0 text-xs text-muted-foreground">
+          <span className="shrink-0 text-sm text-muted-foreground">
             {shots.length} photo{shots.length > 1 ? 's' : ''}
           </span>
         </div>
       )}
 
       {error ? (
-        <div className="flex flex-col gap-2">
+        <div className={pleinEcran ? 'flex flex-col gap-2 px-3 pt-3' : 'flex flex-col gap-2'}>
           <div role="alert"
             className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-2 text-[12px] text-destructive">
             <span>{ERR[error] || 'Caméra indisponible.'}</span>
@@ -351,7 +403,7 @@ export default function CameraCapture({
           <FileFallback onFiles={fromFiles} multiple={multiple} />
         </div>
       ) : preview ? (
-        <div className="flex flex-col gap-2">
+        <div className={pleinEcran ? 'flex flex-col gap-2 px-3 pt-3' : 'flex flex-col gap-2'}>
           {/* AVPH1 — contrôle local : propose « Reprendre », ne bloque jamais. */}
           {avertissement && (
             <p role="status" data-testid="camera-qualite"
@@ -383,9 +435,53 @@ export default function CameraCapture({
             )}
           </div>
         </div>
+      ) : enchainement ? (
+        // T11 (K8, CompanyCam) — photo gardée : UNE action principale pleine
+        // largeur vers l'emplacement suivant ; reprendre ici reste secondaire.
+        <div
+          className={pleinEcran ? 'flex flex-col gap-2 px-3 pt-3' : 'flex flex-col gap-2'}
+          // La confirmation et l'action « Suivante » sont amenées à l'écran : sous
+          // le viseur, elles restaient sous le bas du téléphone après le déclencheur.
+          ref={amenerALEcran}
+        >
+          <p role="status" className={`text-sm font-medium ${pleinEcran ? 'text-white' : 'text-foreground'}`}>
+            {shots.length > 1 ? `${shots.length} photos gardées.` : 'Photo gardée.'}
+          </p>
+          <Button className="min-h-14 w-full" onClick={() => {
+            stoppedRef.current = true; stopStream(); releaseShots(); onSuivante()
+          }}>
+            <Check className="size-4" aria-hidden="true" />
+            {suivant ? `Suivante : ${suivant}` : 'Terminer'}
+          </Button>
+          <Button className="min-h-12 w-full" variant="outline" disabled={!active} onClick={snap}>
+            <Camera className="size-4" aria-hidden="true" /> Encore une photo ici
+          </Button>
+        </div>
+      ) : pleinEcran ? (
+        // T13 (K8 paire 3, CompanyCam) — barre de prise : dernière photo à gauche,
+        // déclencheur rond au centre, rien d'autre. Le flux garde tout le reste de l'écran.
+        <div className="grid grid-cols-3 items-center px-4 pt-3" data-testid="camera-barre">
+          <div className="flex items-center gap-2 text-sm font-medium text-white">
+            {shots.length > 0 && (
+              <>
+                <img src={shots[shots.length - 1].url} alt="" aria-hidden="true"
+                  className="size-12 rounded-md border border-white/60 object-cover" />
+                <span>{shots.length}</span>
+              </>
+            )}
+          </div>
+          <button
+            type="button" disabled={!active} onClick={snap}
+            aria-label={multiple && shots.length > 0 ? 'Photo suivante' : 'Prendre la photo'}
+            className="mx-auto flex size-[76px] items-center justify-center rounded-full border-4 border-white bg-transparent disabled:opacity-50"
+          >
+            <span aria-hidden="true" className="size-[58px] rounded-full bg-white" />
+          </button>
+          <span />
+        </div>
       ) : (
         <div className="flex flex-wrap items-center gap-2">
-          <Button className="min-h-12" disabled={!active} onClick={snap}>
+          <Button className={gardeDirecte ? 'min-h-14 w-full' : 'min-h-12'} disabled={!active} onClick={snap}>
             <Camera className="size-4" aria-hidden="true" />
             {multiple && shots.length > 0 ? 'Photo suivante' : 'Prendre la photo'}
           </Button>
@@ -399,4 +495,5 @@ export default function CameraCapture({
       )}
     </div>
   )
+  return pleinEcran && typeof document !== 'undefined' ? createPortal(rendu, document.body) : rendu
 }

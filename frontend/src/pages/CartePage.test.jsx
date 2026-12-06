@@ -79,6 +79,17 @@ describe('CartePage (VX32 — design system)', () => {
     expect(calque).toHaveAttribute('aria-pressed', 'false')
   })
 
+  it('finale L5 — les visites validées et celles des clients signés sont masquées par défaut, un toucher les montre', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    for (const nom of [/Visites validées/, /Visites — client signé/]) {
+      const pastille = await screen.findByRole('button', { name: nom })
+      expect(pastille).toHaveAttribute('aria-pressed', 'false')
+      await user.click(pastille)
+      expect(pastille).toHaveAttribute('aria-pressed', 'true')
+    }
+  })
+
   it('le filtre de statut est un combobox Radix (pas un <select> natif)', async () => {
     renderPage()
     const combo = await screen.findByRole('combobox', { name: 'Filtrer par statut' })
