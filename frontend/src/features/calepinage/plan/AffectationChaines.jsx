@@ -7,7 +7,7 @@ import RetourAtelier from '../atelier/RetourAtelier'
 import { affectationComplete, couleurParModule, drapeauOptimiseur, libelleGroupe, marquerModules } from './AffectationChaines.helpers'
 import { phrasesChaines } from '../electrique/tensionsChaines'
 import { etatAffiche, etatPerime, libelleEtat } from '../electrique/etatVerdict'
-import { useEtatLecturePret } from '../commun/lecturePretAEnvoyer'
+import { reessayerRelecture, useEtatLecturePret } from '../commun/lecturePretAEnvoyer'
 import ImportAffectation from './ImportAffectation'
 import OutilsOnduleur from '../electrique/OutilsOnduleur'
 import { toucheAnnulation } from '../electrique/onduleurSurCarte'
@@ -844,6 +844,19 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
                     <Button type="button" variant="outline" data-testid="cal234-compte-reessayer"
                       onClick={() => setRelecture((n) => n + 1)}>
                       Réessayer
+                    </Button>
+                  </>
+                )
+                : null}
+              {/* Reprise lot 22 — la relecture d'après l'enregistrement a échoué : le geste pour la refaire est ICI aussi (comme
+                  la carte « Prêt à envoyer ? »), jamais une phrase sans issue. */}
+              {etatLu?.lecture === 'non_relu'
+                ? (
+                  <>
+                    {' — '}
+                    <Button type="button" variant="outline" data-testid="cal234-compte-relire"
+                      onClick={() => reessayerRelecture(id)}>
+                      Réessayer la lecture
                     </Button>
                   </>
                 )

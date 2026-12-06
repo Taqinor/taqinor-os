@@ -200,6 +200,32 @@ describe('AffectationChaines (reprise R42) — le résumé attend le compte serv
     expect(screen.queryByRole('button', { name: 'Réessayer' })).toBeNull()
   })
 
+  /* Reprise lot 22 — la relecture d'après l'enregistrement a échoué (`non_relu`) : le résumé dit la phrase claire ET offre
+     « Réessayer la lecture » (le même geste que la carte « Prêt à envoyer ? », `reessayerRelecture`). */
+  it('reprise lot 22 — relecture d’après l’enregistrement échouée : « Réessayer la lecture » est offert et relance la lecture', async () => {
+    const { attendreRelecture, perimerLecturePret, useRelanceRelecture } = await import('../commun/lecturePretAEnvoyer')
+    const Sonde = () => <output data-testid="sonde-relances">{useRelanceRelecture(1)}</output>
+    calepinageApi.calepinages.evaluerElectrique.mockImplementation((_id, corps) => Promise.resolve({
+      data: corps?.entree_electrique ? CHAUD : { ...CHAUD, points: 4, publication: { etat: 'a_completer', points: 4 } },
+    }))
+    render(<MemoryRouter><Sonde /><AffectationChaines calepinageId={1} /></MemoryRouter>)
+    await screen.findByTestId('cal234-ecran')
+    proposer()
+    const etat = await screen.findByTestId('cal234-verdict-etat')
+    await waitFor(() => expect(etat).toHaveTextContent('À compléter : 4 points'))
+    expect(screen.queryByTestId('cal234-compte-relire')).toBeNull()
+    const echouee = Promise.reject(new Error('réseau'))
+    echouee.catch(() => {})
+    await act(async () => { attendreRelecture(1, 1, [echouee]); await echouee.catch(() => {}) })
+    await waitFor(() => expect(screen.getByTestId('cal234-verdict-etat'))
+      .toHaveTextContent('Le compte des points à régler n’a pas pu être relu après l’enregistrement'))
+    expect(screen.getByTestId('cal234-verdict-etat')).not.toHaveTextContent(/\d/)
+    expect(screen.getByTestId('sonde-relances')).toHaveTextContent('0')
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer la lecture' }))
+    expect(screen.getByTestId('sonde-relances')).toHaveTextContent('1')
+    act(() => perimerLecturePret(1, 1))
+  })
+
   /* Lot 22 (compte-pose-vivante) — UN compte partout : quand le rail et « Prêt à envoyer ? » disent « à relire » (pose
      changée à l'écran) ou « lecture en cours… » (relecture après l'enregistrement), le résumé de l'affectation ne garde
      pas le nombre du dossier lu sur l'ANCIENNE pose. */
