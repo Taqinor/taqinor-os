@@ -1,6 +1,6 @@
 import { Link, useParams } from 'react-router-dom'
 import { formatNumber } from '../../../lib/format'
-import { useModeExpert } from '../atelier/modeExpert'
+import useExpertParUrl from './useExpertParUrl'
 import { lienManque } from './lienManque'
 import { estIncomplet } from './BandeauProvenanceProduction.helpers'
 import { kwh, nonCalculee, nonPublie } from './ResultatHeros.helpers'
@@ -25,7 +25,7 @@ const garantieDe = (annee, garantie) => {
 }
 
 export default function LigneSurLaDuree({ production, incertitude = null }) {
-  const [expert] = useModeExpert()
+  const expert = useExpertParUrl() // le choix du rail OU `?mode=expert` (ACAL750) : le même écran par les deux chemins
   const { id } = useParams()
   if (!expert) return null
   const total = production?.total

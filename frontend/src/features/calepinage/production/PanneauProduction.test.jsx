@@ -1391,6 +1391,23 @@ describe('PanneauProduction — sur la durée (ACAL710)', () => {
     expect(screen.queryByTestId('acal710-ligne')).toBeNull()
   })
 
+  // R53 / lot 22 — `?mode=expert` dans l'adresse donne le MÊME écran que le choix « Expert » du rail : la ligne
+  // « sur la durée » s'y montre (elle lisait le seul choix mémorisé et restait cachée).
+  it('`?mode=expert` dans l’adresse montre la ligne « sur la durée », comme le choix Expert du rail', async () => {
+    localStorage.removeItem(CLE_EXPERT)
+    servirDuree((p) => { p.projection = projectionSur(25) })
+    render(<MemoryRouter initialEntries={['/calepinage/7?mode=expert']}><Routes>
+      <Route path="/calepinage/:id" element={<PanneauProduction calepinageId={7} />} />
+    </Routes></MemoryRouter>)
+    expect(await screen.findByTestId('acal710-ligne')).toBeInTheDocument()
+    expect(screen.getByTestId('acal710-derniere')).toHaveTextContent('Dans 25 ans')
+    cleanup()
+    // Sans le paramètre ni le choix mémorisé : guidé, la ligne reste cachée.
+    rendre()
+    await screen.findByTestId('cal236-panneau')
+    expect(screen.queryByTestId('acal710-ligne')).toBeNull()
+  })
+
   // ACAL1634 — la fiche du module ne porte pas sa dégradation : la ligne de durée le dit, avec le lien vers la fiche.
   it('ACAL1634 — sans dégradation : le motif servi suit « Année basse » avec le lien vers la fiche du module', async () => {
     localStorage.setItem(CLE_EXPERT, '1')
