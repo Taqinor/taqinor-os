@@ -964,6 +964,10 @@ describe('ACAL1412 — « Enregistrer le contour tracé » remplace le pan de tr
       expect(m.ctx.activeAreaId).toBe('z2');
       expect(m.pose.surfaces()).toHaveLength(0);
       expect(annuler.hidden).toBe(true);
+      // Lot 22 — le nom du pan est libre (« Zone 3 », « Garage »…) : la phrase s'accorde avec « pan », jamais avec le nom.
+      const dit = String(m.statut.mock.calls.at(-1)?.[0]);
+      expect(dit).toBe(`${m.areas[1].label} : pan rétabli, la surface tracée est retirée.`);
+      expect(dit).not.toMatch(/ rétabli :/);
     } finally { m.restaurer(); }
   });
 

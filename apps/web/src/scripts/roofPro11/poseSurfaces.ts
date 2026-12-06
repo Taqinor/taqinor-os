@@ -674,7 +674,7 @@ export function monterAtelierPose(ctx: Ctx, deps: AtelierPoseDeps = {}): Atelier
     rendreListe();
     deps.recalc?.();
     deps.rendreSite?.(); // T4-X9-012
-    deps.setStatus?.(`${r.pan.label} rétabli : la surface tracée est retirée.`);
+    deps.setStatus?.(`${r.pan.label} : pan rétabli, la surface tracée est retirée.`); // « pan » s'accorde, le nom (libre) non
   }
   annulerEl?.addEventListener('click', annulerRetrait);
 
