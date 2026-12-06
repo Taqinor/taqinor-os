@@ -14,10 +14,11 @@ from decimal import Decimal
 
 from apps.calepinage.models import Calepinage
 from apps.calepinage.services.electrique import (
-    CLE_ENTREE, MENTION_CHAUD_SUPPOSE, SOURCE_SAISIE, SOURCE_TMY,
+    CLE_ENTREE, SOURCE_SAISIE, SOURCE_TMY,
     SOURCE_TMY_NOCT, conception_du_calepinage,
     enregistrer_fournisseur_temperatures,
 )
+from apps.calepinage.services.temperatures_tmy import MENTION_CHAUD_SUPPOSE
 from apps.stock.models import FicheTechnique, Produit
 from core.electrique.types import TEMP_CHAUD_DEFAUT_C
 
