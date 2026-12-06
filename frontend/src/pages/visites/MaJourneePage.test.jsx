@@ -397,7 +397,9 @@ describe('MaJourneePage — AVIS323 (lecture d’un coup d’œil)', () => {
     expect(carte(1)).not.toHaveTextContent('manquant')
     const ids = screen.getAllByTestId(/^journee-visite-/).map((c) => c.getAttribute('data-testid'))
     expect(ids).toEqual(['journee-visite-1', 'journee-visite-2', 'journee-visite-3', 'journee-visite-4'])
-    expect(carte(4).className).toContain('opacity-')
+    // T11 (K8) — la terminée vit sous « Faites », sans être estompée (contraste terrain).
+    expect(screen.getByRole('region', { name: 'Faites · 1' })).toContainElement(carte(4))
+    expect(carte(4).className).not.toContain('opacity-')
   })
 })
 

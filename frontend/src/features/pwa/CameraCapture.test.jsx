@@ -274,17 +274,27 @@ describe('CameraCapture — AVPH1 (cadrage, qualité, suivante)', () => {
     const onSuivante = vi.fn()
     const user = userEvent.setup()
     const { unmount } = render(
-      <CameraCapture multiple gardeDirecte onCapture={onCapture} onSuivante={onSuivante} suivant="Plaque du compteur" />)
+      <CameraCapture multiple gardeDirecte pellicule={false} onCapture={onCapture} onSuivante={onSuivante} suivant="Plaque du compteur" />)
     await takeOnePhoto(user)
     await waitFor(() => expect(onCapture).toHaveBeenCalledTimes(1), { timeout: 5000 })
     expect(await screen.findByText('Photo gardée.')).toBeInTheDocument()
+    // T11 (K8) — le parent montre déjà la vignette servie : pas de miniature en double.
+    expect(screen.queryByLabelText('Photos déjà prises')).toBeNull()
     expect(screen.queryByRole('button', { name: /reprendre/i })).toBeNull()
+    // T11 (K8) — une seule action principale pleine largeur ; reprendre ici reste secondaire ;
+    // la fermeture est libellée, jamais un « × » seul.
+    expect(screen.getByRole('button', { name: 'Suivante : Plaque du compteur' }).className).toContain('min-h-14')
+    expect(screen.getByRole('button', { name: 'Encore une photo ici' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^terminé$/i })).toBeNull()
     await user.click(screen.getByRole('button', { name: 'Suivante : Plaque du compteur' }))
     expect(onSuivante).toHaveBeenCalledTimes(1)
     unmount()
     installPixels('sombre')
     const onCapture2 = vi.fn()
-    render(<CameraCapture multiple gardeDirecte onCapture={onCapture2} onSuivante={vi.fn()} suivant="X" />)
+    render(<CameraCapture multiple gardeDirecte pleinEcran cadrage="Tout le toit." onCapture={onCapture2} onSuivante={vi.fn()} suivant="X" />)
+    // T11 (K8) — plein écran : le viseur couvre l'écran, la consigne est en haut (hors du sujet).
+    expect(screen.getByTestId('camera-plein-ecran').className).toMatch(/fixed inset-0/)
+    expect(screen.getByTestId('camera-cadrage').className).toMatch(/top-1/)
     await takeOnePhoto(user)
     expect(await screen.findByTestId('camera-qualite', {}, { timeout: 5000 })).toBeInTheDocument()
     expect(onCapture2).not.toHaveBeenCalled()
@@ -318,7 +328,9 @@ describe('CameraCapture — AVPH1 (cadrage, qualité, suivante)', () => {
     installPixels('net')
     const user = userEvent.setup()
     render(<CameraCapture onCapture={vi.fn()} onClose={vi.fn()} onSuivante={vi.fn()} suivant="Façade" />)
-    expect(screen.getByRole('button', { name: /fermer la caméra/i }).className).toMatch(/size-12/)
+    const fermer = screen.getByRole('button', { name: /fermer la caméra/i })
+    expect(fermer.className).toMatch(/min-h-12/)
+    expect(fermer).toHaveTextContent('Fermer')
     await takeOnePhoto(user)
     const boutons = [
       await screen.findByRole('button', { name: /reprendre/i }, { timeout: 5000 }),

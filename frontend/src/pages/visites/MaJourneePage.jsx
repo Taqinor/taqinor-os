@@ -305,7 +305,9 @@ export default function MaJourneePage() {
   const enCours = visites.find((v) => etapeDe(v) === 'terminer' && estArrive(v))
   // AVIS50 — épinglée : celle en cours, sinon la prochaine encore à faire.
   const epinglee = enCours ?? visites.find((v) => etapeDe(v) != null) ?? null
-  const suivantes = visites.filter((v) => v !== epinglee)
+  // T11 (K8, Jobber) — les visites faites ont leur propre section, en fin de liste.
+  const suivantes = visites.filter((v) => v !== epinglee && !CLOS.includes(v.statut))
+  const faites = visites.filter((v) => v !== epinglee && CLOS.includes(v.statut))
   const baseSemaine = journee?.date || aujourdhuiIso()
   const idEpinglee = epinglee?.id ?? null
 
@@ -350,17 +352,20 @@ export default function MaJourneePage() {
     const tel = estEpinglee ? telHref(panel?.telephone) : null
     const wa = estEpinglee ? whatsappUrl(panel?.whatsapp || panel?.telephone) : null
     return (
+      // T11 (K8) — une visite faite n'est plus estompée (contraste terrain ≥ 7:1 gardé) :
+      // sa section « Faites » et son statut en texte le disent.
       <Card
-        className={`space-y-3 p-4 text-foreground ${estEpinglee ? 'border-2 border-primary' : ''} ${fait ? 'opacity-70' : ''}`}
+        className={`space-y-3 p-4 text-foreground ${estEpinglee ? 'border-2 border-primary' : ''}`}
         data-testid={`journee-visite-${v.id}`}
       >
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 space-y-1">
-            <p className="text-sm font-semibold tabular-nums">{heureDe(v)}</p>
+            {/* T11 (K8, Jobber) — sur la visite épinglée, heure et adresse à la taille de lecture. */}
+            <p className={`${estEpinglee ? 'text-base' : 'text-sm'} font-semibold tabular-nums`}>{heureDe(v)}</p>
             <p className="truncate text-base font-semibold">{v.lead_nom}</p>
             {TYPE_VISITE[v.gabarit] && <p className="text-sm">{TYPE_VISITE[v.gabarit]}</p>}
             {(v.ville || v.adresse) && (
-              <p className="flex items-start gap-1 text-sm">
+              <p className={`flex items-start gap-1 ${estEpinglee ? 'text-base' : 'text-sm'}`}>
                 <MapPin size={15} strokeWidth={1.75} aria-hidden="true" className="mt-0.5 shrink-0" />
                 <span className="min-w-0">{[v.adresse, v.ville].filter(Boolean).join(', ')}</span>
               </p>
@@ -431,6 +436,9 @@ export default function MaJourneePage() {
                 Ouvrir la visite
               </Button>
             )}
+          </div>
+          {/* T11 (K8) — Appeler / WhatsApp / Itinéraire : une rangée à parts égales. */}
+          {(tel || wa || geo) && <div className="grid auto-cols-fr grid-flow-col gap-2">
             {tel && (
               <a href={tel} className={LIEN_SECONDAIRE}>
                 <Phone {...ICONE} />
@@ -449,7 +457,7 @@ export default function MaJourneePage() {
                 Itinéraire
               </a>
             )}
-          </div>
+          </div>}
         </div>
       </Card>
     )
@@ -535,6 +543,16 @@ export default function MaJourneePage() {
                   </h2>
                   <ul className="space-y-3">
                     {suivantes.map((v) => <li key={v.id}>{carteVisite(v)}</li>)}
+                  </ul>
+                </section>
+              )}
+              {faites.length > 0 && (
+                <section aria-labelledby="journee-faites">
+                  <h2 id="journee-faites" className="mb-2 text-sm font-semibold">
+                    {`Faites · ${faites.length}`}
+                  </h2>
+                  <ul className="space-y-3">
+                    {faites.map((v) => <li key={v.id}>{carteVisite(v)}</li>)}
                   </ul>
                 </section>
               )}

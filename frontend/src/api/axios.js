@@ -8,7 +8,9 @@ import { originFrom } from './origin'
 // volontairement sans React : ils émettent un toast / un événement window.
 import { errorMessageFrom, toastError } from '../lib/toast'
 import { apiErrorMessageServi } from '../lib/apiError'
-import { estEcritureExpiree, MESSAGE_ECRITURE_EXPIREE } from '../lib/apiError'
+import {
+  estEcritureExpiree, finDeCoupure, MESSAGE_ECRITURE_EXPIREE, premiereErreurDeLaCoupure,
+} from '../lib/apiError'
 // NTADM26 — entité active (filtre d'affichage, module pur sans React ici).
 import { lireEntiteActive } from '../lib/entiteActive'
 import { emitSessionExpired, sessionEstActive } from '../providers/session-bridge'
@@ -101,11 +103,13 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (response) => {
     noterDansTampon(response.config, response)
+    finDeCoupure() // AVIS342 — le serveur répond : la coupure est finie
     return response
   },
   async (error) => {
     const originalRequest = error.config || {}
     noterDansTampon(originalRequest, error.response)
+    if (error.response) finDeCoupure()
     const isAuthEndpoint = originalRequest.url?.includes('/token/')
     if (
       error.response?.status === 401 &&
@@ -213,6 +217,8 @@ api.interceptors.response.use(
         toastError('La connexion a expiré. Vérifiez votre connexion et réessayez.', { id: ID_TOAST_EXPIRATION })
         return Promise.reject(error)
       }
+      // AVIS342 — sans réponse : « Connexion perdue » une fois par coupure.
+      if (!error.response && !premiereErreurDeLaCoupure()) return Promise.reject(error)
       const status = error.response?.status
       // On NE toaste PAS les 401 (gérés ci-dessus) ni les 404 (souvent attendus,
       // ex. recherche/feature parquée) — ils restent gérés localement.

@@ -147,6 +147,33 @@ describe('VTA10 — branchement de l’app Visites sur la primitive offline', ()
     expect(ops[0].meta).toMatchObject({ visite: 7, slot_code: 'toiture_vue_generale' })
   })
 
+  // AVIS343 (finale L5, C1) — réseau coupé mais `navigator.onLine` resté VRAI (iOS/WebKit) et fichier
+  // devenu illisible après l'envoi raté (WebKit) : la photo part quand même en file, avec ses octets.
+  it('photo — réseau coupé, navigator.onLine vrai, fichier illisible après l’envoi raté : mise en file', async () => {
+    const enLigne = Object.getOwnPropertyDescriptor(window.navigator, 'onLine')
+    Object.defineProperty(window.navigator, 'onLine', { configurable: true, get: () => true })
+    let envoiTente = false
+    const octets = new Uint8Array([1, 2, 3, 4]).buffer
+    const photo = {
+      name: 'toit.jpg', type: 'image/jpeg',
+      arrayBuffer: async () => { if (envoiTente) throw new Error('NotReadableError'); return octets },
+    }
+    visitesApi.uploadVisitePhoto.mockImplementationOnce(async () => { envoiTente = true; throw erreurReseau() })
+    try {
+      const res = await envoyerPhotoVisite(7, { slotCode: 'toiture_vue_generale', fichier: photo })
+      expect(res.queued).toBe(true)
+      const [op] = await binaryOutbox.pending()
+      expect(op).toMatchObject({ op_type: BINARY_OPS.PHOTO_VISITE, name: 'toit.jpg', type: 'image/jpeg', size: 4 })
+      // L'envoi est parti des octets lus avant lui, jamais du fichier d'origine.
+      const envoye = visitesApi.uploadVisitePhoto.mock.calls[0][1].fichier
+      expect(envoye).not.toBe(photo)
+      expect(new Uint8Array(await envoye.arrayBuffer())).toEqual(new Uint8Array([1, 2, 3, 4]))
+    } finally {
+      if (enLigne) Object.defineProperty(window.navigator, 'onLine', enLigne)
+      else delete window.navigator.onLine
+    }
+  })
+
   it('photo — refus applicatif : relancé, jamais mis en file', async () => {
     visitesApi.uploadVisitePhoto.mockRejectedValue(erreur400())
     await expect(envoyerPhotoVisite(7, {

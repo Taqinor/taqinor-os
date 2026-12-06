@@ -220,12 +220,28 @@ describe('VisiteWizardPage — VT10', () => {
     // une photo supprimée (confirmée) déclenche `recharger`
     await user.click(screen.getByRole('button', { name: 'Supprimer la photo toit-1.jpg' }))
     await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Supprimer' }))
-    expect(await screen.findByTestId('visite-pas-a-jour')).toBeInTheDocument()
+    // AVIS342 — sans réseau, le texte dit la conséquence : la visite gardée sur l'appareil est affichée.
+    expect(await screen.findByTestId('visite-pas-a-jour'))
+      .toHaveTextContent('Sans réseau : visite affichée telle que gardée sur ce téléphone.')
+    expect(screen.queryByText(/la relecture a échoué/)).not.toBeInTheDocument()
     expect(screen.getByTestId('visite-mesures-toiture').querySelector('#visite-mesure-toiture-longueur_m').value).toBe('9.5')
     expect(screen.getByRole('tab', { name: 'Toiture' })).toBeInTheDocument()
     expect(screen.queryByText('Visite introuvable ou inaccessible.')).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Réessayer' }))
     await vi.waitFor(() => expect(screen.queryByTestId('visite-pas-a-jour')).not.toBeInTheDocument())
+  })
+
+  it('relecture REFUSÉE par le serveur (500) : « la relecture a échoué » reste dit (AVIS342)', async () => {
+    const visitesApi = (await import('../../api/visitesApi')).default
+    visitesApi.deleteVisitePhoto.mockResolvedValue({ data: {} })
+    const user = userEvent.setup()
+    withProviders()
+    await screen.findByTestId('visite-mesures-toiture')
+    getVisite.mockRejectedValueOnce(Object.assign(new Error('500'), { response: { status: 500, data: {} } }))
+    await user.click(screen.getByRole('button', { name: 'Supprimer la photo toit-1.jpg' }))
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Supprimer' }))
+    expect(await screen.findByTestId('visite-pas-a-jour'))
+      .toHaveTextContent('Visite pas à jour — la relecture a échoué.')
   })
 
   it('premier chargement rejeté : « Visite introuvable ou inaccessible. » (AERR107)', async () => {
@@ -495,7 +511,7 @@ describe('VisiteWizardPage — AGR422 (gabarit point_eau)', () => {
     getVisite.mockResolvedValue({ data: { ...VISITE_INCOMPLETE, gabarit: 'toiture' } })
     withProviders()
     expect(await screen.findByRole('heading', { name: 'Client Démo' })).toBeInTheDocument()
-    expect(screen.getByText('Longueur de la zone utile (m)')).toBeInTheDocument()
+    expect(screen.getByLabelText('Longueur de la zone utile (m)')).toBeInTheDocument()
   })
 
   it('AVIS53 (correction T3) — le formulaire affiche le libellé SERVI (checklist[].champs[].libelle)', async () => {
@@ -1090,13 +1106,18 @@ describe('VisiteWizardPage — AVIS22 (visite guidée)', () => {
     const page = await screen.findByTestId('visite-verifier')
     expect(within(page).getByRole('heading', { name: 'Vérifier avant de terminer' })).toBeInTheDocument()
     expect(screen.getByTestId('verifier-tableau')).toHaveTextContent('1 manquant(s)')
-    expect(screen.getByTestId('verifier-tableau')).toHaveTextContent('Tableau ouvert (disjoncteurs visibles)')
+    // T11 (K8) — les manquants ne sont listés QU'UNE fois, en tête, chacun avec son « Modifier ».
+    expect(screen.getByTestId('verifier-manquants')).toHaveTextContent('Tableau ouvert (disjoncteurs visibles)')
+    expect(screen.getByTestId('verifier-tableau')).not.toHaveTextContent('Tableau ouvert (disjoncteurs visibles)')
+    expect(within(screen.getByTestId('verifier-manquants')).getByRole('button', { name: 'Modifier — Tableau ouvert (disjoncteurs visibles)' })).toBeInTheDocument()
     expect(screen.getByTestId('verifier-cheminement')).toHaveTextContent('Complet')
     // Terminer présent mais désactivé tant que le serveur ne dit pas « complet ».
     expect(screen.getByRole('button', { name: /^terminer la visite$/i })).toBeDisabled()
     await user.click(screen.getByRole('button', { name: 'Modifier — Tableau électrique' }))
     expect(screen.queryByTestId('visite-verifier')).not.toBeInTheDocument()
     expect(screen.getByRole('tab', { name: 'Tableau électrique' })).toHaveAttribute('aria-selected', 'true')
+    // T11 (K8) — la progression se lit en texte : « Étape N sur M · section ».
+    expect(screen.getByTestId('visite-etape')).toHaveTextContent(/^Étape \d+ sur \d+ · Tableau électrique$/)
   })
 })
 
@@ -1511,11 +1532,12 @@ describe('VisiteWizardPage — AVIS325 (sections de la visite)', () => {
     expect(within(tuile).queryByText('Manquant')).not.toBeInTheDocument()
   })
 
-  it('suppression de photo : icône discrète ≥ 48 px, absente en lecture seule, confirmation avec vignette', async () => {
+  it('suppression de photo : action libellée « Supprimer » ≥ 48 px, absente en lecture seule, confirmation avec vignette', async () => {
     const user = userEvent.setup()
     const { unmount } = withProviders()
     const croix = await screen.findByRole('button', { name: 'Supprimer la photo toit-1.jpg' })
-    expect(croix.className).toContain('size-12')
+    expect(croix.className).toContain('min-h-12')
+    expect(croix).toHaveTextContent('Supprimer')
     expect(croix.className).not.toContain('bg-destructive')
     // E3 (T2) — la croix ne recouvre PLUS la vignette : sous elle, hors du bouton « Annoter », jamais en absolu.
     expect(croix.className).not.toContain('absolute')
@@ -1677,5 +1699,9 @@ describe('VisiteWizardPage — AVIS71 (brouillon du retour terrain)', () => {
     const rouvert = await screen.findByLabelText('Retour terrain')
     expect(rouvert).toHaveValue('Compteur à déplacer')
     expect(await screen.findByText('Retour terrain : Enregistré sur l’appareil')).toBeInTheDocument()
+    // AVIS342 — sur la page Vérifier, cet état est dit une seule fois (résumé), plus deux (résumé + champ).
+    fireEvent.click(screen.getByRole('button', { name: 'Voir ce qui manque' }))
+    await screen.findByTestId('visite-verifier')
+    expect(screen.getAllByText('Retour terrain : Enregistré sur l’appareil')).toHaveLength(1)
   })
 })

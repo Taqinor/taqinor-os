@@ -21,7 +21,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
-  AlertTriangle, CheckCircle2, Clock, MessageCircle, Navigation, Phone, X,
+  AlertTriangle, CheckCircle2, Clock, MessageCircle, Navigation, Phone, Trash2,
 } from 'lucide-react'
 import visitesApi from '../../api/visitesApi'
 import {
@@ -204,18 +204,17 @@ function SlotTile({
               {p.provenance === 'client' && (
                 <span className="rounded bg-foreground/75 px-1 text-center text-[10px] text-background">Client</span>
               )}
-              {/* AVIS325 — icône discrète (zone tactile ≥ 48 px), absente en lecture seule.
-                  T2/E3 : SOUS la vignette (plus en absolu) — elle ne recouvre plus le centre du bouton « Annoter ». */}
+              {/* AVIS325 — zone tactile ≥ 48 px, absente en lecture seule.
+                  T2/E3 : SOUS la vignette (plus en absolu) — elle ne recouvre plus le centre du bouton « Annoter ».
+                  T11 (K8) : action LIBELLÉE « Supprimer », jamais un « × » seul. */}
               {!lectureSeule && (
                 <button
                   type="button"
                   aria-label={`Supprimer la photo ${p.filename}`}
-                  className="grid size-12 place-items-center"
+                  className="inline-flex min-h-12 items-center gap-1 rounded-md px-2 text-sm font-medium text-foreground underline underline-offset-2"
                   onClick={() => supprimer(p.id, p.filename, p)}
                 >
-                  <span className="grid size-6 place-items-center rounded-full bg-background/80 text-muted-foreground shadow-sm">
-                    <X size={12} strokeWidth={2} aria-hidden="true" />
-                  </span>
+                  <Trash2 size={16} aria-hidden="true" /> Supprimer
                 </button>
               )}
             </div>
@@ -274,6 +273,8 @@ function SlotTile({
               suivant={suivant}
               onSuivante={onSuivante}
               gardeDirecte
+              pleinEcran={!calque}
+              pellicule={false}
             />
             {calque && calqueVisible && (
               <img
@@ -372,9 +373,9 @@ function LiensVisite({ liens, lead }) {
   const idLead = liens?.lead?.id ?? lead
   const devis = Array.isArray(liens?.devis) ? liens.devis : []
   if (!liens || (!idLead && !liens.client && devis.length === 0)) return null
-  const lien = 'inline-flex min-h-12 items-center text-sm font-medium text-foreground underline'
+  const lien = 'inline-flex min-h-12 items-center rounded-full border border-border bg-card px-4 text-sm font-medium text-foreground'
   return (
-    <p className="mb-3 flex flex-wrap gap-x-4" data-testid="visite-liens">
+    <p className="mb-3 flex flex-wrap gap-2" data-testid="visite-liens">
       {idLead && <Link className={lien} to={`/crm/leads/${idLead}`}>Lead</Link>}
       {liens.client?.id && <Link className={lien} to={`/crm?id=${liens.client.id}`}>Fiche client</Link>}
       {devis.map((d) => (
@@ -403,6 +404,11 @@ function VisiteWizard() {
   // AVIS22 — page « Vérifier avant de terminer » ouverte ; jalons pointés
   // hors réseau (`{route, arrivee}` = clé de l'op en file) ; jalon en vol.
   const [verifier, setVerifier] = useState(false)
+  // T11 (K8) — Vérifier s'ouvre EN HAUT : la page héritait du défilement de la visite et
+  // montrait le bas de la liste, sans l'encadré « Il manque encore ».
+  useEffect(() => {
+    if (verifier) document.getElementById('visite-verifier-titre')?.scrollIntoView?.({ block: 'start' })
+  }, [verifier])
   const [jalonsLocaux, setJalonsLocaux] = useState({})
   const [jalonEnVol, setJalonEnVol] = useState(false)
   const [categorieActive, setCategorieActive] = useState(null)
@@ -412,6 +418,8 @@ function VisiteWizard() {
   const [retour, setRetour] = useState(null)
   // AERR107 — une RELECTURE ratée (visite déjà là) n'est qu'un avis : l'écran
   // et la saisie locale restent ; « introuvable » = premier chargement raté.
+  // AVIS342 — `'reseau'` (aucune réponse : la visite gardée sur l'appareil est affichée, ce n'est pas
+  // une panne) ou `'echec'` (le serveur a refusé la relecture).
   const [pasAJour, setPasAJour] = useState(false)
   const visiteRef = useRef(null)
   // AVIS20 — « Terminer » mis en file hors réseau : clé de l'op (la visite est
@@ -432,7 +440,7 @@ function VisiteWizard() {
       .then((res) => {
         visiteRef.current = res.data
         // Finale L5 (C2) — sans réseau, la copie gardée sur l'appareil s'ouvre et le dit.
-        setPasAJour(res.depuisCopie === true)
+        setPasAJour(res.depuisCopie === true && 'reseau')
         setErreur(null)
         setVisite(res.data)
         // AVIS71 — un texte tapé puis l'appli fermée avant l'envoi revient.
@@ -444,8 +452,8 @@ function VisiteWizard() {
         }
         setCategorieActive((prev) => prev ?? trierCategories(res.data.checklist)[0]?.categorie)
       })
-      .catch(() => {
-        if (visiteRef.current) setPasAJour(true)
+      .catch((err) => {
+        if (visiteRef.current) setPasAJour(err?.response ? 'echec' : 'reseau')
         else setErreur('Visite introuvable ou inaccessible.')
       })
       .finally(() => setLoading(false))
@@ -713,7 +721,11 @@ function VisiteWizard() {
 
       {pasAJour && (
         <div role="status" data-testid="visite-pas-a-jour" className="mb-3 flex flex-wrap items-center gap-2">
-          <span className="text-sm text-muted-foreground">Visite pas à jour — la relecture a échoué.</span>
+          <span className="text-sm text-muted-foreground">
+            {pasAJour === 'reseau'
+              ? 'Sans réseau : visite affichée telle que gardée sur ce téléphone.'
+              : 'Visite pas à jour — la relecture a échoué.'}
+          </span>
           <Button type="button" size="sm" variant="outline" onClick={recharger}>Réessayer</Button>
         </div>
       )}
@@ -755,32 +767,68 @@ function VisiteWizard() {
           reste MONTÉ (caché) : aucune saisie non enregistrée n'est perdue. */}
       {verifier && (
         <section aria-labelledby="visite-verifier-titre" data-testid="visite-verifier" className="space-y-3">
-          <h2 id="visite-verifier-titre" className="text-lg font-semibold">Vérifier avant de terminer</h2>
+          <h2 id="visite-verifier-titre" className="scroll-mt-24 text-lg font-semibold">Vérifier avant de terminer</h2>
+          {/* T11 (K8) — dit EN TÊTE : sous la liste, la phrase restait cachée par la barre d'action. */}
+          {!qualifiee && (
+            <p role="status" className="text-sm">
+              La qualification client n’est pas enregistrée : le bureau ne saura pas ce que vous avez compris du client.
+            </p>
+          )}
+          {/* T11 (K8, GOV.UK) — UNE seule liste des manquants SERVEUR, en tête,
+              chaque ligne avec son « Modifier » qui mène à l'élément. */}
+          {manquants.length > 0 && (
+            <div className="rounded-lg border-2 border-warning p-3" data-testid="verifier-manquants">
+              <p className="flex items-center gap-1 text-sm font-semibold">
+                <AlertTriangle size={14} strokeWidth={1.75} aria-hidden="true" />
+                Il manque encore {manquants.length} élément{manquants.length > 1 ? 's' : ''}
+              </p>
+              <ul className="mt-1 divide-y divide-border">
+                {manquants.map((m, i) => (
+                  <li key={`${m.type}-${m.categorie}-${m.code ?? i}`} className="flex items-center justify-between gap-3">
+                    <span className="min-w-0 text-sm">{m.libelle}</span>
+                    <Button
+                      type="button" variant="link" className="min-h-12 shrink-0 text-foreground underline"
+                      aria-label={`Modifier — ${m.libelle}`}
+                      onClick={() => { setVerifier(false); aller(m) }}
+                    >
+                      Modifier
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           <dl className="divide-y divide-border rounded-lg border border-border">
             {categories.map((c) => {
               const siens = manquants.filter((m) => m.categorie === c.categorie)
+              // Une mesure déjà listée en tête n'est pas relue « — » une seconde fois.
+              const valeurs = lignesValeurs(c, visite).filter(
+                (l) => !siens.some((m) => m.type === 'mesure' && m.code === l.cle))
               return (
                 <div key={c.categorie} className="flex items-start justify-between gap-3 p-3" data-testid={`verifier-${c.categorie}`}>
                   <div className="min-w-0">
                     <dt className="text-sm font-medium">{c.libelle}</dt>
                     <dd className="mt-0.5 text-sm">
-                      <ul className="mb-1 space-y-0.5 text-muted-foreground">
-                        {lignesValeurs(c, visite).map((l) => <li key={l.cle}>{l.texte}</li>)}
-                      </ul>
                       {siens.length === 0 ? (
                         <span className="inline-flex items-center gap-1">
                           <CheckCircle2 size={14} strokeWidth={1.75} aria-hidden="true" />Complet
                         </span>
                       ) : (
-                        <>
-                          <span className="inline-flex items-center gap-1 font-medium">
-                            <AlertTriangle size={14} strokeWidth={1.75} aria-hidden="true" />
-                            {siens.length} manquant(s)
-                          </span>
-                          <ul className="mt-1 list-disc pl-5 text-muted-foreground">
-                            {siens.map((m, i) => <li key={`${m.type}-${m.code ?? i}`}>{m.libelle}</li>)}
+                        <span className="inline-flex items-center gap-1 font-medium">
+                          <AlertTriangle size={14} strokeWidth={1.75} aria-hidden="true" />
+                          {siens.length} manquant(s)
+                        </span>
+                      )}
+                      {/* T11 — valeurs repliées : la page se lit d'un coup d'œil. */}
+                      {valeurs.length > 0 && (
+                        <details className="mt-1">
+                          <summary className="flex min-h-12 cursor-pointer items-center underline underline-offset-2">
+                            Voir {valeurs.length > 1 ? `les ${valeurs.length} valeurs` : 'la valeur'}
+                          </summary>
+                          <ul className="space-y-0.5 text-muted-foreground">
+                            {valeurs.map((l) => <li key={l.cle}>{l.texte}</li>)}
                           </ul>
-                        </>
+                        </details>
                       )}
                     </dd>
                   </div>
@@ -837,11 +885,6 @@ function VisiteWizard() {
               </Button>
             </div>
           </dl>
-          {!qualifiee && (
-            <p role="status" className="text-sm">
-              La qualification client n’est pas enregistrée : le bureau ne saura pas ce que vous avez compris du client.
-            </p>
-          )}
           {/* AVIS31 (D-VIS-4) — signature facultative : l'agrégat renvoyé
               remplace l'état (jamais une signature seulement locale). */}
           <SignatureClientBloc
@@ -863,10 +906,15 @@ function VisiteWizard() {
         />
         {/* VTA11 — ce que ce client a DÉJÀ eu comme visites, en lecture seule. */}
         <VisiteHistoriquePanel leadId={visite.lead} visiteCouranteId={visite.id} />
-        {/* AVIS150 — pré-visite à distance : lien client + ses photos et réponses. */}
-        <PreVisitePanel visiteId={visite.id} statut={visite.statut} />
 
         <Tabs value={categorieActive} onValueChange={setCategorieActive} className="mt-3" id="visite-sections">
+          {/* T11 (K8, ServiceTitan) — où j'en suis, en texte : « Étape 2 sur 5 · Toiture ». */}
+          {categories.some((c) => c.categorie === categorieActive) && (
+            <p className="mb-2 text-sm font-semibold" data-testid="visite-etape">
+              {`Étape ${categories.findIndex((c) => c.categorie === categorieActive) + 1} sur ${categories.length}`}
+              {` · ${categories.find((c) => c.categorie === categorieActive).libelle}`}
+            </p>
+          )}
           {/* AVIS325 — une seule ligne défilante ; chaque section dit son avancement en texte. */}
           <TabsList className="max-w-full flex-nowrap justify-start overflow-x-auto">
             {categories.map((c) => (
@@ -931,6 +979,9 @@ function VisiteWizard() {
             </TabsContent>
           ))}
         </Tabs>
+        {/* AVIS150 — pré-visite à distance : lien client + ses photos et réponses.
+            T11 (K8 paire 2) — sous le relevé : le travail du jour vient en premier. */}
+        <PreVisitePanel visiteId={visite.id} statut={visite.statut} />
 
         {manquants.length > 0 && (
           <div role="alert" className="mt-4 rounded-lg border border-warning/30 bg-warning/10 p-3 text-sm" data-testid="visite-manquants">
@@ -958,7 +1009,8 @@ function VisiteWizard() {
             onChange={(e) => { setRetour(e.target.value); ecrireBrouillon(`retour:${id}`, e.target.value) }}
             onBlur={() => enregistrerRetour().catch(() => toast.error('Retour terrain non enregistré.'))}
           />
-          {retourSynchro && (
+          {/* AVIS342 — sur la page Vérifier, l'état est dit une seule fois : dans le résumé. */}
+          {retourSynchro && !verifier && (
             <EtatSynchro
               className="mt-1"
               libelle="Retour terrain"
@@ -1063,10 +1115,14 @@ function VisiteWizard() {
             </Button>
           ) : (
             <div className="flex gap-2">
-              <Button type="button" className="min-h-14 flex-1" disabled>
+              {/* T11 (K8 paire 2) — un état, pas un bouton pâle : lisible au soleil. */}
+              <Button
+                type="button" variant="outline" disabled
+                className="min-h-14 flex-1 border-dashed text-foreground disabled:opacity-100"
+              >
                 Il manque des éléments
               </Button>
-              <Button type="button" variant="outline" className="min-h-14" onClick={() => setVerifier(true)}>
+              <Button type="button" className="min-h-14" onClick={() => setVerifier(true)}>
                 Voir ce qui manque
               </Button>
             </div>
