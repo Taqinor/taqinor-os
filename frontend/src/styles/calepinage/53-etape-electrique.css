@@ -279,11 +279,27 @@
   display: flex;
   align-items: center;
   box-sizing: border-box;
-  height: 62px;
+  min-height: 62px;
   padding: 0 6px;
-  white-space: nowrap;
+  /* ACAL1830 (R48) — maquette v2 : trois cases (≈ 377 px), jamais 1 113 px. La pastille ne dépasse pas la scène moins la
+     pile de zoom (44 px + 16 de marge + 12 d'écart = 72 px) et la phrase de provenance passe à la ligne, sous les cases,
+     au lieu de les élargir (elle masquait « Zoomer » et passait sous le panneau de droite). Les valeurs restent d'une ligne. */
+  max-width: calc(100% - 88px); /* 16 px de marge gauche + 72 px */
+  flex-wrap: wrap;
+  align-content: center;
+  white-space: normal;
 }
-.cel-pastille-case { display: flex; align-items: center; }
+.cel-pastille .cal-indicateur-valeur { white-space: nowrap; }
+/* La case n'est plus une boîte : ses filets et ses indicateurs sont des enfants de la pastille, ses phrases de provenance
+   occupent une ligne entière sans compter dans la largeur de la pastille (largeur 0, remplie à 100 %). */
+.cel-pastille-case { display: contents; }
+.cel-pastille-case > .cal-indicateur-libelle {
+  flex: 1 0 100%;
+  width: 0;
+  min-width: 100%;
+  box-sizing: border-box;
+  padding: 0 16px 8px;
+}
 .cel-pastille-case > .cal-indicateur { padding: 0 16px; }
 .cel-pastille-filet { width: 1px; height: 30px; background: var(--cal-filet-fort); }
 .cel-legende {

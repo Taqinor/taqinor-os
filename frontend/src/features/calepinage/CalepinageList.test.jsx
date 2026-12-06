@@ -301,6 +301,22 @@ describe('CalepinageList (CAL35)', () => {
     expect(css).toMatch(/\.cliste-puce\[aria-pressed='true'\]\s*\{[^}]*background:\s*var\(--cal-actif\)/)
   })
 
+  // ACAL1825 (R48) — la bande de 32 px (le padding haut de `.layout-content`, 2 rem) restait au fond de l'ERP au-dessus du
+  // titre : le papier se prolonge d'autant, en haut comme en bas (feuille réelle chargée dans le DOM de test).
+  it('ACAL1825 — le papier de la liste couvre aussi les 2 rem de padding de la colonne, en haut et en bas', async () => {
+    const { readFileSync } = await import('node:fs')
+    const { container } = rendre()
+    await screen.findByTestId('liste-compteur')
+    const feuille = document.createElement('style')
+    feuille.textContent = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/57-liste.css`, 'utf8')
+    document.head.appendChild(feuille)
+    try {
+      expect(getComputedStyle(container.querySelector('.cliste-page')).clipPath).toBe('inset(-2rem -100vmax)')
+    } finally {
+      feuille.remove()
+    }
+  })
+
   // ACAL1819 — au téléphone (≤ 639 px) : titre + « + » 44 × 44 sur une ligne, recherche puis « Filtres », les pastilles
   // d'état derrière « Filtres » : la première carte se lit dans le premier écran. Le DOM garde tout (jsdom n'applique pas le CSS).
   it('ACAL1819 — les pastilles sont repliées derrière « Filtres » (donnée), le libellé du bouton « Nouveau calepinage » reste son nom', async () => {

@@ -392,6 +392,23 @@ class OnduleurDeLOriginalTest(SimpleTestCase):
         self.assertEqual(copie_b['entree_electrique']['onduleur_produit'], 5)
         self.assertFalse(onduleur_designe_a_la_main(Calepinage(pk=13, resultat=copie_b)))
 
+    def test_copie_d_une_copie_garde_le_nombre_d_onduleurs_et_la_longueur_de_chaine(self):
+        """R76 — dupliquer une copie perdait ``nombre_onduleurs`` (et ``longueur_chaine_forcee``) : la branche
+        « onduleur repris / désigné » ne recopiait que les clés blanches de l'entrée. La copie d'une copie garde
+        tout ce que la copie d'un original garde, quel que soit le lead cible."""
+        from apps.calepinage.services.variantes import CLE_ONDULEUR_REPRIS
+
+        copie_a = self._copier(self._original(lead_id=None), lead_cible=None)
+        self.assertEqual(copie_a['entree_electrique'],
+                         {'onduleur_produit': 42, 'nombre_onduleurs': 2, 'longueur_chaine_forcee': 12})
+        source = Calepinage(pk=12, lead_id=3, resultat=copie_a)
+        for lead_cible in (9, 3, None):
+            with self.subTest(lead_cible=lead_cible):
+                copie_b = self._copier(source, lead_cible=lead_cible)
+                self.assertEqual(copie_b['entree_electrique'],
+                                 {'onduleur_produit': 42, 'nombre_onduleurs': 2, 'longueur_chaine_forcee': 12})
+                self.assertEqual(copie_b[CLE_ONDULEUR_REPRIS], {'calepinage': 12, 'onduleur_produit': 42})
+
     def test_onduleur_non_resolu_rien_n_est_invente(self):
         from unittest import mock
 

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import calepinageApi from '../../../api/calepinageApi'
+import { messageRefus } from '../commun/refusServeur'
 import { Button, Card } from '../../../ui'
 
 /* ============================================================================
@@ -54,6 +55,7 @@ function refusParLigne(corps, registre) {
     else general = texte
   }
   for (const [champ, valeur] of Object.entries(corps && typeof corps === 'object' ? corps : {})) {
+    if (champ === 'error') continue // l'enveloppe du handler serveur n'est jamais une ligne
     if (valeur && typeof valeur === 'object' && !Array.isArray(valeur)) {
       for (const [cle, motif] of Object.entries(valeur)) poser(cle, motif)
     } else {
@@ -107,7 +109,8 @@ export default function ReglagesLestage({ registre, servi, peutGerer }) {
     setErreurs({})
     setEnvoi(true)
     try {
-      const res = await calepinageApi.parametres.update({ lestage: section })
+      // lot22 (R83 O2) — le refus se dit une fois, sous sa ligne : pas de toast de l'intercepteur (préfixe = clé interne).
+      const res = await calepinageApi.parametres.update({ lestage: section }, { suppressErrorToast: true })
       const relu = res?.data?.lestage ?? section
       setDernierServi(relu)
       setLignes(lignesDepuis(registre, relu))
@@ -116,7 +119,7 @@ export default function ReglagesLestage({ registre, servi, peutGerer }) {
       const { parLigne, general: autre } = refusParLigne(e?.response?.data, registre)
       setErreurs(parLigne)
       setGeneral(Object.keys(parLigne).length > 0 ? null
-        : (autre || 'Le serveur n’a rendu aucun motif : rien n’a été enregistré.'))
+        : (autre || messageRefus(e, 'Le serveur n’a rendu aucun motif : rien n’a été enregistré.')))
     } finally {
       setEnvoi(false)
     }

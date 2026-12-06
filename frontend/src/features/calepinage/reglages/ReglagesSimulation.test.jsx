@@ -1336,6 +1336,42 @@ describe('ACAL572 — l’écran « Lestage »', () => {
     expect(within(screen.getByTestId('acal572-ligne-largeur_bande_rive_m')).getByRole('alert')).toBe(erreur)
   })
 
+  // lot22 (R83 O2) — le refus se dit UNE fois, sous la ligne (libellé du champ) : la requête coupe le toast de l'intercepteur,
+  // dont le préfixe « Coefficient frottement : » était la clé interne et doublait le message.
+  it('le refus se dit une fois : toast de l’intercepteur coupé, jamais l’enveloppe `error` en bandeau', async () => {
+    const MOTIF = '« Coefficient de frottement » doit porter la RÉFÉRENCE du texte d’où il vient.'
+    lestageServi()
+    mocks.putParametres.mockRejectedValue({
+      response: { status: 400, data: {
+        'coefficient_frottement': MOTIF,
+        error: { code: 'validation_error', message: 'Validation', fields: {}, request_id: 'req-0001' },
+      } },
+    })
+    rendre()
+    await screen.findByTestId('acal572-lestage')
+
+    fireEvent.change(champLestage('coefficient_frottement'), { target: { value: '0.5' } })
+    fireEvent.click(screen.getByTestId('acal572-enregistrer'))
+
+    expect(await screen.findByTestId('acal572-erreur-coefficient_frottement')).toHaveTextContent(MOTIF)
+    expect(mocks.putParametres.mock.calls[0][1]).toEqual({ suppressErrorToast: true })
+    expect(screen.queryByTestId('acal572-erreur-generale')).toBeNull()
+  })
+
+  it('un refus sans champ du registre : le motif en clair, jamais l’identifiant de requête', async () => {
+    lestageServi()
+    mocks.putParametres.mockRejectedValue({
+      response: { status: 400, data: { error: { code: 'validation_error', message: 'Section lestage refusée.', fields: {}, request_id: 'req-0002' } } },
+    })
+    rendre()
+    await screen.findByTestId('acal572-lestage')
+    fireEvent.click(screen.getByTestId('acal572-enregistrer'))
+
+    const general = await screen.findByTestId('acal572-erreur-generale')
+    expect(general).toHaveTextContent('Section lestage refusée.')
+    expect(general).not.toHaveTextContent('req-0002')
+  })
+
   it('un nombre illisible est refusé avant tout envoi, sous sa ligne', async () => {
     lestageServi()
     rendre()
