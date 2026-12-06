@@ -2188,6 +2188,14 @@ def build_quote_data(devis, pdf_options=None) -> dict:
     _signe_avant_lot22 = _signe_avant_retrait_lot22(devis)
     if _signe_avant_lot22:
         data["garantie_onduleur_union"] = True
+    # Lot 22 (fondateur 06/12/2026, réponse n° 2) — devis ACCEPTÉ : le prix est
+    # convenu, la pastille de validité garde la date sans « prix révisable
+    # au-delà » (résidentiel, C&I, legacy). Accepté = statut ``accepte`` ET la
+    # date posée par ``cycle_vie.accept_devis`` (retirées ensemble à
+    # l'annulation). Signé avant le retrait : il garde la mention signée.
+    if (getattr(devis, "statut", None) == "accepte" and getattr(devis, "date_acceptation", None)
+            and not _signe_avant_lot22):
+        data["validite_prix_convenu"] = True
 
     # ── AGR217 — l'attestation d'usage agricole SAISIE (``etude_params``),
     # exposée pour le rendu (D3). Additif : la clé n'est posée QUE lorsqu'une

@@ -379,6 +379,9 @@ LINKS = {}
 # M7 — date d'échéance RÉELLE du devis, format « JJ/MM/AAAA », ou "" quand elle
 # est indéterminable (les mentions de validité disparaissent alors).
 VALID_UNTIL = ""
+# Lot 22 (fondateur 06/12/2026, réponse n° 2) — devis accepté (clé
+# ``validite_prix_convenu`` du builder) : la validité garde la date seule.
+VALIDITE_PRIX_CONVENU = False
 # Q5 (fondateur, 20/08/2026) — délais commerciaux INDICATIFS, réglages
 # société. Vides ⇒ le délai n'apparaît nulle part (jamais un littéral
 # codé ici, jamais dans la boîte « Conditions »).
@@ -894,8 +897,9 @@ def _doc_text(key):
         val = DEFAULT_DOC_TEXTS.get(key, "")
     # M7 — {validite} porte la VRAIE échéance du devis, ou rien du tout.
     if isinstance(val, str) and "{validite}" in val:
+        cle = "res_valable_jusqu" if VALIDITE_PRIX_CONVENU else "op_validite_jusqu"  # lot 22 : accepté
         val = (val.replace("{validite}",
-                           _L("op_validite_jusqu").format(date=VALID_UNTIL))
+                           _L(cle).format(date=VALID_UNTIL))
                if VALID_UNTIL else "")
     return val
 
@@ -3800,6 +3804,8 @@ def apply_quote_data(data: dict) -> None:
             PROD_KWH = int(_prod_br)
     global VALID_UNTIL  # M7 — échéance réelle du devis
     VALID_UNTIL = (data.get("valid_until") or "").strip()
+    global VALIDITE_PRIX_CONVENU  # lot 22 — devis accepté : la date seule
+    VALIDITE_PRIX_CONVENU = bool(data.get("validite_prix_convenu"))
     global DELAI_VISITE, DELAI_INSTALLATION  # Q5 — délais indicatifs
     _dl = data.get("delais") or {}
     from .residential.theme import delai_doc as _dd  # RPDF : délais dans la langue du document
