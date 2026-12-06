@@ -1416,3 +1416,63 @@ class BandeauEtLegendeNeSeChevauchentPas(unittest.TestCase):
             Bloc("extra%d" % i, "Extra", "d") for i in range(6))
         largeurs = {self._verifier(entree, n, blocs=blocs) for n in (1, 2, 4, 8)}
         self.assertEqual(largeurs, {FORMAT_A3_PAYSAGE[0]})
+
+
+class UneReferenceDeModeleNEstJamaisCoupee(unittest.TestCase):
+    """C5 (critique lot 22, cf7608140) — un titre de bloc porte souvent la
+    RÉFÉRENCE d'un matériel : elle ne se coupe qu'à une espace ou après un
+    tiret, passe à la ligne, et rien n'en est perdu (aucune ellipse). Si rien
+    ne tient dans la boîte, c'est la taille du titre qui baisse."""
+
+    REFERENCES = ('Huawei SUN2000-100KTL-M2-EU',
+                  'Trina Vertex N TSM-NEG21C.20 700W',
+                  'Canadian Solar CS7N-665MB-AG 665 W',
+                  'Jinko Tiger Neo JKM575N-72HL4-BDV',
+                  'Module bifacial Jinko Tiger Neo type N monocristallin 575 Wc',
+                  'A' * 30)
+
+    @staticmethod
+    def _recompose(lignes):
+        texte = lignes[0]
+        for ligne in lignes[1:]:
+            texte += ligne if texte.endswith('-') else ' ' + ligne
+        return texte
+
+    def test_rien_n_est_perdu_et_la_coupe_tombe_a_une_espace_ou_un_tiret(self):
+        from core.electrique.schema import _lignes_titre
+        for titre in self.REFERENCES:
+            lignes = _lignes_titre(titre)
+            self.assertLessEqual(len(lignes), 2, titre)
+            self.assertFalse(any('…' in ligne for ligne in lignes), lignes)
+            self.assertEqual(self._recompose(lignes), titre, lignes)
+
+    def test_chaque_ligne_tient_dans_la_boite_a_la_taille_rendue(self):
+        from core.electrique.schema import (_LARGEUR_TITRE, _TAILLE_TITRE,
+                                            _largeur_titre,
+                                            _mise_en_page_titre)
+        for titre in self.REFERENCES:
+            taille, lignes = _mise_en_page_titre(titre)
+            self.assertLessEqual(taille, _TAILLE_TITRE, titre)
+            for ligne in lignes:
+                self.assertLessEqual(_largeur_titre(ligne, taille),
+                                     _LARGEUR_TITRE + 1e-6, (titre, taille))
+
+    def test_une_reference_se_coupe_apres_un_tiret_a_la_taille_normale(self):
+        from core.electrique.schema import _TAILLE_TITRE, _mise_en_page_titre
+        self.assertEqual(_mise_en_page_titre('Huawei SUN2000-100KTL-M2-EU'),
+                         (_TAILLE_TITRE, ('Huawei SUN2000-', '100KTL-M2-EU')))
+
+    def test_un_mot_sans_coupe_possible_reduit_la_taille_sans_tronquer(self):
+        from core.electrique.schema import _TAILLE_TITRE, _mise_en_page_titre
+        taille, lignes = _mise_en_page_titre('A' * 30)
+        self.assertEqual(lignes, ('A' * 30,))
+        self.assertLess(taille, _TAILLE_TITRE)
+
+    def test_le_svg_du_bloc_porte_la_reference_entiere_a_la_taille_reduite(self):
+        from core.electrique.schema import bloc_svg
+        svg = bloc_svg(0, 0, Bloc('onduleur', 'A' * 30, ''))
+        self.assertIn('>%s</text>' % ('A' * 30), svg)
+        self.assertNotIn('font-size="12" font-weight="600"', svg)
+        # Un titre qui tient garde son rendu d'avant, à l'octet.
+        self.assertIn('font-size="12" font-weight="600"',
+                      bloc_svg(0, 0, Bloc('onduleur', 'Onduleur', '')))
