@@ -111,3 +111,10 @@ Fichier : `backend/django_core/apps/calepinage/contract_samples/calepinage_simul
 - (a) Constante : `services/etapes/batterie.py::MOTIF_SANS_DECLARATION` (l. 111-116), servie par `_omission(MOTIF_SANS_DECLARATION, ...)` (l. 527). `champs_nommes.avec_champ(motif, 'batterie.groupes')` ne lui ajoute rien : la chaîne servie est égale caractère pour caractère à la valeur du fichier après correction (vérifié par un script Python hors Django, qui lit la constante dans la source).
 - (b) Même suite de clés, même structure, une seule valeur différente (celle-ci, une chaîne) : parcours JSON avant / après, écarts = `[('/exemple_vide/batterie/motif_absence', 'valeur', 'str')]` ; `git diff` : 1 ligne.
 - (c) `PYTHONIOENCODING=utf-8 python scripts/check_api_shapes.py` : OK (361 endpoints agrégés + 447 ressources, aucun mock de test ne contredit le serveur).
+
+## Travail 2 — ordre de fin du journal du builder, mode devis (`lot22/golden-ordre`)
+
+- Fichier : `frontend/src/features/calepinage/__golden__/toitureDesign.devis.boot.json`, tableau `api_builder_appels`.
+- Avant : `serializeLayout`, `serializeLayout`, `setReferenceContourVisible [true]`, `serializeLayout`. Après : `serializeLayout`, `serializeLayout`, `serializeLayout`, `setReferenceContourVisible [true]`.
+- Cause (bissection d'une lane précédente) : `RailGuide.jsx`, commit ac26a43bc — `useLecturePretInitiale` ajoute un rendu, donc `setReferenceContourVisible(true)` arrive après le troisième `serializeLayout`. Changement voulu.
+- Preuve : déplacement pur de l'entrée `setReferenceContourVisible` (même ensemble d'entrées avant / après, reste du JSON identique, aucun chiffre) ; le journal du boot passe 5 fois sur 5 dans les trois modes (lead, devis, calepinage ; calepinage inchangé).
