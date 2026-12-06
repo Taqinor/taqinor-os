@@ -76,6 +76,11 @@ async function bootEtDom(ui, { coque = false } = {}) {
   // Coque (22/11) : l'écran d'étape est paresseux ; le golden attend qu'il soit monté (sinon le
   // squelette de chargement ou l'écran selon la charge de la machine : golden instable).
   if (coque) await waitFor(() => expect(document.querySelector('.cal-coque-ecran-hote')).not.toBeNull(), { timeout: 15000 })
+  // Lot 22 — l'étape Toit relit le constructeur sur une minuterie de 500 ms (`useEtatToit`) : son bloc « Soleil » (lu
+  // sur `#rp9-sun-hour`, défaut 12 du constructeur, monté APRÈS elle) n'apparaît qu'à la première relecture, avant ou
+  // après la capture selon la charge de la machine (golden instable : présent en devis, absent en calepinage). Le
+  // golden attend cette relecture : la capture ne dépend plus de l'horloge réelle.
+  if (coque) await waitFor(() => expect(document.querySelector('[data-testid="cal-toit-soleil"]')).not.toBeNull(), { timeout: 5000 })
   await act(async () => { await new Promise((r) => setTimeout(r, 50)) })
   // Les ids générés par React (useId : `_r_i_`) dépendent du nombre de rendus déjà faits dans le
   // process (minutage, ordre des tests) : CI = `_r_1m_`, local = `_r_i_`. Renumérotés par ordre
