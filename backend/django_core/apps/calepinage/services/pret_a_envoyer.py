@@ -952,6 +952,24 @@ def controle_pans_vides(calepinage):
 EPSILON_KWC = 0.01
 
 
+def _kwc_du_toit(mesures):
+    """Le kWc de la fiche des modules DU TOIT : ``result.kwc`` est le résumé du toit seul (contrat de
+    ``pans_du_document`` ; ventes lit ``result.panels`` comme « ce qui est dessiné »), alors que
+    ``mesures['kwc']`` y ajoute les surfaces de pose (champ au sol, ombrière, façade). On compare le
+    toit au toit : sans cela un champ au sol rend l'écart permanent, même après « Enregistrer »."""
+    from .valeurs import nombre
+
+    total = nombre(mesures.get('kwc'))
+    surfaces = [pan for pan in mesures.get('pans') or ()
+                if pan.get('kind') != 'toit' and (pan.get('modules') or 0) > 0]
+    if total is None or not surfaces:
+        return total
+    kwc_surfaces = [nombre(pan.get('kwc')) for pan in surfaces]
+    if any(valeur is None for valeur in kwc_surfaces):
+        return None
+    return total - sum(kwc_surfaces)
+
+
 def controle_kwc_coherent(calepinage):
     """ACAL862 — ``kwc_coherent`` : ``result.kwc`` contre la fiche des modules."""
     from core.electrique.types import fr
@@ -963,7 +981,7 @@ def controle_kwc_coherent(calepinage):
     layout = getattr(calepinage, 'roof_layout', None) or {}
     annonce = nombre((layout.get('result') or {}).get('kwc')) \
         if isinstance(layout, dict) else None
-    fiche = nombre(mesures_du_document(layout).get('kwc'))
+    fiche = _kwc_du_toit(mesures_du_document(layout))
     if annonce is None or fiche is None:
         return _controle('kwc_coherent', libelle, 'info', 'Non vérifiable',
                          cible=CIBLE_PANNEAUX)
