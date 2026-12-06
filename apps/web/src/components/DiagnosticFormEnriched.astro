@@ -135,7 +135,7 @@ const inputClass =
               <label for="lf-area" class="mb-1 block text-sm font-semibold">Surface de toiture disponible (m²)</label>
               <input id="lf-area" name="roofArea" type="number" inputmode="decimal" step="any" min="0" max={SURFACE_TOIT_MAX_M2} aria-describedby="lf-area-err"
                 placeholder="ex. 80" class={inputClass} />
-              <!-- Lot 22 (reprise finale) — `novalidate` annule `max=` : le dépassement est dit ICI, sous le champ. -->
+              <!-- Lot 22 (reprise finale) — la validation native du navigateur est coupée sur le formulaire, elle n'applique donc pas `max=` : le dépassement est dit ICI, sous le champ. -->
               <p id="lf-area-err" role="alert" class="mt-1 hidden text-xs text-alert-600"></p>
             </div>
             <div>
