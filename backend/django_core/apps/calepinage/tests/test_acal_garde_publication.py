@@ -207,10 +207,13 @@ class Garde(BaseApiCalepinage):
             {'derogation_electrique': {'motif': MOTIF}})
         self.assertEqual(reponse.status_code, 403, reponse.data)
         # Lot 22 (refus en clair) — le droit se dit en mots, jamais par le nom
-        # de la permission ; le début de phrase est celui que l'écran affiche.
+        # de la permission ; le début de phrase est celui que l'écran affiche,
+        # la fin dit le geste à faire (phrase ENTIÈRE vérifiée).
         texte = reponse.data['derogation_electrique']
-        self.assertTrue(texte.startswith('Dérogation réservée aux approbateurs'),
-                        texte)
+        self.assertEqual(
+            texte,
+            "Dérogation réservée aux approbateurs : demandez à quelqu'un qui "
+            "a le droit d'approuver un calepinage de la poser.")
         self.assertNotIn('calepinage_approuver', texte)
         self.assertNotRegex(texte, r'[a-z]+_[a-z_]+')
         construire.assert_not_called()
