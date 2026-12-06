@@ -211,7 +211,7 @@ import { appliquerHypotheses, etatHypotheses, sourcePenteClic, type EtatHypothes
 import { monterAidePente } from './roofPro11/penteAide'; // ACAL416
 import { type TableOmbrage } from './roofPro11/tableOmbrage'; // ACAL459
 import { type FacteurVueCiel } from './roofPro11/vueCiel'; // ACAL460
-import { consigneTrace, creerEtatVide, pointeurTactile } from './roofPro11/etatVide'; // ACAL420
+import { consigneTrace, creerEtatVide, pointeurTactile, statutCalculPret } from './roofPro11/etatVide'; // ACAL420
 import { creerBandeauAnnuler, demanderEffacer, fermerAuProchainGeste } from './roofPro11/bandeauAnnuler'; // ACAL413
 import { monterToitParCotes } from './roofPro11/toitParCotes'; // ACAL422
 import { optionsGestesCarte, geleDefilementPendantGeste } from './roofPro11/gestesCarte'; // ACAL952
@@ -2334,7 +2334,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     } else if (rec.roofLimited) {
       setStatus('Calcul prêt. Ce toit ne couvre pas toute la facture : l’Est-Ouest maximise ce qui est possible.');
     } else {
-      setStatus('Calcul prêt. Comparez les configurations, faites pivoter la 3D, puis recevez l’étude.');
+      setStatus(statutCalculPret(opts.chiffrage !== undefined)); // lot 22 (R41-1) — l'atelier ERP ne parle pas au client
     }
     // W34 — l'affinage PVGIS passe par la matrice (computeMatrixPvgis remplit le cache
     // partagé v4YieldCache, puis re-résout le solveur vivant) : pas de fetch séparé.

@@ -41,6 +41,15 @@ export function consigneTrace(
     : `${libelle} — tracez le contour de cette nouvelle zone (double-cliquez pour fermer).`;
 }
 
+/** Lot 22 (R41-1) — la phrase « calcul prêt » dit à qui elle parle : l'atelier ERP s'adresse à l'installateur ou au
+ *  commercial (comparer, pivoter la 3D), jamais au client ; l'invitation « recevez l'étude » reste celle de la page
+ *  publique. `atelierErp` = `opts.chiffrage !== undefined` (la définition de l'atelier ERP dans ce fichier-ci). */
+export function statutCalculPret(atelierErp: boolean): string {
+  return atelierErp
+    ? 'Calcul prêt. Comparez les configurations et faites pivoter la 3D.'
+    : 'Calcul prêt. Comparez les configurations, faites pivoter la 3D, puis recevez l’étude.';
+}
+
 /** ACAL1808 — après 3 coins, la consigne de fermeture : au doigt, « Terminer le tracé » (pas de double-clic). */
 export function consigneFermeture(texteSouris: string): string {
   return pointeurTactile(typeof window === 'undefined' ? undefined : window)

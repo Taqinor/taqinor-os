@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { JSDOM } from 'jsdom';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { consigneFermeture, consigneTrace, creerEtatVide, ETAPE_COINS, ETAPE_LOCALISER } from './etatVide';
+import { consigneFermeture, consigneTrace, creerEtatVide, ETAPE_COINS, ETAPE_LOCALISER, statutCalculPret } from './etatVide';
 import { monterFormesToit } from './formesToit';
 
 const MOT_SOURIS = /clic|clique/i;
@@ -111,5 +111,23 @@ describe('consigneFermeture — après 3 coins, la consigne de fermeture lit le 
   it('mapDraw passe par cette consigne aux trois endroits', () => {
     const src = readFileSync(resolve(process.cwd(), 'src/scripts/roofPro11/mapDraw.ts'), 'utf8');
     expect(src.match(/setStatus\(consigneFermeture\(t\.doubleClickToClose\)\)/g)).toHaveLength(3);
+  });
+});
+
+/* Lot 22 (R41-1) — l'atelier parle à l'installateur ou au commercial, jamais au client : « recevez l'étude » est
+   l'invitation de la page publique ; l'atelier ERP (`opts.chiffrage` posé) ne la lit pas. */
+describe('statutCalculPret — la phrase du calcul prêt dit à qui elle parle (lot 22, R41-1)', () => {
+  it('atelier ERP : compare et pivote, aucune invitation faite au client', () => {
+    const t = statutCalculPret(true);
+    expect(t).toBe('Calcul prêt. Comparez les configurations et faites pivoter la 3D.');
+    expect(t).not.toMatch(/recevez|l’étude/i);
+  });
+  it('page publique : l’invitation à recevoir l’étude reste, telle quelle', () => {
+    expect(statutCalculPret(false)).toBe('Calcul prêt. Comparez les configurations, faites pivoter la 3D, puis recevez l’étude.');
+  });
+  it('l’atelier passe par cette phrase, plus de littéral client en dur', () => {
+    const src = readFileSync(resolve(process.cwd(), 'src/scripts/roof-tool-pro11.ts'), 'utf8');
+    expect(src).toContain('setStatus(statutCalculPret(opts.chiffrage !== undefined))');
+    expect(src).not.toContain("setStatus('Calcul prêt. Comparez les configurations");
   });
 });
