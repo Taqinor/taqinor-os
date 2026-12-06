@@ -216,6 +216,33 @@ describe('Projet — import, un APERÇU avant toute écriture (CALX371)', () => 
     expect(erreur).toHaveTextContent(motif)
   })
 
+  it('lot22 — le refus se lit sous un NOM de champ en français, jamais sous la clé brute', async () => {
+    mocks.importerProjet.mockRejectedValue({ response: { data: REFUS_CHAMP } })
+    const utilisateur = userEvent.setup()
+    rendre()
+    await waitFor(() => expect(mocks.get).toHaveBeenCalled())
+    await utilisateur.upload(await screen.findByTestId('cal-projet-fichier'), fichierProjet())
+
+    const [champ] = Object.entries(REFUS_CHAMP)[0]
+    const erreur = await screen.findByTestId('cal-projet-erreur')
+    expect(erreur.textContent.startsWith('Conception : ')).toBe(true)
+    expect(erreur.textContent.startsWith(`${champ} : `)).toBe(false)
+  })
+
+  it('lot22 — un refus sans champ connu (permission) montre la phrase seule, sans « detail »', async () => {
+    mocks.importerProjet.mockRejectedValue({ response: { status: 403, data: {
+      detail: 'Vous n’avez pas la permission d’importer un projet.',
+      error: { code: 'permission_denied', message: 'x', fields: {}, request_id: 'r-1' },
+    } } })
+    const utilisateur = userEvent.setup()
+    rendre()
+    await waitFor(() => expect(mocks.get).toHaveBeenCalled())
+    await utilisateur.upload(await screen.findByTestId('cal-projet-fichier'), fichierProjet())
+
+    const erreur = await screen.findByTestId('cal-projet-erreur')
+    expect(erreur.textContent).toBe('Vous n’avez pas la permission d’importer un projet.')
+  })
+
   it('un JSON illisible est refusé AVANT tout appel serveur', async () => {
     const utilisateur = userEvent.setup()
     rendre()
