@@ -55,7 +55,7 @@ import { DEG2M, DEG2RAD, VERTEX_GRAB_PX } from './constants';
 import { monterAtelierPose } from './poseSurfaces'; // CALX123
 import { suivreAlt } from './altTracker';
 import { activerSuiviSite, localiserSite, localiserSiTraceVisible } from './provenanceEpingle'; // T4-U4-013
-import { dateImageCapturee, lireImageCapture, poserImageCapture } from './imageCapture'; // ACAL509
+import { dateImageCapturee, lireImageCapture, noterSaisieRefusee, poserImageCapture } from './imageCapture'; // ACAL509
 
 /**
  * WJ41 — libellés/messages de statut de la carte/géocodeur, tous LOCALISABLES.
@@ -548,6 +548,7 @@ export function createMapDraw(ctx: Ctx, deps: MapDrawDeps): MapDraw {
       const lu = lireImageCapture(d.i.value, s.i.value);
       if (lu.ok) return poserImageCapture(lu.valeur);
       poserImageCapture(null); // refusée : l'ancienne date ne reste pas en mémoire (ombre datée, enregistrement)
+      noterSaisieRefusee(d.i.value, s.i.value); // D1 — le refus d'ombre nomme le champ qui manque, pas « date et heure »
       (lu.champ === 'date' ? d.e : s.e).textContent = lu.motif;
     };
     d.i.addEventListener('change', valider);

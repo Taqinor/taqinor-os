@@ -26,7 +26,7 @@ import {
 } from './mapDraw';
 import { lireCoordonneesCollees, proposerEchange } from './coordonneesCollees'; // ACAL506 / ACAL507
 import { underlayPourDocument } from './underlay'; // ACAL68
-import { dateImageCapturee, semerImageCapture } from './imageCapture'; // ACAL1405
+import { dateImageCapturee, motifSaisieImageCapture, semerImageCapture } from './imageCapture'; // ACAL1405
 import { type Ctx } from './context'; // ACAL68
 import { UNDERLAY_PHOTO_LAYER_ID, UNDERLAY_PLAN_LAYER_ID } from './underlay';
 import { distanceEntreM } from './snap';
@@ -396,6 +396,8 @@ describe('ACAL1405 — date de la photo relue à la réouverture', () => {
       expect(champ(erreur).textContent).not.toBe('');
       expect(dateImageCapturee()).toBeNull();
     }
+    // R72 D1 — la saisie refusée (date sans source) est retenue pour que le refus d'ombre nomme la source.
+    expect(motifSaisieImageCapture()).toContain('source de la date');
   });
 });
 
