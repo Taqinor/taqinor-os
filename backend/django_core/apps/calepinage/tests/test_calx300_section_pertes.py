@@ -341,6 +341,8 @@ class MotifsLisiblesTest(unittest.TestCase):
         self.assertNotIn('groupes', batterie)
         self.assertIn('produit batterie', batterie)
         self.assertIn('devis lié', batterie)
+        self.assertIn('relancez la simulation', batterie)
+        self.assertNotIn('batterie.groupes', batterie)
         raccorde = motif_lisible(MOTIF_RACCORDE)
         self.assertIn('« hors réseau »', raccorde)
         self.assertNotIn('une donnée', raccorde)

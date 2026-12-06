@@ -25,10 +25,12 @@ un format donné : deux schémas du même format se superposent au pixel près.
 Aucun prix, aucun montant : uniquement des grandeurs électriques et des repères.
 """
 
+import math
 import re
 import unicodedata
 from dataclasses import dataclass
 from html import escape
+from types import MappingProxyType
 
 from core.electrique.types import COTE_DC, fr
 
@@ -715,12 +717,13 @@ def _bloc_svg(x, y, bloc):
         'stroke="%s" stroke-width="2"/>'
         % (_n(x), _n(y), _n(_BLOC_L), _n(_BLOC_H), _teinte(bloc.clef), _TRAIT),
     ]
-    lignes_titre = _lignes_titre(bloc.titre)
+    taille_titre, lignes_titre = _mise_en_page_titre(bloc.titre)
     for rang, ligne in enumerate(lignes_titre):
         parties.append(
-            '<text x="%s" y="%s" text-anchor="middle" font-size="12" '
+            '<text x="%s" y="%s" text-anchor="middle" font-size="%s" '
             'font-weight="600" fill="%s">%s</text>'
-            % (_n(cx), _n(y + 22 + rang * _PAS_TITRE), _TRAIT, _esc(ligne)))
+            % (_n(cx), _n(y + 22 + rang * _PAS_TITRE), _n(taille_titre),
+               _TRAIT, _esc(ligne)))
     decalage = (len(lignes_titre) - 1) * _PAS_TITRE
     for rang, ligne in enumerate(_lignes_sous_titre(bloc.sous_titre)):
         parties.append(
@@ -740,11 +743,14 @@ def _bloc_svg(x, y, bloc):
 _PAS_TITRE = 13.0
 
 
-#: Largeur des caractères du titre (Helvetica gras, millièmes d'em) : un titre
-#: de 22 lettres « Compteur de production » mesure ~140 px à 12 px, plus que la
-#: boîte de 132 px — compter les caractères ne dit pas ce qui TIENT, la largeur
-#: oui. Les lettres accentuées prennent la largeur de leur lettre de base.
-_LARGEUR_GRAS = {
+#: Largeur des caractères du titre (Helvetica gras, millièmes d'em) — source :
+#: les métriques AFM d'Adobe de la police standard « Helvetica-Bold » (une des
+#: 14 polices de base du PDF), glyphe par glyphe. Un titre de 22 lettres
+#: « Compteur de production » mesure ~140 px à 12 px, plus que la boîte de
+#: 132 px — compter les caractères ne dit pas ce qui TIENT, la largeur oui.
+#: Les lettres accentuées prennent la largeur de leur lettre de base. Table en
+#: LECTURE SEULE (``MappingProxyType``) : aucun appelant ne la reconfigure.
+_LARGEUR_GRAS = MappingProxyType({
     " ": 278, "-": 333, ".": 278, ",": 278, ":": 333, ";": 333, "/": 278,
     "(": 333, ")": 333, "'": 238, "’": 278, "+": 584, "×": 584, "°": 400,
     "%": 889, "…": 1000, "≤": 584, "≥": 584, "·": 278, "_": 556, "&": 722,
@@ -758,70 +764,85 @@ _LARGEUR_GRAS = {
     "H": 722, "I": 278, "J": 556, "K": 722, "L": 611, "M": 833, "N": 722,
     "O": 778, "P": 667, "Q": 778, "R": 722, "S": 667, "T": 611, "U": 722,
     "V": 667, "W": 944, "X": 667, "Y": 667, "Z": 611,
-}
+})
+#: Convention de mise en page : un caractère absent de la table prend 611, la
+#: largeur du « n » de la même fiche AFM (glyphe gras moyen) — une estimation,
+#: jamais zéro, pour qu'un signe imprévu compte dans la largeur.
 _LARGEUR_GRAS_DEFAUT = 611
+#: Convention de mise en page : le corps NORMAL du titre, 12 px (le
+#: ``font-size`` du ``<text>`` émis par ``_bloc_svg``) ; il ne baisse que
+#: quand une référence ne tient pas entière (``_mise_en_page_titre``).
 _TAILLE_TITRE = 12.0
 #: Largeur qu'une ligne de titre peut occuper : la boîte moins 3 px de chaque
 #: côté, pour que le texte ne touche pas le trait du cadre.
 _LARGEUR_TITRE = _BLOC_L - 6.0
 
 
-def _largeur_titre(texte):
-    """Largeur estimée (px) d'un texte de titre : 12 px, gras."""
+def _milliemes_titre(texte):
+    """Largeur d'un texte de titre en millièmes d'em (Helvetica gras)."""
     total = 0
     for car in str(texte):
         base = unicodedata.normalize("NFD", car)[0]
         total += _LARGEUR_GRAS.get(base, _LARGEUR_GRAS_DEFAUT)
-    return total * _TAILLE_TITRE / 1000.0
+    return total
 
 
-def _tronquer_titre(texte):
-    """``texte`` coupé pour que « … » compris il tienne dans la boîte."""
-    texte = str(texte)
-    if _largeur_titre(texte) <= _LARGEUR_TITRE:
-        return texte
-    while texte and _largeur_titre(texte + "…") > _LARGEUR_TITRE:
-        texte = texte[:-1]
-    return texte + "…"
+def _largeur_titre(texte, taille=_TAILLE_TITRE):
+    """Largeur estimée (px) d'un texte de titre gras au corps ``taille``."""
+    return _milliemes_titre(texte) * taille / 1000.0
+
+
+def _coupes_titre(titre):
+    """Les mises en deux lignes PERMISES : à une espace (retirée), ou juste
+    après un tiret interne à un mot (gardé en fin de première ligne : on lit
+    « SUN2000- » / « 100KTL-M2 », jamais une référence amputée).
+    ``(première, seconde, a_une_espace)``."""
+    for rang, car in enumerate(titre):
+        if car == " ":
+            yield titre[:rang], titre[rang + 1:], True
+        elif (car == "-" and 0 < rang < len(titre) - 1
+              and titre[rang - 1] != " " and titre[rang + 1] != " "):
+            yield titre[:rang + 1], titre[rang + 1:], False
+
+
+def _taille_qui_tient(lignes):
+    """Le plus grand corps (≤ ``_TAILLE_TITRE``, au dixième inférieur) auquel
+    la plus large des ``lignes`` tient dans ``_LARGEUR_TITRE``."""
+    plus_large = max(_milliemes_titre(ligne) for ligne in lignes)
+    if plus_large * _TAILLE_TITRE / 1000.0 <= _LARGEUR_TITRE:
+        return _TAILLE_TITRE
+    return math.floor(_LARGEUR_TITRE * 10000.0 / plus_large) / 10.0
+
+
+def _mise_en_page_titre(titre):
+    """``(taille, lignes)`` du titre d'un bloc : une ou deux lignes, JAMAIS
+    coupé au milieu d'un mot ni d'une référence de modèle, JAMAIS tronqué
+    (aucune ellipse : un « SUN2000-100KTL-M… » ne se lit plus, un « 700W »
+    perdu est une puissance perdue), JAMAIS plus large que la boîte.
+
+    Entre les mises en page permises (une ligne, ou deux lignes coupées à une
+    espace ou après un tiret — ``_coupes_titre``), on garde, dans l'ordre :
+    la plus GRANDE taille qui tient ; une ligne plutôt que deux ; une coupe à
+    l'espace plutôt qu'au tiret ; la plus ÉQUILIBRÉE (pas de « Parafoudre DC
+    Type » / « 2 » quand « Parafoudre DC » / « Type 2 »). Si rien ne tient à
+    ``_TAILLE_TITRE``, c'est la taille qui baisse, jamais le texte."""
+    titre = " ".join(str(titre).split())
+    candidats = [((titre,), True)] + [
+        ((premiere, seconde), espace)
+        for premiere, seconde, espace in _coupes_titre(titre)]
+
+    def rang(candidat):
+        lignes, espace = candidat
+        return (_taille_qui_tient(lignes), len(lignes) == 1, espace,
+                -max(_milliemes_titre(ligne) for ligne in lignes))
+
+    lignes = max(candidats, key=rang)[0]
+    return _taille_qui_tient(lignes), lignes
 
 
 def _lignes_titre(titre):
-    """Le titre d'un bloc en une ou deux lignes, JAMAIS coupé au milieu d'un
-    mot ou d'un modèle (un « SUN2000-10KTL-M1 » coupé en « SUN2000-10KT… » ne
-    se lit plus) et JAMAIS plus large que la boîte (``_LARGEUR_TITRE``). Une
-    ligne si elle tient ; sinon coupe à la dernière espace qui laisse une
-    première ligne qui tient ; sinon la seconde ligne reçoit une ellipse
-    propre (``_tronquer_titre``) ; un titre d'un seul mot trop long garde
-    l'ellipse d'avant."""
-    titre = " ".join(str(titre).split())
-    if _largeur_titre(titre) <= _LARGEUR_TITRE:
-        return (titre,)
-    coupe = -1
-    equilibre = None
-    for rang, car in enumerate(titre):
-        if car != " " or _largeur_titre(titre[:rang]) > _LARGEUR_TITRE:
-            continue
-        coupe = rang
-        # Deux lignes qui tiennent : on garde la plus ÉQUILIBRÉE (pas de
-        # « Parafoudre DC Type » / « 2 » quand « Parafoudre DC » / « Type 2 »).
-        pire = max(_largeur_titre(titre[:rang]),
-                   _largeur_titre(titre[rang + 1:]))
-        if (pire <= _LARGEUR_TITRE
-                and (equilibre is None or pire < equilibre[0])):
-            equilibre = (pire, rang)
-    if equilibre is not None:
-        coupe = equilibre[1]
-    if coupe <= 0:
-        return (_tronquer_titre(titre),)
-    reste = titre[coupe + 1:]
-    if _largeur_titre(reste) > _LARGEUR_TITRE:
-        # Ellipse propre : au dernier mot ENTIER qui tient avec le « … ».
-        fin = -1
-        for rang, car in enumerate(reste):
-            if car == " " and _largeur_titre(reste[:rang] + "…") <= _LARGEUR_TITRE:
-                fin = rang
-        reste = (reste[:fin] + "…") if fin > 0 else _tronquer_titre(reste)
-    return (titre[:coupe], reste)
+    """Les lignes du titre d'un bloc — cf. :func:`_mise_en_page_titre`."""
+    return _mise_en_page_titre(titre)[1]
 
 
 def _lignes_sous_titre(texte):

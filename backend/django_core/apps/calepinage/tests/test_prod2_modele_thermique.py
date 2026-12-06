@@ -141,7 +141,9 @@ class FicheIncompleteTest(unittest.TestCase):
     def test_sans_coefficient_de_puissance_aucun_calcul(self):
         resultat = perte_thermique({'noct_c': 45.0}, self.points)
         self.assertFalse(resultat['calculable'])
-        self.assertIn('temp_coeff_pmax_pct_c', resultat['motif'])
+        # D-ACAL-228 — le motif nomme le champ comme l'écran, jamais sa clé.
+        self.assertIn('« Coefficient de température Pmax »', resultat['motif'])
+        self.assertNotIn('temp_coeff_pmax_pct_c', resultat['motif'])
 
     def test_fiche_absente_aucun_calcul(self):
         self.assertFalse(perte_thermique({}, self.points)['calculable'])

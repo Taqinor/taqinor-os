@@ -189,6 +189,45 @@ describe('FicheCalepinage — l’agrégat CAL17 est lu EN ENTIER', () => {
       .toHaveTextContent(DETAIL.contraintes_site.regles.lanterneau)
   })
 
+  // R81 — l'écran dit la provenance en mots : jamais le code du serveur (`lead_roof_point`, `lead_gps`), jamais un
+  // assureur ou un libellé de champ en jargon. Une provenance que l'écran ne sait pas nommer : une phrase en clair.
+  describe('R81 — aucun nom technique à l’écran', () => {
+    const avecSource = (source) => ({
+      ...DETAIL, contexte_geographique: { ...DETAIL.contexte_geographique, source },
+    })
+
+    it.each([
+      ['lead_roof_point', 'épingle posée par le client'],
+      ['lead_gps', 'coordonnées GPS du lead'],
+    ])('la provenance « %s » se lit « %s »', (code, mots) => {
+      rendre(avecSource(code))
+      const champ = screen.getByTestId('cal-fiche-contexte_geographique')
+      expect(champ).toHaveTextContent(mots)
+      expect(champ).not.toHaveTextContent(code)
+      expect(champ).not.toHaveTextContent(/source\s*:/)
+    })
+
+    it('une provenance inconnue de l’écran : phrase générique, jamais le code', () => {
+      rendre(avecSource('origine_future_x'))
+      const champ = screen.getByTestId('cal-fiche-contexte_geographique')
+      expect(champ).toHaveTextContent('provenance non précisée')
+      expect(champ).not.toHaveTextContent('origine_future_x')
+    })
+
+    it('un assureur inconnu de l’écran : « Autre assureur », jamais le code', () => {
+      rendre({ ...DETAIL, contraintes_site: { ...DETAIL.contraintes_site, assureur: 'assureur_futur_x' } })
+      const champ = screen.getByTestId('cal-fiche-contraintes_site')
+      expect(champ).toHaveTextContent('Autre assureur')
+      expect(champ).not.toHaveTextContent('assureur_futur_x')
+    })
+
+    it('la conception se nomme sans jargon : ni « schéma » ni « moteur »', () => {
+      rendre(DETAIL)
+      expect(screen.getByTestId('cal-fiche-layout_schema_version')).not.toHaveTextContent(/schéma/i)
+      expect(screen.getByTestId('cal-fiche-version_moteur')).not.toHaveTextContent(/moteur/i)
+    })
+  })
+
   it('les rattachements sont des LIENS vers les écrans qui les portent', () => {
     rendre(DETAIL)
 

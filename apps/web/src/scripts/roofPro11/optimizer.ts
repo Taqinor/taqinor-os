@@ -713,7 +713,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
     const target = ctx.rec && ctx.rec.targetAnnualKwh > 0 ? ctx.rec.targetAnnualKwh : billToAnnualKwh(factureCarte()); // ACAL777
     const savings = annualSavingsMad(annualKwh, target); // plafonné à la conso
     renderScene(o.pack, grille ?? o.grid, o.tiltDeg, o.family, placed, false); // CALX115 ; lot 13 — la grille retenue : plan, compte et état mémorisés = la pose dessinée
-    majNoteChassis(o.pack, o.grid, placed); // ACAL585 ; lot 22 — le nombre POSÉ, jamais la capacité du pan — « n châssis de N × M posés » ou le motif
+    majNoteChassis(o.pack, o.grid, poseDessineeDuPanActif(ctx) ?? placed); // ACAL585 ; lot 22 — le nombre POSÉ (la pose DESSINÉE en disposition personnalisée, comme `syncNeedControl`), jamais la capacité du pan
     afficherSensDePose(lignesSensDePose(o.pack, accesSolaireDe, (g) => poseSousSeuil(g as PanelGrid, false)), { // ACAL552, ACAL1533
       affichee: o.grid === o.pack.portrait ? 'portrait' : o.grid === o.pack.landscape ? 'landscape' : undefined,
       choisir: (sens) => choisirSensDePose(sens, { family: o.family, tilt: o.tiltDeg, azimuth: ctx.sel.azimuth, margin: ctx.sel.margin }),
@@ -868,7 +868,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
     const { placed: placedCount, grille, ecartes } = poseSousSeuil(grid);
     const gapScale = w.placedCount > 0 ? placedCount / w.placedCount : placedCount > 0 ? 1 : 0;
     renderScene(pack, grille ?? grid, w.tiltDeg, w.family, placedCount, false); // lot 13 — la grille retenue (plan, compte, état = la pose dessinée)
-    majNoteChassis(pack, grid, placedCount); // ACAL1523 ; lot 22 — le nombre POSÉ, jamais la capacité du pan — « n châssis de N × M posés » ou le motif, comme renderConfig
+    majNoteChassis(pack, grid, poseDessineeDuPanActif(ctx) ?? placedCount); // ACAL1523 ; lot 22 — le nombre POSÉ (la pose DESSINÉE en disposition personnalisée, comme `syncNeedControl`), jamais la capacité du pan, comme renderConfig
     afficherSensDePose(lignesSensDePose(pack, accesSolaireDe, (g) => poseSousSeuil(g as PanelGrid, false)), { // ACAL552, ACAL1533
       affichee: w.layout,
       choisir: (sens) => choisirSensDePose(sens, { family: w.family, tilt: w.tiltDeg, azimuth: w.orientation === 'aligned' ? 'aligned' : 'south', margin: w.margin }),

@@ -111,7 +111,8 @@ COLONNES_POSEES = ('charge_kwh', 'batterie_soc_pct', 'reseau_import_kwh',
 MOTIF_SANS_DECLARATION = (
     "Aucune batterie n'est déclarée sur ce calepinage : la batterie n'est "
     'pas calculée. Une batterie supposée changerait le taux d’autonomie, donc la '
-    'proposition faite au client.')
+    'proposition faite au client. Pour la calculer, ajoutez le produit batterie '
+    'au devis lié, puis relancez la simulation.')
 
 MOTIF_SANS_STRATEGIE = (
     "Aucune stratégie de batterie n'a été choisie : la batterie n'est pas "

@@ -81,9 +81,11 @@ export function noteChassis(
   const complets = Math.floor(n / taille);
   const reste = n - complets * taille;
   if (n === 0) return 'Aucun module posé';
-  if (complets === 0) return `${n} modules posés : moins d’un châssis de ${forme} (${taille} modules)`;
+  // Lot 22 (reprise restes) — accord au singulier : « 1 module posé », « 1 module sur 20 ».
+  const modules = (k: number): string => `${k} module${k > 1 ? 's' : ''}`;
+  if (complets === 0) return `${modules(n)} ${n > 1 ? 'posés' : 'posé'} : moins d’un châssis de ${forme} (${taille} modules)`;
   const tete = `${complets} châssis de ${forme} ${complets > 1 ? 'posés' : 'posé'}`;
-  return reste ? `${tete} et un châssis entamé (${reste} modules sur ${taille})` : tete;
+  return reste ? `${tete} et un châssis entamé (${modules(reste)} sur ${taille})` : tete;
 }
 
 /** Écrit la note dans le champ monté par `monterChampsChassis` (rien si les champs n'existent pas). */

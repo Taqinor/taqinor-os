@@ -576,6 +576,19 @@ class ChiffrageEgalDevis(BaseApiCalepinage):
     """ACAL1010 — chemin réel : conception rangée par le moteur (``relancer``), devis automatique généré
     (``build_devis_auto``), calepinage lié au devis ; trois lectures, une valeur par grandeur."""
 
+    def setUp(self):
+        super().setUp()
+        # Le devis automatique compose panneau + onduleur depuis le catalogue de la société : sans lui,
+        # ``decider_taille_residentielle`` refuse (« complétez-le (panneau, onduleur) »). Catalogue minimal,
+        # mêmes désignations que ``test_acal_cible_lead.CibleDuLeadTest`` (même chemin relancer -> devis auto).
+        for nom, sku, prix in (
+                ('Panneau Jinko 550W', 'A1010-PAN', 1100),
+                ('Onduleur réseau Huawei 5kW Monophasé', 'A1010-ONDR', 14000),
+                ('Onduleur hybride Deye 5kW Monophasé', 'A1010-ONDH', 17000),
+                ('Batterie Dyness 5 kWh', 'A1010-BAT', 17000)):
+            Produit.objects.create(company=self.company, nom=nom, sku=sku, prix_vente=Decimal(prix),
+                                   prix_achat=Decimal('1'), quantite_stock=100)
+
     def test_chiffrage_egal_devis(self):
         from apps.crm.models import Lead
         from apps.ventes.services import build_devis_auto, chiffrer_conception, relancer

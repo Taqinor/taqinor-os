@@ -317,5 +317,61 @@ class ConceptionCouranteTest(unittest.TestCase):
             SimpleNamespace(pk=None, roof_layout=None, resultat=None)))
 
 
+class VarianteRangeeAvantR69Test(unittest.TestCase):
+    """Lot 22 (reprise R69) — le comparatif passe par LA porte des résultats
+    rangés (``simulation.motif_resultat_a_relancer``) : une variante au sol
+    calculée avant que sa chaleur soit comptée garde la même empreinte, mais
+    le comparatif la dit périmée comme sa lecture servie — jamais son ancien
+    P50."""
+
+    def _juger(self, *lignes):
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from apps.calepinage import selectors
+        from apps.calepinage.services import electrique, simulation
+        from apps.calepinage.services.comparaison import (
+            simulation_perimee_de_la_variante,
+        )
+
+        from .test_calx163_etape_thermique import LAYOUT_SURFACES, range_avant
+
+        rangee = range_avant(*lignes)
+        resultat = dict(rangee, production=RESULTAT_MODULE['production'])
+        variante = SimpleNamespace(
+            pk=11, nom='Sol', retenue=True, roof_layout=LAYOUT_SURFACES,
+            resultat=resultat, calepinage=SimpleNamespace(pk=1))
+        # L'empreinte d'aujourd'hui est CELLE du résultat rangé : seule la
+        # porte peut le dire périmé.
+        meme = rangee['simulation']['hash_entree']
+        with mock.patch.object(electrique, 'conception_du_calepinage',
+                               return_value=(None, {}, {}, LAYOUT_SURFACES)), \
+                mock.patch.object(electrique, 'parametres_societe',
+                                  return_value={}), \
+                mock.patch.object(simulation, 'empreinte_simulation',
+                                  return_value=meme):
+            return (simulation_perimee_de_la_variante(variante),
+                    selectors._production_comparee(variante))
+
+    def test_un_champ_au_sol_range_avant_r69_est_perime_au_comparatif(self):
+        from .test_calx163_etape_thermique import OMISE_AVANT_R69
+
+        perimee, (simulee, production, motif) = self._juger(
+            ('Champ au sol', OMISE_AVANT_R69))
+        self.assertTrue(perimee)
+        self.assertFalse(simulee)
+        self.assertEqual(motif, MOTIF_PERIMEE)
+        self.assertIsNone(production['p50_kwh'])
+
+    def test_un_toit_a_la_meme_empreinte_reste_simule(self):
+        from .test_calx163_etape_thermique import OMISE_AVANT_R69
+
+        perimee, (simulee, production, _motif) = self._juger(
+            ('Zone 1', OMISE_AVANT_R69))
+        self.assertFalse(perimee)
+        self.assertTrue(simulee)
+        self.assertEqual(production['p50_kwh'], 13000.0)
+
+
 if __name__ == '__main__':  # pragma: no cover
     unittest.main()

@@ -117,8 +117,12 @@ describe('Relevé de visite — la maquette, dans son ordre', () => {
   // R82 O4 — hors ligne, la flèche « Retour » menait à l'atelier : son démarrage recharge la page (le constructeur du toit ne
   // démarre qu'une fois par page), et une page ne se recharge pas sans réseau → « Une erreur est survenue » / page blanche.
   // Hors ligne, la flèche garde le technicien sur son relevé et DIT pourquoi ; en ligne, elle ramène comme avant.
-  it('R82 O4 — hors ligne, la flèche « Retour » reste sur le relevé et dit « Vous êtes hors ligne… » ; en ligne, elle ramène', async () => {
-    const PHRASE = 'Vous êtes hors ligne : le relevé est gardé sur cet appareil et partira au retour du réseau.'
+  // Reprise lot 22 — la phrase suit l'état RÉEL : sans « Terminer », rien n'est en file et rien ne partira (l'ancienne
+  // phrase « le relevé est gardé… et partira » était fausse) ; relevé terminé en file, il partira au retour du réseau.
+  it('R82 O4 — hors ligne, la flèche « Retour » reste sur le relevé et dit l’état RÉEL de la file ; en ligne, elle ramène', async () => {
+    const RIEN_EN_FILE = 'Vous êtes hors ligne : le relevé n’est pas encore enregistré, vos saisies restent sur cet écran. '
+      + '« Terminer le relevé » garde le relevé sur ce téléphone jusqu’au retour du réseau.'
+    const EN_FILE = 'Vous êtes hors ligne. Le relevé terminé est gardé sur ce téléphone : il partira dès le retour du réseau.'
     const rendreAvecFiche = () => render(
       <MemoryRouter initialEntries={['/calepinage/1/releve']}>
         <Routes>
@@ -133,8 +137,19 @@ describe('Relevé de visite — la maquette, dans son ordre', () => {
     fireEvent.click(screen.getByRole('link', { name: 'Retour' }))
     expect(screen.queryByTestId('fiche-atelier')).toBeNull()
     expect(screen.getByTestId('cal-releve')).toBeInTheDocument()
-    expect(screen.getByTestId('releve-message')).toHaveTextContent(PHRASE)
+    expect(await releveEnAttente('1')).toBe(false)
+    expect(screen.getByTestId('releve-message').textContent).toBe(RIEN_EN_FILE)
     cleanup()
+    // Le relevé terminé hors ligne attend dans la file (la vraie file, relue à l'ouverture de l'écran).
+    await mettreReleveEnFile('1', { corps: { releve_le: '2026-11-20', notes: '', chaines: [] } })
+    rendreAvecFiche()
+    await screen.findByTestId('releve-projet')
+    await waitFor(() => expect(screen.getByTestId('releve-note-hors-ligne')).toHaveTextContent('Le relevé terminé est gardé'))
+    fireEvent.click(screen.getByRole('link', { name: 'Retour' }))
+    expect(screen.queryByTestId('fiche-atelier')).toBeNull()
+    expect(screen.getByTestId('releve-message').textContent).toBe(EN_FILE)
+    cleanup()
+    await oublierReleveEnFile('1')
     enLigne = true
     rendreAvecFiche()
     await screen.findByTestId('releve-projet')

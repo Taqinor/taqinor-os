@@ -697,9 +697,12 @@ class SchemaElectriqueNouveauxRendusTests(SimpleTestCase):
                     self.assertFalse(predicat(signe_le(instant - datetime.timedelta(seconds=1))))
                     self.assertTrue(predicat(signe_le(instant)))
                     self.assertTrue(predicat(signe_le(instant + datetime.timedelta(days=3))))
-                    # Un horodatage naïf est lu à l'heure de Casablanca (UTC+1 en décembre).
-                    self.assertTrue(predicat(signe_le(datetime.datetime(2026, 12, 7, 11, 0))))
-                    self.assertFalse(predicat(signe_le(datetime.datetime(2026, 12, 7, 10, 59))))
+                    # Un horodatage naïf est lu à l'heure de Casablanca : UTC+0 depuis le 20/09/2026
+                    # (décret 2.26.530, tzdata épinglée, requirements.txt), donc 10:00 naïf = l'instant.
+                    self.assertEqual(rc.FUSEAU_SIGNATURE.utcoffset(datetime.datetime(2026, 12, 7, 10, 0)),
+                                     datetime.timedelta(0))
+                    self.assertTrue(predicat(signe_le(datetime.datetime(2026, 12, 7, 10, 0))))
+                    self.assertFalse(predicat(signe_le(datetime.datetime(2026, 12, 7, 9, 59))))
                 # Code du retrait pas encore en service : pas encore retiré, toute signature datée est antérieure.
                 with mock.patch(lu, return_value=None):
                     self.assertFalse(predicat(signe_le(instant + datetime.timedelta(days=3))))

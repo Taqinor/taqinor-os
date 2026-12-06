@@ -285,9 +285,16 @@ class RefusNommeLeChampTest(SimpleTestCase):
         document['zones'][1]['geometry']['panels'] = []
         refus = self._refus(document)
         self.assertEqual(refus.champ, 'zones.1.geometry.moduleId')
+        # zones[1] du document d'essai est le pan « Pan Est-Ouest libre »
+        # de l'exemple du schéma (« Pan Ouest (exemple) » est zones[2]) :
+        # le libellé attendu est lu sur la zone refusée, pas recopié.
+        libelle = document['zones'][1]['label']
+        self.assertEqual(libelle, 'Pan Est-Ouest libre')
         self.assertTrue(str(refus).startswith(
-            'Pan « Pan Ouest (exemple) » : le module choisi pour ce pan est '
-            'introuvable — '), str(refus))
+            'Pan « %s » : le module choisi pour ce pan est introuvable — '
+            % libelle), str(refus))
+        for interne in ('mod-fantome', 'moduleId', '« modules »'):
+            self.assertNotIn(interne, str(refus))
 
     def test_un_module_designe_sans_aucun_catalogue_est_refuse(self):
         document = document_avec_modules()

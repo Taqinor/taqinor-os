@@ -1636,6 +1636,15 @@ def _simulation_servie(calepinage, empreinte, *, defauts=None, reglages=None):
                   for cle in BLOCS_SIMULATION},
                  avertissements=[texte for texte in stocke.get('avertissements') or ()
                                  if isinstance(texte, str) and texte])
+    # Lot 22 (reprise chaleur, point 2) — la mention de l'étape « thermique »
+    # est DITE au moment de servir, depuis son code rangé (``ligne_table``) ;
+    # un résultat rangé avant ce code (clé de pose, numéro de décision) est
+    # servi en clair. Seules les COPIES sont touchées, jamais ``defauts``.
+    from .etapes.thermique import dire_les_mentions_de_chaleur
+
+    for cle in BLOCS_SIMULATION:
+        if cle in stocke:
+            dire_les_mentions_de_chaleur(blocs[cle])
     return blocs, False, '', simulation.get('calcule_le')
 
 
@@ -3888,11 +3897,15 @@ def _bloc_ratio_dc_ac(conception, *, exigence_marche=None,
         avertissements.append('ratio DC/AC %s' % MOTIF_RATIO_SANS_RACCORDEMENT)
     # ACAL1538 / ACAL1954 — le verdict UNIQUE (aussi celui de ``_verdicts_electriques``).
     dans_bornes = juger_ratio(valeur, bornes, reglages)
+    # Lot 22 (reprise restes, verdicts-R66p) — un ratio trop haut est UN fait : au-dessus de la borne,
+    # seule la phrase de la borne est dite (règle qui juge, sa référence, sa conséquence) ; celle du
+    # seuil d'alerte ne reste que sans elle. Le seuil d'alerte demeure publié (``seuil_alerte``).
+    au_dessus_de_la_borne = dans_bornes is False and valeur > borne + 1e-9
     if dans_bornes is False:
-        if source == SOURCE_BORNE_CAPACITE and valeur > borne + 1e-9:
+        if source == SOURCE_BORNE_CAPACITE and au_dessus_de_la_borne:
             avertissements.append('ratio DC/AC de %s au-delà de la %s (%s) — champ PV trop grand '
                                   'pour cet onduleur' % (fr(valeur, 2), source, detail))
-        elif valeur > borne + 1e-9:
+        elif au_dessus_de_la_borne:
             avertissements.append(  # D-HYB-1 : hybride sans capacité publiée, le champ est nommé
                 "ratio DC/AC de %s au-dessus de la borne %s (%s%s) — écrêtage aux heures pleines%s"
                 % (fr(valeur, 2), fr(borne, 2), source, ' : %s' % detail if detail else '',
@@ -3901,7 +3914,7 @@ def _bloc_ratio_dc_ac(conception, *, exigence_marche=None,
             avertissements.append(
                 "ratio DC/AC de %s sous le seuil bas réglé par la société — "
                 "onduleur sous-utilisé" % fr(valeur, 2))
-    if valeur is not None:
+    if valeur is not None and not au_dessus_de_la_borne:
         if alerte is not None and valeur > alerte + 1e-9:
             avertissements.append(
                 "ratio DC/AC de %s au-dessus du seuil d'alerte %s (%s) — "

@@ -65,12 +65,6 @@ MENTION_NON_VERIFIABLE = 'non vérifiable'
 MOTIF_SCHEMA_INDISPONIBLE = (
     "Aucun schéma unifilaire n'est disponible pour ce calepinage.")
 
-#: Lot 22 (reprise 5ba094734) — aucun panneau posé : le document le dit sans
-#: la consigne d'atelier du motif servi (« posez les panneaux à l'étape
-#: Panneaux… ») — un rapport ne parle pas des étapes de l'écran.
-MOTIF_SCHEMA_NON_ETABLI_SANS_PANNEAU = (
-    "Schéma unifilaire non établi : aucun panneau n'est posé.")
-
 
 def _table_chainage(chainage, langue):
     if not isinstance(chainage, dict) or not chainage:
@@ -93,7 +87,7 @@ def _table_chainage(chainage, langue):
 CONFORME, A_VERIFIER, NON_CONFORME = 'conforme', 'à vérifier', 'non conforme'
 
 
-def conformite_onduleur(onduleur, verdicts):
+def _conformite_onduleur(onduleur, verdicts):
     """``(mot, détails)`` d'un onduleur servi.
 
     ``non conforme`` : l'évaluation de l'onduleur le refuse, ou un verdict
@@ -123,8 +117,8 @@ def conformite_onduleur(onduleur, verdicts):
 
 
 def cellule_conformite(onduleur, verdicts):
-    """La cellule HTML (mot + détail échappé) de :func:`conformite_onduleur`."""
-    mot, details = conformite_onduleur(onduleur, verdicts)
+    """La cellule HTML (mot + détail échappé) de :func:`_conformite_onduleur`."""
+    mot, details = _conformite_onduleur(onduleur, verdicts)
     details = [d for d in details if d]
     if details:
         return '%s<span class="detail">%s</span>' % (
@@ -237,11 +231,15 @@ def html_motif_schema(motif):
 def motif_du_schema(schema):
     """Le motif d'un schéma NON dessiné : l'ouverture, complétée des
     ``bloquants``/``manquantes`` du service, tels quels (ACAL163) — sauf
-    « aucun panneau posé », dit sans consigne d'écran (lot 22)."""
-    from ..sld import MOTIF_SCHEMA_SANS_PANNEAU
+    une cause de ``sld.MOTIFS_SCHEMA_SANS_DESSIN`` (aucun panneau posé,
+    aucune chaîne calculée), dite par sa rédaction ``document`` : un rapport
+    ne parle pas des étapes de l'écran (lot 22)."""
+    from ..sld import MOTIFS_SCHEMA_SANS_DESSIN
 
-    if MOTIF_SCHEMA_SANS_PANNEAU in (schema.get('bloquants') or ()):
-        return MOTIF_SCHEMA_NON_ETABLI_SANS_PANNEAU
+    bloquants = schema.get('bloquants') or ()
+    for cause in MOTIFS_SCHEMA_SANS_DESSIN.values():
+        if cause['ecran'] in bloquants:
+            return cause['document']
     raisons = [str(r) for r in (schema.get('bloquants') or ()) if r]
     raisons += [str(m) for m in (schema.get('manquantes') or ()) if m]
     if not raisons:

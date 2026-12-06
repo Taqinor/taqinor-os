@@ -423,6 +423,21 @@ for _code, _fr, _en in (
         ('pmp_couverture', 'Couverture du besoin (%)', 'Demand coverage (%)'),
         ('pmp_source_irradiation', "Source d'irradiation : %s.",
          'Irradiation source: %s.'),
+        # Lot 22 (reprise restes) — la source d'irradiation EN MOTS, jamais le
+        # code servi (``pvgis_live``, ``pvgis_ville:<ville>``,
+        # ``pvgis_ville_proche:<ville>~<n>km``) ; mêmes mots que l'écran
+        # (PompagePanel.jsx::sourceIrradiation).
+        ('pmp_src_pvgis', 'PVGIS', 'PVGIS'),
+        ('pmp_src_pvgis_live', 'PVGIS, calculée au point du site',
+         'PVGIS, computed at the site location'),
+        ('pmp_src_pvgis_ville', 'PVGIS, table de la ville du site',
+         "PVGIS, table for the site's town"),
+        ('pmp_src_pvgis_ville_proche_km',
+         'PVGIS, ville de référence la plus proche (à %s km)',
+         'PVGIS, nearest reference town (%s km away)'),
+        ('pmp_src_pvgis_ville_proche',
+         'PVGIS, ville de référence la plus proche',
+         'PVGIS, nearest reference town'),
         ('pmp_autonomie', 'Autonomie (jours)', 'Autonomy (days)'),
         ('pmp_dimensionnement', 'Dimensionnement du %s.', 'Sizing of %s.')):
     LIBELLES[_code] = {'fr': _fr, 'en': _en}

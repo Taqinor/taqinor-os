@@ -10,6 +10,9 @@ from apps.calepinage.services import parametres_cles as _cles
 
 __all__ = ['NOM_REGLAGE_MODE_METEO', 'NOM_REGLAGE_FENETRE_ANNEES', 'NOMS_MODES_METEO']
 
+#: Source : registre ``parametres_cles.registre`` (section simulation), qui rend
+#: ``{clé: (libellé, unité, référence)}`` — l'indice ``[0]`` est le LIBELLÉ
+#: d'écran de la clé, pas un nombre métier (déplacé de ``chaine_pertes``).
 NOM_REGLAGE_MODE_METEO = _cles.registre(_cles.SECTION_SIMULATION)['mode_meteo'][0]
 NOM_REGLAGE_FENETRE_ANNEES = _cles.registre(_cles.SECTION_SIMULATION)['fenetre_annees'][0]
 NOMS_MODES_METEO = _cles.libelles_de_cle(_cles.SECTION_SIMULATION, 'mode_meteo')

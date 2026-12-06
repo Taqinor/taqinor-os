@@ -756,6 +756,96 @@ class ResultatRangeAvantR69Test(unittest.TestCase):
             self.assertTrue(self._relancer(pivot).get('deja_calcule'))
 
 
+#: Lot 22 (reprise chaleur, point 2) — la mention que ``main`` RANGEAIT
+#: (``MENTION_CORRESPONDANCE`` formatée par le genre et la clé de la ligne) :
+#: une clé de pose, une clé de ligne et un numéro de décision.
+ANCIENNE_CORRESPONDANCE = (
+    'par défaut — à confirmer : pose « chassis » lue sur le document, ligne '
+    '« pose_libre » de la table société (D-ACAL-84).')
+#: L'ancien écart, collé en minuscule après la mention de fiche.
+ANCIEN_ECART = (etape_thermique.MENTIONS['fiche']
+                + ' aucune ligne « facade » dans la table société des '
+                'coefficients par type de pose.')
+ANCIEN_MOTIF = ('Uc manquant. Table société : la ligne « pose_libre » de la '
+                'table société est écartée : elle ne porte pas sa source.')
+
+
+def _thermique_rangee(mention, motif=''):
+    return {'etape': 'thermique', 'motif_omission': motif,
+            'entree': {'provenance': 'societe', 'mention': mention,
+                       'type_pose': 'chassis'}}
+
+
+class MentionDiteAuServiceTest(unittest.TestCase):
+    """Le résultat range un CODE (``ligne_table``) ; la phrase est dite au
+    moment de servir. Un résultat rangé par ``main`` (clé + numéro de
+    décision) est servi en clair, sans relance."""
+
+    def test_le_calcul_range_le_code_et_la_meme_phrase(self):
+        etape = etape_thermique.appliquer(SERIE, contexte_de(
+            fiche=FICHE_GAMMA, table=TABLE_PROFIL,
+            plans=[plan(type_pose='chassis')]))[1]
+        entree = etape['entree']
+        self.assertEqual(entree['ligne_table'], {
+            'code': 'correspondance', 'pose': 'chassis', 'genre': 'chassis',
+            'ligne': 'pose_libre'})
+        self.assertEqual(etape_thermique.mention_dite(entree),
+                         entree['mention'])
+
+    def test_l_ancienne_correspondance_est_servie_en_clair(self):
+        self.assertEqual(
+            etape_thermique.mention_dite({'mention': ANCIENNE_CORRESPONDANCE}),
+            'par défaut — à confirmer : pose « châssis » lue sur le document, '
+            'ligne « Pose libre » de la table société.')
+
+    def test_l_ancien_ecart_commence_sa_phrase_et_dit_le_mot(self):
+        dite = etape_thermique.mention_dite({'mention': ANCIEN_ECART})
+        self.assertTrue(dite.endswith(
+            'type de pose. Aucune ligne « façade » dans la table société des '
+            'coefficients par type de pose.'), dite)
+
+    def test_un_texte_d_aujourd_hui_revient_inchange(self):
+        for pan in (plan(type_pose='chassis'), plan(type_pose='integre'),
+                    plan(type_pose='ombriere'), plan(type_pose='south')):
+            etape = etape_thermique.appliquer(SERIE, contexte_de(
+                fiche=FICHE_GAMMA, table=TABLE_PROFIL, plans=[pan]))[1]
+            mention = etape['entree']['mention']
+            self.assertEqual(etape_thermique.en_clair(mention), mention)
+
+    def test_la_lecture_servie_dit_chaque_cascade_en_clair(self):
+        import copy
+        import json
+        from types import SimpleNamespace
+
+        from apps.calepinage.services.electrique import _simulation_servie
+
+        resultat = {
+            'simulation': {'hash_entree': 'abc'},
+            'cascade': {'etapes': [
+                _thermique_rangee(ANCIENNE_CORRESPONDANCE)]},
+            'ombrage': {'par_pan': [{'pan': 'Zone 1', 'cascade': {'etapes': [
+                _thermique_rangee(ANCIEN_ECART),
+                _thermique_rangee('', ANCIEN_MOTIF)]}}]},
+        }
+        avant = copy.deepcopy(resultat)
+        blocs, perimee, motif, _ = _simulation_servie(
+            SimpleNamespace(resultat=resultat, roof_layout=None), 'abc')
+        self.assertFalse(perimee, motif)
+        servi = json.dumps(blocs, ensure_ascii=False)
+        for reste in ('D-ACAL', 'pose_libre', '« chassis »', '« facade »',
+                      '. aucune ligne'):
+            self.assertNotIn(reste, servi)
+        self.assertEqual(
+            blocs['cascade']['etapes'][0]['entree']['mention'],
+            'par défaut — à confirmer : pose « châssis » lue sur le document, '
+            'ligne « Pose libre » de la table société.')
+        self.assertIn('la ligne « Pose libre » de la table société est '
+                      'écartée', blocs['ombrage']['par_pan'][0]['cascade']
+                      ['etapes'][1]['motif_omission'])
+        # Lecture PURE : le résultat rangé n'est pas réécrit.
+        self.assertEqual(resultat, avant)
+
+
 def _etape_rangee(resultat, nom):
     """L'étape ``nom`` de la cascade du premier pan rangé."""
     for ligne in (resultat.get('ombrage') or {}).get('par_pan') or ():
