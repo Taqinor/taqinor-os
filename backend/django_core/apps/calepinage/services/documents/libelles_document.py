@@ -509,6 +509,68 @@ for _code, _fr, _en in (
          'This study: difference of %s %% vs PVcalc, %s.')):
     LIBELLES[_code] = {'fr': _fr, 'en': _en}
 
+# ACAL380 — l'annexe « hypothèses, sources et omissions » : ses titres, ses
+# en-têtes et ses libellés fixes suivent la langue du rapport (le français
+# est IDENTIQUE à ce qui s'imprimait avant).
+for _code, _fr, _en in (
+        ('hyp_employees', 'Hypothèses employées', 'Assumptions used'),
+        ('hyp_coefficients_norme', 'Coefficients de la norme électrique',
+         'Electrical standard coefficients'),
+        ('hyp_non_calcule', 'Non calculé', 'Not calculated'),
+        ('hyp_grandeur', 'Grandeur', 'Quantity'),
+        ('hyp_unite', 'Unité', 'Unit'),
+        ('hyp_date_saisie', 'Date de saisie', 'Entry date'),
+        ('hyp_motif', 'Motif', 'Reason'),
+        ('hyp_coefficient', 'Coefficient', 'Coefficient'),
+        ('hyp_reference', 'Référence', 'Reference'),
+        ('hyp_aucune', 'aucune', 'none'),
+        ('hyp_une_donnee', 'une donnée', 'a data item'),
+        ('hyp_source_non_renseignee', 'source non renseignée',
+         'source not provided'),
+        ('hyp_source_societe', 'saisi par la société',
+         'entered by the company'),
+        ('hyp_source_noyau', 'jeu du moteur (calcul électrique)',
+         'engine default set (electrical calculation)'),
+        ('hyp_sans_norme',
+         "aucune norme électrique applicable : aucun coefficient de section "
+         "ni de chute n'a été employé",
+         'no applicable electrical standard: no section or voltage-drop '
+         'coefficient was used'),
+        ('hyp_coefficient_inconnu', 'Coefficient de la norme',
+         'Standard coefficient'),
+        ('hyp_coef_chute_dc_cible_pct', 'Chute de tension DC visée (%)',
+         'Target DC voltage drop (%)'),
+        ('hyp_coef_chute_dc_max_pct', 'Chute de tension DC maximale (%)',
+         'Maximum DC voltage drop (%)'),
+        ('hyp_coef_chute_ac_cible_pct', 'Chute de tension AC visée (%)',
+         'Target AC voltage drop (%)'),
+        ('hyp_coef_chute_ac_max_pct', 'Chute de tension AC maximale (%)',
+         'Maximum AC voltage drop (%)'),
+        ('hyp_coef_coeff_isc_dimensionnement',
+         'Coefficient de courant de court-circuit pour dimensionner les '
+         'câbles DC',
+         'Short-circuit current coefficient for sizing the DC cables'),
+        ('hyp_coef_section_min_dc_mm2', 'Section minimale des câbles DC (mm²)',
+         'Minimum DC cable cross-section (mm²)'),
+        ('photos_sans_photo',
+         'Aucune photo du site déposée pour ce calepinage.',
+         'No site photo uploaded for this layout.'),
+        ('photos_image_indisponible', 'Image indisponible.',
+         'Image unavailable.'),
+        ('photos_defaut', 'photo', 'photo'),
+        ('hyp_src_pvgis', 'PVGIS', 'PVGIS'),
+        ('hyp_src_fichier', 'fichier météo déposé', 'uploaded weather file'),
+        ('hyp_src_fiche', 'fiche produit', 'product datasheet'),
+        ('hyp_src_mesure', 'mesure', 'measurement'),
+        ('hyp_src_hypothese', 'hypothèse société', 'company assumption'),
+        ('hyp_src_saisie', 'saisie société', 'company input'),
+        ('hyp_src_trace', 'tracé', 'drawn layout'),
+        ('hyp_src_texte', 'page publiée', 'published page'),
+        ('hyp_src_societe', 'réglage société', 'company setting'),
+        ('hyp_src_document', 'document du calepinage', 'layout document'),
+        ('hyp_src_materiel', 'matériel du calepinage', 'layout equipment')):
+    LIBELLES[_code] = {'fr': _fr, 'en': _en}
+
 
 class LibelleInconnu(KeyError):
     """Un code sans libellé : un défaut de CODE, jamais un blanc imprimé."""

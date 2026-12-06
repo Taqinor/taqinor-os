@@ -330,6 +330,44 @@ class AucuneCleBruteDansLesCoefficientsTest(unittest.TestCase):
         self.assertNotIn('coeff_inventé_xyz', html_de_section(contexte(resultat)))
 
 
+class AnnexeEnAnglaisTest(unittest.TestCase):
+    """ACAL380 — les titres, en-têtes et libellés fixes de l'annexe suivent la
+    langue du rapport ; les textes que le calcul a rédigés (motifs, intitulés
+    de grandeur) restent servis tels quels."""
+
+    FRANCAIS = ('Hypothèses employées', 'Coefficients de la norme',
+                'Non calculé', 'Grandeur', 'Valeur', 'Unité',
+                'Date de saisie', 'Motif', 'Référence',
+                'aucune norme électrique applicable')
+
+    def test_les_titres_et_en_tetes_sont_en_anglais(self):
+        html = html_de_section(contexte(
+            copy.deepcopy(RESULTAT['exemple']), langue='en'))
+        for francais in self.FRANCAIS:
+            with self.subTest(francais=francais):
+                self.assertNotIn(francais, html)
+        for anglais in ('Assumptions used', 'Electrical standard coefficients',
+                        'Not calculated', 'Quantity', 'Value', 'Unit',
+                        'Entry date', 'Reason', 'Reference',
+                        'no applicable electrical standard'):
+            with self.subTest(anglais=anglais):
+                self.assertIn(anglais, html)
+
+    def test_une_grandeur_sans_libelle_se_dit_en_anglais(self):
+        self.assertEqual(_grandeur_en_clair('x.y_z', 'en'), 'a data item')
+        self.assertEqual(_grandeur_en_clair('x.y_z', 'fr'), 'une donnée')
+
+    def test_le_francais_est_inchange(self):
+        html = html_de_section(contexte(
+            copy.deepcopy(RESULTAT['exemple_vide']), langue='fr'))
+        for francais in ('Hypothèses employées',
+                         'Coefficients de la norme électrique',
+                         'Non calculé', '<th>Grandeur</th>',
+                         '<th>Date de saisie</th>', '<th>Motif</th>'):
+            with self.subTest(francais=francais):
+                self.assertIn(francais, html)
+
+
 class DansLeRapportTest(unittest.TestCase):
     def test_la_section_passe_par_ce_redacteur_et_sa_feuille_est_en_tete(self):
         rapport = construire_rapport(
