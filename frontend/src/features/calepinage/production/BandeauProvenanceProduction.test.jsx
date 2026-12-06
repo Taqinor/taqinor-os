@@ -7,7 +7,7 @@
    `apps/calepinage/contract_samples/calepinage_resultat.json` (PACT10/13 —
    `reponseContrat`, jamais une charge utile écrite à la main). */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { act, render, screen, cleanup, within } from '@testing-library/react'
+import { act, render, screen, cleanup, within, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -660,9 +660,25 @@ describe('ACAL995 — « Le devis annonce » seulement hors pose réelle', () =>
     rendreAvec(ville)
     // Espaces fines de `formatNumber` : comparées après normalisation des deux côtés.
     const espaces = (t) => t.replace(/\s/g, ' ')
-    expect(espaces((await screen.findByTestId('acal995-devis-annonce')).textContent)).toBe(espaces(
+    // Instabilité (R77) : on attend la ligne CHARGÉE, jamais celle d'avant la lecture du résultat.
+    await waitFor(() => expect(espaces(screen.getByTestId('acal995-devis-annonce').textContent)).toBe(espaces(
       `Le devis annonce : ${formatNumber(ville.production_annuelle_kwh.valeur, { decimals: 0 })} kWh/an — `
-      + `production standard de la ville (étude technique : −${formatNumber(11.5, { decimals: 1 })} %)`))
+      + `production standard de la ville (étude technique : −${formatNumber(11.5, { decimals: 1 })} %)`)))
+  })
+
+  // R77 — avant que `GET resultat/` ait répondu, la taille de la pose est inconnue : la ligne disait « Conception du lead … »
+  // puis changeait de phrase. État de lecture neutre : rien de chiffré tant que le résultat n'est pas lu.
+  it('R77 — résultat pas encore lu : aucune ligne chiffrée ; une fois lu : la vraie ligne', async () => {
+    const r = reponseContrat('calepinage', 'calepinage_resultat', 'exemple')
+    r.data.production.total.p50_kwh = pose.production_annuelle_kwh.valeur
+    r.data.pose.kwc = kwcPose
+    let rendre
+    calepinageApi.calepinages.resultat.mockReturnValue(new Promise((resolu) => { rendre = resolu }))
+    rendreAvec(ville)
+    await act(async () => { await Promise.resolve() })
+    expect(screen.queryByTestId('acal995-devis-annonce')).toBeNull()
+    await act(async () => { rendre(r) })
+    expect(await screen.findByTestId('acal995-devis-annonce')).toHaveTextContent('Le devis annonce')
   })
 
   // T4-X2-002 (rejeu X9) — la ligne passait de « P50 6 926 kWh/an (simulation) » à l'estimation de l'atelier au seul

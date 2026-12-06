@@ -59,7 +59,7 @@ function useSourceCarte() {
     « à jour » : la ligne dit « Le devis annonce » sans nommer de devis, comme avant. */
 export default function BandeauProvenanceProduction({ calepinageId, chiffrage = null, devisLie = false, variante = false }) {
   const source = useSourceCarte()
-  const { data: lu } = useResource(
+  const { data: lu, loading: enLecture } = useResource(
     () => calepinageApi.calepinages.resultat(calepinageId), calepinageId,
     {
       select: (r) => r.data,
@@ -108,10 +108,14 @@ export default function BandeauProvenanceProduction({ calepinageId, chiffrage = 
         </span>
       )}
       <EcartDevis ecart={data?.ecart_devis} borneHaute={borneHaute} />
-      <DevisAnnonce chiffrage={chiffrage} p50={aSimulation ? p50 : null} borneHaute={borneHaute} devisLie={devisLie}
-        kwcPose={data?.pose?.kwc} conception={variante ? null : data?.conception}
-        motifEcart={variante || data?.ecart_devis != null ? '' : data?.ecart_devis_motif}
-        nomDevisLie={data?.devis_lie_reference || data?.conception?.devis_lie?.reference || ''} />
+      {/* R77 — état de lecture neutre : tant que `GET resultat/` n'a pas répondu, la taille de la pose est inconnue et la ligne
+          disait « Conception du lead … » avant de changer de phrase. Rien de chiffré avant la lecture (échec : l'ancienne ligne). */}
+      {!(enLecture && !data) && (
+        <DevisAnnonce chiffrage={chiffrage} p50={aSimulation ? p50 : null} borneHaute={borneHaute} devisLie={devisLie}
+          kwcPose={data?.pose?.kwc} conception={variante ? null : data?.conception}
+          motifEcart={variante || data?.ecart_devis != null ? '' : data?.ecart_devis_motif}
+          nomDevisLie={data?.devis_lie_reference || data?.conception?.devis_lie?.reference || ''} />
+      )}
     </p>
   )
 }
