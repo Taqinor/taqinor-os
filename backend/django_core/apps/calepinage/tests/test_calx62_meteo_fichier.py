@@ -176,6 +176,11 @@ class FormeRendueTest(SimpleTestCase):
         self.assertEqual(serie['meteo']['heure']['base'], 'utc')
 
 
+#: ACAL376 — des heures de JOUR : le repère réfléchi exige une globale > 0.
+MIDI_ACAL376 = datetime.datetime(2021, 6, 1, 10, 0,
+                                 tzinfo=datetime.timezone.utc)
+
+
 class ComposantesTest(SimpleTestCase):
     """Sans les trois composantes, le motif UNIQUE du module est publié."""
 
@@ -201,6 +206,89 @@ class ComposantesTest(SimpleTestCase):
         serie = _lire(_csv(_instants(3)))
         self.assertTrue(serie['composantes_disponibles'])
         self.assertIsNone(serie['motif_composantes'])
+
+    # ACAL376 (reprise) — le CHEMIN DE PRODUCTION : la série qui entre dans
+    # la chaîne naît de ``simulation._serie_de_chaine`` (via le fournisseur),
+    # pas de la réponse brute. La source doit y survivre jusqu'aux étapes.
+    @staticmethod
+    def _servie_par_le_fournisseur(fichier=None, client=None):
+        from apps.calepinage.services.simulation import _fournisseur_meteo
+
+        fournisseur, _provenance = _fournisseur_meteo(
+            client=client, decision={'fenetre_annees': (2021, 2021),
+                                     'mode': None},
+            document=None, fichier=fichier)
+        return fournisseur(dict(PAN, kwc=2.0))
+
+    def _motifs_et_repere(self, servie):
+        from apps.calepinage.services.etapes import (
+            acces_module, bifacial, horizon, iam, inter_rangees,
+            ombrage_diffus, ombrage_proche)
+
+        motifs = [iam.appliquer(servie, {})[1]['motif_omission']]
+        for module in (acces_module, horizon, inter_rangees, ombrage_diffus,
+                       ombrage_proche):
+            motifs.append(module.motif_composantes_de(servie))
+        return motifs, bifacial._repere_reflechi(servie)
+
+    def test_acal376_fichier_sans_composantes_aucun_pvgis_par_la_chaine(self):
+        lignes = ['horodatage;gi_w_m2;t2m_c']
+        for moment in _instants(3, depart=MIDI_ACAL376):
+            lignes.append('{0};{1};{2}'.format(
+                moment.isoformat(), _valeurs_essai(moment.hour)['gi_w_m2'],
+                _valeurs_essai(moment.hour)['t2m_c']))
+        servie = self._servie_par_le_fournisseur(
+            fichier=_lire('\r\n'.join(lignes)))
+
+        motifs, (repere, motif_repere) = self._motifs_et_repere(servie)
+        for motif in motifs:
+            self.assertEqual(motif, MOTIF_COMPOSANTES_ABSENTES_FICHIER)
+            self.assertNotIn('PVGIS', motif)
+        self.assertIsNone(repere)
+        self.assertIn('fichier météo déposé', motif_repere)
+        self.assertNotIn('PVGIS', motif_repere)
+
+    def test_acal376_fichier_avec_composantes_le_repere_dit_le_fichier(self):
+        from apps.calepinage.services.etapes import bifacial
+
+        servie = self._servie_par_le_fournisseur(
+            fichier=_lire(_csv(_instants(3, depart=MIDI_ACAL376))))
+        repere, _motif = bifacial._repere_reflechi(servie)
+        self.assertEqual(repere['lecture'], bifacial.LECTURE_REPERE_FICHIER)
+        self.assertNotIn('PVGIS', repere['lecture'])
+
+    def test_acal376_une_etude_pvgis_garde_ses_textes_et_ses_nombres(self):
+        from apps.calepinage.services.etapes import bifacial
+        from apps.calepinage.services.pvgis_serie import (
+            MOTIF_COMPOSANTES_ABSENTES)
+        from apps.calepinage.services.simulation import COLONNE_ENTREE_CHAINE
+
+        moments = _instants(3, depart=MIDI_ACAL376)
+        charge = _reponse_pvgis(moments)
+        client = ClientPvgis(_Transport(charge), cache=_Cache(),
+                             dormir=lambda _s: None)
+        servie = self._servie_par_le_fournisseur(client=client)
+        # Les nombres : p_w = kWc × G(i), point par point, comme avant.
+        self.assertEqual(servie['colonne_energie'], COLONNE_ENTREE_CHAINE)
+        self.assertEqual(servie['pas_minutes'], 60)
+        self.assertEqual(
+            [point[COLONNE_ENTREE_CHAINE] for point in servie['points']],
+            [2.0 * _valeurs_essai(moment.hour)['gi_w_m2']
+             for moment in moments])
+        repere, _motif = bifacial._repere_reflechi(servie)
+        self.assertEqual(repere['lecture'], bifacial.LECTURE_REPERE_PVGIS)
+
+        # Sans composantes : le motif PVGIS, mot pour mot, comme avant.
+        for ligne in charge['outputs']['hourly']:
+            for colonne in ('Gb(i)', 'Gd(i)', 'Gr(i)'):
+                ligne.pop(colonne)
+        client = ClientPvgis(_Transport(charge), cache=_Cache(),
+                             dormir=lambda _s: None)
+        servie = self._servie_par_le_fournisseur(client=client)
+        motifs, (repere, motif_repere) = self._motifs_et_repere(servie)
+        self.assertEqual(motifs, [MOTIF_COMPOSANTES_ABSENTES] * 6)
+        self.assertIsNone(repere)
+        self.assertEqual(motif_repere, bifacial.MOTIF_REFLECHIE_ABSENTE)
 
 
 class RefusQuiNommentTest(SimpleTestCase):
