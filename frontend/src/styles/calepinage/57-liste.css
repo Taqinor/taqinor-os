@@ -7,7 +7,9 @@
 .cliste-page {
   background: var(--cal-papier);
   box-shadow: 0 0 0 100vmax var(--cal-papier);
-  clip-path: inset(0 -100vmax);
+  /* R48 — la colonne de l'ERP (`.layout-content`) pose 2 rem de padding au-dessus du titre : le papier les couvre aussi
+     (une bande de 32 px au fond de l'ERP restait visible), en haut comme en bas ; la colonne, elle, rogne le débord. */
+  clip-path: inset(-2rem -100vmax);
 }
 /* ACAL1747 — le compteur « N projets » / « Chargement… » : le jeton de texte secondaire de l'écran (≈ 7,4 : 1 en
    clair, ≈ 8,3 : 1 en sombre sur le papier de la liste), pas le gris pâle du thème que l'apparition de la liste
