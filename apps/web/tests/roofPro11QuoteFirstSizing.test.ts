@@ -520,6 +520,23 @@ describe('R56 n° 3 — la pose déjà faite est proposée, jamais écrasée', (
     expect(renderActive).toHaveBeenCalledTimes(1);
     expect(panel.querySelector('[data-cons-pose-proposee]')).toBeNull();
   });
+
+  it('reprise lot 22 — pose gardée sur un pan, puis un second pan SANS pose à cible tapée ou vendue : la cible n’est jamais écrasée', () => {
+    const { ctx, cons, renderActive, panel } = panneau({ neededPanels: 30, prodPanels: 30, neededAuto: true, documentRelu: posee(30) } as Partial<Ctx>);
+    expect(cons.garderLaPose()).toBe(true); // pan 1 : pose enregistrée, gardée
+    // Second pan : aucune pose, une cible imposée (tapée ou vendue) — la garde « cible imposée » doit la protéger.
+    Object.assign(ctx, { activeAreaId: 'area-2', neededPanels: 8, neededAuto: false, prodPanels: 0 });
+    cons.applyConsumptionToSizing(4944);
+    expect(ctx.neededPanels).toBe(8);
+    expect(ctx.neededAuto).toBe(false);
+    expect(renderActive).not.toHaveBeenCalled();
+    // Retour au pan 1 : sa pose reste gardée, la facture ne fait que proposer.
+    Object.assign(ctx, { activeAreaId: 'area-1', neededPanels: 30, neededAuto: false, prodPanels: 30 });
+    cons.applyConsumptionToSizing(4944);
+    expect(ctx.neededPanels).toBe(30);
+    expect(renderActive).not.toHaveBeenCalled();
+    expect((panel.querySelector('[data-cons-pose-proposee]') as HTMLElement).textContent).toContain('votre pose de 30 panneaux est conservée');
+  });
 });
 
 describe('R56 n° 3 — la grille dit que l’année est estimée à partir des mois saisis', () => {
