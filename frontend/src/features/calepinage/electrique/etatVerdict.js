@@ -23,12 +23,21 @@ export function libelleEtat(etat, points) {
   return libelleDe(etat, points)
 }
 
-/** ACAL1535 — l'état à afficher pour une proposition : l'état à chaud du verdict, SAUF quand il dit « prêt » et que
-    le dossier enregistré (`publication`, servi par `evaluer-electrique` sans corps) reste « à compléter » ou « bloquant » : le
-    résumé ne contredit alors pas le dossier. `null` quand aucun des deux états n'est lu. */
+/** ACAL1535 / R42 — l'état à afficher pour une proposition : UN seul nombre de points, celui du dossier enregistré.
+    - le verdict à chaud dit « prêt » et le dossier enregistré (`publication`, servi par `evaluer-electrique` sans corps)
+      reste « à compléter » ou « bloquant » : le résumé ne contredit pas le dossier ;
+    - les deux disent « à compléter » : le NOMBRE est celui du dossier (le compte du rail et de « Prêt à envoyer ? »,
+      `points_a_regler` côté serveur) — le verdict à chaud compte les informations manquantes brutes (6 pour 4 lignes à régler) ;
+    - le verdict à chaud dit « à compléter » et le dossier est « bloquant » : le dossier, plus grave, l'emporte ;
+    - sinon (dont un bloquant de la PROPOSITION elle-même) : le verdict à chaud, avec son nombre.
+    `null` quand aucun des deux états n'est lu. */
 export function etatAffiche(verdict, publication) {
-  if (verdict?.etat === 'pret' && (publication?.etat === 'a_completer' || publication?.etat === 'bloquant')) {
-    return libelleDe(publication.etat, publication.points)
+  const dossier = publication?.etat
+  if (verdict?.etat === 'pret' && (dossier === 'a_completer' || dossier === 'bloquant')) {
+    return libelleDe(dossier, publication.points)
+  }
+  if (verdict?.etat === 'a_completer' && (dossier === 'a_completer' || dossier === 'bloquant')) {
+    return libelleDe(dossier, publication.points)
   }
   return libelleDe(verdict?.etat, verdict?.points)
 }

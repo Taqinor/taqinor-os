@@ -1,6 +1,6 @@
 import { ETAPES, aReglerDeLEtape } from '../atelier/parcoursGuide'
 import { Icone } from '../atelier/coque/primitives'
-import { useAReglerPret } from './lecturePretAEnvoyer'
+import { useAReglerPret, useCompleterLecturePret } from './lecturePretAEnvoyer'
 import { useRefusPublie } from '../production/refusPublie'
 
 /* ============================================================================
@@ -23,6 +23,7 @@ function RailVertical({ calepinageId, etapeActive, etats, manque, onChoisir, ava
   // T4-B4-010 — quand « Prêt à envoyer ? » a été lu, le rail compte SUR CETTE liste (même compte que la colonne) :
   // une étape qui y a un point à régler n'est jamais dite « fait ». Sans lecture : le parcours servi, comme avant.
   const pret = useAReglerPret(calepinageId)
+  useCompleterLecturePret(calepinageId)
   // ACAL1650 — un refus de simulation en cours : l'étape Résultats dit SON compte (les points qui empêchent le calcul).
   const refus = useRefusPublie(calepinageId)
   return (

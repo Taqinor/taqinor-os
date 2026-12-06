@@ -170,6 +170,35 @@ describe('PretAEnvoyer — ordre des listes (H3)', () => {
     expect(screen.getByTestId('cal-etape-panneaux').dataset.etat).toBe('fait')
     expect(screen.getByTestId('cal-etape-panneaux')).not.toHaveTextContent('à régler')
   })
+
+  // R42 — à l'étape Électrique seule l'étape Électrique était lue (`filtre`) : le rail disait Panneaux « fait » (parcours)
+  // puis « 1 à régler » à Documents (lecture complète). UNE liste : le rail relit UNE FOIS la liste complète quand
+  // la lecture publiée ne couvre qu'une étape, et tout le rail parle de la même liste.
+  it('R42 — le rail ne dit pas Panneaux « fait » à l’étape Électrique quand la liste complète y a un point à régler', async () => {
+    const parEtape = (controles) => controles.filter((c) => c.code !== 'kwc_coherent')
+    const complete = [
+      ligne(modeleARegler, 'kwc_coherent'), ligne(modeleOk, 'pans_vides'),
+      ligne(modeleARegler, 'chutes_tension'), ligne(modeleOk, 'tension_froid'),
+    ]
+    calepinageApi.calepinages.pretAEnvoyer.mockImplementation((id, params) => Promise.resolve(
+      servi(params?.etape ? parEtape(complete).filter((c) => ETAPE_DU_CODE[c.code] === params.etape) : complete)))
+    render(
+      <MemoryRouter>
+        <RailGuide vertical calepinageId={111} etapeActive="electrique" onChoisir={() => {}}
+          etats={{ toit: 'fait', panneaux: 'fait', electrique: 'en_cours' }} manque={[]} />
+        <PretAEnvoyer testIdCompte="compte" calepinageId={111} filtre="electrique" court />
+      </MemoryRouter>,
+    )
+    expect(await screen.findByTestId('compte')).toHaveTextContent('1 point à régler')
+    await waitFor(() => expect(screen.getByTestId('cal-etape-panneaux')).toHaveTextContent('1 à régler'))
+    expect(screen.getByTestId('cal-etape-panneaux').dataset.etat).not.toBe('fait')
+    // Le compte de l'étape ouverte ne bouge pas, celui de Toit (rien à régler) reste « fait ».
+    expect(screen.getByTestId('cal-etape-electrique')).toHaveTextContent('1 à régler')
+    expect(screen.getByTestId('cal-etape-toit').dataset.etat).toBe('fait')
+    // UNE relecture complète, pas une à chaque rendu.
+    const completes = calepinageApi.calepinages.pretAEnvoyer.mock.calls.filter(([, p]) => !p)
+    expect(completes).toHaveLength(1)
+  })
 })
 
 describe('PretAEnvoyer — lent n’est pas échoué (H3)', () => {
