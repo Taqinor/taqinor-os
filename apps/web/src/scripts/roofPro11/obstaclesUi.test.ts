@@ -228,6 +228,50 @@ describe('ACAL1406 — environnement relu à la réouverture', () => {
   });
 });
 
+// R41 — Tab depuis la hauteur du poteau : le diamètre tapé ensuite ne doit pas être perdu.
+describe('R41 — Tab depuis la hauteur d’un poteau envoie le focus au diamètre', () => {
+  function monter() {
+    document.body.innerHTML = '<div><button id="rp9-obstacle"></button></div><ul id="rp9-env-list"></ul>';
+    const ctx = { obstacles: [], selectedObsId: null, obstacleMode: false, environment: [] } as unknown as Ctx;
+    const map = { getSource: () => undefined, getLayer: () => undefined, getCanvas: () => ({ style: {} }), on: () => {}, dragPan: { enable() {}, disable() {} }, queryRenderedFeatures: () => [] } as never;
+    const ui = createObstaclesUi(ctx, { map, recalc: () => {}, setStatus: () => {}, redrawTrace: () => {}, recomputeShading: () => {} });
+    appliquerHydratationAuCtx(ctx, { environment: [newEnvironmentObject('env-1', 'poteau', [-7.6, 33.4999])] });
+    ui.relireEnvironment();
+    return document.querySelector<HTMLInputElement>('[data-env-height="env-1"]') as HTMLInputElement;
+  }
+  const tab = (el: HTMLElement, shiftKey = false) => el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey, bubbles: true }));
+  const change = (el: HTMLInputElement, v: string) => { el.value = v; el.dispatchEvent(new Event('change', { bubbles: true })); };
+
+  it('Tab : après la saisie de la hauteur, le focus est sur le diamètre, jamais sur BODY', () => {
+    const hauteur = monter();
+    hauteur.focus();
+    tab(hauteur);
+    change(hauteur, '8');
+    expect(document.querySelector('[data-env-height="env-1"]')).not.toBe(hauteur); // la liste a bien été reconstruite
+    expect(document.activeElement).toBe(document.querySelector('[data-env-pole="env-1"]'));
+  });
+
+  it('si le navigateur laisse tomber le focus sur BODY, il est rendu au diamètre', async () => {
+    const hauteur = monter();
+    hauteur.focus();
+    tab(hauteur);
+    change(hauteur, '8');
+    (document.activeElement as HTMLElement).blur(); // ce que fait Chrome : la cible détruite n'a plus le focus
+    expect(document.activeElement).toBe(document.body);
+    await new Promise((r) => setTimeout(r, 5));
+    expect(document.activeElement).toBe(document.querySelector('[data-env-pole="env-1"]'));
+  });
+
+  it('sans Tab (clic ailleurs), aucun focus n’est volé', async () => {
+    const hauteur = monter();
+    hauteur.focus();
+    change(hauteur, '8');
+    hauteur.blur();
+    await new Promise((r) => setTimeout(r, 5));
+    expect(document.activeElement).toBe(document.body);
+  });
+});
+
 // ————————————————————————————————————————————————————————————————————————
 // CALX103 — TRACER UN OBSTACLE POLYGONAL · CALX104 — CERCLE ET GABARITS
 // CALX403 — TRACER UNE ALLÉE DE CIRCULATION
