@@ -1,0 +1,34 @@
+{
+  "sha": "be2faec83ed1c28675114b9a97903ce7e35322ee",
+  "date": "2026-12-06",
+  "groupe": "AVIS",
+  "verdict": "PASS",
+  "couvre": [
+    "AVIS341"
+  ],
+  "couvre_avec_ecart": [],
+  "etapes": [
+    {
+      "id": "T14.1",
+      "taches": [
+        "AVIS341"
+      ],
+      "verdict": "PASS",
+      "base_verdict": null,
+      "corps": "PASS",
+      "trace": "docs/audits/acceptation/AVIS/traces/2026-12-06/preuves-T14.md",
+      "oracles": {
+        "1": "NA",
+        "2": "NA",
+        "3": "NA",
+        "4": "NA",
+        "5": "NA",
+        "6": "NA",
+        "7": "NA",
+        "8": "NA",
+        "9": "NA",
+        "10": "NA"
+      }
+    }
+  ]
+}

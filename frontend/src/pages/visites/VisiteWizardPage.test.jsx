@@ -190,6 +190,7 @@ describe('VisiteWizardPage — VT10', () => {
     visitesApi.deleteVisitePhoto.mockResolvedValue({ data: {} })
     const user = userEvent.setup()
     withProviders()
+    await user.click(await screen.findByRole('button', { name: 'Annoter la photo toit-1.jpg' }))
     await user.click(await screen.findByRole('button', { name: 'Supprimer la photo toit-1.jpg' }))
     const boite = await screen.findByRole('alertdialog')
     expect(boite).toHaveTextContent('toit-1.jpg')
@@ -197,7 +198,8 @@ describe('VisiteWizardPage — VT10', () => {
     await user.click(within(boite).getByRole('button', { name: 'Garder' }))
     expect(visitesApi.deleteVisitePhoto).not.toHaveBeenCalled()
 
-    await user.click(screen.getByRole('button', { name: 'Supprimer la photo toit-1.jpg' }))
+    await user.click(screen.getByRole('button', { name: 'Annoter la photo toit-1.jpg' }))
+    await user.click(await screen.findByRole('button', { name: 'Supprimer la photo toit-1.jpg' }))
     await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Supprimer' }))
     await vi.waitFor(() => expect(visitesApi.deleteVisitePhoto).toHaveBeenCalledTimes(1))
     expect(visitesApi.deleteVisitePhoto).toHaveBeenCalledWith('7', 31)
@@ -218,7 +220,8 @@ describe('VisiteWizardPage — VT10', () => {
     await vi.waitFor(() => expect(getVisite.mock.calls.length).toBeGreaterThan(lectures))
     getVisite.mockRejectedValueOnce(new Error('réseau'))
     // une photo supprimée (confirmée) déclenche `recharger`
-    await user.click(screen.getByRole('button', { name: 'Supprimer la photo toit-1.jpg' }))
+    await user.click(screen.getByRole('button', { name: 'Annoter la photo toit-1.jpg' }))
+    await user.click(await screen.findByRole('button', { name: 'Supprimer la photo toit-1.jpg' }))
     await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Supprimer' }))
     // AVIS342 — sans réseau, le texte dit la conséquence : la visite gardée sur l'appareil est affichée.
     expect(await screen.findByTestId('visite-pas-a-jour'))
@@ -238,7 +241,8 @@ describe('VisiteWizardPage — VT10', () => {
     withProviders()
     await screen.findByTestId('visite-mesures-toiture')
     getVisite.mockRejectedValueOnce(Object.assign(new Error('500'), { response: { status: 500, data: {} } }))
-    await user.click(screen.getByRole('button', { name: 'Supprimer la photo toit-1.jpg' }))
+    await user.click(screen.getByRole('button', { name: 'Annoter la photo toit-1.jpg' }))
+    await user.click(await screen.findByRole('button', { name: 'Supprimer la photo toit-1.jpg' }))
     await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Supprimer' }))
     expect(await screen.findByTestId('visite-pas-a-jour'))
       .toHaveTextContent('Visite pas à jour — la relecture a échoué.')
@@ -1374,6 +1378,24 @@ describe('VisiteWizardPage — AVIS57 (emplacement photo, un seul avancement, ci
     expect(getVisite).toHaveBeenCalledTimes(1)
   })
 
+  it('T14 — emplacement vide : une case en pointillés « Ajouter une photo » dans la grille (aussi à 1 photo sur 2) ; emplacement rempli : bouton sous la grille, aucune case vide', async () => {
+    const user = userEvent.setup()
+    withProviders()
+    // 1 photo sur 2 demandées : la photo ET une case vide, pas de second bouton sous la grille.
+    const entame = await screen.findByTestId('visite-slot-toiture_vue_generale')
+    expect(within(entame).getByTestId('slot-case-vide-toiture_vue_generale')).toBeInTheDocument()
+    expect(within(entame).getAllByRole('button', { name: 'Ajouter une photo' })).toHaveLength(1)
+    const plein = screen.getByTestId('visite-slot-toiture_obstacles')
+    expect(within(plein).queryByTestId('slot-case-vide-toiture_obstacles')).not.toBeInTheDocument()
+    expect(within(plein).getByRole('button', { name: 'Ajouter une photo' })).toBeInTheDocument()
+    await user.click(screen.getByRole('tab', { name: /Tableau/ }))
+    const vide = await screen.findByTestId('visite-slot-tableau_ouvert')
+    const caseVide = within(vide).getByTestId('slot-case-vide-tableau_ouvert')
+    expect(caseVide).toHaveAccessibleName('Ajouter une photo')
+    expect(caseVide.className).toContain('border-dashed')
+    expect(within(vide).getAllByRole('button', { name: 'Ajouter une photo' })).toHaveLength(1)
+  })
+
   it('« 2 photos demandées — 1/2 » dès que min_photos > 1, rien pour min_photos = 1', async () => {
     withProviders()
     expect(await screen.findByTestId('slot-demande-toiture_vue_generale')).toHaveTextContent('2 photos demandées — 1/2')
@@ -1541,21 +1563,19 @@ describe('VisiteWizardPage — AVIS325 (sections de la visite)', () => {
     expect(within(tuile).queryByText('Manquant')).not.toBeInTheDocument()
   })
 
-  it('suppression de photo : action libellée « Supprimer » ≥ 48 px, absente en lecture seule, confirmation avec vignette', async () => {
+  it('suppression de photo : hors de la liste, dans la photo ouverte, libellée « Supprimer » ≥ 48 px, absente en lecture seule, confirmation avec vignette', async () => {
     const user = userEvent.setup()
     const { unmount } = withProviders()
+    const annoter = await screen.findByRole('button', { name: 'Annoter la photo toit-1.jpg' })
+    expect(annoter.className).toContain('min-h-16')
+    // T14 (K8) — plus aucun « Supprimer » sous les vignettes : il vit dans la photo ouverte.
+    expect(screen.queryByRole('button', { name: /Supprimer la photo/ })).not.toBeInTheDocument()
+    expect(screen.getByTestId('visite-slot-toiture_vue_generale')).toHaveTextContent('Touchez une photo pour l’annoter ou la supprimer.')
+    await user.click(annoter)
     const croix = await screen.findByRole('button', { name: 'Supprimer la photo toit-1.jpg' })
     expect(croix.className).toContain('min-h-12')
     expect(croix).toHaveTextContent('Supprimer')
     expect(croix.className).not.toContain('bg-destructive')
-    // E3 (T2) — la croix ne recouvre PLUS la vignette : sous elle, hors du bouton « Annoter », jamais en absolu.
-    expect(croix.className).not.toContain('absolute')
-    const annoter = screen.getByRole('button', { name: 'Annoter la photo toit-1.jpg' })
-    expect(annoter.contains(croix)).toBe(false)
-    expect(annoter.className).toContain('min-h-16')
-    expect(croix.parentElement).toBe(annoter.parentElement)
-    expect(croix.parentElement.className).toContain('flex-col')
-    expect(annoter.compareDocumentPosition(croix) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     await user.click(croix)
     const boite = await screen.findByRole('alertdialog')
     expect(within(boite).getByRole('img', { name: /Vue générale du toit/ })).toBeInTheDocument()
