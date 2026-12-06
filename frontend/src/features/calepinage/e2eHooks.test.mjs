@@ -978,6 +978,7 @@ export const ALL_HOOKS = [
   'cal-a-regler-module',
   'cal-puce-simulation-incomplete',
   'cal-puce-non-raccordes',
+  'cal-puce-simulation-en-cours',
   'cal-res-poste-motif',
   'cal-res-mois-sans-conso',
   'cal-res-devis-sans-ecart',

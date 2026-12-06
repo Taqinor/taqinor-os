@@ -1138,6 +1138,7 @@ retiré plus un hook ajouté.
 | `cal-a-regler-module` | bandeau de coque : ligne du module de panneau à régler ou retiré du catalogue (motif servi ; `data-ton` = `a-regler` ou `info`). |
 | `cal-puce-simulation-incomplete` | étape Panneaux : phrase de la puce disant qu’une simulation est incomplète (chiffres servis, jamais inventés). |
 | `cal-puce-non-raccordes` | étape Panneaux : phrase de la puce disant combien de panneaux ne sont pas raccordés à une chaîne (nombre servi, jamais inventé). |
+| `cal-puce-simulation-en-cours` | étape Panneaux : phrase de la puce disant qu’une simulation de la pose enregistrée est en cours (`simulation_automatique.en_cours` servi) ; aucune production périmée ni « à refaire » affichée tant qu’elle tourne. |
 | `cal-res-poste-motif` | étape Résultats : motif servi d’un poste de pertes (préfixe, suffixé du code du poste). |
 | `cal-res-devis-sans-ecart` | étape Résultats : ligne sourdine « Devis lié : … » quand le devis lié n'a pas d'écart servi (motif servi, rien d'inventé). |
 | `cal-res-suppose-pertes` | étape Résultats : bloc « Ce que ce résultat suppose », les pertes réellement appliquées et servies (salissure, vieillissement, écarts entre panneaux) ; absent si aucune n'est servie. |
