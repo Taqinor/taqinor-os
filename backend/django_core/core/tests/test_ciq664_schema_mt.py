@@ -181,7 +181,9 @@ class RenduSvg(unittest.TestCase):
             ETAGE, injection_limitee=True, compteur_production=True))
         svg = rendre_schema(entree, concevoir(entree))
         racine = ET.fromstring(svg)
-        textes = ' | '.join(t.text or '' for t in racine.iter(
+        # Un titre trop large pour la boîte passe sur deux lignes (une balise
+        # <text> chacune, coupe à la LARGEUR) : on relit les lignes bout à bout.
+        textes = ' '.join(t.text or '' for t in racine.iter(
             '{http://www.w3.org/2000/svg}text'))
         for texte in ('Transformateur MT/BT', 'Cellule MT',
                       'Protection découplage', "Limiteur d'injection",

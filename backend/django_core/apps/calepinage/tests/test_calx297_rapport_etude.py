@@ -436,10 +436,6 @@ class PompageTest(unittest.TestCase):
 
     # Lot 22 — toute réserve que le calcul peut émettre a sa phrase anglaise.
     VUE_POMPAGE = (  # littéraux de views/pompage.py (la vue n'est pas appelable ici)
-        'aucun variateur du catalogue n’atteint la puissance de la pompe '
-        'retenue — aucun variateur sous-dimensionné n’est proposé à sa place',
-        'des pompes compatibles existent dans l’autre tension '
-        'd’alimentation : vérifiez le choix mono/triphasé',
         'aucune pompe à courbe ne délivre le débit demandé à cette HMT — '
         'aucun m³/jour n’est publié (une pompe sans courbe ne produit '
         'jamais de volume chiffré)',
@@ -454,6 +450,14 @@ class PompageTest(unittest.TestCase):
     # l'équipe seulement, jamais dans le PDF remis au client.
     NOTE_SANS_PRIX = ('des pompes conviennent mais n’ont pas de prix renseigné : '
                       'Pompe A, Pompe B')
+    # Restes-b 4 — deux autres notes INTERNES du catalogue (views/pompage.py) :
+    # elles parlent des variateurs et des pompes du catalogue de la société.
+    NOTES_CATALOGUE = (
+        'aucun variateur du catalogue n’atteint la puissance de la pompe '
+        'retenue — aucun variateur sous-dimensionné n’est proposé à sa place',
+        'des pompes compatibles existent dans l’autre tension '
+        'd’alimentation : vérifiez le choix mono/triphasé',
+    )
 
     def reserves_emises(self):
         from apps.calepinage.services.pompage import hmt_du_puits, volumes_mensuels
@@ -523,6 +527,26 @@ class PompageTest(unittest.TestCase):
         self.assertEqual(pompage._avertissement_lisible(self.NOTE_SANS_PRIX), '')
         self.assertEqual(
             pompage._avertissement_lisible(self.NOTE_SANS_PRIX, 'en'), '')
+
+    def test_le_pdf_du_client_ne_parle_jamais_des_variateurs_ni_des_pompes_du_catalogue(self):
+        # Restes-b 4 — « aucun variateur du catalogue n'atteint… » et « des pompes
+        # compatibles existent dans l'autre tension… » sont des notes internes :
+        # omises du PDF en français comme en anglais (même mécanisme que R70).
+        from apps.calepinage.services.rapport import pompage
+        stocke = copy.deepcopy(POMPAGE_STOCKE)
+        stocke['pompage_dernier']['avertissements'] = list(self.NOTES_CATALOGUE)
+        for langue in ('fr', 'en'):
+            with self.subTest(langue=langue):
+                page = pompage.html_de_section(
+                    {'resultat_stocke': stocke, 'langue': langue})
+                for interdit in ('variateur du catalogue', 'catalogue',
+                                 'autre tension', 'other supply voltage',
+                                 'catalogue drive', 'undersized',
+                                 'sous-dimensionné'):
+                    self.assertNotIn(interdit, page)
+        for note in self.NOTES_CATALOGUE:
+            self.assertEqual(pompage._avertissement_lisible(note), '')
+            self.assertEqual(pompage._avertissement_lisible(note, 'en'), '')
 
     def test_reserve_inconnue_jamais_imprimee_en_francais_dans_le_pdf_anglais(self):
         stocke = copy.deepcopy(POMPAGE_STOCKE)
