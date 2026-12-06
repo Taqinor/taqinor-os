@@ -331,6 +331,9 @@ PHOTO=""
 [ "$ok" != "1" ] || PHOTO=$(photo_conteneurs)
 etape up
 if [ "$ok" = "1" ]; then
+  # Lot 22 — à partir d'ici le code neuf peut SERVIR : une clé « en service »
+  # (apps/ventes/selectors_deploiement.py) posée après cet instant l'a été par lui.
+  DEBUT_SERVICE=$(date -u '+%Y-%m-%d %H:%M:%S+00')
   $COMPOSE up -d --remove-orphans || ok=0
 fi
 
@@ -569,6 +572,12 @@ else
       $COMPOSE up -d --remove-orphans || rb=0
       # shellcheck disable=SC2046
       $COMPOSE restart $(non_recrees "$PHOTO_RB") nginx || rb=0
+      # Lot 22 — l'ancien code sert de nouveau : une clé « en service » posée par le
+      # code du cycle qui échoue (après DEBUT_SERVICE) est effacée, sinon l'ERP
+      # croirait servi un retrait que le client ne voit pas. Le schéma, lui, reste.
+      if [ -n "${DEBUT_SERVICE:-}" ] && ! $COMPOSE exec -T db sh -c "psql -U \"\$POSTGRES_USER\" -d \"\$POSTGRES_DB\" -tAc \"DELETE FROM core_idempotencykey WHERE cle LIKE 'en-service:%' AND created_at >= '$DEBUT_SERVICE'\""; then
+        log "AVERTISSEMENT: clés « en service » du cycle en échec non effacées (core_idempotencykey, cle LIKE 'en-service:%', created_at >= $DEBUT_SERVICE) — à effacer à la main"
+      fi
       if $COMPOSE exec -T caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile; then
         $COMPOSE exec -T caddy caddy reload --config /etc/caddy/Caddyfile || rb=0
       else

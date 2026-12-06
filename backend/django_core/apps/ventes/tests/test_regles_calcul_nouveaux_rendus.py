@@ -1992,56 +1992,73 @@ class InclinaisonDeLaFicheBoutEnBoutTests(TCL._emprunt(TCL.FigeageDevisAutoTests
 
 
 class InstantRetraitCoupuresTests(TestCase):
-    """Lot 22 (fondateur 06/12/2026, réponse n° 2) — l'instant RÉEL du retrait
-    des coupures n° 4 et 7 est celui où la migration-marque a été appliquée
-    (``django_migrations.applied``), jamais une date écrite d'avance. Chaque
-    test POSE l'instant lu : aucun ne dépend de l'heure réelle de la migration
-    (base de test en cache de la CI)."""
+    """Lot 22 (fondateur 06/12/2026, réponse n° 2) — l'instant RÉEL du retrait des coupures n° 4 et 7 est
+    celui où le code du retrait a commencé à SERVIR (première connexion à la base d'un processus serveur,
+    ``selectors_deploiement``), jamais celui du ``migrate`` qui précède ``up -d`` ni une date écrite
+    d'avance. Chaque test POSE l'instant lu : aucun ne dépend de l'heure réelle."""
 
     def setUp(self):
         from datetime import datetime, timezone
 
+        from django.db.backends.signals import connection_created
+
         from apps.ventes import selectors_deploiement as sd
-        self.sd = sd
+        from core.models import IdempotencyKey
+        self.sd, self.cles = sd, IdempotencyKey.objects.filter(cle=sd.CLE_RETRAIT_COUPURES)
         self.pose = datetime(2026, 12, 7, 10, 0, tzinfo=timezone.utc)
         sd.oublier_instant_retrait_coupures()
         self.addCleanup(sd.oublier_instant_retrait_coupures)
+        self.addCleanup(connection_created.disconnect, dispatch_uid=sd.UID_MISE_EN_SERVICE)
 
-    def _ligne(self):
-        from django.db.migrations.recorder import MigrationRecorder
-        app, nom = self.sd.MIGRATION_RETRAIT_COUPURES
-        return MigrationRecorder.Migration.objects.filter(app=app, name=nom)
+    def _poser(self, quand):
+        self.sd.marquer_mise_en_service()
+        self.assertEqual(self.cles.update(created_at=quand), 1)
 
-    def test_la_marque_est_la_migration_suivante_de_ventes(self):
-        mod = importlib.import_module('apps.ventes.migrations.0166_marque_retrait_coupures')
-        self.assertEqual(self.sd.MIGRATION_RETRAIT_COUPURES, ('ventes', '0166_marque_retrait_coupures'))
-        self.assertEqual(mod.Migration.dependencies, [('ventes', '0165_regles_calcul_niveau_15')])
-        self.assertEqual(mod.Migration.operations, [])
-        # La base de test est migrée : la ligne existe.
-        self.assertTrue(self._ligne().exists())
+    def test_plus_de_migration_marque(self):
+        from django.db.migrations.loader import MigrationLoader
+        disque = MigrationLoader(None, ignore_no_migrations=True).disk_migrations
+        self.assertNotIn(('ventes', '0166_marque_retrait_coupures'), disque)
+        self.assertFalse(hasattr(self.sd, 'MIGRATION_RETRAIT_COUPURES'))
 
-    def test_l_instant_lu_est_celui_de_la_ligne_aware_utc(self):
-        self.assertEqual(self._ligne().update(applied=self.pose), 1)
+    def test_pas_de_cle_pas_encore_retire_et_rien_en_cache(self):
+        self.assertIsNone(self.sd.instant_retrait_coupures())
+        self._poser(self.pose)
+        self.assertEqual(self.sd.instant_retrait_coupures(), self.pose)
+
+    def test_cle_posee_une_seule_fois_la_premiere_gagne(self):
+        self._poser(self.pose)
+        self.sd.marquer_mise_en_service()
+        self.sd.marquer_mise_en_service()
+        self.assertEqual(self.cles.count(), 1)
         instant = self.sd.instant_retrait_coupures()
         self.assertEqual(instant, self.pose)
-        self.assertIsNotNone(instant.tzinfo)
         self.assertEqual(instant.utcoffset().total_seconds(), 0)
 
     def test_lu_une_fois_par_processus(self):
         from datetime import timedelta
-        self._ligne().update(applied=self.pose)
+        self._poser(self.pose)
         self.assertEqual(self.sd.instant_retrait_coupures(), self.pose)
-        self._ligne().update(applied=self.pose + timedelta(days=1))
+        self.cles.update(created_at=self.pose + timedelta(days=1))
         with self.assertNumQueries(0):
             self.assertEqual(self.sd.instant_retrait_coupures(), self.pose)
         self.sd.oublier_instant_retrait_coupures()
         self.assertEqual(self.sd.instant_retrait_coupures(), self.pose + timedelta(days=1))
 
-    def test_marque_non_appliquee_pas_encore_retire_et_rien_en_cache(self):
-        from django.db.migrations.recorder import MigrationRecorder
-        self._ligne().delete()
-        self.assertIsNone(self.sd.instant_retrait_coupures())
-        app, nom = self.sd.MIGRATION_RETRAIT_COUPURES
-        MigrationRecorder.Migration.objects.create(app=app, name=nom, applied=self.pose)
-        # « Pas encore retiré » n'est pas gardé : la marque appliquée est lue aussitôt.
-        self.assertEqual(self.sd.instant_retrait_coupures(), self.pose)
+    def test_seul_un_processus_serveur_pose_la_cle_a_sa_premiere_connexion(self):
+        from types import SimpleNamespace
+
+        from django.db import connection
+        from django.db.backends.signals import connection_created
+        for argv in (['manage.py', 'migrate'], ['manage.py', 'test'], ['python', '-c']):
+            self.assertFalse(self.sd.brancher_mise_en_service(argv))
+        connection_created.send(sender=type(connection), connection=connection)
+        self.assertFalse(self.cles.exists())
+        self.assertTrue(self.sd.brancher_mise_en_service(['/usr/local/bin/gunicorn', 'erp_agentique.wsgi']))
+        connection_created.send(sender=None, connection=SimpleNamespace(alias='autre'))
+        self.assertFalse(self.cles.exists())
+        connection_created.send(sender=type(connection), connection=connection)
+        self.assertEqual(self.cles.count(), 1)
+        # Débranché après la pose : une connexion suivante n'écrit plus rien.
+        self.cles.delete()
+        connection_created.send(sender=type(connection), connection=connection)
+        self.assertFalse(self.cles.exists())

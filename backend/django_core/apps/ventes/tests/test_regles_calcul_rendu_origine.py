@@ -667,11 +667,11 @@ class SchemaElectriqueNouveauxRendusTests(SimpleTestCase):
 
     def test_retrait_du_schema_a_l_instant_reel_du_deploiement(self):
         """Fondateur 06/12/2026 (lot 22, réponse n° 2) — #4 et #7 sont retirées à
-        l'instant RÉEL de leur déploiement (migration-marque 0166), pas au lot 20
-        ni à une date écrite d'avance : un devis envoyé avant la coupure du schéma
-        et signé électroniquement ENTRE le retrait du lot 20 et cet instant garde
-        l'ancien schéma qu'il a signé. L'instant est POSÉ par le test (doublure du
-        sélecteur) : rien ne dépend de l'heure réelle de la migration."""
+        l'instant RÉEL où leur code commence à servir (``selectors_deploiement``),
+        pas au lot 20 ni à une date écrite d'avance : un devis envoyé avant la
+        coupure du schéma et signé électroniquement ENTRE le retrait du lot 20 et
+        cet instant garde l'ancien schéma qu'il a signé. L'instant est POSÉ par le
+        test (doublure du sélecteur) : rien ne dépend de l'heure réelle."""
         from types import SimpleNamespace
 
         from apps.ventes.domain import regles_calcul as rc
@@ -700,7 +700,7 @@ class SchemaElectriqueNouveauxRendusTests(SimpleTestCase):
                     # Un horodatage naïf est lu à l'heure de Casablanca (UTC+1 en décembre).
                     self.assertTrue(predicat(signe_le(datetime.datetime(2026, 12, 7, 11, 0))))
                     self.assertFalse(predicat(signe_le(datetime.datetime(2026, 12, 7, 10, 59))))
-                # Marque pas encore appliquée : pas encore retiré, toute signature datée est antérieure.
+                # Code du retrait pas encore en service : pas encore retiré, toute signature datée est antérieure.
                 with mock.patch(lu, return_value=None):
                     self.assertFalse(predicat(signe_le(instant + datetime.timedelta(days=3))))
                 # Sans signature datée, l'instant n'est jamais lu (aucune requête) : D-ACAL-181.

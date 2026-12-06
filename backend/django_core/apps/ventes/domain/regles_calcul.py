@@ -292,10 +292,10 @@ FUSEAU_SIGNATURE = RETRAIT_COUPURES_LE.tzinfo
 def instant_retrait_coupures_schema():
     """Fondateur 06/12/2026 (lot 22, réponse n° 2) — l'instant RÉEL de mise en
     service du retrait des coupures n° 4 (:data:`COUPURE_SCHEMA_ELECTRIQUE`) et
-    n° 7 (:data:`COUPURE_SCHEMA_ATS_SRM`), enregistré par l'ERP au déploiement
-    (``apps.ventes.selectors_deploiement``, migration-marque 0166), jamais une
-    date écrite d'avance. ``None`` : pas encore retiré. Import local : ce module
-    est importé par les modèles."""
+    n° 7 (:data:`COUPURE_SCHEMA_ATS_SRM`), enregistré par l'ERP quand le code du
+    retrait commence à servir (``apps.ventes.selectors_deploiement``), jamais
+    une date écrite d'avance. ``None`` : pas encore retiré. Import local : ce
+    module est importé par les modèles."""
     from apps.ventes.selectors_deploiement import instant_retrait_coupures
     return instant_retrait_coupures()
 
