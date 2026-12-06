@@ -241,8 +241,8 @@ class PenteSupposeeTest(SimpleTestCase):
 class FacadeDuRefusTest(SimpleTestCase):
     """ACAL2018 — ``ventes`` ne lit jamais ``simulation.py`` (garde : contrat import-linter
     « ventes-n-importe-pas-la-simulation-du-calepinage ») : le refus d'une simulation se lit
-    par la façade du plan par défaut, et c'est LA classe que la simulation lève."""
+    par son module léger ``refus_simulation``, et c'est LA classe que la simulation lève."""
 
-    def test_le_refus_se_lit_par_la_facade_et_c_est_celui_de_la_simulation(self):
-        from apps.calepinage.services import plan_par_defaut
-        self.assertIs(plan_par_defaut.SimulationRefusee, simulation.SimulationRefusee)
+    def test_le_refus_se_lit_par_son_module_et_c_est_celui_de_la_simulation(self):
+        from apps.calepinage.services import refus_simulation
+        self.assertIs(refus_simulation.SimulationRefusee, simulation.SimulationRefusee)

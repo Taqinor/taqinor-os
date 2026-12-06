@@ -79,6 +79,7 @@ from .validation import (
     ecart_vs_pvcalc, motif_sans_comparaison, reponse_pvcalculation)
 from .valeurs import nombre as _nombre
 from .layout import au_niveau_du_devis  # ACAL921 (point C)
+from .refus_simulation import SimulationRefusee
 
 __all__ = [
     'CLE_SIMULATION', 'COLONNE_ENTREE_CHAINE', 'DETAIL_DEJA_CALCULE',
@@ -178,22 +179,6 @@ MOTIF_FICHIER_PLUSIEURS_PANS = (
 
 MOTIF_PROJECTION = (
     "Projection pluriannuelle non publiée. {motif}")
-
-
-class SimulationRefusee(ValueError):
-    """La simulation est REFUSÉE, et le champ fautif est NOMMÉ.
-
-    ``champ`` porte la clé à corriger sous le nom que l'écran affiche, et
-    ``motif`` la phrase française à montrer SOUS ce champ (règle fondateur du
-    08/09/2026 : jamais un « non enregistré » générique).
-    """
-
-    def __init__(self, message, *, champ='', manquants=None):
-        super().__init__(message)
-        self.champ = champ
-        self.motif = message
-        #: ACAL940 — toutes les lignes ``{champ, motif, cible}`` (vide : une seule).
-        self.manquants = list(manquants or [])
 
 
 # ═══════════════════════════════════════════════════════════════════════════
