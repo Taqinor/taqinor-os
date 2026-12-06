@@ -770,6 +770,28 @@ describe('BoutonDevis — verdict électrique (ACAL171)', () => {
     }
   })
 
+  it('R52 reprise — « Régler » d’un contrôle de chaînes ouvre l’onglet Affectation, où l’affectation se règle', async () => {
+    // Les codes tels que les sert l'agrégateur (`electrique.py::CODE_AFFECTATION`, `core/electrique/chaines.py` CH_*) ;
+    // un code sans onglet de réglage connu garde l'étape Électrique, dont le verdict le range et mène à son onglet.
+    const bloquants = [
+      { code: 'AFFECTATION_REFUSEE', libelle: 'la chaîne 2 mélange deux orientations', detail: 'affectation manuelle' },
+      { code: 'CH_PARTITION_NON_EGALE', libelle: 'chaînes de longueurs différentes sur une entrée', detail: '' },
+      { code: 'voc_cold_under_vmax', libelle: 'Voc à froid sous la tension maximale', detail: '' },
+    ]
+    calepinageApi.calepinages.genererDevis.mockRejectedValueOnce({
+      response: { status: 409, data: { ...REFUS, electrique: { ...REFUS.electrique, bloquants } } },
+    })
+    rendre({ calepinageId: DETAIL_VIDE.id, detail: avecDroit(true) })
+    await userEvent.click(await screen.findByTestId('cal-generer-devis'))
+    await screen.findByTestId('cal-devis-bloquants')
+    const regler = screen.getAllByTestId('cal-devis-regler').map((lien) => lien.getAttribute('href'))
+    expect(regler).toEqual([
+      `/calepinage/${DETAIL_VIDE.id}?onglet=affectation`,
+      `/calepinage/${DETAIL_VIDE.id}?onglet=affectation`,
+      `/calepinage/${DETAIL_VIDE.id}?onglet=verdict-electrique`,
+    ])
+  })
+
   it('Lot 15 — garde : une clé interne finale encore servie est retirée du bloquant, le reste intact', () => {
     expect(texteBloquant({ code: 'X', libelle: 'justification de terre reste à cocher (terre.justification_continuite)' }))
       .toBe('justification de terre reste à cocher')

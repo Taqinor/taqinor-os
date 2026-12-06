@@ -327,6 +327,7 @@ describe('VerdictElectrique (CALX249)', () => {
   it('range chaque motif dans SON domaine, l’inconnu compris', () => {
     expect(domaineDuMotif('FICHE_INCOMPLETE').cle).toBe('fiches')
     expect(domaineDuMotif('CH_PARTITION_NON_EGALE').cle).toBe('chaines')
+    expect(domaineDuMotif('AFFECTATION_REFUSEE').cle).toBe('chaines')
     expect(domaineDuMotif('NORME_NON_APPLICABLE').cle).toBe('norme')
     expect(domaineDuMotif('RACCORDEMENT_REFUSE').cle).toBe('raccordement')
     expect(domaineDuMotif('desequilibre_phases').cle).toBe('raccordement')
