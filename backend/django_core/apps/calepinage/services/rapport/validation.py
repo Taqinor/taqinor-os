@@ -65,7 +65,9 @@ def _table_sites(sites, langue='fr'):
 
 
 def _table_mensuelle(sites, langue='fr'):
-    tete = ''.join('<td>%d</td>' % m for m in range(1, 13))
+    # ACAL378 — les mois en lettres (abrégés : douze colonnes), dans la langue.
+    tete = ''.join('<td>%s</td>' % escape(libelle('mois_court_%d' % m, langue))
+                   for m in range(1, 13))
     lignes = ''.join(
         '<tr><th>%s</th>%s</tr>' % (escape(nom.capitalize()), ''.join(
             '<td>%s</td>' % _n((s.get('ecart_pvcalc_mensuel_pct') or {})
