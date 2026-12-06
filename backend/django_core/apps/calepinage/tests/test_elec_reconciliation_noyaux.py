@@ -84,7 +84,7 @@ class ArbitrageTest(SimpleTestCase):
 
         self.assertEqual(reconciliation['origine'], ORIGINE_LONGUEUR_DOSSIER)
         self.assertEqual(reconciliation['longueur'], MODULES_PAR_CHAINE)
-        self.assertIn('repli assumé', reconciliation['detail'])
+        self.assertIn('par défaut', reconciliation['detail'])  # Lot 22 (ACAL1648) : mots de métier
         self.assertIsNone(reconciliation['ecart'])
 
     def test_sans_devis_aucun_ecart_contre_la_longueur_d_appel_d_offres(self):

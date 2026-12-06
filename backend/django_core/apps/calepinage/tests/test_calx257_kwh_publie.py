@@ -249,6 +249,16 @@ class SupposeTest(SimpleTestCase):
         self.assertTrue(sans_module[0]['libelle'].startswith('Complétez la fiche du module pour vérifier'))
         self.assertNotIn('repli', sans_onduleur[0]['libelle'])
 
+    def test_acal1648_le_detail_du_repli_ne_porte_plus_la_phrase_interne(self):
+        # Lot 22 — `repli_longueur_dossier.detail` (avertissements de l'étape Électrique) : mots de métier.
+        from apps.calepinage.services.suppositions import repli_longueur_dossier
+
+        for dossier, attendu in ((16, 'par défaut : 16 modules, à confirmer'), (None, 'à confirmer')):
+            detail = repli_longueur_dossier(dossier, self.DOSSIER)['detail']
+            self.assertIn(attendu, detail)
+            for interne in ('repli assumé', 'jamais présenté', 'fenêtre de tension', 'longueur de dossier'):
+                self.assertNotIn(interne, detail)
+
     def test_fiche_complete_et_allee_reglee_liste_vide(self):
         societe = {'degagements': {'allee_technique_m': 0.8}}
         self.assertEqual(self._liste(self.FICHE, societe), [])
