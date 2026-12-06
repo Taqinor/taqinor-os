@@ -7464,6 +7464,50 @@ decisions:
     date: "2026-12-06"
     source: "fondateur, 06/12/2026, mot pour mot : « oublie la taille des fichier pour l'instant pour tout cette L5 calepinage, work only on quality », puis, l'orchestrateur ayant d'abord gardé le plafond de poids des pages : « je parlais de toute les tailles de fichier de page et de tout lerp de touuuut » ; appliqué au lot 22 : (1) lignes « Exception C20 » FICHIER_MUR, FONCTION_MUR et FONCTION_NEUVE sur backend/, frontend/, apps/ et scripts/, portées par la tâche cochée ACAL1965 — chaque lot suivant de la campagne les porte sur une de ses tâches cochées ; (2) plafonds de poids mis hors d'atteinte, la mesure reste imprimée : module calepinage 203 -> 400 Ko (budget.test.mjs), total du site 4215 -> 6000 Ko, morceau laissé à 350 Ko (loin du plus gros morceau, un test de l'outil s'y appuie), outil toiture 665 -> 1000 Ko, nombre de morceaux 635 -> 900 (check_bundle_budget.mjs) — ces valeurs sont le choix de l'orchestrateur, le fondateur n'a pas donné de nombre ; « pour l'instant » : dette à reprendre quand le fondateur le dit (resserrer chaque plafond à la mesure du moment ; fichiers grossis au lot 22 : roof-tool-pro11.ts, quote_engine/builder.py, generate_devis_premium.py, test_regles_calcul_nouveaux_rendus.py) ; remplace D-ACAL-240 pour la durée de la campagne ; ne touche NI les fichiers de référence (D-ACAL-242), NI les autres gardes (façades, réglages, gardes neuves, tests)"
     taches: [ACAL1965]
+  - id: D-ACAL-245
+    question: "Page publique du site : un visiteur saisit une surface de toit de plus de 10 hectares ; que fait le formulaire ?"
+    options:
+      - cle: message_demande_envoyee
+        texte: "Un message sous le champ dit que cette surface ne sera pas transmise ; la demande part quand même, sans la surface : aucune demande ne peut être perdue"
+      - cle: bloquer_l_envoi
+        texte: "Le visiteur doit corriger la surface avant de pouvoir envoyer"
+    reponse: message_demande_envoyee
+    date: "2026-12-06"
+    source: "fondateur, question interactive du 06/12/2026, cinquième séance (option recommandée) ; docs/audits/l5-calepinage/lot22/reponses-fondateur-0612-e.md n° 1"
+    taches: []
+  - id: D-ACAL-246
+    question: "PDF client du pompage : quand le variateur est juste ou trop petit pour la pompe, le document remis au client doit-il le dire ?"
+    options:
+      - cle: ecran_seulement
+        texte: "Non : la réserve sur le variateur reste sur l'écran du vendeur, le PDF client n'en parle pas (règle déjà gardée par un test)"
+      - cle: phrase_client
+        texte: "Oui : le PDF client porte une phrase simple sur le variateur"
+    reponse: ecran_seulement
+    date: "2026-12-06"
+    source: "fondateur, question interactive du 06/12/2026, cinquième séance (option recommandée) ; docs/audits/l5-calepinage/lot22/reponses-fondateur-0612-e.md n° 2"
+    taches: []
+  - id: D-ACAL-247
+    question: "Dans le calepinage, après « Générer le devis », le bouton « Voir le devis » ouvre quoi ?"
+    options:
+      - cle: fiche_du_devis
+        texte: "La fiche du devis qui vient d'être créé"
+      - cle: liste_surlignee
+        texte: "La liste des devis, la ligne du nouveau devis mise en évidence"
+    reponse: fiche_du_devis
+    date: "2026-12-06"
+    source: "fondateur, question interactive du 06/12/2026, cinquième séance (option recommandée) ; docs/audits/l5-calepinage/lot22/reponses-fondateur-0612-e.md n° 3"
+    taches: [ACAL866]
+  - id: D-ACAL-248
+    question: "Un exemple de contrat interne (etude_horaire.json, jamais vu par un client) porte la phrase d'avertissement du couple panneau / onduleur ; elle a été réécrite au lot 22 (configuration supposée dite, un courant cité en moins), les valeurs comparées restant inchangées : ce changement, hors de la lettre de D-ACAL-242 (des nombres apparaissent et disparaissent dans une phrase), est-il gardé ?"
+    options:
+      - cle: garder
+        texte: "Garder : l'exemple dit ce que le serveur sert ; aucun champ numérique ne change"
+      - cle: revenir
+        texte: "Revenir à l'ancienne phrase et défaire la correction du message côté serveur"
+    reponse: garder
+    date: "2026-12-06"
+    source: "fondateur, question interactive du 06/12/2026, cinquième séance (option recommandée) ; docs/audits/l5-calepinage/lot22/reponses-fondateur-0612-e.md n° 4"
+    taches: []
   - id: D-APOD-1
     question: "Le passe-outre du Directeur reconnaît le Directeur au droit « Voir le journal », que tout Administrateur peut octroyer à n'importe quel rôle : qui est Directeur ?"
     options:
