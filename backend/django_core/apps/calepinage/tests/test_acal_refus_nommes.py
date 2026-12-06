@@ -14,6 +14,8 @@ Run :
 """
 from __future__ import annotations
 
+import re
+
 from django.test import SimpleTestCase
 
 from apps.calepinage.models import (
@@ -24,7 +26,13 @@ from apps.calepinage.services.reglementaire import (
 )
 from apps.calepinage.services.valeurs import ValeurRefusee, nombre_fini
 
-from .test_api_liste import BaseApiCalepinage, url_detail
+from .test_api_liste import BaseApiCalepinage, URL, url_assistant, url_detail
+
+#: Lot 22 (refus en clair) — ce qu'une phrase affichée ne doit jamais contenir :
+#: un nom ``snake_case`` (clé, permission, paramètre), « None » ou « null ».
+NOM_TECHNIQUE = re.compile(r'[a-z]+_[a-z_]+|\bNone\b|\bnull\b')
+#: Les clés du corps qui sont des CODES (contrat de programme), pas des phrases.
+CLES_NON_PHRASES = frozenset({'code', 'field', 'error'})
 
 DOCUMENT = {'version': 2, 'zones': [{'id': 'z1', 'pitchDeg': 30}]}
 
@@ -169,3 +177,94 @@ class RefusNommesTest(BaseApiCalepinage):
                         self.url + gabarit.format(brut), {}, format='json')
                     self.assertEqual(reponse.status_code, 404, reponse.data)
                     self.assertEqual(reponse.data, absent.data)
+
+
+def _phrases(valeur):
+    """Les phrases d'un corps de refus : tout texte hors des clés de code."""
+    if isinstance(valeur, str):
+        yield valeur
+    elif isinstance(valeur, (list, tuple)):
+        for element in valeur:
+            yield from _phrases(element)
+    elif isinstance(valeur, dict):
+        for cle, element in valeur.items():
+            if cle not in CLES_NON_PHRASES:
+                yield from _phrases(element)
+
+
+class RefusEnClairGardeTest(BaseApiCalepinage):
+    """Lot 22 — garde de classe : aucun refus de ces vues ne sert un nom
+    technique (``snake_case``, « None », « null ») dans sa PHRASE.
+
+    Chaque cas provoque le refus par la vraie vue (client de test DRF). Les
+    CLÉS du corps (``avec_variantes``, ``base_empreinte``…) restent le contrat
+    que l'écran lit : seule la phrase est tenue.
+    """
+
+    def setUp(self):
+        super().setUp()
+        self.calepinage = Calepinage.objects.create(
+            company=self.company, lead_id=self.lead.pk, titre='Villa Anfa',
+            roof_layout=DOCUMENT)
+        self.url = url_detail(self.calepinage.pk)
+
+    def _cas(self):
+        """``(nom, réponse)`` : au moins un refus par vue de ce lot."""
+        api, url = self.api, self.url
+        return (
+            ('dupliquer : corps non objet',
+             api.post(f'{url}dupliquer/', [1, 2], format='json')),
+            ('dupliquer : mauvais type',
+             api.post(f'{url}dupliquer/', {'avec_variantes': 'oui'},
+                      format='json')),
+            ('liste : filtre lead', api.get(URL, {'lead': 'abc'})),
+            ('liste : filtre client', api.get(URL, {'client': 'abc'})),
+            ('liste : filtre responsable', api.get(URL, {'responsable': 'abc'})),
+            ('liste : statut inconnu', api.get(URL, {'statut': 'en_cours'})),
+            ('liste : date illisible', api.get(URL, {'depuis': 'hier'})),
+            ('prêt à envoyer : étape inconnue',
+             api.get(f'{url}pret-a-envoyer/', {'etape': 'plafond_x'})),
+            ('fond de plan : jeton absent',
+             api.post(f'{url}fond-plan/', {}, format='multipart')),
+            ('pente : opération inconnue',
+             api.post(f'{url}suggestions-pente/', {'operation': 'effacer'},
+                      format='json')),
+            ('pente : jeton absent',
+             api.post(f'{url}suggestions-pente/', {'operation': 'proposer'},
+                      format='json')),
+            ('pente : pan absent',
+             api.post(f'{url}suggestions-pente/',
+                      {'operation': 'accepter', 'base_empreinte': 'x'},
+                      format='json')),
+            ('pente : relief sans jeton',
+             api.post(f'{url}suggestions-pente-relief/', {},
+                      format='multipart')),
+            ('pente du terrain : champ au sol absent',
+             api.get(f'{url}pente-terrain/')),
+            ('assistant : origine inconnue',
+             api.get(url_assistant('contenance/'),
+                     {'lead': self.lead.pk, 'origine': 'satellite'})),
+            ('assistant : cote hors borne',
+             api.get(url_assistant('contenance/'),
+                     {'lead': self.lead.pk, 'origine': 'dicte',
+                      'longueur_m': '900', 'largeur_m': '6',
+                      'toit_plat': 'true'})),
+            ('assistant : cote hors origine',
+             api.get(url_assistant('contenance/'),
+                     {'lead': self.lead.pk, 'origine': 'visite',
+                      'longueur_m': '10'})),
+            ('assistant : paramètre inconnu',
+             api.get(url_assistant('contenance/'),
+                     {'lead': self.lead.pk, 'origine': 'visite',
+                      'company': '2'})),
+        )
+
+    def test_aucune_phrase_de_refus_ne_porte_un_nom_technique(self):
+        for nom, reponse in self._cas():
+            with self.subTest(refus=nom):
+                self.assertIn(reponse.status_code, (400, 403, 409),
+                              (nom, reponse.status_code, reponse.content))
+                phrases = list(_phrases(reponse.data))
+                self.assertTrue(phrases, (nom, reponse.data))
+                for phrase in phrases:
+                    self.assertIsNone(NOM_TECHNIQUE.search(phrase), phrase)

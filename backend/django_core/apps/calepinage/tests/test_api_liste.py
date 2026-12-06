@@ -175,6 +175,26 @@ class FiltresListeTest(BaseApiCalepinage):
         self.assertEqual(reponse.status_code, 400)
         self.assertIn('depuis', reponse.data)
 
+    def test_refus_de_filtre_en_clair_avec_le_nom_de_la_liste(self):
+        """Lot 22 (refus en clair) — la phrase reprend le nom que la liste
+        donne au filtre (« Lead », « Modifié depuis le »), ne recopie pas la
+        valeur reçue (ici un ``en_cours`` snake_case) et ne dit jamais
+        « None » ; la CLÉ du corps de refus reste le paramètre."""
+        cas = (({'lead': 'abc_def'}, 'lead', 'Lead'),
+               ({'client': 'x_y'}, 'client', 'Client'),
+               ({'responsable': 'a_b'}, 'responsable', 'Responsable'),
+               ({'statut': 'en_cours'}, 'statut', 'statut'),
+               ({'depuis': 'la_semaine'}, 'depuis', 'Modifié depuis le'))
+        for params, cle, mot in cas:
+            with self.subTest(cle=cle):
+                reponse = self.api.get(URL, params)
+                self.assertEqual(reponse.status_code, 400, reponse.data)
+                texte = reponse.data[cle]
+                texte = texte[0] if isinstance(texte, list) else texte
+                self.assertIn(mot, texte)
+                self.assertNotRegex(texte, r'[a-z]+_[a-z_]+')
+                self.assertNotRegex(texte, r'\bNone\b|\bnull\b')
+
     def test_detail_d_une_autre_societe_est_introuvable(self):
         reponse = self.api.get(url_detail(self.etranger.pk))
         self.assertEqual(reponse.status_code, 404)
@@ -1343,6 +1363,30 @@ class ContenanceTest(BaseAssistantCalepinage):
                 reponse = self._estimer(lead=self.lead_2.pk, **params)
                 self.assertEqual(reponse.status_code, statut, reponse.data)
                 self.assertEqual(reponse.data['field'], champ)
+                # lot22 (refus en clair) : la clé ``field`` porte le nom du
+                # paramètre ; la phrase ``detail`` n'en montre aucun.
+                import re
+                self.assertIsNone(
+                    re.search(r'[a-z]+_[a-z_]+|\bNone\b|\bnull\b', reponse.data['detail']),
+                    reponse.data['detail'])
+
+    def test_refus_de_contenance_en_clair(self):
+        cas = (
+            ({'origine': 'dicte', 'longueur_m': '900', 'largeur_m': '6', 'toit_plat': 'true'},
+             'La longueur du toit (en mètres) doit être un nombre entre 0,5 et 200.'),
+            ({'origine': 'visite', 'longueur_m': '10'},
+             "La longueur du toit (en mètres) ne se donne qu'avec l'origine « dicte »."),
+            ({'origine': 'dicte', 'largeur_m': '6', 'toit_plat': 'true'},
+             "La longueur du toit (en mètres) est obligatoire avec l'origine « dicte »."),
+            ({'origine': 'dicte', 'longueur_m': '10', 'largeur_m': '6'},
+             'Donnez la pente du toit (en degrés), ou indiquez que le toit est plat.'),
+            ({'origine': 'satellite'},
+             "L'origine doit être « visite », « trace » ou « dicte »."),
+        )
+        for params, phrase in cas:
+            with self.subTest(phrase=phrase):
+                reponse = self._estimer(lead=self.lead_2.pk, **params)
+                self.assertEqual(reponse.data['detail'], phrase)
 
     def test_lead_d_une_autre_societe_introuvable(self):
         reponse = self._dicte(api=self.api_autre, toit_plat='true')

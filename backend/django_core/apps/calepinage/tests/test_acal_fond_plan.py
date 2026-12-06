@@ -16,6 +16,7 @@ _le_sert`` rougit.
 from __future__ import annotations
 
 import copy
+import re
 import struct
 
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -97,6 +98,13 @@ class FondPlanApiTest(BaseApiCalepinage):
             format='multipart')
         self.assertEqual(sans_jeton.status_code, 400)
         self.assertIn('base_empreinte', sans_jeton.data)
+        # lot22 (refus en clair) : la CLÉ reste le contrat, la phrase servie
+        # n'a aucun nom technique (ni snake_case, ni None, ni null).
+        phrase = sans_jeton.data['base_empreinte']
+        phrase = ' '.join(phrase) if isinstance(phrase, list) else phrase
+        self.assertIn("empreinte du document ouvert", phrase)
+        self.assertIsNone(re.search(r'[a-z]+_[a-z_]+|\bNone\b|\bnull\b', phrase),
+                          phrase)
 
     def test_jeton_blanc_ou_nul_est_manquant_400(self):
         """CI #997 (w4) — le schéma publie « non blanc, sans caractère nul » :

@@ -1221,6 +1221,13 @@ def _jeton_if_match(request):
     return brut.strip().strip('"').strip()
 
 
+#: Le refus quand l'écriture d'une section n'est pas accompagnée de l'empreinte du
+#: document ouvert (le jeton d'écriture). Dit en mots, sans nom de clé : l'écran
+#: pose toujours le jeton (un client d'API lit la CLÉ du corps de refus).
+JETON_MANQUANT = ("Il manque l'empreinte du document ouvert : rechargez le "
+                  "calepinage, puis recommencez.")
+
+
 def _reponse_ecriture(calepinage, resultat):
     """La réponse 200 d'une écriture du document (complète ou par section)."""
     version = resultat['version']
@@ -1241,8 +1248,11 @@ def _refus_derogation_sans_droit(request, vue, corps):
             ).has_permission(request, vue):
         return None
     return Response(
-        {'derogation_electrique': "Dérogation réservée aux approbateurs "
-                                  "(calepinage_approuver)"},
+        # Le droit se dit en mots, jamais par le nom de la permission ; le
+        # début de phrase est celui que l'écran affiche déjà sans le droit.
+        {'derogation_electrique': "Dérogation réservée aux approbateurs : "
+                                  "demandez à quelqu'un qui a le droit "
+                                  "d'approuver un calepinage de la poser."},
         status=status.HTTP_403_FORBIDDEN)
 
 
@@ -1952,6 +1962,12 @@ def _identifiant_ou_404(valeur):
     return ident if 0 < ident <= _ID_MAX else None
 
 
+#: Le nom que la liste des calepinages donne à chaque filtre (CalepinageList.jsx) :
+#: la phrase de refus le reprend ; la CLÉ du corps de refus reste le paramètre.
+LIBELLES_FILTRES = {'lead': 'Lead', 'client': 'Client',
+                    'responsable': 'Responsable'}
+
+
 def _entier(valeur, champ):
     """Un identifiant entier, ou ``None`` quand le filtre est absent."""
     if valeur in (None, ''):
@@ -1959,9 +1975,10 @@ def _entier(valeur, champ):
     try:
         return int(valeur)
     except (TypeError, ValueError):
+        # La valeur reçue n'est pas recopiée : c'est le texte de l'appelant.
         raise DrfValidationError({
-            champ: (f"Le filtre « {champ} » attend un identifiant "
-                    f"(reçu : {valeur!r})."),
+            champ: (f"Le filtre « {LIBELLES_FILTRES.get(champ, champ)} » "
+                    "attend un identifiant numérique."),
         })
 
 
@@ -1976,7 +1993,9 @@ def _statut(valeur):
     admis = [choix for choix, _ in Calepinage.Statut.choices]
     if valeur not in admis:
         raise DrfValidationError({
-            'statut': (f"Statut inconnu : « {valeur} ». Statuts admis : "
+            # Les valeurs admises sont, pour un client d'API, le seul moyen de
+            # corriger l'appel ; la valeur reçue n'est pas recopiée.
+            'statut': ("Ce statut n'existe pas : choisissez parmi "
                        f"{', '.join(admis)}."),
         })
     return valeur
@@ -1996,7 +2015,7 @@ def _moment(valeur):
     moment = parse_datetime(valeur) or parse_date(valeur)
     if moment is None:
         raise DrfValidationError({
-            'depuis': (f"Date illisible : « {valeur} ». Format attendu : "
-                       "AAAA-MM-JJ (ou un horodatage ISO 8601)."),
+            'depuis': ("La date « Modifié depuis le » est illisible : "
+                       "écrivez-la AAAA-MM-JJ (ou un horodatage ISO 8601)."),
         })
     return moment
