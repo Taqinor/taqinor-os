@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { creerPoignees3d } from './poigneesSommets3d';
 import { poserPresentation } from './presentationCarte';
 import { cibleFermetureToit } from './vueFermetureToit'; // ACAL1422
+import { margesCarte } from './zoneLibre'; // ACAL551 (reprise)
 
 const R = 6378137;
 const DEG2M = (Math.PI / 180) * R;
@@ -281,6 +282,7 @@ describe('cibleFermetureToit — la caméra après « Terminer le tracé » (ACA
       const hote = map.jumpTo.mock.calls[0][0];
       map.jumpTo.mockClear();
       expect(api.margesZoneLibre()).toEqual(marges); // le repli de la fermeture et la bulle du glissé lisent ces marges
+      expect(margesCarte(map)).toEqual(marges); // ACAL551 (reprise) — retenues pour la carte : la bulle du glissé les lit
       expect(api.cadrerALaFermeture()).toBe(true);
       expect(map.jumpTo).toHaveBeenCalledTimes(1);
       const pose = map.jumpTo.mock.calls[0][0];

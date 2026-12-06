@@ -25,7 +25,8 @@ import { createLayoutState } from '../../lib/layoutVariability';
 import { placeFreePanels, type FreePanel } from '../../lib/freeLayout';
 import { carteEditeurFactice, depsEditeur } from './harnaisAtelier';
 import { viderCollage } from './collage'; // ACAL553
-import { afficherCauseGlisse, natureSilhouette, placerBulleCause, silhouetteDuLot, silhouetteGeoJSON, peindreSilhouette, texteDeMesure, zoneVisibleDe } from './silhouetteGlisse'; // ACAL551
+import { afficherCauseGlisse, natureSilhouette, placerBulleCause, silhouetteDuLot, silhouetteGeoJSON, peindreSilhouette, texteDeMesure, zoneLibreDe, zoneVisibleDe, Z_CAUSE_GLISSE } from './silhouetteGlisse'; // ACAL551
+import { retenirMargesCarte } from './zoneLibre'; // ACAL551 (reprise)
 import type { FreeCheck, FreeGeom } from '../../lib/freeLayout'; // ACAL551
 import { enregistrerAtelier, exempleRoofLayoutV2, ouvrirAtelier } from './harnaisDocument'; // ACAL549
 import { reinitialiserNumerotation } from './numerotation'; // ACAL549
@@ -827,6 +828,52 @@ describe('ACAL551 — silhouette du glissé', () => {
     expect(hote.querySelector<HTMLElement>('#rp9-glisse-cause')!.hidden).toBe(true);
     expect(() => afficherCauseGlisse({}, 'x', { x: 1, y: 1 })).not.toThrow();
     expect(() => afficherCauseGlisse(null, null)).not.toThrow();
+  });
+
+  // ACAL551 (reprise) — la bulle était bornée à la FENÊTRE : sur une carte de 970 px dont le panneau de droite commence à
+  // x = 554, elle se posait sous ce panneau. Elle se borne à la zone LIBRE, avec les marges mesurées par l'hôte (les mêmes
+  // que le cadrage du toit, ACAL1422).
+  it('ACAL551 (reprise) — carte de 970 px, panneau de droite à x = 554 : la bulle tient entière dans la zone libre', () => {
+    const rect = { left: 0, top: 0, width: 970, height: 790 };
+    const marges = { haut: 88, gauche: 60, droite: 970 - 554, bas: 0 };
+    const zone = zoneLibreDe(rect, { w: 1440, h: 900 }, marges);
+    expect(zone).toEqual({ x0: 60, y0: 88, x1: 554, y1: 790 });
+    const curseur = { x: (60 + 554) / 2, y: (88 + 790) / 2 }; // au milieu de la zone libre
+    const bulle = { w: 320, h: 44 };
+    const { left, top } = placerBulleCause(curseur, bulle, zone);
+    expect(left).toBeGreaterThanOrEqual(60);
+    expect(left + bulle.w).toBeLessThanOrEqual(554); // jamais sous le panneau de droite
+    expect(top).toBeGreaterThanOrEqual(88);
+    expect(top + bulle.h).toBeLessThanOrEqual(790);
+    // Sans marges (plein écran, site public) : la zone visible, inchangée.
+    expect(zoneLibreDe(rect, { w: 1440, h: 900 })).toEqual(zoneVisibleDe(rect, { w: 1440, h: 900 }));
+  });
+
+  it('ACAL551 (reprise) — afficherCauseGlisse lit les marges retenues pour la carte, passe au-dessus des pièces de la carte et part avec elle', () => {
+    const hote = document.createElement('div');
+    document.body.appendChild(hote);
+    hote.getBoundingClientRect = () => ({ left: 0, top: 0, width: 970, height: 790, right: 970, bottom: 790, x: 0, y: 0, toJSON: () => ({}) });
+    const surRetrait: (() => void)[] = [];
+    const carte = { getContainer: () => hote, once: (type: string, f: () => void) => { if (type === 'remove') surRetrait.push(f); } };
+    Object.defineProperty(window, 'innerHeight', { value: 900, configurable: true });
+    Object.defineProperty(window, 'innerWidth', { value: 1440, configurable: true });
+    retenirMargesCarte(carte, { haut: 88, gauche: 60, droite: 416, bas: 0 });
+    afficherCauseGlisse(carte, 'Ici : il chevaucherait un autre panneau.', { x: 307, y: 439 });
+    const bulle = hote.querySelector<HTMLElement>('#rp9-glisse-cause')!;
+    console.log('DBG', hote.innerHTML.slice(0, 300), hote.children.length, document.querySelectorAll('#rp9-glisse-cause').length);
+    const largeur = bulle.offsetWidth || Math.min(352, bulle.textContent!.length * 7 + 20);
+    expect(parseFloat(bulle.style.left)).toBeGreaterThanOrEqual(60);
+    expect(parseFloat(bulle.style.left) + largeur).toBeLessThanOrEqual(554);
+    // Au-dessus du calque des pièces de la carte (+10) et du statut (+11), sous les menus (≥ 1000) et dialogues (1300).
+    expect(bulle.style.zIndex).toBe(Z_CAUSE_GLISSE);
+    const niveau = Number(/\+\s*(\d+)\)$/.exec(Z_CAUSE_GLISSE)?.[1]);
+    expect(niveau).toBeGreaterThan(11);
+    expect(niveau).toBeLessThan(1000);
+    // La carte démontée (`map.remove()` émet « remove ») : la bulle part avec elle.
+    expect(surRetrait).toHaveLength(1);
+    surRetrait.forEach((f) => f());
+    expect(hote.querySelector('#rp9-glisse-cause')).toBeNull();
+    hote.remove();
   });
 });
 

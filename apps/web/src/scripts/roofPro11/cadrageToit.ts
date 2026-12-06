@@ -7,7 +7,7 @@ import { WGS84_RADIUS } from '../../lib/geo';
 import { type LngLat, type OptionsCadrage as OptionsCadrageToit } from '../../lib/roof';
 import { appliquerVue, cibleVue, type NomVue } from './vuesCamera';
 import { PART_FERMETURE_ATELIER, ZOOM_MAX_FERMETURE_ATELIER } from './vueFermetureToit';
-import { borneMarge, cadrageZoneLibre } from './zoneLibre';
+import { borneMarge, cadrageZoneLibre, retenirMargesCarte } from './zoneLibre';
 import { poserEtapeAtelier, poserPresentation, type CartePresentable, type EtapeAtelier } from './presentationCarte';
 
 /** H1 (tour 3) — `basPx` : hauteur du bas de la carte COUVERTE (tiroir de la tablette) ; le toit est cadré au centre
@@ -163,7 +163,11 @@ export function apiCamera(map: CarteCadrable & CartePresentable, sources: Source
   let dernier: OptionsCadrage | null = null;
   return {
     appliquerVue: (nom: NomVue) => { appliquerVue(map, nom, sources.azimut(), reducedMotion); if (dernier) cadrerToit(map, sources, dernier); },
-    cadrerToit: (options?: OptionsCadrage) => cadrerToit(map, sources, (dernier = options ?? {})),
+    cadrerToit: (options?: OptionsCadrage) => {
+      dernier = options ?? {};
+      retenirMargesCarte(map, dernier.margesPx); // ACAL551 (reprise) — la bulle du glissé se borne à la même zone libre
+      return cadrerToit(map, sources, dernier);
+    },
     /** ACAL1422 — la caméra à la FERMETURE du contour (double-clic, double-tap, « Terminer le tracé » : un seul chemin). Le
      *  toit est posé (jumpTo, re-posé à `idle`) au centre de la zone LIBRE avec les marges que l'hôte a demandées en dernier
      *  (rail, panneau de droite…), au plafond de l'atelier sinon : une animation que le geste suivant coupe laissait le toit à ~8 %. */
