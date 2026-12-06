@@ -613,7 +613,7 @@ export default function VisiteMesuresForm({
         ))}
         {!lectureSeule && (
           <div className="flex flex-wrap items-center gap-2">
-            <Button type="submit" className="min-h-12" disabled={saving}>Enregistrer les mesures</Button>
+            <Button type="submit" className="min-h-12 w-full" disabled={saving}>Enregistrer les mesures</Button>
             {/* AVIS21 — l'état de synchro des mesures, en texte + icône. */}
             {synchro && (
               <EtatSynchro

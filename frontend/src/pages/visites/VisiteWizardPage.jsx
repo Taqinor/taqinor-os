@@ -906,8 +906,6 @@ function VisiteWizard() {
         />
         {/* VTA11 — ce que ce client a DÉJÀ eu comme visites, en lecture seule. */}
         <VisiteHistoriquePanel leadId={visite.lead} visiteCouranteId={visite.id} />
-        {/* AVIS150 — pré-visite à distance : lien client + ses photos et réponses. */}
-        <PreVisitePanel visiteId={visite.id} statut={visite.statut} />
 
         <Tabs value={categorieActive} onValueChange={setCategorieActive} className="mt-3" id="visite-sections">
           {/* T11 (K8, ServiceTitan) — où j'en suis, en texte : « Étape 2 sur 5 · Toiture ». */}
@@ -981,6 +979,9 @@ function VisiteWizard() {
             </TabsContent>
           ))}
         </Tabs>
+        {/* AVIS150 — pré-visite à distance : lien client + ses photos et réponses.
+            T11 (K8 paire 2) — sous le relevé : le travail du jour vient en premier. */}
+        <PreVisitePanel visiteId={visite.id} statut={visite.statut} />
 
         {manquants.length > 0 && (
           <div role="alert" className="mt-4 rounded-lg border border-warning/30 bg-warning/10 p-3 text-sm" data-testid="visite-manquants">
@@ -1114,10 +1115,14 @@ function VisiteWizard() {
             </Button>
           ) : (
             <div className="flex gap-2">
-              <Button type="button" className="min-h-14 flex-1" disabled>
+              {/* T11 (K8 paire 2) — un état, pas un bouton pâle : lisible au soleil. */}
+              <Button
+                type="button" variant="outline" disabled
+                className="min-h-14 flex-1 border-dashed text-foreground disabled:opacity-100"
+              >
                 Il manque des éléments
               </Button>
-              <Button type="button" variant="outline" className="min-h-14" onClick={() => setVerifier(true)}>
+              <Button type="button" className="min-h-14" onClick={() => setVerifier(true)}>
                 Voir ce qui manque
               </Button>
             </div>
