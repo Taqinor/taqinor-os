@@ -1120,7 +1120,7 @@ def _publier_la_resolution(resultat, serie, contexte):
     meteo['pas_charge_minutes'] = _resolution.pas_de_la_charge(contexte)
     meteo['interpolation'] = False
     meteo['note_resolution'] = _resolution.note_de_resolution(
-        mesure, meteo['pas_charge_minutes'])
+        mesure, meteo['pas_charge_minutes'], meteo.get('service'))
     _ajouter_avertissement(resultat, meteo['note_resolution'])
     if (meteo['resolution_minutes'] is not None and mesure is not None
             and meteo['resolution_minutes'] != mesure):

@@ -54,7 +54,7 @@ from __future__ import annotations
 import bisect
 
 from apps.calepinage.services import etapes
-from apps.calepinage.services.pvgis_serie import MOTIF_COMPOSANTES_ABSENTES
+from apps.calepinage.services.pvgis_serie import motif_composantes_de
 from core.calepinage.soleil import position_solaire
 from ..valeurs import nombre as _nombre
 
@@ -144,7 +144,7 @@ def appliquer(serie, contexte):
             'appliqué heure par heure.', champ='serie.points')
     if any(point.get('gb_i_w_m2') is None for point in points):
         return serie, etapes.etape_omise(libelle,
-                                         MOTIF_COMPOSANTES_ABSENTES)
+                                         motif_composantes_de(serie))
 
     site = contexte.get('site') or {}
     latitude = _nombre(site.get('lat'))

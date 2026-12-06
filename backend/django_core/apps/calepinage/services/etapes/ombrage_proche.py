@@ -45,7 +45,7 @@ from __future__ import annotations
 
 from apps.calepinage.services import etapes
 from . import ombrage_table
-from apps.calepinage.services.pvgis_serie import MOTIF_COMPOSANTES_ABSENTES
+from apps.calepinage.services.pvgis_serie import motif_composantes_de
 from ..valeurs import nombre as _nombre
 
 #: Le nom du poste — celui de ``chaine_pertes.ORDRE_ETAPES``.
@@ -117,7 +117,7 @@ def appliquer(serie, contexte):
             libelle, 'La série horaire est vide : aucune matrice ne peut '
             'être appliquée heure par heure.', champ='serie.points')
     if any(point.get('gb_i_w_m2') is None for point in points):
-        return serie, etapes.etape_omise(libelle, MOTIF_COMPOSANTES_ABSENTES)
+        return serie, etapes.etape_omise(libelle, motif_composantes_de(serie))
     if _cellule_du_point(points[0]) is None:
         return serie, etapes.etape_omise(
             libelle, "Les points de la série ne portent ni mois ni heure "

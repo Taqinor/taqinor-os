@@ -48,7 +48,7 @@ def charge_au_quart_d_heure():
             'points': [{'charge_kwh': 0.25} for _ in range(96)]}
 
 
-def simuler(*, charge=None, resolution=None):
+def simuler(*, charge=None, resolution=None, meteo=None):
     reglages = {'mode_meteo': {'valeur': 'pluriannuel', 'source': 'societe'},
                 'fenetre_annees': {'valeur': '2020-2020',
                                    'source': 'societe'}}
@@ -62,6 +62,8 @@ def simuler(*, charge=None, resolution=None):
     }
     if charge is not None:
         contexte[CLE_CHARGE] = charge
+    if meteo is not None:
+        contexte['meteo'] = meteo
     resultat = {}
     serie, _ = appliquer_chaine(serie_meteo(), contexte, resultat=resultat)
     return resultat, contexte, serie
@@ -170,6 +172,28 @@ class NoteDeResolutionTest(unittest.TestCase):
         resultat, _, _ = simuler()
         note = resultat['meteo']['note_resolution']
         self.assertEqual(resultat['avertissements'].count(note), 1)
+
+    def test_acal376_une_etude_sur_fichier_ne_nomme_pas_pvgis(self):
+        """La source de l'étude est celle de la note : un fichier déposé."""
+        resultat, _, _ = simuler(
+            charge=charge_au_quart_d_heure(),
+            meteo={'service': 'fichier', 'fournisseur': 'Station'})
+        note = resultat['meteo']['note_resolution']
+        self.assertNotIn('PVGIS', note)
+        self.assertIn('le fichier météo déposé', note)
+        self.assertIn('ESCALIER', note)
+        self.assertIn(note, resultat['avertissements'])
+
+    def test_acal376_une_etude_pvgis_garde_sa_note_inchangee(self):
+        for service in ('seriescalc', 'tmy', None):
+            with self.subTest(service=service):
+                resultat, _, _ = simuler(meteo={'service': service})
+                self.assertEqual(
+                    resultat['meteo']['note_resolution'],
+                    "La météo est au pas de 60 min (PVGIS sert une ligne par "
+                    "heure) et aucune interpolation infra-horaire n'est "
+                    "faite : entre deux heures, l'irradiance n'est jamais "
+                    "lissée.")
 
 
 if __name__ == '__main__':

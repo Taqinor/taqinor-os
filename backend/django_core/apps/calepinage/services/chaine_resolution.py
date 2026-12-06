@@ -34,14 +34,28 @@ def pas_de_la_charge(contexte):
     return None if valeur is None else int(valeur)
 
 
-def note_de_resolution(mesure, pas_charge):
-    """La phrase française qui DIT ce qui se passe entre les deux pas."""
+#: ACAL376 — la valeur de ``meteo['service']`` d'une étude faite sur un
+#: fichier déposé (``meteo_fichier`` la pose ; elle n'est pas importée ici :
+#: ce module reste sans dépendance).
+SERVICE_FICHIER = 'fichier'
+
+
+def note_de_resolution(mesure, pas_charge, service=None):
+    """La phrase française qui DIT ce qui se passe entre les deux pas.
+
+    ``service`` est la source RÉELLE de la météo (``meteo['service']``) : la
+    phrase nomme le fichier déposé quand l'étude tourne sur un fichier, PVGIS
+    sinon — jamais PVGIS pour une série que PVGIS n'a pas servie.
+    """
     if mesure is None:
         return ('Le pas de la série météo n\'a pas pu être mesuré : aucune '
                 'résolution n\'est annoncée, et aucune interpolation n\'est '
                 'faite.')
-    note = (f'La météo est au pas de {mesure} min (PVGIS sert une ligne par '
-            'heure) et aucune interpolation infra-horaire n\'est faite : '
+    source = ('le fichier météo déposé porte une ligne par heure'
+              if service == SERVICE_FICHIER
+              else 'PVGIS sert une ligne par heure')
+    note = (f'La météo est au pas de {mesure} min ({source}) et aucune '
+            'interpolation infra-horaire n\'est faite : '
             'entre deux heures, l\'irradiance n\'est jamais lissée.')
     if pas_charge is None or pas_charge >= mesure:
         return note

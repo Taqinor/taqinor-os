@@ -11,7 +11,7 @@ https://www.pvsyst.com/help/project-design/shadings/index.html
 from __future__ import annotations
 
 from apps.calepinage.services import etapes
-from apps.calepinage.services.pvgis_serie import MOTIF_COMPOSANTES_ABSENTES
+from apps.calepinage.services.pvgis_serie import motif_composantes_de
 
 from ..valeurs import nombre as _nombre
 from .acces_module import _repere_du_pan
@@ -76,7 +76,7 @@ def appliquer(serie, contexte):
                                          champ=CHAMP + '.methode.horizon')
     points = (serie or {}).get('points') or []
     if not points or any(p.get('gd_i_w_m2') is None for p in points):
-        return serie, etapes.etape_omise(libelle, MOTIF_COMPOSANTES_ABSENTES)
+        return serie, etapes.etape_omise(libelle, motif_composantes_de(serie))
     suite = []
     for point in points:
         copie = dict(point)
