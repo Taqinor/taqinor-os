@@ -799,21 +799,31 @@ class TranspositionTest(SimpleTestCase):
         self.assertEqual(sorted(attendu['albedo']), sorted(bloc['albedo']))
         self.assertIn(attendu['modele'], ('isotropic', 'haydavies', 'perez'))
 
-    def test_un_reglage_absent_refuse_en_nommant_la_cle(self):
+    def test_un_reglage_absent_refuse_en_nommant_le_reglage_par_son_libelle_d_ecran(self):
+        # Le chemin technique reste le ``champ`` du refus (l'écran y pose la phrase) ; la PHRASE nomme le
+        # réglage par le libellé de la ``<legend>`` de l'écran des réglages — jamais par sa clé.
         from apps.calepinage.services.pvgis_serie import EntreeInvalide
 
-        for reglages, cle in (
-                (_reglages(modele=None), 'parametres.simulation.modele_transposition'),
-                (_reglages(albedo=None), 'parametres.simulation.albedo_mensuel')):
+        for reglages, cle, libelle in (
+                (_reglages(modele=None), 'parametres.simulation.modele_transposition',
+                 "Modèle de transposition d'un fichier météo horizontal vers le plan"),
+                (_reglages(albedo=None), 'parametres.simulation.albedo_mensuel',
+                 'Albédo du sol, mois par mois'),
+                (_reglages(albedo=[0.2] * 5), 'parametres.simulation.albedo_mensuel',
+                 'Albédo du sol, mois par mois')):
             with self.assertRaises(EntreeInvalide) as refus:
                 self.transposer(self.serie, PAN, reglages)
             self.assertEqual(refus.exception.champ, cle)
-            self.assertIn(cle, str(refus.exception))
+            phrase = str(refus.exception)
+            self.assertIn('« %s »' % libelle, phrase)
+            self.assertNotIn('parametres.simulation', phrase)
+            self.assertNotIn('simulation.albedo_mensuel', phrase)
+            self.assertNotIn('modele_transposition', phrase)
         with self.assertRaises(EntreeInvalide) as refus:
             self.transposer(self.serie, dict(PAN, lat=None), _reglages())
         self.assertEqual(refus.exception.champ, 'site.pin')
 
-    def test_deux_decalages_refusent_en_nommant_la_cle(self):
+    def test_deux_decalages_refusent_en_nommant_le_decalage_du_fichier_sans_sa_cle(self):
         from apps.calepinage.services.pvgis_serie import EntreeInvalide
 
         serie = dict(self.serie)
@@ -822,6 +832,10 @@ class TranspositionTest(SimpleTestCase):
         with self.assertRaises(EntreeInvalide) as refus:
             self.transposer(serie, PAN, _reglages())
         self.assertEqual(refus.exception.champ, 'meteo.heure.decalage_minutes')
+        phrase = str(refus.exception)
+        self.assertIn('décalage horaire du fichier météo', phrase)
+        self.assertNotIn('decalage_minutes', phrase)
+        self.assertNotIn('meteo.heure', phrase)
 
     def test_le_fournisseur_sert_une_serie_par_pan(self):
         from apps.calepinage.services.simulation import _fournisseur_meteo
@@ -1002,8 +1016,10 @@ class DecompositionTest(SimpleTestCase):
             self.transposer(self.serie, PAN, _reglages('isotropic'))
         self.assertEqual(refus.exception.champ,
                          'parametres.simulation.modele_decomposition')
-        self.assertIn('parametres.simulation.modele_decomposition',
-                      str(refus.exception))
+        phrase = str(refus.exception)
+        self.assertNotIn('modele_decomposition', phrase)
+        self.assertNotIn('parametres.simulation', phrase)
+        self.assertIn('« Modèle de décomposition', phrase)
         with self.assertRaises(EntreeInvalide):
             self.transposer(self.serie, PAN, _reglages(
                 'isotropic', decomposition='perez'))
