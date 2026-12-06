@@ -533,6 +533,11 @@ def warranties_for(d):
     rows = _composition_rows(d)
     if not rows:
         return list(WARRANTIES)
+    # Lot 22 (critique 0612, n. 3) — document à une option au drapeau OUVERT :
+    # onduleur, panneaux, performance ET batterie de l'option RENDUE, jamais
+    # d'un panier que le document n'imprime pas (jumeau C&I :
+    # ``ci.blocs.garanties_servies``). Sans drapeau : l'union, rendu inchangé.
+    rows = _lignes_garanties(d, rows)
 
     def _nom(it):
         return texte_classement(it.get('designation', ''), it.get('_produit_nom', ''))
@@ -552,7 +557,7 @@ def warranties_for(d):
     # M6 — aucun repli constante pour l'onduleur (voir commentaire de
     # ``_WARRANTY_FALLBACK`` : « 10 ans » n'est LE produit par défaut d'aucune
     # marque unique du catalogue). Sans ``garantie_mois`` saisie : OMISSION.
-    ond_present, ond_ans = _first_warranty(_lignes_garanties(d, rows), _est_onduleur, "garantie_mois")
+    ond_present, ond_ans = _first_warranty(rows, _est_onduleur, "garantie_mois")
     # RPDF — deux options aux onduleurs de garanties différentes (Huawei
     # 10 ans / Deye 5 ans) : une ligne par option, jamais la seule première.
     _ond_opt = [_first_warranty([r for r in (d.get(c) or []) if isinstance(r, dict)],

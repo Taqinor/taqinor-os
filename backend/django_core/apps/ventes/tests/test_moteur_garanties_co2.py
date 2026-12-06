@@ -163,6 +163,33 @@ class M6GarantiesResidentiellesTests(SimpleTestCase):
         self.assertEqual(theme.drapeau_garanties_option_rendue(dict(base, deux_options=True), False), {})
         self.assertNotIn("— Onduleur", self._mono_avec_batterie())
 
+    def test_document_mono_sans_batterie_n_imprime_aucune_garantie_batterie(self):
+        # Lot 22 (critique 0612, n. 3) : rétréci à « sans batterie », le
+        # document n'imprime jamais la garantie de la batterie du panier non
+        # rendu ; sans drapeau (signé avant le retrait), l'union d'avant.
+        base = self._mono_donnees()
+        base["avec_items"] = [dict(r, garantie_mois=120) if "Batterie" in r.get("designation", "") else r
+                              for r in base["avec_items"]]
+        base.update(scenario="Sans batterie", sans_ok=True, avec_ok=False)
+        self.assertEqual(theme.drapeau_garanties_option_rendue(base, False), {theme.CLE_OPTION_RENDUE: True})
+        ouvert = render.build_html(renderer._augment(dict(base, **{theme.CLE_OPTION_RENDUE: True})))
+        self.assertNotIn("— Batterie", ouvert)
+        self.assertIn("10 ans</b> — Onduleur", ouvert)
+        self.assertIn("10 ans</b> — Batterie", render.build_html(renderer._augment(base)))
+
+    def test_document_mono_lit_la_garantie_des_panneaux_rendus(self):
+        # Lot 22 (critique 0612, n. 3) : panneaux (et performance) de l'option
+        # RENDUE, jamais le premier panneau de l'union.
+        base = self._mono_donnees()
+        base["sans_items"] = [dict(r, garantie_mois=144) if "Panneau" in r.get("designation", "") else r
+                              for r in base["sans_items"]]
+        base["avec_items"] = [dict(r, garantie_mois=300) if "Panneau" in r.get("designation", "") else r
+                              for r in base["avec_items"]]
+        ouvert = render.build_html(renderer._augment(dict(base, **{theme.CLE_OPTION_RENDUE: True})))
+        self.assertIn("25 ans</b> — Panneaux", ouvert)
+        self.assertNotIn("12 ans</b> — Panneaux", ouvert)
+        self.assertIn("12 ans</b> — Panneaux", render.build_html(renderer._augment(base)))
+
     def test_panneau_sans_aucune_donnee_omet_carte_et_entree_performance(self):
         base = F.donnees_residentiel()
         pan = _ligne("Panneau X 585W", quantite=8, prix_unit_ht=1200,
