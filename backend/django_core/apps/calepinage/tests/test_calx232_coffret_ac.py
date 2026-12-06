@@ -126,6 +126,8 @@ class RegimeMicroTroisBranches(SimpleTestCase):
         self.assertIn(
             "chaque départ porte son propre organe",
             " | ".join(resultat.omissions))
+        # Le motif montré dit ce qui ne va pas, jamais un code de tâche.
+        self.assertNotIn("CALX", " | ".join(resultat.omissions))
 
 
 class DesignationDeriveeDuCalcul(SimpleTestCase):
