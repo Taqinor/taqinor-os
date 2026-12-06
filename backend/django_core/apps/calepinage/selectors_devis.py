@@ -9,6 +9,7 @@ comme production (``perime: True``).
 from .selectors import (
     MOTIF_CONCEPTION_DIVERGENTE, _calepinage_lisible_pour_devis,
     resultat_servi, variante_portant_le_devis)
+from .services.periode_meteo import periode_partielle
 
 MOTIF_SURFACES = ('une surface posée n’a pas été simulée : '
                   'relancez la simulation')
@@ -60,6 +61,13 @@ def contrat_depuis_servi(servi, kwc_document, *, tolerance_kwc_ratio):
     production = production if isinstance(production, dict) else {}
     total = production.get('total') or {}
     kwc, p50 = _f(total.get('kwc')), _f(total.get('p50_kwh'))
+    # Lot 22 (R62) — un fichier météo qui ne couvre pas douze mois : la somme
+    # de ses mois n'est JAMAIS un productible annuel. Périmé avec la période
+    # en motif, aucun chiffre annuel ni mensuel servi (rangé avant la règle
+    # ou après : ``periode_partielle`` lit les deux).
+    periode = periode_partielle(servi) if servi.get('simule') else None
+    if periode and kwc:
+        return dict(rendu, motif=periode['motif'], kwc_simule=kwc)
     if not servi.get('simule') or not kwc or p50 is None:
         return None
     complete = total.get('complete') is True
