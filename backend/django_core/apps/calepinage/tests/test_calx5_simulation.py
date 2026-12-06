@@ -1747,6 +1747,33 @@ class SimulationParLeMoteurTest(TestCase):
         self.assertEqual(rien['resultat']['calcule_le'], rangee['calcule_le'])
         self.assertIsNone(rien['resultat']['duree_s'])
 
+    def test_niveau_15_les_entrees_hors_conception_resimulent_au_clic(self):
+        """Les autres portes d'entrée : une saisie que l'empreinte de SIMULATION lit
+        (``ENTREES_ELECTRIQUES_SIMULEES``) mais que l'empreinte imprimée (``layout_hash``) ne
+        porte pas périme la simulation ; « Simuler » la refait à neuf, à chaque fois."""
+        from apps.calepinage.services.comparaison import simulation_perimee_du_calepinage
+        from apps.calepinage.services.simulation import CLE_SIMULATION
+
+        from .acal_livrables_helpers import patch_materiel
+
+        saisies = (
+            {'batterie': {'strategie': 'autoconso', 'packs': 2, 'couplage': 'ac'}},  # batterie déclarée
+            {'batterie': {'strategie': 'autoconso', 'packs': 3, 'couplage': 'ac'}},  # packs changés
+            {'hors_reseau': {'actif': False}},  # mode hors réseau saisi
+        )
+        for saisie in saisies:
+            with self.subTest(saisie=saisie):
+                avant = self._pose_simulee_puis_perimee(saisie)
+                job, charge = self._cliquer_simuler()
+                self.assertEqual(job.statut, job.STATUT_DONE, job.message_erreur)
+                hash_servi = self._hash_servi()
+                rangee = self.calepinage.resultat[CLE_SIMULATION]
+                self.assertEqual(rangee['hash_entree'], hash_servi)
+                self.assertNotEqual(rangee['hash_entree'], avant['hash_entree'])
+                self.assertFalse(charge['resultat']['deja_calcule'])
+                with patch_materiel():
+                    self.assertFalse(simulation_perimee_du_calepinage(self.calepinage))
+
 
 class PosePourMoteurTest(TestCase):
     """ACAL2018 — la façade de la pose pour le moteur unique : pose complète ⇒ production de
