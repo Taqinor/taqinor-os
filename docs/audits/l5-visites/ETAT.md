@@ -449,3 +449,10 @@ ightly-qa\playwright\`.
   encore N éléments » longue et plate, « Supprimer » en texte rouge sans cadre dans la photo ouverte.
 - Restent : AVIS343 + AVPH1 (vrai iPhone), l'étape « vraie vie » ; #1638 à déployer par Reda après son merge.
 - Instrument : démonté (relance : `instr/lancer.sh`, puis migrate ~15 min sur la base clonée, seed_demo, `semer.py`, build, vite 4061).
+
+## Tour 15 (06/12/2026) — PR #1639 : les quatre défauts restants du jugement de beauté
+- Demande de Reda après avoir déployé #1638 : « corrige les 4 défauts restants ». Aucune tâche cochée, pas de nouveau jugement de relecteurs.
+- Corrigé (`dev-visites-l5-t15`) : haut de la fiche plus court (pourcentage et photos sur une ligne, sections sur trois colonnes en 12 px, 76 px gagnés) ; boutons désactivés de la fiche et de la photo ouverte en fond plein + bord en pointillés (règle CSS `.visite-terrain` / `.visite-terrain-dialogue`) ; manquants de « Vérifier » rangés par section ; « Supprimer » encadré avec corbeille.
+- Rejoué à l'écran sur la pile privée (visite de toiture de référence) : trace `docs/audits/acceptation/AVIS/traces/2026-12-06/preuves-T15.md`, captures `k8-t15/` du dossier de notes partagé.
+- Non rejoué : hors ligne, suppression confirmée, vrai téléphone au soleil. Pile démontée, claims à relâcher à la fusion.
+- Restent pour Reda : déployer #1639, AVIS343 + AVPH1 sur un vrai iPhone, l'étape « vraie vie ».
