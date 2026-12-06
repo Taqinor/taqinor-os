@@ -71,3 +71,31 @@ class CompatibiliteDuMaterielTest(TestCase):
         verdict.assert_called_once()
         self.assertEqual(r['batterie_onduleur'], {'statut': 'compatible',
                                                   'raisons': []})
+
+    def test_devis_lie_rend_le_refus_que_le_devis_opposera(self):
+        """Critique lot22 (F2) — ``devis_id`` : la raison du refus de la
+        génération du devis (même verdict, au froid du lead), sinon ``None`` ;
+        sans ``devis_id`` la sortie n'a pas cette clé."""
+        devis = mock.Mock(lead=None)
+        lecture = mock.Mock()
+        lecture.objects.filter.return_value.first.return_value = devis
+        refus = {'statut': 'incompatible', 'raisons': ['courant d’entrée dépassé']}
+        with mock.patch('apps.ventes.models.Devis', lecture), \
+                mock.patch(VERDICTS + 'froid_du_lead', return_value=4.2) as froid, \
+                mock.patch(VERDICTS + 'verdict_panneau_onduleur',
+                           return_value=refus) as verdict:
+            r = compatibilite_du_materiel(self.panneau.pk, self.onduleur.pk,
+                                          self.co, devis_id=41)
+        lecture.objects.filter.assert_called_once_with(company=self.co, pk=41)
+        froid.assert_called_once_with(None, devis)
+        self.assertEqual(verdict.call_args.kwargs, {'froid': 4.2})
+        self.assertEqual(r['refus_au_devis'], 'courant d’entrée dépassé')
+        with mock.patch('apps.ventes.models.Devis', lecture), \
+                mock.patch(VERDICTS + 'froid_du_lead', return_value=None), \
+                mock.patch(VERDICTS + 'verdict_panneau_onduleur', return_value={
+                    'statut': 'reserve', 'raisons': ['écrêtage']}):
+            r = compatibilite_du_materiel(self.panneau.pk, self.onduleur.pk,
+                                          self.co, devis_id=41)
+        self.assertIsNone(r['refus_au_devis'])
+        r = compatibilite_du_materiel(self.panneau.pk, self.onduleur.pk, self.co)
+        self.assertNotIn('refus_au_devis', r)
