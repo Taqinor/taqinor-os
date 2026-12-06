@@ -158,6 +158,10 @@ export const CELLULE_SURFACE_REFUSEE = `refusée (> ${SEUIL_HA} ha)`;
 export const motifSurfacesRefusees = (n: number): string =>
   `${n} surface${n > 1 ? 's refusées' : ' refusée'} (tracé de plus de ${SEUIL_HA} hectares)`;
 
+/** Lot 22 (reprise c62ee427c) — le refus dit DANS le champ « Surface de toiture disponible » du formulaire (invite du
+ *  champ laissé vide) : court, pour tenir dans le champ ; le motif complet en infobulle (`MOTIF_SURFACE_REFUSEE`). */
+export const INVITE_CHAMP_SURFACE_REFUSEE = `Tracé de plus de ${SEUIL_HA} ha : redessinez le toit ou saisissez la surface`;
+
 /** Le refus affiché à la place de la surface (après « Surface : ») : ce qui ne va pas, quoi corriger. */
 export const MESSAGE_TOIT_DEMESURE =
   `refusée — le tracé dépasse ${SEUIL_HA} hectares : ses points ne sont pas des positions sur la carte. `

@@ -16,6 +16,7 @@ import { ajouterTableOmbrage, garderTableRelue, type TableOmbrage } from './tabl
 import { ajouterVueCiel, garderVueCielRelue } from './vueCiel'; // ACAL460
 import { DEG2RAD, WGS84_RADIUS } from './constants';
 import { $ } from './dom';
+import { ecrireSurfaceDuToit } from '../roofToolShared'; // lot 22 — la surface refusée n'est jamais écrite au formulaire
 import { type Ctx } from './context';
 import { champsFormeObstacle, type AreaRecord, type CardData, type LeadPayload, type TiltMode, type OrientMode, type AzimuthMode, type MarginMode } from './types';
 import { type LngLat, geodesicAreaM2 } from '../../lib/roof';
@@ -40,7 +41,13 @@ import { emettreBatiments, type Batiment } from './batiment'; // CALX100
 // reste PUR : il ne décide rien ici, il délègue à la seule fonction qui sait écrire ce
 // bloc (`moduleSelect.ts`), comme il délègue déjà `electrical` à sa propre couche.
 import {
+  cotesDeModule,
   ecrireModulesDansDocument,
+  estRefus,
+  kwcDuPan,
+  lireModulesDisponibles,
+  MODULE_PAR_DEFAUT_ATELIER,
+  moduleEffectifDuPan,
   type AffectationModules,
   type ModuleDocument,
 } from './moduleSelect';
@@ -156,7 +163,9 @@ export function createPrefill(ctx: Ctx): Prefill {
         const cosPitch = Math.cos(ctx.pitchDeg * DEG2RAD);
         if (Number.isFinite(cosPitch) && cosPitch > 0) surface = projected / cosPitch;
       }
-      area.value = String(Math.round(surface));
+      // Lot 22 (reprise c62ee427c) — LA décision de l'écran (`surfaceToitRefusee`) : une surface refusée n'est pas
+      // écrite (le formulaire l'enverrait au lead) ; le champ reste vide et dit pourquoi.
+      ecrireSurfaceDuToit(area, surface);
     }
     if (orient) orient.value = leadOrientationId(); // W85 : face réelle de la config gagnante
     if (kwc) kwc.value = String(Math.round(d.kwc * 100) / 100);
@@ -897,8 +906,19 @@ export class ErreurDocumentAtelier extends Error {
   }
 }
 
+/** Lot 22 (critique A-3) — le kWc d'une pose de `posed` modules sur le pan `a`, au module DU PAN : la même résolution
+ *  que l'écran (`moduleEffectifDuPan` — catalogue choisissable + modules du document, un module archivé reste le sien —
+ *  puis `kwcDuPan`, comme `zones.ts` pour la ligne du pan et le total du site). Sans choix, ou un module qui ne se pave
+ *  pas, c'est le module par défaut : celui avec lequel l'optimiseur pave alors (`optimizer.ts::cotesDuPanActif`).
+ *  Jamais le watt du devis ni le watt majoritaire du site, qui ne sont pas forcément celui de ce pan. */
+function kwcDeLaPoseDuPan(ctx: Ctx, a: AreaRecord, posed: number): number {
+  const resolu = moduleEffectifDuPan(lireModulesDisponibles(ctx.opts?.modulesDisponibles).choisissables, ctx.modulesDuDocument, a.moduleId);
+  const module = estRefus(resolu) || estRefus(cotesDeModule(resolu)) ? MODULE_PAR_DEFAUT_ATELIER : resolu;
+  return kwcDuPan(posed, module) ?? 0;
+}
+
 /** ACAL31 — le watt unitaire que le document déclare : celui fourni par l'appelant, sinon celui du document RELU,
- *  sinon le module par défaut. Reprise lot 22 — LA même valeur sert au kWc d'une pose libre sur une grille vide. */
+ *  sinon le module par défaut (la racine `panelWatt` ; le kWc d'un pan se lit au module DU PAN, `kwcDeLaPoseDuPan`). */
 function wattDuDocument(ctx: Ctx, meta?: SerializeMeta): number {
   const relu = ctx.documentRelu ?? null;
   if (typeof meta?.panelWatt === 'number' && Number.isFinite(meta.panelWatt)) return meta.panelWatt;
@@ -1029,9 +1049,10 @@ export function serializeLayout(ctx: Ctx, billKwh: number | null = null, meta?: 
         tiltDeg: g.tiltDeg,
         family: g.family,
         flush: g.flush,
-        // Reprise lot 22 — grille vide : la puissance de `posed` modules au watt que le document déclare (`panelWatt`
-        // racine) ; 0 panneau → 0. Un module choisi au catalogue la recalcule ensuite (moduleSelect::ecrireModulesDansDocument).
-        kwc: g.grid.panels.length > 0 ? (g.grid.kwc * posed) / g.grid.panels.length : (posed * wattDuDocument(ctx, meta)) / 1000,
+        // Reprise lot 22 — grille vide : la puissance de `posed` modules ; 0 panneau → 0. Critique A-3 : au module DU PAN
+        // (`kwcDeLaPoseDuPan`, la résolution de l'écran), comme la grille pleine (`roofPro2.ts`, `panels × moduleP.watt`),
+        // jamais au `panelWatt` racine (watt du devis ou watt majoritaire du site).
+        kwc: g.grid.panels.length > 0 ? (g.grid.kwc * posed) / g.grid.panels.length : kwcDeLaPoseDuPan(ctx, a, posed),
         count: posed,
         // Relecture E6 M2 — la marque « ajustée à la main » (placement libre, ou occupation vivante
         // ≠ les `count` premières cellules) ; un pan figé exporte les `count` premières : false.

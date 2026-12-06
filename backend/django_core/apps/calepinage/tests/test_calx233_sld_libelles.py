@@ -383,5 +383,36 @@ class TitreDeBlocLongTest(SimpleTestCase):
         self.assertLessEqual(len(lignes[1]), 22)
 
     def test_un_mot_unique_trop_long_garde_l_ellipse(self):
+        # L'ancienne attente (21 « A » + ellipse) portait sur la coupe à 22
+        # caractères, qui laissait 21 capitales (~182 px) déborder d'une boîte
+        # de 132 px : la coupe se fait désormais à la LARGEUR, 13 « A » + « … ».
         from core.electrique.schema import _lignes_titre
-        self.assertEqual(_lignes_titre('A' * 30), ('A' * 21 + '…',))
+        self.assertEqual(_lignes_titre('A' * 30), ('A' * 13 + '…',))
+
+    def test_aucune_ligne_de_titre_ne_depasse_la_boite(self):
+        # Cause : la coupe comptait 22 caractères alors qu'un titre gras de
+        # 12 px en occupe ~7 chacun (capitales, chiffres) : 22 × 7 > 132 px.
+        from core.electrique.schema import (_BLOC_L, _lignes_titre,
+                                            _largeur_titre)
+        titres = ('Compteur de production', 'Compteur production MT',
+                  'Parafoudre DC Type 2', 'Protection découplage',
+                  'Transformateur MT/BT', 'Jinko Tiger Neo JKM575N-72HL4-BDV',
+                  'HUAWEI SUN2000-100KTL-M2', 'SUNGROW SG110CX-P2 XXL',
+                  'A' * 30, 'MMMMMMMMMMMMMMMMMMMM',
+                  'Module bifacial Jinko Tiger Neo type N monocristallin 575')
+        for titre in titres:
+            lignes = _lignes_titre(titre)
+            self.assertLessEqual(len(lignes), 2, titre)
+            for ligne in lignes:
+                self.assertLessEqual(_largeur_titre(ligne), _BLOC_L, ligne)
+
+    def test_un_titre_qui_tient_en_largeur_reste_sur_une_ligne(self):
+        from core.electrique.schema import _lignes_titre
+        self.assertEqual(_lignes_titre('Différentiel type A'),
+                         ('Différentiel type A',))
+        self.assertEqual(_lignes_titre('Compteur ONEE'), ('Compteur ONEE',))
+
+    def test_un_titre_large_passe_sur_deux_lignes_au_mot_entier(self):
+        from core.electrique.schema import _lignes_titre
+        self.assertEqual(_lignes_titre('Compteur de production'),
+                         ('Compteur de', 'production'))
