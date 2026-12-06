@@ -67,7 +67,7 @@ la LISTE PLATE des postes saisis (D-CALX 11).
 from __future__ import annotations
 
 from apps.calepinage.services import (etapes as _etapes,
-                                     noms_reglages_meteo as _noms)  # lot 22
+                                      noms_reglages_meteo as _noms)  # lot 22
 from apps.calepinage.services import orientation as _orientation
 from apps.calepinage.services.pvgis_serie import (
     BASE_HEURE_LOCALE_LEGALE, BASE_HEURE_LOCALE_STANDARD, BASE_HEURE_UTC,
