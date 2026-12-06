@@ -201,7 +201,7 @@ describe('BoutonDevis (CAL38)', () => {
       .toHaveBeenCalledWith(DETAIL_VIDE.id, {}, SANS_TOAST))
     expect(navigateMock).not.toHaveBeenCalled() // ACAL866 : plus de navigation immédiate
     expect(await screen.findByTestId('cal-devis-cree')).toHaveTextContent('Devis DEV-2609-0042 créé')
-    expect(screen.getByTestId('cal-devis-ouvrir')).toHaveAttribute('href', '/ventes/devis?devis=42')
+    expect(screen.getByTestId('cal-devis-ouvrir')).toHaveAttribute('href', '/ventes/devis/42')
     // Jamais l'autre geste : un calepinage sans devis ne « resynchronise » rien.
     expect(screen.queryByTestId('cal-resynchroniser-devis')).toBeNull()
   })
@@ -436,7 +436,7 @@ describe('BoutonDevis — retour du serveur (ACAL95)', () => {
     expect(bloc).not.toHaveTextContent(PUBLICATION.avertissements[0])
     expect(navigateMock).not.toHaveBeenCalled()
     expect(screen.getByTestId('cal-devis-ouvrir'))
-      .toHaveAttribute('href', `/ventes/devis?devis=${PUBLICATION.devis}`)
+      .toHaveAttribute('href', `/ventes/devis/${PUBLICATION.devis}`)
     // ACAL866 — la référence servie, et les lignes techniques REPLIÉES.
     expect(screen.getByTestId('cal-devis-cree')).toHaveTextContent(`Devis ${PUBLICATION.reference} créé`)
     const details = screen.getByTestId('cal-devis-details-technicien')
@@ -469,7 +469,7 @@ describe('BoutonDevis — retour du serveur (ACAL95)', () => {
     expect(navigateMock).not.toHaveBeenCalled()
     expect(screen.queryByTestId('cal-devis-details-technicien')).toBeNull()
     expect(screen.getByTestId('cal-devis-ouvrir'))
-      .toHaveAttribute('href', `/ventes/devis?devis=${PUBLICATION.devis}`)
+      .toHaveAttribute('href', `/ventes/devis/${PUBLICATION.devis}`)
   })
 
   it('ACAL866 — référence absente : « Devis créé » sans référence inventée', async () => {
@@ -850,7 +850,7 @@ describe('BoutonDevis — verdict électrique (ACAL171)', () => {
     await waitFor(() => expect(calepinageApi.calepinages.genererDevis)
       .toHaveBeenLastCalledWith(DETAIL_VIDE.id, CORPS, SANS_TOAST))
     expect(await screen.findByTestId('cal-devis-ouvrir'))
-      .toHaveAttribute('href', `/ventes/devis?devis=${DEROGUE.devis}`)
+      .toHaveAttribute('href', `/ventes/devis/${DEROGUE.devis}`)
     expect(screen.queryByTestId('cal-devis-bloquants')).toBeNull()
   })
 
@@ -862,7 +862,7 @@ describe('BoutonDevis — verdict électrique (ACAL171)', () => {
     for (const m of MANQUANTES.electrique.manquantes) expect(bloc).toHaveTextContent(m)
     // Le devis EST créé : on peut l'ouvrir, rien n'est bloqué.
     expect(screen.getByTestId('cal-devis-ouvrir'))
-      .toHaveAttribute('href', `/ventes/devis?devis=${MANQUANTES.devis}`)
+      .toHaveAttribute('href', `/ventes/devis/${MANQUANTES.devis}`)
     expect(screen.queryByTestId('cal-devis-bloquants')).toBeNull()
   })
 
@@ -1094,7 +1094,7 @@ describe('ACAL1705 — le devis lié se rouvre d’un clic, lu sur le calepinage
     rendre({ calepinageId: DETAIL_VIDE.id, detail: DETAIL_VIDE })
     await userEvent.click(await screen.findByTestId('cal-generer-devis'))
     const carte = await screen.findByTestId('cal-devis-cree')
-    expect(within(carte).getByRole('link', { name: 'Voir le devis' })).toHaveAttribute('href', '/ventes/devis?devis=42')
+    expect(within(carte).getByRole('link', { name: 'Voir le devis' })).toHaveAttribute('href', '/ventes/devis/42')
     expect(within(carte).getByRole('button', { name: 'Revenir à la conception' })).toBeTruthy()
   })
 
@@ -1162,7 +1162,7 @@ describe('ACAL1972 — 201 ⇒ la carte est rendue avec sa boîte après le rech
     const carte = await within(await screen.findByTestId('portail-1')).findByTestId('cal-devis-cree')
     expect(carte.isConnected).toBe(true)
     expect(carte).toHaveTextContent('Devis DEV-2611-0044 créé')
-    expect(within(carte).getByTestId('cal-devis-ouvrir')).toHaveAttribute('href', '/ventes/devis?devis=44')
+    expect(within(carte).getByTestId('cal-devis-ouvrir')).toHaveAttribute('href', '/ventes/devis/44')
   })
 })
 

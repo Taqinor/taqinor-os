@@ -2,7 +2,8 @@ import { useEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
 
 /* ACAL866 — la carte de succès de « Générer le devis » : dit que le devis est créé (référence
-   servie, jamais inventée) et ouvre le VRAI devis (`/ventes/devis?devis=<id>`, lignes, total, PDF).
+   servie, jamais inventée) et ouvre le VRAI devis : sa FICHE (`/ventes/devis/<id>`, D-ACAL-247 — l'écran du
+   devis ouvert sur son aperçu : lignes, total, PDF ; `features/ventes/FicheDevisParId.jsx`), pas la liste.
    Les lignes techniques (verdict électrique, marques manquantes) sont repliées pour le technicien.
    T4-X7-008 — les AVERTISSEMENTS de composition (`alertes`, « ce panneau ne convient pas à cet
    onduleur »…) se lisent sur la carte, jamais repliés : un devis n'est pas créé en silence. */
@@ -39,7 +40,7 @@ export default function CarteDevisCree({
       )}
       <div className="mt-3 flex flex-wrap items-center gap-3">
         <Link
-          to={`/ventes/devis?devis=${devisId}`}
+          to={`/ventes/devis/${devisId}`}
           data-testid="cal-devis-ouvrir"
           className="cal-bouton-or inline-flex min-h-11 items-center px-4 text-sm font-bold no-underline"
         >

@@ -1,7 +1,14 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi, afterEach } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
+import { render, screen, cleanup } from '@testing-library/react'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
+import ventesApi from '../api/ventesApi'
+import FicheDevisParId from '../features/ventes/FicheDevisParId'
+
+// ACAL866 (a) — la fiche `/ventes/devis/:id` lit le devis par son identifiant (bloc en fin de fichier).
+vi.mock('../api/ventesApi', () => ({ default: { getDevisById: vi.fn() } }))
 
 /* O165 — Découpage des routes + chargement différé.
  *
@@ -87,5 +94,61 @@ describe('router code-splitting contract (O165)', () => {
     for (const re of forbidden) {
       expect(re.test(source)).toBe(false)
     }
+  })
+})
+
+/* ACAL866 (a) — D-ACAL-247 (fondateur, 06/12) : après « Générer le devis », « Voir le devis » ouvre la FICHE du devis
+   créé, pas la liste. L'adresse `/ventes/devis/:id` (celle du lien de l'atelier, `AtelierCoque.jsx`, et de
+   « Voir le devis », `CarteDevisCree.jsx`) n'existait pas : elle mène maintenant à l'écran EXISTANT qui montre UN
+   devis par son identifiant — la liste des devis ouverte sur l'aperçu de CE devis (`?devis=<id>&apercu=1`, QX12 +
+   EZ3/APX14 : lignes, total, PDF de proposition). Un identifiant inconnu (ou d'une autre société : le serveur
+   répond 404) dit « Ce devis est introuvable », jamais une page blanche. */
+describe('ACAL866 (a) — /ventes/devis/:id ouvre la fiche du devis', () => {
+  afterEach(() => { cleanup(); vi.clearAllMocks() })
+
+  function Adresse() {
+    const { pathname, search } = useLocation()
+    return <p data-testid="adresse">{`${pathname}${search}`}</p>
+  }
+  const rendre = (chemin) => render(
+    <MemoryRouter initialEntries={[chemin]}>
+      <Routes>
+        <Route path="/ventes/devis/:id" element={<FicheDevisParId />} />
+        <Route path="/ventes/devis" element={<Adresse />} />
+      </Routes>
+    </MemoryRouter>,
+  )
+
+  it('la route est déclarée dans le routeur et monte la fiche', () => {
+    expect(source).toMatch(/path: '\/ventes\/devis\/:id', [^\n]*<FicheDevisParId \/>/)
+    expect(source).toMatch(/const FicheDevisParId = lazy\(\(\) => import\('\.\.\/features\/ventes\/FicheDevisParId'\)\)/)
+  })
+
+  it('un identifiant lu par le serveur ouvre l’écran du devis sur son aperçu', async () => {
+    ventesApi.getDevisById.mockResolvedValue({ data: { id: 62, reference: 'DEV-202610-0042' } })
+    rendre('/ventes/devis/62')
+    expect(await screen.findByTestId('adresse')).toHaveTextContent('/ventes/devis?devis=62&apercu=1')
+    expect(ventesApi.getDevisById).toHaveBeenCalledWith(62)
+  })
+
+  it('un identifiant inconnu ou d’une autre société (404) : « Ce devis est introuvable »', async () => {
+    ventesApi.getDevisById.mockRejectedValue({ response: { status: 404 } })
+    rendre('/ventes/devis/999')
+    expect(await screen.findByText('Ce devis est introuvable')).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Voir la liste des devis' })).toHaveAttribute('href', '/ventes/devis')
+    expect(screen.queryByTestId('adresse')).toBeNull()
+  })
+
+  it('un identifiant illisible n’appelle pas le serveur et dit introuvable', async () => {
+    rendre('/ventes/devis/abc')
+    expect(await screen.findByText('Ce devis est introuvable')).toBeTruthy()
+    expect(ventesApi.getDevisById).not.toHaveBeenCalled()
+  })
+
+  it('le serveur injoignable : dit qu’il n’a pas pu être ouvert, sans le dire introuvable', async () => {
+    ventesApi.getDevisById.mockRejectedValue({ message: 'Network Error' })
+    rendre('/ventes/devis/62')
+    expect(await screen.findByText('Ce devis n’a pas pu être ouvert')).toBeTruthy()
+    expect(screen.queryByText('Ce devis est introuvable')).toBeNull()
   })
 })
