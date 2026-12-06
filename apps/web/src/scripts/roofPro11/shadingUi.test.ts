@@ -50,6 +50,7 @@ import { buildAffectationColoring } from './scene3d'; // ACAL729
 import { poserEtiquettesNumeros, registreAtelier } from './numerotation'; // R3 (visuel lot 7), ACAL1299
 import * as THREE from 'three'; // ACAL1299
 import { fallbackPerKwc } from '../../lib/productionEngine';
+import { noterSaisieRefusee, poserImageCapture } from './imageCapture'; // R72 D1
 import { hourlyShadeFactors, proposeShadedRemoval, type ShadeObstructionENU } from '../../lib/shadingEngine';
 
 describe('CAL60 — effectiveBuildingHeightM', () => {
@@ -1480,5 +1481,103 @@ describe('ACAL1407 + ACAL1501 — ombre proche mesurée sur les panneaux posés'
     const bloc = document.getElementById('rp9-solar-access')!;
     expect(bloc.dataset.ombreDe).toBeUndefined();
     expect(bloc.dataset.ombrePerte).toBeUndefined();
+  });
+});
+
+// R72 D1 — le refus d'une ombre nomme le champ réellement manquant, un à la fois.
+describe('R72 D1 — refus d’une ombre : le champ qui manque est nommé', () => {
+  const RING: [number, number][] = [[-7.6, 33.5], [-7.599, 33.5], [-7.599, 33.501], [-7.6, 33.501]];
+  function monter() {
+    document.body.innerHTML = '<button id="rp9-shade-add"></button><input id="rp9-shade-hour"><p id="rp9-shade-hour-value"></p>';
+    const ctx = {
+      areas: [], activeAreaId: '', vertices: RING, closed: true, obstacles: [], batiments: [], shadeObstructions: [],
+      environment: [], centroid: [-7.5995, 33.5005], centroidLat: 33.5005, activeArea: () => null, pushWorkshopHistory: () => {},
+    } as unknown as Ctx;
+    const statuts: string[] = [];
+    const map = new Proxy({}, { get: () => () => undefined }) as never;
+    const ui = createShadingUi(ctx, { map, setStatus: (m) => statuts.push(m), recalcDisplays: () => {}, applyHeatmap: () => {} });
+    (document.getElementById('rp9-shade-add') as HTMLButtonElement).click();
+    const heure = (v: string) => {
+      const h = document.getElementById('rp9-shade-hour') as HTMLInputElement;
+      h.value = v;
+      h.dispatchEvent(new Event('input'));
+    };
+    const cliquer = () => { statuts.length = 0; ui.handleMapClick([-7.5995, 33.5005]); return statuts[statuts.length - 1] ?? ''; };
+    return { heure, cliquer };
+  }
+
+  it('date tapée sans source : le refus nomme la SOURCE, pas « date et heure »', () => {
+    const { heure, cliquer } = monter();
+    heure('10');
+    poserImageCapture(null);
+    noterSaisieRefusee('2025-03-21', '');
+    const motif = cliquer();
+    expect(motif).toContain('source de la date');
+    expect(motif).not.toContain('date et l’heure');
+  });
+
+  it('rien de tapé : « date » ; date et source valides sans heure : « heure »', () => {
+    const { heure, cliquer } = monter();
+    heure('10');
+    poserImageCapture(null);
+    expect(cliquer()).toContain('Renseignez la date de la photo');
+    heure('');
+    poserImageCapture({ date: '2025-03-21', source: 'page du fournisseur' });
+    const motif = cliquer();
+    expect(motif).toContain('heure solaire');
+    expect(motif).not.toContain('date');
+    poserImageCapture(null);
+  });
+
+  it('source tapée sans date : le refus nomme la DATE ; date illisible : le motif du champ', () => {
+    const { heure, cliquer } = monter();
+    heure('10');
+    poserImageCapture(null);
+    noterSaisieRefusee('', 'page du fournisseur');
+    expect(cliquer()).toContain('Renseignez la date de la photo');
+    poserImageCapture(null);
+    noterSaisieRefusee('hier', 'page du fournisseur');
+    expect(cliquer()).toContain('Date de la photo illisible');
+    poserImageCapture(null);
+  });
+});
+
+// R72 D11 — la note d'ombrage ne renvoie à « l'hypothèse affichée ci-dessus » que si elle l'est.
+describe('R72 D11 — note d’ombrage : renvoi à l’hypothèse de prise de vue', () => {
+  const RING: [number, number][] = [[-7.6, 33.5], [-7.5998, 33.5], [-7.5998, 33.5002], [-7.6, 33.5002]];
+  const ombre = { id: 'shade-1', base: [-7.5999, 33.49985] as [number, number], tip: [-7.5999, 33.50045] as [number, number], heightM: 40, halfWidthM: 6 };
+  function note(hypothese: boolean): string {
+    document.body.innerHTML = '<input id="rp9-shade-hour"><p id="rp9-shade-hour-value"></p><p id="rp9-shade-note"></p>';
+    const zone = { id: 'z1', label: 'Pan', vertices: RING, obstacles: [], roofType: 'flat' as const, pitchDeg: 10, facingAzimuthDeg: 180, facingManual: false, neededPanels: 0, neededAuto: true, result: null, renderPlan: null };
+    const ctx = {
+      areas: [zone], activeAreaId: 'z1', vertices: RING, closed: true, obstacles: [], roofType: 'flat', pitchDeg: 10,
+      facingAzimuthDeg: 180, facingManual: false, neededPanels: 0, neededAuto: true, layoutPlan: null, layoutOptimalCount: 0,
+      shadeObstructions: [{ ...ombre }], environment: [], batiments: [], shadeFactors: null, shadeAnnualFactor: 1, prodPerKwc: null,
+      sunDay: Number.NaN, sunHour: Number.NaN, centroid: [-7.5999, 33.5001], centroidLat: 33.5001,
+      activeArea: () => zone, pushWorkshopHistory: () => {},
+    } as unknown as Ctx;
+    const map = new Proxy({}, { get: () => () => undefined }) as never;
+    const ui = createShadingUi(ctx, { map, setStatus: () => {}, recalcDisplays: () => {}, applyHeatmap: () => {} });
+    if (hypothese) {
+      poserImageCapture({ date: '2025-12-21', source: 'page du fournisseur' });
+      const h = document.getElementById('rp9-shade-hour') as HTMLInputElement;
+      h.value = '12';
+      h.dispatchEvent(new Event('input'));
+    } else {
+      poserImageCapture(null);
+      ui.recomputeShading();
+    }
+    poserImageCapture(null);
+    return document.getElementById('rp9-shade-note')?.textContent ?? '';
+  }
+
+  it('sans date ni heure à l’écran : la perte est dite, aucun renvoi à une hypothèse', () => {
+    const texte = note(false);
+    expect(texte).toMatch(/−\d+ % de production annuelle/);
+    expect(texte).not.toContain('ci-dessus');
+  });
+
+  it('date et heure saisies : le renvoi reste', () => {
+    expect(note(true)).toContain('Hypothèse de prise de vue affichée ci-dessus — pas une mesure.');
   });
 });

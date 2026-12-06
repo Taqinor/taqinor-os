@@ -18,7 +18,7 @@
 import type * as maplibregl from 'maplibre-gl';
 import { directPerduParHeure, moisDuJour, phraseDirectPerdu, svgCourbeDirectPerdu } from './courbeDirectPerdu'; // ACAL717
 import { modeExpertActif } from './orientationOmbre'; // ACAL717
-import { dateImageCapturee } from './imageCapture'; // ACAL496 / ACAL509
+import { dateImageCapturee, motifSaisieImageCapture } from './imageCapture'; // ACAL496 / ACAL509
 import { phraseVerdictOmbrage } from './verdictOmbrage'; // ACAL715
 import { choixOptimisationCourant, poserChoixOptimisation } from './optimizer'; // ACAL548 (usage dans les fonctions seulement : import circulaire sûr)
 import { identifiantsModulesParCellule } from './libellesAffectation'; // ACAL729
@@ -952,7 +952,17 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
   let lastProposal: { indices: number[]; identites: { x: number; y: number }[] | null } | null = null;
 
   /** ACAL496 — le soleil de la prise de vue d'après la date et l'heure DÉCLARÉES, ou le motif. */
-  const imagerySun = () => declarationSoleilPriseDeVue(ctx.centroidLat, dateImageCapturee()?.date, imageryHour);
+  const imagerySun = () => {
+    // D1 (R72) — le refus nomme le champ qui manque (date, source OU heure), jamais « date et heure » quand la date est tapée.
+    const motifSaisie = motifSaisieImageCapture();
+    if (motifSaisie) return { ok: false as const, motif: motifSaisie };
+    const capture = dateImageCapturee();
+    if (!capture) return { ok: false as const, motif: 'Renseignez la date de la photo (champ « Date de la photo ») avant de mesurer une ombre.' };
+    if (imageryHour == null) {
+      return { ok: false as const, motif: 'Renseignez l’heure solaire de prise de vue de l’image (champ « Heure solaire de l’image ») avant de mesurer une ombre.' };
+    }
+    return declarationSoleilPriseDeVue(ctx.centroidLat, capture.date, imageryHour);
+  };
   const imagerySunElevation = (): number | null => {
     const d = imagerySun();
     return d.ok ? d.elevationDeg : null;
@@ -1439,9 +1449,11 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
         noteEl.textContent = 'Obstruction(s) renseignée(s) sous le niveau du toit : aucune heure masquée pour ce champ.';
       } else {
         const lossPct = Math.round((1 - ctx.shadeAnnualFactor) * 100);
+        // R72 D11 — « affichée ci-dessus » seulement si la date ET l'heure de prise de vue sont réellement à l'écran (saisies, valides).
+        const renvoiHypothese = imagerySun().ok ? ' Hypothèse de prise de vue affichée ci-dessus — pas une mesure.' : '';
         noteEl.textContent =
           lossPct > 0
-            ? `Ombrage (ombres tracées, obstacles de toiture à hauteur saisie, objets d’environnement) : −${lossPct} % de production annuelle (heures masquées ramenées à la part diffuse ~25 %). Hypothèse de prise de vue affichée ci-dessus — pas une mesure.`
+            ? `Ombrage (ombres tracées, obstacles de toiture à hauteur saisie, objets d’environnement) : −${lossPct} % de production annuelle (heures masquées ramenées à la part diffuse ~25 %).${renvoiHypothese}`
             : 'Obstruction(s) renseignée(s) : aucune heure masquée pour ce champ.';
       }
     }
