@@ -15,6 +15,7 @@ import unittest
 from apps.calepinage.services.export_csv import (
     ENCODAGE_TABLEUR, EXPORTS, MOTIF_PERTE_NON_CONSERVEE,
     MOTIF_POSTES_ABSENTS, ExportImpossible, encoder_pour_tableur, export_csv,
+    quoi_du_fichier,
 )
 # ACAL234 — le jumeau ``export_csv.nom_de_fichier`` est supprimé : le CSV est
 # nommé par LE constructeur du module (``quoi`` remplace le titre).
@@ -198,6 +199,23 @@ class RefusMotiveTest(unittest.TestCase):
 
         self.assertEqual(nom_de_fichier(Pivot(), 'csv', quoi='horaire'),
                          'calepinage-7-horaire.csv')
+
+    def test_le_fichier_au_pas_jour_ne_s_appelle_pas_horaire(self):
+        # Lot 22 : un CSV au pas du jour (demande ou serie stockee deja agregee)
+        # est nomme « jour », pas « horaire » ; les autres exports sont inchanges.
+        class Pivot:
+            pk = 7
+            titre = 'Villa de M. Client'
+
+        def nom(document, quoi, pas):
+            return nom_de_fichier(
+                Pivot(), 'csv', quoi=quoi_du_fichier(document, quoi, pas))
+
+        self.assertEqual(nom({}, 'horaire', 'horaire'), 'calepinage-7-horaire.csv')
+        self.assertEqual(nom({}, 'horaire', 'jour'), 'calepinage-7-jour.csv')
+        self.assertEqual(nom({'serie_tronquee': True}, 'horaire', 'horaire'),
+                         'calepinage-7-jour.csv')
+        self.assertEqual(nom({}, 'mensuel', 'jour'), 'calepinage-7-mensuel.csv')
 
 
 class CalepinageFactice:

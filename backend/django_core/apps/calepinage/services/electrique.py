@@ -69,7 +69,7 @@ from .devis_retenu import bloc_conception, bloc_devis_retenu, bloc_production_de
 from .equipements import PROVENANCE_MOTEUR, materiel_de_la_conception, options_de_la_conception  # ACAL2013
 
 __all__ = [
-    'SOURCE_SAISIE', 'SOURCE_TMY', 'MENTION_NON_SOURCEE',
+    'SOURCE_SAISIE', 'SOURCE_TMY', 'MENTION_NON_SOURCEE', 'MENTION_CHAUD_SUPPOSE',
     'SOURCE_TMY_NOCT',  # ACAL164
     'TemperaturesSite', 'TemperaturesInvalides',
     'enregistrer_fournisseur_temperatures',
@@ -127,6 +127,15 @@ REFERENCE_NOCT = ('IEC 61215 — définition NOCT (800 W/m², 20 °C ambiant, '
 #: La phrase qui accompagne OBLIGATOIREMENT un verdict rendu sans source.
 MENTION_NON_SOURCEE = 'températures habituelles supposées : celles du site ne sont pas connues'
 
+#: Lot 22 — la mention du cas MÉLANGÉ : le froid vient du fichier météo du site
+#: (source ``tmy``), seul le chaud est un repli parce que la fiche du module ne
+#: publie pas son NOCT. Dire « celles du site ne sont pas connues » (la phrase
+#: ci-dessus) serait faux pour le froid. Le début de phrase reste celui que
+#: ``parcours_guide`` reconnaît (« températures habituelles supposées »).
+MENTION_CHAUD_SUPPOSE = (
+    'températures habituelles supposées pour le chaud seulement : la fiche du '
+    'module ne donne pas son NOCT ; le froid vient du fichier météo du site')
+
 #: Le fournisseur de températures TMY, enregistré par la lane production
 #: (CAL136). ``None`` = ce chemin n'existe pas encore, et l'absence se
 #: comporte exactement comme un site sans TMY (jamais une erreur).
@@ -153,6 +162,8 @@ class TemperaturesSite:
     ``source`` vaut ``'saisie'``, ``'tmy'`` ou ``None``. ``mention`` est vide
     quand la source est établie et porte ``MENTION_NON_SOURCEE`` sinon : c'est
     elle que la note de calcul et le résultat publient à côté du verdict.
+    Cas mélangé (froid du fichier météo, chaud de repli faute de NOCT sur la
+    fiche) : ``MENTION_CHAUD_SUPPOSE``, qui ne prétend pas le froid inconnu.
     """
 
     froid_c: float
@@ -332,7 +343,7 @@ def temperatures_site(*, pin=None, saisie=None, fournisseur=None,
                 detail='%s ; %s' % (detail, formule))
         return TemperaturesSite(
             froid_c=froid, chaud_c=TEMP_CHAUD_DEFAUT_C, source=SOURCE_TMY,
-            mention=MENTION_NON_SOURCEE,
+            mention=MENTION_CHAUD_SUPPOSE,
             detail="%s ; chaud : repli du noyau électrique (%.1f °C de "
                    "cellule) — la fiche module ne publie pas « noct_c », la "
                    "T2m ambiante (%.2f °C) n'est pas une température de "

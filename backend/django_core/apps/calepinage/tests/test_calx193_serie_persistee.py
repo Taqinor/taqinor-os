@@ -191,6 +191,17 @@ class BorneDeVolumeTest(unittest.TestCase):
         self.assertTrue(self.bloc['motif_troncature'].strip())
         self.assertIn(str(self.plafond), self.bloc['motif_troncature'])
 
+    def test_la_note_dit_ce_que_l_agregation_fait_vraiment(self):
+        # Lot 22 : les flux sont moyennes sur les pas du jour, mais les
+        # energies par pas (charge, import, export) sont SOMMEES : la note ne
+        # peut pas annoncer « moyenne de chaque colonne ».
+        motif = self.bloc['motif_troncature']
+        self.assertNotIn('moyenne de chaque colonne', motif)
+        self.assertIn('somme', motif)
+        self.assertIn('moyenne', motif)
+        for colonne in ('charge', 'import', 'export'):
+            self.assertIn(colonne, motif)
+
     def test_elle_est_agregee_au_jour_et_non_coupee(self):
         self.assertEqual(self.bloc['pas_minutes'], PAS_JOURNALIER_MINUTES)
         # 8 785 points horaires couvrent 366 jours + 1 heure = 367 jours.

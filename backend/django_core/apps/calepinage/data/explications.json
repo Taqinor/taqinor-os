@@ -875,7 +875,7 @@
     {
       "cle": "production.ecart_pvgis",
       "famille": "production",
-      "phrase": "Le même toit calculé par PVGIS, l'outil public de la Commission européenne, avec les mêmes pertes totales, donne {pvgis} kWh par an : l'écart dit si notre calcul détaillé reste proche de cette référence.",
+      "phrase": "Le même toit calculé par PVGIS, l'outil public de la Commission européenne, donne {pvgis} kWh par an avec les pertes qu'il applique : l'écart ne se lit comme un écart de modèle que si les pertes totales des deux calculs sont égales, ce que dit la comparaison.",
       "valeurs": {
         "pvgis": "validation.total_pvcalc_kwh"
       },

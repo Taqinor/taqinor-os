@@ -304,6 +304,61 @@ class RendreRapportAvecAnnexesTest(unittest.TestCase):
                          {'panneau', 'onduleur', 'batterie', 'optimiseur'})
 
 
+class AnnexesPdfDeuxModulesTest(unittest.TestCase):
+    """Lot 22 — un calepinage qui pose DEUX modèles de module : l'annexe porte
+    la fiche de CHAQUE modèle posé, pas seulement celle du devis. Pur : les
+    lectures de la base sont remplacées."""
+
+    @staticmethod
+    def _produit(identifiant, nom, pdf_key):
+        fiche = mock.Mock(pdf_key=pdf_key, pdf_filename='%s.pdf' % nom)
+        return mock.Mock(pk=identifiant, nom=nom, fiche_technique=fiche)
+
+    def _annexes(self, *, posés, panneau_du_devis=21, produits=None):
+        import sys
+
+        produits = produits or {
+            21: self._produit(21, 'Module A', 'k/a.pdf'),
+            22: self._produit(22, 'Module B', 'k/b.pdf'),
+            23: self._produit(23, 'Module C', '')}
+        equipements = {'calepinage': 1, 'devis': 7, 'onduleur': None,
+                       'batterie': None, 'optimiseur': None,
+                       'panneau': ({'produit': panneau_du_devis,
+                                    'designation': 'Module A'}
+                                   if panneau_du_devis else None)}
+        faux_stock = mock.Mock(
+            get_produit_scoped=lambda company, pk: produits.get(pk))
+        calepinage = mock.Mock(company=object(), roof_layout={})
+        faux_equipements = mock.Mock(
+            FAMILLES=('panneau', 'onduleur', 'batterie', 'optimiseur'))
+        modules = {'apps.stock.selectors': faux_stock,
+                   'apps.calepinage.services.equipements': faux_equipements}
+        lecture = 'apps.calepinage.services.rapport.systeme.'
+        lecture += '_equipements_pour_rapport'
+        with mock.patch.dict(sys.modules, modules):
+            with mock.patch(lecture, return_value=equipements):
+                with mock.patch('apps.calepinage.services.modules_pans.'
+                                'produits_des_pans', return_value=posés):
+                    return annexes_pdf(calepinage)
+
+    def test_la_fiche_du_deuxieme_modele_pose_est_dans_l_annexe(self):
+        annexes = self._annexes(posés=[22])
+        self.assertEqual([(a['famille'], a['designation'], a['pdf_key'])
+                          for a in annexes],
+                         [('panneau', 'Module A', 'k/a.pdf'),
+                          ('panneau', 'Module B', 'k/b.pdf')])
+
+    def test_un_deuxieme_modele_sans_pdf_est_dit_jamais_omis(self):
+        annexes = self._annexes(posés=[23])
+        self.assertEqual(annexes[-1]['designation'], 'Module C')
+        self.assertIsNone(annexes[-1]['pdf_key'])
+        self.assertEqual(annexes[-1]['motif'], MENTION_PDF_ABSENT)
+
+    def test_un_seul_modele_pose_ne_change_rien(self):
+        annexes = self._annexes(posés=[])
+        self.assertEqual([a['designation'] for a in annexes], ['Module A'])
+
+
 # ── DB — prouve ``annexes_pdf``/``equipements_pour_rapport`` sur une
 # fixture RÉELLE (mêmes helpers que test_api_equipements.py). Règle de
 # lane : un test qui exige l'ORM/la base est ÉCRIT mais NON EXÉCUTÉ

@@ -14,7 +14,7 @@ from decimal import Decimal
 
 from apps.calepinage.models import Calepinage
 from apps.calepinage.services.electrique import (
-    CLE_ENTREE, MENTION_NON_SOURCEE, SOURCE_SAISIE, SOURCE_TMY,
+    CLE_ENTREE, MENTION_CHAUD_SUPPOSE, SOURCE_SAISIE, SOURCE_TMY,
     SOURCE_TMY_NOCT, conception_du_calepinage,
     enregistrer_fournisseur_temperatures,
 )
@@ -74,7 +74,7 @@ class Cellule(BaseApiCalepinage):
         self.assertEqual(temperatures.source, SOURCE_TMY)
         self.assertEqual(temperatures.chaud_c, TEMP_CHAUD_DEFAUT_C)
         self.assertNotEqual(temperatures.chaud_c, 33.53)
-        self.assertEqual(temperatures.mention, MENTION_NON_SOURCEE)
+        self.assertEqual(temperatures.mention, MENTION_CHAUD_SUPPOSE)
 
     def test_saisie_prime(self):
         saisie = {'temperature_min_c': -5.0, 'temperature_max_c': 60.0}
