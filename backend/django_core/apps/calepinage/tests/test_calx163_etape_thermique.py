@@ -974,6 +974,73 @@ class AucuneCleDansLeTexteServiTest(unittest.TestCase):
         self.assertEqual(etape_thermique._en_clair(texte), texte)
 
 
+class JumeauxServisEnClairTest(unittest.TestCase):
+    """Point C — UNE porte (``_simulation_servie`` →
+    ``dire_les_mentions_de_chaleur``) dit en clair TOUS les textes de chaleur
+    rangés : la mention et le motif de l'étape, mais aussi le motif d'une
+    ligne à renseigner (``cascade.a_renseigner``) et la couverture
+    (``entree.couverture.texte`` / ``pans_omis[].motif``)."""
+
+    def test_les_jumeaux_sont_servis_en_clair_et_le_range_reste(self):
+        import copy
+        import json
+        from types import SimpleNamespace
+
+        from apps.calepinage.services.electrique import _simulation_servie
+
+        ecart = ('la ligne « chassis » de la table société est écartée : '
+                 'elle ne porte pas sa source.')
+        motif = 'Uc manquant. Table société : ' + ecart
+        thermique = _thermique_rangee('', '')
+        thermique['entree']['couverture'] = {
+            'modules_comptes': 4, 'modules_total': 9,
+            'pans_omis': [{'pan': 'sol', 'modules': 5, 'motif': motif}],
+            'texte': ('Comptée sur 4 modules sur 9 seulement ; non comptée '
+                      'sur « sol » (5 modules) : ' + motif)}
+        resultat = {
+            'simulation': {'hash_entree': 'abc'},
+            'cascade': {
+                'etapes': [thermique],
+                'a_renseigner': {
+                    'lignes': [
+                        {'etape': 'thermique', 'cle': 'thermique_par_pose',
+                         'motif': ecart},
+                        {'etape': 'thermique', 'cle': 'thermique_par_pose',
+                         'motif': ('aucune ligne « integre » dans la table '
+                                   'société des coefficients par type de '
+                                   'pose.')}],
+                    'non_localisables': []}},
+        }
+        avant = copy.deepcopy(resultat)
+        blocs, perimee, raison, _ = _simulation_servie(
+            SimpleNamespace(resultat=resultat, roof_layout=None), 'abc')
+        self.assertFalse(perimee, raison)
+        servi = json.dumps(blocs['cascade'], ensure_ascii=False)
+        for reste in ('« chassis »', '« integre »'):
+            self.assertNotIn(reste, servi)
+        lignes = blocs['cascade']['a_renseigner']['lignes']
+        self.assertEqual(lignes[0]['motif'], GENERIQUE_SANS_SOURCE)
+        self.assertEqual(lignes[1]['motif'], (
+            'aucune ligne « intégré » dans la table société des coefficients '
+            'par type de pose.'))
+        couverture = blocs['cascade']['etapes'][0]['entree']['couverture']
+        attendu = 'Uc manquant. Table société : ' + GENERIQUE_SANS_SOURCE
+        self.assertEqual(couverture['pans_omis'][0]['motif'], attendu)
+        # Le nom du pan entre guillemets n'est jamais touché.
+        self.assertEqual(couverture['texte'], (
+            'Comptée sur 4 modules sur 9 seulement ; non comptée sur « sol » '
+            '(5 modules) : ' + attendu))
+        self.assertEqual(resultat, avant)
+
+    def test_l_empreinte_ne_voit_pas_les_jumeaux_dits(self):
+        with etape_thermique.textes_tels_que_ranges():
+            ligne = {'etape': 'thermique', 'motif': 'aucune ligne « south » '
+                     'dans la table société des coefficients par type de pose.'}
+            avant = dict(ligne)
+            etape_thermique.dire_les_mentions_de_chaleur({'lignes': [ligne]})
+        self.assertEqual(ligne, avant)
+
+
 def _etape_rangee(resultat, nom):
     """L'étape ``nom`` de la cascade du premier pan rangé."""
     for ligne in (resultat.get('ombrage') or {}).get('par_pan') or ():

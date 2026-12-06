@@ -319,12 +319,30 @@ def textes_tels_que_ranges():
         _DIRE_EN_CLAIR.reset(jeton)
 
 
+def _dire_la_couverture_en_clair(couverture):
+    """``entree.couverture`` (``chaine_pertes._dire_la_couverture``) : sa
+    phrase et le motif de chaque pan omis, dits :func:`_en_clair` (le nom
+    d'un pan entre guillemets n'est jamais touché)."""
+    if not isinstance(couverture, dict):
+        return
+    if isinstance(couverture.get('texte'), str):
+        couverture['texte'] = _en_clair(couverture['texte'])
+    for pan in couverture.get('pans_omis') or ():
+        if isinstance(pan, dict) and isinstance(pan.get('motif'), str):
+            pan['motif'] = _en_clair(pan['motif'])
+
+
 def dire_les_mentions_de_chaleur(blocs):
-    """Au moment de SERVIR : chaque étape « thermique » des blocs (cascade
-    sommée, cascade de chaque pan) dit sa mention par :func:`_mention_dite`
-    et son motif d'omission :func:`_en_clair`. Modifie ``blocs`` en place —
-    l'appelant sert une COPIE du résultat rangé, jamais la base. Sans effet
-    dans :func:`textes_tels_que_ranges`."""
+    """LA porte des textes de chaleur, au moment de SERVIR (écran, rapport,
+    documents, assistant : tous lisent ``resultat_servi``). Tout dictionnaire
+    de l'étape « thermique » des blocs est dit en clair : la mention de
+    l'étape (:func:`_mention_dite`), son motif d'omission, le ``motif`` d'une
+    ligne à renseigner (``cascade.a_renseigner.lignes[]`` /
+    ``non_localisables[]``, qui portent ``etape``) et la couverture
+    (``entree.couverture.texte`` / ``pans_omis[].motif``), par
+    :func:`_en_clair`. Modifie ``blocs`` en place — l'appelant sert une COPIE
+    du résultat rangé, jamais la base. Sans effet dans
+    :func:`textes_tels_que_ranges`."""
     if not _DIRE_EN_CLAIR.get():
         return
     if isinstance(blocs, list):
@@ -338,8 +356,11 @@ def dire_les_mentions_de_chaleur(blocs):
         if isinstance(entree, dict) and ('mention' in entree
                                          or 'ligne_table' in entree):
             entree['mention'] = _mention_dite(entree)
-        if isinstance(blocs.get('motif_omission'), str):
-            blocs['motif_omission'] = _en_clair(blocs['motif_omission'])
+        if isinstance(entree, dict):
+            _dire_la_couverture_en_clair(entree.get('couverture'))
+        for cle in ('motif_omission', 'motif'):
+            if isinstance(blocs.get(cle), str):
+                blocs[cle] = _en_clair(blocs[cle])
     for valeur in blocs.values():
         if isinstance(valeur, (dict, list)):
             dire_les_mentions_de_chaleur(valeur)
