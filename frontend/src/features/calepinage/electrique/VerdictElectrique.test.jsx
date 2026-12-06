@@ -1072,14 +1072,14 @@ describe('EtapeElectrique — étape guidée de la coque (maquette Électrique)'
   describe('R73-elec — la pose a changé depuis le câblage servi', () => {
     const poseDe = (n) => ({ serializeLayout: () => ({ zones: [{ geometry: { count: n, kwc: n * 0.7 } }], poseSurfaces: [] }),
       setAffectationChaines: vi.fn() })
-    const servi = (modules) => {
+    const resultatDePose = (modules) => {
       const r = resultat()
       r.electrique.chainage.modules = modules
       return r
     }
 
     it('pose de 15 → obstacle → 9 panneaux : l’étape dit que la pose a changé et ne montre rien de la pose de 15', async () => {
-      servirEtape({ r: servi(15) })
+      servirEtape({ r: resultatDePose(15) })
       const builderApi = poseDe(9)
       const carte = rendreEtape({ builderApi })
       const ecran = screen.getByTestId('cal-etape-electrique-ecran')
@@ -1098,7 +1098,7 @@ describe('EtapeElectrique — étape guidée de la coque (maquette Électrique)'
     })
 
     it('pose vivante = chaînage servi ⇒ aucun avis, la ligne de l’onduleur et le verdict sont là', async () => {
-      servirEtape({ r: servi(9) })
+      servirEtape({ r: resultatDePose(9) })
       rendreEtape({ builderApi: poseDe(9) })
       await waitFor(() => expect(screen.getByTestId('cal-elec-onduleur')).toHaveTextContent('proposé pour 9 panneaux'))
       expect(screen.queryByTestId('cal-elec-pose-changee')).toBeNull()
@@ -1106,12 +1106,12 @@ describe('EtapeElectrique — étape guidée de la coque (maquette Électrique)'
     })
 
     it('« Recalculer » enregistre la pose (UNIQUE enregistrement de l’atelier) puis relit le résultat', async () => {
-      servirEtape({ r: servi(15) })
+      servirEtape({ r: resultatDePose(15) })
       const enregistrerAvant = vi.fn().mockResolvedValue(true)
       rendreEtape({ builderApi: poseDe(9), enregistrerAvant })
       const avis = await screen.findByTestId('cal-elec-pose-changee')
       const lectures = calepinageApi.calepinages.resultat.mock.calls.length
-      calepinageApi.calepinages.resultat.mockResolvedValue({ data: servi(9) })
+      calepinageApi.calepinages.resultat.mockResolvedValue({ data: resultatDePose(9) })
       fireEvent.click(within(avis).getByRole('button', { name: 'Enregistrer la pose et recalculer' }))
       await waitFor(() => expect(enregistrerAvant).toHaveBeenCalledWith({ silencieux: true, sansDevis: true }))
       await waitFor(() => expect(calepinageApi.calepinages.resultat.mock.calls.length).toBeGreaterThan(lectures))
@@ -1120,7 +1120,7 @@ describe('EtapeElectrique — étape guidée de la coque (maquette Électrique)'
     })
 
     it('enregistrement refusé ⇒ l’avis reste et le dit, rien n’est relu', async () => {
-      servirEtape({ r: servi(15) })
+      servirEtape({ r: resultatDePose(15) })
       const enregistrerAvant = vi.fn().mockResolvedValue(false)
       rendreEtape({ builderApi: poseDe(9), enregistrerAvant })
       const avis = await screen.findByTestId('cal-elec-pose-changee')
@@ -1133,7 +1133,7 @@ describe('EtapeElectrique — étape guidée de la coque (maquette Électrique)'
     /* Lot 22 (critique 13282cc30) — `onApiReady` arrive AVANT l'hydratation : le document encore vide se lit « 0 panneau ».
        Ce n'est pas une pose : aucun « La pose a changé (0 panneau) », aucun verdict masqué, pendant le chargement. */
     it('chargement (document encore vide, scène non hydratée) ⇒ aucun avis « la pose a changé », le verdict reste', async () => {
-      servirEtape({ r: servi(15) })
+      servirEtape({ r: resultatDePose(15) })
       const vide = { serializeLayout: () => ({ zones: [], poseSurfaces: [] }), setAffectationChaines: vi.fn() }
       rendreEtape({ builderApi: vide, aDesRetouches: () => false })
       expect(screen.queryByTestId('cal-elec-pose-changee')).toBeNull()
@@ -1144,7 +1144,7 @@ describe('EtapeElectrique — étape guidée de la coque (maquette Électrique)'
     })
 
     it('scène hydratée dont on a retiré TOUS les panneaux ⇒ l’avis dit « 0 panneau »', async () => {
-      servirEtape({ r: servi(15) })
+      servirEtape({ r: resultatDePose(15) })
       const vide = { serializeLayout: () => ({ zones: [], poseSurfaces: [] }), setAffectationChaines: vi.fn() }
       rendreEtape({ builderApi: vide, aDesRetouches: () => true })
       expect(await screen.findByTestId('cal-elec-pose-changee'))
