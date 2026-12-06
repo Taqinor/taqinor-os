@@ -588,8 +588,11 @@ class PlagesTest(unittest.TestCase):
                       'Factors » refuse les lecteurs automatiques (HTTP 403, non contournée).'),
             'pages_lues': [{'url': pvsyst, 'date_lecture': '2026-11-21'},
                            {'url': helioscope, 'date_lecture': '2026-11-21'}]}]}
-        cascade = {'etapes': [{'etape': 'horizon', 'perte_pct': 2.0, 'motif_omission': '', 'gain': False}],
-                   'total_pct': None}
+        # La perte de l'étape est lue dans l'échantillon contrat committé (étape comptée, ni omise
+        # ni gain), jamais posée en littéral : seul le nom « horizon » est celui de ce cas.
+        comptee = next(e for e in CASCADE['exemple']['cascade']['etapes']
+                       if e['perte_pct'] is not None and not e['motif_omission'] and not e['gain'])
+        cascade = {'etapes': [dict(comptee, etape='horizon')], 'total_pct': None}
         motif = evaluer(cascade, donnees)['motif_absence']
         lues, non_lues = motif.split('non lue (refus du site)')
         self.assertIn(pvsyst, lues)
