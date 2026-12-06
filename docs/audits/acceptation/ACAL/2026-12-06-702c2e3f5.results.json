@@ -59,7 +59,9 @@
     "ACAL1520",
     "ACAL1525",
     "ACAL553",
-    "ACAL1529"
+    "ACAL1529",
+    "ACAL1415",
+    "ACAL1642"
   ],
   "couvre_avec_ecart": [],
   "etapes": [
@@ -470,6 +472,29 @@
     {
       "id": "L22.18",
       "taches": [
+        "ACAL1415",
+        "ACAL1642"
+      ],
+      "verdict": "PASS",
+      "base_verdict": null,
+      "corps": "PASS",
+      "trace": "docs/audits/acceptation/ACAL/traces/2026-12-05/preuves-R75.md",
+      "oracles": {
+        "1": "NA",
+        "2": "NA",
+        "3": "NA",
+        "4": "NA",
+        "5": "NA",
+        "6": "NA",
+        "7": "NA",
+        "8": "NA",
+        "9": "NA",
+        "10": "NA"
+      }
+    },
+    {
+      "id": "L22.19",
+      "taches": [
         "ACAL1512",
         "ACAL1550",
         "ACAL1729"
@@ -492,7 +517,7 @@
       }
     },
     {
-      "id": "L22.19",
+      "id": "L22.20",
       "taches": [
         "ACAL1948",
         "ACAL883"
@@ -515,7 +540,7 @@
       }
     },
     {
-      "id": "L22.20",
+      "id": "L22.21",
       "taches": [
         "ACAL495",
         "ACAL1736",

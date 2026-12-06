@@ -25,7 +25,7 @@ import {
   type EntreeDepartage,
 } from './optimizer';
 import { rectRing } from './harnaisAtelier'; import { MODULE_PAR_DEFAUT_ATELIER } from './moduleSelect'; // T4-X8-012
-import { freeGeomFrom } from './freeMode'; // ACAL2032
+import { freeGeomFrom, poseLibreEnregistree } from './freeMode'; // ACAL2032, ACAL1528
 import { hardViolationsFor, panelCornersFor, toUV } from '../../lib/freeLayout'; // ACAL2032
 import type { Obstacle } from '../../lib/obstacles'; // ACAL2032
 import type { LayoutPlan } from './types'; // ACAL2032
@@ -2034,5 +2034,122 @@ describe('R3-25 (b) / R3-04 — cartes de variante espacées, phrase « aucune p
       const phrase = host.querySelector<HTMLElement>('p[data-couverture-max]');
       expect(phrase?.textContent).toMatch(/^Aucune pose ne couvre le besoin \(estimation\) : le toit donne au plus \d+ % \(\d+ panneaux\)\.$/);
     } finally { fin(); }
+  });
+});
+
+// ACAL1528 — une pose libre enregistrée en portrait se rouvrait en paysage : les centres libres étaient gardés, mais leur
+// empreinte se relisait du plan RE-PAVÉ, dont le sens était re-choisi automatiquement (panneaux chevauchés, rangée haute
+// hors du pan). La géométrie enregistrée avec la pose (sens, inclinaison de pose) est tenue par le re-pavage : à la
+// réouverture comme quand un obstacle s'ajoute.
+describe('ACAL1528 — une pose libre garde son sens et son inclinaison (réouverture, obstacle ajouté)', () => {
+  const monter = async () => {
+    const g = globalThis as unknown as { document?: Document; window?: Window; Event?: typeof Event };
+    const avant = { document: g.document, window: g.window, Event: g.Event };
+    const dom = new JSDOM('<!doctype html><body><p id="rp9-need-note"></p><tbody id="rp9-compare"></tbody><p id="rp9-layout-note"></p></body>');
+    Object.assign(g, { document: dom.window.document, window: dom.window, Event: dom.window.Event });
+    const { createLayoutEditor } = await import('./layoutEditor');
+    const { carteEditeurFactice, depsEditeur } = await import('./harnaisAtelier');
+    const conteneur = dom.window.document.createElement('div');
+    dom.window.document.body.appendChild(conteneur);
+    const vertices = rectRing(10, 7);
+    const { ctx, pan, deps } = montagePlat(vertices, { chiffrage: null, rendementPvgis: null }, 0);
+    Object.assign(ctx, { layoutMode: true, layoutSel: null, pitchDeg: 0, facingAzimuthDeg: 180, facingManual: false });
+    const opt = createOptimizer(ctx, deps);
+    const editeur = createLayoutEditor(ctx, depsEditeur(carteEditeurFactice(conteneur)));
+    return { ctx, pan, opt, editeur, remettre: () => Object.assign(g, avant) };
+  };
+  /** Aucun panneau libre hors du pan, sur un obstacle ou sur un autre, avec l'empreinte du plan COURANT. */
+  const fautes = (ctx: Ctx) => {
+    const g = freeGeomFrom(ctx.layoutPlan, ctx.obstacles ?? [])!;
+    const ringUV = g.ringENU.map(([x, y]) => toUV(g, x, y));
+    const coins = ctx.freeState!.panels.map((p) => panelCornersFor(g, p));
+    return coins.flatMap((c, i) => hardViolationsFor(g, ringUV, c, coins.filter((_, j) => j !== i), []));
+  };
+  const sensDuPlan = (ctx: Ctx) => (ctx.layoutPlan!.grid as { panelOrientation?: string }).panelOrientation;
+
+  it('posée dans l’autre sens que l’automatique, inclinée à 7° : relue dans le même sens, aux mêmes places, et un obstacle ne la fait pas basculer', async () => {
+    // 1. Le sens que l'optimiseur choisirait seul sur ce pan.
+    const sonde = await monter();
+    let auto: string | undefined;
+    try {
+      sonde.opt.liveResolveFlat();
+      auto = sensDuPlan(sonde.ctx);
+    } finally {
+      sonde.remettre();
+    }
+    expect(['portrait', 'landscape']).toContain(auto);
+    const choisi = auto === 'portrait' ? 'landscape' : 'portrait';
+
+    // 2. Pose faite dans l'autre sens et à 7° (choix explicites), passée en placement libre, puis enregistrée.
+    const pose = await monter();
+    let geo: ReturnType<typeof serializeLayout>['zones'][number]['geometry'];
+    // L'empreinte d'un panneau à la pose, et les contacts que le contrôle libre relève sur la pose de l'optimiseur
+    // (panneaux posés au ras du contour utile : la tolérance de bord est celle du module pur, pas l'objet de ce test).
+    let empreinte: number[] = [];
+    let fautesALaPose: string[] = [];
+    try {
+      Object.assign(pose.ctx, { pinned: new Set(['orient', 'tilt']), sel: { ...pose.ctx.sel, orient: choisi, tilt: 7 } });
+      pose.opt.liveResolveFlat();
+      expect(sensDuPlan(pose.ctx)).toBe(choisi);
+      expect(pose.editeur.setFreeMode(true)).toBe(true);
+      const g0 = freeGeomFrom(pose.ctx.layoutPlan, [])!;
+      empreinte = [g0.widthM, g0.depthM];
+      fautesALaPose = fautes(pose.ctx);
+      geo = serializeLayout(pose.ctx, null).zones[0].geometry;
+    } finally {
+      pose.remettre();
+    }
+    expect(geo?.mode).toBe('free');
+    expect(geo?.panelOrientation).toBe(choisi);
+    expect(geo?.tiltDeg).toBe(7);
+    expect(geo!.panels.length).toBeGreaterThan(0);
+
+    // 3. Réouverture : aucun verrou de l'utilisateur, seule la géométrie enregistrée (comme `roof-tool-pro11.ts` au boot).
+    const relu = await monter();
+    try {
+      relu.ctx.poseLibreFigee = poseLibreEnregistree(geo, 'z1');
+      relu.opt.liveResolveFlat();
+      expect(relu.editeur.hydrateLayout(geo!.panels, geo!.origin as [number, number], 'free')).toBe(true);
+      expect(sensDuPlan(relu.ctx)).toBe(choisi);
+      expect(relu.ctx.layoutPlan!.tiltDeg).toBe(7);
+      expect(relu.editeur.freePanels().map((p) => [p.cx, p.cy])).toEqual(geo!.panels.map((p) => [p.cx, p.cy]));
+      const g1 = freeGeomFrom(relu.ctx.layoutPlan, [])!;
+      expect([g1.widthM, g1.depthM]).toEqual(empreinte); // la même empreinte : le même dessin
+      expect(fautes(relu.ctx)).toEqual(fautesALaPose);
+      expect(fautesALaPose.filter((v) => v !== 'outline')).toEqual([]); // aucun chevauchement
+      const reEnregistre = serializeLayout(relu.ctx, null).zones[0].geometry;
+      expect(reEnregistre?.panelOrientation).toBe(choisi);
+      expect(reEnregistre?.tiltDeg).toBe(7);
+
+      // 4. Un obstacle se pose SUR un panneau libre (R68-D1) : le re-pavage garde le sens et l'inclinaison de la pose.
+      const [oLng, oLat] = relu.ctx.layoutPlan!.pack.origin;
+      const cible = relu.editeur.freePanels()[Math.floor(geo!.panels.length / 2)];
+      const cheminee = {
+        id: 'o1', type: 'cheminee', lengthM: 0.4, widthM: 0.4, heightM: 0.5,
+        centerLng: oLng + cible.cx / (DEG2M_TEST * Math.cos((oLat * Math.PI) / 180)), centerLat: oLat + cible.cy / DEG2M_TEST,
+      };
+      Object.assign(relu.pan, { obstacles: [cheminee] });
+      Object.assign(relu.ctx, { obstacles: [cheminee] });
+      const origineAvant = relu.ctx.layoutPlan!.pack.origin;
+      const centres = relu.editeur.occupiedCenters();
+      const avantObstacle = relu.editeur.freePanels();
+      relu.opt.liveResolveFlat();
+      relu.editeur.reenterCustomLayout(centres, origineAvant);
+      expect(sensDuPlan(relu.ctx)).toBe(choisi);
+      expect(relu.ctx.layoutPlan!.tiltDeg).toBe(7);
+      const g2 = freeGeomFrom(relu.ctx.layoutPlan, [])!;
+      expect([g2.widthM, g2.depthM]).toEqual(empreinte);
+      expect(fautes(relu.ctx).filter((v) => v !== 'outline')).toEqual([]); // ni chevauchement, ni panneau sur l'obstacle
+      expect(relu.editeur.freePanels().map((p) => `${p.cx},${p.cy}`)).not.toContain(`${cible.cx},${cible.cy}`); // le couvert a bougé
+      // R68-D1 — seuls les panneaux que l'obstacle couvre bougent : chacun des autres reste exactement à sa place.
+      const gNeuf = freeGeomFrom(relu.ctx.layoutPlan, relu.ctx.obstacles ?? [])!;
+      const ringNeuf = gNeuf.ringENU.map(([x, y]) => toUV(gNeuf, x, y));
+      const libres = avantObstacle.filter((p) => hardViolationsFor(gNeuf, ringNeuf, panelCornersFor(gNeuf, p), [], []).length === 0);
+      expect(libres.length).toBeGreaterThan(0);
+      const apres = relu.editeur.freePanels().map((p) => `${p.cx},${p.cy}`);
+      for (const p of libres) expect(apres).toContain(`${p.cx},${p.cy}`);
+    } finally {
+      relu.remettre();
+    }
   });
 });
