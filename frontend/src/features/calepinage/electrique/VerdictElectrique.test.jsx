@@ -1588,6 +1588,25 @@ describe('EtapeElectrique — étape guidée de la coque (maquette Électrique)'
     const ligne = await within(surCarte).findByTestId('cal-elec-cable-simulation')
     expect(ligne).toHaveTextContent('La simulation compte 28 m (tracé du plan et longueurs saisies — une longueur saisie l’emporte sur le plan)')
     expect(ligne).toHaveTextContent('+ 6 m descente verticale (saisie)')
+    // ACAL1830 (R48) — la pastille reste compacte : elle ne dépasse pas la scène moins la pile de zoom (44 + 16 + 12 px),
+    // et la phrase de provenance passe à la ligne sous les trois cases au lieu de les élargir (feuille réelle chargée).
+    const { readFileSync } = await import('node:fs')
+    const feuille = document.createElement('style')
+    feuille.textContent = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/53-etape-electrique.css`, 'utf8')
+    document.head.appendChild(feuille)
+    try {
+      const pastilleCss = getComputedStyle(within(surCarte).getByTestId('cal-sur-carte-resume'))
+      expect(pastilleCss.maxWidth).toBe('calc(100% - 88px)')
+      expect(pastilleCss.flexWrap).toBe('wrap')
+      expect(pastilleCss.whiteSpace).toBe('normal')
+      const provenanceCss = getComputedStyle(ligne)
+      expect(provenanceCss.flexBasis).toBe('100%')
+      expect(provenanceCss.width).toBe('0px')
+      expect(provenanceCss.minWidth).toBe('100%')
+      expect(getComputedStyle(ligne.parentElement).display).toBe('contents')
+    } finally {
+      feuille.remove()
+    }
     // Un geste sur l'onduleur : la longueur comptée décrit l'ANCIEN tracé, elle n'est plus montrée.
     fireEvent.click(within(surCarte).getByRole('button', { name: 'Placer l’onduleur' }))
     act(() => { couche.clicCarte(versLngLat(19, 2)) })
