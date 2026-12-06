@@ -12,6 +12,7 @@ from __future__ import annotations
 import functools
 import json
 import pathlib
+import re
 
 from .valeurs import nombre as _nombre
 
@@ -64,10 +65,33 @@ def _s_applique(bande, etape):
     return entree.get(condition.get('entree')) in (condition.get('valeurs') or ())
 
 
+def _site(url):
+    """Le nom du site d'une page : l'avant-dernier segment du domaine
+    (``help-center.helioscope.com`` → ``helioscope``)."""
+    domaine = str(url).split('//', 1)[-1].split('/', 1)[0].split(':', 1)[0].lower().split('.')
+    return domaine[-2] if len(domaine) >= 2 else domaine[0]
+
+
+def _refusee(url, motifs):
+    """ACAL1625 — la page n'a PAS été lue : le motif de la ligne dit, dans une
+    de ses propositions, que le site la refuse (``refuse``, ``HTTP 403``) ou
+    qu'il est injoignable. Une page seulement nommée dans une autre phrase
+    (PVsyst « ne publie aucune valeur ») reste une page lue."""
+    site = _site(url)
+    for motif in motifs:
+        for clause in re.split(r'[;.]', str(motif or '').lower()):
+            if site in clause and re.search(r'refuse|http 4\d\d|http 5\d\d|injoignable', clause):
+                return True
+    return False
+
+
 def _motif_absence(donnees, bandes):
-    """ACAL1625 — aucune bande n'est appliquée : le motif nomme chaque page
-    essayée (``sans_bande[].pages_lues`` et les bandes citées qui ne servent
-    pas à cette ligne), sans doublon."""
+    """ACAL1625 — aucune bande n'est appliquée : le motif dit, source par
+    source, ce qui est arrivé à chaque page essayée (``sans_bande[].pages_lues``
+    et les bandes citées qui ne servent pas à cette ligne), sans doublon : une
+    page lue sans bande applicable, ou une page « non lue (refus du site) » —
+    jamais « lue » quand le site l'a refusée."""
+    motifs = [sans.get('motif') for sans in donnees.get('sans_bande') or ()]
     pages = []
     for sans in donnees.get('sans_bande') or ():
         pages += [p.get('url') for p in sans.get('pages_lues') or () if isinstance(p, dict)]
@@ -75,8 +99,14 @@ def _motif_absence(donnees, bandes):
     pages = list(dict.fromkeys(u for u in pages if u))
     if not pages:
         return MOTIF_AUCUNE_BANDE
-    return (f"{MOTIF_AUCUNE_BANDE} pour cette ligne : pages lues, sans bande applicable : "
-            + ' ; '.join(pages))
+    non_lues = [u for u in pages if _refusee(u, motifs)]
+    lues = [u for u in pages if u not in non_lues]
+    parties = []
+    if lues:
+        parties.append('pages lues, sans bande applicable : ' + ' ; '.join(lues))
+    if non_lues:
+        parties.append('non lue (refus du site) : ' + ' ; '.join(non_lues))
+    return f"{MOTIF_AUCUNE_BANDE} pour cette ligne : " + ' ; '.join(parties)
 
 
 def evaluer(cascade, donnees=None):

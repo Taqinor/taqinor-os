@@ -263,13 +263,16 @@ export default function CoqueAtelier({
   useFermetureFeuille(feuille, () => setAvanceOuvert(false), `${lieu.pathname}${lieu.search}`)
   const carteVisible = cadre === CADRES.CARTE
 
-  // T4-X3-007 — un LIEN (adresse tapée, lien envoyé) vers un panneau que l'écran de l'étape ne monte pas ouvre la feuille
-  // « Avancé » sur lui. Le clic sur une étape change aussi `?onglet=` (vers son premier panneau) : ce changement-là, posé
-  // par `choisirEtape`, porte `state.etapeChoisie` (adresse de l'historique) et n'ouvre jamais la feuille.
+  // T4-X3-007 — un lien SUIVI dans l'atelier (clic sur un lien qui change `?onglet=`) vers un panneau que l'écran de l'étape
+  // ne monte pas ouvre la feuille « Avancé » sur lui. Le clic sur une étape change aussi `?onglet=` (vers son premier
+  // panneau) : ce changement-là, posé par `choisirEtape`, porte `state.etapeChoisie` et n'ouvre jamais la feuille.
+  // ACAL1958 / ACAL1727 — l'ARRIVÉE sur l'atelier (adresse collée, page rechargée) n'est pas un geste : elle montre l'étape
+  // et son bouton de pied. La feuille couvrait la moitié droite, bouton compris, et interceptait le clic.
   const [ongletVu, setOngletVu] = useState(null)
   if (ongletVu !== cleActive) { // ajustement au rendu (React : « state dérivé d'une valeur qui change »), sans effet
     setOngletVu(cleActive)
-    if (lieu.state?.etapeChoisie !== true && !presentation && ongletDansLaFeuille(cleActive, expert)) setAvanceOuvert(true)
+    const arrivee = ongletVu === null // premier rendu : adresse tapée ou page rechargée, aucun geste
+    if (!arrivee && lieu.state?.etapeChoisie !== true && !presentation && ongletDansLaFeuille(cleActive, expert)) setAvanceOuvert(true)
     // ACAL1815 — téléphone + Expert : un lien vers un onglet ouvre le tiroir (réduit, son panneau mesurait 0 px).
     if (lieu.state?.etapeChoisie !== true && !presentation && tiroir && expert && cleActive) setDeplie(true)
   }
