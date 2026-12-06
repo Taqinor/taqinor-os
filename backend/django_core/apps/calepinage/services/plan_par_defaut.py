@@ -91,16 +91,25 @@ def _document_du_plan(lat, lon, nb_panneaux, *, pente_deg, azimut_deg, watt_docu
             'zones': [{'id': PAN_SUPPOSE, 'label': 'Toit supposé', 'geometry': geometrie}]}
 
 
-def _taille(kwc, watt_fiche, nb_conception):
+def _watt_de_la_designation(designation):
+    """Le watt écrit dans la désignation du module (la regex unique ``core.product_roles.WATT_RE``), sinon ``None``."""
+    from core.product_roles import WATT_RE
+
+    trouve = WATT_RE.search(designation) if isinstance(designation, str) else None
+    return float(trouve.group(1)) if trouve else None
+
+
+def _taille(kwc, watt_fiche, nb_conception, watt_conception=None):
     """``(nb, watt, watt_document)`` : la fiche publie sa puissance ⇒ le kWc au module près ;
-    sinon le compte et la puissance unitaire de la CONCEPTION (kWc ÷ panneaux), portés par le
-    document ; ni l'un ni l'autre ⇒ ``(0, 0, None)`` (la simulation refuse, nommée)."""
+    sinon le compte de la CONCEPTION et la puissance unitaire LUE de son module (``watt_conception`` : la désignation
+    de la ligne module), portés par le document ; ni l'un ni l'autre ⇒ ``(0, 0, None)`` (la simulation refuse,
+    nommée). JAMAIS kWc ÷ panneaux : le kWc est rangé ARRONDI (3 × 715 W = 2,145 → 2,15 → « 716,7 W »), ce quotient
+    invente un module qui n'existe pas — un watt illisible refuse, il ne se devine pas."""
     if watt_fiche:
         return max(1, int(round(float(kwc) * 1000 / watt_fiche))), watt_fiche, None
-    if nb_conception and kwc:
-        nb = int(nb_conception)
-        watt = float(kwc) * 1000 / nb
-        return nb, watt, watt
+    if nb_conception and kwc and watt_conception and float(watt_conception) > 0:
+        watt = float(watt_conception)
+        return int(nb_conception), watt, watt
     return 0, 0.0, None
 
 
@@ -151,7 +160,7 @@ def _suppositions_du_module(rendu, materiel, nb, watt_document):
 
 def simuler_plan_par_defaut(company, lat, lon, kwc, *, pente=None, azimut=AZIMUT_SUD_DEG, pertes=None,
                             lead_id=None, produits=None, nb_panneaux=None, materiel=None, reglages=None,
-                            client=None, type_installation=None, type_toiture=None):
+                            client=None, type_installation=None, type_toiture=None, watt_conception=None):
     """La production du plan par défaut de ``kwc`` kWc au point ``(lat, lon)``, SANS ÉCRITURE.
 
     ``lat`` / ``lon`` à ``None`` : le point du lead ``lead_id`` (repère toit, sinon ville de
@@ -162,8 +171,10 @@ def simuler_plan_par_defaut(company, lat, lon, kwc, *, pente=None, azimut=AZIMUT
     un rôle absent garde la résolution du calepinage) ; ``nb_panneaux`` : le compte de la
     CONCEPTION, employé seulement quand la fiche du module ne porte aucune puissance (le plan
     se pose alors à la taille de la conception, puissance portée par le document comme une
-    pose réelle, et le dit dans ``suppositions``). ``materiel`` / ``reglages`` /
-    ``client`` : substitutions internes et de test de ``construire_contexte``.
+    pose réelle, et le dit dans ``suppositions``) ; ``watt_conception`` : la puissance unitaire de
+    ce module lue par l'appelant (``None`` ⇒ lue ici sur la désignation du module du matériel,
+    ``WATT_RE``) — illisible, le plan refuse au lieu de diviser le kWc arrondi par le compte.
+    ``materiel`` / ``reglages`` / ``client`` : substitutions internes et de test de ``construire_contexte``.
     ``type_installation`` / ``type_toiture`` : les champs du lead qui font la pose supposée
     (:func:`_pose_supposee`, toujours dite dans ``suppositions``).
 
@@ -187,8 +198,10 @@ def simuler_plan_par_defaut(company, lat, lon, kwc, *, pente=None, azimut=AZIMUT
         if materiel is None:
             imposes = {'%s_produit' % role: pk for role, pk in (produits or {}).items() if pk}
             materiel = resoudre_materiel(company, imposes, calepinage=pivot)
-        nb, watt, watt_document = _taille(kwc, float(((materiel or {}).get('module') or {}).get('pmax_wc') or 0),
-                                          nb_panneaux)
+        nb, watt, watt_document = _taille(
+            kwc, float(((materiel or {}).get('module') or {}).get('pmax_wc') or 0), nb_panneaux,
+            watt_conception if watt_conception is not None
+            else _watt_de_la_designation(((materiel or {}).get('designations') or {}).get('module')))
         pente_deg = float(pente) if pente is not None else _pente_supposee_deg()
         flush, pose_dite = _pose_supposee(type_installation, type_toiture)
         pivot.roof_layout = _document_du_plan(lat, lon, nb, pente_deg=pente_deg, azimut_deg=float(azimut),
