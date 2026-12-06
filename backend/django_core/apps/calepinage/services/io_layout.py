@@ -147,32 +147,35 @@ def _refuser_module_inconnu(document):
     JSON Schema sait contraindre une NATURE, pas comparer deux endroits d'un
     même document : le renvoi ``zones[].geometry.moduleId`` -> ``modules[].id``
     se contrôle donc ici, APRÈS la validation de schéma (les natures sont donc
-    déjà sûres), et le refus NOMME le chemin du champ fautif.
+    déjà sûres), et le refus NOMME le chemin du champ fautif (``champ``).
+
+    Lot 22 (reprise 7ebc45ff7) — le CONSTAT n'est plus écrit ici : il est lu
+    sur le pan que rend ``pans_du_document`` (``pan['module_introuvable']``,
+    source unique ``ventes/domain/geometrie.py::
+    constat_module_du_pan_introuvable``), le même que disent le générateur et
+    les synchronisations. Seule la SUITE est propre à l'import : rien n'a été
+    écrit, c'est le fichier qui se corrige. Jamais l'identifiant interne du
+    modèle ni le nom de la liste du document dans la phrase.
     """
-    catalogue = document.get('modules')
-    connus = set()
-    if isinstance(catalogue, list):
-        connus = {entree.get('id') for entree in catalogue
-                  if isinstance(entree, dict)
-                  and isinstance(entree.get('id'), str)}
     zones = document.get('zones')
-    if not isinstance(zones, list):
+    if not isinstance(zones, list) or not zones:
         return
+    from apps.ventes.services import pans_du_document
+
+    # ``pans_du_document`` rend UN pan par zone-objet, dans l'ordre du document
+    # (puis les surfaces de pose) : le rang de la zone se garde à côté.
+    pans = iter(pans_du_document(document))
     for rang, zone in enumerate(zones):
         if not isinstance(zone, dict):
             continue
-        geometrie = zone.get('geometry')
-        if not isinstance(geometrie, dict):
+        constat = next(pans, {}).get('module_introuvable')
+        if not constat:
             continue
-        modele = geometrie.get('moduleId')
-        if modele is None or modele in connus:
-            continue
-        chemin = f'zones.{rang}.geometry.moduleId'
-        inventaire = ', '.join(sorted(connus)) or 'aucun'
         raise ImportLayoutRefuse(
-            f'Document refusé au champ « {chemin} » : le module '
-            f'« {modele} » ne figure pas dans « modules » '
-            f'(modèles déclarés : {inventaire}).', champ=chemin)
+            f'{constat} — ce fichier ne le déclare pas dans sa liste de '
+            'modules. Rien n’a été importé : déclarez ce module dans le '
+            'fichier, ou choisissez pour ce pan un module que le fichier '
+            'déclare.', champ=f'zones.{rang}.geometry.moduleId')
 
 
 def _refuser_numero_de_module_double(document):

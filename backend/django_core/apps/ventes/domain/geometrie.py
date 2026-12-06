@@ -544,6 +544,23 @@ _NOM_ECRAN_SURFACE = {
     'facade': ('Façade', ''),
 }
 
+#: Lot 22 (reprise 7ebc45ff7) — la SUITE à donner propre au générateur : le
+#: bouton « Générer le devis » n'existe que sur sa route (pré-vol
+#: :func:`validate_composition_for_layout`, porté par ``pan['refus']``). Les
+#: routes de synchronisation (sync-layout, sync-devis) lisent
+#: :func:`refus_des_pans`, qui rend la phrase SANS cette suite.
+SUITE_GENERER_LE_DEVIS = 'Puis relancez « Générer le devis ».'
+
+
+def constat_module_du_pan_introuvable(libelle):
+    """Lot 22 (reprise 7ebc45ff7) — LA phrase, à une seule source, d'un pan
+    qui désigne un module que le document ne déclare pas : CE QUI ne va pas,
+    pan nommé par son libellé d'écran. Jamais l'identifiant interne du modèle
+    ni le nom de la liste du document. Lue par :func:`pans_du_document`
+    (générateur et synchronisations) et, via ``pan['module_introuvable']``,
+    par la porte d'import ``calepinage/services/io_layout.py``."""
+    return 'Pan « %s » : le module choisi pour ce pan est introuvable' % libelle
+
 
 def _entier_pose(valeur):
     """Un compte POSÉ lisible (entier ≥ 0), ou ``None`` s'il est absent."""
@@ -693,6 +710,10 @@ def pans_du_document(layout, *, toit_plat_corrige=False, face_saisie=None):
             # ACAL573 — modules DÉJÀ en place : gardés ici (production et
             # chaînes du calepinage), jamais vendus (:func:`pans_vendus`).
             pan['existant'] = True
+        if module_id is not None and modele is None:
+            # Lot 22 — le constat, même sur un pan non pavé : la porte
+            # d'import (``io_layout._refuser_module_inconnu``) le lit ici.
+            pan['module_introuvable'] = constat_module_du_pan_introuvable(libelle)
         if modules <= 0:
             pan['kwc'] = None
             pan['avertissement'] = 'pan %s non pavé — non chiffré' % libelle
@@ -700,15 +721,17 @@ def pans_du_document(layout, *, toit_plat_corrige=False, face_saisie=None):
             pan['refus_champ'] = 'zones.%d.geometry.moduleId' % index
             # Reprise ACAL935 (jumeau de ``poseSurfaces.N.moduleWc`` plus bas)
             # — la phrase dit QUOI faire et OÙ, par le libellé de l'écran
-            # (« Module du pan », sélecteur du pan dans l'atelier) : jamais
-            # l'identifiant interne du modèle ni le nom de la liste du
-            # document. ``refus_champ`` reste le contrat du corps de refus.
-            pan['refus'] = (
-                "Pan « %s » : le module choisi pour ce pan est introuvable — "
-                "sans lui, ses %d modules ne peuvent pas être chiffrés. "
-                "Sélectionnez ce pan, choisissez son module dans « Module du "
-                "pan », puis relancez « Générer le devis »."
-                % (libelle, modules))
+            # (« Module du pan », sélecteur du pan dans l'atelier).
+            # ``refus_champ`` reste le contrat du corps de refus. Lot 22 :
+            # ``refus_sans_suite`` (synchronisations) ne nomme aucun bouton ;
+            # ``refus`` (générateur) y ajoute « Générer le devis ».
+            pan['refus_sans_suite'] = (
+                "%s — sans lui, ses %d modules ne peuvent pas être chiffrés. "
+                "Sélectionnez ce pan et choisissez son module dans "
+                "« Module du pan »."
+                % (pan['module_introuvable'], modules))
+            pan['refus'] = '%s %s' % (pan['refus_sans_suite'],
+                                      SUITE_GENERER_LE_DEVIS)
         pans.append(pan)
 
     surfaces = layout.get('poseSurfaces')
@@ -754,11 +777,14 @@ def pans_du_document(layout, *, toit_plat_corrige=False, face_saisie=None):
             # l'écran (le nom interne du champ n'apparaît jamais ; sa clé,
             # ``refus_champ``, reste le contrat du corps de refus).
             nom_surface, onglet = _NOM_ECRAN_SURFACE[kind]
-            pan['refus'] = (
+            # Lot 22 — même partage que le pan de toit : la suite « Générer
+            # le devis » sur la seule route du générateur.
+            pan['refus_sans_suite'] = (
                 "%s « %s » : renseignez « Module — puissance (Wc) »%s — "
-                "sans elle, ses %d modules ne peuvent pas être chiffrés. "
-                "Puis relancez « Générer le devis »."
+                "sans elle, ses %d modules ne peuvent pas être chiffrés."
                 % (nom_surface, libelle, onglet, modules))
+            pan['refus'] = '%s %s' % (pan['refus_sans_suite'],
+                                      SUITE_GENERER_LE_DEVIS)
         pans.append(pan)
     return pans
 
@@ -839,8 +865,14 @@ def modules_affleurants(layout):
 
 def refus_des_pans(pans):
     """ACAL59 — les refus NOMMÉS portés par :func:`pans_du_document` (une
-    surface pavée sans puissance module), dans l'ordre du document."""
-    return [p['refus'] for p in pans or () if p.get('refus')]
+    surface pavée sans puissance module), dans l'ordre du document.
+
+    Lot 22 (reprise 7ebc45ff7) — lu par les routes de SYNCHRONISATION
+    (``resynchronisation._refuser_avant_ecriture`` : sync-layout, sync-devis),
+    où « Générer le devis » n'existe pas : la phrase sans cette suite
+    (``refus_sans_suite``), à défaut ``refus``."""
+    return [p.get('refus_sans_suite') or p['refus']
+            for p in pans or () if p.get('refus')]
 
 
 def lire_layout(layout, *, toiture=None, compte=None, kwc=None,

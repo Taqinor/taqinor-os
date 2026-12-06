@@ -9,7 +9,7 @@ import { PARAM_MODE, useModeExpert } from '../modeExpert'
 import { PARAM_ONGLET, resoudreOnglet } from '../onglets'
 import { cadrerDansZoneLibre } from './cadrageZoneLibre' // T4-X5-017 — sorti tel quel (partagé avec le plein écran)
 import {
-  CADRES, ETAPES, ecranCoque, memoriserEtape, ongletDansLaFeuille, premierOngletEtape, useParcours, vueParcours,
+  CADRES, ETAPES, ecranCoque, etapeDeOnglet, memoriserEtape, ongletDansLaFeuille, premierOngletEtape, useParcours, vueParcours,
 } from '../parcoursGuide'
 import { BandeauAlertes } from './BandeauxCoque'
 import BarreProjet from './BarreProjet'
@@ -272,7 +272,13 @@ export default function CoqueAtelier({
   if (ongletVu !== cleActive) { // ajustement au rendu (React : « state dérivé d'une valeur qui change »), sans effet
     setOngletVu(cleActive)
     const arrivee = ongletVu === null // premier rendu : adresse tapée ou page rechargée, aucun geste
-    if (!arrivee && lieu.state?.etapeChoisie !== true && !presentation && ongletDansLaFeuille(cleActive, expert)) setAvanceOuvert(true)
+    // Lot 22 (reprise 939e200d4) — à l'arrivée, un panneau DEMANDÉ ouvre quand même la feuille : le lien envoyé
+    // `/calepinage/<id>/<clé>` (RedirectionOnglet pose `ongletDemande`), ou un `?onglet=` qui n'est l'adresse d'aucune
+    // étape (`pertes`). L'adresse d'une étape (`?onglet=production`, écrite par le clic sur l'étape, relue au
+    // rechargement) et l'atelier sans onglet restent sur l'étape et son bouton de pied (ACAL1958).
+    const demande = lieu.state?.ongletDemande === true
+      || (cleActive !== null && cleActive !== premierOngletEtape(etapeDeOnglet(cleActive), expert))
+    if ((!arrivee || demande) && lieu.state?.etapeChoisie !== true && !presentation && ongletDansLaFeuille(cleActive, expert)) setAvanceOuvert(true)
     // ACAL1815 — téléphone + Expert : un lien vers un onglet ouvre le tiroir (réduit, son panneau mesurait 0 px).
     if (lieu.state?.etapeChoisie !== true && !presentation && tiroir && expert && cleActive) setDeplie(true)
   }

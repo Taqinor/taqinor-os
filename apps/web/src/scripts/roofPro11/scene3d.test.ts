@@ -553,6 +553,26 @@ describe('R3 — la clé de module de la scène est celle du serveur (`panels[].
     expect(new Set(ids.slice(0, 16)).size).toBe(16);
   });
 
+  // Lot 22 (reprise 1aecb0790, critique R60 question 4) — le pas RENDU (1,1 m) n'est plus le pas STOCKÉ (1,2 m) : stockés
+  // 0 / 1,2 / 2,4, rendus −0,55 / 0,55 / 1,65 / 2,75. Le panneau stocké à 0 a DEUX modules rendus à moins d'un demi-pas
+  // (−0,55 et 0,55) : qui est qui ne se sait pas. Avant : −0,55 prenait la clé de S0, 1,65 celle de S1, 2,75 celle de S2 —
+  // la chaîne d'un panneau peinte sur son voisin. Attendu : aucun module apparié au plus proche, les quatre restent GRIS.
+  it('pas rendu ≠ pas stocké : aucun module ne prend la clé d’un voisin, tous restent GRIS (aucune couleur au hasard)', () => {
+    registreAtelier.absorberDocument(stockeMelange('pas-change', [[0, 0], [1.2, 0], [2.4, 0]], [1, 2, 3]));
+    const rendus = [-0.55, 0.55, 1.65, 2.75].map((cx) => ({ cx, cy: 0 }));
+    const ids = identifiantsModulesParCellule([0, 1, 2, 3], 'pas-change', rendus);
+    expect(ids).toEqual([undefined, undefined, undefined, undefined]);
+    const lignes = [1, 2, 3].map((n) => ({ module: `pas-change#${n}`, chaine: n, mppt: 1, couleur_chaine: COULEURS[n - 1] }));
+    const fn = affectationColorFn(buildAffectationColoring(lignes, 'chaine'), ids)!;
+    expect([0, 1, 2, 3].map(fn)).toEqual([0, 1, 2, 3].map(() => AFFECTATION_UNASSIGNED));
+  });
+
+  it('même pas, pose simplement décalée de quelques centimètres et un module en plus : les trois stockés gardent LEUR clé', () => {
+    registreAtelier.absorberDocument(stockeMelange('decale', [[0, 0], [1.2, 0], [2.4, 0]], [4, 5, 6]));
+    const rendus = [0.04, 1.24, 2.44, 3.64].map((cx) => ({ cx, cy: 0 }));
+    expect(identifiantsModulesParCellule([0, 1, 2, 3], 'decale', rendus)).toEqual(['decale#4', 'decale#5', 'decale#6', undefined]);
+  });
+
   it('document ancien sans n : la clé est le rang AU DOCUMENT du panneau au même endroit (règle serveur)', () => {
     registreAtelier.absorberDocument(stockeMelange('ancien', [[2.4, 0], [0, 0], [1.2, 0]], [undefined, 7, undefined]));
     const ids = identifiantsModulesParCellule([0, 1, 2], 'ancien', [{ cx: 0, cy: 0 }, { cx: 1.2, cy: 0 }, { cx: 2.4, cy: 0 }]);

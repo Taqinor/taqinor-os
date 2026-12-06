@@ -95,6 +95,21 @@ describe('ACAL258 — la suggestion s’enregistre dans le document, pas dans la
     await waitFor(() => expect(b.appliquerSection).toHaveBeenCalledWith('alleeTechnique', { largeurM: 0.9, source: 'saisie' }))
   })
 
+  // Lot 22 (reprise 74ec38028) — un champ `type="number"` laisse le NAVIGATEUR lire la frappe : un Chrome en anglais
+  // avale la virgule (« 0,9 » perdu). La largeur tapée à la française part en 0,9 m, telle qu'affichée.
+  it('« 0,9 » tapé à la française part en 0,9 m (la virgule n’est jamais avalée)', async () => {
+    const b = builder()
+    enregistrerSection.mockResolvedValue({ data: {} })
+    await suggerer({ builderApi: b, documentVivant: { empreinte: 'E' } })
+
+    const champ = document.getElementById('cal-allees-largeur-calepinage')
+    fireEvent.change(champ, { target: { value: '0,9' } })
+    expect(champ).toHaveValue('0,9')
+    fireEvent.click(screen.getByTestId('cal-allees-enregistrer-calepinage'))
+
+    await waitFor(() => expect(b.appliquerSection).toHaveBeenCalledWith('alleeTechnique', { largeurM: 0.9, source: 'saisie' }))
+  })
+
   it('un refus 409 du serveur s’affiche, mot pour mot', async () => {
     const b = builder()
     enregistrerSection.mockRejectedValue({ response: { status: 409, data: { roof_layout: ['Le devis lié est accepté.'] } } })

@@ -94,6 +94,22 @@ describe('CIQ138 — source obligatoire et identité à la ré-enregistrement', 
     expect(corps.contraintes_site.source.document).toBe('Règle APSAD R81')
   })
 
+  // Lot 22 (reprise 74ec38028) — « 0,375 » tapé à la française : un `type="number"` avalait la virgule.
+  it('« 0,375 » tapé à la française part en 0,375 m ; un texte illisible est dit sous le champ', async () => {
+    updateCalepinage.mockResolvedValue({ data: { contraintes_site: {} } })
+    rendre(VIDE)
+    fireEvent.change(document.getElementById('ciq138-assureur'), { target: { value: 'apsad' } })
+    fireEvent.change(document.getElementById('ciq138-deg-lanterneau'), { target: { value: 'deux' } })
+    expect(screen.getByRole('alert')).toHaveTextContent('« deux » n’est pas un nombre lisible')
+    fireEvent.change(document.getElementById('ciq138-deg-lanterneau'), { target: { value: '' } })
+    fireEvent.change(document.getElementById('ciq138-deg-rive'), { target: { value: '0,375' } })
+    expect(val('ciq138-deg-rive')).toBe('0,375')
+    fireEvent.change(document.getElementById('ciq138-source-document'), { target: { value: 'Règle APSAD R81' } })
+    fireEvent.click(screen.getByTestId('ciq138-enregistrer'))
+    await waitFor(() => expect(updateCalepinage).toHaveBeenCalled())
+    expect(updateCalepinage.mock.calls[0][1].contraintes_site.degagements_m).toEqual({ rive: 0.375 })
+  })
+
   it('enregistrer sans rien toucher = objet serveur identique (FM, puis vide)', async () => {
     updateCalepinage.mockImplementation((_id, c) => Promise.resolve({ data: c }))
     for (const serveur of [FM, VIDE]) {

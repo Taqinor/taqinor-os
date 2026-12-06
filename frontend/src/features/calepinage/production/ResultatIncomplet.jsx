@@ -69,16 +69,16 @@ function Valeur({ etiquette, valeur, ton = null, aRenseigner = false }) {
 /* « Ce qui est déjà sûr » — 2 × 2 tuiles. Une tuile dont la donnée n'est pas servie dit « à renseigner » (ACAL1833,
    « Ombres proches ») ; « Raccordement » n'existe que si l'étape électrique est faite (jamais « Conforme » supposé).
    `avecNote` : la phrase sous les tuiles (état « pas encore simulé », qui n'a pas les deux blocs absents). */
-/* Les panneaux POSÉS qui ne sont dans AUCUNE chaîne : `posés − raccordés`, deux faits servis (`pose.total_modules` et les
-   lignes de `electrique.affectation` qui portent une chaîne). Rien sans table d'affectation servie (l'étape électrique pas
-   faite ne veut pas dire « tout est hors chaîne ») ; rien quand tous les panneaux sont raccordés. */
+/* Les panneaux POSÉS qui ne sont dans AUCUNE chaîne : les lignes de la table servie `electrique.affectation` (UNE ligne
+   par panneau posé) dont la chaîne est nulle. MÊME calcul et MÊME garde que son jumeau serveur
+   `apps/calepinage/services/chaines.py::bloc_electrique` (ACAL1912, `if 0 < non_raccordes < len(table)`) : rien sans
+   table servie (l'étape électrique pas faite ne veut pas dire « tout est hors chaîne ») ; rien quand tout est raccordé ;
+   rien quand AUCUN panneau n'est dans une chaîne (micro-onduleurs seuls : il n'y a pas de chaîne à raccorder). */
 function panneauxHorsChaine(data) {
-  const poses = data?.pose?.total_modules
   const lignes = data?.electrique?.affectation
-  if (typeof poses !== 'number' || !Array.isArray(lignes) || lignes.length === 0) return null
-  const raccordes = lignes.filter((l) => l && l.chaine != null).length
-  const hors = poses - raccordes
-  return hors > 0 ? hors : null
+  if (!Array.isArray(lignes) || lignes.length === 0) return null
+  const hors = lignes.filter((l) => l && l.chaine == null).length
+  return hors > 0 && hors < lignes.length ? hors : null
 }
 
 export function CeQuiEstSur({ data, parcours, avecNote = true, calepinageId = null }) {

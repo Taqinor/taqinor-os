@@ -16,7 +16,7 @@
    5. « Créer une version depuis les écarts » appelle la porte et affiche la
       version gelée ; un refus `creer_version` s'affiche sous le bouton. */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, cleanup, fireEvent, within } from '@testing-library/react'
+import { render, screen, cleanup, fireEvent, within, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { exempleContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
 
@@ -59,7 +59,7 @@ describe('PoseReelle (CALX367) — la grille des pans', () => {
     expect(lignes).toHaveLength(exemple.lignes.length)
     const panB = within(grille).getByTestId('cal-pose-ligne-z2')
     expect(within(panB).getByTestId('cal-pose-prevu-z2')).toHaveTextContent('4')
-    expect(within(panB).getByTestId('cal-pose-modules-z2')).toHaveValue(3)
+    expect(within(panB).getByTestId('cal-pose-modules-z2')).toHaveValue('3')
     expect(within(panB).getByTestId('cal-pose-ecart-z2')).toHaveTextContent('-1')
     expect(within(panB).getByTestId('cal-pose-position-z2'))
       .toHaveValue(exemple.lignes[1].ecarts_position)
@@ -72,7 +72,7 @@ describe('PoseReelle (CALX367) — la grille des pans', () => {
     const grille = await screen.findByTestId('cal-pose-grille')
     const panC = within(grille).getByTestId('cal-pose-ligne-z3')
     expect(within(panC).getByTestId('cal-pose-ecart-z3').textContent).toBe('')
-    expect(within(panC).getByTestId('cal-pose-modules-z3')).toHaveValue(null)
+    expect(within(panC).getByTestId('cal-pose-modules-z3')).toHaveValue('')
     expect(within(panC).getByTestId('cal-pose-mention-z3'))
       .toHaveTextContent(echantillon('exemple').lignes[2].mention)
   })
@@ -118,6 +118,21 @@ describe('PoseReelle (CALX367) — saisir un pan', () => {
       releve_le: corps.releve_le,
     })
     expect(screen.getByTestId('cal-pose-ecart-z2')).toHaveTextContent('-1')
+  })
+
+  // Lot 22 (reprise 74ec38028) — un `type="number"` laissait un Chrome en anglais avaler la virgule : « 1,5 » partait
+  // en 15 modules, sans un mot. La saisie reste affichée telle quelle et part en 1.5 — jamais 15 ; le serveur la juge.
+  it('« 1,5 » tapé n’est jamais lu 15 : affiché tel quel, envoyé en 1.5', async () => {
+    servir('exemple_vide')
+    calepinageApi.calepinages.enregistrerPoseReelle
+      .mockResolvedValue(reponseContrat('calepinage', NOM, 'exemple'))
+    rendre()
+    const grille = await screen.findByTestId('cal-pose-grille')
+    fireEvent.change(within(grille).getByTestId('cal-pose-modules-z2'), { target: { value: '1,5' } })
+    expect(within(grille).getByTestId('cal-pose-modules-z2')).toHaveValue('1,5')
+    fireEvent.click(within(grille).getByTestId('cal-pose-enregistrer-z2'))
+    await waitFor(() => expect(calepinageApi.calepinages.enregistrerPoseReelle).toHaveBeenCalled())
+    expect(calepinageApi.calepinages.enregistrerPoseReelle.mock.calls[0][1].modules_poses).toBe('1.5')
   })
 
   it('refus `modules_poses` : SOUS le champ du pan fautif, le bandeau nomme pan et champ', async () => {
@@ -167,7 +182,7 @@ describe('PoseReelle (ACAL246) — brouillons, date par ligne, message de versio
     expect(screen.getByTestId('cal-pose-brouillon-z2')).toBeInTheDocument()
     fireEvent.click(within(grille).getByTestId('cal-pose-enregistrer-z1'))
     await screen.findByTestId('cal-pose-message')
-    expect(screen.getByTestId('cal-pose-modules-z2')).toHaveValue(6)
+    expect(screen.getByTestId('cal-pose-modules-z2')).toHaveValue('6')
   })
 
   it('préremplit la date par ligne et ne l’envoie pas si inchangée', async () => {
