@@ -1758,6 +1758,41 @@ class SimulationParLeMoteurTest(TestCase):
                 self.calepinage.refresh_from_db()
                 self.assertNotIn(CLE_SIMULATION, self.calepinage.resultat or {})
 
+    def test_niveau_15_un_refus_suivi_d_une_simulation_reussie_finit_termine(self):
+        """La pose lue DEUX fois dans la même relance (repli d'une désignation, autre option) :
+        le premier essai est refusé, le second simule et range. Le refus d'avant ne survit pas."""
+        from types import SimpleNamespace
+
+        from apps.calepinage.services.simulation import CLE_SIMULATION
+        from apps.ventes.conception import moteur, porte_calepinage
+        from apps.ventes.domain.taille import AutoDevisError
+
+        avant = self._pose_simulee_puis_perimee({'batterie': {'strategie': 'autoconso', 'packs': 2, 'couplage': 'ac'}})
+        vraie_simulation, base_de_la_pose, essais = porte_calepinage.simuler_la_pose, moteur._base_de_la_pose, []
+
+        def simuler_la_pose(*args):
+            essais.append(args)
+            if len(essais) == 1:
+                raise SimulationRefusee('Le service météo ne répond pas pour ce site : réessayez plus tard.',
+                                        champ='meteo')
+            return vraie_simulation(*args)
+
+        def deux_lectures(resultat, lead, company, entrees, **_options):
+            base_de_la_pose(resultat, SimpleNamespace(), company)
+            base_de_la_pose(resultat, SimpleNamespace(), company)
+            raise AutoDevisError('Calcul du marché hors de cet essai.')
+
+        job, charge = self._cliquer_simuler(mock.patch.object(porte_calepinage, 'simuler_la_pose', simuler_la_pose),
+                                            mock.patch.object(moteur, '_residentiel', deux_lectures))
+        self.assertEqual(len(essais), 2)
+        # Rouge avant le correctif : le refus « meteo » du premier essai restait rangé, job failed.
+        self.assertEqual(job.statut, job.STATUT_DONE, job.message_erreur)
+        hash_servi = self._hash_servi()  # relit le calepinage
+        rangee = self.calepinage.resultat[CLE_SIMULATION]
+        self.assertEqual(rangee['hash_entree'], hash_servi)
+        self.assertNotEqual(rangee['hash_entree'], avant['hash_entree'])
+        self.assertFalse(charge['resultat']['deja_calcule'])
+
     def test_niveau_15_simulation_en_cours_dit_sa_phrase_sans_cle_de_champ(self):
         from apps.calepinage import tasks
         from apps.ventes.services import MESSAGE_SIMULATION_EN_COURS, SimulationEnCours

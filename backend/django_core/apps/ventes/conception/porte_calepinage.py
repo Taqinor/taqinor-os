@@ -183,6 +183,11 @@ def productible_de_la_pose(company, calepinage_id, materiel):
         return servi
     contexte = _CONTEXTE_POSE.get() or {}
     if contexte.get('simuler'):
+        # Lot 22 (simulation 534) — l'issue dite est celle de la DERNIÈRE simulation de la
+        # relance : un refus d'un premier appel (repli d'une désignation, autre option) ne
+        # survit pas à une simulation qui réussit ensuite.
+        contexte.pop('refus_pose', None)
+        contexte.pop('manquants_pose', None)
         try:
             rendu = simuler_la_pose(company, calepinage_id, materiel)
         except Exception as exc:
