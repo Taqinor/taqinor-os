@@ -365,7 +365,13 @@ describe('SchemaUnifilairePanel — édition des libellés et repères (ACAL161)
     })
 
     rendre()
-    const champLibelle = await screen.findByLabelText(/Libellé — compteur_production/)
+    // R64 D4 — chaque bloc est nommé par son libellé de la planche, jamais par sa clef technique.
+    const champLibelle = await screen.findByLabelText('Libellé — Comptage de production')
+    expect(screen.getByLabelText('Repère — Comptage de production')).toBeInTheDocument()
+    const edition = screen.getByTestId('acal161-edition')
+    for (const bloc of AVANT.blocs) {
+      expect(within(edition).queryByText(new RegExp(`— ${bloc.clef}$`))).toBeNull()
+    }
     await userEvent.clear(champLibelle)
     await userEvent.type(champLibelle, 'Comptage renommé')
     await userEvent.click(screen.getByTestId('acal161-enregistrer'))

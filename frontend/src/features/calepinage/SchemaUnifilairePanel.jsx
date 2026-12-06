@@ -453,7 +453,8 @@ function EditionSchema({ id, donnees, onPoste, lectureSeule = false }) {
           <li key={bloc.clef} className="grid gap-2 sm:grid-cols-2" data-testid={`acal161-bloc-${bloc.clef}`}>
             {[['libelles', 'titre', 'Libellé'], ['reperes', 'repere', 'Repère']].map(([rubrique, cle, libelle]) => (
               <div key={rubrique} className="flex flex-col gap-1">
-                <Label htmlFor={`acal161-${rubrique}-${bloc.clef}`}>{`${libelle} — ${bloc.clef}`}</Label>
+                {/* R64 D4 — le bloc est nommé comme sur la planche (titre servi), jamais par sa clef. */}
+                <Label htmlFor={`acal161-${rubrique}-${bloc.clef}`}>{`${libelle} — ${bloc.titre || bloc.repere || 'bloc sans libellé'}`}</Label>
                 <Input
                   id={`acal161-${rubrique}-${bloc.clef}`}
                   value={saisie[rubrique][bloc.clef] ?? (bloc[cle] ?? '')}
