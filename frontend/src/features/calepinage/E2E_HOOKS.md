@@ -355,6 +355,7 @@ retiré plus un hook ajouté.
 | `cal-calage-analyser` | calage analyser. |
 | `cal-calage-bandeau-import` | calage bandeau import. |
 | `cal-calage-calque` | calage calque. |
+| `cal-calage-calque-manquant` | calage : message sous le champ du calque quand « Proposer ce contour » est cliqué sans calque choisi (« Choisissez d’abord le calque du plan qui porte le contour »). |
 | `cal-calage-champ` | calage champ. |
 | `cal-calage-champ-calque` | calage champ calque. |
 | `cal-calage-controle` | calage : contrôle d'échelle selon l'unité du fichier (ACAL513). |
