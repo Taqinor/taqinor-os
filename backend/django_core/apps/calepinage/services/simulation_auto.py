@@ -14,7 +14,8 @@ TROIS GARDES, UN SEUL JOB
   (``layout.enregistrer_layout``) ne vient ici que si l'empreinte « document »
   a changé ; ici, l'empreinte d'ENTRÉE de la simulation (``hash_entree``,
   réglages et matériel compris) est comparée à celle du résultat déjà
-  enregistré : égale ⇒ ``a_jour``, rien n'est lancé.
+  enregistré, par LA garde du bouton (``simulation.empreinte_deja_calculee``) :
+  égale et résultat servable ⇒ ``a_jour``, rien n'est lancé.
 * **Pas de double** : un job déjà en file ou en cours pour la même empreinte
   (marqueur de cache posé au lancement) ⇒ ``deja_en_file`` ; un job encore EN
   ATTENTE d'une AUTRE empreinte aussi (ACAL2033 : il relit le document à son
@@ -161,7 +162,7 @@ def _lancer(calepinage, user, rendu):
     from ..tasks import simuler_calepinage as tache_de_simulation
     from .manquants_simulation import manquants_de_simulation
     from .simulation import (
-        CLE_SIMULATION, SimulationRefusee, construire_contexte,
+        SimulationRefusee, construire_contexte, empreinte_deja_calculee,
         fichier_meteo_depose)
     from .verrou import est_verrouille
 
@@ -187,10 +188,13 @@ def _lancer(calepinage, user, rendu):
                          timeout=DUREE_MARQUEUR_S)
         return dict(rendu, etat=ETAT_INCOMPLETE, manquants=manquants)
 
-    entete = ((calepinage.resultat or {}).get(CLE_SIMULATION)
-              if isinstance(calepinage.resultat, dict) else None)
-    if (empreinte and isinstance(entete, dict)
-            and entete.get('hash_entree') == empreinte):
+    # Lot 22 (reprise A-2) — « à jour » est LA décision du bouton
+    # (``empreinte_deja_calculee``, lue aussi par ``simuler_calepinage`` et la
+    # vue ``POST simuler/``), jamais la seule empreinte : un résultat rangé
+    # comme une année sur un fichier météo court garde son empreinte mais est
+    # servi périmé ; répondre « à jour » laissait le devis attendre
+    # (``SimulationEnCours``) une simulation que rien ne lançait.
+    if empreinte_deja_calculee(calepinage, empreinte):
         return dict(rendu, etat=ETAT_A_JOUR)
     if par_le_moteur(calepinage):
         # ACAL2019 — niveau 15 : la pose enregistrée part par la FILE DU MOTEUR

@@ -1392,6 +1392,55 @@ class SimulationAutomatiqueTest(TestCase):
         self.assertEqual(rendu['etat'], ETAT_A_JOUR)
         depart.assert_not_called()
 
+    def test_un_resultat_range_comme_une_annee_sur_fichier_court_est_relance(
+            self):
+        """Lot 22 (reprise A-2) — même empreinte, mais un résultat RANGÉ
+        comme une année sur un fichier météo de 7 mois est servi périmé : la
+        simulation automatique ne répond pas « à jour » (le devis attendrait
+        sans fin, ``SimulationEnCours``) ; elle lit LA garde du bouton,
+        ``empreinte_deja_calculee``, et lance le recalcul."""
+        from unittest import mock
+
+        from apps.calepinage import tasks
+        from apps.calepinage.services.periode_meteo import (
+            motif_range_comme_annuel)
+        from apps.calepinage.services.simulation import (
+            construire_contexte, simuler_calepinage)
+        from apps.calepinage.services.simulation_auto import (
+            ETAT_LANCEE, lancer_simulation_automatique)
+
+        from .acal_livrables_helpers import patch_materiel
+
+        self.calepinage.roof_layout = LAYOUT
+        self.calepinage.save()
+        with patch_materiel(), mock.patch.object(
+                tasks.simuler_calepinage, 'delay') as depart:
+            simuler_calepinage(self.calepinage, client=_ClientRejoue(),
+                               materiel=MATERIEL, enregistrer=True)
+            self.calepinage.refresh_from_db()
+            # L'ancien rangement : sept mois d'un fichier DÉPOSÉ publiés sous
+            # la portée annuelle (empreinte d'entrée inchangée).
+            resultat = self.calepinage.resultat
+            resultat['meteo']['service'] = 'fichier'
+            for ligne in resultat['production']['mensuel']:
+                if ligne['mois'] > 7:
+                    ligne['p50_kwh'] = None
+            resultat['production']['total']['portee'] = 'annee_moyenne'
+            self.calepinage.save(update_fields=['resultat'])
+            self.calepinage.refresh_from_db()
+            _contexte, meta = construire_contexte(self.calepinage)
+            self.assertEqual(
+                self.calepinage.resultat['simulation']['hash_entree'],
+                meta['hash_entree'])
+            self.assertIn('7 mois',
+                          motif_range_comme_annuel(self.calepinage.resultat))
+            with self.captureOnCommitCallbacks(execute=True):
+                rendu = lancer_simulation_automatique(self.calepinage,
+                                                      user=self.user)
+        self.assertEqual(rendu['etat'], ETAT_LANCEE)
+        self.assertEqual(self._jobs().count(), 1)
+        depart.assert_called_once()
+
     def test_ecrire_le_resultat_ne_relance_jamais_de_simulation(self):
         """Pas de boucle : la simulation écrit ``resultat`` sans repasser par
         ``enregistrer_layout`` ni par la mise en file."""
