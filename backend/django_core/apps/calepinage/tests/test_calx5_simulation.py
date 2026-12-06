@@ -1793,6 +1793,61 @@ class SimulationParLeMoteurTest(TestCase):
         self.assertNotEqual(rangee['hash_entree'], avant['hash_entree'])
         self.assertFalse(charge['resultat']['deja_calcule'])
 
+    def test_niveau_15_le_materiel_du_moteur_est_celui_de_la_simulation_rangee(self):
+        """R3 — le chemin nominal : le moteur a composé ses lignes (un panneau, un onduleur), il
+        IMPOSE ce matériel à la pose (``_materiel_des_lignes`` → ``simuler_pose`` →
+        ``resoudre_materiel``), la simulation est faite à neuf et rangée, et la tâche finit
+        « terminée » avec l'heure et la durée de CETTE simulation. Le calcul du marché reste
+        remplacé (lignes posées à la main, refus après la lecture de la pose) : la conception
+        acceptée de bout en bout par le vrai moteur n'est pas couverte ici."""
+        from types import SimpleNamespace
+
+        from django.utils import timezone
+        from django.utils.dateparse import parse_datetime
+
+        from apps.calepinage.services.simulation import CLE_SIMULATION
+        from apps.ventes.conception import moteur
+        from apps.ventes.domain.taille import AutoDevisError
+
+        base_de_la_pose, imposes_lus = moteur._base_de_la_pose, []
+        module_id, onduleur_id = 987001, 987002
+
+        def ligne(produit_id, nom, variante=''):
+            return SimpleNamespace(type_ligne='produit', optionnelle=False, produit_id=produit_id,
+                                   produit=SimpleNamespace(nom=nom), designation=nom, variante=variante)
+
+        def marche_compose(resultat, lead, company, entrees, **_options):
+            resultat.lignes = [ligne(module_id, 'Panneau monocristallin 550 Wc'),
+                               ligne(onduleur_id, 'Onduleur réseau 5 kW', 'avec')]
+            base_de_la_pose(resultat, SimpleNamespace(), company)
+            raise AutoDevisError('Calcul du marché hors de cet essai.')
+
+        def resoudre_materiel(company, entree, **_kw):
+            imposes_lus.append({cle: entree.get(cle) for cle in ('module_produit', 'onduleur_produit')})
+            return MATERIEL  # les fiches du cas (le stock n'a pas de base ici), comme ``patch_materiel``
+
+        avant = self._pose_simulee_puis_perimee({'batterie': {'strategie': 'autoconso', 'packs': 2, 'couplage': 'ac'}})
+        clic = timezone.now().replace(microsecond=0)  # l'horodatage rangé est à la seconde
+        job, charge = self._cliquer_simuler(
+            mock.patch.object(moteur, '_residentiel', marche_compose),
+            # Le rôle RANGÉ d'une ligne hors de cet essai : le classifieur des noms décide.
+            mock.patch('apps.ventes.domain.classe_ligne.role_stocke', return_value=None),
+            mock.patch('apps.calepinage.services.electrique.resoudre_materiel', side_effect=resoudre_materiel))
+        self.assertEqual(job.statut, job.STATUT_DONE, job.message_erreur)
+        # Le matériel des lignes du moteur est arrivé jusqu'à la résolution de la simulation.
+        self.assertIn({'module_produit': module_id, 'onduleur_produit': onduleur_id}, imposes_lus)
+        hash_servi = self._hash_servi()  # relit le calepinage
+        rangee = dict(self.calepinage.resultat[CLE_SIMULATION])
+        self.assertEqual(rangee['hash_entree'], hash_servi)
+        self.assertNotEqual(rangee['hash_entree'], avant['hash_entree'])
+        self.assertGreaterEqual(parse_datetime(rangee['calcule_le']), clic)
+        # La tâche dit CETTE simulation : son heure, sa durée, pas « déjà calculé ».
+        self.assertFalse(charge['resultat']['deja_calcule'])
+        self.assertEqual(charge['resultat']['hash_entree'], rangee['hash_entree'])
+        self.assertEqual(charge['resultat']['calcule_le'], rangee['calcule_le'])
+        self.assertIsNotNone(rangee.get('duree_s'))
+        self.assertEqual(charge['resultat']['duree_s'], rangee['duree_s'])
+
     def test_niveau_15_un_devis_de_pompage_dit_que_la_pose_n_est_pas_simulee(self):
         """R2 — le moteur agricole ne lit pas la pose (``pose_reelle`` rend ``None``) : relancer
         ne la simulera jamais. Le job le dit en clair, champ ``marche`` (hors des champs que
