@@ -82,6 +82,13 @@ export default function MessageVisiteDialog({
           const m = (r.data?.messages || []).find((x) => x.type === type)
           if (!m) return viaLead()
           if (!active) return undefined
+          // Finale L5 (D1) — date de la visite passée : un message qui annonce une
+          // visite à venir n'est plus proposé (jamais un « demain » faux au client).
+          if (m.perime) {
+            setRendu(null)
+            setErreur('La date de cette visite est passée : replanifiez-la avant d’écrire au client.')
+            return undefined
+          }
           setSource('serveur')
           setRendu({
             corps_fr: m.corps_fr,

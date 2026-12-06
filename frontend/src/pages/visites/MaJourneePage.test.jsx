@@ -138,6 +138,7 @@ describe('MaJourneePage — VTA9/VTA12', () => {
   })
 
   it('erreur de chargement : message explicite, jamais une journée vide silencieuse', async () => {
+    localStorage.clear()
     getMaJournee.mockRejectedValue(new Error('boom'))
     rendre()
     expect(await screen.findByRole('alert')).toHaveTextContent(/journée impossible/i)
@@ -421,6 +422,28 @@ describe('MaJourneePage — AVIS50 (épinglée, un toucher, statut lisible)', ()
     expect(appeler.className).toContain('min-h-12')
     expect(screen.getByRole('link', { name: /WhatsApp/ }))
       .toHaveAttribute('href', expect.stringContaining('https://wa.me/'))
+  })
+
+  it('finale L5 (D2) — une visite en retard n’est pas la « Prochaine visite » : son retard et sa date sont dits', async () => {
+    getMaJournee.mockResolvedValue({ data: {
+      ...JOURNEE, date: '2026-12-05', en_retard_count: 1,
+      visites: [{ ...V, statut: 'brouillon', date_prevue: '2026-11-29', arrivee_le: null, en_route_le: null }],
+    } })
+    rendre()
+    expect(await screen.findByRole('heading', { name: 'Visite en retard' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Prochaine visite' })).not.toBeInTheDocument()
+    expect(screen.getByText(/En retard de 6 jours \(29\/11\)/)).toBeInTheDocument()
+  })
+
+  it('finale L5 (C2) — sans réseau, la journée gardée sur l’appareil s’ouvre et le dit', async () => {
+    localStorage.clear()
+    const { unmount } = rendre()
+    await screen.findByRole('heading', { name: 'Prochaine visite' })
+    unmount()
+    getMaJournee.mockRejectedValue(new Error('Network Error'))
+    rendre()
+    expect(await screen.findByText(/Sans réseau : journée affichée telle que gardée/)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Prochaine visite' })).toBeInTheDocument()
   })
 
   it('sans numéro servi : aucun lien d’appel inventé', async () => {

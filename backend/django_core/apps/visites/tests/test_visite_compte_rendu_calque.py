@@ -238,3 +238,38 @@ class NumeroWhatsappMessagesTests(VisiteTerrainBase):
             with self.subTest(brut=brut):
                 self.assertTrue(self._lien(brut).startswith(
                     f'https://wa.me/{attendu}?text='))
+
+    def test_rappel_demain_la_veille_seulement_perime_apres_la_date(self):
+        """Finale L5 (D1) — « demain » la veille, « aujourd'hui » le jour même,
+        ni l'un ni l'autre avant ; date passée : confirmation et rappel
+        périmés, « en route » et compte rendu jamais."""
+        from django.utils import timezone
+
+        from apps.visites import services
+        visite = VisiteTerrain.objects.create(
+            company=self.company, lead=self.lead,
+            heure_debut=datetime.time(9, 30))
+
+        def servis(ecart):
+            visite.date_prevue = (timezone.localdate()
+                                  + datetime.timedelta(days=ecart))
+            return {m['type']: m
+                    for m in services.messages_client(visite, self.commercial)}
+
+        veille = servis(1)['rappel_veille']
+        self.assertIn('prévue demain, ', veille['corps_fr'])
+        self.assertIn('غدا', veille['corps_darija'])
+        self.assertFalse(veille['perime'])
+        jour_meme = servis(0)['rappel_veille']
+        self.assertIn("prévue aujourd'hui, ", jour_meme['corps_fr'])
+        self.assertNotIn('demain', jour_meme['corps_fr'])
+        avant = servis(5)['rappel_veille']
+        self.assertNotIn('demain', avant['corps_fr'])
+        self.assertNotIn('[[quand]]', avant['corps_fr'])
+        self.assertNotIn('غدا', avant['corps_darija'])
+        passee = servis(-6)
+        self.assertNotIn('demain', passee['rappel_veille']['corps_fr'])
+        self.assertTrue(passee['rappel_veille']['perime'])
+        self.assertTrue(passee['confirmation']['perime'])
+        self.assertFalse(passee['en_route']['perime'])
+        self.assertFalse(passee['compte_rendu']['perime'])

@@ -27,7 +27,7 @@ import visitesApi from '../../api/visitesApi'
 import {
   envoyerPhotoVisite, enregistrerRetourTerrain, installerVidageAuPremierPlan,
   terminerVisite as terminerVisiteFile, EtatSynchro, pointerJalon, positionAppareil,
-  lireBrouillon, ecrireBrouillon, effacerBrouillon,
+  lireBrouillon, ecrireBrouillon, effacerBrouillon, lireVisiteAvecCopie,
 } from '../../features/visites/visitesOffline'
 import PageHeader from '../../components/layout/PageHeader'
 import EtatFileVisites from '../../features/visites/EtatFileVisites'
@@ -41,7 +41,7 @@ import { toast, useConfirmDialog } from '../../ui/confirm'
 import {
   trierCategories, progressionPhotos, titreVisite, estVisitePointEau, estVisiteCi,
   ETAT_SLOT_LABEL, ETAT_SLOT_TONE, STATUT_VISITE_LABEL,
-  libelleCreneau, etapeTerrain, ligneQualification, geoUrl, mapsUrl,
+  libelleCreneau, libelleRetard, etapeTerrain, ligneQualification, geoUrl, mapsUrl,
   finCreneau, heureServeur, schemaMesures, valeurReleve, trierParHeure,
   libellesServis, estMasque, formDepuisValeurs,
 } from './visiteHelpers'
@@ -273,6 +273,7 @@ function SlotTile({
               cadrage={cadragePourEmplacement(slot.code)}
               suivant={suivant}
               onSuivante={onSuivante}
+              gardeDirecte
             />
             {calque && calqueVisible && (
               <img
@@ -427,10 +428,11 @@ function VisiteWizard() {
   const [fin, setFin] = useState(null)
 
   const recharger = useCallback(() => {
-    visitesApi.getVisite(id)
+    lireVisiteAvecCopie(id)
       .then((res) => {
         visiteRef.current = res.data
-        setPasAJour(false)
+        // Finale L5 (C2) — sans réseau, la copie gardée sur l'appareil s'ouvre et le dit.
+        setPasAJour(res.depuisCopie === true)
         setErreur(null)
         setVisite(res.data)
         // AVIS71 — un texte tapé puis l'appli fermée avant l'envoi revient.
@@ -629,6 +631,11 @@ function VisiteWizard() {
   const itineraire = geoUrl(cp.gps_lat, cp.gps_lng, nomClient) || mapsUrl(cp.gps_lat, cp.gps_lng)
   // AVIS324 — où j'en suis : « Prévue · 09:00–10:00 », « En route depuis 13:26 »
   // (heure SERVEUR), jamais « Brouillon » ; les autres statuts : libellé commun.
+  // Finale L5 (D3) — une visite prévue dont la date est passée le DIT, avec son nombre de jours.
+  const maintenant = new Date()
+  const aujourdhuiLocal = `${maintenant.getFullYear()}-${String(maintenant.getMonth() + 1).padStart(2, '0')}-${String(maintenant.getDate()).padStart(2, '0')}`
+  const enRetardVisite = visite.statut === 'brouillon' && !visite.arrivee_le
+    && Boolean(visite.date_prevue) && visite.date_prevue < aujourdhuiLocal
   let libelleStatut = STATUT_VISITE_LABEL[visite.statut] ?? visite.statut
   if (visite.statut === 'brouillon') {
     const heureRoute = heureServeur(visite.en_route_le)
@@ -642,7 +649,7 @@ function VisiteWizard() {
   const lienRapide = 'inline-flex min-h-12 flex-1 items-center justify-center gap-1.5 rounded-md border border-border px-3 text-sm font-medium text-foreground'
 
   return (
-    <div className="page max-w-[820px] pb-28 max-[768px]:pb-[calc(var(--tabbar-h,53px)+8rem)]">
+    <div className="page visite-terrain max-w-[820px] pb-28 max-[768px]:pb-[calc(var(--tabbar-h,53px)+8rem)]">
       <PageHeader
         title={nomClient || titre}
         subtitle={sousTitre}
@@ -660,6 +667,11 @@ function VisiteWizard() {
               <span>
                 {libelleCreneau(visite)}
                 {visite.heure_debut && visite.duree_minutes ? ` (${visite.duree_minutes} min)` : ''}
+                {enRetardVisite && (
+                  <strong className="ml-1 font-semibold text-foreground" data-testid="visite-retard">
+                    · {libelleRetard(visite.date_prevue, aujourdhuiLocal)}
+                  </strong>
+                )}
               </span>
             </p>
           </div>
@@ -773,7 +785,7 @@ function VisiteWizard() {
                     </dd>
                   </div>
                   <Button
-                    type="button" variant="link" className="min-h-12 shrink-0"
+                    type="button" variant="link" className="min-h-12 shrink-0 text-foreground underline"
                     aria-label={`Modifier — ${c.libelle}`}
                     onClick={() => modifier(`categorie:${c.categorie}`)}
                   >
@@ -792,7 +804,7 @@ function VisiteWizard() {
                 </dd>
               </div>
               <Button
-                type="button" variant="link" className="min-h-12 shrink-0"
+                type="button" variant="link" className="min-h-12 shrink-0 text-foreground underline"
                 aria-label="Modifier — Qualification client"
                 onClick={() => modifier('visite-qualification-ancre')}
               >
@@ -817,7 +829,7 @@ function VisiteWizard() {
                 )}
               </div>
               <Button
-                type="button" variant="link" className="min-h-12 shrink-0"
+                type="button" variant="link" className="min-h-12 shrink-0 text-foreground underline"
                 aria-label="Modifier — Retour terrain"
                 onClick={() => modifier('visite-retour-terrain')}
               >

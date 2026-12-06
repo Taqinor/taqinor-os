@@ -46,7 +46,7 @@ function ChipQuestion({ id, question, aide, options, value, onChange, disabled }
               disabled={disabled}
               onClick={() => onChange(o.value)}
               className={cn(
-                'min-h-11 rounded-full border px-4 py-2 text-sm font-medium transition-colors',
+                'min-h-12 rounded-full border px-4 py-2 text-sm font-medium transition-colors',
                 'focus-ring disabled:cursor-not-allowed disabled:opacity-60',
                 actif
                   ? 'border-primary bg-primary text-primary-foreground'
