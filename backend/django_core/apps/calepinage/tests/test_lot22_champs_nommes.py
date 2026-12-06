@@ -28,6 +28,19 @@ class ChampsNommesTest(unittest.TestCase):
         self.assertEqual(nom_du_champ('batterie.fenetres.charge[0]'), 'La 1re fenêtre de charge')
         self.assertEqual(nom_du_champ('parametres.tou_heures'), 'Tranche de chaque heure')
 
+    def test_les_noms_sont_ceux_des_champs_ou_l_on_saisit_la_valeur(self):
+        # Écran « fiche produit » (ProduitForm.jsx) : « Capacité utilisable (kWh) » et
+        # « Profondeur de décharge — plage utile (%) » (le nom s'écrit sans l'unité).
+        self.assertEqual(nom_du_champ('batterie.capacite_utile_kwh'), 'Capacité utilisable')
+        self.assertEqual(nom_du_champ('hors_reseau.dod_pct'), 'Profondeur de décharge — plage utile')
+        # Écran « Secours » (SecoursBatterie.jsx, FenetresBatterie.jsx).
+        self.assertEqual(nom_du_champ('batterie.appareils'), 'Appareils à tenir pendant une coupure')
+        self.assertEqual(nom_du_champ('batterie.part_effacable_pct'), 'Part de la consommation qu’on accepte d’effacer')
+
+    def test_le_rendement_aller_retour_n_a_pas_de_champ_de_saisie(self):
+        # Aucun écran ne le saisit (ni la fiche produit ni l'atelier) : on ne lui invente pas de nom.
+        self.assertEqual(nom_du_champ('batterie.rendement_ar_pct'), '')
+
     def test_un_champ_sans_nom_d_ecran_n_est_jamais_cite_par_sa_cle(self):
         for chemin in ('serie.colonne_energie', 'seuils', 'production', 'batterie.groupes', ''):
             self.assertEqual(nom_du_champ(chemin), '', chemin)
