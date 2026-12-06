@@ -1221,13 +1221,6 @@ def _jeton_if_match(request):
     return brut.strip().strip('"').strip()
 
 
-#: Le refus quand l'écriture d'une section n'est pas accompagnée de l'empreinte du
-#: document ouvert (le jeton d'écriture). Dit en mots, sans nom de clé : l'écran
-#: pose toujours le jeton (un client d'API lit la CLÉ du corps de refus).
-JETON_MANQUANT = ("Il manque l'empreinte du document ouvert : rechargez le "
-                  "calepinage, puis recommencez.")
-
-
 def _reponse_ecriture(calepinage, resultat):
     """La réponse 200 d'une écriture du document (complète ou par section)."""
     version = resultat['version']
@@ -1962,12 +1955,6 @@ def _identifiant_ou_404(valeur):
     return ident if 0 < ident <= _ID_MAX else None
 
 
-#: Le nom que la liste des calepinages donne à chaque filtre (CalepinageList.jsx) :
-#: la phrase de refus le reprend ; la CLÉ du corps de refus reste le paramètre.
-LIBELLES_FILTRES = {'lead': 'Lead', 'client': 'Client',
-                    'responsable': 'Responsable'}
-
-
 def _entier(valeur, champ):
     """Un identifiant entier, ou ``None`` quand le filtre est absent."""
     if valeur in (None, ''):
@@ -1977,7 +1964,7 @@ def _entier(valeur, champ):
     except (TypeError, ValueError):
         # La valeur reçue n'est pas recopiée : c'est le texte de l'appelant.
         raise DrfValidationError({
-            champ: (f"Le filtre « {LIBELLES_FILTRES.get(champ, champ)} » "
+            champ: (f"Le filtre « {lecture_liste.LIBELLES_FILTRES.get(champ, champ)} » "
                     "attend un identifiant numérique."),
         })
 

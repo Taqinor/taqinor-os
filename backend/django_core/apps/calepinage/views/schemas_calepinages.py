@@ -63,6 +63,13 @@ REPONSE_JETON_MANQUANT = OpenApiResponse(
     description="Jeton de version (If-Match) absent ou blanc : rien n'est "
                 "écrit ; recharger la conception (GET ``layout``) puis "
                 "renvoyer son ``empreinte_document``.")
+#: Le refus quand l'écriture d'une section n'est pas accompagnée de l'empreinte du
+#: document ouvert (le jeton d'écriture). Dit en mots, sans nom de clé : l'écran
+#: pose toujours le jeton (un client d'API lit la CLÉ du corps de refus).
+JETON_MANQUANT = ("Il manque l'empreinte du document ouvert : rechargez le "
+                  "calepinage, puis recommencez.")
+
+
 #: OBLIGATOIRE et non blanc (``pattern`` = au moins un caractère visible, la
 #: règle exacte de ``_jeton_if_match``) : la précondition fait partie du
 #: contrat (api-fuzz du 14/10/2026 : « requête conforme rejetée » sur un

@@ -224,7 +224,8 @@ def production_du_plan_par_defaut(company, lead, kwc, produits, nb_panneaux=None
     conception, qui pose le plan à SA taille quand la fiche du module ne porte aucune
     puissance (correction d'ACAL2026). Une simulation refusée rend ``{refus: <motif
     nommé>}`` (aucun autre fichier de ventes n'importe le calepinage)."""
-    from apps.calepinage.services.plan_par_defaut import SimulationRefusee, simuler_plan_par_defaut
+    from apps.calepinage.services.plan_par_defaut import simuler_plan_par_defaut
+    from apps.calepinage.services.refus_simulation import SimulationRefusee
 
     pente = getattr(lead, 'inclinaison_deg', None)
     try:
