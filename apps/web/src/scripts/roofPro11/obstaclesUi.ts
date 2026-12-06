@@ -693,8 +693,40 @@ export function createObstaclesUi(ctx: Ctx, deps: ObstaclesUiDeps): ObstaclesUi 
     armerPose(on ? null : 'poteau');
     setStatus(on ? 'Pose annulée.' : 'Cliquez sur la carte à l’endroit du poteau.');
   });
+  // R41 — Tab depuis un champ de la liste : `change` part au blur, `updateEnvironment` reconstruit
+  // la liste (innerHTML) et le champ SUIVANT, détruit, laisse le focus sur BODY — le diamètre tapé
+  // juste après était perdu. On retient le voisin visé par Tab, et on le refocalise dans la
+  // nouvelle liste (tout de suite, puis une fois le navigateur fini si le focus est retombé).
+  let tabEnCours: { retour: boolean } | null = null;
+  envListEl?.addEventListener('keydown', (e) => {
+    if (e.key !== 'Tab') return;
+    tabEnCours = { retour: e.shiftKey };
+    setTimeout(() => { tabEnCours = null; }, 0);
+  });
+  const cleDuChamp = (el: Element | undefined): string | null => {
+    const a = el ? Array.from(el.attributes).find((x) => x.name.startsWith('data-env-')) : undefined;
+    return a ? `[${a.name}="${a.value}"]` : null;
+  };
+  function voisinVise(t: HTMLElement): string | null {
+    if (!tabEnCours || !envListEl) return null;
+    const champs = Array.from(envListEl.querySelectorAll<HTMLElement>('input, button'));
+    return cleDuChamp(champs[champs.indexOf(t) + (tabEnCours.retour ? -1 : 1)]);
+  }
+  function rendreLeFocus(cle: string | null) {
+    if (!cle || !envListEl) return;
+    const cible = () => envListEl.querySelector<HTMLElement>(cle);
+    cible()?.focus();
+    setTimeout(() => {
+      const actif = document.activeElement;
+      if (!actif || actif === document.body || !actif.isConnected) cible()?.focus();
+    }, 0);
+  }
   envListEl?.addEventListener('change', (e) => {
     const t = e.target as HTMLInputElement;
+    const voisin = voisinVise(t);
+    try { traiterChangement(t); } finally { rendreLeFocus(voisin); }
+  });
+  function traiterChangement(t: HTMLInputElement) {
     const heightId = t.dataset.envHeight;
     const crownId = t.dataset.envCrown;
     const lengthId = t.dataset.envLength;
@@ -717,7 +749,7 @@ export function createObstaclesUi(ctx: Ctx, deps: ObstaclesUiDeps): ObstaclesUi 
       else if (r) updateEnvironment(id, () => r.objet);
     }
     else if (t.dataset.envEpaisseur) updateEnvironment(t.dataset.envEpaisseur, (o) => withEpaisseurLigne(o, t.value.trim() ? parseNum(t.value) : null)); // ACAL501
-  });
+   }
   envListEl?.addEventListener('click', (e) => {
     const del = (e.target as HTMLElement).closest<HTMLElement>('[data-env-del]');
     if (del?.dataset.envDel) deleteEnvironment(del.dataset.envDel);

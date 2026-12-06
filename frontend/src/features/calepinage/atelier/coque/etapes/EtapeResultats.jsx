@@ -29,6 +29,7 @@ import { publierResultat } from '../../simulationFraiche'
 import { publierRefus } from '../../../production/refusPublie'
 import PanneauPertes from '../../PanneauPertes'
 import { useLectureServie } from './panneaux/lectures'
+import { usePoseVivante } from './panneaux/constructeur'
 
 /* ============================================================================
    L'ÉTAPE « RÉSULTATS » DU PARCOURS GUIDÉ (maquettes Resultats.dc.html et
@@ -482,6 +483,7 @@ function SimulationEnAttente({ manquants }) {
 
 export default function EtapeResultats({
   calepinageId = null, lectureSeule = false, parcours = null, action = null, intervalleMs = 2000, contexte: contexteAtelier = null,
+  builderApi = null, // la pose à l'écran : dite quand l'enregistrée est vide (R40 D3)
   enregistrerAvant = null, aDesRetouches = null, // la pose à l'écran est enregistrée avant la simulation
 }) {
   const { id: idRoute } = useParams()
@@ -505,6 +507,8 @@ export default function EtapeResultats({
   }, [id, manquantsAuto])
   // T4-X5-001 — la taille de la conception (lecture partagée du design-context, jamais un second appel en vol).
   const contexte = useLectureServie('contexte', id, { actif: data?.conception != null })
+  // R40 D3 — des panneaux posés à l'écran, aucun d'enregistré : l'étape dit la pose en cours (jamais « 0 », jamais « Posez »).
+  const poseEcran = usePoseVivante(data?.pose?.total_modules === 0, builderApi)
   if (loading || error) {
     return (
       <EtatEcranAtelier id={id} loading={loading} error={error} testIdErreur="cal236-erreur" forme="resultats"
@@ -547,11 +551,20 @@ export default function EtapeResultats({
   const uniqueChiffre = complet && !!data?.conception && !data.conception.devis_envoye && !data.conception.devis_lie
     && !(data.conception.designations ?? []).length && memeTaille(tailleConception?.kwc, data?.pose?.kwc)
 
+  const nonEnregistrees = data?.pose?.total_modules === 0 && poseEcran?.panneaux > 0
+  const kwcEcran = Number(String(poseEcran?.kwc ?? '').replace(/[^\d,]/g, '').replace(',', '.'))
+  const dataAvant = nonEnregistrees
+    ? { ...data, pose: { ...data.pose, total_modules: poseEcran.panneaux, kwc: kwcEcran > 0 ? kwcEcran : null } } : data
+
   return (
     <div className="cal-res" data-zone="etape-resultats">
       {data?.pose?.total_modules === 0
-        // Aucun panneau posé : aucune production n'est dite (ni celle de la conception du lead, ni celle d'un devis).
-        ? <p className="cal-res-carte" data-zone="production-sans-panneau">Posez des panneaux pour voir la production.</p>
+        // Aucun panneau enregistré : aucune production n'est dite (ni celle de la conception du lead, ni celle d'un devis).
+        ? (nonEnregistrees
+          ? <p className="cal-res-carte" data-zone="production-pose-non-enregistree">
+            {`${formatNumber(poseEcran.panneaux, { decimals: 0 })} panneau${poseEcran.panneaux > 1 ? 'x' : ''} posé${poseEcran.panneaux > 1 ? 's' : ''}, pas encore enregistré${poseEcran.panneaux > 1 ? 's' : ''}. Enregistrez pour voir la production.`}
+          </p>
+          : <p className="cal-res-carte" data-zone="production-sans-panneau">Posez des panneaux pour voir la production.</p>)
         : data?.conception
           ? (uniqueChiffre ? null : (
             <ProductionDeLaConception bloc={data.conception} pose={data?.pose} simulee={complet} taille={tailleConception}
@@ -565,7 +578,7 @@ export default function EtapeResultats({
       {enCours && <SimulationEnCours calepinageId={id} intervalleMs={intervalleMs} onTermine={refetch} />}
       {!simule && !enCours && <SimulationEnAttente manquants={auto?.manquants} />}
       {!simule && !enCours && (
-        <ResultatAvantSimulation calepinageId={id} data={data} parcours={parcours}
+        <ResultatAvantSimulation calepinageId={id} data={dataAvant} parcours={parcours}
           intervalleMs={intervalleMs} onTermine={refetch}
           enregistrerAvant={lectureSeule ? null : enregistrerAvant} aDesRetouches={aDesRetouches} />
       )}

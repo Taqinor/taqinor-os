@@ -353,6 +353,18 @@ describe('Étape Toit — « Pente et orientation »', () => {
     expect(screen.queryByTestId('cal-toit-pente-confirmer')).toBeNull()
   })
 
+  it('R41 — après « Je ne la connais pas », un retour reste offert : « Confirmer » et « Je ne la connais pas » reviennent', async () => {
+    rendre()
+    await waitFor(() => expect(screen.getByText('22° · face sud')).toBeInTheDocument())
+    fireEvent.click(screen.getByTestId('cal-toit-pente-inconnue'))
+    expect(screen.queryByTestId('cal-toit-pente-inconnue')).toBeNull()
+    fireEvent.click(screen.getByTestId('cal-toit-pente-revenir'))
+    expect(screen.getByTestId('cal-toit-pente-confirmer')).toBeInTheDocument()
+    expect(screen.getByTestId('cal-toit-pente-inconnue')).toBeInTheDocument()
+    expect(screen.queryByTestId('cal-toit-pente-revenir')).toBeNull()
+    expect(enregistrerSectionLayout).not.toHaveBeenCalled() // le retour n'écrit rien non plus
+  })
+
   it('une pente déjà confirmée (`pitchSource` posé) : ni « À confirmer » ni boutons ; « Modifier la pente » reste', async () => {
     layout.mockResolvedValue({ data: { roof_layout: { zones: [{ ...ZONE, pitchDeg: 30, facingAzimuthDeg: 135, pitchSource: { mode: 'degres', degres: 30 } }] }, empreinte_document: 'j' } })
     rendre()
