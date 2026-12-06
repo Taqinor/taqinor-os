@@ -28,6 +28,8 @@ import { type Ctx } from './context';
 import { panDeTest, ctxMinimal } from './harnaisAtelier';
 import { type AreaRecord } from './types';
 import { creerCoucheElectrique } from './electrique3d';
+import { grilleSansEcartes } from './grilleRetenue'; // R74-D2
+import { type PanelGrid } from '../../lib/estimatorBrainV2'; // R74-D2
 import { basculerSensDePose, changerSensSiPermis, memoriserSensDuPan, repartirSansSensChoisi, reposerSensDuPan, sensEpingle, SENS_NON_CHANGE } from './orientationDocument'; // lot 21
 
 const zone = panDeTest;
@@ -734,6 +736,65 @@ describe('Relecture E6 M2 — `geometry.poseManuelle` écrite à l’export (lue
     const ajoute = makeCtx([zone('z1', { renderPlan: { ...(planDe(8) as object), count: 7 } as unknown as AreaRecord['renderPlan'] })]);
     Object.assign(ajoute, occupation(8, [0, 1, 2, 3, 4, 5, 6], 6));
     expect(marque(ajoute)).toBe(true);
+  });
+});
+
+// R74-D2 — une grille RE-PAVÉE vide (le seuil d'accès solaire écarte tous les emplacements) est une pose de 0 panneau :
+// le document enregistré la dit telle que l'écran la montre, jamais l'ancienne pose relue. Seul un pan PAS ENCORE pavé
+// (aucun plan calculé) ou dont l'étape Toit masque la pose réémet sa géométrie enregistrée (ACAL28, ACAL1945).
+describe('R74-D2 — grille calculée et vide ≠ grille pas encore calculée', () => {
+  const six = Array.from({ length: 6 }, (_, i) => ({ cx: i * 1.2, cy: 0 }));
+  const grille6 = { panels: six, kwc: 6 * 0.715, count: 6 } as unknown as PanelGrid;
+  const enregistree = {
+    azimuthDeg: 180, tiltDeg: 10, family: 'south', flush: false, kwc: 4.29, count: 6,
+    origin: [-7.6, 33.59], panels: six.map((p) => ({ ...p })),
+  } as unknown as NonNullable<AreaRecord['geometrieEnregistree']>;
+  /** Le pan rouvert (pose de 6 enregistrée), puis re-pavé par l'optimiseur sur `grille` : `renderScene` mémorise
+   *  le plan (`renderPlan`, `layoutPlan`) avec le compte DESSINÉ — comme `scene3d.ts` le fait. */
+  const rePave = (grille: PanelGrid | null, dessines = grille?.panels.length ?? 0, avecEnregistree = true) => {
+    const plan = grille ? { pack: { origin: [-7.6, 33.59], azimuthDeg: 180 }, grid: grille, tiltDeg: 10, family: 'south', flush: false } : null;
+    const ctx = makeCtx([zone('z1', {
+      roofType: 'flat',
+      ...(avecEnregistree ? { geometrieEnregistree: JSON.parse(JSON.stringify(enregistree)) } : {}),
+      renderPlan: plan ? ({ ...plan, count: dessines, obstacles: [] } as unknown as AreaRecord['renderPlan']) : null,
+    })]);
+    Object.assign(ctx, { layoutPlan: plan, layoutOptimalCount: plan ? dessines : 0, layoutState: null });
+    return serializeLayout(ctx);
+  };
+
+  it('pose de 6 → seuil 98 % écarte les 6 → 0 à l’écran → document à 0 module (zone et résultat)', () => {
+    const vide = grilleSansEcartes(grille6, new Set([0, 1, 2, 3, 4, 5])); // le chemin de `optimizer.ts::poseSousSeuil`
+    expect(vide.panels).toHaveLength(0);
+    const doc = rePave(vide);
+    expect(doc.zones[0].geometry?.count).toBe(0);
+    expect(doc.zones[0].geometry?.panels).toEqual([]);
+    expect(doc.zones[0].geometry?.kwc).toBe(0);
+    expect(doc.result?.panels).toBe(0);
+    expect(doc.result?.kwc).toBe(0);
+  });
+
+  it('seuil qui en écarte 1 : 5 au document, comme à l’écran', () => {
+    const doc = rePave(grilleSansEcartes(grille6, new Set([2])));
+    expect(doc.zones[0].geometry?.count).toBe(5);
+    expect(doc.result?.panels).toBe(5);
+  });
+
+  it('géométrie enregistrée, grille pas encore pavée : la pose enregistrée repart telle quelle (ACAL28, inchangé)', () => {
+    const doc = rePave(null);
+    expect(doc.zones[0].geometry).toMatchObject(enregistree); // + la numérotation que la sérialisation ajoute
+    expect(doc.result?.panels).toBe(6);
+  });
+
+  it('étape Toit (pose masquée : grille de 6, 0 dessiné) : la pose enregistrée repart telle quelle (ACAL1945, inchangé)', () => {
+    const doc = rePave(grille6, 0);
+    expect(doc.zones[0].geometry).toMatchObject(enregistree); // + la numérotation que la sérialisation ajoute
+    expect(doc.result?.panels).toBe(6);
+  });
+
+  it('pan sans pose enregistrée re-pavé vide : aucune géométrie ajoutée (ACAL1916, inchangé)', () => {
+    const doc = rePave(grilleSansEcartes(grille6, new Set([0, 1, 2, 3, 4, 5])), 0, false);
+    expect(doc.zones[0].geometry).toBeUndefined();
+    expect(doc.result?.panels).toBe(0);
   });
 });
 

@@ -970,7 +970,12 @@ export function serializeLayout(ctx: Ctx, billKwh: number | null = null, meta?: 
     // dans la liste ne doit pas ajouter au document une clé que l'enregistrement n'avait pas (« modifié » à tort).
     const jamaisPave = !!g && Math.round(g.count) < 1 && !(isActive && ctx.freeMode && ctx.freeState)
       && !(isActive && ctx.layoutState && ctx.layoutState.cells.length === g.grid.panels.length);
-    if (g && g.grid.panels.length && !jamaisPave) {
+    // R74-D2 — une grille CALCULÉE et vide (le réglage courant n'y laisse aucun emplacement : seuil d'accès solaire, pan trop
+    // petit, module trop grand, retraits) est une pose de 0 panneau : elle s'écrit telle que l'écran la montre. Avant, elle
+    // tombait dans la branche ACAL28 ci-dessous et le document gardait l'ancienne pose (6 modules enregistrés, simulés,
+    // chiffrables, pour 0 à l'écran). Un pan sans pose enregistrée n'en gagne aucune (ACAL1916) : 0 dans les deux cas.
+    const grilleCalculeeVide = !!g && g.grid.panels.length === 0 && !!a.geometrieEnregistree;
+    if (g && (grilleCalculeeVide || (g.grid.panels.length && !jamaisPave))) {
       // PV27 — les panneaux exportés sont les cellules RÉELLEMENT OCCUPÉES, pas les
       // `count` premières du pavage. L'ancien `slice(0, count)` était un mensonge dès que
       // la disposition avait été éditée à la main : retirer le panneau nº12 et en garder
@@ -1034,7 +1039,8 @@ export function serializeLayout(ctx: Ctx, billKwh: number | null = null, meta?: 
       ajouterTableOmbrage(zone.geometry, meta?.shadeTableByZone?.[a.id]); // ACAL459 — émise à CHAQUE sérialisation
       ajouterVueCiel(zone.geometry, meta, a.id); // ACAL460
     } else if (a.geometrieEnregistree) {
-      // ACAL28 — pan actif pas (encore) re-pavé : sa géométrie enregistrée, jamais rien.
+      // ACAL28 — pan actif pas (encore) re-pavé (aucun plan calculé), ou pose masquée par l'étape Toit (grille pleine,
+      // 0 dessiné, ACAL1945) : sa géométrie enregistrée, jamais rien. Une grille calculée VIDE n'arrive plus ici (R74-D2).
       zone.geometry = JSON.parse(JSON.stringify(a.geometrieEnregistree)) as SerializedZoneGeometry;
       garderTableRelue(zone.geometry, meta?.signatureOmbrage); // ACAL459 — idem : seulement si les sources n'ont pas bougé
       garderVueCielRelue(zone.geometry, meta); // ACAL460
