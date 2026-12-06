@@ -195,7 +195,8 @@ function BandeauRefus({ erreurs }) {
   if (cles.length === 0) return null
   const nommes = cles.map((cle) => ({
     cle,
-    libelle: CHAMPS.find((champ) => champ.cle === cle)?.libelle ?? cle,
+    libelle: CHAMPS.find((champ) => champ.cle === cle)?.libelle
+      ?? cle.replace(/^plages_plafond_injection\[(\d+)\]$/, (_, i) => `Plage horaire ${+i + 1} du plafond d’injection`),
   }))
   return (
     <p
